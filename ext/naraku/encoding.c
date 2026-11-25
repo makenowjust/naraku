@@ -327,6 +327,34 @@ static nk_error_t each_fold_callback(uint32_t code, const uint32_t* folded, size
   return NK_SUCCESS;
 }
 
+static nk_error_t each_fold_class_callback(
+  const uint32_t* folded,
+  size_t folded_len,
+  const uint32_t* codes,
+  size_t count,
+  void* user_data
+) {
+  VALUE ary = (VALUE)user_data;
+  rb_ary_push(ary, rb_ary_new_from_args(2, codes_to_array(folded, folded_len), codes_to_array(codes, count)));
+  return NK_SUCCESS;
+}
+
+// Returns `[[folded, codes], ...]`.
+static VALUE encoding_fold_classes(VALUE self, VALUE flags, VALUE mode) {
+  VALUE ary = rb_ary_new();
+  nk_error_t err = nk_encoding_each_fold_class(
+    naraku_encoding_get(self),
+    get_mode(mode),
+    (nk_fold_flag_t)NUM2INT(flags),
+    each_fold_class_callback,
+    (void*)ary
+  );
+  if (err != NK_SUCCESS) {
+    naraku_raise_error(err);
+  }
+  return ary;
+}
+
 // Returns `[[code, folded], ...]` (collected first, so that no Ruby code runs
 // inside Naraku).
 static VALUE encoding_fold_entries(VALUE self, VALUE flags, VALUE mode) {
@@ -412,6 +440,7 @@ void Init_naraku_encoding(void) {
   rb_define_method(naraku_cEncoding, "_fold", encoding_fold, 3);
   rb_define_method(naraku_cEncoding, "_unfold", encoding_unfold, 3);
   rb_define_method(naraku_cEncoding, "_fold_entries", encoding_fold_entries, 2);
+  rb_define_method(naraku_cEncoding, "_fold_classes", encoding_fold_classes, 2);
   rb_define_method(naraku_cEncoding, "single_byte_char?", encoding_single_byte_char_p, 1);
   rb_define_method(naraku_cEncoding, "can_be_non_first_byte?", encoding_can_be_non_first_byte_p, 1);
 

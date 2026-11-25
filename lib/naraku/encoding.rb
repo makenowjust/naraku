@@ -144,11 +144,16 @@ module Naraku
       _case_map_code(CASE_MAP_OPS.fetch(op), Encoding.case_map_options(options), code, MODES.fetch(mode))
     end
 
+    # Returns `[[folded, codes], ...]`, one per class of case folding.
+    def fold_classes(*options, mode: :compat)
+      _fold_classes(Naraku.parse_fold_flags(options), MODES.fetch(mode))
+    end
+
     def inspect
       "#<Naraku::Encoding #{name}>"
     end
 
     private :_scheme, :_next_char, :_scan, :_encode, :_charset?, :_prop_kind, :_prop_named?, :_has?,
-            :_prop_ranges, :_fold, :_unfold, :_fold_entries, :_case_map, :_case_map_code, :_case_map_bound
+            :_prop_ranges, :_fold, :_unfold, :_fold_entries, :_fold_classes, :_case_map, :_case_map_code, :_case_map_bound
   end
 end

@@ -265,6 +265,35 @@ nk_error_t nk_encoding_each_fold(
   void* user_data
 );
 
+/**
+ * Callback for `nk_encoding_each_fold_class`: `folded[0..folded_len)` is the
+ * folded sequence of a class of case folding, and `codes[0..count)` are the
+ * codes (sorted) that fold to it, other than `folded[0]` itself when
+ * `folded_len` is 1. A value other than `NK_SUCCESS` stops the iteration and
+ * is returned from `nk_encoding_each_fold_class`.
+ */
+typedef nk_error_t (*nk_fold_class_callback_t)(
+  const uint32_t* folded,
+  size_t folded_len,
+  const uint32_t* codes,
+  size_t count,
+  void* user_data
+);
+
+/**
+ * Calls `callback` once for every class of case folding (for the engine, e.g.
+ * Onigmo's `apply_all_case_fold`). With `NK_FOLD_FULL`, the classes of the
+ * folds to several codes are included.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_encoding_each_fold_class(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_fold_flag_t flags,
+  nk_fold_class_callback_t callback,
+  void* user_data
+);
+
 // ============================================================================
 //
 // Case mapping (String#upcase and so on)

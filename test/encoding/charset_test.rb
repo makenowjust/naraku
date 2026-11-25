@@ -71,6 +71,31 @@ class CharsetTest < Minitest::Test
     end
   end
 
+  def test_each_fold_class
+    simple = UTF_8.fold_classes
+    assert_includes simple, [[0x6B], [0x4B, 0x212A]]
+    assert_includes simple, [[0x73], [0x53, 0x17F]]
+    assert_includes simple, [[0xDF], [0x1E9E]]
+    full = UTF_8.fold_classes(:full).select { |folded, _| folded.size > 1 }
+    assert_includes full, [[0x73, 0x73], [0xDF, 0x1E9E]]
+    assert_includes ISO_8859_1.fold_classes(:full), [[0x73, 0x73], [0xDF]]
+    assert_includes UTF_8.fold_classes(:turkish_azeri), [[0x131], [0x49]]
+
+    # Every code that folds to another is in exactly one class, and the classes agree with `fold`.
+    ENCODINGS.each do |enc|
+      [[], [:full]].each do |options|
+        classes = enc.fold_classes(*options)
+        members = classes.flat_map(&:last)
+        assert_equal members.uniq.size, members.size, "#{enc.name} #{options}"
+        classes.each do |folded, codes|
+          assert_equal codes.sort, codes
+          codes.each { assert_equal folded, enc.fold(it, *options), "#{enc.name}: #{it.to_s(16)}" }
+        end
+        enc.each_fold(*options) { |code, _| assert_includes members, code, "#{enc.name}: #{code.to_s(16)}" }
+      end
+    end
+  end
+
   # Every quirk changes the charset from the correct data, so that a quirk
   # without an effect (e.g. after a change of the correct data) is found.
   def test_every_quirk_has_an_effect

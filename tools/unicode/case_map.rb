@@ -15,6 +15,7 @@ module Unicode
       @ccc = nil
 
       case_map = UCD.load_case_map(version)
+      apply_compat_quirks(case_map)
       case_map.each do |from_code, map|
         to_codes = nil
         to_types = []
@@ -93,6 +94,20 @@ module Unicode
     end
 
     attr_reader :fold_items, :case_map_items, :unfold_items
+
+    # The quirks of Ruby (Onigmo) kept in the Unicode charset for compatibility.
+    # They are listed in `tools/compat_rules.rb` (QUIRKS) with their sources.
+    #
+    # - georgian-mtavruli-capitalize-to-mkhedruli: the titlecase of an assigned
+    #   Georgian Mtavruli letter (U+1C90..U+1CBF) is its Mkhedruli letter (its
+    #   lowercase). The UCD has no titlecase for them (so it is the letter itself).
+    def apply_compat_quirks(case_map)
+      case_map.each do |code, map|
+        next unless code.between?(0x1C90, 0x1CBF)
+
+        map[:title] = map[:lower]
+      end
+    end
 
     def fold(codes, mode: :full, language: nil)
       is_string = false

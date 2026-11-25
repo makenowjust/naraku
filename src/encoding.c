@@ -298,3 +298,63 @@ size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, 
   }
   return n * 2;
 }
+
+// ============================================================================
+//
+// Classes of case folding
+//
+// ============================================================================
+
+// The largest class: the codes folding to one sequence (e.g. s, S and U+017F
+// to "s"; or ß and U+1E9E to "ss"). With the prefix items of
+// `nk_encoding_unfold`, the items are a few more.
+#define FOLD_CLASS_CAP 32
+
+typedef struct {
+  const nk_encoding_t* enc;
+  nk_charset_mode_t mode;
+  nk_fold_flag_t flags;
+  nk_fold_class_callback_t callback;
+  void* user_data;
+} fold_class_context_t;
+
+static nk_error_t fold_class_visit(uint32_t code, const uint32_t* folded, size_t folded_len, void* user_data) {
+  fold_class_context_t* ctx = (fold_class_context_t*)user_data;
+  nk_unfold_item_t items[FOLD_CLASS_CAP];
+  size_t total = nk_encoding_unfold(ctx->enc, ctx->mode, ctx->flags, folded, folded_len, items, FOLD_CLASS_CAP);
+  if (total > FOLD_CLASS_CAP) {
+    return NK_ERR_INTERNAL_ERROR;
+  }
+
+  uint32_t codes[FOLD_CLASS_CAP];
+  size_t count = 0;
+  for (size_t i = 0; i < total; i++) {
+    if (items[i].folded_len != folded_len) {
+      continue;
+    }
+    // Insertion sort (the classes are small).
+    size_t j = count++;
+    while (j > 0 && codes[j - 1] > items[i].code) {
+      codes[j] = codes[j - 1];
+      j--;
+    }
+    codes[j] = items[i].code;
+  }
+
+  // Visit each class once: from its smallest code.
+  if (count == 0 || codes[0] != code) {
+    return NK_SUCCESS;
+  }
+  return ctx->callback(folded, folded_len, codes, count, ctx->user_data);
+}
+
+nk_error_t nk_encoding_each_fold_class(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_fold_flag_t flags,
+  nk_fold_class_callback_t callback,
+  void* user_data
+) {
+  fold_class_context_t ctx = {.enc = enc, .mode = m, .flags = flags, .callback = callback, .user_data = user_data};
+  return nk_encoding_each_fold(enc, m, flags, fold_class_visit, &ctx);
+}
