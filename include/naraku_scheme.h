@@ -1,7 +1,7 @@
 /**
  * @file naraku_scheme.h
  *
- * The scheme API: conversion between byte sequences and codes (D-1, D-2).
+ * The scheme API: conversion between byte sequences and codes (naming-scheme-charset-encoding, scheme-builtin-enum).
  *
  * A scheme decides how to read bytes: the width of a character, its validity,
  * forward and backward scanning, and encoding. It knows nothing about
@@ -32,7 +32,7 @@ extern "C" {
  * Schemes.
  *
  * The values are part of the ABI: new schemes are only appended, and the
- * existing values never change (D-2).
+ * existing values never change (scheme-builtin-enum).
  *
  * In M1, only `NK_SCHEME_SINGLE_BYTE`, `NK_SCHEME_US_ASCII`, `NK_SCHEME_UTF_8`
  * and `NK_SCHEME_SHIFT_JIS` are implemented. `nk_scheme_info` answers for all
@@ -249,7 +249,7 @@ size_t nk_scheme_offset_of(nk_scheme_t s, const uint8_t* p, size_t n, size_t ind
 
 /**
  * The same as `nk_scheme_count`, for bytes that are all valid characters
- * (principle 2: the caller knows the validity, e.g. Ruby's coderange VALID).
+ * (a variant named for valid input: the caller knows the validity, e.g. Ruby's coderange VALID).
  * The result for broken bytes is unspecified (but never reads beyond `p + n`).
  *
  * For UTF-8, this counts the lead bytes a word at a time.

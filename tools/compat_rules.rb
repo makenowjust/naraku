@@ -1,20 +1,20 @@
 # frozen_string_literal: true
 
-# The source of truth of the compat charsets (D-7): correct data and the rules
+# The source of truth of the compat charsets (compat-and-consistent-charsets): correct data and the rules
 # of the quirks kept for compatibility with Ruby (Onigmo).
 #
 # - Correct data: the Unicode Character Database, and the mapping tables of
 #   the coded character sets in `tools/compat/mappings/` (taken from their
 #   original sources, not from Ruby). A code has the properties, the case
 #   folding and the case mapping of its Unicode character, restricted to the
-#   characters of the charset (D-10).
+#   characters of the charset (consistent-charset-case-fold).
 # - Alignments: where the original tables and Ruby's converters disagree,
 #   Naraku follows Ruby's converter (`CONVERTER_ALIGNMENTS`, each with its
 #   source in Ruby's conversion tables).
 # - Quirks: the behaviors of Onigmo that differ from the correct data and are
 #   kept for compatibility (`QUIRKS`). Each quirk has its meaning and where it
 #   comes from in Onigmo. The behaviors that `behavior-changes.md` fixes (e.g.
-#   C-6) are simply not listed as quirks.
+#   shift-jis-halfwidth-katakana-property) are simply not listed as quirks.
 #
 # Nothing here is extracted from Ruby's behavior. Used by
 # `tools/gen_compat_charset.rb` (the build) and by the tests.
@@ -31,7 +31,7 @@ module CompatRules
 
   QUIRKS = [
     Quirk.new(
-      id: 'Q-1',
+      id: 'punct-property-is-posix-punct',
       charsets: %w[ascii iso_8859_1 shift_jis],
       rule: '`\p{Punct}` is the same set as `[[:punct:]]` (XPosixPunct: punctuation and symbols such as `$+<=>^`|~`).',
       meaning: 'In non-Unicode encodings, Onigmo has only the POSIX classes, and the name `Punct` names the POSIX class. ' \
@@ -40,28 +40,28 @@ module CompatRules
               'whose bit in the ctype tables is the POSIX punct.'
     ),
     Quirk.new(
-      id: 'Q-2',
+      id: 'iso-8859-1-superscript-fraction-word',
       charsets: %w[iso_8859_1],
       rule: 'The superscripts ¹²³ (0xB9, 0xB2, 0xB3) and the fractions ¼½¾ (0xBC..0xBE), i.e. General_Category=No, are `[[:word:]]`.',
       meaning: 'Onigmo\'s hand-written table of ISO-8859-1 marks them as word characters. In Unicode, `\w` does not contain No.',
       source: 'enc/iso_8859_1.c: EncISO_8859_1_CtypeTable.'
     ),
     Quirk.new(
-      id: 'Q-3',
+      id: 'iso-8859-1-soft-hyphen-section-pilcrow-punct',
       charsets: %w[iso_8859_1],
       rule: 'SOFT HYPHEN (0xAD) is `[[:punct:]]`, and § (0xA7) and ¶ (0xB6) are not.',
       meaning: 'Onigmo\'s hand-written table. In Unicode, SOFT HYPHEN is Cf, and § and ¶ are Po.',
       source: 'enc/iso_8859_1.c: EncISO_8859_1_CtypeTable.'
     ),
     Quirk.new(
-      id: 'Q-4',
+      id: 'iso-8859-1-nel-not-space',
       charsets: %w[iso_8859_1],
       rule: 'NEXT LINE (0x85) is not `[[:space:]]`.',
       meaning: 'Onigmo\'s hand-written table. In Unicode, U+0085 is White_Space.',
       source: 'enc/iso_8859_1.c: EncISO_8859_1_CtypeTable.'
     ),
     Quirk.new(
-      id: 'Q-5',
+      id: 'shift-jis-multibyte-word-graph-print-only',
       charsets: %w[shift_jis],
       rule: 'Every non-ASCII character (the single-byte katakana 0xA1..0xDF and every double-byte character, ' \
             'including the ones without a Unicode mapping) is `[[:word:]]`, `[[:graph:]]` and `[[:print:]]`, ' \
@@ -71,7 +71,7 @@ module CompatRules
               'and FALSE for the others when code >= 128.'
     ),
     Quirk.new(
-      id: 'Q-6',
+      id: 'jis-script-properties-by-jisx0208-rows',
       charsets: %w[shift_jis],
       rule: 'The six JIS properties are the Unicode Script restricted to rows of JIS X 0208: ' \
             'Hiragana to row 4; Katakana to row 5 (and the single-byte katakana); Han to rows 16..84 and 1-24 (仝); ' \
@@ -82,12 +82,22 @@ module CompatRules
               '(CR_Han starts at 0x8157, which is 1-24).'
     ),
     Quirk.new(
-      id: 'Q-7',
+      id: 'shift-jis-string-case-map-ascii-only',
       charsets: %w[shift_jis],
       rule: 'The case mapping of strings (String#upcase and so on) changes only ASCII characters. ' \
             '(The case folding of regular expressions is the correct data: full-width letters, Greek and Cyrillic fold.)',
       meaning: 'Onigmo\'s Shift_JIS has the case folding tables for `/i`, but its case mapping is ASCII-only.',
       source: 'enc/shift_jis.c: the case_map of the encoding is onigenc_ascii_only_case_map.'
+    ),
+    Quirk.new(
+      id: 'georgian-mtavruli-capitalize-to-mkhedruli',
+      charsets: %w[unicode],
+      rule: 'The titlecase of an assigned Georgian Mtavruli letter (U+1C90..U+1CBF) is its Mkhedruli letter ' \
+            '(its lowercase), so String#capitalize turns Mtavruli into Mkhedruli. Unassigned codes do not change.',
+      meaning: 'The UCD has no titlecase for Mtavruli (so it is the letter itself); Onigmo special-cases it. ' \
+               'It is in the Unicode charset, shared by the compat and the consistent charsets, and applied by ' \
+               'tools/unicode/case_map.rb (apply_compat_quirks) when the Unicode tables are generated.',
+      source: 'enc/unicode.c: onigenc_unicode_case_map, the branch "Georgian MTAVRULI" for ONIGENC_CASE_TITLECASE.'
     ),
   ].freeze
 
@@ -98,14 +108,14 @@ module CompatRules
 
   CONVERTER_ALIGNMENTS = [
     Alignment.new(
-      id: 'M-1', charset: 'shift_jis', code: 0x815C, from: 0x2015, to: 0x2014,
+      id: 'shift-jis-0x815c-em-dash', charset: 'shift_jis', code: 0x815C, from: 0x2015, to: 0x2014,
       reason: 'JIS X 0208 1-29 (the dash) is HORIZONTAL BAR in JIS0208.TXT, but EM DASH in Ruby. ' \
               'Ruby maps both U+2014 and U+2015 back to 1-29, so the round trip is kept.',
       source: 'Ruby enc/trans/JIS/JISX0208@1990%UCS.src: "0x213D = 0x2014" ' \
               '(the Shift_JIS converter, enc/trans/japanese_sjis.trans, decodes with JISX0208:1990/UCS).'
     ),
     Alignment.new(
-      id: 'M-2', charset: 'shift_jis', code: 0x815F, from: 0x005C, to: 0xFF3C,
+      id: 'shift-jis-0x815f-fullwidth-reverse-solidus', charset: 'shift_jis', code: 0x815F, from: 0x005C, to: 0xFF3C,
       reason: 'JIS X 0208 1-32 (the reverse solidus) is U+005C in JIS0208.TXT, which collides with ASCII 0x5C ' \
               '(0x00..0x7F are ASCII in Naraku and Ruby). Ruby maps it to FULLWIDTH REVERSE SOLIDUS.',
       source: 'Ruby enc/trans/JIS/JISX0208@1990%UCS.src: "0x2140 = 0xFF3C".'
@@ -124,7 +134,7 @@ module CompatRules
     %w[SCRIPT_HIRAGANA Hiragana], %w[SCRIPT_KATAKANA Katakana], %w[SCRIPT_HAN Han]
   ].map { |const, name| [const, name, true] }.freeze
 
-  # Q-6: the rows of JIS X 0208 (or :ascii, :kana, or [row, cell]) of each JIS property.
+  # jis-script-properties-by-jisx0208-rows: the rows of JIS X 0208 (or :ascii, :kana, or [row, cell]) of each JIS property.
   JIS_ROWS = {
     'SCRIPT_HIRAGANA' => [4],
     'SCRIPT_KATAKANA' => [5, :kana],
@@ -238,22 +248,22 @@ module CompatRules
   end
 
   def apply_quirks(cs, members, by_const, quirks)
-    if quirks.include?('Q-2')
+    if quirks.include?('iso-8859-1-superscript-fraction-word')
       other_number = by_const.fetch('GENERAL_CATEGORY_OTHER_NUMBER').range_set
       members['WORD'] |= cs.codes.select { (u = cs.unicode[it]) && other_number.include?(u) }
     end
 
-    members['XPOSIXPUNCT'] = (members['XPOSIXPUNCT'] | [0xAD]) - [0xA7, 0xB6] if quirks.include?('Q-3')
+    members['XPOSIXPUNCT'] = (members['XPOSIXPUNCT'] | [0xAD]) - [0xA7, 0xB6] if quirks.include?('iso-8859-1-soft-hyphen-section-pilcrow-punct')
 
-    members['SPACE'] -= [0x85] if quirks.include?('Q-4')
+    members['SPACE'] -= [0x85] if quirks.include?('iso-8859-1-nel-not-space')
 
-    if quirks.include?('Q-5')
+    if quirks.include?('shift-jis-multibyte-word-graph-print-only')
       non_ascii = cs.codes.select { it >= 0x80 }
       %w[WORD GRAPH PRINT].each { members[it] |= non_ascii }
       %w[ALPHA ALNUM DIGIT UPPER LOWER XPOSIXPUNCT PUNCT SPACE BLANK XDIGIT CNTRL ASCII].each { members[it] -= non_ascii }
     end
 
-    if quirks.include?('Q-6')
+    if quirks.include?('jis-script-properties-by-jisx0208-rows')
       JIS_ROWS.each do |const, places|
         members[const] = members[const].select do |code|
           place = cs.place[code]
@@ -262,8 +272,8 @@ module CompatRules
       end
     end
 
-    # Q-1 last, after the quirks of XPosixPunct.
-    members['PUNCT'] = members['XPOSIXPUNCT'].dup if quirks.include?('Q-1')
+    # punct-property-is-posix-punct last, after the quirks of XPosixPunct.
+    members['PUNCT'] = members['XPOSIXPUNCT'].dup if quirks.include?('punct-property-is-posix-punct')
   end
 
   # Returns the ranges of `members` (a subset of `codes`). Codes that are not
@@ -283,7 +293,7 @@ module CompatRules
     ranges
   end
 
-  # The case folding of Unicode restricted to the charset (D-10): a folding is
+  # The case folding of Unicode restricted to the charset (consistent-charset-case-fold): a folding is
   # used only when all its codes are in the charset.
   def build_folds(cs, case_map, code_of)
     folds = []
@@ -309,7 +319,7 @@ module CompatRules
         %w[none ascii turkic].each do |option|
           next if op == 'fold' && option != 'none' # Ruby does not accept them
           next if option == 'ascii' && u >= 0x80
-          next if quirks.include?('Q-7') && u >= 0x80
+          next if quirks.include?('shift-jis-string-case-map-ascii-only') && u >= 0x80
 
           to = map_case(case_map, type, code, u, option == 'turkic' ? :turkic : nil, code_of)
           to = map_case(case_map, type, code, u, nil, code_of) if to.nil? && option == 'turkic'

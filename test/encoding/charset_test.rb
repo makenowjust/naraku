@@ -122,14 +122,14 @@ class CharsetTest < Minitest::Test
     assert_includes case_maps.maps.map(&:to_h), { op: 'upcase', option: 'none', code: 0x8281, to: [0x8260] }
   end
 
-  # The alignments to Ruby's converters (M-1, M-2) on the original tables.
+  # The alignments to Ruby's converters (shift-jis-0x815c-em-dash, shift-jis-0x815f-fullwidth-reverse-solidus) on the original tables.
   def test_converter_alignments
     sjis = CompatRules.charset('shift_jis')
     assert_equal 0x2014, sjis.unicode[0x815C]
     assert_equal 0xFF3C, sjis.unicode[0x815F]
     assert_equal 0x301C, sjis.unicode[0x8160] # the JIS flavor
     assert_equal 0xFF61, sjis.unicode[0xA1]
-    assert_equal 0x5C, sjis.unicode[0x5C] # ASCII (D-14), not YEN SIGN
+    assert_equal 0x5C, sjis.unicode[0x5C] # ASCII (sources-for-encodings-without-converters), not YEN SIGN
     assert_nil sjis.unicode[0xF040] # a user-defined code: valid, without a mapping
     assert_includes sjis.codes, 0xF040
   end
@@ -144,7 +144,7 @@ class CharsetTest < Minitest::Test
     [ASCII_8BIT, 0x41, 'Alpha', true], [ASCII_8BIT, 0x80, 'Print', false], [ASCII_8BIT, 0xE9, 'Alpha', false],
     [US_ASCII, 0x24, 'Punct', true], [US_ASCII, 0x24, 'XPosixPunct', true], [US_ASCII, 0x5F, 'Word', true],
     [US_ASCII, 0x0B, 'Space', true], [US_ASCII, 0x7F, 'Cntrl', true],
-    # ISO-8859-1: Onigmo's own table, including its definitional differences from Unicode (kept, D-7).
+    # ISO-8859-1: Onigmo's own table, including its definitional differences from Unicode (kept, compat-and-consistent-charsets).
     [ISO_8859_1, 0xE9, 'Alpha', true], [ISO_8859_1, 0xE9, 'Lower', true], [ISO_8859_1, 0xC9, 'Upper', true],
     [ISO_8859_1, 0xD7, 'Alpha', false], [ISO_8859_1, 0xDF, 'Lower', true], [ISO_8859_1, 0xA0, 'Space', true],
     [ISO_8859_1, 0x85, 'Space', false], [ISO_8859_1, 0x85, 'Cntrl', true],
@@ -157,7 +157,7 @@ class CharsetTest < Minitest::Test
     [SHIFT_JIS, 0x82A0, 'Hiragana', true], [SHIFT_JIS, 0x8340, 'Katakana', true], [SHIFT_JIS, 0x88EA, 'Han', true],
     [SHIFT_JIS, 0x8260, 'Latin', true], [SHIFT_JIS, 0x839F, 'Greek', true], [SHIFT_JIS, 0x8440, 'Cyrillic', true],
     [SHIFT_JIS, 0x8157, 'Han', true], [SHIFT_JIS, 0x82A0, 'Han', false],
-    # C-6: half-width katakana in `CR_Katakana` (0xA6..0xAF, 0xB1..0xDD) are Katakana.
+    # shift-jis-halfwidth-katakana-property: half-width katakana in `CR_Katakana` (0xA6..0xAF, 0xB1..0xDD) are Katakana.
     [SHIFT_JIS, 0xA6, 'Katakana', true], [SHIFT_JIS, 0xB1, 'Katakana', true], [SHIFT_JIS, 0xDD, 'Katakana', true],
     [SHIFT_JIS, 0xA1, 'Katakana', false], [SHIFT_JIS, 0xB0, 'Katakana', false], [SHIFT_JIS, 0xDE, 'Katakana', false],
     [SHIFT_JIS, 0xB1, 'Word', true]

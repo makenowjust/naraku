@@ -1224,7 +1224,7 @@ static inline bool lex_escaped_char_type(uint32_t code, token_t* out_token) {
  * Resolves the name of a character property escape (`\p{...}`).
  *
  * Whether the property may be named depends on the charset selected by the
- * `v` flag at this position (D-9).
+ * `v` flag at this position (v-flag-charset-switching).
  */
 static nk_error_t resolve_char_prop(nk_parser_t* parser, const nk_pbuf_t* name_buf, nk_cprop_t* out_cprop) {
   uint8_t ascii_bytes[256];

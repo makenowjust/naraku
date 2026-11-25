@@ -9,7 +9,7 @@ require 'shellwords'
 UNICODE_VERSION = '17.0.0'
 UNICODE_RUBY_SOURCES = FileList['tools/unicode/*.rb'].to_a.freeze
 
-# Compat charsets (D-7): name => [C symbol, scheme]. They are made from the
+# Compat charsets (compat-and-consistent-charsets): name => [C symbol, scheme]. They are made from the
 # correct data (the UCD and `tools/compat/mappings`) and the quirks of Onigmo
 # kept for compatibility (`tools/compat_rules.rb`).
 COMPAT_CHARSETS = {

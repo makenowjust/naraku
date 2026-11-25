@@ -1,7 +1,7 @@
 /**
  * @file naraku_charset_internal.h
  *
- * The private layout of charsets (D-3). Charsets are made only by Naraku's
+ * The private layout of charsets (charset-data-only-host-loads). Charsets are made only by Naraku's
  * generators (`tools/gen_compat_charset.rb` and the Unicode generators), and
  * their consistency is verified at build time, not at runtime.
  */

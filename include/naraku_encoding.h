@@ -1,7 +1,7 @@
 /**
  * @file naraku_encoding.h
  *
- * The charset and encoding API (D-1, D-3, D-5, D-7).
+ * The charset and encoding API (naming-scheme-charset-encoding, charset-data-only-host-loads, charset-components-compiled-per-encoding, compat-and-consistent-charsets).
  *
  * - A charset answers the properties of codes: character properties, case
  *   folding. It is a data-only descriptor without function pointers, made by
@@ -16,7 +16,7 @@
  *
  * Naraku has no registry and no runtime validation of charsets: charsets and
  * encodings are made only by Naraku's generator and verified at build time
- * (D-3).
+ * (charset-data-only-host-loads).
  */
 
 #ifndef NARAKU_ENCODING_H
@@ -207,7 +207,7 @@ typedef enum {
  *
  * The equivalence classes are limited to the codes of the charset, and a
  * multi-code folding is used only when all of its codes are in the charset
- * (D-10).
+ * (consistent-charset-case-fold).
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_fold(
@@ -358,7 +358,7 @@ typedef struct {
 
 /**
  * Maps the case of `src[0..n)` into `dst[0..cap)` with the charset of mode `m`
- * (principle 3).
+ * (the buffer takes its capacity).
  *
  * It writes whole characters only: when the mapping of the next character does
  * not fit in the rest of `dst`, it stops before the character. Call it again

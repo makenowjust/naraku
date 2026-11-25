@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# The data structures of a compat charset (D-7), built by
+# The data structures of a compat charset (compat-and-consistent-charsets), built by
 # `tools/compat_rules.rb` and written as C tables by
 # `tools/gen_compat_charset.rb`.
 module CompatCharset

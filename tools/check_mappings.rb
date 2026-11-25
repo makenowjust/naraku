@@ -5,7 +5,7 @@
 # converters (`String#encode` to UTF-8).
 #
 # The converters stay in Ruby outside Naraku, so this is the only comparison
-# with Ruby (an exception of D-16). It is a check task, not a unit test, and it
+# with Ruby (an exception of tests-against-expected-results). It is a check task, not a unit test, and it
 # compares only the mappings, not the properties, the case folding or the case
 # mapping. It does not use the features Naraku replaces: the input bytes are
 # built from integers, and the output bytes are read with `unpack('U*')`.

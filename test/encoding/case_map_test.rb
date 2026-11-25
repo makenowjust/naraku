@@ -4,7 +4,7 @@ require_relative '../test_helper'
 require_relative '../../tools/compat_rules'
 
 # Tests of case mapping (`nk_encoding_case_map`), with expected values,
-# invariants, and the fixed tables of the compat charsets (D-16).
+# invariants, and the fixed tables of the compat charsets (tests-against-expected-results).
 class CaseMapTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
   ISO_8859_1 = Naraku::Encoding::ISO_8859_1
