@@ -102,6 +102,17 @@ end
 
 GPERF_COMMAND = %w[gperf -L ANSI-C -c -j1 -i0 -t -C -P -T -E].freeze
 
+# The keys of the tables are binary (big-endian code points, which contain NUL
+# bytes), so `strncmp` in gperf's lookup stops at a NUL and wrongly reports a
+# match for a different key with the same hash (e.g. U+002C and U+0077).
+# All keys of a table have the same length, so compare them with `memcmp`.
+def binary_key_lookup(source)
+  fixed = source.gsub("!strncmp (str + 1, s + 1, len - 1) && s[len] == '\\0'", '!memcmp (str + 1, s + 1, len - 1)')
+  raise 'failed to fix the key comparison of gperf' if fixed.include?('strncmp')
+
+  fixed
+end
+
 def gen_unicode(case_map)
   flags = {
     fold: 'F',
@@ -235,7 +246,7 @@ def gen_unicode(case_map)
       .gsub('offsetof', '(uint16_t)offsetof')
   end
 
-  puts fold_table_source
+  puts binary_key_lookup(fold_table_source)
 
   case_map_table_source = IO.popen(
     [*GPERF_COMMAND, '-H', 'unicode_case_map_table_hash', '-Q', 'unicode_case_map_table_pool', '-N',
@@ -259,7 +270,7 @@ def gen_unicode(case_map)
       .gsub('offsetof', '(uint16_t)offsetof')
   end
 
-  puts case_map_table_source
+  puts binary_key_lookup(case_map_table_source)
 
   unfold_index_count_shift = fold_items.size.bit_length
   puts "#define UNICODE_UNFOLD_INDEX_COUNT_SHIFT #{unfold_index_count_shift}"
@@ -318,7 +329,7 @@ def gen_unicode(case_map)
     end
 
     puts
-    puts unfold_table_source
+    puts binary_key_lookup(unfold_table_source)
   end
 end
 
