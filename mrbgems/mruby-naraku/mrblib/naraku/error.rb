@@ -27,7 +27,7 @@ module Naraku
               "#{err_msg} (at offset #{@offset})"
             end
       shows_details =
-        @offset && @offset >= 0 && enc.min_mbc_width == 1 && pattern&.each_byte&.all? { |b| (0x20...0x7F).include?(b) }
+        @offset && @offset >= 0 && enc.min_len == 1 && pattern&.each_byte&.all? { |b| (0x20...0x7F).include?(b) }
 
       if shows_details
         msg << "\n  /#{pattern}/\n"

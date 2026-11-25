@@ -104,16 +104,20 @@ static inline nk_error_t peek(nk_parser_t* parser, int8_t* out_width, uint32_t* 
     return NK_ERR_UNEXPECTED_END_OF_PATTERN;
   }
 
-  int8_t width = nk_enc_scan_mbc_width(parser->enc, parser->pattern_bytes, parser->pattern_bytes_end);
-  if (width == 0) {
+  nk_char_t r = nk_scheme_next(
+    parser->enc->scheme,
+    parser->pattern_bytes,
+    (size_t)(parser->pattern_bytes_end - parser->pattern_bytes)
+  );
+  if (r.status == NK_CHAR_INVALID) {
     return NK_ERR_INVALID_BYTE_SEQUENCE;
   }
-  if (width < 0) {
+  if (r.status == NK_CHAR_INCOMPLETE) {
     return NK_ERR_INCOMPLETE_BYTE_SEQUENCE;
   }
 
-  *out_width = width;
-  *out_code = nk_enc_decode_mbc(parser->enc, parser->pattern_bytes, parser->pattern_bytes_end);
+  *out_width = (int8_t)r.len;
+  *out_code = r.code;
   return NK_SUCCESS;
 }
 
@@ -414,7 +418,7 @@ static nk_error_t lex_unicode_escape(
   *out_code_bytes = NULL;
   *out_code_bytes_end = NULL;
 
-  if ((parser->enc->flags & NK_ENC_FLAG_UNICODE) == 0) {
+  if ((nk_scheme_info(parser->enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) == 0) {
     set_error_span_to_current(parser, escape_bytes);
     return NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING;
   }
@@ -843,21 +847,21 @@ static nk_error_t lex_escape_bytes(nk_parser_t* parser, const uint8_t* escape_by
     return err;
   }
 
-  uint8_t bytes[NK_ENC_MAX_MBC_WIDTH];
+  uint8_t bytes[NK_SCHEME_MAX_CHAR_LEN];
   bytes[0] = first_byte;
 
-  int8_t width = nk_enc_scan_mbc_width(parser->enc, bytes, bytes + 1);
-  if (width == 0) {
+  nk_char_t r = nk_scheme_next(parser->enc->scheme, bytes, 1);
+  if (r.status == NK_CHAR_INVALID) {
     set_error_span_to_current(parser, escape_bytes);
     return NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE;
   }
 
-  if (width == 1) {
-    *out_code = nk_enc_decode_mbc(parser->enc, bytes, bytes + 1);
+  if (r.status == NK_CHAR_VALID) {
+    *out_code = r.code;
     return NK_SUCCESS;
   }
 
-  int8_t remaining_width = -width;
+  int remaining_width = r.missing;
   for (int i = 1; i <= remaining_width; i++) {
     if (parser->pattern_bytes >= parser->pattern_bytes_end) {
       set_error_span_to_current(parser, escape_bytes);
@@ -884,13 +888,13 @@ static nk_error_t lex_escape_bytes(nk_parser_t* parser, const uint8_t* escape_by
     }
   }
 
-  width = nk_enc_scan_mbc_width(parser->enc, bytes, bytes + 1 + remaining_width);
-  if (width != 1 + remaining_width) {
+  r = nk_scheme_next(parser->enc->scheme, bytes, (size_t)(1 + remaining_width));
+  if (r.status != NK_CHAR_VALID || r.len != 1 + remaining_width) {
     set_error_span_to_current(parser, escape_bytes);
     return NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE;
   }
 
-  *out_code = nk_enc_decode_mbc(parser->enc, bytes, bytes + 1 + remaining_width);
+  *out_code = r.code;
   return NK_SUCCESS;
 }
 
@@ -1216,6 +1220,42 @@ static inline bool lex_escaped_char_type(uint32_t code, token_t* out_token) {
   }
 }
 
+/**
+ * Resolves the name of a character property escape (`\p{...}`).
+ *
+ * Whether the property may be named depends on the charset selected by the
+ * `v` flag at this position (D-9).
+ */
+static nk_error_t resolve_char_prop(nk_parser_t* parser, const nk_pbuf_t* name_buf, nk_cprop_t* out_cprop) {
+  uint8_t ascii_bytes[256];
+  size_t ascii_bytes_len = 0;
+
+  const uint8_t* bytes = name_buf->bytes;
+  while (bytes < name_buf->bytes_end) {
+    nk_char_t r = nk_scheme_next(parser->enc->scheme, bytes, (size_t)(name_buf->bytes_end - bytes));
+    if (r.status != NK_CHAR_VALID || r.code >= 0x80 || ascii_bytes_len >= sizeof(ascii_bytes)) {
+      return NK_ERR_INVALID_CHAR_PROP_NAME;
+    }
+    ascii_bytes[ascii_bytes_len++] = (uint8_t)r.code;
+    bytes += r.len;
+  }
+
+  nk_error_t err = nk_prop_lookup(ascii_bytes, ascii_bytes_len, out_cprop);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+
+  nk_charset_mode_t mode = parser->char_class_is_strict ? NK_CHARSET_CONSISTENT : NK_CHARSET_COMPAT;
+  if (!nk_encoding_has_charset(parser->enc, mode)) {
+    return NK_ERR_CHARSET_NOT_AVAILABLE;
+  }
+  if (!nk_encoding_prop_named(parser->enc, mode, *out_cprop)) {
+    return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
+  }
+
+  return NK_SUCCESS;
+}
+
 static nk_error_t lex_char_prop_escape(nk_parser_t* parser, uint32_t code, token_t* out_token) {
   bool is_positive = code == 'p';
 
@@ -1297,7 +1337,7 @@ static nk_error_t lex_char_prop_escape(nk_parser_t* parser, uint32_t code, token
 
   out_token->type = TK_CHAR_PROP;
   out_token->data.char_prop.is_positive = is_positive;
-  err = nk_name_to_cprop(parser->enc, name_buf.bytes, name_buf.bytes_end, &out_token->data.char_prop.cprop);
+  err = resolve_char_prop(parser, &name_buf, &out_token->data.char_prop.cprop);
   if (err != NK_SUCCESS) {
     nk_pbuf_free(&name_buf);
     parser->error_bytes = name_bytes_for_error_report;
@@ -2565,22 +2605,20 @@ static nk_error_t name_to_posix_char_class(
     const uint8_t* entry_name_bytes = entry->name;
     const uint8_t* name_bytes_for_check = name_bytes;
     while (*entry_name_bytes != '\0' && name_bytes_for_check < name_bytes_end) {
-      int8_t width = nk_enc_scan_mbc_width(enc, name_bytes_for_check, name_bytes_end);
-      if (width < 0) {
+      nk_char_t r = nk_scheme_next(enc->scheme, name_bytes_for_check, (size_t)(name_bytes_end - name_bytes_for_check));
+      if (r.status == NK_CHAR_INCOMPLETE) {
         return NK_ERR_INCOMPLETE_BYTE_SEQUENCE;
       }
-      if (width == 0) {
+      if (r.status == NK_CHAR_INVALID) {
         return NK_ERR_INVALID_BYTE_SEQUENCE;
       }
 
-      uint32_t code = nk_enc_decode_mbc(enc, name_bytes_for_check, name_bytes_end);
-
-      if (code != *entry_name_bytes) {
+      if (r.code != *entry_name_bytes) {
         break;
       }
 
       entry_name_bytes++;
-      name_bytes_for_check += width;
+      name_bytes_for_check += r.len;
     }
 
     if (*entry_name_bytes == '\0' && name_bytes_for_check == name_bytes_end) {
@@ -2965,8 +3003,7 @@ parse_char_class_item_impl(nk_parser_t* parser, const token_t* tok, nk_char_clas
   switch (tok->type) {
     case TK_CODE:
     {
-      size_t width;
-      nk_error_t err = nk_enc_encode_mbc_width(parser->enc, tok->data.code.value, &width);
+      nk_error_t err = encode_code_check(parser->enc, tok->data.code.value);
       if (err != NK_SUCCESS) {
         char_class_item_free(item);
         set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
@@ -3518,9 +3555,9 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
       }
 
       uint32_t code = tok->data.code.value;
-      uint8_t buf[NK_ENC_MAX_MBC_WIDTH];
+      uint8_t buf[NK_SCHEME_MAX_CHAR_LEN];
       size_t width;
-      err = nk_enc_encode_mbc(parser->enc, code, &width, buf);
+      err = encode_code(parser->enc, code, buf, sizeof(buf), &width);
       if (err != NK_SUCCESS) {
         set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
         free(literal_node);

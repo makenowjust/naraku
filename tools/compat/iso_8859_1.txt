@@ -1,0 +1,75 @@
+# Compat charset for ISO-8859-1, extracted from ruby 4.0.10 by tools/extract_compat_charset.rb.
+# DO NOT EDIT. Intended differences from Ruby are listed in INTENDED_DIFFS of the script.
+encoding ISO-8859-1
+prop ALPHA 41-5A 61-7A AA-AA B5-B5 BA-BA C0-D6 D8-F6 F8-FF
+prop BLANK 9-9 20-20 A0-A0
+prop CNTRL 0-1F 7F-9F
+prop DIGIT 30-39
+prop GRAPH 21-7E A1-FF
+prop LOWER 61-7A AA-AA B5-B5 BA-BA DF-F6 F8-FF
+prop PRINT 20-7E A0-FF
+prop_internal XPOSIXPUNCT 21-2F 3A-40 5B-60 7B-7E A1-A1 AB-AB AD-AD B7-B7 BB-BB BF-BF
+prop SPACE 9-D 20-20 A0-A0
+prop UPPER 41-5A C0-D6 D8-DE
+prop XDIGIT 30-39 41-46 61-66
+prop WORD 30-39 41-5A 5F-5F 61-7A AA-AA B2-B3 B5-B5 B9-BA BC-BE C0-D6 D8-F6 F8-FF
+prop ALNUM 30-39 41-5A 61-7A AA-AA B5-B5 BA-BA C0-D6 D8-F6 F8-FF
+prop ASCII 0-7F
+prop PUNCT 21-2F 3A-40 5B-60 7B-7E A1-A1 AB-AB AD-AD B7-B7 BB-BB BF-BF
+fold 41 61
+fold 42 62
+fold 43 63
+fold 44 64
+fold 45 65
+fold 46 66
+fold 47 67
+fold 48 68
+fold 49 69
+fold 4A 6A
+fold 4B 6B
+fold 4C 6C
+fold 4D 6D
+fold 4E 6E
+fold 4F 6F
+fold 50 70
+fold 51 71
+fold 52 72
+fold 53 73
+fold 54 74
+fold 55 75
+fold 56 76
+fold 57 77
+fold 58 78
+fold 59 79
+fold 5A 7A
+fold C0 E0
+fold C1 E1
+fold C2 E2
+fold C3 E3
+fold C4 E4
+fold C5 E5
+fold C6 E6
+fold C7 E7
+fold C8 E8
+fold C9 E9
+fold CA EA
+fold CB EB
+fold CC EC
+fold CD ED
+fold CE EE
+fold CF EF
+fold D0 F0
+fold D1 F1
+fold D2 F2
+fold D3 F3
+fold D4 F4
+fold D5 F5
+fold D6 F6
+fold D8 F8
+fold D9 F9
+fold DA FA
+fold DB FB
+fold DC FC
+fold DD FD
+fold DE FE
+fold_full DF 73 73

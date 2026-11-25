@@ -1,71 +1,135 @@
 module Naraku
+  # An encoding: a scheme (how to read bytes) and its charsets (properties of
+  # codes). See `include/naraku_scheme.h` and `include/naraku_encoding.h`.
   class Encoding
+    # rubocop:disable Naming/VariableNumber
+    SCHEMES = %i[
+      single_byte us_ascii utf_8 wtf_8 cesu_8
+      utf_16le utf_16be wtf_16le wtf_16be utf_32le utf_32be
+      shift_jis euc_jp euc_kr euc_tw big5 big5_hkscs big5_uao gbk cp949 gb18030 emacs_mule
+    ].freeze
+    # rubocop:enable Naming/VariableNumber
+
+    CHAR_STATUSES = %i[valid invalid incomplete].freeze
+    RANGE_KINDS = %i[seven_bit valid broken].freeze
+    ENCODE_STATUSES = %i[ok invalid_code out_of_range no_room].freeze
+    PROP_KINDS = %i[unsupported static derived].freeze
+    MODES = { compat: 0, consistent: 1 }.freeze
+
+    attr_reader :name
+
+    # Returns `[min_len, max_len, single_byte_below, flags]` of a scheme.
+    def self.scheme_info(scheme)
+      _scheme_info(SCHEMES.index(scheme) || raise(ArgumentError, "unknown scheme: #{scheme}"))
+    end
+
+    def self.cprop(prop)
+      prop.is_a?(String) ? prop_lookup(prop) : prop
+    end
+
+    def scheme
+      SCHEMES[_scheme]
+    end
+
+    def min_len
+      Encoding.scheme_info(scheme)[0]
+    end
+
+    def max_len
+      Encoding.scheme_info(scheme)[1]
+    end
+
+    def single_byte_below
+      Encoding.scheme_info(scheme)[2]
+    end
+
+    def flags
+      Encoding.scheme_info(scheme)[3]
+    end
+
+    def ascii_compatible?
+      flags.anybits?(FLAG_ASCII_COMPATIBLE)
+    end
+
     def unicode?
-      flags.anybits?(FLAG_UNICODE)
+      flags.anybits?(FLAG_UNICODE_CODES)
+    end
+
+    def fixed_width?
+      flags.anybits?(FLAG_FIXED_WIDTH)
     end
 
     def self_sync?
       flags.anybits?(FLAG_SELF_SYNC)
     end
 
-    private :_get_case_fold
-
-    def case_fold(code, *options)
-      flags = Naraku.parse_fold_flags(options)
-      _get_case_fold(code, flags)
+    def back_linear?
+      flags.anybits?(FLAG_BACK_LINEAR)
     end
 
-    private :_expand_case_unfold
-
-    def expand_case_unfold(codes, *options)
-      flags = Naraku.parse_fold_flags(options)
-      _expand_case_unfold(codes, flags)
+    # Returns `[status, len, code, missing]`.
+    def next_char(bytes)
+      status, len, code, missing = _next_char(bytes)
+      [CHAR_STATUSES[status], len, code, missing]
     end
 
-    private :_iterate_case_fold
-
-    def iterate_case_fold(*options, &)
-      flags = Naraku.parse_fold_flags(options)
-      _iterate_case_fold(flags, &)
+    # Returns `[kind, first_invalid]`.
+    def scan(bytes)
+      kind, first_invalid = _scan(bytes)
+      [RANGE_KINDS[kind], first_invalid]
     end
 
-    private :_cprop?
-
-    def cprop?(code, cprop)
-      cprop = Encoding.name_to_cprop(cprop) if cprop.is_a?(String)
-      _cprop?(code, cprop)
+    # Returns `[status, bytes]`, or `[status, len]` if `cap` is `nil`.
+    def encode_with_status(code, cap = MAX_CHAR_LEN)
+      status, result = _encode(code, cap)
+      [ENCODE_STATUSES[status], result]
     end
 
-    private :_get_cprop_code_range
+    def encode(code)
+      status, bytes = encode_with_status(code)
+      raise Naraku::Error, "cannot encode #{code}: #{status}" unless status == :ok
 
-    def cprop_code_range(cprop)
-      cprop = Encoding.name_to_cprop(cprop) if cprop.is_a?(String)
-
-      result = _get_cprop_code_range(cprop)
-      case result
-      when :delegate_7bit
-        delegate_range = (0x00..0x7F)
-      when :delegate_8bit
-        delegate_range = (0x00..0xFF)
-      else
-        return result
-      end
-
-      result = []
-      range_begin = nil
-      range_end = nil
-      delegate_range.each do |code|
-        next unless cprop?(code, cprop)
-
-        unless !range_begin.nil? && code == range_end + 1
-          result << (range_begin..range_end) if range_begin
-          range_begin = code
-        end
-        range_end = code
-      end
-      result << (range_begin..range_end) if range_begin
-
-      result
+      bytes
     end
+
+    def charset?(mode = :compat)
+      _charset?(MODES.fetch(mode))
+    end
+
+    def prop_kind(prop, mode: :compat)
+      PROP_KINDS[_prop_kind(Encoding.cprop(prop), MODES.fetch(mode))]
+    end
+
+    def prop_named?(prop, mode: :compat)
+      _prop_named?(Encoding.cprop(prop), MODES.fetch(mode))
+    end
+
+    def has?(code, prop, mode: :compat)
+      _has?(code, Encoding.cprop(prop), MODES.fetch(mode))
+    end
+
+    def prop_ranges(prop, mode: :compat)
+      _prop_ranges(Encoding.cprop(prop), MODES.fetch(mode))
+    end
+
+    def fold(code, *options, mode: :compat)
+      _fold(code, Naraku.parse_fold_flags(options), MODES.fetch(mode))
+    end
+
+    # Returns `[[folded_len, code], ...]`.
+    def unfold(codes, *options, mode: :compat)
+      _unfold(codes, Naraku.parse_fold_flags(options), MODES.fetch(mode))
+    end
+
+    def each_fold(*options, mode: :compat, &)
+      _each_fold(Naraku.parse_fold_flags(options), MODES.fetch(mode), &)
+    end
+
+    def inspect
+      "#<Naraku::Encoding #{name}>"
+    end
+
+    private :_scheme, :_next_char, :_scan, :_encode, :_charset?, :_prop_kind, :_prop_named?, :_has?,
+            :_prop_ranges, :_fold, :_unfold, :_each_fold
   end
 end

@@ -51,10 +51,33 @@ nk_error_t pbuf_append(nk_pbuf_t* buf1, const nk_pbuf_t* buf2) {
   return NK_SUCCESS;
 }
 
+static nk_error_t encode_status_to_error(uint8_t status) {
+  switch (status) {
+    case NK_ENCODE_OK:
+      return NK_SUCCESS;
+    case NK_ENCODE_OUT_OF_RANGE:
+      return NK_ERR_CODE_POINT_OUT_OF_RANGE;
+    case NK_ENCODE_INVALID_CODE:
+      return NK_ERR_INVALID_CODE_POINT;
+    default:
+      return NK_ERR_INTERNAL_ERROR;
+  }
+}
+
+nk_error_t encode_code_check(const nk_encoding_t* enc, uint32_t code) {
+  return encode_status_to_error(nk_scheme_encode(enc->scheme, code, NULL, 0).status);
+}
+
+nk_error_t encode_code(const nk_encoding_t* enc, uint32_t code, uint8_t* buf, size_t cap, size_t* out_len) {
+  nk_encode_t r = nk_scheme_encode(enc->scheme, code, buf, cap);
+  *out_len = r.len;
+  return encode_status_to_error(r.status);
+}
+
 nk_error_t pbuf_append_code(nk_pbuf_t* buf, const nk_encoding_t* enc, uint32_t code) {
-  uint8_t mbc_bytes[NK_ENC_MAX_MBC_WIDTH];
+  uint8_t mbc_bytes[NK_SCHEME_MAX_CHAR_LEN];
   size_t mbc_width;
-  nk_error_t err = nk_enc_encode_mbc(enc, code, &mbc_width, mbc_bytes);
+  nk_error_t err = encode_code(enc, code, mbc_bytes, sizeof(mbc_bytes), &mbc_width);
   if (err != NK_SUCCESS) {
     return err;
   }

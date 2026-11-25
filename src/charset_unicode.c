@@ -1,5 +1,6 @@
-#include <naraku_encoding.h>
-#include <naraku_encoding_internal.h>
+#include <naraku_charset_internal.h>
+
+#include <string.h>  // for strncmp in the generated tables
 
 #define FOLD (1 << 0)
 #define FOLD_FULL (1 << 1)
@@ -26,7 +27,7 @@
 struct unicode_fold_item {
   uint32_t from_code;
   uint32_t to_type_flags;
-  uint32_t to_codes[NK_ENC_MAX_FOLDED_CODES];
+  uint32_t to_codes[NK_MAX_FOLD_LEN];
 };
 
 struct unicode_case_map_item {
@@ -65,7 +66,7 @@ struct unicode_table_entry {
 #undef SU
 #undef SUT
 
-struct unicode_fold_item* unicode_fold_item_lookup(uint32_t code) {
+static struct unicode_fold_item* unicode_fold_item_lookup(uint32_t code) {
   uint8_t bytes[3];
   bytes[0] = (code >> 16) & 0xFF;
   bytes[1] = (code >> 8) & 0xFF;
@@ -80,7 +81,7 @@ struct unicode_fold_item* unicode_fold_item_lookup(uint32_t code) {
 
 #define UNICODE_UNFOLD_NOT_FOUND ((uint32_t)(-1))
 
-uint32_t unicode_unfold1_lookup(uint32_t code1) {
+static uint32_t unicode_unfold1_lookup(uint32_t code1) {
   uint8_t bytes[3];
   bytes[0] = (code1 >> 16) & 0xFF;
   bytes[1] = (code1 >> 8) & 0xFF;
@@ -92,7 +93,7 @@ uint32_t unicode_unfold1_lookup(uint32_t code1) {
   return entry->index;
 }
 
-uint32_t unicode_unfold2_lookup(uint32_t code1, uint32_t code2) {
+static uint32_t unicode_unfold2_lookup(uint32_t code1, uint32_t code2) {
   uint8_t bytes[6];
   bytes[0] = (code1 >> 16) & 0xFF;
   bytes[1] = (code1 >> 8) & 0xFF;
@@ -107,7 +108,7 @@ uint32_t unicode_unfold2_lookup(uint32_t code1, uint32_t code2) {
   return entry->index;
 }
 
-uint32_t unicode_unfold3_lookup(uint32_t code1, uint32_t code2, uint32_t code3) {
+static uint32_t unicode_unfold3_lookup(uint32_t code1, uint32_t code2, uint32_t code3) {
   uint8_t bytes[9];
   bytes[0] = (code1 >> 16) & 0xFF;
   bytes[1] = (code1 >> 8) & 0xFF;
@@ -125,12 +126,7 @@ uint32_t unicode_unfold3_lookup(uint32_t code1, uint32_t code2, uint32_t code3) 
   return entry->index;
 }
 
-size_t nk_enc_unicode_get_case_fold(
-  const nk_encoding_t* enc NARAKU_ARG_UNUSED,
-  nk_fold_flag_t flags,
-  uint32_t code,
-  uint32_t* out_folded_codes
-) {
+size_t nk_charset_unicode_fold(nk_fold_flag_t flags, uint32_t code, uint32_t* out_folded_codes) {
   struct unicode_fold_item* item = unicode_fold_item_lookup(code);
   if (item == NULL) {
     out_folded_codes[0] = code;
@@ -157,13 +153,13 @@ size_t nk_enc_unicode_get_case_fold(
   }
 
   if ((type_flags & item->to_type_flags) != 0) {
-    for (size_t i = 0; i < NK_ENC_MAX_FOLDED_CODES; i++) {
+    for (size_t i = 0; i < NK_MAX_FOLD_LEN; i++) {
       if (item->to_codes[i] == 0) {
         return i;
       }
       out_folded_codes[i] = item->to_codes[i];
     }
-    return NK_ENC_MAX_FOLDED_CODES;
+    return NK_MAX_FOLD_LEN;
   }
 
   if ((type_flags & FOLD_FULL) != 0 && (item->to_type_flags & SPECIAL_FOLD_FULL) != 0) {
@@ -179,8 +175,7 @@ size_t nk_enc_unicode_get_case_fold(
   return 1;
 }
 
-size_t nk_enc_unicode_expand_case_unfold(
-  const nk_encoding_t* enc NARAKU_ARG_UNUSED,
+static size_t unicode_unfold_all(
   nk_fold_flag_t flags,
   const uint32_t* folded_codes,
   size_t folded_codes_len,
@@ -197,14 +192,14 @@ size_t nk_enc_unicode_expand_case_unfold(
 
   if ((flags & NK_FOLD_TURKISH_AZERI) != 0) {
     if (folded_codes[0] == 0x0131) {  // LATIN SMALL LETTER DOTLESS I
-      out_unfold_items[unfold_items_len].folded_codes_len = 1;
-      out_unfold_items[unfold_items_len].unfolded_code = 0x0049;  // LATIN CAPITAL LETTER I
+      out_unfold_items[unfold_items_len].folded_len = 1;
+      out_unfold_items[unfold_items_len].code = 0x0049;  // LATIN CAPITAL LETTER I
       unfold_items_len++;
     }
 
     if (folded_codes[0] == 0x0069) {  // LATIN SMALL LETTER I
-      out_unfold_items[unfold_items_len].folded_codes_len = 1;
-      out_unfold_items[unfold_items_len].unfolded_code = 0x0130;  // LATIN CAPITAL LETTER I WITH DOT ABOVE
+      out_unfold_items[unfold_items_len].folded_len = 1;
+      out_unfold_items[unfold_items_len].code = 0x0130;  // LATIN CAPITAL LETTER I WITH DOT ABOVE
       unfold_items_len++;
     }
   }
@@ -220,14 +215,14 @@ size_t nk_enc_unicode_expand_case_unfold(
       }
 
       if ((type_flags & fold_item->to_type_flags) != 0) {
-        out_unfold_items[unfold_items_len].folded_codes_len = 1;
-        out_unfold_items[unfold_items_len].unfolded_code = fold_item->from_code;
+        out_unfold_items[unfold_items_len].folded_len = 1;
+        out_unfold_items[unfold_items_len].code = fold_item->from_code;
         unfold_items_len++;
       }
 
       if ((type_flags & FOLD_FULL) != 0 && (fold_item->to_type_flags & SPECIAL_FOLD_FULL) != 0) {
-        out_unfold_items[unfold_items_len].folded_codes_len = 1;
-        out_unfold_items[unfold_items_len].unfolded_code = fold_item->from_code;
+        out_unfold_items[unfold_items_len].folded_len = 1;
+        out_unfold_items[unfold_items_len].code = fold_item->from_code;
         unfold_items_len++;
       }
     }
@@ -248,14 +243,14 @@ size_t nk_enc_unicode_expand_case_unfold(
       }
 
       if ((type_flags & fold_item->to_type_flags) != 0) {
-        out_unfold_items[unfold_items_len].folded_codes_len = 2;
-        out_unfold_items[unfold_items_len].unfolded_code = fold_item->from_code;
+        out_unfold_items[unfold_items_len].folded_len = 2;
+        out_unfold_items[unfold_items_len].code = fold_item->from_code;
         unfold_items_len++;
       }
 
       if ((type_flags & FOLD_FULL) != 0 && (fold_item->to_type_flags & SPECIAL_FOLD_FULL) != 0) {
-        out_unfold_items[unfold_items_len].folded_codes_len = 2;
-        out_unfold_items[unfold_items_len].unfolded_code = fold_item->from_code;
+        out_unfold_items[unfold_items_len].folded_len = 2;
+        out_unfold_items[unfold_items_len].code = fold_item->from_code;
         unfold_items_len++;
       }
     }
@@ -276,14 +271,14 @@ size_t nk_enc_unicode_expand_case_unfold(
       }
 
       if ((type_flags & fold_item->to_type_flags) != 0) {
-        out_unfold_items[unfold_items_len].folded_codes_len = 3;
-        out_unfold_items[unfold_items_len].unfolded_code = fold_item->from_code;
+        out_unfold_items[unfold_items_len].folded_len = 3;
+        out_unfold_items[unfold_items_len].code = fold_item->from_code;
         unfold_items_len++;
       }
 
       if ((type_flags & FOLD_FULL) != 0 && (fold_item->to_type_flags & SPECIAL_FOLD_FULL) != 0) {
-        out_unfold_items[unfold_items_len].folded_codes_len = 3;
-        out_unfold_items[unfold_items_len].unfolded_code = fold_item->from_code;
+        out_unfold_items[unfold_items_len].folded_len = 3;
+        out_unfold_items[unfold_items_len].code = fold_item->from_code;
         unfold_items_len++;
       }
     }
@@ -292,12 +287,7 @@ size_t nk_enc_unicode_expand_case_unfold(
   return unfold_items_len;
 }
 
-nk_error_t nk_enc_unicode_iterate_case_fold(
-  const nk_encoding_t* enc NARAKU_ARG_UNUSED,
-  nk_fold_flag_t flags,
-  nk_case_fold_callback_t callback,
-  void* user_data
-) {
+nk_error_t nk_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data) {
   uint32_t type_flags = 0;
   if ((flags & NK_FOLD_FULL) != 0) {
     type_flags |= FOLD_FULL;
@@ -331,7 +321,7 @@ nk_error_t nk_enc_unicode_iterate_case_fold(
 
     if ((type_flags & item->to_type_flags) != 0) {
       size_t folded_codes_len = 0;
-      for (size_t j = 0; j < NK_ENC_MAX_FOLDED_CODES; j++) {
+      for (size_t j = 0; j < NK_MAX_FOLD_LEN; j++) {
         if (item->to_codes[j] == 0) {
           break;
         }
@@ -347,7 +337,7 @@ nk_error_t nk_enc_unicode_iterate_case_fold(
     if ((type_flags & FOLD_FULL) != 0 && (item->to_type_flags & SPECIAL_FOLD_FULL) != 0) {
       size_t special_index = SPECIAL_INDEX(item->to_type_flags);
       size_t len = UNICODE_SPECIAL_LENGTH(UNICODE_SPECIALS[special_index]);
-      uint32_t folded_codes[NK_ENC_MAX_FOLDED_CODES];
+      uint32_t folded_codes[NK_MAX_FOLD_LEN];
       for (size_t j = 0; j < len; j++) {
         folded_codes[j] = UNICODE_SPECIAL_CODE(UNICODE_SPECIALS[special_index + j]);
       }
@@ -361,30 +351,51 @@ nk_error_t nk_enc_unicode_iterate_case_fold(
   return NK_SUCCESS;
 }
 
-bool nk_enc_unicode_code_is_cprop(const nk_encoding_t* enc NARAKU_ARG_UNUSED, uint32_t code, nk_cprop_t cprop) {
-  if (cprop > NK_MAX_CPROP) {
-    return false;
+size_t nk_charset_unicode_unfold(
+  nk_fold_flag_t flags,
+  const uint32_t* codes,
+  size_t len,
+  nk_unfold_item_t* out_items,
+  size_t cap
+) {
+  // `unicode_unfold_all` writes at most `NK_MAX_UNFOLD_ITEMS` items for any
+  // folded sequence of Unicode (checked by the tests), with some margin here.
+  nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS * 2];
+  size_t count = unicode_unfold_all(flags, codes, len, items);
+  for (size_t i = 0; i < count && i < cap; i++) {
+    out_items[i] = items[i];
   }
-
-  size_t len = (size_t)UNICODE_CPROP_RANGES[cprop][0];
-  const uint32_t* intervals = &UNICODE_CPROP_RANGES[cprop][1];
-  return code_in_code_range(code, len, intervals);
+  return count;
 }
 
-nk_error_t nk_enc_unicode_get_cprop_code_range(
-  const nk_encoding_t* enc NARAKU_ARG_UNUSED,
-  nk_cprop_t cprop,
-  nk_code_range_delegation_t* out_delegation,
-  nk_static_code_range_t* out_code_range
-) {
+nk_prop_kind_t nk_charset_unicode_prop_kind(nk_cprop_t cprop) {
+  return cprop <= NK_MAX_CPROP ? NK_PROP_STATIC : NK_PROP_UNSUPPORTED;
+}
+
+bool nk_charset_unicode_prop_named(nk_cprop_t cprop) {
+  // Ruby does not accept `\p{Newline}`; the property is only for internal use.
+  return cprop <= NK_MAX_CPROP && cprop != NK_CPROP_NEWLINE;
+}
+
+nk_error_t nk_charset_unicode_prop_ranges(nk_cprop_t cprop, nk_ranges_t* out_ranges) {
   if (cprop > NK_MAX_CPROP) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }
 
-  size_t len = (size_t)UNICODE_CPROP_RANGES[cprop][0];
-  const uint32_t* intervals = &UNICODE_CPROP_RANGES[cprop][1];
-  out_code_range->len = len;
-  out_code_range->intervals = intervals;
-  *out_delegation = NK_ENC_NO_DELEGATION;
+  out_ranges->len = (size_t)UNICODE_CPROP_RANGES[cprop][0];
+  out_ranges->intervals = &UNICODE_CPROP_RANGES[cprop][1];
   return NK_SUCCESS;
 }
+
+const nk_charset_t nk_charset_unicode = {
+  .format_version = NK_CHARSET_FORMAT_VERSION,
+  .kind = NK_CHARSET_KIND_UNICODE,
+  .unicode_codes = true,
+  .scheme = NK_SCHEME_UTF_8,
+  .prop_count = 0,
+  .props = NULL,
+  .fold_count = 0,
+  .folds = NULL,
+  .unfold_count = 0,
+  .unfolds = NULL,
+};

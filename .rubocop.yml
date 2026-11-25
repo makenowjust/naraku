@@ -18,6 +18,7 @@ AllCops:
     - 'ruby-prototype/lib/mruby-scripts/**/*'
     - 'ruby-prototype/benchmark/data/**/*'
     - 'ruby-prototype/benchmark/results/**/*'
+    - 'tools/compat/**/*'
 
 Layout/FirstHashElementIndentation:
   EnforcedStyle: consistent

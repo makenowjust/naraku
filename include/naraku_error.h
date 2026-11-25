@@ -143,6 +143,9 @@ typedef enum nk_error {
   // Errors related to character properties:
   NK_ERR_INVALID_CHAR_PROP_NAME = -510,
   NK_ERR_UNSUPPORTED_CHAR_PROPERTY = -511,
+
+  // Errors related to charsets:
+  NK_ERR_CHARSET_NOT_AVAILABLE = -520,
 } nk_error_t;
 
 /**

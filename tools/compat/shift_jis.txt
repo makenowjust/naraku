@@ -1,0 +1,134 @@
+# Compat charset for Shift_JIS, extracted from ruby 4.0.10 by tools/extract_compat_charset.rb.
+# DO NOT EDIT. Intended differences from Ruby are listed in INTENDED_DIFFS of the script.
+# intended: C-6 SCRIPT_KATAKANA
+encoding Shift_JIS
+prop ALPHA 41-5A 61-7A
+prop BLANK 9-9 20-20
+prop CNTRL 0-1F 7F-7F
+prop DIGIT 30-39
+prop GRAPH 21-7E A1-FCFC
+prop LOWER 61-7A
+prop PRINT 20-7E A1-FCFC
+prop_internal XPOSIXPUNCT 21-2F 3A-40 5B-60 7B-7E
+prop SPACE 9-D 20-20
+prop UPPER 41-5A
+prop XDIGIT 30-39 41-46 61-66
+prop WORD 30-39 41-5A 5F-5F 61-7A A1-FCFC
+prop ALNUM 30-39 41-5A 61-7A
+prop ASCII 0-7F
+prop PUNCT 21-2F 3A-40 5B-60 7B-7E
+prop SCRIPT_LATIN 41-5A 61-7A 8260-8279 8281-829A
+prop SCRIPT_GREEK 839F-83B6 83BF-83D6
+prop SCRIPT_CYRILLIC 8440-8460 8470-8491
+prop SCRIPT_HIRAGANA 829F-82F1
+prop SCRIPT_KATAKANA A6-AF B1-DD 8340-8396
+prop SCRIPT_HAN 8157-8157 889F-9872 989F-EAA4
+fold 41 61
+fold 42 62
+fold 43 63
+fold 44 64
+fold 45 65
+fold 46 66
+fold 47 67
+fold 48 68
+fold 49 69
+fold 4A 6A
+fold 4B 6B
+fold 4C 6C
+fold 4D 6D
+fold 4E 6E
+fold 4F 6F
+fold 50 70
+fold 51 71
+fold 52 72
+fold 53 73
+fold 54 74
+fold 55 75
+fold 56 76
+fold 57 77
+fold 58 78
+fold 59 79
+fold 5A 7A
+fold 8260 8281
+fold 8261 8282
+fold 8262 8283
+fold 8263 8284
+fold 8264 8285
+fold 8265 8286
+fold 8266 8287
+fold 8267 8288
+fold 8268 8289
+fold 8269 828A
+fold 826A 828B
+fold 826B 828C
+fold 826C 828D
+fold 826D 828E
+fold 826E 828F
+fold 826F 8290
+fold 8270 8291
+fold 8271 8292
+fold 8272 8293
+fold 8273 8294
+fold 8274 8295
+fold 8275 8296
+fold 8276 8297
+fold 8277 8298
+fold 8278 8299
+fold 8279 829A
+fold 839F 83BF
+fold 83A0 83C0
+fold 83A1 83C1
+fold 83A2 83C2
+fold 83A3 83C3
+fold 83A4 83C4
+fold 83A5 83C5
+fold 83A6 83C6
+fold 83A7 83C7
+fold 83A8 83C8
+fold 83A9 83C9
+fold 83AA 83CA
+fold 83AB 83CB
+fold 83AC 83CC
+fold 83AD 83CD
+fold 83AE 83CE
+fold 83AF 83CF
+fold 83B0 83D0
+fold 83B1 83D1
+fold 83B2 83D2
+fold 83B3 83D3
+fold 83B4 83D4
+fold 83B5 83D5
+fold 83B6 83D6
+fold 8440 8470
+fold 8441 8471
+fold 8442 8472
+fold 8443 8473
+fold 8444 8474
+fold 8445 8475
+fold 8446 8476
+fold 8447 8477
+fold 8448 8478
+fold 8449 8479
+fold 844A 847A
+fold 844B 847B
+fold 844C 847C
+fold 844D 847D
+fold 844E 847E
+fold 844F 8480
+fold 8450 8481
+fold 8451 8482
+fold 8452 8483
+fold 8453 8484
+fold 8454 8485
+fold 8455 8486
+fold 8456 8487
+fold 8457 8488
+fold 8458 8489
+fold 8459 848A
+fold 845A 848B
+fold 845B 848C
+fold 845C 848D
+fold 845D 848E
+fold 845E 848F
+fold 845F 8490
+fold 8460 8491

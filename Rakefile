@@ -10,6 +10,18 @@ UNICODE_VERSION = '17.0.0'
 MRUBY_CONFIG = ENV.fetch('MRUBY_CONFIG', '../../build_config.rb')
 UNICODE_RUBY_SOURCES = FileList['tools/unicode/*.rb'].to_a.freeze
 
+# Compat charsets (D-7): name => [encoding for the reference Ruby, C symbol, scheme].
+# `tools/compat/NAME.txt` is extracted from the reference Ruby (the latest
+# release) by `rake naraku:extract_compat`, and checked by `rake naraku:check_compat`.
+COMPAT_CHARSETS = {
+  'ascii' => %w[US-ASCII nk_charset_ascii NK_SCHEME_US_ASCII],
+  'iso_8859_1' => %w[ISO-8859-1 nk_charset_iso_8859_1_compat NK_SCHEME_SINGLE_BYTE],
+  'shift_jis' => %w[Shift_JIS nk_charset_shift_jis_compat NK_SCHEME_SHIFT_JIS],
+}.freeze
+
+# The Ruby to extract and check the compat charsets with.
+REFERENCE_RUBY = ENV.fetch('REFERENCE_RUBY', 'ruby')
+
 GENERATED_HEADER_RULES = {
   'include/naraku_cprop_names.h' => {
     deps: ['tools/gen_cprop_names.rb', *UNICODE_RUBY_SOURCES],
@@ -19,14 +31,6 @@ GENERATED_HEADER_RULES = {
     deps: ['tools/gen_cprop_names.rb', *UNICODE_RUBY_SOURCES],
     command: "ruby tools/gen_cprop_names.rb #{UNICODE_VERSION} > src/.gen/name2cprop.gen.h",
   },
-  'src/.gen/cprop_range_ascii.gen.h' => {
-    deps: ['tools/gen_cprop_range.rb', *UNICODE_RUBY_SOURCES],
-    command: "ruby tools/gen_cprop_range.rb #{UNICODE_VERSION} --ascii > src/.gen/cprop_range_ascii.gen.h",
-  },
-  'src/.gen/case_map_ascii.gen.h' => {
-    deps: ['tools/gen_case_map.rb', *UNICODE_RUBY_SOURCES],
-    command: "ruby tools/gen_case_map.rb #{UNICODE_VERSION} --ascii > src/.gen/case_map_ascii.gen.h",
-  },
   'src/.gen/cprop_range_unicode.gen.h' => {
     deps: ['tools/gen_cprop_range.rb', *UNICODE_RUBY_SOURCES],
     command: "ruby tools/gen_cprop_range.rb #{UNICODE_VERSION} --unicode > src/.gen/cprop_range_unicode.gen.h",
@@ -35,22 +39,16 @@ GENERATED_HEADER_RULES = {
     deps: ['tools/gen_case_map.rb', *UNICODE_RUBY_SOURCES],
     command: "ruby tools/gen_case_map.rb #{UNICODE_VERSION} --unicode > src/.gen/case_map_unicode.gen.h",
   },
-  'src/encoding/.gen/cprop_range_iso_8859_1.gen.h' => {
-    deps: ['tools/gen_cprop_range.rb', *UNICODE_RUBY_SOURCES],
-    command: "ruby tools/gen_cprop_range.rb #{UNICODE_VERSION} --single-byte ISO-8859-1 --prefix iso_8859_1 > src/encoding/.gen/cprop_range_iso_8859_1.gen.h",
-  },
-  'src/encoding/.gen/case_map_iso_8859_1.gen.h' => {
-    deps: ['tools/gen_case_map.rb', *UNICODE_RUBY_SOURCES],
-    command: "ruby tools/gen_case_map.rb #{UNICODE_VERSION} --single-byte ISO-8859-1 --prefix iso_8859_1 > src/encoding/.gen/case_map_iso_8859_1.gen.h",
-  },
-  'src/encoding/.gen/cprop_range_shift_jis.gen.h' => {
-    deps: ['tools/gen_cprop_range.rb', *UNICODE_RUBY_SOURCES],
-    command: "ruby tools/gen_cprop_range.rb #{UNICODE_VERSION} --multi-byte2 Shift_JIS --prefix shift_jis > src/encoding/.gen/cprop_range_shift_jis.gen.h",
-  },
-  'src/encoding/.gen/case_map_shift_jis.gen.h' => {
-    deps: ['tools/gen_case_map.rb', *UNICODE_RUBY_SOURCES],
-    command: "ruby tools/gen_case_map.rb #{UNICODE_VERSION} --multi-byte2 Shift_JIS --prefix shift_jis > src/encoding/.gen/case_map_shift_jis.gen.h",
-  },
+  **COMPAT_CHARSETS.to_h do |name, (_, symbol, scheme)|
+    [
+      "src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
+      {
+        deps: ['tools/gen_compat_charset.rb', "tools/compat/#{name}.txt"],
+        command: "ruby tools/gen_compat_charset.rb tools/compat/#{name}.txt #{symbol} #{scheme} " \
+                 "> src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
+      },
+    ]
+  end,
 }.freeze
 
 GENERATED_HEADERS = GENERATED_HEADER_RULES.keys.freeze
@@ -78,6 +76,21 @@ end
 namespace :naraku do
   desc 'Generate Unicode/cprop headers'
   task codegen: GENERATED_HEADERS
+
+  desc 'Extract compat charsets from the reference Ruby (REFERENCE_RUBY)'
+  task :extract_compat do
+    COMPAT_CHARSETS.each do |name, (encoding, _, _)|
+      sh "#{REFERENCE_RUBY} tools/extract_compat_charset.rb #{UNICODE_VERSION} #{encoding} > tools/compat/#{name}.txt"
+    end
+  end
+
+  desc 'Check compat charsets against the reference Ruby (REFERENCE_RUBY)'
+  task :check_compat do
+    COMPAT_CHARSETS.each do |name, (encoding, _, _)|
+      sh "#{REFERENCE_RUBY} tools/extract_compat_charset.rb #{UNICODE_VERSION} #{encoding} --check tools/compat/#{name}.txt"
+    end
+    sh "#{REFERENCE_RUBY} tools/extract_compat_charset.rb #{UNICODE_VERSION} ASCII-8BIT --check tools/compat/ascii.txt"
+  end
 
   desc 'Build libnaraku.a (C build)'
   task build_lib: :codegen do

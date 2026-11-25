@@ -12,7 +12,7 @@
 #endif
 #else
 #define NARAKU_EXPORTED_FUNCTION
-#define NARAKU_EXPORTED_DATA
+#define NARAKU_EXPORTED_DATA extern
 #endif
 #endif
 

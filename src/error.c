@@ -131,6 +131,8 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"invalid character property name";
     case NK_ERR_UNSUPPORTED_CHAR_PROPERTY:
       return (const uint8_t*)"unsupported character property";
+    case NK_ERR_CHARSET_NOT_AVAILABLE:
+      return (const uint8_t*)"charset is not available for this encoding";
   }
 
   return (const uint8_t*)"BUG: unknown error";

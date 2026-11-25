@@ -27,6 +27,16 @@ nk_error_t pbuf_append(nk_pbuf_t* buf1, const nk_pbuf_t* buf2);
 nk_error_t pbuf_append_code(nk_pbuf_t* buf, const nk_encoding_t* enc, uint32_t code);
 
 /**
+ * Checks that `code` can be encoded in the scheme of `enc`.
+ */
+nk_error_t encode_code_check(const nk_encoding_t* enc, uint32_t code);
+
+/**
+ * Encodes `code` in the scheme of `enc` into `buf` of `cap` bytes.
+ */
+nk_error_t encode_code(const nk_encoding_t* enc, uint32_t code, uint8_t* buf, size_t cap, size_t* out_len);
+
+/**
  * Resizes the owned buffer in `buf` to fit its current length, if it is an owned buffer.
  */
 nk_error_t pbuf_resize(nk_pbuf_t* buf);
