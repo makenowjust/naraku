@@ -57,6 +57,12 @@ class CaseMapTest < Minitest::Test
     assert_equal u('SS'), mapped(UTF_8, :swapcase, u('ß'))
   end
 
+  def test_georgian_unassigned
+    # U+1CBB and U+1CBC are unassigned in the Mtavruli block: they do not change.
+    assert_equal u("\u1CBB"), mapped(UTF_8, :capitalize, u("\u1CBB"))
+    assert_equal u("\u1CBC"), mapped(UTF_8, :capitalize, u("\u1CBC"))
+  end
+
   def test_unicode_fold
     assert_equal u('ss'), mapped(UTF_8, :fold, u('ẞ'))
     assert_equal u('ss'), mapped(UTF_8, :fold, u('ß'))

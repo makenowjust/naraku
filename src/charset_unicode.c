@@ -508,18 +508,19 @@ size_t nk_charset_unicode_case_map(nk_casemap_op_t op, uint32_t options, uint32_
     return 1;
   }
 
-  // Georgian Mtavruli capitalizes to Mkhedruli (as Ruby does).
-  if (op == NK_CASEMAP_CAPITALIZE && code >= 0x1C90 && code <= 0x1CBF) {
-    out_codes[0] = code - (0x1C90 - 0x10D0);
-    return 1;
-  }
-
   uint32_t specials;
   uint32_t ordinary;
   case_map_types(op, &specials, &ordinary);
 
   const struct unicode_fold_item* fold_item = unicode_fold_item_lookup(code);
   if (fold_item != NULL) {
+    // Georgian Mtavruli capitalizes to Mkhedruli (as Ruby does). Only the
+    // assigned ones (they have case folding); unassigned codes do not change.
+    if (op == NK_CASEMAP_CAPITALIZE && code >= 0x1C90 && code <= 0x1CBF) {
+      out_codes[0] = code - (0x1C90 - 0x10D0);
+      return 1;
+    }
+
     size_t len = case_map_special(fold_item->to_type_flags, specials, out_codes);
     if (len > 0) {
       return len;
