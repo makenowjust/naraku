@@ -1,5 +1,7 @@
 #include <naraku_charset_internal.h>
 
+#include <string.h>  // for memcpy
+
 // ============================================================================
 //
 // Encodings defined by Naraku
@@ -190,4 +192,109 @@ nk_error_t nk_encoding_each_fold(
     }
   }
   return NK_SUCCESS;
+}
+
+// ============================================================================
+//
+// Case mapping
+//
+// ============================================================================
+
+static size_t
+case_map_code(const nk_charset_t* cs, nk_casemap_op_t op, uint32_t options, uint32_t code, uint32_t* out_codes) {
+  switch (cs->kind) {
+    case NK_CHARSET_KIND_UNICODE:
+      return nk_charset_unicode_case_map(op, options, code, out_codes);
+    case NK_CHARSET_KIND_TABLE:
+      return nk_charset_table_case_map(cs, op, options, code, out_codes);
+  }
+  out_codes[0] = code;
+  return 1;
+}
+
+size_t nk_encoding_case_map_code(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_casemap_op_t op,
+  uint32_t options,
+  uint32_t code,
+  uint32_t* out_codes
+) {
+  const nk_charset_t* cs = charset_of(enc, m);
+  if (cs == NULL) {
+    out_codes[0] = code;
+    return 1;
+  }
+  return case_map_code(cs, op, options, code, out_codes);
+}
+
+nk_casemap_t nk_encoding_case_map(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_casemap_op_t op,
+  uint32_t options,
+  const uint8_t* src,
+  size_t n,
+  uint8_t* dst,
+  size_t cap
+) {
+  nk_casemap_t result = {.read = 0, .written = 0, .error = NK_SUCCESS, .modified = false};
+  const nk_charset_t* cs = charset_of(enc, m);
+  if (cs == NULL) {
+    result.error = NK_ERR_CHARSET_NOT_AVAILABLE;
+    return result;
+  }
+
+  while (result.read < n) {
+    nk_char_t c = nk_scheme_next(enc->scheme, src + result.read, n - result.read);
+    if (c.status != NK_CHAR_VALID) {
+      result.error = NK_ERR_INVALID_BYTE_SEQUENCE;
+      return result;
+    }
+
+    uint32_t codes[NK_MAX_CASEMAP_LEN];
+    size_t count = case_map_code(cs, op, options, c.code, codes);
+
+    // Encode the whole mapping first, so that a character is written entirely or not at all.
+    uint8_t buf[NK_MAX_CASEMAP_LEN * NK_SCHEME_MAX_CHAR_LEN];
+    size_t len = 0;
+    for (size_t i = 0; i < count; i++) {
+      nk_encode_t e = nk_scheme_encode(enc->scheme, codes[i], buf + len, sizeof(buf) - len);
+      if (e.status != NK_ENCODE_OK) {
+        // The charset maps only to the characters of the scheme; keep the character as it is.
+        count = 1;
+        codes[0] = c.code;
+        memcpy(buf, src + result.read, c.len);
+        len = c.len;
+        break;
+      }
+      len += e.len;
+    }
+
+    if (len > cap - result.written) {
+      return result;
+    }
+
+    memcpy(dst + result.written, buf, len);
+    result.written += len;
+    result.read += c.len;
+    if (count != 1 || codes[0] != c.code) {
+      result.modified = true;
+    }
+    if (op == NK_CASEMAP_CAPITALIZE) {
+      op = NK_CASEMAP_DOWNCASE;
+    }
+  }
+  return result;
+}
+
+size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, size_t n) {
+  (void)op;
+  // A character of k bytes maps to at most NK_MAX_CASEMAP_LEN characters of at
+  // most k bytes each in the implemented schemes, except that an ASCII
+  // character may map to a 2-byte one in UTF-8 (`i` to `İ` with :turkic).
+  if (enc->scheme == NK_SCHEME_UTF_8) {
+    return n * NK_MAX_CASEMAP_LEN;
+  }
+  return n * 2;
 }

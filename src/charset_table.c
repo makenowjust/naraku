@@ -92,3 +92,43 @@ nk_charset_table_each_fold(const nk_charset_t* cs, nk_fold_flag_t flags, nk_fold
   }
   return NK_SUCCESS;
 }
+
+size_t nk_charset_table_case_map(
+  const nk_charset_t* cs,
+  nk_casemap_op_t op,
+  uint32_t options,
+  uint32_t code,
+  uint32_t* out_codes
+) {
+  uint8_t option = NK_CHARSET_CASE_MAP_OPTION_NONE;
+  if ((options & NK_CASEMAP_ASCII_ONLY) != 0) {
+    option = NK_CHARSET_CASE_MAP_OPTION_ASCII;
+  } else if ((options & NK_CASEMAP_TURKIC) != 0) {
+    option = NK_CHARSET_CASE_MAP_OPTION_TURKIC;
+  }
+
+  // Binary search for the first entry of `code`.
+  size_t lo = 0;
+  size_t hi = cs->case_map_count;
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (cs->case_maps[mid].code < code) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+
+  for (size_t i = lo; i < cs->case_map_count && cs->case_maps[i].code == code; i++) {
+    const nk_charset_case_map_t* entry = &cs->case_maps[i];
+    if (entry->op == (uint8_t)op && entry->option == option) {
+      for (size_t k = 0; k < entry->len; k++) {
+        out_codes[k] = entry->to[k];
+      }
+      return entry->len;
+    }
+  }
+
+  out_codes[0] = code;
+  return 1;
+}

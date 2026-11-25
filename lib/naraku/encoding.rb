@@ -128,11 +128,27 @@ module Naraku
       _fold_entries(Naraku.parse_fold_flags(options), MODES.fetch(mode)).each(&)
     end
 
+    CASE_MAP_OPS = { upcase: 0, downcase: 1, capitalize: 2, swapcase: 3, fold: 4 }.freeze
+    CASE_MAP_OPTIONS = { ascii: 1, turkic: 2, lithuanian: 4 }.freeze
+
+    def self.case_map_options(options) = options.sum { CASE_MAP_OPTIONS.fetch(it) }
+
+    # Returns `[read, written_bytes, error, modified]`. `cap` defaults to the bound.
+    def case_map(op, bytes, *options, cap: nil, mode: :compat)
+      _case_map(CASE_MAP_OPS.fetch(op), Encoding.case_map_options(options), bytes.b, cap, MODES.fetch(mode))
+    end
+
+    def case_map_bound(op, n) = _case_map_bound(CASE_MAP_OPS.fetch(op), n)
+
+    def case_map_code(op, code, *options, mode: :compat)
+      _case_map_code(CASE_MAP_OPS.fetch(op), Encoding.case_map_options(options), code, MODES.fetch(mode))
+    end
+
     def inspect
       "#<Naraku::Encoding #{name}>"
     end
 
     private :_scheme, :_next_char, :_scan, :_encode, :_charset?, :_prop_kind, :_prop_named?, :_has?,
-            :_prop_ranges, :_fold, :_unfold, :_fold_entries
+            :_prop_ranges, :_fold, :_unfold, :_fold_entries, :_case_map, :_case_map_code, :_case_map_bound
   end
 end

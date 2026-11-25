@@ -265,6 +265,111 @@ nk_error_t nk_encoding_each_fold(
   void* user_data
 );
 
+// ============================================================================
+//
+// Case mapping (String#upcase and so on)
+//
+// ============================================================================
+
+/**
+ * Operations of case mapping.
+ */
+typedef enum {
+  NK_CASEMAP_UPCASE = 0,
+  NK_CASEMAP_DOWNCASE = 1,
+  /**
+   * Titlecase for the first character of the input, and downcase for the rest.
+   * To continue after a call that read some characters, use
+   * `NK_CASEMAP_DOWNCASE`.
+   */
+  NK_CASEMAP_CAPITALIZE = 2,
+  NK_CASEMAP_SWAPCASE = 3,
+  /** Full case folding (`String#downcase(:fold)`). */
+  NK_CASEMAP_FOLD = 4,
+} nk_casemap_op_t;
+
+/**
+ * Options of case mapping (bitwise OR).
+ */
+enum {
+  /** Only ASCII characters are changed (`:ascii`). */
+  NK_CASEMAP_ASCII_ONLY = 1U << 0,
+  /** Turkic/Azeri rules for dotted and dotless I (`:turkic`). */
+  NK_CASEMAP_TURKIC = 1U << 1,
+  /**
+   * Lithuanian rules (`:lithuanian`). Not implemented: it has no effect, as in
+   * Ruby (Onigmo).
+   */
+  NK_CASEMAP_LITHUANIAN = 1U << 2,
+};
+
+/**
+ * The maximum number of codes one code maps to.
+ */
+#define NK_MAX_CASEMAP_LEN 3
+
+/**
+ * The result of `nk_encoding_case_map`.
+ */
+typedef struct {
+  /** The number of the read bytes (whole characters). */
+  size_t read;
+  /** The number of the written bytes. */
+  size_t written;
+  /**
+   * `NK_SUCCESS` if all the input was read or the output was full.
+   * `NK_ERR_INVALID_BYTE_SEQUENCE` if the input has an invalid or incomplete
+   * character at `read`. `NK_ERR_CHARSET_NOT_AVAILABLE` if the charset of the
+   * mode is not available.
+   */
+  nk_error_t error;
+  /** Whether some character was changed. */
+  bool modified;
+} nk_casemap_t;
+
+/**
+ * Maps the case of `src[0..n)` into `dst[0..cap)` with the charset of mode `m`
+ * (principle 3).
+ *
+ * It writes whole characters only: when the mapping of the next character does
+ * not fit in the rest of `dst`, it stops before the character. Call it again
+ * with the rest of the input to continue.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_casemap_t nk_encoding_case_map(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_casemap_op_t op,
+  uint32_t options,
+  const uint8_t* src,
+  size_t n,
+  uint8_t* dst,
+  size_t cap
+);
+
+/**
+ * Returns an upper bound of the number of the bytes `nk_encoding_case_map`
+ * writes for `n` bytes of input.
+ */
+NARAKU_EXPORTED_FUNCTION
+size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, size_t n);
+
+/**
+ * Maps the case of one code: writes the codes to `out_codes`
+ * (`NK_MAX_CASEMAP_LEN` codes) and returns their number (at least 1; a code
+ * without the mapping maps to itself). `NK_CASEMAP_CAPITALIZE` is the
+ * titlecase of the code.
+ */
+NARAKU_EXPORTED_FUNCTION
+size_t nk_encoding_case_map_code(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_casemap_op_t op,
+  uint32_t options,
+  uint32_t code,
+  uint32_t* out_codes
+);
+
 #ifdef __cplusplus
 }
 #endif

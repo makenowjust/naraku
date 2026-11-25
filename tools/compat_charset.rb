@@ -22,6 +22,21 @@ module CompatCharset
 
   Table = Struct.new(:ruby_version, :ruby_revision, :encoding, :props, :folds, keyword_init: true)
 
+  # A case mapping of strings (`String#upcase` and so on): `op` maps `code` to
+  # `to` with `option` (`none`, `ascii` or `turkic`). `op` is one of `upcase`,
+  # `downcase`, `capitalize` (the first character), `swapcase` and `fold`.
+  CaseMap = Struct.new(:op, :option, :code, :to, keyword_init: true)
+
+  # The case mapping table, separate from the case folding of regular
+  # expressions (in Ruby, they are different data).
+  CaseMapTable = Struct.new(:ruby_version, :ruby_revision, :encoding, :maps, keyword_init: true)
+
+  # A fix of the case mapping: `to` replaces the mapping (`[code]` removes it).
+  CaseMapFix = Struct.new(:id, :op, :option, :code, :to, keyword_init: true)
+
+  CASE_MAP_OPS = %w[upcase downcase capitalize swapcase fold].freeze
+  CASE_MAP_OPTIONS = %w[none ascii turkic].freeze
+
   COMPAT_DIR = File.expand_path('compat', __dir__)
 
   module_function
@@ -29,6 +44,64 @@ module CompatCharset
   def extracted_path(name) = File.join(COMPAT_DIR, "#{name}.extracted.txt")
 
   def fixes_path(name) = File.join(COMPAT_DIR, "#{name}.fixes.txt")
+
+  def case_map_extracted_path(name) = File.join(COMPAT_DIR, "#{name}.casemap.extracted.txt")
+
+  def case_map_fixes_path(name) = File.join(COMPAT_DIR, "#{name}.casemap.fixes.txt")
+
+  def load_case_map_extracted(path)
+    table = CaseMapTable.new(maps: [])
+    File.foreach(path, chomp: true) do |line|
+      next if line.empty? || line.start_with?('#')
+
+      keyword, *args = line.split
+      case keyword
+      when 'ruby'
+        table.ruby_version, table.ruby_revision = args
+      when 'encoding'
+        table.encoding = args[0]
+      when 'map'
+        op, option, code, *to = args
+        raise "#{path}: unknown line: #{line}" unless CASE_MAP_OPS.include?(op) && CASE_MAP_OPTIONS.include?(option)
+
+        table.maps << CaseMap.new(op:, option:, code: code.hex, to: to.map(&:hex))
+      else
+        raise "#{path}: unknown line: #{line}"
+      end
+    end
+    table
+  end
+
+  def load_case_map_fixes(path)
+    return [] unless File.exist?(path)
+
+    File.foreach(path, chomp: true).filter_map do |line|
+      next if line.empty? || line.start_with?('#')
+
+      keyword, id, kind, op, option, code, *to = line.split
+      raise "#{path}: unknown line: #{line}" unless keyword == 'fix' && kind == 'map'
+
+      CaseMapFix.new(id:, op:, option:, code: code.hex, to: to.map(&:hex))
+    end
+  end
+
+  # Returns the case mapping table with the fixes applied.
+  def apply_case_map(table, fixes)
+    maps = table.maps.map(&:dup)
+    fixes.each do |fix|
+      maps.reject! { it.op == fix.op && it.option == fix.option && it.code == fix.code }
+      maps << CaseMap.new(op: fix.op, option: fix.option, code: fix.code, to: fix.to) unless fix.to == [fix.code]
+    end
+    CaseMapTable.new(**table.to_h, maps:)
+  end
+
+  # Loads `NAME.casemap.extracted.txt` and `NAME.casemap.fixes.txt`, and
+  # returns `[extracted, fixes, applied]`.
+  def load_case_map(name)
+    extracted = load_case_map_extracted(case_map_extracted_path(name))
+    fixes = load_case_map_fixes(case_map_fixes_path(name))
+    [extracted, fixes, apply_case_map(extracted, fixes)]
+  end
 
   def parse_ranges(args) = normalize(args.map { |range| range.split('-').map(&:hex) })
 

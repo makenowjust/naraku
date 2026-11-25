@@ -14,7 +14,7 @@
 /**
  * The version of the layout below. Increase it on any change of the layout.
  */
-#define NK_CHARSET_FORMAT_VERSION 1
+#define NK_CHARSET_FORMAT_VERSION 2
 
 typedef enum {
   /** The Unicode charset: tables generated from the UCD (`src/charset_unicode.c`). */
@@ -60,6 +60,28 @@ typedef struct {
   uint32_t code;
 } nk_charset_unfold_t;
 
+/**
+ * The option of an entry of the case mapping table of a table charset.
+ */
+typedef enum {
+  NK_CHARSET_CASE_MAP_OPTION_NONE = 0,
+  NK_CHARSET_CASE_MAP_OPTION_ASCII = 1,
+  NK_CHARSET_CASE_MAP_OPTION_TURKIC = 2,
+} nk_charset_case_map_option_t;
+
+/**
+ * An entry of the case mapping table: `op` with `option` maps `code` to
+ * `to[0..len)`. Sorted by `code`, `op` and `option`. Only the codes that change
+ * are listed.
+ */
+typedef struct {
+  uint32_t code;
+  uint8_t op;
+  uint8_t option;
+  uint8_t len;
+  uint32_t to[NK_MAX_CASEMAP_LEN];
+} nk_charset_case_map_t;
+
 struct nk_charset {
   uint32_t format_version;
   nk_charset_kind_t kind;
@@ -80,6 +102,9 @@ struct nk_charset {
   const nk_charset_fold_t* folds;
   size_t unfold_count;
   const nk_charset_unfold_t* unfolds;
+  /** The case mapping of strings, separate from the case folding above. */
+  size_t case_map_count;
+  const nk_charset_case_map_t* case_maps;
 };
 
 // ============================================================================
@@ -115,6 +140,7 @@ size_t nk_charset_unicode_unfold(
   nk_unfold_item_t* out_items,
   size_t cap
 );
+size_t nk_charset_unicode_case_map(nk_casemap_op_t op, uint32_t options, uint32_t code, uint32_t* out_codes);
 nk_error_t nk_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data);
 
 const nk_charset_prop_t* nk_charset_table_find_prop(const nk_charset_t* cs, nk_cprop_t cprop);
@@ -126,6 +152,13 @@ size_t nk_charset_table_unfold(
   size_t len,
   nk_unfold_item_t* out_items,
   size_t cap
+);
+size_t nk_charset_table_case_map(
+  const nk_charset_t* cs,
+  nk_casemap_op_t op,
+  uint32_t options,
+  uint32_t code,
+  uint32_t* out_codes
 );
 nk_error_t
 nk_charset_table_each_fold(const nk_charset_t* cs, nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data);

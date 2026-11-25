@@ -191,7 +191,7 @@ class SchemeTest < Minitest::Test
 
   def test_word_at_a_time_paths
     # 17 ASCII bytes, "あ" (3 bytes), 9 ASCII bytes, a broken "\xE3\x81", and "z".
-    bytes = ('a' * 17) + "\u3042".b + ('b' * 9) + "\xE3\x81".b + 'z'
+    bytes = "#{'a' * 17}#{"\u3042".b}#{'b' * 9}#{"\xE3\x81".b}z"
     assert_equal 30, UTF_8.count(bytes)
     assert_equal [:broken, 29], UTF_8.scan(bytes)
     assert_equal 17, UTF_8.offset_of(bytes, 17)
@@ -310,7 +310,7 @@ class SchemeTest < Minitest::Test
         if first_invalid == bytes.bytesize
           # The valid-only variants agree with the general ones on valid bytes.
           assert_equal chars.size, enc.count_valid(bytes), message
-          (0..chars.size + 1).each do |index|
+          (0..(chars.size + 1)).each do |index|
             assert_equal enc.offset_of(bytes, index), enc.offset_of_valid(bytes, index), "#{message} at #{index}"
           end
         end

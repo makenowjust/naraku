@@ -387,6 +387,165 @@ nk_error_t nk_charset_unicode_prop_ranges(nk_cprop_t cprop, nk_ranges_t* out_ran
   return NK_SUCCESS;
 }
 
+// ============================================================================
+//
+// Case mapping
+//
+// ============================================================================
+
+static const struct unicode_case_map_item* unicode_case_map_item_lookup(uint32_t code) {
+  uint8_t bytes[3];
+  bytes[0] = (code >> 16) & 0xFF;
+  bytes[1] = (code >> 8) & 0xFF;
+  bytes[2] = code & 0xFF;
+  const struct unicode_table_entry* entry = unicode_case_map_table_lookup((const char*)bytes, 3);
+  if (entry == NULL) {
+    return NULL;
+  }
+  return UNICODE_CASE_MAP_ITEMS + entry->index;
+}
+
+// The special mappings an operation uses, and the ordinary mappings it uses.
+static void case_map_types(nk_casemap_op_t op, uint32_t* out_specials, uint32_t* out_ordinary) {
+  switch (op) {
+    case NK_CASEMAP_UPCASE:
+      *out_specials = SPECIAL_UPPER | SPECIAL_UPPER_TITLE;
+      *out_ordinary = UPPER;
+      return;
+    case NK_CASEMAP_DOWNCASE:
+      *out_specials = 0;
+      *out_ordinary = LOWER;
+      return;
+    case NK_CASEMAP_CAPITALIZE:
+      *out_specials = SPECIAL_TITLE | SPECIAL_UPPER_TITLE;
+      *out_ordinary = TITLE;
+      return;
+    case NK_CASEMAP_SWAPCASE:
+      *out_specials = SPECIAL_SWAP | SPECIAL_UPPER | SPECIAL_UPPER_TITLE;
+      *out_ordinary = LOWER | UPPER;
+      return;
+    case NK_CASEMAP_FOLD:
+      *out_specials = SPECIAL_FOLD_FULL;
+      *out_ordinary = FOLD_FULL;
+      return;
+  }
+  *out_specials = 0;
+  *out_ordinary = 0;
+}
+
+// Finds the special mapping of a type in `wanted` among the specials of
+// `type_flags`. The specials are stored in the order of their flags.
+static size_t case_map_special(uint32_t type_flags, uint32_t wanted, uint32_t* out_codes) {
+  static const uint32_t SPECIAL_ORDER[] = {
+    SPECIAL_FOLD_FULL,
+    SPECIAL_SWAP,
+    SPECIAL_TITLE,
+    SPECIAL_UPPER,
+    SPECIAL_UPPER_TITLE,
+  };
+
+  size_t index = SPECIAL_INDEX(type_flags);
+  for (size_t i = 0; i < sizeof(SPECIAL_ORDER) / sizeof(SPECIAL_ORDER[0]); i++) {
+    if ((type_flags & SPECIAL_ORDER[i]) == 0) {
+      continue;
+    }
+
+    size_t len = UNICODE_SPECIAL_LENGTH(UNICODE_SPECIALS[index]);
+    if ((wanted & SPECIAL_ORDER[i]) != 0) {
+      for (size_t k = 0; k < len; k++) {
+        out_codes[k] = UNICODE_SPECIAL_CODE(UNICODE_SPECIALS[index + k]);
+      }
+      return len;
+    }
+    index += len;
+  }
+  return 0;
+}
+
+#define LATIN_CAPITAL_I_WITH_DOT_ABOVE 0x0130
+#define LATIN_SMALL_DOTLESS_I 0x0131
+#define COMBINING_DOT_ABOVE 0x0307
+
+size_t nk_charset_unicode_case_map(nk_casemap_op_t op, uint32_t options, uint32_t code, uint32_t* out_codes) {
+  bool turkic = (options & NK_CASEMAP_TURKIC) != 0;
+  bool up = op == NK_CASEMAP_UPCASE || op == NK_CASEMAP_CAPITALIZE || op == NK_CASEMAP_SWAPCASE;
+  bool down = op == NK_CASEMAP_DOWNCASE || op == NK_CASEMAP_FOLD || op == NK_CASEMAP_SWAPCASE;
+
+  out_codes[0] = code;
+
+  // ASCII comes first (also with `NK_CASEMAP_ASCII_ONLY`).
+  if (code <= 'z') {
+    if (code >= 'a' && up) {
+      out_codes[0] = turkic && code == 'i' ? LATIN_CAPITAL_I_WITH_DOT_ABOVE : code - ('a' - 'A');
+    } else if (code >= 'A' && code <= 'Z' && down) {
+      out_codes[0] = turkic && code == 'I' ? LATIN_SMALL_DOTLESS_I : code + ('a' - 'A');
+    }
+    return 1;
+  }
+
+  // U+00B5 (MICRO SIGN) is the lowest non-ASCII code that changes.
+  if ((options & NK_CASEMAP_ASCII_ONLY) != 0 || code < 0x00B5) {
+    return 1;
+  }
+
+  if (code == LATIN_CAPITAL_I_WITH_DOT_ABOVE) {
+    if (!down) {
+      return 1;
+    }
+    out_codes[0] = 'i';
+    if (turkic) {
+      return 1;
+    }
+    out_codes[1] = COMBINING_DOT_ABOVE;  // make the dot above explicit
+    return 2;
+  }
+
+  if (code == LATIN_SMALL_DOTLESS_I) {
+    // Not involved in case folding.
+    if (up) {
+      out_codes[0] = 'I';
+    }
+    return 1;
+  }
+
+  // Georgian Mtavruli capitalizes to Mkhedruli (as Ruby does).
+  if (op == NK_CASEMAP_CAPITALIZE && code >= 0x1C90 && code <= 0x1CBF) {
+    out_codes[0] = code - (0x1C90 - 0x10D0);
+    return 1;
+  }
+
+  uint32_t specials;
+  uint32_t ordinary;
+  case_map_types(op, &specials, &ordinary);
+
+  const struct unicode_fold_item* fold_item = unicode_fold_item_lookup(code);
+  if (fold_item != NULL) {
+    size_t len = case_map_special(fold_item->to_type_flags, specials, out_codes);
+    if (len > 0) {
+      return len;
+    }
+    if ((fold_item->to_type_flags & ordinary) != 0) {
+      for (len = 0; len < NK_MAX_FOLD_LEN && fold_item->to_codes[len] != 0; len++) {
+        out_codes[len] = fold_item->to_codes[len];
+      }
+      return len;
+    }
+    return 1;
+  }
+
+  const struct unicode_case_map_item* item = unicode_case_map_item_lookup(code);
+  if (item != NULL) {
+    size_t len = case_map_special(item->type_flags, specials, out_codes);
+    if (len > 0) {
+      return len;
+    }
+    if ((item->type_flags & ordinary) != 0) {
+      out_codes[0] = item->to_code;
+    }
+  }
+  return 1;
+}
+
 const nk_charset_t nk_charset_unicode = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_UNICODE,
