@@ -100,7 +100,23 @@ typedef struct {
   /** A first byte below this value is a single-byte character (0x80, 0x100 or 0). */
   uint16_t single_byte_below;
   uint32_t flags;
+  /**
+   * The set of the bytes that are single-byte characters by themselves, as a
+   * bitmap (bit `b % 64` of `single_byte_chars[b / 64]`). It is not always a
+   * range below `single_byte_below`: in Shift_JIS, 0xA1..0xDF (the single-byte
+   * katakana) are also single-byte characters. Empty for the unimplemented
+   * schemes.
+   */
+  uint64_t single_byte_chars[4];
 } nk_scheme_info_t;
+
+/**
+ * Returns whether the byte `b` is a single-byte character by itself in the
+ * scheme of `info`.
+ */
+static inline bool nk_scheme_info_is_single_byte_char(const nk_scheme_info_t* info, uint8_t b) {
+  return (info->single_byte_chars[b / 64] >> (b % 64) & 1) != 0;
+}
 
 /**
  * The maximum length of a character in any scheme (6 for CESU-8).
@@ -114,6 +130,17 @@ typedef struct {
  */
 NARAKU_EXPORTED_FUNCTION
 const nk_scheme_info_t* nk_scheme_info(nk_scheme_t s);
+
+/**
+ * Returns whether the byte `b` can be a byte other than the first byte of a
+ * character (a continuation byte or a trail byte): 0x80..0xBF in UTF-8, and
+ * 0x40..0x7E and 0x80..0xFC in Shift_JIS. A search that goes backward can
+ * start at a byte for which this is false without finding the head of its
+ * character (Onigmo's `is_allowed_reverse_match`). Always false for the
+ * single-byte and the unimplemented schemes.
+ */
+NARAKU_EXPORTED_FUNCTION
+bool nk_scheme_can_be_non_first_byte(nk_scheme_t s, uint8_t b);
 
 // ============================================================================
 //
@@ -139,7 +166,7 @@ typedef struct {
    * the remaining bytes, so `p += r.len` is always safe.
    *
    * For an invalid or incomplete character, this is the minimum unit of the
-   * scheme (rule (A) of principle 8: 1 byte for ASCII-compatible schemes).
+   * scheme (the minimal-unit advance: 1 byte for ASCII-compatible schemes).
    */
   uint8_t len;
   /** A value of `nk_char_status_t`. */
@@ -207,13 +234,14 @@ nk_scan_t nk_scheme_scan(nk_scheme_t s, const uint8_t* p, size_t n);
 
 /**
  * Returns the number of characters, counting each invalid unit as one character
- * (rule (A)).
+ * (the minimal-unit advance).
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_scheme_count(nk_scheme_t s, const uint8_t* p, size_t n);
 
 /**
- * Returns the offset of the `index`-th character (0-origin) under rule (A), or
+ * Returns the offset of the `index`-th character (0-origin) under the
+ * minimal-unit advance, or
  * `n` if there are not more than `index` characters.
  */
 NARAKU_EXPORTED_FUNCTION
@@ -237,7 +265,7 @@ NARAKU_EXPORTED_FUNCTION
 size_t nk_scheme_offset_of_valid(nk_scheme_t s, const uint8_t* p, size_t n, size_t index);
 
 /**
- * Returns the length of the maximal invalid part at `p` (rule (B), used by
+ * Returns the length of the maximal invalid subpart at `p` (used by
  * `String#scrub`): the longest prefix that can still be the start of a valid
  * character, or 1 if there is no such prefix. Returns `0` if the character at
  * `p` is valid. `n` must be at least 1.
@@ -252,12 +280,22 @@ size_t nk_scheme_invalid_span(nk_scheme_t s, const uint8_t* p, size_t n);
 // ============================================================================
 
 /**
- * Returns the offset of the head of the character containing the byte at
- * `pos`, as decided by scanning forward from `p` under rule (A). Returns `n`
- * when `pos == n`. `pos` must be at most `n`.
+ * Returns the offset of the head of the containing sequence: the start of the
+ * sequence of code units that covers the byte at `pos`, where a sequence is
+ * what its first byte declares (it may be invalid or cut off by the end).
+ * Returns `n` when `pos == n`. `pos` must be at most `n`.
  *
- * This never allocates and never fails, also for broken bytes. For a scheme
- * with `NK_SCHEME_FLAG_BACK_LINEAR`, it may scan back to `p` in the worst case.
+ * - UTF-8: go back over at most 3 continuation bytes; if the byte found there
+ *   is a first byte whose declared length covers `pos`, that position,
+ *   otherwise `pos` itself. E.g. from the 0x9F of "F0 9F" it returns the F0.
+ * - Shift_JIS: the start of the sequence covering `pos`, where a byte that can
+ *   be the first byte of a double-byte character declares 2 bytes.
+ *
+ * For valid bytes, this agrees with the boundaries of the forward scan. For
+ * broken bytes it may not: the forward scan is the minimal-unit advance.
+ *
+ * This never allocates and never fails. For a scheme with
+ * `NK_SCHEME_FLAG_BACK_LINEAR`, it may scan back to `p` in the worst case.
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos);

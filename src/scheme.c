@@ -209,29 +209,36 @@ static const int8_t SHIFT_JIS_SECOND_BYTE_TABLE[] = {
 #define LINEAR NK_SCHEME_FLAG_BACK_LINEAR
 #define UNIMPL NK_SCHEME_FLAG_UNIMPLEMENTED
 
+// The sets of the single-byte characters (`single_byte_chars`).
+#define ALL_BYTES {UINT64_MAX, UINT64_MAX, UINT64_MAX, UINT64_MAX}
+#define NO_BYTES {0, 0, 0, 0}
+#define ASCII_BYTES {UINT64_MAX, UINT64_MAX, 0, 0}
+// 0x00..0x7F, and 0xA1..0xDF (bits 33..63 of the third word and bits 0..31 of the fourth).
+#define SHIFT_JIS_SINGLE_BYTES {UINT64_MAX, UINT64_MAX, UINT64_C(0xFFFFFFFE00000000), UINT64_C(0x00000000FFFFFFFF)}
+
 static const nk_scheme_info_t SCHEME_INFOS[NK_SCHEME_COUNT] = {
-  [NK_SCHEME_SINGLE_BYTE] = {1, 1, 0x100, ASCII | FIXED | SYNC},
-  [NK_SCHEME_US_ASCII] = {1, 1, 0x80, ASCII | FIXED | SYNC},
-  [NK_SCHEME_UTF_8] = {1, 4, 0x80, ASCII | UNICODE | SYNC},
-  [NK_SCHEME_WTF_8] = {1, 4, 0x80, ASCII | UNICODE | SYNC | UNIMPL},
-  [NK_SCHEME_CESU_8] = {1, 6, 0x80, ASCII | UNICODE | SYNC | UNIMPL},
-  [NK_SCHEME_UTF_16LE] = {2, 4, 0, UNICODE | START | UNIMPL},
-  [NK_SCHEME_UTF_16BE] = {2, 4, 0, UNICODE | START | UNIMPL},
-  [NK_SCHEME_WTF_16LE] = {2, 4, 0, UNICODE | START | UNIMPL},
-  [NK_SCHEME_WTF_16BE] = {2, 4, 0, UNICODE | START | UNIMPL},
-  [NK_SCHEME_UTF_32LE] = {4, 4, 0, UNICODE | FIXED | START | UNIMPL},
-  [NK_SCHEME_UTF_32BE] = {4, 4, 0, UNICODE | FIXED | START | UNIMPL},
-  [NK_SCHEME_SHIFT_JIS] = {1, 2, 0x80, ASCII | LINEAR},
-  [NK_SCHEME_EUC_JP] = {1, 3, 0x80, ASCII | LINEAR | UNIMPL},
-  [NK_SCHEME_EUC_KR] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL},
-  [NK_SCHEME_EUC_TW] = {1, 4, 0x80, ASCII | LINEAR | UNIMPL},
-  [NK_SCHEME_BIG5] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL},
-  [NK_SCHEME_BIG5_HKSCS] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL},
-  [NK_SCHEME_BIG5_UAO] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL},
-  [NK_SCHEME_GBK] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL},
-  [NK_SCHEME_CP949] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL},
-  [NK_SCHEME_GB18030] = {1, 4, 0x80, ASCII | LINEAR | UNIMPL},
-  [NK_SCHEME_EMACS_MULE] = {1, 4, 0x80, ASCII | SYNC | UNIMPL},
+  [NK_SCHEME_SINGLE_BYTE] = {1, 1, 0x100, ASCII | FIXED | SYNC, ALL_BYTES},
+  [NK_SCHEME_US_ASCII] = {1, 1, 0x80, ASCII | FIXED | SYNC, ASCII_BYTES},
+  [NK_SCHEME_UTF_8] = {1, 4, 0x80, ASCII | UNICODE | SYNC, ASCII_BYTES},
+  [NK_SCHEME_WTF_8] = {1, 4, 0x80, ASCII | UNICODE | SYNC | UNIMPL, NO_BYTES},
+  [NK_SCHEME_CESU_8] = {1, 6, 0x80, ASCII | UNICODE | SYNC | UNIMPL, NO_BYTES},
+  [NK_SCHEME_UTF_16LE] = {2, 4, 0, UNICODE | START | UNIMPL, NO_BYTES},
+  [NK_SCHEME_UTF_16BE] = {2, 4, 0, UNICODE | START | UNIMPL, NO_BYTES},
+  [NK_SCHEME_WTF_16LE] = {2, 4, 0, UNICODE | START | UNIMPL, NO_BYTES},
+  [NK_SCHEME_WTF_16BE] = {2, 4, 0, UNICODE | START | UNIMPL, NO_BYTES},
+  [NK_SCHEME_UTF_32LE] = {4, 4, 0, UNICODE | FIXED | START | UNIMPL, NO_BYTES},
+  [NK_SCHEME_UTF_32BE] = {4, 4, 0, UNICODE | FIXED | START | UNIMPL, NO_BYTES},
+  [NK_SCHEME_SHIFT_JIS] = {1, 2, 0x80, ASCII | LINEAR, SHIFT_JIS_SINGLE_BYTES},
+  [NK_SCHEME_EUC_JP] = {1, 3, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
+  [NK_SCHEME_EUC_KR] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
+  [NK_SCHEME_EUC_TW] = {1, 4, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
+  [NK_SCHEME_BIG5] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
+  [NK_SCHEME_BIG5_HKSCS] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
+  [NK_SCHEME_BIG5_UAO] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
+  [NK_SCHEME_GBK] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
+  [NK_SCHEME_CP949] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
+  [NK_SCHEME_GB18030] = {1, 4, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
+  [NK_SCHEME_EMACS_MULE] = {1, 4, 0x80, ASCII | SYNC | UNIMPL, NO_BYTES},
 };
 
 #undef ASCII
@@ -244,6 +251,17 @@ static const nk_scheme_info_t SCHEME_INFOS[NK_SCHEME_COUNT] = {
 
 const nk_scheme_info_t* nk_scheme_info(nk_scheme_t s) {
   return &SCHEME_INFOS[s];
+}
+
+bool nk_scheme_can_be_non_first_byte(nk_scheme_t s, uint8_t b) {
+  switch (s) {
+    case NK_SCHEME_UTF_8:
+      return (b & 0xC0) == 0x80;
+    case NK_SCHEME_SHIFT_JIS:
+      return SHIFT_JIS_SECOND_BYTE_TABLE[b] == 2;
+    default:
+      return false;
+  }
 }
 
 // ============================================================================
@@ -522,39 +540,61 @@ size_t nk_scheme_invalid_span(nk_scheme_t s, const uint8_t* p, size_t n) {
 //
 // ============================================================================
 
-static size_t utf_8_char_head(const uint8_t* p, size_t n, size_t pos) {
-  for (size_t k = 0; k < 4 && k <= pos; k++) {
-    size_t q = pos - k;
-    if ((p[q] & 0xC0) == 0x80) {
-      continue;
-    }
+// Backward scanning finds the head of the containing sequence: the start of the
+// sequence of code units that covers `pos`, where a sequence is what its first
+// byte declares, valid or not. It is not the boundary of the minimal-unit
+// advance: in UTF-8, from the 0x9F of "F0 9F" it returns the F0 (the first byte
+// of a 4-byte sequence that covers the 0x9F), as Onigmo's left_adjust_char_head
+// does.
 
-    nk_char_t r = utf_8_next(p + q, n - q);
-    if (r.status == NK_CHAR_VALID && q + r.len > pos) {
-      return q;
-    }
-    return pos;
-  }
-  return pos;
+// The length a UTF-8 first byte declares (1 for a byte that is not a first byte).
+static inline size_t utf_8_declared_len(uint8_t b) {
+  int8_t width = UTF_8_EXPECTED_WIDTH[b];
+  return width > 0 ? (size_t)width : 1;
 }
 
-static size_t shift_jis_char_head(const uint8_t* p, size_t n, size_t pos) {
+static size_t utf_8_char_head(const uint8_t* p, size_t pos) {
+  // Go back over at most 3 continuation bytes to a byte that is not one.
+  size_t k = 0;
+  while (k < 3 && k < pos && (p[pos - k] & 0xC0) == 0x80) {
+    k++;
+  }
+  size_t q = pos - k;
+  if (q == pos || (p[q] & 0xC0) == 0x80) {
+    return pos;
+  }
+  return q + utf_8_declared_len(p[q]) > pos ? q : pos;
+}
+
+// The length a Shift_JIS first byte declares (2 for a byte that can be the
+// first byte of a double-byte character, 1 otherwise).
+static inline size_t shift_jis_declared_len(uint8_t b) {
+  return SHIFT_JIS_FIRST_BYTE_TABLE[b] == 2 ? 2 : 1;
+}
+
+static size_t shift_jis_char_head(const uint8_t* p, size_t pos) {
   // If the byte before `k` cannot be the first byte of a double-byte
-  // character, no character crosses `k`, so `k` is the head of a character.
+  // sequence, no sequence crosses `k`, so `k` is the head of a sequence.
   size_t k = pos;
-  while (k > 0 && SHIFT_JIS_FIRST_BYTE_TABLE[p[k - 1]] == 2) {
+  while (k > 0 && shift_jis_declared_len(p[k - 1]) == 2) {
     k--;
   }
 
   size_t i = k;
   while (i < pos) {
-    size_t len = shift_jis_next(p + i, n - i).len;
+    size_t len = shift_jis_declared_len(p[i]);
     if (i + len > pos) {
       return i;
     }
     i += len;
   }
   return pos;
+}
+
+// The length of the sequence starting at `p` (for the cache of the schemes
+// with NK_SCHEME_FLAG_BACK_LINEAR).
+static inline size_t declared_len(nk_scheme_t s, const uint8_t* p) {
+  return s == NK_SCHEME_SHIFT_JIS ? shift_jis_declared_len(p[0]) : 1;
 }
 
 size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos) {
@@ -564,12 +604,12 @@ size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos
 
   switch (s) {
     case NK_SCHEME_UTF_8:
-      return utf_8_char_head(p, n, pos);
+      return utf_8_char_head(p, pos);
     case NK_SCHEME_SHIFT_JIS:
-      return shift_jis_char_head(p, n, pos);
+      return shift_jis_char_head(p, pos);
     default:
-      // Single-byte schemes, and unimplemented ones (every byte is an invalid
-      // character of length 1).
+      // Single-byte schemes, and unimplemented ones (every byte is a sequence
+      // of length 1).
       return pos;
   }
 }
@@ -608,7 +648,7 @@ size_t nk_scheme_char_head_cached(nk_scheme_t s, const uint8_t* p, size_t n, siz
   size_t i = cache->filled_to;
   while (i <= pos) {
     cache->bits[i / 64] |= (uint64_t)1 << (i % 64);
-    i += nk_scheme_next(s, p + i, n - i).len;
+    i += declared_len(s, p + i);
   }
   if (i > cache->filled_to) {
     cache->filled_to = i;

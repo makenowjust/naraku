@@ -113,6 +113,15 @@ static VALUE encoding_scheme(VALUE self) {
   return INT2FIX(naraku_encoding_get(self)->scheme);
 }
 
+static VALUE encoding_single_byte_char_p(VALUE self, VALUE byte) {
+  const nk_scheme_info_t* info = nk_scheme_info(naraku_encoding_get(self)->scheme);
+  return nk_scheme_info_is_single_byte_char(info, (uint8_t)NUM2UINT(byte)) ? Qtrue : Qfalse;
+}
+
+static VALUE encoding_can_be_non_first_byte_p(VALUE self, VALUE byte) {
+  return nk_scheme_can_be_non_first_byte(naraku_encoding_get(self)->scheme, (uint8_t)NUM2UINT(byte)) ? Qtrue : Qfalse;
+}
+
 // Returns `[status, len, code, missing]`.
 static VALUE encoding_next_char(VALUE self, VALUE bytes) {
   StringValue(bytes);
@@ -403,6 +412,8 @@ void Init_naraku_encoding(void) {
   rb_define_method(naraku_cEncoding, "_fold", encoding_fold, 3);
   rb_define_method(naraku_cEncoding, "_unfold", encoding_unfold, 3);
   rb_define_method(naraku_cEncoding, "_fold_entries", encoding_fold_entries, 2);
+  rb_define_method(naraku_cEncoding, "single_byte_char?", encoding_single_byte_char_p, 1);
+  rb_define_method(naraku_cEncoding, "can_be_non_first_byte?", encoding_can_be_non_first_byte_p, 1);
 
   rb_define_const(naraku_cEncoding, "SCHEME_COUNT", INT2FIX(NK_SCHEME_COUNT));
   rb_define_const(naraku_cEncoding, "MAX_CHAR_LEN", INT2FIX(NK_SCHEME_MAX_CHAR_LEN));

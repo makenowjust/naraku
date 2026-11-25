@@ -5,12 +5,14 @@ require_relative '../test_helper'
 # Tests of the scheme API (`include/naraku_scheme.h`).
 #
 # - Expected values written by hand: valid and invalid sequences of each
-#   scheme, the boundaries of characters under rule (A) (an invalid unit is
-#   one character), the invalid parts under rule (B) (`String#scrub`), and
+#   scheme, the boundaries of characters under the minimal-unit advance (an
+#   invalid unit is one character), the maximal invalid subparts
+#   (`String#scrub`), the head of the containing sequence (`char_head`), and
 #   encoding.
 # - Invariants checked exhaustively or randomly: `len` is in 1..n, `next`,
 #   `count`, `offset_of` and `scan` agree, `char_head` agrees with the forward
-#   scan, and `encode` and `next` are inverse.
+#   scan on valid bytes and with the definition of the head of the containing
+#   sequence on broken bytes, and `encode` and `next` are inverse.
 # The scheme names (e.g. `:utf_8`) contain numbers.
 # rubocop:disable Naming/VariableNumber
 class SchemeTest < Minitest::Test
@@ -109,8 +111,8 @@ class SchemeTest < Minitest::Test
     end
   end
 
-  # Rule (B): the maximal invalid part, the longest prefix that can still be
-  # the start of a valid character (used by `String#scrub`).
+  # The maximal invalid subpart: the longest prefix that can still be the
+  # start of a valid character (used by `String#scrub`).
   # [bytes, span]
   INVALID_SPAN_CASES = {
     UTF_8 => [
@@ -140,7 +142,7 @@ class SchemeTest < Minitest::Test
   end
 
   # ==========================================================================
-  # Rule (A): an invalid unit is one character
+  # The minimal-unit advance: an invalid unit is one character
   # ==========================================================================
 
   # [bytes, the offsets of the heads of the characters]
@@ -172,11 +174,136 @@ class SchemeTest < Minitest::Test
         end
         assert_equal bytes.bytesize, enc.offset_of(bytes, heads.size + 1), message
 
+        # On valid bytes, the head of the containing sequence is the boundary of the forward scan.
+        next unless enc.scan(bytes)[0] != :broken
+
         bytes.bytesize.times do |pos|
           assert_equal heads.select { it <= pos }.max, enc.char_head(bytes, pos), "#{message} at #{pos}"
         end
         assert_equal bytes.bytesize, enc.char_head(bytes, bytes.bytesize), message
       end
+    end
+  end
+
+  # ==========================================================================
+  # Single-byte characters and non-first bytes
+  # ==========================================================================
+
+  def test_single_byte_chars
+    assert SHIFT_JIS.single_byte_char?(0x41)
+    assert SHIFT_JIS.single_byte_char?(0xA1)
+    assert SHIFT_JIS.single_byte_char?(0xDF)
+    refute SHIFT_JIS.single_byte_char?(0x80)
+    refute SHIFT_JIS.single_byte_char?(0x81)
+    refute SHIFT_JIS.single_byte_char?(0xE0)
+    refute UTF_8.single_byte_char?(0x80)
+    refute US_ASCII.single_byte_char?(0x80)
+    assert ASCII_8BIT.single_byte_char?(0xFF)
+
+    # The set is exactly the bytes that are a valid character by themselves.
+    ENCODINGS.each do |enc|
+      (0x00..0xFF).each do |b|
+        status, len, = enc.next_char([b].pack('C'))
+        assert_equal status == :valid && len == 1, enc.single_byte_char?(b), "#{enc.name}: #{b.to_s(16)}"
+      end
+    end
+  end
+
+  def test_can_be_non_first_byte
+    assert UTF_8.can_be_non_first_byte?(0x80)
+    assert UTF_8.can_be_non_first_byte?(0xBF)
+    refute UTF_8.can_be_non_first_byte?(0xC2)
+    refute UTF_8.can_be_non_first_byte?(0x41)
+    assert SHIFT_JIS.can_be_non_first_byte?(0x40)
+    refute SHIFT_JIS.can_be_non_first_byte?(0x7F)
+    assert SHIFT_JIS.can_be_non_first_byte?(0xFC)
+    refute SHIFT_JIS.can_be_non_first_byte?(0xFD)
+    refute ASCII_8BIT.can_be_non_first_byte?(0x80)
+
+    # A byte can be a non-first byte iff it is one in some valid character.
+    [UTF_8, SHIFT_JIS].each do |enc|
+      non_first = (0x0000..0xFFFF).each_with_object(Set.new) do |code, set|
+        status, bytes = enc.encode_with_status(code)
+        next unless status == :ok
+
+        bytes.bytes.drop(1).each { set << it }
+      end
+      (0x00..0xFF).each do |b|
+        assert_equal non_first.include?(b), enc.can_be_non_first_byte?(b), "#{enc.name}: #{b.to_s(16)}"
+      end
+    end
+  end
+
+  # ==========================================================================
+  # The head of the containing sequence (char_head)
+  # ==========================================================================
+
+  # [bytes, the head for each position]. On broken bytes, it is not the
+  # boundary of the minimal-unit advance.
+  CHAR_HEAD_CASES = {
+    UTF_8 => [
+      # The first byte of a sequence cut off by the end covers the rest (as Onigmo).
+      ["\xF0\x9F", [0, 0]], ["a\xE3\x81", [0, 1, 1]], ["ab\xF0\x9F\x90", [0, 1, 2, 2, 2]],
+      # Invalid sequences that the first byte declares.
+      ["\xED\xA0\x80", [0, 0, 0]], ["\xE0\x80\x80", [0, 0, 0]],
+      # A first byte that does not cover, or no first byte within 3 bytes back.
+      ["\xC2\x80\x80", [0, 0, 2]], ["\xE3\x81\x81\x81", [0, 0, 0, 3]], ["\x80\x80A", [0, 1, 2]],
+      ["\xC0\x80\xC2\x80", [0, 1, 2, 2]]
+    ],
+    SHIFT_JIS => [
+      # A byte that can be a first byte declares 2 bytes, valid or not.
+      ["\x82\x20\x82\xA0", [0, 0, 2, 2]], ["\x80\x82\xA0", [0, 1, 1]], ["A\x82", [0, 1]],
+      ["\x81\x81\x81", [0, 0, 2]], ["\xFD\x40", [0, 1]]
+    ],
+    US_ASCII => [["a\x80b", [0, 1, 2]]],
+  }.freeze
+
+  def test_char_head
+    CHAR_HEAD_CASES.each do |enc, cases|
+      cases.each do |bytes, heads|
+        bytes = bytes.b
+        heads.each_with_index do |head, pos|
+          assert_equal head, enc.char_head(bytes, pos), "#{enc.name}: #{bytes.unpack1('H*')} at #{pos}"
+        end
+        assert_equal bytes.bytesize, enc.char_head(bytes, bytes.bytesize)
+      end
+    end
+  end
+
+  # The definition of the head of the containing sequence, for the invariants.
+  def self.containing_head(enc, bytes, pos)
+    return bytes.bytesize if pos == bytes.bytesize
+
+    b = bytes.bytes
+    case enc
+    when UTF_8
+      k = 0
+      k += 1 while k < 3 && k < pos && (b[pos - k] & 0xC0) == 0x80
+      q = pos - k
+      return pos if q == pos || (b[q] & 0xC0) == 0x80
+
+      declared =
+        case b[q]
+        when 0xC2..0xDF then 2
+        when 0xE0..0xEF then 3
+        when 0xF0..0xF4 then 4
+        else 1
+        end
+      q + declared > pos ? q : pos
+    when SHIFT_JIS
+      first = ->(x) { (0x81..0x9F).cover?(x) || (0xE0..0xFC).cover?(x) }
+      k = pos
+      k -= 1 while k.positive? && first.call(b[k - 1])
+      i = k
+      while i < pos
+        declared = first.call(b[i]) ? 2 : 1
+        return i if i + declared > pos
+
+        i += declared
+      end
+      pos
+    else
+      pos
     end
   end
 
@@ -317,7 +444,13 @@ class SchemeTest < Minitest::Test
         assert_equal first_invalid, enc.scan(bytes)[1], message
         assert_equal first_invalid == bytes.bytesize, enc.scan(bytes)[0] != :broken, message
 
-        heads = chars.flat_map { |offset, _, len| [offset] * len } + [bytes.bytesize]
+        heads =
+          if first_invalid == bytes.bytesize
+            # Valid: the boundaries of the forward scan.
+            chars.flat_map { |offset, _, len| [offset] * len } + [bytes.bytesize]
+          else
+            (0..bytes.bytesize).map { SchemeTest.containing_head(enc, bytes, it) }
+          end
         heads.each_with_index { |head, pos| assert_equal head, enc.char_head(bytes, pos), "#{message} at #{pos}" }
 
         span = enc.invalid_span(bytes)
