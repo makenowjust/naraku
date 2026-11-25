@@ -248,12 +248,17 @@ class SchemeTest < Minitest::Test
       ["\xED\xA0\x80", [0, 0, 0]], ["\xE0\x80\x80", [0, 0, 0]],
       # A first byte that does not cover, or no first byte within 3 bytes back.
       ["\xC2\x80\x80", [0, 0, 2]], ["\xE3\x81\x81\x81", [0, 0, 0, 3]], ["\x80\x80A", [0, 1, 2]],
-      ["\xC0\x80\xC2\x80", [0, 1, 2, 2]]
+      ["\xC0\x80\xC2\x80", [0, 1, 2, 2]],
+      # A stray continuation byte (not covered by a sequence) is its own head;
+      # Onigmo goes back to the previous character (char-head-stops-at-stray-continuation).
+      ["a\x80", [0, 1]], ["\xE3\x81\x82\x80", [0, 0, 0, 3]], ["\xC3\xA9\x80\x80", [0, 0, 2, 3]]
     ],
     SHIFT_JIS => [
       # A byte that can be a first byte declares 2 bytes, valid or not.
       ["\x82\x20\x82\xA0", [0, 0, 2, 2]], ["\x80\x82\xA0", [0, 1, 1]], ["A\x82", [0, 1]],
-      ["\x81\x81\x81", [0, 0, 2]], ["\xFD\x40", [0, 1]]
+      ["\x81\x81\x81", [0, 0, 2]], ["\xFD\x40", [0, 1]],
+      # A stray byte that can be a second byte, not covered by a double-byte sequence.
+      ["A\x40", [0, 1]], ["\x82\xA0\x40", [0, 0, 2]], ["\xA1\x80", [0, 1]], ["\xB1\xFC", [0, 1]]
     ],
     US_ASCII => [["a\x80b", [0, 1, 2]]],
   }.freeze
