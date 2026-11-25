@@ -9,14 +9,19 @@ require 'shellwords'
 UNICODE_VERSION = '17.0.0'
 UNICODE_RUBY_SOURCES = FileList['tools/unicode/*.rb'].to_a.freeze
 
-# Compat charsets (D-7): name => [C symbol, scheme]. They are made at build time
-# from `tools/compat/NAME.extracted.txt` (extracted from Ruby once by
-# `tools/extract_compat_charset.rb`) and `tools/compat/NAME.fixes.txt`.
+# Compat charsets (D-7): name => [C symbol, scheme]. They are made from the
+# correct data (the UCD and `tools/compat/mappings`) and the quirks of Onigmo
+# kept for compatibility (`tools/compat_rules.rb`).
 COMPAT_CHARSETS = {
   'ascii' => %w[nk_charset_ascii NK_SCHEME_US_ASCII],
   'iso_8859_1' => %w[nk_charset_iso_8859_1_compat NK_SCHEME_SINGLE_BYTE],
   'shift_jis' => %w[nk_charset_shift_jis_compat NK_SCHEME_SHIFT_JIS],
 }.freeze
+
+# The version of Ruby whose converters the mappings of the compat charsets are
+# checked against (`tools/check_mappings.rb`). Run with that Ruby, e.g.
+# `CONVERTER_RUBY="mise exec ruby@4.0.10 -- ruby" rake naraku:check_mappings`.
+CONVERTER_RUBY_VERSION = '4.0.10'
 
 # The command to load the test files (the tests run on the Ruby running rake).
 TEST_LOADER = 'Dir.glob("test/**/*_test.rb").sort.each { require File.expand_path(it) }'
@@ -42,8 +47,9 @@ GENERATED_HEADER_RULES = {
     [
       "src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
       {
-        deps: ['tools/gen_compat_charset.rb', 'tools/compat_charset.rb', *FileList["tools/compat/#{name}.*.txt"]],
-        command: "ruby tools/gen_compat_charset.rb #{name} #{symbol} #{scheme} " \
+        deps: ['tools/gen_compat_charset.rb', 'tools/compat_charset.rb', 'tools/compat_rules.rb',
+               *FileList['tools/compat/mappings/*.TXT'], *UNICODE_RUBY_SOURCES],
+        command: "ruby tools/gen_compat_charset.rb #{UNICODE_VERSION} #{name} #{symbol} #{scheme} " \
                  "> src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
       },
     ]
@@ -87,6 +93,31 @@ end
 namespace :naraku do
   desc 'Generate Unicode/cprop headers'
   task codegen: GENERATED_HEADERS
+
+  desc "Check the mappings of the compat charsets against Ruby #{CONVERTER_RUBY_VERSION}'s converters"
+  task :check_mappings do
+    # The Ruby of the converters runs outside the bundle of this Rakefile.
+    Bundler.with_unbundled_env do
+      sh("#{ENV.fetch('CONVERTER_RUBY', 'ruby')} tools/check_mappings.rb #{CONVERTER_RUBY_VERSION}")
+    end
+  end
+
+  # The generated headers are in the repository, so that building Naraku does
+  # not need Ruby. This task checks that they are the same as the output of the
+  # generators.
+  desc 'Check that the generated headers in the repository match the generators'
+  task :check_generated do
+    out_dir = 'build/check_generated'
+    rm_rf out_dir
+    stale = GENERATED_HEADER_RULES.filter_map do |target, rule|
+      out = File.join(out_dir, target)
+      mkdir_p File.dirname(out)
+      sh(rule[:command].sub(/> #{Regexp.escape(target)}\z/, "> #{out}"))
+      target unless FileUtils.compare_file(target, out)
+    end
+    abort "The generated headers differ from the generators: #{stale.join(', ')}" unless stale.empty?
+    puts 'The generated headers match the generators.'
+  end
 
   desc 'Build libnaraku.a (C build)'
   task build_lib: :codegen do

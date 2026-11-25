@@ -41,7 +41,8 @@ module Unicode
       #
       # See https://www.unicode.org/reports/tr18/#RL1.2 and https://www.unicode.org/reports/tr44/#UAX44-LM3.
 
-      name.downcase(:fold).gsub(/[- _]+/, '')
+      # The names are ASCII, so an ASCII-only case conversion is enough.
+      name.tr('A-Z', 'a-z').gsub(/[- _]+/, '')
     end
 
     Cprop = Data.define(

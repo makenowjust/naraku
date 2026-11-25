@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../test_helper'
-require_relative '../../tools/compat_charset'
+require_relative '../../tools/compat_rules'
 
 # Tests of case mapping (`nk_encoding_case_map`), with expected values,
 # invariants, and the fixed tables of the compat charsets (D-16).
@@ -179,23 +179,20 @@ class CaseMapTest < Minitest::Test
   end
 
   # ==========================================================================
-  # The fixed tables of the compat charsets
+  # The compat charsets and their specification (tools/compat_rules.rb)
   # ==========================================================================
 
-  COMPAT = {
-    'ascii' => [US_ASCII, 0x00..0x7F],
-    'iso_8859_1' => [ISO_8859_1, 0x00..0xFF],
-    'shift_jis' => [SHIFT_JIS, nil],
-  }.freeze
+  COMPAT = { 'ascii' => US_ASCII, 'iso_8859_1' => ISO_8859_1, 'shift_jis' => SHIFT_JIS }.freeze
 
-  def test_compat_case_maps_are_extracted_tables_with_fixes
-    COMPAT.each do |name, (enc, range)|
-      _, _, table = CompatCharset.load_case_map(name)
+  def test_compat_case_maps_are_the_rules
+    COMPAT.each do |name, enc|
+      _, table = CompatRules.build(name, '17.0.0')
       maps = table.maps.to_h { [[it.op, it.option, it.code], it.to] }
-      codes = range ? range.to_a : maps.keys.map(&:last).uniq + [0x8140, 0x82A0, 0xB1]
-      codes.each do |code|
+      CompatRules.charset(name).codes.each do |code|
         CompatCharset::CASE_MAP_OPS.each do |op|
           CompatCharset::CASE_MAP_OPTIONS.each do |option|
+            next if op == 'fold' && option != 'none'
+
             options = option == 'none' ? [] : [option.to_sym]
             expected = maps.fetch([op, option, code], [code])
             assert_equal expected, enc.case_map_code(op.to_sym, code, *options), "#{name} #{op} #{option} #{code.to_s(16)}"
@@ -205,10 +202,9 @@ class CaseMapTest < Minitest::Test
     end
   end
 
-  def test_extracted_case_maps_record_ruby
-    COMPAT.each_key do |name|
-      extracted, = CompatCharset.load_case_map(name)
-      assert_equal %w[4.0.10 a704b7cd95], [extracted.ruby_version, extracted.ruby_revision], name
-    end
+  # :turkic falls back to the ordinary mapping when İ and ı are not in the charset.
+  def test_turkic_fallback
+    assert_equal 'I'.b, mapped(ISO_8859_1, :upcase, 'i'.b, :turkic)
+    assert_equal 'i'.b, mapped(ISO_8859_1, :downcase, 'I'.b, :turkic)
   end
 end

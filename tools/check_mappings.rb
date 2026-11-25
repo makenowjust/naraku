@@ -1,0 +1,55 @@
+# frozen_string_literal: true
+
+# Checks the mappings "code -> Unicode" of the compat charsets (the original
+# tables with the alignments, `tools/compat_rules.rb`) against Ruby's
+# converters (`String#encode` to UTF-8).
+#
+# The converters stay in Ruby outside Naraku, so this is the only comparison
+# with Ruby (an exception of D-16). It is a check task, not a unit test, and it
+# compares only the mappings, not the properties, the case folding or the case
+# mapping. It does not use the features Naraku replaces: the input bytes are
+# built from integers, and the output bytes are read with `unpack('U*')`.
+#
+# Usage (with Ruby VERSION):
+#
+#   ruby tools/check_mappings.rb VERSION
+
+require_relative 'compat_rules'
+
+version = ARGV[0] or abort 'usage: check_mappings.rb VERSION'
+abort "the mappings are checked against Ruby #{version} (this is #{RUBY_VERSION})" unless version == RUBY_VERSION
+
+ENCODINGS = { 'ascii' => 'US-ASCII', 'iso_8859_1' => 'ISO-8859-1', 'shift_jis' => 'Shift_JIS' }.freeze
+
+def bytes_of(code) = code < 0x100 ? [code].pack('C') : [code].pack('n')
+
+def convert(bytes, encoding)
+  bytes.dup.force_encoding(encoding).encode('UTF-8').b.unpack('U*')
+rescue Encoding::UndefinedConversionError, Encoding::InvalidByteSequenceError
+  nil
+end
+
+failures = []
+ENCODINGS.each do |name, encoding|
+  charset = CompatRules.charset(name)
+  differences = charset.codes.filter_map do |code|
+    expected = charset.unicode[code] && [charset.unicode[code]]
+    actual = convert(bytes_of(code), encoding)
+    next if expected == actual
+
+    format('  %<code>X: Naraku %<naraku>s / Ruby %<ruby>s',
+           code:, naraku: expected ? format('U+%04X', expected[0]) : 'none',
+           ruby: actual ? actual.map { format('U+%04X', it) }.join(' ') : 'none')
+  end
+  puts "#{encoding}: #{charset.codes.size} codes, #{differences.size} differences"
+  failures << [encoding, differences] unless differences.empty?
+end
+
+unless failures.empty?
+  failures.each do |encoding, differences|
+    warn "#{encoding}:"
+    differences.each { warn it }
+  end
+  abort 'The mappings differ from Ruby\'s converters. Update CONVERTER_ALIGNMENTS in tools/compat_rules.rb ' \
+        '(after checking that the converter is not wrong).'
+end

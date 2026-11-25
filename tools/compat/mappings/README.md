@@ -1,0 +1,38 @@
+# Mapping tables
+
+The mapping tables of coded character sets that the compat charsets use as
+correct data (`tools/compat_rules.rb`). They are taken from their original
+sources outside Ruby, so that Naraku does not depend on Ruby's data.
+
+| File | Source | Retrieved | SHA-256 |
+|---|---|---|---|
+| `JIS0208.TXT` | https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/JIS/JIS0208.TXT | 2026-11-25T19:34Z | `1c571870457f19c97720631fa83ee491549a96ba1436da1296786a67d8632e87` |
+| `JIS0201.TXT` | https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/JIS/JIS0201.TXT | 2026-11-25T19:34Z | `3f26a4c8c083cb6303dcdfcac2b73e8119c1cc1a7da1736fc7435f6efbd037de` |
+| `8859-1.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-1.TXT | 2026-11-25T19:34Z | `2a06a462bf74ae65a77b700f235ac05156ac20f4aaefe39f09cc20d50628bb5e` |
+
+The files are © Unicode, Inc. See the terms of use noted in each file
+(https://www.unicode.org/terms_of_use.html).
+
+The names of the original tables do not match the names of Ruby's encodings
+(e.g. WHATWG's `shift_jis` is Windows-31J). The tables for each Ruby encoding:
+
+| Ruby encoding | Compat charset | Tables |
+|---|---|---|
+| US-ASCII, ASCII-8BIT | `ascii` | none (ASCII: U+0000..U+007F) |
+| ISO-8859-1 | `iso_8859_1` | `8859-1.TXT` |
+| Shift_JIS (the JIS flavor: 0x8160 is U+301C) | `shift_jis` | ASCII for 0x00..0x7F, the katakana part of `JIS0201.TXT` for 0xA1..0xDF, `JIS0208.TXT` (its first column is the Shift_JIS code) for the double-byte characters, and the alignments M-1 and M-2 |
+
+- `JIS0201.TXT`: only the katakana part (0xA1..0xDF) is used. Its Roman part
+  maps 0x5C to YEN SIGN and 0x7E to OVERLINE, but in Naraku 0x00..0x7F are
+  always ASCII in every charset (D-14), as Ruby's encodings treat them.
+- Double-byte codes of the Shift_JIS structure that `JIS0208.TXT` does not map
+  are valid characters without a Unicode mapping.
+
+Where the original tables and Ruby's converters disagree, Naraku follows Ruby's
+converter by the alignments in `tools/compat_rules.rb` (`CONVERTER_ALIGNMENTS`),
+each with its source in Ruby's conversion tables:
+
+| Id | Code | Original table | Ruby's converter |
+|---|---|---|---|
+| M-1 | Shift_JIS 0x815C | U+2015 HORIZONTAL BAR | U+2014 EM DASH |
+| M-2 | Shift_JIS 0x815F | U+005C REVERSE SOLIDUS | U+FF3C FULLWIDTH REVERSE SOLIDUS |

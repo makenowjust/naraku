@@ -1,16 +1,14 @@
 # frozen_string_literal: true
 
 require_relative '../test_helper'
-require_relative '../../tools/compat_charset'
+require_relative '../../tools/compat_rules'
 
 # Tests of the charsets (`include/naraku_encoding.h`).
 #
-# - The compat charsets against their source of truth in the repository:
-#   `tools/compat/NAME.extracted.txt` (extracted from Ruby once) and
-#   `tools/compat/NAME.fixes.txt` (one fix per item of behavior-changes.md).
-#   Every fix must actually change the extracted table, and the charset must
-#   be the same as the extracted table except for the fixes, so that a
-#   difference that is not listed is found.
+# - The compat charsets against their specification: the correct data (the UCD
+#   and the original mapping tables) with the quirk rules
+#   (`tools/compat_rules.rb`). Every quirk must have an effect, and the
+#   charsets in C must be what the rules make. Nothing is compared with Ruby.
 # - Expected values written by hand: representative characters and their
 #   properties, the classes of case folding, and the names of `\p{...}`.
 # - Invariants: the ranges are sorted and agree with `has?`, `fold` and
@@ -42,61 +40,73 @@ class CharsetTest < Minitest::Test
   end
 
   # ==========================================================================
-  # The compat charsets and their source of truth
+  # The compat charsets and their specification
   # ==========================================================================
 
-  def test_extracted_tables_record_ruby
-    COMPAT.each_key do |name|
-      extracted, = CompatCharset.load(name)
-      assert_equal %w[4.0.10 a704b7cd95], [extracted.ruby_version, extracted.ruby_revision], name
-    end
-  end
+  UNICODE_VERSION = '17.0.0'
 
-  def test_fixes_change_the_extracted_tables
-    _, fixes, = CompatCharset.load('shift_jis')
-    assert_equal %w[C-6], fixes.map(&:id)
+  def member?(ranges, code) = ranges.any? { |a, b| code.between?(a, b) }
 
-    COMPAT.each_key do |name|
-      extracted, fixes, = CompatCharset.load(name)
-      fixes.each do |fix|
-        prop = extracted.props.find { it.constant_name == fix.constant_name }
-        overlap = CompatCharset.intersect(prop.ranges, fix.ranges)
-        if fix.op == :add
-          assert_empty overlap, "#{name}: #{fix.id} adds codes that the extracted table already has"
-        else
-          assert_equal fix.ranges, overlap, "#{name}: #{fix.id} removes codes that the extracted table does not have"
-        end
-      end
-    end
-  end
-
-  def test_compat_charsets_are_extracted_tables_with_fixes
+  def test_compat_charsets_are_the_rules
     COMPAT.each do |name, encodings|
-      extracted, fixes, applied = CompatCharset.load(name)
+      table, = CompatRules.build(name, UNICODE_VERSION)
+      codes = CompatRules.charset(name).codes
+      folds = table.folds.to_h { [[it.code, it.full_only], it.to] }
       encodings.each do |enc|
-        extracted.props.each do |prop|
-          lookup_name = prop.name
+        table.props.each do |prop|
           message = "#{enc.name}: #{prop.constant_name}"
-          assert_equal :static, enc.prop_kind(cprop(lookup_name)), message
-          assert_equal prop.named, enc.prop_named?(cprop(lookup_name)), message
-
-          actual = ranges_of(enc, lookup_name)
-          assert_equal applied.props.find { it.constant_name == prop.constant_name }.ranges, actual, message
-
-          # Only the fixes differ from the extracted table.
-          fixed = CompatCharset.normalize(fixes.select { it.constant_name == prop.constant_name }.flat_map(&:ranges))
-          difference = CompatCharset.symmetric_difference(prop.ranges, actual)
-          assert_equal difference, CompatCharset.intersect(difference, fixed), "#{message}: a difference not in the fixes"
+          assert_equal :static, enc.prop_kind(cprop(prop.name)), message
+          assert_equal prop.named, enc.prop_named?(cprop(prop.name)), message
+          codes.each do |code|
+            assert_equal member?(prop.ranges, code), enc.has?(code, prop.name), "#{message} #{code.to_s(16)}"
+          end
         end
 
-        folds = extracted.folds.to_h { [[it.code, it.full_only], it.to] }
-        valid_codes(enc).each do |code|
+        codes.each do |code|
           assert_equal folds.fetch([code, false], [code]), enc.fold(code), "#{enc.name}: fold #{code.to_s(16)}"
           expected_full = folds[[code, true]] || folds.fetch([code, false], [code])
           assert_equal expected_full, enc.fold(code, :full), "#{enc.name}: full fold #{code.to_s(16)}"
         end
       end
     end
+  end
+
+  # Every quirk changes the charset from the correct data, so that a quirk
+  # without an effect (e.g. after a change of the correct data) is found.
+  def test_every_quirk_has_an_effect
+    COMPAT.each_key do |name|
+      all = CompatRules.quirks_for(name).map(&:id)
+      with = CompatRules.build(name, UNICODE_VERSION)
+      all.each do |id|
+        without = CompatRules.build(name, UNICODE_VERSION, quirks: all - [id])
+        refute_equal with.map(&:to_h), without.map(&:to_h), "#{name}: #{id} has no effect"
+      end
+    end
+  end
+
+  # With no quirk, a compat charset is the correct data: e.g. Shift_JIS has
+  # the Unicode properties of the mapped characters.
+  def test_correct_data_without_quirks
+    table, case_maps = CompatRules.build('shift_jis', UNICODE_VERSION, quirks: [])
+    props = table.props.to_h { [it.constant_name, it.ranges] }
+    assert member?(props['ALPHA'], 0x82A0) # あ
+    assert member?(props['UPPER'], 0x8260) # Ａ
+    assert member?(props['SPACE'], 0x8140) # the ideographic space
+    assert member?(props['SCRIPT_HIRAGANA'], 0x8154) # ゝ (row 1)
+    refute member?(props['WORD'], 0x8141) # 、
+    assert_includes case_maps.maps.map(&:to_h), { op: 'upcase', option: 'none', code: 0x8281, to: [0x8260] }
+  end
+
+  # The alignments to Ruby's converters (M-1, M-2) on the original tables.
+  def test_converter_alignments
+    sjis = CompatRules.charset('shift_jis')
+    assert_equal 0x2014, sjis.unicode[0x815C]
+    assert_equal 0xFF3C, sjis.unicode[0x815F]
+    assert_equal 0x301C, sjis.unicode[0x8160] # the JIS flavor
+    assert_equal 0xFF61, sjis.unicode[0xA1]
+    assert_equal 0x5C, sjis.unicode[0x5C] # ASCII (D-14), not YEN SIGN
+    assert_nil sjis.unicode[0xF040] # a user-defined code: valid, without a mapping
+    assert_includes sjis.codes, 0xF040
   end
 
   # ==========================================================================
