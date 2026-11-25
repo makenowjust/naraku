@@ -8,6 +8,8 @@ AllCops:
     - 'build_config.rb'
     - 'ruby-prototype/**/*'
     - 'tools/**/*'
+    - 'lib/**/*'
+    - 'ext/**/*.rb'
     - 'test/**/*'
     - 'mrbgems/mruby-naraku/mrblib/**/*'
     - 'mrbgems/mruby-naraku/mrbgem.rake'

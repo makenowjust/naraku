@@ -526,7 +526,7 @@ class ParserTest < Mtest::Test
   def test_meta_control_escape
     result = parse('\M-a', encoding: Naraku::Encoding::ASCII_8BIT)
     assert_equal :literal, result[:type]
-    assert_equal "\xe1", result[:buf].bytes.map(&:chr).join
+    assert_equal [0xE1], result[:buf].bytes
 
     result = parse('\C-a', encoding: Naraku::Encoding::ASCII_8BIT)
     assert_equal :literal, result[:type]
@@ -554,11 +554,11 @@ class ParserTest < Mtest::Test
 
     result = parse('\M-\C-a', encoding: Naraku::Encoding::ASCII_8BIT)
     assert_equal :literal, result[:type]
-    assert_equal "\x81", result[:buf].bytes.map(&:chr).join
+    assert_equal [0x81], result[:buf].bytes
 
     result = parse('\M-\ca', encoding: Naraku::Encoding::ASCII_8BIT)
     assert_equal :literal, result[:type]
-    assert_equal "\x81", result[:buf].bytes.map(&:chr).join
+    assert_equal [0x81], result[:buf].bytes
   end
 
   def test_standard_escapes
@@ -752,7 +752,7 @@ class ParserTest < Mtest::Test
     assert_equal :quantifier, result[:type]
     assert_equal 0, result[:min]
     assert_equal false, result[:has_max]
-    assert_equal nil, result[:max]
+    assert_nil result[:max]
     assert_equal :greedy, result[:quantifier_type]
     assert_equal :literal, result[:child][:type]
     assert_equal 'a', result[:child][:buf]
@@ -763,7 +763,7 @@ class ParserTest < Mtest::Test
     assert_equal :quantifier, result[:type]
     assert_equal 1, result[:min]
     assert_equal false, result[:has_max]
-    assert_equal nil, result[:max]
+    assert_nil result[:max]
     assert_equal :greedy, result[:quantifier_type]
   end
 
@@ -783,7 +783,7 @@ class ParserTest < Mtest::Test
     assert_equal :quantifier, result[:type]
     assert_equal 0, result[:min]
     assert_equal false, result[:has_max]
-    assert_equal nil, result[:max]
+    assert_nil result[:max]
     assert_equal :reluctant, result[:quantifier_type]
   end
 
@@ -792,7 +792,7 @@ class ParserTest < Mtest::Test
     assert_equal :quantifier, result[:type]
     assert_equal 1, result[:min]
     assert_equal false, result[:has_max]
-    assert_equal nil, result[:max]
+    assert_nil result[:max]
     assert_equal :reluctant, result[:quantifier_type]
   end
 
@@ -812,7 +812,7 @@ class ParserTest < Mtest::Test
     assert_equal :quantifier, result[:type]
     assert_equal 0, result[:min]
     assert_equal false, result[:has_max]
-    assert_equal nil, result[:max]
+    assert_nil result[:max]
     assert_equal :possessive, result[:quantifier_type]
   end
 
@@ -821,7 +821,7 @@ class ParserTest < Mtest::Test
     assert_equal :quantifier, result[:type]
     assert_equal 1, result[:min]
     assert_equal false, result[:has_max]
-    assert_equal nil, result[:max]
+    assert_nil result[:max]
     assert_equal :possessive, result[:quantifier_type]
   end
 
@@ -859,7 +859,7 @@ class ParserTest < Mtest::Test
     assert_equal :quantifier, result[:type]
     assert_equal 2, result[:min]
     assert_equal false, result[:has_max]
-    assert_equal nil, result[:max]
+    assert_nil result[:max]
     assert_equal :greedy, result[:quantifier_type]
   end
 
@@ -1345,7 +1345,7 @@ class ParserTest < Mtest::Test
     assert_equal 1, result[:capture_num]
     assert_equal :literal, result[:yes_child][:type]
     assert_equal 'a', result[:yes_child][:buf]
-    assert_equal nil, result[:no_child]
+    assert_nil result[:no_child]
   end
 
   def test_conditional_with_depth
@@ -1367,7 +1367,7 @@ class ParserTest < Mtest::Test
     assert_equal :name, result[:target_kind]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
     assert_equal :literal, result[:yes_child][:type]
     assert_equal 'a', result[:yes_child][:buf]
     assert_equal :literal, result[:no_child][:type]
@@ -1378,7 +1378,7 @@ class ParserTest < Mtest::Test
     assert_equal :name, result[:target_kind]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
     assert_equal :literal, result[:yes_child][:type]
     assert_equal 'a', result[:yes_child][:buf]
     assert_equal :literal, result[:no_child][:type]
@@ -1622,14 +1622,14 @@ class ParserTest < Mtest::Test
     assert_equal :name, result[:target_kind]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
 
     result = parse(%q(\k'name'))
     assert_equal :back_ref, result[:type]
     assert_equal :name, result[:target_kind]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
 
     # With depth
     result = parse('\k<name+1>')
@@ -1637,7 +1637,7 @@ class ParserTest < Mtest::Test
     assert_equal :name, result[:target_kind]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
     assert_equal true, result[:has_depth]
     assert_equal 1, result[:depth]
 
@@ -1646,7 +1646,7 @@ class ParserTest < Mtest::Test
     assert_equal :name, result[:target_kind]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
     assert_equal true, result[:has_depth]
     assert_equal(-1, result[:depth])
   end
@@ -1723,21 +1723,21 @@ class ParserTest < Mtest::Test
     assert_equal :call, result[:type]
     assert_equal :root, result[:target_kind]
     assert_equal false, result[:has_name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
 
     result = parse('\g<name>')
     assert_equal :call, result[:type]
     assert_equal :name, result[:target_kind]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
 
     result = parse(%q(\g'name'))
     assert_equal :call, result[:type]
     assert_equal :name, result[:target_kind]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
 
     # Relative call
     result = parse('()\g<-1>')
@@ -1802,7 +1802,7 @@ class ParserTest < Mtest::Test
     assert_equal :quantifier, child[:type]
     assert_equal 0, child[:min]
     assert_equal false, child[:has_max]
-    assert_equal nil, child[:max]
+    assert_nil child[:max]
     assert_equal :greedy, child[:quantifier_type]
 
     child = child[:child]

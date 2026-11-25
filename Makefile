@@ -11,9 +11,9 @@ MAKEDIRS ?= mkdir -p
 RMALL ?= rm -f -r
 
 # Source and artifact files.
-HEADERS := $(wildcard include/*.h include/encoding/*.h)
-SOURCES := $(wildcard src/*.c src/encoding/*.c)
-FORMAT_FILES := $(HEADERS) $(SOURCES) $(wildcard mrbgems/*/src/*.h mrbgems/*/src/*.c)
+HEADERS := $(wildcard include/*.h)
+SOURCES := $(wildcard src/*.c)
+FORMAT_FILES := $(HEADERS) $(SOURCES) $(wildcard ext/*/*.h ext/*/*.c mrbgems/*/src/*.h mrbgems/*/src/*.c)
 STATIC_OBJECTS := $(subst src/,build/static/,$(SOURCES:.c=.o))
 
 # Compilers.
@@ -34,11 +34,9 @@ build/static/%.o: src/%.c Makefile $(HEADERS)
 	$(Q) $(MAKEDIRS) $(@D)
 	$(Q) $(CC) $(DEBUG_FLAGS) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
-build/static/cprop.o: src/.gen/name2cprop.gen.h
-build/static/encoding_ascii.o: src/.gen/cprop_range_ascii.gen.h src/.gen/case_map_ascii.gen.h
-build/static/encoding_unicode.o: src/.gen/cprop_range_unicode.gen.h src/.gen/case_map_unicode.gen.h
-build/static/encoding/iso_8859_1.o: src/encoding/.gen/cprop_range_iso_8859_1.gen.h src/encoding/.gen/case_map_iso_8859_1.gen.h
-build/static/encoding/shift_jis.o: src/encoding/.gen/cprop_range_shift_jis.gen.h src/encoding/.gen/case_map_shift_jis.gen.h
+build/static/prop.o: src/.gen/name2cprop.gen.h
+build/static/charset_unicode.o: src/.gen/cprop_range_unicode.gen.h src/.gen/case_map_unicode.gen.h
+build/static/charset_compat.o: src/.gen/charset_ascii.gen.h src/.gen/charset_iso_8859_1_compat.gen.h src/.gen/charset_shift_jis_compat.gen.h
 
 .PHONY: format
 format:

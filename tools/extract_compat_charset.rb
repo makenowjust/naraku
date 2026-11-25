@@ -18,7 +18,12 @@
 # `--check` re-extracts the behavior and reports any difference from the file
 # other than the intended ones.
 
+require_relative 'reference_ruby'
 require_relative 'unicode/cprop_catalog'
+
+unless RUBY_VERSION == REFERENCE_RUBY_VERSION
+  abort "the compat charsets must be extracted with the reference Ruby #{REFERENCE_RUBY_VERSION} (this is #{RUBY_VERSION})"
+end
 
 # Intended differences from the reference Ruby (behavior-changes.md).
 # Each entry adds codes to (or removes codes from) a property, keyed by the

@@ -1,0 +1,373 @@
+#include "naraku_ext.h"
+
+#include <string.h>
+
+// ============================================================================
+//
+// `Naraku::Encoding` and `Naraku::Encoding::HeadCache`.
+//
+// The binding is thin: `lib/naraku/encoding.rb` converts symbols to the C
+// values. Bytes are passed as Strings (their encoding is ignored).
+//
+// ============================================================================
+
+static VALUE naraku_cEncoding;
+static VALUE naraku_cHeadCache;
+
+static const rb_data_type_t encoding_type = {
+  .wrap_struct_name = "Naraku::Encoding",
+  .function = {.dmark = NULL, .dfree = NULL, .dsize = NULL},
+  .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
+const nk_encoding_t* naraku_encoding_get(VALUE obj) {
+  return (const nk_encoding_t*)rb_check_typeddata(obj, &encoding_type);
+}
+
+typedef struct {
+  nk_head_cache_t cache;
+  uint8_t* bytes;
+  size_t len;
+} head_cache_t;
+
+static void head_cache_free(void* ptr) {
+  head_cache_t* data = (head_cache_t*)ptr;
+  xfree(data->cache.bits);
+  xfree(data->bytes);
+  xfree(data);
+}
+
+static const rb_data_type_t head_cache_type = {
+  .wrap_struct_name = "Naraku::Encoding::HeadCache",
+  .function = {.dmark = NULL, .dfree = head_cache_free, .dsize = NULL},
+  .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
+#define BYTES_PTR(str) ((const uint8_t*)RSTRING_PTR(str))
+#define BYTES_LEN(str) ((size_t)RSTRING_LEN(str))
+
+static void check_nonempty(VALUE bytes) {
+  if (RSTRING_LEN(bytes) == 0) {
+    rb_raise(rb_eArgError, "empty bytes");
+  }
+}
+
+static VALUE ranges_to_array(const nk_ranges_t* ranges) {
+  VALUE ary = rb_ary_new_capa((long)ranges->len);
+  for (size_t i = 0; i < ranges->len; i++) {
+    rb_ary_push(ary, rb_range_new(UINT2NUM(ranges->intervals[i * 2]), UINT2NUM(ranges->intervals[i * 2 + 1]), 0));
+  }
+  return ary;
+}
+
+static VALUE codes_to_array(const uint32_t* codes, size_t len) {
+  VALUE ary = rb_ary_new_capa((long)len);
+  for (size_t i = 0; i < len; i++) {
+    rb_ary_push(ary, UINT2NUM(codes[i]));
+  }
+  return ary;
+}
+
+static nk_charset_mode_t get_mode(VALUE mode) {
+  int m = NUM2INT(mode);
+  if (m != NK_CHARSET_COMPAT && m != NK_CHARSET_CONSISTENT) {
+    rb_raise(rb_eArgError, "invalid charset mode");
+  }
+  return (nk_charset_mode_t)m;
+}
+
+// ----------------------------------------------------------------------------
+// Class methods
+// ----------------------------------------------------------------------------
+
+static VALUE encoding_s_prop_lookup(VALUE self, VALUE name) {
+  StringValue(name);
+  nk_cprop_t cprop;
+  nk_error_t err = nk_prop_lookup(BYTES_PTR(name), BYTES_LEN(name), &cprop);
+  if (err != NK_SUCCESS) {
+    naraku_raise_error(err);
+  }
+  return UINT2NUM(cprop);
+}
+
+static VALUE encoding_s_scheme_info(VALUE self, VALUE scheme) {
+  int s = NUM2INT(scheme);
+  if (s < 0 || s >= NK_SCHEME_COUNT) {
+    rb_raise(rb_eArgError, "invalid scheme");
+  }
+  const nk_scheme_info_t* info = nk_scheme_info((nk_scheme_t)s);
+  return rb_ary_new_from_args(
+    4,
+    INT2FIX(info->min_len),
+    INT2FIX(info->max_len),
+    INT2FIX(info->single_byte_below),
+    UINT2NUM(info->flags)
+  );
+}
+
+// ----------------------------------------------------------------------------
+// Scheme operations
+// ----------------------------------------------------------------------------
+
+static VALUE encoding_scheme(VALUE self) {
+  return INT2FIX(naraku_encoding_get(self)->scheme);
+}
+
+// Returns `[status, len, code, missing]`.
+static VALUE encoding_next_char(VALUE self, VALUE bytes) {
+  StringValue(bytes);
+  check_nonempty(bytes);
+  nk_char_t r = nk_scheme_next(naraku_encoding_get(self)->scheme, BYTES_PTR(bytes), BYTES_LEN(bytes));
+  return rb_ary_new_from_args(4, INT2FIX(r.status), INT2FIX(r.len), UINT2NUM(r.code), INT2FIX(r.missing));
+}
+
+// Returns `[code, len]`.
+static VALUE encoding_next_valid(VALUE self, VALUE bytes) {
+  StringValue(bytes);
+  check_nonempty(bytes);
+  size_t len;
+  uint32_t code = nk_scheme_next_valid(naraku_encoding_get(self)->scheme, BYTES_PTR(bytes), BYTES_LEN(bytes), &len);
+  return rb_ary_new_from_args(2, UINT2NUM(code), SIZET2NUM(len));
+}
+
+// Returns `[kind, first_invalid]`.
+static VALUE encoding_scan(VALUE self, VALUE bytes) {
+  StringValue(bytes);
+  nk_scan_t r = nk_scheme_scan(naraku_encoding_get(self)->scheme, BYTES_PTR(bytes), BYTES_LEN(bytes));
+  return rb_ary_new_from_args(2, INT2FIX(r.kind), SIZET2NUM(r.first_invalid));
+}
+
+static VALUE encoding_count(VALUE self, VALUE bytes) {
+  StringValue(bytes);
+  return SIZET2NUM(nk_scheme_count(naraku_encoding_get(self)->scheme, BYTES_PTR(bytes), BYTES_LEN(bytes)));
+}
+
+static VALUE encoding_offset_of(VALUE self, VALUE bytes, VALUE index) {
+  StringValue(bytes);
+  return SIZET2NUM(
+    nk_scheme_offset_of(naraku_encoding_get(self)->scheme, BYTES_PTR(bytes), BYTES_LEN(bytes), NUM2SIZET(index))
+  );
+}
+
+static VALUE encoding_invalid_span(VALUE self, VALUE bytes) {
+  StringValue(bytes);
+  check_nonempty(bytes);
+  return SIZET2NUM(nk_scheme_invalid_span(naraku_encoding_get(self)->scheme, BYTES_PTR(bytes), BYTES_LEN(bytes)));
+}
+
+static VALUE encoding_char_head(VALUE self, VALUE bytes, VALUE pos) {
+  StringValue(bytes);
+  size_t p = NUM2SIZET(pos);
+  if (p > BYTES_LEN(bytes)) {
+    rb_raise(rb_eArgError, "position out of range");
+  }
+  return SIZET2NUM(nk_scheme_char_head(naraku_encoding_get(self)->scheme, BYTES_PTR(bytes), BYTES_LEN(bytes), p));
+}
+
+static VALUE encoding_char_head_cached(VALUE self, VALUE cache_obj, VALUE pos) {
+  head_cache_t* data = (head_cache_t*)rb_check_typeddata(cache_obj, &head_cache_type);
+  size_t p = NUM2SIZET(pos);
+  if (p > data->len) {
+    rb_raise(rb_eArgError, "position out of range");
+  }
+  return SIZET2NUM(
+    nk_scheme_char_head_cached(naraku_encoding_get(self)->scheme, data->bytes, data->len, p, &data->cache)
+  );
+}
+
+// Returns `[status, bytes]`, or `[status, len]` if `cap` is `nil`.
+static VALUE encoding_encode(VALUE self, VALUE code, VALUE cap) {
+  nk_scheme_t scheme = naraku_encoding_get(self)->scheme;
+  uint32_t c = NUM2UINT(code);
+  if (NIL_P(cap)) {
+    nk_encode_t r = nk_scheme_encode(scheme, c, NULL, 0);
+    return rb_ary_new_from_args(2, INT2FIX(r.status), INT2FIX(r.len));
+  }
+
+  long capacity = NUM2LONG(cap);
+  if (capacity < 0 || capacity > NK_SCHEME_MAX_CHAR_LEN) {
+    rb_raise(rb_eArgError, "invalid capacity");
+  }
+  uint8_t buf[NK_SCHEME_MAX_CHAR_LEN];
+  nk_encode_t r = nk_scheme_encode(scheme, c, buf, (size_t)capacity);
+  return rb_ary_new_from_args(2, INT2FIX(r.status), rb_str_new((const char*)buf, r.len));
+}
+
+// ----------------------------------------------------------------------------
+// Charset operations
+// ----------------------------------------------------------------------------
+
+static VALUE encoding_has_charset(VALUE self, VALUE mode) {
+  return NK_RBOOL(nk_encoding_has_charset(naraku_encoding_get(self), get_mode(mode)));
+}
+
+static VALUE encoding_prop_kind(VALUE self, VALUE cprop, VALUE mode) {
+  return INT2FIX(nk_encoding_prop_kind(naraku_encoding_get(self), get_mode(mode), NUM2UINT(cprop)));
+}
+
+static VALUE encoding_prop_named(VALUE self, VALUE cprop, VALUE mode) {
+  return NK_RBOOL(nk_encoding_prop_named(naraku_encoding_get(self), get_mode(mode), NUM2UINT(cprop)));
+}
+
+static VALUE encoding_has(VALUE self, VALUE code, VALUE cprop, VALUE mode) {
+  return NK_RBOOL(nk_encoding_has(naraku_encoding_get(self), get_mode(mode), NUM2UINT(code), NUM2UINT(cprop)));
+}
+
+static VALUE encoding_prop_ranges(VALUE self, VALUE cprop, VALUE mode) {
+  nk_ranges_t ranges;
+  nk_error_t err = nk_encoding_prop_ranges(naraku_encoding_get(self), get_mode(mode), NUM2UINT(cprop), &ranges);
+  if (err != NK_SUCCESS) {
+    naraku_raise_error(err);
+  }
+  return ranges_to_array(&ranges);
+}
+
+static VALUE encoding_fold(VALUE self, VALUE code, VALUE flags, VALUE mode) {
+  uint32_t folded[NK_MAX_FOLD_LEN];
+  size_t len =
+    nk_encoding_fold(naraku_encoding_get(self), get_mode(mode), (nk_fold_flag_t)NUM2INT(flags), NUM2UINT(code), folded);
+  return codes_to_array(folded, len);
+}
+
+// Returns `[[folded_len, code], ...]`.
+static VALUE encoding_unfold(VALUE self, VALUE codes_ary, VALUE flags, VALUE mode) {
+  Check_Type(codes_ary, T_ARRAY);
+  long len = RARRAY_LEN(codes_ary);
+  if (len < 1 || len > NK_MAX_FOLD_LEN) {
+    rb_raise(rb_eArgError, "invalid length of codes");
+  }
+  uint32_t codes[NK_MAX_FOLD_LEN];
+  for (long i = 0; i < len; i++) {
+    codes[i] = NUM2UINT(rb_ary_entry(codes_ary, i));
+  }
+
+  nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
+  size_t count = nk_encoding_unfold(
+    naraku_encoding_get(self),
+    get_mode(mode),
+    (nk_fold_flag_t)NUM2INT(flags),
+    codes,
+    (size_t)len,
+    items,
+    NK_MAX_UNFOLD_ITEMS
+  );
+  if (count > NK_MAX_UNFOLD_ITEMS) {
+    rb_raise(rb_eRuntimeError, "too many unfold items: %zu", count);
+  }
+
+  VALUE ary = rb_ary_new_capa((long)count);
+  for (size_t i = 0; i < count; i++) {
+    rb_ary_push(ary, rb_ary_new_from_args(2, SIZET2NUM(items[i].folded_len), UINT2NUM(items[i].code)));
+  }
+  return ary;
+}
+
+static nk_error_t each_fold_callback(uint32_t code, const uint32_t* folded, size_t folded_len, void* user_data) {
+  VALUE ary = (VALUE)user_data;
+  rb_ary_push(ary, rb_ary_new_from_args(2, UINT2NUM(code), codes_to_array(folded, folded_len)));
+  return NK_SUCCESS;
+}
+
+// Returns `[[code, folded], ...]` (collected first, so that no Ruby code runs
+// inside Naraku).
+static VALUE encoding_fold_entries(VALUE self, VALUE flags, VALUE mode) {
+  VALUE ary = rb_ary_new();
+  nk_error_t err = nk_encoding_each_fold(
+    naraku_encoding_get(self),
+    get_mode(mode),
+    (nk_fold_flag_t)NUM2INT(flags),
+    each_fold_callback,
+    (void*)ary
+  );
+  if (err != NK_SUCCESS) {
+    naraku_raise_error(err);
+  }
+  return ary;
+}
+
+// ----------------------------------------------------------------------------
+// `Naraku::Encoding::HeadCache`
+// ----------------------------------------------------------------------------
+
+static VALUE head_cache_s_new(VALUE klass, VALUE bytes, VALUE words) {
+  StringValue(bytes);
+  long w = NUM2LONG(words);
+  if (w < 0) {
+    rb_raise(rb_eArgError, "negative capacity");
+  }
+
+  head_cache_t* data = ALLOC(head_cache_t);
+  data->len = BYTES_LEN(bytes);
+  data->bytes = ALLOC_N(uint8_t, data->len > 0 ? data->len : 1);
+  memcpy(data->bytes, BYTES_PTR(bytes), data->len);
+  uint64_t* bits = w > 0 ? ALLOC_N(uint64_t, (size_t)w) : NULL;
+  nk_head_cache_init(&data->cache, bits, (size_t)w);
+  return TypedData_Wrap_Struct(klass, &head_cache_type, data);
+}
+
+static VALUE head_cache_filled_to(VALUE self) {
+  head_cache_t* data = (head_cache_t*)rb_check_typeddata(self, &head_cache_type);
+  return SIZET2NUM(data->cache.filled_to);
+}
+
+// ============================================================================
+//
+// Init
+//
+// ============================================================================
+
+static void define_encoding(const char* const_name, const char* name, const nk_encoding_t* enc) {
+  VALUE obj = TypedData_Wrap_Struct(naraku_cEncoding, &encoding_type, (void*)enc);
+  rb_ivar_set(obj, rb_intern("@name"), rb_obj_freeze(rb_str_new_cstr(name)));
+  rb_define_const(naraku_cEncoding, const_name, obj);
+}
+
+void Init_naraku_encoding(void) {
+  naraku_cEncoding = rb_define_class_under(rb_mNaraku, "Encoding", rb_cObject);
+  rb_undef_alloc_func(naraku_cEncoding);
+
+  rb_define_singleton_method(naraku_cEncoding, "prop_lookup", encoding_s_prop_lookup, 1);
+  rb_define_singleton_method(naraku_cEncoding, "_scheme_info", encoding_s_scheme_info, 1);
+
+  rb_define_method(naraku_cEncoding, "_scheme", encoding_scheme, 0);
+  rb_define_method(naraku_cEncoding, "_next_char", encoding_next_char, 1);
+  rb_define_method(naraku_cEncoding, "next_valid", encoding_next_valid, 1);
+  rb_define_method(naraku_cEncoding, "_scan", encoding_scan, 1);
+  rb_define_method(naraku_cEncoding, "count", encoding_count, 1);
+  rb_define_method(naraku_cEncoding, "offset_of", encoding_offset_of, 2);
+  rb_define_method(naraku_cEncoding, "invalid_span", encoding_invalid_span, 1);
+  rb_define_method(naraku_cEncoding, "char_head", encoding_char_head, 2);
+  rb_define_method(naraku_cEncoding, "char_head_cached", encoding_char_head_cached, 2);
+  rb_define_method(naraku_cEncoding, "_encode", encoding_encode, 2);
+
+  rb_define_method(naraku_cEncoding, "_charset?", encoding_has_charset, 1);
+  rb_define_method(naraku_cEncoding, "_prop_kind", encoding_prop_kind, 2);
+  rb_define_method(naraku_cEncoding, "_prop_named?", encoding_prop_named, 2);
+  rb_define_method(naraku_cEncoding, "_has?", encoding_has, 3);
+  rb_define_method(naraku_cEncoding, "_prop_ranges", encoding_prop_ranges, 2);
+  rb_define_method(naraku_cEncoding, "_fold", encoding_fold, 3);
+  rb_define_method(naraku_cEncoding, "_unfold", encoding_unfold, 3);
+  rb_define_method(naraku_cEncoding, "_fold_entries", encoding_fold_entries, 2);
+
+  rb_define_const(naraku_cEncoding, "SCHEME_COUNT", INT2FIX(NK_SCHEME_COUNT));
+  rb_define_const(naraku_cEncoding, "MAX_CHAR_LEN", INT2FIX(NK_SCHEME_MAX_CHAR_LEN));
+  rb_define_const(naraku_cEncoding, "MAX_FOLD_LEN", INT2FIX(NK_MAX_FOLD_LEN));
+  rb_define_const(naraku_cEncoding, "FLAG_ASCII_COMPATIBLE", INT2FIX(NK_SCHEME_FLAG_ASCII_COMPATIBLE));
+  rb_define_const(naraku_cEncoding, "FLAG_UNICODE_CODES", INT2FIX(NK_SCHEME_FLAG_UNICODE_CODES));
+  rb_define_const(naraku_cEncoding, "FLAG_FIXED_WIDTH", INT2FIX(NK_SCHEME_FLAG_FIXED_WIDTH));
+  rb_define_const(naraku_cEncoding, "FLAG_SELF_SYNC", INT2FIX(NK_SCHEME_FLAG_SELF_SYNC));
+  rb_define_const(naraku_cEncoding, "FLAG_BACK_NEEDS_START", INT2FIX(NK_SCHEME_FLAG_BACK_NEEDS_START));
+  rb_define_const(naraku_cEncoding, "FLAG_BACK_LINEAR", INT2FIX(NK_SCHEME_FLAG_BACK_LINEAR));
+  rb_define_const(naraku_cEncoding, "FLAG_UNIMPLEMENTED", INT2FIX(NK_SCHEME_FLAG_UNIMPLEMENTED));
+
+  define_encoding("ASCII_8BIT", "ASCII-8BIT", &nk_encoding_ascii_8bit);
+  define_encoding("US_ASCII", "US-ASCII", &nk_encoding_us_ascii);
+  define_encoding("UTF_8", "UTF-8", &nk_encoding_utf_8);
+  define_encoding("ISO_8859_1", "ISO-8859-1", &nk_encoding_iso_8859_1);
+  define_encoding("SHIFT_JIS", "Shift_JIS", &nk_encoding_shift_jis);
+
+  naraku_cHeadCache = rb_define_class_under(naraku_cEncoding, "HeadCache", rb_cObject);
+  rb_undef_alloc_func(naraku_cHeadCache);
+  rb_define_singleton_method(naraku_cHeadCache, "new", head_cache_s_new, 2);
+  rb_define_method(naraku_cHeadCache, "filled_to", head_cache_filled_to, 0);
+}

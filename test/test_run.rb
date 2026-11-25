@@ -32,6 +32,8 @@ def collect_test_files(dir = REQUIRE_BASE_DIR)
   test_files = []
   Dir.new(dir).each do |entry_name|
     next if entry_name.start_with?('.')
+    # Tests under `encoding/` need the CRuby extension (`rake naraku:test_cruby`).
+    next if entry_name == 'encoding'
 
     entry_path = File.join(dir, entry_name)
     if File.directory?(entry_path)

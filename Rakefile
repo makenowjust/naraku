@@ -5,6 +5,7 @@ require 'fileutils'
 require 'minitest/test_task'
 require 'rake/file_utils'
 require 'rbconfig'
+require 'shellwords'
 
 UNICODE_VERSION = '17.0.0'
 MRUBY_CONFIG = ENV.fetch('MRUBY_CONFIG', '../../build_config.rb')
@@ -19,8 +20,14 @@ COMPAT_CHARSETS = {
   'shift_jis' => %w[Shift_JIS nk_charset_shift_jis_compat NK_SCHEME_SHIFT_JIS],
 }.freeze
 
-# The Ruby to extract and check the compat charsets with.
+# The reference Ruby (the latest release; see tools/reference_ruby.rb), used to
+# extract and check the compat charsets, and to build and test the CRuby extension.
 REFERENCE_RUBY = ENV.fetch('REFERENCE_RUBY', 'ruby')
+
+# Runs a command with the reference Ruby outside of this Bundler environment.
+def sh_reference(command)
+  Bundler.with_unbundled_env { sh command }
+end
 
 GENERATED_HEADER_RULES = {
   'include/naraku_cprop_names.h' => {
@@ -73,6 +80,39 @@ GENERATED_HEADER_RULES.each do |target, rule|
   end
 end
 
+# Builds libnaraku.a and the CRuby extension with ASan, and runs the CRuby tests.
+def run_cruby_tests_with_asan
+  asan = ENV.fetch('ASAN_FLAGS', '-fsanitize=address -fno-omit-frame-pointer')
+  asan_runtime = `clang -print-file-name=libclang_rt.asan_osx_dynamic.dylib`.strip
+  sh 'make clean'
+  sh({ 'CFLAGS' => "-g #{asan}" }, 'make build/libnaraku.a')
+  mkdir_p 'build/ext-asan/naraku'
+  Dir.chdir('build/ext-asan/naraku') do
+    rm_f Dir['naraku.{bundle,so,dll}']
+    Bundler.with_unbundled_env do
+      sh(
+        { 'NARAKU_EXT_CFLAGS' => asan, 'NARAKU_EXT_LDFLAGS' => asan },
+        "#{REFERENCE_RUBY} ../../../ext/naraku/extconf.rb > /dev/null && make V=0"
+      )
+    end
+  end
+  env = { 'ASAN_OPTIONS' => 'detect_leaks=0' }
+  # On macOS, a Ruby built without ASan needs the ASan runtime to be preloaded.
+  env['DYLD_INSERT_LIBRARIES'] = asan_runtime if RUBY_PLATFORM.include?('darwin') && File.exist?(asan_runtime)
+  # Run without /bin/sh: macOS drops DYLD_* variables when running a protected binary such as /bin/sh.
+  # Also resolve the Ruby binary itself: wrappers such as `mise exec` may drop them, too.
+  ruby_binary = Bundler.with_unbundled_env { `#{REFERENCE_RUBY} -e 'print RbConfig.ruby'`.strip }
+  command = [
+    ruby_binary, '-Ibuild/ext-asan', '-Ilib', '-Itest', '-rtest_helper', '-e',
+    'Dir.glob("test/**/*_test.rb").sort.each { require File.expand_path(it) }', '--',
+    *Shellwords.split(ENV.fetch('TESTOPTS', ''))
+  ]
+  Bundler.with_unbundled_env { sh env, *command }
+ensure
+  # Do not leave the ASan objects for the normal build.
+  sh 'make clean'
+end
+
 namespace :naraku do
   desc 'Generate Unicode/cprop headers'
   task codegen: GENERATED_HEADERS
@@ -80,21 +120,42 @@ namespace :naraku do
   desc 'Extract compat charsets from the reference Ruby (REFERENCE_RUBY)'
   task :extract_compat do
     COMPAT_CHARSETS.each do |name, (encoding, _, _)|
-      sh "#{REFERENCE_RUBY} tools/extract_compat_charset.rb #{UNICODE_VERSION} #{encoding} > tools/compat/#{name}.txt"
+      sh_reference "#{REFERENCE_RUBY} tools/extract_compat_charset.rb #{UNICODE_VERSION} #{encoding} > tools/compat/#{name}.txt"
     end
   end
 
   desc 'Check compat charsets against the reference Ruby (REFERENCE_RUBY)'
   task :check_compat do
     COMPAT_CHARSETS.each do |name, (encoding, _, _)|
-      sh "#{REFERENCE_RUBY} tools/extract_compat_charset.rb #{UNICODE_VERSION} #{encoding} --check tools/compat/#{name}.txt"
+      sh_reference "#{REFERENCE_RUBY} tools/extract_compat_charset.rb #{UNICODE_VERSION} #{encoding} --check tools/compat/#{name}.txt"
     end
-    sh "#{REFERENCE_RUBY} tools/extract_compat_charset.rb #{UNICODE_VERSION} ASCII-8BIT --check tools/compat/ascii.txt"
+    sh_reference "#{REFERENCE_RUBY} tools/extract_compat_charset.rb #{UNICODE_VERSION} ASCII-8BIT --check tools/compat/ascii.txt"
   end
 
   desc 'Build libnaraku.a (C build)'
   task build_lib: :codegen do
     sh 'make build/libnaraku.a'
+  end
+
+  desc 'Build the CRuby extension (ext/naraku) with the reference Ruby (REFERENCE_RUBY)'
+  task build_ext: :build_lib do
+    mkdir_p 'build/ext/naraku'
+    Dir.chdir('build/ext/naraku') do
+      # The extension links build/libnaraku.a statically; relink it every time.
+      rm_f Dir['naraku.{bundle,so,dll}']
+      sh_reference "#{REFERENCE_RUBY} ../../../ext/naraku/extconf.rb > /dev/null && make V=0"
+    end
+  end
+
+  desc 'Run the CRuby tests with libnaraku.a and the extension built with ASan'
+  task :test_cruby_asan do
+    run_cruby_tests_with_asan
+  end
+
+  desc 'Run the tests with the CRuby extension on the reference Ruby (REFERENCE_RUBY)'
+  task test_cruby: :build_ext do
+    sh_reference "#{REFERENCE_RUBY} -Ibuild/ext -Ilib -Itest -rtest_helper -e " \
+                 "'Dir.glob(\"test/**/*_test.rb\").sort.each { require File.expand_path(it) }' -- #{ENV.fetch('TESTOPTS', '')}"
   end
 
   desc 'Build mruby integration'
