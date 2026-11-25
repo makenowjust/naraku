@@ -1,0 +1,12 @@
+# The fixes of the compat charset for Shift_JIS, applied to shift_jis.extracted.txt.
+#
+# One line per item of docs/ja/design/encoding-design/behavior-changes.md:
+#
+#   fix ID prop CONSTANT_NAME add|remove RANGES...
+#
+# The tests check that every fix actually changes the extracted table, and that
+# the charset is the same as the extracted table except for the fixes.
+
+# C-6: `\p{Katakana}` does not match half-width katakana in Ruby, although
+# Onigmo's table (`CR_Katakana` in `enc/shift_jis.h`) contains them.
+fix C-6 prop SCRIPT_KATAKANA add A6-AF B1-DD

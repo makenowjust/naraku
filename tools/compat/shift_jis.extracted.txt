@@ -1,28 +1,28 @@
-# Compat charset for Shift_JIS, extracted from ruby 4.0.10 by tools/extract_compat_charset.rb.
-# DO NOT EDIT. Intended differences from Ruby are listed in INTENDED_DIFFS of the script.
-# intended: C-6 SCRIPT_KATAKANA
+# The compat charset for Shift_JIS, extracted as it is by tools/extract_compat_charset.rb.
+# DO NOT EDIT. The fixes are in the .fixes.txt file next to this.
+ruby 4.0.10 a704b7cd95
 encoding Shift_JIS
-prop ALPHA 41-5A 61-7A
-prop BLANK 9-9 20-20
-prop CNTRL 0-1F 7F-7F
-prop DIGIT 30-39
-prop GRAPH 21-7E A1-FCFC
-prop LOWER 61-7A
-prop PRINT 20-7E A1-FCFC
-prop_internal XPOSIXPUNCT 21-2F 3A-40 5B-60 7B-7E
-prop SPACE 9-D 20-20
-prop UPPER 41-5A
-prop XDIGIT 30-39 41-46 61-66
-prop WORD 30-39 41-5A 5F-5F 61-7A A1-FCFC
-prop ALNUM 30-39 41-5A 61-7A
-prop ASCII 0-7F
-prop PUNCT 21-2F 3A-40 5B-60 7B-7E
-prop SCRIPT_LATIN 41-5A 61-7A 8260-8279 8281-829A
-prop SCRIPT_GREEK 839F-83B6 83BF-83D6
-prop SCRIPT_CYRILLIC 8440-8460 8470-8491
-prop SCRIPT_HIRAGANA 829F-82F1
-prop SCRIPT_KATAKANA A6-AF B1-DD 8340-8396
-prop SCRIPT_HAN 8157-8157 889F-9872 989F-EAA4
+prop ALPHA Alpha 41-5A 61-7A
+prop BLANK Blank 9-9 20-20
+prop CNTRL Cntrl 0-1F 7F-7F
+prop DIGIT Digit 30-39
+prop GRAPH Graph 21-7E A1-FCFC
+prop LOWER Lower 61-7A
+prop PRINT Print 20-7E A1-FCFC
+prop_internal XPOSIXPUNCT XPosixPunct 21-2F 3A-40 5B-60 7B-7E
+prop SPACE Space 9-D 20-20
+prop UPPER Upper 41-5A
+prop XDIGIT XDigit 30-39 41-46 61-66
+prop WORD Word 30-39 41-5A 5F-5F 61-7A A1-FCFC
+prop ALNUM Alnum 30-39 41-5A 61-7A
+prop ASCII ASCII 0-7F
+prop PUNCT Punct 21-2F 3A-40 5B-60 7B-7E
+prop SCRIPT_LATIN Latin 41-5A 61-7A 8260-8279 8281-829A
+prop SCRIPT_GREEK Greek 839F-83B6 83BF-83D6
+prop SCRIPT_CYRILLIC Cyrillic 8440-8460 8470-8491
+prop SCRIPT_HIRAGANA Hiragana 829F-82F1
+prop SCRIPT_KATAKANA Katakana 8340-8396
+prop SCRIPT_HAN Han 8157-8157 889F-9872 989F-EAA4
 fold 41 61
 fold 42 62
 fold 43 63
