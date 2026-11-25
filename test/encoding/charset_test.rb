@@ -1,225 +1,290 @@
 # frozen_string_literal: true
 
 require_relative '../test_helper'
+require_relative '../../tools/compat_charset'
 
-# Compares the compat charsets (D-7) with the reference Ruby in the same
-# process: which `\p{...}` names are accepted, which characters they match,
-# the POSIX brackets, and the case folding of `/i`.
+# Tests of the charsets (`include/naraku_encoding.h`).
 #
-# The intended differences are listed in INTENDED_DIFFS, with the ids of
-# `docs/ja/design/encoding-design/behavior-changes.md`. They are differences
-# from REFERENCE_RUBY_VERSION (tools/reference_ruby.rb).
+# - The compat charsets against their source of truth in the repository:
+#   `tools/compat/NAME.extracted.txt` (extracted from Ruby once) and
+#   `tools/compat/NAME.fixes.txt` (one fix per item of behavior-changes.md).
+#   Every fix must actually change the extracted table, and the charset must
+#   be the same as the extracted table except for the fixes, so that a
+#   difference that is not listed is found.
+# - Expected values written by hand: representative characters and their
+#   properties, the classes of case folding, and the names of `\p{...}`.
+# - Invariants: the ranges are sorted and agree with `has?`, `fold` and
+#   `unfold` are reverse.
 class CharsetTest < Minitest::Test
-  ENCODINGS = {
-    Naraku::Encoding::ASCII_8BIT => Encoding::BINARY,
-    Naraku::Encoding::US_ASCII => Encoding::US_ASCII,
-    Naraku::Encoding::UTF_8 => Encoding::UTF_8,
-    Naraku::Encoding::ISO_8859_1 => Encoding::ISO_8859_1,
-    Naraku::Encoding::SHIFT_JIS => Encoding::Shift_JIS,
+  ASCII_8BIT = Naraku::Encoding::ASCII_8BIT
+  US_ASCII = Naraku::Encoding::US_ASCII
+  UTF_8 = Naraku::Encoding::UTF_8
+  ISO_8859_1 = Naraku::Encoding::ISO_8859_1
+  SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
+  ENCODINGS = [ASCII_8BIT, US_ASCII, UTF_8, ISO_8859_1, SHIFT_JIS].freeze
+
+  # The compat charsets and the encodings using them.
+  COMPAT = {
+    'ascii' => [ASCII_8BIT, US_ASCII],
+    'iso_8859_1' => [ISO_8859_1],
+    'shift_jis' => [SHIFT_JIS],
   }.freeze
 
-  # Property names to compare: the POSIX ones, the JIS ones (Shift_JIS), and
-  # some Unicode ones (UTF-8). Every name is checked on every encoding, also
-  # whether `\p{...}` accepts it.
-  PROP_NAMES = %w[
-    Alnum Alpha Blank Cntrl Digit Graph Lower Print Punct Space Upper XDigit Word ASCII
-    Hiragana Katakana Han Latin Greek Cyrillic
-    Any Assigned XPosixPunct Newline
-    L Lu Ll Lt M Nd P S Z Cn Co
-    Emoji Hira Hani Common Inherited White_Space Alphabetic
+  def cprop(name) = Naraku::Encoding.prop_lookup(name)
+
+  def ranges_of(enc, prop) = enc.prop_ranges(cprop(prop)).map { [it.begin, it.end] }
+
+  # The valid codes of an encoding, by the scheme API.
+  def valid_codes(enc)
+    codes = (0x00..0xFF).to_a
+    codes += (0x8100..0xFFFF).to_a if enc == SHIFT_JIS
+    codes.select { |code| enc.encode_with_status(code)[0] == :ok }
+  end
+
+  # ==========================================================================
+  # The compat charsets and their source of truth
+  # ==========================================================================
+
+  def test_extracted_tables_record_ruby
+    COMPAT.each_key do |name|
+      extracted, = CompatCharset.load(name)
+      assert_equal %w[4.0.10 a704b7cd95], [extracted.ruby_version, extracted.ruby_revision], name
+    end
+  end
+
+  def test_fixes_change_the_extracted_tables
+    _, fixes, = CompatCharset.load('shift_jis')
+    assert_equal %w[C-6], fixes.map(&:id)
+
+    COMPAT.each_key do |name|
+      extracted, fixes, = CompatCharset.load(name)
+      fixes.each do |fix|
+        prop = extracted.props.find { it.constant_name == fix.constant_name }
+        overlap = CompatCharset.intersect(prop.ranges, fix.ranges)
+        if fix.op == :add
+          assert_empty overlap, "#{name}: #{fix.id} adds codes that the extracted table already has"
+        else
+          assert_equal fix.ranges, overlap, "#{name}: #{fix.id} removes codes that the extracted table does not have"
+        end
+      end
+    end
+  end
+
+  def test_compat_charsets_are_extracted_tables_with_fixes
+    COMPAT.each do |name, encodings|
+      extracted, fixes, applied = CompatCharset.load(name)
+      encodings.each do |enc|
+        extracted.props.each do |prop|
+          lookup_name = prop.name
+          message = "#{enc.name}: #{prop.constant_name}"
+          assert_equal :static, enc.prop_kind(cprop(lookup_name)), message
+          assert_equal prop.named, enc.prop_named?(cprop(lookup_name)), message
+
+          actual = ranges_of(enc, lookup_name)
+          assert_equal applied.props.find { it.constant_name == prop.constant_name }.ranges, actual, message
+
+          # Only the fixes differ from the extracted table.
+          fixed = CompatCharset.normalize(fixes.select { it.constant_name == prop.constant_name }.flat_map(&:ranges))
+          difference = CompatCharset.symmetric_difference(prop.ranges, actual)
+          assert_equal difference, CompatCharset.intersect(difference, fixed), "#{message}: a difference not in the fixes"
+        end
+
+        folds = extracted.folds.to_h { [[it.code, it.full_only], it.to] }
+        valid_codes(enc).each do |code|
+          assert_equal folds.fetch([code, false], [code]), enc.fold(code), "#{enc.name}: fold #{code.to_s(16)}"
+          expected_full = folds[[code, true]] || folds.fetch([code, false], [code])
+          assert_equal expected_full, enc.fold(code, :full), "#{enc.name}: full fold #{code.to_s(16)}"
+        end
+      end
+    end
+  end
+
+  # ==========================================================================
+  # Expected values: compat charsets
+  # ==========================================================================
+
+  # [encoding, code, property, expected]
+  PROPERTY_CASES = [
+    # ASCII: no properties beyond ASCII. Ruby's POSIX `Punct` contains symbols such as `$` in non-Unicode encodings.
+    [ASCII_8BIT, 0x41, 'Alpha', true], [ASCII_8BIT, 0x80, 'Print', false], [ASCII_8BIT, 0xE9, 'Alpha', false],
+    [US_ASCII, 0x24, 'Punct', true], [US_ASCII, 0x24, 'XPosixPunct', true], [US_ASCII, 0x5F, 'Word', true],
+    [US_ASCII, 0x0B, 'Space', true], [US_ASCII, 0x7F, 'Cntrl', true],
+    # ISO-8859-1: Onigmo's own table, including its definitional differences from Unicode (kept, D-7).
+    [ISO_8859_1, 0xE9, 'Alpha', true], [ISO_8859_1, 0xE9, 'Lower', true], [ISO_8859_1, 0xC9, 'Upper', true],
+    [ISO_8859_1, 0xD7, 'Alpha', false], [ISO_8859_1, 0xDF, 'Lower', true], [ISO_8859_1, 0xA0, 'Space', true],
+    [ISO_8859_1, 0x85, 'Space', false], [ISO_8859_1, 0x85, 'Cntrl', true],
+    [ISO_8859_1, 0xB2, 'Word', true], [ISO_8859_1, 0xA7, 'Punct', false], [ISO_8859_1, 0xAD, 'Punct', true],
+    # Shift_JIS: multibyte characters are word, graph and print without any other property;
+    # the JIS properties are Onigmo's hand-written tables.
+    [SHIFT_JIS, 0x82A0, 'Word', true], [SHIFT_JIS, 0x82A0, 'Graph', true], [SHIFT_JIS, 0x82A0, 'Alpha', false],
+    [SHIFT_JIS, 0x8141, 'Word', true], [SHIFT_JIS, 0x8141, 'Punct', false], [SHIFT_JIS, 0x8140, 'Space', false],
+    [SHIFT_JIS, 0x8260, 'Upper', false], [SHIFT_JIS, 0x824F, 'Digit', false],
+    [SHIFT_JIS, 0x82A0, 'Hiragana', true], [SHIFT_JIS, 0x8340, 'Katakana', true], [SHIFT_JIS, 0x88EA, 'Han', true],
+    [SHIFT_JIS, 0x8260, 'Latin', true], [SHIFT_JIS, 0x839F, 'Greek', true], [SHIFT_JIS, 0x8440, 'Cyrillic', true],
+    [SHIFT_JIS, 0x8157, 'Han', true], [SHIFT_JIS, 0x82A0, 'Han', false],
+    # C-6: half-width katakana in `CR_Katakana` (0xA6..0xAF, 0xB1..0xDD) are Katakana.
+    [SHIFT_JIS, 0xA6, 'Katakana', true], [SHIFT_JIS, 0xB1, 'Katakana', true], [SHIFT_JIS, 0xDD, 'Katakana', true],
+    [SHIFT_JIS, 0xA1, 'Katakana', false], [SHIFT_JIS, 0xB0, 'Katakana', false], [SHIFT_JIS, 0xDE, 'Katakana', false],
+    [SHIFT_JIS, 0xB1, 'Word', true]
   ].freeze
 
-  # The POSIX brackets and the properties they use.
-  POSIX_BRACKETS = {
-    'alnum' => 'Alnum', 'alpha' => 'Alpha', 'blank' => 'Blank', 'cntrl' => 'Cntrl', 'digit' => 'Digit',
-    'graph' => 'Graph', 'lower' => 'Lower', 'print' => 'Print', 'punct' => 'XPosixPunct', 'space' => 'Space',
-    'upper' => 'Upper', 'xdigit' => 'XDigit', 'word' => 'Word', 'ascii' => 'ASCII'
-  }.freeze
-
-  # Intended differences from the reference Ruby: [encoding name, property name] => codes
-  # that Naraku has but the reference Ruby does not match.
-  INTENDED_DIFFS = {
-    # C-6: Shift_JIS's `\p{Katakana}` does not match half-width katakana in
-    # Ruby 4.0.10, although Onigmo's table contains them.
-    %w[Shift_JIS Katakana] => [*0xA6..0xAF, *0xB1..0xDD].to_set,
-  }.freeze
-
-  def self.chr(code, renc)
-    code.chr(renc)
-  rescue RangeError
-    nil
-  end
-
-  # The codes of the valid characters to compare.
-  def self.codes(enc, renc)
-    @codes ||= {}
-    @codes[enc.name] ||=
-      case enc
-      when Naraku::Encoding::UTF_8
-        # All of the BMP, and every 7th code point above it.
-        [*0x0..0xD7FF, *0xE000..0xFFFF, *(0x10000..0x10FFFF).step(7)]
-      when Naraku::Encoding::SHIFT_JIS
-        [*0x00..0xFF, *0x8100..0xFFFF].select { chr(it, renc) }
-      else
-        (0x00..0xFF).select { chr(it, renc) }
-      end
-  end
-
-  def ruby_regexp(source, renc)
-    Regexp.new(source.encode(renc))
-  rescue RegexpError, EncodingError
-    nil
-  end
-
-  def check_set(enc, renc, prop_name, cprop, regexp, mode: :compat)
-    intended = INTENDED_DIFFS.fetch([enc.name, prop_name], Set.new)
-    mismatches = CharsetTest.codes(enc, renc).reject do |code|
-      expected = regexp.match?(code.chr(renc))
-      expected = !expected if intended.include?(code)
-      enc.has?(code, cprop, mode:) == expected
-    end
-    assert_empty mismatches.first(20).map { format('%X', it) }, "#{enc.name}: #{prop_name}"
-  end
-
-  ENCODINGS.each do |enc, renc|
-    name = enc.name.downcase.tr('-', '_')
-
-    # The names are compared per property: Naraku resolves a name to a
-    # property independently of the encoding (aliases such as `Hira`, and the
-    # `name=value` forms), and the charset decides whether `\\p{...}` may name
-    # the property. So a name that the reference Ruby rejects is accepted only
-    # when the reference Ruby accepts another name of the same property.
-    define_method(:"test_prop_names_#{name}") do
-      accepted = PROP_NAMES.select { ruby_regexp("\\A\\p{#{it}}\\z", renc) }
-      accepted_cprops = accepted.to_set { Naraku::Encoding.prop_lookup(it) }
-      PROP_NAMES.each do |prop_name|
-        cprop = begin
-          Naraku::Encoding.prop_lookup(prop_name)
-        rescue Naraku::Error
-          nil
-        end
-        expected = accepted.include?(prop_name) || accepted_cprops.include?(cprop)
-        assert_equal expected, !cprop.nil? && enc.prop_named?(cprop), "#{enc.name}: \\p{#{prop_name}}"
-      end
-    end
-
-    define_method(:"test_props_#{name}") do
-      PROP_NAMES.each do |prop_name|
-        regexp = ruby_regexp("\\A\\p{#{prop_name}}\\z", renc)
-        next unless regexp
-
-        cprop = Naraku::Encoding.prop_lookup(prop_name)
-        assert_equal :static, enc.prop_kind(cprop)
-        check_set(enc, renc, prop_name, cprop, regexp)
-      end
-    end
-
-    define_method(:"test_posix_brackets_#{name}") do
-      POSIX_BRACKETS.each do |bracket, prop_name|
-        regexp = ruby_regexp("\\A[[:#{bracket}:]]\\z", renc)
-        cprop = Naraku::Encoding.prop_lookup(prop_name)
-        assert_equal :static, enc.prop_kind(cprop), "#{enc.name}: [[:#{bracket}:]]"
-        check_set(enc, renc, prop_name, cprop, regexp)
-      end
-    end
-
-    define_method(:"test_prop_ranges_#{name}") do
-      PROP_NAMES.each do |prop_name|
-        cprop = Naraku::Encoding.prop_lookup(prop_name)
-        next unless enc.prop_kind(cprop) == :static
-
-        ranges = enc.prop_ranges(cprop)
-        ranges.each_cons(2) { |a, b| assert_operator a.end + 1, :<, b.begin, "#{enc.name}: #{prop_name}" }
-        CharsetTest.codes(enc, renc).first(3000).each do |code|
-          assert_equal ranges.any? { it.cover?(code) }, enc.has?(code, cprop), "#{enc.name}: #{prop_name} #{code}"
-        end
-      end
-    end
-
-    define_method(:"test_fold_#{name}") do
-      codes =
-        if enc == Naraku::Encoding::UTF_8
-          # The codes with case folding, their foldings, and ASCII.
-          entries = []
-          enc.each_fold { |code, folded| entries << code << folded[0] if folded.size == 1 }
-          (entries + [*0x00..0x7F]).uniq.sort
-        else
-          CharsetTest.codes(enc, renc)
-        end
-      check_fold_classes(enc, renc, codes)
+  def test_properties
+    PROPERTY_CASES.each do |enc, code, prop, expected|
+      assert_equal expected, enc.has?(code, prop), "#{enc.name}: #{code.to_s(16)} #{prop}"
     end
   end
 
-  # Checks that "Naraku folds two codes to the same code" is the same as
-  # "Ruby's /c/i matches d", for the given codes.
-  def check_fold_classes(enc, renc, codes)
-    chars = codes.map { it.chr(renc) }
-    # One character per line, so that a pattern cannot match across characters.
-    text = chars.join("\n".encode(renc))
-    code_at = {}
-    pos = 0
-    codes.each_with_index do |code, i|
-      code_at[pos] = code
-      pos += chars[i].bytesize + 1
+  # [encoding, name, named?] for `\p{...}`. Names are resolved independently of
+  # the encoding, so an alias of an accepted property (e.g. `Hira`) is accepted.
+  PROP_NAME_CASES = [
+    [ASCII_8BIT, 'Alpha', true], [ASCII_8BIT, 'Word', true], [ASCII_8BIT, 'Lu', false], [ASCII_8BIT, 'Latin', false],
+    [ASCII_8BIT, 'XPosixPunct', false], [ASCII_8BIT, 'Any', false], [ASCII_8BIT, 'Newline', false],
+    [ISO_8859_1, 'Alpha', true], [ISO_8859_1, 'Latin', false], [ISO_8859_1, 'L', false],
+    [SHIFT_JIS, 'Hiragana', true], [SHIFT_JIS, 'Hira', true], [SHIFT_JIS, 'Katakana', true], [SHIFT_JIS, 'Han', true],
+    [SHIFT_JIS, 'Latin', true], [SHIFT_JIS, 'Greek', true], [SHIFT_JIS, 'Cyrillic', true], [SHIFT_JIS, 'Lu', false],
+    [SHIFT_JIS, 'Arabic', false], [SHIFT_JIS, 'XPosixPunct', false],
+    [UTF_8, 'Lu', true], [UTF_8, 'Hiragana', true], [UTF_8, 'XPosixPunct', true], [UTF_8, 'Any', true],
+    [UTF_8, 'Newline', false]
+  ].freeze
+
+  def test_prop_names
+    PROP_NAME_CASES.each do |enc, name, named|
+      assert_equal named, enc.prop_named?(cprop(name)), "#{enc.name}: \\p{#{name}}"
     end
+    # `XPosixPunct` is not named for non-Unicode encodings, but exists for `[[:punct:]]`.
+    assert_equal :static, SHIFT_JIS.prop_kind(cprop('XPosixPunct'))
+    assert_equal :unsupported, SHIFT_JIS.prop_kind(cprop('Lu'))
+  end
 
-    folded = codes.to_h { [it, enc.fold(it)] }
-    by_folded = codes.group_by { folded[it] }
+  # [encoding, a class of case folding (the folded code first)]
+  FOLD_CLASS_CASES = [
+    [US_ASCII, [0x61, 0x41]], [ASCII_8BIT, [0xE9]], [ASCII_8BIT, [0xC9]],
+    [ISO_8859_1, [0xE9, 0xC9]], [ISO_8859_1, [0xFF]], [ISO_8859_1, [0xD7]], [ISO_8859_1, [0xF7]], [ISO_8859_1, [0xB5]],
+    [SHIFT_JIS, [0x8281, 0x8260]], [SHIFT_JIS, [0x83BF, 0x839F]], [SHIFT_JIS, [0x8470, 0x8440]],
+    [SHIFT_JIS, [0x82A0]], [SHIFT_JIS, [0xB1]],
+    [UTF_8, [0x6B, 0x4B, 0x212A]], [UTF_8, [0x73, 0x53, 0x17F]], [UTF_8, [0x3C9, 0x3A9, 0x2126]],
+    [UTF_8, [0x2C]], [UTF_8, [0x77, 0x57]], [UTF_8, [0x3042]]
+  ].freeze
 
-    codes.each_with_index do |code, i|
-      regexp = Regexp.new(Regexp.escape(chars[i]), Regexp::IGNORECASE)
-      ruby_partners = []
-      text.scan(regexp) { ruby_partners << code_at[Regexp.last_match.byteoffset(0)[0]] }
-      ruby_partners = ruby_partners.compact.uniq.sort
-      assert_equal ruby_partners, by_folded[folded[code]].sort, "#{enc.name}: /#{format('%X', code)}/i"
+  def test_fold_classes
+    FOLD_CLASS_CASES.each do |enc, (folded, *others)|
+      ([folded] + others).each do |code|
+        assert_equal [folded], enc.fold(code), "#{enc.name}: fold #{code.to_s(16)}"
+      end
+      unfolded = enc.unfold([folded]).select { |len, _| len == 1 }.map(&:last)
+      assert_equal others.sort, unfolded.sort, "#{enc.name}: unfold #{folded.to_s(16)}"
     end
   end
 
   def test_full_fold
-    iso = Naraku::Encoding::ISO_8859_1
-    assert_equal [0xDF], iso.fold(0xDF)
-    assert_equal [0x73, 0x73], iso.fold(0xDF, :full)
-    assert_match Regexp.new("\xDF".b.force_encoding(Encoding::ISO_8859_1), Regexp::IGNORECASE), 'ss'.encode(Encoding::ISO_8859_1)
+    assert_equal [0xDF], ISO_8859_1.fold(0xDF)
+    assert_equal [0x73, 0x73], ISO_8859_1.fold(0xDF, :full)
     # `S` folds to a prefix (`s`) of `ss`.
-    assert_equal [[1, 0x53], [2, 0xDF]], iso.unfold([0x73, 0x73], :full)
-    assert_equal [[1, 0x53]], iso.unfold([0x73], :full)
+    assert_equal [[1, 0x53], [2, 0xDF]], ISO_8859_1.unfold([0x73, 0x73], :full)
 
-    utf8 = Naraku::Encoding::UTF_8
-    assert_equal [0x73, 0x73], utf8.fold(0xDF, :full)
-    assert_match(/ß/i, 'ss')
+    assert_equal [0xDF], UTF_8.fold(0xDF)
+    assert_equal [0x73, 0x73], UTF_8.fold(0xDF, :full)
+    assert_includes UTF_8.unfold([0x73, 0x73], :full), [2, 0xDF]
+    assert_includes UTF_8.unfold([0x73, 0x73], :full), [2, 0x1E9E]
   end
 
-  def test_unfold_is_reverse_of_fold
-    ENCODINGS.each_key do |enc|
-      [[], [:full]].each do |options|
-        enc.each_fold(*options) do |code, folded|
-          assert_includes enc.unfold(folded, *options).map(&:last), code, "#{enc.name}: #{code} #{options}"
-          assert_equal folded, enc.fold(code, *options), "#{enc.name}: #{code} #{options}"
+  def test_turkish_and_ascii_only_fold
+    assert_equal [0x131], UTF_8.fold(0x49, :turkish_azeri)
+    assert_equal [0x69], UTF_8.fold(0x130, :turkish_azeri)
+    assert_equal [0x69], UTF_8.fold(0x49)
+
+    ENCODINGS.each do |enc|
+      assert_equal [0x61], enc.fold(0x41, :ascii_only), enc.name
+      assert_equal [[1, 0x41]], enc.unfold([0x61], :ascii_only), enc.name
+    end
+    assert_equal [0x212A], UTF_8.fold(0x212A, :ascii_only)
+    assert_equal [0xC9], ISO_8859_1.fold(0xC9, :ascii_only)
+  end
+
+  # ==========================================================================
+  # Expected values: the Unicode charset
+  # ==========================================================================
+
+  def test_unicode_properties
+    assert UTF_8.has?(0x3042, 'Hiragana')
+    assert UTF_8.has?(0x41, 'Lu')
+    refute UTF_8.has?(0x61, 'Lu')
+    assert UTF_8.has?(0x1F600, 'Emoji')
+    assert UTF_8.has?(0x10FFFF, 'Cn')
+    assert UTF_8.has?(0xE000, 'Co')
+    # `Punct` is the General_Category P; `XPosixPunct` (`[[:punct:]]`) adds ASCII symbols.
+    refute UTF_8.has?(0x24, 'Punct')
+    assert UTF_8.has?(0x24, 'XPosixPunct')
+    assert UTF_8.has?(0x3001, 'Punct')
+    # `Newline` is internal.
+    assert UTF_8.has?(0x0A, 'Newline')
+    refute UTF_8.prop_named?(cprop('Newline'))
+  end
+
+  def test_consistent_charset
+    assert UTF_8.charset?(:consistent)
+    assert US_ASCII.charset?(:consistent)
+    assert ASCII_8BIT.charset?(:consistent)
+    # Not implemented in M1.
+    refute ISO_8859_1.charset?(:consistent)
+    refute SHIFT_JIS.charset?(:consistent)
+
+    assert_equal :unsupported, SHIFT_JIS.prop_kind(cprop('Lu'), mode: :consistent)
+    error = assert_raises(Naraku::Error) { SHIFT_JIS.prop_ranges(cprop('Lu'), mode: :consistent) }
+    assert_equal 'charset is not available for this encoding', error.message
+  end
+
+  # ==========================================================================
+  # Property names
+  # ==========================================================================
+
+  def test_prop_lookup
+    newline = cprop('NEWLINE')
+    (%w[newline NewLine nEWlINE NEW_LINE NEW-LINE] + ['NEW LINE', '  N-E-W__L-I-N-E  ']).each do |name|
+      assert_equal newline, cprop(name), name
+    end
+    %w[NEWLINE Alpha Blank Cntrl Digit Graph Lower Print XPosixPunct Space Upper XDigit Word Alnum ASCII Punct]
+      .each_with_index { |name, id| assert_equal id, cprop(name), name }
+
+    katakana = cprop('Katakana')
+    %w[Kana Script=Katakana sc=Kana Script=Kana].each { assert_equal katakana, cprop(it), it }
+    refute_equal katakana, cprop('scx=Katakana')
+    assert_raises(Naraku::Error) { cprop('InvalidProperty') }
+    assert_raises(Naraku::Error) { cprop('Alphá') }
+  end
+
+  # ==========================================================================
+  # Invariants
+  # ==========================================================================
+
+  PROPS = %w[Alpha Blank Cntrl Digit Graph Lower Print Punct XPosixPunct Space Upper XDigit Word Alnum ASCII
+             Hiragana Katakana Han Latin Greek Cyrillic Lu L Nd].freeze
+
+  def test_ranges_agree_with_has
+    ENCODINGS.each do |enc|
+      codes = enc == UTF_8 ? (0x0..0x10FFFF).step(97).to_a + (0x0..0x3100).to_a : valid_codes(enc)
+      PROPS.each do |prop|
+        next unless enc.prop_kind(cprop(prop)) == :static
+
+        ranges = enc.prop_ranges(cprop(prop))
+        ranges.each_cons(2) { |a, b| assert_operator a.end + 1, :<, b.begin, "#{enc.name}: #{prop}" }
+        codes.each do |code|
+          assert_equal ranges.any? { it.cover?(code) }, enc.has?(code, prop), "#{enc.name}: #{prop} #{code.to_s(16)}"
         end
       end
     end
   end
 
-  def test_ascii_only_fold
-    ENCODINGS.each_key do |enc|
-      assert_equal [0x61], enc.fold(0x41, :ascii_only)
-      assert_equal [[1, 0x41]], enc.unfold([0x61], :ascii_only)
+  def test_fold_and_unfold_are_reverse
+    ENCODINGS.each do |enc|
+      [[], [:full]].each do |options|
+        enc.each_fold(*options) do |code, folded|
+          assert_equal folded, enc.fold(code, *options), "#{enc.name}: #{code.to_s(16)} #{options}"
+          assert_includes enc.unfold(folded, *options).map(&:last), code, "#{enc.name}: #{code.to_s(16)} #{options}"
+          # The folded codes fold to themselves (the classes are closed).
+          folded.each { assert_equal [it], enc.fold(it, *options), "#{enc.name}: #{it.to_s(16)} #{options}" }
+        end
+      end
     end
-    assert_equal [0x212A], Naraku::Encoding::UTF_8.fold(0x212A, :ascii_only)
-    assert_equal [0x6B], Naraku::Encoding::UTF_8.fold(0x212A)
-  end
-
-  def test_consistent_charset
-    assert Naraku::Encoding::UTF_8.charset?(:consistent)
-    assert Naraku::Encoding::US_ASCII.charset?(:consistent)
-    assert Naraku::Encoding::ASCII_8BIT.charset?(:consistent)
-    # Not implemented in M1.
-    refute Naraku::Encoding::ISO_8859_1.charset?(:consistent)
-    refute Naraku::Encoding::SHIFT_JIS.charset?(:consistent)
-
-    lu = Naraku::Encoding.prop_lookup('Lu')
-    assert_equal :unsupported, Naraku::Encoding::SHIFT_JIS.prop_kind(lu, mode: :consistent)
-    error = assert_raises(Naraku::Error) { Naraku::Encoding::SHIFT_JIS.prop_ranges(lu, mode: :consistent) }
-    assert_equal 'charset is not available for this encoding', error.message
   end
 end

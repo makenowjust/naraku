@@ -18,35 +18,8 @@ COMPAT_CHARSETS = {
   'shift_jis' => %w[nk_charset_shift_jis_compat NK_SCHEME_SHIFT_JIS],
 }.freeze
 
-# The reference Ruby (the latest release; see tools/reference_ruby.rb), used to
-# extract and check the compat charsets, and to build and test the CRuby extension.
-REFERENCE_RUBY = ENV.fetch('REFERENCE_RUBY', 'ruby')
-
-# Runs a command with the reference Ruby outside of this Bundler environment.
-def sh_reference(command)
-  Bundler.with_unbundled_env { sh command }
-end
-
-require_relative 'tools/reference_ruby'
-
-# The gems of the Gemfile installed for the reference Ruby (only under build/).
-REFERENCE_BUNDLE_PATH = File.expand_path("build/bundle-#{REFERENCE_RUBY_VERSION}", __dir__)
-
-# The path of the reference Ruby binary (resolving wrappers such as `mise exec`).
-def reference_ruby_binary
-  @reference_ruby_binary ||= Bundler.with_unbundled_env { `#{REFERENCE_RUBY} -e 'print RbConfig.ruby'`.strip }
-end
-
-# Runs a command with the reference Ruby binary and the gems in REFERENCE_BUNDLE_PATH.
-# The ruby-prototype needs this to load the CRuby extension, which is built for the reference Ruby.
-def sh_reference_bundle(*command)
-  bundle = File.join(File.dirname(reference_ruby_binary), 'bundle')
-  env = { 'BUNDLE_GEMFILE' => File.expand_path('Gemfile', __dir__), 'BUNDLE_PATH' => REFERENCE_BUNDLE_PATH }
-  Bundler.with_unbundled_env do
-    sh env, "#{bundle} check > /dev/null || #{bundle} install"
-    sh env, *command
-  end
-end
+# The command to load the test files (the tests run on the Ruby running rake).
+TEST_LOADER = 'Dir.glob("test/**/*_test.rb").sort.each { require File.expand_path(it) }'
 
 GENERATED_HEADER_RULES = {
   'include/naraku_cprop_names.h' => {
@@ -95,24 +68,17 @@ def run_cruby_tests_with_asan
   mkdir_p 'build/ext-asan/naraku'
   Dir.chdir('build/ext-asan/naraku') do
     rm_f Dir['naraku.{bundle,so,dll}']
-    Bundler.with_unbundled_env do
-      sh(
-        { 'NARAKU_EXT_CFLAGS' => asan, 'NARAKU_EXT_LDFLAGS' => asan },
-        "#{REFERENCE_RUBY} ../../../ext/naraku/extconf.rb > /dev/null && make V=0"
-      )
-    end
+    sh(
+      { 'NARAKU_EXT_CFLAGS' => asan, 'NARAKU_EXT_LDFLAGS' => asan },
+      "#{RbConfig.ruby} ../../../ext/naraku/extconf.rb > /dev/null && make V=0"
+    )
   end
   env = { 'ASAN_OPTIONS' => 'detect_leaks=0' }
   # On macOS, a Ruby built without ASan needs the ASan runtime to be preloaded.
   env['DYLD_INSERT_LIBRARIES'] = asan_runtime if RUBY_PLATFORM.include?('darwin') && File.exist?(asan_runtime)
   # Run without /bin/sh: macOS drops DYLD_* variables when running a protected binary such as /bin/sh.
-  # Also run the Ruby binary itself: wrappers such as `mise exec` may drop them, too.
-  command = [
-    reference_ruby_binary, '-Ibuild/ext-asan', '-Ilib', '-Itest', '-e',
-    'Dir.glob("test/**/*_test.rb").sort.each { require File.expand_path(it) }', '--',
-    *Shellwords.split(ENV.fetch('TESTOPTS', ''))
-  ]
-  Bundler.with_unbundled_env { sh env, *command }
+  sh env, RbConfig.ruby, '-Ibuild/ext-asan', '-Ilib', '-Itest', '-e', TEST_LOADER, '--',
+     *Shellwords.split(ENV.fetch('TESTOPTS', ''))
 ensure
   # Do not leave the ASan objects for the normal build.
   sh 'make clean'
@@ -127,13 +93,13 @@ namespace :naraku do
     sh 'make build/libnaraku.a'
   end
 
-  desc 'Build the CRuby extension (ext/naraku) with the reference Ruby (REFERENCE_RUBY)'
+  desc 'Build the CRuby extension (ext/naraku), the entry point of the tests'
   task build_ext: :build_lib do
     mkdir_p 'build/ext/naraku'
     Dir.chdir('build/ext/naraku') do
       # The extension links build/libnaraku.a statically; relink it every time.
       rm_f Dir['naraku.{bundle,so,dll}']
-      sh_reference "#{REFERENCE_RUBY} ../../../ext/naraku/extconf.rb > /dev/null && make V=0"
+      sh "#{RbConfig.ruby} ../../../ext/naraku/extconf.rb > /dev/null && make V=0"
     end
   end
 
@@ -142,10 +108,10 @@ namespace :naraku do
     run_cruby_tests_with_asan
   end
 
-  desc 'Run the tests with the CRuby extension on the reference Ruby (REFERENCE_RUBY)'
+  desc 'Run the tests with the CRuby extension'
   task test_cruby: :build_ext do
-    sh_reference "#{REFERENCE_RUBY} -Ibuild/ext -Ilib -Itest -e " \
-                 "'Dir.glob(\"test/**/*_test.rb\").sort.each { require File.expand_path(it) }' -- #{ENV.fetch('TESTOPTS', '')}"
+    sh RbConfig.ruby, '-Ibuild/ext', '-Ilib', '-Itest', '-e', TEST_LOADER, '--',
+       *Shellwords.split(ENV.fetch('TESTOPTS', ''))
   end
 
   desc 'Format C source files'
@@ -160,12 +126,10 @@ namespace :naraku do
 end
 
 namespace :ruby_prototype do
-  desc 'Run ruby-prototype tests (on the reference Ruby, with the CRuby extension)'
+  desc 'Run ruby-prototype tests (with the CRuby extension)'
   task test: 'naraku:build_ext' do
-    sh_reference_bundle(
-      reference_ruby_binary, '-Iruby-prototype/lib', '-Iruby-prototype/test', '-e',
-      'Dir.glob("ruby-prototype/test/**/*_test.rb").sort.each { require File.expand_path(it) }'
-    )
+    sh RbConfig.ruby, '-Iruby-prototype/lib', '-Iruby-prototype/test', '-e',
+       'Dir.glob("ruby-prototype/test/**/*_test.rb").sort.each { require File.expand_path(it) }'
   end
 
   BENCHMARK_DIR = 'ruby-prototype/benchmark'
@@ -188,7 +152,7 @@ namespace :ruby_prototype do
         FileUtils.rm_f("#{BENCHMARK_RESULTS_DIR}/#{mode}.json")
 
         BENCHMARK_SUITES.each do |suite|
-          sh_reference_bundle(reference_ruby_binary, *flags, "#{BENCHMARK_DIR}/bench_#{suite}.rb")
+          sh(RbConfig.ruby, *flags, "#{BENCHMARK_DIR}/bench_#{suite}.rb")
         end
       end
     end
@@ -196,12 +160,12 @@ namespace :ruby_prototype do
     # ── レポート生成のみ ──────────────────────────────────────
     desc 'Generate Markdown report from existing JSON results'
     task :report do
-      sh_reference_bundle(reference_ruby_binary, "#{BENCHMARK_DIR}/generate_report.rb")
+      sh(RbConfig.ruby, "#{BENCHMARK_DIR}/generate_report.rb")
     end
 
     desc 'Profile DFA matcher hot paths (stackprof + memory_profiler)'
     task profile: 'naraku:build_ext' do
-      sh_reference_bundle(reference_ruby_binary, "#{BENCHMARK_DIR}/profile_dfa.rb")
+      sh(RbConfig.ruby, "#{BENCHMARK_DIR}/profile_dfa.rb")
     end
 
     # ── 個別スイート用 (追加の柔軟性のため) ──────────────────
@@ -211,7 +175,7 @@ namespace :ruby_prototype do
           desc "Run #{suite} benchmark suite with #{mode.upcase}"
           task mode.to_sym => 'naraku:build_ext' do
             FileUtils.mkdir_p(BENCHMARK_RESULTS_DIR)
-            sh_reference_bundle(reference_ruby_binary, *flags, "#{BENCHMARK_DIR}/bench_#{suite}.rb")
+            sh(RbConfig.ruby, *flags, "#{BENCHMARK_DIR}/bench_#{suite}.rb")
           end
         end
       end

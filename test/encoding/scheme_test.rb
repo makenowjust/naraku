@@ -2,201 +2,346 @@
 
 require_relative '../test_helper'
 
-# Compares the scheme API (`include/naraku_scheme.h`) with the reference Ruby
-# in the same process: the segmentation of bytes into characters (rule (A)),
-# validity, codes, `String#scrub`'s invalid parts (rule (B)) and `Integer#chr`.
+# Tests of the scheme API (`include/naraku_scheme.h`).
+#
+# - Expected values written by hand: valid and invalid sequences of each
+#   scheme, the boundaries of characters under rule (A) (an invalid unit is
+#   one character), the invalid parts under rule (B) (`String#scrub`), and
+#   encoding.
+# - Invariants checked exhaustively or randomly: `len` is in 1..n, `next`,
+#   `count`, `offset_of` and `scan` agree, `char_head` agrees with the forward
+#   scan, and `encode` and `next` are inverse.
+# The scheme names (e.g. `:utf_8`) contain numbers.
+# rubocop:disable Naming/VariableNumber
 class SchemeTest < Minitest::Test
-  ENCODINGS = {
-    Naraku::Encoding::ASCII_8BIT => Encoding::BINARY,
-    Naraku::Encoding::US_ASCII => Encoding::US_ASCII,
-    Naraku::Encoding::UTF_8 => Encoding::UTF_8,
-    Naraku::Encoding::ISO_8859_1 => Encoding::ISO_8859_1,
-    Naraku::Encoding::SHIFT_JIS => Encoding::Shift_JIS,
+  ASCII_8BIT = Naraku::Encoding::ASCII_8BIT
+  US_ASCII = Naraku::Encoding::US_ASCII
+  UTF_8 = Naraku::Encoding::UTF_8
+  ISO_8859_1 = Naraku::Encoding::ISO_8859_1
+  SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
+  ENCODINGS = [ASCII_8BIT, US_ASCII, UTF_8, ISO_8859_1, SHIFT_JIS].freeze
+
+  # ==========================================================================
+  # Scheme information
+  # ==========================================================================
+
+  def test_scheme_info
+    # [scheme, min_len, max_len, single_byte_below]
+    [
+      [:single_byte, 1, 1, 0x100], [:us_ascii, 1, 1, 0x80], [:utf_8, 1, 4, 0x80], [:wtf_8, 1, 4, 0x80],
+      [:cesu_8, 1, 6, 0x80], [:utf_16le, 2, 4, 0], [:utf_16be, 2, 4, 0], [:wtf_16le, 2, 4, 0], [:wtf_16be, 2, 4, 0],
+      [:utf_32le, 4, 4, 0], [:utf_32be, 4, 4, 0], [:shift_jis, 1, 2, 0x80], [:euc_jp, 1, 3, 0x80], [:euc_kr, 1, 2, 0x80],
+      [:euc_tw, 1, 4, 0x80], [:big5, 1, 2, 0x80], [:big5_hkscs, 1, 2, 0x80], [:big5_uao, 1, 2, 0x80], [:gbk, 1, 2, 0x80],
+      [:cp949, 1, 2, 0x80], [:gb18030, 1, 4, 0x80], [:emacs_mule, 1, 4, 0x80]
+    ].each do |scheme, min_len, max_len, single_byte_below|
+      assert_equal [min_len, max_len, single_byte_below], Naraku::Encoding.scheme_info(scheme)[0, 3], scheme
+    end
+    assert_equal Naraku::Encoding::SCHEME_COUNT, Naraku::Encoding::SCHEMES.size
+  end
+
+  def test_scheme_flags
+    implemented = %i[single_byte us_ascii utf_8 shift_jis]
+    Naraku::Encoding::SCHEMES.each do |scheme|
+      flags = Naraku::Encoding.scheme_info(scheme)[3]
+      assert_equal !implemented.include?(scheme), flags.anybits?(Naraku::Encoding::FLAG_UNIMPLEMENTED), scheme
+    end
+
+    assert UTF_8.unicode?
+    assert UTF_8.self_sync?
+    refute SHIFT_JIS.self_sync?
+    assert SHIFT_JIS.back_linear?
+    assert ASCII_8BIT.fixed_width?
+    ENCODINGS.each { assert it.ascii_compatible?, it.name }
+  end
+
+  # ==========================================================================
+  # Reading one character
+  # ==========================================================================
+
+  # [bytes, status, len, code, missing]
+  NEXT_CHAR_CASES = {
+    ASCII_8BIT => [
+      ["\x00", :valid, 1, 0x00, 0], ['A', :valid, 1, 0x41, 0], ["\x80", :valid, 1, 0x80, 0],
+      ["\xFF\xFF", :valid, 1, 0xFF, 0]
+    ],
+    US_ASCII => [
+      ["\x7F", :valid, 1, 0x7F, 0], ["\x80", :invalid, 1, 0, 0], ["\xFF", :invalid, 1, 0, 0]
+    ],
+    ISO_8859_1 => [
+      ["\xE9", :valid, 1, 0xE9, 0], ["\xFF", :valid, 1, 0xFF, 0]
+    ],
+    UTF_8 => [
+      ['A', :valid, 1, 0x41, 0],
+      ["\xC2\x80", :valid, 2, 0x80, 0], ["\xDF\xBF", :valid, 2, 0x7FF, 0],
+      ["\xE0\xA0\x80", :valid, 3, 0x800, 0], ["\xE3\x81\x82", :valid, 3, 0x3042, 0], ["\xEF\xBF\xBF", :valid, 3, 0xFFFF, 0],
+      ["\xF0\x90\x80\x80", :valid, 4, 0x10000, 0], ["\xF4\x8F\xBF\xBF", :valid, 4, 0x10FFFF, 0],
+      ["\xE3\x81\x82\x41", :valid, 3, 0x3042, 0],
+      # Invalid: a lone continuation byte, overlong forms, surrogates, above U+10FFFF, invalid first bytes.
+      ["\x80", :invalid, 1, 0, 0], ["\xBF\x80", :invalid, 1, 0, 0],
+      ["\xC0\x80", :invalid, 1, 0, 0], ["\xC1\xBF", :invalid, 1, 0, 0], ["\xE0\x80\x80", :invalid, 1, 0, 0],
+      ["\xED\xA0\x80", :invalid, 1, 0, 0], ["\xF0\x80\x80\x80", :invalid, 1, 0, 0],
+      ["\xF4\x90\x80\x80", :invalid, 1, 0, 0], ["\xF5\x80\x80\x80", :invalid, 1, 0, 0], ["\xFF", :invalid, 1, 0, 0],
+      ["\xE3\x41", :invalid, 1, 0, 0], ["\xE3\x81\x41", :invalid, 1, 0, 0],
+      # Incomplete: the bytes end in the middle of a character that is valid so far.
+      ["\xC2", :incomplete, 1, 0, 1], ["\xE3", :incomplete, 1, 0, 2], ["\xE3\x81", :incomplete, 1, 0, 1],
+      ["\xF0", :incomplete, 1, 0, 3], ["\xF0\x90", :incomplete, 1, 0, 2], ["\xF0\x90\x80", :incomplete, 1, 0, 1]
+    ],
+    SHIFT_JIS => [
+      ['A', :valid, 1, 0x41, 0], ['\\', :valid, 1, 0x5C, 0],
+      ["\xA1", :valid, 1, 0xA1, 0], ["\xB1", :valid, 1, 0xB1, 0], ["\xDF", :valid, 1, 0xDF, 0],
+      ["\x81\x40", :valid, 2, 0x8140, 0], ["\x82\xA0", :valid, 2, 0x82A0, 0], ["\x9F\xFC", :valid, 2, 0x9FFC, 0],
+      ["\xE0\x40", :valid, 2, 0xE040, 0], ["\xFC\xFC", :valid, 2, 0xFCFC, 0], ["\x81\x80", :valid, 2, 0x8180, 0],
+      # Invalid first bytes, and invalid second bytes (0x00..0x3F, 0x7F, 0xFD..0xFF).
+      ["\x80", :invalid, 1, 0, 0], ["\xA0", :invalid, 1, 0, 0], ["\xFD", :invalid, 1, 0, 0], ["\xFF", :invalid, 1, 0, 0],
+      ["\x82\x3F", :invalid, 1, 0, 0], ["\x82\x7F", :invalid, 1, 0, 0], ["\x82\xFD", :invalid, 1, 0, 0],
+      ["\x82\x20", :invalid, 1, 0, 0],
+      ["\x82", :incomplete, 1, 0, 1], ["\xE0", :incomplete, 1, 0, 1]
+    ],
   }.freeze
 
-  # Byte sequences to compare: all sequences of 1 and 2 bytes, and for UTF-8,
-  # sequences of 3 and 4 bytes around the boundaries of the continuation bytes.
-  def self.inputs(enc)
-    inputs = (0x00..0xFF).map { [it].pack('C') }
-    inputs += (0x0000..0xFFFF).map { [it].pack('n') }
-    if enc == Naraku::Encoding::UTF_8
-      edges = [0x00, 0x7F, 0x80, 0x8F, 0x90, 0x9F, 0xA0, 0xBF, 0xC0, 0xFF]
-      (0xC0..0xFF).each do |b0|
-        edges.each do |b1|
-          edges.each do |b2|
-            inputs << [b0, b1, b2].pack('C*')
-            edges.each { |b3| inputs << [b0, b1, b2, b3].pack('C*') }
-          end
-        end
+  def test_next_char
+    NEXT_CHAR_CASES.each do |enc, cases|
+      cases.each do |bytes, status, len, code, missing|
+        bytes = bytes.b
+        assert_equal [status, len, code, missing], enc.next_char(bytes), "#{enc.name}: #{bytes.unpack1('H*')}"
+        assert_equal [code, len], enc.next_valid(bytes), "#{enc.name}: #{bytes.unpack1('H*')}" if status == :valid
       end
     end
-    inputs
   end
 
-  # Random byte sequences, biased to bytes that matter for the scheme.
-  def self.random_inputs(enc, count: 3000, seed: 0x6e61)
-    random = Random.new(seed)
+  # Rule (B): the maximal invalid part, the longest prefix that can still be
+  # the start of a valid character (used by `String#scrub`).
+  # [bytes, span]
+  INVALID_SPAN_CASES = {
+    UTF_8 => [
+      ['A', 0], ["\xE3\x81\x82", 0],
+      ["\x80\x80", 1], ["\xC0\x80", 1], ["\xFF", 1],
+      ["\xE3\x41", 1], ["\xE3\x81\x41", 2], ["\xE3\x81", 2], ["\xF0\x90\x80", 3], ["\xF0\x90\x80\x41", 3],
+      # 0xED 0xA0 is not a valid prefix (a surrogate), 0xE0 0x80 neither (overlong).
+      ["\xED\xA0\x80", 1], ["\xE0\x80\x80", 1], ["\xF4\x90\x80\x80", 1]
+    ],
+    SHIFT_JIS => [
+      ["\x82\xA0", 0], ["\x82\x41", 0], ["\x80", 1], ["\x82\x20", 1], ["\x82", 1], ["\xFD\x40", 1]
+    ],
+    US_ASCII => [
+      ['A', 0], ["\x80\x80", 1]
+    ],
+    ASCII_8BIT => [
+      ["\xFF", 0],
+    ],
+  }.freeze
+
+  def test_invalid_span
+    INVALID_SPAN_CASES.each do |enc, cases|
+      cases.each do |bytes, span|
+        assert_equal span, enc.invalid_span(bytes.b), "#{enc.name}: #{bytes.b.unpack1('H*')}"
+      end
+    end
+  end
+
+  # ==========================================================================
+  # Rule (A): an invalid unit is one character
+  # ==========================================================================
+
+  # [bytes, the offsets of the heads of the characters]
+  SEGMENTATION_CASES = {
+    UTF_8 => [
+      ['', []], ['abc', [0, 1, 2]], ['aあb', [0, 1, 4]],
+      ["a\xE3\x81", [0, 1, 2]], ["\xE3\x81\x82\xE3", [0, 3]], ["\x80\x80A", [0, 1, 2]],
+      ["\xF0\x9F\x98\x80!", [0, 4]], ["\xED\xA0\x80", [0, 1, 2]], ["\xC0\x80\xC2\x80", [0, 1, 2]]
+    ],
+    SHIFT_JIS => [
+      ["\x82\xA0\x82\xA2", [0, 2]], ["A\x82\xA0B", [0, 1, 3]], ["\xB1\x82\xA0", [0, 1]],
+      # A run of bytes that can all be first bytes: the parity from the start decides.
+      ["\x81\x81\x81", [0, 2]], ["\x81\x81\x81\x81", [0, 2]], ["A\x81\x81\x81\x81\x81", [0, 1, 3, 5]],
+      ["\x82\x20\x82\xA0", [0, 1, 2]], ["\x82\x41\x82\xA0", [0, 2]], ["\x80\x82\xA0", [0, 1]]
+    ],
+    US_ASCII => [["a\x80b", [0, 1, 2]]],
+    ASCII_8BIT => [["a\x80\xFF", [0, 1, 2]]],
+    ISO_8859_1 => [["\xE9t\xE9", [0, 1, 2]]],
+  }.freeze
+
+  def test_segmentation
+    SEGMENTATION_CASES.each do |enc, cases|
+      cases.each do |bytes, heads|
+        bytes = bytes.b
+        message = "#{enc.name}: #{bytes.unpack1('H*')}"
+        assert_equal heads.size, enc.count(bytes), message
+        (heads + [bytes.bytesize]).each_with_index do |offset, index|
+          assert_equal offset, enc.offset_of(bytes, index), message
+        end
+        assert_equal bytes.bytesize, enc.offset_of(bytes, heads.size + 1), message
+
+        bytes.bytesize.times do |pos|
+          assert_equal heads.select { it <= pos }.max, enc.char_head(bytes, pos), "#{message} at #{pos}"
+        end
+        assert_equal bytes.bytesize, enc.char_head(bytes, bytes.bytesize), message
+      end
+    end
+  end
+
+  # [bytes, kind, first_invalid]
+  SCAN_CASES = {
+    UTF_8 => [['', :seven_bit, 0], ['abc', :seven_bit, 3], ['aé', :valid, 3], ["a\xFFb", :broken, 1], ["ab\xE3\x81", :broken, 2]],
+    US_ASCII => [['abc', :seven_bit, 3], ["a\x80", :broken, 1]],
+    ASCII_8BIT => [['abc', :seven_bit, 3], ["a\x80", :valid, 2]],
+    ISO_8859_1 => [["\xE9", :valid, 1]],
+    SHIFT_JIS => [["\x82\xA0", :valid, 2], ["\xB1", :valid, 1], ["\x82\xA0\x82", :broken, 2], ["\x80", :broken, 0]],
+  }.freeze
+
+  def test_scan
+    SCAN_CASES.each do |enc, cases|
+      cases.each do |bytes, kind, first_invalid|
+        assert_equal [kind, first_invalid], enc.scan(bytes.b), "#{enc.name}: #{bytes.b.unpack1('H*')}"
+      end
+    end
+  end
+
+  # ==========================================================================
+  # Encoding
+  # ==========================================================================
+
+  # [code, status, bytes]
+  ENCODE_CASES = {
+    UTF_8 => [
+      [0x41, :ok, 'A'], [0x7F, :ok, "\x7F"], [0x80, :ok, "\xC2\x80"], [0x7FF, :ok, "\xDF\xBF"],
+      [0x800, :ok, "\xE0\xA0\x80"], [0x3042, :ok, "\xE3\x81\x82"], [0xFFFF, :ok, "\xEF\xBF\xBF"],
+      [0x10000, :ok, "\xF0\x90\x80\x80"], [0x10FFFF, :ok, "\xF4\x8F\xBF\xBF"],
+      [0xD800, :invalid_code, ''], [0xDFFF, :invalid_code, ''], [0x110000, :out_of_range, '']
+    ],
+    SHIFT_JIS => [
+      [0x41, :ok, 'A'], [0xA1, :ok, "\xA1"], [0x82A0, :ok, "\x82\xA0"], [0xFCFC, :ok, "\xFC\xFC"],
+      [0x80, :invalid_code, ''], [0xA0, :invalid_code, ''], [0x8100, :invalid_code, ''], [0x82FD, :invalid_code, ''],
+      [0x10000, :out_of_range, '']
+    ],
+    US_ASCII => [[0x7F, :ok, "\x7F"], [0x80, :out_of_range, '']],
+    ASCII_8BIT => [[0xFF, :ok, "\xFF"], [0x100, :out_of_range, '']],
+    ISO_8859_1 => [[0xE9, :ok, "\xE9"], [0x100, :out_of_range, '']],
+  }.freeze
+
+  def test_encode
+    ENCODE_CASES.each do |enc, cases|
+      cases.each do |code, status, bytes|
+        assert_equal [status, bytes.b], enc.encode_with_status(code), "#{enc.name}: #{code.to_s(16)}"
+        assert_equal [status, bytes.bytesize], enc.encode_with_status(code, nil), "#{enc.name}: #{code.to_s(16)}"
+      end
+    end
+  end
+
+  def test_encode_no_room
+    assert_equal [:no_room, ''], UTF_8.encode_with_status(0x3042, 2)
+    assert_equal [:ok, "\xE3\x81\x82".b], UTF_8.encode_with_status(0x3042, 3)
+    assert_equal [:no_room, ''], SHIFT_JIS.encode_with_status(0x82A0, 1)
+    assert_equal [:no_room, ''], ASCII_8BIT.encode_with_status(0x41, 0)
+  end
+
+  # ==========================================================================
+  # Invariants
+  # ==========================================================================
+
+  # All sequences of 1 and 2 bytes, and random sequences biased to the bytes
+  # that matter for each scheme.
+  def self.inputs(enc)
+    inputs = (0x00..0xFF).map { [it].pack('C') } + (0x0000..0xFFFF).map { [it].pack('n') }
+    random = Random.new(0x6e61)
     alphabet =
       case enc
-      when Naraku::Encoding::UTF_8 then [0x41, 0x7F, 0x80, 0x9F, 0xA0, 0xBF, 0xC2, 0xDF, 0xE0, 0xE3, 0xED, 0xEF, 0xF0, 0xF4, 0xF5, 0xFF]
-      when Naraku::Encoding::SHIFT_JIS then [0x41, 0x5C, 0x7F, 0x80, 0x81, 0x9F, 0xA0, 0xA1, 0xDF, 0xE0, 0xFC, 0xFD]
+      when UTF_8 then [0x41, 0x7F, 0x80, 0x9F, 0xA0, 0xBF, 0xC2, 0xDF, 0xE0, 0xE3, 0xED, 0xEF, 0xF0, 0xF4, 0xF5, 0xFF]
+      when SHIFT_JIS then [0x41, 0x5C, 0x7F, 0x80, 0x81, 0x9F, 0xA0, 0xA1, 0xDF, 0xE0, 0xFC, 0xFD]
       else [0x00, 0x41, 0x7F, 0x80, 0xFF]
       end
-    Array.new(count) { Array.new(random.rand(1..16)) { alphabet.sample(random:) }.pack('C*') }
+    inputs + Array.new(3000) { Array.new(random.rand(1..16)) { alphabet.sample(random:) }.pack('C*') }
   end
 
-  # The segmentation of `bytes` by the reference Ruby: `[[offset, bytes, valid], ...]`.
-  def ruby_chars(bytes, renc)
+  # The forward scan with `next_char`: `[[offset, status, len], ...]`.
+  def forward(enc, bytes)
+    chars = []
     offset = 0
-    bytes.dup.force_encoding(renc).each_char.map do |char|
-      entry = [offset, char, char.valid_encoding?]
-      offset += char.bytesize
-      entry
+    while offset < bytes.bytesize
+      status, len, = enc.next_char(bytes.byteslice(offset..))
+      chars << [offset, status, len]
+      offset += len
     end
+    chars
   end
 
-  def ruby_invalid_span(bytes, renc)
-    span = nil
-    bytes.dup.force_encoding(renc).scrub do |bad|
-      span ||= bad.bytesize
-      ''
-    end
-    span
-  end
-
-  def check_bytes(enc, renc, bytes)
-    chars = ruby_chars(bytes, renc)
-    message = "#{enc.name}: #{bytes.unpack1('H*')}"
-
-    # nk_scheme_next
-    _, first, first_valid = chars.first
-    status, len, code, missing = enc.next_char(bytes)
-    assert_equal first.bytesize, len, message
-    if first_valid
-      assert_equal :valid, status, message
-      assert_equal first.ord, code, message
-      assert_equal [code, len], enc.next_valid(bytes), message
-    else
-      assert_includes %i[invalid incomplete], status, message
-      assert_equal 0, code, message
-    end
-    assert_equal bytes.bytesize, ruby_invalid_span(bytes, renc), message if status == :incomplete
-    assert_equal 0, missing, message unless status == :incomplete
-
-    # nk_scheme_invalid_span
-    assert_equal first_valid ? 0 : ruby_invalid_span(bytes, renc), enc.invalid_span(bytes), message
-
-    check_segmentation(enc, renc, bytes, chars, message)
-  end
-
-  def check_segmentation(enc, renc, bytes, chars, message)
-    str = bytes.dup.force_encoding(renc)
-
-    # nk_scheme_count, nk_scheme_offset_of
-    assert_equal str.length, enc.count(bytes), message
-    offsets = chars.map(&:first) + [bytes.bytesize]
-    offsets.each_with_index { |offset, index| assert_equal offset, enc.offset_of(bytes, index), message }
-
-    # nk_scheme_scan
-    first_invalid = chars.find { !it[2] }&.first || bytes.bytesize
-    kind =
-      if !str.valid_encoding? then :broken
-      elsif enc.ascii_compatible? && str.ascii_only? then :seven_bit
-      else :valid
-      end
-    assert_equal [kind, first_invalid], enc.scan(bytes), message
-
-    # nk_scheme_char_head
-    heads = chars.flat_map { |offset, char, _| [offset] * char.bytesize } + [bytes.bytesize]
-    heads.each_with_index { |head, pos| assert_equal head, enc.char_head(bytes, pos), "#{message} at #{pos}" }
-    heads
-  end
-
-  ENCODINGS.each do |enc, renc|
-    name = enc.name.downcase.tr('-', '_')
-
-    define_method(:"test_bytes_#{name}") do
-      SchemeTest.inputs(enc).each { check_bytes(enc, renc, it) }
-    end
-
-    define_method(:"test_random_bytes_#{name}") do
-      SchemeTest.random_inputs(enc).each do |bytes|
+  ENCODINGS.each do |enc|
+    define_method(:"test_invariants_#{enc.name.downcase.tr('-', '_')}") do
+      SchemeTest.inputs(enc).each do |bytes|
         message = "#{enc.name}: #{bytes.unpack1('H*')}"
-        heads = check_segmentation(enc, renc, bytes, ruby_chars(bytes, renc), message)
+        chars = forward(enc, bytes)
 
-        # nk_scheme_char_head_cached: from the end to the start, with enough
-        # storage and with too little storage.
+        chars.each do |offset, status, len|
+          rest = bytes.bytesize - offset
+          assert_includes 1..rest, len, message
+          next unless status == :valid
+
+          # `encode` and `next` are inverse.
+          code = enc.next_char(bytes.byteslice(offset..))[2]
+          assert_equal [:ok, bytes.byteslice(offset, len)], enc.encode_with_status(code), message
+        end
+
+        assert_equal chars.size, enc.count(bytes), message
+        chars.each_with_index { |(offset, _, _), index| assert_equal offset, enc.offset_of(bytes, index), message }
+
+        first_invalid = chars.find { it[1] != :valid }&.first || bytes.bytesize
+        assert_equal first_invalid, enc.scan(bytes)[1], message
+        assert_equal first_invalid == bytes.bytesize, enc.scan(bytes)[0] != :broken, message
+
+        heads = chars.flat_map { |offset, _, len| [offset] * len } + [bytes.bytesize]
+        heads.each_with_index { |head, pos| assert_equal head, enc.char_head(bytes, pos), "#{message} at #{pos}" }
+
+        span = enc.invalid_span(bytes)
+        if chars.first[1] == :valid
+          assert_equal 0, span, message
+        else
+          assert_includes 1..bytes.bytesize, span, message
+        end
+      end
+    end
+  end
+
+  def test_char_head_cached
+    [SHIFT_JIS, UTF_8].each do |enc|
+      SchemeTest.inputs(enc).last(3000).each do |bytes|
+        # With enough storage and with too little storage, from the end to the start.
         [8, 0].each do |words|
           cache = Naraku::Encoding::HeadCache.new(bytes, words)
-          (heads.size - 1).downto(0) do |pos|
-            assert_equal heads[pos], enc.char_head_cached(cache, pos), "#{message} at #{pos} (cache #{words})"
+          bytes.bytesize.downto(0) do |pos|
+            assert_equal enc.char_head(bytes, pos), enc.char_head_cached(cache, pos), "#{enc.name} at #{pos}"
           end
         end
       end
     end
+  end
 
-    define_method(:"test_encode_#{name}") do
-      codes =
-        case enc
-        when Naraku::Encoding::UTF_8 then (0x0..0x110000)
-        when Naraku::Encoding::SHIFT_JIS then (0x0..0x10000)
-        else (0x0..0x1FF)
-        end
+  def test_encode_round_trip
+    { UTF_8 => (0x0..0x110000), SHIFT_JIS => (0x0..0x10000), US_ASCII => (0x0..0x100), ASCII_8BIT => (0x0..0x100) }.each do |enc, codes|
       codes.each do |code|
-        expected = begin
-          code.chr(renc).b
-        rescue RangeError
-          nil
-        end
         status, bytes = enc.encode_with_status(code)
-        if expected
-          assert_equal [:ok, expected], [status, bytes], "#{enc.name}: #{code.to_s(16)}"
-          assert_equal [:ok, bytes.bytesize], enc.encode_with_status(code, nil), "#{enc.name}: #{code.to_s(16)}"
+        if status == :ok
+          assert_equal [:valid, bytes.bytesize, code, 0], enc.next_char(bytes), "#{enc.name}: #{code.to_s(16)}"
+          # Nothing is written when the capacity is too small.
+          assert_equal [:no_room, ''], enc.encode_with_status(code, bytes.bytesize - 1), "#{enc.name}: #{code.to_s(16)}"
         else
-          refute_equal :ok, status, "#{enc.name}: #{code.to_s(16)}"
           assert_equal '', bytes, "#{enc.name}: #{code.to_s(16)}"
         end
       end
     end
   end
 
-  def test_encode_no_room
-    assert_equal [:no_room, ''], Naraku::Encoding::UTF_8.encode_with_status(0x3042, 2)
-    assert_equal [:ok, "\xE3\x81\x82".b], Naraku::Encoding::UTF_8.encode_with_status(0x3042, 3)
-    assert_equal [:no_room, ''], Naraku::Encoding::SHIFT_JIS.encode_with_status(0x82A0, 1)
-    assert_equal [:no_room, ''], Naraku::Encoding::ASCII_8BIT.encode_with_status(0x41, 0)
-  end
-
-  def test_encode_status
-    assert_equal :invalid_code, Naraku::Encoding::UTF_8.encode_with_status(0xD800).first
-    assert_equal :out_of_range, Naraku::Encoding::UTF_8.encode_with_status(0x110000).first
-    assert_equal :out_of_range, Naraku::Encoding::US_ASCII.encode_with_status(0x80).first
-    assert_equal :invalid_code, Naraku::Encoding::SHIFT_JIS.encode_with_status(0x80).first
-    assert_equal :invalid_code, Naraku::Encoding::SHIFT_JIS.encode_with_status(0x8100).first
-    assert_equal :out_of_range, Naraku::Encoding::SHIFT_JIS.encode_with_status(0x10000).first
-  end
-
-  def test_incomplete
-    assert_equal [:incomplete, 1, 0, 2], Naraku::Encoding::UTF_8.next_char("\xE3".b)
-    assert_equal [:incomplete, 1, 0, 1], Naraku::Encoding::UTF_8.next_char("\xE3\x81".b)
-    assert_equal [:incomplete, 1, 0, 3], Naraku::Encoding::UTF_8.next_char("\xF0".b)
-    assert_equal [:invalid, 1, 0, 0], Naraku::Encoding::UTF_8.next_char("\xE3\x41".b)
-    assert_equal [:incomplete, 1, 0, 1], Naraku::Encoding::SHIFT_JIS.next_char("\x82".b)
-    assert_equal [:invalid, 1, 0, 0], Naraku::Encoding::SHIFT_JIS.next_char("\x82\x20".b)
-  end
-
   def test_head_cache_effectiveness
     n = 100_000
     bytes = ("\x81\x81" * n).b # "＝" * n in Shift_JIS; every byte can be the first byte
     cache = Naraku::Encoding::HeadCache.new(bytes, ((n * 2) / 64) + 1)
-    enc = Naraku::Encoding::SHIFT_JIS
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     (n - 1).downto(0) do |i|
-      assert_equal i * 2, enc.char_head_cached(cache, (i * 2) + 1)
-      assert_equal i * 2, enc.char_head_cached(cache, i * 2)
+      assert_equal i * 2, SHIFT_JIS.char_head_cached(cache, (i * 2) + 1)
+      assert_equal i * 2, SHIFT_JIS.char_head_cached(cache, i * 2)
     end
     elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
     assert_operator elapsed, :<, 2.0
     assert_equal n * 2, cache.filled_to
   end
 end
+# rubocop:enable Naming/VariableNumber

@@ -31,35 +31,27 @@ bundle exec rake naraku:build_lib
 
 ## Test
 
-The tests load Naraku as a CRuby extension (`ext/naraku`, with `lib/naraku`)
-and compare it with the **reference Ruby** (the latest release of Ruby, pinned
-in `tools/reference_ruby.rb`) in the same process. Run them with the reference
-Ruby given by `REFERENCE_RUBY`:
+The tests load Naraku as a CRuby extension (`ext/naraku`, with `lib/naraku`),
+and check the results against expected values and invariants:
 
 ```sh
-REFERENCE_RUBY="mise exec ruby@4.0.10 -- ruby" bundle exec rake naraku:test_cruby
+bundle exec rake naraku:test_cruby
 ```
-
-The tests abort if the Ruby is not the reference one.
 
 ### Test with AddressSanitizer
 
 Build `build/libnaraku.a` and the extension with ASan, and run the tests:
 
 ```sh
-REFERENCE_RUBY="mise exec ruby@4.0.10 -- ruby" bundle exec rake naraku:test_cruby_asan
+bundle exec rake naraku:test_cruby_asan
 ```
 
 ### Compat charsets
 
-The compat charsets (`tools/compat/*.txt`) are extracted from the reference
-Ruby, with the intended differences listed in
-`docs/ja/design/encoding-design/behavior-changes.md`:
-
-```sh
-REFERENCE_RUBY="mise exec ruby@4.0.10 -- ruby" bundle exec rake naraku:extract_compat
-REFERENCE_RUBY="mise exec ruby@4.0.10 -- ruby" bundle exec rake naraku:check_compat
-```
+The compat charsets are made at build time from `tools/compat/NAME.extracted.txt`
+(the tables extracted once from Ruby 4.0.10 by `tools/extract_compat_charset.rb`)
+and `tools/compat/NAME.fixes.txt` (the fixes listed in
+`docs/ja/design/encoding-design/behavior-changes.md`).
 
 ## Ruby prototype
 
@@ -73,12 +65,10 @@ Bundler setup (project root):
 bundle install
 ```
 
-The prototype calls Naraku's C parser through the CRuby extension, so it runs
-on the reference Ruby, with the gems of the `Gemfile` installed under
-`build/bundle-<version>` (done by the tasks):
+The prototype calls Naraku's C parser through the CRuby extension:
 
 ```sh
-REFERENCE_RUBY="mise exec ruby@4.0.10 -- ruby" bundle exec rake ruby_prototype:test
+bundle exec rake ruby_prototype:test
 ```
 
 Run DFA profiling (outputs under `ruby-prototype/benchmark/results/profiles`):

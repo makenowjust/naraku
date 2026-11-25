@@ -20,7 +20,7 @@ Naraku is a Ruby/Onigmo-compatible regular expression engine implemented in C.
   - `ruby-prototype/lib/naraku_ruby/`: CRuby-side helper code; calls Naraku through the CRuby extension.
   - `ruby-prototype/test/`: prototype tests (run via top-level Rake task).
 - `test/`
-  - Minitest tests on the reference Ruby (`tools/reference_ruby.rb`); they compare Naraku with CRuby in the same process.
+  - Minitest tests through the CRuby extension; they check expected values and invariants (not the behavior of CRuby).
 
 ## Current implementation status
 
@@ -39,11 +39,11 @@ Naraku is a Ruby/Onigmo-compatible regular expression engine implemented in C.
   - `bundle exec rake -T`
 - Build the library:
   - `bundle exec rake naraku:build_lib`
-- Tests (on the reference Ruby):
-  - `REFERENCE_RUBY="mise exec ruby@4.0.10 -- ruby" bundle exec rake naraku:test_cruby`
-  - with ASan: `REFERENCE_RUBY="mise exec ruby@4.0.10 -- ruby" bundle exec rake naraku:test_cruby_asan`
+- Tests:
+  - `bundle exec rake naraku:test_cruby`
+  - with ASan: `bundle exec rake naraku:test_cruby_asan`
 - Ruby prototype test:
-  - `REFERENCE_RUBY="mise exec ruby@4.0.10 -- ruby" bundle exec rake ruby_prototype:test`
+  - `bundle exec rake ruby_prototype:test`
 - Lint:
   - `bundle exec rake lint`
 - Format (C + Ruby):
@@ -77,4 +77,4 @@ Naraku is a Ruby/Onigmo-compatible regular expression engine implemented in C.
 
 - Add regression tests for every parser bug fix (especially span and boundary bugs).
 - For warning behavior, test both message and `(offset, length)`.
-- Compare with the reference Ruby in the same process where possible, and list intended differences explicitly.
+- Write expected values by hand, or keep reviewable fixed data in the repository; do not use CRuby's `String` or `Regexp` as the expected results.
