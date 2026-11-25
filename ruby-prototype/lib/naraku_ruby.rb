@@ -1,4 +1,4 @@
-require_relative 'naraku_ruby/mruby_bridge'
+require_relative 'naraku_ruby/native_bridge'
 
 module NarakuRuby
   ENUM_VALUE_KEYS = %i[type target_kind assertion_type quantifier_type char_type posix_char_class].freeze
@@ -50,18 +50,12 @@ module NarakuRuby
   end
 
   def self.parse_bridge
-    @parse_bridge ||= MRubyBridge.new(
-      script_path: File.expand_path('./mruby-scripts/parse.rb', __dir__),
-      use_cache: true
-    )
+    @parse_bridge ||= NativeBridge.new(->(request) { NativeHandlers.parse(request) }, use_cache: true)
   end
   private_class_method :parse_bridge
 
   def self.encoding_bridge
-    @encoding_bridge ||= MRubyBridge.new(
-      script_path: File.expand_path('./mruby-scripts/encoding.rb', __dir__),
-      use_cache: true
-    )
+    @encoding_bridge ||= NativeBridge.new(->(request) { NativeHandlers.encoding(request) }, use_cache: true)
   end
   private_class_method :encoding_bridge
 

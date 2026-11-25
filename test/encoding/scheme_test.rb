@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../test_helper'
+
 # Compares the scheme API (`include/naraku_scheme.h`) with the reference Ruby
 # in the same process: the segmentation of bytes into characters (rule (A)),
 # validity, codes, `String#scrub`'s invalid parts (rule (B)) and `Integer#chr`.

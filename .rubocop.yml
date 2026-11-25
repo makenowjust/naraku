@@ -5,19 +5,14 @@ AllCops:
   Include:
     - 'Gemfile'
     - 'Rakefile'
-    - 'build_config.rb'
     - 'ruby-prototype/**/*'
     - 'tools/**/*'
     - 'lib/**/*'
     - 'ext/**/*.rb'
     - 'test/**/*'
-    - 'mrbgems/mruby-naraku/mrblib/**/*'
-    - 'mrbgems/mruby-naraku/mrbgem.rake'
   Exclude:
-    - 'submodules/**/*'
     - 'build/**/*'
     - '.ruby-lsp/**/*'
-    - 'ruby-prototype/lib/mruby-scripts/**/*'
     - 'ruby-prototype/benchmark/data/**/*'
     - 'ruby-prototype/benchmark/results/**/*'
     - 'tools/compat/**/*'
@@ -74,7 +69,6 @@ Style/Documentation:
 Style/ExpandPathArguments:
   Exclude:
     - 'test/**/*'
-    - 'mrbgems/mruby-naraku/mrblib/**/*'
 
 Style/FormatStringToken:
   Enabled: false

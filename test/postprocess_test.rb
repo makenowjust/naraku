@@ -1,4 +1,8 @@
-class PostprocessTest < Mtest::Test
+# frozen_string_literal: true
+
+require_relative 'test_helper'
+
+class PostprocessTest < Minitest::Test
   def assert_postprocess_error(pattern, message, offset:, length:)
     parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern)
     root = parser.parse

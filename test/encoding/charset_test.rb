@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../test_helper'
+
 # Compares the compat charsets (D-7) with the reference Ruby in the same
 # process: which `\p{...}` names are accepted, which characters they match,
 # the POSIX brackets, and the case folding of `/i`.

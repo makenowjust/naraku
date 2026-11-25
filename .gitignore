@@ -1,6 +1,4 @@
 build/
-build_config.rb.lock
 /src/.gen/
-/src/encoding/.gen/
 
 /data/

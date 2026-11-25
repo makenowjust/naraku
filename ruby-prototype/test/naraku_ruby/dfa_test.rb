@@ -355,7 +355,7 @@ module NarakuRuby
         begin
           Regexp.new(pattern, regexp_options)
           NarakuRuby::DFA.compile(pattern, postprocess: true, **parser_options)
-        rescue RegexpError, NarakuRuby::DFA::CompileError, NarakuRuby::MRubyBridgeError
+        rescue RegexpError, NarakuRuby::DFA::CompileError, NarakuRuby::BridgeError
           next
         end
 

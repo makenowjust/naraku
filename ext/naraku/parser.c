@@ -2,6 +2,8 @@
 
 #include <ruby/encoding.h>
 
+#include <naraku_syntax_internal.h>  // for the capture names map
+
 #include <string.h>
 
 // ============================================================================
@@ -224,6 +226,44 @@ static VALUE parser_num_capture_groups(VALUE self) {
 
 static VALUE parser_has_named_captures(VALUE self) {
   return NK_RBOOL(parser_get(self)->parser.has_named_captures);
+}
+
+// Returns `[{capture_nums: [...]}, ...]`.
+static VALUE parser_capture_entries(VALUE self) {
+  const nk_parser_t* parser = &parser_get(self)->parser;
+  VALUE ary = rb_ary_new_capa((long)parser->capture_entries_len);
+  for (size_t i = 0; i < parser->capture_entries_len; i++) {
+    const nk_capture_entry_t* entry = &parser->capture_entries[i];
+    VALUE capture_nums = rb_ary_new_capa((long)entry->capture_nums_len);
+    for (size_t j = 0; j < entry->capture_nums_len; j++) {
+      rb_ary_push(capture_nums, UINT2NUM(entry->capture_nums[j]));
+    }
+    VALUE h = rb_hash_new();
+    rb_hash_aset(h, ID2SYM(rb_intern("capture_nums")), capture_nums);
+    rb_ary_push(ary, h);
+  }
+  return ary;
+}
+
+// Returns `{name => capture entry index}`.
+static VALUE parser_capture_names_map(VALUE self) {
+  parser_data_t* data = parser_get(self);
+  const nk_parser_t* parser = &data->parser;
+  VALUE h = rb_hash_new();
+  if (parser->capture_names_map == NULL) {
+    return h;
+  }
+  for (size_t i = 0; i < parser->capture_names_map->buckets_len; i++) {
+    const capture_names_map_bucket_t* bucket = &parser->capture_names_map->buckets[i];
+    if (!bucket->in_use) {
+      continue;
+    }
+    VALUE key =
+      rb_str_new((const char*)bucket->name_buf.bytes, (long)(bucket->name_buf.bytes_end - bucket->name_buf.bytes));
+    rb_enc_associate_index(key, data->encindex);
+    rb_hash_aset(h, key, SIZET2NUM(bucket->capture_entry_index));
+  }
+  return h;
 }
 
 // ----------------------------------------------------------------------------
@@ -657,6 +697,8 @@ void Init_naraku_parser(void) {
   rb_define_method(naraku_cParser, "postprocess", parser_postprocess, 1);
   rb_define_method(naraku_cParser, "num_capture_groups", parser_num_capture_groups, 0);
   rb_define_method(naraku_cParser, "has_named_captures", parser_has_named_captures, 0);
+  rb_define_method(naraku_cParser, "capture_entries", parser_capture_entries, 0);
+  rb_define_method(naraku_cParser, "capture_names_map", parser_capture_names_map, 0);
 
   rb_define_const(
     naraku_cParser,

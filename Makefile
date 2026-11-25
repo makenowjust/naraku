@@ -13,7 +13,7 @@ RMALL ?= rm -f -r
 # Source and artifact files.
 HEADERS := $(wildcard include/*.h)
 SOURCES := $(wildcard src/*.c)
-FORMAT_FILES := $(HEADERS) $(SOURCES) $(wildcard ext/*/*.h ext/*/*.c mrbgems/*/src/*.h mrbgems/*/src/*.c)
+FORMAT_FILES := $(HEADERS) $(SOURCES) $(wildcard ext/*/*.h ext/*/*.c)
 STATIC_OBJECTS := $(subst src/,build/static/,$(SOURCES:.c=.o))
 
 # Compilers.

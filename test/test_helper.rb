@@ -15,8 +15,3 @@ end
 
 require 'naraku'
 require 'minitest/autorun'
-
-# The parser tests were written for Mtest (mruby). It is the same API.
-module Mtest
-  Test = Minitest::Test
-end

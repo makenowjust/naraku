@@ -11,7 +11,7 @@ It is aimed to be a successor to Oniguruma (鬼車) and Onigmo (鬼雲).
 
 **NOTE**: This project is in the early stages of development.
 
-- Implemented: encoding layer (including multiple encodings) and parser.
+- Implemented: encoding API (schemes and charsets; see `docs/ja/design/encoding-design/`) and parser.
 - In progress: regular expression VM/compiler design and prototyping (currently in Ruby).
 - Not yet implemented: production VM/compiler in C.
 
@@ -23,36 +23,43 @@ Primary task runner:
 bundle exec rake -T
 ```
 
-Build mruby integration:
+Build the library (`build/libnaraku.a`; C99, no dependency on Ruby):
 
 ```sh
-bundle exec rake naraku:build_mruby
-```
-
-### Build with AddressSanitizer
-
-```sh
-bundle exec rake naraku:build_mruby_asan
+bundle exec rake naraku:build_lib
 ```
 
 ## Test
 
-Run mruby parser tests:
+The tests load Naraku as a CRuby extension (`ext/naraku`, with `lib/naraku`)
+and compare it with the **reference Ruby** (the latest release of Ruby, pinned
+in `tools/reference_ruby.rb`) in the same process. Run them with the reference
+Ruby given by `REFERENCE_RUBY`:
 
 ```sh
-bundle exec rake naraku:test_mruby
+REFERENCE_RUBY="mise exec ruby@4.0.10 -- ruby" bundle exec rake naraku:test_cruby
 ```
 
-Verbose mode:
+The tests abort if the Ruby is not the reference one.
+
+### Test with AddressSanitizer
+
+Build `build/libnaraku.a` and the extension with ASan, and run the tests:
 
 ```sh
-bundle exec rake naraku:test_mruby_verbose
+REFERENCE_RUBY="mise exec ruby@4.0.10 -- ruby" bundle exec rake naraku:test_cruby_asan
 ```
 
-### Notes about tests
+### Compat charsets
 
-- Tests are written in mruby (not CRuby).
-- The test suite uses the project's own lightweight test framework, `Mtest`.
+The compat charsets (`tools/compat/*.txt`) are extracted from the reference
+Ruby, with the intended differences listed in
+`docs/ja/design/encoding-design/behavior-changes.md`:
+
+```sh
+REFERENCE_RUBY="mise exec ruby@4.0.10 -- ruby" bundle exec rake naraku:extract_compat
+REFERENCE_RUBY="mise exec ruby@4.0.10 -- ruby" bundle exec rake naraku:check_compat
+```
 
 ## Ruby prototype
 
@@ -66,10 +73,12 @@ Bundler setup (project root):
 bundle install
 ```
 
-Run Ruby prototype tests:
+The prototype calls Naraku's C parser through the CRuby extension, so it runs
+on the reference Ruby, with the gems of the `Gemfile` installed under
+`build/bundle-<version>` (done by the tasks):
 
 ```sh
-bundle exec rake ruby_prototype:test
+REFERENCE_RUBY="mise exec ruby@4.0.10 -- ruby" bundle exec rake ruby_prototype:test
 ```
 
 Run DFA profiling (outputs under `ruby-prototype/benchmark/results/profiles`):

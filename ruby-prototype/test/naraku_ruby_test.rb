@@ -87,24 +87,26 @@ class NarakuRubyTest < Minitest::Test
   end
 
   def test_encoding_bridge_caches_by_request
+    NarakuRuby.clear_cache!
     calls = 0
-    Open3.singleton_class.class_eval do
-      alias_method :__naraku_original_capture3, :capture3
-      define_method(:capture3) do |*args, **kwargs|
+    NarakuRuby::NativeHandlers.singleton_class.class_eval do
+      alias_method :__naraku_original_encoding, :encoding
+      define_method(:encoding) do |request|
         calls += 1
-        __naraku_original_capture3(*args, **kwargs)
+        __naraku_original_encoding(request)
       end
     end
 
     begin
+      NarakuRuby.clear_cache!
       NarakuRuby.case_fold(0x41)
       NarakuRuby.case_fold(0x41)
       assert_equal 1, calls
     ensure
-      Open3.singleton_class.class_eval do
-        remove_method :capture3
-        alias_method :capture3, :__naraku_original_capture3
-        remove_method :__naraku_original_capture3
+      NarakuRuby::NativeHandlers.singleton_class.class_eval do
+        remove_method :encoding
+        alias_method :encoding, :__naraku_original_encoding
+        remove_method :__naraku_original_encoding
       end
     end
   end

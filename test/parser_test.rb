@@ -1,4 +1,8 @@
-class ParserTest < Mtest::Test
+# frozen_string_literal: true
+
+require_relative 'test_helper'
+
+class ParserTest < Minitest::Test
   def parse(pattern, encoding: Naraku::Encoding::UTF_8, **)
     parser = Naraku::Parser.new(encoding, pattern, **)
     node = parser.parse
