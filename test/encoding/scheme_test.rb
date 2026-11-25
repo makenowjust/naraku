@@ -189,6 +189,23 @@ class SchemeTest < Minitest::Test
     SHIFT_JIS => [["\x82\xA0", :valid, 2], ["\xB1", :valid, 1], ["\x82\xA0\x82", :broken, 2], ["\x80", :broken, 0]],
   }.freeze
 
+  def test_word_at_a_time_paths
+    # 17 ASCII bytes, "あ" (3 bytes), 9 ASCII bytes, a broken "\xE3\x81", and "z".
+    bytes = ('a' * 17) + "\u3042".b + ('b' * 9) + "\xE3\x81".b + 'z'
+    assert_equal 30, UTF_8.count(bytes)
+    assert_equal [:broken, 29], UTF_8.scan(bytes)
+    assert_equal 17, UTF_8.offset_of(bytes, 17)
+    assert_equal 20, UTF_8.offset_of(bytes, 18)
+    assert_equal 31, UTF_8.offset_of(bytes, 29)
+
+    valid = ('a' * 17) + ("\u3042".b * 5) + ('b' * 9)
+    assert_equal 31, UTF_8.count_valid(valid)
+    assert_equal 17, UTF_8.offset_of_valid(valid, 17)
+    assert_equal 26, UTF_8.offset_of_valid(valid, 20)
+    assert_equal 32, UTF_8.offset_of_valid(valid, 22)
+    assert_equal valid.bytesize, UTF_8.offset_of_valid(valid, 100)
+  end
+
   def test_scan
     SCAN_CASES.each do |enc, cases|
       cases.each do |bytes, kind, first_invalid|
@@ -250,7 +267,12 @@ class SchemeTest < Minitest::Test
       when SHIFT_JIS then [0x41, 0x5C, 0x7F, 0x80, 0x81, 0x9F, 0xA0, 0xA1, 0xDF, 0xE0, 0xFC, 0xFD]
       else [0x00, 0x41, 0x7F, 0x80, 0xFF]
       end
-    inputs + Array.new(3000) { Array.new(random.rand(1..16)) { alphabet.sample(random:) }.pack('C*') }
+    short = Array.new(3000) { Array.new(random.rand(1..16)) { alphabet.sample(random:) }.pack('C*') }
+    # Longer sequences with long ASCII runs, for the word-at-a-time paths.
+    long = Array.new(300) do
+      Array.new(random.rand(8..80)) { random.rand < 0.85 ? random.rand(0x20..0x7E) : alphabet.sample(random:) }.pack('C*')
+    end
+    inputs + short + long
   end
 
   # The forward scan with `next_char`: `[[offset, status, len], ...]`.
@@ -285,6 +307,13 @@ class SchemeTest < Minitest::Test
         chars.each_with_index { |(offset, _, _), index| assert_equal offset, enc.offset_of(bytes, index), message }
 
         first_invalid = chars.find { it[1] != :valid }&.first || bytes.bytesize
+        if first_invalid == bytes.bytesize
+          # The valid-only variants agree with the general ones on valid bytes.
+          assert_equal chars.size, enc.count_valid(bytes), message
+          (0..chars.size + 1).each do |index|
+            assert_equal enc.offset_of(bytes, index), enc.offset_of_valid(bytes, index), "#{message} at #{index}"
+          end
+        end
         assert_equal first_invalid, enc.scan(bytes)[1], message
         assert_equal first_invalid == bytes.bytesize, enc.scan(bytes)[0] != :broken, message
 

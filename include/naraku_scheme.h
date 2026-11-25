@@ -157,6 +157,19 @@ NARAKU_EXPORTED_FUNCTION
 nk_char_t nk_scheme_next(nk_scheme_t s, const uint8_t* p, size_t n);
 
 /**
+ * An inline version of `nk_scheme_next` for hot loops. It decides ASCII bytes
+ * of ASCII-compatible schemes and the bytes of `NK_SCHEME_SINGLE_BYTE` without
+ * a function call, and calls `nk_scheme_next` for the others.
+ */
+static inline nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, size_t n) {
+  if (s == NK_SCHEME_SINGLE_BYTE || (p[0] < 0x80 && (s == NK_SCHEME_UTF_8 || s == NK_SCHEME_US_ASCII))) {
+    nk_char_t r = {p[0], 1, 0, 0};
+    return r;
+  }
+  return nk_scheme_next(s, p, n);
+}
+
+/**
  * Reads the character at `p`, which must be a valid character.
  *
  * Writes its length to `*out_len` and returns its code. The behavior for an
@@ -205,6 +218,23 @@ size_t nk_scheme_count(nk_scheme_t s, const uint8_t* p, size_t n);
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_scheme_offset_of(nk_scheme_t s, const uint8_t* p, size_t n, size_t index);
+
+/**
+ * The same as `nk_scheme_count`, for bytes that are all valid characters
+ * (principle 2: the caller knows the validity, e.g. Ruby's coderange VALID).
+ * The result for broken bytes is unspecified (but never reads beyond `p + n`).
+ *
+ * For UTF-8, this counts the lead bytes a word at a time.
+ */
+NARAKU_EXPORTED_FUNCTION
+size_t nk_scheme_count_valid(nk_scheme_t s, const uint8_t* p, size_t n);
+
+/**
+ * The same as `nk_scheme_offset_of`, for bytes that are all valid characters.
+ * The result for broken bytes is unspecified (but is at most `n`).
+ */
+NARAKU_EXPORTED_FUNCTION
+size_t nk_scheme_offset_of_valid(nk_scheme_t s, const uint8_t* p, size_t n, size_t index);
 
 /**
  * Returns the length of the maximal invalid part at `p` (rule (B), used by

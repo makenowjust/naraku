@@ -149,6 +149,18 @@ static VALUE encoding_offset_of(VALUE self, VALUE bytes, VALUE index) {
   );
 }
 
+static VALUE encoding_count_valid(VALUE self, VALUE bytes) {
+  StringValue(bytes);
+  return SIZET2NUM(nk_scheme_count_valid(naraku_encoding_get(self)->scheme, BYTES_PTR(bytes), BYTES_LEN(bytes)));
+}
+
+static VALUE encoding_offset_of_valid(VALUE self, VALUE bytes, VALUE index) {
+  StringValue(bytes);
+  return SIZET2NUM(
+    nk_scheme_offset_of_valid(naraku_encoding_get(self)->scheme, BYTES_PTR(bytes), BYTES_LEN(bytes), NUM2SIZET(index))
+  );
+}
+
 static VALUE encoding_invalid_span(VALUE self, VALUE bytes) {
   StringValue(bytes);
   check_nonempty(bytes);
@@ -335,6 +347,8 @@ void Init_naraku_encoding(void) {
   rb_define_method(naraku_cEncoding, "_scan", encoding_scan, 1);
   rb_define_method(naraku_cEncoding, "count", encoding_count, 1);
   rb_define_method(naraku_cEncoding, "offset_of", encoding_offset_of, 2);
+  rb_define_method(naraku_cEncoding, "count_valid", encoding_count_valid, 1);
+  rb_define_method(naraku_cEncoding, "offset_of_valid", encoding_offset_of_valid, 2);
   rb_define_method(naraku_cEncoding, "invalid_span", encoding_invalid_span, 1);
   rb_define_method(naraku_cEncoding, "char_head", encoding_char_head, 2);
   rb_define_method(naraku_cEncoding, "char_head_cached", encoding_char_head_cached, 2);
