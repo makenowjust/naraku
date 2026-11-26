@@ -6,10 +6,11 @@
  *   as valid characters) encodes to its bytes and back, and no other code
  *   encodes.
  * - On all the sequences of 1 and 2 bytes and on random sequences: `next`,
- *   `count`, `offset_of` and `scan` agree, the variants for valid bytes agree
- *   with them, `invalid_span` is 0 exactly at a valid character, and
- *   `char_head` is the head of the containing sequence (by the definition of
- *   each scheme) and agrees with `char_head_cached`.
+ *   `count`, `offset_of` and `scan` agree, the variants for valid bytes and
+ *   the inline ones (`next_inline`, `length_inline`) agree with them,
+ *   `invalid_span` is 0 exactly at a valid character, and `char_head` is the
+ *   head of the containing sequence (by the definition of each scheme) and
+ *   agrees with `char_head_cached` and `char_head_inline`.
  */
 
 #include "test_support.h"
@@ -340,6 +341,18 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
         CHECK(r.status == NK_CHAR_INVALID && r.missing == 0, "%s: %s at %zu: status", name, hex, offset);
       }
     }
+    // The inline length agrees: the length of a valid character, 0 for an
+    // invalid unit, and minus the missing bytes for an incomplete one.
+    int expected_length = r.status == NK_CHAR_VALID ? (int)r.len : r.status == NK_CHAR_INVALID ? 0 : -(int)r.missing;
+    CHECK(
+      nk_scheme_length_inline(s, b + offset, n - offset) == expected_length,
+      "%s: %s at %zu: nk_scheme_length_inline is %d, not %d",
+      name,
+      hex,
+      offset,
+      nk_scheme_length_inline(s, b + offset, n - offset),
+      expected_length
+    );
     // The inline variant agrees.
     nk_char_t inline_r = nk_scheme_next_inline(s, b + offset, n - offset);
     CHECK(
@@ -439,6 +452,7 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
   for (size_t pos = 0; pos <= n; pos++) {
     heads[pos] = nk_scheme_char_head(s, b, n, pos);
     CHECK_EQ(heads[pos], expected[pos], "%s: %s: char_head at %zu", name, hex, pos);
+    CHECK_EQ(nk_scheme_char_head_inline(s, b, n, pos), heads[pos], "%s: %s: char_head_inline at %zu", name, hex, pos);
   }
 
   // `char_head_cached` agrees with `char_head`: with enough storage and with
