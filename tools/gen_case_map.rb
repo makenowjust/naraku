@@ -176,6 +176,11 @@ end
 
 # The data for the conditions of SpecialCasing.txt (the Unicode Standard, 3.13,
 # Table 3-17): the classes of the codes, and the conditional mappings.
+# More bits of the classes: the first code of a 2- or 3-code folding
+# (NK_CASE_INFO_UNFOLD2_HEAD and NK_CASE_INFO_UNFOLD3_HEAD).
+UNFOLD2_HEAD = 32
+UNFOLD3_HEAD = 64
+
 # The values are NK_CASE_CONTEXT_* of include/naraku_charset_internal.h.
 CONTEXT_CLASSES = {
   'CC_CASED' => 1, 'CC_CASE_IGNORABLE' => 2, 'CC_SOFT_DOTTED' => 4, 'CC_CCC_ZERO' => 8, 'CC_CCC_ABOVE' => 16
@@ -221,6 +226,13 @@ def gen_case_context(version, case_map, lookup_only: false)
 
   classes = Hash.new(CONTEXT_CLASSES['CC_CCC_ZERO'])
   pieces.each { |from, to, c| (from..to).each { classes[it] = c } }
+  # The first codes of the 2- and 3-code foldings, to skip the lookups of the
+  # reverse of them for the other codes.
+  case_map.unfold_items.each_key do |to_codes|
+    next if to_codes.size < 2
+
+    classes[to_codes.first] |= to_codes.size == 2 ? UNFOLD2_HEAD : UNFOLD3_HEAD
+  end
   codes = (classes.keys + fold_index.keys + case_map_index.keys).uniq
   default_info = [0, CONTEXT_CLASSES['CC_CCC_ZERO']]
   infos = { default_info => 0 }

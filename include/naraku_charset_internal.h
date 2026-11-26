@@ -167,6 +167,10 @@ enum {
   NK_CASE_CONTEXT_SOFT_DOTTED = 1U << 2,
   NK_CASE_CONTEXT_CCC_ZERO = 1U << 3,  /**< Canonical_Combining_Class 0 */
   NK_CASE_CONTEXT_CCC_ABOVE = 1U << 4, /**< Canonical_Combining_Class 230 (Above) */
+  /** Not a context: the first code of a 2-code folding (e.g. `s` of "ss"). */
+  NK_CASE_INFO_UNFOLD2_HEAD = 1U << 5,
+  /** Not a context: the first code of a 3-code folding. */
+  NK_CASE_INFO_UNFOLD3_HEAD = 1U << 6,
 };
 uint8_t nk_charset_unicode_case_context_classes(uint32_t code);
 

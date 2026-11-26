@@ -275,7 +275,11 @@ static size_t unicode_unfold_all(
     return unfold_items_len;
   }
 
-  unfold_index = min_len <= 2 ? unicode_unfold2_lookup(folded_codes[0], folded_codes[1]) : UNICODE_UNFOLD_NOT_FOUND;
+  // Most codes are not the first code of a multi-code folding (one lookup).
+  uint8_t head_classes = unicode_case_info(folded_codes[0])->classes;
+  unfold_index = min_len <= 2 && (head_classes & NK_CASE_INFO_UNFOLD2_HEAD) != 0
+                   ? unicode_unfold2_lookup(folded_codes[0], folded_codes[1])
+                   : UNICODE_UNFOLD_NOT_FOUND;
   if (unfold_index != UNICODE_UNFOLD_NOT_FOUND) {
     size_t len = UNICODE_UNFOLD_INDEX_COUNT(UNICODE_UNFOLD_INDICES[unfold_index]);
     for (size_t i = 0; i < len; i++) {
@@ -299,7 +303,9 @@ static size_t unicode_unfold_all(
     return unfold_items_len;
   }
 
-  unfold_index = unicode_unfold3_lookup(folded_codes[0], folded_codes[1], folded_codes[2]);
+  unfold_index = (head_classes & NK_CASE_INFO_UNFOLD3_HEAD) != 0
+                   ? unicode_unfold3_lookup(folded_codes[0], folded_codes[1], folded_codes[2])
+                   : UNICODE_UNFOLD_NOT_FOUND;
   if (unfold_index != UNICODE_UNFOLD_NOT_FOUND) {
     size_t len = UNICODE_UNFOLD_INDEX_COUNT(UNICODE_UNFOLD_INDICES[unfold_index]);
     for (size_t i = 0; i < len; i++) {
