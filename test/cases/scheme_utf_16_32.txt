@@ -1,0 +1,100 @@
+# The schemes of UTF-16, UTF-32, WTF-8, WTF-16 and CESU-8, by hand-written
+# expected values. Bytes are hexadecimal (a quoted text only in UTF-8).
+
+# ---------------------------------------------------------------------------
+# UTF-16 and UTF-32
+# ---------------------------------------------------------------------------
+
+next_char UTF-16LE 4100 => valid 2 41 0
+next_char UTF-16BE 0041 => valid 2 41 0
+next_char UTF-16BE 3042 => valid 2 3042 0
+# A surrogate pair.
+next_char UTF-16BE d83dde00 => valid 4 1F600 0
+next_char UTF-16LE 3dd800de => valid 4 1F600 0
+# A lone low surrogate, and a high one followed by another unit: one unit.
+next_char UTF-16BE de000041 => invalid 2 0 0
+next_char UTF-16BE d83d0041 => invalid 2 0 0
+# Incomplete: one byte, or a high surrogate at the end.
+next_char UTF-16LE 41 => incomplete 1 0 1
+next_char UTF-16BE d83d => incomplete 2 0 2
+next_char UTF-16BE d83dde => incomplete 2 0 1
+# The third byte (BE) is not the start of a low surrogate.
+next_char UTF-16BE d83d00 => invalid 2 0 0
+
+next_char UTF-32LE 00f60100 => valid 4 1F600 0
+next_char UTF-32BE 0001f600 => valid 4 1F600 0
+next_char UTF-32BE 0000d800 => invalid 4 0 0
+next_char UTF-32BE 00110000 => invalid 4 0 0
+next_char UTF-32BE 000000 => incomplete 3 0 1
+
+encode UTF-16LE 41 => ok 4100
+encode UTF-16BE 1F600 => ok d83dde00
+encode UTF-16LE 1F600 => ok 3dd800de
+encode UTF-32LE 1F600 => ok 00f60100
+encode UTF-16LE,UTF-16BE,UTF-32LE,UTF-32BE D800 => invalid_code -
+encode UTF-16LE,UTF-16BE,UTF-32LE,UTF-32BE 110000 => out_of_range -
+
+# A, U+1F600 and B in UTF-16BE.
+char_head UTF-16BE 0041d83dde000042 at=0,1 => 0
+char_head UTF-16BE 0041d83dde000042 at=2,3,4,5 => 2
+char_head UTF-16BE 0041d83dde000042 at=6,7 => 6
+# A stray low surrogate is its own head (not covered by the character before it).
+char_head UTF-16BE 0041de00 at=0,1 => 0
+char_head UTF-16BE 0041de00 at=2,3 => 2
+# A unit that is not a low surrogate is not covered by a high one before it.
+char_head UTF-16BE d83d0041 at=0,1 => 0
+char_head UTF-16BE d83d0041 at=2,3 => 2
+# The end of the string is always a head, also when the length is not a
+# multiple of the code unit (Onigmo moves it back to the start of the unit).
+char_head UTF-16LE 610062 at=3 => 3
+char_head UTF-32BE 0000004162 at=5 => 5
+char_head UTF-32BE 0000004100000042 at=0,1,2,3 => 0
+char_head UTF-32BE 0000004100000042 at=4,5,6,7 => 4
+
+invalid_span UTF-16BE 0041 => 0
+invalid_span UTF-16BE de000041 => 2
+invalid_span UTF-16BE d83dde => 3
+invalid_span UTF-16BE 00 => 1
+count UTF-16BE 0041d83dde000042 => 3
+count UTF-32LE 4100000042000000 => 2
+scan UTF-16BE 00413042 => valid 4
+scan UTF-16BE 0041de00 => broken 2
+
+# The encodings of UTF-16 and UTF-32 have the Unicode charset (あ, A → a, aß → ASS).
+has UTF-16LE 3042 Hiragana => true
+fold UTF-16BE 41 => 61
+case_map UTF-16LE upcase 6100df00 => 410053005300
+
+# ---------------------------------------------------------------------------
+# WTF-8 and WTF-16: a surrogate code point is valid, except a high one
+# followed by a low one.
+# ---------------------------------------------------------------------------
+
+next_char WTF-8 eda0bd => valid 3 D83D 0
+next_char WTF-8 edb88041 => valid 3 DE00 0
+next_char WTF-8 eda0bdedb880 => invalid 1 0 0
+next_char WTF-8 f09f9880 => valid 4 1F600 0
+encode WTF-8 D83D => ok eda0bd
+
+next_char WTF-16LE 00de => valid 2 DE00 0
+next_char WTF-16LE 3dd84100 => valid 2 D83D 0
+next_char WTF-16LE 3dd800de => valid 4 1F600 0
+encode WTF-16LE DE00 => ok 00de
+
+# ---------------------------------------------------------------------------
+# CESU-8: a supplementary character is a pair of surrogates of 3 bytes each.
+# ---------------------------------------------------------------------------
+
+next_char CESU-8 eda0bdedb880 => valid 6 1F600 0
+encode CESU-8 1F600 => ok eda0bdedb880
+next_char CESU-8 e38182 => valid 3 3042 0
+# 4-byte sequences and lone surrogates are invalid.
+next_char CESU-8 f09f9880 => invalid 1 0 0
+next_char CESU-8 edb880 => invalid 1 0 0
+next_char CESU-8 eda0bd41 => invalid 1 0 0
+next_char CESU-8 eda0bd => incomplete 1 0 3
+# The maximal invalid part of a high surrogate without a low one is its 3 bytes.
+invalid_span CESU-8 eda0bd41 => 3
+# Every byte of the pair (U+1F600, then A) goes back to the first byte: a
+# search that goes backward from the low surrogate finds the head of the character.
+char_head CESU-8 eda0bdedb88041 => 0 0 0 0 0 0 6 7

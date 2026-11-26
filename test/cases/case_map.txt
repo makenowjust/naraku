@@ -1,0 +1,213 @@
+# The case mapping of strings and of codes (String#upcase and so on), by
+# hand-written expected values. `case_map` maps the whole input (with the
+# bound as the capacity unless `cap` is given) and, unless `read` or `error`
+# is named, reads it all without an error.
+
+# ---------------------------------------------------------------------------
+# Unicode
+# ---------------------------------------------------------------------------
+
+case_map UTF-8 upcase 'aß' => 'ASS'
+case_map UTF-8 upcase 'ŉ' => 'ʼN'
+case_map UTF-8 upcase 'ΐ' => 'Ϊ́'
+case_map UTF-8 upcase 'µ' => 'Μ'
+case_map UTF-8 upcase 'ı' => 'I'
+case_map UTF-8 downcase 'ÀİΣ' => 'ài̇ς'
+# Cherokee folds to the uppercase.
+case_map UTF-8 downcase 'Ꭰ' => 'ꭰ'
+case_map UTF-8 upcase 'ꭰ' => 'Ꭰ'
+
+case_map UTF-8 capitalize 'ǆEMAL' => 'ǅemal'
+case_map UTF-8 capitalize 'ßA' => 'Ssa'
+case_map UTF-8 capitalize 'ǅ' => 'ǅ'
+case_map UTF-8 swapcase 'Abc' => 'aBC'
+case_map UTF-8 swapcase 'ǅ' => 'dŽ'
+case_map UTF-8 swapcase 'ß' => 'SS'
+
+# Capitalize: the titlecase of the first character and the downcase of the
+# rest, as Ruby's String#capitalize.
+case_map UTF-8 capitalize 'ǄEMAL' => 'ǅemal'
+case_map UTF-8 capitalize 'ǆEMAL' => 'ǅemal'
+# The titlecase of the first character is not that of its downcase.
+case_map_code UTF-8 capitalize 130 => 130
+case_map_code UTF-8 capitalize 3F4 => 3F4
+case_map_code UTF-8 capitalize 1E9E => 1E9E
+case_map_code UTF-8 capitalize 2126 => 2126
+case_map_code UTF-8 capitalize 212A => 212A
+case_map_code UTF-8 capitalize 212B => 212B
+case_map UTF-8 capitalize c4b041 => c4b061
+case_map UTF-8 capitalize cfb441 => cfb461
+case_map UTF-8 capitalize e1ba9e41 => e1ba9e61
+case_map UTF-8 capitalize e284a641 => e284a661
+case_map UTF-8 capitalize e284aa41 => e284aa61
+case_map UTF-8 capitalize e284ab41 => e284ab61
+case_map UTF-8 capitalize 'ẞ' => 'ẞ'
+# A first Georgian Mtavruli is downcased to Mkhedruli (as Ruby).
+case_map UTF-8 capitalize 'ᲐᲑᲒ' => 'აბგ'
+case_map UTF-8 capitalize 'Აბგ' => 'აბგ'
+case_map_code UTF-8 capitalize 1C90 => 10D0
+# The titlecase of Mkhedruli is itself (UnicodeData.txt).
+case_map UTF-8 capitalize 'აბგ' => 'აბგ'
+# Asomtavruli and Nuskhuri are not in the rule: the titlecase of Nuskhuri is Asomtavruli.
+case_map UTF-8 capitalize 'ႠႡ' => 'Ⴀⴁ'
+case_map UTF-8 capitalize 'ⴀⴁ' => 'Ⴀⴁ'
+# The Turkic tailoring.
+case_map UTF-8 capitalize 'II' tailoring=turkic => 'Iı'
+case_map UTF-8 capitalize 'İİ' tailoring=turkic => 'İi'
+case_map UTF-8 capitalize 'i' tailoring=turkic => 'İ'
+
+# U+1CBB and U+1CBC are unassigned in the Mtavruli block: they do not change.
+case_map UTF-8 capitalize '᲻' => '᲻'
+case_map UTF-8 capitalize '᲼' => '᲼'
+
+# Full case folding.
+case_map UTF-8 fold 'ẞ' => 'ss'
+case_map UTF-8 fold 'ß' => 'ss'
+case_map UTF-8 fold 'ΐ' => 'ΐ'
+case_map UTF-8 fold 'Ꭰ' => 'Ꭰ'
+case_map UTF-8 fold 'İ' => 'i̇'
+
+# The tailorings.
+case_map UTF-8 upcase 'i' tailoring=turkic => 'İ'
+case_map UTF-8 downcase 'I' tailoring=turkic => 'ı'
+case_map UTF-8 downcase 'İ' tailoring=turkic => 'i'
+case_map UTF-8 fold 'I' tailoring=turkic => 'ı'
+case_map UTF-8 swapcase 'iI' tailoring=turkic => 'İı'
+case_map UTF-8 upcase 'äb' tailoring=ascii => 'äB'
+case_map UTF-8 upcase 'ä' tailoring=lithuanian => 'Ä'
+
+# ---------------------------------------------------------------------------
+# The conditional mappings and the tailorings of the Unicode Standard, 3.13
+# (SpecialCasing.txt)
+# ---------------------------------------------------------------------------
+
+# Final_Sigma.
+case_map UTF-8 downcase 'ΣΑΣ ΣΑΣ' => 'σας σας'
+# Not final: not preceded by a cased letter, or followed by one.
+case_map UTF-8 downcase 'Σ' => 'σ'
+case_map UTF-8 downcase '1Σ' => '1σ'
+case_map UTF-8 downcase 'ΑΣΑ' => 'ασα'
+# Case-ignorable characters (U+0027 and U+0301) between are skipped.
+case_map UTF-8 downcase 'ΑΣ\'' => 'ας\''
+case_map UTF-8 downcase 'Α\'Σ' => 'α\'ς'
+case_map UTF-8 downcase 'ΑΣ\'Α' => 'ασ\'α'
+case_map UTF-8 downcase 'ΑΣ́.' => 'ας́.'
+# Capitalize downcases the whole string after the first character; swapcase downcases Σ.
+case_map UTF-8 capitalize 'ΣΑΣ' => 'Σας'
+case_map UTF-8 swapcase 'ΑΣ' => 'ας'
+# The final sigma stays as it is in upcase and fold.
+case_map UTF-8 upcase 'ας' => 'ΑΣ'
+case_map UTF-8 fold 'ΑΣ' => 'ασ'
+
+# After_I: the dot above after I is removed (I followed by the dot is not
+# Not_Before_Dot). Characters of a combining class other than 0 and 230 may
+# be between; one of the class 230 (Above) blocks them.
+case_map UTF-8 downcase 'İ' tailoring=turkic => 'i'
+case_map UTF-8 downcase 'İX' tailoring=turkic => 'ix'
+case_map UTF-8 downcase 'İ̖' tailoring=turkic => 'i̖'
+case_map UTF-8 downcase 'Í̇' tailoring=turkic => 'ı́̇'
+# Without the Turkic tailoring, nothing special.
+case_map UTF-8 downcase 'İ' => 'i̇'
+# The case folding (CaseFolding.txt, status T).
+case_map UTF-8 fold 'Iİ' tailoring=turkic => 'ıi'
+case_map UTF-8 capitalize 'i' tailoring=turkic => 'İ'
+
+# More_Above: I, J and Į keep the dot before an accent above.
+case_map UTF-8 downcase 'Ì' tailoring=lithuanian => 'i̇̀'
+case_map UTF-8 downcase 'J́' tailoring=lithuanian => 'j̇́'
+case_map UTF-8 downcase 'Į̃' tailoring=lithuanian => 'į̇̃'
+case_map UTF-8 downcase 'I' tailoring=lithuanian => 'i'
+case_map UTF-8 downcase 'I̖' tailoring=lithuanian => 'i̖'
+# Ì, Í and Ĩ keep the dot.
+case_map UTF-8 downcase 'ÌÍĨ' tailoring=lithuanian => 'i̇̀i̇́i̇̃'
+# After_Soft_Dotted: upcase removes the dot above after i and j.
+case_map UTF-8 upcase 'i̇' tailoring=lithuanian => 'I'
+case_map UTF-8 upcase 'j̖̇' tailoring=lithuanian => 'J̖'
+case_map UTF-8 upcase 'í̇' tailoring=lithuanian => 'Í̇'
+case_map UTF-8 upcase 'ȧ' tailoring=lithuanian => 'Ȧ'
+case_map UTF-8 upcase 'i̇' => 'İ'
+
+# The case folding of ASCII only.
+case_map UTF-8 fold 'AÀ' tailoring=ascii => 'aÀ'
+case_map ISO-8859-1 fold 41c0 tailoring=ascii => 61c0
+# The case folding with the Lithuanian tailoring is the default one.
+case_map UTF-8 fold 'Iİ' tailoring=lithuanian => 'ii̇'
+case_map_code UTF-8 fold 49 tailoring=lithuanian => 69
+# A value out of the tailorings.
+case_map UTF-8 downcase 'a' tailoring=4 => - read=0 error=invalid_casemap_tailoring
+
+# The final sigma and capitalize continued over calls with a small buffer.
+case_map_pieces UTF-8 capitalize 'ΣΑΣ ΣΑΣ' cap=2 => 'Σας σας'
+
+# ---------------------------------------------------------------------------
+# The capacity of the output
+# ---------------------------------------------------------------------------
+
+# The output is full after some characters: no error, the caller continues.
+case_map ISO-8859-1 upcase 73df cap=2 => 53 read=1 error=success
+# Not even the first character fits: nothing is read or written.
+case_map ISO-8859-1 upcase df cap=1 => - read=0 error=no_room
+case_map UTF-8 upcase 'a' cap=0 => - read=0 error=no_room
+# An empty input needs no room.
+case_map UTF-8 upcase - cap=0 => - read=0 error=success
+case_map UTF-8 upcase 'ß' cap=1 => - read=0 error=no_room modified=false
+case_map UTF-8 upcase 'ß' cap=2 => 'SS' read=2 error=success modified=true
+case_map UTF-8 upcase 'aß' cap=2 => 'A' read=1 error=success modified=true
+
+# GB18030: the 1-byte `i` maps to the 4-byte `İ` (U+0130, the pointer 152 of
+# the four-byte codes) with the Turkic tailoring, within the bound.
+case_map GB18030 upcase 69 tailoring=turkic mode=consistent => 81309032 within_bound=true
+case_map GB18030 upcase 69 tailoring=turkic mode=consistent cap=3 => - read=0 error=no_room
+
+# Invalid input: read up to the invalid character.
+case_map UTF-8 upcase 61ff62 => 'A' read=1 error=invalid_byte_sequence modified=true
+case_map UTF-8 upcase 61e381 => 'A' read=1 error=invalid_byte_sequence modified=true
+# `modified` is whether some character changed.
+case_map UTF-8 upcase 'ABC' => 'ABC' read=3 error=success modified=false
+case_map UTF-8 capitalize 'Abc' => 'Abc' read=3 error=success modified=false
+
+# ---------------------------------------------------------------------------
+# The compat charsets
+# ---------------------------------------------------------------------------
+
+case_map ISO-8859-1 upcase df => 'SS'
+case_map ISO-8859-1 capitalize df => 'Ss'
+case_map ISO-8859-1 fold df => 'ss'
+# µ and ÿ have no uppercase in ISO-8859-1.
+case_map ISO-8859-1 upcase b5ff => b5ff
+case_map ISO-8859-1 downcase c0 => e0
+# Shift_JIS changes only ASCII, while the case folding (`/i`) folds the full-width letters.
+case_map Shift_JIS upcase 618281 => 418281
+fold Shift_JIS 8260 => 8281
+case_map ASCII-8BIT upcase e961 => e941
+case_map US-ASCII upcase 'a' => 'A'
+# The Turkic tailoring falls back to the ordinary mapping when İ and ı are not in the charset.
+case_map ISO-8859-1 upcase 'i' tailoring=turkic => 'I'
+case_map ISO-8859-1 downcase 'I' tailoring=turkic => 'i'
+
+# ---------------------------------------------------------------------------
+# The consistent charsets of non-Unicode encodings: through the table from
+# codes to Unicode and the case mapping of Unicode. A character whose mapping
+# has a character that is not in the charset stays as it is.
+# ---------------------------------------------------------------------------
+
+# The full-width letters change only in the consistent charset: ａｂｃ → ＡＢＣ.
+case_map Shift_JIS upcase 828182828283 => 828182828283
+case_map Shift_JIS upcase 828182828283 mode=consistent => 826082618262
+# ΑΒΓ → Αβγ
+case_map Shift_JIS capitalize 839f83a083a1 mode=consistent => 839f83c083c1
+# Ａｂ → ａＢ
+case_map Shift_JIS swapcase 82608282 mode=consistent => 82818261
+# Ｘ → ｘ
+case_map Shift_JIS fold 8277 mode=consistent => 8298
+# The final sigma ς is not in Shift_JIS: back to the mapping without the
+# condition (ΣΑΣ ΣΑΣ → σασ σασ).
+case_map Shift_JIS downcase 83b0839f83b02083b0839f83b0 mode=consistent => 83d083bf83d02083d083bf83d0
+# A code without a Unicode character stays.
+case_map Shift_JIS upcase f040 mode=consistent => f040
+# ISO-8859-1: ÿ (Ÿ, by the full and the simple mapping) and µ (Μ) have no
+# uppercase in the charset; ß has SS. The titlecase of ß (Ss) is in the charset.
+case_map ISO-8859-1 upcase ffb5df61 mode=consistent => ffb5535341
+case_map ISO-8859-1 capitalize df41 mode=consistent => 'Ssa'
+case_map_code Shift_JIS downcase 8260 mode=consistent => 8281
+case_map_code ISO-8859-1 upcase FF mode=consistent => FF

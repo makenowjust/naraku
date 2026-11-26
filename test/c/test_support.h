@@ -85,6 +85,13 @@ void charset_invariants_register(test_add_fn_t add);
 void case_map_invariants_register(test_add_fn_t add);
 void parser_invariants_register(test_add_fn_t add);
 
+/** The test charset of the linear ranges (`linear-test` in the case files). */
+const nk_encoding_t* test_linear_encoding(void);
+
+/** For the runner: registers a test for every case file (the `.txt` files of `test/cases`). */
+void case_files_register(test_add_fn_t add);
+void case_files_free(void);
+
 /** For the runner: prints every failure (`--all-failures`), not only the first 20 of a test. */
 void test_print_all_failures(void);
 

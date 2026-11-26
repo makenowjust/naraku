@@ -1,0 +1,101 @@
+# The Traditional Chinese encodings (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO,
+# EUC-TW): the compat and consistent charsets, by hand-written expected
+# values (their schemes: scheme_east_asian.txt). Bytes and codes are hexadecimal.
+
+# ---------------------------------------------------------------------------
+# The compat charsets: a multibyte character is word, graph and print only
+# ---------------------------------------------------------------------------
+
+has Big5 A440 Word,Graph,Print => true
+has Big5 A440 Alpha,Alnum,Punct,Space,Upper,Lower => false
+has CP950 A2CF Word,Graph,Print => true
+has CP950 A2CF Alpha,Alnum,Punct,Space,Upper,Lower => false
+has Big5-HKSCS,CP951 8740 Word,Graph,Print => true
+has Big5-HKSCS,CP951 8740 Alpha,Alnum,Punct,Space,Upper,Lower => false
+has Big5-UAO 8140 Word,Graph,Print => true
+has Big5-UAO 8140 Alpha,Alnum,Punct,Space,Upper,Lower => false
+has EUC-TW C4A1,8EA2A1A1 Word,Graph,Print => true
+has EUC-TW C4A1,8EA2A1A1 Alpha,Alnum,Punct,Space,Upper,Lower => false
+# A multibyte code without a mapping is also word, graph and print.
+has Big5 A3FE Word => true
+has EUC-TW 8EAFFEFE Word => true
+# The full-width Latin letters do not fold (ASCII only).
+fold Big5 A2CF => A2CF
+fold Big5 41 => 61
+# No Han property in the compat charsets.
+prop_named Big5 Han => false
+
+# ---------------------------------------------------------------------------
+# The consistent charsets
+# ---------------------------------------------------------------------------
+
+# Big5: 一, Ａ (folds to ａ), € (CP950.TXT).
+has Big5 A440 Han mode=consistent => true
+has Big5 A2CF Lu mode=consistent => true
+fold Big5 A2CF mode=consistent => A2E9
+has Big5 A3E1 Sc mode=consistent => true
+# 0xA145 is U+2027 (CP950.TXT), not U+2022 of BIG5.TXT.
+has Big5 A145 Po mode=consistent => true
+# The user-defined area from 0xC6A1 maps to the private use area; 0xFA40..0xFEFE
+# is the user-defined area without a mapping (Co).
+has Big5 C6A1,FA40 Co mode=consistent => true
+# An unassigned code: Cn.
+has Big5 A3FE Cn mode=consistent => true
+# The Greek letters fold: Α → α.
+fold Big5 A344 mode=consistent => A35C
+
+# CP950: every user-defined area of the Big5 structure maps to the private use area.
+has CP950 FA40,C6A1 Co mode=consistent => true
+has CP950 A440 Han mode=consistent => true
+
+# Big5-HKSCS: 䏰 (U+43F0), and U+27267 (out of the BMP).
+has Big5-HKSCS 8740,8745 Han mode=consistent => true
+# The HKSCS characters of 0xC6A1..0xC8FE: ① (No), not the private use area.
+has Big5-HKSCS C6A1 No mode=consistent => true
+# BIG5.TXT for the Big5 part: 0xA145 is U+2022 (Po), 0xA1C3 has no mapping
+# (U+FFFD in BIG5.TXT).
+has Big5-HKSCS A145 Po mode=consistent => true
+has Big5-HKSCS A1C3 Cn mode=consistent => true
+# An addition of HKSCS-2008 (missing in Ruby's converter).
+has Big5-HKSCS 877A Han mode=consistent => true
+# A code mapped to a sequence (Ê̄): the properties of the base character, and
+# the case of the sequence (Ê̄ 0x8862 folds to ê̄ 0x88A3, which HKSCS has).
+has Big5-HKSCS 8862 Lu mode=consistent => true
+fold Big5-HKSCS 8862,88A3 mode=consistent => 88A3
+# Ê (0x8866) folds to ê (0x88A7).
+fold Big5-HKSCS 8866 mode=consistent => 88A7
+# HKSCS-2016: 0x9D73 is U+9FD0 (Ruby's converter: U+4CA4 of HKSCS-2008).
+has Big5-HKSCS 9D73 Han mode=consistent => true
+
+# CP951: À of HKSCS-2001 (0x8859) is in Unicode 3.0, and folds to à.
+has CP951 8859 Lu mode=consistent => true
+fold CP951 8859 mode=consistent => 886A
+# 䏰 (U+43F0, HKSCS-2004) and 𧉧 (U+27267, out of the BMP) stay in the private use area.
+has CP951 8740,8745 Co mode=consistent => true
+# The user-defined area of CP950 in the Big5-HKSCS structure.
+has CP951 8E40 Co mode=consistent => true
+has CP951 A440 Han mode=consistent => true
+
+# Big5-UAO: 丗 (U+4E17); Big5-UAO 2.50 has U+2776 at 0x9841 (No; Ruby's
+# converter: U+278A of 2.41).
+has Big5-UAO 8140 Han mode=consistent => true
+has Big5-UAO 9841 No mode=consistent => true
+
+# EUC-TW: plane 1 in its two forms.
+has EUC-TW C4A1,8EA1C4A1,8EA2A1A1 Han mode=consistent => true
+# The full-width Latin letters of plane 1 (1-2441 is Ａ): Ａ folds to ａ, and
+# the two forms of the same cased character are one class.
+has EUC-TW A4C1 Lu mode=consistent => true
+fold EUC-TW A4C1,8EA1A4C1 mode=consistent => A4DB
+# The characters that the open data of CNS 11643 maps to the supplementary
+# private use area have their properties directly. A component of plane 1
+# (1-2B22, U+F6001 in the open data): So and Han, as the Kangxi radicals.
+has EUC-TW ABA2,8EA1ABA2 So,Han,Assigned mode=consistent => true
+has EUC-TW ABA2,8EA1ABA2 Co,Radical mode=consistent => false
+# An ideograph with a radical (11-2E38, U+FFD5F in the open data): Lo, Han, Ideographic.
+has EUC-TW 8EABAEB8 Lo,Han,Ideographic,Alpha,Word,Graph,Print,Assigned mode=consistent => true
+has EUC-TW 8EABAEB8 Co,Cn,Unified_Ideograph,Punct mode=consistent => false
+# 1-234F (U+FE270 in the open data) is decided by no rule: it stays in the private use area.
+has EUC-TW A3CF Co mode=consistent => true
+# An empty position.
+has EUC-TW FEFE Cn mode=consistent => true

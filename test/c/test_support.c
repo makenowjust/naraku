@@ -33,7 +33,11 @@ static void vreport(const char* file, int line, const char* expr, const char* fm
   if (failures > printed_failures) {
     return;
   }
-  fprintf(stderr, "    %s:%d: check failed: %s\n      ", file, line, expr);
+  if (line > 0) {
+    fprintf(stderr, "    %s:%d: check failed: %s\n      ", file, line, expr);
+  } else {
+    fprintf(stderr, "    %s: check failed: %s\n      ", file, expr);
+  }
   vfprintf(stderr, fmt, args);
   fputc('\n', stderr);
   if (failures == printed_failures) {

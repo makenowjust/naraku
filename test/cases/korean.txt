@@ -1,0 +1,54 @@
+# The Korean encodings (EUC-KR, CP949): the compat and consistent charsets, by
+# hand-written expected values. Bytes and codes are hexadecimal.
+
+group korean = EUC-KR CP949
+
+# The compat charsets: a multibyte character is word, graph and print, and
+# has no other property (as Onigmo).
+has @korean B0A1,A1A1,A3C1,A3B0,C9A1,A2E8 Word,Graph,Print => true
+has @korean B0A1,A1A1,A3C1,A3B0,C9A1,A2E8 Alpha,Upper,Digit,Space,Punct,Cntrl => false
+# The names of Unicode properties are not available.
+prop_named @korean Hangul => false
+# The case folding and the case mapping only among ASCII (Ａ and Α do not fold).
+fold @korean 41 => 61
+fold @korean A3C1 => A3C1
+fold @korean A5C1 => A5C1
+case_map @korean upcase 61a3e1 => 41a3e1
+# The single byte 0x80 of CP949 has no property.
+has CP949 80 Word,Print => false
+
+# The consistent charsets: 가, 伽, the ideographic space, 、, Ａ, €, Ⅰ.
+has @korean B0A1 Hangul,Alpha mode=consistent => true
+has @korean CAA1 Han mode=consistent => true
+has @korean A1A1 Space mode=consistent => true
+has @korean A1A2 Word mode=consistent => false
+has @korean A3C1 Lu mode=consistent => true
+has @korean A2E6 Sc mode=consistent => true
+has @korean A5B0 Nl mode=consistent => true
+# The rows 41 and 94 of KS X 1001 are the user-defined areas (Co); the other
+# unmapped codes are unassigned (Cn).
+has @korean C9A1,FEFE Co mode=consistent => true
+has @korean A2E9 Assigned mode=consistent => false
+# The postal code mark of KS X 1001:2002 (U+327E CIRCLED HANGUL IEUNG U: So,
+# Hangul) is in EUC-KR; Cn in CP949 (Microsoft's table has none).
+has EUC-KR A2E8 So,Hangul mode=consistent => true
+has EUC-KR A2E8 Alpha mode=consistent => false
+has CP949 A2E8 Assigned mode=consistent => false
+has CP949 A2E8 Cn mode=consistent => true
+# 갂 (the extension of UHC).
+has CP949 8141 Hangul mode=consistent => true
+has CP949 80 Assigned mode=consistent => false
+# Not in the user-defined area of KS X 1001.
+has CP949 C941 Co mode=consistent => false
+
+# The case in the consistent charsets: Ａ → ａ, Α → α, А → а, Ⅰ → ⅰ.
+fold @korean A3C1 mode=consistent => A3E1
+fold @korean A5C1 mode=consistent => A5E1
+fold @korean ACA1 mode=consistent => ACD1
+fold @korean A5B0 mode=consistent => A5A1
+unfold @korean A3E1 mode=consistent => 1:A3C1
+case_map @korean upcase a3e1a5e1b0a1 mode=consistent => a3c1a5c1b0a1
+# KS X 1001 has the dotless ı (0xA9A5) but not İ: the Turkic upcase of i
+# falls back to I (the mapping without the tailoring).
+case_map @korean downcase 'I' tailoring=turkic mode=consistent => a9a5
+case_map @korean upcase 'i' tailoring=turkic mode=consistent => 'I'

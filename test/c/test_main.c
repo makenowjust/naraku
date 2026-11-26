@@ -1,18 +1,23 @@
 /**
  * The runner of the tests in C.
  *
- * Usage: naraku_test [--full] [--all-failures] [--list] [PATTERN...]
+ * Usage: naraku_test [--full] [--all-failures] [--list] [--cases DIR] [--emit] [PATTERN...]
  *
  * Runs the test cases whose names contain one of the patterns (all without
  * patterns), prints the result and the time of each, and exits with 1 if a
  * check failed. `--full` runs with more random inputs and checks every code
  * where the default run takes a sample. `--all-failures` prints every failed
  * check (by default, the first 20 of each test).
+ *
+ * The case files of expected values (the `.txt` files of `test/cases`, or of `--cases DIR`) are
+ * the tests `cases/<topic>`. `--emit` runs only them and prints every claim
+ * with the results that Naraku gives, in the form of the case files.
  */
 
 // For clock_gettime.
 #define _POSIX_C_SOURCE 200809L
 
+#include "case_file.h"
 #include "test_support.h"
 
 #include <stdio.h>
@@ -69,6 +74,7 @@ static bool selected(const char* name, char** patterns, int pattern_count) {
 
 int main(int argc, char** argv) {
   bool list_only = false;
+  bool emit = false;
   char** patterns = test_xmalloc((size_t)argc * sizeof(char*));
   int pattern_count = 0;
   for (int i = 1; i < argc; i++) {
@@ -76,6 +82,10 @@ int main(int argc, char** argv) {
       full_run = true;
     } else if (strcmp(argv[i], "--all-failures") == 0) {
       test_print_all_failures();
+    } else if (strcmp(argv[i], "--emit") == 0) {
+      emit = true;
+    } else if (strcmp(argv[i], "--cases") == 0 && i + 1 < argc) {
+      case_set_directory(argv[++i]);
     } else if (strcmp(argv[i], "--list") == 0) {
       list_only = true;
     } else {
@@ -87,12 +97,14 @@ int main(int argc, char** argv) {
   charset_invariants_register(add_case);
   case_map_invariants_register(add_case);
   parser_invariants_register(add_case);
+  case_files_register(add_case);
+  case_set_emit(emit);
 
   size_t ran = 0;
   size_t failed = 0;
   double started = now_seconds();
   for (size_t i = 0; i < case_count; i++) {
-    if (!selected(cases[i].name, patterns, pattern_count)) {
+    if (!selected(cases[i].name, patterns, pattern_count) || (emit && strncmp(cases[i].name, "cases/", 6) != 0)) {
       continue;
     }
     if (list_only) {
@@ -103,6 +115,10 @@ int main(int argc, char** argv) {
     double t0 = now_seconds();
     cases[i].fn(cases[i].arg);
     double elapsed = now_seconds() - t0;
+    if (emit) {
+      failed += test_failure_count() > 0;
+      continue;
+    }
     ran++;
     size_t n = test_failure_count();
     if (n == 0) {
@@ -113,8 +129,14 @@ int main(int argc, char** argv) {
     }
     fflush(stdout);
   }
-  if (!list_only) {
+  if (!list_only && !emit) {
+    size_t claims;
+    size_t checks;
+    case_counts(&claims, &checks);
     printf("\n%zu tests, %zu failed, %.3fs%s\n", ran, failed, now_seconds() - started, full_run ? " (full)" : "");
+    if (claims > 0) {
+      printf("the case files: %zu claims, %zu compared values\n", claims, checks);
+    }
   }
 
   for (size_t i = 0; i < case_count; i++) {
@@ -123,5 +145,6 @@ int main(int argc, char** argv) {
   free(cases);
   free(patterns);
   test_free_valid_codes();
+  case_files_free();
   return failed == 0 ? 0 : 1;
 }

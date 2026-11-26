@@ -1,0 +1,125 @@
+# The Simplified Chinese encodings (GB2312, GB12345, GBK, GB18030): the compat
+# and consistent charsets, by hand-written expected values. Bytes and codes
+# are hexadecimal.
+
+# ---------------------------------------------------------------------------
+# The compat charsets: a multibyte character is word, graph and print only
+# ---------------------------------------------------------------------------
+
+has GB2312,GB12345 B0A1 Word,Print => true
+has GB2312,GB12345 B0A1 Alpha,Han => false
+has GBK,GB18030 8140 Word,Print => true
+has GBK,GB18030 8140 Alpha,Han => false
+# Ａ does not fold, and only ASCII changes case.
+fold GB2312,GB12345,GBK,GB18030 A3C1 => A3C1
+case_map GB2312,GB12345,GBK,GB18030 downcase a3e141 => a3e161
+# GBK's single byte 0x80 has no property.
+has GBK 80 Word,Print => false
+# The four-byte codes of GB18030, mapped or not, are multibyte characters.
+has GB18030 81308130,8431A439,8431A530,9030E734,FE39FE39 Word => true
+has GB18030 81308130,8431A439,8431A530,9030E734,FE39FE39 Upper => false
+# 𐐀 does not fold.
+fold GB18030 9030E734 => 9030E734
+
+# ---------------------------------------------------------------------------
+# GB2312 and GB12345
+# ---------------------------------------------------------------------------
+
+# 啊 and あ.
+has GB2312 B0A1 Han mode=consistent => true
+has GB2312 A4A2 Hiragana mode=consistent => true
+# The alignments to Ruby's converter: 0xA1A4 is MIDDLE DOT (not U+30FB), 0xA1AA is EM DASH.
+has GB2312 A1A4 Po mode=consistent => true
+has GB2312 A1A4 Katakana mode=consistent => false
+has GB2312 A1AA Pd mode=consistent => true
+# Greek and full-width letters fold: Α → α, Ａ → ａ.
+fold GB2312 A6A1 mode=consistent => A6C1
+fold GB2312 A3C1 mode=consistent => A3E1
+case_map GB2312 upcase a3e1 mode=consistent => a3c1
+# The user-defined areas (the rows 10..15 and 88..94) are Co; the other
+# unmapped codes are Cn: an empty cell of the row 2, and ⅰ of GBK (a character
+# of another encoding).
+has GB2312 AAA1,FEFE Co mode=consistent => true
+has GB2312 A2AB,A2A1 Cn mode=consistent => true
+
+has GB12345 B0A1 Han mode=consistent => true
+# 0xA1AC is DOUBLE VERTICAL LINE (U+2016, as Ruby's converter), not U+2225.
+has GB12345 A1AC Po mode=consistent => true
+has GB12345 A1AC Sm mode=consistent => false
+# Its characters of the rows 88 and 89 (traditional forms), and the user-defined rows.
+has GB12345 F8A1 Han mode=consistent => true
+has GB12345 FAA1,AFFE Co mode=consistent => true
+
+# ---------------------------------------------------------------------------
+# GBK
+# ---------------------------------------------------------------------------
+
+# €, 丂, MIDDLE DOT.
+has GBK 80 Sc mode=consistent => true
+has GBK 8140 Han mode=consistent => true
+has GBK A1A4 Po mode=consistent => true
+# The user-defined areas 1, 2 and 3 are Co.
+has GBK AAA1,AFFE,F8A1,FEFE,A140,A7A0 Co mode=consistent => true
+# Codes that only GB18030 maps (characters of another encoding) are Cn: € and
+# ︐ in GB18030, an empty cell, and a code between the user-defined areas (a
+# CJK radical in GB18030).
+has GBK A2E3,A6D9,A2AB,FE50 Cn mode=consistent => true
+# Ⅰ and ⅰ fold (both in GBK).
+fold GBK A2F1 mode=consistent => A2A1
+
+# ---------------------------------------------------------------------------
+# GB18030 (GB 18030-2022)
+# ---------------------------------------------------------------------------
+
+has GB18030 8140 Han mode=consistent => true
+has GB18030 A2E3 Sc mode=consistent => true
+# The 18 codes changed by GB 18030-2022: Unicode characters (U+FE10 ︐, U+9FB4),
+# not the private use area.
+has GB18030 A6D9 Po mode=consistent => true
+has GB18030 FE59 Han mode=consistent => true
+has GB18030 A6D9 Co mode=consistent => false
+# GB 18030-2005: 0xA8BC is ḿ (Ruby's converter has U+E7C7 of GB 18030-2000).
+has GB18030 A8BC Ll mode=consistent => true
+# 0xA3A0 is U+E5E5 (a private use character), and the user-defined areas map
+# to the private use area.
+has GB18030 A3A0,AAA1 Co mode=consistent => true
+# 0x80 is not a character of GB18030.
+has GB18030 80 Any mode=consistent => false
+
+# The four-byte codes: U+0080, U+00A6 ¦, U+0100 Ā, U+10400 𐐀, U+1F600 😀.
+has GB18030 81308130 Cc mode=consistent => true
+has GB18030 81308437 So mode=consistent => true
+has GB18030 81308B38 Lu mode=consistent => true
+has GB18030 9030E734 Lu mode=consistent => true
+has GB18030 9439FC36 So mode=consistent => true
+# The four-byte forms of the 18 characters still map to them.
+has GB18030 84318236 Po mode=consistent => true
+has GB18030 82359037 Han mode=consistent => true
+# The pointer 7457 (0x8135F437) is U+E7C7 (GB 18030-2005), an exception of
+# the linear ranges; its neighbors are U+1E3E Ḿ and U+1E40 Ṁ.
+has GB18030 8135F437 Co mode=consistent => true
+has GB18030 8135F437 Cn mode=consistent => false
+prop_covers GB18030 Co 8135F437 mode=consistent => true
+prop_covers GB18030 Cn 8135F437 mode=consistent => false
+has GB18030 8135F436,8135F438 Lu mode=consistent => true
+# The pointers without a mapping: between the BMP and the supplementary
+# planes, and after U+10FFFF.
+has GB18030 8431A530,E3329A36,FE39FE39 Cn mode=consistent => true
+
+# The case folding across the two-byte and the four-byte codes: Ā (four
+# bytes) folds to ā (two bytes); Ⅺ (two bytes) to ⅺ (four bytes).
+fold GB18030 81308B38 mode=consistent => A8A1
+fold GB18030 A2FB mode=consistent => 8136C530
+unfold GB18030 A8A1 mode=consistent => 1:81308B38
+# Both in the four-byte area: 𐐀 → 𐐨, and Ḿ → ḿ (0xA8BC).
+fold GB18030 9030E734 mode=consistent => 9030EB34
+fold GB18030 8135F436 mode=consistent => A8BC
+# The case mapping goes both ways.
+case_map GB18030 upcase a8a1 mode=consistent => 81308b38
+case_map GB18030 downcase a2fb mode=consistent => 8136c530
+
+# The ranges of Lu: Ā and Α are in them, ā is not; `has` is true at both ends
+# of every range.
+prop_covers GB18030 Lu 81308B38,A6A1 mode=consistent => true
+prop_covers GB18030 Lu A8A1 mode=consistent => false
+prop_ends_have GB18030 Lu mode=consistent => true
