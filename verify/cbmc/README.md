@@ -42,7 +42,9 @@ results are in `build/cbmc/<harness>-<scheme>.{log,result}` (and
   contradicts the others. `unreachable_assertions.txt` lists the assertions
   that are unreachable on purpose for some schemes (for example, the
   assertions about invalid characters in the single-byte scheme), with the
-  reasons.
+  reasons. The counts in `cover-summary` (`REACHED m of n`) include the
+  assertions of the library of CBMC (e.g. in `malloc`), which are not
+  checked.
 
 ## The harnesses
 
