@@ -30,6 +30,8 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 | `eucjp-ms/eucJP-13th.txt` | https://web.archive.org/web/19981205194352id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-13th.txt | 2026-11-26T03:21Z | `d95b9841f5f295ba7001bbb89d36b7d5a3f0a8ae94704ca8d2f1f65d3c5c70e4` |
 | `eucjp-ms/eucJP-udc.txt` | https://web.archive.org/web/19981205012155id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-udc.txt | 2026-11-26T03:21Z | `ee4de99424de328e648e292eefbcaaed077a7906b3a02e25635c9cc2b6e2b482` |
 | `eucjp-ms/eucJP-ibmext.txt` | https://web.archive.org/web/19981201230401id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-ibmext.txt | 2026-11-26T03:21Z | `a553946b869c71a833d8c1ad55d992a8e9f1b2e1e3a75765ae0b63b7e63f3583` |
+<!-- Special -->
+| `JAPANESE.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/JAPANESE.TXT (Mac OS Japanese, version c02 2005-04-05) | 2026-11-26T03:27Z | `a0443474f88dd56c8de52189b8c07c9098b77a396607afe46ed05ff1e8356af4` |
 
 The files of the WHATWG Encoding Standard are under its license (CC BY 4.0). The files of
 unicode.org are © Unicode, Inc. See the terms of use noted in each
@@ -54,6 +56,11 @@ The names of the original tables do not match the names of Ruby's encodings
 | CP51932 | (consistent only) | ASCII for 0x00..0x7F, and `CP932.TXT` in the EUC form (rows 1..94, and the katakana after SS2) |
 | EUC-JIS-2004, Shift_JIS-2004 | (consistent only) | ASCII for 0x00..0x7F, and `euc-jis-2004-std.txt` or `sjis-0213-2004-std.txt` (a code mapped to a sequence has no single character), with the alignments jis-x0213-1-17-fullwidth-macron and jis-x0213-1-79-fullwidth-yen for EUC-JIS-2004 |
 | Shift_JIS (the JIS flavor: 0x8160 is U+301C) | `shift_jis` | ASCII for 0x00..0x7F, the katakana part of `JIS0201.TXT` for 0xA1..0xDF, `JIS0208.TXT` (its first column is the Shift_JIS code) for the double-byte characters, and the alignments shift-jis-0x815c-em-dash and shift-jis-0x815f-fullwidth-reverse-solidus |
+<!-- Special -->
+| MacJapanese | (consistent only; the compat charset is `shift_jis`) | ASCII for 0x00..0x7F (not the YEN SIGN of the table at 0x5C), `JAPANESE.TXT` for the characters of the Shift_JIS scheme (its single bytes 0x80, 0xA0 and 0xFD..0xFF are not characters of the scheme), 55 codes mapped to a sequence (52 with Apple's transcoding hints U+F860..U+F87F, 3 with COMBINING ENCLOSING CIRCLE), and the user-defined area 0xF040..0xFCFC mapped to U+E000..U+E98B in order (mac-japanese-user-defined-area-to-private-use, as the header of the table states) |
+| Emacs-Mule | `emacs_mule` | no table of its own: the slots of its leading codes hold the charset components of the other encodings, as Emacs assigns them (the list below) |
+| stateless-ISO-2022-JP | (consistent only; the compat charset is `emacs_mule`) | ASCII, and the JIS X 0208 of EUC-JP (`JIS0208.TXT` with the alignments euc-jp-*) after 0x92 and after 0x90 (stateless-iso-2022-jp-jisx0208-1978-as-jisx0208, as Ruby's converter to EUC-JP); the other codes are characters of Emacs-Mule (Cn) |
+| stateless-ISO-2022-JP-KDDI | (the compat charset is `emacs_mule`; no consistent charset yet) | (to be decided: the JIS codes of the emoji of KDDI need a source) |
 
 - `JIS0201.TXT`: only the katakana part (0xA1..0xDF) is used. Its Roman part
   maps 0x5C to YEN SIGN and 0x7E to OVERLINE, but in Naraku 0x00..0x7F are
@@ -85,3 +92,68 @@ correct data from the start (match-ruby-converters-by-explicit-diffs), and
 Ruby's table is based on the draft WG2 N3585 (2009), not on the final WG2 N3835
 (2010-04-24). The SoftBank codes in parentheses are the same emoji through
 sjis-softbank-user-defined-area-as-softbank-emoji.
+
+## The slots of Emacs-Mule
+
+<!-- Special -->
+
+Emacs-Mule has no mapping table of its own (sources-for-encodings-without-converters): a multibyte
+character is a leading code, then the code of a character set with 0x80
+(`code | 0x80`). Each leading code (and the character set byte after 9A..9D)
+is a slot, and holds the charset component that Emacs assigns to it. The
+source is Emacs 30.2 (the same in 31.1): the `:emacs-mule-id` of each charset
+in `lisp/international/mule-conf.el`, and `EMACS_MULE_LEADING_CODES` in
+`src/coding.c` (an id below 0xA0 is the leading code itself; an id A0..DF
+follows 9A, E0..EF follows 9B, F0..F4 follows 9C and F5..FE follows 9D).
+Emacs's files (GPL) are not copied here; the copies and their SHA-256 are in
+the workspace of the work (`encoding-design-notes/special/emacs/`):
+`https://raw.githubusercontent.com/emacs-mirror/emacs/emacs-30.2/lisp/international/mule-conf.el`
+(`cba998ca0de3ca70e560d45cdd7e85bb7258d72d369574883e0f7a9e9f8ede54`) and
+`.../src/coding.c` (`9095235dccfe94fd7a44d39ee086beef173262297893ef1335216e9feca19984`),
+retrieved 2026-11-26T04:57Z.
+
+Connected (`tools/compat/special.rb`):
+
+| Slot | Emacs's charset (id) | Charset component |
+|---|---|---|
+| 81 | latin-iso8859-1 (129) | the right-hand part of `8859-1.TXT` (A0..FF) |
+| 89 | katakana-jisx0201 (137) | the katakana part of `JIS0201.TXT` (A1..DF; E0..FE unassigned) |
+| 8A | latin-jisx0201 (138) | the Roman part of `JIS0201.TXT` (A1..FE: 0x5C is YEN SIGN, 0x7E is OVERLINE) |
+| 92 | japanese-jisx0208 (146) | JIS X 0208 of EUC-JP (with the alignments euc-jp-*) |
+| 94 | japanese-jisx0212 (148) | JIS X 0212 of EUC-JP (`JIS0212.TXT`) |
+| 97 | japanese-jisx0213-1 (151) | JIS X 0213 plane 1 of EUC-JIS-2004, without the 10 characters of 2004 (emacs-mule-jisx0213-plane-1-2000-edition: Emacs's charset is the 2000 edition; japanese-jisx0213-a has no id) |
+| 9D FE | japanese-jisx0213-2 (254) | JIS X 0213 plane 2 of EUC-JIS-2004 |
+| 9C F2 | mule-unicode-2500-33ff (242) | Unicode U+2500..U+33FF (code-offset; no table) |
+| 9C F3 | mule-unicode-e000-ffff (243) | Unicode U+E000..U+FFFF (code-offset, max-code 30015) |
+| 9C F4 | mule-unicode-0100-24ff (244) | Unicode U+0100..U+24FF (code-offset) |
+
+To be connected after the integration of the other families (their codes are
+valid characters without a mapping, Cn, until then):
+
+| Slot | Emacs's charset (id) | Charset component (family) |
+|---|---|---|
+| 82, 83, 84 | latin-iso8859-2, -3, -4 (130..132) | the right-hand parts of ISO-8859-2, -3, -4 (single-byte) |
+| 85 | thai-tis620 (133) | the right-hand part of TIS-620 (single-byte; Emacs defines it by code-offset U+0E00) |
+| 86, 87, 88 | greek-iso8859-7 (134), arabic-iso8859-6 (135), hebrew-iso8859-8 (136) | ISO-8859-7, -6, -8 (single-byte) |
+| 8C, 8D, 8E, 8F | cyrillic-iso8859-5 (140), latin-iso8859-9 (141), latin-iso8859-15 (142), latin-iso8859-14 (143) | ISO-8859-5, -9, -15, -14 (single-byte) |
+| 91 | chinese-gb2312 (145) | GB 2312 (simplified Chinese) |
+| 93 | korean-ksc5601 (147) | KS X 1001 (Korean) |
+| 95, 96 | chinese-cns11643-1, -2 (149, 150) | CNS 11643 planes 1, 2 (traditional Chinese) |
+| 9D F6..FA | chinese-cns11643-3..7 (246..250) | CNS 11643 planes 3..7 (traditional Chinese) |
+| 98, 99 | chinese-big5-1, -2 (152, 153) | Big5 (traditional Chinese), with Emacs's division of Big5 into two 94x94 sets (to be checked in Emacs's sources) |
+
+Not decided (no charset component in Naraku):
+
+| Slot | Emacs's charset (id) |
+|---|---|
+| 90 | japanese-jisx0208-1978 (144): JIS C 6226-1978 |
+| 9B E0 (and 9A E0) | arabic-2-column (224): glyphs of Emacs, without Unicode |
+| 9B E1 (and 9A E1) | indian-is13194 (225): ISCII, by Emacs's MULE-is13194 map |
+| 9C F0, 9C F1 | indian-glyph (240), tibetan-1-column (241): glyphs of Emacs |
+| 9D F5 | ethiopic (245): by Emacs's MULE-ethiopic map |
+| 9D FB, 9D FC | indian-1-column / indian-2-column (251), tibetan (252, by Emacs's MULE-tibetan map) |
+
+The ids A0..A7 after 9A (chinese-sisheng, ipa, vietnamese-viscii-lower and
+-upper, arabic-digit, arabic-1-column, lao) are not characters of Ruby's
+Emacs-Mule: Onigmo's scheme (and Naraku's, src/scheme.c) takes only E0..EF
+after 9A and 9B.

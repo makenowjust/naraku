@@ -51,6 +51,24 @@ cs.unicode.group_by { |_, u| u }.each do |u, entries|
     folds << CompatCharset::Fold.new(code:, to: [code_of[u]], full_only: false)
   end
 end
+# The case of a code mapped to a sequence is the case of the sequence
+# (unmappable-codes-by-reason): it folds to the code mapped to the folding of its
+# sequence, character by character, if the charset has one (e.g. MacJapanese
+# 0x85AB "XIII" folds to 0x85BF "xiii"; no sequence of JIS X 0213 has one). As
+# for a character, the codes of one cased sequence are one class, and the codes
+# of an uncased one (e.g. the same emoji of SJIS-SoftBank at two codes) stay
+# apart.
+code_of_sequence = cs.sequences.sort.group_by(&:last).transform_values { it.first.first }
+cs.sequences.sort.each do |code, seq|
+  targets = %i[simple full].map do |mode|
+    folded = seq.flat_map { case_map.fold([it], mode:) }
+    cased = folded != seq || %i[lower upper title].any? { |type| seq.any? { case_map.case_map(type, [it]) != [it] } }
+    cased ? code_of_sequence[folded] : nil
+  end
+  simple, full = targets
+  folds << CompatCharset::Fold.new(code:, to: [simple], full_only: false) if simple && simple != code
+  folds << CompatCharset::Fold.new(code:, to: [full], full_only: true) if full && full != code && full != simple
+end
 folds = folds.sort_by { |fold| [fold.code, fold.full_only ? 1 : 0] }
 unfolds = folds.sort_by { |fold| [fold.to.size, *fold.to, fold.code] }
 raise 'too long folding' if folds.any? { it.to.size > 3 }
@@ -77,9 +95,13 @@ puts
 
 # The table from codes to Unicode, by rows of 256 codes (the BMP characters as
 # 16-bit values; the others as exceptions).
-# The codes mapped to a sequence (JIS X 0213) have the properties of the base
-# character (unmappable-codes-by-reason), and no case.
-forward = cs.unicode.merge(cs.sequences.transform_values(&:first))
+# The codes mapped to a sequence (JIS X 0213, MacJapanese) have the properties
+# of the base character (unmappable-codes-by-reason): the first character that
+# is not one of Apple's transcoding hints (U+F860..U+F87F of MacJapanese's
+# JAPANESE.TXT: the grouping hints come before the characters, and the variant
+# tags after them). Their case is in the folds above (by sequence).
+APPLE_TRANSCODING_HINTS = 0xF860..0xF87F
+forward = cs.unicode.merge(cs.sequences.transform_values { |seq| seq.find { !APPLE_TRANSCODING_HINTS.cover?(it) } })
 rows = forward.keys.group_by { it >> 8 }.sort
 values = []
 row_entries = []

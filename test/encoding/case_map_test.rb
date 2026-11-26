@@ -380,6 +380,7 @@ class CaseMapTest < Minitest::Test
     # ---- Traditional Chinese
 
     # ---- Special
+    'emacs_mule' => Naraku::Encoding::EMACS_MULE,
 
     # ---- Single-byte
 

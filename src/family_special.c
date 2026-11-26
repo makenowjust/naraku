@@ -11,11 +11,47 @@
 
 // ---- MacJapanese
 // MacJapanese (a replica of Shift_JIS in Ruby): the compat charset of
-// Shift_JIS (as Onigmo's). Its consistent charset is not made yet
-// (sources-for-encodings-without-converters: from Apple's JAPANESE.TXT, with
-// the case pairs of its sequences); it is not the one of Shift_JIS.
+// Shift_JIS (as Onigmo's), and its own consistent charset from Apple's
+// JAPANESE.TXT (sources-for-encodings-without-converters; tools/compat/special.rb).
+#include ".gen/charset_mac_japanese_consistent.gen.h"
+
 const nk_encoding_t nk_encoding_mac_japanese = {
   .scheme = NK_SCHEME_SHIFT_JIS,
   .charset = &nk_charset_shift_jis_compat,
+  .charset_v = &nk_charset_mac_japanese_consistent,
+};
+
+// ---- Emacs-Mule
+// Emacs-Mule: the compat charset (emacs-mule-multibyte-word-graph-print-only),
+// and the consistent charset of the slots of its leading codes, filled with
+// the charset components of the other encodings (sources-for-encodings-without-converters).
+#include ".gen/charset_emacs_mule_compat.gen.h"
+#include ".gen/charset_emacs_mule_consistent.gen.h"
+
+const nk_encoding_t nk_encoding_emacs_mule = {
+  .scheme = NK_SCHEME_EMACS_MULE,
+  .charset = &nk_charset_emacs_mule_compat,
+  .charset_v = &nk_charset_emacs_mule_consistent,
+};
+
+// stateless-ISO-2022-JP (a replica of Emacs-Mule in Ruby): the compat charset
+// of Emacs-Mule, and its own consistent charset (ASCII and JIS X 0208, as
+// Ruby's converters).
+#include ".gen/charset_stateless_iso_2022_jp_consistent.gen.h"
+
+const nk_encoding_t nk_encoding_stateless_iso_2022_jp = {
+  .scheme = NK_SCHEME_EMACS_MULE,
+  .charset = &nk_charset_emacs_mule_compat,
+  .charset_v = &nk_charset_stateless_iso_2022_jp_consistent,
+};
+
+// stateless-ISO-2022-JP-KDDI (a replica of stateless-ISO-2022-JP in Ruby): the
+// compat charset of Emacs-Mule. Its consistent charset is not made yet: the
+// emoji of KDDI in the JIS form (rows 0x75..0x7B, over the NEC-selected IBM
+// extensions) need a source of their codes (EmojiSources.txt has only the
+// Shift_JIS ones).
+const nk_encoding_t nk_encoding_stateless_iso_2022_jp_kddi = {
+  .scheme = NK_SCHEME_EMACS_MULE,
+  .charset = &nk_charset_emacs_mule_compat,
   .charset_v = NULL,
 };

@@ -39,6 +39,7 @@ ENCODINGS = {
   # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
 
   # ---- Special (MacJapanese, Emacs-Mule)
+  'stateless_iso_2022_jp' => 'stateless-ISO-2022-JP',
 
   # ---- Single-byte (the remaining single-byte encodings)
 
