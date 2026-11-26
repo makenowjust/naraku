@@ -24,6 +24,7 @@ abort 'usage: gen_consistent_charset.rb UNICODE_VERSION NAME SYMBOL SCHEME' unle
 USER_DEFINED_AREAS = {
   'shift_jis' => [0xF040..0xF9FC],
   'euc_jp' => [0xF5A1..0xFEFE, 0x8FF5A1..0x8FFEFE],
+  'big5' => [0xFA40..0xFEFE],
 }.freeze
 
 cs = CompatRules.charset(name)

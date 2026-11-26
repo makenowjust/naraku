@@ -112,6 +112,12 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_16be;
 // ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): src/family_simplified_chinese.c
 
 // ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): src/family_traditional_chinese.c
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_big5;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp950;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_big5_hkscs;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp951;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_big5_uao;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_tw;
 
 // ---- Special (MacJapanese, Emacs-Mule): src/family_special.c
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_japanese;

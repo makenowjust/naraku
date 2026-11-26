@@ -37,6 +37,10 @@ ENCODINGS = {
   # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
 
   # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
+  'big5' => 'Big5',
+  'cp950' => 'CP950',
+  'big5_hkscs' => 'Big5-HKSCS',
+  'big5_uao' => 'Big5-UAO',
 
   # ---- Special (MacJapanese, Emacs-Mule)
 
