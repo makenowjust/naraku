@@ -103,9 +103,16 @@ class TraditionalChineseTest < Minitest::Test
     assert BIG5_HKSCS.has?(0x9D73, 'Han', mode: :consistent)
   end
 
-  def test_cp951_has_no_consistent_charset_yet
-    assert CP951.charset?(:compat)
-    refute CP951.charset?(:consistent)
+  def test_cp951_consistent
+    # cp951-hkscs-2001-in-unicode-3-0: À of HKSCS-2001 (0x8859) is in Unicode 3.0.
+    assert CP951.has?(0x8859, 'Lu', mode: :consistent)
+    assert_equal [0x886A], CP951.fold(0x8859, mode: :consistent) # À to à
+    # 䏰 (U+43F0, HKSCS-2004) and 𧉧 (U+27267, out of the BMP) stay in the private use area.
+    assert CP951.has?(0x8740, 'Co', mode: :consistent)
+    assert CP951.has?(0x8745, 'Co', mode: :consistent)
+    # The user-defined area of CP950 in the Big5-HKSCS structure.
+    assert CP951.has?(0x8E40, 'Co', mode: :consistent)
+    assert CP951.has?(0xA440, 'Han', mode: :consistent)
   end
 
   def test_big5_uao_consistent
@@ -152,6 +159,11 @@ class TraditionalChineseTest < Minitest::Test
     assert_equal 0xFFED, hkscs.unicode[0xF9FE]
     assert_nil hkscs.unicode[0xC6CF] # a kana of BIG5.TXT that HKSCS does not define
     assert_equal([0x2F9B2, 0x3D1D, 0x4CA4], [0x8FA8, 0x91B5, 0x9D73].map { hkscs.unicode[it] })
+    cp951 = CompatRules.charset('cp951')
+    assert_equal 0x00C0, cp951.unicode[0x8859]
+    assert_equal 0xF266, cp951.unicode[0x8740]
+    assert_equal 0xE311, cp951.unicode[0x8E40]
+    assert_equal([0x3D1D, 0x4CA4, 0x47B6, 0xF7EA], [0x91B5, 0x9D73, 0x9EE5, 0xC87E].map { cp951.unicode[it] })
     # Big5-UAO maps every code of its structure.
     assert_equal uao.codes.size, uao.unicode.size
     assert_equal 0x278A, uao.unicode[0x9841]

@@ -79,7 +79,7 @@ The names of the original tables do not match the names of Ruby's encodings
 | Big5 | `big5` | ASCII for 0x00..0x7F, the double-byte entries of `CP950.TXT` (Ruby's converter is glibc's BIG5, which follows Microsoft's CP950), and the user-defined area 0xC6A1..0xC8FE mapped to U+F6B1..U+F848 as Microsoft's (big5-user-defined-area-c6a1-to-private-use; the user-defined area 0xFA40..0xFEFE stays unmapped) |
 | CP950 | (consistent only; the compat charset is `big5`) | ASCII for 0x00..0x7F, the double-byte entries of `CP950.TXT`, and the user-defined areas 0xFA40..0xFEFE, 0xC6A1..0xC8FE mapped to U+E000.. and U+F6B1.. as Microsoft's (cp950-user-defined-area-to-private-use) |
 | Big5-HKSCS | `big5_hkscs` | ASCII for 0x00..0x7F, `BIG5.TXT` without its U+FFFD lines and its range 0xC6A1..0xC8FE (uncertain in its note 1), then the characters with a Big5 code (`H-Source` `H-XXXX`) of `hkscs/HKSCS2016.json`, the four codes 0x8862, 0x8864, 0x88A3, 0x88A5 mapped to sequences as the WHATWG Encoding Standard's big5 decoder, and the alignment big5-hkscs-2008-mappings |
-| CP951 | (none yet; the compat charset is `big5_hkscs`) | Ruby's converter is CP950 with the characters of HKSCS-2001 that ISO/IEC 10646-1:2000 has (ICU's `windows-950_hkscs-2001.ucm`) |
+| CP951 | (consistent only; the compat charset is `big5_hkscs`) | the ones of CP950 (from 0x8740 for the user-defined areas), where the characters of HKSCS-2001 (`hkscs-ver` up to 2001 in `hkscs/HKSCS2016.json`) whose code points are in Unicode 3.0 (ISO/IEC 10646-1:2000, by `DerivedAge.txt` of the UCD) replace the private use area (cp951-hkscs-2001-in-unicode-3-0, as Ruby's converter, ICU's `windows-950_hkscs-2001.ucm`), and the alignment cp951-hkscs-2001-mappings |
 | Big5-UAO | `big5_uao` | ASCII for 0x00..0x7F, the double-byte entries of `uao250-b2u.txt`, and the alignment big5-uao-2.41-circled-sans-serif-digits |
 | EUC-TW | `euc_tw` | ASCII for 0x00..0x7F, and the planes 1..16 of `cns11643/` (plane 1 as the double bytes and as 8E A1; plane p as 8E A0+p). Ruby has no converter. The planes 17, 18, 19 and 24 of the open data are out of EUC-TW. The codes mapped to the supplementary private use area (U+F0000..) are characters not in Unicode yet |
 
@@ -101,6 +101,7 @@ each with its source in Ruby's conversion tables:
 | jis-x0213-1-79-fullwidth-yen | EUC-JIS-2004 0xA1EF | U+00A5 YEN SIGN | U+FFE5 FULLWIDTH YEN SIGN |
 <!-- Traditional Chinese -->
 | big5-hkscs-2008-mappings | Big5-HKSCS 0x8FA8, 0x91B5, 0x9D73 | U+270F0, U+2A3ED, U+9FD0 (HKSCS-2016) | U+2F9B2, U+3D1D, U+4CA4 (HKSCS-2008, as WHATWG) |
+| cp951-hkscs-2001-mappings | CP951 0x91B5, 0x9D73, 0x9EE5, 0xC87E | U+E53B, U+EC77, U+ED64 (private use: their HKSCS-2016 characters are not in Unicode 3.0), U+4491 | U+3D1D, U+4CA4, U+47B6, U+F7EA (HKSCS-2001 in ISO/IEC 10646-1:2000) |
 | big5-uao-2.41-circled-sans-serif-digits | Big5-UAO 0x9841..0x984A | U+2776..U+277F (UAO 2.50) | U+278A..U+2793 (UAO 2.41) |
 
 Where Ruby's converter is wrong and the integration fixes it, Naraku follows the

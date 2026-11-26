@@ -40,6 +40,7 @@ ENCODINGS = {
   'big5' => 'Big5',
   'cp950' => 'CP950',
   'big5_hkscs' => 'Big5-HKSCS',
+  'cp951' => 'CP951',
   'big5_uao' => 'Big5-UAO',
 
   # ---- Special (MacJapanese, Emacs-Mule)

@@ -74,11 +74,13 @@ module CompatRules
     Charset.new(name:, encoding: 'CP950', codes:, unicode:, place: {})
   end
 
-  # The characters of HKSCS with a Big5 code in the HKSCS-2016 open data: code => code point.
-  def hkscs_big5
+  # The characters of HKSCS with a Big5 code in the HKSCS-2016 open data
+  # (those of the editions up to `edition`): code => code point.
+  def hkscs_big5(edition: nil)
     path = File.join(MAPPINGS_DIR, 'hkscs', 'HKSCS2016.json')
     JSON.parse(File.read(path, encoding: 'bom|utf-8')).filter_map do |entry|
       next unless entry['H-Source'] =~ /\AH-(\h{4})\z/
+      next if edition && entry['hkscs-ver'] > edition
 
       [Regexp.last_match(1).hex, entry['codepoint'].hex]
     end.to_h
@@ -115,6 +117,32 @@ module CompatRules
     codes = (unicode.keys + big5_double_codes(0x87)).uniq.sort
     Charset.new(name:, encoding: 'Big5-HKSCS', codes:, unicode:, place: {}, sequences: HKSCS_SEQUENCES.dup,
                 unconverted:)
+  end
+
+  # The code points of the characters of Unicode 3.0 (ISO/IEC 10646-1:2000), by DerivedAge.txt of the UCD.
+  def unicode_3_0_code_points
+    path = File.join(__dir__, '..', '..', 'data', 'unicode', UNICODE_VERSION, 'ucd', 'DerivedAge.txt')
+    File.foreach(path).each_with_object(Set.new) do |line, set|
+      next unless line =~ /\A(\h+)(?:\.\.(\h+))?\s*;\s*(\d+)\.(\d+)/
+      next unless ([Regexp.last_match(3).to_i, Regexp.last_match(4).to_i] <=> [3, 0]) <= 0
+
+      (Regexp.last_match(1).hex..(Regexp.last_match(2) || Regexp.last_match(1)).hex).each { set << it }
+    end
+  end
+
+  define_charset('cp951') do |name|
+    unicode = ascii_identity.merge(cp950_double)
+    # cp950-user-defined-area-to-private-use (in the Big5-HKSCS structure of CP951, from 0x8740).
+    unicode.merge!(cp950_user_defined_area.select { |code, _| code >= 0x8740 })
+    # cp951-hkscs-2001-in-unicode-3-0: Ruby's converter (ICU's
+    # windows-950_hkscs-2001.ucm) replaces them with the characters of HKSCS-2001
+    # that ISO/IEC 10646-1:2000 (Unicode 3.0) has; the others stay in the
+    # private use area.
+    in_unicode30 = unicode_3_0_code_points
+    hkscs_big5(edition: 2001).each { |code, u| unicode[code] = u if in_unicode30.include?(u) }
+    align(name, unicode)
+    codes = (unicode.keys + big5_double_codes(0x87)).uniq.sort
+    Charset.new(name:, encoding: 'CP951', codes:, unicode:, place: {})
   end
 
   define_charset('big5_uao') do |name|
@@ -173,6 +201,17 @@ module CompatRules
       reason: 'HKSCS-2016 changed the mappings of three codes; Ruby\'s converter keeps the ones of HKSCS-2008 ' \
               '(as the WHATWG Encoding Standard).',
       source: format('Ruby enc/trans/big5-hkscs-tbl.rb: ["%<code>X",0x%<to>X].', code:, to:)
+    )
+  end
+
+  [[0x91B5, 0xE53B, 0x3D1D], [0x9D73, 0xEC77, 0x4CA4], [0x9EE5, 0xED64, 0x47B6], [0xC87E, 0x4491, 0xF7EA]].each do |code, from, to|
+    alignment(
+      id: 'cp951-hkscs-2001-mappings', charset: 'cp951', code:, from:, to:,
+      reason: 'The open data has the mappings of HKSCS-2016; Ruby\'s converter has the ones of HKSCS-2001 in ' \
+              'ISO/IEC 10646-1:2000 (0x91B5, 0x9D73 and 0x9EE5 changed later; 0xC87E is in the private use area ' \
+              'there).',
+      source: format('Ruby enc/trans/big5.trans (CP951: ICU windows-950_hkscs-2001.ucm): 0x%<code>X to U+%<to>04X.',
+                     code:, to:)
     )
   end
 

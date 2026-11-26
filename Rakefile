@@ -57,6 +57,7 @@ CONSISTENT_CHARSETS = {
   'big5' => %w[nk_charset_big5_consistent NK_SCHEME_BIG5],
   'cp950' => %w[nk_charset_cp950_consistent NK_SCHEME_BIG5],
   'big5_hkscs' => %w[nk_charset_big5_hkscs_consistent NK_SCHEME_BIG5_HKSCS],
+  'cp951' => %w[nk_charset_cp951_consistent NK_SCHEME_BIG5_HKSCS],
   'big5_uao' => %w[nk_charset_big5_uao_consistent NK_SCHEME_BIG5_UAO],
   'euc_tw' => %w[nk_charset_euc_tw_consistent NK_SCHEME_EUC_TW],
 

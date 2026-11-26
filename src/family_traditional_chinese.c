@@ -9,6 +9,7 @@
 #include ".gen/charset_cp950_consistent.gen.h"
 #include ".gen/charset_big5_hkscs_compat.gen.h"
 #include ".gen/charset_big5_hkscs_consistent.gen.h"
+#include ".gen/charset_cp951_consistent.gen.h"
 #include ".gen/charset_big5_uao_compat.gen.h"
 #include ".gen/charset_big5_uao_consistent.gen.h"
 #include ".gen/charset_euc_tw_compat.gen.h"
@@ -37,13 +38,12 @@ const nk_encoding_t nk_encoding_big5_hkscs = {
 };
 
 // CP951 (a replica of Big5-HKSCS in Ruby): the compat charset of Big5-HKSCS
-// (as Onigmo's). Its consistent charset is not made yet: Ruby's converter is
-// CP950 with the characters of HKSCS-2001 that ISO/IEC 10646-1:2000 has (the
-// others stay in the private use area), not the one of Big5-HKSCS.
+// (as Onigmo's), and its own consistent charset (CP950 with the characters of
+// HKSCS-2001 that ISO/IEC 10646-1:2000 has).
 const nk_encoding_t nk_encoding_cp951 = {
   .scheme = NK_SCHEME_BIG5_HKSCS,
   .charset = &nk_charset_big5_hkscs_compat,
-  .charset_v = NULL,
+  .charset_v = &nk_charset_cp951_consistent,
 };
 
 // ---- Big5-UAO
