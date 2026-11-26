@@ -288,16 +288,72 @@ class CharsetTest < Minitest::Test
   end
 
   def test_consistent_charset
-    assert UTF_8.charset?(:consistent)
-    assert US_ASCII.charset?(:consistent)
-    assert ASCII_8BIT.charset?(:consistent)
-    # Not implemented in M1.
-    refute ISO_8859_1.charset?(:consistent)
-    refute SHIFT_JIS.charset?(:consistent)
+    ENCODINGS.each { assert it.charset?(:consistent), it.name }
+  end
 
-    assert_equal :unsupported, SHIFT_JIS.prop_kind(cprop('Lu'), mode: :consistent)
-    error = assert_raises(Naraku::Error) { SHIFT_JIS.prop_ranges(cprop('Lu'), mode: :consistent) }
-    assert_equal 'charset is not available for this encoding', error.message
+  # ==========================================================================
+  # Expected values: the consistent charsets of non-Unicode encodings
+  # (consistent-charset-runtime-form-and-cache; behavior-changes.md section 2)
+  # ==========================================================================
+
+  def codes_of(enc, name, mode) = enc.prop_ranges(cprop(name), mode:).flat_map(&:to_a)
+
+  def test_consistent_properties_are_derived
+    assert_equal :derived, SHIFT_JIS.prop_kind(cprop('Lu'), mode: :consistent)
+    assert SHIFT_JIS.prop_named?(cprop('Lu'), mode: :consistent)
+    refute SHIFT_JIS.prop_named?(cprop('Lu'))
+  end
+
+  def test_consistent_shift_jis
+    # CJK characters are not all word, graph and print: [[:alpha:]] matches
+    # 6,758 more characters than in the compat charset, and the ideographic
+    # space is a space.
+    compat = codes_of(SHIFT_JIS, 'Alpha', :compat)
+    consistent = codes_of(SHIFT_JIS, 'Alpha', :consistent)
+    assert_equal 6758, (consistent - compat).size
+    assert_empty compat - consistent
+    assert SHIFT_JIS.has?(0x8140, 'Space', mode: :consistent)
+    refute SHIFT_JIS.has?(0x8140, 'Space')
+    refute SHIFT_JIS.has?(0x8141, 'Word', mode: :consistent) # 、
+    assert SHIFT_JIS.has?(0x8141, 'Word')
+    # \p{Hiragana} is the Unicode set: ゝ (0x8154) is in it.
+    assert SHIFT_JIS.has?(0x8154, 'Hiragana', mode: :consistent)
+    assert_equal 85, codes_of(SHIFT_JIS, 'Hiragana', :consistent).size
+    # Uppercase and lowercase: Latin, Greek and Cyrillic, ASCII and full-width.
+    assert_equal 110, codes_of(SHIFT_JIS, 'Lu', :consistent).size
+    # The codes without a mapping (unmappable-codes-by-reason): the user-defined
+    # area is Co, the others are Cn.
+    assert_equal 1880, codes_of(SHIFT_JIS, 'Co', :consistent).size
+    assert SHIFT_JIS.has?(0xF040, 'Co', mode: :consistent)
+    assert SHIFT_JIS.has?(0xF040, 'Assigned', mode: :consistent)
+    assert SHIFT_JIS.has?(0x85A0, 'Cn', mode: :consistent)
+    refute SHIFT_JIS.has?(0x85A0, 'Assigned', mode: :consistent)
+    refute SHIFT_JIS.has?(0x85A0, 'Graph', mode: :consistent)
+    assert_equal 1880 + 2521, (codes_of(SHIFT_JIS, 'Co', :consistent) + codes_of(SHIFT_JIS, 'Cn', :consistent)).size
+    # Only the valid codes: Any is the valid codes of Shift_JIS.
+    assert_equal 128 + 63 + ((31 + 29) * 188), codes_of(SHIFT_JIS, 'Any', :consistent).size
+    refute SHIFT_JIS.has?(0x8100, 'Any', mode: :consistent)
+    # The case folding: the full-width letters fold (as in the compat charset).
+    assert_equal [0x8281], SHIFT_JIS.fold(0x8260, mode: :consistent)
+  end
+
+  def test_consistent_latin1
+    # The superscript digits are not word (a quirk of the compat charset).
+    refute ISO_8859_1.has?(0xB2, 'Word', mode: :consistent)
+    assert ISO_8859_1.has?(0xB2, 'Word')
+    # The class of µ is µ alone: μ (U+03BC) is not in ISO-8859-1
+    # (consistent-charset-case-fold).
+    assert_equal [0xB5], ISO_8859_1.fold(0xB5, mode: :consistent)
+    assert_equal [], ISO_8859_1.unfold([0xB5], mode: :consistent)
+    # A multi-code folding whose codes are all in the charset.
+    assert_equal [0x73, 0x73], ISO_8859_1.fold(0xDF, :full, mode: :consistent)
+    assert_equal 256, codes_of(ISO_8859_1, 'Any', :consistent).size
+  end
+
+  # The consistent charset of a non-Unicode encoding has no case mapping of strings.
+  def test_consistent_charset_has_no_case_map
+    _, _, error, = SHIFT_JIS.case_map(:upcase, 'a'.b, mode: :consistent)
+    assert_equal(-520, error)
   end
 
   # ==========================================================================

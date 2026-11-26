@@ -1265,6 +1265,14 @@ class ParserTest < Minitest::Test
     assert_equal Naraku::Encoding::UTF_8.unfold([0x69]), Naraku::Encoding::UTF_8.unfold([0x69], :lithuanian)
   end
 
+  # v-flag-charset-switching: whether a pattern is valid depends on `v`.
+  def test_v_flag_selects_the_consistent_charset
+    sjis = Naraku::Encoding::SHIFT_JIS
+    parse('(?v)\\p{Lu}', encoding: sjis)
+    parse('(?v:\\p{Hiragana})', encoding: sjis)
+    assert_raises(Naraku::ParseError) { parse('\\p{Lu}', encoding: sjis) }
+  end
+
   def test_undefined_group_option
     assert_parse_error('(?z)', 'undefined group option', offset: 2, length: 1)
   end

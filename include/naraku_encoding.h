@@ -51,9 +51,11 @@ typedef struct {
   const nk_charset_t* charset;
   /**
    * The consistent charset (under the `v` flag). The same as `charset` for
-   * Unicode encodings and for ASCII-only ones.
-   *
-   * In M1, it is `NULL` for the other encodings (not implemented yet).
+   * Unicode encodings and for ASCII-only ones. For the other encodings, it
+   * maps the codes to Unicode, and its properties are derived
+   * (`NK_PROP_DERIVED`, `nk_encoding_prop_ranges_cached`); it has the case
+   * folding but no case mapping of strings, which uses the compat charset.
+   * `NULL` for an encoding without it.
    */
   const nk_charset_t* charset_v;
 } nk_encoding_t;
@@ -69,7 +71,6 @@ typedef enum {
 /**
  * Returns whether `enc` has the charset of mode `m`.
  *
- * In M1, `NK_CHARSET_CONSISTENT` is not available for non-Unicode encodings.
  * For a charset that is not available, the functions below behave as for a
  * charset without any property and any case folding, and
  * `nk_encoding_prop_ranges` returns `NK_ERR_CHARSET_NOT_AVAILABLE`.
@@ -120,7 +121,11 @@ typedef enum {
   NK_PROP_UNSUPPORTED = 0,
   /** The charset has a static table of the property. */
   NK_PROP_STATIC = 1,
-  /** The table must be derived (the consistent charset of a non-Unicode encoding; not in M1). */
+  /**
+   * The ranges are derived from the table from codes to Unicode (the
+   * consistent charset of a non-Unicode encoding): `nk_encoding_has` answers
+   * directly, and `nk_encoding_prop_ranges_cached` gives the ranges.
+   */
   NK_PROP_DERIVED = 2,
 } nk_prop_kind_t;
 
@@ -170,6 +175,38 @@ typedef struct {
 NARAKU_EXPORTED_FUNCTION
 nk_error_t
 nk_encoding_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_t cprop, nk_ranges_t* out_ranges);
+
+/**
+ * The cache of the derived ranges of properties, owned by the host
+ * (consistent-charset-runtime-form-and-cache). Naraku has no global state: the
+ * host decides its lifetime and synchronizes it between threads. A cache keeps
+ * each (charset, property) once.
+ */
+typedef struct nk_prop_cache nk_prop_cache_t;
+
+/** Creates an empty cache, or returns NULL if the allocation fails. */
+NARAKU_EXPORTED_FUNCTION
+nk_prop_cache_t* nk_prop_cache_new(void);
+
+/** Frees a cache and the ranges in it (the ranges given from it become invalid). */
+NARAKU_EXPORTED_FUNCTION
+void nk_prop_cache_free(nk_prop_cache_t* cache);
+
+/**
+ * `nk_encoding_prop_ranges` that also derives the ranges of a `NK_PROP_DERIVED`
+ * property into `cache` (once per charset and property). The ranges are valid
+ * until the cache is freed. They contain only the valid codes of the scheme.
+ *
+ * Returns `NK_ERR_MEMORY_ALLOCATION_FAILED` if the allocation fails.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_encoding_prop_ranges_cached(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_cprop_t cprop,
+  nk_prop_cache_t* cache,
+  nk_ranges_t* out_ranges
+);
 
 // ============================================================================
 //

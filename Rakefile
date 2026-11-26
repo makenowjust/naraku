@@ -18,6 +18,14 @@ COMPAT_CHARSETS = {
   'shift_jis' => %w[nk_charset_shift_jis_compat NK_SCHEME_SHIFT_JIS],
 }.freeze
 
+# Consistent charsets of non-Unicode encodings (consistent-charset-runtime-form-and-cache):
+# name => [C symbol, scheme]. They are the table from codes to Unicode of the
+# correct data and the case folding restricted to the charset.
+CONSISTENT_CHARSETS = {
+  'iso_8859_1' => %w[nk_charset_iso_8859_1_consistent NK_SCHEME_SINGLE_BYTE],
+  'shift_jis' => %w[nk_charset_shift_jis_consistent NK_SCHEME_SHIFT_JIS],
+}.freeze
+
 # The version of Ruby whose converters the mappings of the compat charsets are
 # checked against (`tools/check_mappings.rb`). Run with that Ruby, e.g.
 # `CONVERTER_RUBY="mise exec ruby@4.0.10 -- ruby" rake naraku:check_mappings`.
@@ -54,6 +62,17 @@ GENERATED_HEADER_RULES = {
         deps: ['tools/gen_compat_charset.rb', 'tools/compat_charset.rb', 'tools/compat_rules.rb',
                *FileList['tools/compat/mappings/*.TXT'], *UNICODE_RUBY_SOURCES],
         command: "ruby tools/gen_compat_charset.rb #{UNICODE_VERSION} #{name} #{symbol} #{scheme} " \
+                 "> src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
+      },
+    ]
+  end,
+  **CONSISTENT_CHARSETS.to_h do |name, (symbol, scheme)|
+    [
+      "src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
+      {
+        deps: ['tools/gen_consistent_charset.rb', 'tools/compat_charset.rb', 'tools/compat_rules.rb',
+               *FileList['tools/compat/mappings/*.TXT'], *UNICODE_RUBY_SOURCES],
+        command: "ruby tools/gen_consistent_charset.rb #{UNICODE_VERSION} #{name} #{symbol} #{scheme} " \
                  "> src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
       },
     ]

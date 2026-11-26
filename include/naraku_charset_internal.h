@@ -14,14 +14,27 @@
 /**
  * The version of the layout below. Increase it on any change of the layout.
  */
-#define NK_CHARSET_FORMAT_VERSION 3
+#define NK_CHARSET_FORMAT_VERSION 4
 
 typedef enum {
   /** The Unicode charset: tables generated from the UCD (`src/charset_unicode.c`). */
   NK_CHARSET_KIND_UNICODE = 1,
   /** A table charset: sorted tables of properties and case folding (`src/charset_table.c`). */
   NK_CHARSET_KIND_TABLE = 2,
+  /**
+   * A mapped charset: the consistent charset of a non-Unicode encoding, with a
+   * table from codes to Unicode (the properties are derived from it) and a
+   * table of case folding (`src/charset_mapped.c`;
+   * consistent-charset-runtime-form-and-cache).
+   */
+  NK_CHARSET_KIND_MAPPED = 3,
 } nk_charset_kind_t;
+
+/** An entry of the table from codes to Unicode of a mapped charset (sorted by `code`). */
+typedef struct {
+  uint32_t code;
+  uint32_t unicode;
+} nk_charset_mapping_t;
 
 /**
  * The property is accepted by `\p{...}`. Otherwise it is only for internal
@@ -118,6 +131,21 @@ struct nk_charset {
    * of each byte as bits. NULL for the others.
    */
   const uint16_t* byte_ctypes;
+
+  // NK_CHARSET_KIND_MAPPED (and `folds` and `unfolds` above):
+
+  /** The table from codes to Unicode, sorted by the code. */
+  size_t mapping_count;
+  const nk_charset_mapping_t* mappings;
+  /** The valid codes of the scheme, as ranges `[from, to]` (2 entries each). */
+  size_t valid_count;
+  const uint32_t* valid;
+  /**
+   * The user-defined area (unmappable-codes-by-reason: Co), as ranges. The
+   * other valid codes without a mapping are unassigned (Cn).
+   */
+  size_t private_use_count;
+  const uint32_t* private_use;
 };
 
 /** The cprops 0..15 (from `NK_CPROP_NEWLINE` to `NK_CPROP_PUNCT`) have the tables of bits. */
@@ -133,6 +161,8 @@ extern const nk_charset_t nk_charset_unicode;
 extern const nk_charset_t nk_charset_ascii;
 extern const nk_charset_t nk_charset_iso_8859_1_compat;
 extern const nk_charset_t nk_charset_shift_jis_compat;
+extern const nk_charset_t nk_charset_iso_8859_1_consistent;
+extern const nk_charset_t nk_charset_shift_jis_consistent;
 
 // ============================================================================
 //
@@ -228,6 +258,16 @@ size_t nk_charset_unicode_case_map(
   uint32_t* out_codes
 );
 nk_error_t nk_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data);
+
+nk_prop_kind_t nk_charset_mapped_prop_kind(nk_cprop_t cprop);
+bool nk_charset_mapped_has(const nk_charset_t* cs, uint32_t code, nk_cprop_t cprop);
+/**
+ * Derives the ranges of `cprop` in the code space of a mapped charset, into a
+ * newly allocated array (`*out_intervals`, 2 entries per range; free it with
+ * `free`). Returns `NK_ERR_MEMORY_ALLOCATION_FAILED` on failure.
+ */
+nk_error_t
+nk_charset_mapped_prop_ranges(const nk_charset_t* cs, nk_cprop_t cprop, uint32_t** out_intervals, size_t* out_len);
 
 const nk_charset_prop_t* nk_charset_table_find_prop(const nk_charset_t* cs, nk_cprop_t cprop);
 size_t nk_charset_table_fold(const nk_charset_t* cs, nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes);

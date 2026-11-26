@@ -234,13 +234,22 @@ static VALUE encoding_has(VALUE self, VALUE code, VALUE cprop, VALUE mode) {
   return NK_RBOOL(nk_encoding_has(naraku_encoding_get(self), get_mode(mode), NUM2UINT(code), NUM2UINT(cprop)));
 }
 
+// The ranges of static and derived properties (with a cache for the call).
 static VALUE encoding_prop_ranges(VALUE self, VALUE cprop, VALUE mode) {
   nk_ranges_t ranges;
-  nk_error_t err = nk_encoding_prop_ranges(naraku_encoding_get(self), get_mode(mode), NUM2UINT(cprop), &ranges);
+  nk_prop_cache_t* cache = nk_prop_cache_new();
+  if (cache == NULL) {
+    naraku_raise_error(NK_ERR_MEMORY_ALLOCATION_FAILED);
+  }
+  nk_error_t err =
+    nk_encoding_prop_ranges_cached(naraku_encoding_get(self), get_mode(mode), NUM2UINT(cprop), cache, &ranges);
   if (err != NK_SUCCESS) {
+    nk_prop_cache_free(cache);
     naraku_raise_error(err);
   }
-  return ranges_to_array(&ranges);
+  VALUE ary = ranges_to_array(&ranges);
+  nk_prop_cache_free(cache);
+  return ary;
 }
 
 static VALUE encoding_fold(VALUE self, VALUE code, VALUE flags, VALUE mode) {
