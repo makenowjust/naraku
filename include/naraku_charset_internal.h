@@ -72,7 +72,8 @@ typedef enum {
 /**
  * An entry of the case mapping table: `op` with `option` maps `code` to
  * `to[0..len)`. Sorted by `code`, `op` and `option`. Only the codes that change
- * are listed.
+ * are listed. For `NK_CASEMAP_CAPITALIZE`, the charsets give the titlecase of
+ * one code; `nk_encoding_case_map` composes it with the downcase.
  */
 typedef struct {
   uint32_t code;

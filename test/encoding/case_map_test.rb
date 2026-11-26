@@ -50,11 +50,26 @@ class CaseMapTest < Minitest::Test
     assert_equal u('ǅemal'), mapped(UTF_8, :capitalize, u('ǆEMAL'))
     assert_equal u('Ssa'), mapped(UTF_8, :capitalize, u('ßA'))
     assert_equal u('ǅ'), mapped(UTF_8, :capitalize, u('ǅ'))
-    # Georgian Mtavruli capitalizes to Mkhedruli.
-    assert_equal u('აბ'), mapped(UTF_8, :capitalize, u('ᲐᲑ'))
     assert_equal u('aBC'), mapped(UTF_8, :swapcase, u('Abc'))
     assert_equal u('dŽ'), mapped(UTF_8, :swapcase, u('ǅ'))
     assert_equal u('SS'), mapped(UTF_8, :swapcase, u('ß'))
+  end
+
+  # capitalize-follows-ruby-definition: downcase the whole string, then the
+  # titlecase of the first character.
+  def test_unicode_capitalize_definition
+    assert_equal u('ǅemal'), mapped(UTF_8, :capitalize, u('ǄEMAL'))
+    # The titlecase of Mkhedruli is itself (UnicodeData), so Mtavruli becomes Mkhedruli.
+    assert_equal u('აბგ'), mapped(UTF_8, :capitalize, u('ᲐᲑᲒ'))
+    assert_equal u('აბგ'), mapped(UTF_8, :capitalize, u('აბგ'))
+    assert_equal u('აბგ'), mapped(UTF_8, :capitalize, u('Აბგ'))
+    assert_equal [0x10D0], UTF_8.case_map_code(:capitalize, 0x1C90)
+    # Asomtavruli and Nuskhuri: the titlecase of Nuskhuri is Asomtavruli.
+    assert_equal u('Ⴀⴁ'), mapped(UTF_8, :capitalize, u('ႠႡ'))
+    assert_equal u('Ⴀⴁ'), mapped(UTF_8, :capitalize, u('ⴀⴁ'))
+    # :turkic: I downcases to ı, whose titlecase is I.
+    assert_equal u('Iı'), mapped(UTF_8, :capitalize, u('II'), :turkic)
+    assert_equal u('İi'), mapped(UTF_8, :capitalize, u('İİ'), :turkic)
   end
 
   def test_georgian_unassigned
@@ -201,6 +216,12 @@ class CaseMapTest < Minitest::Test
 
             options = option == 'none' ? [] : [option.to_sym]
             expected = maps.fetch([op, option, code], [code])
+            if op == 'capitalize'
+              # The table has the titlecase of one code; capitalize applies it
+              # to the first code of the downcase.
+              lower = maps.fetch(['downcase', option, code], [code])
+              expected = maps.fetch(['capitalize', option, lower.first], [lower.first]) + lower.drop(1)
+            end
             assert_equal expected, enc.case_map_code(op.to_sym, code, *options), "#{name} #{op} #{option} #{code.to_s(16)}"
           end
         end

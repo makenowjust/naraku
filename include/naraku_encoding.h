@@ -308,7 +308,8 @@ typedef enum {
   NK_CASEMAP_UPCASE = 0,
   NK_CASEMAP_DOWNCASE = 1,
   /**
-   * Titlecase for the first character of the input, and downcase for the rest.
+   * Ruby's String#capitalize: downcase the whole input, then the titlecase of
+   * the first character of the result (capitalize-follows-ruby-definition).
    * To continue after a call that read some characters, use
    * `NK_CASEMAP_DOWNCASE`.
    */
@@ -387,8 +388,9 @@ size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, 
 /**
  * Maps the case of one code: writes the codes to `out_codes`
  * (`NK_MAX_CASEMAP_LEN` codes) and returns their number (at least 1; a code
- * without the mapping maps to itself). `NK_CASEMAP_CAPITALIZE` is the
- * titlecase of the code.
+ * without the mapping maps to itself). `NK_CASEMAP_CAPITALIZE` capitalizes the
+ * code as a string of one character: the titlecase of the first code of its
+ * downcase, followed by the rest of its downcase.
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_case_map_code(

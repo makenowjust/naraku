@@ -212,6 +212,32 @@ case_map_code(const nk_charset_t* cs, nk_casemap_op_t op, uint32_t options, uint
   return 1;
 }
 
+// Maps the case of one code. For `NK_CASEMAP_CAPITALIZE`, it follows Ruby's
+// definition of String#capitalize (capitalize-follows-ruby-definition):
+// downcase the code, then the titlecase of the first code of the result. (The
+// charsets take `NK_CASEMAP_CAPITALIZE` as the titlecase of one code.) The
+// generators check that the result has at most NK_MAX_CASEMAP_LEN codes.
+static size_t
+map_code(const nk_charset_t* cs, nk_casemap_op_t op, uint32_t options, uint32_t code, uint32_t* out_codes) {
+  if (op != NK_CASEMAP_CAPITALIZE) {
+    return case_map_code(cs, op, options, code, out_codes);
+  }
+
+  uint32_t lower[NK_MAX_CASEMAP_LEN];
+  size_t lower_len = case_map_code(cs, NK_CASEMAP_DOWNCASE, options, code, lower);
+  uint32_t title[NK_MAX_CASEMAP_LEN];
+  size_t title_len = case_map_code(cs, NK_CASEMAP_CAPITALIZE, options, lower[0], title);
+  if (title_len + lower_len - 1 > NK_MAX_CASEMAP_LEN) {
+    // Not in the generated data; keep the code as it is rather than truncate.
+    out_codes[0] = code;
+    return 1;
+  }
+
+  memcpy(out_codes, title, title_len * sizeof(uint32_t));
+  memcpy(out_codes + title_len, lower + 1, (lower_len - 1) * sizeof(uint32_t));
+  return title_len + lower_len - 1;
+}
+
 size_t nk_encoding_case_map_code(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -225,7 +251,7 @@ size_t nk_encoding_case_map_code(
     out_codes[0] = code;
     return 1;
   }
-  return case_map_code(cs, op, options, code, out_codes);
+  return map_code(cs, op, options, code, out_codes);
 }
 
 nk_casemap_t nk_encoding_case_map(
@@ -253,7 +279,7 @@ nk_casemap_t nk_encoding_case_map(
     }
 
     uint32_t codes[NK_MAX_CASEMAP_LEN];
-    size_t count = case_map_code(cs, op, options, c.code, codes);
+    size_t count = map_code(cs, op, options, c.code, codes);
 
     // Encode the whole mapping first, so that a character is written entirely or not at all.
     uint8_t buf[NK_MAX_CASEMAP_LEN * NK_SCHEME_MAX_CHAR_LEN];

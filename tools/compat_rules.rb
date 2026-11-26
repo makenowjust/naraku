@@ -89,16 +89,6 @@ module CompatRules
       meaning: 'Onigmo\'s Shift_JIS has the case folding tables for `/i`, but its case mapping is ASCII-only.',
       source: 'enc/shift_jis.c: the case_map of the encoding is onigenc_ascii_only_case_map.'
     ),
-    Quirk.new(
-      id: 'georgian-mtavruli-capitalize-to-mkhedruli',
-      charsets: %w[unicode],
-      rule: 'The titlecase of an assigned Georgian Mtavruli letter (U+1C90..U+1CBF) is its Mkhedruli letter ' \
-            '(its lowercase), so String#capitalize turns Mtavruli into Mkhedruli. Unassigned codes do not change.',
-      meaning: 'The UCD has no titlecase for Mtavruli (so it is the letter itself); Onigmo special-cases it. ' \
-               'It is in the Unicode charset, shared by the compat and the consistent charsets, and applied by ' \
-               'tools/unicode/case_map.rb (apply_compat_quirks) when the Unicode tables are generated.',
-      source: 'enc/unicode.c: onigenc_unicode_case_map, the branch "Georgian MTAVRULI" for ONIGENC_CASE_TITLECASE.'
-    ),
   ].freeze
 
   # Where the original mapping tables and Ruby's converters disagree, Naraku
