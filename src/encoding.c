@@ -228,14 +228,21 @@ static size_t case_map_code(
   return 1;
 }
 
+// Rule `capitalize-georgian-mtavruli-to-mkhedruli`: capitalize gives a first
+// character of Georgian Mtavruli (U+1C90..U+1CBF) its downcase (Mkhedruli)
+// instead of its titlecase. Georgian has no custom of capitalizing the start of
+// a word, and the UCD makes the titlecase of Mkhedruli itself (e.g. U+10D0);
+// with the titlecase, a word of Mtavruli such as `ᲐᲑᲒ` would become the
+// mixed `Აბგ`. Ruby has it since 3628eae2e7 (Ruby's issue #14839). The UCD
+// data does not give it, so it is a rule here. It is the same in both modes.
+#define GEORGIAN_MTAVRULI_FIRST 0x1C90
+#define GEORGIAN_MTAVRULI_LAST 0x1CBF
+
 // Maps the case of one code, where `satisfied` is the set of the conditions of
-// SpecialCasing.txt that hold at the code. For `NK_CASEMAP_CAPITALIZE`, it
-// follows Ruby's definition of String#capitalize
-// (capitalize-follows-ruby-definition): downcase the code, then the titlecase
-// of the first code of the result (the titlecase of a code at the start of the
-// text, so without the conditions). The charsets take `NK_CASEMAP_CAPITALIZE`
-// as the titlecase of one code. The generators check that the result has at
-// most NK_MAX_CASEMAP_LEN codes.
+// SpecialCasing.txt that hold at the code. `NK_CASEMAP_CAPITALIZE` is for the
+// first character of the text: its titlecase (capitalize-follows-ruby-definition;
+// the rest of the text is downcased by the caller), except for Georgian
+// Mtavruli.
 static size_t map_code(
   const nk_charset_t* cs,
   nk_casemap_op_t op,
@@ -244,38 +251,23 @@ static size_t map_code(
   uint32_t satisfied,
   uint32_t* out_codes
 ) {
-  if (op != NK_CASEMAP_CAPITALIZE) {
-    return case_map_code(cs, op, tailoring, code, satisfied, out_codes);
+  if (op == NK_CASEMAP_CAPITALIZE && code >= GEORGIAN_MTAVRULI_FIRST && code <= GEORGIAN_MTAVRULI_LAST) {
+    op = NK_CASEMAP_DOWNCASE;
   }
-
-  uint32_t lower[NK_MAX_CASEMAP_LEN];
-  size_t lower_len = case_map_code(cs, NK_CASEMAP_DOWNCASE, tailoring, code, satisfied, lower);
-  if (lower_len == 0) {
-    return 0;
-  }
-  uint32_t title[NK_MAX_CASEMAP_LEN];
-  size_t title_len = case_map_code(cs, NK_CASEMAP_CAPITALIZE, tailoring, lower[0], NK_CASE_CONDITIONS_ISOLATED, title);
-  if (title_len + lower_len - 1 > NK_MAX_CASEMAP_LEN) {
-    // Not in the generated data; keep the code as it is rather than truncate.
-    out_codes[0] = code;
-    return 1;
-  }
-
-  memcpy(out_codes, title, title_len * sizeof(uint32_t));
-  memcpy(out_codes + title_len, lower + 1, (lower_len - 1) * sizeof(uint32_t));
-  return title_len + lower_len - 1;
+  return case_map_code(cs, op, tailoring, code, satisfied, out_codes);
 }
 
-// The tailorings an operation accepts (case-map-follows-unicode).
+// The tailorings (case-map-follows-unicode). Every operation accepts every
+// tailoring: the case folding with the Lithuanian one is the default case
+// folding (Unicode has only the Turkic tailoring of it, CaseFolding.txt status T).
 static bool case_map_tailoring_valid(nk_casemap_op_t op, nk_casemap_tailoring_t tailoring) {
+  (void)op;
   switch (tailoring) {
     case NK_CASEMAP_TAILORING_NONE:
     case NK_CASEMAP_TAILORING_ASCII_ONLY:
     case NK_CASEMAP_TAILORING_TURKIC:
-      return true;
     case NK_CASEMAP_TAILORING_LITHUANIAN:
-      // The case folding has the Turkic rules (CaseFolding.txt, status T), but no Lithuanian ones.
-      return op != NK_CASEMAP_FOLD;
+      return true;
   }
   return false;
 }
@@ -436,9 +428,7 @@ nk_casemap_t nk_encoding_case_map(
       op == NK_CASEMAP_CAPITALIZE && (state->bits & STATE_STARTED) != 0 ? NK_CASEMAP_DOWNCASE : op;
     uint32_t satisfied = NK_CASE_CONDITIONS_ISOLATED;
     if (contexts) {
-      // For capitalize, the conditions are those of the downcase.
-      nk_casemap_op_t condition_op = char_op == NK_CASEMAP_CAPITALIZE ? NK_CASEMAP_DOWNCASE : char_op;
-      uint32_t conditions = nk_charset_unicode_case_conditions(condition_op, tailoring, c.code);
+      uint32_t conditions = nk_charset_unicode_case_conditions(char_op, tailoring, c.code);
       if (conditions != 0) {
         size_t next = result.read + c.len;
         satisfied = satisfied_conditions(enc->scheme, conditions, state->bits, src + next, n - next);

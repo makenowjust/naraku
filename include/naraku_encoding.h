@@ -316,8 +316,10 @@ typedef enum {
   NK_CASEMAP_UPCASE = 0,
   NK_CASEMAP_DOWNCASE = 1,
   /**
-   * Ruby's String#capitalize: downcase the whole input, then the titlecase of
-   * the first character of the result (capitalize-follows-ruby-definition).
+   * Ruby's String#capitalize (capitalize-follows-ruby-definition): titlecase
+   * for the first character and downcase for the rest, except that a first
+   * character of Georgian Mtavruli (U+1C90..U+1CBF) is downcased to Mkhedruli
+   * (the rule capitalize-georgian-mtavruli-to-mkhedruli).
    */
   NK_CASEMAP_CAPITALIZE = 2,
   NK_CASEMAP_SWAPCASE = 3,
@@ -335,7 +337,7 @@ typedef enum {
   NK_CASEMAP_TAILORING_ASCII_ONLY = 1,
   /** The Turkic and Azeri rules for dotted and dotless I (`:turkic`). */
   NK_CASEMAP_TAILORING_TURKIC = 2,
-  /** The Lithuanian rules (`:lithuanian`). Not with `NK_CASEMAP_FOLD`. */
+  /** The Lithuanian rules (`:lithuanian`). `NK_CASEMAP_FOLD` is the default case folding with it. */
   NK_CASEMAP_TAILORING_LITHUANIAN = 3,
 } nk_casemap_tailoring_t;
 
@@ -392,11 +394,11 @@ typedef struct {
  * also for `NK_CASEMAP_CAPITALIZE`). `state` may be NULL for a text mapped in
  * one call.
  *
- * Returns `NK_ERR_INVALID_CASEMAP_TAILORING` in `error` for
- * `NK_CASEMAP_TAILORING_LITHUANIAN` with `NK_CASEMAP_FOLD` (Unicode has no
- * Lithuanian case folding) and for a value out of `nk_casemap_tailoring_t`.
- * `NK_CASEMAP_FOLD` with `NK_CASEMAP_TAILORING_TURKIC` is the Turkic case
- * folding, and with `NK_CASEMAP_TAILORING_ASCII_ONLY` the case folding of ASCII.
+ * Returns `NK_ERR_INVALID_CASEMAP_TAILORING` in `error` for a value out of
+ * `nk_casemap_tailoring_t`. `NK_CASEMAP_FOLD` with `NK_CASEMAP_TAILORING_TURKIC`
+ * is the Turkic case folding, with `NK_CASEMAP_TAILORING_ASCII_ONLY` the case
+ * folding of ASCII, and with `NK_CASEMAP_TAILORING_LITHUANIAN` the default
+ * case folding (Unicode has only the Turkic tailoring of it).
  */
 NARAKU_EXPORTED_FUNCTION
 nk_casemap_t nk_encoding_case_map(
@@ -422,9 +424,9 @@ size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, 
  * Maps the case of one code: writes the codes to `out_codes`
  * (`NK_MAX_CASEMAP_LEN` codes) and returns their number (at least 1; a code
  * without the mapping maps to itself), as a text of the code alone (for the
- * conditions of the mappings). `NK_CASEMAP_CAPITALIZE` capitalizes the code:
- * the titlecase of the first code of its downcase, followed by the rest of its
- * downcase. Returns 0 for an invalid tailoring (see `nk_encoding_case_map`).
+ * conditions of the mappings). `NK_CASEMAP_CAPITALIZE` capitalizes the code as
+ * the first character (its titlecase, or the downcase for Georgian Mtavruli).
+ * Returns 0 for an invalid tailoring (see `nk_encoding_case_map`).
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_case_map_code(

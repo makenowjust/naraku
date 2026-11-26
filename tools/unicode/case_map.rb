@@ -15,7 +15,6 @@ module Unicode
       @ccc = nil
 
       case_map = UCD.load_case_map(version)
-      check_capitalize_length(case_map)
       case_map.each do |from_code, map|
         to_codes = nil
         to_types = []
@@ -94,18 +93,6 @@ module Unicode
     end
 
     attr_reader :fold_items, :case_map_items, :unfold_items
-
-    # Capitalizing one code (capitalize-follows-ruby-definition: the titlecase
-    # of the first code of its downcase, followed by the rest of its downcase)
-    # gives at most NK_MAX_CASEMAP_LEN (3) codes; the case map relies on it.
-    def check_capitalize_length(case_map)
-      case_map.each do |code, map|
-        lower = map[:lower] || [code]
-        title = case_map.dig(lower.first, :title) || [lower.first]
-        len = title.size + lower.size - 1
-        raise format('capitalizing U+%04X gives %d codes', code, len) if len > 3
-      end
-    end
 
     def fold(codes, mode: :full, language: nil)
       is_string = false

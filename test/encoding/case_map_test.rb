@@ -53,21 +53,31 @@ class CaseMapTest < Minitest::Test
     assert_equal u('SS'), mapped(UTF_8, :swapcase, u('ß'))
   end
 
-  # capitalize-follows-ruby-definition: downcase the whole string, then the
-  # titlecase of the first character.
+  # capitalize-follows-ruby-definition: titlecase for the first character and
+  # downcase for the rest, as Ruby.
   def test_unicode_capitalize_definition
     assert_equal u('ǅemal'), mapped(UTF_8, :capitalize, u('ǄEMAL'))
-    # The titlecase of Mkhedruli is itself (UnicodeData), so Mtavruli becomes Mkhedruli.
+    assert_equal u('ǅemal'), mapped(UTF_8, :capitalize, u('ǆEMAL'))
+    # The titlecase of the first character is not that of its downcase.
+    { 0x0130 => [0x0130], 0x03F4 => [0x03F4], 0x1E9E => [0x1E9E], 0x2126 => [0x2126], 0x212A => [0x212A],
+      0x212B => [0x212B] }.each do |code, expected|
+      assert_equal expected, UTF_8.case_map_code(:capitalize, code), format('U+%04X', code)
+      assert_equal u([*expected, 0x61].pack('U*')), mapped(UTF_8, :capitalize, u([code, 0x41].pack('U*')))
+    end
+    assert_equal u('ẞ'), mapped(UTF_8, :capitalize, u('ẞ'))
+    # The rule capitalize-georgian-mtavruli-to-mkhedruli: a first Mtavruli is downcased.
     assert_equal u('აბგ'), mapped(UTF_8, :capitalize, u('ᲐᲑᲒ'))
-    assert_equal u('აბგ'), mapped(UTF_8, :capitalize, u('აბგ'))
     assert_equal u('აბგ'), mapped(UTF_8, :capitalize, u('Აბგ'))
     assert_equal [0x10D0], UTF_8.case_map_code(:capitalize, 0x1C90)
-    # Asomtavruli and Nuskhuri: the titlecase of Nuskhuri is Asomtavruli.
+    # The titlecase of Mkhedruli is itself (UnicodeData).
+    assert_equal u('აბგ'), mapped(UTF_8, :capitalize, u('აბგ'))
+    # Asomtavruli and Nuskhuri are not in the rule: the titlecase of Nuskhuri is Asomtavruli.
     assert_equal u('Ⴀⴁ'), mapped(UTF_8, :capitalize, u('ႠႡ'))
     assert_equal u('Ⴀⴁ'), mapped(UTF_8, :capitalize, u('ⴀⴁ'))
-    # :turkic: I downcases to ı, whose titlecase is I.
+    # :turkic
     assert_equal u('Iı'), mapped(UTF_8, :capitalize, u('II'), :turkic)
     assert_equal u('İi'), mapped(UTF_8, :capitalize, u('İİ'), :turkic)
+    assert_equal u('İ'), mapped(UTF_8, :capitalize, u('i'), :turkic)
   end
 
   def test_georgian_unassigned
@@ -156,9 +166,9 @@ class CaseMapTest < Minitest::Test
     # The case folding of ASCII only.
     assert_equal u('aÀ'), mapped(UTF_8, :fold, u('AÀ'), :ascii)
     assert_equal 'a'.b + "\xC0".b, mapped(ISO_8859_1, :fold, "A\xC0".b, :ascii)
-    # Unicode has no Lithuanian case folding.
-    assert_equal NK_ERR_INVALID_CASEMAP_TAILORING, map(UTF_8, :fold, u('I'), :lithuanian)[2]
-    assert_equal [], UTF_8.case_map_code(:fold, 0x49, :lithuanian)
+    # The case folding with the Lithuanian tailoring is the default one.
+    assert_equal u('ii̇'), mapped(UTF_8, :fold, u('Iİ'), :lithuanian)
+    assert_equal [0x69], UTF_8.case_map_code(:fold, 0x49, :lithuanian)
     assert_raises(ArgumentError) { UTF_8.case_map(:downcase, u('I'), :turkic, :lithuanian) }
     # A value out of nk_casemap_tailoring_t.
     assert_equal NK_ERR_INVALID_CASEMAP_TAILORING, UTF_8.send(:_case_map, 1, 4, 'a', nil, 0, 0)[2]
@@ -316,12 +326,6 @@ class CaseMapTest < Minitest::Test
           CompatCharset::CASE_MAP_OPTIONS.each do |option|
             options = option == 'none' ? [] : [option.to_sym]
             expected = maps.fetch([op, option, code], [code])
-            if op == 'capitalize'
-              # The table has the titlecase of one code; capitalize applies it
-              # to the first code of the downcase.
-              lower = maps.fetch(['downcase', option, code], [code])
-              expected = maps.fetch(['capitalize', option, lower.first], [lower.first]) + lower.drop(1)
-            end
             assert_equal expected, enc.case_map_code(op.to_sym, code, *options), "#{name} #{op} #{option} #{code.to_s(16)}"
           end
         end

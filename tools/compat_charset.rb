@@ -17,9 +17,8 @@ module CompatCharset
 
   # A case mapping of strings (`String#upcase` and so on): `op` maps `code` to
   # `to` with `option` (`none`, `ascii` or `turkic`). `op` is one of `upcase`,
-  # `downcase`, `capitalize` (the titlecase of one code; the case map applies it
-  # to the first code of the downcase of the first character), `swapcase` and
-  # `fold`.
+  # `downcase`, `capitalize` (the titlecase, for the first character),
+  # `swapcase` and `fold`.
   CaseMap = Struct.new(:op, :option, :code, :to, keyword_init: true)
 
   # The case mapping table, separate from the case folding of regular
