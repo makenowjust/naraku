@@ -266,21 +266,30 @@ NARAKU_INLINE nk_char_t nk_scheme_utf_8_next_inline(const uint8_t* p, size_t n) 
  * invalid one, or minus the number of the missing bytes for an incomplete one.
  */
 NARAKU_INLINE int nk_scheme_utf_8_length_inline(const uint8_t* p, size_t n) {
+  // The automaton, unrolled as Onigmo's mbc_enc_len.
   uint8_t b0 = p[0];
   int8_t state = nk_scheme_utf_8_trans[0][b0];
   if (state < 0) {
     return state == NK_UTF_8_TRANS_ACCEPT ? 1 : 0;
   }
-  for (size_t i = 1; i < 4; i++) {
-    if (i == n) {
-      return -(nk_scheme_utf_8_width[b0] - (int)i);
-    }
-    state = nk_scheme_utf_8_trans[state][p[i]];
-    if (state < 0) {
-      return state == NK_UTF_8_TRANS_ACCEPT ? (int)i + 1 : 0;
-    }
+  if (n == 1) {
+    return 1 - nk_scheme_utf_8_width[b0];
   }
-  return 0;
+  state = nk_scheme_utf_8_trans[state][p[1]];
+  if (state < 0) {
+    return state == NK_UTF_8_TRANS_ACCEPT ? 2 : 0;
+  }
+  if (n == 2) {
+    return 2 - nk_scheme_utf_8_width[b0];
+  }
+  state = nk_scheme_utf_8_trans[state][p[2]];
+  if (state < 0) {
+    return state == NK_UTF_8_TRANS_ACCEPT ? 3 : 0;
+  }
+  if (n == 3) {
+    return -1;
+  }
+  return nk_scheme_utf_8_trans[state][p[3]] == NK_UTF_8_TRANS_ACCEPT ? 4 : 0;
 }
 
 /**
