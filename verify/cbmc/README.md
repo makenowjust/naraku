@@ -98,6 +98,11 @@ contract for any length, and `word_paths` shows that `ascii_prefix` returns
 the same as the replacement up to 24 bytes (more than the bound of these
 proofs). A change of the contract needs `next_contract` and these three.
 
+The harnesses that take the contract do not find a mistake of the function
+they replace: that is the role of `next_contract`, for a result out of the
+contract, and of `next`, for a result within it (e.g. a wrong length of a
+valid character, or wrong missing bytes).
+
 ## When a function changes
 
 1. Find the harnesses of the function in the table (a function of the header
