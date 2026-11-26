@@ -327,8 +327,15 @@ NARAKU_INLINE nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, s
       }
     }
   } else if (s == NK_SCHEME_EUC_JP || s == NK_SCHEME_EUC_KR || s == NK_SCHEME_EUC_TW) {
-    if (n >= 2 && p[0] >= 0xA1 && p[0] <= 0xFE && p[1] >= 0xA1 && p[1] <= 0xFE) {
-      nk_char_t r = {((uint32_t)p[0] << 8) | p[1], 2, 0, 0};
+    // A first byte A1..FE begins a double-byte character; with a second byte
+    // out of A1..FE, it is an invalid unit of one byte (a broken string, kept
+    // inline as the valid characters).
+    if (n >= 2 && p[0] >= 0xA1 && p[0] <= 0xFE) {
+      if (p[1] >= 0xA1 && p[1] <= 0xFE) {
+        nk_char_t r = {((uint32_t)p[0] << 8) | p[1], 2, 0, 0};
+        return r;
+      }
+      nk_char_t r = {0, 1, NK_CHAR_INVALID, 0};
       return r;
     }
   } else if (s == NK_SCHEME_BIG5 || s == NK_SCHEME_BIG5_HKSCS || s == NK_SCHEME_BIG5_UAO) {
