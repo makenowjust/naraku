@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'bundler/setup'
+require 'etc'
 require 'fileutils'
 require 'rake/file_utils'
 require 'rbconfig'
@@ -358,6 +359,12 @@ namespace :naraku do
 
   desc 'Run the tests in C built with Fil-C (FILC_CC: <fil-c>/build/bin/clang of a release, Linux only)'
   task(:test_c_filc) { run_c_tests('filc', ENV.fetch('FILC_CC') { abort 'Set FILC_CC to the clang of Fil-C.' }) }
+
+  desc 'Prove the properties of the scheme API with CBMC (verify/cbmc; SCHEMES=, HARNESSES=, JOBS=)'
+  task :cbmc do
+    args = %w[SCHEMES HARNESSES].filter_map { |name| "#{name}=#{ENV.fetch(name)}" if ENV.key?(name) }
+    sh 'make', '-C', 'verify/cbmc', "-j#{ENV.fetch('JOBS', Etc.nprocessors)}", *args
+  end
 
   desc 'Format C source files'
   task :format do
