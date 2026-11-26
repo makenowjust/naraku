@@ -35,7 +35,7 @@ class EucJpTest < Minitest::Test
     # A broken SS3 sequence: the trail byte is covered by the 8F
     # (euc-jp-char-head-in-broken-sequence).
     s = "\x8F\xA1A".b
-    assert_equal [0, 0, 2], (0...s.bytesize).map { EUC_JP.char_head(s, it) }
+    assert_equal([0, 0, 2], (0...s.bytesize).map { EUC_JP.char_head(s, it) })
     # A byte that cannot be a trail byte is not covered.
     s = "\xA4A".b
     assert_equal([0, 1], (0...s.bytesize).map { EUC_JP.char_head(s, it) })
