@@ -572,6 +572,12 @@ void Init_naraku_encoding(void) {
   define_encoding("GB18030", "GB18030", &nk_encoding_gb18030);
 
   // ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
+  define_encoding("BIG5", "Big5", &nk_encoding_big5);
+  define_encoding("CP950", "CP950", &nk_encoding_cp950);
+  define_encoding("BIG5_HKSCS", "Big5-HKSCS", &nk_encoding_big5_hkscs);
+  define_encoding("CP951", "CP951", &nk_encoding_cp951);
+  define_encoding("BIG5_UAO", "Big5-UAO", &nk_encoding_big5_uao);
+  define_encoding("EUC_TW", "EUC-TW", &nk_encoding_euc_tw);
 
   // ---- Special (MacJapanese, Emacs-Mule)
   define_encoding("MAC_JAPANESE", "MacJapanese", &nk_encoding_mac_japanese);

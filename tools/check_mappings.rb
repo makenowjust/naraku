@@ -44,6 +44,11 @@ ENCODINGS = {
   'gb18030_2005' => 'GB18030',
 
   # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
+  'big5' => 'Big5',
+  'cp950' => 'CP950',
+  'big5_hkscs' => 'Big5-HKSCS',
+  'cp951' => 'CP951',
+  'big5_uao' => 'Big5-UAO',
 
   # ---- Special (MacJapanese, Emacs-Mule)
 
@@ -162,6 +167,11 @@ RUBY_SIDE_FIXES = {
   },
 
   # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
+  # HKSCS-2016 (Ruby's converter: HKSCS-2008) and Big5-UAO 2.50 (Ruby's converter: 2.41).
+  'Big5-HKSCS' => { 0x8FA8 => [[0x270F0], [0x2F9B2], 'big5-hkscs-converter-to-current-hkscs'],
+                    0x91B5 => [[0x2A3ED], [0x3D1D], 'big5-hkscs-converter-to-current-hkscs'],
+                    0x9D73 => [[0x9FD0], [0x4CA4], 'big5-hkscs-converter-to-current-hkscs'] },
+  'Big5-UAO' => (0..9).to_h { [0x9841 + it, [[0x2776 + it], [0x278A + it], 'big5-uao-converter-to-2-50']] },
 
   # ---- Special (MacJapanese, Emacs-Mule)
 

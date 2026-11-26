@@ -29,6 +29,10 @@ COMPAT_CHARSETS = {
   'gb18030' => %w[nk_charset_gb18030_compat NK_SCHEME_GB18030],
 
   # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): tools/compat/traditional_chinese.rb
+  'big5' => %w[nk_charset_big5_compat NK_SCHEME_BIG5],
+  'big5_hkscs' => %w[nk_charset_big5_hkscs_compat NK_SCHEME_BIG5_HKSCS],
+  'big5_uao' => %w[nk_charset_big5_uao_compat NK_SCHEME_BIG5_UAO],
+  'euc_tw' => %w[nk_charset_euc_tw_compat NK_SCHEME_EUC_TW],
 
   # ---- Special (MacJapanese, Emacs-Mule): tools/compat/special.rb
 
@@ -87,6 +91,12 @@ CONSISTENT_CHARSETS = {
   'gb18030_2022' => %w[nk_charset_gb18030_consistent NK_SCHEME_GB18030],
 
   # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): tools/compat/traditional_chinese.rb
+  'big5' => %w[nk_charset_big5_consistent NK_SCHEME_BIG5],
+  'cp950' => %w[nk_charset_cp950_consistent NK_SCHEME_BIG5],
+  'big5_hkscs' => %w[nk_charset_big5_hkscs_consistent NK_SCHEME_BIG5_HKSCS],
+  'cp951' => %w[nk_charset_cp951_consistent NK_SCHEME_BIG5_HKSCS],
+  'big5_uao' => %w[nk_charset_big5_uao_consistent NK_SCHEME_BIG5_UAO],
+  'euc_tw' => %w[nk_charset_euc_tw_consistent NK_SCHEME_EUC_TW],
 
   # ---- Special (MacJapanese, Emacs-Mule): tools/compat/special.rb
 

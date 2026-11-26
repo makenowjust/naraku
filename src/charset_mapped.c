@@ -6,7 +6,8 @@
 //
 // Mapped charsets: the consistent charsets of non-Unicode encodings
 // (consistent-charset-runtime-form-and-cache). The properties of a code are
-// those of its Unicode character; a code without a mapping is Co in the
+// those of its Unicode character; a code without a mapping has the properties
+// given to it directly (a character not in Unicode yet), or is Co in the
 // user-defined area, and Cn otherwise (unmappable-codes-by-reason).
 //
 // ============================================================================
@@ -222,6 +223,39 @@ static bool unmapped_has(bool private_use, nk_cprop_t cprop) {
   }
 }
 
+// The set of properties given directly to `code` (a code without a mapping), or NULL.
+static const nk_charset_direct_props_t* direct_props_of(const nk_charset_t* cs, uint32_t code) {
+  size_t lo = 0;
+  size_t hi = cs->direct_props_code_count;
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (cs->direct_props_codes[mid].code < code) {
+      lo = mid + 1;
+    } else if (cs->direct_props_codes[mid].code > code) {
+      hi = mid;
+    } else {
+      return &cs->direct_props_sets[cs->direct_props_codes[mid].set];
+    }
+  }
+  return NULL;
+}
+
+static bool direct_props_has(const nk_charset_direct_props_t* set, nk_cprop_t cprop) {
+  size_t lo = 0;
+  size_t hi = set->cprop_count;
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (set->cprops[mid] < cprop) {
+      lo = mid + 1;
+    } else if (set->cprops[mid] > cprop) {
+      hi = mid;
+    } else {
+      return true;
+    }
+  }
+  return false;
+}
+
 nk_prop_kind_t nk_charset_mapped_prop_kind(nk_cprop_t cprop) {
   return cprop <= NK_MAX_CPROP ? NK_PROP_DERIVED : NK_PROP_UNSUPPORTED;
 }
@@ -236,6 +270,10 @@ bool nk_charset_mapped_has(const nk_charset_t* cs, uint32_t code, nk_cprop_t cpr
   }
   if (!in_ranges(cs->valid, cs->valid_count, code)) {
     return false;
+  }
+  const nk_charset_direct_props_t* direct = direct_props_of(cs, code);
+  if (direct != NULL) {
+    return direct_props_has(direct, cprop);
   }
   return unmapped_has(in_ranges(cs->private_use, cs->private_use_count, code), cprop);
 }
@@ -384,6 +422,7 @@ nk_charset_mapped_prop_ranges(const nk_charset_t* cs, nk_cprop_t cprop, uint32_t
   // Walk the valid codes in order, with the user-defined area (the area of the
   // linear ranges is walked by ranges below).
   size_t p = 0;
+  size_t d = 0;  // the next code with properties given directly
   for (size_t v = 0; v < cs->valid_count; v++) {
     for (uint32_t code = cs->valid[2 * v];; code++) {
       if (cs->linear_form != NK_CHARSET_LINEAR_NONE && nk_charset_linear_index(cs->linear_form, code) != UNMAPPED) {
@@ -397,7 +436,14 @@ nk_charset_mapped_prop_ranges(const nk_charset_t* cs, nk_cprop_t cprop, uint32_t
       if (u != UNMAPPED) {
         member = unicode_has(u, cprop);
       } else {
-        member = p < cs->private_use_count && cs->private_use[2 * p] <= code ? co : cn;
+        while (d < cs->direct_props_code_count && cs->direct_props_codes[d].code < code) {
+          d++;
+        }
+        if (d < cs->direct_props_code_count && cs->direct_props_codes[d].code == code) {
+          member = direct_props_has(&cs->direct_props_sets[cs->direct_props_codes[d].set], cprop);
+        } else {
+          member = p < cs->private_use_count && cs->private_use[2 * p] <= code ? co : cn;
+        }
       }
 
       if (member) {

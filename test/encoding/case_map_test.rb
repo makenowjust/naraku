@@ -384,6 +384,10 @@ class CaseMapTest < Minitest::Test
     'gb18030' => Naraku::Encoding::GB18030,
 
     # ---- Traditional Chinese
+    'big5' => Naraku::Encoding::BIG5,
+    'big5_hkscs' => Naraku::Encoding::BIG5_HKSCS,
+    'big5_uao' => Naraku::Encoding::BIG5_UAO,
+    'euc_tw' => Naraku::Encoding::EUC_TW,
 
     # ---- Special
 

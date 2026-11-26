@@ -85,6 +85,13 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 | `single_byte/ibm-720_P100-1997.ucm` | https://raw.githubusercontent.com/unicode-org/icu/main/icu4c/source/data/mappings/ibm-720_P100-1997.ucm | 2026-11-26T04:58Z | `a9baf26bb6e3d8e02f5a3b32aca9682a4bc7126cbce853c3818ba01a7bb40d3d` |
 <!-- Simplified Chinese -->
 | `gb18030-mapping-change-recommendations.txt` | The attachment of https://www.unicode.org/L2/L2023/23003r-gb18030-recommendations.pdf (L2/23-003R, "Industry Recommendations for GB 18030 Testing & Certification", UTC, 2023-01-17; the PDF has SHA-256 `6dac3b5490be9a053c76c6cf9093eaef8da3bc37be7e48cfe64628b9d5191d8c`), extracted with `pdfdetach` | 2026-11-26T04:56Z | `771ea1b77a40a255b5eebde2890ea6c3873090b980659f596f463bdb2c318156` |
+<!-- Traditional Chinese -->
+| `hkscs/HKSCS2016.json` | https://www.digitalpolicy.gov.hk/open_data/ccli/HKSCS2016.json (the HKSCS-2016 open data of the Hong Kong government: https://data.gov.hk/en-data/dataset/hk-ogcio-ogcio_hp-hong-kong-supplementary-character-set-related-information) | 2026-11-26T05:00Z | `a28a3b74e469726c7df2174346e9a3992760f5842c02ac07b834529bc5b931e5` |
+| `cns11643/CNS2UNICODE_Unicode_BMP.txt` | `Unicode/CNS2UNICODE_Unicode BMP.txt` of https://data.cns11643.gov.tw/opendata/MapingTables.zip (the CNS 11643 full character set open data, data.gov.tw dataset 5961; version 20261028) | 2026-11-26T05:02Z | `9f0d89dc002f0848e4ab88704b4940c5b74d9321eb4ccf1a1283d440cf73b782` |
+| `cns11643/CNS2UNICODE_Unicode_2.txt` | `Unicode/CNS2UNICODE_Unicode 2.txt` of the same zip | 2026-11-26T05:02Z | `6b8964063c651d2caea30d03e1bee1e4b3df87f3ebee435ac16a4aa856020eaf` |
+| `cns11643/CNS2UNICODE_Unicode_3.txt` | `Unicode/CNS2UNICODE_Unicode 3.txt` of the same zip | 2026-11-26T05:02Z | `3afc7842d2a21d6bd2de586f1b63966a92feb6541d44cfaa011f0bec8638512a` |
+| `cns11643/CNS2UNICODE_Unicode_15.txt` | `Unicode/CNS2UNICODE_Unicode 15.txt` of the same zip | 2026-11-26T05:02Z | `70895f73b6605731a256b616bbb1c0c1bd51d74c105c2f108fcae0896411dbc3` |
+| `cns11643/CNS_radical.txt` | `CNS_radical.txt` of https://data.cns11643.gov.tw/opendata/Properties.zip (the attribute data of the same open data; version 20261028; zip SHA-256 `d20fb0ee58a2602b2d9dc1f7a50ef573d33e8fbf52607bc9a30a4fdc3401fb76`) | 2026-11-26T05:50Z | `073e5b3df8dad11e12efaa90dd7cf1fdd8a96c86f6879c136083e2baf084b810` |
 
 The files of the WHATWG Encoding Standard are under its license (CC BY 4.0). The files of
 unicode.org are © Unicode, Inc. See the terms of use noted in each
@@ -94,6 +101,21 @@ tables of TOG/JVC CDE/Motif Technical WG (the appendix of "日本語 EUC・シ�
 と UCS とのコード変換仕様", archived at
 https://web.archive.org/web/19990202134611/http://www.opengroup.or.jp:80/jvc/cde/appendix.html;
 the original site no longer serves them).
+
+<!-- Traditional Chinese -->
+`hkscs/HKSCS2016.json` is data of DATA.GOV.HK, from the Hong Kong Supplementary
+Character Set related information of the Digital Policy Office of the Government
+of the Hong Kong SAR, used under the Terms and Conditions of DATA.GOV.HK
+(https://data.gov.hk/en/terms-and-conditions: commercial and non-commercial use
+and redistribution, with attribution). It is used instead of the Big5 tables of
+www.ccli.gov.hk (`hkscs-2008-big5-iso.txt`), whose notice allows only
+non-commercial reproduction. The files of `cns11643/` are the mapping tables to
+Unicode of the CNS 11643 full character set (全字庫) of the Ministry of Digital
+Affairs, Taiwan, renamed without spaces (the zip's SHA-256 is
+`605cadc2074cb5399bf03a268ab1f66a52384f08acb27021178c13d041cb87d2`;
+Last-Modified 2026-10-27T14:33:22Z). 此開放資料依政府資料開放授權條款 (Open
+Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。
+政府資料開放授權條款：https://data.gov.tw/license (version 1).
 
 The names of the original tables do not match the names of Ruby's encodings
 (e.g. WHATWG's `shift_jis` is Windows-31J). The tables for each Ruby encoding:
@@ -129,6 +151,13 @@ The names of the original tables do not match the names of Ruby's encodings
 | GBK (CP936) | `gbk` | `CP936.TXT` (0x80 is U+20AC; its lines of the lead bytes are not entries). Ruby's GBK converter is the same table, so GBK is separate from GB18030 (whose two-byte part maps 2,149 more codes) |
 | GB18030 | `gb18030` (the consistent charset is `gb18030_2022`) | GB 18030-2022 with L2/23-003 (gb18030-2022): ASCII for 0x00..0x7F, `index-gb18030.txt` for the two-byte codes, with the alignment gb18030-0xa3a0-private-use; `index-gb18030-ranges.txt` for the four-byte codes of the BMP (each entry up to the next one; the pointer 7457 = 0x8135F437 is U+E7C7, as the WHATWG decoder), and the pointers 189000..1237575 for U+10000..U+10FFFF |
 | (GB18030-2005, a charset component only) | `gb18030_2005` | The ones of GB18030, with the 18 two-byte codes of `gb18030-mapping-change-recommendations.txt` mapped to the private use area again ("Transcoding From Unicode Standard to GB 18030") |
+<!-- Traditional Chinese -->
+| Big5 | `big5` | ASCII for 0x00..0x7F, the double-byte entries of `CP950.TXT` (Ruby's converter is glibc's BIG5, which follows Microsoft's CP950), and the user-defined area 0xC6A1..0xC8FE mapped to U+F6B1..U+F848 as Microsoft's (big5-user-defined-area-c6a1-to-private-use; the user-defined area 0xFA40..0xFEFE stays unmapped) |
+| CP950 | (consistent only; the compat charset is `big5`) | ASCII for 0x00..0x7F, the double-byte entries of `CP950.TXT`, and the user-defined areas 0xFA40..0xFEFE, 0xC6A1..0xC8FE mapped to U+E000.. and U+F6B1.. as Microsoft's (cp950-user-defined-area-to-private-use) |
+| Big5-HKSCS | `big5_hkscs` | ASCII for 0x00..0x7F, `BIG5.TXT` without its U+FFFD lines and its range 0xC6A1..0xC8FE (uncertain in its note 1), then the characters with a Big5 code (`H-Source` `H-XXXX`) of `hkscs/HKSCS2016.json` (the current edition; Ruby's converter has HKSCS-2008), and the four codes 0x8862, 0x8864, 0x88A3, 0x88A5 mapped to sequences as the WHATWG Encoding Standard's big5 decoder |
+| CP951 | (consistent only; the compat charset is `big5_hkscs`) | the ones of CP950 (from 0x8740 for the user-defined areas), where the characters of HKSCS-2001 (`hkscs-ver` up to 2001 in `hkscs/HKSCS2016.json`) whose code points are in Unicode 3.0 (ISO/IEC 10646-1:2000, by `DerivedAge.txt` of the UCD) replace the private use area (cp951-hkscs-2001-in-unicode-3-0, as Ruby's converter, ICU's `windows-950_hkscs-2001.ucm`), and the alignment cp951-hkscs-2001-mappings |
+| Big5-UAO | `big5_uao` | ASCII for 0x00..0x7F, and the double-byte entries of `uao250-b2u.txt` (Big5-UAO 2.50, the current edition; Ruby's converter has 2.41) |
+| EUC-TW | `euc_tw` | ASCII for 0x00..0x7F, and the planes 1..16 of `cns11643/` (plane 1 as the double bytes and as 8E A1; plane p as 8E A0+p). Ruby has no converter. The planes 17, 18, 19 and 24 of the open data are out of EUC-TW. The characters mapped to the supplementary private use area (U+F0000..) are not in Unicode yet: they have no mapping, and their properties directly (euc-tw-characters-not-in-unicode): those with a radical in `cns11643/CNS_radical.txt` are ideographs (Lo, Han, Ideographic; as U+4E00 without its block, age and Unified_Ideograph), and the radicals and components of the rows 0x2B..0x30 of plane 1 are So, Han (as the Kangxi radical U+2F00 without its block, age and Radical). The two others (1-234F, 1-2575) stay in the private use area |
 
 - `JIS0201.TXT`: only the katakana part (0xA1..0xDF) is used. Its Roman part
   maps 0x5C to YEN SIGN and 0x7E to OVERLINE, but in Naraku 0x00..0x7F are
@@ -158,6 +187,8 @@ each with its source in Ruby's conversion tables:
 | gb2312-0xa1aa-em-dash, gb12345-0xa1aa-em-dash | GB2312, GB12345 0xA1AA | U+2015 HORIZONTAL BAR | U+2014 EM DASH |
 | gb12345-0xa1ac-double-vertical-line | GB12345 0xA1AC | U+2225 PARALLEL TO | U+2016 DOUBLE VERTICAL LINE |
 | gb18030-0xa3a0-private-use (and gb18030-2005-, gb18030-2022-) | GB18030 0xA3A0 | U+3000 IDEOGRAPHIC SPACE (a compatibility exception of WHATWG) | U+E5E5 (as GB 18030 itself) |
+<!-- Traditional Chinese -->
+| cp951-hkscs-2001-mappings | CP951 0x91B5, 0x9D73, 0x9EE5, 0xC87E | U+E53B, U+EC77, U+ED64 (private use: their HKSCS-2016 characters are not in Unicode 3.0), U+4491 | U+3D1D, U+4CA4, U+47B6, U+F7EA (HKSCS-2001 in ISO/IEC 10646-1:2000) |
 
 Where Ruby's converter is wrong and the integration fixes it, Naraku follows the
 correct data from the start (match-ruby-converters-by-explicit-diffs), and
@@ -182,6 +213,9 @@ correct data from the start (match-ruby-converters-by-explicit-diffs), and
 | GB18030 0xA6D9..0xA6DF, 0xA6EC, 0xA6ED, 0xA6F3 | U+FE10..U+FE19 (GB 18030-2022) | U+E78D..U+E796 | gb18030-2022 |
 | GB18030 0xFE59, 0xFE61, 0xFE66, 0xFE67, 0xFE6D, 0xFE7E, 0xFE90, 0xFEA0 | U+9FB4..U+9FBB (GB 18030-2022) | U+E81E, U+E826, U+E82B, U+E82C, U+E832, U+E843, U+E854, U+E864 | gb18030-2022 |
 | GB18030 0xA8BC, 0x8135F437 | U+1E3F, U+E7C7 (GB 18030-2005) | U+E7C7, U+1E3F (GB 18030-2000) | gb18030-2022 |
+<!-- Traditional Chinese -->
+| Big5-HKSCS 0x8FA8, 0x91B5, 0x9D73 | U+270F0, U+2A3ED, U+9FD0 (HKSCS-2016) | U+2F9B2, U+3D1D, U+4CA4 (HKSCS-2008) | big5-hkscs-converter-to-current-hkscs |
+| Big5-UAO 0x9841..0x984A | U+2776..U+277F (UAO 2.50) | U+278A..U+2793 (UAO 2.41) | big5-uao-converter-to-2-50 |
 
 Ruby's table is based on the draft WG2 N3585 (2009), not on the final WG2 N3835
 (2010-04-24). The SoftBank codes in parentheses are the same emoji through
