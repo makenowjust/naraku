@@ -20,7 +20,8 @@ version = ARGV[0] or abort 'usage: check_mappings.rb VERSION'
 abort "the mappings are checked against Ruby #{version} (this is #{RUBY_VERSION})" unless version == RUBY_VERSION
 
 ENCODINGS = { 'ascii' => 'US-ASCII', 'iso_8859_1' => 'ISO-8859-1', 'shift_jis' => 'Shift_JIS', 'euc_jp' => 'EUC-JP',
-              'windows_31j' => 'Windows-31J', 'cp51932' => 'CP51932', 'eucjp_ms' => 'eucJP-ms', 'euc_jis_2004' => 'EUC-JIS-2004' }.freeze
+              'windows_31j' => 'Windows-31J', 'cp51932' => 'CP51932', 'eucjp_ms' => 'eucJP-ms', 'euc_jis_2004' => 'EUC-JIS-2004',
+              'sjis_docomo' => 'SJIS-DoCoMo', 'sjis_kddi' => 'SJIS-KDDI', 'sjis_softbank' => 'SJIS-SoftBank' }.freeze
 
 def bytes_of(code)
   if code < 0x100 then [code].pack('C')
@@ -38,20 +39,30 @@ end
 failures = []
 ENCODINGS.each do |name, encoding|
   charset = CompatRules.charset(name)
+  skipped = Hash.new(0)
   differences = charset.codes.filter_map do |code|
-    # A code mapped to a sequence (JIS X 0213) is missing in Ruby's converter
-    # (unmappable-codes-by-reason: missing-in-ruby-converter).
-    next if charset.sequences.key?(code)
-
-    expected = charset.unicode[code] && [charset.unicode[code]]
+    expected = charset.unicode[code] ? [charset.unicode[code]] : charset.sequences[code]
     actual = convert(bytes_of(code), encoding)
     next if expected == actual
 
+    # A code mapped to a sequence of JIS X 0213 is missing in Ruby's converter
+    # (unmappable-codes-by-reason: missing-in-ruby-converter), and so are the
+    # codes of `unconverted` (by their reasons).
+    if actual.nil?
+      reason = charset.unconverted[code] || (charset.sequences.key?(code) && 'missing-in-ruby-converter')
+      if reason
+        skipped[reason] += 1
+        next
+      end
+    end
+
     format('  %<code>X: Naraku %<naraku>s / Ruby %<ruby>s',
-           code:, naraku: expected ? format('U+%04X', expected[0]) : 'none',
+           code:, naraku: expected ? expected.map { format('U+%04X', it) }.join(' ') : 'none',
            ruby: actual ? actual.map { format('U+%04X', it) }.join(' ') : 'none')
   end
-  puts "#{encoding}: #{charset.codes.size} codes, #{differences.size} differences"
+  unconverted = skipped.map { |reason, count| "#{count} #{reason}" }
+  puts "#{encoding}: #{charset.codes.size} codes, #{differences.size} differences" \
+       "#{" (not converted by Ruby: #{unconverted.join(', ')})" unless unconverted.empty?}"
   failures << [encoding, differences] unless differences.empty?
 end
 

@@ -28,6 +28,9 @@ CONSISTENT_CHARSETS = {
   'shift_jis' => %w[nk_charset_shift_jis_consistent NK_SCHEME_SHIFT_JIS],
   'euc_jp' => %w[nk_charset_euc_jp_consistent NK_SCHEME_EUC_JP],
   'windows_31j' => %w[nk_charset_windows_31j_consistent NK_SCHEME_SHIFT_JIS],
+  'sjis_docomo' => %w[nk_charset_sjis_docomo_consistent NK_SCHEME_SHIFT_JIS],
+  'sjis_kddi' => %w[nk_charset_sjis_kddi_consistent NK_SCHEME_SHIFT_JIS],
+  'sjis_softbank' => %w[nk_charset_sjis_softbank_consistent NK_SCHEME_SHIFT_JIS],
   'cp51932' => %w[nk_charset_cp51932_consistent NK_SCHEME_EUC_JP],
   'eucjp_ms' => %w[nk_charset_eucjp_ms_consistent NK_SCHEME_EUC_JP],
   'euc_jis_2004' => %w[nk_charset_euc_jis_2004_consistent NK_SCHEME_EUC_JP],
@@ -67,8 +70,8 @@ GENERATED_HEADER_RULES = {
     [
       "src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
       {
-        deps: ['tools/gen_compat_charset.rb', 'tools/compat_charset.rb', 'tools/compat_rules.rb',
-               *FileList['tools/compat/mappings/*.TXT'], *UNICODE_RUBY_SOURCES],
+        deps: ['tools/gen_compat_charset.rb', 'tools/compat_charset.rb', 'tools/compat_rules.rb', 'tools/carrier_emoji.rb',
+               *FileList['tools/compat/mappings/**/*.{TXT,txt}'], *UNICODE_RUBY_SOURCES],
         command: "ruby tools/gen_compat_charset.rb #{UNICODE_VERSION} #{name} #{symbol} #{scheme} " \
                  "> src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
       },
@@ -78,8 +81,8 @@ GENERATED_HEADER_RULES = {
     [
       "src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
       {
-        deps: ['tools/gen_consistent_charset.rb', 'tools/compat_charset.rb', 'tools/compat_rules.rb',
-               *FileList['tools/compat/mappings/*.TXT'], *UNICODE_RUBY_SOURCES],
+        deps: ['tools/gen_consistent_charset.rb', 'tools/compat_charset.rb', 'tools/compat_rules.rb', 'tools/carrier_emoji.rb',
+               *FileList['tools/compat/mappings/**/*.{TXT,txt}'], *UNICODE_RUBY_SOURCES],
         command: "ruby tools/gen_consistent_charset.rb #{UNICODE_VERSION} #{name} #{symbol} #{scheme} " \
                  "> src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
       },

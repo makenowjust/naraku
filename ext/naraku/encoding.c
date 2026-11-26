@@ -480,6 +480,10 @@ void Init_naraku_encoding(void) {
   define_encoding("SHIFT_JIS", "Shift_JIS", &nk_encoding_shift_jis);
   define_encoding("EUC_JP", "EUC-JP", &nk_encoding_euc_jp);
   define_encoding("WINDOWS_31J", "Windows-31J", &nk_encoding_windows_31j);
+  define_encoding("MAC_JAPANESE", "MacJapanese", &nk_encoding_mac_japanese);
+  define_encoding("SJIS_DOCOMO", "SJIS-DoCoMo", &nk_encoding_sjis_docomo);
+  define_encoding("SJIS_KDDI", "SJIS-KDDI", &nk_encoding_sjis_kddi);
+  define_encoding("SJIS_SOFTBANK", "SJIS-SoftBank", &nk_encoding_sjis_softbank);
   define_encoding("CP51932", "CP51932", &nk_encoding_cp51932);
   define_encoding("EUCJP_MS", "eucJP-ms", &nk_encoding_eucjp_ms);
   define_encoding("EUC_JIS_2004", "EUC-JIS-2004", &nk_encoding_euc_jis_2004);

@@ -18,6 +18,7 @@ FILES = %w[
   DerivedAge.txt
   DerivedCoreProperties.txt
   DerivedNormalizationProps.txt
+  EmojiSources.txt
   CaseFolding.txt
   PropList.txt
   PropertyAliases.txt

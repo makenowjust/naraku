@@ -22,9 +22,12 @@
 require_relative 'unicode/cprop_catalog'
 require_relative 'unicode/case_map'
 require_relative 'compat_charset'
+require_relative 'carrier_emoji'
 
 module CompatRules
   MAPPINGS_DIR = File.expand_path('compat/mappings', __dir__)
+  # The version of the UCD for EmojiSources.txt (as the Rakefile).
+  UNICODE_VERSION = '17.0.0'
 
   # A quirk: `id`, the charsets it applies to, the rule, its meaning, and its source in Onigmo.
   Quirk = Struct.new(:id, :charsets, :rule, :meaning, :source, keyword_init: true)
@@ -167,6 +170,28 @@ module CompatRules
               'JIS X 0208 in Ruby) and in the Shift_JIS-2004 table of x0213.org.',
       source: 'Ruby enc/trans/JIS/JISX0213-1%UCS@BMP.src: "0x216F = 0xFFE5".'
     ),
+    # The emoji of the Japanese mobile carriers, where Ruby's converters
+    # (through UTF8-DoCoMo and so on, enc/trans/emoji-exchange-tbl.rb) and
+    # EmojiSources.txt disagree.
+    *%w[sjis_docomo:F9A7 sjis_kddi:F65A sjis_softbank:F961].map do |spec|
+      charset, code = spec.split(':')
+      Alignment.new(
+        id: 'carrier-emoji-heavy-exclamation-mark-ornament', charset:, code: code.hex, from: 0x2757, to: 0x2762,
+        reason: 'The exclamation mark of the carriers is HEAVY EXCLAMATION MARK SYMBOL in EmojiSources.txt, but HEAVY ' \
+                'EXCLAMATION MARK ORNAMENT in Ruby.',
+        source: 'Ruby enc/trans/emoji-exchange-tbl.rb: "[HEAVY EXCLAMATION MARK ORNAMENT] U+E702 -> U+2762" (and the ' \
+                'ones of KDDI and SoftBank).'
+      )
+    end,
+    *%w[sjis_kddi:F3D1 sjis_softbank:FBB0].map do |spec|
+      charset, code = spec.split(':')
+      Alignment.new(
+        id: 'carrier-emoji-flag-gb-as-uk', charset:, code: code.hex, from: [0x1F1EC, 0x1F1E7], to: [0x1F1FA, 0x1F1F0],
+        reason: 'The flag of the United Kingdom is the regional indicators GB in EmojiSources.txt, but UK in Ruby.',
+        source: 'Ruby enc/trans/emoji-exchange-tbl.rb: "[REGIONAL INDICATOR SYMBOL LETTERS GB] U+EB10 -> U+1F1FA ' \
+                'U+1F1F0" (and the one of SoftBank).'
+      )
+    end,
   ].freeze
 
   # The properties of the compat charsets: [constant name, name of `\p{...}`, named].
@@ -210,8 +235,10 @@ module CompatRules
   # :ascii, :kana, or [row, cell] of JIS X 0208).
   # `sequences` (code => Unicode code points) are the codes mapped to a
   # sequence of characters (JIS X 0213): not in `unicode`, and without case.
-  Charset = Struct.new(:name, :encoding, :codes, :unicode, :place, :sequences, keyword_init: true) do
-    def initialize(**) = super(sequences: {}, **)
+  # `unconverted` (code => reason) are the codes that Ruby's converter does not
+  # convert, by the reason of unmappable-codes-by-reason (for check_mappings).
+  Charset = Struct.new(:name, :encoding, :codes, :unicode, :place, :sequences, :unconverted, keyword_init: true) do
+    def initialize(**) = super(sequences: {}, unconverted: {}, **)
   end
 
   CASE_MAP_OPS = {
@@ -298,6 +325,8 @@ module CompatRules
       SHIFT_JIS_DOUBLE_CODES.each { place[it] ||= sjis_row_cell(it) }
       codes = (unicode.keys + SHIFT_JIS_DOUBLE_CODES).uniq.sort
       Charset.new(name:, encoding: 'Windows-31J', codes:, unicode:, place:)
+    when 'sjis_docomo', 'sjis_kddi', 'sjis_softbank'
+      CarrierEmoji.charset(name, charset('windows_31j'))
     when 'eucjp_ms'
       # eucJP-ms of TOG/JVC CDE/Motif Technical WG ("Microsoft Windows 3.51
       # style"): the tables eucJP-0201A, -0208M, -0212M, -13th, -udc and -ibmext.
@@ -401,12 +430,15 @@ module CompatRules
   def alignments_for(name) = CONVERTER_ALIGNMENTS.select { it.charset == name }
 
   # Applies the alignments to Ruby's converters (`CONVERTER_ALIGNMENTS`).
-  def align(name, unicode)
+  # An alignment whose `from` and `to` are arrays is of a code mapped to a
+  # sequence (in `sequences`).
+  def align(name, unicode, sequences = {})
     alignments_for(name).each do |a|
-      raise "#{a.id}: the original table maps #{format('%X', a.code)} to #{format('U+%04X', unicode[a.code])}" \
-        unless unicode[a.code] == a.from
+      table = a.from.is_a?(Array) ? sequences : unicode
+      raise "#{a.id}: the original table maps #{format('%X', a.code)} to #{table[a.code].inspect}" \
+        unless table[a.code] == a.from
 
-      unicode[a.code] = a.to
+      table[a.code] = a.to
     end
   end
 

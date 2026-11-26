@@ -46,10 +46,41 @@ const nk_encoding_t nk_encoding_euc_jp = {
   .charset_v = &nk_charset_euc_jp_consistent,
 };
 
+// MacJapanese (a replica of Shift_JIS in Ruby): the compat charset of
+// Shift_JIS (as Onigmo's). Its consistent charset is not made yet
+// (sources-for-encodings-without-converters: from Apple's JAPANESE.TXT, with
+// the case pairs of its sequences); it is not the one of Shift_JIS.
+const nk_encoding_t nk_encoding_mac_japanese = {
+  .scheme = NK_SCHEME_SHIFT_JIS,
+  .charset = &nk_charset_shift_jis_compat,
+  .charset_v = NULL,
+};
+
 const nk_encoding_t nk_encoding_windows_31j = {
   .scheme = NK_SCHEME_SHIFT_JIS,
   .charset = &nk_charset_windows_31j_compat,
   .charset_v = &nk_charset_windows_31j_consistent,
+};
+
+// The replicas of Windows-31J in Ruby (the Shift_JIS of the Japanese mobile
+// carriers): the compat charset of Windows-31J (as Onigmo's), and their own
+// consistent charsets with their emoji.
+const nk_encoding_t nk_encoding_sjis_docomo = {
+  .scheme = NK_SCHEME_SHIFT_JIS,
+  .charset = &nk_charset_windows_31j_compat,
+  .charset_v = &nk_charset_sjis_docomo_consistent,
+};
+
+const nk_encoding_t nk_encoding_sjis_kddi = {
+  .scheme = NK_SCHEME_SHIFT_JIS,
+  .charset = &nk_charset_windows_31j_compat,
+  .charset_v = &nk_charset_sjis_kddi_consistent,
+};
+
+const nk_encoding_t nk_encoding_sjis_softbank = {
+  .scheme = NK_SCHEME_SHIFT_JIS,
+  .charset = &nk_charset_windows_31j_compat,
+  .charset_v = &nk_charset_sjis_softbank_consistent,
 };
 
 // The replicas of EUC-JP in Ruby: the compat charset of EUC-JP (as Onigmo), and
