@@ -467,14 +467,6 @@ module CompatRules
       non_ascii = cs.codes.select { it >= 0x80 }
       members.each_key { members[it] -= non_ascii }
       %w[WORD GRAPH PRINT].each { members[it] |= non_ascii }
-      # The case mapping of the build keeps the characters whose Unicode
-      # character is ASCII (`ascii_only_case_map`), but the letters of the
-      # Roman part of JIS X 0201 (0x8A) map to ASCII letters and are not ASCII
-      # codes. Onigmo knows no character of the multibyte codes, so the compat
-      # charset forgets their mappings (this lambda runs before the folds and
-      # the case mappings are built from `cs.unicode`; the charset is made
-      # anew for each build).
-      cs.unicode.reject! { |code, _| code >= 0x80 }
     },
     folds: ->(_cs, folds) { folds.select { |fold| fold.code < 0x80 && fold.to.all? { it < 0x80 } } },
     ascii_only_case_map: true
