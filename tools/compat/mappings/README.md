@@ -136,7 +136,10 @@ Connected (`tools/compat/special.rb`):
 
 Private use (Co; emacs-mule-emacs-only-character-sets-private-use): the character sets that only Emacs defines,
 chinese-sisheng (A0), ipa (A1), arabic-digit (A4), lao (A7), ethiopic (F5) and
-tibetan (FC), and Emacs's glyphs without Unicode, arabic-1-column (A5),
+tibetan (FC); the ones without a source besides Emacs to connect,
+indian-is13194 (E1; IS 13194:1991: the Unicode Standard describes Devanagari as
+isomorphic with ISCII-1988, whose layout differs from the one of 1991); and
+Emacs's glyphs without Unicode, arabic-1-column (A5),
 arabic-2-column (E0), indian-glyph (F0), tibetan-1-column (F1) and
 indian-2-column (FB), in the code-space of each, after either leading code of
 their dimension.
@@ -156,10 +159,7 @@ valid characters without a mapping, Cn, until then):
 | 9C/9D F6..FA | chinese-cns11643-3..7 (246..250) | CNS 11643 planes 3..7 (traditional Chinese) |
 | 98, 99 | chinese-big5-1, -2 (152, 153) | Big5 (traditional Chinese), with Emacs's division of Big5 into two 94x94 sets (to be written from a source besides Emacs) |
 
-Not connected, without a source besides Emacs: indian-is13194 (E1; IS 13194:1991:
-the Unicode Standard describes Devanagari as isomorphic with ISCII-1988, whose
-layout differs from the one of 1991). Its codes, and the ids without a
-character set (8B, A6, A8..DF, E2..EF, FD), are unassigned (Cn).
+The ids without a character set (8B, A6, A8..DF, E2..EF, FD) are unassigned (Cn).
 
 ## The emoji of stateless-ISO-2022-JP-KDDI
 

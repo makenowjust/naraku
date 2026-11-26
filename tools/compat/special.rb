@@ -218,15 +218,18 @@ module CompatRules
   end
 
   # The character sets that only Emacs defines (chinese-sisheng A0, ipa A1,
-  # arabic-digit A4, lao A7, ethiopic F5, tibetan FC) and Emacs's glyphs
-  # without Unicode (arabic-1-column A5, arabic-2-column E0, indian-glyph F0,
-  # tibetan-1-column F1, indian-2-column FB): their codes are private use
+  # arabic-digit A4, lao A7, ethiopic F5, tibetan FC), the ones without a
+  # source to connect (indian-is13194 E1: IS 13194:1991, whose mapping to
+  # Unicode has no public source besides Emacs; the Unicode Standard describes
+  # Devanagari as isomorphic with ISCII-1988, whose layout differs), and
+  # Emacs's glyphs without Unicode (arabic-1-column A5, arabic-2-column E0,
+  # indian-glyph F0, tibetan-1-column F1, indian-2-column FB): their codes are private use
   # characters (Co; emacs-mule-emacs-only-character-sets-private-use), by the code-space of each
   # (mule-conf.el: the bytes of one dimension, and of two dimensions the first
   # and the second byte), after either leading code of their dimension.
   EMACS_MULE_EMACS_ONLY = {
     0xA0 => [33..126], 0xA1 => [32..127], 0xA4 => [34..42], 0xA5 => [33..126], 0xA7 => [33..126],
-    0xE0 => [33..126], 0xF0 => [32..127, 32..127], 0xF1 => [33..37, 33..126], 0xF5 => [33..126, 33..126],
+    0xE0 => [33..126], 0xE1 => [33..126], 0xF0 => [32..127, 32..127], 0xF1 => [33..37, 33..126], 0xF5 => [33..126, 33..126],
     0xFB => [33..126, 33..126], 0xFC => [33..37, 33..126]
   }.freeze
 

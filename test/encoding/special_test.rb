@@ -173,13 +173,14 @@ class SpecialTest < Minitest::Test
     assert EMACS_MULE.has?(0x9AA2A1, 'Ll', mode: :consistent) # ắ (VISCII 0xA1)
     assert EMACS_MULE.has?(0x9BA3A1, 'Lu', mode: :consistent) # Ắ
     assert_equal "\x9A\xA3\xA1".b, consistent(EMACS_MULE, :upcase, "\x9A\xA2\xA1")
-    # The character sets that only Emacs defines, and Emacs's glyphs: Co.
-    [0x9AA0A1, 0x9BA1A0, 0x9AA4A2, 0x9AA5A1, 0x9AA7A1, 0x9BE0A1, 0x9CF0A0A0, 0x9DF1A1A1, 0x9CF5A1A1, 0x9DFBA1A1,
-     0x9DFCA5FE].each { assert EMACS_MULE.has?(it, 'Co', mode: :consistent), format('%X', it) }
+    # The character sets that only Emacs defines, the ones without a source to
+    # connect (indian-is13194 E1), and Emacs's glyphs: Co.
+    [0x9AA0A1, 0x9BA1A0, 0x9AA4A2, 0x9AA5A1, 0x9AA7A1, 0x9BE0A1, 0x9BE1A1, 0x9AE1FE, 0x9CF0A0A0, 0x9DF1A1A1,
+     0x9CF5A1A1, 0x9DFBA1A1, 0x9DFCA5FE].each { assert EMACS_MULE.has?(it, 'Co', mode: :consistent), format('%X', it) }
     # Out of their code-space, and the ids without a character set: Cn.
-    [0x9AA4A1, 0x9DFCA6A1, 0x9AA6A1, 0x8BA1, 0x9DFDA1A1].each { assert EMACS_MULE.has?(it, 'Cn', mode: :consistent), format('%X', it) }
-    # indian-is13194 (E1) is not connected (no public mapping of IS 13194:1991 to Unicode).
-    assert EMACS_MULE.has?(0x9BE1A1, 'Cn', mode: :consistent)
+    [0x9AA4A1, 0x9DFCA6A1, 0x9AA6A1, 0x8BA1, 0x9DFDA1A1, 0x9BE1A0].each do |code|
+      assert EMACS_MULE.has?(code, 'Cn', mode: :consistent), format('%X', code)
+    end
     assert EMACS_MULE.has?(0x9DF2A1A1, 'So', mode: :consistent) # mule-unicode-2500-33ff after 9D
   end
 
