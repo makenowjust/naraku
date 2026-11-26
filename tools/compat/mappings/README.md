@@ -24,7 +24,6 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 | `CP950.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP950.TXT | 2026-11-26T03:58Z | `ed403857b05e07ecd5667c7eff6b25898cb1fefe2d06cfe718d82d631e6058b6` |
 | `index-big5.txt` | https://encoding.spec.whatwg.org/index-big5.txt | 2026-11-26T04:04Z | `08e24270c8e95d998c994c03f907e972480dc01f58743e078654cc466203c8ff` |
 | `uao250-b2u.txt` | https://moztw.org/docs/big5/table/uao250-b2u.txt (Big5-UAO 2.50) | 2026-11-26T04:04Z | `73e6457e39ca6d09efeaa32a7ad760d02f6fb35acd9ea0b2102114d584c37995` |
-| `CNS11643.TXT` | https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/OTHER/CNS11643.TXT (planes 1, 2 and 14 only) | 2026-11-26T03:58Z | `5974d5f4991da3cf4c0dbd81a49e0fc5a1df781f30ed776403e79e7c8d73ba0c` |
 | `eucjp-ms/eucJP-0201A.txt` | https://web.archive.org/web/19981201034114id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0201A.txt | 2026-11-26T03:22Z | `d39d1d4967278af9a53268f68621399a1744783ef4e47bb58cc0e73977cc7b57` |
 | `eucjp-ms/eucJP-0208M.txt` | https://web.archive.org/web/20000915202321id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0208M.txt | 2026-11-26T03:21Z | `e352ceb40f26dc812f41bfdc657a1e4ff3e51a25c7bf85351c8a3712e35e6d71` |
 | `eucjp-ms/eucJP-0212M.txt` | https://web.archive.org/web/20000915202338id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0212M.txt | 2026-11-26T03:21Z | `9d10055a9c74038365053067093eeef3e698d01b7a2a4b03f5525e4aeb3df6bb` |
