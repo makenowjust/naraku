@@ -99,7 +99,7 @@ class TraditionalChineseTest < Minitest::Test
     assert_equal [0x8862], BIG5_HKSCS.fold(0x8862, mode: :consistent)
     # Ê (0x8866) folds to ê (0x88A7).
     assert_equal [0x88A7], BIG5_HKSCS.fold(0x8866, mode: :consistent)
-    # big5-hkscs-2008-mappings: 0x9D73 is U+4CA4 (as Ruby's converter), not U+9FD0 of HKSCS-2016.
+    # HKSCS-2016: 0x9D73 is U+9FD0 (Ruby's converter: U+4CA4 of HKSCS-2008, big5-hkscs-converter-to-current-hkscs).
     assert BIG5_HKSCS.has?(0x9D73, 'Han', mode: :consistent)
   end
 
@@ -117,7 +117,7 @@ class TraditionalChineseTest < Minitest::Test
 
   def test_big5_uao_consistent
     assert BIG5_UAO.has?(0x8140, 'Han', mode: :consistent) # 丗 (U+4E17)
-    # big5-uao-2.41-circled-sans-serif-digits: U+278A (No).
+    # Big5-UAO 2.50: U+2776 (No; Ruby's converter: U+278A of 2.41, big5-uao-converter-to-2-50).
     assert BIG5_UAO.has?(0x9841, 'No', mode: :consistent)
   end
 
@@ -131,8 +131,29 @@ class TraditionalChineseTest < Minitest::Test
     assert_equal [0xA4DB], EUC_TW.fold(0xA4C1, mode: :consistent)
     # The two forms of the same cased character are one class (consistent-charset-case-fold).
     assert_equal [0xA4DB], EUC_TW.fold(0x8EA1A4C1, mode: :consistent)
-    # A character not in Unicode yet: mapped to the supplementary private use area by the open data.
-    assert EUC_TW.has?(0x8EA1ABA2, 'Co', mode: :consistent) # 1-2B22 (U+F6001)
+    # euc-tw-characters-not-in-unicode: the characters that the open data maps
+    # to the supplementary private use area have their properties directly.
+    # A component of plane 1 (1-2B22, U+F6001 in the open data): So, Han, as the Kangxi radicals.
+    [0xABA2, 0x8EA1ABA2].each do |code|
+      assert EUC_TW.has?(code, 'So', mode: :consistent)
+      assert EUC_TW.has?(code, 'Han', mode: :consistent)
+      assert EUC_TW.has?(code, 'Assigned', mode: :consistent)
+      refute EUC_TW.has?(code, 'Co', mode: :consistent)
+      refute EUC_TW.has?(code, 'Radical', mode: :consistent)
+    end
+    # An ideograph with a radical (11-2E38, U+FFD5F in the open data): Lo, Han, Ideographic.
+    code = 0x8EABAEB8
+    %w[Lo Han Ideographic Alpha Word Graph Print Assigned].each { assert EUC_TW.has?(code, it, mode: :consistent), it }
+    %w[Co Cn Unified_Ideograph Punct].each { refute EUC_TW.has?(code, it, mode: :consistent), it }
+    # 1-234F (U+FE270 in the open data) is decided by no rule: it stays in the private use area.
+    assert EUC_TW.has?(0xA3CF, 'Co', mode: :consistent)
+    # The ranges of a property agree with has? on these codes.
+    %w[Han Lo So Co Cn Ideographic].each do |name|
+      ranges = EUC_TW.prop_ranges(Naraku::Encoding.prop_lookup(name), mode: :consistent)
+      [0xABA2, 0x8EA1ABA2, code, 0xA3CF, 0xC4A1, 0xFEFE].each do |c|
+        assert_equal EUC_TW.has?(c, name, mode: :consistent), ranges.any? { it.cover?(c) }, format('%<name>s %<c>X', name:, c:)
+      end
+    end
     # An empty position.
     assert EUC_TW.has?(0xFEFE, 'Cn', mode: :consistent)
   end
@@ -158,7 +179,7 @@ class TraditionalChineseTest < Minitest::Test
     assert_equal 0x2460, hkscs.unicode[0xC6A1]
     assert_equal 0xFFED, hkscs.unicode[0xF9FE]
     assert_nil hkscs.unicode[0xC6CF] # a kana of BIG5.TXT that HKSCS does not define
-    assert_equal([0x2F9B2, 0x3D1D, 0x4CA4], [0x8FA8, 0x91B5, 0x9D73].map { hkscs.unicode[it] })
+    assert_equal([0x270F0, 0x2A3ED, 0x9FD0], [0x8FA8, 0x91B5, 0x9D73].map { hkscs.unicode[it] })
     cp951 = CompatRules.charset('cp951')
     assert_equal 0x00C0, cp951.unicode[0x8859]
     assert_equal 0xF266, cp951.unicode[0x8740]
@@ -166,7 +187,7 @@ class TraditionalChineseTest < Minitest::Test
     assert_equal([0x3D1D, 0x4CA4, 0x47B6, 0xF7EA], [0x91B5, 0x9D73, 0x9EE5, 0xC87E].map { cp951.unicode[it] })
     # Big5-UAO maps every code of its structure.
     assert_equal uao.codes.size, uao.unicode.size
-    assert_equal 0x278A, uao.unicode[0x9841]
+    assert_equal 0x2776, uao.unicode[0x9841]
   end
 
   def test_euc_tw_tables
@@ -178,5 +199,9 @@ class TraditionalChineseTest < Minitest::Test
     assert(euc_tw.unicode.keys.none? { it > 0x8EB0FEFE })
     assert_equal 0x4E00, euc_tw.unicode[0xC4A1]
     assert_equal 0x4E42, euc_tw.unicode[0x8EA2A1A1]
+    # The characters not in Unicode yet (planes 1..16; plane 1 in two forms):
+    # 16,640 ideographs and 504 components (1-234F and 1-2575 stay in the private use area).
+    assert_equal({ 'han-ideograph' => 16_640, 'han-component' => 504 * 2 }, euc_tw.direct_props.values.tally)
+    assert_equal 0xFE270, euc_tw.unicode[0xA3CF]
   end
 end

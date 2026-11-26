@@ -16,11 +16,14 @@ require 'json'
 # - Big5-HKSCS: `BIG5.TXT` (without its U+FFFD lines and its range
 #   0xC6A1..0xC8FE, which HKSCS defines itself), the characters with a Big5
 #   code of the HKSCS-2016 open data of the Hong Kong government
-#   (`hkscs/HKSCS2016.json`), and the four codes of HKSCS mapped to sequences
-#   (as the WHATWG Encoding Standard).
-# - Big5-UAO: `uao250-b2u.txt` (Big5-UAO 2.50).
+#   (`hkscs/HKSCS2016.json`; the current edition, as gb18030-2022: Ruby's
+#   converter has HKSCS-2008, big5-hkscs-converter-to-current-hkscs), and the
+#   four codes of HKSCS mapped to sequences (as the WHATWG Encoding Standard).
+# - Big5-UAO: `uao250-b2u.txt` (Big5-UAO 2.50, the current edition: Ruby's
+#   converter has 2.41, big5-uao-converter-to-2-50).
 # - EUC-TW: the CNS 11643 full character set open data of the Taiwan
-#   government (`cns11643/`).
+#   government (`cns11643/`); the characters not in Unicode yet have their
+#   properties directly (euc-tw-characters-not-in-unicode).
 module CompatRules
   module_function
 
@@ -180,28 +183,46 @@ module CompatRules
   # The EUC-TW code of a code of CNS 11643 (the four-byte form).
   def euc_tw_code(plane, code) = 0x8E000000 | ((0xA0 + plane) << 16) | code | 0x8080
 
+  # The codes of CNS 11643 with a radical in the attribute data of the open
+  # data (`cns11643/CNS_radical.txt`): the ideographs.
+  def cns11643_with_radical
+    File.foreach(File.join(MAPPINGS_DIR, 'cns11643', 'CNS_radical.txt')).to_set do |line|
+      plane, code = line.split("\t").first.split('-')
+      [plane.to_i, code.hex]
+    end
+  end
+
+  # The kind of a character of CNS 11643 that the open data maps to the
+  # supplementary private use area (a character not in Unicode yet), for its
+  # properties given directly (euc-tw-characters-not-in-unicode): the radicals
+  # and components of the rows 0x2B..0x30 of plane 1 are 'han-component', the
+  # characters with a radical are 'han-ideograph', and the others nil.
+  def cns11643_direct_props(plane, code, with_radical)
+    if plane == 1 && (code >> 8).between?(0x2B, 0x30) then 'han-component'
+    elsif with_radical.include?([plane, code]) then 'han-ideograph'
+    end
+  end
+
   define_charset('euc_tw') do |name|
     unicode = ascii_identity
+    direct_props = {}
+    with_radical = cns11643_with_radical
     read_cns11643.each do |plane, code, u|
       # The planes from 17 (added for the names of the household registration
       # and so on) are out of EUC-TW.
       next unless EUC_TW_PLANES.cover?(plane)
 
-      unicode[euc_tw_code(plane, code)] = u
-      unicode[code | 0x8080] = u if plane == 1
+      euc_codes = [euc_tw_code(plane, code), *(code | 0x8080 if plane == 1)]
+      # euc-tw-characters-not-in-unicode: a character mapped to the
+      # supplementary private use area has no Unicode mapping, and its
+      # properties are given directly (the two characters of plane 1 that the
+      # rules do not decide, 1-234F and 1-2575, stay in the private use area).
+      set = u >= 0xF0000 && cns11643_direct_props(plane, code, with_radical)
+      euc_codes.each { set ? direct_props[it] = set : unicode[it] = u }
     end
     align(name, unicode)
-    codes = (unicode.keys + EUC_TW_CODES).uniq.sort
-    Charset.new(name:, encoding: 'EUC-TW', codes:, unicode:, place: {})
-  end
-
-  [[0x8FA8, 0x270F0, 0x2F9B2], [0x91B5, 0x2A3ED, 0x3D1D], [0x9D73, 0x9FD0, 0x4CA4]].each do |code, from, to|
-    alignment(
-      id: 'big5-hkscs-2008-mappings', charset: 'big5_hkscs', code:, from:, to:,
-      reason: 'HKSCS-2016 changed the mappings of three codes; Ruby\'s converter keeps the ones of HKSCS-2008 ' \
-              '(as the WHATWG Encoding Standard).',
-      source: format('Ruby enc/trans/big5-hkscs-tbl.rb: ["%<code>X",0x%<to>X].', code:, to:)
-    )
+    codes = (unicode.keys + direct_props.keys + EUC_TW_CODES).uniq.sort
+    Charset.new(name:, encoding: 'EUC-TW', codes:, unicode:, place: {}, direct_props:)
   end
 
   [[0x91B5, 0xE53B, 0x3D1D], [0x9D73, 0xEC77, 0x4CA4], [0x9EE5, 0xED64, 0x47B6], [0xC87E, 0x4491, 0xF7EA]].each do |code, from, to|
@@ -212,16 +233,6 @@ module CompatRules
               'there).',
       source: format('Ruby enc/trans/big5.trans (CP951: ICU windows-950_hkscs-2001.ucm): 0x%<code>X to U+%<to>04X.',
                      code:, to:)
-    )
-  end
-
-  (0..9).each do |i|
-    alignment(
-      id: 'big5-uao-2.41-circled-sans-serif-digits', charset: 'big5_uao', code: 0x9841 + i, from: 0x2776 + i,
-      to: 0x278A + i,
-      reason: 'Big5-UAO 2.50 maps 0x9841..0x984A to the negative circled digits U+2776..U+277F; Ruby\'s table is ' \
-              'the one of Big5-UAO 2.41, with the circled sans-serif digits U+278A..U+2793.',
-      source: format('Ruby enc/trans/big5-uao-tbl.rb: ["%<code>X",0x%<to>X].', code: 0x9841 + i, to: 0x278A + i)
     )
   end
 end

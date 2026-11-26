@@ -27,6 +27,18 @@ USER_DEFINED_AREAS = {
   'big5' => [0xFA40..0xFEFE],
 }.freeze
 
+# The sets of properties given directly to codes without a Unicode mapping
+# (characters not in Unicode yet): the properties of a character of Unicode,
+# without the ones of the code point itself (its block, its age, and the
+# properties of a list of code points: Unified_Ideograph, Radical).
+DIRECT_PROPS_SETS = {
+  # An ideograph: Lo, Han, Ideographic (as U+4E00).
+  'han-ideograph' => 0x4E00,
+  # A radical or a component of ideographs: So, Han (as the Kangxi radical U+2F00).
+  'han-component' => 0x2F00,
+}.freeze
+DIRECT_PROPS_EXCLUDED = /\A(BLOCK_|AGE_|UNIFIED_IDEOGRAPH\z|RADICAL\z)/
+
 cs = CompatRules.charset(name)
 case_map = Unicode::CaseMap.new(version)
 
@@ -58,7 +70,11 @@ raise 'too long folding' if folds.any? { it.to.size > 3 }
 
 user_defined = USER_DEFINED_AREAS.fetch(name, [])
 valid = cs.codes
-private_use = valid.select { |code| user_defined.any? { it.cover?(code) } && !cs.unicode.key?(code) && !cs.sequences.key?(code) }
+private_use = valid.select do |code|
+  user_defined.any? { it.cover?(code) } && !cs.unicode.key?(code) && !cs.sequences.key?(code) &&
+    !cs.direct_props.key?(code)
+end
+raise 'a code with direct properties has a mapping' if cs.direct_props.any? { |code, _| cs.unicode.key?(code) }
 
 def ranges_of(codes)
   codes.slice_when { |a, b| b != a + 1 }.map { [it.first, it.last] }
@@ -164,6 +180,30 @@ end
   puts
 end
 
+# The sets of properties given directly, and their codes.
+direct_sets = cs.direct_props.values.uniq.sort
+unless direct_sets.empty?
+  catalog = Unicode::CpropCatalog.new(version)
+  direct_sets.each_with_index do |set, i|
+    like = DIRECT_PROPS_SETS.fetch(set)
+    cprops = catalog.cprops.select { it.range_set.include?(like) && !DIRECT_PROPS_EXCLUDED.match?(it.constant_name) }
+    puts "// #{set}: #{cprops.map(&:constant_name).join(' ')}"
+    puts "static const uint16_t #{prefix}_DIRECT_PROPS_#{i}[] = {#{cprops.map(&:id).sort.join(', ')}};"
+  end
+  puts "static const nk_charset_direct_props_t #{prefix}_DIRECT_PROPS_SETS[] = {"
+  direct_sets.each_with_index do |_, i|
+    puts "  {sizeof(#{prefix}_DIRECT_PROPS_#{i}) / sizeof(uint16_t), #{prefix}_DIRECT_PROPS_#{i}},"
+  end
+  puts '};'
+  puts
+  puts "static const nk_charset_direct_props_code_t #{prefix}_DIRECT_PROPS_CODES[] = {"
+  cs.direct_props.sort.each_slice(4) do |slice|
+    puts "  #{slice.map { |code, set| "{#{hex(code)}, #{direct_sets.index(set)}}," }.join(' ')}"
+  end
+  puts '};'
+  puts
+end
+
 puts "static const nk_charset_fold_t #{prefix}_FOLDS[] = {"
 folds.each do |fold|
   flags = fold.full_only ? 'NK_CHARSET_FOLD_FULL_ONLY' : '0'
@@ -210,4 +250,9 @@ puts "  .valid_count = #{valid_ranges.size},"
 puts "  .valid = #{prefix}_VALID,"
 puts "  .private_use_count = #{ranges_of(private_use).size},"
 puts "  .private_use = #{prefix}_PRIVATE_USE,"
+unless direct_sets.empty?
+  puts "  .direct_props_code_count = #{cs.direct_props.size},"
+  puts "  .direct_props_codes = #{prefix}_DIRECT_PROPS_CODES,"
+  puts "  .direct_props_sets = #{prefix}_DIRECT_PROPS_SETS,"
+end
 puts '};'

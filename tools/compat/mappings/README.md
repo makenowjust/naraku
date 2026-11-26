@@ -36,6 +36,7 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 | `cns11643/CNS2UNICODE_Unicode_2.txt` | `Unicode/CNS2UNICODE_Unicode 2.txt` of the same zip | 2026-11-26T05:02Z | `6b8964063c651d2caea30d03e1bee1e4b3df87f3ebee435ac16a4aa856020eaf` |
 | `cns11643/CNS2UNICODE_Unicode_3.txt` | `Unicode/CNS2UNICODE_Unicode 3.txt` of the same zip | 2026-11-26T05:02Z | `3afc7842d2a21d6bd2de586f1b63966a92feb6541d44cfaa011f0bec8638512a` |
 | `cns11643/CNS2UNICODE_Unicode_15.txt` | `Unicode/CNS2UNICODE_Unicode 15.txt` of the same zip | 2026-11-26T05:02Z | `70895f73b6605731a256b616bbb1c0c1bd51d74c105c2f108fcae0896411dbc3` |
+| `cns11643/CNS_radical.txt` | `CNS_radical.txt` of https://data.cns11643.gov.tw/opendata/Properties.zip (the attribute data of the same open data; version 20261028; zip SHA-256 `d20fb0ee58a2602b2d9dc1f7a50ef573d33e8fbf52607bc9a30a4fdc3401fb76`) | 2026-11-26T05:50Z | `073e5b3df8dad11e12efaa90dd7cf1fdd8a96c86f6879c136083e2baf084b810` |
 
 The files of the WHATWG Encoding Standard are under its license (CC BY 4.0). The files of
 unicode.org are © Unicode, Inc. See the terms of use noted in each
@@ -78,10 +79,10 @@ The names of the original tables do not match the names of Ruby's encodings
 <!-- Traditional Chinese -->
 | Big5 | `big5` | ASCII for 0x00..0x7F, the double-byte entries of `CP950.TXT` (Ruby's converter is glibc's BIG5, which follows Microsoft's CP950), and the user-defined area 0xC6A1..0xC8FE mapped to U+F6B1..U+F848 as Microsoft's (big5-user-defined-area-c6a1-to-private-use; the user-defined area 0xFA40..0xFEFE stays unmapped) |
 | CP950 | (consistent only; the compat charset is `big5`) | ASCII for 0x00..0x7F, the double-byte entries of `CP950.TXT`, and the user-defined areas 0xFA40..0xFEFE, 0xC6A1..0xC8FE mapped to U+E000.. and U+F6B1.. as Microsoft's (cp950-user-defined-area-to-private-use) |
-| Big5-HKSCS | `big5_hkscs` | ASCII for 0x00..0x7F, `BIG5.TXT` without its U+FFFD lines and its range 0xC6A1..0xC8FE (uncertain in its note 1), then the characters with a Big5 code (`H-Source` `H-XXXX`) of `hkscs/HKSCS2016.json`, the four codes 0x8862, 0x8864, 0x88A3, 0x88A5 mapped to sequences as the WHATWG Encoding Standard's big5 decoder, and the alignment big5-hkscs-2008-mappings |
+| Big5-HKSCS | `big5_hkscs` | ASCII for 0x00..0x7F, `BIG5.TXT` without its U+FFFD lines and its range 0xC6A1..0xC8FE (uncertain in its note 1), then the characters with a Big5 code (`H-Source` `H-XXXX`) of `hkscs/HKSCS2016.json` (the current edition; Ruby's converter has HKSCS-2008), and the four codes 0x8862, 0x8864, 0x88A3, 0x88A5 mapped to sequences as the WHATWG Encoding Standard's big5 decoder |
 | CP951 | (consistent only; the compat charset is `big5_hkscs`) | the ones of CP950 (from 0x8740 for the user-defined areas), where the characters of HKSCS-2001 (`hkscs-ver` up to 2001 in `hkscs/HKSCS2016.json`) whose code points are in Unicode 3.0 (ISO/IEC 10646-1:2000, by `DerivedAge.txt` of the UCD) replace the private use area (cp951-hkscs-2001-in-unicode-3-0, as Ruby's converter, ICU's `windows-950_hkscs-2001.ucm`), and the alignment cp951-hkscs-2001-mappings |
-| Big5-UAO | `big5_uao` | ASCII for 0x00..0x7F, the double-byte entries of `uao250-b2u.txt`, and the alignment big5-uao-2.41-circled-sans-serif-digits |
-| EUC-TW | `euc_tw` | ASCII for 0x00..0x7F, and the planes 1..16 of `cns11643/` (plane 1 as the double bytes and as 8E A1; plane p as 8E A0+p). Ruby has no converter. The planes 17, 18, 19 and 24 of the open data are out of EUC-TW. The codes mapped to the supplementary private use area (U+F0000..) are characters not in Unicode yet |
+| Big5-UAO | `big5_uao` | ASCII for 0x00..0x7F, and the double-byte entries of `uao250-b2u.txt` (Big5-UAO 2.50, the current edition; Ruby's converter has 2.41) |
+| EUC-TW | `euc_tw` | ASCII for 0x00..0x7F, and the planes 1..16 of `cns11643/` (plane 1 as the double bytes and as 8E A1; plane p as 8E A0+p). Ruby has no converter. The planes 17, 18, 19 and 24 of the open data are out of EUC-TW. The characters mapped to the supplementary private use area (U+F0000..) are not in Unicode yet: they have no mapping, and their properties directly (euc-tw-characters-not-in-unicode): those with a radical in `cns11643/CNS_radical.txt` are ideographs (Lo, Han, Ideographic; as U+4E00 without its block, age and Unified_Ideograph), and the radicals and components of the rows 0x2B..0x30 of plane 1 are So, Han (as the Kangxi radical U+2F00 without its block, age and Radical). The two others (1-234F, 1-2575) stay in the private use area |
 
 - `JIS0201.TXT`: only the katakana part (0xA1..0xDF) is used. Its Roman part
   maps 0x5C to YEN SIGN and 0x7E to OVERLINE, but in Naraku 0x00..0x7F are
@@ -100,9 +101,7 @@ each with its source in Ruby's conversion tables:
 | jis-x0213-1-17-fullwidth-macron | EUC-JIS-2004 0xA1B1 | U+203E OVERLINE | U+FFE3 FULLWIDTH MACRON |
 | jis-x0213-1-79-fullwidth-yen | EUC-JIS-2004 0xA1EF | U+00A5 YEN SIGN | U+FFE5 FULLWIDTH YEN SIGN |
 <!-- Traditional Chinese -->
-| big5-hkscs-2008-mappings | Big5-HKSCS 0x8FA8, 0x91B5, 0x9D73 | U+270F0, U+2A3ED, U+9FD0 (HKSCS-2016) | U+2F9B2, U+3D1D, U+4CA4 (HKSCS-2008, as WHATWG) |
 | cp951-hkscs-2001-mappings | CP951 0x91B5, 0x9D73, 0x9EE5, 0xC87E | U+E53B, U+EC77, U+ED64 (private use: their HKSCS-2016 characters are not in Unicode 3.0), U+4491 | U+3D1D, U+4CA4, U+47B6, U+F7EA (HKSCS-2001 in ISO/IEC 10646-1:2000) |
-| big5-uao-2.41-circled-sans-serif-digits | Big5-UAO 0x9841..0x984A | U+2776..U+277F (UAO 2.50) | U+278A..U+2793 (UAO 2.41) |
 
 Where Ruby's converter is wrong and the integration fixes it, Naraku follows the
 correct data from the start (match-ruby-converters-by-explicit-diffs), and
@@ -113,6 +112,9 @@ correct data from the start (match-ruby-converters-by-explicit-diffs), and
 |---|---|---|---|
 | SJIS-DoCoMo 0xF9A7, SJIS-KDDI 0xF65A, SJIS-SoftBank 0xF961 (and 0xF061) | U+2757 (EmojiSources.txt) | U+2762 | carrier-emoji-tables-to-final-mapping |
 | SJIS-KDDI 0xF3D1, SJIS-SoftBank 0xFBB0 (and 0xF6E9) | U+1F1EC U+1F1E7 (GB) | U+1F1FA U+1F1F0 (UK) | carrier-emoji-tables-to-final-mapping |
+<!-- Traditional Chinese -->
+| Big5-HKSCS 0x8FA8, 0x91B5, 0x9D73 | U+270F0, U+2A3ED, U+9FD0 (HKSCS-2016) | U+2F9B2, U+3D1D, U+4CA4 (HKSCS-2008) | big5-hkscs-converter-to-current-hkscs |
+| Big5-UAO 0x9841..0x984A | U+2776..U+277F (UAO 2.50) | U+278A..U+2793 (UAO 2.41) | big5-uao-converter-to-2-50 |
 
 Ruby's table is based on the draft WG2 N3585 (2009), not on the final WG2 N3835
 (2010-04-24). The SoftBank codes in parentheses are the same emoji through

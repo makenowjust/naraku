@@ -75,6 +75,23 @@ typedef struct {
 } nk_charset_linear_range_t;
 
 /**
+ * A set of properties given directly to codes without a Unicode mapping
+ * (characters not in Unicode yet, e.g. the ideographs of CNS 11643 that the
+ * open data maps to the supplementary private use area): the cprops of the
+ * set, sorted (also the POSIX ones, from 0).
+ */
+typedef struct {
+  size_t cprop_count;
+  const uint16_t* cprops;
+} nk_charset_direct_props_t;
+
+/** A code with properties given directly: the index of its set in `direct_props_sets`. */
+typedef struct {
+  uint32_t code;
+  uint32_t set;
+} nk_charset_direct_props_code_t;
+
+/**
  * The property is accepted by `\p{...}`. Otherwise it is only for internal
  * use (e.g. `XPosixPunct` for `[[:punct:]]`).
  */
@@ -214,6 +231,14 @@ struct nk_charset {
    */
   size_t private_use_count;
   const uint32_t* private_use;
+  /**
+   * The codes without a Unicode mapping whose properties are given directly
+   * (sorted by `code`), and the sets of properties. Looked up only for the
+   * codes without a mapping.
+   */
+  size_t direct_props_code_count;
+  const nk_charset_direct_props_code_t* direct_props_codes;
+  const nk_charset_direct_props_t* direct_props_sets;
 };
 
 /** The cprops 0..15 (from `NK_CPROP_NEWLINE` to `NK_CPROP_PUNCT`) have the tables of bits. */

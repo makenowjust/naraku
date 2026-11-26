@@ -75,9 +75,13 @@ module CompatRules
   # range: `{ form: 'NK_CHARSET_LINEAR_GB18030_FOUR_BYTE', ranges: [[first index,
   # last index, Unicode of first], ...], valid: first code..last code }`; its
   # codes are not in `codes` and `unicode` (see nk_charset_linear_range_t).
-  Charset = Struct.new(:name, :encoding, :codes, :unicode, :place, :sequences, :unconverted, :linear,
+  # `direct_props` (consistent charsets only; code => the name of a set of
+  # `DIRECT_PROPS_SETS` in tools/gen_consistent_charset.rb) are the codes
+  # without a Unicode mapping whose properties are given directly (characters
+  # not in Unicode yet).
+  Charset = Struct.new(:name, :encoding, :codes, :unicode, :place, :sequences, :unconverted, :linear, :direct_props,
                        keyword_init: true) do
-    def initialize(**) = super(sequences: {}, unconverted: {}, **)
+    def initialize(**) = super(sequences: {}, unconverted: {}, direct_props: {}, **)
   end
 
   CASE_MAP_OPS = {
