@@ -20,22 +20,30 @@ static bool fold_applies(uint8_t entry_flags, nk_fold_flag_t flags) {
 // full folding (`NK_CHARSET_FOLD_FULL_ONLY`, as U+1F88 to U+1F80 and to U+1F00
 // U+03B9).
 static size_t first_fold_of(const nk_charset_t* cs, uint32_t code) {
-  size_t lo = 0;
-  size_t hi = cs->fold_count;
-  while (lo < hi) {
-    size_t mid = lo + (hi - lo) / 2;
-    if (cs->folds[mid].code < code) {
-      lo = mid + 1;
-    } else {
-      hi = mid;
-    }
+  if (cs->fold_count == 0) {
+    return 0;
   }
-  return lo;
+  // A binary search without branches on the codes (they are not predictable
+  // for the codes without a folding): the range [base, base + len) holds the
+  // first entry not less than `code`, or its end is it.
+  const nk_charset_fold_t* base = cs->folds;
+  size_t len = cs->fold_count;
+  while (len > 1) {
+    size_t half = len / 2;
+    base = base[half].code < code ? base + half : base;
+    len -= half;
+  }
+  return (size_t)(base - cs->folds) + (base->code < code ? 1 : 0);
 }
 
 // The entry of the folding of `code` with `flags`, or NULL: the full folding
 // with `NK_FOLD_FULL` if the code has one, otherwise the simple folding.
 static const nk_charset_fold_t* fold_entry(const nk_charset_t* cs, nk_fold_flag_t flags, uint32_t code) {
+  // Most codes of a multibyte charset are above the last code with a folding
+  // (the ideographs of the CJK charsets): no search for them.
+  if (cs->fold_count == 0 || code > cs->folds[cs->fold_count - 1].code) {
+    return NULL;
+  }
   const nk_charset_fold_t* found = NULL;
   for (size_t i = first_fold_of(cs, code); i < cs->fold_count && cs->folds[i].code == code; i++) {
     const nk_charset_fold_t* fold = &cs->folds[i];
