@@ -241,8 +241,12 @@ static void check_prop(
     );
   }
 
-  // Sorted, and apart (not even adjacent).
-  uint64_t total = 0;
+  // Sorted, and apart (not even adjacent). A derived property has only valid
+  // codes: every code of each range is valid, except in the area mapped by
+  // linear ranges (the four-byte codes of GB18030), where a range of indexes is
+  // one interval of codes over the invalid codes between them (so its ends
+  // only).
+  const nk_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->charset : enc->charset_v;
   for (size_t i = 0; i < ranges.len; i++) {
     uint32_t lo = ranges.intervals[i * 2];
     uint32_t hi = ranges.intervals[i * 2 + 1];
@@ -251,26 +255,38 @@ static void check_prop(
       uint32_t prev_hi = ranges.intervals[i * 2 - 1];
       CHECK(prev_hi < lo && prev_hi + 1 < lo, "%s: cprop %u: ranges %zu and %zu", unit->name, cprop, i - 1, i);
     }
-    total += (uint64_t)hi - lo + 1;
-    if (kind == NK_PROP_DERIVED) {
+    bool linear_area = cs->linear_form != NK_CHARSET_LINEAR_NONE &&
+                       nk_charset_linear_index(cs->linear_form, lo) != NK_CHARSET_UNMAPPED &&
+                       nk_charset_linear_index(cs->linear_form, hi) != NK_CHARSET_UNMAPPED;
+    if (kind == NK_PROP_DERIVED && linear_area) {
       CHECK(
         test_codes_contain(valid, lo) && test_codes_contain(valid, hi),
-        "%s: cprop %u: derived range [%X, %X] with an invalid end",
+        "%s: cprop %u: the derived range [%X, %X] has an invalid end",
         unit->name,
         cprop,
         lo,
         hi
+      );
+    } else if (kind == NK_PROP_DERIVED && lo <= hi) {
+      size_t valid_in_range =
+        test_codes_lower_bound(valid, hi) + test_codes_contain(valid, hi) - test_codes_lower_bound(valid, lo);
+      CHECK(
+        valid_in_range == (uint64_t)hi - lo + 1,
+        "%s: cprop %u: the derived range [%X, %X] has invalid codes (%zu valid)",
+        unit->name,
+        cprop,
+        lo,
+        hi,
+        valid_in_range
       );
     }
   }
 
   // `has` agrees with the ranges.
   code_sample_t sample = sample_codes(valid, all_codes, ranges.intervals, ranges.len * 2);
-  uint64_t members = 0;
   for (size_t i = 0; i < sample.count; i++) {
     uint32_t code = sample.codes[i];
     bool member = ranges_contain(&ranges, code);
-    members += member;
     CHECK(
       nk_encoding_has(enc, m, code, cprop) == member,
       "%s: cprop %u: has(%X) is not %d",
@@ -279,10 +295,6 @@ static void check_prop(
       code,
       (int)member
     );
-  }
-  // A derived property has only valid codes.
-  if (kind == NK_PROP_DERIVED && all_codes) {
-    CHECK_EQ(members, total, "%s: cprop %u: the derived ranges have invalid codes", unit->name, cprop);
   }
   free(sample.codes);
 }

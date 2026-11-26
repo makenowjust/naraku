@@ -177,6 +177,9 @@ typedef struct {
 /** The charsets of all the encodings, as units. */
 size_t test_charset_units(const charset_unit_t** out_units);
 
+/** The number of the codes in `codes` below `code`. */
+size_t test_codes_lower_bound(const test_codes_t* codes, uint32_t code);
+
 /** Whether `code` is in `codes` (binary search). */
 bool test_codes_contain(const test_codes_t* codes, uint32_t code);
 

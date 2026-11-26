@@ -357,7 +357,7 @@ void test_free_valid_codes(void) {
   }
 }
 
-bool test_codes_contain(const test_codes_t* codes, uint32_t code) {
+size_t test_codes_lower_bound(const test_codes_t* codes, uint32_t code) {
   size_t lo = 0;
   size_t hi = codes->count;
   while (lo < hi) {
@@ -368,5 +368,10 @@ bool test_codes_contain(const test_codes_t* codes, uint32_t code) {
       hi = mid;
     }
   }
-  return lo < codes->count && codes->codes[lo] == code;
+  return lo;
+}
+
+bool test_codes_contain(const test_codes_t* codes, uint32_t code) {
+  size_t i = test_codes_lower_bound(codes, code);
+  return i < codes->count && codes->codes[i] == code;
 }
