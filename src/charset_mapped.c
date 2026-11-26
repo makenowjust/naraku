@@ -11,7 +11,7 @@
 //
 // ============================================================================
 
-#define UNMAPPED UINT32_MAX
+#define UNMAPPED NK_CHARSET_UNMAPPED
 
 static uint32_t mapped_unicode(const nk_charset_t* cs, uint32_t code) {
   size_t lo = 0;
@@ -24,6 +24,26 @@ static uint32_t mapped_unicode(const nk_charset_t* cs, uint32_t code) {
       hi = mid;
     } else {
       return cs->mappings[mid].unicode;
+    }
+  }
+  return UNMAPPED;
+}
+
+uint32_t nk_charset_mapped_to_unicode(const nk_charset_t* cs, uint32_t code) {
+  return mapped_unicode(cs, code);
+}
+
+uint32_t nk_charset_mapped_from_unicode(const nk_charset_t* cs, uint32_t u) {
+  size_t lo = 0;
+  size_t hi = cs->mapping_count;
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (cs->reverse_mappings[mid].unicode < u) {
+      lo = mid + 1;
+    } else if (cs->reverse_mappings[mid].unicode > u) {
+      hi = mid;
+    } else {
+      return cs->reverse_mappings[mid].code;
     }
   }
   return UNMAPPED;

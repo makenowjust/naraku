@@ -208,9 +208,56 @@ class CaseMapTest < Minitest::Test
     assert_equal 'A'.b, mapped(US_ASCII, :upcase, 'a'.b)
   end
 
-  def test_consistent_charset_not_available
-    _, _, error, = map(ISO_8859_1, :upcase, 'a'.b, mode: :consistent)
-    refute_equal 0, error
+  # The case mapping of the consistent charset of a non-Unicode encoding: through
+  # the table from codes to Unicode and the Unicode case mapping. A character
+  # whose mapping has a character that is not in the charset stays as it is.
+  def sjis(str) = str.encode('Shift_JIS').b
+
+  def test_consistent_case_map
+    # The full-width letters change only in the consistent charset.
+    assert_equal sjis('ａｂｃ'), mapped(SHIFT_JIS, :upcase, sjis('ａｂｃ'))
+    assert_equal sjis('ＡＢＣ'), mapped_consistent(SHIFT_JIS, :upcase, sjis('ａｂｃ'))
+    assert_equal sjis('Αβγ'), mapped_consistent(SHIFT_JIS, :capitalize, sjis('ΑΒΓ'))
+    assert_equal sjis('ａＢ'), mapped_consistent(SHIFT_JIS, :swapcase, sjis('Ａｂ'))
+    assert_equal sjis('ｘ'), mapped_consistent(SHIFT_JIS, :fold, sjis('Ｘ'))
+    # The final sigma ς is not in Shift_JIS: Σ stays as it is.
+    assert_equal sjis('σαΣ σαΣ'), mapped_consistent(SHIFT_JIS, :downcase, sjis('ΣΑΣ ΣΑΣ'))
+    # A code without a Unicode character stays.
+    assert_equal "\xF0\x40".b, mapped_consistent(SHIFT_JIS, :upcase, "\xF0\x40".b)
+    # ISO-8859-1: ÿ (Ÿ) and µ (Μ) have no uppercase in the charset; ß has SS.
+    assert_equal "\xFF\xB5SSA".b, mapped_consistent(ISO_8859_1, :upcase, "\xFF\xB5\xDFa".b)
+    assert_equal [0x8281], SHIFT_JIS.case_map_code(:downcase, 0x8260, mode: :consistent)
+    assert_equal [0xFF], ISO_8859_1.case_map_code(:upcase, 0xFF, mode: :consistent)
+  end
+
+  # The bound holds, and mapping in small pieces with the state gives the same
+  # result, also in the consistent charsets.
+  def test_consistent_invariants
+    [ISO_8859_1, SHIFT_JIS].each do |enc|
+      random_strings(enc).each do |str|
+        OPS.each do |op|
+          read, out, error, = enc.case_map(op, str, mode: :consistent)
+          assert_equal [str.bytesize, 0], [read, error]
+          assert_operator out.bytesize, :<=, enc.case_map_bound(op, str.bytesize)
+          pieces = +''.b
+          rest = str
+          state = 0
+          until rest.empty?
+            r, o, _, _, state = enc.case_map(op, rest, cap: 6, state:, mode: :consistent)
+            pieces << o
+            rest = rest.byteslice(r..)
+          end
+          assert_equal out, pieces
+        end
+      end
+    end
+  end
+
+  def mapped_consistent(enc, op, str, *options)
+    read, out, error, = enc.case_map(op, str, *options, mode: :consistent)
+    assert_equal 0, error
+    assert_equal str.bytesize, read
+    out
   end
 
   # ==========================================================================

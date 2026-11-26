@@ -423,9 +423,29 @@ size_t nk_encoding_case_map_code(
     return 0;
   }
   const nk_charset_t* cs = charset_of(enc, m);
-  if (cs == NULL || cs->kind == NK_CHARSET_KIND_MAPPED) {
+  if (cs == NULL) {
     out_codes[0] = code;
     return 1;
+  }
+  if (cs->kind == NK_CHARSET_KIND_MAPPED) {
+    // Through Unicode; a code whose mapping is not in the charset maps to itself.
+    uint32_t u = nk_charset_mapped_to_unicode(cs, code);
+    uint32_t mapped_codes[NK_MAX_CASEMAP_LEN];
+    size_t count = u == NK_CHARSET_UNMAPPED
+                     ? 0
+                     : map_code(&nk_charset_unicode, op, tailoring, u, NK_CASE_CONDITIONS_ISOLATED, mapped_codes);
+    for (size_t i = 0; i < count; i++) {
+      out_codes[i] = nk_charset_mapped_from_unicode(cs, mapped_codes[i]);
+      if (out_codes[i] == NK_CHARSET_UNMAPPED) {
+        count = 0;
+        break;
+      }
+    }
+    if (count == 0) {
+      out_codes[0] = code;
+      return 1;
+    }
+    return count;
   }
   return map_code(cs, op, tailoring, code, NK_CASE_CONDITIONS_ISOLATED, out_codes);
 }
@@ -462,8 +482,14 @@ static uint32_t next_state(uint32_t state, uint32_t code, uint8_t classes) {
 
 // Evaluates the conditions in `conditions` at a character, from the state
 // (what precedes it) and the characters after it in `src[0..n)`.
-static uint32_t
-satisfied_conditions(nk_scheme_t scheme, uint32_t conditions, uint32_t state, const uint8_t* src, size_t n) {
+static uint32_t satisfied_conditions(
+  nk_scheme_t scheme,
+  const nk_charset_t* mapped,
+  uint32_t conditions,
+  uint32_t state,
+  const uint8_t* src,
+  size_t n
+) {
   uint32_t satisfied = NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_NONE);
   if ((state & STATE_SOFT_DOTTED_BEFORE) != 0) {
     satisfied |= NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_AFTER_SOFT_DOTTED);
@@ -488,7 +514,9 @@ satisfied_conditions(nk_scheme_t scheme, uint32_t conditions, uint32_t state, co
       break;
     }
     i += c.len;
-    uint8_t classes = nk_charset_unicode_case_context_classes(c.code);
+    uint32_t code = mapped != NULL ? nk_charset_mapped_to_unicode(mapped, c.code) : c.code;
+    uint8_t classes =
+      code == NK_CHARSET_UNMAPPED ? NK_CASE_CONTEXT_CCC_ZERO : nk_charset_unicode_case_context_classes(code);
     bool blocks = (classes & (NK_CASE_CONTEXT_CCC_ZERO | NK_CASE_CONTEXT_CCC_ABOVE)) != 0;
     if (scan_cased) {
       if ((classes & NK_CASE_CONTEXT_CASED) != 0) {
@@ -507,10 +535,10 @@ satisfied_conditions(nk_scheme_t scheme, uint32_t conditions, uint32_t state, co
       }
     }
     if (scan_dot) {
-      if (c.code == 0x0307) {
+      if (code == 0x0307) {
         before_dot = true;
       }
-      if (c.code == 0x0307 || blocks) {
+      if (code == 0x0307 || blocks) {
         scan_dot = false;
       }
     }
@@ -651,11 +679,18 @@ nk_casemap_t nk_encoding_case_map(
     return result;
   }
   const nk_charset_t* cs = charset_of(enc, m);
-  // A mapped charset (the consistent charset of a non-Unicode encoding) has no
-  // case mapping: the case mapping of strings uses the compat charset.
-  if (cs == NULL || cs->kind == NK_CHARSET_KIND_MAPPED) {
+  if (cs == NULL) {
     result.error = NK_ERR_CHARSET_NOT_AVAILABLE;
     return result;
+  }
+  // A mapped charset (the consistent charset of a non-Unicode encoding) maps
+  // the case through Unicode: the codes to Unicode, the case mapping of the
+  // Unicode charset, and back. A character whose mapping has a character
+  // without a code in the charset stays as it is.
+  const nk_charset_t* mapped = NULL;
+  if (cs->kind == NK_CHARSET_KIND_MAPPED) {
+    mapped = cs;
+    cs = &nk_charset_unicode;
   }
 
   nk_casemap_state_t local = {0};
@@ -687,6 +722,7 @@ nk_casemap_t nk_encoding_case_map(
   // the rules of a language for them.
   bool ascii_fast =
     (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 &&
+    (mapped == NULL || mapped->ascii_identity) &&
     (!unicode || tailoring == NK_CASEMAP_TAILORING_NONE || tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY);
   // A table charset maps no code above its last entry.
   uint32_t last_code = !unicode && cs->case_map_count > 0 ? cs->case_maps[cs->case_map_count - 1].code : 0;
@@ -719,6 +755,24 @@ nk_casemap_t nk_encoding_case_map(
       break;
     }
 
+    // The code in the Unicode charset (through the table of a mapped charset).
+    uint32_t code = c.code;
+    if (mapped != NULL) {
+      code = nk_charset_mapped_to_unicode(mapped, c.code);
+      if (code == NK_CHARSET_UNMAPPED) {
+        // A code without a Unicode character (Co or Cn) has no mapping.
+        if (c.len > cap - written) {
+          break;
+        }
+        copy_char(dst + written, src + read, c.len);
+        written += c.len;
+        read += c.len;
+        bits = tracked != 0 ? next_state(bits, code, NK_CASE_CONTEXT_CCC_ZERO) & (tracked | STATE_STARTED)
+                            : (bits | STATE_STARTED);
+        continue;
+      }
+    }
+
     if (!unicode && c.code > last_code) {
       if (c.len > cap - written) {
         break;
@@ -734,11 +788,11 @@ nk_casemap_t nk_encoding_case_map(
     uint8_t classes = 0;
     if (unicode) {
       const struct nk_unicode_case_info* info =
-        &NK_UNICODE_CASE_INFOS[c.code < 0x110000 ? nk_unicode_case_info_index(c.code) : 0];
+        &NK_UNICODE_CASE_INFOS[code < 0x110000 ? nk_unicode_case_info_index(code) : 0];
       classes = info->classes;
       if (
         info->item == 0 &&
-        (c.code < 0x0049 || c.code > 0x03A3 || nk_charset_unicode_case_conditions(char_op, tailoring, c.code) == 0)
+        (code < 0x0049 || code > 0x03A3 || nk_charset_unicode_case_conditions(char_op, tailoring, code) == 0)
       ) {
         if (c.len > cap - written) {
           break;
@@ -746,30 +800,36 @@ nk_casemap_t nk_encoding_case_map(
         copy_char(dst + written, src + read, c.len);
         written += c.len;
         read += c.len;
-        bits = tracked != 0 ? next_state(bits, c.code, classes) & (tracked | STATE_STARTED) : (bits | STATE_STARTED);
+        bits = tracked != 0 ? next_state(bits, code, classes) & (tracked | STATE_STARTED) : (bits | STATE_STARTED);
         continue;
       }
     }
 
     uint32_t satisfied = NK_CASE_CONDITIONS_ISOLATED;
     if (contexts) {
-      uint32_t conditions = nk_charset_unicode_case_conditions(char_op, tailoring, c.code);
+      uint32_t conditions = nk_charset_unicode_case_conditions(char_op, tailoring, code);
       if (conditions != 0) {
         size_t next = read + c.len;
-        satisfied = satisfied_conditions(enc->scheme, conditions, bits, src + next, n - next);
+        satisfied = satisfied_conditions(enc->scheme, mapped, conditions, bits, src + next, n - next);
       }
     }
 
     uint32_t codes[NK_MAX_CASEMAP_LEN];
-    size_t count = map_code(cs, char_op, tailoring, c.code, satisfied, codes);
+    size_t count = map_code(cs, char_op, tailoring, code, satisfied, codes);
 
     // Encode the whole mapping first, so that a character is written entirely or not at all.
     uint8_t buf[NK_MAX_CASEMAP_LEN * NK_SCHEME_MAX_CHAR_LEN];
     size_t len = 0;
-    bool same = count == 1 && codes[0] == c.code;
+    bool same = count == 1 && codes[0] == code;
     if (!same) {
       for (size_t i = 0; i < count; i++) {
-        nk_encode_t e = nk_scheme_encode(enc->scheme, codes[i], buf + len, sizeof(buf) - len);
+        uint32_t to = mapped != NULL ? nk_charset_mapped_from_unicode(mapped, codes[i]) : codes[i];
+        if (to == NK_CHARSET_UNMAPPED) {
+          // Not in the charset; keep the character as it is.
+          same = true;
+          break;
+        }
+        nk_encode_t e = nk_scheme_encode(enc->scheme, to, buf + len, sizeof(buf) - len);
         if (e.status != NK_ENCODE_OK) {
           // The charset maps only to the characters of the scheme; keep the character as it is.
           same = true;
@@ -794,7 +854,7 @@ nk_casemap_t nk_encoding_case_map(
       modified = true;
     }
     read += c.len;
-    bits = tracked != 0 ? next_state(bits, c.code, classes) & (tracked | STATE_STARTED) : (bits | STATE_STARTED);
+    bits = tracked != 0 ? next_state(bits, code, classes) & (tracked | STATE_STARTED) : (bits | STATE_STARTED);
   }
 
   state->bits = bits;
@@ -809,7 +869,9 @@ size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, 
   // A character of k bytes maps to at most NK_MAX_CASEMAP_LEN characters of at
   // most k bytes each in the implemented schemes, except that an ASCII
   // character may map to a 2-byte one in UTF-8 (`i` to `İ` with :turkic).
-  if (enc->scheme == NK_SCHEME_UTF_8) {
+  // A mapped charset maps through Unicode, to at most NK_MAX_CASEMAP_LEN
+  // characters of the charset.
+  if (enc->scheme == NK_SCHEME_UTF_8 || (enc->charset_v != NULL && enc->charset_v->kind == NK_CHARSET_KIND_MAPPED)) {
     return n * NK_MAX_CASEMAP_LEN;
   }
   return n * 2;

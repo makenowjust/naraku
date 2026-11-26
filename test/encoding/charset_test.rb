@@ -350,12 +350,6 @@ class CharsetTest < Minitest::Test
     assert_equal 256, codes_of(ISO_8859_1, 'Any', :consistent).size
   end
 
-  # The consistent charset of a non-Unicode encoding has no case mapping of strings.
-  def test_consistent_charset_has_no_case_map
-    _, _, error, = SHIFT_JIS.case_map(:upcase, 'a'.b, mode: :consistent)
-    assert_equal(-520, error)
-  end
-
   # ==========================================================================
   # Property names
   # ==========================================================================

@@ -65,6 +65,16 @@ end
 puts '};'
 puts
 
+# The reverse table, for the case mapping (from the Unicode characters back to codes).
+puts "static const nk_charset_mapping_t #{prefix}_REVERSE_MAPPINGS[] = {"
+cs.unicode.sort_by { |code, u| [u, code] }.each_slice(4) do |slice|
+  puts "  #{slice.map { |code, u| "{#{hex(code)}, #{hex(u)}}," }.join(' ')}"
+end
+puts '};'
+puts
+
+ascii_identity = (0x00..0x7F).all? { cs.unicode[it] == it }
+
 [['VALID', ranges_of(valid)], ['PRIVATE_USE', ranges_of(private_use)]].each do |label, ranges|
   puts "static const uint32_t #{prefix}_#{label}[] = {"
   ranges.each_slice(4) { |slice| puts "  #{slice.map { |a, b| "#{hex(a)}, #{hex(b)}," }.join(' ')}" }
@@ -102,6 +112,8 @@ puts "  .unfold_count = #{unfolds.size},"
 puts "  .unfolds = #{prefix}_UNFOLDS,"
 puts "  .mapping_count = #{cs.unicode.size},"
 puts "  .mappings = #{prefix}_MAPPINGS,"
+puts "  .reverse_mappings = #{prefix}_REVERSE_MAPPINGS,"
+puts "  .ascii_identity = #{ascii_identity},"
 puts "  .valid_count = #{ranges_of(valid).size},"
 puts "  .valid = #{prefix}_VALID,"
 puts "  .private_use_count = #{ranges_of(private_use).size},"

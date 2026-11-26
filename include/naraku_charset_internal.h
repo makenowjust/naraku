@@ -137,6 +137,10 @@ struct nk_charset {
   /** The table from codes to Unicode, sorted by the code. */
   size_t mapping_count;
   const nk_charset_mapping_t* mappings;
+  /** The same entries sorted by the Unicode character (the reverse table). */
+  const nk_charset_mapping_t* reverse_mappings;
+  /** Whether every ASCII code maps to the same Unicode character. */
+  bool ascii_identity;
   /** The valid codes of the scheme, as ranges `[from, to]` (2 entries each). */
   size_t valid_count;
   const uint32_t* valid;
@@ -259,6 +263,11 @@ size_t nk_charset_unicode_case_map(
 );
 nk_error_t nk_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data);
 
+#define NK_CHARSET_UNMAPPED UINT32_MAX
+/** The Unicode character of `code` in a mapped charset, or `NK_CHARSET_UNMAPPED`. */
+uint32_t nk_charset_mapped_to_unicode(const nk_charset_t* cs, uint32_t code);
+/** The code of the Unicode character `u` in a mapped charset, or `NK_CHARSET_UNMAPPED`. */
+uint32_t nk_charset_mapped_from_unicode(const nk_charset_t* cs, uint32_t u);
 nk_prop_kind_t nk_charset_mapped_prop_kind(nk_cprop_t cprop);
 bool nk_charset_mapped_has(const nk_charset_t* cs, uint32_t code, nk_cprop_t cprop);
 /**
