@@ -230,10 +230,33 @@ end.freeze
 
 GENERATED_HEADERS = GENERATED_HEADER_RULES.keys.freeze
 
+# The generators read the UCD (`ruby tools/download_ucd.rb VERSION` puts it in
+# data/unicode/VERSION). Without it, they stop with an error and write nothing.
+UCD_DIR = "data/unicode/#{UNICODE_VERSION}/ucd".freeze
+
+def require_ucd
+  return if File.exist?(File.join(UCD_DIR, 'UnicodeData.txt'))
+
+  abort "#{UCD_DIR} is missing: run `ruby tools/download_ucd.rb #{UNICODE_VERSION}` to generate the headers."
+end
+
+# Runs the command of a rule with its output to `out` (in place of the target).
+def generate(target, rule, out)
+  sh(rule[:command].sub(/> #{Regexp.escape(target)}\z/, "> #{out}"))
+end
+
 GENERATED_HEADER_RULES.each do |target, rule|
   file target => rule[:deps] do
+    require_ucd
     mkdir_p File.dirname(target)
-    sh(rule[:command])
+    # Into a temporary file first, so that a failed generator leaves the header as it is.
+    tmp = "#{target}.tmp"
+    begin
+      generate(target, rule, tmp)
+      mv tmp, target
+    ensure
+      rm_f tmp
+    end
   end
 end
 
@@ -288,12 +311,13 @@ namespace :naraku do
   # generators.
   desc 'Check that the generated headers in the repository match the generators'
   task :check_generated do
+    require_ucd
     out_dir = 'build/check_generated'
     rm_rf out_dir
     stale = GENERATED_HEADER_RULES.filter_map do |target, rule|
       out = File.join(out_dir, target)
       mkdir_p File.dirname(out)
-      sh(rule[:command].sub(/> #{Regexp.escape(target)}\z/, "> #{out}"))
+      generate(target, rule, out)
       target unless FileUtils.compare_file(target, out)
     end
     abort "The generated headers differ from the generators: #{stale.join(', ')}" unless stale.empty?
