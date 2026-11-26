@@ -1,7 +1,8 @@
 /**
  * @file naraku_encoding.h
  *
- * The charset and encoding API (naming-scheme-charset-encoding, charset-data-only-host-loads, charset-components-compiled-per-encoding, compat-and-consistent-charsets).
+ * The charset and encoding API (naming-scheme-charset-encoding, charset-data-only-host-loads,
+ * charset-components-compiled-per-encoding, compat-and-consistent-charsets).
  *
  * - A charset answers the properties of codes: character properties, case
  *   folding. It is a data-only descriptor without function pointers, made by
