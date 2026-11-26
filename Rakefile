@@ -295,6 +295,13 @@ def run_c_tests(config, cc)
   sh(*args)
 end
 
+# Runs the proofs of the scheme API with CBMC and the check that no proof holds
+# vacuously (verify/cbmc/README.md). CBMC runs by hand, not on CI.
+def run_cbmc
+  args = %w[SCHEMES HARNESSES].filter_map { |name| "#{name}=#{ENV.fetch(name)}" if ENV.key?(name) }
+  sh 'make', '-k', '-C', 'verify/cbmc', "-j#{ENV.fetch('JOBS', Etc.nprocessors)}", *args, 'check'
+end
+
 namespace :naraku do
   desc 'Generate Unicode/cprop headers'
   task codegen: GENERATED_HEADERS
@@ -360,11 +367,8 @@ namespace :naraku do
   desc 'Run the tests in C built with Fil-C (FILC_CC: <fil-c>/build/bin/clang of a release, Linux only)'
   task(:test_c_filc) { run_c_tests('filc', ENV.fetch('FILC_CC') { abort 'Set FILC_CC to the clang of Fil-C.' }) }
 
-  desc 'Prove the properties of the scheme API with CBMC (verify/cbmc; SCHEMES=, HARNESSES=, JOBS=)'
-  task :cbmc do
-    args = %w[SCHEMES HARNESSES].filter_map { |name| "#{name}=#{ENV.fetch(name)}" if ENV.key?(name) }
-    sh 'make', '-C', 'verify/cbmc', "-j#{ENV.fetch('JOBS', Etc.nprocessors)}", *args
-  end
+  desc 'Prove the scheme API with CBMC and check that no proof holds vacuously (verify/cbmc; SCHEMES=, HARNESSES=, JOBS=)'
+  task(:cbmc) { run_cbmc }
 
   desc 'Format C source files'
   task :format do
