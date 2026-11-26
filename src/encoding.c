@@ -816,6 +816,11 @@ nk_casemap_t nk_encoding_case_map(
     (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 &&
     (mapped == NULL || mapped->ascii_identity) &&
     (!unicode || tailoring == NK_CASEMAP_TAILORING_NONE || tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY);
+  bool unit_ascii_fast = unicode && mapped == NULL &&
+                         (enc->scheme == NK_SCHEME_UTF_16LE || enc->scheme == NK_SCHEME_UTF_16BE ||
+                          enc->scheme == NK_SCHEME_UTF_32LE || enc->scheme == NK_SCHEME_UTF_32BE) &&
+                         (tailoring == NK_CASEMAP_TAILORING_NONE || tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY);
+  bool big_endian = enc->scheme == NK_SCHEME_UTF_16BE || enc->scheme == NK_SCHEME_UTF_32BE;
   // A table charset maps no code above its last entry.
   uint32_t last_code = !unicode && cs->case_map_count > 0 ? cs->case_maps[cs->case_map_count - 1].code : 0;
 
@@ -845,6 +850,25 @@ nk_casemap_t nk_encoding_case_map(
     if (c.status != NK_CHAR_VALID) {
       result.error = NK_ERR_INVALID_BYTE_SEQUENCE;
       break;
+    }
+
+    // An ASCII character of UTF-16 and UTF-32 maps without the charset, as
+    // in the ASCII-compatible schemes (one code unit, in its byte order).
+    if (c.code < 0x80 && unit_ascii_fast) {
+      if (c.len > cap - written) {
+        break;
+      }
+      uint8_t to = ascii_case_map(char_op, (uint8_t)c.code);
+      copy_char(dst + written, src + read, c.len);
+      dst[written + (big_endian ? c.len - 1 : 0)] = to;
+      written += c.len;
+      read += c.len;
+      modified |= to != c.code;
+      bits = tracked != 0
+               ? next_state(bits, c.code, NK_UNICODE_CASE_INFOS[nk_unicode_case_info_index(c.code)].classes) &
+                   (tracked | STATE_STARTED)
+               : (bits | STATE_STARTED);
+      continue;
     }
 
     // The code in the Unicode charset (through the table of a mapped charset).

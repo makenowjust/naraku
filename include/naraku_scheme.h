@@ -305,6 +305,22 @@ NARAKU_INLINE nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, s
   if (s == NK_SCHEME_UTF_8) {
     return nk_scheme_utf_8_next_inline(p, n);
   }
+  // A code unit of UTF-16 out of the surrogates, and a valid one of UTF-32.
+  if ((s == NK_SCHEME_UTF_16LE || s == NK_SCHEME_UTF_16BE) && n >= 2) {
+    uint32_t u = s == NK_SCHEME_UTF_16LE ? ((uint32_t)p[1] << 8) | p[0] : ((uint32_t)p[0] << 8) | p[1];
+    if (u < 0xD800 || u > 0xDFFF) {
+      nk_char_t r = {u, 2, 0, 0};
+      return r;
+    }
+  } else if ((s == NK_SCHEME_UTF_32LE || s == NK_SCHEME_UTF_32BE) && n >= 4) {
+    uint32_t u = s == NK_SCHEME_UTF_32LE
+                   ? ((uint32_t)p[3] << 24) | ((uint32_t)p[2] << 16) | ((uint32_t)p[1] << 8) | p[0]
+                   : ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+    if (u < 0xD800 || (u > 0xDFFF && u <= 0x10FFFF)) {
+      nk_char_t r = {u, 4, 0, 0};
+      return r;
+    }
+  }
   return nk_scheme_next(s, p, n);
 }
 
