@@ -28,8 +28,10 @@ USER_DEFINED_AREAS = {
   'gb2312' => [0xAAA1..0xAFFE, 0xF8A1..0xFEFE],
   # GB12345: the same, without its rows 88 and 89 (which have characters).
   'gb12345' => [0xAAA1..0xAFFE, 0xFAA1..0xFEFE],
-  # GBK: the user-defined areas 1 (AAA1..AFFE), 2 (F8A1..FEFE) and 3 (A140..A7A0, second bytes 40..A0).
-  'gbk' => [0xAAA1..0xAFFE, 0xF8A1..0xFEFE, *(0xA1..0xA7).map { ((it << 8) | 0x40)..((it << 8) | 0xA0) }],
+  # GBK: the user-defined areas 1 (AAA1..AFFE) and 2 (F8A1..FEFE) with the second bytes A1..FE, and 3
+  # (A140..A7A0) with the second bytes 40..A0 (the codes between are GBK/4 and GBK/5).
+  'gbk' => [*[*0xAA..0xAF, *0xF8..0xFE].map { ((it << 8) | 0xA1)..((it << 8) | 0xFE) },
+            *(0xA1..0xA7).map { ((it << 8) | 0x40)..((it << 8) | 0xA0) }],
 }.freeze
 
 # The code of the index `index` of the linear area (as nk_charset_linear_code).

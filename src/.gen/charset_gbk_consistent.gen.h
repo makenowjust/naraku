@@ -2039,7 +2039,7 @@ static const uint32_t NK_CHARSET_GBK_CONSISTENT_PRIVATE_USE[] = {
   0xA740, 0xA77E, 0xA780, 0xA7A0, 0xAAA1, 0xAAFE, 0xABA1, 0xABFE,
   0xACA1, 0xACFE, 0xADA1, 0xADFE, 0xAEA1, 0xAEFE, 0xAFA1, 0xAFFE,
   0xF8A1, 0xF8FE, 0xF9A1, 0xF9FE, 0xFAA1, 0xFAFE, 0xFBA1, 0xFBFE,
-  0xFCA1, 0xFCFE, 0xFDA1, 0xFDFE, 0xFE50, 0xFE7E, 0xFE80, 0xFEFE,
+  0xFCA1, 0xFCFE, 0xFDA1, 0xFDFE, 0xFEA1, 0xFEFE,
 };
 
 static const nk_charset_fold_t NK_CHARSET_GBK_CONSISTENT_FOLDS[] = {
@@ -2307,6 +2307,6 @@ const nk_charset_t nk_charset_gbk_consistent = {
   .ascii_identity = true,
   .valid_count = 253,
   .valid = NK_CHARSET_GBK_CONSISTENT_VALID,
-  .private_use_count = 28,
+  .private_use_count = 27,
   .private_use = NK_CHARSET_GBK_CONSISTENT_PRIVATE_USE,
 };

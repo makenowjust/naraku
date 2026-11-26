@@ -84,6 +84,7 @@ class SimplifiedChineseTest < Minitest::Test
     assert has?(GBK, 0xA2E3, 'Cn') # € in GB18030
     assert has?(GBK, 0xA6D9, 'Cn') # ︐ in GB18030
     assert has?(GBK, 0xA2AB, 'Cn')
+    assert has?(GBK, 0xFE50, 'Cn') # between the user-defined areas (a CJK radical in GB18030)
     # Ⅰ and ⅰ fold (both in GBK).
     assert_equal [0xA2A1], GBK.fold(0xA2F1, mode: :consistent)
   end
