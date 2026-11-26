@@ -45,11 +45,12 @@ void harness(void) {
     // code unit of a surrogate pair is a valid character by itself.
     if (PROOF_SCHEME != NK_SCHEME_WTF_16LE && PROOF_SCHEME != NK_SCHEME_WTF_16BE) {
       size_t k = nondet_size_t();
-      __CPROVER_assume(k >= 1 && k < r.len);
-      PROOF_ASSERT(
-        nk_scheme_next(PROOF_SCHEME, p, k).status == NK_CHAR_INCOMPLETE,
-        "a proper prefix of a valid character is incomplete"
-      );
+      if (k >= 1 && k < r.len) {
+        PROOF_ASSERT(
+          nk_scheme_next(PROOF_SCHEME, p, k).status == NK_CHAR_INCOMPLETE,
+          "a proper prefix of a valid character is incomplete"
+        );
+      }
     }
 
     // The code.
@@ -80,11 +81,12 @@ void harness(void) {
       PROOF_ASSERT(r.missing >= 1, "an incomplete character misses at least 1 byte");
       PROOF_ASSERT(n + r.missing <= info->max_len, "an incomplete character with the missing bytes is not too long");
       size_t k = nondet_size_t();
-      __CPROVER_assume(k >= 1 && k < n);
-      PROOF_ASSERT(
-        nk_scheme_next(PROOF_SCHEME, p, k).status == NK_CHAR_INCOMPLETE,
-        "a proper prefix of an incomplete character is incomplete"
-      );
+      if (k >= 1 && k < n) {
+        PROOF_ASSERT(
+          nk_scheme_next(PROOF_SCHEME, p, k).status == NK_CHAR_INCOMPLETE,
+          "a proper prefix of an incomplete character is incomplete"
+        );
+      }
     } else {
       PROOF_ASSERT(r.missing == 0, "an invalid character has no missing bytes");
     }

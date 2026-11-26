@@ -66,19 +66,21 @@ void harness(void) {
     if (head < pos) {
       PROOF_ASSERT(!is_cont(p[head]) && head + utf_8_declared(p[head]) > pos, "a head before the position covers it");
       size_t i = nondet_size_t();
-      __CPROVER_assume(i > head && i <= pos);
-      PROOF_ASSERT(is_cont(p[i]), "only continuation bytes follow the head up to the position");
+      if (i > head && i <= pos) {
+        PROOF_ASSERT(is_cont(p[i]), "only continuation bytes follow the head up to the position");
+      }
     } else {
       size_t q = nondet_size_t();
-      __CPROVER_assume(q < pos && pos - q <= 3 && !is_cont(p[q]));
-      bool conts = true;
-      for (size_t i = q + 1; i <= pos; i++) {
-        conts = conts && is_cont(p[i]);
+      if (q < pos && pos - q <= 3 && !is_cont(p[q])) {
+        bool conts = true;
+        for (size_t i = q + 1; i <= pos; i++) {
+          conts = conts && is_cont(p[i]);
+        }
+        PROOF_ASSERT(
+          !conts || q + utf_8_declared(p[q]) <= pos,
+          "no first byte within 3 bytes before covers the position"
+        );
       }
-      PROOF_ASSERT(
-        !conts || q + utf_8_declared(p[q]) <= pos,
-        "no first byte within 3 bytes before covers the position"
-      );
     }
   }
 }

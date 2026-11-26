@@ -31,8 +31,7 @@ void harness(void) {
   uint8_t* p = proof_bytes(len);
   nk_char_t r = nk_scheme_next(PROOF_SCHEME, p, len);
   size_t i = nondet_size_t();
-  __CPROVER_assume(i >= 1 && i < len);
-  if (r.status == NK_CHAR_VALID && r.len == len) {
+  if (r.status == NK_CHAR_VALID && r.len == len && i >= 1 && i < len) {
     PROOF_ASSERT(
       nk_scheme_can_be_non_first_byte(PROOF_SCHEME, p[i]),
       "a byte after the first byte of a valid character can be a non-first byte"

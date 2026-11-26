@@ -34,9 +34,10 @@ void harness(void) {
     "the invalid subpart is the minimal unit or the start of a character"
   );
   size_t k = nondet_size_t();
-  __CPROVER_assume(k > span && k <= n);
-  PROOF_ASSERT(
-    nk_scheme_next(PROOF_SCHEME, p, k).status != NK_CHAR_INCOMPLETE,
-    "no longer prefix is the start of a character"
-  );
+  if (k > span && k <= n) {
+    PROOF_ASSERT(
+      nk_scheme_next(PROOF_SCHEME, p, k).status != NK_CHAR_INCOMPLETE,
+      "no longer prefix is the start of a character"
+    );
+  }
 }
