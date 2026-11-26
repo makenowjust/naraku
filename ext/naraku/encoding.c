@@ -250,38 +250,47 @@ static VALUE encoding_fold(VALUE self, VALUE code, VALUE flags, VALUE mode) {
   return codes_to_array(folded, len);
 }
 
-// Returns `[read, written_bytes, error, modified]`.
-static VALUE encoding_case_map(VALUE self, VALUE op, VALUE options, VALUE bytes, VALUE cap, VALUE mode) {
+// Returns `[read, written_bytes, error, modified, state]` (`state` is the bits of `nk_casemap_state_t`).
+static VALUE encoding_case_map(VALUE self, VALUE op, VALUE tailoring, VALUE bytes, VALUE cap, VALUE mode, VALUE state) {
   StringValue(bytes);
   size_t capacity =
     NIL_P(cap) ? nk_encoding_case_map_bound(naraku_encoding_get(self), (nk_casemap_op_t)NUM2INT(op), BYTES_LEN(bytes))
                : NUM2SIZET(cap);
   VALUE out = rb_str_buf_new((long)(capacity > 0 ? capacity : 1));
+  nk_casemap_state_t st = {.bits = NUM2UINT(state)};
   nk_casemap_t r = nk_encoding_case_map(
     naraku_encoding_get(self),
     get_mode(mode),
     (nk_casemap_op_t)NUM2INT(op),
-    NUM2UINT(options),
+    (nk_casemap_tailoring_t)NUM2INT(tailoring),
+    &st,
     BYTES_PTR(bytes),
     BYTES_LEN(bytes),
     (uint8_t*)RSTRING_PTR(out),
     capacity
   );
   rb_str_set_len(out, (long)r.written);
-  return rb_ary_new_from_args(4, SIZET2NUM(r.read), out, INT2NUM(r.error), r.modified ? Qtrue : Qfalse);
+  return rb_ary_new_from_args(
+    5,
+    SIZET2NUM(r.read),
+    out,
+    INT2NUM(r.error),
+    r.modified ? Qtrue : Qfalse,
+    UINT2NUM(st.bits)
+  );
 }
 
 static VALUE encoding_case_map_bound(VALUE self, VALUE op, VALUE n) {
   return SIZET2NUM(nk_encoding_case_map_bound(naraku_encoding_get(self), (nk_casemap_op_t)NUM2INT(op), NUM2SIZET(n)));
 }
 
-static VALUE encoding_case_map_code(VALUE self, VALUE op, VALUE options, VALUE code, VALUE mode) {
+static VALUE encoding_case_map_code(VALUE self, VALUE op, VALUE tailoring, VALUE code, VALUE mode) {
   uint32_t codes[NK_MAX_CASEMAP_LEN];
   size_t len = nk_encoding_case_map_code(
     naraku_encoding_get(self),
     get_mode(mode),
     (nk_casemap_op_t)NUM2INT(op),
-    NUM2UINT(options),
+    (nk_casemap_tailoring_t)NUM2INT(tailoring),
     NUM2UINT(code),
     codes
   );
@@ -423,7 +432,7 @@ void Init_naraku_encoding(void) {
   rb_define_method(naraku_cEncoding, "count", encoding_count, 1);
   rb_define_method(naraku_cEncoding, "offset_of", encoding_offset_of, 2);
   rb_define_method(naraku_cEncoding, "count_valid", encoding_count_valid, 1);
-  rb_define_method(naraku_cEncoding, "_case_map", encoding_case_map, 5);
+  rb_define_method(naraku_cEncoding, "_case_map", encoding_case_map, 6);
   rb_define_method(naraku_cEncoding, "_case_map_code", encoding_case_map_code, 4);
   rb_define_method(naraku_cEncoding, "_case_map_bound", encoding_case_map_bound, 2);
   rb_define_method(naraku_cEncoding, "offset_of_valid", encoding_offset_of_valid, 2);

@@ -146,6 +146,9 @@ typedef enum nk_error {
 
   // Errors related to charsets:
   NK_ERR_CHARSET_NOT_AVAILABLE = -520,
+
+  // Errors related to options:
+  NK_ERR_INVALID_CASEMAP_TAILORING = -530,
 } nk_error_t;
 
 /**

@@ -133,6 +133,8 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"unsupported character property";
     case NK_ERR_CHARSET_NOT_AVAILABLE:
       return (const uint8_t*)"charset is not available for this encoding";
+    case NK_ERR_INVALID_CASEMAP_TAILORING:
+      return (const uint8_t*)"invalid tailoring for this case mapping";
   }
 
   return (const uint8_t*)"BUG: unknown error";

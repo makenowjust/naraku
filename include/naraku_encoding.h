@@ -310,8 +310,6 @@ typedef enum {
   /**
    * Ruby's String#capitalize: downcase the whole input, then the titlecase of
    * the first character of the result (capitalize-follows-ruby-definition).
-   * To continue after a call that read some characters, use
-   * `NK_CASEMAP_DOWNCASE`.
    */
   NK_CASEMAP_CAPITALIZE = 2,
   NK_CASEMAP_SWAPCASE = 3,
@@ -320,19 +318,18 @@ typedef enum {
 } nk_casemap_op_t;
 
 /**
- * Options of case mapping (bitwise OR).
+ * The tailoring of case mapping: one of them (they exclude each other).
  */
-enum {
+typedef enum {
+  /** The default case mapping. */
+  NK_CASEMAP_TAILORING_NONE = 0,
   /** Only ASCII characters are changed (`:ascii`). */
-  NK_CASEMAP_ASCII_ONLY = 1U << 0,
-  /** Turkic/Azeri rules for dotted and dotless I (`:turkic`). */
-  NK_CASEMAP_TURKIC = 1U << 1,
-  /**
-   * Lithuanian rules (`:lithuanian`). Not implemented: it has no effect, as in
-   * Ruby (Onigmo).
-   */
-  NK_CASEMAP_LITHUANIAN = 1U << 2,
-};
+  NK_CASEMAP_TAILORING_ASCII_ONLY = 1,
+  /** The Turkic and Azeri rules for dotted and dotless I (`:turkic`). */
+  NK_CASEMAP_TAILORING_TURKIC = 2,
+  /** The Lithuanian rules (`:lithuanian`). Not with `NK_CASEMAP_FOLD`. */
+  NK_CASEMAP_TAILORING_LITHUANIAN = 3,
+} nk_casemap_tailoring_t;
 
 /**
  * The maximum number of codes one code maps to.
@@ -359,19 +356,47 @@ typedef struct {
 } nk_casemap_t;
 
 /**
+ * What precedes the next character of a case mapping that continues over
+ * calls of `nk_encoding_case_map`: the contexts of the conditional mappings
+ * (Final_Sigma, After_Soft_Dotted and After_I), and whether the first character
+ * has been mapped (for `NK_CASEMAP_CAPITALIZE`). Start with
+ * `NK_CASEMAP_STATE_INIT` at the start of the text.
+ */
+typedef struct {
+  uint32_t bits;
+} nk_casemap_state_t;
+
+#define NK_CASEMAP_STATE_INIT {0}
+
+/**
  * Maps the case of `src[0..n)` into `dst[0..cap)` with the charset of mode `m`
  * (the buffer takes its capacity).
  *
+ * The Unicode charset follows the default case conversion of the Unicode
+ * Standard (3.13), with the conditional mappings of SpecialCasing.txt and the
+ * Turkic and Lithuanian rules (case-map-follows-unicode). Their conditions look
+ * at the characters before (kept in `*state`) and after (in `src`), so `src`
+ * must extend to the end of the text.
+ *
  * It writes whole characters only: when the mapping of the next character does
  * not fit in the rest of `dst`, it stops before the character. Call it again
- * with the rest of the input to continue.
+ * with the rest of the input and the same `state` to continue (the same `op`,
+ * also for `NK_CASEMAP_CAPITALIZE`). `state` may be NULL for a text mapped in
+ * one call.
+ *
+ * Returns `NK_ERR_INVALID_CASEMAP_TAILORING` in `error` for
+ * `NK_CASEMAP_TAILORING_LITHUANIAN` with `NK_CASEMAP_FOLD` (Unicode has no
+ * Lithuanian case folding) and for a value out of `nk_casemap_tailoring_t`.
+ * `NK_CASEMAP_FOLD` with `NK_CASEMAP_TAILORING_TURKIC` is the Turkic case
+ * folding, and with `NK_CASEMAP_TAILORING_ASCII_ONLY` the case folding of ASCII.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_casemap_t nk_encoding_case_map(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_casemap_op_t op,
-  uint32_t options,
+  nk_casemap_tailoring_t tailoring,
+  nk_casemap_state_t* state,
   const uint8_t* src,
   size_t n,
   uint8_t* dst,
@@ -388,16 +413,17 @@ size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, 
 /**
  * Maps the case of one code: writes the codes to `out_codes`
  * (`NK_MAX_CASEMAP_LEN` codes) and returns their number (at least 1; a code
- * without the mapping maps to itself). `NK_CASEMAP_CAPITALIZE` capitalizes the
- * code as a string of one character: the titlecase of the first code of its
- * downcase, followed by the rest of its downcase.
+ * without the mapping maps to itself), as a text of the code alone (for the
+ * conditions of the mappings). `NK_CASEMAP_CAPITALIZE` capitalizes the code:
+ * the titlecase of the first code of its downcase, followed by the rest of its
+ * downcase. Returns 0 for an invalid tailoring (see `nk_encoding_case_map`).
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_case_map_code(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_casemap_op_t op,
-  uint32_t options,
+  nk_casemap_tailoring_t tailoring,
   uint32_t code,
   uint32_t* out_codes
 );

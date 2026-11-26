@@ -200,33 +200,51 @@ nk_error_t nk_encoding_each_fold(
 //
 // ============================================================================
 
-static size_t
-case_map_code(const nk_charset_t* cs, nk_casemap_op_t op, uint32_t options, uint32_t code, uint32_t* out_codes) {
+static size_t case_map_code(
+  const nk_charset_t* cs,
+  nk_casemap_op_t op,
+  nk_casemap_tailoring_t tailoring,
+  uint32_t code,
+  uint32_t satisfied,
+  uint32_t* out_codes
+) {
   switch (cs->kind) {
     case NK_CHARSET_KIND_UNICODE:
-      return nk_charset_unicode_case_map(op, options, code, out_codes);
+      return nk_charset_unicode_case_map(op, tailoring, code, satisfied, out_codes);
     case NK_CHARSET_KIND_TABLE:
-      return nk_charset_table_case_map(cs, op, options, code, out_codes);
+      return nk_charset_table_case_map(cs, op, tailoring, code, out_codes);
   }
   out_codes[0] = code;
   return 1;
 }
 
-// Maps the case of one code. For `NK_CASEMAP_CAPITALIZE`, it follows Ruby's
-// definition of String#capitalize (capitalize-follows-ruby-definition):
-// downcase the code, then the titlecase of the first code of the result. (The
-// charsets take `NK_CASEMAP_CAPITALIZE` as the titlecase of one code.) The
-// generators check that the result has at most NK_MAX_CASEMAP_LEN codes.
-static size_t
-map_code(const nk_charset_t* cs, nk_casemap_op_t op, uint32_t options, uint32_t code, uint32_t* out_codes) {
+// Maps the case of one code, where `satisfied` is the set of the conditions of
+// SpecialCasing.txt that hold at the code. For `NK_CASEMAP_CAPITALIZE`, it
+// follows Ruby's definition of String#capitalize
+// (capitalize-follows-ruby-definition): downcase the code, then the titlecase
+// of the first code of the result (the titlecase of a code at the start of the
+// text, so without the conditions). The charsets take `NK_CASEMAP_CAPITALIZE`
+// as the titlecase of one code. The generators check that the result has at
+// most NK_MAX_CASEMAP_LEN codes.
+static size_t map_code(
+  const nk_charset_t* cs,
+  nk_casemap_op_t op,
+  nk_casemap_tailoring_t tailoring,
+  uint32_t code,
+  uint32_t satisfied,
+  uint32_t* out_codes
+) {
   if (op != NK_CASEMAP_CAPITALIZE) {
-    return case_map_code(cs, op, options, code, out_codes);
+    return case_map_code(cs, op, tailoring, code, satisfied, out_codes);
   }
 
   uint32_t lower[NK_MAX_CASEMAP_LEN];
-  size_t lower_len = case_map_code(cs, NK_CASEMAP_DOWNCASE, options, code, lower);
+  size_t lower_len = case_map_code(cs, NK_CASEMAP_DOWNCASE, tailoring, code, satisfied, lower);
+  if (lower_len == 0) {
+    return 0;
+  }
   uint32_t title[NK_MAX_CASEMAP_LEN];
-  size_t title_len = case_map_code(cs, NK_CASEMAP_CAPITALIZE, options, lower[0], title);
+  size_t title_len = case_map_code(cs, NK_CASEMAP_CAPITALIZE, tailoring, lower[0], NK_CASE_CONDITIONS_ISOLATED, title);
   if (title_len + lower_len - 1 > NK_MAX_CASEMAP_LEN) {
     // Not in the generated data; keep the code as it is rather than truncate.
     out_codes[0] = code;
@@ -238,38 +256,164 @@ map_code(const nk_charset_t* cs, nk_casemap_op_t op, uint32_t options, uint32_t 
   return title_len + lower_len - 1;
 }
 
+// The tailorings an operation accepts (case-map-follows-unicode).
+static bool case_map_tailoring_valid(nk_casemap_op_t op, nk_casemap_tailoring_t tailoring) {
+  switch (tailoring) {
+    case NK_CASEMAP_TAILORING_NONE:
+    case NK_CASEMAP_TAILORING_ASCII_ONLY:
+    case NK_CASEMAP_TAILORING_TURKIC:
+      return true;
+    case NK_CASEMAP_TAILORING_LITHUANIAN:
+      // The case folding has the Turkic rules (CaseFolding.txt, status T), but no Lithuanian ones.
+      return op != NK_CASEMAP_FOLD;
+  }
+  return false;
+}
+
 size_t nk_encoding_case_map_code(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_casemap_op_t op,
-  uint32_t options,
+  nk_casemap_tailoring_t tailoring,
   uint32_t code,
   uint32_t* out_codes
 ) {
+  if (!case_map_tailoring_valid(op, tailoring)) {
+    return 0;
+  }
   const nk_charset_t* cs = charset_of(enc, m);
   if (cs == NULL) {
     out_codes[0] = code;
     return 1;
   }
-  return map_code(cs, op, options, code, out_codes);
+  return map_code(cs, op, tailoring, code, NK_CASE_CONDITIONS_ISOLATED, out_codes);
+}
+
+// The bits of `nk_casemap_state_t`: what precedes the next character.
+enum {
+  // The first character has been mapped (for `NK_CASEMAP_CAPITALIZE`).
+  STATE_STARTED = 1U << 0,
+  // A cased character, then zero or more case-ignorable ones (Final_Sigma).
+  STATE_CASED_BEFORE = 1U << 1,
+  // A Soft_Dotted character, then no character of the combining class 0 or 230 (After_Soft_Dotted).
+  STATE_SOFT_DOTTED_BEFORE = 1U << 2,
+  // `I`, then no character of the combining class 0 or 230 (After_I).
+  STATE_I_BEFORE = 1U << 3,
+};
+
+static uint32_t next_state(uint32_t state, uint32_t code, uint8_t classes) {
+  uint32_t next = STATE_STARTED;
+  bool blocks = (classes & (NK_CASE_CONTEXT_CCC_ZERO | NK_CASE_CONTEXT_CCC_ABOVE)) != 0;
+  if (
+    (classes & NK_CASE_CONTEXT_CASED) != 0 ||
+    ((classes & NK_CASE_CONTEXT_CASE_IGNORABLE) != 0 && (state & STATE_CASED_BEFORE) != 0)
+  ) {
+    next |= STATE_CASED_BEFORE;
+  }
+  if ((classes & NK_CASE_CONTEXT_SOFT_DOTTED) != 0 || (!blocks && (state & STATE_SOFT_DOTTED_BEFORE) != 0)) {
+    next |= STATE_SOFT_DOTTED_BEFORE;
+  }
+  if (code == 'I' || (!blocks && (state & STATE_I_BEFORE) != 0)) {
+    next |= STATE_I_BEFORE;
+  }
+  return next;
+}
+
+// Evaluates the conditions in `conditions` at a character, from the state
+// (what precedes it) and the characters after it in `src[0..n)`.
+static uint32_t
+satisfied_conditions(nk_scheme_t scheme, uint32_t conditions, uint32_t state, const uint8_t* src, size_t n) {
+  uint32_t satisfied = NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_NONE);
+  if ((state & STATE_SOFT_DOTTED_BEFORE) != 0) {
+    satisfied |= NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_AFTER_SOFT_DOTTED);
+  }
+  if ((state & STATE_I_BEFORE) != 0) {
+    satisfied |= NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_AFTER_I);
+  }
+
+  // Look ahead.
+  bool cased_after = false;
+  bool more_above = false;
+  bool before_dot = false;
+  bool scan_cased =
+    (conditions & NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_FINAL_SIGMA)) != 0 && (state & STATE_CASED_BEFORE) != 0;
+  bool scan_above = (conditions & NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_MORE_ABOVE)) != 0;
+  bool scan_dot = (conditions & (NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_BEFORE_DOT) |
+                                 NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_NOT_BEFORE_DOT))) != 0;
+  size_t i = 0;
+  while ((scan_cased || scan_above || scan_dot) && i < n) {
+    nk_char_t c = nk_scheme_next(scheme, src + i, n - i);
+    if (c.status != NK_CHAR_VALID) {
+      break;
+    }
+    i += c.len;
+    uint8_t classes = nk_charset_unicode_case_context_classes(c.code);
+    bool blocks = (classes & (NK_CASE_CONTEXT_CCC_ZERO | NK_CASE_CONTEXT_CCC_ABOVE)) != 0;
+    if (scan_cased) {
+      if ((classes & NK_CASE_CONTEXT_CASED) != 0) {
+        cased_after = true;
+        scan_cased = false;
+      } else if ((classes & NK_CASE_CONTEXT_CASE_IGNORABLE) == 0) {
+        scan_cased = false;
+      }
+    }
+    if (scan_above) {
+      if ((classes & NK_CASE_CONTEXT_CCC_ABOVE) != 0) {
+        more_above = true;
+      }
+      if (blocks) {
+        scan_above = false;
+      }
+    }
+    if (scan_dot) {
+      if (c.code == 0x0307) {
+        before_dot = true;
+      }
+      if (c.code == 0x0307 || blocks) {
+        scan_dot = false;
+      }
+    }
+  }
+
+  if ((state & STATE_CASED_BEFORE) != 0 && !cased_after) {
+    satisfied |= NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_FINAL_SIGMA);
+  }
+  if (more_above) {
+    satisfied |= NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_MORE_ABOVE);
+  }
+  satisfied |= NK_CASE_CONDITION_BIT(before_dot ? NK_CASE_CONDITION_BEFORE_DOT : NK_CASE_CONDITION_NOT_BEFORE_DOT);
+  return satisfied;
 }
 
 nk_casemap_t nk_encoding_case_map(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_casemap_op_t op,
-  uint32_t options,
+  nk_casemap_tailoring_t tailoring,
+  nk_casemap_state_t* state,
   const uint8_t* src,
   size_t n,
   uint8_t* dst,
   size_t cap
 ) {
   nk_casemap_t result = {.read = 0, .written = 0, .error = NK_SUCCESS, .modified = false};
+  if (!case_map_tailoring_valid(op, tailoring)) {
+    result.error = NK_ERR_INVALID_CASEMAP_TAILORING;
+    return result;
+  }
   const nk_charset_t* cs = charset_of(enc, m);
   if (cs == NULL) {
     result.error = NK_ERR_CHARSET_NOT_AVAILABLE;
     return result;
   }
+
+  nk_casemap_state_t local = {0};
+  if (state == NULL) {
+    state = &local;
+  }
+  // The contexts matter only for the Unicode charset, and not for the case folding.
+  bool contexts =
+    cs->kind == NK_CHARSET_KIND_UNICODE && op != NK_CASEMAP_FOLD && tailoring != NK_CASEMAP_TAILORING_ASCII_ONLY;
 
   while (result.read < n) {
     nk_char_t c = nk_scheme_next(enc->scheme, src + result.read, n - result.read);
@@ -278,8 +422,21 @@ nk_casemap_t nk_encoding_case_map(
       return result;
     }
 
+    nk_casemap_op_t char_op =
+      op == NK_CASEMAP_CAPITALIZE && (state->bits & STATE_STARTED) != 0 ? NK_CASEMAP_DOWNCASE : op;
+    uint32_t satisfied = NK_CASE_CONDITIONS_ISOLATED;
+    if (contexts) {
+      // For capitalize, the conditions are those of the downcase.
+      nk_casemap_op_t condition_op = char_op == NK_CASEMAP_CAPITALIZE ? NK_CASEMAP_DOWNCASE : char_op;
+      uint32_t conditions = nk_charset_unicode_case_conditions(condition_op, tailoring, c.code);
+      if (conditions != 0) {
+        size_t next = result.read + c.len;
+        satisfied = satisfied_conditions(enc->scheme, conditions, state->bits, src + next, n - next);
+      }
+    }
+
     uint32_t codes[NK_MAX_CASEMAP_LEN];
-    size_t count = map_code(cs, op, options, c.code, codes);
+    size_t count = map_code(cs, char_op, tailoring, c.code, satisfied, codes);
 
     // Encode the whole mapping first, so that a character is written entirely or not at all.
     uint8_t buf[NK_MAX_CASEMAP_LEN * NK_SCHEME_MAX_CHAR_LEN];
@@ -307,9 +464,8 @@ nk_casemap_t nk_encoding_case_map(
     if (count != 1 || codes[0] != c.code) {
       result.modified = true;
     }
-    if (op == NK_CASEMAP_CAPITALIZE) {
-      op = NK_CASEMAP_DOWNCASE;
-    }
+    state->bits = contexts ? next_state(state->bits, c.code, nk_charset_unicode_case_context_classes(c.code))
+                           : (state->bits | STATE_STARTED);
   }
   return result;
 }

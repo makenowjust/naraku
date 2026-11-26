@@ -141,7 +141,55 @@ size_t nk_charset_unicode_unfold(
   nk_unfold_item_t* out_items,
   size_t cap
 );
-size_t nk_charset_unicode_case_map(nk_casemap_op_t op, uint32_t options, uint32_t code, uint32_t* out_codes);
+/**
+ * The classes of a code for the conditions of the case mapping (the Unicode
+ * Standard, 3.13, Table 3-17): `NK_CASE_CONTEXT_*` (bitwise OR).
+ */
+enum {
+  NK_CASE_CONTEXT_CASED = 1U << 0,
+  NK_CASE_CONTEXT_CASE_IGNORABLE = 1U << 1,
+  NK_CASE_CONTEXT_SOFT_DOTTED = 1U << 2,
+  NK_CASE_CONTEXT_CCC_ZERO = 1U << 3,  /**< Canonical_Combining_Class 0 */
+  NK_CASE_CONTEXT_CCC_ABOVE = 1U << 4, /**< Canonical_Combining_Class 230 (Above) */
+};
+uint8_t nk_charset_unicode_case_context_classes(uint32_t code);
+
+/**
+ * The conditions of SpecialCasing.txt, as bits of a `satisfied` set
+ * (`NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_*)`).
+ */
+enum {
+  NK_CASE_CONDITION_NONE = 0, /**< always satisfied */
+  NK_CASE_CONDITION_FINAL_SIGMA = 1,
+  NK_CASE_CONDITION_AFTER_SOFT_DOTTED = 2,
+  NK_CASE_CONDITION_MORE_ABOVE = 3,
+  NK_CASE_CONDITION_BEFORE_DOT = 4,
+  NK_CASE_CONDITION_NOT_BEFORE_DOT = 5,
+  NK_CASE_CONDITION_AFTER_I = 6,
+};
+#define NK_CASE_CONDITION_BIT(condition) (1U << (condition))
+/** The conditions that hold for a code without context (alone in the text). */
+#define NK_CASE_CONDITIONS_ISOLATED \
+  (NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_NONE) | NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_NOT_BEFORE_DOT))
+
+/**
+ * Returns the conditions the conditional mappings of `code` use with `op` and
+ * `tailoring` (0 if `code` has none).
+ */
+uint32_t nk_charset_unicode_case_conditions(nk_casemap_op_t op, nk_casemap_tailoring_t tailoring, uint32_t code);
+
+/**
+ * Maps the case of `code`, where `satisfied` is the set of the conditions that
+ * hold at the code. `NK_CASEMAP_CAPITALIZE` is the titlecase of the code.
+ * Returns the number of the codes (may be 0).
+ */
+size_t nk_charset_unicode_case_map(
+  nk_casemap_op_t op,
+  nk_casemap_tailoring_t tailoring,
+  uint32_t code,
+  uint32_t satisfied,
+  uint32_t* out_codes
+);
 nk_error_t nk_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data);
 
 const nk_charset_prop_t* nk_charset_table_find_prop(const nk_charset_t* cs, nk_cprop_t cprop);
@@ -157,7 +205,7 @@ size_t nk_charset_table_unfold(
 size_t nk_charset_table_case_map(
   const nk_charset_t* cs,
   nk_casemap_op_t op,
-  uint32_t options,
+  nk_casemap_tailoring_t tailoring,
   uint32_t code,
   uint32_t* out_codes
 );

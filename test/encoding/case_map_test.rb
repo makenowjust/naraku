@@ -38,9 +38,7 @@ class CaseMapTest < Minitest::Test
     assert_equal u('Ϊ́'), mapped(UTF_8, :upcase, u('ΐ'))
     assert_equal u('Μ'), mapped(UTF_8, :upcase, u('µ'))
     assert_equal u('I'), mapped(UTF_8, :upcase, u('ı'))
-    assert_equal u('ài̇σ'), mapped(UTF_8, :downcase, u('ÀİΣ'))
-    # No contexts (as in Ruby): the final sigma stays σ.
-    assert_equal u('σσ'), mapped(UTF_8, :downcase, u('ΣΣ'))
+    assert_equal u('ài̇ς'), mapped(UTF_8, :downcase, u('ÀİΣ'))
     # Cherokee folds to the uppercase.
     assert_equal u('ꭰ'), mapped(UTF_8, :downcase, u('Ꭰ'))
     assert_equal u('Ꭰ'), mapped(UTF_8, :upcase, u('ꭰ'))
@@ -97,6 +95,89 @@ class CaseMapTest < Minitest::Test
   end
 
   # ==========================================================================
+  # Expected values: the conditional mappings and the tailorings of the
+  # Unicode Standard, 3.13 (SpecialCasing.txt; case-map-follows-unicode)
+  # ==========================================================================
+
+  def test_final_sigma
+    assert_equal u('σας σας'), mapped(UTF_8, :downcase, u('ΣΑΣ ΣΑΣ'))
+    # Not final: not preceded by a cased letter, or followed by one.
+    assert_equal u('σ'), mapped(UTF_8, :downcase, u('Σ'))
+    assert_equal u('1σ'), mapped(UTF_8, :downcase, u('1Σ'))
+    assert_equal u('ασα'), mapped(UTF_8, :downcase, u('ΑΣΑ'))
+    # Case-ignorable characters (U+0027 and U+0301) between are skipped.
+    assert_equal u("ας'"), mapped(UTF_8, :downcase, u("ΑΣ'"))
+    assert_equal u("α'ς"), mapped(UTF_8, :downcase, u("Α'Σ"))
+    assert_equal u("ασ'α"), mapped(UTF_8, :downcase, u("ΑΣ'Α"))
+    assert_equal u("ας\u0301."), mapped(UTF_8, :downcase, u("ΑΣ\u0301."))
+    # capitalize downcases the whole string first; swapcase downcases Σ.
+    assert_equal u('Σας'), mapped(UTF_8, :capitalize, u('ΣΑΣ'))
+    assert_equal u('ας'), mapped(UTF_8, :swapcase, u('ΑΣ'))
+    # The final sigma stays as it is in upcase and fold.
+    assert_equal u('ΑΣ'), mapped(UTF_8, :upcase, u('ας'))
+    assert_equal u('ασ'), mapped(UTF_8, :fold, u('ΑΣ'))
+  end
+
+  def test_turkic
+    # After_I: the dot above after I is removed (I followed by the dot is not Not_Before_Dot).
+    assert_equal u('i'), mapped(UTF_8, :downcase, u("I\u0307"), :turkic)
+    assert_equal u('ix'), mapped(UTF_8, :downcase, u("I\u0307X"), :turkic)
+    # Characters of a combining class other than 0 and 230 may be between.
+    assert_equal u("i\u0316"), mapped(UTF_8, :downcase, u("I\u0316\u0307"), :turkic)
+    # One of the class 230 (Above) blocks them.
+    assert_equal u("ı\u0301\u0307"), mapped(UTF_8, :downcase, u("I\u0301\u0307"), :turkic)
+    # Without :turkic, nothing special.
+    assert_equal u("i\u0307"), mapped(UTF_8, :downcase, u("I\u0307"))
+    # The case folding (CaseFolding.txt, status T).
+    assert_equal u('ıi'), mapped(UTF_8, :fold, u('Iİ'), :turkic)
+    assert_equal u('İ'), mapped(UTF_8, :capitalize, u('i'), :turkic)
+  end
+
+  def test_lithuanian
+    # More_Above: I, J and Į keep the dot before an accent above.
+    assert_equal u("i\u0307\u0300"), mapped(UTF_8, :downcase, u("I\u0300"), :lithuanian)
+    assert_equal u("j\u0307\u0301"), mapped(UTF_8, :downcase, u("J\u0301"), :lithuanian)
+    assert_equal u("į\u0307\u0303"), mapped(UTF_8, :downcase, u("Į\u0303"), :lithuanian)
+    assert_equal u('i'), mapped(UTF_8, :downcase, u('I'), :lithuanian)
+    assert_equal u("i\u0316"), mapped(UTF_8, :downcase, u("I\u0316"), :lithuanian)
+    # Ì, Í and Ĩ keep the dot.
+    assert_equal u("i\u0307\u0300i\u0307\u0301i\u0307\u0303"), mapped(UTF_8, :downcase, u('ÌÍĨ'), :lithuanian)
+    # After_Soft_Dotted: upcase removes the dot above after i and j.
+    assert_equal u('I'), mapped(UTF_8, :upcase, u("i\u0307"), :lithuanian)
+    assert_equal u("J\u0316"), mapped(UTF_8, :upcase, u("j\u0316\u0307"), :lithuanian)
+    assert_equal u("I\u0301\u0307"), mapped(UTF_8, :upcase, u("i\u0301\u0307"), :lithuanian)
+    assert_equal u("A\u0307"), mapped(UTF_8, :upcase, u("a\u0307"), :lithuanian)
+    assert_equal u("I\u0307"), mapped(UTF_8, :upcase, u("i\u0307"))
+  end
+
+  NK_ERR_INVALID_CASEMAP_TAILORING = -530
+
+  def test_tailorings
+    # The case folding of ASCII only.
+    assert_equal u('aÀ'), mapped(UTF_8, :fold, u('AÀ'), :ascii)
+    assert_equal 'a'.b + "\xC0".b, mapped(ISO_8859_1, :fold, "A\xC0".b, :ascii)
+    # Unicode has no Lithuanian case folding.
+    assert_equal NK_ERR_INVALID_CASEMAP_TAILORING, map(UTF_8, :fold, u('I'), :lithuanian)[2]
+    assert_equal [], UTF_8.case_map_code(:fold, 0x49, :lithuanian)
+    assert_raises(ArgumentError) { UTF_8.case_map(:downcase, u('I'), :turkic, :lithuanian) }
+  end
+
+  def test_state_continues_over_calls
+    # The final sigma and capitalize over calls with a small buffer.
+    str = u('ΣΑΣ ΣΑΣ')
+    out = +''.b
+    state = 0
+    rest = str
+    until rest.empty?
+      r, o, e, _, state = UTF_8.case_map(:capitalize, rest, cap: 2, state:)
+      assert_equal 0, e
+      out << o
+      rest = rest.byteslice(r..)
+    end
+    assert_equal u('Σας σας'), out
+  end
+
+  # ==========================================================================
   # Expected values: compat charsets
   # ==========================================================================
 
@@ -146,6 +227,17 @@ class CaseMapTest < Minitest::Test
 
   OPS = %i[upcase downcase capitalize swapcase fold].freeze
 
+  # Final_Sigma (the Unicode Standard, 3.13, Table 3-17): preceded by a cased
+  # letter and case-ignorable ones, and not followed by case-ignorable ones and
+  # a cased letter.
+  def final_sigma?(codes, index)
+    cased = ->(c) { UTF_8.has?(c, 'Cased') }
+    ignorable = ->(c) { UTF_8.has?(c, 'Case_Ignorable') }
+    before = codes[0...index].reverse.drop_while { ignorable.call(it) && !cased.call(it) }.first
+    after = codes[(index + 1)..].drop_while { ignorable.call(it) && !cased.call(it) }.first
+    before && cased.call(before) && !(after && cased.call(after))
+  end
+
   def random_strings(enc)
     random = Random.new(0x6361)
     pool =
@@ -168,30 +260,38 @@ class CaseMapTest < Minitest::Test
           # The bound holds.
           assert_operator out.bytesize, :<=, enc.case_map_bound(op, str.bytesize), message
 
-          # The result is the concatenation of the mappings of the characters.
-          expected = +''.b
+          # The result is the concatenation of the mappings of the characters,
+          # except Σ, which depends on its context (Final_Sigma).
+          chars = []
           offset = 0
-          first = true
           while offset < str.bytesize
             _, len, code = enc.next_char(str.byteslice(offset..))
-            char_op = op == :capitalize && !first ? :downcase : op
-            enc.case_map_code(char_op, code).each { expected << enc.encode(it) }
+            chars << code
             offset += len
-            first = false
+          end
+          expected = +''.b
+          chars.each_with_index do |code, i|
+            char_op = op == :capitalize && !i.zero? ? :downcase : op
+            mapping =
+              if code == 0x03A3 && enc == UTF_8 && %i[downcase swapcase].include?(char_op)
+                [final_sigma?(chars, i) ? 0x03C2 : 0x03C3]
+              else
+                enc.case_map_code(char_op, code)
+              end
+            mapping.each { expected << enc.encode(it) }
           end
           assert_equal expected, out, message
 
-          # Mapping in small pieces gives the same result.
+          # Mapping in small pieces with the state gives the same result.
           pieces = +''.b
           rest = str
-          current = op
+          state = 0
           until rest.empty?
-            r, o, e, = enc.case_map(current, rest, cap: 6)
+            r, o, e, _, state = enc.case_map(op, rest, cap: 6, state:)
             assert_equal 0, e, message
             assert_operator r, :>, 0, message
             pieces << o
             rest = rest.byteslice(r..)
-            current = :downcase if current == :capitalize
           end
           assert_equal out, pieces, message
         end
@@ -212,8 +312,6 @@ class CaseMapTest < Minitest::Test
       CompatRules.charset(name).codes.each do |code|
         CompatCharset::CASE_MAP_OPS.each do |op|
           CompatCharset::CASE_MAP_OPTIONS.each do |option|
-            next if op == 'fold' && option != 'none'
-
             options = option == 'none' ? [] : [option.to_sym]
             expected = maps.fetch([op, option, code], [code])
             if op == 'capitalize'

@@ -53,6 +53,30 @@ struct unicode_table_entry {
 #define SUT SPECIAL_UPPER_TITLE
 #define SI(index) SET_SPECIAL_INDEX(index)
 
+struct unicode_case_context_range {
+  uint32_t from;
+  uint32_t to;
+  uint8_t classes;
+};
+
+enum {
+  CASE_LANGUAGE_LITHUANIAN,
+  CASE_LANGUAGE_NONE,
+  CASE_LANGUAGE_TURKIC,
+};
+
+struct unicode_conditional_case_map {
+  uint32_t code;
+  uint8_t language;
+  uint8_t condition;
+  uint8_t lower_len;
+  uint8_t title_len;
+  uint8_t upper_len;
+  uint32_t lower[NK_MAX_CASEMAP_LEN];
+  uint32_t title[NK_MAX_CASEMAP_LEN];
+  uint32_t upper[NK_MAX_CASEMAP_LEN];
+};
+
 #include ".gen/case_map_unicode.gen.h"
 
 #undef F
@@ -466,25 +490,140 @@ static size_t case_map_special(uint32_t type_flags, uint32_t wanted, uint32_t* o
 #define LATIN_SMALL_DOTLESS_I 0x0131
 #define COMBINING_DOT_ABOVE 0x0307
 
-size_t nk_charset_unicode_case_map(nk_casemap_op_t op, uint32_t options, uint32_t code, uint32_t* out_codes) {
-  bool turkic = (options & NK_CASEMAP_TURKIC) != 0;
+uint8_t nk_charset_unicode_case_context_classes(uint32_t code) {
+  size_t lo = 0;
+  size_t hi = sizeof(UNICODE_CASE_CONTEXT_RANGES) / sizeof(UNICODE_CASE_CONTEXT_RANGES[0]);
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    const struct unicode_case_context_range* r = &UNICODE_CASE_CONTEXT_RANGES[mid];
+    if (code < r->from) {
+      hi = mid;
+    } else if (code > r->to) {
+      lo = mid + 1;
+    } else {
+      return r->classes;
+    }
+  }
+  return NK_CASE_CONTEXT_CCC_ZERO;
+}
+
+// The conditional mappings are for a few codes between U+0049 (I) and U+03A3 (Σ).
+#define CONDITIONAL_CASE_MAP_COUNT (sizeof(UNICODE_CONDITIONAL_CASE_MAPS) / sizeof(UNICODE_CONDITIONAL_CASE_MAPS[0]))
+
+static bool conditional_language_applies(uint8_t language, nk_casemap_tailoring_t tailoring) {
+  switch (language) {
+    case CASE_LANGUAGE_NONE:
+      return true;
+    case CASE_LANGUAGE_LITHUANIAN:
+      return tailoring == NK_CASEMAP_TAILORING_LITHUANIAN;
+    case CASE_LANGUAGE_TURKIC:
+      return tailoring == NK_CASEMAP_TAILORING_TURKIC;
+  }
+  return false;
+}
+
+uint32_t nk_charset_unicode_case_conditions(nk_casemap_op_t op, nk_casemap_tailoring_t tailoring, uint32_t code) {
+  if (op == NK_CASEMAP_FOLD || tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY || code < 0x0049 || code > 0x03A3) {
+    return 0;
+  }
+  uint32_t conditions = 0;
+  for (size_t i = 0; i < CONDITIONAL_CASE_MAP_COUNT; i++) {
+    const struct unicode_conditional_case_map* e = &UNICODE_CONDITIONAL_CASE_MAPS[i];
+    if (e->code == code && conditional_language_applies(e->language, tailoring)) {
+      conditions |= NK_CASE_CONDITION_BIT(e->condition);
+    }
+  }
+  return conditions;
+}
+
+// Applies the first conditional mapping of `code` whose language is in
+// `options` and whose condition is in `satisfied`. Returns the number of the
+// codes (may be 0: the mapping removes the code), or -1 if none applies.
+static int conditional_case_map(
+  nk_casemap_op_t op,
+  nk_casemap_tailoring_t tailoring,
+  uint32_t code,
+  uint32_t satisfied,
+  uint32_t* out_codes
+) {
+  for (size_t i = 0; i < CONDITIONAL_CASE_MAP_COUNT; i++) {
+    const struct unicode_conditional_case_map* e = &UNICODE_CONDITIONAL_CASE_MAPS[i];
+    if (
+      e->code != code || !conditional_language_applies(e->language, tailoring) ||
+      (satisfied & NK_CASE_CONDITION_BIT(e->condition)) == 0
+    ) {
+      continue;
+    }
+
+    const uint32_t* to;
+    size_t len;
+    switch (op) {
+      case NK_CASEMAP_DOWNCASE:
+        to = e->lower;
+        len = e->lower_len;
+        break;
+      case NK_CASEMAP_CAPITALIZE:
+        to = e->title;
+        len = e->title_len;
+        break;
+      case NK_CASEMAP_UPCASE:
+        to = e->upper;
+        len = e->upper_len;
+        break;
+      case NK_CASEMAP_SWAPCASE:
+        // An uppercase code (whose lowercase is not itself) goes down; the others go up.
+        if (e->lower_len != 1 || e->lower[0] != code) {
+          to = e->lower;
+          len = e->lower_len;
+        } else {
+          to = e->upper;
+          len = e->upper_len;
+        }
+        break;
+      default:
+        return -1;
+    }
+    memcpy(out_codes, to, len * sizeof(uint32_t));
+    return (int)len;
+  }
+  return -1;
+}
+
+size_t nk_charset_unicode_case_map(
+  nk_casemap_op_t op,
+  nk_casemap_tailoring_t tailoring,
+  uint32_t code,
+  uint32_t satisfied,
+  uint32_t* out_codes
+) {
+  bool turkic = tailoring == NK_CASEMAP_TAILORING_TURKIC;
   bool up = op == NK_CASEMAP_UPCASE || op == NK_CASEMAP_CAPITALIZE || op == NK_CASEMAP_SWAPCASE;
   bool down = op == NK_CASEMAP_DOWNCASE || op == NK_CASEMAP_FOLD || op == NK_CASEMAP_SWAPCASE;
 
   out_codes[0] = code;
 
+  // The mappings of SpecialCasing.txt with a condition or a language (the
+  // Unicode Standard, 3.13), first: case-map-follows-unicode.
+  if (nk_charset_unicode_case_conditions(op, tailoring, code) != 0) {
+    int len = conditional_case_map(op, tailoring, code, satisfied, out_codes);
+    if (len >= 0) {
+      return (size_t)len;
+    }
+  }
+
   // ASCII comes first (also with `NK_CASEMAP_ASCII_ONLY`).
   if (code <= 'z') {
     if (code >= 'a' && up) {
-      out_codes[0] = turkic && code == 'i' ? LATIN_CAPITAL_I_WITH_DOT_ABOVE : code - ('a' - 'A');
+      out_codes[0] = code - ('a' - 'A');
     } else if (code >= 'A' && code <= 'Z' && down) {
-      out_codes[0] = turkic && code == 'I' ? LATIN_SMALL_DOTLESS_I : code + ('a' - 'A');
+      // The Turkic case folding (CaseFolding.txt, status T).
+      out_codes[0] = turkic && op == NK_CASEMAP_FOLD && code == 'I' ? LATIN_SMALL_DOTLESS_I : code + ('a' - 'A');
     }
     return 1;
   }
 
   // U+00B5 (MICRO SIGN) is the lowest non-ASCII code that changes.
-  if ((options & NK_CASEMAP_ASCII_ONLY) != 0 || code < 0x00B5) {
+  if (tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY || code < 0x00B5) {
     return 1;
   }
 

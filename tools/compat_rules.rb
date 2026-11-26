@@ -307,7 +307,6 @@ module CompatRules
       u = cs.unicode[code] or next
       CASE_MAP_OPS.each do |op, type|
         %w[none ascii turkic].each do |option|
-          next if op == 'fold' && option != 'none' # Ruby does not accept them
           next if option == 'ascii' && u >= 0x80
           next if quirks.include?('shift-jis-string-case-map-ascii-only') && u >= 0x80
 

@@ -96,14 +96,14 @@ nk_charset_table_each_fold(const nk_charset_t* cs, nk_fold_flag_t flags, nk_fold
 size_t nk_charset_table_case_map(
   const nk_charset_t* cs,
   nk_casemap_op_t op,
-  uint32_t options,
+  nk_casemap_tailoring_t tailoring,
   uint32_t code,
   uint32_t* out_codes
 ) {
   uint8_t option = NK_CHARSET_CASE_MAP_OPTION_NONE;
-  if ((options & NK_CASEMAP_ASCII_ONLY) != 0) {
+  if (tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY) {
     option = NK_CHARSET_CASE_MAP_OPTION_ASCII;
-  } else if ((options & NK_CASEMAP_TURKIC) != 0) {
+  } else if (tailoring == NK_CASEMAP_TAILORING_TURKIC) {
     option = NK_CHARSET_CASE_MAP_OPTION_TURKIC;
   }
 
