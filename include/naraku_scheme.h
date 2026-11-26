@@ -312,6 +312,13 @@ NARAKU_INLINE nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, s
       nk_char_t r = {u, 2, 0, 0};
       return r;
     }
+    if (u <= 0xDBFF && n >= 4) {
+      uint32_t low = s == NK_SCHEME_UTF_16LE ? ((uint32_t)p[3] << 8) | p[2] : ((uint32_t)p[2] << 8) | p[3];
+      if (low >= 0xDC00 && low <= 0xDFFF) {
+        nk_char_t r = {0x10000 + ((u - 0xD800) << 10) + (low - 0xDC00), 4, 0, 0};
+        return r;
+      }
+    }
   } else if ((s == NK_SCHEME_UTF_32LE || s == NK_SCHEME_UTF_32BE) && n >= 4) {
     uint32_t u = s == NK_SCHEME_UTF_32LE
                    ? ((uint32_t)p[3] << 24) | ((uint32_t)p[2] << 16) | ((uint32_t)p[1] << 8) | p[0]

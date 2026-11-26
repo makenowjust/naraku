@@ -754,11 +754,25 @@ static nk_casemap_t case_map_bytes(
   return result;
 }
 
-nk_casemap_t nk_encoding_case_map(
-  const nk_encoding_t* enc,
-  nk_charset_mode_t m,
-  nk_casemap_op_t op,
-  nk_casemap_tailoring_t tailoring,
+// The loop of the case mapping, specialized by `scheme` (a constant at each
+// call in nk_encoding_case_map; performance-at-least-onigmo).
+typedef struct {
+  const nk_charset_t* cs;
+  const nk_charset_t* mapped;
+  nk_casemap_op_t op;
+  nk_casemap_tailoring_t tailoring;
+  uint32_t tracked;
+  bool unicode;
+  bool contexts;
+  bool ascii_fast;
+  bool unit_ascii_fast;
+  bool big_endian;
+  uint32_t last_code;
+} case_map_params_t;
+
+NARAKU_INLINE nk_casemap_t case_map_run(
+  nk_scheme_t scheme,
+  const case_map_params_t* params,
   nk_casemap_state_t* state,
   const uint8_t* src,
   size_t n,
@@ -766,63 +780,17 @@ nk_casemap_t nk_encoding_case_map(
   size_t cap
 ) {
   nk_casemap_t result = {.read = 0, .written = 0, .error = NK_SUCCESS, .modified = false};
-  if (!case_map_tailoring_valid(op, tailoring)) {
-    result.error = NK_ERR_INVALID_CASEMAP_TAILORING;
-    return result;
-  }
-  const nk_charset_t* cs = charset_of(enc, m);
-  if (cs == NULL) {
-    result.error = NK_ERR_CHARSET_NOT_AVAILABLE;
-    return result;
-  }
-  // A mapped charset (the consistent charset of a non-Unicode encoding) maps
-  // the case through Unicode: the codes to Unicode, the case mapping of the
-  // Unicode charset, and back. A character whose mapping has a character
-  // without a code in the charset stays as it is.
-  const nk_charset_t* mapped = NULL;
-  if (cs->kind == NK_CHARSET_KIND_MAPPED) {
-    mapped = cs;
-    cs = &nk_charset_unicode;
-  }
-
-  nk_casemap_state_t local = {0};
-  if (state == NULL) {
-    state = &local;
-  }
-
-  if (cs->byte_case_maps != NULL && (enc->scheme == NK_SCHEME_SINGLE_BYTE || enc->scheme == NK_SCHEME_US_ASCII)) {
-    return case_map_bytes(enc, cs, op, tailoring, state, src, n, dst, cap);
-  }
-
-  bool unicode = cs->kind == NK_CHARSET_KIND_UNICODE;
-  // The contexts matter only for the Unicode charset, and not for the case
-  // folding. Keep only the bits of the state that the mapping uses.
-  uint32_t tracked = 0;
-  if (unicode && op != NK_CASEMAP_FOLD && tailoring != NK_CASEMAP_TAILORING_ASCII_ONLY) {
-    if (op != NK_CASEMAP_UPCASE) {
-      tracked |= STATE_CASED_BEFORE;
-    }
-    if (tailoring == NK_CASEMAP_TAILORING_LITHUANIAN) {
-      tracked |= STATE_SOFT_DOTTED_BEFORE;
-    }
-    if (tailoring == NK_CASEMAP_TAILORING_TURKIC) {
-      tracked |= STATE_I_BEFORE;
-    }
-  }
-  bool contexts = unicode && op != NK_CASEMAP_FOLD && tailoring != NK_CASEMAP_TAILORING_ASCII_ONLY;
-  // ASCII characters map without the charset, unless the Unicode charset has
-  // the rules of a language for them.
-  bool ascii_fast =
-    (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 &&
-    (mapped == NULL || mapped->ascii_identity) &&
-    (!unicode || tailoring == NK_CASEMAP_TAILORING_NONE || tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY);
-  bool unit_ascii_fast = unicode && mapped == NULL &&
-                         (enc->scheme == NK_SCHEME_UTF_16LE || enc->scheme == NK_SCHEME_UTF_16BE ||
-                          enc->scheme == NK_SCHEME_UTF_32LE || enc->scheme == NK_SCHEME_UTF_32BE) &&
-                         (tailoring == NK_CASEMAP_TAILORING_NONE || tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY);
-  bool big_endian = enc->scheme == NK_SCHEME_UTF_16BE || enc->scheme == NK_SCHEME_UTF_32BE;
-  // A table charset maps no code above its last entry.
-  uint32_t last_code = !unicode && cs->case_map_count > 0 ? cs->case_maps[cs->case_map_count - 1].code : 0;
+  const nk_charset_t* cs = params->cs;
+  const nk_charset_t* mapped = params->mapped;
+  nk_casemap_op_t op = params->op;
+  nk_casemap_tailoring_t tailoring = params->tailoring;
+  uint32_t tracked = params->tracked;
+  bool unicode = params->unicode;
+  bool contexts = params->contexts;
+  bool ascii_fast = params->ascii_fast;
+  bool unit_ascii_fast = params->unit_ascii_fast;
+  bool big_endian = params->big_endian;
+  uint32_t last_code = params->last_code;
 
   uint32_t bits = state->bits;
   size_t read = 0;
@@ -846,7 +814,7 @@ nk_casemap_t nk_encoding_case_map(
       continue;
     }
 
-    nk_char_t c = nk_scheme_next_inline(enc->scheme, src + read, n - read);
+    nk_char_t c = nk_scheme_next_inline(scheme, src + read, n - read);
     if (c.status != NK_CHAR_VALID) {
       result.error = NK_ERR_INVALID_BYTE_SEQUENCE;
       break;
@@ -926,7 +894,7 @@ nk_casemap_t nk_encoding_case_map(
       uint32_t conditions = nk_charset_unicode_case_conditions(char_op, tailoring, code);
       if (conditions != 0) {
         size_t next = read + c.len;
-        satisfied = satisfied_conditions(enc->scheme, mapped, conditions, bits, src + next, n - next);
+        satisfied = satisfied_conditions(scheme, mapped, conditions, bits, src + next, n - next);
       }
     }
 
@@ -947,7 +915,7 @@ nk_casemap_t nk_encoding_case_map(
     size_t len = 0;
     if (!same) {
       for (size_t i = 0; i < count; i++) {
-        nk_encode_t e = nk_scheme_encode(enc->scheme, codes[i], buf + len, sizeof(buf) - len);
+        nk_encode_t e = nk_scheme_encode(scheme, codes[i], buf + len, sizeof(buf) - len);
         if (e.status != NK_ENCODE_OK) {
           // The charset maps only to the characters of the scheme; keep the character as it is.
           same = true;
@@ -980,6 +948,105 @@ nk_casemap_t nk_encoding_case_map(
   result.written = written;
   result.modified = modified;
   return result;
+}
+
+nk_casemap_t nk_encoding_case_map(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_casemap_op_t op,
+  nk_casemap_tailoring_t tailoring,
+  nk_casemap_state_t* state,
+  const uint8_t* src,
+  size_t n,
+  uint8_t* dst,
+  size_t cap
+) {
+  nk_casemap_t result = {.read = 0, .written = 0, .error = NK_SUCCESS, .modified = false};
+  if (!case_map_tailoring_valid(op, tailoring)) {
+    result.error = NK_ERR_INVALID_CASEMAP_TAILORING;
+    return result;
+  }
+  const nk_charset_t* cs = charset_of(enc, m);
+  if (cs == NULL) {
+    result.error = NK_ERR_CHARSET_NOT_AVAILABLE;
+    return result;
+  }
+  // A mapped charset (the consistent charset of a non-Unicode encoding) maps
+  // the case through Unicode: the codes to Unicode, the case mapping of the
+  // Unicode charset, and back. A character whose mapping has a character
+  // without a code in the charset stays as it is.
+  const nk_charset_t* mapped = NULL;
+  if (cs->kind == NK_CHARSET_KIND_MAPPED) {
+    mapped = cs;
+    cs = &nk_charset_unicode;
+  }
+
+  nk_casemap_state_t local = {0};
+  if (state == NULL) {
+    state = &local;
+  }
+
+  if (cs->byte_case_maps != NULL && (enc->scheme == NK_SCHEME_SINGLE_BYTE || enc->scheme == NK_SCHEME_US_ASCII)) {
+    return case_map_bytes(enc, cs, op, tailoring, state, src, n, dst, cap);
+  }
+
+  bool unicode = cs->kind == NK_CHARSET_KIND_UNICODE;
+  // The contexts matter only for the Unicode charset, and not for the case
+  // folding. Keep only the bits of the state that the mapping uses.
+  uint32_t tracked = 0;
+  if (unicode && op != NK_CASEMAP_FOLD && tailoring != NK_CASEMAP_TAILORING_ASCII_ONLY) {
+    if (op != NK_CASEMAP_UPCASE) {
+      tracked |= STATE_CASED_BEFORE;
+    }
+    if (tailoring == NK_CASEMAP_TAILORING_LITHUANIAN) {
+      tracked |= STATE_SOFT_DOTTED_BEFORE;
+    }
+    if (tailoring == NK_CASEMAP_TAILORING_TURKIC) {
+      tracked |= STATE_I_BEFORE;
+    }
+  }
+  bool contexts = unicode && op != NK_CASEMAP_FOLD && tailoring != NK_CASEMAP_TAILORING_ASCII_ONLY;
+  // ASCII characters map without the charset, unless the Unicode charset has
+  // the rules of a language for them.
+  bool ascii_fast =
+    (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 &&
+    (mapped == NULL || mapped->ascii_identity) &&
+    (!unicode || tailoring == NK_CASEMAP_TAILORING_NONE || tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY);
+  bool unit_ascii_fast = unicode && mapped == NULL &&
+                         (enc->scheme == NK_SCHEME_UTF_16LE || enc->scheme == NK_SCHEME_UTF_16BE ||
+                          enc->scheme == NK_SCHEME_UTF_32LE || enc->scheme == NK_SCHEME_UTF_32BE) &&
+                         (tailoring == NK_CASEMAP_TAILORING_NONE || tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY);
+  bool big_endian = enc->scheme == NK_SCHEME_UTF_16BE || enc->scheme == NK_SCHEME_UTF_32BE;
+  // A table charset maps no code above its last entry.
+  uint32_t last_code = !unicode && cs->case_map_count > 0 ? cs->case_maps[cs->case_map_count - 1].code : 0;
+
+  case_map_params_t params = {
+    .cs = cs,
+    .mapped = mapped,
+    .op = op,
+    .tailoring = tailoring,
+    .tracked = tracked,
+    .unicode = unicode,
+    .contexts = contexts,
+    .ascii_fast = ascii_fast,
+    .unit_ascii_fast = unit_ascii_fast,
+    .big_endian = big_endian,
+    .last_code = last_code,
+  };
+  switch (enc->scheme) {
+    case NK_SCHEME_UTF_8:
+      return case_map_run(NK_SCHEME_UTF_8, &params, state, src, n, dst, cap);
+    case NK_SCHEME_UTF_16LE:
+      return case_map_run(NK_SCHEME_UTF_16LE, &params, state, src, n, dst, cap);
+    case NK_SCHEME_UTF_16BE:
+      return case_map_run(NK_SCHEME_UTF_16BE, &params, state, src, n, dst, cap);
+    case NK_SCHEME_UTF_32LE:
+      return case_map_run(NK_SCHEME_UTF_32LE, &params, state, src, n, dst, cap);
+    case NK_SCHEME_UTF_32BE:
+      return case_map_run(NK_SCHEME_UTF_32BE, &params, state, src, n, dst, cap);
+    default:
+      return case_map_run(enc->scheme, &params, state, src, n, dst, cap);
+  }
 }
 
 size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, size_t n) {
