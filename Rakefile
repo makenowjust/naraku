@@ -370,23 +370,23 @@ namespace :naraku do
   end
 end
 
+BENCHMARK_DIR = 'ruby-prototype/benchmark'
+BENCHMARK_RESULTS_DIR = "#{BENCHMARK_DIR}/results".freeze
+
+BENCHMARK_RUBY_FLAGS = {
+  'plain' => [],
+  'yjit' => ['--yjit'],
+  'zjit' => ['--zjit'],
+}.freeze
+
+BENCHMARK_SUITES = %w[synthetic corpus].freeze
+
 namespace :ruby_prototype do
   desc 'Run ruby-prototype tests (with the CRuby extension)'
   task test: 'naraku:build_ext' do
     sh RbConfig.ruby, '-Iruby-prototype/lib', '-Iruby-prototype/test', '-e',
        'Dir.glob("ruby-prototype/test/**/*_test.rb").sort.each { require File.expand_path(it) }'
   end
-
-  BENCHMARK_DIR = 'ruby-prototype/benchmark'
-  BENCHMARK_RESULTS_DIR = "#{BENCHMARK_DIR}/results".freeze
-
-  BENCHMARK_RUBY_FLAGS = {
-    'plain' => [],
-    'yjit' => ['--yjit'],
-    'zjit' => ['--zjit'],
-  }.freeze
-
-  BENCHMARK_SUITES = %w[synthetic corpus].freeze
 
   namespace :benchmark do
     # ── JIT モードごとの単独タスク ─────────────────────────────

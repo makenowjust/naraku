@@ -44,7 +44,8 @@ module NarakuRuby
       end
     end
 
-    class Program
+    # The program and its matchers are one class (the prototype of the engine).
+    class Program # rubocop:disable Metrics/ClassLength
       Thread = Struct.new(:state, :keep_pos, :caps)
       INVALID_UTF8_MESSAGE = 'invalid byte sequence in UTF-8'.freeze
 
@@ -710,6 +711,7 @@ module NarakuRuby
         @full_dfa_matching[state_index]
       end
 
+      # rubocop:disable Metrics/ParameterLists -- the state of the hot loop, passed without an allocation
       def epsilon_closure_with_caps_stream(start_pos, pos, prev_code, curr_code, next_code, state, keep_pos, caps, epsilon_bits, visited_marks,
                                            visit_token, next_threads)
         case state.op
@@ -764,6 +766,7 @@ module NarakuRuby
           raise "unexpected state: #{state}"
         end
       end
+      # rubocop:enable Metrics/ParameterLists
 
       def epsilon_closure_without_caps(code_points, start_pos, pos, state, epsilon_bits, visited_marks, visit_token, next_threads)
         case state.op
@@ -980,7 +983,8 @@ module NarakuRuby
         lines << '  end'
         lines << 'end'
 
-        @full_dfa_eval_matcher = eval(lines.join("\n"), binding, __FILE__, __LINE__)
+        # The code is made from the states of the DFA above, not from an input.
+        @full_dfa_eval_matcher = eval(lines.join("\n"), binding, __FILE__, __LINE__) # rubocop:disable Security/Eval
       end
 
       def add_full_dfa_state(state_key_to_index, state_sets, transitions, other_transitions, matching, queue, states, code_size)

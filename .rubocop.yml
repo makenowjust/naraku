@@ -16,6 +16,8 @@ AllCops:
     - 'ruby-prototype/benchmark/data/**/*'
     - 'ruby-prototype/benchmark/results/**/*'
     - 'tools/compat/mappings/**/*'
+    - 'test/c/**/*'
+    - 'test/cases/**/*'
 
 Layout/FirstHashElementIndentation:
   EnforcedStyle: consistent
