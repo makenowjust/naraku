@@ -8,6 +8,11 @@ require 'rbconfig'
 require 'shellwords'
 
 UNICODE_VERSION = '17.0.0'
+# The older versions of Unicode that the Unicode charset answers for (only
+# whether a code is uppercase or titlecase, for the parsers of older versions
+# of Ruby): the versions of Ruby 3.3 and later use Unicode 15.0.0 and later.
+# Their UCD is in data/unicode/VERSION too.
+UNICODE_OLDER_VERSIONS = %w[15.0.0 15.1.0 16.0.0].freeze
 UNICODE_RUBY_SOURCES = FileList['tools/unicode/*.rb'].to_a.freeze
 
 # Compat charsets (the default charsets of the non-Unicode encodings,
@@ -192,6 +197,16 @@ GENERATED_HEADER_RULES = {
     deps: ['tools/gen_case_map.rb', *UNICODE_RUBY_SOURCES],
     command: "ruby tools/gen_case_map.rb #{UNICODE_VERSION} --unicode > src/.gen/case_map_unicode.gen.h",
   },
+  'include/naraku_unicode_versions.h' => {
+    deps: ['tools/gen_unicode_versions.rb', *UNICODE_RUBY_SOURCES],
+    command: "ruby tools/gen_unicode_versions.rb --header #{UNICODE_VERSION} #{UNICODE_OLDER_VERSIONS.join(' ')} " \
+             '> include/naraku_unicode_versions.h',
+  },
+  'src/.gen/upper_or_title_unicode.gen.h' => {
+    deps: ['tools/gen_unicode_versions.rb', *UNICODE_RUBY_SOURCES],
+    command: "ruby tools/gen_unicode_versions.rb #{UNICODE_VERSION} #{UNICODE_OLDER_VERSIONS.join(' ')} " \
+             '> src/.gen/upper_or_title_unicode.gen.h',
+  },
   'src/.gen/case_info_unicode.gen.h' => {
     deps: ['tools/gen_case_map.rb', *UNICODE_RUBY_SOURCES],
     command: "ruby tools/gen_case_map.rb #{UNICODE_VERSION} --unicode-lookup > src/.gen/case_info_unicode.gen.h",
@@ -231,14 +246,16 @@ end.freeze
 
 GENERATED_HEADERS = GENERATED_HEADER_RULES.keys.freeze
 
-# The generators read the UCD (`ruby tools/download_ucd.rb VERSION` puts it in
-# data/unicode/VERSION). Without it, they stop with an error and write nothing.
-UCD_DIR = "data/unicode/#{UNICODE_VERSION}/ucd".freeze
+# The generators read the UCD of UNICODE_VERSION and UNICODE_OLDER_VERSIONS
+# (`ruby tools/download_ucd.rb VERSION` puts it in data/unicode/VERSION).
+# Without it, they stop with an error and write nothing.
 
 def require_ucd
-  return if File.exist?(File.join(UCD_DIR, 'UnicodeData.txt'))
+  [UNICODE_VERSION, *UNICODE_OLDER_VERSIONS].each do |version|
+    next if File.exist?(File.join("data/unicode/#{version}/ucd", 'UnicodeData.txt'))
 
-  abort "#{UCD_DIR} is missing: run `ruby tools/download_ucd.rb #{UNICODE_VERSION}` to generate the headers."
+    abort "data/unicode/#{version}/ucd is missing: run `ruby tools/download_ucd.rb #{version}` to generate the headers."
+  end
 end
 
 # Runs the command of a rule with its output to `out` (in place of the target).

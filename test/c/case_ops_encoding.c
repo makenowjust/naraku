@@ -940,6 +940,26 @@ static void op_case_map_bound(case_call_t* call) {
   }
 }
 
+// upper_or_title CODE VERSION => BOOL (VERSION is `MAJOR.MINOR.UPDATE`, or
+// `latest` for NK_UNICODE_VERSION)
+static void op_upper_or_title(case_call_t* call) {
+  uint32_t code;
+  if (!case_hex(call, call->args[0], &code)) {
+    return;
+  }
+  uint32_t version = NK_UNICODE_VERSION;
+  if (strcmp(call->args[1], "latest") != 0) {
+    unsigned major, minor, update;
+    char rest;
+    if (sscanf(call->args[1], "%u.%u.%u%c", &major, &minor, &update, &rest) != 3 || minor > 0xFF || update > 0xFF) {
+      case_bad_input(call, "not a version: %s", call->args[1]);
+      return;
+    }
+    version = (uint32_t)major << 16 | (uint32_t)minor << 8 | (uint32_t)update;
+  }
+  case_result_bool(call, NULL, nk_unicode_is_upper_or_titlecase(code, version));
+}
+
 // ============================================================================
 //
 // The table
@@ -987,6 +1007,7 @@ const case_op_t case_encoding_ops[] = {
   {"case_map_pieces", 3, 3, op_case_map_pieces, "tailoring mode cap"},
   {"case_map_code", 3, 3, op_case_map_code, "tailoring mode"},
   {"case_map_bound", 3, 3, op_case_map_bound, ""},
+  {"upper_or_title", 2, 2, op_upper_or_title, ""},
 };
 
 const size_t case_encoding_op_count = sizeof(case_encoding_ops) / sizeof(case_encoding_ops[0]);

@@ -32,6 +32,7 @@
 
 #include <naraku_cprop_names.h>
 #include <naraku_unfold_limit.h>
+#include <naraku_unicode_versions.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -252,6 +253,23 @@ bool nk_encoding_prop_named(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cp
  */
 NARAKU_EXPORTED_FUNCTION
 bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_cprop_t cprop);
+
+/**
+ * Returns whether the code point `code` is uppercase or titlecase (it has the
+ * Uppercase property, or the general category Lt) in the version
+ * `unicode_version` of Unicode. These are the characters that begin a
+ * constant name of Ruby in a Unicode encoding, and a parser for an older
+ * version of Ruby asks for the version of Unicode of that version.
+ *
+ * `unicode_version` is `(major << 16) | (minor << 8) | update`, e.g.
+ * `NK_UNICODE_VERSION` (`naraku_unicode_versions.h`). Only this question is
+ * answered for the versions older than `NK_UNICODE_VERSION`, from
+ * `NK_UNICODE_OLDEST_VERSION`: a version older than it is answered as it, a
+ * version newer than `NK_UNICODE_VERSION` as `NK_UNICODE_VERSION`, and a
+ * version between two versions of the data as the older of them.
+ */
+NARAKU_EXPORTED_FUNCTION
+bool nk_unicode_is_upper_or_titlecase(uint32_t code, uint32_t unicode_version);
 
 /**
  * Sorted, non-overlapping, inclusive ranges of codes:

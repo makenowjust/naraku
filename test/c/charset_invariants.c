@@ -952,6 +952,36 @@ static void test_not_available(const void* arg) {
 
 // ============================================================================
 //
+// Uppercase or titlecase in the versions of Unicode
+//
+// ============================================================================
+
+// In the latest version, the answer is the union of the properties Upper and
+// Lt of the Unicode charset. The older versions of the data differ from it
+// only by the uppercase letters added since them, so an older answer is never
+// true where the latest one is false (a change of the property of an assigned
+// code in a new version of Unicode would break this, and needs a look).
+static void test_upper_or_titlecase(const void* arg) {
+  (void)arg;
+  static const uint32_t versions[] = {0, 0x0F0000, 0x0F0100, 0x100000, NK_UNICODE_VERSION, 0xFFFFFF};
+  for (uint32_t code = 0; code < 0x110000; code++) {
+    bool latest =
+      nk_encoding_has(&nk_encoding_utf_8, NK_CHARSET_COMPAT, code, NK_CPROP_UPPER) ||
+      nk_encoding_has(&nk_encoding_utf_8, NK_CHARSET_COMPAT, code, NK_CPROP_GENERAL_CATEGORY_TITLECASE_LETTER);
+    if (!CHECK_EQ(nk_unicode_is_upper_or_titlecase(code, NK_UNICODE_VERSION), latest, "U+%04X: latest", code)) {
+      return;
+    }
+    for (size_t i = 0; i < sizeof(versions) / sizeof(versions[0]); i++) {
+      bool older = nk_unicode_is_upper_or_titlecase(code, versions[i]);
+      if (!CHECK(!older || latest, "U+%04X: true in version 0x%06X but not in the latest", code, versions[i])) {
+        return;
+      }
+    }
+  }
+}
+
+// ============================================================================
+//
 // Registration
 //
 // ============================================================================
@@ -973,4 +1003,5 @@ void charset_invariants_register(test_add_fn_t add) {
     add(name, test_case_map_code, &units[i]);
   }
   add("charset/not_available", test_not_available, NULL);
+  add("charset/upper_or_titlecase", test_upper_or_titlecase, NULL);
 }
