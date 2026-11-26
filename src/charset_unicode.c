@@ -73,6 +73,12 @@ enum {
   CASE_LANGUAGE_TURKIC,
 };
 
+struct unicode_simple_case_map {
+  uint32_t code;
+  uint8_t kind;  // 0: lower, 1: title, 2: upper
+  uint32_t to;
+};
+
 struct unicode_conditional_case_map {
   uint32_t code;
   uint8_t language;
@@ -410,6 +416,71 @@ nk_prop_kind_t nk_charset_unicode_prop_kind(nk_cprop_t cprop) {
 bool nk_charset_unicode_prop_named(nk_cprop_t cprop) {
   // Ruby does not accept `\p{Newline}`; the property is only for internal use.
   return cprop <= NK_MAX_CPROP && cprop != NK_CPROP_NEWLINE;
+}
+
+// The simple mapping (UnicodeData.txt) of a code for `op`, one code.
+static uint32_t simple_case_map_code(int kind, uint32_t code) {
+  size_t lo = 0;
+  size_t hi = sizeof(UNICODE_SIMPLE_CASE_MAPS) / sizeof(UNICODE_SIMPLE_CASE_MAPS[0]);
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    const struct unicode_simple_case_map* e = &UNICODE_SIMPLE_CASE_MAPS[mid];
+    if (e->code < code || (e->code == code && e->kind < kind)) {
+      lo = mid + 1;
+    } else if (e->code == code && e->kind == kind) {
+      return e->to;
+    } else {
+      hi = mid;
+    }
+  }
+  return UINT32_MAX;
+}
+
+static size_t simple_case_map_kind(int kind, uint32_t code, uint32_t* out_codes) {
+  out_codes[0] = code;
+  uint32_t to = simple_case_map_code(kind, code);
+  if (to != UINT32_MAX) {
+    out_codes[0] = to;
+    return 1;
+  }
+  // Otherwise the simple mapping is the full one when it is one code.
+  static const nk_casemap_op_t OPS[] = {NK_CASEMAP_DOWNCASE, NK_CASEMAP_CAPITALIZE, NK_CASEMAP_UPCASE};
+  uint32_t full[NK_MAX_CASEMAP_LEN];
+  size_t len = nk_charset_unicode_case_map(
+    OPS[kind],
+    NK_CASEMAP_TAILORING_NONE,
+    code,
+    NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_NONE),
+    full
+  );
+  if (len == 1) {
+    out_codes[0] = full[0];
+  }
+  return 1;
+}
+
+size_t nk_charset_unicode_case_map_simple(nk_casemap_op_t op, uint32_t code, uint32_t* out_codes) {
+  switch (op) {
+    case NK_CASEMAP_DOWNCASE:
+      return simple_case_map_kind(0, code, out_codes);
+    case NK_CASEMAP_CAPITALIZE:
+      return simple_case_map_kind(1, code, out_codes);
+    case NK_CASEMAP_UPCASE:
+      return simple_case_map_kind(2, code, out_codes);
+    case NK_CASEMAP_SWAPCASE:
+    {
+      // Down when the code has a lowercase other than itself, up otherwise.
+      simple_case_map_kind(0, code, out_codes);
+      if (out_codes[0] != code) {
+        return 1;
+      }
+      return simple_case_map_kind(2, code, out_codes);
+    }
+    case NK_CASEMAP_FOLD:
+      return nk_charset_unicode_fold(NK_FOLD_DEFAULT, code, out_codes);
+  }
+  out_codes[0] = code;
+  return 1;
 }
 
 // The ctype cprops are 0..15 (a compile-time check).

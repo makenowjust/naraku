@@ -9,7 +9,7 @@ class Utf1632Test < Minitest::Test
   UTF_32LE = Naraku::Encoding::UTF_32LE
   UTF_32BE = Naraku::Encoding::UTF_32BE
 
-  def test_next_char_utf_16
+  def test_next_char_utf16
     assert_equal [:valid, 2, 0x41, 0], UTF_16LE.next_char("A\x00".b)
     assert_equal [:valid, 2, 0x41, 0], UTF_16BE.next_char("\x00A".b)
     assert_equal [:valid, 2, 0x3042, 0], UTF_16BE.next_char("\x30\x42".b)
@@ -27,7 +27,7 @@ class Utf1632Test < Minitest::Test
     assert_equal [:invalid, 2, 0, 0], UTF_16BE.next_char("\xD8\x3D\x00".b)
   end
 
-  def test_next_char_utf_32
+  def test_next_char_utf32
     assert_equal [:valid, 4, 0x1F600, 0], UTF_32LE.next_char("\x00\xF6\x01\x00".b)
     assert_equal [:valid, 4, 0x1F600, 0], UTF_32BE.next_char("\x00\x01\xF6\x00".b)
     assert_equal [:invalid, 4, 0, 0], UTF_32BE.next_char("\x00\x00\xD8\x00".b)

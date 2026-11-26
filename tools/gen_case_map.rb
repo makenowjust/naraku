@@ -261,6 +261,35 @@ def gen_case_context(version, case_map, lookup_only: false)
   trie.emit_tables($stdout, 'NK_UNICODE_CASE_INFO')
   puts
 
+  # The simple mappings (UnicodeData.txt) of the codes whose full mappings
+  # (SpecialCasing.txt, unconditional) differ: the case mapping of a mapped
+  # charset falls back to them (case-map-falls-back-when-unmappable).
+  simple = []
+  full_specials = {}
+  Unicode::UCD.send(:load_file, version, :ucd, 'SpecialCasing.txt') do |code, lower, title, upper, conditions|
+    next unless conditions.empty?
+
+    full_specials[code.to_i(16)] = [lower, title, upper].map { |v| v.split.map { it.to_i(16) } }
+  end
+  Unicode::UCD.send(:load_file, version, :ucd, 'UnicodeData.txt') do |code, *fields|
+    next if code.start_with?('<')
+
+    code = code.to_i(16)
+    full = full_specials[code] or next
+    upper, lower, title = fields[11..13].map { |v| v.empty? ? code : v.to_i(16) }
+    title = upper if fields[13].empty? && !fields[11].empty?
+    [[lower, full[0]], [title, full[1]], [upper, full[2]]].each_with_index do |(s, f), kind|
+      simple << [code, kind, s] if f != [s]
+    end
+  end
+  simple.sort!
+  puts '// The simple mappings (kind 0: lower, 1: title, 2: upper) of the codes whose full'
+  puts '// mappings differ, sorted by code and kind.'
+  puts 'static const struct unicode_simple_case_map UNICODE_SIMPLE_CASE_MAPS[] = {'
+  simple.each { |code, kind, s| printf("  {0x%04X, %d, 0x%04X},\n", code, kind, s) }
+  puts '};'
+  puts
+
   # The conditional mappings (with a condition or a language). `tr` and `az`
   # have the same mappings.
   maps = []

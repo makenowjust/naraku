@@ -463,6 +463,15 @@ typedef struct {
  * Maps the case of `src[0..n)` into `dst[0..cap)` with the charset of mode `m`
  * (the buffer takes its capacity).
  *
+ * A consistent charset of a non-Unicode encoding maps the case through
+ * Unicode: the code to its Unicode character, the case mapping of Unicode,
+ * and back to the codes. When some character of a mapping has no code in the
+ * charset, it falls back in order: (a) the mapping with the conditions and the
+ * tailoring, (b) the full mapping without them, (c) the simple mapping
+ * (UnicodeData.txt). The first whose characters all have codes is used; with
+ * none, or for a code without a Unicode character, the character stays as it
+ * is. For example, Shift_JIS has no final sigma ς, so a final Σ becomes σ.
+ *
  * The Unicode charset follows the default case conversion of the Unicode
  * Standard (3.13), with the conditional mappings of SpecialCasing.txt and the
  * Turkic and Lithuanian rules (case-map-follows-unicode). Their conditions look

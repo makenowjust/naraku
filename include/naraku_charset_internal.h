@@ -251,6 +251,13 @@ uint32_t nk_charset_unicode_case_conditions(nk_casemap_op_t op, nk_casemap_tailo
  * hold at the code. `NK_CASEMAP_CAPITALIZE` is the titlecase of the code.
  * Returns the number of the codes (may be 0).
  */
+/**
+ * The simple case mapping (UnicodeData.txt; the simple case folding for
+ * `NK_CASEMAP_FOLD`) of `code`: always one code. `NK_CASEMAP_CAPITALIZE` is the
+ * titlecase.
+ */
+size_t nk_charset_unicode_case_map_simple(nk_casemap_op_t op, uint32_t code, uint32_t* out_codes);
+
 /** Whether `code` has `cprop` (less than `NK_CTYPE_CPROP_COUNT`), with one lookup. */
 bool nk_charset_unicode_has_ctype(uint32_t code, nk_cprop_t cprop);
 

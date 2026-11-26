@@ -420,6 +420,58 @@ static size_t map_code(
   return case_map_code(cs, op, tailoring, code, satisfied, out_codes);
 }
 
+// Writes the codes of a mapped charset for the Unicode characters `codes`, and
+// returns whether all of them are in the charset.
+static bool to_charset_codes(const nk_charset_t* mapped, const uint32_t* codes, size_t count, uint32_t* out_codes) {
+  for (size_t i = 0; i < count; i++) {
+    out_codes[i] = nk_charset_mapped_from_unicode(mapped, codes[i]);
+    if (out_codes[i] == NK_CHARSET_UNMAPPED) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// The case mapping of the Unicode character `u` in a mapped charset, as codes
+// of the charset. When some character of a mapping is not in the charset, it
+// falls back in order (case-map-falls-back-when-unmappable): (a) the mapping
+// with the conditions and the tailoring, (b) the full mapping without them,
+// (c) the simple mapping. Returns SIZE_MAX when none of them is in the charset
+// (the character stays as it is).
+static size_t mapped_case_map(
+  const nk_charset_t* mapped,
+  nk_casemap_op_t op,
+  nk_casemap_tailoring_t tailoring,
+  uint32_t u,
+  uint32_t satisfied,
+  uint32_t* out_codes
+) {
+  uint32_t codes[NK_MAX_CASEMAP_LEN];
+  size_t count = map_code(&nk_charset_unicode, op, tailoring, u, satisfied, codes);
+  if (to_charset_codes(mapped, codes, count, out_codes)) {
+    return count;
+  }
+
+  nk_casemap_tailoring_t plain =
+    tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY ? NK_CASEMAP_TAILORING_ASCII_ONLY : NK_CASEMAP_TAILORING_NONE;
+  count = map_code(&nk_charset_unicode, op, plain, u, NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_NONE), codes);
+  if (to_charset_codes(mapped, codes, count, out_codes)) {
+    return count;
+  }
+
+  if (plain == NK_CASEMAP_TAILORING_ASCII_ONLY && u >= 0x80) {
+    return SIZE_MAX;
+  }
+  nk_casemap_op_t simple_op = op == NK_CASEMAP_CAPITALIZE && u >= GEORGIAN_MTAVRULI_FIRST && u <= GEORGIAN_MTAVRULI_LAST
+                                ? NK_CASEMAP_DOWNCASE
+                                : op;
+  count = nk_charset_unicode_case_map_simple(simple_op, u, codes);
+  if (to_charset_codes(mapped, codes, count, out_codes)) {
+    return count;
+  }
+  return SIZE_MAX;
+}
+
 // The tailorings (case-map-follows-unicode). Every operation accepts every
 // tailoring: the case folding with the Lithuanian one is the default case
 // folding (Unicode has only the Turkic tailoring of it, CaseFolding.txt status T).
@@ -452,20 +504,12 @@ size_t nk_encoding_case_map_code(
     return 1;
   }
   if (cs->kind == NK_CHARSET_KIND_MAPPED) {
-    // Through Unicode; a code whose mapping is not in the charset maps to itself.
+    // Through Unicode, with the fallbacks; a code stays when none is in the charset.
     uint32_t u = nk_charset_mapped_to_unicode(cs, code);
-    uint32_t mapped_codes[NK_MAX_CASEMAP_LEN];
     size_t count = u == NK_CHARSET_UNMAPPED
-                     ? 0
-                     : map_code(&nk_charset_unicode, op, tailoring, u, NK_CASE_CONDITIONS_ISOLATED, mapped_codes);
-    for (size_t i = 0; i < count; i++) {
-      out_codes[i] = nk_charset_mapped_from_unicode(cs, mapped_codes[i]);
-      if (out_codes[i] == NK_CHARSET_UNMAPPED) {
-        count = 0;
-        break;
-      }
-    }
-    if (count == 0) {
+                     ? SIZE_MAX
+                     : mapped_case_map(cs, op, tailoring, u, NK_CASE_CONDITIONS_ISOLATED, out_codes);
+    if (count == SIZE_MAX || count == 0) {
       out_codes[0] = code;
       return 1;
     }
@@ -839,21 +883,23 @@ nk_casemap_t nk_encoding_case_map(
     }
 
     uint32_t codes[NK_MAX_CASEMAP_LEN];
-    size_t count = map_code(cs, char_op, tailoring, code, satisfied, codes);
+    size_t count;
+    bool same;
+    if (mapped != NULL) {
+      // The codes of the charset (with the fallbacks), or SIZE_MAX to keep it.
+      count = mapped_case_map(mapped, char_op, tailoring, code, satisfied, codes);
+      same = count == SIZE_MAX || (count == 1 && codes[0] == c.code);
+    } else {
+      count = map_code(cs, char_op, tailoring, code, satisfied, codes);
+      same = count == 1 && codes[0] == code;
+    }
 
     // Encode the whole mapping first, so that a character is written entirely or not at all.
     uint8_t buf[NK_MAX_CASEMAP_LEN * NK_SCHEME_MAX_CHAR_LEN];
     size_t len = 0;
-    bool same = count == 1 && codes[0] == code;
     if (!same) {
       for (size_t i = 0; i < count; i++) {
-        uint32_t to = mapped != NULL ? nk_charset_mapped_from_unicode(mapped, codes[i]) : codes[i];
-        if (to == NK_CHARSET_UNMAPPED) {
-          // Not in the charset; keep the character as it is.
-          same = true;
-          break;
-        }
-        nk_encode_t e = nk_scheme_encode(enc->scheme, to, buf + len, sizeof(buf) - len);
+        nk_encode_t e = nk_scheme_encode(enc->scheme, codes[i], buf + len, sizeof(buf) - len);
         if (e.status != NK_ENCODE_OK) {
           // The charset maps only to the characters of the scheme; keep the character as it is.
           same = true;
