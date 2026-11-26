@@ -241,3 +241,8 @@ same_prop Katakana Kana,'Script=Katakana','sc=Kana','Script=Kana' => true
 same_prop Katakana 'scx=Katakana' => false
 prop_id InvalidProperty => invalid_char_prop_name
 prop_id 'Alphá' => invalid_char_prop_name
+
+# A code with a simple folding and a full one (ᾈ U+1F88 folds to ᾀ U+1F80,
+# and fully to ἀι): each flag gives its own, and `each_fold` gives the code once.
+fold GB18030 81369736 mode=consistent => 81369638
+fold GB18030 81369736 flags=full mode=consistent => 81368A30 A6C9
