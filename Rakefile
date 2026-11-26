@@ -217,7 +217,16 @@ GENERATED_HEADER_RULES = {
       },
     ]
   end,
-}.freeze
+}.then do |rules|
+  # NK_MAX_UNFOLD_ITEMS, from the Unicode charset and the tables of all the charsets above.
+  charset_headers = rules.keys.grep(%r{\Asrc/\.gen/charset_}).sort
+  rules.merge(
+    'include/naraku_unfold_limit.h' => {
+      deps: ['tools/gen_unfold_limit.rb', *UNICODE_RUBY_SOURCES, *charset_headers],
+      command: "ruby tools/gen_unfold_limit.rb #{UNICODE_VERSION} #{charset_headers.join(' ')} > include/naraku_unfold_limit.h",
+    }
+  )
+end.freeze
 
 GENERATED_HEADERS = GENERATED_HEADER_RULES.keys.freeze
 

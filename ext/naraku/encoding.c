@@ -320,23 +320,35 @@ static VALUE encoding_unfold(VALUE self, VALUE codes_ary, VALUE flags, VALUE mod
     codes[i] = NUM2UINT(rb_ary_entry(codes_ary, i));
   }
 
-  nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
-  size_t count = (RTEST(exact) ? nk_encoding_unfold_exact : nk_encoding_unfold)(
-    naraku_encoding_get(self),
-    get_mode(mode),
-    (nk_fold_flag_t)NUM2INT(flags),
-    codes,
-    (size_t)len,
-    items,
-    NK_MAX_UNFOLD_ITEMS
-  );
+  // The items fit in NK_MAX_UNFOLD_ITEMS; with more (another charset), the
+  // total that unfold returns gives the room to ask again.
+  size_t (*unfold)(
+    const nk_encoding_t*,
+    nk_charset_mode_t,
+    nk_fold_flag_t,
+    const uint32_t*,
+    size_t,
+    nk_unfold_item_t*,
+    size_t
+  ) = RTEST(exact) ? nk_encoding_unfold_exact : nk_encoding_unfold;
+  const nk_encoding_t* enc = naraku_encoding_get(self);
+  nk_charset_mode_t m = get_mode(mode);
+  nk_fold_flag_t fold_flags = (nk_fold_flag_t)NUM2INT(flags);
+  nk_unfold_item_t buf[NK_MAX_UNFOLD_ITEMS];
+  nk_unfold_item_t* items = buf;
+  VALUE heap = 0;
+  size_t count = unfold(enc, m, fold_flags, codes, (size_t)len, items, NK_MAX_UNFOLD_ITEMS);
   if (count > NK_MAX_UNFOLD_ITEMS) {
-    rb_raise(rb_eRuntimeError, "too many unfold items: %zu", count);
+    items = ALLOCV_N(nk_unfold_item_t, heap, count);
+    count = unfold(enc, m, fold_flags, codes, (size_t)len, items, count);
   }
 
   VALUE ary = rb_ary_new_capa((long)count);
   for (size_t i = 0; i < count; i++) {
     rb_ary_push(ary, rb_ary_new_from_args(2, SIZET2NUM(items[i].folded_len), UINT2NUM(items[i].code)));
+  }
+  if (heap) {
+    ALLOCV_END(heap);
   }
   return ary;
 }

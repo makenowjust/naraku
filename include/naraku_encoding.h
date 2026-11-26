@@ -31,6 +31,7 @@
 #include <naraku_scheme.h>
 
 #include <naraku_cprop_names.h>
+#include <naraku_unfold_limit.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -364,10 +365,8 @@ static inline bool nk_fold_flags_valid(nk_fold_flag_t flags) {
  */
 #define NK_MAX_FOLD_LEN 3
 
-/**
- * The maximum number of the items of `nk_encoding_unfold` for any charset.
- */
-#define NK_MAX_UNFOLD_ITEMS 5
+// NK_MAX_UNFOLD_ITEMS, the maximum number of the items of `nk_encoding_unfold`
+// for any charset, is generated from the charsets (`naraku_unfold_limit.h`).
 
 /**
  * Writes the case folding of `code` to `out_codes` (`NK_MAX_FOLD_LEN` codes)
