@@ -76,4 +76,40 @@ class Utf1632Test < Minitest::Test
     out = UTF_16LE.case_map(:upcase, "a\x00\xDF\x00".b)[1]
     assert_equal "A\x00S\x00S\x00".b, out
   end
+
+  WTF_8 = Naraku::Encoding::WTF_8
+  WTF_16LE = Naraku::Encoding::WTF_16LE
+  CESU_8 = Naraku::Encoding::CESU_8
+
+  def test_wtf8
+    # A surrogate code point is valid, except a high one followed by a low one.
+    assert_equal [:valid, 3, 0xD83D, 0], WTF_8.next_char("\xED\xA0\xBD".b)
+    assert_equal [:valid, 3, 0xDE00, 0], WTF_8.next_char("\xED\xB8\x80A".b)
+    assert_equal :invalid, WTF_8.next_char("\xED\xA0\xBD\xED\xB8\x80".b).first
+    assert_equal [:valid, 4, 0x1F600, 0], WTF_8.next_char("\xF0\x9F\x98\x80".b)
+    assert_equal "\xED\xA0\xBD".b, WTF_8.encode(0xD83D)
+  end
+
+  def test_wtf16
+    assert_equal [:valid, 2, 0xDE00, 0], WTF_16LE.next_char("\x00\xDE".b)
+    assert_equal [:valid, 2, 0xD83D, 0], WTF_16LE.next_char("\x3D\xD8A\x00".b)
+    assert_equal [:valid, 4, 0x1F600, 0], WTF_16LE.next_char("\x3D\xD8\x00\xDE".b)
+    assert_equal "\x00\xDE".b, WTF_16LE.encode(0xDE00)
+  end
+
+  def test_cesu8
+    six = "\xED\xA0\xBD\xED\xB8\x80".b # U+1F600
+    assert_equal [:valid, 6, 0x1F600, 0], CESU_8.next_char(six)
+    assert_equal six, CESU_8.encode(0x1F600)
+    assert_equal [:valid, 3, 0x3042, 0], CESU_8.next_char("\xE3\x81\x82".b)
+    # 4-byte sequences and lone surrogates are invalid.
+    assert_equal :invalid, CESU_8.next_char("\xF0\x9F\x98\x80".b).first
+    assert_equal :invalid, CESU_8.next_char("\xED\xB8\x80".b).first
+    assert_equal :invalid, CESU_8.next_char("\xED\xA0\xBDA".b).first
+    assert_equal [:incomplete, 1, 0, 3], CESU_8.next_char("\xED\xA0\xBD".b)
+    # The maximal invalid part of a high surrogate without a low one is its 3 bytes.
+    assert_equal 3, CESU_8.invalid_span("\xED\xA0\xBDA".b)
+    # The low surrogate goes back to the high one.
+    assert_equal([0, 0, 0, 0, 0, 0, 6], (0...7).map { CESU_8.char_head("#{six}A".b, it) })
+  end
 end

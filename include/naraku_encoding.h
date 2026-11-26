@@ -93,6 +93,10 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf_16le;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf_16be;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf_32le;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf_32be;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cesu_8;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_8;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_16le;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_16be;
 
 // ============================================================================
 //

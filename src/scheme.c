@@ -220,12 +220,12 @@ static const nk_scheme_info_t SCHEME_INFOS[NK_SCHEME_COUNT] = {
   [NK_SCHEME_SINGLE_BYTE] = {1, 1, 0x100, ASCII | FIXED | SYNC, ALL_BYTES},
   [NK_SCHEME_US_ASCII] = {1, 1, 0x80, ASCII | FIXED | SYNC, ASCII_BYTES},
   [NK_SCHEME_UTF_8] = {1, 4, 0x80, ASCII | UNICODE | SYNC, ASCII_BYTES},
-  [NK_SCHEME_WTF_8] = {1, 4, 0x80, ASCII | UNICODE | SYNC | UNIMPL, NO_BYTES},
-  [NK_SCHEME_CESU_8] = {1, 6, 0x80, ASCII | UNICODE | SYNC | UNIMPL, NO_BYTES},
+  [NK_SCHEME_WTF_8] = {1, 4, 0x80, ASCII | UNICODE | SYNC, ASCII_BYTES},
+  [NK_SCHEME_CESU_8] = {1, 6, 0x80, ASCII | UNICODE | SYNC, ASCII_BYTES},
   [NK_SCHEME_UTF_16LE] = {2, 4, 0, UNICODE | START, NO_BYTES},
   [NK_SCHEME_UTF_16BE] = {2, 4, 0, UNICODE | START, NO_BYTES},
-  [NK_SCHEME_WTF_16LE] = {2, 4, 0, UNICODE | START | UNIMPL, NO_BYTES},
-  [NK_SCHEME_WTF_16BE] = {2, 4, 0, UNICODE | START | UNIMPL, NO_BYTES},
+  [NK_SCHEME_WTF_16LE] = {2, 4, 0, UNICODE | START, NO_BYTES},
+  [NK_SCHEME_WTF_16BE] = {2, 4, 0, UNICODE | START, NO_BYTES},
   [NK_SCHEME_UTF_32LE] = {4, 4, 0, UNICODE | FIXED | START, NO_BYTES},
   [NK_SCHEME_UTF_32BE] = {4, 4, 0, UNICODE | FIXED | START, NO_BYTES},
   [NK_SCHEME_SHIFT_JIS] = {1, 2, 0x80, ASCII | LINEAR, SHIFT_JIS_SINGLE_BYTES},
@@ -259,10 +259,15 @@ bool nk_scheme_can_be_non_first_byte(nk_scheme_t s, uint8_t b) {
       return (b & 0xC0) == 0x80;
     case NK_SCHEME_SHIFT_JIS:
       return SHIFT_JIS_SECOND_BYTE_TABLE[b] == 2;
+    case NK_SCHEME_WTF_8:
+    case NK_SCHEME_CESU_8:
+      return (b & 0xC0) == 0x80;
     case NK_SCHEME_UTF_16LE:
     case NK_SCHEME_UTF_16BE:
     case NK_SCHEME_UTF_32LE:
     case NK_SCHEME_UTF_32BE:
+    case NK_SCHEME_WTF_16LE:
+    case NK_SCHEME_WTF_16BE:
       return true;  // any byte can be in the middle of a code unit
     default:
       return false;
@@ -358,6 +363,92 @@ static nk_char_t utf_16_next(const uint8_t* p, size_t n, bool big) {
   return char_valid(0x10000 + ((u - 0xD800) << 10) + (low - 0xDC00), 4);
 }
 
+// WTF-16: UTF-16 where a lone surrogate is a valid code point.
+static nk_char_t wtf_16_next(const uint8_t* p, size_t n, bool big) {
+  if (n < 2) {
+    return char_incomplete_unit(2 - n, 2, n);
+  }
+  uint32_t u = unit16(p, big);
+  if (IS_HIGH_SURROGATE(u) && n >= 4) {
+    uint32_t low = unit16(p + 2, big);
+    if (IS_LOW_SURROGATE(low)) {
+      return char_valid(0x10000 + ((u - 0xD800) << 10) + (low - 0xDC00), 4);
+    }
+  }
+  return char_valid(u, 2);
+}
+
+// The code of the 3-byte sequence ED xx xx of a surrogate (the bytes checked by the caller).
+static inline uint32_t surrogate_of(const uint8_t* p) {
+  return 0xD000 | ((uint32_t)(p[1] & 0x3F) << 6) | (uint32_t)(p[2] & 0x3F);
+}
+
+static inline bool is_cont(uint8_t b) {
+  return (b & 0xC0) == 0x80;
+}
+
+// WTF-8: UTF-8 where a surrogate code point (ED A0..BF xx) is valid, except a
+// high surrogate followed by a low one (they must be one 4-byte sequence).
+static nk_char_t wtf_8_next(const uint8_t* p, size_t n) {
+  if (p[0] != 0xED || n < 2 || p[1] < 0xA0 || p[1] > 0xBF) {
+    return nk_scheme_utf_8_next_inline(p, n);
+  }
+  if (n < 3) {
+    return char_incomplete(1);
+  }
+  if (!is_cont(p[2])) {
+    return char_invalid();
+  }
+  uint32_t u = surrogate_of(p);
+  if (IS_HIGH_SURROGATE(u) && n >= 6 && p[3] == 0xED && p[4] >= 0xB0 && p[4] <= 0xBF && is_cont(p[5])) {
+    return char_invalid();
+  }
+  return char_valid(u, 3);
+}
+
+// CESU-8: UTF-8 without 4-byte sequences, where a supplementary character is
+// a high and a low surrogate of 3 bytes each (6 bytes). A lone surrogate is invalid.
+static nk_char_t cesu_8_next(const uint8_t* p, size_t n) {
+  uint8_t b0 = p[0];
+  if (b0 >= 0xF0) {
+    return char_invalid();
+  }
+  if (b0 != 0xED || n < 2 || p[1] < 0xA0 || p[1] > 0xBF) {
+    return nk_scheme_utf_8_next_inline(p, n);
+  }
+  if (p[1] >= 0xB0) {
+    return char_invalid();  // a lone low surrogate
+  }
+  // A high surrogate, then a low one.
+  if (n < 3) {
+    return char_incomplete(4);
+  }
+  if (!is_cont(p[2])) {
+    return char_invalid();
+  }
+  if (n < 4) {
+    return char_incomplete(3);
+  }
+  if (p[3] != 0xED) {
+    return char_invalid();
+  }
+  if (n < 5) {
+    return char_incomplete(2);
+  }
+  if (p[4] < 0xB0 || p[4] > 0xBF) {
+    return char_invalid();
+  }
+  if (n < 6) {
+    return char_incomplete(1);
+  }
+  if (!is_cont(p[5])) {
+    return char_invalid();
+  }
+  uint32_t high = surrogate_of(p);
+  uint32_t low = surrogate_of(p + 3);
+  return char_valid(0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00), 6);
+}
+
 static nk_char_t utf_32_next(const uint8_t* p, size_t n, bool big) {
   if (n < 4) {
     return char_incomplete_unit(4 - n, 4, n);
@@ -387,6 +478,14 @@ nk_char_t nk_scheme_next(nk_scheme_t s, const uint8_t* p, size_t n) {
       return utf_32_next(p, n, false);
     case NK_SCHEME_UTF_32BE:
       return utf_32_next(p, n, true);
+    case NK_SCHEME_WTF_8:
+      return wtf_8_next(p, n);
+    case NK_SCHEME_CESU_8:
+      return cesu_8_next(p, n);
+    case NK_SCHEME_WTF_16LE:
+      return wtf_16_next(p, n, false);
+    case NK_SCHEME_WTF_16BE:
+      return wtf_16_next(p, n, true);
     default:
       return char_invalid();
   }
@@ -552,11 +651,21 @@ size_t nk_scheme_invalid_span(nk_scheme_t s, const uint8_t* p, size_t n) {
   }
 
   if (s != NK_SCHEME_UTF_8) {
-    // An incomplete character at the end is one maximal invalid part; an
-    // invalid one is its minimal unit (a byte, or a code unit of UTF-16 and
-    // UTF-32: a valid prefix of a character of the other implemented schemes
-    // is at most one unit).
-    return c.status == NK_CHAR_INCOMPLETE ? n : c.len;
+    // An incomplete character at the end is one maximal invalid part. For an
+    // invalid one, the longest prefix that is still a valid prefix of a
+    // character (the one-rule-for-broken-input), at least the minimal unit.
+    if (c.status == NK_CHAR_INCOMPLETE) {
+      return n;
+    }
+    size_t span = c.len;
+    size_t max = SCHEME_INFOS[s].max_len < n ? SCHEME_INFOS[s].max_len : n;
+    for (size_t k = span + 1; k < max; k++) {
+      if (nk_scheme_next(s, p, k).status != NK_CHAR_INCOMPLETE) {
+        break;
+      }
+      span = k;
+    }
+    return span;
   }
 
   int8_t state = nk_scheme_utf_8_trans[0][p[0]];
@@ -676,6 +785,34 @@ size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos
     case NK_SCHEME_UTF_32LE:
     case NK_SCHEME_UTF_32BE:
       return pos & ~(size_t)3;
+    case NK_SCHEME_WTF_16LE:
+    case NK_SCHEME_WTF_16BE:
+    {
+      bool big = s == NK_SCHEME_WTF_16BE;
+      size_t unit = pos & ~(size_t)1;
+      if (
+        unit >= 2 && unit + 2 <= n && IS_LOW_SURROGATE(unit16(p + unit, big)) &&
+        IS_HIGH_SURROGATE(unit16(p + unit - 2, big))
+      ) {
+        return unit - 2;
+      }
+      return unit;
+    }
+    case NK_SCHEME_WTF_8:
+      return utf_8_char_head(p, pos);
+    case NK_SCHEME_CESU_8:
+    {
+      // As UTF-8 (without 4-byte sequences), and a low surrogate goes back to
+      // a high surrogate before it (the 6 bytes of a supplementary character).
+      size_t q = p[utf_8_char_head(p, pos)] >= 0xF0 ? pos : utf_8_char_head(p, pos);
+      if (
+        q >= 3 && q + 2 < n && p[q] == 0xED && p[q + 1] >= 0xB0 && p[q + 1] <= 0xBF && p[q - 3] == 0xED &&
+        p[q - 2] >= 0xA0 && p[q - 2] <= 0xAF && is_cont(p[q - 1])
+      ) {
+        return q - 3;
+      }
+      return q;
+    }
     default:
       // Single-byte schemes, and unimplemented ones (every byte is a sequence
       // of length 1).
@@ -821,6 +958,12 @@ static nk_encode_t shift_jis_encode(uint32_t code, uint8_t* buf, size_t cap) {
   return encode_write(code, 1, buf, cap);
 }
 
+static inline void utf_8_encode_surrogate(uint32_t u, uint8_t* buf) {
+  buf[0] = 0xED;
+  buf[1] = (uint8_t)(0x80 | ((u >> 6) & 0x3F));
+  buf[2] = (uint8_t)(0x80 | (u & 0x3F));
+}
+
 static inline void put_unit16(uint8_t* buf, uint32_t u, bool big) {
   buf[big ? 0 : 1] = (uint8_t)(u >> 8);
   buf[big ? 1 : 0] = (uint8_t)u;
@@ -885,6 +1028,38 @@ nk_encode_t nk_scheme_encode(nk_scheme_t s, uint32_t code, uint8_t* buf, size_t 
     case NK_SCHEME_UTF_32LE:
     case NK_SCHEME_UTF_32BE:
       return utf_32_encode(code, buf, cap, s == NK_SCHEME_UTF_32BE);
+    case NK_SCHEME_WTF_8:
+      if (code >= 0xD800 && code <= 0xDFFF) {
+        return encode_write(0xED0000 | (0x80 | ((code >> 6) & 0x3F)) << 8 | (0x80 | (code & 0x3F)), 3, buf, cap);
+      }
+      return utf_8_encode(code, buf, cap);
+    case NK_SCHEME_WTF_16LE:
+    case NK_SCHEME_WTF_16BE:
+      if (code >= 0xD800 && code <= 0xDFFF) {
+        if (buf != NULL && cap < 2) {
+          return encode_fail(NK_ENCODE_NO_ROOM);
+        }
+        if (buf != NULL) {
+          put_unit16(buf, code, s == NK_SCHEME_WTF_16BE);
+        }
+        return (nk_encode_t){.len = 2, .status = NK_ENCODE_OK};
+      }
+      return utf_16_encode(code, buf, cap, s == NK_SCHEME_WTF_16BE);
+    case NK_SCHEME_CESU_8:
+      if (code > 0xFFFF && code <= 0x10FFFF) {
+        uint32_t c = code - 0x10000;
+        uint32_t high = 0xD800 + (c >> 10);
+        uint32_t low = 0xDC00 + (c & 0x3FF);
+        if (buf != NULL && cap < 6) {
+          return encode_fail(NK_ENCODE_NO_ROOM);
+        }
+        if (buf != NULL) {
+          utf_8_encode_surrogate(high, buf);
+          utf_8_encode_surrogate(low, buf + 3);
+        }
+        return (nk_encode_t){.len = 6, .status = NK_ENCODE_OK};
+      }
+      return utf_8_encode(code, buf, cap);
     default:
       return encode_fail(NK_ENCODE_INVALID_CODE);
   }

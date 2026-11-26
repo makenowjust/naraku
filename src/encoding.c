@@ -64,6 +64,30 @@ const nk_encoding_t nk_encoding_utf_32be = {
   .charset_v = &nk_charset_unicode,
 };
 
+const nk_encoding_t nk_encoding_cesu_8 = {
+  .scheme = NK_SCHEME_CESU_8,
+  .charset = &nk_charset_unicode,
+  .charset_v = &nk_charset_unicode,
+};
+
+const nk_encoding_t nk_encoding_wtf_8 = {
+  .scheme = NK_SCHEME_WTF_8,
+  .charset = &nk_charset_unicode,
+  .charset_v = &nk_charset_unicode,
+};
+
+const nk_encoding_t nk_encoding_wtf_16le = {
+  .scheme = NK_SCHEME_WTF_16LE,
+  .charset = &nk_charset_unicode,
+  .charset_v = &nk_charset_unicode,
+};
+
+const nk_encoding_t nk_encoding_wtf_16be = {
+  .scheme = NK_SCHEME_WTF_16BE,
+  .charset = &nk_charset_unicode,
+  .charset_v = &nk_charset_unicode,
+};
+
 // ============================================================================
 //
 // Dispatch to the charsets

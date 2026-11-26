@@ -482,6 +482,10 @@ void Init_naraku_encoding(void) {
   define_encoding("UTF_16BE", "UTF-16BE", &nk_encoding_utf_16be);
   define_encoding("UTF_32LE", "UTF-32LE", &nk_encoding_utf_32le);
   define_encoding("UTF_32BE", "UTF-32BE", &nk_encoding_utf_32be);
+  define_encoding("CESU_8", "CESU-8", &nk_encoding_cesu_8);
+  define_encoding("WTF_8", "WTF-8", &nk_encoding_wtf_8);
+  define_encoding("WTF_16LE", "WTF-16LE", &nk_encoding_wtf_16le);
+  define_encoding("WTF_16BE", "WTF-16BE", &nk_encoding_wtf_16be);
 
   naraku_cHeadCache = rb_define_class_under(naraku_cEncoding, "HeadCache", rb_cObject);
   rb_undef_alloc_func(naraku_cHeadCache);
