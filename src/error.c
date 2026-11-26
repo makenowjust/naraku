@@ -84,8 +84,6 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"parse depth limit exceeded";
     case NK_ERR_NON_BOOLEAN_GROUP_OPTION:
       return (const uint8_t*)"group option is not boolean";
-    case NK_ERR_CONFLICTING_FOLD_TAILORINGS:
-      return (const uint8_t*)"conflicting case folding tailorings in group options";
     case NK_ERR_INVALID_GROUP_NAME:
       return (const uint8_t*)"invalid group name";
     case NK_ERR_EMPTY_GROUP_NAME:

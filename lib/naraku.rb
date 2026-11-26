@@ -22,6 +22,8 @@ module Naraku
         flags |= FOLD_TURKISH_AZERI
       when :ascii_only
         flags |= FOLD_ASCII_ONLY
+      when :lithuanian
+        flags |= FOLD_LITHUANIAN
       else
         raise ArgumentError, "invalid option: #{option}"
       end

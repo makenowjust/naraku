@@ -30,6 +30,7 @@ RUBY_FUNC_EXPORTED void Init_naraku(void) {
   rb_define_const(rb_mNaraku, "FOLD_FULL", INT2FIX(NK_FOLD_FULL));
   rb_define_const(rb_mNaraku, "FOLD_TURKISH_AZERI", INT2FIX(NK_FOLD_TURKISH_AZERI));
   rb_define_const(rb_mNaraku, "FOLD_ASCII_ONLY", INT2FIX(NK_FOLD_ASCII_ONLY));
+  rb_define_const(rb_mNaraku, "FOLD_LITHUANIAN", INT2FIX(NK_FOLD_LITHUANIAN));
 
   Init_naraku_encoding();
   Init_naraku_parser();

@@ -606,7 +606,7 @@ typedef struct {
   bool char_class_is_strict;            // corresponds to `v`
   bool char_type_is_ascii_only;         // corresponds to `a`, `d`, `u`
   bool posix_char_class_is_ascii_only;  // corresponds to `a`, `d`, `u`
-  nk_fold_flag_t fold_flags;            // corresponds to `S`, `F`, `T`, `A`
+  nk_fold_flag_t fold_flags;            // corresponds to `S`, `F`, `T`, `A`, `L`
 
   // Limits:
   uint32_t range_quantifier_max_repetition_limit;

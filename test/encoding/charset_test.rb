@@ -254,7 +254,8 @@ class CharsetTest < Minitest::Test
   # A bit other than those of nk_fold_flag_t, and the two tailorings together,
   # are invalid (typed-bit-flags, fold-tailoring-conflicts-are-errors).
   def test_invalid_fold_flags
-    [1 << 5, Naraku::FOLD_ASCII_ONLY | Naraku::FOLD_TURKISH_AZERI].each do |invalid|
+    [1 << 5, Naraku::FOLD_ASCII_ONLY | Naraku::FOLD_TURKISH_AZERI, Naraku::FOLD_ASCII_ONLY | Naraku::FOLD_LITHUANIAN,
+     Naraku::FOLD_TURKISH_AZERI | Naraku::FOLD_LITHUANIAN].each do |invalid|
       ENCODINGS.each do |enc|
         assert_equal [], enc.fold(0x41, invalid), enc.name
         assert_equal [], enc.unfold([0x61], invalid), enc.name

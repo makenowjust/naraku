@@ -5,11 +5,10 @@
 #include <string.h>  // for memcpy
 #include <stdint.h>  // for SIZE_MAX
 
-// Sets the tailoring of the case folding (`NK_FOLD_ASCII_ONLY`,
-// `NK_FOLD_TURKISH_AZERI`, or none): it is one value, so it replaces the
-// other one (fold-tailoring-conflicts-are-errors).
+// Sets the tailoring of the case folding (one of `NK_FOLD_TAILORINGS`): it is
+// one value, so it replaces the other one (fold-tailoring-is-one-value).
 static nk_fold_flag_t with_fold_tailoring(nk_fold_flag_t flags, nk_fold_flag_t tailoring) {
-  return (nk_fold_flag_t)((flags & ~(uint32_t)(NK_FOLD_ASCII_ONLY | NK_FOLD_TURKISH_AZERI)) | tailoring);
+  return (nk_fold_flag_t)((flags & ~(uint32_t)NK_FOLD_TAILORINGS) | tailoring);
 }
 
 nk_error_t nk_parser_init(
@@ -1960,6 +1959,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
               case 'F':
               case 'A':
               case 'T':
+              case 'L':
               case 'I':
               case '-':
               case ':':
@@ -1973,12 +1973,6 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                 out_token->data.option.fold_flags = parser->fold_flags;
 
                 bool is_positive = true;
-                // The tailoring of the case folding written in this group (`A` or
-                // `T`): two different ones in one group are an error
-                // (fold-tailoring-conflicts-are-errors). A group replaces the
-                // tailoring of the outer ones.
-                nk_fold_flag_t written_tailoring = NK_FOLD_DEFAULT;
-                const uint8_t* written_tailoring_at = NULL;
 
                 while (parser->pattern_bytes < parser->pattern_bytes_end) {
                   int8_t width;
@@ -2050,23 +2044,23 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                       break;
                     case 'A':
                     case 'T':
-                    {
-                      nk_fold_flag_t tailoring = code == 'A' ? NK_FOLD_ASCII_ONLY : NK_FOLD_TURKISH_AZERI;
-                      if (is_positive) {
-                        if (written_tailoring != NK_FOLD_DEFAULT && written_tailoring != tailoring) {
-                          set_error_span(parser, written_tailoring_at, parser->pattern_bytes + width);
-                          return NK_ERR_CONFLICTING_FOLD_TAILORINGS;
-                        }
-                        written_tailoring = tailoring;
-                        written_tailoring_at = parser->pattern_bytes;
-                        out_token->data.option.fold_flags =
-                          with_fold_tailoring(out_token->data.option.fold_flags, tailoring);
-                      } else {
-                        out_token->data.option.fold_flags &= (nk_fold_flag_t)~tailoring;
+                    case 'L':
+                      // The tailoring of the case folding is one value, as the
+                      // character types `d`, `a` and `u` (fold-tailoring-is-one-value):
+                      // the last one wins, an inner group replaces the outer one,
+                      // and it cannot be negated.
+                      if (!is_positive) {
+                        set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
+                        return NK_ERR_NON_BOOLEAN_GROUP_OPTION;
                       }
                       parser->pattern_bytes += width;
+                      out_token->data.option.fold_flags = with_fold_tailoring(
+                        out_token->data.option.fold_flags,
+                        code == 'A'   ? NK_FOLD_ASCII_ONLY
+                        : code == 'T' ? NK_FOLD_TURKISH_AZERI
+                                      : NK_FOLD_LITHUANIAN
+                      );
                       break;
-                    }
                     case 'I':
                       parser->pattern_bytes += width;
                       if (is_positive) {
