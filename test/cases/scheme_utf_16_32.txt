@@ -98,3 +98,7 @@ invalid_span CESU-8 eda0bd41 => 3
 # Every byte of the pair (U+1F600, then A) goes back to the first byte: a
 # search that goes backward from the low surrogate finds the head of the character.
 char_head CESU-8 eda0bdedb88041 => 0 0 0 0 0 0 6 7
+# 0xED is a non-first byte too (the first byte of the low surrogate), so a
+# backward search does not start at it as the head of a character.
+can_be_non_first_byte CESU-8 ED,80,BF => true
+can_be_non_first_byte CESU-8 E3,41,F0 => false

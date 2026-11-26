@@ -359,8 +359,11 @@ bool nk_scheme_can_be_non_first_byte(nk_scheme_t s, uint8_t b) {
     case NK_SCHEME_SHIFT_JIS:
       return SHIFT_JIS_SECOND_BYTE_TABLE[b] == 2;
     case NK_SCHEME_WTF_8:
-    case NK_SCHEME_CESU_8:
       return (b & 0xC0) == 0x80;
+    case NK_SCHEME_CESU_8:
+      // Also 0xED, the first byte of the low surrogate in the second half of a
+      // supplementary character (6 bytes).
+      return (b & 0xC0) == 0x80 || b == 0xED;
     case NK_SCHEME_EUC_JP:
     case NK_SCHEME_EUC_TW:
       return is_euc_trail(b);
