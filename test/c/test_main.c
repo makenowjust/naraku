@@ -97,6 +97,7 @@ int main(int argc, char** argv) {
   charset_invariants_register(add_case);
   case_map_invariants_register(add_case);
   parser_invariants_register(add_case);
+  word_paths_register(add_case);
   case_files_register(add_case);
   case_set_emit(emit);
 
