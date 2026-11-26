@@ -11,7 +11,11 @@
 #   make cover                check that every assertion is reached by some
 #                             execution (no proof holds vacuously)
 #   make cover-summary        print the results of the last checks
+#   make check                both (the proofs, then the reachability check)
 #   make clean
+#
+# README.md lists the harnesses, the functions they prove, and when to run
+# them again.
 #
 # The results are in build/cbmc/ at the top of the repository.
 
@@ -28,8 +32,8 @@ SCHEMES ?= \
   EUC_JP EUC_KR EUC_TW BIG5 BIG5_HKSCS BIG5_UAO GBK CP949 GB18030 EMACS_MULE
 
 HARNESSES ?= \
-  scheme_info next next_inline length_inline next_valid invalid_span encode \
-  scan count offset_of char_head char_head_inline char_head_local char_head_cached \
+  scheme_info next next_contract next_inline length_inline next_valid invalid_span encode \
+  scan count offset_of valid_variants char_head char_head_inline char_head_local char_head_cached \
   word_paths offset_of_valid_words
 
 # The schemes of a harness, if not all: char_head_local is the proof for any
@@ -37,6 +41,9 @@ HARNESSES ?= \
 SCHEMES_char_head_local := UTF_8 WTF_8 CESU_8 EMACS_MULE UTF_16LE UTF_16BE WTF_16LE WTF_16BE UTF_32LE UTF_32BE
 # The paths that read 8 bytes at a time, with 3 words: the same for all
 # schemes (word_paths), or only in UTF-8 (offset_of_valid_words).
+# valid_variants: the valid-only variants that differ from the general
+# functions (only in UTF-8).
+SCHEMES_valid_variants := UTF_8
 SCHEMES_word_paths := UTF_8
 SCHEMES_offset_of_valid_words := UTF_8
 BOUND_word_paths_UTF_8 := 24
@@ -51,15 +58,16 @@ schemes_of = $(if $(SCHEMES_$(1)),$(filter $(SCHEMES_$(1)),$(SCHEMES)),$(SCHEMES
 # reached. The other harnesses take any length of the bytes.
 BOUND_DEFAULT := 9
 BOUND_CESU_8 := 13
-# The bound of one harness for one scheme. count and offset_of of CESU-8 take
-# 45 and 82 minutes with 13 bytes (CBMC 6.11 on an 8-core arm64 Mac), and 3
-# and 5 minutes with 9 bytes (a character of 6 bytes and the rest, and the
-# word-at-a-time paths). `make BOUND_count_CESU_8=13 BOUND_offset_of_CESU_8=13`
-# runs them with 13 bytes.
+# The bound of one harness for one scheme. scan, count and offset_of run with
+# the contract of nk_scheme_next (include/proof_next_contract.h), so the
+# lengths of the characters of a scheme only bound the steps: 9 bytes reach a
+# step of 6 bytes of CESU-8 and the steps after it. With 13 bytes, count and
+# offset_of of CESU-8 take about 7 and more than 20 minutes.
+BOUND_scan_CESU_8 := 9
 BOUND_count_CESU_8 := 9
 BOUND_offset_of_CESU_8 := 9
 
-BOUNDED_HARNESSES := scan count offset_of char_head char_head_inline char_head_cached word_paths offset_of_valid_words
+BOUNDED_HARNESSES := scan count offset_of valid_variants char_head char_head_inline char_head_cached word_paths offset_of_valid_words
 
 bound = $(or $(BOUND_$(1)),$(BOUND_DEFAULT))
 harness_bound = $(or $(BOUND_$(1)_$(2)),$(call bound,$(2)))
@@ -89,11 +97,15 @@ DEPS := $(wildcard $(ROOT)/include/*.h) $(ROOT)/src/scheme.c sources/scheme.c so
 PROOFS := $(foreach h,$(HARNESSES),$(foreach s,$(call schemes_of,$(h)),$(OUT)/$(h)-$(s).ok))
 COVERS := $(PROOFS:.ok=.cover.ok)
 
-.PHONY: all summary cover cover-summary clean
+.PHONY: all summary cover cover-summary check clean
 all: $(PROOFS)
 	@$(MAKE) --no-print-directory summary
 
 cover: $(COVERS)
+	@$(MAKE) --no-print-directory cover-summary
+
+check: $(PROOFS) $(COVERS)
+	@$(MAKE) --no-print-directory summary
 	@$(MAKE) --no-print-directory cover-summary
 
 define proof_rule

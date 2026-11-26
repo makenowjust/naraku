@@ -68,21 +68,40 @@ else
   unwinding=--unwinding-assertions
 fi
 
+# A harness may replace the calls of functions with other ones, with lines
+# `// proof: replace calls <function> with <replacement>` (see
+# include/proof_next_contract.h).
+replacements=$(sed -n -E 's|^// proof: replace calls ([A-Za-z_0-9]+) with ([A-Za-z_0-9]+)$|--replace-calls \1:\2|p' "$here/proofs/$harness.c")
+
 started=$(now)
 # CBMC accepts a call of an undeclared function (and makes its result
 # arbitrary), so first check the harness with the C compiler.
 "${CC:-cc}" -fsyntax-only -std=c99 -Wall -Wextra -Werror \
   -D'__CPROVER_assume(c)=((void)(c))' -D'__CPROVER_assert(c, d)=((void)(c), (void)(d))' \
+  -D'__CPROVER_same_object(a, b)=((a) == (b))' \
   -I"$root/include" -I"$here/include" \
   $defines \
-  "$here/proofs/$harness.c" >"$log" 2>&1 &&
-"${CBMC:-cbmc}" \
-  "$here/proofs/$harness.c" $sources \
-  -I"$root/include" -I"$here/include" \
-  $defines \
-  --function harness --unwind "$unwind" $unwinding \
-  "$@" >>"$log" 2>&1
+  "$here/proofs/$harness.c" >"$log" 2>&1
 status=$?
+if [ $status -eq 0 ] && [ -n "$replacements" ]; then
+  goto="$out/$name.goto"
+  "${GOTO_CC:-goto-cc}" -o "$goto" --function harness \
+    "$here/proofs/$harness.c" $sources \
+    -I"$root/include" -I"$here/include" \
+    $defines >>"$log" 2>&1 &&
+    "${GOTO_INSTRUMENT:-goto-instrument}" $replacements "$goto" "$goto.replaced" >>"$log" 2>&1 &&
+    "${CBMC:-cbmc}" "$goto.replaced" --unwind "$unwind" $unwinding "$@" >>"$log" 2>&1
+  status=$?
+  rm -f "$goto" "$goto.replaced"
+elif [ $status -eq 0 ]; then
+  "${CBMC:-cbmc}" \
+    "$here/proofs/$harness.c" $sources \
+    -I"$root/include" -I"$here/include" \
+    $defines \
+    --function harness --unwind "$unwind" $unwinding \
+    "$@" >>"$log" 2>&1
+  status=$?
+fi
 finished=$(now)
 seconds=$(perl -e "printf '%.2f', $finished - $started")
 
