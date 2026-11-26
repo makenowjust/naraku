@@ -40,6 +40,12 @@ const nk_encoding_t nk_encoding_shift_jis = {
   .charset_v = &nk_charset_shift_jis_consistent,
 };
 
+const nk_encoding_t nk_encoding_euc_jp = {
+  .scheme = NK_SCHEME_EUC_JP,
+  .charset = &nk_charset_euc_jp_compat,
+  .charset_v = &nk_charset_euc_jp_consistent,
+};
+
 const nk_encoding_t nk_encoding_utf_16le = {
   .scheme = NK_SCHEME_UTF_16LE,
   .charset = &nk_charset_unicode,

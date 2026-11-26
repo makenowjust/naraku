@@ -13,17 +13,43 @@
 
 #define UNMAPPED NK_CHARSET_UNMAPPED
 
-static uint32_t mapped_unicode(const nk_charset_t* cs, uint32_t code) {
+static uint32_t exception_unicode(const nk_charset_t* cs, uint32_t code) {
   size_t lo = 0;
-  size_t hi = cs->mapping_count;
+  size_t hi = cs->mapping_exception_count;
   while (lo < hi) {
     size_t mid = lo + (hi - lo) / 2;
-    if (cs->mappings[mid].code < code) {
+    if (cs->mapping_exceptions[mid].code < code) {
       lo = mid + 1;
-    } else if (cs->mappings[mid].code > code) {
+    } else if (cs->mapping_exceptions[mid].code > code) {
       hi = mid;
     } else {
-      return cs->mappings[mid].unicode;
+      return cs->mapping_exceptions[mid].unicode;
+    }
+  }
+  return UNMAPPED;
+}
+
+static uint32_t mapped_unicode(const nk_charset_t* cs, uint32_t code) {
+  uint32_t row = code >> 8;
+  size_t lo = 0;
+  size_t hi = cs->mapping_row_count;
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (cs->mapping_rows[mid].row < row) {
+      lo = mid + 1;
+    } else if (cs->mapping_rows[mid].row > row) {
+      hi = mid;
+    } else {
+      const nk_charset_mapping_row_t* r = &cs->mapping_rows[mid];
+      uint32_t b = code & 0xFF;
+      if (b < r->first || b >= (uint32_t)r->first + r->count) {
+        return UNMAPPED;
+      }
+      uint16_t v = cs->mapping_values[r->offset + b - r->first];
+      if (v == 0xFFFF) {
+        return exception_unicode(cs, code);
+      }
+      return v != 0 || code == 0 ? v : UNMAPPED;
     }
   }
   return UNMAPPED;
@@ -35,7 +61,7 @@ uint32_t nk_charset_mapped_to_unicode(const nk_charset_t* cs, uint32_t code) {
 
 uint32_t nk_charset_mapped_from_unicode(const nk_charset_t* cs, uint32_t u) {
   size_t lo = 0;
-  size_t hi = cs->mapping_count;
+  size_t hi = cs->reverse_mapping_count;
   while (lo < hi) {
     size_t mid = lo + (hi - lo) / 2;
     if (cs->reverse_mappings[mid].unicode < u) {
@@ -134,20 +160,17 @@ nk_charset_mapped_prop_ranges(const nk_charset_t* cs, nk_cprop_t cprop, uint32_t
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
 
-  // Walk the valid codes in order, with the mappings and the user-defined area.
-  size_t m = 0;
+  // Walk the valid codes in order, with the user-defined area.
   size_t p = 0;
   for (size_t v = 0; v < cs->valid_count; v++) {
     for (uint32_t code = cs->valid[2 * v];; code++) {
-      while (m < cs->mapping_count && cs->mappings[m].code < code) {
-        m++;
-      }
       while (p < cs->private_use_count && cs->private_use[2 * p + 1] < code) {
         p++;
       }
       bool member;
-      if (m < cs->mapping_count && cs->mappings[m].code == code) {
-        member = unicode_has(cs->mappings[m].unicode, cprop);
+      uint32_t u = mapped_unicode(cs, code);
+      if (u != UNMAPPED) {
+        member = unicode_has(u, cprop);
       } else {
         member = p < cs->private_use_count && cs->private_use[2 * p] <= code ? co : cn;
       }

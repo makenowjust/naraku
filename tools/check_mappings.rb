@@ -19,9 +19,14 @@ require_relative 'compat_rules'
 version = ARGV[0] or abort 'usage: check_mappings.rb VERSION'
 abort "the mappings are checked against Ruby #{version} (this is #{RUBY_VERSION})" unless version == RUBY_VERSION
 
-ENCODINGS = { 'ascii' => 'US-ASCII', 'iso_8859_1' => 'ISO-8859-1', 'shift_jis' => 'Shift_JIS' }.freeze
+ENCODINGS = { 'ascii' => 'US-ASCII', 'iso_8859_1' => 'ISO-8859-1', 'shift_jis' => 'Shift_JIS', 'euc_jp' => 'EUC-JP' }.freeze
 
-def bytes_of(code) = code < 0x100 ? [code].pack('C') : [code].pack('n')
+def bytes_of(code)
+  if code < 0x100 then [code].pack('C')
+  elsif code < 0x10000 then [code].pack('n')
+  else [code >> 16, code & 0xFFFF].pack('Cn')
+  end
+end
 
 def convert(bytes, encoding)
   bytes.dup.force_encoding(encoding).encode('UTF-8').b.unpack('U*')

@@ -30,11 +30,24 @@ typedef enum {
   NK_CHARSET_KIND_MAPPED = 3,
 } nk_charset_kind_t;
 
-/** An entry of the table from codes to Unicode of a mapped charset (sorted by `code`). */
+/** An entry of a sorted table between codes and Unicode characters. */
 typedef struct {
   uint32_t code;
   uint32_t unicode;
 } nk_charset_mapping_t;
+
+/**
+ * A row of the table from codes to Unicode of a mapped charset: the codes
+ * `(row << 8) | b` for `b` in `first..first + count - 1` map to
+ * `mapping_values[offset + b - first]` (0: no mapping, except the code 0;
+ * 0xFFFF: a character out of the BMP, in `mapping_exceptions`).
+ */
+typedef struct {
+  uint32_t row;
+  uint16_t first;
+  uint16_t count;
+  uint32_t offset;
+} nk_charset_mapping_row_t;
 
 /**
  * The property is accepted by `\p{...}`. Otherwise it is only for internal
@@ -134,10 +147,19 @@ struct nk_charset {
 
   // NK_CHARSET_KIND_MAPPED (and `folds` and `unfolds` above):
 
-  /** The table from codes to Unicode, sorted by the code. */
-  size_t mapping_count;
-  const nk_charset_mapping_t* mappings;
-  /** The same entries sorted by the Unicode character (the reverse table). */
+  /** The table from codes to Unicode, by rows (sorted by `row`). */
+  size_t mapping_row_count;
+  const nk_charset_mapping_row_t* mapping_rows;
+  const uint16_t* mapping_values;
+  /** The codes mapped out of the BMP, sorted by the code. */
+  size_t mapping_exception_count;
+  const nk_charset_mapping_t* mapping_exceptions;
+  /**
+   * The reverse table for the case mapping, sorted by the Unicode character:
+   * the characters of the charset that a case mapping can give (the smallest
+   * code when several codes map to one).
+   */
+  size_t reverse_mapping_count;
   const nk_charset_mapping_t* reverse_mappings;
   /** Whether every ASCII code maps to the same Unicode character. */
   bool ascii_identity;
@@ -167,6 +189,8 @@ extern const nk_charset_t nk_charset_iso_8859_1_compat;
 extern const nk_charset_t nk_charset_shift_jis_compat;
 extern const nk_charset_t nk_charset_iso_8859_1_consistent;
 extern const nk_charset_t nk_charset_shift_jis_consistent;
+extern const nk_charset_t nk_charset_euc_jp_compat;
+extern const nk_charset_t nk_charset_euc_jp_consistent;
 
 // ============================================================================
 //

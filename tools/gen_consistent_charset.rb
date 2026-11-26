@@ -27,13 +27,12 @@ USER_DEFINED_AREAS = {
 cs = CompatRules.charset(name)
 case_map = Unicode::CaseMap.new(version)
 
-# consistent-charset-case-fold: the codes mapped to the same Unicode character
-# are put in one class only when the character has a case mapping. The
-# charsets generated here have no such codes; check it.
-dups = cs.unicode.group_by { |_, u| u }.select { |_, list| list.size > 1 }
-raise "codes mapped to the same Unicode character: #{dups.keys.map { format('U+%04X', it) }}" unless dups.empty?
-
-code_of = cs.unicode.to_h { |code, u| [u, code] }
+# Codes mapped to the same Unicode character (e.g. EUC-JP 0x7E and 0x8FA2B7,
+# both U+007E): the reverse table (for the case mapping) maps the character to
+# the smallest code, and the case folding keeps each uncased one alone
+# (consistent-charset-case-fold; `restrict` keeps a code that folds to itself).
+code_of = {}
+cs.unicode.sort.each { |code, u| code_of[u] ||= code }
 folds = CompatRules.build_folds(cs, case_map, code_of).sort_by { |fold| [fold.code, fold.full_only ? 1 : 0] }
 unfolds = folds.sort_by { |fold| [fold.to.size, *fold.to, fold.code] }
 raise 'too long folding' if folds.any? { it.to.size > 3 }
@@ -58,18 +57,63 @@ puts '// (tools/compat/mappings with the alignments of tools/compat_rules.rb), a
 puts '// case folding restricted to the charset (consistent-charset-case-fold).'
 puts
 
-puts "static const nk_charset_mapping_t #{prefix}_MAPPINGS[] = {"
-cs.unicode.sort.each_slice(4) do |slice|
-  puts "  #{slice.map { |code, u| "{#{hex(code)}, #{hex(u)}}," }.join(' ')}"
+# The table from codes to Unicode, by rows of 256 codes (the BMP characters as
+# 16-bit values; the others as exceptions).
+rows = cs.unicode.keys.group_by { it >> 8 }.sort
+values = []
+row_entries = []
+exceptions = []
+rows.each do |row, codes|
+  first = codes.map { it & 0xFF }.min
+  last = codes.map { it & 0xFF }.max
+  row_entries << [row, first, last - first + 1, values.size]
+  (first..last).each do |b|
+    u = cs.unicode[(row << 8) | b]
+    if u.nil?
+      values << 0
+    elsif u > 0xFFFE
+      values << 0xFFFF
+      exceptions << [(row << 8) | b, u]
+    else
+      raise 'U+0000 is only for the code 0' if u.zero? && ((row << 8) | b) != 0
+
+      values << u
+    end
+  end
 end
+puts "static const nk_charset_mapping_row_t #{prefix}_MAPPING_ROWS[] = {"
+row_entries.each_slice(4) { |slice| puts "  #{slice.map { |r, f, c, o| "{#{hex(r)}, #{hex(f)}, #{c}, #{o}}," }.join(' ')}" }
+puts '};'
+puts
+puts "static const uint16_t #{prefix}_MAPPING_VALUES[] = {"
+values.each_slice(12) { |slice| puts "  #{slice.map { hex(it) }.join(', ')}," }
+puts '};'
+puts
+puts "static const nk_charset_mapping_t #{prefix}_MAPPING_EXCEPTIONS[] = {"
+exceptions.each { |code, u| puts "  {#{hex(code)}, #{hex(u)}}," }
+puts '  {0, 0},' if exceptions.empty?
 puts '};'
 puts
 
-# The reverse table, for the case mapping (from the Unicode characters back to codes).
-puts "static const nk_charset_mapping_t #{prefix}_REVERSE_MAPPINGS[] = {"
-cs.unicode.sort_by { |code, u| [u, code] }.each_slice(4) do |slice|
-  puts "  #{slice.map { |code, u| "{#{hex(code)}, #{hex(u)}}," }.join(' ')}"
+# The reverse table: only the characters that a case mapping can give (a
+# mapping to the character itself needs no entry: the character stays).
+targets = Set.new
+(0..0x10FFFF).each do |u|
+  next if u.between?(0xD800, 0xDFFF)
+
+  outputs = %i[lower upper title].flat_map do |type|
+    [case_map.case_map(type, [u]), case_map.case_map(type, [u], language: :turkic)]
+  end
+  outputs += [case_map.fold([u], mode: :full), case_map.fold([u], mode: :simple),
+              case_map.fold([u], mode: :full, language: :turkic)]
+  outputs.each { |out| out.each { targets << it } unless out == [u] }
 end
+# The characters of the conditional mappings of SpecialCasing.txt (Final_Sigma and the language rules).
+[0x03C2, 0x0069, 0x0307, 0x0300, 0x0301, 0x0303, 0x012F, 0x006A, 0x0131, 0x0130].each { targets << it }
+reverse = cs.unicode.sort_by { |code, u| [u, code] }.uniq { |_, u| u }.select { |_, u| targets.include?(u) }
+puts "static const nk_charset_mapping_t #{prefix}_REVERSE_MAPPINGS[] = {"
+reverse.each_slice(4) { |slice| puts "  #{slice.map { |code, u| "{#{hex(code)}, #{hex(u)}}," }.join(' ')}" }
+puts '  {0, 0},' if reverse.empty?
 puts '};'
 puts
 
@@ -110,8 +154,12 @@ puts "  .fold_count = #{folds.size},"
 puts "  .folds = #{prefix}_FOLDS,"
 puts "  .unfold_count = #{unfolds.size},"
 puts "  .unfolds = #{prefix}_UNFOLDS,"
-puts "  .mapping_count = #{cs.unicode.size},"
-puts "  .mappings = #{prefix}_MAPPINGS,"
+puts "  .mapping_row_count = #{row_entries.size},"
+puts "  .mapping_rows = #{prefix}_MAPPING_ROWS,"
+puts "  .mapping_values = #{prefix}_MAPPING_VALUES,"
+puts "  .mapping_exception_count = #{exceptions.size},"
+puts "  .mapping_exceptions = #{prefix}_MAPPING_EXCEPTIONS,"
+puts "  .reverse_mapping_count = #{reverse.size},"
 puts "  .reverse_mappings = #{prefix}_REVERSE_MAPPINGS,"
 puts "  .ascii_identity = #{ascii_identity},"
 puts "  .valid_count = #{ranges_of(valid).size},"

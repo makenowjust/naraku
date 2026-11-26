@@ -478,6 +478,7 @@ void Init_naraku_encoding(void) {
   define_encoding("UTF_8", "UTF-8", &nk_encoding_utf_8);
   define_encoding("ISO_8859_1", "ISO-8859-1", &nk_encoding_iso_8859_1);
   define_encoding("SHIFT_JIS", "Shift_JIS", &nk_encoding_shift_jis);
+  define_encoding("EUC_JP", "EUC-JP", &nk_encoding_euc_jp);
   define_encoding("UTF_16LE", "UTF-16LE", &nk_encoding_utf_16le);
   define_encoding("UTF_16BE", "UTF-16BE", &nk_encoding_utf_16be);
   define_encoding("UTF_32LE", "UTF-32LE", &nk_encoding_utf_32le);

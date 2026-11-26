@@ -365,7 +365,8 @@ class CaseMapTest < Minitest::Test
   # The compat charsets and their specification (tools/compat_rules.rb)
   # ==========================================================================
 
-  COMPAT = { 'ascii' => US_ASCII, 'iso_8859_1' => ISO_8859_1, 'shift_jis' => SHIFT_JIS }.freeze
+  COMPAT = { 'ascii' => US_ASCII, 'iso_8859_1' => ISO_8859_1, 'shift_jis' => SHIFT_JIS,
+             'euc_jp' => Naraku::Encoding::EUC_JP }.freeze
 
   def test_compat_case_maps_are_the_rules
     COMPAT.each do |name, enc|

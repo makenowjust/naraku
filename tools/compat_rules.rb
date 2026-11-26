@@ -32,7 +32,7 @@ module CompatRules
   QUIRKS = [
     Quirk.new(
       id: 'punct-property-is-posix-punct',
-      charsets: %w[ascii iso_8859_1 shift_jis],
+      charsets: %w[ascii iso_8859_1 shift_jis euc_jp],
       rule: '`\p{Punct}` is the same set as `[[:punct:]]` (XPosixPunct: punctuation and symbols such as `$+<=>^`|~`).',
       meaning: 'In non-Unicode encodings, Onigmo has only the POSIX classes, and the name `Punct` names the POSIX class. ' \
                'In Unicode encodings, `\p{Punct}` is General_Category=Punctuation.',
@@ -72,7 +72,7 @@ module CompatRules
     ),
     Quirk.new(
       id: 'jis-script-properties-by-jisx0208-rows',
-      charsets: %w[shift_jis],
+      charsets: %w[shift_jis euc_jp],
       rule: 'The six JIS properties are the Unicode Script restricted to rows of JIS X 0208: ' \
             'Hiragana to row 4; Katakana to row 5 (and the single-byte katakana); Han to rows 16..84 and 1-24 (仝); ' \
             'Latin to ASCII and row 3; Greek to row 6; Cyrillic to row 7. ' \
@@ -88,6 +88,32 @@ module CompatRules
             '(The case folding of regular expressions is the correct data: full-width letters, Greek and Cyrillic fold.)',
       meaning: 'Onigmo\'s Shift_JIS has the case folding tables for `/i`, but its case mapping is ASCII-only.',
       source: 'enc/shift_jis.c: the case_map of the encoding is onigenc_ascii_only_case_map.'
+    ),
+    Quirk.new(
+      id: 'euc-jp-multibyte-word-graph-print-only',
+      charsets: %w[euc_jp],
+      rule: 'Every non-ASCII character (SS2, double-byte and SS3 characters, including the ones without a Unicode ' \
+            'mapping) is `[[:word:]]`, `[[:graph:]]` and `[[:print:]]`, and has no other POSIX class.',
+      meaning: 'As shift-jis-multibyte-word-graph-print-only: Onigmo decides the POSIX classes of non-ASCII by the byte length only.',
+      source: 'enc/euc_jp.c: is_code_ctype returns TRUE for word, graph and print (CTYPE_IS_WORD_GRAPH_PRINT) ' \
+              'when code_to_mbclen(code) > 1.'
+    ),
+    Quirk.new(
+      id: 'euc-jp-string-case-map-ascii-only',
+      charsets: %w[euc_jp],
+      rule: 'The case mapping of strings changes only ASCII characters.',
+      meaning: 'As shift-jis-string-case-map-ascii-only.',
+      source: 'enc/euc_jp.c: the case_map of the encoding is onigenc_ascii_only_case_map.'
+    ),
+    Quirk.new(
+      id: 'euc-jp-case-fold-jisx0208-only',
+      charsets: %w[euc_jp],
+      rule: 'The case folding of regular expressions is only among ASCII and JIS X 0208 (the codes up to 0xFFFF): ' \
+            'the characters of JIS X 0212 (after 0x8F, e.g. the Latin letters with diacritics and the Greek letters ' \
+            'with tonos) do not fold, and Å of JIS X 0208 (0xA2F2) does not fold to å of JIS X 0212.',
+      meaning: 'Onigmo\'s EUC-JP has hand-written case folding of the full-width Latin, Greek and Cyrillic rows of ' \
+               'JIS X 0208 only.',
+      source: 'enc/euc_jp.c: CaseFoldMap and get_lower_case / get_upper_case (rows 3, 6 and 7 of JIS X 0208).'
     ),
   ].freeze
 
@@ -108,6 +134,17 @@ module CompatRules
       id: 'shift-jis-0x815f-fullwidth-reverse-solidus', charset: 'shift_jis', code: 0x815F, from: 0x005C, to: 0xFF3C,
       reason: 'JIS X 0208 1-32 (the reverse solidus) is U+005C in JIS0208.TXT, which collides with ASCII 0x5C ' \
               '(0x00..0x7F are ASCII in Naraku and Ruby). Ruby maps it to FULLWIDTH REVERSE SOLIDUS.',
+      source: 'Ruby enc/trans/JIS/JISX0208@1990%UCS.src: "0x2140 = 0xFF3C".'
+    ),
+    Alignment.new(
+      id: 'euc-jp-0xa1bd-em-dash', charset: 'euc_jp', code: 0xA1BD, from: 0x2015, to: 0x2014,
+      reason: 'The same as shift-jis-0x815c-em-dash (JIS X 0208 1-29).',
+      source: 'Ruby enc/trans/JIS/JISX0208@1990%UCS.src: "0x213D = 0x2014" ' \
+              '(the EUC-JP converter, enc/trans/japanese_euc.trans, decodes with JISX0208:1990/UCS).'
+    ),
+    Alignment.new(
+      id: 'euc-jp-0xa1c0-fullwidth-reverse-solidus', charset: 'euc_jp', code: 0xA1C0, from: 0x005C, to: 0xFF3C,
+      reason: 'The same as shift-jis-0x815f-fullwidth-reverse-solidus (JIS X 0208 1-32).',
       source: 'Ruby enc/trans/JIS/JISX0208@1990%UCS.src: "0x2140 = 0xFF3C".'
     ),
   ].freeze
@@ -132,6 +169,13 @@ module CompatRules
     'SCRIPT_LATIN' => [:ascii, 3],
     'SCRIPT_GREEK' => [6],
     'SCRIPT_CYRILLIC' => [7],
+  }.freeze
+
+  # The codes of JIS X 0212 in the JIS properties of EUC-JP
+  # (jis-script-properties-by-jisx0208-rows): only Han, the codes of rows 16..77
+  # up to 77-83 (0x8FEDF3), mapped or not.
+  JIS_X0212_CODES = {
+    'SCRIPT_HAN' => 0x8FB0A1..0x8FEDF3,
   }.freeze
 
   # The characters of a charset: `codes` (all valid codes, sorted), `unicode`
@@ -187,6 +231,33 @@ module CompatRules
       double = [*0x81..0x9F, *0xE0..0xFC].product([*0x40..0x7E, *0x80..0xFC]).map { |lead, trail| (lead << 8) | trail }
       codes = (unicode.keys + double).uniq.sort
       Charset.new(name:, encoding: 'Shift_JIS', codes:, unicode:, place:)
+    when 'euc_jp'
+      unicode = {}
+      place = {}
+      (0x00..0x7F).each do |code|
+        unicode[code] = code
+        place[code] = :ascii
+      end
+      read_mapping('JIS0201.TXT', 2).each do |code, u|
+        next unless code.between?(0xA1, 0xDF)
+
+        unicode[0x8E00 | code] = u
+        place[0x8E00 | code] = :kana
+      end
+      read_mapping('JIS0208.TXT', 3).each do |_sjis, jis, u|
+        unicode[jis | 0x8080] = u
+        place[jis | 0x8080] = [(jis >> 8) - 0x20, (jis & 0xFF) - 0x20]
+      end
+      read_mapping('JIS0212.TXT', 2).each do |jis, u|
+        unicode[0x8F8080 | jis] = u
+        place[0x8F8080 | jis] = [:x0212, (jis >> 8) - 0x20, (jis & 0xFF) - 0x20]
+      end
+      align(name, unicode)
+      # Every code of the EUC-JP structure is a valid character, mapped or not.
+      trail = (0xA1..0xFE).to_a
+      codes = (unicode.keys + trail.map { 0x8E00 | it } + trail.product(trail).map { |a, b| (a << 8) | b } +
+               trail.product(trail).map { |a, b| 0x8F0000 | (a << 8) | b }).uniq.sort
+      Charset.new(name:, encoding: 'EUC-JP', codes:, unicode:, place:)
     else
       raise ArgumentError, "unknown compat charset: #{name}"
     end
@@ -220,7 +291,7 @@ module CompatRules
     code_of = {}
     cs.unicode.each { |code, u| code_of[u] ||= code }
 
-    prop_list = POSIX_PROPS + (name == 'shift_jis' ? JIS_PROPS : [])
+    prop_list = POSIX_PROPS + (%w[shift_jis euc_jp].include?(name) ? JIS_PROPS : [])
     members = prop_list.to_h do |const, _, _|
       range_set = by_const.fetch(const).range_set
       [const, cs.codes.select { |code| (u = cs.unicode[code]) && range_set.include?(u) }.to_set]
@@ -232,7 +303,9 @@ module CompatRules
       CompatCharset::Prop.new(constant_name: const, name: prop_name, named:, ranges: ranges_of(cs.codes, members[const]))
     end
 
-    table = CompatCharset::Table.new(encoding: cs.encoding, props:, folds: build_folds(cs, case_map, code_of))
+    folds = build_folds(cs, case_map, code_of)
+    folds = folds.select { |fold| fold.code <= 0xFFFF && fold.to.all? { it <= 0xFFFF } } if quirks.include?('euc-jp-case-fold-jisx0208-only')
+    table = CompatCharset::Table.new(encoding: cs.encoding, props:, folds:)
     case_maps = CompatCharset::CaseMapTable.new(encoding: cs.encoding, maps: build_case_maps(cs, case_map, code_of, quirks))
     [table, case_maps]
   end
@@ -247,7 +320,7 @@ module CompatRules
 
     members['SPACE'] -= [0x85] if quirks.include?('iso-8859-1-nel-not-space')
 
-    if quirks.include?('shift-jis-multibyte-word-graph-print-only')
+    if quirks.include?('shift-jis-multibyte-word-graph-print-only') || quirks.include?('euc-jp-multibyte-word-graph-print-only')
       non_ascii = cs.codes.select { it >= 0x80 }
       %w[WORD GRAPH PRINT].each { members[it] |= non_ascii }
       %w[ALPHA ALNUM DIGIT UPPER LOWER XPOSIXPUNCT PUNCT SPACE BLANK XDIGIT CNTRL ASCII].each { members[it] -= non_ascii }
@@ -255,9 +328,15 @@ module CompatRules
 
     if quirks.include?('jis-script-properties-by-jisx0208-rows')
       JIS_ROWS.each do |const, places|
+        x0212 = JIS_X0212_CODES[const]
+        members[const] |= cs.codes.select { x0212.cover?(it) } if x0212
         members[const] = members[const].select do |code|
           place = cs.place[code]
-          places.include?(place) || (place.is_a?(Array) && places.include?(place[0]))
+          if code > 0xFFFF
+            x0212&.cover?(code)
+          else
+            places.include?(place) || (place.is_a?(Array) && places.include?(place[0]))
+          end
         end.to_set
       end
     end
@@ -302,15 +381,19 @@ module CompatRules
   # all its codes are in the charset; with `:turkic`, a Turkic mapping out of
   # the charset falls back to the ordinary one.
   def build_case_maps(cs, case_map, code_of, quirks)
+    ascii_only = quirks.include?('shift-jis-string-case-map-ascii-only') ||
+                 quirks.include?('euc-jp-string-case-map-ascii-only')
     maps = []
     cs.codes.each do |code|
       u = cs.unicode[code] or next
       CASE_MAP_OPS.each do |op, type|
         %w[none ascii turkic].each do |option|
           next if option == 'ascii' && u >= 0x80
-          next if quirks.include?('shift-jis-string-case-map-ascii-only') && u >= 0x80
+          next if ascii_only && u >= 0x80
 
           to = map_case(case_map, type, code, u, option == 'turkic' ? :turkic : nil, code_of)
+          # With the ASCII-only case mapping, a Turkic mapping out of ASCII is the ordinary one.
+          to = nil if ascii_only && to&.any? { it >= 0x80 }
           to = map_case(case_map, type, code, u, nil, code_of) if to.nil? && option == 'turkic'
           next if to.nil? || to == [code]
 

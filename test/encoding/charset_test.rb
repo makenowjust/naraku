@@ -19,13 +19,15 @@ class CharsetTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
   ISO_8859_1 = Naraku::Encoding::ISO_8859_1
   SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
-  ENCODINGS = [ASCII_8BIT, US_ASCII, UTF_8, ISO_8859_1, SHIFT_JIS].freeze
+  EUC_JP = Naraku::Encoding::EUC_JP
+  ENCODINGS = [ASCII_8BIT, US_ASCII, UTF_8, ISO_8859_1, SHIFT_JIS, EUC_JP].freeze
 
   # The compat charsets and the encodings using them.
   COMPAT = {
     'ascii' => [ASCII_8BIT, US_ASCII],
     'iso_8859_1' => [ISO_8859_1],
     'shift_jis' => [SHIFT_JIS],
+    'euc_jp' => [EUC_JP],
   }.freeze
 
   def cprop(name) = Naraku::Encoding.prop_lookup(name)

@@ -229,7 +229,7 @@ static const nk_scheme_info_t SCHEME_INFOS[NK_SCHEME_COUNT] = {
   [NK_SCHEME_UTF_32LE] = {4, 4, 0, UNICODE | FIXED | START, NO_BYTES},
   [NK_SCHEME_UTF_32BE] = {4, 4, 0, UNICODE | FIXED | START, NO_BYTES},
   [NK_SCHEME_SHIFT_JIS] = {1, 2, 0x80, ASCII | LINEAR, SHIFT_JIS_SINGLE_BYTES},
-  [NK_SCHEME_EUC_JP] = {1, 3, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
+  [NK_SCHEME_EUC_JP] = {1, 3, 0x80, ASCII | LINEAR, ASCII_BYTES},
   [NK_SCHEME_EUC_KR] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
   [NK_SCHEME_EUC_TW] = {1, 4, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
   [NK_SCHEME_BIG5] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
@@ -249,6 +249,11 @@ static const nk_scheme_info_t SCHEME_INFOS[NK_SCHEME_COUNT] = {
 #undef LINEAR
 #undef UNIMPL
 
+// A trail byte of the EUC schemes (and a first byte of their double-byte characters).
+static inline bool is_euc_trail(uint8_t b) {
+  return b >= 0xA1 && b <= 0xFE;
+}
+
 const nk_scheme_info_t* nk_scheme_info(nk_scheme_t s) {
   return &SCHEME_INFOS[s];
 }
@@ -262,6 +267,8 @@ bool nk_scheme_can_be_non_first_byte(nk_scheme_t s, uint8_t b) {
     case NK_SCHEME_WTF_8:
     case NK_SCHEME_CESU_8:
       return (b & 0xC0) == 0x80;
+    case NK_SCHEME_EUC_JP:
+      return is_euc_trail(b);
     case NK_SCHEME_UTF_16LE:
     case NK_SCHEME_UTF_16BE:
     case NK_SCHEME_UTF_32LE:
@@ -312,6 +319,35 @@ static nk_char_t shift_jis_next(const uint8_t* p, size_t n) {
     default:
       return char_invalid();
   }
+}
+
+// EUC-JP: ASCII; A1..FE A1..FE (JIS X 0208); 8E A1..FE (SS2, JIS X 0201
+// katakana); 8F A1..FE A1..FE (SS3, JIS X 0212), as Onigmo's EUC-JP. The code
+// is the bytes packed.
+static nk_char_t euc_jp_next(const uint8_t* p, size_t n) {
+  uint8_t b0 = p[0];
+  if (b0 < 0x80) {
+    return char_valid(b0, 1);
+  }
+  size_t len;
+  if (b0 == 0x8E || is_euc_trail(b0)) {
+    len = 2;
+  } else if (b0 == 0x8F) {
+    len = 3;
+  } else {
+    return char_invalid();
+  }
+  uint32_t code = b0;
+  for (size_t i = 1; i < len; i++) {
+    if (i == n) {
+      return char_incomplete(len - i);
+    }
+    if (!is_euc_trail(p[i])) {
+      return char_invalid();
+    }
+    code = (code << 8) | p[i];
+  }
+  return char_valid(code, len);
 }
 
 // UTF-16 and UTF-32: the code units in little or big endian.
@@ -482,6 +518,8 @@ nk_char_t nk_scheme_next(nk_scheme_t s, const uint8_t* p, size_t n) {
       return wtf_8_next(p, n);
     case NK_SCHEME_CESU_8:
       return cesu_8_next(p, n);
+    case NK_SCHEME_EUC_JP:
+      return euc_jp_next(p, n);
     case NK_SCHEME_WTF_16LE:
       return wtf_16_next(p, n, false);
     case NK_SCHEME_WTF_16BE:
@@ -751,10 +789,53 @@ static size_t shift_jis_char_head(const uint8_t* p, size_t n, size_t pos) {
   return pos;
 }
 
+// The length of the EUC-JP sequence at `p[i]`: what its first byte declares,
+// up to the bytes that can be trail bytes (a byte that cannot be one is never
+// covered).
+static inline size_t euc_jp_declared_len(const uint8_t* p, size_t n, size_t i) {
+  uint8_t b = p[i];
+  size_t declared = b == 0x8F ? 3 : (b == 0x8E || is_euc_trail(b)) ? 2 : 1;
+  size_t len = 1;
+  while (len < declared && i + len < n && is_euc_trail(p[i + len])) {
+    len++;
+  }
+  return i + len >= n ? declared : len;
+}
+
+static size_t euc_jp_char_head(const uint8_t* p, size_t n, size_t pos) {
+  if (!is_euc_trail(p[pos])) {
+    return pos;
+  }
+  // The run of trail bytes, and the SS2 or SS3 before it.
+  size_t k = pos;
+  while (k > 0 && is_euc_trail(p[k - 1])) {
+    k--;
+  }
+  if (k > 0 && (p[k - 1] == 0x8E || p[k - 1] == 0x8F)) {
+    k--;
+  }
+  size_t i = k;
+  while (i < pos) {
+    size_t len = euc_jp_declared_len(p, n, i);
+    if (i + len > pos) {
+      return i;
+    }
+    i += len;
+  }
+  return pos;
+}
+
 // The length of the sequence at `p[i]` (for the cache of the schemes with
 // NK_SCHEME_FLAG_BACK_LINEAR).
 static inline size_t declared_len(nk_scheme_t s, const uint8_t* p, size_t n, size_t i) {
-  return s == NK_SCHEME_SHIFT_JIS ? shift_jis_declared_len(p, n, i) : 1;
+  switch (s) {
+    case NK_SCHEME_SHIFT_JIS:
+      return shift_jis_declared_len(p, n, i);
+    case NK_SCHEME_EUC_JP:
+      return euc_jp_declared_len(p, n, i);
+    default:
+      return 1;
+  }
 }
 
 size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos) {
@@ -767,6 +848,8 @@ size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos
       return utf_8_char_head(p, pos);
     case NK_SCHEME_SHIFT_JIS:
       return shift_jis_char_head(p, n, pos);
+    case NK_SCHEME_EUC_JP:
+      return euc_jp_char_head(p, n, pos);
     case NK_SCHEME_UTF_16LE:
     case NK_SCHEME_UTF_16BE:
     {
@@ -1012,6 +1095,26 @@ static nk_encode_t utf_32_encode(uint32_t code, uint8_t* buf, size_t cap, bool b
   return (nk_encode_t){.len = 4, .status = NK_ENCODE_OK};
 }
 
+static nk_encode_t euc_jp_encode(uint32_t code, uint8_t* buf, size_t cap) {
+  if (code <= 0x7F) {
+    return encode_write(code, 1, buf, cap);
+  }
+  if (code > 0xFFFFFF) {
+    return encode_fail(NK_ENCODE_OUT_OF_RANGE);
+  }
+  uint8_t b2 = (uint8_t)(code >> 16);
+  uint8_t b1 = (uint8_t)(code >> 8);
+  uint8_t b0 = (uint8_t)code;
+  if (code <= 0xFFFF) {
+    if ((b1 == 0x8E || is_euc_trail(b1)) && is_euc_trail(b0)) {
+      return encode_write(code, 2, buf, cap);
+    }
+  } else if (b2 == 0x8F && is_euc_trail(b1) && is_euc_trail(b0)) {
+    return encode_write(code, 3, buf, cap);
+  }
+  return encode_fail(NK_ENCODE_INVALID_CODE);
+}
+
 nk_encode_t nk_scheme_encode(nk_scheme_t s, uint32_t code, uint8_t* buf, size_t cap) {
   switch (s) {
     case NK_SCHEME_SINGLE_BYTE:
@@ -1022,6 +1125,8 @@ nk_encode_t nk_scheme_encode(nk_scheme_t s, uint32_t code, uint8_t* buf, size_t 
       return utf_8_encode(code, buf, cap);
     case NK_SCHEME_SHIFT_JIS:
       return shift_jis_encode(code, buf, cap);
+    case NK_SCHEME_EUC_JP:
+      return euc_jp_encode(code, buf, cap);
     case NK_SCHEME_UTF_16LE:
     case NK_SCHEME_UTF_16BE:
       return utf_16_encode(code, buf, cap, s == NK_SCHEME_UTF_16BE);
