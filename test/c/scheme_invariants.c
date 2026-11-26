@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 // ============================================================================
 //
@@ -645,9 +646,17 @@ static void test_sequences(const void* arg) {
 }
 
 // The cache makes going back over a long run linear: "＝" (0x81 0x81) many
-// times in Shift_JIS, where every byte can be a first byte.
+// times in Shift_JIS, where every byte can be a first byte. Without the cache,
+// it would take quadratic time (some minutes); with it, well under the limit,
+// which a slow build (a checker of memory safety) multiplies by
+// NARAKU_TEST_TIME_FACTOR.
+#ifndef NARAKU_TEST_TIME_FACTOR
+#define NARAKU_TEST_TIME_FACTOR 1
+#endif
+
 static void test_head_cache_long_run(const void* arg) {
   (void)arg;
+  clock_t started = clock();
   size_t count = 100000;
   size_t n = count * 2;
   uint8_t* bytes = test_xmalloc(n);
@@ -661,6 +670,8 @@ static void test_head_cache_long_run(const void* arg) {
     CHECK_EQ(nk_scheme_char_head_cached(NK_SCHEME_SHIFT_JIS, bytes, n, i * 2, &cache), i * 2, "at %zu", i * 2);
   }
   CHECK_EQ(cache.filled_to, n, "filled_to");
+  double elapsed = (double)(clock() - started) / CLOCKS_PER_SEC;
+  CHECK(elapsed < 2.0 * NARAKU_TEST_TIME_FACTOR, "%.3f seconds", elapsed);
   free(bits);
   free(bytes);
 }

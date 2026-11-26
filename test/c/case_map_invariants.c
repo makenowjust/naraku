@@ -8,8 +8,9 @@
  *   output and the same `modified`.
  * - Without a tailoring, the output is the concatenation of the mappings of
  *   the codes (`nk_encoding_case_map_code`; the first by the operation, the
- *   others by downcase for capitalize), except for strings with a code whose
- *   mapping depends on the codes around it (as the final sigma).
+ *   others by downcase for capitalize), where Σ of Unicode becomes the final ς
+ *   by the definition of Final_Sigma; the strings with another code whose
+ *   mapping depends on the codes around it are not compared.
  * - A string with an invalid character is read up to it, with
  *   `NK_ERR_INVALID_BYTE_SEQUENCE`.
  */
@@ -64,6 +65,29 @@ static bool is_contextual(const charset_unit_t* unit, uint32_t code) {
          memcmp(together + a_out, alone_c, c_out) != 0;
 }
 
+// Final_Sigma (the Unicode Standard, 3.13, Table 3-17): preceded by a cased
+// letter and case-ignorable ones, and not followed by case-ignorable ones and
+// a cased letter.
+static bool final_sigma(const nk_encoding_t* enc, const uint32_t* codes, size_t len, size_t index) {
+#define CASED(c) nk_encoding_has(enc, NK_CHARSET_COMPAT, (c), NK_CPROP_CASED)
+#define SKIPPED(c) (nk_encoding_has(enc, NK_CHARSET_COMPAT, (c), NK_CPROP_CASE_IGNORABLE) && !CASED(c))
+  size_t before = index;
+  while (before > 0 && SKIPPED(codes[before - 1])) {
+    before--;
+  }
+  size_t after = index + 1;
+  while (after < len && SKIPPED(codes[after])) {
+    after++;
+  }
+  return before > 0 && CASED(codes[before - 1]) && !(after < len && CASED(codes[after]));
+#undef CASED
+#undef SKIPPED
+}
+
+static bool unicode_charset(const charset_unit_t* unit) {
+  return (nk_scheme_info(unit->encoding->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
+}
+
 static void make_pool(const charset_unit_t* unit, code_pool_t* pool, test_rng_t* rng) {
   const nk_encoding_t* enc = unit->encoding;
   nk_scheme_t s = enc->scheme;
@@ -93,7 +117,8 @@ static void make_pool(const charset_unit_t* unit, code_pool_t* pool, test_rng_t*
     pool->codes[pool->count++] = valid->codes[test_rng_below(rng, (uint32_t)valid->count)];
   }
   for (size_t i = 0; i < pool->count; i++) {
-    pool->contextual[i] = is_contextual(unit, pool->codes[i]);
+    // Σ of Unicode is compared by the definition of Final_Sigma.
+    pool->contextual[i] = !(unicode_charset(unit) && pool->codes[i] == 0x03A3) && is_contextual(unit, pool->codes[i]);
   }
 }
 
@@ -207,7 +232,16 @@ static void test_strings(const void* arg) {
         for (size_t i = 0; i < len; i++) {
           nk_casemap_op_t code_op = o == NK_CASEMAP_CAPITALIZE && i > 0 ? NK_CASEMAP_DOWNCASE : o;
           uint32_t out[NK_MAX_CASEMAP_LEN];
-          size_t out_n = nk_encoding_case_map_code(enc, m, code_op, t, codes[i], out);
+          size_t out_n;
+          if (
+            unicode_charset(unit) && codes[i] == 0x03A3 &&
+            (code_op == NK_CASEMAP_DOWNCASE || code_op == NK_CASEMAP_SWAPCASE)
+          ) {
+            out[0] = final_sigma(enc, codes, len, i) ? 0x03C2 : 0x03C3;
+            out_n = 1;
+          } else {
+            out_n = nk_encoding_case_map_code(enc, m, code_op, t, codes[i], out);
+          }
           changed = changed || !(out_n == 1 && out[0] == codes[i]);
           for (size_t k = 0; k < out_n; k++) {
             uint8_t buf[NK_SCHEME_MAX_CHAR_LEN];

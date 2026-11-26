@@ -58,8 +58,10 @@ TEST_C_DIR := build/test-c/$(TEST_C_CONFIG)
 TEST_C_ARGS ?=
 TEST_C_SOURCES := $(wildcard test/c/*.c)
 TEST_C_HEADERS := $(wildcard test/c/*.h)
-TEST_C_SANITIZE_asan := -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined
-TEST_C_FLAGS := $(TEST_C_SANITIZE_$(TEST_C_CONFIG))
+TEST_C_CONFIG_FLAGS_asan := -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined \
+  -DNARAKU_TEST_TIME_FACTOR=10
+TEST_C_CONFIG_FLAGS_filc := -DNARAKU_TEST_TIME_FACTOR=10
+TEST_C_FLAGS := $(TEST_C_CONFIG_FLAGS_$(TEST_C_CONFIG))
 TEST_C_OBJECTS := $(patsubst src/%.c,$(TEST_C_DIR)/src/%.o,$(SOURCES)) \
   $(patsubst test/c/%.c,$(TEST_C_DIR)/test/%.o,$(TEST_C_SOURCES))
 
