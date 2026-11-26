@@ -15,7 +15,7 @@ AllCops:
     - '.ruby-lsp/**/*'
     - 'ruby-prototype/benchmark/data/**/*'
     - 'ruby-prototype/benchmark/results/**/*'
-    - 'tools/compat/**/*'
+    - 'tools/compat/mappings/**/*'
 
 Layout/FirstHashElementIndentation:
   EnforcedStyle: consistent

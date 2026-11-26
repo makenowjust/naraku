@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
 # The consistent charsets of the Shift_JIS of the Japanese mobile carriers
-# (SJIS-DoCoMo, SJIS-KDDI and SJIS-SoftBank, replicas of Windows-31J in Ruby),
-# for tools/compat_rules.rb.
-module CarrierEmoji
+# (SJIS-DoCoMo, SJIS-KDDI and SJIS-SoftBank, replicas of Windows-31J in Ruby).
+module CompatRules
   module_function
 
   # The user-defined area of Windows-31J (0xF040..0xF9FC).
@@ -61,7 +60,7 @@ module CarrierEmoji
   # The lines of EmojiSources.txt of the UCD: [Unicode, DoCoMo, KDDI, SoftBank]
   # (the codes of the carriers are their Shift_JIS codes).
   def emoji_sources
-    path = File.join(__dir__, '..', 'data', 'unicode', CompatRules::UNICODE_VERSION, 'ucd', 'EmojiSources.txt')
+    path = File.join(__dir__, '..', '..', 'data', 'unicode', UNICODE_VERSION, 'ucd', 'EmojiSources.txt')
     File.foreach(path).filter_map do |line|
       next if line.start_with?('#') || line.strip.empty?
 
@@ -73,7 +72,7 @@ module CarrierEmoji
   # (in the user-defined area) mapped as EmojiSources.txt of the UCD. An emoji
   # of a sequence of characters (e.g. a keycap) has the properties of its base
   # character.
-  def charset(name, base)
+  def carrier_charset(name, base)
     unicode = base.unicode.dup
     sequences = {}
     column = { 'sjis_docomo' => 1, 'sjis_kddi' => 2, 'sjis_softbank' => 3 }.fetch(name)
@@ -90,13 +89,13 @@ module CarrierEmoji
       end
     end
     emoji = unicode.keys.reject { unicode[it] == base.unicode[it] } + sequences.keys
-    CompatRules.align(name, unicode, sequences)
+    align(name, unicode, sequences)
     vendor = name == 'sjis_softbank' ? softbank_private_use(base, unicode, sequences) : []
     encoding = { 'sjis_docomo' => 'SJIS-DoCoMo', 'sjis_kddi' => 'SJIS-KDDI', 'sjis_softbank' => 'SJIS-SoftBank' }.fetch(name)
     # Ruby's converter converts only some of the emoji (missing-in-ruby-converter),
     # and none of the other codes of the user-defined area (user-defined-area: Co).
     unconverted = emoji.to_h { [it, 'missing-in-ruby-converter'] }
     (USER_DEFINED_AREA + vendor).each { unconverted[it] ||= 'user-defined-area' }
-    CompatRules::Charset.new(name:, encoding:, codes: base.codes, unicode:, place: base.place, sequences:, unconverted:)
+    Charset.new(name:, encoding:, codes: base.codes, unicode:, place: base.place, sequences:, unconverted:)
   end
 end
