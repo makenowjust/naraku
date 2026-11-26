@@ -239,6 +239,19 @@ class CharsetTest < Minitest::Test
     assert_equal [0x17F], UTF_8.fold(0x17F, :ascii_only, :full)
   end
 
+  # nk_encoding_unfold_exact gives the items of nk_encoding_unfold with the full length.
+  def test_unfold_exact
+    ENCODINGS.each do |enc|
+      enc.each_fold(:full) do |_, folded|
+        %i[full].each do |flag|
+          all = enc.unfold(folded, flag)
+          assert_equal all.select { |len, _| len == folded.size }, enc.unfold(folded, flag, exact: true), enc.name
+        end
+      end
+    end
+    assert_equal [[2, 0xDF], [2, 0x1E9E]], UTF_8.unfold([0x73, 0x73], :full, exact: true)
+  end
+
   # A bit other than those of nk_fold_flag_t is invalid (typed-bit-flags).
   def test_invalid_fold_flags
     invalid = 1 << 5

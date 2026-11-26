@@ -5053,410 +5053,86 @@ static inline uint16_t unicode_unfold1_index(uint32_t code) {
   return UNICODE_UNFOLD1_STAGE3[UNICODE_UNFOLD1_STAGE2[UNICODE_UNFOLD1_STAGE1[code >> 11] + ((code >> 5) & 63)] + (code & 31)];
 }
 
-/* ANSI-C code produced by gperf version 3.0.3 */
-/* Command-line: /Library/Developer/CommandLineTools/usr/bin/gperf -L ANSI-C -c -j1 -i0 -t -C -P -T -E -H unicode_unfold2_table_hash -Q unicode_unfold2_table_pool -N unicode_unfold2_table_lookup  */
-/* Computed positions: -k'3,6' */
+// The reverse of the 2-code foldings, sorted by the codes.
+static const struct unicode_unfold2_entry UNICODE_UNFOLD2[] = {
+  {0x0061, 0x02BE, 1512},
+  {0x0066, 0x0066, 1513},
+  {0x0066, 0x0069, 1514},
+  {0x0066, 0x006C, 1515},
+  {0x0068, 0x0331, 1516},
+  {0x0069, 0x0307, 1517},
+  {0x006A, 0x030C, 1518},
+  {0x0073, 0x0073, 1519},
+  {0x0073, 0x0074, 1521},
+  {0x0074, 0x0308, 1523},
+  {0x0077, 0x030A, 1524},
+  {0x0079, 0x030A, 1525},
+  {0x02BC, 0x006E, 1526},
+  {0x03AC, 0x03B9, 1527},
+  {0x03AE, 0x03B9, 1528},
+  {0x03B1, 0x0342, 1529},
+  {0x03B1, 0x03B9, 1530},
+  {0x03B7, 0x0342, 1532},
+  {0x03B7, 0x03B9, 1533},
+  {0x03B9, 0x0342, 1535},
+  {0x03C1, 0x0313, 1536},
+  {0x03C5, 0x0313, 1537},
+  {0x03C5, 0x0342, 1538},
+  {0x03C9, 0x0342, 1539},
+  {0x03C9, 0x03B9, 1540},
+  {0x03CE, 0x03B9, 1542},
+  {0x0565, 0x0582, 1543},
+  {0x0574, 0x0565, 1544},
+  {0x0574, 0x056B, 1545},
+  {0x0574, 0x056D, 1546},
+  {0x0574, 0x0576, 1547},
+  {0x057E, 0x0576, 1548},
+  {0x1F00, 0x03B9, 1549},
+  {0x1F01, 0x03B9, 1551},
+  {0x1F02, 0x03B9, 1553},
+  {0x1F03, 0x03B9, 1555},
+  {0x1F04, 0x03B9, 1557},
+  {0x1F05, 0x03B9, 1559},
+  {0x1F06, 0x03B9, 1561},
+  {0x1F07, 0x03B9, 1563},
+  {0x1F20, 0x03B9, 1565},
+  {0x1F21, 0x03B9, 1567},
+  {0x1F22, 0x03B9, 1569},
+  {0x1F23, 0x03B9, 1571},
+  {0x1F24, 0x03B9, 1573},
+  {0x1F25, 0x03B9, 1575},
+  {0x1F26, 0x03B9, 1577},
+  {0x1F27, 0x03B9, 1579},
+  {0x1F60, 0x03B9, 1581},
+  {0x1F61, 0x03B9, 1583},
+  {0x1F62, 0x03B9, 1585},
+  {0x1F63, 0x03B9, 1587},
+  {0x1F64, 0x03B9, 1589},
+  {0x1F65, 0x03B9, 1591},
+  {0x1F66, 0x03B9, 1593},
+  {0x1F67, 0x03B9, 1595},
+  {0x1F70, 0x03B9, 1597},
+  {0x1F74, 0x03B9, 1598},
+  {0x1F7C, 0x03B9, 1599},
+};
 
-
-/* maximum key range = 59, duplicates = 0 */
-
-#ifdef __GNUC__
-__inline
-#else
-#ifdef __cplusplus
-inline
-#endif
-#endif
-static unsigned int
-unicode_unfold2_table_hash (register const char *str, register unsigned int len)
-{
-  static const unsigned char asso_values[] =
-    {
-      58, 57, 56, 55, 54, 53, 52, 16, 50, 65,
-      15, 65, 25, 65, 65, 65, 65, 65, 65,  3,
-      65, 65, 65, 65, 65, 65, 65, 65, 65, 65,
-      65, 65, 49, 48, 47, 46, 45, 44, 43, 42,
-      65, 65, 65, 65, 65, 65, 65, 65, 65, 21,
-      65, 65, 65, 65, 65, 65, 65, 65, 65, 65,
-      65, 65, 65, 65, 65, 65,  2, 65, 65, 65,
-      65, 65, 65, 65, 65, 65, 65, 65, 65, 65,
-      65, 65, 65, 65, 65, 65, 65, 65, 65, 65,
-      65, 65, 65, 65, 65, 65, 40, 20, 39, 38,
-      37, 14,  5, 36, 20,  7, 25, 34, 29, 32,
-      16, 65, 31, 65, 65,  2,  1, 65, 25, 15,
-      65, 14, 65, 65, 28, 65,  2, 65, 65, 65,
-      11, 65, 65, 65, 65, 65, 65, 65, 65, 65,
-      65, 65, 65, 65, 65, 65, 65, 65, 65, 65,
-      65, 65, 65, 65, 65, 65, 65, 65, 65, 65,
-      65, 65, 65, 65, 65, 65, 65, 65, 65, 65,
-      65, 65, 24, 65, 22, 65, 65, 11, 65, 65,
-      65, 65, 65,  7, 65,  0, 65, 65, 16, 65,
-       1, 65, 65, 16, 65, 65, 65, 15, 65, 65,
-      65,  6, 65, 65, 65, 65,  0, 65, 65, 65,
-      65, 65, 65, 65, 65, 65, 65, 65, 65, 65,
-      65, 65, 65, 65, 65, 65, 65, 65, 65, 65,
-      65, 65, 65, 65, 65, 65, 65, 65, 65, 65,
-      65, 65, 65, 65, 65, 65, 65, 65, 65, 65,
-      65, 65, 65, 65, 65, 65
-    };
-  return len + asso_values[(unsigned char)str[5]] + asso_values[(unsigned char)str[2]];
-}
-
-struct unicode_unfold2_table_pool_t
-  {
-    char unicode_unfold2_table_pool_str6[sizeof("\000\003\316\000\003\271")];
-    char unicode_unfold2_table_pool_str7[sizeof("\000\037t\000\003\271")];
-    char unicode_unfold2_table_pool_str8[sizeof("\000\003\271\000\003B")];
-    char unicode_unfold2_table_pool_str9[sizeof("\000\000s\000\000t")];
-    char unicode_unfold2_table_pool_str10[sizeof("\000\000s\000\000s")];
-    char unicode_unfold2_table_pool_str11[sizeof("\000\037f\000\003\271")];
-    char unicode_unfold2_table_pool_str12[sizeof("\000\003\311\000\003\271")];
-    char unicode_unfold2_table_pool_str13[sizeof("\000\003\267\000\003\271")];
-    char unicode_unfold2_table_pool_str14[sizeof("\000\003\311\000\003B")];
-    char unicode_unfold2_table_pool_str15[sizeof("\000\003\267\000\003B")];
-    char unicode_unfold2_table_pool_str16[sizeof("\000\000f\000\000f")];
-    char unicode_unfold2_table_pool_str17[sizeof("\000\003\261\000\003\271")];
-    char unicode_unfold2_table_pool_str18[sizeof("\000\000f\000\000i")];
-    char unicode_unfold2_table_pool_str19[sizeof("\000\003\261\000\003B")];
-    char unicode_unfold2_table_pool_str20[sizeof("\000\037e\000\003\271")];
-    char unicode_unfold2_table_pool_str21[sizeof("\000\005t\000\005e")];
-    char unicode_unfold2_table_pool_str22[sizeof("\000\037\007\000\003\271")];
-    char unicode_unfold2_table_pool_str23[sizeof("\000\003\305\000\003B")];
-    char unicode_unfold2_table_pool_str24[sizeof("\000\003\305\000\003\023")];
-    char unicode_unfold2_table_pool_str25[sizeof("\000\003\301\000\003\023")];
-    char unicode_unfold2_table_pool_str26[sizeof("\000\037a\000\003\271")];
-    char unicode_unfold2_table_pool_str27[sizeof("\000\000a\000\002\276")];
-    char unicode_unfold2_table_pool_str28[sizeof("\000\003\256\000\003\271")];
-    char unicode_unfold2_table_pool_str29[sizeof("\000\000i\000\003\007")];
-    char unicode_unfold2_table_pool_str30[sizeof("\000\003\254\000\003\271")];
-    char unicode_unfold2_table_pool_str31[sizeof("\000\005e\000\005\202")];
-    char unicode_unfold2_table_pool_str32[sizeof("\000\005t\000\005v")];
-    char unicode_unfold2_table_pool_str33[sizeof("\000\005~\000\005v")];
-    char unicode_unfold2_table_pool_str34[sizeof("\000\037|\000\003\271")];
-    char unicode_unfold2_table_pool_str35[sizeof("\000\000y\000\003\012")];
-    char unicode_unfold2_table_pool_str36[sizeof("\000\000w\000\003\012")];
-    char unicode_unfold2_table_pool_str37[sizeof("\000\037p\000\003\271")];
-    char unicode_unfold2_table_pool_str38[sizeof("\000\002\274\000\000n")];
-    char unicode_unfold2_table_pool_str39[sizeof("\000\005t\000\005m")];
-    char unicode_unfold2_table_pool_str40[sizeof("\000\000f\000\000l")];
-    char unicode_unfold2_table_pool_str41[sizeof("\000\005t\000\005k")];
-    char unicode_unfold2_table_pool_str42[sizeof("\000\037g\000\003\271")];
-    char unicode_unfold2_table_pool_str43[sizeof("\000\037d\000\003\271")];
-    char unicode_unfold2_table_pool_str44[sizeof("\000\037c\000\003\271")];
-    char unicode_unfold2_table_pool_str45[sizeof("\000\037b\000\003\271")];
-    char unicode_unfold2_table_pool_str46[sizeof("\000\037`\000\003\271")];
-    char unicode_unfold2_table_pool_str47[sizeof("\000\000h\000\0031")];
-    char unicode_unfold2_table_pool_str48[sizeof("\000\037'\000\003\271")];
-    char unicode_unfold2_table_pool_str49[sizeof("\000\037&\000\003\271")];
-    char unicode_unfold2_table_pool_str50[sizeof("\000\037%\000\003\271")];
-    char unicode_unfold2_table_pool_str51[sizeof("\000\037$\000\003\271")];
-    char unicode_unfold2_table_pool_str52[sizeof("\000\037#\000\003\271")];
-    char unicode_unfold2_table_pool_str53[sizeof("\000\037\"\000\003\271")];
-    char unicode_unfold2_table_pool_str54[sizeof("\000\037!\000\003\271")];
-    char unicode_unfold2_table_pool_str55[sizeof("\000\037 \000\003\271")];
-    char unicode_unfold2_table_pool_str56[sizeof("\000\000j\000\003\014")];
-    char unicode_unfold2_table_pool_str57[sizeof("\000\000t\000\003\010")];
-    char unicode_unfold2_table_pool_str58[sizeof("\000\037\006\000\003\271")];
-    char unicode_unfold2_table_pool_str59[sizeof("\000\037\005\000\003\271")];
-    char unicode_unfold2_table_pool_str60[sizeof("\000\037\004\000\003\271")];
-    char unicode_unfold2_table_pool_str61[sizeof("\000\037\003\000\003\271")];
-    char unicode_unfold2_table_pool_str62[sizeof("\000\037\002\000\003\271")];
-    char unicode_unfold2_table_pool_str63[sizeof("\000\037\001\000\003\271")];
-    char unicode_unfold2_table_pool_str64[sizeof("\000\037\000\000\003\271")];
-  };
-static const struct unicode_unfold2_table_pool_t unicode_unfold2_table_pool_contents =
-  {
-    "\000\003\316\000\003\271",
-    "\000\037t\000\003\271",
-    "\000\003\271\000\003B",
-    "\000\000s\000\000t",
-    "\000\000s\000\000s",
-    "\000\037f\000\003\271",
-    "\000\003\311\000\003\271",
-    "\000\003\267\000\003\271",
-    "\000\003\311\000\003B",
-    "\000\003\267\000\003B",
-    "\000\000f\000\000f",
-    "\000\003\261\000\003\271",
-    "\000\000f\000\000i",
-    "\000\003\261\000\003B",
-    "\000\037e\000\003\271",
-    "\000\005t\000\005e",
-    "\000\037\007\000\003\271",
-    "\000\003\305\000\003B",
-    "\000\003\305\000\003\023",
-    "\000\003\301\000\003\023",
-    "\000\037a\000\003\271",
-    "\000\000a\000\002\276",
-    "\000\003\256\000\003\271",
-    "\000\000i\000\003\007",
-    "\000\003\254\000\003\271",
-    "\000\005e\000\005\202",
-    "\000\005t\000\005v",
-    "\000\005~\000\005v",
-    "\000\037|\000\003\271",
-    "\000\000y\000\003\012",
-    "\000\000w\000\003\012",
-    "\000\037p\000\003\271",
-    "\000\002\274\000\000n",
-    "\000\005t\000\005m",
-    "\000\000f\000\000l",
-    "\000\005t\000\005k",
-    "\000\037g\000\003\271",
-    "\000\037d\000\003\271",
-    "\000\037c\000\003\271",
-    "\000\037b\000\003\271",
-    "\000\037`\000\003\271",
-    "\000\000h\000\0031",
-    "\000\037'\000\003\271",
-    "\000\037&\000\003\271",
-    "\000\037%\000\003\271",
-    "\000\037$\000\003\271",
-    "\000\037#\000\003\271",
-    "\000\037\"\000\003\271",
-    "\000\037!\000\003\271",
-    "\000\037 \000\003\271",
-    "\000\000j\000\003\014",
-    "\000\000t\000\003\010",
-    "\000\037\006\000\003\271",
-    "\000\037\005\000\003\271",
-    "\000\037\004\000\003\271",
-    "\000\037\003\000\003\271",
-    "\000\037\002\000\003\271",
-    "\000\037\001\000\003\271",
-    "\000\037\000\000\003\271"
-  };
-#define unicode_unfold2_table_pool ((const char *) &unicode_unfold2_table_pool_contents)
-const struct unicode_table_entry *
-unicode_unfold2_table_lookup (register const char *str, register unsigned int len)
-{
-  enum
-    {
-      TOTAL_KEYWORDS = 59,
-      MIN_WORD_LENGTH = 6,
-      MAX_WORD_LENGTH = 6,
-      MIN_HASH_VALUE = 6,
-      MAX_HASH_VALUE = 64
-    };
-
-  static const struct unicode_table_entry wordlist[] =
-    {
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str6), 1542},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str7), 1598},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str8), 1535},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str9), 1521},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str10), 1519},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str11), 1593},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str12), 1540},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str13), 1533},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str14), 1539},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str15), 1532},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str16), 1513},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str17), 1530},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str18), 1514},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str19), 1529},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str20), 1591},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str21), 1544},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str22), 1563},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str23), 1538},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str24), 1537},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str25), 1536},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str26), 1583},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str27), 1512},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str28), 1528},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str29), 1517},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str30), 1527},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str31), 1543},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str32), 1547},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str33), 1548},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str34), 1599},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str35), 1525},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str36), 1524},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str37), 1597},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str38), 1526},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str39), 1546},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str40), 1515},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str41), 1545},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str42), 1595},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str43), 1589},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str44), 1587},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str45), 1585},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str46), 1581},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str47), 1516},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str48), 1579},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str49), 1577},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str50), 1575},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str51), 1573},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str52), 1571},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str53), 1569},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str54), 1567},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str55), 1565},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str56), 1518},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str57), 1523},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str58), 1561},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str59), 1559},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str60), 1557},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str61), 1555},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str62), 1553},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str63), 1551},
-      {(uint16_t)offsetof(struct unicode_unfold2_table_pool_t, unicode_unfold2_table_pool_str64), 1549}
-    };
-
-  if (len <= MAX_WORD_LENGTH && len >= MIN_WORD_LENGTH)
-    {
-      unsigned int key = unicode_unfold2_table_hash (str, len);
-
-      if (key <= MAX_HASH_VALUE)
-        {
-          register int o = wordlist[key].name;
-          if (o >= 0)
-            {
-              register const char *s = o + unicode_unfold2_table_pool;
-
-              if (*str == *s && !memcmp (str + 1, s + 1, len - 1))
-                return &wordlist[key];
-            }
-        }
-    }
-  return 0;
-}
-
-
-/* ANSI-C code produced by gperf version 3.0.3 */
-/* Command-line: /Library/Developer/CommandLineTools/usr/bin/gperf -L ANSI-C -c -j1 -i0 -t -C -P -T -E -H unicode_unfold3_table_hash -Q unicode_unfold3_table_pool -N unicode_unfold3_table_lookup  */
-/* Computed positions: -k'3,6,9' */
-
-
-/* maximum key range = 14, duplicates = 0 */
-
-#ifdef __GNUC__
-__inline
-#else
-#ifdef __cplusplus
-inline
-#endif
-#endif
-static unsigned int
-unicode_unfold3_table_hash (register const char *str, register unsigned int len)
-{
-  static const unsigned char asso_values[] =
-    {
-       6,  3, 23, 23, 23, 23, 23, 23,  1, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23,  0,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23,  0, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23,  4, 23, 23,  5, 23, 23,  4, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23, 10, 23, 23,
-      23, 23, 23,  9, 23,  1, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23,  0, 23, 23,
-      23,  8, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
-      23, 23, 23, 23, 23, 23
-    };
-  return len + asso_values[(unsigned char)str[8]] + asso_values[(unsigned char)str[5]] + asso_values[(unsigned char)str[2]];
-}
-
-struct unicode_unfold3_table_pool_t
-  {
-    char unicode_unfold3_table_pool_str9[sizeof("\000\003\305\000\003\023\000\003B")];
-    char unicode_unfold3_table_pool_str10[sizeof("\000\003\305\000\003\010\000\003B")];
-    char unicode_unfold3_table_pool_str11[sizeof("\000\003\271\000\003\010\000\003B")];
-    char unicode_unfold3_table_pool_str12[sizeof("\000\003\305\000\003\023\000\003\001")];
-    char unicode_unfold3_table_pool_str13[sizeof("\000\003\305\000\003\010\000\003\001")];
-    char unicode_unfold3_table_pool_str14[sizeof("\000\003\271\000\003\010\000\003\001")];
-    char unicode_unfold3_table_pool_str15[sizeof("\000\003\305\000\003\023\000\003\000")];
-    char unicode_unfold3_table_pool_str16[sizeof("\000\003\305\000\003\010\000\003\000")];
-    char unicode_unfold3_table_pool_str17[sizeof("\000\003\271\000\003\010\000\003\000")];
-    char unicode_unfold3_table_pool_str18[sizeof("\000\003\311\000\003B\000\003\271")];
-    char unicode_unfold3_table_pool_str19[sizeof("\000\003\267\000\003B\000\003\271")];
-    char unicode_unfold3_table_pool_str20[sizeof("\000\003\261\000\003B\000\003\271")];
-    char unicode_unfold3_table_pool_str21[sizeof("\000\000f\000\000f\000\000l")];
-    char unicode_unfold3_table_pool_str22[sizeof("\000\000f\000\000f\000\000i")];
-  };
-static const struct unicode_unfold3_table_pool_t unicode_unfold3_table_pool_contents =
-  {
-    "\000\003\305\000\003\023\000\003B",
-    "\000\003\305\000\003\010\000\003B",
-    "\000\003\271\000\003\010\000\003B",
-    "\000\003\305\000\003\023\000\003\001",
-    "\000\003\305\000\003\010\000\003\001",
-    "\000\003\271\000\003\010\000\003\001",
-    "\000\003\305\000\003\023\000\003\000",
-    "\000\003\305\000\003\010\000\003\000",
-    "\000\003\271\000\003\010\000\003\000",
-    "\000\003\311\000\003B\000\003\271",
-    "\000\003\267\000\003B\000\003\271",
-    "\000\003\261\000\003B\000\003\271",
-    "\000\000f\000\000f\000\000l",
-    "\000\000f\000\000f\000\000i"
-  };
-#define unicode_unfold3_table_pool ((const char *) &unicode_unfold3_table_pool_contents)
-const struct unicode_table_entry *
-unicode_unfold3_table_lookup (register const char *str, register unsigned int len)
-{
-  enum
-    {
-      TOTAL_KEYWORDS = 14,
-      MIN_WORD_LENGTH = 9,
-      MAX_WORD_LENGTH = 9,
-      MIN_HASH_VALUE = 9,
-      MAX_HASH_VALUE = 22
-    };
-
-  static const struct unicode_table_entry wordlist[] =
-    {
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_unfold3_table_pool_t, unicode_unfold3_table_pool_str9), 1614},
-      {(uint16_t)offsetof(struct unicode_unfold3_table_pool_t, unicode_unfold3_table_pool_str10), 1611},
-      {(uint16_t)offsetof(struct unicode_unfold3_table_pool_t, unicode_unfold3_table_pool_str11), 1607},
-      {(uint16_t)offsetof(struct unicode_unfold3_table_pool_t, unicode_unfold3_table_pool_str12), 1613},
-      {(uint16_t)offsetof(struct unicode_unfold3_table_pool_t, unicode_unfold3_table_pool_str13), 1609},
-      {(uint16_t)offsetof(struct unicode_unfold3_table_pool_t, unicode_unfold3_table_pool_str14), 1605},
-      {(uint16_t)offsetof(struct unicode_unfold3_table_pool_t, unicode_unfold3_table_pool_str15), 1612},
-      {(uint16_t)offsetof(struct unicode_unfold3_table_pool_t, unicode_unfold3_table_pool_str16), 1608},
-      {(uint16_t)offsetof(struct unicode_unfold3_table_pool_t, unicode_unfold3_table_pool_str17), 1604},
-      {(uint16_t)offsetof(struct unicode_unfold3_table_pool_t, unicode_unfold3_table_pool_str18), 1615},
-      {(uint16_t)offsetof(struct unicode_unfold3_table_pool_t, unicode_unfold3_table_pool_str19), 1603},
-      {(uint16_t)offsetof(struct unicode_unfold3_table_pool_t, unicode_unfold3_table_pool_str20), 1602},
-      {(uint16_t)offsetof(struct unicode_unfold3_table_pool_t, unicode_unfold3_table_pool_str21), 1601},
-      {(uint16_t)offsetof(struct unicode_unfold3_table_pool_t, unicode_unfold3_table_pool_str22), 1600}
-    };
-
-  if (len <= MAX_WORD_LENGTH && len >= MIN_WORD_LENGTH)
-    {
-      unsigned int key = unicode_unfold3_table_hash (str, len);
-
-      if (key <= MAX_HASH_VALUE)
-        {
-          register int o = wordlist[key].name;
-          if (o >= 0)
-            {
-              register const char *s = o + unicode_unfold3_table_pool;
-
-              if (*str == *s && !memcmp (str + 1, s + 1, len - 1))
-                return &wordlist[key];
-            }
-        }
-    }
-  return 0;
-}
-
+// The reverse of the 3-code foldings, sorted by the codes.
+static const struct unicode_unfold3_entry UNICODE_UNFOLD3[] = {
+  {0x0066, 0x0066, 0x0069, 1600},
+  {0x0066, 0x0066, 0x006C, 1601},
+  {0x03B1, 0x0342, 0x03B9, 1602},
+  {0x03B7, 0x0342, 0x03B9, 1603},
+  {0x03B9, 0x0308, 0x0300, 1604},
+  {0x03B9, 0x0308, 0x0301, 1605},
+  {0x03B9, 0x0308, 0x0342, 1607},
+  {0x03C5, 0x0308, 0x0300, 1608},
+  {0x03C5, 0x0308, 0x0301, 1609},
+  {0x03C5, 0x0308, 0x0342, 1611},
+  {0x03C5, 0x0313, 0x0300, 1612},
+  {0x03C5, 0x0313, 0x0301, 1613},
+  {0x03C5, 0x0313, 0x0342, 1614},
+  {0x03C9, 0x0342, 0x03B9, 1615},
+};
 
 // The information of the codes: the item (0, a fold item i as i + 1, or a
 // case map item j as 0x8000 | (j + 1)) and the classes (NK_CASE_CONTEXT_*).

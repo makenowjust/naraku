@@ -154,7 +154,8 @@ size_t nk_charset_unicode_unfold(
   const uint32_t* codes,
   size_t len,
   nk_unfold_item_t* out_items,
-  size_t cap
+  size_t cap,
+  bool exact
 );
 /**
  * The classes of a code for the conditions of the case mapping (the Unicode
@@ -232,7 +233,8 @@ size_t nk_charset_table_unfold(
   const uint32_t* codes,
   size_t len,
   nk_unfold_item_t* out_items,
-  size_t cap
+  size_t cap,
+  bool exact
 );
 size_t nk_charset_table_case_map(
   const nk_charset_t* cs,

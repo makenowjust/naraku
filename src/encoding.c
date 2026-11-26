@@ -164,6 +164,36 @@ size_t nk_encoding_fold(
   return 1;
 }
 
+static size_t unfold(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_fold_flag_t flags,
+  const uint32_t* codes,
+  size_t len,
+  nk_unfold_item_t* out_items,
+  size_t cap,
+  bool exact
+) {
+  if (len == 0 || !fold_flags_valid(flags)) {
+    return 0;
+  }
+
+  if ((flags & NK_FOLD_ASCII_ONLY) != 0) {
+    return nk_charset_table_unfold(&nk_charset_ascii, flags, codes, len, out_items, cap, exact);
+  }
+
+  const nk_charset_t* cs = charset_of(enc, m);
+  if (cs != NULL) {
+    switch (cs->kind) {
+      case NK_CHARSET_KIND_UNICODE:
+        return nk_charset_unicode_unfold(flags, codes, len, out_items, cap, exact);
+      case NK_CHARSET_KIND_TABLE:
+        return nk_charset_table_unfold(cs, flags, codes, len, out_items, cap, exact);
+    }
+  }
+  return 0;
+}
+
 size_t nk_encoding_unfold(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -173,24 +203,19 @@ size_t nk_encoding_unfold(
   nk_unfold_item_t* out_items,
   size_t cap
 ) {
-  if (len == 0 || !fold_flags_valid(flags)) {
-    return 0;
-  }
+  return unfold(enc, m, flags, codes, len, out_items, cap, false);
+}
 
-  if ((flags & NK_FOLD_ASCII_ONLY) != 0) {
-    return nk_charset_table_unfold(&nk_charset_ascii, flags, codes, len, out_items, cap);
-  }
-
-  const nk_charset_t* cs = charset_of(enc, m);
-  if (cs != NULL) {
-    switch (cs->kind) {
-      case NK_CHARSET_KIND_UNICODE:
-        return nk_charset_unicode_unfold(flags, codes, len, out_items, cap);
-      case NK_CHARSET_KIND_TABLE:
-        return nk_charset_table_unfold(cs, flags, codes, len, out_items, cap);
-    }
-  }
-  return 0;
+size_t nk_encoding_unfold_exact(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_fold_flag_t flags,
+  const uint32_t* codes,
+  size_t len,
+  nk_unfold_item_t* out_items,
+  size_t cap
+) {
+  return unfold(enc, m, flags, codes, len, out_items, cap, true);
 }
 
 nk_error_t nk_encoding_each_fold(

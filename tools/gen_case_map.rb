@@ -3,19 +3,6 @@
 require_relative 'unicode/case_map'
 require_relative 'unicode/trie'
 
-GPERF_COMMAND = %w[gperf -L ANSI-C -c -j1 -i0 -t -C -P -T -E].freeze
-
-# The keys of the tables are binary (big-endian code points, which contain NUL
-# bytes), so `strncmp` in gperf's lookup stops at a NUL and wrongly reports a
-# match for a different key with the same hash (e.g. U+002C and U+0077).
-# All keys of a table have the same length, so compare them with `memcmp`.
-def binary_key_lookup(source)
-  fixed = source.gsub("!strncmp (str + 1, s + 1, len - 1) && s[len] == '\\0'", '!memcmp (str + 1, s + 1, len - 1)')
-  raise 'failed to fix the key comparison of gperf' if fixed.include?('strncmp')
-
-  fixed
-end
-
 def gen_unicode(case_map)
   flags = {
     fold: 'F',
@@ -172,34 +159,18 @@ def gen_unicode(case_map)
   puts '// The reverse of the 1-code foldings: the index in UNICODE_UNFOLD_INDICES + 1, or 0.'
   trie.emit($stdout, 'UNICODE_UNFOLD1', 'unicode_unfold1_index')
 
-  unfold_indices.each do |to_codes_len, items|
-    next if to_codes_len == 1
-
-    unfold_table_source = IO.popen(
-      [*GPERF_COMMAND, '-H', "unicode_unfold#{to_codes_len}_table_hash", '-Q', "unicode_unfold#{to_codes_len}_table_pool", '-N',
-       "unicode_unfold#{to_codes_len}_table_lookup", { err: :err }], 'w+'
-    ) do |io|
-      io.puts '%{'
-      io.puts '%}'
-      io.puts 'struct unicode_table_entry;'
-      io.puts '%%'
-      items.each do |(to_codes, unfold_index)|
-        to_codes_str = to_codes.flat_map do |to_code|
-          3.times.map { |i| to_code[i * 8, 8] }.reverse.map { |part| format('\\x%.2x', part) }
-        end.join
-        io.puts format('%-20s %d', "\"#{to_codes_str}\",", unfold_index)
-      end
-      io.puts '%%'
-      io.close_write
-
-      io.read
-        .gsub(%r{/\*FALLTHROUGH\*/}, 'NARAKU_FALLTHROUGH;')
-        .gsub('{-1}', '{-1, 0}')
-        .gsub('offsetof', '(uint16_t)offsetof')
-    end
-
+  # The reverse of the 2- and 3-code foldings: few, so sorted arrays for binary search.
+  [2, 3].each do |to_codes_len|
+    items = unfold_indices.fetch(to_codes_len, []).sort_by(&:first)
+    fields = Array.new(to_codes_len) { "code#{it + 1}" }
     puts
-    puts binary_key_lookup(unfold_table_source)
+    puts "// The reverse of the #{to_codes_len}-code foldings, sorted by the codes."
+    puts "static const struct unicode_unfold#{to_codes_len}_entry UNICODE_UNFOLD#{to_codes_len}[] = {"
+    items.each do |to_codes, unfold_index|
+      puts "  {#{to_codes.map { format('0x%04X', it) }.join(', ')}, #{unfold_index}},"
+    end
+    puts '};'
+    raise "no #{fields.size}-code unfolds" if items.empty?
   end
 end
 

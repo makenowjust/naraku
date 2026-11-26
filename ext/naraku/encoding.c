@@ -298,7 +298,7 @@ static VALUE encoding_case_map_code(VALUE self, VALUE op, VALUE tailoring, VALUE
 }
 
 // Returns `[[folded_len, code], ...]`.
-static VALUE encoding_unfold(VALUE self, VALUE codes_ary, VALUE flags, VALUE mode) {
+static VALUE encoding_unfold(VALUE self, VALUE codes_ary, VALUE flags, VALUE mode, VALUE exact) {
   Check_Type(codes_ary, T_ARRAY);
   long len = RARRAY_LEN(codes_ary);
   if (len < 1 || len > NK_MAX_FOLD_LEN) {
@@ -310,7 +310,7 @@ static VALUE encoding_unfold(VALUE self, VALUE codes_ary, VALUE flags, VALUE mod
   }
 
   nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
-  size_t count = nk_encoding_unfold(
+  size_t count = (RTEST(exact) ? nk_encoding_unfold_exact : nk_encoding_unfold)(
     naraku_encoding_get(self),
     get_mode(mode),
     (nk_fold_flag_t)NUM2INT(flags),
@@ -447,7 +447,7 @@ void Init_naraku_encoding(void) {
   rb_define_method(naraku_cEncoding, "_has?", encoding_has, 3);
   rb_define_method(naraku_cEncoding, "_prop_ranges", encoding_prop_ranges, 2);
   rb_define_method(naraku_cEncoding, "_fold", encoding_fold, 3);
-  rb_define_method(naraku_cEncoding, "_unfold", encoding_unfold, 3);
+  rb_define_method(naraku_cEncoding, "_unfold", encoding_unfold, 4);
   rb_define_method(naraku_cEncoding, "_fold_entries", encoding_fold_entries, 2);
   rb_define_method(naraku_cEncoding, "_fold_classes", encoding_fold_classes, 2);
   rb_define_method(naraku_cEncoding, "single_byte_char?", encoding_single_byte_char_p, 1);

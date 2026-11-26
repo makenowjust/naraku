@@ -1,6 +1,6 @@
 #include <naraku_charset_internal.h>
 
-#include <string.h>  // for strncmp in the generated tables
+#include <string.h>  // for memcpy
 
 #define FOLD (1 << 0)
 #define FOLD_FULL (1 << 1)
@@ -30,15 +30,23 @@ struct unicode_fold_item {
   uint32_t to_codes[NK_MAX_FOLD_LEN];
 };
 
+struct unicode_unfold2_entry {
+  uint32_t code1;
+  uint32_t code2;
+  uint32_t index;
+};
+
+struct unicode_unfold3_entry {
+  uint32_t code1;
+  uint32_t code2;
+  uint32_t code3;
+  uint32_t index;
+};
+
 struct unicode_case_map_item {
   uint32_t from_code;
   uint32_t type_flags;
   uint32_t to_code;
-};
-
-struct unicode_table_entry {
-  int16_t name;
-  uint16_t index;
 };
 
 #define F FOLD
@@ -119,36 +127,41 @@ static uint32_t unicode_unfold1_lookup(uint32_t code1) {
 }
 
 static uint32_t unicode_unfold2_lookup(uint32_t code1, uint32_t code2) {
-  uint8_t bytes[6];
-  bytes[0] = (code1 >> 16) & 0xFF;
-  bytes[1] = (code1 >> 8) & 0xFF;
-  bytes[2] = code1 & 0xFF;
-  bytes[3] = (code2 >> 16) & 0xFF;
-  bytes[4] = (code2 >> 8) & 0xFF;
-  bytes[5] = code2 & 0xFF;
-  const struct unicode_table_entry* entry = unicode_unfold2_table_lookup((const char*)bytes, 6);
-  if (entry == NULL) {
-    return UNICODE_UNFOLD_NOT_FOUND;
+  size_t lo = 0;
+  size_t hi = sizeof(UNICODE_UNFOLD2) / sizeof(UNICODE_UNFOLD2[0]);
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    const struct unicode_unfold2_entry* e = &UNICODE_UNFOLD2[mid];
+    if (e->code1 < code1 || (e->code1 == code1 && e->code2 < code2)) {
+      lo = mid + 1;
+    } else if (e->code1 == code1 && e->code2 == code2) {
+      return e->index;
+    } else {
+      hi = mid;
+    }
   }
-  return entry->index;
+  return UNICODE_UNFOLD_NOT_FOUND;
 }
 
 static uint32_t unicode_unfold3_lookup(uint32_t code1, uint32_t code2, uint32_t code3) {
-  uint8_t bytes[9];
-  bytes[0] = (code1 >> 16) & 0xFF;
-  bytes[1] = (code1 >> 8) & 0xFF;
-  bytes[2] = code1 & 0xFF;
-  bytes[3] = (code2 >> 16) & 0xFF;
-  bytes[4] = (code2 >> 8) & 0xFF;
-  bytes[5] = code2 & 0xFF;
-  bytes[6] = (code3 >> 16) & 0xFF;
-  bytes[7] = (code3 >> 8) & 0xFF;
-  bytes[8] = code3 & 0xFF;
-  const struct unicode_table_entry* entry = unicode_unfold3_table_lookup((const char*)bytes, 9);
-  if (entry == NULL) {
-    return UNICODE_UNFOLD_NOT_FOUND;
+  size_t lo = 0;
+  size_t hi = sizeof(UNICODE_UNFOLD3) / sizeof(UNICODE_UNFOLD3[0]);
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    const struct unicode_unfold3_entry* e = &UNICODE_UNFOLD3[mid];
+    int cmp = e->code1 != code1   ? (e->code1 < code1 ? -1 : 1)
+              : e->code2 != code2 ? (e->code2 < code2 ? -1 : 1)
+              : e->code3 != code3 ? (e->code3 < code3 ? -1 : 1)
+                                  : 0;
+    if (cmp < 0) {
+      lo = mid + 1;
+    } else if (cmp == 0) {
+      return e->index;
+    } else {
+      hi = mid;
+    }
   }
-  return entry->index;
+  return UNICODE_UNFOLD_NOT_FOUND;
 }
 
 size_t nk_charset_unicode_fold(nk_fold_flag_t flags, uint32_t code, uint32_t* out_folded_codes) {
@@ -200,11 +213,23 @@ size_t nk_charset_unicode_fold(nk_fold_flag_t flags, uint32_t code, uint32_t* ou
   return 1;
 }
 
+// Writes an item if there is room, and returns the new number of the items.
+static inline size_t
+unfold_item_add(nk_unfold_item_t* out_items, size_t cap, size_t n, size_t folded_len, uint32_t code) {
+  if (n < cap) {
+    out_items[n].folded_len = folded_len;
+    out_items[n].code = code;
+  }
+  return n + 1;
+}
+
 static size_t unicode_unfold_all(
   nk_fold_flag_t flags,
   const uint32_t* folded_codes,
   size_t folded_codes_len,
-  nk_unfold_item_t* out_unfold_items
+  nk_unfold_item_t* out_unfold_items,
+  size_t cap,
+  size_t min_len
 ) {
   uint32_t type_flags = 0;
   if ((flags & NK_FOLD_FULL) != 0) {
@@ -215,21 +240,18 @@ static size_t unicode_unfold_all(
 
   size_t unfold_items_len = 0;
 
-  if ((flags & NK_FOLD_TURKISH_AZERI) != 0) {
+  if (min_len <= 1 && (flags & NK_FOLD_TURKISH_AZERI) != 0) {
     if (folded_codes[0] == 0x0131) {  // LATIN SMALL LETTER DOTLESS I
-      out_unfold_items[unfold_items_len].folded_len = 1;
-      out_unfold_items[unfold_items_len].code = 0x0049;  // LATIN CAPITAL LETTER I
-      unfold_items_len++;
+      unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 1, 0x0049);  // LATIN CAPITAL LETTER I
     }
 
     if (folded_codes[0] == 0x0069) {  // LATIN SMALL LETTER I
-      out_unfold_items[unfold_items_len].folded_len = 1;
-      out_unfold_items[unfold_items_len].code = 0x0130;  // LATIN CAPITAL LETTER I WITH DOT ABOVE
-      unfold_items_len++;
+      unfold_items_len =
+        unfold_item_add(out_unfold_items, cap, unfold_items_len, 1, 0x0130);  // LATIN CAPITAL LETTER I WITH DOT ABOVE
     }
   }
 
-  uint32_t unfold_index = unicode_unfold1_lookup(folded_codes[0]);
+  uint32_t unfold_index = min_len <= 1 ? unicode_unfold1_lookup(folded_codes[0]) : UNICODE_UNFOLD_NOT_FOUND;
   if (unfold_index != UNICODE_UNFOLD_NOT_FOUND) {
     size_t len = UNICODE_UNFOLD_INDEX_COUNT(UNICODE_UNFOLD_INDICES[unfold_index]);
     for (size_t i = 0; i < len; i++) {
@@ -240,15 +262,11 @@ static size_t unicode_unfold_all(
       }
 
       if ((type_flags & fold_item->to_type_flags) != 0) {
-        out_unfold_items[unfold_items_len].folded_len = 1;
-        out_unfold_items[unfold_items_len].code = fold_item->from_code;
-        unfold_items_len++;
+        unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 1, fold_item->from_code);
       }
 
       if ((type_flags & FOLD_FULL) != 0 && (fold_item->to_type_flags & SPECIAL_FOLD_FULL) != 0) {
-        out_unfold_items[unfold_items_len].folded_len = 1;
-        out_unfold_items[unfold_items_len].code = fold_item->from_code;
-        unfold_items_len++;
+        unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 1, fold_item->from_code);
       }
     }
   }
@@ -257,7 +275,7 @@ static size_t unicode_unfold_all(
     return unfold_items_len;
   }
 
-  unfold_index = unicode_unfold2_lookup(folded_codes[0], folded_codes[1]);
+  unfold_index = min_len <= 2 ? unicode_unfold2_lookup(folded_codes[0], folded_codes[1]) : UNICODE_UNFOLD_NOT_FOUND;
   if (unfold_index != UNICODE_UNFOLD_NOT_FOUND) {
     size_t len = UNICODE_UNFOLD_INDEX_COUNT(UNICODE_UNFOLD_INDICES[unfold_index]);
     for (size_t i = 0; i < len; i++) {
@@ -268,15 +286,11 @@ static size_t unicode_unfold_all(
       }
 
       if ((type_flags & fold_item->to_type_flags) != 0) {
-        out_unfold_items[unfold_items_len].folded_len = 2;
-        out_unfold_items[unfold_items_len].code = fold_item->from_code;
-        unfold_items_len++;
+        unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 2, fold_item->from_code);
       }
 
       if ((type_flags & FOLD_FULL) != 0 && (fold_item->to_type_flags & SPECIAL_FOLD_FULL) != 0) {
-        out_unfold_items[unfold_items_len].folded_len = 2;
-        out_unfold_items[unfold_items_len].code = fold_item->from_code;
-        unfold_items_len++;
+        unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 2, fold_item->from_code);
       }
     }
   }
@@ -296,15 +310,11 @@ static size_t unicode_unfold_all(
       }
 
       if ((type_flags & fold_item->to_type_flags) != 0) {
-        out_unfold_items[unfold_items_len].folded_len = 3;
-        out_unfold_items[unfold_items_len].code = fold_item->from_code;
-        unfold_items_len++;
+        unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 3, fold_item->from_code);
       }
 
       if ((type_flags & FOLD_FULL) != 0 && (fold_item->to_type_flags & SPECIAL_FOLD_FULL) != 0) {
-        out_unfold_items[unfold_items_len].folded_len = 3;
-        out_unfold_items[unfold_items_len].code = fold_item->from_code;
-        unfold_items_len++;
+        unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 3, fold_item->from_code);
       }
     }
   }
@@ -381,16 +391,10 @@ size_t nk_charset_unicode_unfold(
   const uint32_t* codes,
   size_t len,
   nk_unfold_item_t* out_items,
-  size_t cap
+  size_t cap,
+  bool exact
 ) {
-  // `unicode_unfold_all` writes at most `NK_MAX_UNFOLD_ITEMS` items for any
-  // folded sequence of Unicode (checked by the tests), with some margin here.
-  nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS * 2];
-  size_t count = unicode_unfold_all(flags, codes, len, items);
-  for (size_t i = 0; i < count && i < cap; i++) {
-    out_items[i] = items[i];
-  }
-  return count;
+  return unicode_unfold_all(flags, codes, len, out_items, cap, exact ? len : 1);
 }
 
 nk_prop_kind_t nk_charset_unicode_prop_kind(nk_cprop_t cprop) {

@@ -59,12 +59,13 @@ size_t nk_charset_table_unfold(
   const uint32_t* codes,
   size_t len,
   nk_unfold_item_t* out_items,
-  size_t cap
+  size_t cap,
+  bool exact
 ) {
   size_t count = 0;
   // The reverse table is sorted by the length of the folding, the folding, and
   // the code: find the entries of each prefix of `codes` by binary search.
-  for (size_t k = 1; k <= len && k <= NK_MAX_FOLD_LEN; k++) {
+  for (size_t k = exact ? len : 1; k <= len && k <= NK_MAX_FOLD_LEN; k++) {
     size_t lo = 0;
     size_t hi = cs->unfold_count;
     while (lo < hi) {

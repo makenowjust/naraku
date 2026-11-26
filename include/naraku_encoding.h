@@ -256,6 +256,22 @@ size_t nk_encoding_unfold(
 );
 
 /**
+ * `nk_encoding_unfold` for the codes that fold to all of `codes[0..len)` (not
+ * to a shorter prefix): the items with `folded_len == len`. For an engine that
+ * looks up the sequences of each length separately (performance-at-least-onigmo).
+ */
+NARAKU_EXPORTED_FUNCTION
+size_t nk_encoding_unfold_exact(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_fold_flag_t flags,
+  const uint32_t* codes,
+  size_t len,
+  nk_unfold_item_t* out_items,
+  size_t cap
+);
+
+/**
  * Callback for `nk_encoding_each_fold`. A value other than `NK_SUCCESS` stops
  * the iteration and is returned from `nk_encoding_each_fold`.
  */

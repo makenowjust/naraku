@@ -118,9 +118,10 @@ module Naraku
       _fold(code, Naraku.parse_fold_flags(options), MODES.fetch(mode))
     end
 
-    # Returns `[[folded_len, code], ...]`.
-    def unfold(codes, *options, mode: :compat)
-      _unfold(codes, Naraku.parse_fold_flags(options), MODES.fetch(mode))
+    # Returns `[[folded_len, code], ...]`. With `exact: true`, only the codes
+    # that fold to all of `codes` (`nk_encoding_unfold_exact`).
+    def unfold(codes, *options, mode: :compat, exact: false)
+      _unfold(codes, Naraku.parse_fold_flags(options), MODES.fetch(mode), exact)
     end
 
     # Yields `code, folded` for every code whose case folding is not itself.
