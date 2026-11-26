@@ -135,7 +135,7 @@ The names of the original tables do not match the names of Ruby's encodings
 | EUC-JIS-2004, Shift_JIS-2004 | (consistent only) | ASCII for 0x00..0x7F, and `euc-jis-2004-std.txt` or `sjis-0213-2004-std.txt` (a code mapped to a sequence has no single character), with the alignments jis-x0213-1-17-fullwidth-macron and jis-x0213-1-79-fullwidth-yen for EUC-JIS-2004 |
 | Shift_JIS (the JIS flavor: 0x8160 is U+301C) | `shift_jis` | ASCII for 0x00..0x7F, the katakana part of `JIS0201.TXT` for 0xA1..0xDF, `JIS0208.TXT` (its first column is the Shift_JIS code) for the double-byte characters, and the alignments shift-jis-0x815c-em-dash and shift-jis-0x815f-fullwidth-reverse-solidus |
 <!-- Korean -->
-| EUC-KR | `euc_kr` | ASCII for 0x00..0x7F, and `KSX1001.TXT` (its first column is the KS X 1001 code; the EUC code is it with 0x8080), with the alignments euc-kr-0xa2e6-euro-sign and euc-kr-0xa2e7-registered-sign, and euc-kr-0xa2e8-postal-code-mark (0xA2E8 → U+327E; missing-in-ruby-converter). The rows 41 (0xC9A1..0xC9FE) and 94 (0xFEA1..0xFEFE) of KS X 1001 are the user-defined area (Co in the consistent charset) |
+| EUC-KR | `euc_kr` | ASCII for 0x00..0x7F, and `KSX1001.TXT` (its first column is the KS X 1001 code; the EUC code is it with 0x8080), with the alignments euc-kr-0xa2e6-euro-sign and euc-kr-0xa2e7-registered-sign, and euc-kr-0xa2e8-postal-code-mark (0xA2E8 → U+327E; a character of KS X 1001:2002 that Ruby's converter lacks, see below). The rows 41 (0xC9A1..0xC9FE) and 94 (0xFEA1..0xFEFE) of KS X 1001 are the user-defined area (Co in the consistent charset) |
 | CP949 | `cp949` | `CP949.TXT` (its lines without a mapping, 0x80 and the lead bytes, are not entries; the single byte 0x80 is a valid character without a mapping). The user-defined area is the one of EUC-KR. Microsoft's table has no 0xA2E8 (the postal code mark of KS X 1001:2002), so it stays unmapped (Cn) |
 <!-- Single-byte -->
 | ISO-8859-2..ISO-8859-16 (no 12) | `iso_8859_<n>` | `single_byte/8859-<n>.TXT` (with the C1 controls 0x80..0x9F) |
@@ -148,11 +148,11 @@ The names of the original tables do not match the names of Ruby's encodings
 | Windows-1258 | `ascii` (consistent: `windows_1258`) | `single_byte/CP1258.TXT` (no converter in Ruby) |
 | macCentEuro, macCroatian, macCyrillic, macGreek, macIceland, macRoman, macRomania, macThai, macTurkish | `ascii` (consistent: `mac_<name>`) | `single_byte/APPLE-<NAME>.TXT` (`APPLE-ROMANIAN.TXT` for macRomania; macCentEuro and macThai have no converter in Ruby), ASCII for 0x00..0x7F (Apple's current tables; Ruby's older versions are fixed on Ruby's side) |
 | macUkraine | `ascii` (consistent: `mac_ukraine`) | `single_byte/APPLE-CYRILLIC.TXT` (`APPLE-UKRAINE.TXT` has no mappings: Apple merged Mac OS Ukrainian into Mac OS Cyrillic) |
-| GB1988 | `ascii` (consistent: `gb1988`) | none (ASCII; 0x80..0xFF unassigned, sources-for-encodings-without-converters) |
+| GB1988 | `ascii` (consistent: `gb1988`) | none (ASCII; 0x80..0xFF unassigned; no converter in Ruby, and GB 1988 defines only 7 bits) |
 <!-- Simplified Chinese -->
 | GB2312 (EUC-CN), GB12345 | `gb2312`, `gb12345` (the CJK quirk on the EUC-KR structure, as Onigmo's EUC-KR of which Ruby's GB2312 is a replica) | ASCII for 0x00..0x7F, and `GB2312.TXT` or `GB12345.TXT` in the EUC form (the GB code + 0x8080), with the alignments gb2312-* or gb12345-* |
 | GBK (CP936) | `gbk` | `CP936.TXT` (0x80 is U+20AC; its lines of the lead bytes are not entries). Ruby's GBK converter is the same table, so GBK is separate from GB18030 (whose two-byte part maps 2,149 more codes) |
-| GB18030 | `gb18030` (the consistent charset is `gb18030_2022`) | GB 18030-2022 with L2/23-003 (gb18030-2022): ASCII for 0x00..0x7F, `index-gb18030.txt` for the two-byte codes, with the alignment gb18030-0xa3a0-private-use; `index-gb18030-ranges.txt` for the four-byte codes of the BMP (each entry up to the next one; the pointer 7457 = 0x8135F437 is U+E7C7, as the WHATWG decoder), and the pointers 189000..1237575 for U+10000..U+10FFFF |
+| GB18030 | `gb18030` (the consistent charset is `gb18030_2022`) | GB 18030-2022 with L2/23-003 (the current edition; Ruby's converter follows GB 18030-2000): ASCII for 0x00..0x7F, `index-gb18030.txt` for the two-byte codes, with the alignment gb18030-0xa3a0-private-use; `index-gb18030-ranges.txt` for the four-byte codes of the BMP (each entry up to the next one; the pointer 7457 = 0x8135F437 is U+E7C7, as the WHATWG decoder), and the pointers 189000..1237575 for U+10000..U+10FFFF |
 | (GB18030-2005, a charset component only) | `gb18030_2005` | The ones of GB18030, with the 18 two-byte codes of `gb18030-mapping-change-recommendations.txt` mapped to the private use area again ("Transcoding From Unicode Standard to GB 18030") |
 <!-- Traditional Chinese -->
 | Big5 | `big5` | ASCII for 0x00..0x7F, the double-byte entries of `CP950.TXT` (Ruby's converter is glibc's BIG5, which follows Microsoft's CP950), and the user-defined area 0xC6A1..0xC8FE mapped to U+F6B1..U+F848 as Microsoft's (big5-user-defined-area-c6a1-to-private-use; the user-defined area 0xFA40..0xFEFE stays unmapped) |
@@ -165,11 +165,11 @@ The names of the original tables do not match the names of Ruby's encodings
 | MacJapanese | (consistent only; the compat charset is `shift_jis`) | ASCII for 0x00..0x7F (not the YEN SIGN of the table at 0x5C), `JAPANESE.TXT` for the characters of the Shift_JIS scheme (its single bytes 0x80, 0xA0 and 0xFD..0xFF are not characters of the scheme), 55 codes mapped to a sequence (52 with Apple's transcoding hints U+F860..U+F87F, 3 with COMBINING ENCLOSING CIRCLE), and the user-defined area 0xF040..0xFCFC mapped to U+E000..U+E98B in order (mac-japanese-user-defined-area-to-private-use, as the header of the table states) |
 | Emacs-Mule | `emacs_mule` | no table of its own: the slots of its leading codes hold the charset components of the other encodings, as Emacs assigns them (the list below) |
 | stateless-ISO-2022-JP | (consistent only; the compat charset is `emacs_mule`) | ASCII, and the JIS X 0208 of EUC-JP (`JIS0208.TXT` with the alignments euc-jp-*) after 0x92 and after 0x90 (stateless-iso-2022-jp-jisx0208-1978-as-jisx0208, as Ruby's converter to EUC-JP); the other codes are characters of Emacs-Mule (Cn) |
-| stateless-ISO-2022-JP-KDDI | (consistent only; the compat charset is `emacs_mule`) | the ones of SJIS-KDDI (rows 1..84 and 92..94 of Windows-31J, and the emoji of `EmojiSources.txt`) in the JIS form after 0x92 (and JIS X 0208 after 0x90, which Ruby's converter does not convert), with the emoji at the JIS rows 85..91 (stateless-iso-2022-jp-kddi-emoji-rows: the Shift_JIS rows 107..110 are the JIS rows 85..88, and 101..103 are 89..91, by KDDI's list of the emoji (below); the codes of these rows without an emoji are Co) |
+| stateless-ISO-2022-JP-KDDI | (consistent only; the compat charset is `emacs_mule`) | the ones of SJIS-KDDI (rows 1..84 and 92..94 of Windows-31J, and the emoji of `EmojiSources.txt`) in the JIS form after 0x92 (and JIS X 0208 after 0x90, which Ruby's converter does not convert), with the emoji at the JIS rows 85..91 (the Shift_JIS rows 107..110 are the JIS rows 85..88, and 101..103 are 89..91, by KDDI's list of the emoji (below); the codes of these rows without an emoji are Co) |
 
 - `JIS0201.TXT`: only the katakana part (0xA1..0xDF) is used. Its Roman part
   maps 0x5C to YEN SIGN and 0x7E to OVERLINE, but in Naraku 0x00..0x7F are
-  always ASCII in every charset (sources-for-encodings-without-converters), as Ruby's encodings treat them.
+  always ASCII in every charset, as Ruby's encodings treat them (they are ASCII-compatible).
 - Double-byte codes of the Shift_JIS structure that `JIS0208.TXT` does not map
   are valid characters without a Unicode mapping.
 
@@ -198,32 +198,32 @@ each with its source in Ruby's conversion tables:
 <!-- Traditional Chinese -->
 | cp951-hkscs-2001-mappings | CP951 0x91B5, 0x9D73, 0x9EE5, 0xC87E | U+E53B, U+EC77, U+ED64 (private use: their HKSCS-2016 characters are not in Unicode 3.0), U+4491 | U+3D1D, U+4CA4, U+47B6, U+F7EA (HKSCS-2001 in ISO/IEC 10646-1:2000) |
 
-Where Ruby's converter is wrong and the integration fixes it, Naraku follows the
-correct data from the start (match-ruby-converters-by-explicit-diffs), and
-`naraku:check_mappings` lists the differences as fixed on Ruby's side
+Where Ruby's converter is wrong (an older edition of the standard or of the
+vendor's table), Naraku follows the correct data, and `naraku:check_mappings`
+lists the differences as ones to fix on Ruby's side, with their reasons
 (`RUBY_SIDE_FIXES` in `tools/check_mappings.rb`):
 
-| Codes | Naraku (correct data) | Ruby's converter | Proposal |
+| Codes | Naraku (correct data) | Ruby's converter | Reason |
 |---|---|---|---|
-| SJIS-DoCoMo 0xF9A7, SJIS-KDDI 0xF65A, SJIS-SoftBank 0xF961 (and 0xF061) | U+2757 (EmojiSources.txt) | U+2762 | carrier-emoji-tables-to-final-mapping |
-| SJIS-KDDI 0xF3D1, SJIS-SoftBank 0xFBB0 (and 0xF6E9) | U+1F1EC U+1F1E7 (GB) | U+1F1FA U+1F1F0 (UK) | carrier-emoji-tables-to-final-mapping |
+| SJIS-DoCoMo 0xF9A7, SJIS-KDDI 0xF65A, SJIS-SoftBank 0xF961 (and 0xF061) | U+2757 (EmojiSources.txt) | U+2762 | Ruby's emoji table predates the final mapping of EmojiSources.txt |
+| SJIS-KDDI 0xF3D1, SJIS-SoftBank 0xFBB0 (and 0xF6E9) | U+1F1EC U+1F1E7 (GB) | U+1F1FA U+1F1F0 (UK) | Ruby's emoji table predates the final mapping of EmojiSources.txt |
 <!-- Korean -->
-| EUC-KR 0xA2E8 (euc-kr-0xa2e8-postal-code-mark) | U+327E CIRCLED HANGUL IEUNG U | none (not converted) | euc-kr-postal-code-mark |
+| EUC-KR 0xA2E8 (euc-kr-0xa2e8-postal-code-mark) | U+327E CIRCLED HANGUL IEUNG U | none (not converted) | Ruby's converter lacks the postal code mark of KS X 1001:2002 |
 <!-- Single-byte -->
-| macCroatian, macIceland, macRoman, macRomania, macTurkish 0xBD | U+03A9 GREEK CAPITAL LETTER OMEGA | U+2126 OHM SIGN | mac-encodings-to-current-apple-tables |
-| macCroatian, macIceland, macRoman, macRomania 0xDB | U+20AC EURO SIGN (Mac OS 8.5) | U+00A4 CURRENCY SIGN | mac-encodings-to-current-apple-tables |
-| macRomania 0xAF, 0xBF, 0xDE, 0xDF | U+0218, U+0219, U+021A, U+021B (comma below) | U+015E, U+015F, U+0162, U+0163 (cedilla) | mac-encodings-to-current-apple-tables |
-| macCyrillic 0xA2, 0xB6, 0xFF | U+0490, U+0491, U+20AC (Mac OS 9.0) | U+00A2, U+2202, U+00A4 | mac-encodings-to-current-apple-tables |
-| macUkraine 0xFF | U+20AC (CYRILLIC.TXT) | U+00A4 | mac-encodings-to-current-apple-tables |
-| macGreek 0x9C, 0xFF | U+20AC, U+00AD (Mac OS 9.2.2) | U+00AD, none | mac-encodings-to-current-apple-tables |
-| macGreek 0xAF | U+00B7 MIDDLE DOT | U+0387 GREEK ANO TELEIA | mac-encodings-to-current-apple-tables |
+| macCroatian, macIceland, macRoman, macRomania, macTurkish 0xBD | U+03A9 GREEK CAPITAL LETTER OMEGA | U+2126 OHM SIGN | Apple's current table (Ruby's converter: an older version of it) |
+| macCroatian, macIceland, macRoman, macRomania 0xDB | U+20AC EURO SIGN (Mac OS 8.5) | U+00A4 CURRENCY SIGN | Apple's current table (Ruby's converter: an older version of it) |
+| macRomania 0xAF, 0xBF, 0xDE, 0xDF | U+0218, U+0219, U+021A, U+021B (comma below) | U+015E, U+015F, U+0162, U+0163 (cedilla) | Apple's current table (Ruby's converter: an older version of it) |
+| macCyrillic 0xA2, 0xB6, 0xFF | U+0490, U+0491, U+20AC (Mac OS 9.0) | U+00A2, U+2202, U+00A4 | Apple's current table (Ruby's converter: an older version of it) |
+| macUkraine 0xFF | U+20AC (CYRILLIC.TXT) | U+00A4 | Apple's current table (Ruby's converter: an older version of it) |
+| macGreek 0x9C, 0xFF | U+20AC, U+00AD (Mac OS 9.2.2) | U+00AD, none | Apple's current table (Ruby's converter: an older version of it) |
+| macGreek 0xAF | U+00B7 MIDDLE DOT | U+0387 GREEK ANO TELEIA | Apple's current table (Ruby's converter: an older version of it) |
 <!-- Simplified Chinese -->
-| GB18030 0xA6D9..0xA6DF, 0xA6EC, 0xA6ED, 0xA6F3 | U+FE10..U+FE19 (GB 18030-2022) | U+E78D..U+E796 | gb18030-2022 |
-| GB18030 0xFE59, 0xFE61, 0xFE66, 0xFE67, 0xFE6D, 0xFE7E, 0xFE90, 0xFEA0 | U+9FB4..U+9FBB (GB 18030-2022) | U+E81E, U+E826, U+E82B, U+E82C, U+E832, U+E843, U+E854, U+E864 | gb18030-2022 |
-| GB18030 0xA8BC, 0x8135F437 | U+1E3F, U+E7C7 (GB 18030-2005) | U+E7C7, U+1E3F (GB 18030-2000) | gb18030-2022 |
+| GB18030 0xA6D9..0xA6DF, 0xA6EC, 0xA6ED, 0xA6F3 | U+FE10..U+FE19 (GB 18030-2022) | U+E78D..U+E796 | GB 18030-2022 maps it out of the private use area (Ruby's converter: GB 18030-2000) |
+| GB18030 0xFE59, 0xFE61, 0xFE66, 0xFE67, 0xFE6D, 0xFE7E, 0xFE90, 0xFEA0 | U+9FB4..U+9FBB (GB 18030-2022) | U+E81E, U+E826, U+E82B, U+E82C, U+E832, U+E843, U+E854, U+E864 | GB 18030-2022 maps it out of the private use area (Ruby's converter: GB 18030-2000) |
+| GB18030 0xA8BC, 0x8135F437 | U+1E3F, U+E7C7 (GB 18030-2005) | U+E7C7, U+1E3F (GB 18030-2000) | GB 18030-2005 swapped U+1E3F and U+E7C7 (Ruby's converter: GB 18030-2000) |
 <!-- Traditional Chinese -->
-| Big5-HKSCS 0x8FA8, 0x91B5, 0x9D73 | U+270F0, U+2A3ED, U+9FD0 (HKSCS-2016) | U+2F9B2, U+3D1D, U+4CA4 (HKSCS-2008) | big5-hkscs-converter-to-current-hkscs |
-| Big5-UAO 0x9841..0x984A | U+2776..U+277F (UAO 2.50) | U+278A..U+2793 (UAO 2.41) | big5-uao-converter-to-2-50 |
+| Big5-HKSCS 0x8FA8, 0x91B5, 0x9D73 | U+270F0, U+2A3ED, U+9FD0 (HKSCS-2016) | U+2F9B2, U+3D1D, U+4CA4 (HKSCS-2008) | HKSCS-2016 changed the mapping (Ruby's converter: HKSCS-2008) |
+| Big5-UAO 0x9841..0x984A | U+2776..U+277F (UAO 2.50) | U+278A..U+2793 (UAO 2.41) | Big5-UAO 2.50 changed the mapping (Ruby's converter: 2.41) |
 
 Ruby's table is based on the draft WG2 N3585 (2009), not on the final WG2 N3835
 (2010-04-24). The SoftBank codes in parentheses are the same emoji through
@@ -248,13 +248,14 @@ under the Unicode License, https://www.unicode.org/copyright.html). Codes 0x00..
 are ASCII in every charset. Ruby's converters do not have Apple's corporate use
 characters (the Apple logo U+F8FF at 0xF0 of macRoman, macIceland, macRomania
 and macTurkish and at 0xD8 of macCroatian, and U+F8A0 at 0xF5 of
-macTurkish): they are `missing-in-ruby-converter` (unmappable-codes-by-reason).
+macTurkish): they are characters of the tables that Ruby's converter lacks
+(`NOT_IN_RUBY_CONVERTER` of `tools/compat_rules.rb`).
 
 ## The slots of Emacs-Mule
 
 <!-- Special -->
 
-Emacs-Mule has no mapping table of its own (sources-for-encodings-without-converters): a multibyte
+Emacs-Mule has no mapping table of its own (and no converter in Ruby): a multibyte
 character is a leading code, then the code of a character set with 0x80
 (`code | 0x80`). Each id (`:emacs-mule-id`: a leading code 81..99, or the
 character set byte A0..FE after a private leading code) is a slot, and holds
@@ -264,11 +265,10 @@ same in 31.1): the `:emacs-mule-id` of each charset in
 `emacs_mule_char` in `src/coding.c`. Emacs writes an id A0..DF after 9A,
 E0..EF after 9B, F0..F4 after 9C and F5..FE after 9D, and reads a private id
 of one dimension (A0..EF) after 9A or 9B, and of two dimensions (F0..FE) after
-9C or 9D (emacs-mule-private-leading-codes, `src/scheme.c`); each leading code of an id
+9C or 9D (as `src/scheme.c` reads them); each leading code of an id
 is a slot of its own (`tools/compat/special.rb`). Emacs's files are under the
 GPL and are not used as data: only the ids and the code-spaces of its
-character sets are taken from them; their copies and SHA-256 are in the
-workspace of the work (`encoding-design-notes/special/emacs/`):
+character sets are taken from them. The files and their SHA-256:
 `https://raw.githubusercontent.com/emacs-mirror/emacs/emacs-30.2/lisp/international/mule-conf.el`
 (`cba998ca0de3ca70e560d45cdd7e85bb7258d72d369574883e0f7a9e9f8ede54`) and
 `.../src/coding.c` (`9095235dccfe94fd7a44d39ee086beef173262297893ef1335216e9feca19984`),
@@ -282,15 +282,17 @@ Connected (`tools/compat/special.rb`):
 | 81 | latin-iso8859-1 (129) | the right-hand part of `8859-1.TXT` (A0..FF) |
 | 89 | katakana-jisx0201 (137) | the katakana part of `JIS0201.TXT` (A1..DF; E0..FE unassigned) |
 | 8A | latin-jisx0201 (138) | the Roman part of `JIS0201.TXT` (A1..FE: 0x5C is YEN SIGN, 0x7E is OVERLINE) |
-| 90 | japanese-jisx0208-1978 (144) | jis-c-6226-1978-by-differences: JIS X 0208 of EUC-JP with the changes of 1983 undone, as JIS X 0208:1997 (annex 2) describes them: the 39 symbols of row 2, the 32 box drawing characters of row 8 and row 84 are not in it, the 22 pairs of variants exchanged between the levels are at their places of 1978, and the 4 kanji moved to row 84 (堯 槇 遙 瑤) are at 22-38, 43-74, 45-58 and 64-86. The lists are the ones of Ken Lunde, *CJKV Information Processing* (O'Reilly, 1999), appendix Q (https://resources.oreilly.com/examples/9781565922242/tree/master/AppQ, files 78-vs-83-1..3, retrieved 2026-11-26T06:10Z) |
+| 90 | japanese-jisx0208-1978 (144) | JIS C 6226-1978 made from its differences: JIS X 0208 of EUC-JP with the changes of 1983 undone, as JIS X 0208:1997 (annex 2) describes them: the 39 symbols of row 2, the 32 box drawing characters of row 8 and row 84 are not in it, the 22 pairs of variants exchanged between the levels are at their places of 1978, and the 4 kanji moved to row 84 (堯 槇 遙 瑤) are at 22-38, 43-74, 45-58 and 64-86. The lists are the ones of Ken Lunde, *CJKV Information Processing* (O'Reilly, 1999), appendix Q (https://resources.oreilly.com/examples/9781565922242/tree/master/AppQ, files 78-vs-83-1..3, retrieved 2026-11-26T06:10Z) |
 | 92 | japanese-jisx0208 (146) | JIS X 0208 of EUC-JP (with the alignments euc-jp-*) |
 | 94 | japanese-jisx0212 (148) | JIS X 0212 of EUC-JP (`JIS0212.TXT`) |
 | 97 | japanese-jisx0213-1 (151) | JIS X 0213 plane 1 of EUC-JIS-2004, without the 10 characters of 2004 (emacs-mule-jisx0213-plane-1-2000-edition: Emacs's charset is the 2000 edition; japanese-jisx0213-a has no id) |
-| 9A/9B A2, A3 | vietnamese-viscii-lower, -upper (162, 163) | emacs-mule-viscii-lower-upper: the small letters of VISCII (`rfc1456.txt`, Table 1, the VIQR mnemonics of Table 2 composed by the canonical compositions of the UCD) at their byte less 0x80, and their capitals at the same codes of the upper set |
+| 9A/9B A2, A3 | vietnamese-viscii-lower, -upper (162, 163) | the small letters of VISCII (`rfc1456.txt`, Table 1, the VIQR mnemonics of Table 2 composed by the canonical compositions of the UCD) at their byte less 0x80, and their capitals at the same codes of the upper set |
 | 9C/9D F2, F3, F4 | mule-unicode-2500-33ff, -e000-ffff, -0100-24ff (242..244) | Unicode U+2500..U+33FF, U+E000..U+FFFF (max-code 30015), U+0100..U+24FF (code-offset; no table) |
 | 9C/9D FE | japanese-jisx0213-2 (254) | JIS X 0213 plane 2 of EUC-JIS-2004 |
 
-Private use (Co; emacs-mule-emacs-only-character-sets-private-use): the character sets that only Emacs defines,
+Private use (Co: characters in Emacs-Mule without a meaning of a usable
+standard; Emacs itself reads them as private characters above U+10FFFF): the
+character sets that only Emacs defines,
 chinese-sisheng (A0), ipa (A1), arabic-digit (A4), lao (A7), ethiopic (F5) and
 tibetan (FC); the ones without a source besides Emacs to connect,
 indian-is13194 (E1; IS 13194:1991: the Unicode Standard describes Devanagari as
@@ -300,8 +302,8 @@ arabic-2-column (E0), indian-glyph (F0), tibetan-1-column (F1) and
 indian-2-column (FB), in the code-space of each, after either leading code of
 their dimension.
 
-To be connected after the integration of the other families (their codes are
-valid characters without a mapping, Cn, until then):
+Not connected yet (their codes are valid characters without a mapping, Cn,
+until their charset components are connected):
 
 | Slot | Emacs's charset (id) | Charset component (family) |
 |---|---|---|
@@ -324,11 +326,10 @@ The ids without a character set (8B, A6, A8..DF, E2..EF, FD) are unassigned (Cn)
 KDDI's "EZweb絵文字一覧【タイプD】" gives, for each emoji, its Shift_JIS code and
 its JIS code for e-mail ("Eメール送出用JISコード"): the Shift_JIS rows 107..110
 are the JIS rows 85..88, and 101..103 are 89..91, at the same cell
-(stateless-iso-2022-jp-kddi-emoji-rows; checked on all of its 641 emoji). The document is not copied
+(checked on all of its 641 emoji). The document is not copied
 here: https://web.archive.org/web/20161018040038id_/http://www.au.kddi.com/ezfactory/tec/spec/pdf/typeD.pdf
 (created 2004-06-02), retrieved 2026-11-26T06:12Z, SHA-256
-`6d29d0108f4631a9a5f6765c3f8b6a4f9005b48491c58f748f9df508f6bc3753`; its copy is in
-the workspace (`encoding-design-notes/special/kddi/`). Ruby's converter to
+`6d29d0108f4631a9a5f6765c3f8b6a4f9005b48491c58f748f9df508f6bc3753`. Ruby's converter to
 UTF8-KDDI puts the NEC-selected IBM extensions into the cells of row 91
 without an emoji (0x7B74..0x7B7E); Naraku keeps the row for the emoji (Co),
 and check_mappings lists them as to be fixed on Ruby's side.
@@ -338,7 +339,7 @@ and check_mappings lists them as to be fixed on Ruby's side.
 <!-- Special -->
 
 The case mapping maps to a code in the slot of the original code, or else to
-the code that encoding chooses (consistent-charset-case-fold): the slots are in the order of
+the code that encoding chooses: the slots are in the order of
 Ruby's converter from UTF-8. `tools/list_duplicate_codes.rb` lists the
 characters of several codes of each charset.
 

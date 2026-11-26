@@ -55,7 +55,7 @@ class SpecialTest < Minitest::Test
 
   # The codes mapped to a sequence have the properties of the base character
   # (the first one that is not Apple's transcoding hint), and the case of the
-  # sequence (unmappable-codes-by-reason).
+  # sequence.
   def test_mac_japanese_sequences
     # 0x85AB "XIII" (U+F862 X I I I) and 0x85BF "xiii".
     assert MAC_JAPANESE.has?(0x85AB, 'Lu', mode: :consistent)
@@ -159,10 +159,10 @@ class SpecialTest < Minitest::Test
   end
 
   # The character sets with a public source besides Emacs, and the ones that
-  # only Emacs defines (Co), after either leading code of their dimension
-  # (emacs-mule-private-leading-codes).
+  # only Emacs defines (Co), after either leading code of their dimension (as
+  # Emacs reads them).
   def test_emacs_mule_other_character_sets
-    # 0x90: JIS C 6226-1978 (jis-c-6226-1978-by-differences): the box drawing of row 8 and row 84
+    # 0x90: JIS C 6226-1978 (made from its differences from JIS X 0208): the box drawing of row 8 and row 84
     # are not in it (the exchanged pairs: tools/compat/special.rb).
     assert EMACS_MULE.has?(0x90B0A1, 'Han', mode: :consistent) # 亜
     assert EMACS_MULE.has?(0x90A8A1, 'Cn', mode: :consistent) # 8-1
@@ -184,8 +184,8 @@ class SpecialTest < Minitest::Test
     assert EMACS_MULE.has?(0x9DF2A1A1, 'So', mode: :consistent) # mule-unicode-2500-33ff after 9D
   end
 
-  # Codes of one cased character in several slots are one class
-  # (consistent-charset-case-fold): é of ISO-8859-1 and of JIS X 0212.
+  # Codes of one cased character in several slots are one class: é of
+  # ISO-8859-1 and of JIS X 0212.
   def test_emacs_mule_duplicates
     assert_equal [0x81E9], EMACS_MULE.fold(0x94ABB1, mode: :consistent)
     # Uncased duplicates stay apart: 亜 of JIS X 0208 and of JIS X 0213.
@@ -211,11 +211,11 @@ class SpecialTest < Minitest::Test
     # (stateless-iso-2022-jp-jisx0208-1978-as-jisx0208).
     assert STATELESS_ISO_2022_JP.has?(0x92A4A2, 'Hiragana', mode: :consistent)
     assert STATELESS_ISO_2022_JP.has?(0x90B0A1, 'Han', mode: :consistent)
-    # Ａ and ａ of both are one class (consistent-charset-case-fold).
+    # Ａ and ａ of both are one class (the codes of a cased character fold together).
     fullwidth_a = STATELESS_ISO_2022_JP.fold(0x92A3E1, mode: :consistent)
     [0x90A3C1, 0x90A3E1, 0x92A3C1].each { assert_equal fullwidth_a, STATELESS_ISO_2022_JP.fold(it, mode: :consistent) }
-    # The case mapping maps to the code in the slot of the original one
-    # (consistent-charset-case-fold): ａ after 0x92 to Ａ after 0x92, and after 0x90 to after 0x90.
+    # The case mapping maps to the code in the slot of the original one: ａ
+    # after 0x92 to Ａ after 0x92, and after 0x90 to after 0x90.
     assert_equal "\x92\xA3\xC1".b, consistent(STATELESS_ISO_2022_JP, :upcase, "\x92\xA3\xE1")
     assert_equal "\x90\xA3\xC1".b, consistent(STATELESS_ISO_2022_JP, :upcase, "\x90\xA3\xE1")
     assert_equal [0x92A3E1], STATELESS_ISO_2022_JP.case_map_code(:downcase, 0x92A3C1, mode: :consistent)
@@ -224,8 +224,8 @@ class SpecialTest < Minitest::Test
     assert STATELESS_ISO_2022_JP.has?(0x94B0A1, 'Cn', mode: :consistent)
   end
 
-  # consistent-charset-case-fold: the case mapping maps to the code in the slot of the original
-  # code, or else to the code that encoding chooses. The slots of Windows-31J
+  # The case mapping maps to the code in the slot of the original code, or
+  # else to the code that encoding chooses. The slots of Windows-31J
   # are the areas of CP932.
   WINDOWS_31J = Naraku::Encoding::WINDOWS_31J
 
@@ -251,7 +251,7 @@ class SpecialTest < Minitest::Test
     # The NEC special characters (row 13) and the NEC-selected IBM extensions of row 92.
     assert STATELESS_ISO_2022_JP_KDDI.has?(0x92ADB5, 'Nl', mode: :consistent) # Ⅰ
     assert STATELESS_ISO_2022_JP_KDDI.has?(0x92FCA1, 'Han', mode: :consistent) # row 92
-    # stateless-iso-2022-jp-kddi-emoji-rows: KDDI's emoji at the JIS rows 85..91 (KDDI's list
+    # KDDI's emoji at the JIS rows 85..91 (KDDI's list
     # typeD: the emoji of Shift_JIS F659 is JIS 753A).
     assert STATELESS_ISO_2022_JP_KDDI.has?(0x92F5BA, 'So', mode: :consistent)
     assert STATELESS_ISO_2022_JP_KDDI.has?(0x92FBF4, 'Co', mode: :consistent) # no emoji: KDDI's own

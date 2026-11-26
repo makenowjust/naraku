@@ -29,7 +29,7 @@ class SingleByteTest < Minitest::Test
     'macUkraine' => E::MAC_UKRAINE
   }.freeze
 
-  # The replicas of ASCII-8BIT in Ruby (ascii-8bit-replicas).
+  # The replicas of ASCII-8BIT in Ruby (no property above 0x7F in the compat charset).
   ASCII_8BIT_REPLICAS = %w[
     IBM437 IBM720 IBM737 IBM775 CP850 IBM852 CP852 IBM855 CP855 IBM857 IBM860 IBM861 IBM862 IBM863 IBM864 IBM865
     IBM866 IBM869 Windows-1258 GB1988 macCentEuro macCroatian macCyrillic macGreek macIceland macRoman macRomania
@@ -59,8 +59,8 @@ class SingleByteTest < Minitest::Test
     end
   end
 
-  # sources-for-encodings-without-converters: 0x00..0x7F are ASCII in every
-  # charset (CP864.TXT maps 0x25 to ARABIC PERCENT SIGN, IBM's table of IBM720
+  # 0x00..0x7F are ASCII in every charset, as Ruby's encodings are
+  # ASCII-compatible (CP864.TXT maps 0x25 to ARABIC PERCENT SIGN, IBM's table of IBM720
   # exchanges 0x1A, 0x1C and 0x7F).
   def test_ascii_range_is_ascii
     ENCODINGS.each do |name, enc|
@@ -76,7 +76,7 @@ class SingleByteTest < Minitest::Test
   end
 
   # ==========================================================================
-  # The replicas of ASCII-8BIT (ascii-8bit-replicas)
+  # The replicas of ASCII-8BIT
   # ==========================================================================
 
   def test_ascii_8bit_replicas
@@ -103,7 +103,7 @@ class SingleByteTest < Minitest::Test
     assert E::MAC_CENT_EURO.has?(0x80, 'Lu', mode: :consistent) # Ä (macCentEuro: no converter in Ruby)
   end
 
-  # GB1988 is ASCII only (sources-for-encodings-without-converters).
+  # GB1988 is ASCII only (GB 1988 defines 7 bits, and its ¥ and ‾ are ASCII in Ruby).
   def test_gb1988
     assert E::GB1988.has?(0x24, 'Sc', mode: :consistent) # $ (not ¥)
     assert E::GB1988.has?(0x7E, 'Sm', mode: :consistent) # ~ (not ‾)
@@ -118,15 +118,16 @@ class SingleByteTest < Minitest::Test
     assert E::MAC_THAI.has?(0xA1, 'Lo', mode: :consistent) # ก
   end
 
-  # Apple's corporate use characters, which Ruby's converters do not have
-  # (unmappable-codes-by-reason: missing-in-ruby-converter).
+  # Apple's corporate use characters, which Ruby's converters do not have:
+  # private use characters (Co).
   def test_apple_corporate_use
     assert E::MAC_ROMAN.has?(0xF0, 'Co', mode: :consistent) # the Apple logo (U+F8FF)
     assert E::MAC_CROATIAN.has?(0xD8, 'Co', mode: :consistent)
     assert E::MAC_TURKISH.has?(0xF5, 'Co', mode: :consistent) # U+F8A0
   end
 
-  # The alignments to Ruby's converters (match-ruby-converters-by-explicit-diffs).
+  # The alignments to Ruby's converters (where the original table and Ruby's
+  # converter disagree, Naraku follows the converter).
   def test_alignments
     assert E::WINDOWS_1255.has?(0xCA, 'Mn', mode: :consistent) # HEBREW POINT HOLAM HASER FOR VAV
     assert E::IBM864.has?(0xA7, 'Sc', mode: :consistent) # €
@@ -134,7 +135,7 @@ class SingleByteTest < Minitest::Test
   end
 
   # The mac encodings follow Apple's current tables (Ruby's converters follow
-  # earlier versions: mac-encodings-to-current-apple-tables).
+  # earlier versions, to be fixed on Ruby's side).
   def test_mac_current_apple_tables
     assert E::MAC_ROMAN.has?(0xDB, 'Sc', mode: :consistent) # € (Mac OS 8.5)
     assert E::MAC_ROMAN.has?(0xBD, 'Lu', mode: :consistent) # Ω (GREEK CAPITAL LETTER OMEGA)
@@ -148,29 +149,29 @@ class SingleByteTest < Minitest::Test
   end
 
   # ==========================================================================
-  # Fixes of behavior-changes.md
+  # Fixes of Onigmo's single-byte tables
   # ==========================================================================
 
   def test_case_fold_fixes
-    # windows-1252-1250-times-divide-fold
+    # × and ÷ are not a case pair (Onigmo's fold table of Windows-1252, also in Windows-1250).
     refute ci?(E::WINDOWS_1252, 0xD7, 0xF7)
     refute ci?(E::WINDOWS_1250, 0xD7, 0xF7)
-    # windows-1252-macron-inverted-question-fold
+    # ¯ and ¿ are not a case pair.
     refute ci?(E::WINDOWS_1252, 0xAF, 0xBF)
-    # iso-8859-16-euro-quote-fold
+    # € and „ are not a case pair.
     refute ci?(E::ISO_8859_16, 0xA4, 0xA5)
-    # windows-1253-pilcrow-alpha-tonos-fold
+    # ¶ is not in the class of Ά and ά (Onigmo took the place of Ά in ISO-8859-7).
     refute ci?(E::WINDOWS_1253, 0xB6, 0xA2)
     refute ci?(E::WINDOWS_1253, 0xB6, 0xDC)
     assert ci?(E::WINDOWS_1253, 0xA2, 0xDC) # Ά and ά
-    # greek-final-sigma-fold
+    # The final ς folds as σ and Σ (Onigmo's tables lack the pair).
     [E::ISO_8859_7, E::WINDOWS_1253].each do |enc|
       assert ci?(enc, 0xF2, 0xF3), enc.name # ς and σ
       assert ci?(enc, 0xF2, 0xD3), enc.name # ς and Σ
     end
   end
 
-  # windows-125x-c1-area-printable: the printable characters of 0x80..0x9F.
+  # The printable characters of 0x80..0x9F (Onigmo marks them as the C1 controls).
   def test_c1_area_printable
     [E::WINDOWS_1250, E::WINDOWS_1252, E::WINDOWS_1253, E::WINDOWS_1254, E::WINDOWS_1257].each do |enc|
       refute enc.has?(0x82, 'Cntrl'), enc.name # ‚
@@ -186,7 +187,8 @@ class SingleByteTest < Minitest::Test
     assert E::WINDOWS_1257.has?(0x81, 'Cntrl')
   end
 
-  # windows-125x-borrowed-character-types
+  # The character types of Windows-1250, 1253 and 1257 are their own (Onigmo's
+  # tables keep the ones of Windows-1252, ISO-8859-7 and ISO-8859-13 at some bytes).
   def test_borrowed_character_types
     w1250 = E::WINDOWS_1250
     assert w1250.has?(0xA1, 'Alpha') # ˇ (MODIFIER LETTER CARON; ¡ in Windows-1252)
@@ -203,7 +205,7 @@ class SingleByteTest < Minitest::Test
     refute w1257.has?(0xFF, 'Punct') # ˙ (’ in ISO-8859-13)
   end
 
-  # windows-1251-euro-trade-mark-numero-printable
+  # € ™ № of Windows-1251 have their properties (Onigmo's table gives them none).
   def test_windows_1251_euro_trade_mark_numero_printable
     [0x88, 0x99, 0xB9].each do |byte| # € ™ №
       assert E::WINDOWS_1251.has?(byte, 'Graph'), byte.to_s(16)
@@ -211,7 +213,8 @@ class SingleByteTest < Minitest::Test
     end
   end
 
-  # windows-1256-1255-874-own-tables
+  # Windows-1256, Windows-1255 and Windows-874 have their own tables (in Ruby
+  # they borrow the ones of ISO-8859-6, ISO-8859-8 and ISO-8859-11).
   def test_own_tables
     w1256 = E::WINDOWS_1256
     assert w1256.has?(0x81, 'Alpha') # پ
@@ -298,8 +301,8 @@ class SingleByteTest < Minitest::Test
   # Case mapping
   # ==========================================================================
 
-  # case-map-falls-back-when-unmappable: the full lowercase of İ ("i̇") is not
-  # in the charset, so the simple one (i) is used.
+  # The full lowercase of İ ("i̇") is not in the charset, so the case mapping
+  # falls back to the simple one (i).
   def test_dotted_capital_i_case_map
     [[E::ISO_8859_3, 0xA9], [E::ISO_8859_9, 0xDD], [E::WINDOWS_1254, 0xDD]].each do |enc, i|
       assert_equal 'i'.b, mapped(enc, :downcase, i.chr), enc.name
@@ -311,13 +314,13 @@ class SingleByteTest < Minitest::Test
     end
   end
 
-  # windows-1251-tab-print-property: Onigmo's ctype table marks TAB as print, but `[[:print:]]`
+  # Onigmo's ctype table of Windows-1251 marks TAB as print, but `[[:print:]]`
   # does not match it (an internal contradiction). Naraku answers no to both.
   def test_windows_1251_tab_not_print
     refute E::WINDOWS_1251.has?(0x09, 'Print')
   end
 
-  # windows-1257-turkic-case-map: Windows-1257 has no İ and ı, so :turkic falls back to the ordinary mapping
+  # Windows-1257 has no İ and ı, so :turkic falls back to the ordinary mapping
   # (Onigmo's windows_1257.c uses the bytes of ISO-8859-3, 0xA9 © and 0xB9 ¹).
   def test_windows_1257_turkic_case_map
     assert_equal 'i'.b, mapped(E::WINDOWS_1257, :downcase, 'I', :turkic)

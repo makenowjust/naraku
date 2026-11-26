@@ -14,7 +14,7 @@ class TraditionalChineseTest < Minitest::Test
   EUC_TW = Naraku::Encoding::EUC_TW
 
   # ==========================================================================
-  # The schemes (big5-hkscs-uao-lead-bytes)
+  # The schemes (the first bytes of each standard)
   # ==========================================================================
 
   def test_lead_bytes
@@ -101,7 +101,7 @@ class TraditionalChineseTest < Minitest::Test
     assert_equal [0x88A3], BIG5_HKSCS.fold(0x88A3, mode: :consistent)
     # Ê (0x8866) folds to ê (0x88A7).
     assert_equal [0x88A7], BIG5_HKSCS.fold(0x8866, mode: :consistent)
-    # HKSCS-2016: 0x9D73 is U+9FD0 (Ruby's converter: U+4CA4 of HKSCS-2008, big5-hkscs-converter-to-current-hkscs).
+    # HKSCS-2016: 0x9D73 is U+9FD0 (Ruby's converter: U+4CA4 of HKSCS-2008, to be fixed on Ruby's side).
     assert BIG5_HKSCS.has?(0x9D73, 'Han', mode: :consistent)
   end
 
@@ -119,7 +119,7 @@ class TraditionalChineseTest < Minitest::Test
 
   def test_big5_uao_consistent
     assert BIG5_UAO.has?(0x8140, 'Han', mode: :consistent) # 丗 (U+4E17)
-    # Big5-UAO 2.50: U+2776 (No; Ruby's converter: U+278A of 2.41, big5-uao-converter-to-2-50).
+    # Big5-UAO 2.50: U+2776 (No; Ruby's converter: U+278A of 2.41, to be fixed on Ruby's side).
     assert BIG5_UAO.has?(0x9841, 'No', mode: :consistent)
   end
 
@@ -131,7 +131,7 @@ class TraditionalChineseTest < Minitest::Test
     # The full-width Latin letters of plane 1 (1-2421 is ０; 1-2441 is Ａ): Ａ folds to ａ.
     assert EUC_TW.has?(0xA4C1, 'Lu', mode: :consistent)
     assert_equal [0xA4DB], EUC_TW.fold(0xA4C1, mode: :consistent)
-    # The two forms of the same cased character are one class (consistent-charset-case-fold).
+    # The two forms of the same cased character are one class.
     assert_equal [0xA4DB], EUC_TW.fold(0x8EA1A4C1, mode: :consistent)
     # euc-tw-characters-not-in-unicode: the characters that the open data maps
     # to the supplementary private use area have their properties directly.

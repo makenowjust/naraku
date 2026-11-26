@@ -11,7 +11,9 @@
 # - GBK is the charset of CP936.TXT (Ruby's GBK converter is the same table),
 #   separate from GB18030.
 # - GB18030 follows GB 18030-2022 with the details of the UTC recommendation
-#   L2/23-003 (gb18030-2022): the two-byte codes from the WHATWG index, and the
+#   L2/23-003 (the current edition; Ruby's converter follows GB 18030-2000,
+#   and the differences are to be fixed on Ruby's side, RUBY_SIDE_FIXES of
+#   tools/check_mappings.rb): the two-byte codes from the WHATWG index, and the
 #   four-byte codes by the WHATWG ranges (the linear ranges of the consistent
 #   charset). The 2005 edition is kept as the charset component
 #   `gb18030_2005` (not an encoding yet).
@@ -176,17 +178,17 @@ module CompatRules
     Charset.new(name:, encoding: 'GBK', codes:, unicode:, place: {})
   end
 
-  # GB18030 (gb18030-2022), with the four-byte codes in `codes`
+  # GB18030 (GB 18030-2022), with the four-byte codes in `codes`
   # (`gb18030_charset`): the compat charset. The consistent charset is
   # `gb18030_2022`, with the same mappings.
   define_charset('gb18030') { |name| gb18030_charset(name, 2022) }
 
-  # The charset component of GB 18030-2005 (gb18030-2022: kept for an encoding
-  # such as `GB18030-2005`), in the same form as `gb18030`. Not an encoding of
+  # The charset component of GB 18030-2005 (kept for an encoding of the older
+  # edition such as `GB18030-2005`), in the same form as `gb18030`. Not an encoding of
   # Naraku yet; check_mappings compares it with Ruby's converter.
   define_charset('gb18030_2005') { |name| gb18030_charset(name, 2005) }
 
-  # The consistent charset of GB18030 (gb18030-2022): ASCII and the two-byte
+  # The consistent charset of GB18030 (GB 18030-2022): ASCII and the two-byte
   # codes in the table, and the four-byte codes by the linear ranges and their
   # exceptions (0x8135F437 = U+E7C7).
   define_charset('gb18030_2022') do |name|

@@ -46,7 +46,8 @@ module CompatRules
     [*0x81..0x9F, *0xE0..0xFC].product([*0x40..0x7E, *0x80..0xFC]).map { |l, t| (l << 8) | t }.freeze
 
   # The areas of Microsoft's code page 932 (Windows-31J), the slots of its
-  # charset (consistent-charset-case-fold): JIS X 0208 (rows 1..8 and 16..84), the NEC
+  # charset (the case mapping maps to a code in the slot of the original
+  # code): JIS X 0208 (rows 1..8 and 16..84), the NEC
   # special characters (row 13), the NEC-selected IBM extensions (rows
   # 89..92), the user-defined area (rows 95..114) and the IBM extensions (rows
   # 115..119), as Ruby's conversion tables divide CP932 (enc/trans/JIS/

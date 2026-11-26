@@ -29,7 +29,7 @@ class CjkSchemeTest < Minitest::Test
     [:euc_kr, "\xFF", [:invalid, 1, 0, 0]],
     [:big5, "\xA4\x40", [:valid, 2, 0xA440, 0]], [:big5, "\xA4\xA1", [:valid, 2, 0xA4A1, 0]],
     [:big5, "\xA4\x80", [:invalid, 1, 0, 0]], [:big5, "\x87\x40", [:invalid, 1, 0, 0]],
-    # big5-hkscs-uao-lead-bytes: first bytes from 0x87 (HKSCS) and 0x81 (UAO).
+    # First bytes from 0x87 (as HKSCS) and 0x81 (as Big5-UAO); Onigmo's are from 0xA1.
     [:big5_hkscs, "\x87\x40", [:valid, 2, 0x8740, 0]], [:big5_hkscs, "\x86\x40", [:invalid, 1, 0, 0]],
     [:big5_uao, "\x81\x40", [:valid, 2, 0x8140, 0]], [:big5_uao, "\x80\x40", [:invalid, 1, 0, 0]],
     # 0x80 is a single-byte character in GBK and CP949 (as Onigmo).
@@ -44,8 +44,8 @@ class CjkSchemeTest < Minitest::Test
     [:euc_tw, "\x8E\xB1\xA1\xA1", [:invalid, 1, 0, 0]], [:euc_tw, "\x8E\xA2", [:incomplete, 1, 0, 2]],
     [:emacs_mule, "\x81\xE9", [:valid, 2, 0x81E9, 0]], [:emacs_mule, "\x92\xA4\xA2", [:valid, 3, 0x92A4A2, 0]],
     [:emacs_mule, "\x9A\xE0\xA1", [:valid, 3, 0x9AE0A1, 0]], [:emacs_mule, "\x9A\xA0\xA1", [:valid, 3, 0x9AA0A1, 0]],
-    # emacs-mule-private-leading-codes: the private character sets of one dimension (A0..EF) after 9A or 9B, and of
-    # two dimensions (F0..FE) after 9C or 9D, as Emacs reads them.
+    # The private character sets of one dimension (A0..EF) after 9A or 9B, and of two dimensions (F0..FE) after 9C
+    # or 9D, as Emacs reads them (emacs_mule_char in Emacs's src/coding.c).
     [:emacs_mule, "\x9B\xA0\xA1", [:valid, 3, 0x9BA0A1, 0]], [:emacs_mule, "\x9A\xF0\xA1", [:invalid, 1, 0, 0]],
     [:emacs_mule, "\x9A\x9F\xA1", [:invalid, 1, 0, 0]], [:emacs_mule, "\x9D\xF0\xA1\xA1", [:valid, 4, 0x9DF0A1A1, 0]],
     [:emacs_mule, "\x9C\xEF\xA1\xA1", [:invalid, 1, 0, 0]], [:emacs_mule, "\x9D\xFF\xA1\xA1", [:invalid, 1, 0, 0]],

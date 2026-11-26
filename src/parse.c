@@ -6,7 +6,8 @@
 #include <stdint.h>  // for SIZE_MAX
 
 // Sets the tailoring of the case folding (one of `NK_FOLD_TAILORINGS`): it is
-// one value, so it replaces the other one (fold-tailoring-is-one-value).
+// one value, so it replaces the other one (as Ruby's character types `d`, `a`
+// and `u`).
 static nk_fold_flag_t with_fold_tailoring(nk_fold_flag_t flags, nk_fold_flag_t tailoring) {
   return (nk_fold_flag_t)((flags & ~(uint32_t)NK_FOLD_TAILORINGS) | tailoring);
 }
@@ -1233,7 +1234,8 @@ static inline bool lex_escaped_char_type(uint32_t code, token_t* out_token) {
  * Resolves the name of a character property escape (`\p{...}`).
  *
  * Whether the property may be named depends on the charset selected by the
- * `v` flag at this position (v-flag-charset-switching).
+ * `v` flag at this position (e.g. `\p{Lu}` is an error in Shift_JIS, and
+ * `(?v)\p{Lu}` is valid).
  */
 static nk_error_t resolve_char_prop(nk_parser_t* parser, const nk_pbuf_t* name_buf, nk_cprop_t* out_cprop) {
   uint8_t ascii_bytes[256];
@@ -2046,7 +2048,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                     case 'T':
                     case 'L':
                       // The tailoring of the case folding is one value, as the
-                      // character types `d`, `a` and `u` (fold-tailoring-is-one-value):
+                      // character types `d`, `a` and `u`:
                       // the last one wins, an inner group replaces the outer one,
                       // and it cannot be negated.
                       if (!is_positive) {

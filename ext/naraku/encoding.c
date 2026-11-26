@@ -438,7 +438,7 @@ static void define_scheme_only_encodings(void) {
   rb_define_const(naraku_cEncoding, "SCHEME_ONLY", rb_ary_freeze(ary));
 }
 
-// A mapped charset with linear ranges (gb18030-2022), for the tests of the
+// A mapped charset with linear ranges (as the four-byte codes of GB18030), for the tests of the
 // format: ASCII by rows, one double-byte code, and the first ranges of
 // index-gb18030-ranges.txt of the WHATWG Encoding Standard and its range of
 // the supplementary planes (`Naraku::Encoding::TEST_LINEAR`), and an

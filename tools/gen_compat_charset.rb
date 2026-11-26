@@ -90,7 +90,7 @@ puts '};'
 puts
 
 # For the charsets of single-byte codes: the case mapping and the ctypes of
-# each byte, looked up directly (performance-at-least-onigmo).
+# each byte, looked up directly (as fast as Onigmo's tables of bytes).
 CTYPE_CONSTANTS = %w[NEWLINE ALPHA BLANK CNTRL DIGIT GRAPH LOWER PRINT XPOSIXPUNCT SPACE UPPER XDIGIT WORD ALNUM
                      ASCII PUNCT].freeze
 single_byte = table.props.all? { |prop| prop.ranges.all? { |_, b| b < 0x100 } } && case_maps.all? { it.code < 0x100 }

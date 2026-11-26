@@ -61,7 +61,7 @@ class JisX0213Test < Minitest::Test
   def test_eucjp_ms
     assert_equal [0xA3E1], EUCJP_MS.fold(0xA3C1) # Ａ (the compat charset of EUC-JP)
     # The NEC special characters (row 13) and the IBM extensions (plane 2,
-    # rows 83..84): the Roman numerals are one class (consistent-charset-case-fold).
+    # rows 83..84): the Roman numerals are one class (the codes of a cased character fold together).
     assert_equal [0x8FF3F3], EUCJP_MS.fold(0xADB5, mode: :consistent) # Ⅰ → ⅰ (IBM)
     assert_equal [0x8FF3F3], EUCJP_MS.fold(0x8FF3FD, mode: :consistent) # Ⅰ (IBM) → ⅰ
     # The user-defined areas map to the private use area.

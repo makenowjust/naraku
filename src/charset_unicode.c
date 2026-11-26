@@ -668,7 +668,7 @@ size_t nk_charset_unicode_case_map(
   out_codes[0] = code;
 
   // The mappings of SpecialCasing.txt with a condition or a language (the
-  // Unicode Standard, 3.13), first: case-map-follows-unicode.
+  // Unicode Standard, 3.13), first.
   if (nk_charset_unicode_case_conditions(op, tailoring, code) != 0) {
     int len = conditional_case_map(op, tailoring, code, satisfied, out_codes);
     if (len >= 0) {

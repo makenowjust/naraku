@@ -2,11 +2,13 @@
 //
 // - The encodings with Onigmo's own tables (ISO-8859-*, Windows-125*, KOI8-*)
 //   have their compat charsets (tools/compat/single_byte.rb). Windows-1255,
-//   Windows-1256 and Windows-874 have their own ones too
-//   (windows-1256-1255-874-own-tables), and TIS-620 has the one of ISO-8859-11
+//   Windows-1256 and Windows-874 have their own ones too (in Ruby they borrow
+//   the tables of ISO-8859-8, ISO-8859-6 and ISO-8859-11, which disagree with
+//   their characters), and TIS-620 has the one of ISO-8859-11
 //   (a replica in Ruby).
 // - The replicas of ASCII-8BIT in Ruby (IBM*, CP85*, mac*, Windows-1258,
-//   GB1988) have the compat charset of ASCII-8BIT (ascii-8bit-replicas).
+//   GB1988) have the compat charset of ASCII-8BIT (no property above 0x7F, as
+//   in Ruby).
 // - Every encoding has its consistent charset from its original table.
 
 #include "naraku_charset_internal.h"

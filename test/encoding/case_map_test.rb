@@ -4,7 +4,8 @@ require_relative '../test_helper'
 require_relative '../../tools/compat_rules'
 
 # Tests of case mapping (`nk_encoding_case_map`), with expected values,
-# invariants, and the fixed tables of the compat charsets (tests-against-expected-results).
+# invariants, and the fixed tables of the compat charsets (not compared with
+# Ruby's behavior).
 class CaseMapTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
   ISO_8859_1 = Naraku::Encoding::ISO_8859_1
@@ -53,8 +54,8 @@ class CaseMapTest < Minitest::Test
     assert_equal u('SS'), mapped(UTF_8, :swapcase, u('ß'))
   end
 
-  # capitalize-follows-ruby-definition: titlecase for the first character and
-  # downcase for the rest, as Ruby.
+  # Titlecase for the first character and downcase for the rest, as Ruby's
+  # String#capitalize.
   def test_unicode_capitalize_definition
     assert_equal u('ǅemal'), mapped(UTF_8, :capitalize, u('ǄEMAL'))
     assert_equal u('ǅemal'), mapped(UTF_8, :capitalize, u('ǆEMAL'))
@@ -106,7 +107,7 @@ class CaseMapTest < Minitest::Test
 
   # ==========================================================================
   # Expected values: the conditional mappings and the tailorings of the
-  # Unicode Standard, 3.13 (SpecialCasing.txt; case-map-follows-unicode)
+  # Unicode Standard, 3.13 (SpecialCasing.txt)
   # ==========================================================================
 
   def test_final_sigma

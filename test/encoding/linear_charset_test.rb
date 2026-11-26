@@ -3,7 +3,7 @@
 require_relative '../test_helper'
 
 # Tests of the linear ranges of the mapped charsets (the four-byte codes of
-# GB18030, gb18030-2022), on a hand-written charset (`TEST_LINEAR`: ASCII,
+# GB18030), on a hand-written charset (`TEST_LINEAR`: ASCII,
 # 0x8140 = U+4E02, and the ranges of the indexes 0..35 = U+0080.., 36..37 =
 # U+00A5.., 38..44 = U+00A9.. and 189000..1237575 = U+10000..U+10FFFF, and
 # the exception 50 = U+0130 out of the ranges).

@@ -92,10 +92,10 @@ module CompatRules
     align(name, unicode, sequences)
     vendor = name == 'sjis_softbank' ? softbank_private_use(base, unicode, sequences) : []
     encoding = { 'sjis_docomo' => 'SJIS-DoCoMo', 'sjis_kddi' => 'SJIS-KDDI', 'sjis_softbank' => 'SJIS-SoftBank' }.fetch(name)
-    # Ruby's converter converts only some of the emoji (missing-in-ruby-converter),
-    # and none of the other codes of the user-defined area (user-defined-area: Co).
-    unconverted = emoji.to_h { [it, 'missing-in-ruby-converter'] }
-    (USER_DEFINED_AREA + vendor).each { unconverted[it] ||= 'user-defined-area' }
+    # Ruby's converter converts only some of the emoji, and none of the other
+    # codes of the user-defined area (Co).
+    unconverted = emoji.to_h { [it, NOT_IN_RUBY_CONVERTER] }
+    (USER_DEFINED_AREA + vendor).each { unconverted[it] ||= USER_DEFINED_CODE }
     # The slots of CP932 in the order of Ruby's converters from UTF8-DoCoMo and
     # so on (enc/trans/emoji_sjis_*.trans: the emoji, JISX0208VDC:NEC,
     # CP932VDC:NEC_IBM, CP932VDC:IBM, CP932UDA, JISX0208:MS).

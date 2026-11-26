@@ -57,7 +57,7 @@ class SimplifiedChineseTest < Minitest::Test
     assert has?(GB2312, 0xAAA1, 'Co')
     assert has?(GB2312, 0xFEFE, 'Co')
     assert has?(GB2312, 0xA2AB, 'Cn') # an empty cell of the row 2
-    assert has?(GB2312, 0xA2A1, 'Cn') # ⅰ of GBK (character-of-another-encoding)
+    assert has?(GB2312, 0xA2A1, 'Cn') # ⅰ of GBK (a character of another encoding)
   end
 
   def test_gb12345_consistent
@@ -80,7 +80,7 @@ class SimplifiedChineseTest < Minitest::Test
     assert has?(GBK, 0xA1A4, 'Po') # U+00B7
     # The user-defined areas 1, 2 and 3 are Co.
     [0xAAA1, 0xAFFE, 0xF8A1, 0xFEFE, 0xA140, 0xA7A0].each { assert has?(GBK, it, 'Co'), format('%X', it) }
-    # Codes that only GB18030 maps (character-of-another-encoding) are Cn.
+    # Codes that only GB18030 maps (characters of another encoding) are Cn.
     assert has?(GBK, 0xA2E3, 'Cn') # € in GB18030
     assert has?(GBK, 0xA6D9, 'Cn') # ︐ in GB18030
     assert has?(GBK, 0xA2AB, 'Cn')
@@ -106,7 +106,7 @@ class SimplifiedChineseTest < Minitest::Test
   end
 
   # ==========================================================================
-  # GB18030 (gb18030-2022)
+  # GB18030 (GB 18030-2022)
   # ==========================================================================
 
   def test_gb18030_two_byte
@@ -168,7 +168,7 @@ class SimplifiedChineseTest < Minitest::Test
     lu.each { |r| assert has?(GB18030, r.begin, 'Lu') && has?(GB18030, r.end, 'Lu'), format('%X..%X', r.begin, r.end) }
   end
 
-  # The charset component of GB 18030-2005 (gb18030-2022): the 18 codes are in
+  # The charset component of GB 18030-2005: the 18 codes are in
   # the private use area, the rest is the same as 2022.
   def test_gb18030_2005_component
     c2005 = CompatRules.charset('gb18030_2005')

@@ -21,7 +21,7 @@ class CarrierTest < Minitest::Test
     assert DOCOMO.has?(0xF89F, 'So', mode: :consistent)
     assert KDDI.has?(0xF660, 'So', mode: :consistent)
     assert SOFTBANK.has?(0xF98B, 'So', mode: :consistent)
-    # An emoji Ruby's converter does not convert (missing-in-ruby-converter): 🌀.
+    # An emoji that Ruby's converter does not convert: 🌀.
     assert DOCOMO.has?(0xF8A4, 'So', mode: :consistent)
     # A code of the user-defined area that is no emoji of EmojiSources.txt: Co.
     assert DOCOMO.has?(0xF94A, 'Co', mode: :consistent)
@@ -31,7 +31,7 @@ class CarrierTest < Minitest::Test
   def test_sequences
     # A keycap (# U+20E3) has the properties of its base character.
     assert DOCOMO.has?(0xF985, 'Po', mode: :consistent)
-    # A flag (KDDI 0xF3D1, UK in Ruby: carrier-emoji-flag-gb-as-uk): the regional indicator.
+    # A flag (KDDI 0xF3D1, the flag of GB; UK in Ruby's older table): the regional indicator.
     assert KDDI.has?(0xF3D1, 'So', mode: :consistent)
   end
 

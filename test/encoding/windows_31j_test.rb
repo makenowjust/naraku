@@ -17,7 +17,7 @@ class Windows31jTest < Minitest::Test
   end
 
   def test_consistent_case_fold
-    # consistent-charset-case-fold: the codes of a cased character are one
+    # The codes of a cased character are one
     # class (Ⅰ of NEC and IBM, ⅰ of NEC-selected and IBM); the codes of an
     # uncased one are not (纊).
     [0x8754, 0xFA4A, 0xFA40, 0xEEEF].each do |code|

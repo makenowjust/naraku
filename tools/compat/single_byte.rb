@@ -7,7 +7,7 @@
 # - Each charset comes from its original table in
 #   `tools/compat/mappings/single_byte/` (unicode.org, and ICU's IBM table for
 #   IBM720; the README there has the sources). The codes 0x00..0x7F are ASCII
-#   in every charset (sources-for-encodings-without-converters); a table that
+#   in every charset (Ruby's encodings are ASCII-compatible); a table that
 #   says otherwise lists the codes in `ascii_overrides`.
 # - Every byte is a valid code of the single-byte scheme, so `codes` are the
 #   256 bytes, and a byte without a mapping has no property (Cn in the
@@ -46,13 +46,13 @@ module CompatRules
   end
 
   # Defines the charset `name` of `encoding` from `file` (a unicode.org table,
-  # or an ICU one for `.ucm`). The codes 0x00..0x7F are ASCII
-  # (sources-for-encodings-without-converters); the table must agree, except
+  # or an ICU one for `.ucm`). The codes 0x00..0x7F are ASCII (as Ruby's
+  # encodings are ASCII-compatible); the table must agree, except
   # for `ascii_overrides` (code => the table's code point), which are
   # replaced by ASCII. `unassigned` are codes the table maps but the encoding
   # does not have (e.g. 0xA0 of TIS-620). `unconverted` are the codes that
-  # Ruby's converter does not convert (code => reason of
-  # unmappable-codes-by-reason). An alignment to nil makes a code unassigned.
+  # Ruby's converter does not convert (code => `NOT_IN_RUBY_CONVERTER` or
+  # `USER_DEFINED_CODE`). An alignment to nil makes a code unassigned.
   def define_single_byte_charset(name, encoding, file, ascii_overrides: {}, unassigned: [], unconverted: {})
     define_charset(name) do |charset_name|
       unicode, sequences = file.end_with?('.ucm') ? [read_single_byte_ucm(file), {}] : read_single_byte_table(file)
@@ -130,21 +130,22 @@ module CompatRules
     'mac_cent_euro' => ['macCentEuro', 'APPLE-CENTEURO.TXT'],
     # Ruby's converters of the mac encodings do not have the Apple logo (U+F8FF
     # of the corporate use area) and the other characters of Apple's area.
-    'mac_croatian' => ['macCroatian', 'APPLE-CROATIAN.TXT', { unconverted: { 0xD8 => 'missing-in-ruby-converter' } }],
+    'mac_croatian' => ['macCroatian', 'APPLE-CROATIAN.TXT', { unconverted: { 0xD8 => NOT_IN_RUBY_CONVERTER } }],
     'mac_cyrillic' => ['macCyrillic', 'APPLE-CYRILLIC.TXT'],
     'mac_greek' => ['macGreek', 'APPLE-GREEK.TXT'],
-    'mac_iceland' => ['macIceland', 'APPLE-ICELAND.TXT', { unconverted: { 0xF0 => 'missing-in-ruby-converter' } }],
-    'mac_roman' => ['macRoman', 'APPLE-ROMAN.TXT', { unconverted: { 0xF0 => 'missing-in-ruby-converter' } }],
-    'mac_romania' => ['macRomania', 'APPLE-ROMANIAN.TXT', { unconverted: { 0xF0 => 'missing-in-ruby-converter' } }],
+    'mac_iceland' => ['macIceland', 'APPLE-ICELAND.TXT', { unconverted: { 0xF0 => NOT_IN_RUBY_CONVERTER } }],
+    'mac_roman' => ['macRoman', 'APPLE-ROMAN.TXT', { unconverted: { 0xF0 => NOT_IN_RUBY_CONVERTER } }],
+    'mac_romania' => ['macRomania', 'APPLE-ROMANIAN.TXT', { unconverted: { 0xF0 => NOT_IN_RUBY_CONVERTER } }],
     'mac_thai' => ['macThai', 'APPLE-THAI.TXT'],
     'mac_turkish' => ['macTurkish', 'APPLE-TURKISH.TXT',
-                      { unconverted: { 0xF0 => 'missing-in-ruby-converter', 0xF5 => 'missing-in-ruby-converter' } }],
+                      { unconverted: { 0xF0 => NOT_IN_RUBY_CONVERTER, 0xF5 => NOT_IN_RUBY_CONVERTER } }],
     # Apple merged Mac OS Ukrainian into Mac OS Cyrillic in Mac OS 9.0
     # (UKRAINE.TXT has no mappings and points to CYRILLIC.TXT).
     'mac_ukraine' => ['macUkraine', 'APPLE-CYRILLIC.TXT'],
   }.freeze
 
-  # The alignments to Ruby's converters (match-ruby-converters-by-explicit-diffs).
+  # The alignments to Ruby's converters: where the original table and Ruby's
+  # converter disagree and the converter is not wrong.
   alignment(
     id: 'windows-1255-0xca-hebrew-point-holam-haser-for-vav', charset: 'windows_1255', code: 0xCA, from: nil, to: 0x05BA,
     reason: 'CP1255.TXT of unicode.org (1998) leaves 0xCA undefined; Microsoft later assigned HEBREW POINT HOLAM HASER ' \
@@ -162,16 +163,17 @@ module CompatRules
     source: 'Ruby enc/trans/ibm864-tbl.rb: ["A7",0x20AC], # Euro sign from CCSID 864.'
   )
   # The mac encodings follow Apple's current tables. Ruby's converters follow
-  # the versions before the changes recorded in the headers of the tables;
-  # the integration fixes them (mac-encodings-to-current-apple-tables,
-  # RUBY_SIDE_FIXES of tools/check_mappings.rb).
+  # the versions before the changes recorded in the headers of the tables
+  # (e.g. the EURO SIGN at 0xDB of macRoman since Mac OS 8.5); they are to be
+  # fixed in Ruby (RUBY_SIDE_FIXES of tools/check_mappings.rb), so they are not
+  # alignments.
 
   SINGLE_BYTE_CHARSETS.each do |name, (encoding, file, options)|
     define_single_byte_charset(name, encoding, file, **(options || {}))
   end
 
   # GB1988 (the Chinese ISO 646) defines only 7 bits, and its 0x24 (¥) and
-  # 0x7E (‾) are ASCII in Ruby (sources-for-encodings-without-converters): the
+  # 0x7E (‾) are ASCII in Ruby (an ASCII-compatible encoding): the
   # charset is ASCII, and the bytes 0x80..0xFF are unassigned.
   define_charset('gb1988') do |name|
     Charset.new(name:, encoding: 'GB1988', codes: (0x00..0xFF).to_a, unicode: (0x00..0x7F).to_h { [it, it] }, place: {})
@@ -179,20 +181,29 @@ module CompatRules
 
   # The quirks of the compat charsets of the single-byte encodings: Onigmo's
   # hand-written tables (enc/iso_8859_*.c, enc/windows_125*.c, enc/koi8_*.c)
-  # where they differ from the correct data and answer consistently
-  # (compat-and-consistent-charsets). The fixes of behavior-changes.md are not
-  # quirks: windows-1252-1250-times-divide-fold,
-  # windows-1252-macron-inverted-question-fold, iso-8859-16-euro-quote-fold,
-  # windows-1253-pilcrow-alpha-tonos-fold, greek-final-sigma-fold,
-  # windows-125x-c1-area-printable, windows-1256-1255-874-own-tables,
-  # windows-125x-borrowed-character-types (the bytes of Windows-1250, 1253 and
-  # 1257 with the character types of Windows-1252, ISO-8859-7 and ISO-8859-13),
-  # windows-1251-euro-trade-mark-numero-printable, windows-1251-tab-print-property
-  # and windows-1257-turkic-case-map.
+  # where they differ from the correct data and answer consistently. The
+  # errors of these tables are fixed, not kept as quirks:
+  # - the case folding pairs that do not exist: × and ÷ of Windows-1252 and
+  #   Windows-1250 (0xD7, 0xF7), ¯ and ¿ of Windows-1252 (0xAF, 0xBF), € and „
+  #   of ISO-8859-16 (0xA4, 0xA5), and ¶ with Ά and ά of Windows-1253 (0xB6,
+  #   0xA2, 0xDC; the place of Ά in ISO-8859-7);
+  # - the missing folding of the final ς to σ and Σ (0xF2, 0xF3, 0xD3) of
+  #   ISO-8859-7 and Windows-1253;
+  # - the printable characters of 0x80..0x9F (€ ‚ „ … † and so on) marked as
+  #   `[[:cntrl:]]` in Windows-1250, 1252, 1253, 1254 and 1257;
+  # - the borrowed tables of Windows-1255, Windows-1256 and Windows-874 (see
+  #   below), and the character types left from other code pages in the
+  #   bytes of Windows-1250, 1253 and 1257 (those of Windows-1252, ISO-8859-7
+  #   and ISO-8859-13);
+  # - € ™ № (0x88, 0x99, 0xB9) of Windows-1251 without a property, and TAB of
+  #   Windows-1251 in `\p{Print}` (but not in `[[:print:]]`);
+  # - the `:turkic` case mapping of Windows-1257 to the bytes of İ and ı of
+  #   ISO-8859-3 (0xA9, 0xB9; Windows-1257 has neither).
   #
   # Windows-1255, Windows-1256 and Windows-874 are replicas of ISO-8859-8,
-  # ISO-8859-6 and ISO-8859-11 in Ruby, with the tables of those
-  # (windows-1256-1255-874-own-tables). Their own compat charsets are the
+  # ISO-8859-6 and ISO-8859-11 in Ruby (`ENC_REPLICATE`), with the tables of
+  # those, which disagree with their own characters (e.g. 0x81 of
+  # Windows-1256, پ, is `[[:cntrl:]]`). Their own compat charsets are the
   # correct data with the quirks of the borrowed table that are about the same
   # characters (e.g. SOFT HYPHEN is punct in both); the characters that the
   # borrowed table does not have get their correct properties.
@@ -372,8 +383,8 @@ module CompatRules
           'Windows-1251; 0x81 0x88 0x8A 0x8C..0x90 ' \
           '0x98 0x9A 0x9C..0x9F of Windows-1253; 0x8D..0x90 0x9D 0x9E of Windows-1254; 0x81 0x83 0x88 0x8A 0x8C 0x90 ' \
           '0x98 0x9A 0x9C 0x9F of Windows-1257; all of Windows-1255 and Windows-874.',
-    meaning: 'Onigmo\'s tables mark these bytes as the C1 controls of ISO-8859. The fix windows-125x-c1-area-printable ' \
-             '(and windows-1256-1255-874-own-tables) gives the assigned characters there their properties; the ' \
+    meaning: 'Onigmo\'s tables mark these bytes as the C1 controls of ISO-8859. The assigned characters there get ' \
+             'their own properties (the printable ones were `[[:cntrl:]]` by the same mistake, and are fixed); the ' \
              'unassigned bytes stay as they are.',
     source: 'enc/windows_1250.c, windows_1251.c, windows_1253.c, windows_1254.c, windows_1257.c: the ctype tables ' \
             '(0x0008); ' \

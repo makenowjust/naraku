@@ -32,8 +32,8 @@ class EucJpTest < Minitest::Test
     # A run of trail bytes pairs from its start (or from SS3).
     s = "\x8F\xA1\xA1\xA1\xA1".b
     assert_equal([0, 0, 0, 3, 3], (0...s.bytesize).map { EUC_JP.char_head(s, it) })
-    # A broken SS3 sequence: the trail byte is covered by the 8F
-    # (euc-jp-char-head-in-broken-sequence).
+    # A broken SS3 sequence: the trail byte is covered by the 8F (as UTF-8's
+    # broken sequences; Onigmo makes the trail byte its own head).
     s = "\x8F\xA1A".b
     assert_equal([0, 0, 2], (0...s.bytesize).map { EUC_JP.char_head(s, it) })
     # A byte that cannot be a trail byte is not covered.

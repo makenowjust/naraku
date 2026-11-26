@@ -93,7 +93,10 @@ const nk_encoding_t nk_encoding_euc_jis_2004 = {
   .charset_v = &nk_charset_euc_jis_2004_consistent,
 };
 
-// Shift_JIS-2004 (unmappable-codes-by-reason) is not in Ruby: it has no
+// Shift_JIS-2004 (the Shift_JIS scheme with JIS X 0201 katakana and JIS X 0213
+// planes 1 and 2, sharing the charset components of EUC-JIS-2004, so that
+// the characters of JIS X 0213 have an encoding of the Shift_JIS form) is not
+// in Ruby: it has no
 // Onigmo behavior to keep, so its compat charset is the consistent one.
 const nk_encoding_t nk_encoding_shift_jis_2004 = {
   .scheme = NK_SCHEME_SHIFT_JIS,
@@ -230,7 +233,7 @@ nk_encoding_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_
 
 // ============================================================================
 //
-// The cache of the derived ranges (consistent-charset-runtime-form-and-cache)
+// The cache of the derived ranges
 //
 // ============================================================================
 
@@ -322,7 +325,7 @@ bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t cod
     return nk_charset_mapped_has(cs, code, cprop);
   }
   // The cprops of the POSIX bracket classes and the like have the tables of
-  // bits (performance-at-least-onigmo).
+  // bits (one lookup, as Onigmo's ctype tables).
   if (cprop < NK_CTYPE_CPROP_COUNT) {
     if (cs != NULL) {
       if (cs->kind == NK_CHARSET_KIND_UNICODE) {
@@ -490,7 +493,7 @@ static size_t case_map_code(
 
 // Maps the case of one code, where `satisfied` is the set of the conditions of
 // SpecialCasing.txt that hold at the code. `NK_CASEMAP_CAPITALIZE` is for the
-// first character of the text: its titlecase (capitalize-follows-ruby-definition;
+// first character of the text: its titlecase (as Ruby's String#capitalize;
 // the rest of the text is downcased by the caller), except for Georgian
 // Mtavruli.
 static size_t map_code(
@@ -528,7 +531,7 @@ static bool to_charset_codes(
 
 // The case mapping of the Unicode character `u` in a mapped charset, as codes
 // of the charset. When some character of a mapping is not in the charset, it
-// falls back in order (case-map-falls-back-when-unmappable): (a) the mapping
+// falls back in order: (a) the mapping
 // with the conditions and the tailoring, (b) the full mapping without them,
 // (c) the simple mapping. Returns SIZE_MAX when none of them is in the charset
 // (the character stays as it is). `original` is the code of `u`.
@@ -567,7 +570,7 @@ static size_t mapped_case_map(
   return SIZE_MAX;
 }
 
-// The tailorings (case-map-follows-unicode). Every operation accepts every
+// The tailorings (the Turkic and Lithuanian rules of SpecialCasing.txt). Every operation accepts every
 // tailoring: the case folding with the Lithuanian one is the default case
 // folding (Unicode has only the Turkic tailoring of it, CaseFolding.txt status T).
 static bool case_map_tailoring_valid(nk_casemap_op_t op, nk_casemap_tailoring_t tailoring) {
@@ -832,7 +835,7 @@ static nk_casemap_t case_map_bytes(
 }
 
 // The loop of the case mapping, specialized by `scheme` (a constant at each
-// call in nk_encoding_case_map; performance-at-least-onigmo).
+// call in nk_encoding_case_map, so that the reading of a character is inline).
 typedef struct {
   const nk_charset_t* cs;
   const nk_charset_t* mapped;
@@ -921,8 +924,8 @@ NARAKU_INLINE nk_casemap_t case_map_run(
     if (mapped != NULL) {
       code = nk_charset_mapped_case_unicode(mapped, c.code);
       if (code == NK_CHARSET_UNMAPPED) {
-        // A code mapped to a sequence maps by sequence (unmappable-codes-by-reason,
-        // the case maps of the charset); a code without a Unicode character
+        // A code mapped to a sequence maps by sequence (the case maps of the
+        // charset); a code without a Unicode character
         // (Co or Cn) has no mapping.
         uint32_t to = c.code;
         if (mapped->case_map_count > 0) {

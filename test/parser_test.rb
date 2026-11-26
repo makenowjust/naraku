@@ -1234,8 +1234,8 @@ class ParserTest < Minitest::Test
     assert_equal result_minus_iv[:child][:fold_flags], result_minus_capital_i[:child][:fold_flags]
   end
 
-  # fold-tailoring-is-one-value: the tailoring of the case folding (A, T, L)
-  # is one value, as the character types d, a and u.
+  # The tailoring of the case folding (A, T, L) is one value, as the character
+  # types d, a and u.
   def tailoring_of(node) = node[:fold_flags] & (Naraku::FOLD_ASCII_ONLY | Naraku::FOLD_TURKISH_AZERI | Naraku::FOLD_LITHUANIAN)
 
   def test_fold_tailoring_last_one_wins
@@ -1265,7 +1265,7 @@ class ParserTest < Minitest::Test
     assert_equal Naraku::Encoding::UTF_8.unfold([0x69]), Naraku::Encoding::UTF_8.unfold([0x69], :lithuanian)
   end
 
-  # v-flag-charset-switching: whether a pattern is valid depends on `v`.
+  # Whether a pattern is valid depends on `v` (the charset it selects).
   def test_v_flag_selects_the_consistent_charset
     sjis = Naraku::Encoding::SHIFT_JIS
     parse('(?v)\\p{Lu}', encoding: sjis)

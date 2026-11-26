@@ -4,7 +4,8 @@ require_relative 'unicode/cprop_catalog'
 require_relative 'unicode/trie'
 
 # The properties of the POSIX bracket classes and the like (cprop 0..15),
-# whose membership is a bit of a three-stage table (performance-at-least-onigmo).
+# whose membership is a bit of a three-stage table (one lookup per code, as
+# fast as Onigmo's ctype tables).
 CTYPE_CONSTANTS = %w[NEWLINE ALPHA BLANK CNTRL DIGIT GRAPH LOWER PRINT XPOSIXPUNCT SPACE UPPER XDIGIT WORD ALNUM
                      ASCII PUNCT].freeze
 

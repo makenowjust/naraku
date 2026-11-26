@@ -2,7 +2,7 @@
 
 module Unicode
   # A three-stage table of an integer value per code (0..0x10FFFF), for a
-  # lookup with a constant number of reads (performance-at-least-onigmo):
+  # lookup with a constant number of reads (as fast as Onigmo's tables):
   #
   #   STAGE3[STAGE2[STAGE1[code >> (b2 + b3)] + ((code >> b3) & (2^b2 - 1))] + (code & (2^b3 - 1))]
   #

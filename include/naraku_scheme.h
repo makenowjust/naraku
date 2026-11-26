@@ -1,7 +1,7 @@
 /**
  * @file naraku_scheme.h
  *
- * The scheme API: conversion between byte sequences and codes (naming-scheme-charset-encoding, scheme-builtin-enum).
+ * The scheme API: conversion between byte sequences and codes.
  *
  * A scheme decides how to read bytes: the width of a character, its validity,
  * forward and backward scanning, and encoding. It knows nothing about
@@ -32,12 +32,11 @@ extern "C" {
  * Schemes.
  *
  * The values are part of the ABI: new schemes are only appended, and the
- * existing values never change (scheme-builtin-enum).
+ * existing values never change. An encoding names its scheme by this value.
  *
- * In M1, only `NK_SCHEME_SINGLE_BYTE`, `NK_SCHEME_US_ASCII`, `NK_SCHEME_UTF_8`
- * and `NK_SCHEME_SHIFT_JIS` are implemented. `nk_scheme_info` answers for all
- * schemes, and reports the unimplemented ones with
- * `NK_SCHEME_FLAG_UNIMPLEMENTED`. The other functions accept an unimplemented
+ * `nk_scheme_info` answers for all schemes, and reports a scheme that is
+ * declared but not implemented yet with `NK_SCHEME_FLAG_UNIMPLEMENTED` (none
+ * today). The other functions accept an unimplemented
  * scheme without undefined behavior: every byte is an invalid character of
  * length 1, and encoding always fails with `NK_ENCODE_INVALID_CODE`.
  */
@@ -89,7 +88,7 @@ typedef enum {
   NK_SCHEME_FLAG_BACK_NEEDS_START = 1U << 4,
   /** Finding the head of a character may scan back to the start (e.g. Shift_JIS). */
   NK_SCHEME_FLAG_BACK_LINEAR = 1U << 5,
-  /** The scheme is declared but not implemented yet (M1). */
+  /** The scheme is declared but not implemented yet. */
   NK_SCHEME_FLAG_UNIMPLEMENTED = 1U << 15,
 } nk_scheme_flag_t;
 
@@ -197,8 +196,8 @@ NARAKU_EXPORTED_DATA const int8_t nk_scheme_utf_8_trans[][256];
 NARAKU_EXPORTED_DATA const int8_t nk_scheme_utf_8_width[256];
 
 /**
- * `nk_scheme_next` of `NK_SCHEME_UTF_8`, inline for hot loops
- * (performance-at-least-onigmo).
+ * `nk_scheme_next` of `NK_SCHEME_UTF_8`, inline for hot loops (to be as fast
+ * as Onigmo's macros).
  */
 NARAKU_INLINE nk_char_t nk_scheme_utf_8_next_inline(const uint8_t* p, size_t n) {
   uint8_t b0 = p[0];

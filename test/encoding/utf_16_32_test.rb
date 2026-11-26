@@ -49,14 +49,14 @@ class Utf1632Test < Minitest::Test
   def test_char_head
     s = "\x00A\xD8\x3D\xDE\x00\x00B".b # A, U+1F600, B
     assert_equal([0, 0, 2, 2, 2, 2, 6, 6], (0...s.bytesize).map { UTF_16BE.char_head(s, it) })
-    # A stray low surrogate is its own head (char-head-stops-at-stray-continuation).
+    # A stray low surrogate is its own head (not covered by the character before it).
     s = "\x00A\xDE\x00".b
     assert_equal([0, 0, 2, 2], (0...s.bytesize).map { UTF_16BE.char_head(s, it) })
     # A unit that is not a low surrogate is not covered by a high one before it.
     s = "\xD8\x3D\x00A".b
     assert_equal([0, 0, 2, 2], (0...s.bytesize).map { UTF_16BE.char_head(s, it) })
-    # The end of the string is always a head (utf-16-32-end-is-boundary), also
-    # when the length is not a multiple of the code unit.
+    # The end of the string is always a head, also when the length is not a
+    # multiple of the code unit (Onigmo moves it back to the start of the unit).
     assert_equal 3, UTF_16LE.char_head("a\x00b".b, 3)
     assert_equal 5, UTF_32BE.char_head("\x00\x00\x00Ab".b, 5)
     s = "\x00\x00\x00A\x00\x00\x00B".b

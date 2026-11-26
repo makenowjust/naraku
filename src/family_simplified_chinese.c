@@ -37,7 +37,7 @@ const nk_encoding_t nk_encoding_gbk = {
   .charset_v = &nk_charset_gbk_consistent,
 };
 
-// GB18030: GB 18030-2022 with L2/23-003 (gb18030-2022); the four-byte codes
+// GB18030: GB 18030-2022 with the UTC recommendation L2/23-003; the four-byte codes
 // by the linear ranges.
 const nk_encoding_t nk_encoding_gb18030 = {
   .scheme = NK_SCHEME_GB18030,

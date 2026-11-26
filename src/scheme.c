@@ -264,8 +264,8 @@ static inline bool is_euc_trail(uint8_t b) {
 // |---|---|---|
 // | EUC-KR (also GB2312 and so on) | A1..FE | A1..FE |
 // | Big5 | A1..FE | 40..7E, A1..FE |
-// | Big5-HKSCS | 87..FE | 40..7E, A1..FE (big5-hkscs-uao-lead-bytes) |
-// | Big5-UAO | 81..FE | 40..7E, A1..FE (big5-hkscs-uao-lead-bytes) |
+// | Big5-HKSCS | 87..FE (as HKSCS; Onigmo: A1..FE) | 40..7E, A1..FE |
+// | Big5-UAO | 81..FE (as Big5-UAO; Onigmo: A1..FE) | 40..7E, A1..FE |
 // | GBK | 81..FE | 40..7E, 80..FE |
 // | CP949 | 81..FE | 41..5A, 61..7A, 81..FE |
 // | GB18030 | 81..FE | 40..7E, 80..FE (and the four-byte characters) |
@@ -315,8 +315,8 @@ static inline bool dbcs_second(nk_scheme_t s, uint8_t b) {
 // (two dimensions): Emacs writes them after 9A (A0..DF), 9B (E0..EF), 9C
 // (F0..F4) and 9D (F5..FE) (EMACS_MULE_LEADING_CODES), and reads either
 // leading code of the dimension before any of them. Onigmo took only E0..EF
-// after 9A and 9B, and only F0..F4 after 9C and F5..FE after 9D
-// (emacs-mule-private-leading-codes).
+// after 9A and 9B, and only F0..F4 after 9C and F5..FE after 9D; Naraku reads
+// them as Emacs's decoder does (emacs_mule_char in src/coding.c of Emacs).
 static inline bool is_emacs_mule_trail(uint8_t b) {
   return b >= 0xA0;
 }
@@ -919,7 +919,7 @@ size_t nk_scheme_invalid_span(nk_scheme_t s, const uint8_t* p, size_t n) {
   if (s != NK_SCHEME_UTF_8) {
     // An incomplete character at the end is one maximal invalid part. For an
     // invalid one, the longest prefix that is still a valid prefix of a
-    // character (the one-rule-for-broken-input), at least the minimal unit.
+    // character, at least the minimal unit.
     if (c.status == NK_CHAR_INCOMPLETE) {
       return n;
     }

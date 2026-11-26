@@ -3,7 +3,7 @@
 # Lists the Unicode characters that have several codes in a consistent charset
 # (the duplicates), with the slot of each code (`Charset#slots`), so that the
 # areas of a charset can be checked: the case mapping maps to a code in the
-# slot of the original code (consistent-charset-case-fold), and a cased
+# slot of the original code, and a cased
 # character of several codes in one slot (or out of every slot) is listed as
 # such.
 #

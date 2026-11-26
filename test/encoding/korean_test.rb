@@ -18,7 +18,7 @@ class KoreanTest < Minitest::Test
     # euc-kr-0xa2e6-euro-sign and euc-kr-0xa2e7-registered-sign (KS X 1001:1998).
     assert_equal 0x20AC, euc_kr.unicode[0xA2E6]
     assert_equal 0x00AE, euc_kr.unicode[0xA2E7]
-    # euc-kr-0xa2e8-postal-code-mark: the postal code mark of KS X 1001:2002 (missing-in-ruby-converter).
+    # euc-kr-0xa2e8-postal-code-mark: the postal code mark of KS X 1001:2002 (Ruby's converter lacks it).
     assert_equal 0x327E, euc_kr.unicode[0xA2E8]
     # Every double-byte code of the structure is valid, mapped or not.
     assert_equal 128 + (94 * 94), euc_kr.codes.size
@@ -98,7 +98,7 @@ class KoreanTest < Minitest::Test
       assert_equal [[1, 0xA3C1]], enc.unfold([0xA3E1], mode: :consistent)
       assert_equal "\xA3\xC1\xA5\xC1\xB0\xA1".b, enc.case_map(:upcase, "\xA3\xE1\xA5\xE1\xB0\xA1".b, mode: :consistent)[1]
       # KS X 1001 has the dotless ı (0xA9A5) but not İ: the Turkic upcase of i falls back to I
-      # (case-map-falls-back-when-unmappable).
+      # (the mapping without the tailoring).
       assert_equal "\xA9\xA5".b, enc.case_map(:downcase, 'I'.b, :turkic, mode: :consistent)[1]
       assert_equal 'I'.b, enc.case_map(:upcase, 'i'.b, :turkic, mode: :consistent)[1]
     end

@@ -227,7 +227,7 @@ module Unicode
 
     # The simple case mapping (of UnicodeData.txt, without the full mappings of
     # SpecialCasing.txt and without contexts), to fall back to when the full one
-    # is out of a charset (case-map-falls-back-when-unmappable).
+    # is out of a charset.
     def simple_case_map(map_type, codes)
       raise ArgumentError, "Invalid map_type: #{map_type}" unless %i[lower upper title swap].include?(map_type)
 

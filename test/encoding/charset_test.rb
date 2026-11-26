@@ -180,7 +180,7 @@ class CharsetTest < Minitest::Test
     assert_equal 0xFF3C, sjis.unicode[0x815F]
     assert_equal 0x301C, sjis.unicode[0x8160] # the JIS flavor
     assert_equal 0xFF61, sjis.unicode[0xA1]
-    assert_equal 0x5C, sjis.unicode[0x5C] # ASCII (sources-for-encodings-without-converters), not YEN SIGN
+    assert_equal 0x5C, sjis.unicode[0x5C] # ASCII (as Ruby's encodings), not YEN SIGN
     assert_nil sjis.unicode[0xF040] # a user-defined code: valid, without a mapping
     assert_includes sjis.codes, 0xF040
   end
@@ -195,7 +195,7 @@ class CharsetTest < Minitest::Test
     [ASCII_8BIT, 0x41, 'Alpha', true], [ASCII_8BIT, 0x80, 'Print', false], [ASCII_8BIT, 0xE9, 'Alpha', false],
     [US_ASCII, 0x24, 'Punct', true], [US_ASCII, 0x24, 'XPosixPunct', true], [US_ASCII, 0x5F, 'Word', true],
     [US_ASCII, 0x0B, 'Space', true], [US_ASCII, 0x7F, 'Cntrl', true],
-    # ISO-8859-1: Onigmo's own table, including its definitional differences from Unicode (kept, compat-and-consistent-charsets).
+    # ISO-8859-1: Onigmo's own table, including its definitional differences from Unicode (kept for compatibility).
     [ISO_8859_1, 0xE9, 'Alpha', true], [ISO_8859_1, 0xE9, 'Lower', true], [ISO_8859_1, 0xC9, 'Upper', true],
     [ISO_8859_1, 0xD7, 'Alpha', false], [ISO_8859_1, 0xDF, 'Lower', true], [ISO_8859_1, 0xA0, 'Space', true],
     [ISO_8859_1, 0x85, 'Space', false], [ISO_8859_1, 0x85, 'Cntrl', true],
@@ -208,7 +208,8 @@ class CharsetTest < Minitest::Test
     [SHIFT_JIS, 0x82A0, 'Hiragana', true], [SHIFT_JIS, 0x8340, 'Katakana', true], [SHIFT_JIS, 0x88EA, 'Han', true],
     [SHIFT_JIS, 0x8260, 'Latin', true], [SHIFT_JIS, 0x839F, 'Greek', true], [SHIFT_JIS, 0x8440, 'Cyrillic', true],
     [SHIFT_JIS, 0x8157, 'Han', true], [SHIFT_JIS, 0x82A0, 'Han', false],
-    # shift-jis-halfwidth-katakana-property: half-width katakana in `CR_Katakana` (0xA6..0xAF, 0xB1..0xDD) are Katakana.
+    # The half-width katakana in `CR_Katakana` (0xA6..0xAF, 0xB1..0xDD) are Katakana (Onigmo's table has them, but
+    # its matching of a property cannot match a single-byte character of Shift_JIS).
     [SHIFT_JIS, 0xA6, 'Katakana', true], [SHIFT_JIS, 0xB1, 'Katakana', true], [SHIFT_JIS, 0xDD, 'Katakana', true],
     [SHIFT_JIS, 0xA1, 'Katakana', false], [SHIFT_JIS, 0xB0, 'Katakana', false], [SHIFT_JIS, 0xDE, 'Katakana', false],
     [SHIFT_JIS, 0xB1, 'Word', true]
@@ -303,7 +304,7 @@ class CharsetTest < Minitest::Test
   end
 
   # A bit other than those of nk_fold_flag_t, and the two tailorings together,
-  # are invalid (typed-bit-flags, fold-tailoring-conflicts-are-errors).
+  # are invalid (the tailorings exclude each other).
   def test_invalid_fold_flags
     [1 << 5, Naraku::FOLD_ASCII_ONLY | Naraku::FOLD_TURKISH_AZERI, Naraku::FOLD_ASCII_ONLY | Naraku::FOLD_LITHUANIAN,
      Naraku::FOLD_TURKISH_AZERI | Naraku::FOLD_LITHUANIAN].each do |invalid|
@@ -343,8 +344,8 @@ class CharsetTest < Minitest::Test
   end
 
   # ==========================================================================
-  # Expected values: the consistent charsets of non-Unicode encodings
-  # (consistent-charset-runtime-form-and-cache; behavior-changes.md section 2)
+  # Expected values: the consistent charsets of non-Unicode encodings (under
+  # the `v` flag; the properties are derived from the table from codes to Unicode)
   # ==========================================================================
 
   def codes_of(enc, name, mode) = enc.prop_ranges(cprop(name), mode:).flat_map(&:to_a)
@@ -372,8 +373,8 @@ class CharsetTest < Minitest::Test
     assert_equal 85, codes_of(SHIFT_JIS, 'Hiragana', :consistent).size
     # Uppercase and lowercase: Latin, Greek and Cyrillic, ASCII and full-width.
     assert_equal 110, codes_of(SHIFT_JIS, 'Lu', :consistent).size
-    # The codes without a mapping (unmappable-codes-by-reason): the user-defined
-    # area is Co, the others are Cn.
+    # The codes without a mapping: the user-defined area is Co, the others are
+    # Cn.
     assert_equal 1880, codes_of(SHIFT_JIS, 'Co', :consistent).size
     assert SHIFT_JIS.has?(0xF040, 'Co', mode: :consistent)
     assert SHIFT_JIS.has?(0xF040, 'Assigned', mode: :consistent)
@@ -392,8 +393,8 @@ class CharsetTest < Minitest::Test
     # The superscript digits are not word (a quirk of the compat charset).
     refute ISO_8859_1.has?(0xB2, 'Word', mode: :consistent)
     assert ISO_8859_1.has?(0xB2, 'Word')
-    # The class of µ is µ alone: μ (U+03BC) is not in ISO-8859-1
-    # (consistent-charset-case-fold).
+    # The class of µ is µ alone: μ (U+03BC) is not in ISO-8859-1 (the case
+    # folding is restricted to the charset).
     assert_equal [0xB5], ISO_8859_1.fold(0xB5, mode: :consistent)
     assert_equal [], ISO_8859_1.unfold([0xB5], mode: :consistent)
     # A multi-code folding whose codes are all in the charset.

@@ -250,7 +250,7 @@ class SchemeTest < Minitest::Test
       ["\xC2\x80\x80", [0, 0, 2]], ["\xE3\x81\x81\x81", [0, 0, 0, 3]], ["\x80\x80A", [0, 1, 2]],
       ["\xC0\x80\xC2\x80", [0, 1, 2, 2]],
       # A stray continuation byte (not covered by a sequence) is its own head;
-      # Onigmo goes back to the previous character (char-head-stops-at-stray-continuation).
+      # Onigmo goes back to the previous character.
       ["a\x80", [0, 1]], ["\xE3\x81\x82\x80", [0, 0, 0, 3]], ["\xC3\xA9\x80\x80", [0, 0, 2, 3]]
     ],
     SHIFT_JIS => [

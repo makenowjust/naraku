@@ -1,7 +1,8 @@
 /**
  * @file naraku_charset_internal.h
  *
- * The private layout of charsets (charset-data-only-host-loads). Charsets are made only by Naraku's
+ * The private layout of charsets. A charset is data only, and the host loads
+ * it with its encoding. Charsets are made only by Naraku's
  * generators (`tools/gen_compat_charset.rb` and the Unicode generators), and
  * their consistency is verified at build time, not at runtime.
  */
@@ -24,8 +25,8 @@ typedef enum {
   /**
    * A mapped charset: the consistent charset of a non-Unicode encoding, with a
    * table from codes to Unicode (the properties are derived from it) and a
-   * table of case folding (`src/charset_mapped.c`;
-   * consistent-charset-runtime-form-and-cache).
+   * table of case folding (`src/charset_mapped.c`). The sets of the
+   * properties are derived at run time and cached by the host.
    */
   NK_CHARSET_KIND_MAPPED = 3,
 } nk_charset_kind_t;
@@ -174,7 +175,7 @@ struct nk_charset {
   /**
    * The case mapping of strings, separate from the case folding above. In a
    * mapped charset, the case mapping of the codes mapped to a sequence (by
-   * sequence, unmappable-codes-by-reason); the others map through Unicode.
+   * sequence); the others map through Unicode.
    */
   size_t case_map_count;
   const nk_charset_case_map_t* case_maps;
@@ -205,7 +206,7 @@ struct nk_charset {
    * the characters of the charset that a case mapping can give. A character
    * of several codes has an entry per slot (`slot_ranges`): the first one is
    * its code in encoding, and the case mapping takes the one in the slot of
-   * the original code (consistent-charset-case-fold).
+   * the original code.
    */
   size_t reverse_mapping_count;
   const nk_charset_mapping_t* reverse_mappings;
@@ -214,17 +215,17 @@ struct nk_charset {
   /**
    * The codes mapped to a sequence of characters (JIS X 0213), sorted: the
    * table above has their base character (for the properties), and they have
-   * no case (unmappable-codes-by-reason).
+   * no case of their own (the case maps above are by sequence).
    */
   size_t sequence_count;
   const uint32_t* sequence_codes;
   /**
-   * The area mapped by a formula per range (GB18030: its four-byte codes,
-   * gb18030-2022): `linear_form` tells the codes of the area and their indexes;
-   * `linear_ranges` are sorted by `first`, and by `unicode` too (the ranges
-   * increase in both). The codes of the area are not in the rows above; a
-   * code of the area out of the ranges has no mapping, unless it is one of
-   * `linear_exceptions`.
+   * The area mapped by a formula per range (GB18030: its four-byte codes, as
+   * index-gb18030-ranges.txt of the WHATWG Encoding Standard): `linear_form`
+   * tells the codes of the area and their indexes; `linear_ranges` are sorted
+   * by `first`, and by `unicode` too (the ranges increase in both). The codes
+   * of the area are not in the rows above; a code of the area out of the
+   * ranges has no mapping, unless it is one of `linear_exceptions`.
    */
   nk_charset_linear_form_t linear_form;
   size_t linear_range_count;
@@ -240,7 +241,7 @@ struct nk_charset {
   size_t valid_count;
   const uint32_t* valid;
   /**
-   * The user-defined area (unmappable-codes-by-reason: Co), as ranges. The
+   * The user-defined area (Co), as ranges. The
    * other valid codes without a mapping are unassigned (Cn).
    */
   size_t private_use_count;

@@ -9,7 +9,8 @@ require 'shellwords'
 UNICODE_VERSION = '17.0.0'
 UNICODE_RUBY_SOURCES = FileList['tools/unicode/*.rb'].to_a.freeze
 
-# Compat charsets (compat-and-consistent-charsets): name => [C symbol, scheme]. They are made from the
+# Compat charsets (the default charsets of the non-Unicode encodings,
+# compatible with Onigmo): name => [C symbol, scheme]. They are made from the
 # correct data (the UCD and `tools/compat/mappings`) and the quirks of Onigmo
 # kept for compatibility (`tools/compat_rules.rb`).
 COMPAT_CHARSETS = {
@@ -66,7 +67,7 @@ COMPAT_CHARSETS = {
   'windows_874' => %w[nk_charset_windows_874_compat NK_SCHEME_SINGLE_BYTE],
 }.freeze
 
-# Consistent charsets of non-Unicode encodings (consistent-charset-runtime-form-and-cache):
+# Consistent charsets of non-Unicode encodings (used under the `v` flag):
 # name => [C symbol, scheme]. They are the table from codes to Unicode of the
 # correct data and the case folding restricted to the charset.
 CONSISTENT_CHARSETS = {

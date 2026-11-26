@@ -12,7 +12,7 @@
 // ---- MacJapanese
 // MacJapanese (a replica of Shift_JIS in Ruby): the compat charset of
 // Shift_JIS (as Onigmo's), and its own consistent charset from Apple's
-// JAPANESE.TXT (sources-for-encodings-without-converters; tools/compat/special.rb).
+// JAPANESE.TXT (MacJapanese has no converter in Ruby; tools/compat/special.rb).
 #include ".gen/charset_mac_japanese_consistent.gen.h"
 
 const nk_encoding_t nk_encoding_mac_japanese = {
@@ -24,7 +24,8 @@ const nk_encoding_t nk_encoding_mac_japanese = {
 // ---- Emacs-Mule
 // Emacs-Mule: the compat charset (emacs-mule-multibyte-word-graph-print-only),
 // and the consistent charset of the slots of its leading codes, filled with
-// the charset components of the other encodings (sources-for-encodings-without-converters).
+// the charset components of the other encodings (Emacs-Mule has no mapping
+// table of its own: a leading code tells the character set of the bytes after it).
 #include ".gen/charset_emacs_mule_compat.gen.h"
 #include ".gen/charset_emacs_mule_consistent.gen.h"
 

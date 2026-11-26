@@ -4,11 +4,11 @@
 
 // ============================================================================
 //
-// Mapped charsets: the consistent charsets of non-Unicode encodings
-// (consistent-charset-runtime-form-and-cache). The properties of a code are
+// Mapped charsets: the consistent charsets of non-Unicode encodings, with only
+// a table from codes to Unicode and a table of case folding. The properties of a code are
 // those of its Unicode character; a code without a mapping has the properties
 // given to it directly (a character not in Unicode yet), or is Co in the
-// user-defined area, and Cn otherwise (unmappable-codes-by-reason).
+// user-defined area, and Cn otherwise.
 //
 // ============================================================================
 
@@ -31,7 +31,7 @@ static uint32_t exception_unicode(const nk_charset_t* cs, uint32_t code) {
 }
 
 // ----------------------------------------------------------------------------
-// The linear ranges (GB18030: gb18030-2022)
+// The linear ranges (the four-byte codes of GB18030)
 // ----------------------------------------------------------------------------
 
 uint32_t nk_charset_linear_index(nk_charset_linear_form_t form, uint32_t code) {

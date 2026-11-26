@@ -16,11 +16,11 @@ require 'json'
 # - Big5-HKSCS: `BIG5.TXT` (without its U+FFFD lines and its range
 #   0xC6A1..0xC8FE, which HKSCS defines itself), the characters with a Big5
 #   code of the HKSCS-2016 open data of the Hong Kong government
-#   (`hkscs/HKSCS2016.json`; the current edition, as gb18030-2022: Ruby's
-#   converter has HKSCS-2008, big5-hkscs-converter-to-current-hkscs), and the
+#   (`hkscs/HKSCS2016.json`; the current edition: Ruby's converter has
+#   HKSCS-2008, a difference to fix on Ruby's side), and the
 #   four codes of HKSCS mapped to sequences (as the WHATWG Encoding Standard).
 # - Big5-UAO: `uao250-b2u.txt` (Big5-UAO 2.50, the current edition: Ruby's
-#   converter has 2.41, big5-uao-converter-to-2-50).
+#   converter has 2.41, a difference to fix on Ruby's side).
 # - EUC-TW: the CNS 11643 full character set open data of the Taiwan
 #   government (`cns11643/`); the characters not in Unicode yet have their
 #   properties directly (euc-tw-characters-not-in-unicode).
@@ -31,7 +31,8 @@ module CompatRules
   BIG5_TRAILS = [*0x40..0x7E, *0xA1..0xFE].freeze
 
   # The double-byte codes of a Big5 structure whose lead bytes start at `first_lead`
-  # (big5-hkscs-uao-lead-bytes: 0xA1 for Big5, 0x87 for Big5-HKSCS, 0x81 for Big5-UAO).
+  # (as each standard defines them: 0xA1 for Big5, 0x87 for Big5-HKSCS, 0x81
+  # for Big5-UAO; Onigmo's enc/big5.c starts all of them at 0xA1).
   def big5_double_codes(first_lead) = [*first_lead..0xFE].product(BIG5_TRAILS).map { |l, t| (l << 8) | t }
 
   # Microsoft's mapping of the user-defined areas of CP950 to the private use
@@ -96,8 +97,8 @@ module CompatRules
     0x8862 => [0x00CA, 0x0304], 0x8864 => [0x00CA, 0x030C], 0x88A3 => [0x00EA, 0x0304], 0x88A5 => [0x00EA, 0x030C]
   }.freeze
 
-  # The codes of Big5-HKSCS that Ruby's converter does not convert
-  # (missing-in-ruby-converter). Its table (enc/trans/big5-hkscs-tbl.rb,
+  # The codes of Big5-HKSCS that Ruby's converter does not convert, although
+  # HKSCS defines their characters. Its table (enc/trans/big5-hkscs-tbl.rb,
   # "HKSCS-2008") lacks the 68 characters added in HKSCS-2008 (0x877A..0x87DF)
   # and the four sequences, and it decodes the box drawings of 0xF9E9..0xF9EB
   # and 0xF9F9..0xF9FD to nothing (it only encodes U+2550 and so on to them).
@@ -116,7 +117,7 @@ module CompatRules
     end
     unicode.merge!(hkscs_big5)
     align(name, unicode)
-    unconverted = BIG5_HKSCS_MISSING_IN_RUBY.to_h { [it, 'missing-in-ruby-converter'] }
+    unconverted = BIG5_HKSCS_MISSING_IN_RUBY.to_h { [it, NOT_IN_RUBY_CONVERTER] }
     codes = (unicode.keys + big5_double_codes(0x87)).uniq.sort
     Charset.new(name:, encoding: 'Big5-HKSCS', codes:, unicode:, place: {}, sequences: HKSCS_SEQUENCES.dup,
                 unconverted:)

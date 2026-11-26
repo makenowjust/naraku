@@ -1,8 +1,7 @@
 /**
  * @file naraku_encoding.h
  *
- * The charset and encoding API (naming-scheme-charset-encoding, charset-data-only-host-loads,
- * charset-components-compiled-per-encoding, compat-and-consistent-charsets).
+ * The charset and encoding API.
  *
  * - A charset answers the properties of codes: character properties, case
  *   folding. It is a data-only descriptor without function pointers, made by
@@ -16,8 +15,8 @@
  * used with a wrong scheme.
  *
  * Naraku has no registry and no runtime validation of charsets: charsets and
- * encodings are made only by Naraku's generator and verified at build time
- * (charset-data-only-host-loads).
+ * encodings are made only by Naraku's generator and verified at build time;
+ * the host loads them.
  */
 
 #ifndef NARAKU_ENCODING_H
@@ -276,8 +275,9 @@ nk_error_t
 nk_encoding_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_t cprop, nk_ranges_t* out_ranges);
 
 /**
- * The cache of the derived ranges of properties, owned by the host
- * (consistent-charset-runtime-form-and-cache). Naraku has no global state: the
+ * The cache of the derived ranges of properties, owned by the host (the
+ * consistent charsets have only the table from codes to Unicode, and the
+ * ranges of a property are derived from it once). Naraku has no global state: the
  * host decides its lifetime and synchronizes it between threads. A cache keeps
  * each (charset, property) once.
  */
@@ -317,7 +317,7 @@ nk_error_t nk_encoding_prop_ranges_cached(
  * Flags for case folding (a set of bits, bitwise OR).
  *
  * `NK_FOLD_ASCII_ONLY`, `NK_FOLD_TURKISH_AZERI` and `NK_FOLD_LITHUANIAN` are
- * tailorings and exclude each other (fold-tailoring-conflicts-are-errors). A
+ * tailorings and exclude each other. A
  * value with two of them, or with a bit other than these, is invalid, and every
  * function taking the flags reports it in the same way:
  *
@@ -375,8 +375,7 @@ static inline bool nk_fold_flags_valid(nk_fold_flag_t flags) {
  * case folding folds to itself), or 0 for invalid `flags`.
  *
  * The equivalence classes are limited to the codes of the charset, and a
- * multi-code folding is used only when all of its codes are in the charset
- * (consistent-charset-case-fold).
+ * multi-code folding is used only when all of its codes are in the charset.
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_fold(
@@ -418,7 +417,7 @@ size_t nk_encoding_unfold(
 /**
  * `nk_encoding_unfold` for the codes that fold to all of `codes[0..len)` (not
  * to a shorter prefix): the items with `folded_len == len`. For an engine that
- * looks up the sequences of each length separately (performance-at-least-onigmo).
+ * looks up the sequences of each length separately (as Onigmo's engine does).
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_unfold_exact(
@@ -492,7 +491,8 @@ typedef enum {
   NK_CASEMAP_UPCASE = 0,
   NK_CASEMAP_DOWNCASE = 1,
   /**
-   * Ruby's String#capitalize (capitalize-follows-ruby-definition): titlecase
+   * Ruby's String#capitalize (as onigenc_unicode_case_map of Ruby's
+   * enc/unicode.c does it): titlecase
    * for the first character and downcase for the rest, except that a first
    * character of Georgian Mtavruli (U+1C90..U+1CBF) is downcased to Mkhedruli
    * (the rule capitalize-georgian-mtavruli-to-mkhedruli).
@@ -572,7 +572,7 @@ typedef struct {
  *
  * The Unicode charset follows the default case conversion of the Unicode
  * Standard (3.13), with the conditional mappings of SpecialCasing.txt and the
- * Turkic and Lithuanian rules (case-map-follows-unicode). Their conditions look
+ * Turkic and Lithuanian rules. Their conditions look
  * at the characters before (kept in `*state`) and after (in `src`), so `src`
  * must extend to the end of the text.
  *
