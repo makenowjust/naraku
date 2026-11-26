@@ -55,6 +55,10 @@ class Utf1632Test < Minitest::Test
     # A unit that is not a low surrogate is not covered by a high one before it.
     s = "\xD8\x3D\x00A".b
     assert_equal([0, 0, 2, 2], (0...s.bytesize).map { UTF_16BE.char_head(s, it) })
+    # The end of the string is always a head (utf-16-32-end-is-boundary), also
+    # when the length is not a multiple of the code unit.
+    assert_equal 3, UTF_16LE.char_head("a\x00b".b, 3)
+    assert_equal 5, UTF_32BE.char_head("\x00\x00\x00Ab".b, 5)
     s = "\x00\x00\x00A\x00\x00\x00B".b
     assert_equal([0, 0, 0, 0, 4, 4, 4, 4], (0...s.bytesize).map { UTF_32BE.char_head(s, it) })
   end
