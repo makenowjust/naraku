@@ -343,8 +343,11 @@ NARAKU_INLINE nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, s
       return r;
     }
   } else if (s == NK_SCHEME_CP949) {
-    // Second bytes 81..FE (the others, 41..5A and 61..7A, take nk_scheme_next).
-    if (n >= 2 && p[0] >= 0x81 && p[0] <= 0xFE && p[1] >= 0x81 && p[1] <= 0xFE) {
+    // Second bytes 81..FE, and 41..5A and 61..7A (`| 0x20` folds them to 61..7A).
+    if (
+      n >= 2 && p[0] >= 0x81 && p[0] <= 0xFE &&
+      ((p[1] >= 0x81 && p[1] <= 0xFE) || (uint8_t)((p[1] | 0x20) - 0x61) <= 0x19)
+    ) {
       nk_char_t r = {((uint32_t)p[0] << 8) | p[1], 2, 0, 0};
       return r;
     }
