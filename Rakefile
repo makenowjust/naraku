@@ -18,6 +18,16 @@ COMPAT_CHARSETS = {
   'shift_jis' => %w[nk_charset_shift_jis_compat NK_SCHEME_SHIFT_JIS],
   'euc_jp' => %w[nk_charset_euc_jp_compat NK_SCHEME_EUC_JP],
   'windows_31j' => %w[nk_charset_windows_31j_compat NK_SCHEME_SHIFT_JIS],
+  # ---- Korean (EUC-KR, CP949): tools/compat/korean.rb
+
+  # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): tools/compat/simplified_chinese.rb
+
+  # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): tools/compat/traditional_chinese.rb
+
+  # ---- Special (MacJapanese, Emacs-Mule): tools/compat/special.rb
+
+  # ---- Single-byte (the remaining single-byte encodings): tools/compat/single_byte.rb
+
 }.freeze
 
 # Consistent charsets of non-Unicode encodings (consistent-charset-runtime-form-and-cache):
@@ -35,6 +45,16 @@ CONSISTENT_CHARSETS = {
   'eucjp_ms' => %w[nk_charset_eucjp_ms_consistent NK_SCHEME_EUC_JP],
   'euc_jis_2004' => %w[nk_charset_euc_jis_2004_consistent NK_SCHEME_EUC_JP],
   'shift_jis_2004' => %w[nk_charset_shift_jis_2004_consistent NK_SCHEME_SHIFT_JIS],
+  # ---- Korean (EUC-KR, CP949): tools/compat/korean.rb
+
+  # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): tools/compat/simplified_chinese.rb
+
+  # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): tools/compat/traditional_chinese.rb
+
+  # ---- Special (MacJapanese, Emacs-Mule): tools/compat/special.rb
+
+  # ---- Single-byte (the remaining single-byte encodings): tools/compat/single_byte.rb
+
 }.freeze
 
 # The version of Ruby whose converters the mappings of the compat charsets are

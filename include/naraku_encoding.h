@@ -91,7 +91,6 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_1;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_shift_jis;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_jp;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_31j;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_japanese;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_sjis_docomo;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_sjis_kddi;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_sjis_softbank;
@@ -107,6 +106,17 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cesu_8;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_8;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_16le;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_16be;
+
+// ---- Korean (EUC-KR, CP949): src/family_korean.c
+
+// ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): src/family_simplified_chinese.c
+
+// ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): src/family_traditional_chinese.c
+
+// ---- Special (MacJapanese, Emacs-Mule): src/family_special.c
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_japanese;
+
+// ---- Single-byte (the remaining single-byte encodings): src/family_single_byte.c
 
 // ============================================================================
 //

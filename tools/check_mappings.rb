@@ -19,9 +19,30 @@ require_relative 'compat_rules'
 version = ARGV[0] or abort 'usage: check_mappings.rb VERSION'
 abort "the mappings are checked against Ruby #{version} (this is #{RUBY_VERSION})" unless version == RUBY_VERSION
 
-ENCODINGS = { 'ascii' => 'US-ASCII', 'iso_8859_1' => 'ISO-8859-1', 'shift_jis' => 'Shift_JIS', 'euc_jp' => 'EUC-JP',
-              'windows_31j' => 'Windows-31J', 'cp51932' => 'CP51932', 'eucjp_ms' => 'eucJP-ms', 'euc_jis_2004' => 'EUC-JIS-2004',
-              'sjis_docomo' => 'SJIS-DoCoMo', 'sjis_kddi' => 'SJIS-KDDI', 'sjis_softbank' => 'SJIS-SoftBank' }.freeze
+ENCODINGS = {
+  'ascii' => 'US-ASCII',
+  'iso_8859_1' => 'ISO-8859-1',
+  # ---- Japanese
+  'shift_jis' => 'Shift_JIS',
+  'euc_jp' => 'EUC-JP',
+  'windows_31j' => 'Windows-31J',
+  'cp51932' => 'CP51932',
+  'eucjp_ms' => 'eucJP-ms',
+  'euc_jis_2004' => 'EUC-JIS-2004',
+  'sjis_docomo' => 'SJIS-DoCoMo',
+  'sjis_kddi' => 'SJIS-KDDI',
+  'sjis_softbank' => 'SJIS-SoftBank',
+  # ---- Korean (EUC-KR, CP949)
+
+  # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
+
+  # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
+
+  # ---- Special (MacJapanese, Emacs-Mule)
+
+  # ---- Single-byte (the remaining single-byte encodings)
+
+}.freeze
 
 def bytes_of(code)
   if code < 0x100 then [code].pack('C')
@@ -49,6 +70,16 @@ RUBY_SIDE_FIXES = {
                        0xF061 => [[0x2757], [0x2762], 'carrier-emoji-tables-to-final-mapping'],
                        0xFBB0 => [[0x1F1EC, 0x1F1E7], [0x1F1FA, 0x1F1F0], 'carrier-emoji-tables-to-final-mapping'],
                        0xF6E9 => [[0x1F1EC, 0x1F1E7], [0x1F1FA, 0x1F1F0], 'carrier-emoji-tables-to-final-mapping'] },
+  # ---- Korean (EUC-KR, CP949)
+
+  # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
+
+  # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
+
+  # ---- Special (MacJapanese, Emacs-Mule)
+
+  # ---- Single-byte (the remaining single-byte encodings)
+
 }.freeze
 
 failures = []

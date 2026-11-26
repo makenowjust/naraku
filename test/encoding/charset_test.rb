@@ -23,13 +23,24 @@ class CharsetTest < Minitest::Test
   WINDOWS_31J = Naraku::Encoding::WINDOWS_31J
   ENCODINGS = [ASCII_8BIT, US_ASCII, UTF_8, ISO_8859_1, SHIFT_JIS, EUC_JP, WINDOWS_31J].freeze
 
-  # The compat charsets and the encodings using them.
+  # The compat charsets and the encodings using them (add yours in the section of your family).
   COMPAT = {
     'ascii' => [ASCII_8BIT, US_ASCII],
     'iso_8859_1' => [ISO_8859_1],
+    # ---- Japanese
     'shift_jis' => [SHIFT_JIS],
     'euc_jp' => [EUC_JP],
     'windows_31j' => [WINDOWS_31J],
+    # ---- Korean
+
+    # ---- Simplified Chinese
+
+    # ---- Traditional Chinese
+
+    # ---- Special
+
+    # ---- Single-byte
+
   }.freeze
 
   def cprop(name) = Naraku::Encoding.prop_lookup(name)

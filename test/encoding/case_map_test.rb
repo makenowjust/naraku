@@ -365,8 +365,25 @@ class CaseMapTest < Minitest::Test
   # The compat charsets and their specification (tools/compat_rules.rb)
   # ==========================================================================
 
-  COMPAT = { 'ascii' => US_ASCII, 'iso_8859_1' => ISO_8859_1, 'shift_jis' => SHIFT_JIS,
-             'euc_jp' => Naraku::Encoding::EUC_JP, 'windows_31j' => Naraku::Encoding::WINDOWS_31J }.freeze
+  # The compat charsets and an encoding of each (add yours in the section of your family).
+  COMPAT = {
+    'ascii' => US_ASCII,
+    'iso_8859_1' => ISO_8859_1,
+    # ---- Japanese
+    'shift_jis' => SHIFT_JIS,
+    'euc_jp' => Naraku::Encoding::EUC_JP,
+    'windows_31j' => Naraku::Encoding::WINDOWS_31J,
+    # ---- Korean
+
+    # ---- Simplified Chinese
+
+    # ---- Traditional Chinese
+
+    # ---- Special
+
+    # ---- Single-byte
+
+  }.freeze
 
   def test_compat_case_maps_are_the_rules
     COMPAT.each do |name, enc|

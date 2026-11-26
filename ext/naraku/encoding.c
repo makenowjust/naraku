@@ -496,7 +496,6 @@ void Init_naraku_encoding(void) {
   define_encoding("SHIFT_JIS", "Shift_JIS", &nk_encoding_shift_jis);
   define_encoding("EUC_JP", "EUC-JP", &nk_encoding_euc_jp);
   define_encoding("WINDOWS_31J", "Windows-31J", &nk_encoding_windows_31j);
-  define_encoding("MAC_JAPANESE", "MacJapanese", &nk_encoding_mac_japanese);
   define_encoding("SJIS_DOCOMO", "SJIS-DoCoMo", &nk_encoding_sjis_docomo);
   define_encoding("SJIS_KDDI", "SJIS-KDDI", &nk_encoding_sjis_kddi);
   define_encoding("SJIS_SOFTBANK", "SJIS-SoftBank", &nk_encoding_sjis_softbank);
@@ -512,6 +511,17 @@ void Init_naraku_encoding(void) {
   define_encoding("WTF_8", "WTF-8", &nk_encoding_wtf_8);
   define_encoding("WTF_16LE", "WTF-16LE", &nk_encoding_wtf_16le);
   define_encoding("WTF_16BE", "WTF-16BE", &nk_encoding_wtf_16be);
+
+  // ---- Korean (EUC-KR, CP949)
+
+  // ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
+
+  // ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
+
+  // ---- Special (MacJapanese, Emacs-Mule)
+  define_encoding("MAC_JAPANESE", "MacJapanese", &nk_encoding_mac_japanese);
+
+  // ---- Single-byte (the remaining single-byte encodings)
 
   naraku_cHeadCache = rb_define_class_under(naraku_cEncoding, "HeadCache", rb_cObject);
   rb_undef_alloc_func(naraku_cHeadCache);
