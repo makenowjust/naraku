@@ -26,3 +26,10 @@ $LDFLAGS << " #{ENV.fetch('NARAKU_EXT_LDFLAGS', '')}"
 # rubocop:enable Style/GlobalVars
 
 create_makefile('naraku/naraku')
+
+# The objects of the extension depend on the headers of the core (e.g. the
+# layout of the charsets in naraku_charset_internal.h), which mkmf does not track.
+File.open('Makefile', 'a') do |makefile|
+  makefile.puts
+  makefile.puts "$(OBJS): #{Dir[File.join(root, 'include', '*.h')].join(' ')}"
+end
