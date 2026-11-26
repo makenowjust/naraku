@@ -204,17 +204,18 @@ static void walk_heads(nk_scheme_t s, const uint8_t* b, size_t n, size_t* heads)
   heads[n] = n;
 }
 
-// CESU-8: as UTF-8 without the four-byte sequences, and the second half (a
-// low surrogate) of a supplementary character goes back to the first half (a
-// high surrogate) before it.
+// CESU-8: as UTF-8 without the four-byte sequences, and the second half (the
+// 3 bytes of a low surrogate: ED B0..BF and a continuation byte) of a
+// supplementary character goes back to the first half (a high surrogate)
+// before it.
 static size_t cesu_8_containing_head(const uint8_t* b, size_t n, size_t pos) {
   size_t q = utf_8_containing_head(b, n, pos);
   if (q == n || b[q] >= 0xF0) {
     return pos;
   }
   if (
-    q >= 3 && q + 2 < n && b[q] == 0xED && b[q + 1] >= 0xB0 && b[q + 1] <= 0xBF && b[q - 3] == 0xED &&
-    b[q - 2] >= 0xA0 && b[q - 2] <= 0xAF && (b[q - 1] & 0xC0) == 0x80
+    q >= 3 && q + 2 < n && b[q] == 0xED && b[q + 1] >= 0xB0 && b[q + 1] <= 0xBF && (b[q + 2] & 0xC0) == 0x80 &&
+    b[q - 3] == 0xED && b[q - 2] >= 0xA0 && b[q - 2] <= 0xAF && (b[q - 1] & 0xC0) == 0x80
   ) {
     return q - 3;
   }

@@ -1280,12 +1280,13 @@ size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos
       return utf_8_char_head(p, pos);
     case NK_SCHEME_CESU_8:
     {
-      // As UTF-8 (without 4-byte sequences), and a low surrogate goes back to
-      // a high surrogate before it (the 6 bytes of a supplementary character).
+      // As UTF-8 (without 4-byte sequences), and the 3 bytes of a low
+      // surrogate (ED B0..BF and a continuation byte) go back to the 3 bytes of
+      // a high surrogate before them (the 6 bytes of a supplementary character).
       size_t q = p[utf_8_char_head(p, pos)] >= 0xF0 ? pos : utf_8_char_head(p, pos);
       if (
-        q >= 3 && q + 2 < n && p[q] == 0xED && p[q + 1] >= 0xB0 && p[q + 1] <= 0xBF && p[q - 3] == 0xED &&
-        p[q - 2] >= 0xA0 && p[q - 2] <= 0xAF && is_cont(p[q - 1])
+        q >= 3 && q + 2 < n && p[q] == 0xED && p[q + 1] >= 0xB0 && p[q + 1] <= 0xBF && is_cont(p[q + 2]) &&
+        p[q - 3] == 0xED && p[q - 2] >= 0xA0 && p[q - 2] <= 0xAF && is_cont(p[q - 1])
       ) {
         return q - 3;
       }

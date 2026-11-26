@@ -102,3 +102,8 @@ char_head CESU-8 eda0bdedb88041 => 0 0 0 0 0 0 6 7
 # backward search does not start at it as the head of a character.
 can_be_non_first_byte CESU-8 ED,80,BF => true
 can_be_non_first_byte CESU-8 E3,41,F0 => false
+# A pair whose low surrogate is complete (U+2B000, ED AC B2 ED B0 80) is one
+# character; when the third byte of the low surrogate is not a continuation
+# byte (ED B1 D2), it is not a low surrogate, and its 0xED is its own head.
+char_head CESU-8 edacb2edb080 => 0 0 0 0 0 0 6
+char_head CESU-8 eda7b2edb1d2 => 0 0 0 3 3 5 6
