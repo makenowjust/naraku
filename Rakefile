@@ -43,6 +43,10 @@ GENERATED_HEADER_RULES = {
     deps: ['tools/gen_case_map.rb', *UNICODE_RUBY_SOURCES],
     command: "ruby tools/gen_case_map.rb #{UNICODE_VERSION} --unicode > src/.gen/case_map_unicode.gen.h",
   },
+  'src/.gen/case_info_unicode.gen.h' => {
+    deps: ['tools/gen_case_map.rb', *UNICODE_RUBY_SOURCES],
+    command: "ruby tools/gen_case_map.rb #{UNICODE_VERSION} --unicode-lookup > src/.gen/case_info_unicode.gen.h",
+  },
   **COMPAT_CHARSETS.to_h do |name, (symbol, scheme)|
     [
       "src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",

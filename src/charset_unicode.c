@@ -77,6 +77,7 @@ struct unicode_conditional_case_map {
   uint32_t upper[NK_MAX_CASEMAP_LEN];
 };
 
+#include ".gen/case_info_unicode.gen.h"
 #include ".gen/case_map_unicode.gen.h"
 
 #undef F
@@ -90,17 +91,24 @@ struct unicode_conditional_case_map {
 #undef SU
 #undef SUT
 
-static struct unicode_fold_item* unicode_fold_item_lookup(uint32_t code) {
-  uint8_t bytes[3];
-  bytes[0] = (code >> 16) & 0xFF;
-  bytes[1] = (code >> 8) & 0xFF;
-  bytes[2] = code & 0xFF;
-  const struct unicode_table_entry* entry = unicode_fold_table_lookup((const char*)bytes, 3);
-  if (entry == NULL) {
-    return NULL;
-  }
+// The information of a code: one lookup of a three-stage table.
+static inline const struct nk_unicode_case_info* unicode_case_info(uint32_t code) {
+  return &NK_UNICODE_CASE_INFOS[code < 0x110000 ? nk_unicode_case_info_index(code) : 0];
+}
 
-  return (struct unicode_fold_item*)(UNICODE_FOLD_ITEMS + entry->index);
+static inline const struct unicode_fold_item* unicode_fold_item_of(const struct nk_unicode_case_info* info) {
+  return info->item != 0 && (info->item & NK_UNICODE_CASE_INFO_CASE_MAP_ITEM) == 0 ? &UNICODE_FOLD_ITEMS[info->item - 1]
+                                                                                   : NULL;
+}
+
+static inline const struct unicode_case_map_item* unicode_case_map_item_of(const struct nk_unicode_case_info* info) {
+  return (info->item & NK_UNICODE_CASE_INFO_CASE_MAP_ITEM) != 0
+           ? &UNICODE_CASE_MAP_ITEMS[(info->item & ~NK_UNICODE_CASE_INFO_CASE_MAP_ITEM) - 1]
+           : NULL;
+}
+
+static const struct unicode_fold_item* unicode_fold_item_lookup(uint32_t code) {
+  return unicode_fold_item_of(unicode_case_info(code));
 }
 
 #define UNICODE_UNFOLD_NOT_FOUND ((uint32_t)(-1))
@@ -151,7 +159,7 @@ static uint32_t unicode_unfold3_lookup(uint32_t code1, uint32_t code2, uint32_t 
 }
 
 size_t nk_charset_unicode_fold(nk_fold_flag_t flags, uint32_t code, uint32_t* out_folded_codes) {
-  struct unicode_fold_item* item = unicode_fold_item_lookup(code);
+  const struct unicode_fold_item* item = unicode_fold_item_lookup(code);
   if (item == NULL) {
     out_folded_codes[0] = code;
     return 1;
@@ -401,6 +409,14 @@ bool nk_charset_unicode_prop_named(nk_cprop_t cprop) {
   return cprop <= NK_MAX_CPROP && cprop != NK_CPROP_NEWLINE;
 }
 
+// The ctype cprops are 0..15 (a compile-time check).
+typedef char
+  nk_ctype_cprops_are_0_to_15[(NK_CPROP_NEWLINE == 0 && NK_CPROP_PUNCT == NK_CTYPE_CPROP_COUNT - 1) ? 1 : -1];
+
+bool nk_charset_unicode_has_ctype(uint32_t code, nk_cprop_t cprop) {
+  return code < 0x110000 && ((unicode_ctype_bits(code) >> cprop) & 1) != 0;
+}
+
 nk_error_t nk_charset_unicode_prop_ranges(nk_cprop_t cprop, nk_ranges_t* out_ranges) {
   if (cprop > NK_MAX_CPROP) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
@@ -416,18 +432,6 @@ nk_error_t nk_charset_unicode_prop_ranges(nk_cprop_t cprop, nk_ranges_t* out_ran
 // Case mapping
 //
 // ============================================================================
-
-static const struct unicode_case_map_item* unicode_case_map_item_lookup(uint32_t code) {
-  uint8_t bytes[3];
-  bytes[0] = (code >> 16) & 0xFF;
-  bytes[1] = (code >> 8) & 0xFF;
-  bytes[2] = code & 0xFF;
-  const struct unicode_table_entry* entry = unicode_case_map_table_lookup((const char*)bytes, 3);
-  if (entry == NULL) {
-    return NULL;
-  }
-  return UNICODE_CASE_MAP_ITEMS + entry->index;
-}
 
 // The special mappings an operation uses, and the ordinary mappings it uses.
 static void case_map_types(nk_casemap_op_t op, uint32_t* out_specials, uint32_t* out_ordinary) {
@@ -491,20 +495,7 @@ static size_t case_map_special(uint32_t type_flags, uint32_t wanted, uint32_t* o
 #define COMBINING_DOT_ABOVE 0x0307
 
 uint8_t nk_charset_unicode_case_context_classes(uint32_t code) {
-  size_t lo = 0;
-  size_t hi = sizeof(UNICODE_CASE_CONTEXT_RANGES) / sizeof(UNICODE_CASE_CONTEXT_RANGES[0]);
-  while (lo < hi) {
-    size_t mid = lo + (hi - lo) / 2;
-    const struct unicode_case_context_range* r = &UNICODE_CASE_CONTEXT_RANGES[mid];
-    if (code < r->from) {
-      hi = mid;
-    } else if (code > r->to) {
-      lo = mid + 1;
-    } else {
-      return r->classes;
-    }
-  }
-  return NK_CASE_CONTEXT_CCC_ZERO;
+  return unicode_case_info(code)->classes;
 }
 
 // The conditional mappings are for a few codes between U+0049 (I) and U+03A3 (Σ).
@@ -651,7 +642,8 @@ size_t nk_charset_unicode_case_map(
   uint32_t ordinary;
   case_map_types(op, &specials, &ordinary);
 
-  const struct unicode_fold_item* fold_item = unicode_fold_item_lookup(code);
+  const struct nk_unicode_case_info* info = unicode_case_info(code);
+  const struct unicode_fold_item* fold_item = unicode_fold_item_of(info);
   if (fold_item != NULL) {
     size_t len = case_map_special(fold_item->to_type_flags, specials, out_codes);
     if (len > 0) {
@@ -666,7 +658,7 @@ size_t nk_charset_unicode_case_map(
     return 1;
   }
 
-  const struct unicode_case_map_item* item = unicode_case_map_item_lookup(code);
+  const struct unicode_case_map_item* item = unicode_case_map_item_of(info);
   if (item != NULL) {
     size_t len = case_map_special(item->type_flags, specials, out_codes);
     if (len > 0) {

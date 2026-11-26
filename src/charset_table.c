@@ -40,6 +40,19 @@ size_t nk_charset_table_fold(const nk_charset_t* cs, nk_fold_flag_t flags, uint3
   return 1;
 }
 
+// Compares the key (the length and the folding) of `unfold` with `codes[0..len)`.
+static int unfold_key_compare(const nk_charset_unfold_t* unfold, const uint32_t* codes, size_t len) {
+  if (unfold->len != len) {
+    return unfold->len < len ? -1 : 1;
+  }
+  for (size_t j = 0; j < len; j++) {
+    if (unfold->to[j] != codes[j]) {
+      return unfold->to[j] < codes[j] ? -1 : 1;
+    }
+  }
+  return 0;
+}
+
 size_t nk_charset_table_unfold(
   const nk_charset_t* cs,
   nk_fold_flag_t flags,
@@ -49,30 +62,31 @@ size_t nk_charset_table_unfold(
   size_t cap
 ) {
   size_t count = 0;
-  // The reverse table is small (at most a few hundred entries), so it is
-  // searched linearly.
-  for (size_t i = 0; i < cs->unfold_count; i++) {
-    const nk_charset_unfold_t* unfold = &cs->unfolds[i];
-    if (unfold->len > len || !fold_applies(unfold->flags, flags)) {
-      continue;
-    }
-
-    bool matched = true;
-    for (size_t j = 0; j < unfold->len; j++) {
-      if (unfold->to[j] != codes[j]) {
-        matched = false;
-        break;
+  // The reverse table is sorted by the length of the folding, the folding, and
+  // the code: find the entries of each prefix of `codes` by binary search.
+  for (size_t k = 1; k <= len && k <= NK_MAX_FOLD_LEN; k++) {
+    size_t lo = 0;
+    size_t hi = cs->unfold_count;
+    while (lo < hi) {
+      size_t mid = lo + (hi - lo) / 2;
+      if (unfold_key_compare(&cs->unfolds[mid], codes, k) < 0) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
       }
     }
-    if (!matched) {
-      continue;
-    }
 
-    if (count < cap) {
-      out_items[count].folded_len = unfold->len;
-      out_items[count].code = unfold->code;
+    for (size_t i = lo; i < cs->unfold_count && unfold_key_compare(&cs->unfolds[i], codes, k) == 0; i++) {
+      const nk_charset_unfold_t* unfold = &cs->unfolds[i];
+      if (!fold_applies(unfold->flags, flags)) {
+        continue;
+      }
+      if (count < cap) {
+        out_items[count].folded_len = unfold->len;
+        out_items[count].code = unfold->code;
+      }
+      count++;
     }
-    count++;
   }
   return count;
 }

@@ -9,7 +9,7 @@
 // ============================================================================
 
 // clang-format off
-static const int8_t UTF_8_EXPECTED_WIDTH[] = {
+const int8_t nk_scheme_utf_8_width[256] = {
   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
@@ -19,13 +19,13 @@ static const int8_t UTF_8_EXPECTED_WIDTH[] = {
   2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
 
-#define UTF_8_TRANS_ACCEPT (-1)
-#define UTF_8_TRANS_FAILURE (-2)
+#define UTF_8_TRANS_ACCEPT NK_UTF_8_TRANS_ACCEPT
+#define UTF_8_TRANS_FAILURE NK_UTF_8_TRANS_FAILURE
 
 #define A UTF_8_TRANS_ACCEPT
 #define F UTF_8_TRANS_FAILURE
 
-static const int8_t UTF_8_TRANS_TABLE[][0x100] = {
+const int8_t nk_scheme_utf_8_trans[][256] = {
   {/* S0   0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f */
    /* 0 */ A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A,
    /* 1 */ A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A,
@@ -283,42 +283,7 @@ static inline nk_char_t char_incomplete(size_t missing) {
 }
 
 static nk_char_t utf_8_next(const uint8_t* p, size_t n) {
-  uint8_t b0 = p[0];
-  if (b0 < 0x80) {
-    return char_valid(b0, 1);
-  }
-
-  int8_t state = UTF_8_TRANS_TABLE[0][b0];
-  if (state == UTF_8_TRANS_FAILURE) {
-    return char_invalid();
-  }
-
-  size_t width = (size_t)UTF_8_EXPECTED_WIDTH[b0];
-  size_t i = 1;
-  while (state != UTF_8_TRANS_ACCEPT) {
-    if (i == n) {
-      return char_incomplete(width - i);
-    }
-    state = UTF_8_TRANS_TABLE[state][p[i++]];
-    if (state == UTF_8_TRANS_FAILURE) {
-      return char_invalid();
-    }
-  }
-
-  uint32_t code;
-  switch (width) {
-    case 2:
-      code = ((uint32_t)(b0 & 0x1F) << 6) | (uint32_t)(p[1] & 0x3F);
-      break;
-    case 3:
-      code = ((uint32_t)(b0 & 0x0F) << 12) | ((uint32_t)(p[1] & 0x3F) << 6) | (uint32_t)(p[2] & 0x3F);
-      break;
-    default:
-      code = ((uint32_t)(b0 & 0x07) << 18) | ((uint32_t)(p[1] & 0x3F) << 12) | ((uint32_t)(p[2] & 0x3F) << 6) |
-             (uint32_t)(p[3] & 0x3F);
-      break;
-  }
-  return char_valid(code, width);
+  return nk_scheme_utf_8_next_inline(p, n);
 }
 
 static nk_char_t shift_jis_next(const uint8_t* p, size_t n) {
@@ -501,7 +466,7 @@ size_t nk_scheme_offset_of_valid(nk_scheme_t s, const uint8_t* p, size_t n, size
     i++;
   }
   while (i < n && index > 0) {
-    i += (size_t)UTF_8_EXPECTED_WIDTH[p[i]] > 0 ? (size_t)UTF_8_EXPECTED_WIDTH[p[i]] : 1;
+    i += (size_t)nk_scheme_utf_8_width[p[i]] > 0 ? (size_t)nk_scheme_utf_8_width[p[i]] : 1;
     index--;
   }
   return i < n ? i : n;
@@ -518,14 +483,14 @@ size_t nk_scheme_invalid_span(nk_scheme_t s, const uint8_t* p, size_t n) {
     return 1;
   }
 
-  int8_t state = UTF_8_TRANS_TABLE[0][p[0]];
+  int8_t state = nk_scheme_utf_8_trans[0][p[0]];
   if (state == UTF_8_TRANS_FAILURE) {
     return 1;
   }
 
   size_t i = 1;
   while (i < n) {
-    state = UTF_8_TRANS_TABLE[state][p[i]];
+    state = nk_scheme_utf_8_trans[state][p[i]];
     if (state == UTF_8_TRANS_FAILURE) {
       return i;
     }
@@ -549,7 +514,7 @@ size_t nk_scheme_invalid_span(nk_scheme_t s, const uint8_t* p, size_t n) {
 
 // The length a UTF-8 first byte declares (1 for a byte that is not a first byte).
 static inline size_t utf_8_declared_len(uint8_t b) {
-  int8_t width = UTF_8_EXPECTED_WIDTH[b];
+  int8_t width = nk_scheme_utf_8_width[b];
   return width > 0 ? (size_t)width : 1;
 }
 

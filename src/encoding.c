@@ -1,6 +1,7 @@
 #include <naraku_charset_internal.h>
 
 #include <string.h>  // for memcpy
+#include ".gen/case_info_unicode.gen.h"
 
 // ============================================================================
 //
@@ -110,6 +111,20 @@ nk_encoding_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_
 }
 
 bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_cprop_t cprop) {
+  // The cprops of the POSIX bracket classes and the like have the tables of
+  // bits (performance-at-least-onigmo).
+  if (cprop < NK_CTYPE_CPROP_COUNT) {
+    const nk_charset_t* cs = charset_of(enc, m);
+    if (cs != NULL) {
+      if (cs->kind == NK_CHARSET_KIND_UNICODE) {
+        return nk_charset_unicode_has_ctype(code, cprop);
+      }
+      if (cs->byte_ctypes != NULL) {
+        return code < 0x100 && ((cs->byte_ctypes[code] >> cprop) & 1) != 0;
+      }
+    }
+  }
+
   nk_ranges_t ranges;
   if (nk_encoding_prop_ranges(enc, m, cprop, &ranges) != NK_SUCCESS) {
     return false;
@@ -387,6 +402,114 @@ satisfied_conditions(nk_scheme_t scheme, uint32_t conditions, uint32_t state, co
   return satisfied;
 }
 
+// Copies a few bytes (a character or a short mapping) without a call of memcpy.
+static inline void copy_char(uint8_t* dst, const uint8_t* src, size_t len) {
+  for (size_t i = 0; i < len; i++) {
+    dst[i] = src[i];
+  }
+}
+
+// The case mapping of an ASCII character (the same in every charset, except
+// the Turkic and Lithuanian rules of the Unicode charset for I, J and i).
+static inline uint8_t ascii_case_map(nk_casemap_op_t op, uint8_t b) {
+  switch (op) {
+    case NK_CASEMAP_UPCASE:
+    case NK_CASEMAP_CAPITALIZE:
+      return b >= 'a' && b <= 'z' ? (uint8_t)(b - ('a' - 'A')) : b;
+    case NK_CASEMAP_DOWNCASE:
+    case NK_CASEMAP_FOLD:
+      return b >= 'A' && b <= 'Z' ? (uint8_t)(b + ('a' - 'A')) : b;
+    case NK_CASEMAP_SWAPCASE:
+      if (b >= 'a' && b <= 'z') {
+        return (uint8_t)(b - ('a' - 'A'));
+      }
+      return b >= 'A' && b <= 'Z' ? (uint8_t)(b + ('a' - 'A')) : b;
+  }
+  return b;
+}
+
+static uint8_t case_map_option(nk_casemap_tailoring_t tailoring) {
+  switch (tailoring) {
+    case NK_CASEMAP_TAILORING_ASCII_ONLY:
+      return NK_CHARSET_CASE_MAP_OPTION_ASCII;
+    case NK_CASEMAP_TAILORING_TURKIC:
+      return NK_CHARSET_CASE_MAP_OPTION_TURKIC;
+    default:
+      return NK_CHARSET_CASE_MAP_OPTION_NONE;
+  }
+}
+
+// The case mapping of a charset of single-byte codes in a single-byte scheme,
+// with the tables of the bytes.
+static nk_casemap_t case_map_bytes(
+  const nk_encoding_t* enc,
+  const nk_charset_t* cs,
+  nk_casemap_op_t op,
+  nk_casemap_tailoring_t tailoring,
+  nk_casemap_state_t* state,
+  const uint8_t* src,
+  size_t n,
+  uint8_t* dst,
+  size_t cap
+) {
+  nk_casemap_t result = {.read = 0, .written = 0, .error = NK_SUCCESS, .modified = false};
+  uint8_t option = case_map_option(tailoring);
+  bool ascii_only_scheme = enc->scheme == NK_SCHEME_US_ASCII;
+  const uint16_t* table = cs->byte_case_maps[op == NK_CASEMAP_CAPITALIZE ? NK_CASEMAP_DOWNCASE : op][option];
+
+  size_t i = 0;
+  size_t w = 0;
+  bool modified = false;
+  if (op == NK_CASEMAP_CAPITALIZE && (state->bits & STATE_STARTED) == 0 && n > 0) {
+    if (ascii_only_scheme && src[0] >= 0x80) {
+      result.error = NK_ERR_INVALID_BYTE_SEQUENCE;
+      return result;
+    }
+    uint16_t v = cs->byte_case_maps[NK_CASEMAP_CAPITALIZE][option][src[0]];
+    size_t len = v > 0xFF ? 2 : 1;
+    if (len > cap) {
+      return result;
+    }
+    dst[0] = (uint8_t)v;
+    if (len == 2) {
+      dst[1] = (uint8_t)(v >> 8);
+    }
+    modified = v != src[0];
+    i = 1;
+    w = len;
+    state->bits |= STATE_STARTED;
+  }
+
+  for (; i < n; i++) {
+    uint8_t b = src[i];
+    if (ascii_only_scheme && b >= 0x80) {
+      result.error = NK_ERR_INVALID_BYTE_SEQUENCE;
+      break;
+    }
+    uint16_t v = table[b];
+    if (v <= 0xFF) {
+      if (w >= cap) {
+        break;
+      }
+      dst[w++] = (uint8_t)v;
+    } else {
+      if (cap - w < 2) {
+        break;
+      }
+      dst[w++] = (uint8_t)v;
+      dst[w++] = (uint8_t)(v >> 8);
+    }
+    modified |= v != b;
+  }
+  if (i > 0) {
+    state->bits |= STATE_STARTED;
+  }
+  result.read = i;
+  result.written = w;
+  result.modified = modified;
+  return result;
+}
+
 nk_casemap_t nk_encoding_case_map(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -413,25 +536,101 @@ nk_casemap_t nk_encoding_case_map(
   if (state == NULL) {
     state = &local;
   }
-  // The contexts matter only for the Unicode charset, and not for the case folding.
-  bool contexts =
-    cs->kind == NK_CHARSET_KIND_UNICODE && op != NK_CASEMAP_FOLD && tailoring != NK_CASEMAP_TAILORING_ASCII_ONLY;
 
-  while (result.read < n) {
-    nk_char_t c = nk_scheme_next(enc->scheme, src + result.read, n - result.read);
-    if (c.status != NK_CHAR_VALID) {
-      result.error = NK_ERR_INVALID_BYTE_SEQUENCE;
-      return result;
+  if (cs->byte_case_maps != NULL && (enc->scheme == NK_SCHEME_SINGLE_BYTE || enc->scheme == NK_SCHEME_US_ASCII)) {
+    return case_map_bytes(enc, cs, op, tailoring, state, src, n, dst, cap);
+  }
+
+  bool unicode = cs->kind == NK_CHARSET_KIND_UNICODE;
+  // The contexts matter only for the Unicode charset, and not for the case
+  // folding. Keep only the bits of the state that the mapping uses.
+  uint32_t tracked = 0;
+  if (unicode && op != NK_CASEMAP_FOLD && tailoring != NK_CASEMAP_TAILORING_ASCII_ONLY) {
+    if (op != NK_CASEMAP_UPCASE) {
+      tracked |= STATE_CASED_BEFORE;
+    }
+    if (tailoring == NK_CASEMAP_TAILORING_LITHUANIAN) {
+      tracked |= STATE_SOFT_DOTTED_BEFORE;
+    }
+    if (tailoring == NK_CASEMAP_TAILORING_TURKIC) {
+      tracked |= STATE_I_BEFORE;
+    }
+  }
+  bool contexts = unicode && op != NK_CASEMAP_FOLD && tailoring != NK_CASEMAP_TAILORING_ASCII_ONLY;
+  // ASCII characters map without the charset, unless the Unicode charset has
+  // the rules of a language for them.
+  bool ascii_fast =
+    (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 &&
+    (!unicode || tailoring == NK_CASEMAP_TAILORING_NONE || tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY);
+  // A table charset maps no code above its last entry.
+  uint32_t last_code = !unicode && cs->case_map_count > 0 ? cs->case_maps[cs->case_map_count - 1].code : 0;
+
+  uint32_t bits = state->bits;
+  size_t read = 0;
+  size_t written = 0;
+  bool modified = false;
+  while (read < n) {
+    nk_casemap_op_t char_op = op == NK_CASEMAP_CAPITALIZE && (bits & STATE_STARTED) != 0 ? NK_CASEMAP_DOWNCASE : op;
+
+    uint8_t b = src[read];
+    if (b < 0x80 && ascii_fast) {
+      if (written >= cap) {
+        break;
+      }
+      uint8_t to = ascii_case_map(char_op, b);
+      dst[written++] = to;
+      read++;
+      modified |= to != b;
+      bits = tracked != 0 ? next_state(bits, b, NK_UNICODE_CASE_INFOS[nk_unicode_case_info_index(b)].classes) &
+                              (tracked | STATE_STARTED)
+                          : (bits | STATE_STARTED);
+      continue;
     }
 
-    nk_casemap_op_t char_op =
-      op == NK_CASEMAP_CAPITALIZE && (state->bits & STATE_STARTED) != 0 ? NK_CASEMAP_DOWNCASE : op;
+    nk_char_t c = nk_scheme_next_inline(enc->scheme, src + read, n - read);
+    if (c.status != NK_CHAR_VALID) {
+      result.error = NK_ERR_INVALID_BYTE_SEQUENCE;
+      break;
+    }
+
+    if (!unicode && c.code > last_code) {
+      if (c.len > cap - written) {
+        break;
+      }
+      copy_char(dst + written, src + read, c.len);
+      written += c.len;
+      read += c.len;
+      bits |= STATE_STARTED;
+      continue;
+    }
+
+    // A code of the Unicode charset without mappings is copied (one lookup).
+    uint8_t classes = 0;
+    if (unicode) {
+      const struct nk_unicode_case_info* info =
+        &NK_UNICODE_CASE_INFOS[c.code < 0x110000 ? nk_unicode_case_info_index(c.code) : 0];
+      classes = info->classes;
+      if (
+        info->item == 0 &&
+        (c.code < 0x0049 || c.code > 0x03A3 || nk_charset_unicode_case_conditions(char_op, tailoring, c.code) == 0)
+      ) {
+        if (c.len > cap - written) {
+          break;
+        }
+        copy_char(dst + written, src + read, c.len);
+        written += c.len;
+        read += c.len;
+        bits = tracked != 0 ? next_state(bits, c.code, classes) & (tracked | STATE_STARTED) : (bits | STATE_STARTED);
+        continue;
+      }
+    }
+
     uint32_t satisfied = NK_CASE_CONDITIONS_ISOLATED;
     if (contexts) {
       uint32_t conditions = nk_charset_unicode_case_conditions(char_op, tailoring, c.code);
       if (conditions != 0) {
-        size_t next = result.read + c.len;
-        satisfied = satisfied_conditions(enc->scheme, conditions, state->bits, src + next, n - next);
+        size_t next = read + c.len;
+        satisfied = satisfied_conditions(enc->scheme, conditions, bits, src + next, n - next);
       }
     }
 
@@ -441,32 +640,41 @@ nk_casemap_t nk_encoding_case_map(
     // Encode the whole mapping first, so that a character is written entirely or not at all.
     uint8_t buf[NK_MAX_CASEMAP_LEN * NK_SCHEME_MAX_CHAR_LEN];
     size_t len = 0;
-    for (size_t i = 0; i < count; i++) {
-      nk_encode_t e = nk_scheme_encode(enc->scheme, codes[i], buf + len, sizeof(buf) - len);
-      if (e.status != NK_ENCODE_OK) {
-        // The charset maps only to the characters of the scheme; keep the character as it is.
-        count = 1;
-        codes[0] = c.code;
-        memcpy(buf, src + result.read, c.len);
-        len = c.len;
+    bool same = count == 1 && codes[0] == c.code;
+    if (!same) {
+      for (size_t i = 0; i < count; i++) {
+        nk_encode_t e = nk_scheme_encode(enc->scheme, codes[i], buf + len, sizeof(buf) - len);
+        if (e.status != NK_ENCODE_OK) {
+          // The charset maps only to the characters of the scheme; keep the character as it is.
+          same = true;
+          break;
+        }
+        len += e.len;
+      }
+    }
+
+    if (same) {
+      if (c.len > cap - written) {
         break;
       }
-      len += e.len;
+      copy_char(dst + written, src + read, c.len);
+      written += c.len;
+    } else {
+      if (len > cap - written) {
+        break;
+      }
+      copy_char(dst + written, buf, len);
+      written += len;
+      modified = true;
     }
-
-    if (len > cap - result.written) {
-      return result;
-    }
-
-    memcpy(dst + result.written, buf, len);
-    result.written += len;
-    result.read += c.len;
-    if (count != 1 || codes[0] != c.code) {
-      result.modified = true;
-    }
-    state->bits = contexts ? next_state(state->bits, c.code, nk_charset_unicode_case_context_classes(c.code))
-                           : (state->bits | STATE_STARTED);
+    read += c.len;
+    bits = tracked != 0 ? next_state(bits, c.code, classes) & (tracked | STATE_STARTED) : (bits | STATE_STARTED);
   }
+
+  state->bits = bits;
+  result.read = read;
+  result.written = written;
+  result.modified = modified;
   return result;
 }
 

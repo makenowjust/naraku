@@ -820,4 +820,6 @@ const nk_charset_t nk_charset_shift_jis_compat = {
   .unfolds = NK_CHARSET_SHIFT_JIS_COMPAT_UNFOLDS,
   .case_map_count = 468,
   .case_maps = NK_CHARSET_SHIFT_JIS_COMPAT_CASE_MAPS,
+  .byte_case_maps = NULL,
+  .byte_ctypes = NULL,
 };

@@ -89,6 +89,44 @@ puts '  {0, 0, 0, 0, {0, 0, 0}},' if case_maps.empty?
 puts '};'
 puts
 
+# For the charsets of single-byte codes: the case mapping and the ctypes of
+# each byte, looked up directly (performance-at-least-onigmo).
+CTYPE_CONSTANTS = %w[NEWLINE ALPHA BLANK CNTRL DIGIT GRAPH LOWER PRINT XPOSIXPUNCT SPACE UPPER XDIGIT WORD ALNUM
+                     ASCII PUNCT].freeze
+single_byte = table.props.all? { |prop| prop.ranges.all? { |_, b| b < 0x100 } } && case_maps.all? { it.code < 0x100 }
+if single_byte
+  by_key = case_maps.to_h { [[it.op, it.option, it.code], it.to] }
+  puts "static const uint16_t #{prefix}_BYTE_CASE_MAPS[#{CompatCharset::CASE_MAP_OPS.size}][#{CompatCharset::CASE_MAP_OPTIONS.size}][256] = {"
+  CompatCharset::CASE_MAP_OPS.each do |op|
+    puts '  {'
+    CompatCharset::CASE_MAP_OPTIONS.each do |option|
+      entries = (0..0xFF).map do |byte|
+        to = by_key.fetch([op, option, byte], [byte])
+        raise "a mapping to more than 2 bytes: #{byte}" if to.size > 2 || to.any? { it > 0xFF }
+
+        to.size == 2 ? (to[1] << 8) | to[0] : to[0]
+      end
+      puts '    {'
+      entries.each_slice(16) { |slice| puts "      #{slice.map { hex(it) }.join(', ')}," }
+      puts '    },'
+    end
+    puts '  },'
+  end
+  puts '};'
+  puts
+
+  ctypes = Array.new(256, 0)
+  table.props.each do |prop|
+    bit = CTYPE_CONSTANTS.index(prop.constant_name) or next
+    prop.ranges.each { |a, b| (a..b).each { ctypes[it] |= 1 << bit } }
+  end
+  puts "// The bits of the cprops 0..#{CTYPE_CONSTANTS.size - 1} (#{CTYPE_CONSTANTS.join(', ')}) of each byte."
+  puts "static const uint16_t #{prefix}_BYTE_CTYPES[256] = {"
+  ctypes.each_slice(16) { |slice| puts "  #{slice.map { hex(it) }.join(', ')}," }
+  puts '};'
+  puts
+end
+
 puts "const nk_charset_t #{symbol} = {"
 puts '  .format_version = NK_CHARSET_FORMAT_VERSION,'
 puts '  .kind = NK_CHARSET_KIND_TABLE,'
@@ -102,4 +140,6 @@ puts "  .unfold_count = #{unfolds.size},"
 puts "  .unfolds = #{prefix}_UNFOLDS,"
 puts "  .case_map_count = #{case_maps.size},"
 puts "  .case_maps = #{prefix}_CASE_MAPS,"
+puts "  .byte_case_maps = #{single_byte ? "#{prefix}_BYTE_CASE_MAPS" : 'NULL'},"
+puts "  .byte_ctypes = #{single_byte ? "#{prefix}_BYTE_CTYPES" : 'NULL'},"
 puts '};'

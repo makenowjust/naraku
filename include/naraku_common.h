@@ -32,4 +32,14 @@
 #endif
 #endif
 
+// For the small functions of the headers in hot loops: always inlined, so that
+// a constant argument (e.g. the scheme) specializes them.
+#if !defined(NARAKU_INLINE)
+#if defined(__GNUC__) || defined(__clang__)
+#define NARAKU_INLINE static inline __attribute__((always_inline))
+#else
+#define NARAKU_INLINE static inline
+#endif
+#endif
+
 #endif  // NARAKU_COMMON_H

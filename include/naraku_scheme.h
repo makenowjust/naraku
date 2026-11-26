@@ -186,14 +186,92 @@ NARAKU_EXPORTED_FUNCTION
 nk_char_t nk_scheme_next(nk_scheme_t s, const uint8_t* p, size_t n);
 
 /**
- * An inline version of `nk_scheme_next` for hot loops. It decides ASCII bytes
- * of ASCII-compatible schemes and the bytes of `NK_SCHEME_SINGLE_BYTE` without
- * a function call, and calls `nk_scheme_next` for the others.
+ * The tables of UTF-8 (a deterministic automaton of the valid sequences, and
+ * the length of a sequence by its first byte, 0 for an invalid first byte),
+ * for the inline decoding below. A state of the automaton is a row, and
+ * `NK_UTF_8_TRANS_ACCEPT` and `NK_UTF_8_TRANS_FAILURE` end it.
  */
-static inline nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, size_t n) {
+#define NK_UTF_8_TRANS_ACCEPT (-1)
+#define NK_UTF_8_TRANS_FAILURE (-2)
+NARAKU_EXPORTED_DATA const int8_t nk_scheme_utf_8_trans[][256];
+NARAKU_EXPORTED_DATA const int8_t nk_scheme_utf_8_width[256];
+
+/**
+ * `nk_scheme_next` of `NK_SCHEME_UTF_8`, inline for hot loops
+ * (performance-at-least-onigmo).
+ */
+NARAKU_INLINE nk_char_t nk_scheme_utf_8_next_inline(const uint8_t* p, size_t n) {
+  uint8_t b0 = p[0];
+  nk_char_t r = {b0, 1, NK_CHAR_VALID, 0};
+  if (b0 < 0x80) {
+    return r;
+  }
+
+  // The automaton, unrolled: a sequence is at most 4 bytes.
+  r.code = 0;
+  int8_t state = nk_scheme_utf_8_trans[0][b0];
+  if (state == NK_UTF_8_TRANS_FAILURE) {
+    r.status = NK_CHAR_INVALID;
+    return r;
+  }
+  if (n < 2) {
+    r.status = NK_CHAR_INCOMPLETE;
+    r.missing = (uint8_t)(nk_scheme_utf_8_width[b0] - 1);
+    return r;
+  }
+  state = nk_scheme_utf_8_trans[state][p[1]];
+  if (state == NK_UTF_8_TRANS_ACCEPT) {
+    r.code = ((uint32_t)(b0 & 0x1F) << 6) | (uint32_t)(p[1] & 0x3F);
+    r.len = 2;
+    return r;
+  }
+  if (state == NK_UTF_8_TRANS_FAILURE) {
+    r.status = NK_CHAR_INVALID;
+    return r;
+  }
+  if (n < 3) {
+    r.status = NK_CHAR_INCOMPLETE;
+    r.missing = (uint8_t)(nk_scheme_utf_8_width[b0] - 2);
+    return r;
+  }
+  state = nk_scheme_utf_8_trans[state][p[2]];
+  if (state == NK_UTF_8_TRANS_ACCEPT) {
+    r.code = ((uint32_t)(b0 & 0x0F) << 12) | ((uint32_t)(p[1] & 0x3F) << 6) | (uint32_t)(p[2] & 0x3F);
+    r.len = 3;
+    return r;
+  }
+  if (state == NK_UTF_8_TRANS_FAILURE) {
+    r.status = NK_CHAR_INVALID;
+    return r;
+  }
+  if (n < 4) {
+    r.status = NK_CHAR_INCOMPLETE;
+    r.missing = 1;
+    return r;
+  }
+  state = nk_scheme_utf_8_trans[state][p[3]];
+  if (state != NK_UTF_8_TRANS_ACCEPT) {
+    r.status = NK_CHAR_INVALID;
+    return r;
+  }
+  r.code = ((uint32_t)(b0 & 0x07) << 18) | ((uint32_t)(p[1] & 0x3F) << 12) | ((uint32_t)(p[2] & 0x3F) << 6) |
+           (uint32_t)(p[3] & 0x3F);
+  r.len = 4;
+  return r;
+}
+
+/**
+ * An inline version of `nk_scheme_next` for hot loops. It decides ASCII bytes
+ * of ASCII-compatible schemes, the bytes of `NK_SCHEME_SINGLE_BYTE`, and UTF-8
+ * without a function call, and calls `nk_scheme_next` for the others.
+ */
+NARAKU_INLINE nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, size_t n) {
   if (s == NK_SCHEME_SINGLE_BYTE || (p[0] < 0x80 && (s == NK_SCHEME_UTF_8 || s == NK_SCHEME_US_ASCII))) {
     nk_char_t r = {p[0], 1, 0, 0};
     return r;
+  }
+  if (s == NK_SCHEME_UTF_8) {
+    return nk_scheme_utf_8_next_inline(p, n);
   }
   return nk_scheme_next(s, p, n);
 }

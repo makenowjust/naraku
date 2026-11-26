@@ -14,7 +14,7 @@
 /**
  * The version of the layout below. Increase it on any change of the layout.
  */
-#define NK_CHARSET_FORMAT_VERSION 2
+#define NK_CHARSET_FORMAT_VERSION 3
 
 typedef enum {
   /** The Unicode charset: tables generated from the UCD (`src/charset_unicode.c`). */
@@ -106,7 +106,22 @@ struct nk_charset {
   /** The case mapping of strings, separate from the case folding above. */
   size_t case_map_count;
   const nk_charset_case_map_t* case_maps;
+
+  /**
+   * For a charset of single-byte codes, the case mapping of each byte by the
+   * operation and the option (`NK_CHARSET_CASE_MAP_OPTION_*`): the first byte,
+   * and the second byte (or 0) in the high byte. NULL for the others.
+   */
+  const uint16_t (*byte_case_maps)[3][256];
+  /**
+   * For a charset of single-byte codes, the cprops 0..15 (`NK_CTYPE_CPROP_COUNT`)
+   * of each byte as bits. NULL for the others.
+   */
+  const uint16_t* byte_ctypes;
 };
+
+/** The cprops 0..15 (from `NK_CPROP_NEWLINE` to `NK_CPROP_PUNCT`) have the tables of bits. */
+#define NK_CTYPE_CPROP_COUNT 16
 
 // ============================================================================
 //
@@ -155,6 +170,20 @@ enum {
 uint8_t nk_charset_unicode_case_context_classes(uint32_t code);
 
 /**
+ * The information of a code for the case mapping of the Unicode charset: its
+ * item (0 for none, a fold item i as i + 1, or a case map item j as
+ * `NK_UNICODE_CASE_INFO_CASE_MAP_ITEM | (j + 1)`) and its classes
+ * (`NK_CASE_CONTEXT_*`). `NK_UNICODE_CASE_INFOS[nk_unicode_case_info_index(code)]`
+ * (src/.gen/case_info_unicode.gen.h) is the information of `code` (< 0x110000).
+ */
+struct nk_unicode_case_info {
+  uint16_t item;
+  uint8_t classes;
+};
+#define NK_UNICODE_CASE_INFO_CASE_MAP_ITEM 0x8000
+extern const struct nk_unicode_case_info NK_UNICODE_CASE_INFOS[];
+
+/**
  * The conditions of SpecialCasing.txt, as bits of a `satisfied` set
  * (`NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_*)`).
  */
@@ -183,6 +212,9 @@ uint32_t nk_charset_unicode_case_conditions(nk_casemap_op_t op, nk_casemap_tailo
  * hold at the code. `NK_CASEMAP_CAPITALIZE` is the titlecase of the code.
  * Returns the number of the codes (may be 0).
  */
+/** Whether `code` has `cprop` (less than `NK_CTYPE_CPROP_COUNT`), with one lookup. */
+bool nk_charset_unicode_has_ctype(uint32_t code, nk_cprop_t cprop);
+
 size_t nk_charset_unicode_case_map(
   nk_casemap_op_t op,
   nk_casemap_tailoring_t tailoring,

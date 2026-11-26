@@ -3184,9711 +3184,6 @@ static const uint32_t UNICODE_SPECIALS[] = {
   SL(1) | 0x01F2,
 };
 #undef SL
-/* ANSI-C code produced by gperf version 3.0.3 */
-/* Command-line: /Library/Developer/CommandLineTools/usr/bin/gperf -L ANSI-C -c -j1 -i0 -t -C -P -T -E -H unicode_fold_table_hash -Q unicode_fold_table_pool -N unicode_fold_table_lookup  */
-/* Computed positions: -k'1-3' */
-
-
-/* maximum key range = 2070, duplicates = 0 */
-
-#ifdef __GNUC__
-__inline
-#else
-#ifdef __cplusplus
-inline
-#endif
-#endif
-static unsigned int
-unicode_fold_table_hash (register const char *str, register unsigned int len)
-{
-  static const unsigned short asso_values[] =
-    {
-         9,    7,    4,  490,  122,    1,  263, 2081, 2081, 2081,
-      2081, 2081, 2081,   25,    8, 2081, 2081,   41, 2081, 2081,
-        44, 2081, 2081, 2081, 2081,  139, 2081, 2081, 2081,   21,
-      2081,    2,    3, 2081,  198,  692, 1620,  164, 1616,  683,
-      1609,  665, 1692,  675, 1590,    0, 1580,  647, 1575,  633,
-      1570,  943, 1686,  930, 1558,  547, 1353,  418, 1292,  616,
-      1565,  593, 1553,  583,  222,  916,  912,  804, 1550,  759,
-      1683,  752, 1679,  708,  161,  745, 1674,  697, 1545,  734,
-      1670,  714, 1666,  492,  780,  931,  739, 1539,  618, 1533,
-       270, 1529,   29, 1427, 1234,  922, 1116,  458,  167,  858,
-      1521, 1434, 1517, 1299, 1418, 1149, 1656,  840, 1513,   32,
-      1499,   11, 1163,  651,  511,  812, 1652,  790, 1648,  782,
-       379,  764,  734, 1293,  272, 1269, 1695, 1409, 1533, 1376,
-      1014, 1028,  646, 1005,  211,  723,  368, 1397,  144, 1261,
-       894, 1251,  889, 1226,  703, 1210,  577, 1174,  298, 1068,
-       189, 1509,  377, 1242,  178, 1503, 1644, 1621, 1690, 1266,
-      1142, 1391, 1216,  472, 1367,  465, 1363,   19,    5,  410,
-      1146,  622,    6,  443,  500,  608, 1495,  241, 1185,  284,
-      1139,  402, 1354,  378, 1316,  320, 1112,  312, 1344,  435,
-      1338,  600, 1328,  568, 1322,  102,  882,  146,  881,   78,
-       859,   68,  558,  231,  535,  207,  476,  136,  852,  112,
-       829,  197,  531,   44,  522,  256,  830,  173,   89,   55,
-       980,  370, 1178,  355, 1314,  346, 1219,  823, 1492,  186,
-      1283,  509, 1095, 1125,  295, 1105, 1278, 1086,  958, 1077,
-       391,  127, 1441,  973,  302, 1058, 1595, 1487,  358, 1049,
-       247, 1039,  448,  949,   59, 1309,   68, 1195,   87, 1012,
-      2081,  777,   83, 1482, 2081, 1478,   49, 1470,   28, 1466,
-       180, 1460,   17, 1643, 2081, 1610,  154, 1454,    4,  989,
-       583, 1639,    2, 1632,  797,  267,   87, 1628,  160,  326,
-         0
-    };
-  return len + asso_values[(unsigned char)str[2]+35] + asso_values[(unsigned char)str[1]+1] + asso_values[(unsigned char)str[0]];
-}
-
-struct unicode_fold_table_pool_t
-  {
-    char unicode_fold_table_pool_str11[sizeof("\001\004\012")];
-    char unicode_fold_table_pool_str12[sizeof("\000,\012")];
-    char unicode_fold_table_pool_str13[sizeof("\000\004\012")];
-    char unicode_fold_table_pool_str14[sizeof("\000\036\012")];
-    char unicode_fold_table_pool_str15[sizeof("\000\037\012")];
-    char unicode_fold_table_pool_str16[sizeof("\000\001\012")];
-    char unicode_fold_table_pool_str17[sizeof("\000\037\367")];
-    char unicode_fold_table_pool_str18[sizeof("\000\001\367")];
-    char unicode_fold_table_pool_str19[sizeof("\000\037\363")];
-    char unicode_fold_table_pool_str20[sizeof("\000\037\205")];
-    char unicode_fold_table_pool_str21[sizeof("\000\037\211")];
-    char unicode_fold_table_pool_str22[sizeof("\000\001\211")];
-    char unicode_fold_table_pool_str23[sizeof("\000\253\205")];
-    char unicode_fold_table_pool_str24[sizeof("\000\253\211")];
-    char unicode_fold_table_pool_str25[sizeof("\000\036L")];
-    char unicode_fold_table_pool_str26[sizeof("\000\037L")];
-    char unicode_fold_table_pool_str27[sizeof("\000\001L")];
-    char unicode_fold_table_pool_str28[sizeof("\000\247L")];
-    char unicode_fold_table_pool_str29[sizeof("\000,\355")];
-    char unicode_fold_table_pool_str30[sizeof("\000\000L")];
-    char unicode_fold_table_pool_str31[sizeof("\000,\204")];
-    char unicode_fold_table_pool_str32[sizeof("\001nL")];
-    char unicode_fold_table_pool_str33[sizeof("\000\036\204")];
-    char unicode_fold_table_pool_str34[sizeof("\000\037\204")];
-    char unicode_fold_table_pool_str35[sizeof("\000\001\204")];
-    char unicode_fold_table_pool_str36[sizeof("\000\247\204")];
-    char unicode_fold_table_pool_str37[sizeof("\000\253\204")];
-    char unicode_fold_table_pool_str38[sizeof("\000\034\205")];
-    char unicode_fold_table_pool_str39[sizeof("\000\034\211")];
-    char unicode_fold_table_pool_str40[sizeof("\001\014\205")];
-    char unicode_fold_table_pool_str41[sizeof("\001\014\211")];
-    char unicode_fold_table_pool_str42[sizeof("\000\246L")];
-    char unicode_fold_table_pool_str43[sizeof("\000\037\351")];
-    char unicode_fold_table_pool_str44[sizeof("\000\0379")];
-    char unicode_fold_table_pool_str45[sizeof("\000\0019")];
-    char unicode_fold_table_pool_str46[sizeof("\000\036J")];
-    char unicode_fold_table_pool_str47[sizeof("\000\037J")];
-    char unicode_fold_table_pool_str48[sizeof("\000\001J")];
-    char unicode_fold_table_pool_str49[sizeof("\000\247J")];
-    char unicode_fold_table_pool_str50[sizeof("\000\246\204")];
-    char unicode_fold_table_pool_str51[sizeof("\000\000J")];
-    char unicode_fold_table_pool_str52[sizeof("\000\034\204")];
-    char unicode_fold_table_pool_str53[sizeof("\001nJ")];
-    char unicode_fold_table_pool_str54[sizeof("\001\014\204")];
-    char unicode_fold_table_pool_str55[sizeof("\001\004\262")];
-    char unicode_fold_table_pool_str56[sizeof("\000,\262")];
-    char unicode_fold_table_pool_str57[sizeof("\000\004\262")];
-    char unicode_fold_table_pool_str58[sizeof("\000\036\262")];
-    char unicode_fold_table_pool_str59[sizeof("\000\037\262")];
-    char unicode_fold_table_pool_str60[sizeof("\000\001\262")];
-    char unicode_fold_table_pool_str61[sizeof("\000\247\262")];
-    char unicode_fold_table_pool_str62[sizeof("\000\253\262")];
-    char unicode_fold_table_pool_str63[sizeof("\000\246J")];
-    char unicode_fold_table_pool_str64[sizeof("\000\037\347")];
-    char unicode_fold_table_pool_str65[sizeof("\001n\262")];
-    char unicode_fold_table_pool_str66[sizeof("\001\004\270")];
-    char unicode_fold_table_pool_str67[sizeof("\000,\270")];
-    char unicode_fold_table_pool_str68[sizeof("\000\004\270")];
-    char unicode_fold_table_pool_str69[sizeof("\000\036\270")];
-    char unicode_fold_table_pool_str70[sizeof("\000\037\270")];
-    char unicode_fold_table_pool_str71[sizeof("\000\001\270")];
-    char unicode_fold_table_pool_str72[sizeof("\000\247\270")];
-    char unicode_fold_table_pool_str73[sizeof("\000\253\270")];
-    char unicode_fold_table_pool_str74[sizeof("\000\037\333")];
-    char unicode_fold_table_pool_str75[sizeof("\000\001\333")];
-    char unicode_fold_table_pool_str76[sizeof("\001n\270")];
-    char unicode_fold_table_pool_str77[sizeof("\000\034\262")];
-    char unicode_fold_table_pool_str78[sizeof("\000\000\333")];
-    char unicode_fold_table_pool_str79[sizeof("\001\014\262")];
-    char unicode_fold_table_pool_str80[sizeof("\000,\246")];
-    char unicode_fold_table_pool_str81[sizeof("\000\004\246")];
-    char unicode_fold_table_pool_str82[sizeof("\000\036\246")];
-    char unicode_fold_table_pool_str83[sizeof("\000\037\246")];
-    char unicode_fold_table_pool_str84[sizeof("\000\001\246")];
-    char unicode_fold_table_pool_str85[sizeof("\000\247\246")];
-    char unicode_fold_table_pool_str86[sizeof("\000\253\246")];
-    char unicode_fold_table_pool_str87[sizeof("\000\000\335")];
-    char unicode_fold_table_pool_str88[sizeof("\000\034\270")];
-    char unicode_fold_table_pool_str89[sizeof("\001n\246")];
-    char unicode_fold_table_pool_str90[sizeof("\000,\244")];
-    char unicode_fold_table_pool_str91[sizeof("\000\004\244")];
-    char unicode_fold_table_pool_str92[sizeof("\000\036\244")];
-    char unicode_fold_table_pool_str93[sizeof("\000\037\244")];
-    char unicode_fold_table_pool_str94[sizeof("\000\001\244")];
-    char unicode_fold_table_pool_str95[sizeof("\000\247\244")];
-    char unicode_fold_table_pool_str96[sizeof("\000\253\244")];
-    char unicode_fold_table_pool_str97[sizeof("\000\020\262")];
-    char unicode_fold_table_pool_str98[sizeof("\000\037\343")];
-    char unicode_fold_table_pool_str99[sizeof("\001n\244")];
-    char unicode_fold_table_pool_str100[sizeof("\001\004\267")];
-    char unicode_fold_table_pool_str101[sizeof("\000\034\246")];
-    char unicode_fold_table_pool_str102[sizeof("\000\037\373")];
-    char unicode_fold_table_pool_str103[sizeof("\001\014\246")];
-    char unicode_fold_table_pool_str104[sizeof("\000\037\267")];
-    char unicode_fold_table_pool_str105[sizeof("\000\001\267")];
-    char unicode_fold_table_pool_str106[sizeof("\000\000\337")];
-    char unicode_fold_table_pool_str107[sizeof("\000\253\267")];
-    char unicode_fold_table_pool_str108[sizeof("\000\020\270")];
-    char unicode_fold_table_pool_str109[sizeof("\000\3779")];
-    char unicode_fold_table_pool_str110[sizeof("\001n\267")];
-    char unicode_fold_table_pool_str111[sizeof("\000\034\244")];
-    char unicode_fold_table_pool_str113[sizeof("\001\014\244")];
-    char unicode_fold_table_pool_str114[sizeof("\000,\240")];
-    char unicode_fold_table_pool_str115[sizeof("\000\004\240")];
-    char unicode_fold_table_pool_str116[sizeof("\000\036\240")];
-    char unicode_fold_table_pool_str117[sizeof("\000\037\240")];
-    char unicode_fold_table_pool_str118[sizeof("\000\001\240")];
-    char unicode_fold_table_pool_str119[sizeof("\000\247\240")];
-    char unicode_fold_table_pool_str120[sizeof("\000\253\240")];
-    char unicode_fold_table_pool_str121[sizeof("\000\020\246")];
-    char unicode_fold_table_pool_str122[sizeof("\000\034\267")];
-    char unicode_fold_table_pool_str123[sizeof("\001n\240")];
-    char unicode_fold_table_pool_str124[sizeof("\000,\256")];
-    char unicode_fold_table_pool_str125[sizeof("\000\004\256")];
-    char unicode_fold_table_pool_str126[sizeof("\000\036\256")];
-    char unicode_fold_table_pool_str127[sizeof("\000\037\256")];
-    char unicode_fold_table_pool_str128[sizeof("\000\001\256")];
-    char unicode_fold_table_pool_str129[sizeof("\000\247\256")];
-    char unicode_fold_table_pool_str130[sizeof("\000\253\256")];
-    char unicode_fold_table_pool_str131[sizeof("\000\020\244")];
-    char unicode_fold_table_pool_str133[sizeof("\001n\256")];
-    char unicode_fold_table_pool_str134[sizeof("\000\003\377")];
-    char unicode_fold_table_pool_str135[sizeof("\000\034\240")];
-    char unicode_fold_table_pool_str136[sizeof("\000\003\367")];
-    char unicode_fold_table_pool_str137[sizeof("\001\014\240")];
-    char unicode_fold_table_pool_str138[sizeof("\001\004\316")];
-    char unicode_fold_table_pool_str139[sizeof("\000,\316")];
-    char unicode_fold_table_pool_str140[sizeof("\000\003\211")];
-    char unicode_fold_table_pool_str141[sizeof("\000\036\316")];
-    char unicode_fold_table_pool_str142[sizeof("\000\020\267")];
-    char unicode_fold_table_pool_str143[sizeof("\000\023\373")];
-    char unicode_fold_table_pool_str144[sizeof("\000\247\316")];
-    char unicode_fold_table_pool_str145[sizeof("\000\034\256")];
-    char unicode_fold_table_pool_str146[sizeof("\000\000\316")];
-    char unicode_fold_table_pool_str147[sizeof("\001\014\256")];
-    char unicode_fold_table_pool_str148[sizeof("\000,\254")];
-    char unicode_fold_table_pool_str149[sizeof("\000\004\254")];
-    char unicode_fold_table_pool_str150[sizeof("\000\036\254")];
-    char unicode_fold_table_pool_str151[sizeof("\000\037\254")];
-    char unicode_fold_table_pool_str152[sizeof("\000\001\254")];
-    char unicode_fold_table_pool_str153[sizeof("\000\247\254")];
-    char unicode_fold_table_pool_str154[sizeof("\000\253\254")];
-    char unicode_fold_table_pool_str155[sizeof("\000\020\240")];
-    char unicode_fold_table_pool_str156[sizeof("\000,g")];
-    char unicode_fold_table_pool_str157[sizeof("\001n\254")];
-    char unicode_fold_table_pool_str158[sizeof("\000,\242")];
-    char unicode_fold_table_pool_str159[sizeof("\000\004\242")];
-    char unicode_fold_table_pool_str160[sizeof("\000\036\242")];
-    char unicode_fold_table_pool_str161[sizeof("\000\037\242")];
-    char unicode_fold_table_pool_str162[sizeof("\000\001\242")];
-    char unicode_fold_table_pool_str163[sizeof("\000\247\242")];
-    char unicode_fold_table_pool_str164[sizeof("\000\253\242")];
-    char unicode_fold_table_pool_str165[sizeof("\000\020\256")];
-    char unicode_fold_table_pool_str167[sizeof("\001n\242")];
-    char unicode_fold_table_pool_str169[sizeof("\000\034\254")];
-    char unicode_fold_table_pool_str170[sizeof("\000\001\361")];
-    char unicode_fold_table_pool_str171[sizeof("\001\014\254")];
-    char unicode_fold_table_pool_str172[sizeof("\001\004'")];
-    char unicode_fold_table_pool_str173[sizeof("\000,'")];
-    char unicode_fold_table_pool_str174[sizeof("\000\004'")];
-    char unicode_fold_table_pool_str175[sizeof("\001\004\002")];
-    char unicode_fold_table_pool_str176[sizeof("\000,\002")];
-    char unicode_fold_table_pool_str177[sizeof("\000\004\002")];
-    char unicode_fold_table_pool_str178[sizeof("\000\036\002")];
-    char unicode_fold_table_pool_str179[sizeof("\000\034\242")];
-    char unicode_fold_table_pool_str180[sizeof("\000\001\002")];
-    char unicode_fold_table_pool_str181[sizeof("\001\014\242")];
-    char unicode_fold_table_pool_str182[sizeof("\000\037?")];
-    char unicode_fold_table_pool_str183[sizeof("\000\001?")];
-    char unicode_fold_table_pool_str184[sizeof("\001\004\266")];
-    char unicode_fold_table_pool_str185[sizeof("\000,\266")];
-    char unicode_fold_table_pool_str186[sizeof("\000\004\266")];
-    char unicode_fold_table_pool_str187[sizeof("\000\036\266")];
-    char unicode_fold_table_pool_str188[sizeof("\000\037\266")];
-    char unicode_fold_table_pool_str189[sizeof("\000\020\254")];
-    char unicode_fold_table_pool_str190[sizeof("\000\247\266")];
-    char unicode_fold_table_pool_str191[sizeof("\000\253\266")];
-    char unicode_fold_table_pool_str192[sizeof("\000,\353")];
-    char unicode_fold_table_pool_str193[sizeof("\001\030\262")];
-    char unicode_fold_table_pool_str194[sizeof("\001n\266")];
-    char unicode_fold_table_pool_str195[sizeof("\000\037\353")];
-    char unicode_fold_table_pool_str196[sizeof("\000\253w")];
-    char unicode_fold_table_pool_str197[sizeof("\001\004\302")];
-    char unicode_fold_table_pool_str198[sizeof("\000,\302")];
-    char unicode_fold_table_pool_str199[sizeof("\000\020\242")];
-    char unicode_fold_table_pool_str200[sizeof("\000\036\302")];
-    char unicode_fold_table_pool_str201[sizeof("\000\037\302")];
-    char unicode_fold_table_pool_str202[sizeof("\000\003\246")];
-    char unicode_fold_table_pool_str203[sizeof("\000\247\302")];
-    char unicode_fold_table_pool_str204[sizeof("\001\030\270")];
-    char unicode_fold_table_pool_str205[sizeof("\000\000\302")];
-    char unicode_fold_table_pool_str206[sizeof("\000\034\266")];
-    char unicode_fold_table_pool_str207[sizeof("\000\253s")];
-    char unicode_fold_table_pool_str208[sizeof("\001\004\260")];
-    char unicode_fold_table_pool_str209[sizeof("\000,\260")];
-    char unicode_fold_table_pool_str210[sizeof("\000\004\260")];
-    char unicode_fold_table_pool_str211[sizeof("\000\036\260")];
-    char unicode_fold_table_pool_str212[sizeof("\000\003\244")];
-    char unicode_fold_table_pool_str214[sizeof("\000\247\260")];
-    char unicode_fold_table_pool_str215[sizeof("\000\253\260")];
-    char unicode_fold_table_pool_str216[sizeof("\000\023\375")];
-    char unicode_fold_table_pool_str217[sizeof("\001\030\246")];
-    char unicode_fold_table_pool_str218[sizeof("\001n\260")];
-    char unicode_fold_table_pool_str219[sizeof("\000,\252")];
-    char unicode_fold_table_pool_str220[sizeof("\000\004\252")];
-    char unicode_fold_table_pool_str221[sizeof("\000\036\252")];
-    char unicode_fold_table_pool_str222[sizeof("\000\037\252")];
-    char unicode_fold_table_pool_str223[sizeof("\000,c")];
-    char unicode_fold_table_pool_str224[sizeof("\000\247\252")];
-    char unicode_fold_table_pool_str225[sizeof("\000\253\252")];
-    char unicode_fold_table_pool_str226[sizeof("\000\020\266")];
-    char unicode_fold_table_pool_str227[sizeof("\001\030\244")];
-    char unicode_fold_table_pool_str228[sizeof("\001n\252")];
-    char unicode_fold_table_pool_str229[sizeof("\001\015c")];
-    char unicode_fold_table_pool_str230[sizeof("\000\034\260")];
-    char unicode_fold_table_pool_str231[sizeof("\000$\270")];
-    char unicode_fold_table_pool_str232[sizeof("\001\014\260")];
-    char unicode_fold_table_pool_str233[sizeof("\001\004\035")];
-    char unicode_fold_table_pool_str234[sizeof("\000,\035")];
-    char unicode_fold_table_pool_str235[sizeof("\000\004\035")];
-    char unicode_fold_table_pool_str236[sizeof("\000\003\240")];
-    char unicode_fold_table_pool_str237[sizeof("\000\037\035")];
-    char unicode_fold_table_pool_str238[sizeof("\001\030\267")];
-    char unicode_fold_table_pool_str239[sizeof("\000\020\302")];
-    char unicode_fold_table_pool_str240[sizeof("\000\034\252")];
-    char unicode_fold_table_pool_str241[sizeof("\000\377'")];
-    char unicode_fold_table_pool_str242[sizeof("\001\014\252")];
-    char unicode_fold_table_pool_str243[sizeof("\000,\250")];
-    char unicode_fold_table_pool_str244[sizeof("\000\004\250")];
-    char unicode_fold_table_pool_str245[sizeof("\000\036\250")];
-    char unicode_fold_table_pool_str246[sizeof("\000\037\250")];
-    char unicode_fold_table_pool_str248[sizeof("\000\247\250")];
-    char unicode_fold_table_pool_str249[sizeof("\000\253\250")];
-    char unicode_fold_table_pool_str250[sizeof("\000\020\260")];
-    char unicode_fold_table_pool_str251[sizeof("\001\030\240")];
-    char unicode_fold_table_pool_str252[sizeof("\001n\250")];
-    char unicode_fold_table_pool_str253[sizeof("\000,\216")];
-    char unicode_fold_table_pool_str254[sizeof("\000\004\216")];
-    char unicode_fold_table_pool_str255[sizeof("\000\036\216")];
-    char unicode_fold_table_pool_str256[sizeof("\000\037\216")];
-    char unicode_fold_table_pool_str257[sizeof("\000\001\216")];
-    char unicode_fold_table_pool_str259[sizeof("\000\253\216")];
-    char unicode_fold_table_pool_str260[sizeof("\000\020\252")];
-    char unicode_fold_table_pool_str261[sizeof("\001\030\256")];
-    char unicode_fold_table_pool_str262[sizeof("\000\037\327")];
-    char unicode_fold_table_pool_str263[sizeof("\000\001\327")];
-    char unicode_fold_table_pool_str264[sizeof("\000\034\250")];
-    char unicode_fold_table_pool_str265[sizeof("\000$\267")];
-    char unicode_fold_table_pool_str266[sizeof("\001\014\250")];
-    char unicode_fold_table_pool_str267[sizeof("\001\004\264")];
-    char unicode_fold_table_pool_str268[sizeof("\000,\264")];
-    char unicode_fold_table_pool_str269[sizeof("\000\004\264")];
-    char unicode_fold_table_pool_str270[sizeof("\000\036\264")];
-    char unicode_fold_table_pool_str271[sizeof("\000\037\264")];
-    char unicode_fold_table_pool_str272[sizeof("\000\246\216")];
-    char unicode_fold_table_pool_str273[sizeof("\000\247\264")];
-    char unicode_fold_table_pool_str274[sizeof("\000\253\264")];
-    char unicode_fold_table_pool_str275[sizeof("\000\005\012")];
-    char unicode_fold_table_pool_str276[sizeof("\001\014\216")];
-    char unicode_fold_table_pool_str277[sizeof("\001n\264")];
-    char unicode_fold_table_pool_str278[sizeof("\001\005\205")];
-    char unicode_fold_table_pool_str279[sizeof("\001\005\211")];
-    char unicode_fold_table_pool_str280[sizeof("\000\004\372")];
-    char unicode_fold_table_pool_str281[sizeof("\000\036\372")];
-    char unicode_fold_table_pool_str282[sizeof("\000\037\372")];
-    char unicode_fold_table_pool_str283[sizeof("\000\001\372")];
-    char unicode_fold_table_pool_str284[sizeof("\000\020\250")];
-    char unicode_fold_table_pool_str285[sizeof("\001\030\254")];
-    char unicode_fold_table_pool_str286[sizeof("\000\005L")];
-    char unicode_fold_table_pool_str287[sizeof("\000\037Y")];
-    char unicode_fold_table_pool_str288[sizeof("\000\003\361")];
-    char unicode_fold_table_pool_str289[sizeof("\000\034\264")];
-    char unicode_fold_table_pool_str290[sizeof("\001\015Y")];
-    char unicode_fold_table_pool_str291[sizeof("\000\000Y")];
-    char unicode_fold_table_pool_str292[sizeof("\001\005\204")];
-    char unicode_fold_table_pool_str293[sizeof("\001nY")];
-    char unicode_fold_table_pool_str294[sizeof("\000\003\375")];
-    char unicode_fold_table_pool_str295[sizeof("\001\030\242")];
-    char unicode_fold_table_pool_str296[sizeof("\000,\220")];
-    char unicode_fold_table_pool_str297[sizeof("\000\004\220")];
-    char unicode_fold_table_pool_str298[sizeof("\000\036\220")];
-    char unicode_fold_table_pool_str299[sizeof("\000\037\220")];
-    char unicode_fold_table_pool_str300[sizeof("\000\001\220")];
-    char unicode_fold_table_pool_str301[sizeof("\000\247\220")];
-    char unicode_fold_table_pool_str302[sizeof("\000\253\220")];
-    char unicode_fold_table_pool_str303[sizeof("\000$\316")];
-    char unicode_fold_table_pool_str304[sizeof("\000\0059")];
-    char unicode_fold_table_pool_str305[sizeof("\001\351\012")];
-    char unicode_fold_table_pool_str306[sizeof("\001\004\307")];
-    char unicode_fold_table_pool_str307[sizeof("\000\005J")];
-    char unicode_fold_table_pool_str308[sizeof("\000\004\307")];
-    char unicode_fold_table_pool_str309[sizeof("\000\020\264")];
-    char unicode_fold_table_pool_str310[sizeof("\000\037\307")];
-    char unicode_fold_table_pool_str311[sizeof("\000\001\307")];
-    char unicode_fold_table_pool_str312[sizeof("\000\247\307")];
-    char unicode_fold_table_pool_str313[sizeof("\001\004\321")];
-    char unicode_fold_table_pool_str314[sizeof("\000\000\307")];
-    char unicode_fold_table_pool_str315[sizeof("\000\246\220")];
-    char unicode_fold_table_pool_str316[sizeof("\000\253q")];
-    char unicode_fold_table_pool_str317[sizeof("\000\034\220")];
-    char unicode_fold_table_pool_str318[sizeof("\000\001\321")];
-    char unicode_fold_table_pool_str319[sizeof("\001\014\220")];
-    char unicode_fold_table_pool_str320[sizeof("\000\003\302")];
-    char unicode_fold_table_pool_str321[sizeof("\000\000\321")];
-    char unicode_fold_table_pool_str322[sizeof("\001\030\266")];
-    char unicode_fold_table_pool_str323[sizeof("\000\023\372")];
-    char unicode_fold_table_pool_str324[sizeof("\000,\230")];
-    char unicode_fold_table_pool_str325[sizeof("\000\004\230")];
-    char unicode_fold_table_pool_str326[sizeof("\000\036\230")];
-    char unicode_fold_table_pool_str327[sizeof("\000\037\230")];
-    char unicode_fold_table_pool_str328[sizeof("\000\001\230")];
-    char unicode_fold_table_pool_str329[sizeof("\000\247\230")];
-    char unicode_fold_table_pool_str330[sizeof("\000\253\230")];
-    char unicode_fold_table_pool_str331[sizeof("\000\003\260")];
-    char unicode_fold_table_pool_str332[sizeof("\000,\226")];
-    char unicode_fold_table_pool_str333[sizeof("\000\004\226")];
-    char unicode_fold_table_pool_str334[sizeof("\000\036\226")];
-    char unicode_fold_table_pool_str335[sizeof("\000\037\226")];
-    char unicode_fold_table_pool_str336[sizeof("\000\001\226")];
-    char unicode_fold_table_pool_str337[sizeof("\000\247\226")];
-    char unicode_fold_table_pool_str338[sizeof("\000\253\226")];
-    char unicode_fold_table_pool_str339[sizeof("\000\004\376")];
-    char unicode_fold_table_pool_str340[sizeof("\000\036\376")];
-    char unicode_fold_table_pool_str341[sizeof("\000\003\252")];
-    char unicode_fold_table_pool_str342[sizeof("\000\001\376")];
-    char unicode_fold_table_pool_str343[sizeof("\000\246\230")];
-    char unicode_fold_table_pool_str345[sizeof("\000\034\230")];
-    char unicode_fold_table_pool_str346[sizeof("\001\030\260")];
-    char unicode_fold_table_pool_str347[sizeof("\001\014\230")];
-    char unicode_fold_table_pool_str348[sizeof("\000\020\307")];
-    char unicode_fold_table_pool_str349[sizeof("\000$\266")];
-    char unicode_fold_table_pool_str350[sizeof("\000\3777")];
-    char unicode_fold_table_pool_str351[sizeof("\000\246\226")];
-    char unicode_fold_table_pool_str353[sizeof("\000\034\226")];
-    char unicode_fold_table_pool_str354[sizeof("\000!g")];
-    char unicode_fold_table_pool_str355[sizeof("\001\014\226")];
-    char unicode_fold_table_pool_str356[sizeof("\001\030\252")];
-    char unicode_fold_table_pool_str357[sizeof("\001\004\276")];
-    char unicode_fold_table_pool_str358[sizeof("\000,\276")];
-    char unicode_fold_table_pool_str359[sizeof("\000\004\276")];
-    char unicode_fold_table_pool_str360[sizeof("\000\036\276")];
-    char unicode_fold_table_pool_str361[sizeof("\000\037\276")];
-    char unicode_fold_table_pool_str362[sizeof("\000$\302")];
-    char unicode_fold_table_pool_str363[sizeof("\000\247\276")];
-    char unicode_fold_table_pool_str364[sizeof("\000\253\276")];
-    char unicode_fold_table_pool_str365[sizeof("\000\003\250")];
-    char unicode_fold_table_pool_str366[sizeof("\001\004\274")];
-    char unicode_fold_table_pool_str367[sizeof("\000,\274")];
-    char unicode_fold_table_pool_str368[sizeof("\000\004\274")];
-    char unicode_fold_table_pool_str369[sizeof("\000\036\274")];
-    char unicode_fold_table_pool_str370[sizeof("\000\037\274")];
-    char unicode_fold_table_pool_str371[sizeof("\000\001\274")];
-    char unicode_fold_table_pool_str372[sizeof("\000\247\274")];
-    char unicode_fold_table_pool_str373[sizeof("\000\253\274")];
-    char unicode_fold_table_pool_str374[sizeof("\000\001\325")];
-    char unicode_fold_table_pool_str375[sizeof("\000\003\216")];
-    char unicode_fold_table_pool_str377[sizeof("\000\000\325")];
-    char unicode_fold_table_pool_str379[sizeof("\000\034\276")];
-    char unicode_fold_table_pool_str380[sizeof("\001\030\250")];
-    char unicode_fold_table_pool_str381[sizeof("\001\004\272")];
-    char unicode_fold_table_pool_str382[sizeof("\000,\272")];
-    char unicode_fold_table_pool_str383[sizeof("\000\004\272")];
-    char unicode_fold_table_pool_str384[sizeof("\000\036\272")];
-    char unicode_fold_table_pool_str385[sizeof("\000\037\272")];
-    char unicode_fold_table_pool_str386[sizeof("\001\015e")];
-    char unicode_fold_table_pool_str387[sizeof("\000\247\272")];
-    char unicode_fold_table_pool_str388[sizeof("\000\253\272")];
-    char unicode_fold_table_pool_str389[sizeof("\000,u")];
-    char unicode_fold_table_pool_str390[sizeof("\000,\224")];
-    char unicode_fold_table_pool_str391[sizeof("\000\004\224")];
-    char unicode_fold_table_pool_str392[sizeof("\000\036\224")];
-    char unicode_fold_table_pool_str393[sizeof("\000\037\224")];
-    char unicode_fold_table_pool_str394[sizeof("\000\001\224")];
-    char unicode_fold_table_pool_str395[sizeof("\000\253u")];
-    char unicode_fold_table_pool_str396[sizeof("\000\253\224")];
-    char unicode_fold_table_pool_str397[sizeof("\001\015U")];
-    char unicode_fold_table_pool_str398[sizeof("\000\000U")];
-    char unicode_fold_table_pool_str399[sizeof("\000\020\276")];
-    char unicode_fold_table_pool_str400[sizeof("\001nU")];
-    char unicode_fold_table_pool_str401[sizeof("\000\003\372")];
-    char unicode_fold_table_pool_str402[sizeof("\001\004\315")];
-    char unicode_fold_table_pool_str403[sizeof("\000\034\272")];
-    char unicode_fold_table_pool_str404[sizeof("\000\004\315")];
-    char unicode_fold_table_pool_str405[sizeof("\001\030\264")];
-    char unicode_fold_table_pool_str407[sizeof("\000\001\315")];
-    char unicode_fold_table_pool_str408[sizeof("\000\020\274")];
-    char unicode_fold_table_pool_str409[sizeof("\000\246\224")];
-    char unicode_fold_table_pool_str410[sizeof("\000\000\315")];
-    char unicode_fold_table_pool_str411[sizeof("\000\034\224")];
-    char unicode_fold_table_pool_str413[sizeof("\001\014\224")];
-    char unicode_fold_table_pool_str414[sizeof("\000,\222")];
-    char unicode_fold_table_pool_str415[sizeof("\000\004\222")];
-    char unicode_fold_table_pool_str416[sizeof("\000\036\222")];
-    char unicode_fold_table_pool_str417[sizeof("\000\037\222")];
-    char unicode_fold_table_pool_str418[sizeof("\000\003\220")];
-    char unicode_fold_table_pool_str419[sizeof("\000\247\222")];
-    char unicode_fold_table_pool_str420[sizeof("\000\253\222")];
-    char unicode_fold_table_pool_str421[sizeof("\000!c")];
-    char unicode_fold_table_pool_str422[sizeof("\000,\206")];
-    char unicode_fold_table_pool_str423[sizeof("\000\020\272")];
-    char unicode_fold_table_pool_str424[sizeof("\000\036\206")];
-    char unicode_fold_table_pool_str425[sizeof("\000\037\206")];
-    char unicode_fold_table_pool_str426[sizeof("\000\001\206")];
-    char unicode_fold_table_pool_str427[sizeof("\000\247\206")];
-    char unicode_fold_table_pool_str428[sizeof("\000\253\206")];
-    char unicode_fold_table_pool_str429[sizeof("\001\004\026")];
-    char unicode_fold_table_pool_str430[sizeof("\000,\026")];
-    char unicode_fold_table_pool_str431[sizeof("\000\004\026")];
-    char unicode_fold_table_pool_str432[sizeof("\000\036\026")];
-    char unicode_fold_table_pool_str433[sizeof("\000\246\222")];
-    char unicode_fold_table_pool_str434[sizeof("\000\001\026")];
-    char unicode_fold_table_pool_str435[sizeof("\000\034\222")];
-    char unicode_fold_table_pool_str436[sizeof("\000\003\321")];
-    char unicode_fold_table_pool_str437[sizeof("\001\014\222")];
-    char unicode_fold_table_pool_str439[sizeof("\000\005\002")];
-    char unicode_fold_table_pool_str441[sizeof("\000\246\206")];
-    char unicode_fold_table_pool_str442[sizeof("\000\005?")];
-    char unicode_fold_table_pool_str443[sizeof("\000\034\206")];
-    char unicode_fold_table_pool_str444[sizeof("\000\020\315")];
-    char unicode_fold_table_pool_str445[sizeof("\001\014\206")];
-    char unicode_fold_table_pool_str446[sizeof("\000\003\230")];
-    char unicode_fold_table_pool_str447[sizeof("\000,\232")];
-    char unicode_fold_table_pool_str448[sizeof("\000\004\232")];
-    char unicode_fold_table_pool_str449[sizeof("\000\036\232")];
-    char unicode_fold_table_pool_str450[sizeof("\000\037\232")];
-    char unicode_fold_table_pool_str451[sizeof("\001\005w")];
-    char unicode_fold_table_pool_str452[sizeof("\000\247\232")];
-    char unicode_fold_table_pool_str453[sizeof("\000\253\232")];
-    char unicode_fold_table_pool_str454[sizeof("\000\003\226")];
-    char unicode_fold_table_pool_str455[sizeof("\000,\212")];
-    char unicode_fold_table_pool_str456[sizeof("\000\004\212")];
-    char unicode_fold_table_pool_str457[sizeof("\000\036\212")];
-    char unicode_fold_table_pool_str458[sizeof("\000\037\212")];
-    char unicode_fold_table_pool_str459[sizeof("\000\001\212")];
-    char unicode_fold_table_pool_str460[sizeof("\000\003\376")];
-    char unicode_fold_table_pool_str461[sizeof("\000\253\212")];
-    char unicode_fold_table_pool_str462[sizeof("\001\005s")];
-    char unicode_fold_table_pool_str463[sizeof("\000\037\331")];
-    char unicode_fold_table_pool_str464[sizeof("\000\001\331")];
-    char unicode_fold_table_pool_str466[sizeof("\000\246\232")];
-    char unicode_fold_table_pool_str467[sizeof("\000\000\331")];
-    char unicode_fold_table_pool_str468[sizeof("\000\034\232")];
-    char unicode_fold_table_pool_str469[sizeof("\001\351\002")];
-    char unicode_fold_table_pool_str470[sizeof("\001\014\232")];
-    char unicode_fold_table_pool_str471[sizeof("\000$\307")];
-    char unicode_fold_table_pool_str472[sizeof("\000\036>")];
-    char unicode_fold_table_pool_str473[sizeof("\000\037>")];
-    char unicode_fold_table_pool_str474[sizeof("\000\246\212")];
-    char unicode_fold_table_pool_str475[sizeof("\000\247>")];
-    char unicode_fold_table_pool_str477[sizeof("\000,\202")];
-    char unicode_fold_table_pool_str478[sizeof("\001\014\212")];
-    char unicode_fold_table_pool_str479[sizeof("\000\036\202")];
-    char unicode_fold_table_pool_str480[sizeof("\000\037\202")];
-    char unicode_fold_table_pool_str481[sizeof("\000\001\202")];
-    char unicode_fold_table_pool_str482[sizeof("\000\247\202")];
-    char unicode_fold_table_pool_str483[sizeof("\000\253\202")];
-    char unicode_fold_table_pool_str484[sizeof("\000,\200")];
-    char unicode_fold_table_pool_str485[sizeof("\000\004\200")];
-    char unicode_fold_table_pool_str486[sizeof("\000\036\200")];
-    char unicode_fold_table_pool_str487[sizeof("\000\037\200")];
-    char unicode_fold_table_pool_str489[sizeof("\000\247\200")];
-    char unicode_fold_table_pool_str490[sizeof("\000\253\200")];
-    char unicode_fold_table_pool_str491[sizeof("\000\037\253")];
-    char unicode_fold_table_pool_str492[sizeof("\000\003\325")];
-    char unicode_fold_table_pool_str493[sizeof("\000\247\253")];
-    char unicode_fold_table_pool_str494[sizeof("\000\253\253")];
-    char unicode_fold_table_pool_str495[sizeof("\001\030\276")];
-    char unicode_fold_table_pool_str496[sizeof("\000\246\202")];
-    char unicode_fold_table_pool_str497[sizeof("\001n\253")];
-    char unicode_fold_table_pool_str498[sizeof("\000\034\202")];
-    char unicode_fold_table_pool_str500[sizeof("\001\014\202")];
-    char unicode_fold_table_pool_str502[sizeof("\000\002\012")];
-    char unicode_fold_table_pool_str503[sizeof("\000\246\200")];
-    char unicode_fold_table_pool_str504[sizeof("\001\030\274")];
-    char unicode_fold_table_pool_str505[sizeof("\000\034\200")];
-    char unicode_fold_table_pool_str506[sizeof("\000\0360")];
-    char unicode_fold_table_pool_str507[sizeof("\001\014\200")];
-    char unicode_fold_table_pool_str508[sizeof("\000\0010")];
-    char unicode_fold_table_pool_str509[sizeof("\000\034\253")];
-    char unicode_fold_table_pool_str511[sizeof("\001\014\253")];
-    char unicode_fold_table_pool_str512[sizeof("\000\003\224")];
-    char unicode_fold_table_pool_str513[sizeof("\000\002L")];
-    char unicode_fold_table_pool_str514[sizeof("\001\005\216")];
-    char unicode_fold_table_pool_str515[sizeof("\000\037\213")];
-    char unicode_fold_table_pool_str516[sizeof("\000\001\213")];
-    char unicode_fold_table_pool_str517[sizeof("\000\247\213")];
-    char unicode_fold_table_pool_str518[sizeof("\000\253\213")];
-    char unicode_fold_table_pool_str519[sizeof("\001\030\272")];
-    char unicode_fold_table_pool_str520[sizeof("\001\004\304")];
-    char unicode_fold_table_pool_str521[sizeof("\000,\304")];
-    char unicode_fold_table_pool_str522[sizeof("\000$\276")];
-    char unicode_fold_table_pool_str523[sizeof("\000\036\304")];
-    char unicode_fold_table_pool_str524[sizeof("\000\037\304")];
-    char unicode_fold_table_pool_str525[sizeof("\000\001\304")];
-    char unicode_fold_table_pool_str526[sizeof("\000\247\304")];
-    char unicode_fold_table_pool_str527[sizeof("\001\351\035")];
-    char unicode_fold_table_pool_str528[sizeof("\000\000\304")];
-    char unicode_fold_table_pool_str529[sizeof("\000\020\253")];
-    char unicode_fold_table_pool_str530[sizeof("\000\000O")];
-    char unicode_fold_table_pool_str531[sizeof("\000$\274")];
-    char unicode_fold_table_pool_str532[sizeof("\001nO")];
-    char unicode_fold_table_pool_str533[sizeof("\001\004\263")];
-    char unicode_fold_table_pool_str534[sizeof("\000\002J")];
-    char unicode_fold_table_pool_str535[sizeof("\001\014\213")];
-    char unicode_fold_table_pool_str536[sizeof("\000\003\222")];
-    char unicode_fold_table_pool_str537[sizeof("\000\037\263")];
-    char unicode_fold_table_pool_str538[sizeof("\000\001\263")];
-    char unicode_fold_table_pool_str539[sizeof("\000\247\263")];
-    char unicode_fold_table_pool_str540[sizeof("\000\253\263")];
-    char unicode_fold_table_pool_str542[sizeof("\001\004\261")];
-    char unicode_fold_table_pool_str543[sizeof("\001n\263")];
-    char unicode_fold_table_pool_str544[sizeof("\000\003\206")];
-    char unicode_fold_table_pool_str545[sizeof("\000\0057")];
-    char unicode_fold_table_pool_str546[sizeof("\000$\272")];
-    char unicode_fold_table_pool_str547[sizeof("\000\001\261")];
-    char unicode_fold_table_pool_str548[sizeof("\000\247\261")];
-    char unicode_fold_table_pool_str549[sizeof("\000\253\261")];
-    char unicode_fold_table_pool_str550[sizeof("\000\037\251")];
-    char unicode_fold_table_pool_str551[sizeof("\000\001\251")];
-    char unicode_fold_table_pool_str552[sizeof("\001n\261")];
-    char unicode_fold_table_pool_str553[sizeof("\000\253\251")];
-    char unicode_fold_table_pool_str555[sizeof("\000\034\263")];
-    char unicode_fold_table_pool_str556[sizeof("\001n\251")];
-    char unicode_fold_table_pool_str557[sizeof("\001\005\220")];
-    char unicode_fold_table_pool_str558[sizeof("\001\004\024")];
-    char unicode_fold_table_pool_str559[sizeof("\000,\024")];
-    char unicode_fold_table_pool_str560[sizeof("\000\004\024")];
-    char unicode_fold_table_pool_str561[sizeof("\000\036\024")];
-    char unicode_fold_table_pool_str562[sizeof("\000\020\304")];
-    char unicode_fold_table_pool_str563[sizeof("\000\001\024")];
-    char unicode_fold_table_pool_str564[sizeof("\000\034\261")];
-    char unicode_fold_table_pool_str566[sizeof("\001\014\261")];
-    char unicode_fold_table_pool_str567[sizeof("\000$\315")];
-    char unicode_fold_table_pool_str568[sizeof("\000\034\251")];
-    char unicode_fold_table_pool_str569[sizeof("\000\003\232")];
-    char unicode_fold_table_pool_str570[sizeof("\001\014\251")];
-    char unicode_fold_table_pool_str571[sizeof("\001\005q")];
-    char unicode_fold_table_pool_str572[sizeof("\000\3770")];
-    char unicode_fold_table_pool_str573[sizeof("\000\037\247")];
-    char unicode_fold_table_pool_str574[sizeof("\000\001\247")];
-    char unicode_fold_table_pool_str575[sizeof("\000\020\263")];
-    char unicode_fold_table_pool_str576[sizeof("\000\253\247")];
-    char unicode_fold_table_pool_str577[sizeof("\000\003\212")];
-    char unicode_fold_table_pool_str578[sizeof("\000!e")];
-    char unicode_fold_table_pool_str579[sizeof("\001n\247")];
-    char unicode_fold_table_pool_str580[sizeof("\000,\236")];
-    char unicode_fold_table_pool_str581[sizeof("\000\004\236")];
-    char unicode_fold_table_pool_str582[sizeof("\000\036\236")];
-    char unicode_fold_table_pool_str583[sizeof("\000\037\236")];
-    char unicode_fold_table_pool_str584[sizeof("\000\020\261")];
-    char unicode_fold_table_pool_str585[sizeof("\000\247\236")];
-    char unicode_fold_table_pool_str586[sizeof("\000\253\236")];
-    char unicode_fold_table_pool_str588[sizeof("\000\020\251")];
-    char unicode_fold_table_pool_str589[sizeof("\000,o")];
-    char unicode_fold_table_pool_str591[sizeof("\000\034\247")];
-    char unicode_fold_table_pool_str592[sizeof("\000\037o")];
-    char unicode_fold_table_pool_str593[sizeof("\001\014\247")];
-    char unicode_fold_table_pool_str594[sizeof("\001\004\034")];
-    char unicode_fold_table_pool_str595[sizeof("\000,\034")];
-    char unicode_fold_table_pool_str596[sizeof("\000\004\034")];
-    char unicode_fold_table_pool_str597[sizeof("\000\036\034")];
-    char unicode_fold_table_pool_str598[sizeof("\000\037\034")];
-    char unicode_fold_table_pool_str599[sizeof("\000\001\034")];
-    char unicode_fold_table_pool_str600[sizeof("\000\247\365")];
-    char unicode_fold_table_pool_str601[sizeof("\000\034\236")];
-    char unicode_fold_table_pool_str603[sizeof("\001\014\236")];
-    char unicode_fold_table_pool_str604[sizeof("\001\004\032")];
-    char unicode_fold_table_pool_str605[sizeof("\000,\032")];
-    char unicode_fold_table_pool_str606[sizeof("\000\004\032")];
-    char unicode_fold_table_pool_str607[sizeof("\000\036\032")];
-    char unicode_fold_table_pool_str608[sizeof("\000\037\032")];
-    char unicode_fold_table_pool_str609[sizeof("\000\001\032")];
-    char unicode_fold_table_pool_str610[sizeof("\000\003\253")];
-    char unicode_fold_table_pool_str611[sizeof("\000\020\247")];
-    char unicode_fold_table_pool_str612[sizeof("\000,\234")];
-    char unicode_fold_table_pool_str613[sizeof("\000\004\234")];
-    char unicode_fold_table_pool_str615[sizeof("\000\037\234")];
-    char unicode_fold_table_pool_str616[sizeof("\000\001\234")];
-    char unicode_fold_table_pool_str617[sizeof("\000\247\234")];
-    char unicode_fold_table_pool_str618[sizeof("\000\253\234")];
-    char unicode_fold_table_pool_str620[sizeof("\000,\214")];
-    char unicode_fold_table_pool_str621[sizeof("\000\004\214")];
-    char unicode_fold_table_pool_str622[sizeof("\000\036\214")];
-    char unicode_fold_table_pool_str623[sizeof("\000\037\214")];
-    char unicode_fold_table_pool_str624[sizeof("\000\373\002")];
-    char unicode_fold_table_pool_str625[sizeof("\001\030\253")];
-    char unicode_fold_table_pool_str626[sizeof("\000\253\214")];
-    char unicode_fold_table_pool_str627[sizeof("\001\004\030")];
-    char unicode_fold_table_pool_str628[sizeof("\000,\030")];
-    char unicode_fold_table_pool_str629[sizeof("\000\004\030")];
-    char unicode_fold_table_pool_str630[sizeof("\000\036\030")];
-    char unicode_fold_table_pool_str631[sizeof("\000\037\030")];
-    char unicode_fold_table_pool_str632[sizeof("\000\001\030")];
-    char unicode_fold_table_pool_str633[sizeof("\000\034\234")];
-    char unicode_fold_table_pool_str634[sizeof("\000,\210")];
-    char unicode_fold_table_pool_str635[sizeof("\001\014\234")];
-    char unicode_fold_table_pool_str636[sizeof("\000\036\210")];
-    char unicode_fold_table_pool_str637[sizeof("\000\037\210")];
-    char unicode_fold_table_pool_str639[sizeof("\000\246\214")];
-    char unicode_fold_table_pool_str640[sizeof("\000\253\210")];
-    char unicode_fold_table_pool_str643[sizeof("\001\014\214")];
-    char unicode_fold_table_pool_str644[sizeof("\001\004\016")];
-    char unicode_fold_table_pool_str645[sizeof("\000,\016")];
-    char unicode_fold_table_pool_str646[sizeof("\000\004\016")];
-    char unicode_fold_table_pool_str647[sizeof("\000\036\016")];
-    char unicode_fold_table_pool_str648[sizeof("\000\037\016")];
-    char unicode_fold_table_pool_str649[sizeof("\000\001\016")];
-    char unicode_fold_table_pool_str650[sizeof("\001\005u")];
-    char unicode_fold_table_pool_str651[sizeof("\001\005\224")];
-    char unicode_fold_table_pool_str653[sizeof("\000\246\210")];
-    char unicode_fold_table_pool_str654[sizeof("\000\005U")];
-    char unicode_fold_table_pool_str655[sizeof("\000\034\210")];
-    char unicode_fold_table_pool_str657[sizeof("\001\014\210")];
-    char unicode_fold_table_pool_str658[sizeof("\001\004\014")];
-    char unicode_fold_table_pool_str659[sizeof("\000,\014")];
-    char unicode_fold_table_pool_str660[sizeof("\000\004\014")];
-    char unicode_fold_table_pool_str661[sizeof("\000\036\014")];
-    char unicode_fold_table_pool_str662[sizeof("\000\037\014")];
-    char unicode_fold_table_pool_str663[sizeof("\000\001\014")];
-    char unicode_fold_table_pool_str664[sizeof("\001\015a")];
-    char unicode_fold_table_pool_str665[sizeof("\000\036N")];
-    char unicode_fold_table_pool_str666[sizeof("\000\002\002")];
-    char unicode_fold_table_pool_str667[sizeof("\000\001N")];
-    char unicode_fold_table_pool_str668[sizeof("\000\247N")];
-    char unicode_fold_table_pool_str669[sizeof("\000\003\251")];
-    char unicode_fold_table_pool_str670[sizeof("\000\000N")];
-    char unicode_fold_table_pool_str671[sizeof("\001\030\263")];
-    char unicode_fold_table_pool_str672[sizeof("\001nN")];
-    char unicode_fold_table_pool_str675[sizeof("\001\005\222")];
-    char unicode_fold_table_pool_str676[sizeof("\001\004\006")];
-    char unicode_fold_table_pool_str677[sizeof("\000,\006")];
-    char unicode_fold_table_pool_str678[sizeof("\000\004\006")];
-    char unicode_fold_table_pool_str679[sizeof("\000\036\006")];
-    char unicode_fold_table_pool_str680[sizeof("\001\030\261")];
-    char unicode_fold_table_pool_str681[sizeof("\000\001\006")];
-    char unicode_fold_table_pool_str682[sizeof("\000\246N")];
-    char unicode_fold_table_pool_str683[sizeof("\001\005\206")];
-    char unicode_fold_table_pool_str684[sizeof("\001\030\251")];
-    char unicode_fold_table_pool_str685[sizeof("\000$\304")];
-    char unicode_fold_table_pool_str686[sizeof("\001\004\010")];
-    char unicode_fold_table_pool_str687[sizeof("\000,\010")];
-    char unicode_fold_table_pool_str688[sizeof("\000\004\010")];
-    char unicode_fold_table_pool_str689[sizeof("\000\036\010")];
-    char unicode_fold_table_pool_str690[sizeof("\000\037\010")];
-    char unicode_fold_table_pool_str691[sizeof("\000\001\010")];
-    char unicode_fold_table_pool_str692[sizeof("\000\003\247")];
-    char unicode_fold_table_pool_str693[sizeof("\000\005\026")];
-    char unicode_fold_table_pool_str694[sizeof("\001\004\004")];
-    char unicode_fold_table_pool_str695[sizeof("\000,\004")];
-    char unicode_fold_table_pool_str696[sizeof("\000\004\004")];
-    char unicode_fold_table_pool_str697[sizeof("\000\036\004")];
-    char unicode_fold_table_pool_str698[sizeof("\000\3775")];
-    char unicode_fold_table_pool_str699[sizeof("\000\001\004")];
-    char unicode_fold_table_pool_str702[sizeof("\000\003\236")];
-    char unicode_fold_table_pool_str703[sizeof("\001\004\000")];
-    char unicode_fold_table_pool_str704[sizeof("\000,\000")];
-    char unicode_fold_table_pool_str705[sizeof("\000\004\000")];
-    char unicode_fold_table_pool_str706[sizeof("\000\036\000")];
-    char unicode_fold_table_pool_str707[sizeof("\001\030\247")];
-    char unicode_fold_table_pool_str708[sizeof("\000\001\000")];
-    char unicode_fold_table_pool_str709[sizeof("\000,*")];
-    char unicode_fold_table_pool_str710[sizeof("\000\004*")];
-    char unicode_fold_table_pool_str711[sizeof("\000\036*")];
-    char unicode_fold_table_pool_str712[sizeof("\000\037*")];
-    char unicode_fold_table_pool_str713[sizeof("\000\001*")];
-    char unicode_fold_table_pool_str714[sizeof("\000\247*")];
-    char unicode_fold_table_pool_str715[sizeof("\000,m")];
-    char unicode_fold_table_pool_str716[sizeof("\001\005\212")];
-    char unicode_fold_table_pool_str717[sizeof("\000\003\365")];
-    char unicode_fold_table_pool_str718[sizeof("\000\037m")];
-    char unicode_fold_table_pool_str719[sizeof("\001\004&")];
-    char unicode_fold_table_pool_str720[sizeof("\000,&")];
-    char unicode_fold_table_pool_str721[sizeof("\000\004&")];
-    char unicode_fold_table_pool_str722[sizeof("\000\036&")];
-    char unicode_fold_table_pool_str723[sizeof("\001\351\026")];
-    char unicode_fold_table_pool_str724[sizeof("\000\001&")];
-    char unicode_fold_table_pool_str725[sizeof("\000\247&")];
-    char unicode_fold_table_pool_str726[sizeof("\000,.")];
-    char unicode_fold_table_pool_str727[sizeof("\000\004.")];
-    char unicode_fold_table_pool_str728[sizeof("\000\036.")];
-    char unicode_fold_table_pool_str729[sizeof("\000\037.")];
-    char unicode_fold_table_pool_str730[sizeof("\000\001.")];
-    char unicode_fold_table_pool_str731[sizeof("\000\247.")];
-    char unicode_fold_table_pool_str733[sizeof("\000\005>")];
-    char unicode_fold_table_pool_str734[sizeof("\000\003\234")];
-    char unicode_fold_table_pool_str735[sizeof("\000,d")];
-    char unicode_fold_table_pool_str736[sizeof("\000\004d")];
-    char unicode_fold_table_pool_str737[sizeof("\000\036d")];
-    char unicode_fold_table_pool_str738[sizeof("\001\005\202")];
-    char unicode_fold_table_pool_str739[sizeof("\000\001d")];
-    char unicode_fold_table_pool_str740[sizeof("\000\247d")];
-    char unicode_fold_table_pool_str741[sizeof("\001\015d")];
-    char unicode_fold_table_pool_str742[sizeof("\000\003\214")];
-    char unicode_fold_table_pool_str745[sizeof("\001\005\200")];
-    char unicode_fold_table_pool_str746[sizeof("\000,,")];
-    char unicode_fold_table_pool_str747[sizeof("\000\004,")];
-    char unicode_fold_table_pool_str748[sizeof("\000\036,")];
-    char unicode_fold_table_pool_str749[sizeof("\000\037,")];
-    char unicode_fold_table_pool_str750[sizeof("\000\001,")];
-    char unicode_fold_table_pool_str751[sizeof("\000\247,")];
-    char unicode_fold_table_pool_str752[sizeof("\001\015W")];
-    char unicode_fold_table_pool_str753[sizeof("\000\000W")];
-    char unicode_fold_table_pool_str754[sizeof("\000\246d")];
-    char unicode_fold_table_pool_str755[sizeof("\001nW")];
-    char unicode_fold_table_pool_str756[sizeof("\000\003\210")];
-    char unicode_fold_table_pool_str757[sizeof("\000,(")];
-    char unicode_fold_table_pool_str758[sizeof("\000\004(")];
-    char unicode_fold_table_pool_str759[sizeof("\000\036(")];
-    char unicode_fold_table_pool_str760[sizeof("\000\037(")];
-    char unicode_fold_table_pool_str761[sizeof("\000\001(")];
-    char unicode_fold_table_pool_str762[sizeof("\000\247(")];
-    char unicode_fold_table_pool_str763[sizeof("\001\004$")];
-    char unicode_fold_table_pool_str764[sizeof("\000,$")];
-    char unicode_fold_table_pool_str765[sizeof("\000\004$")];
-    char unicode_fold_table_pool_str766[sizeof("\000\036$")];
-    char unicode_fold_table_pool_str768[sizeof("\000\001$")];
-    char unicode_fold_table_pool_str769[sizeof("\000\247$")];
-    char unicode_fold_table_pool_str770[sizeof("\001\004\"")];
-    char unicode_fold_table_pool_str771[sizeof("\000,\"")];
-    char unicode_fold_table_pool_str772[sizeof("\000\004\"")];
-    char unicode_fold_table_pool_str773[sizeof("\000\036\"")];
-    char unicode_fold_table_pool_str775[sizeof("\000\001\"")];
-    char unicode_fold_table_pool_str776[sizeof("\000\247\"")];
-    char unicode_fold_table_pool_str777[sizeof("\000\377*")];
-    char unicode_fold_table_pool_str778[sizeof("\000\036V")];
-    char unicode_fold_table_pool_str779[sizeof("\000\037V")];
-    char unicode_fold_table_pool_str780[sizeof("\000\001V")];
-    char unicode_fold_table_pool_str781[sizeof("\000\247V")];
-    char unicode_fold_table_pool_str782[sizeof("\001\015V")];
-    char unicode_fold_table_pool_str783[sizeof("\000\000V")];
-    char unicode_fold_table_pool_str785[sizeof("\001nV")];
-    char unicode_fold_table_pool_str786[sizeof("\000\005O")];
-    char unicode_fold_table_pool_str787[sizeof("\000!o")];
-    char unicode_fold_table_pool_str788[sizeof("\000\377&")];
-    char unicode_fold_table_pool_str789[sizeof("\000,\342")];
-    char unicode_fold_table_pool_str790[sizeof("\000\004\342")];
-    char unicode_fold_table_pool_str791[sizeof("\000\036\342")];
-    char unicode_fold_table_pool_str792[sizeof("\000\037\342")];
-    char unicode_fold_table_pool_str793[sizeof("\000\001\342")];
-    char unicode_fold_table_pool_str794[sizeof("\000\377.")];
-    char unicode_fold_table_pool_str795[sizeof("\000\246V")];
-    char unicode_fold_table_pool_str796[sizeof("\000\036T")];
-    char unicode_fold_table_pool_str797[sizeof("\000\037T")];
-    char unicode_fold_table_pool_str798[sizeof("\000\001T")];
-    char unicode_fold_table_pool_str799[sizeof("\000\247T")];
-    char unicode_fold_table_pool_str800[sizeof("\001\015T")];
-    char unicode_fold_table_pool_str801[sizeof("\000\000T")];
-    char unicode_fold_table_pool_str803[sizeof("\001nT")];
-    char unicode_fold_table_pool_str804[sizeof("\000\036R")];
-    char unicode_fold_table_pool_str805[sizeof("\000\037R")];
-    char unicode_fold_table_pool_str806[sizeof("\000\001R")];
-    char unicode_fold_table_pool_str807[sizeof("\000\247R")];
-    char unicode_fold_table_pool_str808[sizeof("\001\015R")];
-    char unicode_fold_table_pool_str809[sizeof("\000\000R")];
-    char unicode_fold_table_pool_str811[sizeof("\001nR")];
-    char unicode_fold_table_pool_str812[sizeof("\000\037\371")];
-    char unicode_fold_table_pool_str813[sizeof("\000\246T")];
-    char unicode_fold_table_pool_str814[sizeof("\000\377,")];
-    char unicode_fold_table_pool_str815[sizeof("\001\004 ")];
-    char unicode_fold_table_pool_str816[sizeof("\000, ")];
-    char unicode_fold_table_pool_str817[sizeof("\000\004 ")];
-    char unicode_fold_table_pool_str818[sizeof("\000\036 ")];
-    char unicode_fold_table_pool_str819[sizeof("\000\3773")];
-    char unicode_fold_table_pool_str820[sizeof("\000\001 ")];
-    char unicode_fold_table_pool_str821[sizeof("\000\246R")];
-    char unicode_fold_table_pool_str822[sizeof("\000\005\024")];
-    char unicode_fold_table_pool_str825[sizeof("\000\377(")];
-    char unicode_fold_table_pool_str826[sizeof("\000\036P")];
-    char unicode_fold_table_pool_str827[sizeof("\000\037P")];
-    char unicode_fold_table_pool_str828[sizeof("\000\001P")];
-    char unicode_fold_table_pool_str829[sizeof("\000\247P")];
-    char unicode_fold_table_pool_str830[sizeof("\001\015P")];
-    char unicode_fold_table_pool_str831[sizeof("\000\000P")];
-    char unicode_fold_table_pool_str832[sizeof("\000\377$")];
-    char unicode_fold_table_pool_str833[sizeof("\001nP")];
-    char unicode_fold_table_pool_str834[sizeof("\001\004\300")];
-    char unicode_fold_table_pool_str835[sizeof("\000,\300")];
-    char unicode_fold_table_pool_str836[sizeof("\000\004\300")];
-    char unicode_fold_table_pool_str837[sizeof("\000\036\300")];
-    char unicode_fold_table_pool_str839[sizeof("\000\377\"")];
-    char unicode_fold_table_pool_str840[sizeof("\000\247\300")];
-    char unicode_fold_table_pool_str841[sizeof("\001\004\265")];
-    char unicode_fold_table_pool_str842[sizeof("\000\000\300")];
-    char unicode_fold_table_pool_str843[sizeof("\000\246P")];
-    char unicode_fold_table_pool_str844[sizeof("\000\037\257")];
-    char unicode_fold_table_pool_str845[sizeof("\000\001\257")];
-    char unicode_fold_table_pool_str846[sizeof("\000\001\265")];
-    char unicode_fold_table_pool_str847[sizeof("\000\253\257")];
-    char unicode_fold_table_pool_str848[sizeof("\000\253\265")];
-    char unicode_fold_table_pool_str849[sizeof("\000\000\265")];
-    char unicode_fold_table_pool_str850[sizeof("\001n\257")];
-    char unicode_fold_table_pool_str851[sizeof("\001n\265")];
-    char unicode_fold_table_pool_str852[sizeof("\001\351\024")];
-    char unicode_fold_table_pool_str853[sizeof("\000\023\371")];
-    char unicode_fold_table_pool_str854[sizeof("\000\036H")];
-    char unicode_fold_table_pool_str855[sizeof("\000\037H")];
-    char unicode_fold_table_pool_str856[sizeof("\000!a")];
-    char unicode_fold_table_pool_str857[sizeof("\000\247H")];
-    char unicode_fold_table_pool_str858[sizeof("\000\005\034")];
-    char unicode_fold_table_pool_str859[sizeof("\000\000H")];
-    char unicode_fold_table_pool_str860[sizeof("\000\3771")];
-    char unicode_fold_table_pool_str861[sizeof("\001nH")];
-    char unicode_fold_table_pool_str862[sizeof("\000\034\257")];
-    char unicode_fold_table_pool_str863[sizeof("\000\034\265")];
-    char unicode_fold_table_pool_str864[sizeof("\001\014\257")];
-    char unicode_fold_table_pool_str867[sizeof("\000\037\255")];
-    char unicode_fold_table_pool_str868[sizeof("\000\005\032")];
-    char unicode_fold_table_pool_str869[sizeof("\000\247\255")];
-    char unicode_fold_table_pool_str870[sizeof("\000\253\255")];
-    char unicode_fold_table_pool_str871[sizeof("\000\246H")];
-    char unicode_fold_table_pool_str872[sizeof("\000\036@")];
-    char unicode_fold_table_pool_str873[sizeof("\001n\255")];
-    char unicode_fold_table_pool_str874[sizeof("\000\037\245")];
-    char unicode_fold_table_pool_str875[sizeof("\000\247@")];
-    char unicode_fold_table_pool_str876[sizeof("\000\020\300")];
-    char unicode_fold_table_pool_str877[sizeof("\000\253\245")];
-    char unicode_fold_table_pool_str878[sizeof("\000\373\026")];
-    char unicode_fold_table_pool_str879[sizeof("\001n@")];
-    char unicode_fold_table_pool_str880[sizeof("\001n\245")];
-    char unicode_fold_table_pool_str881[sizeof("\001\005\214")];
-    char unicode_fold_table_pool_str882[sizeof("\000\020\257")];
-    char unicode_fold_table_pool_str883[sizeof("\000\020\265")];
-    char unicode_fold_table_pool_str885[sizeof("\000\034\255")];
-    char unicode_fold_table_pool_str887[sizeof("\001\014\255")];
-    char unicode_fold_table_pool_str888[sizeof("\001\351\034")];
-    char unicode_fold_table_pool_str889[sizeof("\000\246@")];
-    char unicode_fold_table_pool_str891[sizeof("\000\005\030")];
-    char unicode_fold_table_pool_str892[sizeof("\000\034\245")];
-    char unicode_fold_table_pool_str893[sizeof("\000\0055")];
-    char unicode_fold_table_pool_str894[sizeof("\001\014\245")];
-    char unicode_fold_table_pool_str895[sizeof("\001\005\210")];
-    char unicode_fold_table_pool_str896[sizeof("\000\037\243")];
-    char unicode_fold_table_pool_str897[sizeof("\000\037\241")];
-    char unicode_fold_table_pool_str898[sizeof("\001\351\032")];
-    char unicode_fold_table_pool_str899[sizeof("\000\253\243")];
-    char unicode_fold_table_pool_str900[sizeof("\000\253\241")];
-    char unicode_fold_table_pool_str901[sizeof("\000,k")];
-    char unicode_fold_table_pool_str902[sizeof("\001n\243")];
-    char unicode_fold_table_pool_str903[sizeof("\001n\241")];
-    char unicode_fold_table_pool_str904[sizeof("\000\037k")];
-    char unicode_fold_table_pool_str905[sizeof("\000\020\255")];
-    char unicode_fold_table_pool_str906[sizeof("\000,i")];
-    char unicode_fold_table_pool_str907[sizeof("\000!*")];
-    char unicode_fold_table_pool_str908[sizeof("\000\005\016")];
-    char unicode_fold_table_pool_str909[sizeof("\000\037i")];
-    char unicode_fold_table_pool_str911[sizeof("\000\003\342")];
-    char unicode_fold_table_pool_str912[sizeof("\000\020\245")];
-    char unicode_fold_table_pool_str913[sizeof("\000!m")];
-    char unicode_fold_table_pool_str914[sizeof("\000\034\243")];
-    char unicode_fold_table_pool_str915[sizeof("\000\034\241")];
-    char unicode_fold_table_pool_str916[sizeof("\001\014\243")];
-    char unicode_fold_table_pool_str917[sizeof("\001\014\241")];
-    char unicode_fold_table_pool_str918[sizeof("\000!&")];
-    char unicode_fold_table_pool_str920[sizeof("\000\002\026")];
-    char unicode_fold_table_pool_str921[sizeof("\001\351\030")];
-    char unicode_fold_table_pool_str922[sizeof("\000\005\014")];
-    char unicode_fold_table_pool_str923[sizeof("\001\004\037")];
-    char unicode_fold_table_pool_str924[sizeof("\000,\037")];
-    char unicode_fold_table_pool_str925[sizeof("\000\004\037")];
-    char unicode_fold_table_pool_str926[sizeof("\000\005N")];
-    char unicode_fold_table_pool_str927[sizeof("\001\004\036")];
-    char unicode_fold_table_pool_str928[sizeof("\000,\036")];
-    char unicode_fold_table_pool_str929[sizeof("\000\004\036")];
-    char unicode_fold_table_pool_str930[sizeof("\000\036\036")];
-    char unicode_fold_table_pool_str931[sizeof("\000\003\371")];
-    char unicode_fold_table_pool_str932[sizeof("\000\001\036")];
-    char unicode_fold_table_pool_str933[sizeof("\000!d")];
-    char unicode_fold_table_pool_str934[sizeof("\000\020\243")];
-    char unicode_fold_table_pool_str935[sizeof("\000\020\241")];
-    char unicode_fold_table_pool_str936[sizeof("\000\036<")];
-    char unicode_fold_table_pool_str937[sizeof("\000\037<")];
-    char unicode_fold_table_pool_str938[sizeof("\001\351\016")];
-    char unicode_fold_table_pool_str939[sizeof("\000\247<")];
-    char unicode_fold_table_pool_str940[sizeof("\000\005\006")];
-    char unicode_fold_table_pool_str941[sizeof("\001\004\022")];
-    char unicode_fold_table_pool_str942[sizeof("\000,\022")];
-    char unicode_fold_table_pool_str943[sizeof("\000\004\022")];
-    char unicode_fold_table_pool_str944[sizeof("\000\036\022")];
-    char unicode_fold_table_pool_str945[sizeof("\000\0362")];
-    char unicode_fold_table_pool_str946[sizeof("\000\001\022")];
-    char unicode_fold_table_pool_str947[sizeof("\000\0012")];
-    char unicode_fold_table_pool_str948[sizeof("\000\2472")];
-    char unicode_fold_table_pool_str950[sizeof("\000\005\010")];
-    char unicode_fold_table_pool_str952[sizeof("\001\351\014")];
-    char unicode_fold_table_pool_str954[sizeof("\001\004\020")];
-    char unicode_fold_table_pool_str955[sizeof("\000,\020")];
-    char unicode_fold_table_pool_str956[sizeof("\000\004\020")];
-    char unicode_fold_table_pool_str957[sizeof("\000\036\020")];
-    char unicode_fold_table_pool_str958[sizeof("\000\005\004")];
-    char unicode_fold_table_pool_str959[sizeof("\000\001\020")];
-    char unicode_fold_table_pool_str960[sizeof("\000\002>")];
-    char unicode_fold_table_pool_str961[sizeof("\000,\332")];
-    char unicode_fold_table_pool_str962[sizeof("\000\004\332")];
-    char unicode_fold_table_pool_str963[sizeof("\000\036\332")];
-    char unicode_fold_table_pool_str964[sizeof("\000\037\332")];
-    char unicode_fold_table_pool_str966[sizeof("\000\247\332")];
-    char unicode_fold_table_pool_str967[sizeof("\000\005\000")];
-    char unicode_fold_table_pool_str968[sizeof("\000\000\332")];
-    char unicode_fold_table_pool_str969[sizeof("\001\004\313")];
-    char unicode_fold_table_pool_str970[sizeof("\001\351\006")];
-    char unicode_fold_table_pool_str971[sizeof("\000\004\313")];
-    char unicode_fold_table_pool_str972[sizeof("\000\005*")];
-    char unicode_fold_table_pool_str973[sizeof("\000\037\313")];
-    char unicode_fold_table_pool_str974[sizeof("\000\001\313")];
-    char unicode_fold_table_pool_str975[sizeof("\000\247\313")];
-    char unicode_fold_table_pool_str977[sizeof("\000\000\313")];
-    char unicode_fold_table_pool_str978[sizeof("\001\030\257")];
-    char unicode_fold_table_pool_str979[sizeof("\001\030\265")];
-    char unicode_fold_table_pool_str980[sizeof("\001\351\010")];
-    char unicode_fold_table_pool_str983[sizeof("\000\005&")];
-    char unicode_fold_table_pool_str984[sizeof("\001\004\320")];
-    char unicode_fold_table_pool_str985[sizeof("\000,\320")];
-    char unicode_fold_table_pool_str986[sizeof("\000\004\320")];
-    char unicode_fold_table_pool_str987[sizeof("\000\036\320")];
-    char unicode_fold_table_pool_str988[sizeof("\001\351\004")];
-    char unicode_fold_table_pool_str989[sizeof("\000\005.")];
-    char unicode_fold_table_pool_str990[sizeof("\000\247\320")];
-    char unicode_fold_table_pool_str991[sizeof("\001\004\271")];
-    char unicode_fold_table_pool_str992[sizeof("\000\000\320")];
-    char unicode_fold_table_pool_str993[sizeof("\000\003\245")];
-    char unicode_fold_table_pool_str994[sizeof("\000\0020")];
-    char unicode_fold_table_pool_str995[sizeof("\000\037\271")];
-    char unicode_fold_table_pool_str997[sizeof("\001\351\000")];
-    char unicode_fold_table_pool_str998[sizeof("\000\253\271")];
-    char unicode_fold_table_pool_str999[sizeof("\000$\300")];
-    char unicode_fold_table_pool_str1001[sizeof("\001\030\255")];
-    char unicode_fold_table_pool_str1002[sizeof("\000\004\364")];
-    char unicode_fold_table_pool_str1003[sizeof("\000\036\364")];
-    char unicode_fold_table_pool_str1004[sizeof("\000\037\364")];
-    char unicode_fold_table_pool_str1005[sizeof("\000\001\364")];
-    char unicode_fold_table_pool_str1007[sizeof("\000\373\024")];
-    char unicode_fold_table_pool_str1008[sizeof("\001\030\245")];
-    char unicode_fold_table_pool_str1009[sizeof("\000\005,")];
-    char unicode_fold_table_pool_str1011[sizeof("\000\3772")];
-    char unicode_fold_table_pool_str1013[sizeof("\000\034\271")];
-    char unicode_fold_table_pool_str1014[sizeof("\000\0053")];
-    char unicode_fold_table_pool_str1015[sizeof("\000\003\243")];
-    char unicode_fold_table_pool_str1016[sizeof("\000\003\241")];
-    char unicode_fold_table_pool_str1017[sizeof("\000,b")];
-    char unicode_fold_table_pool_str1018[sizeof("\000\004b")];
-    char unicode_fold_table_pool_str1019[sizeof("\000\036b")];
-    char unicode_fold_table_pool_str1020[sizeof("\000\005(")];
-    char unicode_fold_table_pool_str1021[sizeof("\000\001b")];
-    char unicode_fold_table_pool_str1022[sizeof("\000\247b")];
-    char unicode_fold_table_pool_str1023[sizeof("\001\015b")];
-    char unicode_fold_table_pool_str1024[sizeof("\000,\340")];
-    char unicode_fold_table_pool_str1025[sizeof("\000\004\340")];
-    char unicode_fold_table_pool_str1026[sizeof("\000\036\340")];
-    char unicode_fold_table_pool_str1027[sizeof("\000\005$")];
-    char unicode_fold_table_pool_str1028[sizeof("\000\001\340")];
-    char unicode_fold_table_pool_str1029[sizeof("\000\037_")];
-    char unicode_fold_table_pool_str1030[sizeof("\001\030\243")];
-    char unicode_fold_table_pool_str1031[sizeof("\001\030\241")];
-    char unicode_fold_table_pool_str1032[sizeof("\001\015_")];
-    char unicode_fold_table_pool_str1033[sizeof("\000\020\271")];
-    char unicode_fold_table_pool_str1034[sizeof("\000\005\"")];
-    char unicode_fold_table_pool_str1035[sizeof("\001n_")];
-    char unicode_fold_table_pool_str1036[sizeof("\000\246b")];
-    char unicode_fold_table_pool_str1039[sizeof("\000\005V")];
-    char unicode_fold_table_pool_str1040[sizeof("\000,`")];
-    char unicode_fold_table_pool_str1041[sizeof("\000\004`")];
-    char unicode_fold_table_pool_str1042[sizeof("\000\036`")];
-    char unicode_fold_table_pool_str1044[sizeof("\000\001`")];
-    char unicode_fold_table_pool_str1045[sizeof("\000\247`")];
-    char unicode_fold_table_pool_str1046[sizeof("\001\015`")];
-    char unicode_fold_table_pool_str1049[sizeof("\000\002\024")];
-    char unicode_fold_table_pool_str1051[sizeof("\000,\330")];
-    char unicode_fold_table_pool_str1052[sizeof("\000\004\330")];
-    char unicode_fold_table_pool_str1053[sizeof("\000\036\330")];
-    char unicode_fold_table_pool_str1054[sizeof("\000\037\330")];
-    char unicode_fold_table_pool_str1055[sizeof("\000\0051")];
-    char unicode_fold_table_pool_str1056[sizeof("\000\247\330")];
-    char unicode_fold_table_pool_str1057[sizeof("\000\005T")];
-    char unicode_fold_table_pool_str1058[sizeof("\000\000\330")];
-    char unicode_fold_table_pool_str1059[sizeof("\000\246`")];
-    char unicode_fold_table_pool_str1061[sizeof("\000,\326")];
-    char unicode_fold_table_pool_str1062[sizeof("\000\004\326")];
-    char unicode_fold_table_pool_str1063[sizeof("\000\036\326")];
-    char unicode_fold_table_pool_str1064[sizeof("\000\037\326")];
-    char unicode_fold_table_pool_str1065[sizeof("\000\005R")];
-    char unicode_fold_table_pool_str1066[sizeof("\000\247\326")];
-    char unicode_fold_table_pool_str1068[sizeof("\000\000\326")];
-    char unicode_fold_table_pool_str1069[sizeof("\001\004\322")];
-    char unicode_fold_table_pool_str1070[sizeof("\000,\322")];
-    char unicode_fold_table_pool_str1071[sizeof("\000\004\322")];
-    char unicode_fold_table_pool_str1072[sizeof("\000\036\322")];
-    char unicode_fold_table_pool_str1073[sizeof("\000\037\322")];
-    char unicode_fold_table_pool_str1075[sizeof("\000\247\322")];
-    char unicode_fold_table_pool_str1077[sizeof("\000\000\322")];
-    char unicode_fold_table_pool_str1079[sizeof("\000\005 ")];
-    char unicode_fold_table_pool_str1080[sizeof("\000,r")];
-    char unicode_fold_table_pool_str1081[sizeof("\000\004r")];
-    char unicode_fold_table_pool_str1082[sizeof("\000\036r")];
-    char unicode_fold_table_pool_str1083[sizeof("\000\003\332")];
-    char unicode_fold_table_pool_str1084[sizeof("\000\001r")];
-    char unicode_fold_table_pool_str1085[sizeof("\000\002\034")];
-    char unicode_fold_table_pool_str1086[sizeof("\000\253r")];
-    char unicode_fold_table_pool_str1087[sizeof("\000\005P")];
-    char unicode_fold_table_pool_str1088[sizeof("\001\004\314")];
-    char unicode_fold_table_pool_str1089[sizeof("\000,\314")];
-    char unicode_fold_table_pool_str1091[sizeof("\000\036\314")];
-    char unicode_fold_table_pool_str1092[sizeof("\000\037\314")];
-    char unicode_fold_table_pool_str1094[sizeof("\000\247\314")];
-    char unicode_fold_table_pool_str1095[sizeof("\000\002\032")];
-    char unicode_fold_table_pool_str1096[sizeof("\000\000\314")];
-    char unicode_fold_table_pool_str1097[sizeof("\001\004\312")];
-    char unicode_fold_table_pool_str1098[sizeof("\000,\312")];
-    char unicode_fold_table_pool_str1099[sizeof("\000!k")];
-    char unicode_fold_table_pool_str1100[sizeof("\000\036\312")];
-    char unicode_fold_table_pool_str1101[sizeof("\000\037\312")];
-    char unicode_fold_table_pool_str1102[sizeof("\000\001\312")];
-    char unicode_fold_table_pool_str1104[sizeof("\000!i")];
-    char unicode_fold_table_pool_str1105[sizeof("\000\000\312")];
-    char unicode_fold_table_pool_str1106[sizeof("\001\004\305")];
-    char unicode_fold_table_pool_str1107[sizeof("\000\003\320")];
-    char unicode_fold_table_pool_str1108[sizeof("\000\004\305")];
-    char unicode_fold_table_pool_str1109[sizeof("\001\351 ")];
-    char unicode_fold_table_pool_str1111[sizeof("\000\001\305")];
-    char unicode_fold_table_pool_str1112[sizeof("\000\247\305")];
-    char unicode_fold_table_pool_str1114[sizeof("\000\000\305")];
-    char unicode_fold_table_pool_str1115[sizeof("\000\005H")];
-    char unicode_fold_table_pool_str1116[sizeof("\001\004\310")];
-    char unicode_fold_table_pool_str1117[sizeof("\000,\310")];
-    char unicode_fold_table_pool_str1118[sizeof("\000\002\030")];
-    char unicode_fold_table_pool_str1119[sizeof("\000\036\310")];
-    char unicode_fold_table_pool_str1120[sizeof("\000\037\310")];
-    char unicode_fold_table_pool_str1121[sizeof("\000\001\310")];
-    char unicode_fold_table_pool_str1123[sizeof("\000\003\364")];
-    char unicode_fold_table_pool_str1124[sizeof("\000\000\310")];
-    char unicode_fold_table_pool_str1125[sizeof("\000\373\006")];
-    char unicode_fold_table_pool_str1126[sizeof("\000\036\227")];
-    char unicode_fold_table_pool_str1127[sizeof("\000\037\227")];
-    char unicode_fold_table_pool_str1128[sizeof("\000\001\227")];
-    char unicode_fold_table_pool_str1129[sizeof("\001\030\271")];
-    char unicode_fold_table_pool_str1130[sizeof("\000\253\227")];
-    char unicode_fold_table_pool_str1131[sizeof("\000\037=")];
-    char unicode_fold_table_pool_str1132[sizeof("\000\001=")];
-    char unicode_fold_table_pool_str1133[sizeof("\000\005@")];
-    char unicode_fold_table_pool_str1134[sizeof("\000$\313")];
-    char unicode_fold_table_pool_str1135[sizeof("\000\002\016")];
-    char unicode_fold_table_pool_str1136[sizeof("\001\004\306")];
-    char unicode_fold_table_pool_str1137[sizeof("\000,\306")];
-    char unicode_fold_table_pool_str1139[sizeof("\000\036\306")];
-    char unicode_fold_table_pool_str1140[sizeof("\000\037\306")];
-    char unicode_fold_table_pool_str1141[sizeof("\000!2")];
-    char unicode_fold_table_pool_str1142[sizeof("\000\247\306")];
-    char unicode_fold_table_pool_str1143[sizeof("\000\373\004")];
-    char unicode_fold_table_pool_str1144[sizeof("\000\000\306")];
-    char unicode_fold_table_pool_str1145[sizeof("\000\034\227")];
-    char unicode_fold_table_pool_str1146[sizeof("\000\003\340")];
-    char unicode_fold_table_pool_str1147[sizeof("\001\014\227")];
-    char unicode_fold_table_pool_str1148[sizeof("\000\020\305")];
-    char unicode_fold_table_pool_str1149[sizeof("\000\002\014")];
-    char unicode_fold_table_pool_str1152[sizeof("\000\373\000")];
-    char unicode_fold_table_pool_str1153[sizeof("\000\002N")];
-    char unicode_fold_table_pool_str1154[sizeof("\000\037\221")];
-    char unicode_fold_table_pool_str1155[sizeof("\000\001\221")];
-    char unicode_fold_table_pool_str1156[sizeof("\000$\271")];
-    char unicode_fold_table_pool_str1157[sizeof("\000\253\221")];
-    char unicode_fold_table_pool_str1158[sizeof("\000\001}")];
-    char unicode_fold_table_pool_str1159[sizeof("\000\247}")];
-    char unicode_fold_table_pool_str1160[sizeof("\000\253}")];
-    char unicode_fold_table_pool_str1161[sizeof("\000\037\207")];
-    char unicode_fold_table_pool_str1162[sizeof("\000\001\207")];
-    char unicode_fold_table_pool_str1163[sizeof("\000\036F")];
-    char unicode_fold_table_pool_str1164[sizeof("\000\253\207")];
-    char unicode_fold_table_pool_str1166[sizeof("\000\247F")];
-    char unicode_fold_table_pool_str1167[sizeof("\000\002\006")];
-    char unicode_fold_table_pool_str1168[sizeof("\000\000F")];
-    char unicode_fold_table_pool_str1170[sizeof("\001nF")];
-    char unicode_fold_table_pool_str1172[sizeof("\000\034\221")];
-    char unicode_fold_table_pool_str1173[sizeof("\000\003\330")];
-    char unicode_fold_table_pool_str1174[sizeof("\001\014\221")];
-    char unicode_fold_table_pool_str1177[sizeof("\000\002\010")];
-    char unicode_fold_table_pool_str1178[sizeof("\000\037M")];
-    char unicode_fold_table_pool_str1179[sizeof("\000\034\207")];
-    char unicode_fold_table_pool_str1180[sizeof("\000\246F")];
-    char unicode_fold_table_pool_str1181[sizeof("\001\014\207")];
-    char unicode_fold_table_pool_str1182[sizeof("\000\000M")];
-    char unicode_fold_table_pool_str1183[sizeof("\000\003\326")];
-    char unicode_fold_table_pool_str1184[sizeof("\001nM")];
-    char unicode_fold_table_pool_str1185[sizeof("\000\002\004")];
-    char unicode_fold_table_pool_str1186[sizeof("\000,p")];
-    char unicode_fold_table_pool_str1187[sizeof("\000\004p")];
-    char unicode_fold_table_pool_str1188[sizeof("\000\036p")];
-    char unicode_fold_table_pool_str1189[sizeof("\001\004\273")];
-    char unicode_fold_table_pool_str1190[sizeof("\000\001p")];
-    char unicode_fold_table_pool_str1191[sizeof("\000\005\036")];
-    char unicode_fold_table_pool_str1192[sizeof("\000\253p")];
-    char unicode_fold_table_pool_str1193[sizeof("\000\037\273")];
-    char unicode_fold_table_pool_str1194[sizeof("\000\002\000")];
-    char unicode_fold_table_pool_str1196[sizeof("\000\253\273")];
-    char unicode_fold_table_pool_str1197[sizeof("\000\005<")];
-    char unicode_fold_table_pool_str1199[sizeof("\000\002*")];
-    char unicode_fold_table_pool_str1200[sizeof("\000\037\217")];
-    char unicode_fold_table_pool_str1201[sizeof("\000\001\217")];
-    char unicode_fold_table_pool_str1202[sizeof("\000\003r")];
-    char unicode_fold_table_pool_str1203[sizeof("\000\253\217")];
-    char unicode_fold_table_pool_str1205[sizeof("\000\005\022")];
-    char unicode_fold_table_pool_str1206[sizeof("\000\0052")];
-    char unicode_fold_table_pool_str1207[sizeof("\000,\336")];
-    char unicode_fold_table_pool_str1208[sizeof("\000\004\336")];
-    char unicode_fold_table_pool_str1209[sizeof("\000\036\336")];
-    char unicode_fold_table_pool_str1210[sizeof("\000\002&")];
-    char unicode_fold_table_pool_str1211[sizeof("\000\001\336")];
-    char unicode_fold_table_pool_str1214[sizeof("\000\000\336")];
-    char unicode_fold_table_pool_str1215[sizeof("\000!b")];
-    char unicode_fold_table_pool_str1216[sizeof("\000\002.")];
-    char unicode_fold_table_pool_str1217[sizeof("\001\351\037")];
-    char unicode_fold_table_pool_str1218[sizeof("\000\005\020")];
-    char unicode_fold_table_pool_str1220[sizeof("\001\014\217")];
-    char unicode_fold_table_pool_str1221[sizeof("\001\351\036")];
-    char unicode_fold_table_pool_str1222[sizeof("\000,n")];
-    char unicode_fold_table_pool_str1223[sizeof("\000\004n")];
-    char unicode_fold_table_pool_str1224[sizeof("\000\036n")];
-    char unicode_fold_table_pool_str1225[sizeof("\000\037n")];
-    char unicode_fold_table_pool_str1226[sizeof("\000\001n")];
-    char unicode_fold_table_pool_str1227[sizeof("\000\247n")];
-    char unicode_fold_table_pool_str1228[sizeof("\000,\177")];
-    char unicode_fold_table_pool_str1230[sizeof("\001\004\277")];
-    char unicode_fold_table_pool_str1231[sizeof("\000\020\273")];
-    char unicode_fold_table_pool_str1232[sizeof("\000\001\177")];
-    char unicode_fold_table_pool_str1234[sizeof("\000\253\177")];
-    char unicode_fold_table_pool_str1235[sizeof("\001\351\022")];
-    char unicode_fold_table_pool_str1236[sizeof("\000\002,")];
-    char unicode_fold_table_pool_str1237[sizeof("\000\253\277")];
-    char unicode_fold_table_pool_str1238[sizeof("\000!`")];
-    char unicode_fold_table_pool_str1239[sizeof("\000\004l")];
-    char unicode_fold_table_pool_str1240[sizeof("\000\036l")];
-    char unicode_fold_table_pool_str1241[sizeof("\000\037l")];
-    char unicode_fold_table_pool_str1242[sizeof("\000\001l")];
-    char unicode_fold_table_pool_str1243[sizeof("\000\247l")];
-    char unicode_fold_table_pool_str1246[sizeof("\000\003\227")];
-    char unicode_fold_table_pool_str1247[sizeof("\000\002(")];
-    char unicode_fold_table_pool_str1248[sizeof("\001\351\020")];
-    char unicode_fold_table_pool_str1249[sizeof("\000\037;")];
-    char unicode_fold_table_pool_str1250[sizeof("\000\001;")];
-    char unicode_fold_table_pool_str1252[sizeof("\000\034\277")];
-    char unicode_fold_table_pool_str1253[sizeof("\000$\314")];
-    char unicode_fold_table_pool_str1254[sizeof("\000\002$")];
-    char unicode_fold_table_pool_str1255[sizeof("\000\004v")];
-    char unicode_fold_table_pool_str1256[sizeof("\000\036v")];
-    char unicode_fold_table_pool_str1257[sizeof("\000\246l")];
-    char unicode_fold_table_pool_str1258[sizeof("\000\001v")];
-    char unicode_fold_table_pool_str1260[sizeof("\000\253v")];
-    char unicode_fold_table_pool_str1261[sizeof("\000\002\"")];
-    char unicode_fold_table_pool_str1262[sizeof("\000$\312")];
-    char unicode_fold_table_pool_str1264[sizeof("\000\004j")];
-    char unicode_fold_table_pool_str1265[sizeof("\000\036j")];
-    char unicode_fold_table_pool_str1266[sizeof("\000\037j")];
-    char unicode_fold_table_pool_str1267[sizeof("\000\001j")];
-    char unicode_fold_table_pool_str1268[sizeof("\000\247j")];
-    char unicode_fold_table_pool_str1271[sizeof("\000$\305")];
-    char unicode_fold_table_pool_str1272[sizeof("\000\020\277")];
-    char unicode_fold_table_pool_str1273[sizeof("\000\003\221")];
-    char unicode_fold_table_pool_str1274[sizeof("\000\004h")];
-    char unicode_fold_table_pool_str1275[sizeof("\000\036h")];
-    char unicode_fold_table_pool_str1276[sizeof("\000\037h")];
-    char unicode_fold_table_pool_str1277[sizeof("\000\001h")];
-    char unicode_fold_table_pool_str1278[sizeof("\000\247h")];
-    char unicode_fold_table_pool_str1279[sizeof("\000\004|")];
-    char unicode_fold_table_pool_str1280[sizeof("\000\036|")];
-    char unicode_fold_table_pool_str1281[sizeof("\000$\310")];
-    char unicode_fold_table_pool_str1282[sizeof("\000\246j")];
-    char unicode_fold_table_pool_str1283[sizeof("\000\036Z")];
-    char unicode_fold_table_pool_str1284[sizeof("\000\253|")];
-    char unicode_fold_table_pool_str1285[sizeof("\000\001Z")];
-    char unicode_fold_table_pool_str1286[sizeof("\000\247Z")];
-    char unicode_fold_table_pool_str1287[sizeof("\001\015Z")];
-    char unicode_fold_table_pool_str1288[sizeof("\000\000Z")];
-    char unicode_fold_table_pool_str1289[sizeof("\001\004\311")];
-    char unicode_fold_table_pool_str1290[sizeof("\001nZ")];
-    char unicode_fold_table_pool_str1291[sizeof("\000\004\311")];
-    char unicode_fold_table_pool_str1292[sizeof("\000\246h")];
-    char unicode_fold_table_pool_str1293[sizeof("\000\037\311")];
-    char unicode_fold_table_pool_str1294[sizeof("\001\004\303")];
-    char unicode_fold_table_pool_str1295[sizeof("\000\247\311")];
-    char unicode_fold_table_pool_str1296[sizeof("\000\004\303")];
-    char unicode_fold_table_pool_str1297[sizeof("\000\000\311")];
-    char unicode_fold_table_pool_str1298[sizeof("\000\037\303")];
-    char unicode_fold_table_pool_str1300[sizeof("\000\246Z")];
-    char unicode_fold_table_pool_str1301[sizeof("\000$\306")];
-    char unicode_fold_table_pool_str1302[sizeof("\000\000\303")];
-    char unicode_fold_table_pool_str1303[sizeof("\001\004\027")];
-    char unicode_fold_table_pool_str1304[sizeof("\000,\027")];
-    char unicode_fold_table_pool_str1305[sizeof("\000\004\027")];
-    char unicode_fold_table_pool_str1306[sizeof("\000\002 ")];
-    char unicode_fold_table_pool_str1307[sizeof("\000\036X")];
-    char unicode_fold_table_pool_str1308[sizeof("\000\003p")];
-    char unicode_fold_table_pool_str1309[sizeof("\000\001X")];
-    char unicode_fold_table_pool_str1310[sizeof("\000\247X")];
-    char unicode_fold_table_pool_str1311[sizeof("\001\015X")];
-    char unicode_fold_table_pool_str1312[sizeof("\000\000X")];
-    char unicode_fold_table_pool_str1313[sizeof("\000\036D")];
-    char unicode_fold_table_pool_str1314[sizeof("\001nX")];
-    char unicode_fold_table_pool_str1316[sizeof("\000\247D")];
-    char unicode_fold_table_pool_str1318[sizeof("\000\000D")];
-    char unicode_fold_table_pool_str1319[sizeof("\000\003\217")];
-    char unicode_fold_table_pool_str1320[sizeof("\001nD")];
-    char unicode_fold_table_pool_str1321[sizeof("\000,\334")];
-    char unicode_fold_table_pool_str1322[sizeof("\000\004\334")];
-    char unicode_fold_table_pool_str1323[sizeof("\000\036\334")];
-    char unicode_fold_table_pool_str1324[sizeof("\000\246X")];
-    char unicode_fold_table_pool_str1325[sizeof("\001\004\275")];
-    char unicode_fold_table_pool_str1326[sizeof("\000\247\334")];
-    char unicode_fold_table_pool_str1327[sizeof("\001\030\273")];
-    char unicode_fold_table_pool_str1328[sizeof("\000\000\334")];
-    char unicode_fold_table_pool_str1329[sizeof("\000\003\336")];
-    char unicode_fold_table_pool_str1330[sizeof("\000\246D")];
-    char unicode_fold_table_pool_str1331[sizeof("\000\037\225")];
-    char unicode_fold_table_pool_str1332[sizeof("\000\253\275")];
-    char unicode_fold_table_pool_str1334[sizeof("\000\253\225")];
-    char unicode_fold_table_pool_str1336[sizeof("\000\020\303")];
-    char unicode_fold_table_pool_str1337[sizeof("\000\037\237")];
-    char unicode_fold_table_pool_str1338[sizeof("\000\001\237")];
-    char unicode_fold_table_pool_str1340[sizeof("\000\253\237")];
-    char unicode_fold_table_pool_str1341[sizeof("\001\005r")];
-    char unicode_fold_table_pool_str1342[sizeof("\000\002H")];
-    char unicode_fold_table_pool_str1343[sizeof("\000\037\235")];
-    char unicode_fold_table_pool_str1344[sizeof("\000\001\235")];
-    char unicode_fold_table_pool_str1346[sizeof("\000\253\235")];
-    char unicode_fold_table_pool_str1347[sizeof("\000\034\275")];
-    char unicode_fold_table_pool_str1349[sizeof("\000\034\225")];
-    char unicode_fold_table_pool_str1350[sizeof("\000\003\177")];
-    char unicode_fold_table_pool_str1351[sizeof("\001\014\225")];
-    char unicode_fold_table_pool_str1352[sizeof("\000\036\233")];
-    char unicode_fold_table_pool_str1353[sizeof("\000\037\233")];
-    char unicode_fold_table_pool_str1354[sizeof("\000$\273")];
-    char unicode_fold_table_pool_str1355[sizeof("\000\034\237")];
-    char unicode_fold_table_pool_str1356[sizeof("\000\253\233")];
-    char unicode_fold_table_pool_str1357[sizeof("\001\014\237")];
-    char unicode_fold_table_pool_str1358[sizeof("\000\036\231")];
-    char unicode_fold_table_pool_str1359[sizeof("\000\037\231")];
-    char unicode_fold_table_pool_str1361[sizeof("\000\034\235")];
-    char unicode_fold_table_pool_str1362[sizeof("\000\253\231")];
-    char unicode_fold_table_pool_str1363[sizeof("\001\014\235")];
-    char unicode_fold_table_pool_str1364[sizeof("\001\004\025")];
-    char unicode_fold_table_pool_str1365[sizeof("\000,\025")];
-    char unicode_fold_table_pool_str1366[sizeof("\000\004\025")];
-    char unicode_fold_table_pool_str1367[sizeof("\000\020\275")];
-    char unicode_fold_table_pool_str1368[sizeof("\001\030\277")];
-    char unicode_fold_table_pool_str1369[sizeof("\000\037\223")];
-    char unicode_fold_table_pool_str1370[sizeof("\000\001\223")];
-    char unicode_fold_table_pool_str1371[sizeof("\000\034\233")];
-    char unicode_fold_table_pool_str1372[sizeof("\000\253\223")];
-    char unicode_fold_table_pool_str1373[sizeof("\001\014\233")];
-    char unicode_fold_table_pool_str1376[sizeof("\000\003v")];
-    char unicode_fold_table_pool_str1377[sizeof("\000\034\231")];
-    char unicode_fold_table_pool_str1378[sizeof("\000\037\203")];
-    char unicode_fold_table_pool_str1379[sizeof("\001\014\231")];
-    char unicode_fold_table_pool_str1381[sizeof("\000\253\203")];
-    char unicode_fold_table_pool_str1382[sizeof("\000\037\201")];
-    char unicode_fold_table_pool_str1383[sizeof("\000\001\201")];
-    char unicode_fold_table_pool_str1385[sizeof("\000\253\201")];
-    char unicode_fold_table_pool_str1387[sizeof("\000\034\223")];
-    char unicode_fold_table_pool_str1389[sizeof("\001\014\223")];
-    char unicode_fold_table_pool_str1390[sizeof("\000\036^")];
-    char unicode_fold_table_pool_str1391[sizeof("\000\005=")];
-    char unicode_fold_table_pool_str1392[sizeof("\000\001^")];
-    char unicode_fold_table_pool_str1393[sizeof("\000\247^")];
-    char unicode_fold_table_pool_str1394[sizeof("\001\015^")];
-    char unicode_fold_table_pool_str1395[sizeof("\000$\277")];
-    char unicode_fold_table_pool_str1396[sizeof("\000\034\203")];
-    char unicode_fold_table_pool_str1397[sizeof("\001n^")];
-    char unicode_fold_table_pool_str1398[sizeof("\001\014\203")];
-    char unicode_fold_table_pool_str1400[sizeof("\000\034\201")];
-    char unicode_fold_table_pool_str1402[sizeof("\001\014\201")];
-    char unicode_fold_table_pool_str1403[sizeof("\000,~")];
-    char unicode_fold_table_pool_str1404[sizeof("\000\004~")];
-    char unicode_fold_table_pool_str1405[sizeof("\000\036~")];
-    char unicode_fold_table_pool_str1407[sizeof("\000\246^")];
-    char unicode_fold_table_pool_str1408[sizeof("\000\247~")];
-    char unicode_fold_table_pool_str1409[sizeof("\000\253~")];
-    char unicode_fold_table_pool_str1410[sizeof("\000\004f")];
-    char unicode_fold_table_pool_str1411[sizeof("\000\036f")];
-    char unicode_fold_table_pool_str1412[sizeof("\001\005\221")];
-    char unicode_fold_table_pool_str1413[sizeof("\000\001f")];
-    char unicode_fold_table_pool_str1414[sizeof("\000\247f")];
-    char unicode_fold_table_pool_str1415[sizeof("\001\005}")];
-    char unicode_fold_table_pool_str1418[sizeof("\000\002\036")];
-    char unicode_fold_table_pool_str1419[sizeof("\001\005\207")];
-    char unicode_fold_table_pool_str1420[sizeof("\000!n")];
-    char unicode_fold_table_pool_str1421[sizeof("\000\005\207")];
-    char unicode_fold_table_pool_str1423[sizeof("\000\036\\")];
-    char unicode_fold_table_pool_str1424[sizeof("\000\005F")];
-    char unicode_fold_table_pool_str1425[sizeof("\000\001\\")];
-    char unicode_fold_table_pool_str1426[sizeof("\000\247\\")];
-    char unicode_fold_table_pool_str1427[sizeof("\001\015\\")];
-    char unicode_fold_table_pool_str1428[sizeof("\000\246f")];
-    char unicode_fold_table_pool_str1430[sizeof("\001n\\")];
-    char unicode_fold_table_pool_str1432[sizeof("\000\002\022")];
-    char unicode_fold_table_pool_str1433[sizeof("\000\0022")];
-    char unicode_fold_table_pool_str1434[sizeof("\000\001E")];
-    char unicode_fold_table_pool_str1436[sizeof("\000!l")];
-    char unicode_fold_table_pool_str1437[sizeof("\000\000E")];
-    char unicode_fold_table_pool_str1438[sizeof("\000\005M")];
-    char unicode_fold_table_pool_str1439[sizeof("\001nE")];
-    char unicode_fold_table_pool_str1440[sizeof("\000\246\\")];
-    char unicode_fold_table_pool_str1441[sizeof("\000\036:")];
-    char unicode_fold_table_pool_str1442[sizeof("\000\037:")];
-    char unicode_fold_table_pool_str1443[sizeof("\000\003\334")];
-    char unicode_fold_table_pool_str1444[sizeof("\000\247:")];
-    char unicode_fold_table_pool_str1445[sizeof("\000\002\020")];
-    char unicode_fold_table_pool_str1447[sizeof("\001\005p")];
-    char unicode_fold_table_pool_str1448[sizeof("\000\036B")];
-    char unicode_fold_table_pool_str1450[sizeof("\000\003\225")];
-    char unicode_fold_table_pool_str1451[sizeof("\000\247B")];
-    char unicode_fold_table_pool_str1452[sizeof("\001\004\317")];
-    char unicode_fold_table_pool_str1453[sizeof("\000\000B")];
-    char unicode_fold_table_pool_str1454[sizeof("\000$\311")];
-    char unicode_fold_table_pool_str1455[sizeof("\001nB")];
-    char unicode_fold_table_pool_str1456[sizeof("\000\003\237")];
-    char unicode_fold_table_pool_str1457[sizeof("\000\001\317")];
-    char unicode_fold_table_pool_str1458[sizeof("\001\005\217")];
-    char unicode_fold_table_pool_str1459[sizeof("\000$\303")];
-    char unicode_fold_table_pool_str1460[sizeof("\000\000\317")];
-    char unicode_fold_table_pool_str1461[sizeof("\000!j")];
-    char unicode_fold_table_pool_str1462[sizeof("\000\003\235")];
-    char unicode_fold_table_pool_str1463[sizeof("\001\030\275")];
-    char unicode_fold_table_pool_str1465[sizeof("\000\246B")];
-    char unicode_fold_table_pool_str1466[sizeof("\000,\362")];
-    char unicode_fold_table_pool_str1467[sizeof("\000\004\362")];
-    char unicode_fold_table_pool_str1468[sizeof("\000\036\362")];
-    char unicode_fold_table_pool_str1469[sizeof("\000\037\362")];
-    char unicode_fold_table_pool_str1470[sizeof("\000\001\362")];
-    char unicode_fold_table_pool_str1471[sizeof("\000!h")];
-    char unicode_fold_table_pool_str1472[sizeof("\000\003\233")];
-    char unicode_fold_table_pool_str1473[sizeof("\000\004\354")];
-    char unicode_fold_table_pool_str1474[sizeof("\000\036\354")];
-    char unicode_fold_table_pool_str1475[sizeof("\000\037\354")];
-    char unicode_fold_table_pool_str1476[sizeof("\000\001\354")];
-    char unicode_fold_table_pool_str1478[sizeof("\000\003\231")];
-    char unicode_fold_table_pool_str1479[sizeof("\000\004\352")];
-    char unicode_fold_table_pool_str1480[sizeof("\000\036\352")];
-    char unicode_fold_table_pool_str1481[sizeof("\000\037\352")];
-    char unicode_fold_table_pool_str1482[sizeof("\000\001\352")];
-    char unicode_fold_table_pool_str1483[sizeof("\000\004\350")];
-    char unicode_fold_table_pool_str1484[sizeof("\000\036\350")];
-    char unicode_fold_table_pool_str1485[sizeof("\000\037\350")];
-    char unicode_fold_table_pool_str1486[sizeof("\000\001\350")];
-    char unicode_fold_table_pool_str1488[sizeof("\000\003\223")];
-    char unicode_fold_table_pool_str1489[sizeof("\001\005\177")];
-    char unicode_fold_table_pool_str1490[sizeof("\000$\275")];
-    char unicode_fold_table_pool_str1491[sizeof("\000\004\346")];
-    char unicode_fold_table_pool_str1492[sizeof("\000\036\346")];
-    char unicode_fold_table_pool_str1493[sizeof("\000\037\346")];
-    char unicode_fold_table_pool_str1494[sizeof("\000\001\346")];
-    char unicode_fold_table_pool_str1495[sizeof("\000\004\344")];
-    char unicode_fold_table_pool_str1496[sizeof("\000\036\344")];
-    char unicode_fold_table_pool_str1497[sizeof("\000\037\344")];
-    char unicode_fold_table_pool_str1498[sizeof("\000\001\344")];
-    char unicode_fold_table_pool_str1499[sizeof("\000,\324")];
-    char unicode_fold_table_pool_str1500[sizeof("\000\004\324")];
-    char unicode_fold_table_pool_str1501[sizeof("\000\036\324")];
-    char unicode_fold_table_pool_str1503[sizeof("\001\004\301")];
-    char unicode_fold_table_pool_str1504[sizeof("\000\247\324")];
-    char unicode_fold_table_pool_str1505[sizeof("\000\004\301")];
-    char unicode_fold_table_pool_str1506[sizeof("\000\000\324")];
-    char unicode_fold_table_pool_str1507[sizeof("\000\377:")];
-    char unicode_fold_table_pool_str1509[sizeof("\000\005;")];
-    char unicode_fold_table_pool_str1510[sizeof("\000\037\215")];
-    char unicode_fold_table_pool_str1511[sizeof("\000\000\301")];
-    char unicode_fold_table_pool_str1512[sizeof("\000\247\215")];
-    char unicode_fold_table_pool_str1513[sizeof("\000\253\215")];
-    char unicode_fold_table_pool_str1514[sizeof("\000\037K")];
-    char unicode_fold_table_pool_str1515[sizeof("\001\005v")];
-    char unicode_fold_table_pool_str1516[sizeof("\000\004x")];
-    char unicode_fold_table_pool_str1517[sizeof("\000\036x")];
-    char unicode_fold_table_pool_str1518[sizeof("\000\000K")];
-    char unicode_fold_table_pool_str1519[sizeof("\000\001x")];
-    char unicode_fold_table_pool_str1520[sizeof("\001nK")];
-    char unicode_fold_table_pool_str1521[sizeof("\000\253x")];
-    char unicode_fold_table_pool_str1522[sizeof("\000\004t")];
-    char unicode_fold_table_pool_str1523[sizeof("\000\036t")];
-    char unicode_fold_table_pool_str1525[sizeof("\000\001t")];
-    char unicode_fold_table_pool_str1527[sizeof("\000\253t")];
-    char unicode_fold_table_pool_str1528[sizeof("\000\037I")];
-    char unicode_fold_table_pool_str1529[sizeof("\000\001I")];
-    char unicode_fold_table_pool_str1530[sizeof("\001\014\215")];
-    char unicode_fold_table_pool_str1532[sizeof("\000\000I")];
-    char unicode_fold_table_pool_str1533[sizeof("\000\001C")];
-    char unicode_fold_table_pool_str1534[sizeof("\001nI")];
-    char unicode_fold_table_pool_str1536[sizeof("\000\000C")];
-    char unicode_fold_table_pool_str1537[sizeof("\000\001A")];
-    char unicode_fold_table_pool_str1538[sizeof("\001nC")];
-    char unicode_fold_table_pool_str1539[sizeof("\001\005|")];
-    char unicode_fold_table_pool_str1540[sizeof("\000\000A")];
-    char unicode_fold_table_pool_str1542[sizeof("\001nA")];
-    char unicode_fold_table_pool_str1543[sizeof("\000\0368")];
-    char unicode_fold_table_pool_str1544[sizeof("\000\0378")];
-    char unicode_fold_table_pool_str1545[sizeof("\000\020\301")];
-    char unicode_fold_table_pool_str1546[sizeof("\000\2478")];
-    char unicode_fold_table_pool_str1547[sizeof("\000\0366")];
-    char unicode_fold_table_pool_str1548[sizeof("\000\037]")];
-    char unicode_fold_table_pool_str1549[sizeof("\000\0016")];
-    char unicode_fold_table_pool_str1550[sizeof("\000\2476")];
-    char unicode_fold_table_pool_str1551[sizeof("\001\015]")];
-    char unicode_fold_table_pool_str1552[sizeof("\000\003E")];
-    char unicode_fold_table_pool_str1553[sizeof("\000\0364")];
-    char unicode_fold_table_pool_str1554[sizeof("\001n]")];
-    char unicode_fold_table_pool_str1555[sizeof("\000\0014")];
-    char unicode_fold_table_pool_str1556[sizeof("\000\2474")];
-    char unicode_fold_table_pool_str1557[sizeof("\000,+")];
-    char unicode_fold_table_pool_str1558[sizeof("\000\004+")];
-    char unicode_fold_table_pool_str1560[sizeof("\000\037+")];
-    char unicode_fold_table_pool_str1561[sizeof("\001\004!")];
-    char unicode_fold_table_pool_str1562[sizeof("\000,!")];
-    char unicode_fold_table_pool_str1563[sizeof("\000\004!")];
-    char unicode_fold_table_pool_str1564[sizeof("\001\004\033")];
-    char unicode_fold_table_pool_str1565[sizeof("\000,\033")];
-    char unicode_fold_table_pool_str1566[sizeof("\000\004\033")];
-    char unicode_fold_table_pool_str1568[sizeof("\000\037\033")];
-    char unicode_fold_table_pool_str1569[sizeof("\001\004\023")];
-    char unicode_fold_table_pool_str1570[sizeof("\000,\023")];
-    char unicode_fold_table_pool_str1571[sizeof("\000\004\023")];
-    char unicode_fold_table_pool_str1573[sizeof("\000!\203")];
-    char unicode_fold_table_pool_str1574[sizeof("\000\005D")];
-    char unicode_fold_table_pool_str1575[sizeof("\000\003\317")];
-    char unicode_fold_table_pool_str1576[sizeof("\001\004\031")];
-    char unicode_fold_table_pool_str1577[sizeof("\000,\031")];
-    char unicode_fold_table_pool_str1578[sizeof("\000\004\031")];
-    char unicode_fold_table_pool_str1580[sizeof("\000\037\031")];
-    char unicode_fold_table_pool_str1581[sizeof("\001\004\017")];
-    char unicode_fold_table_pool_str1582[sizeof("\000,\017")];
-    char unicode_fold_table_pool_str1583[sizeof("\000\004\017")];
-    char unicode_fold_table_pool_str1585[sizeof("\000\037\017")];
-    char unicode_fold_table_pool_str1586[sizeof("\001\004\015")];
-    char unicode_fold_table_pool_str1587[sizeof("\000,\015")];
-    char unicode_fold_table_pool_str1588[sizeof("\000\004\015")];
-    char unicode_fold_table_pool_str1589[sizeof("\001\005\225")];
-    char unicode_fold_table_pool_str1590[sizeof("\000\037\015")];
-    char unicode_fold_table_pool_str1591[sizeof("\001\004\013")];
-    char unicode_fold_table_pool_str1592[sizeof("\000,\013")];
-    char unicode_fold_table_pool_str1593[sizeof("\000\004\013")];
-    char unicode_fold_table_pool_str1594[sizeof("\000\003\354")];
-    char unicode_fold_table_pool_str1595[sizeof("\000\037\013")];
-    char unicode_fold_table_pool_str1597[sizeof("\001\351\027")];
-    char unicode_fold_table_pool_str1600[sizeof("\000\003\352")];
-    char unicode_fold_table_pool_str1601[sizeof("\001\004\011")];
-    char unicode_fold_table_pool_str1602[sizeof("\000,\011")];
-    char unicode_fold_table_pool_str1603[sizeof("\000\004\011")];
-    char unicode_fold_table_pool_str1604[sizeof("\000\003\350")];
-    char unicode_fold_table_pool_str1605[sizeof("\000\037\011")];
-    char unicode_fold_table_pool_str1606[sizeof("\001\004\323")];
-    char unicode_fold_table_pool_str1607[sizeof("\000!f")];
-    char unicode_fold_table_pool_str1609[sizeof("\000\3778")];
-    char unicode_fold_table_pool_str1610[sizeof("\000\037\323")];
-    char unicode_fold_table_pool_str1611[sizeof("\000\001\323")];
-    char unicode_fold_table_pool_str1612[sizeof("\000\003\346")];
-    char unicode_fold_table_pool_str1613[sizeof("\000\3776")];
-    char unicode_fold_table_pool_str1614[sizeof("\000\000\323")];
-    char unicode_fold_table_pool_str1616[sizeof("\000\003\344")];
-    char unicode_fold_table_pool_str1617[sizeof("\000$\317")];
-    char unicode_fold_table_pool_str1618[sizeof("\000\002=")];
-    char unicode_fold_table_pool_str1619[sizeof("\000\3774")];
-    char unicode_fold_table_pool_str1620[sizeof("\001\004\005")];
-    char unicode_fold_table_pool_str1621[sizeof("\000,\005")];
-    char unicode_fold_table_pool_str1622[sizeof("\000\004\005")];
-    char unicode_fold_table_pool_str1623[sizeof("\000\004\360")];
-    char unicode_fold_table_pool_str1624[sizeof("\000\036\360")];
-    char unicode_fold_table_pool_str1625[sizeof("\000\377+")];
-    char unicode_fold_table_pool_str1626[sizeof("\000\001\360")];
-    char unicode_fold_table_pool_str1627[sizeof("\001\004\003")];
-    char unicode_fold_table_pool_str1628[sizeof("\000,\003")];
-    char unicode_fold_table_pool_str1629[sizeof("\000\004\003")];
-    char unicode_fold_table_pool_str1630[sizeof("\000\377!")];
-    char unicode_fold_table_pool_str1631[sizeof("\001\004\001")];
-    char unicode_fold_table_pool_str1632[sizeof("\000,\001")];
-    char unicode_fold_table_pool_str1633[sizeof("\000\004\001")];
-    char unicode_fold_table_pool_str1634[sizeof("\000\004z")];
-    char unicode_fold_table_pool_str1635[sizeof("\000\036z")];
-    char unicode_fold_table_pool_str1636[sizeof("\001\005\203")];
-    char unicode_fold_table_pool_str1639[sizeof("\000\253z")];
-    char unicode_fold_table_pool_str1640[sizeof("\001\005\201")];
-    char unicode_fold_table_pool_str1641[sizeof("\000\004\374")];
-    char unicode_fold_table_pool_str1642[sizeof("\000\036\374")];
-    char unicode_fold_table_pool_str1643[sizeof("\000\037\374")];
-    char unicode_fold_table_pool_str1644[sizeof("\000\001\374")];
-    char unicode_fold_table_pool_str1645[sizeof("\000\004\370")];
-    char unicode_fold_table_pool_str1646[sizeof("\000\036\370")];
-    char unicode_fold_table_pool_str1647[sizeof("\000\037\370")];
-    char unicode_fold_table_pool_str1648[sizeof("\000\001\370")];
-    char unicode_fold_table_pool_str1651[sizeof("\000\002F")];
-    char unicode_fold_table_pool_str1652[sizeof("\000\004\366")];
-    char unicode_fold_table_pool_str1653[sizeof("\000\036\366")];
-    char unicode_fold_table_pool_str1654[sizeof("\000\037\366")];
-    char unicode_fold_table_pool_str1655[sizeof("\000\001\366")];
-    char unicode_fold_table_pool_str1656[sizeof("\000\004\356")];
-    char unicode_fold_table_pool_str1657[sizeof("\000\036\356")];
-    char unicode_fold_table_pool_str1658[sizeof("\001\351\025")];
-    char unicode_fold_table_pool_str1659[sizeof("\000\001\356")];
-    char unicode_fold_table_pool_str1660[sizeof("\000\001y")];
-    char unicode_fold_table_pool_str1661[sizeof("\000\247y")];
-    char unicode_fold_table_pool_str1662[sizeof("\000\253y")];
-    char unicode_fold_table_pool_str1664[sizeof("\001\005~")];
-    char unicode_fold_table_pool_str1666[sizeof("\001\015S")];
-    char unicode_fold_table_pool_str1667[sizeof("\000\000S")];
-    char unicode_fold_table_pool_str1668[sizeof("\000$\301")];
-    char unicode_fold_table_pool_str1669[sizeof("\001nS")];
-    char unicode_fold_table_pool_str1670[sizeof("\001\015Q")];
-    char unicode_fold_table_pool_str1671[sizeof("\000\000Q")];
-    char unicode_fold_table_pool_str1672[sizeof("\000\001G")];
-    char unicode_fold_table_pool_str1673[sizeof("\001nQ")];
-    char unicode_fold_table_pool_str1675[sizeof("\000\000G")];
-    char unicode_fold_table_pool_str1677[sizeof("\001nG")];
-    char unicode_fold_table_pool_str1678[sizeof("\000,/")];
-    char unicode_fold_table_pool_str1679[sizeof("\000\004/")];
-    char unicode_fold_table_pool_str1681[sizeof("\000\037/")];
-    char unicode_fold_table_pool_str1682[sizeof("\000,-")];
-    char unicode_fold_table_pool_str1683[sizeof("\000\004-")];
-    char unicode_fold_table_pool_str1684[sizeof("\000\023\374")];
-    char unicode_fold_table_pool_str1685[sizeof("\000\037-")];
-    char unicode_fold_table_pool_str1686[sizeof("\000,)")];
-    char unicode_fold_table_pool_str1687[sizeof("\000\004)")];
-    char unicode_fold_table_pool_str1688[sizeof("\000\023\370")];
-    char unicode_fold_table_pool_str1689[sizeof("\000\037)")];
-    char unicode_fold_table_pool_str1690[sizeof("\001\004%")];
-    char unicode_fold_table_pool_str1691[sizeof("\000,%")];
-    char unicode_fold_table_pool_str1692[sizeof("\000\004%")];
-    char unicode_fold_table_pool_str1693[sizeof("\000\005E")];
-    char unicode_fold_table_pool_str1694[sizeof("\001\004#")];
-    char unicode_fold_table_pool_str1695[sizeof("\000,#")];
-    char unicode_fold_table_pool_str1696[sizeof("\000\004#")];
-    char unicode_fold_table_pool_str1697[sizeof("\001\004\021")];
-    char unicode_fold_table_pool_str1698[sizeof("\000,\021")];
-    char unicode_fold_table_pool_str1699[sizeof("\000\004\021")];
-    char unicode_fold_table_pool_str1702[sizeof("\000\005:")];
-    char unicode_fold_table_pool_str1703[sizeof("\001\004\007")];
-    char unicode_fold_table_pool_str1704[sizeof("\000,\007")];
-    char unicode_fold_table_pool_str1705[sizeof("\000\004\007")];
-    char unicode_fold_table_pool_str1706[sizeof("\000\001{")];
-    char unicode_fold_table_pool_str1707[sizeof("\000\247{")];
-    char unicode_fold_table_pool_str1708[sizeof("\000\253{")];
-    char unicode_fold_table_pool_str1709[sizeof("\000\005B")];
-    char unicode_fold_table_pool_str1710[sizeof("\000\037[")];
-    char unicode_fold_table_pool_str1713[sizeof("\001\015[")];
-    char unicode_fold_table_pool_str1716[sizeof("\001n[")];
-    char unicode_fold_table_pool_str1736[sizeof("\000\002;")];
-    char unicode_fold_table_pool_str1744[sizeof("\000\003\360")];
-    char unicode_fold_table_pool_str1746[sizeof("\000\377/")];
-    char unicode_fold_table_pool_str1750[sizeof("\000\377-")];
-    char unicode_fold_table_pool_str1752[sizeof("\000\373\027")];
-    char unicode_fold_table_pool_str1754[sizeof("\000\377)")];
-    char unicode_fold_table_pool_str1755[sizeof("\000!+")];
-    char unicode_fold_table_pool_str1759[sizeof("\000\377%")];
-    char unicode_fold_table_pool_str1763[sizeof("\000\377#")];
-    char unicode_fold_table_pool_str1768[sizeof("\001\005\215")];
-    char unicode_fold_table_pool_str1774[sizeof("\000\005K")];
-    char unicode_fold_table_pool_str1776[sizeof("\001\005x")];
-    char unicode_fold_table_pool_str1777[sizeof("\000\003\356")];
-    char unicode_fold_table_pool_str1782[sizeof("\001\005t")];
-    char unicode_fold_table_pool_str1788[sizeof("\000\005I")];
-    char unicode_fold_table_pool_str1792[sizeof("\000\005C")];
-    char unicode_fold_table_pool_str1796[sizeof("\000\005A")];
-    char unicode_fold_table_pool_str1801[sizeof("\000\002D")];
-    char unicode_fold_table_pool_str1804[sizeof("\000\0058")];
-    char unicode_fold_table_pool_str1808[sizeof("\000\0056")];
-    char unicode_fold_table_pool_str1813[sizeof("\000\373\025")];
-    char unicode_fold_table_pool_str1814[sizeof("\000\0054")];
-    char unicode_fold_table_pool_str1855[sizeof("\001\351!")];
-    char unicode_fold_table_pool_str1858[sizeof("\001\351\033")];
-    char unicode_fold_table_pool_str1863[sizeof("\001\351\023")];
-    char unicode_fold_table_pool_str1870[sizeof("\001\351\031")];
-    char unicode_fold_table_pool_str1875[sizeof("\001\351\017")];
-    char unicode_fold_table_pool_str1880[sizeof("\001\351\015")];
-    char unicode_fold_table_pool_str1885[sizeof("\001\351\013")];
-    char unicode_fold_table_pool_str1894[sizeof("\001\005z")];
-    char unicode_fold_table_pool_str1895[sizeof("\001\351\011")];
-    char unicode_fold_table_pool_str1914[sizeof("\001\351\005")];
-    char unicode_fold_table_pool_str1917[sizeof("\001\005y")];
-    char unicode_fold_table_pool_str1920[sizeof("\000\002E")];
-    char unicode_fold_table_pool_str1921[sizeof("\001\351\003")];
-    char unicode_fold_table_pool_str1923[sizeof("\000\005S")];
-    char unicode_fold_table_pool_str1925[sizeof("\001\351\001")];
-    char unicode_fold_table_pool_str1927[sizeof("\000\005Q")];
-    char unicode_fold_table_pool_str1929[sizeof("\000\002:")];
-    char unicode_fold_table_pool_str1931[sizeof("\000\005G")];
-    char unicode_fold_table_pool_str1991[sizeof("\001\351\021")];
-    char unicode_fold_table_pool_str1997[sizeof("\001\351\007")];
-    char unicode_fold_table_pool_str2018[sizeof("\000\373\023")];
-    char unicode_fold_table_pool_str2019[sizeof("\000\002C")];
-    char unicode_fold_table_pool_str2023[sizeof("\000\002A")];
-    char unicode_fold_table_pool_str2069[sizeof("\000\373\005")];
-    char unicode_fold_table_pool_str2076[sizeof("\000\373\003")];
-    char unicode_fold_table_pool_str2080[sizeof("\000\373\001")];
-  };
-static const struct unicode_fold_table_pool_t unicode_fold_table_pool_contents =
-  {
-    "\001\004\012",
-    "\000,\012",
-    "\000\004\012",
-    "\000\036\012",
-    "\000\037\012",
-    "\000\001\012",
-    "\000\037\367",
-    "\000\001\367",
-    "\000\037\363",
-    "\000\037\205",
-    "\000\037\211",
-    "\000\001\211",
-    "\000\253\205",
-    "\000\253\211",
-    "\000\036L",
-    "\000\037L",
-    "\000\001L",
-    "\000\247L",
-    "\000,\355",
-    "\000\000L",
-    "\000,\204",
-    "\001nL",
-    "\000\036\204",
-    "\000\037\204",
-    "\000\001\204",
-    "\000\247\204",
-    "\000\253\204",
-    "\000\034\205",
-    "\000\034\211",
-    "\001\014\205",
-    "\001\014\211",
-    "\000\246L",
-    "\000\037\351",
-    "\000\0379",
-    "\000\0019",
-    "\000\036J",
-    "\000\037J",
-    "\000\001J",
-    "\000\247J",
-    "\000\246\204",
-    "\000\000J",
-    "\000\034\204",
-    "\001nJ",
-    "\001\014\204",
-    "\001\004\262",
-    "\000,\262",
-    "\000\004\262",
-    "\000\036\262",
-    "\000\037\262",
-    "\000\001\262",
-    "\000\247\262",
-    "\000\253\262",
-    "\000\246J",
-    "\000\037\347",
-    "\001n\262",
-    "\001\004\270",
-    "\000,\270",
-    "\000\004\270",
-    "\000\036\270",
-    "\000\037\270",
-    "\000\001\270",
-    "\000\247\270",
-    "\000\253\270",
-    "\000\037\333",
-    "\000\001\333",
-    "\001n\270",
-    "\000\034\262",
-    "\000\000\333",
-    "\001\014\262",
-    "\000,\246",
-    "\000\004\246",
-    "\000\036\246",
-    "\000\037\246",
-    "\000\001\246",
-    "\000\247\246",
-    "\000\253\246",
-    "\000\000\335",
-    "\000\034\270",
-    "\001n\246",
-    "\000,\244",
-    "\000\004\244",
-    "\000\036\244",
-    "\000\037\244",
-    "\000\001\244",
-    "\000\247\244",
-    "\000\253\244",
-    "\000\020\262",
-    "\000\037\343",
-    "\001n\244",
-    "\001\004\267",
-    "\000\034\246",
-    "\000\037\373",
-    "\001\014\246",
-    "\000\037\267",
-    "\000\001\267",
-    "\000\000\337",
-    "\000\253\267",
-    "\000\020\270",
-    "\000\3779",
-    "\001n\267",
-    "\000\034\244",
-    "\001\014\244",
-    "\000,\240",
-    "\000\004\240",
-    "\000\036\240",
-    "\000\037\240",
-    "\000\001\240",
-    "\000\247\240",
-    "\000\253\240",
-    "\000\020\246",
-    "\000\034\267",
-    "\001n\240",
-    "\000,\256",
-    "\000\004\256",
-    "\000\036\256",
-    "\000\037\256",
-    "\000\001\256",
-    "\000\247\256",
-    "\000\253\256",
-    "\000\020\244",
-    "\001n\256",
-    "\000\003\377",
-    "\000\034\240",
-    "\000\003\367",
-    "\001\014\240",
-    "\001\004\316",
-    "\000,\316",
-    "\000\003\211",
-    "\000\036\316",
-    "\000\020\267",
-    "\000\023\373",
-    "\000\247\316",
-    "\000\034\256",
-    "\000\000\316",
-    "\001\014\256",
-    "\000,\254",
-    "\000\004\254",
-    "\000\036\254",
-    "\000\037\254",
-    "\000\001\254",
-    "\000\247\254",
-    "\000\253\254",
-    "\000\020\240",
-    "\000,g",
-    "\001n\254",
-    "\000,\242",
-    "\000\004\242",
-    "\000\036\242",
-    "\000\037\242",
-    "\000\001\242",
-    "\000\247\242",
-    "\000\253\242",
-    "\000\020\256",
-    "\001n\242",
-    "\000\034\254",
-    "\000\001\361",
-    "\001\014\254",
-    "\001\004'",
-    "\000,'",
-    "\000\004'",
-    "\001\004\002",
-    "\000,\002",
-    "\000\004\002",
-    "\000\036\002",
-    "\000\034\242",
-    "\000\001\002",
-    "\001\014\242",
-    "\000\037?",
-    "\000\001?",
-    "\001\004\266",
-    "\000,\266",
-    "\000\004\266",
-    "\000\036\266",
-    "\000\037\266",
-    "\000\020\254",
-    "\000\247\266",
-    "\000\253\266",
-    "\000,\353",
-    "\001\030\262",
-    "\001n\266",
-    "\000\037\353",
-    "\000\253w",
-    "\001\004\302",
-    "\000,\302",
-    "\000\020\242",
-    "\000\036\302",
-    "\000\037\302",
-    "\000\003\246",
-    "\000\247\302",
-    "\001\030\270",
-    "\000\000\302",
-    "\000\034\266",
-    "\000\253s",
-    "\001\004\260",
-    "\000,\260",
-    "\000\004\260",
-    "\000\036\260",
-    "\000\003\244",
-    "\000\247\260",
-    "\000\253\260",
-    "\000\023\375",
-    "\001\030\246",
-    "\001n\260",
-    "\000,\252",
-    "\000\004\252",
-    "\000\036\252",
-    "\000\037\252",
-    "\000,c",
-    "\000\247\252",
-    "\000\253\252",
-    "\000\020\266",
-    "\001\030\244",
-    "\001n\252",
-    "\001\015c",
-    "\000\034\260",
-    "\000$\270",
-    "\001\014\260",
-    "\001\004\035",
-    "\000,\035",
-    "\000\004\035",
-    "\000\003\240",
-    "\000\037\035",
-    "\001\030\267",
-    "\000\020\302",
-    "\000\034\252",
-    "\000\377'",
-    "\001\014\252",
-    "\000,\250",
-    "\000\004\250",
-    "\000\036\250",
-    "\000\037\250",
-    "\000\247\250",
-    "\000\253\250",
-    "\000\020\260",
-    "\001\030\240",
-    "\001n\250",
-    "\000,\216",
-    "\000\004\216",
-    "\000\036\216",
-    "\000\037\216",
-    "\000\001\216",
-    "\000\253\216",
-    "\000\020\252",
-    "\001\030\256",
-    "\000\037\327",
-    "\000\001\327",
-    "\000\034\250",
-    "\000$\267",
-    "\001\014\250",
-    "\001\004\264",
-    "\000,\264",
-    "\000\004\264",
-    "\000\036\264",
-    "\000\037\264",
-    "\000\246\216",
-    "\000\247\264",
-    "\000\253\264",
-    "\000\005\012",
-    "\001\014\216",
-    "\001n\264",
-    "\001\005\205",
-    "\001\005\211",
-    "\000\004\372",
-    "\000\036\372",
-    "\000\037\372",
-    "\000\001\372",
-    "\000\020\250",
-    "\001\030\254",
-    "\000\005L",
-    "\000\037Y",
-    "\000\003\361",
-    "\000\034\264",
-    "\001\015Y",
-    "\000\000Y",
-    "\001\005\204",
-    "\001nY",
-    "\000\003\375",
-    "\001\030\242",
-    "\000,\220",
-    "\000\004\220",
-    "\000\036\220",
-    "\000\037\220",
-    "\000\001\220",
-    "\000\247\220",
-    "\000\253\220",
-    "\000$\316",
-    "\000\0059",
-    "\001\351\012",
-    "\001\004\307",
-    "\000\005J",
-    "\000\004\307",
-    "\000\020\264",
-    "\000\037\307",
-    "\000\001\307",
-    "\000\247\307",
-    "\001\004\321",
-    "\000\000\307",
-    "\000\246\220",
-    "\000\253q",
-    "\000\034\220",
-    "\000\001\321",
-    "\001\014\220",
-    "\000\003\302",
-    "\000\000\321",
-    "\001\030\266",
-    "\000\023\372",
-    "\000,\230",
-    "\000\004\230",
-    "\000\036\230",
-    "\000\037\230",
-    "\000\001\230",
-    "\000\247\230",
-    "\000\253\230",
-    "\000\003\260",
-    "\000,\226",
-    "\000\004\226",
-    "\000\036\226",
-    "\000\037\226",
-    "\000\001\226",
-    "\000\247\226",
-    "\000\253\226",
-    "\000\004\376",
-    "\000\036\376",
-    "\000\003\252",
-    "\000\001\376",
-    "\000\246\230",
-    "\000\034\230",
-    "\001\030\260",
-    "\001\014\230",
-    "\000\020\307",
-    "\000$\266",
-    "\000\3777",
-    "\000\246\226",
-    "\000\034\226",
-    "\000!g",
-    "\001\014\226",
-    "\001\030\252",
-    "\001\004\276",
-    "\000,\276",
-    "\000\004\276",
-    "\000\036\276",
-    "\000\037\276",
-    "\000$\302",
-    "\000\247\276",
-    "\000\253\276",
-    "\000\003\250",
-    "\001\004\274",
-    "\000,\274",
-    "\000\004\274",
-    "\000\036\274",
-    "\000\037\274",
-    "\000\001\274",
-    "\000\247\274",
-    "\000\253\274",
-    "\000\001\325",
-    "\000\003\216",
-    "\000\000\325",
-    "\000\034\276",
-    "\001\030\250",
-    "\001\004\272",
-    "\000,\272",
-    "\000\004\272",
-    "\000\036\272",
-    "\000\037\272",
-    "\001\015e",
-    "\000\247\272",
-    "\000\253\272",
-    "\000,u",
-    "\000,\224",
-    "\000\004\224",
-    "\000\036\224",
-    "\000\037\224",
-    "\000\001\224",
-    "\000\253u",
-    "\000\253\224",
-    "\001\015U",
-    "\000\000U",
-    "\000\020\276",
-    "\001nU",
-    "\000\003\372",
-    "\001\004\315",
-    "\000\034\272",
-    "\000\004\315",
-    "\001\030\264",
-    "\000\001\315",
-    "\000\020\274",
-    "\000\246\224",
-    "\000\000\315",
-    "\000\034\224",
-    "\001\014\224",
-    "\000,\222",
-    "\000\004\222",
-    "\000\036\222",
-    "\000\037\222",
-    "\000\003\220",
-    "\000\247\222",
-    "\000\253\222",
-    "\000!c",
-    "\000,\206",
-    "\000\020\272",
-    "\000\036\206",
-    "\000\037\206",
-    "\000\001\206",
-    "\000\247\206",
-    "\000\253\206",
-    "\001\004\026",
-    "\000,\026",
-    "\000\004\026",
-    "\000\036\026",
-    "\000\246\222",
-    "\000\001\026",
-    "\000\034\222",
-    "\000\003\321",
-    "\001\014\222",
-    "\000\005\002",
-    "\000\246\206",
-    "\000\005?",
-    "\000\034\206",
-    "\000\020\315",
-    "\001\014\206",
-    "\000\003\230",
-    "\000,\232",
-    "\000\004\232",
-    "\000\036\232",
-    "\000\037\232",
-    "\001\005w",
-    "\000\247\232",
-    "\000\253\232",
-    "\000\003\226",
-    "\000,\212",
-    "\000\004\212",
-    "\000\036\212",
-    "\000\037\212",
-    "\000\001\212",
-    "\000\003\376",
-    "\000\253\212",
-    "\001\005s",
-    "\000\037\331",
-    "\000\001\331",
-    "\000\246\232",
-    "\000\000\331",
-    "\000\034\232",
-    "\001\351\002",
-    "\001\014\232",
-    "\000$\307",
-    "\000\036>",
-    "\000\037>",
-    "\000\246\212",
-    "\000\247>",
-    "\000,\202",
-    "\001\014\212",
-    "\000\036\202",
-    "\000\037\202",
-    "\000\001\202",
-    "\000\247\202",
-    "\000\253\202",
-    "\000,\200",
-    "\000\004\200",
-    "\000\036\200",
-    "\000\037\200",
-    "\000\247\200",
-    "\000\253\200",
-    "\000\037\253",
-    "\000\003\325",
-    "\000\247\253",
-    "\000\253\253",
-    "\001\030\276",
-    "\000\246\202",
-    "\001n\253",
-    "\000\034\202",
-    "\001\014\202",
-    "\000\002\012",
-    "\000\246\200",
-    "\001\030\274",
-    "\000\034\200",
-    "\000\0360",
-    "\001\014\200",
-    "\000\0010",
-    "\000\034\253",
-    "\001\014\253",
-    "\000\003\224",
-    "\000\002L",
-    "\001\005\216",
-    "\000\037\213",
-    "\000\001\213",
-    "\000\247\213",
-    "\000\253\213",
-    "\001\030\272",
-    "\001\004\304",
-    "\000,\304",
-    "\000$\276",
-    "\000\036\304",
-    "\000\037\304",
-    "\000\001\304",
-    "\000\247\304",
-    "\001\351\035",
-    "\000\000\304",
-    "\000\020\253",
-    "\000\000O",
-    "\000$\274",
-    "\001nO",
-    "\001\004\263",
-    "\000\002J",
-    "\001\014\213",
-    "\000\003\222",
-    "\000\037\263",
-    "\000\001\263",
-    "\000\247\263",
-    "\000\253\263",
-    "\001\004\261",
-    "\001n\263",
-    "\000\003\206",
-    "\000\0057",
-    "\000$\272",
-    "\000\001\261",
-    "\000\247\261",
-    "\000\253\261",
-    "\000\037\251",
-    "\000\001\251",
-    "\001n\261",
-    "\000\253\251",
-    "\000\034\263",
-    "\001n\251",
-    "\001\005\220",
-    "\001\004\024",
-    "\000,\024",
-    "\000\004\024",
-    "\000\036\024",
-    "\000\020\304",
-    "\000\001\024",
-    "\000\034\261",
-    "\001\014\261",
-    "\000$\315",
-    "\000\034\251",
-    "\000\003\232",
-    "\001\014\251",
-    "\001\005q",
-    "\000\3770",
-    "\000\037\247",
-    "\000\001\247",
-    "\000\020\263",
-    "\000\253\247",
-    "\000\003\212",
-    "\000!e",
-    "\001n\247",
-    "\000,\236",
-    "\000\004\236",
-    "\000\036\236",
-    "\000\037\236",
-    "\000\020\261",
-    "\000\247\236",
-    "\000\253\236",
-    "\000\020\251",
-    "\000,o",
-    "\000\034\247",
-    "\000\037o",
-    "\001\014\247",
-    "\001\004\034",
-    "\000,\034",
-    "\000\004\034",
-    "\000\036\034",
-    "\000\037\034",
-    "\000\001\034",
-    "\000\247\365",
-    "\000\034\236",
-    "\001\014\236",
-    "\001\004\032",
-    "\000,\032",
-    "\000\004\032",
-    "\000\036\032",
-    "\000\037\032",
-    "\000\001\032",
-    "\000\003\253",
-    "\000\020\247",
-    "\000,\234",
-    "\000\004\234",
-    "\000\037\234",
-    "\000\001\234",
-    "\000\247\234",
-    "\000\253\234",
-    "\000,\214",
-    "\000\004\214",
-    "\000\036\214",
-    "\000\037\214",
-    "\000\373\002",
-    "\001\030\253",
-    "\000\253\214",
-    "\001\004\030",
-    "\000,\030",
-    "\000\004\030",
-    "\000\036\030",
-    "\000\037\030",
-    "\000\001\030",
-    "\000\034\234",
-    "\000,\210",
-    "\001\014\234",
-    "\000\036\210",
-    "\000\037\210",
-    "\000\246\214",
-    "\000\253\210",
-    "\001\014\214",
-    "\001\004\016",
-    "\000,\016",
-    "\000\004\016",
-    "\000\036\016",
-    "\000\037\016",
-    "\000\001\016",
-    "\001\005u",
-    "\001\005\224",
-    "\000\246\210",
-    "\000\005U",
-    "\000\034\210",
-    "\001\014\210",
-    "\001\004\014",
-    "\000,\014",
-    "\000\004\014",
-    "\000\036\014",
-    "\000\037\014",
-    "\000\001\014",
-    "\001\015a",
-    "\000\036N",
-    "\000\002\002",
-    "\000\001N",
-    "\000\247N",
-    "\000\003\251",
-    "\000\000N",
-    "\001\030\263",
-    "\001nN",
-    "\001\005\222",
-    "\001\004\006",
-    "\000,\006",
-    "\000\004\006",
-    "\000\036\006",
-    "\001\030\261",
-    "\000\001\006",
-    "\000\246N",
-    "\001\005\206",
-    "\001\030\251",
-    "\000$\304",
-    "\001\004\010",
-    "\000,\010",
-    "\000\004\010",
-    "\000\036\010",
-    "\000\037\010",
-    "\000\001\010",
-    "\000\003\247",
-    "\000\005\026",
-    "\001\004\004",
-    "\000,\004",
-    "\000\004\004",
-    "\000\036\004",
-    "\000\3775",
-    "\000\001\004",
-    "\000\003\236",
-    "\001\004\000",
-    "\000,\000",
-    "\000\004\000",
-    "\000\036\000",
-    "\001\030\247",
-    "\000\001\000",
-    "\000,*",
-    "\000\004*",
-    "\000\036*",
-    "\000\037*",
-    "\000\001*",
-    "\000\247*",
-    "\000,m",
-    "\001\005\212",
-    "\000\003\365",
-    "\000\037m",
-    "\001\004&",
-    "\000,&",
-    "\000\004&",
-    "\000\036&",
-    "\001\351\026",
-    "\000\001&",
-    "\000\247&",
-    "\000,.",
-    "\000\004.",
-    "\000\036.",
-    "\000\037.",
-    "\000\001.",
-    "\000\247.",
-    "\000\005>",
-    "\000\003\234",
-    "\000,d",
-    "\000\004d",
-    "\000\036d",
-    "\001\005\202",
-    "\000\001d",
-    "\000\247d",
-    "\001\015d",
-    "\000\003\214",
-    "\001\005\200",
-    "\000,,",
-    "\000\004,",
-    "\000\036,",
-    "\000\037,",
-    "\000\001,",
-    "\000\247,",
-    "\001\015W",
-    "\000\000W",
-    "\000\246d",
-    "\001nW",
-    "\000\003\210",
-    "\000,(",
-    "\000\004(",
-    "\000\036(",
-    "\000\037(",
-    "\000\001(",
-    "\000\247(",
-    "\001\004$",
-    "\000,$",
-    "\000\004$",
-    "\000\036$",
-    "\000\001$",
-    "\000\247$",
-    "\001\004\"",
-    "\000,\"",
-    "\000\004\"",
-    "\000\036\"",
-    "\000\001\"",
-    "\000\247\"",
-    "\000\377*",
-    "\000\036V",
-    "\000\037V",
-    "\000\001V",
-    "\000\247V",
-    "\001\015V",
-    "\000\000V",
-    "\001nV",
-    "\000\005O",
-    "\000!o",
-    "\000\377&",
-    "\000,\342",
-    "\000\004\342",
-    "\000\036\342",
-    "\000\037\342",
-    "\000\001\342",
-    "\000\377.",
-    "\000\246V",
-    "\000\036T",
-    "\000\037T",
-    "\000\001T",
-    "\000\247T",
-    "\001\015T",
-    "\000\000T",
-    "\001nT",
-    "\000\036R",
-    "\000\037R",
-    "\000\001R",
-    "\000\247R",
-    "\001\015R",
-    "\000\000R",
-    "\001nR",
-    "\000\037\371",
-    "\000\246T",
-    "\000\377,",
-    "\001\004 ",
-    "\000, ",
-    "\000\004 ",
-    "\000\036 ",
-    "\000\3773",
-    "\000\001 ",
-    "\000\246R",
-    "\000\005\024",
-    "\000\377(",
-    "\000\036P",
-    "\000\037P",
-    "\000\001P",
-    "\000\247P",
-    "\001\015P",
-    "\000\000P",
-    "\000\377$",
-    "\001nP",
-    "\001\004\300",
-    "\000,\300",
-    "\000\004\300",
-    "\000\036\300",
-    "\000\377\"",
-    "\000\247\300",
-    "\001\004\265",
-    "\000\000\300",
-    "\000\246P",
-    "\000\037\257",
-    "\000\001\257",
-    "\000\001\265",
-    "\000\253\257",
-    "\000\253\265",
-    "\000\000\265",
-    "\001n\257",
-    "\001n\265",
-    "\001\351\024",
-    "\000\023\371",
-    "\000\036H",
-    "\000\037H",
-    "\000!a",
-    "\000\247H",
-    "\000\005\034",
-    "\000\000H",
-    "\000\3771",
-    "\001nH",
-    "\000\034\257",
-    "\000\034\265",
-    "\001\014\257",
-    "\000\037\255",
-    "\000\005\032",
-    "\000\247\255",
-    "\000\253\255",
-    "\000\246H",
-    "\000\036@",
-    "\001n\255",
-    "\000\037\245",
-    "\000\247@",
-    "\000\020\300",
-    "\000\253\245",
-    "\000\373\026",
-    "\001n@",
-    "\001n\245",
-    "\001\005\214",
-    "\000\020\257",
-    "\000\020\265",
-    "\000\034\255",
-    "\001\014\255",
-    "\001\351\034",
-    "\000\246@",
-    "\000\005\030",
-    "\000\034\245",
-    "\000\0055",
-    "\001\014\245",
-    "\001\005\210",
-    "\000\037\243",
-    "\000\037\241",
-    "\001\351\032",
-    "\000\253\243",
-    "\000\253\241",
-    "\000,k",
-    "\001n\243",
-    "\001n\241",
-    "\000\037k",
-    "\000\020\255",
-    "\000,i",
-    "\000!*",
-    "\000\005\016",
-    "\000\037i",
-    "\000\003\342",
-    "\000\020\245",
-    "\000!m",
-    "\000\034\243",
-    "\000\034\241",
-    "\001\014\243",
-    "\001\014\241",
-    "\000!&",
-    "\000\002\026",
-    "\001\351\030",
-    "\000\005\014",
-    "\001\004\037",
-    "\000,\037",
-    "\000\004\037",
-    "\000\005N",
-    "\001\004\036",
-    "\000,\036",
-    "\000\004\036",
-    "\000\036\036",
-    "\000\003\371",
-    "\000\001\036",
-    "\000!d",
-    "\000\020\243",
-    "\000\020\241",
-    "\000\036<",
-    "\000\037<",
-    "\001\351\016",
-    "\000\247<",
-    "\000\005\006",
-    "\001\004\022",
-    "\000,\022",
-    "\000\004\022",
-    "\000\036\022",
-    "\000\0362",
-    "\000\001\022",
-    "\000\0012",
-    "\000\2472",
-    "\000\005\010",
-    "\001\351\014",
-    "\001\004\020",
-    "\000,\020",
-    "\000\004\020",
-    "\000\036\020",
-    "\000\005\004",
-    "\000\001\020",
-    "\000\002>",
-    "\000,\332",
-    "\000\004\332",
-    "\000\036\332",
-    "\000\037\332",
-    "\000\247\332",
-    "\000\005\000",
-    "\000\000\332",
-    "\001\004\313",
-    "\001\351\006",
-    "\000\004\313",
-    "\000\005*",
-    "\000\037\313",
-    "\000\001\313",
-    "\000\247\313",
-    "\000\000\313",
-    "\001\030\257",
-    "\001\030\265",
-    "\001\351\010",
-    "\000\005&",
-    "\001\004\320",
-    "\000,\320",
-    "\000\004\320",
-    "\000\036\320",
-    "\001\351\004",
-    "\000\005.",
-    "\000\247\320",
-    "\001\004\271",
-    "\000\000\320",
-    "\000\003\245",
-    "\000\0020",
-    "\000\037\271",
-    "\001\351\000",
-    "\000\253\271",
-    "\000$\300",
-    "\001\030\255",
-    "\000\004\364",
-    "\000\036\364",
-    "\000\037\364",
-    "\000\001\364",
-    "\000\373\024",
-    "\001\030\245",
-    "\000\005,",
-    "\000\3772",
-    "\000\034\271",
-    "\000\0053",
-    "\000\003\243",
-    "\000\003\241",
-    "\000,b",
-    "\000\004b",
-    "\000\036b",
-    "\000\005(",
-    "\000\001b",
-    "\000\247b",
-    "\001\015b",
-    "\000,\340",
-    "\000\004\340",
-    "\000\036\340",
-    "\000\005$",
-    "\000\001\340",
-    "\000\037_",
-    "\001\030\243",
-    "\001\030\241",
-    "\001\015_",
-    "\000\020\271",
-    "\000\005\"",
-    "\001n_",
-    "\000\246b",
-    "\000\005V",
-    "\000,`",
-    "\000\004`",
-    "\000\036`",
-    "\000\001`",
-    "\000\247`",
-    "\001\015`",
-    "\000\002\024",
-    "\000,\330",
-    "\000\004\330",
-    "\000\036\330",
-    "\000\037\330",
-    "\000\0051",
-    "\000\247\330",
-    "\000\005T",
-    "\000\000\330",
-    "\000\246`",
-    "\000,\326",
-    "\000\004\326",
-    "\000\036\326",
-    "\000\037\326",
-    "\000\005R",
-    "\000\247\326",
-    "\000\000\326",
-    "\001\004\322",
-    "\000,\322",
-    "\000\004\322",
-    "\000\036\322",
-    "\000\037\322",
-    "\000\247\322",
-    "\000\000\322",
-    "\000\005 ",
-    "\000,r",
-    "\000\004r",
-    "\000\036r",
-    "\000\003\332",
-    "\000\001r",
-    "\000\002\034",
-    "\000\253r",
-    "\000\005P",
-    "\001\004\314",
-    "\000,\314",
-    "\000\036\314",
-    "\000\037\314",
-    "\000\247\314",
-    "\000\002\032",
-    "\000\000\314",
-    "\001\004\312",
-    "\000,\312",
-    "\000!k",
-    "\000\036\312",
-    "\000\037\312",
-    "\000\001\312",
-    "\000!i",
-    "\000\000\312",
-    "\001\004\305",
-    "\000\003\320",
-    "\000\004\305",
-    "\001\351 ",
-    "\000\001\305",
-    "\000\247\305",
-    "\000\000\305",
-    "\000\005H",
-    "\001\004\310",
-    "\000,\310",
-    "\000\002\030",
-    "\000\036\310",
-    "\000\037\310",
-    "\000\001\310",
-    "\000\003\364",
-    "\000\000\310",
-    "\000\373\006",
-    "\000\036\227",
-    "\000\037\227",
-    "\000\001\227",
-    "\001\030\271",
-    "\000\253\227",
-    "\000\037=",
-    "\000\001=",
-    "\000\005@",
-    "\000$\313",
-    "\000\002\016",
-    "\001\004\306",
-    "\000,\306",
-    "\000\036\306",
-    "\000\037\306",
-    "\000!2",
-    "\000\247\306",
-    "\000\373\004",
-    "\000\000\306",
-    "\000\034\227",
-    "\000\003\340",
-    "\001\014\227",
-    "\000\020\305",
-    "\000\002\014",
-    "\000\373\000",
-    "\000\002N",
-    "\000\037\221",
-    "\000\001\221",
-    "\000$\271",
-    "\000\253\221",
-    "\000\001}",
-    "\000\247}",
-    "\000\253}",
-    "\000\037\207",
-    "\000\001\207",
-    "\000\036F",
-    "\000\253\207",
-    "\000\247F",
-    "\000\002\006",
-    "\000\000F",
-    "\001nF",
-    "\000\034\221",
-    "\000\003\330",
-    "\001\014\221",
-    "\000\002\010",
-    "\000\037M",
-    "\000\034\207",
-    "\000\246F",
-    "\001\014\207",
-    "\000\000M",
-    "\000\003\326",
-    "\001nM",
-    "\000\002\004",
-    "\000,p",
-    "\000\004p",
-    "\000\036p",
-    "\001\004\273",
-    "\000\001p",
-    "\000\005\036",
-    "\000\253p",
-    "\000\037\273",
-    "\000\002\000",
-    "\000\253\273",
-    "\000\005<",
-    "\000\002*",
-    "\000\037\217",
-    "\000\001\217",
-    "\000\003r",
-    "\000\253\217",
-    "\000\005\022",
-    "\000\0052",
-    "\000,\336",
-    "\000\004\336",
-    "\000\036\336",
-    "\000\002&",
-    "\000\001\336",
-    "\000\000\336",
-    "\000!b",
-    "\000\002.",
-    "\001\351\037",
-    "\000\005\020",
-    "\001\014\217",
-    "\001\351\036",
-    "\000,n",
-    "\000\004n",
-    "\000\036n",
-    "\000\037n",
-    "\000\001n",
-    "\000\247n",
-    "\000,\177",
-    "\001\004\277",
-    "\000\020\273",
-    "\000\001\177",
-    "\000\253\177",
-    "\001\351\022",
-    "\000\002,",
-    "\000\253\277",
-    "\000!`",
-    "\000\004l",
-    "\000\036l",
-    "\000\037l",
-    "\000\001l",
-    "\000\247l",
-    "\000\003\227",
-    "\000\002(",
-    "\001\351\020",
-    "\000\037;",
-    "\000\001;",
-    "\000\034\277",
-    "\000$\314",
-    "\000\002$",
-    "\000\004v",
-    "\000\036v",
-    "\000\246l",
-    "\000\001v",
-    "\000\253v",
-    "\000\002\"",
-    "\000$\312",
-    "\000\004j",
-    "\000\036j",
-    "\000\037j",
-    "\000\001j",
-    "\000\247j",
-    "\000$\305",
-    "\000\020\277",
-    "\000\003\221",
-    "\000\004h",
-    "\000\036h",
-    "\000\037h",
-    "\000\001h",
-    "\000\247h",
-    "\000\004|",
-    "\000\036|",
-    "\000$\310",
-    "\000\246j",
-    "\000\036Z",
-    "\000\253|",
-    "\000\001Z",
-    "\000\247Z",
-    "\001\015Z",
-    "\000\000Z",
-    "\001\004\311",
-    "\001nZ",
-    "\000\004\311",
-    "\000\246h",
-    "\000\037\311",
-    "\001\004\303",
-    "\000\247\311",
-    "\000\004\303",
-    "\000\000\311",
-    "\000\037\303",
-    "\000\246Z",
-    "\000$\306",
-    "\000\000\303",
-    "\001\004\027",
-    "\000,\027",
-    "\000\004\027",
-    "\000\002 ",
-    "\000\036X",
-    "\000\003p",
-    "\000\001X",
-    "\000\247X",
-    "\001\015X",
-    "\000\000X",
-    "\000\036D",
-    "\001nX",
-    "\000\247D",
-    "\000\000D",
-    "\000\003\217",
-    "\001nD",
-    "\000,\334",
-    "\000\004\334",
-    "\000\036\334",
-    "\000\246X",
-    "\001\004\275",
-    "\000\247\334",
-    "\001\030\273",
-    "\000\000\334",
-    "\000\003\336",
-    "\000\246D",
-    "\000\037\225",
-    "\000\253\275",
-    "\000\253\225",
-    "\000\020\303",
-    "\000\037\237",
-    "\000\001\237",
-    "\000\253\237",
-    "\001\005r",
-    "\000\002H",
-    "\000\037\235",
-    "\000\001\235",
-    "\000\253\235",
-    "\000\034\275",
-    "\000\034\225",
-    "\000\003\177",
-    "\001\014\225",
-    "\000\036\233",
-    "\000\037\233",
-    "\000$\273",
-    "\000\034\237",
-    "\000\253\233",
-    "\001\014\237",
-    "\000\036\231",
-    "\000\037\231",
-    "\000\034\235",
-    "\000\253\231",
-    "\001\014\235",
-    "\001\004\025",
-    "\000,\025",
-    "\000\004\025",
-    "\000\020\275",
-    "\001\030\277",
-    "\000\037\223",
-    "\000\001\223",
-    "\000\034\233",
-    "\000\253\223",
-    "\001\014\233",
-    "\000\003v",
-    "\000\034\231",
-    "\000\037\203",
-    "\001\014\231",
-    "\000\253\203",
-    "\000\037\201",
-    "\000\001\201",
-    "\000\253\201",
-    "\000\034\223",
-    "\001\014\223",
-    "\000\036^",
-    "\000\005=",
-    "\000\001^",
-    "\000\247^",
-    "\001\015^",
-    "\000$\277",
-    "\000\034\203",
-    "\001n^",
-    "\001\014\203",
-    "\000\034\201",
-    "\001\014\201",
-    "\000,~",
-    "\000\004~",
-    "\000\036~",
-    "\000\246^",
-    "\000\247~",
-    "\000\253~",
-    "\000\004f",
-    "\000\036f",
-    "\001\005\221",
-    "\000\001f",
-    "\000\247f",
-    "\001\005}",
-    "\000\002\036",
-    "\001\005\207",
-    "\000!n",
-    "\000\005\207",
-    "\000\036\\",
-    "\000\005F",
-    "\000\001\\",
-    "\000\247\\",
-    "\001\015\\",
-    "\000\246f",
-    "\001n\\",
-    "\000\002\022",
-    "\000\0022",
-    "\000\001E",
-    "\000!l",
-    "\000\000E",
-    "\000\005M",
-    "\001nE",
-    "\000\246\\",
-    "\000\036:",
-    "\000\037:",
-    "\000\003\334",
-    "\000\247:",
-    "\000\002\020",
-    "\001\005p",
-    "\000\036B",
-    "\000\003\225",
-    "\000\247B",
-    "\001\004\317",
-    "\000\000B",
-    "\000$\311",
-    "\001nB",
-    "\000\003\237",
-    "\000\001\317",
-    "\001\005\217",
-    "\000$\303",
-    "\000\000\317",
-    "\000!j",
-    "\000\003\235",
-    "\001\030\275",
-    "\000\246B",
-    "\000,\362",
-    "\000\004\362",
-    "\000\036\362",
-    "\000\037\362",
-    "\000\001\362",
-    "\000!h",
-    "\000\003\233",
-    "\000\004\354",
-    "\000\036\354",
-    "\000\037\354",
-    "\000\001\354",
-    "\000\003\231",
-    "\000\004\352",
-    "\000\036\352",
-    "\000\037\352",
-    "\000\001\352",
-    "\000\004\350",
-    "\000\036\350",
-    "\000\037\350",
-    "\000\001\350",
-    "\000\003\223",
-    "\001\005\177",
-    "\000$\275",
-    "\000\004\346",
-    "\000\036\346",
-    "\000\037\346",
-    "\000\001\346",
-    "\000\004\344",
-    "\000\036\344",
-    "\000\037\344",
-    "\000\001\344",
-    "\000,\324",
-    "\000\004\324",
-    "\000\036\324",
-    "\001\004\301",
-    "\000\247\324",
-    "\000\004\301",
-    "\000\000\324",
-    "\000\377:",
-    "\000\005;",
-    "\000\037\215",
-    "\000\000\301",
-    "\000\247\215",
-    "\000\253\215",
-    "\000\037K",
-    "\001\005v",
-    "\000\004x",
-    "\000\036x",
-    "\000\000K",
-    "\000\001x",
-    "\001nK",
-    "\000\253x",
-    "\000\004t",
-    "\000\036t",
-    "\000\001t",
-    "\000\253t",
-    "\000\037I",
-    "\000\001I",
-    "\001\014\215",
-    "\000\000I",
-    "\000\001C",
-    "\001nI",
-    "\000\000C",
-    "\000\001A",
-    "\001nC",
-    "\001\005|",
-    "\000\000A",
-    "\001nA",
-    "\000\0368",
-    "\000\0378",
-    "\000\020\301",
-    "\000\2478",
-    "\000\0366",
-    "\000\037]",
-    "\000\0016",
-    "\000\2476",
-    "\001\015]",
-    "\000\003E",
-    "\000\0364",
-    "\001n]",
-    "\000\0014",
-    "\000\2474",
-    "\000,+",
-    "\000\004+",
-    "\000\037+",
-    "\001\004!",
-    "\000,!",
-    "\000\004!",
-    "\001\004\033",
-    "\000,\033",
-    "\000\004\033",
-    "\000\037\033",
-    "\001\004\023",
-    "\000,\023",
-    "\000\004\023",
-    "\000!\203",
-    "\000\005D",
-    "\000\003\317",
-    "\001\004\031",
-    "\000,\031",
-    "\000\004\031",
-    "\000\037\031",
-    "\001\004\017",
-    "\000,\017",
-    "\000\004\017",
-    "\000\037\017",
-    "\001\004\015",
-    "\000,\015",
-    "\000\004\015",
-    "\001\005\225",
-    "\000\037\015",
-    "\001\004\013",
-    "\000,\013",
-    "\000\004\013",
-    "\000\003\354",
-    "\000\037\013",
-    "\001\351\027",
-    "\000\003\352",
-    "\001\004\011",
-    "\000,\011",
-    "\000\004\011",
-    "\000\003\350",
-    "\000\037\011",
-    "\001\004\323",
-    "\000!f",
-    "\000\3778",
-    "\000\037\323",
-    "\000\001\323",
-    "\000\003\346",
-    "\000\3776",
-    "\000\000\323",
-    "\000\003\344",
-    "\000$\317",
-    "\000\002=",
-    "\000\3774",
-    "\001\004\005",
-    "\000,\005",
-    "\000\004\005",
-    "\000\004\360",
-    "\000\036\360",
-    "\000\377+",
-    "\000\001\360",
-    "\001\004\003",
-    "\000,\003",
-    "\000\004\003",
-    "\000\377!",
-    "\001\004\001",
-    "\000,\001",
-    "\000\004\001",
-    "\000\004z",
-    "\000\036z",
-    "\001\005\203",
-    "\000\253z",
-    "\001\005\201",
-    "\000\004\374",
-    "\000\036\374",
-    "\000\037\374",
-    "\000\001\374",
-    "\000\004\370",
-    "\000\036\370",
-    "\000\037\370",
-    "\000\001\370",
-    "\000\002F",
-    "\000\004\366",
-    "\000\036\366",
-    "\000\037\366",
-    "\000\001\366",
-    "\000\004\356",
-    "\000\036\356",
-    "\001\351\025",
-    "\000\001\356",
-    "\000\001y",
-    "\000\247y",
-    "\000\253y",
-    "\001\005~",
-    "\001\015S",
-    "\000\000S",
-    "\000$\301",
-    "\001nS",
-    "\001\015Q",
-    "\000\000Q",
-    "\000\001G",
-    "\001nQ",
-    "\000\000G",
-    "\001nG",
-    "\000,/",
-    "\000\004/",
-    "\000\037/",
-    "\000,-",
-    "\000\004-",
-    "\000\023\374",
-    "\000\037-",
-    "\000,)",
-    "\000\004)",
-    "\000\023\370",
-    "\000\037)",
-    "\001\004%",
-    "\000,%",
-    "\000\004%",
-    "\000\005E",
-    "\001\004#",
-    "\000,#",
-    "\000\004#",
-    "\001\004\021",
-    "\000,\021",
-    "\000\004\021",
-    "\000\005:",
-    "\001\004\007",
-    "\000,\007",
-    "\000\004\007",
-    "\000\001{",
-    "\000\247{",
-    "\000\253{",
-    "\000\005B",
-    "\000\037[",
-    "\001\015[",
-    "\001n[",
-    "\000\002;",
-    "\000\003\360",
-    "\000\377/",
-    "\000\377-",
-    "\000\373\027",
-    "\000\377)",
-    "\000!+",
-    "\000\377%",
-    "\000\377#",
-    "\001\005\215",
-    "\000\005K",
-    "\001\005x",
-    "\000\003\356",
-    "\001\005t",
-    "\000\005I",
-    "\000\005C",
-    "\000\005A",
-    "\000\002D",
-    "\000\0058",
-    "\000\0056",
-    "\000\373\025",
-    "\000\0054",
-    "\001\351!",
-    "\001\351\033",
-    "\001\351\023",
-    "\001\351\031",
-    "\001\351\017",
-    "\001\351\015",
-    "\001\351\013",
-    "\001\005z",
-    "\001\351\011",
-    "\001\351\005",
-    "\001\005y",
-    "\000\002E",
-    "\001\351\003",
-    "\000\005S",
-    "\001\351\001",
-    "\000\005Q",
-    "\000\002:",
-    "\000\005G",
-    "\001\351\021",
-    "\001\351\007",
-    "\000\373\023",
-    "\000\002C",
-    "\000\002A",
-    "\000\373\005",
-    "\000\373\003",
-    "\000\373\001"
-  };
-#define unicode_fold_table_pool ((const char *) &unicode_fold_table_pool_contents)
-const struct unicode_table_entry *
-unicode_fold_table_lookup (register const char *str, register unsigned int len)
-{
-  enum
-    {
-      TOTAL_KEYWORDS = 1585,
-      MIN_WORD_LENGTH = 3,
-      MAX_WORD_LENGTH = 3,
-      MIN_HASH_VALUE = 11,
-      MAX_HASH_VALUE = 2080
-    };
-
-  static const struct unicode_table_entry wordlist[] =
-    {
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str11),      1288},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str12),      924},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str13),      309},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str14),      593},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str15),      720},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str16),      63},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str17),      861},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str18),      187},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str19),      858},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str20),      775},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str21),      779},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str22),      128},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str23),      1181},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str24),      1185},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str25),      626},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str26),      752},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str27),      96},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str28),      1087},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str29),      1028},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str30),      11},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str31),      979},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str32),      1506},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str33),      654},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str34),      774},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str35),      125},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str36),      1111},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str37),      1180},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str38),      537},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str39),      541},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str40),      1394},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str41),      1398},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str42),      1036},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str43),      853},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str44),      741},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str45),      86},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str46),      625},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str47),      750},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str48),      95},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str49),      1086},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str50),      1055},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str51),      9},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str52),      536},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str53),      1504},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str54),      1393},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str55),      1320},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str56),      1002},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str57),      384},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str58),      679},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str59),      818},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str60),      153},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str61),      1134},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str62),      1226},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str63),      1035},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str64),      851},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str65),      1544},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str66),      1326},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str67),      1005},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str68),      387},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str69),      682},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str70),      823},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str71),      157},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str72),      1138},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str73),      1232},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str74),      846},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str75),      172},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str76),      1550},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str77),      576},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str78),      53},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str79),      1439},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str80),      996},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str81),      378},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str82),      673},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str83),      808},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str84),      146},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str85),      1125},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str86),      1214},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str87),      55},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str88),      582},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str89),      1532},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str90),      995},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str91),      377},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str92),      672},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str93),      806},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str94),      145},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str95),      1124},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str96),      1212},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str97),      504},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str98),      848},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str99),      1530},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str100),      1325},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str101),      564},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str102),      865},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str103),      1427},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str104),      822},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str105),      156},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str106),      57},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str107),      1231},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str108),      510},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str109),      1276},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str110),      1549},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str111),      562},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str113),      1425},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str114),      993},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str115),      375},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str116),      670},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str117),      802},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str118),      143},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str119),      1122},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str120),      1208},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str121),      492},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str122),      581},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str123),      1526},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str124),      1000},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str125),      382},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str126),      677},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str127),      816},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str128),      150},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str129),      1131},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str130),      1222},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str131),      490},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str133),      1540},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str134),      298},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str135),      558},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str136),      293},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str137),      1421},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str138),      1348},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str139),      1016},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str140),      238},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str141),      693},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str142),      509},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str143),      529},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str144),      1151},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str145),      572},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str146),      41},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str147),      1435},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str148),      999},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str149),      381},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str150),      676},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str151),      814},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str152),      149},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str153),      1129},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str154),      1220},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str155),      486},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str156),      966},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str157),      1538},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str158),      994},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str159),      376},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str160),      671},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str161),      804},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str162),      144},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str163),      1123},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str164),      1210},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str165),      500},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str167),      1528},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str169),      570},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str170),      183},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str171),      1433},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str172),      1317},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str173),      953},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str174),      338},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str175),      1280},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str176),      916},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str177),      301},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str178),      589},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str179),      560},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str180),      59},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str181),      1423},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str182),      747},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str183),      89},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str184),      1324},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str185),      1004},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str186),      386},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str187),      681},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str188),      821},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str189),      498},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str190),      1137},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str191),      1230},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str192),      1027},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str193),      1480},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str194),      1548},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str195),      855},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str196),      1167},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str197),      1336},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str198),      1010},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str199),      488},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str200),      687},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str201),      829},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str202),      264},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str203),      1143},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str204),      1486},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str205),      29},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str206),      580},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str207),      1163},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str208),      1318},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str209),      1001},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str210),      383},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str211),      678},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str212),      262},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str214),      1132},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str215),      1224},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str216),      531},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str217),      1468},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str218),      1542},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str219),      998},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str220),      380},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str221),      675},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str222),      812},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str223),      964},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str224),      1127},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str225),      1218},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str226),      508},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str227),      1466},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str228),      1536},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str229),      1459},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str230),      574},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str231),      890},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str232),      1437},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str233),      1307},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str234),      943},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str235),      328},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str236),      259},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str237),      731},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str238),      1485},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str239),      520},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str240),      568},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str241),      1258},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str242),      1431},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str243),      997},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str244),      379},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str245),      674},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str246),      810},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str248),      1126},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str249),      1216},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str250),      502},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str251),      1462},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str252),      1534},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str253),      984},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str254),      366},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str255),      659},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str256),      784},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str257),      131},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str259),      1190},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str260),      496},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str261),      1476},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str262),      842},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str263),      170},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str264),      566},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str265),      889},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str266),      1429},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str267),      1322},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str268),      1003},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str269),      385},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str270),      680},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str271),      820},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str272),      1060},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str273),      1136},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str274),      1228},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str275),      428},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str276),      1403},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str277),      1546},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str278),      1374},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str279),      1378},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str280),      420},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str281),      715},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str282),      864},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str283),      189},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str284),      494},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str285),      1474},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str286),      474},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str287),      758},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str288),      290},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str289),      578},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str290),      1449},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str291),      24},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str292),      1373},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str293),      1519},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str294),      296},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str295),      1464},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str296),      985},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str297),      367},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str298),      660},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str299),      786},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str300),      133},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str301),      1115},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str302),      1192},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str303),      912},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str304),      455},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str305),      1561},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str306),      1341},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str307),      472},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str308),      395},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str309),      506},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str310),      833},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str311),      161},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str312),      1147},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str313),      1351},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str314),      34},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str315),      1061},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str316),      1161},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str317),      542},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str318),      167},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str319),      1405},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str320),      271},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str321),      44},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str322),      1484},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str323),      528},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str324),      989},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str325),      371},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str326),      665},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str327),      794},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str328),      139},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str329),      1118},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str330),      1200},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str331),      270},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str332),      988},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str333),      370},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str334),      663},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str335),      792},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str336),      137},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str337),      1117},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str338),      1198},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str339),      422},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str340),      717},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str341),      268},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str342),      191},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str343),      1065},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str345),      550},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str346),      1478},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str347),      1413},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str348),      524},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str349),      888},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str350),      1274},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str351),      1064},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str353),      548},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str354),      878},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str355),      1411},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str356),      1472},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str357),      1332},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str358),      1008},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str359),      390},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str360),      685},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str361),      828},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str362),      900},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str363),      1141},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str364),      1238},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str365),      266},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str366),      1330},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str367),      1007},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str368),      389},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str369),      684},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str370),      827},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str371),      158},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str372),      1140},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str373),      1236},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str374),      169},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str375),      241},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str377),      48},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str379),      586},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str380),      1470},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str381),      1328},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str382),      1006},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str383),      388},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str384),      683},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str385),      825},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str386),      1461},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str387),      1139},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str388),      1234},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str389),      974},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str390),      987},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str391),      369},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str392),      662},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str393),      790},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str394),      136},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str395),      1165},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str396),      1196},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str397),      1445},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str398),      20},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str399),      516},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str400),      1515},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str401),      295},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str402),      1347},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str403),      584},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str404),      398},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str405),      1482},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str407),      165},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str408),      514},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str409),      1063},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str410),      40},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str411),      546},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str413),      1409},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str414),      986},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str415),      368},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str416),      661},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str417),      788},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str418),      243},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str419),      1116},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str420),      1194},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str421),      874},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str422),      980},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str423),      512},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str424),      655},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str425),      776},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str426),      126},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str427),      1112},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str428),      1182},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str429),      1300},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str430),      936},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str431),      321},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str432),      599},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str433),      1062},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str434),      69},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str435),      544},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str436),      274},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str437),      1407},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str439),      424},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str441),      1056},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str442),      461},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str443),      538},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str444),      525},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str445),      1395},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str446),      251},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str447),      990},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str448),      372},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str449),      667},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str450),      796},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str451),      1361},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str452),      1119},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str453),      1202},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str454),      249},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str455),      982},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str456),      364},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str457),      657},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str458),      780},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str459),      129},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str460),      297},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str461),      1186},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str462),      1357},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str463),      844},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str464),      171},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str466),      1066},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str467),      51},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str468),      552},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str469),      1553},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str470),      1415},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str471),      905},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str472),      619},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str473),      746},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str474),      1058},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str475),      1080},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str477),      978},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str478),      1399},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str479),      653},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str480),      772},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str481),      124},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str482),      1110},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str483),      1178},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str484),      977},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str485),      363},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str486),      652},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str487),      770},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str489),      1109},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str490),      1176},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str491),      813},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str492),      275},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str493),      1128},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str494),      1219},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str495),      1492},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str496),      1054},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str497),      1537},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str498),      534},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str500),      1391},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str502),      197},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str503),      1053},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str504),      1490},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str505),      532},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str506),      612},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str507),      1389},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str508),      82},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str509),      569},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str511),      1432},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str512),      247},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str513),      229},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str514),      1382},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str515),      781},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str516),      130},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str517),      1113},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str518),      1187},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str519),      1488},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str520),      1338},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str521),      1011},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str522),      896},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str523),      688},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str524),      831},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str525),      159},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str526),      1144},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str527),      1580},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str528),      31},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str529),      497},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str530),      14},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str531),      894},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str532),      1509},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str533),      1321},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str534),      228},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str535),      1400},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str536),      245},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str537),      819},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str538),      154},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str539),      1135},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str540),      1227},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str542),      1319},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str543),      1545},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str544),      236},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str545),      453},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str546),      892},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str547),      152},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str548),      1133},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str549),      1225},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str550),      811},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str551),      148},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str552),      1543},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str553),      1217},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str555),      577},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str556),      1535},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str557),      1384},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str558),      1298},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str559),      934},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str560),      319},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str561),      598},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str562),      522},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str563),      68},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str564),      575},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str566),      1438},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str567),      911},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str568),      567},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str569),      253},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str570),      1430},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str571),      1355},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str572),      1267},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str573),      809},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str574),      147},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str575),      505},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str576),      1215},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str577),      239},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str578),      876},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str579),      1533},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str580),      992},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str581),      374},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str582),      669},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str583),      800},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str584),      503},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str585),      1121},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str586),      1206},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str588),      495},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str589),      971},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str591),      565},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str592),      769},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str593),      1428},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str594),      1306},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str595),      942},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str596),      327},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str597),      602},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str598),      730},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str599),      72},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str600),      1159},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str601),      556},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str603),      1419},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str604),      1304},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str605),      940},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str606),      325},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str607),      601},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str608),      728},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str609),      71},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str610),      269},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str611),      493},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str612),      991},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str613),      373},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str615),      798},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str616),      140},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str617),      1120},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str618),      1204},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str620),      983},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str621),      365},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str622),      658},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str623),      782},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str624),      1242},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str625),      1473},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str626),      1188},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str627),      1302},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str628),      938},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str629),      323},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str630),      600},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str631),      726},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str632),      70},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str633),      554},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str634),      981},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str635),      1417},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str636),      656},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str637),      778},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str639),      1059},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str640),      1184},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str643),      1401},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str644),      1292},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str645),      928},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str646),      313},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str647),      595},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str648),      724},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str649),      65},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str650),      1359},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str651),      1387},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str653),      1057},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str654),      483},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str655),      540},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str657),      1397},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str658),      1290},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str659),      926},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str660),      311},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str661),      594},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str662),      722},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str663),      64},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str664),      1457},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str665),      627},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str666),      193},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str667),      97},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str668),      1088},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str669),      267},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str670),      13},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str671),      1481},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str672),      1508},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str675),      1386},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str676),      1284},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str677),      920},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str678),      305},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str679),      591},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str680),      1479},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str681),      61},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str682),      1037},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str683),      1375},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str684),      1471},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str685),      902},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str686),      1286},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str687),      922},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str688),      307},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str689),      592},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str690),      718},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str691),      62},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str692),      265},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str693),      434},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str694),      1282},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str695),      918},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str696),      303},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str697),      590},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str698),      1272},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str699),      60},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str702),      257},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str703),      1278},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str704),      914},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str705),      299},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str706),      588},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str707),      1469},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str708),      58},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str709),      956},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str710),      341},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str711),      609},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str712),      734},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str713),      79},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str714),      1071},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str715),      969},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str716),      1379},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str717),      292},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str718),      767},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str719),      1316},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str720),      952},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str721),      337},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str722),      607},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str723),      1573},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str724),      77},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str725),      1069},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str726),      960},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str727),      345},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str728),      611},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str729),      738},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str730),      81},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str731),      1073},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str733),      460},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str734),      255},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str735),      965},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str736),      349},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str737),      638},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str738),      1371},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str739),      108},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str740),      1099},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str741),      1460},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str742),      240},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str745),      1369},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str746),      958},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str747),      343},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str748),      610},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str749),      736},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str750),      80},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str751),      1072},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str752),      1447},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str753),      22},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str754),      1048},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str755),      1517},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str756),      237},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str757),      954},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str758),      339},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str759),      608},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str760),      732},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str761),      78},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str762),      1070},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str763),      1314},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str764),      950},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str765),      335},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str766),      606},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str768),      76},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str769),      1068},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str770),      1312},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str771),      948},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str772),      333},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str773),      605},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str775),      75},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str776),      1067},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str777),      1261},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str778),      631},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str779),      757},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str780),      101},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str781),      1092},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str782),      1446},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str783),      21},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str785),      1516},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str786),      477},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str787),      886},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str788),      1257},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str789),      1026},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str790),      408},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str791),      703},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str792),      847},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str793),      175},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str794),      1265},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str795),      1041},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str796),      630},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str797),      756},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str798),      100},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str799),      1091},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str800),      1444},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str801),      19},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str803),      1514},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str804),      629},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str805),      755},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str806),      99},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str807),      1090},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str808),      1442},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str809),      17},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str811),      1512},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str812),      863},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str813),      1040},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str814),      1263},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str815),      1310},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str816),      946},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str817),      331},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str818),      604},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str819),      1270},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str820),      74},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str821),      1039},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str822),      433},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str825),      1259},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str826),      628},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str827),      754},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str828),      98},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str829),      1089},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str830),      1440},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str831),      15},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str832),      1255},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str833),      1510},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str834),      1334},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str835),      1009},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str836),      391},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str837),      686},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str839),      1253},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str840),      1142},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str841),      1323},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str842),      27},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str843),      1038},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str844),      817},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str845),      151},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str846),      155},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str847),      1223},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str848),      1229},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str849),      26},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str850),      1541},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str851),      1547},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str852),      1571},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str853),      527},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str854),      624},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str855),      748},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str856),      872},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str857),      1085},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str858),      437},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str859),      7},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str860),      1268},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str861),      1502},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str862),      573},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str863),      579},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str864),      1436},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str867),      815},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str868),      436},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str869),      1130},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str870),      1221},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str871),      1034},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str872),      620},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str873),      1539},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str874),      807},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str875),      1081},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str876),      518},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str877),      1213},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str878),      1250},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str879),      1494},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str880),      1531},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str881),      1380},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str882),      501},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str883),      507},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str885),      571},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str887),      1434},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str888),      1579},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str889),      1030},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str891),      435},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str892),      563},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str893),      451},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str894),      1426},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str895),      1377},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str896),      805},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str897),      803},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str898),      1577},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str899),      1211},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str900),      1209},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str901),      968},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str902),      1529},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str903),      1527},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str904),      765},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str905),      499},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str906),      967},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str907),      868},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str908),      430},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str909),      763},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str911),      282},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str912),      491},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str913),      884},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str914),      561},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str915),      559},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str916),      1424},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str917),      1422},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str918),      867},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str920),      203},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str921),      1575},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str922),      429},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str923),      1309},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str924),      945},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str925),      330},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str926),      476},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str927),      1308},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str928),      944},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str929),      329},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str930),      603},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str931),      294},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str932),      73},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str933),      875},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str934),      489},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str935),      487},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str936),      618},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str937),      744},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str938),      1565},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str939),      1079},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str940),      426},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str941),      1296},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str942),      932},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str943),      317},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str944),      597},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str945),      613},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str946),      67},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str947),      83},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str948),      1074},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str950),      427},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str952),      1563},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str954),      1294},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str955),      930},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str956),      315},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str957),      596},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str958),      425},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str959),      66},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str960),      221},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str961),      1022},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str962),      404},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str963),      699},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str964),      845},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str966),      1157},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str967),      423},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str968),      52},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str969),      1345},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str970),      1557},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str971),      397},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str972),      444},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str973),      837},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str974),      164},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str975),      1149},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str977),      38},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str978),      1477},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str979),      1483},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str980),      1559},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str983),      442},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str984),      1350},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str985),      1017},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str986),      399},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str987),      694},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str988),      1555},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str989),      446},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str990),      1152},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str991),      1327},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str992),      43},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str993),      263},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str994),      216},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str995),      824},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str997),      1551},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str998),      1233},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str999),      898},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1001),      1475},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1002),      417},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1003),      712},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1004),      859},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1005),      185},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1007),      1248},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1008),      1467},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1009),      445},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1011),      1269},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1013),      583},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1014),      449},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1015),      261},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1016),      260},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1017),      963},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1018),      348},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1019),      637},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1020),      443},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1021),      107},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1022),      1098},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1023),      1458},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1024),      1025},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1025),      407},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1026),      702},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1027),      441},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1028),      174},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1029),      761},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1030),      1465},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1031),      1463},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1032),      1455},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1033),      511},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1034),      440},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1035),      1525},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1036),      1047},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1039),      484},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1040),      962},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1041),      347},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1042),      636},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1044),      106},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1045),      1097},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1046),      1456},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1049),      202},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1051),      1021},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1052),      403},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1053),      698},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1054),      843},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1055),      447},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1056),      1156},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1057),      482},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1058),      50},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1059),      1046},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1061),      1020},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1062),      402},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1063),      697},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1064),      841},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1065),      480},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1066),      1155},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1068),      49},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1069),      1352},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1070),      1018},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1071),      400},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1072),      695},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1073),      839},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1075),      1153},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1077),      45},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1079),      439},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1080),      973},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1081),      356},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1082),      645},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1083),      278},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1084),      115},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1085),      206},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1086),      1162},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1087),      478},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1088),      1346},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1089),      1015},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1091),      692},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1092),      838},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1094),      1150},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1095),      205},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1096),      39},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1097),      1344},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1098),      1014},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1099),      882},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1100),      691},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1101),      836},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1102),      163},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1104),      880},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1105),      37},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1106),      1339},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1107),      273},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1108),      394},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1109),      1583},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1111),      160},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1112),      1145},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1114),      32},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1115),      470},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1116),      1342},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1117),      1013},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1118),      204},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1119),      690},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1120),      834},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1121),      162},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1123),      291},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1124),      35},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1125),      1246},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1126),      664},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1127),      793},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1128),      138},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1129),      1487},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1130),      1199},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1131),      745},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1132),      88},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1133),      462},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1134),      909},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1135),      199},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1136),      1340},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1137),      1012},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1139),      689},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1140),      832},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1141),      870},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1142),      1146},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1143),      1244},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1144),      33},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1145),      549},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1146),      281},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1147),      1412},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1148),      523},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1149),      198},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1152),      1240},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1153),      230},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1154),      787},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1155),      134},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1156),      891},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1157),      1193},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1158),      121},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1159),      1107},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1160),      1173},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1161),      777},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1162),      127},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1163),      623},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1164),      1183},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1166),      1084},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1167),      195},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1168),      5},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1170),      1500},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1172),      543},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1173),      277},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1174),      1406},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1177),      196},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1178),      753},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1179),      539},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1180),      1033},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1181),      1396},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1182),      12},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1183),      276},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1184),      1507},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1185),      194},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1186),      972},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1187),      355},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1188),      644},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1189),      1329},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1190),      114},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1191),      438},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1192),      1160},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1193),      826},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1194),      192},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1196),      1235},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1197),      458},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1199),      213},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1200),      785},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1201),      132},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1202),      233},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1203),      1191},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1205),      432},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1206),      448},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1207),      1024},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1208),      406},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1209),      701},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1210),      211},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1211),      173},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1214),      56},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1215),      873},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1216),      215},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1217),      1582},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1218),      431},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1220),      1404},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1221),      1581},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1222),      970},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1223),      354},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1224),      643},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1225),      768},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1226),      113},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1227),      1104},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1228),      976},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1230),      1333},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1231),      513},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1232),      122},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1234),      1175},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1235),      1569},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1236),      214},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1237),      1239},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1238),      871},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1239),      353},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1240),      642},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1241),      766},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1242),      112},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1243),      1103},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1246),      250},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1247),      212},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1248),      1567},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1249),      743},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1250),      87},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1252),      587},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1253),      910},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1254),      210},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1255),      358},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1256),      647},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1257),      1052},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1258),      117},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1260),      1166},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1261),      209},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1262),      908},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1264),      352},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1265),      641},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1266),      764},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1267),      111},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1268),      1102},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1271),      903},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1272),      517},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1273),      244},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1274),      351},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1275),      640},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1276),      762},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1277),      110},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1278),      1101},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1279),      361},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1280),      650},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1281),      906},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1282),      1051},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1283),      633},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1284),      1172},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1285),      103},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1286),      1094},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1287),      1450},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1288),      25},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1289),      1343},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1290),      1520},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1291),      396},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1292),      1050},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1293),      835},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1294),      1337},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1295),      1148},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1296),      393},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1297),      36},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1298),      830},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1300),      1043},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1301),      904},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1302),      30},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1303),      1301},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1304),      937},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1305),      322},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1306),      208},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1307),      632},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1308),      232},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1309),      102},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1310),      1093},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1311),      1448},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1312),      23},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1313),      622},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1314),      1518},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1316),      1083},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1318),      3},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1319),      242},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1320),      1498},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1321),      1023},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1322),      405},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1323),      700},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1324),      1042},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1325),      1331},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1326),      1158},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1327),      1489},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1328),      54},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1329),      280},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1330),      1032},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1331),      791},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1332),      1237},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1334),      1197},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1336),      521},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1337),      801},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1338),      142},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1340),      1207},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1341),      1356},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1342),      227},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1343),      799},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1344),      141},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1346),      1205},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1347),      585},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1349),      547},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1350),      235},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1351),      1410},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1352),      668},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1353),      797},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1354),      893},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1355),      557},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1356),      1203},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1357),      1420},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1358),      666},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1359),      795},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1361),      555},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1362),      1201},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1363),      1418},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1364),      1299},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1365),      935},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1366),      320},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1367),      515},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1368),      1493},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1369),      789},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1370),      135},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1371),      553},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1372),      1195},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1373),      1416},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1376),      234},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1377),      551},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1378),      773},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1379),      1414},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1381),      1179},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1382),      771},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1383),      123},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1385),      1177},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1387),      545},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1389),      1408},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1390),      635},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1391),      459},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1392),      105},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1393),      1096},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1394),      1454},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1395),      897},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1396),      535},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1397),      1524},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1398),      1392},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1400),      533},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1402),      1390},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1403),      975},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1404),      362},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1405),      651},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1407),      1045},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1408),      1108},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1409),      1174},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1410),      350},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1411),      639},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1412),      1385},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1413),      109},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1414),      1100},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1415),      1366},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1418),      207},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1419),      1376},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1420),      885},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1421),      485},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1423),      634},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1424),      468},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1425),      104},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1426),      1095},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1427),      1452},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1428),      1049},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1430),      1522},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1432),      201},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1433),      217},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1434),      92},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1436),      883},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1437),      4},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1438),      475},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1439),      1499},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1440),      1044},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1441),      617},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1442),      742},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1443),      279},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1444),      1078},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1445),      200},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1447),      1354},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1448),      621},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1450),      248},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1451),      1082},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1452),      1349},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1453),      1},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1454),      907},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1455),      1496},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1456),      258},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1457),      166},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1458),      1383},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1459),      901},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1460),      42},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1461),      881},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1462),      256},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1463),      1491},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1465),      1031},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1466),      1029},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1467),      416},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1468),      711},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1469),      857},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1470),      184},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1471),      879},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1472),      254},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1473),      413},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1474),      708},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1475),      856},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1476),      180},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1478),      252},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1479),      412},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1480),      707},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1481),      854},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1482),      179},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1483),      411},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1484),      706},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1485),      852},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1486),      178},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1488),      246},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1489),      1368},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1490),      895},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1491),      410},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1492),      705},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1493),      850},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1494),      177},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1495),      409},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1496),      704},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1497),      849},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1498),      176},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1499),      1019},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1500),      401},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1501),      696},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1503),      1335},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1504),      1154},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1505),      392},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1506),      47},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1507),      1277},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1509),      457},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1510),      783},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1511),      28},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1512),      1114},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1513),      1189},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1514),      751},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1515),      1360},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1516),      359},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1517),      648},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1518),      10},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1519),      118},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1520),      1505},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1521),      1168},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1522),      357},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1523),      646},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1525),      116},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1527),      1164},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1528),      749},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1529),      94},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1530),      1402},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1532),      8},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1533),      91},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1534),      1503},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1536),      2},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1537),      90},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1538),      1497},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1539),      1365},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1540),      0},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1542),      1495},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1543),      616},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1544),      740},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1545),      519},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1546),      1077},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1547),      615},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1548),      760},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1549),      85},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1550),      1076},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1551),      1453},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1552),      231},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1553),      614},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1554),      1523},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1555),      84},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1556),      1075},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1557),      957},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1558),      342},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1560),      735},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1561),      1311},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1562),      947},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1563),      332},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1564),      1305},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1565),      941},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1566),      326},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1568),      729},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1569),      1297},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1570),      933},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1571),      318},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1573),      887},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1574),      466},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1575),      272},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1576),      1303},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1577),      939},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1578),      324},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1580),      727},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1581),      1293},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1582),      929},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1583),      314},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1585),      725},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1586),      1291},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1587),      927},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1588),      312},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1589),      1388},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1590),      723},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1591),      1289},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1592),      925},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1593),      310},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1594),      287},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1595),      721},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1597),      1574},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1600),      286},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1601),      1287},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1602),      923},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1603),      308},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1604),      285},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1605),      719},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1606),      1353},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1607),      877},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1609),      1275},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1610),      840},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1611),      168},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1612),      284},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1613),      1273},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1614),      46},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1616),      283},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1617),      913},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1618),      220},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1619),      1271},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1620),      1283},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1621),      919},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1622),      304},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1623),      415},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1624),      710},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1625),      1262},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1626),      182},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1627),      1281},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1628),      917},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1629),      302},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1630),      1252},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1631),      1279},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1632),      915},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1633),      300},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1634),      360},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1635),      649},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1636),      1372},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1639),      1170},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1640),      1370},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1641),      421},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1642),      716},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1643),      866},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1644),      190},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1645),      419},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1646),      714},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1647),      862},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1648),      188},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1651),      226},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1652),      418},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1653),      713},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1654),      860},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1655),      186},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1656),      414},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1657),      709},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1658),      1572},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1659),      181},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1660),      119},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1661),      1105},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1662),      1169},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1664),      1367},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1666),      1443},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1667),      18},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1668),      899},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1669),      1513},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1670),      1441},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1671),      16},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1672),      93},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1673),      1511},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1675),      6},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1677),      1501},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1678),      961},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1679),      346},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1681),      739},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1682),      959},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1683),      344},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1684),      530},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1685),      737},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1686),      955},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1687),      340},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1688),      526},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1689),      733},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1690),      1315},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1691),      951},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1692),      336},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1693),      467},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1694),      1313},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1695),      949},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1696),      334},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1697),      1295},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1698),      931},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1699),      316},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1702),      456},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1703),      1285},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1704),      921},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1705),      306},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1706),      120},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1707),      1106},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1708),      1171},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1709),      464},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1710),      759},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1713),      1451},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1716),      1521},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1736),      219},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1744),      289},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1746),      1266},
-      {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1750),      1264},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1752),      1251},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1754),      1260},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1755),      869},
-      {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1759),      1256},
-      {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1763),      1254},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1768),      1381},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1774),      473},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1776),      1362},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1777),      288},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1782),      1358},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1788),      471},
-      {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1792),      465},
-      {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1796),      463},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1801),      224},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1804),      454},
-      {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1808),      452},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1813),      1249},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1814),      450},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1855),      1584},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1858),      1578},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1863),      1570},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1870),      1576},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1875),      1566},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1880),      1564},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1885),      1562},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1894),      1364},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1895),      1560},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1914),      1556},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1917),      1363},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1920),      225},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1921),      1554},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1923),      481},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1925),      1552},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1927),      479},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1929),      218},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1931),      469},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1991),      1568},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str1997),      1558},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str2018),      1247},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str2019),      223},
-      {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str2023),      222},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str2069),      1245},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str2076),      1243},
-      {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_fold_table_pool_t, unicode_fold_table_pool_str2080),      1241}
-    };
-
-  if (len <= MAX_WORD_LENGTH && len >= MIN_WORD_LENGTH)
-    {
-      unsigned int key = unicode_fold_table_hash (str, len);
-
-      if (key <= MAX_HASH_VALUE)
-        {
-          register int o = wordlist[key].name;
-          if (o >= 0)
-            {
-              register const char *s = o + unicode_fold_table_pool;
-
-              if (*str == *s && !memcmp (str + 1, s + 1, len - 1))
-                return &wordlist[key];
-            }
-        }
-    }
-  return 0;
-}
-
-/* ANSI-C code produced by gperf version 3.0.3 */
-/* Command-line: /Library/Developer/CommandLineTools/usr/bin/gperf -L ANSI-C -c -j1 -i0 -t -C -P -T -E -H unicode_case_map_table_hash -Q unicode_case_map_table_pool -N unicode_case_map_table_lookup  */
-/* Computed positions: -k'1-3' */
-
-
-/* maximum key range = 1932, duplicates = 0 */
-
-#ifdef __GNUC__
-__inline
-#else
-#ifdef __cplusplus
-inline
-#endif
-#endif
-static unsigned int
-unicode_case_map_table_hash (register const char *str, register unsigned int len)
-{
-  static const unsigned short asso_values[] =
-    {
-         4,    2,   15,  123,    1,    9, 1426,  500, 1418,  481,
-      1415,  128,   90,  319, 1585,  125,   93,   39, 1567,   22,
-      1410,  463, 1359,  402,  150,   30, 1563,   20, 1343,  950,
-         0,   43, 1555,  209, 1545,  396,  104,  572,  946,  313,
-       935,  227,  934,  382,    5,  133, 1207,  317,  910,  176,
-      1190, 1528,  902, 1525,  601, 1497,  887, 1489,  879,    7,
-      1408, 1520, 1399, 1391, 1381, 1515, 1180, 1031,  593,  855,
-       576, 1317,  832, 1510,  821, 1505,  787, 1576,  565, 1557,
-       557, 1465,  546, 1598,  517, 1587,  454, 1537,  809,  421,
-       510,  549,  798,   93, 1172,  273, 1365,  197,  823,   36,
-        57,  752,  302,  145,   41,   92,  431, 1482,  419, 1480,
-        21,  731,  751, 1115,  775, 1335,  220, 1148,  318, 1332,
-       609,  854,  127, 1269,  706,  724,  723,  636,  657, 1458,
-      1086,   62, 1121,  344,  499,  100,  842,   78, 1468,  323,
-       670,    3, 1447,  671, 1596,    1, 1590, 1939, 1431,   33,
-       470,   62,  398, 1939, 1449,   12, 1323,   24, 1247,   10,
-       343,  916,  235,  283, 1144,   27,   32,    6, 1136,  211,
-      1293,  208, 1270,  164,  194, 1002, 1096,  932, 1262, 1050,
-      1077,  108, 1239,  869, 1059,  615,  533,  892,  291,   45,
-       712,  293,  689,  162,  682, 1357,  659, 1334,  641, 1246,
-      1016, 1006, 1012, 1000,  649,  992,  983,  968,  621,  962,
-       442,  610,   69,  954,  267, 1216,  396, 1192,  259,  925,
-       206,  906,  191,  746,  178, 1162,  139,  878,   81, 1238,
-       121, 1213,  115,  405,  253, 1198,  247, 1328,  390, 1171,
-       384, 1040,  365,  774,  481, 1110,  373,  670,  958,  183,
-       331,   25, 1230,  152, 1224,   74, 1442,  141,  490
-    };
-  return len + asso_values[(unsigned char)str[2]+3] + asso_values[(unsigned char)str[1]] + asso_values[(unsigned char)str[0]];
-}
-
-struct unicode_case_map_table_pool_t
-  {
-    char unicode_case_map_table_pool_str7[sizeof("\000\036\033")];
-    char unicode_case_map_table_pool_str8[sizeof("\000\036\001")];
-    char unicode_case_map_table_pool_str9[sizeof("\000\001\033")];
-    char unicode_case_map_table_pool_str10[sizeof("\000\001\001")];
-    char unicode_case_map_table_pool_str11[sizeof("\001\004)")];
-    char unicode_case_map_table_pool_str12[sizeof("\000\036)")];
-    char unicode_case_map_table_pool_str13[sizeof("\001\0048")];
-    char unicode_case_map_table_pool_str14[sizeof("\000\001)")];
-    char unicode_case_map_table_pool_str15[sizeof("\000\0048")];
-    char unicode_case_map_table_pool_str16[sizeof("\000\005\033")];
-    char unicode_case_map_table_pool_str17[sizeof("\000\005\001")];
-    char unicode_case_map_table_pool_str18[sizeof("\000\247)")];
-    char unicode_case_map_table_pool_str19[sizeof("\000,8")];
-    char unicode_case_map_table_pool_str20[sizeof("\001\005\244")];
-    char unicode_case_map_table_pool_str21[sizeof("\000\005)")];
-    char unicode_case_map_table_pool_str22[sizeof("\000\002\033")];
-    char unicode_case_map_table_pool_str23[sizeof("\000\002\001")];
-    char unicode_case_map_table_pool_str24[sizeof("\001\005\234")];
-    char unicode_case_map_table_pool_str25[sizeof("\000\002\212")];
-    char unicode_case_map_table_pool_str26[sizeof("\001\005\230")];
-    char unicode_case_map_table_pool_str27[sizeof("\000\002)")];
-    char unicode_case_map_table_pool_str28[sizeof("\000\036k")];
-    char unicode_case_map_table_pool_str29[sizeof("\000\004k")];
-    char unicode_case_map_table_pool_str30[sizeof("\000\001k")];
-    char unicode_case_map_table_pool_str31[sizeof("\001\004\370")];
-    char unicode_case_map_table_pool_str32[sizeof("\000\000k")];
-    char unicode_case_map_table_pool_str33[sizeof("\000\001\232")];
-    char unicode_case_map_table_pool_str34[sizeof("\000\247k")];
-    char unicode_case_map_table_pool_str35[sizeof("\000\023\244")];
-    char unicode_case_map_table_pool_str36[sizeof("\000\000\370")];
-    char unicode_case_map_table_pool_str37[sizeof("\000\005k")];
-    char unicode_case_map_table_pool_str38[sizeof("\001\005\232")];
-    char unicode_case_map_table_pool_str39[sizeof("\000\036\243")];
-    char unicode_case_map_table_pool_str40[sizeof("\000\004\243")];
-    char unicode_case_map_table_pool_str41[sizeof("\000\001\243")];
-    char unicode_case_map_table_pool_str42[sizeof("\000\001\222")];
-    char unicode_case_map_table_pool_str43[sizeof("\000\002k")];
-    char unicode_case_map_table_pool_str44[sizeof("\000,\243")];
-    char unicode_case_map_table_pool_str45[sizeof("\000\247\243")];
-    char unicode_case_map_table_pool_str46[sizeof("\001\005\243")];
-    char unicode_case_map_table_pool_str47[sizeof("\001nk")];
-    char unicode_case_map_table_pool_str48[sizeof("\000\036e")];
-    char unicode_case_map_table_pool_str49[sizeof("\000\004e")];
-    char unicode_case_map_table_pool_str50[sizeof("\000\001e")];
-    char unicode_case_map_table_pool_str51[sizeof("\000\037\001")];
-    char unicode_case_map_table_pool_str52[sizeof("\000\000e")];
-    char unicode_case_map_table_pool_str53[sizeof("\000,e")];
-    char unicode_case_map_table_pool_str54[sizeof("\000\247e")];
-    char unicode_case_map_table_pool_str55[sizeof("\000\002\222")];
-    char unicode_case_map_table_pool_str56[sizeof("\000\023\242")];
-    char unicode_case_map_table_pool_str57[sizeof("\000\005e")];
-    char unicode_case_map_table_pool_str58[sizeof("\000\002`")];
-    char unicode_case_map_table_pool_str59[sizeof("\000\037\002")];
-    char unicode_case_map_table_pool_str60[sizeof("\000\246k")];
-    char unicode_case_map_table_pool_str61[sizeof("\000\023\243")];
-    char unicode_case_map_table_pool_str62[sizeof("\001n`")];
-    char unicode_case_map_table_pool_str63[sizeof("\000\002e")];
-    char unicode_case_map_table_pool_str64[sizeof("\000\036a")];
-    char unicode_case_map_table_pool_str65[sizeof("\000\004a")];
-    char unicode_case_map_table_pool_str66[sizeof("\000\001a")];
-    char unicode_case_map_table_pool_str67[sizeof("\001ne")];
-    char unicode_case_map_table_pool_str68[sizeof("\000\000a")];
-    char unicode_case_map_table_pool_str69[sizeof("\000,a")];
-    char unicode_case_map_table_pool_str70[sizeof("\000\247a")];
-    char unicode_case_map_table_pool_str71[sizeof("\000\001\200")];
-    char unicode_case_map_table_pool_str72[sizeof("\000\037\020")];
-    char unicode_case_map_table_pool_str73[sizeof("\000\005a")];
-    char unicode_case_map_table_pool_str74[sizeof("\000\023\272")];
-    char unicode_case_map_table_pool_str75[sizeof("\000\247\224")];
-    char unicode_case_map_table_pool_str76[sizeof("\000\036\321")];
-    char unicode_case_map_table_pool_str77[sizeof("\000\004\321")];
-    char unicode_case_map_table_pool_str78[sizeof("\000\005\200")];
-    char unicode_case_map_table_pool_str79[sizeof("\000\002a")];
-    char unicode_case_map_table_pool_str80[sizeof("\000\246e")];
-    char unicode_case_map_table_pool_str81[sizeof("\000,\321")];
-    char unicode_case_map_table_pool_str82[sizeof("\000\247\321")];
-    char unicode_case_map_table_pool_str83[sizeof("\001na")];
-    char unicode_case_map_table_pool_str84[sizeof("\000\002\200")];
-    char unicode_case_map_table_pool_str85[sizeof("\000\000\374")];
-    char unicode_case_map_table_pool_str86[sizeof("\000\037`")];
-    char unicode_case_map_table_pool_str87[sizeof("\001\004\341")];
-    char unicode_case_map_table_pool_str88[sizeof("\000\036\341")];
-    char unicode_case_map_table_pool_str89[sizeof("\000\004\341")];
-    char unicode_case_map_table_pool_str90[sizeof("\000\001\341")];
-    char unicode_case_map_table_pool_str91[sizeof("\000\037e")];
-    char unicode_case_map_table_pool_str92[sizeof("\000\000\341")];
-    char unicode_case_map_table_pool_str93[sizeof("\000,\341")];
-    char unicode_case_map_table_pool_str94[sizeof("\000\005\206")];
-    char unicode_case_map_table_pool_str95[sizeof("\001n\321")];
-    char unicode_case_map_table_pool_str96[sizeof("\000\246a")];
-    char unicode_case_map_table_pool_str97[sizeof("\000\036\011")];
-    char unicode_case_map_table_pool_str98[sizeof("\000\023\321")];
-    char unicode_case_map_table_pool_str99[sizeof("\000\001\011")];
-    char unicode_case_map_table_pool_str100[sizeof("\000\036\015")];
-    char unicode_case_map_table_pool_str101[sizeof("\000\004Z")];
-    char unicode_case_map_table_pool_str102[sizeof("\000\001\015")];
-    char unicode_case_map_table_pool_str103[sizeof("\000\000f")];
-    char unicode_case_map_table_pool_str104[sizeof("\000,f")];
-    char unicode_case_map_table_pool_str105[sizeof("\000,Z")];
-    char unicode_case_map_table_pool_str106[sizeof("\000\005\011")];
-    char unicode_case_map_table_pool_str107[sizeof("\000\037a")];
-    char unicode_case_map_table_pool_str108[sizeof("\000\005f")];
-    char unicode_case_map_table_pool_str109[sizeof("\000\005\015")];
-    char unicode_case_map_table_pool_str110[sizeof("\000\023\341")];
-    char unicode_case_map_table_pool_str111[sizeof("\000\036!")];
-    char unicode_case_map_table_pool_str112[sizeof("\000\002\011")];
-    char unicode_case_map_table_pool_str113[sizeof("\000\001!")];
-    char unicode_case_map_table_pool_str114[sizeof("\000\002f")];
-    char unicode_case_map_table_pool_str115[sizeof("\000\002\015")];
-    char unicode_case_map_table_pool_str116[sizeof("\000\005\204")];
-    char unicode_case_map_table_pool_str118[sizeof("\001nf")];
-    char unicode_case_map_table_pool_str119[sizeof("\000\037\321")];
-    char unicode_case_map_table_pool_str120[sizeof("\000\005!")];
-    char unicode_case_map_table_pool_str121[sizeof("\001\004\345")];
-    char unicode_case_map_table_pool_str122[sizeof("\000\036\345")];
-    char unicode_case_map_table_pool_str123[sizeof("\000\004\345")];
-    char unicode_case_map_table_pool_str124[sizeof("\000\001\345")];
-    char unicode_case_map_table_pool_str125[sizeof("\000\020\370")];
-    char unicode_case_map_table_pool_str126[sizeof("\000\000\345")];
-    char unicode_case_map_table_pool_str127[sizeof("\001\004\343")];
-    char unicode_case_map_table_pool_str128[sizeof("\000\036\343")];
-    char unicode_case_map_table_pool_str129[sizeof("\000\004\343")];
-    char unicode_case_map_table_pool_str130[sizeof("\000\001\343")];
-    char unicode_case_map_table_pool_str131[sizeof("\000\037\341")];
-    char unicode_case_map_table_pool_str132[sizeof("\000\000\343")];
-    char unicode_case_map_table_pool_str133[sizeof("\000,\343")];
-    char unicode_case_map_table_pool_str134[sizeof("\000\036w")];
-    char unicode_case_map_table_pool_str135[sizeof("\000\004w")];
-    char unicode_case_map_table_pool_str136[sizeof("\000\001w")];
-    char unicode_case_map_table_pool_str137[sizeof("\000\023\262")];
-    char unicode_case_map_table_pool_str138[sizeof("\000\000w")];
-    char unicode_case_map_table_pool_str139[sizeof("\001\004*")];
-    char unicode_case_map_table_pool_str140[sizeof("\000-\033")];
-    char unicode_case_map_table_pool_str141[sizeof("\000-\001")];
-    char unicode_case_map_table_pool_str142[sizeof("\000\037f")];
-    char unicode_case_map_table_pool_str143[sizeof("\000\005w")];
-    char unicode_case_map_table_pool_str144[sizeof("\000\023\345")];
-    char unicode_case_map_table_pool_str145[sizeof("\001\004\337")];
-    char unicode_case_map_table_pool_str146[sizeof("\000\036\337")];
-    char unicode_case_map_table_pool_str147[sizeof("\000\004\337")];
-    char unicode_case_map_table_pool_str148[sizeof("\000\001\337")];
-    char unicode_case_map_table_pool_str149[sizeof("\000-\002")];
-    char unicode_case_map_table_pool_str150[sizeof("\000\023\343")];
-    char unicode_case_map_table_pool_str151[sizeof("\000,\337")];
-    char unicode_case_map_table_pool_str152[sizeof("\000\000\376")];
-    char unicode_case_map_table_pool_str153[sizeof("\001nw")];
-    char unicode_case_map_table_pool_str154[sizeof("\000\037!")];
-    char unicode_case_map_table_pool_str155[sizeof("\000\003\370")];
-    char unicode_case_map_table_pool_str156[sizeof("\000\000d")];
-    char unicode_case_map_table_pool_str157[sizeof("\000\036\025")];
-    char unicode_case_map_table_pool_str158[sizeof("\001\004\372")];
-    char unicode_case_map_table_pool_str159[sizeof("\000\001\025")];
-    char unicode_case_map_table_pool_str160[sizeof("\000-\030")];
-    char unicode_case_map_table_pool_str161[sizeof("\000\005d")];
-    char unicode_case_map_table_pool_str162[sizeof("\000-\020")];
-    char unicode_case_map_table_pool_str163[sizeof("\000\000\372")];
-    char unicode_case_map_table_pool_str164[sizeof("\001\014\321")];
-    char unicode_case_map_table_pool_str165[sizeof("\000\037\345")];
-    char unicode_case_map_table_pool_str166[sizeof("\000\005\025")];
-    char unicode_case_map_table_pool_str167[sizeof("\000\002d")];
-    char unicode_case_map_table_pool_str168[sizeof("\000\023\337")];
-    char unicode_case_map_table_pool_str169[sizeof("\000\020\321")];
-    char unicode_case_map_table_pool_str170[sizeof("\000-\026")];
-    char unicode_case_map_table_pool_str171[sizeof("\001nd")];
-    char unicode_case_map_table_pool_str172[sizeof("\000\002\025")];
-    char unicode_case_map_table_pool_str173[sizeof("\000\037\000")];
-    char unicode_case_map_table_pool_str174[sizeof("\000\377Z")];
-    char unicode_case_map_table_pool_str175[sizeof("\000\003\272")];
-    char unicode_case_map_table_pool_str176[sizeof("\001\014\341")];
-    char unicode_case_map_table_pool_str177[sizeof("\000\037w")];
-    char unicode_case_map_table_pool_str178[sizeof("\001\005\252")];
-    char unicode_case_map_table_pool_str179[sizeof("\000-\016")];
-    char unicode_case_map_table_pool_str180[sizeof("\000$\321")];
-    char unicode_case_map_table_pool_str181[sizeof("\000\020\341")];
-    char unicode_case_map_table_pool_str182[sizeof("\001\004.")];
-    char unicode_case_map_table_pool_str183[sizeof("\000-\034")];
-    char unicode_case_map_table_pool_str184[sizeof("\001\004\335")];
-    char unicode_case_map_table_pool_str185[sizeof("\000\036\335")];
-    char unicode_case_map_table_pool_str186[sizeof("\000\004\335")];
-    char unicode_case_map_table_pool_str187[sizeof("\000\001\335")];
-    char unicode_case_map_table_pool_str188[sizeof("\001n\276")];
-    char unicode_case_map_table_pool_str189[sizeof("\001\004\366")];
-    char unicode_case_map_table_pool_str190[sizeof("\000,\335")];
-    char unicode_case_map_table_pool_str191[sizeof("\000\023\276")];
-    char unicode_case_map_table_pool_str192[sizeof("\000$\341")];
-    char unicode_case_map_table_pool_str193[sizeof("\000\023\252")];
-    char unicode_case_map_table_pool_str194[sizeof("\000\000\366")];
-    char unicode_case_map_table_pool_str195[sizeof("\000\037d")];
-    char unicode_case_map_table_pool_str196[sizeof("\000\247\366")];
-    char unicode_case_map_table_pool_str197[sizeof("\001\004\333")];
-    char unicode_case_map_table_pool_str198[sizeof("\000\036\333")];
-    char unicode_case_map_table_pool_str199[sizeof("\000\004\333")];
-    char unicode_case_map_table_pool_str200[sizeof("\000\037\025")];
-    char unicode_case_map_table_pool_str201[sizeof("\000\036\253")];
-    char unicode_case_map_table_pool_str202[sizeof("\000\004\253")];
-    char unicode_case_map_table_pool_str203[sizeof("\000,\333")];
-    char unicode_case_map_table_pool_str204[sizeof("\000\247\333")];
-    char unicode_case_map_table_pool_str205[sizeof("\000\004^")];
-    char unicode_case_map_table_pool_str206[sizeof("\000,\253")];
-    char unicode_case_map_table_pool_str207[sizeof("\000\023\335")];
-    char unicode_case_map_table_pool_str208[sizeof("\001\005\253")];
-    char unicode_case_map_table_pool_str209[sizeof("\000,^")];
-    char unicode_case_map_table_pool_str210[sizeof("\001\014\345")];
-    char unicode_case_map_table_pool_str211[sizeof("\000\003\341")];
-    char unicode_case_map_table_pool_str212[sizeof("\001\004\331")];
-    char unicode_case_map_table_pool_str213[sizeof("\000\036\331")];
-    char unicode_case_map_table_pool_str214[sizeof("\000\004\331")];
-    char unicode_case_map_table_pool_str215[sizeof("\000\020\345")];
-    char unicode_case_map_table_pool_str216[sizeof("\001\014\343")];
-    char unicode_case_map_table_pool_str217[sizeof("\000\001\250")];
-    char unicode_case_map_table_pool_str218[sizeof("\000,\331")];
-    char unicode_case_map_table_pool_str219[sizeof("\000\247\331")];
-    char unicode_case_map_table_pool_str220[sizeof("\000\023\333")];
-    char unicode_case_map_table_pool_str221[sizeof("\000\020\343")];
-    char unicode_case_map_table_pool_str222[sizeof("\001\005\250")];
-    char unicode_case_map_table_pool_str223[sizeof("\000\023\253")];
-    char unicode_case_map_table_pool_str224[sizeof("\001\030\321")];
-    char unicode_case_map_table_pool_str225[sizeof("\001\005\246")];
-    char unicode_case_map_table_pool_str226[sizeof("\000$\345")];
-    char unicode_case_map_table_pool_str227[sizeof("\000\036q")];
-    char unicode_case_map_table_pool_str228[sizeof("\000\004q")];
-    char unicode_case_map_table_pool_str229[sizeof("\000\001q")];
-    char unicode_case_map_table_pool_str230[sizeof("\000-\011")];
-    char unicode_case_map_table_pool_str231[sizeof("\000\000q")];
-    char unicode_case_map_table_pool_str232[sizeof("\000$\343")];
-    char unicode_case_map_table_pool_str233[sizeof("\000-\015")];
-    char unicode_case_map_table_pool_str234[sizeof("\001\014\337")];
-    char unicode_case_map_table_pool_str235[sizeof("\000\023\331")];
-    char unicode_case_map_table_pool_str236[sizeof("\000\005q")];
-    char unicode_case_map_table_pool_str237[sizeof("\000\023\250")];
-    char unicode_case_map_table_pool_str238[sizeof("\000\003\262")];
-    char unicode_case_map_table_pool_str239[sizeof("\000\020\337")];
-    char unicode_case_map_table_pool_str240[sizeof("\000\023\246")];
-    char unicode_case_map_table_pool_str241[sizeof("\000\020\376")];
-    char unicode_case_map_table_pool_str242[sizeof("\000\002q")];
-    char unicode_case_map_table_pool_str243[sizeof("\000\004\237")];
-    char unicode_case_map_table_pool_str244[sizeof("\000-!")];
-    char unicode_case_map_table_pool_str245[sizeof("\000\003\345")];
-    char unicode_case_map_table_pool_str246[sizeof("\001nq")];
-    char unicode_case_map_table_pool_str247[sizeof("\000,\237")];
-    char unicode_case_map_table_pool_str248[sizeof("\000\247\237")];
-    char unicode_case_map_table_pool_str249[sizeof("\001\005\237")];
-    char unicode_case_map_table_pool_str250[sizeof("\000$\337")];
-    char unicode_case_map_table_pool_str251[sizeof("\000\003\343")];
-    char unicode_case_map_table_pool_str252[sizeof("\000\020\372")];
-    char unicode_case_map_table_pool_str253[sizeof("\001\004\351")];
-    char unicode_case_map_table_pool_str254[sizeof("\000\036\351")];
-    char unicode_case_map_table_pool_str255[sizeof("\000\004\351")];
-    char unicode_case_map_table_pool_str256[sizeof("\000\001\351")];
-    char unicode_case_map_table_pool_str257[sizeof("\000\003w")];
-    char unicode_case_map_table_pool_str258[sizeof("\000\000\351")];
-    char unicode_case_map_table_pool_str259[sizeof("\001\004\347")];
-    char unicode_case_map_table_pool_str260[sizeof("\000\036\347")];
-    char unicode_case_map_table_pool_str261[sizeof("\000\004\347")];
-    char unicode_case_map_table_pool_str262[sizeof("\000\001\347")];
-    char unicode_case_map_table_pool_str263[sizeof("\000-\000")];
-    char unicode_case_map_table_pool_str264[sizeof("\000\000\347")];
-    char unicode_case_map_table_pool_str265[sizeof("\000-\014")];
-    char unicode_case_map_table_pool_str266[sizeof("\000\036\327")];
-    char unicode_case_map_table_pool_str267[sizeof("\000\004\327")];
-    char unicode_case_map_table_pool_str268[sizeof("\000-\010")];
-    char unicode_case_map_table_pool_str269[sizeof("\000\003\337")];
-    char unicode_case_map_table_pool_str270[sizeof("\000\037q")];
-    char unicode_case_map_table_pool_str271[sizeof("\000,\327")];
-    char unicode_case_map_table_pool_str272[sizeof("\000\247\327")];
-    char unicode_case_map_table_pool_str273[sizeof("\001\014\335")];
-    char unicode_case_map_table_pool_str274[sizeof("\000\036\323")];
-    char unicode_case_map_table_pool_str275[sizeof("\000\004\323")];
-    char unicode_case_map_table_pool_str276[sizeof("\000\023\351")];
-    char unicode_case_map_table_pool_str277[sizeof("\000\037&")];
-    char unicode_case_map_table_pool_str278[sizeof("\000\020\335")];
-    char unicode_case_map_table_pool_str279[sizeof("\000,\323")];
-    char unicode_case_map_table_pool_str280[sizeof("\000\247\323")];
-    char unicode_case_map_table_pool_str281[sizeof("\000\004\\")];
-    char unicode_case_map_table_pool_str282[sizeof("\000\023\347")];
-    char unicode_case_map_table_pool_str283[sizeof("\000\020\366")];
-    char unicode_case_map_table_pool_str285[sizeof("\000,\\")];
-    char unicode_case_map_table_pool_str286[sizeof("\001\014\333")];
-    char unicode_case_map_table_pool_str288[sizeof("\000\023\327")];
-    char unicode_case_map_table_pool_str289[sizeof("\000$\335")];
-    char unicode_case_map_table_pool_str290[sizeof("\000-\025")];
-    char unicode_case_map_table_pool_str291[sizeof("\000\020\333")];
-    char unicode_case_map_table_pool_str292[sizeof("\000\003\276")];
-    char unicode_case_map_table_pool_str293[sizeof("\001n\323")];
-    char unicode_case_map_table_pool_str294[sizeof("\001\030\337")];
-    char unicode_case_map_table_pool_str295[sizeof("\000\002\\")];
-    char unicode_case_map_table_pool_str296[sizeof("\000\023\323")];
-    char unicode_case_map_table_pool_str297[sizeof("\001\005\240")];
-    char unicode_case_map_table_pool_str298[sizeof("\000\036\271")];
-    char unicode_case_map_table_pool_str299[sizeof("\000\004\271")];
-    char unicode_case_map_table_pool_str300[sizeof("\000\001\271")];
-    char unicode_case_map_table_pool_str301[sizeof("\001\014\331")];
-    char unicode_case_map_table_pool_str302[sizeof("\000$\333")];
-    char unicode_case_map_table_pool_str303[sizeof("\000,\271")];
-    char unicode_case_map_table_pool_str304[sizeof("\000\247\271")];
-    char unicode_case_map_table_pool_str305[sizeof("\001\005\271")];
-    char unicode_case_map_table_pool_str306[sizeof("\000\020\331")];
-    char unicode_case_map_table_pool_str307[sizeof("\001\005\274")];
-    char unicode_case_map_table_pool_str308[sizeof("\000\003\335")];
-    char unicode_case_map_table_pool_str309[sizeof("\000\036c")];
-    char unicode_case_map_table_pool_str310[sizeof("\000\004c")];
-    char unicode_case_map_table_pool_str311[sizeof("\000\001c")];
-    char unicode_case_map_table_pool_str312[sizeof("\000\023\240")];
-    char unicode_case_map_table_pool_str313[sizeof("\000\000c")];
-    char unicode_case_map_table_pool_str315[sizeof("\000\247c")];
-    char unicode_case_map_table_pool_str316[sizeof("\000!\204")];
-    char unicode_case_map_table_pool_str317[sizeof("\000$\331")];
-    char unicode_case_map_table_pool_str318[sizeof("\000\005c")];
-    char unicode_case_map_table_pool_str319[sizeof("\001n\274")];
-    char unicode_case_map_table_pool_str320[sizeof("\000\023\271")];
-    char unicode_case_map_table_pool_str321[sizeof("\000\003\333")];
-    char unicode_case_map_table_pool_str322[sizeof("\000\023\274")];
-    char unicode_case_map_table_pool_str323[sizeof("\001\004,")];
-    char unicode_case_map_table_pool_str324[sizeof("\000\002c")];
-    char unicode_case_map_table_pool_str325[sizeof("\000\036s")];
-    char unicode_case_map_table_pool_str326[sizeof("\000\004s")];
-    char unicode_case_map_table_pool_str327[sizeof("\000\001s")];
-    char unicode_case_map_table_pool_str328[sizeof("\001nc")];
-    char unicode_case_map_table_pool_str329[sizeof("\000\000s")];
-    char unicode_case_map_table_pool_str330[sizeof("\000,s")];
-    char unicode_case_map_table_pool_str332[sizeof("\000\001\210")];
-    char unicode_case_map_table_pool_str333[sizeof("\001\030\335")];
-    char unicode_case_map_table_pool_str334[sizeof("\000\005s")];
-    char unicode_case_map_table_pool_str336[sizeof("\000\003\331")];
-    char unicode_case_map_table_pool_str337[sizeof("\001\004\367")];
-    char unicode_case_map_table_pool_str338[sizeof("\000\036\367")];
-    char unicode_case_map_table_pool_str339[sizeof("\000\004\367")];
-    char unicode_case_map_table_pool_str341[sizeof("\000\246c")];
-    char unicode_case_map_table_pool_str342[sizeof("\001\014\351")];
-    char unicode_case_map_table_pool_str343[sizeof("\000!w")];
-    char unicode_case_map_table_pool_str344[sizeof("\001ns")];
-    char unicode_case_map_table_pool_str345[sizeof("\000\002\210")];
-    char unicode_case_map_table_pool_str346[sizeof("\001\030\333")];
-    char unicode_case_map_table_pool_str347[sizeof("\000\020\351")];
-    char unicode_case_map_table_pool_str348[sizeof("\001\014\347")];
-    char unicode_case_map_table_pool_str349[sizeof("\000-\036")];
-    char unicode_case_map_table_pool_str350[sizeof("\000\003q")];
-    char unicode_case_map_table_pool_str351[sizeof("\000\004\235")];
-    char unicode_case_map_table_pool_str352[sizeof("\000\037c")];
-    char unicode_case_map_table_pool_str353[sizeof("\000\020\347")];
-    char unicode_case_map_table_pool_str354[sizeof("\001\014\327")];
-    char unicode_case_map_table_pool_str355[sizeof("\000,\235")];
-    char unicode_case_map_table_pool_str356[sizeof("\000\247\235")];
-    char unicode_case_map_table_pool_str357[sizeof("\001\005\235")];
-    char unicode_case_map_table_pool_str358[sizeof("\000$\351")];
-    char unicode_case_map_table_pool_str359[sizeof("\000\020\327")];
-    char unicode_case_map_table_pool_str360[sizeof("\000\005\202")];
-    char unicode_case_map_table_pool_str361[sizeof("\001\030\331")];
-    char unicode_case_map_table_pool_str362[sizeof("\001\014\323")];
-    char unicode_case_map_table_pool_str363[sizeof("\000\037$")];
-    char unicode_case_map_table_pool_str364[sizeof("\000$\347")];
-    char unicode_case_map_table_pool_str365[sizeof("\000\002\235")];
-    char unicode_case_map_table_pool_str366[sizeof("\000\002\202")];
-    char unicode_case_map_table_pool_str367[sizeof("\000\020\323")];
-    char unicode_case_map_table_pool_str368[sizeof("\000\037s")];
-    char unicode_case_map_table_pool_str370[sizeof("\000$\327")];
-    char unicode_case_map_table_pool_str371[sizeof("\001\004\357")];
-    char unicode_case_map_table_pool_str372[sizeof("\000\036\357")];
-    char unicode_case_map_table_pool_str373[sizeof("\000\004\357")];
-    char unicode_case_map_table_pool_str374[sizeof("\000\001\357")];
-    char unicode_case_map_table_pool_str376[sizeof("\000\000\357")];
-    char unicode_case_map_table_pool_str377[sizeof("\000\003\351")];
-    char unicode_case_map_table_pool_str378[sizeof("\000$\323")];
-    char unicode_case_map_table_pool_str379[sizeof("\001\004\363")];
-    char unicode_case_map_table_pool_str380[sizeof("\000\036\363")];
-    char unicode_case_map_table_pool_str381[sizeof("\000\004\363")];
-    char unicode_case_map_table_pool_str382[sizeof("\000\001\363")];
-    char unicode_case_map_table_pool_str383[sizeof("\000\003\347")];
-    char unicode_case_map_table_pool_str384[sizeof("\000\000\363")];
-    char unicode_case_map_table_pool_str385[sizeof("\000,\363")];
-    char unicode_case_map_table_pool_str386[sizeof("\001\015\200")];
-    char unicode_case_map_table_pool_str388[sizeof("\001\004(")];
-    char unicode_case_map_table_pool_str389[sizeof("\000\003\327")];
-    char unicode_case_map_table_pool_str390[sizeof("\001\004\355")];
-    char unicode_case_map_table_pool_str391[sizeof("\000\036\355")];
-    char unicode_case_map_table_pool_str392[sizeof("\000\004\355")];
-    char unicode_case_map_table_pool_str393[sizeof("\000\001\355")];
-    char unicode_case_map_table_pool_str394[sizeof("\000\023\357")];
-    char unicode_case_map_table_pool_str395[sizeof("\000\000\355")];
-    char unicode_case_map_table_pool_str396[sizeof("\001\004\353")];
-    char unicode_case_map_table_pool_str397[sizeof("\000\036\353")];
-    char unicode_case_map_table_pool_str398[sizeof("\000\004\353")];
-    char unicode_case_map_table_pool_str399[sizeof("\000\001\353")];
-    char unicode_case_map_table_pool_str401[sizeof("\000\000\353")];
-    char unicode_case_map_table_pool_str402[sizeof("\000\023\363")];
-    char unicode_case_map_table_pool_str403[sizeof("\000\036\325")];
-    char unicode_case_map_table_pool_str404[sizeof("\000\004\325")];
-    char unicode_case_map_table_pool_str405[sizeof("\000\036\225")];
-    char unicode_case_map_table_pool_str406[sizeof("\000\004\225")];
-    char unicode_case_map_table_pool_str407[sizeof("\000\001\225")];
-    char unicode_case_map_table_pool_str408[sizeof("\000,\325")];
-    char unicode_case_map_table_pool_str409[sizeof("\000\247\325")];
-    char unicode_case_map_table_pool_str410[sizeof("\000,\225")];
-    char unicode_case_map_table_pool_str411[sizeof("\001\004\346")];
-    char unicode_case_map_table_pool_str413[sizeof("\000\023\355")];
-    char unicode_case_map_table_pool_str414[sizeof("\001\030\327")];
-    char unicode_case_map_table_pool_str415[sizeof("\001\351)")];
-    char unicode_case_map_table_pool_str416[sizeof("\000\000\346")];
-    char unicode_case_map_table_pool_str417[sizeof("\001\3518")];
-    char unicode_case_map_table_pool_str419[sizeof("\000\023\353")];
-    char unicode_case_map_table_pool_str421[sizeof("\000\003\271")];
-    char unicode_case_map_table_pool_str422[sizeof("\001\030\323")];
-    char unicode_case_map_table_pool_str423[sizeof("\000\003\274")];
-    char unicode_case_map_table_pool_str424[sizeof("\001\015\204")];
-    char unicode_case_map_table_pool_str425[sizeof("\000\023\325")];
-    char unicode_case_map_table_pool_str426[sizeof("\000\036i")];
-    char unicode_case_map_table_pool_str427[sizeof("\000\004i")];
-    char unicode_case_map_table_pool_str428[sizeof("\000\001i")];
-    char unicode_case_map_table_pool_str429[sizeof("\000\004V")];
-    char unicode_case_map_table_pool_str430[sizeof("\000\000i")];
-    char unicode_case_map_table_pool_str431[sizeof("\000\020\367")];
-    char unicode_case_map_table_pool_str432[sizeof("\000\247i")];
-    char unicode_case_map_table_pool_str433[sizeof("\000,V")];
-    char unicode_case_map_table_pool_str434[sizeof("\000\023\346")];
-    char unicode_case_map_table_pool_str435[sizeof("\000\005i")];
-    char unicode_case_map_table_pool_str436[sizeof("\000!q")];
-    char unicode_case_map_table_pool_str437[sizeof("\000\246\225")];
-    char unicode_case_map_table_pool_str438[sizeof("\000\036g")];
-    char unicode_case_map_table_pool_str439[sizeof("\000\004g")];
-    char unicode_case_map_table_pool_str440[sizeof("\000\001g")];
-    char unicode_case_map_table_pool_str441[sizeof("\000\002i")];
-    char unicode_case_map_table_pool_str442[sizeof("\000\000g")];
-    char unicode_case_map_table_pool_str443[sizeof("\000\002V")];
-    char unicode_case_map_table_pool_str444[sizeof("\000\247g")];
-    char unicode_case_map_table_pool_str445[sizeof("\001ni")];
-    char unicode_case_map_table_pool_str446[sizeof("\000\037 ")];
-    char unicode_case_map_table_pool_str447[sizeof("\000\005g")];
-    char unicode_case_map_table_pool_str448[sizeof("\000\003s")];
-    char unicode_case_map_table_pool_str449[sizeof("\000\036\317")];
-    char unicode_case_map_table_pool_str450[sizeof("\000\004\317")];
-    char unicode_case_map_table_pool_str451[sizeof("\001\015w")];
-    char unicode_case_map_table_pool_str452[sizeof("\000\037\024")];
-    char unicode_case_map_table_pool_str453[sizeof("\000-$")];
-    char unicode_case_map_table_pool_str454[sizeof("\000,\317")];
-    char unicode_case_map_table_pool_str455[sizeof("\000\247\317")];
-    char unicode_case_map_table_pool_str457[sizeof("\001ng")];
-    char unicode_case_map_table_pool_str458[sizeof("\000\246i")];
-    char unicode_case_map_table_pool_str459[sizeof("\000-\012")];
-    char unicode_case_map_table_pool_str460[sizeof("\001\014\357")];
-    char unicode_case_map_table_pool_str461[sizeof("\000\036S")];
-    char unicode_case_map_table_pool_str462[sizeof("\000\004S")];
-    char unicode_case_map_table_pool_str463[sizeof("\000\001S")];
-    char unicode_case_map_table_pool_str465[sizeof("\000\020\357")];
-    char unicode_case_map_table_pool_str466[sizeof("\000,S")];
-    char unicode_case_map_table_pool_str467[sizeof("\000\247S")];
-    char unicode_case_map_table_pool_str468[sizeof("\001n\317")];
-    char unicode_case_map_table_pool_str470[sizeof("\000\246g")];
-    char unicode_case_map_table_pool_str471[sizeof("\000\023\317")];
-    char unicode_case_map_table_pool_str473[sizeof("\000\020\363")];
-    char unicode_case_map_table_pool_str476[sizeof("\000\002S")];
-    char unicode_case_map_table_pool_str477[sizeof("\000\036\223")];
-    char unicode_case_map_table_pool_str478[sizeof("\000\004\223")];
-    char unicode_case_map_table_pool_str479[sizeof("\001\014\355")];
-    char unicode_case_map_table_pool_str481[sizeof("\000\037g")];
-    char unicode_case_map_table_pool_str482[sizeof("\000,\223")];
-    char unicode_case_map_table_pool_str483[sizeof("\000\247\223")];
-    char unicode_case_map_table_pool_str484[sizeof("\000\020\355")];
-    char unicode_case_map_table_pool_str485[sizeof("\001\014\353")];
-    char unicode_case_map_table_pool_str487[sizeof("\001\004\361")];
-    char unicode_case_map_table_pool_str488[sizeof("\000\036\361")];
-    char unicode_case_map_table_pool_str489[sizeof("\000\004\361")];
-    char unicode_case_map_table_pool_str490[sizeof("\000\020\353")];
-    char unicode_case_map_table_pool_str491[sizeof("\001\014\325")];
-    char unicode_case_map_table_pool_str492[sizeof("\000\000\361")];
-    char unicode_case_map_table_pool_str493[sizeof("\000\246S")];
-    char unicode_case_map_table_pool_str495[sizeof("\000\003\357")];
-    char unicode_case_map_table_pool_str496[sizeof("\000\020\325")];
-    char unicode_case_map_table_pool_str497[sizeof("\000\036\377")];
-    char unicode_case_map_table_pool_str498[sizeof("\000\004\377")];
-    char unicode_case_map_table_pool_str499[sizeof("\000\001\377")];
-    char unicode_case_map_table_pool_str500[sizeof("\001\014\346")];
-    char unicode_case_map_table_pool_str501[sizeof("\000\000\377")];
-    char unicode_case_map_table_pool_str502[sizeof("\000\377V")];
-    char unicode_case_map_table_pool_str503[sizeof("\000\003\363")];
-    char unicode_case_map_table_pool_str504[sizeof("\000\037S")];
-    char unicode_case_map_table_pool_str505[sizeof("\000\020\346")];
-    char unicode_case_map_table_pool_str506[sizeof("\000\036\203")];
-    char unicode_case_map_table_pool_str507[sizeof("\000$\325")];
-    char unicode_case_map_table_pool_str508[sizeof("\000\001\203")];
-    char unicode_case_map_table_pool_str509[sizeof("\000\246\223")];
-    char unicode_case_map_table_pool_str510[sizeof("\000\023\361")];
-    char unicode_case_map_table_pool_str511[sizeof("\000,\203")];
-    char unicode_case_map_table_pool_str512[sizeof("\000\247\203")];
-    char unicode_case_map_table_pool_str513[sizeof("\000\037\022")];
-    char unicode_case_map_table_pool_str514[sizeof("\000\003\355")];
-    char unicode_case_map_table_pool_str515[sizeof("\000\005\203")];
-    char unicode_case_map_table_pool_str516[sizeof("\000$\346")];
-    char unicode_case_map_table_pool_str517[sizeof("\000\036W")];
-    char unicode_case_map_table_pool_str518[sizeof("\000\004W")];
-    char unicode_case_map_table_pool_str519[sizeof("\000\001W")];
-    char unicode_case_map_table_pool_str520[sizeof("\000\003\353")];
-    char unicode_case_map_table_pool_str521[sizeof("\000\002\203")];
-    char unicode_case_map_table_pool_str522[sizeof("\000,W")];
-    char unicode_case_map_table_pool_str523[sizeof("\000\247W")];
-    char unicode_case_map_table_pool_str524[sizeof("\000\036Q")];
-    char unicode_case_map_table_pool_str525[sizeof("\000\004Q")];
-    char unicode_case_map_table_pool_str526[sizeof("\000\001Q")];
-    char unicode_case_map_table_pool_str529[sizeof("\000,Q")];
-    char unicode_case_map_table_pool_str530[sizeof("\000\247Q")];
-    char unicode_case_map_table_pool_str531[sizeof("\000\037\006")];
-    char unicode_case_map_table_pool_str532[sizeof("\000\002W")];
-    char unicode_case_map_table_pool_str534[sizeof("\000!s")];
-    char unicode_case_map_table_pool_str535[sizeof("\000\377S")];
-    char unicode_case_map_table_pool_str536[sizeof("\000- ")];
-    char unicode_case_map_table_pool_str537[sizeof("\001\014\317")];
-    char unicode_case_map_table_pool_str538[sizeof("\000\246\203")];
-    char unicode_case_map_table_pool_str539[sizeof("\000\002Q")];
-    char unicode_case_map_table_pool_str540[sizeof("\000\036\267")];
-    char unicode_case_map_table_pool_str541[sizeof("\000\004\267")];
-    char unicode_case_map_table_pool_str542[sizeof("\000-\024")];
-    char unicode_case_map_table_pool_str543[sizeof("\001\351*")];
-    char unicode_case_map_table_pool_str544[sizeof("\001\015q")];
-    char unicode_case_map_table_pool_str545[sizeof("\000,\267")];
-    char unicode_case_map_table_pool_str546[sizeof("\000\247\267")];
-    char unicode_case_map_table_pool_str547[sizeof("\001\005\267")];
-    char unicode_case_map_table_pool_str549[sizeof("\000\246W")];
-    char unicode_case_map_table_pool_str550[sizeof("\000\037\004")];
-    char unicode_case_map_table_pool_str551[sizeof("\001\030\325")];
-    char unicode_case_map_table_pool_str552[sizeof("\001\004O")];
-    char unicode_case_map_table_pool_str553[sizeof("\000\036O")];
-    char unicode_case_map_table_pool_str554[sizeof("\000\004O")];
-    char unicode_case_map_table_pool_str555[sizeof("\000\001O")];
-    char unicode_case_map_table_pool_str556[sizeof("\000\246Q")];
-    char unicode_case_map_table_pool_str557[sizeof("\000\004X")];
-    char unicode_case_map_table_pool_str558[sizeof("\000,O")];
-    char unicode_case_map_table_pool_str559[sizeof("\000\247O")];
-    char unicode_case_map_table_pool_str560[sizeof("\000\037W")];
-    char unicode_case_map_table_pool_str561[sizeof("\000,X")];
-    char unicode_case_map_table_pool_str562[sizeof("\000\023\267")];
-    char unicode_case_map_table_pool_str563[sizeof("\001\004M")];
-    char unicode_case_map_table_pool_str564[sizeof("\000\036M")];
-    char unicode_case_map_table_pool_str565[sizeof("\000\004M")];
-    char unicode_case_map_table_pool_str566[sizeof("\000\001M")];
-    char unicode_case_map_table_pool_str567[sizeof("\000\037Q")];
-    char unicode_case_map_table_pool_str568[sizeof("\000\002O")];
-    char unicode_case_map_table_pool_str569[sizeof("\000,M")];
-    char unicode_case_map_table_pool_str570[sizeof("\000\247M")];
-    char unicode_case_map_table_pool_str571[sizeof("\001\004K")];
-    char unicode_case_map_table_pool_str572[sizeof("\000\036K")];
-    char unicode_case_map_table_pool_str573[sizeof("\000\004K")];
-    char unicode_case_map_table_pool_str574[sizeof("\000\001K")];
-    char unicode_case_map_table_pool_str576[sizeof("\001\014\361")];
-    char unicode_case_map_table_pool_str577[sizeof("\000,K")];
-    char unicode_case_map_table_pool_str578[sizeof("\000\247K")];
-    char unicode_case_map_table_pool_str579[sizeof("\000\002M")];
-    char unicode_case_map_table_pool_str581[sizeof("\000\020\361")];
-    char unicode_case_map_table_pool_str582[sizeof("\001\004C")];
-    char unicode_case_map_table_pool_str583[sizeof("\000\036C")];
-    char unicode_case_map_table_pool_str584[sizeof("\000\004C")];
-    char unicode_case_map_table_pool_str585[sizeof("\000\246O")];
-    char unicode_case_map_table_pool_str586[sizeof("\001\351.")];
-    char unicode_case_map_table_pool_str587[sizeof("\000\002K")];
-    char unicode_case_map_table_pool_str588[sizeof("\000,C")];
-    char unicode_case_map_table_pool_str589[sizeof("\000\247C")];
-    char unicode_case_map_table_pool_str590[sizeof("\000\020\377")];
-    char unicode_case_map_table_pool_str591[sizeof("\000\377W")];
-    char unicode_case_map_table_pool_str596[sizeof("\000\246M")];
-    char unicode_case_map_table_pool_str597[sizeof("\001\030\317")];
-    char unicode_case_map_table_pool_str598[sizeof("\000\377Q")];
-    char unicode_case_map_table_pool_str599[sizeof("\001\004A")];
-    char unicode_case_map_table_pool_str600[sizeof("\000\036A")];
-    char unicode_case_map_table_pool_str601[sizeof("\000\004A")];
-    char unicode_case_map_table_pool_str603[sizeof("\000-\022")];
-    char unicode_case_map_table_pool_str604[sizeof("\000\246K")];
-    char unicode_case_map_table_pool_str605[sizeof("\000,A")];
-    char unicode_case_map_table_pool_str606[sizeof("\000\247A")];
-    char unicode_case_map_table_pool_str607[sizeof("\001\0043")];
-    char unicode_case_map_table_pool_str608[sizeof("\000\0363")];
-    char unicode_case_map_table_pool_str609[sizeof("\000\0043")];
-    char unicode_case_map_table_pool_str610[sizeof("\000\0013")];
-    char unicode_case_map_table_pool_str613[sizeof("\000,3")];
-    char unicode_case_map_table_pool_str614[sizeof("\000\2473")];
-    char unicode_case_map_table_pool_str615[sizeof("\000\246C")];
-    char unicode_case_map_table_pool_str616[sizeof("\000\036u")];
-    char unicode_case_map_table_pool_str617[sizeof("\000\004u")];
-    char unicode_case_map_table_pool_str618[sizeof("\000\001u")];
-    char unicode_case_map_table_pool_str619[sizeof("\000\001\320")];
-    char unicode_case_map_table_pool_str620[sizeof("\000\000u")];
-    char unicode_case_map_table_pool_str621[sizeof("\000-\006")];
-    char unicode_case_map_table_pool_str622[sizeof("\000\037\"")];
-    char unicode_case_map_table_pool_str623[sizeof("\000\0023")];
-    char unicode_case_map_table_pool_str624[sizeof("\000\001\266")];
-    char unicode_case_map_table_pool_str625[sizeof("\000\005u")];
-    char unicode_case_map_table_pool_str626[sizeof("\000\037C")];
-    char unicode_case_map_table_pool_str627[sizeof("\000\377O")];
-    char unicode_case_map_table_pool_str628[sizeof("\000\036\315")];
-    char unicode_case_map_table_pool_str629[sizeof("\001\005\266")];
-    char unicode_case_map_table_pool_str630[sizeof("\000\377X")];
-    char unicode_case_map_table_pool_str631[sizeof("\000\002u")];
-    char unicode_case_map_table_pool_str632[sizeof("\000\246A")];
-    char unicode_case_map_table_pool_str633[sizeof("\000,\315")];
-    char unicode_case_map_table_pool_str634[sizeof("\000\247\315")];
-    char unicode_case_map_table_pool_str635[sizeof("\001nu")];
-    char unicode_case_map_table_pool_str636[sizeof("\001n\320")];
-    char unicode_case_map_table_pool_str637[sizeof("\001\351&")];
-    char unicode_case_map_table_pool_str638[sizeof("\000\377M")];
-    char unicode_case_map_table_pool_str639[sizeof("\000\023\320")];
-    char unicode_case_map_table_pool_str640[sizeof("\000-\004")];
-    char unicode_case_map_table_pool_str642[sizeof("\001\015s")];
-    char unicode_case_map_table_pool_str643[sizeof("\000\037A")];
-    char unicode_case_map_table_pool_str644[sizeof("\000\023\266")];
-    char unicode_case_map_table_pool_str645[sizeof("\000\001|")];
-    char unicode_case_map_table_pool_str646[sizeof("\000\377K")];
-    char unicode_case_map_table_pool_str647[sizeof("\001n\315")];
-    char unicode_case_map_table_pool_str648[sizeof("\000\036\303")];
-    char unicode_case_map_table_pool_str649[sizeof("\000\247|")];
-    char unicode_case_map_table_pool_str650[sizeof("\000\023\315")];
-    char unicode_case_map_table_pool_str651[sizeof("\000\0373")];
-    char unicode_case_map_table_pool_str652[sizeof("\000\005|")];
-    char unicode_case_map_table_pool_str653[sizeof("\000,\303")];
-    char unicode_case_map_table_pool_str654[sizeof("\000\247\303")];
-    char unicode_case_map_table_pool_str656[sizeof("\000\036\311")];
-    char unicode_case_map_table_pool_str657[sizeof("\000\377C")];
-    char unicode_case_map_table_pool_str658[sizeof("\000\001\311")];
-    char unicode_case_map_table_pool_str659[sizeof("\000\037u")];
-    char unicode_case_map_table_pool_str660[sizeof("\000\037\320")];
-    char unicode_case_map_table_pool_str661[sizeof("\000,\311")];
-    char unicode_case_map_table_pool_str662[sizeof("\001n|")];
-    char unicode_case_map_table_pool_str663[sizeof("\000\003\267")];
-    char unicode_case_map_table_pool_str664[sizeof("\000\036}")];
-    char unicode_case_map_table_pool_str665[sizeof("\000\004}")];
-    char unicode_case_map_table_pool_str666[sizeof("\000\036\301")];
-    char unicode_case_map_table_pool_str667[sizeof("\001n\303")];
-    char unicode_case_map_table_pool_str668[sizeof("\001\015\202")];
-    char unicode_case_map_table_pool_str669[sizeof("\000\253S")];
-    char unicode_case_map_table_pool_str670[sizeof("\000\023\303")];
-    char unicode_case_map_table_pool_str671[sizeof("\000,\301")];
-    char unicode_case_map_table_pool_str672[sizeof("\000\247\301")];
-    char unicode_case_map_table_pool_str673[sizeof("\000\005}")];
-    char unicode_case_map_table_pool_str674[sizeof("\000\377A")];
-    char unicode_case_map_table_pool_str675[sizeof("\001n\311")];
-    char unicode_case_map_table_pool_str676[sizeof("\001\004\364")];
-    char unicode_case_map_table_pool_str677[sizeof("\000\036\211")];
-    char unicode_case_map_table_pool_str678[sizeof("\000\023\311")];
-    char unicode_case_map_table_pool_str679[sizeof("\000\002}")];
-    char unicode_case_map_table_pool_str680[sizeof("\000\001\214")];
-    char unicode_case_map_table_pool_str681[sizeof("\000\000\364")];
-    char unicode_case_map_table_pool_str682[sizeof("\000,\211")];
-    char unicode_case_map_table_pool_str683[sizeof("\001n}")];
-    char unicode_case_map_table_pool_str684[sizeof("\000\247\214")];
-    char unicode_case_map_table_pool_str685[sizeof("\001n\301")];
-    char unicode_case_map_table_pool_str686[sizeof("\000\037|")];
-    char unicode_case_map_table_pool_str688[sizeof("\000\023\301")];
-    char unicode_case_map_table_pool_str689[sizeof("\000\036\277")];
-    char unicode_case_map_table_pool_str690[sizeof("\000\004\277")];
-    char unicode_case_map_table_pool_str691[sizeof("\000\001\277")];
-    char unicode_case_map_table_pool_str692[sizeof("\000\002\211")];
-    char unicode_case_map_table_pool_str693[sizeof("\000\002\214")];
-    char unicode_case_map_table_pool_str694[sizeof("\000,\277")];
-    char unicode_case_map_table_pool_str695[sizeof("\000\247\277")];
-    char unicode_case_map_table_pool_str696[sizeof("\000\036\275")];
-    char unicode_case_map_table_pool_str697[sizeof("\000\004\275")];
-    char unicode_case_map_table_pool_str698[sizeof("\000\001\275")];
-    char unicode_case_map_table_pool_str699[sizeof("\000\023\364")];
-    char unicode_case_map_table_pool_str701[sizeof("\000,\275")];
-    char unicode_case_map_table_pool_str702[sizeof("\000\247\275")];
-    char unicode_case_map_table_pool_str705[sizeof("\001\014\320")];
-    char unicode_case_map_table_pool_str707[sizeof("\000\037}")];
-    char unicode_case_map_table_pool_str708[sizeof("\001n\277")];
-    char unicode_case_map_table_pool_str709[sizeof("\000\246\211")];
-    char unicode_case_map_table_pool_str710[sizeof("\000\020\320")];
-    char unicode_case_map_table_pool_str711[sizeof("\000\023\277")];
-    char unicode_case_map_table_pool_str712[sizeof("\000-\"")];
-    char unicode_case_map_table_pool_str713[sizeof("\000\036y")];
-    char unicode_case_map_table_pool_str714[sizeof("\000\004y")];
-    char unicode_case_map_table_pool_str715[sizeof("\001n\275")];
-    char unicode_case_map_table_pool_str716[sizeof("\001\014\315")];
-    char unicode_case_map_table_pool_str717[sizeof("\000\000y")];
-    char unicode_case_map_table_pool_str718[sizeof("\000\023\275")];
-    char unicode_case_map_table_pool_str719[sizeof("\000\036\273")];
-    char unicode_case_map_table_pool_str720[sizeof("\000\004\273")];
-    char unicode_case_map_table_pool_str721[sizeof("\000$\320")];
-    char unicode_case_map_table_pool_str722[sizeof("\000\005y")];
-    char unicode_case_map_table_pool_str723[sizeof("\001\351$")];
-    char unicode_case_map_table_pool_str724[sizeof("\000,\273")];
-    char unicode_case_map_table_pool_str725[sizeof("\000\247\273")];
-    char unicode_case_map_table_pool_str726[sizeof("\001\005\273")];
-    char unicode_case_map_table_pool_str727[sizeof("\001\351,")];
-    char unicode_case_map_table_pool_str730[sizeof("\000\036{")];
-    char unicode_case_map_table_pool_str731[sizeof("\000\004{")];
-    char unicode_case_map_table_pool_str732[sizeof("\001ny")];
-    char unicode_case_map_table_pool_str733[sizeof("\000\001z")];
-    char unicode_case_map_table_pool_str735[sizeof("\000\000z")];
-    char unicode_case_map_table_pool_str736[sizeof("\001\014\303")];
-    char unicode_case_map_table_pool_str737[sizeof("\000\247z")];
-    char unicode_case_map_table_pool_str738[sizeof("\001n\273")];
-    char unicode_case_map_table_pool_str739[sizeof("\000\005{")];
-    char unicode_case_map_table_pool_str740[sizeof("\000\005z")];
-    char unicode_case_map_table_pool_str741[sizeof("\000\023\273")];
-    char unicode_case_map_table_pool_str742[sizeof("\000\000l")];
-    char unicode_case_map_table_pool_str743[sizeof("\000,l")];
-    char unicode_case_map_table_pool_str744[sizeof("\001\014\311")];
-    char unicode_case_map_table_pool_str745[sizeof("\000\003\266")];
-    char unicode_case_map_table_pool_str747[sizeof("\000\005l")];
-    char unicode_case_map_table_pool_str749[sizeof("\001n{")];
-    char unicode_case_map_table_pool_str750[sizeof("\001nz")];
-    char unicode_case_map_table_pool_str751[sizeof("\000\003\315")];
-    char unicode_case_map_table_pool_str752[sizeof("\001\004\334")];
-    char unicode_case_map_table_pool_str753[sizeof("\000\002l")];
-    char unicode_case_map_table_pool_str754[sizeof("\001\014\301")];
-    char unicode_case_map_table_pool_str755[sizeof("\000\001\334")];
-    char unicode_case_map_table_pool_str756[sizeof("\000\037y")];
-    char unicode_case_map_table_pool_str757[sizeof("\001nl")];
-    char unicode_case_map_table_pool_str758[sizeof("\000\036m")];
-    char unicode_case_map_table_pool_str759[sizeof("\000\004m")];
-    char unicode_case_map_table_pool_str760[sizeof("\000\001m")];
-    char unicode_case_map_table_pool_str762[sizeof("\000\000m")];
-    char unicode_case_map_table_pool_str763[sizeof("\000\000b")];
-    char unicode_case_map_table_pool_str764[sizeof("\000\247m")];
-    char unicode_case_map_table_pool_str765[sizeof("\001\030\320")];
-    char unicode_case_map_table_pool_str766[sizeof("\000\003|")];
-    char unicode_case_map_table_pool_str767[sizeof("\000\005m")];
-    char unicode_case_map_table_pool_str768[sizeof("\000\005b")];
-    char unicode_case_map_table_pool_str770[sizeof("\000\020\364")];
-    char unicode_case_map_table_pool_str771[sizeof("\000\003\303")];
-    char unicode_case_map_table_pool_str773[sizeof("\000\037{")];
-    char unicode_case_map_table_pool_str774[sizeof("\000\037z")];
-    char unicode_case_map_table_pool_str775[sizeof("\000\023\334")];
-    char unicode_case_map_table_pool_str776[sizeof("\001\030\315")];
-    char unicode_case_map_table_pool_str777[sizeof("\001nm")];
-    char unicode_case_map_table_pool_str778[sizeof("\001nb")];
-    char unicode_case_map_table_pool_str779[sizeof("\000\003\311")];
-    char unicode_case_map_table_pool_str780[sizeof("\001\004\360")];
-    char unicode_case_map_table_pool_str782[sizeof("\000\036o")];
-    char unicode_case_map_table_pool_str783[sizeof("\000\004o")];
-    char unicode_case_map_table_pool_str784[sizeof("\000\001o")];
-    char unicode_case_map_table_pool_str785[sizeof("\000\000\360")];
-    char unicode_case_map_table_pool_str786[sizeof("\000\000o")];
-    char unicode_case_map_table_pool_str787[sizeof("\000\003}")];
-    char unicode_case_map_table_pool_str788[sizeof("\000\247o")];
-    char unicode_case_map_table_pool_str789[sizeof("\000\003\301")];
-    char unicode_case_map_table_pool_str790[sizeof("\000\246m")];
-    char unicode_case_map_table_pool_str791[sizeof("\000\005o")];
-    char unicode_case_map_table_pool_str792[sizeof("\001\351(")];
-    char unicode_case_map_table_pool_str793[sizeof("\001\004I")];
-    char unicode_case_map_table_pool_str794[sizeof("\000\036I")];
-    char unicode_case_map_table_pool_str795[sizeof("\000\004I")];
-    char unicode_case_map_table_pool_str796[sizeof("\001\030\303")];
-    char unicode_case_map_table_pool_str797[sizeof("\000\002o")];
-    char unicode_case_map_table_pool_str799[sizeof("\000,I")];
-    char unicode_case_map_table_pool_str800[sizeof("\000\247I")];
-    char unicode_case_map_table_pool_str801[sizeof("\001no")];
-    char unicode_case_map_table_pool_str802[sizeof("\000\037b")];
-    char unicode_case_map_table_pool_str803[sizeof("\000\023\360")];
-    char unicode_case_map_table_pool_str804[sizeof("\001\030\311")];
-    char unicode_case_map_table_pool_str805[sizeof("\000\036Y")];
-    char unicode_case_map_table_pool_str806[sizeof("\000\004Y")];
-    char unicode_case_map_table_pool_str807[sizeof("\000\001Y")];
-    char unicode_case_map_table_pool_str809[sizeof("\000\002I")];
-    char unicode_case_map_table_pool_str810[sizeof("\000,Y")];
-    char unicode_case_map_table_pool_str811[sizeof("\000\247Y")];
-    char unicode_case_map_table_pool_str812[sizeof("\000\003\277")];
-    char unicode_case_map_table_pool_str814[sizeof("\001\030\301")];
-    char unicode_case_map_table_pool_str816[sizeof("\000\036U")];
-    char unicode_case_map_table_pool_str817[sizeof("\000\004U")];
-    char unicode_case_map_table_pool_str818[sizeof("\000\001U")];
-    char unicode_case_map_table_pool_str819[sizeof("\000\003\275")];
-    char unicode_case_map_table_pool_str820[sizeof("\000\002Y")];
-    char unicode_case_map_table_pool_str821[sizeof("\000,U")];
-    char unicode_case_map_table_pool_str822[sizeof("\000\247U")];
-    char unicode_case_map_table_pool_str823[sizeof("\001\015\203")];
-    char unicode_case_map_table_pool_str825[sizeof("\000!u")];
-    char unicode_case_map_table_pool_str826[sizeof("\000\246I")];
-    char unicode_case_map_table_pool_str827[sizeof("\001\004G")];
-    char unicode_case_map_table_pool_str828[sizeof("\000\036G")];
-    char unicode_case_map_table_pool_str829[sizeof("\000\004G")];
-    char unicode_case_map_table_pool_str830[sizeof("\000\036_")];
-    char unicode_case_map_table_pool_str831[sizeof("\000\004_")];
-    char unicode_case_map_table_pool_str832[sizeof("\000\001_")];
-    char unicode_case_map_table_pool_str833[sizeof("\000,G")];
-    char unicode_case_map_table_pool_str834[sizeof("\000\247G")];
-    char unicode_case_map_table_pool_str835[sizeof("\000,_")];
-    char unicode_case_map_table_pool_str836[sizeof("\000\247_")];
-    char unicode_case_map_table_pool_str837[sizeof("\000\246Y")];
-    char unicode_case_map_table_pool_str838[sizeof("\001\004E")];
-    char unicode_case_map_table_pool_str839[sizeof("\000\036E")];
-    char unicode_case_map_table_pool_str840[sizeof("\000\004E")];
-    char unicode_case_map_table_pool_str841[sizeof("\001\014\334")];
-    char unicode_case_map_table_pool_str842[sizeof("\000\003\273")];
-    char unicode_case_map_table_pool_str843[sizeof("\000\002G")];
-    char unicode_case_map_table_pool_str844[sizeof("\000,E")];
-    char unicode_case_map_table_pool_str845[sizeof("\000\247E")];
-    char unicode_case_map_table_pool_str846[sizeof("\000\020\334")];
-    char unicode_case_map_table_pool_str848[sizeof("\000\246U")];
-    char unicode_case_map_table_pool_str849[sizeof("\000\036\205")];
-    char unicode_case_map_table_pool_str851[sizeof("\000\001\205")];
-    char unicode_case_map_table_pool_str852[sizeof("\000!|")];
-    char unicode_case_map_table_pool_str853[sizeof("\000\003{")];
-    char unicode_case_map_table_pool_str854[sizeof("\000,\205")];
-    char unicode_case_map_table_pool_str855[sizeof("\000\247\205")];
-    char unicode_case_map_table_pool_str857[sizeof("\000$\334")];
-    char unicode_case_map_table_pool_str858[sizeof("\000\005\205")];
-    char unicode_case_map_table_pool_str859[sizeof("\000\037U")];
-    char unicode_case_map_table_pool_str860[sizeof("\000\246G")];
-    char unicode_case_map_table_pool_str861[sizeof("\001\004B")];
-    char unicode_case_map_table_pool_str862[sizeof("\000\246_")];
-    char unicode_case_map_table_pool_str863[sizeof("\000\004B")];
-    char unicode_case_map_table_pool_str864[sizeof("\000\001B")];
-    char unicode_case_map_table_pool_str865[sizeof("\000\000v")];
-    char unicode_case_map_table_pool_str866[sizeof("\000,v")];
-    char unicode_case_map_table_pool_str867[sizeof("\000,B")];
-    char unicode_case_map_table_pool_str868[sizeof("\000\377I")];
-    char unicode_case_map_table_pool_str869[sizeof("\001\014\360")];
-    char unicode_case_map_table_pool_str870[sizeof("\000\005v")];
-    char unicode_case_map_table_pool_str871[sizeof("\000\246E")];
-    char unicode_case_map_table_pool_str873[sizeof("\000!}")];
-    char unicode_case_map_table_pool_str874[sizeof("\000\020\360")];
-    char unicode_case_map_table_pool_str877[sizeof("\000\002B")];
-    char unicode_case_map_table_pool_str878[sizeof("\000\001\264")];
-    char unicode_case_map_table_pool_str879[sizeof("\000\377Y")];
-    char unicode_case_map_table_pool_str880[sizeof("\001nv")];
-    char unicode_case_map_table_pool_str881[sizeof("\000\246\205")];
-    char unicode_case_map_table_pool_str882[sizeof("\000\037E")];
-    char unicode_case_map_table_pool_str883[sizeof("\001\005\264")];
-    char unicode_case_map_table_pool_str884[sizeof("\001\004\340")];
-    char unicode_case_map_table_pool_str885[sizeof("\001\0047")];
-    char unicode_case_map_table_pool_str886[sizeof("\000\0367")];
-    char unicode_case_map_table_pool_str887[sizeof("\000\0047")];
-    char unicode_case_map_table_pool_str888[sizeof("\000\0017")];
-    char unicode_case_map_table_pool_str889[sizeof("\000\000\340")];
-    char unicode_case_map_table_pool_str890[sizeof("\000\377U")];
-    char unicode_case_map_table_pool_str891[sizeof("\000,7")];
-    char unicode_case_map_table_pool_str892[sizeof("\000\2477")];
-    char unicode_case_map_table_pool_str893[sizeof("\001\0045")];
-    char unicode_case_map_table_pool_str894[sizeof("\000\0365")];
-    char unicode_case_map_table_pool_str895[sizeof("\000\0045")];
-    char unicode_case_map_table_pool_str896[sizeof("\000\0015")];
-    char unicode_case_map_table_pool_str898[sizeof("\000\023\264")];
-    char unicode_case_map_table_pool_str899[sizeof("\000,5")];
-    char unicode_case_map_table_pool_str900[sizeof("\000\2475")];
-    char unicode_case_map_table_pool_str901[sizeof("\001\030\334")];
-    char unicode_case_map_table_pool_str902[sizeof("\000\377G")];
-    char unicode_case_map_table_pool_str904[sizeof("\000\037v")];
-    char unicode_case_map_table_pool_str905[sizeof("\000\037B")];
-    char unicode_case_map_table_pool_str906[sizeof("\001\005\270")];
-    char unicode_case_map_table_pool_str907[sizeof("\000\023\340")];
-    char unicode_case_map_table_pool_str908[sizeof("\001\0041")];
-    char unicode_case_map_table_pool_str909[sizeof("\000\0361")];
-    char unicode_case_map_table_pool_str910[sizeof("\000\0041")];
-    char unicode_case_map_table_pool_str911[sizeof("\000\0011")];
-    char unicode_case_map_table_pool_str912[sizeof("\001\004\332")];
-    char unicode_case_map_table_pool_str913[sizeof("\000\377E")];
-    char unicode_case_map_table_pool_str914[sizeof("\000,1")];
-    char unicode_case_map_table_pool_str915[sizeof("\000\001\332")];
-    char unicode_case_map_table_pool_str916[sizeof("\001\004-")];
-    char unicode_case_map_table_pool_str917[sizeof("\000\036-")];
-    char unicode_case_map_table_pool_str919[sizeof("\000\001-")];
-    char unicode_case_map_table_pool_str921[sizeof("\000\023\270")];
-    char unicode_case_map_table_pool_str922[sizeof("\000!y")];
-    char unicode_case_map_table_pool_str923[sizeof("\000\247-")];
-    char unicode_case_map_table_pool_str924[sizeof("\000\0021")];
-    char unicode_case_map_table_pool_str925[sizeof("\000\001\236")];
-    char unicode_case_map_table_pool_str926[sizeof("\000\005-")];
-    char unicode_case_map_table_pool_str928[sizeof("\000\037\340")];
-    char unicode_case_map_table_pool_str929[sizeof("\000\0377")];
-    char unicode_case_map_table_pool_str930[sizeof("\001\005\236")];
-    char unicode_case_map_table_pool_str931[sizeof("\001\004\330")];
-    char unicode_case_map_table_pool_str932[sizeof("\000\002-")];
-    char unicode_case_map_table_pool_str933[sizeof("\001\015u")];
-    char unicode_case_map_table_pool_str934[sizeof("\000\001\330")];
-    char unicode_case_map_table_pool_str935[sizeof("\000\023\332")];
-    char unicode_case_map_table_pool_str936[sizeof("\000\377B")];
-    char unicode_case_map_table_pool_str937[sizeof("\000\0375")];
-    char unicode_case_map_table_pool_str938[sizeof("\000\002\236")];
-    char unicode_case_map_table_pool_str939[sizeof("\000!{")];
-    char unicode_case_map_table_pool_str940[sizeof("\000!z")];
-    char unicode_case_map_table_pool_str941[sizeof("\000\036'")];
-    char unicode_case_map_table_pool_str942[sizeof("\000\036%")];
-    char unicode_case_map_table_pool_str943[sizeof("\000\001'")];
-    char unicode_case_map_table_pool_str944[sizeof("\000\001%")];
-    char unicode_case_map_table_pool_str946[sizeof("\001\005\256")];
-    char unicode_case_map_table_pool_str947[sizeof("\000\247'")];
-    char unicode_case_map_table_pool_str948[sizeof("\000\247%")];
-    char unicode_case_map_table_pool_str950[sizeof("\000\005'")];
-    char unicode_case_map_table_pool_str951[sizeof("\000\005%")];
-    char unicode_case_map_table_pool_str952[sizeof("\000\0371")];
-    char unicode_case_map_table_pool_str953[sizeof("\000\036#")];
-    char unicode_case_map_table_pool_str954[sizeof("\000\023\330")];
-    char unicode_case_map_table_pool_str955[sizeof("\000\001#")];
-    char unicode_case_map_table_pool_str956[sizeof("\000\002'")];
-    char unicode_case_map_table_pool_str957[sizeof("\000\002%")];
-    char unicode_case_map_table_pool_str958[sizeof("\000\035\216")];
-    char unicode_case_map_table_pool_str959[sizeof("\000\247#")];
-    char unicode_case_map_table_pool_str960[sizeof("\001\015|")];
-    char unicode_case_map_table_pool_str961[sizeof("\000\023\256")];
-    char unicode_case_map_table_pool_str962[sizeof("\000\005#")];
-    char unicode_case_map_table_pool_str963[sizeof("\000\001\322")];
-    char unicode_case_map_table_pool_str964[sizeof("\001\004\365")];
-    char unicode_case_map_table_pool_str965[sizeof("\000\036\365")];
-    char unicode_case_map_table_pool_str966[sizeof("\000\004\365")];
-    char unicode_case_map_table_pool_str967[sizeof("\000\001\365")];
-    char unicode_case_map_table_pool_str968[sizeof("\000\002#")];
-    char unicode_case_map_table_pool_str969[sizeof("\000\000\365")];
-    char unicode_case_map_table_pool_str970[sizeof("\000\004\316")];
-    char unicode_case_map_table_pool_str971[sizeof("\000\001\316")];
-    char unicode_case_map_table_pool_str973[sizeof("\001\014\340")];
-    char unicode_case_map_table_pool_str976[sizeof("\000\004\314")];
-    char unicode_case_map_table_pool_str977[sizeof("\000\001\314")];
-    char unicode_case_map_table_pool_str978[sizeof("\000\020\340")];
-    char unicode_case_map_table_pool_str980[sizeof("\001n\322")];
-    char unicode_case_map_table_pool_str981[sizeof("\001\015}")];
-    char unicode_case_map_table_pool_str982[sizeof("\001\351\"")];
-    char unicode_case_map_table_pool_str983[sizeof("\000\023\322")];
-    char unicode_case_map_table_pool_str984[sizeof("\000\037'")];
-    char unicode_case_map_table_pool_str985[sizeof("\000\037%")];
-    char unicode_case_map_table_pool_str986[sizeof("\001\351C")];
-    char unicode_case_map_table_pool_str987[sizeof("\000\023\365")];
-    char unicode_case_map_table_pool_str988[sizeof("\001n\316")];
-    char unicode_case_map_table_pool_str989[sizeof("\000$\340")];
-    char unicode_case_map_table_pool_str990[sizeof("\000\036\313")];
-    char unicode_case_map_table_pool_str991[sizeof("\000\023\316")];
-    char unicode_case_map_table_pool_str994[sizeof("\001n\314")];
-    char unicode_case_map_table_pool_str995[sizeof("\000,\313")];
-    char unicode_case_map_table_pool_str996[sizeof("\000\037#")];
-    char unicode_case_map_table_pool_str997[sizeof("\000\023\314")];
-    char unicode_case_map_table_pool_str999[sizeof("\000\003\264")];
-    char unicode_case_map_table_pool_str1000[sizeof("\000\004\312")];
-    char unicode_case_map_table_pool_str1001[sizeof("\001\014\332")];
-    char unicode_case_map_table_pool_str1003[sizeof("\001\351A")];
-    char unicode_case_map_table_pool_str1005[sizeof("\000\247\312")];
-    char unicode_case_map_table_pool_str1006[sizeof("\000\020\332")];
-    char unicode_case_map_table_pool_str1008[sizeof("\000\004\310")];
-    char unicode_case_map_table_pool_str1009[sizeof("\001n\313")];
-    char unicode_case_map_table_pool_str1011[sizeof("\001\3513")];
-    char unicode_case_map_table_pool_str1012[sizeof("\000\023\313")];
-    char unicode_case_map_table_pool_str1013[sizeof("\000\247\310")];
-    char unicode_case_map_table_pool_str1014[sizeof("\000\004\306")];
-    char unicode_case_map_table_pool_str1015[sizeof("\000\001\306")];
-    char unicode_case_map_table_pool_str1016[sizeof("\001\005\254")];
-    char unicode_case_map_table_pool_str1017[sizeof("\000$\332")];
-    char unicode_case_map_table_pool_str1018[sizeof("\001n\312")];
-    char unicode_case_map_table_pool_str1019[sizeof("\000\036\307")];
-    char unicode_case_map_table_pool_str1020[sizeof("\001\014\330")];
-    char unicode_case_map_table_pool_str1021[sizeof("\000\023\312")];
-    char unicode_case_map_table_pool_str1022[sizeof("\000\003\270")];
-    char unicode_case_map_table_pool_str1023[sizeof("\000\036\305")];
-    char unicode_case_map_table_pool_str1024[sizeof("\000,\307")];
-    char unicode_case_map_table_pool_str1025[sizeof("\000\020\330")];
-    char unicode_case_map_table_pool_str1026[sizeof("\001n\310")];
-    char unicode_case_map_table_pool_str1028[sizeof("\000,\305")];
-    char unicode_case_map_table_pool_str1029[sizeof("\000\023\310")];
-    char unicode_case_map_table_pool_str1030[sizeof("\001\015y")];
-    char unicode_case_map_table_pool_str1031[sizeof("\000\023\254")];
-    char unicode_case_map_table_pool_str1032[sizeof("\001n\306")];
-    char unicode_case_map_table_pool_str1035[sizeof("\000\023\306")];
-    char unicode_case_map_table_pool_str1036[sizeof("\000$\330")];
-    char unicode_case_map_table_pool_str1037[sizeof("\001\004@")];
-    char unicode_case_map_table_pool_str1038[sizeof("\001n\307")];
-    char unicode_case_map_table_pool_str1039[sizeof("\000\004@")];
-    char unicode_case_map_table_pool_str1040[sizeof("\000\001@")];
-    char unicode_case_map_table_pool_str1041[sizeof("\000\023\307")];
-    char unicode_case_map_table_pool_str1042[sizeof("\001n\305")];
-    char unicode_case_map_table_pool_str1043[sizeof("\000,@")];
-    char unicode_case_map_table_pool_str1045[sizeof("\000\023\305")];
-    char unicode_case_map_table_pool_str1046[sizeof("\001\004\356")];
-    char unicode_case_map_table_pool_str1047[sizeof("\001\015{")];
-    char unicode_case_map_table_pool_str1048[sizeof("\001\015z")];
-    char unicode_case_map_table_pool_str1049[sizeof("\001\014\322")];
-    char unicode_case_map_table_pool_str1050[sizeof("\000--")];
-    char unicode_case_map_table_pool_str1051[sizeof("\000\000\356")];
-    char unicode_case_map_table_pool_str1052[sizeof("\000,\356")];
-    char unicode_case_map_table_pool_str1053[sizeof("\000\002@")];
-    char unicode_case_map_table_pool_str1054[sizeof("\000\020\322")];
-    char unicode_case_map_table_pool_str1057[sizeof("\001\014\316")];
-    char unicode_case_map_table_pool_str1058[sizeof("\000\020\365")];
-    char unicode_case_map_table_pool_str1059[sizeof("\000\001\260")];
-    char unicode_case_map_table_pool_str1061[sizeof("\001\030\332")];
-    char unicode_case_map_table_pool_str1062[sizeof("\000\003\256")];
-    char unicode_case_map_table_pool_str1063[sizeof("\001\014\314")];
-    char unicode_case_map_table_pool_str1064[sizeof("\001\005\260")];
-    char unicode_case_map_table_pool_str1065[sizeof("\000$\322")];
-    char unicode_case_map_table_pool_str1066[sizeof("\000\036\265")];
-    char unicode_case_map_table_pool_str1067[sizeof("\000\004\265")];
-    char unicode_case_map_table_pool_str1069[sizeof("\000\023\356")];
-    char unicode_case_map_table_pool_str1070[sizeof("\000!v")];
-    char unicode_case_map_table_pool_str1071[sizeof("\000,\265")];
-    char unicode_case_map_table_pool_str1072[sizeof("\000\247\265")];
-    char unicode_case_map_table_pool_str1073[sizeof("\001\005\265")];
-    char unicode_case_map_table_pool_str1074[sizeof("\000-'")];
-    char unicode_case_map_table_pool_str1075[sizeof("\000-%")];
-    char unicode_case_map_table_pool_str1078[sizeof("\001\014\313")];
-    char unicode_case_map_table_pool_str1079[sizeof("\000\023\260")];
-    char unicode_case_map_table_pool_str1080[sizeof("\001\030\330")];
-    char unicode_case_map_table_pool_str1081[sizeof("\000\037@")];
-    char unicode_case_map_table_pool_str1084[sizeof("\000\036\261")];
-    char unicode_case_map_table_pool_str1085[sizeof("\000\004\261")];
-    char unicode_case_map_table_pool_str1086[sizeof("\000-#")];
-    char unicode_case_map_table_pool_str1087[sizeof("\001\014\312")];
-    char unicode_case_map_table_pool_str1088[sizeof("\000\023\265")];
-    char unicode_case_map_table_pool_str1089[sizeof("\000,\261")];
-    char unicode_case_map_table_pool_str1090[sizeof("\000-\032")];
-    char unicode_case_map_table_pool_str1091[sizeof("\001\005\261")];
-    char unicode_case_map_table_pool_str1092[sizeof("\000\003\316")];
-    char unicode_case_map_table_pool_str1093[sizeof("\000\036\177")];
-    char unicode_case_map_table_pool_str1094[sizeof("\000\004\177")];
-    char unicode_case_map_table_pool_str1095[sizeof("\001\014\310")];
-    char unicode_case_map_table_pool_str1098[sizeof("\000\003\314")];
-    char unicode_case_map_table_pool_str1099[sizeof("\000\247\177")];
-    char unicode_case_map_table_pool_str1100[sizeof("\000\037\260")];
-    char unicode_case_map_table_pool_str1101[sizeof("\001\014\306")];
-    char unicode_case_map_table_pool_str1102[sizeof("\000\005\177")];
-    char unicode_case_map_table_pool_str1103[sizeof("\000\036\255")];
-    char unicode_case_map_table_pool_str1104[sizeof("\000\004\255")];
-    char unicode_case_map_table_pool_str1105[sizeof("\000\001\255")];
-    char unicode_case_map_table_pool_str1106[sizeof("\000\023\261")];
-    char unicode_case_map_table_pool_str1107[sizeof("\001\014\307")];
-    char unicode_case_map_table_pool_str1108[sizeof("\000,\255")];
-    char unicode_case_map_table_pool_str1109[sizeof("\001\030\322")];
-    char unicode_case_map_table_pool_str1110[sizeof("\001\005\255")];
-    char unicode_case_map_table_pool_str1111[sizeof("\001\014\305")];
-    char unicode_case_map_table_pool_str1112[sizeof("\001n\177")];
-    char unicode_case_map_table_pool_str1113[sizeof("\000\003\313")];
-    char unicode_case_map_table_pool_str1116[sizeof("\001\004\362")];
-    char unicode_case_map_table_pool_str1117[sizeof("\001\030\316")];
-    char unicode_case_map_table_pool_str1121[sizeof("\000\000\362")];
-    char unicode_case_map_table_pool_str1122[sizeof("\000\003\312")];
-    char unicode_case_map_table_pool_str1123[sizeof("\001\030\314")];
-    char unicode_case_map_table_pool_str1125[sizeof("\000\023\255")];
-    char unicode_case_map_table_pool_str1126[sizeof("\000\000n")];
-    char unicode_case_map_table_pool_str1127[sizeof("\000\037\261")];
-    char unicode_case_map_table_pool_str1128[sizeof("\000\036\201")];
-    char unicode_case_map_table_pool_str1129[sizeof("\000\004\201")];
-    char unicode_case_map_table_pool_str1130[sizeof("\000\003\310")];
-    char unicode_case_map_table_pool_str1131[sizeof("\000\005n")];
-    char unicode_case_map_table_pool_str1132[sizeof("\000\003\254")];
-    char unicode_case_map_table_pool_str1133[sizeof("\000,\201")];
-    char unicode_case_map_table_pool_str1134[sizeof("\000\247\201")];
-    char unicode_case_map_table_pool_str1135[sizeof("\001\014\356")];
-    char unicode_case_map_table_pool_str1136[sizeof("\000\003\306")];
-    char unicode_case_map_table_pool_str1137[sizeof("\000\005\201")];
-    char unicode_case_map_table_pool_str1138[sizeof("\001\030\313")];
-    char unicode_case_map_table_pool_str1139[sizeof("\000\023\362")];
-    char unicode_case_map_table_pool_str1140[sizeof("\000\020\356")];
-    char unicode_case_map_table_pool_str1141[sizeof("\001nn")];
-    char unicode_case_map_table_pool_str1142[sizeof("\000\003\307")];
-    char unicode_case_map_table_pool_str1143[sizeof("\000\036\245")];
-    char unicode_case_map_table_pool_str1144[sizeof("\000\004\245")];
-    char unicode_case_map_table_pool_str1145[sizeof("\000\001\245")];
-    char unicode_case_map_table_pool_str1146[sizeof("\000\003\305")];
-    char unicode_case_map_table_pool_str1147[sizeof("\001\030\312")];
-    char unicode_case_map_table_pool_str1148[sizeof("\000,\245")];
-    char unicode_case_map_table_pool_str1149[sizeof("\000\247\245")];
-    char unicode_case_map_table_pool_str1150[sizeof("\001\005\245")];
-    char unicode_case_map_table_pool_str1151[sizeof("\000\036\241")];
-    char unicode_case_map_table_pool_str1152[sizeof("\000\004\241")];
-    char unicode_case_map_table_pool_str1153[sizeof("\000\001\241")];
-    char unicode_case_map_table_pool_str1155[sizeof("\001\030\310")];
-    char unicode_case_map_table_pool_str1156[sizeof("\000,\241")];
-    char unicode_case_map_table_pool_str1157[sizeof("\000\247\241")];
-    char unicode_case_map_table_pool_str1158[sizeof("\001\005\241")];
-    char unicode_case_map_table_pool_str1159[sizeof("\000\000r")];
-    char unicode_case_map_table_pool_str1160[sizeof("\000\246\201")];
-    char unicode_case_map_table_pool_str1161[sizeof("\001\030\306")];
-    char unicode_case_map_table_pool_str1164[sizeof("\000\005r")];
-    char unicode_case_map_table_pool_str1165[sizeof("\000\023\245")];
-    char unicode_case_map_table_pool_str1166[sizeof("\001\015\205")];
-    char unicode_case_map_table_pool_str1167[sizeof("\001\030\307")];
-    char unicode_case_map_table_pool_str1168[sizeof("\001\004\336")];
-    char unicode_case_map_table_pool_str1170[sizeof("\000\002r")];
-    char unicode_case_map_table_pool_str1171[sizeof("\001\030\305")];
-    char unicode_case_map_table_pool_str1173[sizeof("\000\023\241")];
-    char unicode_case_map_table_pool_str1174[sizeof("\001nr")];
-    char unicode_case_map_table_pool_str1177[sizeof("\001\004\354")];
-    char unicode_case_map_table_pool_str1178[sizeof("\001\015v")];
-    char unicode_case_map_table_pool_str1179[sizeof("\000\036[")];
-    char unicode_case_map_table_pool_str1180[sizeof("\000\004[")];
-    char unicode_case_map_table_pool_str1181[sizeof("\000\001[")];
-    char unicode_case_map_table_pool_str1182[sizeof("\000\000\354")];
-    char unicode_case_map_table_pool_str1183[sizeof("\000,\354")];
-    char unicode_case_map_table_pool_str1184[sizeof("\000,[")];
-    char unicode_case_map_table_pool_str1185[sizeof("\000\247[")];
-    char unicode_case_map_table_pool_str1186[sizeof("\001\004?")];
-    char unicode_case_map_table_pool_str1187[sizeof("\000\036?")];
-    char unicode_case_map_table_pool_str1188[sizeof("\000\004?")];
-    char unicode_case_map_table_pool_str1189[sizeof("\000\003\265")];
-    char unicode_case_map_table_pool_str1191[sizeof("\000\023\336")];
-    char unicode_case_map_table_pool_str1192[sizeof("\000,?")];
-    char unicode_case_map_table_pool_str1193[sizeof("\000\247?")];
-    char unicode_case_map_table_pool_str1194[sizeof("\000\002[")];
-    char unicode_case_map_table_pool_str1196[sizeof("\001\004/")];
-    char unicode_case_map_table_pool_str1197[sizeof("\000\036/")];
-    char unicode_case_map_table_pool_str1198[sizeof("\000\037r")];
-    char unicode_case_map_table_pool_str1199[sizeof("\000\001/")];
-    char unicode_case_map_table_pool_str1200[sizeof("\000\023\354")];
-    char unicode_case_map_table_pool_str1201[sizeof("\000\001\326")];
-    char unicode_case_map_table_pool_str1202[sizeof("\000\002?")];
-    char unicode_case_map_table_pool_str1203[sizeof("\000\247/")];
-    char unicode_case_map_table_pool_str1204[sizeof("\001\004\350")];
-    char unicode_case_map_table_pool_str1205[sizeof("\001\014\362")];
-    char unicode_case_map_table_pool_str1206[sizeof("\000\005/")];
-    char unicode_case_map_table_pool_str1207[sizeof("\000\003\261")];
-    char unicode_case_map_table_pool_str1209[sizeof("\000\000\350")];
-    char unicode_case_map_table_pool_str1210[sizeof("\000\020\362")];
-    char unicode_case_map_table_pool_str1211[sizeof("\000\246[")];
-    char unicode_case_map_table_pool_str1212[sizeof("\000\002/")];
-    char unicode_case_map_table_pool_str1213[sizeof("\001\004+")];
-    char unicode_case_map_table_pool_str1214[sizeof("\000\036+")];
-    char unicode_case_map_table_pool_str1216[sizeof("\000\001+")];
-    char unicode_case_map_table_pool_str1219[sizeof("\001\004\344")];
-    char unicode_case_map_table_pool_str1220[sizeof("\000\247+")];
-    char unicode_case_map_table_pool_str1221[sizeof("\000\023\326")];
-    char unicode_case_map_table_pool_str1223[sizeof("\000\005+")];
-    char unicode_case_map_table_pool_str1224[sizeof("\000\000\344")];
-    char unicode_case_map_table_pool_str1225[sizeof("\000\001\324")];
-    char unicode_case_map_table_pool_str1226[sizeof("\000\003\255")];
-    char unicode_case_map_table_pool_str1227[sizeof("\000\023\350")];
-    char unicode_case_map_table_pool_str1229[sizeof("\000\002+")];
-    char unicode_case_map_table_pool_str1230[sizeof("\001\004\373")];
-    char unicode_case_map_table_pool_str1231[sizeof("\000\036\373")];
-    char unicode_case_map_table_pool_str1232[sizeof("\000\004\373")];
-    char unicode_case_map_table_pool_str1233[sizeof("\000\001\373")];
-    char unicode_case_map_table_pool_str1235[sizeof("\000\000\373")];
-    char unicode_case_map_table_pool_str1236[sizeof("\001\004\371")];
-    char unicode_case_map_table_pool_str1237[sizeof("\000\036\371")];
-    char unicode_case_map_table_pool_str1238[sizeof("\000\004\371")];
-    char unicode_case_map_table_pool_str1239[sizeof("\000\001\371")];
-    char unicode_case_map_table_pool_str1240[sizeof("\000\003\362")];
-    char unicode_case_map_table_pool_str1241[sizeof("\000\000\371")];
-    char unicode_case_map_table_pool_str1242[sizeof("\000\023\344")];
-    char unicode_case_map_table_pool_str1244[sizeof("\001\004\342")];
-    char unicode_case_map_table_pool_str1245[sizeof("\000\023\324")];
-    char unicode_case_map_table_pool_str1246[sizeof("\000\036\263")];
-    char unicode_case_map_table_pool_str1247[sizeof("\000\004\263")];
-    char unicode_case_map_table_pool_str1249[sizeof("\000\000\342")];
-    char unicode_case_map_table_pool_str1251[sizeof("\000,\263")];
-    char unicode_case_map_table_pool_str1253[sizeof("\001\005\263")];
-    char unicode_case_map_table_pool_str1254[sizeof("\000\004\304")];
-    char unicode_case_map_table_pool_str1255[sizeof("\000\004\233")];
-    char unicode_case_map_table_pool_str1256[sizeof("\000\001\233")];
-    char unicode_case_map_table_pool_str1257[sizeof("\001\014\336")];
-    char unicode_case_map_table_pool_str1259[sizeof("\000,\233")];
-    char unicode_case_map_table_pool_str1260[sizeof("\000\247\233")];
-    char unicode_case_map_table_pool_str1261[sizeof("\001\005\233")];
-    char unicode_case_map_table_pool_str1262[sizeof("\000\020\336")];
-    char unicode_case_map_table_pool_str1265[sizeof("\001\351B")];
-    char unicode_case_map_table_pool_str1266[sizeof("\001\014\354")];
-    char unicode_case_map_table_pool_str1267[sizeof("\000\023\342")];
-    char unicode_case_map_table_pool_str1268[sizeof("\000\023\263")];
-    char unicode_case_map_table_pool_str1269[sizeof("\000\036\257")];
-    char unicode_case_map_table_pool_str1270[sizeof("\000\004\257")];
-    char unicode_case_map_table_pool_str1271[sizeof("\000\020\354")];
-    char unicode_case_map_table_pool_str1272[sizeof("\001n\304")];
-    char unicode_case_map_table_pool_str1273[sizeof("\000$\336")];
-    char unicode_case_map_table_pool_str1274[sizeof("\000,\257")];
-    char unicode_case_map_table_pool_str1275[sizeof("\000\023\304")];
-    char unicode_case_map_table_pool_str1276[sizeof("\001\005\257")];
-    char unicode_case_map_table_pool_str1277[sizeof("\000\036\251")];
-    char unicode_case_map_table_pool_str1278[sizeof("\000\004\251")];
-    char unicode_case_map_table_pool_str1280[sizeof("\000\000x")];
-    char unicode_case_map_table_pool_str1282[sizeof("\000,\251")];
-    char unicode_case_map_table_pool_str1283[sizeof("\000\247\251")];
-    char unicode_case_map_table_pool_str1284[sizeof("\001\005\251")];
-    char unicode_case_map_table_pool_str1285[sizeof("\000\005x")];
-    char unicode_case_map_table_pool_str1286[sizeof("\000\246\233")];
-    char unicode_case_map_table_pool_str1287[sizeof("\001\014\326")];
-    char unicode_case_map_table_pool_str1289[sizeof("\001\3517")];
-    char unicode_case_map_table_pool_str1291[sizeof("\000\023\257")];
-    char unicode_case_map_table_pool_str1292[sizeof("\000\020\326")];
-    char unicode_case_map_table_pool_str1293[sizeof("\001\014\350")];
-    char unicode_case_map_table_pool_str1295[sizeof("\001nx")];
-    char unicode_case_map_table_pool_str1297[sizeof("\001\3515")];
-    char unicode_case_map_table_pool_str1298[sizeof("\000\020\350")];
-    char unicode_case_map_table_pool_str1299[sizeof("\000\023\251")];
-    char unicode_case_map_table_pool_str1300[sizeof("\000\036\247")];
-    char unicode_case_map_table_pool_str1301[sizeof("\000\004\247")];
-    char unicode_case_map_table_pool_str1302[sizeof("\000!\177")];
-    char unicode_case_map_table_pool_str1303[sizeof("\000$\326")];
-    char unicode_case_map_table_pool_str1305[sizeof("\000,\247")];
-    char unicode_case_map_table_pool_str1306[sizeof("\000\247\247")];
-    char unicode_case_map_table_pool_str1307[sizeof("\001\005\247")];
-    char unicode_case_map_table_pool_str1308[sizeof("\001\014\344")];
-    char unicode_case_map_table_pool_str1309[sizeof("\000$\350")];
-    char unicode_case_map_table_pool_str1311[sizeof("\001\014\324")];
-    char unicode_case_map_table_pool_str1312[sizeof("\001\3511")];
-    char unicode_case_map_table_pool_str1313[sizeof("\000\020\344")];
-    char unicode_case_map_table_pool_str1316[sizeof("\000\020\324")];
-    char unicode_case_map_table_pool_str1317[sizeof("\001\030\336")];
-    char unicode_case_map_table_pool_str1319[sizeof("\000\037x")];
-    char unicode_case_map_table_pool_str1320[sizeof("\001\351-")];
-    char unicode_case_map_table_pool_str1322[sizeof("\000\023\247")];
-    char unicode_case_map_table_pool_str1323[sizeof("\001\004D")];
-    char unicode_case_map_table_pool_str1324[sizeof("\000$\344")];
-    char unicode_case_map_table_pool_str1325[sizeof("\000\004D")];
-    char unicode_case_map_table_pool_str1326[sizeof("\000\001D")];
-    char unicode_case_map_table_pool_str1327[sizeof("\000$\324")];
-    char unicode_case_map_table_pool_str1329[sizeof("\000,D")];
-    char unicode_case_map_table_pool_str1330[sizeof("\000\020\371")];
-    char unicode_case_map_table_pool_str1331[sizeof("\000\004\231")];
-    char unicode_case_map_table_pool_str1332[sizeof("\000\001\231")];
-    char unicode_case_map_table_pool_str1333[sizeof("\001\014\342")];
-    char unicode_case_map_table_pool_str1334[sizeof("\001\004\352")];
-    char unicode_case_map_table_pool_str1335[sizeof("\000,\231")];
-    char unicode_case_map_table_pool_str1336[sizeof("\000\247\231")];
-    char unicode_case_map_table_pool_str1337[sizeof("\001\005\231")];
-    char unicode_case_map_table_pool_str1338[sizeof("\000\020\342")];
-    char unicode_case_map_table_pool_str1339[sizeof("\000\000\352")];
-    char unicode_case_map_table_pool_str1341[sizeof("\001\014\304")];
-    char unicode_case_map_table_pool_str1342[sizeof("\000\004\302")];
-    char unicode_case_map_table_pool_str1343[sizeof("\000\000t")];
-    char unicode_case_map_table_pool_str1344[sizeof("\001\351'")];
-    char unicode_case_map_table_pool_str1345[sizeof("\001\351%")];
-    char unicode_case_map_table_pool_str1346[sizeof("\000\000p")];
-    char unicode_case_map_table_pool_str1347[sizeof("\001\030\326")];
-    char unicode_case_map_table_pool_str1348[sizeof("\000\005t")];
-    char unicode_case_map_table_pool_str1349[sizeof("\000$\342")];
-    char unicode_case_map_table_pool_str1350[sizeof("\000\036\031")];
-    char unicode_case_map_table_pool_str1351[sizeof("\000\005p")];
-    char unicode_case_map_table_pool_str1352[sizeof("\000\001\031")];
-    char unicode_case_map_table_pool_str1353[sizeof("\000\034\212")];
-    char unicode_case_map_table_pool_str1354[sizeof("\000\003\373")];
-    char unicode_case_map_table_pool_str1356[sizeof("\001\351#")];
-    char unicode_case_map_table_pool_str1357[sizeof("\000\023\352")];
-    char unicode_case_map_table_pool_str1358[sizeof("\001nt")];
-    char unicode_case_map_table_pool_str1359[sizeof("\000\005\031")];
-    char unicode_case_map_table_pool_str1360[sizeof("\001n\302")];
-    char unicode_case_map_table_pool_str1361[sizeof("\001np")];
-    char unicode_case_map_table_pool_str1362[sizeof("\000\246\231")];
-    char unicode_case_map_table_pool_str1363[sizeof("\000\023\302")];
-    char unicode_case_map_table_pool_str1364[sizeof("\000!r")];
-    char unicode_case_map_table_pool_str1365[sizeof("\000\002\031")];
-    char unicode_case_map_table_pool_str1366[sizeof("\000\036\023")];
-    char unicode_case_map_table_pool_str1367[sizeof("\000\037D")];
-    char unicode_case_map_table_pool_str1368[sizeof("\000\001\023")];
-    char unicode_case_map_table_pool_str1369[sizeof("\000\003\263")];
-    char unicode_case_map_table_pool_str1371[sizeof("\001\030\324")];
-    char unicode_case_map_table_pool_str1372[sizeof("\000\036]")];
-    char unicode_case_map_table_pool_str1373[sizeof("\000\004]")];
-    char unicode_case_map_table_pool_str1374[sizeof("\000\001]")];
-    char unicode_case_map_table_pool_str1375[sizeof("\000\005\023")];
-    char unicode_case_map_table_pool_str1376[sizeof("\000\003\304")];
-    char unicode_case_map_table_pool_str1377[sizeof("\000,]")];
-    char unicode_case_map_table_pool_str1378[sizeof("\000\247]")];
-    char unicode_case_map_table_pool_str1381[sizeof("\000\002\023")];
-    char unicode_case_map_table_pool_str1382[sizeof("\000\037t")];
-    char unicode_case_map_table_pool_str1383[sizeof("\001n\300")];
-    char unicode_case_map_table_pool_str1385[sizeof("\000\037p")];
-    char unicode_case_map_table_pool_str1386[sizeof("\000\023\300")];
-    char unicode_case_map_table_pool_str1387[sizeof("\001\004=")];
-    char unicode_case_map_table_pool_str1388[sizeof("\000\036=")];
-    char unicode_case_map_table_pool_str1389[sizeof("\000\004=")];
-    char unicode_case_map_table_pool_str1392[sizeof("\000\003\257")];
-    char unicode_case_map_table_pool_str1393[sizeof("\000,=")];
-    char unicode_case_map_table_pool_str1394[sizeof("\000\247=")];
-    char unicode_case_map_table_pool_str1397[sizeof("\001\004<")];
-    char unicode_case_map_table_pool_str1398[sizeof("\000\377D")];
-    char unicode_case_map_table_pool_str1399[sizeof("\000\004<")];
-    char unicode_case_map_table_pool_str1400[sizeof("\000\001<")];
-    char unicode_case_map_table_pool_str1401[sizeof("\001\030\304")];
-    char unicode_case_map_table_pool_str1403[sizeof("\000,<")];
-    char unicode_case_map_table_pool_str1404[sizeof("\000\246]")];
-    char unicode_case_map_table_pool_str1405[sizeof("\001\004;")];
-    char unicode_case_map_table_pool_str1406[sizeof("\000\036;")];
-    char unicode_case_map_table_pool_str1407[sizeof("\000\004;")];
-    char unicode_case_map_table_pool_str1409[sizeof("\000\037\023")];
-    char unicode_case_map_table_pool_str1410[sizeof("\001\015\177")];
-    char unicode_case_map_table_pool_str1411[sizeof("\000,;")];
-    char unicode_case_map_table_pool_str1412[sizeof("\000\247;")];
-    char unicode_case_map_table_pool_str1413[sizeof("\000\002<")];
-    char unicode_case_map_table_pool_str1414[sizeof("\001\0049")];
-    char unicode_case_map_table_pool_str1415[sizeof("\000\0369")];
-    char unicode_case_map_table_pool_str1416[sizeof("\000\0049")];
-    char unicode_case_map_table_pool_str1417[sizeof("\000\036\021")];
-    char unicode_case_map_table_pool_str1419[sizeof("\000\001\021")];
-    char unicode_case_map_table_pool_str1420[sizeof("\000,9")];
-    char unicode_case_map_table_pool_str1421[sizeof("\000\2479")];
-    char unicode_case_map_table_pool_str1422[sizeof("\000\036\007")];
-    char unicode_case_map_table_pool_str1423[sizeof("\001\014\352")];
-    char unicode_case_map_table_pool_str1424[sizeof("\000\001\007")];
-    char unicode_case_map_table_pool_str1425[sizeof("\000\036\005")];
-    char unicode_case_map_table_pool_str1426[sizeof("\000\005\021")];
-    char unicode_case_map_table_pool_str1427[sizeof("\000\001\005")];
-    char unicode_case_map_table_pool_str1428[sizeof("\000\020\352")];
-    char unicode_case_map_table_pool_str1429[sizeof("\001\014\302")];
-    char unicode_case_map_table_pool_str1431[sizeof("\000\005\007")];
-    char unicode_case_map_table_pool_str1432[sizeof("\000\002\021")];
-    char unicode_case_map_table_pool_str1433[sizeof("\000\036\003")];
-    char unicode_case_map_table_pool_str1434[sizeof("\000\005\005")];
-    char unicode_case_map_table_pool_str1435[sizeof("\000\001\003")];
-    char unicode_case_map_table_pool_str1437[sizeof("\000\002\007")];
-    char unicode_case_map_table_pool_str1438[sizeof("\000\036\221")];
-    char unicode_case_map_table_pool_str1439[sizeof("\000\004\221")];
-    char unicode_case_map_table_pool_str1440[sizeof("\000\002\005")];
-    char unicode_case_map_table_pool_str1441[sizeof("\001\351@")];
-    char unicode_case_map_table_pool_str1442[sizeof("\000\005\003")];
-    char unicode_case_map_table_pool_str1443[sizeof("\000,\221")];
-    char unicode_case_map_table_pool_str1444[sizeof("\000\247\221")];
-    char unicode_case_map_table_pool_str1445[sizeof("\001\015\201")];
-    char unicode_case_map_table_pool_str1448[sizeof("\000\002\003")];
-    char unicode_case_map_table_pool_str1449[sizeof("\000\036\375")];
-    char unicode_case_map_table_pool_str1450[sizeof("\000\004\375")];
-    char unicode_case_map_table_pool_str1451[sizeof("\000\001\375")];
-    char unicode_case_map_table_pool_str1452[sizeof("\001\014\300")];
-    char unicode_case_map_table_pool_str1453[sizeof("\000\000\375")];
-    char unicode_case_map_table_pool_str1454[sizeof("\000\036\213")];
-    char unicode_case_map_table_pool_str1455[sizeof("\000\004\213")];
-    char unicode_case_map_table_pool_str1457[sizeof("\000\004\227")];
-    char unicode_case_map_table_pool_str1459[sizeof("\000,\213")];
-    char unicode_case_map_table_pool_str1460[sizeof("\000\037\021")];
-    char unicode_case_map_table_pool_str1461[sizeof("\000,\227")];
-    char unicode_case_map_table_pool_str1462[sizeof("\000\247\227")];
-    char unicode_case_map_table_pool_str1463[sizeof("\001\005\227")];
-    char unicode_case_map_table_pool_str1465[sizeof("\000\037\007")];
-    char unicode_case_map_table_pool_str1467[sizeof("\000\001~")];
-    char unicode_case_map_table_pool_str1468[sizeof("\000\037\005")];
-    char unicode_case_map_table_pool_str1469[sizeof("\000\002\213")];
-    char unicode_case_map_table_pool_str1470[sizeof("\000\246\221")];
-    char unicode_case_map_table_pool_str1471[sizeof("\001\004N")];
-    char unicode_case_map_table_pool_str1472[sizeof("\001\015r")];
-    char unicode_case_map_table_pool_str1473[sizeof("\000\004N")];
-    char unicode_case_map_table_pool_str1474[sizeof("\000\005~")];
-    char unicode_case_map_table_pool_str1475[sizeof("\000\036\207")];
-    char unicode_case_map_table_pool_str1476[sizeof("\000\037\003")];
-    char unicode_case_map_table_pool_str1477[sizeof("\000,N")];
-    char unicode_case_map_table_pool_str1480[sizeof("\000,\207")];
-    char unicode_case_map_table_pool_str1481[sizeof("\000\247\207")];
-    char unicode_case_map_table_pool_str1483[sizeof("\000-\031")];
-    char unicode_case_map_table_pool_str1484[sizeof("\001n~")];
-    char unicode_case_map_table_pool_str1485[sizeof("\000!x")];
-    char unicode_case_map_table_pool_str1486[sizeof("\000\246\213")];
-    char unicode_case_map_table_pool_str1487[sizeof("\000\003\300")];
-    char unicode_case_map_table_pool_str1488[sizeof("\000\246\227")];
-    char unicode_case_map_table_pool_str1489[sizeof("\001\030\302")];
-    char unicode_case_map_table_pool_str1490[sizeof("\000\002\207")];
-    char unicode_case_map_table_pool_str1491[sizeof("\000\000j")];
-    char unicode_case_map_table_pool_str1492[sizeof("\000,j")];
-    char unicode_case_map_table_pool_str1493[sizeof("\000\000h")];
-    char unicode_case_map_table_pool_str1494[sizeof("\000,h")];
-    char unicode_case_map_table_pool_str1495[sizeof("\001\0046")];
-    char unicode_case_map_table_pool_str1496[sizeof("\000\005j")];
-    char unicode_case_map_table_pool_str1497[sizeof("\000\0046")];
-    char unicode_case_map_table_pool_str1498[sizeof("\000\005h")];
-    char unicode_case_map_table_pool_str1499[sizeof("\000-\023")];
-    char unicode_case_map_table_pool_str1501[sizeof("\000,6")];
-    char unicode_case_map_table_pool_str1502[sizeof("\000\002j")];
-    char unicode_case_map_table_pool_str1503[sizeof("\001\0044")];
-    char unicode_case_map_table_pool_str1504[sizeof("\000\002h")];
-    char unicode_case_map_table_pool_str1505[sizeof("\000\0044")];
-    char unicode_case_map_table_pool_str1506[sizeof("\001nj")];
-    char unicode_case_map_table_pool_str1507[sizeof("\000\246\207")];
-    char unicode_case_map_table_pool_str1508[sizeof("\001nh")];
-    char unicode_case_map_table_pool_str1509[sizeof("\000,4")];
-    char unicode_case_map_table_pool_str1511[sizeof("\001\004H")];
-    char unicode_case_map_table_pool_str1512[sizeof("\001\030\300")];
-    char unicode_case_map_table_pool_str1513[sizeof("\000\004H")];
-    char unicode_case_map_table_pool_str1514[sizeof("\000\001H")];
-    char unicode_case_map_table_pool_str1516[sizeof("\001\004F")];
-    char unicode_case_map_table_pool_str1517[sizeof("\000,H")];
-    char unicode_case_map_table_pool_str1518[sizeof("\000\004F")];
-    char unicode_case_map_table_pool_str1519[sizeof("\000\001F")];
-    char unicode_case_map_table_pool_str1521[sizeof("\001\004>")];
-    char unicode_case_map_table_pool_str1522[sizeof("\000,F")];
-    char unicode_case_map_table_pool_str1523[sizeof("\000\004>")];
-    char unicode_case_map_table_pool_str1524[sizeof("\000\001>")];
-    char unicode_case_map_table_pool_str1526[sizeof("\001\004:")];
-    char unicode_case_map_table_pool_str1527[sizeof("\000,>")];
-    char unicode_case_map_table_pool_str1528[sizeof("\000\004:")];
-    char unicode_case_map_table_pool_str1529[sizeof("\000\001:")];
-    char unicode_case_map_table_pool_str1531[sizeof("\001\0042")];
-    char unicode_case_map_table_pool_str1532[sizeof("\000,:")];
-    char unicode_case_map_table_pool_str1533[sizeof("\000\0042")];
-    char unicode_case_map_table_pool_str1534[sizeof("\001\0040")];
-    char unicode_case_map_table_pool_str1536[sizeof("\000\0040")];
-    char unicode_case_map_table_pool_str1537[sizeof("\000,2")];
-    char unicode_case_map_table_pool_str1539[sizeof("\000\0376")];
-    char unicode_case_map_table_pool_str1540[sizeof("\000,0")];
-    char unicode_case_map_table_pool_str1542[sizeof("\000\020\375")];
-    char unicode_case_map_table_pool_str1545[sizeof("\000\004T")];
-    char unicode_case_map_table_pool_str1546[sizeof("\000\377N")];
-    char unicode_case_map_table_pool_str1547[sizeof("\000\0374")];
-    char unicode_case_map_table_pool_str1548[sizeof("\000!t")];
-    char unicode_case_map_table_pool_str1549[sizeof("\000,T")];
-    char unicode_case_map_table_pool_str1550[sizeof("\000-\021")];
-    char unicode_case_map_table_pool_str1551[sizeof("\000!p")];
-    char unicode_case_map_table_pool_str1552[sizeof("\000\036\037")];
-    char unicode_case_map_table_pool_str1554[sizeof("\000\001\037")];
-    char unicode_case_map_table_pool_str1555[sizeof("\000-\007")];
-    char unicode_case_map_table_pool_str1558[sizeof("\000-\005")];
-    char unicode_case_map_table_pool_str1559[sizeof("\000\002T")];
-    char unicode_case_map_table_pool_str1561[sizeof("\000\005\037")];
-    char unicode_case_map_table_pool_str1562[sizeof("\000\036\035")];
-    char unicode_case_map_table_pool_str1563[sizeof("\001\004L")];
-    char unicode_case_map_table_pool_str1564[sizeof("\000\001\035")];
-    char unicode_case_map_table_pool_str1565[sizeof("\000\004L")];
-    char unicode_case_map_table_pool_str1566[sizeof("\000-\003")];
-    char unicode_case_map_table_pool_str1567[sizeof("\000\002\037")];
-    char unicode_case_map_table_pool_str1569[sizeof("\000,L")];
-    char unicode_case_map_table_pool_str1570[sizeof("\000\036\027")];
-    char unicode_case_map_table_pool_str1571[sizeof("\000\005\035")];
-    char unicode_case_map_table_pool_str1572[sizeof("\000\001\027")];
-    char unicode_case_map_table_pool_str1574[sizeof("\000\036\017")];
-    char unicode_case_map_table_pool_str1575[sizeof("\000\0372")];
-    char unicode_case_map_table_pool_str1576[sizeof("\000\001\017")];
-    char unicode_case_map_table_pool_str1577[sizeof("\000\002\035")];
-    char unicode_case_map_table_pool_str1578[sizeof("\000\0370")];
-    char unicode_case_map_table_pool_str1579[sizeof("\000\005\027")];
-    char unicode_case_map_table_pool_str1582[sizeof("\001\004J")];
-    char unicode_case_map_table_pool_str1583[sizeof("\000\005\017")];
-    char unicode_case_map_table_pool_str1584[sizeof("\000\004J")];
-    char unicode_case_map_table_pool_str1585[sizeof("\000\002\027")];
-    char unicode_case_map_table_pool_str1586[sizeof("\000\377H")];
-    char unicode_case_map_table_pool_str1588[sizeof("\000,J")];
-    char unicode_case_map_table_pool_str1589[sizeof("\000\002\017")];
-    char unicode_case_map_table_pool_str1590[sizeof("\001\351?")];
-    char unicode_case_map_table_pool_str1591[sizeof("\000\377F")];
-    char unicode_case_map_table_pool_str1592[sizeof("\000\036\013")];
-    char unicode_case_map_table_pool_str1593[sizeof("\001\015x")];
-    char unicode_case_map_table_pool_str1594[sizeof("\000\001\013")];
-    char unicode_case_map_table_pool_str1595[sizeof("\000\004R")];
-    char unicode_case_map_table_pool_str1597[sizeof("\000\036\217")];
-    char unicode_case_map_table_pool_str1598[sizeof("\000\004\217")];
-    char unicode_case_map_table_pool_str1599[sizeof("\000,R")];
-    char unicode_case_map_table_pool_str1600[sizeof("\001\351/")];
-    char unicode_case_map_table_pool_str1601[sizeof("\000\005\013")];
-    char unicode_case_map_table_pool_str1602[sizeof("\000,\217")];
-    char unicode_case_map_table_pool_str1603[sizeof("\000\036\215")];
-    char unicode_case_map_table_pool_str1604[sizeof("\000\004\215")];
-    char unicode_case_map_table_pool_str1606[sizeof("\000\004P")];
-    char unicode_case_map_table_pool_str1607[sizeof("\000\002\013")];
-    char unicode_case_map_table_pool_str1608[sizeof("\000,\215")];
-    char unicode_case_map_table_pool_str1609[sizeof("\000\002R")];
-    char unicode_case_map_table_pool_str1610[sizeof("\000,P")];
-    char unicode_case_map_table_pool_str1614[sizeof("\000\035}")];
-    char unicode_case_map_table_pool_str1617[sizeof("\001\351+")];
-    char unicode_case_map_table_pool_str1618[sizeof("\000\377T")];
-    char unicode_case_map_table_pool_str1620[sizeof("\000\002P")];
-    char unicode_case_map_table_pool_str1629[sizeof("\000\246\217")];
-    char unicode_case_map_table_pool_str1635[sizeof("\000\246\215")];
-    char unicode_case_map_table_pool_str1638[sizeof("\000\377L")];
-    char unicode_case_map_table_pool_str1656[sizeof("\001\015t")];
-    char unicode_case_map_table_pool_str1657[sizeof("\000\377J")];
-    char unicode_case_map_table_pool_str1659[sizeof("\001\015p")];
-    char unicode_case_map_table_pool_str1663[sizeof("\000\035y")];
-    char unicode_case_map_table_pool_str1668[sizeof("\000\377R")];
-    char unicode_case_map_table_pool_str1674[sizeof("\000!~")];
-    char unicode_case_map_table_pool_str1679[sizeof("\000\377P")];
-    char unicode_case_map_table_pool_str1681[sizeof("\000!N")];
-    char unicode_case_map_table_pool_str1685[sizeof("\000-\037")];
-    char unicode_case_map_table_pool_str1695[sizeof("\000-\035")];
-    char unicode_case_map_table_pool_str1703[sizeof("\000-\027")];
-    char unicode_case_map_table_pool_str1707[sizeof("\000-\017")];
-    char unicode_case_map_table_pool_str1725[sizeof("\000-\013")];
-    char unicode_case_map_table_pool_str1782[sizeof("\001\015~")];
-    char unicode_case_map_table_pool_str1791[sizeof("\001\351=")];
-    char unicode_case_map_table_pool_str1801[sizeof("\001\351<")];
-    char unicode_case_map_table_pool_str1809[sizeof("\001\351;")];
-    char unicode_case_map_table_pool_str1818[sizeof("\001\3519")];
-    char unicode_case_map_table_pool_str1899[sizeof("\001\3516")];
-    char unicode_case_map_table_pool_str1907[sizeof("\001\3514")];
-    char unicode_case_map_table_pool_str1925[sizeof("\001\351>")];
-    char unicode_case_map_table_pool_str1930[sizeof("\001\351:")];
-    char unicode_case_map_table_pool_str1935[sizeof("\001\3512")];
-    char unicode_case_map_table_pool_str1938[sizeof("\001\3510")];
-  };
-static const struct unicode_case_map_table_pool_t unicode_case_map_table_pool_contents =
-  {
-    "\000\036\033",
-    "\000\036\001",
-    "\000\001\033",
-    "\000\001\001",
-    "\001\004)",
-    "\000\036)",
-    "\001\0048",
-    "\000\001)",
-    "\000\0048",
-    "\000\005\033",
-    "\000\005\001",
-    "\000\247)",
-    "\000,8",
-    "\001\005\244",
-    "\000\005)",
-    "\000\002\033",
-    "\000\002\001",
-    "\001\005\234",
-    "\000\002\212",
-    "\001\005\230",
-    "\000\002)",
-    "\000\036k",
-    "\000\004k",
-    "\000\001k",
-    "\001\004\370",
-    "\000\000k",
-    "\000\001\232",
-    "\000\247k",
-    "\000\023\244",
-    "\000\000\370",
-    "\000\005k",
-    "\001\005\232",
-    "\000\036\243",
-    "\000\004\243",
-    "\000\001\243",
-    "\000\001\222",
-    "\000\002k",
-    "\000,\243",
-    "\000\247\243",
-    "\001\005\243",
-    "\001nk",
-    "\000\036e",
-    "\000\004e",
-    "\000\001e",
-    "\000\037\001",
-    "\000\000e",
-    "\000,e",
-    "\000\247e",
-    "\000\002\222",
-    "\000\023\242",
-    "\000\005e",
-    "\000\002`",
-    "\000\037\002",
-    "\000\246k",
-    "\000\023\243",
-    "\001n`",
-    "\000\002e",
-    "\000\036a",
-    "\000\004a",
-    "\000\001a",
-    "\001ne",
-    "\000\000a",
-    "\000,a",
-    "\000\247a",
-    "\000\001\200",
-    "\000\037\020",
-    "\000\005a",
-    "\000\023\272",
-    "\000\247\224",
-    "\000\036\321",
-    "\000\004\321",
-    "\000\005\200",
-    "\000\002a",
-    "\000\246e",
-    "\000,\321",
-    "\000\247\321",
-    "\001na",
-    "\000\002\200",
-    "\000\000\374",
-    "\000\037`",
-    "\001\004\341",
-    "\000\036\341",
-    "\000\004\341",
-    "\000\001\341",
-    "\000\037e",
-    "\000\000\341",
-    "\000,\341",
-    "\000\005\206",
-    "\001n\321",
-    "\000\246a",
-    "\000\036\011",
-    "\000\023\321",
-    "\000\001\011",
-    "\000\036\015",
-    "\000\004Z",
-    "\000\001\015",
-    "\000\000f",
-    "\000,f",
-    "\000,Z",
-    "\000\005\011",
-    "\000\037a",
-    "\000\005f",
-    "\000\005\015",
-    "\000\023\341",
-    "\000\036!",
-    "\000\002\011",
-    "\000\001!",
-    "\000\002f",
-    "\000\002\015",
-    "\000\005\204",
-    "\001nf",
-    "\000\037\321",
-    "\000\005!",
-    "\001\004\345",
-    "\000\036\345",
-    "\000\004\345",
-    "\000\001\345",
-    "\000\020\370",
-    "\000\000\345",
-    "\001\004\343",
-    "\000\036\343",
-    "\000\004\343",
-    "\000\001\343",
-    "\000\037\341",
-    "\000\000\343",
-    "\000,\343",
-    "\000\036w",
-    "\000\004w",
-    "\000\001w",
-    "\000\023\262",
-    "\000\000w",
-    "\001\004*",
-    "\000-\033",
-    "\000-\001",
-    "\000\037f",
-    "\000\005w",
-    "\000\023\345",
-    "\001\004\337",
-    "\000\036\337",
-    "\000\004\337",
-    "\000\001\337",
-    "\000-\002",
-    "\000\023\343",
-    "\000,\337",
-    "\000\000\376",
-    "\001nw",
-    "\000\037!",
-    "\000\003\370",
-    "\000\000d",
-    "\000\036\025",
-    "\001\004\372",
-    "\000\001\025",
-    "\000-\030",
-    "\000\005d",
-    "\000-\020",
-    "\000\000\372",
-    "\001\014\321",
-    "\000\037\345",
-    "\000\005\025",
-    "\000\002d",
-    "\000\023\337",
-    "\000\020\321",
-    "\000-\026",
-    "\001nd",
-    "\000\002\025",
-    "\000\037\000",
-    "\000\377Z",
-    "\000\003\272",
-    "\001\014\341",
-    "\000\037w",
-    "\001\005\252",
-    "\000-\016",
-    "\000$\321",
-    "\000\020\341",
-    "\001\004.",
-    "\000-\034",
-    "\001\004\335",
-    "\000\036\335",
-    "\000\004\335",
-    "\000\001\335",
-    "\001n\276",
-    "\001\004\366",
-    "\000,\335",
-    "\000\023\276",
-    "\000$\341",
-    "\000\023\252",
-    "\000\000\366",
-    "\000\037d",
-    "\000\247\366",
-    "\001\004\333",
-    "\000\036\333",
-    "\000\004\333",
-    "\000\037\025",
-    "\000\036\253",
-    "\000\004\253",
-    "\000,\333",
-    "\000\247\333",
-    "\000\004^",
-    "\000,\253",
-    "\000\023\335",
-    "\001\005\253",
-    "\000,^",
-    "\001\014\345",
-    "\000\003\341",
-    "\001\004\331",
-    "\000\036\331",
-    "\000\004\331",
-    "\000\020\345",
-    "\001\014\343",
-    "\000\001\250",
-    "\000,\331",
-    "\000\247\331",
-    "\000\023\333",
-    "\000\020\343",
-    "\001\005\250",
-    "\000\023\253",
-    "\001\030\321",
-    "\001\005\246",
-    "\000$\345",
-    "\000\036q",
-    "\000\004q",
-    "\000\001q",
-    "\000-\011",
-    "\000\000q",
-    "\000$\343",
-    "\000-\015",
-    "\001\014\337",
-    "\000\023\331",
-    "\000\005q",
-    "\000\023\250",
-    "\000\003\262",
-    "\000\020\337",
-    "\000\023\246",
-    "\000\020\376",
-    "\000\002q",
-    "\000\004\237",
-    "\000-!",
-    "\000\003\345",
-    "\001nq",
-    "\000,\237",
-    "\000\247\237",
-    "\001\005\237",
-    "\000$\337",
-    "\000\003\343",
-    "\000\020\372",
-    "\001\004\351",
-    "\000\036\351",
-    "\000\004\351",
-    "\000\001\351",
-    "\000\003w",
-    "\000\000\351",
-    "\001\004\347",
-    "\000\036\347",
-    "\000\004\347",
-    "\000\001\347",
-    "\000-\000",
-    "\000\000\347",
-    "\000-\014",
-    "\000\036\327",
-    "\000\004\327",
-    "\000-\010",
-    "\000\003\337",
-    "\000\037q",
-    "\000,\327",
-    "\000\247\327",
-    "\001\014\335",
-    "\000\036\323",
-    "\000\004\323",
-    "\000\023\351",
-    "\000\037&",
-    "\000\020\335",
-    "\000,\323",
-    "\000\247\323",
-    "\000\004\\",
-    "\000\023\347",
-    "\000\020\366",
-    "\000,\\",
-    "\001\014\333",
-    "\000\023\327",
-    "\000$\335",
-    "\000-\025",
-    "\000\020\333",
-    "\000\003\276",
-    "\001n\323",
-    "\001\030\337",
-    "\000\002\\",
-    "\000\023\323",
-    "\001\005\240",
-    "\000\036\271",
-    "\000\004\271",
-    "\000\001\271",
-    "\001\014\331",
-    "\000$\333",
-    "\000,\271",
-    "\000\247\271",
-    "\001\005\271",
-    "\000\020\331",
-    "\001\005\274",
-    "\000\003\335",
-    "\000\036c",
-    "\000\004c",
-    "\000\001c",
-    "\000\023\240",
-    "\000\000c",
-    "\000\247c",
-    "\000!\204",
-    "\000$\331",
-    "\000\005c",
-    "\001n\274",
-    "\000\023\271",
-    "\000\003\333",
-    "\000\023\274",
-    "\001\004,",
-    "\000\002c",
-    "\000\036s",
-    "\000\004s",
-    "\000\001s",
-    "\001nc",
-    "\000\000s",
-    "\000,s",
-    "\000\001\210",
-    "\001\030\335",
-    "\000\005s",
-    "\000\003\331",
-    "\001\004\367",
-    "\000\036\367",
-    "\000\004\367",
-    "\000\246c",
-    "\001\014\351",
-    "\000!w",
-    "\001ns",
-    "\000\002\210",
-    "\001\030\333",
-    "\000\020\351",
-    "\001\014\347",
-    "\000-\036",
-    "\000\003q",
-    "\000\004\235",
-    "\000\037c",
-    "\000\020\347",
-    "\001\014\327",
-    "\000,\235",
-    "\000\247\235",
-    "\001\005\235",
-    "\000$\351",
-    "\000\020\327",
-    "\000\005\202",
-    "\001\030\331",
-    "\001\014\323",
-    "\000\037$",
-    "\000$\347",
-    "\000\002\235",
-    "\000\002\202",
-    "\000\020\323",
-    "\000\037s",
-    "\000$\327",
-    "\001\004\357",
-    "\000\036\357",
-    "\000\004\357",
-    "\000\001\357",
-    "\000\000\357",
-    "\000\003\351",
-    "\000$\323",
-    "\001\004\363",
-    "\000\036\363",
-    "\000\004\363",
-    "\000\001\363",
-    "\000\003\347",
-    "\000\000\363",
-    "\000,\363",
-    "\001\015\200",
-    "\001\004(",
-    "\000\003\327",
-    "\001\004\355",
-    "\000\036\355",
-    "\000\004\355",
-    "\000\001\355",
-    "\000\023\357",
-    "\000\000\355",
-    "\001\004\353",
-    "\000\036\353",
-    "\000\004\353",
-    "\000\001\353",
-    "\000\000\353",
-    "\000\023\363",
-    "\000\036\325",
-    "\000\004\325",
-    "\000\036\225",
-    "\000\004\225",
-    "\000\001\225",
-    "\000,\325",
-    "\000\247\325",
-    "\000,\225",
-    "\001\004\346",
-    "\000\023\355",
-    "\001\030\327",
-    "\001\351)",
-    "\000\000\346",
-    "\001\3518",
-    "\000\023\353",
-    "\000\003\271",
-    "\001\030\323",
-    "\000\003\274",
-    "\001\015\204",
-    "\000\023\325",
-    "\000\036i",
-    "\000\004i",
-    "\000\001i",
-    "\000\004V",
-    "\000\000i",
-    "\000\020\367",
-    "\000\247i",
-    "\000,V",
-    "\000\023\346",
-    "\000\005i",
-    "\000!q",
-    "\000\246\225",
-    "\000\036g",
-    "\000\004g",
-    "\000\001g",
-    "\000\002i",
-    "\000\000g",
-    "\000\002V",
-    "\000\247g",
-    "\001ni",
-    "\000\037 ",
-    "\000\005g",
-    "\000\003s",
-    "\000\036\317",
-    "\000\004\317",
-    "\001\015w",
-    "\000\037\024",
-    "\000-$",
-    "\000,\317",
-    "\000\247\317",
-    "\001ng",
-    "\000\246i",
-    "\000-\012",
-    "\001\014\357",
-    "\000\036S",
-    "\000\004S",
-    "\000\001S",
-    "\000\020\357",
-    "\000,S",
-    "\000\247S",
-    "\001n\317",
-    "\000\246g",
-    "\000\023\317",
-    "\000\020\363",
-    "\000\002S",
-    "\000\036\223",
-    "\000\004\223",
-    "\001\014\355",
-    "\000\037g",
-    "\000,\223",
-    "\000\247\223",
-    "\000\020\355",
-    "\001\014\353",
-    "\001\004\361",
-    "\000\036\361",
-    "\000\004\361",
-    "\000\020\353",
-    "\001\014\325",
-    "\000\000\361",
-    "\000\246S",
-    "\000\003\357",
-    "\000\020\325",
-    "\000\036\377",
-    "\000\004\377",
-    "\000\001\377",
-    "\001\014\346",
-    "\000\000\377",
-    "\000\377V",
-    "\000\003\363",
-    "\000\037S",
-    "\000\020\346",
-    "\000\036\203",
-    "\000$\325",
-    "\000\001\203",
-    "\000\246\223",
-    "\000\023\361",
-    "\000,\203",
-    "\000\247\203",
-    "\000\037\022",
-    "\000\003\355",
-    "\000\005\203",
-    "\000$\346",
-    "\000\036W",
-    "\000\004W",
-    "\000\001W",
-    "\000\003\353",
-    "\000\002\203",
-    "\000,W",
-    "\000\247W",
-    "\000\036Q",
-    "\000\004Q",
-    "\000\001Q",
-    "\000,Q",
-    "\000\247Q",
-    "\000\037\006",
-    "\000\002W",
-    "\000!s",
-    "\000\377S",
-    "\000- ",
-    "\001\014\317",
-    "\000\246\203",
-    "\000\002Q",
-    "\000\036\267",
-    "\000\004\267",
-    "\000-\024",
-    "\001\351*",
-    "\001\015q",
-    "\000,\267",
-    "\000\247\267",
-    "\001\005\267",
-    "\000\246W",
-    "\000\037\004",
-    "\001\030\325",
-    "\001\004O",
-    "\000\036O",
-    "\000\004O",
-    "\000\001O",
-    "\000\246Q",
-    "\000\004X",
-    "\000,O",
-    "\000\247O",
-    "\000\037W",
-    "\000,X",
-    "\000\023\267",
-    "\001\004M",
-    "\000\036M",
-    "\000\004M",
-    "\000\001M",
-    "\000\037Q",
-    "\000\002O",
-    "\000,M",
-    "\000\247M",
-    "\001\004K",
-    "\000\036K",
-    "\000\004K",
-    "\000\001K",
-    "\001\014\361",
-    "\000,K",
-    "\000\247K",
-    "\000\002M",
-    "\000\020\361",
-    "\001\004C",
-    "\000\036C",
-    "\000\004C",
-    "\000\246O",
-    "\001\351.",
-    "\000\002K",
-    "\000,C",
-    "\000\247C",
-    "\000\020\377",
-    "\000\377W",
-    "\000\246M",
-    "\001\030\317",
-    "\000\377Q",
-    "\001\004A",
-    "\000\036A",
-    "\000\004A",
-    "\000-\022",
-    "\000\246K",
-    "\000,A",
-    "\000\247A",
-    "\001\0043",
-    "\000\0363",
-    "\000\0043",
-    "\000\0013",
-    "\000,3",
-    "\000\2473",
-    "\000\246C",
-    "\000\036u",
-    "\000\004u",
-    "\000\001u",
-    "\000\001\320",
-    "\000\000u",
-    "\000-\006",
-    "\000\037\"",
-    "\000\0023",
-    "\000\001\266",
-    "\000\005u",
-    "\000\037C",
-    "\000\377O",
-    "\000\036\315",
-    "\001\005\266",
-    "\000\377X",
-    "\000\002u",
-    "\000\246A",
-    "\000,\315",
-    "\000\247\315",
-    "\001nu",
-    "\001n\320",
-    "\001\351&",
-    "\000\377M",
-    "\000\023\320",
-    "\000-\004",
-    "\001\015s",
-    "\000\037A",
-    "\000\023\266",
-    "\000\001|",
-    "\000\377K",
-    "\001n\315",
-    "\000\036\303",
-    "\000\247|",
-    "\000\023\315",
-    "\000\0373",
-    "\000\005|",
-    "\000,\303",
-    "\000\247\303",
-    "\000\036\311",
-    "\000\377C",
-    "\000\001\311",
-    "\000\037u",
-    "\000\037\320",
-    "\000,\311",
-    "\001n|",
-    "\000\003\267",
-    "\000\036}",
-    "\000\004}",
-    "\000\036\301",
-    "\001n\303",
-    "\001\015\202",
-    "\000\253S",
-    "\000\023\303",
-    "\000,\301",
-    "\000\247\301",
-    "\000\005}",
-    "\000\377A",
-    "\001n\311",
-    "\001\004\364",
-    "\000\036\211",
-    "\000\023\311",
-    "\000\002}",
-    "\000\001\214",
-    "\000\000\364",
-    "\000,\211",
-    "\001n}",
-    "\000\247\214",
-    "\001n\301",
-    "\000\037|",
-    "\000\023\301",
-    "\000\036\277",
-    "\000\004\277",
-    "\000\001\277",
-    "\000\002\211",
-    "\000\002\214",
-    "\000,\277",
-    "\000\247\277",
-    "\000\036\275",
-    "\000\004\275",
-    "\000\001\275",
-    "\000\023\364",
-    "\000,\275",
-    "\000\247\275",
-    "\001\014\320",
-    "\000\037}",
-    "\001n\277",
-    "\000\246\211",
-    "\000\020\320",
-    "\000\023\277",
-    "\000-\"",
-    "\000\036y",
-    "\000\004y",
-    "\001n\275",
-    "\001\014\315",
-    "\000\000y",
-    "\000\023\275",
-    "\000\036\273",
-    "\000\004\273",
-    "\000$\320",
-    "\000\005y",
-    "\001\351$",
-    "\000,\273",
-    "\000\247\273",
-    "\001\005\273",
-    "\001\351,",
-    "\000\036{",
-    "\000\004{",
-    "\001ny",
-    "\000\001z",
-    "\000\000z",
-    "\001\014\303",
-    "\000\247z",
-    "\001n\273",
-    "\000\005{",
-    "\000\005z",
-    "\000\023\273",
-    "\000\000l",
-    "\000,l",
-    "\001\014\311",
-    "\000\003\266",
-    "\000\005l",
-    "\001n{",
-    "\001nz",
-    "\000\003\315",
-    "\001\004\334",
-    "\000\002l",
-    "\001\014\301",
-    "\000\001\334",
-    "\000\037y",
-    "\001nl",
-    "\000\036m",
-    "\000\004m",
-    "\000\001m",
-    "\000\000m",
-    "\000\000b",
-    "\000\247m",
-    "\001\030\320",
-    "\000\003|",
-    "\000\005m",
-    "\000\005b",
-    "\000\020\364",
-    "\000\003\303",
-    "\000\037{",
-    "\000\037z",
-    "\000\023\334",
-    "\001\030\315",
-    "\001nm",
-    "\001nb",
-    "\000\003\311",
-    "\001\004\360",
-    "\000\036o",
-    "\000\004o",
-    "\000\001o",
-    "\000\000\360",
-    "\000\000o",
-    "\000\003}",
-    "\000\247o",
-    "\000\003\301",
-    "\000\246m",
-    "\000\005o",
-    "\001\351(",
-    "\001\004I",
-    "\000\036I",
-    "\000\004I",
-    "\001\030\303",
-    "\000\002o",
-    "\000,I",
-    "\000\247I",
-    "\001no",
-    "\000\037b",
-    "\000\023\360",
-    "\001\030\311",
-    "\000\036Y",
-    "\000\004Y",
-    "\000\001Y",
-    "\000\002I",
-    "\000,Y",
-    "\000\247Y",
-    "\000\003\277",
-    "\001\030\301",
-    "\000\036U",
-    "\000\004U",
-    "\000\001U",
-    "\000\003\275",
-    "\000\002Y",
-    "\000,U",
-    "\000\247U",
-    "\001\015\203",
-    "\000!u",
-    "\000\246I",
-    "\001\004G",
-    "\000\036G",
-    "\000\004G",
-    "\000\036_",
-    "\000\004_",
-    "\000\001_",
-    "\000,G",
-    "\000\247G",
-    "\000,_",
-    "\000\247_",
-    "\000\246Y",
-    "\001\004E",
-    "\000\036E",
-    "\000\004E",
-    "\001\014\334",
-    "\000\003\273",
-    "\000\002G",
-    "\000,E",
-    "\000\247E",
-    "\000\020\334",
-    "\000\246U",
-    "\000\036\205",
-    "\000\001\205",
-    "\000!|",
-    "\000\003{",
-    "\000,\205",
-    "\000\247\205",
-    "\000$\334",
-    "\000\005\205",
-    "\000\037U",
-    "\000\246G",
-    "\001\004B",
-    "\000\246_",
-    "\000\004B",
-    "\000\001B",
-    "\000\000v",
-    "\000,v",
-    "\000,B",
-    "\000\377I",
-    "\001\014\360",
-    "\000\005v",
-    "\000\246E",
-    "\000!}",
-    "\000\020\360",
-    "\000\002B",
-    "\000\001\264",
-    "\000\377Y",
-    "\001nv",
-    "\000\246\205",
-    "\000\037E",
-    "\001\005\264",
-    "\001\004\340",
-    "\001\0047",
-    "\000\0367",
-    "\000\0047",
-    "\000\0017",
-    "\000\000\340",
-    "\000\377U",
-    "\000,7",
-    "\000\2477",
-    "\001\0045",
-    "\000\0365",
-    "\000\0045",
-    "\000\0015",
-    "\000\023\264",
-    "\000,5",
-    "\000\2475",
-    "\001\030\334",
-    "\000\377G",
-    "\000\037v",
-    "\000\037B",
-    "\001\005\270",
-    "\000\023\340",
-    "\001\0041",
-    "\000\0361",
-    "\000\0041",
-    "\000\0011",
-    "\001\004\332",
-    "\000\377E",
-    "\000,1",
-    "\000\001\332",
-    "\001\004-",
-    "\000\036-",
-    "\000\001-",
-    "\000\023\270",
-    "\000!y",
-    "\000\247-",
-    "\000\0021",
-    "\000\001\236",
-    "\000\005-",
-    "\000\037\340",
-    "\000\0377",
-    "\001\005\236",
-    "\001\004\330",
-    "\000\002-",
-    "\001\015u",
-    "\000\001\330",
-    "\000\023\332",
-    "\000\377B",
-    "\000\0375",
-    "\000\002\236",
-    "\000!{",
-    "\000!z",
-    "\000\036'",
-    "\000\036%",
-    "\000\001'",
-    "\000\001%",
-    "\001\005\256",
-    "\000\247'",
-    "\000\247%",
-    "\000\005'",
-    "\000\005%",
-    "\000\0371",
-    "\000\036#",
-    "\000\023\330",
-    "\000\001#",
-    "\000\002'",
-    "\000\002%",
-    "\000\035\216",
-    "\000\247#",
-    "\001\015|",
-    "\000\023\256",
-    "\000\005#",
-    "\000\001\322",
-    "\001\004\365",
-    "\000\036\365",
-    "\000\004\365",
-    "\000\001\365",
-    "\000\002#",
-    "\000\000\365",
-    "\000\004\316",
-    "\000\001\316",
-    "\001\014\340",
-    "\000\004\314",
-    "\000\001\314",
-    "\000\020\340",
-    "\001n\322",
-    "\001\015}",
-    "\001\351\"",
-    "\000\023\322",
-    "\000\037'",
-    "\000\037%",
-    "\001\351C",
-    "\000\023\365",
-    "\001n\316",
-    "\000$\340",
-    "\000\036\313",
-    "\000\023\316",
-    "\001n\314",
-    "\000,\313",
-    "\000\037#",
-    "\000\023\314",
-    "\000\003\264",
-    "\000\004\312",
-    "\001\014\332",
-    "\001\351A",
-    "\000\247\312",
-    "\000\020\332",
-    "\000\004\310",
-    "\001n\313",
-    "\001\3513",
-    "\000\023\313",
-    "\000\247\310",
-    "\000\004\306",
-    "\000\001\306",
-    "\001\005\254",
-    "\000$\332",
-    "\001n\312",
-    "\000\036\307",
-    "\001\014\330",
-    "\000\023\312",
-    "\000\003\270",
-    "\000\036\305",
-    "\000,\307",
-    "\000\020\330",
-    "\001n\310",
-    "\000,\305",
-    "\000\023\310",
-    "\001\015y",
-    "\000\023\254",
-    "\001n\306",
-    "\000\023\306",
-    "\000$\330",
-    "\001\004@",
-    "\001n\307",
-    "\000\004@",
-    "\000\001@",
-    "\000\023\307",
-    "\001n\305",
-    "\000,@",
-    "\000\023\305",
-    "\001\004\356",
-    "\001\015{",
-    "\001\015z",
-    "\001\014\322",
-    "\000--",
-    "\000\000\356",
-    "\000,\356",
-    "\000\002@",
-    "\000\020\322",
-    "\001\014\316",
-    "\000\020\365",
-    "\000\001\260",
-    "\001\030\332",
-    "\000\003\256",
-    "\001\014\314",
-    "\001\005\260",
-    "\000$\322",
-    "\000\036\265",
-    "\000\004\265",
-    "\000\023\356",
-    "\000!v",
-    "\000,\265",
-    "\000\247\265",
-    "\001\005\265",
-    "\000-'",
-    "\000-%",
-    "\001\014\313",
-    "\000\023\260",
-    "\001\030\330",
-    "\000\037@",
-    "\000\036\261",
-    "\000\004\261",
-    "\000-#",
-    "\001\014\312",
-    "\000\023\265",
-    "\000,\261",
-    "\000-\032",
-    "\001\005\261",
-    "\000\003\316",
-    "\000\036\177",
-    "\000\004\177",
-    "\001\014\310",
-    "\000\003\314",
-    "\000\247\177",
-    "\000\037\260",
-    "\001\014\306",
-    "\000\005\177",
-    "\000\036\255",
-    "\000\004\255",
-    "\000\001\255",
-    "\000\023\261",
-    "\001\014\307",
-    "\000,\255",
-    "\001\030\322",
-    "\001\005\255",
-    "\001\014\305",
-    "\001n\177",
-    "\000\003\313",
-    "\001\004\362",
-    "\001\030\316",
-    "\000\000\362",
-    "\000\003\312",
-    "\001\030\314",
-    "\000\023\255",
-    "\000\000n",
-    "\000\037\261",
-    "\000\036\201",
-    "\000\004\201",
-    "\000\003\310",
-    "\000\005n",
-    "\000\003\254",
-    "\000,\201",
-    "\000\247\201",
-    "\001\014\356",
-    "\000\003\306",
-    "\000\005\201",
-    "\001\030\313",
-    "\000\023\362",
-    "\000\020\356",
-    "\001nn",
-    "\000\003\307",
-    "\000\036\245",
-    "\000\004\245",
-    "\000\001\245",
-    "\000\003\305",
-    "\001\030\312",
-    "\000,\245",
-    "\000\247\245",
-    "\001\005\245",
-    "\000\036\241",
-    "\000\004\241",
-    "\000\001\241",
-    "\001\030\310",
-    "\000,\241",
-    "\000\247\241",
-    "\001\005\241",
-    "\000\000r",
-    "\000\246\201",
-    "\001\030\306",
-    "\000\005r",
-    "\000\023\245",
-    "\001\015\205",
-    "\001\030\307",
-    "\001\004\336",
-    "\000\002r",
-    "\001\030\305",
-    "\000\023\241",
-    "\001nr",
-    "\001\004\354",
-    "\001\015v",
-    "\000\036[",
-    "\000\004[",
-    "\000\001[",
-    "\000\000\354",
-    "\000,\354",
-    "\000,[",
-    "\000\247[",
-    "\001\004?",
-    "\000\036?",
-    "\000\004?",
-    "\000\003\265",
-    "\000\023\336",
-    "\000,?",
-    "\000\247?",
-    "\000\002[",
-    "\001\004/",
-    "\000\036/",
-    "\000\037r",
-    "\000\001/",
-    "\000\023\354",
-    "\000\001\326",
-    "\000\002?",
-    "\000\247/",
-    "\001\004\350",
-    "\001\014\362",
-    "\000\005/",
-    "\000\003\261",
-    "\000\000\350",
-    "\000\020\362",
-    "\000\246[",
-    "\000\002/",
-    "\001\004+",
-    "\000\036+",
-    "\000\001+",
-    "\001\004\344",
-    "\000\247+",
-    "\000\023\326",
-    "\000\005+",
-    "\000\000\344",
-    "\000\001\324",
-    "\000\003\255",
-    "\000\023\350",
-    "\000\002+",
-    "\001\004\373",
-    "\000\036\373",
-    "\000\004\373",
-    "\000\001\373",
-    "\000\000\373",
-    "\001\004\371",
-    "\000\036\371",
-    "\000\004\371",
-    "\000\001\371",
-    "\000\003\362",
-    "\000\000\371",
-    "\000\023\344",
-    "\001\004\342",
-    "\000\023\324",
-    "\000\036\263",
-    "\000\004\263",
-    "\000\000\342",
-    "\000,\263",
-    "\001\005\263",
-    "\000\004\304",
-    "\000\004\233",
-    "\000\001\233",
-    "\001\014\336",
-    "\000,\233",
-    "\000\247\233",
-    "\001\005\233",
-    "\000\020\336",
-    "\001\351B",
-    "\001\014\354",
-    "\000\023\342",
-    "\000\023\263",
-    "\000\036\257",
-    "\000\004\257",
-    "\000\020\354",
-    "\001n\304",
-    "\000$\336",
-    "\000,\257",
-    "\000\023\304",
-    "\001\005\257",
-    "\000\036\251",
-    "\000\004\251",
-    "\000\000x",
-    "\000,\251",
-    "\000\247\251",
-    "\001\005\251",
-    "\000\005x",
-    "\000\246\233",
-    "\001\014\326",
-    "\001\3517",
-    "\000\023\257",
-    "\000\020\326",
-    "\001\014\350",
-    "\001nx",
-    "\001\3515",
-    "\000\020\350",
-    "\000\023\251",
-    "\000\036\247",
-    "\000\004\247",
-    "\000!\177",
-    "\000$\326",
-    "\000,\247",
-    "\000\247\247",
-    "\001\005\247",
-    "\001\014\344",
-    "\000$\350",
-    "\001\014\324",
-    "\001\3511",
-    "\000\020\344",
-    "\000\020\324",
-    "\001\030\336",
-    "\000\037x",
-    "\001\351-",
-    "\000\023\247",
-    "\001\004D",
-    "\000$\344",
-    "\000\004D",
-    "\000\001D",
-    "\000$\324",
-    "\000,D",
-    "\000\020\371",
-    "\000\004\231",
-    "\000\001\231",
-    "\001\014\342",
-    "\001\004\352",
-    "\000,\231",
-    "\000\247\231",
-    "\001\005\231",
-    "\000\020\342",
-    "\000\000\352",
-    "\001\014\304",
-    "\000\004\302",
-    "\000\000t",
-    "\001\351'",
-    "\001\351%",
-    "\000\000p",
-    "\001\030\326",
-    "\000\005t",
-    "\000$\342",
-    "\000\036\031",
-    "\000\005p",
-    "\000\001\031",
-    "\000\034\212",
-    "\000\003\373",
-    "\001\351#",
-    "\000\023\352",
-    "\001nt",
-    "\000\005\031",
-    "\001n\302",
-    "\001np",
-    "\000\246\231",
-    "\000\023\302",
-    "\000!r",
-    "\000\002\031",
-    "\000\036\023",
-    "\000\037D",
-    "\000\001\023",
-    "\000\003\263",
-    "\001\030\324",
-    "\000\036]",
-    "\000\004]",
-    "\000\001]",
-    "\000\005\023",
-    "\000\003\304",
-    "\000,]",
-    "\000\247]",
-    "\000\002\023",
-    "\000\037t",
-    "\001n\300",
-    "\000\037p",
-    "\000\023\300",
-    "\001\004=",
-    "\000\036=",
-    "\000\004=",
-    "\000\003\257",
-    "\000,=",
-    "\000\247=",
-    "\001\004<",
-    "\000\377D",
-    "\000\004<",
-    "\000\001<",
-    "\001\030\304",
-    "\000,<",
-    "\000\246]",
-    "\001\004;",
-    "\000\036;",
-    "\000\004;",
-    "\000\037\023",
-    "\001\015\177",
-    "\000,;",
-    "\000\247;",
-    "\000\002<",
-    "\001\0049",
-    "\000\0369",
-    "\000\0049",
-    "\000\036\021",
-    "\000\001\021",
-    "\000,9",
-    "\000\2479",
-    "\000\036\007",
-    "\001\014\352",
-    "\000\001\007",
-    "\000\036\005",
-    "\000\005\021",
-    "\000\001\005",
-    "\000\020\352",
-    "\001\014\302",
-    "\000\005\007",
-    "\000\002\021",
-    "\000\036\003",
-    "\000\005\005",
-    "\000\001\003",
-    "\000\002\007",
-    "\000\036\221",
-    "\000\004\221",
-    "\000\002\005",
-    "\001\351@",
-    "\000\005\003",
-    "\000,\221",
-    "\000\247\221",
-    "\001\015\201",
-    "\000\002\003",
-    "\000\036\375",
-    "\000\004\375",
-    "\000\001\375",
-    "\001\014\300",
-    "\000\000\375",
-    "\000\036\213",
-    "\000\004\213",
-    "\000\004\227",
-    "\000,\213",
-    "\000\037\021",
-    "\000,\227",
-    "\000\247\227",
-    "\001\005\227",
-    "\000\037\007",
-    "\000\001~",
-    "\000\037\005",
-    "\000\002\213",
-    "\000\246\221",
-    "\001\004N",
-    "\001\015r",
-    "\000\004N",
-    "\000\005~",
-    "\000\036\207",
-    "\000\037\003",
-    "\000,N",
-    "\000,\207",
-    "\000\247\207",
-    "\000-\031",
-    "\001n~",
-    "\000!x",
-    "\000\246\213",
-    "\000\003\300",
-    "\000\246\227",
-    "\001\030\302",
-    "\000\002\207",
-    "\000\000j",
-    "\000,j",
-    "\000\000h",
-    "\000,h",
-    "\001\0046",
-    "\000\005j",
-    "\000\0046",
-    "\000\005h",
-    "\000-\023",
-    "\000,6",
-    "\000\002j",
-    "\001\0044",
-    "\000\002h",
-    "\000\0044",
-    "\001nj",
-    "\000\246\207",
-    "\001nh",
-    "\000,4",
-    "\001\004H",
-    "\001\030\300",
-    "\000\004H",
-    "\000\001H",
-    "\001\004F",
-    "\000,H",
-    "\000\004F",
-    "\000\001F",
-    "\001\004>",
-    "\000,F",
-    "\000\004>",
-    "\000\001>",
-    "\001\004:",
-    "\000,>",
-    "\000\004:",
-    "\000\001:",
-    "\001\0042",
-    "\000,:",
-    "\000\0042",
-    "\001\0040",
-    "\000\0040",
-    "\000,2",
-    "\000\0376",
-    "\000,0",
-    "\000\020\375",
-    "\000\004T",
-    "\000\377N",
-    "\000\0374",
-    "\000!t",
-    "\000,T",
-    "\000-\021",
-    "\000!p",
-    "\000\036\037",
-    "\000\001\037",
-    "\000-\007",
-    "\000-\005",
-    "\000\002T",
-    "\000\005\037",
-    "\000\036\035",
-    "\001\004L",
-    "\000\001\035",
-    "\000\004L",
-    "\000-\003",
-    "\000\002\037",
-    "\000,L",
-    "\000\036\027",
-    "\000\005\035",
-    "\000\001\027",
-    "\000\036\017",
-    "\000\0372",
-    "\000\001\017",
-    "\000\002\035",
-    "\000\0370",
-    "\000\005\027",
-    "\001\004J",
-    "\000\005\017",
-    "\000\004J",
-    "\000\002\027",
-    "\000\377H",
-    "\000,J",
-    "\000\002\017",
-    "\001\351?",
-    "\000\377F",
-    "\000\036\013",
-    "\001\015x",
-    "\000\001\013",
-    "\000\004R",
-    "\000\036\217",
-    "\000\004\217",
-    "\000,R",
-    "\001\351/",
-    "\000\005\013",
-    "\000,\217",
-    "\000\036\215",
-    "\000\004\215",
-    "\000\004P",
-    "\000\002\013",
-    "\000,\215",
-    "\000\002R",
-    "\000,P",
-    "\000\035}",
-    "\001\351+",
-    "\000\377T",
-    "\000\002P",
-    "\000\246\217",
-    "\000\246\215",
-    "\000\377L",
-    "\001\015t",
-    "\000\377J",
-    "\001\015p",
-    "\000\035y",
-    "\000\377R",
-    "\000!~",
-    "\000\377P",
-    "\000!N",
-    "\000-\037",
-    "\000-\035",
-    "\000-\027",
-    "\000-\017",
-    "\000-\013",
-    "\001\015~",
-    "\001\351=",
-    "\001\351<",
-    "\001\351;",
-    "\001\3519",
-    "\001\3516",
-    "\001\3514",
-    "\001\351>",
-    "\001\351:",
-    "\001\3512",
-    "\001\3510"
-  };
-#define unicode_case_map_table_pool ((const char *) &unicode_case_map_table_pool_contents)
-const struct unicode_table_entry *
-unicode_case_map_table_lookup (register const char *str, register unsigned int len)
-{
-  enum
-    {
-      TOTAL_KEYWORDS = 1452,
-      MIN_WORD_LENGTH = 3,
-      MAX_WORD_LENGTH = 3,
-      MIN_HASH_VALUE = 7,
-      MAX_HASH_VALUE = 1938
-    };
-
-  static const struct unicode_table_entry wordlist[] =
-    {
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str7),      631},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str8),      618},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str9),      70},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str10),      57},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str11),      1146},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str12),      638},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str13),      1161},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str14),      77},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str15),      304},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str16),      433},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str17),      420},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str18),      1043},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str19),      862},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str20),      1233},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str21),      440},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str22),      181},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str23),      168},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str24),      1226},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str25),      234},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str26),      1222},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str27),      187},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str28),      671},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str29),      349},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str30),      109},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str31),      1217},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str32),      10},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str33),      127},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str34),      1075},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str35),      532},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str36),      49},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str37),      454},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str38),      1224},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str39),      694},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str40),      373},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str41),      131},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str42),      124},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str43),      221},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str44),      927},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str45),      1095},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str46),      1232},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str47),      1372},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str48),      668},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str49),      346},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str50),      106},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str51),      742},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str52),      4},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str53),      903},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str54),      1072},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str55),      237},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str56),      530},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str57),      448},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str58),      212},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str59),      743},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str60),      1024},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str61),      531},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str62),      1361},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str63),      216},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str64),      666},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str65),      344},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str66),      104},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str67),      1366},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str68),      0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str69),      902},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str70),      1070},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str71),      119},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str72),      749},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str73),      444},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str74),      554},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str75),      1088},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str76),      717},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str77),      396},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str78),      475},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str79),      213},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str80),      1021},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str81),      950},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str82),      1111},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str83),      1362},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str84),      228},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str85),      53},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str86),      781},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str87),      1194},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str88),      725},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str89),      404},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str90),      154},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str91),      786},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str92),      27},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str93),      958},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str94),      481},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str95),      1415},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str96),      1019},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str97),      622},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str98),      577},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str99),      61},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str100),      624},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str101),      338},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str102),      63},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str103),      5},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str104),      904},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str105),      896},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str106),      424},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str107),      782},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str108),      449},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str109),      426},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str110),      593},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str111),      634},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str112),      172},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str113),      73},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str114),      217},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str115),      174},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str116),      479},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str118),      1367},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str119),      806},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str120),      436},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str121),      1198},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str122),      727},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str123),      406},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str124),      156},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str125),      522},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str126),      31},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str127),      1196},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str128),      726},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str129),      405},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str130),      155},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str131),      808},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str132),      29},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str133),      959},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str134),      677},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str135),      355},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str136),      115},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str137),      546},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str138),      22},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str139),      1147},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str140),      990},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str141),      964},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str142),      787},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str143),      466},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str144),      597},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str145),      1192},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str146),      724},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str147),      403},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str148),      153},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str149),      965},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str150),      595},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str151),      957},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str152),      55},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str153),      1384},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str154),      756},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str155),      294},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str156),      3},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str157),      628},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str158),      1219},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str159),      67},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str160),      987},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str161),      447},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str162),      979},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str163),      51},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str164),      1273},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str165),      809},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str166),      430},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str167),      215},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str168),      591},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str169),      483},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str170),      985},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str171),      1365},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str172),      178},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str173),      741},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str174),      1144},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str175),      259},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str176),      1289},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str177),      796},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str178),      1239},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str179),      977},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str180),      829},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str181),      499},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str182),      1151},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str183),      991},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str184),      1190},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str185),      723},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str186),      402},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str187),      152},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str188),      1396},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str189),      1215},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str190),      956},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str191),      558},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str192),      845},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str193),      538},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str194),      48},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str195),      785},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str196),      1117},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str197),      1188},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str198),      722},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str199),      401},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str200),      754},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str201),      698},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str202),      377},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str203),      955},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str204),      1116},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str205),      342},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str206),      931},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str207),      589},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str208),      1240},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str209),      900},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str210),      1293},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str211),      284},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str212),      1186},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str213),      721},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str214),      400},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str215),      503},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str216),      1291},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str217),      133},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str218),      954},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str219),      1115},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str220),      587},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str221),      501},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str222),      1237},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str223),      539},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str224),      1346},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str225),      1235},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str226),      849},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str227),      674},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str228),      352},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str229),      112},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str230),      972},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str231),      16},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str232),      847},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str233),      976},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str234),      1287},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str235),      585},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str236),      460},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str237),      536},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str238),      251},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str239),      497},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str240),      534},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str241),      526},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str242),      224},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str243),      371},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str244),      996},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str245),      286},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str246),      1378},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str247),      925},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str248),      1093},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str249),      1229},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str250),      843},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str251),      285},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str252),      524},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str253),      1202},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str254),      729},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str255),      408},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str256),      158},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str257),      242},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str258),      35},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str259),      1200},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str260),      728},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str261),      407},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str262),      157},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str263),      963},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str264),      33},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str265),      975},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str266),      720},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str267),      399},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str268),      971},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str269),      283},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str270),      790},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str271),      953},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str272),      1114},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str273),      1285},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str274),      718},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str275),      397},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str276),      601},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str277),      761},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str278),      495},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str279),      951},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str280),      1112},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str281),      340},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str282),      599},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str283),      520},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str285),      898},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str286),      1283},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str288),      583},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str289),      841},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str290),      984},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str291),      493},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str292),      263},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str293),      1417},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str294),      1360},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str295),      211},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str296),      579},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str297),      1230},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str298),      705},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str299),      384},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str300),      138},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str301),      1281},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str302),      839},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str303),      938},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str304),      1101},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str305),      1253},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str306),      491},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str307),      1255},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str308),      282},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str309),      667},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str310),      345},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str311),      105},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str312),      528},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str313),      2},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str315),      1071},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str316),      827},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str317),      837},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str318),      446},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str319),      1394},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str320),      553},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str321),      281},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str322),      556},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str323),      1149},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str324),      214},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str325),      675},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str326),      353},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str327),      113},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str328),      1364},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str329),      18},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str330),      908},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str332),      122},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str333),      1358},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str334),      462},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str336),      280},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str337),      1216},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str338),      736},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str339),      415},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str341),      1020},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str342),      1297},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str343),      818},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str344),      1380},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str345),      232},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str346),      1356},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str347),      507},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str348),      1295},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str349),      993},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str350),      240},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str351),      370},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str352),      784},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str353),      505},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str354),      1279},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str355),      924},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str356),      1092},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str357),      1227},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str358),      853},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str359),      489},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str360),      477},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str361),      1354},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str362),      1275},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str363),      759},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str364),      851},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str365),      238},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str366),      229},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str367),      485},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str368),      792},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str370),      835},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str371),      1208},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str372),      732},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str373),      411},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str374),      161},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str376),      41},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str377),      288},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str378),      831},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str379),      1212},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str380),      734},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str381),      413},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str382),      162},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str383),      287},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str384),      45},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str385),      962},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str386),      1323},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str388),      1145},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str389),      279},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str390),      1206},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str391),      731},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str392),      410},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str393),      160},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str394),      607},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str395),      39},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str396),      1204},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str397),      730},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str398),      409},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str399),      159},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str401),      37},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str402),      611},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str403),      719},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str404),      398},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str405),      692},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str406),      366},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str407),      125},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str408),      952},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str409),      1113},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str410),      920},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str411),      1199},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str413),      605},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str414),      1352},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str415),      1425},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str416),      32},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str417),      1440},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str419),      603},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str421),      258},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str422),      1348},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str423),      261},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str424),      1327},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str425),      581},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str426),      670},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str427),      348},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str428),      108},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str429),      334},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str430),      8},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str431),      521},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str432),      1074},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str433),      892},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str434),      598},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str435),      452},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str436),      812},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str437),      1036},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str438),      669},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str439),      347},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str440),      107},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str441),      219},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str442),      6},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str443),      207},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str444),      1073},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str445),      1370},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str446),      755},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str447),      450},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str448),      241},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str449),      716},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str450),      395},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str451),      1314},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str452),      753},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str453),      999},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str454),      949},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str455),      1110},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str457),      1368},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str458),      1023},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str459),      973},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str460),      1303},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str461),      659},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str462),      331},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str463),      97},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str465),      513},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str466),      889},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str467),      1063},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str468),      1413},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str470),      1022},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str471),      575},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str473),      517},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str476),      205},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str477),      691},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str478),      365},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str479),      1301},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str481),      788},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str482),      919},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str483),      1087},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str484),      511},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str485),      1299},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str487),      1210},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str488),      733},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str489),      412},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str490),      509},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str491),      1277},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str492),      43},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str493),      1012},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str495),      291},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str496),      487},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str497),      740},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str498),      419},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str499),      167},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str500),      1294},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str501),      56},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str502),      1140},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str503),      293},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str504),      778},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str505),      504},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str506),      683},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str507),      833},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str508),      120},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str509),      1035},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str510),      609},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str511),      911},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str512),      1082},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str513),      751},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str514),      290},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str515),      478},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str516),      850},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str517),      661},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str518),      335},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str519),      99},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str520),      289},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str521),      230},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str522),      893},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str523),      1065},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str524),      658},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str525),      329},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str526),      96},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str529),      887},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str530),      1062},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str531),      747},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str532),      208},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str534),      814},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str535),      1137},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str536),      995},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str537),      1271},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str538),      1027},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str539),      203},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str540),      704},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str541),      383},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str542),      983},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str543),      1426},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str544),      1308},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str545),      937},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str546),      1100},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str547),      1251},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str549),      1014},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str550),      745},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str551),      1350},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str552),      1184},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str553),      657},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str554),      327},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str555),      95},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str556),      1011},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str557),      336},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str558),      885},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str559),      1061},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str560),      780},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str561),      894},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str562),      551},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str563),      1182},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str564),      656},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str565),      325},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str566),      94},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str567),      777},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str568),      201},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str569),      883},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str570),      1060},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str571),      1180},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str572),      655},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str573),      323},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str574),      93},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str576),      1305},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str577),      881},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str578),      1059},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str579),      200},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str581),      515},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str582),      1172},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str583),      651},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str584),      315},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str585),      1010},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str586),      1430},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str587),      199},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str588),      873},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str589),      1055},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str590),      527},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str591),      1141},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str596),      1009},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str597),      1344},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str598),      1135},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str599),      1170},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str600),      650},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str601),      313},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str603),      981},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str604),      1008},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str605),      871},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str606),      1054},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str607),      1156},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str608),      643},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str609),      299},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str610),      82},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str613),      857},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str614),      1047},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str615),      1004},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str616),      676},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str617),      354},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str618),      114},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str619),      145},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str620),      20},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str621),      969},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str622),      757},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str623),      192},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str624),      137},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str625),      464},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str626),      774},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str627),      1133},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str628),      715},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str629),      1250},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str630),      1142},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str631),      226},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str632),      1003},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str633),      948},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str634),      1109},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str635),      1382},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str636),      1414},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str637),      1422},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str638),      1131},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str639),      576},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str640),      967},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str642),      1310},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str643),      772},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str644),      550},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str645),      117},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str646),      1129},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str647),      1411},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str648),      710},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str649),      1079},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str650),      573},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str651),      766},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str652),      471},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str653),      943},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str654),      1106},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str656),      713},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str657),      1121},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str658),      142},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str659),      794},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str660),      805},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str661),      946},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str662),      1389},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str663),      256},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str664),      680},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str665),      358},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str666),      709},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str667),      1401},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str668),      1325},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str669),      1118},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str670),      563},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str671),      942},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str672),      1105},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str673),      472},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str674),      1119},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str675),      1407},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str676),      1213},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str677),      686},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str678),      569},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str679),      227},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str680),      123},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str681),      46},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str682),      914},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str683),      1390},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str684),      1085},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str685),      1399},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str686),      801},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str688),      561},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str689),      708},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str690),      387},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str691),      140},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str692),      233},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str693),      236},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str694),      941},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str695),      1104},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str696),      707},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str697),      386},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str698),      139},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str699),      612},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str701),      940},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str702),      1103},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str705),      1272},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str707),      802},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str708),      1397},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str709),      1030},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str710),      482},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str711),      559},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str712),      997},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str713),      678},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str714),      356},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str715),      1395},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str716),      1269},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str717),      24},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str718),      557},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str719),      706},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str720),      385},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str721),      828},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str722),      468},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str723),      1420},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str724),      939},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str725),      1102},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str726),      1254},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str727),      1428},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str730),      679},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str731),      357},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str732),      1386},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str733),      116},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str735),      25},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str736),      1259},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str737),      1078},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str738),      1393},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str739),      470},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str740),      469},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str741),      555},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str742),      11},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str743),      907},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str744),      1265},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str745),      255},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str747),      455},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str749),      1388},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str750),      1387},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str751),      277},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str752),      1189},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str753),      222},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str754),      1257},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str755),      151},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str756),      798},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str757),      1373},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str758),      672},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str759),      350},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str760),      110},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str762),      12},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str763),      1},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str764),      1076},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str765),      1345},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str766),      244},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str767),      456},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str768),      445},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str770),      518},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str771),      267},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str773),      800},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str774),      799},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str775),      588},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str776),      1342},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str777),      1374},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str778),      1363},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str779),      273},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str780),      1209},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str782),      673},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str783),      351},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str784),      111},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str785),      42},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str786),      14},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str787),      245},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str788),      1077},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str789),      266},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str790),      1025},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str791),      458},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str792),      1424},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str793),      1178},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str794),      654},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str795),      321},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str796),      1332},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str797),      223},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str799),      879},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str800),      1058},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str801),      1376},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str802),      783},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str803),      608},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str804),      1338},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str805),      662},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str806),      337},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str807),      100},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str809),      198},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str810),      895},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str811),      1066},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str812),      264},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str814),      1330},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str816),      660},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str817),      333},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str818),      98},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str819),      262},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str820),      209},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str821),      891},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str822),      1064},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str823),      1326},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str825),      816},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str826),      1007},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str827),      1176},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str828),      653},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str829),      319},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str830),      665},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str831),      343},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str832),      103},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str833),      877},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str834),      1057},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str835),      901},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str836),      1069},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str837),      1015},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str838),      1174},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str839),      652},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str840),      317},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str841),      1284},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str842),      260},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str843),      197},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str844),      875},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str845),      1056},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str846),      494},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str848),      1013},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str849),      684},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str851),      121},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str852),      823},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str853),      243},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str854),      912},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str855),      1083},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str857),      840},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str858),      480},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str859),      779},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str860),      1006},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str861),      1171},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str862),      1018},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str863),      314},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str864),      89},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str865),      21},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str866),      909},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str867),      872},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str868),      1127},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str869),      1304},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str870),      465},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str871),      1005},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str873),      824},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str874),      514},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str877),      196},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str878),      136},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str879),      1143},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str880),      1383},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str881),      1028},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str882),      776},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str883),      1248},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str884),      1193},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str885),      1160},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str886),      645},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str887),      303},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str888),      84},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str889),      26},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str890),      1139},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str891),      861},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str892),      1049},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str893),      1158},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str894),      644},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str895),      301},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str896),      83},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str898),      548},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str899),      859},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str900),      1048},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str901),      1357},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str902),      1125},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str904),      795},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str905),      773},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str906),      1252},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str907),      592},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str908),      1154},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str909),      642},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str910),      297},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str911),      81},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str912),      1187},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str913),      1123},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str914),      855},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str915),      150},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str916),      1150},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str917),      640},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str919),      79},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str921),      552},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str922),      820},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str923),      1045},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str924),      191},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str925),      129},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str926),      442},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str928),      807},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str929),      770},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str930),      1228},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str931),      1185},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str932),      189},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str933),      1312},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str934),      149},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str935),      586},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str936),      1120},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str937),      768},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str938),      239},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str939),      822},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str940),      821},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str941),      637},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str942),      636},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str943),      76},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str944),      75},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str946),      1243},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str947),      1042},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str948),      1041},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str950),      439},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str951),      438},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str952),      764},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str953),      635},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str954),      584},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str955),      74},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str956),      186},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str957),      185},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str958),      617},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str959),      1040},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str960),      1319},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str961),      542},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str962),      437},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str963),      146},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str964),      1214},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str965),      735},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str966),      414},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str967),      163},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str968),      184},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str969),      47},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str970),      394},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str971),      144},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str973),      1288},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str976),      393},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str977),      143},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str978),      498},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str980),      1416},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str981),      1320},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str982),      1418},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str983),      578},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str984),      762},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str985),      760},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str986),      1451},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str987),      613},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str988),      1412},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str989),      844},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str990),      714},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str991),      574},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str994),      1410},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str995),      947},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str996),      758},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str997),      572},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str999),      253},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1000),      392},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1001),      1282},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1003),      1449},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1005),      1108},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1006),      492},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1008),      391},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1009),      1409},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1011),      1435},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1012),      571},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1013),      1107},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1014),      390},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1015),      141},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1016),      1241},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1017),      838},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1018),      1408},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1019),      712},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1020),      1280},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1021),      570},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1022),      257},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1023),      711},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1024),      945},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1025),      490},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1026),      1406},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1028),      944},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1029),      568},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1030),      1316},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1031),      540},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1032),      1404},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1035),      566},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1036),      836},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1037),      1169},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1038),      1405},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1039),      312},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1040),      88},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1041),      567},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1042),      1403},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1043),      870},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1045),      565},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1046),      1207},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1047),      1318},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1048),      1317},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1049),      1274},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1050),      1002},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1051),      40},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1052),      961},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1053),      195},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1054),      484},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1057),      1270},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1058),      519},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1059),      135},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1061),      1355},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1062),      248},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1063),      1268},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1064),      1245},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1065),      830},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1066),      703},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1067),      382},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1069),      606},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1070),      817},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1071),      936},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1072),      1099},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1073),      1249},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1074),      1001},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1075),      1000},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1078),      1267},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1079),      544},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1080),      1353},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1081),      771},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1084),      701},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1085),      380},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1086),      998},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1087),      1266},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1088),      549},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1089),      934},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1090),      989},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1091),      1246},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1092),      278},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1093),      681},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1094),      359},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1095),      1264},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1098),      276},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1099),      1080},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1100),      803},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1101),      1262},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1102),      474},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1103),      699},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1104),      378},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1105),      134},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1106),      545},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1107),      1263},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1108),      932},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1109),      1347},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1110),      1242},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1111),      1261},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1112),      1392},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1113),      275},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1116),      1211},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1117),      1343},
-      {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1121),      44},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1122),      274},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1123),      1341},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1125),      541},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1126),      13},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1127),      804},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1128),      682},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1129),      360},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1130),      272},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1131),      457},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1132),      246},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1133),      910},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1134),      1081},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1135),      1302},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1136),      270},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1137),      476},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1138),      1340},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1139),      610},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1140),      512},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1141),      1375},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1142),      271},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1143),      695},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1144),      374},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1145),      132},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1146),      269},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1147),      1339},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1148),      928},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1149),      1096},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1150),      1234},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1151),      693},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1152),      372},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1153),      130},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1155),      1337},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1156),      926},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1157),      1094},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1158),      1231},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1159),      17},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1160),      1026},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1161),      1335},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1164),      461},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1165),      533},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1166),      1328},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1167),      1336},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1168),      1191},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1170),      225},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1171),      1334},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1173),      529},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1174),      1379},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1177),      1205},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1178),      1313},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1179),      663},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1180),      339},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1181),      101},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1182),      38},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1183),      960},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1184),      897},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1185),      1067},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1186),      1168},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1187),      649},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1188),      311},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1189),      254},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1191),      590},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1192),      869},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1193),      1053},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1194),      210},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1196),      1152},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1197),      641},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1198),      791},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1199),      80},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1200),      604},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1201),      148},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1202),      194},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1203),      1046},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1204),      1201},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1205),      1306},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1206),      443},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1207),      250},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1209),      34},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1210),      516},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1211),      1016},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1212),      190},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1213),      1148},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1214),      639},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1216),      78},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1219),      1197},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1220),      1044},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1221),      582},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1223),      441},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1224),      30},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1225),      147},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1226),      247},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1227),      600},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1229),      188},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1230),      1220},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1231),      738},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1232),      417},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1233),      165},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1235),      52},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1236),      1218},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1237),      737},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1238),      416},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1239),      164},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1240),      292},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1241),      50},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1242),      596},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1244),      1195},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1245),      580},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1246),      702},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1247),      381},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1249),      28},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1251),      935},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1253),      1247},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1254),      389},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1255),      369},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1256),      128},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1257),      1286},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1259),      923},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1260),      1091},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1261),      1225},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1262),      496},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1265),      1450},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1266),      1300},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1267),      594},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1268),      547},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1269),      700},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1270),      379},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1271),      510},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1272),      1402},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1273),      842},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1274),      933},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1275),      564},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1276),      1244},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1277),      697},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1278),      376},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1280),      23},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1282),      930},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1283),      1098},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1284),      1238},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1285),      467},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1286),      1039},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1287),      1278},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1289),      1439},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1291),      543},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1292),      488},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1293),      1296},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1295),      1385},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1297),      1437},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1298),      506},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1299),      537},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1300),      696},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1301),      375},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1302),      826},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1303),      834},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1305),      929},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1306),      1097},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1307),      1236},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1308),      1292},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1309),      852},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1311),      1276},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1312),      1433},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1313),      502},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1316),      486},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1317),      1359},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1319),      797},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1320),      1429},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1322),      535},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1323),      1173},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1324),      848},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1325),      316},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1326),      90},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1327),      832},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1329),      874},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1330),      523},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1331),      368},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1332),      126},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1333),      1290},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1334),      1203},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1335),      922},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1336),      1090},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1337),      1223},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1338),      500},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1339),      36},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1341),      1260},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1342),      388},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1343),      19},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1344),      1423},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1345),      1421},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1346),      15},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1347),      1351},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1348),      463},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1349),      846},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1350),      630},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1351),      459},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1352),      69},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1353),      614},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1354),      295},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1356),      1419},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1357),      602},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1358),      1381},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1359),      432},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1360),      1400},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1361),      1377},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1362),      1038},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1363),      562},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1364),      813},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1365),      180},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1366),      627},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1367),      775},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1368),      66},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1369),      252},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1371),      1349},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1372),      664},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1373),      341},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1374),      102},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1375),      429},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1376),      268},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1377),      899},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1378),      1068},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1381),      177},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1382),      793},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1383),      1398},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1385),      789},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1386),      560},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1387),      1166},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1388),      648},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1389),      309},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1392),      249},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1393),      867},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1394),      1052},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1397),      1165},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1398),      1122},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1399),      308},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1400),      86},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1401),      1333},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1403),      866},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1404),      1017},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1405),      1164},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1406),      647},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1407),      307},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1409),      752},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1410),      1322},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1411),      865},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1412),      1051},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1413),      193},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1414),      1162},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1415),      646},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1416),      305},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1417),      626},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1419),      65},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1420),      863},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1421),      1050},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1422),      621},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1423),      1298},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1424),      60},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1425),      620},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1426),      428},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1427),      59},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1428),      508},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1429),      1258},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1431),      423},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1432),      176},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1433),      619},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1434),      422},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1435),      58},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1437),      171},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1438),      690},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1439),      364},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1440),      170},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1441),      1448},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1442),      421},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1443),      918},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1444),      1086},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1445),      1324},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1448),      169},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1449),      739},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1450),      418},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1451),      166},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1452),      1256},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1453),      54},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1454),      687},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1455),      361},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1457),      367},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1459),      915},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1460),      750},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1461),      921},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1462),      1089},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1463),      1221},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1465),      748},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1467),      118},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1468),      746},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1469),      235},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1470),      1034},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1471),      1183},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1472),      1309},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1473),      326},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1474),      473},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1475),      685},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1476),      744},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1477),      884},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1480),      913},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1481),      1084},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1483),      988},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1484),      1391},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1485),      819},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1486),      1031},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1487),      265},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1488),      1037},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1489),      1331},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1490),      231},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1491),      9},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1492),      906},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1493),      7},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1494),      905},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1495),      1159},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1496),      453},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1497),      302},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1498),      451},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1499),      982},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1501),      860},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1502),      220},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1503),      1157},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1504),      218},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1505),      300},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1506),      1371},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1507),      1029},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1508),      1369},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1509),      858},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1511),      1177},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1512),      1329},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1513),      320},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1514),      92},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1516),      1175},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1517),      878},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1518),      318},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1519),      91},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1521),      1167},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1522),      876},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1523),      310},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1524),      87},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1526),      1163},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1527),      868},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1528),      306},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1529),      85},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1531),      1155},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1532),      864},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1533),      298},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1534),      1153},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1536),      296},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1537),      856},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1539),      769},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1540),      854},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1542),      525},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1545),      332},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1546),      1132},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1547),      767},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1548),      815},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1549),      890},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1550),      980},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1551),      811},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1552),      633},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1554),      72},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1555),      970},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1558),      968},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1559),      206},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1561),      435},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1562),      632},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1563),      1181},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1564),      71},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1565),      324},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1566),      966},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1567),      183},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1569),      882},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1570),      629},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1571),      434},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1572),      68},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1574),      625},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1575),      765},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1576),      64},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1577),      182},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1578),      763},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1579),      431},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1582),      1179},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1583),      427},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1584),      322},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1585),      179},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1586),      1126},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1588),      880},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1589),      175},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1590),      1447},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1591),      1124},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1592),      623},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1593),      1315},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1594),      62},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1595),      330},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1597),      689},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1598),      363},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1599),      888},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1600),      1431},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1601),      425},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1602),      917},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1603),      688},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1604),      362},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1606),      328},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1607),      173},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1608),      916},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1609),      204},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1610),      886},
-      {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1614),      616},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1617),      1427},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1618),      1138},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1620),      202},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1629),      1033},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1635),      1032},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1638),      1130},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1656),      1311},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1657),      1128},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1659),      1307},
-      {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1663),      615},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1668),      1136},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1674),      825},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1679),      1134},
-      {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1681),      810},
-      {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1685),      994},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1695),      992},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1703),      986},
-      {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1707),      978},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1725),      974},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1782),      1321},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1791),      1445},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1801),      1444},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1809),      1443},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1818),      1441},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1899),      1438},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1907),      1436},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1925),      1446},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1930),      1442},
-      {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1935),      1434},
-      {-1, 0}, {-1, 0},
-      {(uint16_t)offsetof(struct unicode_case_map_table_pool_t, unicode_case_map_table_pool_str1938),      1432}
-    };
-
-  if (len <= MAX_WORD_LENGTH && len >= MIN_WORD_LENGTH)
-    {
-      unsigned int key = unicode_case_map_table_hash (str, len);
-
-      if (key <= MAX_HASH_VALUE)
-        {
-          register int o = wordlist[key].name;
-          if (o >= 0)
-            {
-              register const char *s = o + unicode_case_map_table_pool;
-
-              if (*str == *s && !memcmp (str + 1, s + 1, len - 1))
-                return &wordlist[key];
-            }
-        }
-    }
-  return 0;
-}
-
 #define UNICODE_UNFOLD_INDEX_COUNT_SHIFT 11
 #define UNICODE_UNFOLD_INDEX_COUNT_MASK ((1 << UNICODE_UNFOLD_INDEX_COUNT_SHIFT) - 1)
 #define UNICODE_UNFOLD_INDEX(index) ((index) & UNICODE_UNFOLD_INDEX_COUNT_MASK)
@@ -19600,926 +9895,3814 @@ unicode_unfold3_table_lookup (register const char *str, register unsigned int le
 }
 
 
-// The classes (NK_CASE_CONTEXT_*) of the codes whose classes are not just NK_CASE_CONTEXT_CCC_ZERO.
-static const struct unicode_case_context_range UNICODE_CASE_CONTEXT_RANGES[] = {
-  {0x0027, 0x0027, 10},
-  {0x002E, 0x002E, 10},
-  {0x003A, 0x003A, 10},
-  {0x0041, 0x005A, 9},
-  {0x005E, 0x005E, 10},
-  {0x0060, 0x0060, 10},
-  {0x0061, 0x0068, 9},
-  {0x0069, 0x006A, 13},
-  {0x006B, 0x007A, 9},
-  {0x00A8, 0x00A8, 10},
-  {0x00AA, 0x00AA, 9},
-  {0x00AD, 0x00AD, 10},
-  {0x00AF, 0x00AF, 10},
-  {0x00B4, 0x00B4, 10},
-  {0x00B5, 0x00B5, 9},
-  {0x00B7, 0x00B8, 10},
-  {0x00BA, 0x00BA, 9},
-  {0x00C0, 0x00D6, 9},
-  {0x00D8, 0x00F6, 9},
-  {0x00F8, 0x012E, 9},
-  {0x012F, 0x012F, 13},
-  {0x0130, 0x01BA, 9},
-  {0x01BC, 0x01BF, 9},
-  {0x01C4, 0x0248, 9},
-  {0x0249, 0x0249, 13},
-  {0x024A, 0x0267, 9},
-  {0x0268, 0x0268, 13},
-  {0x0269, 0x0293, 9},
-  {0x0296, 0x029C, 9},
-  {0x029D, 0x029D, 13},
-  {0x029E, 0x02AF, 9},
-  {0x02B0, 0x02B1, 11},
-  {0x02B2, 0x02B2, 15},
-  {0x02B3, 0x02B8, 11},
-  {0x02B9, 0x02BF, 10},
-  {0x02C0, 0x02C1, 11},
-  {0x02C2, 0x02DF, 10},
-  {0x02E0, 0x02E4, 11},
-  {0x02E5, 0x02FF, 10},
-  {0x0300, 0x0314, 18},
-  {0x0315, 0x033C, 2},
-  {0x033D, 0x0344, 18},
-  {0x0345, 0x0345, 3},
-  {0x0346, 0x0346, 18},
-  {0x0347, 0x0349, 2},
-  {0x034A, 0x034C, 18},
-  {0x034D, 0x034E, 2},
-  {0x034F, 0x034F, 10},
-  {0x0350, 0x0352, 18},
-  {0x0353, 0x0356, 2},
-  {0x0357, 0x0357, 18},
-  {0x0358, 0x035A, 2},
-  {0x035B, 0x035B, 18},
-  {0x035C, 0x0362, 2},
-  {0x0363, 0x036F, 18},
-  {0x0370, 0x0373, 9},
-  {0x0374, 0x0375, 10},
-  {0x0376, 0x0377, 9},
-  {0x037A, 0x037A, 11},
-  {0x037B, 0x037D, 9},
-  {0x037F, 0x037F, 9},
-  {0x0384, 0x0385, 10},
-  {0x0386, 0x0386, 9},
-  {0x0387, 0x0387, 10},
-  {0x0388, 0x038A, 9},
-  {0x038C, 0x038C, 9},
-  {0x038E, 0x03A1, 9},
-  {0x03A3, 0x03F2, 9},
-  {0x03F3, 0x03F3, 13},
-  {0x03F4, 0x03F5, 9},
-  {0x03F7, 0x0455, 9},
-  {0x0456, 0x0456, 13},
-  {0x0457, 0x0457, 9},
-  {0x0458, 0x0458, 13},
-  {0x0459, 0x0481, 9},
-  {0x0483, 0x0487, 18},
-  {0x0488, 0x0489, 10},
-  {0x048A, 0x052F, 9},
-  {0x0531, 0x0556, 9},
-  {0x0559, 0x0559, 10},
-  {0x055F, 0x055F, 10},
-  {0x0560, 0x0588, 9},
-  {0x0591, 0x0591, 2},
-  {0x0592, 0x0595, 18},
-  {0x0596, 0x0596, 2},
-  {0x0597, 0x0599, 18},
-  {0x059A, 0x059B, 2},
-  {0x059C, 0x05A1, 18},
-  {0x05A2, 0x05A7, 2},
-  {0x05A8, 0x05A9, 18},
-  {0x05AA, 0x05AA, 2},
-  {0x05AB, 0x05AC, 18},
-  {0x05AD, 0x05AE, 2},
-  {0x05AF, 0x05AF, 18},
-  {0x05B0, 0x05BD, 2},
-  {0x05BF, 0x05BF, 2},
-  {0x05C1, 0x05C2, 2},
-  {0x05C4, 0x05C4, 18},
-  {0x05C5, 0x05C5, 2},
-  {0x05C7, 0x05C7, 2},
-  {0x05F4, 0x05F4, 10},
-  {0x0600, 0x0605, 10},
-  {0x0610, 0x0617, 18},
-  {0x0618, 0x061A, 2},
-  {0x061C, 0x061C, 10},
-  {0x0640, 0x0640, 10},
-  {0x064B, 0x0652, 2},
-  {0x0653, 0x0654, 18},
-  {0x0655, 0x0656, 2},
-  {0x0657, 0x065B, 18},
-  {0x065C, 0x065C, 2},
-  {0x065D, 0x065E, 18},
-  {0x065F, 0x065F, 2},
-  {0x0670, 0x0670, 2},
-  {0x06D6, 0x06DC, 18},
-  {0x06DD, 0x06DD, 10},
-  {0x06DF, 0x06E2, 18},
-  {0x06E3, 0x06E3, 2},
-  {0x06E4, 0x06E4, 18},
-  {0x06E5, 0x06E6, 10},
-  {0x06E7, 0x06E8, 18},
-  {0x06EA, 0x06EA, 2},
-  {0x06EB, 0x06EC, 18},
-  {0x06ED, 0x06ED, 2},
-  {0x070F, 0x070F, 10},
-  {0x0711, 0x0711, 2},
-  {0x0730, 0x0730, 18},
-  {0x0731, 0x0731, 2},
-  {0x0732, 0x0733, 18},
-  {0x0734, 0x0734, 2},
-  {0x0735, 0x0736, 18},
-  {0x0737, 0x0739, 2},
-  {0x073A, 0x073A, 18},
-  {0x073B, 0x073C, 2},
-  {0x073D, 0x073D, 18},
-  {0x073E, 0x073E, 2},
-  {0x073F, 0x0741, 18},
-  {0x0742, 0x0742, 2},
-  {0x0743, 0x0743, 18},
-  {0x0744, 0x0744, 2},
-  {0x0745, 0x0745, 18},
-  {0x0746, 0x0746, 2},
-  {0x0747, 0x0747, 18},
-  {0x0748, 0x0748, 2},
-  {0x0749, 0x074A, 18},
-  {0x07A6, 0x07B0, 10},
-  {0x07EB, 0x07F1, 18},
-  {0x07F2, 0x07F2, 2},
-  {0x07F3, 0x07F3, 18},
-  {0x07F4, 0x07F5, 10},
-  {0x07FA, 0x07FA, 10},
-  {0x07FD, 0x07FD, 2},
-  {0x0816, 0x0819, 18},
-  {0x081A, 0x081A, 10},
-  {0x081B, 0x0823, 18},
-  {0x0824, 0x0824, 10},
-  {0x0825, 0x0827, 18},
-  {0x0828, 0x0828, 10},
-  {0x0829, 0x082D, 18},
-  {0x0859, 0x085B, 2},
-  {0x0888, 0x0888, 10},
-  {0x0890, 0x0891, 10},
-  {0x0897, 0x0898, 18},
-  {0x0899, 0x089B, 2},
-  {0x089C, 0x089F, 18},
-  {0x08C9, 0x08C9, 10},
-  {0x08CA, 0x08CE, 18},
-  {0x08CF, 0x08D3, 2},
-  {0x08D4, 0x08E1, 18},
-  {0x08E2, 0x08E2, 10},
-  {0x08E3, 0x08E3, 2},
-  {0x08E4, 0x08E5, 18},
-  {0x08E6, 0x08E6, 2},
-  {0x08E7, 0x08E8, 18},
-  {0x08E9, 0x08E9, 2},
-  {0x08EA, 0x08EC, 18},
-  {0x08ED, 0x08F2, 2},
-  {0x08F3, 0x08F5, 18},
-  {0x08F6, 0x08F6, 2},
-  {0x08F7, 0x08F8, 18},
-  {0x08F9, 0x08FA, 2},
-  {0x08FB, 0x08FF, 18},
-  {0x0900, 0x0902, 10},
-  {0x093A, 0x093A, 10},
-  {0x093C, 0x093C, 2},
-  {0x0941, 0x0948, 10},
-  {0x094D, 0x094D, 2},
-  {0x0951, 0x0951, 18},
-  {0x0952, 0x0952, 2},
-  {0x0953, 0x0954, 18},
-  {0x0955, 0x0957, 10},
-  {0x0962, 0x0963, 10},
-  {0x0971, 0x0971, 10},
-  {0x0981, 0x0981, 10},
-  {0x09BC, 0x09BC, 2},
-  {0x09C1, 0x09C4, 10},
-  {0x09CD, 0x09CD, 2},
-  {0x09E2, 0x09E3, 10},
-  {0x09FE, 0x09FE, 18},
-  {0x0A01, 0x0A02, 10},
-  {0x0A3C, 0x0A3C, 2},
-  {0x0A41, 0x0A42, 10},
-  {0x0A47, 0x0A48, 10},
-  {0x0A4B, 0x0A4C, 10},
-  {0x0A4D, 0x0A4D, 2},
-  {0x0A51, 0x0A51, 10},
-  {0x0A70, 0x0A71, 10},
-  {0x0A75, 0x0A75, 10},
-  {0x0A81, 0x0A82, 10},
-  {0x0ABC, 0x0ABC, 2},
-  {0x0AC1, 0x0AC5, 10},
-  {0x0AC7, 0x0AC8, 10},
-  {0x0ACD, 0x0ACD, 2},
-  {0x0AE2, 0x0AE3, 10},
-  {0x0AFA, 0x0AFF, 10},
-  {0x0B01, 0x0B01, 10},
-  {0x0B3C, 0x0B3C, 2},
-  {0x0B3F, 0x0B3F, 10},
-  {0x0B41, 0x0B44, 10},
-  {0x0B4D, 0x0B4D, 2},
-  {0x0B55, 0x0B56, 10},
-  {0x0B62, 0x0B63, 10},
-  {0x0B82, 0x0B82, 10},
-  {0x0BC0, 0x0BC0, 10},
-  {0x0BCD, 0x0BCD, 2},
-  {0x0C00, 0x0C00, 10},
-  {0x0C04, 0x0C04, 10},
-  {0x0C3C, 0x0C3C, 2},
-  {0x0C3E, 0x0C40, 10},
-  {0x0C46, 0x0C48, 10},
-  {0x0C4A, 0x0C4C, 10},
-  {0x0C4D, 0x0C4D, 2},
-  {0x0C55, 0x0C56, 2},
-  {0x0C62, 0x0C63, 10},
-  {0x0C81, 0x0C81, 10},
-  {0x0CBC, 0x0CBC, 2},
-  {0x0CBF, 0x0CBF, 10},
-  {0x0CC6, 0x0CC6, 10},
-  {0x0CCC, 0x0CCC, 10},
-  {0x0CCD, 0x0CCD, 2},
-  {0x0CE2, 0x0CE3, 10},
-  {0x0D00, 0x0D01, 10},
-  {0x0D3B, 0x0D3C, 2},
-  {0x0D41, 0x0D44, 10},
-  {0x0D4D, 0x0D4D, 2},
-  {0x0D62, 0x0D63, 10},
-  {0x0D81, 0x0D81, 10},
-  {0x0DCA, 0x0DCA, 2},
-  {0x0DD2, 0x0DD4, 10},
-  {0x0DD6, 0x0DD6, 10},
-  {0x0E31, 0x0E31, 10},
-  {0x0E34, 0x0E37, 10},
-  {0x0E38, 0x0E3A, 2},
-  {0x0E46, 0x0E47, 10},
-  {0x0E48, 0x0E4B, 2},
-  {0x0E4C, 0x0E4E, 10},
-  {0x0EB1, 0x0EB1, 10},
-  {0x0EB4, 0x0EB7, 10},
-  {0x0EB8, 0x0EBA, 2},
-  {0x0EBB, 0x0EBC, 10},
-  {0x0EC6, 0x0EC6, 10},
-  {0x0EC8, 0x0ECB, 2},
-  {0x0ECC, 0x0ECE, 10},
-  {0x0F18, 0x0F19, 2},
-  {0x0F35, 0x0F35, 2},
-  {0x0F37, 0x0F37, 2},
-  {0x0F39, 0x0F39, 2},
-  {0x0F71, 0x0F72, 2},
-  {0x0F73, 0x0F73, 10},
-  {0x0F74, 0x0F74, 2},
-  {0x0F75, 0x0F79, 10},
-  {0x0F7A, 0x0F7D, 2},
-  {0x0F7E, 0x0F7E, 10},
-  {0x0F80, 0x0F80, 2},
-  {0x0F81, 0x0F81, 10},
-  {0x0F82, 0x0F83, 18},
-  {0x0F84, 0x0F84, 2},
-  {0x0F86, 0x0F87, 18},
-  {0x0F8D, 0x0F97, 10},
-  {0x0F99, 0x0FBC, 10},
-  {0x0FC6, 0x0FC6, 2},
-  {0x102D, 0x1030, 10},
-  {0x1032, 0x1036, 10},
-  {0x1037, 0x1037, 2},
-  {0x1039, 0x103A, 2},
-  {0x103D, 0x103E, 10},
-  {0x1058, 0x1059, 10},
-  {0x105E, 0x1060, 10},
-  {0x1071, 0x1074, 10},
-  {0x1082, 0x1082, 10},
-  {0x1085, 0x1086, 10},
-  {0x108D, 0x108D, 2},
-  {0x109D, 0x109D, 10},
-  {0x10A0, 0x10C5, 9},
-  {0x10C7, 0x10C7, 9},
-  {0x10CD, 0x10CD, 9},
-  {0x10D0, 0x10FA, 9},
-  {0x10FC, 0x10FC, 11},
-  {0x10FD, 0x10FF, 9},
-  {0x135D, 0x135F, 18},
-  {0x13A0, 0x13F5, 9},
-  {0x13F8, 0x13FD, 9},
-  {0x1712, 0x1713, 10},
-  {0x1714, 0x1714, 2},
-  {0x1715, 0x1715, 0},
-  {0x1732, 0x1733, 10},
-  {0x1734, 0x1734, 0},
-  {0x1752, 0x1753, 10},
-  {0x1772, 0x1773, 10},
-  {0x17B4, 0x17B5, 10},
-  {0x17B7, 0x17BD, 10},
-  {0x17C6, 0x17C6, 10},
-  {0x17C9, 0x17D1, 10},
-  {0x17D2, 0x17D2, 2},
-  {0x17D3, 0x17D3, 10},
-  {0x17D7, 0x17D7, 10},
-  {0x17DD, 0x17DD, 18},
-  {0x180B, 0x180F, 10},
-  {0x1843, 0x1843, 10},
-  {0x1885, 0x1886, 10},
-  {0x18A9, 0x18A9, 2},
-  {0x1920, 0x1922, 10},
-  {0x1927, 0x1928, 10},
-  {0x1932, 0x1932, 10},
-  {0x1939, 0x1939, 2},
-  {0x193A, 0x193A, 18},
-  {0x193B, 0x193B, 2},
-  {0x1A17, 0x1A17, 18},
-  {0x1A18, 0x1A18, 2},
-  {0x1A1B, 0x1A1B, 10},
-  {0x1A56, 0x1A56, 10},
-  {0x1A58, 0x1A5E, 10},
-  {0x1A60, 0x1A60, 2},
-  {0x1A62, 0x1A62, 10},
-  {0x1A65, 0x1A6C, 10},
-  {0x1A73, 0x1A74, 10},
-  {0x1A75, 0x1A7C, 18},
-  {0x1A7F, 0x1A7F, 2},
-  {0x1AA7, 0x1AA7, 10},
-  {0x1AB0, 0x1AB4, 18},
-  {0x1AB5, 0x1ABA, 2},
-  {0x1ABB, 0x1ABC, 18},
-  {0x1ABD, 0x1ABD, 2},
-  {0x1ABE, 0x1ABE, 10},
-  {0x1ABF, 0x1AC0, 2},
-  {0x1AC1, 0x1AC2, 18},
-  {0x1AC3, 0x1AC4, 2},
-  {0x1AC5, 0x1AC9, 18},
-  {0x1ACA, 0x1ACA, 2},
-  {0x1ACB, 0x1ADC, 18},
-  {0x1ADD, 0x1ADD, 2},
-  {0x1AE0, 0x1AE5, 18},
-  {0x1AE6, 0x1AE6, 2},
-  {0x1AE7, 0x1AEA, 18},
-  {0x1AEB, 0x1AEB, 2},
-  {0x1B00, 0x1B03, 10},
-  {0x1B34, 0x1B34, 2},
-  {0x1B36, 0x1B3A, 10},
-  {0x1B3C, 0x1B3C, 10},
-  {0x1B42, 0x1B42, 10},
-  {0x1B44, 0x1B44, 0},
-  {0x1B6B, 0x1B6B, 18},
-  {0x1B6C, 0x1B6C, 2},
-  {0x1B6D, 0x1B73, 18},
-  {0x1B80, 0x1B81, 10},
-  {0x1BA2, 0x1BA5, 10},
-  {0x1BA8, 0x1BA9, 10},
-  {0x1BAA, 0x1BAA, 0},
-  {0x1BAB, 0x1BAB, 2},
-  {0x1BAC, 0x1BAD, 10},
-  {0x1BE6, 0x1BE6, 2},
-  {0x1BE8, 0x1BE9, 10},
-  {0x1BED, 0x1BED, 10},
-  {0x1BEF, 0x1BF1, 10},
-  {0x1BF2, 0x1BF3, 0},
-  {0x1C2C, 0x1C33, 10},
-  {0x1C36, 0x1C36, 10},
-  {0x1C37, 0x1C37, 2},
-  {0x1C78, 0x1C7D, 10},
-  {0x1C80, 0x1C8A, 9},
-  {0x1C90, 0x1CBA, 9},
-  {0x1CBD, 0x1CBF, 9},
-  {0x1CD0, 0x1CD2, 18},
-  {0x1CD4, 0x1CD9, 2},
-  {0x1CDA, 0x1CDB, 18},
-  {0x1CDC, 0x1CDF, 2},
-  {0x1CE0, 0x1CE0, 18},
-  {0x1CE2, 0x1CE8, 2},
-  {0x1CED, 0x1CED, 2},
-  {0x1CF4, 0x1CF4, 18},
-  {0x1CF8, 0x1CF9, 18},
-  {0x1D00, 0x1D2B, 9},
-  {0x1D2C, 0x1D61, 11},
-  {0x1D62, 0x1D62, 15},
-  {0x1D63, 0x1D6A, 11},
-  {0x1D6B, 0x1D77, 9},
-  {0x1D78, 0x1D78, 11},
-  {0x1D79, 0x1D95, 9},
-  {0x1D96, 0x1D96, 13},
-  {0x1D97, 0x1D9A, 9},
-  {0x1D9B, 0x1DA3, 11},
-  {0x1DA4, 0x1DA4, 15},
-  {0x1DA5, 0x1DA7, 11},
-  {0x1DA8, 0x1DA8, 15},
-  {0x1DA9, 0x1DBF, 11},
-  {0x1DC0, 0x1DC1, 18},
-  {0x1DC2, 0x1DC2, 2},
-  {0x1DC3, 0x1DC9, 18},
-  {0x1DCA, 0x1DCA, 2},
-  {0x1DCB, 0x1DCC, 18},
-  {0x1DCD, 0x1DD0, 2},
-  {0x1DD1, 0x1DF5, 18},
-  {0x1DF6, 0x1DFA, 2},
-  {0x1DFB, 0x1DFB, 18},
-  {0x1DFC, 0x1DFD, 2},
-  {0x1DFE, 0x1DFE, 18},
-  {0x1DFF, 0x1DFF, 2},
-  {0x1E00, 0x1E2C, 9},
-  {0x1E2D, 0x1E2D, 13},
-  {0x1E2E, 0x1ECA, 9},
-  {0x1ECB, 0x1ECB, 13},
-  {0x1ECC, 0x1F15, 9},
-  {0x1F18, 0x1F1D, 9},
-  {0x1F20, 0x1F45, 9},
-  {0x1F48, 0x1F4D, 9},
-  {0x1F50, 0x1F57, 9},
-  {0x1F59, 0x1F59, 9},
-  {0x1F5B, 0x1F5B, 9},
-  {0x1F5D, 0x1F5D, 9},
-  {0x1F5F, 0x1F7D, 9},
-  {0x1F80, 0x1FB4, 9},
-  {0x1FB6, 0x1FBC, 9},
-  {0x1FBD, 0x1FBD, 10},
-  {0x1FBE, 0x1FBE, 9},
-  {0x1FBF, 0x1FC1, 10},
-  {0x1FC2, 0x1FC4, 9},
-  {0x1FC6, 0x1FCC, 9},
-  {0x1FCD, 0x1FCF, 10},
-  {0x1FD0, 0x1FD3, 9},
-  {0x1FD6, 0x1FDB, 9},
-  {0x1FDD, 0x1FDF, 10},
-  {0x1FE0, 0x1FEC, 9},
-  {0x1FED, 0x1FEF, 10},
-  {0x1FF2, 0x1FF4, 9},
-  {0x1FF6, 0x1FFC, 9},
-  {0x1FFD, 0x1FFE, 10},
-  {0x200B, 0x200F, 10},
-  {0x2018, 0x2019, 10},
-  {0x2024, 0x2024, 10},
-  {0x2027, 0x2027, 10},
-  {0x202A, 0x202E, 10},
-  {0x2060, 0x2064, 10},
-  {0x2066, 0x206F, 10},
-  {0x2071, 0x2071, 15},
-  {0x207F, 0x207F, 11},
-  {0x2090, 0x209C, 11},
-  {0x20D0, 0x20D1, 18},
-  {0x20D2, 0x20D3, 2},
-  {0x20D4, 0x20D7, 18},
-  {0x20D8, 0x20DA, 2},
-  {0x20DB, 0x20DC, 18},
-  {0x20DD, 0x20E0, 10},
-  {0x20E1, 0x20E1, 18},
-  {0x20E2, 0x20E4, 10},
-  {0x20E5, 0x20E6, 2},
-  {0x20E7, 0x20E7, 18},
-  {0x20E8, 0x20E8, 2},
-  {0x20E9, 0x20E9, 18},
-  {0x20EA, 0x20EF, 2},
-  {0x20F0, 0x20F0, 18},
-  {0x2102, 0x2102, 9},
-  {0x2107, 0x2107, 9},
-  {0x210A, 0x2113, 9},
-  {0x2115, 0x2115, 9},
-  {0x2119, 0x211D, 9},
-  {0x2124, 0x2124, 9},
-  {0x2126, 0x2126, 9},
-  {0x2128, 0x2128, 9},
-  {0x212A, 0x212D, 9},
-  {0x212F, 0x2134, 9},
-  {0x2139, 0x2139, 9},
-  {0x213C, 0x213F, 9},
-  {0x2145, 0x2147, 9},
-  {0x2148, 0x2149, 13},
-  {0x214E, 0x214E, 9},
-  {0x2160, 0x217F, 9},
-  {0x2183, 0x2184, 9},
-  {0x24B6, 0x24E9, 9},
-  {0x2C00, 0x2C7B, 9},
-  {0x2C7C, 0x2C7C, 15},
-  {0x2C7D, 0x2C7D, 11},
-  {0x2C7E, 0x2CE4, 9},
-  {0x2CEB, 0x2CEE, 9},
-  {0x2CEF, 0x2CF1, 18},
-  {0x2CF2, 0x2CF3, 9},
-  {0x2D00, 0x2D25, 9},
-  {0x2D27, 0x2D27, 9},
-  {0x2D2D, 0x2D2D, 9},
-  {0x2D6F, 0x2D6F, 10},
-  {0x2D7F, 0x2D7F, 2},
-  {0x2DE0, 0x2DFF, 18},
-  {0x2E2F, 0x2E2F, 10},
-  {0x3005, 0x3005, 10},
-  {0x302A, 0x302D, 2},
-  {0x302E, 0x302F, 0},
-  {0x3031, 0x3035, 10},
-  {0x303B, 0x303B, 10},
-  {0x3099, 0x309A, 2},
-  {0x309B, 0x309E, 10},
-  {0x30FC, 0x30FE, 10},
-  {0xA015, 0xA015, 10},
-  {0xA4F8, 0xA4FD, 10},
-  {0xA60C, 0xA60C, 10},
-  {0xA640, 0xA66D, 9},
-  {0xA66F, 0xA66F, 18},
-  {0xA670, 0xA672, 10},
-  {0xA674, 0xA67D, 18},
-  {0xA67F, 0xA67F, 10},
-  {0xA680, 0xA69B, 9},
-  {0xA69C, 0xA69D, 11},
-  {0xA69E, 0xA69F, 18},
-  {0xA6F0, 0xA6F1, 18},
-  {0xA700, 0xA721, 10},
-  {0xA722, 0xA76F, 9},
-  {0xA770, 0xA770, 11},
-  {0xA771, 0xA787, 9},
-  {0xA788, 0xA78A, 10},
-  {0xA78B, 0xA78E, 9},
-  {0xA790, 0xA7DC, 9},
-  {0xA7F1, 0xA7F4, 11},
-  {0xA7F5, 0xA7F6, 9},
-  {0xA7F8, 0xA7F9, 11},
-  {0xA7FA, 0xA7FA, 9},
-  {0xA802, 0xA802, 10},
-  {0xA806, 0xA806, 2},
-  {0xA80B, 0xA80B, 10},
-  {0xA825, 0xA826, 10},
-  {0xA82C, 0xA82C, 2},
-  {0xA8C4, 0xA8C4, 2},
-  {0xA8C5, 0xA8C5, 10},
-  {0xA8E0, 0xA8F1, 18},
-  {0xA8FF, 0xA8FF, 10},
-  {0xA926, 0xA92A, 10},
-  {0xA92B, 0xA92D, 2},
-  {0xA947, 0xA951, 10},
-  {0xA953, 0xA953, 0},
-  {0xA980, 0xA982, 10},
-  {0xA9B3, 0xA9B3, 2},
-  {0xA9B6, 0xA9B9, 10},
-  {0xA9BC, 0xA9BD, 10},
-  {0xA9C0, 0xA9C0, 0},
-  {0xA9CF, 0xA9CF, 10},
-  {0xA9E5, 0xA9E6, 10},
-  {0xAA29, 0xAA2E, 10},
-  {0xAA31, 0xAA32, 10},
-  {0xAA35, 0xAA36, 10},
-  {0xAA43, 0xAA43, 10},
-  {0xAA4C, 0xAA4C, 10},
-  {0xAA70, 0xAA70, 10},
-  {0xAA7C, 0xAA7C, 10},
-  {0xAAB0, 0xAAB0, 18},
-  {0xAAB2, 0xAAB3, 18},
-  {0xAAB4, 0xAAB4, 2},
-  {0xAAB7, 0xAAB8, 18},
-  {0xAABE, 0xAABF, 18},
-  {0xAAC1, 0xAAC1, 18},
-  {0xAADD, 0xAADD, 10},
-  {0xAAEC, 0xAAED, 10},
-  {0xAAF3, 0xAAF4, 10},
-  {0xAAF6, 0xAAF6, 2},
-  {0xAB30, 0xAB5A, 9},
-  {0xAB5B, 0xAB5B, 10},
-  {0xAB5C, 0xAB5F, 11},
-  {0xAB60, 0xAB68, 9},
-  {0xAB69, 0xAB69, 11},
-  {0xAB6A, 0xAB6B, 10},
-  {0xAB70, 0xABBF, 9},
-  {0xABE5, 0xABE5, 10},
-  {0xABE8, 0xABE8, 10},
-  {0xABED, 0xABED, 2},
-  {0xFB00, 0xFB06, 9},
-  {0xFB13, 0xFB17, 9},
-  {0xFB1E, 0xFB1E, 2},
-  {0xFBB2, 0xFBC2, 10},
-  {0xFE00, 0xFE0F, 10},
-  {0xFE13, 0xFE13, 10},
-  {0xFE20, 0xFE26, 18},
-  {0xFE27, 0xFE2D, 2},
-  {0xFE2E, 0xFE2F, 18},
-  {0xFE52, 0xFE52, 10},
-  {0xFE55, 0xFE55, 10},
-  {0xFEFF, 0xFEFF, 10},
-  {0xFF07, 0xFF07, 10},
-  {0xFF0E, 0xFF0E, 10},
-  {0xFF1A, 0xFF1A, 10},
-  {0xFF21, 0xFF3A, 9},
-  {0xFF3E, 0xFF3E, 10},
-  {0xFF40, 0xFF40, 10},
-  {0xFF41, 0xFF5A, 9},
-  {0xFF70, 0xFF70, 10},
-  {0xFF9E, 0xFF9F, 10},
-  {0xFFE3, 0xFFE3, 10},
-  {0xFFF9, 0xFFFB, 10},
-  {0x101FD, 0x101FD, 2},
-  {0x102E0, 0x102E0, 2},
-  {0x10376, 0x1037A, 18},
-  {0x10400, 0x1044F, 9},
-  {0x104B0, 0x104D3, 9},
-  {0x104D8, 0x104FB, 9},
-  {0x10570, 0x1057A, 9},
-  {0x1057C, 0x1058A, 9},
-  {0x1058C, 0x10592, 9},
-  {0x10594, 0x10595, 9},
-  {0x10597, 0x105A1, 9},
-  {0x105A3, 0x105B1, 9},
-  {0x105B3, 0x105B9, 9},
-  {0x105BB, 0x105BC, 9},
-  {0x10780, 0x10780, 11},
-  {0x10781, 0x10782, 10},
-  {0x10783, 0x10785, 11},
-  {0x10787, 0x107B0, 11},
-  {0x107B2, 0x107BA, 11},
-  {0x10A01, 0x10A03, 10},
-  {0x10A05, 0x10A06, 10},
-  {0x10A0C, 0x10A0C, 10},
-  {0x10A0D, 0x10A0D, 2},
-  {0x10A0E, 0x10A0E, 10},
-  {0x10A0F, 0x10A0F, 18},
-  {0x10A38, 0x10A38, 18},
-  {0x10A39, 0x10A3A, 2},
-  {0x10A3F, 0x10A3F, 2},
-  {0x10AE5, 0x10AE5, 18},
-  {0x10AE6, 0x10AE6, 2},
-  {0x10C80, 0x10CB2, 9},
-  {0x10CC0, 0x10CF2, 9},
-  {0x10D24, 0x10D27, 18},
-  {0x10D4E, 0x10D4E, 10},
-  {0x10D50, 0x10D65, 9},
-  {0x10D69, 0x10D6D, 18},
-  {0x10D6F, 0x10D6F, 10},
-  {0x10D70, 0x10D85, 9},
-  {0x10EAB, 0x10EAC, 18},
-  {0x10EC5, 0x10EC5, 10},
-  {0x10EFA, 0x10EFB, 2},
-  {0x10EFC, 0x10EFC, 10},
-  {0x10EFD, 0x10EFF, 2},
-  {0x10F46, 0x10F47, 2},
-  {0x10F48, 0x10F4A, 18},
-  {0x10F4B, 0x10F4B, 2},
-  {0x10F4C, 0x10F4C, 18},
-  {0x10F4D, 0x10F50, 2},
-  {0x10F82, 0x10F82, 18},
-  {0x10F83, 0x10F83, 2},
-  {0x10F84, 0x10F84, 18},
-  {0x10F85, 0x10F85, 2},
-  {0x11001, 0x11001, 10},
-  {0x11038, 0x11045, 10},
-  {0x11046, 0x11046, 2},
-  {0x11070, 0x11070, 2},
-  {0x11073, 0x11074, 10},
-  {0x1107F, 0x1107F, 2},
-  {0x11080, 0x11081, 10},
-  {0x110B3, 0x110B6, 10},
-  {0x110B9, 0x110BA, 2},
-  {0x110BD, 0x110BD, 10},
-  {0x110C2, 0x110C2, 10},
-  {0x110CD, 0x110CD, 10},
-  {0x11100, 0x11102, 18},
-  {0x11127, 0x1112B, 10},
-  {0x1112D, 0x11132, 10},
-  {0x11133, 0x11134, 2},
-  {0x11173, 0x11173, 2},
-  {0x11180, 0x11181, 10},
-  {0x111B6, 0x111BE, 10},
-  {0x111C0, 0x111C0, 0},
-  {0x111C9, 0x111C9, 10},
-  {0x111CA, 0x111CA, 2},
-  {0x111CB, 0x111CC, 10},
-  {0x111CF, 0x111CF, 10},
-  {0x1122F, 0x11231, 10},
-  {0x11234, 0x11234, 10},
-  {0x11235, 0x11235, 0},
-  {0x11236, 0x11236, 2},
-  {0x11237, 0x11237, 10},
-  {0x1123E, 0x1123E, 10},
-  {0x11241, 0x11241, 10},
-  {0x112DF, 0x112DF, 10},
-  {0x112E3, 0x112E8, 10},
-  {0x112E9, 0x112EA, 2},
-  {0x11300, 0x11301, 10},
-  {0x1133B, 0x1133C, 2},
-  {0x11340, 0x11340, 10},
-  {0x1134D, 0x1134D, 0},
-  {0x11366, 0x1136C, 18},
-  {0x11370, 0x11374, 18},
-  {0x113BB, 0x113C0, 10},
-  {0x113CE, 0x113CE, 2},
-  {0x113CF, 0x113CF, 0},
-  {0x113D0, 0x113D0, 2},
-  {0x113D2, 0x113D2, 10},
-  {0x113E1, 0x113E2, 10},
-  {0x11438, 0x1143F, 10},
-  {0x11442, 0x11442, 2},
-  {0x11443, 0x11444, 10},
-  {0x11446, 0x11446, 2},
-  {0x1145E, 0x1145E, 18},
-  {0x114B3, 0x114B8, 10},
-  {0x114BA, 0x114BA, 10},
-  {0x114BF, 0x114C0, 10},
-  {0x114C2, 0x114C3, 2},
-  {0x115B2, 0x115B5, 10},
-  {0x115BC, 0x115BD, 10},
-  {0x115BF, 0x115C0, 2},
-  {0x115DC, 0x115DD, 10},
-  {0x11633, 0x1163A, 10},
-  {0x1163D, 0x1163D, 10},
-  {0x1163F, 0x1163F, 2},
-  {0x11640, 0x11640, 10},
-  {0x116AB, 0x116AB, 10},
-  {0x116AD, 0x116AD, 10},
-  {0x116B0, 0x116B5, 10},
-  {0x116B6, 0x116B6, 0},
-  {0x116B7, 0x116B7, 2},
-  {0x1171D, 0x1171D, 10},
-  {0x1171F, 0x1171F, 10},
-  {0x11722, 0x11725, 10},
-  {0x11727, 0x1172A, 10},
-  {0x1172B, 0x1172B, 2},
-  {0x1182F, 0x11837, 10},
-  {0x11839, 0x1183A, 2},
-  {0x118A0, 0x118DF, 9},
-  {0x1193B, 0x1193C, 10},
-  {0x1193D, 0x1193D, 0},
-  {0x1193E, 0x1193E, 2},
-  {0x11943, 0x11943, 2},
-  {0x119D4, 0x119D7, 10},
-  {0x119DA, 0x119DB, 10},
-  {0x119E0, 0x119E0, 2},
-  {0x11A01, 0x11A0A, 10},
-  {0x11A33, 0x11A33, 10},
-  {0x11A34, 0x11A34, 2},
-  {0x11A35, 0x11A38, 10},
-  {0x11A3B, 0x11A3E, 10},
-  {0x11A47, 0x11A47, 2},
-  {0x11A51, 0x11A56, 10},
-  {0x11A59, 0x11A5B, 10},
-  {0x11A8A, 0x11A96, 10},
-  {0x11A98, 0x11A98, 10},
-  {0x11A99, 0x11A99, 2},
-  {0x11B60, 0x11B60, 10},
-  {0x11B62, 0x11B64, 10},
-  {0x11B66, 0x11B66, 10},
-  {0x11C30, 0x11C36, 10},
-  {0x11C38, 0x11C3D, 10},
-  {0x11C3F, 0x11C3F, 2},
-  {0x11C92, 0x11CA7, 10},
-  {0x11CAA, 0x11CB0, 10},
-  {0x11CB2, 0x11CB3, 10},
-  {0x11CB5, 0x11CB6, 10},
-  {0x11D31, 0x11D36, 10},
-  {0x11D3A, 0x11D3A, 10},
-  {0x11D3C, 0x11D3D, 10},
-  {0x11D3F, 0x11D41, 10},
-  {0x11D42, 0x11D42, 2},
-  {0x11D43, 0x11D43, 10},
-  {0x11D44, 0x11D45, 2},
-  {0x11D47, 0x11D47, 10},
-  {0x11D90, 0x11D91, 10},
-  {0x11D95, 0x11D95, 10},
-  {0x11D97, 0x11D97, 2},
-  {0x11DD9, 0x11DD9, 10},
-  {0x11EF3, 0x11EF4, 10},
-  {0x11F00, 0x11F01, 10},
-  {0x11F36, 0x11F3A, 10},
-  {0x11F40, 0x11F40, 10},
-  {0x11F41, 0x11F41, 0},
-  {0x11F42, 0x11F42, 2},
-  {0x11F5A, 0x11F5A, 10},
-  {0x13430, 0x13440, 10},
-  {0x13447, 0x13455, 10},
-  {0x1611E, 0x16129, 10},
-  {0x1612D, 0x1612E, 10},
-  {0x1612F, 0x1612F, 2},
-  {0x16AF0, 0x16AF4, 2},
-  {0x16B30, 0x16B36, 18},
-  {0x16B40, 0x16B43, 10},
-  {0x16D40, 0x16D42, 10},
-  {0x16D6B, 0x16D6C, 10},
-  {0x16E40, 0x16E7F, 9},
-  {0x16EA0, 0x16EB8, 9},
-  {0x16EBB, 0x16ED3, 9},
-  {0x16F4F, 0x16F4F, 10},
-  {0x16F8F, 0x16F9F, 10},
-  {0x16FE0, 0x16FE1, 10},
-  {0x16FE3, 0x16FE4, 10},
-  {0x16FF0, 0x16FF1, 0},
-  {0x16FF2, 0x16FF3, 10},
-  {0x1AFF0, 0x1AFF3, 10},
-  {0x1AFF5, 0x1AFFB, 10},
-  {0x1AFFD, 0x1AFFE, 10},
-  {0x1BC9D, 0x1BC9D, 10},
-  {0x1BC9E, 0x1BC9E, 2},
-  {0x1BCA0, 0x1BCA3, 10},
-  {0x1CF00, 0x1CF2D, 10},
-  {0x1CF30, 0x1CF46, 10},
-  {0x1D165, 0x1D166, 0},
-  {0x1D167, 0x1D169, 2},
-  {0x1D16D, 0x1D172, 0},
-  {0x1D173, 0x1D17A, 10},
-  {0x1D17B, 0x1D182, 2},
-  {0x1D185, 0x1D189, 18},
-  {0x1D18A, 0x1D18B, 2},
-  {0x1D1AA, 0x1D1AD, 18},
-  {0x1D242, 0x1D244, 18},
-  {0x1D400, 0x1D421, 9},
-  {0x1D422, 0x1D423, 13},
-  {0x1D424, 0x1D454, 9},
-  {0x1D456, 0x1D457, 13},
-  {0x1D458, 0x1D489, 9},
-  {0x1D48A, 0x1D48B, 13},
-  {0x1D48C, 0x1D49C, 9},
-  {0x1D49E, 0x1D49F, 9},
-  {0x1D4A2, 0x1D4A2, 9},
-  {0x1D4A5, 0x1D4A6, 9},
-  {0x1D4A9, 0x1D4AC, 9},
-  {0x1D4AE, 0x1D4B9, 9},
-  {0x1D4BB, 0x1D4BB, 9},
-  {0x1D4BD, 0x1D4BD, 9},
-  {0x1D4BE, 0x1D4BF, 13},
-  {0x1D4C0, 0x1D4C3, 9},
-  {0x1D4C5, 0x1D4F1, 9},
-  {0x1D4F2, 0x1D4F3, 13},
-  {0x1D4F4, 0x1D505, 9},
-  {0x1D507, 0x1D50A, 9},
-  {0x1D50D, 0x1D514, 9},
-  {0x1D516, 0x1D51C, 9},
-  {0x1D51E, 0x1D525, 9},
-  {0x1D526, 0x1D527, 13},
-  {0x1D528, 0x1D539, 9},
-  {0x1D53B, 0x1D53E, 9},
-  {0x1D540, 0x1D544, 9},
-  {0x1D546, 0x1D546, 9},
-  {0x1D54A, 0x1D550, 9},
-  {0x1D552, 0x1D559, 9},
-  {0x1D55A, 0x1D55B, 13},
-  {0x1D55C, 0x1D58D, 9},
-  {0x1D58E, 0x1D58F, 13},
-  {0x1D590, 0x1D5C1, 9},
-  {0x1D5C2, 0x1D5C3, 13},
-  {0x1D5C4, 0x1D5F5, 9},
-  {0x1D5F6, 0x1D5F7, 13},
-  {0x1D5F8, 0x1D629, 9},
-  {0x1D62A, 0x1D62B, 13},
-  {0x1D62C, 0x1D65D, 9},
-  {0x1D65E, 0x1D65F, 13},
-  {0x1D660, 0x1D691, 9},
-  {0x1D692, 0x1D693, 13},
-  {0x1D694, 0x1D6A5, 9},
-  {0x1D6A8, 0x1D6C0, 9},
-  {0x1D6C2, 0x1D6DA, 9},
-  {0x1D6DC, 0x1D6FA, 9},
-  {0x1D6FC, 0x1D714, 9},
-  {0x1D716, 0x1D734, 9},
-  {0x1D736, 0x1D74E, 9},
-  {0x1D750, 0x1D76E, 9},
-  {0x1D770, 0x1D788, 9},
-  {0x1D78A, 0x1D7A8, 9},
-  {0x1D7AA, 0x1D7C2, 9},
-  {0x1D7C4, 0x1D7CB, 9},
-  {0x1DA00, 0x1DA36, 10},
-  {0x1DA3B, 0x1DA6C, 10},
-  {0x1DA75, 0x1DA75, 10},
-  {0x1DA84, 0x1DA84, 10},
-  {0x1DA9B, 0x1DA9F, 10},
-  {0x1DAA1, 0x1DAAF, 10},
-  {0x1DF00, 0x1DF09, 9},
-  {0x1DF0B, 0x1DF19, 9},
-  {0x1DF1A, 0x1DF1A, 13},
-  {0x1DF1B, 0x1DF1E, 9},
-  {0x1DF25, 0x1DF2A, 9},
-  {0x1E000, 0x1E006, 18},
-  {0x1E008, 0x1E018, 18},
-  {0x1E01B, 0x1E021, 18},
-  {0x1E023, 0x1E024, 18},
-  {0x1E026, 0x1E02A, 18},
-  {0x1E030, 0x1E04B, 11},
-  {0x1E04C, 0x1E04D, 15},
-  {0x1E04E, 0x1E067, 11},
-  {0x1E068, 0x1E068, 15},
-  {0x1E069, 0x1E06D, 11},
-  {0x1E08F, 0x1E08F, 18},
-  {0x1E130, 0x1E136, 18},
-  {0x1E137, 0x1E13D, 10},
-  {0x1E2AE, 0x1E2AE, 18},
-  {0x1E2EC, 0x1E2EF, 18},
-  {0x1E4EB, 0x1E4EB, 10},
-  {0x1E4EC, 0x1E4EE, 2},
-  {0x1E4EF, 0x1E4EF, 18},
-  {0x1E5EE, 0x1E5EE, 18},
-  {0x1E5EF, 0x1E5EF, 2},
-  {0x1E6E3, 0x1E6E3, 18},
-  {0x1E6E6, 0x1E6E6, 18},
-  {0x1E6EE, 0x1E6EF, 18},
-  {0x1E6F5, 0x1E6F5, 18},
-  {0x1E6FF, 0x1E6FF, 10},
-  {0x1E8D0, 0x1E8D6, 2},
-  {0x1E900, 0x1E943, 9},
-  {0x1E944, 0x1E949, 18},
-  {0x1E94A, 0x1E94A, 2},
-  {0x1E94B, 0x1E94B, 10},
-  {0x1F130, 0x1F149, 9},
-  {0x1F150, 0x1F169, 9},
-  {0x1F170, 0x1F189, 9},
-  {0x1F3FB, 0x1F3FF, 10},
-  {0xE0001, 0xE0001, 10},
-  {0xE0020, 0xE007F, 10},
-  {0xE0100, 0xE01EF, 10},
+// The information of the codes: the item (0, a fold item i as i + 1, or a
+// case map item j as 0x8000 | (j + 1)) and the classes (NK_CASE_CONTEXT_*).
+// Shared with src/encoding.c through case_info_unicode.gen.h.
+const struct nk_unicode_case_info NK_UNICODE_CASE_INFOS[] = {
+  {0x0000, 8},
+  {0x0000, 10},
+  {0x0001, 9},
+  {0x0002, 9},
+  {0x0003, 9},
+  {0x0004, 9},
+  {0x0005, 9},
+  {0x0006, 9},
+  {0x0007, 9},
+  {0x0008, 9},
+  {0x0009, 9},
+  {0x000A, 9},
+  {0x000B, 9},
+  {0x000C, 9},
+  {0x000D, 9},
+  {0x000E, 9},
+  {0x000F, 9},
+  {0x0010, 9},
+  {0x0011, 9},
+  {0x0012, 9},
+  {0x0013, 9},
+  {0x0014, 9},
+  {0x0015, 9},
+  {0x0016, 9},
+  {0x0017, 9},
+  {0x0018, 9},
+  {0x0019, 9},
+  {0x001A, 9},
+  {0x8001, 9},
+  {0x8002, 9},
+  {0x8003, 9},
+  {0x8004, 9},
+  {0x8005, 9},
+  {0x8006, 9},
+  {0x8007, 9},
+  {0x8008, 9},
+  {0x8009, 13},
+  {0x800A, 13},
+  {0x800B, 9},
+  {0x800C, 9},
+  {0x800D, 9},
+  {0x800E, 9},
+  {0x800F, 9},
+  {0x8010, 9},
+  {0x8011, 9},
+  {0x8012, 9},
+  {0x8013, 9},
+  {0x8014, 9},
+  {0x8015, 9},
+  {0x8016, 9},
+  {0x8017, 9},
+  {0x8018, 9},
+  {0x8019, 9},
+  {0x801A, 9},
+  {0x0000, 9},
+  {0x001B, 9},
+  {0x001C, 9},
+  {0x001D, 9},
+  {0x001E, 9},
+  {0x001F, 9},
+  {0x0020, 9},
+  {0x0021, 9},
+  {0x0022, 9},
+  {0x0023, 9},
+  {0x0024, 9},
+  {0x0025, 9},
+  {0x0026, 9},
+  {0x0027, 9},
+  {0x0028, 9},
+  {0x0029, 9},
+  {0x002A, 9},
+  {0x002B, 9},
+  {0x002C, 9},
+  {0x002D, 9},
+  {0x002E, 9},
+  {0x002F, 9},
+  {0x0030, 9},
+  {0x0031, 9},
+  {0x0032, 9},
+  {0x0033, 9},
+  {0x0034, 9},
+  {0x0035, 9},
+  {0x0036, 9},
+  {0x0037, 9},
+  {0x0038, 9},
+  {0x0039, 9},
+  {0x003A, 9},
+  {0x801B, 9},
+  {0x801C, 9},
+  {0x801D, 9},
+  {0x801E, 9},
+  {0x801F, 9},
+  {0x8020, 9},
+  {0x8021, 9},
+  {0x8022, 9},
+  {0x8023, 9},
+  {0x8024, 9},
+  {0x8025, 9},
+  {0x8026, 9},
+  {0x8027, 9},
+  {0x8028, 9},
+  {0x8029, 9},
+  {0x802A, 9},
+  {0x802B, 9},
+  {0x802C, 9},
+  {0x802D, 9},
+  {0x802E, 9},
+  {0x802F, 9},
+  {0x8030, 9},
+  {0x8031, 9},
+  {0x8032, 9},
+  {0x8033, 9},
+  {0x8034, 9},
+  {0x8035, 9},
+  {0x8036, 9},
+  {0x8037, 9},
+  {0x8038, 9},
+  {0x8039, 9},
+  {0x003B, 9},
+  {0x803A, 9},
+  {0x003C, 9},
+  {0x803B, 9},
+  {0x003D, 9},
+  {0x803C, 9},
+  {0x003E, 9},
+  {0x803D, 9},
+  {0x003F, 9},
+  {0x803E, 9},
+  {0x0040, 9},
+  {0x803F, 9},
+  {0x0041, 9},
+  {0x8040, 9},
+  {0x0042, 9},
+  {0x8041, 9},
+  {0x0043, 9},
+  {0x8042, 9},
+  {0x0044, 9},
+  {0x8043, 9},
+  {0x0045, 9},
+  {0x8044, 9},
+  {0x0046, 9},
+  {0x8045, 9},
+  {0x0047, 9},
+  {0x8046, 9},
+  {0x0048, 9},
+  {0x8047, 9},
+  {0x0049, 9},
+  {0x8048, 9},
+  {0x004A, 9},
+  {0x8049, 9},
+  {0x004B, 9},
+  {0x804A, 9},
+  {0x004C, 9},
+  {0x804B, 9},
+  {0x004D, 9},
+  {0x804C, 9},
+  {0x004E, 9},
+  {0x804D, 9},
+  {0x004F, 9},
+  {0x804E, 9},
+  {0x0050, 9},
+  {0x804F, 9},
+  {0x0051, 9},
+  {0x8050, 9},
+  {0x0052, 9},
+  {0x8051, 13},
+  {0x0053, 9},
+  {0x8052, 9},
+  {0x0054, 9},
+  {0x8053, 9},
+  {0x0055, 9},
+  {0x8054, 9},
+  {0x0056, 9},
+  {0x8055, 9},
+  {0x0057, 9},
+  {0x8056, 9},
+  {0x0058, 9},
+  {0x8057, 9},
+  {0x0059, 9},
+  {0x8058, 9},
+  {0x005A, 9},
+  {0x8059, 9},
+  {0x005B, 9},
+  {0x805A, 9},
+  {0x005C, 9},
+  {0x805B, 9},
+  {0x005D, 9},
+  {0x805C, 9},
+  {0x005E, 9},
+  {0x805D, 9},
+  {0x005F, 9},
+  {0x0060, 9},
+  {0x805E, 9},
+  {0x0061, 9},
+  {0x805F, 9},
+  {0x0062, 9},
+  {0x8060, 9},
+  {0x0063, 9},
+  {0x8061, 9},
+  {0x0064, 9},
+  {0x8062, 9},
+  {0x0065, 9},
+  {0x8063, 9},
+  {0x0066, 9},
+  {0x8064, 9},
+  {0x0067, 9},
+  {0x8065, 9},
+  {0x0068, 9},
+  {0x8066, 9},
+  {0x0069, 9},
+  {0x8067, 9},
+  {0x006A, 9},
+  {0x8068, 9},
+  {0x006B, 9},
+  {0x8069, 9},
+  {0x006C, 9},
+  {0x806A, 9},
+  {0x006D, 9},
+  {0x806B, 9},
+  {0x006E, 9},
+  {0x806C, 9},
+  {0x006F, 9},
+  {0x806D, 9},
+  {0x0070, 9},
+  {0x806E, 9},
+  {0x0071, 9},
+  {0x806F, 9},
+  {0x0072, 9},
+  {0x8070, 9},
+  {0x0073, 9},
+  {0x8071, 9},
+  {0x0074, 9},
+  {0x8072, 9},
+  {0x0075, 9},
+  {0x8073, 9},
+  {0x0076, 9},
+  {0x8074, 9},
+  {0x0077, 9},
+  {0x0078, 9},
+  {0x8075, 9},
+  {0x0079, 9},
+  {0x8076, 9},
+  {0x007A, 9},
+  {0x8077, 9},
+  {0x007B, 9},
+  {0x8078, 9},
+  {0x007C, 9},
+  {0x007D, 9},
+  {0x8079, 9},
+  {0x007E, 9},
+  {0x807A, 9},
+  {0x007F, 9},
+  {0x0080, 9},
+  {0x807B, 9},
+  {0x0081, 9},
+  {0x0082, 9},
+  {0x0083, 9},
+  {0x807C, 9},
+  {0x0084, 9},
+  {0x0085, 9},
+  {0x0086, 9},
+  {0x0087, 9},
+  {0x807D, 9},
+  {0x0088, 9},
+  {0x0089, 9},
+  {0x807E, 9},
+  {0x008A, 9},
+  {0x008B, 9},
+  {0x008C, 9},
+  {0x807F, 9},
+  {0x8080, 9},
+  {0x8081, 9},
+  {0x008D, 9},
+  {0x008E, 9},
+  {0x8082, 9},
+  {0x008F, 9},
+  {0x0090, 9},
+  {0x8083, 9},
+  {0x0091, 9},
+  {0x8084, 9},
+  {0x0092, 9},
+  {0x8085, 9},
+  {0x0093, 9},
+  {0x0094, 9},
+  {0x8086, 9},
+  {0x0095, 9},
+  {0x0096, 9},
+  {0x8087, 9},
+  {0x0097, 9},
+  {0x0098, 9},
+  {0x8088, 9},
+  {0x0099, 9},
+  {0x009A, 9},
+  {0x009B, 9},
+  {0x8089, 9},
+  {0x009C, 9},
+  {0x808A, 9},
+  {0x009D, 9},
+  {0x009E, 9},
+  {0x808B, 9},
+  {0x009F, 9},
+  {0x808C, 9},
+  {0x808D, 9},
+  {0x00A0, 9},
+  {0x00A1, 9},
+  {0x808E, 9},
+  {0x00A2, 9},
+  {0x00A3, 9},
+  {0x808F, 9},
+  {0x00A4, 9},
+  {0x00A5, 9},
+  {0x8090, 9},
+  {0x00A6, 9},
+  {0x8091, 9},
+  {0x00A7, 9},
+  {0x8092, 9},
+  {0x00A8, 9},
+  {0x8093, 9},
+  {0x00A9, 9},
+  {0x8094, 9},
+  {0x00AA, 9},
+  {0x8095, 9},
+  {0x00AB, 9},
+  {0x8096, 9},
+  {0x00AC, 9},
+  {0x8097, 9},
+  {0x00AD, 9},
+  {0x8098, 9},
+  {0x8099, 9},
+  {0x00AE, 9},
+  {0x809A, 9},
+  {0x00AF, 9},
+  {0x809B, 9},
+  {0x00B0, 9},
+  {0x809C, 9},
+  {0x00B1, 9},
+  {0x809D, 9},
+  {0x00B2, 9},
+  {0x809E, 9},
+  {0x00B3, 9},
+  {0x809F, 9},
+  {0x00B4, 9},
+  {0x80A0, 9},
+  {0x00B5, 9},
+  {0x80A1, 9},
+  {0x00B6, 9},
+  {0x80A2, 9},
+  {0x00B7, 9},
+  {0x00B8, 9},
+  {0x00B9, 9},
+  {0x80A3, 9},
+  {0x00BA, 9},
+  {0x80A4, 9},
+  {0x00BB, 9},
+  {0x00BC, 9},
+  {0x00BD, 9},
+  {0x80A5, 9},
+  {0x00BE, 9},
+  {0x80A6, 9},
+  {0x00BF, 9},
+  {0x80A7, 9},
+  {0x00C0, 9},
+  {0x80A8, 9},
+  {0x00C1, 9},
+  {0x80A9, 9},
+  {0x00C2, 9},
+  {0x80AA, 9},
+  {0x00C3, 9},
+  {0x80AB, 9},
+  {0x00C4, 9},
+  {0x80AC, 9},
+  {0x00C5, 9},
+  {0x80AD, 9},
+  {0x00C6, 9},
+  {0x80AE, 9},
+  {0x00C7, 9},
+  {0x80AF, 9},
+  {0x00C8, 9},
+  {0x80B0, 9},
+  {0x00C9, 9},
+  {0x80B1, 9},
+  {0x00CA, 9},
+  {0x80B2, 9},
+  {0x00CB, 9},
+  {0x80B3, 9},
+  {0x00CC, 9},
+  {0x80B4, 9},
+  {0x00CD, 9},
+  {0x80B5, 9},
+  {0x00CE, 9},
+  {0x80B6, 9},
+  {0x00CF, 9},
+  {0x80B7, 9},
+  {0x00D0, 9},
+  {0x80B8, 9},
+  {0x00D1, 9},
+  {0x00D2, 9},
+  {0x80B9, 9},
+  {0x00D3, 9},
+  {0x80BA, 9},
+  {0x00D4, 9},
+  {0x80BB, 9},
+  {0x00D5, 9},
+  {0x80BC, 9},
+  {0x00D6, 9},
+  {0x80BD, 9},
+  {0x00D7, 9},
+  {0x80BE, 9},
+  {0x00D8, 9},
+  {0x80BF, 9},
+  {0x00D9, 9},
+  {0x80C0, 9},
+  {0x00DA, 9},
+  {0x80C1, 9},
+  {0x00DB, 9},
+  {0x00DC, 9},
+  {0x80C2, 9},
+  {0x00DD, 9},
+  {0x00DE, 9},
+  {0x80C3, 9},
+  {0x80C4, 9},
+  {0x00DF, 9},
+  {0x80C5, 9},
+  {0x00E0, 9},
+  {0x00E1, 9},
+  {0x00E2, 9},
+  {0x00E3, 9},
+  {0x80C6, 9},
+  {0x00E4, 9},
+  {0x80C7, 13},
+  {0x00E5, 9},
+  {0x80C8, 9},
+  {0x00E6, 9},
+  {0x80C9, 9},
+  {0x00E7, 9},
+  {0x80CA, 9},
+  {0x80CB, 9},
+  {0x80CC, 9},
+  {0x80CD, 9},
+  {0x80CE, 9},
+  {0x80CF, 9},
+  {0x80D0, 9},
+  {0x80D1, 9},
+  {0x80D2, 9},
+  {0x80D3, 9},
+  {0x80D4, 9},
+  {0x80D5, 9},
+  {0x80D6, 9},
+  {0x80D7, 9},
+  {0x80D8, 9},
+  {0x80D9, 9},
+  {0x80DA, 9},
+  {0x80DB, 13},
+  {0x80DC, 9},
+  {0x80DD, 9},
+  {0x80DE, 9},
+  {0x80DF, 9},
+  {0x80E0, 9},
+  {0x80E1, 9},
+  {0x80E2, 9},
+  {0x80E3, 9},
+  {0x80E4, 9},
+  {0x80E5, 9},
+  {0x80E6, 9},
+  {0x80E7, 9},
+  {0x80E8, 9},
+  {0x80E9, 9},
+  {0x80EA, 9},
+  {0x80EB, 9},
+  {0x80EC, 9},
+  {0x80ED, 9},
+  {0x80EE, 9},
+  {0x80EF, 13},
+  {0x80F0, 9},
+  {0x0000, 11},
+  {0x0000, 15},
+  {0x0000, 18},
+  {0x0000, 2},
+  {0x00E8, 3},
+  {0x00E9, 9},
+  {0x80F1, 9},
+  {0x00EA, 9},
+  {0x80F2, 9},
+  {0x00EB, 9},
+  {0x80F3, 9},
+  {0x80F4, 9},
+  {0x80F5, 9},
+  {0x80F6, 9},
+  {0x00EC, 9},
+  {0x00ED, 9},
+  {0x00EE, 9},
+  {0x00EF, 9},
+  {0x00F0, 9},
+  {0x00F1, 9},
+  {0x00F2, 9},
+  {0x00F3, 9},
+  {0x00F4, 9},
+  {0x00F5, 9},
+  {0x00F6, 9},
+  {0x00F7, 9},
+  {0x00F8, 9},
+  {0x00F9, 9},
+  {0x00FA, 9},
+  {0x00FB, 9},
+  {0x00FC, 9},
+  {0x00FD, 9},
+  {0x00FE, 9},
+  {0x00FF, 9},
+  {0x0100, 9},
+  {0x0101, 9},
+  {0x0102, 9},
+  {0x0103, 9},
+  {0x0104, 9},
+  {0x0105, 9},
+  {0x0106, 9},
+  {0x0107, 9},
+  {0x0108, 9},
+  {0x0109, 9},
+  {0x010A, 9},
+  {0x010B, 9},
+  {0x010C, 9},
+  {0x010D, 9},
+  {0x010E, 9},
+  {0x80F7, 9},
+  {0x80F8, 9},
+  {0x80F9, 9},
+  {0x80FA, 9},
+  {0x010F, 9},
+  {0x80FB, 9},
+  {0x80FC, 9},
+  {0x80FD, 9},
+  {0x80FE, 9},
+  {0x80FF, 9},
+  {0x8100, 9},
+  {0x8101, 9},
+  {0x8102, 9},
+  {0x8103, 9},
+  {0x8104, 9},
+  {0x8105, 9},
+  {0x8106, 9},
+  {0x8107, 9},
+  {0x8108, 9},
+  {0x8109, 9},
+  {0x810A, 9},
+  {0x810B, 9},
+  {0x0110, 9},
+  {0x810C, 9},
+  {0x810D, 9},
+  {0x810E, 9},
+  {0x810F, 9},
+  {0x8110, 9},
+  {0x8111, 9},
+  {0x8112, 9},
+  {0x8113, 9},
+  {0x8114, 9},
+  {0x8115, 9},
+  {0x8116, 9},
+  {0x8117, 9},
+  {0x0111, 9},
+  {0x0112, 9},
+  {0x0113, 9},
+  {0x0114, 9},
+  {0x0115, 9},
+  {0x8118, 9},
+  {0x0116, 9},
+  {0x8119, 9},
+  {0x0117, 9},
+  {0x811A, 9},
+  {0x0118, 9},
+  {0x811B, 9},
+  {0x0119, 9},
+  {0x811C, 9},
+  {0x011A, 9},
+  {0x811D, 9},
+  {0x011B, 9},
+  {0x811E, 9},
+  {0x011C, 9},
+  {0x811F, 9},
+  {0x011D, 9},
+  {0x8120, 9},
+  {0x011E, 9},
+  {0x8121, 9},
+  {0x011F, 9},
+  {0x8122, 9},
+  {0x0120, 9},
+  {0x8123, 9},
+  {0x0121, 9},
+  {0x8124, 9},
+  {0x0122, 9},
+  {0x0123, 9},
+  {0x8125, 9},
+  {0x8126, 13},
+  {0x0124, 9},
+  {0x0125, 9},
+  {0x0126, 9},
+  {0x8127, 9},
+  {0x0127, 9},
+  {0x0128, 9},
+  {0x8128, 9},
+  {0x0129, 9},
+  {0x012A, 9},
+  {0x012B, 9},
+  {0x012C, 9},
+  {0x012D, 9},
+  {0x012E, 9},
+  {0x012F, 9},
+  {0x0130, 9},
+  {0x0131, 9},
+  {0x0132, 9},
+  {0x0133, 9},
+  {0x0134, 9},
+  {0x0135, 9},
+  {0x0136, 9},
+  {0x0137, 9},
+  {0x0138, 9},
+  {0x0139, 9},
+  {0x013A, 9},
+  {0x013B, 9},
+  {0x013C, 9},
+  {0x013D, 9},
+  {0x013E, 9},
+  {0x013F, 9},
+  {0x0140, 9},
+  {0x0141, 9},
+  {0x0142, 9},
+  {0x0143, 9},
+  {0x0144, 9},
+  {0x0145, 9},
+  {0x0146, 9},
+  {0x0147, 9},
+  {0x0148, 9},
+  {0x0149, 9},
+  {0x014A, 9},
+  {0x014B, 9},
+  {0x014C, 9},
+  {0x014D, 9},
+  {0x014E, 9},
+  {0x014F, 9},
+  {0x0150, 9},
+  {0x0151, 9},
+  {0x0152, 9},
+  {0x0153, 9},
+  {0x0154, 9},
+  {0x0155, 9},
+  {0x0156, 9},
+  {0x0157, 9},
+  {0x0158, 9},
+  {0x0159, 9},
+  {0x015A, 9},
+  {0x015B, 9},
+  {0x8129, 9},
+  {0x812A, 9},
+  {0x812B, 9},
+  {0x812C, 9},
+  {0x812D, 9},
+  {0x812E, 9},
+  {0x812F, 9},
+  {0x8130, 9},
+  {0x8131, 9},
+  {0x8132, 9},
+  {0x8133, 9},
+  {0x8134, 9},
+  {0x8135, 9},
+  {0x8136, 9},
+  {0x8137, 9},
+  {0x8138, 9},
+  {0x8139, 9},
+  {0x813A, 9},
+  {0x813B, 9},
+  {0x813C, 9},
+  {0x813D, 9},
+  {0x813E, 9},
+  {0x813F, 9},
+  {0x8140, 9},
+  {0x8141, 9},
+  {0x8142, 9},
+  {0x8143, 9},
+  {0x8144, 9},
+  {0x8145, 9},
+  {0x8146, 9},
+  {0x8147, 9},
+  {0x8148, 9},
+  {0x8149, 9},
+  {0x814A, 9},
+  {0x814B, 9},
+  {0x814C, 9},
+  {0x814D, 9},
+  {0x814E, 9},
+  {0x814F, 13},
+  {0x8150, 9},
+  {0x8151, 13},
+  {0x8152, 9},
+  {0x8153, 9},
+  {0x8154, 9},
+  {0x8155, 9},
+  {0x8156, 9},
+  {0x8157, 9},
+  {0x8158, 9},
+  {0x015C, 9},
+  {0x8159, 9},
+  {0x015D, 9},
+  {0x815A, 9},
+  {0x015E, 9},
+  {0x815B, 9},
+  {0x015F, 9},
+  {0x815C, 9},
+  {0x0160, 9},
+  {0x815D, 9},
+  {0x0161, 9},
+  {0x815E, 9},
+  {0x0162, 9},
+  {0x815F, 9},
+  {0x0163, 9},
+  {0x8160, 9},
+  {0x0164, 9},
+  {0x8161, 9},
+  {0x0165, 9},
+  {0x8162, 9},
+  {0x0166, 9},
+  {0x8163, 9},
+  {0x0167, 9},
+  {0x8164, 9},
+  {0x0168, 9},
+  {0x8165, 9},
+  {0x0169, 9},
+  {0x8166, 9},
+  {0x016A, 9},
+  {0x8167, 9},
+  {0x016B, 9},
+  {0x8168, 9},
+  {0x016C, 9},
+  {0x8169, 9},
+  {0x016D, 9},
+  {0x816A, 9},
+  {0x016E, 9},
+  {0x816B, 9},
+  {0x016F, 9},
+  {0x816C, 9},
+  {0x0170, 9},
+  {0x816D, 9},
+  {0x0171, 9},
+  {0x816E, 9},
+  {0x0172, 9},
+  {0x816F, 9},
+  {0x0173, 9},
+  {0x8170, 9},
+  {0x0174, 9},
+  {0x8171, 9},
+  {0x0175, 9},
+  {0x8172, 9},
+  {0x0176, 9},
+  {0x8173, 9},
+  {0x0177, 9},
+  {0x8174, 9},
+  {0x0178, 9},
+  {0x8175, 9},
+  {0x0179, 9},
+  {0x8176, 9},
+  {0x017A, 9},
+  {0x8177, 9},
+  {0x017B, 9},
+  {0x8178, 9},
+  {0x017C, 9},
+  {0x8179, 9},
+  {0x017D, 9},
+  {0x817A, 9},
+  {0x017E, 9},
+  {0x817B, 9},
+  {0x017F, 9},
+  {0x817C, 9},
+  {0x0180, 9},
+  {0x817D, 9},
+  {0x0181, 9},
+  {0x817E, 9},
+  {0x0182, 9},
+  {0x817F, 9},
+  {0x0183, 9},
+  {0x8180, 9},
+  {0x0184, 9},
+  {0x8181, 9},
+  {0x0185, 9},
+  {0x8182, 9},
+  {0x0186, 9},
+  {0x8183, 9},
+  {0x0187, 9},
+  {0x8184, 9},
+  {0x0188, 9},
+  {0x0189, 9},
+  {0x8185, 9},
+  {0x018A, 9},
+  {0x8186, 9},
+  {0x018B, 9},
+  {0x8187, 9},
+  {0x018C, 9},
+  {0x8188, 9},
+  {0x018D, 9},
+  {0x8189, 9},
+  {0x018E, 9},
+  {0x818A, 9},
+  {0x018F, 9},
+  {0x818B, 9},
+  {0x818C, 9},
+  {0x0190, 9},
+  {0x818D, 9},
+  {0x0191, 9},
+  {0x818E, 9},
+  {0x0192, 9},
+  {0x818F, 9},
+  {0x0193, 9},
+  {0x8190, 9},
+  {0x0194, 9},
+  {0x8191, 9},
+  {0x0195, 9},
+  {0x8192, 9},
+  {0x0196, 9},
+  {0x8193, 9},
+  {0x0197, 9},
+  {0x8194, 9},
+  {0x0198, 9},
+  {0x8195, 9},
+  {0x0199, 9},
+  {0x8196, 9},
+  {0x019A, 9},
+  {0x8197, 9},
+  {0x019B, 9},
+  {0x8198, 9},
+  {0x019C, 9},
+  {0x8199, 9},
+  {0x019D, 9},
+  {0x819A, 9},
+  {0x019E, 9},
+  {0x819B, 9},
+  {0x019F, 9},
+  {0x819C, 9},
+  {0x01A0, 9},
+  {0x819D, 9},
+  {0x01A1, 9},
+  {0x819E, 9},
+  {0x01A2, 9},
+  {0x819F, 9},
+  {0x01A3, 9},
+  {0x81A0, 9},
+  {0x01A4, 9},
+  {0x81A1, 9},
+  {0x01A5, 9},
+  {0x81A2, 9},
+  {0x01A6, 9},
+  {0x81A3, 9},
+  {0x01A7, 9},
+  {0x81A4, 9},
+  {0x01A8, 9},
+  {0x81A5, 9},
+  {0x01A9, 9},
+  {0x81A6, 9},
+  {0x01AA, 9},
+  {0x81A7, 9},
+  {0x01AB, 9},
+  {0x81A8, 9},
+  {0x01AC, 9},
+  {0x81A9, 9},
+  {0x01AD, 9},
+  {0x81AA, 9},
+  {0x01AE, 9},
+  {0x81AB, 9},
+  {0x01AF, 9},
+  {0x81AC, 9},
+  {0x01B0, 9},
+  {0x81AD, 9},
+  {0x01B1, 9},
+  {0x81AE, 9},
+  {0x01B2, 9},
+  {0x81AF, 9},
+  {0x01B3, 9},
+  {0x81B0, 9},
+  {0x01B4, 9},
+  {0x81B1, 9},
+  {0x01B5, 9},
+  {0x81B2, 9},
+  {0x01B6, 9},
+  {0x81B3, 9},
+  {0x01B7, 9},
+  {0x81B4, 9},
+  {0x01B8, 9},
+  {0x81B5, 9},
+  {0x01B9, 9},
+  {0x81B6, 9},
+  {0x01BA, 9},
+  {0x81B7, 9},
+  {0x01BB, 9},
+  {0x81B8, 9},
+  {0x01BC, 9},
+  {0x81B9, 9},
+  {0x01BD, 9},
+  {0x81BA, 9},
+  {0x01BE, 9},
+  {0x81BB, 9},
+  {0x01BF, 9},
+  {0x81BC, 9},
+  {0x01C0, 9},
+  {0x01C1, 9},
+  {0x01C2, 9},
+  {0x01C3, 9},
+  {0x01C4, 9},
+  {0x01C5, 9},
+  {0x01C6, 9},
+  {0x01C7, 9},
+  {0x01C8, 9},
+  {0x01C9, 9},
+  {0x01CA, 9},
+  {0x01CB, 9},
+  {0x01CC, 9},
+  {0x01CD, 9},
+  {0x01CE, 9},
+  {0x01CF, 9},
+  {0x01D0, 9},
+  {0x01D1, 9},
+  {0x01D2, 9},
+  {0x01D3, 9},
+  {0x01D4, 9},
+  {0x01D5, 9},
+  {0x01D6, 9},
+  {0x01D7, 9},
+  {0x01D8, 9},
+  {0x01D9, 9},
+  {0x01DA, 9},
+  {0x01DB, 9},
+  {0x01DC, 9},
+  {0x01DD, 9},
+  {0x01DE, 9},
+  {0x01DF, 9},
+  {0x01E0, 9},
+  {0x01E1, 9},
+  {0x01E2, 9},
+  {0x01E3, 9},
+  {0x01E4, 9},
+  {0x01E5, 9},
+  {0x81BD, 9},
+  {0x81BE, 9},
+  {0x81BF, 9},
+  {0x81C0, 9},
+  {0x81C1, 9},
+  {0x81C2, 9},
+  {0x81C3, 9},
+  {0x81C4, 9},
+  {0x81C5, 9},
+  {0x81C6, 9},
+  {0x81C7, 9},
+  {0x81C8, 9},
+  {0x81C9, 9},
+  {0x81CA, 9},
+  {0x81CB, 9},
+  {0x81CC, 9},
+  {0x81CD, 9},
+  {0x81CE, 9},
+  {0x81CF, 9},
+  {0x81D0, 9},
+  {0x81D1, 9},
+  {0x81D2, 9},
+  {0x81D3, 9},
+  {0x81D4, 9},
+  {0x81D5, 9},
+  {0x81D6, 9},
+  {0x81D7, 9},
+  {0x81D8, 9},
+  {0x81D9, 9},
+  {0x81DA, 9},
+  {0x81DB, 9},
+  {0x81DC, 9},
+  {0x81DD, 9},
+  {0x81DE, 9},
+  {0x81DF, 9},
+  {0x81E0, 9},
+  {0x81E1, 9},
+  {0x81E2, 9},
+  {0x01E6, 9},
+  {0x01E7, 9},
+  {0x01E8, 9},
+  {0x01E9, 9},
+  {0x01EA, 9},
+  {0x01EB, 9},
+  {0x01EC, 9},
+  {0x01ED, 9},
+  {0x01EE, 9},
+  {0x01EF, 9},
+  {0x01F0, 9},
+  {0x01F1, 9},
+  {0x01F2, 9},
+  {0x01F3, 9},
+  {0x01F4, 9},
+  {0x01F5, 9},
+  {0x01F6, 9},
+  {0x01F7, 9},
+  {0x01F8, 9},
+  {0x01F9, 9},
+  {0x01FA, 9},
+  {0x01FB, 9},
+  {0x01FC, 9},
+  {0x01FD, 9},
+  {0x01FE, 9},
+  {0x01FF, 9},
+  {0x0200, 9},
+  {0x0201, 9},
+  {0x0202, 9},
+  {0x0203, 9},
+  {0x0204, 9},
+  {0x0205, 9},
+  {0x0206, 9},
+  {0x0207, 9},
+  {0x0208, 9},
+  {0x0209, 9},
+  {0x020A, 9},
+  {0x020B, 9},
+  {0x020C, 9},
+  {0x020D, 9},
+  {0x020E, 9},
+  {0x81E3, 9},
+  {0x81E4, 9},
+  {0x81E5, 9},
+  {0x81E6, 9},
+  {0x81E7, 9},
+  {0x81E8, 9},
+  {0x81E9, 9},
+  {0x81EA, 9},
+  {0x81EB, 9},
+  {0x81EC, 9},
+  {0x81ED, 9},
+  {0x81EE, 9},
+  {0x81EF, 9},
+  {0x81F0, 9},
+  {0x81F1, 9},
+  {0x81F2, 9},
+  {0x81F3, 9},
+  {0x81F4, 9},
+  {0x81F5, 9},
+  {0x81F6, 9},
+  {0x81F7, 9},
+  {0x81F8, 9},
+  {0x81F9, 9},
+  {0x81FA, 9},
+  {0x81FB, 9},
+  {0x81FC, 9},
+  {0x81FD, 9},
+  {0x81FE, 9},
+  {0x81FF, 9},
+  {0x8200, 9},
+  {0x8201, 9},
+  {0x8202, 9},
+  {0x8203, 9},
+  {0x8204, 9},
+  {0x8205, 9},
+  {0x8206, 9},
+  {0x8207, 9},
+  {0x8208, 9},
+  {0x8209, 9},
+  {0x820A, 9},
+  {0x820B, 9},
+  {0x820C, 9},
+  {0x820D, 9},
+  {0x820E, 9},
+  {0x820F, 9},
+  {0x8210, 9},
+  {0x8211, 9},
+  {0x8212, 9},
+  {0x8213, 9},
+  {0x8214, 9},
+  {0x8215, 9},
+  {0x8216, 9},
+  {0x8217, 9},
+  {0x8218, 9},
+  {0x8219, 9},
+  {0x821A, 9},
+  {0x821B, 9},
+  {0x821C, 9},
+  {0x821D, 9},
+  {0x821E, 9},
+  {0x821F, 9},
+  {0x8220, 9},
+  {0x8221, 9},
+  {0x8222, 9},
+  {0x8223, 9},
+  {0x8224, 9},
+  {0x8225, 9},
+  {0x8226, 9},
+  {0x8227, 9},
+  {0x8228, 9},
+  {0x8229, 9},
+  {0x822A, 9},
+  {0x822B, 9},
+  {0x822C, 9},
+  {0x822D, 9},
+  {0x822E, 9},
+  {0x822F, 9},
+  {0x8230, 9},
+  {0x8231, 9},
+  {0x8232, 9},
+  {0x8233, 9},
+  {0x8234, 9},
+  {0x8235, 9},
+  {0x8236, 9},
+  {0x8237, 9},
+  {0x8238, 9},
+  {0x8239, 9},
+  {0x823A, 9},
+  {0x823B, 9},
+  {0x823C, 9},
+  {0x823D, 9},
+  {0x823E, 9},
+  {0x823F, 9},
+  {0x8240, 9},
+  {0x8241, 9},
+  {0x8242, 9},
+  {0x8243, 9},
+  {0x8244, 9},
+  {0x8245, 9},
+  {0x8246, 9},
+  {0x8247, 9},
+  {0x8248, 9},
+  {0x8249, 9},
+  {0x824A, 9},
+  {0x824B, 9},
+  {0x824C, 9},
+  {0x824D, 9},
+  {0x824E, 9},
+  {0x824F, 9},
+  {0x8250, 9},
+  {0x8251, 9},
+  {0x8252, 9},
+  {0x8253, 9},
+  {0x8254, 9},
+  {0x8255, 9},
+  {0x8256, 9},
+  {0x8257, 9},
+  {0x8258, 9},
+  {0x8259, 9},
+  {0x825A, 9},
+  {0x825B, 9},
+  {0x825C, 9},
+  {0x825D, 9},
+  {0x825E, 9},
+  {0x825F, 9},
+  {0x8260, 9},
+  {0x8261, 9},
+  {0x8262, 9},
+  {0x8263, 9},
+  {0x8264, 9},
+  {0x8265, 9},
+  {0x8266, 9},
+  {0x020F, 9},
+  {0x0210, 9},
+  {0x0211, 9},
+  {0x0212, 9},
+  {0x0213, 9},
+  {0x0214, 9},
+  {0x0000, 0},
+  {0x0215, 9},
+  {0x0216, 9},
+  {0x0217, 9},
+  {0x0218, 9},
+  {0x0219, 9},
+  {0x021A, 9},
+  {0x021B, 9},
+  {0x021C, 9},
+  {0x021D, 9},
+  {0x021E, 9},
+  {0x8267, 9},
+  {0x021F, 9},
+  {0x0220, 9},
+  {0x0221, 9},
+  {0x0222, 9},
+  {0x0223, 9},
+  {0x0224, 9},
+  {0x0225, 9},
+  {0x0226, 9},
+  {0x0227, 9},
+  {0x0228, 9},
+  {0x0229, 9},
+  {0x022A, 9},
+  {0x022B, 9},
+  {0x022C, 9},
+  {0x022D, 9},
+  {0x022E, 9},
+  {0x022F, 9},
+  {0x0230, 9},
+  {0x0231, 9},
+  {0x0232, 9},
+  {0x0233, 9},
+  {0x0234, 9},
+  {0x0235, 9},
+  {0x0236, 9},
+  {0x0237, 9},
+  {0x0238, 9},
+  {0x0239, 9},
+  {0x023A, 9},
+  {0x023B, 9},
+  {0x023C, 9},
+  {0x023D, 9},
+  {0x023E, 9},
+  {0x023F, 9},
+  {0x0240, 9},
+  {0x0241, 9},
+  {0x0242, 9},
+  {0x0243, 9},
+  {0x0244, 9},
+  {0x0245, 9},
+  {0x0246, 9},
+  {0x0247, 9},
+  {0x0248, 9},
+  {0x0249, 9},
+  {0x024A, 9},
+  {0x024B, 9},
+  {0x024C, 9},
+  {0x8268, 9},
+  {0x8269, 9},
+  {0x826A, 9},
+  {0x0000, 13},
+  {0x024D, 9},
+  {0x826B, 9},
+  {0x024E, 9},
+  {0x826C, 9},
+  {0x024F, 9},
+  {0x826D, 9},
+  {0x0250, 9},
+  {0x826E, 9},
+  {0x0251, 9},
+  {0x826F, 9},
+  {0x0252, 9},
+  {0x8270, 9},
+  {0x0253, 9},
+  {0x8271, 9},
+  {0x0254, 9},
+  {0x8272, 9},
+  {0x0255, 9},
+  {0x8273, 9},
+  {0x0256, 9},
+  {0x8274, 9},
+  {0x0257, 9},
+  {0x8275, 9},
+  {0x0258, 9},
+  {0x8276, 9},
+  {0x0259, 9},
+  {0x8277, 9},
+  {0x025A, 9},
+  {0x8278, 9},
+  {0x025B, 9},
+  {0x8279, 9},
+  {0x025C, 9},
+  {0x827A, 9},
+  {0x025D, 9},
+  {0x827B, 9},
+  {0x025E, 9},
+  {0x827C, 9},
+  {0x025F, 9},
+  {0x827D, 9},
+  {0x0260, 9},
+  {0x827E, 9},
+  {0x0261, 9},
+  {0x827F, 9},
+  {0x0262, 9},
+  {0x8280, 9},
+  {0x0263, 9},
+  {0x8281, 13},
+  {0x0264, 9},
+  {0x8282, 9},
+  {0x0265, 9},
+  {0x8283, 9},
+  {0x0266, 9},
+  {0x8284, 9},
+  {0x0267, 9},
+  {0x8285, 9},
+  {0x0268, 9},
+  {0x8286, 9},
+  {0x0269, 9},
+  {0x8287, 9},
+  {0x026A, 9},
+  {0x8288, 9},
+  {0x026B, 9},
+  {0x8289, 9},
+  {0x026C, 9},
+  {0x828A, 9},
+  {0x026D, 9},
+  {0x828B, 9},
+  {0x026E, 9},
+  {0x828C, 9},
+  {0x026F, 9},
+  {0x828D, 9},
+  {0x0270, 9},
+  {0x828E, 9},
+  {0x0271, 9},
+  {0x828F, 9},
+  {0x0272, 9},
+  {0x8290, 9},
+  {0x0273, 9},
+  {0x8291, 9},
+  {0x0274, 9},
+  {0x8292, 9},
+  {0x0275, 9},
+  {0x8293, 9},
+  {0x0276, 9},
+  {0x8294, 9},
+  {0x0277, 9},
+  {0x8295, 9},
+  {0x0278, 9},
+  {0x8296, 9},
+  {0x0279, 9},
+  {0x8297, 9},
+  {0x027A, 9},
+  {0x8298, 9},
+  {0x027B, 9},
+  {0x8299, 9},
+  {0x027C, 9},
+  {0x829A, 9},
+  {0x027D, 9},
+  {0x829B, 9},
+  {0x027E, 9},
+  {0x829C, 9},
+  {0x027F, 9},
+  {0x829D, 9},
+  {0x0280, 9},
+  {0x829E, 9},
+  {0x0281, 9},
+  {0x829F, 9},
+  {0x0282, 9},
+  {0x82A0, 9},
+  {0x0283, 9},
+  {0x82A1, 9},
+  {0x0284, 9},
+  {0x82A2, 9},
+  {0x0285, 9},
+  {0x82A3, 9},
+  {0x0286, 9},
+  {0x82A4, 9},
+  {0x0287, 9},
+  {0x82A5, 9},
+  {0x0288, 9},
+  {0x82A6, 9},
+  {0x0289, 9},
+  {0x82A7, 9},
+  {0x028A, 9},
+  {0x82A8, 9},
+  {0x028B, 9},
+  {0x82A9, 9},
+  {0x028C, 9},
+  {0x82AA, 9},
+  {0x028D, 9},
+  {0x82AB, 9},
+  {0x028E, 9},
+  {0x82AC, 9},
+  {0x028F, 9},
+  {0x82AD, 9},
+  {0x0290, 9},
+  {0x82AE, 9},
+  {0x0291, 9},
+  {0x82AF, 9},
+  {0x0292, 9},
+  {0x82B0, 9},
+  {0x0293, 9},
+  {0x82B1, 9},
+  {0x0294, 9},
+  {0x82B2, 9},
+  {0x0295, 9},
+  {0x82B3, 9},
+  {0x0296, 9},
+  {0x82B4, 9},
+  {0x0297, 9},
+  {0x82B5, 9},
+  {0x0298, 9},
+  {0x0299, 9},
+  {0x029A, 9},
+  {0x029B, 9},
+  {0x029C, 9},
+  {0x029D, 9},
+  {0x029E, 9},
+  {0x029F, 9},
+  {0x82B6, 9},
+  {0x02A0, 9},
+  {0x82B7, 9},
+  {0x02A1, 9},
+  {0x82B8, 9},
+  {0x02A2, 9},
+  {0x82B9, 9},
+  {0x02A3, 9},
+  {0x82BA, 9},
+  {0x02A4, 9},
+  {0x82BB, 9},
+  {0x02A5, 9},
+  {0x82BC, 9},
+  {0x02A6, 9},
+  {0x82BD, 9},
+  {0x02A7, 9},
+  {0x82BE, 9},
+  {0x02A8, 9},
+  {0x82BF, 9},
+  {0x02A9, 9},
+  {0x82C0, 9},
+  {0x02AA, 9},
+  {0x82C1, 9},
+  {0x02AB, 9},
+  {0x82C2, 9},
+  {0x02AC, 9},
+  {0x82C3, 9},
+  {0x02AD, 9},
+  {0x82C4, 9},
+  {0x02AE, 9},
+  {0x82C5, 9},
+  {0x02AF, 9},
+  {0x82C6, 9},
+  {0x02B0, 9},
+  {0x82C7, 9},
+  {0x02B1, 9},
+  {0x82C8, 9},
+  {0x02B2, 9},
+  {0x82C9, 9},
+  {0x02B3, 9},
+  {0x82CA, 9},
+  {0x02B4, 9},
+  {0x82CB, 13},
+  {0x02B5, 9},
+  {0x82CC, 9},
+  {0x02B6, 9},
+  {0x82CD, 9},
+  {0x02B7, 9},
+  {0x82CE, 9},
+  {0x02B8, 9},
+  {0x82CF, 9},
+  {0x02B9, 9},
+  {0x82D0, 9},
+  {0x02BA, 9},
+  {0x82D1, 9},
+  {0x02BB, 9},
+  {0x82D2, 9},
+  {0x02BC, 9},
+  {0x82D3, 9},
+  {0x02BD, 9},
+  {0x82D4, 9},
+  {0x02BE, 9},
+  {0x82D5, 9},
+  {0x02BF, 9},
+  {0x82D6, 9},
+  {0x02C0, 9},
+  {0x82D7, 9},
+  {0x02C1, 9},
+  {0x82D8, 9},
+  {0x02C2, 9},
+  {0x82D9, 9},
+  {0x02C3, 9},
+  {0x82DA, 9},
+  {0x02C4, 9},
+  {0x82DB, 9},
+  {0x02C5, 9},
+  {0x82DC, 9},
+  {0x02C6, 9},
+  {0x82DD, 9},
+  {0x02C7, 9},
+  {0x82DE, 9},
+  {0x02C8, 9},
+  {0x82DF, 9},
+  {0x02C9, 9},
+  {0x82E0, 9},
+  {0x02CA, 9},
+  {0x82E1, 9},
+  {0x02CB, 9},
+  {0x82E2, 9},
+  {0x02CC, 9},
+  {0x82E3, 9},
+  {0x02CD, 9},
+  {0x82E4, 9},
+  {0x02CE, 9},
+  {0x82E5, 9},
+  {0x82E6, 9},
+  {0x82E7, 9},
+  {0x82E8, 9},
+  {0x82E9, 9},
+  {0x82EA, 9},
+  {0x82EB, 9},
+  {0x82EC, 9},
+  {0x82ED, 9},
+  {0x02CF, 9},
+  {0x02D0, 9},
+  {0x02D1, 9},
+  {0x02D2, 9},
+  {0x02D3, 9},
+  {0x02D4, 9},
+  {0x02D5, 9},
+  {0x02D6, 9},
+  {0x82EE, 9},
+  {0x82EF, 9},
+  {0x82F0, 9},
+  {0x82F1, 9},
+  {0x82F2, 9},
+  {0x82F3, 9},
+  {0x02D7, 9},
+  {0x02D8, 9},
+  {0x02D9, 9},
+  {0x02DA, 9},
+  {0x02DB, 9},
+  {0x02DC, 9},
+  {0x82F4, 9},
+  {0x82F5, 9},
+  {0x82F6, 9},
+  {0x82F7, 9},
+  {0x82F8, 9},
+  {0x82F9, 9},
+  {0x82FA, 9},
+  {0x82FB, 9},
+  {0x02DD, 9},
+  {0x02DE, 9},
+  {0x02DF, 9},
+  {0x02E0, 9},
+  {0x02E1, 9},
+  {0x02E2, 9},
+  {0x02E3, 9},
+  {0x02E4, 9},
+  {0x82FC, 9},
+  {0x82FD, 9},
+  {0x82FE, 9},
+  {0x82FF, 9},
+  {0x8300, 9},
+  {0x8301, 9},
+  {0x8302, 9},
+  {0x8303, 9},
+  {0x02E5, 9},
+  {0x02E6, 9},
+  {0x02E7, 9},
+  {0x02E8, 9},
+  {0x02E9, 9},
+  {0x02EA, 9},
+  {0x02EB, 9},
+  {0x02EC, 9},
+  {0x8304, 9},
+  {0x8305, 9},
+  {0x8306, 9},
+  {0x8307, 9},
+  {0x8308, 9},
+  {0x8309, 9},
+  {0x02ED, 9},
+  {0x02EE, 9},
+  {0x02EF, 9},
+  {0x02F0, 9},
+  {0x02F1, 9},
+  {0x02F2, 9},
+  {0x02F3, 9},
+  {0x830A, 9},
+  {0x02F4, 9},
+  {0x830B, 9},
+  {0x02F5, 9},
+  {0x830C, 9},
+  {0x02F6, 9},
+  {0x830D, 9},
+  {0x02F7, 9},
+  {0x02F8, 9},
+  {0x02F9, 9},
+  {0x02FA, 9},
+  {0x830E, 9},
+  {0x830F, 9},
+  {0x8310, 9},
+  {0x8311, 9},
+  {0x8312, 9},
+  {0x8313, 9},
+  {0x8314, 9},
+  {0x8315, 9},
+  {0x02FB, 9},
+  {0x02FC, 9},
+  {0x02FD, 9},
+  {0x02FE, 9},
+  {0x02FF, 9},
+  {0x0300, 9},
+  {0x0301, 9},
+  {0x0302, 9},
+  {0x8316, 9},
+  {0x8317, 9},
+  {0x8318, 9},
+  {0x8319, 9},
+  {0x831A, 9},
+  {0x831B, 9},
+  {0x831C, 9},
+  {0x831D, 9},
+  {0x831E, 9},
+  {0x831F, 9},
+  {0x8320, 9},
+  {0x8321, 9},
+  {0x8322, 9},
+  {0x8323, 9},
+  {0x0303, 9},
+  {0x0304, 9},
+  {0x0305, 9},
+  {0x0306, 9},
+  {0x0307, 9},
+  {0x0308, 9},
+  {0x0309, 9},
+  {0x030A, 9},
+  {0x030B, 9},
+  {0x030C, 9},
+  {0x030D, 9},
+  {0x030E, 9},
+  {0x030F, 9},
+  {0x0310, 9},
+  {0x0311, 9},
+  {0x0312, 9},
+  {0x0313, 9},
+  {0x0314, 9},
+  {0x0315, 9},
+  {0x0316, 9},
+  {0x0317, 9},
+  {0x0318, 9},
+  {0x0319, 9},
+  {0x031A, 9},
+  {0x031B, 9},
+  {0x031C, 9},
+  {0x031D, 9},
+  {0x031E, 9},
+  {0x031F, 9},
+  {0x0320, 9},
+  {0x0321, 9},
+  {0x0322, 9},
+  {0x0323, 9},
+  {0x0324, 9},
+  {0x0325, 9},
+  {0x0326, 9},
+  {0x0327, 9},
+  {0x0328, 9},
+  {0x0329, 9},
+  {0x032A, 9},
+  {0x032B, 9},
+  {0x032C, 9},
+  {0x032D, 9},
+  {0x032E, 9},
+  {0x032F, 9},
+  {0x0330, 9},
+  {0x0331, 9},
+  {0x0332, 9},
+  {0x8324, 9},
+  {0x8325, 9},
+  {0x0333, 9},
+  {0x0334, 9},
+  {0x0335, 9},
+  {0x0336, 9},
+  {0x0337, 9},
+  {0x0338, 9},
+  {0x0339, 9},
+  {0x033A, 9},
+  {0x033B, 9},
+  {0x033C, 9},
+  {0x033D, 9},
+  {0x033E, 9},
+  {0x033F, 9},
+  {0x0340, 9},
+  {0x0341, 9},
+  {0x0342, 9},
+  {0x0343, 9},
+  {0x0344, 9},
+  {0x0345, 9},
+  {0x0346, 9},
+  {0x0347, 9},
+  {0x8326, 9},
+  {0x8327, 9},
+  {0x0348, 9},
+  {0x0349, 9},
+  {0x034A, 9},
+  {0x034B, 9},
+  {0x034C, 9},
+  {0x034D, 9},
+  {0x034E, 9},
+  {0x034F, 9},
+  {0x8328, 9},
+  {0x8329, 9},
+  {0x0350, 9},
+  {0x0351, 9},
+  {0x0352, 9},
+  {0x832A, 9},
+  {0x0353, 9},
+  {0x0354, 9},
+  {0x0355, 9},
+  {0x0356, 9},
+  {0x0357, 9},
+  {0x0358, 9},
+  {0x0359, 9},
+  {0x035A, 9},
+  {0x035B, 9},
+  {0x035C, 9},
+  {0x035D, 9},
+  {0x035E, 9},
+  {0x035F, 9},
+  {0x0360, 9},
+  {0x0361, 9},
+  {0x0362, 9},
+  {0x0363, 9},
+  {0x0364, 9},
+  {0x0365, 9},
+  {0x0366, 9},
+  {0x0367, 9},
+  {0x832B, 9},
+  {0x0368, 9},
+  {0x0369, 9},
+  {0x036A, 9},
+  {0x036B, 9},
+  {0x036C, 9},
+  {0x036D, 9},
+  {0x036E, 9},
+  {0x036F, 9},
+  {0x0370, 9},
+  {0x0371, 9},
+  {0x0372, 9},
+  {0x0373, 9},
+  {0x0374, 9},
+  {0x0375, 9},
+  {0x0376, 9},
+  {0x0377, 9},
+  {0x832C, 9},
+  {0x832D, 9},
+  {0x832E, 9},
+  {0x832F, 9},
+  {0x8330, 9},
+  {0x8331, 9},
+  {0x8332, 9},
+  {0x8333, 9},
+  {0x8334, 9},
+  {0x8335, 9},
+  {0x8336, 9},
+  {0x8337, 9},
+  {0x8338, 9},
+  {0x8339, 9},
+  {0x833A, 9},
+  {0x833B, 9},
+  {0x0378, 9},
+  {0x833C, 9},
+  {0x0379, 9},
+  {0x037A, 9},
+  {0x037B, 9},
+  {0x037C, 9},
+  {0x037D, 9},
+  {0x037E, 9},
+  {0x037F, 9},
+  {0x0380, 9},
+  {0x0381, 9},
+  {0x0382, 9},
+  {0x0383, 9},
+  {0x0384, 9},
+  {0x0385, 9},
+  {0x0386, 9},
+  {0x0387, 9},
+  {0x0388, 9},
+  {0x0389, 9},
+  {0x038A, 9},
+  {0x038B, 9},
+  {0x038C, 9},
+  {0x038D, 9},
+  {0x038E, 9},
+  {0x038F, 9},
+  {0x0390, 9},
+  {0x0391, 9},
+  {0x0392, 9},
+  {0x833D, 9},
+  {0x833E, 9},
+  {0x833F, 9},
+  {0x8340, 9},
+  {0x8341, 9},
+  {0x8342, 9},
+  {0x8343, 9},
+  {0x8344, 9},
+  {0x8345, 9},
+  {0x8346, 9},
+  {0x8347, 9},
+  {0x8348, 9},
+  {0x8349, 9},
+  {0x834A, 9},
+  {0x834B, 9},
+  {0x834C, 9},
+  {0x834D, 9},
+  {0x834E, 9},
+  {0x834F, 9},
+  {0x8350, 9},
+  {0x8351, 9},
+  {0x8352, 9},
+  {0x8353, 9},
+  {0x8354, 9},
+  {0x8355, 9},
+  {0x8356, 9},
+  {0x0393, 9},
+  {0x0394, 9},
+  {0x0395, 9},
+  {0x0396, 9},
+  {0x0397, 9},
+  {0x0398, 9},
+  {0x0399, 9},
+  {0x039A, 9},
+  {0x039B, 9},
+  {0x039C, 9},
+  {0x039D, 9},
+  {0x039E, 9},
+  {0x039F, 9},
+  {0x03A0, 9},
+  {0x03A1, 9},
+  {0x03A2, 9},
+  {0x03A3, 9},
+  {0x03A4, 9},
+  {0x03A5, 9},
+  {0x03A6, 9},
+  {0x03A7, 9},
+  {0x03A8, 9},
+  {0x03A9, 9},
+  {0x03AA, 9},
+  {0x03AB, 9},
+  {0x03AC, 9},
+  {0x03AD, 9},
+  {0x03AE, 9},
+  {0x03AF, 9},
+  {0x03B0, 9},
+  {0x03B1, 9},
+  {0x03B2, 9},
+  {0x03B3, 9},
+  {0x03B4, 9},
+  {0x03B5, 9},
+  {0x03B6, 9},
+  {0x03B7, 9},
+  {0x03B8, 9},
+  {0x03B9, 9},
+  {0x03BA, 9},
+  {0x03BB, 9},
+  {0x03BC, 9},
+  {0x03BD, 9},
+  {0x03BE, 9},
+  {0x03BF, 9},
+  {0x03C0, 9},
+  {0x03C1, 9},
+  {0x03C2, 9},
+  {0x8357, 9},
+  {0x8358, 9},
+  {0x8359, 9},
+  {0x835A, 9},
+  {0x835B, 9},
+  {0x835C, 9},
+  {0x835D, 9},
+  {0x835E, 9},
+  {0x835F, 9},
+  {0x8360, 9},
+  {0x8361, 9},
+  {0x8362, 9},
+  {0x8363, 9},
+  {0x8364, 9},
+  {0x8365, 9},
+  {0x8366, 9},
+  {0x8367, 9},
+  {0x8368, 9},
+  {0x8369, 9},
+  {0x836A, 9},
+  {0x836B, 9},
+  {0x836C, 9},
+  {0x836D, 9},
+  {0x836E, 9},
+  {0x836F, 9},
+  {0x8370, 9},
+  {0x8371, 9},
+  {0x8372, 9},
+  {0x8373, 9},
+  {0x8374, 9},
+  {0x8375, 9},
+  {0x8376, 9},
+  {0x8377, 9},
+  {0x8378, 9},
+  {0x8379, 9},
+  {0x837A, 9},
+  {0x837B, 9},
+  {0x837C, 9},
+  {0x837D, 9},
+  {0x837E, 9},
+  {0x837F, 9},
+  {0x8380, 9},
+  {0x8381, 9},
+  {0x8382, 9},
+  {0x8383, 9},
+  {0x8384, 9},
+  {0x8385, 9},
+  {0x8386, 9},
+  {0x03C3, 9},
+  {0x8387, 9},
+  {0x03C4, 9},
+  {0x03C5, 9},
+  {0x03C6, 9},
+  {0x8388, 9},
+  {0x8389, 9},
+  {0x03C7, 9},
+  {0x838A, 9},
+  {0x03C8, 9},
+  {0x838B, 9},
+  {0x03C9, 9},
+  {0x838C, 9},
+  {0x03CA, 9},
+  {0x03CB, 9},
+  {0x03CC, 9},
+  {0x03CD, 9},
+  {0x03CE, 9},
+  {0x838D, 9},
+  {0x03CF, 9},
+  {0x838E, 9},
+  {0x03D0, 9},
+  {0x03D1, 9},
+  {0x03D2, 9},
+  {0x838F, 9},
+  {0x03D3, 9},
+  {0x8390, 9},
+  {0x03D4, 9},
+  {0x8391, 9},
+  {0x03D5, 9},
+  {0x8392, 9},
+  {0x03D6, 9},
+  {0x8393, 9},
+  {0x03D7, 9},
+  {0x8394, 9},
+  {0x03D8, 9},
+  {0x8395, 9},
+  {0x03D9, 9},
+  {0x8396, 9},
+  {0x03DA, 9},
+  {0x8397, 9},
+  {0x03DB, 9},
+  {0x8398, 9},
+  {0x03DC, 9},
+  {0x8399, 9},
+  {0x03DD, 9},
+  {0x839A, 9},
+  {0x03DE, 9},
+  {0x839B, 9},
+  {0x03DF, 9},
+  {0x839C, 9},
+  {0x03E0, 9},
+  {0x839D, 9},
+  {0x03E1, 9},
+  {0x839E, 9},
+  {0x03E2, 9},
+  {0x839F, 9},
+  {0x03E3, 9},
+  {0x83A0, 9},
+  {0x03E4, 9},
+  {0x83A1, 9},
+  {0x03E5, 9},
+  {0x83A2, 9},
+  {0x03E6, 9},
+  {0x83A3, 9},
+  {0x03E7, 9},
+  {0x83A4, 9},
+  {0x03E8, 9},
+  {0x83A5, 9},
+  {0x03E9, 9},
+  {0x83A6, 9},
+  {0x03EA, 9},
+  {0x83A7, 9},
+  {0x03EB, 9},
+  {0x83A8, 9},
+  {0x03EC, 9},
+  {0x83A9, 9},
+  {0x03ED, 9},
+  {0x83AA, 9},
+  {0x03EE, 9},
+  {0x83AB, 9},
+  {0x03EF, 9},
+  {0x83AC, 9},
+  {0x03F0, 9},
+  {0x83AD, 9},
+  {0x03F1, 9},
+  {0x83AE, 9},
+  {0x03F2, 9},
+  {0x83AF, 9},
+  {0x03F3, 9},
+  {0x83B0, 9},
+  {0x03F4, 9},
+  {0x83B1, 9},
+  {0x03F5, 9},
+  {0x83B2, 9},
+  {0x03F6, 9},
+  {0x83B3, 9},
+  {0x03F7, 9},
+  {0x83B4, 9},
+  {0x03F8, 9},
+  {0x83B5, 9},
+  {0x03F9, 9},
+  {0x83B6, 9},
+  {0x03FA, 9},
+  {0x83B7, 9},
+  {0x03FB, 9},
+  {0x83B8, 9},
+  {0x03FC, 9},
+  {0x83B9, 9},
+  {0x03FD, 9},
+  {0x83BA, 9},
+  {0x03FE, 9},
+  {0x83BB, 9},
+  {0x03FF, 9},
+  {0x83BC, 9},
+  {0x0400, 9},
+  {0x83BD, 9},
+  {0x0401, 9},
+  {0x83BE, 9},
+  {0x0402, 9},
+  {0x83BF, 9},
+  {0x0403, 9},
+  {0x83C0, 9},
+  {0x0404, 9},
+  {0x83C1, 9},
+  {0x0405, 9},
+  {0x83C2, 9},
+  {0x0406, 9},
+  {0x83C3, 9},
+  {0x83C4, 9},
+  {0x83C5, 9},
+  {0x83C6, 9},
+  {0x83C7, 9},
+  {0x83C8, 9},
+  {0x83C9, 9},
+  {0x83CA, 9},
+  {0x83CB, 9},
+  {0x83CC, 9},
+  {0x83CD, 9},
+  {0x83CE, 9},
+  {0x83CF, 9},
+  {0x83D0, 9},
+  {0x83D1, 9},
+  {0x83D2, 9},
+  {0x83D3, 9},
+  {0x83D4, 9},
+  {0x83D5, 9},
+  {0x83D6, 9},
+  {0x83D7, 9},
+  {0x83D8, 9},
+  {0x83D9, 9},
+  {0x83DA, 9},
+  {0x83DB, 9},
+  {0x83DC, 9},
+  {0x83DD, 9},
+  {0x83DE, 9},
+  {0x83DF, 9},
+  {0x83E0, 9},
+  {0x83E1, 9},
+  {0x83E2, 9},
+  {0x83E3, 9},
+  {0x83E4, 9},
+  {0x83E5, 9},
+  {0x83E6, 9},
+  {0x83E7, 9},
+  {0x83E8, 9},
+  {0x83E9, 9},
+  {0x83EA, 9},
+  {0x83EB, 9},
+  {0x0407, 9},
+  {0x83EC, 9},
+  {0x0408, 9},
+  {0x83ED, 9},
+  {0x0409, 9},
+  {0x83EE, 9},
+  {0x040A, 9},
+  {0x83EF, 9},
+  {0x040B, 9},
+  {0x83F0, 9},
+  {0x040C, 9},
+  {0x83F1, 9},
+  {0x040D, 9},
+  {0x83F2, 9},
+  {0x040E, 9},
+  {0x83F3, 9},
+  {0x040F, 9},
+  {0x83F4, 9},
+  {0x0410, 9},
+  {0x83F5, 9},
+  {0x0411, 9},
+  {0x83F6, 9},
+  {0x0412, 9},
+  {0x83F7, 9},
+  {0x0413, 9},
+  {0x83F8, 9},
+  {0x0414, 9},
+  {0x83F9, 9},
+  {0x0415, 9},
+  {0x83FA, 9},
+  {0x0416, 9},
+  {0x83FB, 9},
+  {0x0417, 9},
+  {0x83FC, 9},
+  {0x0418, 9},
+  {0x83FD, 9},
+  {0x0419, 9},
+  {0x83FE, 9},
+  {0x041A, 9},
+  {0x83FF, 9},
+  {0x041B, 9},
+  {0x8400, 9},
+  {0x041C, 9},
+  {0x8401, 9},
+  {0x041D, 9},
+  {0x8402, 9},
+  {0x041E, 9},
+  {0x8403, 9},
+  {0x041F, 9},
+  {0x8404, 9},
+  {0x0420, 9},
+  {0x8405, 9},
+  {0x0421, 9},
+  {0x8406, 9},
+  {0x0422, 9},
+  {0x8407, 9},
+  {0x0423, 9},
+  {0x8408, 9},
+  {0x0424, 9},
+  {0x8409, 9},
+  {0x0425, 9},
+  {0x840A, 9},
+  {0x0426, 9},
+  {0x840B, 9},
+  {0x0427, 9},
+  {0x840C, 9},
+  {0x0428, 9},
+  {0x840D, 9},
+  {0x0429, 9},
+  {0x840E, 9},
+  {0x042A, 9},
+  {0x840F, 9},
+  {0x042B, 9},
+  {0x8410, 9},
+  {0x042C, 9},
+  {0x8411, 9},
+  {0x042D, 9},
+  {0x8412, 9},
+  {0x042E, 9},
+  {0x8413, 9},
+  {0x042F, 9},
+  {0x8414, 9},
+  {0x0430, 9},
+  {0x8415, 9},
+  {0x0431, 9},
+  {0x8416, 9},
+  {0x0432, 9},
+  {0x8417, 9},
+  {0x0433, 9},
+  {0x8418, 9},
+  {0x0434, 9},
+  {0x8419, 9},
+  {0x0435, 9},
+  {0x841A, 9},
+  {0x0436, 9},
+  {0x841B, 9},
+  {0x0437, 9},
+  {0x841C, 9},
+  {0x0438, 9},
+  {0x841D, 9},
+  {0x0439, 9},
+  {0x841E, 9},
+  {0x043A, 9},
+  {0x841F, 9},
+  {0x043B, 9},
+  {0x8420, 9},
+  {0x043C, 9},
+  {0x8421, 9},
+  {0x043D, 9},
+  {0x8422, 9},
+  {0x043E, 9},
+  {0x8423, 9},
+  {0x043F, 9},
+  {0x8424, 9},
+  {0x0440, 9},
+  {0x8425, 9},
+  {0x0441, 9},
+  {0x8426, 9},
+  {0x0442, 9},
+  {0x8427, 9},
+  {0x0443, 9},
+  {0x8428, 9},
+  {0x0444, 9},
+  {0x8429, 9},
+  {0x0445, 9},
+  {0x842A, 9},
+  {0x0446, 9},
+  {0x842B, 9},
+  {0x0447, 9},
+  {0x842C, 9},
+  {0x0448, 9},
+  {0x842D, 9},
+  {0x0449, 9},
+  {0x842E, 9},
+  {0x044A, 9},
+  {0x842F, 9},
+  {0x044B, 9},
+  {0x8430, 9},
+  {0x044C, 9},
+  {0x8431, 9},
+  {0x044D, 9},
+  {0x8432, 9},
+  {0x044E, 9},
+  {0x8433, 9},
+  {0x044F, 9},
+  {0x8434, 9},
+  {0x0450, 9},
+  {0x8435, 9},
+  {0x0451, 9},
+  {0x8436, 9},
+  {0x0452, 9},
+  {0x8437, 9},
+  {0x0453, 9},
+  {0x8438, 9},
+  {0x0454, 9},
+  {0x0455, 9},
+  {0x8439, 9},
+  {0x0456, 9},
+  {0x843A, 9},
+  {0x0457, 9},
+  {0x843B, 9},
+  {0x0458, 9},
+  {0x843C, 9},
+  {0x0459, 9},
+  {0x843D, 9},
+  {0x045A, 9},
+  {0x843E, 9},
+  {0x045B, 9},
+  {0x045C, 9},
+  {0x843F, 9},
+  {0x045D, 9},
+  {0x8440, 9},
+  {0x8441, 9},
+  {0x045E, 9},
+  {0x8442, 9},
+  {0x045F, 9},
+  {0x8443, 9},
+  {0x0460, 9},
+  {0x8444, 9},
+  {0x0461, 9},
+  {0x8445, 9},
+  {0x0462, 9},
+  {0x8446, 9},
+  {0x0463, 9},
+  {0x8447, 9},
+  {0x0464, 9},
+  {0x8448, 9},
+  {0x0465, 9},
+  {0x8449, 9},
+  {0x0466, 9},
+  {0x844A, 9},
+  {0x0467, 9},
+  {0x844B, 9},
+  {0x0468, 9},
+  {0x0469, 9},
+  {0x046A, 9},
+  {0x046B, 9},
+  {0x046C, 9},
+  {0x046D, 9},
+  {0x046E, 9},
+  {0x046F, 9},
+  {0x0470, 9},
+  {0x0471, 9},
+  {0x844C, 9},
+  {0x0472, 9},
+  {0x844D, 9},
+  {0x0473, 9},
+  {0x844E, 9},
+  {0x0474, 9},
+  {0x844F, 9},
+  {0x0475, 9},
+  {0x8450, 9},
+  {0x0476, 9},
+  {0x8451, 9},
+  {0x0477, 9},
+  {0x8452, 9},
+  {0x0478, 9},
+  {0x8453, 9},
+  {0x0479, 9},
+  {0x047A, 9},
+  {0x047B, 9},
+  {0x047C, 9},
+  {0x8454, 9},
+  {0x047D, 9},
+  {0x8455, 9},
+  {0x047E, 9},
+  {0x047F, 9},
+  {0x8456, 9},
+  {0x0480, 9},
+  {0x8457, 9},
+  {0x0481, 9},
+  {0x8458, 9},
+  {0x0482, 9},
+  {0x8459, 9},
+  {0x0483, 9},
+  {0x845A, 9},
+  {0x0484, 9},
+  {0x845B, 9},
+  {0x0485, 9},
+  {0x845C, 9},
+  {0x0486, 9},
+  {0x845D, 9},
+  {0x0487, 9},
+  {0x0488, 9},
+  {0x845E, 9},
+  {0x845F, 9},
+  {0x0489, 9},
+  {0x048A, 9},
+  {0x048B, 9},
+  {0x048C, 9},
+  {0x048D, 9},
+  {0x048E, 9},
+  {0x048F, 9},
+  {0x0490, 9},
+  {0x0491, 9},
+  {0x0492, 9},
+  {0x0493, 9},
+  {0x0494, 9},
+  {0x0495, 9},
+  {0x0496, 9},
+  {0x0497, 9},
+  {0x0498, 9},
+  {0x0499, 9},
+  {0x049A, 9},
+  {0x049B, 9},
+  {0x049C, 9},
+  {0x049D, 9},
+  {0x049E, 9},
+  {0x049F, 9},
+  {0x04A0, 9},
+  {0x04A1, 9},
+  {0x04A2, 9},
+  {0x04A3, 9},
+  {0x04A4, 9},
+  {0x04A5, 9},
+  {0x04A6, 9},
+  {0x04A7, 9},
+  {0x04A8, 9},
+  {0x04A9, 9},
+  {0x04AA, 9},
+  {0x04AB, 9},
+  {0x04AC, 9},
+  {0x04AD, 9},
+  {0x04AE, 9},
+  {0x04AF, 9},
+  {0x04B0, 9},
+  {0x04B1, 9},
+  {0x04B2, 9},
+  {0x04B3, 9},
+  {0x04B4, 9},
+  {0x04B5, 9},
+  {0x04B6, 9},
+  {0x04B7, 9},
+  {0x04B8, 9},
+  {0x04B9, 9},
+  {0x04BA, 9},
+  {0x04BB, 9},
+  {0x04BC, 9},
+  {0x04BD, 9},
+  {0x04BE, 9},
+  {0x04BF, 9},
+  {0x04C0, 9},
+  {0x04C1, 9},
+  {0x04C2, 9},
+  {0x04C3, 9},
+  {0x04C4, 9},
+  {0x04C5, 9},
+  {0x04C6, 9},
+  {0x04C7, 9},
+  {0x04C8, 9},
+  {0x04C9, 9},
+  {0x04CA, 9},
+  {0x04CB, 9},
+  {0x04CC, 9},
+  {0x04CD, 9},
+  {0x04CE, 9},
+  {0x04CF, 9},
+  {0x04D0, 9},
+  {0x04D1, 9},
+  {0x04D2, 9},
+  {0x04D3, 9},
+  {0x04D4, 9},
+  {0x04D5, 9},
+  {0x04D6, 9},
+  {0x04D7, 9},
+  {0x04D8, 9},
+  {0x04D9, 9},
+  {0x04DA, 9},
+  {0x04DB, 9},
+  {0x04DC, 9},
+  {0x04DD, 9},
+  {0x04DE, 9},
+  {0x04DF, 9},
+  {0x04E0, 9},
+  {0x04E1, 9},
+  {0x04E2, 9},
+  {0x04E3, 9},
+  {0x04E4, 9},
+  {0x04E5, 9},
+  {0x04E6, 9},
+  {0x04E7, 9},
+  {0x04E8, 9},
+  {0x04E9, 9},
+  {0x04EA, 9},
+  {0x04EB, 9},
+  {0x04EC, 9},
+  {0x04ED, 9},
+  {0x04EE, 9},
+  {0x04EF, 9},
+  {0x04F0, 9},
+  {0x04F1, 9},
+  {0x04F2, 9},
+  {0x04F3, 9},
+  {0x04F4, 9},
+  {0x04F5, 9},
+  {0x04F6, 9},
+  {0x04F7, 9},
+  {0x04F8, 9},
+  {0x04F9, 9},
+  {0x04FA, 9},
+  {0x04FB, 9},
+  {0x04FC, 9},
+  {0x04FD, 9},
+  {0x04FE, 9},
+  {0x8460, 9},
+  {0x8461, 9},
+  {0x8462, 9},
+  {0x8463, 9},
+  {0x8464, 9},
+  {0x8465, 9},
+  {0x8466, 9},
+  {0x8467, 9},
+  {0x8468, 9},
+  {0x8469, 9},
+  {0x846A, 9},
+  {0x846B, 9},
+  {0x846C, 9},
+  {0x846D, 9},
+  {0x846E, 9},
+  {0x846F, 9},
+  {0x8470, 9},
+  {0x8471, 9},
+  {0x8472, 9},
+  {0x8473, 9},
+  {0x8474, 9},
+  {0x8475, 9},
+  {0x8476, 9},
+  {0x8477, 9},
+  {0x8478, 9},
+  {0x8479, 9},
+  {0x04FF, 9},
+  {0x0500, 9},
+  {0x0501, 9},
+  {0x0502, 9},
+  {0x0503, 9},
+  {0x0504, 9},
+  {0x0505, 9},
+  {0x0506, 9},
+  {0x0507, 9},
+  {0x0508, 9},
+  {0x0509, 9},
+  {0x050A, 9},
+  {0x050B, 9},
+  {0x050C, 9},
+  {0x050D, 9},
+  {0x050E, 9},
+  {0x050F, 9},
+  {0x0510, 9},
+  {0x0511, 9},
+  {0x0512, 9},
+  {0x0513, 9},
+  {0x0514, 9},
+  {0x0515, 9},
+  {0x0516, 9},
+  {0x0517, 9},
+  {0x0518, 9},
+  {0x0519, 9},
+  {0x051A, 9},
+  {0x051B, 9},
+  {0x051C, 9},
+  {0x051D, 9},
+  {0x051E, 9},
+  {0x051F, 9},
+  {0x0520, 9},
+  {0x0521, 9},
+  {0x0522, 9},
+  {0x0523, 9},
+  {0x0524, 9},
+  {0x0525, 9},
+  {0x0526, 9},
+  {0x847A, 9},
+  {0x847B, 9},
+  {0x847C, 9},
+  {0x847D, 9},
+  {0x847E, 9},
+  {0x847F, 9},
+  {0x8480, 9},
+  {0x8481, 9},
+  {0x8482, 9},
+  {0x8483, 9},
+  {0x8484, 9},
+  {0x8485, 9},
+  {0x8486, 9},
+  {0x8487, 9},
+  {0x8488, 9},
+  {0x8489, 9},
+  {0x848A, 9},
+  {0x848B, 9},
+  {0x848C, 9},
+  {0x848D, 9},
+  {0x848E, 9},
+  {0x848F, 9},
+  {0x8490, 9},
+  {0x8491, 9},
+  {0x8492, 9},
+  {0x8493, 9},
+  {0x8494, 9},
+  {0x8495, 9},
+  {0x8496, 9},
+  {0x8497, 9},
+  {0x8498, 9},
+  {0x8499, 9},
+  {0x849A, 9},
+  {0x849B, 9},
+  {0x849C, 9},
+  {0x849D, 9},
+  {0x849E, 9},
+  {0x849F, 9},
+  {0x84A0, 9},
+  {0x84A1, 9},
+  {0x0527, 9},
+  {0x0528, 9},
+  {0x0529, 9},
+  {0x052A, 9},
+  {0x052B, 9},
+  {0x052C, 9},
+  {0x052D, 9},
+  {0x052E, 9},
+  {0x052F, 9},
+  {0x0530, 9},
+  {0x0531, 9},
+  {0x0532, 9},
+  {0x0533, 9},
+  {0x0534, 9},
+  {0x0535, 9},
+  {0x0536, 9},
+  {0x0537, 9},
+  {0x0538, 9},
+  {0x0539, 9},
+  {0x053A, 9},
+  {0x053B, 9},
+  {0x053C, 9},
+  {0x053D, 9},
+  {0x053E, 9},
+  {0x053F, 9},
+  {0x0540, 9},
+  {0x0541, 9},
+  {0x0542, 9},
+  {0x0543, 9},
+  {0x0544, 9},
+  {0x0545, 9},
+  {0x0546, 9},
+  {0x0547, 9},
+  {0x0548, 9},
+  {0x0549, 9},
+  {0x054A, 9},
+  {0x84A2, 9},
+  {0x84A3, 9},
+  {0x84A4, 9},
+  {0x84A5, 9},
+  {0x84A6, 9},
+  {0x84A7, 9},
+  {0x84A8, 9},
+  {0x84A9, 9},
+  {0x84AA, 9},
+  {0x84AB, 9},
+  {0x84AC, 9},
+  {0x84AD, 9},
+  {0x84AE, 9},
+  {0x84AF, 9},
+  {0x84B0, 9},
+  {0x84B1, 9},
+  {0x84B2, 9},
+  {0x84B3, 9},
+  {0x84B4, 9},
+  {0x84B5, 9},
+  {0x84B6, 9},
+  {0x84B7, 9},
+  {0x84B8, 9},
+  {0x84B9, 9},
+  {0x84BA, 9},
+  {0x84BB, 9},
+  {0x84BC, 9},
+  {0x84BD, 9},
+  {0x84BE, 9},
+  {0x84BF, 9},
+  {0x84C0, 9},
+  {0x84C1, 9},
+  {0x84C2, 9},
+  {0x84C3, 9},
+  {0x84C4, 9},
+  {0x84C5, 9},
+  {0x054B, 9},
+  {0x054C, 9},
+  {0x054D, 9},
+  {0x054E, 9},
+  {0x054F, 9},
+  {0x0550, 9},
+  {0x0551, 9},
+  {0x0552, 9},
+  {0x0553, 9},
+  {0x0554, 9},
+  {0x0555, 9},
+  {0x0556, 9},
+  {0x0557, 9},
+  {0x0558, 9},
+  {0x0559, 9},
+  {0x055A, 9},
+  {0x055B, 9},
+  {0x055C, 9},
+  {0x055D, 9},
+  {0x055E, 9},
+  {0x055F, 9},
+  {0x0560, 9},
+  {0x0561, 9},
+  {0x0562, 9},
+  {0x0563, 9},
+  {0x0564, 9},
+  {0x0565, 9},
+  {0x0566, 9},
+  {0x0567, 9},
+  {0x0568, 9},
+  {0x0569, 9},
+  {0x056A, 9},
+  {0x056B, 9},
+  {0x056C, 9},
+  {0x056D, 9},
+  {0x84C6, 9},
+  {0x84C7, 9},
+  {0x84C8, 9},
+  {0x84C9, 9},
+  {0x84CA, 9},
+  {0x84CB, 9},
+  {0x84CC, 9},
+  {0x84CD, 9},
+  {0x84CE, 9},
+  {0x84CF, 9},
+  {0x84D0, 9},
+  {0x84D1, 9},
+  {0x84D2, 9},
+  {0x84D3, 9},
+  {0x84D4, 9},
+  {0x84D5, 9},
+  {0x84D6, 9},
+  {0x84D7, 9},
+  {0x84D8, 9},
+  {0x84D9, 9},
+  {0x84DA, 9},
+  {0x84DB, 9},
+  {0x84DC, 9},
+  {0x84DD, 9},
+  {0x84DE, 9},
+  {0x84DF, 9},
+  {0x84E0, 9},
+  {0x84E1, 9},
+  {0x84E2, 9},
+  {0x84E3, 9},
+  {0x84E4, 9},
+  {0x84E5, 9},
+  {0x84E6, 9},
+  {0x84E7, 9},
+  {0x84E8, 9},
+  {0x056E, 9},
+  {0x056F, 9},
+  {0x0570, 9},
+  {0x0571, 9},
+  {0x0572, 9},
+  {0x0573, 9},
+  {0x0574, 9},
+  {0x0575, 9},
+  {0x0576, 9},
+  {0x0577, 9},
+  {0x0578, 9},
+  {0x0579, 9},
+  {0x057A, 9},
+  {0x057B, 9},
+  {0x057C, 9},
+  {0x057D, 9},
+  {0x057E, 9},
+  {0x057F, 9},
+  {0x0580, 9},
+  {0x0581, 9},
+  {0x0582, 9},
+  {0x0583, 9},
+  {0x0584, 9},
+  {0x0585, 9},
+  {0x0586, 9},
+  {0x0587, 9},
+  {0x0588, 9},
+  {0x0589, 9},
+  {0x058A, 9},
+  {0x058B, 9},
+  {0x058C, 9},
+  {0x058D, 9},
+  {0x058E, 9},
+  {0x058F, 9},
+  {0x0590, 9},
+  {0x0591, 9},
+  {0x0592, 9},
+  {0x0593, 9},
+  {0x0594, 9},
+  {0x0595, 9},
+  {0x0596, 9},
+  {0x0597, 9},
+  {0x0598, 9},
+  {0x0599, 9},
+  {0x059A, 9},
+  {0x059B, 9},
+  {0x059C, 9},
+  {0x059D, 9},
+  {0x059E, 9},
+  {0x059F, 9},
+  {0x05A0, 9},
+  {0x84E9, 9},
+  {0x84EA, 9},
+  {0x84EB, 9},
+  {0x84EC, 9},
+  {0x84ED, 9},
+  {0x84EE, 9},
+  {0x84EF, 9},
+  {0x84F0, 9},
+  {0x84F1, 9},
+  {0x84F2, 9},
+  {0x84F3, 9},
+  {0x84F4, 9},
+  {0x84F5, 9},
+  {0x84F6, 9},
+  {0x84F7, 9},
+  {0x84F8, 9},
+  {0x84F9, 9},
+  {0x84FA, 9},
+  {0x84FB, 9},
+  {0x84FC, 9},
+  {0x84FD, 9},
+  {0x84FE, 9},
+  {0x84FF, 9},
+  {0x8500, 9},
+  {0x8501, 9},
+  {0x8502, 9},
+  {0x8503, 9},
+  {0x8504, 9},
+  {0x8505, 9},
+  {0x8506, 9},
+  {0x8507, 9},
+  {0x8508, 9},
+  {0x8509, 9},
+  {0x850A, 9},
+  {0x850B, 9},
+  {0x850C, 9},
+  {0x850D, 9},
+  {0x850E, 9},
+  {0x850F, 9},
+  {0x8510, 9},
+  {0x8511, 9},
+  {0x8512, 9},
+  {0x8513, 9},
+  {0x8514, 9},
+  {0x8515, 9},
+  {0x8516, 9},
+  {0x8517, 9},
+  {0x8518, 9},
+  {0x8519, 9},
+  {0x851A, 9},
+  {0x851B, 9},
+  {0x05A1, 9},
+  {0x05A2, 9},
+  {0x05A3, 9},
+  {0x05A4, 9},
+  {0x05A5, 9},
+  {0x05A6, 9},
+  {0x05A7, 9},
+  {0x05A8, 9},
+  {0x05A9, 9},
+  {0x05AA, 9},
+  {0x05AB, 9},
+  {0x05AC, 9},
+  {0x05AD, 9},
+  {0x05AE, 9},
+  {0x05AF, 9},
+  {0x05B0, 9},
+  {0x05B1, 9},
+  {0x05B2, 9},
+  {0x05B3, 9},
+  {0x05B4, 9},
+  {0x05B5, 9},
+  {0x05B6, 9},
+  {0x851C, 9},
+  {0x851D, 9},
+  {0x851E, 9},
+  {0x851F, 9},
+  {0x8520, 9},
+  {0x8521, 9},
+  {0x8522, 9},
+  {0x8523, 9},
+  {0x8524, 9},
+  {0x8525, 9},
+  {0x8526, 9},
+  {0x8527, 9},
+  {0x8528, 9},
+  {0x8529, 9},
+  {0x852A, 9},
+  {0x852B, 9},
+  {0x852C, 9},
+  {0x852D, 9},
+  {0x852E, 9},
+  {0x852F, 9},
+  {0x8530, 9},
+  {0x8531, 9},
+  {0x05B7, 9},
+  {0x05B8, 9},
+  {0x05B9, 9},
+  {0x05BA, 9},
+  {0x05BB, 9},
+  {0x05BC, 9},
+  {0x05BD, 9},
+  {0x05BE, 9},
+  {0x05BF, 9},
+  {0x05C0, 9},
+  {0x05C1, 9},
+  {0x05C2, 9},
+  {0x05C3, 9},
+  {0x05C4, 9},
+  {0x05C5, 9},
+  {0x05C6, 9},
+  {0x05C7, 9},
+  {0x05C8, 9},
+  {0x05C9, 9},
+  {0x05CA, 9},
+  {0x05CB, 9},
+  {0x05CC, 9},
+  {0x05CD, 9},
+  {0x05CE, 9},
+  {0x05CF, 9},
+  {0x05D0, 9},
+  {0x05D1, 9},
+  {0x05D2, 9},
+  {0x05D3, 9},
+  {0x05D4, 9},
+  {0x05D5, 9},
+  {0x05D6, 9},
+  {0x8532, 9},
+  {0x8533, 9},
+  {0x8534, 9},
+  {0x8535, 9},
+  {0x8536, 9},
+  {0x8537, 9},
+  {0x8538, 9},
+  {0x8539, 9},
+  {0x853A, 9},
+  {0x853B, 9},
+  {0x853C, 9},
+  {0x853D, 9},
+  {0x853E, 9},
+  {0x853F, 9},
+  {0x8540, 9},
+  {0x8541, 9},
+  {0x8542, 9},
+  {0x8543, 9},
+  {0x8544, 9},
+  {0x8545, 9},
+  {0x8546, 9},
+  {0x8547, 9},
+  {0x8548, 9},
+  {0x8549, 9},
+  {0x854A, 9},
+  {0x854B, 9},
+  {0x854C, 9},
+  {0x854D, 9},
+  {0x854E, 9},
+  {0x854F, 9},
+  {0x8550, 9},
+  {0x8551, 9},
+  {0x05D7, 9},
+  {0x05D8, 9},
+  {0x05D9, 9},
+  {0x05DA, 9},
+  {0x05DB, 9},
+  {0x05DC, 9},
+  {0x05DD, 9},
+  {0x05DE, 9},
+  {0x05DF, 9},
+  {0x05E0, 9},
+  {0x05E1, 9},
+  {0x05E2, 9},
+  {0x05E3, 9},
+  {0x05E4, 9},
+  {0x05E5, 9},
+  {0x05E6, 9},
+  {0x05E7, 9},
+  {0x05E8, 9},
+  {0x05E9, 9},
+  {0x05EA, 9},
+  {0x05EB, 9},
+  {0x05EC, 9},
+  {0x05ED, 9},
+  {0x05EE, 9},
+  {0x05EF, 9},
+  {0x05F0, 9},
+  {0x05F1, 9},
+  {0x05F2, 9},
+  {0x05F3, 9},
+  {0x05F4, 9},
+  {0x05F5, 9},
+  {0x05F6, 9},
+  {0x8552, 9},
+  {0x8553, 9},
+  {0x8554, 9},
+  {0x8555, 9},
+  {0x8556, 9},
+  {0x8557, 9},
+  {0x8558, 9},
+  {0x8559, 9},
+  {0x855A, 9},
+  {0x855B, 9},
+  {0x855C, 9},
+  {0x855D, 9},
+  {0x855E, 9},
+  {0x855F, 9},
+  {0x8560, 9},
+  {0x8561, 9},
+  {0x8562, 9},
+  {0x8563, 9},
+  {0x8564, 9},
+  {0x8565, 9},
+  {0x8566, 9},
+  {0x8567, 9},
+  {0x8568, 9},
+  {0x8569, 9},
+  {0x856A, 9},
+  {0x856B, 9},
+  {0x856C, 9},
+  {0x856D, 9},
+  {0x856E, 9},
+  {0x856F, 9},
+  {0x8570, 9},
+  {0x8571, 9},
+  {0x05F7, 9},
+  {0x05F8, 9},
+  {0x05F9, 9},
+  {0x05FA, 9},
+  {0x05FB, 9},
+  {0x05FC, 9},
+  {0x05FD, 9},
+  {0x05FE, 9},
+  {0x05FF, 9},
+  {0x0600, 9},
+  {0x0601, 9},
+  {0x0602, 9},
+  {0x0603, 9},
+  {0x0604, 9},
+  {0x0605, 9},
+  {0x0606, 9},
+  {0x0607, 9},
+  {0x0608, 9},
+  {0x0609, 9},
+  {0x060A, 9},
+  {0x060B, 9},
+  {0x060C, 9},
+  {0x060D, 9},
+  {0x060E, 9},
+  {0x060F, 9},
+  {0x8572, 9},
+  {0x8573, 9},
+  {0x8574, 9},
+  {0x8575, 9},
+  {0x8576, 9},
+  {0x8577, 9},
+  {0x8578, 9},
+  {0x8579, 9},
+  {0x857A, 9},
+  {0x857B, 9},
+  {0x857C, 9},
+  {0x857D, 9},
+  {0x857E, 9},
+  {0x857F, 9},
+  {0x8580, 9},
+  {0x8581, 9},
+  {0x8582, 9},
+  {0x8583, 9},
+  {0x8584, 9},
+  {0x8585, 9},
+  {0x8586, 9},
+  {0x8587, 9},
+  {0x8588, 9},
+  {0x8589, 9},
+  {0x858A, 9},
+  {0x0610, 9},
+  {0x0611, 9},
+  {0x0612, 9},
+  {0x0613, 9},
+  {0x0614, 9},
+  {0x0615, 9},
+  {0x0616, 9},
+  {0x0617, 9},
+  {0x0618, 9},
+  {0x0619, 9},
+  {0x061A, 9},
+  {0x061B, 9},
+  {0x061C, 9},
+  {0x061D, 9},
+  {0x061E, 9},
+  {0x061F, 9},
+  {0x0620, 9},
+  {0x0621, 9},
+  {0x0622, 9},
+  {0x0623, 9},
+  {0x0624, 9},
+  {0x0625, 9},
+  {0x0626, 9},
+  {0x0627, 9},
+  {0x0628, 9},
+  {0x0629, 9},
+  {0x062A, 9},
+  {0x062B, 9},
+  {0x062C, 9},
+  {0x062D, 9},
+  {0x062E, 9},
+  {0x062F, 9},
+  {0x0630, 9},
+  {0x0631, 9},
+  {0x858B, 9},
+  {0x858C, 9},
+  {0x858D, 9},
+  {0x858E, 9},
+  {0x858F, 9},
+  {0x8590, 9},
+  {0x8591, 9},
+  {0x8592, 9},
+  {0x8593, 9},
+  {0x8594, 9},
+  {0x8595, 9},
+  {0x8596, 9},
+  {0x8597, 9},
+  {0x8598, 9},
+  {0x8599, 9},
+  {0x859A, 9},
+  {0x859B, 9},
+  {0x859C, 9},
+  {0x859D, 9},
+  {0x859E, 9},
+  {0x859F, 9},
+  {0x85A0, 9},
+  {0x85A1, 9},
+  {0x85A2, 9},
+  {0x85A3, 9},
+  {0x85A4, 9},
+  {0x85A5, 9},
+  {0x85A6, 9},
+  {0x85A7, 9},
+  {0x85A8, 9},
+  {0x85A9, 9},
+  {0x85AA, 9},
+  {0x85AB, 9},
+  {0x85AC, 9},
 };
+
+const uint16_t NK_UNICODE_CASE_INFO_STAGE1[] = {
+  0, 64, 128, 192, 256, 320, 384, 448, 512, 576, 640, 704, 768, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 832, 896, 960, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 1024, 1088,
+  1152, 1216, 1280, 1344, 1408, 1472, 1536, 1600, 640, 640, 640, 640, 640, 1664, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 1728, 640, 1792, 1856, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 1920, 640, 640, 640, 1984,
+  640, 640, 640, 2048, 2112, 2176, 2240, 2304, 2368, 2432, 2496, 640, 2560, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  2624, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+  640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640, 640,
+};
+
+const uint16_t NK_UNICODE_CASE_INFO_STAGE2[] = {
+  0, 0, 16, 32, 48, 64, 80, 96, 0, 0, 112, 128, 144, 160, 176, 192,
+  208, 224, 240, 256, 272, 288, 304, 320, 336, 352, 368, 384, 400, 416, 432, 448,
+  464, 480, 496, 512, 528, 544, 560, 576, 592, 608, 624, 640, 656, 672, 688, 672,
+  704, 720, 736, 752, 768, 784, 800, 816, 832, 848, 864, 880, 896, 912, 928, 944,
+  960, 976, 992, 1008, 1024, 1040, 1056, 1072, 1088, 1104, 1120, 1136, 1152, 1168, 1184, 1200,
+  1216, 1232, 1248, 1264, 1280, 1296, 1312, 1328, 1344, 1360, 1376, 1392, 1408, 0, 0, 1424,
+  1440, 1456, 0, 0, 1472, 1488, 0, 1504, 0, 0, 0, 0, 0, 1520, 1536, 0,
+  1552, 1568, 0, 1584, 1600, 0, 0, 0, 0, 0, 1616, 1632, 0, 0, 1648, 1664,
+  0, 1680, 1696, 0, 0, 1712, 0, 0, 1728, 1744, 0, 0, 1760, 1776, 1792, 1808,
+  1824, 0, 0, 1840, 1856, 1872, 1888, 1904, 1904, 0, 0, 1920, 1936, 0, 1888, 1952,
+  1968, 0, 0, 1920, 1984, 1904, 0, 2000, 1968, 0, 0, 1920, 2016, 0, 1888, 2032,
+  1904, 0, 0, 2048, 1936, 2064, 1888, 0, 2080, 0, 0, 0, 2096, 0, 0, 0,
+  2112, 0, 0, 2128, 2144, 2160, 1888, 0, 1904, 0, 0, 2048, 2176, 0, 1888, 0,
+  2192, 0, 0, 2208, 1936, 0, 1888, 0, 1904, 0, 0, 0, 2224, 2240, 0, 0,
+  0, 0, 0, 2256, 2272, 0, 0, 0, 0, 0, 0, 2288, 2304, 0, 0, 0,
+  0, 2320, 0, 2336, 0, 0, 0, 2352, 2368, 2384, 672, 2400, 2416, 0, 0, 0,
+  0, 0, 2432, 2448, 0, 2464, 1632, 2480, 2496, 2512, 2528, 2544, 2560, 2576, 2592, 2608,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 2624, 0, 0, 0, 0, 2640, 2656, 2672, 2688, 2704, 2720,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 2736, 0, 2752, 0, 1888, 0, 1888, 0, 0, 0, 2768, 2784, 2800, 0, 0,
+  2816, 0, 0, 0, 2832, 0, 0, 0, 2064, 0, 2848, 0, 0, 0, 0, 0,
+  0, 0, 2864, 2880, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 2896, 0, 0, 0, 2912, 2928, 2944, 0, 0, 2960, 2976, 2992, 3008, 3024, 0,
+  3040, 0, 0, 3056, 3072, 0, 3088, 3104, 2192, 0, 3120, 0, 0, 0, 3136, 3152,
+  0, 0, 3168, 3184, 0, 0, 0, 3200, 3216, 3232, 3248, 3264, 0, 3280, 3296, 3312,
+  624, 624, 3328, 3344, 3344, 3344, 3360, 3376, 3392, 3408, 3424, 3344, 3440, 3456, 704, 3472,
+  3488, 3504, 3520, 3536, 3552, 3568, 3584, 3600, 3616, 3632, 3648, 3664, 3680, 3696, 3712, 3728,
+  3744, 3760, 3776, 3792, 3808, 3824, 3840, 3856, 3872, 3888, 3904, 3920, 3936, 3952, 3968, 3984,
+  2816, 4000, 4016, 0, 0, 0, 4032, 4048, 0, 4064, 0, 0, 0, 4080, 4096, 4112,
+  4128, 4144, 4160, 4176, 4192, 0, 4208, 4224, 4240, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4256, 4272, 4288, 4304, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  4320, 4336, 4352, 4368, 4384, 4400, 4416, 4432, 4448, 4464, 4480, 4496, 4512, 4528, 4544, 4560,
+  4576, 4592, 4608, 0, 0, 0, 1552, 4624, 0, 0, 0, 0, 0, 0, 704, 704,
+  0, 0, 1552, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  4640, 0, 4656, 4672, 0, 0, 0, 0, 0, 4688, 0, 0, 0, 0, 0, 4704,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 4640, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3200,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  4720, 0, 0, 0, 4736, 4752, 4768, 4784, 4800, 4816, 0, 0, 0, 0, 0, 4832,
+  672, 672, 4848, 4864, 4880, 4896, 4912, 4928, 4944, 4960, 4976, 4992, 5008, 5024, 0, 5040,
+  5056, 0, 5072, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5088, 0, 704, 5104,
+  0, 0, 5120, 0, 5136, 5152, 0, 0, 1824, 0, 0, 5168, 5184, 0, 2064, 0,
+  0, 0, 5200, 5216, 5232, 0, 0, 5248, 0, 0, 0, 5264, 5280, 2512, 5296, 5312,
+  0, 0, 0, 624, 624, 5328, 5344, 5360, 5376, 5392, 5408, 5424, 0, 0, 5440, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  5456, 5472, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5488, 1824, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  672, 2832, 5504, 0, 0, 5520, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1552,
+  16, 32, 5536, 5552, 5568, 5584, 0, 1632, 0, 5600, 0, 0, 0, 0, 2832, 5616,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5632,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1504, 0,
+  0, 0, 0, 0, 0, 0, 0, 5648, 0, 0, 0, 0, 0, 0, 0, 0,
+  5664, 5680, 5696, 5712, 5728, 0, 0, 0, 0, 0, 0, 5744, 5760, 5776, 5792, 5808,
+  0, 0, 0, 0, 0, 0, 0, 5824, 5840, 5856, 5872, 5888, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 5904, 3344, 3344, 5920, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  5936, 0, 0, 5952, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5968, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 5984, 6000, 6016, 6032, 6048, 6064, 6080, 6096,
+  0, 0, 6112, 0, 6128, 6144, 6160, 6176, 6192, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6208, 0, 4640, 0, 0, 6224,
+  0, 0, 0, 0, 6240, 1504, 0, 0, 6256, 0, 0, 0, 0, 0, 0, 0,
+  1904, 0, 0, 6272, 6288, 0, 0, 6304, 2192, 0, 0, 6320, 6336, 0, 0, 0,
+  6352, 0, 6368, 6384, 0, 0, 0, 6400, 2192, 0, 0, 6416, 6432, 0, 0, 0,
+  0, 0, 1552, 6448, 1904, 0, 0, 0, 0, 0, 0, 0, 0, 1552, 6464, 0,
+  2192, 0, 0, 2208, 6480, 0, 6496, 6512, 0, 0, 0, 2816, 6528, 6544, 1968, 0,
+  0, 0, 0, 6272, 6560, 1952, 0, 0, 0, 0, 0, 6576, 6592, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6608, 1504, 5296, 0, 0,
+  0, 0, 0, 6624, 1632, 0, 0, 0, 0, 0, 6640, 6656, 0, 0, 0, 0,
+  0, 6672, 6688, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 1552, 6704, 0, 0, 0, 0, 0, 0, 6720, 6736, 6752, 6768, 0, 0,
+  0, 0, 0, 6784, 6400, 0, 0, 0, 0, 0, 0, 0, 0, 6800, 1504, 0,
+  6816, 0, 0, 6832, 6848, 6864, 0, 0, 2032, 6880, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 6896, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 6912, 0, 0, 0, 0, 0, 5488, 6928, 6944, 0, 0, 0, 0,
+  0, 0, 0, 6960, 6976, 0, 0, 0, 0, 6992, 0, 0, 0, 7008, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7024,
+  2192, 0, 0, 7040, 7056, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 672, 7072, 1440, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 5600, 7088, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7104,
+  0, 0, 0, 7120, 3040, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 1824, 0, 7136, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 7152, 7168, 7184, 7200, 0, 0, 7216, 7232, 7248, 7264, 0, 0,
+  0, 0, 0, 0, 1552, 0, 0, 0, 1552, 672, 0, 0, 0, 0, 7280, 7296,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7312,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 7328, 3040, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  672, 672, 7344, 672, 7360, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 7376, 7392, 7408, 0, 7424, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 7440, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  624, 624, 7456, 624, 624, 7472, 624, 624, 7488, 7504, 7520, 7536, 7552, 624, 624, 7456,
+  7568, 7584, 7600, 7616, 7632, 7648, 624, 624, 7664, 624, 624, 624, 7456, 624, 624, 7600,
+  624, 624, 7488, 624, 624, 7664, 624, 624, 624, 7456, 7680, 624, 7696, 7712, 624, 7712,
+  624, 7728, 624, 7728, 7744, 624, 7744, 624, 7760, 624, 7760, 624, 7776, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  672, 672, 672, 7792, 672, 672, 2400, 4640, 1424, 2816, 7808, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  7824, 7840, 7856, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  7872, 7888, 7904, 3344, 7920, 3344, 7936, 0, 7952, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 7968, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1952, 0, 0, 0, 7984, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8000, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8016, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8032, 8048,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8064, 0, 0,
+  8080, 8096, 8112, 8128, 8144, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 624, 8160, 624, 8160, 624, 8160, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2816,
+  1904, 0, 672, 672, 672, 672, 672, 672, 0, 0, 0, 0, 0, 0, 0, 0,
+  672, 672, 672, 672, 672, 672, 672, 672, 672, 672, 672, 672, 672, 672, 672, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+};
+
+const uint16_t NK_UNICODE_CASE_INFO_STAGE3[] = {
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0,
+  0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+  17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 0, 0, 0, 1, 0,
+  1, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42,
+  43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 54, 0, 0, 1, 0, 1,
+  0, 0, 0, 0, 1, 55, 0, 1, 1, 0, 54, 0, 0, 0, 0, 0,
+  56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71,
+  72, 73, 74, 75, 76, 77, 78, 0, 79, 80, 81, 82, 83, 84, 85, 86,
+  87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102,
+  103, 104, 105, 106, 107, 108, 109, 0, 110, 111, 112, 113, 114, 115, 116, 117,
+  118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133,
+  134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149,
+  150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165,
+  166, 167, 168, 169, 170, 171, 172, 173, 54, 174, 175, 176, 177, 178, 179, 180,
+  181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196,
+  197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212,
+  213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228,
+  229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244,
+  245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 54, 258, 259,
+  260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275,
+  276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 54, 54, 286, 287, 288, 289,
+  290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 54, 0, 300, 301, 54, 302,
+  0, 0, 0, 0, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314,
+  315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330,
+  331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346,
+  347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362,
+  363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378,
+  379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394,
+  395, 54, 396, 397, 398, 399, 400, 401, 402, 403, 404, 405, 406, 407, 408, 409,
+  410, 411, 412, 413, 54, 54, 54, 54, 54, 54, 414, 415, 416, 417, 418, 419,
+  420, 421, 422, 423, 424, 425, 426, 427, 428, 429, 430, 431, 432, 433, 434, 435,
+  436, 437, 438, 439, 440, 54, 441, 442, 54, 443, 54, 444, 445, 54, 54, 54,
+  446, 447, 54, 448, 449, 450, 451, 54, 452, 453, 454, 455, 456, 54, 54, 457,
+  54, 458, 459, 54, 54, 460, 54, 54, 54, 54, 54, 54, 54, 461, 54, 54,
+  462, 54, 463, 464, 54, 54, 54, 465, 466, 467, 468, 469, 470, 54, 54, 54,
+  54, 54, 471, 54, 0, 0, 54, 54, 54, 54, 54, 54, 54, 472, 473, 54,
+  54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54,
+  474, 474, 475, 474, 474, 474, 474, 474, 474, 1, 1, 1, 1, 1, 1, 1,
+  474, 474, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+  1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+  474, 474, 474, 474, 474, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+  476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476,
+  476, 476, 476, 476, 476, 477, 477, 477, 477, 477, 477, 477, 477, 477, 477, 477,
+  477, 477, 477, 477, 477, 477, 477, 477, 477, 477, 477, 477, 477, 477, 477, 477,
+  477, 477, 477, 477, 477, 477, 477, 477, 477, 477, 477, 477, 477, 476, 476, 476,
+  476, 476, 476, 476, 476, 478, 476, 477, 477, 477, 476, 476, 476, 477, 477, 1,
+  476, 476, 476, 477, 477, 477, 477, 476, 477, 477, 477, 476, 477, 477, 477, 477,
+  477, 477, 477, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476,
+  479, 480, 481, 482, 1, 1, 483, 484, 0, 0, 474, 485, 486, 487, 0, 488,
+  0, 0, 0, 0, 1, 1, 489, 1, 490, 491, 492, 0, 493, 0, 494, 495,
+  496, 497, 498, 499, 500, 501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511,
+  512, 513, 0, 514, 515, 516, 517, 518, 519, 520, 521, 522, 523, 524, 525, 526,
+  527, 528, 529, 530, 531, 532, 533, 534, 535, 536, 537, 538, 539, 540, 541, 542,
+  543, 544, 545, 546, 547, 548, 549, 550, 551, 552, 553, 554, 555, 556, 557, 558,
+  559, 560, 54, 54, 54, 561, 562, 563, 564, 565, 566, 567, 568, 569, 570, 571,
+  572, 573, 574, 575, 576, 577, 578, 579, 580, 581, 582, 583, 584, 585, 586, 587,
+  588, 589, 590, 591, 592, 593, 0, 594, 595, 596, 597, 598, 54, 599, 600, 601,
+  602, 603, 604, 605, 606, 607, 608, 609, 610, 611, 612, 613, 614, 615, 616, 617,
+  618, 619, 620, 621, 622, 623, 624, 625, 626, 627, 628, 629, 630, 631, 632, 633,
+  634, 635, 636, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646, 647, 648, 649,
+  650, 651, 652, 653, 654, 655, 656, 657, 658, 659, 660, 661, 662, 663, 664, 665,
+  666, 667, 668, 669, 670, 671, 672, 673, 674, 675, 676, 677, 678, 679, 680, 681,
+  682, 683, 684, 685, 686, 687, 688, 689, 690, 691, 692, 693, 694, 695, 696, 697,
+  698, 699, 700, 701, 702, 703, 704, 705, 706, 707, 708, 709, 710, 711, 712, 713,
+  714, 715, 716, 717, 718, 719, 720, 721, 722, 723, 724, 725, 726, 727, 728, 729,
+  730, 731, 0, 476, 476, 476, 476, 476, 1, 1, 732, 733, 734, 735, 736, 737,
+  738, 739, 740, 741, 742, 743, 744, 745, 746, 747, 748, 749, 750, 751, 752, 753,
+  754, 755, 756, 757, 758, 759, 760, 761, 762, 763, 764, 765, 766, 767, 768, 769,
+  770, 771, 772, 773, 774, 775, 776, 777, 778, 779, 780, 781, 782, 783, 784, 785,
+  786, 787, 788, 789, 790, 791, 792, 793, 794, 795, 796, 797, 798, 799, 800, 801,
+  802, 803, 804, 805, 806, 807, 808, 809, 810, 811, 812, 813, 814, 815, 816, 817,
+  818, 819, 820, 821, 822, 823, 824, 825, 826, 827, 828, 829, 830, 831, 832, 833,
+  834, 835, 836, 837, 838, 839, 840, 841, 842, 843, 844, 845, 846, 847, 848, 849,
+  850, 851, 852, 853, 854, 855, 856, 857, 858, 859, 860, 861, 862, 863, 864, 865,
+  866, 867, 868, 869, 870, 871, 872, 873, 874, 875, 876, 877, 878, 879, 880, 881,
+  882, 883, 884, 885, 886, 887, 888, 889, 890, 891, 892, 893, 894, 895, 896, 897,
+  0, 898, 899, 900, 901, 902, 903, 904, 905, 906, 907, 908, 909, 910, 911, 912,
+  913, 914, 915, 916, 917, 918, 919, 920, 921, 922, 923, 924, 925, 926, 927, 928,
+  929, 930, 931, 932, 933, 934, 935, 0, 0, 1, 0, 0, 0, 0, 0, 1,
+  54, 936, 937, 938, 939, 940, 941, 942, 943, 944, 945, 946, 947, 948, 949, 950,
+  951, 952, 953, 954, 955, 956, 957, 958, 959, 960, 961, 962, 963, 964, 965, 966,
+  967, 968, 969, 970, 971, 972, 973, 974, 54, 0, 0, 0, 0, 0, 0, 0,
+  0, 477, 476, 476, 476, 476, 477, 476, 476, 476, 477, 477, 476, 476, 476, 476,
+  476, 476, 477, 477, 477, 477, 477, 477, 476, 476, 477, 476, 476, 477, 477, 476,
+  477, 477, 477, 477, 477, 477, 477, 477, 477, 477, 477, 477, 477, 477, 0, 477,
+  0, 477, 477, 0, 476, 477, 0, 477, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  476, 476, 476, 476, 476, 476, 476, 476, 477, 477, 477, 0, 1, 0, 0, 0,
+  1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 477, 477, 477, 477, 477,
+  477, 477, 477, 476, 476, 477, 477, 476, 476, 476, 476, 476, 477, 476, 476, 477,
+  477, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 476, 476, 476, 476, 476, 476, 476, 1, 0, 476,
+  476, 476, 476, 477, 476, 1, 1, 476, 476, 0, 477, 476, 476, 477, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+  0, 477, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  476, 477, 476, 476, 477, 476, 476, 477, 477, 477, 476, 477, 477, 476, 477, 476,
+  476, 476, 477, 476, 477, 476, 477, 476, 477, 476, 476, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+  1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 476, 476, 476, 476, 476,
+  476, 476, 477, 476, 1, 1, 0, 0, 0, 0, 1, 0, 0, 477, 0, 0,
+  0, 0, 0, 0, 0, 0, 476, 476, 476, 476, 1, 476, 476, 476, 476, 476,
+  476, 476, 476, 476, 1, 476, 476, 476, 1, 476, 476, 476, 476, 476, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 477, 477, 477, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+  1, 1, 0, 0, 0, 0, 0, 476, 476, 477, 477, 477, 476, 476, 476, 476,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 476, 476, 476, 476, 476, 477,
+  477, 477, 477, 477, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476,
+  476, 476, 1, 477, 476, 476, 477, 476, 476, 477, 476, 476, 476, 477, 477, 477,
+  477, 477, 477, 476, 476, 476, 477, 476, 476, 477, 477, 476, 476, 476, 476, 476,
+  1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 477, 0, 0, 0,
+  0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 477, 0, 0,
+  0, 476, 477, 476, 476, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 477, 0, 0, 0,
+  0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 477, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 476, 0,
+  0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 477, 0, 0,
+  1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 477, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 477, 0, 0, 1,
+  0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 477, 0, 0,
+  1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 477, 0, 1, 1,
+  1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 477, 0, 0,
+  0, 0, 0, 0, 0, 477, 477, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 477, 0, 0,
+  1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 477, 477, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 477, 0, 0, 0, 0, 0,
+  0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 1, 0, 0, 1, 1, 1, 1, 477, 477, 477, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 1, 1, 477, 477, 477, 477, 1, 1, 1, 0,
+  0, 1, 0, 0, 1, 1, 1, 1, 477, 477, 477, 1, 1, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 1, 0, 477, 477, 477, 477, 1, 1, 1, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 477, 477, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 477, 0, 477, 0, 477, 0, 0, 0, 0, 0, 0,
+  0, 477, 477, 1, 477, 1, 1, 1, 1, 1, 477, 477, 477, 477, 1, 0,
+  477, 1, 476, 476, 477, 0, 476, 476, 0, 0, 0, 0, 0, 1, 1, 1,
+  1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1,
+  1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 477, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1,
+  1, 0, 1, 1, 1, 1, 1, 477, 0, 477, 477, 0, 0, 1, 1, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1,
+  0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 477, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0,
+  975, 976, 977, 978, 979, 980, 981, 982, 983, 984, 985, 986, 987, 988, 989, 990,
+  991, 992, 993, 994, 995, 996, 997, 998, 999, 1000, 1001, 1002, 1003, 1004, 1005, 1006,
+  1007, 1008, 1009, 1010, 1011, 1012, 0, 1013, 0, 0, 0, 0, 0, 1014, 0, 0,
+  1015, 1016, 1017, 1018, 1019, 1020, 1021, 1022, 1023, 1024, 1025, 1026, 1027, 1028, 1029, 1030,
+  1031, 1032, 1033, 1034, 1035, 1036, 1037, 1038, 1039, 1040, 1041, 1042, 1043, 1044, 1045, 1046,
+  1047, 1048, 1049, 1050, 1051, 1052, 1053, 1054, 1055, 1056, 1057, 0, 474, 1058, 1059, 1060,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 476, 476, 476,
+  1061, 1062, 1063, 1064, 1065, 1066, 1067, 1068, 1069, 1070, 1071, 1072, 1073, 1074, 1075, 1076,
+  1077, 1078, 1079, 1080, 1081, 1082, 1083, 1084, 1085, 1086, 1087, 1088, 1089, 1090, 1091, 1092,
+  1093, 1094, 1095, 1096, 1097, 1098, 1099, 1100, 1101, 1102, 1103, 1104, 1105, 1106, 1107, 1108,
+  1109, 1110, 1111, 1112, 1113, 1114, 1115, 1116, 1117, 1118, 1119, 1120, 1121, 1122, 1123, 1124,
+  1125, 1126, 1127, 1128, 1129, 1130, 1131, 1132, 1133, 1134, 1135, 1136, 1137, 1138, 1139, 1140,
+  1141, 1142, 1143, 1144, 1145, 1146, 0, 0, 1147, 1148, 1149, 1150, 1151, 1152, 0, 0,
+  0, 0, 1, 1, 477, 1153, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 1, 1, 1153, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0,
+  0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1,
+  1, 1, 477, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 476, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
+  0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 477, 0, 0, 0, 0, 0, 0,
+  1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 1, 0, 0, 0, 0, 0, 0, 477, 476, 477, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 476, 477, 0, 0, 1, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0,
+  477, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0,
+  0, 0, 0, 1, 1, 476, 476, 476, 476, 476, 476, 476, 476, 0, 0, 477,
+  0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0,
+  476, 476, 476, 476, 476, 477, 477, 477, 477, 477, 477, 476, 476, 477, 1, 477,
+  477, 476, 476, 477, 477, 476, 476, 476, 476, 476, 477, 476, 476, 476, 476, 476,
+  476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 477, 0, 0,
+  476, 476, 476, 476, 476, 476, 477, 476, 476, 476, 476, 477, 0, 0, 0, 0,
+  1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 477, 0, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0,
+  0, 0, 1, 0, 1153, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 476, 477, 476, 476, 476,
+  476, 476, 476, 476, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1153, 477, 1, 1, 0, 0,
+  0, 0, 0, 0, 0, 0, 477, 0, 1, 1, 0, 0, 0, 1, 0, 1,
+  1, 1, 1153, 1153, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+  1, 1, 1, 1, 0, 0, 1, 477, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0,
+  1154, 1155, 1156, 1157, 1158, 1159, 1160, 1161, 1162, 1163, 1164, 0, 0, 0, 0, 0,
+  1165, 1166, 1167, 1168, 1169, 1170, 1171, 1172, 1173, 1174, 1175, 1176, 1177, 1178, 1179, 1180,
+  1181, 1182, 1183, 1184, 1185, 1186, 1187, 1188, 1189, 1190, 1191, 1192, 1193, 1194, 1195, 1196,
+  1197, 1198, 1199, 1200, 1201, 1202, 1203, 1204, 1205, 1206, 1207, 0, 0, 1208, 1209, 1210,
+  476, 476, 476, 0, 477, 477, 477, 477, 477, 477, 476, 476, 477, 477, 477, 477,
+  476, 0, 477, 477, 477, 477, 477, 477, 477, 0, 0, 0, 0, 477, 0, 0,
+  0, 0, 0, 0, 476, 0, 0, 0, 476, 476, 0, 0, 0, 0, 0, 0,
+  54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 474, 474, 474, 474,
+  474, 474, 474, 474, 474, 474, 474, 474, 474, 474, 474, 474, 474, 474, 474, 474,
+  474, 474, 475, 474, 474, 474, 474, 474, 474, 474, 474, 54, 54, 54, 54, 54,
+  54, 54, 54, 54, 54, 54, 54, 54, 474, 1211, 54, 54, 54, 1212, 54, 54,
+  54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 1213, 54,
+  54, 54, 54, 54, 54, 54, 1214, 54, 54, 54, 54, 474, 474, 474, 474, 474,
+  474, 474, 474, 474, 475, 474, 474, 474, 475, 474, 474, 474, 474, 474, 474, 474,
+  476, 476, 477, 476, 476, 476, 476, 476, 476, 476, 477, 476, 476, 477, 477, 477,
+  477, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476,
+  476, 476, 476, 476, 476, 476, 477, 477, 477, 477, 477, 476, 477, 477, 476, 477,
+  1215, 1216, 1217, 1218, 1219, 1220, 1221, 1222, 1223, 1224, 1225, 1226, 1227, 1228, 1229, 1230,
+  1231, 1232, 1233, 1234, 1235, 1236, 1237, 1238, 1239, 1240, 1241, 1242, 1243, 1244, 1245, 1246,
+  1247, 1248, 1249, 1250, 1251, 1252, 1253, 1254, 1255, 1256, 1257, 1258, 1259, 1260, 1261, 1262,
+  1263, 1264, 1265, 1266, 1267, 1268, 1269, 1270, 1271, 1272, 1273, 1274, 1275, 1276, 1277, 1278,
+  1279, 1280, 1281, 1282, 1283, 1284, 1285, 1286, 1287, 1288, 1289, 1290, 1291, 1292, 1293, 1294,
+  1295, 1296, 1297, 1298, 1299, 1300, 1301, 1302, 1303, 1304, 1305, 1306, 1307, 1308, 1309, 1310,
+  1311, 1312, 1313, 1314, 1315, 1316, 1317, 1318, 1319, 1320, 1321, 1322, 1323, 1324, 1325, 1326,
+  1327, 1328, 1329, 1330, 1331, 1332, 1333, 1334, 1335, 1336, 1337, 1338, 1339, 1340, 1341, 1342,
+  1343, 1344, 1345, 1346, 1347, 1348, 1349, 1350, 1351, 1352, 1353, 1354, 1355, 1356, 1357, 1358,
+  1359, 1360, 1361, 1362, 1363, 1364, 1365, 1366, 1367, 1368, 1369, 1370, 54, 54, 1371, 54,
+  1372, 1373, 1374, 1375, 1376, 1377, 1378, 1379, 1380, 1381, 1382, 1383, 1384, 1385, 1386, 1387,
+  1388, 1389, 1390, 1391, 1392, 1393, 1394, 1395, 1396, 1397, 1398, 1399, 1400, 1401, 1402, 1403,
+  1404, 1405, 1406, 1407, 1408, 1409, 1410, 1411, 1412, 1413, 1414, 1415, 1416, 1417, 1418, 1419,
+  1420, 1421, 1422, 1423, 1424, 1425, 1426, 1427, 1428, 1429, 1430, 1431, 1432, 1433, 1434, 1435,
+  1436, 1437, 1438, 1439, 1440, 1441, 1442, 1443, 1444, 1445, 1446, 1447, 1448, 1449, 1450, 1451,
+  1452, 1453, 1454, 1455, 1456, 1457, 1458, 1459, 1460, 1461, 1462, 1463, 1464, 1465, 1466, 1467,
+  1468, 1469, 1470, 1471, 1472, 1473, 1474, 1475, 1476, 1477, 1478, 1479, 1480, 1481, 1482, 1483,
+  1484, 1485, 1486, 1487, 1488, 1489, 0, 0, 1490, 1491, 1492, 1493, 1494, 1495, 0, 0,
+  1496, 1497, 1498, 1499, 1500, 1501, 1502, 1503, 1504, 1505, 1506, 1507, 1508, 1509, 1510, 1511,
+  1512, 1513, 1514, 1515, 1516, 1517, 1518, 1519, 1520, 1521, 1522, 1523, 1524, 1525, 1526, 1527,
+  1528, 1529, 1530, 1531, 1532, 1533, 0, 0, 1534, 1535, 1536, 1537, 1538, 1539, 0, 0,
+  1540, 1541, 1542, 1543, 1544, 1545, 1546, 1547, 0, 1548, 0, 1549, 0, 1550, 0, 1551,
+  1552, 1553, 1554, 1555, 1556, 1557, 1558, 1559, 1560, 1561, 1562, 1563, 1564, 1565, 1566, 1567,
+  1568, 1569, 1570, 1571, 1572, 1573, 1574, 1575, 1576, 1577, 1578, 1579, 1580, 1581, 0, 0,
+  1582, 1583, 1584, 1585, 1586, 1587, 1588, 1589, 1590, 1591, 1592, 1593, 1594, 1595, 1596, 1597,
+  1598, 1599, 1600, 1601, 1602, 1603, 1604, 1605, 1606, 1607, 1608, 1609, 1610, 1611, 1612, 1613,
+  1614, 1615, 1616, 1617, 1618, 1619, 1620, 1621, 1622, 1623, 1624, 1625, 1626, 1627, 1628, 1629,
+  1630, 1631, 1632, 1633, 1634, 0, 1635, 1636, 1637, 1638, 1639, 1640, 1641, 1, 1642, 1,
+  1, 1, 1643, 1644, 1645, 0, 1646, 1647, 1648, 1649, 1650, 1651, 1652, 1, 1, 1,
+  1653, 1654, 1655, 1656, 0, 0, 1657, 1658, 1659, 1660, 1661, 1662, 0, 1, 1, 1,
+  1663, 1664, 1665, 1666, 1667, 1668, 1669, 1670, 1671, 1672, 1673, 1674, 1675, 1, 1, 1,
+  0, 0, 1676, 1677, 1678, 0, 1679, 1680, 1681, 1682, 1683, 1684, 1685, 1, 1, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 0,
+  1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+  0, 475, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 474,
+  474, 474, 474, 474, 474, 474, 474, 474, 474, 474, 474, 474, 474, 0, 0, 0,
+  476, 476, 477, 477, 476, 476, 476, 476, 477, 477, 477, 476, 476, 1, 1, 1,
+  1, 476, 1, 1, 1, 477, 477, 476, 477, 476, 477, 477, 477, 477, 477, 477,
+  476, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 54, 0, 0, 0, 0, 54, 0, 0, 54, 54, 54, 54, 54, 54,
+  54, 54, 54, 54, 0, 54, 0, 0, 0, 54, 54, 54, 54, 54, 0, 0,
+  0, 0, 0, 0, 54, 0, 1686, 0, 54, 0, 1687, 1688, 54, 54, 0, 54,
+  54, 54, 1689, 54, 54, 0, 0, 0, 0, 54, 0, 0, 54, 54, 54, 54,
+  0, 0, 0, 0, 0, 54, 54, 54, 1214, 1214, 0, 0, 0, 0, 1690, 0,
+  1691, 1692, 1693, 1694, 1695, 1696, 1697, 1698, 1699, 1700, 1701, 1702, 1703, 1704, 1705, 1706,
+  1707, 1708, 1709, 1710, 1711, 1712, 1713, 1714, 1715, 1716, 1717, 1718, 1719, 1720, 1721, 1722,
+  0, 0, 0, 1723, 1724, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 1725, 1726, 1727, 1728, 1729, 1730, 1731, 1732, 1733, 1734,
+  1735, 1736, 1737, 1738, 1739, 1740, 1741, 1742, 1743, 1744, 1745, 1746, 1747, 1748, 1749, 1750,
+  1751, 1752, 1753, 1754, 1755, 1756, 1757, 1758, 1759, 1760, 1761, 1762, 1763, 1764, 1765, 1766,
+  1767, 1768, 1769, 1770, 1771, 1772, 1773, 1774, 1775, 1776, 0, 0, 0, 0, 0, 0,
+  1777, 1778, 1779, 1780, 1781, 1782, 1783, 1784, 1785, 1786, 1787, 1788, 1789, 1790, 1791, 1792,
+  1793, 1794, 1795, 1796, 1797, 1798, 1799, 1800, 1801, 1802, 1803, 1804, 1805, 1806, 1807, 1808,
+  1809, 1810, 1811, 1812, 1813, 1814, 1815, 1816, 1817, 1818, 1819, 1820, 1821, 1822, 1823, 1824,
+  1825, 1826, 1827, 1828, 1829, 1830, 1831, 1832, 1833, 1834, 1835, 1836, 1837, 1838, 1839, 1840,
+  1841, 1842, 1843, 1844, 1845, 1846, 1847, 1848, 1849, 1850, 1851, 1852, 1853, 1854, 1855, 1856,
+  1857, 1858, 1859, 1860, 1861, 1862, 1863, 1864, 1865, 1866, 1867, 1868, 1869, 1870, 1871, 1872,
+  1873, 1874, 1875, 1876, 1877, 1878, 1879, 1880, 1881, 1882, 1883, 1884, 1885, 1886, 1887, 1888,
+  1889, 54, 1890, 1891, 54, 1892, 1893, 54, 54, 54, 54, 54, 475, 474, 1894, 1895,
+  1896, 1897, 1898, 1899, 1900, 1901, 1902, 1903, 1904, 1905, 1906, 1907, 1908, 1909, 1910, 1911,
+  1912, 1913, 1914, 1915, 1916, 1917, 1918, 1919, 1920, 1921, 1922, 1923, 1924, 1925, 1926, 1927,
+  1928, 1929, 1930, 1931, 1932, 1933, 1934, 1935, 1936, 1937, 1938, 1939, 1940, 1941, 1942, 1943,
+  1944, 1945, 1946, 1947, 1948, 1949, 1950, 1951, 1952, 1953, 1954, 1955, 1956, 1957, 1958, 1959,
+  1960, 1961, 1962, 1963, 1964, 1965, 1966, 1967, 1968, 1969, 1970, 1971, 1972, 1973, 1974, 1975,
+  1976, 1977, 1978, 1979, 1980, 1981, 1982, 1983, 1984, 1985, 1986, 1987, 1988, 1989, 1990, 1991,
+  1992, 1993, 1994, 1995, 54, 0, 0, 0, 0, 0, 0, 1996, 1997, 1998, 1999, 476,
+  476, 476, 2000, 2001, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017,
+  2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033,
+  2034, 2035, 2036, 2037, 2038, 2039, 0, 2040, 0, 0, 0, 0, 0, 2041, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 477,
+  0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 477, 477, 477, 477, 1153, 1153,
+  0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 477, 477, 1, 1, 1, 1, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+  2042, 2043, 2044, 2045, 2046, 2047, 2048, 2049, 2050, 2051, 2052, 2053, 2054, 2055, 2056, 2057,
+  2058, 2059, 2060, 2061, 2062, 2063, 2064, 2065, 2066, 2067, 2068, 2069, 2070, 2071, 2072, 2073,
+  2074, 2075, 2076, 2077, 2078, 2079, 2080, 2081, 2082, 2083, 2084, 2085, 2086, 2087, 0, 476,
+  1, 1, 1, 0, 476, 476, 476, 476, 476, 476, 476, 476, 476, 476, 0, 1,
+  2088, 2089, 2090, 2091, 2092, 2093, 2094, 2095, 2096, 2097, 2098, 2099, 2100, 2101, 2102, 2103,
+  2104, 2105, 2106, 2107, 2108, 2109, 2110, 2111, 2112, 2113, 2114, 2115, 474, 474, 476, 476,
+  476, 476, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  1, 1, 2116, 2117, 2118, 2119, 2120, 2121, 2122, 2123, 2124, 2125, 2126, 2127, 2128, 2129,
+  54, 54, 2130, 2131, 2132, 2133, 2134, 2135, 2136, 2137, 2138, 2139, 2140, 2141, 2142, 2143,
+  2144, 2145, 2146, 2147, 2148, 2149, 2150, 2151, 2152, 2153, 2154, 2155, 2156, 2157, 2158, 2159,
+  2160, 2161, 2162, 2163, 2164, 2165, 2166, 2167, 2168, 2169, 2170, 2171, 2172, 2173, 2174, 2175,
+  2176, 2177, 2178, 2179, 2180, 2181, 2182, 2183, 2184, 2185, 2186, 2187, 2188, 2189, 2190, 2191,
+  474, 54, 54, 54, 54, 54, 54, 54, 54, 2192, 2193, 2194, 2195, 2196, 2197, 2198,
+  2199, 2200, 2201, 2202, 2203, 2204, 2205, 2206, 1, 1, 1, 2207, 2208, 2209, 54, 0,
+  2210, 2211, 2212, 2213, 2214, 54, 2215, 2216, 2217, 2218, 2219, 2220, 2221, 2222, 2223, 2224,
+  2225, 2226, 2227, 2228, 2229, 2230, 2231, 2232, 2233, 2234, 2235, 2236, 2237, 2238, 2239, 54,
+  2240, 2241, 2242, 2243, 2244, 2245, 2246, 2247, 2248, 2249, 2250, 2251, 2252, 2253, 2254, 2255,
+  2256, 2257, 2258, 2259, 2260, 2261, 2262, 2263, 2264, 2265, 2266, 2267, 2268, 2269, 2270, 2271,
+  2272, 2273, 2274, 2275, 2276, 2277, 2278, 2279, 2280, 2281, 2282, 2283, 2284, 0, 0, 0,
+  0, 474, 474, 474, 474, 2285, 2286, 0, 474, 474, 54, 0, 0, 0, 0, 0,
+  0, 0, 1, 0, 0, 0, 477, 0, 0, 0, 0, 1, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 477, 0, 0, 0,
+  0, 0, 0, 0, 477, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  476, 476, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+  0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 477, 477, 477, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+  1, 1, 0, 1153, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 477, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0,
+  1153, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0,
+  0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+  1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+  476, 0, 476, 476, 477, 0, 0, 476, 476, 0, 0, 0, 0, 0, 476, 476,
+  0, 476, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0,
+  0, 0, 0, 1, 1, 0, 477, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  54, 54, 54, 2287, 54, 54, 54, 54, 54, 54, 54, 1, 474, 474, 474, 474,
+  54, 54, 54, 54, 54, 54, 54, 54, 54, 474, 1, 1, 0, 0, 0, 0,
+  2288, 2289, 2290, 2291, 2292, 2293, 2294, 2295, 2296, 2297, 2298, 2299, 2300, 2301, 2302, 2303,
+  2304, 2305, 2306, 2307, 2308, 2309, 2310, 2311, 2312, 2313, 2314, 2315, 2316, 2317, 2318, 2319,
+  2320, 2321, 2322, 2323, 2324, 2325, 2326, 2327, 2328, 2329, 2330, 2331, 2332, 2333, 2334, 2335,
+  2336, 2337, 2338, 2339, 2340, 2341, 2342, 2343, 2344, 2345, 2346, 2347, 2348, 2349, 2350, 2351,
+  2352, 2353, 2354, 2355, 2356, 2357, 2358, 2359, 2360, 2361, 2362, 2363, 2364, 2365, 2366, 2367,
+  0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 477, 0, 0,
+  2368, 2369, 2370, 2371, 2372, 2373, 2374, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 2375, 2376, 2377, 2378, 2379, 0, 0, 0, 0, 0, 0, 477, 0,
+  0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+  476, 476, 476, 476, 476, 476, 476, 477, 477, 477, 477, 477, 477, 477, 476, 476,
+  0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 2380, 2381, 2382, 2383, 2384, 2385, 2386, 2387, 2388, 2389, 2390, 2391, 2392, 2393, 2394,
+  2395, 2396, 2397, 2398, 2399, 2400, 2401, 2402, 2403, 2404, 2405, 0, 0, 0, 1, 0,
+  1, 2406, 2407, 2408, 2409, 2410, 2411, 2412, 2413, 2414, 2415, 2416, 2417, 2418, 2419, 2420,
+  2421, 2422, 2423, 2424, 2425, 2426, 2427, 2428, 2429, 2430, 2431, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 477, 0, 0,
+  0, 0, 0, 0, 0, 0, 476, 476, 476, 476, 476, 0, 0, 0, 0, 0,
+  2432, 2433, 2434, 2435, 2436, 2437, 2438, 2439, 2440, 2441, 2442, 2443, 2444, 2445, 2446, 2447,
+  2448, 2449, 2450, 2451, 2452, 2453, 2454, 2455, 2456, 2457, 2458, 2459, 2460, 2461, 2462, 2463,
+  2464, 2465, 2466, 2467, 2468, 2469, 2470, 2471, 2472, 2473, 2474, 2475, 2476, 2477, 2478, 2479,
+  2480, 2481, 2482, 2483, 2484, 2485, 2486, 2487, 2488, 2489, 2490, 2491, 2492, 2493, 2494, 2495,
+  2496, 2497, 2498, 2499, 2500, 2501, 2502, 2503, 2504, 2505, 2506, 2507, 2508, 2509, 2510, 2511,
+  2512, 2513, 2514, 2515, 2516, 2517, 2518, 2519, 2520, 2521, 2522, 2523, 2524, 2525, 2526, 2527,
+  2528, 2529, 2530, 2531, 2532, 2533, 2534, 2535, 2536, 2537, 2538, 2539, 2540, 2541, 2542, 2543,
+  2544, 2545, 2546, 2547, 0, 0, 0, 0, 2548, 2549, 2550, 2551, 2552, 2553, 2554, 2555,
+  2556, 2557, 2558, 2559, 2560, 2561, 2562, 2563, 2564, 2565, 2566, 2567, 2568, 2569, 2570, 2571,
+  2572, 2573, 2574, 2575, 2576, 2577, 2578, 2579, 2580, 2581, 2582, 2583, 0, 0, 0, 0,
+  2584, 2585, 2586, 2587, 2588, 2589, 2590, 2591, 2592, 2593, 2594, 0, 2595, 2596, 2597, 2598,
+  2599, 2600, 2601, 2602, 2603, 2604, 2605, 2606, 2607, 2608, 2609, 0, 2610, 2611, 2612, 2613,
+  2614, 2615, 2616, 0, 2617, 2618, 0, 2619, 2620, 2621, 2622, 2623, 2624, 2625, 2626, 2627,
+  2628, 2629, 0, 2630, 2631, 2632, 2633, 2634, 2635, 2636, 2637, 2638, 2639, 2640, 2641, 2642,
+  2643, 2644, 0, 2645, 2646, 2647, 2648, 2649, 2650, 2651, 0, 2652, 2653, 0, 0, 0,
+  474, 1, 1, 474, 474, 474, 0, 474, 474, 474, 474, 474, 474, 474, 474, 474,
+  474, 0, 474, 474, 474, 474, 474, 474, 474, 474, 474, 0, 0, 0, 0, 0,
+  0, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 477, 1, 476,
+  0, 0, 0, 0, 0, 0, 0, 0, 476, 477, 477, 0, 0, 0, 0, 477,
+  0, 0, 0, 0, 0, 476, 477, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  2654, 2655, 2656, 2657, 2658, 2659, 2660, 2661, 2662, 2663, 2664, 2665, 2666, 2667, 2668, 2669,
+  2670, 2671, 2672, 2673, 2674, 2675, 2676, 2677, 2678, 2679, 2680, 2681, 2682, 2683, 2684, 2685,
+  2686, 2687, 2688, 2689, 2690, 2691, 2692, 2693, 2694, 2695, 2696, 2697, 2698, 2699, 2700, 2701,
+  2702, 2703, 2704, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  2705, 2706, 2707, 2708, 2709, 2710, 2711, 2712, 2713, 2714, 2715, 2716, 2717, 2718, 2719, 2720,
+  2721, 2722, 2723, 2724, 2725, 2726, 2727, 2728, 2729, 2730, 2731, 2732, 2733, 2734, 2735, 2736,
+  2737, 2738, 2739, 2740, 2741, 2742, 2743, 2744, 2745, 2746, 2747, 2748, 2749, 2750, 2751, 2752,
+  2753, 2754, 2755, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 476, 476, 476, 476, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0,
+  2756, 2757, 2758, 2759, 2760, 2761, 2762, 2763, 2764, 2765, 2766, 2767, 2768, 2769, 2770, 2771,
+  2772, 2773, 2774, 2775, 2776, 2777, 0, 0, 0, 476, 476, 476, 476, 476, 0, 1,
+  2778, 2779, 2780, 2781, 2782, 2783, 2784, 2785, 2786, 2787, 2788, 2789, 2790, 2791, 2792, 2793,
+  2794, 2795, 2796, 2797, 2798, 2799, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 476, 476, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 477, 477, 1, 477, 477, 477,
+  0, 0, 0, 0, 0, 0, 477, 477, 476, 476, 476, 477, 476, 477, 477, 477,
+  0, 0, 476, 477, 476, 477, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1,
+  1, 1, 1, 1, 1, 1, 477, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  477, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 477,
+  0, 0, 0, 1, 1, 1, 1, 0, 0, 477, 477, 0, 0, 1, 0, 0,
+  0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0,
+  476, 476, 476, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1,
+  1, 1, 1, 477, 477, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 477, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0,
+  1153, 0, 0, 0, 0, 0, 0, 0, 0, 1, 477, 1, 1, 0, 0, 1,
+  1, 1, 0, 0, 1, 1153, 477, 1, 0, 0, 0, 0, 0, 0, 1, 0,
+  0, 0, 0, 1, 1, 1, 1, 1, 1, 477, 477, 0, 0, 0, 0, 0,
+  1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1153, 0, 0,
+  0, 0, 0, 0, 0, 0, 476, 476, 476, 476, 476, 476, 476, 0, 0, 0,
+  476, 476, 476, 476, 476, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 477, 1153,
+  477, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 477, 1, 1, 0, 477, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0, 1,
+  1, 0, 477, 477, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 477,
+  0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0, 477,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0,
+  1, 1, 1, 1, 1, 1, 1153, 477, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1,
+  0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 477, 0, 0, 0, 0,
+  1, 1, 1, 1, 1, 1, 1, 1, 0, 477, 477, 0, 0, 0, 0, 0,
+  2800, 2801, 2802, 2803, 2804, 2805, 2806, 2807, 2808, 2809, 2810, 2811, 2812, 2813, 2814, 2815,
+  2816, 2817, 2818, 2819, 2820, 2821, 2822, 2823, 2824, 2825, 2826, 2827, 2828, 2829, 2830, 2831,
+  2832, 2833, 2834, 2835, 2836, 2837, 2838, 2839, 2840, 2841, 2842, 2843, 2844, 2845, 2846, 2847,
+  2848, 2849, 2850, 2851, 2852, 2853, 2854, 2855, 2856, 2857, 2858, 2859, 2860, 2861, 2862, 2863,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1153, 477, 0,
+  0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0,
+  0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0,
+  0, 0, 0, 1, 477, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0,
+  0, 0, 0, 0, 0, 0, 0, 477, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0,
+  1, 1, 1, 1, 1, 1, 1, 0, 1, 477, 0, 0, 0, 0, 0, 0,
+  1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0, 477,
+  1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1,
+  1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 1,
+  1, 1, 477, 1, 477, 477, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0,
+  1, 1, 0, 0, 0, 1, 0, 477, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0,
+  1, 1153, 477, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+  1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 477,
+  477, 477, 477, 477, 477, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  476, 476, 476, 476, 476, 476, 476, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0,
+  2864, 2865, 2866, 2867, 2868, 2869, 2870, 2871, 2872, 2873, 2874, 2875, 2876, 2877, 2878, 2879,
+  2880, 2881, 2882, 2883, 2884, 2885, 2886, 2887, 2888, 2889, 2890, 2891, 2892, 2893, 2894, 2895,
+  2896, 2897, 2898, 2899, 2900, 2901, 2902, 2903, 2904, 2905, 2906, 2907, 2908, 2909, 2910, 2911,
+  2912, 2913, 2914, 2915, 2916, 2917, 2918, 2919, 2920, 2921, 2922, 2923, 2924, 2925, 2926, 2927,
+  2928, 2929, 2930, 2931, 2932, 2933, 2934, 2935, 2936, 2937, 2938, 2939, 2940, 2941, 2942, 2943,
+  2944, 2945, 2946, 2947, 2948, 2949, 2950, 2951, 2952, 0, 0, 2953, 2954, 2955, 2956, 2957,
+  2958, 2959, 2960, 2961, 2962, 2963, 2964, 2965, 2966, 2967, 2968, 2969, 2970, 2971, 2972, 2973,
+  2974, 2975, 2976, 2977, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  1153, 1153, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 477, 0,
+  1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0,
+  1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 1153, 1153, 477, 477, 477, 0, 0, 0, 1153, 1153, 1153,
+  1153, 1153, 1153, 1, 1, 1, 1, 1, 1, 1, 1, 477, 477, 477, 477, 477,
+  477, 477, 477, 0, 0, 476, 476, 476, 476, 476, 477, 477, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 476, 476, 476, 476, 0, 0,
+  0, 0, 476, 476, 476, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  54, 54, 1214, 1214, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54,
+  54, 54, 54, 54, 54, 0, 1214, 1214, 54, 54, 54, 54, 54, 54, 54, 54,
+  54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 1214, 1214, 54, 54, 54, 54,
+  54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 0, 54, 54,
+  0, 0, 54, 0, 0, 54, 54, 0, 0, 54, 54, 54, 54, 0, 54, 54,
+  54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 0, 54, 0, 54, 1214, 1214,
+  54, 54, 54, 54, 0, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54,
+  54, 54, 54, 54, 54, 54, 0, 54, 54, 54, 54, 0, 0, 54, 54, 54,
+  54, 54, 54, 54, 54, 0, 54, 54, 54, 54, 54, 54, 54, 0, 54, 54,
+  54, 54, 54, 54, 54, 54, 1214, 1214, 54, 54, 54, 54, 54, 54, 54, 54,
+  54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 0, 54, 54, 54, 54, 0,
+  54, 54, 54, 54, 54, 0, 54, 0, 0, 0, 54, 54, 54, 54, 54, 54,
+  54, 0, 54, 54, 54, 54, 54, 54, 54, 54, 1214, 1214, 54, 54, 54, 54,
+  54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 1214, 1214,
+  54, 54, 54, 54, 54, 54, 0, 0, 54, 54, 54, 54, 54, 54, 54, 54,
+  54, 0, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54,
+  54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 0, 54, 54, 54, 54,
+  54, 54, 54, 54, 54, 0, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54,
+  54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 0,
+  54, 54, 54, 54, 54, 54, 54, 54, 54, 0, 54, 54, 54, 54, 54, 54,
+  54, 54, 54, 0, 54, 54, 54, 54, 54, 54, 54, 54, 0, 0, 0, 0,
+  1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1,
+  0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+  54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 0, 54, 54, 54, 54, 54,
+  54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 1214, 54, 54, 54, 54, 0,
+  0, 0, 0, 0, 0, 54, 54, 54, 54, 54, 54, 0, 0, 0, 0, 0,
+  476, 476, 476, 476, 476, 476, 476, 0, 476, 476, 476, 476, 476, 476, 476, 476,
+  476, 476, 476, 476, 476, 476, 476, 476, 476, 0, 0, 476, 476, 476, 476, 476,
+  476, 476, 0, 476, 476, 0, 476, 476, 476, 476, 476, 0, 0, 0, 0, 0,
+  474, 474, 474, 474, 474, 474, 474, 474, 474, 474, 474, 474, 475, 475, 474, 474,
+  474, 474, 474, 474, 474, 474, 474, 474, 475, 474, 474, 474, 474, 474, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 476,
+  476, 476, 476, 476, 476, 476, 476, 1, 1, 1, 1, 1, 1, 1, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 476, 476, 476, 476,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 477, 477, 477, 476,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 476, 477,
+  0, 0, 0, 476, 0, 0, 476, 0, 0, 0, 0, 0, 0, 0, 476, 476,
+  0, 0, 0, 0, 0, 476, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+  477, 477, 477, 477, 477, 477, 477, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  2978, 2979, 2980, 2981, 2982, 2983, 2984, 2985, 2986, 2987, 2988, 2989, 2990, 2991, 2992, 2993,
+  2994, 2995, 2996, 2997, 2998, 2999, 3000, 3001, 3002, 3003, 3004, 3005, 3006, 3007, 3008, 3009,
+  3010, 3011, 3012, 3013, 3014, 3015, 3016, 3017, 3018, 3019, 3020, 3021, 3022, 3023, 3024, 3025,
+  3026, 3027, 3028, 3029, 3030, 3031, 3032, 3033, 3034, 3035, 3036, 3037, 3038, 3039, 3040, 3041,
+  3042, 3043, 3044, 3045, 476, 476, 476, 476, 476, 476, 477, 1, 0, 0, 0, 0,
+  54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 0, 0, 0, 0, 0, 0,
+};
+
 
 // The mappings of SpecialCasing.txt with a condition or a language, sorted by code.
 static const struct unicode_conditional_case_map UNICODE_CONDITIONAL_CASE_MAPS[] = {

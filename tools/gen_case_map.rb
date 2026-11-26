@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'unicode/case_map'
+require_relative 'unicode/trie'
 
 GPERF_COMMAND = %w[gperf -L ANSI-C -c -j1 -i0 -t -C -P -T -E].freeze
 
@@ -126,53 +127,7 @@ def gen_unicode(case_map)
   puts '};'
   puts '#undef SL'
 
-  fold_table_source = IO.popen(
-    [*GPERF_COMMAND, '-H', 'unicode_fold_table_hash', '-Q', 'unicode_fold_table_pool', '-N',
-     'unicode_fold_table_lookup', { err: :err }], 'w+'
-  ) do |io|
-    io.puts '%{'
-    io.puts '%}'
-    io.puts 'struct unicode_table_entry;'
-    io.puts '%%'
-
-    fold_items.each_with_index do |(from_code, _), index|
-      from_code_str = 3.times.map { |i| from_code[i * 8, 8] }.reverse.map { |part| format('\\x%.2x', part) }.join
-      io.puts format('%-20s %d', "\"#{from_code_str}\",", index)
-    end
-    io.puts '%%'
-    io.close_write
-
-    io.read
-      .gsub(%r{/\*FALLTHROUGH\*/}, 'NARAKU_FALLTHROUGH;')
-      .gsub('{-1}', '{-1, 0}')
-      .gsub('offsetof', '(uint16_t)offsetof')
-  end
-
-  puts binary_key_lookup(fold_table_source)
-
-  case_map_table_source = IO.popen(
-    [*GPERF_COMMAND, '-H', 'unicode_case_map_table_hash', '-Q', 'unicode_case_map_table_pool', '-N',
-     'unicode_case_map_table_lookup', { err: :err }], 'w+'
-  ) do |io|
-    io.puts '%{'
-    io.puts '%}'
-    io.puts 'struct unicode_table_entry;'
-    io.puts '%%'
-
-    case_map_items.each_with_index do |(from_code, _), index|
-      from_code_str = 3.times.map { |i| from_code[i * 8, 8] }.reverse.map { |part| format('\\x%.2x', part) }.join
-      io.puts format('%-20s %d', "\"#{from_code_str}\",", index)
-    end
-    io.puts '%%'
-    io.close_write
-
-    io.read
-      .gsub(%r{/\*FALLTHROUGH\*/}, 'NARAKU_FALLTHROUGH;')
-      .gsub('{-1}', '{-1, 0}')
-      .gsub('offsetof', '(uint16_t)offsetof')
-  end
-
-  puts binary_key_lookup(case_map_table_source)
+  # The items are found through the three-stage table of gen_case_context.
 
   unfold_index_count_shift = fold_items.size.bit_length
   puts "#define UNICODE_UNFOLD_INDEX_COUNT_SHIFT #{unfold_index_count_shift}"
@@ -245,7 +200,7 @@ CONTEXT_CLASSES = {
 CONDITIONS = %w[None Final_Sigma After_Soft_Dotted More_Above Before_Dot Not_Before_Dot After_I].freeze
 LANGUAGES = { nil => 'NONE', 'lt' => 'LITHUANIAN', 'tr' => 'TURKIC', 'az' => 'TURKIC' }.freeze
 
-def gen_case_context(version)
+def gen_case_context(version, case_map, lookup_only: false)
   core_props, = Unicode::UCD.load_core_props(version)
   props = Unicode::UCD.load_props(version)
   ccc = Unicode::UCD.load_ccc(version)
@@ -273,10 +228,41 @@ def gen_case_context(version)
     end
   end
 
-  puts '// The classes (NK_CASE_CONTEXT_*) of the codes whose classes are not just NK_CASE_CONTEXT_CCC_ZERO.'
-  puts 'static const struct unicode_case_context_range UNICODE_CASE_CONTEXT_RANGES[] = {'
-  pieces.each { |from, to, classes| printf("  {0x%04X, 0x%04X, %d},\n", from, to, classes) }
+  # The information of each code: its item (a fold item i as i + 1, a case
+  # map item j as 0x8000 | (j + 1), or 0) and its classes, through a
+  # three-stage table (one lookup per code; performance-at-least-onigmo).
+  fold_index = case_map.fold_items.keys.sort.each_with_index.to_h
+  case_map_index = case_map.case_map_items.keys.sort.each_with_index.to_h
+  raise 'too many fold items' if fold_index.size >= 0x8000
+
+  classes = Hash.new(CONTEXT_CLASSES['CC_CCC_ZERO'])
+  pieces.each { |from, to, c| (from..to).each { classes[it] = c } }
+  codes = (classes.keys + fold_index.keys + case_map_index.keys).uniq
+  default_info = [0, CONTEXT_CLASSES['CC_CCC_ZERO']]
+  infos = { default_info => 0 }
+  values = {}
+  codes.each do |code|
+    item =
+      if fold_index.key?(code) then fold_index[code] + 1
+      elsif case_map_index.key?(code) then 0x8000 | (case_map_index[code] + 1)
+      else 0
+      end
+    info = [item, classes[code]]
+    values[code] = infos[info] ||= infos.size
+  end
+
+  trie = Unicode::Trie.new(values)
+  return [trie, infos] if lookup_only
+
+  puts '// The information of the codes: the item (0, a fold item i as i + 1, or a'
+  puts '// case map item j as 0x8000 | (j + 1)) and the classes (NK_CASE_CONTEXT_*).'
+  puts '// Shared with src/encoding.c through case_info_unicode.gen.h.'
+  puts 'const struct nk_unicode_case_info NK_UNICODE_CASE_INFOS[] = {'
+  infos.each_key { |item, c| printf("  {0x%04X, %d},\n", item, c) }
   puts '};'
+  puts
+  warn "case info trie: #{trie.size} bytes (b2=#{trie.b2}, b3=#{trie.b3}), #{infos.size} infos"
+  trie.emit_tables($stdout, 'NK_UNICODE_CASE_INFO')
   puts
 
   # The conditional mappings (with a condition or a language). `tr` and `az`
@@ -309,6 +295,15 @@ def gen_case_context(version)
 end
 
 version = ARGV[0]
+if version && ARGV[1] == '--unicode-lookup'
+  # The declarations of the table of the information of the codes, for the
+  # files other than src/charset_unicode.c (performance-at-least-onigmo).
+  trie, = gen_case_context(version, Unicode::CaseMap.new(version), lookup_only: true)
+  puts '// This file is generated by `tools/gen_case_map.rb --unicode-lookup`. DO NOT EDIT!'
+  puts
+  trie.emit_declarations($stdout, 'NK_UNICODE_CASE_INFO', 'nk_unicode_case_info_index')
+  exit
+end
 if version.nil? || ARGV[1] != '--unicode'
   warn 'usage: gen_case_map.rb UNICODE_VERSION --unicode'
   exit 1
@@ -317,6 +312,7 @@ end
 puts '// This file is generated by `tools/gen_case_map.rb`. DO NOT EDIT!'
 puts
 
-gen_unicode(Unicode::CaseMap.new(version))
+case_map = Unicode::CaseMap.new(version)
+gen_unicode(case_map)
 puts
-gen_case_context(version)
+gen_case_context(version, case_map)
