@@ -4,9 +4,15 @@
 // literal map shall equal the bitvector width") on an index into an array
 // whose type was incomplete where the index was written, and naraku_scheme.h
 // declares the UTF-8 automaton as `[][256]` before its inline functions index
-// it. Declaring the array with its size before the header works around it.
+// it. Declaring the array with its size before the header works around it:
+// run_proof.sh counts the rows of the table (sources/utf_8_trans_rows.c) and
+// defines PROOF_UTF_8_TRANS_ROWS.
 #include <stdint.h>
 
-extern const int8_t nk_scheme_utf_8_trans[8][256];
+#ifndef PROOF_UTF_8_TRANS_ROWS
+#error "define PROOF_UTF_8_TRANS_ROWS to the number of the rows of nk_scheme_utf_8_trans"
+#endif
+
+extern const int8_t nk_scheme_utf_8_trans[PROOF_UTF_8_TRANS_ROWS][256];
 
 #include "../../../src/scheme.c"

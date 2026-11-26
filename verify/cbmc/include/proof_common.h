@@ -21,7 +21,10 @@
 #include <stdlib.h>
 
 // See sources/scheme.c: the size of the UTF-8 automaton before naraku_scheme.h.
-extern const int8_t nk_scheme_utf_8_trans[8][256];
+#ifndef PROOF_UTF_8_TRANS_ROWS
+#error "define PROOF_UTF_8_TRANS_ROWS to the number of the rows of nk_scheme_utf_8_trans"
+#endif
+extern const int8_t nk_scheme_utf_8_trans[PROOF_UTF_8_TRANS_ROWS][256];
 
 #include <naraku_scheme.h>
 

@@ -8,6 +8,9 @@
 #   make SCHEMES="UTF_8"      run the proofs of some schemes
 #   make HARNESSES="next"     run some harnesses
 #   make summary              print the results of the last runs
+#   make cover                check that every assertion is reached by some
+#                             execution (no proof holds vacuously)
+#   make cover-summary        print the results of the last checks
 #   make clean
 #
 # The results are in build/cbmc/ at the top of the repository.
@@ -25,16 +28,23 @@ SCHEMES ?= \
   EUC_JP EUC_KR EUC_TW BIG5 BIG5_HKSCS BIG5_UAO GBK CP949 GB18030 EMACS_MULE
 
 HARNESSES ?= \
-  scheme_info next next_inline next_valid invalid_span encode \
-  scan count offset_of char_head char_head_local char_head_cached
+  scheme_info next next_inline length_inline next_valid invalid_span encode \
+  scan count offset_of char_head char_head_inline char_head_local char_head_cached \
+  word_paths offset_of_valid_words
 
 # The schemes of a harness, if not all: char_head_local is the proof for any
 # length, of the schemes whose head is decided near the position.
 SCHEMES_char_head_local := UTF_8 WTF_8 CESU_8 EMACS_MULE UTF_16LE UTF_16BE WTF_16LE WTF_16BE UTF_32LE UTF_32BE
+# The paths that read 8 bytes at a time, with 3 words: the same for all
+# schemes (word_paths), or only in UTF-8 (offset_of_valid_words).
+SCHEMES_word_paths := UTF_8
+SCHEMES_offset_of_valid_words := UTF_8
+BOUND_word_paths_UTF_8 := 24
+BOUND_offset_of_valid_words_UTF_8 := 24
 schemes_of = $(if $(SCHEMES_$(1)),$(filter $(SCHEMES_$(1)),$(SCHEMES)),$(SCHEMES))
 
 # The maximum length of the bytes for the harnesses whose loops run over the
-# whole bytes (scan, count, offset_of, char_head, char_head_cached): more than
+# whole bytes (scan, count, offset_of and the char_head ones): more than
 # two characters of the maximum length, and more than the 8 bytes of the
 # word-at-a-time paths (ascii_prefix and utf_8_lead_bytes), so that every
 # path, a character after another one and a cut-off character at the end are
@@ -49,7 +59,7 @@ BOUND_CESU_8 := 13
 BOUND_count_CESU_8 := 9
 BOUND_offset_of_CESU_8 := 9
 
-BOUNDED_HARNESSES := scan count offset_of char_head char_head_cached
+BOUNDED_HARNESSES := scan count offset_of char_head char_head_inline char_head_cached word_paths offset_of_valid_words
 
 bound = $(or $(BOUND_$(1)),$(BOUND_DEFAULT))
 harness_bound = $(or $(BOUND_$(1)_$(2)),$(call bound,$(2)))
@@ -74,25 +84,32 @@ CHECKS := \
 # default (pointers to the bytes and to the results of each step).
 OPTIONS := --object-bits 12
 
-DEPS := $(wildcard $(ROOT)/include/*.h) $(ROOT)/src/scheme.c sources/scheme.c include/proof_common.h run_proof.sh intended_wraps.txt
+DEPS := $(wildcard $(ROOT)/include/*.h) $(ROOT)/src/scheme.c sources/scheme.c sources/utf_8_trans_rows.c include/proof_common.h run_proof.sh intended_wraps.txt
 
 PROOFS := $(foreach h,$(HARNESSES),$(foreach s,$(call schemes_of,$(h)),$(OUT)/$(h)-$(s).ok))
+COVERS := $(PROOFS:.ok=.cover.ok)
 
-.PHONY: all summary clean
+.PHONY: all summary cover cover-summary clean
 all: $(PROOFS)
 	@$(MAKE) --no-print-directory summary
+
+cover: $(COVERS)
+	@$(MAKE) --no-print-directory cover-summary
 
 define proof_rule
 $(OUT)/$(1)-$(2).ok: proofs/$(1).c $(DEPS)
 	@./run_proof.sh $(1) $(2) $(call bound_of,$(1),$(2)) $(call unwind,$(1),$(2)) $(OUT) $(CHECKS) $(OPTIONS)
 	@touch $$@
+$(OUT)/$(1)-$(2).cover.ok: proofs/$(1).c $(DEPS) unreachable_assertions.txt
+	@PROOF_MODE=cover ./run_proof.sh $(1) $(2) $(call bound_of,$(1),$(2)) $(call unwind,$(1),$(2)) $(OUT) $(OPTIONS)
+	@touch $$@
 endef
 $(foreach h,$(HARNESSES),$(foreach s,$(call schemes_of,$(h)),$(eval $(call proof_rule,$(h),$(s)))))
 
-summary:
+summary cover-summary:
 	@printf '%-18s %-12s %5s %9s %s\n' harness scheme bound seconds result
 	@$(foreach h,$(HARNESSES),for s in $(call schemes_of,$(h)); do h=$(h); \
-	  f=$(OUT)/$$h-$$s.result; \
+	  f=$(OUT)/$$h-$$s$(if $(filter cover-summary,$@),.cover).result; \
 	  if [ -f $$f ]; then awk -F'\t' '{ printf "%-18s %-12s %5s %9s %s\n", $$1, $$2, $$3, $$4, $$5 }' $$f; \
 	  else printf '%-18s %-12s %5s %9s %s\n' $$h $$s - - 'NOT RUN'; fi; \
 	done;)

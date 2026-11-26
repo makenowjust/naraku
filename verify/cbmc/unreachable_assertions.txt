@@ -1,0 +1,4 @@
+# The assertions that no execution reaches for some schemes, on purpose, as
+# regular expressions (grep -E) of `<harness> <scheme> <description>`. Every
+# other assertion must be reached by some execution (make cover): otherwise it
+# holds vacuously.
