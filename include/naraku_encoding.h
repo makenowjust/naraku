@@ -127,6 +127,9 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_tw;
 
 // ---- Special (MacJapanese, Emacs-Mule): src/family_special.c
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_japanese;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_emacs_mule;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_stateless_iso_2022_jp;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_stateless_iso_2022_jp_kddi;
 
 // ---- Single-byte (the remaining single-byte encodings): src/family_single_byte.c
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_2;

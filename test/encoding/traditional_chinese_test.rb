@@ -94,9 +94,11 @@ class TraditionalChineseTest < Minitest::Test
     assert BIG5_HKSCS.has?(0xA1C3, 'Cn', mode: :consistent)
     # HKSCS-2008 additions (missing in Ruby's converter).
     assert BIG5_HKSCS.has?(0x877A, 'Han', mode: :consistent)
-    # A code mapped to a sequence (Ê̄): the properties of the base character, no case.
+    # A code mapped to a sequence (Ê̄): the properties of the base character,
+    # and the case of the sequence (Ê̄ 0x8862 folds to ê̄ 0x88A3, which HKSCS has).
     assert BIG5_HKSCS.has?(0x8862, 'Lu', mode: :consistent)
-    assert_equal [0x8862], BIG5_HKSCS.fold(0x8862, mode: :consistent)
+    assert_equal [0x88A3], BIG5_HKSCS.fold(0x8862, mode: :consistent)
+    assert_equal [0x88A3], BIG5_HKSCS.fold(0x88A3, mode: :consistent)
     # Ê (0x8866) folds to ê (0x88A7).
     assert_equal [0x88A7], BIG5_HKSCS.fold(0x8866, mode: :consistent)
     # HKSCS-2016: 0x9D73 is U+9FD0 (Ruby's converter: U+4CA4 of HKSCS-2008, big5-hkscs-converter-to-current-hkscs).

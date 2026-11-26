@@ -35,6 +35,7 @@ COMPAT_CHARSETS = {
   'euc_tw' => %w[nk_charset_euc_tw_compat NK_SCHEME_EUC_TW],
 
   # ---- Special (MacJapanese, Emacs-Mule): tools/compat/special.rb
+  'emacs_mule' => %w[nk_charset_emacs_mule_compat NK_SCHEME_EMACS_MULE],
 
   # ---- Single-byte (the remaining single-byte encodings): tools/compat/single_byte.rb
 
@@ -99,6 +100,10 @@ CONSISTENT_CHARSETS = {
   'euc_tw' => %w[nk_charset_euc_tw_consistent NK_SCHEME_EUC_TW],
 
   # ---- Special (MacJapanese, Emacs-Mule): tools/compat/special.rb
+  'mac_japanese' => %w[nk_charset_mac_japanese_consistent NK_SCHEME_SHIFT_JIS],
+  'emacs_mule' => %w[nk_charset_emacs_mule_consistent NK_SCHEME_EMACS_MULE],
+  'stateless_iso_2022_jp' => %w[nk_charset_stateless_iso_2022_jp_consistent NK_SCHEME_EMACS_MULE],
+  'stateless_iso_2022_jp_kddi' => %w[nk_charset_stateless_iso_2022_jp_kddi_consistent NK_SCHEME_EMACS_MULE],
 
   # ---- Single-byte (the remaining single-byte encodings): tools/compat/single_byte.rb
 

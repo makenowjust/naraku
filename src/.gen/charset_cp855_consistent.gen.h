@@ -75,6 +75,14 @@ static const nk_charset_mapping_t NK_CHARSET_CP855_CONSISTENT_REVERSE_MAPPINGS[]
   {0x94, 0x45B}, {0x96, 0x45C}, {0x98, 0x45E}, {0x9A, 0x45F},
 };
 
+static const uint32_t NK_CHARSET_CP855_CONSISTENT_SLOT_RANGES[] = {
+  0, 0, 0,
+};
+
+static const nk_charset_case_map_t NK_CHARSET_CP855_CONSISTENT_CASE_MAPS[] = {
+  {0, 0, 0, 0, {0, 0, 0}},
+};
+
 static const uint32_t NK_CHARSET_CP855_CONSISTENT_SEQUENCE_CODES[] = {
   0,
 };
@@ -243,6 +251,8 @@ const nk_charset_t nk_charset_cp855_consistent = {
   .unicode_codes = false,
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .fold_count = 72,
+  .case_map_count = 0,
+  .case_maps = NK_CHARSET_CP855_CONSISTENT_CASE_MAPS,
   .folds = NK_CHARSET_CP855_CONSISTENT_FOLDS,
   .unfold_count = 72,
   .unfolds = NK_CHARSET_CP855_CONSISTENT_UNFOLDS,
@@ -260,4 +270,6 @@ const nk_charset_t nk_charset_cp855_consistent = {
   .valid = NK_CHARSET_CP855_CONSISTENT_VALID,
   .private_use_count = 0,
   .private_use = NK_CHARSET_CP855_CONSISTENT_PRIVATE_USE,
+  .slot_range_count = 0,
+  .slot_ranges = NK_CHARSET_CP855_CONSISTENT_SLOT_RANGES,
 };

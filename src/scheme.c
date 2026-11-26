@@ -300,16 +300,23 @@ static inline bool dbcs_second(nk_scheme_t s, uint8_t b) {
   }
 }
 
-// Emacs-Mule (as Onigmo's): a leading code and the bytes of a character set
-// (A0..FF). The leading code decides the length and the second byte:
+// Emacs-Mule: a leading code and the bytes of a character set (A0..FF), as
+// Emacs reads it (emacs_mule_char in src/coding.c of Emacs 30.2). The leading
+// code decides the length and the second byte:
 //
 // | Leading code | Length | Second byte |
 // |---|---|---|
 // | 81..8F (official, one dimension) | 2 | A0..FF |
 // | 90..99 (official, two dimensions) | 3 | A0..FF |
-// | 9A..9B (private, one dimension) | 3 | E0..EF (the character set) |
-// | 9C (private, two dimensions) | 4 | F0..F4 (the character set) |
-// | 9D (private, two dimensions) | 4 | F5..FE (the character set) |
+// | 9A..9B (private, one dimension) | 3 | A0..EF (the character set) |
+// | 9C..9D (private, two dimensions) | 4 | F0..FE (the character set) |
+//
+// The ids of the private character sets are A0..EF (one dimension) and F0..FE
+// (two dimensions): Emacs writes them after 9A (A0..DF), 9B (E0..EF), 9C
+// (F0..F4) and 9D (F5..FE) (EMACS_MULE_LEADING_CODES), and reads either
+// leading code of the dimension before any of them. Onigmo took only E0..EF
+// after 9A and 9B, and only F0..F4 after 9C and F5..FE after 9D
+// (emacs-mule-private-leading-codes).
 static inline bool is_emacs_mule_trail(uint8_t b) {
   return b >= 0xA0;
 }
@@ -326,17 +333,11 @@ static inline size_t emacs_mule_declared(uint8_t b, uint8_t* lo, uint8_t* hi) {
     return 3;
   }
   if (b == 0x9A || b == 0x9B) {
-    *lo = 0xE0;
     *hi = 0xEF;
     return 3;
   }
-  if (b == 0x9C) {
+  if (b == 0x9C || b == 0x9D) {
     *lo = 0xF0;
-    *hi = 0xF4;
-    return 4;
-  }
-  if (b == 0x9D) {
-    *lo = 0xF5;
     *hi = 0xFE;
     return 4;
   }

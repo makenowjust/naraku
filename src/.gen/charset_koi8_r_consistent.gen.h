@@ -69,6 +69,14 @@ static const nk_charset_mapping_t NK_CHARSET_KOI8_R_CONSISTENT_REVERSE_MAPPINGS[
   {0xD1, 0x44F}, {0xA3, 0x451},
 };
 
+static const uint32_t NK_CHARSET_KOI8_R_CONSISTENT_SLOT_RANGES[] = {
+  0, 0, 0,
+};
+
+static const nk_charset_case_map_t NK_CHARSET_KOI8_R_CONSISTENT_CASE_MAPS[] = {
+  {0, 0, 0, 0, {0, 0, 0}},
+};
+
 static const uint32_t NK_CHARSET_KOI8_R_CONSISTENT_SEQUENCE_CODES[] = {
   0,
 };
@@ -211,6 +219,8 @@ const nk_charset_t nk_charset_koi8_r_consistent = {
   .unicode_codes = false,
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .fold_count = 59,
+  .case_map_count = 0,
+  .case_maps = NK_CHARSET_KOI8_R_CONSISTENT_CASE_MAPS,
   .folds = NK_CHARSET_KOI8_R_CONSISTENT_FOLDS,
   .unfold_count = 59,
   .unfolds = NK_CHARSET_KOI8_R_CONSISTENT_UNFOLDS,
@@ -228,4 +238,6 @@ const nk_charset_t nk_charset_koi8_r_consistent = {
   .valid = NK_CHARSET_KOI8_R_CONSISTENT_VALID,
   .private_use_count = 0,
   .private_use = NK_CHARSET_KOI8_R_CONSISTENT_PRIVATE_USE,
+  .slot_range_count = 0,
+  .slot_ranges = NK_CHARSET_KOI8_R_CONSISTENT_SLOT_RANGES,
 };

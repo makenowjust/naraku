@@ -43,8 +43,13 @@ class CjkSchemeTest < Minitest::Test
     [:euc_tw, "\xC4\xA1", [:valid, 2, 0xC4A1, 0]], [:euc_tw, "\x8E\xA2\xA1\xA1", [:valid, 4, 0x8EA2A1A1, 0]],
     [:euc_tw, "\x8E\xB1\xA1\xA1", [:invalid, 1, 0, 0]], [:euc_tw, "\x8E\xA2", [:incomplete, 1, 0, 2]],
     [:emacs_mule, "\x81\xE9", [:valid, 2, 0x81E9, 0]], [:emacs_mule, "\x92\xA4\xA2", [:valid, 3, 0x92A4A2, 0]],
-    [:emacs_mule, "\x9A\xE0\xA1", [:valid, 3, 0x9AE0A1, 0]], [:emacs_mule, "\x9A\xA0\xA1", [:invalid, 1, 0, 0]],
-    [:emacs_mule, "\x9C\xF0\xA1\xA1", [:valid, 4, 0x9CF0A1A1, 0]], [:emacs_mule, "\x9C\xF5\xA1\xA1", [:invalid, 1, 0, 0]],
+    [:emacs_mule, "\x9A\xE0\xA1", [:valid, 3, 0x9AE0A1, 0]], [:emacs_mule, "\x9A\xA0\xA1", [:valid, 3, 0x9AA0A1, 0]],
+    # emacs-mule-private-leading-codes: the private character sets of one dimension (A0..EF) after 9A or 9B, and of
+    # two dimensions (F0..FE) after 9C or 9D, as Emacs reads them.
+    [:emacs_mule, "\x9B\xA0\xA1", [:valid, 3, 0x9BA0A1, 0]], [:emacs_mule, "\x9A\xF0\xA1", [:invalid, 1, 0, 0]],
+    [:emacs_mule, "\x9A\x9F\xA1", [:invalid, 1, 0, 0]], [:emacs_mule, "\x9D\xF0\xA1\xA1", [:valid, 4, 0x9DF0A1A1, 0]],
+    [:emacs_mule, "\x9C\xEF\xA1\xA1", [:invalid, 1, 0, 0]], [:emacs_mule, "\x9D\xFF\xA1\xA1", [:invalid, 1, 0, 0]],
+    [:emacs_mule, "\x9C\xF0\xA1\xA1", [:valid, 4, 0x9CF0A1A1, 0]], [:emacs_mule, "\x9C\xF5\xA1\xA1", [:valid, 4, 0x9CF5A1A1, 0]],
     [:emacs_mule, "\x9D\xF5\xA1\xA1", [:valid, 4, 0x9DF5A1A1, 0]], [:emacs_mule, "\x9E", [:invalid, 1, 0, 0]],
     [:emacs_mule, "\xA0", [:invalid, 1, 0, 0]], [:emacs_mule, "\x80", [:invalid, 1, 0, 0]]
   ].freeze
@@ -77,7 +82,7 @@ class CjkSchemeTest < Minitest::Test
     [:euc_tw, "\x8E\xA2\xA1\xA1\xC4\xA1", [0, 0, 0, 0, 4, 4]], [:euc_tw, "\x8E\xB1\xA1", [0, 1, 1]],
     [:euc_tw, "\x8E\xA2A", [0, 0, 2]],
     [:emacs_mule, "\x92\xA4\xA2\xA4", [0, 0, 0, 3]], [:emacs_mule, "A\xA4", [0, 1]],
-    [:emacs_mule, "\x9A\xA0\xA1", [0, 1, 2]], [:emacs_mule, "\x9C\xF0\xA1", [0, 0, 0]]
+    [:emacs_mule, "\x9A\x9F\xA1", [0, 1, 2]], [:emacs_mule, "\x9C\xF0\xA1", [0, 0, 0]]
   ].freeze
 
   def test_char_head
@@ -99,7 +104,8 @@ class CjkSchemeTest < Minitest::Test
     assert_equal :invalid_code, enc(:gb18030).encode_with_status(0x81308140).first
     assert_equal "\x8E\xA2\xA1\xA1".b, enc(:euc_tw).encode(0x8EA2A1A1)
     assert_equal "\x9A\xE0\xA1".b, enc(:emacs_mule).encode(0x9AE0A1)
-    assert_equal :invalid_code, enc(:emacs_mule).encode_with_status(0x9AA0A1).first
+    assert_equal "\x9A\xA0\xA1".b, enc(:emacs_mule).encode(0x9AA0A1)
+    assert_equal :invalid_code, enc(:emacs_mule).encode_with_status(0x9AF0A1).first
   end
 
   def test_scheme_flags

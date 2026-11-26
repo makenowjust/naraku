@@ -19,7 +19,8 @@ require_relative 'compat_rules'
 version, name, symbol, scheme = ARGV
 abort 'usage: gen_consistent_charset.rb UNICODE_VERSION NAME SYMBOL SCHEME' unless version && name && symbol && scheme
 
-# The user-defined areas (unmappable-codes-by-reason: user-defined-area, Co).
+# The user-defined areas (unmappable-codes-by-reason: user-defined-area, Co), and the
+# character sets that only Emacs defines in Emacs-Mule (Co).
 # (The user-defined area of Windows-31J is mapped to the private use area.)
 USER_DEFINED_AREAS = {
   'shift_jis' => [0xF040..0xF9FC],
@@ -36,6 +37,8 @@ USER_DEFINED_AREAS = {
   'gbk' => [*[*0xAA..0xAF, *0xF8..0xFE].map { ((it << 8) | 0xA1)..((it << 8) | 0xFE) },
             *(0xA1..0xA7).map { ((it << 8) | 0x40)..((it << 8) | 0xA0) }],
   'big5' => [0xFA40..0xFEFE],
+  'emacs_mule' => CompatRules.emacs_mule_private_use,
+  'stateless_iso_2022_jp_kddi' => CompatRules::STATELESS_KDDI_EMOJI_ROWS,
 }.freeze
 
 # The code of the index `index` of the linear area (as nk_charset_linear_code).
@@ -103,15 +106,32 @@ cs.unicode.group_by { |_, u| u }.each do |u, entries|
     folds << CompatCharset::Fold.new(code:, to: [code_of[u]], full_only: false)
   end
 end
+# The case of a code mapped to a sequence is the case of the sequence
+# (unmappable-codes-by-reason): it folds to the code mapped to the folding of its
+# sequence, character by character, if the charset has one (e.g. MacJapanese
+# 0x85AB "XIII" folds to 0x85BF "xiii"; no sequence of JIS X 0213 has one). As
+# for a character, the codes of one cased sequence are one class, and the codes
+# of an uncased one (e.g. the same emoji of SJIS-SoftBank at two codes) stay
+# apart.
+code_of_sequence = cs.sequences.sort.group_by(&:last).transform_values { it.first.first }
+cs.sequences.sort.each do |code, seq|
+  targets = %i[simple full].map do |mode|
+    folded = seq.flat_map { case_map.fold([it], mode:) }
+    cased = folded != seq || %i[lower upper title].any? { |type| seq.any? { case_map.case_map(type, [it]) != [it] } }
+    cased ? code_of_sequence[folded] : nil
+  end
+  simple, full = targets
+  folds << CompatCharset::Fold.new(code:, to: [simple], full_only: false) if simple && simple != code
+  folds << CompatCharset::Fold.new(code:, to: [full], full_only: true) if full && full != code && full != simple
+end
 folds = folds.sort_by { |fold| [fold.code, fold.full_only ? 1 : 0] }
 unfolds = folds.sort_by { |fold| [fold.to.size, *fold.to, fold.code] }
 raise 'too long folding' if folds.any? { it.to.size > 3 }
 
-user_defined = USER_DEFINED_AREAS.fetch(name, [])
+user_defined = USER_DEFINED_AREAS.fetch(name, []).flat_map(&:to_a).to_set
 valid = cs.codes
 private_use = valid.select do |code|
-  user_defined.any? { it.cover?(code) } && !cs.unicode.key?(code) && !cs.sequences.key?(code) &&
-    !cs.direct_props.key?(code)
+  user_defined.include?(code) && !cs.unicode.key?(code) && !cs.sequences.key?(code) && !cs.direct_props.key?(code)
 end
 raise 'a code with direct properties has a mapping' if cs.direct_props.any? { |code, _| cs.unicode.key?(code) }
 
@@ -133,9 +153,14 @@ puts
 
 # The table from codes to Unicode, by rows of 256 codes (the BMP characters as
 # 16-bit values; the others as exceptions).
-# The codes mapped to a sequence (JIS X 0213) have the properties of the base
-# character (unmappable-codes-by-reason), and no case.
-forward = cs.unicode.merge(cs.sequences.transform_values(&:first))
+# The codes mapped to a sequence (JIS X 0213, MacJapanese) have the properties
+# of the base character (unmappable-codes-by-reason): the first character that
+# is not one of Apple's transcoding hints (U+F860..U+F87F of MacJapanese's
+# JAPANESE.TXT: the grouping hints come before the characters, and the variant
+# tags after them). Their case is by sequence (the folds above, and the case
+# mapping below).
+APPLE_TRANSCODING_HINTS = 0xF860..0xF87F
+forward = cs.unicode.merge(cs.sequences.transform_values { |seq| seq.find { !APPLE_TRANSCODING_HINTS.cover?(it) } })
 rows = forward.keys.group_by { it >> 8 }.sort
 values = []
 row_entries = []
@@ -187,10 +212,59 @@ targets = Set.new
 end
 # The characters of the conditional mappings of SpecialCasing.txt (Final_Sigma and the language rules).
 [0x03C2, 0x0069, 0x0307, 0x0300, 0x0301, 0x0303, 0x012F, 0x006A, 0x0131, 0x0130].each { targets << it }
-reverse = cs.unicode.sort_by { |code, u| [u, code] }.uniq { |_, u| u }.select { |_, u| targets.include?(u) }
+# A character of several codes has an entry per slot (`cs.slots`), in the order
+# that encoding chooses (the codes out of every slot, then the slots in their
+# order; the smallest code in a slot): the first entry is the code of the
+# character, and the case mapping takes the entry in the slot of the original
+# code when there is one (consistent-charset-case-fold).
+slot_of = ->(code) { cs.slots.index { |_, ranges| ranges.any? { it.cover?(code) } } }
+reverse = cs.unicode.select { |_, u| targets.include?(u) }.group_by(&:last).sort.flat_map do |u, entries|
+  entries.map(&:first).sort_by { [slot_of.call(it) || -1, it] }.uniq { slot_of.call(it) }.map { [it, u] }
+end
 puts "static const nk_charset_mapping_t #{prefix}_REVERSE_MAPPINGS[] = {"
 reverse.each_slice(4) { |slice| puts "  #{slice.map { |code, u| "{#{hex(code)}, #{hex(u)}}," }.join(' ')}" }
 puts '  {0, 0},' if reverse.empty?
+puts '};'
+puts
+
+# The slots, as `{first, last, index of the slot}` sorted by `first`.
+slot_ranges = cs.slots.each_with_index.flat_map { |(_, ranges), i| ranges.map { [it.begin, it.end, i] } }.sort
+puts "static const uint32_t #{prefix}_SLOT_RANGES[] = {"
+slot_ranges.each_slice(4) { |slice| puts "  #{slice.map { |a, b, i| "#{hex(a)}, #{hex(b)}, #{i}," }.join(' ')}" }
+puts '  0, 0, 0,' if slot_ranges.empty?
+puts '};'
+puts
+
+# The case mapping of the codes mapped to a sequence: the case of the sequence
+# (unmappable-codes-by-reason), character by character, when the charset has a
+# code of the result (e.g. MacJapanese 0x85BF "xiii" upcases to 0x85AB "XIII").
+# Capitalize gives the titlecase of every character, as the titlecase of ⅻ is
+# Ⅻ. With :turkic, a result out of the charset falls back to the ordinary one.
+sequence_case_maps = []
+cs.sequences.sort.each do |code, seq|
+  CompatCharset::CASE_MAP_OPS.each do |op|
+    %w[none turkic].each do |option|
+      to = [option == 'turkic' ? :turkic : nil, nil].uniq.filter_map do |language|
+        mapped = seq.flat_map do |c|
+          case op
+          when 'upcase' then case_map.case_map(:upper, [c], language:)
+          when 'downcase' then case_map.case_map(:lower, [c], language:)
+          when 'capitalize' then case_map.case_map(:title, [c], language:)
+          when 'swapcase' then case_map.case_map(:swap, [c], language:)
+          else case_map.fold([c], mode: :full, language:)
+          end
+        end
+        code_of_sequence[mapped]
+      end.first
+      sequence_case_maps << [code, op, option, to] if to && to != code
+    end
+  end
+end
+puts "static const nk_charset_case_map_t #{prefix}_CASE_MAPS[] = {"
+sequence_case_maps.each do |code, op, option, to|
+  puts "  {#{hex(code)}, NK_CASEMAP_#{op.upcase}, NK_CHARSET_CASE_MAP_OPTION_#{option.upcase}, 1, #{to_initializer([to])}},"
+end
+puts '  {0, 0, 0, 0, {0, 0, 0}},' if sequence_case_maps.empty?
 puts '};'
 puts
 
@@ -273,6 +347,8 @@ puts '  .kind = NK_CHARSET_KIND_MAPPED,'
 puts '  .unicode_codes = false,'
 puts "  .scheme = #{scheme},"
 puts "  .fold_count = #{folds.size},"
+puts "  .case_map_count = #{sequence_case_maps.size},"
+puts "  .case_maps = #{prefix}_CASE_MAPS,"
 puts "  .folds = #{prefix}_FOLDS,"
 puts "  .unfold_count = #{unfolds.size},"
 puts "  .unfolds = #{prefix}_UNFOLDS,"
@@ -302,4 +378,6 @@ unless direct_sets.empty?
   puts "  .direct_props_codes = #{prefix}_DIRECT_PROPS_CODES,"
   puts "  .direct_props_sets = #{prefix}_DIRECT_PROPS_SETS,"
 end
+puts "  .slot_range_count = #{slot_ranges.size},"
+puts "  .slot_ranges = #{prefix}_SLOT_RANGES,"
 puts '};'

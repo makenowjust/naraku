@@ -171,7 +171,11 @@ struct nk_charset {
   const nk_charset_fold_t* folds;
   size_t unfold_count;
   const nk_charset_unfold_t* unfolds;
-  /** The case mapping of strings, separate from the case folding above. */
+  /**
+   * The case mapping of strings, separate from the case folding above. In a
+   * mapped charset, the case mapping of the codes mapped to a sequence (by
+   * sequence, unmappable-codes-by-reason); the others map through Unicode.
+   */
   size_t case_map_count;
   const nk_charset_case_map_t* case_maps;
 
@@ -198,8 +202,10 @@ struct nk_charset {
   const nk_charset_mapping_t* mapping_exceptions;
   /**
    * The reverse table for the case mapping, sorted by the Unicode character:
-   * the characters of the charset that a case mapping can give (the smallest
-   * code when several codes map to one).
+   * the characters of the charset that a case mapping can give. A character
+   * of several codes has an entry per slot (`slot_ranges`): the first one is
+   * its code in encoding, and the case mapping takes the one in the slot of
+   * the original code (consistent-charset-case-fold).
    */
   size_t reverse_mapping_count;
   const nk_charset_mapping_t* reverse_mappings;
@@ -247,6 +253,13 @@ struct nk_charset {
   size_t direct_props_code_count;
   const nk_charset_direct_props_code_t* direct_props_codes;
   const nk_charset_direct_props_t* direct_props_sets;
+  /**
+   * The slots (the areas of the charset components or of a vendor's table),
+   * as `{first, last, index of the slot}` (3 entries each) sorted by `first`.
+   * The codes out of them are one more slot.
+   */
+  size_t slot_range_count;
+  const uint32_t* slot_ranges;
 };
 
 /** The cprops 0..15 (from `NK_CPROP_NEWLINE` to `NK_CPROP_PUNCT`) have the tables of bits. */
@@ -392,6 +405,13 @@ uint32_t nk_charset_linear_index(nk_charset_linear_form_t form, uint32_t code);
 uint32_t nk_charset_linear_code(nk_charset_linear_form_t form, uint32_t index);
 /** The code of the Unicode character `u` in a mapped charset, or `NK_CHARSET_UNMAPPED`. */
 uint32_t nk_charset_mapped_from_unicode(const nk_charset_t* cs, uint32_t u);
+/**
+ * The code of the Unicode character `u` in a mapped charset for the case
+ * mapping of `original`: the one in the slot of `original` if any, or the one
+ * of nk_charset_mapped_from_unicode (also when `original` is
+ * `NK_CHARSET_UNMAPPED`).
+ */
+uint32_t nk_charset_mapped_from_unicode_near(const nk_charset_t* cs, uint32_t u, uint32_t original);
 nk_prop_kind_t nk_charset_mapped_prop_kind(nk_cprop_t cprop);
 bool nk_charset_mapped_has(const nk_charset_t* cs, uint32_t code, nk_cprop_t cprop);
 /**

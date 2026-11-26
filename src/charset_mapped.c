@@ -158,19 +158,50 @@ uint32_t nk_charset_mapped_case_unicode(const nk_charset_t* cs, uint32_t code) {
 }
 
 uint32_t nk_charset_mapped_from_unicode(const nk_charset_t* cs, uint32_t u) {
+  return nk_charset_mapped_from_unicode_near(cs, u, UNMAPPED);
+}
+
+// The slot of `code` (UINT32_MAX out of every slot).
+static uint32_t slot_of(const nk_charset_t* cs, uint32_t code) {
+  size_t lo = 0;
+  size_t hi = cs->slot_range_count;
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (cs->slot_ranges[3 * mid + 1] < code) {
+      lo = mid + 1;
+    } else if (cs->slot_ranges[3 * mid] > code) {
+      hi = mid;
+    } else {
+      return cs->slot_ranges[3 * mid + 2];
+    }
+  }
+  return UINT32_MAX;
+}
+
+uint32_t nk_charset_mapped_from_unicode_near(const nk_charset_t* cs, uint32_t u, uint32_t original) {
   size_t lo = 0;
   size_t hi = cs->reverse_mapping_count;
   while (lo < hi) {
     size_t mid = lo + (hi - lo) / 2;
     if (cs->reverse_mappings[mid].unicode < u) {
       lo = mid + 1;
-    } else if (cs->reverse_mappings[mid].unicode > u) {
-      hi = mid;
     } else {
-      return cs->reverse_mappings[mid].code;
+      hi = mid;
     }
   }
-  return cs->linear_form != NK_CHARSET_LINEAR_NONE ? linear_code_of(cs, u) : UNMAPPED;
+  if (lo == cs->reverse_mapping_count || cs->reverse_mappings[lo].unicode != u) {
+    return cs->linear_form != NK_CHARSET_LINEAR_NONE ? linear_code_of(cs, u) : UNMAPPED;
+  }
+  // The other entries of `u` are its codes in the other slots.
+  if (original != UNMAPPED && lo + 1 < cs->reverse_mapping_count && cs->reverse_mappings[lo + 1].unicode == u) {
+    uint32_t slot = slot_of(cs, original);
+    for (size_t i = lo; i < cs->reverse_mapping_count && cs->reverse_mappings[i].unicode == u; i++) {
+      if (slot_of(cs, cs->reverse_mappings[i].code) == slot) {
+        return cs->reverse_mappings[i].code;
+      }
+    }
+  }
+  return cs->reverse_mappings[lo].code;
 }
 
 static bool in_ranges(const uint32_t* ranges, size_t count, uint32_t code) {

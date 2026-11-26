@@ -82,9 +82,14 @@ module CompatRules
   # `DIRECT_PROPS_SETS` in tools/gen_consistent_charset.rb) are the codes
   # without a Unicode mapping whose properties are given directly (characters
   # not in Unicode yet).
-  Charset = Struct.new(:name, :encoding, :codes, :unicode, :place, :sequences, :unconverted, :linear, :direct_props,
+  # `slots` (consistent charsets only) are the slots of the charset (the areas
+  # of its charset components, or of a vendor's table), in the order that
+  # encoding a Unicode character chooses among its codes: `[[name, [first..last,
+  # ...]], ...]`. The case mapping maps to a code in the slot of the original
+  # code (consistent-charset-case-fold); the codes out of every slot are one more slot.
+  Charset = Struct.new(:name, :encoding, :codes, :unicode, :place, :sequences, :unconverted, :linear, :direct_props, :slots,
                        keyword_init: true) do
-    def initialize(**) = super(sequences: {}, unconverted: {}, direct_props: {}, **)
+    def initialize(**) = super(sequences: {}, unconverted: {}, direct_props: {}, slots: [], **)
   end
 
   CASE_MAP_OPS = {

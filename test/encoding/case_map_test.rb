@@ -390,6 +390,7 @@ class CaseMapTest < Minitest::Test
     'euc_tw' => Naraku::Encoding::EUC_TW,
 
     # ---- Special
+    'emacs_mule' => Naraku::Encoding::EMACS_MULE,
 
     # ---- Single-byte
     'iso_8859_2' => Naraku::Encoding::ISO_8859_2,

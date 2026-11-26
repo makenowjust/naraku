@@ -3,12 +3,12 @@
 require_relative '../test_helper'
 
 # Tests of the consistent charsets of the Shift_JIS of the Japanese mobile
-# carriers (replicas of Windows-31J), and of MacJapanese, with expected values.
+# carriers (replicas of Windows-31J), with expected values (MacJapanese:
+# test/encoding/special_test.rb).
 class CarrierTest < Minitest::Test
   DOCOMO = Naraku::Encoding::SJIS_DOCOMO
   KDDI = Naraku::Encoding::SJIS_KDDI
   SOFTBANK = Naraku::Encoding::SJIS_SOFTBANK
-  MAC_JAPANESE = Naraku::Encoding::MAC_JAPANESE
 
   def test_compat_charset_is_the_one_of_windows31j
     # The emoji area is the user-defined area of Windows-31J: no properties.
@@ -42,10 +42,5 @@ class CarrierTest < Minitest::Test
     # character (Co), not the kanji of Windows-31J.
     assert SOFTBANK.has?(0xFBAA, 'Co', mode: :consistent)
     refute SOFTBANK.has?(0xFBAA, 'Han', mode: :consistent)
-  end
-
-  def test_mac_japanese_has_no_consistent_charset_yet
-    assert MAC_JAPANESE.charset?(:compat)
-    refute MAC_JAPANESE.charset?(:consistent)
   end
 end

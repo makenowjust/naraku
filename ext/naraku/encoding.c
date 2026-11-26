@@ -581,6 +581,9 @@ void Init_naraku_encoding(void) {
 
   // ---- Special (MacJapanese, Emacs-Mule)
   define_encoding("MAC_JAPANESE", "MacJapanese", &nk_encoding_mac_japanese);
+  define_encoding("EMACS_MULE", "Emacs-Mule", &nk_encoding_emacs_mule);
+  define_encoding("STATELESS_ISO_2022_JP", "stateless-ISO-2022-JP", &nk_encoding_stateless_iso_2022_jp);
+  define_encoding("STATELESS_ISO_2022_JP_KDDI", "stateless-ISO-2022-JP-KDDI", &nk_encoding_stateless_iso_2022_jp_kddi);
 
   // ---- Single-byte (the remaining single-byte encodings)
   define_encoding("ISO_8859_2", "ISO-8859-2", &nk_encoding_iso_8859_2);
