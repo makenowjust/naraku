@@ -13,7 +13,7 @@ RMALL ?= rm -f -r
 # Source and artifact files.
 HEADERS := $(wildcard include/*.h)
 SOURCES := $(wildcard src/*.c)
-FORMAT_FILES := $(HEADERS) $(SOURCES) $(wildcard ext/*/*.h ext/*/*.c)
+FORMAT_FILES := $(HEADERS) $(SOURCES) $(wildcard ext/*/*.h ext/*/*.c test/c/*.h test/c/*.c)
 STATIC_OBJECTS := $(subst src/,build/static/,$(SOURCES:.c=.o))
 
 # Compilers.
@@ -43,6 +43,43 @@ build/static/encoding.o: src/.gen/case_info_unicode.gen.h
 GEN_CHARSET_HEADERS := $(wildcard src/.gen/charset_*.gen.h)
 build/static/charset_compat.o $(subst src/,build/static/,$(patsubst %.c,%.o,$(wildcard src/family_*.c))): \
   $(GEN_CHARSET_HEADERS)
+
+# The tests in C (test/c): the core and the tests compiled together by $(CC),
+# without Ruby. Each configuration builds in its own directory:
+#
+#   make test-c                                  # $(CC) as it is
+#   make test-c TEST_C_CONFIG=asan               # with AddressSanitizer and UBSan
+#   make test-c TEST_C_CONFIG=filc CC=<fil-c>/build/bin/clang
+#
+# TEST_C_ARGS is passed to the runner (`--full`, `--list`, or patterns of the
+# names of the tests).
+TEST_C_CONFIG ?= plain
+TEST_C_DIR := build/test-c/$(TEST_C_CONFIG)
+TEST_C_ARGS ?=
+TEST_C_SOURCES := $(wildcard test/c/*.c)
+TEST_C_HEADERS := $(wildcard test/c/*.h)
+TEST_C_SANITIZE_asan := -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined
+TEST_C_FLAGS := $(TEST_C_SANITIZE_$(TEST_C_CONFIG))
+TEST_C_OBJECTS := $(patsubst src/%.c,$(TEST_C_DIR)/src/%.o,$(SOURCES)) \
+  $(patsubst test/c/%.c,$(TEST_C_DIR)/test/%.o,$(TEST_C_SOURCES))
+
+$(TEST_C_DIR)/naraku_test: $(TEST_C_OBJECTS)
+	$(ECHO) "linking $@"
+	$(Q) $(CC) $(CFLAGS) $(TEST_C_FLAGS) $(LDFLAGS) -o $@ $(TEST_C_OBJECTS)
+
+$(TEST_C_DIR)/src/%.o: src/%.c Makefile $(HEADERS) $(wildcard src/.gen/*.h)
+	$(ECHO) "compiling $@"
+	$(Q) $(MAKEDIRS) $(@D)
+	$(Q) $(CC) $(CPPFLAGS) $(CFLAGS) $(TEST_C_FLAGS) -c -o $@ $<
+
+$(TEST_C_DIR)/test/%.o: test/c/%.c Makefile $(HEADERS) $(TEST_C_HEADERS)
+	$(ECHO) "compiling $@"
+	$(Q) $(MAKEDIRS) $(@D)
+	$(Q) $(CC) $(CPPFLAGS) $(CFLAGS) $(TEST_C_FLAGS) -c -o $@ $<
+
+.PHONY: test-c
+test-c: $(TEST_C_DIR)/naraku_test
+	$(TEST_C_DIR)/naraku_test $(TEST_C_ARGS)
 
 .PHONY: format
 format:
