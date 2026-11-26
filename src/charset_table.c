@@ -15,25 +15,68 @@ static bool fold_applies(uint8_t entry_flags, nk_fold_flag_t flags) {
   return (entry_flags & NK_CHARSET_FOLD_FULL_ONLY) == 0 || (flags & NK_FOLD_FULL) != 0;
 }
 
-size_t nk_charset_table_fold(const nk_charset_t* cs, nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes) {
-  size_t left = 0;
-  size_t right = cs->fold_count;
-  while (left < right) {
-    size_t mid = left + (right - left) / 2;
-    const nk_charset_fold_t* fold = &cs->folds[mid];
-    if (fold->code < code) {
-      left = mid + 1;
-    } else if (fold->code > code) {
-      right = mid;
+// The index of the first entry of `code` in the table of folding (or
+// `fold_count`). A code may have two entries, its simple folding and then its
+// full folding (`NK_CHARSET_FOLD_FULL_ONLY`, as U+1F88 to U+1F80 and to U+1F00
+// U+03B9).
+static size_t first_fold_of(const nk_charset_t* cs, uint32_t code) {
+  size_t lo = 0;
+  size_t hi = cs->fold_count;
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (cs->folds[mid].code < code) {
+      lo = mid + 1;
     } else {
-      if (!fold_applies(fold->flags, flags)) {
-        break;
-      }
-      for (size_t i = 0; i < fold->len; i++) {
-        out_codes[i] = fold->to[i];
-      }
-      return fold->len;
+      hi = mid;
     }
+  }
+  return lo;
+}
+
+// The entry of the folding of `code` with `flags`, or NULL: the full folding
+// with `NK_FOLD_FULL` if the code has one, otherwise the simple folding.
+static const nk_charset_fold_t* fold_entry(const nk_charset_t* cs, nk_fold_flag_t flags, uint32_t code) {
+  const nk_charset_fold_t* found = NULL;
+  for (size_t i = first_fold_of(cs, code); i < cs->fold_count && cs->folds[i].code == code; i++) {
+    const nk_charset_fold_t* fold = &cs->folds[i];
+    if ((fold->flags & NK_CHARSET_FOLD_FULL_ONLY) != 0) {
+      if ((flags & NK_FOLD_FULL) != 0) {
+        return fold;
+      }
+    } else {
+      found = fold;
+    }
+  }
+  return found;
+}
+
+// Whether `code` has a full folding apart from its simple one.
+static bool has_full_only_fold(const nk_charset_t* cs, uint32_t code) {
+  for (size_t i = first_fold_of(cs, code); i < cs->fold_count && cs->folds[i].code == code; i++) {
+    if ((cs->folds[i].flags & NK_CHARSET_FOLD_FULL_ONLY) != 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Whether an entry (of the folding or of the reverse table) of `code` is the
+// folding of `code` with `flags`: a full one only with `NK_FOLD_FULL`, and a
+// simple one unless the full folding takes its place.
+static bool entry_applies(const nk_charset_t* cs, uint8_t entry_flags, nk_fold_flag_t flags, uint32_t code) {
+  if (!fold_applies(entry_flags, flags)) {
+    return false;
+  }
+  return (entry_flags & NK_CHARSET_FOLD_FULL_ONLY) != 0 || (flags & NK_FOLD_FULL) == 0 || !has_full_only_fold(cs, code);
+}
+
+size_t nk_charset_table_fold(const nk_charset_t* cs, nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes) {
+  const nk_charset_fold_t* fold = fold_entry(cs, flags, code);
+  if (fold != NULL) {
+    for (size_t i = 0; i < fold->len; i++) {
+      out_codes[i] = fold->to[i];
+    }
+    return fold->len;
   }
 
   out_codes[0] = code;
@@ -79,7 +122,7 @@ size_t nk_charset_table_unfold(
 
     for (size_t i = lo; i < cs->unfold_count && unfold_key_compare(&cs->unfolds[i], codes, k) == 0; i++) {
       const nk_charset_unfold_t* unfold = &cs->unfolds[i];
-      if (!fold_applies(unfold->flags, flags)) {
+      if (!entry_applies(cs, unfold->flags, flags, unfold->code)) {
         continue;
       }
       if (count < cap) {
@@ -96,7 +139,7 @@ nk_error_t
 nk_charset_table_each_fold(const nk_charset_t* cs, nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data) {
   for (size_t i = 0; i < cs->fold_count; i++) {
     const nk_charset_fold_t* fold = &cs->folds[i];
-    if (!fold_applies(fold->flags, flags)) {
+    if (!entry_applies(cs, fold->flags, flags, fold->code)) {
       continue;
     }
 
