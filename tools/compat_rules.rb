@@ -295,9 +295,8 @@ module CompatRules
       end
       align(name, unicode)
       # Every double-byte code of the Shift_JIS structure is a valid character, mapped or not.
-      double = [*0x81..0x9F, *0xE0..0xFC].product([*0x40..0x7E, *0x80..0xFC]).map { |lead, trail| (lead << 8) | trail }
-      double.each { place[it] ||= sjis_row_cell(it) }
-      codes = (unicode.keys + double).uniq.sort
+      SHIFT_JIS_DOUBLE_CODES.each { place[it] ||= sjis_row_cell(it) }
+      codes = (unicode.keys + SHIFT_JIS_DOUBLE_CODES).uniq.sort
       Charset.new(name:, encoding: 'Windows-31J', codes:, unicode:, place:)
     when 'eucjp_ms'
       # eucJP-ms of TOG/JVC CDE/Motif Technical WG ("Microsoft Windows 3.51
@@ -308,9 +307,7 @@ module CompatRules
         read_mapping("eucjp-ms/#{table}.txt", 2).each { |code, u| unicode[code] = u }
       end
       align(name, unicode)
-      trail = (0xA1..0xFE).to_a
-      codes = (unicode.keys + trail.map { 0x8E00 | it } + trail.product(trail).map { |a, b| (a << 8) | b } +
-               trail.product(trail).map { |a, b| 0x8F0000 | (a << 8) | b }).uniq.sort
+      codes = (unicode.keys + EUC_JP_CODES).uniq.sort
       Charset.new(name:, encoding: 'eucJP-ms', codes:, unicode:, place: {})
     when 'cp51932'
       # CP51932: the characters of Windows-31J in the rows 1..94 (CP932.TXT),
@@ -326,9 +323,7 @@ module CompatRules
         end
       end
       align(name, unicode)
-      trail = (0xA1..0xFE).to_a
-      codes = (unicode.keys + trail.map { 0x8E00 | it } + trail.product(trail).map { |a, b| (a << 8) | b } +
-               trail.product(trail).map { |a, b| 0x8F0000 | (a << 8) | b }).uniq.sort
+      codes = (unicode.keys + EUC_JP_CODES).uniq.sort
       Charset.new(name:, encoding: 'CP51932', codes:, unicode:, place: {})
     when 'shift_jis_2004', 'euc_jis_2004'
       # JIS X 0213:2004 (x0213.org). 0x00..0x7F are ASCII (not the JIS X 0201
@@ -344,15 +339,7 @@ module CompatRules
         us.size == 1 ? unicode[code] = us[0] : sequences[code] = us
       end
       align(name, unicode)
-      codes =
-        if euc
-          trail = (0xA1..0xFE).to_a
-          (unicode.keys + trail.map { 0x8E00 | it } + trail.product(trail).map { |a, b| (a << 8) | b } +
-           trail.product(trail).map { |a, b| 0x8F0000 | (a << 8) | b }).uniq.sort
-        else
-          double = [*0x81..0x9F, *0xE0..0xFC].product([*0x40..0x7E, *0x80..0xFC]).map { |l, t| (l << 8) | t }
-          (unicode.keys + double).uniq.sort
-        end
+      codes = (unicode.keys + (euc ? EUC_JP_CODES : SHIFT_JIS_DOUBLE_CODES)).uniq.sort
       Charset.new(name:, encoding: euc ? 'EUC-JIS-2004' : 'Shift_JIS-2004', codes:, unicode:, place: {}, sequences:)
     when 'euc_jp'
       unicode = {}
@@ -377,14 +364,21 @@ module CompatRules
       end
       align(name, unicode)
       # Every code of the EUC-JP structure is a valid character, mapped or not.
-      trail = (0xA1..0xFE).to_a
-      codes = (unicode.keys + trail.map { 0x8E00 | it } + trail.product(trail).map { |a, b| (a << 8) | b } +
-               trail.product(trail).map { |a, b| 0x8F0000 | (a << 8) | b }).uniq.sort
+      codes = (unicode.keys + EUC_JP_CODES).uniq.sort
       Charset.new(name:, encoding: 'EUC-JP', codes:, unicode:, place:)
     else
       raise ArgumentError, "unknown compat charset: #{name}"
     end
   end
+
+  # The codes of the multibyte characters of the EUC-JP structure (SS2, the
+  # double-byte ones and SS3).
+  EUC_JP_TRAIL = (0xA1..0xFE).to_a.freeze
+  EUC_JP_CODES = (EUC_JP_TRAIL.map { 0x8E00 | it } + EUC_JP_TRAIL.product(EUC_JP_TRAIL).map { |a, b| (a << 8) | b } +
+                  EUC_JP_TRAIL.product(EUC_JP_TRAIL).map { |a, b| 0x8F0000 | (a << 8) | b }).freeze
+  # The double-byte codes of the Shift_JIS structure.
+  SHIFT_JIS_DOUBLE_CODES =
+    [*0x81..0x9F, *0xE0..0xFC].product([*0x40..0x7E, *0x80..0xFC]).map { |l, t| (l << 8) | t }.freeze
 
   # The row and the cell of a double-byte Shift_JIS code (rows beyond 94 for
   # the codes from 0xF040, as the user-defined area and the IBM extensions).
