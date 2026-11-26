@@ -345,8 +345,21 @@ NARAKU_INLINE nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, s
       return r;
     }
   } else if (s == NK_SCHEME_GBK || s == NK_SCHEME_GB18030) {
-    if (n >= 2 && p[0] >= 0x81 && p[0] <= 0xFE && p[1] >= 0x40 && p[1] <= 0xFE && p[1] != 0x7F) {
-      nk_char_t r = {((uint32_t)p[0] << 8) | p[1], 2, 0, 0};
+    uint8_t b = p[0];
+    if (n >= 2 && b >= 0x81 && b <= 0xFE) {
+      if (p[1] >= 0x40 && p[1] <= 0xFE && p[1] != 0x7F) {
+        nk_char_t r = {((uint32_t)b << 8) | p[1], 2, 0, 0};
+        return r;
+      }
+      // A second byte out of the trail bytes (and, in GB18030, of the digits
+      // of a four-byte character): an invalid unit of one byte (a broken string).
+      if (s == NK_SCHEME_GBK || p[1] < 0x30 || p[1] > 0x39) {
+        nk_char_t r = {0, 1, NK_CHAR_INVALID, 0};
+        return r;
+      }
+    } else if (b == 0xFF || (b == 0x80 && s == NK_SCHEME_GB18030)) {
+      // A byte that is neither ASCII nor a first byte (0x80 is a character in GBK).
+      nk_char_t r = {0, 1, NK_CHAR_INVALID, 0};
       return r;
     }
   } else if (s == NK_SCHEME_CP949) {
