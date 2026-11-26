@@ -37,7 +37,7 @@ The names of the original tables do not match the names of Ruby's encodings
 | ISO-8859-1 | `iso_8859_1` | `8859-1.TXT` |
 | Windows-31J | `windows_31j` | `CP932.TXT` (its lines without a mapping, such as the lead bytes, are not entries), and the user-defined area 0xF040..0xF9FC mapped to U+E000..U+E757 in order (windows-31j-user-defined-area-to-private-use, as Ruby's converter and Microsoft's) |
 | EUC-JP | `euc_jp` | ASCII for 0x00..0x7F, the katakana part of `JIS0201.TXT` after 0x8E (SS2), `JIS0208.TXT` (its second column is the JIS code; the EUC code is it with 0x8080) for the double-byte characters, and `JIS0212.TXT` after 0x8F (SS3) for the triple-byte ones, with the alignments euc-jp-* |
-| SJIS-DoCoMo, SJIS-KDDI, SJIS-SoftBank | (consistent only) | the ones of Windows-31J, with the emoji of `EmojiSources.txt` of the UCD (`data/unicode/<version>/ucd/`, downloaded by `tools/download_ucd.rb`), with the alignments carrier-emoji-* and the rules sjis-softbank-* (`tools/carrier_emoji.rb`) |
+| SJIS-DoCoMo, SJIS-KDDI, SJIS-SoftBank | (consistent only) | the ones of Windows-31J, with the emoji of `EmojiSources.txt` of the UCD (`data/unicode/<version>/ucd/`, downloaded by `tools/download_ucd.rb`), and the rules sjis-softbank-* (`tools/carrier_emoji.rb`) |
 | eucJP-ms | (consistent only) | ASCII for 0x00..0x7F, and the tables of eucJP-ms in the appendix: `eucJP-0201A.txt`, `eucJP-0208M.txt`, `eucJP-0212M.txt`, `eucJP-13th.txt`, `eucJP-udc.txt` and `eucJP-ibmext.txt` |
 | CP51932 | (consistent only) | ASCII for 0x00..0x7F, and `CP932.TXT` in the EUC form (rows 1..94, and the katakana after SS2) |
 | EUC-JIS-2004, Shift_JIS-2004 | (consistent only) | ASCII for 0x00..0x7F, and `euc-jis-2004-std.txt` or `sjis-0213-2004-std.txt` (a code mapped to a sequence has no single character), with the alignments jis-x0213-1-17-fullwidth-macron and jis-x0213-1-79-fullwidth-yen for EUC-JIS-2004 |
@@ -59,5 +59,17 @@ each with its source in Ruby's conversion tables:
 | shift-jis-0x815f-fullwidth-reverse-solidus | Shift_JIS 0x815F | U+005C REVERSE SOLIDUS | U+FF3C FULLWIDTH REVERSE SOLIDUS |
 | jis-x0213-1-17-fullwidth-macron | EUC-JIS-2004 0xA1B1 | U+203E OVERLINE | U+FFE3 FULLWIDTH MACRON |
 | jis-x0213-1-79-fullwidth-yen | EUC-JIS-2004 0xA1EF | U+00A5 YEN SIGN | U+FFE5 FULLWIDTH YEN SIGN |
-| carrier-emoji-heavy-exclamation-mark-ornament | SJIS-DoCoMo 0xF9A7, SJIS-KDDI 0xF65A, SJIS-SoftBank 0xF961 | U+2757 | U+2762 |
-| carrier-emoji-flag-gb-as-uk | SJIS-KDDI 0xF3D1, SJIS-SoftBank 0xFBB0 | U+1F1EC U+1F1E7 | U+1F1FA U+1F1F0 |
+
+Where Ruby's converter is wrong and the integration fixes it, Naraku follows the
+correct data from the start (match-ruby-converters-by-explicit-diffs), and
+`naraku:check_mappings` lists the differences as fixed on Ruby's side
+(`RUBY_SIDE_FIXES` in `tools/check_mappings.rb`):
+
+| Codes | Naraku (correct data) | Ruby's converter | Proposal |
+|---|---|---|---|
+| SJIS-DoCoMo 0xF9A7, SJIS-KDDI 0xF65A, SJIS-SoftBank 0xF961 (and 0xF061) | U+2757 (EmojiSources.txt) | U+2762 | carrier-emoji-tables-to-final-mapping |
+| SJIS-KDDI 0xF3D1, SJIS-SoftBank 0xFBB0 (and 0xF6E9) | U+1F1EC U+1F1E7 (GB) | U+1F1FA U+1F1F0 (UK) | carrier-emoji-tables-to-final-mapping |
+
+Ruby's table is based on the draft WG2 N3585 (2009), not on the final WG2 N3835
+(2010-04-24). The SoftBank codes in parentheses are the same emoji through
+sjis-softbank-user-defined-area-as-softbank-emoji.

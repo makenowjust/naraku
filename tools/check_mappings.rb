@@ -36,14 +36,36 @@ rescue Encoding::UndefinedConversionError, Encoding::InvalidByteSequenceError
   nil
 end
 
+# The differences that are fixed on Ruby's side (errors of Ruby's converters
+# that the integration fixes; Naraku follows the correct data from the start,
+# match-ruby-converters-by-explicit-diffs): encoding => {code => [Naraku's
+# mapping, Ruby's mapping, the proposal]}. They do not fail the check.
+RUBY_SIDE_FIXES = {
+  'SJIS-DoCoMo' => { 0xF9A7 => [[0x2757], [0x2762], 'carrier-emoji-tables-to-final-mapping'] },
+  'SJIS-KDDI' => { 0xF65A => [[0x2757], [0x2762], 'carrier-emoji-tables-to-final-mapping'],
+                   0xF3D1 => [[0x1F1EC, 0x1F1E7], [0x1F1FA, 0x1F1F0], 'carrier-emoji-tables-to-final-mapping'] },
+  # 0xF061 and 0xF6E9 are the same emoji (sjis-softbank-user-defined-area-as-softbank-emoji).
+  'SJIS-SoftBank' => { 0xF961 => [[0x2757], [0x2762], 'carrier-emoji-tables-to-final-mapping'],
+                       0xF061 => [[0x2757], [0x2762], 'carrier-emoji-tables-to-final-mapping'],
+                       0xFBB0 => [[0x1F1EC, 0x1F1E7], [0x1F1FA, 0x1F1F0], 'carrier-emoji-tables-to-final-mapping'],
+                       0xF6E9 => [[0x1F1EC, 0x1F1E7], [0x1F1FA, 0x1F1F0], 'carrier-emoji-tables-to-final-mapping'] },
+}.freeze
+
 failures = []
 ENCODINGS.each do |name, encoding|
   charset = CompatRules.charset(name)
   skipped = Hash.new(0)
+  fixed_on_ruby_side = []
   differences = charset.codes.filter_map do |code|
     expected = charset.unicode[code] ? [charset.unicode[code]] : charset.sequences[code]
     actual = convert(bytes_of(code), encoding)
     next if expected == actual
+
+    fix = RUBY_SIDE_FIXES.dig(encoding, code)
+    if fix && fix[0] == expected && fix[1] == actual
+      fixed_on_ruby_side << format('%<code>X (%<proposal>s)', code:, proposal: fix[2])
+      next
+    end
 
     # A code mapped to a sequence of JIS X 0213 is missing in Ruby's converter
     # (unmappable-codes-by-reason: missing-in-ruby-converter), and so are the
@@ -62,7 +84,8 @@ ENCODINGS.each do |name, encoding|
   end
   unconverted = skipped.map { |reason, count| "#{count} #{reason}" }
   puts "#{encoding}: #{charset.codes.size} codes, #{differences.size} differences" \
-       "#{" (not converted by Ruby: #{unconverted.join(', ')})" unless unconverted.empty?}"
+       "#{" (not converted by Ruby: #{unconverted.join(', ')})" unless unconverted.empty?}" \
+       "#{" (to be fixed on Ruby's side: #{fixed_on_ruby_side.join(', ')})" unless fixed_on_ruby_side.empty?}"
   failures << [encoding, differences] unless differences.empty?
 end
 

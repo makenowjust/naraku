@@ -170,28 +170,6 @@ module CompatRules
               'JIS X 0208 in Ruby) and in the Shift_JIS-2004 table of x0213.org.',
       source: 'Ruby enc/trans/JIS/JISX0213-1%UCS@BMP.src: "0x216F = 0xFFE5".'
     ),
-    # The emoji of the Japanese mobile carriers, where Ruby's converters
-    # (through UTF8-DoCoMo and so on, enc/trans/emoji-exchange-tbl.rb) and
-    # EmojiSources.txt disagree.
-    *%w[sjis_docomo:F9A7 sjis_kddi:F65A sjis_softbank:F961].map do |spec|
-      charset, code = spec.split(':')
-      Alignment.new(
-        id: 'carrier-emoji-heavy-exclamation-mark-ornament', charset:, code: code.hex, from: 0x2757, to: 0x2762,
-        reason: 'The exclamation mark of the carriers is HEAVY EXCLAMATION MARK SYMBOL in EmojiSources.txt, but HEAVY ' \
-                'EXCLAMATION MARK ORNAMENT in Ruby.',
-        source: 'Ruby enc/trans/emoji-exchange-tbl.rb: "[HEAVY EXCLAMATION MARK ORNAMENT] U+E702 -> U+2762" (and the ' \
-                'ones of KDDI and SoftBank).'
-      )
-    end,
-    *%w[sjis_kddi:F3D1 sjis_softbank:FBB0].map do |spec|
-      charset, code = spec.split(':')
-      Alignment.new(
-        id: 'carrier-emoji-flag-gb-as-uk', charset:, code: code.hex, from: [0x1F1EC, 0x1F1E7], to: [0x1F1FA, 0x1F1F0],
-        reason: 'The flag of the United Kingdom is the regional indicators GB in EmojiSources.txt, but UK in Ruby.',
-        source: 'Ruby enc/trans/emoji-exchange-tbl.rb: "[REGIONAL INDICATOR SYMBOL LETTERS GB] U+EB10 -> U+1F1FA ' \
-                'U+1F1F0" (and the one of SoftBank).'
-      )
-    end,
   ].freeze
 
   # The properties of the compat charsets: [constant name, name of `\p{...}`, named].
