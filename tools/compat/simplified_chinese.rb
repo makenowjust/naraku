@@ -187,17 +187,14 @@ module CompatRules
   define_charset('gb18030_2005') { |name| gb18030_charset(name, 2005) }
 
   # The consistent charset of GB18030 (gb18030-2022): ASCII and the two-byte
-  # codes in the table, and the four-byte codes by the linear ranges.
-  #
-  # TODO(gb18030-four-byte-exceptions): the exception at the pointer 7457
-  # (0x8135F437, U+E7C7) is not mapped yet (it is Cn): a mapped charset cannot
-  # map a code of the linear area out of its ranges.
+  # codes in the table, and the four-byte codes by the linear ranges and their
+  # exceptions (0x8135F437 = U+E7C7).
   define_charset('gb18030_2022') do |name|
     unicode = (0x00..0x7F).to_h { [it, it] }.merge(gb18030_two_byte(2022))
     align(name, unicode)
-    ranges, = gb18030_four_byte
+    ranges, exceptions = gb18030_four_byte
     codes = ((0x00..0x7F).to_a + GBK_DOUBLE_CODES).sort
-    linear = { form: 'NK_CHARSET_LINEAR_GB18030_FOUR_BYTE', ranges:,
+    linear = { form: 'NK_CHARSET_LINEAR_GB18030_FOUR_BYTE', ranges:, exceptions:,
                valid: gb18030_four_byte_code(0)..gb18030_four_byte_code(GB18030_LAST_POINTER) }
     Charset.new(name:, encoding: 'GB18030', codes:, unicode:, place: {}, linear:)
   end

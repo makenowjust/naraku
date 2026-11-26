@@ -133,7 +133,12 @@ class SimplifiedChineseTest < Minitest::Test
     # The four-byte forms of the 18 characters still map to them (L2/23-003).
     assert has?(GB18030, 0x84318236, 'Po') # U+FE10
     assert has?(GB18030, 0x82359037, 'Han') # U+9FB4
-    # The neighbors of the pointer 7457 (0x8135F437): U+1E3E and U+1E40.
+    # The pointer 7457 (0x8135F437) is U+E7C7 (GB 18030-2005), an exception of the linear ranges.
+    assert has?(GB18030, 0x8135F437, 'Co')
+    refute has?(GB18030, 0x8135F437, 'Cn')
+    assert(GB18030.prop_ranges('Co', mode: :consistent).any? { it.cover?(0x8135F437) })
+    refute(GB18030.prop_ranges('Cn', mode: :consistent).any? { it.cover?(0x8135F437) })
+    # Its neighbors: U+1E3E and U+1E40.
     assert has?(GB18030, 0x8135F436, 'Lu') # Ḿ
     assert has?(GB18030, 0x8135F438, 'Lu') # Ṁ
     # The pointers without a mapping: between the BMP and the supplementary planes, and after U+10FFFF.

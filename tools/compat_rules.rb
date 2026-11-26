@@ -73,8 +73,10 @@ module CompatRules
   # convert, by the reason of unmappable-codes-by-reason (for check_mappings).
   # `linear` (consistent charsets only) is the area mapped by a formula per
   # range: `{ form: 'NK_CHARSET_LINEAR_GB18030_FOUR_BYTE', ranges: [[first index,
-  # last index, Unicode of first], ...], valid: first code..last code }`; its
-  # codes are not in `codes` and `unicode` (see nk_charset_linear_range_t).
+  # last index, Unicode of first], ...], exceptions: { index => Unicode },
+  # valid: first code..last code }` (`exceptions`, optional, are the indexes
+  # out of the ranges with a character that does not fit them); its codes are
+  # not in `codes` and `unicode` (see nk_charset_linear_range_t).
   Charset = Struct.new(:name, :encoding, :codes, :unicode, :place, :sequences, :unconverted, :linear,
                        keyword_init: true) do
     def initialize(**) = super(sequences: {}, unconverted: {}, **)

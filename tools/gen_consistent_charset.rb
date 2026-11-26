@@ -58,7 +58,8 @@ folds = []
 if cs.linear
   linear_code_of = lambda do |u|
     first, _, base = cs.linear[:ranges].find { |a, b, v| u >= v && u - v <= b - a }
-    first && linear_code(cs.linear[:form], first + u - base)
+    index = first ? first + u - base : cs.linear.fetch(:exceptions, {}).key(u)
+    index && linear_code(cs.linear[:form], index)
   end
   code_of.default_proc = proc { |_, u| linear_code_of.call(u) }
   explicit = cs.unicode.values.to_set
@@ -189,6 +190,12 @@ if cs.linear
   cs.linear[:ranges].each { |first, last, u| puts "  {#{first}, #{last}, #{hex(u)}}," }
   puts '};'
   puts
+  linear_exceptions = cs.linear.fetch(:exceptions, {}).sort
+  puts "static const nk_charset_mapping_t #{prefix}_LINEAR_EXCEPTIONS[] = {"
+  linear_exceptions.each { |index, u| puts "  {#{index}, #{hex(u)}}," }
+  puts '  {0, 0},' if linear_exceptions.empty?
+  puts '};'
+  puts
 end
 [['VALID', valid_ranges], ['PRIVATE_USE', ranges_of(private_use)]].each do |label, ranges|
   puts "static const uint32_t #{prefix}_#{label}[] = {"
@@ -239,6 +246,8 @@ if cs.linear
   puts "  .linear_form = #{cs.linear[:form]},"
   puts "  .linear_range_count = #{cs.linear[:ranges].size},"
   puts "  .linear_ranges = #{prefix}_LINEAR_RANGES,"
+  puts "  .linear_exception_count = #{linear_exceptions.size},"
+  puts "  .linear_exceptions = #{prefix}_LINEAR_EXCEPTIONS,"
 end
 puts "  .valid_count = #{valid_ranges.size},"
 puts "  .valid = #{prefix}_VALID,"

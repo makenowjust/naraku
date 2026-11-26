@@ -14,7 +14,7 @@
 /**
  * The version of the layout below. Increase it on any change of the layout.
  */
-#define NK_CHARSET_FORMAT_VERSION 5
+#define NK_CHARSET_FORMAT_VERSION 6
 
 typedef enum {
   /** The Unicode charset: tables generated from the UCD (`src/charset_unicode.c`). */
@@ -200,11 +200,19 @@ struct nk_charset {
    * gb18030-2022): `linear_form` tells the codes of the area and their indexes;
    * `linear_ranges` are sorted by `first`, and by `unicode` too (the ranges
    * increase in both). The codes of the area are not in the rows above; a
-   * code of the area out of the ranges has no mapping.
+   * code of the area out of the ranges has no mapping, unless it is one of
+   * `linear_exceptions`.
    */
   nk_charset_linear_form_t linear_form;
   size_t linear_range_count;
   const nk_charset_linear_range_t* linear_ranges;
+  /**
+   * The indexes of the area out of the ranges that map to a character which
+   * does not fit the ranges (GB18030: 0x8135F437 = U+E7C7), as `{index,
+   * unicode}`, sorted by the index. A few entries.
+   */
+  size_t linear_exception_count;
+  const nk_charset_mapping_t* linear_exceptions;
   /** The valid codes of the scheme, as ranges `[from, to]` (2 entries each). */
   size_t valid_count;
   const uint32_t* valid;

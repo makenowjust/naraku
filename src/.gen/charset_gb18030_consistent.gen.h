@@ -2348,6 +2348,10 @@ static const nk_charset_linear_range_t NK_CHARSET_GB18030_CONSISTENT_LINEAR_RANG
   {189000, 1237575, 0x10000},
 };
 
+static const nk_charset_mapping_t NK_CHARSET_GB18030_CONSISTENT_LINEAR_EXCEPTIONS[] = {
+  {7457, 0xE7C7},
+};
+
 static const uint32_t NK_CHARSET_GB18030_CONSISTENT_VALID[] = {
   0x0, 0x7F, 0x8140, 0x817E, 0x8180, 0x81FE, 0x8240, 0x827E,
   0x8280, 0x82FE, 0x8340, 0x837E, 0x8380, 0x83FE, 0x8440, 0x847E,
@@ -5679,6 +5683,8 @@ const nk_charset_t nk_charset_gb18030_consistent = {
   .linear_form = NK_CHARSET_LINEAR_GB18030_FOUR_BYTE,
   .linear_range_count = 208,
   .linear_ranges = NK_CHARSET_GB18030_CONSISTENT_LINEAR_RANGES,
+  .linear_exception_count = 1,
+  .linear_exceptions = NK_CHARSET_GB18030_CONSISTENT_LINEAR_EXCEPTIONS,
   .valid_count = 254,
   .valid = NK_CHARSET_GB18030_CONSISTENT_VALID,
   .private_use_count = 0,
