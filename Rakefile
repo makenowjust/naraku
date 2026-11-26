@@ -253,6 +253,15 @@ ensure
   sh 'make clean'
 end
 
+# Builds and runs the tests in C (test/c), which call the core directly,
+# without Ruby. TESTOPTS is passed to the runner (`--full`, `--all-failures`,
+# `--list`, or patterns of the names of the tests).
+def run_c_tests(config, cc)
+  args = ['make', 'test-c', "TEST_C_CONFIG=#{config}", "TEST_C_ARGS=#{ENV.fetch('TESTOPTS', '')}"]
+  args << "CC=#{cc}" if cc
+  sh(*args)
+end
+
 namespace :naraku do
   desc 'Generate Unicode/cprop headers'
   task codegen: GENERATED_HEADERS
@@ -307,6 +316,15 @@ namespace :naraku do
     sh RbConfig.ruby, '-Ibuild/ext', '-Ilib', '-Itest', '-e', TEST_LOADER, '--',
        *Shellwords.split(ENV.fetch('TESTOPTS', ''))
   end
+
+  desc 'Run the tests in C (test/c) built with cc, without Ruby'
+  task(:test_c) { run_c_tests('plain', ENV.fetch('CC', nil)) }
+
+  desc 'Run the tests in C with AddressSanitizer and UBSan (CC defaults to clang)'
+  task(:test_c_asan) { run_c_tests('asan', ENV.fetch('CC', 'clang')) }
+
+  desc 'Run the tests in C built with Fil-C (FILC_CC: <fil-c>/build/bin/clang of a release, Linux only)'
+  task(:test_c_filc) { run_c_tests('filc', ENV.fetch('FILC_CC') { abort 'Set FILC_CC to the clang of Fil-C.' }) }
 
   desc 'Format C source files'
   task :format do
