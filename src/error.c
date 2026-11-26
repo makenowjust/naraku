@@ -137,6 +137,8 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"invalid tailoring for this case mapping";
     case NK_ERR_INVALID_FOLD_FLAGS:
       return (const uint8_t*)"invalid case folding flags";
+    case NK_ERR_NO_ROOM:
+      return (const uint8_t*)"no room in the output buffer";
   }
 
   return (const uint8_t*)"BUG: unknown error";

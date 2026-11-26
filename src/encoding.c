@@ -1043,7 +1043,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
   return result;
 }
 
-nk_casemap_t nk_encoding_case_map(
+static nk_casemap_t case_map_any(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_casemap_op_t op,
@@ -1142,17 +1142,39 @@ nk_casemap_t nk_encoding_case_map(
   }
 }
 
+nk_casemap_t nk_encoding_case_map(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_casemap_op_t op,
+  nk_casemap_tailoring_t tailoring,
+  nk_casemap_state_t* state,
+  const uint8_t* src,
+  size_t n,
+  uint8_t* dst,
+  size_t cap
+) {
+  nk_casemap_t result = case_map_any(enc, m, op, tailoring, state, src, n, dst, cap);
+  // The mapping stops without an error only when the next character does not
+  // fit in `dst`; when not even the first one fits, the caller must know that
+  // a larger buffer is needed.
+  if (result.error == NK_SUCCESS && result.read == 0 && n > 0) {
+    result.error = NK_ERR_NO_ROOM;
+  }
+  return result;
+}
+
 size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, size_t n) {
   (void)op;
   // A character of k bytes maps to at most NK_MAX_CASEMAP_LEN characters of at
   // most k bytes each in the implemented schemes, except that an ASCII
   // character may map to a 2-byte one in UTF-8 (`i` to `İ` with :turkic).
   // A mapped charset maps through Unicode, to at most NK_MAX_CASEMAP_LEN
-  // characters of the charset.
-  if (
-    enc->charset->kind == NK_CHARSET_KIND_UNICODE ||
-    (enc->charset_v != NULL && enc->charset_v->kind == NK_CHARSET_KIND_MAPPED)
-  ) {
+  // characters of the charset, each of up to the longest character of the
+  // scheme (in GB18030, the 1-byte `i` maps to the 4-byte `İ` with :turkic).
+  if (enc->charset_v != NULL && enc->charset_v->kind == NK_CHARSET_KIND_MAPPED) {
+    return n * NK_MAX_CASEMAP_LEN * nk_scheme_info(enc->scheme)->max_len;
+  }
+  if (enc->charset->kind == NK_CHARSET_KIND_UNICODE) {
     return n * NK_MAX_CASEMAP_LEN;
   }
   return n * 2;

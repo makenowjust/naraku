@@ -532,9 +532,12 @@ typedef struct {
   size_t written;
   /**
    * `NK_SUCCESS` if all the input was read or the output was full.
-   * `NK_ERR_INVALID_BYTE_SEQUENCE` if the input has an invalid or incomplete
-   * character at `read`. `NK_ERR_CHARSET_NOT_AVAILABLE` if the charset of the
-   * mode is not available.
+   * `NK_ERR_NO_ROOM` if the mapping of the first character does not fit in
+   * the output (nothing is read or written; `nk_encoding_case_map_bound` of
+   * the character's length is enough). `NK_ERR_INVALID_BYTE_SEQUENCE` if
+   * the input has an invalid or incomplete character at `read`.
+   * `NK_ERR_CHARSET_NOT_AVAILABLE` if the charset of the mode is not
+   * available.
    */
   nk_error_t error;
   /** Whether some character was changed. */
@@ -574,10 +577,10 @@ typedef struct {
  * must extend to the end of the text.
  *
  * It writes whole characters only: when the mapping of the next character does
- * not fit in the rest of `dst`, it stops before the character. Call it again
- * with the rest of the input and the same `state` to continue (the same `op`,
- * also for `NK_CASEMAP_CAPITALIZE`). `state` may be NULL for a text mapped in
- * one call.
+ * not fit in the rest of `dst`, it stops before the character (with
+ * `NK_ERR_NO_ROOM` if it is the first one). Call it again with the rest of the
+ * input and the same `state` to continue (the same `op`, also for
+ * `NK_CASEMAP_CAPITALIZE`). `state` may be NULL for a text mapped in one call.
  *
  * Returns `NK_ERR_INVALID_CASEMAP_TAILORING` in `error` for a value out of
  * `nk_casemap_tailoring_t`. `NK_CASEMAP_FOLD` with `NK_CASEMAP_TAILORING_TURKIC`

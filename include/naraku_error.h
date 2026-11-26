@@ -150,6 +150,9 @@ typedef enum nk_error {
   // Errors related to options:
   NK_ERR_INVALID_CASEMAP_TAILORING = -530,
   NK_ERR_INVALID_FOLD_FLAGS = -531,
+
+  // Errors related to buffers:
+  NK_ERR_NO_ROOM = -540,
 } nk_error_t;
 
 /**

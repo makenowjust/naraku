@@ -189,6 +189,27 @@ class CaseMapTest < Minitest::Test
     assert_equal u('Σας σας'), out
   end
 
+  NK_ERR_NO_ROOM = -540
+
+  def test_no_room
+    # The output is full after some characters: no error, the caller continues.
+    assert_equal [1, 'S'.b, 0], ISO_8859_1.case_map(:upcase, "s\xDF".b, cap: 2)[0, 3]
+    # Not even the first character fits: nothing is read or written.
+    assert_equal [0, ''.b, NK_ERR_NO_ROOM], ISO_8859_1.case_map(:upcase, "\xDF".b, cap: 1)[0, 3]
+    assert_equal [0, ''.b, NK_ERR_NO_ROOM], UTF_8.case_map(:upcase, u('a'), cap: 0)[0, 3]
+    # An empty input needs no room.
+    assert_equal [0, ''.b, 0], UTF_8.case_map(:upcase, ''.b, cap: 0)[0, 3]
+  end
+
+  def test_consistent_bound_of_a_longer_character
+    # GB18030: the 1-byte `i` maps to the 4-byte `İ` (U+0130) with :turkic.
+    gb18030 = Naraku::Encoding::GB18030
+    read, out, error, = gb18030.case_map(:upcase, 'i'.b, :turkic, mode: :consistent)
+    assert_equal [1, 0, 4], [read, error, out.bytesize]
+    assert_operator out.bytesize, :<=, gb18030.case_map_bound(:upcase, 1)
+    assert_equal [0, ''.b, NK_ERR_NO_ROOM], gb18030.case_map(:upcase, 'i'.b, :turkic, cap: 3, mode: :consistent)[0, 3]
+  end
+
   # ==========================================================================
   # Expected values: compat charsets
   # ==========================================================================
@@ -268,7 +289,8 @@ class CaseMapTest < Minitest::Test
   # ==========================================================================
 
   def test_capacity
-    assert_equal [0, ''.b, 0, false], map(UTF_8, :upcase, u('ß'), cap: 1)
+    # Not even the first character fits (test_no_room).
+    assert_equal [0, ''.b, NK_ERR_NO_ROOM, false], map(UTF_8, :upcase, u('ß'), cap: 1)
     assert_equal [2, 'SS'.b, 0, true], map(UTF_8, :upcase, u('ß'), cap: 2)
     assert_equal [1, 'A'.b, 0, true], map(UTF_8, :upcase, u('aß'), cap: 2)
   end
