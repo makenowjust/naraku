@@ -298,12 +298,36 @@ NARAKU_INLINE int nk_scheme_utf_8_length_inline(const uint8_t* p, size_t n) {
  * without a function call, and calls `nk_scheme_next` for the others.
  */
 NARAKU_INLINE nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, size_t n) {
-  if (s == NK_SCHEME_SINGLE_BYTE || (p[0] < 0x80 && (s == NK_SCHEME_UTF_8 || s == NK_SCHEME_US_ASCII))) {
+  if (
+    s == NK_SCHEME_SINGLE_BYTE || (p[0] < 0x80 && (s == NK_SCHEME_UTF_8 || s == NK_SCHEME_US_ASCII ||
+                                                   s == NK_SCHEME_SHIFT_JIS || s == NK_SCHEME_EUC_JP))
+  ) {
     nk_char_t r = {p[0], 1, 0, 0};
     return r;
   }
   if (s == NK_SCHEME_UTF_8) {
     return nk_scheme_utf_8_next_inline(p, n);
+  }
+  // The single-byte katakana and the double-byte characters of Shift_JIS, and
+  // the double-byte characters of EUC-JP (the others take nk_scheme_next).
+  if (s == NK_SCHEME_SHIFT_JIS) {
+    uint8_t b = p[0];
+    if (b >= 0xA1 && b <= 0xDF) {
+      nk_char_t r = {b, 1, 0, 0};
+      return r;
+    }
+    if (n >= 2 && ((b >= 0x81 && b <= 0x9F) || (b >= 0xE0 && b <= 0xFC))) {
+      uint8_t t = p[1];
+      if (t >= 0x40 && t <= 0xFC && t != 0x7F) {
+        nk_char_t r = {((uint32_t)b << 8) | t, 2, 0, 0};
+        return r;
+      }
+    }
+  } else if (s == NK_SCHEME_EUC_JP) {
+    if (n >= 2 && p[0] >= 0xA1 && p[0] <= 0xFE && p[1] >= 0xA1 && p[1] <= 0xFE) {
+      nk_char_t r = {((uint32_t)p[0] << 8) | p[1], 2, 0, 0};
+      return r;
+    }
   }
   // A code unit of UTF-16 out of the surrogates, and a valid one of UTF-32.
   if ((s == NK_SCHEME_UTF_16LE || s == NK_SCHEME_UTF_16BE) && n >= 2) {
