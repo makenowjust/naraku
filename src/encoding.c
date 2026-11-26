@@ -132,10 +132,6 @@ bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t cod
   return nk_ranges_contain(ranges.intervals, ranges.len, code);
 }
 
-static bool fold_flags_valid(nk_fold_flag_t flags) {
-  return (flags & ~(uint32_t)NK_FOLD_ALL_FLAGS) == 0;
-}
-
 size_t nk_encoding_fold(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -143,7 +139,7 @@ size_t nk_encoding_fold(
   uint32_t code,
   uint32_t* out_codes
 ) {
-  if (!fold_flags_valid(flags)) {
+  if (!nk_fold_flags_valid(flags)) {
     return 0;
   }
   if ((flags & NK_FOLD_ASCII_ONLY) != 0) {
@@ -174,7 +170,7 @@ static size_t unfold(
   size_t cap,
   bool exact
 ) {
-  if (len == 0 || !fold_flags_valid(flags)) {
+  if (len == 0 || !nk_fold_flags_valid(flags)) {
     return 0;
   }
 
@@ -225,7 +221,7 @@ nk_error_t nk_encoding_each_fold(
   nk_fold_callback_t callback,
   void* user_data
 ) {
-  if (!fold_flags_valid(flags)) {
+  if (!nk_fold_flags_valid(flags)) {
     return NK_ERR_INVALID_FOLD_FLAGS;
   }
   if ((flags & NK_FOLD_ASCII_ONLY) != 0) {

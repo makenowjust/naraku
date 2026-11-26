@@ -180,10 +180,17 @@ nk_encoding_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_
 /**
  * Flags for case folding (a set of bits, bitwise OR).
  *
- * `NK_FOLD_ASCII_ONLY` takes precedence: with it, the other flags have no
- * effect. A value with a bit other than these is invalid: `nk_encoding_fold`
- * and `nk_encoding_unfold` return 0, and `nk_encoding_each_fold` and
- * `nk_encoding_each_fold_class` return `NK_ERR_INVALID_FOLD_FLAGS`.
+ * `NK_FOLD_ASCII_ONLY` and `NK_FOLD_TURKISH_AZERI` are tailorings and exclude
+ * each other (fold-tailoring-conflicts-are-errors). A value with both, or with
+ * a bit other than these, is invalid, and every function taking the flags
+ * reports it in the same way:
+ *
+ * - `nk_encoding_fold`, `nk_encoding_unfold` and `nk_encoding_unfold_exact`
+ *   return 0 (a valid call of `nk_encoding_fold` returns at least 1; for the
+ *   unfolds, check the flags with `nk_fold_flags_valid` to tell no items from
+ *   invalid flags).
+ * - `nk_encoding_each_fold` and `nk_encoding_each_fold_class` return
+ *   `NK_ERR_INVALID_FOLD_FLAGS`.
  */
 typedef enum {
   /** Simple 1-to-1 case folding (the default). */
@@ -192,12 +199,21 @@ typedef enum {
   NK_FOLD_FULL = 1U << 0,
   /** Turkish/Azeri rules (`I` to `ı`, `İ` to `i`). Only for the Unicode charset. */
   NK_FOLD_TURKISH_AZERI = 1U << 1,
-  /** ASCII-only case folding. The other flags have no effect with it. */
+  /** ASCII-only case folding. Not with `NK_FOLD_TURKISH_AZERI`. */
   NK_FOLD_ASCII_ONLY = 1U << 2,
 } nk_fold_flag_t;
 
 /** All the flags of `nk_fold_flag_t`. */
 #define NK_FOLD_ALL_FLAGS (NK_FOLD_FULL | NK_FOLD_TURKISH_AZERI | NK_FOLD_ASCII_ONLY)
+
+/**
+ * Whether `flags` is valid: only the bits of `nk_fold_flag_t`, and at most one
+ * tailoring (`NK_FOLD_ASCII_ONLY` or `NK_FOLD_TURKISH_AZERI`).
+ */
+static inline bool nk_fold_flags_valid(nk_fold_flag_t flags) {
+  return (flags & ~(uint32_t)NK_FOLD_ALL_FLAGS) == 0 &&
+         (flags & (NK_FOLD_ASCII_ONLY | NK_FOLD_TURKISH_AZERI)) != (NK_FOLD_ASCII_ONLY | NK_FOLD_TURKISH_AZERI);
+}
 
 /**
  * The maximum number of codes a code folds to.

@@ -234,8 +234,7 @@ class CharsetTest < Minitest::Test
     end
     assert_equal [0x212A], UTF_8.fold(0x212A, :ascii_only)
     assert_equal [0xC9], ISO_8859_1.fold(0xC9, :ascii_only)
-    # NK_FOLD_ASCII_ONLY takes precedence over the others (typed-bit-flags).
-    assert_equal [0x69], UTF_8.fold(0x49, :ascii_only, :turkish_azeri)
+    # NK_FOLD_ASCII_ONLY is with NK_FOLD_FULL the same as alone.
     assert_equal [0x17F], UTF_8.fold(0x17F, :ascii_only, :full)
   end
 
@@ -252,13 +251,19 @@ class CharsetTest < Minitest::Test
     assert_equal [[2, 0xDF], [2, 0x1E9E]], UTF_8.unfold([0x73, 0x73], :full, exact: true)
   end
 
-  # A bit other than those of nk_fold_flag_t is invalid (typed-bit-flags).
+  # A bit other than those of nk_fold_flag_t, and the two tailorings together,
+  # are invalid (typed-bit-flags, fold-tailoring-conflicts-are-errors).
   def test_invalid_fold_flags
-    invalid = 1 << 5
-    assert_equal [], UTF_8.fold(0x41, invalid)
-    assert_equal [], UTF_8.unfold([0x61], invalid)
-    error = assert_raises(Naraku::Error) { UTF_8.each_fold(invalid) { nil } }
-    assert_equal 'invalid case folding flags', error.message
+    [1 << 5, Naraku::FOLD_ASCII_ONLY | Naraku::FOLD_TURKISH_AZERI].each do |invalid|
+      ENCODINGS.each do |enc|
+        assert_equal [], enc.fold(0x41, invalid), enc.name
+        assert_equal [], enc.unfold([0x61], invalid), enc.name
+        assert_equal [], enc.unfold([0x61], invalid, exact: true), enc.name
+        error = assert_raises(Naraku::Error) { enc.each_fold(invalid) { nil } }
+        assert_equal 'invalid case folding flags', error.message
+        assert_raises(Naraku::Error) { enc.fold_classes(invalid) }
+      end
+    end
   end
 
   # ==========================================================================

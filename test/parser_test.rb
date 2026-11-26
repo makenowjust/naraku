@@ -1236,9 +1236,36 @@ class ParserTest < Minitest::Test
 
   def test_group_inline_option_minus_capital_a_and_minus_capital_t
     result_i = parse('(?i:a)')
-    result_iat_minus_at = parse('(?iAT-AT:a)')
-    assert_equal result_i[:child][:is_ignore_case], result_iat_minus_at[:child][:is_ignore_case]
-    assert_equal result_i[:child][:fold_flags], result_iat_minus_at[:child][:fold_flags]
+    %w[(?iA-A:a) (?iT-T:a)].each do |pattern|
+      result = parse(pattern)
+      assert_equal result_i[:child][:is_ignore_case], result[:child][:is_ignore_case], pattern
+      assert_equal result_i[:child][:fold_flags], result[:child][:fold_flags], pattern
+    end
+  end
+
+  # fold-tailoring-conflicts-are-errors: two different tailorings of the case
+  # folding (A and T) in the options of one group are an error.
+  def test_conflicting_fold_tailorings
+    message = 'conflicting case folding tailorings in group options'
+    assert_parse_error('(?TA:a)', message, offset: 2, length: 2)
+    assert_parse_error('(?AT)', message, offset: 2, length: 2)
+    assert_parse_error('(?iAxT:a)', message, offset: 3, length: 3)
+    # The same tailoring twice is not a conflict.
+    parse('(?AA:a)')
+  end
+
+  # A group replaces the tailoring of the outer ones (one value).
+  def test_fold_tailoring_of_inner_group_replaces_outer
+    ascii = Naraku::FOLD_ASCII_ONLY
+    turkic = Naraku::FOLD_TURKISH_AZERI
+    inner = ->(pattern) { parse(pattern)[:child][:child][:fold_flags] & (ascii | turkic) }
+    assert_equal ascii, inner.call('(?iT:(?A:a))')
+    assert_equal turkic, inner.call('(?iA:(?T:a))')
+    # Removing the outer one in an inner group, then setting another one.
+    assert_equal 0, inner.call('(?iT:(?-T:a))')
+    assert_equal ascii, parse('(?iT:(?-T:(?A:a)))')[:child][:child][:child][:fold_flags] & (ascii | turkic)
+    # I sets ASCII only (as `(?ivSA)`), replacing the outer tailoring.
+    assert_equal ascii, inner.call('(?iT:(?I:a))')
   end
 
   def test_undefined_group_option

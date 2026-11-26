@@ -97,6 +97,7 @@ typedef enum nk_error {
   NK_ERR_INVALID_CONDITIONAL_CAPTURE_NUMBER = -366,
   NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED = -367,
   NK_ERR_NON_BOOLEAN_GROUP_OPTION = -368,
+  NK_ERR_CONFLICTING_FOLD_TAILORINGS = -369,
 
   // Errors related to group names and capture numbers
   // (for named groups, named back-references, and sub-expression calls):
