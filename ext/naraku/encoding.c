@@ -1,6 +1,6 @@
 #include "naraku_ext.h"
 
-#include <naraku_charset_internal.h>
+#include <naraku_encoding.h>
 
 #include <string.h>
 
@@ -438,52 +438,6 @@ static void define_scheme_only_encodings(void) {
   rb_define_const(naraku_cEncoding, "SCHEME_ONLY", rb_ary_freeze(ary));
 }
 
-// A mapped charset with linear ranges (as the four-byte codes of GB18030), for the tests of the
-// format: ASCII by rows, one double-byte code, and the first ranges of
-// index-gb18030-ranges.txt of the WHATWG Encoding Standard and its range of
-// the supplementary planes (`Naraku::Encoding::TEST_LINEAR`), and an
-// exception out of the ranges (index 50 = U+0130).
-static const nk_charset_mapping_row_t test_linear_rows[] = {{0x00, 0x00, 0x80, 0}, {0x81, 0x40, 1, 0x80}};
-static uint16_t test_linear_values[0x81];
-static const nk_charset_linear_range_t test_linear_ranges[] = {
-  {0, 35, 0x0080},
-  {36, 37, 0x00A5},
-  {38, 44, 0x00A9},
-  {189000, 1237575, 0x10000},
-};
-static const nk_charset_mapping_t test_linear_exceptions[] = {{50, 0x0130}};
-static const uint32_t test_linear_valid[] = {0x00, 0x7F, 0x8140, 0xFEFE, 0x81308130, 0xFE39FE39};
-static nk_charset_t test_linear_charset;
-static nk_encoding_t test_linear_encoding;
-
-static void define_test_linear_encoding(void) {
-  for (uint16_t i = 0; i < 0x80; i++) {
-    test_linear_values[i] = i;
-  }
-  test_linear_values[0x80] = 0x4E02;  // 0x8140 (丂)
-  test_linear_charset = (nk_charset_t){
-    .format_version = NK_CHARSET_FORMAT_VERSION,
-    .kind = NK_CHARSET_KIND_MAPPED,
-    .scheme = NK_SCHEME_GB18030,
-    .mapping_row_count = 2,
-    .mapping_rows = test_linear_rows,
-    .mapping_values = test_linear_values,
-    .ascii_identity = true,
-    .linear_form = NK_CHARSET_LINEAR_GB18030_FOUR_BYTE,
-    .linear_range_count = sizeof(test_linear_ranges) / sizeof(test_linear_ranges[0]),
-    .linear_ranges = test_linear_ranges,
-    .linear_exception_count = sizeof(test_linear_exceptions) / sizeof(test_linear_exceptions[0]),
-    .linear_exceptions = test_linear_exceptions,
-    .valid_count = 3,
-    .valid = test_linear_valid,
-  };
-  test_linear_encoding =
-    (nk_encoding_t){.scheme = NK_SCHEME_GB18030, .charset = &test_linear_charset, .charset_v = &test_linear_charset};
-  VALUE obj = TypedData_Wrap_Struct(naraku_cEncoding, &encoding_type, &test_linear_encoding);
-  rb_ivar_set(obj, rb_intern("@name"), rb_obj_freeze(rb_str_new_cstr("test linear")));
-  rb_define_const(naraku_cEncoding, "TEST_LINEAR", obj);
-}
-
 static void define_encoding(const char* const_name, const char* name, const nk_encoding_t* enc) {
   VALUE obj = TypedData_Wrap_Struct(naraku_cEncoding, &encoding_type, (void*)enc);
   rb_ivar_set(obj, rb_intern("@name"), rb_obj_freeze(rb_str_new_cstr(name)));
@@ -527,7 +481,6 @@ void Init_naraku_encoding(void) {
 
   rb_define_const(naraku_cEncoding, "SCHEME_COUNT", INT2FIX(NK_SCHEME_COUNT));
   define_scheme_only_encodings();
-  define_test_linear_encoding();
   rb_define_const(naraku_cEncoding, "MAX_CHAR_LEN", INT2FIX(NK_SCHEME_MAX_CHAR_LEN));
   rb_define_const(naraku_cEncoding, "MAX_FOLD_LEN", INT2FIX(NK_MAX_FOLD_LEN));
   rb_define_const(naraku_cEncoding, "FLAG_ASCII_COMPATIBLE", INT2FIX(NK_SCHEME_FLAG_ASCII_COMPATIBLE));
