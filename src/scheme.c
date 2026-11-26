@@ -892,13 +892,11 @@ size_t nk_scheme_offset_of_valid(nk_scheme_t s, const uint8_t* p, size_t n, size
     return nk_scheme_offset_of(s, p, n, index);
   }
 
-  // Skip whole words while they surely contain at most `index` lead bytes.
+  // Skip whole words while they surely contain at most `index` lead bytes (a
+  // word has at most 8 of them, so it never has more than `index` >= 8).
   size_t i = 0;
   while (n - i >= 8 && index >= 8) {
     size_t lead = utf_8_lead_bytes(p + i, 8);
-    if (lead > index) {
-      break;
-    }
     i += 8;
     index -= lead;
   }
