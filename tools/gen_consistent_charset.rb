@@ -24,7 +24,21 @@ abort 'usage: gen_consistent_charset.rb UNICODE_VERSION NAME SYMBOL SCHEME' unle
 USER_DEFINED_AREAS = {
   'shift_jis' => [0xF040..0xF9FC],
   'euc_jp' => [0xF5A1..0xFEFE, 0x8FF5A1..0x8FFEFE],
+  # GB2312: the rows 10..15 and 88..94, the user-defined areas 1 and 2 of GBK and GB 18030.
+  'gb2312' => [0xAAA1..0xAFFE, 0xF8A1..0xFEFE],
+  # GB12345: the same, without its rows 88 and 89 (which have characters).
+  'gb12345' => [0xAAA1..0xAFFE, 0xFAA1..0xFEFE],
+  # GBK: the user-defined areas 1 (AAA1..AFFE), 2 (F8A1..FEFE) and 3 (A140..A7A0, second bytes 40..A0).
+  'gbk' => [0xAAA1..0xAFFE, 0xF8A1..0xFEFE, *(0xA1..0xA7).map { ((it << 8) | 0x40)..((it << 8) | 0xA0) }],
 }.freeze
+
+# The code of the index `index` of the linear area (as nk_charset_linear_code).
+def linear_code(form, index)
+  raise "unknown form of linear ranges: #{form}" unless form == 'NK_CHARSET_LINEAR_GB18030_FOUR_BYTE'
+
+  ((((index / 12_600) + 0x81) << 24) | ((((index / 1260) % 10) + 0x30) << 16) | ((((index / 10) % 126) + 0x81) << 8) |
+   ((index % 10) + 0x30))
+end
 
 cs = CompatRules.charset(name)
 case_map = Unicode::CaseMap.new(version)
@@ -35,7 +49,26 @@ case_map = Unicode::CaseMap.new(version)
 # (consistent-charset-case-fold; `restrict` keeps a code that folds to itself).
 code_of = {}
 cs.unicode.sort.each { |code, u| code_of[u] ||= code }
-folds = CompatRules.build_folds(cs, case_map, code_of)
+folds = []
+# The linear area (GB18030, gb18030-2022): `code_of` also finds the characters
+# of the linear ranges, and the characters of the ranges that fold have their
+# foldings (`build_folds` covers the codes of `unicode` only).
+if cs.linear
+  linear_code_of = lambda do |u|
+    first, _, base = cs.linear[:ranges].find { |a, b, v| u >= v && u - v <= b - a }
+    first && linear_code(cs.linear[:form], first + u - base)
+  end
+  code_of.default_proc = proc { |_, u| linear_code_of.call(u) }
+  explicit = cs.unicode.values.to_set
+  linear_unicode = case_map.fold_items.keys.filter_map do |u|
+    code = linear_code_of.call(u) unless explicit.include?(u)
+    code && [code, u]
+  end.to_h
+  linear_cs = CompatRules::Charset.new(name: cs.name, encoding: cs.encoding, codes: linear_unicode.keys.sort,
+                                       unicode: linear_unicode, place: {})
+  folds += CompatRules.build_folds(linear_cs, case_map, code_of)
+end
+folds += CompatRules.build_folds(cs, case_map, code_of)
 # consistent-charset-case-fold: the codes of one cased character (e.g. the
 # Roman numerals of NEC and of IBM in Windows-31J) are in one class: a code
 # other than the smallest one folds to it when its character folds to itself.

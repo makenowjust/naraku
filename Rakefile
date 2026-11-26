@@ -21,6 +21,10 @@ COMPAT_CHARSETS = {
   # ---- Korean (EUC-KR, CP949): tools/compat/korean.rb
 
   # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): tools/compat/simplified_chinese.rb
+  'gb2312' => %w[nk_charset_gb2312_compat NK_SCHEME_EUC_KR],
+  'gb12345' => %w[nk_charset_gb12345_compat NK_SCHEME_EUC_KR],
+  'gbk' => %w[nk_charset_gbk_compat NK_SCHEME_GBK],
+  'gb18030' => %w[nk_charset_gb18030_compat NK_SCHEME_GB18030],
 
   # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): tools/compat/traditional_chinese.rb
 
@@ -48,6 +52,10 @@ CONSISTENT_CHARSETS = {
   # ---- Korean (EUC-KR, CP949): tools/compat/korean.rb
 
   # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): tools/compat/simplified_chinese.rb
+  'gb2312' => %w[nk_charset_gb2312_consistent NK_SCHEME_EUC_KR],
+  'gb12345' => %w[nk_charset_gb12345_consistent NK_SCHEME_EUC_KR],
+  'gbk' => %w[nk_charset_gbk_consistent NK_SCHEME_GBK],
+  'gb18030_2022' => %w[nk_charset_gb18030_consistent NK_SCHEME_GB18030],
 
   # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): tools/compat/traditional_chinese.rb
 

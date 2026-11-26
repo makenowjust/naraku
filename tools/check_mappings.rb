@@ -35,6 +35,11 @@ ENCODINGS = {
   # ---- Korean (EUC-KR, CP949)
 
   # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
+  'gb2312' => 'GB2312',
+  'gb12345' => 'GB12345',
+  'gbk' => 'GBK',
+  'gb18030' => 'GB18030',
+  'gb18030_2005' => 'GB18030',
 
   # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
 
@@ -47,7 +52,8 @@ ENCODINGS = {
 def bytes_of(code)
   if code < 0x100 then [code].pack('C')
   elsif code < 0x10000 then [code].pack('n')
-  else [code >> 16, code & 0xFFFF].pack('Cn')
+  elsif code < 0x1000000 then [code >> 16, code & 0xFFFF].pack('Cn')
+  else [code].pack('N') # the four-byte codes of GB18030
   end
 end
 
@@ -73,6 +79,31 @@ RUBY_SIDE_FIXES = {
   # ---- Korean (EUC-KR, CP949)
 
   # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
+  # gb18030-2022: Ruby's converter is GB 18030-2000. The 18 two-byte codes
+  # that GB 18030-2022 moved out of the private use area (L2/23-003), and the
+  # change of GB 18030-2005 (U+1E3F to 0xA8BC, U+E7C7 to 0x8135F437).
+  'GB18030' => {
+    0xA6D9 => [[0xFE10], [0xE78D], 'gb18030-2022'],
+    0xA6DA => [[0xFE12], [0xE78E], 'gb18030-2022'],
+    0xA6DB => [[0xFE11], [0xE78F], 'gb18030-2022'],
+    0xA6DC => [[0xFE13], [0xE790], 'gb18030-2022'],
+    0xA6DD => [[0xFE14], [0xE791], 'gb18030-2022'],
+    0xA6DE => [[0xFE15], [0xE792], 'gb18030-2022'],
+    0xA6DF => [[0xFE16], [0xE793], 'gb18030-2022'],
+    0xA6EC => [[0xFE17], [0xE794], 'gb18030-2022'],
+    0xA6ED => [[0xFE18], [0xE795], 'gb18030-2022'],
+    0xA6F3 => [[0xFE19], [0xE796], 'gb18030-2022'],
+    0xFE59 => [[0x9FB4], [0xE81E], 'gb18030-2022'],
+    0xFE61 => [[0x9FB5], [0xE826], 'gb18030-2022'],
+    0xFE66 => [[0x9FB6], [0xE82B], 'gb18030-2022'],
+    0xFE67 => [[0x9FB7], [0xE82C], 'gb18030-2022'],
+    0xFE6D => [[0x9FB8], [0xE832], 'gb18030-2022'],
+    0xFE7E => [[0x9FB9], [0xE843], 'gb18030-2022'],
+    0xFE90 => [[0x9FBA], [0xE854], 'gb18030-2022'],
+    0xFEA0 => [[0x9FBB], [0xE864], 'gb18030-2022'],
+    0xA8BC => [[0x1E3F], [0xE7C7], 'gb18030-2022'],
+    0x8135F437 => [[0xE7C7], [0x1E3F], 'gb18030-2022'],
+  },
 
   # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
 

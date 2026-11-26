@@ -34,6 +34,10 @@ class CharsetTest < Minitest::Test
     # ---- Korean
 
     # ---- Simplified Chinese
+    'gb2312' => [Naraku::Encoding::GB2312],
+    'gb12345' => [Naraku::Encoding::GB12345],
+    'gbk' => [Naraku::Encoding::GBK],
+    'gb18030' => [Naraku::Encoding::GB18030],
 
     # ---- Traditional Chinese
 

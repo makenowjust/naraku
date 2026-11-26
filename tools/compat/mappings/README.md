@@ -30,6 +30,8 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 | `eucjp-ms/eucJP-13th.txt` | https://web.archive.org/web/19981205194352id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-13th.txt | 2026-11-26T03:21Z | `d95b9841f5f295ba7001bbb89d36b7d5a3f0a8ae94704ca8d2f1f65d3c5c70e4` |
 | `eucjp-ms/eucJP-udc.txt` | https://web.archive.org/web/19981205012155id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-udc.txt | 2026-11-26T03:21Z | `ee4de99424de328e648e292eefbcaaed077a7906b3a02e25635c9cc2b6e2b482` |
 | `eucjp-ms/eucJP-ibmext.txt` | https://web.archive.org/web/19981201230401id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-ibmext.txt | 2026-11-26T03:21Z | `a553946b869c71a833d8c1ad55d992a8e9f1b2e1e3a75765ae0b63b7e63f3583` |
+<!-- Simplified Chinese -->
+| `gb18030-mapping-change-recommendations.txt` | The attachment of https://www.unicode.org/L2/L2023/23003r-gb18030-recommendations.pdf (L2/23-003R, "Industry Recommendations for GB 18030 Testing & Certification", UTC, 2023-01-17; the PDF has SHA-256 `6dac3b5490be9a053c76c6cf9093eaef8da3bc37be7e48cfe64628b9d5191d8c`), extracted with `pdfdetach` | 2026-11-26T04:56Z | `771ea1b77a40a255b5eebde2890ea6c3873090b980659f596f463bdb2c318156` |
 
 The files of the WHATWG Encoding Standard are under its license (CC BY 4.0). The files of
 unicode.org are © Unicode, Inc. See the terms of use noted in each
@@ -54,6 +56,11 @@ The names of the original tables do not match the names of Ruby's encodings
 | CP51932 | (consistent only) | ASCII for 0x00..0x7F, and `CP932.TXT` in the EUC form (rows 1..94, and the katakana after SS2) |
 | EUC-JIS-2004, Shift_JIS-2004 | (consistent only) | ASCII for 0x00..0x7F, and `euc-jis-2004-std.txt` or `sjis-0213-2004-std.txt` (a code mapped to a sequence has no single character), with the alignments jis-x0213-1-17-fullwidth-macron and jis-x0213-1-79-fullwidth-yen for EUC-JIS-2004 |
 | Shift_JIS (the JIS flavor: 0x8160 is U+301C) | `shift_jis` | ASCII for 0x00..0x7F, the katakana part of `JIS0201.TXT` for 0xA1..0xDF, `JIS0208.TXT` (its first column is the Shift_JIS code) for the double-byte characters, and the alignments shift-jis-0x815c-em-dash and shift-jis-0x815f-fullwidth-reverse-solidus |
+<!-- Simplified Chinese -->
+| GB2312 (EUC-CN), GB12345 | `gb2312`, `gb12345` (the CJK quirk on the EUC-KR structure, as Onigmo's EUC-KR of which Ruby's GB2312 is a replica) | ASCII for 0x00..0x7F, and `GB2312.TXT` or `GB12345.TXT` in the EUC form (the GB code + 0x8080), with the alignments gb2312-* or gb12345-* |
+| GBK (CP936) | `gbk` | `CP936.TXT` (0x80 is U+20AC; its lines of the lead bytes are not entries). Ruby's GBK converter is the same table, so GBK is separate from GB18030 (whose two-byte part maps 2,149 more codes) |
+| GB18030 | `gb18030` (the consistent charset is `gb18030_2022`) | GB 18030-2022 with L2/23-003 (gb18030-2022): ASCII for 0x00..0x7F, `index-gb18030.txt` for the two-byte codes, with the alignment gb18030-0xa3a0-private-use; `index-gb18030-ranges.txt` for the four-byte codes of the BMP (each entry up to the next one; the pointer 7457 = 0x8135F437 is U+E7C7, as the WHATWG decoder), and the pointers 189000..1237575 for U+10000..U+10FFFF |
+| (GB18030-2005, a charset component only) | `gb18030_2005` | The ones of GB18030, with the 18 two-byte codes of `gb18030-mapping-change-recommendations.txt` mapped to the private use area again ("Transcoding From Unicode Standard to GB 18030") |
 
 - `JIS0201.TXT`: only the katakana part (0xA1..0xDF) is used. Its Roman part
   maps 0x5C to YEN SIGN and 0x7E to OVERLINE, but in Naraku 0x00..0x7F are
@@ -71,6 +78,11 @@ each with its source in Ruby's conversion tables:
 | shift-jis-0x815f-fullwidth-reverse-solidus | Shift_JIS 0x815F | U+005C REVERSE SOLIDUS | U+FF3C FULLWIDTH REVERSE SOLIDUS |
 | jis-x0213-1-17-fullwidth-macron | EUC-JIS-2004 0xA1B1 | U+203E OVERLINE | U+FFE3 FULLWIDTH MACRON |
 | jis-x0213-1-79-fullwidth-yen | EUC-JIS-2004 0xA1EF | U+00A5 YEN SIGN | U+FFE5 FULLWIDTH YEN SIGN |
+<!-- Simplified Chinese -->
+| gb2312-0xa1a4-middle-dot, gb12345-0xa1a4-middle-dot | GB2312, GB12345 0xA1A4 | U+30FB KATAKANA MIDDLE DOT | U+00B7 MIDDLE DOT |
+| gb2312-0xa1aa-em-dash, gb12345-0xa1aa-em-dash | GB2312, GB12345 0xA1AA | U+2015 HORIZONTAL BAR | U+2014 EM DASH |
+| gb12345-0xa1ac-double-vertical-line | GB12345 0xA1AC | U+2225 PARALLEL TO | U+2016 DOUBLE VERTICAL LINE |
+| gb18030-0xa3a0-private-use (and gb18030-2005-, gb18030-2022-) | GB18030 0xA3A0 | U+3000 IDEOGRAPHIC SPACE (a compatibility exception of WHATWG) | U+E5E5 (as GB 18030 itself) |
 
 Where Ruby's converter is wrong and the integration fixes it, Naraku follows the
 correct data from the start (match-ruby-converters-by-explicit-diffs), and
@@ -81,6 +93,10 @@ correct data from the start (match-ruby-converters-by-explicit-diffs), and
 |---|---|---|---|
 | SJIS-DoCoMo 0xF9A7, SJIS-KDDI 0xF65A, SJIS-SoftBank 0xF961 (and 0xF061) | U+2757 (EmojiSources.txt) | U+2762 | carrier-emoji-tables-to-final-mapping |
 | SJIS-KDDI 0xF3D1, SJIS-SoftBank 0xFBB0 (and 0xF6E9) | U+1F1EC U+1F1E7 (GB) | U+1F1FA U+1F1F0 (UK) | carrier-emoji-tables-to-final-mapping |
+<!-- Simplified Chinese -->
+| GB18030 0xA6D9..0xA6DF, 0xA6EC, 0xA6ED, 0xA6F3 | U+FE10..U+FE19 (GB 18030-2022) | U+E78D..U+E796 | gb18030-2022 |
+| GB18030 0xFE59, 0xFE61, 0xFE66, 0xFE67, 0xFE6D, 0xFE7E, 0xFE90, 0xFEA0 | U+9FB4..U+9FBB (GB 18030-2022) | U+E81E, U+E826, U+E82B, U+E82C, U+E832, U+E843, U+E854, U+E864 | gb18030-2022 |
+| GB18030 0xA8BC, 0x8135F437 | U+1E3F, U+E7C7 (GB 18030-2005) | U+E7C7, U+1E3F (GB 18030-2000) | gb18030-2022 |
 
 Ruby's table is based on the draft WG2 N3585 (2009), not on the final WG2 N3835
 (2010-04-24). The SoftBank codes in parentheses are the same emoji through

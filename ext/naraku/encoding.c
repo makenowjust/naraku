@@ -560,6 +560,10 @@ void Init_naraku_encoding(void) {
   // ---- Korean (EUC-KR, CP949)
 
   // ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
+  define_encoding("GB2312", "GB2312", &nk_encoding_gb2312);
+  define_encoding("GB12345", "GB12345", &nk_encoding_gb12345);
+  define_encoding("GBK", "GBK", &nk_encoding_gbk);
+  define_encoding("GB18030", "GB18030", &nk_encoding_gb18030);
 
   // ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
 
