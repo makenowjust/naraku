@@ -410,6 +410,122 @@ NARAKU_INLINE nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, s
 }
 
 /**
+ * The length of the character at `p` (`n` >= 1 bytes) without its code,
+ * inline for hot loops (the length functions of a host, as Onigmo's
+ * mbc_enc_len): the length of a valid character, 0 for an invalid one (its
+ * unit is the minimal unit of `nk_scheme_next`), or minus the number of the
+ * missing bytes for an incomplete one. It agrees with `nk_scheme_next`.
+ *
+ * It decides the common characters and the common invalid units of each
+ * scheme with plain comparisons of the bytes, and takes `nk_scheme_next` for
+ * the others (the SS2/SS3 sequences of EUC-JP and EUC-TW, the four-byte
+ * characters of GB18030, the private character sets of Emacs-Mule and so on).
+ * `s` should be a constant at the call, so that the other schemes fold away.
+ */
+NARAKU_INLINE int nk_scheme_length_inline(nk_scheme_t s, const uint8_t* p, size_t n) {
+  if (s == NK_SCHEME_SINGLE_BYTE) {
+    return 1;
+  }
+  if (s == NK_SCHEME_UTF_8) {
+    return nk_scheme_utf_8_length_inline(p, n);
+  }
+  uint8_t b = p[0];
+  if (
+    b < 0x80 && s != NK_SCHEME_UTF_16LE && s != NK_SCHEME_UTF_16BE && s != NK_SCHEME_UTF_32LE &&
+    s != NK_SCHEME_UTF_32BE && s != NK_SCHEME_WTF_16LE && s != NK_SCHEME_WTF_16BE
+  ) {
+    return 1;
+  }
+  if (s == NK_SCHEME_US_ASCII) {
+    return 0;
+  }
+  if (s == NK_SCHEME_EUC_JP || s == NK_SCHEME_EUC_KR || s == NK_SCHEME_EUC_TW) {
+    // A first byte A1..FE and a second byte A1..FE. The single shifts 8E (and
+    // 8F in EUC-JP) take nk_scheme_next; the other bytes are invalid.
+    if (b >= 0xA1 && b <= 0xFE) {
+      if (n < 2) {
+        return -1;
+      }
+      if (NARAKU_LIKELY(p[1] >= 0xA1 && p[1] <= 0xFE)) {
+        return 2;
+      }
+      return 0;
+    }
+    if (!((b == 0x8E && s != NK_SCHEME_EUC_KR) || (b == 0x8F && s == NK_SCHEME_EUC_JP))) {
+      return 0;
+    }
+  } else if (s == NK_SCHEME_GBK || s == NK_SCHEME_GB18030) {
+    // A first byte 81..FE and a second byte 40..7E or 80..FE; in GB18030, a
+    // digit after the first byte begins a four-byte character (nk_scheme_next).
+    if (b >= 0x81 && b <= 0xFE) {
+      if (n < 2) {
+        return -1;
+      }
+      uint8_t t = p[1];
+      if (NARAKU_LIKELY(t >= 0x40 && t <= 0xFE && t != 0x7F)) {
+        return 2;
+      }
+      if (s == NK_SCHEME_GBK || t < 0x30 || t > 0x39) {
+        return 0;
+      }
+    } else {
+      // 0x80 is a character in GBK; 0xFF (and 0x80 in GB18030) is invalid.
+      return b == 0x80 && s == NK_SCHEME_GBK ? 1 : 0;
+    }
+  } else if (s == NK_SCHEME_BIG5 || s == NK_SCHEME_BIG5_HKSCS || s == NK_SCHEME_BIG5_UAO) {
+    // First bytes from A1 (Big5), 87 (Big5-HKSCS) or 81 (Big5-UAO) to FE;
+    // second bytes 40..7E and A1..FE.
+    uint8_t first = s == NK_SCHEME_BIG5 ? 0xA1 : s == NK_SCHEME_BIG5_HKSCS ? 0x87 : 0x81;
+    if (b < first || b > 0xFE) {
+      return 0;
+    }
+    if (n < 2) {
+      return -1;
+    }
+    uint8_t t = p[1];
+    if (NARAKU_LIKELY((t >= 0x40 && t <= 0x7E) || (t >= 0xA1 && t <= 0xFE))) {
+      return 2;
+    }
+    return 0;
+  } else if (s == NK_SCHEME_CP949) {
+    // A first byte 81..FE and a second byte 41..5A, 61..7A or 81..FE (`| 0x20`
+    // folds 41..5A to 61..7A); 0x80 is a character, 0xFF is invalid.
+    if (b < 0x81 || b > 0xFE) {
+      return b == 0x80 ? 1 : 0;
+    }
+    if (n < 2) {
+      return -1;
+    }
+    uint8_t t = p[1];
+    if (NARAKU_LIKELY((t >= 0x81 && t <= 0xFE) || (uint8_t)((t | 0x20) - 0x61) <= 0x19)) {
+      return 2;
+    }
+    return 0;
+  } else if (s == NK_SCHEME_SHIFT_JIS) {
+    // The single-byte katakana A1..DF; a first byte 81..9F or E0..FC and a
+    // second byte 40..7E or 80..FC (the other bytes take nk_scheme_next).
+    if (b >= 0xA1 && b <= 0xDF) {
+      return 1;
+    }
+    if ((b >= 0x81 && b <= 0x9F) || (b >= 0xE0 && b <= 0xFC)) {
+      if (n < 2) {
+        return -1;
+      }
+      uint8_t t = p[1];
+      if (NARAKU_LIKELY(t >= 0x40 && t <= 0xFC && t != 0x7F)) {
+        return 2;
+      }
+      return 0;
+    }
+  }
+  nk_char_t r = nk_scheme_next_inline(s, p, n);
+  if (r.status == NK_CHAR_VALID) {
+    return r.len;
+  }
+  return r.status == NK_CHAR_INVALID ? 0 : -(int)r.missing;
+}
+
+/**
  * Reads the character at `p`, which must be a valid character.
  *
  * Writes its length to `*out_len` and returns its code. The behavior for an
@@ -514,6 +630,42 @@ size_t nk_scheme_invalid_span(nk_scheme_t s, const uint8_t* p, size_t n);
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos);
+
+/**
+ * `nk_scheme_char_head`, inline for hot loops (the backward scans of a host,
+ * as Onigmo's left_adjust_char_head): a byte that no sequence can cover
+ * beyond its start (ASCII in the ASCII-compatible schemes, a byte that cannot
+ * be a second byte in the EUC schemes, a byte that is not a continuation byte
+ * in UTF-8) is its own head without a call, and every byte is in the
+ * single-byte schemes. The others take `nk_scheme_char_head`. `s` should be a
+ * constant at the call.
+ */
+NARAKU_INLINE size_t nk_scheme_char_head_inline(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos) {
+  if (pos >= n) {
+    return n;
+  }
+  if (s == NK_SCHEME_SINGLE_BYTE || s == NK_SCHEME_US_ASCII) {
+    return pos;
+  }
+  uint8_t b = p[pos];
+  if ((s == NK_SCHEME_UTF_8 || s == NK_SCHEME_WTF_8) && (b & 0xC0) != 0x80) {
+    return pos;
+  }
+  if ((s == NK_SCHEME_EUC_JP || s == NK_SCHEME_EUC_KR || s == NK_SCHEME_EUC_TW) && (b < 0xA1 || b == 0xFF)) {
+    return pos;
+  }
+  if ((s == NK_SCHEME_SHIFT_JIS || s == NK_SCHEME_BIG5 || s == NK_SCHEME_BIG5_HKSCS || s == NK_SCHEME_BIG5_UAO ||
+       s == NK_SCHEME_GBK || s == NK_SCHEME_CP949) &&
+      b < 0x40) {
+    // No second byte of these schemes is below 0x40.
+    return pos;
+  }
+  if (s == NK_SCHEME_GB18030 && b < 0x30) {
+    // The second and fourth bytes are 30..39 or 40..FE.
+    return pos;
+  }
+  return nk_scheme_char_head(s, p, n, pos);
+}
 
 /**
  * A cache of the heads of characters for `nk_scheme_char_head_cached`.

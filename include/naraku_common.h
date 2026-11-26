@@ -42,4 +42,16 @@
 #endif
 #endif
 
+// NARAKU_LIKELY(cond): `cond` is expected to hold. In the inline decoders,
+// it keeps a branch where the compiler would select between two constants:
+// the length of a valid character then does not depend on the loaded bytes,
+// so a caller that advances by it is not serialized on the loads.
+#if !defined(NARAKU_LIKELY)
+#if defined(__GNUC__) || defined(__clang__)
+#define NARAKU_LIKELY(cond) __builtin_expect(!!(cond), 1)
+#else
+#define NARAKU_LIKELY(cond) (cond)
+#endif
+#endif
+
 #endif  // NARAKU_COMMON_H
