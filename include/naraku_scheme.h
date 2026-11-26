@@ -636,9 +636,10 @@ size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos
  * as Onigmo's left_adjust_char_head): a byte that no sequence can cover
  * beyond its start (ASCII in the ASCII-compatible schemes, a byte that cannot
  * be a second byte in the EUC schemes, a byte that is not a continuation byte
- * in UTF-8) is its own head without a call, and every byte is in the
- * single-byte schemes. The others take `nk_scheme_char_head`. `s` should be a
- * constant at the call.
+ * in UTF-8) is its own head without a call, and so is a byte after a byte
+ * that cannot begin (or, in the EUC schemes, continue) a multibyte sequence;
+ * every byte is in the single-byte schemes. The others take
+ * `nk_scheme_char_head`. `s` should be a constant at the call.
  */
 NARAKU_INLINE size_t nk_scheme_char_head_inline(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos) {
   if (pos >= n) {
@@ -662,6 +663,33 @@ NARAKU_INLINE size_t nk_scheme_char_head_inline(nk_scheme_t s, const uint8_t* p,
   }
   if (s == NK_SCHEME_GB18030 && b < 0x30) {
     // The second and fourth bytes are 30..39 or 40..FE.
+    return pos;
+  }
+  // A byte after a byte that cannot begin a multibyte sequence (nor continue
+  // one, in the EUC schemes) is its own head.
+  if (pos == 0) {
+    return pos;
+  }
+  uint8_t prev = p[pos - 1];
+  if (s == NK_SCHEME_EUC_KR && (prev < 0xA1 || prev == 0xFF)) {
+    return pos;
+  }
+  if (
+    (s == NK_SCHEME_EUC_JP || s == NK_SCHEME_EUC_TW) && (prev < 0xA1 || prev == 0xFF) && prev != 0x8E &&
+    !(prev == 0x8F && s == NK_SCHEME_EUC_JP)
+  ) {
+    return pos;
+  }
+  if ((s == NK_SCHEME_GBK || s == NK_SCHEME_CP949) && (prev < 0x81 || prev == 0xFF)) {
+    return pos;
+  }
+  if (
+    (s == NK_SCHEME_BIG5 || s == NK_SCHEME_BIG5_HKSCS || s == NK_SCHEME_BIG5_UAO) &&
+    (prev < (s == NK_SCHEME_BIG5 ? 0xA1 : s == NK_SCHEME_BIG5_HKSCS ? 0x87 : 0x81) || prev == 0xFF)
+  ) {
+    return pos;
+  }
+  if (s == NK_SCHEME_SHIFT_JIS && !((prev >= 0x81 && prev <= 0x9F) || (prev >= 0xE0 && prev <= 0xFC))) {
     return pos;
   }
   return nk_scheme_char_head(s, p, n, pos);
