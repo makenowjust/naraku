@@ -289,7 +289,9 @@ size_t nk_scheme_invalid_span(nk_scheme_t s, const uint8_t* p, size_t n);
  *   is a first byte whose declared length covers `pos`, that position,
  *   otherwise `pos` itself. E.g. from the 0x9F of "F0 9F" it returns the F0.
  * - Shift_JIS: the start of the sequence covering `pos`, where a byte that can
- *   be the first byte of a double-byte character declares 2 bytes.
+ *   be the first byte of a double-byte character declares 2 bytes. A byte that
+ *   cannot be a second byte is never covered (it is its own head), as a byte
+ *   that is not a continuation byte in UTF-8.
  *
  * For valid bytes, this agrees with the boundaries of the forward scan. For
  * broken bytes it may not: the forward scan is the minimal-unit advance.

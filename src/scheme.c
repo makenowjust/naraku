@@ -566,23 +566,33 @@ static size_t utf_8_char_head(const uint8_t* p, size_t pos) {
   return q + utf_8_declared_len(p[q]) > pos ? q : pos;
 }
 
-// The length a Shift_JIS first byte declares (2 for a byte that can be the
-// first byte of a double-byte character, 1 otherwise).
-static inline size_t shift_jis_declared_len(uint8_t b) {
-  return SHIFT_JIS_FIRST_BYTE_TABLE[b] == 2 ? 2 : 1;
+// The length of the Shift_JIS sequence at `p[i]`: 2 for a byte that can be the
+// first byte of a double-byte character, unless the next byte cannot be a
+// second byte (a byte that cannot be a second byte is never covered, as a
+// byte that is not a continuation byte in UTF-8); 1 otherwise.
+static inline size_t shift_jis_declared_len(const uint8_t* p, size_t n, size_t i) {
+  if (SHIFT_JIS_FIRST_BYTE_TABLE[p[i]] != 2) {
+    return 1;
+  }
+  return i + 1 < n && SHIFT_JIS_SECOND_BYTE_TABLE[p[i + 1]] != 2 ? 1 : 2;
 }
 
-static size_t shift_jis_char_head(const uint8_t* p, size_t pos) {
+static size_t shift_jis_char_head(const uint8_t* p, size_t n, size_t pos) {
+  // A byte that cannot be a second byte is the head of its own sequence.
+  if (SHIFT_JIS_SECOND_BYTE_TABLE[p[pos]] != 2) {
+    return pos;
+  }
+
   // If the byte before `k` cannot be the first byte of a double-byte
   // sequence, no sequence crosses `k`, so `k` is the head of a sequence.
   size_t k = pos;
-  while (k > 0 && shift_jis_declared_len(p[k - 1]) == 2) {
+  while (k > 0 && SHIFT_JIS_FIRST_BYTE_TABLE[p[k - 1]] == 2) {
     k--;
   }
 
   size_t i = k;
   while (i < pos) {
-    size_t len = shift_jis_declared_len(p[i]);
+    size_t len = shift_jis_declared_len(p, n, i);
     if (i + len > pos) {
       return i;
     }
@@ -591,10 +601,10 @@ static size_t shift_jis_char_head(const uint8_t* p, size_t pos) {
   return pos;
 }
 
-// The length of the sequence starting at `p` (for the cache of the schemes
-// with NK_SCHEME_FLAG_BACK_LINEAR).
-static inline size_t declared_len(nk_scheme_t s, const uint8_t* p) {
-  return s == NK_SCHEME_SHIFT_JIS ? shift_jis_declared_len(p[0]) : 1;
+// The length of the sequence at `p[i]` (for the cache of the schemes with
+// NK_SCHEME_FLAG_BACK_LINEAR).
+static inline size_t declared_len(nk_scheme_t s, const uint8_t* p, size_t n, size_t i) {
+  return s == NK_SCHEME_SHIFT_JIS ? shift_jis_declared_len(p, n, i) : 1;
 }
 
 size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos) {
@@ -606,7 +616,7 @@ size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos
     case NK_SCHEME_UTF_8:
       return utf_8_char_head(p, pos);
     case NK_SCHEME_SHIFT_JIS:
-      return shift_jis_char_head(p, pos);
+      return shift_jis_char_head(p, n, pos);
     default:
       // Single-byte schemes, and unimplemented ones (every byte is a sequence
       // of length 1).
@@ -648,7 +658,7 @@ size_t nk_scheme_char_head_cached(nk_scheme_t s, const uint8_t* p, size_t n, siz
   size_t i = cache->filled_to;
   while (i <= pos) {
     cache->bits[i / 64] |= (uint64_t)1 << (i % 64);
-    i += declared_len(s, p + i);
+    i += declared_len(s, p, n, i);
   }
   if (i > cache->filled_to) {
     cache->filled_to = i;

@@ -254,11 +254,14 @@ class SchemeTest < Minitest::Test
       ["a\x80", [0, 1]], ["\xE3\x81\x82\x80", [0, 0, 0, 3]], ["\xC3\xA9\x80\x80", [0, 0, 2, 3]]
     ],
     SHIFT_JIS => [
-      # A byte that can be a first byte declares 2 bytes, valid or not.
-      ["\x82\x20\x82\xA0", [0, 0, 2, 2]], ["\x80\x82\xA0", [0, 1, 1]], ["A\x82", [0, 1]],
+      # A byte that can be a first byte declares 2 bytes when the next byte can
+      # be a second byte, valid as a character or not.
+      ["\x82\x20\x82\xA0", [0, 1, 2, 2]], ["\x81\x40", [0, 0]], ["\xFC\xFC", [0, 0]], ["\x80\x82\xA0", [0, 1, 1]], ["A\x82", [0, 1]],
       ["\x81\x81\x81", [0, 0, 2]], ["\xFD\x40", [0, 1]],
       # A stray byte that can be a second byte, not covered by a double-byte sequence.
-      ["A\x40", [0, 1]], ["\x82\xA0\x40", [0, 0, 2]], ["\xA1\x80", [0, 1]], ["\xB1\xFC", [0, 1]]
+      ["A\x40", [0, 1]], ["\x82\xA0\x40", [0, 0, 2]], ["\xA1\x80", [0, 1]], ["\xB1\xFC", [0, 1]],
+      # A byte that cannot be a second byte is not covered by the first byte before it.
+      ["\x81\x7F", [0, 1]], ["\x81\x20\x81\x40", [0, 1, 2, 2]], ["\x81\x81\x7F", [0, 0, 2]]
     ],
     US_ASCII => [["a\x80b", [0, 1, 2]]],
   }.freeze
@@ -297,11 +300,14 @@ class SchemeTest < Minitest::Test
       q + declared > pos ? q : pos
     when SHIFT_JIS
       first = ->(x) { (0x81..0x9F).cover?(x) || (0xE0..0xFC).cover?(x) }
+      second = ->(x) { (0x40..0x7E).cover?(x) || (0x80..0xFC).cover?(x) }
+      return pos unless second.call(b[pos])
+
       k = pos
       k -= 1 while k.positive? && first.call(b[k - 1])
       i = k
       while i < pos
-        declared = first.call(b[i]) ? 2 : 1
+        declared = first.call(b[i]) && (i + 1 >= b.size || second.call(b[i + 1])) ? 2 : 1
         return i if i + declared > pos
 
         i += declared
