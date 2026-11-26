@@ -108,6 +108,8 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_16le;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_16be;
 
 // ---- Korean (EUC-KR, CP949): src/family_korean.c
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_kr;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp949;
 
 // ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): src/family_simplified_chinese.c
 

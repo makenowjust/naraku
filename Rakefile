@@ -19,6 +19,8 @@ COMPAT_CHARSETS = {
   'euc_jp' => %w[nk_charset_euc_jp_compat NK_SCHEME_EUC_JP],
   'windows_31j' => %w[nk_charset_windows_31j_compat NK_SCHEME_SHIFT_JIS],
   # ---- Korean (EUC-KR, CP949): tools/compat/korean.rb
+  'euc_kr' => %w[nk_charset_euc_kr_compat NK_SCHEME_EUC_KR],
+  'cp949' => %w[nk_charset_cp949_compat NK_SCHEME_CP949],
 
   # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): tools/compat/simplified_chinese.rb
 
@@ -46,6 +48,8 @@ CONSISTENT_CHARSETS = {
   'euc_jis_2004' => %w[nk_charset_euc_jis_2004_consistent NK_SCHEME_EUC_JP],
   'shift_jis_2004' => %w[nk_charset_shift_jis_2004_consistent NK_SCHEME_SHIFT_JIS],
   # ---- Korean (EUC-KR, CP949): tools/compat/korean.rb
+  'euc_kr' => %w[nk_charset_euc_kr_consistent NK_SCHEME_EUC_KR],
+  'cp949' => %w[nk_charset_cp949_consistent NK_SCHEME_CP949],
 
   # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): tools/compat/simplified_chinese.rb
 

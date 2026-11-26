@@ -33,6 +33,8 @@ ENCODINGS = {
   'sjis_kddi' => 'SJIS-KDDI',
   'sjis_softbank' => 'SJIS-SoftBank',
   # ---- Korean (EUC-KR, CP949)
+  'euc_kr' => 'EUC-KR',
+  'cp949' => 'CP949',
 
   # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
 

@@ -9,5 +9,23 @@
 #include "naraku_charset_internal.h"
 #include "naraku_encoding.h"
 
-// (C99 requires a declaration in a translation unit; remove when the family has one.)
-typedef int nk_family_korean_placeholder_t;
+#include ".gen/charset_cp949_compat.gen.h"
+#include ".gen/charset_cp949_consistent.gen.h"
+#include ".gen/charset_euc_kr_compat.gen.h"
+#include ".gen/charset_euc_kr_consistent.gen.h"
+
+// EUC-KR: KS X 1001 in the EUC form (KSX1001.TXT, with the alignments
+// euc-kr-0xa2e6-euro-sign and euc-kr-0xa2e7-registered-sign).
+const nk_encoding_t nk_encoding_euc_kr = {
+  .scheme = NK_SCHEME_EUC_KR,
+  .charset = &nk_charset_euc_kr_compat,
+  .charset_v = &nk_charset_euc_kr_consistent,
+};
+
+// CP949 (Unified Hangul Code): Microsoft's CP949.TXT. The single byte 0x80 is
+// a valid character without a Unicode mapping.
+const nk_encoding_t nk_encoding_cp949 = {
+  .scheme = NK_SCHEME_CP949,
+  .charset = &nk_charset_cp949_compat,
+  .charset_v = &nk_charset_cp949_consistent,
+};

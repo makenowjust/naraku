@@ -558,6 +558,8 @@ void Init_naraku_encoding(void) {
   define_encoding("WTF_16BE", "WTF-16BE", &nk_encoding_wtf_16be);
 
   // ---- Korean (EUC-KR, CP949)
+  define_encoding("EUC_KR", "EUC-KR", &nk_encoding_euc_kr);
+  define_encoding("CP949", "CP949", &nk_encoding_cp949);
 
   // ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
 
