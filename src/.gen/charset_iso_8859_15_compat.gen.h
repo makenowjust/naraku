@@ -1429,4 +1429,7 @@ const nk_charset_t nk_charset_iso_8859_15_compat = {
   .case_maps = NK_CHARSET_ISO_8859_15_COMPAT_CASE_MAPS,
   .byte_case_maps = NK_CHARSET_ISO_8859_15_COMPAT_BYTE_CASE_MAPS,
   .byte_ctypes = NK_CHARSET_ISO_8859_15_COMPAT_BYTE_CTYPES,
+  .wide_ctypes = 0x0,
+  .wide_first = 0x0,
+  .wide_last = 0x0,
 };

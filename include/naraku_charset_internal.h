@@ -15,7 +15,7 @@
 /**
  * The version of the layout below. Increase it on any change of the layout.
  */
-#define NK_CHARSET_FORMAT_VERSION 6
+#define NK_CHARSET_FORMAT_VERSION 7
 
 typedef enum {
   /** The Unicode charset: tables generated from the UCD (`src/charset_unicode.c`). */
@@ -187,10 +187,22 @@ struct nk_charset {
    */
   const uint16_t (*byte_case_maps)[3][256];
   /**
-   * For a charset of single-byte codes, the cprops 0..15 (`NK_CTYPE_CPROP_COUNT`)
-   * of each byte as bits. NULL for the others.
+   * The cprops 0..15 (`NK_CTYPE_CPROP_COUNT`) of the codes 0..0xFF as bits,
+   * for a charset of single-byte codes, and for a charset whose valid codes
+   * above 0xFF all have the same cprops 0..15 (`wide_ctypes`). NULL for the
+   * others.
    */
   const uint16_t* byte_ctypes;
+  /**
+   * With `byte_ctypes`: the cprops 0..15 of the codes `wide_first..wide_last`
+   * (the codes above 0xFF out of them have none; 0 for a charset of
+   * single-byte codes). The multibyte characters of the CJK compat charsets
+   * are word, graph and print, as Onigmo decides them by the length of the
+   * code only.
+   */
+  uint16_t wide_ctypes;
+  uint32_t wide_first;
+  uint32_t wide_last;
 
   // NK_CHARSET_KIND_MAPPED (and `folds` and `unfolds` above):
 

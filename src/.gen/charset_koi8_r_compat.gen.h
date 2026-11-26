@@ -999,4 +999,7 @@ const nk_charset_t nk_charset_koi8_r_compat = {
   .case_maps = NK_CHARSET_KOI8_R_COMPAT_CASE_MAPS,
   .byte_case_maps = NK_CHARSET_KOI8_R_COMPAT_BYTE_CASE_MAPS,
   .byte_ctypes = NK_CHARSET_KOI8_R_COMPAT_BYTE_CTYPES,
+  .wide_ctypes = 0x0,
+  .wide_first = 0x0,
+  .wide_last = 0x0,
 };

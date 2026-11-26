@@ -928,4 +928,7 @@ const nk_charset_t nk_charset_ascii = {
   .case_maps = NK_CHARSET_ASCII_CASE_MAPS,
   .byte_case_maps = NK_CHARSET_ASCII_BYTE_CASE_MAPS,
   .byte_ctypes = NK_CHARSET_ASCII_BYTE_CTYPES,
+  .wide_ctypes = 0x0,
+  .wide_first = 0x0,
+  .wide_last = 0x0,
 };

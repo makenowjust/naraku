@@ -98,6 +98,24 @@ class CharsetTest < Minitest::Test
 
   def member?(ranges, code) = ranges.any? { |a, b| code.between?(a, b) }
 
+  # The CJK compat charsets answer the ctypes of the codes above 0xFF from one
+  # interval (and a table of bytes for the others): the same as the ranges of
+  # the properties, also for the codes that are not listed characters.
+  def test_compat_multibyte_ctypes_by_interval
+    COMPAT.each do |name, encodings|
+      table, = CompatRules.build(name, UNICODE_VERSION)
+      probes = [0x100, 0x41A1, 0xA1A0, 0xA1FF, 0xB0A0, 0xB0A1, 0xC9A1, 0xFEFE, 0xFF41, 0xFFFF, 0x10000, 0x8130813A,
+                0x81308130, 0x8431A439, 0x95328236, 0xFE39FE39, 0xFE39FE3A, 0x8EA1A1A1, 0xFFFFFFFF]
+      encodings.each do |enc|
+        table.props.each do |prop|
+          probes.each do |code|
+            assert_equal member?(prop.ranges, code), enc.has?(code, prop.name), format('%s: %s %X', enc.name, prop.name, code)
+          end
+        end
+      end
+    end
+  end
+
   def test_compat_charsets_are_the_rules
     COMPAT.each do |name, encodings|
       table, = CompatRules.build(name, UNICODE_VERSION)

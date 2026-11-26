@@ -93,7 +93,28 @@ puts
 # each byte, looked up directly (as fast as Onigmo's tables of bytes).
 CTYPE_CONSTANTS = %w[NEWLINE ALPHA BLANK CNTRL DIGIT GRAPH LOWER PRINT XPOSIXPUNCT SPACE UPPER XDIGIT WORD ALNUM
                      ASCII PUNCT].freeze
-single_byte = table.props.all? { |prop| prop.ranges.all? { |_, b| b < 0x100 } } && case_maps.all? { it.code < 0x100 }
+single_byte_props = table.props.all? { |prop| prop.ranges.all? { |_, b| b < 0x100 } }
+single_byte = single_byte_props && case_maps.all? { it.code < 0x100 }
+
+# The ctypes of the codes above 0xFF, when every ctype has either none of them
+# or the same one interval of them (the multibyte characters of the CJK
+# charsets: word, graph and print, as Onigmo decides them by the length of the
+# code only): the ctypes of the codes up to 0xFF are then looked up in a table
+# of bytes, and the others by these bits and the interval.
+wide_ctypes = nil
+wide_span = nil
+unless single_byte_props
+  wide_parts = table.props.filter_map do |prop|
+    bit = CTYPE_CONSTANTS.index(prop.constant_name) or next
+    [bit, prop.ranges.select { |_, b| b > 0xFF }.map { |a, b| [[a, 0x100].max, b] }]
+  end
+  spans = wide_parts.map(&:last).reject(&:empty?).uniq
+  if spans.size == 1 && spans.first.size == 1
+    wide_span = spans.first.first
+    wide_ctypes = wide_parts.sum { |bit, part| part.empty? ? 0 : 1 << bit }
+  end
+end
+
 if single_byte
   by_key = case_maps.to_h { [[it.op, it.option, it.code], it.to] }
   puts "static const uint16_t #{prefix}_BYTE_CASE_MAPS[#{CompatCharset::CASE_MAP_OPS.size}][#{CompatCharset::CASE_MAP_OPTIONS.size}][256] = {"
@@ -115,10 +136,14 @@ if single_byte
   puts '};'
   puts
 
+end
+
+byte_ctypes = single_byte_props || wide_ctypes
+if byte_ctypes
   ctypes = Array.new(256, 0)
   table.props.each do |prop|
     bit = CTYPE_CONSTANTS.index(prop.constant_name) or next
-    prop.ranges.each { |a, b| (a..b).each { ctypes[it] |= 1 << bit } }
+    prop.ranges.each { |a, b| (a..[b, 0xFF].min).each { ctypes[it] |= 1 << bit } }
   end
   puts "// The bits of the cprops 0..#{CTYPE_CONSTANTS.size - 1} (#{CTYPE_CONSTANTS.join(', ')}) of each byte."
   puts "static const uint16_t #{prefix}_BYTE_CTYPES[256] = {"
@@ -141,5 +166,10 @@ puts "  .unfolds = #{prefix}_UNFOLDS,"
 puts "  .case_map_count = #{case_maps.size},"
 puts "  .case_maps = #{prefix}_CASE_MAPS,"
 puts "  .byte_case_maps = #{single_byte ? "#{prefix}_BYTE_CASE_MAPS" : 'NULL'},"
-puts "  .byte_ctypes = #{single_byte ? "#{prefix}_BYTE_CTYPES" : 'NULL'},"
+puts "  .byte_ctypes = #{byte_ctypes ? "#{prefix}_BYTE_CTYPES" : 'NULL'},"
+if byte_ctypes
+  puts "  .wide_ctypes = #{hex(wide_ctypes || 0)},"
+  puts "  .wide_first = #{hex(wide_span ? wide_span[0] : 0)},"
+  puts "  .wide_last = #{hex(wide_span ? wide_span[1] : 0)},"
+end
 puts '};'
