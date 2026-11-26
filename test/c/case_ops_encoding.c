@@ -850,8 +850,7 @@ static void op_case_map(case_call_t* call) {
   if (src == NULL) {
     return;
   }
-  // The bound reads the charset; an encoding without one has no bound to ask.
-  size_t bound = nk_encoding_has_charset(enc, NK_CHARSET_COMPAT) ? nk_encoding_case_map_bound(enc, op, n) : 64;
+  size_t bound = nk_encoding_case_map_bound(enc, op, n);
   uint64_t cap = bound;
   const char* cap_text = case_option(call, "cap", NULL);
   if (cap_text != NULL && !case_int(call, cap_text, &cap)) {

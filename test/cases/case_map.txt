@@ -211,3 +211,11 @@ case_map ISO-8859-1 upcase ffb5df61 mode=consistent => ffb5535341
 case_map ISO-8859-1 capitalize df41 mode=consistent => 'Ssa'
 case_map_code Shift_JIS downcase 8260 mode=consistent => 8281
 case_map_code ISO-8859-1 upcase FF mode=consistent => FF
+
+# ---------------------------------------------------------------------------
+# An encoding without the charsets (the scheme only) maps nothing, and its
+# bound is the length of the input.
+# ---------------------------------------------------------------------------
+
+case_map_bound scheme:utf_8,scheme:shift_jis,scheme:gb18030,scheme:utf_16le upcase,downcase,capitalize,swapcase,fold 3 => 3
+case_map scheme:utf_8,scheme:shift_jis upcase 'abc' => - read=0 error=charset_not_available

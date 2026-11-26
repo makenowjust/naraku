@@ -920,6 +920,10 @@ static void test_not_available(const void* arg) {
         "%s: each_fold_class",
         name
       );
+      // The bound of an encoding without the charsets: it maps nothing.
+      for (int op = 0; op <= NK_CASEMAP_FOLD; op++) {
+        CHECK_EQ(nk_encoding_case_map_bound(enc, (nk_casemap_op_t)op, 3), 3, "%s: case_map_bound", name);
+      }
       uint8_t src[NK_SCHEME_MAX_CHAR_LEN];
       size_t src_len = test_encode(s, 0x61, src, sizeof(src));
       if (src_len > 0) {

@@ -602,7 +602,8 @@ nk_casemap_t nk_encoding_case_map(
 
 /**
  * Returns an upper bound of the number of the bytes `nk_encoding_case_map`
- * writes for `n` bytes of input.
+ * writes for `n` bytes of input (`n` for an encoding without the charsets,
+ * which maps nothing).
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, size_t n);

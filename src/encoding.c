@@ -1178,6 +1178,10 @@ size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, 
   if (enc->charset_v != NULL && enc->charset_v->kind == NK_CHARSET_KIND_MAPPED) {
     return n * NK_MAX_CASEMAP_LEN * nk_scheme_info(enc->scheme)->max_len;
   }
+  // An encoding without the compat charset maps nothing.
+  if (enc->charset == NULL) {
+    return n;
+  }
   if (enc->charset->kind == NK_CHARSET_KIND_UNICODE) {
     return n * NK_MAX_CASEMAP_LEN;
   }
