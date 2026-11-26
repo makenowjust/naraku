@@ -348,6 +348,18 @@ NARAKU_INLINE nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, s
       nk_char_t r = {((uint32_t)p[0] << 8) | p[1], 2, 0, 0};
       return r;
     }
+  } else if (s == NK_SCHEME_EMACS_MULE) {
+    // The official character sets: a leading code 81..8F and one byte, or
+    // 90..99 and two bytes (A0..FF; the private ones take nk_scheme_next).
+    uint8_t b = p[0];
+    if (b >= 0x81 && b <= 0x8F && n >= 2 && p[1] >= 0xA0) {
+      nk_char_t r = {((uint32_t)b << 8) | p[1], 2, 0, 0};
+      return r;
+    }
+    if (b >= 0x90 && b <= 0x99 && n >= 3 && p[1] >= 0xA0 && p[2] >= 0xA0) {
+      nk_char_t r = {((uint32_t)b << 16) | ((uint32_t)p[1] << 8) | p[2], 3, 0, 0};
+      return r;
+    }
   }
   // A code unit of UTF-16 out of the surrogates, and a valid one of UTF-32.
   if ((s == NK_SCHEME_UTF_16LE || s == NK_SCHEME_UTF_16BE) && n >= 2) {
