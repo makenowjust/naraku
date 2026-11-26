@@ -41,14 +41,22 @@ schemes_of = $(if $(SCHEMES_$(1)),$(filter $(SCHEMES_$(1)),$(SCHEMES)),$(SCHEMES
 # reached. The other harnesses take any length of the bytes.
 BOUND_DEFAULT := 9
 BOUND_CESU_8 := 13
+# The bound of one harness for one scheme. count and offset_of of CESU-8 take
+# 45 and 82 minutes with 13 bytes (CBMC 6.11 on an 8-core arm64 Mac), and 3
+# and 5 minutes with 9 bytes (a character of 6 bytes and the rest, and the
+# word-at-a-time paths). `make BOUND_count_CESU_8=13 BOUND_offset_of_CESU_8=13`
+# runs them with 13 bytes.
+BOUND_count_CESU_8 := 9
+BOUND_offset_of_CESU_8 := 9
 
 BOUNDED_HARNESSES := scan count offset_of char_head char_head_cached
 
 bound = $(or $(BOUND_$(1)),$(BOUND_DEFAULT))
+harness_bound = $(or $(BOUND_$(1)_$(2)),$(call bound,$(2)))
 # The bound of a harness for a scheme (`any` for a harness that takes any length).
-bound_of = $(if $(filter $(1),$(BOUNDED_HARNESSES)),$(call bound,$(2)),any)
+bound_of = $(if $(filter $(1),$(BOUNDED_HARNESSES)),$(call harness_bound,$(1),$(2)),any)
 # The loops run at most once for each byte (plus the exit).
-unwind = $(shell echo $$(( $(call bound,$(1)) + 2 )))
+unwind = $(shell echo $$(( $(call harness_bound,$(1),$(2)) + 2 )))
 
 # The checks of undefined behavior and of the arithmetic, on top of the default
 # checks (bounds, pointers, signed overflow, undefined shifts).
@@ -76,7 +84,7 @@ all: $(PROOFS)
 
 define proof_rule
 $(OUT)/$(1)-$(2).ok: proofs/$(1).c $(DEPS)
-	@./run_proof.sh $(1) $(2) $(call bound_of,$(1),$(2)) $(call unwind,$(2)) $(OUT) $(CHECKS) $(OPTIONS)
+	@./run_proof.sh $(1) $(2) $(call bound_of,$(1),$(2)) $(call unwind,$(1),$(2)) $(OUT) $(CHECKS) $(OPTIONS)
 	@touch $$@
 endef
 $(foreach h,$(HARNESSES),$(foreach s,$(call schemes_of,$(h)),$(eval $(call proof_rule,$(h),$(s)))))
