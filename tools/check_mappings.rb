@@ -40,6 +40,7 @@ ENCODINGS = {
 
   # ---- Special (MacJapanese, Emacs-Mule)
   'stateless_iso_2022_jp' => 'stateless-ISO-2022-JP',
+  'stateless_iso_2022_jp_kddi' => 'stateless-ISO-2022-JP-KDDI',
 
   # ---- Single-byte (the remaining single-byte encodings)
 
@@ -78,6 +79,16 @@ RUBY_SIDE_FIXES = {
   # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
 
   # ---- Special (MacJapanese, Emacs-Mule)
+  # The emoji of KDDI in the JIS form (as SJIS-KDDI F65A and F3D1), and
+  # stateless-iso-2022-jp-kddi-emoji-rows: Ruby's table puts the NEC-selected IBM extensions
+  # into the cells of the emoji row 91 without an emoji (0x7B74..0x7B7E).
+  'stateless-ISO-2022-JP-KDDI' => {
+    0x92F5BB => [[0x2757], [0x2762], 'carrier-emoji-tables-to-final-mapping'],
+    0x92FAD3 => [[0x1F1EC, 0x1F1E7], [0x1F1FA, 0x1F1F0], 'carrier-emoji-tables-to-final-mapping'],
+    **{ 0x92FBF4 => 0x8D76, 0x92FBF5 => 0xFA23, 0x92FBF6 => 0x8ECF, 0x92FBF7 => 0xFA24, 0x92FBF8 => 0xFA25,
+        0x92FBF9 => 0x9067, 0x92FBFA => 0x90DE, 0x92FBFB => 0xFA26, 0x92FBFC => 0x9115, 0x92FBFD => 0x9127,
+        0x92FBFE => 0x91DA }.transform_values { [nil, [it], 'stateless-iso-2022-jp-kddi-emoji-rows'] },
+  },
 
   # ---- Single-byte (the remaining single-byte encodings)
 

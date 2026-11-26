@@ -96,6 +96,11 @@ module CompatRules
     # and none of the other codes of the user-defined area (user-defined-area: Co).
     unconverted = emoji.to_h { [it, 'missing-in-ruby-converter'] }
     (USER_DEFINED_AREA + vendor).each { unconverted[it] ||= 'user-defined-area' }
-    Charset.new(name:, encoding:, codes: base.codes, unicode:, place: base.place, sequences:, unconverted:)
+    # The slots of CP932 in the order of Ruby's converters from UTF8-DoCoMo and
+    # so on (enc/trans/emoji_sjis_*.trans: the emoji, JISX0208VDC:NEC,
+    # CP932VDC:NEC_IBM, CP932VDC:IBM, CP932UDA, JISX0208:MS).
+    slots = cp932_slots('NEC special characters', 'NEC-selected IBM extensions', 'IBM extensions', 'user-defined area',
+                        'JIS X 0208')
+    Charset.new(name:, encoding:, codes: base.codes, unicode:, place: base.place, sequences:, unconverted:, slots:)
   end
 end

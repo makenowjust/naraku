@@ -56,6 +56,7 @@ CONSISTENT_CHARSETS = {
   'mac_japanese' => %w[nk_charset_mac_japanese_consistent NK_SCHEME_SHIFT_JIS],
   'emacs_mule' => %w[nk_charset_emacs_mule_consistent NK_SCHEME_EMACS_MULE],
   'stateless_iso_2022_jp' => %w[nk_charset_stateless_iso_2022_jp_consistent NK_SCHEME_EMACS_MULE],
+  'stateless_iso_2022_jp_kddi' => %w[nk_charset_stateless_iso_2022_jp_kddi_consistent NK_SCHEME_EMACS_MULE],
 
   # ---- Single-byte (the remaining single-byte encodings): tools/compat/single_byte.rb
 

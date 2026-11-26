@@ -45,6 +45,25 @@ module CompatRules
   SHIFT_JIS_DOUBLE_CODES =
     [*0x81..0x9F, *0xE0..0xFC].product([*0x40..0x7E, *0x80..0xFC]).map { |l, t| (l << 8) | t }.freeze
 
+  # The areas of Microsoft's code page 932 (Windows-31J), the slots of its
+  # charset (consistent-charset-case-fold): JIS X 0208 (rows 1..8 and 16..84), the NEC
+  # special characters (row 13), the NEC-selected IBM extensions (rows
+  # 89..92), the user-defined area (rows 95..114) and the IBM extensions (rows
+  # 115..119), as Ruby's conversion tables divide CP932 (enc/trans/JIS/
+  # JISX0208@MS, JISX0208VDC@NEC, CP/CP932VDC@NEC_IBM, CP/CP932UDA and
+  # CP/CP932VDC@IBM).
+  CP932_AREAS = {
+    'JIS X 0208' => [0x8140..0x84FC, 0x889F..0xEAFC],
+    'NEC special characters' => [0x8740..0x879E],
+    'NEC-selected IBM extensions' => [0xED40..0xEEFC],
+    'user-defined area' => [0xF040..0xF9FC],
+    'IBM extensions' => [0xFA40..0xFCFC],
+  }.freeze
+
+  # The slots of CP932 in the order that encoding chooses among the codes of a
+  # character: `names` in order.
+  def cp932_slots(*names) = names.map { [it, CP932_AREAS.fetch(it)] }
+
   # The row and the cell of a double-byte Shift_JIS code (rows beyond 94 for
   # the codes from 0xF040, as the user-defined area and the IBM extensions).
   def sjis_row_cell(code)
@@ -125,7 +144,11 @@ module CompatRules
     # Every double-byte code of the Shift_JIS structure is a valid character, mapped or not.
     SHIFT_JIS_DOUBLE_CODES.each { place[it] ||= sjis_row_cell(it) }
     codes = (unicode.keys + SHIFT_JIS_DOUBLE_CODES).uniq.sort
-    Charset.new(name:, encoding: 'Windows-31J', codes:, unicode:, place:)
+    # The order of Ruby's converter from UTF-8 (enc/trans/japanese_sjis.trans:
+    # JISX0208:MS, JISX0208VDC:NEC, CP932VDC:IBM, CP932VDC:NEC_IBM, CP932UDA).
+    slots = cp932_slots('JIS X 0208', 'NEC special characters', 'IBM extensions', 'NEC-selected IBM extensions',
+                        'user-defined area')
+    Charset.new(name:, encoding: 'Windows-31J', codes:, unicode:, place:, slots:)
   end
 
   define_charset('sjis_docomo', 'sjis_kddi', 'sjis_softbank') do |name|
@@ -142,7 +165,16 @@ module CompatRules
     end
     align(name, unicode)
     codes = (unicode.keys + EUC_JP_CODES).uniq.sort
-    Charset.new(name:, encoding: 'eucJP-ms', codes:, unicode:, place: {})
+    # The areas of the tables of eucJP-ms (JIS X 0208 with the NEC special
+    # characters of row 13 and the user-defined area of rows 85..94; JIS X 0212
+    # with the IBM extensions of rows 83..84 and the user-defined area of rows
+    # 85..94 after SS3), in the order of Ruby's converter from UTF-8
+    # (enc/trans/japanese_euc.trans: JISX0208:MS, JISX0208VDC:NEC, JISX0208UDC,
+    # then JISX0212VDC:IBM, JISX0212UDC, JISX0212:MS).
+    slots = [['JIS X 0208', [0xA1A1..0xACFE, 0xAEA1..0xF4FE]], ['NEC special characters', [0xADA1..0xADFE]],
+             ['user-defined area', [0xF5A1..0xFEFE]], ['IBM extensions', [0x8FF3A1..0x8FF4FE]],
+             ['user-defined area (SS3)', [0x8FF5A1..0x8FFEFE]], ['JIS X 0212', [0x8FA1A1..0x8FF2FE]]]
+    Charset.new(name:, encoding: 'eucJP-ms', codes:, unicode:, place: {}, slots:)
   end
 
   define_charset('cp51932') do |name|

@@ -75,9 +75,14 @@ module CompatRules
   # range: `{ form: 'NK_CHARSET_LINEAR_GB18030_FOUR_BYTE', ranges: [[first index,
   # last index, Unicode of first], ...], valid: first code..last code }`; its
   # codes are not in `codes` and `unicode` (see nk_charset_linear_range_t).
-  Charset = Struct.new(:name, :encoding, :codes, :unicode, :place, :sequences, :unconverted, :linear,
+  # `slots` (consistent charsets only) are the slots of the charset (the areas
+  # of its charset components, or of a vendor's table), in the order that
+  # encoding a Unicode character chooses among its codes: `[[name, [first..last,
+  # ...]], ...]`. The case mapping maps to a code in the slot of the original
+  # code (consistent-charset-case-fold); the codes out of every slot are one more slot.
+  Charset = Struct.new(:name, :encoding, :codes, :unicode, :place, :sequences, :unconverted, :linear, :slots,
                        keyword_init: true) do
-    def initialize(**) = super(sequences: {}, unconverted: {}, **)
+    def initialize(**) = super(sequences: {}, unconverted: {}, slots: [], **)
   end
 
   CASE_MAP_OPS = {

@@ -32,6 +32,7 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 | `eucjp-ms/eucJP-ibmext.txt` | https://web.archive.org/web/19981201230401id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-ibmext.txt | 2026-11-26T03:21Z | `a553946b869c71a833d8c1ad55d992a8e9f1b2e1e3a75765ae0b63b7e63f3583` |
 <!-- Special -->
 | `JAPANESE.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/JAPANESE.TXT (Mac OS Japanese, version c02 2005-04-05) | 2026-11-26T03:27Z | `a0443474f88dd56c8de52189b8c07c9098b77a396607afe46ed05ff1e8356af4` |
+| `rfc1456.txt` | https://www.rfc-editor.org/rfc/rfc1456.txt (RFC 1456, VISCII; "Distribution of this memo is unlimited") | 2026-11-26T06:08Z | `4bd921e49d84cf4e265ae8eb201f87fbe9ea596943464605b3010b634bf6f87d` |
 
 The files of the WHATWG Encoding Standard are under its license (CC BY 4.0). The files of
 unicode.org are © Unicode, Inc. See the terms of use noted in each
@@ -60,7 +61,7 @@ The names of the original tables do not match the names of Ruby's encodings
 | MacJapanese | (consistent only; the compat charset is `shift_jis`) | ASCII for 0x00..0x7F (not the YEN SIGN of the table at 0x5C), `JAPANESE.TXT` for the characters of the Shift_JIS scheme (its single bytes 0x80, 0xA0 and 0xFD..0xFF are not characters of the scheme), 55 codes mapped to a sequence (52 with Apple's transcoding hints U+F860..U+F87F, 3 with COMBINING ENCLOSING CIRCLE), and the user-defined area 0xF040..0xFCFC mapped to U+E000..U+E98B in order (mac-japanese-user-defined-area-to-private-use, as the header of the table states) |
 | Emacs-Mule | `emacs_mule` | no table of its own: the slots of its leading codes hold the charset components of the other encodings, as Emacs assigns them (the list below) |
 | stateless-ISO-2022-JP | (consistent only; the compat charset is `emacs_mule`) | ASCII, and the JIS X 0208 of EUC-JP (`JIS0208.TXT` with the alignments euc-jp-*) after 0x92 and after 0x90 (stateless-iso-2022-jp-jisx0208-1978-as-jisx0208, as Ruby's converter to EUC-JP); the other codes are characters of Emacs-Mule (Cn) |
-| stateless-ISO-2022-JP-KDDI | (the compat charset is `emacs_mule`; no consistent charset yet) | (to be decided: the JIS codes of the emoji of KDDI need a source) |
+| stateless-ISO-2022-JP-KDDI | (consistent only; the compat charset is `emacs_mule`) | the ones of SJIS-KDDI (rows 1..84 and 92..94 of Windows-31J, and the emoji of `EmojiSources.txt`) in the JIS form after 0x92 (and JIS X 0208 after 0x90, which Ruby's converter does not convert), with the emoji at the JIS rows 85..91 (stateless-iso-2022-jp-kddi-emoji-rows: the Shift_JIS rows 107..110 are the JIS rows 85..88, and 101..103 are 89..91, by KDDI's list of the emoji (below); the codes of these rows without an emoji are Co) |
 
 - `JIS0201.TXT`: only the katakana part (0xA1..0xDF) is used. Its Roman part
   maps 0x5C to YEN SIGN and 0x7E to OVERLINE, but in Naraku 0x00..0x7F are
@@ -99,18 +100,24 @@ sjis-softbank-user-defined-area-as-softbank-emoji.
 
 Emacs-Mule has no mapping table of its own (sources-for-encodings-without-converters): a multibyte
 character is a leading code, then the code of a character set with 0x80
-(`code | 0x80`). Each leading code (and the character set byte after 9A..9D)
-is a slot, and holds the charset component that Emacs assigns to it. The
-source is Emacs 30.2 (the same in 31.1): the `:emacs-mule-id` of each charset
-in `lisp/international/mule-conf.el`, and `EMACS_MULE_LEADING_CODES` in
-`src/coding.c` (an id below 0xA0 is the leading code itself; an id A0..DF
-follows 9A, E0..EF follows 9B, F0..F4 follows 9C and F5..FE follows 9D).
-Emacs's files (GPL) are not copied here; the copies and their SHA-256 are in
-the workspace of the work (`encoding-design-notes/special/emacs/`):
+(`code | 0x80`). Each id (`:emacs-mule-id`: a leading code 81..99, or the
+character set byte A0..FE after a private leading code) is a slot, and holds
+the charset component that Emacs assigns to it. The source is Emacs 30.2 (the
+same in 31.1): the `:emacs-mule-id` of each charset in
+`lisp/international/mule-conf.el`, and `EMACS_MULE_LEADING_CODES` and
+`emacs_mule_char` in `src/coding.c`. Emacs writes an id A0..DF after 9A,
+E0..EF after 9B, F0..F4 after 9C and F5..FE after 9D, and reads a private id
+of one dimension (A0..EF) after 9A or 9B, and of two dimensions (F0..FE) after
+9C or 9D (emacs-mule-private-leading-codes, `src/scheme.c`); each leading code of an id
+is a slot of its own (`tools/compat/special.rb`). Emacs's files are under the
+GPL and are not used as data: only the ids and the code-spaces of its
+character sets are taken from them; their copies and SHA-256 are in the
+workspace of the work (`encoding-design-notes/special/emacs/`):
 `https://raw.githubusercontent.com/emacs-mirror/emacs/emacs-30.2/lisp/international/mule-conf.el`
 (`cba998ca0de3ca70e560d45cdd7e85bb7258d72d369574883e0f7a9e9f8ede54`) and
 `.../src/coding.c` (`9095235dccfe94fd7a44d39ee086beef173262297893ef1335216e9feca19984`),
-retrieved 2026-11-26T04:57Z.
+retrieved 2026-11-26T04:57Z. Only the character sets with a public source
+besides Emacs are connected.
 
 Connected (`tools/compat/special.rb`):
 
@@ -119,13 +126,20 @@ Connected (`tools/compat/special.rb`):
 | 81 | latin-iso8859-1 (129) | the right-hand part of `8859-1.TXT` (A0..FF) |
 | 89 | katakana-jisx0201 (137) | the katakana part of `JIS0201.TXT` (A1..DF; E0..FE unassigned) |
 | 8A | latin-jisx0201 (138) | the Roman part of `JIS0201.TXT` (A1..FE: 0x5C is YEN SIGN, 0x7E is OVERLINE) |
+| 90 | japanese-jisx0208-1978 (144) | jis-c-6226-1978-by-differences: JIS X 0208 of EUC-JP with the changes of 1983 undone, as JIS X 0208:1997 (annex 2) describes them: the 39 symbols of row 2, the 32 box drawing characters of row 8 and row 84 are not in it, the 22 pairs of variants exchanged between the levels are at their places of 1978, and the 4 kanji moved to row 84 (堯 槇 遙 瑤) are at 22-38, 43-74, 45-58 and 64-86. The lists are the ones of Ken Lunde, *CJKV Information Processing* (O'Reilly, 1999), appendix Q (https://resources.oreilly.com/examples/9781565922242/tree/master/AppQ, files 78-vs-83-1..3, retrieved 2026-11-26T06:10Z) |
 | 92 | japanese-jisx0208 (146) | JIS X 0208 of EUC-JP (with the alignments euc-jp-*) |
 | 94 | japanese-jisx0212 (148) | JIS X 0212 of EUC-JP (`JIS0212.TXT`) |
 | 97 | japanese-jisx0213-1 (151) | JIS X 0213 plane 1 of EUC-JIS-2004, without the 10 characters of 2004 (emacs-mule-jisx0213-plane-1-2000-edition: Emacs's charset is the 2000 edition; japanese-jisx0213-a has no id) |
-| 9D FE | japanese-jisx0213-2 (254) | JIS X 0213 plane 2 of EUC-JIS-2004 |
-| 9C F2 | mule-unicode-2500-33ff (242) | Unicode U+2500..U+33FF (code-offset; no table) |
-| 9C F3 | mule-unicode-e000-ffff (243) | Unicode U+E000..U+FFFF (code-offset, max-code 30015) |
-| 9C F4 | mule-unicode-0100-24ff (244) | Unicode U+0100..U+24FF (code-offset) |
+| 9A/9B A2, A3 | vietnamese-viscii-lower, -upper (162, 163) | emacs-mule-viscii-lower-upper: the small letters of VISCII (`rfc1456.txt`, Table 1, the VIQR mnemonics of Table 2 composed by the canonical compositions of the UCD) at their byte less 0x80, and their capitals at the same codes of the upper set |
+| 9C/9D F2, F3, F4 | mule-unicode-2500-33ff, -e000-ffff, -0100-24ff (242..244) | Unicode U+2500..U+33FF, U+E000..U+FFFF (max-code 30015), U+0100..U+24FF (code-offset; no table) |
+| 9C/9D FE | japanese-jisx0213-2 (254) | JIS X 0213 plane 2 of EUC-JIS-2004 |
+
+Private use (Co; emacs-mule-emacs-only-character-sets-private-use): the character sets that only Emacs defines,
+chinese-sisheng (A0), ipa (A1), arabic-digit (A4), lao (A7), ethiopic (F5) and
+tibetan (FC), and Emacs's glyphs without Unicode, arabic-1-column (A5),
+arabic-2-column (E0), indian-glyph (F0), tibetan-1-column (F1) and
+indian-2-column (FB), in the code-space of each, after either leading code of
+their dimension.
 
 To be connected after the integration of the other families (their codes are
 valid characters without a mapping, Cn, until then):
@@ -139,21 +153,43 @@ valid characters without a mapping, Cn, until then):
 | 91 | chinese-gb2312 (145) | GB 2312 (simplified Chinese) |
 | 93 | korean-ksc5601 (147) | KS X 1001 (Korean) |
 | 95, 96 | chinese-cns11643-1, -2 (149, 150) | CNS 11643 planes 1, 2 (traditional Chinese) |
-| 9D F6..FA | chinese-cns11643-3..7 (246..250) | CNS 11643 planes 3..7 (traditional Chinese) |
-| 98, 99 | chinese-big5-1, -2 (152, 153) | Big5 (traditional Chinese), with Emacs's division of Big5 into two 94x94 sets (to be checked in Emacs's sources) |
+| 9C/9D F6..FA | chinese-cns11643-3..7 (246..250) | CNS 11643 planes 3..7 (traditional Chinese) |
+| 98, 99 | chinese-big5-1, -2 (152, 153) | Big5 (traditional Chinese), with Emacs's division of Big5 into two 94x94 sets (to be written from a source besides Emacs) |
 
-Not decided (no charset component in Naraku):
+Not connected, without a source besides Emacs: indian-is13194 (E1; IS 13194:1991:
+the Unicode Standard describes Devanagari as isomorphic with ISCII-1988, whose
+layout differs from the one of 1991). Its codes, and the ids without a
+character set (8B, A6, A8..DF, E2..EF, FD), are unassigned (Cn).
 
-| Slot | Emacs's charset (id) |
-|---|---|
-| 90 | japanese-jisx0208-1978 (144): JIS C 6226-1978 |
-| 9B E0 (and 9A E0) | arabic-2-column (224): glyphs of Emacs, without Unicode |
-| 9B E1 (and 9A E1) | indian-is13194 (225): ISCII, by Emacs's MULE-is13194 map |
-| 9C F0, 9C F1 | indian-glyph (240), tibetan-1-column (241): glyphs of Emacs |
-| 9D F5 | ethiopic (245): by Emacs's MULE-ethiopic map |
-| 9D FB, 9D FC | indian-1-column / indian-2-column (251), tibetan (252, by Emacs's MULE-tibetan map) |
+## The emoji of stateless-ISO-2022-JP-KDDI
 
-The ids A0..A7 after 9A (chinese-sisheng, ipa, vietnamese-viscii-lower and
--upper, arabic-digit, arabic-1-column, lao) are not characters of Ruby's
-Emacs-Mule: Onigmo's scheme (and Naraku's, src/scheme.c) takes only E0..EF
-after 9A and 9B.
+<!-- Special -->
+
+KDDI's "EZweb絵文字一覧【タイプD】" gives, for each emoji, its Shift_JIS code and
+its JIS code for e-mail ("Eメール送出用JISコード"): the Shift_JIS rows 107..110
+are the JIS rows 85..88, and 101..103 are 89..91, at the same cell
+(stateless-iso-2022-jp-kddi-emoji-rows; checked on all of its 641 emoji). The document is not copied
+here: https://web.archive.org/web/20161018040038id_/http://www.au.kddi.com/ezfactory/tec/spec/pdf/typeD.pdf
+(created 2004-06-02), retrieved 2026-11-26T06:12Z, SHA-256
+`6d29d0108f4631a9a5f6765c3f8b6a4f9005b48491c58f748f9df508f6bc3753`; its copy is in
+the workspace (`encoding-design-notes/special/kddi/`). Ruby's converter to
+UTF8-KDDI puts the NEC-selected IBM extensions into the cells of row 91
+without an emoji (0x7B74..0x7B7E); Naraku keeps the row for the emoji (Co),
+and check_mappings lists them as to be fixed on Ruby's side.
+
+## The slots of the other consistent charsets
+
+<!-- Special -->
+
+The case mapping maps to a code in the slot of the original code, or else to
+the code that encoding chooses (consistent-charset-case-fold): the slots are in the order of
+Ruby's converter from UTF-8. `tools/list_duplicate_codes.rb` lists the
+characters of several codes of each charset.
+
+| Charset | Slots, in the order of encoding | Source of the order |
+|---|---|---|
+| Windows-31J | JIS X 0208 (rows 1..8, 16..84), NEC special characters (row 13), IBM extensions (0xFA40..), NEC-selected IBM extensions (rows 89..92), user-defined area | `enc/trans/japanese_sjis.trans` (JISX0208:MS, JISX0208VDC:NEC, CP932VDC:IBM, CP932VDC:NEC_IBM, CP932UDA) |
+| SJIS-DoCoMo, SJIS-KDDI, SJIS-SoftBank | NEC special characters, NEC-selected IBM extensions, IBM extensions, user-defined area, JIS X 0208 | `enc/trans/emoji_sjis_*.trans` (after the emoji: JISX0208VDC:NEC, CP932VDC:NEC_IBM, CP932VDC:IBM, CP932UDA, JISX0208:MS) |
+| eucJP-ms | JIS X 0208, NEC special characters (row 13), user-defined area, IBM extensions (SS3 rows 83..84), user-defined area (SS3), JIS X 0212 | `enc/trans/japanese_euc.trans` (JISX0208:MS, JISX0208VDC:NEC, JISX0208UDC, then JISX0212VDC:IBM, JISX0212UDC, JISX0212:MS) |
+| stateless-ISO-2022-JP | JIS X 0208 (0x92), JIS X 0208-1978 (0x90) | `enc/trans/iso2022.trans` (eucjp_to_stateless_iso2022jp writes 0x92) |
+| Emacs-Mule | each id after each leading code, by the id, the leading code Emacs writes first | no converter; Emacs's EMACS_MULE_LEADING_CODES |

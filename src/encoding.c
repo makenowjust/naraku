@@ -507,11 +507,18 @@ static size_t map_code(
   return case_map_code(cs, op, tailoring, code, satisfied, out_codes);
 }
 
-// Writes the codes of a mapped charset for the Unicode characters `codes`, and
-// returns whether all of them are in the charset.
-static bool to_charset_codes(const nk_charset_t* mapped, const uint32_t* codes, size_t count, uint32_t* out_codes) {
+// Writes the codes of a mapped charset for the Unicode characters `codes` (in
+// the slot of `original` when they have codes in several slots), and returns
+// whether all of them are in the charset.
+static bool to_charset_codes(
+  const nk_charset_t* mapped,
+  const uint32_t* codes,
+  size_t count,
+  uint32_t original,
+  uint32_t* out_codes
+) {
   for (size_t i = 0; i < count; i++) {
-    out_codes[i] = nk_charset_mapped_from_unicode(mapped, codes[i]);
+    out_codes[i] = nk_charset_mapped_from_unicode_near(mapped, codes[i], original);
     if (out_codes[i] == NK_CHARSET_UNMAPPED) {
       return false;
     }
@@ -524,25 +531,26 @@ static bool to_charset_codes(const nk_charset_t* mapped, const uint32_t* codes, 
 // falls back in order (case-map-falls-back-when-unmappable): (a) the mapping
 // with the conditions and the tailoring, (b) the full mapping without them,
 // (c) the simple mapping. Returns SIZE_MAX when none of them is in the charset
-// (the character stays as it is).
+// (the character stays as it is). `original` is the code of `u`.
 static size_t mapped_case_map(
   const nk_charset_t* mapped,
   nk_casemap_op_t op,
   nk_casemap_tailoring_t tailoring,
   uint32_t u,
+  uint32_t original,
   uint32_t satisfied,
   uint32_t* out_codes
 ) {
   uint32_t codes[NK_MAX_CASEMAP_LEN];
   size_t count = map_code(&nk_charset_unicode, op, tailoring, u, satisfied, codes);
-  if (to_charset_codes(mapped, codes, count, out_codes)) {
+  if (to_charset_codes(mapped, codes, count, original, out_codes)) {
     return count;
   }
 
   nk_casemap_tailoring_t plain =
     tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY ? NK_CASEMAP_TAILORING_ASCII_ONLY : NK_CASEMAP_TAILORING_NONE;
   count = map_code(&nk_charset_unicode, op, plain, u, NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_NONE), codes);
-  if (to_charset_codes(mapped, codes, count, out_codes)) {
+  if (to_charset_codes(mapped, codes, count, original, out_codes)) {
     return count;
   }
 
@@ -553,7 +561,7 @@ static size_t mapped_case_map(
                                 ? NK_CASEMAP_DOWNCASE
                                 : op;
   count = nk_charset_unicode_case_map_simple(simple_op, u, codes);
-  if (to_charset_codes(mapped, codes, count, out_codes)) {
+  if (to_charset_codes(mapped, codes, count, original, out_codes)) {
     return count;
   }
   return SIZE_MAX;
@@ -593,9 +601,15 @@ size_t nk_encoding_case_map_code(
   if (cs->kind == NK_CHARSET_KIND_MAPPED) {
     // Through Unicode, with the fallbacks; a code stays when none is in the charset.
     uint32_t u = nk_charset_mapped_case_unicode(cs, code);
-    size_t count = u == NK_CHARSET_UNMAPPED
-                     ? SIZE_MAX
-                     : mapped_case_map(cs, op, tailoring, u, NK_CASE_CONDITIONS_ISOLATED, out_codes);
+    if (u == NK_CHARSET_UNMAPPED) {
+      // A code mapped to a sequence maps by sequence (the others stay).
+      if (cs->case_map_count > 0) {
+        return nk_charset_table_case_map(cs, op, tailoring, code, out_codes);
+      }
+      out_codes[0] = code;
+      return 1;
+    }
+    size_t count = mapped_case_map(cs, op, tailoring, u, code, NK_CASE_CONDITIONS_ISOLATED, out_codes);
     if (count == SIZE_MAX || count == 0) {
       out_codes[0] = code;
       return 1;
@@ -907,13 +921,29 @@ NARAKU_INLINE nk_casemap_t case_map_run(
     if (mapped != NULL) {
       code = nk_charset_mapped_case_unicode(mapped, c.code);
       if (code == NK_CHARSET_UNMAPPED) {
-        // A code without a Unicode character (Co or Cn) has no mapping.
-        if (c.len > cap - written) {
+        // A code mapped to a sequence maps by sequence (unmappable-codes-by-reason,
+        // the case maps of the charset); a code without a Unicode character
+        // (Co or Cn) has no mapping.
+        uint32_t to = c.code;
+        if (mapped->case_map_count > 0) {
+          uint32_t sequence_codes[NK_MAX_CASEMAP_LEN];
+          nk_charset_table_case_map(mapped, char_op, tailoring, c.code, sequence_codes);
+          to = sequence_codes[0];
+        }
+        uint8_t to_bytes[NK_SCHEME_MAX_CHAR_LEN];
+        nk_encode_t e = {.status = NK_ENCODE_INVALID_CODE, .len = 0};
+        if (to != c.code) {
+          e = nk_scheme_encode(scheme, to, to_bytes, sizeof(to_bytes));
+        }
+        bool mapped_by_sequence = e.status == NK_ENCODE_OK;
+        size_t len = mapped_by_sequence ? e.len : c.len;
+        if (len > cap - written) {
           break;
         }
-        copy_char(dst + written, src + read, c.len);
-        written += c.len;
+        copy_char(dst + written, mapped_by_sequence ? to_bytes : src + read, len);
+        written += len;
         read += c.len;
+        modified |= mapped_by_sequence;
         bits = tracked != 0 ? next_state(bits, code, NK_CASE_CONTEXT_CCC_ZERO) & (tracked | STATE_STARTED)
                             : (bits | STATE_STARTED);
         continue;
@@ -966,7 +996,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
     bool same;
     if (mapped != NULL) {
       // The codes of the charset (with the fallbacks), or SIZE_MAX to keep it.
-      count = mapped_case_map(mapped, char_op, tailoring, code, satisfied, codes);
+      count = mapped_case_map(mapped, char_op, tailoring, code, c.code, satisfied, codes);
       same = count == SIZE_MAX || (count == 1 && codes[0] == c.code);
     } else {
       count = map_code(cs, char_op, tailoring, code, satisfied, codes);

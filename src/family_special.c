@@ -46,12 +46,12 @@ const nk_encoding_t nk_encoding_stateless_iso_2022_jp = {
 };
 
 // stateless-ISO-2022-JP-KDDI (a replica of stateless-ISO-2022-JP in Ruby): the
-// compat charset of Emacs-Mule. Its consistent charset is not made yet: the
-// emoji of KDDI in the JIS form (rows 0x75..0x7B, over the NEC-selected IBM
-// extensions) need a source of their codes (EmojiSources.txt has only the
-// Shift_JIS ones).
+// compat charset of Emacs-Mule, and its own consistent charset (SJIS-KDDI in
+// the JIS form, with the emoji of KDDI at the JIS rows 85..91 by KDDI's list).
+#include ".gen/charset_stateless_iso_2022_jp_kddi_consistent.gen.h"
+
 const nk_encoding_t nk_encoding_stateless_iso_2022_jp_kddi = {
   .scheme = NK_SCHEME_EMACS_MULE,
   .charset = &nk_charset_emacs_mule_compat,
-  .charset_v = NULL,
+  .charset_v = &nk_charset_stateless_iso_2022_jp_kddi_consistent,
 };

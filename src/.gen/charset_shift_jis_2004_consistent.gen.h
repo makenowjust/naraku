@@ -1413,6 +1413,14 @@ static const nk_charset_mapping_t NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_REVERSE_M
   {0x8298, 0xFF58}, {0x8299, 0xFF59}, {0x829A, 0xFF5A},
 };
 
+static const uint32_t NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_SLOT_RANGES[] = {
+  0, 0, 0,
+};
+
+static const nk_charset_case_map_t NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_CASE_MAPS[] = {
+  {0, 0, 0, 0, {0, 0, 0}},
+};
+
 static const uint32_t NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_SEQUENCE_CODES[] = {
   0x82F5, 0x82F6, 0x82F7, 0x82F8, 0x82F9, 0x8397, 0x8398, 0x8399,
   0x839A, 0x839B, 0x839C, 0x839D, 0x839E, 0x83F6, 0x8663, 0x8667,
@@ -1862,6 +1870,8 @@ const nk_charset_t nk_charset_shift_jis_2004_consistent = {
   .unicode_codes = false,
   .scheme = NK_SCHEME_SHIFT_JIS,
   .fold_count = 196,
+  .case_map_count = 0,
+  .case_maps = NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_CASE_MAPS,
   .folds = NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_FOLDS,
   .unfold_count = 196,
   .unfolds = NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_UNFOLDS,
@@ -1879,4 +1889,6 @@ const nk_charset_t nk_charset_shift_jis_2004_consistent = {
   .valid = NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_VALID,
   .private_use_count = 0,
   .private_use = NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_PRIVATE_USE,
+  .slot_range_count = 0,
+  .slot_ranges = NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_SLOT_RANGES,
 };
