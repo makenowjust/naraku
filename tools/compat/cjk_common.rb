@@ -19,7 +19,7 @@ module CompatRules
             '(or onigenc_mb4_is_code_ctype: word, graph and print when code_to_mbclen(code) > 1); mbc_case_fold is ' \
             'onigenc_mbn_mbc_case_fold (ASCII only); case_map is onigenc_ascii_only_case_map. Checked on Ruby 4.0.10 ' \
             'for EUC-KR, GB2312, GB12345, CP949, GBK, Big5, Big5-HKSCS, Big5-UAO and GB18030 (the extracted data ' \
-            'in the workspace); EUC-TW is to be checked.',
+            'in the workspace), and for EUC-TW over all its 150,340 codes.',
     props: lambda { |cs, members, _by_const|
       non_ascii = cs.codes.select { it >= 0x80 }
       multibyte = non_ascii.select { it > 0xFF }
