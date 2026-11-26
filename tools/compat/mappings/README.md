@@ -30,6 +30,59 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 | `eucjp-ms/eucJP-13th.txt` | https://web.archive.org/web/19981205194352id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-13th.txt | 2026-11-26T03:21Z | `d95b9841f5f295ba7001bbb89d36b7d5a3f0a8ae94704ca8d2f1f65d3c5c70e4` |
 | `eucjp-ms/eucJP-udc.txt` | https://web.archive.org/web/19981205012155id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-udc.txt | 2026-11-26T03:21Z | `ee4de99424de328e648e292eefbcaaed077a7906b3a02e25635c9cc2b6e2b482` |
 | `eucjp-ms/eucJP-ibmext.txt` | https://web.archive.org/web/19981201230401id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-ibmext.txt | 2026-11-26T03:21Z | `a553946b869c71a833d8c1ad55d992a8e9f1b2e1e3a75765ae0b63b7e63f3583` |
+<!-- Single-byte -->
+| `single_byte/8859-2.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-2.TXT | 2026-11-26T04:57Z | `020946e114335b17e7d29fe8a8449786cffed714cf409b11d0b3a375197188d1` |
+| `single_byte/8859-3.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-3.TXT | 2026-11-26T04:57Z | `23b2d7815946cb1232c71a1543033afc396c750ffa19a3771662cf23e6194552` |
+| `single_byte/8859-4.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-4.TXT | 2026-11-26T04:57Z | `e717699903bef2144234279a598ce39b44502942c9cc23a2ce2069a65f46b00d` |
+| `single_byte/8859-5.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-5.TXT | 2026-11-26T04:57Z | `9a2efea39673f95c5daa277c46ad09a41e95f27c225270424a604d033db9bd8f` |
+| `single_byte/8859-6.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-6.TXT | 2026-11-26T04:57Z | `7012241bd7143a3bf98861e497cd3cc092edebc3e063fc7d576420f22d22f11e` |
+| `single_byte/8859-7.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-7.TXT | 2026-11-26T04:57Z | `94f4a1c89ba6b2e1c1f8b30676cb5d15f232dbac36ae4ad20018a65e0f3fb9a3` |
+| `single_byte/8859-8.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-8.TXT | 2026-11-26T04:57Z | `cbe3205c5c6f92589d6a8673d56c51d89659ae290185457e6e2f81fee7a1ad2d` |
+| `single_byte/8859-9.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-9.TXT | 2026-11-26T04:57Z | `4397082eb5cbbc299264b3b73405cc0946ec5c79328eb9de75f8a5da1ab8e712` |
+| `single_byte/8859-10.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-10.TXT | 2026-11-26T04:57Z | `3441c37377c6721586255282ef4302c0ca61796674361959b3a2591f823a0e67` |
+| `single_byte/8859-11.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-11.TXT | 2026-11-26T04:57Z | `a6c8891b5e43bbcf55ac356b0a31be8c8322a09fba183b7b7507e9252587bc13` |
+| `single_byte/8859-13.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-13.TXT | 2026-11-26T04:57Z | `375cc8d45b331c29e5630bf5c821c85572ffba60487d4d279341bbd13f46750f` |
+| `single_byte/8859-14.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-14.TXT | 2026-11-26T04:57Z | `5e72e1c79b2907504111c0965953261c4584cb984465cd88d616452c12fd3782` |
+| `single_byte/8859-15.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-15.TXT | 2026-11-26T04:57Z | `bc72d7bd5be1d15bdad8e684f9ae9f573c361bb73812c3084ed1b7622a05e58f` |
+| `single_byte/8859-16.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-16.TXT | 2026-11-26T04:57Z | `9164ce844b2bf3f56805c2e9ab8453cc53868757e7f75c4b8dcee7376894d55c` |
+| `single_byte/CP874.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP874.TXT | 2026-11-26T04:57Z | `f45277e205ff5aa8f0625c52b04614bbd9d8836c142e9b90235748b0a9921ec9` |
+| `single_byte/CP1250.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP1250.TXT | 2026-11-26T04:57Z | `e6535e3c81f4aff1a4b369c46e588a2423d6a75da341e01a6cea108c7542c19a` |
+| `single_byte/CP1251.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP1251.TXT | 2026-11-26T04:57Z | `d9d491808bd7956c26ef8ed07fa63015bfab32860720e07d5bf3a64a609927ee` |
+| `single_byte/CP1252.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP1252.TXT | 2026-11-26T04:57Z | `f607ae328b4dff5e9bfef725f5fff0ae23f38797f8a5b95998a0d2735c0e8fad` |
+| `single_byte/CP1253.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP1253.TXT | 2026-11-26T04:57Z | `85d917854926ef09b22abefd19c7b61494e229fa391b648dc332f1fac0879ce3` |
+| `single_byte/CP1254.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP1254.TXT | 2026-11-26T04:57Z | `f93569399f81abce90441793c118d2524770b58d9c5774de3233c64d88c9fca0` |
+| `single_byte/CP1255.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP1255.TXT | 2026-11-26T04:57Z | `67ab4e3e7c088be41e0f230fa9c2c5b9a803395bec8027a5ee77df74432290c7` |
+| `single_byte/CP1256.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP1256.TXT | 2026-11-26T04:57Z | `fd5835c5e3be668d4fa3dc3d0d3a6491795646fc9629c0892f45dd08aa72f367` |
+| `single_byte/CP1257.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP1257.TXT | 2026-11-26T04:57Z | `5ac72f382ea4f64fe61854e0dae7d311583bd1dd20797697d4dce32b175a268b` |
+| `single_byte/CP1258.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP1258.TXT | 2026-11-26T04:57Z | `2457d5d0fbb1d444136c579edc488d0a34474d58a36b6eb2adacba88c068df2e` |
+| `single_byte/CP437.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP437.TXT | 2026-11-26T04:57Z | `6bad4dabcdf5940227c7d81fab130dcb18a77850b5d79de28b5dc4e047b0aaac` |
+| `single_byte/CP737.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP737.TXT | 2026-11-26T04:57Z | `9bf9ffe61e03bdeecd68e806e12af562fd638285a8f0fbabc8fc9cd137d65fbf` |
+| `single_byte/CP775.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP775.TXT | 2026-11-26T04:57Z | `3853eeb4f9bd2d760ba616dd857646efa653549d1532e7bce509f7fda65e470b` |
+| `single_byte/CP850.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP850.TXT | 2026-11-26T04:57Z | `ffdcc3c1c72f1aef600a63547100ef3dc452a09ad84923d382085519751c7479` |
+| `single_byte/CP852.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP852.TXT | 2026-11-26T04:57Z | `440d098e9f2b79eeacbe2bbc1814960b6554c885740615047f5b528c2947afb6` |
+| `single_byte/CP855.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP855.TXT | 2026-11-26T04:57Z | `b77ca096db4ff4fb1323c33804271575ce15d778c8b983f28405438e73ca5925` |
+| `single_byte/CP857.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP857.TXT | 2026-11-26T04:57Z | `6396619b918ce2fe3c366630e5652b25153bbd4bb01c8109ba8f7ed8a261658d` |
+| `single_byte/CP860.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP860.TXT | 2026-11-26T04:57Z | `1b3f983eac02d9ae9fc28106f2f3476ca1e4b337c7287f1a004372e14dd11e6a` |
+| `single_byte/CP861.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP861.TXT | 2026-11-26T04:57Z | `51c7f3ef5a435e69637237be2a414aef8dfc4f891365b686ff8d56b681f32074` |
+| `single_byte/CP862.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP862.TXT | 2026-11-26T04:57Z | `054c7d796da8c57a437955948e156077f3cc1b85c8f240fc375150fea89b438a` |
+| `single_byte/CP863.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP863.TXT | 2026-11-26T04:57Z | `f467a2a652ce3f74bb3fa86c8767dd06cbde90edfb73bf3a5541ae4cbe806d7b` |
+| `single_byte/CP864.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP864.TXT | 2026-11-26T04:57Z | `113a62a7cdaba406cdf4091cf1f1e794387ee09a4d53f33b01c1178c35ec4f1b` |
+| `single_byte/CP865.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP865.TXT | 2026-11-26T04:57Z | `e31eeb03a39a5fbdd5e23de60a22af4219c9987de2088386855ab20f273f470a` |
+| `single_byte/CP866.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP866.TXT | 2026-11-26T04:57Z | `abcc96dd4253321eb5e542c1ece3adab10df0cc20ec5d1124a0cec22d636c924` |
+| `single_byte/CP869.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/CP869.TXT | 2026-11-26T04:57Z | `a98207634e459cbfe895e98a5e58c4f787283191d9cbfb977fec3207a2d85203` |
+| `single_byte/KOI8-R.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MISC/KOI8-R.TXT | 2026-11-26T04:57Z | `83d73a3884a33784fc4a6b3711067ff3ea2c606b5d2e72cb326ad857d973363c` |
+| `single_byte/KOI8-U.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MISC/KOI8-U.TXT | 2026-11-26T04:57Z | `854bad6ab67c3644c7b60758cff3d0f30eb54dc45a354c3e5ce470da4015f042` |
+| `single_byte/APPLE-CENTEURO.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/CENTEURO.TXT | 2026-11-26T04:57Z | `5f2e262a66a7d08317555835dcc8445f4666928f13f84a19951b19b42fe0b623` |
+| `single_byte/APPLE-CROATIAN.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/CROATIAN.TXT | 2026-11-26T04:57Z | `cd3b6a79271664df7e4a935766906961bcfc6bf85cc8b9c877381a22044cf84e` |
+| `single_byte/APPLE-CYRILLIC.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/CYRILLIC.TXT | 2026-11-26T04:57Z | `092ca7d0fe584b3fde176af4f2a175ceeba07b4c1a1c0b472c2016a6c92eafcc` |
+| `single_byte/APPLE-GREEK.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/GREEK.TXT | 2026-11-26T04:57Z | `d57b3e0644a54f33396d53f3ca63a8483e96526de0d62be1dcd6eb40399a398e` |
+| `single_byte/APPLE-ICELAND.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/ICELAND.TXT | 2026-11-26T04:57Z | `39b8d242bd0995a3b9f205273f098c1ff9bab4505a213c4e0313a700e47f26ce` |
+| `single_byte/APPLE-ROMAN.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/ROMAN.TXT | 2026-11-26T04:57Z | `18e571645be895e9553ed5c842ea8f65f9c5d3c9ccb43e66e0c33a132ed0d721` |
+| `single_byte/APPLE-ROMANIAN.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/ROMANIAN.TXT | 2026-11-26T04:57Z | `a05436e00507e757e8badb5d582985b3c9d765b07609c2aeae9033dcfa02f43a` |
+| `single_byte/APPLE-THAI.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/THAI.TXT | 2026-11-26T04:57Z | `ab10c28e8b2b3ee72ea67eed920d67ca8cb2ee86980294769633dc5d1cc9dbd5` |
+| `single_byte/APPLE-TURKISH.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/TURKISH.TXT | 2026-11-26T04:57Z | `afce027def8db108de0607a76f1aae00787a4b2c7a44f68a359d9053c50a30bf` |
+| `single_byte/APPLE-UKRAINE.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/UKRAINE.TXT | 2026-11-26T04:57Z | `5a121b8f45b0a32db3df63c79deba201cd22b2f7624f240c8e4ea1e45910bb04` |
+| `single_byte/ibm-720_P100-1997.ucm` | https://raw.githubusercontent.com/unicode-org/icu/main/icu4c/source/data/mappings/ibm-720_P100-1997.ucm | 2026-11-26T04:58Z | `a9baf26bb6e3d8e02f5a3b32aca9682a4bc7126cbce853c3818ba01a7bb40d3d` |
 
 The files of the WHATWG Encoding Standard are under its license (CC BY 4.0). The files of
 unicode.org are © Unicode, Inc. See the terms of use noted in each
@@ -57,6 +110,18 @@ The names of the original tables do not match the names of Ruby's encodings
 <!-- Korean -->
 | EUC-KR | `euc_kr` | ASCII for 0x00..0x7F, and `KSX1001.TXT` (its first column is the KS X 1001 code; the EUC code is it with 0x8080), with the alignments euc-kr-0xa2e6-euro-sign and euc-kr-0xa2e7-registered-sign, and euc-kr-0xa2e8-postal-code-mark (0xA2E8 → U+327E; missing-in-ruby-converter). The rows 41 (0xC9A1..0xC9FE) and 94 (0xFEA1..0xFEFE) of KS X 1001 are the user-defined area (Co in the consistent charset) |
 | CP949 | `cp949` | `CP949.TXT` (its lines without a mapping, 0x80 and the lead bytes, are not entries; the single byte 0x80 is a valid character without a mapping). The user-defined area is the one of EUC-KR. Microsoft's table has no 0xA2E8 (the postal code mark of KS X 1001:2002), so it stays unmapped (Cn) |
+<!-- Single-byte -->
+| ISO-8859-2..ISO-8859-16 (no 12) | `iso_8859_<n>` | `single_byte/8859-<n>.TXT` (with the C1 controls 0x80..0x9F) |
+| Windows-1250..Windows-1257 | `windows_<n>` | `single_byte/CP<n>.TXT`, with the alignment windows-1255-0xca-hebrew-point-holam-haser-for-vav for Windows-1255 |
+| Windows-874 | `windows_874` | `single_byte/CP874.TXT` |
+| KOI8-R, KOI8-U | `koi8_r`, `koi8_u` | `single_byte/KOI8-R.TXT`, `single_byte/KOI8-U.TXT` |
+| TIS-620 | `iso_8859_11` (consistent: `tis_620`) | `single_byte/8859-11.TXT` without 0x80..0xA0 (TIS 620-2533 assigns only the Thai characters 0xA1..0xFB) |
+| IBM437, IBM737, IBM775, CP850, IBM852, CP852, IBM855, CP855, IBM857, IBM860..IBM866, IBM869 | `ascii` (consistent: `ibm<n>`, `cp<n>`) | `single_byte/CP<n>.TXT` (IBM852 and CP852 from `CP852.TXT`, IBM855 and CP855 from `CP855.TXT`); ASCII for 0x25 of IBM864 (`CP864.TXT` has ARABIC PERCENT SIGN), with the alignments ibm864-* |
+| IBM720 | `ascii` (consistent: `ibm720`) | `single_byte/ibm-720_P100-1997.ucm` (IBM's table as distributed by ICU; unicode.org has none, and Ruby's converter was made from it): the mappings `\|0` and `\|3`, with ASCII for 0x1A, 0x1C and 0x7F (IBM exchanges these controls) |
+| Windows-1258 | `ascii` (consistent: `windows_1258`) | `single_byte/CP1258.TXT` (no converter in Ruby) |
+| macCentEuro, macCroatian, macCyrillic, macGreek, macIceland, macRoman, macRomania, macThai, macTurkish | `ascii` (consistent: `mac_<name>`) | `single_byte/APPLE-<NAME>.TXT` (`APPLE-ROMANIAN.TXT` for macRomania; macCentEuro and macThai have no converter in Ruby), ASCII for 0x00..0x7F (Apple's current tables; Ruby's older versions are fixed on Ruby's side) |
+| macUkraine | `ascii` (consistent: `mac_ukraine`) | `single_byte/APPLE-CYRILLIC.TXT` (`APPLE-UKRAINE.TXT` has no mappings: Apple merged Mac OS Ukrainian into Mac OS Cyrillic) |
+| GB1988 | `ascii` (consistent: `gb1988`) | none (ASCII; 0x80..0xFF unassigned, sources-for-encodings-without-converters) |
 
 - `JIS0201.TXT`: only the katakana part (0xA1..0xDF) is used. Its Roman part
   maps 0x5C to YEN SIGN and 0x7E to OVERLINE, but in Naraku 0x00..0x7F are
@@ -77,6 +142,10 @@ each with its source in Ruby's conversion tables:
 <!-- Korean -->
 | euc-kr-0xa2e6-euro-sign | EUC-KR 0xA2E6 | none (added by KS X 1001:1998) | U+20AC EURO SIGN (as CP949.TXT) |
 | euc-kr-0xa2e7-registered-sign | EUC-KR 0xA2E7 | none (added by KS X 1001:1998) | U+00AE REGISTERED SIGN (as CP949.TXT) |
+<!-- Single-byte -->
+| windows-1255-0xca-hebrew-point-holam-haser-for-vav | Windows-1255 0xCA | none (CP1255.TXT of 1998) | U+05BA (as Microsoft's later bestfit1255.txt) |
+| ibm864-0x9f-arabic-tail-fragment | IBM864 0x9F | none | U+FE73 ARABIC TAIL FRAGMENT |
+| ibm864-0xa7-euro-sign | IBM864 0xA7 | none | U+20AC EURO SIGN (CCSID 864) |
 
 Where Ruby's converter is wrong and the integration fixes it, Naraku follows the
 correct data from the start (match-ruby-converters-by-explicit-diffs), and
@@ -89,6 +158,14 @@ correct data from the start (match-ruby-converters-by-explicit-diffs), and
 | SJIS-KDDI 0xF3D1, SJIS-SoftBank 0xFBB0 (and 0xF6E9) | U+1F1EC U+1F1E7 (GB) | U+1F1FA U+1F1F0 (UK) | carrier-emoji-tables-to-final-mapping |
 <!-- Korean -->
 | EUC-KR 0xA2E8 (euc-kr-0xa2e8-postal-code-mark) | U+327E CIRCLED HANGUL IEUNG U | none (not converted) | euc-kr-postal-code-mark |
+<!-- Single-byte -->
+| macCroatian, macIceland, macRoman, macRomania, macTurkish 0xBD | U+03A9 GREEK CAPITAL LETTER OMEGA | U+2126 OHM SIGN | mac-encodings-to-current-apple-tables |
+| macCroatian, macIceland, macRoman, macRomania 0xDB | U+20AC EURO SIGN (Mac OS 8.5) | U+00A4 CURRENCY SIGN | mac-encodings-to-current-apple-tables |
+| macRomania 0xAF, 0xBF, 0xDE, 0xDF | U+0218, U+0219, U+021A, U+021B (comma below) | U+015E, U+015F, U+0162, U+0163 (cedilla) | mac-encodings-to-current-apple-tables |
+| macCyrillic 0xA2, 0xB6, 0xFF | U+0490, U+0491, U+20AC (Mac OS 9.0) | U+00A2, U+2202, U+00A4 | mac-encodings-to-current-apple-tables |
+| macUkraine 0xFF | U+20AC (CYRILLIC.TXT) | U+00A4 | mac-encodings-to-current-apple-tables |
+| macGreek 0x9C, 0xFF | U+20AC, U+00AD (Mac OS 9.2.2) | U+00AD, none | mac-encodings-to-current-apple-tables |
+| macGreek 0xAF | U+00B7 MIDDLE DOT | U+0387 GREEK ANO TELEIA | mac-encodings-to-current-apple-tables |
 
 Ruby's table is based on the draft WG2 N3585 (2009), not on the final WG2 N3835
 (2010-04-24). The SoftBank codes in parentheses are the same emoji through
@@ -102,3 +179,15 @@ added in Unicode 4.1 for it: `NamesList.txt` of the UCD annotates it as
 and `DerivedAge.txt` gives 4.1. No table of the sources has it (the WHATWG
 `index-euc-kr.txt` of 2024-09-18 neither), so it is one rule in
 `tools/compat/korean.rb`, for EUC-KR only (CP949 follows Microsoft's table).
+
+<!-- Single-byte -->
+The files of `single_byte/` come from unicode.org (`MAPPINGS/ISO8859`,
+`VENDORS/MICSFT/WINDOWS`, `VENDORS/MICSFT/PC`, `VENDORS/MISC` and
+`VENDORS/APPLE`; the Apple files are prefixed with `APPLE-`), except
+`ibm-720_P100-1997.ucm`, which is IBM's table of code page 720 in the ICU
+repository (© 2016 and later Unicode, Inc. and others, © 1995-2007 IBM;
+under the Unicode License, https://www.unicode.org/copyright.html). Codes 0x00..0x7F
+are ASCII in every charset. Ruby's converters do not have Apple's corporate use
+characters (the Apple logo U+F8FF at 0xF0 of macRoman, macIceland, macRomania
+and macTurkish and at 0xD8 of macCroatian, and U+F8A0 at 0xF5 of
+macTurkish): they are `missing-in-ruby-converter` (unmappable-codes-by-reason).

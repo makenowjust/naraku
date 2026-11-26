@@ -44,6 +44,58 @@ ENCODINGS = {
 
   # ---- Single-byte (the remaining single-byte encodings)
 
+  'iso_8859_2' => 'ISO-8859-2',
+  'iso_8859_3' => 'ISO-8859-3',
+  'iso_8859_4' => 'ISO-8859-4',
+  'iso_8859_5' => 'ISO-8859-5',
+  'iso_8859_6' => 'ISO-8859-6',
+  'iso_8859_7' => 'ISO-8859-7',
+  'iso_8859_8' => 'ISO-8859-8',
+  'iso_8859_9' => 'ISO-8859-9',
+  'iso_8859_10' => 'ISO-8859-10',
+  'iso_8859_11' => 'ISO-8859-11',
+  'iso_8859_13' => 'ISO-8859-13',
+  'iso_8859_14' => 'ISO-8859-14',
+  'iso_8859_15' => 'ISO-8859-15',
+  'iso_8859_16' => 'ISO-8859-16',
+  'windows_1250' => 'Windows-1250',
+  'windows_1251' => 'Windows-1251',
+  'windows_1252' => 'Windows-1252',
+  'windows_1253' => 'Windows-1253',
+  'windows_1254' => 'Windows-1254',
+  'windows_1255' => 'Windows-1255',
+  'windows_1256' => 'Windows-1256',
+  'windows_1257' => 'Windows-1257',
+  'windows_874' => 'Windows-874',
+  'koi8_r' => 'KOI8-R',
+  'koi8_u' => 'KOI8-U',
+  'tis_620' => 'TIS-620',
+  'ibm437' => 'IBM437',
+  'ibm720' => 'IBM720',
+  'ibm737' => 'IBM737',
+  'ibm775' => 'IBM775',
+  'cp850' => 'CP850',
+  'ibm852' => 'IBM852',
+  'cp852' => 'CP852',
+  'ibm855' => 'IBM855',
+  'cp855' => 'CP855',
+  'ibm857' => 'IBM857',
+  'ibm860' => 'IBM860',
+  'ibm861' => 'IBM861',
+  'ibm862' => 'IBM862',
+  'ibm863' => 'IBM863',
+  'ibm864' => 'IBM864',
+  'ibm865' => 'IBM865',
+  'ibm866' => 'IBM866',
+  'ibm869' => 'IBM869',
+  'mac_croatian' => 'macCroatian',
+  'mac_cyrillic' => 'macCyrillic',
+  'mac_greek' => 'macGreek',
+  'mac_iceland' => 'macIceland',
+  'mac_roman' => 'macRoman',
+  'mac_romania' => 'macRomania',
+  'mac_turkish' => 'macTurkish',
+  'mac_ukraine' => 'macUkraine',
 }.freeze
 
 def bytes_of(code)
@@ -84,6 +136,43 @@ RUBY_SIDE_FIXES = {
 
   # ---- Single-byte (the remaining single-byte encodings)
 
+  # Ruby's mac converters follow Apple's tables before the changes recorded in their headers.
+  'macCroatian' => {
+    0xBD => [[0x03A9], [0x2126], 'mac-encodings-to-current-apple-tables'],
+    0xDB => [[0x20AC], [0x00A4], 'mac-encodings-to-current-apple-tables'],
+  },
+  'macCyrillic' => {
+    0xA2 => [[0x0490], [0x00A2], 'mac-encodings-to-current-apple-tables'],
+    0xB6 => [[0x0491], [0x2202], 'mac-encodings-to-current-apple-tables'],
+    0xFF => [[0x20AC], [0x00A4], 'mac-encodings-to-current-apple-tables'],
+  },
+  'macGreek' => {
+    0x9C => [[0x20AC], [0x00AD], 'mac-encodings-to-current-apple-tables'],
+    0xAF => [[0x00B7], [0x0387], 'mac-encodings-to-current-apple-tables'],
+    0xFF => [[0x00AD], nil, 'mac-encodings-to-current-apple-tables'],
+  },
+  'macIceland' => {
+    0xBD => [[0x03A9], [0x2126], 'mac-encodings-to-current-apple-tables'],
+    0xDB => [[0x20AC], [0x00A4], 'mac-encodings-to-current-apple-tables'],
+  },
+  'macRoman' => {
+    0xBD => [[0x03A9], [0x2126], 'mac-encodings-to-current-apple-tables'],
+    0xDB => [[0x20AC], [0x00A4], 'mac-encodings-to-current-apple-tables'],
+  },
+  'macRomania' => {
+    0xAF => [[0x0218], [0x015E], 'mac-encodings-to-current-apple-tables'],
+    0xBD => [[0x03A9], [0x2126], 'mac-encodings-to-current-apple-tables'],
+    0xBF => [[0x0219], [0x015F], 'mac-encodings-to-current-apple-tables'],
+    0xDB => [[0x20AC], [0x00A4], 'mac-encodings-to-current-apple-tables'],
+    0xDE => [[0x021A], [0x0162], 'mac-encodings-to-current-apple-tables'],
+    0xDF => [[0x021B], [0x0163], 'mac-encodings-to-current-apple-tables'],
+  },
+  'macTurkish' => {
+    0xBD => [[0x03A9], [0x2126], 'mac-encodings-to-current-apple-tables'],
+  },
+  'macUkraine' => {
+    0xFF => [[0x20AC], [0x00A4], 'mac-encodings-to-current-apple-tables'],
+  },
 }.freeze
 
 failures = []

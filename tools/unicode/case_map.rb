@@ -225,6 +225,22 @@ module Unicode
       result
     end
 
+    # The simple case mapping (of UnicodeData.txt, without the full mappings of
+    # SpecialCasing.txt and without contexts), to fall back to when the full one
+    # is out of a charset (case-map-falls-back-when-unmappable).
+    def simple_case_map(map_type, codes)
+      raise ArgumentError, "Invalid map_type: #{map_type}" unless %i[lower upper title swap].include?(map_type)
+
+      @simple_case_map ||= UCD.load_simple_case_map(@version)
+      codes.flat_map do |code|
+        map = @simple_case_map[code]
+        next [code] unless map
+
+        to = map_type == :swap ? map[:lower] || map[:upper] : map[map_type]
+        [to || code]
+      end
+    end
+
     private
 
     def final_sigma?(codes, index)
