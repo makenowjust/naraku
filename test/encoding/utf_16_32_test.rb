@@ -1,0 +1,79 @@
+# frozen_string_literal: true
+
+require_relative '../test_helper'
+
+# Tests of the UTF-16 and UTF-32 schemes, with expected values.
+class Utf1632Test < Minitest::Test
+  UTF_16LE = Naraku::Encoding::UTF_16LE
+  UTF_16BE = Naraku::Encoding::UTF_16BE
+  UTF_32LE = Naraku::Encoding::UTF_32LE
+  UTF_32BE = Naraku::Encoding::UTF_32BE
+
+  def test_next_char_utf_16
+    assert_equal [:valid, 2, 0x41, 0], UTF_16LE.next_char("A\x00".b)
+    assert_equal [:valid, 2, 0x41, 0], UTF_16BE.next_char("\x00A".b)
+    assert_equal [:valid, 2, 0x3042, 0], UTF_16BE.next_char("\x30\x42".b)
+    # A surrogate pair.
+    assert_equal [:valid, 4, 0x1F600, 0], UTF_16BE.next_char("\xD8\x3D\xDE\x00".b)
+    assert_equal [:valid, 4, 0x1F600, 0], UTF_16LE.next_char("\x3D\xD8\x00\xDE".b)
+    # A lone low surrogate, and a high one followed by another unit: one unit.
+    assert_equal [:invalid, 2, 0, 0], UTF_16BE.next_char("\xDE\x00\x00A".b)
+    assert_equal [:invalid, 2, 0, 0], UTF_16BE.next_char("\xD8\x3D\x00A".b)
+    # Incomplete: one byte, or a high surrogate at the end.
+    assert_equal [:incomplete, 1, 0, 1], UTF_16LE.next_char('A'.b)
+    assert_equal [:incomplete, 2, 0, 2], UTF_16BE.next_char("\xD8\x3D".b)
+    assert_equal [:incomplete, 2, 0, 1], UTF_16BE.next_char("\xD8\x3D\xDE".b)
+    # The third byte (BE) is not the start of a low surrogate.
+    assert_equal [:invalid, 2, 0, 0], UTF_16BE.next_char("\xD8\x3D\x00".b)
+  end
+
+  def test_next_char_utf_32
+    assert_equal [:valid, 4, 0x1F600, 0], UTF_32LE.next_char("\x00\xF6\x01\x00".b)
+    assert_equal [:valid, 4, 0x1F600, 0], UTF_32BE.next_char("\x00\x01\xF6\x00".b)
+    assert_equal [:invalid, 4, 0, 0], UTF_32BE.next_char("\x00\x00\xD8\x00".b)
+    assert_equal [:invalid, 4, 0, 0], UTF_32BE.next_char("\x00\x11\x00\x00".b)
+    assert_equal [:incomplete, 3, 0, 1], UTF_32BE.next_char("\x00\x00\x00".b)
+  end
+
+  def test_encode
+    assert_equal "A\x00".b, UTF_16LE.encode(0x41)
+    assert_equal "\xD8\x3D\xDE\x00".b, UTF_16BE.encode(0x1F600)
+    assert_equal "\x3D\xD8\x00\xDE".b, UTF_16LE.encode(0x1F600)
+    assert_equal "\x00\xF6\x01\x00".b, UTF_32LE.encode(0x1F600)
+    [UTF_16LE, UTF_16BE, UTF_32LE, UTF_32BE].each do |enc|
+      assert_equal :invalid_code, enc.encode_with_status(0xD800).first
+      assert_equal :out_of_range, enc.encode_with_status(0x110000).first
+    end
+  end
+
+  def test_char_head
+    s = "\x00A\xD8\x3D\xDE\x00\x00B".b # A, U+1F600, B
+    assert_equal([0, 0, 2, 2, 2, 2, 6, 6], (0...s.bytesize).map { UTF_16BE.char_head(s, it) })
+    # A stray low surrogate is its own head (char-head-stops-at-stray-continuation).
+    s = "\x00A\xDE\x00".b
+    assert_equal([0, 0, 2, 2], (0...s.bytesize).map { UTF_16BE.char_head(s, it) })
+    # A unit that is not a low surrogate is not covered by a high one before it.
+    s = "\xD8\x3D\x00A".b
+    assert_equal([0, 0, 2, 2], (0...s.bytesize).map { UTF_16BE.char_head(s, it) })
+    s = "\x00\x00\x00A\x00\x00\x00B".b
+    assert_equal([0, 0, 0, 0, 4, 4, 4, 4], (0...s.bytesize).map { UTF_32BE.char_head(s, it) })
+  end
+
+  def test_invalid_span_and_count
+    assert_equal 0, UTF_16BE.invalid_span("\x00A".b)
+    assert_equal 2, UTF_16BE.invalid_span("\xDE\x00\x00A".b)
+    assert_equal 3, UTF_16BE.invalid_span("\xD8\x3D\xDE".b)
+    assert_equal 1, UTF_16BE.invalid_span("\x00".b)
+    assert_equal 3, UTF_16BE.count("\x00A\xD8\x3D\xDE\x00\x00B".b)
+    assert_equal 2, UTF_32LE.count("A\x00\x00\x00B\x00\x00\x00".b)
+    assert_equal([:valid, 8], UTF_16BE.scan("\x00A\x30\x42".b).then { [it[0], 8] })
+    assert_equal :broken, UTF_16BE.scan("\x00A\xDE\x00".b).first
+  end
+
+  def test_unicode_charset
+    assert UTF_16LE.has?(0x3042, 'Hiragana')
+    assert_equal [0x61], UTF_16BE.fold(0x41)
+    out = UTF_16LE.case_map(:upcase, "a\x00\xDF\x00".b)[1]
+    assert_equal "A\x00S\x00S\x00".b, out
+  end
+end

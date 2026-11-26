@@ -40,6 +40,30 @@ const nk_encoding_t nk_encoding_shift_jis = {
   .charset_v = &nk_charset_shift_jis_consistent,
 };
 
+const nk_encoding_t nk_encoding_utf_16le = {
+  .scheme = NK_SCHEME_UTF_16LE,
+  .charset = &nk_charset_unicode,
+  .charset_v = &nk_charset_unicode,
+};
+
+const nk_encoding_t nk_encoding_utf_16be = {
+  .scheme = NK_SCHEME_UTF_16BE,
+  .charset = &nk_charset_unicode,
+  .charset_v = &nk_charset_unicode,
+};
+
+const nk_encoding_t nk_encoding_utf_32le = {
+  .scheme = NK_SCHEME_UTF_32LE,
+  .charset = &nk_charset_unicode,
+  .charset_v = &nk_charset_unicode,
+};
+
+const nk_encoding_t nk_encoding_utf_32be = {
+  .scheme = NK_SCHEME_UTF_32BE,
+  .charset = &nk_charset_unicode,
+  .charset_v = &nk_charset_unicode,
+};
+
 // ============================================================================
 //
 // Dispatch to the charsets
@@ -871,7 +895,10 @@ size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, 
   // character may map to a 2-byte one in UTF-8 (`i` to `İ` with :turkic).
   // A mapped charset maps through Unicode, to at most NK_MAX_CASEMAP_LEN
   // characters of the charset.
-  if (enc->scheme == NK_SCHEME_UTF_8 || (enc->charset_v != NULL && enc->charset_v->kind == NK_CHARSET_KIND_MAPPED)) {
+  if (
+    enc->charset->kind == NK_CHARSET_KIND_UNICODE ||
+    (enc->charset_v != NULL && enc->charset_v->kind == NK_CHARSET_KIND_MAPPED)
+  ) {
     return n * NK_MAX_CASEMAP_LEN;
   }
   return n * 2;
