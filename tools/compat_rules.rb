@@ -40,8 +40,9 @@ module CompatRules
   #   codes of each property; run in the order of definition, the ones with
   #   `last` after the others);
   # - `folds`: a lambda `(cs, folds)` that returns the folds kept;
+  # - `case_maps`: a lambda `(cs, maps)` that returns the case mappings of strings kept;
   # - `ascii_only_case_map`: the case mapping of strings changes only ASCII.
-  Quirk = Struct.new(:id, :charsets, :rule, :meaning, :source, :props, :folds, :ascii_only_case_map, :last,
+  Quirk = Struct.new(:id, :charsets, :rule, :meaning, :source, :props, :folds, :case_maps, :ascii_only_case_map, :last,
                      keyword_init: true)
 
   # Where the original mapping tables and Ruby's converters disagree, Naraku
@@ -186,7 +187,8 @@ module CompatRules
     folds = applied.reduce(build_folds(cs, case_map, code_of)) { |acc, q| q.folds ? q.folds.call(cs, acc) : acc }
     table = CompatCharset::Table.new(encoding: cs.encoding, props:, folds:)
     ascii_only = applied.any?(&:ascii_only_case_map)
-    case_maps = CompatCharset::CaseMapTable.new(encoding: cs.encoding, maps: build_case_maps(cs, case_map, code_of, ascii_only))
+    maps = applied.reduce(build_case_maps(cs, case_map, code_of, ascii_only)) { |acc, q| q.case_maps ? q.case_maps.call(cs, acc) : acc }
+    case_maps = CompatCharset::CaseMapTable.new(encoding: cs.encoding, maps:)
     [table, case_maps]
   end
 

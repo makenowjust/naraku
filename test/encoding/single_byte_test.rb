@@ -305,6 +305,9 @@ class SingleByteTest < Minitest::Test
       assert_equal 'i'.b, mapped(enc, :downcase, i.chr), enc.name
       assert_equal 'i'.b, mapped(enc, :swapcase, i.chr), enc.name
       assert_equal 'i'.b, mapped(enc, :downcase, i.chr, mode: :consistent), enc.name
+      # turkish-dotted-capital-i-folds-to-i: the fold of strings too (the consistent charset has no simple folding of İ).
+      assert_equal 'i'.b, mapped(enc, :fold, i.chr), enc.name
+      assert_equal i.chr.b, mapped(enc, :fold, i.chr, mode: :consistent), enc.name
     end
   end
 

@@ -264,15 +264,21 @@ module CompatRules
   quirk(
     id: 'turkish-dotted-capital-i-folds-to-i',
     charsets: %w[iso_8859_3 iso_8859_9 windows_1254],
-    rule: 'İ (U+0130) folds to i (U+0069) in the case folding of regular expressions, without the Turkic option.',
+    rule: 'The case folding folds İ (U+0130) to i (U+0069) without the Turkic option: in regular expressions ' \
+          '(`/i`) and in the case mapping of strings (`:fold`).',
     meaning: 'Onigmo folds by the lowercase table, which maps İ to i (the simple lowercase mapping). In Unicode, İ ' \
              'has no default simple case folding (only the Turkic one to i, and the full one to "i̇", whose U+0307 ' \
              'is not in the charset).',
-    source: 'enc/iso_8859_3.c, iso_8859_9.c, windows_1254.c: mbc_case_fold uses the ToLowerCaseTable, which maps ' \
-            'I_WITH_DOT_ABOVE (0xA9, 0xDD, 0xDD) to \'i\'.',
+    source: 'enc/iso_8859_3.c, iso_8859_9.c, windows_1254.c: mbc_case_fold and case_map (ONIGENC_CASE_FOLD) use ' \
+            'the ToLowerCaseTable, which maps I_WITH_DOT_ABOVE (0xA9, 0xDD, 0xDD) to \'i\'.',
     folds: lambda { |cs, folds|
       code = single_byte_codes_of(cs, [0x130]).first
       folds.reject { it.code == code } + [CompatCharset::Fold.new(code:, to: [0x69], full_only: false)]
+    },
+    case_maps: lambda { |cs, maps|
+      code = single_byte_codes_of(cs, [0x130]).first
+      maps.reject { it.op == 'fold' && it.option == 'none' && it.code == code } +
+        [CompatCharset::CaseMap.new(op: 'fold', option: 'none', code:, to: [0x69])]
     }
   )
 
