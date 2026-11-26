@@ -52,6 +52,28 @@ const nk_encoding_t nk_encoding_windows_31j = {
   .charset_v = &nk_charset_windows_31j_consistent,
 };
 
+// The replicas of EUC-JP in Ruby: the compat charset of EUC-JP (as Onigmo), and
+// their own consistent charsets.
+const nk_encoding_t nk_encoding_cp51932 = {
+  .scheme = NK_SCHEME_EUC_JP,
+  .charset = &nk_charset_euc_jp_compat,
+  .charset_v = &nk_charset_cp51932_consistent,
+};
+
+const nk_encoding_t nk_encoding_euc_jis_2004 = {
+  .scheme = NK_SCHEME_EUC_JP,
+  .charset = &nk_charset_euc_jp_compat,
+  .charset_v = &nk_charset_euc_jis_2004_consistent,
+};
+
+// Shift_JIS-2004 (unmappable-codes-by-reason) is not in Ruby: it has no
+// Onigmo behavior to keep, so its compat charset is the consistent one.
+const nk_encoding_t nk_encoding_shift_jis_2004 = {
+  .scheme = NK_SCHEME_SHIFT_JIS,
+  .charset = &nk_charset_shift_jis_2004_consistent,
+  .charset_v = &nk_charset_shift_jis_2004_consistent,
+};
+
 const nk_encoding_t nk_encoding_utf_16le = {
   .scheme = NK_SCHEME_UTF_16LE,
   .charset = &nk_charset_unicode,
@@ -266,13 +288,15 @@ nk_error_t nk_encoding_prop_ranges_cached(
 }
 
 bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_cprop_t cprop) {
-  if (m == NK_CHARSET_CONSISTENT && enc->charset_v != NULL && enc->charset_v->kind == NK_CHARSET_KIND_MAPPED) {
-    return nk_charset_mapped_has(enc->charset_v, code, cprop);
+  const nk_charset_t* cs = charset_of(enc, m);
+  // A mapped charset is also the compat charset of an encoding without Onigmo
+  // behavior to keep (Shift_JIS-2004).
+  if (cs != NULL && cs->kind == NK_CHARSET_KIND_MAPPED) {
+    return nk_charset_mapped_has(cs, code, cprop);
   }
   // The cprops of the POSIX bracket classes and the like have the tables of
   // bits (performance-at-least-onigmo).
   if (cprop < NK_CTYPE_CPROP_COUNT) {
-    const nk_charset_t* cs = charset_of(enc, m);
     if (cs != NULL) {
       if (cs->kind == NK_CHARSET_KIND_UNICODE) {
         return nk_charset_unicode_has_ctype(code, cprop);
@@ -541,7 +565,7 @@ size_t nk_encoding_case_map_code(
   }
   if (cs->kind == NK_CHARSET_KIND_MAPPED) {
     // Through Unicode, with the fallbacks; a code stays when none is in the charset.
-    uint32_t u = nk_charset_mapped_to_unicode(cs, code);
+    uint32_t u = nk_charset_mapped_case_unicode(cs, code);
     size_t count = u == NK_CHARSET_UNMAPPED
                      ? SIZE_MAX
                      : mapped_case_map(cs, op, tailoring, u, NK_CASE_CONDITIONS_ISOLATED, out_codes);
@@ -618,7 +642,7 @@ static uint32_t satisfied_conditions(
       break;
     }
     i += c.len;
-    uint32_t code = mapped != NULL ? nk_charset_mapped_to_unicode(mapped, c.code) : c.code;
+    uint32_t code = mapped != NULL ? nk_charset_mapped_case_unicode(mapped, c.code) : c.code;
     uint8_t classes =
       code == NK_CHARSET_UNMAPPED ? NK_CASE_CONTEXT_CCC_ZERO : nk_charset_unicode_case_context_classes(code);
     bool blocks = (classes & (NK_CASE_CONTEXT_CCC_ZERO | NK_CASE_CONTEXT_CCC_ABOVE)) != 0;
@@ -854,7 +878,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
     // The code in the Unicode charset (through the table of a mapped charset).
     uint32_t code = c.code;
     if (mapped != NULL) {
-      code = nk_charset_mapped_to_unicode(mapped, c.code);
+      code = nk_charset_mapped_case_unicode(mapped, c.code);
       if (code == NK_CHARSET_UNMAPPED) {
         // A code without a Unicode character (Co or Cn) has no mapping.
         if (c.len > cap - written) {

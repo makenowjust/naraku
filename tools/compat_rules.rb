@@ -155,6 +155,18 @@ module CompatRules
       reason: 'The same as shift-jis-0x815f-fullwidth-reverse-solidus (JIS X 0208 1-32).',
       source: 'Ruby enc/trans/JIS/JISX0208@1990%UCS.src: "0x2140 = 0xFF3C".'
     ),
+    Alignment.new(
+      id: 'jis-x0213-1-17-fullwidth-macron', charset: 'euc_jis_2004', code: 0xA1B1, from: 0x203E, to: 0xFFE3,
+      reason: 'JIS X 0213 1-17 is OVERLINE in the EUC-JIS-2004 table of x0213.org, but FULLWIDTH MACRON in Ruby (as JIS ' \
+              'X 0208 in Ruby) and in the Shift_JIS-2004 table of x0213.org.',
+      source: 'Ruby enc/trans/JIS/JISX0213-1%UCS@BMP.src: "0x2131 = 0xFFE3".'
+    ),
+    Alignment.new(
+      id: 'jis-x0213-1-79-fullwidth-yen', charset: 'euc_jis_2004', code: 0xA1EF, from: 0x00A5, to: 0xFFE5,
+      reason: 'JIS X 0213 1-79 is YEN SIGN in the EUC-JIS-2004 table of x0213.org, but FULLWIDTH YEN SIGN in Ruby (as ' \
+              'JIS X 0208 in Ruby) and in the Shift_JIS-2004 table of x0213.org.',
+      source: 'Ruby enc/trans/JIS/JISX0213-1%UCS@BMP.src: "0x216F = 0xFFE5".'
+    ),
   ].freeze
 
   # The properties of the compat charsets: [constant name, name of `\p{...}`, named].
@@ -196,13 +208,30 @@ module CompatRules
   # The characters of a charset: `codes` (all valid codes, sorted), `unicode`
   # (code => Unicode code point, for the mapped ones), and `place` (code =>
   # :ascii, :kana, or [row, cell] of JIS X 0208).
-  Charset = Struct.new(:name, :encoding, :codes, :unicode, :place, keyword_init: true)
+  # `sequences` (code => Unicode code points) are the codes mapped to a
+  # sequence of characters (JIS X 0213): not in `unicode`, and without case.
+  Charset = Struct.new(:name, :encoding, :codes, :unicode, :place, :sequences, keyword_init: true) do
+    def initialize(**) = super(sequences: {}, **)
+  end
 
   CASE_MAP_OPS = {
     'upcase' => :upper, 'downcase' => :lower, 'capitalize' => :title, 'swapcase' => :swap, 'fold' => :fold
   }.freeze
 
   module_function
+
+  # Reads a table of x0213.org: `[code, [code points]]` (one or a sequence),
+  # without the lines of the reserved codes.
+  def read_x0213(file)
+    File.foreach(File.join(MAPPINGS_DIR, file)).filter_map do |line|
+      next if line.start_with?('#')
+
+      code, unicode = line.split
+      next unless unicode&.start_with?('U+')
+
+      [code.hex, unicode.delete_prefix('U+').split('+').map(&:hex)]
+    end
+  end
 
   def read_mapping(file, columns)
     File.foreach(File.join(MAPPINGS_DIR, file)).filter_map do |line|
@@ -270,6 +299,48 @@ module CompatRules
       double.each { place[it] ||= sjis_row_cell(it) }
       codes = (unicode.keys + double).uniq.sort
       Charset.new(name:, encoding: 'Windows-31J', codes:, unicode:, place:)
+    when 'cp51932'
+      # CP51932: the characters of Windows-31J in the rows 1..94 (CP932.TXT),
+      # in the EUC form, and the katakana after SS2.
+      unicode = {}
+      (0x00..0x7F).each { unicode[it] = it }
+      read_mapping('CP932.TXT', 2).each do |code, u|
+        if code.between?(0xA1, 0xDF)
+          unicode[0x8E00 | code] = u
+        elsif code > 0xFF
+          row, cell = sjis_row_cell(code)
+          unicode[((row + 0xA0) << 8) | (cell + 0xA0)] = u if row <= 94
+        end
+      end
+      align(name, unicode)
+      trail = (0xA1..0xFE).to_a
+      codes = (unicode.keys + trail.map { 0x8E00 | it } + trail.product(trail).map { |a, b| (a << 8) | b } +
+               trail.product(trail).map { |a, b| 0x8F0000 | (a << 8) | b }).uniq.sort
+      Charset.new(name:, encoding: 'CP51932', codes:, unicode:, place: {})
+    when 'shift_jis_2004', 'euc_jis_2004'
+      # JIS X 0213:2004 (x0213.org). 0x00..0x7F are ASCII (not the JIS X 0201
+      # Roman of the table), and the single bytes that are not characters of
+      # the scheme (SS2, SS3 and C1 of EUC) are not entries.
+      euc = name == 'euc_jis_2004'
+      unicode = {}
+      sequences = {}
+      (0x00..0x7F).each { unicode[it] = it }
+      read_x0213(euc ? 'euc-jis-2004-std.txt' : 'sjis-0213-2004-std.txt').each do |code, us|
+        next if code < 0x80 || (euc && code < 0x100)
+
+        us.size == 1 ? unicode[code] = us[0] : sequences[code] = us
+      end
+      align(name, unicode)
+      codes =
+        if euc
+          trail = (0xA1..0xFE).to_a
+          (unicode.keys + trail.map { 0x8E00 | it } + trail.product(trail).map { |a, b| (a << 8) | b } +
+           trail.product(trail).map { |a, b| 0x8F0000 | (a << 8) | b }).uniq.sort
+        else
+          double = [*0x81..0x9F, *0xE0..0xFC].product([*0x40..0x7E, *0x80..0xFC]).map { |l, t| (l << 8) | t }
+          (unicode.keys + double).uniq.sort
+        end
+      Charset.new(name:, encoding: euc ? 'EUC-JIS-2004' : 'Shift_JIS-2004', codes:, unicode:, place: {}, sequences:)
     when 'euc_jp'
       unicode = {}
       place = {}

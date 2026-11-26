@@ -68,6 +68,10 @@ static const nk_charset_mapping_t NK_CHARSET_ISO_8859_1_CONSISTENT_REVERSE_MAPPI
   {0xFE, 0xFE}, {0xFF, 0xFF},
 };
 
+static const uint32_t NK_CHARSET_ISO_8859_1_CONSISTENT_SEQUENCE_CODES[] = {
+  0,
+};
+
 static const uint32_t NK_CHARSET_ISO_8859_1_CONSISTENT_VALID[] = {
   0x0, 0xFF,
 };
@@ -211,6 +215,8 @@ const nk_charset_t nk_charset_iso_8859_1_consistent = {
   .mapping_exception_count = 0,
   .mapping_exceptions = NK_CHARSET_ISO_8859_1_CONSISTENT_MAPPING_EXCEPTIONS,
   .reverse_mapping_count = 114,
+  .sequence_count = 0,
+  .sequence_codes = NK_CHARSET_ISO_8859_1_CONSISTENT_SEQUENCE_CODES,
   .reverse_mappings = NK_CHARSET_ISO_8859_1_CONSISTENT_REVERSE_MAPPINGS,
   .ascii_identity = true,
   .valid_count = 1,

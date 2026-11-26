@@ -20,7 +20,7 @@ version = ARGV[0] or abort 'usage: check_mappings.rb VERSION'
 abort "the mappings are checked against Ruby #{version} (this is #{RUBY_VERSION})" unless version == RUBY_VERSION
 
 ENCODINGS = { 'ascii' => 'US-ASCII', 'iso_8859_1' => 'ISO-8859-1', 'shift_jis' => 'Shift_JIS', 'euc_jp' => 'EUC-JP',
-              'windows_31j' => 'Windows-31J' }.freeze
+              'windows_31j' => 'Windows-31J', 'cp51932' => 'CP51932', 'euc_jis_2004' => 'EUC-JIS-2004' }.freeze
 
 def bytes_of(code)
   if code < 0x100 then [code].pack('C')
@@ -39,6 +39,10 @@ failures = []
 ENCODINGS.each do |name, encoding|
   charset = CompatRules.charset(name)
   differences = charset.codes.filter_map do |code|
+    # A code mapped to a sequence (JIS X 0213) is missing in Ruby's converter
+    # (unmappable-codes-by-reason: missing-in-ruby-converter).
+    next if charset.sequences.key?(code)
+
     expected = charset.unicode[code] && [charset.unicode[code]]
     actual = convert(bytes_of(code), encoding)
     next if expected == actual

@@ -689,6 +689,10 @@ static const nk_charset_mapping_t NK_CHARSET_SHIFT_JIS_CONSISTENT_REVERSE_MAPPIN
   {0x8299, 0xFF59}, {0x829A, 0xFF5A},
 };
 
+static const uint32_t NK_CHARSET_SHIFT_JIS_CONSISTENT_SEQUENCE_CODES[] = {
+  0,
+};
+
 static const uint32_t NK_CHARSET_SHIFT_JIS_CONSISTENT_VALID[] = {
   0x0, 0x7F, 0xA1, 0xDF, 0x8140, 0x817E, 0x8180, 0x81FC,
   0x8240, 0x827E, 0x8280, 0x82FC, 0x8340, 0x837E, 0x8380, 0x83FC,
@@ -970,6 +974,8 @@ const nk_charset_t nk_charset_shift_jis_consistent = {
   .mapping_exception_count = 0,
   .mapping_exceptions = NK_CHARSET_SHIFT_JIS_CONSISTENT_MAPPING_EXCEPTIONS,
   .reverse_mapping_count = 218,
+  .sequence_count = 0,
+  .sequence_codes = NK_CHARSET_SHIFT_JIS_CONSISTENT_SEQUENCE_CODES,
   .reverse_mappings = NK_CHARSET_SHIFT_JIS_CONSISTENT_REVERSE_MAPPINGS,
   .ascii_identity = true,
   .valid_count = 122,

@@ -57,7 +57,7 @@ raise 'too long folding' if folds.any? { it.to.size > 3 }
 
 user_defined = USER_DEFINED_AREAS.fetch(name, [])
 valid = cs.codes
-private_use = valid.select { |code| user_defined.any? { it.cover?(code) } && !cs.unicode.key?(code) }
+private_use = valid.select { |code| user_defined.any? { it.cover?(code) } && !cs.unicode.key?(code) && !cs.sequences.key?(code) }
 
 def ranges_of(codes)
   codes.slice_when { |a, b| b != a + 1 }.map { [it.first, it.last] }
@@ -77,7 +77,10 @@ puts
 
 # The table from codes to Unicode, by rows of 256 codes (the BMP characters as
 # 16-bit values; the others as exceptions).
-rows = cs.unicode.keys.group_by { it >> 8 }.sort
+# The codes mapped to a sequence (JIS X 0213) have the properties of the base
+# character (unmappable-codes-by-reason), and no case.
+forward = cs.unicode.merge(cs.sequences.transform_values(&:first))
+rows = forward.keys.group_by { it >> 8 }.sort
 values = []
 row_entries = []
 exceptions = []
@@ -86,7 +89,7 @@ rows.each do |row, codes|
   last = codes.map { it & 0xFF }.max
   row_entries << [row, first, last - first + 1, values.size]
   (first..last).each do |b|
-    u = cs.unicode[(row << 8) | b]
+    u = forward[(row << 8) | b]
     if u.nil?
       values << 0
     elsif u > 0xFFFE
@@ -135,6 +138,12 @@ puts '  {0, 0},' if reverse.empty?
 puts '};'
 puts
 
+puts "static const uint32_t #{prefix}_SEQUENCE_CODES[] = {"
+cs.sequences.keys.sort.each_slice(8) { |slice| puts "  #{slice.map { hex(it) }.join(', ')}," }
+puts '  0,' if cs.sequences.empty?
+puts '};'
+puts
+
 ascii_identity = (0x00..0x7F).all? { cs.unicode[it] == it }
 
 [['VALID', ranges_of(valid)], ['PRIVATE_USE', ranges_of(private_use)]].each do |label, ranges|
@@ -178,6 +187,8 @@ puts "  .mapping_values = #{prefix}_MAPPING_VALUES,"
 puts "  .mapping_exception_count = #{exceptions.size},"
 puts "  .mapping_exceptions = #{prefix}_MAPPING_EXCEPTIONS,"
 puts "  .reverse_mapping_count = #{reverse.size},"
+puts "  .sequence_count = #{cs.sequences.size},"
+puts "  .sequence_codes = #{prefix}_SEQUENCE_CODES,"
 puts "  .reverse_mappings = #{prefix}_REVERSE_MAPPINGS,"
 puts "  .ascii_identity = #{ascii_identity},"
 puts "  .valid_count = #{ranges_of(valid).size},"

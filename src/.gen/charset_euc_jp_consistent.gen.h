@@ -1280,6 +1280,10 @@ static const nk_charset_mapping_t NK_CHARSET_EUC_JP_CONSISTENT_REVERSE_MAPPINGS[
   {0xA3FA, 0xFF5A},
 };
 
+static const uint32_t NK_CHARSET_EUC_JP_CONSISTENT_SEQUENCE_CODES[] = {
+  0,
+};
+
 static const uint32_t NK_CHARSET_EUC_JP_CONSISTENT_VALID[] = {
   0x0, 0x7F, 0x8EA1, 0x8EFE, 0xA1A1, 0xA1FE, 0xA2A1, 0xA2FE,
   0xA3A1, 0xA3FE, 0xA4A1, 0xA4FE, 0xA5A1, 0xA5FE, 0xA6A1, 0xA6FE,
@@ -1818,6 +1822,8 @@ const nk_charset_t nk_charset_euc_jp_consistent = {
   .mapping_exception_count = 0,
   .mapping_exceptions = NK_CHARSET_EUC_JP_CONSISTENT_MAPPING_EXCEPTIONS,
   .reverse_mapping_count = 461,
+  .sequence_count = 0,
+  .sequence_codes = NK_CHARSET_EUC_JP_CONSISTENT_SEQUENCE_CODES,
   .reverse_mappings = NK_CHARSET_EUC_JP_CONSISTENT_REVERSE_MAPPINGS,
   .ascii_identity = true,
   .valid_count = 190,

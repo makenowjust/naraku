@@ -59,6 +59,22 @@ uint32_t nk_charset_mapped_to_unicode(const nk_charset_t* cs, uint32_t code) {
   return mapped_unicode(cs, code);
 }
 
+uint32_t nk_charset_mapped_case_unicode(const nk_charset_t* cs, uint32_t code) {
+  size_t lo = 0;
+  size_t hi = cs->sequence_count;
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (cs->sequence_codes[mid] < code) {
+      lo = mid + 1;
+    } else if (cs->sequence_codes[mid] > code) {
+      hi = mid;
+    } else {
+      return UNMAPPED;
+    }
+  }
+  return mapped_unicode(cs, code);
+}
+
 uint32_t nk_charset_mapped_from_unicode(const nk_charset_t* cs, uint32_t u) {
   size_t lo = 0;
   size_t hi = cs->reverse_mapping_count;

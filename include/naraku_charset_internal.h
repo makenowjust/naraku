@@ -163,6 +163,13 @@ struct nk_charset {
   const nk_charset_mapping_t* reverse_mappings;
   /** Whether every ASCII code maps to the same Unicode character. */
   bool ascii_identity;
+  /**
+   * The codes mapped to a sequence of characters (JIS X 0213), sorted: the
+   * table above has their base character (for the properties), and they have
+   * no case (unmappable-codes-by-reason).
+   */
+  size_t sequence_count;
+  const uint32_t* sequence_codes;
   /** The valid codes of the scheme, as ranges `[from, to]` (2 entries each). */
   size_t valid_count;
   const uint32_t* valid;
@@ -193,6 +200,9 @@ extern const nk_charset_t nk_charset_euc_jp_compat;
 extern const nk_charset_t nk_charset_euc_jp_consistent;
 extern const nk_charset_t nk_charset_windows_31j_compat;
 extern const nk_charset_t nk_charset_windows_31j_consistent;
+extern const nk_charset_t nk_charset_cp51932_consistent;
+extern const nk_charset_t nk_charset_euc_jis_2004_consistent;
+extern const nk_charset_t nk_charset_shift_jis_2004_consistent;
 
 // ============================================================================
 //
@@ -299,6 +309,8 @@ nk_error_t nk_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_t
 #define NK_CHARSET_UNMAPPED UINT32_MAX
 /** The Unicode character of `code` in a mapped charset, or `NK_CHARSET_UNMAPPED`. */
 uint32_t nk_charset_mapped_to_unicode(const nk_charset_t* cs, uint32_t code);
+/** The Unicode character of `code` for the case, or `NK_CHARSET_UNMAPPED` (also for a sequence). */
+uint32_t nk_charset_mapped_case_unicode(const nk_charset_t* cs, uint32_t code);
 /** The code of the Unicode character `u` in a mapped charset, or `NK_CHARSET_UNMAPPED`. */
 uint32_t nk_charset_mapped_from_unicode(const nk_charset_t* cs, uint32_t u);
 nk_prop_kind_t nk_charset_mapped_prop_kind(nk_cprop_t cprop);
