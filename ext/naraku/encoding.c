@@ -421,6 +421,21 @@ static VALUE head_cache_filled_to(VALUE self) {
 //
 // ============================================================================
 
+// An encoding of each scheme without charsets, for the tests of the schemes
+// whose encodings are not defined yet (`Naraku::Encoding::SCHEME_ONLY`).
+static nk_encoding_t scheme_only_encodings[NK_SCHEME_COUNT];
+
+static void define_scheme_only_encodings(void) {
+  VALUE ary = rb_ary_new_capa(NK_SCHEME_COUNT);
+  for (int s = 0; s < NK_SCHEME_COUNT; s++) {
+    scheme_only_encodings[s] = (nk_encoding_t){.scheme = (nk_scheme_t)s, .charset = NULL, .charset_v = NULL};
+    VALUE obj = TypedData_Wrap_Struct(naraku_cEncoding, &encoding_type, &scheme_only_encodings[s]);
+    rb_ivar_set(obj, rb_intern("@name"), rb_obj_freeze(rb_sprintf("scheme %d", s)));
+    rb_ary_push(ary, obj);
+  }
+  rb_define_const(naraku_cEncoding, "SCHEME_ONLY", rb_ary_freeze(ary));
+}
+
 static void define_encoding(const char* const_name, const char* name, const nk_encoding_t* enc) {
   VALUE obj = TypedData_Wrap_Struct(naraku_cEncoding, &encoding_type, (void*)enc);
   rb_ivar_set(obj, rb_intern("@name"), rb_obj_freeze(rb_str_new_cstr(name)));
@@ -463,6 +478,7 @@ void Init_naraku_encoding(void) {
   rb_define_method(naraku_cEncoding, "can_be_non_first_byte?", encoding_can_be_non_first_byte_p, 1);
 
   rb_define_const(naraku_cEncoding, "SCHEME_COUNT", INT2FIX(NK_SCHEME_COUNT));
+  define_scheme_only_encodings();
   rb_define_const(naraku_cEncoding, "MAX_CHAR_LEN", INT2FIX(NK_SCHEME_MAX_CHAR_LEN));
   rb_define_const(naraku_cEncoding, "MAX_FOLD_LEN", INT2FIX(NK_MAX_FOLD_LEN));
   rb_define_const(naraku_cEncoding, "FLAG_ASCII_COMPATIBLE", INT2FIX(NK_SCHEME_FLAG_ASCII_COMPATIBLE));

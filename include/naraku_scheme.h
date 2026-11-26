@@ -298,9 +298,11 @@ NARAKU_INLINE int nk_scheme_utf_8_length_inline(const uint8_t* p, size_t n) {
  * without a function call, and calls `nk_scheme_next` for the others.
  */
 NARAKU_INLINE nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, size_t n) {
+  // ASCII in the ASCII-compatible schemes (all but UTF-16, UTF-32 and WTF-16).
   if (
-    s == NK_SCHEME_SINGLE_BYTE || (p[0] < 0x80 && (s == NK_SCHEME_UTF_8 || s == NK_SCHEME_US_ASCII ||
-                                                   s == NK_SCHEME_SHIFT_JIS || s == NK_SCHEME_EUC_JP))
+    s == NK_SCHEME_SINGLE_BYTE ||
+    (p[0] < 0x80 && s != NK_SCHEME_UTF_16LE && s != NK_SCHEME_UTF_16BE && s != NK_SCHEME_UTF_32LE &&
+     s != NK_SCHEME_UTF_32BE && s != NK_SCHEME_WTF_16LE && s != NK_SCHEME_WTF_16BE)
   ) {
     nk_char_t r = {p[0], 1, 0, 0};
     return r;
@@ -309,7 +311,8 @@ NARAKU_INLINE nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, s
     return nk_scheme_utf_8_next_inline(p, n);
   }
   // The single-byte katakana and the double-byte characters of Shift_JIS, and
-  // the double-byte characters of EUC-JP (the others take nk_scheme_next).
+  // the common double-byte characters of the EUC, Big5, GBK, GB18030 and CP949
+  // schemes (the others take nk_scheme_next).
   if (s == NK_SCHEME_SHIFT_JIS) {
     uint8_t b = p[0];
     if (b >= 0xA1 && b <= 0xDF) {
@@ -323,8 +326,25 @@ NARAKU_INLINE nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, s
         return r;
       }
     }
-  } else if (s == NK_SCHEME_EUC_JP) {
+  } else if (s == NK_SCHEME_EUC_JP || s == NK_SCHEME_EUC_KR || s == NK_SCHEME_EUC_TW) {
     if (n >= 2 && p[0] >= 0xA1 && p[0] <= 0xFE && p[1] >= 0xA1 && p[1] <= 0xFE) {
+      nk_char_t r = {((uint32_t)p[0] << 8) | p[1], 2, 0, 0};
+      return r;
+    }
+  } else if (s == NK_SCHEME_BIG5 || s == NK_SCHEME_BIG5_HKSCS || s == NK_SCHEME_BIG5_UAO) {
+    // First bytes A1..FE (in all three), second bytes 40..7E and A1..FE.
+    if (n >= 2 && p[0] >= 0xA1 && p[0] <= 0xFE && ((p[1] >= 0x40 && p[1] <= 0x7E) || (p[1] >= 0xA1 && p[1] <= 0xFE))) {
+      nk_char_t r = {((uint32_t)p[0] << 8) | p[1], 2, 0, 0};
+      return r;
+    }
+  } else if (s == NK_SCHEME_GBK || s == NK_SCHEME_GB18030) {
+    if (n >= 2 && p[0] >= 0x81 && p[0] <= 0xFE && p[1] >= 0x40 && p[1] <= 0xFE && p[1] != 0x7F) {
+      nk_char_t r = {((uint32_t)p[0] << 8) | p[1], 2, 0, 0};
+      return r;
+    }
+  } else if (s == NK_SCHEME_CP949) {
+    // Second bytes 81..FE (the others, 41..5A and 61..7A, take nk_scheme_next).
+    if (n >= 2 && p[0] >= 0x81 && p[0] <= 0xFE && p[1] >= 0x81 && p[1] <= 0xFE) {
       nk_char_t r = {((uint32_t)p[0] << 8) | p[1], 2, 0, 0};
       return r;
     }

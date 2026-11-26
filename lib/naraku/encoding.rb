@@ -25,6 +25,11 @@ module Naraku
       _scheme_info(SCHEMES.index(scheme) || raise(ArgumentError, "unknown scheme: #{scheme}"))
     end
 
+    # The encoding of `scheme` without charsets (for the tests of schemes).
+    def self.scheme_only(scheme)
+      SCHEME_ONLY.fetch(SCHEMES.index(scheme) || raise(ArgumentError, "unknown scheme: #{scheme}"))
+    end
+
     def self.cprop(prop)
       prop.is_a?(String) ? prop_lookup(prop) : prop
     end

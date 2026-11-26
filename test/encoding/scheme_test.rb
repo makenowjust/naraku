@@ -42,11 +42,10 @@ class SchemeTest < Minitest::Test
   end
 
   def test_scheme_flags
-    implemented = %i[single_byte us_ascii utf_8 shift_jis utf_16le utf_16be utf_32le utf_32be wtf_8 cesu_8 wtf_16le
-                     wtf_16be euc_jp]
+    # Every scheme is implemented.
     Naraku::Encoding::SCHEMES.each do |scheme|
       flags = Naraku::Encoding.scheme_info(scheme)[3]
-      assert_equal !implemented.include?(scheme), flags.anybits?(Naraku::Encoding::FLAG_UNIMPLEMENTED), scheme
+      refute flags.anybits?(Naraku::Encoding::FLAG_UNIMPLEMENTED), scheme
     end
 
     assert UTF_8.unicode?

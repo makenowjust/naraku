@@ -213,6 +213,8 @@ static const int8_t SHIFT_JIS_SECOND_BYTE_TABLE[] = {
 #define ALL_BYTES {UINT64_MAX, UINT64_MAX, UINT64_MAX, UINT64_MAX}
 #define NO_BYTES {0, 0, 0, 0}
 #define ASCII_BYTES {UINT64_MAX, UINT64_MAX, 0, 0}
+// 0x00..0x80 (GBK and CP949, as Onigmo's: 0x80 is a single-byte character).
+#define ASCII_AND_0X80_BYTES {UINT64_MAX, UINT64_MAX, 1, 0}
 // 0x00..0x7F, and 0xA1..0xDF (bits 33..63 of the third word and bits 0..31 of the fourth).
 #define SHIFT_JIS_SINGLE_BYTES {UINT64_MAX, UINT64_MAX, UINT64_C(0xFFFFFFFE00000000), UINT64_C(0x00000000FFFFFFFF)}
 
@@ -230,15 +232,15 @@ static const nk_scheme_info_t SCHEME_INFOS[NK_SCHEME_COUNT] = {
   [NK_SCHEME_UTF_32BE] = {4, 4, 0, UNICODE | FIXED | START, NO_BYTES},
   [NK_SCHEME_SHIFT_JIS] = {1, 2, 0x80, ASCII | LINEAR, SHIFT_JIS_SINGLE_BYTES},
   [NK_SCHEME_EUC_JP] = {1, 3, 0x80, ASCII | LINEAR, ASCII_BYTES},
-  [NK_SCHEME_EUC_KR] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
-  [NK_SCHEME_EUC_TW] = {1, 4, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
-  [NK_SCHEME_BIG5] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
-  [NK_SCHEME_BIG5_HKSCS] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
-  [NK_SCHEME_BIG5_UAO] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
-  [NK_SCHEME_GBK] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
-  [NK_SCHEME_CP949] = {1, 2, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
-  [NK_SCHEME_GB18030] = {1, 4, 0x80, ASCII | LINEAR | UNIMPL, NO_BYTES},
-  [NK_SCHEME_EMACS_MULE] = {1, 4, 0x80, ASCII | SYNC | UNIMPL, NO_BYTES},
+  [NK_SCHEME_EUC_KR] = {1, 2, 0x80, ASCII | LINEAR, ASCII_BYTES},
+  [NK_SCHEME_EUC_TW] = {1, 4, 0x80, ASCII | LINEAR, ASCII_BYTES},
+  [NK_SCHEME_BIG5] = {1, 2, 0x80, ASCII | LINEAR, ASCII_BYTES},
+  [NK_SCHEME_BIG5_HKSCS] = {1, 2, 0x80, ASCII | LINEAR, ASCII_BYTES},
+  [NK_SCHEME_BIG5_UAO] = {1, 2, 0x80, ASCII | LINEAR, ASCII_BYTES},
+  [NK_SCHEME_GBK] = {1, 2, 0x80, ASCII | LINEAR, ASCII_AND_0X80_BYTES},
+  [NK_SCHEME_CP949] = {1, 2, 0x80, ASCII | LINEAR, ASCII_AND_0X80_BYTES},
+  [NK_SCHEME_GB18030] = {1, 4, 0x80, ASCII | LINEAR, ASCII_BYTES},
+  [NK_SCHEME_EMACS_MULE] = {1, 4, 0x80, ASCII | SYNC, ASCII_BYTES},
 };
 
 #undef ASCII
@@ -252,6 +254,97 @@ static const nk_scheme_info_t SCHEME_INFOS[NK_SCHEME_COUNT] = {
 // A trail byte of the EUC schemes (and a first byte of their double-byte characters).
 static inline bool is_euc_trail(uint8_t b) {
   return b >= 0xA1 && b <= 0xFE;
+}
+
+// The double-byte schemes of the Chinese and Korean encodings (as Onigmo's):
+// a single byte (ASCII, and 0x80 in GBK and CP949), or a first byte and a
+// second byte.
+//
+// | Scheme | First bytes | Second bytes |
+// |---|---|---|
+// | EUC-KR (also GB2312 and so on) | A1..FE | A1..FE |
+// | Big5 | A1..FE | 40..7E, A1..FE |
+// | Big5-HKSCS | 87..FE | 40..7E, A1..FE (big5-hkscs-uao-lead-bytes) |
+// | Big5-UAO | 81..FE | 40..7E, A1..FE (big5-hkscs-uao-lead-bytes) |
+// | GBK | 81..FE | 40..7E, 80..FE |
+// | CP949 | 81..FE | 41..5A, 61..7A, 81..FE |
+// | GB18030 | 81..FE | 40..7E, 80..FE (and the four-byte characters) |
+static inline bool dbcs_single(nk_scheme_t s, uint8_t b) {
+  return b < 0x80 || (b == 0x80 && (s == NK_SCHEME_GBK || s == NK_SCHEME_CP949));
+}
+
+static inline bool dbcs_first(nk_scheme_t s, uint8_t b) {
+  switch (s) {
+    case NK_SCHEME_EUC_KR:
+    case NK_SCHEME_BIG5:
+      return b >= 0xA1 && b <= 0xFE;
+    case NK_SCHEME_BIG5_HKSCS:
+      return b >= 0x87 && b <= 0xFE;
+    default:
+      return b >= 0x81 && b <= 0xFE;
+  }
+}
+
+static inline bool dbcs_second(nk_scheme_t s, uint8_t b) {
+  switch (s) {
+    case NK_SCHEME_EUC_KR:
+      return b >= 0xA1 && b <= 0xFE;
+    case NK_SCHEME_BIG5:
+    case NK_SCHEME_BIG5_HKSCS:
+    case NK_SCHEME_BIG5_UAO:
+      return (b >= 0x40 && b <= 0x7E) || (b >= 0xA1 && b <= 0xFE);
+    case NK_SCHEME_CP949:
+      return (b >= 0x41 && b <= 0x5A) || (b >= 0x61 && b <= 0x7A) || (b >= 0x81 && b <= 0xFE);
+    default:  // GBK, GB18030
+      return (b >= 0x40 && b <= 0x7E) || (b >= 0x80 && b <= 0xFE);
+  }
+}
+
+// Emacs-Mule (as Onigmo's): a leading code and the bytes of a character set
+// (A0..FF). The leading code decides the length and the second byte:
+//
+// | Leading code | Length | Second byte |
+// |---|---|---|
+// | 81..8F (official, one dimension) | 2 | A0..FF |
+// | 90..99 (official, two dimensions) | 3 | A0..FF |
+// | 9A..9B (private, one dimension) | 3 | E0..EF (the character set) |
+// | 9C (private, two dimensions) | 4 | F0..F4 (the character set) |
+// | 9D (private, two dimensions) | 4 | F5..FE (the character set) |
+static inline bool is_emacs_mule_trail(uint8_t b) {
+  return b >= 0xA0;
+}
+
+// The length that the leading code `b` declares (1 for a byte that is not a
+// leading code), and the range of its second byte.
+static inline size_t emacs_mule_declared(uint8_t b, uint8_t* lo, uint8_t* hi) {
+  *lo = 0xA0;
+  *hi = 0xFF;
+  if (b >= 0x81 && b <= 0x8F) {
+    return 2;
+  }
+  if (b >= 0x90 && b <= 0x99) {
+    return 3;
+  }
+  if (b == 0x9A || b == 0x9B) {
+    *lo = 0xE0;
+    *hi = 0xEF;
+    return 3;
+  }
+  if (b == 0x9C) {
+    *lo = 0xF0;
+    *hi = 0xF4;
+    return 4;
+  }
+  if (b == 0x9D) {
+    *lo = 0xF5;
+    *hi = 0xFE;
+    return 4;
+  }
+  return 1;
+}
+
+static inline bool is_gb18030_digit(uint8_t b) {
+  return b >= 0x30 && b <= 0x39;
 }
 
 const nk_scheme_info_t* nk_scheme_info(nk_scheme_t s) {
@@ -268,7 +361,19 @@ bool nk_scheme_can_be_non_first_byte(nk_scheme_t s, uint8_t b) {
     case NK_SCHEME_CESU_8:
       return (b & 0xC0) == 0x80;
     case NK_SCHEME_EUC_JP:
+    case NK_SCHEME_EUC_TW:
       return is_euc_trail(b);
+    case NK_SCHEME_EUC_KR:
+    case NK_SCHEME_BIG5:
+    case NK_SCHEME_BIG5_HKSCS:
+    case NK_SCHEME_BIG5_UAO:
+    case NK_SCHEME_GBK:
+    case NK_SCHEME_CP949:
+      return dbcs_second(s, b);
+    case NK_SCHEME_GB18030:
+      return dbcs_second(s, b) || is_gb18030_digit(b);
+    case NK_SCHEME_EMACS_MULE:
+      return is_emacs_mule_trail(b);
     case NK_SCHEME_UTF_16LE:
     case NK_SCHEME_UTF_16BE:
     case NK_SCHEME_UTF_32LE:
@@ -343,6 +448,115 @@ static nk_char_t euc_jp_next(const uint8_t* p, size_t n) {
       return char_incomplete(len - i);
     }
     if (!is_euc_trail(p[i])) {
+      return char_invalid();
+    }
+    code = (code << 8) | p[i];
+  }
+  return char_valid(code, len);
+}
+
+// The double-byte schemes (is_dbcs_scheme). The code is the bytes packed.
+static nk_char_t dbcs_next(nk_scheme_t s, const uint8_t* p, size_t n) {
+  uint8_t b0 = p[0];
+  if (dbcs_single(s, b0)) {
+    return char_valid(b0, 1);
+  }
+  if (!dbcs_first(s, b0)) {
+    return char_invalid();
+  }
+  if (n == 1) {
+    return char_incomplete(1);
+  }
+  if (!dbcs_second(s, p[1])) {
+    return char_invalid();
+  }
+  return char_valid(((uint32_t)b0 << 8) | p[1], 2);
+}
+
+// GB18030: ASCII; 81..FE 40..7E/80..FE; 81..FE 30..39 81..FE 30..39 (as
+// Onigmo's). The code is the bytes packed.
+static nk_char_t gb18030_next(const uint8_t* p, size_t n) {
+  uint8_t b0 = p[0];
+  if (b0 < 0x80) {
+    return char_valid(b0, 1);
+  }
+  if (b0 < 0x81 || b0 > 0xFE) {
+    return char_invalid();
+  }
+  if (n == 1) {
+    return char_incomplete(1);
+  }
+  if (dbcs_second(NK_SCHEME_GB18030, p[1])) {
+    return char_valid(((uint32_t)b0 << 8) | p[1], 2);
+  }
+  if (!is_gb18030_digit(p[1])) {
+    return char_invalid();
+  }
+  if (n == 2) {
+    return char_incomplete(2);
+  }
+  if (p[2] < 0x81 || p[2] > 0xFE) {
+    return char_invalid();
+  }
+  if (n == 3) {
+    return char_incomplete(1);
+  }
+  if (!is_gb18030_digit(p[3])) {
+    return char_invalid();
+  }
+  return char_valid(((uint32_t)b0 << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3], 4);
+}
+
+// EUC-TW: ASCII; A1..FE A1..FE (CNS 11643 plane 1); 8E A1..B0 A1..FE A1..FE
+// (SS2, the planes 1..16), as Onigmo's. The code is the bytes packed.
+static inline bool is_euc_tw_plane(uint8_t b) {
+  return b >= 0xA1 && b <= 0xB0;
+}
+
+static nk_char_t euc_tw_next(const uint8_t* p, size_t n) {
+  uint8_t b0 = p[0];
+  if (b0 < 0x80) {
+    return char_valid(b0, 1);
+  }
+  size_t len;
+  if (is_euc_trail(b0)) {
+    len = 2;
+  } else if (b0 == 0x8E) {
+    len = 4;
+  } else {
+    return char_invalid();
+  }
+  uint32_t code = b0;
+  for (size_t i = 1; i < len; i++) {
+    if (i == n) {
+      return char_incomplete(len - i);
+    }
+    if (!(len == 4 && i == 1 ? is_euc_tw_plane(p[i]) : is_euc_trail(p[i]))) {
+      return char_invalid();
+    }
+    code = (code << 8) | p[i];
+  }
+  return char_valid(code, len);
+}
+
+// Emacs-Mule. The code is the bytes packed.
+static nk_char_t emacs_mule_next(const uint8_t* p, size_t n) {
+  uint8_t b0 = p[0];
+  if (b0 < 0x80) {
+    return char_valid(b0, 1);
+  }
+  uint8_t lo;
+  uint8_t hi;
+  size_t len = emacs_mule_declared(b0, &lo, &hi);
+  if (len == 1) {
+    return char_invalid();
+  }
+  uint32_t code = b0;
+  for (size_t i = 1; i < len; i++) {
+    if (i == n) {
+      return char_incomplete(len - i);
+    }
+    if (i == 1 ? p[i] < lo || p[i] > hi : !is_emacs_mule_trail(p[i])) {
       return char_invalid();
     }
     code = (code << 8) | p[i];
@@ -520,6 +734,19 @@ nk_char_t nk_scheme_next(nk_scheme_t s, const uint8_t* p, size_t n) {
       return cesu_8_next(p, n);
     case NK_SCHEME_EUC_JP:
       return euc_jp_next(p, n);
+    case NK_SCHEME_EUC_KR:
+    case NK_SCHEME_BIG5:
+    case NK_SCHEME_BIG5_HKSCS:
+    case NK_SCHEME_BIG5_UAO:
+    case NK_SCHEME_GBK:
+    case NK_SCHEME_CP949:
+      return dbcs_next(s, p, n);
+    case NK_SCHEME_GB18030:
+      return gb18030_next(p, n);
+    case NK_SCHEME_EUC_TW:
+      return euc_tw_next(p, n);
+    case NK_SCHEME_EMACS_MULE:
+      return emacs_mule_next(p, n);
     case NK_SCHEME_WTF_16LE:
       return wtf_16_next(p, n, false);
     case NK_SCHEME_WTF_16BE:
@@ -825,6 +1052,146 @@ static size_t euc_jp_char_head(const uint8_t* p, size_t n, size_t pos) {
   return pos;
 }
 
+// The length of the sequence at `p[i]` in a double-byte scheme (as
+// shift_jis_declared_len).
+static inline size_t dbcs_declared_len(nk_scheme_t s, const uint8_t* p, size_t n, size_t i) {
+  if (dbcs_single(s, p[i]) || !dbcs_first(s, p[i])) {
+    return 1;
+  }
+  return i + 1 < n && !dbcs_second(s, p[i + 1]) ? 1 : 2;
+}
+
+static size_t dbcs_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos) {
+  if (!dbcs_second(s, p[pos])) {
+    return pos;
+  }
+  size_t k = pos;
+  while (k > 0 && !dbcs_single(s, p[k - 1]) && dbcs_first(s, p[k - 1])) {
+    k--;
+  }
+  size_t i = k;
+  while (i < pos) {
+    size_t len = dbcs_declared_len(s, p, n, i);
+    if (i + len > pos) {
+      return i;
+    }
+    i += len;
+  }
+  return pos;
+}
+
+// The length of the GB18030 sequence at `p[i]`: up to the bytes that can
+// continue it (a byte that cannot is never covered), or what it declares at
+// the end of the bytes.
+static inline size_t gb18030_declared_len(const uint8_t* p, size_t n, size_t i) {
+  if (p[i] < 0x81 || p[i] > 0xFE) {
+    return 1;
+  }
+  if (i + 1 >= n) {
+    return 2;
+  }
+  if (dbcs_second(NK_SCHEME_GB18030, p[i + 1])) {
+    return 2;
+  }
+  if (!is_gb18030_digit(p[i + 1])) {
+    return 1;
+  }
+  if (i + 2 >= n) {
+    return 4;
+  }
+  if (p[i + 2] < 0x81 || p[i + 2] > 0xFE) {
+    return 2;
+  }
+  if (i + 3 >= n) {
+    return 4;
+  }
+  return is_gb18030_digit(p[i + 3]) ? 4 : 3;
+}
+
+static size_t gb18030_char_head(const uint8_t* p, size_t n, size_t pos) {
+  if (!dbcs_second(NK_SCHEME_GB18030, p[pos]) && !is_gb18030_digit(p[pos])) {
+    return pos;
+  }
+  // A sequence crosses `k` only if the byte before `k` is its first byte or
+  // third byte (81..FE), or its second byte (30..39 after 81..FE).
+  size_t k = pos;
+  while (k > 0 && ((p[k - 1] >= 0x81 && p[k - 1] <= 0xFE) ||
+                   (is_gb18030_digit(p[k - 1]) && k >= 2 && p[k - 2] >= 0x81 && p[k - 2] <= 0xFE))) {
+    k--;
+  }
+  size_t i = k;
+  while (i < pos) {
+    size_t len = gb18030_declared_len(p, n, i);
+    if (i + len > pos) {
+      return i;
+    }
+    i += len;
+  }
+  return pos;
+}
+
+// The length of the EUC-TW sequence at `p[i]` (as euc_jp_declared_len).
+static inline size_t euc_tw_declared_len(const uint8_t* p, size_t n, size_t i) {
+  uint8_t b = p[i];
+  size_t declared = b == 0x8E ? 4 : is_euc_trail(b) ? 2 : 1;
+  size_t len = 1;
+  while (len < declared && i + len < n &&
+         (declared == 4 && len == 1 ? is_euc_tw_plane(p[i + len]) : is_euc_trail(p[i + len]))) {
+    len++;
+  }
+  return i + len >= n ? declared : len;
+}
+
+static size_t euc_tw_char_head(const uint8_t* p, size_t n, size_t pos) {
+  if (!is_euc_trail(p[pos])) {
+    return pos;
+  }
+  size_t k = pos;
+  while (k > 0 && is_euc_trail(p[k - 1])) {
+    k--;
+  }
+  if (k > 0 && p[k - 1] == 0x8E) {
+    k--;
+  }
+  size_t i = k;
+  while (i < pos) {
+    size_t len = euc_tw_declared_len(p, n, i);
+    if (i + len > pos) {
+      return i;
+    }
+    i += len;
+  }
+  return pos;
+}
+
+// The length of the Emacs-Mule sequence at `p[i]`: up to the bytes that can
+// continue it, or what its leading code declares at the end of the bytes.
+static inline size_t emacs_mule_declared_len(const uint8_t* p, size_t n, size_t i) {
+  uint8_t lo;
+  uint8_t hi;
+  size_t declared = emacs_mule_declared(p[i], &lo, &hi);
+  size_t len = 1;
+  while (len < declared && i + len < n &&
+         (len == 1 ? p[i + len] >= lo && p[i + len] <= hi : is_emacs_mule_trail(p[i + len]))) {
+    len++;
+  }
+  return i + len >= n ? declared : len;
+}
+
+// Emacs-Mule is self-synchronizing (the leading codes 80..9F, the other bytes
+// A0..FF): go back over at most 3 bytes A0..FF to a leading code.
+static size_t emacs_mule_char_head(const uint8_t* p, size_t n, size_t pos) {
+  size_t k = 0;
+  while (k < 3 && k < pos && is_emacs_mule_trail(p[pos - k])) {
+    k++;
+  }
+  size_t q = pos - k;
+  if (q == pos || is_emacs_mule_trail(p[q])) {
+    return pos;
+  }
+  return q + emacs_mule_declared_len(p, n, q) > pos ? q : pos;
+}
+
 // The length of the sequence at `p[i]` (for the cache of the schemes with
 // NK_SCHEME_FLAG_BACK_LINEAR).
 static inline size_t declared_len(nk_scheme_t s, const uint8_t* p, size_t n, size_t i) {
@@ -833,6 +1200,17 @@ static inline size_t declared_len(nk_scheme_t s, const uint8_t* p, size_t n, siz
       return shift_jis_declared_len(p, n, i);
     case NK_SCHEME_EUC_JP:
       return euc_jp_declared_len(p, n, i);
+    case NK_SCHEME_EUC_KR:
+    case NK_SCHEME_BIG5:
+    case NK_SCHEME_BIG5_HKSCS:
+    case NK_SCHEME_BIG5_UAO:
+    case NK_SCHEME_GBK:
+    case NK_SCHEME_CP949:
+      return dbcs_declared_len(s, p, n, i);
+    case NK_SCHEME_GB18030:
+      return gb18030_declared_len(p, n, i);
+    case NK_SCHEME_EUC_TW:
+      return euc_tw_declared_len(p, n, i);
     default:
       return 1;
   }
@@ -850,6 +1228,19 @@ size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos
       return shift_jis_char_head(p, n, pos);
     case NK_SCHEME_EUC_JP:
       return euc_jp_char_head(p, n, pos);
+    case NK_SCHEME_EUC_KR:
+    case NK_SCHEME_BIG5:
+    case NK_SCHEME_BIG5_HKSCS:
+    case NK_SCHEME_BIG5_UAO:
+    case NK_SCHEME_GBK:
+    case NK_SCHEME_CP949:
+      return dbcs_char_head(s, p, n, pos);
+    case NK_SCHEME_GB18030:
+      return gb18030_char_head(p, n, pos);
+    case NK_SCHEME_EUC_TW:
+      return euc_tw_char_head(p, n, pos);
+    case NK_SCHEME_EMACS_MULE:
+      return emacs_mule_char_head(p, n, pos);
     case NK_SCHEME_UTF_16LE:
     case NK_SCHEME_UTF_16BE:
     {
@@ -1115,6 +1506,69 @@ static nk_encode_t euc_jp_encode(uint32_t code, uint8_t* buf, size_t cap) {
   return encode_fail(NK_ENCODE_INVALID_CODE);
 }
 
+static nk_encode_t dbcs_encode(nk_scheme_t s, uint32_t code, uint8_t* buf, size_t cap) {
+  if (code > 0xFFFF) {
+    return encode_fail(NK_ENCODE_OUT_OF_RANGE);
+  }
+  if (code <= 0xFF) {
+    return dbcs_single(s, (uint8_t)code) ? encode_write(code, 1, buf, cap) : encode_fail(NK_ENCODE_INVALID_CODE);
+  }
+  uint8_t first = (uint8_t)(code >> 8);
+  if (dbcs_single(s, first) || !dbcs_first(s, first) || !dbcs_second(s, (uint8_t)code)) {
+    return encode_fail(NK_ENCODE_INVALID_CODE);
+  }
+  return encode_write(code, 2, buf, cap);
+}
+
+static nk_encode_t gb18030_encode(uint32_t code, uint8_t* buf, size_t cap) {
+  if (code <= 0xFFFF) {
+    return code >= 0x80 && code <= 0xFF ? encode_fail(NK_ENCODE_INVALID_CODE)
+                                        : dbcs_encode(NK_SCHEME_GBK, code, buf, cap);
+  }
+  uint8_t b3 = (uint8_t)(code >> 24);
+  uint8_t b2 = (uint8_t)(code >> 16);
+  uint8_t b1 = (uint8_t)(code >> 8);
+  uint8_t b0 = (uint8_t)code;
+  if (b3 >= 0x81 && b3 <= 0xFE && is_gb18030_digit(b2) && b1 >= 0x81 && b1 <= 0xFE && is_gb18030_digit(b0)) {
+    return encode_write(code, 4, buf, cap);
+  }
+  return encode_fail(code > 0xFEFFFFFF ? NK_ENCODE_OUT_OF_RANGE : NK_ENCODE_INVALID_CODE);
+}
+
+static nk_encode_t euc_tw_encode(uint32_t code, uint8_t* buf, size_t cap) {
+  if (code <= 0x7F) {
+    return encode_write(code, 1, buf, cap);
+  }
+  uint8_t b3 = (uint8_t)(code >> 24);
+  uint8_t b2 = (uint8_t)(code >> 16);
+  uint8_t b1 = (uint8_t)(code >> 8);
+  uint8_t b0 = (uint8_t)code;
+  if (code <= 0xFFFF) {
+    if (is_euc_trail(b1) && is_euc_trail(b0)) {
+      return encode_write(code, 2, buf, cap);
+    }
+  } else if (b3 == 0x8E && is_euc_tw_plane(b2) && is_euc_trail(b1) && is_euc_trail(b0)) {
+    return encode_write(code, 4, buf, cap);
+  }
+  return encode_fail(NK_ENCODE_INVALID_CODE);
+}
+
+static nk_encode_t emacs_mule_encode(uint32_t code, uint8_t* buf, size_t cap) {
+  if (code <= 0x7F) {
+    return encode_write(code, 1, buf, cap);
+  }
+  uint8_t bytes[4];
+  size_t len = code <= 0xFFFF ? 2 : code <= 0xFFFFFF ? 3 : 4;
+  for (size_t i = 0; i < len; i++) {
+    bytes[i] = (uint8_t)(code >> (8 * (len - 1 - i)));
+  }
+  nk_char_t c = emacs_mule_next(bytes, len);
+  if (c.status != NK_CHAR_VALID || c.len != len) {
+    return encode_fail(NK_ENCODE_INVALID_CODE);
+  }
+  return encode_write(code, len, buf, cap);
+}
+
 nk_encode_t nk_scheme_encode(nk_scheme_t s, uint32_t code, uint8_t* buf, size_t cap) {
   switch (s) {
     case NK_SCHEME_SINGLE_BYTE:
@@ -1127,6 +1581,19 @@ nk_encode_t nk_scheme_encode(nk_scheme_t s, uint32_t code, uint8_t* buf, size_t 
       return shift_jis_encode(code, buf, cap);
     case NK_SCHEME_EUC_JP:
       return euc_jp_encode(code, buf, cap);
+    case NK_SCHEME_EUC_KR:
+    case NK_SCHEME_BIG5:
+    case NK_SCHEME_BIG5_HKSCS:
+    case NK_SCHEME_BIG5_UAO:
+    case NK_SCHEME_GBK:
+    case NK_SCHEME_CP949:
+      return dbcs_encode(s, code, buf, cap);
+    case NK_SCHEME_GB18030:
+      return gb18030_encode(code, buf, cap);
+    case NK_SCHEME_EUC_TW:
+      return euc_tw_encode(code, buf, cap);
+    case NK_SCHEME_EMACS_MULE:
+      return emacs_mule_encode(code, buf, cap);
     case NK_SCHEME_UTF_16LE:
     case NK_SCHEME_UTF_16BE:
       return utf_16_encode(code, buf, cap, s == NK_SCHEME_UTF_16BE);
