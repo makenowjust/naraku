@@ -255,7 +255,9 @@ cs.sequences.sort.each do |code, seq|
           else case_map.fold([c], mode: :full, language:)
           end
         end
-        code_of_sequence[mapped]
+        # A sequence that does not change stays at its own code (not the
+        # smallest code of the same sequence).
+        mapped == seq ? code : code_of_sequence[mapped]
       end.first
       sequence_case_maps << [code, op, option, to] if to && to != code
     end

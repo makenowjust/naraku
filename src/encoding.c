@@ -534,8 +534,9 @@ static bool to_charset_codes(
 // of the charset. When some character of a mapping is not in the charset, it
 // falls back in order: (a) the mapping
 // with the conditions and the tailoring, (b) the full mapping without them,
-// (c) the simple mapping. Returns SIZE_MAX when none of them is in the charset
-// (the character stays as it is). `original` is the code of `u`.
+// (c) the simple mapping. Returns SIZE_MAX when none of them is in the charset,
+// or when the mapping taken is the character itself (the character stays as
+// it is: not another code of the same character). `original` is the code of `u`.
 static size_t mapped_case_map(
   const nk_charset_t* mapped,
   nk_casemap_op_t op,
@@ -547,6 +548,9 @@ static size_t mapped_case_map(
 ) {
   uint32_t codes[NK_MAX_CASEMAP_LEN];
   size_t count = map_code(&nk_charset_unicode, op, tailoring, u, satisfied, codes);
+  if (count == 1 && codes[0] == u) {
+    return SIZE_MAX;
+  }
   if (to_charset_codes(mapped, codes, count, original, out_codes)) {
     return count;
   }
@@ -554,6 +558,9 @@ static size_t mapped_case_map(
   nk_casemap_tailoring_t plain =
     tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY ? NK_CASEMAP_TAILORING_ASCII_ONLY : NK_CASEMAP_TAILORING_NONE;
   count = map_code(&nk_charset_unicode, op, plain, u, NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_NONE), codes);
+  if (count == 1 && codes[0] == u) {
+    return SIZE_MAX;
+  }
   if (to_charset_codes(mapped, codes, count, original, out_codes)) {
     return count;
   }
@@ -565,6 +572,9 @@ static size_t mapped_case_map(
                                 ? NK_CASEMAP_DOWNCASE
                                 : op;
   count = nk_charset_unicode_case_map_simple(simple_op, u, codes);
+  if (count == 1 && codes[0] == u) {
+    return SIZE_MAX;
+  }
   if (to_charset_codes(mapped, codes, count, original, out_codes)) {
     return count;
   }
