@@ -22,9 +22,10 @@ make -C verify/cbmc cover-summary     # the results of the last reachability che
 
 `brew install cbmc` installs CBMC (the proofs are written for 6.11). The
 results are in `build/cbmc/<harness>-<scheme>.{log,result}` (and
-`.cover.{log,result}`). All the proofs take about 1.5 hours with 7 jobs on an
-8-core arm64 Mac; the longest ones are `char_head`, `char_head_inline` and
-`char_head_cached` of EUC-JP, EUC-TW and GB18030 (10 to 20 minutes each).
+`.cover.{log,result}`). All the proofs and the reachability check take about
+25 minutes with 7 jobs on an 8-core arm64 Mac; the longest ones are
+`char_head` and `char_head_cached` of EUC-JP, EUC-TW, GB18030 and Emacs-Mule
+(5 to 12 minutes each) and `offset_of_valid_words` (10 minutes).
 
 ### What a run checks
 
@@ -52,6 +53,9 @@ also prove that the function reads nothing beyond the window. The other
 harnesses take the bytes up to a bound (`PROOF_BOUND`): 9 bytes, 13 for
 CESU-8 (more than two characters of the maximum length, and more than the
 8 bytes of the word-at-a-time paths), except where the table says otherwise.
+`scan`, `count` and `offset_of` take 9 bytes in every scheme: they run with
+the contract of `nk_scheme_next` (below), where the length of a character only
+bounds a step. The bounds are in the `Makefile` (`BOUND_*`).
 
 | Harness | Functions (src/scheme.c unless noted) | Length | Properties |
 |---|---|---|---|

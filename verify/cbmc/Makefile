@@ -61,8 +61,8 @@ BOUND_CESU_8 := 13
 # The bound of one harness for one scheme. scan, count and offset_of run with
 # the contract of nk_scheme_next (include/proof_next_contract.h), so the
 # lengths of the characters of a scheme only bound the steps: 9 bytes reach a
-# step of 6 bytes of CESU-8 and the steps after it. With 13 bytes, count and
-# offset_of of CESU-8 take about 7 and more than 20 minutes.
+# step of 6 bytes of CESU-8 and the steps after it. With 13 bytes, scan, count
+# and offset_of of CESU-8 take about 6, 4 and 18 minutes.
 BOUND_scan_CESU_8 := 9
 BOUND_count_CESU_8 := 9
 BOUND_offset_of_CESU_8 := 9

@@ -46,3 +46,14 @@
 # 1 byte, so no prefix is longer than its invalid subpart.
 ^next (BIG5|BIG5_HKSCS|BIG5_UAO|CP949|EUC_KR|GBK|SHIFT_JIS|SINGLE_BYTE|US_ASCII|WTF_16BE|WTF_16LE) a proper prefix of an incomplete character is incomplete$
 ^invalid_span (SINGLE_BYTE|WTF_16BE|WTF_16LE) no longer prefix is the start of a character$
+
+# The proof of the head: the definition of UTF-8 and WTF-8 is checked only for
+# them; UTF-16, UTF-32 and WTF-16 have no byte that cannot be a non-first byte;
+# the single-byte scheme has no broken bytes.
+^char_head (BIG5|BIG5_HKSCS|BIG5_UAO|CESU_8|CP949|EMACS_MULE|EUC_JP|EUC_KR|EUC_TW|GB18030|GBK|SHIFT_JIS|SINGLE_BYTE|US_ASCII|UTF_16BE|UTF_16LE|UTF_32BE|UTF_32LE|WTF_16BE|WTF_16LE) (a head before the position covers it|only continuation bytes follow the head up to the position|no first byte within 3 bytes before covers the position)$
+^char_head (UTF_16BE|UTF_16LE|UTF_32BE|UTF_32LE|WTF_16BE|WTF_16LE) a byte that cannot be a non-first byte is its own head$
+^char_head SINGLE_BYTE on broken bytes, the head of the containing sequence$
+
+# UTF-16, UTF-32 and WTF-16 are not ASCII-compatible, so their bytes are never
+# 7-bit.
+^scan (UTF_16BE|UTF_16LE|UTF_32BE|UTF_32LE|WTF_16BE|WTF_16LE) ASCII bytes of an ASCII-compatible scheme are 7-bit$
