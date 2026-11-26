@@ -102,11 +102,11 @@ static size_t utf_16_pairing_head(const uint8_t* p, size_t n, size_t pos) {
 }
 
 // CESU-8: as UTF-8 (without 4-byte sequences), and the 3 bytes of a low
-// surrogate (ED B0..BF and one more byte) are covered by the 3 bytes of a high
-// surrogate just before them (ED A0..AF and a continuation byte).
+// surrogate (ED B0..BF and a continuation byte) are covered by the 3 bytes of
+// a high surrogate just before them (ED A0..AF and a continuation byte).
 static size_t cesu_8_head(const uint8_t* p, size_t n, size_t pos) {
   size_t q = utf_8_containing_head(p, pos);
-  bool low = q + 3 <= n && p[q] == 0xED && p[q + 1] >= 0xB0 && p[q + 1] <= 0xBF;
+  bool low = q + 3 <= n && p[q] == 0xED && p[q + 1] >= 0xB0 && p[q + 1] <= 0xBF && is_cont(p[q + 2]);
   bool high_before = q >= 3 && p[q - 3] == 0xED && p[q - 2] >= 0xA0 && p[q - 2] <= 0xAF && is_cont(p[q - 1]);
   return low && high_before ? q - 3 : q;
 }
