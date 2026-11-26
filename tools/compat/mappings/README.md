@@ -83,6 +83,8 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 | `single_byte/APPLE-TURKISH.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/TURKISH.TXT | 2026-11-26T04:57Z | `afce027def8db108de0607a76f1aae00787a4b2c7a44f68a359d9053c50a30bf` |
 | `single_byte/APPLE-UKRAINE.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/UKRAINE.TXT | 2026-11-26T04:57Z | `5a121b8f45b0a32db3df63c79deba201cd22b2f7624f240c8e4ea1e45910bb04` |
 | `single_byte/ibm-720_P100-1997.ucm` | https://raw.githubusercontent.com/unicode-org/icu/main/icu4c/source/data/mappings/ibm-720_P100-1997.ucm | 2026-11-26T04:58Z | `a9baf26bb6e3d8e02f5a3b32aca9682a4bc7126cbce853c3818ba01a7bb40d3d` |
+<!-- Simplified Chinese -->
+| `gb18030-mapping-change-recommendations.txt` | The attachment of https://www.unicode.org/L2/L2023/23003r-gb18030-recommendations.pdf (L2/23-003R, "Industry Recommendations for GB 18030 Testing & Certification", UTC, 2023-01-17; the PDF has SHA-256 `6dac3b5490be9a053c76c6cf9093eaef8da3bc37be7e48cfe64628b9d5191d8c`), extracted with `pdfdetach` | 2026-11-26T04:56Z | `771ea1b77a40a255b5eebde2890ea6c3873090b980659f596f463bdb2c318156` |
 
 The files of the WHATWG Encoding Standard are under its license (CC BY 4.0). The files of
 unicode.org are © Unicode, Inc. See the terms of use noted in each
@@ -122,6 +124,11 @@ The names of the original tables do not match the names of Ruby's encodings
 | macCentEuro, macCroatian, macCyrillic, macGreek, macIceland, macRoman, macRomania, macThai, macTurkish | `ascii` (consistent: `mac_<name>`) | `single_byte/APPLE-<NAME>.TXT` (`APPLE-ROMANIAN.TXT` for macRomania; macCentEuro and macThai have no converter in Ruby), ASCII for 0x00..0x7F (Apple's current tables; Ruby's older versions are fixed on Ruby's side) |
 | macUkraine | `ascii` (consistent: `mac_ukraine`) | `single_byte/APPLE-CYRILLIC.TXT` (`APPLE-UKRAINE.TXT` has no mappings: Apple merged Mac OS Ukrainian into Mac OS Cyrillic) |
 | GB1988 | `ascii` (consistent: `gb1988`) | none (ASCII; 0x80..0xFF unassigned, sources-for-encodings-without-converters) |
+<!-- Simplified Chinese -->
+| GB2312 (EUC-CN), GB12345 | `gb2312`, `gb12345` (the CJK quirk on the EUC-KR structure, as Onigmo's EUC-KR of which Ruby's GB2312 is a replica) | ASCII for 0x00..0x7F, and `GB2312.TXT` or `GB12345.TXT` in the EUC form (the GB code + 0x8080), with the alignments gb2312-* or gb12345-* |
+| GBK (CP936) | `gbk` | `CP936.TXT` (0x80 is U+20AC; its lines of the lead bytes are not entries). Ruby's GBK converter is the same table, so GBK is separate from GB18030 (whose two-byte part maps 2,149 more codes) |
+| GB18030 | `gb18030` (the consistent charset is `gb18030_2022`) | GB 18030-2022 with L2/23-003 (gb18030-2022): ASCII for 0x00..0x7F, `index-gb18030.txt` for the two-byte codes, with the alignment gb18030-0xa3a0-private-use; `index-gb18030-ranges.txt` for the four-byte codes of the BMP (each entry up to the next one; the pointer 7457 = 0x8135F437 is U+E7C7, as the WHATWG decoder), and the pointers 189000..1237575 for U+10000..U+10FFFF |
+| (GB18030-2005, a charset component only) | `gb18030_2005` | The ones of GB18030, with the 18 two-byte codes of `gb18030-mapping-change-recommendations.txt` mapped to the private use area again ("Transcoding From Unicode Standard to GB 18030") |
 
 - `JIS0201.TXT`: only the katakana part (0xA1..0xDF) is used. Its Roman part
   maps 0x5C to YEN SIGN and 0x7E to OVERLINE, but in Naraku 0x00..0x7F are
@@ -146,6 +153,11 @@ each with its source in Ruby's conversion tables:
 | windows-1255-0xca-hebrew-point-holam-haser-for-vav | Windows-1255 0xCA | none (CP1255.TXT of 1998) | U+05BA (as Microsoft's later bestfit1255.txt) |
 | ibm864-0x9f-arabic-tail-fragment | IBM864 0x9F | none | U+FE73 ARABIC TAIL FRAGMENT |
 | ibm864-0xa7-euro-sign | IBM864 0xA7 | none | U+20AC EURO SIGN (CCSID 864) |
+<!-- Simplified Chinese -->
+| gb2312-0xa1a4-middle-dot, gb12345-0xa1a4-middle-dot | GB2312, GB12345 0xA1A4 | U+30FB KATAKANA MIDDLE DOT | U+00B7 MIDDLE DOT |
+| gb2312-0xa1aa-em-dash, gb12345-0xa1aa-em-dash | GB2312, GB12345 0xA1AA | U+2015 HORIZONTAL BAR | U+2014 EM DASH |
+| gb12345-0xa1ac-double-vertical-line | GB12345 0xA1AC | U+2225 PARALLEL TO | U+2016 DOUBLE VERTICAL LINE |
+| gb18030-0xa3a0-private-use (and gb18030-2005-, gb18030-2022-) | GB18030 0xA3A0 | U+3000 IDEOGRAPHIC SPACE (a compatibility exception of WHATWG) | U+E5E5 (as GB 18030 itself) |
 
 Where Ruby's converter is wrong and the integration fixes it, Naraku follows the
 correct data from the start (match-ruby-converters-by-explicit-diffs), and
@@ -166,6 +178,10 @@ correct data from the start (match-ruby-converters-by-explicit-diffs), and
 | macUkraine 0xFF | U+20AC (CYRILLIC.TXT) | U+00A4 | mac-encodings-to-current-apple-tables |
 | macGreek 0x9C, 0xFF | U+20AC, U+00AD (Mac OS 9.2.2) | U+00AD, none | mac-encodings-to-current-apple-tables |
 | macGreek 0xAF | U+00B7 MIDDLE DOT | U+0387 GREEK ANO TELEIA | mac-encodings-to-current-apple-tables |
+<!-- Simplified Chinese -->
+| GB18030 0xA6D9..0xA6DF, 0xA6EC, 0xA6ED, 0xA6F3 | U+FE10..U+FE19 (GB 18030-2022) | U+E78D..U+E796 | gb18030-2022 |
+| GB18030 0xFE59, 0xFE61, 0xFE66, 0xFE67, 0xFE6D, 0xFE7E, 0xFE90, 0xFEA0 | U+9FB4..U+9FBB (GB 18030-2022) | U+E81E, U+E826, U+E82B, U+E82C, U+E832, U+E843, U+E854, U+E864 | gb18030-2022 |
+| GB18030 0xA8BC, 0x8135F437 | U+1E3F, U+E7C7 (GB 18030-2005) | U+E7C7, U+1E3F (GB 18030-2000) | gb18030-2022 |
 
 Ruby's table is based on the draft WG2 N3585 (2009), not on the final WG2 N3835
 (2010-04-24). The SoftBank codes in parentheses are the same emoji through

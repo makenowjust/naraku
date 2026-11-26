@@ -441,7 +441,8 @@ static void define_scheme_only_encodings(void) {
 // A mapped charset with linear ranges (gb18030-2022), for the tests of the
 // format: ASCII by rows, one double-byte code, and the first ranges of
 // index-gb18030-ranges.txt of the WHATWG Encoding Standard and its range of
-// the supplementary planes (`Naraku::Encoding::TEST_LINEAR`).
+// the supplementary planes (`Naraku::Encoding::TEST_LINEAR`), and an
+// exception out of the ranges (index 50 = U+0130).
 static const nk_charset_mapping_row_t test_linear_rows[] = {{0x00, 0x00, 0x80, 0}, {0x81, 0x40, 1, 0x80}};
 static uint16_t test_linear_values[0x81];
 static const nk_charset_linear_range_t test_linear_ranges[] = {
@@ -450,6 +451,7 @@ static const nk_charset_linear_range_t test_linear_ranges[] = {
   {38, 44, 0x00A9},
   {189000, 1237575, 0x10000},
 };
+static const nk_charset_mapping_t test_linear_exceptions[] = {{50, 0x0130}};
 static const uint32_t test_linear_valid[] = {0x00, 0x7F, 0x8140, 0xFEFE, 0x81308130, 0xFE39FE39};
 static nk_charset_t test_linear_charset;
 static nk_encoding_t test_linear_encoding;
@@ -470,6 +472,8 @@ static void define_test_linear_encoding(void) {
     .linear_form = NK_CHARSET_LINEAR_GB18030_FOUR_BYTE,
     .linear_range_count = sizeof(test_linear_ranges) / sizeof(test_linear_ranges[0]),
     .linear_ranges = test_linear_ranges,
+    .linear_exception_count = sizeof(test_linear_exceptions) / sizeof(test_linear_exceptions[0]),
+    .linear_exceptions = test_linear_exceptions,
     .valid_count = 3,
     .valid = test_linear_valid,
   };
@@ -562,6 +566,10 @@ void Init_naraku_encoding(void) {
   define_encoding("CP949", "CP949", &nk_encoding_cp949);
 
   // ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
+  define_encoding("GB2312", "GB2312", &nk_encoding_gb2312);
+  define_encoding("GB12345", "GB12345", &nk_encoding_gb12345);
+  define_encoding("GBK", "GBK", &nk_encoding_gbk);
+  define_encoding("GB18030", "GB18030", &nk_encoding_gb18030);
 
   // ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
 

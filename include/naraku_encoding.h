@@ -112,6 +112,10 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_kr;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp949;
 
 // ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): src/family_simplified_chinese.c
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb2312;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb12345;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gbk;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb18030;
 
 // ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): src/family_traditional_chinese.c
 

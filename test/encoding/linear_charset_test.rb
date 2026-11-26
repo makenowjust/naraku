@@ -5,7 +5,8 @@ require_relative '../test_helper'
 # Tests of the linear ranges of the mapped charsets (the four-byte codes of
 # GB18030, gb18030-2022), on a hand-written charset (`TEST_LINEAR`: ASCII,
 # 0x8140 = U+4E02, and the ranges of the indexes 0..35 = U+0080.., 36..37 =
-# U+00A5.., 38..44 = U+00A9.. and 189000..1237575 = U+10000..U+10FFFF).
+# U+00A5.., 38..44 = U+00A9.. and 189000..1237575 = U+10000..U+10FFFF, and
+# the exception 50 = U+0130 out of the ranges).
 class LinearCharsetTest < Minitest::Test
   ENC = Naraku::Encoding::TEST_LINEAR
 
@@ -27,6 +28,21 @@ class LinearCharsetTest < Minitest::Test
     assert has?(0xE3329A36, 'Cn') # index 1237576: beyond U+10FFFF
     assert has?(0xFE39FE39, 'Cn') # the last four-byte code
     refute has?(0x81308535, 'Assigned')
+  end
+
+  def test_exception_out_of_the_ranges
+    assert has?(0x81308630, 'Lu') # index 50: U+0130 İ
+    assert has?(0x81308539, 'Cn') # index 49
+    assert has?(0x81308631, 'Cn') # index 51
+    # Unicode to the code: the Turkic upcase of i is İ (four bytes from one,
+    # beyond nk_encoding_case_map_bound, so with a larger cap).
+    _, out, error, = ENC.case_map(:upcase, 'i'.b, :turkic, cap: 8, mode: :consistent)
+    assert_equal ["\x81\x30\x86\x30".b, 0], [out, error]
+    assert_includes ENC.prop_ranges('Lu', mode: :consistent), 0x81308630..0x81308630
+    cn = ENC.prop_ranges('Cn', mode: :consistent)
+    refute(cn.any? { it.cover?(0x81308630) })
+    assert(cn.any? { it.cover?(0x81308539) })
+    assert(cn.any? { it.cover?(0x81308631) })
   end
 
   def test_case_map_through_the_ranges

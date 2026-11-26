@@ -1,13 +1,46 @@
 // The charsets and the encodings of the family "Simplified Chinese" (GB2312, GB12345, GBK, GB18030).
 //
-// Include the generated charsets of the family here (`#include ".gen/charset_<name>_compat.gen.h"`
-// and `#include ".gen/charset_<name>_consistent.gen.h"`), and define their
-// encodings (`const nk_encoding_t nk_encoding_<name> = {...};`, declared in
-// include/naraku_encoding.h). The Makefile builds every src/family_*.c with
-// the generated headers as dependencies.
+// The Makefile builds every src/family_*.c with the generated headers as
+// dependencies. The charsets are made by tools/compat/simplified_chinese.rb.
 
 #include "naraku_charset_internal.h"
 #include "naraku_encoding.h"
 
-// (C99 requires a declaration in a translation unit; remove when the family has one.)
-typedef int nk_family_simplified_chinese_placeholder_t;
+#include ".gen/charset_gb2312_compat.gen.h"
+#include ".gen/charset_gb2312_consistent.gen.h"
+#include ".gen/charset_gb12345_compat.gen.h"
+#include ".gen/charset_gb12345_consistent.gen.h"
+#include ".gen/charset_gbk_compat.gen.h"
+#include ".gen/charset_gbk_consistent.gen.h"
+#include ".gen/charset_gb18030_compat.gen.h"
+#include ".gen/charset_gb18030_consistent.gen.h"
+
+// GB2312 (EUC-CN) and GB12345: replicas of EUC-KR in Ruby (the EUC-KR
+// scheme, and the compat charset of the CJK quirk on it); their consistent
+// charsets are from GB2312.TXT and GB12345.TXT.
+const nk_encoding_t nk_encoding_gb2312 = {
+  .scheme = NK_SCHEME_EUC_KR,
+  .charset = &nk_charset_gb2312_compat,
+  .charset_v = &nk_charset_gb2312_consistent,
+};
+
+const nk_encoding_t nk_encoding_gb12345 = {
+  .scheme = NK_SCHEME_EUC_KR,
+  .charset = &nk_charset_gb12345_compat,
+  .charset_v = &nk_charset_gb12345_consistent,
+};
+
+// GBK (CP936): CP936.TXT, separate from GB18030 (as Ruby's GBK converter).
+const nk_encoding_t nk_encoding_gbk = {
+  .scheme = NK_SCHEME_GBK,
+  .charset = &nk_charset_gbk_compat,
+  .charset_v = &nk_charset_gbk_consistent,
+};
+
+// GB18030: GB 18030-2022 with L2/23-003 (gb18030-2022); the four-byte codes
+// by the linear ranges.
+const nk_encoding_t nk_encoding_gb18030 = {
+  .scheme = NK_SCHEME_GB18030,
+  .charset = &nk_charset_gb18030_compat,
+  .charset_v = &nk_charset_gb18030_consistent,
+};

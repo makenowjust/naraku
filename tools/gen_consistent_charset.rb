@@ -27,7 +27,23 @@ USER_DEFINED_AREAS = {
   # KS X 1001: the rows 41 and 94 are for user-defined characters (as in CP949, which does not map them).
   'euc_kr' => [0xC9A1..0xC9FE, 0xFEA1..0xFEFE],
   'cp949' => [0xC9A1..0xC9FE, 0xFEA1..0xFEFE],
+  # GB2312: the rows 10..15 and 88..94, the user-defined areas 1 and 2 of GBK and GB 18030.
+  'gb2312' => [0xAAA1..0xAFFE, 0xF8A1..0xFEFE],
+  # GB12345: the same, without its rows 88 and 89 (which have characters).
+  'gb12345' => [0xAAA1..0xAFFE, 0xFAA1..0xFEFE],
+  # GBK: the user-defined areas 1 (AAA1..AFFE) and 2 (F8A1..FEFE) with the second bytes A1..FE, and 3
+  # (A140..A7A0) with the second bytes 40..A0 (the codes between are GBK/4 and GBK/5).
+  'gbk' => [*[*0xAA..0xAF, *0xF8..0xFE].map { ((it << 8) | 0xA1)..((it << 8) | 0xFE) },
+            *(0xA1..0xA7).map { ((it << 8) | 0x40)..((it << 8) | 0xA0) }],
 }.freeze
+
+# The code of the index `index` of the linear area (as nk_charset_linear_code).
+def linear_code(form, index)
+  raise "unknown form of linear ranges: #{form}" unless form == 'NK_CHARSET_LINEAR_GB18030_FOUR_BYTE'
+
+  ((((index / 12_600) + 0x81) << 24) | ((((index / 1260) % 10) + 0x30) << 16) | ((((index / 10) % 126) + 0x81) << 8) |
+   ((index % 10) + 0x30))
+end
 
 cs = CompatRules.charset(name)
 case_map = Unicode::CaseMap.new(version)
@@ -38,7 +54,27 @@ case_map = Unicode::CaseMap.new(version)
 # (consistent-charset-case-fold; `restrict` keeps a code that folds to itself).
 code_of = {}
 cs.unicode.sort.each { |code, u| code_of[u] ||= code }
-folds = CompatRules.build_folds(cs, case_map, code_of)
+folds = []
+# The linear area (GB18030, gb18030-2022): `code_of` also finds the characters
+# of the linear ranges, and the characters of the ranges that fold have their
+# foldings (`build_folds` covers the codes of `unicode` only).
+if cs.linear
+  linear_code_of = lambda do |u|
+    first, _, base = cs.linear[:ranges].find { |a, b, v| u >= v && u - v <= b - a }
+    index = first ? first + u - base : cs.linear.fetch(:exceptions, {}).key(u)
+    index && linear_code(cs.linear[:form], index)
+  end
+  code_of.default_proc = proc { |_, u| linear_code_of.call(u) }
+  explicit = cs.unicode.values.to_set
+  linear_unicode = case_map.fold_items.keys.filter_map do |u|
+    code = linear_code_of.call(u) unless explicit.include?(u)
+    code && [code, u]
+  end.to_h
+  linear_cs = CompatRules::Charset.new(name: cs.name, encoding: cs.encoding, codes: linear_unicode.keys.sort,
+                                       unicode: linear_unicode, place: {})
+  folds += CompatRules.build_folds(linear_cs, case_map, code_of)
+end
+folds += CompatRules.build_folds(cs, case_map, code_of)
 # consistent-charset-case-fold: the codes of one cased character (e.g. the
 # Roman numerals of NEC and of IBM in Windows-31J) are in one class: a code
 # other than the smallest one folds to it when its character folds to itself.
@@ -157,6 +193,12 @@ if cs.linear
   cs.linear[:ranges].each { |first, last, u| puts "  {#{first}, #{last}, #{hex(u)}}," }
   puts '};'
   puts
+  linear_exceptions = cs.linear.fetch(:exceptions, {}).sort
+  puts "static const nk_charset_mapping_t #{prefix}_LINEAR_EXCEPTIONS[] = {"
+  linear_exceptions.each { |index, u| puts "  {#{index}, #{hex(u)}}," }
+  puts '  {0, 0},' if linear_exceptions.empty?
+  puts '};'
+  puts
 end
 [['VALID', valid_ranges], ['PRIVATE_USE', ranges_of(private_use)]].each do |label, ranges|
   puts "static const uint32_t #{prefix}_#{label}[] = {"
@@ -207,6 +249,8 @@ if cs.linear
   puts "  .linear_form = #{cs.linear[:form]},"
   puts "  .linear_range_count = #{cs.linear[:ranges].size},"
   puts "  .linear_ranges = #{prefix}_LINEAR_RANGES,"
+  puts "  .linear_exception_count = #{linear_exceptions.size},"
+  puts "  .linear_exceptions = #{prefix}_LINEAR_EXCEPTIONS,"
 end
 puts "  .valid_count = #{valid_ranges.size},"
 puts "  .valid = #{prefix}_VALID,"

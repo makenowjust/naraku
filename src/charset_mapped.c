@@ -73,6 +73,11 @@ static uint32_t linear_unicode(const nk_charset_t* cs, uint32_t index) {
       return r->unicode + (index - r->first);
     }
   }
+  for (size_t i = 0; i < cs->linear_exception_count; i++) {
+    if (cs->linear_exceptions[i].code == index) {
+      return cs->linear_exceptions[i].unicode;
+    }
+  }
   return UNMAPPED;
 }
 
@@ -89,6 +94,11 @@ static uint32_t linear_code_of(const nk_charset_t* cs, uint32_t u) {
       hi = mid;
     } else {
       return nk_charset_linear_code(cs->linear_form, r->first + (u - r->unicode));
+    }
+  }
+  for (size_t i = 0; i < cs->linear_exception_count; i++) {
+    if (cs->linear_exceptions[i].unicode == u) {
+      return nk_charset_linear_code(cs->linear_form, cs->linear_exceptions[i].code);
     }
   }
   return UNMAPPED;
@@ -257,10 +267,52 @@ static nk_error_t push_interval(uint32_t** intervals, size_t* len, size_t* cap, 
 // The number of the indexes of the area of the linear ranges.
 #define GB18030_FOUR_BYTE_INDEX_COUNT (126U * 10U * 126U * 10U)
 
+// Appends the intervals of the codes of the indexes `[from, to)` out of the
+// linear ranges: the exceptions with `cprop`, and the others (no mapping) if
+// `cn`.
+static nk_error_t linear_gap_prop_ranges(
+  const nk_charset_t* cs,
+  nk_cprop_t cprop,
+  bool cn,
+  uint32_t from,
+  uint32_t to,
+  uint32_t** intervals,
+  size_t* len,
+  size_t* cap
+) {
+  for (size_t e = 0; e <= cs->linear_exception_count && from < to; e++) {
+    uint32_t index = e < cs->linear_exception_count ? cs->linear_exceptions[e].code : to;
+    if (index < from || index > to) {
+      continue;
+    }
+    if (cn && from < index) {
+      nk_error_t err = push_interval(
+        intervals,
+        len,
+        cap,
+        nk_charset_linear_code(cs->linear_form, from),
+        nk_charset_linear_code(cs->linear_form, index - 1)
+      );
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+    }
+    if (index < to && unicode_has(cs->linear_exceptions[e].unicode, cprop)) {
+      uint32_t code = nk_charset_linear_code(cs->linear_form, index);
+      nk_error_t err = push_interval(intervals, len, cap, code, code);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+    }
+    from = index + 1;
+  }
+  return NK_SUCCESS;
+}
+
 // Appends the intervals of the codes of the linear area with `cprop`: a range
 // of indexes maps to one interval of codes (the codes between two codes of
 // the area are not valid), and the indexes out of the ranges have no mapping
-// (Cn, `cn`).
+// (Cn, `cn`), except the exceptions.
 static nk_error_t
 linear_prop_ranges(const nk_charset_t* cs, nk_cprop_t cprop, bool cn, uint32_t** intervals, size_t* len, size_t* cap) {
   nk_ranges_t unicode_ranges = {0};
@@ -268,17 +320,9 @@ linear_prop_ranges(const nk_charset_t* cs, nk_cprop_t cprop, bool cn, uint32_t**
   uint32_t next = 0;  // the first index not walked yet
   for (size_t i = 0; i <= cs->linear_range_count; i++) {
     uint32_t gap_end = i < cs->linear_range_count ? cs->linear_ranges[i].first : GB18030_FOUR_BYTE_INDEX_COUNT;
-    if (cn && next < gap_end) {
-      nk_error_t err = push_interval(
-        intervals,
-        len,
-        cap,
-        nk_charset_linear_code(cs->linear_form, next),
-        nk_charset_linear_code(cs->linear_form, gap_end - 1)
-      );
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+    nk_error_t gap_err = linear_gap_prop_ranges(cs, cprop, cn, next, gap_end, intervals, len, cap);
+    if (gap_err != NK_SUCCESS) {
+      return gap_err;
     }
     if (i == cs->linear_range_count) {
       break;
