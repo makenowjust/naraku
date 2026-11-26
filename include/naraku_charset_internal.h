@@ -14,7 +14,7 @@
 /**
  * The version of the layout below. Increase it on any change of the layout.
  */
-#define NK_CHARSET_FORMAT_VERSION 4
+#define NK_CHARSET_FORMAT_VERSION 5
 
 typedef enum {
   /** The Unicode charset: tables generated from the UCD (`src/charset_unicode.c`). */
@@ -48,6 +48,31 @@ typedef struct {
   uint16_t count;
   uint32_t offset;
 } nk_charset_mapping_row_t;
+
+/**
+ * The forms of the linear ranges of a mapped charset: how a code of the area
+ * mapped by the linear ranges gives its index (`nk_charset_linear_index`).
+ */
+typedef enum {
+  /** No linear ranges. */
+  NK_CHARSET_LINEAR_NONE = 0,
+  /**
+   * The four-byte codes of GB18030 (b1 b2 b3 b4: 81..FE 30..39 81..FE 30..39),
+   * by their index ((((b1 - 0x81) * 10 + b2 - 0x30) * 126 + b3 - 0x81) * 10 + b4
+   * - 0x30), the "pointer" of the WHATWG Encoding Standard.
+   */
+  NK_CHARSET_LINEAR_GB18030_FOUR_BYTE = 1,
+} nk_charset_linear_form_t;
+
+/**
+ * A range of the linear ranges of a mapped charset: the codes of the indexes
+ * `first..last` map to the Unicode characters `unicode..unicode + last - first`.
+ */
+typedef struct {
+  uint32_t first;
+  uint32_t last;
+  uint32_t unicode;
+} nk_charset_linear_range_t;
 
 /**
  * The property is accepted by `\p{...}`. Otherwise it is only for internal
@@ -170,6 +195,16 @@ struct nk_charset {
    */
   size_t sequence_count;
   const uint32_t* sequence_codes;
+  /**
+   * The area mapped by a formula per range (GB18030: its four-byte codes,
+   * gb18030-2022): `linear_form` tells the codes of the area and their indexes;
+   * `linear_ranges` are sorted by `first`, and by `unicode` too (the ranges
+   * increase in both). The codes of the area are not in the rows above; a
+   * code of the area out of the ranges has no mapping.
+   */
+  nk_charset_linear_form_t linear_form;
+  size_t linear_range_count;
+  const nk_charset_linear_range_t* linear_ranges;
   /** The valid codes of the scheme, as ranges `[from, to]` (2 entries each). */
   size_t valid_count;
   const uint32_t* valid;
@@ -315,6 +350,13 @@ nk_error_t nk_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_t
 uint32_t nk_charset_mapped_to_unicode(const nk_charset_t* cs, uint32_t code);
 /** The Unicode character of `code` for the case, or `NK_CHARSET_UNMAPPED` (also for a sequence). */
 uint32_t nk_charset_mapped_case_unicode(const nk_charset_t* cs, uint32_t code);
+/**
+ * The index of `code` in the area of the linear ranges of `form`, or
+ * `NK_CHARSET_UNMAPPED` if `code` is not in the area.
+ */
+uint32_t nk_charset_linear_index(nk_charset_linear_form_t form, uint32_t code);
+/** The code of the index `index` of the area of `form`. */
+uint32_t nk_charset_linear_code(nk_charset_linear_form_t form, uint32_t index);
 /** The code of the Unicode character `u` in a mapped charset, or `NK_CHARSET_UNMAPPED`. */
 uint32_t nk_charset_mapped_from_unicode(const nk_charset_t* cs, uint32_t u);
 nk_prop_kind_t nk_charset_mapped_prop_kind(nk_cprop_t cprop);

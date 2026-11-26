@@ -146,7 +146,16 @@ puts
 
 ascii_identity = (0x00..0x7F).all? { cs.unicode[it] == it }
 
-[['VALID', ranges_of(valid)], ['PRIVATE_USE', ranges_of(private_use)]].each do |label, ranges|
+# The valid codes, with the area of the linear ranges (one range of codes).
+valid_ranges = ranges_of(valid)
+valid_ranges << [cs.linear[:valid].begin, cs.linear[:valid].end] if cs.linear
+if cs.linear
+  puts "static const nk_charset_linear_range_t #{prefix}_LINEAR_RANGES[] = {"
+  cs.linear[:ranges].each { |first, last, u| puts "  {#{first}, #{last}, #{hex(u)}}," }
+  puts '};'
+  puts
+end
+[['VALID', valid_ranges], ['PRIVATE_USE', ranges_of(private_use)]].each do |label, ranges|
   puts "static const uint32_t #{prefix}_#{label}[] = {"
   ranges.each_slice(4) { |slice| puts "  #{slice.map { |a, b| "#{hex(a)}, #{hex(b)}," }.join(' ')}" }
   puts '  0, 0,' if ranges.empty?
@@ -191,7 +200,12 @@ puts "  .sequence_count = #{cs.sequences.size},"
 puts "  .sequence_codes = #{prefix}_SEQUENCE_CODES,"
 puts "  .reverse_mappings = #{prefix}_REVERSE_MAPPINGS,"
 puts "  .ascii_identity = #{ascii_identity},"
-puts "  .valid_count = #{ranges_of(valid).size},"
+if cs.linear
+  puts "  .linear_form = #{cs.linear[:form]},"
+  puts "  .linear_range_count = #{cs.linear[:ranges].size},"
+  puts "  .linear_ranges = #{prefix}_LINEAR_RANGES,"
+end
+puts "  .valid_count = #{valid_ranges.size},"
 puts "  .valid = #{prefix}_VALID,"
 puts "  .private_use_count = #{ranges_of(private_use).size},"
 puts "  .private_use = #{prefix}_PRIVATE_USE,"
