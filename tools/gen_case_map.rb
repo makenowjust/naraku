@@ -161,7 +161,20 @@ def gen_unicode(case_map)
   puts '};'
   puts '#undef UI'
 
+  # The reverse of the 1-code foldings: a three-stage table of the index + 1
+  # (performance-at-least-onigmo). The longer ones are in gperf tables.
+  unfold1 = unfold_indices.fetch(1).to_h { |(to_codes, unfold_index)| [to_codes.first, unfold_index + 1] }
+  raise 'too many unfold indices' if unfold1.values.max >= 0x10000
+
+  trie = Unicode::Trie.new(unfold1)
+  warn "unfold1 trie: #{trie.size} bytes (b2=#{trie.b2}, b3=#{trie.b3})"
+  puts
+  puts '// The reverse of the 1-code foldings: the index in UNICODE_UNFOLD_INDICES + 1, or 0.'
+  trie.emit($stdout, 'UNICODE_UNFOLD1', 'unicode_unfold1_index')
+
   unfold_indices.each do |to_codes_len, items|
+    next if to_codes_len == 1
+
     unfold_table_source = IO.popen(
       [*GPERF_COMMAND, '-H', "unicode_unfold#{to_codes_len}_table_hash", '-Q', "unicode_unfold#{to_codes_len}_table_pool", '-N',
        "unicode_unfold#{to_codes_len}_table_lookup", { err: :err }], 'w+'

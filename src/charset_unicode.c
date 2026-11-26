@@ -114,15 +114,8 @@ static const struct unicode_fold_item* unicode_fold_item_lookup(uint32_t code) {
 #define UNICODE_UNFOLD_NOT_FOUND ((uint32_t)(-1))
 
 static uint32_t unicode_unfold1_lookup(uint32_t code1) {
-  uint8_t bytes[3];
-  bytes[0] = (code1 >> 16) & 0xFF;
-  bytes[1] = (code1 >> 8) & 0xFF;
-  bytes[2] = code1 & 0xFF;
-  const struct unicode_table_entry* entry = unicode_unfold1_table_lookup((const char*)bytes, 3);
-  if (entry == NULL) {
-    return UNICODE_UNFOLD_NOT_FOUND;
-  }
-  return entry->index;
+  uint32_t index = code1 < 0x110000 ? unicode_unfold1_index(code1) : 0;
+  return index == 0 ? UNICODE_UNFOLD_NOT_FOUND : index - 1;
 }
 
 static uint32_t unicode_unfold2_lookup(uint32_t code1, uint32_t code2) {
