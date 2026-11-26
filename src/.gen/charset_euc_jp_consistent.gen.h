@@ -1332,7 +1332,11 @@ static const uint32_t NK_CHARSET_EUC_JP_CONSISTENT_VALID[] = {
 };
 
 static const uint32_t NK_CHARSET_EUC_JP_CONSISTENT_PRIVATE_USE[] = {
-  0, 0,
+  0xF5A1, 0xF5FE, 0xF6A1, 0xF6FE, 0xF7A1, 0xF7FE, 0xF8A1, 0xF8FE,
+  0xF9A1, 0xF9FE, 0xFAA1, 0xFAFE, 0xFBA1, 0xFBFE, 0xFCA1, 0xFCFE,
+  0xFDA1, 0xFDFE, 0xFEA1, 0xFEFE, 0x8FF5A1, 0x8FF5FE, 0x8FF6A1, 0x8FF6FE,
+  0x8FF7A1, 0x8FF7FE, 0x8FF8A1, 0x8FF8FE, 0x8FF9A1, 0x8FF9FE, 0x8FFAA1, 0x8FFAFE,
+  0x8FFBA1, 0x8FFBFE, 0x8FFCA1, 0x8FFCFE, 0x8FFDA1, 0x8FFDFE, 0x8FFEA1, 0x8FFEFE,
 };
 
 static const nk_charset_fold_t NK_CHARSET_EUC_JP_CONSISTENT_FOLDS[] = {
@@ -1818,6 +1822,6 @@ const nk_charset_t nk_charset_euc_jp_consistent = {
   .ascii_identity = true,
   .valid_count = 190,
   .valid = NK_CHARSET_EUC_JP_CONSISTENT_VALID,
-  .private_use_count = 0,
+  .private_use_count = 20,
   .private_use = NK_CHARSET_EUC_JP_CONSISTENT_PRIVATE_USE,
 };

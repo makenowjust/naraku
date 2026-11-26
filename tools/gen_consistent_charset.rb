@@ -20,8 +20,10 @@ version, name, symbol, scheme = ARGV
 abort 'usage: gen_consistent_charset.rb UNICODE_VERSION NAME SYMBOL SCHEME' unless version && name && symbol && scheme
 
 # The user-defined areas (unmappable-codes-by-reason: user-defined-area, Co).
+# (The user-defined area of Windows-31J is mapped to the private use area.)
 USER_DEFINED_AREAS = {
   'shift_jis' => [0xF040..0xF9FC],
+  'euc_jp' => [0xF5A1..0xFEFE, 0x8FF5A1..0x8FFEFE],
 }.freeze
 
 cs = CompatRules.charset(name)
@@ -33,7 +35,23 @@ case_map = Unicode::CaseMap.new(version)
 # (consistent-charset-case-fold; `restrict` keeps a code that folds to itself).
 code_of = {}
 cs.unicode.sort.each { |code, u| code_of[u] ||= code }
-folds = CompatRules.build_folds(cs, case_map, code_of).sort_by { |fold| [fold.code, fold.full_only ? 1 : 0] }
+folds = CompatRules.build_folds(cs, case_map, code_of)
+# consistent-charset-case-fold: the codes of one cased character (e.g. the
+# Roman numerals of NEC and of IBM in Windows-31J) are in one class: a code
+# other than the smallest one folds to it when its character folds to itself.
+cs.unicode.group_by { |_, u| u }.each do |u, entries|
+  next if entries.size < 2
+
+  cased = %i[lower upper title].any? { case_map.case_map(it, [u]) != [u] } || case_map.fold([u], mode: :full) != [u]
+  next unless cased
+
+  entries.map(&:first).sort.drop(1).each do |code|
+    next if folds.any? { it.code == code }
+
+    folds << CompatCharset::Fold.new(code:, to: [code_of[u]], full_only: false)
+  end
+end
+folds = folds.sort_by { |fold| [fold.code, fold.full_only ? 1 : 0] }
 unfolds = folds.sort_by { |fold| [fold.to.size, *fold.to, fold.code] }
 raise 'too long folding' if folds.any? { it.to.size > 3 }
 

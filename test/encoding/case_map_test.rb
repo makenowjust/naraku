@@ -366,7 +366,7 @@ class CaseMapTest < Minitest::Test
   # ==========================================================================
 
   COMPAT = { 'ascii' => US_ASCII, 'iso_8859_1' => ISO_8859_1, 'shift_jis' => SHIFT_JIS,
-             'euc_jp' => Naraku::Encoding::EUC_JP }.freeze
+             'euc_jp' => Naraku::Encoding::EUC_JP, 'windows_31j' => Naraku::Encoding::WINDOWS_31J }.freeze
 
   def test_compat_case_maps_are_the_rules
     COMPAT.each do |name, enc|

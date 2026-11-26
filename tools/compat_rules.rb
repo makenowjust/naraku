@@ -32,7 +32,7 @@ module CompatRules
   QUIRKS = [
     Quirk.new(
       id: 'punct-property-is-posix-punct',
-      charsets: %w[ascii iso_8859_1 shift_jis euc_jp],
+      charsets: %w[ascii iso_8859_1 shift_jis euc_jp windows_31j],
       rule: '`\p{Punct}` is the same set as `[[:punct:]]` (XPosixPunct: punctuation and symbols such as `$+<=>^`|~`).',
       meaning: 'In non-Unicode encodings, Onigmo has only the POSIX classes, and the name `Punct` names the POSIX class. ' \
                'In Unicode encodings, `\p{Punct}` is General_Category=Punctuation.',
@@ -62,7 +62,7 @@ module CompatRules
     ),
     Quirk.new(
       id: 'shift-jis-multibyte-word-graph-print-only',
-      charsets: %w[shift_jis],
+      charsets: %w[shift_jis windows_31j],
       rule: 'Every non-ASCII character (the single-byte katakana 0xA1..0xDF and every double-byte character, ' \
             'including the ones without a Unicode mapping) is `[[:word:]]`, `[[:graph:]]` and `[[:print:]]`, ' \
             'and has no other POSIX class (alpha, alnum, digit, upper, lower, punct, space, blank, xdigit, cntrl, ascii).',
@@ -72,7 +72,7 @@ module CompatRules
     ),
     Quirk.new(
       id: 'jis-script-properties-by-jisx0208-rows',
-      charsets: %w[shift_jis euc_jp],
+      charsets: %w[shift_jis euc_jp windows_31j],
       rule: 'The six JIS properties are the Unicode Script restricted to rows of JIS X 0208: ' \
             'Hiragana to row 4; Katakana to row 5 (and the single-byte katakana); Han to rows 16..84 and 1-24 (仝); ' \
             'Latin to ASCII and row 3; Greek to row 6; Cyrillic to row 7. ' \
@@ -83,7 +83,7 @@ module CompatRules
     ),
     Quirk.new(
       id: 'shift-jis-string-case-map-ascii-only',
-      charsets: %w[shift_jis],
+      charsets: %w[shift_jis windows_31j],
       rule: 'The case mapping of strings (String#upcase and so on) changes only ASCII characters. ' \
             '(The case folding of regular expressions is the correct data: full-width letters, Greek and Cyrillic fold.)',
       meaning: 'Onigmo\'s Shift_JIS has the case folding tables for `/i`, but its case mapping is ASCII-only.',
@@ -114,6 +114,14 @@ module CompatRules
       meaning: 'Onigmo\'s EUC-JP has hand-written case folding of the full-width Latin, Greek and Cyrillic rows of ' \
                'JIS X 0208 only.',
       source: 'enc/euc_jp.c: CaseFoldMap and get_lower_case / get_upper_case (rows 3, 6 and 7 of JIS X 0208).'
+    ),
+    Quirk.new(
+      id: 'windows-31j-case-fold-jisx0208-only',
+      charsets: %w[windows_31j],
+      rule: 'The case folding of regular expressions is only among ASCII and the rows of JIS X 0208: the Roman ' \
+            'numerals of the NEC special characters (row 13) and of the IBM extensions do not fold.',
+      meaning: 'Onigmo\'s Windows-31J shares the hand-written case folding of Shift_JIS (rows 3, 6 and 7).',
+      source: 'enc/shift_jis.h (with ENC_CP932, enc/windows_31j.c): CaseFoldMap and get_lower_case / get_upper_case.'
     ),
   ].freeze
 
@@ -171,6 +179,13 @@ module CompatRules
     'SCRIPT_CYRILLIC' => [7],
   }.freeze
 
+  # The rows of the extensions of Windows-31J in its JIS properties
+  # (jis-script-properties-by-jisx0208-rows): Han also in the NEC-selected IBM
+  # extensions (rows 89..92) and the IBM extensions (rows 115..119).
+  JIS_CP932_ROWS = {
+    'SCRIPT_HAN' => [*89..92, *115..119],
+  }.freeze
+
   # The codes of JIS X 0212 in the JIS properties of EUC-JP
   # (jis-script-properties-by-jisx0208-rows): only Han, the codes of rows 16..77
   # up to 77-83 (0x8FEDF3), mapped or not.
@@ -194,7 +209,8 @@ module CompatRules
       next if line.start_with?('#')
 
       fields = line.split
-      next if fields.size < columns
+      # A line without a mapping (e.g. "0x81 #DBCS LEAD BYTE" of CP932.TXT) is not an entry.
+      next if fields.size < columns || fields.first(columns).any? { !it.start_with?('0x') }
 
       fields.first(columns).map(&:hex)
     end
@@ -231,6 +247,29 @@ module CompatRules
       double = [*0x81..0x9F, *0xE0..0xFC].product([*0x40..0x7E, *0x80..0xFC]).map { |lead, trail| (lead << 8) | trail }
       codes = (unicode.keys + double).uniq.sort
       Charset.new(name:, encoding: 'Shift_JIS', codes:, unicode:, place:)
+    when 'windows_31j'
+      unicode = {}
+      place = {}
+      read_mapping('CP932.TXT', 2).each do |code, u|
+        unicode[code] = u
+        place[code] =
+          if code < 0x80 then :ascii
+          elsif code < 0x100 then :kana
+          else sjis_row_cell(code)
+          end
+      end
+      # windows-31j-user-defined-area-to-private-use: Ruby's converter (as
+      # Microsoft's) maps the user-defined area 0xF040..0xF9FC to the private
+      # use area U+E000..U+E757 in order; CP932.TXT does not list it.
+      [*0xF0..0xF9].product([*0x40..0x7E, *0x80..0xFC]).each_with_index do |(lead, trail), index|
+        unicode[(lead << 8) | trail] = 0xE000 + index
+      end
+      align(name, unicode)
+      # Every double-byte code of the Shift_JIS structure is a valid character, mapped or not.
+      double = [*0x81..0x9F, *0xE0..0xFC].product([*0x40..0x7E, *0x80..0xFC]).map { |lead, trail| (lead << 8) | trail }
+      double.each { place[it] ||= sjis_row_cell(it) }
+      codes = (unicode.keys + double).uniq.sort
+      Charset.new(name:, encoding: 'Windows-31J', codes:, unicode:, place:)
     when 'euc_jp'
       unicode = {}
       place = {}
@@ -263,6 +302,22 @@ module CompatRules
     end
   end
 
+  # The row and the cell of a double-byte Shift_JIS code (rows beyond 94 for
+  # the codes from 0xF040, as the user-defined area and the IBM extensions).
+  def sjis_row_cell(code)
+    lead = code >> 8
+    trail = code & 0xFF
+    row = ((lead <= 0x9F ? lead - 0x81 : lead - 0xC1) * 2) + 1
+    cell = trail - (trail >= 0x80 ? 0x41 : 0x40) + 1
+    cell > 94 ? [row + 1, cell - 94] : [row, cell]
+  end
+
+  # Whether `code` is ASCII or in the rows 1..84 of JIS X 0208 (Shift_JIS structure).
+  def jisx0208_or_ascii?(cs, code)
+    place = cs.place[code]
+    place == :ascii || (place.is_a?(Array) && place[0].is_a?(Integer) && place[0] <= 84)
+  end
+
   def quirks_for(name) = QUIRKS.select { it.charsets.include?(name) }
 
   def alignments_for(name) = CONVERTER_ALIGNMENTS.select { it.charset == name }
@@ -291,7 +346,7 @@ module CompatRules
     code_of = {}
     cs.unicode.each { |code, u| code_of[u] ||= code }
 
-    prop_list = POSIX_PROPS + (%w[shift_jis euc_jp].include?(name) ? JIS_PROPS : [])
+    prop_list = POSIX_PROPS + (%w[shift_jis euc_jp windows_31j].include?(name) ? JIS_PROPS : [])
     members = prop_list.to_h do |const, _, _|
       range_set = by_const.fetch(const).range_set
       [const, cs.codes.select { |code| (u = cs.unicode[code]) && range_set.include?(u) }.to_set]
@@ -305,6 +360,7 @@ module CompatRules
 
     folds = build_folds(cs, case_map, code_of)
     folds = folds.select { |fold| fold.code <= 0xFFFF && fold.to.all? { it <= 0xFFFF } } if quirks.include?('euc-jp-case-fold-jisx0208-only')
+    folds = folds.select { |fold| [fold.code, *fold.to].all? { jisx0208_or_ascii?(cs, it) } } if quirks.include?('windows-31j-case-fold-jisx0208-only')
     table = CompatCharset::Table.new(encoding: cs.encoding, props:, folds:)
     case_maps = CompatCharset::CaseMapTable.new(encoding: cs.encoding, maps: build_case_maps(cs, case_map, code_of, quirks))
     [table, case_maps]
@@ -328,6 +384,7 @@ module CompatRules
 
     if quirks.include?('jis-script-properties-by-jisx0208-rows')
       JIS_ROWS.each do |const, places|
+        places += JIS_CP932_ROWS.fetch(const, []) if cs.name == 'windows_31j'
         x0212 = JIS_X0212_CODES[const]
         members[const] |= cs.codes.select { x0212.cover?(it) } if x0212
         members[const] = members[const].select do |code|

@@ -37,7 +37,7 @@ build/static/%.o: src/%.c Makefile $(HEADERS)
 build/static/prop.o: src/.gen/name2cprop.gen.h
 build/static/charset_unicode.o: src/.gen/cprop_range_unicode.gen.h src/.gen/case_map_unicode.gen.h src/.gen/case_info_unicode.gen.h
 build/static/encoding.o: src/.gen/case_info_unicode.gen.h
-build/static/charset_compat.o: src/.gen/charset_ascii.gen.h src/.gen/charset_iso_8859_1_compat.gen.h src/.gen/charset_shift_jis_compat.gen.h src/.gen/charset_iso_8859_1_consistent.gen.h src/.gen/charset_shift_jis_consistent.gen.h src/.gen/charset_euc_jp_compat.gen.h src/.gen/charset_euc_jp_consistent.gen.h
+build/static/charset_compat.o: src/.gen/charset_ascii.gen.h src/.gen/charset_iso_8859_1_compat.gen.h src/.gen/charset_shift_jis_compat.gen.h src/.gen/charset_iso_8859_1_consistent.gen.h src/.gen/charset_shift_jis_consistent.gen.h src/.gen/charset_euc_jp_compat.gen.h src/.gen/charset_euc_jp_consistent.gen.h src/.gen/charset_windows_31j_compat.gen.h src/.gen/charset_windows_31j_consistent.gen.h
 
 .PHONY: format
 format:

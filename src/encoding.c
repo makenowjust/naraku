@@ -46,6 +46,12 @@ const nk_encoding_t nk_encoding_euc_jp = {
   .charset_v = &nk_charset_euc_jp_consistent,
 };
 
+const nk_encoding_t nk_encoding_windows_31j = {
+  .scheme = NK_SCHEME_SHIFT_JIS,
+  .charset = &nk_charset_windows_31j_compat,
+  .charset_v = &nk_charset_windows_31j_consistent,
+};
+
 const nk_encoding_t nk_encoding_utf_16le = {
   .scheme = NK_SCHEME_UTF_16LE,
   .charset = &nk_charset_unicode,

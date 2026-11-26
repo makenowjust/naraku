@@ -17,6 +17,7 @@ COMPAT_CHARSETS = {
   'iso_8859_1' => %w[nk_charset_iso_8859_1_compat NK_SCHEME_SINGLE_BYTE],
   'shift_jis' => %w[nk_charset_shift_jis_compat NK_SCHEME_SHIFT_JIS],
   'euc_jp' => %w[nk_charset_euc_jp_compat NK_SCHEME_EUC_JP],
+  'windows_31j' => %w[nk_charset_windows_31j_compat NK_SCHEME_SHIFT_JIS],
 }.freeze
 
 # Consistent charsets of non-Unicode encodings (consistent-charset-runtime-form-and-cache):
@@ -26,6 +27,7 @@ CONSISTENT_CHARSETS = {
   'iso_8859_1' => %w[nk_charset_iso_8859_1_consistent NK_SCHEME_SINGLE_BYTE],
   'shift_jis' => %w[nk_charset_shift_jis_consistent NK_SCHEME_SHIFT_JIS],
   'euc_jp' => %w[nk_charset_euc_jp_consistent NK_SCHEME_EUC_JP],
+  'windows_31j' => %w[nk_charset_windows_31j_consistent NK_SCHEME_SHIFT_JIS],
 }.freeze
 
 # The version of Ruby whose converters the mappings of the compat charsets are
