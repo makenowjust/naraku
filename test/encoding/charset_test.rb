@@ -32,6 +32,8 @@ class CharsetTest < Minitest::Test
     'euc_jp' => [EUC_JP],
     'windows_31j' => [WINDOWS_31J],
     # ---- Korean
+    'euc_kr' => [Naraku::Encoding::EUC_KR],
+    'cp949' => [Naraku::Encoding::CP949],
 
     # ---- Simplified Chinese
 

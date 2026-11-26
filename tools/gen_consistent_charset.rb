@@ -24,6 +24,9 @@ abort 'usage: gen_consistent_charset.rb UNICODE_VERSION NAME SYMBOL SCHEME' unle
 USER_DEFINED_AREAS = {
   'shift_jis' => [0xF040..0xF9FC],
   'euc_jp' => [0xF5A1..0xFEFE, 0x8FF5A1..0x8FFEFE],
+  # KS X 1001: the rows 41 and 94 are for user-defined characters (as in CP949, which does not map them).
+  'euc_kr' => [0xC9A1..0xC9FE, 0xFEA1..0xFEFE],
+  'cp949' => [0xC9A1..0xC9FE, 0xFEA1..0xFEFE],
 }.freeze
 
 cs = CompatRules.charset(name)

@@ -54,6 +54,9 @@ The names of the original tables do not match the names of Ruby's encodings
 | CP51932 | (consistent only) | ASCII for 0x00..0x7F, and `CP932.TXT` in the EUC form (rows 1..94, and the katakana after SS2) |
 | EUC-JIS-2004, Shift_JIS-2004 | (consistent only) | ASCII for 0x00..0x7F, and `euc-jis-2004-std.txt` or `sjis-0213-2004-std.txt` (a code mapped to a sequence has no single character), with the alignments jis-x0213-1-17-fullwidth-macron and jis-x0213-1-79-fullwidth-yen for EUC-JIS-2004 |
 | Shift_JIS (the JIS flavor: 0x8160 is U+301C) | `shift_jis` | ASCII for 0x00..0x7F, the katakana part of `JIS0201.TXT` for 0xA1..0xDF, `JIS0208.TXT` (its first column is the Shift_JIS code) for the double-byte characters, and the alignments shift-jis-0x815c-em-dash and shift-jis-0x815f-fullwidth-reverse-solidus |
+<!-- Korean -->
+| EUC-KR | `euc_kr` | ASCII for 0x00..0x7F, and `KSX1001.TXT` (its first column is the KS X 1001 code; the EUC code is it with 0x8080), with the alignments euc-kr-0xa2e6-euro-sign and euc-kr-0xa2e7-registered-sign, and euc-kr-0xa2e8-postal-code-mark (0xA2E8 → U+327E; missing-in-ruby-converter). The rows 41 (0xC9A1..0xC9FE) and 94 (0xFEA1..0xFEFE) of KS X 1001 are the user-defined area (Co in the consistent charset) |
+| CP949 | `cp949` | `CP949.TXT` (its lines without a mapping, 0x80 and the lead bytes, are not entries; the single byte 0x80 is a valid character without a mapping). The user-defined area is the one of EUC-KR. Microsoft's table has no 0xA2E8 (the postal code mark of KS X 1001:2002), so it stays unmapped (Cn) |
 
 - `JIS0201.TXT`: only the katakana part (0xA1..0xDF) is used. Its Roman part
   maps 0x5C to YEN SIGN and 0x7E to OVERLINE, but in Naraku 0x00..0x7F are
@@ -71,6 +74,9 @@ each with its source in Ruby's conversion tables:
 | shift-jis-0x815f-fullwidth-reverse-solidus | Shift_JIS 0x815F | U+005C REVERSE SOLIDUS | U+FF3C FULLWIDTH REVERSE SOLIDUS |
 | jis-x0213-1-17-fullwidth-macron | EUC-JIS-2004 0xA1B1 | U+203E OVERLINE | U+FFE3 FULLWIDTH MACRON |
 | jis-x0213-1-79-fullwidth-yen | EUC-JIS-2004 0xA1EF | U+00A5 YEN SIGN | U+FFE5 FULLWIDTH YEN SIGN |
+<!-- Korean -->
+| euc-kr-0xa2e6-euro-sign | EUC-KR 0xA2E6 | none (added by KS X 1001:1998) | U+20AC EURO SIGN (as CP949.TXT) |
+| euc-kr-0xa2e7-registered-sign | EUC-KR 0xA2E7 | none (added by KS X 1001:1998) | U+00AE REGISTERED SIGN (as CP949.TXT) |
 
 Where Ruby's converter is wrong and the integration fixes it, Naraku follows the
 correct data from the start (match-ruby-converters-by-explicit-diffs), and
@@ -81,7 +87,18 @@ correct data from the start (match-ruby-converters-by-explicit-diffs), and
 |---|---|---|---|
 | SJIS-DoCoMo 0xF9A7, SJIS-KDDI 0xF65A, SJIS-SoftBank 0xF961 (and 0xF061) | U+2757 (EmojiSources.txt) | U+2762 | carrier-emoji-tables-to-final-mapping |
 | SJIS-KDDI 0xF3D1, SJIS-SoftBank 0xFBB0 (and 0xF6E9) | U+1F1EC U+1F1E7 (GB) | U+1F1FA U+1F1F0 (UK) | carrier-emoji-tables-to-final-mapping |
+<!-- Korean -->
+| EUC-KR 0xA2E8 (euc-kr-0xa2e8-postal-code-mark) | U+327E CIRCLED HANGUL IEUNG U | none (not converted) | euc-kr-postal-code-mark |
 
 Ruby's table is based on the draft WG2 N3585 (2009), not on the final WG2 N3835
 (2010-04-24). The SoftBank codes in parentheses are the same emoji through
 sjis-softbank-user-defined-area-as-softbank-emoji.
+
+<!-- Korean -->
+euc-kr-0xa2e8-postal-code-mark: KS X 1001:2002 added the postal code mark ㉾ at
+2-72 (0xA2E8), after `KSX1001.TXT` was made. U+327E CIRCLED HANGUL IEUNG U was
+added in Unicode 4.1 for it: `NamesList.txt` of the UCD annotates it as
+"postal code mark" (https://www.unicode.org/Public/17.0.0/ucd/NamesList.txt),
+and `DerivedAge.txt` gives 4.1. No table of the sources has it (the WHATWG
+`index-euc-kr.txt` of 2024-09-18 neither), so it is one rule in
+`tools/compat/korean.rb`, for EUC-KR only (CP949 follows Microsoft's table).

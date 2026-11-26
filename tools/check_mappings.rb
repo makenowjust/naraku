@@ -33,6 +33,8 @@ ENCODINGS = {
   'sjis_kddi' => 'SJIS-KDDI',
   'sjis_softbank' => 'SJIS-SoftBank',
   # ---- Korean (EUC-KR, CP949)
+  'euc_kr' => 'EUC-KR',
+  'cp949' => 'CP949',
 
   # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
 
@@ -71,6 +73,8 @@ RUBY_SIDE_FIXES = {
                        0xFBB0 => [[0x1F1EC, 0x1F1E7], [0x1F1FA, 0x1F1F0], 'carrier-emoji-tables-to-final-mapping'],
                        0xF6E9 => [[0x1F1EC, 0x1F1E7], [0x1F1FA, 0x1F1F0], 'carrier-emoji-tables-to-final-mapping'] },
   # ---- Korean (EUC-KR, CP949)
+  # euc-kr-0xa2e8-postal-code-mark (KS X 1001:2002): Ruby does not convert it.
+  'EUC-KR' => { 0xA2E8 => [[0x327E], nil, 'euc-kr-postal-code-mark'] },
 
   # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
 
