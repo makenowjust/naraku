@@ -116,8 +116,8 @@ The names of the original tables do not match the names of Ruby's encodings
 | IBM437, IBM737, IBM775, CP850, IBM852, CP852, IBM855, CP855, IBM857, IBM860..IBM866, IBM869 | `ascii` (consistent: `ibm<n>`, `cp<n>`) | `single_byte/CP<n>.TXT` (IBM852 and CP852 from `CP852.TXT`, IBM855 and CP855 from `CP855.TXT`); ASCII for 0x25 of IBM864 (`CP864.TXT` has ARABIC PERCENT SIGN), with the alignments ibm864-* |
 | IBM720 | `ascii` (consistent: `ibm720`) | `single_byte/ibm-720_P100-1997.ucm` (IBM's table as distributed by ICU; unicode.org has none, and Ruby's converter was made from it): the mappings `\|0` and `\|3`, with ASCII for 0x1A, 0x1C and 0x7F (IBM exchanges these controls) |
 | Windows-1258 | `ascii` (consistent: `windows_1258`) | `single_byte/CP1258.TXT` (no converter in Ruby) |
-| macCentEuro, macCroatian, macCyrillic, macGreek, macIceland, macRoman, macRomania, macThai, macTurkish | `ascii` (consistent: `mac_<name>`) | `single_byte/APPLE-<NAME>.TXT` (`APPLE-ROMANIAN.TXT` for macRomania; macCentEuro and macThai have no converter in Ruby), ASCII for 0x00..0x7F, with the alignments mac-* |
-| macUkraine | `ascii` (consistent: `mac_ukraine`) | `single_byte/APPLE-CYRILLIC.TXT` (`APPLE-UKRAINE.TXT` has no mappings: Apple merged Mac OS Ukrainian into Mac OS Cyrillic), with the alignment mac-ukraine-0xff-currency-sign |
+| macCentEuro, macCroatian, macCyrillic, macGreek, macIceland, macRoman, macRomania, macThai, macTurkish | `ascii` (consistent: `mac_<name>`) | `single_byte/APPLE-<NAME>.TXT` (`APPLE-ROMANIAN.TXT` for macRomania; macCentEuro and macThai have no converter in Ruby), ASCII for 0x00..0x7F (Apple's current tables; Ruby's older versions are fixed on Ruby's side) |
+| macUkraine | `ascii` (consistent: `mac_ukraine`) | `single_byte/APPLE-CYRILLIC.TXT` (`APPLE-UKRAINE.TXT` has no mappings: Apple merged Mac OS Ukrainian into Mac OS Cyrillic) |
 | GB1988 | `ascii` (consistent: `gb1988`) | none (ASCII; 0x80..0xFF unassigned, sources-for-encodings-without-converters) |
 
 - `JIS0201.TXT`: only the katakana part (0xA1..0xDF) is used. Its Roman part
@@ -140,13 +140,6 @@ each with its source in Ruby's conversion tables:
 | windows-1255-0xca-hebrew-point-holam-haser-for-vav | Windows-1255 0xCA | none (CP1255.TXT of 1998) | U+05BA (as Microsoft's later bestfit1255.txt) |
 | ibm864-0x9f-arabic-tail-fragment | IBM864 0x9F | none | U+FE73 ARABIC TAIL FRAGMENT |
 | ibm864-0xa7-euro-sign | IBM864 0xA7 | none | U+20AC EURO SIGN (CCSID 864) |
-| mac-croatian-0xbd-ohm-sign, mac-iceland-0xbd-ohm-sign, mac-roman-0xbd-ohm-sign, mac-romania-0xbd-ohm-sign, mac-turkish-0xbd-ohm-sign | 0xBD | U+03A9 GREEK CAPITAL LETTER OMEGA | U+2126 OHM SIGN (Apple's earlier tables) |
-| mac-croatian-0xdb-currency-sign, mac-iceland-0xdb-currency-sign, mac-roman-0xdb-currency-sign, mac-romania-0xdb-currency-sign | 0xDB | U+20AC EURO SIGN | U+00A4 CURRENCY SIGN (before Mac OS 8.5) |
-| mac-romania-0xaf-cedilla, -0xbf-, -0xde-, -0xdf- | macRomania 0xAF, 0xBF, 0xDE, 0xDF | U+0218..U+021B (comma below) | U+015E, U+015F, U+0162, U+0163 (cedilla) |
-| mac-cyrillic-0xa2-before-mac-os-9, -0xb6-, -0xff- | macCyrillic 0xA2, 0xB6, 0xFF | U+0490, U+0491, U+20AC | U+00A2, U+2202, U+00A4 (before Mac OS 9.0) |
-| mac-ukraine-0xff-currency-sign | macUkraine 0xFF | U+20AC EURO SIGN | U+00A4 CURRENCY SIGN |
-| mac-greek-0x9c-before-mac-os-9-2-2, mac-greek-0xff-before-mac-os-9-2-2 | macGreek 0x9C, 0xFF | U+20AC, U+00AD | U+00AD, none (before Mac OS 9.2.2) |
-| mac-greek-0xaf-ano-teleia | macGreek 0xAF | U+00B7 MIDDLE DOT | U+0387 GREEK ANO TELEIA |
 
 Where Ruby's converter is wrong and the integration fixes it, Naraku follows the
 correct data from the start (match-ruby-converters-by-explicit-diffs), and
@@ -157,6 +150,14 @@ correct data from the start (match-ruby-converters-by-explicit-diffs), and
 |---|---|---|---|
 | SJIS-DoCoMo 0xF9A7, SJIS-KDDI 0xF65A, SJIS-SoftBank 0xF961 (and 0xF061) | U+2757 (EmojiSources.txt) | U+2762 | carrier-emoji-tables-to-final-mapping |
 | SJIS-KDDI 0xF3D1, SJIS-SoftBank 0xFBB0 (and 0xF6E9) | U+1F1EC U+1F1E7 (GB) | U+1F1FA U+1F1F0 (UK) | carrier-emoji-tables-to-final-mapping |
+<!-- Single-byte -->
+| macCroatian, macIceland, macRoman, macRomania, macTurkish 0xBD | U+03A9 GREEK CAPITAL LETTER OMEGA | U+2126 OHM SIGN | mac-encodings-to-current-apple-tables |
+| macCroatian, macIceland, macRoman, macRomania 0xDB | U+20AC EURO SIGN (Mac OS 8.5) | U+00A4 CURRENCY SIGN | mac-encodings-to-current-apple-tables |
+| macRomania 0xAF, 0xBF, 0xDE, 0xDF | U+0218, U+0219, U+021A, U+021B (comma below) | U+015E, U+015F, U+0162, U+0163 (cedilla) | mac-encodings-to-current-apple-tables |
+| macCyrillic 0xA2, 0xB6, 0xFF | U+0490, U+0491, U+20AC (Mac OS 9.0) | U+00A2, U+2202, U+00A4 | mac-encodings-to-current-apple-tables |
+| macUkraine 0xFF | U+20AC (CYRILLIC.TXT) | U+00A4 | mac-encodings-to-current-apple-tables |
+| macGreek 0x9C, 0xFF | U+20AC, U+00AD (Mac OS 9.2.2) | U+00AD, none | mac-encodings-to-current-apple-tables |
+| macGreek 0xAF | U+00B7 MIDDLE DOT | U+0387 GREEK ANO TELEIA | mac-encodings-to-current-apple-tables |
 
 Ruby's table is based on the draft WG2 N3585 (2009), not on the final WG2 N3835
 (2010-04-24). The SoftBank codes in parentheses are the same emoji through

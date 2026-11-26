@@ -224,7 +224,8 @@ module CompatRules
   # The case mapping of strings: the case mapping of Unicode (as Ruby does it:
   # without contexts) restricted to the charset. A mapping is used only when
   # all its codes are in the charset; with `:turkic`, a Turkic mapping out of
-  # the charset falls back to the ordinary one.
+  # the charset falls back to the ordinary one, and a full mapping out of the
+  # charset to the simple one (case-map-falls-back-when-unmappable).
   def build_case_maps(cs, case_map, code_of, ascii_only)
     maps = []
     cs.codes.each do |code|
@@ -232,12 +233,15 @@ module CompatRules
       CASE_MAP_OPS.each do |op, type|
         %w[none ascii turkic].each do |option|
           next if option == 'ascii' && u >= 0x80
-          next if ascii_only && u >= 0x80
+          # Only the ASCII codes (not a non-ASCII code mapped to ASCII, e.g. JIS-Roman of Emacs-Mule).
+          next if ascii_only && (code >= 0x80 || u >= 0x80)
 
           to = map_case(case_map, type, code, u, option == 'turkic' ? :turkic : nil, code_of)
           # With the ASCII-only case mapping, a Turkic mapping out of ASCII is the ordinary one.
           to = nil if ascii_only && to&.any? { it >= 0x80 }
           to = map_case(case_map, type, code, u, nil, code_of) if to.nil? && option == 'turkic'
+          # case-map-falls-back-when-unmappable: the simple mapping when the full one is out of the charset.
+          to = map_case(case_map, type, code, u, nil, code_of, simple: true) if to.nil? && !ascii_only
           next if to.nil? || to == [code]
 
           maps << CompatCharset::CaseMap.new(op:, option:, code:, to:)
@@ -247,10 +251,12 @@ module CompatRules
     maps
   end
 
-  def map_case(case_map, type, code, u, language, code_of)
+  def map_case(case_map, type, code, u, language, code_of, simple: false)
     to =
       if type == :fold
-        case_map.fold([u], mode: :full, language:)
+        case_map.fold([u], mode: simple ? :simple : :full, language:)
+      elsif simple
+        case_map.simple_case_map(type, [u])
       else
         case_map.case_map(type, [u], language:)
       end

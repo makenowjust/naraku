@@ -128,19 +128,23 @@ class SingleByteTest < Minitest::Test
 
   # The alignments to Ruby's converters (match-ruby-converters-by-explicit-diffs).
   def test_alignments
-    assert E::MAC_ROMAN.has?(0xDB, 'Sc', mode: :consistent) # ¤ (before Mac OS 8.5)
-    assert E::MAC_ROMAN.has?(0xBD, 'Lu', mode: :consistent) # OHM SIGN
-    assert_equal [0xBD], E::MAC_ROMAN.fold(0xBD, mode: :consistent) # Ω folds to ω, which macRoman does not have
-    assert E::MAC_CYRILLIC.has?(0xA2, 'Sc', mode: :consistent) # ¢ (before Mac OS 9.0)
-    assert E::MAC_UKRAINE.has?(0xA2, 'Lu', mode: :consistent) # Ґ
-    assert E::MAC_UKRAINE.has?(0xFF, 'Sc', mode: :consistent) # ¤
-    assert E::MAC_GREEK.has?(0x9C, 'Cf', mode: :consistent) # SOFT HYPHEN (before Mac OS 9.2.2)
-    assert E::MAC_GREEK.has?(0xFF, 'Cn', mode: :consistent)
-    assert E::MAC_ROMANIA.has?(0xAF, 'Lu', mode: :consistent) # Ş
-    assert_equal [0xBF], E::MAC_ROMANIA.fold(0xAF, mode: :consistent) # ş
     assert E::WINDOWS_1255.has?(0xCA, 'Mn', mode: :consistent) # HEBREW POINT HOLAM HASER FOR VAV
     assert E::IBM864.has?(0xA7, 'Sc', mode: :consistent) # €
     assert E::IBM864.has?(0x9F, 'Lo', mode: :consistent) # ARABIC TAIL FRAGMENT
+  end
+
+  # The mac encodings follow Apple's current tables (Ruby's converters follow
+  # earlier versions: mac-encodings-to-current-apple-tables).
+  def test_mac_current_apple_tables
+    assert E::MAC_ROMAN.has?(0xDB, 'Sc', mode: :consistent) # € (Mac OS 8.5)
+    assert E::MAC_ROMAN.has?(0xBD, 'Lu', mode: :consistent) # Ω (GREEK CAPITAL LETTER OMEGA)
+    assert E::MAC_CYRILLIC.has?(0xA2, 'Lu', mode: :consistent) # Ґ (Mac OS 9.0)
+    assert_equal [0xB6], E::MAC_CYRILLIC.fold(0xA2, mode: :consistent) # ґ
+    assert E::MAC_UKRAINE.has?(0xFF, 'Sc', mode: :consistent) # €
+    assert E::MAC_GREEK.has?(0x9C, 'Sc', mode: :consistent) # € (Mac OS 9.2.2)
+    assert E::MAC_GREEK.has?(0xFF, 'Cf', mode: :consistent) # SOFT HYPHEN
+    assert E::MAC_ROMANIA.has?(0xAF, 'Lu', mode: :consistent) # Ș
+    assert_equal [0xBF], E::MAC_ROMANIA.fold(0xAF, mode: :consistent) # ș
   end
 
   # ==========================================================================
@@ -180,6 +184,31 @@ class SingleByteTest < Minitest::Test
     # The unassigned bytes stay as they are (windows-125x-unassigned-c1-cntrl).
     refute E::WINDOWS_1252.has?(0x81, 'Cntrl')
     assert E::WINDOWS_1257.has?(0x81, 'Cntrl')
+  end
+
+  # windows-125x-borrowed-character-types
+  def test_borrowed_character_types
+    w1250 = E::WINDOWS_1250
+    assert w1250.has?(0xA1, 'Alpha') # ˇ (MODIFIER LETTER CARON; ¡ in Windows-1252)
+    refute w1250.has?(0xA1, 'Punct')
+    refute w1250.has?(0xB2, 'Word') # ˛ (² in Windows-1252)
+    refute w1250.has?(0xBD, 'Word') # ˝ (½ in Windows-1252)
+    w1253 = E::WINDOWS_1253
+    refute w1253.has?(0xA1, 'Punct') # ΅ (‘ in ISO-8859-7)
+    assert w1253.has?(0xA5, 'Graph') # ¥ (unassigned in ISO-8859-7:1987)
+    refute w1253.has?(0xB6, 'Upper') # ¶ (Ά in ISO-8859-7)
+    refute w1253.has?(0xB6, 'Alpha')
+    w1257 = E::WINDOWS_1257
+    refute w1257.has?(0xA1, 'Graph') # unassigned (” in ISO-8859-13)
+    refute w1257.has?(0xFF, 'Punct') # ˙ (’ in ISO-8859-13)
+  end
+
+  # windows-1251-euro-trade-mark-numero-printable
+  def test_windows_1251_euro_trade_mark_numero_printable
+    [0x88, 0x99, 0xB9].each do |byte| # € ™ №
+      assert E::WINDOWS_1251.has?(byte, 'Graph'), byte.to_s(16)
+      assert E::WINDOWS_1251.has?(byte, 'Print'), byte.to_s(16)
+    end
   end
 
   # windows-1256-1255-874-own-tables
@@ -257,36 +286,35 @@ class SingleByteTest < Minitest::Test
     assert E::ISO_8859_7.has?(0xA4, 'Sc', mode: :consistent)
     # iso-8859-8-directional-marks-no-property
     refute E::ISO_8859_8.has?(0xFD, 'Graph')
-    # windows-1250-bytes-as-windows-1252
-    assert E::WINDOWS_1250.has?(0xA1, 'Punct') # ˇ
-    assert E::WINDOWS_1250.has?(0xBD, 'Word') # ˝
-    assert E::WINDOWS_1250.has?(0x83, 'Cntrl') # unassigned
-    # windows-1251-latin-1-symbols-punct, windows-1251-euro-trade-mark-numero-no-property, windows-1251-nbsp-not-blank
+    # windows-1251-latin-1-symbols-punct, windows-1251-nbsp-not-blank
     assert E::WINDOWS_1251.has?(0xA9, 'Punct') # ©
-    refute E::WINDOWS_1251.has?(0x88, 'Graph') # €
     refute E::WINDOWS_1251.has?(0xA0, 'Blank')
     assert E::WINDOWS_1251.has?(0xA0, 'Space')
-    # windows-1253-bytes-as-iso-8859-7
-    assert E::WINDOWS_1253.has?(0xA1, 'Punct') # ΅
-    refute E::WINDOWS_1253.has?(0xA5, 'Graph') # ¥
-    assert E::WINDOWS_1253.has?(0xB6, 'Upper') # ¶
-    # windows-1257-bytes-as-iso-8859-13
-    assert E::WINDOWS_1257.has?(0xA1, 'Graph') # unassigned
-    assert E::WINDOWS_1257.has?(0xFF, 'Punct') # ˙
+    # windows-125x-unassigned-c1-cntrl
+    assert E::WINDOWS_1250.has?(0x83, 'Cntrl') # unassigned
   end
 
   # ==========================================================================
-  # Behaviors that differ from Ruby 4.0.10 and are not in behavior-changes.md
-  # (see the report of this family)
+  # Case mapping
   # ==========================================================================
 
-  # Windows-1251: Onigmo's ctype table marks TAB as print, but `[[:print:]]`
+  # case-map-falls-back-when-unmappable: the full lowercase of İ ("i̇") is not
+  # in the charset, so the simple one (i) is used.
+  def test_dotted_capital_i_case_map
+    [[E::ISO_8859_3, 0xA9], [E::ISO_8859_9, 0xDD], [E::WINDOWS_1254, 0xDD]].each do |enc, i|
+      assert_equal 'i'.b, mapped(enc, :downcase, i.chr), enc.name
+      assert_equal 'i'.b, mapped(enc, :swapcase, i.chr), enc.name
+      assert_equal 'i'.b, mapped(enc, :downcase, i.chr, mode: :consistent), enc.name
+    end
+  end
+
+  # windows-1251-tab-print-property: Onigmo's ctype table marks TAB as print, but `[[:print:]]`
   # does not match it (an internal contradiction). Naraku answers no to both.
   def test_windows_1251_tab_not_print
     refute E::WINDOWS_1251.has?(0x09, 'Print')
   end
 
-  # Windows-1257 has no İ and ı, so :turkic falls back to the ordinary mapping
+  # windows-1257-turkic-case-map: Windows-1257 has no İ and ı, so :turkic falls back to the ordinary mapping
   # (Onigmo's windows_1257.c uses the bytes of ISO-8859-3, 0xA9 © and 0xB9 ¹).
   def test_windows_1257_turkic_case_map
     assert_equal 'i'.b, mapped(E::WINDOWS_1257, :downcase, 'I', :turkic)

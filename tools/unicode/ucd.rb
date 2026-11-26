@@ -367,6 +367,19 @@ module Unicode
       prop_value_aliases
     end
 
+    # Loads the simple case mappings of `UnicodeData.txt` (without SpecialCasing.txt):
+    # code => { upper:, lower:, title: } (single code points), for the codes with any.
+    def load_simple_case_map(version)
+      simple = {}
+      load_file(version, :ucd, 'UnicodeData.txt') do |code, *line|
+        next if code.start_with?('<')
+
+        upper, lower, title = line[11..13].map { |v| v.empty? ? nil : v.to_i(16) }
+        simple[code.to_i(16)] = { upper:, lower:, title: } if upper || lower || title
+      end
+      simple
+    end
+
     # Loads `UnicodeData.txt`, `SpecialCasing.txt`, and `CaseFolding.txt` from
     # the UCD for the given version, and returns a hash mapping code points to
     # their case mapping information.

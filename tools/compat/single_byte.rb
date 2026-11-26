@@ -161,68 +161,10 @@ module CompatRules
     reason: 'CP864.TXT of unicode.org leaves 0xA7 undefined; IBM\'s CCSID 864 adds the euro sign there.',
     source: 'Ruby enc/trans/ibm864-tbl.rb: ["A7",0x20AC], # Euro sign from CCSID 864.'
   )
-  # Ruby's converters of the mac encodings follow the versions of Apple's
-  # tables before the changes recorded in their headers.
-  {
-    'mac_croatian' => 'maccroatian', 'mac_iceland' => 'maciceland', 'mac_roman' => 'macroman',
-    'mac_romania' => 'macromania', 'mac_turkish' => 'macturkish'
-  }.each do |name, ruby|
-    alignment(
-      id: "#{name.tr('_', '-')}-0xbd-ohm-sign", charset: name, code: 0xBD, from: 0x03A9, to: 0x2126,
-      reason: 'Apple\'s table maps 0xBD to GREEK CAPITAL LETTER OMEGA since it changed it from OHM SIGN to its ' \
-              'canonical decomposition (recorded in the header of the table); Ruby keeps OHM SIGN.',
-      source: "Ruby enc/trans/#{ruby}-tbl.rb: [\"BD\",0x2126]."
-    )
-  end
-  {
-    'mac_croatian' => 'maccroatian', 'mac_iceland' => 'maciceland', 'mac_roman' => 'macroman', 'mac_romania' => 'macromania'
-  }.each do |name, ruby|
-    alignment(
-      id: "#{name.tr('_', '-')}-0xdb-currency-sign", charset: name, code: 0xDB, from: 0x20AC, to: 0x00A4,
-      reason: 'Apple changed 0xDB from CURRENCY SIGN to EURO SIGN for Mac OS 8.5 (recorded in the header of the ' \
-              'table); Ruby keeps CURRENCY SIGN.',
-      source: "Ruby enc/trans/#{ruby}-tbl.rb: [\"DB\",0xA4]."
-    )
-  end
-  {
-    0xAF => [0x0218, 0x015E], 0xBF => [0x0219, 0x015F], 0xDE => [0x021A, 0x0162], 0xDF => [0x021B, 0x0163]
-  }.each do |code, (from, to)|
-    alignment(
-      id: format('mac-romania-0x%02x-cedilla', code), charset: 'mac_romania', code:, from:, to:,
-      reason: 'Apple\'s table maps the S and T of Romanian to the letters with comma below (U+0218..U+021B, since ' \
-              'Unicode 3.0; recorded in the header of the table); Ruby keeps the letters with cedilla of the first ' \
-              'versions of the table.',
-      source: format('Ruby enc/trans/macromania-tbl.rb: ["%02X",0x%X].', code, to)
-    )
-  end
-  { 0xA2 => [0x0490, 0x00A2], 0xB6 => [0x0491, 0x2202], 0xFF => [0x20AC, 0x00A4] }.each do |code, (from, to)|
-    alignment(
-      id: format('mac-cyrillic-0x%02x-before-mac-os-9', code), charset: 'mac_cyrillic', code:, from:, to:,
-      reason: 'Apple changed Mac OS Cyrillic for Mac OS 9.0 (0xA2, 0xB6 and 0xFF; recorded in the header of the ' \
-              'table); Ruby keeps the earlier Cyrillic currency sign variant.',
-      source: format('Ruby enc/trans/maccyrillic-tbl.rb: ["%02X",0x%X].', code, to)
-    )
-  end
-  alignment(
-    id: 'mac-ukraine-0xff-currency-sign', charset: 'mac_ukraine', code: 0xFF, from: 0x20AC, to: 0x00A4,
-    reason: 'Apple merged Mac OS Ukrainian into Mac OS Cyrillic for Mac OS 9.0 and changed 0xFF to EURO SIGN ' \
-            '(UKRAINE.TXT); Ruby keeps the CURRENCY SIGN of the Ukrainian currency sign variant.',
-    source: 'Ruby enc/trans/macukraine-tbl.rb: ["FF",0xA4].'
-  )
-  { 0x9C => [0x20AC, 0x00AD], 0xFF => [0x00AD, nil] }.each do |code, (from, to)|
-    alignment(
-      id: format('mac-greek-0x%02x-before-mac-os-9-2-2', code), charset: 'mac_greek', code:, from:, to:,
-      reason: 'Apple changed 0x9C from SOFT HYPHEN to EURO SIGN and 0xFF from undefined to SOFT HYPHEN for Mac OS ' \
-              '9.2.2 (recorded in the header of the table); Ruby keeps the earlier version.',
-      source: 'Ruby enc/trans/macgreek-tbl.rb: ["9C",0xAD], and no 0xFF.'
-    )
-  end
-  alignment(
-    id: 'mac-greek-0xaf-ano-teleia', charset: 'mac_greek', code: 0xAF, from: 0x00B7, to: 0x0387,
-    reason: 'Apple\'s table maps 0xAF to MIDDLE DOT, the canonical decomposition of GREEK ANO TELEIA (recorded in ' \
-            'the header of the table); Ruby keeps GREEK ANO TELEIA.',
-    source: 'Ruby enc/trans/macgreek-tbl.rb: ["AF",0x387].'
-  )
+  # The mac encodings follow Apple's current tables. Ruby's converters follow
+  # the versions before the changes recorded in the headers of the tables;
+  # the integration fixes them (mac-encodings-to-current-apple-tables,
+  # RUBY_SIDE_FIXES of tools/check_mappings.rb).
 
   SINGLE_BYTE_CHARSETS.each do |name, (encoding, file, options)|
     define_single_byte_charset(name, encoding, file, **(options || {}))
@@ -242,7 +184,11 @@ module CompatRules
   # quirks: windows-1252-1250-times-divide-fold,
   # windows-1252-macron-inverted-question-fold, iso-8859-16-euro-quote-fold,
   # windows-1253-pilcrow-alpha-tonos-fold, greek-final-sigma-fold,
-  # windows-125x-c1-area-printable and windows-1256-1255-874-own-tables.
+  # windows-125x-c1-area-printable, windows-1256-1255-874-own-tables,
+  # windows-125x-borrowed-character-types (the bytes of Windows-1250, 1253 and
+  # 1257 with the character types of Windows-1252, ISO-8859-7 and ISO-8859-13),
+  # windows-1251-euro-trade-mark-numero-printable, windows-1251-tab-print-property
+  # and windows-1257-turkic-case-map.
   #
   # Windows-1255, Windows-1256 and Windows-874 are replicas of ISO-8859-8,
   # ISO-8859-6 and ISO-8859-11 in Ruby, with the tables of those
@@ -396,38 +342,12 @@ module CompatRules
   )
 
   quirk(
-    id: 'windows-1250-bytes-as-windows-1252',
-    charsets: %w[windows_1250],
-    rule: 'Some bytes have the properties of the characters of Windows-1252 there in Onigmo\'s Windows-1252 table: ' \
-          'ˇ (0xA1, as ¡) is `[[:punct:]]` and not alpha; ˛ (0xB2, as ²) and ˝ (0xBD, as ½) are `[[:word:]]`; the ' \
-          'unassigned 0x83, 0x88 and 0x98 (as ƒ ˆ ˜) are `[[:cntrl:]]`.',
-    meaning: 'Onigmo\'s table of Windows-1250 keeps the bits of Windows-1252 at these bytes.',
-    source: 'enc/windows_1250.c: EncCP1250_CtypeTable (0x01a0 at 0xA1, 0x10a0 at 0xB2 and 0xBD, 0x0008 at 0x83, ' \
-            '0x88, 0x98).',
-    props: lambda { |_cs, members, _by_const|
-      %w[ALPHA ALNUM WORD LOWER].each { members[it] -= [0xA1] }
-      members['XPOSIXPUNCT'] |= [0xA1]
-      members['WORD'] |= [0xB2, 0xBD]
-      members['CNTRL'] |= [0x83, 0x88, 0x98]
-    }
-  )
-
-  quirk(
     id: 'windows-1251-latin-1-symbols-punct',
     charsets: %w[windows_1251],
     rule: '¤ ¦ © ¬ ® ° ± µ (0xA4, 0xA6, 0xA9, 0xAC, 0xAE, 0xB0, 0xB1, 0xB5) are `[[:punct:]]`.',
     meaning: 'Onigmo\'s hand-written table. In Unicode, they are symbols (Sc, So, Sm) and µ is Ll.',
     source: 'enc/windows_1251.c: EncCP1251_CtypeTable.',
     props: ->(_cs, members, _by_const) { members['XPOSIXPUNCT'] |= [0xA4, 0xA6, 0xA9, 0xAC, 0xAE, 0xB0, 0xB1, 0xB5] }
-  )
-
-  quirk(
-    id: 'windows-1251-euro-trade-mark-numero-no-property',
-    charsets: %w[windows_1251],
-    rule: '€ (0x88), ™ (0x99) and № (0xB9) have no property.',
-    meaning: 'Onigmo\'s hand-written table. In Unicode, they are symbols (graph and print).',
-    source: 'enc/windows_1251.c: EncCP1251_CtypeTable (0 at 0x88, 0x99 and 0xB9).',
-    props: ->(_cs, members, _by_const) { single_byte_no_property(members, [0x88, 0x99, 0xB9]) }
   )
 
   quirk(
@@ -441,52 +361,25 @@ module CompatRules
 
   quirk(
     id: 'windows-125x-unassigned-c1-cntrl',
-    charsets: %w[windows_1251 windows_1253 windows_1254 windows_1255 windows_1257 windows_874],
-    rule: 'Some unassigned bytes of 0x80..0x9F are `[[:cntrl:]]`: 0x98 of Windows-1251; 0x81 0x88 0x8A 0x8C..0x90 ' \
+    charsets: %w[windows_1250 windows_1251 windows_1253 windows_1254 windows_1255 windows_1257 windows_874],
+    rule: 'Some unassigned bytes of 0x80..0x9F are `[[:cntrl:]]`: 0x83 0x88 0x98 of Windows-1250; 0x98 of ' \
+          'Windows-1251; 0x81 0x88 0x8A 0x8C..0x90 ' \
           '0x98 0x9A 0x9C..0x9F of Windows-1253; 0x8D..0x90 0x9D 0x9E of Windows-1254; 0x81 0x83 0x88 0x8A 0x8C 0x90 ' \
           '0x98 0x9A 0x9C 0x9F of Windows-1257; all of Windows-1255 and Windows-874.',
     meaning: 'Onigmo\'s tables mark these bytes as the C1 controls of ISO-8859. The fix windows-125x-c1-area-printable ' \
              '(and windows-1256-1255-874-own-tables) gives the assigned characters there their properties; the ' \
              'unassigned bytes stay as they are.',
-    source: 'enc/windows_1251.c, windows_1253.c, windows_1254.c, windows_1257.c: the ctype tables (0x0008); ' \
+    source: 'enc/windows_1250.c, windows_1251.c, windows_1253.c, windows_1254.c, windows_1257.c: the ctype tables ' \
+            '(0x0008); ' \
             'Windows-1255 and Windows-874 have the tables of enc/iso_8859_8.c and iso_8859_11.c.',
     props: lambda { |cs, members, _by_const|
       members['CNTRL'] |= {
+        'windows_1250' => [0x83, 0x88, 0x98],
         'windows_1251' => [0x98],
         'windows_1253' => [0x81, 0x88, 0x8A, *0x8C..0x90, 0x98, 0x9A, *0x9C..0x9F],
         'windows_1254' => [*0x8D..0x90, 0x9D, 0x9E],
         'windows_1257' => [0x81, 0x83, 0x88, 0x8A, 0x8C, 0x90, 0x98, 0x9A, 0x9C, 0x9F],
       }.fetch(cs.name) { (0x80..0x9F).reject { cs.unicode.key?(it) } }
-    }
-  )
-
-  quirk(
-    id: 'windows-1253-bytes-as-iso-8859-7',
-    charsets: %w[windows_1253],
-    rule: 'Some bytes have the properties of the characters of ISO-8859-7 there: ΅ (0xA1, as ‘) is `[[:punct:]]`; ' \
-          '¤ ¥ ® (0xA4, 0xA5, 0xAE, unassigned in ISO-8859-7:1987) have no property; ¶ (0xB6, as Ά) is ' \
-          '`[[:alpha:]]`, `[[:upper:]]`, `[[:alnum:]]` and `[[:word:]]`.',
-    meaning: 'Onigmo\'s table of Windows-1253 keeps the bits of ISO-8859-7 at these bytes (the case folding of ¶ ' \
-             'as Ά is fixed: windows-1253-pilcrow-alpha-tonos-fold).',
-    source: 'enc/windows_1253.c: EncCP1253_CtypeTable.',
-    props: lambda { |_cs, members, _by_const|
-      members['XPOSIXPUNCT'] |= [0xA1]
-      single_byte_no_property(members, [0xA4, 0xA5, 0xAE])
-      %w[ALPHA UPPER ALNUM WORD].each { members[it] |= [0xB6] }
-    }
-  )
-
-  quirk(
-    id: 'windows-1257-bytes-as-iso-8859-13',
-    charsets: %w[windows_1257],
-    rule: 'Some bytes have the properties of the characters of ISO-8859-13 there: the unassigned 0xA1 and 0xA5 (as ” ' \
-          'and „) are `[[:graph:]]`, `[[:print:]]` and `[[:punct:]]`; ´ (0xB4, as “) and ˙ (0xFF, as ’) are ' \
-          '`[[:punct:]]`.',
-    meaning: 'Onigmo\'s table of Windows-1257 keeps the bits of ISO-8859-13 at these bytes.',
-    source: 'enc/windows_1257.c: EncCP1257_CtypeTable (0x01a0 at 0xA1, 0xA5, 0xB4 and 0xFF).',
-    props: lambda { |_cs, members, _by_const|
-      %w[GRAPH PRINT XPOSIXPUNCT].each { members[it] |= [0xA1, 0xA5] }
-      members['XPOSIXPUNCT'] |= [0xB4, 0xFF]
     }
   )
 end

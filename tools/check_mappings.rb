@@ -132,6 +132,43 @@ RUBY_SIDE_FIXES = {
 
   # ---- Single-byte (the remaining single-byte encodings)
 
+  # Ruby's mac converters follow Apple's tables before the changes recorded in their headers.
+  'macCroatian' => {
+    0xBD => [[0x03A9], [0x2126], 'mac-encodings-to-current-apple-tables'],
+    0xDB => [[0x20AC], [0x00A4], 'mac-encodings-to-current-apple-tables'],
+  },
+  'macCyrillic' => {
+    0xA2 => [[0x0490], [0x00A2], 'mac-encodings-to-current-apple-tables'],
+    0xB6 => [[0x0491], [0x2202], 'mac-encodings-to-current-apple-tables'],
+    0xFF => [[0x20AC], [0x00A4], 'mac-encodings-to-current-apple-tables'],
+  },
+  'macGreek' => {
+    0x9C => [[0x20AC], [0x00AD], 'mac-encodings-to-current-apple-tables'],
+    0xAF => [[0x00B7], [0x0387], 'mac-encodings-to-current-apple-tables'],
+    0xFF => [[0x00AD], nil, 'mac-encodings-to-current-apple-tables'],
+  },
+  'macIceland' => {
+    0xBD => [[0x03A9], [0x2126], 'mac-encodings-to-current-apple-tables'],
+    0xDB => [[0x20AC], [0x00A4], 'mac-encodings-to-current-apple-tables'],
+  },
+  'macRoman' => {
+    0xBD => [[0x03A9], [0x2126], 'mac-encodings-to-current-apple-tables'],
+    0xDB => [[0x20AC], [0x00A4], 'mac-encodings-to-current-apple-tables'],
+  },
+  'macRomania' => {
+    0xAF => [[0x0218], [0x015E], 'mac-encodings-to-current-apple-tables'],
+    0xBD => [[0x03A9], [0x2126], 'mac-encodings-to-current-apple-tables'],
+    0xBF => [[0x0219], [0x015F], 'mac-encodings-to-current-apple-tables'],
+    0xDB => [[0x20AC], [0x00A4], 'mac-encodings-to-current-apple-tables'],
+    0xDE => [[0x021A], [0x0162], 'mac-encodings-to-current-apple-tables'],
+    0xDF => [[0x021B], [0x0163], 'mac-encodings-to-current-apple-tables'],
+  },
+  'macTurkish' => {
+    0xBD => [[0x03A9], [0x2126], 'mac-encodings-to-current-apple-tables'],
+  },
+  'macUkraine' => {
+    0xFF => [[0x20AC], [0x00A4], 'mac-encodings-to-current-apple-tables'],
+  },
 }.freeze
 
 failures = []

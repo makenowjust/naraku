@@ -172,7 +172,7 @@ GENERATED_HEADER_RULES = {
       "src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
       {
         deps: ['tools/gen_compat_charset.rb', 'tools/compat_charset.rb', 'tools/compat_rules.rb', *FileList['tools/compat/*.rb'],
-               *FileList['tools/compat/mappings/**/*.{TXT,txt}'], *UNICODE_RUBY_SOURCES],
+               *FileList['tools/compat/mappings/**/*.{TXT,txt,ucm}'], *UNICODE_RUBY_SOURCES],
         command: "ruby tools/gen_compat_charset.rb #{UNICODE_VERSION} #{name} #{symbol} #{scheme} " \
                  "> src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
       },
@@ -183,7 +183,7 @@ GENERATED_HEADER_RULES = {
       "src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
       {
         deps: ['tools/gen_consistent_charset.rb', 'tools/compat_charset.rb', 'tools/compat_rules.rb', *FileList['tools/compat/*.rb'],
-               *FileList['tools/compat/mappings/**/*.{TXT,txt}'], *UNICODE_RUBY_SOURCES],
+               *FileList['tools/compat/mappings/**/*.{TXT,txt,ucm}'], *UNICODE_RUBY_SOURCES],
         command: "ruby tools/gen_consistent_charset.rb #{UNICODE_VERSION} #{name} #{symbol} #{scheme} " \
                  "> src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
       },
