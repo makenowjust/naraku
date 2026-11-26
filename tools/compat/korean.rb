@@ -23,6 +23,16 @@ module CompatRules
     (0x00..0x7F).each { unicode[it] = it }
     read_mapping('KSX1001.TXT', 2).each { |ksc, u| unicode[ksc | 0x8080] = u }
     align(name, unicode)
+    # euc-kr-0xa2e8-postal-code-mark (unmappable-codes-by-reason: missing-in-ruby-converter):
+    # KS X 1001:2002 added the postal code mark at 2-72 (0xA2E8). U+327E
+    # CIRCLED HANGUL IEUNG U was added in Unicode 4.1 for it (NamesList.txt:
+    # "* postal code mark"; DerivedAge.txt: 4.1). KSX1001.TXT (older) and
+    # Ruby's converter do not have it (a difference fixed on Ruby's side,
+    # RUBY_SIDE_FIXES of tools/check_mappings.rb). Not in CP949: Microsoft's
+    # table has no 0xA2E8.
+    raise 'KSX1001.TXT maps 0xA2E8' if unicode.key?(0xA2E8)
+
+    unicode[0xA2E8] = 0x327E
     # Every double-byte code of the EUC-KR structure is a valid character, mapped or not.
     codes = (unicode.keys + EUC_KR_DOUBLE_CODES).uniq.sort
     Charset.new(name:, encoding: 'EUC-KR', codes:, unicode:, place: {})
