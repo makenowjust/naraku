@@ -40,6 +40,31 @@ class CharsetTest < Minitest::Test
     # ---- Special
 
     # ---- Single-byte
+    'iso_8859_2' => [Naraku::Encoding::ISO_8859_2],
+    'iso_8859_3' => [Naraku::Encoding::ISO_8859_3],
+    'iso_8859_4' => [Naraku::Encoding::ISO_8859_4],
+    'iso_8859_5' => [Naraku::Encoding::ISO_8859_5],
+    'iso_8859_6' => [Naraku::Encoding::ISO_8859_6],
+    'iso_8859_7' => [Naraku::Encoding::ISO_8859_7],
+    'iso_8859_8' => [Naraku::Encoding::ISO_8859_8],
+    'iso_8859_9' => [Naraku::Encoding::ISO_8859_9],
+    'iso_8859_10' => [Naraku::Encoding::ISO_8859_10],
+    'iso_8859_11' => [Naraku::Encoding::ISO_8859_11, Naraku::Encoding::TIS_620],
+    'iso_8859_13' => [Naraku::Encoding::ISO_8859_13],
+    'iso_8859_14' => [Naraku::Encoding::ISO_8859_14],
+    'iso_8859_15' => [Naraku::Encoding::ISO_8859_15],
+    'iso_8859_16' => [Naraku::Encoding::ISO_8859_16],
+    'koi8_r' => [Naraku::Encoding::KOI8_R],
+    'koi8_u' => [Naraku::Encoding::KOI8_U],
+    'windows_1250' => [Naraku::Encoding::WINDOWS_1250],
+    'windows_1251' => [Naraku::Encoding::WINDOWS_1251],
+    'windows_1252' => [Naraku::Encoding::WINDOWS_1252],
+    'windows_1253' => [Naraku::Encoding::WINDOWS_1253],
+    'windows_1254' => [Naraku::Encoding::WINDOWS_1254],
+    'windows_1255' => [Naraku::Encoding::WINDOWS_1255],
+    'windows_1256' => [Naraku::Encoding::WINDOWS_1256],
+    'windows_1257' => [Naraku::Encoding::WINDOWS_1257],
+    'windows_874' => [Naraku::Encoding::WINDOWS_874],
 
   }.freeze
 
