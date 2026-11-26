@@ -92,6 +92,7 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_shift_jis;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_jp;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_31j;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp51932;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_eucjp_ms;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_jis_2004;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_shift_jis_2004;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf_16le;

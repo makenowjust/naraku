@@ -29,6 +29,7 @@ CONSISTENT_CHARSETS = {
   'euc_jp' => %w[nk_charset_euc_jp_consistent NK_SCHEME_EUC_JP],
   'windows_31j' => %w[nk_charset_windows_31j_consistent NK_SCHEME_SHIFT_JIS],
   'cp51932' => %w[nk_charset_cp51932_consistent NK_SCHEME_EUC_JP],
+  'eucjp_ms' => %w[nk_charset_eucjp_ms_consistent NK_SCHEME_EUC_JP],
   'euc_jis_2004' => %w[nk_charset_euc_jis_2004_consistent NK_SCHEME_EUC_JP],
   'shift_jis_2004' => %w[nk_charset_shift_jis_2004_consistent NK_SCHEME_SHIFT_JIS],
 }.freeze

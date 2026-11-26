@@ -481,6 +481,7 @@ void Init_naraku_encoding(void) {
   define_encoding("EUC_JP", "EUC-JP", &nk_encoding_euc_jp);
   define_encoding("WINDOWS_31J", "Windows-31J", &nk_encoding_windows_31j);
   define_encoding("CP51932", "CP51932", &nk_encoding_cp51932);
+  define_encoding("EUCJP_MS", "eucJP-ms", &nk_encoding_eucjp_ms);
   define_encoding("EUC_JIS_2004", "EUC-JIS-2004", &nk_encoding_euc_jis_2004);
   define_encoding("SHIFT_JIS_2004", "Shift_JIS-2004", &nk_encoding_shift_jis_2004);
   define_encoding("UTF_16LE", "UTF-16LE", &nk_encoding_utf_16le);

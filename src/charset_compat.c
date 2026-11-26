@@ -16,5 +16,6 @@
 #include ".gen/charset_euc_jp_consistent.gen.h"
 #include ".gen/charset_windows_31j_consistent.gen.h"
 #include ".gen/charset_cp51932_consistent.gen.h"
+#include ".gen/charset_eucjp_ms_consistent.gen.h"
 #include ".gen/charset_euc_jis_2004_consistent.gen.h"
 #include ".gen/charset_shift_jis_2004_consistent.gen.h"

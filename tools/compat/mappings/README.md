@@ -13,10 +13,20 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 | `CP932.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP932.TXT | 2026-11-26T02:49Z | `c9bc0b0cd42e0fbcb82a09635bb5abed86afbdd4abc9e76fa5716638217cb59f` |
 | `euc-jis-2004-std.txt` | https://x0213.org/codetable/euc-jis-2004-std.txt | 2026-11-26T02:49Z | `efcf5545f25abc359796ecebededdfb13b44d3cfe4f9c82aa42e3b9aae80c281` |
 | `sjis-0213-2004-std.txt` | https://x0213.org/codetable/sjis-0213-2004-std.txt | 2026-11-26T02:49Z | `0def02d3e7a05b126318338a4b71cf30d281816ef6b340c74bd3e906df1ee21a` |
+| `eucjp-ms/eucJP-0201A.txt` | https://web.archive.org/web/19981201034114id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0201A.txt | 2026-11-26T03:22Z | `d39d1d4967278af9a53268f68621399a1744783ef4e47bb58cc0e73977cc7b57` |
+| `eucjp-ms/eucJP-0208M.txt` | https://web.archive.org/web/20000915202321id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0208M.txt | 2026-11-26T03:21Z | `e352ceb40f26dc812f41bfdc657a1e4ff3e51a25c7bf85351c8a3712e35e6d71` |
+| `eucjp-ms/eucJP-0212M.txt` | https://web.archive.org/web/20000915202338id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0212M.txt | 2026-11-26T03:21Z | `9d10055a9c74038365053067093eeef3e698d01b7a2a4b03f5525e4aeb3df6bb` |
+| `eucjp-ms/eucJP-13th.txt` | https://web.archive.org/web/19981205194352id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-13th.txt | 2026-11-26T03:21Z | `d95b9841f5f295ba7001bbb89d36b7d5a3f0a8ae94704ca8d2f1f65d3c5c70e4` |
+| `eucjp-ms/eucJP-udc.txt` | https://web.archive.org/web/19981205012155id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-udc.txt | 2026-11-26T03:21Z | `ee4de99424de328e648e292eefbcaaed077a7906b3a02e25635c9cc2b6e2b482` |
+| `eucjp-ms/eucJP-ibmext.txt` | https://web.archive.org/web/19981201230401id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-ibmext.txt | 2026-11-26T03:21Z | `a553946b869c71a833d8c1ad55d992a8e9f1b2e1e3a75765ae0b63b7e63f3583` |
 
 The files of unicode.org are © Unicode, Inc. See the terms of use noted in each
 file (https://www.unicode.org/terms_of_use.html). The files of x0213.org are
-distributed under the terms noted in each file.
+distributed under the terms noted in each file. The files of `eucjp-ms/` are the
+tables of TOG/JVC CDE/Motif Technical WG (the appendix of "日本語 EUC・シフト JIS
+と UCS とのコード変換仕様", archived at
+https://web.archive.org/web/19990202134611/http://www.opengroup.or.jp:80/jvc/cde/appendix.html;
+the original site no longer serves them).
 
 The names of the original tables do not match the names of Ruby's encodings
 (e.g. WHATWG's `shift_jis` is Windows-31J). The tables for each Ruby encoding:
@@ -27,6 +37,9 @@ The names of the original tables do not match the names of Ruby's encodings
 | ISO-8859-1 | `iso_8859_1` | `8859-1.TXT` |
 | Windows-31J | `windows_31j` | `CP932.TXT` (its lines without a mapping, such as the lead bytes, are not entries), and the user-defined area 0xF040..0xF9FC mapped to U+E000..U+E757 in order (windows-31j-user-defined-area-to-private-use, as Ruby's converter and Microsoft's) |
 | EUC-JP | `euc_jp` | ASCII for 0x00..0x7F, the katakana part of `JIS0201.TXT` after 0x8E (SS2), `JIS0208.TXT` (its second column is the JIS code; the EUC code is it with 0x8080) for the double-byte characters, and `JIS0212.TXT` after 0x8F (SS3) for the triple-byte ones, with the alignments euc-jp-* |
+| eucJP-ms | (consistent only) | ASCII for 0x00..0x7F, and the tables of eucJP-ms in the appendix: `eucJP-0201A.txt`, `eucJP-0208M.txt`, `eucJP-0212M.txt`, `eucJP-13th.txt`, `eucJP-udc.txt` and `eucJP-ibmext.txt` |
+| CP51932 | (consistent only) | ASCII for 0x00..0x7F, and `CP932.TXT` in the EUC form (rows 1..94, and the katakana after SS2) |
+| EUC-JIS-2004, Shift_JIS-2004 | (consistent only) | ASCII for 0x00..0x7F, and `euc-jis-2004-std.txt` or `sjis-0213-2004-std.txt` (a code mapped to a sequence has no single character), with the alignments jis-x0213-1-17-fullwidth-macron and jis-x0213-1-79-fullwidth-yen for EUC-JIS-2004 |
 | Shift_JIS (the JIS flavor: 0x8160 is U+301C) | `shift_jis` | ASCII for 0x00..0x7F, the katakana part of `JIS0201.TXT` for 0xA1..0xDF, `JIS0208.TXT` (its first column is the Shift_JIS code) for the double-byte characters, and the alignments shift-jis-0x815c-em-dash and shift-jis-0x815f-fullwidth-reverse-solidus |
 
 - `JIS0201.TXT`: only the katakana part (0xA1..0xDF) is used. Its Roman part

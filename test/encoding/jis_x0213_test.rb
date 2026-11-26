@@ -2,10 +2,11 @@
 
 require_relative '../test_helper'
 
-# Tests of the consistent charsets of the replicas of EUC-JP (CP51932 and
-# EUC-JIS-2004) and of Shift_JIS-2004, with expected values.
+# Tests of the consistent charsets of the replicas of EUC-JP (eucJP-ms,
+# CP51932 and EUC-JIS-2004) and of Shift_JIS-2004, with expected values.
 class JisX0213Test < Minitest::Test
   CP51932 = Naraku::Encoding::CP51932
+  EUCJP_MS = Naraku::Encoding::EUCJP_MS
   EUC_JIS_2004 = Naraku::Encoding::EUC_JIS_2004
   SHIFT_JIS_2004 = Naraku::Encoding::SHIFT_JIS_2004
 
@@ -55,5 +56,18 @@ class JisX0213Test < Minitest::Test
     assert_equal [0xFCF1], CP51932.fold(0xADB5, mode: :consistent) # Ⅰ → ⅰ (row 92)
     assert CP51932.has?(0xF9A1, 'Han', mode: :consistent) # 纊
     assert CP51932.has?(0x8FB0A1, 'Cn', mode: :consistent)
+  end
+
+  def test_eucjp_ms
+    assert_equal [0xA3E1], EUCJP_MS.fold(0xA3C1) # Ａ (the compat charset of EUC-JP)
+    # The NEC special characters (row 13) and the IBM extensions (plane 2,
+    # rows 83..84): the Roman numerals are one class (consistent-charset-case-fold).
+    assert_equal [0x8FF3F3], EUCJP_MS.fold(0xADB5, mode: :consistent) # Ⅰ → ⅰ (IBM)
+    assert_equal [0x8FF3F3], EUCJP_MS.fold(0x8FF3FD, mode: :consistent) # Ⅰ (IBM) → ⅰ
+    # The user-defined areas map to the private use area.
+    assert EUCJP_MS.has?(0xF5A1, 'Co', mode: :consistent)
+    assert EUCJP_MS.has?(0x8FFEFE, 'Co', mode: :consistent)
+    # JIS X 0212 in the Windows style: 0x8FA2B7 is FULLWIDTH TILDE.
+    assert EUCJP_MS.has?(0x8FA2B7, 'Sm', mode: :consistent)
   end
 end

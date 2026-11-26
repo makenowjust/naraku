@@ -20,7 +20,7 @@ version = ARGV[0] or abort 'usage: check_mappings.rb VERSION'
 abort "the mappings are checked against Ruby #{version} (this is #{RUBY_VERSION})" unless version == RUBY_VERSION
 
 ENCODINGS = { 'ascii' => 'US-ASCII', 'iso_8859_1' => 'ISO-8859-1', 'shift_jis' => 'Shift_JIS', 'euc_jp' => 'EUC-JP',
-              'windows_31j' => 'Windows-31J', 'cp51932' => 'CP51932', 'euc_jis_2004' => 'EUC-JIS-2004' }.freeze
+              'windows_31j' => 'Windows-31J', 'cp51932' => 'CP51932', 'eucjp_ms' => 'eucJP-ms', 'euc_jis_2004' => 'EUC-JIS-2004' }.freeze
 
 def bytes_of(code)
   if code < 0x100 then [code].pack('C')

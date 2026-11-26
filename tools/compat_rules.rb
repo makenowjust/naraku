@@ -299,6 +299,19 @@ module CompatRules
       double.each { place[it] ||= sjis_row_cell(it) }
       codes = (unicode.keys + double).uniq.sort
       Charset.new(name:, encoding: 'Windows-31J', codes:, unicode:, place:)
+    when 'eucjp_ms'
+      # eucJP-ms of TOG/JVC CDE/Motif Technical WG ("Microsoft Windows 3.51
+      # style"): the tables eucJP-0201A, -0208M, -0212M, -13th, -udc and -ibmext.
+      unicode = {}
+      (0x00..0x7F).each { unicode[it] = it }
+      %w[eucJP-0201A eucJP-0208M eucJP-0212M eucJP-13th eucJP-udc eucJP-ibmext].each do |table|
+        read_mapping("eucjp-ms/#{table}.txt", 2).each { |code, u| unicode[code] = u }
+      end
+      align(name, unicode)
+      trail = (0xA1..0xFE).to_a
+      codes = (unicode.keys + trail.map { 0x8E00 | it } + trail.product(trail).map { |a, b| (a << 8) | b } +
+               trail.product(trail).map { |a, b| 0x8F0000 | (a << 8) | b }).uniq.sort
+      Charset.new(name:, encoding: 'eucJP-ms', codes:, unicode:, place: {})
     when 'cp51932'
       # CP51932: the characters of Windows-31J in the rows 1..94 (CP932.TXT),
       # in the EUC form, and the katakana after SS2.

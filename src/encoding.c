@@ -60,6 +60,12 @@ const nk_encoding_t nk_encoding_cp51932 = {
   .charset_v = &nk_charset_cp51932_consistent,
 };
 
+const nk_encoding_t nk_encoding_eucjp_ms = {
+  .scheme = NK_SCHEME_EUC_JP,
+  .charset = &nk_charset_euc_jp_compat,
+  .charset_v = &nk_charset_eucjp_ms_consistent,
+};
+
 const nk_encoding_t nk_encoding_euc_jis_2004 = {
   .scheme = NK_SCHEME_EUC_JP,
   .charset = &nk_charset_euc_jp_compat,

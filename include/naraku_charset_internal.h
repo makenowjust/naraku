@@ -201,6 +201,7 @@ extern const nk_charset_t nk_charset_euc_jp_consistent;
 extern const nk_charset_t nk_charset_windows_31j_compat;
 extern const nk_charset_t nk_charset_windows_31j_consistent;
 extern const nk_charset_t nk_charset_cp51932_consistent;
+extern const nk_charset_t nk_charset_eucjp_ms_consistent;
 extern const nk_charset_t nk_charset_euc_jis_2004_consistent;
 extern const nk_charset_t nk_charset_shift_jis_2004_consistent;
 
