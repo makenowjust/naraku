@@ -234,6 +234,18 @@ class CharsetTest < Minitest::Test
     end
     assert_equal [0x212A], UTF_8.fold(0x212A, :ascii_only)
     assert_equal [0xC9], ISO_8859_1.fold(0xC9, :ascii_only)
+    # NK_FOLD_ASCII_ONLY takes precedence over the others (typed-bit-flags).
+    assert_equal [0x69], UTF_8.fold(0x49, :ascii_only, :turkish_azeri)
+    assert_equal [0x17F], UTF_8.fold(0x17F, :ascii_only, :full)
+  end
+
+  # A bit other than those of nk_fold_flag_t is invalid (typed-bit-flags).
+  def test_invalid_fold_flags
+    invalid = 1 << 5
+    assert_equal [], UTF_8.fold(0x41, invalid)
+    assert_equal [], UTF_8.unfold([0x61], invalid)
+    error = assert_raises(Naraku::Error) { UTF_8.each_fold(invalid) { nil } }
+    assert_equal 'invalid case folding flags', error.message
   end
 
   # ==========================================================================

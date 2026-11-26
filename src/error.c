@@ -135,6 +135,8 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"charset is not available for this encoding";
     case NK_ERR_INVALID_CASEMAP_TAILORING:
       return (const uint8_t*)"invalid tailoring for this case mapping";
+    case NK_ERR_INVALID_FOLD_FLAGS:
+      return (const uint8_t*)"invalid case folding flags";
   }
 
   return (const uint8_t*)"BUG: unknown error";

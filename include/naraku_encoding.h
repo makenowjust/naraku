@@ -178,7 +178,12 @@ nk_encoding_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_
 // ============================================================================
 
 /**
- * Flags for case folding.
+ * Flags for case folding (a set of bits, bitwise OR).
+ *
+ * `NK_FOLD_ASCII_ONLY` takes precedence: with it, the other flags have no
+ * effect. A value with a bit other than these is invalid: `nk_encoding_fold`
+ * and `nk_encoding_unfold` return 0, and `nk_encoding_each_fold` and
+ * `nk_encoding_each_fold_class` return `NK_ERR_INVALID_FOLD_FLAGS`.
  */
 typedef enum {
   /** Simple 1-to-1 case folding (the default). */
@@ -187,9 +192,12 @@ typedef enum {
   NK_FOLD_FULL = 1U << 0,
   /** Turkish/Azeri rules (`I` to `ı`, `İ` to `i`). Only for the Unicode charset. */
   NK_FOLD_TURKISH_AZERI = 1U << 1,
-  /** ASCII-only case folding. Cannot be combined with the others. */
+  /** ASCII-only case folding. The other flags have no effect with it. */
   NK_FOLD_ASCII_ONLY = 1U << 2,
 } nk_fold_flag_t;
+
+/** All the flags of `nk_fold_flag_t`. */
+#define NK_FOLD_ALL_FLAGS (NK_FOLD_FULL | NK_FOLD_TURKISH_AZERI | NK_FOLD_ASCII_ONLY)
 
 /**
  * The maximum number of codes a code folds to.
@@ -204,7 +212,7 @@ typedef enum {
 /**
  * Writes the case folding of `code` to `out_codes` (`NK_MAX_FOLD_LEN` codes)
  * and returns the number of the written codes (at least 1; a code without
- * case folding folds to itself).
+ * case folding folds to itself), or 0 for invalid `flags`.
  *
  * The equivalence classes are limited to the codes of the charset, and a
  * multi-code folding is used only when all of its codes are in the charset
@@ -234,7 +242,7 @@ typedef struct {
  * ones.
  *
  * Writes at most `cap` items to `out_items`, and returns the total number of
- * the items (which may be larger than `cap`).
+ * the items (which may be larger than `cap`), or 0 for invalid `flags`.
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_unfold(

@@ -160,6 +160,8 @@ class CaseMapTest < Minitest::Test
     assert_equal NK_ERR_INVALID_CASEMAP_TAILORING, map(UTF_8, :fold, u('I'), :lithuanian)[2]
     assert_equal [], UTF_8.case_map_code(:fold, 0x49, :lithuanian)
     assert_raises(ArgumentError) { UTF_8.case_map(:downcase, u('I'), :turkic, :lithuanian) }
+    # A value out of nk_casemap_tailoring_t.
+    assert_equal NK_ERR_INVALID_CASEMAP_TAILORING, UTF_8.send(:_case_map, 1, 4, 'a', nil, 0, 0)[2]
   end
 
   def test_state_continues_over_calls

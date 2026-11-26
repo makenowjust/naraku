@@ -72,9 +72,11 @@ typedef enum {
 #define NK_SCHEME_COUNT 22
 
 /**
- * Flags of a scheme.
+ * Flags of a scheme (a set of bits, bitwise OR). They are read from
+ * `nk_scheme_info_t` (Naraku sets them; there is no invalid combination to
+ * pass).
  */
-enum {
+typedef enum {
   /** Bytes 0x00..0x7F are the ASCII characters. */
   NK_SCHEME_FLAG_ASCII_COMPATIBLE = 1U << 0,
   /** Codes are Unicode code points. */
@@ -89,7 +91,7 @@ enum {
   NK_SCHEME_FLAG_BACK_LINEAR = 1U << 5,
   /** The scheme is declared but not implemented yet (M1). */
   NK_SCHEME_FLAG_UNIMPLEMENTED = 1U << 15,
-};
+} nk_scheme_flag_t;
 
 /**
  * Constant information of a scheme.
@@ -99,7 +101,7 @@ typedef struct {
   uint8_t max_len;
   /** A first byte below this value is a single-byte character (0x80, 0x100 or 0). */
   uint16_t single_byte_below;
-  uint32_t flags;
+  nk_scheme_flag_t flags;
   /**
    * The set of the bytes that are single-byte characters by themselves, as a
    * bitmap (bit `b % 64` of `single_byte_chars[b / 64]`). It is not always a
