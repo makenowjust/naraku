@@ -4,7 +4,8 @@
 
 #include "generated/name2cprop.gen.h"
 
-// The name is looked up in the table of tools/gen_cprop_names.rb: it is
+// The name is looked up in the table of tools/gen_cprop_names.rb (the names
+// of the properties of characters and of strings): it is
 // normalized (a name longer than the longest one stops there), hashed by words
 // of 8 bytes, the hash chooses a bucket and its displacement a slot, and the
 // name of the slot is compared with it.
@@ -41,7 +42,9 @@ static inline uint64_t cprop_name_word(const uint8_t* p) {
          ((uint64_t)p[4] << 32) | ((uint64_t)p[5] << 40) | ((uint64_t)p[6] << 48) | ((uint64_t)p[7] << 56);
 }
 
-nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_cprop_t* out_cprop) {
+// Looks up the name in the table, and writes the property of its slot (a
+// property of strings with CPROP_NAME_STRING_PROP_FLAG).
+static nk_error_t lookup_name(const uint8_t* name, size_t n, uint16_t* out_value) {
   // The normalized name, and 8 bytes of zeros after it (for its last word).
   uint8_t normalized[CPROP_NAME_MAX_BYTES + 8];
   size_t len = 0;
@@ -79,7 +82,33 @@ nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_cprop_t* out_cprop) 
   if ((entry & 63) != len || memcmp(CPROP_NAME_POOL + (entry >> 6), normalized, len) != 0) {
     return NK_ERR_INVALID_CHAR_PROP_NAME;
   }
-  *out_cprop = (nk_cprop_t)CPROP_NAME_CPROPS[slot];
+  *out_value = CPROP_NAME_CPROPS[slot];
+  return NK_SUCCESS;
+}
+
+nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_cprop_t* out_cprop) {
+  uint16_t value;
+  nk_error_t err = lookup_name(name, n, &value);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if ((value & CPROP_NAME_STRING_PROP_FLAG) != 0) {
+    return NK_ERR_INVALID_CHAR_PROP_NAME;
+  }
+  *out_cprop = (nk_cprop_t)value;
+  return NK_SUCCESS;
+}
+
+nk_error_t nk_prop_name_lookup(const uint8_t* name, size_t n, nk_prop_name_t* out_prop) {
+  uint16_t value;
+  nk_error_t err = lookup_name(name, n, &value);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  bool string = (value & CPROP_NAME_STRING_PROP_FLAG) != 0;
+  out_prop->kind = string ? NK_PROP_NAME_STRING : NK_PROP_NAME_CHAR;
+  out_prop->cprop = string ? 0 : (nk_cprop_t)value;
+  out_prop->string_prop = string ? (nk_string_prop_t)(value & ~CPROP_NAME_STRING_PROP_FLAG) : 0;
   return NK_SUCCESS;
 }
 

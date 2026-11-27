@@ -1,9 +1,12 @@
 /**
- * The lookup of the names of the properties (`nk_prop_lookup`), against the
- * table it uses (src/encoding/generated/name2cprop.gen.h):
+ * The lookup of the names of the properties (`nk_prop_lookup` and
+ * `nk_prop_name_lookup`), against the table they use
+ * (src/encoding/generated/name2cprop.gen.h):
  *
  * - Every name of the table is found, with its property, also written with
- *   other cases and with `_`, `-` and spaces between its characters.
+ *   other cases and with `_`, `-` and spaces between its characters:
+ *   `nk_prop_name_lookup` finds the properties of characters and of strings,
+ *   and `nk_prop_lookup` only the properties of characters.
  * - A name that is not in the table is not found: the names changed by a
  *   character (replaced, removed, added, doubled), their prefixes, names
  *   longer than the longest one, the empty name, and names with a byte out of
@@ -24,7 +27,7 @@
 typedef struct {
   const char* name;
   size_t len;
-  nk_cprop_t cprop;
+  uint16_t value;  // a property of strings with CPROP_NAME_STRING_PROP_FLAG
 } name_entry_t;
 
 static int compare_names(const void* a, const void* b) {
@@ -41,7 +44,7 @@ static name_entry_t* sorted_names(void) {
   for (size_t i = 0; i < CPROP_NAME_SLOT_COUNT; i++) {
     names[i].name = CPROP_NAME_POOL + (CPROP_NAME_SLOTS[i] >> 6);
     names[i].len = CPROP_NAME_SLOTS[i] & 63;
-    names[i].cprop = (nk_cprop_t)CPROP_NAME_CPROPS[i];
+    names[i].value = CPROP_NAME_CPROPS[i];
   }
   qsort(names, CPROP_NAME_SLOT_COUNT, sizeof(name_entry_t), compare_names);
   return names;
@@ -49,13 +52,13 @@ static name_entry_t* sorted_names(void) {
 
 // The property of the normalized name `name`, by a binary search; false when
 // it is not a name.
-static bool find_sorted(const name_entry_t* names, const uint8_t* name, size_t len, nk_cprop_t* out) {
+static bool find_sorted(const name_entry_t* names, const uint8_t* name, size_t len, uint16_t* out) {
   name_entry_t key = {(const char*)name, len, 0};
   const name_entry_t* found = bsearch(&key, names, CPROP_NAME_SLOT_COUNT, sizeof(name_entry_t), compare_names);
   if (found == NULL) {
     return false;
   }
-  *out = found->cprop;
+  *out = found->value;
   return true;
 }
 
@@ -72,28 +75,57 @@ static void check_lookup(
   if (len > 0) {
     memcpy(exact, name, len);
   }
-  nk_cprop_t expected = 0;
+  uint16_t expected = 0;
   bool known = find_sorted(names, normalized, normalized_len, &expected);
+  bool string = (expected & CPROP_NAME_STRING_PROP_FLAG) != 0;
+  uint32_t expected_id = (uint32_t)(expected & ~CPROP_NAME_STRING_PROP_FLAG);
   nk_cprop_t cprop = 0;
   nk_error_t err = nk_prop_lookup(exact, len, &cprop);
-  if (known) {
+  nk_prop_name_t prop = {NK_PROP_NAME_CHAR, 0, 0};
+  nk_error_t name_err = nk_prop_name_lookup(exact, len, &prop);
+  if (known && !string) {
     CHECK(
-      err == NK_SUCCESS && cprop == expected,
+      err == NK_SUCCESS && cprop == expected_id,
       "\"%.*s\": %d, cprop %u (expected %u)",
       (int)len,
       (const char*)name,
       (int)err,
       cprop,
-      expected
+      expected_id
     );
   } else {
     CHECK(
       err == NK_ERR_INVALID_CHAR_PROP_NAME,
-      "\"%.*s\" is found: %d, cprop %u",
+      "\"%.*s\" is found as a property of characters: %d, cprop %u",
       (int)len,
       (const char*)name,
       (int)err,
       cprop
+    );
+  }
+  if (known) {
+    nk_prop_name_kind_t kind = string ? NK_PROP_NAME_STRING : NK_PROP_NAME_CHAR;
+    CHECK(
+      name_err == NK_SUCCESS && prop.kind == kind && prop.cprop == (string ? 0 : expected_id) &&
+        prop.string_prop == (string ? expected_id : 0),
+      "\"%.*s\": %d, kind %d, cprop %u, string prop %u (expected kind %d, %u)",
+      (int)len,
+      (const char*)name,
+      (int)name_err,
+      (int)prop.kind,
+      prop.cprop,
+      prop.string_prop,
+      (int)kind,
+      expected_id
+    );
+  } else {
+    CHECK(
+      name_err == NK_ERR_INVALID_CHAR_PROP_NAME,
+      "\"%.*s\" is found: %d, kind %d",
+      (int)len,
+      (const char*)name,
+      (int)name_err,
+      (int)prop.kind
     );
   }
   free(exact);

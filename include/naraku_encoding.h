@@ -217,10 +217,52 @@ typedef uint32_t nk_cprop_t;
  * `name` is ASCII bytes. The resolution does not depend on any charset:
  * whether `\p{...}` may name the property is decided by the parser.
  *
- * Returns `NK_ERR_INVALID_CHAR_PROP_NAME` if the name is unknown.
+ * Returns `NK_ERR_INVALID_CHAR_PROP_NAME` if the name is unknown, also for
+ * the name of a property of strings (`nk_prop_name_lookup` finds both).
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_cprop_t* out_cprop);
+
+/**
+ * A property of strings (`NK_STRING_PROP_*` of `naraku_cprop_names.h`): the
+ * properties of strings of emoji (`RGI_Emoji` and its parts), whose members
+ * are strings of one or more characters. Numbered apart from `nk_cprop_t`.
+ */
+typedef uint32_t nk_string_prop_t;
+
+/**
+ * The kind of property a name (as in `\p{...}`) names.
+ */
+typedef enum {
+  /** A property of characters (`nk_cprop_t`). */
+  NK_PROP_NAME_CHAR = 0,
+  /** A property of strings (`nk_string_prop_t`). */
+  NK_PROP_NAME_STRING = 1,
+} nk_prop_name_kind_t;
+
+/**
+ * The property a name names: `cprop` for `NK_PROP_NAME_CHAR`, and
+ * `string_prop` for `NK_PROP_NAME_STRING` (the other field is 0).
+ */
+typedef struct {
+  nk_prop_name_kind_t kind;
+  nk_cprop_t cprop;
+  nk_string_prop_t string_prop;
+} nk_prop_name_t;
+
+/**
+ * Resolves a property name (as in `\p{...}`) to a property of characters or
+ * of strings, with one lookup of the same table as `nk_prop_lookup` (the names
+ * are matched in the same way).
+ *
+ * `name` is ASCII bytes. The resolution does not depend on any charset:
+ * whether `\p{...}` may name the property is decided by the parser (and
+ * `nk_encoding_string_prop_strings` answers for the properties of strings).
+ *
+ * Returns `NK_ERR_INVALID_CHAR_PROP_NAME` if the name is unknown.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_prop_name_lookup(const uint8_t* name, size_t n, nk_prop_name_t* out_prop);
 
 /**
  * How a charset has a property.

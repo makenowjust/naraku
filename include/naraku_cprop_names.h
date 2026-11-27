@@ -977,3 +977,17 @@
 
 #define NK_MAX_CPROP 915
 #define NK_MAX_DEFAULT_SUPPORT_CPROP 192
+
+// =============================================================================
+// Properties of strings (`nk_string_prop_t`; the last one is the union of the others):
+// =============================================================================
+
+#define NK_STRING_PROP_BASIC_EMOJI 0
+#define NK_STRING_PROP_EMOJI_KEYCAP_SEQUENCE 1
+#define NK_STRING_PROP_RGI_EMOJI_MODIFIER_SEQUENCE 2
+#define NK_STRING_PROP_RGI_EMOJI_FLAG_SEQUENCE 3
+#define NK_STRING_PROP_RGI_EMOJI_TAG_SEQUENCE 4
+#define NK_STRING_PROP_RGI_EMOJI_ZWJ_SEQUENCE 5
+#define NK_STRING_PROP_RGI_EMOJI 6
+
+#define NK_MAX_STRING_PROP 6
