@@ -17,7 +17,7 @@ compile only the encodings of prism's minimal build
 ```c
 typedef struct {
   nk_scheme_t scheme;
-  const struct nk_constant_start_set *constant_start;
+  const struct nk_constant_start_set* constant_start;
 } nk_prism_encoding_t;
 ```
 
@@ -31,7 +31,7 @@ that begin a constant name of its compat charset.
 ## `nk_prism_encoding_starts_constant`
 
 ```c
-_Bool nk_prism_encoding_starts_constant(const nk_prism_encoding_t *enc, uint32_t code, uint32_t unicode_version);
+bool nk_prism_encoding_starts_constant(const nk_prism_encoding_t* enc, uint32_t code, uint32_t unicode_version);
 ```
 
 Returns whether the character `code` begins a constant name of Ruby (as

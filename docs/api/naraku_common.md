@@ -7,7 +7,7 @@
 6 macros without a description.
 
 ```c
-#define NARAKU_EXPORTED_FUNCTION 
+#define NARAKU_EXPORTED_FUNCTION
 #define NARAKU_EXPORTED_DATA extern
 #define NARAKU_ARG_UNUSED __attribute__((unused))
 #define NARAKU_FALLTHROUGH __attribute__((fallthrough))

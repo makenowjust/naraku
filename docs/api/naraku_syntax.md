@@ -6,12 +6,15 @@
 
 ```c
 typedef enum {
-  NK_PBUF_VIEW = 0,
-  NK_PBUF_OWNED = 1,
+  NK_PBUF_VIEW,
+  NK_PBUF_OWNED,
 } nk_pbuf_type_t;
 ```
 
 Enumeration of pattern buffer types.
+
+- `NK_PBUF_VIEW` = 0
+- `NK_PBUF_OWNED` = 1
 
 ## `nk_pbuf_t`
 
@@ -19,8 +22,8 @@ Enumeration of pattern buffer types.
 typedef struct {
   nk_pbuf_type_t type;
   size_t cap;
-  const uint8_t *bytes;
-  const uint8_t *bytes_end;
+  const uint8_t* bytes;
+  const uint8_t* bytes_end;
 } nk_pbuf_t;
 ```
 
@@ -214,25 +217,25 @@ typedef union nk_node nk_node_t;
 ```c
 typedef enum {
   NK_NODE_TYPE_UNKNOWN = 0,
-  NK_NODE_TYPE_LITERAL = 1,
-  NK_NODE_TYPE_CHAR_CLASS = 2,
-  NK_NODE_TYPE_CHAR_TYPE = 3,
-  NK_NODE_TYPE_CHAR_PROP = 4,
-  NK_NODE_TYPE_DOT = 5,
-  NK_NODE_TYPE_NEWLINE = 6,
-  NK_NODE_TYPE_GRAPHEME_CLUSTER = 7,
-  NK_NODE_TYPE_KEEP = 8,
-  NK_NODE_TYPE_BACK_REF = 9,
-  NK_NODE_TYPE_CALL = 10,
-  NK_NODE_TYPE_ASSERTION = 11,
-  NK_NODE_TYPE_QUANTIFIER = 12,
-  NK_NODE_TYPE_CAPTURE = 13,
-  NK_NODE_TYPE_GROUP = 14,
-  NK_NODE_TYPE_ATOMIC = 15,
-  NK_NODE_TYPE_ABSENCE = 16,
-  NK_NODE_TYPE_CONDITIONAL = 17,
-  NK_NODE_TYPE_CONCAT = 18,
-  NK_NODE_TYPE_ALT = 19,
+  NK_NODE_TYPE_LITERAL,
+  NK_NODE_TYPE_CHAR_CLASS,
+  NK_NODE_TYPE_CHAR_TYPE,
+  NK_NODE_TYPE_CHAR_PROP,
+  NK_NODE_TYPE_DOT,
+  NK_NODE_TYPE_NEWLINE,
+  NK_NODE_TYPE_GRAPHEME_CLUSTER,
+  NK_NODE_TYPE_KEEP,
+  NK_NODE_TYPE_BACK_REF,
+  NK_NODE_TYPE_CALL,
+  NK_NODE_TYPE_ASSERTION,
+  NK_NODE_TYPE_QUANTIFIER,
+  NK_NODE_TYPE_CAPTURE,
+  NK_NODE_TYPE_GROUP,
+  NK_NODE_TYPE_ATOMIC,
+  NK_NODE_TYPE_ABSENCE,
+  NK_NODE_TYPE_CONDITIONAL,
+  NK_NODE_TYPE_CONCAT,
+  NK_NODE_TYPE_ALT
 } nk_node_type_t;
 ```
 
@@ -240,6 +243,27 @@ Enumeration of node types.
 
 The `type` field in `nk_node_base_t` indicates the actual type of the node,
 which determines which member of the `nk_node` union is valid.
+
+- `NK_NODE_TYPE_UNKNOWN` = 0
+- `NK_NODE_TYPE_LITERAL` = 1
+- `NK_NODE_TYPE_CHAR_CLASS` = 2
+- `NK_NODE_TYPE_CHAR_TYPE` = 3
+- `NK_NODE_TYPE_CHAR_PROP` = 4
+- `NK_NODE_TYPE_DOT` = 5
+- `NK_NODE_TYPE_NEWLINE` = 6
+- `NK_NODE_TYPE_GRAPHEME_CLUSTER` = 7
+- `NK_NODE_TYPE_KEEP` = 8
+- `NK_NODE_TYPE_BACK_REF` = 9
+- `NK_NODE_TYPE_CALL` = 10
+- `NK_NODE_TYPE_ASSERTION` = 11
+- `NK_NODE_TYPE_QUANTIFIER` = 12
+- `NK_NODE_TYPE_CAPTURE` = 13
+- `NK_NODE_TYPE_GROUP` = 14
+- `NK_NODE_TYPE_ATOMIC` = 15
+- `NK_NODE_TYPE_ABSENCE` = 16
+- `NK_NODE_TYPE_CONDITIONAL` = 17
+- `NK_NODE_TYPE_CONCAT` = 18
+- `NK_NODE_TYPE_ALT` = 19
 
 ## `struct nk_node_base`
 
@@ -259,7 +283,7 @@ Base structure for all regex AST nodes.
 struct nk_literal_node {
   nk_node_base_t base;
   nk_pbuf_t buf;
-  _Bool is_ignore_case;
+  bool is_ignore_case;
   nk_fold_flag_t fold_flags;
 };
 ```
@@ -271,51 +295,78 @@ Structure representing a literal node in the regex AST.
 ```c
 typedef enum {
   NK_CHAR_CLASS_ITEM_TYPE_CODE = 0,
-  NK_CHAR_CLASS_ITEM_TYPE_RANGE = 1,
-  NK_CHAR_CLASS_ITEM_TYPE_CHAR_TYPE = 2,
-  NK_CHAR_CLASS_ITEM_TYPE_POSIX_CHAR_CLASS = 3,
-  NK_CHAR_CLASS_ITEM_TYPE_CHAR_PROP = 4,
-  NK_CHAR_CLASS_ITEM_TYPE_NESTED_CHAR_CLASS = 5,
+  NK_CHAR_CLASS_ITEM_TYPE_RANGE,
+  NK_CHAR_CLASS_ITEM_TYPE_CHAR_TYPE,
+  NK_CHAR_CLASS_ITEM_TYPE_POSIX_CHAR_CLASS,
+  NK_CHAR_CLASS_ITEM_TYPE_CHAR_PROP,
+  NK_CHAR_CLASS_ITEM_TYPE_NESTED_CHAR_CLASS,
 } nk_char_class_item_type_t;
 ```
 
 Enumeration of character class item types.
+
+- `NK_CHAR_CLASS_ITEM_TYPE_CODE` = 0
+- `NK_CHAR_CLASS_ITEM_TYPE_RANGE` = 1
+- `NK_CHAR_CLASS_ITEM_TYPE_CHAR_TYPE` = 2
+- `NK_CHAR_CLASS_ITEM_TYPE_POSIX_CHAR_CLASS` = 3
+- `NK_CHAR_CLASS_ITEM_TYPE_CHAR_PROP` = 4
+- `NK_CHAR_CLASS_ITEM_TYPE_NESTED_CHAR_CLASS` = 5
 
 ## `nk_char_type_t`
 
 ```c
 typedef enum {
   NK_CHAR_TYPE_WORD = 0,
-  NK_CHAR_TYPE_DIGIT = 1,
-  NK_CHAR_TYPE_SPACE = 2,
-  NK_CHAR_TYPE_HEX_DIGIT = 3,
+  NK_CHAR_TYPE_DIGIT,
+  NK_CHAR_TYPE_SPACE,
+  NK_CHAR_TYPE_HEX_DIGIT,
 } nk_char_type_t;
 ```
 
 Enumeration of character types (e.g., `\w`, `\d`, `\s`, `\h`).
+
+- `NK_CHAR_TYPE_WORD` = 0
+- `NK_CHAR_TYPE_DIGIT` = 1
+- `NK_CHAR_TYPE_SPACE` = 2
+- `NK_CHAR_TYPE_HEX_DIGIT` = 3
 
 ## `nk_posix_char_class_t`
 
 ```c
 typedef enum {
   NK_POSIX_CHAR_CLASS_ALNUM = 0,
-  NK_POSIX_CHAR_CLASS_ALPHA = 1,
-  NK_POSIX_CHAR_CLASS_BLANK = 2,
-  NK_POSIX_CHAR_CLASS_CNTRL = 3,
-  NK_POSIX_CHAR_CLASS_DIGIT = 4,
-  NK_POSIX_CHAR_CLASS_GRAPH = 5,
-  NK_POSIX_CHAR_CLASS_LOWER = 6,
-  NK_POSIX_CHAR_CLASS_PRINT = 7,
-  NK_POSIX_CHAR_CLASS_PUNCT = 8,
-  NK_POSIX_CHAR_CLASS_SPACE = 9,
-  NK_POSIX_CHAR_CLASS_UPPER = 10,
-  NK_POSIX_CHAR_CLASS_XDIGIT = 11,
-  NK_POSIX_CHAR_CLASS_ASCII = 12,
-  NK_POSIX_CHAR_CLASS_WORD = 13,
+  NK_POSIX_CHAR_CLASS_ALPHA,
+  NK_POSIX_CHAR_CLASS_BLANK,
+  NK_POSIX_CHAR_CLASS_CNTRL,
+  NK_POSIX_CHAR_CLASS_DIGIT,
+  NK_POSIX_CHAR_CLASS_GRAPH,
+  NK_POSIX_CHAR_CLASS_LOWER,
+  NK_POSIX_CHAR_CLASS_PRINT,
+  NK_POSIX_CHAR_CLASS_PUNCT,
+  NK_POSIX_CHAR_CLASS_SPACE,
+  NK_POSIX_CHAR_CLASS_UPPER,
+  NK_POSIX_CHAR_CLASS_XDIGIT,
+  NK_POSIX_CHAR_CLASS_ASCII,
+  NK_POSIX_CHAR_CLASS_WORD,
 } nk_posix_char_class_t;
 ```
 
 Enumeration of POSIX character classes (e.g., `[[:digit:]]`).
+
+- `NK_POSIX_CHAR_CLASS_ALNUM` = 0
+- `NK_POSIX_CHAR_CLASS_ALPHA` = 1
+- `NK_POSIX_CHAR_CLASS_BLANK` = 2
+- `NK_POSIX_CHAR_CLASS_CNTRL` = 3
+- `NK_POSIX_CHAR_CLASS_DIGIT` = 4
+- `NK_POSIX_CHAR_CLASS_GRAPH` = 5
+- `NK_POSIX_CHAR_CLASS_LOWER` = 6
+- `NK_POSIX_CHAR_CLASS_PRINT` = 7
+- `NK_POSIX_CHAR_CLASS_PUNCT` = 8
+- `NK_POSIX_CHAR_CLASS_SPACE` = 9
+- `NK_POSIX_CHAR_CLASS_UPPER` = 10
+- `NK_POSIX_CHAR_CLASS_XDIGIT` = 11
+- `NK_POSIX_CHAR_CLASS_ASCII` = 12
+- `NK_POSIX_CHAR_CLASS_WORD` = 13
 
 ## `struct nk_char_class_item`
 
@@ -324,7 +375,32 @@ struct nk_char_class_item {
   nk_char_class_item_type_t type;
   size_t span_offset;
   size_t span_length;
-  union (unnamed union at include/naraku_syntax.h:175:3) data;
+  union {
+    uint32_t code;
+    struct {
+      uint32_t begin_code;
+      uint32_t end_code;
+    } range;
+    struct {
+      bool is_positive;
+      bool is_ascii_only;
+      nk_char_type_t char_type;
+    } char_type;
+    struct {
+      bool is_positive;
+      bool is_ascii_only;
+      nk_posix_char_class_t posix_char_class;
+    } posix_char_class;
+    struct {
+      bool is_positive;
+      nk_cprop_t cprop;
+    } char_prop;
+    struct {
+      bool is_positive;
+      size_t unions_len;
+      struct nk_char_class_union** unions;
+    } nested_char_class;
+  } data;
 };
 ```
 
@@ -333,7 +409,37 @@ Structure representing an item in a character class.
 ## `nk_char_class_item_t`
 
 ```c
-typedef struct nk_char_class_item nk_char_class_item_t;
+typedef struct nk_char_class_item {
+  nk_char_class_item_type_t type;
+  size_t span_offset;
+  size_t span_length;
+  union {
+    uint32_t code;
+    struct {
+      uint32_t begin_code;
+      uint32_t end_code;
+    } range;
+    struct {
+      bool is_positive;
+      bool is_ascii_only;
+      nk_char_type_t char_type;
+    } char_type;
+    struct {
+      bool is_positive;
+      bool is_ascii_only;
+      nk_posix_char_class_t posix_char_class;
+    } posix_char_class;
+    struct {
+      bool is_positive;
+      nk_cprop_t cprop;
+    } char_prop;
+    struct {
+      bool is_positive;
+      size_t unions_len;
+      struct nk_char_class_union** unions;
+    } nested_char_class;
+  } data;
+} nk_char_class_item_t;
 ```
 
 Structure representing an item in a character class.
@@ -345,7 +451,7 @@ struct nk_char_class_union {
   size_t span_offset;
   size_t span_length;
   size_t items_len;
-  nk_char_class_item_t **items;
+  nk_char_class_item_t** items;
 };
 ```
 
@@ -354,7 +460,12 @@ Structure representing a union of character class items.
 ## `nk_char_class_union_t`
 
 ```c
-typedef struct nk_char_class_union nk_char_class_union_t;
+typedef struct nk_char_class_union {
+  size_t span_offset;
+  size_t span_length;
+  size_t items_len;
+  nk_char_class_item_t** items;
+} nk_char_class_union_t;
 ```
 
 Structure representing a union of character class items.
@@ -364,12 +475,12 @@ Structure representing a union of character class items.
 ```c
 struct nk_char_class_node {
   nk_node_base_t base;
-  _Bool is_strict;
-  _Bool is_ignore_case;
+  bool is_strict;
+  bool is_ignore_case;
   nk_fold_flag_t fold_flags;
-  _Bool is_positive;
+  bool is_positive;
   size_t unions_len;
-  nk_char_class_union_t **unions;
+  nk_char_class_union_t** unions;
 };
 ```
 
@@ -380,10 +491,10 @@ Structure representing a character class node in the regex AST.
 ```c
 struct nk_char_type_node {
   nk_node_base_t base;
-  _Bool is_ignore_case;
+  bool is_ignore_case;
   nk_fold_flag_t fold_flags;
-  _Bool is_positive;
-  _Bool is_ascii_only;
+  bool is_positive;
+  bool is_ascii_only;
   nk_char_type_t char_type;
 };
 ```
@@ -396,9 +507,9 @@ Structure representing a character type node in the regex AST
 ```c
 struct nk_char_prop_node {
   nk_node_base_t base;
-  _Bool is_ignore_case;
+  bool is_ignore_case;
   nk_fold_flag_t fold_flags;
-  _Bool is_positive;
+  bool is_positive;
   nk_cprop_t cprop;
 };
 ```
@@ -411,7 +522,7 @@ Structure representing a character property node in the regex AST
 ```c
 struct nk_dot_node {
   nk_node_base_t base;
-  _Bool allows_newline;
+  bool allows_newline;
 };
 ```
 
@@ -452,26 +563,29 @@ Structure representing a keep node in the regex AST (i.e., `\K`).
 ```c
 typedef enum {
   NK_REF_TARGET_KIND_CAPTURE_NUM = 0,
-  NK_REF_TARGET_KIND_NAME = 1,
+  NK_REF_TARGET_KIND_NAME,
 } nk_ref_target_kind_t;
 ```
 
 Enumeration of reference target kinds used by back references and
 conditionals.
 
+- `NK_REF_TARGET_KIND_CAPTURE_NUM` = 0
+- `NK_REF_TARGET_KIND_NAME` = 1
+
 ## `struct nk_back_ref_node`
 
 ```c
 struct nk_back_ref_node {
   nk_node_base_t base;
-  _Bool is_ignore_case;
+  bool is_ignore_case;
   nk_fold_flag_t fold_flags;
   nk_ref_target_kind_t target_kind;
   nk_pbuf_t name_buf;
   uint32_t capture_num;
   size_t resolved_capture_name_map_entry_index;
   size_t resolved_capture_num_count;
-  _Bool has_depth;
+  bool has_depth;
   int32_t depth;
 };
 ```
@@ -492,12 +606,16 @@ A special value indicating that the back reference depth is not specified.
 ```c
 typedef enum {
   NK_CALL_TARGET_KIND_ROOT = 0,
-  NK_CALL_TARGET_KIND_CAPTURE_NUM = 1,
-  NK_CALL_TARGET_KIND_NAME = 2,
+  NK_CALL_TARGET_KIND_CAPTURE_NUM,
+  NK_CALL_TARGET_KIND_NAME,
 } nk_call_target_kind_t;
 ```
 
 Structure representing a call node in the regex AST (e.g., `\g<name>`).
+
+- `NK_CALL_TARGET_KIND_ROOT` = 0
+- `NK_CALL_TARGET_KIND_CAPTURE_NUM` = 1
+- `NK_CALL_TARGET_KIND_NAME` = 2
 
 ## `struct nk_call_node`
 
@@ -518,23 +636,38 @@ struct nk_call_node {
 ```c
 typedef enum {
   NK_ASSERTION_TYPE_BEGIN_OF_LINE = 0,
-  NK_ASSERTION_TYPE_END_OF_LINE = 1,
-  NK_ASSERTION_TYPE_BEGIN_OF_STRING = 2,
-  NK_ASSERTION_TYPE_END_OF_STRING_STRICT = 3,
-  NK_ASSERTION_TYPE_END_OF_STRING_LOOSE = 4,
-  NK_ASSERTION_TYPE_BEGIN_OF_MATCHING = 5,
-  NK_ASSERTION_TYPE_WORD_BOUNDARY = 6,
-  NK_ASSERTION_TYPE_NON_WORD_BOUNDARY = 7,
-  NK_ASSERTION_TYPE_ASCII_WORD_BOUNDARY = 8,
-  NK_ASSERTION_TYPE_NON_ASCII_WORD_BOUNDARY = 9,
-  NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD = 10,
-  NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD = 11,
-  NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND = 12,
-  NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND = 13,
+  NK_ASSERTION_TYPE_END_OF_LINE,
+  NK_ASSERTION_TYPE_BEGIN_OF_STRING,
+  NK_ASSERTION_TYPE_END_OF_STRING_STRICT,
+  NK_ASSERTION_TYPE_END_OF_STRING_LOOSE,
+  NK_ASSERTION_TYPE_BEGIN_OF_MATCHING,
+  NK_ASSERTION_TYPE_WORD_BOUNDARY,
+  NK_ASSERTION_TYPE_NON_WORD_BOUNDARY,
+  NK_ASSERTION_TYPE_ASCII_WORD_BOUNDARY,
+  NK_ASSERTION_TYPE_NON_ASCII_WORD_BOUNDARY,
+  NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD,
+  NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD,
+  NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND,
+  NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND,
 } nk_assertion_type_t;
 ```
 
 Enumeration of assertion types (e.g., `^`, `$`, `\b`, `(?=...)`).
+
+- `NK_ASSERTION_TYPE_BEGIN_OF_LINE` = 0
+- `NK_ASSERTION_TYPE_END_OF_LINE` = 1
+- `NK_ASSERTION_TYPE_BEGIN_OF_STRING` = 2
+- `NK_ASSERTION_TYPE_END_OF_STRING_STRICT` = 3
+- `NK_ASSERTION_TYPE_END_OF_STRING_LOOSE` = 4
+- `NK_ASSERTION_TYPE_BEGIN_OF_MATCHING` = 5
+- `NK_ASSERTION_TYPE_WORD_BOUNDARY` = 6
+- `NK_ASSERTION_TYPE_NON_WORD_BOUNDARY` = 7
+- `NK_ASSERTION_TYPE_ASCII_WORD_BOUNDARY` = 8
+- `NK_ASSERTION_TYPE_NON_ASCII_WORD_BOUNDARY` = 9
+- `NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD` = 10
+- `NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD` = 11
+- `NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND` = 12
+- `NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND` = 13
 
 ## `struct nk_assertion_node`
 
@@ -542,7 +675,7 @@ Enumeration of assertion types (e.g., `^`, `$`, `\b`, `(?=...)`).
 struct nk_assertion_node {
   nk_node_base_t base;
   nk_assertion_type_t type;
-  nk_node_t *child;
+  nk_node_t* child;
 };
 ```
 
@@ -554,21 +687,25 @@ Structure representing an assertion node in the regex AST
 ```c
 typedef enum {
   NK_QUANTIFIER_TYPE_GREEDY = 0,
-  NK_QUANTIFIER_TYPE_RELUCTANT = 1,
-  NK_QUANTIFIER_TYPE_POSSESSIVE = 2,
+  NK_QUANTIFIER_TYPE_RELUCTANT,
+  NK_QUANTIFIER_TYPE_POSSESSIVE,
 } nk_quantifier_type_t;
 ```
 
 Enumeration of quantifier types.
+
+- `NK_QUANTIFIER_TYPE_GREEDY` = 0
+- `NK_QUANTIFIER_TYPE_RELUCTANT` = 1
+- `NK_QUANTIFIER_TYPE_POSSESSIVE` = 2
 
 ## `struct nk_quantifier_node`
 
 ```c
 struct nk_quantifier_node {
   nk_node_base_t base;
-  nk_node_t *child;
+  nk_node_t* child;
   uint32_t min;
-  _Bool has_max;
+  bool has_max;
   uint32_t max;
   nk_quantifier_type_t type;
 };
@@ -582,10 +719,10 @@ Structure representing a quantifier node in the regex AST (e.g., `a*`, `a+`,
 ```c
 struct nk_capture_node {
   nk_node_base_t base;
-  _Bool has_name;
+  bool has_name;
   nk_pbuf_t name_buf;
   uint32_t capture_num;
-  nk_node_t *child;
+  nk_node_t* child;
 };
 ```
 
@@ -597,7 +734,7 @@ Structure representing a capturing group node in the regex AST
 ```c
 struct nk_group_node {
   nk_node_base_t base;
-  nk_node_t *child;
+  nk_node_t* child;
 };
 ```
 
@@ -609,7 +746,7 @@ Structure representing a non-capturing group node in the regex AST
 ```c
 struct nk_atomic_node {
   nk_node_base_t base;
-  nk_node_t *child;
+  nk_node_t* child;
 };
 ```
 
@@ -621,7 +758,7 @@ Structure representing an atomic group node in the regex AST (e.g.,
 ```c
 struct nk_absence_node {
   nk_node_base_t base;
-  nk_node_t *child;
+  nk_node_t* child;
 };
 ```
 
@@ -637,10 +774,10 @@ struct nk_conditional_node {
   uint32_t capture_num;
   size_t resolved_capture_name_map_entry_index;
   size_t resolved_capture_num_count;
-  _Bool has_depth;
+  bool has_depth;
   int32_t depth;
-  nk_node_t *yes_child;
-  nk_node_t *no_child;
+  nk_node_t* yes_child;
+  nk_node_t* no_child;
 };
 ```
 
@@ -653,7 +790,7 @@ Structure representing a conditional node in the regex AST (e.g.,
 struct nk_concat_node {
   nk_node_base_t base;
   size_t children_len;
-  nk_node_t **children;
+  nk_node_t** children;
 };
 ```
 
@@ -665,7 +802,7 @@ Structure representing a concatenation node in the regex AST (e.g., `abc`).
 struct nk_alt_node {
   nk_node_base_t base;
   size_t children_len;
-  nk_node_t **children;
+  nk_node_t** children;
 };
 ```
 
@@ -703,7 +840,7 @@ Type representing a regex AST node.
 ## `nk_pbuf_free`
 
 ```c
-void nk_pbuf_free(nk_pbuf_t *pbuf);
+void nk_pbuf_free(nk_pbuf_t* pbuf);
 ```
 
 Releases the memory allocated for a pattern buffer if it is owned.
@@ -711,7 +848,7 @@ Releases the memory allocated for a pattern buffer if it is owned.
 ## `nk_pbuf_to_owned`
 
 ```c
-nk_error_t nk_pbuf_to_owned(nk_pbuf_t *pbuf);
+nk_error_t nk_pbuf_to_owned(nk_pbuf_t* pbuf);
 ```
 
 Converts a pattern buffer from a view to an owned copy.
@@ -723,7 +860,7 @@ is updated to be owned.
 ## `nk_node_free`
 
 ```c
-void nk_node_free(nk_node_t *node);
+void nk_node_free(nk_node_t* node);
 ```
 
 Releases the memory allocated for a regex AST node and its children
@@ -732,7 +869,7 @@ recursively.
 ## `nk_node_to_owned`
 
 ```c
-nk_error_t nk_node_to_owned(nk_node_t *node);
+nk_error_t nk_node_to_owned(nk_node_t* node);
 ```
 
 Recursively converts all pattern buffers in the given node tree from views
@@ -752,7 +889,7 @@ Type representing a regex parser.
 ## `nk_warning_func_t`
 
 ```c
-typedef void (*nk_warning_func_t)(const nk_parser_t *, nk_warning_t, size_t, size_t);
+typedef void (*nk_warning_func_t)(const nk_parser_t* parser, nk_warning_t warning, size_t offset, size_t length);
 ```
 
 Type representing a warning function.
@@ -761,7 +898,7 @@ Type representing a warning function.
 
 ```c
 typedef struct {
-  uint32_t *capture_nums;
+  uint32_t* capture_nums;
   size_t capture_nums_len;
   size_t capture_nums_cap;
 } nk_capture_entry_t;
@@ -794,18 +931,18 @@ typedef struct {
 
 ```c
 struct nk_parser {
-  const nk_encoding_t *enc;
-  const uint8_t *pattern_bytes_begin;
-  const uint8_t *pattern_bytes_end;
+  const nk_encoding_t* enc;
+  const uint8_t* pattern_bytes_begin;
+  const uint8_t* pattern_bytes_end;
   nk_warning_func_t warning_func;
-  void *user_data;
-  const uint8_t *pattern_bytes;
-  _Bool is_extended_mode;
-  _Bool is_ignore_case;
-  _Bool dot_allows_newline;
-  _Bool char_class_is_strict;
-  _Bool char_type_is_ascii_only;
-  _Bool posix_char_class_is_ascii_only;
+  void* user_data;
+  const uint8_t* pattern_bytes;
+  bool is_extended_mode;
+  bool is_ignore_case;
+  bool dot_allows_newline;
+  bool char_class_is_strict;
+  bool char_type_is_ascii_only;
+  bool posix_char_class_is_ascii_only;
   nk_fold_flag_t fold_flags;
   uint32_t range_quantifier_max_repetition_limit;
   uint32_t bare_back_ref_max_num_limit;
@@ -813,16 +950,16 @@ struct nk_parser {
   uint32_t back_ref_max_num_limit;
   uint32_t max_capture_depth_limit;
   uint32_t max_parse_depth_limit;
-  _Bool in_unicode_escape_brace;
+  bool in_unicode_escape_brace;
   uint32_t num_capture_groups;
   uint32_t parse_depth;
-  _Bool has_named_captures;
-  nk_capture_entry_t *capture_entries;
+  bool has_named_captures;
+  nk_capture_entry_t* capture_entries;
   size_t capture_entries_len;
   size_t capture_entries_cap;
-  nk_capture_names_map_t *capture_names_map;
-  const uint8_t *error_bytes;
-  const uint8_t *error_bytes_end;
+  nk_capture_names_map_t* capture_names_map;
+  const uint8_t* error_bytes;
+  const uint8_t* error_bytes_end;
 };
 ```
 
@@ -832,12 +969,12 @@ struct nk_parser {
 
 ```c
 typedef struct {
-  _Bool is_extended_mode;
-  _Bool is_ignore_case;
-  _Bool dot_allows_newline;
-  _Bool char_class_is_strict;
-  _Bool char_type_is_ascii_only;
-  _Bool posix_char_class_is_ascii_only;
+  bool is_extended_mode;
+  bool is_ignore_case;
+  bool dot_allows_newline;
+  bool char_class_is_strict;
+  bool char_type_is_ascii_only;
+  bool posix_char_class_is_ascii_only;
   nk_fold_flag_t fold_flags;
   uint32_t range_quantifier_max_repetition_limit;
   uint32_t bare_back_ref_max_num_limit;
@@ -846,7 +983,7 @@ typedef struct {
   uint32_t max_capture_depth_limit;
   uint32_t max_parse_depth_limit;
   nk_warning_func_t warning_func;
-  void *user_data;
+  void* user_data;
 } nk_parser_options_t;
 ```
 
@@ -863,7 +1000,13 @@ static inline nk_parser_options_t nk_parser_options_default(void);
 ## `nk_parser_init`
 
 ```c
-nk_error_t nk_parser_init(const nk_encoding_t *enc, const uint8_t *pattern_bytes, const uint8_t *pattern_bytes_end, nk_parser_options_t options, nk_parser_t *out_parser);
+nk_error_t nk_parser_init(
+  const nk_encoding_t* enc,
+  const uint8_t* pattern_bytes,
+  const uint8_t* pattern_bytes_end,
+  nk_parser_options_t options,
+  nk_parser_t* out_parser
+);
 ```
 
 Initializes a regex parser with the given pattern and options.
@@ -871,7 +1014,7 @@ Initializes a regex parser with the given pattern and options.
 ## `nk_parser_parse`
 
 ```c
-nk_error_t nk_parser_parse(nk_parser_t *parser, nk_node_t **out_node_ptr);
+nk_error_t nk_parser_parse(nk_parser_t* parser, nk_node_t** out_node_ptr);
 ```
 
 Parses the regex pattern and builds the AST.
@@ -879,7 +1022,7 @@ Parses the regex pattern and builds the AST.
 ## `nk_parser_postprocess`
 
 ```c
-nk_error_t nk_parser_postprocess(nk_parser_t *parser, nk_node_t *root_node);
+nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node);
 ```
 
 Post-processes the parsed AST.
@@ -887,7 +1030,8 @@ Post-processes the parsed AST.
 ## `nk_node_get_resolved_capture_nums`
 
 ```c
-nk_error_t nk_node_get_resolved_capture_nums(const nk_parser_t *parser, const nk_node_t *node, uint32_t *out_capture_nums);
+nk_error_t
+nk_node_get_resolved_capture_nums(const nk_parser_t* parser, const nk_node_t* node, uint32_t* out_capture_nums);
 ```
 
 Copies resolved capture numbers for a resolved reference node
@@ -896,7 +1040,7 @@ Copies resolved capture numbers for a resolved reference node
 ## `nk_parser_free`
 
 ```c
-void nk_parser_free(nk_parser_t *parser);
+void nk_parser_free(nk_parser_t* parser);
 ```
 
 Releases the memory allocated for the regex parser.

@@ -41,9 +41,9 @@ charset.
 ```c
 typedef struct {
   nk_scheme_t scheme;
-  const nk_charset_t *compat_charset;
-  const nk_charset_t *consistent_charset;
-  const nk_case_map_table_t *case_map_table;
+  const nk_charset_t* compat_charset;
+  const nk_charset_t* consistent_charset;
+  const nk_case_map_table_t* case_map_table;
 } nk_encoding_t;
 ```
 
@@ -78,105 +78,108 @@ typedef enum {
 
 Which of the two charsets of an encoding to use.
 
+- `NK_CHARSET_COMPAT` = 0
+- `NK_CHARSET_CONSISTENT` = 1
+
 ## `nk_encoding_*`
 
 94 variables without a description.
 
 ```c
-extern const nk_encoding_t nk_encoding_ascii_8bit;
-extern const nk_encoding_t nk_encoding_us_ascii;
-extern const nk_encoding_t nk_encoding_utf_8;
-extern const nk_encoding_t nk_encoding_iso_8859_1;
-extern const nk_encoding_t nk_encoding_shift_jis;
-extern const nk_encoding_t nk_encoding_euc_jp;
-extern const nk_encoding_t nk_encoding_windows_31j;
-extern const nk_encoding_t nk_encoding_sjis_docomo;
-extern const nk_encoding_t nk_encoding_sjis_kddi;
-extern const nk_encoding_t nk_encoding_sjis_softbank;
-extern const nk_encoding_t nk_encoding_cp51932;
-extern const nk_encoding_t nk_encoding_eucjp_ms;
-extern const nk_encoding_t nk_encoding_euc_jis_2004;
-extern const nk_encoding_t nk_encoding_shift_jis_2004;
-extern const nk_encoding_t nk_encoding_utf_16le;
-extern const nk_encoding_t nk_encoding_utf_16be;
-extern const nk_encoding_t nk_encoding_utf_32le;
-extern const nk_encoding_t nk_encoding_utf_32be;
-extern const nk_encoding_t nk_encoding_cesu_8;
-extern const nk_encoding_t nk_encoding_wtf_8;
-extern const nk_encoding_t nk_encoding_wtf_16le;
-extern const nk_encoding_t nk_encoding_wtf_16be;
-extern const nk_encoding_t nk_encoding_euc_kr;
-extern const nk_encoding_t nk_encoding_cp949;
-extern const nk_encoding_t nk_encoding_gb2312;
-extern const nk_encoding_t nk_encoding_gb12345;
-extern const nk_encoding_t nk_encoding_gbk;
-extern const nk_encoding_t nk_encoding_gb18030;
-extern const nk_encoding_t nk_encoding_big5;
-extern const nk_encoding_t nk_encoding_cp950;
-extern const nk_encoding_t nk_encoding_big5_hkscs;
-extern const nk_encoding_t nk_encoding_cp951;
-extern const nk_encoding_t nk_encoding_big5_uao;
-extern const nk_encoding_t nk_encoding_euc_tw;
-extern const nk_encoding_t nk_encoding_mac_japanese;
-extern const nk_encoding_t nk_encoding_emacs_mule;
-extern const nk_encoding_t nk_encoding_stateless_iso_2022_jp;
-extern const nk_encoding_t nk_encoding_stateless_iso_2022_jp_kddi;
-extern const nk_encoding_t nk_encoding_iso_8859_2;
-extern const nk_encoding_t nk_encoding_iso_8859_3;
-extern const nk_encoding_t nk_encoding_iso_8859_4;
-extern const nk_encoding_t nk_encoding_iso_8859_5;
-extern const nk_encoding_t nk_encoding_iso_8859_6;
-extern const nk_encoding_t nk_encoding_iso_8859_7;
-extern const nk_encoding_t nk_encoding_iso_8859_8;
-extern const nk_encoding_t nk_encoding_iso_8859_9;
-extern const nk_encoding_t nk_encoding_iso_8859_10;
-extern const nk_encoding_t nk_encoding_iso_8859_11;
-extern const nk_encoding_t nk_encoding_iso_8859_13;
-extern const nk_encoding_t nk_encoding_iso_8859_14;
-extern const nk_encoding_t nk_encoding_iso_8859_15;
-extern const nk_encoding_t nk_encoding_iso_8859_16;
-extern const nk_encoding_t nk_encoding_windows_1250;
-extern const nk_encoding_t nk_encoding_windows_1251;
-extern const nk_encoding_t nk_encoding_windows_1252;
-extern const nk_encoding_t nk_encoding_windows_1253;
-extern const nk_encoding_t nk_encoding_windows_1254;
-extern const nk_encoding_t nk_encoding_windows_1255;
-extern const nk_encoding_t nk_encoding_windows_1256;
-extern const nk_encoding_t nk_encoding_windows_1257;
-extern const nk_encoding_t nk_encoding_windows_1258;
-extern const nk_encoding_t nk_encoding_windows_874;
-extern const nk_encoding_t nk_encoding_koi8_r;
-extern const nk_encoding_t nk_encoding_koi8_u;
-extern const nk_encoding_t nk_encoding_tis_620;
-extern const nk_encoding_t nk_encoding_ibm437;
-extern const nk_encoding_t nk_encoding_ibm720;
-extern const nk_encoding_t nk_encoding_ibm737;
-extern const nk_encoding_t nk_encoding_ibm775;
-extern const nk_encoding_t nk_encoding_cp850;
-extern const nk_encoding_t nk_encoding_ibm852;
-extern const nk_encoding_t nk_encoding_cp852;
-extern const nk_encoding_t nk_encoding_ibm855;
-extern const nk_encoding_t nk_encoding_cp855;
-extern const nk_encoding_t nk_encoding_ibm857;
-extern const nk_encoding_t nk_encoding_ibm860;
-extern const nk_encoding_t nk_encoding_ibm861;
-extern const nk_encoding_t nk_encoding_ibm862;
-extern const nk_encoding_t nk_encoding_ibm863;
-extern const nk_encoding_t nk_encoding_ibm864;
-extern const nk_encoding_t nk_encoding_ibm865;
-extern const nk_encoding_t nk_encoding_ibm866;
-extern const nk_encoding_t nk_encoding_ibm869;
-extern const nk_encoding_t nk_encoding_mac_cent_euro;
-extern const nk_encoding_t nk_encoding_mac_croatian;
-extern const nk_encoding_t nk_encoding_mac_cyrillic;
-extern const nk_encoding_t nk_encoding_mac_greek;
-extern const nk_encoding_t nk_encoding_mac_iceland;
-extern const nk_encoding_t nk_encoding_mac_roman;
-extern const nk_encoding_t nk_encoding_mac_romania;
-extern const nk_encoding_t nk_encoding_mac_thai;
-extern const nk_encoding_t nk_encoding_mac_turkish;
-extern const nk_encoding_t nk_encoding_mac_ukraine;
-extern const nk_encoding_t nk_encoding_gb1988;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ascii_8bit;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_us_ascii;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf_8;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_1;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_shift_jis;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_jp;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_31j;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_sjis_docomo;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_sjis_kddi;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_sjis_softbank;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp51932;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_eucjp_ms;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_jis_2004;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_shift_jis_2004;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf_16le;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf_16be;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf_32le;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf_32be;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cesu_8;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_8;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_16le;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_16be;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_kr;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp949;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb2312;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb12345;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gbk;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb18030;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_big5;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp950;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_big5_hkscs;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp951;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_big5_uao;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_tw;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_japanese;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_emacs_mule;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_stateless_iso_2022_jp;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_stateless_iso_2022_jp_kddi;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_2;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_3;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_4;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_5;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_6;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_7;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_8;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_9;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_10;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_11;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_13;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_14;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_15;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_16;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_1250;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_1251;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_1252;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_1253;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_1254;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_1255;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_1256;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_1257;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_1258;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_874;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_koi8_r;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_koi8_u;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_tis_620;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm437;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm720;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm737;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm775;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp850;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm852;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp852;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm855;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp855;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm857;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm860;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm861;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm862;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm863;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm864;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm865;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm866;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm869;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_cent_euro;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_croatian;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_cyrillic;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_greek;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_iceland;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_roman;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_romania;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_thai;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_turkish;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_ukraine;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb1988;
 ```
 
 ## `nk_cprop_t`
@@ -191,7 +194,7 @@ A character property. One namespace for all charsets (`naraku_cprop_names.h`):
 ## `nk_prop_lookup`
 
 ```c
-nk_error_t nk_prop_lookup(const uint8_t *name, size_t n, nk_cprop_t *out_cprop);
+nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_cprop_t* out_cprop);
 ```
 
 Resolves a property name (as in `\p{...}`) to a property.
@@ -213,16 +216,16 @@ typedef enum {
 
 How a charset has a property.
 
-- `NK_PROP_UNSUPPORTED`: The charset does not have the property.
-- `NK_PROP_STATIC`: The charset has a static table of the property.
-- `NK_PROP_DERIVED`: The ranges are derived from the table from codes to Unicode (the
+- `NK_PROP_UNSUPPORTED` = 0: The charset does not have the property.
+- `NK_PROP_STATIC` = 1: The charset has a static table of the property.
+- `NK_PROP_DERIVED` = 2: The ranges are derived from the table from codes to Unicode (the
   consistent charset of a non-Unicode encoding): `nk_encoding_has` answers
   directly, and `nk_encoding_prop_ranges_cached` gives the ranges.
 
 ## `nk_encoding_prop_kind`
 
 ```c
-nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t *enc, nk_charset_mode_t m, nk_cprop_t cprop);
+nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_t cprop);
 ```
 
 Returns how the charset of mode `m` has `cprop`.
@@ -235,7 +238,7 @@ not accept `\p{XPosixPunct}` for them: the parser decides whether
 ## `nk_encoding_has`
 
 ```c
-_Bool nk_encoding_has(const nk_encoding_t *enc, nk_charset_mode_t m, uint32_t code, nk_cprop_t cprop);
+bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_cprop_t cprop);
 ```
 
 Returns whether `code` has `cprop` in the charset of mode `m`.
@@ -245,7 +248,7 @@ Returns whether `code` has `cprop` in the charset of mode `m`.
 ## `nk_unicode_is_upper_or_titlecase`
 
 ```c
-_Bool nk_unicode_is_upper_or_titlecase(uint32_t code, uint32_t unicode_version);
+bool nk_unicode_is_upper_or_titlecase(uint32_t code, uint32_t unicode_version);
 ```
 
 Returns whether the code point `code` is uppercase or titlecase (it has the
@@ -264,7 +267,12 @@ version between two versions of the data as the older of them.
 ## `nk_encoding_starts_constant`
 
 ```c
-_Bool nk_encoding_starts_constant(const nk_encoding_t *enc, nk_charset_mode_t m, uint32_t code, uint32_t unicode_version);
+bool nk_encoding_starts_constant(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  uint32_t code,
+  uint32_t unicode_version
+);
 ```
 
 Returns whether the character `code` begins a constant name of Ruby with
@@ -281,7 +289,7 @@ time, with one lookup.
 ```c
 typedef struct {
   size_t len;
-  const uint32_t *intervals;
+  const uint32_t* intervals;
 } nk_ranges_t;
 ```
 
@@ -291,7 +299,8 @@ Sorted, non-overlapping, inclusive ranges of codes:
 ## `nk_encoding_prop_ranges`
 
 ```c
-nk_error_t nk_encoding_prop_ranges(const nk_encoding_t *enc, nk_charset_mode_t m, nk_cprop_t cprop, nk_ranges_t *out_ranges);
+nk_error_t
+nk_encoding_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_t cprop, nk_ranges_t* out_ranges);
 ```
 
 Writes the ranges of `cprop` to `out_ranges` for a `NK_PROP_STATIC` property.
@@ -316,7 +325,7 @@ each (charset, property) once.
 ## `nk_prop_cache_new`
 
 ```c
-nk_prop_cache_t *nk_prop_cache_new(void);
+nk_prop_cache_t* nk_prop_cache_new(void);
 ```
 
 Creates an empty cache, or returns NULL if the allocation fails.
@@ -324,7 +333,7 @@ Creates an empty cache, or returns NULL if the allocation fails.
 ## `nk_prop_cache_free`
 
 ```c
-void nk_prop_cache_free(nk_prop_cache_t *cache);
+void nk_prop_cache_free(nk_prop_cache_t* cache);
 ```
 
 Frees a cache and the ranges in it (the ranges given from it become invalid).
@@ -332,7 +341,13 @@ Frees a cache and the ranges in it (the ranges given from it become invalid).
 ## `nk_encoding_prop_ranges_cached`
 
 ```c
-nk_error_t nk_encoding_prop_ranges_cached(const nk_encoding_t *enc, nk_charset_mode_t m, nk_cprop_t cprop, nk_prop_cache_t *cache, nk_ranges_t *out_ranges);
+nk_error_t nk_encoding_prop_ranges_cached(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_cprop_t cprop,
+  nk_prop_cache_t* cache,
+  nk_ranges_t* out_ranges
+);
 ```
 
 `nk_encoding_prop_ranges` that also derives the ranges of a `NK_PROP_DERIVED`
@@ -350,10 +365,10 @@ Returns `NK_ERR_MEMORY_ALLOCATION_FAILED` if the allocation fails.
 ```c
 typedef enum {
   NK_FOLD_DEFAULT = 0,
-  NK_FOLD_FULL = 1,
-  NK_FOLD_TURKISH_AZERI = 2,
-  NK_FOLD_ASCII_ONLY = 4,
-  NK_FOLD_LITHUANIAN = 8,
+  NK_FOLD_FULL = 1U << 0,
+  NK_FOLD_TURKISH_AZERI = 1U << 1,
+  NK_FOLD_ASCII_ONLY = 1U << 2,
+  NK_FOLD_LITHUANIAN = 1U << 3,
 } nk_fold_flag_t;
 ```
 
@@ -371,11 +386,11 @@ function taking the flags reports it in the same way:
 - `nk_encoding_each_fold`, `nk_encoding_each_fold_class` and
   `nk_parser_init` return `NK_ERR_INVALID_FOLD_FLAGS`.
 
-- `NK_FOLD_DEFAULT`: Simple 1-to-1 case folding (the default).
-- `NK_FOLD_FULL`: Full case folding (including 1-to-many, such as `ß` to `ss`).
-- `NK_FOLD_TURKISH_AZERI`: Turkish/Azeri rules (`I` to `ı`, `İ` to `i`). Only for the Unicode charset.
-- `NK_FOLD_ASCII_ONLY`: ASCII-only case folding.
-- `NK_FOLD_LITHUANIAN`: The Lithuanian tailoring: the same as the default case folding (Unicode
+- `NK_FOLD_DEFAULT` = 0: Simple 1-to-1 case folding (the default).
+- `NK_FOLD_FULL` = 1: Full case folding (including 1-to-many, such as `ß` to `ss`).
+- `NK_FOLD_TURKISH_AZERI` = 2: Turkish/Azeri rules (`I` to `ı`, `İ` to `i`). Only for the Unicode charset.
+- `NK_FOLD_ASCII_ONLY` = 4: ASCII-only case folding.
+- `NK_FOLD_LITHUANIAN` = 8: The Lithuanian tailoring: the same as the default case folding (Unicode
   has only the Turkic tailoring of the case folding).
 
 ## `NK_FOLD_TAILORINGS`
@@ -397,7 +412,7 @@ All the flags of `nk_fold_flag_t`.
 ## `nk_fold_flags_valid`
 
 ```c
-static inline _Bool nk_fold_flags_valid(nk_fold_flag_t flags);
+static inline bool nk_fold_flags_valid(nk_fold_flag_t flags);
 ```
 
 Whether `flags` is valid: only the bits of `nk_fold_flag_t`, and at most one
@@ -414,7 +429,13 @@ The maximum number of codes a code folds to.
 ## `nk_encoding_fold`
 
 ```c
-size_t nk_encoding_fold(const nk_encoding_t *enc, nk_charset_mode_t m, nk_fold_flag_t flags, uint32_t code, uint32_t *out_codes);
+size_t nk_encoding_fold(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_fold_flag_t flags,
+  uint32_t code,
+  uint32_t* out_codes
+);
 ```
 
 Writes the case folding of `code` to `out_codes` (`NK_MAX_FOLD_LEN` codes)
@@ -439,7 +460,15 @@ codes of the given sequence.
 ## `nk_encoding_unfold`
 
 ```c
-size_t nk_encoding_unfold(const nk_encoding_t *enc, nk_charset_mode_t m, nk_fold_flag_t flags, const uint32_t *codes, size_t len, nk_unfold_item_t *out_items, size_t cap);
+size_t nk_encoding_unfold(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_fold_flag_t flags,
+  const uint32_t* codes,
+  size_t len,
+  nk_unfold_item_t* out_items,
+  size_t cap
+);
 ```
 
 Lists the codes, other than `codes[0]` itself, that fold to a prefix of
@@ -452,7 +481,15 @@ the items (which may be larger than `cap`), or 0 for invalid `flags`.
 ## `nk_encoding_unfold_exact`
 
 ```c
-size_t nk_encoding_unfold_exact(const nk_encoding_t *enc, nk_charset_mode_t m, nk_fold_flag_t flags, const uint32_t *codes, size_t len, nk_unfold_item_t *out_items, size_t cap);
+size_t nk_encoding_unfold_exact(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_fold_flag_t flags,
+  const uint32_t* codes,
+  size_t len,
+  nk_unfold_item_t* out_items,
+  size_t cap
+);
 ```
 
 `nk_encoding_unfold` for the codes that fold to all of `codes[0..len)` (not
@@ -462,7 +499,7 @@ looks up the sequences of each length separately (as Onigmo's engine does).
 ## `nk_fold_callback_t`
 
 ```c
-typedef nk_error_t (*nk_fold_callback_t)(uint32_t, const uint32_t *, size_t, void *);
+typedef nk_error_t (*nk_fold_callback_t)(uint32_t code, const uint32_t* folded, size_t folded_len, void* user_data);
 ```
 
 Callback for `nk_encoding_each_fold`. A value other than `NK_SUCCESS` stops
@@ -471,7 +508,13 @@ the iteration and is returned from `nk_encoding_each_fold`.
 ## `nk_encoding_each_fold`
 
 ```c
-nk_error_t nk_encoding_each_fold(const nk_encoding_t *enc, nk_charset_mode_t m, nk_fold_flag_t flags, nk_fold_callback_t callback, void *user_data);
+nk_error_t nk_encoding_each_fold(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_fold_flag_t flags,
+  nk_fold_callback_t callback,
+  void* user_data
+);
 ```
 
 Calls `callback` for every code whose case folding is not itself (for the
@@ -480,7 +523,13 @@ engine).
 ## `nk_fold_class_callback_t`
 
 ```c
-typedef nk_error_t (*nk_fold_class_callback_t)(const uint32_t *, size_t, const uint32_t *, size_t, void *);
+typedef nk_error_t (*nk_fold_class_callback_t)(
+  const uint32_t* folded,
+  size_t folded_len,
+  const uint32_t* codes,
+  size_t count,
+  void* user_data
+);
 ```
 
 Callback for `nk_encoding_each_fold_class`: `folded[0..folded_len)` is the
@@ -492,7 +541,13 @@ is returned from `nk_encoding_each_fold_class`.
 ## `nk_encoding_each_fold_class`
 
 ```c
-nk_error_t nk_encoding_each_fold_class(const nk_encoding_t *enc, nk_charset_mode_t m, nk_fold_flag_t flags, nk_fold_class_callback_t callback, void *user_data);
+nk_error_t nk_encoding_each_fold_class(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_fold_flag_t flags,
+  nk_fold_class_callback_t callback,
+  void* user_data
+);
 ```
 
 Calls `callback` once for every class of case folding (for the engine, e.g.
@@ -513,17 +568,19 @@ typedef enum {
 
 Operations of case mapping.
 
-- `NK_CASEMAP_CAPITALIZE`: Ruby's String#capitalize (as onigenc_unicode_case_map of Ruby's
+- `NK_CASEMAP_UPCASE` = 0
+- `NK_CASEMAP_DOWNCASE` = 1
+- `NK_CASEMAP_CAPITALIZE` = 2: Ruby's String#capitalize (as onigenc_unicode_case_map of Ruby's
   enc/unicode.c does it): titlecase
   for the first character and downcase for the rest, except that a first
   character of Georgian Mtavruli (U+1C90..U+1CBF) is downcased to Mkhedruli
   (the rule capitalize-georgian-mtavruli-to-mkhedruli).
-- `NK_CASEMAP_SWAPCASE`: Ruby's String#capitalize (as onigenc_unicode_case_map of Ruby's
+- `NK_CASEMAP_SWAPCASE` = 3: Ruby's String#capitalize (as onigenc_unicode_case_map of Ruby's
   enc/unicode.c does it): titlecase
   for the first character and downcase for the rest, except that a first
   character of Georgian Mtavruli (U+1C90..U+1CBF) is downcased to Mkhedruli
   (the rule capitalize-georgian-mtavruli-to-mkhedruli).
-- `NK_CASEMAP_FOLD`: Full case folding (`String#downcase(:fold)`).
+- `NK_CASEMAP_FOLD` = 4: Full case folding (`String#downcase(:fold)`).
 
 ## `nk_casemap_tailoring_t`
 
@@ -538,10 +595,10 @@ typedef enum {
 
 The tailoring of case mapping: one of them (they exclude each other).
 
-- `NK_CASEMAP_TAILORING_NONE`: The default case mapping.
-- `NK_CASEMAP_TAILORING_ASCII_ONLY`: Only ASCII characters are changed (`:ascii`).
-- `NK_CASEMAP_TAILORING_TURKIC`: The Turkic and Azeri rules for dotted and dotless I (`:turkic`).
-- `NK_CASEMAP_TAILORING_LITHUANIAN`: The Lithuanian rules (`:lithuanian`). `NK_CASEMAP_FOLD` is the default case folding with it.
+- `NK_CASEMAP_TAILORING_NONE` = 0: The default case mapping.
+- `NK_CASEMAP_TAILORING_ASCII_ONLY` = 1: Only ASCII characters are changed (`:ascii`).
+- `NK_CASEMAP_TAILORING_TURKIC` = 2: The Turkic and Azeri rules for dotted and dotless I (`:turkic`).
+- `NK_CASEMAP_TAILORING_LITHUANIAN` = 3: The Lithuanian rules (`:lithuanian`). `NK_CASEMAP_FOLD` is the default case folding with it.
 
 ## `NK_MAX_CASEMAP_LEN`
 
@@ -558,7 +615,7 @@ typedef struct {
   size_t read;
   size_t written;
   nk_error_t error;
-  _Bool modified;
+  bool modified;
 } nk_casemap_t;
 ```
 
@@ -598,7 +655,17 @@ has been mapped (for `NK_CASEMAP_CAPITALIZE`). Start with
 ## `nk_encoding_case_map`
 
 ```c
-nk_casemap_t nk_encoding_case_map(const nk_encoding_t *enc, nk_charset_mode_t m, nk_casemap_op_t op, nk_casemap_tailoring_t tailoring, nk_casemap_state_t *state, const uint8_t *src, size_t n, uint8_t *dst, size_t cap);
+nk_casemap_t nk_encoding_case_map(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_casemap_op_t op,
+  nk_casemap_tailoring_t tailoring,
+  nk_casemap_state_t* state,
+  const uint8_t* src,
+  size_t n,
+  uint8_t* dst,
+  size_t cap
+);
 ```
 
 Maps the case of `src[0..n)` into `dst[0..cap)` with the charset of mode `m`
@@ -634,7 +701,7 @@ case folding (Unicode has only the Turkic tailoring of it).
 ## `nk_encoding_case_map_bound`
 
 ```c
-size_t nk_encoding_case_map_bound(const nk_encoding_t *enc, nk_casemap_op_t op, size_t n);
+size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, size_t n);
 ```
 
 Returns an upper bound of the number of the bytes `nk_encoding_case_map`
@@ -643,7 +710,14 @@ writes for `n` bytes of input.
 ## `nk_encoding_case_map_code`
 
 ```c
-size_t nk_encoding_case_map_code(const nk_encoding_t *enc, nk_charset_mode_t m, nk_casemap_op_t op, nk_casemap_tailoring_t tailoring, uint32_t code, uint32_t *out_codes);
+size_t nk_encoding_case_map_code(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_casemap_op_t op,
+  nk_casemap_tailoring_t tailoring,
+  uint32_t code,
+  uint32_t* out_codes
+);
 ```
 
 Maps the case of one code: writes the codes to `out_codes`

@@ -55,6 +55,29 @@ today). The other functions accept an unimplemented
 scheme without undefined behavior: every byte is an invalid character of
 length 1, and encoding always fails with `NK_ENCODE_INVALID_CODE`.
 
+- `NK_SCHEME_SINGLE_BYTE` = 0
+- `NK_SCHEME_US_ASCII` = 1
+- `NK_SCHEME_UTF_8` = 2
+- `NK_SCHEME_WTF_8` = 3
+- `NK_SCHEME_CESU_8` = 4
+- `NK_SCHEME_UTF_16LE` = 5
+- `NK_SCHEME_UTF_16BE` = 6
+- `NK_SCHEME_WTF_16LE` = 7
+- `NK_SCHEME_WTF_16BE` = 8
+- `NK_SCHEME_UTF_32LE` = 9
+- `NK_SCHEME_UTF_32BE` = 10
+- `NK_SCHEME_SHIFT_JIS` = 11
+- `NK_SCHEME_EUC_JP` = 12
+- `NK_SCHEME_EUC_KR` = 13
+- `NK_SCHEME_EUC_TW` = 14
+- `NK_SCHEME_BIG5` = 15
+- `NK_SCHEME_BIG5_HKSCS` = 16
+- `NK_SCHEME_BIG5_UAO` = 17
+- `NK_SCHEME_GBK` = 18
+- `NK_SCHEME_CP949` = 19
+- `NK_SCHEME_GB18030` = 20
+- `NK_SCHEME_EMACS_MULE` = 21
+
 ## `NK_SCHEME_COUNT`
 
 ```c
@@ -67,14 +90,14 @@ The number of schemes (the largest value plus one).
 
 ```c
 typedef enum {
-  NK_SCHEME_FLAG_ASCII_COMPATIBLE = 1,
-  NK_SCHEME_FLAG_UNICODE_CODES = 2,
-  NK_SCHEME_FLAG_FIXED_WIDTH = 4,
-  NK_SCHEME_FLAG_SELF_SYNC = 8,
-  NK_SCHEME_FLAG_BACK_NEEDS_START = 16,
-  NK_SCHEME_FLAG_BACK_LINEAR = 32,
-  NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES = 64,
-  NK_SCHEME_FLAG_UNIMPLEMENTED = 32768,
+  NK_SCHEME_FLAG_ASCII_COMPATIBLE = 1U << 0,
+  NK_SCHEME_FLAG_UNICODE_CODES = 1U << 1,
+  NK_SCHEME_FLAG_FIXED_WIDTH = 1U << 2,
+  NK_SCHEME_FLAG_SELF_SYNC = 1U << 3,
+  NK_SCHEME_FLAG_BACK_NEEDS_START = 1U << 4,
+  NK_SCHEME_FLAG_BACK_LINEAR = 1U << 5,
+  NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES = 1U << 6,
+  NK_SCHEME_FLAG_UNIMPLEMENTED = 1U << 15,
 } nk_scheme_flag_t;
 ```
 
@@ -82,17 +105,17 @@ Flags of a scheme (a set of bits, bitwise OR). They are read from
 `nk_scheme_info_t` (Naraku sets them; there is no invalid combination to
 pass).
 
-- `NK_SCHEME_FLAG_ASCII_COMPATIBLE`: Bytes 0x00..0x7F are the ASCII characters.
-- `NK_SCHEME_FLAG_UNICODE_CODES`: Codes are Unicode code points.
-- `NK_SCHEME_FLAG_FIXED_WIDTH`: All characters have the same width.
-- `NK_SCHEME_FLAG_SELF_SYNC`: The head of a character is decided by the bytes near the position.
-- `NK_SCHEME_FLAG_BACK_NEEDS_START`: The head of a character needs the parity from the start (e.g. UTF-16).
-- `NK_SCHEME_FLAG_BACK_LINEAR`: Finding the head of a character may scan back to the start (e.g. Shift_JIS).
-- `NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`: With the compat charset, `\p{...}` accepts the names of the Japanese
+- `NK_SCHEME_FLAG_ASCII_COMPATIBLE` = 1: Bytes 0x00..0x7F are the ASCII characters.
+- `NK_SCHEME_FLAG_UNICODE_CODES` = 2: Codes are Unicode code points.
+- `NK_SCHEME_FLAG_FIXED_WIDTH` = 4: All characters have the same width.
+- `NK_SCHEME_FLAG_SELF_SYNC` = 8: The head of a character is decided by the bytes near the position.
+- `NK_SCHEME_FLAG_BACK_NEEDS_START` = 16: The head of a character needs the parity from the start (e.g. UTF-16).
+- `NK_SCHEME_FLAG_BACK_LINEAR` = 32: Finding the head of a character may scan back to the start (e.g. Shift_JIS).
+- `NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES` = 64: With the compat charset, `\p{...}` accepts the names of the Japanese
   scripts (Latin, Greek, Cyrillic, Hiragana, Katakana and Han) besides the
   POSIX ones (Shift_JIS and EUC-JP, the schemes of the Japanese encodings of
   Ruby), as the parser decides the names of the properties.
-- `NK_SCHEME_FLAG_UNIMPLEMENTED`: The scheme is declared but not implemented yet.
+- `NK_SCHEME_FLAG_UNIMPLEMENTED` = 32768: The scheme is declared but not implemented yet.
 
 ## `nk_scheme_info_t`
 
@@ -118,7 +141,7 @@ Constant information of a scheme.
 ## `nk_scheme_info_is_single_byte_char`
 
 ```c
-static inline _Bool nk_scheme_info_is_single_byte_char(const nk_scheme_info_t *info, uint8_t b);
+static inline bool nk_scheme_info_is_single_byte_char(const nk_scheme_info_t* info, uint8_t b);
 ```
 
 Returns whether the byte `b` is a single-byte character by itself in the
@@ -135,7 +158,7 @@ The maximum length of a character in any scheme (6 for CESU-8).
 ## `nk_scheme_info`
 
 ```c
-const nk_scheme_info_t *nk_scheme_info(nk_scheme_t s);
+const nk_scheme_info_t* nk_scheme_info(nk_scheme_t s);
 ```
 
 Returns the constant information of the scheme `s`.
@@ -145,7 +168,7 @@ Returns the constant information of the scheme `s`.
 ## `nk_scheme_can_be_non_first_byte`
 
 ```c
-_Bool nk_scheme_can_be_non_first_byte(nk_scheme_t s, uint8_t b);
+bool nk_scheme_can_be_non_first_byte(nk_scheme_t s, uint8_t b);
 ```
 
 Returns whether the byte `b` can be a byte other than the first byte of a
@@ -167,7 +190,9 @@ typedef enum {
 
 (No description.)
 
-- `NK_CHAR_INCOMPLETE`: The bytes end in the middle of a character that is valid so far.
+- `NK_CHAR_VALID` = 0
+- `NK_CHAR_INVALID` = 1
+- `NK_CHAR_INCOMPLETE` = 2: The bytes end in the middle of a character that is valid so far.
 
 ## `nk_char_t`
 
@@ -194,7 +219,7 @@ The result of reading one character.
 ## `nk_scheme_next`
 
 ```c
-nk_char_t nk_scheme_next(nk_scheme_t s, const uint8_t *p, size_t n);
+nk_char_t nk_scheme_next(nk_scheme_t s, const uint8_t* p, size_t n);
 ```
 
 Reads the character at `p`.
@@ -223,7 +248,7 @@ for the inline decoding below. A state of the automaton is a row, and
 ## `nk_scheme_utf_8_trans`
 
 ```c
-extern const int8_t nk_scheme_utf_8_trans[][256];
+NARAKU_EXPORTED_DATA const int8_t nk_scheme_utf_8_trans[][256];
 ```
 
 (No description.)
@@ -231,7 +256,7 @@ extern const int8_t nk_scheme_utf_8_trans[][256];
 ## `nk_scheme_utf_8_width`
 
 ```c
-extern const int8_t nk_scheme_utf_8_width[256];
+NARAKU_EXPORTED_DATA const int8_t nk_scheme_utf_8_width[256];
 ```
 
 (No description.)
@@ -239,7 +264,7 @@ extern const int8_t nk_scheme_utf_8_width[256];
 ## `nk_scheme_utf_8_next_inline`
 
 ```c
-static inline nk_char_t nk_scheme_utf_8_next_inline(const uint8_t *p, size_t n);
+NARAKU_INLINE nk_char_t nk_scheme_utf_8_next_inline(const uint8_t* p, size_t n);
 ```
 
 `nk_scheme_next` of `NK_SCHEME_UTF_8`, inline for hot loops (to be as fast
@@ -248,7 +273,7 @@ as Onigmo's macros).
 ## `nk_scheme_utf_8_length_inline`
 
 ```c
-static inline int nk_scheme_utf_8_length_inline(const uint8_t *p, size_t n);
+NARAKU_INLINE int nk_scheme_utf_8_length_inline(const uint8_t* p, size_t n);
 ```
 
 The length of the UTF-8 character at `p` (`n` >= 1 bytes) without its code,
@@ -261,7 +286,7 @@ branches here into selects, and the caller then waits for the loads.
 ## `nk_scheme_next_inline`
 
 ```c
-static inline nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t *p, size_t n);
+NARAKU_INLINE nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, size_t n);
 ```
 
 An inline version of `nk_scheme_next` for hot loops. It decides ASCII bytes
@@ -271,7 +296,7 @@ without a function call, and calls `nk_scheme_next` for the others.
 ## `nk_scheme_length_inline`
 
 ```c
-static inline int nk_scheme_length_inline(nk_scheme_t s, const uint8_t *p, size_t n);
+NARAKU_INLINE int nk_scheme_length_inline(nk_scheme_t s, const uint8_t* p, size_t n);
 ```
 
 The length of the character at `p` (`n` >= 1 bytes) without its code,
@@ -289,7 +314,7 @@ characters of GB18030, the private character sets of Emacs-Mule and so on).
 ## `nk_scheme_next_valid`
 
 ```c
-uint32_t nk_scheme_next_valid(nk_scheme_t s, const uint8_t *p, size_t n, size_t *out_len);
+uint32_t nk_scheme_next_valid(nk_scheme_t s, const uint8_t* p, size_t n, size_t* out_len);
 ```
 
 Reads the character at `p`, which must be a valid character.
@@ -309,9 +334,9 @@ typedef enum {
 
 (No description.)
 
-- `NK_RANGE_7BIT`: All bytes are ASCII characters (only for ASCII-compatible schemes).
-- `NK_RANGE_VALID`: All characters are valid.
-- `NK_RANGE_BROKEN`: There is an invalid or incomplete character.
+- `NK_RANGE_7BIT` = 0: All bytes are ASCII characters (only for ASCII-compatible schemes).
+- `NK_RANGE_VALID` = 1: All characters are valid.
+- `NK_RANGE_BROKEN` = 2: There is an invalid or incomplete character.
 
 ## `nk_scan_t`
 
@@ -329,7 +354,7 @@ typedef struct {
 ## `nk_scheme_scan`
 
 ```c
-nk_scan_t nk_scheme_scan(nk_scheme_t s, const uint8_t *p, size_t n);
+nk_scan_t nk_scheme_scan(nk_scheme_t s, const uint8_t* p, size_t n);
 ```
 
 Scans the whole bytes (like Ruby's coderange scan).
@@ -337,7 +362,7 @@ Scans the whole bytes (like Ruby's coderange scan).
 ## `nk_scheme_count`
 
 ```c
-size_t nk_scheme_count(nk_scheme_t s, const uint8_t *p, size_t n);
+size_t nk_scheme_count(nk_scheme_t s, const uint8_t* p, size_t n);
 ```
 
 Returns the number of characters, counting each invalid unit as one character
@@ -346,7 +371,7 @@ Returns the number of characters, counting each invalid unit as one character
 ## `nk_scheme_offset_of`
 
 ```c
-size_t nk_scheme_offset_of(nk_scheme_t s, const uint8_t *p, size_t n, size_t index);
+size_t nk_scheme_offset_of(nk_scheme_t s, const uint8_t* p, size_t n, size_t index);
 ```
 
 Returns the offset of the `index`-th character (0-origin) under the
@@ -356,7 +381,7 @@ minimal-unit advance, or
 ## `nk_scheme_count_valid`
 
 ```c
-size_t nk_scheme_count_valid(nk_scheme_t s, const uint8_t *p, size_t n);
+size_t nk_scheme_count_valid(nk_scheme_t s, const uint8_t* p, size_t n);
 ```
 
 The same as `nk_scheme_count`, for bytes that are all valid characters
@@ -368,7 +393,7 @@ For UTF-8, this counts the lead bytes a word at a time.
 ## `nk_scheme_offset_of_valid`
 
 ```c
-size_t nk_scheme_offset_of_valid(nk_scheme_t s, const uint8_t *p, size_t n, size_t index);
+size_t nk_scheme_offset_of_valid(nk_scheme_t s, const uint8_t* p, size_t n, size_t index);
 ```
 
 The same as `nk_scheme_offset_of`, for bytes that are all valid characters.
@@ -377,7 +402,7 @@ The result for broken bytes is unspecified (but is at most `n`).
 ## `nk_scheme_invalid_span`
 
 ```c
-size_t nk_scheme_invalid_span(nk_scheme_t s, const uint8_t *p, size_t n);
+size_t nk_scheme_invalid_span(nk_scheme_t s, const uint8_t* p, size_t n);
 ```
 
 Returns the length of the maximal invalid subpart at `p` (used by
@@ -388,7 +413,7 @@ character, or 1 if there is no such prefix. Returns `0` if the character at
 ## `nk_scheme_char_head`
 
 ```c
-size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t *p, size_t n, size_t pos);
+size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos);
 ```
 
 Returns the offset of the head of the containing sequence: the start of the
@@ -413,7 +438,7 @@ This never allocates and never fails. For a scheme with
 ## `nk_scheme_char_head_inline`
 
 ```c
-static inline size_t nk_scheme_char_head_inline(nk_scheme_t s, const uint8_t *p, size_t n, size_t pos);
+NARAKU_INLINE size_t nk_scheme_char_head_inline(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos);
 ```
 
 `nk_scheme_char_head`, inline for hot loops (the backward scans of a host,
@@ -429,7 +454,7 @@ every byte is in the single-byte schemes. The others take
 
 ```c
 typedef struct {
-  uint64_t *bits;
+  uint64_t* bits;
   size_t bits_cap;
   size_t filled_to;
 } nk_head_cache_t;
@@ -446,7 +471,7 @@ valid only for the same `(s, p, n)`.
 ## `nk_head_cache_init`
 
 ```c
-void nk_head_cache_init(nk_head_cache_t *cache, uint64_t *bits, size_t bits_cap);
+void nk_head_cache_init(nk_head_cache_t* cache, uint64_t* bits, size_t bits_cap);
 ```
 
 Initializes `cache` with the storage `bits` of `bits_cap` words (zero-filled).
@@ -454,7 +479,7 @@ Initializes `cache` with the storage `bits` of `bits_cap` words (zero-filled).
 ## `nk_scheme_char_head_cached`
 
 ```c
-size_t nk_scheme_char_head_cached(nk_scheme_t s, const uint8_t *p, size_t n, size_t pos, nk_head_cache_t *cache);
+size_t nk_scheme_char_head_cached(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos, nk_head_cache_t* cache);
 ```
 
 The same as `nk_scheme_char_head`, using `cache` for schemes with
@@ -474,9 +499,10 @@ typedef enum {
 
 (No description.)
 
-- `NK_ENCODE_INVALID_CODE`: The code is not a character of the scheme (e.g. a surrogate in UTF-8).
-- `NK_ENCODE_OUT_OF_RANGE`: The code is out of the range of the scheme (e.g. above U+10FFFF in UTF-8).
-- `NK_ENCODE_NO_ROOM`: `cap` is smaller than the length. Nothing is written.
+- `NK_ENCODE_OK` = 0
+- `NK_ENCODE_INVALID_CODE` = 1: The code is not a character of the scheme (e.g. a surrogate in UTF-8).
+- `NK_ENCODE_OUT_OF_RANGE` = 2: The code is out of the range of the scheme (e.g. above U+10FFFF in UTF-8).
+- `NK_ENCODE_NO_ROOM` = 3: `cap` is smaller than the length. Nothing is written.
 
 ## `nk_encode_t`
 
@@ -495,7 +521,7 @@ typedef struct {
 ## `nk_scheme_encode`
 
 ```c
-nk_encode_t nk_scheme_encode(nk_scheme_t s, uint32_t code, uint8_t *buf, size_t cap);
+nk_encode_t nk_scheme_encode(nk_scheme_t s, uint32_t code, uint8_t* buf, size_t cap);
 ```
 
 Encodes `code` into `buf` of `cap` bytes.

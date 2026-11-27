@@ -1,11 +1,14 @@
 # frozen_string_literal: true
 
 # Generates the documentation of the API in Markdown from the headers
-# (include/naraku_*.h), as the compiler reads them: the declarations are taken
-# from the syntax tree that clang dumps (`-Xclang -ast-dump=json`), with the
-# documentation comments (`/** ... */`) that clang attaches to them, and the
-# macros from the definitions that the preprocessor keeps (`-E -dM`) with the
-# comments before them in the header.
+# (include/naraku_*.h), as the compiler reads them: the declarations are found
+# in the syntax tree that clang dumps (`-Xclang -ast-dump=json`) and written as
+# the text of the header in their ranges (without comments), with the
+# documentation comments (`/** ... */`) that clang attaches to them and the
+# values of the enumerators; the macros are the ones that the preprocessor
+# keeps (`-E -dM`), written as their definitions in the header, with the
+# comments before them. Nothing is written as clang prints it, so the output
+# does not depend on the version of clang.
 #
 # Usage:
 #   ruby tools/gen_api_doc.rb [--internal] HEADER > docs/api/HEADER.md
@@ -24,9 +27,10 @@ INCLUDE_DIR = File.expand_path('../include', __dir__)
 CLANG = ENV.fetch('CLANG', 'clang')
 
 # A declaration of a header: `kind` (:macro, :function, :type, :variable),
-# its name, the declaration as C, its documentation (nil without one), the
-# documentation of its fields or enumerators (`fields`, as `[name, text]`), and
-# its offset in the header.
+# its name, the declaration as written in the header, its documentation (nil
+# without one), its fields and enumerators (`fields`, as `[name, value, text]`:
+# the value of an enumerator, and the documentation), and its offset in the
+# header.
 Entry = Struct.new(:kind, :name, :code, :doc, :fields, :offset, keyword_init: true)
 
 def headers(internal)
@@ -51,7 +55,7 @@ def comment_text(raw)
   lines.shift while lines.first&.strip&.empty?
   lines.pop while lines.last&.strip&.empty?
   lines[0] = lines[0].lstrip unless lines.empty?
-  lines.join("\n")
+  lines.join("\n").force_encoding(Encoding::UTF_8)
 end
 
 # The documentation comment around `offset` of `source` (an offset in the
@@ -81,38 +85,35 @@ def comment_of(node, source)
   offset && comment_at(source, offset)
 end
 
-# `type` with the name of what it declares (e.g. `const uint8_t *p`,
-# `uint64_t words[4]`, `void (*f)(int)`).
-def declarator(type, name)
-  return type.sub('(*)', "(*#{name})") if type.include?('(*)')
-  return "#{Regexp.last_match(1)} #{name}#{Regexp.last_match(2)}" if type =~ /\A(.*?)\s*(\[.*\])\z/
-  return "#{type}#{name}" if type.end_with?('*')
+# The offset of a location in the file it is expanded in, and the offset of
+# the end of its token.
+def offset_of(loc) = (loc['expansionLoc'] || loc)['offset']
 
-  "#{type} #{name}"
+def token_end_of(loc)
+  loc = loc['expansionLoc'] || loc
+  loc['offset'] + loc['tokLen']
 end
 
-# The return type of a function type `R (A, B)`.
-def return_type(type)
-  depth = 0
-  (type.size - 1).downto(0) do |i|
-    depth += 1 if type[i] == ')'
-    depth -= 1 if type[i] == '('
-    return type[0...i].rstrip if depth.zero?
-  end
-  type
+# The text of `source[from...to]` without comments, its lines without the
+# spaces at their ends and without the empty ones.
+def code_text(source, from, to)
+  text = source[from...to].gsub(%r{/\*.*?\*/}m, '').gsub(%r{//[^\n]*}, '')
+  text.lines.map(&:rstrip).reject(&:empty?).join("\n").force_encoding(Encoding::UTF_8)
 end
 
-def function_code(node)
-  params = (node['inner'] || []).select { it['kind'] == 'ParmVarDecl' }
-  args = params.map { declarator(it.dig('type', 'qualType'), it['name'].to_s).rstrip }
-  args << '...' if node['variadic']
-  args = ['void'] if args.empty?
-  prefix = []
-  prefix << 'static' if node['storageClass'] == 'static'
-  prefix << 'inline' if node['inline']
-  ret = return_type(node.dig('type', 'qualType'))
-  head = ret.end_with?('*') ? "#{ret}#{node['name']}" : "#{ret} #{node['name']}"
-  "#{[*prefix, head].join(' ')}(#{args.join(', ')});"
+# The declaration of a node as written in the header: its range (a function
+# without its body), with `;`.
+def declaration_text(node, source)
+  from = offset_of(node.dig('range', 'begin'))
+  body = (node['inner'] || []).find { it['kind'] == 'CompoundStmt' }
+  to = body ? offset_of(body.dig('range', 'begin')) : token_end_of(node.dig('range', 'end'))
+  "#{code_text(source, from, to)};"
+end
+
+# Whether the range of `inner` is in the range of `outer`.
+def within?(inner, outer)
+  offset_of(outer.dig('range', 'begin')) <= offset_of(inner.dig('range', 'begin')) &&
+    token_end_of(inner.dig('range', 'end')) <= token_end_of(outer.dig('range', 'end'))
 end
 
 # The value of the first constant expression in a node (the value of an
@@ -127,33 +128,29 @@ def constant_value(node)
   nil
 end
 
-# The body of a struct, union or enum, and the documentation of its members.
-# The enumerators have their values (the ones not written are the previous
-# value plus one).
-def tag_body(node, source)
-  members = []
+# The fields of a struct or union with their documentation, and the
+# enumerators of an enum with their values (the ones not written are the
+# previous value plus one) and their documentation.
+def tag_fields(node, source)
   next_value = 0
-  lines = (node['inner'] || []).filter_map do |member|
+  (node['inner'] || []).filter_map do |member|
     case member['kind']
     when 'FieldDecl'
       doc = comment_of(member, source)
-      members << [member['name'], doc] if doc
-      "  #{declarator(member.dig('type', 'qualType'), member['name'].to_s)};"
+      [member['name'], nil, doc] if doc
     when 'EnumConstantDecl'
-      doc = comment_of(member, source)
-      members << [member['name'], doc] if doc
       value = constant_value(member) || next_value
       next_value = value + 1
-      "  #{member['name']} = #{value},"
+      [member['name'], value, comment_of(member, source)]
     end
   end
-  ["{\n#{lines.join("\n")}\n}", members]
 end
 
 # The entries of the header `name` (in the order of the header).
 def entries_of(name, tree, macros)
   path = File.join(INCLUDE_DIR, name)
-  source = File.read(path)
+  # The offsets of clang are of bytes.
+  source = File.binread(path)
   entries = []
   current = nil
   pending_tag = nil
@@ -166,65 +163,67 @@ def entries_of(name, tree, macros)
     case node['kind']
     when 'RecordDecl', 'EnumDecl'
       if node['name']
-        body, members = tag_body(node, source)
-        keyword = node['kind'] == 'EnumDecl' ? 'enum' : node['tagUsed']
         next unless node['completeDefinition'] || node['inner']
 
-        entries << Entry.new(kind: :type, name: "#{keyword} #{node['name']}", code: "#{keyword} #{node['name']} #{body};",
-                             doc: comment_of(node, source), fields: members, offset:)
+        keyword = node['kind'] == 'EnumDecl' ? 'enum' : node['tagUsed']
+        entries << Entry.new(kind: :type, name: "#{keyword} #{node['name']}", code: declaration_text(node, source),
+                             doc: comment_of(node, source), fields: tag_fields(node, source), offset:)
       else
         pending_tag = node
       end
     when 'TypedefDecl'
-      owned = node['inner']&.find { it['kind'] == 'ElaboratedType' }&.dig('ownedTagDecl', 'id')
-      if pending_tag && owned == pending_tag['id']
-        body, members = tag_body(pending_tag, source)
-        keyword = pending_tag['kind'] == 'EnumDecl' ? 'enum' : pending_tag['tagUsed']
-        code = "typedef #{keyword} #{body} #{node['name']};"
-        doc = comment_of(node, source) || comment_of(pending_tag, source)
-        entries << Entry.new(kind: :type, name: node['name'], code:, doc:, fields: members, offset:)
-      else
-        type = node.dig('type', 'qualType')
-        entries << Entry.new(kind: :type, name: node['name'], code: "typedef #{declarator(type, node['name'])};",
-                             doc: comment_of(node, source), fields: [], offset:)
-      end
+      # The struct, union or enum without a name that the typedef defines (in its range).
+      tag = pending_tag if pending_tag && within?(pending_tag, node)
+      doc = comment_of(node, source) || (tag && comment_of(tag, source))
+      entries << Entry.new(kind: :type, name: node['name'], code: declaration_text(node, source), doc:,
+                           fields: tag ? tag_fields(tag, source) : [], offset:)
       pending_tag = nil
     when 'FunctionDecl'
-      entries << Entry.new(kind: :function, name: node['name'], code: function_code(node),
+      entries << Entry.new(kind: :function, name: node['name'], code: declaration_text(node, source),
                            doc: comment_of(node, source), fields: [], offset:)
     when 'VarDecl'
-      storage = node['storageClass'] ? "#{node['storageClass']} " : ''
-      entries << Entry.new(kind: :variable, name: node['name'],
-                           code: "#{storage}#{declarator(node.dig('type', 'qualType'), node['name'])};",
+      entries << Entry.new(kind: :variable, name: node['name'], code: declaration_text(node, source),
                            doc: comment_of(node, source), fields: [], offset:)
     end
   end
   entries + macro_entries(source, macros)
 end
 
-# The macros defined in the header `source` (but its include guard), with
-# their definitions as the preprocessor keeps them.
+# The definition of a macro at `offset` of `source`: its lines (with the ones
+# continued by `\`).
+def macro_text(source, offset)
+  finish = offset
+  finish = source.index("\n", finish) + 1 while source[finish..].start_with?(/[^\n]*\\\n/)
+  line_end = source.index("\n", finish) || source.size
+  code_text(source, offset, line_end)
+end
+
+def words(text) = text.gsub("\\\n", ' ').split
+
+# The macros defined in the header `source` (but its include guard) that the
+# preprocessor keeps (`macros`: name => the words of its definition), as
+# written in the header: of a macro defined in several places (in branches of
+# `#if`), the definition that the preprocessor keeps.
 def macro_entries(source, macros)
   guard = source[/^#ifndef\s+(\w+)\s*\n#define\s+\1\b/, 1]
-  seen = {}
-  source.to_enum(:scan, /^[ \t]*#[ \t]*define[ \t]+(\w+)/).filter_map do
+  found = Hash.new { |h, k| h[k] = [] }
+  source.to_enum(:scan, /^[ \t]*#[ \t]*define[ \t]+(\w+)/).each do
     name = Regexp.last_match(1)
-    offset = Regexp.last_match.begin(0)
-    next if name == guard || seen[name] || !macros.key?(name)
-
-    seen[name] = true
+    found[name] << Regexp.last_match.begin(0) if name != guard && macros.key?(name)
+  end
+  found.map do |name, offsets|
+    offset = offsets.find { words(macro_text(source, it).sub(/\A\s*#\s*define/, '#define')) == macros[name] } ||
+             offsets.first
     before = source[0...offset].rstrip
-    doc = before.end_with?('*/') && (start = before.rindex('/**')) && !before[start..].include?("*/\n") ? comment_text(before[start..]) : nil
-    Entry.new(kind: :macro, name:, code: macros[name], doc:, fields: [], offset:)
+    start = before.end_with?('*/') ? before.rindex('/**') : nil
+    doc = start && !before[start..].include?("*/\n") ? comment_text(before[start..]) : nil
+    Entry.new(kind: :macro, name:, code: macro_text(source, offset), doc:, fields: [], offset:)
   end
 end
 
 def parse(names)
   tree = JSON.parse(clang(['-Xclang', '-ast-dump=json', '-fsyntax-only'], unit(names)))
-  macros = clang(['-E', '-dM'], unit(names)).lines.to_h do |line|
-    name = line[/\A#define (\w+)/, 1]
-    [name, line.chomp]
-  end
+  macros = clang(['-E', '-dM'], unit(names)).lines.to_h { [it[/\A#define (\w+)/, 1], words(it)] }
   [tree, macros]
 end
 
@@ -302,7 +301,10 @@ def gen_header_page(name, entries)
       puts item.doc || '(No description.)'
       unless item.fields.empty?
         puts
-        item.fields.each { |member, text| puts "- `#{member}`: #{text.gsub("\n", "\n  ")}" }
+        item.fields.each do |member, value, text|
+          head = value.nil? ? "`#{member}`" : "`#{member}` = #{value}"
+          puts text ? "- #{head}: #{text.gsub("\n", "\n  ")}" : "- #{head}"
+        end
       end
     end
     puts
