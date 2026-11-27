@@ -2,7 +2,7 @@
 
 #include <ruby/encoding.h>
 
-#include <naraku_syntax_internal.h>  // for the capture names map
+#include <internal/naraku_syntax_internal.h>  // for the capture names map
 
 #include <string.h>
 
@@ -254,7 +254,7 @@ static VALUE parser_capture_names_map(VALUE self) {
     return h;
   }
   for (size_t i = 0; i < parser->capture_names_map->buckets_len; i++) {
-    const capture_names_map_bucket_t* bucket = &parser->capture_names_map->buckets[i];
+    const ink_capture_names_map_bucket_t* bucket = &parser->capture_names_map->buckets[i];
     if (!bucket->in_use) {
       continue;
     }

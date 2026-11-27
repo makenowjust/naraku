@@ -1,10 +1,10 @@
 #include <naraku_syntax.h>
-#include <naraku_syntax_internal.h>
+#include <internal/naraku_syntax_internal.h>
 
 #include <stdlib.h>  // for malloc, free
 #include <string.h>  // for memcpy
 
-nk_error_t pbuf_append(nk_pbuf_t* buf1, const nk_pbuf_t* buf2) {
+nk_error_t ink_pbuf_append(nk_pbuf_t* buf1, const nk_pbuf_t* buf2) {
   // Special case: if both buffers are views and they are contiguous, we can
   // create a new view that spans both buffers without copying.
   if (buf1->type == NK_PBUF_VIEW && buf2->type == NK_PBUF_VIEW && buf1->bytes_end == buf2->bytes) {
@@ -64,29 +64,29 @@ static nk_error_t encode_status_to_error(uint8_t status) {
   }
 }
 
-nk_error_t encode_code_check(const nk_encoding_t* enc, uint32_t code) {
+nk_error_t ink_encode_code_check(const nk_encoding_t* enc, uint32_t code) {
   return encode_status_to_error(nk_scheme_encode(enc->scheme, code, NULL, 0).status);
 }
 
-nk_error_t encode_code(const nk_encoding_t* enc, uint32_t code, uint8_t* buf, size_t cap, size_t* out_len) {
+nk_error_t ink_encode_code(const nk_encoding_t* enc, uint32_t code, uint8_t* buf, size_t cap, size_t* out_len) {
   nk_encode_t r = nk_scheme_encode(enc->scheme, code, buf, cap);
   *out_len = r.len;
   return encode_status_to_error(r.status);
 }
 
-nk_error_t pbuf_append_code(nk_pbuf_t* buf, const nk_encoding_t* enc, uint32_t code) {
+nk_error_t ink_pbuf_append_code(nk_pbuf_t* buf, const nk_encoding_t* enc, uint32_t code) {
   uint8_t mbc_bytes[NK_SCHEME_MAX_CHAR_LEN];
   size_t mbc_width;
-  nk_error_t err = encode_code(enc, code, mbc_bytes, sizeof(mbc_bytes), &mbc_width);
+  nk_error_t err = ink_encode_code(enc, code, mbc_bytes, sizeof(mbc_bytes), &mbc_width);
   if (err != NK_SUCCESS) {
     return err;
   }
 
   nk_pbuf_t mbc_pbuf = {.type = NK_PBUF_VIEW, .bytes = mbc_bytes, .bytes_end = mbc_bytes + mbc_width};
-  return pbuf_append(buf, &mbc_pbuf);
+  return ink_pbuf_append(buf, &mbc_pbuf);
 }
 
-nk_error_t pbuf_resize(nk_pbuf_t* buf) {
+nk_error_t ink_pbuf_resize(nk_pbuf_t* buf) {
   if (buf->type == NK_PBUF_VIEW) {
     return NK_SUCCESS;
   }
@@ -132,9 +132,9 @@ nk_error_t nk_pbuf_to_owned(nk_pbuf_t* pbuf) {
   return NK_SUCCESS;
 }
 
-void char_class_union_free(nk_char_class_union_t* u);
+void ink_char_class_union_free(nk_char_class_union_t* u);
 
-void nodes_free(nk_node_t** nodes, size_t len) {
+void ink_nodes_free(nk_node_t** nodes, size_t len) {
   if (nodes == NULL) {
     return;
   }
@@ -160,7 +160,7 @@ void nk_node_free(nk_node_t* node) {
     case NK_NODE_TYPE_CHAR_CLASS:
       if (node->char_class.unions != NULL) {
         for (size_t i = 0; i < node->char_class.unions_len; i++) {
-          char_class_union_free(node->char_class.unions[i]);
+          ink_char_class_union_free(node->char_class.unions[i]);
         }
         free(node->char_class.unions);
       }
@@ -236,11 +236,11 @@ void nk_node_free(nk_node_t* node) {
       }
       break;
     case NK_NODE_TYPE_CONCAT:
-      nodes_free(node->concat.children, node->concat.children_len);
+      ink_nodes_free(node->concat.children, node->concat.children_len);
       node->concat.children = NULL;
       break;
     case NK_NODE_TYPE_ALT:
-      nodes_free(node->alt.children, node->alt.children_len);
+      ink_nodes_free(node->alt.children, node->alt.children_len);
       node->alt.children = NULL;
       break;
   }
@@ -248,7 +248,7 @@ void nk_node_free(nk_node_t* node) {
   free(node);
 }
 
-void char_class_item_free(nk_char_class_item_t* item) {
+void ink_char_class_item_free(nk_char_class_item_t* item) {
   if (item == NULL) {
     return;
   }
@@ -263,7 +263,7 @@ void char_class_item_free(nk_char_class_item_t* item) {
     case NK_CHAR_CLASS_ITEM_TYPE_NESTED_CHAR_CLASS:
       if (item->data.nested_char_class.unions != NULL) {
         for (size_t i = 0; i < item->data.nested_char_class.unions_len; i++) {
-          char_class_union_free(item->data.nested_char_class.unions[i]);
+          ink_char_class_union_free(item->data.nested_char_class.unions[i]);
         }
         free(item->data.nested_char_class.unions);
         item->data.nested_char_class.unions = NULL;
@@ -274,14 +274,14 @@ void char_class_item_free(nk_char_class_item_t* item) {
   free(item);
 }
 
-void char_class_union_free(nk_char_class_union_t* u) {
+void ink_char_class_union_free(nk_char_class_union_t* u) {
   if (u == NULL) {
     return;
   }
 
   if (u->items != NULL) {
     for (size_t i = 0; i < u->items_len; i++) {
-      char_class_item_free(u->items[i]);
+      ink_char_class_item_free(u->items[i]);
     }
     free(u->items);
     u->items = NULL;

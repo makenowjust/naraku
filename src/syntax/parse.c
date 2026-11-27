@@ -1,5 +1,5 @@
 #include <naraku_syntax.h>
-#include <naraku_syntax_internal.h>
+#include <internal/naraku_syntax_internal.h>
 
 #include <stdlib.h>  // for malloc, free
 #include <string.h>  // for memcpy
@@ -76,7 +76,7 @@ void nk_parser_free(nk_parser_t* parser) {
   }
 
   if (parser->capture_names_map != NULL) {
-    capture_names_map_free(parser->capture_names_map);
+    ink_capture_names_map_free(parser->capture_names_map);
     parser->capture_names_map = NULL;
   }
 }
@@ -930,7 +930,7 @@ static nk_error_t lex_name(
     if (code == terminator || (with_depth && (code == '+' || code == '-'))) {
       parser->pattern_bytes -= width;  // put back the terminator
 
-      nk_error_t err = pbuf_resize(out_name_buf);
+      nk_error_t err = ink_pbuf_resize(out_name_buf);
       if (err != NK_SUCCESS) {
         nk_pbuf_free(out_name_buf);
         return err;
@@ -964,7 +964,7 @@ static nk_error_t lex_name(
         }
 
         while (true) {
-          nk_error_t err = pbuf_append_code(out_name_buf, parser->enc, code);
+          nk_error_t err = ink_pbuf_append_code(out_name_buf, parser->enc, code);
           if (err != NK_SUCCESS) {
             nk_pbuf_free(out_name_buf);
             return err;
@@ -992,7 +992,7 @@ static nk_error_t lex_name(
         return err;
       }
 
-      err = pbuf_append_code(out_name_buf, parser->enc, code);
+      err = ink_pbuf_append_code(out_name_buf, parser->enc, code);
       if (err != NK_SUCCESS) {
         nk_pbuf_free(out_name_buf);
         return err;
@@ -1006,7 +1006,7 @@ static nk_error_t lex_name(
       .bytes = parser->pattern_bytes - width,
       .bytes_end = parser->pattern_bytes
     };
-    err = pbuf_append(out_name_buf, &literal_pbuf);
+    err = ink_pbuf_append(out_name_buf, &literal_pbuf);
     if (err != NK_SUCCESS) {
       nk_pbuf_free(out_name_buf);
       return err;
@@ -2561,7 +2561,7 @@ static nk_error_t lex_posix_char_class_name(
         }
 
         while (true) {
-          nk_error_t err = pbuf_append_code(out_name_buf, parser->enc, code);
+          nk_error_t err = ink_pbuf_append_code(out_name_buf, parser->enc, code);
           if (err != NK_SUCCESS) {
             nk_pbuf_free(out_name_buf);
             return err;
@@ -2589,7 +2589,7 @@ static nk_error_t lex_posix_char_class_name(
         return err;
       }
 
-      err = pbuf_append_code(out_name_buf, parser->enc, code);
+      err = ink_pbuf_append_code(out_name_buf, parser->enc, code);
       if (err != NK_SUCCESS) {
         nk_pbuf_free(out_name_buf);
         return err;
@@ -2603,7 +2603,7 @@ static nk_error_t lex_posix_char_class_name(
       .bytes = parser->pattern_bytes - width,
       .bytes_end = parser->pattern_bytes
     };
-    err = pbuf_append(out_name_buf, &literal_pbuf);
+    err = ink_pbuf_append(out_name_buf, &literal_pbuf);
     if (err != NK_SUCCESS) {
       nk_pbuf_free(out_name_buf);
       return err;
@@ -2958,7 +2958,7 @@ static inline size_t span_length_from_bytes(const uint8_t* span_bytes, const uin
 
 static inline void char_class_unions_free(nk_char_class_union_t** unions, size_t unions_len) {
   for (size_t i = 0; i < unions_len; i++) {
-    char_class_union_free(unions[i]);
+    ink_char_class_union_free(unions[i]);
     unions[i] = NULL;
   }
   free(unions);
@@ -3047,9 +3047,9 @@ parse_char_class_item_impl(nk_parser_t* parser, const token_t* tok, nk_char_clas
   switch (tok->type) {
     case TK_CODE:
     {
-      nk_error_t err = encode_code_check(parser->enc, tok->data.code.value);
+      nk_error_t err = ink_encode_code_check(parser->enc, tok->data.code.value);
       if (err != NK_SUCCESS) {
-        char_class_item_free(item);
+        ink_char_class_item_free(item);
         set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
         return err;
       }
@@ -3145,7 +3145,7 @@ parse_char_class_union_impl(nk_parser_t* parser, token_t* tok, nk_char_class_uni
   size_t items_cap = 1;
   u->items = (nk_char_class_item_t**)malloc(sizeof(nk_char_class_item_t*) * items_cap);
   if (u->items == NULL) {
-    char_class_union_free(u);
+    ink_char_class_union_free(u);
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
 
@@ -3155,7 +3155,7 @@ parse_char_class_union_impl(nk_parser_t* parser, token_t* tok, nk_char_class_uni
   while (tok->type != TK_CHAR_CLASS_CLOSE && tok->type != TK_CHAR_CLASS_INTERSECTION && tok->type != TK_END) {
     if (tok->type == TK_CHAR_CLASS_RANGE_HYPHEN) {
       if (begin_item == NULL) {
-        char_class_union_free(u);
+        ink_char_class_union_free(u);
         return NK_ERR_PARSER_BUG;
       }
 
@@ -3170,8 +3170,8 @@ parse_char_class_union_impl(nk_parser_t* parser, token_t* tok, nk_char_class_uni
 
       nk_error_t err = lex_in_char_class(parser, tok, CC_STATE_WAIT_RANGE_END);
       if (err != NK_SUCCESS) {
-        char_class_union_free(u);
-        char_class_item_free(begin_item);
+        ink_char_class_union_free(u);
+        ink_char_class_item_free(begin_item);
         return err;
       }
 
@@ -3182,40 +3182,40 @@ parse_char_class_union_impl(nk_parser_t* parser, token_t* tok, nk_char_class_uni
       if (begin_item->type != NK_CHAR_CLASS_ITEM_TYPE_CODE) {
         parser->error_bytes = parser->pattern_bytes_begin + begin_item->span_offset;
         parser->error_bytes_end = parser->error_bytes + begin_item->span_length;
-        char_class_union_free(u);
-        char_class_item_free(begin_item);
+        ink_char_class_union_free(u);
+        ink_char_class_item_free(begin_item);
         return NK_ERR_INVALID_CHAR_CLASS_RANGE;
       }
 
       nk_char_class_item_t* end_item = NULL;
       err = parse_char_class_item(parser, tok, &end_item);
       if (err != NK_SUCCESS) {
-        char_class_union_free(u);
-        char_class_item_free(begin_item);
+        ink_char_class_union_free(u);
+        ink_char_class_item_free(begin_item);
         return err;
       }
 
       if (end_item->type != NK_CHAR_CLASS_ITEM_TYPE_CODE) {
         parser->error_bytes = parser->pattern_bytes_begin + end_item->span_offset;
         parser->error_bytes_end = parser->error_bytes + end_item->span_length;
-        char_class_union_free(u);
-        char_class_item_free(begin_item);
-        char_class_item_free(end_item);
+        ink_char_class_union_free(u);
+        ink_char_class_item_free(begin_item);
+        ink_char_class_item_free(end_item);
         return NK_ERR_INVALID_CHAR_CLASS_RANGE;
       }
 
       if (begin_item->data.code > end_item->data.code) {
         parser->error_bytes = parser->pattern_bytes_begin + begin_item->span_offset;
         parser->error_bytes_end = parser->pattern_bytes_begin + end_item->span_offset + end_item->span_length;
-        char_class_union_free(u);
-        char_class_item_free(begin_item);
-        char_class_item_free(end_item);
+        ink_char_class_union_free(u);
+        ink_char_class_item_free(begin_item);
+        ink_char_class_item_free(end_item);
         return NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER;
       }
 
       uint32_t begin_code = begin_item->data.code;
       uint32_t end_code = end_item->data.code;
-      char_class_item_free(end_item);
+      ink_char_class_item_free(end_item);
 
       begin_item->type = NK_CHAR_CLASS_ITEM_TYPE_RANGE;
       begin_item->data.range.begin_code = begin_code;
@@ -3225,8 +3225,8 @@ parse_char_class_union_impl(nk_parser_t* parser, token_t* tok, nk_char_class_uni
 
       err = char_class_union_items_ensure_capacity(u, &items_cap);
       if (err != NK_SUCCESS) {
-        char_class_union_free(u);
-        char_class_item_free(begin_item);
+        ink_char_class_union_free(u);
+        ink_char_class_item_free(begin_item);
         return err;
       }
 
@@ -3236,7 +3236,7 @@ parse_char_class_union_impl(nk_parser_t* parser, token_t* tok, nk_char_class_uni
 
       err = lex_in_char_class(parser, tok, CC_STATE_WAIT_RANGE_BEGIN);
       if (err != NK_SUCCESS) {
-        char_class_union_free(u);
+        ink_char_class_union_free(u);
         return err;
       }
 
@@ -3248,8 +3248,8 @@ parse_char_class_union_impl(nk_parser_t* parser, token_t* tok, nk_char_class_uni
     if (begin_item != NULL) {
       nk_error_t err = char_class_union_items_ensure_capacity(u, &items_cap);
       if (err != NK_SUCCESS) {
-        char_class_union_free(u);
-        char_class_item_free(begin_item);
+        ink_char_class_union_free(u);
+        ink_char_class_item_free(begin_item);
         return err;
       }
 
@@ -3261,14 +3261,14 @@ parse_char_class_union_impl(nk_parser_t* parser, token_t* tok, nk_char_class_uni
     begin_tok = *tok;
     nk_error_t err = parse_char_class_item(parser, tok, &begin_item);
     if (err != NK_SUCCESS) {
-      char_class_union_free(u);
+      ink_char_class_union_free(u);
       return err;
     }
 
     err = lex_in_char_class(parser, tok, CC_STATE_HAS_RANGE_BEGIN);
     if (err != NK_SUCCESS) {
-      char_class_union_free(u);
-      char_class_item_free(begin_item);
+      ink_char_class_union_free(u);
+      ink_char_class_item_free(begin_item);
       return err;
     }
   }
@@ -3276,8 +3276,8 @@ parse_char_class_union_impl(nk_parser_t* parser, token_t* tok, nk_char_class_uni
   if (begin_item != NULL) {
     nk_error_t err = char_class_union_items_ensure_capacity(u, &items_cap);
     if (err != NK_SUCCESS) {
-      char_class_union_free(u);
-      char_class_item_free(begin_item);
+      ink_char_class_union_free(u);
+      ink_char_class_item_free(begin_item);
       return err;
     }
 
@@ -3290,7 +3290,7 @@ parse_char_class_union_impl(nk_parser_t* parser, token_t* tok, nk_char_class_uni
     nk_char_class_item_t** resized_items =
       (nk_char_class_item_t**)realloc(u->items, sizeof(nk_char_class_item_t*) * u->items_len);
     if (resized_items == NULL) {
-      char_class_union_free(u);
+      ink_char_class_union_free(u);
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     u->items = resized_items;
@@ -3344,7 +3344,7 @@ static nk_error_t parse_char_class_intersection_impl(
   size_t unions_cap = 1;
   nk_char_class_union_t** unions = (nk_char_class_union_t**)malloc(sizeof(nk_char_class_union_t*) * unions_cap);
   if (unions == NULL) {
-    char_class_union_free(u);
+    ink_char_class_union_free(u);
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
 
@@ -3367,7 +3367,7 @@ static nk_error_t parse_char_class_intersection_impl(
     err = char_class_unions_ensure_capacity(&unions, &unions_cap, unions_len);
     if (err != NK_SUCCESS) {
       char_class_unions_free(unions, unions_len);
-      char_class_union_free(u);
+      ink_char_class_union_free(u);
       return err;
     }
 
@@ -3601,7 +3601,7 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
       uint32_t code = tok->data.code.value;
       uint8_t buf[NK_SCHEME_MAX_CHAR_LEN];
       size_t width;
-      err = encode_code(parser->enc, code, buf, sizeof(buf), &width);
+      err = ink_encode_code(parser->enc, code, buf, sizeof(buf), &width);
       if (err != NK_SUCCESS) {
         set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
         free(literal_node);
@@ -4161,7 +4161,7 @@ static nk_error_t parse_concat_impl(nk_parser_t* parser, token_t* tok, nk_node_t
       concat_children_cap *= 2;
       nk_node_t** new_concat_children = (nk_node_t**)realloc(concat_children, sizeof(nk_node_t*) * concat_children_cap);
       if (new_concat_children == NULL) {
-        nodes_free(concat_children, concat_children_len);
+        ink_nodes_free(concat_children, concat_children_len);
         *out_node_ptr = NULL;
         return NK_ERR_MEMORY_ALLOCATION_FAILED;
       }
@@ -4171,7 +4171,7 @@ static nk_error_t parse_concat_impl(nk_parser_t* parser, token_t* tok, nk_node_t
     concat_children[concat_children_len] = NULL;
     err = parse_quantifier(parser, tok, &concat_children[concat_children_len++]);
     if (err != NK_SUCCESS) {
-      nodes_free(concat_children, concat_children_len - 1);
+      ink_nodes_free(concat_children, concat_children_len - 1);
       *out_node_ptr = NULL;
       return err;
     }
@@ -4181,9 +4181,9 @@ static nk_error_t parse_concat_impl(nk_parser_t* parser, token_t* tok, nk_node_t
         nk_node_t* last_literal_node = concat_children[concat_children_len - 2];
         nk_node_t* new_literal_node = concat_children[concat_children_len - 1];
 
-        nk_error_t err = pbuf_append(&last_literal_node->literal.buf, &new_literal_node->literal.buf);
+        nk_error_t err = ink_pbuf_append(&last_literal_node->literal.buf, &new_literal_node->literal.buf);
         if (err != NK_SUCCESS) {
-          nodes_free(concat_children, concat_children_len);
+          ink_nodes_free(concat_children, concat_children_len);
           *out_node_ptr = NULL;
           return err;
         }
@@ -4217,7 +4217,7 @@ static nk_error_t parse_concat_impl(nk_parser_t* parser, token_t* tok, nk_node_t
 
   nk_node_t** resized_concat_children = (nk_node_t**)realloc(concat_children, sizeof(nk_node_t*) * concat_children_len);
   if (resized_concat_children == NULL) {
-    nodes_free(concat_children, concat_children_len);
+    ink_nodes_free(concat_children, concat_children_len);
     *out_node_ptr = NULL;
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -4233,7 +4233,7 @@ static nk_error_t parse_concat_impl(nk_parser_t* parser, token_t* tok, nk_node_t
     &concat_node
   );
   if (err != NK_SUCCESS) {
-    nodes_free(concat_children, concat_children_len);
+    ink_nodes_free(concat_children, concat_children_len);
     *out_node_ptr = NULL;
     return err;
   }
@@ -4269,7 +4269,7 @@ static nk_error_t parse_alt_impl(nk_parser_t* parser, token_t* tok, nk_node_t** 
   while (tok->type == TK_ALT) {
     err = lex(parser, tok);
     if (err != NK_SUCCESS) {
-      nodes_free(alt_children, alt_children_len);
+      ink_nodes_free(alt_children, alt_children_len);
       *out_node_ptr = NULL;
       return err;
     }
@@ -4278,7 +4278,7 @@ static nk_error_t parse_alt_impl(nk_parser_t* parser, token_t* tok, nk_node_t** 
       alt_children_cap *= 2;
       nk_node_t** new_alt_children = (nk_node_t**)realloc(alt_children, sizeof(nk_node_t*) * alt_children_cap);
       if (new_alt_children == NULL) {
-        nodes_free(alt_children, alt_children_len);
+        ink_nodes_free(alt_children, alt_children_len);
         *out_node_ptr = NULL;
         return NK_ERR_MEMORY_ALLOCATION_FAILED;
       }
@@ -4288,7 +4288,7 @@ static nk_error_t parse_alt_impl(nk_parser_t* parser, token_t* tok, nk_node_t** 
     alt_children[alt_children_len] = NULL;
     err = parse_concat(parser, tok, &alt_children[alt_children_len++]);
     if (err != NK_SUCCESS) {
-      nodes_free(alt_children, alt_children_len - 1);
+      ink_nodes_free(alt_children, alt_children_len - 1);
       *out_node_ptr = NULL;
       return err;
     }
@@ -4296,7 +4296,7 @@ static nk_error_t parse_alt_impl(nk_parser_t* parser, token_t* tok, nk_node_t** 
 
   nk_node_t** resized_alt_children = (nk_node_t**)realloc(alt_children, sizeof(nk_node_t*) * alt_children_len);
   if (resized_alt_children == NULL) {
-    nodes_free(alt_children, alt_children_len);
+    ink_nodes_free(alt_children, alt_children_len);
     *out_node_ptr = NULL;
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -4312,7 +4312,7 @@ static nk_error_t parse_alt_impl(nk_parser_t* parser, token_t* tok, nk_node_t** 
     &alt_node
   );
   if (err != NK_SUCCESS) {
-    nodes_free(alt_children, alt_children_len);
+    ink_nodes_free(alt_children, alt_children_len);
     *out_node_ptr = NULL;
     return err;
   }

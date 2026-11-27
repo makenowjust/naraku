@@ -1,5 +1,5 @@
 #include <naraku_syntax.h>
-#include <naraku_syntax_internal.h>
+#include <internal/naraku_syntax_internal.h>
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -85,11 +85,12 @@ nk_error_t capture_names_map_init(nk_capture_names_map_t** out_map) {
   if (map == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  if (!can_mul_size(CAPTURE_NAMES_MAP_MIN_BUCKETS, sizeof(capture_names_map_bucket_t))) {
+  if (!can_mul_size(CAPTURE_NAMES_MAP_MIN_BUCKETS, sizeof(ink_capture_names_map_bucket_t))) {
     free(map);
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  map->buckets = (capture_names_map_bucket_t*)calloc(CAPTURE_NAMES_MAP_MIN_BUCKETS, sizeof(capture_names_map_bucket_t));
+  map->buckets =
+    (ink_capture_names_map_bucket_t*)calloc(CAPTURE_NAMES_MAP_MIN_BUCKETS, sizeof(ink_capture_names_map_bucket_t));
   if (map->buckets == NULL) {
     free(map);
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
@@ -100,7 +101,7 @@ nk_error_t capture_names_map_init(nk_capture_names_map_t** out_map) {
   return NK_SUCCESS;
 }
 
-void capture_names_map_free(nk_capture_names_map_t* map) {
+void ink_capture_names_map_free(nk_capture_names_map_t* map) {
   if (map == NULL) {
     return;
   }
@@ -120,13 +121,13 @@ static nk_error_t capture_names_map_rehash(nk_capture_names_map_t* map, size_t n
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
 
-  capture_names_map_bucket_t* old_buckets = map->buckets;
+  ink_capture_names_map_bucket_t* old_buckets = map->buckets;
   size_t old_len = map->buckets_len;
-  if (!can_mul_size(new_len, sizeof(capture_names_map_bucket_t))) {
+  if (!can_mul_size(new_len, sizeof(ink_capture_names_map_bucket_t))) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  capture_names_map_bucket_t* new_buckets =
-    (capture_names_map_bucket_t*)calloc(new_len, sizeof(capture_names_map_bucket_t));
+  ink_capture_names_map_bucket_t* new_buckets =
+    (ink_capture_names_map_bucket_t*)calloc(new_len, sizeof(ink_capture_names_map_bucket_t));
   if (new_buckets == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -136,7 +137,7 @@ static nk_error_t capture_names_map_rehash(nk_capture_names_map_t* map, size_t n
   map->buckets_used = 0;
 
   for (size_t i = 0; i < old_len; i++) {
-    capture_names_map_bucket_t* old = &old_buckets[i];
+    ink_capture_names_map_bucket_t* old = &old_buckets[i];
     if (!old->in_use) {
       continue;
     }
@@ -163,7 +164,7 @@ nk_error_t capture_names_map_get(const nk_capture_names_map_t* map, const nk_pbu
   uint64_t h = pbuf_hash(name_buf);
   size_t index = (size_t)(h % map->buckets_len);
   for (size_t i = 0; i < map->buckets_len; i++) {
-    const capture_names_map_bucket_t* bucket = &map->buckets[index];
+    const ink_capture_names_map_bucket_t* bucket = &map->buckets[index];
     if (!bucket->in_use) {
       return NK_ERR_UNDEFINED_BACK_REF;
     }
@@ -197,7 +198,7 @@ nk_error_t capture_names_map_put(nk_capture_names_map_t* map, const nk_pbuf_t* n
   uint64_t h = pbuf_hash(name_buf);
   size_t index = (size_t)(h % map->buckets_len);
   for (size_t i = 0; i < map->buckets_len; i++) {
-    capture_names_map_bucket_t* bucket = &map->buckets[index];
+    ink_capture_names_map_bucket_t* bucket = &map->buckets[index];
     if (!bucket->in_use) {
       nk_error_t err = pbuf_to_owned_copy(name_buf, &bucket->name_buf);
       if (err != NK_SUCCESS) {
@@ -243,7 +244,7 @@ static void clear_capture_data(nk_parser_t* parser) {
   parser->capture_entries_cap = 0;
 
   if (parser->capture_names_map != NULL) {
-    capture_names_map_free(parser->capture_names_map);
+    ink_capture_names_map_free(parser->capture_names_map);
     parser->capture_names_map = NULL;
   }
 }
