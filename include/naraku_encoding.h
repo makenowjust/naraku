@@ -50,7 +50,10 @@ typedef struct nk_charset nk_charset_t;
 typedef struct nk_case_map_table nk_case_map_table_t;
 
 /**
- * An encoding: a scheme and its two charsets.
+ * An encoding: a scheme and its two charsets. An encoding always has both
+ * charsets (and, with a table charset as the compat charset, its case
+ * mapping of strings): no field below is `NULL`, except `case_map_table` for
+ * the encodings whose compat charset maps through Unicode.
  */
 typedef struct {
   nk_scheme_t scheme;
@@ -62,7 +65,6 @@ typedef struct {
    * maps the codes to Unicode, and its properties are derived
    * (`NK_PROP_DERIVED`, `nk_encoding_prop_ranges_cached`); it has the case
    * folding but no case mapping of strings, which uses the compat charset.
-   * `NULL` for an encoding without it.
    */
   const nk_charset_t* charset_v;
   /**
@@ -82,16 +84,6 @@ typedef enum {
   NK_CHARSET_COMPAT = 0,
   NK_CHARSET_CONSISTENT = 1,
 } nk_charset_mode_t;
-
-/**
- * Returns whether `enc` has the charset of mode `m`.
- *
- * For a charset that is not available, the functions below behave as for a
- * charset without any property and any case folding, and
- * `nk_encoding_prop_ranges` returns `NK_ERR_CHARSET_NOT_AVAILABLE`.
- */
-NARAKU_EXPORTED_FUNCTION
-bool nk_encoding_has_charset(const nk_encoding_t* enc, nk_charset_mode_t m);
 
 // ============================================================================
 //
@@ -294,8 +286,6 @@ bool nk_unicode_is_upper_or_titlecase(uint32_t code, uint32_t unicode_version);
  * the case folding (`NK_FOLD_FULL`) changes (`unicode_version` is not used).
  * The charsets other than the Unicode charset answer by a set made at build
  * time, with one lookup.
- *
- * `false` when the charset of mode `m` is not available.
  */
 NARAKU_EXPORTED_FUNCTION
 bool nk_encoding_starts_constant(
@@ -320,8 +310,7 @@ typedef struct {
  * The ranges may contain codes that are not valid characters of the scheme.
  *
  * Returns `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` if the property is not
- * `NK_PROP_STATIC`, and `NK_ERR_CHARSET_NOT_AVAILABLE` if the charset of mode
- * `m` is not available.
+ * `NK_PROP_STATIC`.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t
@@ -591,8 +580,6 @@ typedef struct {
    * the output (nothing is read or written; `nk_encoding_case_map_bound` of
    * the character's length is enough). `NK_ERR_INVALID_BYTE_SEQUENCE` if
    * the input has an invalid or incomplete character at `read`.
-   * `NK_ERR_CHARSET_NOT_AVAILABLE` if the charset of the mode is not
-   * available.
    */
   nk_error_t error;
   /** Whether some character was changed. */
@@ -658,8 +645,7 @@ nk_casemap_t nk_encoding_case_map(
 
 /**
  * Returns an upper bound of the number of the bytes `nk_encoding_case_map`
- * writes for `n` bytes of input (`n` for an encoding without the charsets,
- * which maps nothing).
+ * writes for `n` bytes of input.
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, size_t n);

@@ -170,8 +170,6 @@ prop_named UTF-8 Newline => false
 # non-Unicode encoding are derived from its table from codes to Unicode.
 # ---------------------------------------------------------------------------
 
-charset @seven mode=consistent => true
-
 prop_kind Shift_JIS Lu mode=consistent => derived
 prop_named Shift_JIS Lu mode=consistent => true
 prop_named Shift_JIS Lu => false

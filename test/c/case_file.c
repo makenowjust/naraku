@@ -217,15 +217,23 @@ bool case_scheme(case_call_t* call, const char* name, nk_scheme_t* out) {
   return false;
 }
 
+bool case_scheme_of(case_call_t* call, const char* name, nk_scheme_t* out) {
+  if (strncmp(name, "scheme:", 7) == 0) {
+    return case_scheme(call, name + 7, out);
+  }
+  const nk_encoding_t* enc = case_encoding(call, name);
+  if (enc == NULL) {
+    return false;
+  }
+  *out = enc->scheme;
+  return true;
+}
+
 const nk_encoding_t* case_encoding(case_call_t* call, const char* name) {
   for (size_t i = 0; i < test_encoding_count; i++) {
     if (strcmp(test_encodings[i].name, name) == 0) {
       return test_encodings[i].encoding;
     }
-  }
-  if (strncmp(name, "scheme:", 7) == 0) {
-    nk_scheme_t s;
-    return case_scheme(call, name + 7, &s) ? test_scheme_only_encoding(s) : NULL;
   }
   if (strcmp(name, "linear-test") == 0) {
     return test_linear_encoding();

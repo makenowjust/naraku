@@ -22,10 +22,10 @@ scheme_info gbk,cp949 => 1 2 80
 scheme_info gb18030,emacs_mule => 1 4 80
 
 group schemes = single_byte us_ascii utf_8 wtf_8 cesu_8 utf_16le utf_16be wtf_16le wtf_16be utf_32le utf_32be shift_jis euc_jp euc_kr euc_tw big5 big5_hkscs big5_uao gbk cp949 gb18030 emacs_mule
-group scheme_only = scheme:single_byte scheme:us_ascii scheme:utf_8 scheme:wtf_8 scheme:cesu_8 scheme:utf_16le scheme:utf_16be scheme:wtf_16le scheme:wtf_16be scheme:utf_32le scheme:utf_32be scheme:shift_jis scheme:euc_jp scheme:euc_kr scheme:euc_tw scheme:big5 scheme:big5_hkscs scheme:big5_uao scheme:gbk scheme:cp949 scheme:gb18030 scheme:emacs_mule
+group scheme_names = scheme:single_byte scheme:us_ascii scheme:utf_8 scheme:wtf_8 scheme:cesu_8 scheme:utf_16le scheme:utf_16be scheme:wtf_16le scheme:wtf_16be scheme:utf_32le scheme:utf_32be scheme:shift_jis scheme:euc_jp scheme:euc_kr scheme:euc_tw scheme:big5 scheme:big5_hkscs scheme:big5_uao scheme:gbk scheme:cp949 scheme:gb18030 scheme:emacs_mule
 
 # Every scheme is implemented.
-flag @scheme_only unimplemented => false
+flag @scheme_names unimplemented => false
 
 flag UTF-8 unicode_codes => true
 flag UTF-8 self_sync => true
@@ -39,7 +39,6 @@ flag ASCII-8BIT,US-ASCII,UTF-8,ISO-8859-1,Shift_JIS ascii_compatible => true
 # others may scan back to the start to find the head of a character.
 group east_asian = scheme:euc_kr scheme:big5 scheme:big5_hkscs scheme:big5_uao scheme:gbk scheme:cp949 scheme:gb18030 scheme:euc_tw scheme:emacs_mule
 flag @east_asian ascii_compatible => true
-charset @east_asian => false
 flag scheme:emacs_mule self_sync => true
 flag scheme:euc_kr,scheme:big5,scheme:big5_hkscs,scheme:big5_uao,scheme:gbk,scheme:cp949,scheme:gb18030,scheme:euc_tw back_linear => true
 

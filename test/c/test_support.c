@@ -177,13 +177,6 @@ const char* test_scheme_name(nk_scheme_t s) {
   return (unsigned)s < NK_SCHEME_COUNT ? SCHEME_NAMES[s] : "unknown";
 }
 
-static nk_encoding_t scheme_only[NK_SCHEME_COUNT];
-
-const nk_encoding_t* test_scheme_only_encoding(nk_scheme_t s) {
-  scheme_only[s] = (nk_encoding_t){.scheme = s, .charset = NULL, .charset_v = NULL};
-  return &scheme_only[s];
-}
-
 #define PRISM_PAIR(name) {#name, &nk_encoding_##name, &nk_prism_encoding_##name},
 const test_prism_pair_t test_prism_pairs[] = {NK_PRISM_ENCODING_NAMES(PRISM_PAIR)};
 #undef PRISM_PAIR

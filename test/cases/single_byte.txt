@@ -12,8 +12,6 @@ group ascii_8bit_replicas = IBM437 IBM720 IBM737 IBM775 CP850 IBM852 CP852 IBM85
 # Every encoding
 # ---------------------------------------------------------------------------
 
-charset @single_byte mode=consistent => true
-
 # 0x00..0x7F are ASCII in every charset, as Ruby's encodings are
 # ASCII-compatible (CP864.TXT maps 0x25 to ARABIC PERCENT SIGN, IBM's table of
 # IBM720 exchanges 0x1A, 0x1C and 0x7F).

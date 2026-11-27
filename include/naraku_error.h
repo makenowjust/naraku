@@ -144,9 +144,6 @@ typedef enum nk_error {
   NK_ERR_INVALID_CHAR_PROP_NAME = -510,
   NK_ERR_UNSUPPORTED_CHAR_PROPERTY = -511,
 
-  // Errors related to charsets:
-  NK_ERR_CHARSET_NOT_AVAILABLE = -520,
-
   // Errors related to options:
   NK_ERR_INVALID_CASEMAP_TAILORING = -530,
   NK_ERR_INVALID_FOLD_FLAGS = -531,

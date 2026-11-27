@@ -25,11 +25,6 @@ module Naraku
       _scheme_info(SCHEMES.index(scheme) || raise(ArgumentError, "unknown scheme: #{scheme}"))
     end
 
-    # The encoding of `scheme` without charsets (for the tests of schemes).
-    def self.scheme_only(scheme)
-      SCHEME_ONLY.fetch(SCHEMES.index(scheme) || raise(ArgumentError, "unknown scheme: #{scheme}"))
-    end
-
     def self.cprop(prop)
       prop.is_a?(String) ? prop_lookup(prop) : prop
     end
@@ -99,10 +94,6 @@ module Naraku
       bytes
     end
 
-    def charset?(mode = :compat)
-      _charset?(MODES.fetch(mode))
-    end
-
     def prop_kind(prop, mode: :compat)
       PROP_KINDS[_prop_kind(Encoding.cprop(prop), MODES.fetch(mode))]
     end
@@ -166,7 +157,7 @@ module Naraku
       "#<Naraku::Encoding #{name}>"
     end
 
-    private :_scheme, :_next_char, :_scan, :_encode, :_charset?, :_prop_kind, :_prop_named?, :_has?,
+    private :_scheme, :_next_char, :_scan, :_encode, :_prop_kind, :_prop_named?, :_has?,
             :_prop_ranges, :_fold, :_unfold, :_fold_entries, :_fold_classes, :_case_map, :_case_map_code, :_case_map_bound
   end
 end

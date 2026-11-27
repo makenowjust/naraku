@@ -15,7 +15,6 @@ has MacJapanese 82A0 Alpha => false
 case_map MacJapanese upcase 8281 => 8281
 
 # The consistent charset.
-charset MacJapanese mode=consistent => true
 has MacJapanese 82A0 Hiragana,Alpha mode=consistent => true
 # The ideographic space.
 has MacJapanese 8140 Zs mode=consistent => true

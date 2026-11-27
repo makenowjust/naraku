@@ -1257,9 +1257,6 @@ static nk_error_t resolve_char_prop(nk_parser_t* parser, const nk_pbuf_t* name_b
   }
 
   nk_charset_mode_t mode = parser->char_class_is_strict ? NK_CHARSET_CONSISTENT : NK_CHARSET_COMPAT;
-  if (!nk_encoding_has_charset(parser->enc, mode)) {
-    return NK_ERR_CHARSET_NOT_AVAILABLE;
-  }
   if (!nk_encoding_prop_named(parser->enc, mode, *out_cprop)) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }

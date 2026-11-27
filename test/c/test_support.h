@@ -154,9 +154,6 @@ extern const size_t test_encoding_count;
 /** The name of a scheme (e.g. "utf_8"). */
 const char* test_scheme_name(nk_scheme_t s);
 
-/** An encoding of the scheme `s` without charsets (for the tests of schemes). */
-const nk_encoding_t* test_scheme_only_encoding(nk_scheme_t s);
-
 /** An encoding of Naraku and the encoding for prism of the same name (`naraku_prism.h`). */
 typedef struct {
   const char* name;

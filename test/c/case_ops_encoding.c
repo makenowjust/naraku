@@ -116,15 +116,15 @@ static bool get_prop(case_call_t* call, const char* name, nk_cprop_t* out) {
 
 // Bytes for an encoding: a quoted text only in UTF-8, or of ASCII in an
 // ASCII-compatible encoding.
-static uint8_t* get_bytes(case_call_t* call, const nk_encoding_t* enc, const char* token, size_t* out_len) {
+static uint8_t* get_bytes(case_call_t* call, nk_scheme_t scheme, const char* token, size_t* out_len) {
   uint8_t* bytes = case_bytes(call, token, out_len);
   if (bytes != NULL && strchr(token, '\'') != NULL) {
     bool ascii = true;
     for (size_t i = 0; i < *out_len; i++) {
       ascii = ascii && bytes[i] < 0x80;
     }
-    bool ascii_compatible = (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
-    if (!(enc->scheme == NK_SCHEME_UTF_8 || (ascii && ascii_compatible))) {
+    bool ascii_compatible = (nk_scheme_info(scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+    if (!(scheme == NK_SCHEME_UTF_8 || (ascii && ascii_compatible))) {
       case_bad_input(call, "a text in an encoding other than UTF-8 (write the bytes in hexadecimal): %s", token);
       return NULL;
     }
@@ -142,8 +142,6 @@ static const char* error_name(nk_error_t err) {
       return "invalid_byte_sequence";
     case NK_ERR_INVALID_CASEMAP_TAILORING:
       return "invalid_casemap_tailoring";
-    case NK_ERR_CHARSET_NOT_AVAILABLE:
-      return "charset_not_available";
     case NK_ERR_INVALID_FOLD_FLAGS:
       return "invalid_fold_flags";
     case NK_ERR_UNSUPPORTED_CHAR_PROPERTY:
@@ -159,6 +157,13 @@ static const char* error_name(nk_error_t err) {
   const nk_encoding_t* enc = case_encoding(call, call->args[(i)]); \
   if (enc == NULL) {                                               \
     return;                                                        \
+  }
+
+// The scheme of an encoding, or `scheme:NAME`.
+#define SCHEME(i)                                   \
+  nk_scheme_t s;                                    \
+  if (!case_scheme_of(call, call->args[(i)], &s)) { \
+    return;                                         \
   }
 
 // ============================================================================
@@ -179,9 +184,9 @@ static void op_scheme_info(case_call_t* call) {
   case_result_code(call, NULL, info->single_byte_below);
 }
 
-// flag ENCODING NAME => BOOL
+// flag ENCODING NAME => BOOL (ENCODING may be `scheme:NAME` in the operations of the schemes)
 static void op_flag(case_call_t* call) {
-  ENC(0);
+  SCHEME(0);
   static const struct {
     const char* name;
     nk_scheme_flag_t flag;
@@ -196,20 +201,11 @@ static void op_flag(case_call_t* call) {
   };
   for (size_t i = 0; i < sizeof(flags) / sizeof(flags[0]); i++) {
     if (strcmp(flags[i].name, call->args[1]) == 0) {
-      case_result_bool(call, NULL, (nk_scheme_info(enc->scheme)->flags & flags[i].flag) != 0);
+      case_result_bool(call, NULL, (nk_scheme_info(s)->flags & flags[i].flag) != 0);
       return;
     }
   }
   case_bad_input(call, "unknown flag: %s", call->args[1]);
-}
-
-// charset ENCODING [mode=] => BOOL (whether the encoding has the charset)
-static void op_charset(case_call_t* call) {
-  ENC(0);
-  nk_charset_mode_t m;
-  if (get_mode(call, "mode", &m)) {
-    case_result_bool(call, NULL, nk_encoding_has_charset(enc, m));
-  }
 }
 
 static const char* const STATUS_NAMES[] = {"valid", "invalid", "incomplete"};
@@ -217,23 +213,23 @@ static const char* const STATUS_NAMES[] = {"valid", "invalid", "incomplete"};
 // next_char ENCODING BYTES => STATUS LEN CODE MISSING
 // (and, for a valid character, `nk_scheme_next_valid` gives the same)
 static void op_next_char(case_call_t* call) {
-  ENC(0);
+  SCHEME(0);
   size_t n;
-  uint8_t* p = get_bytes(call, enc, call->args[1], &n);
+  uint8_t* p = get_bytes(call, s, call->args[1], &n);
   if (p == NULL || n == 0) {
     if (p != NULL) {
       case_bad_input(call, "no bytes");
     }
     return;
   }
-  nk_char_t r = nk_scheme_next(enc->scheme, p, n);
+  nk_char_t r = nk_scheme_next(s, p, n);
   case_result_word(call, NULL, r.status < 3 ? STATUS_NAMES[r.status] : "unknown");
   case_result_int(call, NULL, r.len);
   case_result_code(call, NULL, r.code);
   case_result_int(call, NULL, r.missing);
   if (r.status == NK_CHAR_VALID) {
     size_t len = 0;
-    uint32_t code = nk_scheme_next_valid(enc->scheme, p, n, &len);
+    uint32_t code = nk_scheme_next_valid(s, p, n, &len);
     case_result_bool(call, "next_valid_agrees", code == r.code && len == r.len);
     case_expect_by_default(call, "next_valid_agrees", "true");
   }
@@ -241,11 +237,11 @@ static void op_next_char(case_call_t* call) {
 
 // invalid_span ENCODING BYTES => N
 static void op_invalid_span(case_call_t* call) {
-  ENC(0);
+  SCHEME(0);
   size_t n;
-  uint8_t* p = get_bytes(call, enc, call->args[1], &n);
+  uint8_t* p = get_bytes(call, s, call->args[1], &n);
   if (p != NULL && n > 0) {
-    case_result_int(call, NULL, nk_scheme_invalid_span(enc->scheme, p, n));
+    case_result_int(call, NULL, nk_scheme_invalid_span(s, p, n));
   } else if (p != NULL) {
     case_bad_input(call, "no bytes");
   }
@@ -256,32 +252,31 @@ static void op_invalid_span(case_call_t* call) {
 // `offset_of` the end and beyond is the length, and on bytes that are not
 // broken, `char_head` of every position is the head of its character.
 static void op_segments(case_call_t* call) {
-  ENC(0);
+  SCHEME(0);
   size_t n;
-  uint8_t* p = get_bytes(call, enc, call->args[1], &n);
+  uint8_t* p = get_bytes(call, s, call->args[1], &n);
   if (p == NULL) {
     return;
   }
-  size_t count = nk_scheme_count(enc->scheme, p, n);
+  size_t count = nk_scheme_count(s, p, n);
   if (count == 0) {
     case_result_none(call);
   }
   size_t* heads = test_xcalloc(count + 1, sizeof(size_t));
   for (size_t i = 0; i < count; i++) {
-    heads[i] = nk_scheme_offset_of(enc->scheme, p, n, i);
+    heads[i] = nk_scheme_offset_of(s, p, n, i);
     case_result_int(call, NULL, heads[i]);
   }
-  bool ends =
-    nk_scheme_offset_of(enc->scheme, p, n, count) == n && nk_scheme_offset_of(enc->scheme, p, n, count + 1) == n;
+  bool ends = nk_scheme_offset_of(s, p, n, count) == n && nk_scheme_offset_of(s, p, n, count + 1) == n;
   case_result_bool(call, "offset_of_end", ends);
   case_expect_by_default(call, "offset_of_end", "true");
-  if (nk_scheme_scan(enc->scheme, p, n).kind != NK_RANGE_BROKEN) {
-    bool agree = nk_scheme_char_head(enc->scheme, p, n, n) == n;
+  if (nk_scheme_scan(s, p, n).kind != NK_RANGE_BROKEN) {
+    bool agree = nk_scheme_char_head(s, p, n, n) == n;
     for (size_t pos = 0, k = 0; pos < n; pos++) {
       while (k + 1 < count && heads[k + 1] <= pos) {
         k++;
       }
-      agree = agree && nk_scheme_char_head(enc->scheme, p, n, pos) == heads[k];
+      agree = agree && nk_scheme_char_head(s, p, n, pos) == heads[k];
     }
     case_result_bool(call, "char_head_agrees", agree);
     case_expect_by_default(call, "char_head_agrees", "true");
@@ -292,9 +287,9 @@ static void op_segments(case_call_t* call) {
 // char_head ENCODING BYTES [at=POS] => HEAD ... (of every position, and the
 // length at the end; or of one position)
 static void op_char_head(case_call_t* call) {
-  ENC(0);
+  SCHEME(0);
   size_t n;
-  uint8_t* p = get_bytes(call, enc, call->args[1], &n);
+  uint8_t* p = get_bytes(call, s, call->args[1], &n);
   if (p == NULL) {
     return;
   }
@@ -302,25 +297,25 @@ static void op_char_head(case_call_t* call) {
   if (at != NULL) {
     uint64_t pos;
     if (case_int(call, at, &pos) && pos <= n) {
-      case_result_int(call, NULL, nk_scheme_char_head(enc->scheme, p, n, (size_t)pos));
+      case_result_int(call, NULL, nk_scheme_char_head(s, p, n, (size_t)pos));
     }
     return;
   }
   for (size_t pos = 0; pos <= n; pos++) {
-    case_result_int(call, NULL, nk_scheme_char_head(enc->scheme, p, n, pos));
+    case_result_int(call, NULL, nk_scheme_char_head(s, p, n, pos));
   }
 }
 
 // scan ENCODING BYTES => KIND FIRST_INVALID
 static void op_scan(case_call_t* call) {
-  ENC(0);
+  SCHEME(0);
   size_t n;
-  uint8_t* p = get_bytes(call, enc, call->args[1], &n);
+  uint8_t* p = get_bytes(call, s, call->args[1], &n);
   if (p == NULL) {
     return;
   }
   static const char* const kinds[] = {"seven_bit", "valid", "broken"};
-  nk_scan_t r = nk_scheme_scan(enc->scheme, p, n);
+  nk_scan_t r = nk_scheme_scan(s, p, n);
   case_result_word(call, NULL, (unsigned)r.kind < 3 ? kinds[r.kind] : "unknown");
   case_result_int(call, NULL, r.first_invalid);
 }
@@ -330,7 +325,7 @@ static const char* const ENCODE_STATUS_NAMES[] = {"ok", "invalid_code", "out_of_
 // encode ENCODING CODE [cap=N] => STATUS BYTES (without `cap`, also the
 // length without a buffer)
 static void op_encode(case_call_t* call) {
-  ENC(0);
+  SCHEME(0);
   uint32_t code;
   if (!case_hex(call, call->args[1], &code)) {
     return;
@@ -341,11 +336,11 @@ static void op_encode(case_call_t* call) {
     return;
   }
   uint8_t* buf = test_xmalloc(cap > 0 ? (size_t)cap : 1);
-  nk_encode_t r = nk_scheme_encode(enc->scheme, code, buf, (size_t)cap);
+  nk_encode_t r = nk_scheme_encode(s, code, buf, (size_t)cap);
   case_result_word(call, NULL, r.status < 4 ? ENCODE_STATUS_NAMES[r.status] : "unknown");
   case_result_bytes(call, NULL, buf, r.len);
   if (cap_text == NULL) {
-    nk_encode_t size = nk_scheme_encode(enc->scheme, code, NULL, 0);
+    nk_encode_t size = nk_scheme_encode(s, code, NULL, 0);
     case_result_bool(call, "size_agrees", size.status == r.status && size.len == r.len);
     case_expect_by_default(call, "size_agrees", "true");
   }
@@ -354,42 +349,40 @@ static void op_encode(case_call_t* call) {
 
 // count / count_valid ENCODING BYTES => N
 static void op_count(case_call_t* call) {
-  ENC(0);
+  SCHEME(0);
   size_t n;
-  uint8_t* p = get_bytes(call, enc, call->args[1], &n);
+  uint8_t* p = get_bytes(call, s, call->args[1], &n);
   if (p != NULL) {
     bool valid = strcmp(call->op, "count_valid") == 0;
-    case_result_int(call, NULL, valid ? nk_scheme_count_valid(enc->scheme, p, n) : nk_scheme_count(enc->scheme, p, n));
+    case_result_int(call, NULL, valid ? nk_scheme_count_valid(s, p, n) : nk_scheme_count(s, p, n));
   }
 }
 
 // offset_of / offset_of_valid ENCODING BYTES INDEX => OFFSET
 static void op_offset_of(case_call_t* call) {
-  ENC(0);
+  SCHEME(0);
   size_t n;
   uint64_t index;
-  uint8_t* p = get_bytes(call, enc, call->args[1], &n);
+  uint8_t* p = get_bytes(call, s, call->args[1], &n);
   if (p != NULL && case_int(call, call->args[2], &index)) {
     bool valid = strcmp(call->op, "offset_of_valid") == 0;
     case_result_int(
       call,
       NULL,
-      valid ? nk_scheme_offset_of_valid(enc->scheme, p, n, (size_t)index)
-            : nk_scheme_offset_of(enc->scheme, p, n, (size_t)index)
+      valid ? nk_scheme_offset_of_valid(s, p, n, (size_t)index) : nk_scheme_offset_of(s, p, n, (size_t)index)
     );
   }
 }
 
 // single_byte_char / can_be_non_first_byte ENCODING BYTE => BOOL
 static void op_byte_predicate(case_call_t* call) {
-  ENC(0);
+  SCHEME(0);
   uint32_t b;
   if (!case_hex(call, call->args[1], &b) || b > 0xFF) {
     return;
   }
-  bool r = strcmp(call->op, "single_byte_char") == 0
-             ? nk_scheme_info_is_single_byte_char(nk_scheme_info(enc->scheme), (uint8_t)b)
-             : nk_scheme_can_be_non_first_byte(enc->scheme, (uint8_t)b);
+  bool r = strcmp(call->op, "single_byte_char") == 0 ? nk_scheme_info_is_single_byte_char(nk_scheme_info(s), (uint8_t)b)
+                                                     : nk_scheme_can_be_non_first_byte(s, (uint8_t)b);
   case_result_bool(call, NULL, r);
 }
 
@@ -846,7 +839,7 @@ static void op_case_map(case_call_t* call) {
   if (!get_op(call, call->args[1], &op) || !get_tailoring(call, &tailoring) || !get_mode(call, "mode", &m)) {
     return;
   }
-  uint8_t* src = get_bytes(call, enc, call->args[2], &n);
+  uint8_t* src = get_bytes(call, enc->scheme, call->args[2], &n);
   if (src == NULL) {
     return;
   }
@@ -885,7 +878,7 @@ static void op_case_map_pieces(case_call_t* call) {
   ) {
     return;
   }
-  uint8_t* src = get_bytes(call, enc, call->args[2], &n);
+  uint8_t* src = get_bytes(call, enc->scheme, call->args[2], &n);
   if (src == NULL) {
     return;
   }
@@ -1012,7 +1005,6 @@ static void op_prism_starts_constant(case_call_t* call) {
 const case_op_t case_encoding_ops[] = {
   {"scheme_info", 1, 1, op_scheme_info, ""},
   {"flag", 2, 2, op_flag, ""},
-  {"charset", 1, 1, op_charset, "mode"},
   {"next_char", 2, 2, op_next_char, ""},
   {"invalid_span", 2, 2, op_invalid_span, ""},
   {"segments", 2, 2, op_segments, ""},

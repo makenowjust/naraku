@@ -12,8 +12,8 @@
  * - Case mapping of one code: the codes are valid, the ASCII-only tailoring
  *   changes only ASCII letters, and mapping the text of the code alone gives
  *   the same codes within the bound.
- * - An encoding without charsets answers as a charset without properties and
- *   case folding.
+ * - Constant names: the sets made at build time agree with the properties
+ *   and the case folding, and the encodings for prism with the encodings.
  */
 
 #include "test_support.h"
@@ -51,9 +51,6 @@ size_t test_charset_units(const charset_unit_t** out_units) {
     const nk_encoding_t* enc = test_encodings[i].encoding;
     for (int mi = 0; mi < 2; mi++) {
       nk_charset_mode_t m = (nk_charset_mode_t)mi;
-      if (!nk_encoding_has_charset(enc, m)) {
-        continue;
-      }
       const nk_charset_t* cs = charset_of(enc, m);
       bool seen_with_scheme = false;
       bool seen = false;
@@ -887,71 +884,6 @@ static void test_case_map_code(const void* arg) {
 
 // ============================================================================
 //
-// An encoding without charsets
-//
-// ============================================================================
-
-static void test_not_available(const void* arg) {
-  (void)arg;
-  for (int si = 0; si < NK_SCHEME_COUNT; si++) {
-    nk_scheme_t s = (nk_scheme_t)si;
-    const nk_encoding_t* enc = test_scheme_only_encoding(s);
-    const char* name = test_scheme_name(s);
-    for (int mi = 0; mi < 2; mi++) {
-      nk_charset_mode_t m = (nk_charset_mode_t)mi;
-      CHECK(!nk_encoding_has_charset(enc, m), "%s: has a charset", name);
-      CHECK(nk_encoding_prop_kind(enc, m, NK_CPROP_ALPHA) == NK_PROP_UNSUPPORTED, "%s: prop_kind", name);
-      CHECK(!nk_encoding_prop_named(enc, m, NK_CPROP_ALPHA), "%s: prop_named", name);
-      CHECK(!nk_encoding_has(enc, m, 0x41, NK_CPROP_ALPHA), "%s: has", name);
-      nk_ranges_t ranges;
-      CHECK(
-        nk_encoding_prop_ranges(enc, m, NK_CPROP_ALPHA, &ranges) == NK_ERR_CHARSET_NOT_AVAILABLE,
-        "%s: prop_ranges",
-        name
-      );
-      uint32_t out[NK_MAX_FOLD_LEN];
-      CHECK(nk_encoding_fold(enc, m, NK_FOLD_DEFAULT, 0x41, out) == 1 && out[0] == 0x41, "%s: fold", name);
-      uint32_t a = 0x61;
-      nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
-      CHECK_EQ(nk_encoding_unfold(enc, m, NK_FOLD_DEFAULT, &a, 1, items, NK_MAX_UNFOLD_ITEMS), 0, "%s: unfold", name);
-      CHECK(nk_encoding_each_fold(enc, m, NK_FOLD_DEFAULT, never_called, NULL) == NK_SUCCESS, "%s: each_fold", name);
-      CHECK(
-        nk_encoding_each_fold_class(enc, m, NK_FOLD_DEFAULT, never_called_class, NULL) == NK_SUCCESS,
-        "%s: each_fold_class",
-        name
-      );
-      // The bound of an encoding without the charsets: it maps nothing.
-      for (int op = 0; op <= NK_CASEMAP_FOLD; op++) {
-        CHECK_EQ(nk_encoding_case_map_bound(enc, (nk_casemap_op_t)op, 3), 3, "%s: case_map_bound", name);
-      }
-      uint8_t src[NK_SCHEME_MAX_CHAR_LEN];
-      size_t src_len = test_encode(s, 0x61, src, sizeof(src));
-      if (src_len > 0) {
-        uint8_t dst[64];
-        nk_casemap_t r = nk_encoding_case_map(
-          enc,
-          m,
-          NK_CASEMAP_UPCASE,
-          NK_CASEMAP_TAILORING_NONE,
-          NULL,
-          src,
-          src_len,
-          dst,
-          sizeof(dst)
-        );
-        CHECK(
-          r.error == NK_ERR_CHARSET_NOT_AVAILABLE && r.read == 0 && r.written == 0,
-          "%s: case_map: error %d",
-          name,
-          (int)r.error
-        );
-      }
-    }
-  }
-}
-
-// ============================================================================
-//
 // Constant names
 //
 // ============================================================================
@@ -1085,7 +1017,6 @@ void charset_invariants_register(test_add_fn_t add) {
     snprintf(name, sizeof(name), "charset/case_map_code/%.96s", units[i].name);
     add(name, test_case_map_code, &units[i]);
   }
-  add("charset/not_available", test_not_available, NULL);
   add("charset/upper_or_titlecase", test_upper_or_titlecase, NULL);
   for (size_t i = 0; i < unit_count; i++) {
     snprintf(name, sizeof(name), "charset/constant_start/%.96s", units[i].name);

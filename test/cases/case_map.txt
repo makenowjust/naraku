@@ -211,33 +211,3 @@ case_map ISO-8859-1 upcase ffb5df61 mode=consistent => ffb5535341
 case_map ISO-8859-1 capitalize df41 mode=consistent => 'Ssa'
 case_map_code Shift_JIS downcase 8260 mode=consistent => 8281
 case_map_code ISO-8859-1 upcase FF mode=consistent => FF
-
-# ---------------------------------------------------------------------------
-# An encoding without the charsets (the scheme only) maps nothing, and its
-# bound is the length of the input.
-# ---------------------------------------------------------------------------
-
-case_map_bound scheme:utf_8,scheme:shift_jis,scheme:gb18030,scheme:utf_16le upcase,downcase,capitalize,swapcase,fold 3 => 3
-case_map scheme:utf_8,scheme:shift_jis upcase 'abc' => - read=0 error=charset_not_available
-
-# ---------------------------------------------------------------------------
-# A character that a case mapping does not change keeps its code in a
-# consistent charset, also when the charset has another code of the same
-# character.
-# ---------------------------------------------------------------------------
-
-# Big5-UAO 0x90FB and 0x90F5 are both Ü (uppercase already), also with the ASCII-only tailoring.
-case_map_code Big5-UAO upcase,downcase,capitalize,swapcase,fold 90FB tailoring=ascii mode=consistent => 90FB
-case_map Big5-UAO upcase 90fb mode=consistent => 90fb modified=false
-# EUC-TW plane 1 after SS2 (0x8EA1A4AB) and in two bytes (0xA4AB) are both Ⅰ.
-case_map_code EUC-TW upcase 8EA1A4AB mode=consistent => 8EA1A4AB
-case_map EUC-TW upcase 8ea1a4ab mode=consistent => 8ea1a4ab modified=false
-# SJIS-SoftBank 0xF7B0 and 0xF2D9 are the same keycap sequence (# U+20E3).
-case_map_code SJIS-SoftBank upcase,downcase F7B0 mode=consistent => F7B0
-case_map SJIS-SoftBank upcase f7b0 mode=consistent => f7b0 modified=false
-# GB18030: the two-byte and the four-byte codes of U+FE10 and of U+9FB9.
-case_map_code GB18030 upcase,downcase,capitalize,swapcase,fold A6D9 mode=consistent => A6D9
-case_map_code GB18030 upcase,downcase,capitalize,swapcase,fold FE7E mode=consistent => FE7E
-case_map_code GB18030 upcase 84318236 mode=consistent => 84318236
-case_map_code GB18030 upcase 82359132 mode=consistent => 82359132
-case_map GB18030 upcase a6d9fe7e82359132 mode=consistent => a6d9fe7e82359132 modified=false

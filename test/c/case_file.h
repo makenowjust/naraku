@@ -113,8 +113,11 @@ void case_bad_input(case_call_t* call, const char* fmt, ...)
 /** The value of the option `key`, or `fallback`. */
 const char* case_option(const case_call_t* call, const char* key, const char* fallback);
 
-/** The encoding named by `name` (a name of `test_encodings`, `scheme:NAME`, or `linear-test`). */
+/** The encoding named by `name` (a name of `test_encodings`, or `linear-test`). */
 const nk_encoding_t* case_encoding(case_call_t* call, const char* name);
+
+/** The scheme of the encoding named by `name`, or the scheme `scheme:NAME`. */
+bool case_scheme_of(case_call_t* call, const char* name, nk_scheme_t* out);
 
 /** The scheme named by `name` (e.g. `utf_8`). */
 bool case_scheme(case_call_t* call, const char* name, nk_scheme_t* out);

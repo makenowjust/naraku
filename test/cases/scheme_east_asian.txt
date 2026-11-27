@@ -1,6 +1,6 @@
 # The schemes of the Chinese, Korean and Japanese encodings and of
-# Emacs-Mule, by hand-written expected values. The encodings `scheme:NAME`
-# have the scheme only (no charsets).
+# Emacs-Mule, by hand-written expected values. `scheme:NAME` names a scheme
+# (the operations of the schemes call the scheme API with it directly).
 
 # ---------------------------------------------------------------------------
 # Reading one character
