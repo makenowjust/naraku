@@ -149,7 +149,7 @@ def gen_unicode(case_map)
   puts '#undef UI'
 
   # The reverse of the 1-code foldings: a three-stage table of the index + 1
-  # (one lookup per code). The longer ones are in gperf tables.
+  # (one lookup per code). The longer ones are in sorted arrays (below).
   unfold1 = unfold_indices.fetch(1).to_h { |(to_codes, unfold_index)| [to_codes.first, unfold_index + 1] }
   raise 'too many unfold indices' if unfold1.values.max >= 0x10000
 
