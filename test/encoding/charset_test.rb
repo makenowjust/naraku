@@ -74,7 +74,7 @@ class CharsetTest < Minitest::Test
 
   }.freeze
 
-  def cprop(name) = Naraku::Encoding.prop_lookup(name)
+  def char_prop(name) = Naraku::Encoding.prop_lookup(name)
 
   # ==========================================================================
   # The compat charsets and their specification
@@ -125,7 +125,7 @@ class CharsetTest < Minitest::Test
       encodings.each do |enc|
         table.props.each do |prop|
           message = "#{enc.name}: #{prop.constant_name}"
-          assert_equal :static, enc.prop_kind(cprop(prop.name)), message
+          assert_equal :static, enc.prop_kind(char_prop(prop.name)), message
           # The parser accepts the name of every property of a compat charset but XPosixPunct.
           assert_equal prop.constant_name != 'XPOSIXPUNCT', char_prop_name_parsed?(enc, prop.name), message
           codes.each do |code|

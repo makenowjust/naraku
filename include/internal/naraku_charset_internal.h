@@ -90,12 +90,12 @@ typedef struct {
 /**
  * A set of properties given directly to codes without a Unicode mapping
  * (characters not in Unicode yet, e.g. the ideographs of CNS 11643 that the
- * open data maps to the supplementary private use area): the cprops of the
+ * open data maps to the supplementary private use area): the char_props of the
  * set, sorted (also the POSIX ones, from 0).
  */
 typedef struct {
-  size_t cprop_count;
-  const uint16_t* cprops;
+  size_t char_prop_count;
+  const uint16_t* char_props;
 } ink_charset_direct_props_t;
 
 /** A code with properties given directly: the index of its set in `direct_props_sets`. */
@@ -105,7 +105,7 @@ typedef struct {
 } ink_charset_direct_props_code_t;
 
 typedef struct {
-  nk_char_prop_t cprop;
+  nk_char_prop_t char_prop;
   /** The number of the ranges (`intervals` has `len * 2` codes). */
   size_t len;
   const uint32_t* intervals;
@@ -253,14 +253,14 @@ struct ink_charset {
    */
   const ink_constant_start_set_t* constant_start;
   /**
-   * The cprops 0..15 (`INK_CTYPE_CPROP_COUNT`) of the codes 0..0xFF as bits,
+   * The char_props 0..15 (`INK_CTYPE_CHAR_PROP_COUNT`) of the codes 0..0xFF as bits,
    * for a charset of single-byte codes, and for a charset whose valid codes
-   * above 0xFF all have the same cprops 0..15 (`wide_ctypes`). NULL for the
+   * above 0xFF all have the same char_props 0..15 (`wide_ctypes`). NULL for the
    * others.
    */
   const uint16_t* byte_ctypes;
   /**
-   * With `byte_ctypes`: the cprops 0..15 of the codes `wide_first..wide_last`
+   * With `byte_ctypes`: the char_props 0..15 of the codes `wide_first..wide_last`
    * (the codes above 0xFF out of them have none; 0 for a charset of
    * single-byte codes). The multibyte characters of the CJK compat charsets
    * are word, graph and print, as Onigmo decides them by the length of the
@@ -353,8 +353,8 @@ struct ink_charset {
   const ink_string_props_t* string_props;
 };
 
-/** The cprops 0..15 (from `NK_CHAR_PROP_NEWLINE` to `NK_CHAR_PROP_PUNCT`) have the tables of bits. */
-#define INK_CTYPE_CPROP_COUNT 16
+/** The char_props 0..15 (from `NK_CHAR_PROP_NEWLINE` to `NK_CHAR_PROP_PUNCT`) have the tables of bits. */
+#define INK_CTYPE_CHAR_PROP_COUNT 16
 
 // ============================================================================
 //
@@ -526,8 +526,8 @@ extern const ink_charset_t ink_charset_shift_jis_2004_consistent;
  */
 bool ink_ranges_contain(const uint32_t* intervals, size_t len, uint32_t code);
 
-nk_prop_kind_t ink_charset_unicode_prop_kind(nk_char_prop_t cprop);
-nk_error_t ink_charset_unicode_prop_ranges(nk_char_prop_t cprop, nk_ranges_t* out_ranges);
+nk_prop_kind_t ink_charset_unicode_prop_kind(nk_char_prop_t char_prop);
+nk_error_t ink_charset_unicode_prop_ranges(nk_char_prop_t char_prop, nk_ranges_t* out_ranges);
 size_t ink_charset_unicode_fold(nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes);
 size_t ink_charset_unicode_unfold(
   nk_fold_flag_t flags,
@@ -604,8 +604,8 @@ uint32_t ink_charset_unicode_case_conditions(nk_casemap_op_t op, nk_casemap_tail
  */
 size_t ink_charset_unicode_case_map_simple(nk_casemap_op_t op, uint32_t code, uint32_t* out_codes);
 
-/** Whether `code` has `cprop` (less than `INK_CTYPE_CPROP_COUNT`), with one lookup. */
-bool ink_charset_unicode_has_ctype(uint32_t code, nk_char_prop_t cprop);
+/** Whether `code` has `char_prop` (less than `INK_CTYPE_CHAR_PROP_COUNT`), with one lookup. */
+bool ink_charset_unicode_has_ctype(uint32_t code, nk_char_prop_t char_prop);
 
 size_t ink_charset_unicode_case_map(
   nk_casemap_op_t op,
@@ -633,39 +633,44 @@ uint32_t ink_charset_linear_index(ink_charset_linear_form_t form, uint32_t code)
  * `INK_CHARSET_UNMAPPED` if it has none.
  */
 uint32_t ink_charset_mapped_from_unicode_near(const ink_charset_t* cs, uint32_t u, uint32_t original);
-nk_prop_kind_t ink_charset_mapped_prop_kind(nk_char_prop_t cprop);
-bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_char_prop_t cprop);
+nk_prop_kind_t ink_charset_mapped_prop_kind(nk_char_prop_t char_prop);
+bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_char_prop_t char_prop);
 /**
- * Derives the ranges of `cprop` in the code space of a mapped charset, into a
+ * Derives the ranges of `char_prop` in the code space of a mapped charset, into a
  * newly allocated array (`*out_intervals`, 2 entries per range; free it with
  * `free`). Returns `NK_ERR_MEMORY_ALLOCATION_FAILED` on failure.
  */
 nk_error_t ink_charset_mapped_prop_ranges(
   const ink_charset_t* cs,
-  nk_char_prop_t cprop,
+  nk_char_prop_t char_prop,
   uint32_t** out_intervals,
   size_t* out_len
 );
 /**
- * Whether `code` of the scheme `scheme` has `cprop` in the limited Unicode
+ * Whether `code` of the scheme `scheme` has `char_prop` in the limited Unicode
  * charset `cs` (`INK_CHARSET_UNICODE_IS_LIMITED`): a code up to `max_code` has
  * the properties of its Unicode character, and a code of the scheme above it
  * is Cn.
  */
-bool ink_charset_unicode_limited_has(const ink_charset_t* cs, nk_scheme_t scheme, uint32_t code, nk_char_prop_t cprop);
+bool ink_charset_unicode_limited_has(
+  const ink_charset_t* cs,
+  nk_scheme_t scheme,
+  uint32_t code,
+  nk_char_prop_t char_prop
+);
 /**
- * Derives the ranges of `cprop` in the limited Unicode charset `cs` with the
+ * Derives the ranges of `char_prop` in the limited Unicode charset `cs` with the
  * scheme `scheme`, as `ink_charset_mapped_prop_ranges`.
  */
 nk_error_t ink_charset_unicode_limited_prop_ranges(
   const ink_charset_t* cs,
   nk_scheme_t scheme,
-  nk_char_prop_t cprop,
+  nk_char_prop_t char_prop,
   uint32_t** out_intervals,
   size_t* out_len
 );
 
-const ink_charset_prop_t* ink_charset_table_find_prop(const ink_charset_t* cs, nk_char_prop_t cprop);
+const ink_charset_prop_t* ink_charset_table_find_prop(const ink_charset_t* cs, nk_char_prop_t char_prop);
 size_t ink_charset_table_fold(const ink_charset_t* cs, nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes);
 size_t ink_charset_table_unfold(
   const ink_charset_t* cs,

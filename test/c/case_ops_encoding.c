@@ -399,10 +399,10 @@ static void op_byte_predicate(case_call_t* call) {
 static void op_has(case_call_t* call) {
   ENC(0);
   uint32_t code;
-  nk_char_prop_t cprop;
+  nk_char_prop_t char_prop;
   nk_charset_mode_t m;
-  if (case_hex(call, call->args[1], &code) && get_prop(call, call->args[2], &cprop) && get_mode(call, "mode", &m)) {
-    case_result_bool(call, NULL, nk_encoding_has(enc, m, code, cprop));
+  if (case_hex(call, call->args[1], &code) && get_prop(call, call->args[2], &char_prop) && get_mode(call, "mode", &m)) {
+    case_result_bool(call, NULL, nk_encoding_has(enc, m, code, char_prop));
   }
 }
 
@@ -411,13 +411,17 @@ static void op_has_same_as(case_call_t* call) {
   ENC(0);
   const nk_encoding_t* other = case_encoding(call, call->args[1]);
   uint32_t code;
-  nk_char_prop_t cprop;
+  nk_char_prop_t char_prop;
   nk_charset_mode_t m;
   if (
-    other != NULL && case_hex(call, call->args[2], &code) && get_prop(call, call->args[3], &cprop) &&
+    other != NULL && case_hex(call, call->args[2], &code) && get_prop(call, call->args[3], &char_prop) &&
     get_mode(call, "mode", &m)
   ) {
-    case_result_bool(call, NULL, nk_encoding_has(enc, m, code, cprop) == nk_encoding_has(other, m, code, cprop));
+    case_result_bool(
+      call,
+      NULL,
+      nk_encoding_has(enc, m, code, char_prop) == nk_encoding_has(other, m, code, char_prop)
+    );
   }
 }
 
@@ -456,11 +460,11 @@ static void op_parse_char_prop(case_call_t* call) {
 // prop_kind ENCODING PROPERTY [mode=] => unsupported | static | derived
 static void op_prop_kind(case_call_t* call) {
   ENC(0);
-  nk_char_prop_t cprop;
+  nk_char_prop_t char_prop;
   nk_charset_mode_t m;
   static const char* const kinds[] = {"unsupported", "static", "derived"};
-  if (get_prop(call, call->args[1], &cprop) && get_mode(call, "mode", &m)) {
-    nk_prop_kind_t kind = nk_encoding_prop_kind(enc, m, cprop);
+  if (get_prop(call, call->args[1], &char_prop) && get_mode(call, "mode", &m)) {
+    nk_prop_kind_t kind = nk_encoding_prop_kind(enc, m, char_prop);
     case_result_word(call, NULL, (unsigned)kind < 3 ? kinds[kind] : "unknown");
   }
 }
@@ -475,10 +479,10 @@ static void op_prop_id(case_call_t* call) {
       return;
     }
   }
-  nk_char_prop_t cprop;
-  nk_error_t err = nk_prop_lookup(p, len, &cprop);
+  nk_char_prop_t char_prop;
+  nk_error_t err = nk_prop_lookup(p, len, &char_prop);
   if (err == NK_SUCCESS) {
-    case_result_int(call, NULL, cprop);
+    case_result_int(call, NULL, char_prop);
   } else {
     case_result_word(call, NULL, error_name(err));
   }
@@ -500,13 +504,13 @@ typedef struct {
 } prop_ranges_t;
 
 static bool get_ranges(case_call_t* call, const nk_encoding_t* enc, const char* key, prop_ranges_t* out) {
-  nk_char_prop_t cprop;
+  nk_char_prop_t char_prop;
   nk_charset_mode_t m;
-  if (!get_prop(call, call->args[1], &cprop) || !get_mode(call, key, &m)) {
+  if (!get_prop(call, call->args[1], &char_prop) || !get_mode(call, key, &m)) {
     return false;
   }
   out->cache = nk_prop_cache_new();
-  nk_error_t err = nk_encoding_prop_ranges_cached(enc, m, cprop, out->cache, &out->ranges);
+  nk_error_t err = nk_encoding_prop_ranges_cached(enc, m, char_prop, out->cache, &out->ranges);
   if (err != NK_SUCCESS) {
     case_result_word(call, NULL, error_name(err));
     nk_prop_cache_free(out->cache);
@@ -570,14 +574,14 @@ static void op_prop_end_range(case_call_t* call) {
 // prop_ends_have ENCODING PROPERTY [mode=] => BOOL (`has` is true at both ends of every range)
 static void op_prop_ends_have(case_call_t* call) {
   ENC(0);
-  nk_char_prop_t cprop;
+  nk_char_prop_t char_prop;
   nk_charset_mode_t m;
   prop_ranges_t r;
-  if (get_prop(call, call->args[1], &cprop) && get_mode(call, "mode", &m) && get_ranges(call, enc, "mode", &r)) {
+  if (get_prop(call, call->args[1], &char_prop) && get_mode(call, "mode", &m) && get_ranges(call, enc, "mode", &r)) {
     bool all = true;
     for (size_t i = 0; i < r.ranges.len; i++) {
-      all = all && nk_encoding_has(enc, m, r.ranges.intervals[2 * i], cprop) &&
-            nk_encoding_has(enc, m, r.ranges.intervals[2 * i + 1], cprop);
+      all = all && nk_encoding_has(enc, m, r.ranges.intervals[2 * i], char_prop) &&
+            nk_encoding_has(enc, m, r.ranges.intervals[2 * i + 1], char_prop);
     }
     case_result_bool(call, NULL, all);
     nk_prop_cache_free(r.cache);

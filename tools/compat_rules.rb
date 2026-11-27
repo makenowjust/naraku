@@ -30,7 +30,7 @@
 # Nothing here is extracted from Ruby's behavior. Used by
 # `tools/gen_compat_charset.rb` (the build) and by the tests.
 
-require_relative 'unicode/cprop_catalog'
+require_relative 'unicode/char_prop_catalog'
 require_relative 'unicode/case_map'
 require_relative 'compat_charset'
 
@@ -200,9 +200,9 @@ module CompatRules
     cs = charset(name)
     ids = (quirks || quirks_for(name).map(&:id)).to_set
     applied = QUIRKS.select { ids.include?(it.id) }
-    catalog = Unicode::CpropCatalog.shared(unicode_version)
+    catalog = Unicode::CharPropCatalog.shared(unicode_version)
     case_map = Unicode::CaseMap.shared(unicode_version)
-    by_const = catalog.cprops.to_h { [it.constant_name, it] }
+    by_const = catalog.char_props.to_h { [it.constant_name, it] }
     code_of = {}
     cs.unicode.each { |code, u| code_of[u] ||= code }
 

@@ -30,7 +30,7 @@
 #include <naraku_error.h>
 #include <naraku_scheme.h>
 
-#include <naraku_cprop_names.h>
+#include <naraku_prop_names.h>
 #include <naraku_unfold_limit.h>
 #include <naraku_unicode_versions.h>
 
@@ -206,7 +206,7 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb1988;
 // ============================================================================
 
 /**
- * A character property. One namespace for all charsets (`naraku_cprop_names.h`):
+ * A character property. One namespace for all charsets (`naraku_prop_names.h`):
  * 0..14 are in the same order as Onigmo's `ONIGENC_CTYPE_*`. The numbers are
  * `NK_MIN_CHAR_PROP..NK_MAX_CHAR_PROP`, apart from the numbers of the
  * properties of strings (`nk_string_prop_t`): the functions taking a property
@@ -228,7 +228,7 @@ NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_char_prop_t* out_char_prop);
 
 /**
- * A property of strings (`NK_STRING_PROP_*` of `naraku_cprop_names.h`): the
+ * A property of strings (`NK_STRING_PROP_*` of `naraku_prop_names.h`): the
  * properties of strings of emoji (`RGI_Emoji` and its parts), whose members
  * are strings of one or more characters. The numbers are
  * `NK_MIN_STRING_PROP..NK_MAX_STRING_PROP`, above every property of

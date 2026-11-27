@@ -84,12 +84,12 @@ static nk_charset_mode_t get_mode(VALUE mode) {
 
 static VALUE encoding_s_prop_lookup(VALUE self, VALUE name) {
   StringValue(name);
-  nk_char_prop_t cprop;
-  nk_error_t err = nk_prop_lookup(BYTES_PTR(name), BYTES_LEN(name), &cprop);
+  nk_char_prop_t char_prop;
+  nk_error_t err = nk_prop_lookup(BYTES_PTR(name), BYTES_LEN(name), &char_prop);
   if (err != NK_SUCCESS) {
     naraku_raise_error(err);
   }
-  return UINT2NUM(cprop);
+  return UINT2NUM(char_prop);
 }
 
 static VALUE encoding_s_scheme_info(VALUE self, VALUE scheme) {
@@ -220,23 +220,23 @@ static VALUE encoding_encode(VALUE self, VALUE code, VALUE cap) {
 // Charset operations
 // ----------------------------------------------------------------------------
 
-static VALUE encoding_prop_kind(VALUE self, VALUE cprop, VALUE mode) {
-  return INT2FIX(nk_encoding_prop_kind(naraku_encoding_get(self), get_mode(mode), NUM2UINT(cprop)));
+static VALUE encoding_prop_kind(VALUE self, VALUE char_prop, VALUE mode) {
+  return INT2FIX(nk_encoding_prop_kind(naraku_encoding_get(self), get_mode(mode), NUM2UINT(char_prop)));
 }
 
-static VALUE encoding_has(VALUE self, VALUE code, VALUE cprop, VALUE mode) {
-  return NK_RBOOL(nk_encoding_has(naraku_encoding_get(self), get_mode(mode), NUM2UINT(code), NUM2UINT(cprop)));
+static VALUE encoding_has(VALUE self, VALUE code, VALUE char_prop, VALUE mode) {
+  return NK_RBOOL(nk_encoding_has(naraku_encoding_get(self), get_mode(mode), NUM2UINT(code), NUM2UINT(char_prop)));
 }
 
 // The ranges of static and derived properties (with a cache for the call).
-static VALUE encoding_prop_ranges(VALUE self, VALUE cprop, VALUE mode) {
+static VALUE encoding_prop_ranges(VALUE self, VALUE char_prop, VALUE mode) {
   nk_ranges_t ranges;
   nk_prop_cache_t* cache = nk_prop_cache_new();
   if (cache == NULL) {
     naraku_raise_error(NK_ERR_MEMORY_ALLOCATION_FAILED);
   }
   nk_error_t err =
-    nk_encoding_prop_ranges_cached(naraku_encoding_get(self), get_mode(mode), NUM2UINT(cprop), cache, &ranges);
+    nk_encoding_prop_ranges_cached(naraku_encoding_get(self), get_mode(mode), NUM2UINT(char_prop), cache, &ranges);
   if (err != NK_SUCCESS) {
     nk_prop_cache_free(cache);
     naraku_raise_error(err);

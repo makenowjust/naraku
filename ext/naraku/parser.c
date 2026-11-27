@@ -481,7 +481,7 @@ static VALUE char_class_item_to_h(const nk_char_class_item_t* item) {
       break;
     case NK_CHAR_CLASS_ITEM_TYPE_CHAR_PROP:
       SET(h, "is_positive", NK_RBOOL(item->data.char_prop.is_positive));
-      SET(h, "cprop", UINT2NUM(item->data.char_prop.cprop));
+      SET(h, "char_prop", UINT2NUM(item->data.char_prop.char_prop));
       break;
     case NK_CHAR_CLASS_ITEM_TYPE_NESTED_CHAR_CLASS:
     {
@@ -571,7 +571,7 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
       SET(h, "is_ignore_case", NK_RBOOL(node->char_prop.is_ignore_case));
       SET(h, "fold_flags", INT2FIX(node->char_prop.fold_flags));
       SET(h, "is_positive", NK_RBOOL(node->char_prop.is_positive));
-      SET(h, "cprop", UINT2NUM(node->char_prop.cprop));
+      SET(h, "char_prop", UINT2NUM(node->char_prop.char_prop));
       break;
     case NK_NODE_TYPE_DOT:
       SET(h, "allows_newline", NK_RBOOL(node->dot.allows_newline));

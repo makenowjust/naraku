@@ -1,5 +1,5 @@
 // The Unicode charset and its table of the bits of the POSIX bracket classes
-// and the like (the cprops 0..15, one lookup per code): the part of the
+// and the like (the char_props 0..15, one lookup per code): the part of the
 // Unicode charset without the ranges of the properties and the case mapping
 // (in src/encoding/charset/unicode.c).
 
@@ -37,10 +37,10 @@ const ink_charset_t ink_charset_unicode_ascii = {
   .max_code = 0x7F,
 };
 
-// The ctype cprops are 0..15 (a compile-time check).
-typedef char
-  ctype_cprops_are_0_to_15[(NK_CHAR_PROP_NEWLINE == 0 && NK_CHAR_PROP_PUNCT == INK_CTYPE_CPROP_COUNT - 1) ? 1 : -1];
+// The ctype char_props are 0..15 (a compile-time check).
+typedef char ctype_char_props_are_0_to_15
+  [(NK_CHAR_PROP_NEWLINE == 0 && NK_CHAR_PROP_PUNCT == INK_CTYPE_CHAR_PROP_COUNT - 1) ? 1 : -1];
 
-bool ink_charset_unicode_has_ctype(uint32_t code, nk_char_prop_t cprop) {
-  return code < 0x110000 && ((unicode_ctype_bits(code) >> cprop) & 1) != 0;
+bool ink_charset_unicode_has_ctype(uint32_t code, nk_char_prop_t char_prop) {
+  return code < 0x110000 && ((unicode_ctype_bits(code) >> char_prop) & 1) != 0;
 }

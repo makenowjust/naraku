@@ -119,9 +119,9 @@ module NarakuRuby
           items = []
           enc.each_fold(*fold_flags) { |code, folded| items << { 'code' => code, 'folded_codes' => folded } }
           items
-        when 'cprop_code_range'
-          cprop = request['cprop']
-          enc.prop_ranges(cprop.is_a?(Integer) ? cprop : cprop.to_s).map { { 'begin' => it.begin, 'end' => it.end } }
+        when 'char_prop_code_range'
+          char_prop = request['char_prop']
+          enc.prop_ranges(char_prop.is_a?(Integer) ? char_prop : char_prop.to_s).map { { 'begin' => it.begin, 'end' => it.end } }
         else
           raise ArgumentError, "unknown method: #{request['method'].inspect}"
         end

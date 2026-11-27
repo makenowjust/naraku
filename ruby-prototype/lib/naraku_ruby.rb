@@ -37,10 +37,10 @@ module NarakuRuby
     })
   end
 
-  def self.cprop_code_range(cprop)
+  def self.char_prop_code_range(char_prop)
     ranges = encoding_bridge.execute({
-      method: 'cprop_code_range',
-      cprop:,
+      method: 'char_prop_code_range',
+      char_prop:,
     })
     ranges.map { |range| range[:begin]..range[:end] }
   end

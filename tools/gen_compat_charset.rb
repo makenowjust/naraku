@@ -207,7 +207,7 @@ section(:charset) do
       bit = CTYPE_CONSTANTS.index(prop.constant_name) or next
       prop.ranges.each { |a, b| (a..[b, 0xFF].min).each { ctypes[it] |= 1 << bit } }
     end
-    puts "// The bits of the cprops 0..#{CTYPE_CONSTANTS.size - 1} (#{CTYPE_CONSTANTS.join(', ')}) of each byte."
+    puts "// The bits of the char_props 0..#{CTYPE_CONSTANTS.size - 1} (#{CTYPE_CONSTANTS.join(', ')}) of each byte."
     puts "static const uint16_t #{prefix}_BYTE_CTYPES[256] = {"
     ctypes.each_slice(16) { |slice| puts "  #{slice.map { hex(it) }.join(', ')}," }
     puts '};'

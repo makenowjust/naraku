@@ -18,14 +18,14 @@ module NarakuRuby
   end
 
   class CharClassBuilder
-    CHAR_TYPE_TO_CPROP = {
+    CHAR_TYPE_TO_CHAR_PROP = {
       digit: 'Digit',
       word: 'Word',
       space: 'Space',
       hex_digit: 'XDigit',
     }.freeze
 
-    POSIX_CLASS_TO_CPROP = {
+    POSIX_CLASS_TO_CHAR_PROP = {
       alnum: 'Alnum',
       alpha: 'Alpha',
       blank: 'Blank',
@@ -46,7 +46,7 @@ module NarakuRuby
 
     def initialize(node)
       @node = node
-      @ascii_cprop_cache = {}
+      @ascii_char_prop_cache = {}
     end
 
     def build
@@ -168,25 +168,25 @@ module NarakuRuby
 
     def char_class_from_char_type_node(node)
       char_type = node[:char_type]
-      cprop_name = CHAR_TYPE_TO_CPROP[char_type]
-      raise build_error("unsupported char_type: #{char_type.inspect}", node) if cprop_name.nil?
+      char_prop_name = CHAR_TYPE_TO_CHAR_PROP[char_type]
+      raise build_error("unsupported char_type: #{char_type.inspect}", node) if char_prop_name.nil?
 
-      char_class = CharClass.new(NarakuRuby.cprop_code_range(cprop_name))
+      char_class = CharClass.new(NarakuRuby.char_prop_code_range(char_prop_name))
       char_class = char_class.intersect(CharClass.new([0..CharClass::ASCII_MAX])) if node[:is_ascii_only]
       node[:is_positive] ? char_class : char_class.negate
     end
 
     def char_class_from_char_prop_node(node)
-      char_class = CharClass.new(NarakuRuby.cprop_code_range(node[:cprop]))
+      char_class = CharClass.new(NarakuRuby.char_prop_code_range(node[:char_prop]))
       node[:is_positive] ? char_class : char_class.negate
     end
 
     def char_class_from_posix_class_node(node)
       posix_class = node[:posix_char_class]
-      cprop_name = POSIX_CLASS_TO_CPROP[posix_class]
-      raise build_error("unsupported posix_char_class: #{posix_class.inspect}", node) if cprop_name.nil?
+      char_prop_name = POSIX_CLASS_TO_CHAR_PROP[posix_class]
+      raise build_error("unsupported posix_char_class: #{posix_class.inspect}", node) if char_prop_name.nil?
 
-      char_class = CharClass.new(NarakuRuby.cprop_code_range(cprop_name))
+      char_class = CharClass.new(NarakuRuby.char_prop_code_range(char_prop_name))
       char_class = char_class.intersect(CharClass.new([0..CharClass::ASCII_MAX])) if node[:is_ascii_only]
       node[:is_positive] ? char_class : char_class.negate
     end
@@ -196,7 +196,7 @@ module NarakuRuby
       when :posix_char_class
         item_node[:is_ascii_only] || %i[ascii word].include?(item_node[:posix_char_class])
       when :char_prop
-        ascii_cprop?(item_node[:cprop])
+        ascii_char_prop?(item_node[:char_prop])
       when :char_type
         item_node[:char_type] == :word
       else
@@ -204,8 +204,8 @@ module NarakuRuby
       end
     end
 
-    def ascii_cprop?(cprop)
-      @ascii_cprop_cache[cprop] ||= (NarakuRuby.cprop_code_range(cprop) == [0..CharClass::ASCII_MAX])
+    def ascii_char_prop?(char_prop)
+      @ascii_char_prop_cache[char_prop] ||= (NarakuRuby.char_prop_code_range(char_prop) == [0..CharClass::ASCII_MAX])
     end
 
     def apply_case_fold(state, allow_multi_expand: true)

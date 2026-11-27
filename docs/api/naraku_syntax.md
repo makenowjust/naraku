@@ -393,7 +393,7 @@ struct nk_char_class_item {
     } posix_char_class;
     struct {
       bool is_positive;
-      nk_char_prop_t cprop;
+      nk_char_prop_t char_prop;
     } char_prop;
     struct {
       bool is_positive;
@@ -431,7 +431,7 @@ typedef struct nk_char_class_item {
     } posix_char_class;
     struct {
       bool is_positive;
-      nk_char_prop_t cprop;
+      nk_char_prop_t char_prop;
     } char_prop;
     struct {
       bool is_positive;
@@ -510,7 +510,7 @@ struct nk_char_prop_node {
   bool is_ignore_case;
   nk_fold_flag_t fold_flags;
   bool is_positive;
-  nk_char_prop_t cprop;
+  nk_char_prop_t char_prop;
 };
 ```
 

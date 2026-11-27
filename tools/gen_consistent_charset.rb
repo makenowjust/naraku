@@ -318,12 +318,12 @@ end
 # The sets of properties given directly, and their codes.
 direct_sets = cs.direct_props.values.uniq.sort
 unless direct_sets.empty?
-  catalog = Unicode::CpropCatalog.shared(version)
+  catalog = Unicode::CharPropCatalog.shared(version)
   direct_sets.each_with_index do |set, i|
     like = DIRECT_PROPS_SETS.fetch(set)
-    cprops = catalog.cprops.select { it.range_set.include?(like) && !DIRECT_PROPS_EXCLUDED.match?(it.constant_name) }
-    puts "// #{set}: #{cprops.map(&:constant_name).join(' ')}"
-    puts "static const uint16_t #{prefix}_DIRECT_PROPS_#{i}[] = {#{cprops.map(&:id).sort.join(', ')}};"
+    char_props = catalog.char_props.select { it.range_set.include?(like) && !DIRECT_PROPS_EXCLUDED.match?(it.constant_name) }
+    puts "// #{set}: #{char_props.map(&:constant_name).join(' ')}"
+    puts "static const uint16_t #{prefix}_DIRECT_PROPS_#{i}[] = {#{char_props.map(&:id).sort.join(', ')}};"
   end
   puts "static const ink_charset_direct_props_t #{prefix}_DIRECT_PROPS_SETS[] = {"
   direct_sets.each_with_index do |_, i|
@@ -361,19 +361,19 @@ puts
 # Lower of their characters (of the base character for a sequence), or by the
 # properties given directly, as the properties of a mapped charset at run time;
 # the user-defined and the unassigned codes have neither.
-catalog ||= Unicode::CpropCatalog.shared(version)
-upper_u = catalog.cprops.find { it.constant_name == 'UPPER' }
-lower_u = catalog.cprops.find { it.constant_name == 'LOWER' }
-direct_has = lambda do |code, cprop|
+catalog ||= Unicode::CharPropCatalog.shared(version)
+upper_u = catalog.char_props.find { it.constant_name == 'UPPER' }
+lower_u = catalog.char_props.find { it.constant_name == 'LOWER' }
+direct_has = lambda do |code, char_prop|
   set = cs.direct_props[code]
-  set && cprop.range_set.include?(DIRECT_PROPS_SETS.fetch(set))
+  set && char_prop.range_set.include?(DIRECT_PROPS_SETS.fetch(set))
 end
 unicode_of = lambda do |code|
   forward[code] || (linear_unicode[code] if cs.linear)
 end
-has = lambda do |code, cprop|
+has = lambda do |code, char_prop|
   u = unicode_of.call(code)
-  u ? cprop.range_set.include?(u) : direct_has.call(code, cprop)
+  u ? char_prop.range_set.include?(u) : direct_has.call(code, char_prop)
 end
 upper = forward.keys.select { |code| upper_u.range_set.include?(forward[code]) }.map { [it, it] }
 upper += cs.direct_props.keys.select { direct_has.call(it, upper_u) }.map { [it, it] }

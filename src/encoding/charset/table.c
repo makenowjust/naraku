@@ -2,9 +2,9 @@
 
 // Operations of table charsets (`INK_CHARSET_KIND_TABLE`).
 
-const ink_charset_prop_t* ink_charset_table_find_prop(const ink_charset_t* cs, nk_char_prop_t cprop) {
+const ink_charset_prop_t* ink_charset_table_find_prop(const ink_charset_t* cs, nk_char_prop_t char_prop) {
   for (size_t i = 0; i < cs->prop_count; i++) {
-    if (cs->props[i].cprop == cprop) {
+    if (cs->props[i].char_prop == char_prop) {
       return &cs->props[i];
     }
   }

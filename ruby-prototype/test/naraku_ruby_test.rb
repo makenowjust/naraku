@@ -82,8 +82,8 @@ class NarakuRubyTest < Minitest::Test
     assert_equal [0x131], item[:folded_codes]
   end
 
-  def test_cprop_code_range_uses_utf8
-    assert_equal [0x00..0x7F], NarakuRuby.cprop_code_range('ASCII')
+  def test_char_prop_code_range_uses_utf8
+    assert_equal [0x00..0x7F], NarakuRuby.char_prop_code_range('ASCII')
   end
 
   def test_encoding_bridge_caches_by_request

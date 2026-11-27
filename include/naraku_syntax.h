@@ -195,7 +195,7 @@ typedef struct nk_char_class_item {
     // e.g., `\p{Lu}`, `\P{Lu}`
     struct {
       bool is_positive;
-      nk_char_prop_t cprop;
+      nk_char_prop_t char_prop;
     } char_prop;
     // e.g., `[[a-z&&[^aeiou]]` (a nested character class)
     struct {
@@ -251,7 +251,7 @@ struct nk_char_prop_node {
   bool is_ignore_case;
   nk_fold_flag_t fold_flags;
   bool is_positive;
-  nk_char_prop_t cprop;
+  nk_char_prop_t char_prop;
 };
 
 /**

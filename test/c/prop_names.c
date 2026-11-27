@@ -1,7 +1,7 @@
 /**
  * The lookup of the names of the properties (`nk_prop_lookup` and
  * `nk_prop_name_lookup`), against the table they use
- * (src/encoding/generated/name2cprop.gen.h):
+ * (src/encoding/generated/name2prop.gen.h):
  *
  * - Every name of the table is found, with its property, also written with
  *   other cases and with `_`, `-` and spaces between its characters:
@@ -22,7 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../src/encoding/generated/name2cprop.gen.h"
+#include "../../src/encoding/generated/name2prop.gen.h"
 
 typedef struct {
   const char* name;
@@ -40,13 +40,13 @@ static int compare_names(const void* a, const void* b) {
 
 // The names of the table, sorted.
 static name_entry_t* sorted_names(void) {
-  name_entry_t* names = test_xmalloc(CPROP_NAME_SLOT_COUNT * sizeof(name_entry_t));
-  for (size_t i = 0; i < CPROP_NAME_SLOT_COUNT; i++) {
-    names[i].name = CPROP_NAME_POOL + (CPROP_NAME_SLOTS[i] >> 6);
-    names[i].len = CPROP_NAME_SLOTS[i] & 63;
-    names[i].value = CPROP_NAME_CPROPS[i];
+  name_entry_t* names = test_xmalloc(PROP_NAME_SLOT_COUNT * sizeof(name_entry_t));
+  for (size_t i = 0; i < PROP_NAME_SLOT_COUNT; i++) {
+    names[i].name = PROP_NAME_POOL + (PROP_NAME_SLOTS[i] >> 6);
+    names[i].len = PROP_NAME_SLOTS[i] & 63;
+    names[i].value = PROP_NAME_PROPS[i];
   }
-  qsort(names, CPROP_NAME_SLOT_COUNT, sizeof(name_entry_t), compare_names);
+  qsort(names, PROP_NAME_SLOT_COUNT, sizeof(name_entry_t), compare_names);
   return names;
 }
 
@@ -54,7 +54,7 @@ static name_entry_t* sorted_names(void) {
 // it is not a name.
 static bool find_sorted(const name_entry_t* names, const uint8_t* name, size_t len, uint16_t* out) {
   name_entry_t key = {(const char*)name, len, 0};
-  const name_entry_t* found = bsearch(&key, names, CPROP_NAME_SLOT_COUNT, sizeof(name_entry_t), compare_names);
+  const name_entry_t* found = bsearch(&key, names, PROP_NAME_SLOT_COUNT, sizeof(name_entry_t), compare_names);
   if (found == NULL) {
     return false;
   }
@@ -79,28 +79,28 @@ static void check_lookup(
   bool known = find_sorted(names, normalized, normalized_len, &expected);
   bool string = expected >= NK_MIN_STRING_PROP;
   uint32_t expected_id = expected;
-  nk_char_prop_t cprop = 0;
-  nk_error_t err = nk_prop_lookup(exact, len, &cprop);
+  nk_char_prop_t char_prop = 0;
+  nk_error_t err = nk_prop_lookup(exact, len, &char_prop);
   nk_prop_name_t prop = {NK_PROP_NAME_CHAR, 0, 0};
   nk_error_t name_err = nk_prop_name_lookup(exact, len, &prop);
   if (known && !string) {
     CHECK(
-      err == NK_SUCCESS && cprop == expected_id,
-      "\"%.*s\": %d, cprop %u (expected %u)",
+      err == NK_SUCCESS && char_prop == expected_id,
+      "\"%.*s\": %d, char_prop %u (expected %u)",
       (int)len,
       (const char*)name,
       (int)err,
-      cprop,
+      char_prop,
       expected_id
     );
   } else {
     CHECK(
       err == NK_ERR_INVALID_CHAR_PROP_NAME,
-      "\"%.*s\" is found as a property of characters: %d, cprop %u",
+      "\"%.*s\" is found as a property of characters: %d, char_prop %u",
       (int)len,
       (const char*)name,
       (int)err,
-      cprop
+      char_prop
     );
   }
   if (known) {
@@ -108,7 +108,7 @@ static void check_lookup(
     CHECK(
       name_err == NK_SUCCESS && prop.kind == kind && prop.char_prop == (string ? 0 : expected_id) &&
         prop.string_prop == (string ? expected_id : 0),
-      "\"%.*s\": %d, kind %d, cprop %u, string prop %u (expected kind %d, %u)",
+      "\"%.*s\": %d, kind %d, char_prop %u, string prop %u (expected kind %d, %u)",
       (int)len,
       (const char*)name,
       (int)name_err,
@@ -131,12 +131,12 @@ static void check_lookup(
   free(exact);
 }
 
-#define BUF_MAX (CPROP_NAME_MAX_BYTES * 4 + 8)
+#define BUF_MAX (PROP_NAME_MAX_BYTES * 4 + 8)
 
 static void test_found(const void* arg) {
   (void)arg;
   name_entry_t* names = sorted_names();
-  for (size_t i = 0; i < CPROP_NAME_SLOT_COUNT; i++) {
+  for (size_t i = 0; i < PROP_NAME_SLOT_COUNT; i++) {
     const uint8_t* name = (const uint8_t*)names[i].name;
     size_t len = names[i].len;
     check_lookup(names, name, len, name, len);
@@ -159,7 +159,7 @@ static void test_not_found(const void* arg) {
   name_entry_t* names = sorted_names();
   static const char REPLACEMENTS[] = "aez0=.";
   uint8_t buf[BUF_MAX];
-  for (size_t i = 0; i < CPROP_NAME_SLOT_COUNT; i++) {
+  for (size_t i = 0; i < PROP_NAME_SLOT_COUNT; i++) {
     const uint8_t* name = (const uint8_t*)names[i].name;
     size_t len = names[i].len;
     // Replaced, removed, doubled and added characters at each position.
@@ -192,9 +192,9 @@ static void test_not_found(const void* arg) {
   }
   // The longest names with one more character, and a long run of separators
   // around a name (not counted in its length).
-  for (size_t i = 0; i < CPROP_NAME_SLOT_COUNT; i++) {
+  for (size_t i = 0; i < PROP_NAME_SLOT_COUNT; i++) {
     size_t len = names[i].len;
-    if (len == CPROP_NAME_MAX_BYTES) {
+    if (len == PROP_NAME_MAX_BYTES) {
       memcpy(buf, names[i].name, len);
       buf[len] = 'a';
       check_lookup(names, buf, len + 1, buf, len + 1);

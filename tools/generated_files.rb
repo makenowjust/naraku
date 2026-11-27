@@ -17,7 +17,7 @@ require 'json'
 #   files (the files of a charset), as many at a time as the processors. The
 #   generators of a group run in one process (each loaded in its own anonymous
 #   module), so that the data they share is built once (`CompatRules.build`,
-#   `Unicode::CpropCatalog.shared`, `Unicode::CaseMap.shared`); the data
+#   `Unicode::CharPropCatalog.shared`, `Unicode::CaseMap.shared`); the data
 #   loaded by `preload` before the processes fork is shared by all of them.
 module GeneratedFiles
   STATE_DIR = 'build/generated'

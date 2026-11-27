@@ -651,55 +651,55 @@ class ParserTest < Minitest::Test
     result = parse('\p{Lu}')
     assert_equal :char_prop, result[:type]
     assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:cprop]
+    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:char_prop]
 
     result = parse('\p{L}')
     assert_equal :char_prop, result[:type]
     assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('L'), result[:cprop]
+    assert_equal Naraku::Encoding.prop_lookup('L'), result[:char_prop]
 
     result = parse('\p{Digit}')
     assert_equal :char_prop, result[:type]
     assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Digit'), result[:cprop]
+    assert_equal Naraku::Encoding.prop_lookup('Digit'), result[:char_prop]
 
     # Negative property \P{...}
     result = parse('\P{Lu}')
     assert_equal :char_prop, result[:type]
     assert_equal false, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:cprop]
+    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:char_prop]
 
     result = parse('\P{Digit}')
     assert_equal :char_prop, result[:type]
     assert_equal false, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Digit'), result[:cprop]
+    assert_equal Naraku::Encoding.prop_lookup('Digit'), result[:char_prop]
 
     # Negative property \p{^...}
     result = parse('\p{^Lu}')
     assert_equal :char_prop, result[:type]
     assert_equal false, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:cprop]
+    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:char_prop]
 
     result = parse('\P{^Digit}')
     assert_equal :char_prop, result[:type]
     assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Digit'), result[:cprop]
+    assert_equal Naraku::Encoding.prop_lookup('Digit'), result[:char_prop]
 
     # Unicode escapes in property names
     result = parse('\p{\u004c\u0075}')
     assert_equal :char_prop, result[:type]
     assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:cprop]
+    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:char_prop]
 
     result = parse('\p{\u{4c 75}}')
     assert_equal :char_prop, result[:type]
     assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:cprop]
+    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:char_prop]
 
     result = parse('\p{\u{4c}u}')
     assert_equal :char_prop, result[:type]
     assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:cprop]
+    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:char_prop]
   end
 
   def test_char_prop_missing_brace
@@ -1484,7 +1484,7 @@ class ParserTest < Minitest::Test
     assert_equal :char_class, result[:type]
     assert_equal :char_prop, result[:unions][0][:items][0][:type]
     assert_equal true, result[:unions][0][:items][0][:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:unions][0][:items][0][:cprop]
+    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:unions][0][:items][0][:char_prop]
   end
 
   def test_char_class_negated

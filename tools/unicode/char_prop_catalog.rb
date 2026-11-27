@@ -15,14 +15,14 @@ require_relative 'ucd'
 # - properties defined in emoji/emoji-data.txt (e.g., Emoji, Emoji_Presentation, etc.)
 
 module Unicode
-  class CpropCatalog
+  class CharPropCatalog
     # A list of names of character properties that are supported by Onigmo but
     # are not defined in the UCD.
     #
     # `XPosixPunct` is a non-standard character property that matches not only Unicode
     # punctuation characters, but also punctuation characters defined in the POSIX
     # standard.
-    NON_STANDARD_CPROP_NAMES = %w[
+    NON_STANDARD_CHAR_PROP_NAMES = %w[
       NEWLINE Alpha Blank Cntrl Digit Graph Lower Print XPosixPunct Space Upper XDigit Word Alnum ASCII Punct
       Any Assigned
     ].freeze
@@ -45,7 +45,7 @@ module Unicode
       name.tr('A-Z', 'a-z').gsub(/[- _]+/, '')
     end
 
-    Cprop = Data.define(
+    CharProp = Data.define(
       :name,
       :id,
       :category,
@@ -57,7 +57,7 @@ module Unicode
       :other_names
     )
 
-    class Cprop
+    class CharProp
       def constant_name
         name.upcase.gsub(/[- =.]+/, '_')
       end
@@ -118,13 +118,13 @@ module Unicode
       @non_standards = setup_non_standards
 
       @id = 0
-      @cprops = []
-      @max_default_support_cprop_id = 0
+      @char_props = []
+      @max_default_support_char_prop_id = 0
 
-      setup_cprops
+      setup_char_props
     end
 
-    attr_reader :cprops, :max_default_support_cprop_id
+    attr_reader :char_props, :max_default_support_char_prop_id
 
     def setup_non_standards
       non_standards = {}
@@ -163,10 +163,10 @@ module Unicode
       non_standards
     end
 
-    def setup_cprops
-      NON_STANDARD_CPROP_NAMES.each do |name|
+    def setup_char_props
+      NON_STANDARD_CHAR_PROP_NAMES.each do |name|
         range_set = @non_standards[name]
-        add_cprop(
+        add_char_prop(
           name:,
           category: 'Non Standard Character Properties',
           range_set:,
@@ -175,61 +175,61 @@ module Unicode
       end
 
       @sc.each do |value_name, range_set|
-        add_cprop_sc(value_name, range_set)
+        add_char_prop_sc(value_name, range_set)
       end
 
-      @max_default_support_cprop_id = @id - 1
+      @max_default_support_char_prop_id = @id - 1
 
       @scx.each do |value_name, range_set|
-        add_cprop_pv('Script_Extensions', value_name, range_set)
+        add_char_prop_pv('Script_Extensions', value_name, range_set)
       end
 
       @gc.each do |short_value_name, range_set|
-        add_cprop_gc(short_value_name, range_set)
+        add_char_prop_gc(short_value_name, range_set)
       end
 
       @blocks.each do |value_name, range_set|
         value_name = value_name.gsub(/[ -]/, '_')
         names = [value_name]
         names += @prop_value_aliases_inv['Block'][value_name] || []
-        names.map! { CpropCatalog.normalize_name(it) }.uniq!
-        add_cprop_pv('Block', value_name, range_set, names.map { "In_#{it}" })
+        names.map! { CharPropCatalog.normalize_name(it) }.uniq!
+        add_char_prop_pv('Block', value_name, range_set, names.map { "In_#{it}" })
       end
 
       @ages.each do |value_name, range_set|
-        add_cprop_pv('Age', value_name, range_set)
+        add_char_prop_pv('Age', value_name, range_set)
       end
 
       @gcb.each do |value_name, range_set|
-        add_cprop_pv('Grapheme_Cluster_Break', value_name, range_set)
+        add_char_prop_pv('Grapheme_Cluster_Break', value_name, range_set)
       end
 
       @ccc.each do |value, range_set|
         value_name = @prop_value_aliases['ccc'][value] || value
-        add_cprop_pv('Canonical_Combining_Class', value_name, range_set)
+        add_char_prop_pv('Canonical_Combining_Class', value_name, range_set)
       end
 
       @props.each do |prop_name, range_set|
-        add_cprop_p(prop_name, range_set, category: 'Binary Properties')
+        add_char_prop_p(prop_name, range_set, category: 'Binary Properties')
       end
 
       @core_props.each do |prop_name, range_set|
-        add_cprop_p(prop_name, range_set, category: 'Derived Core Properties')
+        add_char_prop_p(prop_name, range_set, category: 'Derived Core Properties')
       end
 
       @in_cb.each do |value_name, range_set|
-        add_cprop_pv('Indic_Conjunct_Break', value_name, range_set, category: 'Derived Core Properties')
+        add_char_prop_pv('Indic_Conjunct_Break', value_name, range_set, category: 'Derived Core Properties')
       end
 
       @emoji_props.each do |prop_name, range_set|
-        add_cprop_p(prop_name, range_set, category: 'Emoji Properties')
+        add_char_prop_p(prop_name, range_set, category: 'Emoji Properties')
       end
     end
 
-    def setup_cprops_non_standard
-      NON_STANDARD_CPROP_NAMES.each do |name|
+    def setup_char_props_non_standard
+      NON_STANDARD_CHAR_PROP_NAMES.each do |name|
         range_set = @non_standards[name]
-        add_cprop(
+        add_char_prop(
           name:,
           range_set:,
           prop_name: name
@@ -237,26 +237,26 @@ module Unicode
       end
     end
 
-    def add_cprop_gc(short_value_name, range_set)
+    def add_char_prop_gc(short_value_name, range_set)
       value_name = @prop_value_aliases['gc'][short_value_name] || short_value_name
       value_name_aliases = @prop_value_aliases_inv['General_Category'][value_name] || []
       value_name_aliases << value_name
       # These aliases are conflict with non-standard character types, so we need to exclude them.
       value_name_aliases -= %w[digit cntrl punct]
-      add_cprop_pv('General_Category', value_name, range_set, value_name_aliases)
+      add_char_prop_pv('General_Category', value_name, range_set, value_name_aliases)
     end
 
-    def add_cprop_sc(value_name, range_set)
+    def add_char_prop_sc(value_name, range_set)
       value_name_aliases = @prop_value_aliases_inv['Script'][value_name] || []
       value_name_aliases << value_name
       value_name_aliases.uniq!
-      add_cprop_pv('Script', value_name, range_set, value_name_aliases)
+      add_char_prop_pv('Script', value_name, range_set, value_name_aliases)
     end
 
-    def add_cprop_pv(prop_name, value_name, range_set, other_names = [], category: prop_name)
+    def add_char_prop_pv(prop_name, value_name, range_set, other_names = [], category: prop_name)
       prop_name_aliases = @prop_aliases_inv[prop_name] || []
       value_name_aliases = @prop_value_aliases_inv[prop_name == 'Script_Extensions' ? 'Script' : prop_name][value_name] || []
-      add_cprop(
+      add_char_prop(
         name: "#{prop_name}=#{value_name}",
         category:,
         range_set:,
@@ -268,10 +268,10 @@ module Unicode
       )
     end
 
-    def add_cprop_p(prop_name, range_set, category:)
+    def add_char_prop_p(prop_name, range_set, category:)
       prop_name_aliases = @prop_aliases_inv[prop_name] || []
       prop_name_aliases -= %w[space Alpha Lower Upper]
-      add_cprop(
+      add_char_prop(
         name: prop_name,
         category:,
         range_set:,
@@ -283,12 +283,12 @@ module Unicode
       )
     end
 
-    def add_cprop(name:, category:, range_set:, prop_name:, prop_name_aliases: [], value_name: nil,
-                  value_name_aliases: [], other_names: [])
+    def add_char_prop(name:, category:, range_set:, prop_name:, prop_name_aliases: [], value_name: nil,
+                      value_name_aliases: [], other_names: [])
       id = @id
-      prop_name, *prop_name_aliases = [prop_name, *prop_name_aliases].uniq { CpropCatalog.normalize_name(it) }
-      value_name, *value_name_aliases = [value_name, *value_name_aliases].uniq { CpropCatalog.normalize_name(it) }
-      @cprops << Cprop.new(
+      prop_name, *prop_name_aliases = [prop_name, *prop_name_aliases].uniq { CharPropCatalog.normalize_name(it) }
+      value_name, *value_name_aliases = [value_name, *value_name_aliases].uniq { CharPropCatalog.normalize_name(it) }
+      @char_props << CharProp.new(
         name:,
         id:,
         category:,

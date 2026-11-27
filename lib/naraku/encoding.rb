@@ -25,7 +25,7 @@ module Naraku
       _scheme_info(SCHEMES.index(scheme) || raise(ArgumentError, "unknown scheme: #{scheme}"))
     end
 
-    def self.cprop(prop)
+    def self.char_prop(prop)
       prop.is_a?(String) ? prop_lookup(prop) : prop
     end
 
@@ -95,15 +95,15 @@ module Naraku
     end
 
     def prop_kind(prop, mode: :compat)
-      PROP_KINDS[_prop_kind(Encoding.cprop(prop), MODES.fetch(mode))]
+      PROP_KINDS[_prop_kind(Encoding.char_prop(prop), MODES.fetch(mode))]
     end
 
     def has?(code, prop, mode: :compat)
-      _has?(code, Encoding.cprop(prop), MODES.fetch(mode))
+      _has?(code, Encoding.char_prop(prop), MODES.fetch(mode))
     end
 
     def prop_ranges(prop, mode: :compat)
-      _prop_ranges(Encoding.cprop(prop), MODES.fetch(mode))
+      _prop_ranges(Encoding.char_prop(prop), MODES.fetch(mode))
     end
 
     def fold(code, *options, mode: :compat)

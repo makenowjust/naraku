@@ -219,20 +219,20 @@ API_DOC_INPUTS = FileList['include/naraku_*.h'].to_a.freeze
 # generated in one process (`group`; by default the file alone). See
 # tools/generated_files.rb.
 GENERATED_HEADER_RULES = {
-  'include/naraku_cprop_names.h' => {
-    script: 'tools/gen_cprop_names.rb', args: ['--header', UNICODE_VERSION], inputs: UNICODE_INPUTS
+  'include/naraku_prop_names.h' => {
+    script: 'tools/gen_prop_names.rb', args: ['--header', UNICODE_VERSION], inputs: UNICODE_INPUTS
   },
-  'src/encoding/generated/name2cprop.gen.h' => {
-    script: 'tools/gen_cprop_names.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
+  'src/encoding/generated/name2prop.gen.h' => {
+    script: 'tools/gen_prop_names.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
   },
   'src/encoding/generated/string_props_unicode.gen.h' => {
     script: 'tools/gen_string_props.rb', args: [UNICODE_VERSION], inputs: ['tools/string_props_table.rb', *UNICODE_INPUTS]
   },
-  'src/encoding/charset/generated/cprop_range_unicode.gen.h' => {
-    script: 'tools/gen_cprop_range.rb', args: [UNICODE_VERSION, '--unicode'], inputs: UNICODE_INPUTS
+  'src/encoding/charset/generated/char_prop_range_unicode.gen.h' => {
+    script: 'tools/gen_char_prop_range.rb', args: [UNICODE_VERSION, '--unicode'], inputs: UNICODE_INPUTS
   },
   'src/encoding/charset/generated/ctype_unicode.gen.h' => {
-    script: 'tools/gen_cprop_range.rb', args: [UNICODE_VERSION, '--unicode-ctype'], inputs: UNICODE_INPUTS
+    script: 'tools/gen_char_prop_range.rb', args: [UNICODE_VERSION, '--unicode-ctype'], inputs: UNICODE_INPUTS
   },
   'src/encoding/charset/generated/case_map_unicode.gen.h' => {
     script: 'tools/gen_case_map.rb', args: [UNICODE_VERSION, '--unicode'], inputs: UNICODE_INPUTS
@@ -327,7 +327,7 @@ end
 # generators fork.
 def preload_generator_data
   require_relative 'tools/compat_rules'
-  Unicode::CpropCatalog.shared(UNICODE_VERSION)
+  Unicode::CharPropCatalog.shared(UNICODE_VERSION)
   Unicode::CaseMap.shared(UNICODE_VERSION)
 end
 

@@ -217,7 +217,7 @@ static void test_strict_char_prop_ascii(const void* arg) {
     nk_node_t* node;
     nk_error_t err = parse_with(enc, "\\p{Lu}", true, &node);
     nk_char_prop_t parsed =
-      node != NULL && node->base.type == NK_NODE_TYPE_CHAR_PROP ? node->char_prop.cprop : NK_MAX_CHAR_PROP + 1;
+      node != NULL && node->base.type == NK_NODE_TYPE_CHAR_PROP ? node->char_prop.char_prop : NK_MAX_CHAR_PROP + 1;
     CHECK(err == NK_SUCCESS && parsed == lu, "encoding %zu: \\p{Lu} under v: %d", e, (int)err);
     if (node != NULL) {
       nk_node_free(node);
@@ -234,7 +234,7 @@ static void test_strict_char_prop_ascii(const void* arg) {
     }
 
     nk_ranges_t ranges;
-    // The set of the node: the cprop of the node in the consistent charset.
+    // The set of the node: the char_prop of the node in the consistent charset.
     err = nk_encoding_prop_ranges_cached(enc, NK_CHARSET_CONSISTENT, parsed, cache, &ranges);
     CHECK(
       err == NK_SUCCESS && ranges.len == 1 && ranges.intervals[0] == 0x41 && ranges.intervals[1] == 0x5A,

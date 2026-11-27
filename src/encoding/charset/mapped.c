@@ -217,12 +217,12 @@ static bool in_ranges(const uint32_t* ranges, size_t count, uint32_t code) {
   return false;
 }
 
-static bool unicode_has(uint32_t u, nk_char_prop_t cprop) {
-  if (cprop < INK_CTYPE_CPROP_COUNT) {
-    return ink_charset_unicode_has_ctype(u, cprop);
+static bool unicode_has(uint32_t u, nk_char_prop_t char_prop) {
+  if (char_prop < INK_CTYPE_CHAR_PROP_COUNT) {
+    return ink_charset_unicode_has_ctype(u, char_prop);
   }
   nk_ranges_t ranges;
-  if (ink_charset_unicode_prop_ranges(cprop, &ranges) != NK_SUCCESS) {
+  if (ink_charset_unicode_prop_ranges(char_prop, &ranges) != NK_SUCCESS) {
     return false;
   }
   return ink_ranges_contain(ranges.intervals, ranges.len, u);
@@ -231,11 +231,11 @@ static bool unicode_has(uint32_t u, nk_char_prop_t cprop) {
 // The properties of a code without a mapping: those of a code of the private
 // use area (Co) or of an unassigned code (Cn) for the POSIX classes and the
 // like, and the general category, Any, Assigned and the script Unknown.
-static bool unmapped_has(bool private_use, nk_char_prop_t cprop) {
-  if (cprop < INK_CTYPE_CPROP_COUNT) {
-    return ink_charset_unicode_has_ctype(private_use ? 0xE000 : 0x0378, cprop);
+static bool unmapped_has(bool private_use, nk_char_prop_t char_prop) {
+  if (char_prop < INK_CTYPE_CHAR_PROP_COUNT) {
+    return ink_charset_unicode_has_ctype(private_use ? 0xE000 : 0x0378, char_prop);
   }
-  switch (cprop) {
+  switch (char_prop) {
     case NK_CHAR_PROP_ANY:
     case NK_CHAR_PROP_GENERAL_CATEGORY_OTHER:
     case NK_CHAR_PROP_SCRIPT_UNKNOWN:
@@ -268,14 +268,14 @@ static const ink_charset_direct_props_t* direct_props_of(const ink_charset_t* cs
   return NULL;
 }
 
-static bool direct_props_has(const ink_charset_direct_props_t* set, nk_char_prop_t cprop) {
+static bool direct_props_has(const ink_charset_direct_props_t* set, nk_char_prop_t char_prop) {
   size_t lo = 0;
-  size_t hi = set->cprop_count;
+  size_t hi = set->char_prop_count;
   while (lo < hi) {
     size_t mid = lo + (hi - lo) / 2;
-    if (set->cprops[mid] < cprop) {
+    if (set->char_props[mid] < char_prop) {
       lo = mid + 1;
-    } else if (set->cprops[mid] > cprop) {
+    } else if (set->char_props[mid] > char_prop) {
       hi = mid;
     } else {
       return true;
@@ -284,26 +284,26 @@ static bool direct_props_has(const ink_charset_direct_props_t* set, nk_char_prop
   return false;
 }
 
-nk_prop_kind_t ink_charset_mapped_prop_kind(nk_char_prop_t cprop) {
-  return cprop <= NK_MAX_CHAR_PROP ? NK_PROP_DERIVED : NK_PROP_UNSUPPORTED;
+nk_prop_kind_t ink_charset_mapped_prop_kind(nk_char_prop_t char_prop) {
+  return char_prop <= NK_MAX_CHAR_PROP ? NK_PROP_DERIVED : NK_PROP_UNSUPPORTED;
 }
 
-bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_char_prop_t cprop) {
-  if (cprop > NK_MAX_CHAR_PROP) {
+bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_char_prop_t char_prop) {
+  if (char_prop > NK_MAX_CHAR_PROP) {
     return false;
   }
   uint32_t u = mapped_unicode(cs, code);
   if (u != UNMAPPED) {
-    return unicode_has(u, cprop);
+    return unicode_has(u, char_prop);
   }
   if (!in_ranges(cs->valid, cs->valid_count, code)) {
     return false;
   }
   const ink_charset_direct_props_t* direct = direct_props_of(cs, code);
   if (direct != NULL) {
-    return direct_props_has(direct, cprop);
+    return direct_props_has(direct, char_prop);
   }
-  return unmapped_has(in_ranges(cs->private_use, cs->private_use_count, code), cprop);
+  return unmapped_has(in_ranges(cs->private_use, cs->private_use_count, code), char_prop);
 }
 
 // Appends the interval of codes `[from, to]` to `*intervals` (merged with the
@@ -334,11 +334,11 @@ static nk_error_t push_interval(uint32_t** intervals, size_t* len, size_t* cap, 
 #define GB18030_FOUR_BYTE_INDEX_COUNT (126U * 10U * 126U * 10U)
 
 // Appends the intervals of the codes of the indexes `[from, to)` out of the
-// linear ranges: the exceptions with `cprop`, and the others (no mapping) if
+// linear ranges: the exceptions with `char_prop`, and the others (no mapping) if
 // `cn`.
 static nk_error_t linear_gap_prop_ranges(
   const ink_charset_t* cs,
-  nk_char_prop_t cprop,
+  nk_char_prop_t char_prop,
   bool cn,
   uint32_t from,
   uint32_t to,
@@ -358,7 +358,7 @@ static nk_error_t linear_gap_prop_ranges(
         return err;
       }
     }
-    if (index < to && unicode_has(cs->linear_exceptions[e].unicode, cprop)) {
+    if (index < to && unicode_has(cs->linear_exceptions[e].unicode, char_prop)) {
       uint32_t code = linear_code(cs->linear_form, index);
       nk_error_t err = push_interval(intervals, len, cap, code, code);
       if (err != NK_SUCCESS) {
@@ -370,24 +370,24 @@ static nk_error_t linear_gap_prop_ranges(
   return NK_SUCCESS;
 }
 
-// Appends the intervals of the codes of the linear area with `cprop`: a range
+// Appends the intervals of the codes of the linear area with `char_prop`: a range
 // of indexes maps to one interval of codes (the codes between two codes of
 // the area are not valid), and the indexes out of the ranges have no mapping
 // (Cn, `cn`), except the exceptions.
 static nk_error_t linear_prop_ranges(
   const ink_charset_t* cs,
-  nk_char_prop_t cprop,
+  nk_char_prop_t char_prop,
   bool cn,
   uint32_t** intervals,
   size_t* len,
   size_t* cap
 ) {
   nk_ranges_t unicode_ranges = {0};
-  bool by_ranges = ink_charset_unicode_prop_ranges(cprop, &unicode_ranges) == NK_SUCCESS;
+  bool by_ranges = ink_charset_unicode_prop_ranges(char_prop, &unicode_ranges) == NK_SUCCESS;
   uint32_t next = 0;  // the first index not walked yet
   for (size_t i = 0; i <= cs->linear_range_count; i++) {
     uint32_t gap_end = i < cs->linear_range_count ? cs->linear_ranges[i].first : GB18030_FOUR_BYTE_INDEX_COUNT;
-    nk_error_t gap_err = linear_gap_prop_ranges(cs, cprop, cn, next, gap_end, intervals, len, cap);
+    nk_error_t gap_err = linear_gap_prop_ranges(cs, char_prop, cn, next, gap_end, intervals, len, cap);
     if (gap_err != NK_SUCCESS) {
       return gap_err;
     }
@@ -417,7 +417,7 @@ static nk_error_t linear_prop_ranges(
       }
     } else {
       for (uint32_t u = u_first; u <= u_last; u++) {
-        if (unicode_has(u, cprop)) {
+        if (unicode_has(u, char_prop)) {
           uint32_t code = linear_code(cs->linear_form, r->first + (u - u_first));
           nk_error_t err = push_interval(intervals, len, cap, code, code);
           if (err != NK_SUCCESS) {
@@ -433,18 +433,18 @@ static nk_error_t linear_prop_ranges(
 
 nk_error_t ink_charset_mapped_prop_ranges(
   const ink_charset_t* cs,
-  nk_char_prop_t cprop,
+  nk_char_prop_t char_prop,
   uint32_t** out_intervals,
   size_t* out_len
 ) {
   *out_intervals = NULL;
   *out_len = 0;
-  if (cprop > NK_MAX_CHAR_PROP) {
+  if (char_prop > NK_MAX_CHAR_PROP) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }
 
-  bool co = unmapped_has(true, cprop);
-  bool cn = unmapped_has(false, cprop);
+  bool co = unmapped_has(true, char_prop);
+  bool cn = unmapped_has(false, char_prop);
   size_t cap = 16;
   size_t len = 0;
   uint32_t* intervals = malloc(cap * 2 * sizeof(uint32_t));
@@ -467,13 +467,13 @@ nk_error_t ink_charset_mapped_prop_ranges(
       bool member;
       uint32_t u = mapped_unicode(cs, code);
       if (u != UNMAPPED) {
-        member = unicode_has(u, cprop);
+        member = unicode_has(u, char_prop);
       } else {
         while (d < cs->direct_props_code_count && cs->direct_props_codes[d].code < code) {
           d++;
         }
         if (d < cs->direct_props_code_count && cs->direct_props_codes[d].code == code) {
-          member = direct_props_has(&cs->direct_props_sets[cs->direct_props_codes[d].set], cprop);
+          member = direct_props_has(&cs->direct_props_sets[cs->direct_props_codes[d].set], char_prop);
         } else {
           member = p < cs->private_use_count && cs->private_use[2 * p] <= code ? co : cn;
         }
@@ -504,7 +504,7 @@ nk_error_t ink_charset_mapped_prop_ranges(
   }
 
   if (cs->linear_form != INK_CHARSET_LINEAR_NONE) {
-    nk_error_t err = linear_prop_ranges(cs, cprop, cn, &intervals, &len, &cap);
+    nk_error_t err = linear_prop_ranges(cs, char_prop, cn, &intervals, &len, &cap);
     if (err != NK_SUCCESS) {
       free(intervals);
       return err;
@@ -531,27 +531,32 @@ static bool beyond_limit_valid(const ink_charset_t* cs, nk_scheme_t scheme, uint
          nk_scheme_info_is_single_byte_char(nk_scheme_info(scheme), (uint8_t)code);
 }
 
-bool ink_charset_unicode_limited_has(const ink_charset_t* cs, nk_scheme_t scheme, uint32_t code, nk_char_prop_t cprop) {
-  if (cprop > NK_MAX_CHAR_PROP) {
+bool ink_charset_unicode_limited_has(
+  const ink_charset_t* cs,
+  nk_scheme_t scheme,
+  uint32_t code,
+  nk_char_prop_t char_prop
+) {
+  if (char_prop > NK_MAX_CHAR_PROP) {
     return false;
   }
   if (code <= cs->max_code) {
-    return unicode_has(code, cprop);
+    return unicode_has(code, char_prop);
   }
-  return beyond_limit_valid(cs, scheme, code) && unmapped_has(false, cprop);
+  return beyond_limit_valid(cs, scheme, code) && unmapped_has(false, char_prop);
 }
 
 nk_error_t ink_charset_unicode_limited_prop_ranges(
   const ink_charset_t* cs,
   nk_scheme_t scheme,
-  nk_char_prop_t cprop,
+  nk_char_prop_t char_prop,
   uint32_t** out_intervals,
   size_t* out_len
 ) {
   *out_intervals = NULL;
   *out_len = 0;
   nk_ranges_t ranges;
-  if (cprop > NK_MAX_CHAR_PROP || ink_charset_unicode_prop_ranges(cprop, &ranges) != NK_SUCCESS) {
+  if (char_prop > NK_MAX_CHAR_PROP || ink_charset_unicode_prop_ranges(char_prop, &ranges) != NK_SUCCESS) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }
 
@@ -568,7 +573,7 @@ nk_error_t ink_charset_unicode_limited_prop_ranges(
     err = push_interval(&intervals, &len, &cap, ranges.intervals[2 * i], to < cs->max_code ? to : cs->max_code);
   }
   // The codes of the scheme above the limit (Cn).
-  if (unmapped_has(false, cprop)) {
+  if (unmapped_has(false, char_prop)) {
     for (uint32_t code = cs->max_code + 1; code < 0x100 && err == NK_SUCCESS; code++) {
       if (beyond_limit_valid(cs, scheme, code)) {
         err = push_interval(&intervals, &len, &cap, code, code);

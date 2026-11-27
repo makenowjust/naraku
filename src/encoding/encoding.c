@@ -329,11 +329,11 @@ nk_error_t nk_encoding_prop_ranges_cached(
 
 bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_char_prop_t char_prop) {
   const ink_charset_t* cs = charset_of(enc, m);
-  // The cprops of the POSIX bracket classes and the like have the tables of
+  // The char_props of the POSIX bracket classes and the like have the tables of
   // bits (one lookup, as Onigmo's ctype tables). In the CJK compat charsets,
-  // the codes above 0xFF have the cprops of `wide_ctypes` in one interval
+  // the codes above 0xFF have the char_props of `wide_ctypes` in one interval
   // (word, graph and print, as Onigmo decides them by the length of the code).
-  if (char_prop < INK_CTYPE_CPROP_COUNT && cs->byte_ctypes != NULL) {
+  if (char_prop < INK_CTYPE_CHAR_PROP_COUNT && cs->byte_ctypes != NULL) {
     if (code < 0x100) {
       return ((cs->byte_ctypes[code] >> char_prop) & 1) != 0;
     }
@@ -347,7 +347,7 @@ bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t cod
   if (cs->kind == INK_CHARSET_KIND_UNICODE && INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
     return ink_charset_unicode_limited_has(cs, enc->scheme, code, char_prop);
   }
-  if (char_prop < INK_CTYPE_CPROP_COUNT && cs->kind == INK_CHARSET_KIND_UNICODE) {
+  if (char_prop < INK_CTYPE_CHAR_PROP_COUNT && cs->kind == INK_CHARSET_KIND_UNICODE) {
     return ink_charset_unicode_has_ctype(code, char_prop);
   }
 

@@ -193,7 +193,7 @@ static bool ranges_contain(const nk_ranges_t* ranges, uint32_t code) {
 
 // The properties checked on a large charset with a derived property, and on
 // the charsets but the first unit of each by default (all with `--exhaustive`).
-static const nk_char_prop_t COMMON_CPROPS[] = {
+static const nk_char_prop_t COMMON_CHAR_PROPS[] = {
   NK_CHAR_PROP_NEWLINE,
   NK_CHAR_PROP_ALPHA,
   NK_CHAR_PROP_BLANK,
@@ -230,7 +230,7 @@ static const nk_char_prop_t COMMON_CPROPS[] = {
 
 // The properties checked on a large charset with a derived property by
 // default (deriving one takes a walk over all the codes).
-static const nk_char_prop_t DERIVED_SAMPLE_CPROPS[] = {
+static const nk_char_prop_t DERIVED_SAMPLE_CHAR_PROPS[] = {
   NK_CHAR_PROP_ALPHA,
   NK_CHAR_PROP_UPPER,
   NK_CHAR_PROP_LOWER,
@@ -243,14 +243,14 @@ static const nk_char_prop_t DERIVED_SAMPLE_CPROPS[] = {
 
 static void check_prop(
   const charset_unit_t* unit,
-  nk_char_prop_t cprop,
+  nk_char_prop_t char_prop,
   const test_codes_t* valid,
   code_coverage_t coverage,
   nk_prop_cache_t* cache
 ) {
   const nk_encoding_t* enc = unit->encoding;
   nk_charset_mode_t m = unit->mode;
-  nk_prop_kind_t kind = nk_encoding_prop_kind(enc, m, cprop);
+  nk_prop_kind_t kind = nk_encoding_prop_kind(enc, m, char_prop);
   // The names that `\p{...}` may use (by the rules of the parser: all the
   // names of Unicode but Newline in the consistent mode and with a scheme of
   // Unicode; the POSIX names but XPosixPunct, and the names of the Japanese
@@ -259,46 +259,46 @@ static void check_prop(
   nk_scheme_flag_t flags = nk_scheme_info(enc->scheme)->flags;
   bool named;
   if (m == NK_CHARSET_CONSISTENT || (flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0) {
-    named = cprop != NK_CHAR_PROP_NEWLINE;
-  } else if (cprop >= NK_CHAR_PROP_ALPHA && cprop <= NK_CHAR_PROP_PUNCT) {
-    named = cprop != NK_CHAR_PROP_XPOSIXPUNCT;
+    named = char_prop != NK_CHAR_PROP_NEWLINE;
+  } else if (char_prop >= NK_CHAR_PROP_ALPHA && char_prop <= NK_CHAR_PROP_PUNCT) {
+    named = char_prop != NK_CHAR_PROP_XPOSIXPUNCT;
   } else {
     named = (flags & NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES) != 0 &&
-            (cprop == NK_CHAR_PROP_SCRIPT_LATIN || cprop == NK_CHAR_PROP_SCRIPT_GREEK ||
-             cprop == NK_CHAR_PROP_SCRIPT_CYRILLIC || cprop == NK_CHAR_PROP_SCRIPT_HIRAGANA ||
-             cprop == NK_CHAR_PROP_SCRIPT_KATAKANA || cprop == NK_CHAR_PROP_SCRIPT_HAN);
+            (char_prop == NK_CHAR_PROP_SCRIPT_LATIN || char_prop == NK_CHAR_PROP_SCRIPT_GREEK ||
+             char_prop == NK_CHAR_PROP_SCRIPT_CYRILLIC || char_prop == NK_CHAR_PROP_SCRIPT_HIRAGANA ||
+             char_prop == NK_CHAR_PROP_SCRIPT_KATAKANA || char_prop == NK_CHAR_PROP_SCRIPT_HAN);
   }
-  CHECK(!named || kind != NK_PROP_UNSUPPORTED, "%s: cprop %u has a name but no property", unit->name, cprop);
+  CHECK(!named || kind != NK_PROP_UNSUPPORTED, "%s: char_prop %u has a name but no property", unit->name, char_prop);
 
   nk_ranges_t ranges = {0, NULL};
-  nk_error_t err = nk_encoding_prop_ranges(enc, m, cprop, &ranges);
+  nk_error_t err = nk_encoding_prop_ranges(enc, m, char_prop, &ranges);
   if (kind == NK_PROP_UNSUPPORTED) {
-    CHECK(err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY, "%s: cprop %u: prop_ranges %d", unit->name, cprop, (int)err);
+    CHECK(err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY, "%s: char_prop %u: prop_ranges %d", unit->name, char_prop, (int)err);
     // A few codes: an unsupported property has no code.
     for (size_t i = 0; i < valid->count; i += valid->count / 61 + 1) {
-      CHECK(!nk_encoding_has(enc, m, valid->codes[i], cprop), "%s: cprop %u: has", unit->name, cprop);
+      CHECK(!nk_encoding_has(enc, m, valid->codes[i], char_prop), "%s: char_prop %u: has", unit->name, char_prop);
     }
     return;
   }
   if (kind == NK_PROP_STATIC) {
-    if (!CHECK(err == NK_SUCCESS, "%s: cprop %u: prop_ranges %d", unit->name, cprop, (int)err)) {
+    if (!CHECK(err == NK_SUCCESS, "%s: char_prop %u: prop_ranges %d", unit->name, char_prop, (int)err)) {
       return;
     }
   } else {
-    CHECK(kind == NK_PROP_DERIVED, "%s: cprop %u: kind %u", unit->name, cprop, (unsigned)kind);
-    CHECK(err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY, "%s: cprop %u: prop_ranges %d", unit->name, cprop, (int)err);
-    err = nk_encoding_prop_ranges_cached(enc, m, cprop, cache, &ranges);
-    if (!CHECK(err == NK_SUCCESS, "%s: cprop %u: prop_ranges_cached %d", unit->name, cprop, (int)err)) {
+    CHECK(kind == NK_PROP_DERIVED, "%s: char_prop %u: kind %u", unit->name, char_prop, (unsigned)kind);
+    CHECK(err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY, "%s: char_prop %u: prop_ranges %d", unit->name, char_prop, (int)err);
+    err = nk_encoding_prop_ranges_cached(enc, m, char_prop, cache, &ranges);
+    if (!CHECK(err == NK_SUCCESS, "%s: char_prop %u: prop_ranges_cached %d", unit->name, char_prop, (int)err)) {
       return;
     }
     // The cache gives the same ranges again.
     nk_ranges_t again = {0, NULL};
     CHECK(
-      nk_encoding_prop_ranges_cached(enc, m, cprop, cache, &again) == NK_SUCCESS && again.len == ranges.len &&
+      nk_encoding_prop_ranges_cached(enc, m, char_prop, cache, &again) == NK_SUCCESS && again.len == ranges.len &&
         again.intervals == ranges.intervals,
-      "%s: cprop %u: cached twice",
+      "%s: char_prop %u: cached twice",
       unit->name,
-      cprop
+      char_prop
     );
   }
 
@@ -311,10 +311,10 @@ static void check_prop(
   for (size_t i = 0; i < ranges.len; i++) {
     uint32_t lo = ranges.intervals[i * 2];
     uint32_t hi = ranges.intervals[i * 2 + 1];
-    CHECK(lo <= hi, "%s: cprop %u: range %zu [%X, %X]", unit->name, cprop, i, lo, hi);
+    CHECK(lo <= hi, "%s: char_prop %u: range %zu [%X, %X]", unit->name, char_prop, i, lo, hi);
     if (i > 0) {
       uint32_t prev_hi = ranges.intervals[i * 2 - 1];
-      CHECK(prev_hi < lo && prev_hi + 1 < lo, "%s: cprop %u: ranges %zu and %zu", unit->name, cprop, i - 1, i);
+      CHECK(prev_hi < lo && prev_hi + 1 < lo, "%s: char_prop %u: ranges %zu and %zu", unit->name, char_prop, i - 1, i);
     }
     bool linear_area = cs->linear_form != INK_CHARSET_LINEAR_NONE &&
                        ink_charset_linear_index(cs->linear_form, lo) != INK_CHARSET_UNMAPPED &&
@@ -322,9 +322,9 @@ static void check_prop(
     if (kind == NK_PROP_DERIVED && linear_area) {
       CHECK(
         test_codes_contain(valid, lo) && test_codes_contain(valid, hi),
-        "%s: cprop %u: the derived range [%X, %X] has an invalid end",
+        "%s: char_prop %u: the derived range [%X, %X] has an invalid end",
         unit->name,
-        cprop,
+        char_prop,
         lo,
         hi
       );
@@ -333,9 +333,9 @@ static void check_prop(
         test_codes_lower_bound(valid, hi) + test_codes_contain(valid, hi) - test_codes_lower_bound(valid, lo);
       CHECK(
         valid_in_range == (uint64_t)hi - lo + 1,
-        "%s: cprop %u: the derived range [%X, %X] has invalid codes (%zu valid)",
+        "%s: char_prop %u: the derived range [%X, %X] has invalid codes (%zu valid)",
         unit->name,
-        cprop,
+        char_prop,
         lo,
         hi,
         valid_in_range
@@ -349,10 +349,10 @@ static void check_prop(
     uint32_t code = sample.codes[i];
     bool member = ranges_contain(&ranges, code);
     CHECK(
-      nk_encoding_has(enc, m, code, cprop) == member,
-      "%s: cprop %u: has(%X) is not %d",
+      nk_encoding_has(enc, m, code, char_prop) == member,
+      "%s: char_prop %u: has(%X) is not %d",
       unit->name,
-      cprop,
+      char_prop,
       code,
       (int)member
     );
@@ -378,15 +378,15 @@ static void test_props(const void* arg) {
     // Deriving every property of a large charset takes long, and the
     // properties of a charset do not depend on the scheme: the common ones.
     bool fewer = derived_large && test_depth() == TEST_DEPTH_SAMPLE;
-    const nk_char_prop_t* cprops = fewer ? DERIVED_SAMPLE_CPROPS : COMMON_CPROPS;
-    size_t count = fewer ? sizeof(DERIVED_SAMPLE_CPROPS) / sizeof(DERIVED_SAMPLE_CPROPS[0])
-                         : sizeof(COMMON_CPROPS) / sizeof(COMMON_CPROPS[0]);
+    const nk_char_prop_t* char_props = fewer ? DERIVED_SAMPLE_CHAR_PROPS : COMMON_CHAR_PROPS;
+    size_t count = fewer ? sizeof(DERIVED_SAMPLE_CHAR_PROPS) / sizeof(DERIVED_SAMPLE_CHAR_PROPS[0])
+                         : sizeof(COMMON_CHAR_PROPS) / sizeof(COMMON_CHAR_PROPS[0]);
     for (size_t i = 0; i < count; i++) {
-      check_prop(unit, cprops[i], valid, coverage == CODES_ALL ? CODES_DENSE_SAMPLE : coverage, cache);
+      check_prop(unit, char_props[i], valid, coverage == CODES_ALL ? CODES_DENSE_SAMPLE : coverage, cache);
     }
   } else {
-    for (nk_char_prop_t cprop = 0; cprop <= NK_MAX_CHAR_PROP; cprop++) {
-      check_prop(unit, cprop, valid, coverage, cache);
+    for (nk_char_prop_t char_prop = 0; char_prop <= NK_MAX_CHAR_PROP; char_prop++) {
+      check_prop(unit, char_prop, valid, coverage, cache);
     }
   }
   nk_prop_cache_free(cache);
@@ -395,12 +395,12 @@ static void test_props(const void* arg) {
   nk_ranges_t ranges;
   CHECK(
     nk_encoding_prop_ranges(unit->encoding, unit->mode, NK_MAX_CHAR_PROP + 1, &ranges) != NK_SUCCESS,
-    "%s: a cprop beyond the last",
+    "%s: a char_prop beyond the last",
     unit->name
   );
   CHECK(
     !nk_encoding_has(unit->encoding, unit->mode, 0x41, NK_MAX_CHAR_PROP + 1),
-    "%s: a cprop beyond the last",
+    "%s: a char_prop beyond the last",
     unit->name
   );
 }
