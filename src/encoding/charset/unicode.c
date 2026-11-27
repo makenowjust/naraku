@@ -649,6 +649,26 @@ size_t ink_charset_unicode_case_map(
   uint32_t satisfied,
   uint32_t* out_codes
 ) {
+  return ink_charset_unicode_case_map_info(
+    op,
+    tailoring,
+    code,
+    unicode_case_info(code),
+    ink_charset_unicode_case_conditions(op, tailoring, code),
+    satisfied,
+    out_codes
+  );
+}
+
+size_t ink_charset_unicode_case_map_info(
+  nk_casemap_op_t op,
+  nk_casemap_tailoring_t tailoring,
+  uint32_t code,
+  const struct ink_unicode_case_info* info,
+  uint32_t conditions,
+  uint32_t satisfied,
+  uint32_t* out_codes
+) {
   bool turkic = tailoring == NK_CASEMAP_TAILORING_TURKIC;
   bool up = op == NK_CASEMAP_UPCASE || op == NK_CASEMAP_CAPITALIZE || op == NK_CASEMAP_SWAPCASE;
   bool down = op == NK_CASEMAP_DOWNCASE || op == NK_CASEMAP_FOLD || op == NK_CASEMAP_SWAPCASE;
@@ -657,7 +677,7 @@ size_t ink_charset_unicode_case_map(
 
   // The mappings of SpecialCasing.txt with a condition or a language (the
   // Unicode Standard, 3.13), first.
-  if (ink_charset_unicode_case_conditions(op, tailoring, code) != 0) {
+  if (conditions != 0) {
     int len = conditional_case_map(op, tailoring, code, satisfied, out_codes);
     if (len >= 0) {
       return (size_t)len;
@@ -704,10 +724,10 @@ size_t ink_charset_unicode_case_map(
   uint32_t ordinary;
   case_map_types(op, &specials, &ordinary);
 
-  const struct ink_unicode_case_info* info = unicode_case_info(code);
   const struct unicode_fold_item* fold_item = unicode_fold_item_of(info);
   if (fold_item != NULL) {
-    size_t len = case_map_special(fold_item->to_type_flags, specials, out_codes);
+    size_t len =
+      (fold_item->to_type_flags & specials) != 0 ? case_map_special(fold_item->to_type_flags, specials, out_codes) : 0;
     if (len > 0) {
       return len;
     }
@@ -722,7 +742,7 @@ size_t ink_charset_unicode_case_map(
 
   const struct unicode_case_map_item* item = unicode_case_map_item_of(info);
   if (item != NULL) {
-    size_t len = case_map_special(item->type_flags, specials, out_codes);
+    size_t len = (item->type_flags & specials) != 0 ? case_map_special(item->type_flags, specials, out_codes) : 0;
     if (len > 0) {
       return len;
     }

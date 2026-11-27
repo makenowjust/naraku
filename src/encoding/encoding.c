@@ -874,6 +874,44 @@ static inline void copy_char(uint8_t* dst, const uint8_t* src, size_t len) {
   }
 }
 
+// The length of `code` in UTF-8, or 0 for a code that UTF-8 cannot encode.
+static inline size_t utf_8_code_length(uint32_t code) {
+  if (code < 0x80) {
+    return 1;
+  }
+  if (code < 0x800) {
+    return 2;
+  }
+  if (code < 0x10000) {
+    return code >= 0xD800 && code <= 0xDFFF ? 0 : 3;
+  }
+  return code <= 0x10FFFF ? 4 : 0;
+}
+
+// Writes `code` of the length `len` (`utf_8_code_length`) in UTF-8.
+static inline void utf_8_put_code(uint8_t* dst, uint32_t code, size_t len) {
+  switch (len) {
+    case 1:
+      dst[0] = (uint8_t)code;
+      return;
+    case 2:
+      dst[0] = (uint8_t)(0xC0 | (code >> 6));
+      dst[1] = (uint8_t)(0x80 | (code & 0x3F));
+      return;
+    case 3:
+      dst[0] = (uint8_t)(0xE0 | (code >> 12));
+      dst[1] = (uint8_t)(0x80 | ((code >> 6) & 0x3F));
+      dst[2] = (uint8_t)(0x80 | (code & 0x3F));
+      return;
+    default:
+      dst[0] = (uint8_t)(0xF0 | (code >> 18));
+      dst[1] = (uint8_t)(0x80 | ((code >> 12) & 0x3F));
+      dst[2] = (uint8_t)(0x80 | ((code >> 6) & 0x3F));
+      dst[3] = (uint8_t)(0x80 | (code & 0x3F));
+      return;
+  }
+}
+
 // The case mapping of an ASCII character (the same in every charset, except
 // the Turkic and Lithuanian rules of the Unicode charset for I, J and i).
 static inline uint8_t ascii_case_map(nk_casemap_op_t op, uint8_t b) {
@@ -995,6 +1033,46 @@ typedef struct {
   uint32_t last_code;
 } case_map_params_t;
 
+// A cache of the mappings of the cased characters in a call of the case
+// mapping of the Unicode charset: a text of a cased script repeats a few
+// letters, whose mappings are found again by one lookup. An entry is the code
+// (CASE_MAP_CACHE_EMPTY for none), the classes for the state, and the bytes of
+// the mapping in the scheme (`len` 0: the character stays as it is). Only the
+// mappings without conditions are kept, which depend on the code alone.
+#define CASE_MAP_CACHE_SIZE 128
+#define CASE_MAP_CACHE_EMPTY UINT32_MAX
+typedef struct {
+  uint32_t code;
+  uint8_t len;
+  uint8_t classes;
+  uint8_t bytes[NK_MAX_CASEMAP_LEN * NK_SCHEME_MAX_CHAR_LEN];
+} case_map_cache_entry_t;
+
+static inline size_t case_map_cache_index(uint32_t code) {
+  return (code ^ (code >> 7)) & (CASE_MAP_CACHE_SIZE - 1);
+}
+
+static inline void case_map_cache_put(
+  case_map_cache_entry_t* cache,
+  bool* ready,
+  uint32_t code,
+  uint8_t classes,
+  const uint8_t* bytes,
+  size_t len
+) {
+  if (!*ready) {
+    for (size_t i = 0; i < CASE_MAP_CACHE_SIZE; i++) {
+      cache[i].code = CASE_MAP_CACHE_EMPTY;
+    }
+    *ready = true;
+  }
+  case_map_cache_entry_t* entry = &cache[case_map_cache_index(code)];
+  entry->code = code;
+  entry->classes = classes;
+  entry->len = (uint8_t)len;
+  copy_char(entry->bytes, bytes, len);
+}
+
 NARAKU_INLINE nk_casemap_t case_map_run(
   nk_scheme_t scheme,
   const case_map_params_t* params,
@@ -1024,6 +1102,15 @@ NARAKU_INLINE nk_casemap_t case_map_run(
   size_t read = 0;
   size_t written = 0;
   bool modified = false;
+
+  // The cache is for the Unicode charset itself, and for the operation of every
+  // character but the first one of NK_CASEMAP_CAPITALIZE. It is made ready at
+  // the first character it keeps.
+  bool cacheable = unicode && mapped == NULL && limited == NULL;
+  nk_casemap_op_t cache_op = op == NK_CASEMAP_CAPITALIZE ? NK_CASEMAP_DOWNCASE : op;
+  bool cache_ready = false;
+  case_map_cache_entry_t cache[CASE_MAP_CACHE_SIZE];
+
   while (read < n) {
     nk_casemap_op_t char_op = op == NK_CASEMAP_CAPITALIZE && (bits & STATE_STARTED) != 0 ? NK_CASEMAP_DOWNCASE : op;
 
@@ -1065,6 +1152,23 @@ NARAKU_INLINE nk_casemap_t case_map_run(
                    (tracked | STATE_STARTED)
                : (bits | STATE_STARTED);
       continue;
+    }
+
+    if (cache_ready && char_op == cache_op) {
+      const case_map_cache_entry_t* entry = &cache[case_map_cache_index(c.code)];
+      if (entry->code == c.code) {
+        size_t len = entry->len != 0 ? entry->len : c.len;
+        if (len > cap - written) {
+          break;
+        }
+        copy_char(dst + written, entry->len != 0 ? entry->bytes : src + read, len);
+        written += len;
+        read += c.len;
+        modified |= entry->len != 0;
+        bits =
+          tracked != 0 ? next_state(bits, c.code, entry->classes) & (tracked | STATE_STARTED) : (bits | STATE_STARTED);
+        continue;
+      }
     }
 
     // The code in the Unicode charset (through the table of a mapped charset).
@@ -1128,14 +1232,15 @@ NARAKU_INLINE nk_casemap_t case_map_run(
 
     // A code of the Unicode charset without mappings is copied (one lookup).
     uint8_t classes = 0;
+    const struct ink_unicode_case_info* info = NULL;
+    uint32_t conditions = 0;
     if (unicode) {
-      const struct ink_unicode_case_info* info =
-        &INK_UNICODE_CASE_INFOS[code < 0x110000 ? ink_unicode_case_info_index(code) : 0];
+      info = &INK_UNICODE_CASE_INFOS[code < 0x110000 ? ink_unicode_case_info_index(code) : 0];
       classes = info->classes;
-      if (
-        info->item == 0 &&
-        (code < 0x0049 || code > 0x03A3 || ink_charset_unicode_case_conditions(char_op, tailoring, code) == 0)
-      ) {
+      if (code >= 0x0049 && code <= 0x03A3) {
+        conditions = ink_charset_unicode_case_conditions(char_op, tailoring, code);
+      }
+      if (info->item == 0 && conditions == 0) {
         if (c.len > cap - written) {
           break;
         }
@@ -1148,12 +1253,9 @@ NARAKU_INLINE nk_casemap_t case_map_run(
     }
 
     uint32_t satisfied = INK_CASE_CONDITIONS_ISOLATED;
-    if (contexts) {
-      uint32_t conditions = ink_charset_unicode_case_conditions(char_op, tailoring, code);
-      if (conditions != 0) {
-        size_t next = read + c.len;
-        satisfied = satisfied_conditions(scheme, mapped, limit, conditions, bits, src + next, n - next);
-      }
+    if (contexts && conditions != 0) {
+      size_t next = read + c.len;
+      satisfied = satisfied_conditions(scheme, mapped, limit, conditions, bits, src + next, n - next);
     }
 
     uint32_t codes[NK_MAX_CASEMAP_LEN];
@@ -1163,9 +1265,48 @@ NARAKU_INLINE nk_casemap_t case_map_run(
       // The codes of the charset (with the fallbacks), or SIZE_MAX to keep it.
       count = mapped_case_map(mapped != NULL ? mapped : limited, char_op, tailoring, code, c.code, satisfied, codes);
       same = count == SIZE_MAX || (count == 1 && codes[0] == c.code);
+    } else if (unicode) {
+      // The information and the conditions of the code are at hand.
+      nk_casemap_op_t code_op =
+        char_op == NK_CASEMAP_CAPITALIZE && code >= GEORGIAN_MTAVRULI_FIRST && code <= GEORGIAN_MTAVRULI_LAST
+          ? NK_CASEMAP_DOWNCASE
+          : char_op;
+      count = ink_charset_unicode_case_map_info(code_op, tailoring, code, info, conditions, satisfied, codes);
+      same = count == 1 && codes[0] == code;
     } else {
       count = map_code(cs, table, char_op, tailoring, code, satisfied, codes);
       same = count == 1 && codes[0] == code;
+    }
+
+    // UTF-8 writes the mapping directly, after its length is known.
+    if (scheme == NK_SCHEME_UTF_8 && !same) {
+      size_t lens[NK_MAX_CASEMAP_LEN];
+      size_t len = 0;
+      for (size_t i = 0; i < count; i++) {
+        lens[i] = utf_8_code_length(codes[i]);
+        if (lens[i] == 0) {
+          // The charset maps only to the characters of the scheme; keep the character as it is.
+          same = true;
+          break;
+        }
+        len += lens[i];
+      }
+      if (!same) {
+        if (len > cap - written) {
+          break;
+        }
+        for (size_t i = 0; i < count; i++) {
+          utf_8_put_code(dst + written, codes[i], lens[i]);
+          written += lens[i];
+        }
+        if (cacheable && char_op == cache_op && conditions == 0) {
+          case_map_cache_put(cache, &cache_ready, code, classes, dst + written - len, len);
+        }
+        modified = true;
+        read += c.len;
+        bits = tracked != 0 ? next_state(bits, code, classes) & (tracked | STATE_STARTED) : (bits | STATE_STARTED);
+        continue;
+      }
     }
 
     // Encode the whole mapping first, so that a character is written entirely or not at all.
@@ -1196,6 +1337,9 @@ NARAKU_INLINE nk_casemap_t case_map_run(
       copy_char(dst + written, buf, len);
       written += len;
       modified = true;
+    }
+    if (cacheable && char_op == cache_op && conditions == 0) {
+      case_map_cache_put(cache, &cache_ready, code, classes, buf, same ? 0 : len);
     }
     read += c.len;
     bits = tracked != 0 ? next_state(bits, code, classes) & (tracked | STATE_STARTED) : (bits | STATE_STARTED);

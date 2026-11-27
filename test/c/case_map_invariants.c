@@ -142,14 +142,21 @@ static void test_strings(const void* arg) {
   test_buf_t expected = {NULL, 0, 0};
   size_t strings = test_by_depth(100, 300, 3000);
   for (size_t si = 0; si < strings; si++) {
-    // A string of 1..12 codes from the pool.
+    // A string of 1..12 codes from the pool, or (every other string) from
+    // three codes of the pool, so that the codes repeat in the string (the
+    // case mapping keeps the mappings it has found in a call).
     size_t len = test_rng_range(&rng, 1, 12);
     uint32_t codes[12];
     bool contextual = false;
     uint8_t src_buf[12 * NK_SCHEME_MAX_CHAR_LEN];
     size_t n = 0;
+    bool few = si % 2 == 1;
+    size_t picks[3];
+    for (size_t i = 0; i < 3; i++) {
+      picks[i] = test_rng_below(&rng, (uint32_t)pool.count);
+    }
     for (size_t i = 0; i < len; i++) {
-      size_t k = test_rng_below(&rng, (uint32_t)pool.count);
+      size_t k = few ? picks[test_rng_below(&rng, 3)] : test_rng_below(&rng, (uint32_t)pool.count);
       codes[i] = pool.codes[k];
       contextual = contextual || pool.contextual[k];
       n += test_encode(s, codes[i], src_buf + n, sizeof(src_buf) - n);

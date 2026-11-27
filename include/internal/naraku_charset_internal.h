@@ -626,6 +626,20 @@ size_t ink_charset_unicode_case_map(
   uint32_t satisfied,
   uint32_t* out_codes
 );
+/**
+ * `ink_charset_unicode_case_map` with the information of `code` (`info`) and
+ * the conditions of its conditional mappings
+ * (`ink_charset_unicode_case_conditions`), which the caller has.
+ */
+size_t ink_charset_unicode_case_map_info(
+  nk_casemap_op_t op,
+  nk_casemap_tailoring_t tailoring,
+  uint32_t code,
+  const struct ink_unicode_case_info* info,
+  uint32_t conditions,
+  uint32_t satisfied,
+  uint32_t* out_codes
+);
 nk_error_t ink_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data);
 
 #define INK_CHARSET_UNMAPPED UINT32_MAX
