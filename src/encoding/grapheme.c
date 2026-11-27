@@ -311,7 +311,9 @@ size_t nk_encoding_grapheme_next(
   if (p[0] >= 0x20 && p[0] < 0x7F && (n == 1 || p[1] < 0x80)) {
     nk_scheme_t s = enc->scheme;
     bool unicode_ascii = s == NK_SCHEME_UTF_8 || s == NK_SCHEME_WTF_8 || s == NK_SCHEME_CESU_8;
-    if (unicode_ascii || (m == NK_CHARSET_COMPAT && (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_UNICODE_CODES) == 0)) {
+    bool wide_unicode = s == NK_SCHEME_UTF_16LE || s == NK_SCHEME_UTF_16BE || s == NK_SCHEME_WTF_16LE ||
+                        s == NK_SCHEME_WTF_16BE || s == NK_SCHEME_UTF_32LE || s == NK_SCHEME_UTF_32BE;
+    if (unicode_ascii || (m == NK_CHARSET_COMPAT && !wide_unicode)) {
       if (state != NULL) {
         state->value = unicode_ascii ? 0 : GRAPHEME_TRANSITIONS[0][GRAPHEME_CLASS_ISOLATED] & 0x7F;
       }
@@ -319,6 +321,27 @@ size_t nk_encoding_grapheme_next(
     }
   }
   reader_t r = reader_of(enc, m);
+  if (r.kind == READ_CR_LF) {
+    // CR LF or one unit, without the automaton: the state before a boundary
+    // does not change the cluster after it (only CR LF is joined), and the
+    // byte 0x0A is always LF in these schemes (all ASCII-compatible).
+    nk_char_t c = nk_scheme_next(r.scheme, p, n);
+    size_t len = c.len;
+    unsigned cls = GRAPHEME_CLASS_ISOLATED;
+    if (c.status == NK_CHAR_VALID && c.code == 0x0D) {
+      cls = GRAPHEME_CLASS_CR;
+      if (len < n && p[len] == 0x0A) {
+        len++;
+        cls = GRAPHEME_CLASS_LF;
+      }
+    } else if (c.status == NK_CHAR_VALID && c.code == 0x0A) {
+      cls = GRAPHEME_CLASS_LF;
+    }
+    if (state != NULL) {
+      state->value = GRAPHEME_TRANSITIONS[0][cls] & 0x7F;
+    }
+    return len;
+  }
   unsigned st = state != NULL && state->value < GRAPHEME_STATE_COUNT ? state->value : 0;
   size_t len = cluster_end(&r, &st, p, n, 0);
   if (state != NULL) {
