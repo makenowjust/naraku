@@ -3,85 +3,85 @@
 // tools/compat/mappings) with the quirks of Onigmo kept for compatibility
 // (tools/compat_rules.rb): punct-property-is-posix-punct.
 
-static const uint32_t NK_CHARSET_ASCII_ALPHA[] = {
+static const uint32_t CHARSET_ASCII_ALPHA[] = {
   0x41, 0x5A, 0x61, 0x7A,
 };
 
-static const uint32_t NK_CHARSET_ASCII_BLANK[] = {
+static const uint32_t CHARSET_ASCII_BLANK[] = {
   0x9, 0x9, 0x20, 0x20,
 };
 
-static const uint32_t NK_CHARSET_ASCII_CNTRL[] = {
+static const uint32_t CHARSET_ASCII_CNTRL[] = {
   0x0, 0x1F, 0x7F, 0x7F,
 };
 
-static const uint32_t NK_CHARSET_ASCII_DIGIT[] = {
+static const uint32_t CHARSET_ASCII_DIGIT[] = {
   0x30, 0x39,
 };
 
-static const uint32_t NK_CHARSET_ASCII_GRAPH[] = {
+static const uint32_t CHARSET_ASCII_GRAPH[] = {
   0x21, 0x7E,
 };
 
-static const uint32_t NK_CHARSET_ASCII_LOWER[] = {
+static const uint32_t CHARSET_ASCII_LOWER[] = {
   0x61, 0x7A,
 };
 
-static const uint32_t NK_CHARSET_ASCII_PRINT[] = {
+static const uint32_t CHARSET_ASCII_PRINT[] = {
   0x20, 0x7E,
 };
 
-static const uint32_t NK_CHARSET_ASCII_XPOSIXPUNCT[] = {
+static const uint32_t CHARSET_ASCII_XPOSIXPUNCT[] = {
   0x21, 0x2F, 0x3A, 0x40, 0x5B, 0x60, 0x7B, 0x7E,
 };
 
-static const uint32_t NK_CHARSET_ASCII_SPACE[] = {
+static const uint32_t CHARSET_ASCII_SPACE[] = {
   0x9, 0xD, 0x20, 0x20,
 };
 
-static const uint32_t NK_CHARSET_ASCII_UPPER[] = {
+static const uint32_t CHARSET_ASCII_UPPER[] = {
   0x41, 0x5A,
 };
 
-static const uint32_t NK_CHARSET_ASCII_XDIGIT[] = {
+static const uint32_t CHARSET_ASCII_XDIGIT[] = {
   0x30, 0x39, 0x41, 0x46, 0x61, 0x66,
 };
 
-static const uint32_t NK_CHARSET_ASCII_WORD[] = {
+static const uint32_t CHARSET_ASCII_WORD[] = {
   0x30, 0x39, 0x41, 0x5A, 0x5F, 0x5F, 0x61, 0x7A,
 };
 
-static const uint32_t NK_CHARSET_ASCII_ALNUM[] = {
+static const uint32_t CHARSET_ASCII_ALNUM[] = {
   0x30, 0x39, 0x41, 0x5A, 0x61, 0x7A,
 };
 
-static const uint32_t NK_CHARSET_ASCII_ASCII[] = {
+static const uint32_t CHARSET_ASCII_ASCII[] = {
   0x0, 0x7F,
 };
 
-static const uint32_t NK_CHARSET_ASCII_PUNCT[] = {
+static const uint32_t CHARSET_ASCII_PUNCT[] = {
   0x21, 0x2F, 0x3A, 0x40, 0x5B, 0x60, 0x7B, 0x7E,
 };
 
-static const nk_charset_prop_t NK_CHARSET_ASCII_PROPS[] = {
-  {NK_CPROP_ALPHA, 2, NK_CHARSET_ASCII_ALPHA},
-  {NK_CPROP_BLANK, 2, NK_CHARSET_ASCII_BLANK},
-  {NK_CPROP_CNTRL, 2, NK_CHARSET_ASCII_CNTRL},
-  {NK_CPROP_DIGIT, 1, NK_CHARSET_ASCII_DIGIT},
-  {NK_CPROP_GRAPH, 1, NK_CHARSET_ASCII_GRAPH},
-  {NK_CPROP_LOWER, 1, NK_CHARSET_ASCII_LOWER},
-  {NK_CPROP_PRINT, 1, NK_CHARSET_ASCII_PRINT},
-  {NK_CPROP_XPOSIXPUNCT, 4, NK_CHARSET_ASCII_XPOSIXPUNCT},
-  {NK_CPROP_SPACE, 2, NK_CHARSET_ASCII_SPACE},
-  {NK_CPROP_UPPER, 1, NK_CHARSET_ASCII_UPPER},
-  {NK_CPROP_XDIGIT, 3, NK_CHARSET_ASCII_XDIGIT},
-  {NK_CPROP_WORD, 4, NK_CHARSET_ASCII_WORD},
-  {NK_CPROP_ALNUM, 3, NK_CHARSET_ASCII_ALNUM},
-  {NK_CPROP_ASCII, 1, NK_CHARSET_ASCII_ASCII},
-  {NK_CPROP_PUNCT, 4, NK_CHARSET_ASCII_PUNCT},
+static const ink_charset_prop_t CHARSET_ASCII_PROPS[] = {
+  {NK_CPROP_ALPHA, 2, CHARSET_ASCII_ALPHA},
+  {NK_CPROP_BLANK, 2, CHARSET_ASCII_BLANK},
+  {NK_CPROP_CNTRL, 2, CHARSET_ASCII_CNTRL},
+  {NK_CPROP_DIGIT, 1, CHARSET_ASCII_DIGIT},
+  {NK_CPROP_GRAPH, 1, CHARSET_ASCII_GRAPH},
+  {NK_CPROP_LOWER, 1, CHARSET_ASCII_LOWER},
+  {NK_CPROP_PRINT, 1, CHARSET_ASCII_PRINT},
+  {NK_CPROP_XPOSIXPUNCT, 4, CHARSET_ASCII_XPOSIXPUNCT},
+  {NK_CPROP_SPACE, 2, CHARSET_ASCII_SPACE},
+  {NK_CPROP_UPPER, 1, CHARSET_ASCII_UPPER},
+  {NK_CPROP_XDIGIT, 3, CHARSET_ASCII_XDIGIT},
+  {NK_CPROP_WORD, 4, CHARSET_ASCII_WORD},
+  {NK_CPROP_ALNUM, 3, CHARSET_ASCII_ALNUM},
+  {NK_CPROP_ASCII, 1, CHARSET_ASCII_ASCII},
+  {NK_CPROP_PUNCT, 4, CHARSET_ASCII_PUNCT},
 };
 
-static const nk_charset_fold_t NK_CHARSET_ASCII_FOLDS[] = {
+static const ink_charset_fold_t CHARSET_ASCII_FOLDS[] = {
   {0x41, 0, 1, {0x61, 0x0, 0x0}},
   {0x42, 0, 1, {0x62, 0x0, 0x0}},
   {0x43, 0, 1, {0x63, 0x0, 0x0}},
@@ -110,7 +110,7 @@ static const nk_charset_fold_t NK_CHARSET_ASCII_FOLDS[] = {
   {0x5A, 0, 1, {0x7A, 0x0, 0x0}},
 };
 
-static const nk_charset_unfold_t NK_CHARSET_ASCII_UNFOLDS[] = {
+static const ink_charset_unfold_t CHARSET_ASCII_UNFOLDS[] = {
   {{0x61, 0x0, 0x0}, 0, 1, 0x41},
   {{0x62, 0x0, 0x0}, 0, 1, 0x42},
   {{0x63, 0x0, 0x0}, 0, 1, 0x43},
@@ -140,7 +140,7 @@ static const nk_charset_unfold_t NK_CHARSET_ASCII_UNFOLDS[] = {
 };
 
 // The bits of the cprops 0..15 (NEWLINE, ALPHA, BLANK, CNTRL, DIGIT, GRAPH, LOWER, PRINT, XPOSIXPUNCT, SPACE, UPPER, XDIGIT, WORD, ALNUM, ASCII, PUNCT) of each byte.
-static const uint16_t NK_CHARSET_ASCII_BYTE_CTYPES[256] = {
+static const uint16_t CHARSET_ASCII_BYTE_CTYPES[256] = {
   0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x420C, 0x4208, 0x4208, 0x4208, 0x4208, 0x4008, 0x4008,
   0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008,
   0x4284, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0,
@@ -159,19 +159,19 @@ static const uint16_t NK_CHARSET_ASCII_BYTE_CTYPES[256] = {
   0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
 };
 
-const nk_charset_t nk_charset_ascii = {
-  .format_version = NK_CHARSET_FORMAT_VERSION,
-  .kind = NK_CHARSET_KIND_TABLE,
+const ink_charset_t ink_charset_ascii = {
+  .format_version = INK_CHARSET_FORMAT_VERSION,
+  .kind = INK_CHARSET_KIND_TABLE,
   .unicode_codes = false,
   .scheme = NK_SCHEME_US_ASCII,
   .prop_count = 15,
-  .props = NK_CHARSET_ASCII_PROPS,
+  .props = CHARSET_ASCII_PROPS,
   .fold_count = 26,
-  .folds = NK_CHARSET_ASCII_FOLDS,
+  .folds = CHARSET_ASCII_FOLDS,
   .unfold_count = 26,
-  .unfolds = NK_CHARSET_ASCII_UNFOLDS,
-  .constant_start = &nk_charset_ascii_constant_start,
-  .byte_ctypes = NK_CHARSET_ASCII_BYTE_CTYPES,
+  .unfolds = CHARSET_ASCII_UNFOLDS,
+  .constant_start = &ink_charset_ascii_constant_start,
+  .byte_ctypes = CHARSET_ASCII_BYTE_CTYPES,
   .wide_ctypes = 0x0,
   .wide_first = 0x0,
   .wide_last = 0x0,

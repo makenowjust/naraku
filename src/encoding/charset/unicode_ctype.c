@@ -7,9 +7,9 @@
 
 #include "generated/ctype_unicode.gen.h"
 
-const nk_charset_t nk_charset_unicode = {
-  .format_version = NK_CHARSET_FORMAT_VERSION,
-  .kind = NK_CHARSET_KIND_UNICODE,
+const ink_charset_t ink_charset_unicode = {
+  .format_version = INK_CHARSET_FORMAT_VERSION,
+  .kind = INK_CHARSET_KIND_UNICODE,
   .unicode_codes = true,
   .scheme = NK_SCHEME_UTF_8,
   .prop_count = 0,
@@ -23,9 +23,9 @@ const nk_charset_t nk_charset_unicode = {
 
 // The codes 0x00..0x7F of the Unicode charset. Its codes are those of
 // US-ASCII and ASCII-8BIT (ASCII-8BIT's 0x80..0xFF are bytes out of it).
-const nk_charset_t nk_charset_unicode_ascii = {
-  .format_version = NK_CHARSET_FORMAT_VERSION,
-  .kind = NK_CHARSET_KIND_UNICODE,
+const ink_charset_t ink_charset_unicode_ascii = {
+  .format_version = INK_CHARSET_FORMAT_VERSION,
+  .kind = INK_CHARSET_KIND_UNICODE,
   .unicode_codes = true,
   .scheme = NK_SCHEME_US_ASCII,
   .prop_count = 0,
@@ -38,9 +38,8 @@ const nk_charset_t nk_charset_unicode_ascii = {
 };
 
 // The ctype cprops are 0..15 (a compile-time check).
-typedef char
-  ctype_cprops_are_0_to_15[(NK_CPROP_NEWLINE == 0 && NK_CPROP_PUNCT == NK_CTYPE_CPROP_COUNT - 1) ? 1 : -1];
+typedef char ctype_cprops_are_0_to_15[(NK_CPROP_NEWLINE == 0 && NK_CPROP_PUNCT == INK_CTYPE_CPROP_COUNT - 1) ? 1 : -1];
 
-bool nk_charset_unicode_has_ctype(uint32_t code, nk_cprop_t cprop) {
+bool ink_charset_unicode_has_ctype(uint32_t code, nk_cprop_t cprop) {
   return code < 0x110000 && ((unicode_ctype_bits(code) >> cprop) & 1) != 0;
 }

@@ -22,57 +22,57 @@ UNICODE_RUBY_SOURCES = FileList['tools/unicode/*.rb'].to_a.freeze
 # correct data (the UCD and `tools/compat/mappings`) and the quirks of Onigmo
 # kept for compatibility (`tools/compat_rules.rb`).
 COMPAT_CHARSETS = {
-  'ascii' => %w[nk_charset_ascii NK_SCHEME_US_ASCII],
-  'iso_8859_1' => %w[nk_charset_iso_8859_1_compat NK_SCHEME_SINGLE_BYTE],
-  'shift_jis' => %w[nk_charset_shift_jis_compat NK_SCHEME_SHIFT_JIS],
-  'euc_jp' => %w[nk_charset_euc_jp_compat NK_SCHEME_EUC_JP],
-  'windows_31j' => %w[nk_charset_windows_31j_compat NK_SCHEME_SHIFT_JIS],
+  'ascii' => %w[ink_charset_ascii NK_SCHEME_US_ASCII],
+  'iso_8859_1' => %w[ink_charset_iso_8859_1_compat NK_SCHEME_SINGLE_BYTE],
+  'shift_jis' => %w[ink_charset_shift_jis_compat NK_SCHEME_SHIFT_JIS],
+  'euc_jp' => %w[ink_charset_euc_jp_compat NK_SCHEME_EUC_JP],
+  'windows_31j' => %w[ink_charset_windows_31j_compat NK_SCHEME_SHIFT_JIS],
   # ---- Korean (EUC-KR, CP949): tools/compat/korean.rb
-  'euc_kr' => %w[nk_charset_euc_kr_compat NK_SCHEME_EUC_KR],
-  'cp949' => %w[nk_charset_cp949_compat NK_SCHEME_CP949],
+  'euc_kr' => %w[ink_charset_euc_kr_compat NK_SCHEME_EUC_KR],
+  'cp949' => %w[ink_charset_cp949_compat NK_SCHEME_CP949],
 
   # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): tools/compat/simplified_chinese.rb
-  'gb2312' => %w[nk_charset_gb2312_compat NK_SCHEME_EUC_KR],
-  'gb12345' => %w[nk_charset_gb12345_compat NK_SCHEME_EUC_KR],
-  'gbk' => %w[nk_charset_gbk_compat NK_SCHEME_GBK],
-  'gb18030' => %w[nk_charset_gb18030_compat NK_SCHEME_GB18030],
+  'gb2312' => %w[ink_charset_gb2312_compat NK_SCHEME_EUC_KR],
+  'gb12345' => %w[ink_charset_gb12345_compat NK_SCHEME_EUC_KR],
+  'gbk' => %w[ink_charset_gbk_compat NK_SCHEME_GBK],
+  'gb18030' => %w[ink_charset_gb18030_compat NK_SCHEME_GB18030],
 
   # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): tools/compat/traditional_chinese.rb
-  'big5' => %w[nk_charset_big5_compat NK_SCHEME_BIG5],
-  'big5_hkscs' => %w[nk_charset_big5_hkscs_compat NK_SCHEME_BIG5_HKSCS],
-  'big5_uao' => %w[nk_charset_big5_uao_compat NK_SCHEME_BIG5_UAO],
-  'euc_tw' => %w[nk_charset_euc_tw_compat NK_SCHEME_EUC_TW],
+  'big5' => %w[ink_charset_big5_compat NK_SCHEME_BIG5],
+  'big5_hkscs' => %w[ink_charset_big5_hkscs_compat NK_SCHEME_BIG5_HKSCS],
+  'big5_uao' => %w[ink_charset_big5_uao_compat NK_SCHEME_BIG5_UAO],
+  'euc_tw' => %w[ink_charset_euc_tw_compat NK_SCHEME_EUC_TW],
 
   # ---- Special (MacJapanese, Emacs-Mule): tools/compat/special.rb
-  'emacs_mule' => %w[nk_charset_emacs_mule_compat NK_SCHEME_EMACS_MULE],
+  'emacs_mule' => %w[ink_charset_emacs_mule_compat NK_SCHEME_EMACS_MULE],
 
   # ---- Single-byte (the remaining single-byte encodings): tools/compat/single_byte.rb
 
-  'iso_8859_2' => %w[nk_charset_iso_8859_2_compat NK_SCHEME_SINGLE_BYTE],
-  'iso_8859_3' => %w[nk_charset_iso_8859_3_compat NK_SCHEME_SINGLE_BYTE],
-  'iso_8859_4' => %w[nk_charset_iso_8859_4_compat NK_SCHEME_SINGLE_BYTE],
-  'iso_8859_5' => %w[nk_charset_iso_8859_5_compat NK_SCHEME_SINGLE_BYTE],
-  'iso_8859_6' => %w[nk_charset_iso_8859_6_compat NK_SCHEME_SINGLE_BYTE],
-  'iso_8859_7' => %w[nk_charset_iso_8859_7_compat NK_SCHEME_SINGLE_BYTE],
-  'iso_8859_8' => %w[nk_charset_iso_8859_8_compat NK_SCHEME_SINGLE_BYTE],
-  'iso_8859_9' => %w[nk_charset_iso_8859_9_compat NK_SCHEME_SINGLE_BYTE],
-  'iso_8859_10' => %w[nk_charset_iso_8859_10_compat NK_SCHEME_SINGLE_BYTE],
-  'iso_8859_11' => %w[nk_charset_iso_8859_11_compat NK_SCHEME_SINGLE_BYTE],
-  'iso_8859_13' => %w[nk_charset_iso_8859_13_compat NK_SCHEME_SINGLE_BYTE],
-  'iso_8859_14' => %w[nk_charset_iso_8859_14_compat NK_SCHEME_SINGLE_BYTE],
-  'iso_8859_15' => %w[nk_charset_iso_8859_15_compat NK_SCHEME_SINGLE_BYTE],
-  'iso_8859_16' => %w[nk_charset_iso_8859_16_compat NK_SCHEME_SINGLE_BYTE],
-  'koi8_r' => %w[nk_charset_koi8_r_compat NK_SCHEME_SINGLE_BYTE],
-  'koi8_u' => %w[nk_charset_koi8_u_compat NK_SCHEME_SINGLE_BYTE],
-  'windows_1250' => %w[nk_charset_windows_1250_compat NK_SCHEME_SINGLE_BYTE],
-  'windows_1251' => %w[nk_charset_windows_1251_compat NK_SCHEME_SINGLE_BYTE],
-  'windows_1252' => %w[nk_charset_windows_1252_compat NK_SCHEME_SINGLE_BYTE],
-  'windows_1253' => %w[nk_charset_windows_1253_compat NK_SCHEME_SINGLE_BYTE],
-  'windows_1254' => %w[nk_charset_windows_1254_compat NK_SCHEME_SINGLE_BYTE],
-  'windows_1255' => %w[nk_charset_windows_1255_compat NK_SCHEME_SINGLE_BYTE],
-  'windows_1256' => %w[nk_charset_windows_1256_compat NK_SCHEME_SINGLE_BYTE],
-  'windows_1257' => %w[nk_charset_windows_1257_compat NK_SCHEME_SINGLE_BYTE],
-  'windows_874' => %w[nk_charset_windows_874_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_2' => %w[ink_charset_iso_8859_2_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_3' => %w[ink_charset_iso_8859_3_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_4' => %w[ink_charset_iso_8859_4_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_5' => %w[ink_charset_iso_8859_5_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_6' => %w[ink_charset_iso_8859_6_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_7' => %w[ink_charset_iso_8859_7_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_8' => %w[ink_charset_iso_8859_8_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_9' => %w[ink_charset_iso_8859_9_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_10' => %w[ink_charset_iso_8859_10_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_11' => %w[ink_charset_iso_8859_11_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_13' => %w[ink_charset_iso_8859_13_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_14' => %w[ink_charset_iso_8859_14_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_15' => %w[ink_charset_iso_8859_15_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_16' => %w[ink_charset_iso_8859_16_compat NK_SCHEME_SINGLE_BYTE],
+  'koi8_r' => %w[ink_charset_koi8_r_compat NK_SCHEME_SINGLE_BYTE],
+  'koi8_u' => %w[ink_charset_koi8_u_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_1250' => %w[ink_charset_windows_1250_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_1251' => %w[ink_charset_windows_1251_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_1252' => %w[ink_charset_windows_1252_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_1253' => %w[ink_charset_windows_1253_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_1254' => %w[ink_charset_windows_1254_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_1255' => %w[ink_charset_windows_1255_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_1256' => %w[ink_charset_windows_1256_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_1257' => %w[ink_charset_windows_1257_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_874' => %w[ink_charset_windows_874_compat NK_SCHEME_SINGLE_BYTE],
 }.freeze
 
 # Consistent charsets of non-Unicode encodings (used under the `v` flag):
@@ -81,17 +81,17 @@ COMPAT_CHARSETS = {
 # families are used only by the source of their family (static, without the
 # prefix of the library).
 CONSISTENT_CHARSETS = {
-  'iso_8859_1' => %w[nk_charset_iso_8859_1_consistent NK_SCHEME_SINGLE_BYTE],
-  'shift_jis' => %w[nk_charset_shift_jis_consistent NK_SCHEME_SHIFT_JIS],
-  'euc_jp' => %w[nk_charset_euc_jp_consistent NK_SCHEME_EUC_JP],
-  'windows_31j' => %w[nk_charset_windows_31j_consistent NK_SCHEME_SHIFT_JIS],
-  'sjis_docomo' => %w[nk_charset_sjis_docomo_consistent NK_SCHEME_SHIFT_JIS],
-  'sjis_kddi' => %w[nk_charset_sjis_kddi_consistent NK_SCHEME_SHIFT_JIS],
-  'sjis_softbank' => %w[nk_charset_sjis_softbank_consistent NK_SCHEME_SHIFT_JIS],
-  'cp51932' => %w[nk_charset_cp51932_consistent NK_SCHEME_EUC_JP],
-  'eucjp_ms' => %w[nk_charset_eucjp_ms_consistent NK_SCHEME_EUC_JP],
-  'euc_jis_2004' => %w[nk_charset_euc_jis_2004_consistent NK_SCHEME_EUC_JP],
-  'shift_jis_2004' => %w[nk_charset_shift_jis_2004_consistent NK_SCHEME_SHIFT_JIS],
+  'iso_8859_1' => %w[ink_charset_iso_8859_1_consistent NK_SCHEME_SINGLE_BYTE],
+  'shift_jis' => %w[ink_charset_shift_jis_consistent NK_SCHEME_SHIFT_JIS],
+  'euc_jp' => %w[ink_charset_euc_jp_consistent NK_SCHEME_EUC_JP],
+  'windows_31j' => %w[ink_charset_windows_31j_consistent NK_SCHEME_SHIFT_JIS],
+  'sjis_docomo' => %w[ink_charset_sjis_docomo_consistent NK_SCHEME_SHIFT_JIS],
+  'sjis_kddi' => %w[ink_charset_sjis_kddi_consistent NK_SCHEME_SHIFT_JIS],
+  'sjis_softbank' => %w[ink_charset_sjis_softbank_consistent NK_SCHEME_SHIFT_JIS],
+  'cp51932' => %w[ink_charset_cp51932_consistent NK_SCHEME_EUC_JP],
+  'eucjp_ms' => %w[ink_charset_eucjp_ms_consistent NK_SCHEME_EUC_JP],
+  'euc_jis_2004' => %w[ink_charset_euc_jis_2004_consistent NK_SCHEME_EUC_JP],
+  'shift_jis_2004' => %w[ink_charset_shift_jis_2004_consistent NK_SCHEME_SHIFT_JIS],
   # ---- Korean (EUC-KR, CP949): tools/compat/korean.rb
   'euc_kr' => %w[charset_euc_kr_consistent NK_SCHEME_EUC_KR],
   'cp949' => %w[charset_cp949_consistent NK_SCHEME_CP949],
@@ -263,9 +263,9 @@ GENERATED_HEADER_RULES = {
   # encodings for prism), and its case mapping of strings, in separate files.
   **COMPAT_CHARSETS.each_with_object({}) do |(name, (symbol, scheme)), rules|
     {
-      "src/encoding/charset/generated/#{symbol.delete_prefix('nk_')}.gen.h" => [],
-      "src/encoding/charset/generated/constant_start_#{symbol.delete_prefix('nk_charset_')}.gen.c" => ['--constant-start'],
-      "src/encoding/charset/generated/case_maps_#{symbol.delete_prefix('nk_charset_')}.gen.h" => ['--case-maps'],
+      "src/encoding/charset/generated/#{symbol.delete_prefix('ink_')}.gen.h" => [],
+      "src/encoding/charset/generated/constant_start_#{symbol.delete_prefix('ink_charset_')}.gen.c" => ['--constant-start'],
+      "src/encoding/charset/generated/case_maps_#{symbol.delete_prefix('ink_charset_')}.gen.h" => ['--case-maps'],
     }.each do |target, option|
       rules[target] = { script: 'tools/gen_compat_charset.rb', args: [*option, UNICODE_VERSION, name, symbol, scheme],
                         inputs: COMPAT_INPUTS, group: "compat #{name}" }
@@ -273,7 +273,7 @@ GENERATED_HEADER_RULES = {
   end,
   **CONSISTENT_CHARSETS.to_h do |name, (symbol, scheme)|
     [
-      "#{consistent_charset_dir(name)}/#{symbol.delete_prefix('nk_')}.gen.h",
+      "#{consistent_charset_dir(name)}/#{symbol.delete_prefix('ink_')}.gen.h",
       { script: 'tools/gen_consistent_charset.rb', args: [UNICODE_VERSION, name, symbol, scheme],
         inputs: COMPAT_INPUTS },
     ]

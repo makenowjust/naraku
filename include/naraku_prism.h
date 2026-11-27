@@ -37,7 +37,7 @@ typedef struct {
    * The set of the codes that begin a constant name (opaque), or NULL for the
    * Unicode charset, which answers by the versions of Unicode.
    */
-  const struct nk_constant_start_set* constant_start;
+  const struct ink_constant_start_set* constant_start;
 } nk_prism_encoding_t;
 
 /**

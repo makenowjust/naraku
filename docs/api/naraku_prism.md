@@ -17,7 +17,7 @@ compile only the encodings of prism's minimal build
 ```c
 typedef struct {
   nk_scheme_t scheme;
-  const struct nk_constant_start_set* constant_start;
+  const struct ink_constant_start_set* constant_start;
 } nk_prism_encoding_t;
 ```
 

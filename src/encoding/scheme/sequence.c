@@ -52,7 +52,7 @@ static inline size_t utf_8_lead_bytes(const uint8_t* p, size_t n) {
 }
 
 nk_scan_t nk_scheme_scan(nk_scheme_t s, const uint8_t* p, size_t n) {
-  bool ascii_compatible = (nk_scheme_info_table[s].flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+  bool ascii_compatible = (ink_scheme_info_table[s].flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   bool seven_bit = true;
   size_t i = 0;
   while (i < n) {
@@ -73,7 +73,7 @@ nk_scan_t nk_scheme_scan(nk_scheme_t s, const uint8_t* p, size_t n) {
 }
 
 size_t nk_scheme_count(nk_scheme_t s, const uint8_t* p, size_t n) {
-  const nk_scheme_info_t* info = &nk_scheme_info_table[s];
+  const nk_scheme_info_t* info = &ink_scheme_info_table[s];
   if ((info->flags & NK_SCHEME_FLAG_FIXED_WIDTH) != 0 && info->min_len == 1) {
     return n;
   }
@@ -102,7 +102,7 @@ size_t nk_scheme_count_valid(nk_scheme_t s, const uint8_t* p, size_t n) {
 }
 
 size_t nk_scheme_offset_of(nk_scheme_t s, const uint8_t* p, size_t n, size_t index) {
-  const nk_scheme_info_t* info = &nk_scheme_info_table[s];
+  const nk_scheme_info_t* info = &ink_scheme_info_table[s];
   if ((info->flags & NK_SCHEME_FLAG_FIXED_WIDTH) != 0 && info->min_len == 1) {
     return index < n ? index : n;
   }
@@ -160,7 +160,7 @@ size_t nk_scheme_invalid_span(nk_scheme_t s, const uint8_t* p, size_t n) {
       return n;
     }
     size_t span = c.len;
-    size_t max = nk_scheme_info_table[s].max_len < n ? nk_scheme_info_table[s].max_len : n;
+    size_t max = ink_scheme_info_table[s].max_len < n ? ink_scheme_info_table[s].max_len : n;
     for (size_t k = span + 1; k < max; k++) {
       if (nk_scheme_next(s, p, k).status != NK_CHAR_INCOMPLETE) {
         break;

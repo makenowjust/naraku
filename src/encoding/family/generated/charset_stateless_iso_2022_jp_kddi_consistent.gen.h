@@ -3,7 +3,7 @@
 // (tools/compat/mappings with the alignments of tools/compat_rules.rb), and the
 // case folding restricted to the characters of the charset.
 
-static const nk_charset_mapping_row_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_MAPPING_ROWS[] = {
+static const ink_charset_mapping_row_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_MAPPING_ROWS[] = {
   {0x0, 0x0, 128, 0}, {0x90A1, 0xA1, 94, 128}, {0x90A2, 0xA1, 94, 222}, {0x90A3, 0xB0, 75, 316},
   {0x90A4, 0xA1, 83, 391}, {0x90A5, 0xA1, 86, 474}, {0x90A6, 0xA1, 56, 560}, {0x90A7, 0xA1, 81, 616},
   {0x90A8, 0xA1, 32, 697}, {0x90AD, 0xA1, 92, 729}, {0x90B0, 0xA1, 94, 821}, {0x90B1, 0xA1, 94, 915},
@@ -1298,7 +1298,7 @@ static const uint16_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_MAPPING_VALU
   0x2177, 0x2178, 0x2179, 0xFFE2, 0xFFE4, 0xFF07, 0xFF02,
 };
 
-static const nk_charset_mapping_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_MAPPING_EXCEPTIONS[] = {
+static const ink_charset_mapping_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_MAPPING_EXCEPTIONS[] = {
   {0x92F5A1, 0x1F320},
   {0x92F5A2, 0x1F300},
   {0x92F5A3, 0x1F6A5},
@@ -1809,7 +1809,7 @@ static const nk_charset_mapping_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_
   {0x92FBED, 0x1F64E},
 };
 
-static const nk_charset_mapping_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_REVERSE_MAPPINGS[] = {
+static const ink_charset_mapping_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_REVERSE_MAPPINGS[] = {
   {0x41, 0x41}, {0x42, 0x42}, {0x43, 0x43}, {0x44, 0x44},
   {0x45, 0x45}, {0x46, 0x46}, {0x47, 0x47}, {0x48, 0x48},
   {0x49, 0x49}, {0x4A, 0x4A}, {0x4B, 0x4B}, {0x4C, 0x4C},
@@ -2942,7 +2942,7 @@ static const uint32_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_PRIVATE_USE[
   0x92FBEE, 0x92FBFE,
 };
 
-static const nk_charset_fold_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_FOLDS[] = {
+static const ink_charset_fold_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_FOLDS[] = {
   {0x41, 0, 1, {0x61, 0x0, 0x0}},
   {0x42, 0, 1, {0x62, 0x0, 0x0}},
   {0x43, 0, 1, {0x63, 0x0, 0x0}},
@@ -3241,7 +3241,7 @@ static const nk_charset_fold_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_FOL
   {0x92ADBE, 0, 1, {0x92FCFA, 0x0, 0x0}},
 };
 
-static const nk_charset_unfold_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_UNFOLDS[] = {
+static const ink_charset_unfold_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_UNFOLDS[] = {
   {{0x61, 0x0, 0x0}, 0, 1, 0x41},
   {{0x62, 0x0, 0x0}, 0, 1, 0x42},
   {{0x63, 0x0, 0x0}, 0, 1, 0x43},
@@ -3546,15 +3546,15 @@ static const uint32_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_CONSTANT_STA
   0x92A7A1, 0x92A7C1, 0x92ADB5, 0x92ADBE, 0x92F5DF, 0x92F5DF, 0x92FAE9, 0x92FAEB,
 };
 
-static const nk_constant_start_set_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_CONSTANT_START = {
+static const ink_constant_start_set_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_CONSTANT_START = {
   .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
   .range_count = 12,
   .ranges = CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_CONSTANT_START_RANGES,
 };
 
-static const nk_charset_t charset_stateless_iso_2022_jp_kddi_consistent = {
-  .format_version = NK_CHARSET_FORMAT_VERSION,
-  .kind = NK_CHARSET_KIND_MAPPED,
+static const ink_charset_t charset_stateless_iso_2022_jp_kddi_consistent = {
+  .format_version = INK_CHARSET_FORMAT_VERSION,
+  .kind = INK_CHARSET_KIND_MAPPED,
   .unicode_codes = false,
   .scheme = NK_SCHEME_EMACS_MULE,
   .fold_count = 296,

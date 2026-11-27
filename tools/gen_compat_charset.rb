@@ -11,7 +11,7 @@
 #
 # For example:
 #
-#   ruby tools/gen_compat_charset.rb 17.0.0 shift_jis nk_charset_shift_jis_compat NK_SCHEME_SHIFT_JIS
+#   ruby tools/gen_compat_charset.rb 17.0.0 shift_jis ink_charset_shift_jis_compat NK_SCHEME_SHIFT_JIS
 #
 # The charset (properties and case folding), its case mapping of strings
 # (`SYMBOL_case_maps`), and its set of the codes that begin a constant name
@@ -60,7 +60,8 @@ case_maps = case_map_table.maps.sort_by do |m|
 end
 raise 'too long case mapping' if case_maps.any? { it.to.size > 3 }
 
-prefix = symbol.upcase
+# The names of the static tables: the symbol without the prefix of the library.
+prefix = symbol.delete_prefix('ink_').upcase
 
 def hex(code) = format('0x%X', code)
 
@@ -91,25 +92,25 @@ section(:charset) do
     puts
   end
 
-  puts "static const nk_charset_prop_t #{prefix}_PROPS[] = {"
+  puts "static const ink_charset_prop_t #{prefix}_PROPS[] = {"
   table.props.each do |prop|
     puts "  {NK_CPROP_#{prop.constant_name}, #{prop.ranges.size}, #{prefix}_#{prop.constant_name}},"
   end
   puts '};'
   puts
 
-  puts "static const nk_charset_fold_t #{prefix}_FOLDS[] = {"
+  puts "static const ink_charset_fold_t #{prefix}_FOLDS[] = {"
   folds.each do |fold|
-    flags = fold.full_only ? 'NK_CHARSET_FOLD_FULL_ONLY' : '0'
+    flags = fold.full_only ? 'INK_CHARSET_FOLD_FULL_ONLY' : '0'
     puts "  {#{hex(fold.code)}, #{flags}, #{fold.to.size}, #{to_initializer(fold.to)}},"
   end
   puts '  {0, 0, 0, {0, 0, 0}},' if folds.empty?
   puts '};'
   puts
 
-  puts "static const nk_charset_unfold_t #{prefix}_UNFOLDS[] = {"
+  puts "static const ink_charset_unfold_t #{prefix}_UNFOLDS[] = {"
   unfolds.each do |fold|
-    flags = fold.full_only ? 'NK_CHARSET_FOLD_FULL_ONLY' : '0'
+    flags = fold.full_only ? 'INK_CHARSET_FOLD_FULL_ONLY' : '0'
     puts "  {#{to_initializer(fold.to)}, #{flags}, #{fold.to.size}, #{hex(fold.code)}},"
   end
   puts '  {{0, 0, 0}, 0, 0, 0},' if unfolds.empty?
@@ -118,10 +119,10 @@ section(:charset) do
 end
 
 section(:case_maps) do
-  puts "static const nk_charset_case_map_t #{prefix}_CASE_MAPS[] = {"
+  puts "static const ink_charset_case_map_t #{prefix}_CASE_MAPS[] = {"
   case_maps.each do |m|
     op = "NK_CASEMAP_#{m.op.upcase}"
-    option = "NK_CHARSET_CASE_MAP_OPTION_#{m.option.upcase}"
+    option = "INK_CHARSET_CASE_MAP_OPTION_#{m.option.upcase}"
     puts "  {#{hex(m.code)}, #{op}, #{option}, #{m.to.size}, #{to_initializer(m.to)}},"
   end
   puts '  {0, 0, 0, 0, {0, 0, 0}},' if case_maps.empty?
@@ -180,8 +181,8 @@ section(:case_maps) do
   end
 
   # The case mapping of strings, apart from the charset (an encoding refers to it).
-  puts "const nk_case_map_table_t #{symbol}_case_maps = {"
-  puts '  .format_version = NK_CHARSET_FORMAT_VERSION,'
+  puts "const ink_case_map_table_t #{symbol}_case_maps = {"
+  puts '  .format_version = INK_CHARSET_FORMAT_VERSION,'
   puts "  .count = #{case_maps.size},"
   puts "  .entries = #{prefix}_CASE_MAPS,"
   puts "  .bytes = #{single_byte ? "#{prefix}_BYTE_CASE_MAPS" : 'NULL'},"
@@ -213,9 +214,9 @@ section(:charset) do
     puts
   end
 
-  puts "const nk_charset_t #{symbol} = {"
-  puts '  .format_version = NK_CHARSET_FORMAT_VERSION,'
-  puts '  .kind = NK_CHARSET_KIND_TABLE,'
+  puts "const ink_charset_t #{symbol} = {"
+  puts '  .format_version = INK_CHARSET_FORMAT_VERSION,'
+  puts '  .kind = INK_CHARSET_KIND_TABLE,'
   puts '  .unicode_codes = false,'
   puts "  .scheme = #{scheme},"
   puts "  .prop_count = #{table.props.size},"

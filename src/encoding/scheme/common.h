@@ -10,16 +10,16 @@
 #define UTF_8_TRANS_FAILURE NK_UTF_8_TRANS_FAILURE
 
 // The information of each scheme (info.c).
-extern const nk_scheme_info_t nk_scheme_info_table[NK_SCHEME_COUNT];
+extern const nk_scheme_info_t ink_scheme_info_table[NK_SCHEME_COUNT];
 
 // The kinds of the bytes of Shift_JIS (next.c): 2 for a first byte of a
 // double-byte character (in the first table) or a second byte (in the second
 // table), 1 for a single-byte character, 0 for neither.
-extern const int8_t nk_scheme_shift_jis_first_bytes[256];
-extern const int8_t nk_scheme_shift_jis_second_bytes[256];
+extern const int8_t ink_scheme_shift_jis_first_bytes[256];
+extern const int8_t ink_scheme_shift_jis_second_bytes[256];
 
 // Whether the bytes 0x00..0x7F of the scheme are the ASCII characters (as
-// NK_SCHEME_FLAG_ASCII_COMPATIBLE of nk_scheme_info_table): all the schemes but
+// NK_SCHEME_FLAG_ASCII_COMPATIBLE of ink_scheme_info_table): all the schemes but
 // UTF-16, WTF-16 and UTF-32. Without the table, so that reading a character
 // does not need it.
 static inline bool scheme_is_ascii_compatible(nk_scheme_t s) {

@@ -42,7 +42,7 @@ module ConstantStart
     normalize(upper + folded.reject { lower.call(it) }.map { [it, it] })
   end
 
-  # Writes the set `ranges` as the `nk_constant_start_set_t` named `symbol`
+  # Writes the set `ranges` as the `ink_constant_start_set_t` named `symbol`
   # (`static` when `static`), with the static array of the ranges above 0xFF
   # (`PREFIX_CONSTANT_START_RANGES`, when there are some).
   def emit(prefix, symbol, ranges, static:)
@@ -58,7 +58,7 @@ module ConstantStart
       puts '};'
       puts
     end
-    puts "#{'static ' if static}const nk_constant_start_set_t #{symbol} = {"
+    puts "#{'static ' if static}const ink_constant_start_set_t #{symbol} = {"
     puts "  .bytes = {#{bytes.map { format('0x%XULL', it) }.join(', ')}},"
     puts "  .range_count = #{wide.size},"
     puts "  .ranges = #{wide.empty? ? 'NULL' : "#{prefix}_CONSTANT_START_RANGES"},"

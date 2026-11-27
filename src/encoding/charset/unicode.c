@@ -106,18 +106,19 @@ struct unicode_conditional_case_map {
 #undef SUT
 
 // The information of a code: one lookup of a three-stage table.
-static inline const struct nk_unicode_case_info* unicode_case_info(uint32_t code) {
-  return &NK_UNICODE_CASE_INFOS[code < 0x110000 ? nk_unicode_case_info_index(code) : 0];
+static inline const struct ink_unicode_case_info* unicode_case_info(uint32_t code) {
+  return &INK_UNICODE_CASE_INFOS[code < 0x110000 ? ink_unicode_case_info_index(code) : 0];
 }
 
-static inline const struct unicode_fold_item* unicode_fold_item_of(const struct nk_unicode_case_info* info) {
-  return info->item != 0 && (info->item & NK_UNICODE_CASE_INFO_CASE_MAP_ITEM) == 0 ? &UNICODE_FOLD_ITEMS[info->item - 1]
-                                                                                   : NULL;
+static inline const struct unicode_fold_item* unicode_fold_item_of(const struct ink_unicode_case_info* info) {
+  return info->item != 0 && (info->item & INK_UNICODE_CASE_INFO_CASE_MAP_ITEM) == 0
+           ? &UNICODE_FOLD_ITEMS[info->item - 1]
+           : NULL;
 }
 
-static inline const struct unicode_case_map_item* unicode_case_map_item_of(const struct nk_unicode_case_info* info) {
-  return (info->item & NK_UNICODE_CASE_INFO_CASE_MAP_ITEM) != 0
-           ? &UNICODE_CASE_MAP_ITEMS[(info->item & ~NK_UNICODE_CASE_INFO_CASE_MAP_ITEM) - 1]
+static inline const struct unicode_case_map_item* unicode_case_map_item_of(const struct ink_unicode_case_info* info) {
+  return (info->item & INK_UNICODE_CASE_INFO_CASE_MAP_ITEM) != 0
+           ? &UNICODE_CASE_MAP_ITEMS[(info->item & ~INK_UNICODE_CASE_INFO_CASE_MAP_ITEM) - 1]
            : NULL;
 }
 
@@ -170,7 +171,7 @@ static uint32_t unicode_unfold3_lookup(uint32_t code1, uint32_t code2, uint32_t 
   return UNICODE_UNFOLD_NOT_FOUND;
 }
 
-size_t nk_charset_unicode_fold(nk_fold_flag_t flags, uint32_t code, uint32_t* out_folded_codes) {
+size_t ink_charset_unicode_fold(nk_fold_flag_t flags, uint32_t code, uint32_t* out_folded_codes) {
   const struct unicode_fold_item* item = unicode_fold_item_lookup(code);
   if (item == NULL) {
     out_folded_codes[0] = code;
@@ -283,7 +284,7 @@ static size_t unicode_unfold_all(
 
   // Most codes are not the first code of a multi-code folding (one lookup).
   uint8_t head_classes = unicode_case_info(folded_codes[0])->classes;
-  unfold_index = min_len <= 2 && (head_classes & NK_CASE_INFO_UNFOLD2_HEAD) != 0
+  unfold_index = min_len <= 2 && (head_classes & INK_CASE_INFO_UNFOLD2_HEAD) != 0
                    ? unicode_unfold2_lookup(folded_codes[0], folded_codes[1])
                    : UNICODE_UNFOLD_NOT_FOUND;
   if (unfold_index != UNICODE_UNFOLD_NOT_FOUND) {
@@ -309,7 +310,7 @@ static size_t unicode_unfold_all(
     return unfold_items_len;
   }
 
-  unfold_index = (head_classes & NK_CASE_INFO_UNFOLD3_HEAD) != 0
+  unfold_index = (head_classes & INK_CASE_INFO_UNFOLD3_HEAD) != 0
                    ? unicode_unfold3_lookup(folded_codes[0], folded_codes[1], folded_codes[2])
                    : UNICODE_UNFOLD_NOT_FOUND;
   if (unfold_index != UNICODE_UNFOLD_NOT_FOUND) {
@@ -334,7 +335,7 @@ static size_t unicode_unfold_all(
   return unfold_items_len;
 }
 
-nk_error_t nk_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data) {
+nk_error_t ink_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data) {
   uint32_t type_flags = 0;
   if ((flags & NK_FOLD_FULL) != 0) {
     type_flags |= FOLD_FULL;
@@ -398,7 +399,7 @@ nk_error_t nk_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_t
   return NK_SUCCESS;
 }
 
-size_t nk_charset_unicode_unfold(
+size_t ink_charset_unicode_unfold(
   nk_fold_flag_t flags,
   const uint32_t* codes,
   size_t len,
@@ -409,7 +410,7 @@ size_t nk_charset_unicode_unfold(
   return unicode_unfold_all(flags, codes, len, out_items, cap, exact ? len : 1);
 }
 
-nk_prop_kind_t nk_charset_unicode_prop_kind(nk_cprop_t cprop) {
+nk_prop_kind_t ink_charset_unicode_prop_kind(nk_cprop_t cprop) {
   return cprop <= NK_MAX_CPROP ? NK_PROP_STATIC : NK_PROP_UNSUPPORTED;
 }
 
@@ -441,11 +442,11 @@ static size_t simple_case_map_kind(int kind, uint32_t code, uint32_t* out_codes)
   // Otherwise the simple mapping is the full one when it is one code.
   static const nk_casemap_op_t OPS[] = {NK_CASEMAP_DOWNCASE, NK_CASEMAP_CAPITALIZE, NK_CASEMAP_UPCASE};
   uint32_t full[NK_MAX_CASEMAP_LEN];
-  size_t len = nk_charset_unicode_case_map(
+  size_t len = ink_charset_unicode_case_map(
     OPS[kind],
     NK_CASEMAP_TAILORING_NONE,
     code,
-    NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_NONE),
+    INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_NONE),
     full
   );
   if (len == 1) {
@@ -454,7 +455,7 @@ static size_t simple_case_map_kind(int kind, uint32_t code, uint32_t* out_codes)
   return 1;
 }
 
-size_t nk_charset_unicode_case_map_simple(nk_casemap_op_t op, uint32_t code, uint32_t* out_codes) {
+size_t ink_charset_unicode_case_map_simple(nk_casemap_op_t op, uint32_t code, uint32_t* out_codes) {
   switch (op) {
     case NK_CASEMAP_DOWNCASE:
       return simple_case_map_kind(0, code, out_codes);
@@ -472,13 +473,13 @@ size_t nk_charset_unicode_case_map_simple(nk_casemap_op_t op, uint32_t code, uin
       return simple_case_map_kind(2, code, out_codes);
     }
     case NK_CASEMAP_FOLD:
-      return nk_charset_unicode_fold(NK_FOLD_DEFAULT, code, out_codes);
+      return ink_charset_unicode_fold(NK_FOLD_DEFAULT, code, out_codes);
   }
   out_codes[0] = code;
   return 1;
 }
 
-nk_error_t nk_charset_unicode_prop_ranges(nk_cprop_t cprop, nk_ranges_t* out_ranges) {
+nk_error_t ink_charset_unicode_prop_ranges(nk_cprop_t cprop, nk_ranges_t* out_ranges) {
   if (cprop > NK_MAX_CPROP) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }
@@ -555,7 +556,7 @@ static size_t case_map_special(uint32_t type_flags, uint32_t wanted, uint32_t* o
 #define LATIN_SMALL_DOTLESS_I 0x0131
 #define COMBINING_DOT_ABOVE 0x0307
 
-uint8_t nk_charset_unicode_case_context_classes(uint32_t code) {
+uint8_t ink_charset_unicode_case_context_classes(uint32_t code) {
   return unicode_case_info(code)->classes;
 }
 
@@ -574,7 +575,7 @@ static bool conditional_language_applies(uint8_t language, nk_casemap_tailoring_
   return false;
 }
 
-uint32_t nk_charset_unicode_case_conditions(nk_casemap_op_t op, nk_casemap_tailoring_t tailoring, uint32_t code) {
+uint32_t ink_charset_unicode_case_conditions(nk_casemap_op_t op, nk_casemap_tailoring_t tailoring, uint32_t code) {
   if (op == NK_CASEMAP_FOLD || tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY || code < 0x0049 || code > 0x03A3) {
     return 0;
   }
@@ -582,7 +583,7 @@ uint32_t nk_charset_unicode_case_conditions(nk_casemap_op_t op, nk_casemap_tailo
   for (size_t i = 0; i < CONDITIONAL_CASE_MAP_COUNT; i++) {
     const struct unicode_conditional_case_map* e = &UNICODE_CONDITIONAL_CASE_MAPS[i];
     if (e->code == code && conditional_language_applies(e->language, tailoring)) {
-      conditions |= NK_CASE_CONDITION_BIT(e->condition);
+      conditions |= INK_CASE_CONDITION_BIT(e->condition);
     }
   }
   return conditions;
@@ -602,7 +603,7 @@ static int conditional_case_map(
     const struct unicode_conditional_case_map* e = &UNICODE_CONDITIONAL_CASE_MAPS[i];
     if (
       e->code != code || !conditional_language_applies(e->language, tailoring) ||
-      (satisfied & NK_CASE_CONDITION_BIT(e->condition)) == 0
+      (satisfied & INK_CASE_CONDITION_BIT(e->condition)) == 0
     ) {
       continue;
     }
@@ -641,7 +642,7 @@ static int conditional_case_map(
   return -1;
 }
 
-size_t nk_charset_unicode_case_map(
+size_t ink_charset_unicode_case_map(
   nk_casemap_op_t op,
   nk_casemap_tailoring_t tailoring,
   uint32_t code,
@@ -656,7 +657,7 @@ size_t nk_charset_unicode_case_map(
 
   // The mappings of SpecialCasing.txt with a condition or a language (the
   // Unicode Standard, 3.13), first.
-  if (nk_charset_unicode_case_conditions(op, tailoring, code) != 0) {
+  if (ink_charset_unicode_case_conditions(op, tailoring, code) != 0) {
     int len = conditional_case_map(op, tailoring, code, satisfied, out_codes);
     if (len >= 0) {
       return (size_t)len;
@@ -703,7 +704,7 @@ size_t nk_charset_unicode_case_map(
   uint32_t ordinary;
   case_map_types(op, &specials, &ordinary);
 
-  const struct nk_unicode_case_info* info = unicode_case_info(code);
+  const struct ink_unicode_case_info* info = unicode_case_info(code);
   const struct unicode_fold_item* fold_item = unicode_fold_item_of(info);
   if (fold_item != NULL) {
     size_t len = case_map_special(fold_item->to_type_flags, specials, out_codes);

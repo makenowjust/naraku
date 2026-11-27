@@ -5,12 +5,12 @@
 
 #include <naraku_charset_internal.h>
 
-static const uint32_t NK_CHARSET_EUC_JP_COMPAT_CONSTANT_START_RANGES[] = {
+static const uint32_t CHARSET_EUC_JP_COMPAT_CONSTANT_START_RANGES[] = {
   0xA3C1, 0xA3DA, 0xA6A1, 0xA6B8, 0xA7A1, 0xA7C1,
 };
 
-const nk_constant_start_set_t nk_charset_euc_jp_compat_constant_start = {
+const ink_constant_start_set_t ink_charset_euc_jp_compat_constant_start = {
   .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
   .range_count = 3,
-  .ranges = NK_CHARSET_EUC_JP_COMPAT_CONSTANT_START_RANGES,
+  .ranges = CHARSET_EUC_JP_COMPAT_CONSTANT_START_RANGES,
 };

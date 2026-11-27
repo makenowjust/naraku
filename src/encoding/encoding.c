@@ -12,50 +12,50 @@
 
 const nk_encoding_t nk_encoding_ascii_8bit = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
-  .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_unicode_ascii,
-  .case_map_table = &nk_charset_ascii_case_maps,
+  .compat_charset = &ink_charset_ascii,
+  .consistent_charset = &ink_charset_unicode_ascii,
+  .case_map_table = &ink_charset_ascii_case_maps,
 };
 
 const nk_encoding_t nk_encoding_us_ascii = {
   .scheme = NK_SCHEME_US_ASCII,
-  .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_unicode_ascii,
-  .case_map_table = &nk_charset_ascii_case_maps,
+  .compat_charset = &ink_charset_ascii,
+  .consistent_charset = &ink_charset_unicode_ascii,
+  .case_map_table = &ink_charset_ascii_case_maps,
 };
 
 const nk_encoding_t nk_encoding_utf_8 = {
   .scheme = NK_SCHEME_UTF_8,
-  .compat_charset = &nk_charset_unicode,
-  .consistent_charset = &nk_charset_unicode,
+  .compat_charset = &ink_charset_unicode,
+  .consistent_charset = &ink_charset_unicode,
 };
 
 const nk_encoding_t nk_encoding_iso_8859_1 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
-  .compat_charset = &nk_charset_iso_8859_1_compat,
-  .consistent_charset = &nk_charset_iso_8859_1_consistent,
-  .case_map_table = &nk_charset_iso_8859_1_compat_case_maps,
+  .compat_charset = &ink_charset_iso_8859_1_compat,
+  .consistent_charset = &ink_charset_iso_8859_1_consistent,
+  .case_map_table = &ink_charset_iso_8859_1_compat_case_maps,
 };
 
 const nk_encoding_t nk_encoding_shift_jis = {
   .scheme = NK_SCHEME_SHIFT_JIS,
-  .compat_charset = &nk_charset_shift_jis_compat,
-  .consistent_charset = &nk_charset_shift_jis_consistent,
-  .case_map_table = &nk_charset_shift_jis_compat_case_maps,
+  .compat_charset = &ink_charset_shift_jis_compat,
+  .consistent_charset = &ink_charset_shift_jis_consistent,
+  .case_map_table = &ink_charset_shift_jis_compat_case_maps,
 };
 
 const nk_encoding_t nk_encoding_euc_jp = {
   .scheme = NK_SCHEME_EUC_JP,
-  .compat_charset = &nk_charset_euc_jp_compat,
-  .consistent_charset = &nk_charset_euc_jp_consistent,
-  .case_map_table = &nk_charset_euc_jp_compat_case_maps,
+  .compat_charset = &ink_charset_euc_jp_compat,
+  .consistent_charset = &ink_charset_euc_jp_consistent,
+  .case_map_table = &ink_charset_euc_jp_compat_case_maps,
 };
 
 const nk_encoding_t nk_encoding_windows_31j = {
   .scheme = NK_SCHEME_SHIFT_JIS,
-  .compat_charset = &nk_charset_windows_31j_compat,
-  .consistent_charset = &nk_charset_windows_31j_consistent,
-  .case_map_table = &nk_charset_windows_31j_compat_case_maps,
+  .compat_charset = &ink_charset_windows_31j_compat,
+  .consistent_charset = &ink_charset_windows_31j_consistent,
+  .case_map_table = &ink_charset_windows_31j_compat_case_maps,
 };
 
 // The replicas of Windows-31J in Ruby (the Shift_JIS of the Japanese mobile
@@ -63,46 +63,46 @@ const nk_encoding_t nk_encoding_windows_31j = {
 // consistent charsets with their emoji.
 const nk_encoding_t nk_encoding_sjis_docomo = {
   .scheme = NK_SCHEME_SHIFT_JIS,
-  .compat_charset = &nk_charset_windows_31j_compat,
-  .consistent_charset = &nk_charset_sjis_docomo_consistent,
-  .case_map_table = &nk_charset_windows_31j_compat_case_maps,
+  .compat_charset = &ink_charset_windows_31j_compat,
+  .consistent_charset = &ink_charset_sjis_docomo_consistent,
+  .case_map_table = &ink_charset_windows_31j_compat_case_maps,
 };
 
 const nk_encoding_t nk_encoding_sjis_kddi = {
   .scheme = NK_SCHEME_SHIFT_JIS,
-  .compat_charset = &nk_charset_windows_31j_compat,
-  .consistent_charset = &nk_charset_sjis_kddi_consistent,
-  .case_map_table = &nk_charset_windows_31j_compat_case_maps,
+  .compat_charset = &ink_charset_windows_31j_compat,
+  .consistent_charset = &ink_charset_sjis_kddi_consistent,
+  .case_map_table = &ink_charset_windows_31j_compat_case_maps,
 };
 
 const nk_encoding_t nk_encoding_sjis_softbank = {
   .scheme = NK_SCHEME_SHIFT_JIS,
-  .compat_charset = &nk_charset_windows_31j_compat,
-  .consistent_charset = &nk_charset_sjis_softbank_consistent,
-  .case_map_table = &nk_charset_windows_31j_compat_case_maps,
+  .compat_charset = &ink_charset_windows_31j_compat,
+  .consistent_charset = &ink_charset_sjis_softbank_consistent,
+  .case_map_table = &ink_charset_windows_31j_compat_case_maps,
 };
 
 // The replicas of EUC-JP in Ruby: the compat charset of EUC-JP (as Onigmo), and
 // their own consistent charsets.
 const nk_encoding_t nk_encoding_cp51932 = {
   .scheme = NK_SCHEME_EUC_JP,
-  .compat_charset = &nk_charset_euc_jp_compat,
-  .consistent_charset = &nk_charset_cp51932_consistent,
-  .case_map_table = &nk_charset_euc_jp_compat_case_maps,
+  .compat_charset = &ink_charset_euc_jp_compat,
+  .consistent_charset = &ink_charset_cp51932_consistent,
+  .case_map_table = &ink_charset_euc_jp_compat_case_maps,
 };
 
 const nk_encoding_t nk_encoding_eucjp_ms = {
   .scheme = NK_SCHEME_EUC_JP,
-  .compat_charset = &nk_charset_euc_jp_compat,
-  .consistent_charset = &nk_charset_eucjp_ms_consistent,
-  .case_map_table = &nk_charset_euc_jp_compat_case_maps,
+  .compat_charset = &ink_charset_euc_jp_compat,
+  .consistent_charset = &ink_charset_eucjp_ms_consistent,
+  .case_map_table = &ink_charset_euc_jp_compat_case_maps,
 };
 
 const nk_encoding_t nk_encoding_euc_jis_2004 = {
   .scheme = NK_SCHEME_EUC_JP,
-  .compat_charset = &nk_charset_euc_jp_compat,
-  .consistent_charset = &nk_charset_euc_jis_2004_consistent,
-  .case_map_table = &nk_charset_euc_jp_compat_case_maps,
+  .compat_charset = &ink_charset_euc_jp_compat,
+  .consistent_charset = &ink_charset_euc_jis_2004_consistent,
+  .case_map_table = &ink_charset_euc_jp_compat_case_maps,
 };
 
 // Shift_JIS-2004 (the Shift_JIS scheme with JIS X 0201 katakana and JIS X 0213
@@ -112,56 +112,56 @@ const nk_encoding_t nk_encoding_euc_jis_2004 = {
 // Onigmo behavior to keep, so its compat charset is the consistent one.
 const nk_encoding_t nk_encoding_shift_jis_2004 = {
   .scheme = NK_SCHEME_SHIFT_JIS,
-  .compat_charset = &nk_charset_shift_jis_2004_consistent,
-  .consistent_charset = &nk_charset_shift_jis_2004_consistent,
+  .compat_charset = &ink_charset_shift_jis_2004_consistent,
+  .consistent_charset = &ink_charset_shift_jis_2004_consistent,
 };
 
 const nk_encoding_t nk_encoding_utf_16le = {
   .scheme = NK_SCHEME_UTF_16LE,
-  .compat_charset = &nk_charset_unicode,
-  .consistent_charset = &nk_charset_unicode,
+  .compat_charset = &ink_charset_unicode,
+  .consistent_charset = &ink_charset_unicode,
 };
 
 const nk_encoding_t nk_encoding_utf_16be = {
   .scheme = NK_SCHEME_UTF_16BE,
-  .compat_charset = &nk_charset_unicode,
-  .consistent_charset = &nk_charset_unicode,
+  .compat_charset = &ink_charset_unicode,
+  .consistent_charset = &ink_charset_unicode,
 };
 
 const nk_encoding_t nk_encoding_utf_32le = {
   .scheme = NK_SCHEME_UTF_32LE,
-  .compat_charset = &nk_charset_unicode,
-  .consistent_charset = &nk_charset_unicode,
+  .compat_charset = &ink_charset_unicode,
+  .consistent_charset = &ink_charset_unicode,
 };
 
 const nk_encoding_t nk_encoding_utf_32be = {
   .scheme = NK_SCHEME_UTF_32BE,
-  .compat_charset = &nk_charset_unicode,
-  .consistent_charset = &nk_charset_unicode,
+  .compat_charset = &ink_charset_unicode,
+  .consistent_charset = &ink_charset_unicode,
 };
 
 const nk_encoding_t nk_encoding_cesu_8 = {
   .scheme = NK_SCHEME_CESU_8,
-  .compat_charset = &nk_charset_unicode,
-  .consistent_charset = &nk_charset_unicode,
+  .compat_charset = &ink_charset_unicode,
+  .consistent_charset = &ink_charset_unicode,
 };
 
 const nk_encoding_t nk_encoding_wtf_8 = {
   .scheme = NK_SCHEME_WTF_8,
-  .compat_charset = &nk_charset_unicode,
-  .consistent_charset = &nk_charset_unicode,
+  .compat_charset = &ink_charset_unicode,
+  .consistent_charset = &ink_charset_unicode,
 };
 
 const nk_encoding_t nk_encoding_wtf_16le = {
   .scheme = NK_SCHEME_WTF_16LE,
-  .compat_charset = &nk_charset_unicode,
-  .consistent_charset = &nk_charset_unicode,
+  .compat_charset = &ink_charset_unicode,
+  .consistent_charset = &ink_charset_unicode,
 };
 
 const nk_encoding_t nk_encoding_wtf_16be = {
   .scheme = NK_SCHEME_WTF_16BE,
-  .compat_charset = &nk_charset_unicode,
-  .consistent_charset = &nk_charset_unicode,
+  .compat_charset = &ink_charset_unicode,
+  .consistent_charset = &ink_charset_unicode,
 };
 
 // ============================================================================
@@ -170,14 +170,14 @@ const nk_encoding_t nk_encoding_wtf_16be = {
 //
 // ============================================================================
 
-static inline const nk_charset_t* charset_of(const nk_encoding_t* enc, nk_charset_mode_t m) {
+static inline const ink_charset_t* charset_of(const nk_encoding_t* enc, nk_charset_mode_t m) {
   return m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
 }
 
 // The case mapping of strings of a table charset of `enc` (NULL for the other
 // charsets, which map through Unicode).
-static inline const nk_case_map_table_t* case_map_table_of(const nk_encoding_t* enc, const nk_charset_t* cs) {
-  return cs->kind == NK_CHARSET_KIND_TABLE && cs == enc->compat_charset ? enc->case_map_table : NULL;
+static inline const ink_case_map_table_t* case_map_table_of(const nk_encoding_t* enc, const ink_charset_t* cs) {
+  return cs->kind == INK_CHARSET_KIND_TABLE && cs == enc->compat_charset ? enc->case_map_table : NULL;
 }
 
 bool nk_encoding_starts_constant(
@@ -186,41 +186,41 @@ bool nk_encoding_starts_constant(
   uint32_t code,
   uint32_t unicode_version
 ) {
-  const nk_charset_t* cs = charset_of(enc, m);
-  if (cs->kind == NK_CHARSET_KIND_UNICODE) {
+  const ink_charset_t* cs = charset_of(enc, m);
+  if (cs->kind == INK_CHARSET_KIND_UNICODE) {
     return code <= cs->max_code && nk_unicode_is_upper_or_titlecase(code, unicode_version);
   }
-  return nk_constant_start_set_contains(cs->constant_start, code);
+  return ink_constant_start_set_contains(cs->constant_start, code);
 }
 
 nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_t cprop) {
-  const nk_charset_t* cs = charset_of(enc, m);
+  const ink_charset_t* cs = charset_of(enc, m);
   switch (cs->kind) {
-    case NK_CHARSET_KIND_UNICODE:
+    case INK_CHARSET_KIND_UNICODE:
       // A limited one derives its ranges (as a mapped charset).
-      return NK_CHARSET_UNICODE_IS_LIMITED(cs) ? nk_charset_mapped_prop_kind(cprop)
-                                               : nk_charset_unicode_prop_kind(cprop);
-    case NK_CHARSET_KIND_TABLE:
-      return nk_charset_table_find_prop(cs, cprop) != NULL ? NK_PROP_STATIC : NK_PROP_UNSUPPORTED;
-    case NK_CHARSET_KIND_MAPPED:
-      return nk_charset_mapped_prop_kind(cprop);
+      return INK_CHARSET_UNICODE_IS_LIMITED(cs) ? ink_charset_mapped_prop_kind(cprop)
+                                                : ink_charset_unicode_prop_kind(cprop);
+    case INK_CHARSET_KIND_TABLE:
+      return ink_charset_table_find_prop(cs, cprop) != NULL ? NK_PROP_STATIC : NK_PROP_UNSUPPORTED;
+    case INK_CHARSET_KIND_MAPPED:
+      return ink_charset_mapped_prop_kind(cprop);
   }
   return NK_PROP_UNSUPPORTED;
 }
 
 nk_error_t
 nk_encoding_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_t cprop, nk_ranges_t* out_ranges) {
-  const nk_charset_t* cs = charset_of(enc, m);
+  const ink_charset_t* cs = charset_of(enc, m);
   switch (cs->kind) {
-    case NK_CHARSET_KIND_UNICODE:
-      if (NK_CHARSET_UNICODE_IS_LIMITED(cs)) {
+    case INK_CHARSET_KIND_UNICODE:
+      if (INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
         // NK_PROP_DERIVED: use nk_encoding_prop_ranges_cached.
         return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
       }
-      return nk_charset_unicode_prop_ranges(cprop, out_ranges);
-    case NK_CHARSET_KIND_TABLE:
+      return ink_charset_unicode_prop_ranges(cprop, out_ranges);
+    case INK_CHARSET_KIND_TABLE:
     {
-      const nk_charset_prop_t* prop = nk_charset_table_find_prop(cs, cprop);
+      const ink_charset_prop_t* prop = ink_charset_table_find_prop(cs, cprop);
       if (prop == NULL) {
         return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
       }
@@ -228,7 +228,7 @@ nk_encoding_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_
       out_ranges->intervals = prop->intervals;
       return NK_SUCCESS;
     }
-    case NK_CHARSET_KIND_MAPPED:
+    case INK_CHARSET_KIND_MAPPED:
       // NK_PROP_DERIVED: use nk_encoding_prop_ranges_cached.
       return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }
@@ -242,7 +242,7 @@ nk_encoding_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_
 // ============================================================================
 
 typedef struct {
-  const nk_charset_t* charset;
+  const ink_charset_t* charset;
   nk_cprop_t cprop;
   uint32_t* intervals;
   size_t len;
@@ -282,9 +282,9 @@ nk_error_t nk_encoding_prop_ranges_cached(
   nk_prop_cache_t* cache,
   nk_ranges_t* out_ranges
 ) {
-  const nk_charset_t* cs = charset_of(enc, m);
-  bool limited = cs->kind == NK_CHARSET_KIND_UNICODE && NK_CHARSET_UNICODE_IS_LIMITED(cs);
-  if (cs->kind != NK_CHARSET_KIND_MAPPED && !limited) {
+  const ink_charset_t* cs = charset_of(enc, m);
+  bool limited = cs->kind == INK_CHARSET_KIND_UNICODE && INK_CHARSET_UNICODE_IS_LIMITED(cs);
+  if (cs->kind != INK_CHARSET_KIND_MAPPED && !limited) {
     return nk_encoding_prop_ranges(enc, m, cprop, out_ranges);
   }
 
@@ -308,8 +308,8 @@ nk_error_t nk_encoding_prop_ranges_cached(
 
   uint32_t* intervals;
   size_t len;
-  nk_error_t err = limited ? nk_charset_unicode_limited_prop_ranges(cs, enc->scheme, cprop, &intervals, &len)
-                           : nk_charset_mapped_prop_ranges(cs, cprop, &intervals, &len);
+  nk_error_t err = limited ? ink_charset_unicode_limited_prop_ranges(cs, enc->scheme, cprop, &intervals, &len)
+                           : ink_charset_mapped_prop_ranges(cs, cprop, &intervals, &len);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -321,12 +321,12 @@ nk_error_t nk_encoding_prop_ranges_cached(
 }
 
 bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_cprop_t cprop) {
-  const nk_charset_t* cs = charset_of(enc, m);
+  const ink_charset_t* cs = charset_of(enc, m);
   // The cprops of the POSIX bracket classes and the like have the tables of
   // bits (one lookup, as Onigmo's ctype tables). In the CJK compat charsets,
   // the codes above 0xFF have the cprops of `wide_ctypes` in one interval
   // (word, graph and print, as Onigmo decides them by the length of the code).
-  if (cprop < NK_CTYPE_CPROP_COUNT && cs->byte_ctypes != NULL) {
+  if (cprop < INK_CTYPE_CPROP_COUNT && cs->byte_ctypes != NULL) {
     if (code < 0x100) {
       return ((cs->byte_ctypes[code] >> cprop) & 1) != 0;
     }
@@ -334,28 +334,28 @@ bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t cod
   }
   // A mapped charset is also the compat charset of an encoding without Onigmo
   // behavior to keep (Shift_JIS-2004).
-  if (cs->kind == NK_CHARSET_KIND_MAPPED) {
-    return nk_charset_mapped_has(cs, code, cprop);
+  if (cs->kind == INK_CHARSET_KIND_MAPPED) {
+    return ink_charset_mapped_has(cs, code, cprop);
   }
-  if (cs->kind == NK_CHARSET_KIND_UNICODE && NK_CHARSET_UNICODE_IS_LIMITED(cs)) {
-    return nk_charset_unicode_limited_has(cs, enc->scheme, code, cprop);
+  if (cs->kind == INK_CHARSET_KIND_UNICODE && INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
+    return ink_charset_unicode_limited_has(cs, enc->scheme, code, cprop);
   }
-  if (cprop < NK_CTYPE_CPROP_COUNT && cs->kind == NK_CHARSET_KIND_UNICODE) {
-    return nk_charset_unicode_has_ctype(code, cprop);
+  if (cprop < INK_CTYPE_CPROP_COUNT && cs->kind == INK_CHARSET_KIND_UNICODE) {
+    return ink_charset_unicode_has_ctype(code, cprop);
   }
 
   nk_ranges_t ranges;
   if (nk_encoding_prop_ranges(enc, m, cprop, &ranges) != NK_SUCCESS) {
     return false;
   }
-  return nk_ranges_contain(ranges.intervals, ranges.len, code);
+  return ink_ranges_contain(ranges.intervals, ranges.len, code);
 }
 
 // The case folding of a limited Unicode charset: the folding of the Unicode
 // charset when all its codes are in the charset; otherwise, as in a mapped
 // charset (its folding restricted to its characters), the folding without the
 // Turkic tailoring, then the simple one, and else the code itself.
-static size_t limited_unicode_fold(const nk_charset_t* cs, nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes) {
+static size_t limited_unicode_fold(const ink_charset_t* cs, nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes) {
   if (code <= cs->max_code) {
     const nk_fold_flag_t tries[] = {
       flags,
@@ -363,7 +363,7 @@ static size_t limited_unicode_fold(const nk_charset_t* cs, nk_fold_flag_t flags,
       flags & ~(nk_fold_flag_t)(NK_FOLD_TURKISH_AZERI | NK_FOLD_FULL),
     };
     for (size_t t = 0; t < sizeof(tries) / sizeof(tries[0]); t++) {
-      size_t n = nk_charset_unicode_fold(tries[t], code, out_codes);
+      size_t n = ink_charset_unicode_fold(tries[t], code, out_codes);
       bool within = true;
       for (size_t i = 0; i < n; i++) {
         within &= out_codes[i] <= cs->max_code;
@@ -383,7 +383,7 @@ static size_t limited_unicode_fold(const nk_charset_t* cs, nk_fold_flag_t flags,
 // the charset, out of the codes that fold to a prefix with the flags of
 // `limited_unicode_fold`.
 static size_t limited_unicode_unfold(
-  const nk_charset_t* cs,
+  const ink_charset_t* cs,
   nk_fold_flag_t flags,
   const uint32_t* codes,
   size_t len,
@@ -408,7 +408,7 @@ static size_t limited_unicode_unfold(
       continue;
     }
     nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
-    size_t n = nk_charset_unicode_unfold(tries[t], codes, len, items, NK_MAX_UNFOLD_ITEMS, exact);
+    size_t n = ink_charset_unicode_unfold(tries[t], codes, len, items, NK_MAX_UNFOLD_ITEMS, exact);
     for (size_t i = 0; i < n && i < NK_MAX_UNFOLD_ITEMS; i++) {
       uint32_t code = items[i].code;
       size_t folded_len = items[i].folded_len;
@@ -445,19 +445,19 @@ size_t nk_encoding_fold(
     return 0;
   }
   if ((flags & NK_FOLD_ASCII_ONLY) != 0) {
-    return nk_charset_table_fold(&nk_charset_ascii, flags, code, out_codes);
+    return ink_charset_table_fold(&ink_charset_ascii, flags, code, out_codes);
   }
 
-  const nk_charset_t* cs = charset_of(enc, m);
+  const ink_charset_t* cs = charset_of(enc, m);
   switch (cs->kind) {
-    case NK_CHARSET_KIND_UNICODE:
-      if (NK_CHARSET_UNICODE_IS_LIMITED(cs)) {
+    case INK_CHARSET_KIND_UNICODE:
+      if (INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
         return limited_unicode_fold(cs, flags, code, out_codes);
       }
-      return nk_charset_unicode_fold(flags, code, out_codes);
-    case NK_CHARSET_KIND_TABLE:
-    case NK_CHARSET_KIND_MAPPED:
-      return nk_charset_table_fold(cs, flags, code, out_codes);
+      return ink_charset_unicode_fold(flags, code, out_codes);
+    case INK_CHARSET_KIND_TABLE:
+    case INK_CHARSET_KIND_MAPPED:
+      return ink_charset_table_fold(cs, flags, code, out_codes);
   }
 
   out_codes[0] = code;
@@ -479,19 +479,19 @@ static size_t unfold(
   }
 
   if ((flags & NK_FOLD_ASCII_ONLY) != 0) {
-    return nk_charset_table_unfold(&nk_charset_ascii, flags, codes, len, out_items, cap, exact);
+    return ink_charset_table_unfold(&ink_charset_ascii, flags, codes, len, out_items, cap, exact);
   }
 
-  const nk_charset_t* cs = charset_of(enc, m);
+  const ink_charset_t* cs = charset_of(enc, m);
   switch (cs->kind) {
-    case NK_CHARSET_KIND_UNICODE:
-      if (NK_CHARSET_UNICODE_IS_LIMITED(cs)) {
+    case INK_CHARSET_KIND_UNICODE:
+      if (INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
         return limited_unicode_unfold(cs, flags, codes, len, out_items, cap, exact);
       }
-      return nk_charset_unicode_unfold(flags, codes, len, out_items, cap, exact);
-    case NK_CHARSET_KIND_TABLE:
-    case NK_CHARSET_KIND_MAPPED:
-      return nk_charset_table_unfold(cs, flags, codes, len, out_items, cap, exact);
+      return ink_charset_unicode_unfold(flags, codes, len, out_items, cap, exact);
+    case INK_CHARSET_KIND_TABLE:
+    case INK_CHARSET_KIND_MAPPED:
+      return ink_charset_table_unfold(cs, flags, codes, len, out_items, cap, exact);
   }
   return 0;
 }
@@ -531,13 +531,13 @@ nk_error_t nk_encoding_each_fold(
     return NK_ERR_INVALID_FOLD_FLAGS;
   }
   if ((flags & NK_FOLD_ASCII_ONLY) != 0) {
-    return nk_charset_table_each_fold(&nk_charset_ascii, flags, callback, user_data);
+    return ink_charset_table_each_fold(&ink_charset_ascii, flags, callback, user_data);
   }
 
-  const nk_charset_t* cs = charset_of(enc, m);
+  const ink_charset_t* cs = charset_of(enc, m);
   switch (cs->kind) {
-    case NK_CHARSET_KIND_UNICODE:
-      if (NK_CHARSET_UNICODE_IS_LIMITED(cs)) {
+    case INK_CHARSET_KIND_UNICODE:
+      if (INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
         // The codes of the charset in order (a few).
         for (uint32_t code = 0; code <= cs->max_code; code++) {
           uint32_t folded[NK_MAX_FOLD_LEN];
@@ -551,10 +551,10 @@ nk_error_t nk_encoding_each_fold(
         }
         return NK_SUCCESS;
       }
-      return nk_charset_unicode_each_fold(flags, callback, user_data);
-    case NK_CHARSET_KIND_TABLE:
-    case NK_CHARSET_KIND_MAPPED:
-      return nk_charset_table_each_fold(cs, flags, callback, user_data);
+      return ink_charset_unicode_each_fold(flags, callback, user_data);
+    case INK_CHARSET_KIND_TABLE:
+    case INK_CHARSET_KIND_MAPPED:
+      return ink_charset_table_each_fold(cs, flags, callback, user_data);
   }
   return NK_SUCCESS;
 }
@@ -566,8 +566,8 @@ nk_error_t nk_encoding_each_fold(
 // ============================================================================
 
 static size_t case_map_code(
-  const nk_charset_t* cs,
-  const nk_case_map_table_t* table,
+  const ink_charset_t* cs,
+  const ink_case_map_table_t* table,
   nk_casemap_op_t op,
   nk_casemap_tailoring_t tailoring,
   uint32_t code,
@@ -575,11 +575,11 @@ static size_t case_map_code(
   uint32_t* out_codes
 ) {
   switch (cs->kind) {
-    case NK_CHARSET_KIND_UNICODE:
-      return nk_charset_unicode_case_map(op, tailoring, code, satisfied, out_codes);
-    case NK_CHARSET_KIND_TABLE:
-      return nk_charset_table_case_map(table, op, tailoring, code, out_codes);
-    case NK_CHARSET_KIND_MAPPED:
+    case INK_CHARSET_KIND_UNICODE:
+      return ink_charset_unicode_case_map(op, tailoring, code, satisfied, out_codes);
+    case INK_CHARSET_KIND_TABLE:
+      return ink_charset_table_case_map(table, op, tailoring, code, out_codes);
+    case INK_CHARSET_KIND_MAPPED:
       break;  // no case mapping (the callers do not come here)
   }
   out_codes[0] = code;
@@ -602,8 +602,8 @@ static size_t case_map_code(
 // the rest of the text is downcased by the caller), except for Georgian
 // Mtavruli.
 static size_t map_code(
-  const nk_charset_t* cs,
-  const nk_case_map_table_t* table,
+  const ink_charset_t* cs,
+  const ink_case_map_table_t* table,
   nk_casemap_op_t op,
   nk_casemap_tailoring_t tailoring,
   uint32_t code,
@@ -620,22 +620,22 @@ static size_t map_code(
 // the Unicode characters `codes` (in the slot of `original` when they have
 // codes in several slots), and returns whether all of them are in the charset.
 static bool to_charset_codes(
-  const nk_charset_t* mapped,
+  const ink_charset_t* mapped,
   const uint32_t* codes,
   size_t count,
   uint32_t original,
   uint32_t* out_codes
 ) {
   for (size_t i = 0; i < count; i++) {
-    if (mapped->kind == NK_CHARSET_KIND_UNICODE) {
+    if (mapped->kind == INK_CHARSET_KIND_UNICODE) {
       out_codes[i] = codes[i];
       if (codes[i] > mapped->max_code) {
         return false;
       }
       continue;
     }
-    out_codes[i] = nk_charset_mapped_from_unicode_near(mapped, codes[i], original);
-    if (out_codes[i] == NK_CHARSET_UNMAPPED) {
+    out_codes[i] = ink_charset_mapped_from_unicode_near(mapped, codes[i], original);
+    if (out_codes[i] == INK_CHARSET_UNMAPPED) {
       return false;
     }
   }
@@ -650,7 +650,7 @@ static bool to_charset_codes(
 // or when the mapping taken is the character itself (the character stays as
 // it is: not another code of the same character). `original` is the code of `u`.
 static size_t mapped_case_map(
-  const nk_charset_t* mapped,
+  const ink_charset_t* mapped,
   nk_casemap_op_t op,
   nk_casemap_tailoring_t tailoring,
   uint32_t u,
@@ -659,7 +659,7 @@ static size_t mapped_case_map(
   uint32_t* out_codes
 ) {
   uint32_t codes[NK_MAX_CASEMAP_LEN];
-  size_t count = map_code(&nk_charset_unicode, NULL, op, tailoring, u, satisfied, codes);
+  size_t count = map_code(&ink_charset_unicode, NULL, op, tailoring, u, satisfied, codes);
   if (count == 1 && codes[0] == u) {
     return SIZE_MAX;
   }
@@ -669,7 +669,7 @@ static size_t mapped_case_map(
 
   nk_casemap_tailoring_t plain =
     tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY ? NK_CASEMAP_TAILORING_ASCII_ONLY : NK_CASEMAP_TAILORING_NONE;
-  count = map_code(&nk_charset_unicode, NULL, op, plain, u, NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_NONE), codes);
+  count = map_code(&ink_charset_unicode, NULL, op, plain, u, INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_NONE), codes);
   if (count == 1 && codes[0] == u) {
     return SIZE_MAX;
   }
@@ -683,7 +683,7 @@ static size_t mapped_case_map(
   nk_casemap_op_t simple_op = op == NK_CASEMAP_CAPITALIZE && u >= GEORGIAN_MTAVRULI_FIRST && u <= GEORGIAN_MTAVRULI_LAST
                                 ? NK_CASEMAP_DOWNCASE
                                 : op;
-  count = nk_charset_unicode_case_map_simple(simple_op, u, codes);
+  count = ink_charset_unicode_case_map_simple(simple_op, u, codes);
   if (count == 1 && codes[0] == u) {
     return SIZE_MAX;
   }
@@ -719,29 +719,29 @@ size_t nk_encoding_case_map_code(
   if (!case_map_tailoring_valid(op, tailoring)) {
     return 0;
   }
-  const nk_charset_t* cs = charset_of(enc, m);
-  if (cs->kind == NK_CHARSET_KIND_MAPPED) {
+  const ink_charset_t* cs = charset_of(enc, m);
+  if (cs->kind == INK_CHARSET_KIND_MAPPED) {
     // Through Unicode, with the fallbacks; a code stays when none is in the charset.
-    uint32_t u = nk_charset_mapped_case_unicode(cs, code);
-    if (u == NK_CHARSET_UNMAPPED) {
+    uint32_t u = ink_charset_mapped_case_unicode(cs, code);
+    if (u == INK_CHARSET_UNMAPPED) {
       // A code mapped to a sequence maps by sequence (the others stay).
       if (cs->sequence_case_maps != NULL) {
-        return nk_charset_table_case_map(cs->sequence_case_maps, op, tailoring, code, out_codes);
+        return ink_charset_table_case_map(cs->sequence_case_maps, op, tailoring, code, out_codes);
       }
       out_codes[0] = code;
       return 1;
     }
-    size_t count = mapped_case_map(cs, op, tailoring, u, code, NK_CASE_CONDITIONS_ISOLATED, out_codes);
+    size_t count = mapped_case_map(cs, op, tailoring, u, code, INK_CASE_CONDITIONS_ISOLATED, out_codes);
     if (count == SIZE_MAX || count == 0) {
       out_codes[0] = code;
       return 1;
     }
     return count;
   }
-  if (cs->kind == NK_CHARSET_KIND_UNICODE && NK_CHARSET_UNICODE_IS_LIMITED(cs)) {
+  if (cs->kind == INK_CHARSET_KIND_UNICODE && INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
     // As a mapped charset, with the codes up to the limit.
     size_t count = code <= cs->max_code
-                     ? mapped_case_map(cs, op, tailoring, code, code, NK_CASE_CONDITIONS_ISOLATED, out_codes)
+                     ? mapped_case_map(cs, op, tailoring, code, code, INK_CASE_CONDITIONS_ISOLATED, out_codes)
                      : SIZE_MAX;
     if (count == SIZE_MAX || count == 0) {
       out_codes[0] = code;
@@ -749,7 +749,7 @@ size_t nk_encoding_case_map_code(
     }
     return count;
   }
-  return map_code(cs, case_map_table_of(enc, cs), op, tailoring, code, NK_CASE_CONDITIONS_ISOLATED, out_codes);
+  return map_code(cs, case_map_table_of(enc, cs), op, tailoring, code, INK_CASE_CONDITIONS_ISOLATED, out_codes);
 }
 
 // The bits of `nk_casemap_state_t`: what precedes the next character.
@@ -766,14 +766,14 @@ enum {
 
 static uint32_t next_state(uint32_t state, uint32_t code, uint8_t classes) {
   uint32_t next = STATE_STARTED;
-  bool blocks = (classes & (NK_CASE_CONTEXT_CCC_ZERO | NK_CASE_CONTEXT_CCC_ABOVE)) != 0;
+  bool blocks = (classes & (INK_CASE_CONTEXT_CCC_ZERO | INK_CASE_CONTEXT_CCC_ABOVE)) != 0;
   if (
-    (classes & NK_CASE_CONTEXT_CASED) != 0 ||
-    ((classes & NK_CASE_CONTEXT_CASE_IGNORABLE) != 0 && (state & STATE_CASED_BEFORE) != 0)
+    (classes & INK_CASE_CONTEXT_CASED) != 0 ||
+    ((classes & INK_CASE_CONTEXT_CASE_IGNORABLE) != 0 && (state & STATE_CASED_BEFORE) != 0)
   ) {
     next |= STATE_CASED_BEFORE;
   }
-  if ((classes & NK_CASE_CONTEXT_SOFT_DOTTED) != 0 || (!blocks && (state & STATE_SOFT_DOTTED_BEFORE) != 0)) {
+  if ((classes & INK_CASE_CONTEXT_SOFT_DOTTED) != 0 || (!blocks && (state & STATE_SOFT_DOTTED_BEFORE) != 0)) {
     next |= STATE_SOFT_DOTTED_BEFORE;
   }
   if (code == 'I' || (!blocks && (state & STATE_I_BEFORE) != 0)) {
@@ -786,19 +786,19 @@ static uint32_t next_state(uint32_t state, uint32_t code, uint8_t classes) {
 // (what precedes it) and the characters after it in `src[0..n)`.
 static uint32_t satisfied_conditions(
   nk_scheme_t scheme,
-  const nk_charset_t* mapped,
+  const ink_charset_t* mapped,
   uint32_t limit,
   uint32_t conditions,
   uint32_t state,
   const uint8_t* src,
   size_t n
 ) {
-  uint32_t satisfied = NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_NONE);
+  uint32_t satisfied = INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_NONE);
   if ((state & STATE_SOFT_DOTTED_BEFORE) != 0) {
-    satisfied |= NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_AFTER_SOFT_DOTTED);
+    satisfied |= INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_AFTER_SOFT_DOTTED);
   }
   if ((state & STATE_I_BEFORE) != 0) {
-    satisfied |= NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_AFTER_I);
+    satisfied |= INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_AFTER_I);
   }
 
   // Look ahead.
@@ -806,10 +806,10 @@ static uint32_t satisfied_conditions(
   bool more_above = false;
   bool before_dot = false;
   bool scan_cased =
-    (conditions & NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_FINAL_SIGMA)) != 0 && (state & STATE_CASED_BEFORE) != 0;
-  bool scan_above = (conditions & NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_MORE_ABOVE)) != 0;
-  bool scan_dot = (conditions & (NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_BEFORE_DOT) |
-                                 NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_NOT_BEFORE_DOT))) != 0;
+    (conditions & INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_FINAL_SIGMA)) != 0 && (state & STATE_CASED_BEFORE) != 0;
+  bool scan_above = (conditions & INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_MORE_ABOVE)) != 0;
+  bool scan_dot = (conditions & (INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_BEFORE_DOT) |
+                                 INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_NOT_BEFORE_DOT))) != 0;
   size_t i = 0;
   while ((scan_cased || scan_above || scan_dot) && i < n) {
     nk_char_t c = nk_scheme_next(scheme, src + i, n - i);
@@ -817,23 +817,23 @@ static uint32_t satisfied_conditions(
       break;
     }
     i += c.len;
-    uint32_t code = mapped != NULL ? nk_charset_mapped_case_unicode(mapped, c.code) : c.code;
+    uint32_t code = mapped != NULL ? ink_charset_mapped_case_unicode(mapped, c.code) : c.code;
     if (code > limit) {
-      code = NK_CHARSET_UNMAPPED;
+      code = INK_CHARSET_UNMAPPED;
     }
     uint8_t classes =
-      code == NK_CHARSET_UNMAPPED ? NK_CASE_CONTEXT_CCC_ZERO : nk_charset_unicode_case_context_classes(code);
-    bool blocks = (classes & (NK_CASE_CONTEXT_CCC_ZERO | NK_CASE_CONTEXT_CCC_ABOVE)) != 0;
+      code == INK_CHARSET_UNMAPPED ? INK_CASE_CONTEXT_CCC_ZERO : ink_charset_unicode_case_context_classes(code);
+    bool blocks = (classes & (INK_CASE_CONTEXT_CCC_ZERO | INK_CASE_CONTEXT_CCC_ABOVE)) != 0;
     if (scan_cased) {
-      if ((classes & NK_CASE_CONTEXT_CASED) != 0) {
+      if ((classes & INK_CASE_CONTEXT_CASED) != 0) {
         cased_after = true;
         scan_cased = false;
-      } else if ((classes & NK_CASE_CONTEXT_CASE_IGNORABLE) == 0) {
+      } else if ((classes & INK_CASE_CONTEXT_CASE_IGNORABLE) == 0) {
         scan_cased = false;
       }
     }
     if (scan_above) {
-      if ((classes & NK_CASE_CONTEXT_CCC_ABOVE) != 0) {
+      if ((classes & INK_CASE_CONTEXT_CCC_ABOVE) != 0) {
         more_above = true;
       }
       if (blocks) {
@@ -851,12 +851,12 @@ static uint32_t satisfied_conditions(
   }
 
   if ((state & STATE_CASED_BEFORE) != 0 && !cased_after) {
-    satisfied |= NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_FINAL_SIGMA);
+    satisfied |= INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_FINAL_SIGMA);
   }
   if (more_above) {
-    satisfied |= NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_MORE_ABOVE);
+    satisfied |= INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_MORE_ABOVE);
   }
-  satisfied |= NK_CASE_CONDITION_BIT(before_dot ? NK_CASE_CONDITION_BEFORE_DOT : NK_CASE_CONDITION_NOT_BEFORE_DOT);
+  satisfied |= INK_CASE_CONDITION_BIT(before_dot ? INK_CASE_CONDITION_BEFORE_DOT : INK_CASE_CONDITION_NOT_BEFORE_DOT);
   return satisfied;
 }
 
@@ -889,11 +889,11 @@ static inline uint8_t ascii_case_map(nk_casemap_op_t op, uint8_t b) {
 static uint8_t case_map_option(nk_casemap_tailoring_t tailoring) {
   switch (tailoring) {
     case NK_CASEMAP_TAILORING_ASCII_ONLY:
-      return NK_CHARSET_CASE_MAP_OPTION_ASCII;
+      return INK_CHARSET_CASE_MAP_OPTION_ASCII;
     case NK_CASEMAP_TAILORING_TURKIC:
-      return NK_CHARSET_CASE_MAP_OPTION_TURKIC;
+      return INK_CHARSET_CASE_MAP_OPTION_TURKIC;
     default:
-      return NK_CHARSET_CASE_MAP_OPTION_NONE;
+      return INK_CHARSET_CASE_MAP_OPTION_NONE;
   }
 }
 
@@ -901,7 +901,7 @@ static uint8_t case_map_option(nk_casemap_tailoring_t tailoring) {
 // with the tables of the bytes.
 static nk_casemap_t case_map_bytes(
   const nk_encoding_t* enc,
-  const nk_case_map_table_t* case_maps,
+  const ink_case_map_table_t* case_maps,
   nk_casemap_op_t op,
   nk_casemap_tailoring_t tailoring,
   nk_casemap_state_t* state,
@@ -971,11 +971,11 @@ static nk_casemap_t case_map_bytes(
 // The loop of the case mapping, specialized by `scheme` (a constant at each
 // call in nk_encoding_case_map, so that the reading of a character is inline).
 typedef struct {
-  const nk_charset_t* cs;
-  const nk_case_map_table_t* table;
-  const nk_charset_t* mapped;
+  const ink_charset_t* cs;
+  const ink_case_map_table_t* table;
+  const ink_charset_t* mapped;
   // A limited Unicode charset (or NULL), and its limit (or UINT32_MAX).
-  const nk_charset_t* limited;
+  const ink_charset_t* limited;
   uint32_t limit;
   nk_casemap_op_t op;
   nk_casemap_tailoring_t tailoring;
@@ -998,10 +998,10 @@ NARAKU_INLINE nk_casemap_t case_map_run(
   size_t cap
 ) {
   nk_casemap_t result = {.read = 0, .written = 0, .error = NK_SUCCESS, .modified = false};
-  const nk_charset_t* cs = params->cs;
-  const nk_case_map_table_t* table = params->table;
-  const nk_charset_t* mapped = params->mapped;
-  const nk_charset_t* limited = params->limited;
+  const ink_charset_t* cs = params->cs;
+  const ink_case_map_table_t* table = params->table;
+  const ink_charset_t* mapped = params->mapped;
+  const ink_charset_t* limited = params->limited;
   uint32_t limit = params->limit;
   nk_casemap_op_t op = params->op;
   nk_casemap_tailoring_t tailoring = params->tailoring;
@@ -1029,7 +1029,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
       dst[written++] = to;
       read++;
       modified |= to != b;
-      bits = tracked != 0 ? next_state(bits, b, NK_UNICODE_CASE_INFOS[nk_unicode_case_info_index(b)].classes) &
+      bits = tracked != 0 ? next_state(bits, b, INK_UNICODE_CASE_INFOS[ink_unicode_case_info_index(b)].classes) &
                               (tracked | STATE_STARTED)
                           : (bits | STATE_STARTED);
       continue;
@@ -1054,7 +1054,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
       read += c.len;
       modified |= to != c.code;
       bits = tracked != 0
-               ? next_state(bits, c.code, NK_UNICODE_CASE_INFOS[nk_unicode_case_info_index(c.code)].classes) &
+               ? next_state(bits, c.code, INK_UNICODE_CASE_INFOS[ink_unicode_case_info_index(c.code)].classes) &
                    (tracked | STATE_STARTED)
                : (bits | STATE_STARTED);
       continue;
@@ -1063,15 +1063,15 @@ NARAKU_INLINE nk_casemap_t case_map_run(
     // The code in the Unicode charset (through the table of a mapped charset).
     uint32_t code = c.code;
     if (mapped != NULL) {
-      code = nk_charset_mapped_case_unicode(mapped, c.code);
-      if (code == NK_CHARSET_UNMAPPED) {
+      code = ink_charset_mapped_case_unicode(mapped, c.code);
+      if (code == INK_CHARSET_UNMAPPED) {
         // A code mapped to a sequence maps by sequence (the case maps of the
         // charset); a code without a Unicode character
         // (Co or Cn) has no mapping.
         uint32_t to = c.code;
         if (mapped->sequence_case_maps != NULL) {
           uint32_t sequence_codes[NK_MAX_CASEMAP_LEN];
-          nk_charset_table_case_map(mapped->sequence_case_maps, char_op, tailoring, c.code, sequence_codes);
+          ink_charset_table_case_map(mapped->sequence_case_maps, char_op, tailoring, c.code, sequence_codes);
           to = sequence_codes[0];
         }
         uint8_t to_bytes[NK_SCHEME_MAX_CHAR_LEN];
@@ -1088,7 +1088,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
         written += len;
         read += c.len;
         modified |= mapped_by_sequence;
-        bits = tracked != 0 ? next_state(bits, code, NK_CASE_CONTEXT_CCC_ZERO) & (tracked | STATE_STARTED)
+        bits = tracked != 0 ? next_state(bits, code, INK_CASE_CONTEXT_CCC_ZERO) & (tracked | STATE_STARTED)
                             : (bits | STATE_STARTED);
         continue;
       }
@@ -1102,8 +1102,9 @@ NARAKU_INLINE nk_casemap_t case_map_run(
       copy_char(dst + written, src + read, c.len);
       written += c.len;
       read += c.len;
-      bits = tracked != 0 ? next_state(bits, NK_CHARSET_UNMAPPED, NK_CASE_CONTEXT_CCC_ZERO) & (tracked | STATE_STARTED)
-                          : (bits | STATE_STARTED);
+      bits = tracked != 0
+               ? next_state(bits, INK_CHARSET_UNMAPPED, INK_CASE_CONTEXT_CCC_ZERO) & (tracked | STATE_STARTED)
+               : (bits | STATE_STARTED);
       continue;
     }
 
@@ -1121,12 +1122,12 @@ NARAKU_INLINE nk_casemap_t case_map_run(
     // A code of the Unicode charset without mappings is copied (one lookup).
     uint8_t classes = 0;
     if (unicode) {
-      const struct nk_unicode_case_info* info =
-        &NK_UNICODE_CASE_INFOS[code < 0x110000 ? nk_unicode_case_info_index(code) : 0];
+      const struct ink_unicode_case_info* info =
+        &INK_UNICODE_CASE_INFOS[code < 0x110000 ? ink_unicode_case_info_index(code) : 0];
       classes = info->classes;
       if (
         info->item == 0 &&
-        (code < 0x0049 || code > 0x03A3 || nk_charset_unicode_case_conditions(char_op, tailoring, code) == 0)
+        (code < 0x0049 || code > 0x03A3 || ink_charset_unicode_case_conditions(char_op, tailoring, code) == 0)
       ) {
         if (c.len > cap - written) {
           break;
@@ -1139,9 +1140,9 @@ NARAKU_INLINE nk_casemap_t case_map_run(
       }
     }
 
-    uint32_t satisfied = NK_CASE_CONDITIONS_ISOLATED;
+    uint32_t satisfied = INK_CASE_CONDITIONS_ISOLATED;
     if (contexts) {
-      uint32_t conditions = nk_charset_unicode_case_conditions(char_op, tailoring, code);
+      uint32_t conditions = ink_charset_unicode_case_conditions(char_op, tailoring, code);
       if (conditions != 0) {
         size_t next = read + c.len;
         satisfied = satisfied_conditions(scheme, mapped, limit, conditions, bits, src + next, n - next);
@@ -1216,20 +1217,20 @@ static nk_casemap_t case_map_any(
     result.error = NK_ERR_INVALID_CASEMAP_TAILORING;
     return result;
   }
-  const nk_charset_t* cs = charset_of(enc, m);
-  const nk_case_map_table_t* table = case_map_table_of(enc, cs);
+  const ink_charset_t* cs = charset_of(enc, m);
+  const ink_case_map_table_t* table = case_map_table_of(enc, cs);
   // A mapped charset (the consistent charset of a non-Unicode encoding) maps
   // the case through Unicode: the codes to Unicode, the case mapping of the
   // Unicode charset, and back. A character whose mapping has a character
   // without a code in the charset stays as it is.
-  const nk_charset_t* mapped = NULL;
-  if (cs->kind == NK_CHARSET_KIND_MAPPED) {
+  const ink_charset_t* mapped = NULL;
+  if (cs->kind == INK_CHARSET_KIND_MAPPED) {
     mapped = cs;
-    cs = &nk_charset_unicode;
+    cs = &ink_charset_unicode;
   }
   // A limited Unicode charset maps the case as a mapped charset whose codes up
   // to the limit are the Unicode characters.
-  const nk_charset_t* limited = cs->kind == NK_CHARSET_KIND_UNICODE && NK_CHARSET_UNICODE_IS_LIMITED(cs) ? cs : NULL;
+  const ink_charset_t* limited = cs->kind == INK_CHARSET_KIND_UNICODE && INK_CHARSET_UNICODE_IS_LIMITED(cs) ? cs : NULL;
   uint32_t limit = limited != NULL ? limited->max_code : UINT32_MAX;
 
   nk_casemap_state_t local = {0};
@@ -1243,7 +1244,7 @@ static nk_casemap_t case_map_any(
     return case_map_bytes(enc, table, op, tailoring, state, src, n, dst, cap);
   }
 
-  bool unicode = cs->kind == NK_CHARSET_KIND_UNICODE;
+  bool unicode = cs->kind == INK_CHARSET_KIND_UNICODE;
   // The contexts matter only for the Unicode charset, and not for the case
   // folding. Keep only the bits of the state that the mapping uses.
   uint32_t tracked = 0;
@@ -1334,10 +1335,10 @@ size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, 
   // A mapped charset maps through Unicode, to at most NK_MAX_CASEMAP_LEN
   // characters of the charset, each of up to the longest character of the
   // scheme (in GB18030, the 1-byte `i` maps to the 4-byte `İ` with :turkic).
-  if (enc->consistent_charset->kind == NK_CHARSET_KIND_MAPPED) {
+  if (enc->consistent_charset->kind == INK_CHARSET_KIND_MAPPED) {
     return n * NK_MAX_CASEMAP_LEN * nk_scheme_info(enc->scheme)->max_len;
   }
-  if (enc->consistent_charset->kind == NK_CHARSET_KIND_UNICODE) {
+  if (enc->consistent_charset->kind == INK_CHARSET_KIND_UNICODE) {
     return n * NK_MAX_CASEMAP_LEN;
   }
   return n * 2;

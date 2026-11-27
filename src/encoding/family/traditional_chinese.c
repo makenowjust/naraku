@@ -14,26 +14,26 @@
 // ---- Big5
 const nk_encoding_t nk_encoding_big5 = {
   .scheme = NK_SCHEME_BIG5,
-  .compat_charset = &nk_charset_big5_compat,
+  .compat_charset = &ink_charset_big5_compat,
   .consistent_charset = &charset_big5_consistent,
-  .case_map_table = &nk_charset_big5_compat_case_maps,
+  .case_map_table = &ink_charset_big5_compat_case_maps,
 };
 
 // CP950 (a replica of Big5 in Ruby): the compat charset of Big5 (as Onigmo's),
 // and its own consistent charset (Microsoft's CP950).
 const nk_encoding_t nk_encoding_cp950 = {
   .scheme = NK_SCHEME_BIG5,
-  .compat_charset = &nk_charset_big5_compat,
+  .compat_charset = &ink_charset_big5_compat,
   .consistent_charset = &charset_cp950_consistent,
-  .case_map_table = &nk_charset_big5_compat_case_maps,
+  .case_map_table = &ink_charset_big5_compat_case_maps,
 };
 
 // ---- Big5-HKSCS
 const nk_encoding_t nk_encoding_big5_hkscs = {
   .scheme = NK_SCHEME_BIG5_HKSCS,
-  .compat_charset = &nk_charset_big5_hkscs_compat,
+  .compat_charset = &ink_charset_big5_hkscs_compat,
   .consistent_charset = &charset_big5_hkscs_consistent,
-  .case_map_table = &nk_charset_big5_hkscs_compat_case_maps,
+  .case_map_table = &ink_charset_big5_hkscs_compat_case_maps,
 };
 
 // CP951 (a replica of Big5-HKSCS in Ruby): the compat charset of Big5-HKSCS
@@ -41,23 +41,23 @@ const nk_encoding_t nk_encoding_big5_hkscs = {
 // HKSCS-2001 that ISO/IEC 10646-1:2000 has).
 const nk_encoding_t nk_encoding_cp951 = {
   .scheme = NK_SCHEME_BIG5_HKSCS,
-  .compat_charset = &nk_charset_big5_hkscs_compat,
+  .compat_charset = &ink_charset_big5_hkscs_compat,
   .consistent_charset = &charset_cp951_consistent,
-  .case_map_table = &nk_charset_big5_hkscs_compat_case_maps,
+  .case_map_table = &ink_charset_big5_hkscs_compat_case_maps,
 };
 
 // ---- Big5-UAO
 const nk_encoding_t nk_encoding_big5_uao = {
   .scheme = NK_SCHEME_BIG5_UAO,
-  .compat_charset = &nk_charset_big5_uao_compat,
+  .compat_charset = &ink_charset_big5_uao_compat,
   .consistent_charset = &charset_big5_uao_consistent,
-  .case_map_table = &nk_charset_big5_uao_compat_case_maps,
+  .case_map_table = &ink_charset_big5_uao_compat_case_maps,
 };
 
 // ---- EUC-TW
 const nk_encoding_t nk_encoding_euc_tw = {
   .scheme = NK_SCHEME_EUC_TW,
-  .compat_charset = &nk_charset_euc_tw_compat,
+  .compat_charset = &ink_charset_euc_tw_compat,
   .consistent_charset = &charset_euc_tw_consistent,
-  .case_map_table = &nk_charset_euc_tw_compat_case_maps,
+  .case_map_table = &ink_charset_euc_tw_compat_case_maps,
 };

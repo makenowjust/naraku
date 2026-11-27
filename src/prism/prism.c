@@ -14,5 +14,5 @@ bool nk_prism_encoding_starts_constant(const nk_prism_encoding_t* enc, uint32_t 
   if (enc->constant_start == NULL) {
     return nk_unicode_is_upper_or_titlecase(code, unicode_version);
   }
-  return nk_constant_start_set_contains(enc->constant_start, code);
+  return ink_constant_start_set_contains(enc->constant_start, code);
 }

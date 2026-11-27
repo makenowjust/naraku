@@ -3,7 +3,7 @@
 // (tools/compat/mappings with the alignments of tools/compat_rules.rb), and the
 // case folding restricted to the characters of the charset.
 
-static const nk_charset_mapping_row_t CHARSET_EUC_KR_CONSISTENT_MAPPING_ROWS[] = {
+static const ink_charset_mapping_row_t CHARSET_EUC_KR_CONSISTENT_MAPPING_ROWS[] = {
   {0x0, 0x0, 128, 0}, {0xA1, 0xA1, 94, 128}, {0xA2, 0xA1, 72, 222}, {0xA3, 0xA1, 94, 294},
   {0xA4, 0xA1, 94, 388}, {0xA5, 0xA1, 88, 482}, {0xA6, 0xA1, 68, 570}, {0xA7, 0xA1, 79, 638},
   {0xA8, 0xA1, 94, 717}, {0xA9, 0xA1, 94, 811}, {0xAA, 0xA1, 83, 905}, {0xAB, 0xA1, 86, 988},
@@ -732,11 +732,11 @@ static const uint16_t CHARSET_EUC_KR_CONSISTENT_MAPPING_VALUES[] = {
   0x72A7, 0x79A7, 0x7A00, 0x7FB2, 0x8A70,
 };
 
-static const nk_charset_mapping_t CHARSET_EUC_KR_CONSISTENT_MAPPING_EXCEPTIONS[] = {
+static const ink_charset_mapping_t CHARSET_EUC_KR_CONSISTENT_MAPPING_EXCEPTIONS[] = {
   {0, 0},
 };
 
-static const nk_charset_mapping_t CHARSET_EUC_KR_CONSISTENT_REVERSE_MAPPINGS[] = {
+static const ink_charset_mapping_t CHARSET_EUC_KR_CONSISTENT_REVERSE_MAPPINGS[] = {
   {0x41, 0x41}, {0x42, 0x42}, {0x43, 0x43}, {0x44, 0x44},
   {0x45, 0x45}, {0x46, 0x46}, {0x47, 0x47}, {0x48, 0x48},
   {0x49, 0x49}, {0x4A, 0x4A}, {0x4B, 0x4B}, {0x4C, 0x4C},
@@ -851,7 +851,7 @@ static const uint32_t CHARSET_EUC_KR_CONSISTENT_PRIVATE_USE[] = {
   0xC9A1, 0xC9FE, 0xFEA1, 0xFEFE,
 };
 
-static const nk_charset_fold_t CHARSET_EUC_KR_CONSISTENT_FOLDS[] = {
+static const ink_charset_fold_t CHARSET_EUC_KR_CONSISTENT_FOLDS[] = {
   {0x41, 0, 1, {0x61, 0x0, 0x0}},
   {0x42, 0, 1, {0x62, 0x0, 0x0}},
   {0x43, 0, 1, {0x63, 0x0, 0x0}},
@@ -950,7 +950,7 @@ static const nk_charset_fold_t CHARSET_EUC_KR_CONSISTENT_FOLDS[] = {
   {0xA8AD, 0, 1, {0xA9AD, 0x0, 0x0}},
   {0xA8AE, 0, 1, {0xA9AE, 0x0, 0x0}},
   {0xA8AF, 0, 1, {0xA9AF, 0x0, 0x0}},
-  {0xA9AC, NK_CHARSET_FOLD_FULL_ONLY, 2, {0x73, 0x73, 0x0}},
+  {0xA9AC, INK_CHARSET_FOLD_FULL_ONLY, 2, {0x73, 0x73, 0x0}},
   {0xACA1, 0, 1, {0xACD1, 0x0, 0x0}},
   {0xACA2, 0, 1, {0xACD2, 0x0, 0x0}},
   {0xACA3, 0, 1, {0xACD3, 0x0, 0x0}},
@@ -986,7 +986,7 @@ static const nk_charset_fold_t CHARSET_EUC_KR_CONSISTENT_FOLDS[] = {
   {0xACC1, 0, 1, {0xACF1, 0x0, 0x0}},
 };
 
-static const nk_charset_unfold_t CHARSET_EUC_KR_CONSISTENT_UNFOLDS[] = {
+static const ink_charset_unfold_t CHARSET_EUC_KR_CONSISTENT_UNFOLDS[] = {
   {{0x61, 0x0, 0x0}, 0, 1, 0x41},
   {{0x62, 0x0, 0x0}, 0, 1, 0x42},
   {{0x63, 0x0, 0x0}, 0, 1, 0x43},
@@ -1118,7 +1118,7 @@ static const nk_charset_unfold_t CHARSET_EUC_KR_CONSISTENT_UNFOLDS[] = {
   {{0xACEF, 0x0, 0x0}, 0, 1, 0xACBF},
   {{0xACF0, 0x0, 0x0}, 0, 1, 0xACC0},
   {{0xACF1, 0x0, 0x0}, 0, 1, 0xACC1},
-  {{0x73, 0x73, 0x0}, NK_CHARSET_FOLD_FULL_ONLY, 2, 0xA9AC},
+  {{0x73, 0x73, 0x0}, INK_CHARSET_FOLD_FULL_ONLY, 2, 0xA9AC},
 };
 
 static const uint32_t CHARSET_EUC_KR_CONSISTENT_CONSTANT_START_RANGES[] = {
@@ -1127,15 +1127,15 @@ static const uint32_t CHARSET_EUC_KR_CONSISTENT_CONSTANT_START_RANGES[] = {
   0xA8A8, 0xA8AB, 0xA8AD, 0xA8AF, 0xACA1, 0xACC1,
 };
 
-static const nk_constant_start_set_t CHARSET_EUC_KR_CONSISTENT_CONSTANT_START = {
+static const ink_constant_start_set_t CHARSET_EUC_KR_CONSISTENT_CONSTANT_START = {
   .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
   .range_count = 11,
   .ranges = CHARSET_EUC_KR_CONSISTENT_CONSTANT_START_RANGES,
 };
 
-static const nk_charset_t charset_euc_kr_consistent = {
-  .format_version = NK_CHARSET_FORMAT_VERSION,
-  .kind = NK_CHARSET_KIND_MAPPED,
+static const ink_charset_t charset_euc_kr_consistent = {
+  .format_version = INK_CHARSET_FORMAT_VERSION,
+  .kind = INK_CHARSET_KIND_MAPPED,
   .unicode_codes = false,
   .scheme = NK_SCHEME_EUC_KR,
   .fold_count = 132,

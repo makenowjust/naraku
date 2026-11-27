@@ -88,11 +88,11 @@ module CompatRules
   # convert, with the reason (`NOT_IN_RUBY_CONVERTER` or
   # `USER_DEFINED_CODE`; for tools/check_mappings.rb).
   # `linear` (consistent charsets only) is the area mapped by a formula per
-  # range: `{ form: 'NK_CHARSET_LINEAR_GB18030_FOUR_BYTE', ranges: [[first index,
+  # range: `{ form: 'INK_CHARSET_LINEAR_GB18030_FOUR_BYTE', ranges: [[first index,
   # last index, Unicode of first], ...], exceptions: { index => Unicode },
   # valid: first code..last code }` (`exceptions`, optional, are the indexes
   # out of the ranges with a character that does not fit them); its codes are
-  # not in `codes` and `unicode` (see nk_charset_linear_range_t).
+  # not in `codes` and `unicode` (see ink_charset_linear_range_t).
   # `direct_props` (consistent charsets only; code => the name of a set of
   # `DIRECT_PROPS_SETS` in tools/gen_consistent_charset.rb) are the codes
   # without a Unicode mapping whose properties are given directly (characters

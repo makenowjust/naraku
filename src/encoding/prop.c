@@ -83,7 +83,7 @@ nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_cprop_t* out_cprop) 
   return NK_SUCCESS;
 }
 
-bool nk_ranges_contain(const uint32_t* intervals, size_t len, uint32_t code) {
+bool ink_ranges_contain(const uint32_t* intervals, size_t len, uint32_t code) {
   size_t left = 0;
   size_t right = len;
   while (left < right) {

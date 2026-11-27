@@ -3,7 +3,7 @@
 // (tools/compat/mappings with the alignments of tools/compat_rules.rb), and the
 // case folding restricted to the characters of the charset.
 
-static const nk_charset_mapping_row_t CHARSET_CP855_CONSISTENT_MAPPING_ROWS[] = {
+static const ink_charset_mapping_row_t CHARSET_CP855_CONSISTENT_MAPPING_ROWS[] = {
   {0x0, 0x0, 256, 0},
 };
 
@@ -32,11 +32,11 @@ static const uint16_t CHARSET_CP855_CONSISTENT_MAPPING_VALUES[] = {
   0x427, 0xA7, 0x25A0, 0xA0,
 };
 
-static const nk_charset_mapping_t CHARSET_CP855_CONSISTENT_MAPPING_EXCEPTIONS[] = {
+static const ink_charset_mapping_t CHARSET_CP855_CONSISTENT_MAPPING_EXCEPTIONS[] = {
   {0, 0},
 };
 
-static const nk_charset_mapping_t CHARSET_CP855_CONSISTENT_REVERSE_MAPPINGS[] = {
+static const ink_charset_mapping_t CHARSET_CP855_CONSISTENT_REVERSE_MAPPINGS[] = {
   {0x41, 0x41}, {0x42, 0x42}, {0x43, 0x43}, {0x44, 0x44},
   {0x45, 0x45}, {0x46, 0x46}, {0x47, 0x47}, {0x48, 0x48},
   {0x49, 0x49}, {0x4A, 0x4A}, {0x4B, 0x4B}, {0x4C, 0x4C},
@@ -91,7 +91,7 @@ static const uint32_t CHARSET_CP855_CONSISTENT_PRIVATE_USE[] = {
   0, 0,
 };
 
-static const nk_charset_fold_t CHARSET_CP855_CONSISTENT_FOLDS[] = {
+static const ink_charset_fold_t CHARSET_CP855_CONSISTENT_FOLDS[] = {
   {0x41, 0, 1, {0x61, 0x0, 0x0}},
   {0x42, 0, 1, {0x62, 0x0, 0x0}},
   {0x43, 0, 1, {0x63, 0x0, 0x0}},
@@ -166,7 +166,7 @@ static const nk_charset_fold_t CHARSET_CP855_CONSISTENT_FOLDS[] = {
   {0xFC, 0, 1, {0xFB, 0x0, 0x0}},
 };
 
-static const nk_charset_unfold_t CHARSET_CP855_CONSISTENT_UNFOLDS[] = {
+static const ink_charset_unfold_t CHARSET_CP855_CONSISTENT_UNFOLDS[] = {
   {{0x61, 0x0, 0x0}, 0, 1, 0x41},
   {{0x62, 0x0, 0x0}, 0, 1, 0x42},
   {{0x63, 0x0, 0x0}, 0, 1, 0x43},
@@ -241,15 +241,15 @@ static const nk_charset_unfold_t CHARSET_CP855_CONSISTENT_UNFOLDS[] = {
   {{0xFB, 0x0, 0x0}, 0, 1, 0xFC},
 };
 
-static const nk_constant_start_set_t CHARSET_CP855_CONSISTENT_CONSTANT_START = {
+static const ink_constant_start_set_t CHARSET_CP855_CONSISTENT_CONSTANT_START = {
   .bytes = {0x0ULL, 0x7FFFFFEULL, 0x41402AAAAAAAAAAAULL, 0x1554555520AA0080ULL},
   .range_count = 0,
   .ranges = NULL,
 };
 
-static const nk_charset_t charset_cp855_consistent = {
-  .format_version = NK_CHARSET_FORMAT_VERSION,
-  .kind = NK_CHARSET_KIND_MAPPED,
+static const ink_charset_t charset_cp855_consistent = {
+  .format_version = INK_CHARSET_FORMAT_VERSION,
+  .kind = INK_CHARSET_KIND_MAPPED,
   .unicode_codes = false,
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .fold_count = 72,

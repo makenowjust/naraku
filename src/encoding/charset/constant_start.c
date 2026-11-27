@@ -1,10 +1,10 @@
 // The lookup of the codes that begin a constant name of Ruby in a charset
 // other than the Unicode charsets: the sets that the generators of the
-// charsets make (`nk_constant_start_set_t`).
+// charsets make (`ink_constant_start_set_t`).
 
 #include <naraku_charset_internal.h>
 
-bool nk_constant_start_set_contains(const nk_constant_start_set_t* set, uint32_t code) {
+bool ink_constant_start_set_contains(const ink_constant_start_set_t* set, uint32_t code) {
   if (code < 0x100) {
     return ((set->bytes[code / 64] >> (code % 64)) & 1) != 0;
   }

@@ -5,12 +5,12 @@
 
 #include <naraku_charset_internal.h>
 
-static const uint32_t NK_CHARSET_WINDOWS_31J_COMPAT_CONSTANT_START_RANGES[] = {
+static const uint32_t CHARSET_WINDOWS_31J_COMPAT_CONSTANT_START_RANGES[] = {
   0x8260, 0x8279, 0x839F, 0x83B6, 0x8440, 0x8460,
 };
 
-const nk_constant_start_set_t nk_charset_windows_31j_compat_constant_start = {
+const ink_constant_start_set_t ink_charset_windows_31j_compat_constant_start = {
   .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
   .range_count = 3,
-  .ranges = NK_CHARSET_WINDOWS_31J_COMPAT_CONSTANT_START_RANGES,
+  .ranges = CHARSET_WINDOWS_31J_COMPAT_CONSTANT_START_RANGES,
 };

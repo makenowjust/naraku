@@ -3,109 +3,109 @@
 // tools/compat/mappings) with the quirks of Onigmo kept for compatibility
 // (tools/compat_rules.rb): punct-property-is-posix-punct, single-byte-other-number-word, single-byte-soft-hyphen-punct, single-byte-section-pilcrow-not-punct, windows-125x-unassigned-c1-cntrl.
 
-static const uint32_t NK_CHARSET_WINDOWS_1257_COMPAT_ALPHA[] = {
+static const uint32_t CHARSET_WINDOWS_1257_COMPAT_ALPHA[] = {
   0x41, 0x5A, 0x61, 0x7A, 0x8E, 0x8E, 0xA8, 0xA8,
   0xAA, 0xAA, 0xAF, 0xAF, 0xB5, 0xB5, 0xB8, 0xB8,
   0xBA, 0xBA, 0xBF, 0xD6, 0xD8, 0xF6, 0xF8, 0xFE,
 };
 
-static const uint32_t NK_CHARSET_WINDOWS_1257_COMPAT_BLANK[] = {
+static const uint32_t CHARSET_WINDOWS_1257_COMPAT_BLANK[] = {
   0x9, 0x9, 0x20, 0x20, 0xA0, 0xA0,
 };
 
-static const uint32_t NK_CHARSET_WINDOWS_1257_COMPAT_CNTRL[] = {
+static const uint32_t CHARSET_WINDOWS_1257_COMPAT_CNTRL[] = {
   0x0, 0x1F, 0x7F, 0x7F, 0x81, 0x81, 0x83, 0x83,
   0x88, 0x88, 0x8A, 0x8A, 0x8C, 0x8C, 0x90, 0x90,
   0x98, 0x98, 0x9A, 0x9A, 0x9C, 0x9C, 0x9F, 0x9F,
 };
 
-static const uint32_t NK_CHARSET_WINDOWS_1257_COMPAT_DIGIT[] = {
+static const uint32_t CHARSET_WINDOWS_1257_COMPAT_DIGIT[] = {
   0x30, 0x39,
 };
 
-static const uint32_t NK_CHARSET_WINDOWS_1257_COMPAT_GRAPH[] = {
+static const uint32_t CHARSET_WINDOWS_1257_COMPAT_GRAPH[] = {
   0x21, 0x7E, 0x80, 0x80, 0x82, 0x82, 0x84, 0x87,
   0x89, 0x89, 0x8B, 0x8B, 0x8D, 0x8F, 0x91, 0x97,
   0x99, 0x99, 0x9B, 0x9B, 0x9D, 0x9E, 0xA2, 0xA4,
   0xA6, 0xFF,
 };
 
-static const uint32_t NK_CHARSET_WINDOWS_1257_COMPAT_LOWER[] = {
+static const uint32_t CHARSET_WINDOWS_1257_COMPAT_LOWER[] = {
   0x61, 0x7A, 0xB5, 0xB5, 0xB8, 0xB8, 0xBA, 0xBA,
   0xBF, 0xBF, 0xDF, 0xF6, 0xF8, 0xFE,
 };
 
-static const uint32_t NK_CHARSET_WINDOWS_1257_COMPAT_PRINT[] = {
+static const uint32_t CHARSET_WINDOWS_1257_COMPAT_PRINT[] = {
   0x20, 0x7E, 0x80, 0x80, 0x82, 0x82, 0x84, 0x87,
   0x89, 0x89, 0x8B, 0x8B, 0x8D, 0x8F, 0x91, 0x97,
   0x99, 0x99, 0x9B, 0x9B, 0x9D, 0x9E, 0xA0, 0xA0,
   0xA2, 0xA4, 0xA6, 0xFF,
 };
 
-static const uint32_t NK_CHARSET_WINDOWS_1257_COMPAT_XPOSIXPUNCT[] = {
+static const uint32_t CHARSET_WINDOWS_1257_COMPAT_XPOSIXPUNCT[] = {
   0x21, 0x2F, 0x3A, 0x40, 0x5B, 0x60, 0x7B, 0x7E,
   0x82, 0x82, 0x84, 0x87, 0x89, 0x89, 0x8B, 0x8B,
   0x91, 0x97, 0x9B, 0x9B, 0xAB, 0xAB, 0xAD, 0xAD,
   0xB7, 0xB7, 0xBB, 0xBB,
 };
 
-static const uint32_t NK_CHARSET_WINDOWS_1257_COMPAT_SPACE[] = {
+static const uint32_t CHARSET_WINDOWS_1257_COMPAT_SPACE[] = {
   0x9, 0xD, 0x20, 0x20, 0xA0, 0xA0,
 };
 
-static const uint32_t NK_CHARSET_WINDOWS_1257_COMPAT_UPPER[] = {
+static const uint32_t CHARSET_WINDOWS_1257_COMPAT_UPPER[] = {
   0x41, 0x5A, 0xA8, 0xA8, 0xAA, 0xAA, 0xAF, 0xAF,
   0xC0, 0xD6, 0xD8, 0xDE,
 };
 
-static const uint32_t NK_CHARSET_WINDOWS_1257_COMPAT_XDIGIT[] = {
+static const uint32_t CHARSET_WINDOWS_1257_COMPAT_XDIGIT[] = {
   0x30, 0x39, 0x41, 0x46, 0x61, 0x66,
 };
 
-static const uint32_t NK_CHARSET_WINDOWS_1257_COMPAT_WORD[] = {
+static const uint32_t CHARSET_WINDOWS_1257_COMPAT_WORD[] = {
   0x30, 0x39, 0x41, 0x5A, 0x5F, 0x5F, 0x61, 0x7A,
   0x8E, 0x8E, 0xA8, 0xA8, 0xAA, 0xAA, 0xAF, 0xAF,
   0xB2, 0xB3, 0xB5, 0xB5, 0xB8, 0xBA, 0xBC, 0xD6,
   0xD8, 0xF6, 0xF8, 0xFE,
 };
 
-static const uint32_t NK_CHARSET_WINDOWS_1257_COMPAT_ALNUM[] = {
+static const uint32_t CHARSET_WINDOWS_1257_COMPAT_ALNUM[] = {
   0x30, 0x39, 0x41, 0x5A, 0x61, 0x7A, 0x8E, 0x8E,
   0xA8, 0xA8, 0xAA, 0xAA, 0xAF, 0xAF, 0xB5, 0xB5,
   0xB8, 0xB8, 0xBA, 0xBA, 0xBF, 0xD6, 0xD8, 0xF6,
   0xF8, 0xFE,
 };
 
-static const uint32_t NK_CHARSET_WINDOWS_1257_COMPAT_ASCII[] = {
+static const uint32_t CHARSET_WINDOWS_1257_COMPAT_ASCII[] = {
   0x0, 0x7F,
 };
 
-static const uint32_t NK_CHARSET_WINDOWS_1257_COMPAT_PUNCT[] = {
+static const uint32_t CHARSET_WINDOWS_1257_COMPAT_PUNCT[] = {
   0x21, 0x2F, 0x3A, 0x40, 0x5B, 0x60, 0x7B, 0x7E,
   0x82, 0x82, 0x84, 0x87, 0x89, 0x89, 0x8B, 0x8B,
   0x91, 0x97, 0x9B, 0x9B, 0xAB, 0xAB, 0xAD, 0xAD,
   0xB7, 0xB7, 0xBB, 0xBB,
 };
 
-static const nk_charset_prop_t NK_CHARSET_WINDOWS_1257_COMPAT_PROPS[] = {
-  {NK_CPROP_ALPHA, 12, NK_CHARSET_WINDOWS_1257_COMPAT_ALPHA},
-  {NK_CPROP_BLANK, 3, NK_CHARSET_WINDOWS_1257_COMPAT_BLANK},
-  {NK_CPROP_CNTRL, 12, NK_CHARSET_WINDOWS_1257_COMPAT_CNTRL},
-  {NK_CPROP_DIGIT, 1, NK_CHARSET_WINDOWS_1257_COMPAT_DIGIT},
-  {NK_CPROP_GRAPH, 13, NK_CHARSET_WINDOWS_1257_COMPAT_GRAPH},
-  {NK_CPROP_LOWER, 7, NK_CHARSET_WINDOWS_1257_COMPAT_LOWER},
-  {NK_CPROP_PRINT, 14, NK_CHARSET_WINDOWS_1257_COMPAT_PRINT},
-  {NK_CPROP_XPOSIXPUNCT, 14, NK_CHARSET_WINDOWS_1257_COMPAT_XPOSIXPUNCT},
-  {NK_CPROP_SPACE, 3, NK_CHARSET_WINDOWS_1257_COMPAT_SPACE},
-  {NK_CPROP_UPPER, 6, NK_CHARSET_WINDOWS_1257_COMPAT_UPPER},
-  {NK_CPROP_XDIGIT, 3, NK_CHARSET_WINDOWS_1257_COMPAT_XDIGIT},
-  {NK_CPROP_WORD, 14, NK_CHARSET_WINDOWS_1257_COMPAT_WORD},
-  {NK_CPROP_ALNUM, 13, NK_CHARSET_WINDOWS_1257_COMPAT_ALNUM},
-  {NK_CPROP_ASCII, 1, NK_CHARSET_WINDOWS_1257_COMPAT_ASCII},
-  {NK_CPROP_PUNCT, 14, NK_CHARSET_WINDOWS_1257_COMPAT_PUNCT},
+static const ink_charset_prop_t CHARSET_WINDOWS_1257_COMPAT_PROPS[] = {
+  {NK_CPROP_ALPHA, 12, CHARSET_WINDOWS_1257_COMPAT_ALPHA},
+  {NK_CPROP_BLANK, 3, CHARSET_WINDOWS_1257_COMPAT_BLANK},
+  {NK_CPROP_CNTRL, 12, CHARSET_WINDOWS_1257_COMPAT_CNTRL},
+  {NK_CPROP_DIGIT, 1, CHARSET_WINDOWS_1257_COMPAT_DIGIT},
+  {NK_CPROP_GRAPH, 13, CHARSET_WINDOWS_1257_COMPAT_GRAPH},
+  {NK_CPROP_LOWER, 7, CHARSET_WINDOWS_1257_COMPAT_LOWER},
+  {NK_CPROP_PRINT, 14, CHARSET_WINDOWS_1257_COMPAT_PRINT},
+  {NK_CPROP_XPOSIXPUNCT, 14, CHARSET_WINDOWS_1257_COMPAT_XPOSIXPUNCT},
+  {NK_CPROP_SPACE, 3, CHARSET_WINDOWS_1257_COMPAT_SPACE},
+  {NK_CPROP_UPPER, 6, CHARSET_WINDOWS_1257_COMPAT_UPPER},
+  {NK_CPROP_XDIGIT, 3, CHARSET_WINDOWS_1257_COMPAT_XDIGIT},
+  {NK_CPROP_WORD, 14, CHARSET_WINDOWS_1257_COMPAT_WORD},
+  {NK_CPROP_ALNUM, 13, CHARSET_WINDOWS_1257_COMPAT_ALNUM},
+  {NK_CPROP_ASCII, 1, CHARSET_WINDOWS_1257_COMPAT_ASCII},
+  {NK_CPROP_PUNCT, 14, CHARSET_WINDOWS_1257_COMPAT_PUNCT},
 };
 
-static const nk_charset_fold_t NK_CHARSET_WINDOWS_1257_COMPAT_FOLDS[] = {
+static const ink_charset_fold_t CHARSET_WINDOWS_1257_COMPAT_FOLDS[] = {
   {0x41, 0, 1, {0x61, 0x0, 0x0}},
   {0x42, 0, 1, {0x62, 0x0, 0x0}},
   {0x43, 0, 1, {0x63, 0x0, 0x0}},
@@ -165,10 +165,10 @@ static const nk_charset_fold_t NK_CHARSET_WINDOWS_1257_COMPAT_FOLDS[] = {
   {0xDC, 0, 1, {0xFC, 0x0, 0x0}},
   {0xDD, 0, 1, {0xFD, 0x0, 0x0}},
   {0xDE, 0, 1, {0xFE, 0x0, 0x0}},
-  {0xDF, NK_CHARSET_FOLD_FULL_ONLY, 2, {0x73, 0x73, 0x0}},
+  {0xDF, INK_CHARSET_FOLD_FULL_ONLY, 2, {0x73, 0x73, 0x0}},
 };
 
-static const nk_charset_unfold_t NK_CHARSET_WINDOWS_1257_COMPAT_UNFOLDS[] = {
+static const ink_charset_unfold_t CHARSET_WINDOWS_1257_COMPAT_UNFOLDS[] = {
   {{0x61, 0x0, 0x0}, 0, 1, 0x41},
   {{0x62, 0x0, 0x0}, 0, 1, 0x42},
   {{0x63, 0x0, 0x0}, 0, 1, 0x43},
@@ -228,11 +228,11 @@ static const nk_charset_unfold_t NK_CHARSET_WINDOWS_1257_COMPAT_UNFOLDS[] = {
   {{0xFC, 0x0, 0x0}, 0, 1, 0xDC},
   {{0xFD, 0x0, 0x0}, 0, 1, 0xDD},
   {{0xFE, 0x0, 0x0}, 0, 1, 0xDE},
-  {{0x73, 0x73, 0x0}, NK_CHARSET_FOLD_FULL_ONLY, 2, 0xDF},
+  {{0x73, 0x73, 0x0}, INK_CHARSET_FOLD_FULL_ONLY, 2, 0xDF},
 };
 
 // The bits of the cprops 0..15 (NEWLINE, ALPHA, BLANK, CNTRL, DIGIT, GRAPH, LOWER, PRINT, XPOSIXPUNCT, SPACE, UPPER, XDIGIT, WORD, ALNUM, ASCII, PUNCT) of each byte.
-static const uint16_t NK_CHARSET_WINDOWS_1257_COMPAT_BYTE_CTYPES[256] = {
+static const uint16_t CHARSET_WINDOWS_1257_COMPAT_BYTE_CTYPES[256] = {
   0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x420C, 0x4208, 0x4208, 0x4208, 0x4208, 0x4008, 0x4008,
   0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008,
   0x4284, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0, 0xC1A0,
@@ -251,19 +251,19 @@ static const uint16_t NK_CHARSET_WINDOWS_1257_COMPAT_BYTE_CTYPES[256] = {
   0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0xA0, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0xA0,
 };
 
-const nk_charset_t nk_charset_windows_1257_compat = {
-  .format_version = NK_CHARSET_FORMAT_VERSION,
-  .kind = NK_CHARSET_KIND_TABLE,
+const ink_charset_t ink_charset_windows_1257_compat = {
+  .format_version = INK_CHARSET_FORMAT_VERSION,
+  .kind = INK_CHARSET_KIND_TABLE,
   .unicode_codes = false,
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .prop_count = 15,
-  .props = NK_CHARSET_WINDOWS_1257_COMPAT_PROPS,
+  .props = CHARSET_WINDOWS_1257_COMPAT_PROPS,
   .fold_count = 60,
-  .folds = NK_CHARSET_WINDOWS_1257_COMPAT_FOLDS,
+  .folds = CHARSET_WINDOWS_1257_COMPAT_FOLDS,
   .unfold_count = 60,
-  .unfolds = NK_CHARSET_WINDOWS_1257_COMPAT_UNFOLDS,
-  .constant_start = &nk_charset_windows_1257_compat_constant_start,
-  .byte_ctypes = NK_CHARSET_WINDOWS_1257_COMPAT_BYTE_CTYPES,
+  .unfolds = CHARSET_WINDOWS_1257_COMPAT_UNFOLDS,
+  .constant_start = &ink_charset_windows_1257_compat_constant_start,
+  .byte_ctypes = CHARSET_WINDOWS_1257_COMPAT_BYTE_CTYPES,
   .wide_ctypes = 0x0,
   .wide_first = 0x0,
   .wide_last = 0x0,

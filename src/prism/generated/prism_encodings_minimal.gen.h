@@ -2,12 +2,12 @@
 
 const nk_prism_encoding_t nk_prism_encoding_ascii_8bit = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
-  .constant_start = &nk_charset_ascii_constant_start,
+  .constant_start = &ink_charset_ascii_constant_start,
 };
 
 const nk_prism_encoding_t nk_prism_encoding_us_ascii = {
   .scheme = NK_SCHEME_US_ASCII,
-  .constant_start = &nk_charset_ascii_constant_start,
+  .constant_start = &ink_charset_ascii_constant_start,
 };
 
 const nk_prism_encoding_t nk_prism_encoding_utf_8 = {
@@ -17,10 +17,10 @@ const nk_prism_encoding_t nk_prism_encoding_utf_8 = {
 
 const nk_prism_encoding_t nk_prism_encoding_euc_jp = {
   .scheme = NK_SCHEME_EUC_JP,
-  .constant_start = &nk_charset_euc_jp_compat_constant_start,
+  .constant_start = &ink_charset_euc_jp_compat_constant_start,
 };
 
 const nk_prism_encoding_t nk_prism_encoding_windows_31j = {
   .scheme = NK_SCHEME_SHIFT_JIS,
-  .constant_start = &nk_charset_windows_31j_compat_constant_start,
+  .constant_start = &ink_charset_windows_31j_compat_constant_start,
 };

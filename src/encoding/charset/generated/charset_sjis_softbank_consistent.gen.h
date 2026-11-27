@@ -3,7 +3,7 @@
 // (tools/compat/mappings with the alignments of tools/compat_rules.rb), and the
 // case folding restricted to the characters of the charset.
 
-static const nk_charset_mapping_row_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_MAPPING_ROWS[] = {
+static const ink_charset_mapping_row_t CHARSET_SJIS_SOFTBANK_CONSISTENT_MAPPING_ROWS[] = {
   {0x0, 0x0, 224, 0}, {0x81, 0x40, 189, 224}, {0x82, 0x4F, 163, 413}, {0x83, 0x40, 151, 576},
   {0x84, 0x40, 127, 727}, {0x87, 0x40, 93, 854}, {0x88, 0x9F, 94, 947}, {0x89, 0x40, 189, 1041},
   {0x8A, 0x40, 189, 1230}, {0x8B, 0x40, 189, 1419}, {0x8C, 0x40, 189, 1608}, {0x8D, 0x40, 189, 1797},
@@ -20,7 +20,7 @@ static const nk_charset_mapping_row_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_MAPPIN
   {0xF9, 0x40, 189, 9458}, {0xFA, 0x40, 189, 9647}, {0xFB, 0x40, 189, 9836}, {0xFC, 0x40, 12, 10025},
 };
 
-static const uint16_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_MAPPING_VALUES[] = {
+static const uint16_t CHARSET_SJIS_SOFTBANK_CONSISTENT_MAPPING_VALUES[] = {
   0x0, 0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xA, 0xB,
   0xC, 0xD, 0xE, 0xF, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
   0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23,
@@ -860,7 +860,7 @@ static const uint16_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_MAPPING_VALUES[] = {
   0x9D70, 0x9D6B, 0xFA2D, 0x9E19, 0x9ED1,
 };
 
-static const nk_charset_mapping_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_MAPPING_EXCEPTIONS[] = {
+static const ink_charset_mapping_t CHARSET_SJIS_SOFTBANK_CONSISTENT_MAPPING_EXCEPTIONS[] = {
   {0xF041, 0x1F466},
   {0xF042, 0x1F467},
   {0xF043, 0x1F48B},
@@ -1619,7 +1619,7 @@ static const nk_charset_mapping_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_MAPPING_EX
   {0xFBD6, 0x1F463},
 };
 
-static const nk_charset_mapping_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_REVERSE_MAPPINGS[] = {
+static const ink_charset_mapping_t CHARSET_SJIS_SOFTBANK_CONSISTENT_REVERSE_MAPPINGS[] = {
   {0x41, 0x41}, {0x42, 0x42}, {0x43, 0x43}, {0x44, 0x44},
   {0x45, 0x45}, {0x46, 0x46}, {0x47, 0x47}, {0x48, 0x48},
   {0x49, 0x49}, {0x4A, 0x4A}, {0x4B, 0x4B}, {0x4C, 0x4C},
@@ -1687,12 +1687,12 @@ static const nk_charset_mapping_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_REVERSE_MA
   {0x8299, 0xFF59}, {0x829A, 0xFF5A},
 };
 
-static const uint32_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_SLOT_RANGES[] = {
+static const uint32_t CHARSET_SJIS_SOFTBANK_CONSISTENT_SLOT_RANGES[] = {
   0x8140, 0x84FC, 4, 0x8740, 0x879E, 0, 0x889F, 0xEAFC, 4, 0xED40, 0xEEFC, 1,
   0xF040, 0xF9FC, 3, 0xFA40, 0xFCFC, 2,
 };
 
-static const uint32_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_SEQUENCE_CODES[] = {
+static const uint32_t CHARSET_SJIS_SOFTBANK_CONSISTENT_SEQUENCE_CODES[] = {
   0xF2D9, 0xF2E5, 0xF2E6, 0xF2E7, 0xF2E8, 0xF2E9, 0xF2EA, 0xF2EB,
   0xF2EC, 0xF2ED, 0xF2EE, 0xF6E4, 0xF6E5, 0xF6E6, 0xF6E7, 0xF6E8,
   0xF6E9, 0xF6EA, 0xF6EB, 0xF6EC, 0xF6ED, 0xF7B0, 0xF7BC, 0xF7BD,
@@ -1701,7 +1701,7 @@ static const uint32_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_SEQUENCE_CODES[] = {
   0xFBB3, 0xFBB4,
 };
 
-static const uint32_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_VALID[] = {
+static const uint32_t CHARSET_SJIS_SOFTBANK_CONSISTENT_VALID[] = {
   0x0, 0x7F, 0xA1, 0xDF, 0x8140, 0x817E, 0x8180, 0x81FC,
   0x8240, 0x827E, 0x8280, 0x82FC, 0x8340, 0x837E, 0x8380, 0x83FC,
   0x8440, 0x847E, 0x8480, 0x84FC, 0x8540, 0x857E, 0x8580, 0x85FC,
@@ -1735,11 +1735,11 @@ static const uint32_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_VALID[] = {
   0xFC40, 0xFC7E, 0xFC80, 0xFCFC,
 };
 
-static const uint32_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_PRIVATE_USE[] = {
+static const uint32_t CHARSET_SJIS_SOFTBANK_CONSISTENT_PRIVATE_USE[] = {
   0, 0,
 };
 
-static const nk_charset_fold_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_FOLDS[] = {
+static const ink_charset_fold_t CHARSET_SJIS_SOFTBANK_CONSISTENT_FOLDS[] = {
   {0x41, 0, 1, {0x61, 0x0, 0x0}},
   {0x42, 0, 1, {0x62, 0x0, 0x0}},
   {0x43, 0, 1, {0x63, 0x0, 0x0}},
@@ -1881,7 +1881,7 @@ static const nk_charset_fold_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_FOLDS[] = {
   {0xFA53, 0, 1, {0xEEF8, 0x0, 0x0}},
 };
 
-static const nk_charset_unfold_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_UNFOLDS[] = {
+static const ink_charset_unfold_t CHARSET_SJIS_SOFTBANK_CONSISTENT_UNFOLDS[] = {
   {{0x61, 0x0, 0x0}, 0, 1, 0x41},
   {{0x62, 0x0, 0x0}, 0, 1, 0x42},
   {{0x63, 0x0, 0x0}, 0, 1, 0x43},
@@ -2023,43 +2023,43 @@ static const nk_charset_unfold_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_UNFOLDS[] =
   {{0xEEF8, 0x0, 0x0}, 0, 1, 0xFA53},
 };
 
-static const uint32_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_CONSTANT_START_RANGES[] = {
+static const uint32_t CHARSET_SJIS_SOFTBANK_CONSISTENT_CONSTANT_START_RANGES[] = {
   0x81F0, 0x81F0, 0x8260, 0x8279, 0x839F, 0x83B6, 0x8440, 0x8460,
   0x8754, 0x875D, 0xF1D4, 0xF1D4, 0xF790, 0xF790, 0xFA4A, 0xFA53,
   0xFBD2, 0xFBD3, 0xFBD5, 0xFBD5,
 };
 
-static const nk_constant_start_set_t NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_CONSTANT_START = {
+static const ink_constant_start_set_t CHARSET_SJIS_SOFTBANK_CONSISTENT_CONSTANT_START = {
   .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
   .range_count = 10,
-  .ranges = NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_CONSTANT_START_RANGES,
+  .ranges = CHARSET_SJIS_SOFTBANK_CONSISTENT_CONSTANT_START_RANGES,
 };
 
-const nk_charset_t nk_charset_sjis_softbank_consistent = {
-  .format_version = NK_CHARSET_FORMAT_VERSION,
-  .kind = NK_CHARSET_KIND_MAPPED,
+const ink_charset_t ink_charset_sjis_softbank_consistent = {
+  .format_version = INK_CHARSET_FORMAT_VERSION,
+  .kind = INK_CHARSET_KIND_MAPPED,
   .unicode_codes = false,
   .scheme = NK_SCHEME_SHIFT_JIS,
   .fold_count = 139,
   .sequence_case_maps = NULL,
-  .constant_start = &NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_CONSTANT_START,
-  .folds = NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_FOLDS,
+  .constant_start = &CHARSET_SJIS_SOFTBANK_CONSISTENT_CONSTANT_START,
+  .folds = CHARSET_SJIS_SOFTBANK_CONSISTENT_FOLDS,
   .unfold_count = 139,
-  .unfolds = NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_UNFOLDS,
+  .unfolds = CHARSET_SJIS_SOFTBANK_CONSISTENT_UNFOLDS,
   .mapping_row_count = 56,
-  .mapping_rows = NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_MAPPING_ROWS,
-  .mapping_values = NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_MAPPING_VALUES,
+  .mapping_rows = CHARSET_SJIS_SOFTBANK_CONSISTENT_MAPPING_ROWS,
+  .mapping_values = CHARSET_SJIS_SOFTBANK_CONSISTENT_MAPPING_VALUES,
   .mapping_exception_count = 756,
-  .mapping_exceptions = NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_MAPPING_EXCEPTIONS,
+  .mapping_exceptions = CHARSET_SJIS_SOFTBANK_CONSISTENT_MAPPING_EXCEPTIONS,
   .reverse_mapping_count = 258,
   .sequence_count = 42,
-  .sequence_codes = NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_SEQUENCE_CODES,
-  .reverse_mappings = NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_REVERSE_MAPPINGS,
+  .sequence_codes = CHARSET_SJIS_SOFTBANK_CONSISTENT_SEQUENCE_CODES,
+  .reverse_mappings = CHARSET_SJIS_SOFTBANK_CONSISTENT_REVERSE_MAPPINGS,
   .ascii_identity = true,
   .valid_count = 122,
-  .valid = NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_VALID,
+  .valid = CHARSET_SJIS_SOFTBANK_CONSISTENT_VALID,
   .private_use_count = 0,
-  .private_use = NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_PRIVATE_USE,
+  .private_use = CHARSET_SJIS_SOFTBANK_CONSISTENT_PRIVATE_USE,
   .slot_range_count = 6,
-  .slot_ranges = NK_CHARSET_SJIS_SOFTBANK_CONSISTENT_SLOT_RANGES,
+  .slot_ranges = CHARSET_SJIS_SOFTBANK_CONSISTENT_SLOT_RANGES,
 };

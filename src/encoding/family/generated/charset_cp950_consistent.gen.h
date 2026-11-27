@@ -3,7 +3,7 @@
 // (tools/compat/mappings with the alignments of tools/compat_rules.rb), and the
 // case folding restricted to the characters of the charset.
 
-static const nk_charset_mapping_row_t CHARSET_CP950_CONSISTENT_MAPPING_ROWS[] = {
+static const ink_charset_mapping_row_t CHARSET_CP950_CONSISTENT_MAPPING_ROWS[] = {
   {0x0, 0x0, 128, 0}, {0xA1, 0x40, 191, 128}, {0xA2, 0x40, 191, 319}, {0xA3, 0x40, 162, 510},
   {0xA4, 0x40, 191, 672}, {0xA5, 0x40, 191, 863}, {0xA6, 0x40, 191, 1054}, {0xA7, 0x40, 191, 1245},
   {0xA8, 0x40, 191, 1436}, {0xA9, 0x40, 191, 1627}, {0xAA, 0x40, 191, 1818}, {0xAB, 0x40, 191, 2009},
@@ -1538,11 +1538,11 @@ static const uint16_t CHARSET_CP950_CONSISTENT_MAPPING_VALUES[] = {
   0xE30C, 0xE30D, 0xE30E, 0xE30F, 0xE310,
 };
 
-static const nk_charset_mapping_t CHARSET_CP950_CONSISTENT_MAPPING_EXCEPTIONS[] = {
+static const ink_charset_mapping_t CHARSET_CP950_CONSISTENT_MAPPING_EXCEPTIONS[] = {
   {0, 0},
 };
 
-static const nk_charset_mapping_t CHARSET_CP950_CONSISTENT_REVERSE_MAPPINGS[] = {
+static const ink_charset_mapping_t CHARSET_CP950_CONSISTENT_REVERSE_MAPPINGS[] = {
   {0x41, 0x41}, {0x42, 0x42}, {0x43, 0x43}, {0x44, 0x44},
   {0x45, 0x45}, {0x46, 0x46}, {0x47, 0x47}, {0x48, 0x48},
   {0x49, 0x49}, {0x4A, 0x4A}, {0x4B, 0x4B}, {0x4C, 0x4C},
@@ -1649,7 +1649,7 @@ static const uint32_t CHARSET_CP950_CONSISTENT_PRIVATE_USE[] = {
   0, 0,
 };
 
-static const nk_charset_fold_t CHARSET_CP950_CONSISTENT_FOLDS[] = {
+static const ink_charset_fold_t CHARSET_CP950_CONSISTENT_FOLDS[] = {
   {0x41, 0, 1, {0x61, 0x0, 0x0}},
   {0x42, 0, 1, {0x62, 0x0, 0x0}},
   {0x43, 0, 1, {0x63, 0x0, 0x0}},
@@ -1728,7 +1728,7 @@ static const nk_charset_fold_t CHARSET_CP950_CONSISTENT_FOLDS[] = {
   {0xA35B, 0, 1, {0xA373, 0x0, 0x0}},
 };
 
-static const nk_charset_unfold_t CHARSET_CP950_CONSISTENT_UNFOLDS[] = {
+static const ink_charset_unfold_t CHARSET_CP950_CONSISTENT_UNFOLDS[] = {
   {{0x61, 0x0, 0x0}, 0, 1, 0x41},
   {{0x62, 0x0, 0x0}, 0, 1, 0x42},
   {{0x63, 0x0, 0x0}, 0, 1, 0x43},
@@ -1811,15 +1811,15 @@ static const uint32_t CHARSET_CP950_CONSISTENT_CONSTANT_START_RANGES[] = {
   0xA2B9, 0xA2C2, 0xA2CF, 0xA2E8, 0xA344, 0xA35B,
 };
 
-static const nk_constant_start_set_t CHARSET_CP950_CONSISTENT_CONSTANT_START = {
+static const ink_constant_start_set_t CHARSET_CP950_CONSISTENT_CONSTANT_START = {
   .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
   .range_count = 3,
   .ranges = CHARSET_CP950_CONSISTENT_CONSTANT_START_RANGES,
 };
 
-static const nk_charset_t charset_cp950_consistent = {
-  .format_version = NK_CHARSET_FORMAT_VERSION,
-  .kind = NK_CHARSET_KIND_MAPPED,
+static const ink_charset_t charset_cp950_consistent = {
+  .format_version = INK_CHARSET_FORMAT_VERSION,
+  .kind = INK_CHARSET_KIND_MAPPED,
   .unicode_codes = false,
   .scheme = NK_SCHEME_BIG5,
   .fold_count = 76,

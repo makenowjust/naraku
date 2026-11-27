@@ -49,14 +49,14 @@ end
 # The name of the charset of the tables `PREFIX_UNFOLDS` in the documentation:
 # `CHARSET_NAME_COMPAT` and `CHARSET_NAME_CONSISTENT` (and `CHARSET_ASCII`).
 def charset_label(prefix)
-  m = /\A(?:NK_)?CHARSET_(\w+?)(?:_(COMPAT|CONSISTENT))?\z/.match(prefix) or raise "unknown charset: #{prefix}"
+  m = /\ACHARSET_(\w+?)(?:_(COMPAT|CONSISTENT))?\z/.match(prefix) or raise "unknown charset: #{prefix}"
   m[2] ? "the #{m[2].downcase} charset of #{m[1].downcase}" : "the charset #{m[1].downcase}"
 end
 
 ENTRY = /\A\s*\{\{(0x\h+), (0x\h+), (0x\h+)\}, (\w+), (\d+), (0x\h+)\},\z/
 headers.each do |path|
   text = File.read(path)
-  text.scan(/static const nk_charset_unfold_t (\w+)_UNFOLDS\[\] = \{\n(.*?)\n\};/m) do |prefix, body|
+  text.scan(/static const ink_charset_unfold_t (\w+)_UNFOLDS\[\] = \{\n(.*?)\n\};/m) do |prefix, body|
     entries = body.lines.filter_map do |line|
       m = ENTRY.match(line.chomp)
       next unless m

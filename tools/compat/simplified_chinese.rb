@@ -196,7 +196,7 @@ module CompatRules
     align(name, unicode)
     ranges, exceptions = gb18030_four_byte
     codes = ((0x00..0x7F).to_a + GBK_DOUBLE_CODES).sort
-    linear = { form: 'NK_CHARSET_LINEAR_GB18030_FOUR_BYTE', ranges:, exceptions:,
+    linear = { form: 'INK_CHARSET_LINEAR_GB18030_FOUR_BYTE', ranges:, exceptions:,
                valid: gb18030_four_byte_code(0)..gb18030_four_byte_code(GB18030_LAST_POINTER) }
     Charset.new(name:, encoding: 'GB18030', codes:, unicode:, place: {}, linear:)
   end

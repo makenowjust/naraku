@@ -15,30 +15,39 @@
 /**
  * The version of the layout below. Increase it on any change of the layout.
  */
-#define NK_CHARSET_FORMAT_VERSION 11
+#define INK_CHARSET_FORMAT_VERSION 11
+
+/** A charset (`struct ink_charset` below; opaque in `naraku_encoding.h`). */
+typedef struct ink_charset ink_charset_t;
+
+/**
+ * The case mapping of strings of a compat charset (`struct
+ * ink_case_map_table` below; opaque in `naraku_encoding.h`).
+ */
+typedef struct ink_case_map_table ink_case_map_table_t;
 
 typedef enum {
   /**
    * The Unicode charset: tables generated from the UCD (`src/encoding/charset/unicode.c`),
    * up to `max_code`.
    */
-  NK_CHARSET_KIND_UNICODE = 1,
+  INK_CHARSET_KIND_UNICODE = 1,
   /** A table charset: sorted tables of properties and case folding (`src/encoding/charset/table.c`). */
-  NK_CHARSET_KIND_TABLE = 2,
+  INK_CHARSET_KIND_TABLE = 2,
   /**
    * A mapped charset: the consistent charset of a non-Unicode encoding, with a
    * table from codes to Unicode (the properties are derived from it) and a
    * table of case folding (`src/encoding/charset/mapped.c`). The sets of the
    * properties are derived at run time and cached by the host.
    */
-  NK_CHARSET_KIND_MAPPED = 3,
-} nk_charset_kind_t;
+  INK_CHARSET_KIND_MAPPED = 3,
+} ink_charset_kind_t;
 
 /** An entry of a sorted table between codes and Unicode characters. */
 typedef struct {
   uint32_t code;
   uint32_t unicode;
-} nk_charset_mapping_t;
+} ink_charset_mapping_t;
 
 /**
  * A row of the table from codes to Unicode of a mapped charset: the codes
@@ -51,22 +60,22 @@ typedef struct {
   uint16_t first;
   uint16_t count;
   uint32_t offset;
-} nk_charset_mapping_row_t;
+} ink_charset_mapping_row_t;
 
 /**
  * The forms of the linear ranges of a mapped charset: how a code of the area
- * mapped by the linear ranges gives its index (`nk_charset_linear_index`).
+ * mapped by the linear ranges gives its index (`ink_charset_linear_index`).
  */
 typedef enum {
   /** No linear ranges. */
-  NK_CHARSET_LINEAR_NONE = 0,
+  INK_CHARSET_LINEAR_NONE = 0,
   /**
    * The four-byte codes of GB18030 (b1 b2 b3 b4: 81..FE 30..39 81..FE 30..39),
    * by their index ((((b1 - 0x81) * 10 + b2 - 0x30) * 126 + b3 - 0x81) * 10 + b4
    * - 0x30), the "pointer" of the WHATWG Encoding Standard.
    */
-  NK_CHARSET_LINEAR_GB18030_FOUR_BYTE = 1,
-} nk_charset_linear_form_t;
+  INK_CHARSET_LINEAR_GB18030_FOUR_BYTE = 1,
+} ink_charset_linear_form_t;
 
 /**
  * A range of the linear ranges of a mapped charset: the codes of the indexes
@@ -76,7 +85,7 @@ typedef struct {
   uint32_t first;
   uint32_t last;
   uint32_t unicode;
-} nk_charset_linear_range_t;
+} ink_charset_linear_range_t;
 
 /**
  * A set of properties given directly to codes without a Unicode mapping
@@ -87,32 +96,32 @@ typedef struct {
 typedef struct {
   size_t cprop_count;
   const uint16_t* cprops;
-} nk_charset_direct_props_t;
+} ink_charset_direct_props_t;
 
 /** A code with properties given directly: the index of its set in `direct_props_sets`. */
 typedef struct {
   uint32_t code;
   uint32_t set;
-} nk_charset_direct_props_code_t;
+} ink_charset_direct_props_code_t;
 
 typedef struct {
   nk_cprop_t cprop;
   /** The number of the ranges (`intervals` has `len * 2` codes). */
   size_t len;
   const uint32_t* intervals;
-} nk_charset_prop_t;
+} ink_charset_prop_t;
 
 /**
  * The folding is used only for full case folding (`NK_FOLD_FULL`).
  */
-#define NK_CHARSET_FOLD_FULL_ONLY (1U << 0)
+#define INK_CHARSET_FOLD_FULL_ONLY (1U << 0)
 
 typedef struct {
   uint32_t code;
   uint8_t flags;
   uint8_t len;
   uint32_t to[NK_MAX_FOLD_LEN];
-} nk_charset_fold_t;
+} ink_charset_fold_t;
 
 /**
  * An entry of the reverse table of case folding: `code` folds to `to[0..len)`.
@@ -123,16 +132,16 @@ typedef struct {
   uint8_t flags;
   uint8_t len;
   uint32_t code;
-} nk_charset_unfold_t;
+} ink_charset_unfold_t;
 
 /**
  * The option of an entry of the case mapping table of a table charset.
  */
 typedef enum {
-  NK_CHARSET_CASE_MAP_OPTION_NONE = 0,
-  NK_CHARSET_CASE_MAP_OPTION_ASCII = 1,
-  NK_CHARSET_CASE_MAP_OPTION_TURKIC = 2,
-} nk_charset_case_map_option_t;
+  INK_CHARSET_CASE_MAP_OPTION_NONE = 0,
+  INK_CHARSET_CASE_MAP_OPTION_ASCII = 1,
+  INK_CHARSET_CASE_MAP_OPTION_TURKIC = 2,
+} ink_charset_case_map_option_t;
 
 /**
  * An entry of the case mapping table: `op` with `option` maps `code` to
@@ -146,7 +155,7 @@ typedef struct {
   uint8_t option;
   uint8_t len;
   uint32_t to[NK_MAX_CASEMAP_LEN];
-} nk_charset_case_map_t;
+} ink_charset_case_map_t;
 
 /**
  * The case mapping of strings of a table charset, apart from the charset: an
@@ -154,14 +163,14 @@ typedef struct {
  * without the case mapping of strings does not link it. Also the case
  * mapping of the codes mapped to a sequence in a mapped charset.
  */
-struct nk_case_map_table {
+struct ink_case_map_table {
   uint32_t format_version;
   /** Only the codes that change are listed, sorted by `code`, `op` and `option`. */
   size_t count;
-  const nk_charset_case_map_t* entries;
+  const ink_charset_case_map_t* entries;
   /**
    * For a charset of single-byte codes, the case mapping of each byte by the
-   * operation and the option (`NK_CHARSET_CASE_MAP_OPTION_*`): the first byte,
+   * operation and the option (`INK_CHARSET_CASE_MAP_OPTION_*`): the first byte,
    * and the second byte (or 0) in the high byte. NULL for the others.
    */
   const uint16_t (*bytes)[3][256];
@@ -176,15 +185,15 @@ struct nk_case_map_table {
  * `[from, to]` (2 entries each). The encodings for prism point to the sets of
  * their compat charsets (`naraku_prism.h`), without the charsets.
  */
-typedef struct nk_constant_start_set {
+typedef struct ink_constant_start_set {
   uint64_t bytes[4];
   size_t range_count;
   const uint32_t* ranges;
-} nk_constant_start_set_t;
+} ink_constant_start_set_t;
 
-struct nk_charset {
+struct ink_charset {
   uint32_t format_version;
-  nk_charset_kind_t kind;
+  ink_charset_kind_t kind;
   /**
    * The space of the codes: `true` for Unicode code points, `false` for the
    * codes of `scheme`.
@@ -192,12 +201,12 @@ struct nk_charset {
   bool unicode_codes;
   nk_scheme_t scheme;
 
-  // NK_CHARSET_KIND_UNICODE:
+  // INK_CHARSET_KIND_UNICODE:
 
   /**
    * The largest code: 0x10FFFF for the Unicode charset, and a smaller code for
    * a Unicode charset limited to the range `0..max_code`, with the tables of
-   * the Unicode charset and no data of its own (`NK_CHARSET_UNICODE_IS_LIMITED`).
+   * the Unicode charset and no data of its own (`INK_CHARSET_UNICODE_IS_LIMITED`).
    * A limited one is for the schemes of single-byte codes: the codes of the
    * scheme above `max_code` are not Unicode characters (the bytes 0x80..0xFF
    * of ASCII-8BIT are not U+0080..U+00FF), and are Cn as the codes without a
@@ -207,23 +216,23 @@ struct nk_charset {
    */
   uint32_t max_code;
 
-  // NK_CHARSET_KIND_TABLE:
+  // INK_CHARSET_KIND_TABLE:
 
   /** A few entries; searched linearly. */
   size_t prop_count;
-  const nk_charset_prop_t* props;
+  const ink_charset_prop_t* props;
   /** Sorted by `code`. */
   size_t fold_count;
-  const nk_charset_fold_t* folds;
+  const ink_charset_fold_t* folds;
   size_t unfold_count;
-  const nk_charset_unfold_t* unfolds;
+  const ink_charset_unfold_t* unfolds;
   /**
    * The codes that begin a constant name of Ruby; NULL for the Unicode
    * charsets (which answer by the versions of Unicode).
    */
-  const nk_constant_start_set_t* constant_start;
+  const ink_constant_start_set_t* constant_start;
   /**
-   * The cprops 0..15 (`NK_CTYPE_CPROP_COUNT`) of the codes 0..0xFF as bits,
+   * The cprops 0..15 (`INK_CTYPE_CPROP_COUNT`) of the codes 0..0xFF as bits,
    * for a charset of single-byte codes, and for a charset whose valid codes
    * above 0xFF all have the same cprops 0..15 (`wide_ctypes`). NULL for the
    * others.
@@ -240,21 +249,21 @@ struct nk_charset {
   uint32_t wide_first;
   uint32_t wide_last;
 
-  // NK_CHARSET_KIND_MAPPED (and `folds` and `unfolds` above):
+  // INK_CHARSET_KIND_MAPPED (and `folds` and `unfolds` above):
 
   /**
    * The case mapping of the codes mapped to a sequence, by sequence (the
    * others map through Unicode), or NULL.
    */
-  const nk_case_map_table_t* sequence_case_maps;
+  const ink_case_map_table_t* sequence_case_maps;
 
   /** The table from codes to Unicode, by rows (sorted by `row`). */
   size_t mapping_row_count;
-  const nk_charset_mapping_row_t* mapping_rows;
+  const ink_charset_mapping_row_t* mapping_rows;
   const uint16_t* mapping_values;
   /** The codes mapped out of the BMP, sorted by the code. */
   size_t mapping_exception_count;
-  const nk_charset_mapping_t* mapping_exceptions;
+  const ink_charset_mapping_t* mapping_exceptions;
   /**
    * The reverse table for the case mapping, sorted by the Unicode character:
    * the characters of the charset that a case mapping can give. A character
@@ -263,7 +272,7 @@ struct nk_charset {
    * the original code.
    */
   size_t reverse_mapping_count;
-  const nk_charset_mapping_t* reverse_mappings;
+  const ink_charset_mapping_t* reverse_mappings;
   /** Whether every ASCII code maps to the same Unicode character. */
   bool ascii_identity;
   /**
@@ -281,16 +290,16 @@ struct nk_charset {
    * of the area are not in the rows above; a code of the area out of the
    * ranges has no mapping, unless it is one of `linear_exceptions`.
    */
-  nk_charset_linear_form_t linear_form;
+  ink_charset_linear_form_t linear_form;
   size_t linear_range_count;
-  const nk_charset_linear_range_t* linear_ranges;
+  const ink_charset_linear_range_t* linear_ranges;
   /**
    * The indexes of the area out of the ranges that map to a character which
    * does not fit the ranges (GB18030: 0x8135F437 = U+E7C7), as `{index,
    * unicode}`, sorted by the index. A few entries.
    */
   size_t linear_exception_count;
-  const nk_charset_mapping_t* linear_exceptions;
+  const ink_charset_mapping_t* linear_exceptions;
   /** The valid codes of the scheme, as ranges `[from, to]` (2 entries each). */
   size_t valid_count;
   const uint32_t* valid;
@@ -306,8 +315,8 @@ struct nk_charset {
    * codes without a mapping.
    */
   size_t direct_props_code_count;
-  const nk_charset_direct_props_code_t* direct_props_codes;
-  const nk_charset_direct_props_t* direct_props_sets;
+  const ink_charset_direct_props_code_t* direct_props_codes;
+  const ink_charset_direct_props_t* direct_props_sets;
   /**
    * The slots (the areas of the charset components or of a vendor's table),
    * as `{first, last, index of the slot}` (3 entries each) sorted by `first`.
@@ -318,7 +327,7 @@ struct nk_charset {
 };
 
 /** The cprops 0..15 (from `NK_CPROP_NEWLINE` to `NK_CPROP_PUNCT`) have the tables of bits. */
-#define NK_CTYPE_CPROP_COUNT 16
+#define INK_CTYPE_CPROP_COUNT 16
 
 // ============================================================================
 //
@@ -326,158 +335,158 @@ struct nk_charset {
 //
 // ============================================================================
 
-extern const nk_charset_t nk_charset_unicode;
+extern const ink_charset_t ink_charset_unicode;
 /**
  * The Unicode charset limited to 0x00..0x7F: the consistent charset of
  * US-ASCII and ASCII-8BIT.
  */
-extern const nk_charset_t nk_charset_unicode_ascii;
+extern const ink_charset_t ink_charset_unicode_ascii;
 
 /** Whether the Unicode charset `cs` is limited to a range below 0x10FFFF. */
-#define NK_CHARSET_UNICODE_IS_LIMITED(cs) ((cs)->max_code < 0x10FFFF)
+#define INK_CHARSET_UNICODE_IS_LIMITED(cs) ((cs)->max_code < 0x10FFFF)
 
 // The compat charsets (src/encoding/charset/compat.c) and their case mapping of strings
 // (src/encoding/charset/case_maps_compat.c).
 // The sets of the codes that begin a constant name of the compat charsets
 // (src/prism/prism.c and src/prism/others.c, with the encodings for prism that point
 // to them).
-extern const nk_constant_start_set_t nk_charset_ascii_constant_start;
-extern const nk_constant_start_set_t nk_charset_iso_8859_1_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_shift_jis_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_euc_jp_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_windows_31j_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_euc_kr_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_cp949_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_gb2312_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_gb12345_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_gbk_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_gb18030_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_iso_8859_2_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_iso_8859_3_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_iso_8859_4_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_iso_8859_5_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_iso_8859_6_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_iso_8859_7_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_iso_8859_8_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_iso_8859_9_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_iso_8859_10_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_iso_8859_11_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_iso_8859_13_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_iso_8859_14_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_iso_8859_15_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_iso_8859_16_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_windows_1250_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_windows_1251_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_windows_1252_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_windows_1253_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_windows_1254_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_windows_1255_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_windows_1256_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_windows_1257_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_windows_874_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_koi8_r_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_koi8_u_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_emacs_mule_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_big5_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_big5_hkscs_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_big5_uao_compat_constant_start;
-extern const nk_constant_start_set_t nk_charset_euc_tw_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_ascii_constant_start;
+extern const ink_constant_start_set_t ink_charset_iso_8859_1_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_shift_jis_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_euc_jp_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_windows_31j_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_euc_kr_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_cp949_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_gb2312_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_gb12345_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_gbk_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_gb18030_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_iso_8859_2_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_iso_8859_3_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_iso_8859_4_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_iso_8859_5_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_iso_8859_6_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_iso_8859_7_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_iso_8859_8_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_iso_8859_9_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_iso_8859_10_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_iso_8859_11_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_iso_8859_13_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_iso_8859_14_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_iso_8859_15_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_iso_8859_16_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_windows_1250_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_windows_1251_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_windows_1252_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_windows_1253_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_windows_1254_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_windows_1255_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_windows_1256_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_windows_1257_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_windows_874_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_koi8_r_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_koi8_u_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_emacs_mule_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_big5_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_big5_hkscs_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_big5_uao_compat_constant_start;
+extern const ink_constant_start_set_t ink_charset_euc_tw_compat_constant_start;
 
-extern const nk_charset_t nk_charset_ascii;
-extern const nk_charset_t nk_charset_iso_8859_1_compat;
-extern const nk_charset_t nk_charset_shift_jis_compat;
-extern const nk_charset_t nk_charset_euc_jp_compat;
-extern const nk_charset_t nk_charset_windows_31j_compat;
-extern const nk_charset_t nk_charset_euc_kr_compat;
-extern const nk_charset_t nk_charset_cp949_compat;
-extern const nk_charset_t nk_charset_gb2312_compat;
-extern const nk_charset_t nk_charset_gb12345_compat;
-extern const nk_charset_t nk_charset_gbk_compat;
-extern const nk_charset_t nk_charset_gb18030_compat;
-extern const nk_charset_t nk_charset_big5_compat;
-extern const nk_charset_t nk_charset_big5_hkscs_compat;
-extern const nk_charset_t nk_charset_big5_uao_compat;
-extern const nk_charset_t nk_charset_euc_tw_compat;
-extern const nk_charset_t nk_charset_emacs_mule_compat;
-extern const nk_charset_t nk_charset_iso_8859_2_compat;
-extern const nk_charset_t nk_charset_iso_8859_3_compat;
-extern const nk_charset_t nk_charset_iso_8859_4_compat;
-extern const nk_charset_t nk_charset_iso_8859_5_compat;
-extern const nk_charset_t nk_charset_iso_8859_6_compat;
-extern const nk_charset_t nk_charset_iso_8859_7_compat;
-extern const nk_charset_t nk_charset_iso_8859_8_compat;
-extern const nk_charset_t nk_charset_iso_8859_9_compat;
-extern const nk_charset_t nk_charset_iso_8859_10_compat;
-extern const nk_charset_t nk_charset_iso_8859_11_compat;
-extern const nk_charset_t nk_charset_iso_8859_13_compat;
-extern const nk_charset_t nk_charset_iso_8859_14_compat;
-extern const nk_charset_t nk_charset_iso_8859_15_compat;
-extern const nk_charset_t nk_charset_iso_8859_16_compat;
-extern const nk_charset_t nk_charset_koi8_r_compat;
-extern const nk_charset_t nk_charset_koi8_u_compat;
-extern const nk_charset_t nk_charset_windows_1250_compat;
-extern const nk_charset_t nk_charset_windows_1251_compat;
-extern const nk_charset_t nk_charset_windows_1252_compat;
-extern const nk_charset_t nk_charset_windows_1253_compat;
-extern const nk_charset_t nk_charset_windows_1254_compat;
-extern const nk_charset_t nk_charset_windows_1255_compat;
-extern const nk_charset_t nk_charset_windows_1256_compat;
-extern const nk_charset_t nk_charset_windows_1257_compat;
-extern const nk_charset_t nk_charset_windows_874_compat;
-extern const nk_case_map_table_t nk_charset_ascii_case_maps;
-extern const nk_case_map_table_t nk_charset_iso_8859_1_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_shift_jis_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_euc_jp_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_windows_31j_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_euc_kr_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_cp949_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_gb2312_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_gb12345_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_gbk_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_gb18030_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_big5_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_big5_hkscs_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_big5_uao_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_euc_tw_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_emacs_mule_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_iso_8859_2_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_iso_8859_3_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_iso_8859_4_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_iso_8859_5_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_iso_8859_6_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_iso_8859_7_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_iso_8859_8_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_iso_8859_9_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_iso_8859_10_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_iso_8859_11_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_iso_8859_13_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_iso_8859_14_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_iso_8859_15_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_iso_8859_16_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_koi8_r_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_koi8_u_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_windows_1250_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_windows_1251_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_windows_1252_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_windows_1253_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_windows_1254_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_windows_1255_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_windows_1256_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_windows_1257_compat_case_maps;
-extern const nk_case_map_table_t nk_charset_windows_874_compat_case_maps;
+extern const ink_charset_t ink_charset_ascii;
+extern const ink_charset_t ink_charset_iso_8859_1_compat;
+extern const ink_charset_t ink_charset_shift_jis_compat;
+extern const ink_charset_t ink_charset_euc_jp_compat;
+extern const ink_charset_t ink_charset_windows_31j_compat;
+extern const ink_charset_t ink_charset_euc_kr_compat;
+extern const ink_charset_t ink_charset_cp949_compat;
+extern const ink_charset_t ink_charset_gb2312_compat;
+extern const ink_charset_t ink_charset_gb12345_compat;
+extern const ink_charset_t ink_charset_gbk_compat;
+extern const ink_charset_t ink_charset_gb18030_compat;
+extern const ink_charset_t ink_charset_big5_compat;
+extern const ink_charset_t ink_charset_big5_hkscs_compat;
+extern const ink_charset_t ink_charset_big5_uao_compat;
+extern const ink_charset_t ink_charset_euc_tw_compat;
+extern const ink_charset_t ink_charset_emacs_mule_compat;
+extern const ink_charset_t ink_charset_iso_8859_2_compat;
+extern const ink_charset_t ink_charset_iso_8859_3_compat;
+extern const ink_charset_t ink_charset_iso_8859_4_compat;
+extern const ink_charset_t ink_charset_iso_8859_5_compat;
+extern const ink_charset_t ink_charset_iso_8859_6_compat;
+extern const ink_charset_t ink_charset_iso_8859_7_compat;
+extern const ink_charset_t ink_charset_iso_8859_8_compat;
+extern const ink_charset_t ink_charset_iso_8859_9_compat;
+extern const ink_charset_t ink_charset_iso_8859_10_compat;
+extern const ink_charset_t ink_charset_iso_8859_11_compat;
+extern const ink_charset_t ink_charset_iso_8859_13_compat;
+extern const ink_charset_t ink_charset_iso_8859_14_compat;
+extern const ink_charset_t ink_charset_iso_8859_15_compat;
+extern const ink_charset_t ink_charset_iso_8859_16_compat;
+extern const ink_charset_t ink_charset_koi8_r_compat;
+extern const ink_charset_t ink_charset_koi8_u_compat;
+extern const ink_charset_t ink_charset_windows_1250_compat;
+extern const ink_charset_t ink_charset_windows_1251_compat;
+extern const ink_charset_t ink_charset_windows_1252_compat;
+extern const ink_charset_t ink_charset_windows_1253_compat;
+extern const ink_charset_t ink_charset_windows_1254_compat;
+extern const ink_charset_t ink_charset_windows_1255_compat;
+extern const ink_charset_t ink_charset_windows_1256_compat;
+extern const ink_charset_t ink_charset_windows_1257_compat;
+extern const ink_charset_t ink_charset_windows_874_compat;
+extern const ink_case_map_table_t ink_charset_ascii_case_maps;
+extern const ink_case_map_table_t ink_charset_iso_8859_1_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_shift_jis_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_euc_jp_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_windows_31j_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_euc_kr_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_cp949_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_gb2312_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_gb12345_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_gbk_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_gb18030_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_big5_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_big5_hkscs_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_big5_uao_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_euc_tw_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_emacs_mule_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_iso_8859_2_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_iso_8859_3_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_iso_8859_4_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_iso_8859_5_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_iso_8859_6_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_iso_8859_7_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_iso_8859_8_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_iso_8859_9_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_iso_8859_10_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_iso_8859_11_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_iso_8859_13_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_iso_8859_14_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_iso_8859_15_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_iso_8859_16_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_koi8_r_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_koi8_u_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_windows_1250_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_windows_1251_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_windows_1252_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_windows_1253_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_windows_1254_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_windows_1255_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_windows_1256_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_windows_1257_compat_case_maps;
+extern const ink_case_map_table_t ink_charset_windows_874_compat_case_maps;
 
 // The consistent charsets of the Japanese encodings of src/encoding/encoding.c (src/encoding/charset/consistent.c).
-extern const nk_charset_t nk_charset_iso_8859_1_consistent;
-extern const nk_charset_t nk_charset_shift_jis_consistent;
-extern const nk_charset_t nk_charset_euc_jp_consistent;
-extern const nk_charset_t nk_charset_windows_31j_consistent;
-extern const nk_charset_t nk_charset_sjis_docomo_consistent;
-extern const nk_charset_t nk_charset_sjis_kddi_consistent;
-extern const nk_charset_t nk_charset_sjis_softbank_consistent;
-extern const nk_charset_t nk_charset_cp51932_consistent;
-extern const nk_charset_t nk_charset_eucjp_ms_consistent;
-extern const nk_charset_t nk_charset_euc_jis_2004_consistent;
-extern const nk_charset_t nk_charset_shift_jis_2004_consistent;
+extern const ink_charset_t ink_charset_iso_8859_1_consistent;
+extern const ink_charset_t ink_charset_shift_jis_consistent;
+extern const ink_charset_t ink_charset_euc_jp_consistent;
+extern const ink_charset_t ink_charset_windows_31j_consistent;
+extern const ink_charset_t ink_charset_sjis_docomo_consistent;
+extern const ink_charset_t ink_charset_sjis_kddi_consistent;
+extern const ink_charset_t ink_charset_sjis_softbank_consistent;
+extern const ink_charset_t ink_charset_cp51932_consistent;
+extern const ink_charset_t ink_charset_eucjp_ms_consistent;
+extern const ink_charset_t ink_charset_euc_jis_2004_consistent;
+extern const ink_charset_t ink_charset_shift_jis_2004_consistent;
 
 // ============================================================================
 //
@@ -488,12 +497,12 @@ extern const nk_charset_t nk_charset_shift_jis_2004_consistent;
 /**
  * Returns whether `code` is in the ranges.
  */
-bool nk_ranges_contain(const uint32_t* intervals, size_t len, uint32_t code);
+bool ink_ranges_contain(const uint32_t* intervals, size_t len, uint32_t code);
 
-nk_prop_kind_t nk_charset_unicode_prop_kind(nk_cprop_t cprop);
-nk_error_t nk_charset_unicode_prop_ranges(nk_cprop_t cprop, nk_ranges_t* out_ranges);
-size_t nk_charset_unicode_fold(nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes);
-size_t nk_charset_unicode_unfold(
+nk_prop_kind_t ink_charset_unicode_prop_kind(nk_cprop_t cprop);
+nk_error_t ink_charset_unicode_prop_ranges(nk_cprop_t cprop, nk_ranges_t* out_ranges);
+size_t ink_charset_unicode_fold(nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes);
+size_t ink_charset_unicode_unfold(
   nk_fold_flag_t flags,
   const uint32_t* codes,
   size_t len,
@@ -503,58 +512,58 @@ size_t nk_charset_unicode_unfold(
 );
 /**
  * The classes of a code for the conditions of the case mapping (the Unicode
- * Standard, 3.13, Table 3-17): `NK_CASE_CONTEXT_*` (bitwise OR).
+ * Standard, 3.13, Table 3-17): `INK_CASE_CONTEXT_*` (bitwise OR).
  */
 enum {
-  NK_CASE_CONTEXT_CASED = 1U << 0,
-  NK_CASE_CONTEXT_CASE_IGNORABLE = 1U << 1,
-  NK_CASE_CONTEXT_SOFT_DOTTED = 1U << 2,
-  NK_CASE_CONTEXT_CCC_ZERO = 1U << 3,  /**< Canonical_Combining_Class 0 */
-  NK_CASE_CONTEXT_CCC_ABOVE = 1U << 4, /**< Canonical_Combining_Class 230 (Above) */
+  INK_CASE_CONTEXT_CASED = 1U << 0,
+  INK_CASE_CONTEXT_CASE_IGNORABLE = 1U << 1,
+  INK_CASE_CONTEXT_SOFT_DOTTED = 1U << 2,
+  INK_CASE_CONTEXT_CCC_ZERO = 1U << 3,  /**< Canonical_Combining_Class 0 */
+  INK_CASE_CONTEXT_CCC_ABOVE = 1U << 4, /**< Canonical_Combining_Class 230 (Above) */
   /** Not a context: the first code of a 2-code folding (e.g. `s` of "ss"). */
-  NK_CASE_INFO_UNFOLD2_HEAD = 1U << 5,
+  INK_CASE_INFO_UNFOLD2_HEAD = 1U << 5,
   /** Not a context: the first code of a 3-code folding. */
-  NK_CASE_INFO_UNFOLD3_HEAD = 1U << 6,
+  INK_CASE_INFO_UNFOLD3_HEAD = 1U << 6,
 };
-uint8_t nk_charset_unicode_case_context_classes(uint32_t code);
+uint8_t ink_charset_unicode_case_context_classes(uint32_t code);
 
 /**
  * The information of a code for the case mapping of the Unicode charset: its
  * item (0 for none, a fold item i as i + 1, or a case map item j as
- * `NK_UNICODE_CASE_INFO_CASE_MAP_ITEM | (j + 1)`) and its classes
- * (`NK_CASE_CONTEXT_*`). `NK_UNICODE_CASE_INFOS[nk_unicode_case_info_index(code)]`
+ * `INK_UNICODE_CASE_INFO_CASE_MAP_ITEM | (j + 1)`) and its classes
+ * (`INK_CASE_CONTEXT_*`). `INK_UNICODE_CASE_INFOS[ink_unicode_case_info_index(code)]`
  * (src/encoding/generated/case_info_unicode.gen.h) is the information of `code` (< 0x110000).
  */
-struct nk_unicode_case_info {
+struct ink_unicode_case_info {
   uint16_t item;
   uint8_t classes;
 };
-#define NK_UNICODE_CASE_INFO_CASE_MAP_ITEM 0x8000
-extern const struct nk_unicode_case_info NK_UNICODE_CASE_INFOS[];
+#define INK_UNICODE_CASE_INFO_CASE_MAP_ITEM 0x8000
+extern const struct ink_unicode_case_info INK_UNICODE_CASE_INFOS[];
 
 /**
  * The conditions of SpecialCasing.txt, as bits of a `satisfied` set
- * (`NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_*)`).
+ * (`INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_*)`).
  */
 enum {
-  NK_CASE_CONDITION_NONE = 0, /**< always satisfied */
-  NK_CASE_CONDITION_FINAL_SIGMA = 1,
-  NK_CASE_CONDITION_AFTER_SOFT_DOTTED = 2,
-  NK_CASE_CONDITION_MORE_ABOVE = 3,
-  NK_CASE_CONDITION_BEFORE_DOT = 4,
-  NK_CASE_CONDITION_NOT_BEFORE_DOT = 5,
-  NK_CASE_CONDITION_AFTER_I = 6,
+  INK_CASE_CONDITION_NONE = 0, /**< always satisfied */
+  INK_CASE_CONDITION_FINAL_SIGMA = 1,
+  INK_CASE_CONDITION_AFTER_SOFT_DOTTED = 2,
+  INK_CASE_CONDITION_MORE_ABOVE = 3,
+  INK_CASE_CONDITION_BEFORE_DOT = 4,
+  INK_CASE_CONDITION_NOT_BEFORE_DOT = 5,
+  INK_CASE_CONDITION_AFTER_I = 6,
 };
-#define NK_CASE_CONDITION_BIT(condition) (1U << (condition))
+#define INK_CASE_CONDITION_BIT(condition) (1U << (condition))
 /** The conditions that hold for a code without context (alone in the text). */
-#define NK_CASE_CONDITIONS_ISOLATED \
-  (NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_NONE) | NK_CASE_CONDITION_BIT(NK_CASE_CONDITION_NOT_BEFORE_DOT))
+#define INK_CASE_CONDITIONS_ISOLATED \
+  (INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_NONE) | INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_NOT_BEFORE_DOT))
 
 /**
  * Returns the conditions the conditional mappings of `code` use with `op` and
  * `tailoring` (0 if `code` has none).
  */
-uint32_t nk_charset_unicode_case_conditions(nk_casemap_op_t op, nk_casemap_tailoring_t tailoring, uint32_t code);
+uint32_t ink_charset_unicode_case_conditions(nk_casemap_op_t op, nk_casemap_tailoring_t tailoring, uint32_t code);
 
 /**
  * Maps the case of `code`, where `satisfied` is the set of the conditions that
@@ -566,69 +575,69 @@ uint32_t nk_charset_unicode_case_conditions(nk_casemap_op_t op, nk_casemap_tailo
  * `NK_CASEMAP_FOLD`) of `code`: always one code. `NK_CASEMAP_CAPITALIZE` is the
  * titlecase.
  */
-size_t nk_charset_unicode_case_map_simple(nk_casemap_op_t op, uint32_t code, uint32_t* out_codes);
+size_t ink_charset_unicode_case_map_simple(nk_casemap_op_t op, uint32_t code, uint32_t* out_codes);
 
-/** Whether `code` has `cprop` (less than `NK_CTYPE_CPROP_COUNT`), with one lookup. */
-bool nk_charset_unicode_has_ctype(uint32_t code, nk_cprop_t cprop);
+/** Whether `code` has `cprop` (less than `INK_CTYPE_CPROP_COUNT`), with one lookup. */
+bool ink_charset_unicode_has_ctype(uint32_t code, nk_cprop_t cprop);
 
-size_t nk_charset_unicode_case_map(
+size_t ink_charset_unicode_case_map(
   nk_casemap_op_t op,
   nk_casemap_tailoring_t tailoring,
   uint32_t code,
   uint32_t satisfied,
   uint32_t* out_codes
 );
-nk_error_t nk_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data);
+nk_error_t ink_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data);
 
-#define NK_CHARSET_UNMAPPED UINT32_MAX
-/** The Unicode character of `code` in a mapped charset, or `NK_CHARSET_UNMAPPED`. */
-uint32_t nk_charset_mapped_to_unicode(const nk_charset_t* cs, uint32_t code);
-/** The Unicode character of `code` for the case, or `NK_CHARSET_UNMAPPED` (also for a sequence). */
-uint32_t nk_charset_mapped_case_unicode(const nk_charset_t* cs, uint32_t code);
+#define INK_CHARSET_UNMAPPED UINT32_MAX
+/** The Unicode character of `code` in a mapped charset, or `INK_CHARSET_UNMAPPED`. */
+uint32_t ink_charset_mapped_to_unicode(const ink_charset_t* cs, uint32_t code);
+/** The Unicode character of `code` for the case, or `INK_CHARSET_UNMAPPED` (also for a sequence). */
+uint32_t ink_charset_mapped_case_unicode(const ink_charset_t* cs, uint32_t code);
 /**
  * The index of `code` in the area of the linear ranges of `form`, or
- * `NK_CHARSET_UNMAPPED` if `code` is not in the area.
+ * `INK_CHARSET_UNMAPPED` if `code` is not in the area.
  */
-uint32_t nk_charset_linear_index(nk_charset_linear_form_t form, uint32_t code);
+uint32_t ink_charset_linear_index(ink_charset_linear_form_t form, uint32_t code);
 /**
  * The code of the Unicode character `u` in a mapped charset for the case
  * mapping of `original`: the one in the slot of `original` if any, or its
- * code in encoding (also when `original` is `NK_CHARSET_UNMAPPED`), or
- * `NK_CHARSET_UNMAPPED` if it has none.
+ * code in encoding (also when `original` is `INK_CHARSET_UNMAPPED`), or
+ * `INK_CHARSET_UNMAPPED` if it has none.
  */
-uint32_t nk_charset_mapped_from_unicode_near(const nk_charset_t* cs, uint32_t u, uint32_t original);
-nk_prop_kind_t nk_charset_mapped_prop_kind(nk_cprop_t cprop);
-bool nk_charset_mapped_has(const nk_charset_t* cs, uint32_t code, nk_cprop_t cprop);
+uint32_t ink_charset_mapped_from_unicode_near(const ink_charset_t* cs, uint32_t u, uint32_t original);
+nk_prop_kind_t ink_charset_mapped_prop_kind(nk_cprop_t cprop);
+bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_cprop_t cprop);
 /**
  * Derives the ranges of `cprop` in the code space of a mapped charset, into a
  * newly allocated array (`*out_intervals`, 2 entries per range; free it with
  * `free`). Returns `NK_ERR_MEMORY_ALLOCATION_FAILED` on failure.
  */
 nk_error_t
-nk_charset_mapped_prop_ranges(const nk_charset_t* cs, nk_cprop_t cprop, uint32_t** out_intervals, size_t* out_len);
+ink_charset_mapped_prop_ranges(const ink_charset_t* cs, nk_cprop_t cprop, uint32_t** out_intervals, size_t* out_len);
 /**
  * Whether `code` of the scheme `scheme` has `cprop` in the limited Unicode
- * charset `cs` (`NK_CHARSET_UNICODE_IS_LIMITED`): a code up to `max_code` has
+ * charset `cs` (`INK_CHARSET_UNICODE_IS_LIMITED`): a code up to `max_code` has
  * the properties of its Unicode character, and a code of the scheme above it
  * is Cn.
  */
-bool nk_charset_unicode_limited_has(const nk_charset_t* cs, nk_scheme_t scheme, uint32_t code, nk_cprop_t cprop);
+bool ink_charset_unicode_limited_has(const ink_charset_t* cs, nk_scheme_t scheme, uint32_t code, nk_cprop_t cprop);
 /**
  * Derives the ranges of `cprop` in the limited Unicode charset `cs` with the
- * scheme `scheme`, as `nk_charset_mapped_prop_ranges`.
+ * scheme `scheme`, as `ink_charset_mapped_prop_ranges`.
  */
-nk_error_t nk_charset_unicode_limited_prop_ranges(
-  const nk_charset_t* cs,
+nk_error_t ink_charset_unicode_limited_prop_ranges(
+  const ink_charset_t* cs,
   nk_scheme_t scheme,
   nk_cprop_t cprop,
   uint32_t** out_intervals,
   size_t* out_len
 );
 
-const nk_charset_prop_t* nk_charset_table_find_prop(const nk_charset_t* cs, nk_cprop_t cprop);
-size_t nk_charset_table_fold(const nk_charset_t* cs, nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes);
-size_t nk_charset_table_unfold(
-  const nk_charset_t* cs,
+const ink_charset_prop_t* ink_charset_table_find_prop(const ink_charset_t* cs, nk_cprop_t cprop);
+size_t ink_charset_table_fold(const ink_charset_t* cs, nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes);
+size_t ink_charset_table_unfold(
+  const ink_charset_t* cs,
   nk_fold_flag_t flags,
   const uint32_t* codes,
   size_t len,
@@ -639,17 +648,21 @@ size_t nk_charset_table_unfold(
 /**
  * Maps the case of `code` by the case map table `table` (NULL: no mapping).
  */
-size_t nk_charset_table_case_map(
-  const nk_case_map_table_t* table,
+size_t ink_charset_table_case_map(
+  const ink_case_map_table_t* table,
   nk_casemap_op_t op,
   nk_casemap_tailoring_t tailoring,
   uint32_t code,
   uint32_t* out_codes
 );
 /** Whether `code` is in the set of the codes that begin a constant name `set`. */
-bool nk_constant_start_set_contains(const nk_constant_start_set_t* set, uint32_t code);
+bool ink_constant_start_set_contains(const ink_constant_start_set_t* set, uint32_t code);
 
-nk_error_t
-nk_charset_table_each_fold(const nk_charset_t* cs, nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data);
+nk_error_t ink_charset_table_each_fold(
+  const ink_charset_t* cs,
+  nk_fold_flag_t flags,
+  nk_fold_callback_t callback,
+  void* user_data
+);
 
 #endif  // NARAKU_CHARSET_INTERNAL_H

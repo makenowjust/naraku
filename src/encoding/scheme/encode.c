@@ -80,13 +80,13 @@ static nk_encode_t shift_jis_encode(uint32_t code, uint8_t* buf, size_t cap) {
   if (code > 0xFF) {
     uint8_t first = (uint8_t)(code >> 8);
     uint8_t second = (uint8_t)code;
-    if (nk_scheme_shift_jis_first_bytes[first] != 2 || nk_scheme_shift_jis_second_bytes[second] != 2) {
+    if (ink_scheme_shift_jis_first_bytes[first] != 2 || ink_scheme_shift_jis_second_bytes[second] != 2) {
       return encode_fail(NK_ENCODE_INVALID_CODE);
     }
     return encode_write(code, 2, buf, cap);
   }
 
-  if (nk_scheme_shift_jis_first_bytes[code] != 1) {
+  if (ink_scheme_shift_jis_first_bytes[code] != 1) {
     return encode_fail(NK_ENCODE_INVALID_CODE);
   }
   return encode_write(code, 1, buf, cap);

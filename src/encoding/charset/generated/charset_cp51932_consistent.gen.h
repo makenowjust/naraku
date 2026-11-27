@@ -3,7 +3,7 @@
 // (tools/compat/mappings with the alignments of tools/compat_rules.rb), and the
 // case folding restricted to the characters of the charset.
 
-static const nk_charset_mapping_row_t NK_CHARSET_CP51932_CONSISTENT_MAPPING_ROWS[] = {
+static const ink_charset_mapping_row_t CHARSET_CP51932_CONSISTENT_MAPPING_ROWS[] = {
   {0x0, 0x0, 128, 0}, {0x8E, 0xA1, 63, 128}, {0xA1, 0xA1, 94, 191}, {0xA2, 0xA1, 94, 285},
   {0xA3, 0xB0, 75, 379}, {0xA4, 0xA1, 83, 454}, {0xA5, 0xA1, 86, 537}, {0xA6, 0xA1, 56, 623},
   {0xA7, 0xA1, 81, 679}, {0xA8, 0xA1, 32, 760}, {0xAD, 0xA1, 92, 792}, {0xB0, 0xA1, 94, 884},
@@ -27,7 +27,7 @@ static const nk_charset_mapping_row_t NK_CHARSET_CP51932_CONSISTENT_MAPPING_ROWS
   {0xF9, 0xA1, 94, 7239}, {0xFA, 0xA1, 94, 7333}, {0xFB, 0xA1, 94, 7427}, {0xFC, 0xA1, 94, 7521},
 };
 
-static const uint16_t NK_CHARSET_CP51932_CONSISTENT_MAPPING_VALUES[] = {
+static const uint16_t CHARSET_CP51932_CONSISTENT_MAPPING_VALUES[] = {
   0x0, 0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xA, 0xB,
   0xC, 0xD, 0xE, 0xF, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
   0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23,
@@ -665,11 +665,11 @@ static const uint16_t NK_CHARSET_CP51932_CONSISTENT_MAPPING_VALUES[] = {
   0x2177, 0x2178, 0x2179, 0xFFE2, 0xFFE4, 0xFF07, 0xFF02,
 };
 
-static const nk_charset_mapping_t NK_CHARSET_CP51932_CONSISTENT_MAPPING_EXCEPTIONS[] = {
+static const ink_charset_mapping_t CHARSET_CP51932_CONSISTENT_MAPPING_EXCEPTIONS[] = {
   {0, 0},
 };
 
-static const nk_charset_mapping_t NK_CHARSET_CP51932_CONSISTENT_REVERSE_MAPPINGS[] = {
+static const ink_charset_mapping_t CHARSET_CP51932_CONSISTENT_REVERSE_MAPPINGS[] = {
   {0x41, 0x41}, {0x42, 0x42}, {0x43, 0x43}, {0x44, 0x44},
   {0x45, 0x45}, {0x46, 0x46}, {0x47, 0x47}, {0x48, 0x48},
   {0x49, 0x49}, {0x4A, 0x4A}, {0x4B, 0x4B}, {0x4C, 0x4C},
@@ -732,15 +732,15 @@ static const nk_charset_mapping_t NK_CHARSET_CP51932_CONSISTENT_REVERSE_MAPPINGS
   {0xA3F9, 0xFF59}, {0xA3FA, 0xFF5A},
 };
 
-static const uint32_t NK_CHARSET_CP51932_CONSISTENT_SLOT_RANGES[] = {
+static const uint32_t CHARSET_CP51932_CONSISTENT_SLOT_RANGES[] = {
   0, 0, 0,
 };
 
-static const uint32_t NK_CHARSET_CP51932_CONSISTENT_SEQUENCE_CODES[] = {
+static const uint32_t CHARSET_CP51932_CONSISTENT_SEQUENCE_CODES[] = {
   0,
 };
 
-static const uint32_t NK_CHARSET_CP51932_CONSISTENT_VALID[] = {
+static const uint32_t CHARSET_CP51932_CONSISTENT_VALID[] = {
   0x0, 0x7F, 0x8EA1, 0x8EFE, 0xA1A1, 0xA1FE, 0xA2A1, 0xA2FE,
   0xA3A1, 0xA3FE, 0xA4A1, 0xA4FE, 0xA5A1, 0xA5FE, 0xA6A1, 0xA6FE,
   0xA7A1, 0xA7FE, 0xA8A1, 0xA8FE, 0xA9A1, 0xA9FE, 0xAAA1, 0xAAFE,
@@ -791,11 +791,11 @@ static const uint32_t NK_CHARSET_CP51932_CONSISTENT_VALID[] = {
   0x8FFDA1, 0x8FFDFE, 0x8FFEA1, 0x8FFEFE,
 };
 
-static const uint32_t NK_CHARSET_CP51932_CONSISTENT_PRIVATE_USE[] = {
+static const uint32_t CHARSET_CP51932_CONSISTENT_PRIVATE_USE[] = {
   0, 0,
 };
 
-static const nk_charset_fold_t NK_CHARSET_CP51932_CONSISTENT_FOLDS[] = {
+static const ink_charset_fold_t CHARSET_CP51932_CONSISTENT_FOLDS[] = {
   {0x41, 0, 1, {0x61, 0x0, 0x0}},
   {0x42, 0, 1, {0x62, 0x0, 0x0}},
   {0x43, 0, 1, {0x63, 0x0, 0x0}},
@@ -917,7 +917,7 @@ static const nk_charset_fold_t NK_CHARSET_CP51932_CONSISTENT_FOLDS[] = {
   {0xADBE, 0, 1, {0xFCFA, 0x0, 0x0}},
 };
 
-static const nk_charset_unfold_t NK_CHARSET_CP51932_CONSISTENT_UNFOLDS[] = {
+static const ink_charset_unfold_t CHARSET_CP51932_CONSISTENT_UNFOLDS[] = {
   {{0x61, 0x0, 0x0}, 0, 1, 0x41},
   {{0x62, 0x0, 0x0}, 0, 1, 0x42},
   {{0x63, 0x0, 0x0}, 0, 1, 0x43},
@@ -1039,42 +1039,42 @@ static const nk_charset_unfold_t NK_CHARSET_CP51932_CONSISTENT_UNFOLDS[] = {
   {{0xFCFA, 0x0, 0x0}, 0, 1, 0xADBE},
 };
 
-static const uint32_t NK_CHARSET_CP51932_CONSISTENT_CONSTANT_START_RANGES[] = {
+static const uint32_t CHARSET_CP51932_CONSISTENT_CONSTANT_START_RANGES[] = {
   0xA2F2, 0xA2F2, 0xA3C1, 0xA3DA, 0xA6A1, 0xA6B8, 0xA7A1, 0xA7C1,
   0xADB5, 0xADBE,
 };
 
-static const nk_constant_start_set_t NK_CHARSET_CP51932_CONSISTENT_CONSTANT_START = {
+static const ink_constant_start_set_t CHARSET_CP51932_CONSISTENT_CONSTANT_START = {
   .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
   .range_count = 5,
-  .ranges = NK_CHARSET_CP51932_CONSISTENT_CONSTANT_START_RANGES,
+  .ranges = CHARSET_CP51932_CONSISTENT_CONSTANT_START_RANGES,
 };
 
-const nk_charset_t nk_charset_cp51932_consistent = {
-  .format_version = NK_CHARSET_FORMAT_VERSION,
-  .kind = NK_CHARSET_KIND_MAPPED,
+const ink_charset_t ink_charset_cp51932_consistent = {
+  .format_version = INK_CHARSET_FORMAT_VERSION,
+  .kind = INK_CHARSET_KIND_MAPPED,
   .unicode_codes = false,
   .scheme = NK_SCHEME_EUC_JP,
   .fold_count = 119,
   .sequence_case_maps = NULL,
-  .constant_start = &NK_CHARSET_CP51932_CONSISTENT_CONSTANT_START,
-  .folds = NK_CHARSET_CP51932_CONSISTENT_FOLDS,
+  .constant_start = &CHARSET_CP51932_CONSISTENT_CONSTANT_START,
+  .folds = CHARSET_CP51932_CONSISTENT_FOLDS,
   .unfold_count = 119,
-  .unfolds = NK_CHARSET_CP51932_CONSISTENT_UNFOLDS,
+  .unfolds = CHARSET_CP51932_CONSISTENT_UNFOLDS,
   .mapping_row_count = 84,
-  .mapping_rows = NK_CHARSET_CP51932_CONSISTENT_MAPPING_ROWS,
-  .mapping_values = NK_CHARSET_CP51932_CONSISTENT_MAPPING_VALUES,
+  .mapping_rows = CHARSET_CP51932_CONSISTENT_MAPPING_ROWS,
+  .mapping_values = CHARSET_CP51932_CONSISTENT_MAPPING_VALUES,
   .mapping_exception_count = 0,
-  .mapping_exceptions = NK_CHARSET_CP51932_CONSISTENT_MAPPING_EXCEPTIONS,
+  .mapping_exceptions = CHARSET_CP51932_CONSISTENT_MAPPING_EXCEPTIONS,
   .reverse_mapping_count = 238,
   .sequence_count = 0,
-  .sequence_codes = NK_CHARSET_CP51932_CONSISTENT_SEQUENCE_CODES,
-  .reverse_mappings = NK_CHARSET_CP51932_CONSISTENT_REVERSE_MAPPINGS,
+  .sequence_codes = CHARSET_CP51932_CONSISTENT_SEQUENCE_CODES,
+  .reverse_mappings = CHARSET_CP51932_CONSISTENT_REVERSE_MAPPINGS,
   .ascii_identity = true,
   .valid_count = 190,
-  .valid = NK_CHARSET_CP51932_CONSISTENT_VALID,
+  .valid = CHARSET_CP51932_CONSISTENT_VALID,
   .private_use_count = 0,
-  .private_use = NK_CHARSET_CP51932_CONSISTENT_PRIVATE_USE,
+  .private_use = CHARSET_CP51932_CONSISTENT_PRIVATE_USE,
   .slot_range_count = 0,
-  .slot_ranges = NK_CHARSET_CP51932_CONSISTENT_SLOT_RANGES,
+  .slot_ranges = CHARSET_CP51932_CONSISTENT_SLOT_RANGES,
 };

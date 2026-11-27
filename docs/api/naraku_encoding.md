@@ -19,31 +19,31 @@ Naraku has no registry and no runtime validation of charsets: charsets and
 encodings are made only by Naraku's generator and verified at build time;
 the host loads them.
 
-## `nk_charset_t`
+## `struct ink_charset`
 
 ```c
-typedef struct nk_charset nk_charset_t;
+struct ink_charset;
 ```
 
-A charset (opaque).
+A charset (opaque: its layout is internal to Naraku).
 
-## `nk_case_map_table_t`
+## `struct ink_case_map_table`
 
 ```c
-typedef struct nk_case_map_table nk_case_map_table_t;
+struct ink_case_map_table;
 ```
 
-The case mapping of strings of a compat charset (opaque), apart from the
-charset.
+The case mapping of strings of a compat charset (opaque: its layout is
+internal to Naraku), apart from the charset.
 
 ## `nk_encoding_t`
 
 ```c
 typedef struct {
   nk_scheme_t scheme;
-  const nk_charset_t* compat_charset;
-  const nk_charset_t* consistent_charset;
-  const nk_case_map_table_t* case_map_table;
+  const struct ink_charset* compat_charset;
+  const struct ink_charset* consistent_charset;
+  const struct ink_case_map_table* case_map_table;
 } nk_encoding_t;
 ```
 

@@ -39,15 +39,15 @@ extern "C" {
 #endif
 
 /**
- * A charset (opaque).
+ * A charset (opaque: its layout is internal to Naraku).
  */
-typedef struct nk_charset nk_charset_t;
+struct ink_charset;
 
 /**
- * The case mapping of strings of a compat charset (opaque), apart from the
- * charset.
+ * The case mapping of strings of a compat charset (opaque: its layout is
+ * internal to Naraku), apart from the charset.
  */
-typedef struct nk_case_map_table nk_case_map_table_t;
+struct ink_case_map_table;
 
 /**
  * An encoding: a scheme and its two charsets. An encoding always has both
@@ -58,7 +58,7 @@ typedef struct nk_case_map_table nk_case_map_table_t;
 typedef struct {
   nk_scheme_t scheme;
   /** The compat charset (the default). */
-  const nk_charset_t* compat_charset;
+  const struct ink_charset* compat_charset;
   /**
    * The consistent charset: the charset consistent with the mapping to
    * Unicode (under the `v` flag). The same as `compat_charset` for
@@ -69,7 +69,7 @@ typedef struct {
    * (`NK_PROP_DERIVED`, `nk_encoding_prop_ranges_cached`); it has the case
    * folding but no case mapping of strings, which uses the compat charset.
    */
-  const nk_charset_t* consistent_charset;
+  const struct ink_charset* consistent_charset;
   /**
    * The case mapping of strings of the compat charset, for a non-Unicode
    * encoding whose compat charset is a table of Onigmo's behavior (`NULL` for
@@ -77,7 +77,7 @@ typedef struct {
    * that a build without the case mapping of strings (e.g. the profile
    * `prism`) does not compile it.
    */
-  const nk_case_map_table_t* case_map_table;
+  const struct ink_case_map_table* case_map_table;
 } nk_encoding_t;
 
 /**

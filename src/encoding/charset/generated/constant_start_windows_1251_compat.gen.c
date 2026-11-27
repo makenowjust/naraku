@@ -5,7 +5,7 @@
 
 #include <naraku_charset_internal.h>
 
-const nk_constant_start_set_t nk_charset_windows_1251_compat_constant_start = {
+const ink_constant_start_set_t ink_charset_windows_1251_compat_constant_start = {
   .bytes = {0x0ULL, 0x7FFFFFEULL, 0x2004852A0000F403ULL, 0xFFFFFFFFULL},
   .range_count = 0,
   .ranges = NULL,

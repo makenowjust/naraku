@@ -173,7 +173,7 @@ const int8_t nk_scheme_utf_8_trans[][256] = {
 #undef A
 #undef F
 
-const int8_t nk_scheme_shift_jis_first_bytes[256] = {
+const int8_t ink_scheme_shift_jis_first_bytes[256] = {
   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
@@ -183,7 +183,7 @@ const int8_t nk_scheme_shift_jis_first_bytes[256] = {
   1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0,
 };
 
-const int8_t nk_scheme_shift_jis_second_bytes[256] = {
+const int8_t ink_scheme_shift_jis_second_bytes[256] = {
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
   2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
@@ -218,14 +218,14 @@ static nk_char_t utf_8_next(const uint8_t* p, size_t n) {
 
 static nk_char_t shift_jis_next(const uint8_t* p, size_t n) {
   uint8_t b0 = p[0];
-  switch (nk_scheme_shift_jis_first_bytes[b0]) {
+  switch (ink_scheme_shift_jis_first_bytes[b0]) {
     case 1:
       return char_valid(b0, 1);
     case 2:
       if (n == 1) {
         return char_incomplete(1);
       }
-      if (nk_scheme_shift_jis_second_bytes[p[1]] == 2) {
+      if (ink_scheme_shift_jis_second_bytes[p[1]] == 2) {
         return char_valid(((uint32_t)b0 << 8) | p[1], 2);
       }
       return char_invalid();

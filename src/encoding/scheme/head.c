@@ -42,22 +42,22 @@ static size_t utf_8_char_head(const uint8_t* p, size_t pos) {
 // second byte (a byte that cannot be a second byte is never covered, as a
 // byte that is not a continuation byte in UTF-8); 1 otherwise.
 static inline size_t shift_jis_declared_len(const uint8_t* p, size_t n, size_t i) {
-  if (nk_scheme_shift_jis_first_bytes[p[i]] != 2) {
+  if (ink_scheme_shift_jis_first_bytes[p[i]] != 2) {
     return 1;
   }
-  return i + 1 < n && nk_scheme_shift_jis_second_bytes[p[i + 1]] != 2 ? 1 : 2;
+  return i + 1 < n && ink_scheme_shift_jis_second_bytes[p[i + 1]] != 2 ? 1 : 2;
 }
 
 static size_t shift_jis_char_head(const uint8_t* p, size_t n, size_t pos) {
   // A byte that cannot be a second byte is the head of its own sequence.
-  if (nk_scheme_shift_jis_second_bytes[p[pos]] != 2) {
+  if (ink_scheme_shift_jis_second_bytes[p[pos]] != 2) {
     return pos;
   }
 
   // If the byte before `k` cannot be the first byte of a double-byte
   // sequence, no sequence crosses `k`, so `k` is the head of a sequence.
   size_t k = pos;
-  while (k > 0 && nk_scheme_shift_jis_first_bytes[p[k - 1]] == 2) {
+  while (k > 0 && ink_scheme_shift_jis_first_bytes[p[k - 1]] == 2) {
     k--;
   }
 
@@ -369,7 +369,7 @@ size_t nk_scheme_char_head_cached(nk_scheme_t s, const uint8_t* p, size_t n, siz
     return n;
   }
 
-  const nk_scheme_info_t* info = &nk_scheme_info_table[s];
+  const nk_scheme_info_t* info = &ink_scheme_info_table[s];
   if (
     (info->flags & NK_SCHEME_FLAG_BACK_LINEAR) == 0 || (info->flags & NK_SCHEME_FLAG_UNIMPLEMENTED) != 0 ||
     cache == NULL || cache->bits_cap == 0

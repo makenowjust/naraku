@@ -26,7 +26,7 @@
 // 0x00..0x7F, and 0xA1..0xDF (bits 33..63 of the third word and bits 0..31 of the fourth).
 #define SHIFT_JIS_SINGLE_BYTES {UINT64_MAX, UINT64_MAX, UINT64_C(0xFFFFFFFE00000000), UINT64_C(0x00000000FFFFFFFF)}
 
-const nk_scheme_info_t nk_scheme_info_table[NK_SCHEME_COUNT] = {
+const nk_scheme_info_t ink_scheme_info_table[NK_SCHEME_COUNT] = {
   [NK_SCHEME_SINGLE_BYTE] = {1, 1, 0x100, ASCII | FIXED | SYNC, ALL_BYTES},
   [NK_SCHEME_US_ASCII] = {1, 1, 0x80, ASCII | FIXED | SYNC, ASCII_BYTES},
   [NK_SCHEME_UTF_8] = {1, 4, 0x80, ASCII | UNICODE | SYNC, ASCII_BYTES},
@@ -61,7 +61,7 @@ const nk_scheme_info_t nk_scheme_info_table[NK_SCHEME_COUNT] = {
 #undef UNIMPL
 
 const nk_scheme_info_t* nk_scheme_info(nk_scheme_t s) {
-  return &nk_scheme_info_table[s];
+  return &ink_scheme_info_table[s];
 }
 
 bool nk_scheme_can_be_non_first_byte(nk_scheme_t s, uint8_t b) {
@@ -69,7 +69,7 @@ bool nk_scheme_can_be_non_first_byte(nk_scheme_t s, uint8_t b) {
     case NK_SCHEME_UTF_8:
       return (b & 0xC0) == 0x80;
     case NK_SCHEME_SHIFT_JIS:
-      return nk_scheme_shift_jis_second_bytes[b] == 2;
+      return ink_scheme_shift_jis_second_bytes[b] == 2;
     case NK_SCHEME_WTF_8:
       return (b & 0xC0) == 0x80;
     case NK_SCHEME_CESU_8:

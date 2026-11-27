@@ -39,7 +39,7 @@
 static charset_unit_t units[MAX_UNITS];
 static size_t unit_count;
 
-static const nk_charset_t* charset_of(const nk_encoding_t* enc, nk_charset_mode_t m) {
+static const ink_charset_t* charset_of(const nk_encoding_t* enc, nk_charset_mode_t m) {
   return m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
 }
 
@@ -52,7 +52,7 @@ size_t test_charset_units(const charset_unit_t** out_units) {
     const nk_encoding_t* enc = test_encodings[i].encoding;
     for (int mi = 0; mi < 2; mi++) {
       nk_charset_mode_t m = (nk_charset_mode_t)mi;
-      const nk_charset_t* cs = charset_of(enc, m);
+      const ink_charset_t* cs = charset_of(enc, m);
       bool seen_with_scheme = false;
       bool seen = false;
       for (size_t u = 0; u < unit_count; u++) {
@@ -306,7 +306,7 @@ static void check_prop(
   // linear ranges (the four-byte codes of GB18030), where a range of indexes is
   // one interval of codes over the invalid codes between them (so its ends
   // only).
-  const nk_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
+  const ink_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
   for (size_t i = 0; i < ranges.len; i++) {
     uint32_t lo = ranges.intervals[i * 2];
     uint32_t hi = ranges.intervals[i * 2 + 1];
@@ -315,9 +315,9 @@ static void check_prop(
       uint32_t prev_hi = ranges.intervals[i * 2 - 1];
       CHECK(prev_hi < lo && prev_hi + 1 < lo, "%s: cprop %u: ranges %zu and %zu", unit->name, cprop, i - 1, i);
     }
-    bool linear_area = cs->linear_form != NK_CHARSET_LINEAR_NONE &&
-                       nk_charset_linear_index(cs->linear_form, lo) != NK_CHARSET_UNMAPPED &&
-                       nk_charset_linear_index(cs->linear_form, hi) != NK_CHARSET_UNMAPPED;
+    bool linear_area = cs->linear_form != INK_CHARSET_LINEAR_NONE &&
+                       ink_charset_linear_index(cs->linear_form, lo) != INK_CHARSET_UNMAPPED &&
+                       ink_charset_linear_index(cs->linear_form, hi) != INK_CHARSET_UNMAPPED;
     if (kind == NK_PROP_DERIVED && linear_area) {
       CHECK(
         test_codes_contain(valid, lo) && test_codes_contain(valid, hi),
@@ -866,24 +866,24 @@ static void test_case_map_code(const void* arg) {
             )) {
           continue;
         }
-        const nk_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
-        bool mapped = cs->kind == NK_CHARSET_KIND_MAPPED;
+        const ink_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
+        bool mapped = cs->kind == INK_CHARSET_KIND_MAPPED;
         if (tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY) {
           // Only the ASCII letters change: by their codes, or in a mapped
           // charset, by their Unicode characters.
-          uint32_t u = mapped ? nk_charset_mapped_case_unicode(cs, code) : code;
+          uint32_t u = mapped ? ink_charset_mapped_case_unicode(cs, code) : code;
           uint32_t expected_u = u < 0x80 ? ascii_case_map((nk_casemap_op_t)op, u) : u;
           bool as_expected =
             n == 1 && (expected_u == u ? out[0] == code
-                                       : (mapped ? nk_charset_mapped_to_unicode(cs, out[0]) : out[0]) == expected_u);
+                                       : (mapped ? ink_charset_mapped_to_unicode(cs, out[0]) : out[0]) == expected_u);
           CHECK(as_expected, "%s: %s/ascii of %X is %X", name, OP_NAMES[op], code, out[0]);
         }
         // A mapped charset keeps the code when the character does not change
         // (not another code of the same character).
         if (mapped && n == 1 && out[0] != code) {
-          uint32_t u = nk_charset_mapped_to_unicode(cs, code);
+          uint32_t u = ink_charset_mapped_to_unicode(cs, code);
           CHECK(
-            u == NK_CHARSET_UNMAPPED || nk_charset_mapped_to_unicode(cs, out[0]) != u,
+            u == INK_CHARSET_UNMAPPED || ink_charset_mapped_to_unicode(cs, out[0]) != u,
             "%s: %s/%s of %X gives %X, another code of the same character U+%04X",
             name,
             OP_NAMES[op],
@@ -980,13 +980,13 @@ static void test_constant_start(const void* arg) {
   const charset_unit_t* unit = arg;
   const nk_encoding_t* enc = unit->encoding;
   nk_charset_mode_t m = unit->mode;
-  const nk_charset_t* cs = charset_of(enc, m);
+  const ink_charset_t* cs = charset_of(enc, m);
   const test_codes_t* valid = test_valid_codes(enc->scheme);
   code_sample_t codes = sample_codes(valid, coverage_of(unit, true), NULL, 0);
   static const uint32_t versions[] = {0x0F0000, 0x100000, NK_UNICODE_VERSION};
   for (size_t i = 0; i < codes.count; i++) {
     uint32_t code = codes.codes[i];
-    if (cs->kind == NK_CHARSET_KIND_UNICODE) {
+    if (cs->kind == INK_CHARSET_KIND_UNICODE) {
       for (size_t v = 0; v < sizeof(versions) / sizeof(versions[0]); v++) {
         if (!CHECK_EQ(
               nk_encoding_starts_constant(enc, m, code, versions[v]),
@@ -1010,7 +1010,7 @@ static void test_constant_start(const void* arg) {
   // The Unicode charsets answer by the versions of Unicode, the others by
   // their sets, whose ranges above 0xFF are sorted and apart.
   CHECK(
-    (cs->constant_start == NULL) == (cs->kind == NK_CHARSET_KIND_UNICODE),
+    (cs->constant_start == NULL) == (cs->kind == INK_CHARSET_KIND_UNICODE),
     "%s: the set of the constant names",
     unit->name
   );
