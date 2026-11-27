@@ -92,7 +92,7 @@ typedef enum {
    * With the compat charset, `\p{...}` accepts the names of the Japanese
    * scripts (Latin, Greek, Cyrillic, Hiragana, Katakana and Han) besides the
    * POSIX ones (Shift_JIS and EUC-JP, the schemes of the Japanese encodings of
-   * Ruby). See `nk_prop_escape_allowed`.
+   * Ruby), as the parser decides the names of the properties.
    */
   NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES = 1U << 6,
   /** The scheme is declared but not implemented yet. */

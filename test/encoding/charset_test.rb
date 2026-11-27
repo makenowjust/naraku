@@ -102,6 +102,14 @@ class CharsetTest < Minitest::Test
     end
   end
 
+  # Whether the parser accepts `\p{NAME}` in the encoding (an ASCII pattern).
+  def char_prop_name_parsed?(enc, name)
+    Naraku::Parser.new(enc, "\\p{#{name}}").parse
+    true
+  rescue Naraku::ParseError
+    false
+  end
+
   def test_compat_charsets_are_the_rules
     COMPAT.each do |name, encodings|
       table, = CompatRules.build(name, UNICODE_VERSION)
@@ -111,8 +119,8 @@ class CharsetTest < Minitest::Test
         table.props.each do |prop|
           message = "#{enc.name}: #{prop.constant_name}"
           assert_equal :static, enc.prop_kind(cprop(prop.name)), message
-          # Every property of a compat charset but XPosixPunct may be named.
-          assert_equal prop.constant_name != 'XPOSIXPUNCT', enc.prop_escape_allowed?(cprop(prop.name)), message
+          # The parser accepts the name of every property of a compat charset but XPosixPunct.
+          assert_equal prop.constant_name != 'XPOSIXPUNCT', char_prop_name_parsed?(enc, prop.name), message
           codes.each do |code|
             assert_equal member?(prop.ranges, code), enc.has?(code, prop.name), "#{message} #{code.to_s(16)}"
           end

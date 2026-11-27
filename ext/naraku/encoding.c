@@ -224,10 +224,6 @@ static VALUE encoding_prop_kind(VALUE self, VALUE cprop, VALUE mode) {
   return INT2FIX(nk_encoding_prop_kind(naraku_encoding_get(self), get_mode(mode), NUM2UINT(cprop)));
 }
 
-static VALUE encoding_prop_escape_allowed(VALUE self, VALUE cprop, VALUE mode) {
-  return NK_RBOOL(nk_prop_escape_allowed(naraku_encoding_get(self)->scheme, get_mode(mode), NUM2UINT(cprop)));
-}
-
 static VALUE encoding_has(VALUE self, VALUE code, VALUE cprop, VALUE mode) {
   return NK_RBOOL(nk_encoding_has(naraku_encoding_get(self), get_mode(mode), NUM2UINT(code), NUM2UINT(cprop)));
 }
@@ -461,7 +457,6 @@ void Init_naraku_encoding(void) {
   rb_define_method(naraku_cEncoding, "_encode", encoding_encode, 2);
 
   rb_define_method(naraku_cEncoding, "_prop_kind", encoding_prop_kind, 2);
-  rb_define_method(naraku_cEncoding, "_prop_escape_allowed?", encoding_prop_escape_allowed, 2);
   rb_define_method(naraku_cEncoding, "_has?", encoding_has, 3);
   rb_define_method(naraku_cEncoding, "_prop_ranges", encoding_prop_ranges, 2);
   rb_define_method(naraku_cEncoding, "_fold", encoding_fold, 3);

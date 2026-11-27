@@ -12,6 +12,8 @@
 #include "case_file.h"
 #include "test_support.h"
 
+#include <naraku_syntax.h>
+
 // ============================================================================
 //
 // Reading the arguments
@@ -419,15 +421,36 @@ static void op_has_same_as(case_call_t* call) {
   }
 }
 
-// prop_escape_allowed ENCODING PROPERTY [mode=] => BOOL (ENCODING may be
-// `scheme:NAME`: it is the scheme that decides)
-static void op_prop_escape_allowed(case_call_t* call) {
-  SCHEME(0);
-  nk_cprop_t cprop;
+// parse_char_prop ENCODING NAME [mode=] => RESULT: parses `\p{NAME}` (in the
+// scheme of the encoding; under `v` with mode=consistent), and gives `ok` or
+// the name of the error.
+static void op_parse_char_prop(case_call_t* call) {
+  ENC(0);
   nk_charset_mode_t m;
-  if (get_prop(call, call->args[1], &cprop) && get_mode(call, "mode", &m)) {
-    case_result_bool(call, NULL, nk_prop_escape_allowed(s, m, cprop));
+  if (!get_mode(call, "mode", &m)) {
+    return;
   }
+  char text[128];
+  snprintf(text, sizeof(text), "\\p{%s}", call->args[1]);
+  uint8_t pattern[sizeof(text) * 4];
+  size_t len = 0;
+  for (const char* c = text; *c != '\0'; c++) {
+    len += test_encode(enc->scheme, (uint8_t)*c, pattern + len, sizeof(pattern) - len);
+  }
+  nk_parser_options_t options = nk_parser_options_default();
+  options.char_class_is_strict = m == NK_CHARSET_CONSISTENT;
+  nk_parser_t parser;
+  nk_error_t err = nk_parser_init(enc, pattern, pattern + len, options, &parser);
+  nk_node_t* node = NULL;
+  if (err == NK_SUCCESS) {
+    err = nk_parser_parse(&parser, &node);
+    if (err == NK_SUCCESS && node != NULL) {
+      err = nk_node_to_owned(node);
+      nk_node_free(node);
+    }
+  }
+  nk_parser_free(&parser);
+  case_result_word(call, NULL, err == NK_SUCCESS ? "ok" : error_name(err));
 }
 
 // prop_kind ENCODING PROPERTY [mode=] => unsupported | static | derived
@@ -1021,7 +1044,7 @@ const case_op_t case_encoding_ops[] = {
   {"can_be_non_first_byte", 2, 2, op_byte_predicate, ""},
   {"has", 3, 3, op_has, "mode"},
   {"has_same_as", 4, 4, op_has_same_as, "mode"},
-  {"prop_escape_allowed", 2, 2, op_prop_escape_allowed, "mode"},
+  {"parse_char_prop", 2, 2, op_parse_char_prop, "mode"},
   {"prop_kind", 2, 2, op_prop_kind, "mode"},
   {"prop_id", 1, 1, op_prop_id, ""},
   {"same_prop", 2, 2, op_same_prop, ""},

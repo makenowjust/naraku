@@ -1,5 +1,5 @@
-# The names that `\p{...}` accepts (`nk_prop_escape_allowed`): decided by the
-# mode and the scheme, by hand from these rules.
+# The names of the properties that `\p{...}` may use, through the parser:
+# decided by the mode and the scheme, by hand from these rules.
 #
 # - The consistent mode: all the names of Unicode, in every encoding.
 # - The compat mode with a scheme of Unicode: all the names of Unicode.
@@ -11,7 +11,9 @@
 # Newline is never accepted (it is internal), and XPosixPunct is not a POSIX
 # name (it is the internal property of `[[:punct:]]` of the compat charsets).
 #
-#     prop_escape_allowed ENCODING PROPERTY [mode=compat|consistent] => BOOL
+#     parse_char_prop ENCODING NAME [mode=compat|consistent] => ok | ERROR
+#
+# (parses `\p{NAME}`, under `v` with mode=consistent).
 
 group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE
 group japanese = Shift_JIS EUC-JP Windows-31J SJIS-DoCoMo SJIS-KDDI SJIS-SoftBank CP51932 eucJP-ms EUC-JIS-2004 MacJapanese Shift_JIS-2004
@@ -24,30 +26,27 @@ group unicode_only = Lu L Any Arabic Hangul Emoji ID_Start In_Hiragana
 # The compat mode
 # ---------------------------------------------------------------------------
 
-prop_escape_allowed @unicode @posix,@jis_scripts,@unicode_only,XPosixPunct => true
-prop_escape_allowed @unicode Newline => false
+parse_char_prop @unicode @posix,@jis_scripts,@unicode_only,XPosixPunct => ok
+parse_char_prop @unicode Newline => unsupported_char_property
 
-prop_escape_allowed @japanese @posix,@jis_scripts => true
-prop_escape_allowed @japanese @unicode_only,XPosixPunct,Newline => false
+parse_char_prop @japanese @posix,@jis_scripts => ok
+parse_char_prop @japanese @unicode_only,XPosixPunct,Newline => unsupported_char_property
 # An alias of a name is the name (`Hira` is Hiragana).
-prop_escape_allowed @japanese Hira,Kana,Hani,Latn => true
+parse_char_prop @japanese Hira,Kana,Hani,Latn => ok
 
-prop_escape_allowed @others @posix => true
-prop_escape_allowed @others @jis_scripts,@unicode_only,XPosixPunct,Newline => false
+parse_char_prop @others @posix => ok
+parse_char_prop @others @jis_scripts,@unicode_only,XPosixPunct,Newline => unsupported_char_property
 
 # ---------------------------------------------------------------------------
 # The consistent mode
 # ---------------------------------------------------------------------------
 
-prop_escape_allowed @unicode,@japanese,@others @posix,@jis_scripts,@unicode_only,XPosixPunct mode=consistent => true
-prop_escape_allowed @unicode,@japanese,@others Newline mode=consistent => false
+parse_char_prop @unicode,@japanese,@others @posix,@jis_scripts,@unicode_only,XPosixPunct mode=consistent => ok
+parse_char_prop @unicode,@japanese,@others Newline mode=consistent => unsupported_char_property
 
 # ---------------------------------------------------------------------------
-# The schemes decide
+# The flag of the schemes of the Japanese encodings
 # ---------------------------------------------------------------------------
 
-prop_escape_allowed scheme:shift_jis,scheme:euc_jp Hiragana => true
-prop_escape_allowed scheme:euc_kr,scheme:emacs_mule,scheme:single_byte Hiragana => false
-prop_escape_allowed scheme:utf_8,scheme:utf_32be Lu => true
 flag scheme:shift_jis,scheme:euc_jp compat_jis_script_names => true
 flag scheme:single_byte,scheme:us_ascii,scheme:utf_8,scheme:euc_kr,scheme:gbk,scheme:big5,scheme:emacs_mule compat_jis_script_names => false

@@ -58,14 +58,14 @@ has Shift_JIS B1 Word => true
 
 # The names that `\p{...}` accepts. Names are resolved independently of the
 # encoding, so an alias of an accepted property (e.g. `Hira`) is accepted.
-prop_escape_allowed ASCII-8BIT Alpha,Word => true
-prop_escape_allowed ASCII-8BIT Lu,Latin,XPosixPunct,Any,Newline => false
-prop_escape_allowed ISO-8859-1 Alpha => true
-prop_escape_allowed ISO-8859-1 Latin,L => false
-prop_escape_allowed Shift_JIS Hiragana,Hira,Katakana,Han,Latin,Greek,Cyrillic => true
-prop_escape_allowed Shift_JIS Lu,Arabic,XPosixPunct => false
-prop_escape_allowed UTF-8 Lu,Hiragana,XPosixPunct,Any => true
-prop_escape_allowed UTF-8 Newline => false
+parse_char_prop ASCII-8BIT Alpha,Word => ok
+parse_char_prop ASCII-8BIT Lu,Latin,XPosixPunct,Any,Newline => unsupported_char_property
+parse_char_prop ISO-8859-1 Alpha => ok
+parse_char_prop ISO-8859-1 Latin,L => unsupported_char_property
+parse_char_prop Shift_JIS Hiragana,Hira,Katakana,Han,Latin,Greek,Cyrillic => ok
+parse_char_prop Shift_JIS Lu,Arabic,XPosixPunct => unsupported_char_property
+parse_char_prop UTF-8 Lu,Hiragana,XPosixPunct,Any => ok
+parse_char_prop UTF-8 Newline => unsupported_char_property
 # `XPosixPunct` is not named for non-Unicode encodings, but exists for `[[:punct:]]`.
 prop_kind Shift_JIS XPosixPunct => static
 prop_kind Shift_JIS Lu => unsupported
@@ -163,7 +163,7 @@ has UTF-8 24 XPosixPunct => true
 has UTF-8 3001 Punct => true
 # `Newline` is internal.
 has UTF-8 0A Newline => true
-prop_escape_allowed UTF-8 Newline => false
+parse_char_prop UTF-8 Newline => unsupported_char_property
 
 # ---------------------------------------------------------------------------
 # The consistent charsets (under the `v` flag): the properties of a
@@ -171,8 +171,8 @@ prop_escape_allowed UTF-8 Newline => false
 # ---------------------------------------------------------------------------
 
 prop_kind Shift_JIS Lu mode=consistent => derived
-prop_escape_allowed Shift_JIS Lu mode=consistent => true
-prop_escape_allowed Shift_JIS Lu => false
+parse_char_prop Shift_JIS Lu mode=consistent => ok
+parse_char_prop Shift_JIS Lu => unsupported_char_property
 
 # Shift_JIS: CJK characters are not all word, graph and print: [[:alpha:]]
 # matches 6,758 more characters than in the compat charset, and the
