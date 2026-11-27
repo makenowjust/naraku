@@ -4,6 +4,10 @@
  *
  * - Availability: an error exactly in the compat mode of an encoding that is
  *   not of Unicode codes, and for a number that is not a property of strings.
+ * - Ranges: the numbers of the properties of characters and of strings are
+ *   apart; the functions of the properties of characters answer a property of
+ *   strings as a property that no charset has, and
+ *   `nk_encoding_string_prop_strings` refuses a property of characters.
  * - Form: the strings fill `size` elements exactly, as `count` strings of at
  *   least one code each; every code is a valid code of the scheme; each part
  *   is sorted (by the codes, a prefix first) without duplicates; the union
@@ -26,7 +30,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char* const PART_NAMES[NK_MAX_STRING_PROP + 1] = {
+// The number of the properties of strings, and the index of each in the arrays.
+#define STRING_PROP_COUNT (NK_MAX_STRING_PROP - NK_MIN_STRING_PROP + 1)
+#define INDEX(p) ((p) - NK_MIN_STRING_PROP)
+
+static const char* const PART_NAMES[STRING_PROP_COUNT] = {
   "Basic_Emoji",
   "Emoji_Keycap_Sequence",
   "RGI_Emoji_Modifier_Sequence",
@@ -85,14 +93,14 @@ static bool indexed_contains(const indexed_strings_t* ix, const uint32_t* codes,
 static nk_strings_t unicode_strings(nk_string_prop_t p) {
   nk_strings_t list = {0, 0, NULL};
   nk_error_t err = nk_encoding_string_prop_strings(&nk_encoding_utf_8, NK_CHARSET_CONSISTENT, p, &list);
-  CHECK(err == NK_SUCCESS, "UTF-8 %s: %d", PART_NAMES[p], (int)err);
+  CHECK(err == NK_SUCCESS, "UTF-8 %s: %d", PART_NAMES[INDEX(p)], (int)err);
   return list;
 }
 
 // The form of a list: the strings fill `size` exactly, every code is valid,
 // and (for a part) the strings are sorted without duplicates.
 static void check_form(const char* name, nk_string_prop_t p, const nk_strings_t* list, const test_codes_t* valid) {
-  if (!CHECK(list->data != NULL, "%s %s: no data", name, PART_NAMES[p])) {
+  if (!CHECK(list->data != NULL, "%s %s: no data", name, PART_NAMES[INDEX(p)])) {
     return;
   }
   size_t count = 0;
@@ -104,7 +112,7 @@ static void check_form(const char* name, nk_string_prop_t p, const nk_strings_t*
           len >= 1 && i + 1 + len <= list->size,
           "%s %s: a string of %zu codes at %zu",
           name,
-          PART_NAMES[p],
+          PART_NAMES[INDEX(p)],
           len,
           i
         )) {
@@ -112,14 +120,14 @@ static void check_form(const char* name, nk_string_prop_t p, const nk_strings_t*
     }
     const uint32_t* codes = &list->data[i + 1];
     for (size_t k = 0; k < len; k++) {
-      CHECK(test_codes_contain(valid, codes[k]), "%s %s: an invalid code %X", name, PART_NAMES[p], codes[k]);
+      CHECK(test_codes_contain(valid, codes[k]), "%s %s: an invalid code %X", name, PART_NAMES[INDEX(p)], codes[k]);
     }
     if (p != NK_STRING_PROP_RGI_EMOJI && previous != NULL) {
       CHECK(
         compare_codes(previous + 1, previous[0], codes, len) < 0,
         "%s %s: the string at %zu is not after the one before it",
         name,
-        PART_NAMES[p],
+        PART_NAMES[INDEX(p)],
         i
       );
     }
@@ -127,28 +135,28 @@ static void check_form(const char* name, nk_string_prop_t p, const nk_strings_t*
     count++;
     i += 1 + len;
   }
-  CHECK(count == list->count, "%s %s: %zu strings, count %zu", name, PART_NAMES[p], count, list->count);
+  CHECK(count == list->count, "%s %s: %zu strings, count %zu", name, PART_NAMES[INDEX(p)], count, list->count);
 }
 
 // The union is the parts one after another.
-static void check_union(const char* name, const nk_strings_t lists[NK_MAX_STRING_PROP + 1]) {
-  const nk_strings_t* all = &lists[NK_STRING_PROP_RGI_EMOJI];
+static void check_union(const char* name, const nk_strings_t lists[STRING_PROP_COUNT]) {
+  const nk_strings_t* all = &lists[INDEX(NK_STRING_PROP_RGI_EMOJI)];
   size_t count = 0;
   size_t size = 0;
-  for (nk_string_prop_t p = 0; p < NK_STRING_PROP_RGI_EMOJI; p++) {
-    if (lists[p].size > 0) {
+  for (nk_string_prop_t p = NK_MIN_STRING_PROP; p < NK_STRING_PROP_RGI_EMOJI; p++) {
+    if (lists[INDEX(p)].size > 0) {
       CHECK(
-        all->data + size == lists[p].data ||
-          (size + lists[p].size <= all->size &&
-           memcmp(all->data + size, lists[p].data, lists[p].size * sizeof(uint32_t)) == 0),
+        all->data + size == lists[INDEX(p)].data ||
+          (size + lists[INDEX(p)].size <= all->size &&
+           memcmp(all->data + size, lists[INDEX(p)].data, lists[INDEX(p)].size * sizeof(uint32_t)) == 0),
         "%s: %s is not in the union at %zu",
         name,
-        PART_NAMES[p],
+        PART_NAMES[INDEX(p)],
         size
       );
     }
-    count += lists[p].count;
-    size += lists[p].size;
+    count += lists[INDEX(p)].count;
+    size += lists[INDEX(p)].size;
   }
   CHECK(
     count == all->count && size == all->size,
@@ -164,7 +172,7 @@ static void check_mapped(
   const char* name,
   const ink_charset_t* cs,
   const test_codes_t* valid,
-  const nk_strings_t lists[NK_MAX_STRING_PROP + 1]
+  const nk_strings_t lists[STRING_PROP_COUNT]
 ) {
   // The number of the codes of each character (a code mapped to a string has none).
   uint16_t* codes_of = test_xcalloc(0x110000, sizeof(uint16_t));
@@ -175,7 +183,7 @@ static void check_mapped(
     }
   }
 
-  for (nk_string_prop_t p = 0; p < NK_STRING_PROP_RGI_EMOJI; p++) {
+  for (nk_string_prop_t p = NK_MIN_STRING_PROP; p < NK_STRING_PROP_RGI_EMOJI; p++) {
     nk_strings_t uni = unicode_strings(p);
     indexed_strings_t ix = index_strings(&uni);
     // The strings of codes of Unicode strings, expected.
@@ -190,7 +198,7 @@ static void check_mapped(
     }
 
     uint64_t mapped = 0;
-    const nk_strings_t* list = &lists[p];
+    const nk_strings_t* list = &lists[INDEX(p)];
     uint32_t image[16];
     for (size_t i = 0; i < list->size; i += 1 + list->data[i]) {
       size_t len = list->data[i];
@@ -203,10 +211,10 @@ static void check_mapped(
           const uint32_t* s = uni.data + ix.offsets[k];
           found = s[0] >= 2 && s[1] == base;
         }
-        CHECK(found, "%s %s: the code %X maps to no string of the part", name, PART_NAMES[p], codes[0]);
+        CHECK(found, "%s %s: the code %X maps to no string of the part", name, PART_NAMES[INDEX(p)], codes[0]);
         continue;
       }
-      if (!CHECK(len <= 16, "%s %s: a string of %zu codes", name, PART_NAMES[p], len)) {
+      if (!CHECK(len <= 16, "%s %s: a string of %zu codes", name, PART_NAMES[INDEX(p)], len)) {
         continue;
       }
       bool all_mapped = true;
@@ -218,7 +226,7 @@ static void check_mapped(
         all_mapped && indexed_contains(&ix, image, len),
         "%s %s: the string at %zu does not map to a string of the part",
         name,
-        PART_NAMES[p],
+        PART_NAMES[INDEX(p)],
         i
       );
       mapped++;
@@ -227,13 +235,67 @@ static void check_mapped(
       mapped == expected,
       "%s %s: %llu strings of characters with codes, %llu expected",
       name,
-      PART_NAMES[p],
+      PART_NAMES[INDEX(p)],
       (unsigned long long)mapped,
       (unsigned long long)expected
     );
     free(ix.offsets);
   }
   free(codes_of);
+}
+
+// The numbers of the properties of characters and of strings are apart, and
+// each function refuses a number of the other kind: a property of strings is
+// a property of characters that no charset has, and a property of characters
+// (or a number between the ranges or above them) is not a property of strings.
+static void check_out_of_range(const nk_encoding_t* enc, nk_charset_mode_t m, const char* name) {
+  CHECK(NK_MAX_CHAR_PROP < NK_MIN_STRING_PROP, "the ranges of the numbers overlap");
+  static const uint32_t codes[] = {0x00, 0x30, 0x41, 0x61, 0x7F, 0xA9, 0x1F600};
+  nk_prop_cache_t* cache = nk_prop_cache_new();
+  for (nk_string_prop_t p = NK_MIN_STRING_PROP; p <= NK_MAX_STRING_PROP; p++) {
+    CHECK(
+      nk_encoding_prop_kind(enc, m, p) == NK_PROP_UNSUPPORTED,
+      "%s: the kind of the property of characters %u",
+      name,
+      p
+    );
+    nk_ranges_t ranges;
+    CHECK(
+      nk_encoding_prop_ranges(enc, m, p, &ranges) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
+      "%s: the ranges of the property of characters %u",
+      name,
+      p
+    );
+    CHECK(
+      cache != NULL && nk_encoding_prop_ranges_cached(enc, m, p, cache, &ranges) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
+      "%s: the derived ranges of the property of characters %u",
+      name,
+      p
+    );
+    for (size_t i = 0; i < sizeof(codes) / sizeof(codes[0]); i++) {
+      CHECK(!nk_encoding_has(enc, m, codes[i], p), "%s: %X has the property of characters %u", name, codes[i], p);
+    }
+  }
+  nk_prop_cache_free(cache);
+
+  nk_strings_t list;
+  for (nk_char_prop_t c = NK_MIN_CHAR_PROP; c <= NK_MAX_CHAR_PROP; c++) {
+    CHECK(
+      nk_encoding_string_prop_strings(enc, m, c, &list) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
+      "%s: the strings of the property of strings %u",
+      name,
+      c
+    );
+  }
+  static const uint32_t others[] = {NK_MAX_CHAR_PROP + 1, NK_MIN_STRING_PROP - 1, NK_MAX_STRING_PROP + 1, UINT32_MAX};
+  for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++) {
+    CHECK(
+      nk_encoding_string_prop_strings(enc, m, others[i], &list) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
+      "%s: the strings of the property of strings %u",
+      name,
+      others[i]
+    );
+  }
 }
 
 static void test_strings(const void* arg) {
@@ -246,56 +308,51 @@ static void test_strings(const void* arg) {
     char name[128];
     snprintf(name, sizeof(name), "%s (%s)", te->name, m == NK_CHARSET_COMPAT ? "compat" : "consistent");
 
-    nk_strings_t lists[NK_MAX_STRING_PROP + 1];
+    nk_strings_t lists[STRING_PROP_COUNT];
     bool available = unicode_codes || m == NK_CHARSET_CONSISTENT;
     bool ok = true;
-    for (nk_string_prop_t p = 0; p <= NK_MAX_STRING_PROP; p++) {
-      nk_error_t err = nk_encoding_string_prop_strings(enc, m, p, &lists[p]);
+    for (nk_string_prop_t p = NK_MIN_STRING_PROP; p <= NK_MAX_STRING_PROP; p++) {
+      nk_error_t err = nk_encoding_string_prop_strings(enc, m, p, &lists[INDEX(p)]);
       if (available) {
-        ok = CHECK(err == NK_SUCCESS, "%s %s: %d", name, PART_NAMES[p], (int)err) && ok;
+        ok = CHECK(err == NK_SUCCESS, "%s %s: %d", name, PART_NAMES[INDEX(p)], (int)err) && ok;
       } else {
         CHECK(
           err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
           "%s %s: %d (unsupported expected)",
           name,
-          PART_NAMES[p],
+          PART_NAMES[INDEX(p)],
           (int)err
         );
         ok = false;
       }
     }
-    nk_strings_t dummy;
-    CHECK(
-      nk_encoding_string_prop_strings(enc, m, NK_MAX_STRING_PROP + 1, &dummy) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
-      "%s: a number that is not a property of strings",
-      name
-    );
+    check_out_of_range(enc, m, name);
     if (!ok) {
       continue;
     }
 
-    for (nk_string_prop_t p = 0; p <= NK_MAX_STRING_PROP; p++) {
-      check_form(name, p, &lists[p], valid);
+    for (nk_string_prop_t p = NK_MIN_STRING_PROP; p <= NK_MAX_STRING_PROP; p++) {
+      check_form(name, p, &lists[INDEX(p)], valid);
     }
     check_union(name, lists);
 
     const ink_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
     if (unicode_codes) {
-      for (nk_string_prop_t p = 0; p <= NK_MAX_STRING_PROP; p++) {
+      for (nk_string_prop_t p = NK_MIN_STRING_PROP; p <= NK_MAX_STRING_PROP; p++) {
         nk_strings_t uni = unicode_strings(p);
         CHECK(
-          lists[p].count == uni.count && lists[p].size == uni.size &&
-            memcmp(lists[p].data, uni.data, uni.size * sizeof(uint32_t)) == 0,
+          lists[INDEX(p)].count == uni.count && lists[INDEX(p)].size == uni.size &&
+            memcmp(lists[INDEX(p)].data, uni.data, uni.size * sizeof(uint32_t)) == 0,
           "%s %s: not the strings of UTF-8",
           name,
-          PART_NAMES[p]
+          PART_NAMES[INDEX(p)]
         );
       }
     } else if (cs->kind == INK_CHARSET_KIND_MAPPED) {
       check_mapped(name, cs, valid, lists);
     } else {
       // The Unicode charset limited to ASCII: no string of emoji fits.
-      CHECK(lists[NK_STRING_PROP_RGI_EMOJI].count == 0, "%s: strings in a charset of ASCII", name);
+      CHECK(lists[INDEX(NK_STRING_PROP_RGI_EMOJI)].count == 0, "%s: strings in a charset of ASCII", name);
     }
   }
 }

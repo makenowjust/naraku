@@ -207,7 +207,11 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb1988;
 
 /**
  * A character property. One namespace for all charsets (`naraku_cprop_names.h`):
- * 0..14 are in the same order as Onigmo's `ONIGENC_CTYPE_*`.
+ * 0..14 are in the same order as Onigmo's `ONIGENC_CTYPE_*`. The numbers are
+ * `NK_MIN_CHAR_PROP..NK_MAX_CHAR_PROP`, apart from the numbers of the
+ * properties of strings (`nk_string_prop_t`): the functions taking a property
+ * of characters answer a number out of the range as a property that no
+ * charset has.
  */
 typedef uint32_t nk_char_prop_t;
 
@@ -226,7 +230,9 @@ nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_char_prop_t* out_cha
 /**
  * A property of strings (`NK_STRING_PROP_*` of `naraku_cprop_names.h`): the
  * properties of strings of emoji (`RGI_Emoji` and its parts), whose members
- * are strings of one or more characters. Numbered apart from `nk_char_prop_t`.
+ * are strings of one or more characters. The numbers are
+ * `NK_MIN_STRING_PROP..NK_MAX_STRING_PROP`, above every property of
+ * characters (`NK_MAX_CHAR_PROP < NK_MIN_STRING_PROP`).
  */
 typedef uint32_t nk_string_prop_t;
 
@@ -281,7 +287,8 @@ typedef enum {
 } nk_prop_kind_t;
 
 /**
- * Returns how the charset of mode `m` has `char_prop`.
+ * Returns how the charset of mode `m` has `char_prop` (`NK_PROP_UNSUPPORTED`
+ * for a number that is not a property of characters).
  *
  * A property may be in a charset only for internal use: e.g. compat charsets
  * of non-Unicode encodings have `XPosixPunct` for `[[:punct:]]`, but Ruby does
@@ -294,7 +301,8 @@ nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t
 /**
  * Returns whether `code` has `char_prop` in the charset of mode `m`.
  *
- * `false` also when the charset does not have the property.
+ * `false` also when the charset does not have the property (also for a number
+ * that is not a property of characters).
  */
 NARAKU_EXPORTED_FUNCTION
 bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_char_prop_t char_prop);
@@ -349,7 +357,7 @@ typedef struct {
  * The ranges may contain codes that are not valid characters of the scheme.
  *
  * Returns `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` if the property is not
- * `NK_PROP_STATIC`.
+ * `NK_PROP_STATIC` (also for a number that is not a property of characters).
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_prop_ranges(
@@ -385,7 +393,9 @@ void nk_prop_cache_free(nk_prop_cache_t* cache);
  * also covers the invalid codes between them (e.g. 0x8130813A..0x8130822F
  * between 0x81308139 and 0x81308230): their ends are valid codes.
  *
- * Returns `NK_ERR_MEMORY_ALLOCATION_FAILED` if the allocation fails.
+ * Returns `NK_ERR_MEMORY_ALLOCATION_FAILED` if the allocation fails, and
+ * `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` for a number that is not a property of
+ * characters.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_prop_ranges_cached(
@@ -440,7 +450,8 @@ typedef struct {
  *
  * Returns `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` in the compat mode of an encoding
  * that is not of Unicode codes (the properties of strings are not available
- * there), and for a number that is not a property of strings.
+ * there), and for a number that is not a property of strings (out of
+ * `NK_MIN_STRING_PROP..NK_MAX_STRING_PROP`, e.g. a property of characters).
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_string_prop_strings(

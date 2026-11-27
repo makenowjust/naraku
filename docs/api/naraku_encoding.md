@@ -189,7 +189,11 @@ typedef uint32_t nk_char_prop_t;
 ```
 
 A character property. One namespace for all charsets (`naraku_cprop_names.h`):
-0..14 are in the same order as Onigmo's `ONIGENC_CTYPE_*`.
+0..14 are in the same order as Onigmo's `ONIGENC_CTYPE_*`. The numbers are
+`NK_MIN_CHAR_PROP..NK_MAX_CHAR_PROP`, apart from the numbers of the
+properties of strings (`nk_string_prop_t`): the functions taking a property
+of characters answer a number out of the range as a property that no
+charset has.
 
 ## `nk_prop_lookup`
 
@@ -213,7 +217,9 @@ typedef uint32_t nk_string_prop_t;
 
 A property of strings (`NK_STRING_PROP_*` of `naraku_cprop_names.h`): the
 properties of strings of emoji (`RGI_Emoji` and its parts), whose members
-are strings of one or more characters. Numbered apart from `nk_char_prop_t`.
+are strings of one or more characters. The numbers are
+`NK_MIN_STRING_PROP..NK_MAX_STRING_PROP`, above every property of
+characters (`NK_MAX_CHAR_PROP < NK_MIN_STRING_PROP`).
 
 ## `nk_prop_name_kind_t`
 
@@ -282,7 +288,8 @@ How a charset has a property.
 nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t m, nk_char_prop_t char_prop);
 ```
 
-Returns how the charset of mode `m` has `char_prop`.
+Returns how the charset of mode `m` has `char_prop` (`NK_PROP_UNSUPPORTED`
+for a number that is not a property of characters).
 
 A property may be in a charset only for internal use: e.g. compat charsets
 of non-Unicode encodings have `XPosixPunct` for `[[:punct:]]`, but Ruby does
@@ -297,7 +304,8 @@ bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t cod
 
 Returns whether `code` has `char_prop` in the charset of mode `m`.
 
-`false` also when the charset does not have the property.
+`false` also when the charset does not have the property (also for a number
+that is not a property of characters).
 
 ## `nk_unicode_is_upper_or_titlecase`
 
@@ -366,7 +374,7 @@ Writes the ranges of `char_prop` to `out_ranges` for a `NK_PROP_STATIC` property
 The ranges may contain codes that are not valid characters of the scheme.
 
 Returns `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` if the property is not
-`NK_PROP_STATIC`.
+`NK_PROP_STATIC` (also for a number that is not a property of characters).
 
 ## `nk_prop_cache_t`
 
@@ -416,7 +424,9 @@ GB18030), where the codes of consecutive indexes are one interval, which
 also covers the invalid codes between them (e.g. 0x8130813A..0x8130822F
 between 0x81308139 and 0x81308230): their ends are valid codes.
 
-Returns `NK_ERR_MEMORY_ALLOCATION_FAILED` if the allocation fails.
+Returns `NK_ERR_MEMORY_ALLOCATION_FAILED` if the allocation fails, and
+`NK_ERR_UNSUPPORTED_CHAR_PROPERTY` for a number that is not a property of
+characters.
 
 ## `nk_strings_t`
 
@@ -469,7 +479,8 @@ of them), each part sorted by the codes (a prefix first).
 
 Returns `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` in the compat mode of an encoding
 that is not of Unicode codes (the properties of strings are not available
-there), and for a number that is not a property of strings.
+there), and for a number that is not a property of strings (out of
+`NK_MIN_STRING_PROP..NK_MAX_STRING_PROP`, e.g. a property of characters).
 
 ## `nk_fold_flag_t`
 

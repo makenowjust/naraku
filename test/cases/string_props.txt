@@ -38,13 +38,14 @@ prop_name Emoji,Emoji_Presentation,Lu,Hiragana => char
 prop_name RGI,RGI_Emoji_Sequence,Emoji_Sequence,Is_RGI_Emoji => invalid_char_prop_name
 prop_id @all => invalid_char_prop_name
 
-string_prop_id Basic_Emoji => 0
-string_prop_id Emoji_Keycap_Sequence => 1
-string_prop_id RGI_Emoji_Modifier_Sequence => 2
-string_prop_id RGI_Emoji_Flag_Sequence => 3
-string_prop_id RGI_Emoji_Tag_Sequence => 4
-string_prop_id RGI_Emoji_ZWJ_Sequence => 5
-string_prop_id RGI_Emoji => 6
+# The numbers are from 0x8000 (32768), apart from the properties of characters.
+string_prop_id Basic_Emoji => 32768
+string_prop_id Emoji_Keycap_Sequence => 32769
+string_prop_id RGI_Emoji_Modifier_Sequence => 32770
+string_prop_id RGI_Emoji_Flag_Sequence => 32771
+string_prop_id RGI_Emoji_Tag_Sequence => 32772
+string_prop_id RGI_Emoji_ZWJ_Sequence => 32773
+string_prop_id RGI_Emoji => 32774
 
 # ---------------------------------------------------------------------------
 # Unicode

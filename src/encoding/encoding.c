@@ -286,6 +286,9 @@ nk_error_t nk_encoding_prop_ranges_cached(
   nk_prop_cache_t* cache,
   nk_ranges_t* out_ranges
 ) {
+  if (char_prop > NK_MAX_CHAR_PROP) {
+    return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
+  }
   const ink_charset_t* cs = charset_of(enc, m);
   bool limited = cs->kind == INK_CHARSET_KIND_UNICODE && INK_CHARSET_UNICODE_IS_LIMITED(cs);
   if (cs->kind != INK_CHARSET_KIND_MAPPED && !limited) {

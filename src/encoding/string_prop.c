@@ -19,7 +19,7 @@ nk_error_t nk_encoding_string_prop_strings(
   nk_string_prop_t string_prop,
   nk_strings_t* out_strings
 ) {
-  if (string_prop > NK_MAX_STRING_PROP) {
+  if (string_prop < NK_MIN_STRING_PROP || string_prop > NK_MAX_STRING_PROP) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }
   bool unicode_codes = (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
@@ -51,10 +51,11 @@ nk_error_t nk_encoding_string_prop_strings(
       (nk_strings_t){.count = count, .size = props->starts[INK_STRING_PROP_PART_COUNT], .data = props->data};
     return NK_SUCCESS;
   }
-  uint32_t start = props->starts[string_prop];
+  uint32_t part = string_prop - NK_MIN_STRING_PROP;
+  uint32_t start = props->starts[part];
   *out_strings = (nk_strings_t){
-    .count = props->counts[string_prop],
-    .size = props->starts[string_prop + 1] - start,
+    .count = props->counts[part],
+    .size = props->starts[part + 1] - start,
     .data = props->data + start,
   };
   return NK_SUCCESS;

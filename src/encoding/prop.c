@@ -43,7 +43,7 @@ static inline uint64_t cprop_name_word(const uint8_t* p) {
 }
 
 // Looks up the name in the table, and writes the property of its slot (a
-// property of strings with CPROP_NAME_STRING_PROP_FLAG).
+// property of strings from NK_MIN_STRING_PROP).
 static nk_error_t lookup_name(const uint8_t* name, size_t n, uint16_t* out_value) {
   // The normalized name, and 8 bytes of zeros after it (for its last word).
   uint8_t normalized[CPROP_NAME_MAX_BYTES + 8];
@@ -92,7 +92,7 @@ nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_char_prop_t* out_cha
   if (err != NK_SUCCESS) {
     return err;
   }
-  if ((value & CPROP_NAME_STRING_PROP_FLAG) != 0) {
+  if (value >= NK_MIN_STRING_PROP) {
     return NK_ERR_INVALID_CHAR_PROP_NAME;
   }
   *out_char_prop = (nk_char_prop_t)value;
@@ -105,10 +105,10 @@ nk_error_t nk_prop_name_lookup(const uint8_t* name, size_t n, nk_prop_name_t* ou
   if (err != NK_SUCCESS) {
     return err;
   }
-  bool string = (value & CPROP_NAME_STRING_PROP_FLAG) != 0;
+  bool string = value >= NK_MIN_STRING_PROP;
   out_prop->kind = string ? NK_PROP_NAME_STRING : NK_PROP_NAME_CHAR;
   out_prop->char_prop = string ? 0 : (nk_char_prop_t)value;
-  out_prop->string_prop = string ? (nk_string_prop_t)(value & ~CPROP_NAME_STRING_PROP_FLAG) : 0;
+  out_prop->string_prop = string ? (nk_string_prop_t)value : 0;
   return NK_SUCCESS;
 }
 

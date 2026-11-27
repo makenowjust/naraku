@@ -193,14 +193,16 @@ typedef struct ink_constant_start_set {
 
 /**
  * The properties of strings whose strings are listed (all but the last one,
- * `NK_MAX_STRING_PROP`, which is the union of them).
+ * `NK_MAX_STRING_PROP`, which is the union of them): the parts, from
+ * `NK_MIN_STRING_PROP`.
  */
-#define INK_STRING_PROP_PART_COUNT NK_MAX_STRING_PROP
+#define INK_STRING_PROP_PART_COUNT (NK_MAX_STRING_PROP - NK_MIN_STRING_PROP)
 
 /**
  * The strings of the properties of strings in the codes of a charset: the
- * strings of the property `p` (less than `INK_STRING_PROP_PART_COUNT`) are
- * the `counts[p]` strings of `data[starts[p]..starts[p + 1])`, each as its
+ * strings of the part `p` (the property `NK_MIN_STRING_PROP + p`, `p` less
+ * than `INK_STRING_PROP_PART_COUNT`) are the `counts[p]` strings of
+ * `data[starts[p]..starts[p + 1])`, each as its
  * length and its codes (as `nk_strings_t`), sorted by the codes (a prefix
  * first) without duplicates. The strings of the union are all of `data`.
  */

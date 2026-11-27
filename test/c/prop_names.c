@@ -27,7 +27,7 @@
 typedef struct {
   const char* name;
   size_t len;
-  uint16_t value;  // a property of strings with CPROP_NAME_STRING_PROP_FLAG
+  uint16_t value;  // a property of strings from NK_MIN_STRING_PROP
 } name_entry_t;
 
 static int compare_names(const void* a, const void* b) {
@@ -77,8 +77,8 @@ static void check_lookup(
   }
   uint16_t expected = 0;
   bool known = find_sorted(names, normalized, normalized_len, &expected);
-  bool string = (expected & CPROP_NAME_STRING_PROP_FLAG) != 0;
-  uint32_t expected_id = (uint32_t)(expected & ~CPROP_NAME_STRING_PROP_FLAG);
+  bool string = expected >= NK_MIN_STRING_PROP;
+  uint32_t expected_id = expected;
   nk_char_prop_t cprop = 0;
   nk_error_t err = nk_prop_lookup(exact, len, &cprop);
   nk_prop_name_t prop = {NK_PROP_NAME_CHAR, 0, 0};

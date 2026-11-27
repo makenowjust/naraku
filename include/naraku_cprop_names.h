@@ -975,19 +975,22 @@
 // Constants:
 // =============================================================================
 
+#define NK_MIN_CHAR_PROP 0
 #define NK_MAX_CHAR_PROP 915
 #define NK_MAX_DEFAULT_SUPPORT_CHAR_PROP 192
 
 // =============================================================================
-// Properties of strings (`nk_string_prop_t`; the last one is the union of the others):
+// Properties of strings (`nk_string_prop_t`; the last one is the union of the others),
+// numbered apart from the properties of characters:
 // =============================================================================
 
-#define NK_STRING_PROP_BASIC_EMOJI 0
-#define NK_STRING_PROP_EMOJI_KEYCAP_SEQUENCE 1
-#define NK_STRING_PROP_RGI_EMOJI_MODIFIER_SEQUENCE 2
-#define NK_STRING_PROP_RGI_EMOJI_FLAG_SEQUENCE 3
-#define NK_STRING_PROP_RGI_EMOJI_TAG_SEQUENCE 4
-#define NK_STRING_PROP_RGI_EMOJI_ZWJ_SEQUENCE 5
-#define NK_STRING_PROP_RGI_EMOJI 6
+#define NK_STRING_PROP_BASIC_EMOJI 0x8000
+#define NK_STRING_PROP_EMOJI_KEYCAP_SEQUENCE 0x8001
+#define NK_STRING_PROP_RGI_EMOJI_MODIFIER_SEQUENCE 0x8002
+#define NK_STRING_PROP_RGI_EMOJI_FLAG_SEQUENCE 0x8003
+#define NK_STRING_PROP_RGI_EMOJI_TAG_SEQUENCE 0x8004
+#define NK_STRING_PROP_RGI_EMOJI_ZWJ_SEQUENCE 0x8005
+#define NK_STRING_PROP_RGI_EMOJI 0x8006
 
-#define NK_MAX_STRING_PROP 6
+#define NK_MIN_STRING_PROP 0x8000
+#define NK_MAX_STRING_PROP 0x8006

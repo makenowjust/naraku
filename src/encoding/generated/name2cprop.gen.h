@@ -7,9 +7,6 @@
 #define CPROP_NAME_SLOT_COUNT 3867
 #define CPROP_NAME_BUCKET_COUNT 764
 
-// The bit of the numbers of the properties of strings in CPROP_NAME_CPROPS.
-#define CPROP_NAME_STRING_PROP_FLAG 0x8000
-
 // The displacement of each bucket.
 static const uint16_t CPROP_NAME_DISPLACEMENTS[] = {
   632, 1060, 33, 5, 5, 68, 2, 0, 72, 52, 0, 10,
@@ -566,7 +563,7 @@ static const uint32_t CPROP_NAME_SLOTS[] = {
   0x370D56, 0x3712C9, 0x37151A,
 };
 
-// The property of each slot (a property of strings with CPROP_NAME_STRING_PROP_FLAG).
+// The property of each slot (a property of strings from NK_MIN_STRING_PROP).
 static const uint16_t CPROP_NAME_CPROPS[] = {
   837, 472, 474, 907, 689, 117, 72, 29, 162, 670, 836, 645,
   477, 40, 476, 221, 156, 390, 746, 34, 256, 319, 381, 74,
