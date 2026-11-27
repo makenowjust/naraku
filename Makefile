@@ -29,6 +29,7 @@ ARFLAGS ?= -r$(V0:1=v)
 
 build/libnaraku.a: $(STATIC_OBJECTS)
 	$(ECHO) "building $@ with $(AR)"
+	$(Q) $(RMALL) $@
 	$(Q) $(AR) $(ARFLAGS) $@ $(STATIC_OBJECTS)
 
 build/static/%.o: src/%.c Makefile $(HEADERS) $(GENERATED_HEADERS)
@@ -54,6 +55,7 @@ build/profile-$(1)/%.o: src/%.c Makefile $(HEADERS) $(GENERATED_HEADERS)
 
 build/libnaraku-$(1).a: $(call profile_objects,$(1)) profiles/$(1).txt
 	$$(ECHO) "building $$@ with $$(AR)"
+	$$(Q) $$(RMALL) $$@
 	$$(Q) $$(AR) $$(ARFLAGS) $$@ $(call profile_objects,$(1))
 
 build/profile-$(1)/check: test/profile/$(1).c $(call profile_objects,$(1))
