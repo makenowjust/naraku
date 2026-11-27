@@ -8,14 +8,18 @@ module Unicode
   #
   # Equal blocks are shared, and the sizes of the blocks are chosen to make
   # the tables the smallest.
+  #
+  # The keys may be other than the codes: `limit` is the number of the keys
+  # (e.g. 0x110000 / 32 for the words of 32 bits of a bit per code).
   class Trie
     CODE_LIMIT = 0x110000
 
     attr_reader :b2, :b3, :stage1, :stage2, :stage3
 
-    # `values` maps codes to their values; the other codes have `default`.
-    def initialize(values, default: 0)
-      dense = Array.new(CODE_LIMIT, default)
+    # `values` maps keys (codes by default) to their values; the other keys
+    # have `default`.
+    def initialize(values, default: 0, limit: CODE_LIMIT)
+      dense = Array.new(limit, default)
       values.each { |code, value| dense[code] = value }
       @dense = dense
 
@@ -23,7 +27,7 @@ module Unicode
       (2..8).each do |b3|
         stage3, refs3 = share_blocks(dense, 1 << b3)
         (2..8).each do |b2|
-          next if CODE_LIMIT % (1 << (b2 + b3)) != 0
+          next if limit % (1 << (b2 + b3)) != 0
 
           stage2, refs2 = share_blocks(refs3, 1 << b2)
           size = bytes(stage3) + bytes(stage2) + bytes(refs2)
