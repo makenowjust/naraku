@@ -4,6 +4,13 @@ require_relative 'ucd'
 
 module Unicode
   class CaseMap
+    # The case mapping of `version`, made once per process and shared by its
+    # users (none of them changes it).
+    def self.shared(version)
+      @shared ||= {}
+      @shared[version] ||= new(version)
+    end
+
     def initialize(version)
       @version = version
 
@@ -93,6 +100,17 @@ module Unicode
     end
 
     attr_reader :fold_items, :case_map_items, :unfold_items
+
+    # The codes of the language-specific rules of `fold` and `case_map`
+    # (besides the codes of `fold_items` and `case_map_items`).
+    LANGUAGE_RULE_CODES = [0x0049, 0x0069, 0x00CC, 0x00CD, 0x0128, 0x012E, 0x004A, 0x0130, 0x0307].freeze
+
+    # The codes that `fold` or `case_map` may map (as a one-code string) to
+    # something other than themselves, with any mode and language, sorted:
+    # every other code maps to itself.
+    def mappable_codes
+      @mappable_codes ||= (@fold_items.keys | @case_map_items.keys | LANGUAGE_RULE_CODES).sort.freeze
+    end
 
     def fold(codes, mode: :full, language: nil)
       is_string = false

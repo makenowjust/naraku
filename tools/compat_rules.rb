@@ -188,12 +188,20 @@ module CompatRules
   #
   # `quirks` is the list of the ids of the quirks to apply (all by default);
   # the tests use it to check that every quirk has an effect.
+  #
+  # The result is made once per process for the same arguments (the
+  # generators of the files of a charset share it); its users do not change it.
   def build(name, unicode_version, quirks: nil)
+    @built ||= {}
+    @built[[name, unicode_version, quirks]] ||= build_uncached(name, unicode_version, quirks)
+  end
+
+  def build_uncached(name, unicode_version, quirks)
     cs = charset(name)
     ids = (quirks || quirks_for(name).map(&:id)).to_set
     applied = QUIRKS.select { ids.include?(it.id) }
-    catalog = Unicode::CpropCatalog.new(unicode_version)
-    case_map = Unicode::CaseMap.new(unicode_version)
+    catalog = Unicode::CpropCatalog.shared(unicode_version)
+    case_map = Unicode::CaseMap.shared(unicode_version)
     by_const = catalog.cprops.to_h { [it.constant_name, it] }
     code_of = {}
     cs.unicode.each { |code, u| code_of[u] ||= code }

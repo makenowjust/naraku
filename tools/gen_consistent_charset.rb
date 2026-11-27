@@ -64,7 +64,7 @@ DIRECT_PROPS_SETS = {
 DIRECT_PROPS_EXCLUDED = /\A(BLOCK_|AGE_|UNIFIED_IDEOGRAPH\z|RADICAL\z)/
 
 cs = CompatRules.charset(name)
-case_map = Unicode::CaseMap.new(version)
+case_map = Unicode::CaseMap.shared(version)
 
 # Codes mapped to the same Unicode character (e.g. EUC-JP 0x7E and 0x8FA2B7,
 # both U+007E): the reverse table (for the case mapping) maps the character to
@@ -202,9 +202,7 @@ puts
 # The reverse table: only the characters that a case mapping can give (a
 # mapping to the character itself needs no entry: the character stays).
 targets = Set.new
-(0..0x10FFFF).each do |u|
-  next if u.between?(0xD800, 0xDFFF)
-
+case_map.mappable_codes.each do |u|
   outputs = %i[lower upper title].flat_map do |type|
     [case_map.case_map(type, [u]), case_map.case_map(type, [u], language: :turkic)]
   end
@@ -314,7 +312,7 @@ end
 # The sets of properties given directly, and their codes.
 direct_sets = cs.direct_props.values.uniq.sort
 unless direct_sets.empty?
-  catalog = Unicode::CpropCatalog.new(version)
+  catalog = Unicode::CpropCatalog.shared(version)
   direct_sets.each_with_index do |set, i|
     like = DIRECT_PROPS_SETS.fetch(set)
     cprops = catalog.cprops.select { it.range_set.include?(like) && !DIRECT_PROPS_EXCLUDED.match?(it.constant_name) }
@@ -357,7 +355,7 @@ puts
 # Lower of their characters (of the base character for a sequence), or by the
 # properties given directly, as the properties of a mapped charset at run time;
 # the user-defined and the unassigned codes have neither.
-catalog ||= Unicode::CpropCatalog.new(version)
+catalog ||= Unicode::CpropCatalog.shared(version)
 upper_u = catalog.cprops.find { it.constant_name == 'UPPER' }
 lower_u = catalog.cprops.find { it.constant_name == 'LOWER' }
 direct_has = lambda do |code, cprop|

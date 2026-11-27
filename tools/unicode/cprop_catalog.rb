@@ -75,6 +75,13 @@ module Unicode
       end
     end
 
+    # The catalog of `version`, made once per process and shared by its
+    # users (none of them changes it).
+    def self.shared(version)
+      @shared ||= {}
+      @shared[version] ||= new(version)
+    end
+
     def initialize(version)
       @version = version
 
