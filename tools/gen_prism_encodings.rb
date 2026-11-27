@@ -4,14 +4,14 @@
 # tools/prism_encodings.rb: the declarations and the lists of their names
 # (`--header`, include/naraku_prism_encodings.h), and their definitions with
 # the sets of the codes that begin a constant name of their compat charsets:
-# those of prism's minimal build (`--minimal`, compiled by src/prism.c) and the
-# others (`--others`, compiled by src/prism_others.c). Each set is with the
+# those of prism's minimal build (`--minimal`, compiled by src/prism/prism.c) and the
+# others (`--others`, compiled by src/prism/others.c). Each set is with the
 # first encoding that points to it.
 #
 # Usage:
 #   ruby tools/gen_prism_encodings.rb --header > include/naraku_prism_encodings.h
-#   ruby tools/gen_prism_encodings.rb --minimal > src/.gen/prism_encodings_minimal.gen.h
-#   ruby tools/gen_prism_encodings.rb --others > src/.gen/prism_encodings_others.gen.h
+#   ruby tools/gen_prism_encodings.rb --minimal > src/generated/prism_encodings_minimal.gen.h
+#   ruby tools/gen_prism_encodings.rb --others > src/generated/prism_encodings_others.gen.h
 
 require_relative 'prism_encodings'
 

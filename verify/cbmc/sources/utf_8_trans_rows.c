@@ -1,9 +1,9 @@
-// Prints the number of the rows of the UTF-8 automaton of src/scheme.c, for
+// Prints the number of the rows of the UTF-8 automaton of src/encoding/scheme.c, for
 // the declaration of its size in sources/scheme.c (built and run by
 // run_proof.sh).
 #include <stdio.h>
 
-#include "../../../src/scheme.c"
+#include "../../../src/encoding/scheme.c"
 
 int main(void) {
   printf("%zu\n", sizeof(nk_scheme_utf_8_trans) / sizeof(nk_scheme_utf_8_trans[0]));

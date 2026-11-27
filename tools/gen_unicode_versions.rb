@@ -17,7 +17,7 @@
 #
 # Usage:
 #   ruby tools/gen_unicode_versions.rb --header LATEST OLDER... > include/naraku_unicode_versions.h
-#   ruby tools/gen_unicode_versions.rb LATEST OLDER... > src/.gen/upper_or_title_unicode.gen.h
+#   ruby tools/gen_unicode_versions.rb LATEST OLDER... > src/generated/upper_or_title_unicode.gen.h
 
 require_relative 'unicode/ucd'
 

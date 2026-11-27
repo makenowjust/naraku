@@ -13,7 +13,7 @@
 #
 # Usage:
 #
-#   ruby tools/gen_consistent_charset.rb UNICODE_VERSION NAME SYMBOL SCHEME > src/.gen/charset_NAME_consistent.gen.h
+#   ruby tools/gen_consistent_charset.rb UNICODE_VERSION NAME SYMBOL SCHEME > src/generated/charset_NAME_consistent.gen.h
 
 require_relative 'compat_rules'
 require_relative 'constant_start'

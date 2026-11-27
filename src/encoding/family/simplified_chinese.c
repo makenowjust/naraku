@@ -1,15 +1,15 @@
 // The charsets and the encodings of the family "Simplified Chinese" (GB2312, GB12345, GBK, GB18030).
 //
-// The Makefile builds every src/family_*.c with the generated headers as
+// The Makefile builds every src/encoding/family/*.c with the generated headers as
 // dependencies. The charsets are made by tools/compat/simplified_chinese.rb.
 
 #include "naraku_charset_internal.h"
 #include "naraku_encoding.h"
 
-#include ".gen/charset_gb2312_consistent.gen.h"
-#include ".gen/charset_gb12345_consistent.gen.h"
-#include ".gen/charset_gbk_consistent.gen.h"
-#include ".gen/charset_gb18030_consistent.gen.h"
+#include "../../generated/charset_gb2312_consistent.gen.h"
+#include "../../generated/charset_gb12345_consistent.gen.h"
+#include "../../generated/charset_gbk_consistent.gen.h"
+#include "../../generated/charset_gb18030_consistent.gen.h"
 
 // GB2312 (EUC-CN) and GB12345: replicas of EUC-KR in Ruby (the EUC-KR
 // scheme, and the compat charset of the CJK quirk on it); their consistent

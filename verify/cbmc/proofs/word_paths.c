@@ -1,6 +1,6 @@
 /**
  * Proof of the paths that read 8 bytes at a time (`ascii_prefix` and
- * `utf_8_lead_bytes`, static in src/scheme.c, and `nk_scheme_count_valid` of
+ * `utf_8_lead_bytes`, static in src/encoding/scheme.c, and `nk_scheme_count_valid` of
  * UTF-8 on them), for every content of the bytes up to `PROOF_BOUND` bytes, so
  * that the loop over the words runs more than once and every number of the
  * bytes after the last word is reached:

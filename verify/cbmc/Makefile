@@ -1,4 +1,4 @@
-# Proofs of the scheme API (include/naraku_scheme.h, src/scheme.c) with CBMC,
+# Proofs of the scheme API (include/naraku_scheme.h, src/encoding/scheme.c) with CBMC,
 # the bounded model checker (https://www.cprover.org/cbmc/).
 #
 # Each harness in proofs/ states the properties of one entry point for all the
@@ -92,7 +92,7 @@ CHECKS := \
 # default (pointers to the bytes and to the results of each step).
 OPTIONS := --object-bits 12
 
-DEPS := $(wildcard $(ROOT)/include/*.h) $(ROOT)/src/scheme.c sources/scheme.c sources/utf_8_trans_rows.c include/proof_common.h run_proof.sh intended_wraps.txt
+DEPS := $(wildcard $(ROOT)/include/*.h) $(ROOT)/src/encoding/scheme.c sources/scheme.c sources/utf_8_trans_rows.c include/proof_common.h run_proof.sh intended_wraps.txt
 
 PROOFS := $(foreach h,$(HARNESSES),$(foreach s,$(call schemes_of,$(h)),$(OUT)/$(h)-$(s).ok))
 COVERS := $(PROOFS:.ok=.cover.ok)

@@ -5136,7 +5136,7 @@ static const struct unicode_unfold3_entry UNICODE_UNFOLD3[] = {
 
 // The information of the codes: the item (0, a fold item i as i + 1, or a
 // case map item j as 0x8000 | (j + 1)) and the classes (NK_CASE_CONTEXT_*).
-// Shared with src/encoding.c through case_info_unicode.gen.h.
+// Shared with src/encoding/encoding.c through case_info_unicode.gen.h.
 const struct nk_unicode_case_info NK_UNICODE_CASE_INFOS[] = {
   {0x0000, 8},
   {0x0000, 10},

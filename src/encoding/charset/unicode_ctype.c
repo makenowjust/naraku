@@ -2,12 +2,12 @@
 // the like (the cprops 0..15, one lookup per code), and whether a code is
 // uppercase or titlecase in the versions of Unicode: the part of the Unicode
 // charset without the ranges of the properties and the case mapping (in
-// src/charset_unicode.c), for a build that only asks about these (e.g. the
+// src/encoding/charset/unicode.c), for a build that only asks about these (e.g. the
 // profiles `prism` and `prism-minimal`, for the constant names).
 
 #include <naraku_charset_internal.h>
 
-#include ".gen/ctype_unicode.gen.h"
+#include "../../generated/ctype_unicode.gen.h"
 
 const nk_charset_t nk_charset_unicode = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
@@ -53,7 +53,7 @@ bool nk_charset_unicode_has_ctype(uint32_t code, nk_cprop_t cprop) {
 //
 // ============================================================================
 
-#include ".gen/upper_or_title_unicode.gen.h"
+#include "../../generated/upper_or_title_unicode.gen.h"
 
 #define UNICODE_TITLECASE_RANGE_COUNT (sizeof(UNICODE_TITLECASE_RANGES) / sizeof(UNICODE_TITLECASE_RANGES[0]))
 #define UNICODE_OLDER_VERSION_COUNT (sizeof(UNICODE_OLDER_VERSIONS) / sizeof(UNICODE_OLDER_VERSIONS[0]))

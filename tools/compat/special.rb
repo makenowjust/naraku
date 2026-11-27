@@ -25,7 +25,7 @@ module CompatRules
 
   # MacJapanese (a replica of Shift_JIS in Ruby, without a converter): Apple's
   # JAPANESE.TXT (Mac OS Japanese, the standard variant). Its compat charset
-  # is the one of Shift_JIS (`src/family_special.c`).
+  # is the one of Shift_JIS (`src/encoding/family/special.c`).
   # - 0x00..0x7F are ASCII (Ruby's encodings are ASCII-compatible), not the
   #   YEN SIGN of the table at 0x5C.
   # - The single bytes 0x80, 0xA0 and 0xFD..0xFF of the table are not
@@ -68,12 +68,12 @@ module CompatRules
   EMACS_MULE_BYTES = (0xA0..0xFF).to_a.freeze
 
   # The ids of the private character sets of one dimension (after 9A or 9B)
-  # and of two dimensions (after 9C or 9D), as Emacs reads them (src/scheme.c;
+  # and of two dimensions (after 9C or 9D), as Emacs reads them (src/encoding/scheme.c;
   # emacs_mule_char of Emacs's src/coding.c reads them after either leading
   # code of their dimension).
   EMACS_MULE_PRIVATE_IDS = { 1 => 0xA0..0xEF, 2 => 0xF0..0xFE }.freeze
 
-  # Every valid code of the Emacs-Mule scheme (src/scheme.c): ASCII, a leading
+  # Every valid code of the Emacs-Mule scheme (src/encoding/scheme.c): ASCII, a leading
   # code 81..8F and one byte, 90..99 and two bytes, 9A..9B with a character set
   # A0..EF and one byte, 9C..9D with F0..FE and two bytes (385,568 codes).
   def emacs_mule_codes

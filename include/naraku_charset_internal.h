@@ -19,16 +19,16 @@
 
 typedef enum {
   /**
-   * The Unicode charset: tables generated from the UCD (`src/charset_unicode.c`),
+   * The Unicode charset: tables generated from the UCD (`src/encoding/charset/unicode.c`),
    * up to `max_code`.
    */
   NK_CHARSET_KIND_UNICODE = 1,
-  /** A table charset: sorted tables of properties and case folding (`src/charset_table.c`). */
+  /** A table charset: sorted tables of properties and case folding (`src/encoding/charset/table.c`). */
   NK_CHARSET_KIND_TABLE = 2,
   /**
    * A mapped charset: the consistent charset of a non-Unicode encoding, with a
    * table from codes to Unicode (the properties are derived from it) and a
-   * table of case folding (`src/charset_mapped.c`). The sets of the
+   * table of case folding (`src/encoding/charset/mapped.c`). The sets of the
    * properties are derived at run time and cached by the host.
    */
   NK_CHARSET_KIND_MAPPED = 3,
@@ -336,10 +336,10 @@ extern const nk_charset_t nk_charset_unicode_ascii;
 /** Whether the Unicode charset `cs` is limited to a range below 0x10FFFF. */
 #define NK_CHARSET_UNICODE_IS_LIMITED(cs) ((cs)->max_code < 0x10FFFF)
 
-// The compat charsets (src/charset_compat.c) and their case mapping of strings
-// (src/case_maps_compat.c).
+// The compat charsets (src/encoding/charset/compat.c) and their case mapping of strings
+// (src/encoding/charset/case_maps_compat.c).
 // The sets of the codes that begin a constant name of the compat charsets
-// (src/prism.c and src/prism_others.c, with the encodings for prism that point
+// (src/prism/prism.c and src/prism/others.c, with the encodings for prism that point
 // to them).
 extern const nk_constant_start_set_t nk_charset_ascii_constant_start;
 extern const nk_constant_start_set_t nk_charset_iso_8859_1_compat_constant_start;
@@ -466,7 +466,7 @@ extern const nk_case_map_table_t nk_charset_windows_1256_compat_case_maps;
 extern const nk_case_map_table_t nk_charset_windows_1257_compat_case_maps;
 extern const nk_case_map_table_t nk_charset_windows_874_compat_case_maps;
 
-// The consistent charsets of the Japanese encodings of src/encoding.c (src/charset_consistent.c).
+// The consistent charsets of the Japanese encodings of src/encoding/encoding.c (src/encoding/charset/consistent.c).
 extern const nk_charset_t nk_charset_iso_8859_1_consistent;
 extern const nk_charset_t nk_charset_shift_jis_consistent;
 extern const nk_charset_t nk_charset_euc_jp_consistent;
@@ -523,7 +523,7 @@ uint8_t nk_charset_unicode_case_context_classes(uint32_t code);
  * item (0 for none, a fold item i as i + 1, or a case map item j as
  * `NK_UNICODE_CASE_INFO_CASE_MAP_ITEM | (j + 1)`) and its classes
  * (`NK_CASE_CONTEXT_*`). `NK_UNICODE_CASE_INFOS[nk_unicode_case_info_index(code)]`
- * (src/.gen/case_info_unicode.gen.h) is the information of `code` (< 0x110000).
+ * (src/generated/case_info_unicode.gen.h) is the information of `code` (< 0x110000).
  */
 struct nk_unicode_case_info {
   uint16_t item;

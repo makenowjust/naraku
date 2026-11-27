@@ -1,4 +1,4 @@
-// src/scheme.c for CBMC.
+// src/encoding/scheme.c for CBMC.
 //
 // CBMC 6.11 stops with an invariant violation ("number of literals in the
 // literal map shall equal the bitvector width") on an index into an array
@@ -15,4 +15,4 @@
 
 extern const int8_t nk_scheme_utf_8_trans[PROOF_UTF_8_TRANS_ROWS][256];
 
-#include "../../../src/scheme.c"
+#include "../../../src/encoding/scheme.c"

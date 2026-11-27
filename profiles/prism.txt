@@ -8,8 +8,8 @@
 # properties and case folding), the case mapping of strings, the ranges of the
 # properties and the case folding of the Unicode charset, and the names of the
 # properties.
-src/scheme.c
-src/prism.c
-src/prism_others.c
-src/charset_constant_start.c
-src/charset_unicode_ctype.c
+src/encoding/scheme.c
+src/prism/prism.c
+src/prism/others.c
+src/encoding/charset/constant_start.c
+src/encoding/charset/unicode_ctype.c

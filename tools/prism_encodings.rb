@@ -96,6 +96,6 @@ PRISM_ENCODINGS = {
 
 # The encodings of prism's minimal build (PRISM_ENCODING_EXCLUDE_FULL: the
 # encodings to read Ruby code without an encoding comment), in
-# src/prism.c with the sets of their compat charsets (the profile
-# `prism-minimal`); the others are in src/prism_others.c.
+# src/prism/prism.c with the sets of their compat charsets (the profile
+# `prism-minimal`); the others are in src/prism/others.c.
 PRISM_MINIMAL_ENCODINGS = %w[utf_8 us_ascii ascii_8bit euc_jp windows_31j].freeze

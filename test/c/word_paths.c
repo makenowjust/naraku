@@ -1,5 +1,5 @@
 /**
- * The paths that read 8 bytes at a time (`src/scheme.c`): the ASCII prefix of
+ * The paths that read 8 bytes at a time (`src/encoding/scheme.c`): the ASCII prefix of
  * `scan`, `count` and `offset_of`, the count of the lead bytes of UTF-8 in
  * `count_valid`, and the words skipped by `offset_of_valid`.
  *

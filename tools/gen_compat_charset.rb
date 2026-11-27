@@ -5,9 +5,9 @@
 #
 # Usage:
 #
-#   ruby tools/gen_compat_charset.rb UNICODE_VERSION NAME SYMBOL SCHEME > src/.gen/charset_NAME.gen.h
-#   ruby tools/gen_compat_charset.rb --case-maps UNICODE_VERSION NAME SYMBOL SCHEME > src/.gen/case_maps_NAME.gen.h
-#   ruby tools/gen_compat_charset.rb --constant-start UNICODE_VERSION NAME SYMBOL SCHEME > src/.gen/constant_start_NAME.gen.h
+#   ruby tools/gen_compat_charset.rb UNICODE_VERSION NAME SYMBOL SCHEME > src/generated/charset_NAME.gen.h
+#   ruby tools/gen_compat_charset.rb --case-maps UNICODE_VERSION NAME SYMBOL SCHEME > src/generated/case_maps_NAME.gen.h
+#   ruby tools/gen_compat_charset.rb --constant-start UNICODE_VERSION NAME SYMBOL SCHEME > src/generated/constant_start_NAME.gen.h
 #
 # For example:
 #
