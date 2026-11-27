@@ -99,6 +99,7 @@ void case_map_invariants_register(test_add_fn_t add);
 void parser_invariants_register(test_add_fn_t add);
 void word_paths_register(test_add_fn_t add);
 void prop_names_register(test_add_fn_t add);
+void string_props_invariants_register(test_add_fn_t add);
 
 /** The test charset of the linear ranges (`linear-test` in the case files). */
 const nk_encoding_t* test_linear_encoding(void);

@@ -2,8 +2,9 @@
 
 # Generates the C tables of the consistent charset of a non-Unicode encoding
 # (see `include/internal/naraku_charset_internal.h`): the table from codes to Unicode,
-# the user-defined area, the valid codes, and the case folding. The sets of
-# the properties are not in the tables: they are derived at run time from the
+# the user-defined area, the valid codes, the case folding, and the strings of
+# the properties of strings of emoji in its codes. The sets of the properties
+# of characters are not in the tables: they are derived at run time from the
 # table and the Unicode properties, and cached by the host.
 #
 # The table from codes to Unicode is the correct data of `tools/compat_rules.rb`
@@ -17,6 +18,7 @@
 
 require_relative 'compat_rules'
 require_relative 'constant_start'
+require_relative 'string_props_table'
 
 version, name, symbol, scheme = ARGV
 abort 'usage: gen_consistent_charset.rb UNICODE_VERSION NAME SYMBOL SCHEME' unless version && name && symbol && scheme
@@ -400,6 +402,18 @@ constant_start = ConstantStart.set(
 ConstantStart.emit(prefix, "#{prefix}_CONSTANT_START", constant_start, static: true)
 puts
 
+# The properties of strings of emoji in the codes of the charset (most
+# charsets have no string of them, and no table).
+string_props = StringPropsTable.charset_strings(cs, Unicode::StringProps.load(version), linear_code_of:)
+has_string_props = string_props.values.any?(&:any?)
+if has_string_props
+  puts '// The properties of strings of emoji: the strings of Unicode whose characters all'
+  puts '// have codes, as every string of codes that maps to one, and the codes mapped to'
+  puts '// one of them.'
+  StringPropsTable.emit("#{prefix}_STRING_PROPS", string_props)
+  puts
+end
+
 puts "#{'static ' if file_local}const ink_charset_t #{symbol} = {"
 puts '  .format_version = INK_CHARSET_FORMAT_VERSION,'
 puts '  .kind = INK_CHARSET_KIND_MAPPED,'
@@ -439,4 +453,5 @@ unless direct_sets.empty?
 end
 puts "  .slot_range_count = #{slot_ranges.size},"
 puts "  .slot_ranges = #{prefix}_SLOT_RANGES,"
+puts "  .string_props = &#{prefix}_STRING_PROPS," if has_string_props
 puts '};'

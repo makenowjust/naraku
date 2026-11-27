@@ -15,7 +15,7 @@
 /**
  * The version of the layout below. Increase it on any change of the layout.
  */
-#define INK_CHARSET_FORMAT_VERSION 11
+#define INK_CHARSET_FORMAT_VERSION 12
 
 /** A charset (`struct ink_charset` below; opaque in `naraku_encoding.h`). */
 typedef struct ink_charset ink_charset_t;
@@ -191,6 +191,25 @@ typedef struct ink_constant_start_set {
   const uint32_t* ranges;
 } ink_constant_start_set_t;
 
+/**
+ * The properties of strings whose strings are listed (all but the last one,
+ * `NK_MAX_STRING_PROP`, which is the union of them).
+ */
+#define INK_STRING_PROP_PART_COUNT NK_MAX_STRING_PROP
+
+/**
+ * The strings of the properties of strings in the codes of a charset: the
+ * strings of the property `p` (less than `INK_STRING_PROP_PART_COUNT`) are
+ * the `counts[p]` strings of `data[starts[p]..starts[p + 1])`, each as its
+ * length and its codes (as `nk_strings_t`), sorted by the codes (a prefix
+ * first) without duplicates. The strings of the union are all of `data`.
+ */
+typedef struct {
+  uint32_t starts[INK_STRING_PROP_PART_COUNT + 1];
+  uint32_t counts[INK_STRING_PROP_PART_COUNT];
+  const uint32_t* data;
+} ink_string_props_t;
+
 struct ink_charset {
   uint32_t format_version;
   ink_charset_kind_t kind;
@@ -324,6 +343,12 @@ struct ink_charset {
    */
   size_t slot_range_count;
   const uint32_t* slot_ranges;
+  /**
+   * The strings of the properties of strings in the codes of the charset, or
+   * NULL if it has none of them. (The Unicode charset has the table of
+   * Unicode, apart from the charset.)
+   */
+  const ink_string_props_t* string_props;
 };
 
 /** The cprops 0..15 (from `NK_CPROP_NEWLINE` to `NK_CPROP_PUNCT`) have the tables of bits. */

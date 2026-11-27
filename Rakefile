@@ -203,7 +203,8 @@ def ucd_files(*versions) = versions.flat_map { Dir["data/unicode/#{it}/**/*"] }.
 UNICODE_INPUTS = [*UNICODE_RUBY_SOURCES, *ucd_files(UNICODE_VERSION)].freeze
 UNICODE_VERSIONS_INPUTS = [*UNICODE_RUBY_SOURCES, *ucd_files(UNICODE_VERSION, *UNICODE_OLDER_VERSIONS)].freeze
 COMPAT_INPUTS = [
-  'tools/compat_charset.rb', 'tools/compat_rules.rb', 'tools/constant_start.rb', *FileList['tools/compat/*.rb'],
+  'tools/compat_charset.rb', 'tools/compat_rules.rb', 'tools/constant_start.rb', 'tools/string_props_table.rb',
+  *FileList['tools/compat/*.rb'],
   *FileList['tools/compat/mappings/**/*'].select { File.file?(it) }, *UNICODE_INPUTS
 ].freeze
 
@@ -223,6 +224,9 @@ GENERATED_HEADER_RULES = {
   },
   'src/encoding/generated/name2cprop.gen.h' => {
     script: 'tools/gen_cprop_names.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
+  },
+  'src/encoding/generated/string_props_unicode.gen.h' => {
+    script: 'tools/gen_string_props.rb', args: [UNICODE_VERSION], inputs: ['tools/string_props_table.rb', *UNICODE_INPUTS]
   },
   'src/encoding/charset/generated/cprop_range_unicode.gen.h' => {
     script: 'tools/gen_cprop_range.rb', args: [UNICODE_VERSION, '--unicode'], inputs: UNICODE_INPUTS

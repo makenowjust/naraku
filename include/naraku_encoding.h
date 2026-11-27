@@ -394,6 +394,60 @@ nk_error_t nk_encoding_prop_ranges_cached(
 
 // ============================================================================
 //
+// Properties of strings
+//
+// ============================================================================
+
+/**
+ * A list of strings of codes, one after another in `data`: each string is its
+ * length `n` (at least 1) and then its `n` codes. `count` is the number of the
+ * strings, and `size` the number of the elements of `data` (the lengths and
+ * the codes). The strings are walked as:
+ *
+ *     for (size_t i = 0; i < list.size; i += 1 + list.data[i]) {
+ *       const uint32_t* codes = &list.data[i + 1];  // list.data[i] codes
+ *     }
+ *
+ * `data` is not NULL, also for no strings.
+ */
+typedef struct {
+  size_t count;
+  size_t size;
+  const uint32_t* data;
+} nk_strings_t;
+
+/**
+ * Writes the strings of the property of strings `string_prop` in the codes of
+ * the encoding with the charset of mode `m` to `out_strings`. The strings are
+ * static data of Naraku (nothing is allocated): no string is listed twice, and
+ * no string is empty.
+ *
+ * - An encoding of Unicode codes (`NK_SCHEME_FLAG_UNICODE_CODES`), in both
+ *   modes: the strings of the data of Unicode.
+ * - The consistent mode of another encoding: the strings of Unicode all of
+ *   whose characters have codes in the charset, as every string of codes that
+ *   maps to one of them (a character may have several codes), and a code that
+ *   maps to one of them as a string of one code (e.g. a flag of the emoji of
+ *   a Japanese mobile carrier).
+ *
+ * The strings are in the order of the parts (`NK_STRING_PROP_BASIC_EMOJI` to
+ * `NK_STRING_PROP_RGI_EMOJI_ZWJ_SEQUENCE`; `NK_STRING_PROP_RGI_EMOJI` is all
+ * of them), each part sorted by the codes (a prefix first).
+ *
+ * Returns `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` in the compat mode of an encoding
+ * that is not of Unicode codes (the properties of strings are not available
+ * there), and for a number that is not a property of strings.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_encoding_string_prop_strings(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_string_prop_t string_prop,
+  nk_strings_t* out_strings
+);
+
+// ============================================================================
+//
 // Case folding
 //
 // ============================================================================
