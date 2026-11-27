@@ -100,6 +100,15 @@ void parser_invariants_register(test_add_fn_t add);
 void word_paths_register(test_add_fn_t add);
 void prop_names_register(test_add_fn_t add);
 void string_props_invariants_register(test_add_fn_t add);
+void grapheme_invariants_register(test_add_fn_t add);
+
+/**
+ * Checks that the functions of the grapheme clusters agree on `p[0..n)`
+ * (grapheme_invariants.c). Returns NULL, or a description of the first
+ * disagreement (valid until the next call).
+ */
+const char*
+test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const uint8_t* p, size_t n, uint64_t seed);
 
 /** The test charset of the linear ranges (`linear-test` in the case files). */
 const nk_encoding_t* test_linear_encoding(void);

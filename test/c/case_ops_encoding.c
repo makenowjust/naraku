@@ -1118,6 +1118,95 @@ static void op_prism_starts_constant(case_call_t* call) {
 
 // ============================================================================
 //
+// Grapheme clusters
+//
+// ============================================================================
+
+// The boundaries of the grapheme clusters of `p[0..n)` (by the scan from the
+// start with the state) into `boundary[0..n]`, and the named result `agree`:
+// whether the other functions agree (test_grapheme_disagreement).
+static void grapheme_boundaries(
+  case_call_t* call,
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  const uint8_t* p,
+  size_t n,
+  bool* boundary
+) {
+  nk_grapheme_state_t state = NK_GRAPHEME_STATE_INIT;
+  boundary[0] = true;
+  for (size_t i = 0; i < n;) {
+    i += nk_encoding_grapheme_next(enc, m, &state, p + i, n - i);
+    boundary[i] = true;
+  }
+  const char* d = test_grapheme_disagreement(enc, m, p, n, n);
+  if (d != NULL) {
+    fprintf(stderr, "%s: %s\n", call->where, d);
+  }
+  case_result_bool(call, "agree", d == NULL);
+  case_expect_by_default(call, "agree", "true");
+}
+
+// grapheme_boundaries ENCODING BYTES [mode=] => OFFSET ... (the offsets of the
+// boundaries of the grapheme clusters, with 0 and the length)
+static void op_grapheme_boundaries(case_call_t* call) {
+  ENC(0);
+  nk_charset_mode_t m;
+  size_t n;
+  uint8_t* p = get_bytes(call, enc->scheme, call->args[1], &n);
+  if (p == NULL || !get_mode(call, "mode", &m)) {
+    return;
+  }
+  bool* boundary = test_xcalloc(n + 1, sizeof(bool));
+  grapheme_boundaries(call, enc, m, p, n, boundary);
+  for (size_t i = 0; i <= n; i++) {
+    if (boundary[i]) {
+      case_result_int(call, NULL, i);
+    }
+  }
+  free(boundary);
+}
+
+// grapheme_breaks ENCODING CODES [mode=] => INDEX ... (the indexes of the
+// codes, joined with `+`, at the boundaries of the grapheme clusters, with 0
+// and the number of the codes)
+static void op_grapheme_breaks(case_call_t* call) {
+  ENC(0);
+  nk_charset_mode_t m;
+  uint32_t codes[CASE_MAX_RESULTS];
+  size_t len;
+  if (!case_codes(call, call->args[1], codes, CASE_MAX_RESULTS, &len) || !get_mode(call, "mode", &m)) {
+    return;
+  }
+  test_buf_t buf = {NULL, 0, 0};
+  size_t* offsets = test_xmalloc((len + 1) * sizeof(size_t));
+  for (size_t i = 0; i < len; i++) {
+    uint8_t bytes[NK_SCHEME_MAX_CHAR_LEN];
+    size_t k = test_encode(enc->scheme, codes[i], bytes, sizeof(bytes));
+    if (k == 0) {
+      case_bad_input(call, "not a code of the scheme: %X", codes[i]);
+      free(offsets);
+      test_buf_free(&buf);
+      return;
+    }
+    offsets[i] = buf.len;
+    test_buf_append(&buf, bytes, k);
+  }
+  offsets[len] = buf.len;
+  bool* boundary = test_xcalloc(buf.len + 1, sizeof(bool));
+  grapheme_boundaries(call, enc, m, buf.bytes, buf.len, boundary);
+  for (size_t i = 0; i <= len; i++) {
+    if (boundary[offsets[i]]) {
+      case_result_int(call, NULL, i);
+    }
+  }
+  free(boundary);
+  free(offsets);
+  test_buf_free(&buf);
+}
+
+// ============================================================================
+//
 // The table
 //
 // ============================================================================
@@ -1170,6 +1259,8 @@ const case_op_t case_encoding_ops[] = {
   {"upper_or_title", 2, 2, op_upper_or_title, ""},
   {"starts_constant", 2, 2, op_starts_constant, "mode version"},
   {"prism_starts_constant", 2, 2, op_prism_starts_constant, "version"},
+  {"grapheme_boundaries", 2, 2, op_grapheme_boundaries, "mode"},
+  {"grapheme_breaks", 2, 2, op_grapheme_breaks, "mode"},
 };
 
 const size_t case_encoding_op_count = sizeof(case_encoding_ops) / sizeof(case_encoding_ops[0]);

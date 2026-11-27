@@ -231,6 +231,10 @@ GENERATED_HEADER_RULES = {
   'src/encoding/generated/grapheme_unicode.gen.h' => {
     script: 'tools/gen_grapheme.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
   },
+  # The expected boundaries of GraphemeBreakTest.txt, as a case file of the tests in C.
+  'test/cases/grapheme_break_test.txt' => {
+    script: 'tools/gen_grapheme_break_test.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
+  },
   'src/encoding/charset/generated/char_prop_range_unicode.gen.h' => {
     script: 'tools/gen_char_prop_range.rb', args: [UNICODE_VERSION, '--unicode'], inputs: UNICODE_INPUTS
   },
