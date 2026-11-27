@@ -20,8 +20,8 @@
  *   `offset_of_valid` the offset of the index-th first byte.
  *
  * The inputs of ASCII and other bytes are all taken. The sequences of
- * characters are all taken up to 16 bytes (20 with `--full`), and a sample
- * beyond (more with `--full`).
+ * characters are all taken up to 16 bytes (20 with `--exhaustive`), and a
+ * sample beyond (more with `--exhaustive`).
  */
 
 #include "test_support.h"
@@ -220,14 +220,13 @@ static void each_sequence(uint8_t* prefix, size_t n, size_t rest) {
 
 static void test_valid_variants(const void* arg) {
   (void)arg;
-  bool full = test_full_run();
   uint8_t bytes[MAX_LEN];
-  // All the sequences of characters up to 20 bytes (16 by default).
-  size_t all_up_to = full ? 20 : 16;
+  // All the sequences of characters up to 16 bytes (20 with `--exhaustive`).
+  size_t all_up_to = test_by_depth(16, 16, 20);
   each_sequence(bytes, 0, all_up_to);
   // Random sequences of characters beyond.
   test_rng_t rng = test_rng_new(0x76616c6964);
-  size_t samples = full ? 200000 : 20000;
+  size_t samples = test_by_depth(20000, 20000, 200000);
   for (size_t k = 0; k < samples; k++) {
     size_t target = test_rng_range(&rng, (uint32_t)all_up_to + 1, MAX_LEN);
     size_t n = 0;

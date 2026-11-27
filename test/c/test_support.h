@@ -65,8 +65,20 @@ bool check_eq_impl(
  */
 const char* test_hex(const uint8_t* p, size_t n);
 
-/** Whether the run is the full one (`--full`): more random inputs and all codes. */
-bool test_full_run(void);
+/** How much a run checks. */
+typedef enum {
+  /** The default: a sample of the codes of each charset, and few random inputs. */
+  TEST_DEPTH_SAMPLE,
+  /** `--full`: every code of each charset (once per charset), and more random inputs. */
+  TEST_DEPTH_FULL,
+  /** `--exhaustive`: every code of every charset with every scheme, and ten times the random inputs of `--full`. */
+  TEST_DEPTH_EXHAUSTIVE,
+} test_depth_t;
+
+test_depth_t test_depth(void);
+
+/** The value for the depth of the run: `sample`, `full` or `exhaustive`. */
+size_t test_by_depth(size_t sample, size_t full, size_t exhaustive);
 
 // ============================================================================
 //

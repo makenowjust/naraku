@@ -589,10 +589,12 @@ static void test_scheme_valid_codes(const void* arg) {
     CHECK(nk_scheme_can_be_non_first_byte(s, (uint8_t)b) == non_first[b], "%s: can_be_non_first_byte(%02X)", name, b);
   }
 
-  // No other code encodes: every code below 2^24, and random larger ones.
+  // No other code encodes: every code below 2^24 (with a sample run, every
+  // code below 2^16 and every 17th above), and random larger ones.
   bool unicode = (info->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
   uint32_t limit = unicode ? 0x120000 : 0x1000000;
-  for (uint32_t code = 0; code < limit; code++) {
+  uint32_t step_above_bmp = test_depth() == TEST_DEPTH_SAMPLE ? 17 : 1;
+  for (uint32_t code = 0; code < limit; code += code < 0x10000 ? 1 : step_above_bmp) {
     nk_encode_t e = nk_scheme_encode(s, code, NULL, 0);
     bool expected = test_codes_contain(valid, code);
     if (!CHECK((e.status == NK_ENCODE_OK) == expected, "%s: %X encodes: %u", name, code, e.status)) {
@@ -603,7 +605,7 @@ static void test_scheme_valid_codes(const void* arg) {
     }
   }
   test_rng_t rng = test_rng_new(0x6e61 + (uint64_t)s);
-  size_t samples = test_full_run() ? 20000000 : 1000000;
+  size_t samples = test_by_depth(100000, 1000000, 20000000);
   for (size_t i = 0; i < samples; i++) {
     uint32_t code = (uint32_t)test_rng_next(&rng);
     if (i % 2 == 1 && valid->count > 0) {
@@ -644,7 +646,7 @@ static void test_sequences(const void* arg) {
 
   // Random sequences.
   test_rng_t rng = test_rng_new(0x6e61 * 0x100 + (uint64_t)s);
-  size_t samples = test_full_run() ? 200000 : 20000;
+  size_t samples = test_by_depth(5000, 20000, 200000);
   uint8_t bytes[MAX_SEQUENCE];
   for (size_t i = 0; i < samples; i++) {
     size_t n = random_sequence(s, &rng, bytes, sizeof(bytes));

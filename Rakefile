@@ -397,8 +397,8 @@ ensure
 end
 
 # Builds and runs the tests in C (test/c), which call the core directly,
-# without Ruby. TESTOPTS is passed to the runner (`--full`, `--all-failures`,
-# `--list`, or patterns of the names of the tests).
+# without Ruby. TESTOPTS is passed to the runner (`--full`, `--exhaustive`,
+# `-j N`, `--all-failures`, `--list`, or patterns of the names of the tests).
 def run_c_tests(config, cc)
   args = ['make', 'test-c', "TEST_C_CONFIG=#{config}", "TEST_C_ARGS=#{ENV.fetch('TESTOPTS', '')}"]
   args << "CC=#{cc}" if cc

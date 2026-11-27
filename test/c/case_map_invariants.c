@@ -140,7 +140,7 @@ static void test_strings(const void* arg) {
   test_buf_t whole = {NULL, 0, 0};
   test_buf_t pieces = {NULL, 0, 0};
   test_buf_t expected = {NULL, 0, 0};
-  size_t strings = test_full_run() ? 3000 : 300;
+  size_t strings = test_by_depth(100, 300, 3000);
   for (size_t si = 0; si < strings; si++) {
     // A string of 1..12 codes from the pool.
     size_t len = test_rng_range(&rng, 1, 12);

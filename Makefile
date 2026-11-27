@@ -88,8 +88,11 @@ check-profiles: $(addprefix check-profile-,$(PROFILES))
 #   make test-c TEST_C_CONFIG=asan               # with AddressSanitizer and UBSan
 #   make test-c TEST_C_CONFIG=filc CC=<fil-c>/build/bin/clang
 #
-# TEST_C_ARGS is passed to the runner (`--full`, `--list`, or patterns of the
-# names of the tests).
+# TEST_C_ARGS is passed to the runner (test/c/test_main.c): `--full` (every
+# code of each charset) or `--exhaustive` (every code of every charset with
+# every scheme, more random inputs) in place of the default sample, `-j N` for
+# the number of the worker processes (by default, one per processor),
+# `--list`, or patterns of the names of the tests.
 TEST_C_CONFIG ?= plain
 TEST_C_DIR := build/test-c/$(TEST_C_CONFIG)
 TEST_C_ARGS ?=

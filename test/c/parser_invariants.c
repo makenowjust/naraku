@@ -116,7 +116,7 @@ static void test_random_patterns(const void* arg) {
   (void)arg;
   test_rng_t rng = test_rng_new(0x7061727365ULL);
   test_buf_t buf = {NULL, 0, 0};
-  size_t patterns = test_full_run() ? 400000 : 40000;
+  size_t patterns = test_by_depth(10000, 40000, 400000);
   size_t parsed = 0;
   for (size_t i = 0; i < patterns; i++) {
     const nk_encoding_t* enc = ENCODINGS[test_rng_below(&rng, (uint32_t)ENCODING_COUNT)];

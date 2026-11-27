@@ -1,7 +1,8 @@
 /**
  * Invariants of the charsets (`include/naraku_encoding.h`), for the charsets of
- * every encoding, on every valid code of the scheme (or on a sample where the
- * codes are too many; `--full` checks them all).
+ * every encoding, on a sample of the valid codes of the scheme (`--full`
+ * checks every code of each charset where the codes are not too many, and
+ * `--exhaustive` every code of every charset with every scheme).
  *
  * - Properties: the ranges are sorted and apart, and agree with `has`; a
  *   derived property has only valid codes; `\p{...}` names only a property
@@ -97,23 +98,56 @@ static int compare_u32(const void* a, const void* b) {
   return x < y ? -1 : x > y;
 }
 
-// The codes at or above this count are sampled (all of them with `--full`).
+// With `--full`, the codes of a charset at or above this count are sampled in
+// the properties.
 #define SAMPLE_ABOVE 200000
 
-// All the valid codes, or a sample of them: the codes below U+3100 (or the
-// first ones), every 97th code, and the codes next to the boundaries given.
-static code_sample_t sample_codes(const test_codes_t* valid, bool all, const uint32_t* extra, size_t extra_count) {
+// By default, a charset with a derived property and at least this many codes
+// is checked on a few properties (deriving one walks every code).
+#define DERIVED_SAMPLE_ABOVE 100000
+
+// The codes of a charset that a test takes.
+typedef enum {
+  CODES_ALL,
+  // The first 0x3100 valid codes and every 97th code.
+  CODES_DENSE_SAMPLE,
+  // The first 0x800 valid codes and every 997th code.
+  CODES_SPARSE_SAMPLE,
+} code_coverage_t;
+
+// The codes that a test of a unit takes by the depth of the run: with
+// `--full`, every code of the first unit of each charset when
+// `all_codes_of_first`; by default, a sample of the first unit and a sparser
+// one of the others.
+static code_coverage_t coverage_of(const charset_unit_t* unit, bool all_codes_of_first) {
+  switch (test_depth()) {
+    case TEST_DEPTH_EXHAUSTIVE:
+      return CODES_ALL;
+    case TEST_DEPTH_FULL:
+      return unit->first_of_charset && all_codes_of_first ? CODES_ALL : CODES_DENSE_SAMPLE;
+    case TEST_DEPTH_SAMPLE:
+      break;
+  }
+  return unit->first_of_charset ? CODES_DENSE_SAMPLE : CODES_SPARSE_SAMPLE;
+}
+
+// The valid codes taken by `coverage`, and the codes next to the boundaries
+// given.
+static code_sample_t
+sample_codes(const test_codes_t* valid, code_coverage_t coverage, const uint32_t* extra, size_t extra_count) {
   code_sample_t sample;
-  if (all) {
+  if (coverage == CODES_ALL) {
     sample.codes = test_xmalloc(valid->count * sizeof(uint32_t));
     memcpy(sample.codes, valid->codes, valid->count * sizeof(uint32_t));
     sample.count = valid->count;
     return sample;
   }
-  sample.codes = test_xmalloc((valid->count / 97 + 0x3100 + extra_count * 3 + 1) * sizeof(uint32_t));
+  size_t first = coverage == CODES_DENSE_SAMPLE ? 0x3100 : 0x800;
+  size_t every = coverage == CODES_DENSE_SAMPLE ? 97 : 997;
+  sample.codes = test_xmalloc((valid->count / every + first + extra_count * 3 + 1) * sizeof(uint32_t));
   sample.count = 0;
   for (size_t i = 0; i < valid->count; i++) {
-    if (i < 0x3100 || i % 97 == 0) {
+    if (i < first || i % every == 0) {
       sample.codes[sample.count++] = valid->codes[i];
     }
   }
@@ -157,7 +191,8 @@ static bool ranges_contain(const nk_ranges_t* ranges, uint32_t code) {
 //
 // ============================================================================
 
-// The properties checked on a large charset in the default run (all with `--full`).
+// The properties checked on a large charset with a derived property, and on
+// the charsets but the first unit of each by default (all with `--exhaustive`).
 static const nk_cprop_t COMMON_CPROPS[] = {
   NK_CPROP_NEWLINE,
   NK_CPROP_ALPHA,
@@ -193,11 +228,24 @@ static const nk_cprop_t COMMON_CPROPS[] = {
   NK_CPROP_GENERAL_CATEGORY_UNASSIGNED,
 };
 
+// The properties checked on a large charset with a derived property by
+// default (deriving one takes a walk over all the codes).
+static const nk_cprop_t DERIVED_SAMPLE_CPROPS[] = {
+  NK_CPROP_ALPHA,
+  NK_CPROP_UPPER,
+  NK_CPROP_LOWER,
+  NK_CPROP_WORD,
+  NK_CPROP_ASSIGNED,
+  NK_CPROP_SCRIPT_HAN,
+  NK_CPROP_GENERAL_CATEGORY_LETTER,
+  NK_CPROP_GENERAL_CATEGORY_PRIVATE_USE,
+};
+
 static void check_prop(
   const charset_unit_t* unit,
   nk_cprop_t cprop,
   const test_codes_t* valid,
-  bool all_codes,
+  code_coverage_t coverage,
   nk_prop_cache_t* cache
 ) {
   const nk_encoding_t* enc = unit->encoding;
@@ -295,7 +343,7 @@ static void check_prop(
   }
 
   // `has` agrees with the ranges.
-  code_sample_t sample = sample_codes(valid, all_codes, ranges.intervals, ranges.len * 2);
+  code_sample_t sample = sample_codes(valid, coverage, ranges.intervals, ranges.len * 2);
   for (size_t i = 0; i < sample.count; i++) {
     uint32_t code = sample.codes[i];
     bool member = ranges_contain(&ranges, code);
@@ -315,20 +363,29 @@ static void test_props(const void* arg) {
   const charset_unit_t* unit = arg;
   const test_codes_t* valid = test_valid_codes(unit->encoding->scheme);
   bool large = valid->count >= SAMPLE_ABOVE;
-  bool all_codes = test_full_run() || (unit->first_of_charset && !large);
+  code_coverage_t coverage = coverage_of(unit, !large);
   nk_prop_cache_t* cache = nk_prop_cache_new();
   if (!CHECK(cache != NULL, "%s: prop_cache_new", unit->name)) {
     return;
   }
-  bool derived_large = large && nk_encoding_prop_kind(unit->encoding, unit->mode, NK_CPROP_ALPHA) == NK_PROP_DERIVED;
-  if (derived_large && !test_full_run()) {
-    // Deriving every property of a large charset takes long: the common ones.
-    for (size_t i = 0; i < sizeof(COMMON_CPROPS) / sizeof(COMMON_CPROPS[0]); i++) {
-      check_prop(unit, COMMON_CPROPS[i], valid, false, cache);
+  bool derived = nk_encoding_prop_kind(unit->encoding, unit->mode, NK_CPROP_ALPHA) == NK_PROP_DERIVED;
+  bool derived_large =
+    derived && valid->count >= (test_depth() == TEST_DEPTH_SAMPLE ? DERIVED_SAMPLE_ABOVE : SAMPLE_ABOVE);
+  bool common_only = test_depth() != TEST_DEPTH_EXHAUSTIVE &&
+                     (derived_large || (test_depth() == TEST_DEPTH_SAMPLE && !unit->first_of_charset));
+  if (common_only) {
+    // Deriving every property of a large charset takes long, and the
+    // properties of a charset do not depend on the scheme: the common ones.
+    bool fewer = derived_large && test_depth() == TEST_DEPTH_SAMPLE;
+    const nk_cprop_t* cprops = fewer ? DERIVED_SAMPLE_CPROPS : COMMON_CPROPS;
+    size_t count = fewer ? sizeof(DERIVED_SAMPLE_CPROPS) / sizeof(DERIVED_SAMPLE_CPROPS[0])
+                         : sizeof(COMMON_CPROPS) / sizeof(COMMON_CPROPS[0]);
+    for (size_t i = 0; i < count; i++) {
+      check_prop(unit, cprops[i], valid, coverage == CODES_ALL ? CODES_DENSE_SAMPLE : coverage, cache);
     }
   } else {
     for (nk_cprop_t cprop = 0; cprop <= NK_MAX_CPROP; cprop++) {
-      check_prop(unit, cprop, valid, all_codes, cache);
+      check_prop(unit, cprop, valid, coverage, cache);
     }
   }
   nk_prop_cache_free(cache);
@@ -702,7 +759,7 @@ never_called_class(const uint32_t* folded, size_t folded_len, const uint32_t* co
 static void test_fold(const void* arg) {
   const charset_unit_t* unit = arg;
   const test_codes_t* valid = test_valid_codes(unit->encoding->scheme);
-  code_sample_t codes = sample_codes(valid, test_full_run() || unit->first_of_charset, NULL, 0);
+  code_sample_t codes = sample_codes(valid, coverage_of(unit, true), NULL, 0);
   for (size_t i = 0; i < sizeof(FOLD_FLAGS) / sizeof(FOLD_FLAGS[0]); i++) {
     check_fold_flags(unit, FOLD_FLAGS[i], &codes);
   }
@@ -781,7 +838,7 @@ static void test_case_map_code(const void* arg) {
   nk_charset_mode_t m = unit->mode;
   nk_scheme_t s = enc->scheme;
   const test_codes_t* valid = test_valid_codes(s);
-  code_sample_t codes = sample_codes(valid, test_full_run() || unit->first_of_charset, NULL, 0);
+  code_sample_t codes = sample_codes(valid, coverage_of(unit, true), NULL, 0);
   const char* name = unit->name;
   size_t max_len = nk_scheme_info(s)->max_len;
   uint8_t* dst = test_xmalloc(nk_encoding_case_map_bound(enc, NK_CASEMAP_UPCASE, max_len) + 16);
@@ -925,7 +982,7 @@ static void test_constant_start(const void* arg) {
   nk_charset_mode_t m = unit->mode;
   const nk_charset_t* cs = charset_of(enc, m);
   const test_codes_t* valid = test_valid_codes(enc->scheme);
-  code_sample_t codes = sample_codes(valid, test_full_run() || unit->first_of_charset, NULL, 0);
+  code_sample_t codes = sample_codes(valid, coverage_of(unit, true), NULL, 0);
   static const uint32_t versions[] = {0x0F0000, 0x100000, NK_UNICODE_VERSION};
   for (size_t i = 0; i < codes.count; i++) {
     uint32_t code = codes.codes[i];
