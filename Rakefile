@@ -205,6 +205,12 @@ COMPAT_INPUTS = [
   *FileList['tools/compat/mappings/**/*'].select { File.file?(it) }, *UNICODE_INPUTS
 ].freeze
 
+# The public headers (all the headers of include/ but the internal ones), and
+# the inputs of their documentation (tools/gen_api_doc.rb reads all the
+# headers as one translation unit).
+API_DOC_HEADERS = FileList['include/naraku_*.h'].map { File.basename(it) }.reject { it.include?('_internal') }.sort.freeze
+API_DOC_INPUTS = FileList['include/naraku_*.h'].to_a.freeze
+
 # The generated headers: target => the generator (`ruby SCRIPT ARGS... > target`),
 # its inputs besides the script (`inputs`), and the group of the files
 # generated in one process (`group`; by default the file alone). See
@@ -270,6 +276,15 @@ GENERATED_HEADER_RULES = {
         inputs: COMPAT_INPUTS },
     ]
   end,
+  # The documentation of the API (docs/api): a page per public header and the
+  # index, from the declarations as clang reads them.
+  **API_DOC_HEADERS.to_h do |name|
+    ["docs/api/#{name.delete_suffix('.h')}.md",
+     { script: 'tools/gen_api_doc.rb', args: [name], inputs: API_DOC_INPUTS, group: 'api doc' }]
+  end,
+  'docs/api/README.md' => {
+    script: 'tools/gen_api_doc.rb', args: ['--index'], inputs: API_DOC_INPUTS, group: 'api doc'
+  },
 }.then do |rules|
   # NK_MAX_UNFOLD_ITEMS, from the Unicode charset and the tables of all the charsets above.
   charset_headers = rules.keys.grep(%r{/generated/charset_}).sort
@@ -340,10 +355,11 @@ end
 # Generates the headers whose inputs have changed since their last generation
 # (all with `FORCE=1`). A header that the generator of another one reads (the
 # charsets for NK_MAX_UNFOLD_ITEMS) is generated before it.
-def codegen
+def codegen(only: nil)
   fingerprints = GeneratedFiles.load_fingerprints
   force = ENV['FORCE'] == '1'
   pending = generated_jobs
+  pending.select! { only.match?(it.target) } if only
   until pending.empty?
     targets = pending.to_set(&:target)
     ready, pending = pending.partition { |job| job.inputs.none? { targets.include?(it) && it != job.target } }
@@ -363,6 +379,25 @@ def codegen
   end
 end
 
+# Generates the documentation of the API (the files of docs/api whose inputs
+# have changed), or with INTERNAL=1, the documentation of all the headers
+# (with the internal ones) into build/doc-internal, apart from the repository.
+def generate_api_doc
+  if ENV['INTERNAL'] == '1'
+    names = FileList['include/naraku_*.h'].map { File.basename(it) }.sort
+    jobs = [*names.map { [it, "#{it.delete_suffix('.h')}.md"] }, ['--index', 'README.md']].map do |arg, out|
+      GeneratedFiles::Job.new(target: "build/doc-internal/#{out}", script: 'tools/gen_api_doc.rb',
+                              args: ['--internal', arg], inputs: [], group: 'api doc')
+    end
+    results = GeneratedFiles.run(jobs, out_of: :target.to_proc)
+    abort 'Some generators failed.' unless results.values.all? { it[:ok] }
+    puts 'The documentation of all the headers is in build/doc-internal/README.md.'
+  else
+    codegen(only: %r{\Adocs/api/})
+    puts 'The documentation of the API is in docs/api/README.md.'
+  end
+end
+
 # Checks that the generated headers are the output of their generators: the
 # ones whose inputs have not changed since they were last checked or generated
 # are compared by the digest of that output (all are generated again with
@@ -378,15 +413,15 @@ def check_generated
   end
   out_of = ->(job) { File.join(out_dir, job.target) }
   to_run.each { FileUtils.rm_f(out_of.call(it)) }
-  puts "generating #{to_run.size} of #{jobs.size} headers (the others have the same inputs as when last generated)"
+  puts "generating #{to_run.size} of #{jobs.size} files (the others have the same inputs as when last generated)"
   results = run_generators(to_run, fingerprints, digests, out_of:)
   GeneratedFiles.save_fingerprints(fingerprints)
   abort 'Some generators failed.' unless results.values.all? { it[:ok] }
   stale = jobs.filter_map do |job|
     job.target unless fingerprints.dig(job.target, 'output') == GeneratedFiles.file_digest(job.target)
   end
-  abort "The generated headers differ from the generators: #{stale.join(', ')}" unless stale.empty?
-  puts 'The generated headers match the generators.'
+  abort "The generated files differ from the generators: #{stale.join(', ')}" unless stale.empty?
+  puts 'The generated files match the generators.'
 end
 
 # Runs the CRuby tests with the extension in `ext_dir`, in JOBS processes (by
@@ -458,6 +493,9 @@ end
 namespace :naraku do
   desc 'Generate the headers whose inputs have changed (all with FORCE=1; JOBS=N processes)'
   task(:codegen) { codegen }
+
+  desc 'Generate the documentation of the API (docs/api; INTERNAL=1: all the headers into build/doc-internal)'
+  task(:doc) { generate_api_doc }
 
   desc "Check the mappings of the compat charsets against Ruby #{CONVERTER_RUBY_VERSION}'s converters"
   task :check_mappings do
