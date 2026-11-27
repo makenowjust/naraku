@@ -1010,6 +1010,52 @@ static void test_constant_start(const void* arg) {
   }
 }
 
+// The encodings with only their compat charset: the scheme and the compat
+// charset of their encoding, the consistent charset only when it is the
+// compat charset, no case mapping of strings of a table charset, and the same
+// answers about constant names.
+static void test_compat_only(const void* arg) {
+  (void)arg;
+  CHECK(test_compat_only_pair_count >= test_encoding_count, "%zu pairs", test_compat_only_pair_count);
+  for (size_t i = 0; i < test_compat_only_pair_count; i++) {
+    const nk_encoding_t* enc = test_compat_only_pairs[i].encoding;
+    const nk_encoding_t* only = test_compat_only_pairs[i].compat_only;
+    CHECK(only->scheme == enc->scheme && only->charset == enc->charset, "pair %zu", i);
+    CHECK(only->charset_v == (enc->charset_v == enc->charset ? enc->charset : NULL), "pair %zu: charset_v", i);
+    CHECK(only->case_map_table == NULL, "pair %zu: case_map_table", i);
+    if (enc->charset->kind == NK_CHARSET_KIND_TABLE) {
+      CHECK(enc->case_map_table != NULL, "pair %zu: the case mapping of the encoding", i);
+      uint8_t dst[8];
+      nk_casemap_t r = nk_encoding_case_map(
+        only,
+        NK_CHARSET_COMPAT,
+        NK_CASEMAP_UPCASE,
+        NK_CASEMAP_TAILORING_NONE,
+        NULL,
+        (const uint8_t*)"a",
+        1,
+        dst,
+        sizeof(dst)
+      );
+      CHECK(r.error == NK_ERR_CHARSET_NOT_AVAILABLE && r.read == 0, "pair %zu: case_map", i);
+      CHECK_EQ(nk_encoding_case_map_bound(only, NK_CASEMAP_UPCASE, 3), 3, "pair %zu: case_map_bound", i);
+    }
+    const test_codes_t* valid = test_valid_codes(enc->scheme);
+    for (size_t k = 0; k < valid->count; k += valid->count / 4096 + 1) {
+      uint32_t code = valid->codes[k];
+      if (!CHECK_EQ(
+            nk_encoding_starts_constant(only, NK_CHARSET_COMPAT, code, NK_UNICODE_VERSION),
+            nk_encoding_starts_constant(enc, NK_CHARSET_COMPAT, code, NK_UNICODE_VERSION),
+            "pair %zu: 0x%X",
+            i,
+            code
+          )) {
+        break;
+      }
+    }
+  }
+}
+
 // ============================================================================
 //
 // Uppercase or titlecase in the versions of Unicode
@@ -1068,4 +1114,5 @@ void charset_invariants_register(test_add_fn_t add) {
     snprintf(name, sizeof(name), "charset/constant_start/%.96s", units[i].name);
     add(name, test_constant_start, &units[i]);
   }
+  add("charset/compat_only", test_compat_only, NULL);
 }

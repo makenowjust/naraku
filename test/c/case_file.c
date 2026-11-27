@@ -227,6 +227,16 @@ const nk_encoding_t* case_encoding(case_call_t* call, const char* name) {
     nk_scheme_t s;
     return case_scheme(call, name + 7, &s) ? test_scheme_only_encoding(s) : NULL;
   }
+  if (strncmp(name, "compat-only:", 12) == 0) {
+    for (size_t i = 0; i < test_encoding_count; i++) {
+      if (strcmp(test_encodings[i].name, name + 12) == 0) {
+        const nk_encoding_t* enc = test_compat_only_encoding(test_encodings[i].encoding);
+        if (enc != NULL) {
+          return enc;
+        }
+      }
+    }
+  }
   if (strcmp(name, "linear-test") == 0) {
     return test_linear_encoding();
   }

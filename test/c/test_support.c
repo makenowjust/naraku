@@ -1,5 +1,7 @@
 #include "test_support.h"
 
+#include <naraku_compat_only_encodings.h>
+
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -180,6 +182,20 @@ static nk_encoding_t scheme_only[NK_SCHEME_COUNT];
 const nk_encoding_t* test_scheme_only_encoding(nk_scheme_t s) {
   scheme_only[s] = (nk_encoding_t){.scheme = s, .charset = NULL, .charset_v = NULL};
   return &scheme_only[s];
+}
+
+#define COMPAT_ONLY_PAIR(name) {&nk_encoding_##name, &nk_encoding_##name##_compat_only},
+const test_compat_only_pair_t test_compat_only_pairs[] = {NK_COMPAT_ONLY_ENCODING_NAMES(COMPAT_ONLY_PAIR)};
+#undef COMPAT_ONLY_PAIR
+const size_t test_compat_only_pair_count = sizeof(test_compat_only_pairs) / sizeof(test_compat_only_pairs[0]);
+
+const nk_encoding_t* test_compat_only_encoding(const nk_encoding_t* enc) {
+  for (size_t i = 0; i < test_compat_only_pair_count; i++) {
+    if (test_compat_only_pairs[i].encoding == enc) {
+      return test_compat_only_pairs[i].compat_only;
+    }
+  }
+  return NULL;
 }
 
 const test_encoding_t test_encodings[] = {

@@ -103,3 +103,16 @@ starts_constant GB18030 81308B38,81308B39 mode=consistent => true
 starts_constant GB18030 81308C30 mode=consistent => false
 starts_constant Windows-1252 8A,C0 mode=consistent => true
 starts_constant Windows-1252 D7,AF mode=consistent => false
+
+# ---------------------------------------------------------------------------
+# The encodings with only their compat charset
+# ---------------------------------------------------------------------------
+
+starts_constant compat-only:Shift_JIS 8260,41 => true
+starts_constant compat-only:Shift_JIS 8281 => false
+starts_constant compat-only:Windows-1252 8A => true
+starts_constant compat-only:UTF-8 1C89 version=15.0.0 => false
+starts_constant compat-only:UTF-8 1C89 => true
+# Without the consistent charset (but the Unicode encodings have one charset).
+starts_constant compat-only:Shift_JIS,compat-only:Windows-1252 41 mode=consistent => false
+starts_constant compat-only:UTF-8 41 mode=consistent => true

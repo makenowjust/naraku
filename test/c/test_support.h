@@ -156,6 +156,18 @@ const char* test_scheme_name(nk_scheme_t s);
 /** An encoding of the scheme `s` without charsets (for the tests of schemes). */
 const nk_encoding_t* test_scheme_only_encoding(nk_scheme_t s);
 
+/** An encoding of Naraku and the one with only its compat charset (`naraku_compat_only_encodings.h`). */
+typedef struct {
+  const nk_encoding_t* encoding;
+  const nk_encoding_t* compat_only;
+} test_compat_only_pair_t;
+
+extern const test_compat_only_pair_t test_compat_only_pairs[];
+extern const size_t test_compat_only_pair_count;
+
+/** The encoding with only the compat charset of `enc`, or NULL. */
+const nk_encoding_t* test_compat_only_encoding(const nk_encoding_t* enc);
+
 /**
  * The valid codes of a scheme, sorted, with the length of each in bytes.
  * Computed once per scheme (by walking the byte sequences that the scheme
