@@ -127,7 +127,8 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb12345;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gbk;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb18030;
 
-// ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): src/encoding/family/traditional_chinese.c
+// ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW):
+// src/encoding/family/traditional_chinese.c
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_big5;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp950;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_big5_hkscs;
@@ -774,6 +775,156 @@ size_t nk_encoding_case_map_code(
   nk_casemap_tailoring_t tailoring,
   uint32_t code,
   uint32_t* out_codes
+);
+
+// ============================================================================
+//
+// Grapheme clusters
+//
+// ============================================================================
+
+/*
+ * The boundaries of the grapheme clusters of a text, by the charset of a mode:
+ *
+ * - An encoding of Unicode codes (`NK_SCHEME_FLAG_UNICODE_CODES`), in both
+ *   modes: the extended grapheme clusters of UAX #29 (Unicode Text
+ *   Segmentation) of the version of Unicode of Naraku.
+ * - The compat mode of another encoding: CR LF, or one character (as Ruby's
+ *   `(?>\r\n|(?m:.))`).
+ * - The consistent mode of another encoding: the codes are mapped to their
+ *   characters of Unicode (a code may map to several, e.g. a flag of the
+ *   emoji of a Japanese mobile carrier to two regional indicators), the
+ *   boundaries of UAX #29 are found in the characters, and the ones in the
+ *   middle of a code are dropped. A code without a character of Unicode is a
+ *   cluster by itself.
+ *
+ * In every mode, an invalid unit (a step of `nk_scheme_next` that is not a
+ * valid character) is a cluster by itself. The start and the end of the text
+ * are boundaries, and a boundary is always the head of a character.
+ *
+ * The functions take the whole text `p[0..n)` (or the rest of it from a
+ * boundary): the boundary at a position depends on the characters before and
+ * after it.
+ */
+
+/**
+ * The state of a forward scan of the grapheme clusters at a boundary: what the
+ * rules need of the text before it (opaque). The state at the start of the
+ * text is `NK_GRAPHEME_STATE_INIT`.
+ */
+typedef struct {
+  uint32_t value;
+} nk_grapheme_state_t;
+
+#define NK_GRAPHEME_STATE_INIT {0}
+
+/**
+ * Returns the length of the grapheme cluster at `p` (0 when `n` is 0): the
+ * offset of the next boundary. `p[0..n)` is the text from a boundary to the end
+ * of the text, and `*state` is the state at the boundary (from the previous
+ * call, or `NK_GRAPHEME_STATE_INIT` at the start of the text); it is updated to
+ * the state at the next boundary. `state` may be NULL for `p` at the start of
+ * the text.
+ *
+ * The clusters of a text are found by calling it from the start with the same
+ * `state`:
+ *
+ *     nk_grapheme_state_t state = NK_GRAPHEME_STATE_INIT;
+ *     for (size_t i = 0; i < n;) {
+ *       size_t len = nk_encoding_grapheme_next(enc, m, &state, p + i, n - i);
+ *       // the cluster p[i..i + len)
+ *       i += len;
+ *     }
+ */
+NARAKU_EXPORTED_FUNCTION
+size_t nk_encoding_grapheme_next(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_grapheme_state_t* state,
+  const uint8_t* p,
+  size_t n
+);
+
+/**
+ * A cache of the boundaries of the grapheme clusters of a text for
+ * `nk_encoding_grapheme_is_boundary` and the functions after it (for a match:
+ * an engine asks whether positions are boundaries).
+ *
+ * The caller owns the storage of `bits` (`bits_cap` words) and initializes
+ * the cache with `nk_grapheme_cache_init`. A cache is valid only for the same
+ * `(enc, m, p, n)`. The first question sets `origin`: the question goes back
+ * once, to a boundary before the position that does not depend on the text
+ * before it. The cache then records the boundaries from `origin`, extending
+ * them forward as the questions need: bit `i % 64` of `bits[i / 64]` is the
+ * position `origin + i`, for `i` less than `bits_cap * 64`. A question about a
+ * position that the cache does not cover (before `origin`, or beyond the
+ * storage when the scan has gone past it) is answered without the cache.
+ *
+ * The fields are read and written by the functions only.
+ */
+typedef struct {
+  uint64_t* bits;
+  size_t bits_cap;
+  /** The position of `bits[0]` (SIZE_MAX before the first question). */
+  size_t origin;
+  /** The last boundary found: the boundaries from `origin` to it are recorded (within the storage). */
+  size_t scanned_to;
+  /** The state at `scanned_to`. */
+  nk_grapheme_state_t state;
+} nk_grapheme_cache_t;
+
+/**
+ * Initializes `cache` with the storage `bits` of `bits_cap` words (`bits` may
+ * be NULL with no words: the cache then keeps only the last boundary found).
+ * The storage need not be initialized.
+ */
+NARAKU_EXPORTED_FUNCTION
+void nk_grapheme_cache_init(nk_grapheme_cache_t* cache, uint64_t* bits, size_t bits_cap);
+
+/**
+ * Returns whether the position `pos` (at most `n`) of the text `p[0..n)` is a
+ * boundary of the grapheme clusters. `cache` may be NULL (each question then
+ * goes back to a boundary that does not depend on the text before it, which
+ * may be far for a long run of regional indicators).
+ */
+NARAKU_EXPORTED_FUNCTION
+bool nk_encoding_grapheme_is_boundary(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  const uint8_t* p,
+  size_t n,
+  size_t pos,
+  nk_grapheme_cache_t* cache
+);
+
+/**
+ * Returns the first boundary after the position `pos` (`n` when `pos` is `n`
+ * or more): the end of the grapheme cluster at `pos` when `pos` is a boundary.
+ * `cache` may be NULL.
+ */
+NARAKU_EXPORTED_FUNCTION
+size_t nk_encoding_grapheme_next_boundary(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  const uint8_t* p,
+  size_t n,
+  size_t pos,
+  nk_grapheme_cache_t* cache
+);
+
+/**
+ * Returns the last boundary before the position `pos` (0 when `pos` is 0): the
+ * head of the grapheme cluster that has the character before `pos`. `pos` is
+ * at most `n`. `cache` may be NULL.
+ */
+NARAKU_EXPORTED_FUNCTION
+size_t nk_encoding_grapheme_prev_boundary(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  const uint8_t* p,
+  size_t n,
+  size_t pos,
+  nk_grapheme_cache_t* cache
 );
 
 #ifdef __cplusplus
