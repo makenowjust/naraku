@@ -814,10 +814,7 @@ typedef struct {
    * character at `read`. `NK_ERR_UNSUPPORTED_ENCODING` if the encoding has
    * no normalization in the mode, and `NK_ERR_INVALID_NORMALIZATION_FORM`
    * for a value out of `nk_normalization_form_t` (nothing is read or
-   * written). `NK_ERR_MEMORY_ALLOCATION_FAILED` if a piece of the input is
-   * too long for the buffer on the stack (a character followed by more than
-   * a few dozen combining characters) and the allocation of a larger one
-   * fails.
+   * written).
    */
   nk_error_t error;
   /** Whether some character was changed. */
@@ -853,9 +850,14 @@ typedef struct {
  * properties of the UCD: only the pieces around a character that may change
  * are normalized.
  *
+ * Nothing is allocated: a piece is normalized in a buffer on the stack, and a
+ * longer one (a character followed by many combining characters) as a stream
+ * read again from `src`, written to `dst` only when its whole result fits.
+ *
  * It writes whole pieces only: when the normalization of the next piece does
  * not fit in the rest of `dst`, it stops before the piece (with
- * `NK_ERR_NO_ROOM` if it is the first one). The text is cut into pieces at
+ * `NK_ERR_NO_ROOM` if it is the first one; the caller grows `dst` and calls it
+ * again). The text is cut into pieces at
  * the boundaries where the normalization of the text after does not depend on
  * the text before, so call it again with the rest of the input (from `read`)
  * to continue; no state is kept between the calls. `src` must extend to the

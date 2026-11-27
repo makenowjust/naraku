@@ -204,14 +204,13 @@ static nk_normalize_t normalize_all(
   const uint8_t* p,
   size_t n,
   test_buf_t* out,
-  bool without_quick_check
+  unsigned options
 ) {
   size_t bound = nk_encoding_normalize_bound(enc, form, n);
   out->len = 0;
   test_buf_reserve(out, bound + 1);
-  nk_normalize_t r = without_quick_check
-                       ? ink_encoding_normalize_without_quick_check(enc, m, form, p, n, out->bytes, bound)
-                       : nk_encoding_normalize(enc, m, form, p, n, out->bytes, bound);
+  nk_normalize_t r = options != 0 ? ink_encoding_normalize_for_test(enc, m, form, options, p, n, out->bytes, bound)
+                                  : nk_encoding_normalize(enc, m, form, p, n, out->bytes, bound);
   out->len = r.written;
   return r;
 }
@@ -232,7 +231,7 @@ const char* test_normalization_disagreement(
   uint32_t* chars = NULL;
   uint32_t* expected_chars = NULL;
 
-  nk_normalize_t r = normalize_all(enc, m, form, p, n, &out, false);
+  nk_normalize_t r = normalize_all(enc, m, form, p, n, &out, 0);
   bool normalized = false;
   nk_error_t check = nk_encoding_is_normalized(enc, m, form, p, n, &normalized);
   if (r.error == NK_ERR_UNSUPPORTED_ENCODING) {
@@ -258,7 +257,7 @@ const char* test_normalization_disagreement(
       DISAGREE("stopped at a valid character at %zu", r.read);
     }
     // The text before the invalid character normalizes to the same result.
-    nk_normalize_t prefix = normalize_all(enc, m, form, p, r.read, &other, false);
+    nk_normalize_t prefix = normalize_all(enc, m, form, p, r.read, &other, 0);
     if (prefix.error != NK_SUCCESS || other.len != out.len || memcmp(other.bytes, out.bytes, out.len) != 0) {
       DISAGREE(
         "the text before the invalid character at %zu normalizes to %s",
@@ -287,25 +286,39 @@ const char* test_normalization_disagreement(
   ) {
     DISAGREE("the result %s is not normalized", test_hex(out.bytes, out.len));
   }
-  nk_normalize_t again = normalize_all(enc, m, form, out.bytes, out.len, &other, false);
+  nk_normalize_t again = normalize_all(enc, m, form, out.bytes, out.len, &other, 0);
   if (
     again.error != NK_SUCCESS || again.modified || other.len != out.len || memcmp(other.bytes, out.bytes, out.len) != 0
   ) {
     DISAGREE("the result %s normalizes to %s", test_hex(out.bytes, out.len), test_hex(other.bytes, other.len));
   }
 
-  // Without the quick check.
-  nk_normalize_t full = normalize_all(enc, m, form, p, n, &other, true);
-  if (
-    full.error != NK_SUCCESS || full.read != n || full.modified != r.modified || other.len != out.len ||
-    memcmp(other.bytes, out.bytes, out.len) != 0
-  ) {
-    DISAGREE(
-      "%s gives %s by the quick check, %s without it",
-      test_hex(p, n),
-      test_hex(out.bytes, out.len),
-      test_hex(other.bytes, other.len)
-    );
+  // Without the quick check, and with every piece as a stream (the way of
+  // the long pieces), in both functions.
+  static const unsigned option_sets[] = {
+    INK_NORMALIZE_WITHOUT_QUICK_CHECK,
+    INK_NORMALIZE_STREAM_PIECES,
+    INK_NORMALIZE_WITHOUT_QUICK_CHECK | INK_NORMALIZE_STREAM_PIECES,
+  };
+  for (size_t k = 0; k < sizeof(option_sets) / sizeof(option_sets[0]); k++) {
+    unsigned options = option_sets[k];
+    nk_normalize_t full = normalize_all(enc, m, form, p, n, &other, options);
+    if (
+      full.error != NK_SUCCESS || full.read != n || full.modified != r.modified || other.len != out.len ||
+      memcmp(other.bytes, out.bytes, out.len) != 0
+    ) {
+      DISAGREE(
+        "%s gives %s by the quick check, %s with the options %u",
+        test_hex(p, n),
+        test_hex(out.bytes, out.len),
+        test_hex(other.bytes, other.len),
+        options
+      );
+    }
+    nk_normalize_t check = ink_encoding_normalize_for_test(enc, m, form, options, p, n, NULL, 0);
+    if (check.error != NK_SUCCESS || check.modified != r.modified) {
+      DISAGREE("the check with the options %u says modified %d for %s", options, check.modified, test_hex(p, n));
+    }
   }
 
   // Continued over calls with small outputs.
@@ -357,8 +370,7 @@ const char* test_normalization_disagreement(
         {(uint8_t)chars[i], (uint8_t)(chars[i] >> 8), (uint8_t)(chars[i] >> 16), (uint8_t)(chars[i] >> 24)};
       test_buf_append(&utf32, b, 4);
     }
-    nk_normalize_t u =
-      normalize_all(&nk_encoding_utf_32le, NK_CHARSET_COMPAT, form, utf32.bytes, utf32.len, &other, false);
+    nk_normalize_t u = normalize_all(&nk_encoding_utf_32le, NK_CHARSET_COMPAT, form, utf32.bytes, utf32.len, &other, 0);
     test_buf_free(&utf32);
     size_t expected_count = other.len / 4;
     size_t actual_count = test_text_to_unicode(enc, out.bytes, out.len, NULL, 0);
@@ -633,7 +645,7 @@ static void test_long_run(const void* arg) {
   test_rng_t rng = test_rng_new(0x6C6F6E6772756E00ULL);
   test_buf_t text = {NULL, 0, 0};
   test_buf_t out = {NULL, 0, 0};
-  size_t lengths[] = {47, 48, 49, 200, 1000};
+  size_t lengths[] = {47, 63, 64, 65, 200, 1000};
   for (size_t li = 0; li < sizeof(lengths) / sizeof(lengths[0]); li++) {
     size_t len = lengths[li];
     uint32_t* codes = test_xmalloc((len + 1) * sizeof(uint32_t));
@@ -697,6 +709,172 @@ static void test_long_run(const void* arg) {
   test_buf_free(&out);
 }
 
+// Normalizes `p[0..n)` from a small output, grown (doubled) when a piece
+// does not fit, continuing from where the last call stopped. Returns false on
+// an error other than NK_ERR_NO_ROOM.
+static bool normalize_growing(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_normalization_form_t form,
+  const uint8_t* p,
+  size_t n,
+  test_buf_t* out,
+  size_t* grows
+) {
+  size_t cap = 1;
+  size_t read = 0;
+  out->len = 0;
+  *grows = 0;
+  while (read < n) {
+    test_buf_reserve(out, cap);
+    nk_normalize_t r = nk_encoding_normalize(enc, m, form, p + read, n - read, out->bytes + out->len, cap);
+    if (r.error == NK_ERR_NO_ROOM) {
+      cap *= 2;
+      (*grows)++;
+      continue;
+    }
+    if (r.error != NK_SUCCESS) {
+      return false;
+    }
+    read += r.read;
+    out->len += r.written;
+  }
+  return true;
+}
+
+// Long pieces (a starter followed by hundreds of non-starters, longer than
+// the buffer on the stack) in several encodings and every form: the
+// normalization from a small output that grows gives the result of one call
+// with the bound, the result agrees with the forms of each other (the NFC of
+// the NFD is the NFC, the NFD of the NFC is the NFD), and the invariants hold.
+static void test_long_pieces(const void* arg) {
+  (void)arg;
+  static const uint32_t marks[] = {0x0301, 0x0300, 0x0302, 0x0323, 0x0316, 0x0327, 0x0334, 0x05B0, 0x0308, 0x0345};
+  static const uint32_t starters[] = {'a', 'e', 0x1EA1, 0x03B1, 0x1100};
+  static const struct {
+    const nk_encoding_t* enc;
+    nk_charset_mode_t m;
+  } targets[] = {
+    {&nk_encoding_utf_8, NK_CHARSET_COMPAT},
+    {&nk_encoding_utf_16be, NK_CHARSET_COMPAT},
+    {&nk_encoding_utf_32le, NK_CHARSET_COMPAT},
+    {&nk_encoding_cesu_8, NK_CHARSET_COMPAT},
+    {&nk_encoding_gb18030, NK_CHARSET_CONSISTENT},
+  };
+  test_rng_t rng = test_rng_new(0x6C6F6E6770696563ULL);
+  test_buf_t text = {NULL, 0, 0};
+  test_buf_t grown = {NULL, 0, 0};
+  test_buf_t whole = {NULL, 0, 0};
+  test_buf_t other = {NULL, 0, 0};
+  test_buf_t again = {NULL, 0, 0};
+  for (size_t ti = 0; ti < sizeof(targets) / sizeof(targets[0]); ti++) {
+    const nk_encoding_t* enc = targets[ti].enc;
+    nk_charset_mode_t m = targets[ti].m;
+    for (size_t len = 100; len <= 700; len += 300) {
+      uint32_t codes[1024];
+      size_t count = 0;
+      // Two long pieces, with a starter between them that composes (a Hangul V after L).
+      for (int half = 0; half < 2; half++) {
+        codes[count++] = starters[test_rng_below(&rng, sizeof(starters) / sizeof(starters[0]))];
+        if (codes[count - 1] == 0x1100) {
+          codes[count++] = 0x1161;
+        }
+        for (size_t i = 0; i < len / 2; i++) {
+          codes[count++] = marks[test_rng_below(&rng, sizeof(marks) / sizeof(marks[0]))];
+        }
+      }
+      if (!CHECK(test_unicode_to_text(enc, codes, count, &text), "the text in the encoding %zu", ti)) {
+        continue;
+      }
+      for (int fi = 0; fi < 4; fi++) {
+        nk_normalization_form_t form = (nk_normalization_form_t)fi;
+        size_t bound = nk_encoding_normalize_bound(enc, form, text.len);
+        whole.len = 0;
+        test_buf_reserve(&whole, bound);
+        nk_normalize_t r = nk_encoding_normalize(enc, m, form, text.bytes, text.len, whole.bytes, bound);
+        whole.len = r.written;
+        CHECK(r.error == NK_SUCCESS && r.read == text.len, "%zu: one call with the bound (%s)", ti, form_name(form));
+        size_t grows = 0;
+        bool ok = normalize_growing(enc, m, form, text.bytes, text.len, &grown, &grows);
+        CHECK(
+          ok && grown.len == whole.len && memcmp(grown.bytes, whole.bytes, whole.len) == 0 && grows > 0,
+          "%zu: the result from a growing output (%s, %zu marks, %zu grows)",
+          ti,
+          form_name(form),
+          len,
+          grows
+        );
+        const char* d = test_normalization_disagreement(enc, m, form, text.bytes, text.len, len);
+        CHECK(d == NULL, "%zu: %zu marks: %s", ti, len, d);
+        // The composed form of the decomposed form, and the reverse.
+        nk_normalization_form_t other_form = (nk_normalization_form_t)(fi ^ 1);
+        size_t other_bound = nk_encoding_normalize_bound(enc, other_form, whole.len);
+        test_buf_reserve(&other, other_bound);
+        nk_normalize_t o = nk_encoding_normalize(enc, m, other_form, whole.bytes, whole.len, other.bytes, other_bound);
+        other.len = o.written;
+        test_buf_reserve(&again, nk_encoding_normalize_bound(enc, other_form, text.len));
+        nk_normalize_t a = nk_encoding_normalize(
+          enc,
+          m,
+          other_form,
+          text.bytes,
+          text.len,
+          again.bytes,
+          nk_encoding_normalize_bound(enc, other_form, text.len)
+        );
+        again.len = a.written;
+        CHECK(
+          o.error == NK_SUCCESS && a.error == NK_SUCCESS && other.len == again.len &&
+            memcmp(other.bytes, again.bytes, again.len) == 0,
+          "%zu: the %s of the %s is the %s",
+          ti,
+          form_name(other_form),
+          form_name(form),
+          form_name(other_form)
+        );
+      }
+    }
+  }
+  // A code mapped to a sequence (か゚ of Shift_JIS-2004) followed by many
+  // combining characters: the code stays.
+  {
+    test_buf_t sjis = {NULL, 0, 0};
+    uint8_t ka[] = {0x82, 0xF5};
+    test_buf_append(&sjis, ka, 2);
+    uint32_t acute = 0x0301;
+    test_buf_t mark = {NULL, 0, 0};
+    if (CHECK(test_unicode_to_text(&nk_encoding_shift_jis_2004, &acute, 1, &mark), "U+0301 in Shift_JIS-2004")) {
+      for (int i = 0; i < 300; i++) {
+        test_buf_append(&sjis, mark.bytes, mark.len);
+      }
+      for (int fi = 0; fi < 4; fi++) {
+        size_t grows = 0;
+        bool ok = normalize_growing(
+          &nk_encoding_shift_jis_2004,
+          NK_CHARSET_CONSISTENT,
+          (nk_normalization_form_t)fi,
+          sjis.bytes,
+          sjis.len,
+          &grown,
+          &grows
+        );
+        CHECK(
+          ok && grown.len == sjis.len && memcmp(grown.bytes, sjis.bytes, sjis.len) == 0,
+          "か゚ and 300 U+0301 in Shift_JIS-2004 (%s)",
+          form_name((nk_normalization_form_t)fi)
+        );
+      }
+    }
+    test_buf_free(&mark);
+    test_buf_free(&sjis);
+  }
+  test_buf_free(&text);
+  test_buf_free(&grown);
+  test_buf_free(&whole);
+  test_buf_free(&other);
+  test_buf_free(&again);
+}
+
 // Invalid forms.
 static void test_invalid_form(const void* arg) {
   (void)arg;
@@ -732,5 +910,6 @@ void normalization_invariants_register(test_add_fn_t add) {
     add(name, test_normalization, &test_encodings[i]);
   }
   add("normalization/long run of non-starters", test_long_run, NULL);
+  add("normalization/long pieces from a growing output", test_long_pieces, NULL);
   add("normalization/invalid form", test_invalid_form, NULL);
 }
