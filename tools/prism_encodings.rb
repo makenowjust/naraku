@@ -96,6 +96,18 @@ PRISM_ENCODINGS = {
 
 # The encodings of prism's minimal build (PRISM_ENCODING_EXCLUDE_FULL: the
 # encodings to read Ruby code without an encoding comment), in
-# src/prism/prism.c with the sets of their compat charsets (the profile
-# `prism-minimal`); the others are in src/prism/others.c.
+# src/prism/prism.c (the profile `prism-minimal`); the others are in
+# src/prism/others.c.
 PRISM_MINIMAL_ENCODINGS = %w[utf_8 us_ascii ascii_8bit euc_jp windows_31j].freeze
+
+# The sources of the profiles for prism besides the encodings for prism and
+# the sets of their compat charsets: reading a character, the lookup of a set,
+# and the uppercase and titlecase letters of Unicode.
+PRISM_PROFILE_SOURCES = %w[
+  src/encoding/scheme/next.c
+  src/encoding/charset/constant_start.c
+  src/encoding/charset/unicode_upper_or_title.c
+].freeze
+
+# The source of the set of the codes that begin a constant name of a compat charset.
+def constant_start_source(charset) = "src/encoding/charset/generated/constant_start_#{charset.delete_prefix('nk_charset_')}.gen.c"

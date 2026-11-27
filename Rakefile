@@ -236,6 +236,12 @@ GENERATED_HEADER_RULES = {
     script: 'tools/gen_unicode_versions.rb', args: [UNICODE_VERSION, *UNICODE_OLDER_VERSIONS],
     inputs: UNICODE_VERSIONS_INPUTS
   },
+  'profiles/prism.txt' => {
+    script: 'tools/gen_prism_encodings.rb', args: ['--profile'], inputs: ['tools/prism_encodings.rb']
+  },
+  'profiles/prism-minimal.txt' => {
+    script: 'tools/gen_prism_encodings.rb', args: ['--profile-minimal'], inputs: ['tools/prism_encodings.rb']
+  },
   'include/naraku_prism_encodings.h' => {
     script: 'tools/gen_prism_encodings.rb', args: ['--header'], inputs: ['tools/prism_encodings.rb']
   },
@@ -250,7 +256,7 @@ GENERATED_HEADER_RULES = {
   **COMPAT_CHARSETS.each_with_object({}) do |(name, (symbol, scheme)), rules|
     {
       "src/encoding/charset/generated/#{symbol.delete_prefix('nk_')}.gen.h" => [],
-      "src/encoding/charset/generated/constant_start_#{symbol.delete_prefix('nk_charset_')}.gen.h" => ['--constant-start'],
+      "src/encoding/charset/generated/constant_start_#{symbol.delete_prefix('nk_charset_')}.gen.c" => ['--constant-start'],
       "src/encoding/charset/generated/case_maps_#{symbol.delete_prefix('nk_charset_')}.gen.h" => ['--case-maps'],
     }.each do |target, option|
       rules[target] = { script: 'tools/gen_compat_charset.rb', args: [*option, UNICODE_VERSION, name, symbol, scheme],

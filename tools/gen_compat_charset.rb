@@ -7,7 +7,7 @@
 #
 #   ruby tools/gen_compat_charset.rb UNICODE_VERSION NAME SYMBOL SCHEME > src/encoding/charset/generated/charset_NAME.gen.h
 #   ruby tools/gen_compat_charset.rb --case-maps UNICODE_VERSION NAME SYMBOL SCHEME > src/encoding/charset/generated/case_maps_NAME.gen.h
-#   ruby tools/gen_compat_charset.rb --constant-start UNICODE_VERSION NAME SYMBOL SCHEME > src/encoding/charset/generated/constant_start_NAME.gen.h
+#   ruby tools/gen_compat_charset.rb --constant-start UNICODE_VERSION NAME SYMBOL SCHEME > src/encoding/charset/generated/constant_start_NAME.gen.c
 #
 # For example:
 #
@@ -16,8 +16,8 @@
 # The charset (properties and case folding), its case mapping of strings
 # (`SYMBOL_case_maps`), and its set of the codes that begin a constant name
 # (`SYMBOL_constant_start`) are in separate files, so that a build without the
-# case mapping of strings does not compile it, and the encodings for prism take
-# the sets alone.
+# case mapping of strings does not compile it. The set is a source of its own,
+# so that the encodings for prism take the sets of their charsets alone.
 
 require_relative 'compat_rules'
 require_relative 'constant_start'
@@ -75,6 +75,10 @@ puts "// The #{WHAT}compat charset for #{table.encoding}: the correct data (Unic
 puts '// tools/compat/mappings) with the quirks of Onigmo kept for compatibility'
 puts "// (tools/compat_rules.rb): #{quirks.empty? ? 'none' : quirks.map(&:id).join(', ')}."
 puts
+if MODE == :constant_start
+  puts '#include <naraku_charset_internal.h>'
+  puts
+end
 
 section(:charset) do
   table.props.each do |prop|
