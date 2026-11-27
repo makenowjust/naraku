@@ -940,24 +940,45 @@ static void op_case_map_bound(case_call_t* call) {
   }
 }
 
+// A version of Unicode: `MAJOR.MINOR.UPDATE`, or `latest` for NK_UNICODE_VERSION.
+static bool get_unicode_version(case_call_t* call, const char* text, uint32_t* out) {
+  if (strcmp(text, "latest") == 0) {
+    *out = NK_UNICODE_VERSION;
+    return true;
+  }
+  unsigned major, minor, update;
+  char rest;
+  if (sscanf(text, "%u.%u.%u%c", &major, &minor, &update, &rest) != 3 || minor > 0xFF || update > 0xFF) {
+    case_bad_input(call, "not a version: %s", text);
+    return false;
+  }
+  *out = (uint32_t)major << 16 | (uint32_t)minor << 8 | (uint32_t)update;
+  return true;
+}
+
 // upper_or_title CODE VERSION => BOOL (VERSION is `MAJOR.MINOR.UPDATE`, or
 // `latest` for NK_UNICODE_VERSION)
 static void op_upper_or_title(case_call_t* call) {
   uint32_t code;
-  if (!case_hex(call, call->args[0], &code)) {
-    return;
+  uint32_t version;
+  if (case_hex(call, call->args[0], &code) && get_unicode_version(call, call->args[1], &version)) {
+    case_result_bool(call, NULL, nk_unicode_is_upper_or_titlecase(code, version));
   }
-  uint32_t version = NK_UNICODE_VERSION;
-  if (strcmp(call->args[1], "latest") != 0) {
-    unsigned major, minor, update;
-    char rest;
-    if (sscanf(call->args[1], "%u.%u.%u%c", &major, &minor, &update, &rest) != 3 || minor > 0xFF || update > 0xFF) {
-      case_bad_input(call, "not a version: %s", call->args[1]);
-      return;
-    }
-    version = (uint32_t)major << 16 | (uint32_t)minor << 8 | (uint32_t)update;
+}
+
+// starts_constant ENCODING CODE [mode=] [version=] => BOOL (the version as for
+// upper_or_title; `latest` by default)
+static void op_starts_constant(case_call_t* call) {
+  ENC(0);
+  uint32_t code;
+  nk_charset_mode_t m;
+  uint32_t version;
+  if (
+    case_hex(call, call->args[1], &code) && get_mode(call, "mode", &m) &&
+    get_unicode_version(call, case_option(call, "version", "latest"), &version)
+  ) {
+    case_result_bool(call, NULL, nk_encoding_starts_constant(enc, m, code, version));
   }
-  case_result_bool(call, NULL, nk_unicode_is_upper_or_titlecase(code, version));
 }
 
 // ============================================================================
@@ -1008,6 +1029,7 @@ const case_op_t case_encoding_ops[] = {
   {"case_map_code", 3, 3, op_case_map_code, "tailoring mode"},
   {"case_map_bound", 3, 3, op_case_map_bound, ""},
   {"upper_or_title", 2, 2, op_upper_or_title, ""},
+  {"starts_constant", 2, 2, op_starts_constant, "mode version"},
 };
 
 const size_t case_encoding_op_count = sizeof(case_encoding_ops) / sizeof(case_encoding_ops[0]);

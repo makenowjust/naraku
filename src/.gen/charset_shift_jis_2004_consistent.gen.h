@@ -1417,10 +1417,6 @@ static const uint32_t NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_SLOT_RANGES[] = {
   0, 0, 0,
 };
 
-static const nk_charset_case_map_t NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_CASE_MAPS[] = {
-  {0, 0, 0, 0, {0, 0, 0}},
-};
-
 static const uint32_t NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_SEQUENCE_CODES[] = {
   0x82F5, 0x82F6, 0x82F7, 0x82F8, 0x82F9, 0x8397, 0x8398, 0x8399,
   0x839A, 0x839B, 0x839C, 0x839D, 0x839E, 0x83F6, 0x8663, 0x8667,
@@ -1864,14 +1860,24 @@ static const nk_charset_unfold_t NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_UNFOLDS[] 
   {{0x73, 0x73, 0x0}, NK_CHARSET_FOLD_FULL_ONLY, 2, 0x8574},
 };
 
+static const uint32_t NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_CONSTANT_START_RANGES[] = {
+  0x81F0, 0x81F0, 0x8260, 0x8279, 0x839F, 0x83B6, 0x8440, 0x8460,
+  0x84ED, 0x84ED, 0x84F0, 0x84F0, 0x84F2, 0x84F2, 0x84F4, 0x84F4,
+  0x8556, 0x8573, 0x8595, 0x8599, 0x859F, 0x859F, 0x85A1, 0x85A9,
+  0x85B7, 0x85C5, 0x85D7, 0x85DC, 0x8648, 0x8648, 0x864A, 0x864A,
+  0x8754, 0x875E, 0x8776, 0x8776,
+};
+
 const nk_charset_t nk_charset_shift_jis_2004_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
   .unicode_codes = false,
   .scheme = NK_SCHEME_SHIFT_JIS,
   .fold_count = 196,
-  .case_map_count = 0,
-  .case_maps = NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_CASE_MAPS,
+  .sequence_case_maps = NULL,
+  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
+  .constant_start_range_count = 18,
+  .constant_start_ranges = NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_CONSTANT_START_RANGES,
   .folds = NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_FOLDS,
   .unfold_count = 196,
   .unfolds = NK_CHARSET_SHIFT_JIS_2004_CONSISTENT_UNFOLDS,

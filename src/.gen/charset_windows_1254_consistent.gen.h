@@ -73,10 +73,6 @@ static const uint32_t NK_CHARSET_WINDOWS_1254_CONSISTENT_SLOT_RANGES[] = {
   0, 0, 0,
 };
 
-static const nk_charset_case_map_t NK_CHARSET_WINDOWS_1254_CONSISTENT_CASE_MAPS[] = {
-  {0, 0, 0, 0, {0, 0, 0}},
-};
-
 static const uint32_t NK_CHARSET_WINDOWS_1254_CONSISTENT_SEQUENCE_CODES[] = {
   0,
 };
@@ -219,8 +215,10 @@ const nk_charset_t nk_charset_windows_1254_consistent = {
   .unicode_codes = false,
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .fold_count = 59,
-  .case_map_count = 0,
-  .case_maps = NK_CHARSET_WINDOWS_1254_CONSISTENT_CASE_MAPS,
+  .sequence_case_maps = NULL,
+  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x80001400ULL, 0x7F7FFFFFULL},
+  .constant_start_range_count = 0,
+  .constant_start_ranges = NULL,
   .folds = NK_CHARSET_WINDOWS_1254_CONSISTENT_FOLDS,
   .unfold_count = 59,
   .unfolds = NK_CHARSET_WINDOWS_1254_CONSISTENT_UNFOLDS,

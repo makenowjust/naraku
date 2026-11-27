@@ -1325,10 +1325,6 @@ static const uint32_t NK_CHARSET_STATELESS_ISO_2022_JP_CONSISTENT_SLOT_RANGES[] 
   0x90A0A0, 0x90FFFF, 1, 0x92A0A0, 0x92FFFF, 0,
 };
 
-static const nk_charset_case_map_t NK_CHARSET_STATELESS_ISO_2022_JP_CONSISTENT_CASE_MAPS[] = {
-  {0, 0, 0, 0, {0, 0, 0}},
-};
-
 static const uint32_t NK_CHARSET_STATELESS_ISO_2022_JP_CONSISTENT_SEQUENCE_CODES[] = {
   0,
 };
@@ -2902,14 +2898,21 @@ static const nk_charset_unfold_t NK_CHARSET_STATELESS_ISO_2022_JP_CONSISTENT_UNF
   {{0x90A7F1, 0x0, 0x0}, 0, 1, 0x92A7F1},
 };
 
+static const uint32_t NK_CHARSET_STATELESS_ISO_2022_JP_CONSISTENT_CONSTANT_START_RANGES[] = {
+  0x90A2F2, 0x90A2F2, 0x90A3C1, 0x90A3DA, 0x90A6A1, 0x90A6B8, 0x90A7A1, 0x90A7C1,
+  0x92A2F2, 0x92A2F2, 0x92A3C1, 0x92A3DA, 0x92A6A1, 0x92A6B8, 0x92A7A1, 0x92A7C1,
+};
+
 const nk_charset_t nk_charset_stateless_iso_2022_jp_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
   .unicode_codes = false,
   .scheme = NK_SCHEME_EMACS_MULE,
   .fold_count = 276,
-  .case_map_count = 0,
-  .case_maps = NK_CHARSET_STATELESS_ISO_2022_JP_CONSISTENT_CASE_MAPS,
+  .sequence_case_maps = NULL,
+  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
+  .constant_start_range_count = 8,
+  .constant_start_ranges = NK_CHARSET_STATELESS_ISO_2022_JP_CONSISTENT_CONSTANT_START_RANGES,
   .folds = NK_CHARSET_STATELESS_ISO_2022_JP_CONSISTENT_FOLDS,
   .unfold_count = 276,
   .unfolds = NK_CHARSET_STATELESS_ISO_2022_JP_CONSISTENT_UNFOLDS,

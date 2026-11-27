@@ -1018,6 +1018,13 @@ static const nk_charset_case_map_t NK_CHARSET_MAC_JAPANESE_CONSISTENT_CASE_MAPS[
   {0x85C1, NK_CASEMAP_SWAPCASE, NK_CHARSET_CASE_MAP_OPTION_TURKIC, 1, {0x85AD, 0x0, 0x0}},
 };
 
+static const nk_case_map_table_t NK_CHARSET_MAC_JAPANESE_CONSISTENT_SEQUENCE_CASE_MAPS = {
+  .format_version = NK_CHARSET_FORMAT_VERSION,
+  .count = 36,
+  .entries = NK_CHARSET_MAC_JAPANESE_CONSISTENT_CASE_MAPS,
+  .bytes = NULL,
+};
+
 static const uint32_t NK_CHARSET_MAC_JAPANESE_CONSISTENT_SEQUENCE_CODES[] = {
   0x8591, 0x85AB, 0x85AC, 0x85AD, 0x85BF, 0x85C0, 0x85C1, 0x8645,
   0x864B, 0x865D, 0x869E, 0x86CE, 0x86D3, 0x86D4, 0x86D5, 0x86D6,
@@ -1320,14 +1327,21 @@ static const nk_charset_unfold_t NK_CHARSET_MAC_JAPANESE_CONSISTENT_UNFOLDS[] = 
   {{0x85C1, 0x0, 0x0}, 0, 1, 0x85AD},
 };
 
+static const uint32_t NK_CHARSET_MAC_JAPANESE_CONSISTENT_CONSTANT_START_RANGES[] = {
+  0x81F0, 0x81F0, 0x8260, 0x8279, 0x839F, 0x83B6, 0x8440, 0x8460,
+  0x859F, 0x85AD, 0x865D, 0x865D, 0x869E, 0x869E,
+};
+
 const nk_charset_t nk_charset_mac_japanese_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
   .unicode_codes = false,
   .scheme = NK_SCHEME_SHIFT_JIS,
   .fold_count = 124,
-  .case_map_count = 36,
-  .case_maps = NK_CHARSET_MAC_JAPANESE_CONSISTENT_CASE_MAPS,
+  .sequence_case_maps = &NK_CHARSET_MAC_JAPANESE_CONSISTENT_SEQUENCE_CASE_MAPS,
+  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
+  .constant_start_range_count = 7,
+  .constant_start_ranges = NK_CHARSET_MAC_JAPANESE_CONSISTENT_CONSTANT_START_RANGES,
   .folds = NK_CHARSET_MAC_JAPANESE_CONSISTENT_FOLDS,
   .unfold_count = 124,
   .unfolds = NK_CHARSET_MAC_JAPANESE_CONSISTENT_UNFOLDS,

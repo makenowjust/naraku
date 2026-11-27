@@ -1401,6 +1401,13 @@ static const uint16_t NK_CHARSET_WINDOWS_1252_COMPAT_BYTE_CASE_MAPS[5][3][256] =
   },
 };
 
+const nk_case_map_table_t nk_charset_windows_1252_compat_case_maps = {
+  .format_version = NK_CHARSET_FORMAT_VERSION,
+  .count = 884,
+  .entries = NK_CHARSET_WINDOWS_1252_COMPAT_CASE_MAPS,
+  .bytes = NK_CHARSET_WINDOWS_1252_COMPAT_BYTE_CASE_MAPS,
+};
+
 // The bits of the cprops 0..15 (NEWLINE, ALPHA, BLANK, CNTRL, DIGIT, GRAPH, LOWER, PRINT, XPOSIXPUNCT, SPACE, UPPER, XDIGIT, WORD, ALNUM, ASCII, PUNCT) of each byte.
 static const uint16_t NK_CHARSET_WINDOWS_1252_COMPAT_BYTE_CTYPES[256] = {
   0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x420C, 0x4208, 0x4208, 0x4208, 0x4208, 0x4008, 0x4008,
@@ -1432,9 +1439,9 @@ const nk_charset_t nk_charset_windows_1252_compat = {
   .folds = NK_CHARSET_WINDOWS_1252_COMPAT_FOLDS,
   .unfold_count = 61,
   .unfolds = NK_CHARSET_WINDOWS_1252_COMPAT_UNFOLDS,
-  .case_map_count = 884,
-  .case_maps = NK_CHARSET_WINDOWS_1252_COMPAT_CASE_MAPS,
-  .byte_case_maps = NK_CHARSET_WINDOWS_1252_COMPAT_BYTE_CASE_MAPS,
+  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x80005400ULL, 0x7F7FFFFFULL},
+  .constant_start_range_count = 0,
+  .constant_start_ranges = NULL,
   .byte_ctypes = NK_CHARSET_WINDOWS_1252_COMPAT_BYTE_CTYPES,
   .wide_ctypes = 0x0,
   .wide_first = 0x0,

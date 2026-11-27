@@ -816,10 +816,6 @@ static const uint32_t NK_CHARSET_EUC_KR_CONSISTENT_SLOT_RANGES[] = {
   0, 0, 0,
 };
 
-static const nk_charset_case_map_t NK_CHARSET_EUC_KR_CONSISTENT_CASE_MAPS[] = {
-  {0, 0, 0, 0, {0, 0, 0}},
-};
-
 static const uint32_t NK_CHARSET_EUC_KR_CONSISTENT_SEQUENCE_CODES[] = {
   0,
 };
@@ -1125,14 +1121,22 @@ static const nk_charset_unfold_t NK_CHARSET_EUC_KR_CONSISTENT_UNFOLDS[] = {
   {{0x73, 0x73, 0x0}, NK_CHARSET_FOLD_FULL_ONLY, 2, 0xA9AC},
 };
 
+static const uint32_t NK_CHARSET_EUC_KR_CONSISTENT_CONSTANT_START_RANGES[] = {
+  0xA1CA, 0xA1CA, 0xA3C1, 0xA3DA, 0xA5B0, 0xA5B9, 0xA5C1, 0xA5D8,
+  0xA7D9, 0xA7D9, 0xA8A1, 0xA8A2, 0xA8A4, 0xA8A4, 0xA8A6, 0xA8A6,
+  0xA8A8, 0xA8AB, 0xA8AD, 0xA8AF, 0xACA1, 0xACC1,
+};
+
 const nk_charset_t nk_charset_euc_kr_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
   .unicode_codes = false,
   .scheme = NK_SCHEME_EUC_KR,
   .fold_count = 132,
-  .case_map_count = 0,
-  .case_maps = NK_CHARSET_EUC_KR_CONSISTENT_CASE_MAPS,
+  .sequence_case_maps = NULL,
+  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
+  .constant_start_range_count = 11,
+  .constant_start_ranges = NK_CHARSET_EUC_KR_CONSISTENT_CONSTANT_START_RANGES,
   .folds = NK_CHARSET_EUC_KR_CONSISTENT_FOLDS,
   .unfold_count = 132,
   .unfolds = NK_CHARSET_EUC_KR_CONSISTENT_UNFOLDS,

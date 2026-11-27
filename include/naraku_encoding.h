@@ -44,6 +44,12 @@ extern "C" {
 typedef struct nk_charset nk_charset_t;
 
 /**
+ * The case mapping of strings of a compat charset (opaque), apart from the
+ * charset.
+ */
+typedef struct nk_case_map_table nk_case_map_table_t;
+
+/**
  * An encoding: a scheme and its two charsets.
  */
 typedef struct {
@@ -59,6 +65,15 @@ typedef struct {
    * `NULL` for an encoding without it.
    */
   const nk_charset_t* charset_v;
+  /**
+   * The case mapping of strings of the compat charset, for a non-Unicode
+   * encoding whose compat charset is a table of Onigmo's behavior (`NULL` for
+   * the others, which map through Unicode). It is apart from the charset, so
+   * that a host without the case mapping of strings does not link it: with
+   * `NULL` for such a compat charset, the case mapping of strings with the
+   * compat charset is not available, as for an encoding without the charset.
+   */
+  const nk_case_map_table_t* case_map_table;
 } nk_encoding_t;
 
 /**
@@ -270,6 +285,26 @@ bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t cod
  */
 NARAKU_EXPORTED_FUNCTION
 bool nk_unicode_is_upper_or_titlecase(uint32_t code, uint32_t unicode_version);
+
+/**
+ * Returns whether the character `code` begins a constant name of Ruby with
+ * the charset of mode `m` (as Ruby's `rb_sym_constant_char_p`): with the
+ * Unicode charset, an uppercase or titlecase letter in the version
+ * `unicode_version` of Unicode (`nk_unicode_is_upper_or_titlecase`); with the
+ * others, an uppercase code, or a code neither uppercase nor lowercase that
+ * the case folding (`NK_FOLD_FULL`) changes (`unicode_version` is not used).
+ * The charsets other than the Unicode charset answer by a set made at build
+ * time, with one lookup.
+ *
+ * `false` when the charset of mode `m` is not available.
+ */
+NARAKU_EXPORTED_FUNCTION
+bool nk_encoding_starts_constant(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  uint32_t code,
+  uint32_t unicode_version
+);
 
 /**
  * Sorted, non-overlapping, inclusive ranges of codes:

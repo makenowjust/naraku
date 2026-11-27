@@ -952,6 +952,66 @@ static void test_not_available(const void* arg) {
 
 // ============================================================================
 //
+// Constant names
+//
+// ============================================================================
+
+// The rule of a constant name of Ruby with a charset other than the Unicode
+// charset, from the properties and the case folding of the charset.
+static bool constant_start_by_rule(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code) {
+  if (nk_encoding_has(enc, m, code, NK_CPROP_UPPER)) {
+    return true;
+  }
+  if (nk_encoding_has(enc, m, code, NK_CPROP_LOWER)) {
+    return false;
+  }
+  uint32_t folded[NK_MAX_FOLD_LEN];
+  size_t len = nk_encoding_fold(enc, m, NK_FOLD_FULL, code, folded);
+  return len != 1 || folded[0] != code;
+}
+
+// The set made at build time agrees with the rule (and the Unicode charset
+// with nk_unicode_is_upper_or_titlecase, in every version).
+static void test_constant_start(const void* arg) {
+  const charset_unit_t* unit = arg;
+  const nk_encoding_t* enc = unit->encoding;
+  nk_charset_mode_t m = unit->mode;
+  const nk_charset_t* cs = charset_of(enc, m);
+  const test_codes_t* valid = test_valid_codes(enc->scheme);
+  code_sample_t codes = sample_codes(valid, test_full_run() || unit->first_of_charset, NULL, 0);
+  static const uint32_t versions[] = {0x0F0000, 0x100000, NK_UNICODE_VERSION};
+  for (size_t i = 0; i < codes.count; i++) {
+    uint32_t code = codes.codes[i];
+    if (cs->kind == NK_CHARSET_KIND_UNICODE) {
+      for (size_t v = 0; v < sizeof(versions) / sizeof(versions[0]); v++) {
+        if (!CHECK_EQ(
+              nk_encoding_starts_constant(enc, m, code, versions[v]),
+              nk_unicode_is_upper_or_titlecase(code, versions[v]),
+              "%s: 0x%X in 0x%06X",
+              unit->name,
+              code,
+              versions[v]
+            )) {
+          break;
+        }
+      }
+      continue;
+    }
+    bool expected = constant_start_by_rule(enc, m, code);
+    if (!CHECK_EQ(nk_encoding_starts_constant(enc, m, code, 0x0F0000), expected, "%s: 0x%X", unit->name, code)) {
+      break;
+    }
+  }
+  free(codes.codes);
+  // The ranges above 0xFF are sorted and apart.
+  for (size_t i = 0; i < cs->constant_start_range_count; i++) {
+    const uint32_t* r = &cs->constant_start_ranges[2 * i];
+    CHECK(r[0] > 0xFF && r[0] <= r[1] && (i == 0 || r[-1] + 1 < r[0]), "%s: range %zu", unit->name, i);
+  }
+}
+
+// ============================================================================
+//
 // Uppercase or titlecase in the versions of Unicode
 //
 // ============================================================================
@@ -1004,4 +1064,8 @@ void charset_invariants_register(test_add_fn_t add) {
   }
   add("charset/not_available", test_not_available, NULL);
   add("charset/upper_or_titlecase", test_upper_or_titlecase, NULL);
+  for (size_t i = 0; i < unit_count; i++) {
+    snprintf(name, sizeof(name), "charset/constant_start/%.96s", units[i].name);
+    add(name, test_constant_start, &units[i]);
+  }
 }

@@ -160,12 +160,16 @@ nk_charset_table_each_fold(const nk_charset_t* cs, nk_fold_flag_t flags, nk_fold
 }
 
 size_t nk_charset_table_case_map(
-  const nk_charset_t* cs,
+  const nk_case_map_table_t* table,
   nk_casemap_op_t op,
   nk_casemap_tailoring_t tailoring,
   uint32_t code,
   uint32_t* out_codes
 ) {
+  out_codes[0] = code;
+  if (table == NULL) {
+    return 1;
+  }
   uint8_t option = NK_CHARSET_CASE_MAP_OPTION_NONE;
   if (tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY) {
     option = NK_CHARSET_CASE_MAP_OPTION_ASCII;
@@ -175,18 +179,18 @@ size_t nk_charset_table_case_map(
 
   // Binary search for the first entry of `code`.
   size_t lo = 0;
-  size_t hi = cs->case_map_count;
+  size_t hi = table->count;
   while (lo < hi) {
     size_t mid = lo + (hi - lo) / 2;
-    if (cs->case_maps[mid].code < code) {
+    if (table->entries[mid].code < code) {
       lo = mid + 1;
     } else {
       hi = mid;
     }
   }
 
-  for (size_t i = lo; i < cs->case_map_count && cs->case_maps[i].code == code; i++) {
-    const nk_charset_case_map_t* entry = &cs->case_maps[i];
+  for (size_t i = lo; i < table->count && table->entries[i].code == code; i++) {
+    const nk_charset_case_map_t* entry = &table->entries[i];
     if (entry->op == (uint8_t)op && entry->option == option) {
       for (size_t k = 0; k < entry->len; k++) {
         out_codes[k] = entry->to[k];
@@ -194,7 +198,30 @@ size_t nk_charset_table_case_map(
       return entry->len;
     }
   }
-
-  out_codes[0] = code;
   return 1;
+}
+
+bool nk_charset_constant_start(const nk_charset_t* cs, uint32_t code) {
+  if (code < 0x100) {
+    return ((cs->constant_start_bytes[code / 64] >> (code % 64)) & 1) != 0;
+  }
+  // The ranges are a few in most charsets (the fullwidth, Greek and Cyrillic
+  // capitals of the CJK charsets), and none above the last one.
+  size_t count = cs->constant_start_range_count;
+  const uint32_t* ranges = cs->constant_start_ranges;
+  if (count == 0 || code > ranges[2 * count - 1]) {
+    return false;
+  }
+  // The first range that does not end before `code`.
+  size_t lo = 0;
+  size_t hi = count;
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (ranges[2 * mid + 1] < code) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  return ranges[2 * lo] <= code;
 }

@@ -12,6 +12,7 @@
 #   ruby tools/gen_compat_charset.rb 17.0.0 shift_jis nk_charset_shift_jis_compat NK_SCHEME_SHIFT_JIS
 
 require_relative 'compat_rules'
+require_relative 'constant_start'
 
 version, name, symbol, scheme = ARGV
 abort 'usage: gen_compat_charset.rb UNICODE_VERSION NAME SYMBOL SCHEME' unless version && name && symbol && scheme
@@ -138,6 +139,25 @@ if single_byte
 
 end
 
+# The case mapping of strings, apart from the charset (an encoding refers to it).
+puts "const nk_case_map_table_t #{symbol}_case_maps = {"
+puts '  .format_version = NK_CHARSET_FORMAT_VERSION,'
+puts "  .count = #{case_maps.size},"
+puts "  .entries = #{prefix}_CASE_MAPS,"
+puts "  .bytes = #{single_byte ? "#{prefix}_BYTE_CASE_MAPS" : 'NULL'},"
+puts '};'
+puts
+
+# The codes that begin a constant name.
+prop_ranges = ->(constant_name) { table.props.find { it.constant_name == constant_name }&.ranges || [] }
+lower_ranges = ConstantStart.normalize(prop_ranges.call('LOWER'))
+constant_start = ConstantStart.set(
+  upper: prop_ranges.call('UPPER'),
+  folded: ConstantStart.changed_by_folding(folds),
+  lower: ->(code) { ConstantStart.include?(lower_ranges, code) }
+)
+constant_start_fields = ConstantStart.emit(prefix, constant_start)
+
 byte_ctypes = single_byte_props || wide_ctypes
 if byte_ctypes
   ctypes = Array.new(256, 0)
@@ -163,9 +183,7 @@ puts "  .fold_count = #{folds.size},"
 puts "  .folds = #{prefix}_FOLDS,"
 puts "  .unfold_count = #{unfolds.size},"
 puts "  .unfolds = #{prefix}_UNFOLDS,"
-puts "  .case_map_count = #{case_maps.size},"
-puts "  .case_maps = #{prefix}_CASE_MAPS,"
-puts "  .byte_case_maps = #{single_byte ? "#{prefix}_BYTE_CASE_MAPS" : 'NULL'},"
+constant_start_fields.each { puts it }
 puts "  .byte_ctypes = #{byte_ctypes ? "#{prefix}_BYTE_CTYPES" : 'NULL'},"
 if byte_ctypes
   puts "  .wide_ctypes = #{hex(wide_ctypes || 0)},"

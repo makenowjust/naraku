@@ -2166,10 +2166,6 @@ static const uint32_t NK_CHARSET_BIG5_UAO_CONSISTENT_SLOT_RANGES[] = {
   0, 0, 0,
 };
 
-static const nk_charset_case_map_t NK_CHARSET_BIG5_UAO_CONSISTENT_CASE_MAPS[] = {
-  {0, 0, 0, 0, {0, 0, 0}},
-};
-
 static const uint32_t NK_CHARSET_BIG5_UAO_CONSISTENT_SEQUENCE_CODES[] = {
   0,
 };
@@ -2665,14 +2661,23 @@ static const nk_charset_unfold_t NK_CHARSET_BIG5_UAO_CONSISTENT_UNFOLDS[] = {
   {{0x73, 0x73, 0x0}, NK_CHARSET_FOLD_FULL_ONLY, 2, 0xA0DD},
 };
 
+static const uint32_t NK_CHARSET_BIG5_UAO_CONSISTENT_CONSTANT_START_RANGES[] = {
+  0x90F5, 0x90F5, 0x90FB, 0x90FB, 0x9652, 0x9652, 0x97C7, 0x97E0,
+  0x9BD5, 0x9BD5, 0x9BE4, 0x9BE4, 0xA0A7, 0xA0AF, 0xA0B6, 0xA0BF,
+  0xA0D6, 0xA0D7, 0xA0D9, 0xA0DC, 0xA0F6, 0xA0FA, 0xA2B9, 0xA2C2,
+  0xA2CF, 0xA2E8, 0xA344, 0xA35B, 0xC7F3, 0xC7FE, 0xC840, 0xC854,
+};
+
 const nk_charset_t nk_charset_big5_uao_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
   .unicode_codes = false,
   .scheme = NK_SCHEME_BIG5_UAO,
   .fold_count = 207,
-  .case_map_count = 0,
-  .case_maps = NK_CHARSET_BIG5_UAO_CONSISTENT_CASE_MAPS,
+  .sequence_case_maps = NULL,
+  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
+  .constant_start_range_count = 16,
+  .constant_start_ranges = NK_CHARSET_BIG5_UAO_CONSISTENT_CONSTANT_START_RANGES,
   .folds = NK_CHARSET_BIG5_UAO_CONSISTENT_FOLDS,
   .unfold_count = 207,
   .unfolds = NK_CHARSET_BIG5_UAO_CONSISTENT_UNFOLDS,

@@ -16,6 +16,7 @@
 #   ruby tools/gen_consistent_charset.rb UNICODE_VERSION NAME SYMBOL SCHEME > src/.gen/charset_NAME_consistent.gen.h
 
 require_relative 'compat_rules'
+require_relative 'constant_start'
 
 version, name, symbol, scheme = ARGV
 abort 'usage: gen_consistent_charset.rb UNICODE_VERSION NAME SYMBOL SCHEME' unless version && name && symbol && scheme
@@ -263,13 +264,21 @@ cs.sequences.sort.each do |code, seq|
     end
   end
 end
-puts "static const nk_charset_case_map_t #{prefix}_CASE_MAPS[] = {"
-sequence_case_maps.each do |code, op, option, to|
-  puts "  {#{hex(code)}, NK_CASEMAP_#{op.upcase}, NK_CHARSET_CASE_MAP_OPTION_#{option.upcase}, 1, #{to_initializer([to])}},"
+unless sequence_case_maps.empty?
+  puts "static const nk_charset_case_map_t #{prefix}_CASE_MAPS[] = {"
+  sequence_case_maps.each do |code, op, option, to|
+    puts "  {#{hex(code)}, NK_CASEMAP_#{op.upcase}, NK_CHARSET_CASE_MAP_OPTION_#{option.upcase}, 1, #{to_initializer([to])}},"
+  end
+  puts '};'
+  puts
+  puts "static const nk_case_map_table_t #{prefix}_SEQUENCE_CASE_MAPS = {"
+  puts '  .format_version = NK_CHARSET_FORMAT_VERSION,'
+  puts "  .count = #{sequence_case_maps.size},"
+  puts "  .entries = #{prefix}_CASE_MAPS,"
+  puts '  .bytes = NULL,'
+  puts '};'
+  puts
 end
-puts '  {0, 0, 0, 0, {0, 0, 0}},' if sequence_case_maps.empty?
-puts '};'
-puts
 
 puts "static const uint32_t #{prefix}_SEQUENCE_CODES[] = {"
 cs.sequences.keys.sort.each_slice(8) { |slice| puts "  #{slice.map { hex(it) }.join(', ')}," }
@@ -344,14 +353,58 @@ puts '  {{0, 0, 0}, 0, 0, 0},' if unfolds.empty?
 puts '};'
 puts
 
+# The codes that begin a constant name: by the Unicode properties Upper and
+# Lower of their characters (of the base character for a sequence), or by the
+# properties given directly, as the properties of a mapped charset at run time;
+# the user-defined and the unassigned codes have neither.
+catalog ||= Unicode::CpropCatalog.new(version)
+upper_u = catalog.cprops.find { it.constant_name == 'UPPER' }
+lower_u = catalog.cprops.find { it.constant_name == 'LOWER' }
+direct_has = lambda do |code, cprop|
+  set = cs.direct_props[code]
+  set && cprop.range_set.include?(DIRECT_PROPS_SETS.fetch(set))
+end
+unicode_of = lambda do |code|
+  forward[code] || (linear_unicode[code] if cs.linear)
+end
+has = lambda do |code, cprop|
+  u = unicode_of.call(code)
+  u ? cprop.range_set.include?(u) : direct_has.call(code, cprop)
+end
+upper = forward.keys.select { |code| upper_u.range_set.include?(forward[code]) }.map { [it, it] }
+upper += cs.direct_props.keys.select { direct_has.call(it, upper_u) }.map { [it, it] }
+if cs.linear
+  # The uppercase characters of the linear ranges and of their exceptions.
+  cs.linear[:ranges].each do |first, last, base|
+    upper_u.range_set.each_range do |r|
+      from = [r.begin, base].max
+      to = [r.end, base + last - first].min
+      (from..to).each do |u|
+        code = linear_code(cs.linear[:form], first + u - base)
+        upper << [code, code]
+      end
+    end
+  end
+  cs.linear.fetch(:exceptions, {}).each do |index, u|
+    code = linear_code(cs.linear[:form], index)
+    upper << [code, code] if upper_u.range_set.include?(u)
+  end
+end
+constant_start = ConstantStart.set(
+  upper:,
+  folded: ConstantStart.changed_by_folding(folds),
+  lower: ->(code) { has.call(code, lower_u) }
+)
+constant_start_fields = ConstantStart.emit(prefix, constant_start)
+
 puts "const nk_charset_t #{symbol} = {"
 puts '  .format_version = NK_CHARSET_FORMAT_VERSION,'
 puts '  .kind = NK_CHARSET_KIND_MAPPED,'
 puts '  .unicode_codes = false,'
 puts "  .scheme = #{scheme},"
 puts "  .fold_count = #{folds.size},"
-puts "  .case_map_count = #{sequence_case_maps.size},"
-puts "  .case_maps = #{prefix}_CASE_MAPS,"
+puts "  .sequence_case_maps = #{sequence_case_maps.empty? ? 'NULL' : "&#{prefix}_SEQUENCE_CASE_MAPS"},"
+constant_start_fields.each { puts it }
 puts "  .folds = #{prefix}_FOLDS,"
 puts "  .unfold_count = #{unfolds.size},"
 puts "  .unfolds = #{prefix}_UNFOLDS,"

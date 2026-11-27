@@ -807,6 +807,17 @@ static const nk_charset_case_map_t NK_CHARSET_SHIFT_JIS_COMPAT_CASE_MAPS[] = {
   {0x7A, NK_CASEMAP_SWAPCASE, NK_CHARSET_CASE_MAP_OPTION_TURKIC, 1, {0x5A, 0x0, 0x0}},
 };
 
+const nk_case_map_table_t nk_charset_shift_jis_compat_case_maps = {
+  .format_version = NK_CHARSET_FORMAT_VERSION,
+  .count = 468,
+  .entries = NK_CHARSET_SHIFT_JIS_COMPAT_CASE_MAPS,
+  .bytes = NULL,
+};
+
+static const uint32_t NK_CHARSET_SHIFT_JIS_COMPAT_CONSTANT_START_RANGES[] = {
+  0x8260, 0x8279, 0x839F, 0x83B6, 0x8440, 0x8460,
+};
+
 // The bits of the cprops 0..15 (NEWLINE, ALPHA, BLANK, CNTRL, DIGIT, GRAPH, LOWER, PRINT, XPOSIXPUNCT, SPACE, UPPER, XDIGIT, WORD, ALNUM, ASCII, PUNCT) of each byte.
 static const uint16_t NK_CHARSET_SHIFT_JIS_COMPAT_BYTE_CTYPES[256] = {
   0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x420C, 0x4208, 0x4208, 0x4208, 0x4208, 0x4008, 0x4008,
@@ -838,9 +849,9 @@ const nk_charset_t nk_charset_shift_jis_compat = {
   .folds = NK_CHARSET_SHIFT_JIS_COMPAT_FOLDS,
   .unfold_count = 109,
   .unfolds = NK_CHARSET_SHIFT_JIS_COMPAT_UNFOLDS,
-  .case_map_count = 468,
-  .case_maps = NK_CHARSET_SHIFT_JIS_COMPAT_CASE_MAPS,
-  .byte_case_maps = NULL,
+  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
+  .constant_start_range_count = 3,
+  .constant_start_ranges = NK_CHARSET_SHIFT_JIS_COMPAT_CONSTANT_START_RANGES,
   .byte_ctypes = NK_CHARSET_SHIFT_JIS_COMPAT_BYTE_CTYPES,
   .wide_ctypes = 0x10A0,
   .wide_first = 0x100,

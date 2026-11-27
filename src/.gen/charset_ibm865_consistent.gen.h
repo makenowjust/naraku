@@ -69,10 +69,6 @@ static const uint32_t NK_CHARSET_IBM865_CONSISTENT_SLOT_RANGES[] = {
   0, 0, 0,
 };
 
-static const nk_charset_case_map_t NK_CHARSET_IBM865_CONSISTENT_CASE_MAPS[] = {
-  {0, 0, 0, 0, {0, 0, 0}},
-};
-
 static const uint32_t NK_CHARSET_IBM865_CONSISTENT_SEQUENCE_CODES[] = {
   0,
 };
@@ -173,8 +169,10 @@ const nk_charset_t nk_charset_ibm865_consistent = {
   .unicode_codes = false,
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .fold_count = 38,
-  .case_map_count = 0,
-  .case_maps = NK_CHARSET_IBM865_CONSISTENT_CASE_MAPS,
+  .sequence_case_maps = NULL,
+  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x202605C001ULL, 0x71400000000ULL},
+  .constant_start_range_count = 0,
+  .constant_start_ranges = NULL,
   .folds = NK_CHARSET_IBM865_CONSISTENT_FOLDS,
   .unfold_count = 38,
   .unfolds = NK_CHARSET_IBM865_CONSISTENT_UNFOLDS,

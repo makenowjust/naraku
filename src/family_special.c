@@ -19,6 +19,7 @@ const nk_encoding_t nk_encoding_mac_japanese = {
   .scheme = NK_SCHEME_SHIFT_JIS,
   .charset = &nk_charset_shift_jis_compat,
   .charset_v = &nk_charset_mac_japanese_consistent,
+  .case_map_table = &nk_charset_shift_jis_compat_case_maps,
 };
 
 // ---- Emacs-Mule
@@ -33,6 +34,7 @@ const nk_encoding_t nk_encoding_emacs_mule = {
   .scheme = NK_SCHEME_EMACS_MULE,
   .charset = &nk_charset_emacs_mule_compat,
   .charset_v = &nk_charset_emacs_mule_consistent,
+  .case_map_table = &nk_charset_emacs_mule_compat_case_maps,
 };
 
 // stateless-ISO-2022-JP (a replica of Emacs-Mule in Ruby): the compat charset
@@ -44,6 +46,7 @@ const nk_encoding_t nk_encoding_stateless_iso_2022_jp = {
   .scheme = NK_SCHEME_EMACS_MULE,
   .charset = &nk_charset_emacs_mule_compat,
   .charset_v = &nk_charset_stateless_iso_2022_jp_consistent,
+  .case_map_table = &nk_charset_emacs_mule_compat_case_maps,
 };
 
 // stateless-ISO-2022-JP-KDDI (a replica of stateless-ISO-2022-JP in Ruby): the
@@ -55,4 +58,5 @@ const nk_encoding_t nk_encoding_stateless_iso_2022_jp_kddi = {
   .scheme = NK_SCHEME_EMACS_MULE,
   .charset = &nk_charset_emacs_mule_compat,
   .charset_v = &nk_charset_stateless_iso_2022_jp_kddi_consistent,
+  .case_map_table = &nk_charset_emacs_mule_compat_case_maps,
 };

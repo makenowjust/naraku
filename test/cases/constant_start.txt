@@ -1,0 +1,105 @@
+# Constant names: whether a character begins a constant name of Ruby
+# (`nk_encoding_starts_constant`, as Ruby's `rb_sym_constant_char_p`). With
+# the Unicode charset, an uppercase or titlecase letter in the version of
+# Unicode; with the others, an uppercase character, or a character neither
+# uppercase nor lowercase that the case folding changes.
+#
+#     starts_constant ENCODING CODE [mode=compat|consistent] [version=V] => BOOL
+#
+# The version is `MAJOR.MINOR.UPDATE` or `latest` (the default).
+
+group several = ASCII-8BIT US-ASCII UTF-8 CESU-8 ISO-8859-1 Windows-1252 Shift_JIS EUC-JP GBK GB18030 Big5 EUC-KR Emacs-Mule
+
+# ---------------------------------------------------------------------------
+# ASCII: A..Z in every encoding, in both modes
+# ---------------------------------------------------------------------------
+
+starts_constant @several 41,4D,5A mode=compat,consistent => true
+starts_constant @several 61,7A,5F,30,39,40,5B,20 mode=compat,consistent => false
+# ASCII-8BIT and US-ASCII: nothing beyond ASCII.
+starts_constant ASCII-8BIT C0,D7,FF => false
+
+# ---------------------------------------------------------------------------
+# The Unicode charset, by the version of Unicode
+# ---------------------------------------------------------------------------
+
+# Lu, Lt and Other_Uppercase (LATIN CAPITAL LETTER A WITH GRAVE, LATIN CAPITAL
+# LETTER D WITH SMALL LETTER Z WITH CARON, ROMAN NUMERAL ONE); Ll and Lo are not.
+starts_constant UTF-8,CESU-8 C0,1C5,2160 => true
+starts_constant UTF-8,CESU-8 DF,1C6,2170,3042 => false
+# CYRILLIC CAPITAL LETTER TJE was added in Unicode 16.0, LATIN CAPITAL LETTER
+# DOUBLE THORN in Unicode 17.0.
+starts_constant UTF-8,CESU-8 1C89,A7D2 version=15.0.0 => false
+starts_constant UTF-8,CESU-8 1C89 version=16.0.0 => true
+starts_constant UTF-8,CESU-8 A7D2 version=16.0.0 => false
+starts_constant UTF-8,CESU-8 1C89,A7D2 version=latest => true
+# The other charsets do not use the version.
+starts_constant ISO-8859-1 C0 version=15.0.0,latest => true
+
+# ---------------------------------------------------------------------------
+# The compat charsets of single-byte encodings
+# ---------------------------------------------------------------------------
+
+# ISO-8859-1: the capitals C0..D6 and D8..DE. MULTIPLICATION SIGN (D7) is
+# neither uppercase nor lowercase and has no folding; LATIN SMALL LETTER SHARP
+# S (DF) is lowercase although its folding is "ss".
+starts_constant ISO-8859-1 C0..D6,D8..DE => true
+starts_constant ISO-8859-1 D7,DF,E0..F6,F8..FE => false
+# Windows-1252: the capitals of 0x80..0x9F (Š, Œ, Ž, Ÿ) and the Latin-1 ones.
+# Onigmo folds MULTIPLICATION SIGN (D7) to DIVISION SIGN and MACRON (AF) to
+# INVERTED QUESTION MARK, which made them begin a constant; the compat charset
+# has no such folding.
+starts_constant Windows-1252 8A,8C,8E,9F,C0,DE => true
+starts_constant Windows-1252 9A,9C,9E,FF,D7,AF,BF,F7 => false
+# Windows-1250: the same MULTIPLICATION SIGN.
+starts_constant Windows-1250 D7 => false
+# ISO-8859-16: EURO SIGN (A4), which Onigmo folds to DOUBLE LOW-9 QUOTATION
+# MARK (A5); LATIN CAPITAL LETTER S WITH CARON (A6) is a capital.
+starts_constant ISO-8859-16 A4,A5 => false
+starts_constant ISO-8859-16 A6 => true
+# Windows-1253: PILCROW SIGN (B6) is not a letter (Onigmo took the types of
+# ISO-8859-7, where B6 is GREEK CAPITAL LETTER ALPHA WITH TONOS, which is A2
+# in Windows-1253).
+starts_constant Windows-1253 A2,C1 => true
+starts_constant Windows-1253 B6,E1 => false
+# Windows-1256: LATIN CAPITAL LIGATURE OE (8C) is a capital, and the Arabic
+# letters (e.g. ARABIC LETTER ALEF, C7) have no case.
+starts_constant Windows-1256 8C => true
+starts_constant Windows-1256 9C,C7 => false
+
+# ---------------------------------------------------------------------------
+# The compat charsets of multibyte encodings
+# ---------------------------------------------------------------------------
+
+# Shift_JIS and EUC-JP: the fullwidth Latin, Greek and Cyrillic capitals are
+# neither uppercase nor lowercase in Onigmo's tables, and fold to the small
+# letters; the small letters, the kana and the kanji do not begin a constant.
+starts_constant Shift_JIS,Windows-31J,MacJapanese 8260,8279,839F,8440 => true
+starts_constant Shift_JIS,Windows-31J,MacJapanese 8281,83BF,8470,82A0,8340,889F,A6 => false
+starts_constant EUC-JP A3C1,A3DA,A6A1,A7A1 => true
+starts_constant EUC-JP A3E1,A6C1,A7D1,A4A2,A5A2,B0A1,8EB1 => false
+# The other CJK compat charsets fold only ASCII: FULLWIDTH LATIN CAPITAL
+# LETTER A and GREEK CAPITAL LETTER ALPHA do not begin a constant.
+starts_constant GBK,GB18030 A3C1,A6A1 => false
+starts_constant Big5 A2CF => false
+
+# ---------------------------------------------------------------------------
+# The consistent charsets
+# ---------------------------------------------------------------------------
+
+# By the properties of the Unicode characters of the codes.
+starts_constant Shift_JIS,EUC-JP 41 mode=consistent => true
+starts_constant Shift_JIS 8260,839F,8440 mode=consistent => true
+starts_constant Shift_JIS 8281,83BF,82A0,889F mode=consistent => false
+starts_constant GBK,GB18030 A3C1,A6A1 mode=consistent => true
+starts_constant GBK,GB18030 A3E1,A6C1,A8A1 mode=consistent => false
+starts_constant Big5 A2CF mode=consistent => true
+# ROMAN NUMERAL ONE of NEC (8754) is uppercase (Other_Uppercase).
+starts_constant Windows-31J 8754 mode=consistent => true
+# The four-byte codes of GB18030: LATIN CAPITAL LETTER A WITH MACRON (the
+# index 108 of index-gb18030-ranges.txt) and LATIN CAPITAL LETTER A WITH
+# BREVE (109); LATIN SMALL LETTER A WITH BREVE (110) is lowercase.
+starts_constant GB18030 81308B38,81308B39 mode=consistent => true
+starts_constant GB18030 81308C30 mode=consistent => false
+starts_constant Windows-1252 8A,C0 mode=consistent => true
+starts_constant Windows-1252 D7,AF mode=consistent => false

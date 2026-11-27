@@ -15,7 +15,7 @@
 /**
  * The version of the layout below. Increase it on any change of the layout.
  */
-#define NK_CHARSET_FORMAT_VERSION 7
+#define NK_CHARSET_FORMAT_VERSION 8
 
 typedef enum {
   /** The Unicode charset: tables generated from the UCD (`src/charset_unicode.c`). */
@@ -152,6 +152,25 @@ typedef struct {
   uint32_t to[NK_MAX_CASEMAP_LEN];
 } nk_charset_case_map_t;
 
+/**
+ * The case mapping of strings of a table charset, apart from the charset: an
+ * encoding refers to it (`nk_encoding_t.case_map_table`), so that a host
+ * without the case mapping of strings does not link it. Also the case
+ * mapping of the codes mapped to a sequence in a mapped charset.
+ */
+struct nk_case_map_table {
+  uint32_t format_version;
+  /** Only the codes that change are listed, sorted by `code`, `op` and `option`. */
+  size_t count;
+  const nk_charset_case_map_t* entries;
+  /**
+   * For a charset of single-byte codes, the case mapping of each byte by the
+   * operation and the option (`NK_CHARSET_CASE_MAP_OPTION_*`): the first byte,
+   * and the second byte (or 0) in the high byte. NULL for the others.
+   */
+  const uint16_t (*bytes)[3][256];
+};
+
 struct nk_charset {
   uint32_t format_version;
   nk_charset_kind_t kind;
@@ -173,19 +192,16 @@ struct nk_charset {
   size_t unfold_count;
   const nk_charset_unfold_t* unfolds;
   /**
-   * The case mapping of strings, separate from the case folding above. In a
-   * mapped charset, the case mapping of the codes mapped to a sequence (by
-   * sequence); the others map through Unicode.
+   * The codes that begin a constant name of Ruby, for the charsets other than
+   * the Unicode charset (which answers by the versions of Unicode): an
+   * uppercase code, or a code neither uppercase nor lowercase that the case
+   * folding (`NK_FOLD_FULL`) changes. The codes 0..0xFF are bits (bit
+   * `code % 64` of `constant_start_bytes[code / 64]`), and the codes above
+   * 0xFF are sorted ranges `[from, to]` (2 entries each).
    */
-  size_t case_map_count;
-  const nk_charset_case_map_t* case_maps;
-
-  /**
-   * For a charset of single-byte codes, the case mapping of each byte by the
-   * operation and the option (`NK_CHARSET_CASE_MAP_OPTION_*`): the first byte,
-   * and the second byte (or 0) in the high byte. NULL for the others.
-   */
-  const uint16_t (*byte_case_maps)[3][256];
+  uint64_t constant_start_bytes[4];
+  size_t constant_start_range_count;
+  const uint32_t* constant_start_ranges;
   /**
    * The cprops 0..15 (`NK_CTYPE_CPROP_COUNT`) of the codes 0..0xFF as bits,
    * for a charset of single-byte codes, and for a charset whose valid codes
@@ -205,6 +221,12 @@ struct nk_charset {
   uint32_t wide_last;
 
   // NK_CHARSET_KIND_MAPPED (and `folds` and `unfolds` above):
+
+  /**
+   * The case mapping of the codes mapped to a sequence, by sequence (the
+   * others map through Unicode), or NULL.
+   */
+  const nk_case_map_table_t* sequence_case_maps;
 
   /** The table from codes to Unicode, by rows (sorted by `row`). */
   size_t mapping_row_count;
@@ -288,6 +310,11 @@ extern const nk_charset_t nk_charset_unicode;
 extern const nk_charset_t nk_charset_ascii;
 extern const nk_charset_t nk_charset_iso_8859_1_compat;
 extern const nk_charset_t nk_charset_shift_jis_compat;
+extern const nk_case_map_table_t nk_charset_ascii_case_maps;
+extern const nk_case_map_table_t nk_charset_iso_8859_1_compat_case_maps;
+extern const nk_case_map_table_t nk_charset_shift_jis_compat_case_maps;
+extern const nk_case_map_table_t nk_charset_euc_jp_compat_case_maps;
+extern const nk_case_map_table_t nk_charset_windows_31j_compat_case_maps;
 extern const nk_charset_t nk_charset_iso_8859_1_consistent;
 extern const nk_charset_t nk_charset_shift_jis_consistent;
 extern const nk_charset_t nk_charset_euc_jp_compat;
@@ -446,13 +473,19 @@ size_t nk_charset_table_unfold(
   size_t cap,
   bool exact
 );
+/**
+ * Maps the case of `code` by the case map table `table` (NULL: no mapping).
+ */
 size_t nk_charset_table_case_map(
-  const nk_charset_t* cs,
+  const nk_case_map_table_t* table,
   nk_casemap_op_t op,
   nk_casemap_tailoring_t tailoring,
   uint32_t code,
   uint32_t* out_codes
 );
+/** Whether `code` begins a constant name of Ruby in a charset other than the Unicode charset. */
+bool nk_charset_constant_start(const nk_charset_t* cs, uint32_t code);
+
 nk_error_t
 nk_charset_table_each_fold(const nk_charset_t* cs, nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data);
 
