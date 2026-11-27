@@ -563,6 +563,8 @@ enum {
   INK_CASE_INFO_UNFOLD2_HEAD = 1U << 5,
   /** Not a context: the first code of a 3-code folding. */
   INK_CASE_INFO_UNFOLD3_HEAD = 1U << 6,
+  /** Not a context: a code with conditional mappings (`ink_charset_unicode_case_conditions`). */
+  INK_CASE_INFO_CONDITIONAL = 1U << 7,
 };
 uint8_t ink_charset_unicode_case_context_classes(uint32_t code);
 

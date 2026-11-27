@@ -7,3 +7,15 @@ extern const uint16_t INK_UNICODE_CASE_INFO_STAGE3[];
 static inline uint16_t ink_unicode_case_info_index(uint32_t code) {
   return INK_UNICODE_CASE_INFO_STAGE3[INK_UNICODE_CASE_INFO_STAGE2[INK_UNICODE_CASE_INFO_STAGE1[code >> 10] + ((code >> 4) & 63)] + (code & 15)];
 }
+
+// The classes (INK_CASE_CONTEXT_*) of the ASCII codes.
+static const uint8_t INK_UNICODE_ASCII_CASE_CLASSES[128] = {
+  8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
+  8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
+  8, 8, 8, 8, 8, 8, 8, 10, 8, 8, 8, 8, 8, 8, 10, 8,
+  8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 10, 8, 8, 8, 8, 8,
+  8, 9, 9, 9, 9, 9, 9, 9, 9, 137, 137, 9, 9, 9, 9, 9,
+  9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 8, 8, 8, 10, 8,
+  10, 41, 9, 9, 9, 9, 105, 9, 41, 173, 45, 9, 9, 9, 9, 9,
+  9, 9, 9, 41, 41, 9, 9, 41, 9, 41, 9, 8, 8, 8, 8, 8,
+};

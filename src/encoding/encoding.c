@@ -789,6 +789,21 @@ static uint32_t next_state(uint32_t state, uint32_t code, uint8_t classes) {
   return next;
 }
 
+// The state after a character, keeping the bits in `tracked` (and
+// STATE_STARTED): the operations without a tailoring other than upcase track
+// only STATE_CASED_BEFORE, whose update is short.
+NARAKU_INLINE uint32_t advance_state(uint32_t state, uint32_t tracked, uint32_t code, uint8_t classes) {
+  if (tracked == 0) {
+    return state | STATE_STARTED;
+  }
+  if (tracked == STATE_CASED_BEFORE) {
+    bool cased = (classes & INK_CASE_CONTEXT_CASED) != 0 ||
+                 ((classes & INK_CASE_CONTEXT_CASE_IGNORABLE) != 0 && (state & STATE_CASED_BEFORE) != 0);
+    return STATE_STARTED | (cased ? STATE_CASED_BEFORE : 0);
+  }
+  return next_state(state, code, classes) & (tracked | STATE_STARTED);
+}
+
 // Evaluates the conditions in `conditions` at a character, from the state
 // (what precedes it) and the characters after it in `src[0..n)`.
 static uint32_t satisfied_conditions(
@@ -1040,6 +1055,9 @@ typedef struct {
 // the mapping in the scheme (`len` 0: the character stays as it is). Only the
 // mappings without conditions are kept, which depend on the code alone.
 #define CASE_MAP_CACHE_SIZE 128
+// The shortest text for which the cache is made ready: a shorter one has few
+// repeated characters to pay for making the cache ready.
+#define CASE_MAP_CACHE_MIN_BYTES 64
 #define CASE_MAP_CACHE_EMPTY UINT32_MAX
 typedef struct {
   uint32_t code;
@@ -1075,6 +1093,7 @@ static inline void case_map_cache_put(
 
 NARAKU_INLINE nk_casemap_t case_map_run(
   nk_scheme_t scheme,
+  bool untracked,
   const case_map_params_t* params,
   nk_casemap_state_t* state,
   const uint8_t* src,
@@ -1090,7 +1109,9 @@ NARAKU_INLINE nk_casemap_t case_map_run(
   uint32_t limit = params->limit;
   nk_casemap_op_t op = params->op;
   nk_casemap_tailoring_t tailoring = params->tailoring;
-  uint32_t tracked = params->tracked;
+  // `untracked` (a constant at each call) tells that no bit of the state is
+  // tracked, so that the loop of upcase has no update of the state.
+  uint32_t tracked = untracked ? 0 : params->tracked;
   bool unicode = params->unicode;
   bool contexts = params->contexts;
   bool ascii_fast = params->ascii_fast;
@@ -1106,7 +1127,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
   // The cache is for the Unicode charset itself, and for the operation of every
   // character but the first one of NK_CASEMAP_CAPITALIZE. It is made ready at
   // the first character it keeps.
-  bool cacheable = unicode && mapped == NULL && limited == NULL;
+  bool cacheable = unicode && mapped == NULL && limited == NULL && n >= CASE_MAP_CACHE_MIN_BYTES;
   nk_casemap_op_t cache_op = op == NK_CASEMAP_CAPITALIZE ? NK_CASEMAP_DOWNCASE : op;
   bool cache_ready = false;
   case_map_cache_entry_t cache[CASE_MAP_CACHE_SIZE];
@@ -1123,9 +1144,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
       dst[written++] = to;
       read++;
       modified |= to != b;
-      bits = tracked != 0 ? next_state(bits, b, INK_UNICODE_CASE_INFOS[ink_unicode_case_info_index(b)].classes) &
-                              (tracked | STATE_STARTED)
-                          : (bits | STATE_STARTED);
+      bits = advance_state(bits, tracked, b, INK_UNICODE_ASCII_CASE_CLASSES[b]);
       continue;
     }
 
@@ -1147,10 +1166,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
       written += c.len;
       read += c.len;
       modified |= to != c.code;
-      bits = tracked != 0
-               ? next_state(bits, c.code, INK_UNICODE_CASE_INFOS[ink_unicode_case_info_index(c.code)].classes) &
-                   (tracked | STATE_STARTED)
-               : (bits | STATE_STARTED);
+      bits = advance_state(bits, tracked, c.code, INK_UNICODE_ASCII_CASE_CLASSES[c.code]);
       continue;
     }
 
@@ -1165,8 +1181,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
         written += len;
         read += c.len;
         modified |= entry->len != 0;
-        bits =
-          tracked != 0 ? next_state(bits, c.code, entry->classes) & (tracked | STATE_STARTED) : (bits | STATE_STARTED);
+        bits = advance_state(bits, tracked, c.code, entry->classes);
         continue;
       }
     }
@@ -1199,8 +1214,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
         written += len;
         read += c.len;
         modified |= mapped_by_sequence;
-        bits = tracked != 0 ? next_state(bits, code, INK_CASE_CONTEXT_CCC_ZERO) & (tracked | STATE_STARTED)
-                            : (bits | STATE_STARTED);
+        bits = advance_state(bits, tracked, code, INK_CASE_CONTEXT_CCC_ZERO);
         continue;
       }
     }
@@ -1213,9 +1227,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
       copy_char(dst + written, src + read, c.len);
       written += c.len;
       read += c.len;
-      bits = tracked != 0
-               ? next_state(bits, INK_CHARSET_UNMAPPED, INK_CASE_CONTEXT_CCC_ZERO) & (tracked | STATE_STARTED)
-               : (bits | STATE_STARTED);
+      bits = advance_state(bits, tracked, INK_CHARSET_UNMAPPED, INK_CASE_CONTEXT_CCC_ZERO);
       continue;
     }
 
@@ -1237,7 +1249,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
     if (unicode) {
       info = &INK_UNICODE_CASE_INFOS[code < 0x110000 ? ink_unicode_case_info_index(code) : 0];
       classes = info->classes;
-      if (code >= 0x0049 && code <= 0x03A3) {
+      if ((classes & INK_CASE_INFO_CONDITIONAL) != 0) {
         conditions = ink_charset_unicode_case_conditions(char_op, tailoring, code);
       }
       if (info->item == 0 && conditions == 0) {
@@ -1247,7 +1259,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
         copy_char(dst + written, src + read, c.len);
         written += c.len;
         read += c.len;
-        bits = tracked != 0 ? next_state(bits, code, classes) & (tracked | STATE_STARTED) : (bits | STATE_STARTED);
+        bits = advance_state(bits, tracked, code, classes);
         continue;
       }
     }
@@ -1304,7 +1316,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
         }
         modified = true;
         read += c.len;
-        bits = tracked != 0 ? next_state(bits, code, classes) & (tracked | STATE_STARTED) : (bits | STATE_STARTED);
+        bits = advance_state(bits, tracked, code, classes);
         continue;
       }
     }
@@ -1342,7 +1354,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
       case_map_cache_put(cache, &cache_ready, code, classes, buf, same ? 0 : len);
     }
     read += c.len;
-    bits = tracked != 0 ? next_state(bits, code, classes) & (tracked | STATE_STARTED) : (bits | STATE_STARTED);
+    bits = advance_state(bits, tracked, code, classes);
   }
 
   state->bits = bits;
@@ -1443,17 +1455,18 @@ static nk_casemap_t case_map_any(
   };
   switch (enc->scheme) {
     case NK_SCHEME_UTF_8:
-      return case_map_run(NK_SCHEME_UTF_8, &params, state, src, n, dst, cap);
+      return tracked == 0 ? case_map_run(NK_SCHEME_UTF_8, true, &params, state, src, n, dst, cap)
+                          : case_map_run(NK_SCHEME_UTF_8, false, &params, state, src, n, dst, cap);
     case NK_SCHEME_UTF_16LE:
-      return case_map_run(NK_SCHEME_UTF_16LE, &params, state, src, n, dst, cap);
+      return case_map_run(NK_SCHEME_UTF_16LE, false, &params, state, src, n, dst, cap);
     case NK_SCHEME_UTF_16BE:
-      return case_map_run(NK_SCHEME_UTF_16BE, &params, state, src, n, dst, cap);
+      return case_map_run(NK_SCHEME_UTF_16BE, false, &params, state, src, n, dst, cap);
     case NK_SCHEME_UTF_32LE:
-      return case_map_run(NK_SCHEME_UTF_32LE, &params, state, src, n, dst, cap);
+      return case_map_run(NK_SCHEME_UTF_32LE, false, &params, state, src, n, dst, cap);
     case NK_SCHEME_UTF_32BE:
-      return case_map_run(NK_SCHEME_UTF_32BE, &params, state, src, n, dst, cap);
+      return case_map_run(NK_SCHEME_UTF_32BE, false, &params, state, src, n, dst, cap);
     default:
-      return case_map_run(enc->scheme, &params, state, src, n, dst, cap);
+      return case_map_run(enc->scheme, false, &params, state, src, n, dst, cap);
   }
 }
 
