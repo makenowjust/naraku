@@ -15,10 +15,13 @@
 /**
  * The version of the layout below. Increase it on any change of the layout.
  */
-#define NK_CHARSET_FORMAT_VERSION 9
+#define NK_CHARSET_FORMAT_VERSION 10
 
 typedef enum {
-  /** The Unicode charset: tables generated from the UCD (`src/charset_unicode.c`). */
+  /**
+   * The Unicode charset: tables generated from the UCD (`src/charset_unicode.c`),
+   * up to `max_code`.
+   */
   NK_CHARSET_KIND_UNICODE = 1,
   /** A table charset: sorted tables of properties and case folding (`src/charset_table.c`). */
   NK_CHARSET_KIND_TABLE = 2,
@@ -174,6 +177,21 @@ struct nk_charset {
   bool unicode_codes;
   nk_scheme_t scheme;
 
+  // NK_CHARSET_KIND_UNICODE:
+
+  /**
+   * The largest code: 0x10FFFF for the Unicode charset, and a smaller code for
+   * a Unicode charset limited to the range `0..max_code`, with the tables of
+   * the Unicode charset and no data of its own (`NK_CHARSET_UNICODE_IS_LIMITED`).
+   * A limited one is for the schemes of single-byte codes: the codes of the
+   * scheme above `max_code` are not Unicode characters (the bytes 0x80..0xFF
+   * of ASCII-8BIT are not U+0080..U+00FF), and are Cn as the codes without a
+   * mapping of a mapped charset. A case folding or a case mapping that gives
+   * a code above `max_code` gives a character out of the charset, so that it
+   * falls back as in a mapped charset.
+   */
+  uint32_t max_code;
+
   // NK_CHARSET_KIND_TABLE:
 
   /** A few entries; searched linearly. */
@@ -300,6 +318,14 @@ struct nk_charset {
 // ============================================================================
 
 extern const nk_charset_t nk_charset_unicode;
+/**
+ * The Unicode charset limited to 0x00..0x7F: the consistent charset of
+ * US-ASCII and ASCII-8BIT.
+ */
+extern const nk_charset_t nk_charset_unicode_ascii;
+
+/** Whether the Unicode charset `cs` is limited to a range below 0x10FFFF. */
+#define NK_CHARSET_UNICODE_IS_LIMITED(cs) ((cs)->max_code < 0x10FFFF)
 
 // The compat charsets (src/charset_compat.c) and their case mapping of strings
 // (src/case_maps_compat.c).
@@ -530,6 +556,24 @@ bool nk_charset_mapped_has(const nk_charset_t* cs, uint32_t code, nk_cprop_t cpr
  */
 nk_error_t
 nk_charset_mapped_prop_ranges(const nk_charset_t* cs, nk_cprop_t cprop, uint32_t** out_intervals, size_t* out_len);
+/**
+ * Whether `code` of the scheme `scheme` has `cprop` in the limited Unicode
+ * charset `cs` (`NK_CHARSET_UNICODE_IS_LIMITED`): a code up to `max_code` has
+ * the properties of its Unicode character, and a code of the scheme above it
+ * is Cn.
+ */
+bool nk_charset_unicode_limited_has(const nk_charset_t* cs, nk_scheme_t scheme, uint32_t code, nk_cprop_t cprop);
+/**
+ * Derives the ranges of `cprop` in the limited Unicode charset `cs` with the
+ * scheme `scheme`, as `nk_charset_mapped_prop_ranges`.
+ */
+nk_error_t nk_charset_unicode_limited_prop_ranges(
+  const nk_charset_t* cs,
+  nk_scheme_t scheme,
+  nk_cprop_t cprop,
+  uint32_t** out_intervals,
+  size_t* out_len
+);
 
 const nk_charset_prop_t* nk_charset_table_find_prop(const nk_charset_t* cs, nk_cprop_t cprop);
 size_t nk_charset_table_fold(const nk_charset_t* cs, nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes);

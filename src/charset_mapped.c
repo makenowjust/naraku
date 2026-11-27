@@ -513,3 +513,71 @@ nk_charset_mapped_prop_ranges(const nk_charset_t* cs, nk_cprop_t cprop, uint32_t
   *out_len = len;
   return NK_SUCCESS;
 }
+
+// ============================================================================
+//
+// The limited Unicode charsets: as a mapped charset whose codes up to
+// `max_code` map to themselves, and whose other codes (the single-byte codes
+// of the scheme above `max_code`) have no mapping (Cn).
+//
+// ============================================================================
+
+// Whether `code` is a code of the scheme above the limit of `cs` (a
+// single-byte code).
+static bool beyond_limit_valid(const nk_charset_t* cs, nk_scheme_t scheme, uint32_t code) {
+  return code > cs->max_code && code < 0x100 &&
+         nk_scheme_info_is_single_byte_char(nk_scheme_info(scheme), (uint8_t)code);
+}
+
+bool nk_charset_unicode_limited_has(const nk_charset_t* cs, nk_scheme_t scheme, uint32_t code, nk_cprop_t cprop) {
+  if (cprop > NK_MAX_CPROP) {
+    return false;
+  }
+  if (code <= cs->max_code) {
+    return unicode_has(code, cprop);
+  }
+  return beyond_limit_valid(cs, scheme, code) && unmapped_has(false, cprop);
+}
+
+nk_error_t nk_charset_unicode_limited_prop_ranges(
+  const nk_charset_t* cs,
+  nk_scheme_t scheme,
+  nk_cprop_t cprop,
+  uint32_t** out_intervals,
+  size_t* out_len
+) {
+  *out_intervals = NULL;
+  *out_len = 0;
+  nk_ranges_t ranges;
+  if (cprop > NK_MAX_CPROP || nk_charset_unicode_prop_ranges(cprop, &ranges) != NK_SUCCESS) {
+    return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
+  }
+
+  size_t cap = ranges.len + 2;
+  size_t len = 0;
+  uint32_t* intervals = malloc(cap * 2 * sizeof(uint32_t));
+  if (intervals == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  nk_error_t err = NK_SUCCESS;
+  // The ranges of the Unicode charset up to the limit.
+  for (size_t i = 0; i < ranges.len && ranges.intervals[2 * i] <= cs->max_code && err == NK_SUCCESS; i++) {
+    uint32_t to = ranges.intervals[2 * i + 1];
+    err = push_interval(&intervals, &len, &cap, ranges.intervals[2 * i], to < cs->max_code ? to : cs->max_code);
+  }
+  // The codes of the scheme above the limit (Cn).
+  if (unmapped_has(false, cprop)) {
+    for (uint32_t code = cs->max_code + 1; code < 0x100 && err == NK_SUCCESS; code++) {
+      if (beyond_limit_valid(cs, scheme, code)) {
+        err = push_interval(&intervals, &len, &cap, code, code);
+      }
+    }
+  }
+  if (err != NK_SUCCESS) {
+    free(intervals);
+    return err;
+  }
+  *out_intervals = intervals;
+  *out_len = len;
+  return NK_SUCCESS;
+}

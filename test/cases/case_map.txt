@@ -181,6 +181,16 @@ case_map Shift_JIS upcase 618281 => 418281
 fold Shift_JIS 8260 => 8281
 case_map ASCII-8BIT upcase e961 => e941
 case_map US-ASCII upcase 'a' => 'A'
+# The consistent charset of US-ASCII and ASCII-8BIT (the Unicode charset
+# limited to 0x00..0x7F): the bytes 0x80..0xFF of ASCII-8BIT stay, and a
+# mapping to a code above 0x7F falls back as in a mapped charset (the Turkic
+# `i` to `İ` falls back to the mapping without the tailoring, `I`).
+case_map ASCII-8BIT upcase e961 mode=consistent => e941
+case_map US-ASCII upcase 'i' tailoring=turkic mode=consistent => 'I'
+case_map US-ASCII downcase 'I' tailoring=turkic mode=consistent => 'i'
+case_map_code US-ASCII,ASCII-8BIT upcase 69 tailoring=turkic mode=consistent => 49
+case_map_code ASCII-8BIT upcase E9 mode=consistent => E9
+case_map ASCII-8BIT fold 'Kk' mode=consistent => 'kk'
 # The Turkic tailoring falls back to the ordinary mapping when İ and ı are not in the charset.
 case_map ISO-8859-1 upcase 'i' tailoring=turkic => 'I'
 case_map ISO-8859-1 downcase 'I' tailoring=turkic => 'i'

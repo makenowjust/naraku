@@ -20,6 +20,23 @@ const nk_charset_t nk_charset_unicode = {
   .folds = NULL,
   .unfold_count = 0,
   .unfolds = NULL,
+  .max_code = 0x10FFFF,
+};
+
+// The codes 0x00..0x7F of the Unicode charset. Its codes are those of
+// US-ASCII and ASCII-8BIT (ASCII-8BIT's 0x80..0xFF are bytes out of it).
+const nk_charset_t nk_charset_unicode_ascii = {
+  .format_version = NK_CHARSET_FORMAT_VERSION,
+  .kind = NK_CHARSET_KIND_UNICODE,
+  .unicode_codes = true,
+  .scheme = NK_SCHEME_US_ASCII,
+  .prop_count = 0,
+  .props = NULL,
+  .fold_count = 0,
+  .folds = NULL,
+  .unfold_count = 0,
+  .unfolds = NULL,
+  .max_code = 0x7F,
 };
 
 // The ctype cprops are 0..15 (a compile-time check).

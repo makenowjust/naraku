@@ -203,6 +203,23 @@ static void check_prop(
   const nk_encoding_t* enc = unit->encoding;
   nk_charset_mode_t m = unit->mode;
   nk_prop_kind_t kind = nk_encoding_prop_kind(enc, m, cprop);
+  // The names that `\p{...}` may use (by the rules of the parser: all the
+  // names of Unicode but Newline in the consistent mode and with a scheme of
+  // Unicode; the POSIX names but XPosixPunct, and the names of the Japanese
+  // scripts with their schemes, in the compat mode) have their properties in
+  // the charset.
+  nk_scheme_flag_t flags = nk_scheme_info(enc->scheme)->flags;
+  bool named;
+  if (m == NK_CHARSET_CONSISTENT || (flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0) {
+    named = cprop != NK_CPROP_NEWLINE;
+  } else if (cprop >= NK_CPROP_ALPHA && cprop <= NK_CPROP_PUNCT) {
+    named = cprop != NK_CPROP_XPOSIXPUNCT;
+  } else {
+    named = (flags & NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES) != 0 &&
+            (cprop == NK_CPROP_SCRIPT_LATIN || cprop == NK_CPROP_SCRIPT_GREEK || cprop == NK_CPROP_SCRIPT_CYRILLIC ||
+             cprop == NK_CPROP_SCRIPT_HIRAGANA || cprop == NK_CPROP_SCRIPT_KATAKANA || cprop == NK_CPROP_SCRIPT_HAN);
+  }
+  CHECK(!named || kind != NK_PROP_UNSUPPORTED, "%s: cprop %u has a name but no property", unit->name, cprop);
 
   nk_ranges_t ranges = {0, NULL};
   nk_error_t err = nk_encoding_prop_ranges(enc, m, cprop, &ranges);
@@ -916,7 +933,7 @@ static void test_constant_start(const void* arg) {
       for (size_t v = 0; v < sizeof(versions) / sizeof(versions[0]); v++) {
         if (!CHECK_EQ(
               nk_encoding_starts_constant(enc, m, code, versions[v]),
-              nk_unicode_is_upper_or_titlecase(code, versions[v]),
+              code <= cs->max_code && nk_unicode_is_upper_or_titlecase(code, versions[v]),
               "%s: 0x%X in 0x%06X",
               unit->name,
               code,

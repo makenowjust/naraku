@@ -62,7 +62,9 @@ typedef struct {
   /**
    * The consistent charset: the charset consistent with the mapping to
    * Unicode (under the `v` flag). The same as `compat_charset` for
-   * Unicode encodings and for ASCII-only ones. For the other encodings, it
+   * Unicode encodings. For US-ASCII and ASCII-8BIT, the Unicode charset
+   * limited to 0x00..0x7F (the bytes 0x80..0xFF of ASCII-8BIT are Cn), whose
+   * properties are derived. For the other encodings, it
    * maps the codes to Unicode, and its properties are derived
    * (`NK_PROP_DERIVED`, `nk_encoding_prop_ranges_cached`); it has the case
    * folding but no case mapping of strings, which uses the compat charset.

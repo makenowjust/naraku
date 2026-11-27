@@ -13,6 +13,7 @@
 
 #include "test_support.h"
 
+#include <naraku_encoding.h>
 #include <naraku_syntax.h>
 
 #include <stdio.h>
@@ -178,6 +179,88 @@ static void test_random_patterns(const void* arg) {
   test_buf_free(&buf);
 }
 
+// Parses `pattern` with `enc` (and `v` when `strict`), and returns the error;
+// the tree is in `*out_node` on success (to free).
+static nk_error_t parse_with(const nk_encoding_t* enc, const char* pattern, bool strict, nk_node_t** out_node) {
+  nk_parser_options_t options = nk_parser_options_default();
+  options.char_class_is_strict = strict;
+  nk_parser_t parser;
+  nk_error_t err =
+    nk_parser_init(enc, (const uint8_t*)pattern, (const uint8_t*)pattern + strlen(pattern), options, &parser);
+  *out_node = NULL;
+  if (err == NK_SUCCESS) {
+    err = nk_parser_parse(&parser, out_node);
+    if (err == NK_SUCCESS && *out_node != NULL) {
+      err = nk_node_to_owned(*out_node);
+    }
+  }
+  nk_parser_free(&parser);
+  return err;
+}
+
+// US-ASCII and ASCII-8BIT under `v`: `\p{...}` takes the names of Unicode, and
+// the consistent charset (the Unicode charset limited to 0x00..0x7F) has the
+// properties of Unicode: `\p{Lu}` is A..Z, and the bytes 0x80..0xFF of
+// ASCII-8BIT are Cn. From the parser to the sets that a match under `v` uses
+// (the ranges and the membership of the property of the node in the
+// consistent charset).
+static void test_strict_char_prop_ascii(const void* arg) {
+  (void)arg;
+  const nk_encoding_t* const encodings[] = {&nk_encoding_us_ascii, &nk_encoding_ascii_8bit};
+  nk_cprop_t lu;
+  nk_cprop_t cn;
+  CHECK(nk_prop_lookup((const uint8_t*)"Lu", 2, &lu) == NK_SUCCESS, "Lu");
+  CHECK(nk_prop_lookup((const uint8_t*)"Cn", 2, &cn) == NK_SUCCESS, "Cn");
+  nk_prop_cache_t* cache = nk_prop_cache_new();
+  for (size_t e = 0; e < sizeof(encodings) / sizeof(encodings[0]); e++) {
+    const nk_encoding_t* enc = encodings[e];
+    nk_node_t* node;
+    nk_error_t err = parse_with(enc, "\\p{Lu}", true, &node);
+    nk_cprop_t parsed =
+      node != NULL && node->base.type == NK_NODE_TYPE_CHAR_PROP ? node->char_prop.cprop : NK_MAX_CPROP + 1;
+    CHECK(err == NK_SUCCESS && parsed == lu, "encoding %zu: \\p{Lu} under v: %d", e, (int)err);
+    if (node != NULL) {
+      nk_node_free(node);
+    }
+    err = parse_with(enc, "(?v)\\p{Lu}", false, &node);
+    CHECK(err == NK_SUCCESS, "encoding %zu: (?v)\\p{Lu}: %d", e, (int)err);
+    if (node != NULL) {
+      nk_node_free(node);
+    }
+    err = parse_with(enc, "\\p{Lu}", false, &node);
+    CHECK(err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY, "encoding %zu: \\p{Lu} without v: %d", e, (int)err);
+    if (node != NULL) {
+      nk_node_free(node);
+    }
+
+    nk_ranges_t ranges;
+    // The set of the node: the cprop of the node in the consistent charset.
+    err = nk_encoding_prop_ranges_cached(enc, NK_CHARSET_CONSISTENT, parsed, cache, &ranges);
+    CHECK(
+      err == NK_SUCCESS && ranges.len == 1 && ranges.intervals[0] == 0x41 && ranges.intervals[1] == 0x5A,
+      "encoding %zu: the ranges of Lu",
+      e
+    );
+    uint32_t last = enc->scheme == NK_SCHEME_US_ASCII ? 0x7F : 0xFF;
+    for (uint32_t code = 0; code <= last; code++) {
+      CHECK(
+        nk_encoding_has(enc, NK_CHARSET_CONSISTENT, code, parsed) == (code >= 0x41 && code <= 0x5A),
+        "encoding %zu: 0x%X in Lu",
+        e,
+        code
+      );
+      CHECK(
+        nk_encoding_has(enc, NK_CHARSET_CONSISTENT, code, cn) == (code >= 0x80),
+        "encoding %zu: 0x%X in Cn",
+        e,
+        code
+      );
+    }
+  }
+  nk_prop_cache_free(cache);
+}
+
 void parser_invariants_register(test_add_fn_t add) {
   add("parser/random_patterns", test_random_patterns, NULL);
+  add("parser/strict_char_prop_ascii", test_strict_char_prop_ascii, NULL);
 }

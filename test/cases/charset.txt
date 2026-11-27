@@ -211,6 +211,41 @@ unfold ISO-8859-1 B5 mode=consistent => -
 fold ISO-8859-1 DF flags=full mode=consistent => 73 73
 prop_size ISO-8859-1 Any mode=consistent => 256
 
+# US-ASCII and ASCII-8BIT: the Unicode charset limited to 0x00..0x7F (no data
+# of its own). The ASCII codes have all the properties of Unicode; the bytes
+# 0x80..0xFF of ASCII-8BIT are not Unicode characters (not U+0080..U+00FF),
+# so they are Cn (as the codes without a mapping of a mapped charset).
+prop_kind US-ASCII,ASCII-8BIT Lu mode=consistent => derived
+parse_char_prop US-ASCII,ASCII-8BIT Lu,Latin,Hiragana,Any,Cn mode=consistent => ok
+parse_char_prop US-ASCII,ASCII-8BIT Lu => unsupported_char_property
+prop_range US-ASCII,ASCII-8BIT Lu 41 5A mode=consistent => true
+prop_size US-ASCII,ASCII-8BIT Lu mode=consistent => 26
+prop_size US-ASCII,ASCII-8BIT Latin mode=consistent => 52
+prop_size US-ASCII,ASCII-8BIT Hiragana mode=consistent => 0
+has US-ASCII,ASCII-8BIT 41 Lu,L,Latin,Alpha,Upper,Assigned mode=consistent => true
+has ASCII-8BIT E9 Alpha,L,Ll,Lower,Latin,Graph,Print,Word,Assigned mode=consistent => false
+has ASCII-8BIT E9 Cn,Any mode=consistent => true
+prop_size US-ASCII Cn mode=consistent => 0
+prop_size ASCII-8BIT Cn mode=consistent => 128
+prop_size US-ASCII Any mode=consistent => 128
+prop_size ASCII-8BIT Any mode=consistent => 256
+starts_constant US-ASCII,ASCII-8BIT 41 mode=consistent => true
+starts_constant ASCII-8BIT C0 mode=consistent => false
+# A case folding to a code above 0x7F is out of the charset: the class of `k`
+# has no KELVIN SIGN (U+212A), that of `s` no LONG S (U+017F), and `ss` no
+# `ß` (U+00DF) nor U+1E9E. With the Turkic folding, `I` (to U+0131, out of
+# the charset) falls back to the folding without it.
+fold US-ASCII,ASCII-8BIT 4B mode=consistent => 6B
+unfold US-ASCII,ASCII-8BIT 6B mode=consistent => 1:4B
+unfold US-ASCII,ASCII-8BIT 73 mode=consistent => 1:53
+unfold US-ASCII,ASCII-8BIT 73+73 flags=full mode=consistent => 1:53
+unfold US-ASCII,ASCII-8BIT 73+73 flags=full mode=consistent exact=true => -
+fold US-ASCII,ASCII-8BIT 49 flags=turkish_azeri mode=consistent => 69
+unfold US-ASCII,ASCII-8BIT 69 flags=turkish_azeri mode=consistent => 1:49
+fold ASCII-8BIT E9 mode=consistent => E9
+unfold ASCII-8BIT E9 mode=consistent => -
+ci ASCII-8BIT C9 E9 mode=consistent => false
+
 # ---------------------------------------------------------------------------
 # Property names
 # ---------------------------------------------------------------------------
