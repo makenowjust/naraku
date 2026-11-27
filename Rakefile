@@ -231,6 +231,9 @@ GENERATED_HEADER_RULES = {
   'src/encoding/generated/grapheme_unicode.gen.h' => {
     script: 'tools/gen_grapheme.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
   },
+  'src/encoding/generated/normalization_unicode.gen.h' => {
+    script: 'tools/gen_normalization.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
+  },
   # The expected boundaries of GraphemeBreakTest.txt, as a case file of the tests in C.
   'test/cases/grapheme_break_test.txt' => {
     script: 'tools/gen_grapheme_break_test.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
@@ -334,8 +337,10 @@ end
 # generators fork.
 def preload_generator_data
   require_relative 'tools/compat_rules'
+  require_relative 'tools/unicode/normalization'
   Unicode::CharPropCatalog.shared(UNICODE_VERSION)
   Unicode::CaseMap.shared(UNICODE_VERSION)
+  Unicode::Normalization.shared(UNICODE_VERSION)
 end
 
 # Runs `jobs` into `out_of.call(job)` in parallel and records their

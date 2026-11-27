@@ -19,6 +19,7 @@ FILES = %w[
   DerivedCoreProperties.txt
   DerivedNormalizationProps.txt
   EmojiSources.txt
+  NormalizationTest.txt
   CaseFolding.txt
   PropList.txt
   PropertyAliases.txt
