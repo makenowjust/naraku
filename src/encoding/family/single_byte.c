@@ -75,7 +75,7 @@
 const nk_encoding_t nk_encoding_iso_8859_2 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_iso_8859_2_compat,
-  .consistent_charset = &nk_charset_iso_8859_2_consistent,
+  .consistent_charset = &charset_iso_8859_2_consistent,
   .case_map_table = &nk_charset_iso_8859_2_compat_case_maps,
 };
 
@@ -83,7 +83,7 @@ const nk_encoding_t nk_encoding_iso_8859_2 = {
 const nk_encoding_t nk_encoding_iso_8859_3 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_iso_8859_3_compat,
-  .consistent_charset = &nk_charset_iso_8859_3_consistent,
+  .consistent_charset = &charset_iso_8859_3_consistent,
   .case_map_table = &nk_charset_iso_8859_3_compat_case_maps,
 };
 
@@ -91,7 +91,7 @@ const nk_encoding_t nk_encoding_iso_8859_3 = {
 const nk_encoding_t nk_encoding_iso_8859_4 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_iso_8859_4_compat,
-  .consistent_charset = &nk_charset_iso_8859_4_consistent,
+  .consistent_charset = &charset_iso_8859_4_consistent,
   .case_map_table = &nk_charset_iso_8859_4_compat_case_maps,
 };
 
@@ -99,7 +99,7 @@ const nk_encoding_t nk_encoding_iso_8859_4 = {
 const nk_encoding_t nk_encoding_iso_8859_5 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_iso_8859_5_compat,
-  .consistent_charset = &nk_charset_iso_8859_5_consistent,
+  .consistent_charset = &charset_iso_8859_5_consistent,
   .case_map_table = &nk_charset_iso_8859_5_compat_case_maps,
 };
 
@@ -107,7 +107,7 @@ const nk_encoding_t nk_encoding_iso_8859_5 = {
 const nk_encoding_t nk_encoding_iso_8859_6 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_iso_8859_6_compat,
-  .consistent_charset = &nk_charset_iso_8859_6_consistent,
+  .consistent_charset = &charset_iso_8859_6_consistent,
   .case_map_table = &nk_charset_iso_8859_6_compat_case_maps,
 };
 
@@ -115,7 +115,7 @@ const nk_encoding_t nk_encoding_iso_8859_6 = {
 const nk_encoding_t nk_encoding_iso_8859_7 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_iso_8859_7_compat,
-  .consistent_charset = &nk_charset_iso_8859_7_consistent,
+  .consistent_charset = &charset_iso_8859_7_consistent,
   .case_map_table = &nk_charset_iso_8859_7_compat_case_maps,
 };
 
@@ -123,7 +123,7 @@ const nk_encoding_t nk_encoding_iso_8859_7 = {
 const nk_encoding_t nk_encoding_iso_8859_8 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_iso_8859_8_compat,
-  .consistent_charset = &nk_charset_iso_8859_8_consistent,
+  .consistent_charset = &charset_iso_8859_8_consistent,
   .case_map_table = &nk_charset_iso_8859_8_compat_case_maps,
 };
 
@@ -131,7 +131,7 @@ const nk_encoding_t nk_encoding_iso_8859_8 = {
 const nk_encoding_t nk_encoding_iso_8859_9 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_iso_8859_9_compat,
-  .consistent_charset = &nk_charset_iso_8859_9_consistent,
+  .consistent_charset = &charset_iso_8859_9_consistent,
   .case_map_table = &nk_charset_iso_8859_9_compat_case_maps,
 };
 
@@ -139,7 +139,7 @@ const nk_encoding_t nk_encoding_iso_8859_9 = {
 const nk_encoding_t nk_encoding_iso_8859_10 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_iso_8859_10_compat,
-  .consistent_charset = &nk_charset_iso_8859_10_consistent,
+  .consistent_charset = &charset_iso_8859_10_consistent,
   .case_map_table = &nk_charset_iso_8859_10_compat_case_maps,
 };
 
@@ -147,7 +147,7 @@ const nk_encoding_t nk_encoding_iso_8859_10 = {
 const nk_encoding_t nk_encoding_iso_8859_11 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_iso_8859_11_compat,
-  .consistent_charset = &nk_charset_iso_8859_11_consistent,
+  .consistent_charset = &charset_iso_8859_11_consistent,
   .case_map_table = &nk_charset_iso_8859_11_compat_case_maps,
 };
 
@@ -155,7 +155,7 @@ const nk_encoding_t nk_encoding_iso_8859_11 = {
 const nk_encoding_t nk_encoding_iso_8859_13 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_iso_8859_13_compat,
-  .consistent_charset = &nk_charset_iso_8859_13_consistent,
+  .consistent_charset = &charset_iso_8859_13_consistent,
   .case_map_table = &nk_charset_iso_8859_13_compat_case_maps,
 };
 
@@ -163,7 +163,7 @@ const nk_encoding_t nk_encoding_iso_8859_13 = {
 const nk_encoding_t nk_encoding_iso_8859_14 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_iso_8859_14_compat,
-  .consistent_charset = &nk_charset_iso_8859_14_consistent,
+  .consistent_charset = &charset_iso_8859_14_consistent,
   .case_map_table = &nk_charset_iso_8859_14_compat_case_maps,
 };
 
@@ -171,7 +171,7 @@ const nk_encoding_t nk_encoding_iso_8859_14 = {
 const nk_encoding_t nk_encoding_iso_8859_15 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_iso_8859_15_compat,
-  .consistent_charset = &nk_charset_iso_8859_15_consistent,
+  .consistent_charset = &charset_iso_8859_15_consistent,
   .case_map_table = &nk_charset_iso_8859_15_compat_case_maps,
 };
 
@@ -179,7 +179,7 @@ const nk_encoding_t nk_encoding_iso_8859_15 = {
 const nk_encoding_t nk_encoding_iso_8859_16 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_iso_8859_16_compat,
-  .consistent_charset = &nk_charset_iso_8859_16_consistent,
+  .consistent_charset = &charset_iso_8859_16_consistent,
   .case_map_table = &nk_charset_iso_8859_16_compat_case_maps,
 };
 
@@ -187,7 +187,7 @@ const nk_encoding_t nk_encoding_iso_8859_16 = {
 const nk_encoding_t nk_encoding_windows_1250 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_windows_1250_compat,
-  .consistent_charset = &nk_charset_windows_1250_consistent,
+  .consistent_charset = &charset_windows_1250_consistent,
   .case_map_table = &nk_charset_windows_1250_compat_case_maps,
 };
 
@@ -195,7 +195,7 @@ const nk_encoding_t nk_encoding_windows_1250 = {
 const nk_encoding_t nk_encoding_windows_1251 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_windows_1251_compat,
-  .consistent_charset = &nk_charset_windows_1251_consistent,
+  .consistent_charset = &charset_windows_1251_consistent,
   .case_map_table = &nk_charset_windows_1251_compat_case_maps,
 };
 
@@ -203,7 +203,7 @@ const nk_encoding_t nk_encoding_windows_1251 = {
 const nk_encoding_t nk_encoding_windows_1252 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_windows_1252_compat,
-  .consistent_charset = &nk_charset_windows_1252_consistent,
+  .consistent_charset = &charset_windows_1252_consistent,
   .case_map_table = &nk_charset_windows_1252_compat_case_maps,
 };
 
@@ -211,7 +211,7 @@ const nk_encoding_t nk_encoding_windows_1252 = {
 const nk_encoding_t nk_encoding_windows_1253 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_windows_1253_compat,
-  .consistent_charset = &nk_charset_windows_1253_consistent,
+  .consistent_charset = &charset_windows_1253_consistent,
   .case_map_table = &nk_charset_windows_1253_compat_case_maps,
 };
 
@@ -219,7 +219,7 @@ const nk_encoding_t nk_encoding_windows_1253 = {
 const nk_encoding_t nk_encoding_windows_1254 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_windows_1254_compat,
-  .consistent_charset = &nk_charset_windows_1254_consistent,
+  .consistent_charset = &charset_windows_1254_consistent,
   .case_map_table = &nk_charset_windows_1254_compat_case_maps,
 };
 
@@ -227,7 +227,7 @@ const nk_encoding_t nk_encoding_windows_1254 = {
 const nk_encoding_t nk_encoding_windows_1255 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_windows_1255_compat,
-  .consistent_charset = &nk_charset_windows_1255_consistent,
+  .consistent_charset = &charset_windows_1255_consistent,
   .case_map_table = &nk_charset_windows_1255_compat_case_maps,
 };
 
@@ -235,7 +235,7 @@ const nk_encoding_t nk_encoding_windows_1255 = {
 const nk_encoding_t nk_encoding_windows_1256 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_windows_1256_compat,
-  .consistent_charset = &nk_charset_windows_1256_consistent,
+  .consistent_charset = &charset_windows_1256_consistent,
   .case_map_table = &nk_charset_windows_1256_compat_case_maps,
 };
 
@@ -243,7 +243,7 @@ const nk_encoding_t nk_encoding_windows_1256 = {
 const nk_encoding_t nk_encoding_windows_1257 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_windows_1257_compat,
-  .consistent_charset = &nk_charset_windows_1257_consistent,
+  .consistent_charset = &charset_windows_1257_consistent,
   .case_map_table = &nk_charset_windows_1257_compat_case_maps,
 };
 
@@ -251,7 +251,7 @@ const nk_encoding_t nk_encoding_windows_1257 = {
 const nk_encoding_t nk_encoding_windows_1258 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_windows_1258_consistent,
+  .consistent_charset = &charset_windows_1258_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -259,7 +259,7 @@ const nk_encoding_t nk_encoding_windows_1258 = {
 const nk_encoding_t nk_encoding_windows_874 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_windows_874_compat,
-  .consistent_charset = &nk_charset_windows_874_consistent,
+  .consistent_charset = &charset_windows_874_consistent,
   .case_map_table = &nk_charset_windows_874_compat_case_maps,
 };
 
@@ -267,7 +267,7 @@ const nk_encoding_t nk_encoding_windows_874 = {
 const nk_encoding_t nk_encoding_koi8_r = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_koi8_r_compat,
-  .consistent_charset = &nk_charset_koi8_r_consistent,
+  .consistent_charset = &charset_koi8_r_consistent,
   .case_map_table = &nk_charset_koi8_r_compat_case_maps,
 };
 
@@ -275,7 +275,7 @@ const nk_encoding_t nk_encoding_koi8_r = {
 const nk_encoding_t nk_encoding_koi8_u = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_koi8_u_compat,
-  .consistent_charset = &nk_charset_koi8_u_consistent,
+  .consistent_charset = &charset_koi8_u_consistent,
   .case_map_table = &nk_charset_koi8_u_compat_case_maps,
 };
 
@@ -283,7 +283,7 @@ const nk_encoding_t nk_encoding_koi8_u = {
 const nk_encoding_t nk_encoding_tis_620 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_iso_8859_11_compat,
-  .consistent_charset = &nk_charset_tis_620_consistent,
+  .consistent_charset = &charset_tis_620_consistent,
   .case_map_table = &nk_charset_iso_8859_11_compat_case_maps,
 };
 
@@ -291,7 +291,7 @@ const nk_encoding_t nk_encoding_tis_620 = {
 const nk_encoding_t nk_encoding_ibm437 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_ibm437_consistent,
+  .consistent_charset = &charset_ibm437_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -299,7 +299,7 @@ const nk_encoding_t nk_encoding_ibm437 = {
 const nk_encoding_t nk_encoding_ibm720 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_ibm720_consistent,
+  .consistent_charset = &charset_ibm720_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -307,7 +307,7 @@ const nk_encoding_t nk_encoding_ibm720 = {
 const nk_encoding_t nk_encoding_ibm737 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_ibm737_consistent,
+  .consistent_charset = &charset_ibm737_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -315,7 +315,7 @@ const nk_encoding_t nk_encoding_ibm737 = {
 const nk_encoding_t nk_encoding_ibm775 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_ibm775_consistent,
+  .consistent_charset = &charset_ibm775_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -323,7 +323,7 @@ const nk_encoding_t nk_encoding_ibm775 = {
 const nk_encoding_t nk_encoding_cp850 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_cp850_consistent,
+  .consistent_charset = &charset_cp850_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -331,7 +331,7 @@ const nk_encoding_t nk_encoding_cp850 = {
 const nk_encoding_t nk_encoding_ibm852 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_ibm852_consistent,
+  .consistent_charset = &charset_ibm852_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -339,7 +339,7 @@ const nk_encoding_t nk_encoding_ibm852 = {
 const nk_encoding_t nk_encoding_cp852 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_cp852_consistent,
+  .consistent_charset = &charset_cp852_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -347,7 +347,7 @@ const nk_encoding_t nk_encoding_cp852 = {
 const nk_encoding_t nk_encoding_ibm855 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_ibm855_consistent,
+  .consistent_charset = &charset_ibm855_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -355,7 +355,7 @@ const nk_encoding_t nk_encoding_ibm855 = {
 const nk_encoding_t nk_encoding_cp855 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_cp855_consistent,
+  .consistent_charset = &charset_cp855_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -363,7 +363,7 @@ const nk_encoding_t nk_encoding_cp855 = {
 const nk_encoding_t nk_encoding_ibm857 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_ibm857_consistent,
+  .consistent_charset = &charset_ibm857_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -371,7 +371,7 @@ const nk_encoding_t nk_encoding_ibm857 = {
 const nk_encoding_t nk_encoding_ibm860 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_ibm860_consistent,
+  .consistent_charset = &charset_ibm860_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -379,7 +379,7 @@ const nk_encoding_t nk_encoding_ibm860 = {
 const nk_encoding_t nk_encoding_ibm861 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_ibm861_consistent,
+  .consistent_charset = &charset_ibm861_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -387,7 +387,7 @@ const nk_encoding_t nk_encoding_ibm861 = {
 const nk_encoding_t nk_encoding_ibm862 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_ibm862_consistent,
+  .consistent_charset = &charset_ibm862_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -395,7 +395,7 @@ const nk_encoding_t nk_encoding_ibm862 = {
 const nk_encoding_t nk_encoding_ibm863 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_ibm863_consistent,
+  .consistent_charset = &charset_ibm863_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -403,7 +403,7 @@ const nk_encoding_t nk_encoding_ibm863 = {
 const nk_encoding_t nk_encoding_ibm864 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_ibm864_consistent,
+  .consistent_charset = &charset_ibm864_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -411,7 +411,7 @@ const nk_encoding_t nk_encoding_ibm864 = {
 const nk_encoding_t nk_encoding_ibm865 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_ibm865_consistent,
+  .consistent_charset = &charset_ibm865_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -419,7 +419,7 @@ const nk_encoding_t nk_encoding_ibm865 = {
 const nk_encoding_t nk_encoding_ibm866 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_ibm866_consistent,
+  .consistent_charset = &charset_ibm866_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -427,7 +427,7 @@ const nk_encoding_t nk_encoding_ibm866 = {
 const nk_encoding_t nk_encoding_ibm869 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_ibm869_consistent,
+  .consistent_charset = &charset_ibm869_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -435,7 +435,7 @@ const nk_encoding_t nk_encoding_ibm869 = {
 const nk_encoding_t nk_encoding_mac_cent_euro = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_mac_cent_euro_consistent,
+  .consistent_charset = &charset_mac_cent_euro_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -443,7 +443,7 @@ const nk_encoding_t nk_encoding_mac_cent_euro = {
 const nk_encoding_t nk_encoding_mac_croatian = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_mac_croatian_consistent,
+  .consistent_charset = &charset_mac_croatian_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -451,7 +451,7 @@ const nk_encoding_t nk_encoding_mac_croatian = {
 const nk_encoding_t nk_encoding_mac_cyrillic = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_mac_cyrillic_consistent,
+  .consistent_charset = &charset_mac_cyrillic_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -459,7 +459,7 @@ const nk_encoding_t nk_encoding_mac_cyrillic = {
 const nk_encoding_t nk_encoding_mac_greek = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_mac_greek_consistent,
+  .consistent_charset = &charset_mac_greek_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -467,7 +467,7 @@ const nk_encoding_t nk_encoding_mac_greek = {
 const nk_encoding_t nk_encoding_mac_iceland = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_mac_iceland_consistent,
+  .consistent_charset = &charset_mac_iceland_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -475,7 +475,7 @@ const nk_encoding_t nk_encoding_mac_iceland = {
 const nk_encoding_t nk_encoding_mac_roman = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_mac_roman_consistent,
+  .consistent_charset = &charset_mac_roman_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -483,7 +483,7 @@ const nk_encoding_t nk_encoding_mac_roman = {
 const nk_encoding_t nk_encoding_mac_romania = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_mac_romania_consistent,
+  .consistent_charset = &charset_mac_romania_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -491,7 +491,7 @@ const nk_encoding_t nk_encoding_mac_romania = {
 const nk_encoding_t nk_encoding_mac_thai = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_mac_thai_consistent,
+  .consistent_charset = &charset_mac_thai_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -499,7 +499,7 @@ const nk_encoding_t nk_encoding_mac_thai = {
 const nk_encoding_t nk_encoding_mac_turkish = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_mac_turkish_consistent,
+  .consistent_charset = &charset_mac_turkish_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -507,7 +507,7 @@ const nk_encoding_t nk_encoding_mac_turkish = {
 const nk_encoding_t nk_encoding_mac_ukraine = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_mac_ukraine_consistent,
+  .consistent_charset = &charset_mac_ukraine_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
@@ -515,6 +515,6 @@ const nk_encoding_t nk_encoding_mac_ukraine = {
 const nk_encoding_t nk_encoding_gb1988 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .compat_charset = &nk_charset_ascii,
-  .consistent_charset = &nk_charset_gb1988_consistent,
+  .consistent_charset = &charset_gb1988_consistent,
   .case_map_table = &nk_charset_ascii_case_maps,
 };

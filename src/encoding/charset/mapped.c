@@ -48,7 +48,8 @@ uint32_t nk_charset_linear_index(nk_charset_linear_form_t form, uint32_t code) {
   return (((b1 - 0x81) * 10 + (b2 - 0x30)) * 126 + (b3 - 0x81)) * 10 + (b4 - 0x30);
 }
 
-uint32_t nk_charset_linear_code(nk_charset_linear_form_t form, uint32_t index) {
+// The code of the index `index` of the area of `form`.
+static uint32_t linear_code(nk_charset_linear_form_t form, uint32_t index) {
   (void)form;  // NK_CHARSET_LINEAR_GB18030_FOUR_BYTE
   uint32_t b4 = index % 10;
   index /= 10;
@@ -94,12 +95,12 @@ static uint32_t linear_code_of(const nk_charset_t* cs, uint32_t u) {
     } else if (r->unicode > u) {
       hi = mid;
     } else {
-      return nk_charset_linear_code(cs->linear_form, r->first + (u - r->unicode));
+      return linear_code(cs->linear_form, r->first + (u - r->unicode));
     }
   }
   for (size_t i = 0; i < cs->linear_exception_count; i++) {
     if (cs->linear_exceptions[i].unicode == u) {
-      return nk_charset_linear_code(cs->linear_form, cs->linear_exceptions[i].code);
+      return linear_code(cs->linear_form, cs->linear_exceptions[i].code);
     }
   }
   return UNMAPPED;
@@ -155,10 +156,6 @@ uint32_t nk_charset_mapped_case_unicode(const nk_charset_t* cs, uint32_t code) {
     }
   }
   return mapped_unicode(cs, code);
-}
-
-uint32_t nk_charset_mapped_from_unicode(const nk_charset_t* cs, uint32_t u) {
-  return nk_charset_mapped_from_unicode_near(cs, u, UNMAPPED);
 }
 
 // The slot of `code` (UINT32_MAX out of every slot).
@@ -359,15 +356,15 @@ static nk_error_t linear_gap_prop_ranges(
         intervals,
         len,
         cap,
-        nk_charset_linear_code(cs->linear_form, from),
-        nk_charset_linear_code(cs->linear_form, index - 1)
+        linear_code(cs->linear_form, from),
+        linear_code(cs->linear_form, index - 1)
       );
       if (err != NK_SUCCESS) {
         return err;
       }
     }
     if (index < to && unicode_has(cs->linear_exceptions[e].unicode, cprop)) {
-      uint32_t code = nk_charset_linear_code(cs->linear_form, index);
+      uint32_t code = linear_code(cs->linear_form, index);
       nk_error_t err = push_interval(intervals, len, cap, code, code);
       if (err != NK_SUCCESS) {
         return err;
@@ -410,8 +407,8 @@ linear_prop_ranges(const nk_charset_t* cs, nk_cprop_t cprop, bool cn, uint32_t**
           intervals,
           len,
           cap,
-          nk_charset_linear_code(cs->linear_form, r->first + (from - u_first)),
-          nk_charset_linear_code(cs->linear_form, r->first + (to - u_first))
+          linear_code(cs->linear_form, r->first + (from - u_first)),
+          linear_code(cs->linear_form, r->first + (to - u_first))
         );
         if (err != NK_SUCCESS) {
           return err;
@@ -420,7 +417,7 @@ linear_prop_ranges(const nk_charset_t* cs, nk_cprop_t cprop, bool cn, uint32_t**
     } else {
       for (uint32_t u = u_first; u <= u_last; u++) {
         if (unicode_has(u, cprop)) {
-          uint32_t code = nk_charset_linear_code(cs->linear_form, r->first + (u - u_first));
+          uint32_t code = linear_code(cs->linear_form, r->first + (u - u_first));
           nk_error_t err = push_interval(intervals, len, cap, code, code);
           if (err != NK_SUCCESS) {
             return err;

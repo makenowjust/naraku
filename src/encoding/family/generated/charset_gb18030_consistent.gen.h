@@ -3,7 +3,7 @@
 // (tools/compat/mappings with the alignments of tools/compat_rules.rb), and the
 // case folding restricted to the characters of the charset.
 
-static const nk_charset_mapping_row_t NK_CHARSET_GB18030_CONSISTENT_MAPPING_ROWS[] = {
+static const nk_charset_mapping_row_t CHARSET_GB18030_CONSISTENT_MAPPING_ROWS[] = {
   {0x0, 0x0, 128, 0}, {0x81, 0x40, 191, 128}, {0x82, 0x40, 191, 319}, {0x83, 0x40, 191, 510},
   {0x84, 0x40, 191, 701}, {0x85, 0x40, 191, 892}, {0x86, 0x40, 191, 1083}, {0x87, 0x40, 191, 1274},
   {0x88, 0x40, 191, 1465}, {0x89, 0x40, 191, 1656}, {0x8A, 0x40, 191, 1847}, {0x8B, 0x40, 191, 2038},
@@ -38,7 +38,7 @@ static const nk_charset_mapping_row_t NK_CHARSET_GB18030_CONSISTENT_MAPPING_ROWS
   {0xFC, 0x40, 191, 23621}, {0xFD, 0x40, 191, 23812}, {0xFE, 0x40, 191, 24003},
 };
 
-static const uint16_t NK_CHARSET_GB18030_CONSISTENT_MAPPING_VALUES[] = {
+static const uint16_t CHARSET_GB18030_CONSISTENT_MAPPING_VALUES[] = {
   0x0, 0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xA, 0xB,
   0xC, 0xD, 0xE, 0xF, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
   0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23,
@@ -2058,11 +2058,11 @@ static const uint16_t NK_CHARSET_GB18030_CONSISTENT_MAPPING_VALUES[] = {
   0xE4C4, 0xE4C5,
 };
 
-static const nk_charset_mapping_t NK_CHARSET_GB18030_CONSISTENT_MAPPING_EXCEPTIONS[] = {
+static const nk_charset_mapping_t CHARSET_GB18030_CONSISTENT_MAPPING_EXCEPTIONS[] = {
   {0, 0},
 };
 
-static const nk_charset_mapping_t NK_CHARSET_GB18030_CONSISTENT_REVERSE_MAPPINGS[] = {
+static const nk_charset_mapping_t CHARSET_GB18030_CONSISTENT_REVERSE_MAPPINGS[] = {
   {0x41, 0x41}, {0x42, 0x42}, {0x43, 0x43}, {0x44, 0x44},
   {0x45, 0x45}, {0x46, 0x46}, {0x47, 0x47}, {0x48, 0x48},
   {0x49, 0x49}, {0x4A, 0x4A}, {0x4B, 0x4B}, {0x4C, 0x4C},
@@ -2133,15 +2133,15 @@ static const nk_charset_mapping_t NK_CHARSET_GB18030_CONSISTENT_REVERSE_MAPPINGS
   {0xA3F7, 0xFF57}, {0xA3F8, 0xFF58}, {0xA3F9, 0xFF59}, {0xA3FA, 0xFF5A},
 };
 
-static const uint32_t NK_CHARSET_GB18030_CONSISTENT_SLOT_RANGES[] = {
+static const uint32_t CHARSET_GB18030_CONSISTENT_SLOT_RANGES[] = {
   0, 0, 0,
 };
 
-static const uint32_t NK_CHARSET_GB18030_CONSISTENT_SEQUENCE_CODES[] = {
+static const uint32_t CHARSET_GB18030_CONSISTENT_SEQUENCE_CODES[] = {
   0,
 };
 
-static const nk_charset_linear_range_t NK_CHARSET_GB18030_CONSISTENT_LINEAR_RANGES[] = {
+static const nk_charset_linear_range_t CHARSET_GB18030_CONSISTENT_LINEAR_RANGES[] = {
   {0, 35, 0x80},
   {36, 37, 0xA5},
   {38, 44, 0xA9},
@@ -2352,11 +2352,11 @@ static const nk_charset_linear_range_t NK_CHARSET_GB18030_CONSISTENT_LINEAR_RANG
   {189000, 1237575, 0x10000},
 };
 
-static const nk_charset_mapping_t NK_CHARSET_GB18030_CONSISTENT_LINEAR_EXCEPTIONS[] = {
+static const nk_charset_mapping_t CHARSET_GB18030_CONSISTENT_LINEAR_EXCEPTIONS[] = {
   {7457, 0xE7C7},
 };
 
-static const uint32_t NK_CHARSET_GB18030_CONSISTENT_VALID[] = {
+static const uint32_t CHARSET_GB18030_CONSISTENT_VALID[] = {
   0x0, 0x7F, 0x8140, 0x817E, 0x8180, 0x81FE, 0x8240, 0x827E,
   0x8280, 0x82FE, 0x8340, 0x837E, 0x8380, 0x83FE, 0x8440, 0x847E,
   0x8480, 0x84FE, 0x8540, 0x857E, 0x8580, 0x85FE, 0x8640, 0x867E,
@@ -2423,11 +2423,11 @@ static const uint32_t NK_CHARSET_GB18030_CONSISTENT_VALID[] = {
   0xFE80, 0xFEFE, 0x81308130, 0xFE39FE39,
 };
 
-static const uint32_t NK_CHARSET_GB18030_CONSISTENT_PRIVATE_USE[] = {
+static const uint32_t CHARSET_GB18030_CONSISTENT_PRIVATE_USE[] = {
   0, 0,
 };
 
-static const nk_charset_fold_t NK_CHARSET_GB18030_CONSISTENT_FOLDS[] = {
+static const nk_charset_fold_t CHARSET_GB18030_CONSISTENT_FOLDS[] = {
   {0x41, 0, 1, {0x61, 0x0, 0x0}},
   {0x42, 0, 1, {0x62, 0x0, 0x0}},
   {0x43, 0, 1, {0x63, 0x0, 0x0}},
@@ -4046,7 +4046,7 @@ static const nk_charset_fold_t NK_CHARSET_GB18030_CONSISTENT_FOLDS[] = {
   {0x9437AF31, 0, 1, {0x9437B235, 0x0, 0x0}},
 };
 
-static const nk_charset_unfold_t NK_CHARSET_GB18030_CONSISTENT_UNFOLDS[] = {
+static const nk_charset_unfold_t CHARSET_GB18030_CONSISTENT_UNFOLDS[] = {
   {{0x61, 0x0, 0x0}, 0, 1, 0x41},
   {{0x62, 0x0, 0x0}, 0, 1, 0x42},
   {{0x63, 0x0, 0x0}, 0, 1, 0x43},
@@ -5665,7 +5665,7 @@ static const nk_charset_unfold_t NK_CHARSET_GB18030_CONSISTENT_UNFOLDS[] = {
   {{0xA6D8, 0x8130C332, 0xA6C9}, NK_CHARSET_FOLD_FULL_ONLY, 3, 0x8136A237},
 };
 
-static const uint32_t NK_CHARSET_GB18030_CONSISTENT_CONSTANT_START_RANGES[] = {
+static const uint32_t CHARSET_GB18030_CONSISTENT_CONSTANT_START_RANGES[] = {
   0xA2F1, 0xA2FC, 0xA3C1, 0xA3DA, 0xA6A1, 0xA6B8, 0xA7A1, 0xA7C1,
   0x81308638, 0x81308639, 0x81308730, 0x81308739, 0x81308830, 0x81308839, 0x81308930, 0x81308937,
   0x81308B38, 0x81308B39, 0x81308C31, 0x81308C31, 0x81308C33, 0x81308C33, 0x81308C35, 0x81308C35,
@@ -5861,42 +5861,42 @@ static const uint32_t NK_CHARSET_GB18030_CONSISTENT_CONSTANT_START_RANGES[] = {
   0x94398A30, 0x94398A33,
 };
 
-static const nk_constant_start_set_t NK_CHARSET_GB18030_CONSISTENT_CONSTANT_START = {
+static const nk_constant_start_set_t CHARSET_GB18030_CONSISTENT_CONSTANT_START = {
   .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
   .range_count = 769,
-  .ranges = NK_CHARSET_GB18030_CONSISTENT_CONSTANT_START_RANGES,
+  .ranges = CHARSET_GB18030_CONSISTENT_CONSTANT_START_RANGES,
 };
 
-const nk_charset_t nk_charset_gb18030_consistent = {
+static const nk_charset_t charset_gb18030_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
   .unicode_codes = false,
   .scheme = NK_SCHEME_GB18030,
   .fold_count = 1616,
   .sequence_case_maps = NULL,
-  .constant_start = &NK_CHARSET_GB18030_CONSISTENT_CONSTANT_START,
-  .folds = NK_CHARSET_GB18030_CONSISTENT_FOLDS,
+  .constant_start = &CHARSET_GB18030_CONSISTENT_CONSTANT_START,
+  .folds = CHARSET_GB18030_CONSISTENT_FOLDS,
   .unfold_count = 1616,
-  .unfolds = NK_CHARSET_GB18030_CONSISTENT_UNFOLDS,
+  .unfolds = CHARSET_GB18030_CONSISTENT_UNFOLDS,
   .mapping_row_count = 127,
-  .mapping_rows = NK_CHARSET_GB18030_CONSISTENT_MAPPING_ROWS,
-  .mapping_values = NK_CHARSET_GB18030_CONSISTENT_MAPPING_VALUES,
+  .mapping_rows = CHARSET_GB18030_CONSISTENT_MAPPING_ROWS,
+  .mapping_values = CHARSET_GB18030_CONSISTENT_MAPPING_VALUES,
   .mapping_exception_count = 0,
-  .mapping_exceptions = NK_CHARSET_GB18030_CONSISTENT_MAPPING_EXCEPTIONS,
+  .mapping_exceptions = CHARSET_GB18030_CONSISTENT_MAPPING_EXCEPTIONS,
   .reverse_mapping_count = 272,
   .sequence_count = 0,
-  .sequence_codes = NK_CHARSET_GB18030_CONSISTENT_SEQUENCE_CODES,
-  .reverse_mappings = NK_CHARSET_GB18030_CONSISTENT_REVERSE_MAPPINGS,
+  .sequence_codes = CHARSET_GB18030_CONSISTENT_SEQUENCE_CODES,
+  .reverse_mappings = CHARSET_GB18030_CONSISTENT_REVERSE_MAPPINGS,
   .ascii_identity = true,
   .linear_form = NK_CHARSET_LINEAR_GB18030_FOUR_BYTE,
   .linear_range_count = 208,
-  .linear_ranges = NK_CHARSET_GB18030_CONSISTENT_LINEAR_RANGES,
+  .linear_ranges = CHARSET_GB18030_CONSISTENT_LINEAR_RANGES,
   .linear_exception_count = 1,
-  .linear_exceptions = NK_CHARSET_GB18030_CONSISTENT_LINEAR_EXCEPTIONS,
+  .linear_exceptions = CHARSET_GB18030_CONSISTENT_LINEAR_EXCEPTIONS,
   .valid_count = 254,
-  .valid = NK_CHARSET_GB18030_CONSISTENT_VALID,
+  .valid = CHARSET_GB18030_CONSISTENT_VALID,
   .private_use_count = 0,
-  .private_use = NK_CHARSET_GB18030_CONSISTENT_PRIVATE_USE,
+  .private_use = CHARSET_GB18030_CONSISTENT_PRIVATE_USE,
   .slot_range_count = 0,
-  .slot_ranges = NK_CHARSET_GB18030_CONSISTENT_SLOT_RANGES,
+  .slot_ranges = CHARSET_GB18030_CONSISTENT_SLOT_RANGES,
 };

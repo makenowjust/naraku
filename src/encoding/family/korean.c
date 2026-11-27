@@ -19,7 +19,7 @@
 const nk_encoding_t nk_encoding_euc_kr = {
   .scheme = NK_SCHEME_EUC_KR,
   .compat_charset = &nk_charset_euc_kr_compat,
-  .consistent_charset = &nk_charset_euc_kr_consistent,
+  .consistent_charset = &charset_euc_kr_consistent,
   .case_map_table = &nk_charset_euc_kr_compat_case_maps,
 };
 
@@ -28,6 +28,6 @@ const nk_encoding_t nk_encoding_euc_kr = {
 const nk_encoding_t nk_encoding_cp949 = {
   .scheme = NK_SCHEME_CP949,
   .compat_charset = &nk_charset_cp949_compat,
-  .consistent_charset = &nk_charset_cp949_consistent,
+  .consistent_charset = &charset_cp949_consistent,
   .case_map_table = &nk_charset_cp949_compat_case_maps,
 };

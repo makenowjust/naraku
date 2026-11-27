@@ -3,7 +3,7 @@
 // (tools/compat/mappings with the alignments of tools/compat_rules.rb), and the
 // case folding restricted to the characters of the charset.
 
-static const nk_charset_mapping_row_t NK_CHARSET_GBK_CONSISTENT_MAPPING_ROWS[] = {
+static const nk_charset_mapping_row_t CHARSET_GBK_CONSISTENT_MAPPING_ROWS[] = {
   {0x0, 0x0, 129, 0}, {0x81, 0x40, 191, 129}, {0x82, 0x40, 191, 320}, {0x83, 0x40, 191, 511},
   {0x84, 0x40, 191, 702}, {0x85, 0x40, 191, 893}, {0x86, 0x40, 191, 1084}, {0x87, 0x40, 191, 1275},
   {0x88, 0x40, 191, 1466}, {0x89, 0x40, 191, 1657}, {0x8A, 0x40, 191, 1848}, {0x8B, 0x40, 191, 2039},
@@ -38,7 +38,7 @@ static const nk_charset_mapping_row_t NK_CHARSET_GBK_CONSISTENT_MAPPING_ROWS[] =
   {0xFC, 0x40, 97, 21919}, {0xFD, 0x40, 97, 22016}, {0xFE, 0x40, 16, 22113},
 };
 
-static const uint16_t NK_CHARSET_GBK_CONSISTENT_MAPPING_VALUES[] = {
+static const uint16_t CHARSET_GBK_CONSISTENT_MAPPING_VALUES[] = {
   0x0, 0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xA, 0xB,
   0xC, 0xD, 0xE, 0xF, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
   0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23,
@@ -1886,11 +1886,11 @@ static const uint16_t NK_CHARSET_GBK_CONSISTENT_MAPPING_VALUES[] = {
   0xFA29,
 };
 
-static const nk_charset_mapping_t NK_CHARSET_GBK_CONSISTENT_MAPPING_EXCEPTIONS[] = {
+static const nk_charset_mapping_t CHARSET_GBK_CONSISTENT_MAPPING_EXCEPTIONS[] = {
   {0, 0},
 };
 
-static const nk_charset_mapping_t NK_CHARSET_GBK_CONSISTENT_REVERSE_MAPPINGS[] = {
+static const nk_charset_mapping_t CHARSET_GBK_CONSISTENT_REVERSE_MAPPINGS[] = {
   {0x41, 0x41}, {0x42, 0x42}, {0x43, 0x43}, {0x44, 0x44},
   {0x45, 0x45}, {0x46, 0x46}, {0x47, 0x47}, {0x48, 0x48},
   {0x49, 0x49}, {0x4A, 0x4A}, {0x4B, 0x4B}, {0x4C, 0x4C},
@@ -1961,15 +1961,15 @@ static const nk_charset_mapping_t NK_CHARSET_GBK_CONSISTENT_REVERSE_MAPPINGS[] =
   {0xA3F9, 0xFF59}, {0xA3FA, 0xFF5A},
 };
 
-static const uint32_t NK_CHARSET_GBK_CONSISTENT_SLOT_RANGES[] = {
+static const uint32_t CHARSET_GBK_CONSISTENT_SLOT_RANGES[] = {
   0, 0, 0,
 };
 
-static const uint32_t NK_CHARSET_GBK_CONSISTENT_SEQUENCE_CODES[] = {
+static const uint32_t CHARSET_GBK_CONSISTENT_SEQUENCE_CODES[] = {
   0,
 };
 
-static const uint32_t NK_CHARSET_GBK_CONSISTENT_VALID[] = {
+static const uint32_t CHARSET_GBK_CONSISTENT_VALID[] = {
   0x0, 0x80, 0x8140, 0x817E, 0x8180, 0x81FE, 0x8240, 0x827E,
   0x8280, 0x82FE, 0x8340, 0x837E, 0x8380, 0x83FE, 0x8440, 0x847E,
   0x8480, 0x84FE, 0x8540, 0x857E, 0x8580, 0x85FE, 0x8640, 0x867E,
@@ -2036,7 +2036,7 @@ static const uint32_t NK_CHARSET_GBK_CONSISTENT_VALID[] = {
   0xFE80, 0xFEFE,
 };
 
-static const uint32_t NK_CHARSET_GBK_CONSISTENT_PRIVATE_USE[] = {
+static const uint32_t CHARSET_GBK_CONSISTENT_PRIVATE_USE[] = {
   0xA140, 0xA17E, 0xA180, 0xA1A0, 0xA240, 0xA27E, 0xA280, 0xA2A0,
   0xA340, 0xA37E, 0xA380, 0xA3A0, 0xA440, 0xA47E, 0xA480, 0xA4A0,
   0xA540, 0xA57E, 0xA580, 0xA5A0, 0xA640, 0xA67E, 0xA680, 0xA6A0,
@@ -2046,7 +2046,7 @@ static const uint32_t NK_CHARSET_GBK_CONSISTENT_PRIVATE_USE[] = {
   0xFCA1, 0xFCFE, 0xFDA1, 0xFDFE, 0xFEA1, 0xFEFE,
 };
 
-static const nk_charset_fold_t NK_CHARSET_GBK_CONSISTENT_FOLDS[] = {
+static const nk_charset_fold_t CHARSET_GBK_CONSISTENT_FOLDS[] = {
   {0x41, 0, 1, {0x61, 0x0, 0x0}},
   {0x42, 0, 1, {0x62, 0x0, 0x0}},
   {0x43, 0, 1, {0x63, 0x0, 0x0}},
@@ -2168,7 +2168,7 @@ static const nk_charset_fold_t NK_CHARSET_GBK_CONSISTENT_FOLDS[] = {
   {0xA7C1, 0, 1, {0xA7F1, 0x0, 0x0}},
 };
 
-static const nk_charset_unfold_t NK_CHARSET_GBK_CONSISTENT_UNFOLDS[] = {
+static const nk_charset_unfold_t CHARSET_GBK_CONSISTENT_UNFOLDS[] = {
   {{0x61, 0x0, 0x0}, 0, 1, 0x41},
   {{0x62, 0x0, 0x0}, 0, 1, 0x42},
   {{0x63, 0x0, 0x0}, 0, 1, 0x43},
@@ -2290,41 +2290,41 @@ static const nk_charset_unfold_t NK_CHARSET_GBK_CONSISTENT_UNFOLDS[] = {
   {{0xA7F1, 0x0, 0x0}, 0, 1, 0xA7C1},
 };
 
-static const uint32_t NK_CHARSET_GBK_CONSISTENT_CONSTANT_START_RANGES[] = {
+static const uint32_t CHARSET_GBK_CONSISTENT_CONSTANT_START_RANGES[] = {
   0xA2F1, 0xA2FC, 0xA3C1, 0xA3DA, 0xA6A1, 0xA6B8, 0xA7A1, 0xA7C1,
 };
 
-static const nk_constant_start_set_t NK_CHARSET_GBK_CONSISTENT_CONSTANT_START = {
+static const nk_constant_start_set_t CHARSET_GBK_CONSISTENT_CONSTANT_START = {
   .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
   .range_count = 4,
-  .ranges = NK_CHARSET_GBK_CONSISTENT_CONSTANT_START_RANGES,
+  .ranges = CHARSET_GBK_CONSISTENT_CONSTANT_START_RANGES,
 };
 
-const nk_charset_t nk_charset_gbk_consistent = {
+static const nk_charset_t charset_gbk_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
   .unicode_codes = false,
   .scheme = NK_SCHEME_GBK,
   .fold_count = 119,
   .sequence_case_maps = NULL,
-  .constant_start = &NK_CHARSET_GBK_CONSISTENT_CONSTANT_START,
-  .folds = NK_CHARSET_GBK_CONSISTENT_FOLDS,
+  .constant_start = &CHARSET_GBK_CONSISTENT_CONSTANT_START,
+  .folds = CHARSET_GBK_CONSISTENT_FOLDS,
   .unfold_count = 119,
-  .unfolds = NK_CHARSET_GBK_CONSISTENT_UNFOLDS,
+  .unfolds = CHARSET_GBK_CONSISTENT_UNFOLDS,
   .mapping_row_count = 127,
-  .mapping_rows = NK_CHARSET_GBK_CONSISTENT_MAPPING_ROWS,
-  .mapping_values = NK_CHARSET_GBK_CONSISTENT_MAPPING_VALUES,
+  .mapping_rows = CHARSET_GBK_CONSISTENT_MAPPING_ROWS,
+  .mapping_values = CHARSET_GBK_CONSISTENT_MAPPING_VALUES,
   .mapping_exception_count = 0,
-  .mapping_exceptions = NK_CHARSET_GBK_CONSISTENT_MAPPING_EXCEPTIONS,
+  .mapping_exceptions = CHARSET_GBK_CONSISTENT_MAPPING_EXCEPTIONS,
   .reverse_mapping_count = 270,
   .sequence_count = 0,
-  .sequence_codes = NK_CHARSET_GBK_CONSISTENT_SEQUENCE_CODES,
-  .reverse_mappings = NK_CHARSET_GBK_CONSISTENT_REVERSE_MAPPINGS,
+  .sequence_codes = CHARSET_GBK_CONSISTENT_SEQUENCE_CODES,
+  .reverse_mappings = CHARSET_GBK_CONSISTENT_REVERSE_MAPPINGS,
   .ascii_identity = true,
   .valid_count = 253,
-  .valid = NK_CHARSET_GBK_CONSISTENT_VALID,
+  .valid = CHARSET_GBK_CONSISTENT_VALID,
   .private_use_count = 27,
-  .private_use = NK_CHARSET_GBK_CONSISTENT_PRIVATE_USE,
+  .private_use = CHARSET_GBK_CONSISTENT_PRIVATE_USE,
   .slot_range_count = 0,
-  .slot_ranges = NK_CHARSET_GBK_CONSISTENT_SLOT_RANGES,
+  .slot_ranges = CHARSET_GBK_CONSISTENT_SLOT_RANGES,
 };

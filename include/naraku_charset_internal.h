@@ -590,15 +590,11 @@ uint32_t nk_charset_mapped_case_unicode(const nk_charset_t* cs, uint32_t code);
  * `NK_CHARSET_UNMAPPED` if `code` is not in the area.
  */
 uint32_t nk_charset_linear_index(nk_charset_linear_form_t form, uint32_t code);
-/** The code of the index `index` of the area of `form`. */
-uint32_t nk_charset_linear_code(nk_charset_linear_form_t form, uint32_t index);
-/** The code of the Unicode character `u` in a mapped charset, or `NK_CHARSET_UNMAPPED`. */
-uint32_t nk_charset_mapped_from_unicode(const nk_charset_t* cs, uint32_t u);
 /**
  * The code of the Unicode character `u` in a mapped charset for the case
- * mapping of `original`: the one in the slot of `original` if any, or the one
- * of nk_charset_mapped_from_unicode (also when `original` is
- * `NK_CHARSET_UNMAPPED`).
+ * mapping of `original`: the one in the slot of `original` if any, or its
+ * code in encoding (also when `original` is `NK_CHARSET_UNMAPPED`), or
+ * `NK_CHARSET_UNMAPPED` if it has none.
  */
 uint32_t nk_charset_mapped_from_unicode_near(const nk_charset_t* cs, uint32_t u, uint32_t original);
 nk_prop_kind_t nk_charset_mapped_prop_kind(nk_cprop_t cprop);

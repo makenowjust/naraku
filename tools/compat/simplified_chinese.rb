@@ -33,7 +33,7 @@ module CompatRules
   # The last pointer of the four-byte area (0xFE39FE39).
   GB18030_LAST_POINTER = (126 * 10 * 126 * 10) - 1
 
-  # The four-byte code of a pointer (as nk_charset_linear_code).
+  # The four-byte code of a pointer (as `linear_code` of src/encoding/charset/mapped.c).
   def gb18030_four_byte_code(pointer)
     b4 = pointer % 10
     b3 = (pointer / 10) % 126

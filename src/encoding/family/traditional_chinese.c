@@ -15,7 +15,7 @@
 const nk_encoding_t nk_encoding_big5 = {
   .scheme = NK_SCHEME_BIG5,
   .compat_charset = &nk_charset_big5_compat,
-  .consistent_charset = &nk_charset_big5_consistent,
+  .consistent_charset = &charset_big5_consistent,
   .case_map_table = &nk_charset_big5_compat_case_maps,
 };
 
@@ -24,7 +24,7 @@ const nk_encoding_t nk_encoding_big5 = {
 const nk_encoding_t nk_encoding_cp950 = {
   .scheme = NK_SCHEME_BIG5,
   .compat_charset = &nk_charset_big5_compat,
-  .consistent_charset = &nk_charset_cp950_consistent,
+  .consistent_charset = &charset_cp950_consistent,
   .case_map_table = &nk_charset_big5_compat_case_maps,
 };
 
@@ -32,7 +32,7 @@ const nk_encoding_t nk_encoding_cp950 = {
 const nk_encoding_t nk_encoding_big5_hkscs = {
   .scheme = NK_SCHEME_BIG5_HKSCS,
   .compat_charset = &nk_charset_big5_hkscs_compat,
-  .consistent_charset = &nk_charset_big5_hkscs_consistent,
+  .consistent_charset = &charset_big5_hkscs_consistent,
   .case_map_table = &nk_charset_big5_hkscs_compat_case_maps,
 };
 
@@ -42,7 +42,7 @@ const nk_encoding_t nk_encoding_big5_hkscs = {
 const nk_encoding_t nk_encoding_cp951 = {
   .scheme = NK_SCHEME_BIG5_HKSCS,
   .compat_charset = &nk_charset_big5_hkscs_compat,
-  .consistent_charset = &nk_charset_cp951_consistent,
+  .consistent_charset = &charset_cp951_consistent,
   .case_map_table = &nk_charset_big5_hkscs_compat_case_maps,
 };
 
@@ -50,7 +50,7 @@ const nk_encoding_t nk_encoding_cp951 = {
 const nk_encoding_t nk_encoding_big5_uao = {
   .scheme = NK_SCHEME_BIG5_UAO,
   .compat_charset = &nk_charset_big5_uao_compat,
-  .consistent_charset = &nk_charset_big5_uao_consistent,
+  .consistent_charset = &charset_big5_uao_consistent,
   .case_map_table = &nk_charset_big5_uao_compat_case_maps,
 };
 
@@ -58,6 +58,6 @@ const nk_encoding_t nk_encoding_big5_uao = {
 const nk_encoding_t nk_encoding_euc_tw = {
   .scheme = NK_SCHEME_EUC_TW,
   .compat_charset = &nk_charset_euc_tw_compat,
-  .consistent_charset = &nk_charset_euc_tw_consistent,
+  .consistent_charset = &charset_euc_tw_consistent,
   .case_map_table = &nk_charset_euc_tw_compat_case_maps,
 };

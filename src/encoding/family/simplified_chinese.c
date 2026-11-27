@@ -17,14 +17,14 @@
 const nk_encoding_t nk_encoding_gb2312 = {
   .scheme = NK_SCHEME_EUC_KR,
   .compat_charset = &nk_charset_gb2312_compat,
-  .consistent_charset = &nk_charset_gb2312_consistent,
+  .consistent_charset = &charset_gb2312_consistent,
   .case_map_table = &nk_charset_gb2312_compat_case_maps,
 };
 
 const nk_encoding_t nk_encoding_gb12345 = {
   .scheme = NK_SCHEME_EUC_KR,
   .compat_charset = &nk_charset_gb12345_compat,
-  .consistent_charset = &nk_charset_gb12345_consistent,
+  .consistent_charset = &charset_gb12345_consistent,
   .case_map_table = &nk_charset_gb12345_compat_case_maps,
 };
 
@@ -32,7 +32,7 @@ const nk_encoding_t nk_encoding_gb12345 = {
 const nk_encoding_t nk_encoding_gbk = {
   .scheme = NK_SCHEME_GBK,
   .compat_charset = &nk_charset_gbk_compat,
-  .consistent_charset = &nk_charset_gbk_consistent,
+  .consistent_charset = &charset_gbk_consistent,
   .case_map_table = &nk_charset_gbk_compat_case_maps,
 };
 
@@ -41,6 +41,6 @@ const nk_encoding_t nk_encoding_gbk = {
 const nk_encoding_t nk_encoding_gb18030 = {
   .scheme = NK_SCHEME_GB18030,
   .compat_charset = &nk_charset_gb18030_compat,
-  .consistent_charset = &nk_charset_gb18030_consistent,
+  .consistent_charset = &charset_gb18030_consistent,
   .case_map_table = &nk_charset_gb18030_compat_case_maps,
 };
