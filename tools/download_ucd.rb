@@ -28,6 +28,7 @@ FILES = %w[
   SpecialCasing.txt
   UnicodeData.txt
   auxiliary/GraphemeBreakProperty.txt
+  auxiliary/GraphemeBreakTest.txt
   emoji/emoji-data.txt
   extracted/DerivedCombiningClass.txt
   extracted/DerivedGeneralCategory.txt

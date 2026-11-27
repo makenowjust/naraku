@@ -228,6 +228,9 @@ GENERATED_HEADER_RULES = {
   'src/encoding/generated/string_props_unicode.gen.h' => {
     script: 'tools/gen_string_props.rb', args: [UNICODE_VERSION], inputs: ['tools/string_props_table.rb', *UNICODE_INPUTS]
   },
+  'src/encoding/generated/grapheme_unicode.gen.h' => {
+    script: 'tools/gen_grapheme.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
+  },
   'src/encoding/charset/generated/char_prop_range_unicode.gen.h' => {
     script: 'tools/gen_char_prop_range.rb', args: [UNICODE_VERSION, '--unicode'], inputs: UNICODE_INPUTS
   },
