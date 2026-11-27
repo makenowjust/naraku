@@ -779,6 +779,132 @@ size_t nk_encoding_case_map_code(
 
 // ============================================================================
 //
+// Unicode normalization (String#unicode_normalize and so on)
+//
+// ============================================================================
+
+/**
+ * The normalization forms of Unicode (UAX #15).
+ */
+typedef enum {
+  /** Canonical decomposition, then canonical composition. */
+  NK_NORMALIZATION_NFC = 0,
+  /** Canonical decomposition. */
+  NK_NORMALIZATION_NFD = 1,
+  /** Compatibility decomposition, then canonical composition. */
+  NK_NORMALIZATION_NFKC = 2,
+  /** Compatibility decomposition. */
+  NK_NORMALIZATION_NFKD = 3,
+} nk_normalization_form_t;
+
+/**
+ * The result of `nk_encoding_normalize`.
+ */
+typedef struct {
+  /** The number of the read bytes (up to a boundary of the normalization). */
+  size_t read;
+  /** The number of the written bytes. */
+  size_t written;
+  /**
+   * `NK_SUCCESS` if all the input was read or the output was full.
+   * `NK_ERR_NO_ROOM` if the normalization of the first piece of the input
+   * does not fit in the output (nothing is read or written;
+   * `nk_encoding_normalize_bound` of the input is enough).
+   * `NK_ERR_INVALID_BYTE_SEQUENCE` if the input has an invalid or incomplete
+   * character at `read`. `NK_ERR_UNSUPPORTED_ENCODING` if the encoding has
+   * no normalization in the mode, and `NK_ERR_INVALID_NORMALIZATION_FORM`
+   * for a value out of `nk_normalization_form_t` (nothing is read or
+   * written). `NK_ERR_MEMORY_ALLOCATION_FAILED` if a piece of the input is
+   * too long for the buffer on the stack (a character followed by more than
+   * a few dozen combining characters) and the allocation of a larger one
+   * fails.
+   */
+  nk_error_t error;
+  /** Whether some character was changed. */
+  bool modified;
+} nk_normalize_t;
+
+/**
+ * Normalizes `src[0..n)` to the normalization form `form` into
+ * `dst[0..cap)`.
+ *
+ * Which encodings have the normalization, by the mode:
+ *
+ * - An encoding of Unicode codes (`NK_SCHEME_FLAG_UNICODE_CODES`) and
+ *   GB18030, in both modes: the normalization of Unicode (GB18030 through its
+ *   mapping to Unicode, which has every character).
+ * - US-ASCII in the compat mode: the text as it is (as Ruby, which does not
+ *   look at the bytes).
+ * - The other encodings in the compat mode: none (`NK_ERR_UNSUPPORTED_ENCODING`,
+ *   as Ruby's `Encoding::CompatibilityError`).
+ * - The other encodings in the consistent mode: through Unicode. The codes are
+ *   mapped to their characters of Unicode (by the consistent charset),
+ *   normalized, and mapped back to codes. A piece whose result has a
+ *   character without a code in the charset (a base character and the
+ *   combining characters after it, as the normalization joins them) stays as
+ *   it is: e.g. the NFD of Shift_JIS `が` is `が`, since Shift_JIS has no
+ *   U+3099. A character of several codes is mapped back to the code in the
+ *   area (e.g. the NEC or the IBM extensions of Windows-31J) of the code it
+ *   comes from, or else to the code that the encoding (from Unicode) gives.
+ *   A code without a character of Unicode stays as it is, and the
+ *   normalization does not join the characters before and after it.
+ *
+ * Already normalized text is copied after a scan by the quick check
+ * properties of the UCD: only the pieces around a character that may change
+ * are normalized.
+ *
+ * It writes whole pieces only: when the normalization of the next piece does
+ * not fit in the rest of `dst`, it stops before the piece (with
+ * `NK_ERR_NO_ROOM` if it is the first one). The text is cut into pieces at
+ * the boundaries where the normalization of the text after does not depend on
+ * the text before, so call it again with the rest of the input (from `read`)
+ * to continue; no state is kept between the calls. `src` must extend to the
+ * end of the text (the normalization of a character depends on the
+ * characters after it).
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_normalize_t nk_encoding_normalize(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_normalization_form_t form,
+  const uint8_t* src,
+  size_t n,
+  uint8_t* dst,
+  size_t cap
+);
+
+/**
+ * Returns an upper bound of the number of the bytes `nk_encoding_normalize`
+ * writes for `n` bytes of input (`SIZE_MAX` when it does not fit in `size_t`).
+ * The compatibility forms expand more (in UTF-8, a character of 3 bytes may
+ * normalize to 33 bytes), so a host may also start with a smaller buffer and
+ * grow it as `nk_encoding_normalize` reads less than the whole input.
+ */
+NARAKU_EXPORTED_FUNCTION
+size_t nk_encoding_normalize_bound(const nk_encoding_t* enc, nk_normalization_form_t form, size_t n);
+
+/**
+ * Sets `*out_normalized` to whether `src[0..n)` is in the normalization form
+ * `form` (whether `nk_encoding_normalize` leaves it as it is), by a scan with
+ * the quick check properties, normalizing only the pieces where they cannot
+ * tell.
+ *
+ * Returns the errors of `nk_encoding_normalize` (except `NK_ERR_NO_ROOM`);
+ * `*out_normalized` is then not set. An invalid character is an error, also
+ * after a piece that is not normalized.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_encoding_is_normalized(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_normalization_form_t form,
+  const uint8_t* src,
+  size_t n,
+  bool* out_normalized
+);
+
+// ============================================================================
+//
 // Grapheme clusters
 //
 // ============================================================================

@@ -131,10 +131,14 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"invalid character property name";
     case NK_ERR_UNSUPPORTED_CHAR_PROPERTY:
       return (const uint8_t*)"unsupported character property";
+    case NK_ERR_UNSUPPORTED_ENCODING:
+      return (const uint8_t*)"the operation is not available for the encoding";
     case NK_ERR_INVALID_CASEMAP_TAILORING:
       return (const uint8_t*)"invalid tailoring for this case mapping";
     case NK_ERR_INVALID_FOLD_FLAGS:
       return (const uint8_t*)"invalid case folding flags";
+    case NK_ERR_INVALID_NORMALIZATION_FORM:
+      return (const uint8_t*)"invalid normalization form";
     case NK_ERR_NO_ROOM:
       return (const uint8_t*)"no room in the output buffer";
   }

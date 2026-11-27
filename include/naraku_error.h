@@ -144,9 +144,14 @@ typedef enum nk_error {
   NK_ERR_INVALID_CHAR_PROP_NAME = -510,
   NK_ERR_UNSUPPORTED_CHAR_PROPERTY = -511,
 
+  // Errors related to the operations of an encoding:
+  /** The encoding does not have the operation in the mode (e.g. the Unicode normalization). */
+  NK_ERR_UNSUPPORTED_ENCODING = -520,
+
   // Errors related to options:
   NK_ERR_INVALID_CASEMAP_TAILORING = -530,
   NK_ERR_INVALID_FOLD_FLAGS = -531,
+  NK_ERR_INVALID_NORMALIZATION_FORM = -532,
 
   // Errors related to buffers:
   NK_ERR_NO_ROOM = -540,

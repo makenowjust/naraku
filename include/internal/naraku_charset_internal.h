@@ -720,4 +720,19 @@ nk_error_t ink_charset_table_each_fold(
   void* user_data
 );
 
+/**
+ * `nk_encoding_normalize` without the scan by the quick check: every piece of
+ * the text is decomposed, ordered and composed (for the tests, which check
+ * that the two agree).
+ */
+nk_normalize_t ink_encoding_normalize_without_quick_check(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_normalization_form_t form,
+  const uint8_t* src,
+  size_t n,
+  uint8_t* dst,
+  size_t cap
+);
+
 #endif  // NARAKU_CHARSET_INTERNAL_H
