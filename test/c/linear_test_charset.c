@@ -50,7 +50,7 @@ const nk_encoding_t* test_linear_encoding(void) {
     .valid_count = 3,
     .valid = valid,
   };
-  encoding = (nk_encoding_t){.scheme = NK_SCHEME_GB18030, .charset = &charset, .charset_v = &charset};
+  encoding = (nk_encoding_t){.scheme = NK_SCHEME_GB18030, .compat_charset = &charset, .consistent_charset = &charset};
   ready = true;
   return &encoding;
 }

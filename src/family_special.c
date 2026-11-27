@@ -19,8 +19,8 @@
 
 const nk_encoding_t nk_encoding_mac_japanese = {
   .scheme = NK_SCHEME_SHIFT_JIS,
-  .charset = &nk_charset_shift_jis_compat,
-  .charset_v = &nk_charset_mac_japanese_consistent,
+  .compat_charset = &nk_charset_shift_jis_compat,
+  .consistent_charset = &nk_charset_mac_japanese_consistent,
   .case_map_table = &nk_charset_shift_jis_compat_case_maps,
 };
 
@@ -33,8 +33,8 @@ const nk_encoding_t nk_encoding_mac_japanese = {
 
 const nk_encoding_t nk_encoding_emacs_mule = {
   .scheme = NK_SCHEME_EMACS_MULE,
-  .charset = &nk_charset_emacs_mule_compat,
-  .charset_v = &nk_charset_emacs_mule_consistent,
+  .compat_charset = &nk_charset_emacs_mule_compat,
+  .consistent_charset = &nk_charset_emacs_mule_consistent,
   .case_map_table = &nk_charset_emacs_mule_compat_case_maps,
 };
 
@@ -45,8 +45,8 @@ const nk_encoding_t nk_encoding_emacs_mule = {
 
 const nk_encoding_t nk_encoding_stateless_iso_2022_jp = {
   .scheme = NK_SCHEME_EMACS_MULE,
-  .charset = &nk_charset_emacs_mule_compat,
-  .charset_v = &nk_charset_stateless_iso_2022_jp_consistent,
+  .compat_charset = &nk_charset_emacs_mule_compat,
+  .consistent_charset = &nk_charset_stateless_iso_2022_jp_consistent,
   .case_map_table = &nk_charset_emacs_mule_compat_case_maps,
 };
 
@@ -57,7 +57,7 @@ const nk_encoding_t nk_encoding_stateless_iso_2022_jp = {
 
 const nk_encoding_t nk_encoding_stateless_iso_2022_jp_kddi = {
   .scheme = NK_SCHEME_EMACS_MULE,
-  .charset = &nk_charset_emacs_mule_compat,
-  .charset_v = &nk_charset_stateless_iso_2022_jp_kddi_consistent,
+  .compat_charset = &nk_charset_emacs_mule_compat,
+  .consistent_charset = &nk_charset_stateless_iso_2022_jp_kddi_consistent,
   .case_map_table = &nk_charset_emacs_mule_compat_case_maps,
 };

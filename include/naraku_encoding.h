@@ -58,15 +58,16 @@ typedef struct nk_case_map_table nk_case_map_table_t;
 typedef struct {
   nk_scheme_t scheme;
   /** The compat charset (the default). */
-  const nk_charset_t* charset;
+  const nk_charset_t* compat_charset;
   /**
-   * The consistent charset (under the `v` flag). The same as `charset` for
+   * The consistent charset: the charset consistent with the mapping to
+   * Unicode (under the `v` flag). The same as `compat_charset` for
    * Unicode encodings and for ASCII-only ones. For the other encodings, it
    * maps the codes to Unicode, and its properties are derived
    * (`NK_PROP_DERIVED`, `nk_encoding_prop_ranges_cached`); it has the case
    * folding but no case mapping of strings, which uses the compat charset.
    */
-  const nk_charset_t* charset_v;
+  const nk_charset_t* consistent_charset;
   /**
    * The case mapping of strings of the compat charset, for a non-Unicode
    * encoding whose compat charset is a table of Onigmo's behavior (`NULL` for

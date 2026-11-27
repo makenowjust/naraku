@@ -39,7 +39,7 @@ static charset_unit_t units[MAX_UNITS];
 static size_t unit_count;
 
 static const nk_charset_t* charset_of(const nk_encoding_t* enc, nk_charset_mode_t m) {
-  return m == NK_CHARSET_COMPAT ? enc->charset : enc->charset_v;
+  return m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
 }
 
 size_t test_charset_units(const charset_unit_t** out_units) {
@@ -243,7 +243,7 @@ static void check_prop(
   // linear ranges (the four-byte codes of GB18030), where a range of indexes is
   // one interval of codes over the invalid codes between them (so its ends
   // only).
-  const nk_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->charset : enc->charset_v;
+  const nk_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
   for (size_t i = 0; i < ranges.len; i++) {
     uint32_t lo = ranges.intervals[i * 2];
     uint32_t hi = ranges.intervals[i * 2 + 1];
@@ -794,7 +794,7 @@ static void test_case_map_code(const void* arg) {
             )) {
           continue;
         }
-        const nk_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->charset : enc->charset_v;
+        const nk_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
         bool mapped = cs->kind == NK_CHARSET_KIND_MAPPED;
         if (tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY) {
           // Only the ASCII letters change: by their codes, or in a mapped
@@ -950,7 +950,7 @@ static void test_prism_encodings(const void* arg) {
   for (size_t i = 0; i < test_prism_pair_count; i++) {
     const test_prism_pair_t* pair = &test_prism_pairs[i];
     CHECK(pair->prism->scheme == pair->encoding->scheme, "%s: scheme", pair->name);
-    CHECK(pair->prism->compat_charset == pair->encoding->charset, "%s: compat charset", pair->name);
+    CHECK(pair->prism->compat_charset == pair->encoding->compat_charset, "%s: compat charset", pair->name);
     const test_codes_t* valid = test_valid_codes(pair->encoding->scheme);
     for (size_t k = 0; k < valid->count; k += valid->count / 8192 + 1) {
       uint32_t code = valid->codes[k];

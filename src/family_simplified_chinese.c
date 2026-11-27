@@ -16,23 +16,23 @@
 // charsets are from GB2312.TXT and GB12345.TXT.
 const nk_encoding_t nk_encoding_gb2312 = {
   .scheme = NK_SCHEME_EUC_KR,
-  .charset = &nk_charset_gb2312_compat,
-  .charset_v = &nk_charset_gb2312_consistent,
+  .compat_charset = &nk_charset_gb2312_compat,
+  .consistent_charset = &nk_charset_gb2312_consistent,
   .case_map_table = &nk_charset_gb2312_compat_case_maps,
 };
 
 const nk_encoding_t nk_encoding_gb12345 = {
   .scheme = NK_SCHEME_EUC_KR,
-  .charset = &nk_charset_gb12345_compat,
-  .charset_v = &nk_charset_gb12345_consistent,
+  .compat_charset = &nk_charset_gb12345_compat,
+  .consistent_charset = &nk_charset_gb12345_consistent,
   .case_map_table = &nk_charset_gb12345_compat_case_maps,
 };
 
 // GBK (CP936): CP936.TXT, separate from GB18030 (as Ruby's GBK converter).
 const nk_encoding_t nk_encoding_gbk = {
   .scheme = NK_SCHEME_GBK,
-  .charset = &nk_charset_gbk_compat,
-  .charset_v = &nk_charset_gbk_consistent,
+  .compat_charset = &nk_charset_gbk_compat,
+  .consistent_charset = &nk_charset_gbk_consistent,
   .case_map_table = &nk_charset_gbk_compat_case_maps,
 };
 
@@ -40,7 +40,7 @@ const nk_encoding_t nk_encoding_gbk = {
 // by the linear ranges.
 const nk_encoding_t nk_encoding_gb18030 = {
   .scheme = NK_SCHEME_GB18030,
-  .charset = &nk_charset_gb18030_compat,
-  .charset_v = &nk_charset_gb18030_consistent,
+  .compat_charset = &nk_charset_gb18030_compat,
+  .consistent_charset = &nk_charset_gb18030_consistent,
   .case_map_table = &nk_charset_gb18030_compat_case_maps,
 };

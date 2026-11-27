@@ -12,49 +12,49 @@
 
 const nk_encoding_t nk_encoding_ascii_8bit = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
-  .charset = &nk_charset_ascii,
-  .charset_v = &nk_charset_ascii,
+  .compat_charset = &nk_charset_ascii,
+  .consistent_charset = &nk_charset_ascii,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
 const nk_encoding_t nk_encoding_us_ascii = {
   .scheme = NK_SCHEME_US_ASCII,
-  .charset = &nk_charset_ascii,
-  .charset_v = &nk_charset_ascii,
+  .compat_charset = &nk_charset_ascii,
+  .consistent_charset = &nk_charset_ascii,
   .case_map_table = &nk_charset_ascii_case_maps,
 };
 
 const nk_encoding_t nk_encoding_utf_8 = {
   .scheme = NK_SCHEME_UTF_8,
-  .charset = &nk_charset_unicode,
-  .charset_v = &nk_charset_unicode,
+  .compat_charset = &nk_charset_unicode,
+  .consistent_charset = &nk_charset_unicode,
 };
 
 const nk_encoding_t nk_encoding_iso_8859_1 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
-  .charset = &nk_charset_iso_8859_1_compat,
-  .charset_v = &nk_charset_iso_8859_1_consistent,
+  .compat_charset = &nk_charset_iso_8859_1_compat,
+  .consistent_charset = &nk_charset_iso_8859_1_consistent,
   .case_map_table = &nk_charset_iso_8859_1_compat_case_maps,
 };
 
 const nk_encoding_t nk_encoding_shift_jis = {
   .scheme = NK_SCHEME_SHIFT_JIS,
-  .charset = &nk_charset_shift_jis_compat,
-  .charset_v = &nk_charset_shift_jis_consistent,
+  .compat_charset = &nk_charset_shift_jis_compat,
+  .consistent_charset = &nk_charset_shift_jis_consistent,
   .case_map_table = &nk_charset_shift_jis_compat_case_maps,
 };
 
 const nk_encoding_t nk_encoding_euc_jp = {
   .scheme = NK_SCHEME_EUC_JP,
-  .charset = &nk_charset_euc_jp_compat,
-  .charset_v = &nk_charset_euc_jp_consistent,
+  .compat_charset = &nk_charset_euc_jp_compat,
+  .consistent_charset = &nk_charset_euc_jp_consistent,
   .case_map_table = &nk_charset_euc_jp_compat_case_maps,
 };
 
 const nk_encoding_t nk_encoding_windows_31j = {
   .scheme = NK_SCHEME_SHIFT_JIS,
-  .charset = &nk_charset_windows_31j_compat,
-  .charset_v = &nk_charset_windows_31j_consistent,
+  .compat_charset = &nk_charset_windows_31j_compat,
+  .consistent_charset = &nk_charset_windows_31j_consistent,
   .case_map_table = &nk_charset_windows_31j_compat_case_maps,
 };
 
@@ -63,22 +63,22 @@ const nk_encoding_t nk_encoding_windows_31j = {
 // consistent charsets with their emoji.
 const nk_encoding_t nk_encoding_sjis_docomo = {
   .scheme = NK_SCHEME_SHIFT_JIS,
-  .charset = &nk_charset_windows_31j_compat,
-  .charset_v = &nk_charset_sjis_docomo_consistent,
+  .compat_charset = &nk_charset_windows_31j_compat,
+  .consistent_charset = &nk_charset_sjis_docomo_consistent,
   .case_map_table = &nk_charset_windows_31j_compat_case_maps,
 };
 
 const nk_encoding_t nk_encoding_sjis_kddi = {
   .scheme = NK_SCHEME_SHIFT_JIS,
-  .charset = &nk_charset_windows_31j_compat,
-  .charset_v = &nk_charset_sjis_kddi_consistent,
+  .compat_charset = &nk_charset_windows_31j_compat,
+  .consistent_charset = &nk_charset_sjis_kddi_consistent,
   .case_map_table = &nk_charset_windows_31j_compat_case_maps,
 };
 
 const nk_encoding_t nk_encoding_sjis_softbank = {
   .scheme = NK_SCHEME_SHIFT_JIS,
-  .charset = &nk_charset_windows_31j_compat,
-  .charset_v = &nk_charset_sjis_softbank_consistent,
+  .compat_charset = &nk_charset_windows_31j_compat,
+  .consistent_charset = &nk_charset_sjis_softbank_consistent,
   .case_map_table = &nk_charset_windows_31j_compat_case_maps,
 };
 
@@ -86,22 +86,22 @@ const nk_encoding_t nk_encoding_sjis_softbank = {
 // their own consistent charsets.
 const nk_encoding_t nk_encoding_cp51932 = {
   .scheme = NK_SCHEME_EUC_JP,
-  .charset = &nk_charset_euc_jp_compat,
-  .charset_v = &nk_charset_cp51932_consistent,
+  .compat_charset = &nk_charset_euc_jp_compat,
+  .consistent_charset = &nk_charset_cp51932_consistent,
   .case_map_table = &nk_charset_euc_jp_compat_case_maps,
 };
 
 const nk_encoding_t nk_encoding_eucjp_ms = {
   .scheme = NK_SCHEME_EUC_JP,
-  .charset = &nk_charset_euc_jp_compat,
-  .charset_v = &nk_charset_eucjp_ms_consistent,
+  .compat_charset = &nk_charset_euc_jp_compat,
+  .consistent_charset = &nk_charset_eucjp_ms_consistent,
   .case_map_table = &nk_charset_euc_jp_compat_case_maps,
 };
 
 const nk_encoding_t nk_encoding_euc_jis_2004 = {
   .scheme = NK_SCHEME_EUC_JP,
-  .charset = &nk_charset_euc_jp_compat,
-  .charset_v = &nk_charset_euc_jis_2004_consistent,
+  .compat_charset = &nk_charset_euc_jp_compat,
+  .consistent_charset = &nk_charset_euc_jis_2004_consistent,
   .case_map_table = &nk_charset_euc_jp_compat_case_maps,
 };
 
@@ -112,56 +112,56 @@ const nk_encoding_t nk_encoding_euc_jis_2004 = {
 // Onigmo behavior to keep, so its compat charset is the consistent one.
 const nk_encoding_t nk_encoding_shift_jis_2004 = {
   .scheme = NK_SCHEME_SHIFT_JIS,
-  .charset = &nk_charset_shift_jis_2004_consistent,
-  .charset_v = &nk_charset_shift_jis_2004_consistent,
+  .compat_charset = &nk_charset_shift_jis_2004_consistent,
+  .consistent_charset = &nk_charset_shift_jis_2004_consistent,
 };
 
 const nk_encoding_t nk_encoding_utf_16le = {
   .scheme = NK_SCHEME_UTF_16LE,
-  .charset = &nk_charset_unicode,
-  .charset_v = &nk_charset_unicode,
+  .compat_charset = &nk_charset_unicode,
+  .consistent_charset = &nk_charset_unicode,
 };
 
 const nk_encoding_t nk_encoding_utf_16be = {
   .scheme = NK_SCHEME_UTF_16BE,
-  .charset = &nk_charset_unicode,
-  .charset_v = &nk_charset_unicode,
+  .compat_charset = &nk_charset_unicode,
+  .consistent_charset = &nk_charset_unicode,
 };
 
 const nk_encoding_t nk_encoding_utf_32le = {
   .scheme = NK_SCHEME_UTF_32LE,
-  .charset = &nk_charset_unicode,
-  .charset_v = &nk_charset_unicode,
+  .compat_charset = &nk_charset_unicode,
+  .consistent_charset = &nk_charset_unicode,
 };
 
 const nk_encoding_t nk_encoding_utf_32be = {
   .scheme = NK_SCHEME_UTF_32BE,
-  .charset = &nk_charset_unicode,
-  .charset_v = &nk_charset_unicode,
+  .compat_charset = &nk_charset_unicode,
+  .consistent_charset = &nk_charset_unicode,
 };
 
 const nk_encoding_t nk_encoding_cesu_8 = {
   .scheme = NK_SCHEME_CESU_8,
-  .charset = &nk_charset_unicode,
-  .charset_v = &nk_charset_unicode,
+  .compat_charset = &nk_charset_unicode,
+  .consistent_charset = &nk_charset_unicode,
 };
 
 const nk_encoding_t nk_encoding_wtf_8 = {
   .scheme = NK_SCHEME_WTF_8,
-  .charset = &nk_charset_unicode,
-  .charset_v = &nk_charset_unicode,
+  .compat_charset = &nk_charset_unicode,
+  .consistent_charset = &nk_charset_unicode,
 };
 
 const nk_encoding_t nk_encoding_wtf_16le = {
   .scheme = NK_SCHEME_WTF_16LE,
-  .charset = &nk_charset_unicode,
-  .charset_v = &nk_charset_unicode,
+  .compat_charset = &nk_charset_unicode,
+  .consistent_charset = &nk_charset_unicode,
 };
 
 const nk_encoding_t nk_encoding_wtf_16be = {
   .scheme = NK_SCHEME_WTF_16BE,
-  .charset = &nk_charset_unicode,
-  .charset_v = &nk_charset_unicode,
+  .compat_charset = &nk_charset_unicode,
+  .consistent_charset = &nk_charset_unicode,
 };
 
 // ============================================================================
@@ -171,13 +171,13 @@ const nk_encoding_t nk_encoding_wtf_16be = {
 // ============================================================================
 
 static inline const nk_charset_t* charset_of(const nk_encoding_t* enc, nk_charset_mode_t m) {
-  return m == NK_CHARSET_COMPAT ? enc->charset : enc->charset_v;
+  return m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
 }
 
 // The case mapping of strings of a table charset of `enc` (NULL for the other
 // charsets, which map through Unicode).
 static inline const nk_case_map_table_t* case_map_table_of(const nk_encoding_t* enc, const nk_charset_t* cs) {
-  return cs->kind == NK_CHARSET_KIND_TABLE && cs == enc->charset ? enc->case_map_table : NULL;
+  return cs->kind == NK_CHARSET_KIND_TABLE && cs == enc->compat_charset ? enc->case_map_table : NULL;
 }
 
 bool nk_encoding_starts_constant(
@@ -1191,10 +1191,10 @@ size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, 
   // A mapped charset maps through Unicode, to at most NK_MAX_CASEMAP_LEN
   // characters of the charset, each of up to the longest character of the
   // scheme (in GB18030, the 1-byte `i` maps to the 4-byte `İ` with :turkic).
-  if (enc->charset_v->kind == NK_CHARSET_KIND_MAPPED) {
+  if (enc->consistent_charset->kind == NK_CHARSET_KIND_MAPPED) {
     return n * NK_MAX_CASEMAP_LEN * nk_scheme_info(enc->scheme)->max_len;
   }
-  if (enc->charset->kind == NK_CHARSET_KIND_UNICODE) {
+  if (enc->compat_charset->kind == NK_CHARSET_KIND_UNICODE) {
     return n * NK_MAX_CASEMAP_LEN;
   }
   return n * 2;
