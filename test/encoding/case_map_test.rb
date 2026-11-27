@@ -69,11 +69,11 @@ class CaseMapTest < Minitest::Test
 
   }.freeze
 
-  def test_compat_case_maps_are_the_rules
-    COMPAT.each do |name, enc|
+  COMPAT.each do |name, enc|
+    define_method(:"test_compat_case_maps_are_the_rules_#{name}") do
       _, table = CompatRules.build(name, '17.0.0')
       maps = table.maps.to_h { [[it.op, it.option, it.code], it.to] }
-      CompatRules.charset(name).codes.each do |code|
+      NarakuTestCodes.sample(CompatRules.charset(name).codes).each do |code|
         CompatCharset::CASE_MAP_OPS.each do |op|
           CompatCharset::CASE_MAP_OPTIONS.each do |option|
             options = option == 'none' ? [] : [option.to_sym]

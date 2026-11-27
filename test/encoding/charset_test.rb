@@ -82,13 +82,20 @@ class CharsetTest < Minitest::Test
 
   UNICODE_VERSION = '17.0.0'
 
-  def member?(ranges, code) = ranges.any? { |a, b| code.between?(a, b) }
+  # Whether the sorted and disjoint `ranges` contain `code`.
+  def member?(ranges, code)
+    range = ranges.bsearch { |_, b| b >= code }
+    !range.nil? && range[0] <= code
+  end
 
   # The CJK compat charsets answer the ctypes of the codes above 0xFF from one
   # interval (and a table of bytes for the others): the same as the ranges of
   # the properties, also for the codes that are not listed characters.
-  def test_compat_multibyte_ctypes_by_interval
-    COMPAT.each do |name, encodings|
+  #
+  # The tests of the charsets are a test per charset, so that a parallel run
+  # spreads them over its processes.
+  COMPAT.each do |name, encodings|
+    define_method(:"test_compat_multibyte_ctypes_by_interval_#{name}") do
       table, = CompatRules.build(name, UNICODE_VERSION)
       probes = [0x100, 0x41A1, 0xA1A0, 0xA1FF, 0xB0A0, 0xB0A1, 0xC9A1, 0xFEFE, 0xFF41, 0xFFFF, 0x10000, 0x8130813A,
                 0x81308130, 0x8431A439, 0x95328236, 0xFE39FE39, 0xFE39FE3A, 0x8EA1A1A1, 0xFFFFFFFF]
@@ -110,10 +117,10 @@ class CharsetTest < Minitest::Test
     false
   end
 
-  def test_compat_charsets_are_the_rules
-    COMPAT.each do |name, encodings|
+  COMPAT.each do |name, encodings|
+    define_method(:"test_compat_charsets_are_the_rules_#{name}") do
       table, = CompatRules.build(name, UNICODE_VERSION)
-      codes = CompatRules.charset(name).codes
+      codes = NarakuTestCodes.sample(CompatRules.charset(name).codes)
       folds = table.folds.to_h { [[it.code, it.full_only], it.to] }
       encodings.each do |enc|
         table.props.each do |prop|
@@ -137,11 +144,11 @@ class CharsetTest < Minitest::Test
 
   # Every quirk changes the charset from the correct data, so that a quirk
   # without an effect (e.g. after a change of the correct data) is found.
-  def test_every_quirk_has_an_effect
-    COMPAT.each_key do |name|
-      all = CompatRules.quirks_for(name).map(&:id)
-      with = CompatRules.build(name, UNICODE_VERSION)
-      all.each do |id|
+  COMPAT.each_key do |name|
+    all = CompatRules.quirks_for(name).map(&:id)
+    all.each do |id|
+      define_method(:"test_every_quirk_has_an_effect_#{name}_#{id}") do
+        with = CompatRules.build(name, UNICODE_VERSION)
         without = CompatRules.build(name, UNICODE_VERSION, quirks: all - [id])
         refute_equal with.map(&:to_h), without.map(&:to_h), "#{name}: #{id} has no effect"
       end

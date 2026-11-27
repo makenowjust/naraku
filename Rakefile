@@ -371,6 +371,33 @@ def check_generated
   puts 'The generated headers match the generators.'
 end
 
+# Runs the CRuby tests with the extension in `ext_dir`, in JOBS processes (by
+# default, one per processor) that take the tests in turn
+# (test/test_helper.rb); the output of each process is printed after all have
+# ended. Not through /bin/sh: macOS drops DYLD_* variables of `env` when
+# running a protected binary such as /bin/sh.
+def run_cruby_tests(ext_dir, env = {})
+  command = [RbConfig.ruby, "-I#{ext_dir}", '-Ilib', '-Itest', '-e', TEST_LOADER, '--',
+             *Shellwords.split(ENV.fetch('TESTOPTS', ''))]
+  count = Integer(ENV.fetch('JOBS', Etc.nprocessors))
+  return sh(env, *command) if count <= 1
+
+  log_dir = 'build/test-cruby'
+  mkdir_p log_dir
+  started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  pids = Array.new(count) do |i|
+    log = File.join(log_dir, "part-#{i}.log")
+    [Process.spawn(env.merge('NARAKU_TEST_SHARD' => "#{i}/#{count}"), *command, out: log, err: %i[child out]), log]
+  end
+  failed = pids.count do |pid, log|
+    _, status = Process.wait2(pid)
+    puts "---- #{log}", File.read(log)
+    !status.success?
+  end
+  puts format('%d processes, %.1fs', count, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
+  abort "#{failed} of the #{count} processes of the tests failed." if failed.positive?
+end
+
 # Builds libnaraku.a and the CRuby extension with ASan, and runs the CRuby tests.
 def run_cruby_tests_with_asan
   asan = ENV.fetch('ASAN_FLAGS', '-fsanitize=address -fno-omit-frame-pointer')
@@ -388,9 +415,7 @@ def run_cruby_tests_with_asan
   env = { 'ASAN_OPTIONS' => 'detect_leaks=0' }
   # On macOS, a Ruby built without ASan needs the ASan runtime to be preloaded.
   env['DYLD_INSERT_LIBRARIES'] = asan_runtime if RUBY_PLATFORM.include?('darwin') && File.exist?(asan_runtime)
-  # Run without /bin/sh: macOS drops DYLD_* variables when running a protected binary such as /bin/sh.
-  sh env, RbConfig.ruby, '-Ibuild/ext-asan', '-Ilib', '-Itest', '-e', TEST_LOADER, '--',
-     *Shellwords.split(ENV.fetch('TESTOPTS', ''))
+  run_cruby_tests('build/ext-asan', env)
 ensure
   # Do not leave the ASan objects for the normal build.
   sh 'make clean'
@@ -452,8 +477,7 @@ namespace :naraku do
 
   desc 'Run the tests with the CRuby extension'
   task test_cruby: :build_ext do
-    sh RbConfig.ruby, '-Ibuild/ext', '-Ilib', '-Itest', '-e', TEST_LOADER, '--',
-       *Shellwords.split(ENV.fetch('TESTOPTS', ''))
+    run_cruby_tests('build/ext')
   end
 
   desc 'Run the tests in C (test/c) built with cc, without Ruby'
