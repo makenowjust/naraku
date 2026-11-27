@@ -1265,8 +1265,9 @@ class ParserTest < Minitest::Test
     assert_equal Naraku::Encoding::UTF_8.unfold([0x69]), Naraku::Encoding::UTF_8.unfold([0x69], :lithuanian)
   end
 
-  # Whether a pattern is valid depends on `v` (the charset it selects).
-  def test_v_flag_selects_the_consistent_charset
+  # Whether a pattern is valid depends on the selected charset: in Shift_JIS,
+  # `\p{Lu}` is valid only with the consistent charset (selected by `(?v)` for now).
+  def test_consistent_charset_switch_allows_more_properties
     sjis = Naraku::Encoding::SHIFT_JIS
     parse('(?v)\\p{Lu}', encoding: sjis)
     parse('(?v:\\p{Hiragana})', encoding: sjis)
