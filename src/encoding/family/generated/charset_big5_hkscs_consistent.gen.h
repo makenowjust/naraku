@@ -3782,6 +3782,15 @@ static const uint32_t CHARSET_BIG5_HKSCS_CONSISTENT_SEQUENCE_CODES[] = {
   0x8862, 0x8864, 0x88A3, 0x88A5,
 };
 
+// The characters of the codes mapped to a sequence (a row per code, in the order
+// of CHARSET_BIG5_HKSCS_CONSISTENT_SEQUENCE_CODES, ended by 0), without Apple's transcoding hints.
+static const uint32_t CHARSET_BIG5_HKSCS_CONSISTENT_SEQUENCE_CHARS[][INK_CHARSET_SEQUENCE_MAX_CHARS] = {
+  {0xCA, 0x304}, // 0x8862
+  {0xCA, 0x30C}, // 0x8864
+  {0xEA, 0x304}, // 0x88A3
+  {0xEA, 0x30C}, // 0x88A5
+};
+
 static const uint32_t CHARSET_BIG5_HKSCS_CONSISTENT_VALID[] = {
   0x0, 0x7F, 0x8740, 0x877E, 0x87A1, 0x87FE, 0x8840, 0x887E,
   0x88A1, 0x88FE, 0x8940, 0x897E, 0x89A1, 0x89FE, 0x8A40, 0x8A7E,
@@ -4158,6 +4167,7 @@ static const ink_charset_t charset_big5_hkscs_consistent = {
   .reverse_mapping_count = 293,
   .sequence_count = 4,
   .sequence_codes = CHARSET_BIG5_HKSCS_CONSISTENT_SEQUENCE_CODES,
+  .sequence_chars = CHARSET_BIG5_HKSCS_CONSISTENT_SEQUENCE_CHARS,
   .reverse_mappings = CHARSET_BIG5_HKSCS_CONSISTENT_REVERSE_MAPPINGS,
   .ascii_identity = true,
   .valid_count = 241,

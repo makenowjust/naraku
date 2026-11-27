@@ -1926,6 +1926,32 @@ static const uint32_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_SEQUENCE_COD
   0x92FAD2, 0x92FAD3, 0x92FAD4, 0x92FAD5, 0x92FBE9,
 };
 
+// The characters of the codes mapped to a sequence (a row per code, in the order
+// of CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_SEQUENCE_CODES, ended by 0), without Apple's transcoding hints.
+static const uint32_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_SEQUENCE_CHARS[][INK_CHARSET_SEQUENCE_MAX_CHARS] = {
+  {0x1F1EF, 0x1F1F5}, // 0x92F6A7
+  {0x31, 0x20E3}, // 0x92F6FD
+  {0x32, 0x20E3}, // 0x92F6FE
+  {0x33, 0x20E3}, // 0x92F7A1
+  {0x34, 0x20E3}, // 0x92F7A2
+  {0x35, 0x20E3}, // 0x92F7A3
+  {0x36, 0x20E3}, // 0x92F7A4
+  {0x37, 0x20E3}, // 0x92F7A5
+  {0x38, 0x20E3}, // 0x92F7A6
+  {0x39, 0x20E3}, // 0x92F7A7
+  {0x1F1FA, 0x1F1F8}, // 0x92F7F0
+  {0x30, 0x20E3}, // 0x92F8CB
+  {0x1F1EA, 0x1F1F8}, // 0x92F9A9
+  {0x1F1F7, 0x1F1FA}, // 0x92F9AA
+  {0x1F1EB, 0x1F1F7}, // 0x92FAD0
+  {0x1F1E9, 0x1F1EA}, // 0x92FAD1
+  {0x1F1EE, 0x1F1F9}, // 0x92FAD2
+  {0x1F1EC, 0x1F1E7}, // 0x92FAD3
+  {0x1F1E8, 0x1F1F3}, // 0x92FAD4
+  {0x1F1F0, 0x1F1F7}, // 0x92FAD5
+  {0x23, 0x20E3}, // 0x92FBE9
+};
+
 static const uint32_t CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_VALID[] = {
   0x0, 0x7F, 0x81A0, 0x81FF, 0x82A0, 0x82FF, 0x83A0, 0x83FF,
   0x84A0, 0x84FF, 0x85A0, 0x85FF, 0x86A0, 0x86FF, 0x87A0, 0x87FF,
@@ -4149,6 +4175,7 @@ static const ink_charset_t charset_stateless_iso_2022_jp_kddi_consistent = {
   .reverse_mapping_count = 414,
   .sequence_count = 21,
   .sequence_codes = CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_SEQUENCE_CODES,
+  .sequence_chars = CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_SEQUENCE_CHARS,
   .reverse_mappings = CHARSET_STATELESS_ISO_2022_JP_KDDI_CONSISTENT_REVERSE_MAPPINGS,
   .ascii_identity = true,
   .valid_count = 4016,

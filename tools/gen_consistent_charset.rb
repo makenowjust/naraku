@@ -290,6 +290,24 @@ puts '  0,' if cs.sequences.empty?
 puts '};'
 puts
 
+# The characters of the codes mapped to a sequence, for the grapheme clusters:
+# the sequences without Apple's transcoding hints (they are not characters of
+# the text), each after its length, in the order of `sequence_codes`.
+unless cs.sequences.empty?
+  puts '// The characters of the codes mapped to a sequence (a row per code, in the order'
+  puts "// of #{prefix}_SEQUENCE_CODES, ended by 0), without Apple's transcoding hints."
+  puts "static const uint32_t #{prefix}_SEQUENCE_CHARS[][INK_CHARSET_SEQUENCE_MAX_CHARS] = {"
+  cs.sequences.sort.each do |code, seq|
+    chars = seq.reject { APPLE_TRANSCODING_HINTS.cover?(it) }
+    raise format('the sequence of 0x%X has no character', code) if chars.empty?
+    raise format('the sequence of 0x%X is too long', code) if chars.size > 4 || chars.include?(0)
+
+    puts "  {#{chars.map { hex(it) }.join(', ')}}, // #{hex(code)}"
+  end
+  puts '};'
+  puts
+end
+
 ascii_identity = (0x00..0x7F).all? { cs.unicode[it] == it }
 
 # The valid codes, with the area of the linear ranges (one range of codes).
@@ -433,6 +451,7 @@ puts "  .mapping_exceptions = #{prefix}_MAPPING_EXCEPTIONS,"
 puts "  .reverse_mapping_count = #{reverse.size},"
 puts "  .sequence_count = #{cs.sequences.size},"
 puts "  .sequence_codes = #{prefix}_SEQUENCE_CODES,"
+puts "  .sequence_chars = #{prefix}_SEQUENCE_CHARS," unless cs.sequences.empty?
 puts "  .reverse_mappings = #{prefix}_REVERSE_MAPPINGS,"
 puts "  .ascii_identity = #{ascii_identity},"
 if cs.linear

@@ -61,6 +61,33 @@ static const uint32_t CHARSET_MAC_THAI_CONSISTENT_SEQUENCE_CODES[] = {
   0x97, 0x98, 0x99, 0x9A, 0x9B, 0x9C,
 };
 
+// The characters of the codes mapped to a sequence (a row per code, in the order
+// of CHARSET_MAC_THAI_CONSISTENT_SEQUENCE_CODES, ended by 0), without Apple's transcoding hints.
+static const uint32_t CHARSET_MAC_THAI_CONSISTENT_SEQUENCE_CHARS[][INK_CHARSET_SEQUENCE_MAX_CHARS] = {
+  {0xE48}, // 0x83
+  {0xE49}, // 0x84
+  {0xE4A}, // 0x85
+  {0xE4B}, // 0x86
+  {0xE4C}, // 0x87
+  {0xE48}, // 0x88
+  {0xE49}, // 0x89
+  {0xE4A}, // 0x8A
+  {0xE4B}, // 0x8B
+  {0xE4C}, // 0x8C
+  {0xE4D}, // 0x8F
+  {0xE31}, // 0x92
+  {0xE47}, // 0x93
+  {0xE34}, // 0x94
+  {0xE35}, // 0x95
+  {0xE36}, // 0x96
+  {0xE37}, // 0x97
+  {0xE48}, // 0x98
+  {0xE49}, // 0x99
+  {0xE4A}, // 0x9A
+  {0xE4B}, // 0x9B
+  {0xE4C}, // 0x9C
+};
+
 static const uint32_t CHARSET_MAC_THAI_CONSISTENT_VALID[] = {
   0x0, 0xFF,
 };
@@ -152,6 +179,7 @@ static const ink_charset_t charset_mac_thai_consistent = {
   .reverse_mapping_count = 52,
   .sequence_count = 22,
   .sequence_codes = CHARSET_MAC_THAI_CONSISTENT_SEQUENCE_CODES,
+  .sequence_chars = CHARSET_MAC_THAI_CONSISTENT_SEQUENCE_CHARS,
   .reverse_mappings = CHARSET_MAC_THAI_CONSISTENT_REVERSE_MAPPINGS,
   .ascii_identity = true,
   .valid_count = 1,

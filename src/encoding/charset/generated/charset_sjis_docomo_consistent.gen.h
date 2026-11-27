@@ -1110,6 +1110,22 @@ static const uint32_t CHARSET_SJIS_DOCOMO_CONSISTENT_SEQUENCE_CODES[] = {
   0xF98E, 0xF98F, 0xF990,
 };
 
+// The characters of the codes mapped to a sequence (a row per code, in the order
+// of CHARSET_SJIS_DOCOMO_CONSISTENT_SEQUENCE_CODES, ended by 0), without Apple's transcoding hints.
+static const uint32_t CHARSET_SJIS_DOCOMO_CONSISTENT_SEQUENCE_CHARS[][INK_CHARSET_SEQUENCE_MAX_CHARS] = {
+  {0x23, 0x20E3}, // 0xF985
+  {0x31, 0x20E3}, // 0xF987
+  {0x32, 0x20E3}, // 0xF988
+  {0x33, 0x20E3}, // 0xF989
+  {0x34, 0x20E3}, // 0xF98A
+  {0x35, 0x20E3}, // 0xF98B
+  {0x36, 0x20E3}, // 0xF98C
+  {0x37, 0x20E3}, // 0xF98D
+  {0x38, 0x20E3}, // 0xF98E
+  {0x39, 0x20E3}, // 0xF98F
+  {0x30, 0x20E3}, // 0xF990
+};
+
 static const uint32_t CHARSET_SJIS_DOCOMO_CONSISTENT_VALID[] = {
   0x0, 0x7F, 0xA1, 0xDF, 0x8140, 0x817E, 0x8180, 0x81FC,
   0x8240, 0x827E, 0x8280, 0x82FC, 0x8340, 0x837E, 0x8380, 0x83FC,
@@ -1678,6 +1694,7 @@ const ink_charset_t ink_charset_sjis_docomo_consistent = {
   .reverse_mapping_count = 259,
   .sequence_count = 11,
   .sequence_codes = CHARSET_SJIS_DOCOMO_CONSISTENT_SEQUENCE_CODES,
+  .sequence_chars = CHARSET_SJIS_DOCOMO_CONSISTENT_SEQUENCE_CHARS,
   .reverse_mappings = CHARSET_SJIS_DOCOMO_CONSISTENT_REVERSE_MAPPINGS,
   .ascii_identity = true,
   .valid_count = 122,

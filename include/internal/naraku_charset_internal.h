@@ -15,7 +15,10 @@
 /**
  * The version of the layout below. Increase it on any change of the layout.
  */
-#define INK_CHARSET_FORMAT_VERSION 12
+#define INK_CHARSET_FORMAT_VERSION 13
+
+/** The largest number of the characters of a code mapped to a sequence (`sequence_chars`). */
+#define INK_CHARSET_SEQUENCE_MAX_CHARS 4
 
 /** A charset (`struct ink_charset` below; opaque in `naraku_encoding.h`). */
 typedef struct ink_charset ink_charset_t;
@@ -303,6 +306,14 @@ struct ink_charset {
    */
   size_t sequence_count;
   const uint32_t* sequence_codes;
+  /**
+   * The characters of the codes mapped to a sequence, for the grapheme
+   * clusters: `sequence_chars[i]` are the characters of `sequence_codes[i]`
+   * (ended by 0 when fewer than `INK_CHARSET_SEQUENCE_MAX_CHARS`), without the
+   * transcoding hints of Apple's tables (U+F860..U+F87F), which are not
+   * characters of the text. NULL when `sequence_count` is 0.
+   */
+  const uint32_t (*sequence_chars)[INK_CHARSET_SEQUENCE_MAX_CHARS];
   /**
    * The area mapped by a formula per range (GB18030: its four-byte codes, as
    * index-gb18030-ranges.txt of the WHATWG Encoding Standard): `linear_form`
