@@ -9,8 +9,8 @@ as the compiler reads them and their documentation comments
 | Header | Declarations | Without a description |
 |---|--:|--:|
 | [naraku_common.h](naraku_common.md) | 6 | 6 |
-| [naraku_cprop_names.h](naraku_cprop_names.md) | 918 | 918 |
-| [naraku_encoding.h](naraku_encoding.md) | 133 | 95 |
+| [naraku_cprop_names.h](naraku_cprop_names.md) | 926 | 926 |
+| [naraku_encoding.h](naraku_encoding.md) | 139 | 95 |
 | [naraku_error.h](naraku_error.md) | 6 | 0 |
 | [naraku_prism.h](naraku_prism.md) | 2 | 0 |
 | [naraku_prism_encodings.h](naraku_prism_encodings.md) | 88 | 86 |
@@ -22,7 +22,7 @@ as the compiler reads them and their documentation comments
 ## Declarations without a description
 
 - [naraku_common.h](naraku_common.md): `NARAKU_*` (6 macros)
-- [naraku_cprop_names.h](naraku_cprop_names.md): `NK_CPROP_*` (916 macros), `NK_MAX_CPROP`, `NK_MAX_DEFAULT_SUPPORT_CPROP`
+- [naraku_cprop_names.h](naraku_cprop_names.md): `NK_CPROP_*` (916 macros), `NK_MAX_CPROP`, `NK_MAX_DEFAULT_SUPPORT_CPROP`, `NK_STRING_PROP_*` (7 macros), `NK_MAX_STRING_PROP`
 - [naraku_encoding.h](naraku_encoding.md): `nk_encoding_*` (94 variables), `NK_CASEMAP_STATE_INIT`
 - [naraku_prism_encodings.h](naraku_prism_encodings.md): `nk_prism_encoding_*` (86 variables)
 - [naraku_scheme.h](naraku_scheme.md): `nk_char_status_t`, `NK_UTF_8_TRANS_FAILURE`, `nk_scheme_utf_8_trans`, `nk_scheme_utf_8_width`, `nk_range_kind_t`, `nk_scan_t`, `nk_encode_status_t`, `nk_encode_t`

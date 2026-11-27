@@ -202,6 +202,60 @@ Resolves a property name (as in `\p{...}`) to a property.
 `name` is ASCII bytes. The resolution does not depend on any charset:
 whether `\p{...}` may name the property is decided by the parser.
 
+Returns `NK_ERR_INVALID_CHAR_PROP_NAME` if the name is unknown, also for
+the name of a property of strings (`nk_prop_name_lookup` finds both).
+
+## `nk_string_prop_t`
+
+```c
+typedef uint32_t nk_string_prop_t;
+```
+
+A property of strings (`NK_STRING_PROP_*` of `naraku_cprop_names.h`): the
+properties of strings of emoji (`RGI_Emoji` and its parts), whose members
+are strings of one or more characters. Numbered apart from `nk_cprop_t`.
+
+## `nk_prop_name_kind_t`
+
+```c
+typedef enum {
+  NK_PROP_NAME_CHAR = 0,
+  NK_PROP_NAME_STRING = 1,
+} nk_prop_name_kind_t;
+```
+
+The kind of property a name (as in `\p{...}`) names.
+
+- `NK_PROP_NAME_CHAR` = 0: A property of characters (`nk_cprop_t`).
+- `NK_PROP_NAME_STRING` = 1: A property of strings (`nk_string_prop_t`).
+
+## `nk_prop_name_t`
+
+```c
+typedef struct {
+  nk_prop_name_kind_t kind;
+  nk_cprop_t cprop;
+  nk_string_prop_t string_prop;
+} nk_prop_name_t;
+```
+
+The property a name names: `cprop` for `NK_PROP_NAME_CHAR`, and
+`string_prop` for `NK_PROP_NAME_STRING` (the other field is 0).
+
+## `nk_prop_name_lookup`
+
+```c
+nk_error_t nk_prop_name_lookup(const uint8_t* name, size_t n, nk_prop_name_t* out_prop);
+```
+
+Resolves a property name (as in `\p{...}`) to a property of characters or
+of strings, with one lookup of the same table as `nk_prop_lookup` (the names
+are matched in the same way).
+
+`name` is ASCII bytes. The resolution does not depend on any charset:
+whether `\p{...}` may name the property is decided by the parser (and
+`nk_encoding_string_prop_strings` answers for the properties of strings).
+
 Returns `NK_ERR_INVALID_CHAR_PROP_NAME` if the name is unknown.
 
 ## `nk_prop_kind_t`
@@ -359,6 +413,59 @@ also covers the invalid codes between them (e.g. 0x8130813A..0x8130822F
 between 0x81308139 and 0x81308230): their ends are valid codes.
 
 Returns `NK_ERR_MEMORY_ALLOCATION_FAILED` if the allocation fails.
+
+## `nk_strings_t`
+
+```c
+typedef struct {
+  size_t count;
+  size_t size;
+  const uint32_t* data;
+} nk_strings_t;
+```
+
+A list of strings of codes, one after another in `data`: each string is its
+length `n` (at least 1) and then its `n` codes. `count` is the number of the
+strings, and `size` the number of the elements of `data` (the lengths and
+the codes). The strings are walked as:
+
+    for (size_t i = 0; i < list.size; i += 1 + list.data[i]) {
+      const uint32_t* codes = &list.data[i + 1];  // list.data[i] codes
+    }
+
+`data` is not NULL, also for no strings.
+
+## `nk_encoding_string_prop_strings`
+
+```c
+nk_error_t nk_encoding_string_prop_strings(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_string_prop_t string_prop,
+  nk_strings_t* out_strings
+);
+```
+
+Writes the strings of the property of strings `string_prop` in the codes of
+the encoding with the charset of mode `m` to `out_strings`. The strings are
+static data of Naraku (nothing is allocated): no string is listed twice, and
+no string is empty.
+
+- An encoding of Unicode codes (`NK_SCHEME_FLAG_UNICODE_CODES`), in both
+  modes: the strings of the data of Unicode.
+- The consistent mode of another encoding: the strings of Unicode all of
+  whose characters have codes in the charset, as every string of codes that
+  maps to one of them (a character may have several codes), and a code that
+  maps to one of them as a string of one code (e.g. a flag of the emoji of
+  a Japanese mobile carrier).
+
+The strings are in the order of the parts (`NK_STRING_PROP_BASIC_EMOJI` to
+`NK_STRING_PROP_RGI_EMOJI_ZWJ_SEQUENCE`; `NK_STRING_PROP_RGI_EMOJI` is all
+of them), each part sorted by the codes (a prefix first).
+
+Returns `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` in the compat mode of an encoding
+that is not of Unicode codes (the properties of strings are not available
+there), and for a number that is not a property of strings.
 
 ## `nk_fold_flag_t`
 

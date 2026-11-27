@@ -941,9 +941,33 @@
 
 (No description.)
 
+## `NK_STRING_PROP_*`
+
+7 macros without a description.
+
+```c
+#define NK_STRING_PROP_BASIC_EMOJI 0
+#define NK_STRING_PROP_EMOJI_KEYCAP_SEQUENCE 1
+#define NK_STRING_PROP_RGI_EMOJI_MODIFIER_SEQUENCE 2
+#define NK_STRING_PROP_RGI_EMOJI_FLAG_SEQUENCE 3
+#define NK_STRING_PROP_RGI_EMOJI_TAG_SEQUENCE 4
+#define NK_STRING_PROP_RGI_EMOJI_ZWJ_SEQUENCE 5
+#define NK_STRING_PROP_RGI_EMOJI 6
+```
+
+## `NK_MAX_STRING_PROP`
+
+```c
+#define NK_MAX_STRING_PROP 6
+```
+
+(No description.)
+
 ## Declarations without a description
 
 - `NK_CPROP_*` (916 macros)
 - `NK_MAX_CPROP`
 - `NK_MAX_DEFAULT_SUPPORT_CPROP`
+- `NK_STRING_PROP_*` (7 macros)
+- `NK_MAX_STRING_PROP`
 
