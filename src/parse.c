@@ -1233,9 +1233,9 @@ static inline bool lex_escaped_char_type(uint32_t code, token_t* out_token) {
 /**
  * Resolves the name of a character property escape (`\p{...}`).
  *
- * Whether the property may be named depends on the charset selected by the
- * `v` flag at this position (e.g. `\p{Lu}` is an error in Shift_JIS, and
- * `(?v)\p{Lu}` is valid).
+ * Whether the property may be named depends on the mode of the charset
+ * selected by the `v` flag at this position and on the scheme (e.g. `\p{Lu}`
+ * is an error in Shift_JIS, and `(?v)\p{Lu}` is valid).
  */
 static nk_error_t resolve_char_prop(nk_parser_t* parser, const nk_pbuf_t* name_buf, nk_cprop_t* out_cprop) {
   uint8_t ascii_bytes[256];
@@ -1257,7 +1257,7 @@ static nk_error_t resolve_char_prop(nk_parser_t* parser, const nk_pbuf_t* name_b
   }
 
   nk_charset_mode_t mode = parser->char_class_is_strict ? NK_CHARSET_CONSISTENT : NK_CHARSET_COMPAT;
-  if (!nk_encoding_prop_named(parser->enc, mode, *out_cprop)) {
+  if (!nk_prop_escape_allowed(parser->enc->scheme, mode, *out_cprop)) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }
 

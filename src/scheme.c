@@ -207,6 +207,7 @@ static const int8_t SHIFT_JIS_SECOND_BYTE_TABLE[] = {
 #define SYNC NK_SCHEME_FLAG_SELF_SYNC
 #define START NK_SCHEME_FLAG_BACK_NEEDS_START
 #define LINEAR NK_SCHEME_FLAG_BACK_LINEAR
+#define JIS_NAMES NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES
 #define UNIMPL NK_SCHEME_FLAG_UNIMPLEMENTED
 
 // The sets of the single-byte characters (`single_byte_chars`).
@@ -230,8 +231,8 @@ static const nk_scheme_info_t SCHEME_INFOS[NK_SCHEME_COUNT] = {
   [NK_SCHEME_WTF_16BE] = {2, 4, 0, UNICODE | START, NO_BYTES},
   [NK_SCHEME_UTF_32LE] = {4, 4, 0, UNICODE | FIXED | START, NO_BYTES},
   [NK_SCHEME_UTF_32BE] = {4, 4, 0, UNICODE | FIXED | START, NO_BYTES},
-  [NK_SCHEME_SHIFT_JIS] = {1, 2, 0x80, ASCII | LINEAR, SHIFT_JIS_SINGLE_BYTES},
-  [NK_SCHEME_EUC_JP] = {1, 3, 0x80, ASCII | LINEAR, ASCII_BYTES},
+  [NK_SCHEME_SHIFT_JIS] = {1, 2, 0x80, ASCII | LINEAR | JIS_NAMES, SHIFT_JIS_SINGLE_BYTES},
+  [NK_SCHEME_EUC_JP] = {1, 3, 0x80, ASCII | LINEAR | JIS_NAMES, ASCII_BYTES},
   [NK_SCHEME_EUC_KR] = {1, 2, 0x80, ASCII | LINEAR, ASCII_BYTES},
   [NK_SCHEME_EUC_TW] = {1, 4, 0x80, ASCII | LINEAR, ASCII_BYTES},
   [NK_SCHEME_BIG5] = {1, 2, 0x80, ASCII | LINEAR, ASCII_BYTES},
@@ -249,6 +250,7 @@ static const nk_scheme_info_t SCHEME_INFOS[NK_SCHEME_COUNT] = {
 #undef SYNC
 #undef START
 #undef LINEAR
+#undef JIS_NAMES
 #undef UNIMPL
 
 // A trail byte of the EUC schemes (and a first byte of their double-byte characters).

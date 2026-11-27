@@ -1,0 +1,53 @@
+# The names that `\p{...}` accepts (`nk_prop_escape_allowed`): decided by the
+# mode and the scheme, by hand from these rules.
+#
+# - The consistent mode: all the names of Unicode, in every encoding.
+# - The compat mode with a scheme of Unicode: all the names of Unicode.
+# - The compat mode with the schemes of the Japanese encodings (Shift_JIS and
+#   EUC-JP, with all their replicas): the POSIX names, and Latin, Greek,
+#   Cyrillic, Hiragana, Katakana and Han.
+# - The compat mode with the other schemes: the POSIX names.
+#
+# Newline is never accepted (it is internal), and XPosixPunct is not a POSIX
+# name (it is the internal property of `[[:punct:]]` of the compat charsets).
+#
+#     prop_escape_allowed ENCODING PROPERTY [mode=compat|consistent] => BOOL
+
+group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE
+group japanese = Shift_JIS EUC-JP Windows-31J SJIS-DoCoMo SJIS-KDDI SJIS-SoftBank CP51932 eucJP-ms EUC-JIS-2004 MacJapanese Shift_JIS-2004
+group others = ASCII-8BIT US-ASCII ISO-8859-1 Windows-1252 Windows-1256 KOI8-R IBM437 EUC-KR CP949 GB2312 GBK GB18030 Big5 Big5-HKSCS Big5-UAO EUC-TW Emacs-Mule stateless-ISO-2022-JP
+group posix = Alpha Blank Cntrl Digit Graph Lower Print Space Upper XDigit Word Alnum ASCII Punct
+group jis_scripts = Latin Greek Cyrillic Hiragana Katakana Han
+group unicode_only = Lu L Any Arabic Hangul Emoji ID_Start In_Hiragana
+
+# ---------------------------------------------------------------------------
+# The compat mode
+# ---------------------------------------------------------------------------
+
+prop_escape_allowed @unicode @posix,@jis_scripts,@unicode_only,XPosixPunct => true
+prop_escape_allowed @unicode Newline => false
+
+prop_escape_allowed @japanese @posix,@jis_scripts => true
+prop_escape_allowed @japanese @unicode_only,XPosixPunct,Newline => false
+# An alias of a name is the name (`Hira` is Hiragana).
+prop_escape_allowed @japanese Hira,Kana,Hani,Latn => true
+
+prop_escape_allowed @others @posix => true
+prop_escape_allowed @others @jis_scripts,@unicode_only,XPosixPunct,Newline => false
+
+# ---------------------------------------------------------------------------
+# The consistent mode
+# ---------------------------------------------------------------------------
+
+prop_escape_allowed @unicode,@japanese,@others @posix,@jis_scripts,@unicode_only,XPosixPunct mode=consistent => true
+prop_escape_allowed @unicode,@japanese,@others Newline mode=consistent => false
+
+# ---------------------------------------------------------------------------
+# The schemes decide
+# ---------------------------------------------------------------------------
+
+prop_escape_allowed scheme:shift_jis,scheme:euc_jp Hiragana => true
+prop_escape_allowed scheme:euc_kr,scheme:emacs_mule,scheme:single_byte Hiragana => false
+prop_escape_allowed scheme:utf_8,scheme:utf_32be Lu => true
+flag scheme:shift_jis,scheme:euc_jp compat_jis_script_names => true
+flag scheme:single_byte,scheme:us_ascii,scheme:utf_8,scheme:euc_kr,scheme:gbk,scheme:big5,scheme:emacs_mule compat_jis_script_names => false

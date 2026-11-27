@@ -15,7 +15,7 @@
 /**
  * The version of the layout below. Increase it on any change of the layout.
  */
-#define NK_CHARSET_FORMAT_VERSION 8
+#define NK_CHARSET_FORMAT_VERSION 9
 
 typedef enum {
   /** The Unicode charset: tables generated from the UCD (`src/charset_unicode.c`). */
@@ -92,15 +92,8 @@ typedef struct {
   uint32_t set;
 } nk_charset_direct_props_code_t;
 
-/**
- * The property is accepted by `\p{...}`. Otherwise it is only for internal
- * use (e.g. `XPosixPunct` for `[[:punct:]]`).
- */
-#define NK_CHARSET_PROP_NAMED (1U << 0)
-
 typedef struct {
   nk_cprop_t cprop;
-  uint32_t flags;
   /** The number of the ranges (`intervals` has `len * 2` codes). */
   size_t len;
   const uint32_t* intervals;
@@ -418,7 +411,6 @@ extern const nk_charset_t nk_charset_shift_jis_2004_consistent;
 bool nk_ranges_contain(const uint32_t* intervals, size_t len, uint32_t code);
 
 nk_prop_kind_t nk_charset_unicode_prop_kind(nk_cprop_t cprop);
-bool nk_charset_unicode_prop_named(nk_cprop_t cprop);
 nk_error_t nk_charset_unicode_prop_ranges(nk_cprop_t cprop, nk_ranges_t* out_ranges);
 size_t nk_charset_unicode_fold(nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes);
 size_t nk_charset_unicode_unfold(

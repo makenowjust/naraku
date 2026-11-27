@@ -88,6 +88,13 @@ typedef enum {
   NK_SCHEME_FLAG_BACK_NEEDS_START = 1U << 4,
   /** Finding the head of a character may scan back to the start (e.g. Shift_JIS). */
   NK_SCHEME_FLAG_BACK_LINEAR = 1U << 5,
+  /**
+   * With the compat charset, `\p{...}` accepts the names of the Japanese
+   * scripts (Latin, Greek, Cyrillic, Hiragana, Katakana and Han) besides the
+   * POSIX ones (Shift_JIS and EUC-JP, the schemes of the Japanese encodings of
+   * Ruby). See `nk_prop_escape_allowed`.
+   */
+  NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES = 1U << 6,
   /** The scheme is declared but not implemented yet. */
   NK_SCHEME_FLAG_UNIMPLEMENTED = 1U << 15,
 } nk_scheme_flag_t;

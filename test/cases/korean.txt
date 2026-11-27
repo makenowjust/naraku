@@ -8,7 +8,7 @@ group korean = EUC-KR CP949
 has @korean B0A1,A1A1,A3C1,A3B0,C9A1,A2E8 Word,Graph,Print => true
 has @korean B0A1,A1A1,A3C1,A3B0,C9A1,A2E8 Alpha,Upper,Digit,Space,Punct,Cntrl => false
 # The names of Unicode properties are not available.
-prop_named @korean Hangul => false
+prop_escape_allowed @korean Hangul => false
 # The case folding and the case mapping only among ASCII (Ａ and Α do not fold).
 fold @korean 41 => 61
 fold @korean A3C1 => A3C1

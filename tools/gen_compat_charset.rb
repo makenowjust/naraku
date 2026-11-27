@@ -77,8 +77,7 @@ section(:charset) do
 
   puts "static const nk_charset_prop_t #{prefix}_PROPS[] = {"
   table.props.each do |prop|
-    flags = prop.named ? 'NK_CHARSET_PROP_NAMED' : '0'
-    puts "  {NK_CPROP_#{prop.constant_name}, #{flags}, #{prop.ranges.size}, #{prefix}_#{prop.constant_name}},"
+    puts "  {NK_CPROP_#{prop.constant_name}, #{prop.ranges.size}, #{prefix}_#{prop.constant_name}},"
   end
   puts '};'
   puts

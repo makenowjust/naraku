@@ -111,7 +111,8 @@ class CharsetTest < Minitest::Test
         table.props.each do |prop|
           message = "#{enc.name}: #{prop.constant_name}"
           assert_equal :static, enc.prop_kind(cprop(prop.name)), message
-          assert_equal prop.named, enc.prop_named?(cprop(prop.name)), message
+          # Every property of a compat charset but XPosixPunct may be named.
+          assert_equal prop.constant_name != 'XPOSIXPUNCT', enc.prop_escape_allowed?(cprop(prop.name)), message
           codes.each do |code|
             assert_equal member?(prop.ranges, code), enc.has?(code, prop.name), "#{message} #{code.to_s(16)}"
           end

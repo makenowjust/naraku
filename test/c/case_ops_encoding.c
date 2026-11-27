@@ -197,6 +197,7 @@ static void op_flag(case_call_t* call) {
     {"self_sync", NK_SCHEME_FLAG_SELF_SYNC},
     {"back_needs_start", NK_SCHEME_FLAG_BACK_NEEDS_START},
     {"back_linear", NK_SCHEME_FLAG_BACK_LINEAR},
+    {"compat_jis_script_names", NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES},
     {"unimplemented", NK_SCHEME_FLAG_UNIMPLEMENTED},
   };
   for (size_t i = 0; i < sizeof(flags) / sizeof(flags[0]); i++) {
@@ -418,13 +419,14 @@ static void op_has_same_as(case_call_t* call) {
   }
 }
 
-// prop_named ENCODING PROPERTY [mode=] => BOOL
-static void op_prop_named(case_call_t* call) {
-  ENC(0);
+// prop_escape_allowed ENCODING PROPERTY [mode=] => BOOL (ENCODING may be
+// `scheme:NAME`: it is the scheme that decides)
+static void op_prop_escape_allowed(case_call_t* call) {
+  SCHEME(0);
   nk_cprop_t cprop;
   nk_charset_mode_t m;
   if (get_prop(call, call->args[1], &cprop) && get_mode(call, "mode", &m)) {
-    case_result_bool(call, NULL, nk_encoding_prop_named(enc, m, cprop));
+    case_result_bool(call, NULL, nk_prop_escape_allowed(s, m, cprop));
   }
 }
 
@@ -1019,7 +1021,7 @@ const case_op_t case_encoding_ops[] = {
   {"can_be_non_first_byte", 2, 2, op_byte_predicate, ""},
   {"has", 3, 3, op_has, "mode"},
   {"has_same_as", 4, 4, op_has_same_as, "mode"},
-  {"prop_named", 2, 2, op_prop_named, "mode"},
+  {"prop_escape_allowed", 2, 2, op_prop_escape_allowed, "mode"},
   {"prop_kind", 2, 2, op_prop_kind, "mode"},
   {"prop_id", 1, 1, op_prop_id, ""},
   {"same_prop", 2, 2, op_same_prop, ""},

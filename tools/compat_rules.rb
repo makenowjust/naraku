@@ -72,12 +72,12 @@ module CompatRules
   CHARSETS = {}
   # rubocop:enable Style/MutableConstant
 
-  # The properties of the compat charsets: [constant name, name of `\p{...}`, named].
+  # The properties of the compat charsets: [constant name, name of `\p{...}`].
   POSIX_PROPS = [
     %w[ALPHA Alpha], %w[BLANK Blank], %w[CNTRL Cntrl], %w[DIGIT Digit], %w[GRAPH Graph], %w[LOWER Lower],
-    %w[PRINT Print], ['XPOSIXPUNCT', 'XPosixPunct', false], %w[SPACE Space], %w[UPPER Upper], %w[XDIGIT XDigit],
+    %w[PRINT Print], %w[XPOSIXPUNCT XPosixPunct], %w[SPACE Space], %w[UPPER Upper], %w[XDIGIT XDigit],
     %w[WORD Word], %w[ALNUM Alnum], %w[ASCII ASCII], %w[PUNCT Punct]
-  ].map { |const, name, named = true| [const, name, named] }.freeze
+  ].freeze
 
   # The characters of a charset: `codes` (all valid codes, sorted), `unicode`
   # (code => Unicode code point, for the mapped ones), and `place` (code =>
@@ -199,15 +199,15 @@ module CompatRules
     cs.unicode.each { |code, u| code_of[u] ||= code }
 
     prop_list = POSIX_PROPS + extra_props(name)
-    members = prop_list.to_h do |const, _, _|
+    members = prop_list.to_h do |const, _|
       range_set = by_const.fetch(const).range_set
       [const, cs.codes.select { |code| (u = cs.unicode[code]) && range_set.include?(u) }.to_set]
     end
 
     (applied.reject(&:last) + applied.select(&:last)).each { it.props&.call(cs, members, by_const) }
 
-    props = prop_list.map do |const, prop_name, named|
-      CompatCharset::Prop.new(constant_name: const, name: prop_name, named:, ranges: ranges_of(cs.codes, members[const]))
+    props = prop_list.map do |const, prop_name|
+      CompatCharset::Prop.new(constant_name: const, name: prop_name, ranges: ranges_of(cs.codes, members[const]))
     end
 
     folds = applied.reduce(build_folds(cs, case_map, code_of)) { |acc, q| q.folds ? q.folds.call(cs, acc) : acc }

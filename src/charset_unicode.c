@@ -413,11 +413,6 @@ nk_prop_kind_t nk_charset_unicode_prop_kind(nk_cprop_t cprop) {
   return cprop <= NK_MAX_CPROP ? NK_PROP_STATIC : NK_PROP_UNSUPPORTED;
 }
 
-bool nk_charset_unicode_prop_named(nk_cprop_t cprop) {
-  // Ruby does not accept `\p{Newline}`; the property is only for internal use.
-  return cprop <= NK_MAX_CPROP && cprop != NK_CPROP_NEWLINE;
-}
-
 // The simple mapping (UnicodeData.txt) of a code for `op`, one code.
 static uint32_t simple_case_map_code(int kind, uint32_t code) {
   size_t lo = 0;

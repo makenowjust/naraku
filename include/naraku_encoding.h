@@ -213,7 +213,7 @@ typedef uint32_t nk_cprop_t;
  * Resolves a property name (as in `\p{...}`) to a property.
  *
  * `name` is ASCII bytes. The resolution does not depend on any charset:
- * whether a charset has the property is asked by `nk_encoding_prop_named`.
+ * whether `\p{...}` may name the property is asked by `nk_prop_escape_allowed`.
  *
  * Returns `NK_ERR_INVALID_CHAR_PROP_NAME` if the name is unknown.
  */
@@ -241,17 +241,27 @@ typedef enum {
  *
  * A property may be in a charset only for internal use: e.g. compat charsets
  * of non-Unicode encodings have `XPosixPunct` for `[[:punct:]]`, but Ruby does
- * not accept `\p{XPosixPunct}` for them. Use `nk_encoding_prop_named` to ask
+ * not accept `\p{XPosixPunct}` for them. Use `nk_prop_escape_allowed` to ask
  * whether `\p{...}` may name it.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_t cprop);
 
 /**
- * Returns whether `\p{...}` may name `cprop` with the charset of mode `m`.
+ * Returns whether `\p{...}` may name `cprop` in the mode `m` with the scheme
+ * `s` (as Ruby does):
+ *
+ * - In the consistent mode, and in the compat mode with a scheme of Unicode
+ *   (`NK_SCHEME_FLAG_UNICODE_CODES`): all the names of Unicode (but Newline).
+ * - In the compat mode with the other schemes: the POSIX names (Alpha, ...,
+ *   Punct, but XPosixPunct, which is only for `[[:punct:]]`), and with
+ *   `NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES` (the schemes of the Japanese
+ *   encodings) Latin, Greek, Cyrillic, Hiragana, Katakana and Han.
+ *
+ * The charset of the mode of an encoding of `s` has every property allowed.
  */
 NARAKU_EXPORTED_FUNCTION
-bool nk_encoding_prop_named(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_t cprop);
+bool nk_prop_escape_allowed(nk_scheme_t s, nk_charset_mode_t m, nk_cprop_t cprop);
 
 /**
  * Returns whether `code` has `cprop` in the charset of mode `m`.

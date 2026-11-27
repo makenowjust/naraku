@@ -203,8 +203,16 @@ static void check_prop(
   const nk_encoding_t* enc = unit->encoding;
   nk_charset_mode_t m = unit->mode;
   nk_prop_kind_t kind = nk_encoding_prop_kind(enc, m, cprop);
-  bool named = nk_encoding_prop_named(enc, m, cprop);
-  CHECK(!named || kind != NK_PROP_UNSUPPORTED, "%s: cprop %u is named but unsupported", unit->name, cprop);
+  bool allowed = nk_prop_escape_allowed(enc->scheme, m, cprop);
+  // The consistent mode allows all the names of Unicode, but the ASCII
+  // charset of US-ASCII and ASCII-8BIT has only the POSIX properties.
+  bool ascii_consistent = m == NK_CHARSET_CONSISTENT && enc->consistent_charset == &nk_charset_ascii;
+  CHECK(
+    !allowed || kind != NK_PROP_UNSUPPORTED || ascii_consistent,
+    "%s: cprop %u is allowed but unsupported",
+    unit->name,
+    cprop
+  );
 
   nk_ranges_t ranges = {0, NULL};
   nk_error_t err = nk_encoding_prop_ranges(enc, m, cprop, &ranges);

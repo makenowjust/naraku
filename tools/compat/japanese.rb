@@ -10,7 +10,7 @@ module CompatRules
   JIS_PROPS = [
     %w[SCRIPT_LATIN Latin], %w[SCRIPT_GREEK Greek], %w[SCRIPT_CYRILLIC Cyrillic],
     %w[SCRIPT_HIRAGANA Hiragana], %w[SCRIPT_KATAKANA Katakana], %w[SCRIPT_HAN Han]
-  ].map { |const, name| [const, name, true] }.freeze
+  ].freeze
 
   # jis-script-properties-by-jisx0208-rows: the rows of JIS X 0208 (or :ascii, :kana, or [row, cell]) of each JIS property.
   JIS_ROWS = {

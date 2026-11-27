@@ -206,23 +206,6 @@ nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t
   return NK_PROP_UNSUPPORTED;
 }
 
-bool nk_encoding_prop_named(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_t cprop) {
-  const nk_charset_t* cs = charset_of(enc, m);
-  switch (cs->kind) {
-    case NK_CHARSET_KIND_UNICODE:
-      return nk_charset_unicode_prop_named(cprop);
-    case NK_CHARSET_KIND_TABLE:
-    {
-      const nk_charset_prop_t* prop = nk_charset_table_find_prop(cs, cprop);
-      return prop != NULL && (prop->flags & NK_CHARSET_PROP_NAMED) != 0;
-    }
-    case NK_CHARSET_KIND_MAPPED:
-      // The same names as the Unicode charset.
-      return nk_charset_unicode_prop_named(cprop);
-  }
-  return false;
-}
-
 nk_error_t
 nk_encoding_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_t cprop, nk_ranges_t* out_ranges) {
   const nk_charset_t* cs = charset_of(enc, m);

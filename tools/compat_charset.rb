@@ -6,9 +6,9 @@
 # `tools/gen_compat_charset.rb`.
 module CompatCharset
   # A property: `ranges` is a sorted array of disjoint `[first, last]`.
-  # `name` is the name of `\p{...}`, and `named` tells whether `\p{...}` accepts
-  # it (otherwise the property is internal, e.g. XPosixPunct for `[[:punct:]]`).
-  Prop = Struct.new(:constant_name, :name, :named, :ranges, keyword_init: true)
+  # `name` is the name of `\p{...}` (whether `\p{...}` accepts it is decided by
+  # the scheme and the mode, `nk_prop_escape_allowed`).
+  Prop = Struct.new(:constant_name, :name, :ranges, keyword_init: true)
 
   # A case folding of regular expressions: `code` folds to `to` (full case
   # folding only if `full_only`).

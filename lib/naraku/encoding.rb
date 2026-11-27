@@ -98,8 +98,9 @@ module Naraku
       PROP_KINDS[_prop_kind(Encoding.cprop(prop), MODES.fetch(mode))]
     end
 
-    def prop_named?(prop, mode: :compat)
-      _prop_named?(Encoding.cprop(prop), MODES.fetch(mode))
+    # Whether `\p{...}` may name `prop` (`nk_prop_escape_allowed`, by the scheme).
+    def prop_escape_allowed?(prop, mode: :compat)
+      _prop_escape_allowed?(Encoding.cprop(prop), MODES.fetch(mode))
     end
 
     def has?(code, prop, mode: :compat)
@@ -157,7 +158,7 @@ module Naraku
       "#<Naraku::Encoding #{name}>"
     end
 
-    private :_scheme, :_next_char, :_scan, :_encode, :_prop_kind, :_prop_named?, :_has?,
+    private :_scheme, :_next_char, :_scan, :_encode, :_prop_kind, :_prop_escape_allowed?, :_has?,
             :_prop_ranges, :_fold, :_unfold, :_fold_entries, :_fold_classes, :_case_map, :_case_map_code, :_case_map_bound
   end
 end
