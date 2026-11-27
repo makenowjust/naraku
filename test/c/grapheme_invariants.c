@@ -10,7 +10,10 @@
  *   cache whose first question is at a position in the middle and then asked
  *   in a random order, and with caches of small storage (one word, none).
  *   The scan from a boundary in the middle with the state there continues
- *   with the same boundaries.
+ *   with the same boundaries, and `nk_encoding_grapheme_next_inline` and
+ *   `nk_encoding_grapheme_next_simple` (when it decides) give the same
+ *   cluster and state there. `nk_encoding_grapheme_count` is the number of
+ *   the clusters.
  * - Form: the start and the end are boundaries, every boundary is the head of
  *   a unit of the scheme (`nk_scheme_next` from the start), and an invalid
  *   unit has a boundary before and after it.
@@ -77,6 +80,13 @@ test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const 
   if (nk_encoding_grapheme_next(enc, m, &state, p + n, 0) != 0) {
     DISAGREE("next at the end is not 0");
   }
+  size_t clusters = 0;
+  for (size_t i = 1; i <= n; i++) {
+    clusters += boundary[i];
+  }
+  if (nk_encoding_grapheme_count(enc, m, p, n) != clusters) {
+    DISAGREE("count gives %zu, not %zu", nk_encoding_grapheme_count(enc, m, p, n), clusters);
+  }
 
   // Form: the boundaries are heads of units; an invalid unit is alone.
   for (size_t i = 0, prev = 0; i < n;) {
@@ -114,6 +124,21 @@ test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const 
     if (len != next - i) {
       free(states);
       DISAGREE("next from the boundary %zu with its state gives %zu, not %zu", i, len, next - i);
+    }
+    // The inline functions agree with it, also on the state after the cluster.
+    nk_grapheme_state_t t = states[i];
+    size_t inline_len = nk_encoding_grapheme_next_inline(enc, m, &t, p + i, n - i);
+    nk_grapheme_state_t u = states[i];
+    size_t simple_len = nk_encoding_grapheme_next_simple(enc, m, &u, p + i, n - i);
+    if (inline_len != len || t.value != s.value || (simple_len != 0 && (simple_len != len || u.value != s.value))) {
+      free(states);
+      DISAGREE(
+        "next_inline (%zu) or next_simple (%zu) from the boundary %zu disagrees with next (%zu)",
+        inline_len,
+        simple_len,
+        i,
+        len
+      );
     }
   }
   free(states);

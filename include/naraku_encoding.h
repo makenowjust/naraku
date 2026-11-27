@@ -846,6 +846,81 @@ size_t nk_encoding_grapheme_next(
 );
 
 /**
+ * Returns the number of the grapheme clusters of the text `p[0..n)` (as many
+ * as the calls of `nk_encoding_grapheme_next` from the start). In the compat
+ * mode of an encoding that is not of Unicode codes, it counts the units of
+ * the scheme and the pairs CR LF, without a scan of the clusters.
+ */
+NARAKU_EXPORTED_FUNCTION
+size_t nk_encoding_grapheme_count(const nk_encoding_t* enc, nk_charset_mode_t m, const uint8_t* p, size_t n);
+
+/**
+ * The grapheme cluster at `p` when the scheme decides it without the tables of
+ * the charset, or 0 (then `nk_encoding_grapheme_next` finds it): CR LF or one
+ * unit of `nk_scheme_next` in the compat mode of an encoding that is not of
+ * Unicode codes, and a printable ASCII character followed by an ASCII byte (or
+ * the end) in UTF-8, WTF-8 and CESU-8. The arguments and the result are as
+ * `nk_encoding_grapheme_next`. Inline, for the loops of a host (with
+ * `nk_encoding_grapheme_next_inline`); `enc->scheme` folds to a constant when
+ * `enc` is one.
+ */
+NARAKU_INLINE size_t nk_encoding_grapheme_next_simple(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_grapheme_state_t* state,
+  const uint8_t* p,
+  size_t n
+) {
+  nk_scheme_t s = enc->scheme;
+  bool ascii_unicode = s == NK_SCHEME_UTF_8 || s == NK_SCHEME_WTF_8 || s == NK_SCHEME_CESU_8;
+  bool unicode_codes = ascii_unicode || s == NK_SCHEME_UTF_16LE || s == NK_SCHEME_UTF_16BE || s == NK_SCHEME_WTF_16LE ||
+                       s == NK_SCHEME_WTF_16BE || s == NK_SCHEME_UTF_32LE || s == NK_SCHEME_UTF_32BE;
+  if (n == 0) {
+    return 0;
+  }
+  // The state at every boundary of these clusters is the state at the start
+  // of the text: in the compat mode of a non-Unicode encoding, no cluster
+  // depends on the text before its boundary (only CR LF is joined, never
+  // across a boundary), and after a printable ASCII character it is the state
+  // after Other, which is the state at the start of the text.
+  if (m == NK_CHARSET_COMPAT && !unicode_codes) {
+    // A non-Unicode scheme is ASCII-compatible: an invalid or incomplete
+    // unit is one byte, and the bytes 0x0D and 0x0A are CR and LF.
+    int len = nk_scheme_length_inline(s, p, n);
+    if (state != NULL) {
+      state->value = 0;
+    }
+    if (p[0] == 0x0D && n >= 2 && p[1] == 0x0A) {
+      return 2;
+    }
+    return len > 0 ? (size_t)len : 1;
+  }
+  if (ascii_unicode && p[0] >= 0x20 && p[0] < 0x7F && (n == 1 || p[1] < 0x80)) {
+    if (state != NULL) {
+      state->value = 0;
+    }
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * `nk_encoding_grapheme_next`, inline for the loops of a host: the clusters of
+ * `nk_encoding_grapheme_next_simple` without a call, and the others by
+ * `nk_encoding_grapheme_next`. It agrees with `nk_encoding_grapheme_next`.
+ */
+NARAKU_INLINE size_t nk_encoding_grapheme_next_inline(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_grapheme_state_t* state,
+  const uint8_t* p,
+  size_t n
+) {
+  size_t len = nk_encoding_grapheme_next_simple(enc, m, state, p, n);
+  return len != 0 ? len : nk_encoding_grapheme_next(enc, m, state, p, n);
+}
+
+/**
  * A cache of the boundaries of the grapheme clusters of a text for
  * `nk_encoding_grapheme_is_boundary` and the functions after it (for a match:
  * an engine asks whether positions are boundaries).

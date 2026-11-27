@@ -1,6 +1,7 @@
 #include <internal/naraku_charset_internal.h>
 
 #include <stdint.h>  // for SIZE_MAX
+#include <string.h>  // for memchr
 
 #include "generated/grapheme_unicode.gen.h"
 
@@ -302,52 +303,42 @@ size_t nk_encoding_grapheme_next(
   if (n == 0) {
     return 0;
   }
-  // A printable ASCII character followed by an ASCII byte (or the end) in an
-  // ASCII-compatible scheme of Unicode codes, or in the compat mode of the
-  // other schemes (all ASCII-compatible): a cluster by itself, without a
-  // reader. Its class is Other (the state after it is the state after Other,
-  // the state 0) or the isolated class, and no class of ASCII continues a
-  // cluster after it.
-  if (p[0] >= 0x20 && p[0] < 0x7F && (n == 1 || p[1] < 0x80)) {
-    nk_scheme_t s = enc->scheme;
-    bool unicode_ascii = s == NK_SCHEME_UTF_8 || s == NK_SCHEME_WTF_8 || s == NK_SCHEME_CESU_8;
-    bool wide_unicode = s == NK_SCHEME_UTF_16LE || s == NK_SCHEME_UTF_16BE || s == NK_SCHEME_WTF_16LE ||
-                        s == NK_SCHEME_WTF_16BE || s == NK_SCHEME_UTF_32LE || s == NK_SCHEME_UTF_32BE;
-    if (unicode_ascii || (m == NK_CHARSET_COMPAT && !wide_unicode)) {
-      if (state != NULL) {
-        state->value = unicode_ascii ? 0 : GRAPHEME_TRANSITIONS[0][GRAPHEME_CLASS_ISOLATED] & 0x7F;
-      }
-      return 1;
-    }
+  // The clusters that the scheme decides (the same function as
+  // nk_encoding_grapheme_next_inline, so that the two agree).
+  size_t simple = nk_encoding_grapheme_next_simple(enc, m, state, p, n);
+  if (simple != 0) {
+    return simple;
   }
   reader_t r = reader_of(enc, m);
-  if (r.kind == READ_CR_LF) {
-    // CR LF or one unit, without the automaton: the state before a boundary
-    // does not change the cluster after it (only CR LF is joined), and the
-    // byte 0x0A is always LF in these schemes (all ASCII-compatible).
-    nk_char_t c = nk_scheme_next(r.scheme, p, n);
-    size_t len = c.len;
-    unsigned cls = GRAPHEME_CLASS_ISOLATED;
-    if (c.status == NK_CHAR_VALID && c.code == 0x0D) {
-      cls = GRAPHEME_CLASS_CR;
-      if (len < n && p[len] == 0x0A) {
-        len++;
-        cls = GRAPHEME_CLASS_LF;
-      }
-    } else if (c.status == NK_CHAR_VALID && c.code == 0x0A) {
-      cls = GRAPHEME_CLASS_LF;
-    }
-    if (state != NULL) {
-      state->value = GRAPHEME_TRANSITIONS[0][cls] & 0x7F;
-    }
-    return len;
-  }
   unsigned st = state != NULL && state->value < GRAPHEME_STATE_COUNT ? state->value : 0;
   size_t len = cluster_end(&r, &st, p, n, 0);
   if (state != NULL) {
     state->value = st;
   }
   return len;
+}
+
+size_t nk_encoding_grapheme_count(const nk_encoding_t* enc, nk_charset_mode_t m, const uint8_t* p, size_t n) {
+  reader_t r = reader_of(enc, m);
+  if (r.kind == READ_CR_LF) {
+    // CR LF or one unit: the units less the pairs CR LF (the bytes 0x0D and
+    // 0x0A are CR and LF in these schemes, all ASCII-compatible).
+    size_t count = nk_scheme_count(r.scheme, p, n);
+    const uint8_t* end = p + n;
+    for (const uint8_t* q = p; q < end && (q = memchr(q, 0x0D, (size_t)(end - q))) != NULL;) {
+      q++;
+      if (q < end && *q == 0x0A) {
+        count--;
+      }
+    }
+    return count;
+  }
+  size_t count = 0;
+  unsigned st = 0;
+  for (size_t i = 0; i < n; count++) {
+    i = cluster_end(&r, &st, p, n, i);
+  }
+  return count;
 }
 
 void nk_grapheme_cache_init(nk_grapheme_cache_t* cache, uint64_t* bits, size_t bits_cap) {
