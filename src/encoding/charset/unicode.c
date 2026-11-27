@@ -1,4 +1,4 @@
-#include <naraku_charset_internal.h>
+#include <internal/naraku_charset_internal.h>
 
 #include <string.h>  // for memcpy
 

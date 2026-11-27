@@ -3,7 +3,7 @@
 // Unicode charset without the ranges of the properties and the case mapping
 // (in src/encoding/charset/unicode.c).
 
-#include <naraku_charset_internal.h>
+#include <internal/naraku_charset_internal.h>
 
 #include "generated/ctype_unicode.gen.h"
 

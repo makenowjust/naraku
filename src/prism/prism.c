@@ -5,7 +5,7 @@
 // charsets (src/encoding/charset/generated/constant_start_*.gen.c). The other
 // encodings are in src/prism/others.c.
 
-#include <naraku_charset_internal.h>
+#include <internal/naraku_charset_internal.h>
 #include <naraku_prism.h>
 
 #include "generated/prism_encodings_minimal.gen.h"

@@ -3,7 +3,7 @@
 // tools/compat/mappings) with the quirks of Onigmo kept for compatibility
 // (tools/compat_rules.rb): punct-property-is-posix-punct, jis-script-properties-by-jisx0208-rows, euc-jp-multibyte-word-graph-print-only, euc-jp-string-case-map-ascii-only, euc-jp-case-fold-jisx0208-only.
 
-#include <naraku_charset_internal.h>
+#include <internal/naraku_charset_internal.h>
 
 static const uint32_t CHARSET_EUC_JP_COMPAT_CONSTANT_START_RANGES[] = {
   0xA3C1, 0xA3DA, 0xA6A1, 0xA6B8, 0xA7A1, 0xA7C1,

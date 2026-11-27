@@ -19,7 +19,7 @@
 
 #include "test_support.h"
 
-#include <naraku_charset_internal.h>
+#include <internal/naraku_charset_internal.h>
 
 #include <stdio.h>
 #include <stdlib.h>

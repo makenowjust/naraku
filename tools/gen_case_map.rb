@@ -181,11 +181,11 @@ end
 UNFOLD2_HEAD = 32
 UNFOLD3_HEAD = 64
 
-# The values are INK_CASE_CONTEXT_* of include/naraku_charset_internal.h.
+# The values are INK_CASE_CONTEXT_* of include/internal/naraku_charset_internal.h.
 CONTEXT_CLASSES = {
   'CC_CASED' => 1, 'CC_CASE_IGNORABLE' => 2, 'CC_SOFT_DOTTED' => 4, 'CC_CCC_ZERO' => 8, 'CC_CCC_ABOVE' => 16
 }.freeze
-# The order is INK_CASE_CONDITION_* of include/naraku_charset_internal.h.
+# The order is INK_CASE_CONDITION_* of include/internal/naraku_charset_internal.h.
 CONDITIONS = %w[None Final_Sigma After_Soft_Dotted More_Above Before_Dot Not_Before_Dot After_I].freeze
 LANGUAGES = { nil => 'NONE', 'lt' => 'LITHUANIAN', 'tr' => 'TURKIC', 'az' => 'TURKIC' }.freeze
 

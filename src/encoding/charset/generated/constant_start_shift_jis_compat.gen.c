@@ -3,7 +3,7 @@
 // tools/compat/mappings) with the quirks of Onigmo kept for compatibility
 // (tools/compat_rules.rb): punct-property-is-posix-punct, shift-jis-multibyte-word-graph-print-only, jis-script-properties-by-jisx0208-rows, shift-jis-string-case-map-ascii-only.
 
-#include <naraku_charset_internal.h>
+#include <internal/naraku_charset_internal.h>
 
 static const uint32_t CHARSET_SHIFT_JIS_COMPAT_CONSTANT_START_RANGES[] = {
   0x8260, 0x8279, 0x839F, 0x83B6, 0x8440, 0x8460,

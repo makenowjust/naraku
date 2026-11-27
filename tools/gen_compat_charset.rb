@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Generates the C tables of a compat charset (see `include/naraku_charset_internal.h`)
+# Generates the C tables of a compat charset (see `include/internal/naraku_charset_internal.h`)
 # from its correct data and quirks (`tools/compat_rules.rb`).
 #
 # Usage:
@@ -77,7 +77,7 @@ puts '// tools/compat/mappings) with the quirks of Onigmo kept for compatibility
 puts "// (tools/compat_rules.rb): #{quirks.empty? ? 'none' : quirks.map(&:id).join(', ')}."
 puts
 if MODE == :constant_start
-  puts '#include <naraku_charset_internal.h>'
+  puts '#include <internal/naraku_charset_internal.h>'
   puts
 end
 

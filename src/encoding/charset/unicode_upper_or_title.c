@@ -4,7 +4,7 @@
 // Unicode charset, for a build that only asks this (e.g. the profiles `prism`
 // and `prism-minimal`, for the constant names).
 
-#include <naraku_charset_internal.h>
+#include <internal/naraku_charset_internal.h>
 
 #include "generated/upper_or_title_unicode.gen.h"
 

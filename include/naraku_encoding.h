@@ -5,7 +5,7 @@
  *
  * - A charset answers the properties of codes: character properties, case
  *   folding. It is a data-only descriptor without function pointers, made by
- *   Naraku's generator. Its layout is private (`naraku_charset_internal.h`).
+ *   Naraku's generator. Its layout is private (`internal/naraku_charset_internal.h`).
  * - An encoding is a pair of a scheme (`naraku_scheme.h`) and its charsets: the
  *   compat charset (the default; it reproduces the current Ruby) and the
  *   consistent charset (under the `v` flag; derived from Unicode).

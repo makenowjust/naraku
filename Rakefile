@@ -207,10 +207,10 @@ COMPAT_INPUTS = [
   *FileList['tools/compat/mappings/**/*'].select { File.file?(it) }, *UNICODE_INPUTS
 ].freeze
 
-# The public headers (all the headers of include/ but the internal ones), and
-# the inputs of their documentation (tools/gen_api_doc.rb reads all the
-# headers as one translation unit).
-API_DOC_HEADERS = FileList['include/naraku_*.h'].map { File.basename(it) }.reject { it.include?('_internal') }.sort.freeze
+# The public headers (the headers of include/; the internal ones are in
+# include/internal), and the inputs of their documentation
+# (tools/gen_api_doc.rb reads the public headers as one translation unit).
+API_DOC_HEADERS = FileList['include/naraku_*.h'].map { File.basename(it) }.sort.freeze
 API_DOC_INPUTS = FileList['include/naraku_*.h'].to_a.freeze
 
 # The generated headers: target => the generator (`ruby SCRIPT ARGS... > target`),
@@ -386,7 +386,7 @@ end
 # (with the internal ones) into build/doc-internal, apart from the repository.
 def generate_api_doc
   if ENV['INTERNAL'] == '1'
-    names = FileList['include/naraku_*.h'].map { File.basename(it) }.sort
+    names = FileList['include/naraku_*.h', 'include/internal/naraku_*.h'].map { it.delete_prefix('include/') }.sort
     jobs = [*names.map { [it, "#{it.delete_suffix('.h')}.md"] }, ['--index', 'README.md']].map do |arg, out|
       GeneratedFiles::Job.new(target: "build/doc-internal/#{out}", script: 'tools/gen_api_doc.rb',
                               args: ['--internal', arg], inputs: [], group: 'api doc')

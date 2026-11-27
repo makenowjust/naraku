@@ -2,7 +2,7 @@
 // other than the Unicode charsets: the sets that the generators of the
 // charsets make (`ink_constant_start_set_t`).
 
-#include <naraku_charset_internal.h>
+#include <internal/naraku_charset_internal.h>
 
 bool ink_constant_start_set_contains(const ink_constant_start_set_t* set, uint32_t code) {
   if (code < 0x100) {

@@ -8,7 +8,7 @@
 // include/naraku_encoding.h). The Makefile builds every src/encoding/family/*.c with
 // the generated headers as dependencies.
 
-#include "naraku_charset_internal.h"
+#include "internal/naraku_charset_internal.h"
 #include "naraku_encoding.h"
 
 // ---- MacJapanese

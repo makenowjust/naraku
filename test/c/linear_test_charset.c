@@ -10,7 +10,7 @@
 
 #include "test_support.h"
 
-#include <naraku_charset_internal.h>
+#include <internal/naraku_charset_internal.h>
 
 static const ink_charset_mapping_row_t rows[] = {{0x00, 0x00, 0x80, 0}, {0x81, 0x40, 1, 0x80}};
 static uint16_t values[0x81];
