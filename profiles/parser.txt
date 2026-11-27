@@ -1,0 +1,15 @@
+# The profile `parser`: what a parser of Ruby needs to read the characters of
+# the source in its encoding: the schemes, the compat charsets, the encodings
+# with only their compat charset (`naraku_compat_only_encodings.h`, but the
+# ones whose compat charset is a mapped charset), and whether a character
+# begins a constant name (`nk_encoding_starts_constant`,
+# `nk_unicode_is_upper_or_titlecase`).
+#
+# Not in it: the consistent charsets, the case mapping of strings, the ranges
+# of the properties and the case folding of the Unicode charset, the names of
+# the properties, and the other operations of the encodings.
+src/scheme.c
+src/charset_unicode_ctype.c
+src/charset_compat.c
+src/encoding_compat_only.c
+src/encoding_constant_start.c

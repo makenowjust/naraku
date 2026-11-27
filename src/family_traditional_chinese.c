@@ -4,15 +4,11 @@
 #include "naraku_charset_internal.h"
 #include "naraku_encoding.h"
 
-#include ".gen/charset_big5_compat.gen.h"
 #include ".gen/charset_big5_consistent.gen.h"
 #include ".gen/charset_cp950_consistent.gen.h"
-#include ".gen/charset_big5_hkscs_compat.gen.h"
 #include ".gen/charset_big5_hkscs_consistent.gen.h"
 #include ".gen/charset_cp951_consistent.gen.h"
-#include ".gen/charset_big5_uao_compat.gen.h"
 #include ".gen/charset_big5_uao_consistent.gen.h"
-#include ".gen/charset_euc_tw_compat.gen.h"
 #include ".gen/charset_euc_tw_consistent.gen.h"
 
 // ---- Big5

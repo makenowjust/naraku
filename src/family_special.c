@@ -1,8 +1,10 @@
 // The charsets and the encodings of the family "Special" (MacJapanese, Emacs-Mule).
 //
-// Include the generated charsets of the family here (`#include ".gen/charset_<name>_compat.gen.h"`
-// and `#include ".gen/charset_<name>_consistent.gen.h"`), and define their
-// encodings (`const nk_encoding_t nk_encoding_<name> = {...};`, declared in
+// Include the generated consistent charsets of the family here (`#include
+// ".gen/charset_<name>_consistent.gen.h"`; the compat charsets are in
+// src/charset_compat.c, and their case mapping of strings in
+// src/case_maps_compat.c, with the declarations in naraku_charset_internal.h),
+// and define their encodings (`const nk_encoding_t nk_encoding_<name> = {...};`, declared in
 // include/naraku_encoding.h). The Makefile builds every src/family_*.c with
 // the generated headers as dependencies.
 
@@ -27,7 +29,6 @@ const nk_encoding_t nk_encoding_mac_japanese = {
 // and the consistent charset of the slots of its leading codes, filled with
 // the charset components of the other encodings (Emacs-Mule has no mapping
 // table of its own: a leading code tells the character set of the bytes after it).
-#include ".gen/charset_emacs_mule_compat.gen.h"
 #include ".gen/charset_emacs_mule_consistent.gen.h"
 
 const nk_encoding_t nk_encoding_emacs_mule = {

@@ -180,22 +180,6 @@ static inline const nk_case_map_table_t* case_map_table_of(const nk_encoding_t* 
   return cs != NULL && cs->kind == NK_CHARSET_KIND_TABLE && cs == enc->charset ? enc->case_map_table : NULL;
 }
 
-bool nk_encoding_starts_constant(
-  const nk_encoding_t* enc,
-  nk_charset_mode_t m,
-  uint32_t code,
-  uint32_t unicode_version
-) {
-  const nk_charset_t* cs = charset_of(enc, m);
-  if (cs == NULL) {
-    return false;
-  }
-  if (cs->kind == NK_CHARSET_KIND_UNICODE) {
-    return nk_unicode_is_upper_or_titlecase(code, unicode_version);
-  }
-  return nk_charset_constant_start(cs, code);
-}
-
 bool nk_encoding_has_charset(const nk_encoding_t* enc, nk_charset_mode_t m) {
   return charset_of(enc, m) != NULL;
 }

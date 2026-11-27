@@ -30,7 +30,6 @@ extern const nk_charset_t nk_charset_iso_8859_8_compat;
 extern const nk_charset_t nk_charset_iso_8859_9_compat;
 extern const nk_charset_t nk_charset_koi8_r_compat;
 extern const nk_charset_t nk_charset_koi8_u_compat;
-extern const nk_charset_t nk_charset_shift_jis_2004_consistent;
 extern const nk_charset_t nk_charset_shift_jis_compat;
 extern const nk_charset_t nk_charset_unicode;
 extern const nk_charset_t nk_charset_windows_1250_compat;
@@ -132,13 +131,6 @@ const nk_encoding_t nk_encoding_euc_jis_2004_compat_only = {
   .scheme = NK_SCHEME_EUC_JP,
   .charset = &nk_charset_euc_jp_compat,
   .charset_v = NULL,
-  .case_map_table = NULL,
-};
-
-const nk_encoding_t nk_encoding_shift_jis_2004_compat_only = {
-  .scheme = NK_SCHEME_SHIFT_JIS,
-  .charset = &nk_charset_shift_jis_2004_consistent,
-  .charset_v = &nk_charset_shift_jis_2004_consistent,
   .case_map_table = NULL,
 };
 

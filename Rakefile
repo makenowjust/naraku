@@ -196,6 +196,10 @@ GENERATED_HEADER_RULES = {
     deps: ['tools/gen_cprop_range.rb', *UNICODE_RUBY_SOURCES],
     command: "ruby tools/gen_cprop_range.rb #{UNICODE_VERSION} --unicode > src/.gen/cprop_range_unicode.gen.h",
   },
+  'src/.gen/ctype_unicode.gen.h' => {
+    deps: ['tools/gen_cprop_range.rb', *UNICODE_RUBY_SOURCES],
+    command: "ruby tools/gen_cprop_range.rb #{UNICODE_VERSION} --unicode-ctype > src/.gen/ctype_unicode.gen.h",
+  },
   'src/.gen/case_map_unicode.gen.h' => {
     deps: ['tools/gen_case_map.rb', *UNICODE_RUBY_SOURCES],
     command: "ruby tools/gen_case_map.rb #{UNICODE_VERSION} --unicode > src/.gen/case_map_unicode.gen.h",
@@ -220,6 +224,11 @@ GENERATED_HEADER_RULES = {
     command: "ruby tools/gen_compat_only_encodings.rb #{ENCODING_SOURCES.join(' ')} " \
              '> src/.gen/compat_only_encodings.gen.h',
   },
+  'src/.gen/compat_only_encodings_mapped.gen.h' => {
+    deps: ['tools/gen_compat_only_encodings.rb', *ENCODING_SOURCES],
+    command: "ruby tools/gen_compat_only_encodings.rb --mapped #{ENCODING_SOURCES.join(' ')} " \
+             '> src/.gen/compat_only_encodings_mapped.gen.h',
+  },
   'src/.gen/case_info_unicode.gen.h' => {
     deps: ['tools/gen_case_map.rb', *UNICODE_RUBY_SOURCES],
     command: "ruby tools/gen_case_map.rb #{UNICODE_VERSION} --unicode-lookup > src/.gen/case_info_unicode.gen.h",
@@ -233,6 +242,19 @@ GENERATED_HEADER_RULES = {
                *FileList['tools/compat/mappings/**/*.{TXT,txt,ucm}'], *UNICODE_RUBY_SOURCES],
         command: "ruby tools/gen_compat_charset.rb #{UNICODE_VERSION} #{name} #{symbol} #{scheme} " \
                  "> src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
+      },
+    ]
+  end,
+  # The case mapping of strings of the compat charsets, apart from them.
+  **COMPAT_CHARSETS.to_h do |name, (symbol, scheme)|
+    [
+      "src/.gen/case_maps_#{symbol.delete_prefix('nk_charset_')}.gen.h",
+      {
+        deps: ['tools/gen_compat_charset.rb', 'tools/compat_charset.rb', 'tools/compat_rules.rb',
+               *FileList['tools/compat/*.rb'],
+               *FileList['tools/compat/mappings/**/*.{TXT,txt,ucm}'], *UNICODE_RUBY_SOURCES],
+        command: "ruby tools/gen_compat_charset.rb --case-maps #{UNICODE_VERSION} #{name} #{symbol} #{scheme} " \
+                 "> src/.gen/case_maps_#{symbol.delete_prefix('nk_charset_')}.gen.h",
       },
     ]
   end,
@@ -496,6 +518,11 @@ task lint: 'ruby:lint'
 
 desc 'Format C and Ruby source files'
 task format: ['naraku:format', 'ruby:format']
+
+namespace :naraku do
+  desc 'Check that the sources of each profile (profiles/*.txt) build and link alone'
+  task(:check_profiles) { sh 'make', 'check-profiles' }
+end
 
 desc 'Show available Rake tasks'
 task :default do

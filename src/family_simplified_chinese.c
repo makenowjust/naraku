@@ -6,13 +6,9 @@
 #include "naraku_charset_internal.h"
 #include "naraku_encoding.h"
 
-#include ".gen/charset_gb2312_compat.gen.h"
 #include ".gen/charset_gb2312_consistent.gen.h"
-#include ".gen/charset_gb12345_compat.gen.h"
 #include ".gen/charset_gb12345_consistent.gen.h"
-#include ".gen/charset_gbk_compat.gen.h"
 #include ".gen/charset_gbk_consistent.gen.h"
-#include ".gen/charset_gb18030_compat.gen.h"
 #include ".gen/charset_gb18030_consistent.gen.h"
 
 // GB2312 (EUC-CN) and GB12345: replicas of EUC-KR in Ruby (the EUC-KR
