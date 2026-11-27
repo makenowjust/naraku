@@ -188,11 +188,17 @@ NARAKU_INLINE size_t cluster_end_of(
 static size_t cluster_end(const reader_t* r, unsigned* state, const uint8_t* p, size_t n, size_t pos) {
   switch (r->kind) {
     case READ_UNICODE:
-      // UTF-8 with the scheme as a constant, for the inline decoder.
-      if (r->scheme == NK_SCHEME_UTF_8) {
-        return cluster_end_of(READ_UNICODE, NK_SCHEME_UTF_8, NULL, state, p, n, pos);
+      // The common schemes with the scheme as a constant, for the inline decoder.
+      switch (r->scheme) {
+        case NK_SCHEME_UTF_8:
+          return cluster_end_of(READ_UNICODE, NK_SCHEME_UTF_8, NULL, state, p, n, pos);
+        case NK_SCHEME_UTF_16LE:
+          return cluster_end_of(READ_UNICODE, NK_SCHEME_UTF_16LE, NULL, state, p, n, pos);
+        case NK_SCHEME_UTF_16BE:
+          return cluster_end_of(READ_UNICODE, NK_SCHEME_UTF_16BE, NULL, state, p, n, pos);
+        default:
+          return cluster_end_of(READ_UNICODE, r->scheme, NULL, state, p, n, pos);
       }
-      return cluster_end_of(READ_UNICODE, r->scheme, NULL, state, p, n, pos);
     case READ_CR_LF:
       return cluster_end_of(READ_CR_LF, r->scheme, NULL, state, p, n, pos);
     case READ_LIMITED:
