@@ -1,6 +1,6 @@
 #include "test_support.h"
 
-#include <naraku_compat_only_encodings.h>
+#include <naraku_prism.h>
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -184,19 +184,10 @@ const nk_encoding_t* test_scheme_only_encoding(nk_scheme_t s) {
   return &scheme_only[s];
 }
 
-#define COMPAT_ONLY_PAIR(name) {&nk_encoding_##name, &nk_encoding_##name##_compat_only},
-const test_compat_only_pair_t test_compat_only_pairs[] = {NK_COMPAT_ONLY_ENCODING_NAMES(COMPAT_ONLY_PAIR)};
-#undef COMPAT_ONLY_PAIR
-const size_t test_compat_only_pair_count = sizeof(test_compat_only_pairs) / sizeof(test_compat_only_pairs[0]);
-
-const nk_encoding_t* test_compat_only_encoding(const nk_encoding_t* enc) {
-  for (size_t i = 0; i < test_compat_only_pair_count; i++) {
-    if (test_compat_only_pairs[i].encoding == enc) {
-      return test_compat_only_pairs[i].compat_only;
-    }
-  }
-  return NULL;
-}
+#define PRISM_PAIR(name) {#name, &nk_encoding_##name, &nk_prism_encoding_##name},
+const test_prism_pair_t test_prism_pairs[] = {NK_PRISM_ENCODING_NAMES(PRISM_PAIR)};
+#undef PRISM_PAIR
+const size_t test_prism_pair_count = sizeof(test_prism_pairs) / sizeof(test_prism_pairs[0]);
 
 const test_encoding_t test_encodings[] = {
   {"ASCII-8BIT", &nk_encoding_ascii_8bit},

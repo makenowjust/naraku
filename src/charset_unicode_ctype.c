@@ -2,8 +2,8 @@
 // the like (the cprops 0..15, one lookup per code), and whether a code is
 // uppercase or titlecase in the versions of Unicode: the part of the Unicode
 // charset without the ranges of the properties and the case mapping (in
-// src/charset_unicode.c), for a host that only asks about these (e.g. a
-// parser of Ruby, for the constant names).
+// src/charset_unicode.c), for a build that only asks about these (e.g. the
+// profile `prism`, for the constant names).
 
 #include <naraku_charset_internal.h>
 

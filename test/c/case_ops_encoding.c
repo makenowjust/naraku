@@ -981,6 +981,28 @@ static void op_starts_constant(case_call_t* call) {
   }
 }
 
+// prism_starts_constant NAME CODE [version=] => BOOL (NAME of
+// `nk_prism_encoding_NAME`)
+static void op_prism_starts_constant(case_call_t* call) {
+  const nk_prism_encoding_t* enc = NULL;
+  for (size_t i = 0; i < test_prism_pair_count; i++) {
+    if (strcmp(test_prism_pairs[i].name, call->args[0]) == 0) {
+      enc = test_prism_pairs[i].prism;
+    }
+  }
+  if (enc == NULL) {
+    case_bad_input(call, "unknown encoding for prism: %s", call->args[0]);
+    return;
+  }
+  uint32_t code;
+  uint32_t version;
+  if (
+    case_hex(call, call->args[1], &code) && get_unicode_version(call, case_option(call, "version", "latest"), &version)
+  ) {
+    case_result_bool(call, NULL, nk_prism_encoding_starts_constant(enc, code, version));
+  }
+}
+
 // ============================================================================
 //
 // The table
@@ -1030,6 +1052,7 @@ const case_op_t case_encoding_ops[] = {
   {"case_map_bound", 3, 3, op_case_map_bound, ""},
   {"upper_or_title", 2, 2, op_upper_or_title, ""},
   {"starts_constant", 2, 2, op_starts_constant, "mode version"},
+  {"prism_starts_constant", 2, 2, op_prism_starts_constant, "version"},
 };
 
 const size_t case_encoding_op_count = sizeof(case_encoding_ops) / sizeof(case_encoding_ops[0]);

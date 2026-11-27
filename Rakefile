@@ -14,9 +14,6 @@ UNICODE_VERSION = '17.0.0'
 # Their UCD is in data/unicode/VERSION too.
 UNICODE_OLDER_VERSIONS = %w[15.0.0 15.1.0 16.0.0].freeze
 UNICODE_RUBY_SOURCES = FileList['tools/unicode/*.rb'].to_a.freeze
-# The sources of the encodings of Naraku, from which the encodings with only
-# their compat charset are generated (`tools/gen_compat_only_encodings.rb`).
-ENCODING_SOURCES = ['src/encoding.c', *FileList['src/family_*.c'].sort].freeze
 
 # Compat charsets (the default charsets of the non-Unicode encodings,
 # compatible with Onigmo): name => [C symbol, scheme]. They are made from the
@@ -214,20 +211,13 @@ GENERATED_HEADER_RULES = {
     command: "ruby tools/gen_unicode_versions.rb #{UNICODE_VERSION} #{UNICODE_OLDER_VERSIONS.join(' ')} " \
              '> src/.gen/upper_or_title_unicode.gen.h',
   },
-  'include/naraku_compat_only_encodings.h' => {
-    deps: ['tools/gen_compat_only_encodings.rb', *ENCODING_SOURCES],
-    command: "ruby tools/gen_compat_only_encodings.rb --header #{ENCODING_SOURCES.join(' ')} " \
-             '> include/naraku_compat_only_encodings.h',
+  'include/naraku_prism_encodings.h' => {
+    deps: ['tools/gen_prism_encodings.rb', 'tools/prism_encodings.rb'],
+    command: 'ruby tools/gen_prism_encodings.rb --header > include/naraku_prism_encodings.h',
   },
-  'src/.gen/compat_only_encodings.gen.h' => {
-    deps: ['tools/gen_compat_only_encodings.rb', *ENCODING_SOURCES],
-    command: "ruby tools/gen_compat_only_encodings.rb #{ENCODING_SOURCES.join(' ')} " \
-             '> src/.gen/compat_only_encodings.gen.h',
-  },
-  'src/.gen/compat_only_encodings_mapped.gen.h' => {
-    deps: ['tools/gen_compat_only_encodings.rb', *ENCODING_SOURCES],
-    command: "ruby tools/gen_compat_only_encodings.rb --mapped #{ENCODING_SOURCES.join(' ')} " \
-             '> src/.gen/compat_only_encodings_mapped.gen.h',
+  'src/.gen/prism_encodings.gen.h' => {
+    deps: ['tools/gen_prism_encodings.rb', 'tools/prism_encodings.rb'],
+    command: 'ruby tools/gen_prism_encodings.rb > src/.gen/prism_encodings.gen.h',
   },
   'src/.gen/case_info_unicode.gen.h' => {
     deps: ['tools/gen_case_map.rb', *UNICODE_RUBY_SOURCES],

@@ -105,14 +105,12 @@ starts_constant Windows-1252 8A,C0 mode=consistent => true
 starts_constant Windows-1252 D7,AF mode=consistent => false
 
 # ---------------------------------------------------------------------------
-# The encodings with only their compat charset
+# The encodings for prism (`nk_prism_encoding_starts_constant`)
 # ---------------------------------------------------------------------------
 
-starts_constant compat-only:Shift_JIS 8260,41 => true
-starts_constant compat-only:Shift_JIS 8281 => false
-starts_constant compat-only:Windows-1252 8A => true
-starts_constant compat-only:UTF-8 1C89 version=15.0.0 => false
-starts_constant compat-only:UTF-8 1C89 => true
-# Without the consistent charset (but the Unicode encodings have one charset).
-starts_constant compat-only:Shift_JIS,compat-only:Windows-1252 41 mode=consistent => false
-starts_constant compat-only:UTF-8 41 mode=consistent => true
+prism_starts_constant shift_jis 8260,41 => true
+prism_starts_constant shift_jis 8281 => false
+prism_starts_constant windows_1252 8A => true
+prism_starts_constant windows_1252 D7 => false
+prism_starts_constant utf_8 1C89 version=15.0.0 => false
+prism_starts_constant utf_8 1C89 => true

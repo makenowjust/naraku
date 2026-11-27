@@ -18,6 +18,7 @@
 #include <stdint.h>
 
 #include <naraku_encoding.h>
+#include <naraku_prism.h>
 #include <naraku_scheme.h>
 
 // ============================================================================
@@ -156,17 +157,15 @@ const char* test_scheme_name(nk_scheme_t s);
 /** An encoding of the scheme `s` without charsets (for the tests of schemes). */
 const nk_encoding_t* test_scheme_only_encoding(nk_scheme_t s);
 
-/** An encoding of Naraku and the one with only its compat charset (`naraku_compat_only_encodings.h`). */
+/** An encoding of Naraku and the encoding for prism of the same name (`naraku_prism.h`). */
 typedef struct {
+  const char* name;
   const nk_encoding_t* encoding;
-  const nk_encoding_t* compat_only;
-} test_compat_only_pair_t;
+  const nk_prism_encoding_t* prism;
+} test_prism_pair_t;
 
-extern const test_compat_only_pair_t test_compat_only_pairs[];
-extern const size_t test_compat_only_pair_count;
-
-/** The encoding with only the compat charset of `enc`, or NULL. */
-const nk_encoding_t* test_compat_only_encoding(const nk_encoding_t* enc);
+extern const test_prism_pair_t test_prism_pairs[];
+extern const size_t test_prism_pair_count;
 
 /**
  * The valid codes of a scheme, sorted, with the length of each in bytes.

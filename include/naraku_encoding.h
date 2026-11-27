@@ -69,10 +69,8 @@ typedef struct {
    * The case mapping of strings of the compat charset, for a non-Unicode
    * encoding whose compat charset is a table of Onigmo's behavior (`NULL` for
    * the others, which map through Unicode). It is apart from the charset, so
-   * that a host without the case mapping of strings does not link it: with
-   * `NULL` for such a compat charset (the encodings of
-   * `naraku_compat_only_encodings.h`), the case mapping of strings with the
-   * compat charset is not available, as for an encoding without the charset.
+   * that a build without the case mapping of strings (e.g. the profile
+   * `prism`) does not compile it.
    */
   const nk_case_map_table_t* case_map_table;
 } nk_encoding_t;
