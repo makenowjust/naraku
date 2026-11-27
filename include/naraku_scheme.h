@@ -263,6 +263,9 @@ NARAKU_INLINE nk_char_t nk_scheme_utf_8_next_inline(const uint8_t* p, size_t n) 
  * The length of the UTF-8 character at `p` (`n` >= 1 bytes) without its code,
  * inline for hot loops: the length (1..4) of a valid character, 0 for an
  * invalid one, or minus the number of the missing bytes for an incomplete one.
+ * The caller should test the result with a branch too (e.g. `if (likely(len >
+ * 0))`): a select on it (`len > 0 ? len : 0`) lets the compiler turn the
+ * branches here into selects, and the caller then waits for the loads.
  */
 NARAKU_INLINE int nk_scheme_utf_8_length_inline(const uint8_t* p, size_t n) {
   // The automaton, unrolled as Onigmo's mbc_enc_len. The length of a valid
