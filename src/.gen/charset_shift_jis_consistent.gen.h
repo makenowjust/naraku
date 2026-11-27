@@ -967,6 +967,12 @@ static const uint32_t NK_CHARSET_SHIFT_JIS_CONSISTENT_CONSTANT_START_RANGES[] = 
   0x81F0, 0x81F0, 0x8260, 0x8279, 0x839F, 0x83B6, 0x8440, 0x8460,
 };
 
+static const nk_constant_start_set_t NK_CHARSET_SHIFT_JIS_CONSISTENT_CONSTANT_START = {
+  .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
+  .range_count = 4,
+  .ranges = NK_CHARSET_SHIFT_JIS_CONSISTENT_CONSTANT_START_RANGES,
+};
+
 const nk_charset_t nk_charset_shift_jis_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
@@ -974,9 +980,7 @@ const nk_charset_t nk_charset_shift_jis_consistent = {
   .scheme = NK_SCHEME_SHIFT_JIS,
   .fold_count = 109,
   .sequence_case_maps = NULL,
-  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
-  .constant_start_range_count = 4,
-  .constant_start_ranges = NK_CHARSET_SHIFT_JIS_CONSISTENT_CONSTANT_START_RANGES,
+  .constant_start = &NK_CHARSET_SHIFT_JIS_CONSISTENT_CONSTANT_START,
   .folds = NK_CHARSET_SHIFT_JIS_CONSISTENT_FOLDS,
   .unfold_count = 109,
   .unfolds = NK_CHARSET_SHIFT_JIS_CONSISTENT_UNFOLDS,

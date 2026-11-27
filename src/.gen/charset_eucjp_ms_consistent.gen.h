@@ -2042,6 +2042,12 @@ static const uint32_t NK_CHARSET_EUCJP_MS_CONSISTENT_CONSTANT_START_RANGES[] = {
   0x8FAAA1, 0x8FAAB8, 0x8FAABA, 0x8FAAF7, 0x8FF3FD, 0x8FF3FE, 0x8FF4A1, 0x8FF4A8,
 };
 
+static const nk_constant_start_set_t NK_CHARSET_EUCJP_MS_CONSISTENT_CONSTANT_START = {
+  .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
+  .range_count = 20,
+  .ranges = NK_CHARSET_EUCJP_MS_CONSISTENT_CONSTANT_START_RANGES,
+};
+
 const nk_charset_t nk_charset_eucjp_ms_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
@@ -2049,9 +2055,7 @@ const nk_charset_t nk_charset_eucjp_ms_consistent = {
   .scheme = NK_SCHEME_EUC_JP,
   .fold_count = 249,
   .sequence_case_maps = NULL,
-  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
-  .constant_start_range_count = 20,
-  .constant_start_ranges = NK_CHARSET_EUCJP_MS_CONSISTENT_CONSTANT_START_RANGES,
+  .constant_start = &NK_CHARSET_EUCJP_MS_CONSISTENT_CONSTANT_START,
   .folds = NK_CHARSET_EUCJP_MS_CONSISTENT_FOLDS,
   .unfold_count = 249,
   .unfolds = NK_CHARSET_EUCJP_MS_CONSISTENT_UNFOLDS,

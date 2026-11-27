@@ -2017,6 +2017,12 @@ static const uint32_t NK_CHARSET_CP949_CONSISTENT_CONSTANT_START_RANGES[] = {
   0xA8A8, 0xA8AB, 0xA8AD, 0xA8AF, 0xACA1, 0xACC1,
 };
 
+static const nk_constant_start_set_t NK_CHARSET_CP949_CONSISTENT_CONSTANT_START = {
+  .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
+  .range_count = 11,
+  .ranges = NK_CHARSET_CP949_CONSISTENT_CONSTANT_START_RANGES,
+};
+
 const nk_charset_t nk_charset_cp949_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
@@ -2024,9 +2030,7 @@ const nk_charset_t nk_charset_cp949_consistent = {
   .scheme = NK_SCHEME_CP949,
   .fold_count = 132,
   .sequence_case_maps = NULL,
-  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
-  .constant_start_range_count = 11,
-  .constant_start_ranges = NK_CHARSET_CP949_CONSISTENT_CONSTANT_START_RANGES,
+  .constant_start = &NK_CHARSET_CP949_CONSISTENT_CONSTANT_START,
   .folds = NK_CHARSET_CP949_CONSISTENT_FOLDS,
   .unfold_count = 132,
   .unfolds = NK_CHARSET_CP949_CONSISTENT_UNFOLDS,

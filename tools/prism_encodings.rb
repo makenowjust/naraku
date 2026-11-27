@@ -93,3 +93,9 @@ PRISM_ENCODINGS = {
   'big5_uao' => %w[NK_SCHEME_BIG5_UAO nk_charset_big5_uao_compat],
   'euc_tw' => %w[NK_SCHEME_EUC_TW nk_charset_euc_tw_compat],
 }.freeze
+
+# The encodings of prism's minimal build (PRISM_ENCODING_EXCLUDE_FULL: the
+# encodings to read Ruby code without an encoding comment), in
+# src/prism.c with the sets of their compat charsets (the profile
+# `prism-minimal`); the others are in src/prism_others.c.
+PRISM_MINIMAL_ENCODINGS = %w[utf_8 us_ascii ascii_8bit euc_jp windows_31j].freeze

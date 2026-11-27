@@ -15,7 +15,7 @@
 /**
  * The version of the layout below. Increase it on any change of the layout.
  */
-#define NK_CHARSET_FORMAT_VERSION 10
+#define NK_CHARSET_FORMAT_VERSION 11
 
 typedef enum {
   /**
@@ -167,6 +167,21 @@ struct nk_case_map_table {
   const uint16_t (*bytes)[3][256];
 };
 
+/**
+ * The codes that begin a constant name of Ruby in a charset other than the
+ * Unicode charsets (which answer by the versions of Unicode): an uppercase
+ * code, or a code neither uppercase nor lowercase that the case folding
+ * (`NK_FOLD_FULL`) changes. The codes 0..0xFF are bits (bit `code % 64` of
+ * `bytes[code / 64]`), and the codes above 0xFF are sorted ranges
+ * `[from, to]` (2 entries each). The encodings for prism point to the sets of
+ * their compat charsets (`naraku_prism.h`), without the charsets.
+ */
+typedef struct nk_constant_start_set {
+  uint64_t bytes[4];
+  size_t range_count;
+  const uint32_t* ranges;
+} nk_constant_start_set_t;
+
 struct nk_charset {
   uint32_t format_version;
   nk_charset_kind_t kind;
@@ -203,16 +218,10 @@ struct nk_charset {
   size_t unfold_count;
   const nk_charset_unfold_t* unfolds;
   /**
-   * The codes that begin a constant name of Ruby, for the charsets other than
-   * the Unicode charset (which answers by the versions of Unicode): an
-   * uppercase code, or a code neither uppercase nor lowercase that the case
-   * folding (`NK_FOLD_FULL`) changes. The codes 0..0xFF are bits (bit
-   * `code % 64` of `constant_start_bytes[code / 64]`), and the codes above
-   * 0xFF are sorted ranges `[from, to]` (2 entries each).
+   * The codes that begin a constant name of Ruby; NULL for the Unicode
+   * charsets (which answer by the versions of Unicode).
    */
-  uint64_t constant_start_bytes[4];
-  size_t constant_start_range_count;
-  const uint32_t* constant_start_ranges;
+  const nk_constant_start_set_t* constant_start;
   /**
    * The cprops 0..15 (`NK_CTYPE_CPROP_COUNT`) of the codes 0..0xFF as bits,
    * for a charset of single-byte codes, and for a charset whose valid codes
@@ -329,6 +338,51 @@ extern const nk_charset_t nk_charset_unicode_ascii;
 
 // The compat charsets (src/charset_compat.c) and their case mapping of strings
 // (src/case_maps_compat.c).
+// The sets of the codes that begin a constant name of the compat charsets
+// (src/prism.c and src/prism_others.c, with the encodings for prism that point
+// to them).
+extern const nk_constant_start_set_t nk_charset_ascii_constant_start;
+extern const nk_constant_start_set_t nk_charset_iso_8859_1_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_shift_jis_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_euc_jp_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_windows_31j_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_euc_kr_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_cp949_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_gb2312_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_gb12345_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_gbk_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_gb18030_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_iso_8859_2_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_iso_8859_3_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_iso_8859_4_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_iso_8859_5_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_iso_8859_6_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_iso_8859_7_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_iso_8859_8_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_iso_8859_9_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_iso_8859_10_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_iso_8859_11_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_iso_8859_13_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_iso_8859_14_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_iso_8859_15_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_iso_8859_16_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_windows_1250_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_windows_1251_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_windows_1252_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_windows_1253_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_windows_1254_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_windows_1255_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_windows_1256_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_windows_1257_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_windows_874_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_koi8_r_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_koi8_u_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_emacs_mule_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_big5_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_big5_hkscs_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_big5_uao_compat_constant_start;
+extern const nk_constant_start_set_t nk_charset_euc_tw_compat_constant_start;
+
 extern const nk_charset_t nk_charset_ascii;
 extern const nk_charset_t nk_charset_iso_8859_1_compat;
 extern const nk_charset_t nk_charset_shift_jis_compat;
@@ -596,8 +650,8 @@ size_t nk_charset_table_case_map(
   uint32_t code,
   uint32_t* out_codes
 );
-/** Whether `code` begins a constant name of Ruby in a charset other than the Unicode charset. */
-bool nk_charset_constant_start(const nk_charset_t* cs, uint32_t code);
+/** Whether `code` is in the set of the codes that begin a constant name `set`. */
+bool nk_constant_start_set_contains(const nk_constant_start_set_t* set, uint32_t code);
 
 nk_error_t
 nk_charset_table_each_fold(const nk_charset_t* cs, nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data);

@@ -3,7 +3,7 @@
 // uppercase or titlecase in the versions of Unicode: the part of the Unicode
 // charset without the ranges of the properties and the case mapping (in
 // src/charset_unicode.c), for a build that only asks about these (e.g. the
-// profile `prism`, for the constant names).
+// profiles `prism` and `prism-minimal`, for the constant names).
 
 #include <naraku_charset_internal.h>
 

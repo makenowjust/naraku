@@ -1892,6 +1892,12 @@ static const uint32_t NK_CHARSET_EUC_JIS_2004_CONSISTENT_CONSTANT_START_RANGES[]
   0xADB5, 0xADBF, 0xADD7, 0xADD7,
 };
 
+static const nk_constant_start_set_t NK_CHARSET_EUC_JIS_2004_CONSISTENT_CONSTANT_START = {
+  .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
+  .range_count = 18,
+  .ranges = NK_CHARSET_EUC_JIS_2004_CONSISTENT_CONSTANT_START_RANGES,
+};
+
 const nk_charset_t nk_charset_euc_jis_2004_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
@@ -1899,9 +1905,7 @@ const nk_charset_t nk_charset_euc_jis_2004_consistent = {
   .scheme = NK_SCHEME_EUC_JP,
   .fold_count = 196,
   .sequence_case_maps = NULL,
-  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
-  .constant_start_range_count = 18,
-  .constant_start_ranges = NK_CHARSET_EUC_JIS_2004_CONSISTENT_CONSTANT_START_RANGES,
+  .constant_start = &NK_CHARSET_EUC_JIS_2004_CONSISTENT_CONSTANT_START,
   .folds = NK_CHARSET_EUC_JIS_2004_CONSISTENT_FOLDS,
   .unfold_count = 196,
   .unfolds = NK_CHARSET_EUC_JIS_2004_CONSISTENT_UNFOLDS,

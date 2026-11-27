@@ -1,0 +1,8 @@
+# The profile `prism-minimal`: the profile `prism` (profiles/prism.txt) with
+# only the encodings of prism's minimal build (PRISM_ENCODING_EXCLUDE_FULL:
+# UTF-8, US-ASCII, ASCII-8BIT, EUC-JP and Windows-31J) and the sets of their
+# compat charsets.
+src/scheme.c
+src/prism.c
+src/charset_constant_start.c
+src/charset_unicode_ctype.c

@@ -2395,6 +2395,12 @@ static const uint32_t NK_CHARSET_CP951_CONSISTENT_CONSTANT_START_RANGES[] = {
   0xA2CF, 0xA2E8, 0xA344, 0xA35B, 0xC7F3, 0xC7FE, 0xC840, 0xC854,
 };
 
+static const nk_constant_start_set_t NK_CHARSET_CP951_CONSISTENT_CONSTANT_START = {
+  .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
+  .range_count = 8,
+  .ranges = NK_CHARSET_CP951_CONSISTENT_CONSTANT_START_RANGES,
+};
+
 const nk_charset_t nk_charset_cp951_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
@@ -2402,9 +2408,7 @@ const nk_charset_t nk_charset_cp951_consistent = {
   .scheme = NK_SCHEME_BIG5_HKSCS,
   .fold_count = 134,
   .sequence_case_maps = NULL,
-  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
-  .constant_start_range_count = 8,
-  .constant_start_ranges = NK_CHARSET_CP951_CONSISTENT_CONSTANT_START_RANGES,
+  .constant_start = &NK_CHARSET_CP951_CONSISTENT_CONSTANT_START,
   .folds = NK_CHARSET_CP951_CONSISTENT_FOLDS,
   .unfold_count = 134,
   .unfolds = NK_CHARSET_CP951_CONSISTENT_UNFOLDS,

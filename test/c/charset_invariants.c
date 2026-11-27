@@ -950,22 +950,33 @@ static void test_constant_start(const void* arg) {
     }
   }
   free(codes.codes);
-  // The ranges above 0xFF are sorted and apart.
-  for (size_t i = 0; i < cs->constant_start_range_count; i++) {
-    const uint32_t* r = &cs->constant_start_ranges[2 * i];
+  // The Unicode charsets answer by the versions of Unicode, the others by
+  // their sets, whose ranges above 0xFF are sorted and apart.
+  CHECK(
+    (cs->constant_start == NULL) == (cs->kind == NK_CHARSET_KIND_UNICODE),
+    "%s: the set of the constant names",
+    unit->name
+  );
+  for (size_t i = 0; cs->constant_start != NULL && i < cs->constant_start->range_count; i++) {
+    const uint32_t* r = &cs->constant_start->ranges[2 * i];
     CHECK(r[0] > 0xFF && r[0] <= r[1] && (i == 0 || r[-1] + 1 < r[0]), "%s: range %zu", unit->name, i);
   }
 }
 
-// The encodings for prism: the scheme and the compat charset of the encoding of
-// Naraku of the same name, and the same answers about constant names (on a
-// sample of the codes, in two versions of Unicode).
+// The encodings for prism: the scheme and the set of the codes that begin a
+// constant name of the compat charset of the encoding of Naraku of the same
+// name, and the same answers about constant names (on a sample of the codes,
+// in two versions of Unicode).
 static void test_prism_encodings(const void* arg) {
   (void)arg;
   for (size_t i = 0; i < test_prism_pair_count; i++) {
     const test_prism_pair_t* pair = &test_prism_pairs[i];
     CHECK(pair->prism->scheme == pair->encoding->scheme, "%s: scheme", pair->name);
-    CHECK(pair->prism->compat_charset == pair->encoding->compat_charset, "%s: compat charset", pair->name);
+    CHECK(
+      pair->prism->constant_start == pair->encoding->compat_charset->constant_start,
+      "%s: the set of the constant names",
+      pair->name
+    );
     const test_codes_t* valid = test_valid_codes(pair->encoding->scheme);
     for (size_t k = 0; k < valid->count; k += valid->count / 8192 + 1) {
       uint32_t code = valid->codes[k];

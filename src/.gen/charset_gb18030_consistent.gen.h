@@ -5861,6 +5861,12 @@ static const uint32_t NK_CHARSET_GB18030_CONSISTENT_CONSTANT_START_RANGES[] = {
   0x94398A30, 0x94398A33,
 };
 
+static const nk_constant_start_set_t NK_CHARSET_GB18030_CONSISTENT_CONSTANT_START = {
+  .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
+  .range_count = 769,
+  .ranges = NK_CHARSET_GB18030_CONSISTENT_CONSTANT_START_RANGES,
+};
+
 const nk_charset_t nk_charset_gb18030_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
@@ -5868,9 +5874,7 @@ const nk_charset_t nk_charset_gb18030_consistent = {
   .scheme = NK_SCHEME_GB18030,
   .fold_count = 1616,
   .sequence_case_maps = NULL,
-  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
-  .constant_start_range_count = 769,
-  .constant_start_ranges = NK_CHARSET_GB18030_CONSISTENT_CONSTANT_START_RANGES,
+  .constant_start = &NK_CHARSET_GB18030_CONSISTENT_CONSTANT_START,
   .folds = NK_CHARSET_GB18030_CONSISTENT_FOLDS,
   .unfold_count = 1616,
   .unfolds = NK_CHARSET_GB18030_CONSISTENT_UNFOLDS,

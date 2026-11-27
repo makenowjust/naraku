@@ -1332,6 +1332,12 @@ static const uint32_t NK_CHARSET_MAC_JAPANESE_CONSISTENT_CONSTANT_START_RANGES[]
   0x859F, 0x85AD, 0x865D, 0x865D, 0x869E, 0x869E,
 };
 
+static const nk_constant_start_set_t NK_CHARSET_MAC_JAPANESE_CONSISTENT_CONSTANT_START = {
+  .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
+  .range_count = 7,
+  .ranges = NK_CHARSET_MAC_JAPANESE_CONSISTENT_CONSTANT_START_RANGES,
+};
+
 const nk_charset_t nk_charset_mac_japanese_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
@@ -1339,9 +1345,7 @@ const nk_charset_t nk_charset_mac_japanese_consistent = {
   .scheme = NK_SCHEME_SHIFT_JIS,
   .fold_count = 124,
   .sequence_case_maps = &NK_CHARSET_MAC_JAPANESE_CONSISTENT_SEQUENCE_CASE_MAPS,
-  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
-  .constant_start_range_count = 7,
-  .constant_start_ranges = NK_CHARSET_MAC_JAPANESE_CONSISTENT_CONSTANT_START_RANGES,
+  .constant_start = &NK_CHARSET_MAC_JAPANESE_CONSISTENT_CONSTANT_START,
   .folds = NK_CHARSET_MAC_JAPANESE_CONSISTENT_FOLDS,
   .unfold_count = 124,
   .unfolds = NK_CHARSET_MAC_JAPANESE_CONSISTENT_UNFOLDS,

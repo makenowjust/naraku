@@ -215,10 +215,15 @@ GENERATED_HEADER_RULES = {
     deps: ['tools/gen_prism_encodings.rb', 'tools/prism_encodings.rb'],
     command: 'ruby tools/gen_prism_encodings.rb --header > include/naraku_prism_encodings.h',
   },
-  'src/.gen/prism_encodings.gen.h' => {
-    deps: ['tools/gen_prism_encodings.rb', 'tools/prism_encodings.rb'],
-    command: 'ruby tools/gen_prism_encodings.rb > src/.gen/prism_encodings.gen.h',
-  },
+  **%w[minimal others].to_h do |group|
+    [
+      "src/.gen/prism_encodings_#{group}.gen.h",
+      {
+        deps: ['tools/gen_prism_encodings.rb', 'tools/prism_encodings.rb'],
+        command: "ruby tools/gen_prism_encodings.rb --#{group} > src/.gen/prism_encodings_#{group}.gen.h",
+      },
+    ]
+  end,
   'src/.gen/case_info_unicode.gen.h' => {
     deps: ['tools/gen_case_map.rb', *UNICODE_RUBY_SOURCES],
     command: "ruby tools/gen_case_map.rb #{UNICODE_VERSION} --unicode-lookup > src/.gen/case_info_unicode.gen.h",
@@ -232,6 +237,20 @@ GENERATED_HEADER_RULES = {
                *FileList['tools/compat/mappings/**/*.{TXT,txt,ucm}'], *UNICODE_RUBY_SOURCES],
         command: "ruby tools/gen_compat_charset.rb #{UNICODE_VERSION} #{name} #{symbol} #{scheme} " \
                  "> src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
+      },
+    ]
+  end,
+  # The sets of the codes that begin a constant name of the compat charsets,
+  # apart from them (for the encodings for prism).
+  **COMPAT_CHARSETS.to_h do |name, (symbol, scheme)|
+    [
+      "src/.gen/constant_start_#{symbol.delete_prefix('nk_charset_')}.gen.h",
+      {
+        deps: ['tools/gen_compat_charset.rb', 'tools/compat_charset.rb', 'tools/compat_rules.rb', 'tools/constant_start.rb',
+               *FileList['tools/compat/*.rb'],
+               *FileList['tools/compat/mappings/**/*.{TXT,txt,ucm}'], *UNICODE_RUBY_SOURCES],
+        command: "ruby tools/gen_compat_charset.rb --constant-start #{UNICODE_VERSION} #{name} #{symbol} #{scheme} " \
+                 "> src/.gen/constant_start_#{symbol.delete_prefix('nk_charset_')}.gen.h",
       },
     ]
   end,

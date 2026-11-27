@@ -190,7 +190,7 @@ bool nk_encoding_starts_constant(
   if (cs->kind == NK_CHARSET_KIND_UNICODE) {
     return code <= cs->max_code && nk_unicode_is_upper_or_titlecase(code, unicode_version);
   }
-  return nk_charset_constant_start(cs, code);
+  return nk_constant_start_set_contains(cs->constant_start, code);
 }
 
 nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_t cprop) {

@@ -4,10 +4,12 @@
  * The encodings for prism, the parser of Ruby: what it needs to read the
  * characters of a source in its encoding, apart from `nk_encoding_t`. An
  * encoding for prism has the scheme (for the widths of the characters, by the
- * scheme API of `naraku_scheme.h`) and the compat charset of the encoding of
- * Naraku of the same name, and answers whether a character begins a constant
- * name. The sources of the profile `prism` (profiles/prism.txt) compile them
- * without the consistent charsets and the case mapping of strings.
+ * scheme API of `naraku_scheme.h`) of the encoding of Naraku of the same name,
+ * and the set of the codes that begin a constant name of its compat charset,
+ * without the charset. The sources of the profile `prism` (profiles/prism.txt)
+ * compile them without the charsets; those of the profile `prism-minimal`
+ * compile only the encodings of prism's minimal build
+ * (`NK_PRISM_MINIMAL_ENCODING_NAMES`).
  */
 
 #ifndef NARAKU_PRISM_H
@@ -25,13 +27,17 @@ extern "C" {
 #endif
 
 /**
- * An encoding for prism: the scheme and the compat charset of the encoding of
- * Naraku of the same name (`nk_prism_encoding_NAME` of `nk_encoding_NAME`).
+ * An encoding for prism: the scheme of the encoding of Naraku of the same name
+ * (`nk_prism_encoding_NAME` of `nk_encoding_NAME`), and the set of the codes
+ * that begin a constant name of its compat charset.
  */
 typedef struct {
   nk_scheme_t scheme;
-  /** The compat charset (opaque: `nk_charset_t` of `naraku_encoding.h`). */
-  const struct nk_charset* compat_charset;
+  /**
+   * The set of the codes that begin a constant name (opaque), or NULL for the
+   * Unicode charset, which answers by the versions of Unicode.
+   */
+  const struct nk_constant_start_set* constant_start;
 } nk_prism_encoding_t;
 
 /**

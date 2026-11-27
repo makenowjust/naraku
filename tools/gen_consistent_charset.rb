@@ -395,7 +395,8 @@ constant_start = ConstantStart.set(
   folded: ConstantStart.changed_by_folding(folds),
   lower: ->(code) { has.call(code, lower_u) }
 )
-constant_start_fields = ConstantStart.emit(prefix, constant_start)
+ConstantStart.emit(prefix, "#{prefix}_CONSTANT_START", constant_start, static: true)
+puts
 
 puts "const nk_charset_t #{symbol} = {"
 puts '  .format_version = NK_CHARSET_FORMAT_VERSION,'
@@ -404,7 +405,7 @@ puts '  .unicode_codes = false,'
 puts "  .scheme = #{scheme},"
 puts "  .fold_count = #{folds.size},"
 puts "  .sequence_case_maps = #{sequence_case_maps.empty? ? 'NULL' : "&#{prefix}_SEQUENCE_CASE_MAPS"},"
-constant_start_fields.each { puts it }
+puts "  .constant_start = &#{prefix}_CONSTANT_START,"
 puts "  .folds = #{prefix}_FOLDS,"
 puts "  .unfold_count = #{unfolds.size},"
 puts "  .unfolds = #{prefix}_UNFOLDS,"

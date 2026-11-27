@@ -336,10 +336,6 @@ static const nk_charset_unfold_t NK_CHARSET_EUC_JP_COMPAT_UNFOLDS[] = {
   {{0xA7F1, 0x0, 0x0}, 0, 1, 0xA7C1},
 };
 
-static const uint32_t NK_CHARSET_EUC_JP_COMPAT_CONSTANT_START_RANGES[] = {
-  0xA3C1, 0xA3DA, 0xA6A1, 0xA6B8, 0xA7A1, 0xA7C1,
-};
-
 // The bits of the cprops 0..15 (NEWLINE, ALPHA, BLANK, CNTRL, DIGIT, GRAPH, LOWER, PRINT, XPOSIXPUNCT, SPACE, UPPER, XDIGIT, WORD, ALNUM, ASCII, PUNCT) of each byte.
 static const uint16_t NK_CHARSET_EUC_JP_COMPAT_BYTE_CTYPES[256] = {
   0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x4008, 0x420C, 0x4208, 0x4208, 0x4208, 0x4208, 0x4008, 0x4008,
@@ -371,9 +367,7 @@ const nk_charset_t nk_charset_euc_jp_compat = {
   .folds = NK_CHARSET_EUC_JP_COMPAT_FOLDS,
   .unfold_count = 109,
   .unfolds = NK_CHARSET_EUC_JP_COMPAT_UNFOLDS,
-  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
-  .constant_start_range_count = 3,
-  .constant_start_ranges = NK_CHARSET_EUC_JP_COMPAT_CONSTANT_START_RANGES,
+  .constant_start = &nk_charset_euc_jp_compat_constant_start,
   .byte_ctypes = NK_CHARSET_EUC_JP_COMPAT_BYTE_CTYPES,
   .wide_ctypes = 0x10A0,
   .wide_first = 0x8EA1,

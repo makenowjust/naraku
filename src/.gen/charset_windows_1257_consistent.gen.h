@@ -211,6 +211,12 @@ static const nk_charset_unfold_t NK_CHARSET_WINDOWS_1257_CONSISTENT_UNFOLDS[] = 
   {{0x73, 0x73, 0x0}, NK_CHARSET_FOLD_FULL_ONLY, 2, 0xDF},
 };
 
+static const nk_constant_start_set_t NK_CHARSET_WINDOWS_1257_CONSISTENT_CONSTANT_START = {
+  .bytes = {0x0ULL, 0x7FFFFFEULL, 0x850000000000ULL, 0x7F7FFFFFULL},
+  .range_count = 0,
+  .ranges = NULL,
+};
+
 const nk_charset_t nk_charset_windows_1257_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
@@ -218,9 +224,7 @@ const nk_charset_t nk_charset_windows_1257_consistent = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .fold_count = 60,
   .sequence_case_maps = NULL,
-  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x850000000000ULL, 0x7F7FFFFFULL},
-  .constant_start_range_count = 0,
-  .constant_start_ranges = NULL,
+  .constant_start = &NK_CHARSET_WINDOWS_1257_CONSISTENT_CONSTANT_START,
   .folds = NK_CHARSET_WINDOWS_1257_CONSISTENT_FOLDS,
   .unfold_count = 60,
   .unfolds = NK_CHARSET_WINDOWS_1257_CONSISTENT_UNFOLDS,

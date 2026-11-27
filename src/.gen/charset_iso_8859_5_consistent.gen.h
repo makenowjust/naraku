@@ -241,6 +241,12 @@ static const nk_charset_unfold_t NK_CHARSET_ISO_8859_5_CONSISTENT_UNFOLDS[] = {
   {{0xFF, 0x0, 0x0}, 0, 1, 0xAF},
 };
 
+static const nk_constant_start_set_t NK_CHARSET_ISO_8859_5_CONSISTENT_CONSTANT_START = {
+  .bytes = {0x0ULL, 0x7FFFFFEULL, 0xFFFFDFFE00000000ULL, 0xFFFFULL},
+  .range_count = 0,
+  .ranges = NULL,
+};
+
 const nk_charset_t nk_charset_iso_8859_5_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
@@ -248,9 +254,7 @@ const nk_charset_t nk_charset_iso_8859_5_consistent = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
   .fold_count = 72,
   .sequence_case_maps = NULL,
-  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0xFFFFDFFE00000000ULL, 0xFFFFULL},
-  .constant_start_range_count = 0,
-  .constant_start_ranges = NULL,
+  .constant_start = &NK_CHARSET_ISO_8859_5_CONSISTENT_CONSTANT_START,
   .folds = NK_CHARSET_ISO_8859_5_CONSISTENT_FOLDS,
   .unfold_count = 72,
   .unfolds = NK_CHARSET_ISO_8859_5_CONSISTENT_UNFOLDS,

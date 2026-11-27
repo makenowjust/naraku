@@ -1,13 +1,15 @@
 # The profile `prism`: what prism, the parser of Ruby, needs to read the
 # characters of a source in its encoding (include/naraku_prism.h): the
-# schemes, the encodings for prism and the compat charsets they point to, and
-# whether a character begins a constant name.
+# schemes, the encodings for prism with the sets of the codes that begin a
+# constant name of their compat charsets, and the table of the bits of the
+# POSIX classes of Unicode (for the uppercase letters of Unicode).
 #
-# Not in it: `nk_encoding_t` and its operations, the consistent charsets, the
-# case mapping of strings, the ranges of the properties and the case folding
-# of the Unicode charset, and the names of the properties.
+# Not in it: `nk_encoding_t` and its operations, the charsets (their
+# properties and case folding), the case mapping of strings, the ranges of the
+# properties and the case folding of the Unicode charset, and the names of the
+# properties.
 src/scheme.c
 src/prism.c
-src/charset_compat.c
+src/prism_others.c
 src/charset_constant_start.c
 src/charset_unicode_ctype.c

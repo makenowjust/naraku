@@ -42,9 +42,10 @@ module ConstantStart
     normalize(upper + folded.reject { lower.call(it) }.map { [it, it] })
   end
 
-  # Writes the static array of the ranges above 0xFF (`PREFIX_CONSTANT_START_RANGES`,
-  # when there are some), and returns the lines of the fields of `nk_charset_t`.
-  def emit(prefix, ranges)
+  # Writes the set `ranges` as the `nk_constant_start_set_t` named `symbol`
+  # (`static` when `static`), with the static array of the ranges above 0xFF
+  # (`PREFIX_CONSTANT_START_RANGES`, when there are some).
+  def emit(prefix, symbol, ranges, static:)
     bytes = [0, 0, 0, 0]
     wide = []
     ranges.each do |a, b|
@@ -57,10 +58,10 @@ module ConstantStart
       puts '};'
       puts
     end
-    [
-      "  .constant_start_bytes = {#{bytes.map { format('0x%XULL', it) }.join(', ')}},",
-      "  .constant_start_range_count = #{wide.size},",
-      "  .constant_start_ranges = #{wide.empty? ? 'NULL' : "#{prefix}_CONSTANT_START_RANGES"},",
-    ]
+    puts "#{'static ' if static}const nk_constant_start_set_t #{symbol} = {"
+    puts "  .bytes = {#{bytes.map { format('0x%XULL', it) }.join(', ')}},"
+    puts "  .range_count = #{wide.size},"
+    puts "  .ranges = #{wide.empty? ? 'NULL' : "#{prefix}_CONSTANT_START_RANGES"},"
+    puts '};'
   end
 end

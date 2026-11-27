@@ -18861,6 +18861,12 @@ static const uint32_t NK_CHARSET_EMACS_MULE_CONSISTENT_CONSTANT_START_RANGES[] =
   0x9DF4FFB6, 0x9DF4FFCF,
 };
 
+static const nk_constant_start_set_t NK_CHARSET_EMACS_MULE_CONSISTENT_CONSTANT_START = {
+  .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
+  .range_count = 1065,
+  .ranges = NK_CHARSET_EMACS_MULE_CONSISTENT_CONSTANT_START_RANGES,
+};
+
 const nk_charset_t nk_charset_emacs_mule_consistent = {
   .format_version = NK_CHARSET_FORMAT_VERSION,
   .kind = NK_CHARSET_KIND_MAPPED,
@@ -18868,9 +18874,7 @@ const nk_charset_t nk_charset_emacs_mule_consistent = {
   .scheme = NK_SCHEME_EMACS_MULE,
   .fold_count = 4415,
   .sequence_case_maps = NULL,
-  .constant_start_bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
-  .constant_start_range_count = 1065,
-  .constant_start_ranges = NK_CHARSET_EMACS_MULE_CONSISTENT_CONSTANT_START_RANGES,
+  .constant_start = &NK_CHARSET_EMACS_MULE_CONSISTENT_CONSTANT_START,
   .folds = NK_CHARSET_EMACS_MULE_CONSISTENT_FOLDS,
   .unfold_count = 4415,
   .unfolds = NK_CHARSET_EMACS_MULE_CONSISTENT_UNFOLDS,
