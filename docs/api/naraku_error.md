@@ -67,8 +67,10 @@ enum nk_error {
   NK_ERR_CODE_POINT_OUT_OF_RANGE = -501,
   NK_ERR_INVALID_CHAR_PROP_NAME = -510,
   NK_ERR_UNSUPPORTED_CHAR_PROPERTY = -511,
+  NK_ERR_UNSUPPORTED_ENCODING = -520,
   NK_ERR_INVALID_CASEMAP_TAILORING = -530,
   NK_ERR_INVALID_FOLD_FLAGS = -531,
+  NK_ERR_INVALID_NORMALIZATION_FORM = -532,
   NK_ERR_NO_ROOM = -540,
 };
 ```
@@ -138,9 +140,11 @@ The error codes are negative integers.
 - `NK_ERR_CODE_POINT_OUT_OF_RANGE` = -501
 - `NK_ERR_INVALID_CHAR_PROP_NAME` = -510
 - `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` = -511
-- `NK_ERR_INVALID_CASEMAP_TAILORING` = -530
-- `NK_ERR_INVALID_FOLD_FLAGS` = -531
-- `NK_ERR_NO_ROOM` = -540
+- `NK_ERR_UNSUPPORTED_ENCODING` = -520: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
+- `NK_ERR_INVALID_CASEMAP_TAILORING` = -530: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
+- `NK_ERR_INVALID_FOLD_FLAGS` = -531: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
+- `NK_ERR_INVALID_NORMALIZATION_FORM` = -532: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
+- `NK_ERR_NO_ROOM` = -540: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
 
 ## `nk_error_t`
 
@@ -207,8 +211,10 @@ typedef enum nk_error {
   NK_ERR_CODE_POINT_OUT_OF_RANGE = -501,
   NK_ERR_INVALID_CHAR_PROP_NAME = -510,
   NK_ERR_UNSUPPORTED_CHAR_PROPERTY = -511,
+  NK_ERR_UNSUPPORTED_ENCODING = -520,
   NK_ERR_INVALID_CASEMAP_TAILORING = -530,
   NK_ERR_INVALID_FOLD_FLAGS = -531,
+  NK_ERR_INVALID_NORMALIZATION_FORM = -532,
   NK_ERR_NO_ROOM = -540,
 } nk_error_t;
 ```
