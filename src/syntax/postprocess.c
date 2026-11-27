@@ -80,7 +80,7 @@ static nk_error_t pbuf_to_owned_copy(const nk_pbuf_t* src, nk_pbuf_t* dst) {
   return NK_SUCCESS;
 }
 
-nk_error_t capture_names_map_init(nk_capture_names_map_t** out_map) {
+static nk_error_t capture_names_map_init(nk_capture_names_map_t** out_map) {
   nk_capture_names_map_t* map = (nk_capture_names_map_t*)malloc(sizeof(nk_capture_names_map_t));
   if (map == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
@@ -156,7 +156,8 @@ static nk_error_t capture_names_map_rehash(nk_capture_names_map_t* map, size_t n
   return NK_SUCCESS;
 }
 
-nk_error_t capture_names_map_get(const nk_capture_names_map_t* map, const nk_pbuf_t* name_buf, size_t* out_index) {
+static nk_error_t
+capture_names_map_get(const nk_capture_names_map_t* map, const nk_pbuf_t* name_buf, size_t* out_index) {
   if (map == NULL || map->buckets_len == 0) {
     return NK_ERR_UNDEFINED_BACK_REF;
   }
@@ -179,7 +180,8 @@ nk_error_t capture_names_map_get(const nk_capture_names_map_t* map, const nk_pbu
   return NK_ERR_UNDEFINED_BACK_REF;
 }
 
-nk_error_t capture_names_map_put(nk_capture_names_map_t* map, const nk_pbuf_t* name_buf, size_t capture_entry_index) {
+static nk_error_t
+capture_names_map_put(nk_capture_names_map_t* map, const nk_pbuf_t* name_buf, size_t capture_entry_index) {
   bool rehash = false;
   if (!should_rehash_after_put(map, &rehash)) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
