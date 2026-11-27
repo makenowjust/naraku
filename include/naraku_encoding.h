@@ -783,8 +783,38 @@ size_t nk_encoding_case_map_code(
 //
 // ============================================================================
 
-/*
- * The boundaries of the grapheme clusters of a text, by the charset of a mode:
+/**
+ * The state of a forward scan of the grapheme clusters at a boundary: what the
+ * rules need of the text before it (opaque). The state at the start of the
+ * text is `NK_GRAPHEME_STATE_INIT`.
+ */
+typedef struct {
+  uint32_t value;
+} nk_grapheme_state_t;
+
+/** The state at the start of the text. */
+#define NK_GRAPHEME_STATE_INIT {0}
+
+/**
+ * Returns the length of the grapheme cluster at `p` (0 when `n` is 0): the
+ * offset of the next boundary. `p[0..n)` is the text from a boundary to the end
+ * of the text, and `*state` is the state at the boundary (from the previous
+ * call, or `NK_GRAPHEME_STATE_INIT` at the start of the text); it is updated to
+ * the state at the next boundary. `state` may be NULL for `p` at the start of
+ * the text.
+ *
+ * The clusters of a text are found by calling it from the start with the same
+ * `state`:
+ *
+ *     nk_grapheme_state_t state = NK_GRAPHEME_STATE_INIT;
+ *     for (size_t i = 0; i < n;) {
+ *       size_t len = nk_encoding_grapheme_next(enc, m, &state, p + i, n - i);
+ *       // the cluster p[i..i + len)
+ *       i += len;
+ *     }
+ *
+ * The boundaries of the grapheme clusters (here and in the functions below),
+ * by the charset of the mode:
  *
  * - An encoding of Unicode codes (`NK_SCHEME_FLAG_UNICODE_CODES`), in both
  *   modes: the extended grapheme clusters of UAX #29 (Unicode Text
@@ -805,36 +835,6 @@ size_t nk_encoding_case_map_code(
  * The functions take the whole text `p[0..n)` (or the rest of it from a
  * boundary): the boundary at a position depends on the characters before and
  * after it.
- */
-
-/**
- * The state of a forward scan of the grapheme clusters at a boundary: what the
- * rules need of the text before it (opaque). The state at the start of the
- * text is `NK_GRAPHEME_STATE_INIT`.
- */
-typedef struct {
-  uint32_t value;
-} nk_grapheme_state_t;
-
-#define NK_GRAPHEME_STATE_INIT {0}
-
-/**
- * Returns the length of the grapheme cluster at `p` (0 when `n` is 0): the
- * offset of the next boundary. `p[0..n)` is the text from a boundary to the end
- * of the text, and `*state` is the state at the boundary (from the previous
- * call, or `NK_GRAPHEME_STATE_INIT` at the start of the text); it is updated to
- * the state at the next boundary. `state` may be NULL for `p` at the start of
- * the text.
- *
- * The clusters of a text are found by calling it from the start with the same
- * `state`:
- *
- *     nk_grapheme_state_t state = NK_GRAPHEME_STATE_INIT;
- *     for (size_t i = 0; i < n;) {
- *       size_t len = nk_encoding_grapheme_next(enc, m, &state, p + i, n - i);
- *       // the cluster p[i..i + len)
- *       i += len;
- *     }
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_grapheme_next(

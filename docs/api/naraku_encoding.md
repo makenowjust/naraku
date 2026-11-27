@@ -849,6 +849,172 @@ conditions of the mappings). `NK_CASEMAP_CAPITALIZE` capitalizes the code as
 the first character (its titlecase, or the downcase for Georgian Mtavruli).
 Returns 0 for an invalid tailoring (see `nk_encoding_case_map`).
 
+## `nk_grapheme_state_t`
+
+```c
+typedef struct {
+  uint32_t value;
+} nk_grapheme_state_t;
+```
+
+The state of a forward scan of the grapheme clusters at a boundary: what the
+rules need of the text before it (opaque). The state at the start of the
+text is `NK_GRAPHEME_STATE_INIT`.
+
+## `NK_GRAPHEME_STATE_INIT`
+
+```c
+#define NK_GRAPHEME_STATE_INIT {0}
+```
+
+The state at the start of the text.
+
+## `nk_encoding_grapheme_next`
+
+```c
+size_t nk_encoding_grapheme_next(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_grapheme_state_t* state,
+  const uint8_t* p,
+  size_t n
+);
+```
+
+Returns the length of the grapheme cluster at `p` (0 when `n` is 0): the
+offset of the next boundary. `p[0..n)` is the text from a boundary to the end
+of the text, and `*state` is the state at the boundary (from the previous
+call, or `NK_GRAPHEME_STATE_INIT` at the start of the text); it is updated to
+the state at the next boundary. `state` may be NULL for `p` at the start of
+the text.
+
+The clusters of a text are found by calling it from the start with the same
+`state`:
+
+    nk_grapheme_state_t state = NK_GRAPHEME_STATE_INIT;
+    for (size_t i = 0; i < n;) {
+      size_t len = nk_encoding_grapheme_next(enc, m, &state, p + i, n - i);
+      // the cluster p[i..i + len)
+      i += len;
+    }
+
+The boundaries of the grapheme clusters (here and in the functions below),
+by the charset of the mode:
+
+- An encoding of Unicode codes (`NK_SCHEME_FLAG_UNICODE_CODES`), in both
+  modes: the extended grapheme clusters of UAX #29 (Unicode Text
+  Segmentation) of the version of Unicode of Naraku.
+- The compat mode of another encoding: CR LF, or one character (as Ruby's
+  `(?>\r\n|(?m:.))`).
+- The consistent mode of another encoding: the codes are mapped to their
+  characters of Unicode (a code may map to several, e.g. a flag of the
+  emoji of a Japanese mobile carrier to two regional indicators), the
+  boundaries of UAX #29 are found in the characters, and the ones in the
+  middle of a code are dropped. A code without a character of Unicode is a
+  cluster by itself.
+
+In every mode, an invalid unit (a step of `nk_scheme_next` that is not a
+valid character) is a cluster by itself. The start and the end of the text
+are boundaries, and a boundary is always the head of a character.
+
+The functions take the whole text `p[0..n)` (or the rest of it from a
+boundary): the boundary at a position depends on the characters before and
+after it.
+
+## `nk_grapheme_cache_t`
+
+```c
+typedef struct {
+  uint64_t* bits;
+  size_t bits_cap;
+  size_t origin;
+  size_t scanned_to;
+  nk_grapheme_state_t state;
+} nk_grapheme_cache_t;
+```
+
+A cache of the boundaries of the grapheme clusters of a text for
+`nk_encoding_grapheme_is_boundary` and the functions after it (for a match:
+an engine asks whether positions are boundaries).
+
+The caller owns the storage of `bits` (`bits_cap` words) and initializes
+the cache with `nk_grapheme_cache_init`. A cache is valid only for the same
+`(enc, m, p, n)`. The first question sets `origin`: the question goes back
+once, to a boundary before the position that does not depend on the text
+before it. The cache then records the boundaries from `origin`, extending
+them forward as the questions need: bit `i % 64` of `bits[i / 64]` is the
+position `origin + i`, for `i` less than `bits_cap * 64`. A question about a
+position that the cache does not cover (before `origin`, or beyond the
+storage when the scan has gone past it) is answered without the cache.
+
+The fields are read and written by the functions only.
+
+- `origin`: The position of `bits[0]` (SIZE_MAX before the first question).
+- `scanned_to`: The last boundary found: the boundaries from `origin` to it are recorded (within the storage).
+- `state`: The state at `scanned_to`.
+
+## `nk_grapheme_cache_init`
+
+```c
+void nk_grapheme_cache_init(nk_grapheme_cache_t* cache, uint64_t* bits, size_t bits_cap);
+```
+
+Initializes `cache` with the storage `bits` of `bits_cap` words (`bits` may
+be NULL with no words: the cache then keeps only the last boundary found).
+The storage need not be initialized.
+
+## `nk_encoding_grapheme_is_boundary`
+
+```c
+bool nk_encoding_grapheme_is_boundary(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  const uint8_t* p,
+  size_t n,
+  size_t pos,
+  nk_grapheme_cache_t* cache
+);
+```
+
+Returns whether the position `pos` (at most `n`) of the text `p[0..n)` is a
+boundary of the grapheme clusters. `cache` may be NULL (each question then
+goes back to a boundary that does not depend on the text before it, which
+may be far for a long run of regional indicators).
+
+## `nk_encoding_grapheme_next_boundary`
+
+```c
+size_t nk_encoding_grapheme_next_boundary(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  const uint8_t* p,
+  size_t n,
+  size_t pos,
+  nk_grapheme_cache_t* cache
+);
+```
+
+Returns the first boundary after the position `pos` (`n` when `pos` is `n`
+or more): the end of the grapheme cluster at `pos` when `pos` is a boundary.
+`cache` may be NULL.
+
+## `nk_encoding_grapheme_prev_boundary`
+
+```c
+size_t nk_encoding_grapheme_prev_boundary(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  const uint8_t* p,
+  size_t n,
+  size_t pos,
+  nk_grapheme_cache_t* cache
+);
+```
+
+Returns the last boundary before the position `pos` (0 when `pos` is 0): the
+head of the grapheme cluster that has the character before `pos`. `pos` is
+at most `n`. `cache` may be NULL.
+
 ## Declarations without a description
 
 - `nk_encoding_*` (94 variables)
