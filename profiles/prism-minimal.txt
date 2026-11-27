@@ -2,7 +2,7 @@
 # only the encodings of prism's minimal build (PRISM_ENCODING_EXCLUDE_FULL:
 # UTF-8, US-ASCII, ASCII-8BIT, EUC-JP and Windows-31J) and the sets of their
 # compat charsets.
-src/encoding/scheme.c
+src/encoding/scheme/next.c
 src/prism/prism.c
 src/encoding/charset/constant_start.c
 src/encoding/charset/unicode_ctype.c

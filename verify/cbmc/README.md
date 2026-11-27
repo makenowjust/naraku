@@ -1,7 +1,7 @@
 # Proofs of the scheme API with CBMC
 
 The harnesses in `proofs/` prove the properties of the scheme API
-(`include/naraku_scheme.h`, `src/encoding/scheme.c`) with [CBMC](https://www.cprover.org/cbmc/),
+(`include/naraku_scheme.h`, `src/encoding/scheme/*.c`) with [CBMC](https://www.cprover.org/cbmc/),
 the bounded model checker: for all the bytes (and positions, codes, indexes)
 that satisfy the assumptions of a harness, not only for the inputs of a test.
 Each harness runs once for each scheme.
@@ -59,7 +59,7 @@ CESU-8 (more than two characters of the maximum length, and more than the
 the contract of `nk_scheme_next` (below), where the length of a character only
 bounds a step. The bounds are in the `Makefile` (`BOUND_*`).
 
-| Harness | Functions (src/encoding/scheme.c unless noted) | Length | Properties |
+| Harness | Functions (src/encoding/scheme/*.c unless noted) | Length | Properties |
 |---|---|---|---|
 | `scheme_info` | `nk_scheme_info`, `nk_scheme_can_be_non_first_byte`, `nk_scheme_info_is_single_byte_char` (header) | up to the maximum length | `min_len <= max_len <= NK_SCHEME_MAX_CHAR_LEN`; the scheme is implemented; a byte is in the set of the single-byte characters iff it is a valid character by itself; every byte after the first byte of a valid character can be a non-first byte |
 | `next` | `nk_scheme_next` (and the decoders it calls) | any | `1 <= len <= n` and `len <= max_len`; the result depends only on the window; a valid character: no missing bytes, at least `min_len` (the fixed width in a fixed-width scheme), the same without the bytes after it, its proper prefixes are incomplete (except in WTF-16), a Unicode code is at most U+10FFFF and not a surrogate (except in WTF), another code is the bytes packed big endian, and encoding the code gives back the bytes; an invalid or incomplete character: code 0 and the minimal unit; an incomplete character: `1 <= missing` and `n + missing <= max_len`, and its proper prefixes are incomplete; ASCII bytes (in an ASCII-compatible scheme), the single-byte characters and the bytes below `single_byte_below` are characters by themselves |
@@ -106,7 +106,7 @@ valid character, or wrong missing bytes).
 ## When a function changes
 
 1. Find the harnesses of the function in the table (a function of the header
-   or of `src/encoding/scheme.c` may be in several rows: the decoders are under
+   or of `src/encoding/scheme/*.c` may be in several rows: the decoders are under
    `next`, and `nk_scheme_next` is the reference of most harnesses, so a
    change of a decoder needs all the harnesses of its scheme).
 2. Run them, and their reachability check, for the schemes the change can

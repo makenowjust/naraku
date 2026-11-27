@@ -265,7 +265,7 @@ same in 31.1): the `:emacs-mule-id` of each charset in
 `emacs_mule_char` in `src/coding.c`. Emacs writes an id A0..DF after 9A,
 E0..EF after 9B, F0..F4 after 9C and F5..FE after 9D, and reads a private id
 of one dimension (A0..EF) after 9A or 9B, and of two dimensions (F0..FE) after
-9C or 9D (as `src/encoding/scheme.c` reads them); each leading code of an id
+9C or 9D (as `src/encoding/scheme/next.c` reads them); each leading code of an id
 is a slot of its own (`tools/compat/special.rb`). Emacs's files are under the
 GPL and are not used as data: only the ids and the code-spaces of its
 character sets are taken from them. The files and their SHA-256:

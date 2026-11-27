@@ -10,7 +10,7 @@ Naraku is a Ruby/Onigmo-compatible regular expression engine implemented in C.
   - Core implementation (C99, no dependency on Ruby):
     - parser/lexer: `src/syntax/parse.c`
     - errors/warnings: `src/error.c`
-    - schemes (bytes and codes): `src/encoding/scheme.c`
+    - schemes (bytes and codes): `src/encoding/scheme/*.c`
     - charsets and encodings: `src/encoding/charset/*.c`, `src/encoding/encoding.c`, `src/encoding/prop.c`
     - node handling: `src/syntax/node.c`
 - `ext/naraku/`, `lib/`

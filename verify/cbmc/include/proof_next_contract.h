@@ -92,7 +92,7 @@ nk_char_t proof_next_by_contract(nk_scheme_t s, const uint8_t* p, size_t n) {
 }
 
 /**
- * Replaces `ascii_prefix` (static in src/encoding/scheme.c, which reads 8 bytes at a
+ * Replaces `ascii_prefix` (static in src/encoding/scheme/sequence.c, which reads 8 bytes at a
  * time): the length of the longest prefix of ASCII bytes of `p[0..n)`, from
  * the lengths of the runs of ASCII bytes that `proof_next_choose` counts a
  * byte at a time. The proof of word_paths shows that `ascii_prefix` returns

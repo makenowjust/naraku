@@ -3,7 +3,7 @@
 # --unsigned-overflow-check reports. A proof whose only failed properties
 # match these lines holds.
 #
-# utf_8_lead_bytes (src/encoding/scheme.c) sums the 8 bytes of a word, each 0 or 1, into
+# utf_8_lead_bytes (src/encoding/scheme/sequence.c) sums the 8 bytes of a word, each 0 or 1, into
 # the top byte of the product with 0x0101010101010101; the bits above the
 # 64 bits of the product are dropped on purpose.
 arithmetic overflow on unsigned \* in cont \* 0x101010101010101ull
