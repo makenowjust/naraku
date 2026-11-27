@@ -7,6 +7,8 @@ require 'rake/file_utils'
 require 'rbconfig'
 require 'shellwords'
 
+require_relative 'tools/generated_files'
+
 UNICODE_VERSION = '17.0.0'
 # The older versions of Unicode that the Unicode charset answers for (only
 # whether a code is uppercase or titlecase, for the parsers of older versions
@@ -180,103 +182,74 @@ CONVERTER_RUBY_VERSION = '4.0.10'
 # The command to load the test files (the tests run on the Ruby running rake).
 TEST_LOADER = 'Dir.glob("test/**/*_test.rb").sort.each { require File.expand_path(it) }'
 
+# The inputs of the generators besides their scripts: the libraries they
+# require and the data they read (the UCD of each version, the mapping tables).
+def ucd_files(*versions) = versions.flat_map { Dir["data/unicode/#{it}/**/*"] }.select { File.file?(it) }.sort
+
+UNICODE_INPUTS = [*UNICODE_RUBY_SOURCES, *ucd_files(UNICODE_VERSION)].freeze
+UNICODE_VERSIONS_INPUTS = [*UNICODE_RUBY_SOURCES, *ucd_files(UNICODE_VERSION, *UNICODE_OLDER_VERSIONS)].freeze
+COMPAT_INPUTS = [
+  'tools/compat_charset.rb', 'tools/compat_rules.rb', 'tools/constant_start.rb', *FileList['tools/compat/*.rb'],
+  *FileList['tools/compat/mappings/**/*'].select { File.file?(it) }, *UNICODE_INPUTS
+].freeze
+
+# The generated headers: target => the generator (`ruby SCRIPT ARGS... > target`),
+# its inputs besides the script (`inputs`), and the group of the files
+# generated in one process (`group`; by default the file alone). See
+# tools/generated_files.rb.
 GENERATED_HEADER_RULES = {
   'include/naraku_cprop_names.h' => {
-    deps: ['tools/gen_cprop_names.rb', *UNICODE_RUBY_SOURCES],
-    command: "ruby tools/gen_cprop_names.rb --header #{UNICODE_VERSION} > include/naraku_cprop_names.h",
+    script: 'tools/gen_cprop_names.rb', args: ['--header', UNICODE_VERSION], inputs: UNICODE_INPUTS
   },
   'src/.gen/name2cprop.gen.h' => {
-    deps: ['tools/gen_cprop_names.rb', *UNICODE_RUBY_SOURCES],
-    command: "ruby tools/gen_cprop_names.rb #{UNICODE_VERSION} > src/.gen/name2cprop.gen.h",
+    script: 'tools/gen_cprop_names.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
   },
   'src/.gen/cprop_range_unicode.gen.h' => {
-    deps: ['tools/gen_cprop_range.rb', *UNICODE_RUBY_SOURCES],
-    command: "ruby tools/gen_cprop_range.rb #{UNICODE_VERSION} --unicode > src/.gen/cprop_range_unicode.gen.h",
+    script: 'tools/gen_cprop_range.rb', args: [UNICODE_VERSION, '--unicode'], inputs: UNICODE_INPUTS
   },
   'src/.gen/ctype_unicode.gen.h' => {
-    deps: ['tools/gen_cprop_range.rb', *UNICODE_RUBY_SOURCES],
-    command: "ruby tools/gen_cprop_range.rb #{UNICODE_VERSION} --unicode-ctype > src/.gen/ctype_unicode.gen.h",
+    script: 'tools/gen_cprop_range.rb', args: [UNICODE_VERSION, '--unicode-ctype'], inputs: UNICODE_INPUTS
   },
   'src/.gen/case_map_unicode.gen.h' => {
-    deps: ['tools/gen_case_map.rb', *UNICODE_RUBY_SOURCES],
-    command: "ruby tools/gen_case_map.rb #{UNICODE_VERSION} --unicode > src/.gen/case_map_unicode.gen.h",
+    script: 'tools/gen_case_map.rb', args: [UNICODE_VERSION, '--unicode'], inputs: UNICODE_INPUTS
+  },
+  'src/.gen/case_info_unicode.gen.h' => {
+    script: 'tools/gen_case_map.rb', args: [UNICODE_VERSION, '--unicode-lookup'], inputs: UNICODE_INPUTS
   },
   'include/naraku_unicode_versions.h' => {
-    deps: ['tools/gen_unicode_versions.rb', *UNICODE_RUBY_SOURCES],
-    command: "ruby tools/gen_unicode_versions.rb --header #{UNICODE_VERSION} #{UNICODE_OLDER_VERSIONS.join(' ')} " \
-             '> include/naraku_unicode_versions.h',
+    script: 'tools/gen_unicode_versions.rb', args: ['--header', UNICODE_VERSION, *UNICODE_OLDER_VERSIONS],
+    inputs: UNICODE_VERSIONS_INPUTS
   },
   'src/.gen/upper_or_title_unicode.gen.h' => {
-    deps: ['tools/gen_unicode_versions.rb', *UNICODE_RUBY_SOURCES],
-    command: "ruby tools/gen_unicode_versions.rb #{UNICODE_VERSION} #{UNICODE_OLDER_VERSIONS.join(' ')} " \
-             '> src/.gen/upper_or_title_unicode.gen.h',
+    script: 'tools/gen_unicode_versions.rb', args: [UNICODE_VERSION, *UNICODE_OLDER_VERSIONS],
+    inputs: UNICODE_VERSIONS_INPUTS
   },
   'include/naraku_prism_encodings.h' => {
-    deps: ['tools/gen_prism_encodings.rb', 'tools/prism_encodings.rb'],
-    command: 'ruby tools/gen_prism_encodings.rb --header > include/naraku_prism_encodings.h',
+    script: 'tools/gen_prism_encodings.rb', args: ['--header'], inputs: ['tools/prism_encodings.rb']
   },
   **%w[minimal others].to_h do |group|
     [
       "src/.gen/prism_encodings_#{group}.gen.h",
-      {
-        deps: ['tools/gen_prism_encodings.rb', 'tools/prism_encodings.rb'],
-        command: "ruby tools/gen_prism_encodings.rb --#{group} > src/.gen/prism_encodings_#{group}.gen.h",
-      },
+      { script: 'tools/gen_prism_encodings.rb', args: ["--#{group}"], inputs: ['tools/prism_encodings.rb'] },
     ]
   end,
-  'src/.gen/case_info_unicode.gen.h' => {
-    deps: ['tools/gen_case_map.rb', *UNICODE_RUBY_SOURCES],
-    command: "ruby tools/gen_case_map.rb #{UNICODE_VERSION} --unicode-lookup > src/.gen/case_info_unicode.gen.h",
-  },
-  **COMPAT_CHARSETS.to_h do |name, (symbol, scheme)|
-    [
-      "src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
-      {
-        deps: ['tools/gen_compat_charset.rb', 'tools/compat_charset.rb', 'tools/compat_rules.rb', 'tools/constant_start.rb',
-               *FileList['tools/compat/*.rb'],
-               *FileList['tools/compat/mappings/**/*.{TXT,txt,ucm}'], *UNICODE_RUBY_SOURCES],
-        command: "ruby tools/gen_compat_charset.rb #{UNICODE_VERSION} #{name} #{symbol} #{scheme} " \
-                 "> src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
-      },
-    ]
-  end,
-  # The sets of the codes that begin a constant name of the compat charsets,
-  # apart from them (for the encodings for prism).
-  **COMPAT_CHARSETS.to_h do |name, (symbol, scheme)|
-    [
-      "src/.gen/constant_start_#{symbol.delete_prefix('nk_charset_')}.gen.h",
-      {
-        deps: ['tools/gen_compat_charset.rb', 'tools/compat_charset.rb', 'tools/compat_rules.rb', 'tools/constant_start.rb',
-               *FileList['tools/compat/*.rb'],
-               *FileList['tools/compat/mappings/**/*.{TXT,txt,ucm}'], *UNICODE_RUBY_SOURCES],
-        command: "ruby tools/gen_compat_charset.rb --constant-start #{UNICODE_VERSION} #{name} #{symbol} #{scheme} " \
-                 "> src/.gen/constant_start_#{symbol.delete_prefix('nk_charset_')}.gen.h",
-      },
-    ]
-  end,
-  # The case mapping of strings of the compat charsets, apart from them.
-  **COMPAT_CHARSETS.to_h do |name, (symbol, scheme)|
-    [
-      "src/.gen/case_maps_#{symbol.delete_prefix('nk_charset_')}.gen.h",
-      {
-        deps: ['tools/gen_compat_charset.rb', 'tools/compat_charset.rb', 'tools/compat_rules.rb',
-               *FileList['tools/compat/*.rb'],
-               *FileList['tools/compat/mappings/**/*.{TXT,txt,ucm}'], *UNICODE_RUBY_SOURCES],
-        command: "ruby tools/gen_compat_charset.rb --case-maps #{UNICODE_VERSION} #{name} #{symbol} #{scheme} " \
-                 "> src/.gen/case_maps_#{symbol.delete_prefix('nk_charset_')}.gen.h",
-      },
-    ]
+  # A compat charset, its set of the codes that begin a constant name (for the
+  # encodings for prism), and its case mapping of strings, in separate files.
+  **COMPAT_CHARSETS.each_with_object({}) do |(name, (symbol, scheme)), rules|
+    {
+      "src/.gen/#{symbol.delete_prefix('nk_')}.gen.h" => [],
+      "src/.gen/constant_start_#{symbol.delete_prefix('nk_charset_')}.gen.h" => ['--constant-start'],
+      "src/.gen/case_maps_#{symbol.delete_prefix('nk_charset_')}.gen.h" => ['--case-maps'],
+    }.each do |target, option|
+      rules[target] = { script: 'tools/gen_compat_charset.rb', args: [*option, UNICODE_VERSION, name, symbol, scheme],
+                        inputs: COMPAT_INPUTS, group: "compat #{name}" }
+    end
   end,
   **CONSISTENT_CHARSETS.to_h do |name, (symbol, scheme)|
     [
       "src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
-      {
-        deps: ['tools/gen_consistent_charset.rb', 'tools/compat_charset.rb', 'tools/compat_rules.rb',
-               'tools/constant_start.rb', *FileList['tools/compat/*.rb'],
-               *FileList['tools/compat/mappings/**/*.{TXT,txt,ucm}'], *UNICODE_RUBY_SOURCES],
-        command: "ruby tools/gen_consistent_charset.rb #{UNICODE_VERSION} #{name} #{symbol} #{scheme} " \
-                 "> src/.gen/#{symbol.delete_prefix('nk_')}.gen.h",
-      },
+      { script: 'tools/gen_consistent_charset.rb', args: [UNICODE_VERSION, name, symbol, scheme],
+        inputs: COMPAT_INPUTS },
     ]
   end,
 }.then do |rules|
@@ -284,8 +257,8 @@ GENERATED_HEADER_RULES = {
   charset_headers = rules.keys.grep(%r{\Asrc/\.gen/charset_}).sort
   rules.merge(
     'include/naraku_unfold_limit.h' => {
-      deps: ['tools/gen_unfold_limit.rb', *UNICODE_RUBY_SOURCES, *charset_headers],
-      command: "ruby tools/gen_unfold_limit.rb #{UNICODE_VERSION} #{charset_headers.join(' ')} > include/naraku_unfold_limit.h",
+      script: 'tools/gen_unfold_limit.rb', args: [UNICODE_VERSION, *charset_headers],
+      inputs: [*UNICODE_INPUTS, *charset_headers]
     }
   )
 end.freeze
@@ -304,24 +277,98 @@ def require_ucd
   end
 end
 
-# Runs the command of a rule with its output to `out` (in place of the target).
-def generate(target, rule, out)
-  sh(rule[:command].sub(/> #{Regexp.escape(target)}\z/, "> #{out}"))
+def generated_jobs
+  GENERATED_HEADER_RULES.map do |target, rule|
+    GeneratedFiles::Job.new(target:, script: rule[:script], args: rule[:args], inputs: [rule[:script], *rule[:inputs]],
+                            group: rule.fetch(:group, target))
+  end
 end
 
-GENERATED_HEADER_RULES.each do |target, rule|
-  file target => rule[:deps] do
-    require_ucd
-    mkdir_p File.dirname(target)
-    # Into a temporary file first, so that a failed generator leaves the header as it is.
-    tmp = "#{target}.tmp"
-    begin
-      generate(target, rule, tmp)
-      mv tmp, target
-    ensure
-      rm_f tmp
-    end
+# Loads the data that most generators share, before the processes of the
+# generators fork.
+def preload_generator_data
+  require_relative 'tools/compat_rules'
+  Unicode::CpropCatalog.shared(UNICODE_VERSION)
+  Unicode::CaseMap.shared(UNICODE_VERSION)
+end
+
+# Runs `jobs` into `out_of.call(job)` in parallel and records their
+# fingerprints (`fingerprints`, with the digests of their outputs). Returns the
+# results of `GeneratedFiles.run`.
+def run_generators(jobs, fingerprints, digests, out_of:)
+  require_ucd unless jobs.empty?
+  inputs = jobs.to_h { [it.target, GeneratedFiles.fingerprint(it, digests)] }
+  estimates = fingerprints.transform_values { it['seconds'] }.compact
+  results = GeneratedFiles.run(jobs, out_of:, estimates:, preload: method(:preload_generator_data),
+                                     workers: Integer(ENV.fetch('JOBS', Etc.nprocessors)))
+  results.each do |target, result|
+    next unless result[:ok]
+
+    fingerprints[target] = {
+      'inputs' => inputs.fetch(target), 'output' => GeneratedFiles.file_digest(out_of.call(jobs.find { it.target == target })),
+      'seconds' => result[:seconds].round(3)
+    }
   end
+  results
+end
+
+# Whether the generated file is older than an input (when its generation has
+# no fingerprint, as in a fresh clone: the files of the repository are taken as
+# they are when they are not older than the inputs).
+def older_than_inputs?(job)
+  !File.exist?(job.target) || job.inputs.any? { File.exist?(it) && File.mtime(it) > File.mtime(job.target) }
+end
+
+# Generates the headers whose inputs have changed since their last generation
+# (all with `FORCE=1`). A header that the generator of another one reads (the
+# charsets for NK_MAX_UNFOLD_ITEMS) is generated before it.
+def codegen
+  fingerprints = GeneratedFiles.load_fingerprints
+  force = ENV['FORCE'] == '1'
+  pending = generated_jobs
+  until pending.empty?
+    targets = pending.to_set(&:target)
+    ready, pending = pending.partition { |job| job.inputs.none? { targets.include?(it) && it != job.target } }
+    digests = {}
+    stale = ready.select do |job|
+      record = fingerprints[job.target]
+      next true if force || !File.exist?(job.target)
+      next older_than_inputs?(job) unless record
+
+      record['inputs'] != GeneratedFiles.fingerprint(job, digests) ||
+        record['output'] != (digests[job.target] ||= GeneratedFiles.file_digest(job.target))
+    end
+    stale.each { puts "generating #{it.target}" }
+    results = run_generators(stale, fingerprints, digests, out_of: :target.to_proc)
+    GeneratedFiles.save_fingerprints(fingerprints)
+    abort 'Some generators failed.' unless results.values.all? { it[:ok] }
+  end
+end
+
+# Checks that the generated headers are the output of their generators: the
+# ones whose inputs have not changed since they were last checked or generated
+# are compared by the digest of that output (all are generated again with
+# FORCE=1).
+def check_generated
+  out_dir = 'build/check_generated'
+  fingerprints = GeneratedFiles.load_fingerprints
+  force = ENV['FORCE'] == '1'
+  digests = {}
+  jobs = generated_jobs
+  to_run = jobs.reject do |job|
+    !force && fingerprints.dig(job.target, 'inputs') == GeneratedFiles.fingerprint(job, digests)
+  end
+  out_of = ->(job) { File.join(out_dir, job.target) }
+  to_run.each { FileUtils.rm_f(out_of.call(it)) }
+  puts "generating #{to_run.size} of #{jobs.size} headers (the others have the same inputs as when last generated)"
+  results = run_generators(to_run, fingerprints, digests, out_of:)
+  GeneratedFiles.save_fingerprints(fingerprints)
+  abort 'Some generators failed.' unless results.values.all? { it[:ok] }
+  stale = jobs.filter_map do |job|
+    job.target unless fingerprints.dig(job.target, 'output') == GeneratedFiles.file_digest(job.target)
+  end
+  abort "The generated headers differ from the generators: #{stale.join(', ')}" unless stale.empty?
+  puts 'The generated headers match the generators.'
 end
 
 # Builds libnaraku.a and the CRuby extension with ASan, and runs the CRuby tests.
@@ -366,8 +413,8 @@ def run_cbmc
 end
 
 namespace :naraku do
-  desc 'Generate Unicode/cprop headers'
-  task codegen: GENERATED_HEADERS
+  desc 'Generate the headers whose inputs have changed (all with FORCE=1; JOBS=N processes)'
+  task(:codegen) { codegen }
 
   desc "Check the mappings of the compat charsets against Ruby #{CONVERTER_RUBY_VERSION}'s converters"
   task :check_mappings do
@@ -380,20 +427,8 @@ namespace :naraku do
   # The generated headers are in the repository, so that building Naraku does
   # not need Ruby. This task checks that they are the same as the output of the
   # generators.
-  desc 'Check that the generated headers in the repository match the generators'
-  task :check_generated do
-    require_ucd
-    out_dir = 'build/check_generated'
-    rm_rf out_dir
-    stale = GENERATED_HEADER_RULES.filter_map do |target, rule|
-      out = File.join(out_dir, target)
-      mkdir_p File.dirname(out)
-      generate(target, rule, out)
-      target unless FileUtils.compare_file(target, out)
-    end
-    abort "The generated headers differ from the generators: #{stale.join(', ')}" unless stale.empty?
-    puts 'The generated headers match the generators.'
-  end
+  desc 'Check that the generated headers in the repository match the generators (all with FORCE=1; JOBS=N)'
+  task(:check_generated) { check_generated }
 
   desc 'Build libnaraku.a (C build)'
   task build_lib: :codegen do
