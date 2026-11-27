@@ -111,8 +111,21 @@ $(TEST_C_DIR)/test/%.o: test/c/%.c Makefile $(HEADERS) $(TEST_C_HEADERS)
 	$(Q) $(CC) $(CPPFLAGS) $(CFLAGS) $(TEST_C_FLAGS) -c -o $@ $<
 
 .PHONY: test-c
-test-c: $(TEST_C_DIR)/naraku_test
+test-c: $(TEST_C_DIR)/naraku_test check-public-headers
 	$(TEST_C_DIR)/naraku_test $(TEST_C_ARGS)
+
+# The public headers (include/*.h) do not read the internal ones
+# (include/internal/*.h): a translation unit of all the public headers
+# compiles, and none of the headers it reads (`-H`) is internal.
+PUBLIC_HEADERS := $(sort $(wildcard include/*.h))
+
+.PHONY: check-public-headers
+check-public-headers:
+	$(ECHO) "checking that the public headers do not read the internal ones"
+	$(Q) read=`printf '#include <%s>\n' $(notdir $(PUBLIC_HEADERS)) | \
+	  $(CC) $(CPPFLAGS) $(CFLAGS) -x c -fsyntax-only -H - 2>&1` || { echo "$$read"; exit 1; }; \
+	  internal=`echo "$$read" | grep 'include/internal/'`; \
+	  if [ -n "$$internal" ]; then echo "a public header reads an internal header:"; echo "$$internal"; exit 1; fi
 
 .PHONY: format
 format:

@@ -648,6 +648,9 @@ task format: ['naraku:format', 'ruby:format']
 namespace :naraku do
   desc 'Check that the sources of each profile (profiles/*.txt) build and link alone'
   task(:check_profiles) { sh 'make', 'check-profiles' }
+
+  desc 'Check that the public headers compile without the internal ones (include/internal; also run by test_c)'
+  task(:check_public_headers) { sh 'make', 'check-public-headers' }
 end
 
 desc 'Show available Rake tasks'
