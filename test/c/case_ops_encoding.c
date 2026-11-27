@@ -99,7 +99,7 @@ static bool get_op(case_call_t* call, const char* text, nk_casemap_op_t* out) {
 }
 
 // A property by its name (a word, or a quoted text for a name with spaces or `=`).
-static bool get_prop(case_call_t* call, const char* name, nk_cprop_t* out) {
+static bool get_prop(case_call_t* call, const char* name, nk_char_prop_t* out) {
   size_t len = strlen(name);
   const uint8_t* p = (const uint8_t*)name;
   if (name[0] == '\'') {
@@ -399,7 +399,7 @@ static void op_byte_predicate(case_call_t* call) {
 static void op_has(case_call_t* call) {
   ENC(0);
   uint32_t code;
-  nk_cprop_t cprop;
+  nk_char_prop_t cprop;
   nk_charset_mode_t m;
   if (case_hex(call, call->args[1], &code) && get_prop(call, call->args[2], &cprop) && get_mode(call, "mode", &m)) {
     case_result_bool(call, NULL, nk_encoding_has(enc, m, code, cprop));
@@ -411,7 +411,7 @@ static void op_has_same_as(case_call_t* call) {
   ENC(0);
   const nk_encoding_t* other = case_encoding(call, call->args[1]);
   uint32_t code;
-  nk_cprop_t cprop;
+  nk_char_prop_t cprop;
   nk_charset_mode_t m;
   if (
     other != NULL && case_hex(call, call->args[2], &code) && get_prop(call, call->args[3], &cprop) &&
@@ -456,7 +456,7 @@ static void op_parse_char_prop(case_call_t* call) {
 // prop_kind ENCODING PROPERTY [mode=] => unsupported | static | derived
 static void op_prop_kind(case_call_t* call) {
   ENC(0);
-  nk_cprop_t cprop;
+  nk_char_prop_t cprop;
   nk_charset_mode_t m;
   static const char* const kinds[] = {"unsupported", "static", "derived"};
   if (get_prop(call, call->args[1], &cprop) && get_mode(call, "mode", &m)) {
@@ -475,7 +475,7 @@ static void op_prop_id(case_call_t* call) {
       return;
     }
   }
-  nk_cprop_t cprop;
+  nk_char_prop_t cprop;
   nk_error_t err = nk_prop_lookup(p, len, &cprop);
   if (err == NK_SUCCESS) {
     case_result_int(call, NULL, cprop);
@@ -486,8 +486,8 @@ static void op_prop_id(case_call_t* call) {
 
 // same_prop NAME OTHER => BOOL (the names resolve to the same property)
 static void op_same_prop(case_call_t* call) {
-  nk_cprop_t a;
-  nk_cprop_t b;
+  nk_char_prop_t a;
+  nk_char_prop_t b;
   if (get_prop(call, call->args[0], &a) && get_prop(call, call->args[1], &b)) {
     case_result_bool(call, NULL, a == b);
   }
@@ -500,7 +500,7 @@ typedef struct {
 } prop_ranges_t;
 
 static bool get_ranges(case_call_t* call, const nk_encoding_t* enc, const char* key, prop_ranges_t* out) {
-  nk_cprop_t cprop;
+  nk_char_prop_t cprop;
   nk_charset_mode_t m;
   if (!get_prop(call, call->args[1], &cprop) || !get_mode(call, key, &m)) {
     return false;
@@ -570,7 +570,7 @@ static void op_prop_end_range(case_call_t* call) {
 // prop_ends_have ENCODING PROPERTY [mode=] => BOOL (`has` is true at both ends of every range)
 static void op_prop_ends_have(case_call_t* call) {
   ENC(0);
-  nk_cprop_t cprop;
+  nk_char_prop_t cprop;
   nk_charset_mode_t m;
   prop_ranges_t r;
   if (get_prop(call, call->args[1], &cprop) && get_mode(call, "mode", &m) && get_ranges(call, enc, "mode", &r)) {

@@ -62,7 +62,7 @@ typedef struct {
     } char_type;
     struct {
       bool is_positive;
-      nk_cprop_t cprop;
+      nk_char_prop_t cprop;
     } char_prop;
     struct {
       nk_ref_target_kind_t target_kind;
@@ -1345,20 +1345,21 @@ static inline bool lex_escaped_char_type(uint32_t code, token_t* out_token) {
  *   Greek, Cyrillic, Hiragana, Katakana and Han.
  * - The compat mode with the other schemes: the POSIX names.
  */
-static bool char_prop_name_allowed(nk_charset_mode_t mode, nk_scheme_t scheme, nk_cprop_t cprop) {
-  if (cprop > NK_MAX_CPROP) {
+static bool char_prop_name_allowed(nk_charset_mode_t mode, nk_scheme_t scheme, nk_char_prop_t cprop) {
+  if (cprop > NK_MAX_CHAR_PROP) {
     return false;
   }
   nk_scheme_flag_t flags = nk_scheme_info(scheme)->flags;
   if (mode == NK_CHARSET_CONSISTENT || (flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0) {
-    return cprop != NK_CPROP_NEWLINE;
+    return cprop != NK_CHAR_PROP_NEWLINE;
   }
-  if (cprop >= NK_CPROP_ALPHA && cprop <= NK_CPROP_PUNCT) {
-    return cprop != NK_CPROP_XPOSIXPUNCT;
+  if (cprop >= NK_CHAR_PROP_ALPHA && cprop <= NK_CHAR_PROP_PUNCT) {
+    return cprop != NK_CHAR_PROP_XPOSIXPUNCT;
   }
   if ((flags & NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES) != 0) {
-    return cprop == NK_CPROP_SCRIPT_LATIN || cprop == NK_CPROP_SCRIPT_GREEK || cprop == NK_CPROP_SCRIPT_CYRILLIC ||
-           cprop == NK_CPROP_SCRIPT_HIRAGANA || cprop == NK_CPROP_SCRIPT_KATAKANA || cprop == NK_CPROP_SCRIPT_HAN;
+    return cprop == NK_CHAR_PROP_SCRIPT_LATIN || cprop == NK_CHAR_PROP_SCRIPT_GREEK ||
+           cprop == NK_CHAR_PROP_SCRIPT_CYRILLIC || cprop == NK_CHAR_PROP_SCRIPT_HIRAGANA ||
+           cprop == NK_CHAR_PROP_SCRIPT_KATAKANA || cprop == NK_CHAR_PROP_SCRIPT_HAN;
   }
   return false;
 }
@@ -1370,7 +1371,7 @@ static bool char_prop_name_allowed(nk_charset_mode_t mode, nk_scheme_t scheme, n
  * selected by the `v` flag at this position and on the scheme (e.g. `\p{Lu}`
  * is an error in Shift_JIS, and `(?v)\p{Lu}` is valid).
  */
-static nk_error_t resolve_char_prop(nk_parser_t* parser, const nk_pbuf_t* name_buf, nk_cprop_t* out_cprop) {
+static nk_error_t resolve_char_prop(nk_parser_t* parser, const nk_pbuf_t* name_buf, nk_char_prop_t* out_cprop) {
   uint8_t ascii_bytes[256];
   size_t ascii_bytes_len = 0;
 

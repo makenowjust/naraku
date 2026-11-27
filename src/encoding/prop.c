@@ -86,7 +86,7 @@ static nk_error_t lookup_name(const uint8_t* name, size_t n, uint16_t* out_value
   return NK_SUCCESS;
 }
 
-nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_cprop_t* out_cprop) {
+nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_char_prop_t* out_char_prop) {
   uint16_t value;
   nk_error_t err = lookup_name(name, n, &value);
   if (err != NK_SUCCESS) {
@@ -95,7 +95,7 @@ nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_cprop_t* out_cprop) 
   if ((value & CPROP_NAME_STRING_PROP_FLAG) != 0) {
     return NK_ERR_INVALID_CHAR_PROP_NAME;
   }
-  *out_cprop = (nk_cprop_t)value;
+  *out_char_prop = (nk_char_prop_t)value;
   return NK_SUCCESS;
 }
 
@@ -107,7 +107,7 @@ nk_error_t nk_prop_name_lookup(const uint8_t* name, size_t n, nk_prop_name_t* ou
   }
   bool string = (value & CPROP_NAME_STRING_PROP_FLAG) != 0;
   out_prop->kind = string ? NK_PROP_NAME_STRING : NK_PROP_NAME_CHAR;
-  out_prop->cprop = string ? 0 : (nk_cprop_t)value;
+  out_prop->char_prop = string ? 0 : (nk_char_prop_t)value;
   out_prop->string_prop = string ? (nk_string_prop_t)(value & ~CPROP_NAME_STRING_PROP_FLAG) : 0;
   return NK_SUCCESS;
 }

@@ -193,23 +193,27 @@ bool nk_encoding_starts_constant(
   return ink_constant_start_set_contains(cs->constant_start, code);
 }
 
-nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_t cprop) {
+nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t m, nk_char_prop_t char_prop) {
   const ink_charset_t* cs = charset_of(enc, m);
   switch (cs->kind) {
     case INK_CHARSET_KIND_UNICODE:
       // A limited one derives its ranges (as a mapped charset).
-      return INK_CHARSET_UNICODE_IS_LIMITED(cs) ? ink_charset_mapped_prop_kind(cprop)
-                                                : ink_charset_unicode_prop_kind(cprop);
+      return INK_CHARSET_UNICODE_IS_LIMITED(cs) ? ink_charset_mapped_prop_kind(char_prop)
+                                                : ink_charset_unicode_prop_kind(char_prop);
     case INK_CHARSET_KIND_TABLE:
-      return ink_charset_table_find_prop(cs, cprop) != NULL ? NK_PROP_STATIC : NK_PROP_UNSUPPORTED;
+      return ink_charset_table_find_prop(cs, char_prop) != NULL ? NK_PROP_STATIC : NK_PROP_UNSUPPORTED;
     case INK_CHARSET_KIND_MAPPED:
-      return ink_charset_mapped_prop_kind(cprop);
+      return ink_charset_mapped_prop_kind(char_prop);
   }
   return NK_PROP_UNSUPPORTED;
 }
 
-nk_error_t
-nk_encoding_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_t cprop, nk_ranges_t* out_ranges) {
+nk_error_t nk_encoding_prop_ranges(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_char_prop_t char_prop,
+  nk_ranges_t* out_ranges
+) {
   const ink_charset_t* cs = charset_of(enc, m);
   switch (cs->kind) {
     case INK_CHARSET_KIND_UNICODE:
@@ -217,10 +221,10 @@ nk_encoding_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_
         // NK_PROP_DERIVED: use nk_encoding_prop_ranges_cached.
         return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
       }
-      return ink_charset_unicode_prop_ranges(cprop, out_ranges);
+      return ink_charset_unicode_prop_ranges(char_prop, out_ranges);
     case INK_CHARSET_KIND_TABLE:
     {
-      const ink_charset_prop_t* prop = ink_charset_table_find_prop(cs, cprop);
+      const ink_charset_prop_t* prop = ink_charset_table_find_prop(cs, char_prop);
       if (prop == NULL) {
         return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
       }
@@ -243,7 +247,7 @@ nk_encoding_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_
 
 typedef struct {
   const ink_charset_t* charset;
-  nk_cprop_t cprop;
+  nk_char_prop_t char_prop;
   uint32_t* intervals;
   size_t len;
 } prop_cache_entry_t;
@@ -278,18 +282,18 @@ void nk_prop_cache_free(nk_prop_cache_t* cache) {
 nk_error_t nk_encoding_prop_ranges_cached(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
-  nk_cprop_t cprop,
+  nk_char_prop_t char_prop,
   nk_prop_cache_t* cache,
   nk_ranges_t* out_ranges
 ) {
   const ink_charset_t* cs = charset_of(enc, m);
   bool limited = cs->kind == INK_CHARSET_KIND_UNICODE && INK_CHARSET_UNICODE_IS_LIMITED(cs);
   if (cs->kind != INK_CHARSET_KIND_MAPPED && !limited) {
-    return nk_encoding_prop_ranges(enc, m, cprop, out_ranges);
+    return nk_encoding_prop_ranges(enc, m, char_prop, out_ranges);
   }
 
   for (size_t i = 0; i < cache->len; i++) {
-    if (cache->entries[i].charset == cs && cache->entries[i].cprop == cprop) {
+    if (cache->entries[i].charset == cs && cache->entries[i].char_prop == char_prop) {
       out_ranges->len = cache->entries[i].len;
       out_ranges->intervals = cache->entries[i].intervals;
       return NK_SUCCESS;
@@ -308,44 +312,44 @@ nk_error_t nk_encoding_prop_ranges_cached(
 
   uint32_t* intervals;
   size_t len;
-  nk_error_t err = limited ? ink_charset_unicode_limited_prop_ranges(cs, enc->scheme, cprop, &intervals, &len)
-                           : ink_charset_mapped_prop_ranges(cs, cprop, &intervals, &len);
+  nk_error_t err = limited ? ink_charset_unicode_limited_prop_ranges(cs, enc->scheme, char_prop, &intervals, &len)
+                           : ink_charset_mapped_prop_ranges(cs, char_prop, &intervals, &len);
   if (err != NK_SUCCESS) {
     return err;
   }
   cache->entries[cache->len++] =
-    (prop_cache_entry_t){.charset = cs, .cprop = cprop, .intervals = intervals, .len = len};
+    (prop_cache_entry_t){.charset = cs, .char_prop = char_prop, .intervals = intervals, .len = len};
   out_ranges->len = len;
   out_ranges->intervals = intervals;
   return NK_SUCCESS;
 }
 
-bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_cprop_t cprop) {
+bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_char_prop_t char_prop) {
   const ink_charset_t* cs = charset_of(enc, m);
   // The cprops of the POSIX bracket classes and the like have the tables of
   // bits (one lookup, as Onigmo's ctype tables). In the CJK compat charsets,
   // the codes above 0xFF have the cprops of `wide_ctypes` in one interval
   // (word, graph and print, as Onigmo decides them by the length of the code).
-  if (cprop < INK_CTYPE_CPROP_COUNT && cs->byte_ctypes != NULL) {
+  if (char_prop < INK_CTYPE_CPROP_COUNT && cs->byte_ctypes != NULL) {
     if (code < 0x100) {
-      return ((cs->byte_ctypes[code] >> cprop) & 1) != 0;
+      return ((cs->byte_ctypes[code] >> char_prop) & 1) != 0;
     }
-    return ((cs->wide_ctypes >> cprop) & 1) != 0 && code >= cs->wide_first && code <= cs->wide_last;
+    return ((cs->wide_ctypes >> char_prop) & 1) != 0 && code >= cs->wide_first && code <= cs->wide_last;
   }
   // A mapped charset is also the compat charset of an encoding without Onigmo
   // behavior to keep (Shift_JIS-2004).
   if (cs->kind == INK_CHARSET_KIND_MAPPED) {
-    return ink_charset_mapped_has(cs, code, cprop);
+    return ink_charset_mapped_has(cs, code, char_prop);
   }
   if (cs->kind == INK_CHARSET_KIND_UNICODE && INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
-    return ink_charset_unicode_limited_has(cs, enc->scheme, code, cprop);
+    return ink_charset_unicode_limited_has(cs, enc->scheme, code, char_prop);
   }
-  if (cprop < INK_CTYPE_CPROP_COUNT && cs->kind == INK_CHARSET_KIND_UNICODE) {
-    return ink_charset_unicode_has_ctype(code, cprop);
+  if (char_prop < INK_CTYPE_CPROP_COUNT && cs->kind == INK_CHARSET_KIND_UNICODE) {
+    return ink_charset_unicode_has_ctype(code, char_prop);
   }
 
   nk_ranges_t ranges;
-  if (nk_encoding_prop_ranges(enc, m, cprop, &ranges) != NK_SUCCESS) {
+  if (nk_encoding_prop_ranges(enc, m, char_prop, &ranges) != NK_SUCCESS) {
     return false;
   }
   return ink_ranges_contain(ranges.intervals, ranges.len, code);

@@ -94,7 +94,7 @@ section(:charset) do
 
   puts "static const ink_charset_prop_t #{prefix}_PROPS[] = {"
   table.props.each do |prop|
-    puts "  {NK_CPROP_#{prop.constant_name}, #{prop.ranges.size}, #{prefix}_#{prop.constant_name}},"
+    puts "  {NK_CHAR_PROP_#{prop.constant_name}, #{prop.ranges.size}, #{prefix}_#{prop.constant_name}},"
   end
   puts '};'
   puts

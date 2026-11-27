@@ -22,7 +22,7 @@ def gen_header(cat)
       puts '// ============================================================================='
       puts
     end
-    puts "#define NK_CPROP_#{cprop.constant_name} #{cprop.id}"
+    puts "#define NK_CHAR_PROP_#{cprop.constant_name} #{cprop.id}"
   end
 
   puts
@@ -30,8 +30,8 @@ def gen_header(cat)
   puts '// Constants:'
   puts '// ============================================================================='
   puts
-  puts "#define NK_MAX_CPROP #{cat.cprops.size - 1}"
-  puts "#define NK_MAX_DEFAULT_SUPPORT_CPROP #{cat.max_default_support_cprop_id}"
+  puts "#define NK_MAX_CHAR_PROP #{cat.cprops.size - 1}"
+  puts "#define NK_MAX_DEFAULT_SUPPORT_CHAR_PROP #{cat.max_default_support_cprop_id}"
 
   puts
   puts '// ============================================================================='

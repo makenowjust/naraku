@@ -410,8 +410,8 @@ size_t ink_charset_unicode_unfold(
   return unicode_unfold_all(flags, codes, len, out_items, cap, exact ? len : 1);
 }
 
-nk_prop_kind_t ink_charset_unicode_prop_kind(nk_cprop_t cprop) {
-  return cprop <= NK_MAX_CPROP ? NK_PROP_STATIC : NK_PROP_UNSUPPORTED;
+nk_prop_kind_t ink_charset_unicode_prop_kind(nk_char_prop_t cprop) {
+  return cprop <= NK_MAX_CHAR_PROP ? NK_PROP_STATIC : NK_PROP_UNSUPPORTED;
 }
 
 // The simple mapping (UnicodeData.txt) of a code for `op`, one code.
@@ -479,8 +479,8 @@ size_t ink_charset_unicode_case_map_simple(nk_casemap_op_t op, uint32_t code, ui
   return 1;
 }
 
-nk_error_t ink_charset_unicode_prop_ranges(nk_cprop_t cprop, nk_ranges_t* out_ranges) {
-  if (cprop > NK_MAX_CPROP) {
+nk_error_t ink_charset_unicode_prop_ranges(nk_char_prop_t cprop, nk_ranges_t* out_ranges) {
+  if (cprop > NK_MAX_CHAR_PROP) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }
 

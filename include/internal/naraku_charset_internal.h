@@ -105,7 +105,7 @@ typedef struct {
 } ink_charset_direct_props_code_t;
 
 typedef struct {
-  nk_cprop_t cprop;
+  nk_char_prop_t cprop;
   /** The number of the ranges (`intervals` has `len * 2` codes). */
   size_t len;
   const uint32_t* intervals;
@@ -351,7 +351,7 @@ struct ink_charset {
   const ink_string_props_t* string_props;
 };
 
-/** The cprops 0..15 (from `NK_CPROP_NEWLINE` to `NK_CPROP_PUNCT`) have the tables of bits. */
+/** The cprops 0..15 (from `NK_CHAR_PROP_NEWLINE` to `NK_CHAR_PROP_PUNCT`) have the tables of bits. */
 #define INK_CTYPE_CPROP_COUNT 16
 
 // ============================================================================
@@ -524,8 +524,8 @@ extern const ink_charset_t ink_charset_shift_jis_2004_consistent;
  */
 bool ink_ranges_contain(const uint32_t* intervals, size_t len, uint32_t code);
 
-nk_prop_kind_t ink_charset_unicode_prop_kind(nk_cprop_t cprop);
-nk_error_t ink_charset_unicode_prop_ranges(nk_cprop_t cprop, nk_ranges_t* out_ranges);
+nk_prop_kind_t ink_charset_unicode_prop_kind(nk_char_prop_t cprop);
+nk_error_t ink_charset_unicode_prop_ranges(nk_char_prop_t cprop, nk_ranges_t* out_ranges);
 size_t ink_charset_unicode_fold(nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes);
 size_t ink_charset_unicode_unfold(
   nk_fold_flag_t flags,
@@ -603,7 +603,7 @@ uint32_t ink_charset_unicode_case_conditions(nk_casemap_op_t op, nk_casemap_tail
 size_t ink_charset_unicode_case_map_simple(nk_casemap_op_t op, uint32_t code, uint32_t* out_codes);
 
 /** Whether `code` has `cprop` (less than `INK_CTYPE_CPROP_COUNT`), with one lookup. */
-bool ink_charset_unicode_has_ctype(uint32_t code, nk_cprop_t cprop);
+bool ink_charset_unicode_has_ctype(uint32_t code, nk_char_prop_t cprop);
 
 size_t ink_charset_unicode_case_map(
   nk_casemap_op_t op,
@@ -631,22 +631,26 @@ uint32_t ink_charset_linear_index(ink_charset_linear_form_t form, uint32_t code)
  * `INK_CHARSET_UNMAPPED` if it has none.
  */
 uint32_t ink_charset_mapped_from_unicode_near(const ink_charset_t* cs, uint32_t u, uint32_t original);
-nk_prop_kind_t ink_charset_mapped_prop_kind(nk_cprop_t cprop);
-bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_cprop_t cprop);
+nk_prop_kind_t ink_charset_mapped_prop_kind(nk_char_prop_t cprop);
+bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_char_prop_t cprop);
 /**
  * Derives the ranges of `cprop` in the code space of a mapped charset, into a
  * newly allocated array (`*out_intervals`, 2 entries per range; free it with
  * `free`). Returns `NK_ERR_MEMORY_ALLOCATION_FAILED` on failure.
  */
-nk_error_t
-ink_charset_mapped_prop_ranges(const ink_charset_t* cs, nk_cprop_t cprop, uint32_t** out_intervals, size_t* out_len);
+nk_error_t ink_charset_mapped_prop_ranges(
+  const ink_charset_t* cs,
+  nk_char_prop_t cprop,
+  uint32_t** out_intervals,
+  size_t* out_len
+);
 /**
  * Whether `code` of the scheme `scheme` has `cprop` in the limited Unicode
  * charset `cs` (`INK_CHARSET_UNICODE_IS_LIMITED`): a code up to `max_code` has
  * the properties of its Unicode character, and a code of the scheme above it
  * is Cn.
  */
-bool ink_charset_unicode_limited_has(const ink_charset_t* cs, nk_scheme_t scheme, uint32_t code, nk_cprop_t cprop);
+bool ink_charset_unicode_limited_has(const ink_charset_t* cs, nk_scheme_t scheme, uint32_t code, nk_char_prop_t cprop);
 /**
  * Derives the ranges of `cprop` in the limited Unicode charset `cs` with the
  * scheme `scheme`, as `ink_charset_mapped_prop_ranges`.
@@ -654,12 +658,12 @@ bool ink_charset_unicode_limited_has(const ink_charset_t* cs, nk_scheme_t scheme
 nk_error_t ink_charset_unicode_limited_prop_ranges(
   const ink_charset_t* cs,
   nk_scheme_t scheme,
-  nk_cprop_t cprop,
+  nk_char_prop_t cprop,
   uint32_t** out_intervals,
   size_t* out_len
 );
 
-const ink_charset_prop_t* ink_charset_table_find_prop(const ink_charset_t* cs, nk_cprop_t cprop);
+const ink_charset_prop_t* ink_charset_table_find_prop(const ink_charset_t* cs, nk_char_prop_t cprop);
 size_t ink_charset_table_fold(const ink_charset_t* cs, nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes);
 size_t ink_charset_table_unfold(
   const ink_charset_t* cs,

@@ -193,57 +193,57 @@ static bool ranges_contain(const nk_ranges_t* ranges, uint32_t code) {
 
 // The properties checked on a large charset with a derived property, and on
 // the charsets but the first unit of each by default (all with `--exhaustive`).
-static const nk_cprop_t COMMON_CPROPS[] = {
-  NK_CPROP_NEWLINE,
-  NK_CPROP_ALPHA,
-  NK_CPROP_BLANK,
-  NK_CPROP_CNTRL,
-  NK_CPROP_DIGIT,
-  NK_CPROP_GRAPH,
-  NK_CPROP_LOWER,
-  NK_CPROP_PRINT,
-  NK_CPROP_XPOSIXPUNCT,
-  NK_CPROP_SPACE,
-  NK_CPROP_UPPER,
-  NK_CPROP_XDIGIT,
-  NK_CPROP_WORD,
-  NK_CPROP_ALNUM,
-  NK_CPROP_ASCII,
-  NK_CPROP_PUNCT,
-  NK_CPROP_ANY,
-  NK_CPROP_ASSIGNED,
-  NK_CPROP_SCRIPT_COMMON,
-  NK_CPROP_SCRIPT_LATIN,
-  NK_CPROP_SCRIPT_GREEK,
-  NK_CPROP_SCRIPT_CYRILLIC,
-  NK_CPROP_SCRIPT_HAN,
-  NK_CPROP_SCRIPT_HIRAGANA,
-  NK_CPROP_SCRIPT_KATAKANA,
-  NK_CPROP_SCRIPT_HANGUL,
-  NK_CPROP_GENERAL_CATEGORY_LETTER,
-  NK_CPROP_GENERAL_CATEGORY_UPPERCASE_LETTER,
-  NK_CPROP_GENERAL_CATEGORY_LOWERCASE_LETTER,
-  NK_CPROP_GENERAL_CATEGORY_DECIMAL_NUMBER,
-  NK_CPROP_GENERAL_CATEGORY_PRIVATE_USE,
-  NK_CPROP_GENERAL_CATEGORY_UNASSIGNED,
+static const nk_char_prop_t COMMON_CPROPS[] = {
+  NK_CHAR_PROP_NEWLINE,
+  NK_CHAR_PROP_ALPHA,
+  NK_CHAR_PROP_BLANK,
+  NK_CHAR_PROP_CNTRL,
+  NK_CHAR_PROP_DIGIT,
+  NK_CHAR_PROP_GRAPH,
+  NK_CHAR_PROP_LOWER,
+  NK_CHAR_PROP_PRINT,
+  NK_CHAR_PROP_XPOSIXPUNCT,
+  NK_CHAR_PROP_SPACE,
+  NK_CHAR_PROP_UPPER,
+  NK_CHAR_PROP_XDIGIT,
+  NK_CHAR_PROP_WORD,
+  NK_CHAR_PROP_ALNUM,
+  NK_CHAR_PROP_ASCII,
+  NK_CHAR_PROP_PUNCT,
+  NK_CHAR_PROP_ANY,
+  NK_CHAR_PROP_ASSIGNED,
+  NK_CHAR_PROP_SCRIPT_COMMON,
+  NK_CHAR_PROP_SCRIPT_LATIN,
+  NK_CHAR_PROP_SCRIPT_GREEK,
+  NK_CHAR_PROP_SCRIPT_CYRILLIC,
+  NK_CHAR_PROP_SCRIPT_HAN,
+  NK_CHAR_PROP_SCRIPT_HIRAGANA,
+  NK_CHAR_PROP_SCRIPT_KATAKANA,
+  NK_CHAR_PROP_SCRIPT_HANGUL,
+  NK_CHAR_PROP_GENERAL_CATEGORY_LETTER,
+  NK_CHAR_PROP_GENERAL_CATEGORY_UPPERCASE_LETTER,
+  NK_CHAR_PROP_GENERAL_CATEGORY_LOWERCASE_LETTER,
+  NK_CHAR_PROP_GENERAL_CATEGORY_DECIMAL_NUMBER,
+  NK_CHAR_PROP_GENERAL_CATEGORY_PRIVATE_USE,
+  NK_CHAR_PROP_GENERAL_CATEGORY_UNASSIGNED,
 };
 
 // The properties checked on a large charset with a derived property by
 // default (deriving one takes a walk over all the codes).
-static const nk_cprop_t DERIVED_SAMPLE_CPROPS[] = {
-  NK_CPROP_ALPHA,
-  NK_CPROP_UPPER,
-  NK_CPROP_LOWER,
-  NK_CPROP_WORD,
-  NK_CPROP_ASSIGNED,
-  NK_CPROP_SCRIPT_HAN,
-  NK_CPROP_GENERAL_CATEGORY_LETTER,
-  NK_CPROP_GENERAL_CATEGORY_PRIVATE_USE,
+static const nk_char_prop_t DERIVED_SAMPLE_CPROPS[] = {
+  NK_CHAR_PROP_ALPHA,
+  NK_CHAR_PROP_UPPER,
+  NK_CHAR_PROP_LOWER,
+  NK_CHAR_PROP_WORD,
+  NK_CHAR_PROP_ASSIGNED,
+  NK_CHAR_PROP_SCRIPT_HAN,
+  NK_CHAR_PROP_GENERAL_CATEGORY_LETTER,
+  NK_CHAR_PROP_GENERAL_CATEGORY_PRIVATE_USE,
 };
 
 static void check_prop(
   const charset_unit_t* unit,
-  nk_cprop_t cprop,
+  nk_char_prop_t cprop,
   const test_codes_t* valid,
   code_coverage_t coverage,
   nk_prop_cache_t* cache
@@ -259,13 +259,14 @@ static void check_prop(
   nk_scheme_flag_t flags = nk_scheme_info(enc->scheme)->flags;
   bool named;
   if (m == NK_CHARSET_CONSISTENT || (flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0) {
-    named = cprop != NK_CPROP_NEWLINE;
-  } else if (cprop >= NK_CPROP_ALPHA && cprop <= NK_CPROP_PUNCT) {
-    named = cprop != NK_CPROP_XPOSIXPUNCT;
+    named = cprop != NK_CHAR_PROP_NEWLINE;
+  } else if (cprop >= NK_CHAR_PROP_ALPHA && cprop <= NK_CHAR_PROP_PUNCT) {
+    named = cprop != NK_CHAR_PROP_XPOSIXPUNCT;
   } else {
     named = (flags & NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES) != 0 &&
-            (cprop == NK_CPROP_SCRIPT_LATIN || cprop == NK_CPROP_SCRIPT_GREEK || cprop == NK_CPROP_SCRIPT_CYRILLIC ||
-             cprop == NK_CPROP_SCRIPT_HIRAGANA || cprop == NK_CPROP_SCRIPT_KATAKANA || cprop == NK_CPROP_SCRIPT_HAN);
+            (cprop == NK_CHAR_PROP_SCRIPT_LATIN || cprop == NK_CHAR_PROP_SCRIPT_GREEK ||
+             cprop == NK_CHAR_PROP_SCRIPT_CYRILLIC || cprop == NK_CHAR_PROP_SCRIPT_HIRAGANA ||
+             cprop == NK_CHAR_PROP_SCRIPT_KATAKANA || cprop == NK_CHAR_PROP_SCRIPT_HAN);
   }
   CHECK(!named || kind != NK_PROP_UNSUPPORTED, "%s: cprop %u has a name but no property", unit->name, cprop);
 
@@ -368,7 +369,7 @@ static void test_props(const void* arg) {
   if (!CHECK(cache != NULL, "%s: prop_cache_new", unit->name)) {
     return;
   }
-  bool derived = nk_encoding_prop_kind(unit->encoding, unit->mode, NK_CPROP_ALPHA) == NK_PROP_DERIVED;
+  bool derived = nk_encoding_prop_kind(unit->encoding, unit->mode, NK_CHAR_PROP_ALPHA) == NK_PROP_DERIVED;
   bool derived_large =
     derived && valid->count >= (test_depth() == TEST_DEPTH_SAMPLE ? DERIVED_SAMPLE_ABOVE : SAMPLE_ABOVE);
   bool common_only = test_depth() != TEST_DEPTH_EXHAUSTIVE &&
@@ -377,14 +378,14 @@ static void test_props(const void* arg) {
     // Deriving every property of a large charset takes long, and the
     // properties of a charset do not depend on the scheme: the common ones.
     bool fewer = derived_large && test_depth() == TEST_DEPTH_SAMPLE;
-    const nk_cprop_t* cprops = fewer ? DERIVED_SAMPLE_CPROPS : COMMON_CPROPS;
+    const nk_char_prop_t* cprops = fewer ? DERIVED_SAMPLE_CPROPS : COMMON_CPROPS;
     size_t count = fewer ? sizeof(DERIVED_SAMPLE_CPROPS) / sizeof(DERIVED_SAMPLE_CPROPS[0])
                          : sizeof(COMMON_CPROPS) / sizeof(COMMON_CPROPS[0]);
     for (size_t i = 0; i < count; i++) {
       check_prop(unit, cprops[i], valid, coverage == CODES_ALL ? CODES_DENSE_SAMPLE : coverage, cache);
     }
   } else {
-    for (nk_cprop_t cprop = 0; cprop <= NK_MAX_CPROP; cprop++) {
+    for (nk_char_prop_t cprop = 0; cprop <= NK_MAX_CHAR_PROP; cprop++) {
       check_prop(unit, cprop, valid, coverage, cache);
     }
   }
@@ -393,12 +394,12 @@ static void test_props(const void* arg) {
   // Out of the properties.
   nk_ranges_t ranges;
   CHECK(
-    nk_encoding_prop_ranges(unit->encoding, unit->mode, NK_MAX_CPROP + 1, &ranges) != NK_SUCCESS,
+    nk_encoding_prop_ranges(unit->encoding, unit->mode, NK_MAX_CHAR_PROP + 1, &ranges) != NK_SUCCESS,
     "%s: a cprop beyond the last",
     unit->name
   );
   CHECK(
-    !nk_encoding_has(unit->encoding, unit->mode, 0x41, NK_MAX_CPROP + 1),
+    !nk_encoding_has(unit->encoding, unit->mode, 0x41, NK_MAX_CHAR_PROP + 1),
     "%s: a cprop beyond the last",
     unit->name
   );
@@ -963,10 +964,10 @@ static void test_case_map_code(const void* arg) {
 // The rule of a constant name of Ruby with a charset other than the Unicode
 // charset, from the properties and the case folding of the charset.
 static bool constant_start_by_rule(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code) {
-  if (nk_encoding_has(enc, m, code, NK_CPROP_UPPER)) {
+  if (nk_encoding_has(enc, m, code, NK_CHAR_PROP_UPPER)) {
     return true;
   }
-  if (nk_encoding_has(enc, m, code, NK_CPROP_LOWER)) {
+  if (nk_encoding_has(enc, m, code, NK_CHAR_PROP_LOWER)) {
     return false;
   }
   uint32_t folded[NK_MAX_FOLD_LEN];
@@ -1064,8 +1065,8 @@ static void test_upper_or_titlecase(const void* arg) {
   static const uint32_t versions[] = {0, 0x0F0000, 0x0F0100, 0x100000, NK_UNICODE_VERSION, 0xFFFFFF};
   for (uint32_t code = 0; code < 0x110000; code++) {
     bool latest =
-      nk_encoding_has(&nk_encoding_utf_8, NK_CHARSET_COMPAT, code, NK_CPROP_UPPER) ||
-      nk_encoding_has(&nk_encoding_utf_8, NK_CHARSET_COMPAT, code, NK_CPROP_GENERAL_CATEGORY_TITLECASE_LETTER);
+      nk_encoding_has(&nk_encoding_utf_8, NK_CHARSET_COMPAT, code, NK_CHAR_PROP_UPPER) ||
+      nk_encoding_has(&nk_encoding_utf_8, NK_CHARSET_COMPAT, code, NK_CHAR_PROP_GENERAL_CATEGORY_TITLECASE_LETTER);
     if (!CHECK_EQ(nk_unicode_is_upper_or_titlecase(code, NK_UNICODE_VERSION), latest, "U+%04X: latest", code)) {
       return;
     }

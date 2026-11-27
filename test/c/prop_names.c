@@ -79,7 +79,7 @@ static void check_lookup(
   bool known = find_sorted(names, normalized, normalized_len, &expected);
   bool string = (expected & CPROP_NAME_STRING_PROP_FLAG) != 0;
   uint32_t expected_id = (uint32_t)(expected & ~CPROP_NAME_STRING_PROP_FLAG);
-  nk_cprop_t cprop = 0;
+  nk_char_prop_t cprop = 0;
   nk_error_t err = nk_prop_lookup(exact, len, &cprop);
   nk_prop_name_t prop = {NK_PROP_NAME_CHAR, 0, 0};
   nk_error_t name_err = nk_prop_name_lookup(exact, len, &prop);
@@ -106,14 +106,14 @@ static void check_lookup(
   if (known) {
     nk_prop_name_kind_t kind = string ? NK_PROP_NAME_STRING : NK_PROP_NAME_CHAR;
     CHECK(
-      name_err == NK_SUCCESS && prop.kind == kind && prop.cprop == (string ? 0 : expected_id) &&
+      name_err == NK_SUCCESS && prop.kind == kind && prop.char_prop == (string ? 0 : expected_id) &&
         prop.string_prop == (string ? expected_id : 0),
       "\"%.*s\": %d, kind %d, cprop %u, string prop %u (expected kind %d, %u)",
       (int)len,
       (const char*)name,
       (int)name_err,
       (int)prop.kind,
-      prop.cprop,
+      prop.char_prop,
       prop.string_prop,
       (int)kind,
       expected_id

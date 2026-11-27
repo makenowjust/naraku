@@ -84,7 +84,7 @@ static nk_charset_mode_t get_mode(VALUE mode) {
 
 static VALUE encoding_s_prop_lookup(VALUE self, VALUE name) {
   StringValue(name);
-  nk_cprop_t cprop;
+  nk_char_prop_t cprop;
   nk_error_t err = nk_prop_lookup(BYTES_PTR(name), BYTES_LEN(name), &cprop);
   if (err != NK_SUCCESS) {
     naraku_raise_error(err);

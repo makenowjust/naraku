@@ -207,8 +207,8 @@ static nk_error_t parse_with(const nk_encoding_t* enc, const char* pattern, bool
 static void test_strict_char_prop_ascii(const void* arg) {
   (void)arg;
   const nk_encoding_t* const encodings[] = {&nk_encoding_us_ascii, &nk_encoding_ascii_8bit};
-  nk_cprop_t lu;
-  nk_cprop_t cn;
+  nk_char_prop_t lu;
+  nk_char_prop_t cn;
   CHECK(nk_prop_lookup((const uint8_t*)"Lu", 2, &lu) == NK_SUCCESS, "Lu");
   CHECK(nk_prop_lookup((const uint8_t*)"Cn", 2, &cn) == NK_SUCCESS, "Cn");
   nk_prop_cache_t* cache = nk_prop_cache_new();
@@ -216,8 +216,8 @@ static void test_strict_char_prop_ascii(const void* arg) {
     const nk_encoding_t* enc = encodings[e];
     nk_node_t* node;
     nk_error_t err = parse_with(enc, "\\p{Lu}", true, &node);
-    nk_cprop_t parsed =
-      node != NULL && node->base.type == NK_NODE_TYPE_CHAR_PROP ? node->char_prop.cprop : NK_MAX_CPROP + 1;
+    nk_char_prop_t parsed =
+      node != NULL && node->base.type == NK_NODE_TYPE_CHAR_PROP ? node->char_prop.cprop : NK_MAX_CHAR_PROP + 1;
     CHECK(err == NK_SUCCESS && parsed == lu, "encoding %zu: \\p{Lu} under v: %d", e, (int)err);
     if (node != NULL) {
       nk_node_free(node);

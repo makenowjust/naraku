@@ -69,8 +69,8 @@ static bool is_contextual(const charset_unit_t* unit, uint32_t code) {
 // letter and case-ignorable ones, and not followed by case-ignorable ones and
 // a cased letter.
 static bool final_sigma(const nk_encoding_t* enc, const uint32_t* codes, size_t len, size_t index) {
-#define CASED(c) nk_encoding_has(enc, NK_CHARSET_COMPAT, (c), NK_CPROP_CASED)
-#define SKIPPED(c) (nk_encoding_has(enc, NK_CHARSET_COMPAT, (c), NK_CPROP_CASE_IGNORABLE) && !CASED(c))
+#define CASED(c) nk_encoding_has(enc, NK_CHARSET_COMPAT, (c), NK_CHAR_PROP_CASED)
+#define SKIPPED(c) (nk_encoding_has(enc, NK_CHARSET_COMPAT, (c), NK_CHAR_PROP_CASE_IGNORABLE) && !CASED(c))
   size_t before = index;
   while (before > 0 && SKIPPED(codes[before - 1])) {
     before--;

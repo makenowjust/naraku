@@ -182,10 +182,10 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_ukraine;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb1988;
 ```
 
-## `nk_cprop_t`
+## `nk_char_prop_t`
 
 ```c
-typedef uint32_t nk_cprop_t;
+typedef uint32_t nk_char_prop_t;
 ```
 
 A character property. One namespace for all charsets (`naraku_cprop_names.h`):
@@ -194,7 +194,7 @@ A character property. One namespace for all charsets (`naraku_cprop_names.h`):
 ## `nk_prop_lookup`
 
 ```c
-nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_cprop_t* out_cprop);
+nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_char_prop_t* out_char_prop);
 ```
 
 Resolves a property name (as in `\p{...}`) to a property.
@@ -213,7 +213,7 @@ typedef uint32_t nk_string_prop_t;
 
 A property of strings (`NK_STRING_PROP_*` of `naraku_cprop_names.h`): the
 properties of strings of emoji (`RGI_Emoji` and its parts), whose members
-are strings of one or more characters. Numbered apart from `nk_cprop_t`.
+are strings of one or more characters. Numbered apart from `nk_char_prop_t`.
 
 ## `nk_prop_name_kind_t`
 
@@ -226,7 +226,7 @@ typedef enum {
 
 The kind of property a name (as in `\p{...}`) names.
 
-- `NK_PROP_NAME_CHAR` = 0: A property of characters (`nk_cprop_t`).
+- `NK_PROP_NAME_CHAR` = 0: A property of characters (`nk_char_prop_t`).
 - `NK_PROP_NAME_STRING` = 1: A property of strings (`nk_string_prop_t`).
 
 ## `nk_prop_name_t`
@@ -234,12 +234,12 @@ The kind of property a name (as in `\p{...}`) names.
 ```c
 typedef struct {
   nk_prop_name_kind_t kind;
-  nk_cprop_t cprop;
+  nk_char_prop_t char_prop;
   nk_string_prop_t string_prop;
 } nk_prop_name_t;
 ```
 
-The property a name names: `cprop` for `NK_PROP_NAME_CHAR`, and
+The property a name names: `char_prop` for `NK_PROP_NAME_CHAR`, and
 `string_prop` for `NK_PROP_NAME_STRING` (the other field is 0).
 
 ## `nk_prop_name_lookup`
@@ -279,10 +279,10 @@ How a charset has a property.
 ## `nk_encoding_prop_kind`
 
 ```c
-nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_t cprop);
+nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t m, nk_char_prop_t char_prop);
 ```
 
-Returns how the charset of mode `m` has `cprop`.
+Returns how the charset of mode `m` has `char_prop`.
 
 A property may be in a charset only for internal use: e.g. compat charsets
 of non-Unicode encodings have `XPosixPunct` for `[[:punct:]]`, but Ruby does
@@ -292,10 +292,10 @@ not accept `\p{XPosixPunct}` for them: the parser decides whether
 ## `nk_encoding_has`
 
 ```c
-bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_cprop_t cprop);
+bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_char_prop_t char_prop);
 ```
 
-Returns whether `code` has `cprop` in the charset of mode `m`.
+Returns whether `code` has `char_prop` in the charset of mode `m`.
 
 `false` also when the charset does not have the property.
 
@@ -353,11 +353,15 @@ Sorted, non-overlapping, inclusive ranges of codes:
 ## `nk_encoding_prop_ranges`
 
 ```c
-nk_error_t
-nk_encoding_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_cprop_t cprop, nk_ranges_t* out_ranges);
+nk_error_t nk_encoding_prop_ranges(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_char_prop_t char_prop,
+  nk_ranges_t* out_ranges
+);
 ```
 
-Writes the ranges of `cprop` to `out_ranges` for a `NK_PROP_STATIC` property.
+Writes the ranges of `char_prop` to `out_ranges` for a `NK_PROP_STATIC` property.
 
 The ranges may contain codes that are not valid characters of the scheme.
 
@@ -398,7 +402,7 @@ Frees a cache and the ranges in it (the ranges given from it become invalid).
 nk_error_t nk_encoding_prop_ranges_cached(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
-  nk_cprop_t cprop,
+  nk_char_prop_t char_prop,
   nk_prop_cache_t* cache,
   nk_ranges_t* out_ranges
 );

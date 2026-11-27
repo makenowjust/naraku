@@ -38,8 +38,9 @@ const ink_charset_t ink_charset_unicode_ascii = {
 };
 
 // The ctype cprops are 0..15 (a compile-time check).
-typedef char ctype_cprops_are_0_to_15[(NK_CPROP_NEWLINE == 0 && NK_CPROP_PUNCT == INK_CTYPE_CPROP_COUNT - 1) ? 1 : -1];
+typedef char
+  ctype_cprops_are_0_to_15[(NK_CHAR_PROP_NEWLINE == 0 && NK_CHAR_PROP_PUNCT == INK_CTYPE_CPROP_COUNT - 1) ? 1 : -1];
 
-bool ink_charset_unicode_has_ctype(uint32_t code, nk_cprop_t cprop) {
+bool ink_charset_unicode_has_ctype(uint32_t code, nk_char_prop_t cprop) {
   return code < 0x110000 && ((unicode_ctype_bits(code) >> cprop) & 1) != 0;
 }
