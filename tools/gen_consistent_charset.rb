@@ -19,6 +19,7 @@
 require_relative 'compat_rules'
 require_relative 'constant_start'
 require_relative 'string_props_table'
+require_relative 'unicode/normalization'
 
 version, name, symbol, scheme = ARGV
 abort 'usage: gen_consistent_charset.rb UNICODE_VERSION NAME SYMBOL SCHEME' unless version && name && symbol && scheme
@@ -64,6 +65,10 @@ DIRECT_PROPS_SETS = {
   'han-component' => 0x2F00,
 }.freeze
 DIRECT_PROPS_EXCLUDED = /\A(BLOCK_|AGE_|UNIFIED_IDEOGRAPH\z|RADICAL\z)/
+
+# Apple's transcoding hints (U+F860..U+F87F of MacJapanese's JAPANESE.TXT):
+# not characters of the text.
+APPLE_TRANSCODING_HINTS = 0xF860..0xF87F
 
 cs = CompatRules.charset(name)
 case_map = Unicode::CaseMap.shared(version)
@@ -167,7 +172,6 @@ puts
 # JAPANESE.TXT: the grouping hints come before the characters, and the variant
 # tags after them). Their case is by sequence (the folds above, and the case
 # mapping below).
-APPLE_TRANSCODING_HINTS = 0xF860..0xF87F
 forward = cs.unicode.merge(cs.sequences.transform_values { |seq| seq.find { !APPLE_TRANSCODING_HINTS.cover?(it) } })
 rows = forward.keys.group_by { it >> 8 }.sort
 values = []
@@ -205,8 +209,9 @@ puts '  {0, 0},' if exceptions.empty?
 puts '};'
 puts
 
-# The reverse table: only the characters that a case mapping can give (a
-# mapping to the character itself needs no entry: the character stays).
+# The reverse table: only the characters that a case mapping or the Unicode
+# normalization can give (a mapping to the character itself needs no entry:
+# the character stays).
 targets = Set.new
 case_map.mappable_codes.each do |u|
   outputs = %i[lower upper title].flat_map do |type|
@@ -218,6 +223,24 @@ case_map.mappable_codes.each do |u|
 end
 # The characters of the conditional mappings of SpecialCasing.txt (Final_Sigma and the language rules).
 [0x03C2, 0x0069, 0x0307, 0x0300, 0x0301, 0x0303, 0x012F, 0x006A, 0x0131, 0x0130].each { targets << it }
+# The characters that the Unicode normalization of a text of the charset can
+# give besides the characters of the text: the decompositions of its
+# characters and the composites of them, and the characters of the codes
+# mapped to a sequence (when the normalization separates them). With the
+# linear ranges (GB18030, which has every character of Unicode), the
+# decompositions and the composites of all the characters.
+normalization = Unicode::Normalization.shared(version)
+sequence_chars = cs.sequences.values.flatten.reject { APPLE_TRANSCODING_HINTS.cover?(it) }
+charset_chars =
+  if cs.linear
+    hangul = [*Unicode::Normalization::HANGUL_L, *Unicode::Normalization::HANGUL_V, *Unicode::Normalization::HANGUL_T]
+    normalization.decomposable_codes + normalization.compositions.keys +
+      normalization.compositions.values.flat_map(&:keys) + hangul
+  else
+    cs.unicode.values + sequence_chars
+  end
+targets.merge(normalization.reachable_characters(charset_chars))
+targets.merge(sequence_chars)
 # A character of several codes has an entry per slot (`cs.slots`), in the order
 # that encoding chooses (the codes out of every slot, then the slots in their
 # order; the smallest code in a slot): the first entry is the code of the

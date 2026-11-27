@@ -49,6 +49,7 @@ static const ink_charset_mapping_t CHARSET_TIS_620_CONSISTENT_REVERSE_MAPPINGS[]
   {0x6F, 0x6F}, {0x70, 0x70}, {0x71, 0x71}, {0x72, 0x72},
   {0x73, 0x73}, {0x74, 0x74}, {0x75, 0x75}, {0x76, 0x76},
   {0x77, 0x77}, {0x78, 0x78}, {0x79, 0x79}, {0x7A, 0x7A},
+  {0xD2, 0xE32}, {0xED, 0xE4D},
 };
 
 static const uint32_t CHARSET_TIS_620_CONSISTENT_SLOT_RANGES[] = {
@@ -147,7 +148,7 @@ static const ink_charset_t charset_tis_620_consistent = {
   .mapping_values = CHARSET_TIS_620_CONSISTENT_MAPPING_VALUES,
   .mapping_exception_count = 0,
   .mapping_exceptions = CHARSET_TIS_620_CONSISTENT_MAPPING_EXCEPTIONS,
-  .reverse_mapping_count = 52,
+  .reverse_mapping_count = 54,
   .sequence_count = 0,
   .sequence_codes = CHARSET_TIS_620_CONSISTENT_SEQUENCE_CODES,
   .reverse_mappings = CHARSET_TIS_620_CONSISTENT_REVERSE_MAPPINGS,

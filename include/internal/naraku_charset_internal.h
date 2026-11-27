@@ -289,8 +289,9 @@ struct ink_charset {
   size_t mapping_exception_count;
   const ink_charset_mapping_t* mapping_exceptions;
   /**
-   * The reverse table for the case mapping, sorted by the Unicode character:
-   * the characters of the charset that a case mapping can give. A character
+   * The reverse table for the case mapping and the Unicode normalization,
+   * sorted by the Unicode character: the characters of the charset that a
+   * case mapping or the normalization can give. A character
    * of several codes has an entry per slot (`slot_ranges`): the first one is
    * its code in encoding, and the case mapping takes the one in the slot of
    * the original code.

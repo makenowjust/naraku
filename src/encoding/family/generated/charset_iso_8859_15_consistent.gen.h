@@ -37,6 +37,7 @@ static const ink_charset_mapping_t CHARSET_ISO_8859_15_CONSISTENT_MAPPING_EXCEPT
 };
 
 static const ink_charset_mapping_t CHARSET_ISO_8859_15_CONSISTENT_REVERSE_MAPPINGS[] = {
+  {0x20, 0x20}, {0x31, 0x31}, {0x32, 0x32}, {0x33, 0x33},
   {0x41, 0x41}, {0x42, 0x42}, {0x43, 0x43}, {0x44, 0x44},
   {0x45, 0x45}, {0x46, 0x46}, {0x47, 0x47}, {0x48, 0x48},
   {0x49, 0x49}, {0x4A, 0x4A}, {0x4B, 0x4B}, {0x4C, 0x4C},
@@ -236,7 +237,7 @@ static const ink_charset_t charset_iso_8859_15_consistent = {
   .mapping_values = CHARSET_ISO_8859_15_CONSISTENT_MAPPING_VALUES,
   .mapping_exception_count = 0,
   .mapping_exceptions = CHARSET_ISO_8859_15_CONSISTENT_MAPPING_EXCEPTIONS,
-  .reverse_mapping_count = 121,
+  .reverse_mapping_count = 125,
   .sequence_count = 0,
   .sequence_codes = CHARSET_ISO_8859_15_CONSISTENT_SEQUENCE_CODES,
   .reverse_mappings = CHARSET_ISO_8859_15_CONSISTENT_REVERSE_MAPPINGS,
