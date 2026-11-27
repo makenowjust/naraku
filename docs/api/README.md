@@ -9,7 +9,7 @@ as the compiler reads them and their documentation comments
 | Header | Declarations | Without a description |
 |---|--:|--:|
 | [naraku_common.h](naraku_common.md) | 6 | 6 |
-| [naraku_encoding.h](naraku_encoding.md) | 147 | 95 |
+| [naraku_encoding.h](naraku_encoding.md) | 150 | 95 |
 | [naraku_error.h](naraku_error.md) | 6 | 0 |
 | [naraku_prism.h](naraku_prism.md) | 2 | 0 |
 | [naraku_prism_encodings.h](naraku_prism_encodings.md) | 88 | 86 |

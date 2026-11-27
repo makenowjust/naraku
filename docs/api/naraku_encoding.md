@@ -921,6 +921,54 @@ The functions take the whole text `p[0..n)` (or the rest of it from a
 boundary): the boundary at a position depends on the characters before and
 after it.
 
+## `nk_encoding_grapheme_count`
+
+```c
+size_t nk_encoding_grapheme_count(const nk_encoding_t* enc, nk_charset_mode_t m, const uint8_t* p, size_t n);
+```
+
+Returns the number of the grapheme clusters of the text `p[0..n)` (as many
+as the calls of `nk_encoding_grapheme_next` from the start). In the compat
+mode of an encoding that is not of Unicode codes, it counts the units of
+the scheme and the pairs CR LF, without a scan of the clusters.
+
+## `nk_encoding_grapheme_next_simple`
+
+```c
+NARAKU_INLINE size_t nk_encoding_grapheme_next_simple(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_grapheme_state_t* state,
+  const uint8_t* p,
+  size_t n
+);
+```
+
+The grapheme cluster at `p` when the scheme decides it without the tables of
+the charset, or 0 (then `nk_encoding_grapheme_next` finds it): CR LF or one
+unit of `nk_scheme_next` in the compat mode of an encoding that is not of
+Unicode codes, and a printable ASCII character followed by an ASCII byte (or
+the end) in UTF-8, WTF-8 and CESU-8. The arguments and the result are as
+`nk_encoding_grapheme_next`. Inline, for the loops of a host (with
+`nk_encoding_grapheme_next_inline`); `enc->scheme` folds to a constant when
+`enc` is one.
+
+## `nk_encoding_grapheme_next_inline`
+
+```c
+NARAKU_INLINE size_t nk_encoding_grapheme_next_inline(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_grapheme_state_t* state,
+  const uint8_t* p,
+  size_t n
+);
+```
+
+`nk_encoding_grapheme_next`, inline for the loops of a host: the clusters of
+`nk_encoding_grapheme_next_simple` without a call, and the others by
+`nk_encoding_grapheme_next`. It agrees with `nk_encoding_grapheme_next`.
+
 ## `nk_grapheme_cache_t`
 
 ```c
