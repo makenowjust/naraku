@@ -1,0 +1,158 @@
+# The Unicode normalization (String#unicode_normalize and so on), by
+# hand-written expected values. `normalize` normalizes the whole input (with
+# the bound as the capacity unless `cap` is given) and, unless `read` or
+# `error` is named, reads it all without an error; it also checks the
+# invariants on the input (`agree`: the result is normalized, the scan by the
+# quick check agrees with the normalization of every piece, and so on). The
+# conformance test of the UCD is in normalization_test.txt.
+
+# ---------------------------------------------------------------------------
+# Unicode
+# ---------------------------------------------------------------------------
+
+# Composition and decomposition.
+normalize UTF-8 nfc 'e'cc81 => 'é' modified=true
+normalize UTF-8 nfd 'é' => 'e'cc81 modified=true
+normalize UTF-8 nfc 'é' => 'é' modified=false
+normalize UTF-8 nfkc 'é' => 'é'
+normalize UTF-8 nfkd 'é' => 'e'cc81
+# The canonical order: U+0323 (220) before U+0301 (230), and the composition
+# with the first of them.
+normalize UTF-8 nfd 'a'cc81cca3 => 'a'cca3cc81
+normalize UTF-8 nfc 'a'cc81cca3 => 'ạ'cc81
+normalize UTF-8 nfc 'ạ'cc81 => 'ạ'cc81 modified=false
+# A blocked composition: U+0301 is blocked from `a` by U+0300 of the same class.
+normalize UTF-8 nfc 'a'cc80cc81 => 'à'cc81
+# Singletons: Ω (U+2126) and Å (U+212B) decompose and do not compose back.
+normalize UTF-8 nfc e284a6 => 'Ω'
+normalize UTF-8 nfc e284ab => 'Å'
+# Compatibility characters.
+normalize UTF-8 nfkc 'ﬁ' => 'fi'
+normalize UTF-8 nfc 'ﬁ' => 'ﬁ' modified=false
+normalize UTF-8 nfkc '①' => '1'
+normalize UTF-8 nfkc '㌀' => 'アパート'
+normalize UTF-8 nfkc 'ｶﾞＡ１' => 'ガA1'
+normalize UTF-8 nfkd 'ｶﾞ' => 'カ'e38299
+normalize UTF-8 nfkc 'ﷺ' => 'صلى الله عليه وسلم'
+# Hangul: by the formulas.
+normalize UTF-8 nfd '한글' => e18492e185a1e186abe18480e185b3e186af
+normalize UTF-8 nfc e18492e185a1e186abe18480e185b3e186af => '한글'
+normalize UTF-8 nfc e18492e185a1 => '하'
+normalize UTF-8 nfc '하'e186ab => '한'
+# A composition-excluded character (U+0958) decomposes and stays decomposed.
+normalize UTF-8 nfc e0a598 => e0a495e0a4bc
+# Starters that compose with a starter before them (U+0B47 U+0B3E).
+normalize UTF-8 nfc e0ad87e0acbe => e0ad8b
+# ASCII is unchanged.
+normalize UTF-8 nfc 'Hello, world!' => 'Hello, world!' modified=false
+normalize UTF-8 nfkd 'Hello, world!' => 'Hello, world!' modified=false
+normalize UTF-8 nfc - => -
+
+# Other encodings of Unicode codes.
+normalize UTF-16LE nfc 65000103 => e900
+normalize UTF-16BE nfd 00e9 => 00650301
+normalize UTF-32LE nfkc 01fb0000 => 6600000069000000
+normalize UTF-32BE nfd 0000ac00 => 0000110000001161
+normalize CESU-8 nfd c3a9 => 65cc81
+# A surrogate code point of WTF-8 is a starter that does not change.
+normalize WTF-8 nfc eda08065cc81 => eda080c3a9
+normalize WTF-16LE nfc 00d865000103 => 00d8e900
+
+# The modes are the same for the encodings of Unicode codes.
+normalize UTF-8 nfc 'e'cc81 mode=consistent => 'é'
+
+# The check.
+is_normalized UTF-8 nfc 'é' => true
+is_normalized UTF-8 nfd 'é' => false
+is_normalized UTF-8 nfc 'e'cc81 => false
+is_normalized UTF-8 nfd 'e'cc81 => true
+is_normalized UTF-8 nfd 'a'cc81cca3 => false
+is_normalized UTF-8 nfkc 'ﬁ' => false
+is_normalized UTF-8 nfc 'ﬁ' => true
+is_normalized UTF-8 nfc 'Hello' => true
+is_normalized UTF-8 nfc - => true
+# Maybe, but normalized: U+0301 after a character it does not compose with.
+is_normalized UTF-8 nfc 'x'cc81 => true
+
+# Output too small: whole pieces only.
+normalize UTF-8 nfd 'é' cap=1 => - read=0 error=no_room
+normalize UTF-8 nfd 'aé' cap=2 => 'a' read=1
+normalize UTF-8 nfc 'abc'cc81 cap=2 => 'ab' read=2
+normalize UTF-8 nfc 'abc' cap=2 => 'ab' read=2
+# Invalid characters stop the normalization after the text before them.
+normalize UTF-8 nfc 'e'cc81ff'x' => 'é' read=3 error=invalid_byte_sequence modified=true
+normalize UTF-8 nfc 'ab'ff => 'ab' read=2 error=invalid_byte_sequence
+is_normalized UTF-8 nfc 'ab'ff => invalid_byte_sequence
+is_normalized UTF-8 nfc 'e'cc81ff => invalid_byte_sequence
+# An invalid form.
+normalize UTF-8 9 'a' => - read=0 error=invalid_normalization_form
+is_normalized UTF-8 9 'a' => invalid_normalization_form
+
+# The bounds.
+normalize_bound UTF-8 nfc 3 => 9
+normalize_bound UTF-8 nfkc 3 => 33
+normalize_bound UTF-16LE nfkd 2 => 36
+normalize_bound UTF-32LE nfd 4 => 16
+
+# ---------------------------------------------------------------------------
+# GB18030: through its mapping to Unicode, in both modes
+# ---------------------------------------------------------------------------
+
+# é (A8A6) is e and U+0301 (a four-byte code).
+normalize GB18030 nfd a8a6 mode=compat,consistent => 658130bc37
+normalize GB18030 nfc 658130bc37 mode=compat,consistent => a8a6
+# ガ (A5AC) is カ (A5AB) and U+3099 (a four-byte code).
+normalize GB18030 nfd a5ac mode=compat,consistent => a5ab8139a731
+normalize GB18030 nfc a5ab8139a731 mode=compat,consistent => a5ac
+is_normalized GB18030 nfc a5ab8139a731 mode=compat,consistent => false
+
+# ---------------------------------------------------------------------------
+# The other encodings
+# ---------------------------------------------------------------------------
+
+# The compat mode: no normalization, as Ruby's Encoding::CompatibilityError.
+normalize Shift_JIS nfc 'a' => - read=0 error=unsupported_encoding agree=true
+is_normalized Shift_JIS nfc 'a' => unsupported_encoding
+normalize ASCII-8BIT nfc 'a' => - read=0 error=unsupported_encoding
+normalize ISO-8859-1,EUC-JP,Windows-31J,EUC-KR,Big5,Windows-1252 nfkc 'a' => - read=0 error=unsupported_encoding
+# US-ASCII in the compat mode: the text as it is, without looking at the bytes (as Ruby).
+normalize US-ASCII nfkc 'abc' => 'abc'
+normalize US-ASCII nfkc 6180 => 6180
+is_normalized US-ASCII nfkd 6180 => true
+# The consistent mode of US-ASCII and ASCII-8BIT: the ASCII characters do not
+# change, and a byte above 0x7F of ASCII-8BIT has no character.
+normalize US-ASCII nfkc 6180 mode=consistent => 'a' read=1 error=invalid_byte_sequence
+normalize ASCII-8BIT nfkc 6180ff mode=consistent => 6180ff
+
+# The consistent mode: through Unicode. Shift_JIS ｶﾞＡ１ (B6 DE 8260 8250) is
+# ガA1 in NFKC (834B 41 31).
+normalize Shift_JIS nfkc b6de82608250 mode=consistent => 834b4131 modified=true
+# The NFKD of ｶﾞ needs U+3099 too: the piece stays as it is.
+normalize Shift_JIS nfkd b6de mode=consistent => b6de modified=false
+# A result with a character without a code stays as it is: the NFD of が
+# (82AA) needs U+3099, which Shift_JIS does not have.
+normalize Shift_JIS nfd 82aa mode=consistent => 82aa modified=false
+is_normalized Shift_JIS nfd 82aa mode=consistent => true
+# ﾞ (DE) alone is U+3099 in NFKC: no code, so it stays.
+normalize Shift_JIS nfkc de mode=consistent => de modified=false
+# ﾊﾟ (CA DF) is パ (8370).
+normalize Shift_JIS nfkc cadf mode=consistent => 8370
+normalize Windows-31J nfkc 318740 mode=consistent => 3131
+# A code without a character of Unicode (the user-defined area F040) stays,
+# and the normalization does not join the characters before and after it:
+# ｶ F040 ﾞ is カ F040 ﾞ (the ﾞ alone is U+3099, without a code).
+normalize Shift_JIS nfkc b6f040de mode=consistent => 834af040de
+normalize Shift_JIS nfkc b6def040 mode=consistent => 834bf040
+# A character of several codes: the code in the area of the code it comes
+# from. In stateless-ISO-2022-JP-KDDI, the kanji of JIS C 6226 (0x90) and of
+# JIS X 0208 (0x92) are the same characters: ㊤ is 上 of its own area.
+normalize stateless-ISO-2022-JP-KDDI nfkc 90ade5 mode=consistent => 90bee5
+normalize stateless-ISO-2022-JP-KDDI nfkc 92ade5 mode=consistent => 92bee5
+# A code mapped to a sequence (か゚ of JIS X 0213, U+304B U+309A) is unchanged.
+normalize Shift_JIS-2004 nfc,nfd,nfkc,nfkd 82f5 mode=consistent => 82f5 modified=false
+# The bounds: the longest decomposition in codes of the longest character of
+# the scheme (four times for a charset with codes mapped to sequences).
+normalize_bound Shift_JIS nfkc 1 => 36
+normalize_bound Shift_JIS nfd 1 => 8
+normalize_bound Shift_JIS-2004 nfkc 1 => 144
+normalize_bound ASCII-8BIT nfkc 5 => 5

@@ -234,6 +234,13 @@ GENERATED_HEADER_RULES = {
   'src/encoding/generated/normalization_unicode.gen.h' => {
     script: 'tools/gen_normalization.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
   },
+  # The conformance test of NormalizationTest.txt, as case files of the tests in C.
+  'test/cases/normalization_test.txt' => {
+    script: 'tools/gen_normalization_test.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
+  },
+  'test/cases/normalization_test_unchanged.txt' => {
+    script: 'tools/gen_normalization_test.rb', args: ['--unchanged', UNICODE_VERSION], inputs: UNICODE_INPUTS
+  },
   # The expected boundaries of GraphemeBreakTest.txt, as a case file of the tests in C.
   'test/cases/grapheme_break_test.txt' => {
     script: 'tools/gen_grapheme_break_test.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS

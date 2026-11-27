@@ -150,6 +150,12 @@ static const char* error_name(nk_error_t err) {
       return "unsupported_char_property";
     case NK_ERR_INVALID_CHAR_PROP_NAME:
       return "invalid_char_prop_name";
+    case NK_ERR_UNSUPPORTED_ENCODING:
+      return "unsupported_encoding";
+    case NK_ERR_INVALID_NORMALIZATION_FORM:
+      return "invalid_normalization_form";
+    case NK_ERR_MEMORY_ALLOCATION_FAILED:
+      return "memory_allocation_failed";
     default:
       return "other_error";
   }
@@ -1207,6 +1213,369 @@ static void op_grapheme_breaks(case_call_t* call) {
 
 // ============================================================================
 //
+// Unicode normalization
+//
+// ============================================================================
+
+static const char* const FORM_NAMES[] = {"nfc", "nfd", "nfkc", "nfkd"};
+
+// A normalization form: `nfc`, `nfd`, `nfkc`, `nfkd`, or a decimal number (for an invalid form).
+static bool get_form(case_call_t* call, const char* text, nk_normalization_form_t* out) {
+  for (int i = 0; i < 4; i++) {
+    if (strcmp(text, FORM_NAMES[i]) == 0) {
+      *out = (nk_normalization_form_t)i;
+      return true;
+    }
+  }
+  uint64_t n;
+  if (case_int(call, text, &n)) {
+    *out = (nk_normalization_form_t)n;
+    return true;
+  }
+  return false;
+}
+
+// normalize ENCODING FORM BYTES [mode=] [cap=] => BYTES read=N error=NAME
+// modified=BOOL within_bound=BOOL agree=BOOL (`cap` defaults to the bound;
+// without a named `read` and `error`, the whole input is read without an
+// error; `agree`, true by default, is whether the invariants hold on the
+// input: test_normalization_disagreement)
+static void op_normalize(case_call_t* call) {
+  ENC(0);
+  nk_normalization_form_t form;
+  nk_charset_mode_t m;
+  size_t n;
+  if (!get_form(call, call->args[1], &form) || !get_mode(call, "mode", &m)) {
+    return;
+  }
+  uint8_t* src = get_bytes(call, enc->scheme, call->args[2], &n);
+  if (src == NULL) {
+    return;
+  }
+  size_t bound = nk_encoding_normalize_bound(enc, form, n);
+  uint64_t cap = bound;
+  const char* cap_text = case_option(call, "cap", NULL);
+  if (cap_text != NULL && !case_int(call, cap_text, &cap)) {
+    return;
+  }
+  uint8_t* dst = test_xmalloc(cap > 0 ? (size_t)cap : 1);
+  nk_normalize_t r = nk_encoding_normalize(enc, m, form, src, n, dst, (size_t)cap);
+  case_result_bytes(call, NULL, dst, r.written <= cap ? r.written : 0);
+  case_result_int(call, "read", r.read);
+  case_result_word(call, "error", error_name(r.error));
+  case_result_bool(call, "modified", r.modified);
+  case_result_bool(call, "within_bound", r.written <= bound);
+  const char* d = (unsigned)form < 4 ? test_normalization_disagreement(enc, m, form, src, n, n) : NULL;
+  if (d != NULL) {
+    fprintf(stderr, "%s: %s\n", call->where, d);
+  }
+  case_result_bool(call, "agree", d == NULL);
+  char n_text[32];
+  snprintf(n_text, sizeof(n_text), "%zu", n);
+  case_expect_by_default(call, "read", n_text);
+  case_expect_by_default(call, "error", "success");
+  case_expect_by_default(call, "agree", "true");
+  free(dst);
+}
+
+// is_normalized ENCODING FORM BYTES [mode=] => BOOL (or the name of the error)
+static void op_is_normalized(case_call_t* call) {
+  ENC(0);
+  nk_normalization_form_t form;
+  nk_charset_mode_t m;
+  size_t n;
+  if (!get_form(call, call->args[1], &form) || !get_mode(call, "mode", &m)) {
+    return;
+  }
+  uint8_t* src = get_bytes(call, enc->scheme, call->args[2], &n);
+  if (src == NULL) {
+    return;
+  }
+  bool normalized = false;
+  nk_error_t err = nk_encoding_is_normalized(enc, m, form, src, n, &normalized);
+  if (err != NK_SUCCESS) {
+    case_result_word(call, NULL, error_name(err));
+  } else {
+    case_result_bool(call, NULL, normalized);
+  }
+}
+
+// normalize_bound ENCODING FORM N => BOUND
+static void op_normalize_bound(case_call_t* call) {
+  ENC(0);
+  nk_normalization_form_t form;
+  uint64_t n;
+  if (get_form(call, call->args[1], &form) && case_int(call, call->args[2], &n)) {
+    case_result_int(call, NULL, nk_encoding_normalize_bound(enc, form, (size_t)n));
+  }
+}
+
+// Normalizes the Unicode characters `codes[0..len)` in the encoding (as the
+// codes of the characters in the encoding, test_unicode_to_text) into the
+// characters `out` (at most `cap`). Returns false with `*what` set when the
+// characters have no codes or the normalization fails.
+static bool normalize_chars(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_normalization_form_t form,
+  const uint32_t* codes,
+  size_t len,
+  uint32_t* out,
+  size_t cap,
+  size_t* out_len,
+  bool* out_normalized,
+  const char** what
+) {
+  test_buf_t text = {NULL, 0, 0};
+  if (!test_unicode_to_text(enc, codes, len, &text)) {
+    test_buf_free(&text);
+    *what = "no_code";
+    return false;
+  }
+  size_t bound = nk_encoding_normalize_bound(enc, form, text.len);
+  uint8_t* dst = test_xmalloc(bound + 1);
+  nk_normalize_t r = nk_encoding_normalize(enc, m, form, text.bytes, text.len, dst, bound);
+  nk_error_t check = nk_encoding_is_normalized(enc, m, form, text.bytes, text.len, out_normalized);
+  bool ok = r.error == NK_SUCCESS && r.read == text.len && check == NK_SUCCESS;
+  if (ok) {
+    *out_len = test_text_to_unicode(enc, dst, r.written, out, cap);
+  } else {
+    *what = error_name(r.error != NK_SUCCESS ? r.error : check);
+  }
+  free(dst);
+  test_buf_free(&text);
+  return ok;
+}
+
+// normalize_codes ENCODING FORM CODES [mode=] => CODES (the Unicode
+// characters, as their codes in the encoding; or the name of the error, or
+// `no_code` for a character without a code)
+static void op_normalize_codes(case_call_t* call) {
+  ENC(0);
+  nk_normalization_form_t form;
+  nk_charset_mode_t m;
+  uint32_t codes[CASE_MAX_RESULTS];
+  size_t len;
+  if (
+    !get_form(call, call->args[1], &form) || !get_mode(call, "mode", &m) ||
+    !case_codes(call, call->args[2], codes, CASE_MAX_RESULTS, &len)
+  ) {
+    return;
+  }
+  uint32_t out[CASE_MAX_RESULTS];
+  size_t out_len = 0;
+  bool normalized;
+  const char* what = NULL;
+  if (!normalize_chars(enc, m, form, codes, len, out, CASE_MAX_RESULTS, &out_len, &normalized, &what)) {
+    case_result_word(call, NULL, what);
+    return;
+  }
+  if (out_len == 0) {
+    case_result_none(call);
+  }
+  for (size_t i = 0; i < out_len && i < CASE_MAX_RESULTS; i++) {
+    case_result_code(call, NULL, out[i]);
+  }
+}
+
+// The text of a sequence of characters for a message.
+static const char* codes_text(const uint32_t* codes, size_t len, char* buf, size_t cap) {
+  size_t k = 0;
+  buf[0] = '\0';
+  for (size_t i = 0; i < len && k + 10 < cap; i++) {
+    k += (size_t)snprintf(buf + k, cap - k, i == 0 ? "%04X" : "+%04X", codes[i]);
+  }
+  return buf;
+}
+
+// Checks that the normalization of `codes` in `form` is `expected`, and that
+// the check tells whether `codes` is `expected`. Writes the first failure to
+// `failure`.
+static bool check_normalization(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_normalization_form_t form,
+  const char* column,
+  const uint32_t* codes,
+  size_t len,
+  const uint32_t* expected,
+  size_t expected_len,
+  char* failure,
+  size_t failure_cap
+) {
+  uint32_t out[CASE_MAX_RESULTS];
+  size_t out_len = 0;
+  bool normalized = false;
+  const char* what = NULL;
+  char text[256];
+  if (!normalize_chars(enc, m, form, codes, len, out, CASE_MAX_RESULTS, &out_len, &normalized, &what)) {
+    snprintf(failure, failure_cap, "%s(%s)=%s", FORM_NAMES[form], column, what);
+    return false;
+  }
+  if (out_len != expected_len || memcmp(out, expected, out_len * sizeof(uint32_t)) != 0) {
+    snprintf(failure, failure_cap, "%s(%s)=%s", FORM_NAMES[form], column, codes_text(out, out_len, text, sizeof(text)));
+    return false;
+  }
+  bool same = len == expected_len && memcmp(codes, expected, len * sizeof(uint32_t)) == 0;
+  if (normalized != same) {
+    snprintf(failure, failure_cap, "is_normalized_%s(%s)=%s", FORM_NAMES[form], column, normalized ? "true" : "false");
+    return false;
+  }
+  return true;
+}
+
+// normalization_test ENCODING C1 C2 C3 C4 C5 [mode=] => conformant (the
+// columns of a line of NormalizationTest.txt: the source, its NFC, NFD, NFKC
+// and NFKD; the result is `conformant` when the invariants of the conformance
+// hold, or the first failure; in both modes without `mode`)
+static void op_normalization_test(case_call_t* call) {
+  ENC(0);
+  nk_charset_mode_t modes[2] = {NK_CHARSET_COMPAT, NK_CHARSET_CONSISTENT};
+  size_t mode_count = 2;
+  if (case_option(call, "mode", NULL) != NULL) {
+    mode_count = 1;
+    if (!get_mode(call, "mode", &modes[0])) {
+      return;
+    }
+  }
+  uint32_t columns[5][CASE_MAX_RESULTS];
+  size_t lens[5];
+  for (int i = 0; i < 5; i++) {
+    if (!case_codes(call, call->args[1 + i], columns[i], CASE_MAX_RESULTS, &lens[i])) {
+      return;
+    }
+  }
+  static const char* const names[] = {"c1", "c2", "c3", "c4", "c5"};
+  // The expected column of each form for each column: NFC of c1..c3 is c2, of
+  // c4 and c5 is c4; NFD of c1..c3 is c3, of c4 and c5 is c5; NFKC of all is
+  // c4; NFKD of all is c5.
+  static const int expected[4][5] = {{1, 1, 1, 3, 3}, {2, 2, 2, 4, 4}, {3, 3, 3, 3, 3}, {4, 4, 4, 4, 4}};
+  char failure[512];
+  for (size_t mi = 0; mi < mode_count; mi++) {
+    for (int f = 0; f < 4; f++) {
+      for (int c = 0; c < 5; c++) {
+        int e = expected[f][c];
+        if (!check_normalization(
+              enc,
+              modes[mi],
+              (nk_normalization_form_t)f,
+              names[c],
+              columns[c],
+              lens[c],
+              columns[e],
+              lens[e],
+              failure,
+              sizeof(failure)
+            )) {
+          case_result_word(call, NULL, failure);
+          return;
+        }
+      }
+    }
+  }
+  case_result_word(call, NULL, "conformant");
+}
+
+// Whether every character of `codes[0..len)` is its own normalization, by
+// one text of them separated by U+0000 (a starter that composes with
+// nothing, so that each character is normalized as alone).
+static bool all_unchanged(const nk_encoding_t* enc, nk_charset_mode_t m, const uint32_t* codes, size_t len) {
+  uint32_t* separated = test_xmalloc(2 * len * sizeof(uint32_t) + 1);
+  for (size_t i = 0; i < len; i++) {
+    separated[2 * i] = 0;
+    separated[2 * i + 1] = codes[i];
+  }
+  test_buf_t text = {NULL, 0, 0};
+  test_buf_t out = {NULL, 0, 0};
+  bool ok = test_unicode_to_text(enc, separated, 2 * len, &text);
+  for (int f = 0; f < 4 && ok; f++) {
+    nk_normalization_form_t form = (nk_normalization_form_t)f;
+    size_t bound = nk_encoding_normalize_bound(enc, form, text.len);
+    test_buf_reserve(&out, bound + 1);
+    nk_normalize_t r = nk_encoding_normalize(enc, m, form, text.bytes, text.len, out.bytes, bound);
+    bool normalized = false;
+    ok = r.error == NK_SUCCESS && r.read == text.len && !r.modified && r.written == text.len &&
+         memcmp(out.bytes, text.bytes, text.len) == 0 &&
+         nk_encoding_is_normalized(enc, m, form, text.bytes, text.len, &normalized) == NK_SUCCESS && normalized;
+  }
+  test_buf_free(&out);
+  test_buf_free(&text);
+  free(separated);
+  return ok;
+}
+
+// normalization_unchanged ENCODING FIRST LAST [mode=] => conformant (every
+// character of FIRST..LAST that the encoding has is its own normalization in
+// every form; or the first failure; in both modes without `mode`)
+static void op_normalization_unchanged(case_call_t* call) {
+  ENC(0);
+  nk_charset_mode_t modes[2] = {NK_CHARSET_COMPAT, NK_CHARSET_CONSISTENT};
+  size_t mode_count = 2;
+  if (case_option(call, "mode", NULL) != NULL) {
+    mode_count = 1;
+    if (!get_mode(call, "mode", &modes[0])) {
+      return;
+    }
+  }
+  uint32_t first;
+  uint32_t last;
+  if (!case_hex(call, call->args[1], &first) || !case_hex(call, call->args[2], &last) || first > last) {
+    return;
+  }
+  // The characters that the encoding has, in chunks.
+  enum { CHUNK = 4096 };
+  uint32_t* chunk = test_xmalloc(CHUNK * sizeof(uint32_t));
+  test_buf_t text = {NULL, 0, 0};
+  char failure[512];
+  char column[16];
+  for (uint64_t from = first; from <= last; from += CHUNK) {
+    size_t len = 0;
+    for (uint64_t u = from; u <= last && u < from + CHUNK; u++) {
+      uint32_t code = (uint32_t)u;
+      if (test_unicode_to_text(enc, &code, 1, &text)) {
+        chunk[len++] = code;
+      }
+    }
+    for (size_t mi = 0; mi < mode_count; mi++) {
+      if (len == 0 || all_unchanged(enc, modes[mi], chunk, len)) {
+        continue;
+      }
+      // The first character that changes.
+      for (size_t i = 0; i < len; i++) {
+        snprintf(column, sizeof(column), "%04X", chunk[i]);
+        for (int f = 0; f < 4; f++) {
+          if (!check_normalization(
+                enc,
+                modes[mi],
+                (nk_normalization_form_t)f,
+                column,
+                &chunk[i],
+                1,
+                &chunk[i],
+                1,
+                failure,
+                sizeof(failure)
+              )) {
+            case_result_word(call, NULL, failure);
+            free(chunk);
+            test_buf_free(&text);
+            return;
+          }
+        }
+      }
+      case_result_word(call, NULL, "separated_by_nul_changes");
+      free(chunk);
+      test_buf_free(&text);
+      return;
+    }
+  }
+  free(chunk);
+  test_buf_free(&text);
+  case_result_word(call, NULL, "conformant");
+}
+
+// ============================================================================
+//
 // The table
 //
 // ============================================================================
@@ -1261,6 +1630,12 @@ const case_op_t case_encoding_ops[] = {
   {"prism_starts_constant", 2, 2, op_prism_starts_constant, "version"},
   {"grapheme_boundaries", 2, 2, op_grapheme_boundaries, "mode"},
   {"grapheme_breaks", 2, 2, op_grapheme_breaks, "mode"},
+  {"normalize", 3, 3, op_normalize, "mode cap"},
+  {"is_normalized", 3, 3, op_is_normalized, "mode"},
+  {"normalize_bound", 3, 3, op_normalize_bound, ""},
+  {"normalize_codes", 3, 3, op_normalize_codes, "mode"},
+  {"normalization_test", 6, 6, op_normalization_test, "mode"},
+  {"normalization_unchanged", 3, 3, op_normalization_unchanged, "mode"},
 };
 
 const size_t case_encoding_op_count = sizeof(case_encoding_ops) / sizeof(case_encoding_ops[0]);

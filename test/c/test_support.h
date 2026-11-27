@@ -101,6 +101,7 @@ void word_paths_register(test_add_fn_t add);
 void prop_names_register(test_add_fn_t add);
 void string_props_invariants_register(test_add_fn_t add);
 void grapheme_invariants_register(test_add_fn_t add);
+void normalization_invariants_register(test_add_fn_t add);
 
 /**
  * Checks that the functions of the grapheme clusters agree on `p[0..n)`
@@ -245,5 +246,45 @@ void test_buf_free(test_buf_t* buf);
 void* test_xmalloc(size_t size);
 void* test_xcalloc(size_t count, size_t size);
 void* test_xrealloc(void* p, size_t size);
+
+// ============================================================================
+//
+// The Unicode normalization (normalization_invariants.c)
+//
+// ============================================================================
+
+/**
+ * Checks the invariants of the Unicode normalization on `p[0..n)` in the form
+ * `form` (normalization_invariants.c). Returns NULL, or a description of the
+ * first disagreement (valid until the next call). `seed` chooses the sizes of
+ * the outputs of the normalization continued over calls.
+ */
+const char* test_normalization_disagreement(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_normalization_form_t form,
+  const uint8_t* p,
+  size_t n,
+  uint64_t seed
+);
+
+/**
+ * The text of the Unicode characters `codes[0..len)` in the encoding: the
+ * code points of an encoding of Unicode codes, or the (smallest) codes of the
+ * characters in the consistent charset. Returns false if a character has no
+ * code.
+ */
+bool test_unicode_to_text(const nk_encoding_t* enc, const uint32_t* codes, size_t len, test_buf_t* out);
+
+/**
+ * Writes the Unicode characters of the text `p[0..n)` in the encoding (read by
+ * the consistent charset) to `out[0..cap)`, and returns their number (which
+ * may be larger than `cap`). An invalid unit or a code without a character
+ * is `INK_CHARSET_UNMAPPED` (UINT32_MAX).
+ */
+size_t test_text_to_unicode(const nk_encoding_t* enc, const uint8_t* p, size_t n, uint32_t* out, size_t cap);
+
+/** For the runner: frees the tables of test_unicode_to_text. */
+void test_free_normalization_tables(void);
 
 #endif  // NARAKU_TEST_SUPPORT_H
