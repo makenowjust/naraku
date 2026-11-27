@@ -24,8 +24,13 @@ if ARGV.delete('--header')
   PRISM_ENCODINGS.each_key { puts "NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_#{it};" }
   puts
   puts '/** The NAMEs of the encodings above, as `X(NAME)` each. */'
-  puts '#define NK_PRISM_ENCODING_NAMES(X) \\'
-  puts PRISM_ENCODINGS.keys.map { "  X(#{it})" }.join(" \\\n")
+  # The backslashes aligned as clang-format does.
+  head = '#define NK_PRISM_ENCODING_NAMES(X)'
+  items = PRISM_ENCODINGS.keys.map { "  X(#{it})" }
+  width = [head, *items[0..-2]].map(&:size).max
+  puts "#{head.ljust(width)} \\"
+  items[0..-2].each { puts "#{it.ljust(width)} \\" }
+  puts items.last
   puts
   puts '#ifdef __cplusplus'
   puts '}'
