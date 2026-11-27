@@ -17,8 +17,10 @@ module Unicode
     attr_reader :b2, :b3, :stage1, :stage2, :stage3
 
     # `values` maps keys (codes by default) to their values; the other keys
-    # have `default`.
-    def initialize(values, default: 0, limit: CODE_LIMIT)
+    # have `default`. `value_bytes` is the size of an entry of the third stage
+    # when the caller emits it as other values (e.g. a struct per value), for
+    # the choice of the sizes of the blocks.
+    def initialize(values, default: 0, limit: CODE_LIMIT, value_bytes: nil)
       dense = Array.new(limit, default)
       values.each { |code, value| dense[code] = value }
       @dense = dense
@@ -30,7 +32,7 @@ module Unicode
           next if limit % (1 << (b2 + b3)) != 0
 
           stage2, refs2 = share_blocks(refs3, 1 << b2)
-          size = bytes(stage3) + bytes(stage2) + bytes(refs2)
+          size = (value_bytes ? stage3.size * value_bytes : bytes(stage3)) + bytes(stage2) + bytes(refs2)
           best = [size, b2, b3, refs2, stage2, stage3] if best.nil? || size < best[0]
         end
       end
@@ -50,25 +52,18 @@ module Unicode
       emit_lookup(io, name, function)
     end
 
-    # Prints the tables with `linkage` (`'static '` or `''` for the tables
-    # shared with other files through `emit_declarations`).
-    def emit_tables(io, name, linkage: '')
-      [[1, @stage1], [2, @stage2], [3, @stage3]].each do |i, array|
+    # The C type of the entries of the stage `i` (1, 2 or 3).
+    def stage_type(i) = c_type([@stage1, @stage2, @stage3].fetch(i - 1))
+
+    # Prints the tables `stages` with `linkage` (`'static '`, or `''` for the
+    # tables shared with other files, which declare them).
+    def emit_tables(io, name, linkage: '', stages: 1..3)
+      { 1 => @stage1, 2 => @stage2, 3 => @stage3 }.slice(*stages).each do |i, array|
         io.puts "#{linkage}const #{c_type(array)} #{name}_STAGE#{i}[] = {"
         array.each_slice(16) { |slice| io.puts "  #{slice.join(', ')}," }
         io.puts '};'
         io.puts
       end
-    end
-
-    # Prints the declarations of the tables (of `emit_tables` without linkage)
-    # and the lookup function, for a header.
-    def emit_declarations(io, name, function)
-      [[1, @stage1], [2, @stage2], [3, @stage3]].each do |i, array|
-        io.puts "extern const #{c_type(array)} #{name}_STAGE#{i}[];"
-      end
-      io.puts
-      emit_lookup(io, name, function)
     end
 
     def emit_lookup(io, name, function)

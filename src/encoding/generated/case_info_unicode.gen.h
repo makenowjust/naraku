@@ -2,10 +2,12 @@
 
 extern const uint16_t INK_UNICODE_CASE_INFO_STAGE1[];
 extern const uint16_t INK_UNICODE_CASE_INFO_STAGE2[];
-extern const uint16_t INK_UNICODE_CASE_INFO_STAGE3[];
 
-static inline uint16_t ink_unicode_case_info_index(uint32_t code) {
-  return INK_UNICODE_CASE_INFO_STAGE3[INK_UNICODE_CASE_INFO_STAGE2[INK_UNICODE_CASE_INFO_STAGE1[code >> 10] + ((code >> 4) & 63)] + (code & 15)];
+// The information of `code` (the one of U+0000, no information, for a code
+// of 0x110000 or more).
+static inline const struct ink_unicode_case_info* ink_unicode_case_info(uint32_t code) {
+  code = code < 0x110000 ? code : 0;
+  return &INK_UNICODE_CASE_INFOS[INK_UNICODE_CASE_INFO_STAGE2[INK_UNICODE_CASE_INFO_STAGE1[code >> 9] + ((code >> 3) & 63)] + (code & 7)];
 }
 
 // The classes (INK_CASE_CONTEXT_*) of the ASCII codes.

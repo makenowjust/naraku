@@ -13,9 +13,17 @@
  *   mapping depends on the codes around it are not compared.
  * - A string with an invalid character is read up to it, with
  *   `NK_ERR_INVALID_BYTE_SEQUENCE`.
+ *
+ * And the simple mappings of the Unicode charset (`ink_unicode_case_simple_map`)
+ * are the same as its case mapping (`ink_charset_unicode_case_map`) for every
+ * code that has one, operation and tailoring that they are taken for.
  */
 
 #include "test_support.h"
+
+#include <internal/naraku_charset_internal.h>
+
+#include "../../src/encoding/generated/case_info_unicode.gen.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -325,6 +333,48 @@ static void test_strings(const void* arg) {
   test_buf_free(&expected);
 }
 
+static void test_unicode_simple_mappings(const void* arg) {
+  (void)arg;
+  static const nk_casemap_op_t ops[] = {NK_CASEMAP_UPCASE, NK_CASEMAP_DOWNCASE, NK_CASEMAP_SWAPCASE, NK_CASEMAP_FOLD};
+  static const nk_casemap_tailoring_t tailorings[] = {
+    NK_CASEMAP_TAILORING_NONE,
+    NK_CASEMAP_TAILORING_TURKIC,
+    NK_CASEMAP_TAILORING_LITHUANIAN,
+  };
+  size_t simple_codes = 0;
+  for (uint32_t code = 0; code < 0x110000; code++) {
+    const struct ink_unicode_case_info* info = ink_unicode_case_info(code);
+    if (info->simple == 0) {
+      continue;
+    }
+    simple_codes++;
+    CHECK(
+      code >= 0x80 && (info->classes & INK_CASE_INFO_CONDITIONAL) == 0,
+      "U+%04X has a simple mapping, but is ASCII or has conditional mappings",
+      code
+    );
+    for (size_t i = 0; i < sizeof(ops) / sizeof(ops[0]); i++) {
+      for (size_t j = 0; j < sizeof(tailorings) / sizeof(tailorings[0]); j++) {
+        uint32_t expected[NK_MAX_CASEMAP_LEN];
+        size_t count =
+          ink_charset_unicode_case_map(ops[i], tailorings[j], code, INK_CASE_CONDITIONS_ISOLATED, expected);
+        uint32_t simple = ink_unicode_case_simple_map(info, ops[i], code);
+        CHECK(
+          count == 1 && expected[0] == simple,
+          "U+%04X by %s with the tailoring %d: simple U+%04X, the mapping of %zu codes from U+%04X",
+          code,
+          OP_NAMES[ops[i]],
+          (int)tailorings[j],
+          simple,
+          count,
+          expected[0]
+        );
+      }
+    }
+  }
+  CHECK(simple_codes > 2000, "only %zu codes have simple mappings", simple_codes);
+}
+
 void case_map_invariants_register(test_add_fn_t add) {
   const charset_unit_t* units;
   size_t count = test_charset_units(&units);
@@ -333,4 +383,5 @@ void case_map_invariants_register(test_add_fn_t add) {
     snprintf(name, sizeof(name), "case_map/strings/%.96s", units[i].name);
     add(name, test_strings, &units[i]);
   }
+  add("case_map/unicode_simple_mappings", test_unicode_simple_mappings, NULL);
 }

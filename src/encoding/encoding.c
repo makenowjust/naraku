@@ -1247,7 +1247,7 @@ NARAKU_INLINE nk_casemap_t case_map_run(
     const struct ink_unicode_case_info* info = NULL;
     uint32_t conditions = 0;
     if (unicode) {
-      info = &INK_UNICODE_CASE_INFOS[code < 0x110000 ? ink_unicode_case_info_index(code) : 0];
+      info = ink_unicode_case_info(code);
       classes = info->classes;
       if ((classes & INK_CASE_INFO_CONDITIONAL) != 0) {
         conditions = ink_charset_unicode_case_conditions(char_op, tailoring, code);
@@ -1277,6 +1277,13 @@ NARAKU_INLINE nk_casemap_t case_map_run(
       // The codes of the charset (with the fallbacks), or SIZE_MAX to keep it.
       count = mapped_case_map(mapped != NULL ? mapped : limited, char_op, tailoring, code, c.code, satisfied, codes);
       same = count == SIZE_MAX || (count == 1 && codes[0] == c.code);
+    } else if (
+      unicode && info->simple != 0 && char_op != NK_CASEMAP_CAPITALIZE && tailoring != NK_CASEMAP_TAILORING_ASCII_ONLY
+    ) {
+      // A simple mapping: the code itself or the other code of its pair.
+      codes[0] = ink_unicode_case_simple_map(info, char_op, code);
+      count = 1;
+      same = codes[0] == code;
     } else if (unicode) {
       // The information and the conditions of the code are at hand.
       nk_casemap_op_t code_op =

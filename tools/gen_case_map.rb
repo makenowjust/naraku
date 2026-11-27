@@ -191,6 +191,71 @@ CONTEXT_CLASSES = {
 CONDITIONS = %w[None Final_Sigma After_Soft_Dotted More_Above Before_Dot Not_Before_Dot After_I].freeze
 LANGUAGES = { nil => 'NONE', 'lt' => 'LITHUANIAN', 'tr' => 'TURKIC', 'az' => 'TURKIC' }.freeze
 
+# The simple mappings: a code other than ASCII without conditional mappings
+# whose case mappings (upcase, downcase, swapcase and the case folding) are
+# either itself or one other code, its uppercase (for a lowercase code) or its
+# lowercase (for an uppercase code, also its case folding), maps by the
+# distance to it. Returns the index of the distance of each such code (1..127
+# for a lowercase code, 129..255 for an uppercase code) and the distances by
+# the index (INK_UNICODE_CASE_SIMPLE_DELTAS; 0 at 0 and 128).
+def simple_case_deltas(case_map, classes)
+  index = { lower: {}, upper: {} }
+  simple = {}
+  case_map.mappable_codes.each do |code|
+    next if code < 0x80 || classes[code].anybits?(CONDITIONAL) || Unicode::CaseMap::LANGUAGE_RULE_CODES.include?(code)
+
+    up = case_map.case_map(:upper, [code])
+    down = case_map.case_map(:lower, [code])
+    swap = case_map.case_map(:swap, [code])
+    fold = case_map.fold([code])
+    kind, other =
+      if down == [code] && up.size == 1 && up != [code] && swap == up && fold == [code] then [:lower, up[0]]
+      elsif up == [code] && down.size == 1 && down != [code] && swap == down && fold == down then [:upper, down[0]]
+      end
+    next unless kind
+
+    table = index[kind]
+    table[other - code] ||= table.size + 1
+    raise "too many distances of the #{kind} codes" if table.size > 127
+
+    simple[code] = kind == :lower ? table[other - code] : 0x80 | table[other - code]
+  end
+  deltas = Array.new(256, 0)
+  index[:lower].each { |delta, i| deltas[i] = delta }
+  index[:upper].each { |delta, i| deltas[0x80 | i] = delta }
+  [simple, deltas]
+end
+
+# Prints the table of the information of the codes (`gen_case_context`): the
+# distances of the simple mappings, and the three stages, whose third holds the
+# information itself.
+def emit_case_info(trie, infos, deltas)
+  puts '// The distances of the simple mappings (the field `simple` of'
+  puts '// ink_unicode_case_info): 1..127 to the uppercase of a lowercase code, and'
+  puts '// 129..255 to the lowercase of an uppercase code.'
+  puts 'const int32_t INK_UNICODE_CASE_SIMPLE_DELTAS[256] = {'
+  deltas.each_slice(16) { |slice| puts "  #{slice.join(', ')}," }
+  puts '};'
+  puts
+
+  info_list = infos.keys
+  puts '// The information of the codes: the item (0, a fold item i as i + 1, or a'
+  puts '// case map item j as 0x8000 | (j + 1)), the classes (INK_CASE_CONTEXT_*) and'
+  puts '// the simple mapping (INK_UNICODE_CASE_SIMPLE_DELTAS), the third stage of a'
+  puts '// three-stage table (INK_UNICODE_CASE_INFO_STAGE1 and'
+  puts '// INK_UNICODE_CASE_INFO_STAGE2). Shared with src/encoding/encoding.c through'
+  puts '// case_info_unicode.gen.h.'
+  puts 'const struct ink_unicode_case_info INK_UNICODE_CASE_INFOS[] = {'
+  trie.stage3.each { |index| printf("  {0x%04X, %d, %d},\n", *info_list[index]) }
+  puts '};'
+  puts
+  stage_bytes = [1, 2].sum { |i| trie.public_send(:"stage#{i}").size * trie.stage_type(i)[/\d+/].to_i / 8 }
+  warn "case info trie: #{stage_bytes + (trie.stage3.size * 4)} bytes " \
+       "(b2=#{trie.b2}, b3=#{trie.b3}), #{infos.size} infos"
+  trie.emit_tables($stdout, 'INK_UNICODE_CASE_INFO', stages: 1..2)
+  puts
+end
+
 def gen_case_context(version, case_map, lookup_only: false)
   core_props, = Unicode::UCD.load_core_props(version)
   props = Unicode::UCD.load_props(version)
@@ -220,8 +285,9 @@ def gen_case_context(version, case_map, lookup_only: false)
   end
 
   # The information of each code: its item (a fold item i as i + 1, a case
-  # map item j as 0x8000 | (j + 1), or 0) and its classes, through a
-  # three-stage table (one lookup per code, as fast as Onigmo's tables).
+  # map item j as 0x8000 | (j + 1), or 0), its classes and its simple mapping
+  # (`simple_case_deltas`), in the third stage of a three-stage table (three
+  # reads per code).
   fold_index = case_map.fold_items.keys.sort.each_with_index.to_h
   case_map_index = case_map.case_map_items.keys.sort.each_with_index.to_h
   raise 'too many fold items' if fold_index.size >= 0x8000
@@ -240,8 +306,9 @@ def gen_case_context(version, case_map, lookup_only: false)
   Unicode::UCD.send(:load_file, version, :ucd, 'SpecialCasing.txt') do |code, _lower, _title, _upper, conditions|
     classes[code.to_i(16)] |= CONDITIONAL unless conditions.empty?
   end
+  simple, deltas = simple_case_deltas(case_map, classes)
   codes = (classes.keys + fold_index.keys + case_map_index.keys).uniq
-  default_info = [0, CONTEXT_CLASSES['CC_CCC_ZERO']]
+  default_info = [0, CONTEXT_CLASSES['CC_CCC_ZERO'], 0]
   infos = { default_info => 0 }
   values = {}
   codes.each do |code|
@@ -250,23 +317,16 @@ def gen_case_context(version, case_map, lookup_only: false)
       elsif case_map_index.key?(code) then 0x8000 | (case_map_index[code] + 1)
       else 0
       end
-    info = [item, classes[code]]
+    info = [item, classes[code], simple.fetch(code, 0)]
     values[code] = infos[info] ||= infos.size
   end
 
-  trie = Unicode::Trie.new(values)
+  # The third stage holds the information itself (a struct of 4 bytes), not
+  # its index, so that a lookup reads one table less.
+  trie = Unicode::Trie.new(values, value_bytes: 4)
   return [trie, infos, classes] if lookup_only
 
-  puts '// The information of the codes: the item (0, a fold item i as i + 1, or a'
-  puts '// case map item j as 0x8000 | (j + 1)) and the classes (INK_CASE_CONTEXT_*).'
-  puts '// Shared with src/encoding/encoding.c through case_info_unicode.gen.h.'
-  puts 'const struct ink_unicode_case_info INK_UNICODE_CASE_INFOS[] = {'
-  infos.each_key { |item, c| printf("  {0x%04X, %d},\n", item, c) }
-  puts '};'
-  puts
-  warn "case info trie: #{trie.size} bytes (b2=#{trie.b2}, b3=#{trie.b3}), #{infos.size} infos"
-  trie.emit_tables($stdout, 'INK_UNICODE_CASE_INFO')
-  puts
+  emit_case_info(trie, infos, deltas)
 
   # The simple mappings (UnicodeData.txt) of the codes whose full mappings
   # (SpecialCasing.txt, unconditional) differ: the case mapping of a mapped
@@ -333,7 +393,18 @@ if version && ARGV[1] == '--unicode-lookup'
   trie, _, classes = gen_case_context(version, Unicode::CaseMap.new(version), lookup_only: true)
   puts '// This file is generated by `tools/gen_case_map.rb --unicode-lookup`. DO NOT EDIT!'
   puts
-  trie.emit_declarations($stdout, 'INK_UNICODE_CASE_INFO', 'ink_unicode_case_info_index')
+  b2 = trie.b2
+  b3 = trie.b3
+  puts "extern const #{trie.stage_type(1)} INK_UNICODE_CASE_INFO_STAGE1[];"
+  puts "extern const #{trie.stage_type(2)} INK_UNICODE_CASE_INFO_STAGE2[];"
+  puts
+  puts '// The information of `code` (the one of U+0000, no information, for a code'
+  puts '// of 0x110000 or more).'
+  puts 'static inline const struct ink_unicode_case_info* ink_unicode_case_info(uint32_t code) {'
+  puts '  code = code < 0x110000 ? code : 0;'
+  puts "  return &INK_UNICODE_CASE_INFOS[INK_UNICODE_CASE_INFO_STAGE2[INK_UNICODE_CASE_INFO_STAGE1[code >> #{b2 + b3}] + " \
+       "((code >> #{b3}) & #{(1 << b2) - 1})] + (code & #{(1 << b3) - 1})];"
+  puts '}'
   puts
   # The classes of the ASCII codes by one load, for the state of the case
   # mapping at an ASCII character (the same as in INK_UNICODE_CASE_INFOS).

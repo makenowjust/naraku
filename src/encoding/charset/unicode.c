@@ -107,7 +107,7 @@ struct unicode_conditional_case_map {
 
 // The information of a code: one lookup of a three-stage table.
 static inline const struct ink_unicode_case_info* unicode_case_info(uint32_t code) {
-  return &INK_UNICODE_CASE_INFOS[code < 0x110000 ? ink_unicode_case_info_index(code) : 0];
+  return ink_unicode_case_info(code);
 }
 
 static inline const struct unicode_fold_item* unicode_fold_item_of(const struct ink_unicode_case_info* info) {

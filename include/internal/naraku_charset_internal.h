@@ -571,16 +571,45 @@ uint8_t ink_charset_unicode_case_context_classes(uint32_t code);
 /**
  * The information of a code for the case mapping of the Unicode charset: its
  * item (0 for none, a fold item i as i + 1, or a case map item j as
- * `INK_UNICODE_CASE_INFO_CASE_MAP_ITEM | (j + 1)`) and its classes
- * (`INK_CASE_CONTEXT_*`). `INK_UNICODE_CASE_INFOS[ink_unicode_case_info_index(code)]`
- * (src/encoding/generated/case_info_unicode.gen.h) is the information of `code` (< 0x110000).
+ * `INK_UNICODE_CASE_INFO_CASE_MAP_ITEM | (j + 1)`), its classes
+ * (`INK_CASE_CONTEXT_*`) and its simple mapping (`simple`: 0 for none; see
+ * `ink_unicode_case_simple_map`). `ink_unicode_case_info(code)`
+ * (src/encoding/generated/case_info_unicode.gen.h) is the information of
+ * `code`, an entry of `INK_UNICODE_CASE_INFOS` (the third stage of its table).
  */
 struct ink_unicode_case_info {
   uint16_t item;
   uint8_t classes;
+  uint8_t simple;
 };
 #define INK_UNICODE_CASE_INFO_CASE_MAP_ITEM 0x8000
 extern const struct ink_unicode_case_info INK_UNICODE_CASE_INFOS[];
+
+/**
+ * The distances of the simple mappings, by the field `simple` of
+ * `ink_unicode_case_info`: 1..127 for a lowercase code (to its uppercase),
+ * `INK_UNICODE_CASE_SIMPLE_TO_LOWER` | 1..127 for an uppercase code (to its
+ * lowercase).
+ */
+extern const int32_t INK_UNICODE_CASE_SIMPLE_DELTAS[256];
+#define INK_UNICODE_CASE_SIMPLE_TO_LOWER 0x80
+
+/**
+ * The case mapping of `code` by `op` (not `NK_CASEMAP_CAPITALIZE`) with every
+ * tailoring but `NK_CASEMAP_TAILORING_ASCII_ONLY`, when its information `info`
+ * has a simple mapping (`info->simple != 0`): a code other than ASCII without
+ * conditional mappings, whose mappings are itself or the other code of its
+ * pair (its uppercase, or its lowercase, which is also its case folding), at
+ * a distance in `INK_UNICODE_CASE_SIMPLE_DELTAS`. The same as
+ * `ink_charset_unicode_case_map` without its lookups.
+ */
+static inline uint32_t
+ink_unicode_case_simple_map(const struct ink_unicode_case_info* info, nk_casemap_op_t op, uint32_t code) {
+  bool to_lower = (info->simple & INK_UNICODE_CASE_SIMPLE_TO_LOWER) != 0;
+  bool maps = op == NK_CASEMAP_SWAPCASE ||
+              (to_lower ? op == NK_CASEMAP_DOWNCASE || op == NK_CASEMAP_FOLD : op == NK_CASEMAP_UPCASE);
+  return maps ? (uint32_t)((int32_t)code + INK_UNICODE_CASE_SIMPLE_DELTAS[info->simple]) : code;
+}
 
 /**
  * The conditions of SpecialCasing.txt, as bits of a `satisfied` set
