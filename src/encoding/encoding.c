@@ -2,7 +2,7 @@
 
 #include <stdlib.h>  // for malloc, realloc, free
 #include <string.h>  // for memcpy
-#include "../generated/case_info_unicode.gen.h"
+#include "generated/case_info_unicode.gen.h"
 
 // ============================================================================
 //

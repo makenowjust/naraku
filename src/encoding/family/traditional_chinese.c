@@ -4,12 +4,12 @@
 #include "naraku_charset_internal.h"
 #include "naraku_encoding.h"
 
-#include "../../generated/charset_big5_consistent.gen.h"
-#include "../../generated/charset_cp950_consistent.gen.h"
-#include "../../generated/charset_big5_hkscs_consistent.gen.h"
-#include "../../generated/charset_cp951_consistent.gen.h"
-#include "../../generated/charset_big5_uao_consistent.gen.h"
-#include "../../generated/charset_euc_tw_consistent.gen.h"
+#include "generated/charset_big5_consistent.gen.h"
+#include "generated/charset_cp950_consistent.gen.h"
+#include "generated/charset_big5_hkscs_consistent.gen.h"
+#include "generated/charset_cp951_consistent.gen.h"
+#include "generated/charset_big5_uao_consistent.gen.h"
+#include "generated/charset_euc_tw_consistent.gen.h"
 
 // ---- Big5
 const nk_encoding_t nk_encoding_big5 = {

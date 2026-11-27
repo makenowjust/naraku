@@ -174,6 +174,18 @@ CONSISTENT_CHARSETS = {
   'gb1988' => %w[nk_charset_gb1988_consistent NK_SCHEME_SINGLE_BYTE],
 }.freeze
 
+# The consistent charsets compiled by src/encoding/charset/consistent.c; the
+# others are compiled by the files of their families (src/encoding/family/*.c).
+# Their generated headers are next to the files that include them.
+CHARSET_SOURCE_CONSISTENT_CHARSETS = %w[
+  iso_8859_1 shift_jis euc_jp windows_31j sjis_docomo sjis_kddi sjis_softbank cp51932 eucjp_ms euc_jis_2004
+  shift_jis_2004
+].freeze
+
+def consistent_charset_dir(name)
+  CHARSET_SOURCE_CONSISTENT_CHARSETS.include?(name) ? 'src/encoding/charset/generated' : 'src/encoding/family/generated'
+end
+
 # The version of Ruby whose converters the mappings of the compat charsets are
 # checked against (`tools/check_mappings.rb`). Run with that Ruby, e.g.
 # `CONVERTER_RUBY="mise exec ruby@4.0.10 -- ruby" rake naraku:check_mappings`.
@@ -201,26 +213,26 @@ GENERATED_HEADER_RULES = {
   'include/naraku_cprop_names.h' => {
     script: 'tools/gen_cprop_names.rb', args: ['--header', UNICODE_VERSION], inputs: UNICODE_INPUTS
   },
-  'src/generated/name2cprop.gen.h' => {
+  'src/encoding/generated/name2cprop.gen.h' => {
     script: 'tools/gen_cprop_names.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
   },
-  'src/generated/cprop_range_unicode.gen.h' => {
+  'src/encoding/charset/generated/cprop_range_unicode.gen.h' => {
     script: 'tools/gen_cprop_range.rb', args: [UNICODE_VERSION, '--unicode'], inputs: UNICODE_INPUTS
   },
-  'src/generated/ctype_unicode.gen.h' => {
+  'src/encoding/charset/generated/ctype_unicode.gen.h' => {
     script: 'tools/gen_cprop_range.rb', args: [UNICODE_VERSION, '--unicode-ctype'], inputs: UNICODE_INPUTS
   },
-  'src/generated/case_map_unicode.gen.h' => {
+  'src/encoding/charset/generated/case_map_unicode.gen.h' => {
     script: 'tools/gen_case_map.rb', args: [UNICODE_VERSION, '--unicode'], inputs: UNICODE_INPUTS
   },
-  'src/generated/case_info_unicode.gen.h' => {
+  'src/encoding/generated/case_info_unicode.gen.h' => {
     script: 'tools/gen_case_map.rb', args: [UNICODE_VERSION, '--unicode-lookup'], inputs: UNICODE_INPUTS
   },
   'include/naraku_unicode_versions.h' => {
     script: 'tools/gen_unicode_versions.rb', args: ['--header', UNICODE_VERSION, *UNICODE_OLDER_VERSIONS],
     inputs: UNICODE_VERSIONS_INPUTS
   },
-  'src/generated/upper_or_title_unicode.gen.h' => {
+  'src/encoding/charset/generated/upper_or_title_unicode.gen.h' => {
     script: 'tools/gen_unicode_versions.rb', args: [UNICODE_VERSION, *UNICODE_OLDER_VERSIONS],
     inputs: UNICODE_VERSIONS_INPUTS
   },
@@ -229,7 +241,7 @@ GENERATED_HEADER_RULES = {
   },
   **%w[minimal others].to_h do |group|
     [
-      "src/generated/prism_encodings_#{group}.gen.h",
+      "src/prism/generated/prism_encodings_#{group}.gen.h",
       { script: 'tools/gen_prism_encodings.rb', args: ["--#{group}"], inputs: ['tools/prism_encodings.rb'] },
     ]
   end,
@@ -237,9 +249,9 @@ GENERATED_HEADER_RULES = {
   # encodings for prism), and its case mapping of strings, in separate files.
   **COMPAT_CHARSETS.each_with_object({}) do |(name, (symbol, scheme)), rules|
     {
-      "src/generated/#{symbol.delete_prefix('nk_')}.gen.h" => [],
-      "src/generated/constant_start_#{symbol.delete_prefix('nk_charset_')}.gen.h" => ['--constant-start'],
-      "src/generated/case_maps_#{symbol.delete_prefix('nk_charset_')}.gen.h" => ['--case-maps'],
+      "src/encoding/charset/generated/#{symbol.delete_prefix('nk_')}.gen.h" => [],
+      "src/encoding/charset/generated/constant_start_#{symbol.delete_prefix('nk_charset_')}.gen.h" => ['--constant-start'],
+      "src/encoding/charset/generated/case_maps_#{symbol.delete_prefix('nk_charset_')}.gen.h" => ['--case-maps'],
     }.each do |target, option|
       rules[target] = { script: 'tools/gen_compat_charset.rb', args: [*option, UNICODE_VERSION, name, symbol, scheme],
                         inputs: COMPAT_INPUTS, group: "compat #{name}" }
@@ -247,14 +259,14 @@ GENERATED_HEADER_RULES = {
   end,
   **CONSISTENT_CHARSETS.to_h do |name, (symbol, scheme)|
     [
-      "src/generated/#{symbol.delete_prefix('nk_')}.gen.h",
+      "#{consistent_charset_dir(name)}/#{symbol.delete_prefix('nk_')}.gen.h",
       { script: 'tools/gen_consistent_charset.rb', args: [UNICODE_VERSION, name, symbol, scheme],
         inputs: COMPAT_INPUTS },
     ]
   end,
 }.then do |rules|
   # NK_MAX_UNFOLD_ITEMS, from the Unicode charset and the tables of all the charsets above.
-  charset_headers = rules.keys.grep(%r{\Asrc/generated/charset_}).sort
+  charset_headers = rules.keys.grep(%r{/generated/charset_}).sort
   rules.merge(
     'include/naraku_unfold_limit.h' => {
       script: 'tools/gen_unfold_limit.rb', args: [UNICODE_VERSION, *charset_headers],

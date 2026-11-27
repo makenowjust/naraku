@@ -7,7 +7,7 @@
 #include <naraku_charset_internal.h>
 #include <naraku_prism.h>
 
-#include "../generated/prism_encodings_minimal.gen.h"
+#include "generated/prism_encodings_minimal.gen.h"
 
 bool nk_prism_encoding_starts_constant(const nk_prism_encoding_t* enc, uint32_t code, uint32_t unicode_version) {
   if (enc->constant_start == NULL) {

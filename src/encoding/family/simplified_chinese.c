@@ -6,10 +6,10 @@
 #include "naraku_charset_internal.h"
 #include "naraku_encoding.h"
 
-#include "../../generated/charset_gb2312_consistent.gen.h"
-#include "../../generated/charset_gb12345_consistent.gen.h"
-#include "../../generated/charset_gbk_consistent.gen.h"
-#include "../../generated/charset_gb18030_consistent.gen.h"
+#include "generated/charset_gb2312_consistent.gen.h"
+#include "generated/charset_gb12345_consistent.gen.h"
+#include "generated/charset_gbk_consistent.gen.h"
+#include "generated/charset_gb18030_consistent.gen.h"
 
 // GB2312 (EUC-CN) and GB12345: replicas of EUC-KR in Ruby (the EUC-KR
 // scheme, and the compat charset of the CJK quirk on it); their consistent

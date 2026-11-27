@@ -1,6 +1,6 @@
 #include <naraku_charset_internal.h>
 
-#include "../generated/name2cprop.gen.h"
+#include "generated/name2cprop.gen.h"
 
 nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_cprop_t* out_cprop) {
   uint8_t normalized[CPROP_NAME_MAX_BYTES];

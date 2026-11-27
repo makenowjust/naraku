@@ -5,7 +5,7 @@
 
 #include <naraku_charset_internal.h>
 
-#include "../../generated/ctype_unicode.gen.h"
+#include "generated/ctype_unicode.gen.h"
 
 const nk_charset_t nk_charset_unicode = {
   .format_version = NK_CHARSET_FORMAT_VERSION,

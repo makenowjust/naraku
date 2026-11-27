@@ -523,7 +523,7 @@ uint8_t nk_charset_unicode_case_context_classes(uint32_t code);
  * item (0 for none, a fold item i as i + 1, or a case map item j as
  * `NK_UNICODE_CASE_INFO_CASE_MAP_ITEM | (j + 1)`) and its classes
  * (`NK_CASE_CONTEXT_*`). `NK_UNICODE_CASE_INFOS[nk_unicode_case_info_index(code)]`
- * (src/generated/case_info_unicode.gen.h) is the information of `code` (< 0x110000).
+ * (src/encoding/generated/case_info_unicode.gen.h) is the information of `code` (< 0x110000).
  */
 struct nk_unicode_case_info {
   uint16_t item;
