@@ -72,27 +72,6 @@ static inline unsigned unicode_class(uint32_t u) {
   return u <= 0x10FFFF ? grapheme_class(u) : GRAPHEME_CLASS_ISOLATED;
 }
 
-// The characters of the code `code` mapped to a sequence in a mapped charset,
-// or NULL.
-static const uint32_t* sequence_chars(const ink_charset_t* cs, uint32_t code) {
-  if (cs->sequence_count == 0 || code < cs->sequence_codes[0] || code > cs->sequence_codes[cs->sequence_count - 1]) {
-    return NULL;
-  }
-  size_t lo = 0;
-  size_t hi = cs->sequence_count;
-  while (lo < hi) {
-    size_t mid = lo + (hi - lo) / 2;
-    if (cs->sequence_codes[mid] < code) {
-      lo = mid + 1;
-    } else if (cs->sequence_codes[mid] > code) {
-      hi = mid;
-    } else {
-      return cs->sequence_chars[mid];
-    }
-  }
-  return NULL;
-}
-
 // A unit of the text read as characters: its class (`count` 1), or the
 // characters of a code mapped to a sequence (`count` more than 1, `chars`).
 typedef struct {
@@ -122,7 +101,7 @@ NARAKU_INLINE unit_t read_unit(read_kind_t kind, nk_scheme_t s, const ink_charse
       break;
     case READ_MAPPED:
     {
-      const uint32_t* chars = sequence_chars(cs, c.code);
+      const uint32_t* chars = ink_charset_mapped_sequence_chars(cs, c.code);
       if (chars != NULL) {
         unsigned count = 1;
         while (count < INK_CHARSET_SEQUENCE_MAX_CHARS && chars[count] != 0) {

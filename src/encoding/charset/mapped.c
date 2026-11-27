@@ -158,6 +158,25 @@ uint32_t ink_charset_mapped_case_unicode(const ink_charset_t* cs, uint32_t code)
   return mapped_unicode(cs, code);
 }
 
+const uint32_t* ink_charset_mapped_sequence_chars(const ink_charset_t* cs, uint32_t code) {
+  if (cs->sequence_count == 0 || code < cs->sequence_codes[0] || code > cs->sequence_codes[cs->sequence_count - 1]) {
+    return NULL;
+  }
+  size_t lo = 0;
+  size_t hi = cs->sequence_count;
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (cs->sequence_codes[mid] < code) {
+      lo = mid + 1;
+    } else if (cs->sequence_codes[mid] > code) {
+      hi = mid;
+    } else {
+      return cs->sequence_chars[mid];
+    }
+  }
+  return NULL;
+}
+
 // The slot of `code` (UINT32_MAX out of every slot).
 static uint32_t slot_of(const ink_charset_t* cs, uint32_t code) {
   size_t lo = 0;

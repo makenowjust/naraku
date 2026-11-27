@@ -633,6 +633,13 @@ uint32_t ink_charset_mapped_to_unicode(const ink_charset_t* cs, uint32_t code);
 /** The Unicode character of `code` for the case, or `INK_CHARSET_UNMAPPED` (also for a sequence). */
 uint32_t ink_charset_mapped_case_unicode(const ink_charset_t* cs, uint32_t code);
 /**
+ * The characters of the code `code` mapped to a sequence in a mapped charset
+ * (`sequence_chars`: ended by 0 when fewer than
+ * `INK_CHARSET_SEQUENCE_MAX_CHARS`), or NULL for a code not mapped to a
+ * sequence.
+ */
+const uint32_t* ink_charset_mapped_sequence_chars(const ink_charset_t* cs, uint32_t code);
+/**
  * The index of `code` in the area of the linear ranges of `form`, or
  * `INK_CHARSET_UNMAPPED` if `code` is not in the area.
  */
