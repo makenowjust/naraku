@@ -129,14 +129,8 @@ nk_error_t nk_parser_init(
   out_parser->pattern_bytes_begin = pattern_bytes;
   out_parser->pattern_bytes_end = pattern_bytes_end;
 
-  out_parser->range_quantifier_max_repetition_limit = options.range_quantifier_max_repetition_limit;
-  out_parser->bare_back_ref_max_num_limit = options.bare_back_ref_max_num_limit;
-  out_parser->max_capture_num_limit = options.max_capture_num_limit;
-  out_parser->back_ref_max_num_limit = options.back_ref_max_num_limit;
-  out_parser->max_capture_depth_limit = options.max_capture_depth_limit;
-  out_parser->max_parse_depth_limit = options.max_parse_depth_limit;
-  out_parser->max_parse_arena_size_limit = options.max_parse_arena_size_limit;
-  ink_arena_init(&out_parser->arena, options.max_parse_arena_size_limit);
+  out_parser->limits = options.limits;
+  ink_arena_init(&out_parser->arena, options.limits.max_parse_arena_size);
 
   out_parser->pattern_bytes = pattern_bytes;
 
@@ -378,7 +372,7 @@ static nk_error_t lex_bounded_quantifier(
     nk_error_t err = lex_decimal_number(
       parser,
       out_min,
-      parser->range_quantifier_max_repetition_limit,
+      parser->limits.range_quantifier_max_repetition,
       NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER
     );
     if (err != NK_SUCCESS) {
@@ -416,7 +410,7 @@ static nk_error_t lex_bounded_quantifier(
       nk_error_t err = lex_decimal_number(
         parser,
         out_max,
-        parser->range_quantifier_max_repetition_limit,
+        parser->limits.range_quantifier_max_repetition,
         NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER
       );
       if (err != NK_SUCCESS) {
@@ -1223,7 +1217,7 @@ static nk_error_t lex_capture_num_or_name(
   }
 
   uint32_t num;
-  err = lex_decimal_number(parser, &num, parser->back_ref_max_num_limit, NK_ERR_TOO_LARGE_CAPTURE_NUMBER);
+  err = lex_decimal_number(parser, &num, parser->limits.back_ref_max_num, NK_ERR_TOO_LARGE_CAPTURE_NUMBER);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -1237,7 +1231,7 @@ static nk_error_t lex_capture_num_or_name(
   if (is_forward_relative) {
     // The `num`-th group opened after this position. Whether the group
     // exists is checked when the references are resolved.
-    if ((uint64_t)parser->num_capture_groups + num > parser->back_ref_max_num_limit) {
+    if ((uint64_t)parser->num_capture_groups + num > parser->limits.back_ref_max_num) {
       set_error_span_to_current(parser, num_begin);
       return NK_ERR_TOO_LARGE_CAPTURE_NUMBER;
     }
@@ -1346,7 +1340,7 @@ static nk_error_t lex_capture_num_or_name_with_depth(
   int sign = code == '+' ? 1 : -1;
 
   uint32_t depth;
-  err = lex_decimal_number(parser, &depth, parser->max_capture_depth_limit, NK_ERR_TOO_LARGE_CAPTURE_DEPTH);
+  err = lex_decimal_number(parser, &depth, parser->limits.max_capture_depth, NK_ERR_TOO_LARGE_CAPTURE_DEPTH);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -2606,7 +2600,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
 
             uint32_t num;
             nk_error_t err =
-              lex_decimal_number(parser, &num, parser->bare_back_ref_max_num_limit, NK_ERR_INTERNAL_ERROR);
+              lex_decimal_number(parser, &num, parser->limits.bare_back_ref_max_num, NK_ERR_INTERNAL_ERROR);
             if (err != NK_SUCCESS && err != NK_ERR_INTERNAL_ERROR) {
               return err;
             }
@@ -3213,7 +3207,7 @@ static inline nk_error_t char_class_unions_ensure_capacity(
 
 static inline nk_error_t enter_parse_depth(nk_parser_t* parser) {
   parser->parse_depth++;
-  if (parser->parse_depth > parser->max_parse_depth_limit) {
+  if (parser->parse_depth > parser->limits.max_parse_depth) {
     set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes);
     parser->parse_depth--;
     return NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED;
@@ -3970,7 +3964,7 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
     case TK_GROUP_OPEN:
     {
       parser->num_capture_groups++;
-      if (parser->num_capture_groups > parser->max_capture_num_limit) {
+      if (parser->num_capture_groups > parser->limits.max_capture_num) {
         return NK_ERR_TOO_MANY_CAPTURE_GROUPS;
       }
 
@@ -3999,7 +3993,7 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
     {
       parser->has_named_captures = true;
       parser->num_capture_groups++;
-      if (parser->num_capture_groups > parser->max_capture_num_limit) {
+      if (parser->num_capture_groups > parser->limits.max_capture_num) {
         return NK_ERR_TOO_MANY_CAPTURE_GROUPS;
       }
 

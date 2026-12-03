@@ -95,13 +95,15 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
     .char_type_is_ascii_only = RTEST(OPT(4)),
     .posix_char_class_is_ascii_only = RTEST(OPT(5)),
     .fold_flags = (nk_fold_flag_t)NUM2INT(OPT(6)),
-    .range_quantifier_max_repetition_limit = NUM2UINT(OPT(7)),
-    .bare_back_ref_max_num_limit = NUM2UINT(OPT(8)),
-    .max_capture_num_limit = NUM2UINT(OPT(9)),
-    .back_ref_max_num_limit = NUM2UINT(OPT(10)),
-    .max_capture_depth_limit = NUM2UINT(OPT(11)),
-    .max_parse_depth_limit = NUM2UINT(OPT(12)),
-    .max_parse_arena_size_limit = NUM2SIZET(OPT(13)),
+    .limits = {
+      .range_quantifier_max_repetition = NUM2UINT(OPT(7)),
+      .bare_back_ref_max_num = NUM2UINT(OPT(8)),
+      .max_capture_num = NUM2UINT(OPT(9)),
+      .back_ref_max_num = NUM2UINT(OPT(10)),
+      .max_capture_depth = NUM2UINT(OPT(11)),
+      .max_parse_depth = NUM2UINT(OPT(12)),
+      .max_parse_arena_size = NUM2SIZET(OPT(13)),
+    },
   };
 #undef OPT
 

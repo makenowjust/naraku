@@ -9,6 +9,7 @@
 #include <naraku_common.h>
 #include <naraku_encoding.h>
 #include <naraku_error.h>
+#include <naraku_limits.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -514,14 +515,6 @@ typedef struct {
 
 #define NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED SIZE_MAX
 
-#define NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION 1000000u
-#define NK_DEFAULT_BARE_BACK_REF_MAX_NUM 10000u
-#define NK_DEFAULT_MAX_CAPTURE_NUM 10000000u
-#define NK_DEFAULT_BACK_REF_MAX_NUM 10000000u
-#define NK_DEFAULT_MAX_CAPTURE_DEPTH 1000u
-#define NK_DEFAULT_MAX_PARSE_DEPTH 1000u
-#define NK_DEFAULT_MAX_PARSE_ARENA_SIZE ((size_t)1 << 30)
-
 struct nk_parser {
   const nk_encoding_t* enc;
   const uint8_t* pattern_bytes_begin;
@@ -539,15 +532,7 @@ struct nk_parser {
   bool posix_char_class_is_ascii_only;
   nk_fold_flag_t fold_flags;
 
-  // Limits:
-  uint32_t range_quantifier_max_repetition_limit;
-  uint32_t bare_back_ref_max_num_limit;
-  uint32_t max_capture_num_limit;
-  uint32_t back_ref_max_num_limit;
-  uint32_t max_capture_depth_limit;
-  uint32_t max_parse_depth_limit;
-
-  size_t max_parse_arena_size_limit;
+  nk_resource_limits_t limits;
 
   // The arena from which the nodes and the buffers of the tree are allocated.
   // The tree lives until the parser is freed.
@@ -591,14 +576,7 @@ typedef struct {
   bool posix_char_class_is_ascii_only;  // corresponds to `a`, `d`, `u`
   nk_fold_flag_t fold_flags;            // corresponds to `S`, `F`, `T`, `A`, `L`
 
-  // Limits:
-  uint32_t range_quantifier_max_repetition_limit;
-  uint32_t bare_back_ref_max_num_limit;
-  uint32_t max_capture_num_limit;
-  uint32_t back_ref_max_num_limit;
-  uint32_t max_capture_depth_limit;
-  uint32_t max_parse_depth_limit;
-  size_t max_parse_arena_size_limit;  // the upper limit of the memory for the tree
+  nk_resource_limits_t limits;  // only the limits of parsing are used
 } nk_parser_options_t;
 
 static inline nk_parser_options_t nk_parser_options_default(void) {
@@ -610,13 +588,7 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
     .char_type_is_ascii_only = true,
     .posix_char_class_is_ascii_only = false,
     .fold_flags = NK_FOLD_DEFAULT,
-    .range_quantifier_max_repetition_limit = NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION,
-    .bare_back_ref_max_num_limit = NK_DEFAULT_BARE_BACK_REF_MAX_NUM,
-    .max_capture_num_limit = NK_DEFAULT_MAX_CAPTURE_NUM,
-    .back_ref_max_num_limit = NK_DEFAULT_BACK_REF_MAX_NUM,
-    .max_capture_depth_limit = NK_DEFAULT_MAX_CAPTURE_DEPTH,
-    .max_parse_depth_limit = NK_DEFAULT_MAX_PARSE_DEPTH,
-    .max_parse_arena_size_limit = NK_DEFAULT_MAX_PARSE_ARENA_SIZE,
+    .limits = nk_resource_limits_default(),
   };
 }
 

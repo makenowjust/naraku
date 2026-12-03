@@ -91,11 +91,11 @@ static nk_parser_options_t random_options(test_rng_t* rng) {
   options.fold_flags = (bits & 64) != 0 ? NK_FOLD_FULL : NK_FOLD_DEFAULT;
   // Small limits sometimes, to reach the errors of the limits.
   if ((bits & 128) != 0) {
-    options.max_parse_depth_limit = 4;
-    options.max_capture_depth_limit = 3;
-    options.range_quantifier_max_repetition_limit = 5;
+    options.limits.max_parse_depth = 4;
+    options.limits.max_capture_depth = 3;
+    options.limits.range_quantifier_max_repetition = 5;
     // One chunk of the arena: a large tree fails in the middle of parsing.
-    options.max_parse_arena_size_limit = 4096;
+    options.limits.max_parse_arena_size = 4096;
   }
   return options;
 }
