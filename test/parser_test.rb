@@ -527,6 +527,31 @@ class ParserTest < Minitest::Test
     assert_equal "\a", result[:buf]
   end
 
+  def test_octal_escape_above_a_byte
+    assert_parse_error('\400', 'invalid escape sequence', offset: 0, length: 4)
+    assert_parse_error('\777', 'invalid escape sequence', offset: 0, length: 4)
+    assert_parse_error('[\400]', 'invalid escape sequence', offset: 1, length: 4)
+
+    # An octal escape takes at most three digits.
+    result = parse('\0400')
+    assert_equal :literal, result[:type]
+    assert_equal ' 0', result[:buf]
+  end
+
+  def test_comment_group
+    result = parse('a(?#comment)b')
+    assert_equal :literal, result[:type]
+    assert_equal 'ab', result[:buf]
+
+    # A backslash escapes the next character in a comment.
+    result = parse('a(?#x\)y)b')
+    assert_equal :literal, result[:type]
+    assert_equal 'ab', result[:buf]
+
+    assert_parse_error('a(?#abc', 'unterminated group: missing closing parenthesis', offset: 1, length: 6)
+    assert_parse_error('a(?#abc\)', 'unterminated group: missing closing parenthesis', offset: 1, length: 8)
+  end
+
   def test_meta_control_escape
     result = parse('\M-a', encoding: Naraku::Encoding::ASCII_8BIT)
     assert_equal :literal, result[:type]
@@ -928,6 +953,18 @@ class ParserTest < Minitest::Test
     assert_equal 'a{2,5', result[:buf]
   end
 
+  def test_incomplete_range_quantifier_with_numbers_out_of_order
+    # Without the closing brace, it is not a quantifier, so the order of the
+    # numbers does not matter.
+    result = parse('a{2,1x')
+    assert_equal :literal, result[:type]
+    assert_equal 'a{2,1x', result[:buf]
+
+    result = parse('a{2,1')
+    assert_equal :literal, result[:type]
+    assert_equal 'a{2,1', result[:buf]
+  end
+
   # Quantifier on non-literal:
 
   def test_quantifier_on_dot
@@ -965,7 +1002,7 @@ class ParserTest < Minitest::Test
   end
 
   def test_quantifier_error_numbers_out_of_order
-    assert_parse_error('a{2,1}', 'numbers in quantifier are out of order', offset: 1, length: 4)
+    assert_parse_error('a{2,1}', 'numbers in quantifier are out of order', offset: 1, length: 5)
   end
 
   # ========================================================================
@@ -1485,6 +1522,14 @@ class ParserTest < Minitest::Test
     assert_equal :char_prop, result[:unions][0][:items][0][:type]
     assert_equal true, result[:unions][0][:items][0][:is_positive]
     assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:unions][0][:items][0][:char_prop]
+  end
+
+  def test_char_class_backspace
+    # `\b` is a backspace in a character class.
+    result = parse('[\b]')
+    assert_equal :char_class, result[:type]
+    assert_equal :code, result[:unions][0][:items][0][:type]
+    assert_equal 0x08, result[:unions][0][:items][0][:code]
   end
 
   def test_char_class_negated

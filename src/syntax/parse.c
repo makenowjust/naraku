@@ -422,16 +422,17 @@ static nk_error_t lex_bounded_quantifier(
     *out_max = *out_min;
   }
 
+  if (code != '}') {
+    return NK_SUCCESS;  // incomplete quantifier, read as literal characters (e.g., `a{2,1x`)
+  }
+
+  parser->pattern_bytes += width;  // consume `}`
+
+  // The order of the numbers is checked only for a complete quantifier.
   if (*out_has_max && *out_min > *out_max) {
     set_error_span_to_current(parser, quantifier_begin);
     return NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER;
   }
-
-  if (code != '}') {
-    return NK_SUCCESS;  // incomplete quantifier
-  }
-
-  parser->pattern_bytes += width;  // consume `}`
 
   *out_is_incomplete = false;
   return NK_SUCCESS;
@@ -815,6 +816,10 @@ static nk_error_t lex_escape_single_byte(nk_parser_t* parser, const uint8_t* esc
         nk_error_t err = lex_octal_number(parser, &octal_code, 3, NK_ERR_PARSER_BUG);
         if (err != NK_SUCCESS) {
           return err;
+        }
+        if (octal_code > 0xFF) {  // e.g., `\400`: not a byte
+          set_error_span_to_current(parser, escape_bytes);
+          return NK_ERR_INVALID_ESCAPE;
         }
         *out_byte = (uint8_t)octal_code;
         break;
@@ -1557,6 +1562,7 @@ static nk_error_t lex_common_escape(
     case 'v':
     case 'a':
     case 'e':
+    case 'b':  // reaches here only in a character class (e.g., `[\b]` is a backspace)
     {
       parser->pattern_bytes -= width;
 
@@ -1829,7 +1835,11 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
 
             switch (code) {
               case '#':
+              {
+                // A comment group: `(?#...)`. A backslash escapes the next
+                // character, so `(?#a\)b)` is one comment.
                 parser->pattern_bytes += width;
+                bool is_closed = false;
                 while (parser->pattern_bytes < parser->pattern_bytes_end) {
                   int8_t width;
                   uint32_t code;
@@ -1838,12 +1848,28 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                     return err;
                   }
 
+                  if (code == '\\') {
+                    if (parser->pattern_bytes < parser->pattern_bytes_end) {
+                      err = consume(parser, &width, &code);
+                      if (err != NK_SUCCESS) {
+                        return err;
+                      }
+                    }
+                    continue;
+                  }
+
                   if (code == ')') {
+                    is_closed = true;
                     break;
                   }
                 }
+                if (!is_closed) {
+                  set_error_span_to_current(parser, out_token->span_bytes);
+                  return NK_ERR_UNTERMINATED_GROUP;
+                }
                 retry = true;
                 continue;
+              }
 
               case '=':
                 parser->pattern_bytes += width;
