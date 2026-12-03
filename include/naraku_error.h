@@ -65,8 +65,6 @@ typedef enum nk_error {
   NK_ERR_INVALID_CASEMAP_TAILORING = 200,
   NK_ERR_INVALID_FOLD_FLAGS = 201,
   NK_ERR_INVALID_NORMALIZATION_FORM = 202,
-  /** A parser without a charset (`nk_parser_init_scheme`) cannot resolve the names. */
-  NK_ERR_PARSER_WITHOUT_CHARSET = 203,
 
   // ============================================================================
   //

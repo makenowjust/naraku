@@ -72,6 +72,19 @@ struct nk_capture_names_map {
 // ==========================================================================
 
 /**
+ * Initializes a parser of the pattern: with the charset of `enc` and its
+ * scheme, or by `scheme` alone with `enc` NULL (the light parser).
+ */
+nk_error_t ink_parser_init(
+  const nk_encoding_t* enc,
+  nk_scheme_t scheme,
+  const uint8_t* pattern_bytes,
+  const uint8_t* pattern_bytes_end,
+  nk_parser_options_t options,
+  nk_parser_t* out_parser
+);
+
+/**
  * Clears the table of the captures of `parser` (the entries and the map of
  * the names).
  */

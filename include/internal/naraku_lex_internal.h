@@ -2,7 +2,7 @@
  * @file naraku_lex_internal.h
  *
  * The lexer of the patterns (src/syntax/lex.c), shared by the parser and the
- * checker. Internal to the syntax.
+ * light parser. Internal to the syntax.
  */
 
 #ifndef NARAKU_LEX_INTERNAL_H

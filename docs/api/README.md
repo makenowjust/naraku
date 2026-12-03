@@ -17,7 +17,7 @@ as the compiler reads them and their documentation comments
 | [naraku_prism_encodings.h](naraku_prism_encodings.md) | 88 | 86 |
 | [naraku_prop_names.h](naraku_prop_names.md) | 942 | 942 |
 | [naraku_scheme.h](naraku_scheme.md) | 36 | 8 |
-| [naraku_syntax.h](naraku_syntax.md) | 77 | 29 |
+| [naraku_syntax.h](naraku_syntax.md) | 78 | 29 |
 | [naraku_unfold_limit.h](naraku_unfold_limit.md) | 1 | 0 |
 | [naraku_unicode_versions.h](naraku_unicode_versions.md) | 2 | 0 |
 

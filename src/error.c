@@ -173,8 +173,6 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"invalid tailoring for this case mapping";
     case NK_ERR_INVALID_FOLD_FLAGS:
       return (const uint8_t*)"invalid case folding flags";
-    case NK_ERR_PARSER_WITHOUT_CHARSET:
-      return (const uint8_t*)"the parser has no charset";
     case NK_ERR_INVALID_NORMALIZATION_FORM:
       return (const uint8_t*)"invalid normalization form";
     case NK_ERR_INVALID_CHAR_NAME:

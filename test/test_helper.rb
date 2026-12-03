@@ -40,10 +40,11 @@ module NarakuTestShard
 end
 Minitest::Test.singleton_class.prepend(NarakuTestShard) if ENV.key?('NARAKU_TEST_SHARD')
 
-# The light parser (`Naraku::Parser#check`) decides as the parser
+# The light parser (`Naraku::Parser#parse_light`) decides as the parser
 # (`Naraku::Parser#parse`): the same error at the same place, the same
 # warnings, and the same table of the captures (only with the names), except
-# for the errors that need the data of the names.
+# for the errors that need the data of the names. It is only for the encodings
+# for prism (not UTF-16 and UTF-32).
 module NarakuLightParserCheck
   NAME_ERROR_MESSAGES = [
     'invalid character property name',
@@ -55,6 +56,13 @@ module NarakuLightParserCheck
     'unsupported character name',
   ].freeze
 
+  # The encodings that have an encoding for prism.
+  PRISM_ENCODINGS = Naraku::Encoding.constants.map { Naraku::Encoding.const_get(it) }.select do |encoding|
+    encoding.is_a?(Naraku::Encoding) && Naraku::Parser.new(encoding, ''.b).parse_light.nil?
+  rescue ArgumentError
+    false
+  end.freeze
+
   RANGE_ERROR_MESSAGES = ['character class range out of order', 'invalid character class range'].freeze
 
   def assert_light_parser_agrees(pattern, encoding: Naraku::Encoding::UTF_8, **)
@@ -65,9 +73,11 @@ module NarakuLightParserCheck
     rescue Naraku::ParseError => e
       e
     end
+    return unless PRISM_ENCODINGS.include?(encoding)
+
     light = Naraku::Parser.new(encoding, pattern, **)
     light_error = begin
-      light.check
+      light.parse_light
       nil
     rescue Naraku::ParseError => e
       e

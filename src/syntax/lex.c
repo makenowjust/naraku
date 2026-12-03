@@ -7,8 +7,8 @@
 #include <stdint.h>  // for SIZE_MAX
 
 // The lexer of the patterns, shared by the parser (`nk_parser_parse`) and the
-// checker (`nk_parser_check`). It reads the characters by the scheme of the
-// parser only.
+// light parser (`nk_parse_light`). It reads the characters by the
+// scheme of the parser only.
 
 // Sets the tailoring of the case folding (one of `NK_FOLD_TAILORINGS`): it is
 // one value, so it replaces the other one (as Ruby's character types `d`, `a`

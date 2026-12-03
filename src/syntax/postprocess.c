@@ -865,9 +865,6 @@ static nk_error_t resolve_refs(nk_parser_t* parser, nk_node_t* root_node) {
 }
 
 nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node) {
-  if (parser->enc == NULL) {
-    return NK_ERR_PARSER_WITHOUT_CHARSET;
-  }
   parser->error_bytes = NULL;
   parser->error_bytes_end = NULL;
   ink_clear_capture_data(parser);

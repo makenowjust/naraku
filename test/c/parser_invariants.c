@@ -6,8 +6,8 @@
  * - Parsing ends with success or with an error code of the parser, never
  *   anything else, and the place of an error is within the pattern.
  * - The tree lives in the arena of the parser until the parser is freed.
- * - The light parser (`nk_parser_check`, with the scheme only) decides as the
- *   parser and the resolution do: the same error at the same place, the same
+ * - The light parser (`nk_parse_light`, with the encoding for prism of the
+ *   same name) decides as the parser and the resolution do: the same error at the same place, the same
  *   warnings, and the same table of the captures, except for the errors that
  *   need the data of the names (and the limit of the size of the tree).
  *
@@ -238,6 +238,61 @@ static bool same_pbuf(const nk_pbuf_t* a, const nk_pbuf_t* b) {
   return len == (size_t)(b->bytes_end - b->bytes) && (len == 0 || memcmp(a->bytes, b->bytes, len) == 0);
 }
 
+// The encoding for prism of the same name as `enc`, or `NULL`.
+static const nk_prism_encoding_t* prism_encoding_of(const nk_encoding_t* enc) {
+#define PRISM_ENCODING_OF(name)       \
+  if (enc == &nk_encoding_##name) {   \
+    return &nk_prism_encoding_##name; \
+  }
+  NK_PRISM_ENCODING_NAMES(PRISM_ENCODING_OF)
+#undef PRISM_ENCODING_OF
+  return NULL;
+}
+
+// Compares the light parser with the parser and the resolution on a pattern.
+// Returns whether they were compared.
+// Compares what the light parser gives to its callbacks with the parser.
+typedef struct {
+  const nk_parser_t* full;
+  size_t warnings_len;
+  bool same_warnings;
+  size_t names_len;
+  bool same_names;
+} light_record_t;
+
+static void light_warning(void* data, nk_warning_t warning, size_t offset, size_t length) {
+  light_record_t* r = data;
+  size_t full_len;
+  const nk_parser_warning_t* full = nk_parser_warnings(r->full, &full_len);
+  size_t i = r->warnings_len++;
+  if (i >= full_len || full[i].warning != warning || full[i].offset != offset || full[i].length != length) {
+    r->same_warnings = false;
+  }
+}
+
+static void light_named_capture(
+  void* data,
+  const uint8_t* name_bytes,
+  const uint8_t* name_bytes_end,
+  const uint32_t* capture_nums,
+  size_t capture_nums_len
+) {
+  light_record_t* r = data;
+  size_t i = r->names_len++;
+  if (!r->full->has_named_captures || i >= r->full->capture_entries_len) {
+    r->same_names = false;
+    return;
+  }
+  const nk_capture_entry_t* entry = &r->full->capture_entries[i];
+  nk_pbuf_t name = {.bytes = name_bytes, .bytes_end = name_bytes_end};
+  if (
+    !same_pbuf(&entry->name_buf, &name) || entry->capture_nums_len != capture_nums_len ||
+    memcmp(entry->capture_nums, capture_nums, capture_nums_len * sizeof(uint32_t)) != 0
+  ) {
+    r->same_names = false;
+  }
+}
+
 // Compares the light parser with the parser and the resolution on a pattern.
 // Returns whether they were compared.
 static bool compare_light_parser(
@@ -248,11 +303,7 @@ static bool compare_light_parser(
   const char* hex
 ) {
   nk_parser_t full;
-  nk_parser_t light;
-  if (
-    nk_parser_init(enc, pattern, pattern + n, options, &full) != NK_SUCCESS ||
-    nk_parser_init_scheme(enc->scheme, pattern, pattern + n, options, &light) != NK_SUCCESS
-  ) {
+  if (nk_parser_init(enc, pattern, pattern + n, options, &full) != NK_SUCCESS) {
     CHECK(false, "init of %s", hex);
     return false;
   }
@@ -264,7 +315,15 @@ static bool compare_light_parser(
     in_resolution = true;
     full_err = nk_parser_postprocess(&full, node);
   }
-  nk_error_t light_err = nk_parser_check(&light);
+
+  light_record_t record = {.full = &full, .same_warnings = true, .same_names = true};
+  nk_parse_light_callbacks_t callbacks = {
+    .data = &record,
+    .warning = light_warning,
+    .named_capture = light_named_capture,
+  };
+  nk_parse_light_result_t light = nk_parse_light(prism_encoding_of(enc), pattern, pattern + n, options, &callbacks);
+  nk_error_t light_err = light.error;
 
   bool compared = false;
   if (full_err == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED || light_err == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED) {
@@ -272,39 +331,36 @@ static bool compare_light_parser(
   } else {
     // The warnings are of the lexer, which reads the same tokens.
     size_t full_len;
-    size_t light_len;
-    const nk_parser_warning_t* full_warnings = nk_parser_warnings(&full, &full_len);
-    const nk_parser_warning_t* light_warnings = nk_parser_warnings(&light, &light_len);
-    bool same_warnings = full_len == light_len;
-    for (size_t i = 0; same_warnings && i < full_len; i++) {
-      same_warnings = full_warnings[i].warning == light_warnings[i].warning &&
-                      full_warnings[i].offset == light_warnings[i].offset &&
-                      full_warnings[i].length == light_warnings[i].length;
-    }
-    CHECK(same_warnings, "%s: the warnings (%zu and %zu of the light parser)", hex, full_len, light_len);
+    nk_parser_warnings(&full, &full_len);
+    CHECK(
+      record.same_warnings && record.warnings_len == full_len,
+      "%s: the warnings (%zu and %zu of the light parser)",
+      hex,
+      full_len,
+      record.warnings_len
+    );
 
     if (!in_resolution || full_err == NK_SUCCESS || is_ref_error(full_err)) {
       compared = true;
       CHECK(full_err == light_err, "%s: error %d, and %d of the light parser", hex, (int)full_err, (int)light_err);
       if (full_err != NK_SUCCESS && full_err == light_err) {
+        size_t offset = full.error_bytes == NULL ? 0 : (size_t)(full.error_bytes - pattern);
+        size_t length =
+          full.error_bytes == NULL || full.error_bytes_end == NULL || full.error_bytes_end < full.error_bytes
+            ? 0
+            : (size_t)(full.error_bytes_end - full.error_bytes);
         CHECK(
-          full.error_bytes == light.error_bytes && full.error_bytes_end == light.error_bytes_end,
+          offset == light.error_offset && length == light.error_length,
           "%s: the place of the error %d",
           hex,
           (int)full_err
         );
       }
       if (full_err == NK_SUCCESS && light_err == NK_SUCCESS) {
-        // Without the names, the light parser makes no table.
+        // Without the names, the light parser gives no names.
         bool same_table = full.num_capture_groups == light.num_capture_groups &&
-                          full.has_named_captures == light.has_named_captures &&
-                          (full.has_named_captures ? full.capture_entries_len : 0) == light.capture_entries_len;
-        for (size_t i = 0; same_table && i < light.capture_entries_len; i++) {
-          const nk_capture_entry_t* a = &full.capture_entries[i];
-          const nk_capture_entry_t* b = &light.capture_entries[i];
-          same_table = same_pbuf(&a->name_buf, &b->name_buf) && a->capture_nums_len == b->capture_nums_len &&
-                       memcmp(a->capture_nums, b->capture_nums, a->capture_nums_len * sizeof(uint32_t)) == 0;
-        }
+                          full.has_named_captures == light.has_named_captures && record.same_names &&
+                          (full.has_named_captures ? full.capture_entries_len : 0) == record.names_len;
         CHECK(same_table, "%s: the table of the captures", hex);
       }
     } else {
@@ -320,7 +376,6 @@ static bool compare_light_parser(
   }
 
   nk_parser_free(&full);
-  nk_parser_free(&light);
   return compared;
 }
 
@@ -331,7 +386,11 @@ static void test_light_parser(const void* arg) {
   size_t patterns = test_by_depth(10000, 40000, 400000);
   size_t compared = 0;
   for (size_t i = 0; i < patterns; i++) {
-    const nk_encoding_t* enc = ENCODINGS[test_rng_below(&rng, (uint32_t)ENCODING_COUNT)];
+    // Only the encodings for prism (not UTF-16 and UTF-32).
+    const nk_encoding_t* enc;
+    do {
+      enc = ENCODINGS[test_rng_below(&rng, (uint32_t)ENCODING_COUNT)];
+    } while (prism_encoding_of(enc) == NULL);
     random_pattern(enc, &rng, &buf);
     uint8_t* pattern = test_xmalloc(buf.len);
     if (buf.len > 0) {

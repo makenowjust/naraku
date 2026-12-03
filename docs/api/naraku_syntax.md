@@ -1030,44 +1030,74 @@ Initializes a regex parser with the given pattern and options.
 
 The pattern must live as long as the parser: the tree refers to it.
 
-## `nk_parser_init_scheme`
+## `nk_parse_light_callbacks_t`
 
 ```c
-nk_error_t nk_parser_init_scheme(
-  nk_scheme_t scheme,
+typedef struct {
+  void* data;
+  void (*warning)(void* data, nk_warning_t warning, size_t offset, size_t length);
+  void (*named_capture)(
+    void* data,
+    const uint8_t* name_bytes,
+    const uint8_t* name_bytes_end,
+    const uint32_t* capture_nums,
+    size_t capture_nums_len
+  );
+} nk_parse_light_callbacks_t;
+```
+
+The callbacks of `nk_parse_light`, each of which may be NULL, and the data
+given to them. The bytes given to a callback live only during the call.
+
+- `warning`: A warning and its place in the pattern (in bytes), in their order; also before an error.
+- `named_capture`: A name of the captures and the numbers of its groups (in their order), in
+  the order of the first groups of the names; on success only.
+
+## `nk_parse_light_result_t`
+
+```c
+typedef struct {
+  nk_error_t error;
+  size_t error_offset;
+  size_t error_length;
+  uint32_t num_capture_groups;
+  bool has_named_captures;
+} nk_parse_light_result_t;
+```
+
+The result of `nk_parse_light`.
+
+- `error`: `NK_SUCCESS`, or the error.
+- `error_offset`: The place of the error in the pattern (in bytes).
+- `num_capture_groups`: The number of the capture groups (on success).
+- `has_named_captures`: Whether the groups have names (on success).
+
+## `nk_parse_light`
+
+```c
+nk_parse_light_result_t nk_parse_light(
+  const nk_prism_encoding_t* enc,
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
   nk_parser_options_t options,
-  nk_parser_t* out_parser
+  const nk_parse_light_callbacks_t* callbacks
 );
 ```
 
-Initializes a parser of the pattern in the scheme `scheme`, without a
-charset, for `nk_parser_check` only (it cannot parse into a tree).
+Parses the pattern in the encoding for prism `enc` without building the tree
+and without the data of the names (the light parser), reading the characters
+by the scheme of the encoding. It decides as `nk_parser_parse` and
+`nk_parser_postprocess` with the encoding of the same name do, except for
+the errors that need the data of the names: those of the names of `\p{...}`
+and `\x{...}` (e.g., an unknown name, a property the charset does not
+have), and those decided by what the names are
+(`NK_ERR_CLASS_SETS_REQUIRED`, `NK_ERR_COMPLEMENT_OF_STRINGS`, the order of
+a range with an end of `\x{...}`). It also has no limit of the size of the
+tree (`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` only for its own records).
 
-The pattern must live as long as the parser.
-
-## `nk_parser_check`
-
-```c
-nk_error_t nk_parser_check(nk_parser_t* parser);
-```
-
-Checks the pattern without building the tree and without the data of the
-names (the light parser). It decides as `nk_parser_parse` and
-`nk_parser_postprocess` do, except for the errors that need the data of the
-names: those of the names of `\p{...}` and `\x{...}` (e.g., an unknown name,
-a property the charset does not have), and those decided by what the names
-are (`NK_ERR_CLASS_SETS_REQUIRED`, `NK_ERR_COMPLEMENT_OF_STRINGS`, the order
-of a range with an end of `\x{...}`). It also has no limit of the size of
-the tree (`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` only for its own records).
-
-The same as the parser: the error and its place (`error_bytes`,
-`error_bytes_end`), the warnings (`nk_parser_warnings`), and on success
-`num_capture_groups`, `has_named_captures`, and with the names the table of
-the captures (`capture_entries`, whose names are in the order of their first
-groups; without the names, the table is empty). A parser checks its pattern
-once.
+The same as the parser: the error and its place, the warnings, the number of
+the capture groups, whether they have names, and the names with the numbers
+of their groups. Nothing is left to free.
 
 ## `nk_parser_parse`
 
@@ -1088,8 +1118,7 @@ nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node);
 
 Resolves the names and the references in the parsed AST: numbers the
 captures, resolves the references to the groups, and looks up the names of
-`\p{...}` and `\x{...}`. A parser without a charset
-(`nk_parser_init_scheme`) cannot (`NK_ERR_PARSER_WITHOUT_CHARSET`).
+`\p{...}` and `\x{...}`.
 
 ## `nk_node_get_resolved_capture_nums`
 

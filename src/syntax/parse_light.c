@@ -5,7 +5,7 @@
 
 #include <stdint.h>  // for SIZE_MAX
 
-// The checker of the patterns (`nk_parser_check`): it decides as the parser
+// The light parser (`nk_parse_light`): it decides as the parser
 // (`nk_parser_parse`) and the resolution of the references
 // (`nk_parser_postprocess`) do, without building the tree and without the data
 // of the names. It shares the lexer with the parser, and follows the same
@@ -53,7 +53,7 @@ typedef struct {
   nk_pbuf_t* group_names;
   size_t group_names_len;
   size_t group_names_cap;
-} checker_t;
+} light_parser_t;
 
 static nk_error_t arena_array_reserve(nk_parser_t* parser, void** elems, size_t len, size_t* cap, size_t elem_size) {
   if (len < *cap) {
@@ -74,31 +74,31 @@ static nk_error_t arena_array_reserve(nk_parser_t* parser, void** elems, size_t 
 
 // Records a reference; `*out_index` is its index (to set the end of the span
 // of a condition later).
-static nk_error_t add_ref(checker_t* checker, ref_t ref, size_t* out_index) {
+static nk_error_t add_ref(light_parser_t* light, ref_t ref, size_t* out_index) {
   nk_error_t err =
-    arena_array_reserve(checker->parser, (void**)&checker->refs, checker->refs_len, &checker->refs_cap, sizeof(ref_t));
+    arena_array_reserve(light->parser, (void**)&light->refs, light->refs_len, &light->refs_cap, sizeof(ref_t));
   if (err != NK_SUCCESS) {
     return err;
   }
   if (out_index != NULL) {
-    *out_index = checker->refs_len;
+    *out_index = light->refs_len;
   }
-  checker->refs[checker->refs_len++] = ref;
+  light->refs[light->refs_len++] = ref;
   return NK_SUCCESS;
 }
 
-static nk_error_t add_group_name(checker_t* checker, nk_pbuf_t name_buf) {
+static nk_error_t add_group_name(light_parser_t* light, nk_pbuf_t name_buf) {
   nk_error_t err = arena_array_reserve(
-    checker->parser,
-    (void**)&checker->group_names,
-    checker->group_names_len,
-    &checker->group_names_cap,
+    light->parser,
+    (void**)&light->group_names,
+    light->group_names_len,
+    &light->group_names_cap,
     sizeof(nk_pbuf_t)
   );
   if (err != NK_SUCCESS) {
     return err;
   }
-  checker->group_names[checker->group_names_len++] = name_buf;
+  light->group_names[light->group_names_len++] = name_buf;
   return NK_SUCCESS;
 }
 
@@ -145,12 +145,12 @@ typedef struct {
   uint32_t code;
 } class_item_t;
 
-static nk_error_t check_char_class_item(checker_t* checker, const token_t* tok, class_item_t* out_item);
-static nk_error_t check_char_class_operand(checker_t* checker, token_t* tok, bool* out_is_empty);
-static nk_error_t check_char_class_body(checker_t* checker, const uint8_t* char_class_open_span_bytes);
+static nk_error_t light_parse_char_class_item(light_parser_t* light, const token_t* tok, class_item_t* out_item);
+static nk_error_t light_parse_char_class_operand(light_parser_t* light, token_t* tok, bool* out_is_empty);
+static nk_error_t light_parse_char_class_body(light_parser_t* light, const uint8_t* char_class_open_span_bytes);
 
-static nk_error_t check_char_class_item_impl(checker_t* checker, const token_t* tok, class_item_t* out_item) {
-  nk_parser_t* parser = checker->parser;
+static nk_error_t light_parse_char_class_item_impl(light_parser_t* light, const token_t* tok, class_item_t* out_item) {
+  nk_parser_t* parser = light->parser;
   out_item->span_bytes = tok->span_bytes;
   out_item->span_bytes_end = tok->span_bytes_end;
   out_item->has_code = false;
@@ -159,7 +159,7 @@ static nk_error_t check_char_class_item_impl(checker_t* checker, const token_t* 
   switch (tok->type) {
     case TK_CHAR_CLASS_OPEN:
     {
-      nk_error_t err = check_char_class_body(checker, tok->span_bytes);
+      nk_error_t err = light_parse_char_class_body(light, tok->span_bytes);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -195,14 +195,14 @@ static nk_error_t check_char_class_item_impl(checker_t* checker, const token_t* 
   }
 }
 
-static nk_error_t check_char_class_operand_impl(checker_t* checker, token_t* tok, bool* out_is_empty) {
-  nk_parser_t* parser = checker->parser;
+static nk_error_t light_parse_char_class_operand_impl(light_parser_t* light, token_t* tok, bool* out_is_empty) {
+  nk_parser_t* parser = light->parser;
   *out_is_empty = true;
 
   while (!ends_char_class_operand(tok)) {
     token_t begin_tok = *tok;
     class_item_t item;
-    nk_error_t err = check_char_class_item(checker, tok, &item);
+    nk_error_t err = light_parse_char_class_item(light, tok, &item);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -238,7 +238,7 @@ static nk_error_t check_char_class_operand_impl(checker_t* checker, token_t* tok
 
       token_type_t end_tok_type = tok->type;
       class_item_t end_item;
-      err = check_char_class_item(checker, tok, &end_item);
+      err = light_parse_char_class_item(light, tok, &end_item);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -249,7 +249,7 @@ static nk_error_t check_char_class_operand_impl(checker_t* checker, token_t* tok
       }
 
       // An end given by a name is ordered after the resolution of the name,
-      // which the checker does not do.
+      // which the light parser does not do.
       if (item.has_code && end_item.has_code && item.code > end_item.code) {
         set_error_span(parser, item.span_bytes, end_item.span_bytes_end);
         return NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER;
@@ -267,8 +267,8 @@ static nk_error_t check_char_class_operand_impl(checker_t* checker, token_t* tok
   return NK_SUCCESS;
 }
 
-static nk_error_t check_char_class_body_impl(checker_t* checker, const uint8_t* char_class_open_span_bytes) {
-  nk_parser_t* parser = checker->parser;
+static nk_error_t light_parse_char_class_body_impl(light_parser_t* light, const uint8_t* char_class_open_span_bytes) {
+  nk_parser_t* parser = light->parser;
 
   token_t tok;
   nk_error_t err = ink_lex_in_char_class(parser, &tok, CC_STATE_BEGIN);
@@ -289,7 +289,7 @@ static nk_error_t check_char_class_body_impl(checker_t* checker, const uint8_t* 
   }
 
   bool is_empty = true;
-  err = check_char_class_operand(checker, &tok, &is_empty);
+  err = light_parse_char_class_operand(light, &tok, &is_empty);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -315,7 +315,7 @@ static nk_error_t check_char_class_body_impl(checker_t* checker, const uint8_t* 
       return err;
     }
 
-    err = check_char_class_operand(checker, &tok, &is_empty);
+    err = light_parse_char_class_operand(light, &tok, &is_empty);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -335,33 +335,33 @@ static nk_error_t check_char_class_body_impl(checker_t* checker, const uint8_t* 
   return NK_SUCCESS;
 }
 
-static nk_error_t check_char_class_item(checker_t* checker, const token_t* tok, class_item_t* out_item) {
-  nk_error_t err = enter_parse_depth(checker->parser);
+static nk_error_t light_parse_char_class_item(light_parser_t* light, const token_t* tok, class_item_t* out_item) {
+  nk_error_t err = enter_parse_depth(light->parser);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = check_char_class_item_impl(checker, tok, out_item);
-  leave_parse_depth(checker->parser);
+  err = light_parse_char_class_item_impl(light, tok, out_item);
+  leave_parse_depth(light->parser);
   return err;
 }
 
-static nk_error_t check_char_class_operand(checker_t* checker, token_t* tok, bool* out_is_empty) {
-  nk_error_t err = enter_parse_depth(checker->parser);
+static nk_error_t light_parse_char_class_operand(light_parser_t* light, token_t* tok, bool* out_is_empty) {
+  nk_error_t err = enter_parse_depth(light->parser);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = check_char_class_operand_impl(checker, tok, out_is_empty);
-  leave_parse_depth(checker->parser);
+  err = light_parse_char_class_operand_impl(light, tok, out_is_empty);
+  leave_parse_depth(light->parser);
   return err;
 }
 
-static nk_error_t check_char_class_body(checker_t* checker, const uint8_t* char_class_open_span_bytes) {
-  nk_error_t err = enter_parse_depth(checker->parser);
+static nk_error_t light_parse_char_class_body(light_parser_t* light, const uint8_t* char_class_open_span_bytes) {
+  nk_error_t err = enter_parse_depth(light->parser);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = check_char_class_body_impl(checker, char_class_open_span_bytes);
-  leave_parse_depth(checker->parser);
+  err = light_parse_char_class_body_impl(light, char_class_open_span_bytes);
+  leave_parse_depth(light->parser);
   return err;
 }
 
@@ -369,11 +369,11 @@ static nk_error_t check_char_class_body(checker_t* checker, const uint8_t* char_
 // assertion (an anchor or a lookaround, maybe in groups of options), as the
 // node of the parser would be.
 
-static nk_error_t check_alt(checker_t* checker, token_t* tok, bool* out_is_assertion);
-static nk_error_t check_concat(checker_t* checker, token_t* tok, bool* out_is_assertion);
-static nk_error_t check_group_alt_body(checker_t* checker, token_t* tok, bool* out_is_assertion);
-static nk_error_t check_atom(checker_t* checker, token_t* tok, bool* out_is_assertion);
-static nk_error_t check_quantifier(checker_t* checker, token_t* tok, bool* out_is_assertion);
+static nk_error_t light_parse_alt(light_parser_t* light, token_t* tok, bool* out_is_assertion);
+static nk_error_t light_parse_concat(light_parser_t* light, token_t* tok, bool* out_is_assertion);
+static nk_error_t light_parse_group_alt_body(light_parser_t* light, token_t* tok, bool* out_is_assertion);
+static nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, bool* out_is_assertion);
+static nk_error_t light_parse_quantifier(light_parser_t* light, token_t* tok, bool* out_is_assertion);
 
 typedef struct {
   bool is_extended_mode;
@@ -420,7 +420,7 @@ static inline void parser_state_restore(nk_parser_t* parser, const parser_state_
   parser->fold_flags = state->fold_flags;
 }
 
-static nk_error_t check_switches(nk_parser_t* parser, token_t* tok) {
+static nk_error_t light_parse_switches(nk_parser_t* parser, token_t* tok) {
   while (tok->type == TK_SWITCH) {
     bool is_on = tok->data.switch_.is_on;
     switch (tok->data.switch_.kind) {
@@ -443,17 +443,17 @@ static nk_error_t check_switches(nk_parser_t* parser, token_t* tok) {
   return NK_SUCCESS;
 }
 
-static nk_error_t check_group_alt_body_impl(checker_t* checker, token_t* tok, bool* out_is_assertion) {
-  nk_parser_t* parser = checker->parser;
+static nk_error_t light_parse_group_alt_body_impl(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
+  nk_parser_t* parser = light->parser;
   parser_state_t saved_state;
   parser_state_save(parser, &saved_state);
 
   nk_error_t err = ink_lex(parser, tok);
   if (err == NK_SUCCESS) {
-    err = check_switches(parser, tok);
+    err = light_parse_switches(parser, tok);
   }
   if (err == NK_SUCCESS) {
-    err = check_alt(checker, tok, out_is_assertion);
+    err = light_parse_alt(light, tok, out_is_assertion);
   }
   parser_state_restore(parser, &saved_state);
   if (err != NK_SUCCESS) {
@@ -466,8 +466,8 @@ static nk_error_t check_group_alt_body_impl(checker_t* checker, token_t* tok, bo
   return NK_SUCCESS;
 }
 
-static nk_error_t check_atom_impl(checker_t* checker, token_t* tok, bool* out_is_assertion) {
-  nk_parser_t* parser = checker->parser;
+static nk_error_t light_parse_atom_impl(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
+  nk_parser_t* parser = light->parser;
   const uint8_t* atom_span_bytes = tok->span_bytes;
   *out_is_assertion = false;
 
@@ -491,7 +491,7 @@ static nk_error_t check_atom_impl(checker_t* checker, token_t* tok, bool* out_is
     }
     case TK_CHAR_CLASS_OPEN:
     {
-      nk_error_t err = check_char_class_body(checker, tok->span_bytes);
+      nk_error_t err = light_parse_char_class_body(light, tok->span_bytes);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -518,7 +518,7 @@ static nk_error_t check_atom_impl(checker_t* checker, token_t* tok, bool* out_is
         .span_bytes = tok->span_bytes,
         .span_bytes_end = tok->span_bytes_end,
       };
-      nk_error_t err = add_ref(checker, ref, NULL);
+      nk_error_t err = add_ref(light, ref, NULL);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -534,7 +534,7 @@ static nk_error_t check_atom_impl(checker_t* checker, token_t* tok, bool* out_is
         .span_bytes = tok->span_bytes,
         .span_bytes_end = tok->span_bytes_end,
       };
-      nk_error_t err = add_ref(checker, ref, NULL);
+      nk_error_t err = add_ref(light, ref, NULL);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -547,7 +547,7 @@ static nk_error_t check_atom_impl(checker_t* checker, token_t* tok, bool* out_is
         return NK_ERR_TOO_MANY_CAPTURE_GROUPS;
       }
       bool is_assertion = false;
-      nk_error_t err = check_group_alt_body(checker, tok, &is_assertion);
+      nk_error_t err = light_parse_group_alt_body(light, tok, &is_assertion);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -560,12 +560,12 @@ static nk_error_t check_atom_impl(checker_t* checker, token_t* tok, bool* out_is
       if (parser->num_capture_groups > parser->limits.max_capture_num) {
         return NK_ERR_TOO_MANY_CAPTURE_GROUPS;
       }
-      nk_error_t err = add_group_name(checker, tok->data.named_group.name_buf);
+      nk_error_t err = add_group_name(light, tok->data.named_group.name_buf);
       if (err != NK_SUCCESS) {
         return err;
       }
       bool is_assertion = false;
-      err = check_group_alt_body(checker, tok, &is_assertion);
+      err = light_parse_group_alt_body(light, tok, &is_assertion);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -580,7 +580,7 @@ static nk_error_t check_atom_impl(checker_t* checker, token_t* tok, bool* out_is
         parser->lookbehind_depth++;
       }
       bool is_assertion = false;
-      nk_error_t err = check_group_alt_body(checker, tok, &is_assertion);
+      nk_error_t err = light_parse_group_alt_body(light, tok, &is_assertion);
       if (is_lookbehind) {
         parser->lookbehind_depth--;
       }
@@ -594,7 +594,7 @@ static nk_error_t check_atom_impl(checker_t* checker, token_t* tok, bool* out_is
     case TK_ABSENCE_OPEN:
     {
       bool is_assertion = false;
-      nk_error_t err = check_group_alt_body(checker, tok, &is_assertion);
+      nk_error_t err = light_parse_group_alt_body(light, tok, &is_assertion);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -606,7 +606,7 @@ static nk_error_t check_atom_impl(checker_t* checker, token_t* tok, bool* out_is
       parser_state_t saved_state;
       parser_state_save(parser, &saved_state);
       parser_state_apply_option(parser, tok);
-      nk_error_t err = check_group_alt_body(checker, tok, out_is_assertion);
+      nk_error_t err = light_parse_group_alt_body(light, tok, out_is_assertion);
       parser_state_restore(parser, &saved_state);
       if (err != NK_SUCCESS) {
         return err;
@@ -621,10 +621,10 @@ static nk_error_t check_atom_impl(checker_t* checker, token_t* tok, bool* out_is
 
       nk_error_t err = ink_lex(parser, tok);
       if (err == NK_SUCCESS) {
-        err = check_alt(checker, tok, out_is_assertion);
+        err = light_parse_alt(light, tok, out_is_assertion);
       }
       parser_state_restore(parser, &saved_state);
-      // The next token is already lexed by `check_alt`.
+      // The next token is already lexed by `light_parse_alt`.
       return err;
     }
     case TK_CONDITIONAL_OPEN:
@@ -639,7 +639,7 @@ static nk_error_t check_atom_impl(checker_t* checker, token_t* tok, bool* out_is
         .span_bytes_end = NULL,
       };
       size_t ref_index = 0;
-      nk_error_t err = add_ref(checker, ref, &ref_index);
+      nk_error_t err = add_ref(light, ref, &ref_index);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -649,16 +649,16 @@ static nk_error_t check_atom_impl(checker_t* checker, token_t* tok, bool* out_is
 
       err = ink_lex(parser, tok);
       if (err == NK_SUCCESS) {
-        err = check_switches(parser, tok);
+        err = light_parse_switches(parser, tok);
       }
       bool is_assertion = false;
       if (err == NK_SUCCESS) {
-        err = check_concat(checker, tok, &is_assertion);
+        err = light_parse_concat(light, tok, &is_assertion);
       }
       if (err == NK_SUCCESS && tok->type == TK_ALT) {
         err = ink_lex(parser, tok);
         if (err == NK_SUCCESS) {
-          err = check_concat(checker, tok, &is_assertion);
+          err = light_parse_concat(light, tok, &is_assertion);
         }
       }
       parser_state_restore(parser, &saved_state);
@@ -670,7 +670,7 @@ static nk_error_t check_atom_impl(checker_t* checker, token_t* tok, bool* out_is
         set_error_span(parser, tok->span_bytes, tok->span_bytes);
         return NK_ERR_INVALID_CONDITIONAL_GROUP;
       }
-      checker->refs[ref_index].span_bytes_end = tok->span_bytes_end;
+      light->refs[ref_index].span_bytes_end = tok->span_bytes_end;
       break;
     }
     case TK_GROUP_CLOSE:
@@ -687,8 +687,8 @@ static nk_error_t check_atom_impl(checker_t* checker, token_t* tok, bool* out_is
   return ink_lex(parser, tok);
 }
 
-static nk_error_t check_quantifier_impl(checker_t* checker, token_t* tok, bool* out_is_assertion) {
-  nk_error_t err = check_atom(checker, tok, out_is_assertion);
+static nk_error_t light_parse_quantifier_impl(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
+  nk_error_t err = light_parse_atom(light, tok, out_is_assertion);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -696,11 +696,11 @@ static nk_error_t check_quantifier_impl(checker_t* checker, token_t* tok, bool* 
   while (tok->type == TK_QUANTIFIER) {
     // An anchor or a lookaround cannot be repeated.
     if (*out_is_assertion) {
-      set_error_span(checker->parser, tok->span_bytes, tok->span_bytes_end);
+      set_error_span(light->parser, tok->span_bytes, tok->span_bytes_end);
       return NK_ERR_QUANTIFIED_ASSERTION;
     }
 
-    err = ink_lex(checker->parser, tok);
+    err = ink_lex(light->parser, tok);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -713,13 +713,13 @@ static inline bool ends_concat(const token_t* tok) {
   return tok->type == TK_ALT || tok->type == TK_GROUP_CLOSE || tok->type == TK_END;
 }
 
-// Checks an element of a sequence. A literal (most of a pattern) is read
+// Parses an element of a sequence. A literal (most of a pattern) is read
 // here, without the steps of a quantifier and an atom, when their depths are
 // within the limit (so that the error of the limit is the same).
-static inline nk_error_t check_element(checker_t* checker, token_t* tok, bool* out_is_assertion) {
-  nk_parser_t* parser = checker->parser;
+static inline nk_error_t light_parse_element(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
+  nk_parser_t* parser = light->parser;
   if (tok->type != TK_LITERAL || parser->parse_depth + 2 > parser->limits.max_parse_depth) {
-    return check_quantifier(checker, tok, out_is_assertion);
+    return light_parse_quantifier(light, tok, out_is_assertion);
   }
 
   *out_is_assertion = false;
@@ -730,7 +730,7 @@ static inline nk_error_t check_element(checker_t* checker, token_t* tok, bool* o
   return err;
 }
 
-static nk_error_t check_concat_impl(checker_t* checker, token_t* tok, bool* out_is_assertion) {
+static nk_error_t light_parse_concat_impl(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
   *out_is_assertion = false;
   if (ends_concat(tok)) {
     return NK_SUCCESS;
@@ -740,7 +740,7 @@ static nk_error_t check_concat_impl(checker_t* checker, token_t* tok, bool* out_
   // not an assertion (the literals in a row are one element, but not an
   // assertion either).
   bool is_assertion = false;
-  nk_error_t err = check_element(checker, tok, &is_assertion);
+  nk_error_t err = light_parse_element(light, tok, &is_assertion);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -750,7 +750,7 @@ static nk_error_t check_concat_impl(checker_t* checker, token_t* tok, bool* out_
   }
 
   while (true) {
-    err = check_element(checker, tok, &is_assertion);
+    err = light_parse_element(light, tok, &is_assertion);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -760,8 +760,8 @@ static nk_error_t check_concat_impl(checker_t* checker, token_t* tok, bool* out_
   }
 }
 
-static nk_error_t check_alt_impl(checker_t* checker, token_t* tok, bool* out_is_assertion) {
-  nk_error_t err = check_concat(checker, tok, out_is_assertion);
+static nk_error_t light_parse_alt_impl(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
+  nk_error_t err = light_parse_concat(light, tok, out_is_assertion);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -771,12 +771,12 @@ static nk_error_t check_alt_impl(checker_t* checker, token_t* tok, bool* out_is_
 
   *out_is_assertion = false;
   while (tok->type == TK_ALT) {
-    err = ink_lex(checker->parser, tok);
+    err = ink_lex(light->parser, tok);
     if (err != NK_SUCCESS) {
       return err;
     }
     bool is_assertion = false;
-    err = check_concat(checker, tok, &is_assertion);
+    err = light_parse_concat(light, tok, &is_assertion);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -784,22 +784,22 @@ static nk_error_t check_alt_impl(checker_t* checker, token_t* tok, bool* out_is_
   return NK_SUCCESS;
 }
 
-#define DEFINE_WITH_DEPTH(name)                                                      \
-  static nk_error_t name(checker_t* checker, token_t* tok, bool* out_is_assertion) { \
-    nk_error_t err = enter_parse_depth(checker->parser);                             \
-    if (err != NK_SUCCESS) {                                                         \
-      return err;                                                                    \
-    }                                                                                \
-    err = name##_impl(checker, tok, out_is_assertion);                               \
-    leave_parse_depth(checker->parser);                                              \
-    return err;                                                                      \
+#define DEFINE_WITH_DEPTH(name)                                                         \
+  static nk_error_t name(light_parser_t* light, token_t* tok, bool* out_is_assertion) { \
+    nk_error_t err = enter_parse_depth(light->parser);                                  \
+    if (err != NK_SUCCESS) {                                                            \
+      return err;                                                                       \
+    }                                                                                   \
+    err = name##_impl(light, tok, out_is_assertion);                                    \
+    leave_parse_depth(light->parser);                                                   \
+    return err;                                                                         \
   }
 
-DEFINE_WITH_DEPTH(check_group_alt_body)
-DEFINE_WITH_DEPTH(check_atom)
-DEFINE_WITH_DEPTH(check_quantifier)
-DEFINE_WITH_DEPTH(check_concat)
-DEFINE_WITH_DEPTH(check_alt)
+DEFINE_WITH_DEPTH(light_parse_group_alt_body)
+DEFINE_WITH_DEPTH(light_parse_atom)
+DEFINE_WITH_DEPTH(light_parse_quantifier)
+DEFINE_WITH_DEPTH(light_parse_concat)
+DEFINE_WITH_DEPTH(light_parse_alt)
 
 #undef DEFINE_WITH_DEPTH
 
@@ -809,13 +809,13 @@ DEFINE_WITH_DEPTH(check_alt)
 //
 // ==========================================================================
 
-static nk_error_t build_capture_entries(checker_t* checker) {
-  nk_parser_t* parser = checker->parser;
+static nk_error_t build_capture_entries(light_parser_t* light) {
+  nk_parser_t* parser = light->parser;
   if (parser->has_named_captures) {
     // Only the named groups are captures, numbered in their order.
-    for (size_t i = 0; i < checker->group_names_len; i++) {
+    for (size_t i = 0; i < light->group_names_len; i++) {
       size_t entry_index = SIZE_MAX;
-      nk_error_t err = ink_capture_entry_for_name(parser, &checker->group_names[i], &entry_index);
+      nk_error_t err = ink_capture_entry_for_name(parser, &light->group_names[i], &entry_index);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -824,7 +824,7 @@ static nk_error_t build_capture_entries(checker_t* checker) {
         return err;
       }
     }
-    parser->num_capture_groups = (uint32_t)checker->group_names_len;
+    parser->num_capture_groups = (uint32_t)light->group_names_len;
   }
   // Without the names, the table is not made: the group of the number `n` is
   // the `n`-th, which `num_capture_groups` tells.
@@ -887,18 +887,18 @@ static nk_error_t resolve_ref(nk_parser_t* parser, const ref_t* ref) {
   return NK_SUCCESS;
 }
 
-static nk_error_t resolve_refs(checker_t* checker) {
-  nk_parser_t* parser = checker->parser;
+static nk_error_t resolve_refs(light_parser_t* light) {
+  nk_parser_t* parser = light->parser;
   ink_clear_capture_data(parser);
   parser->error_bytes = NULL;
   parser->error_bytes_end = NULL;
 
-  nk_error_t err = build_capture_entries(checker);
+  nk_error_t err = build_capture_entries(light);
   if (err != NK_SUCCESS) {
     return err;
   }
-  for (size_t i = 0; i < checker->refs_len; i++) {
-    err = resolve_ref(parser, &checker->refs[i]);
+  for (size_t i = 0; i < light->refs_len; i++) {
+    err = resolve_ref(parser, &light->refs[i]);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -912,8 +912,8 @@ static nk_error_t resolve_refs(checker_t* checker) {
 //
 // ==========================================================================
 
-nk_error_t nk_parser_check(nk_parser_t* parser) {
-  checker_t checker = {.parser = parser};
+static nk_error_t parse_light(nk_parser_t* parser) {
+  light_parser_t light = {.parser = parser};
 
   token_t tok;
   nk_error_t err = ink_lex(parser, &tok);
@@ -922,9 +922,9 @@ nk_error_t nk_parser_check(nk_parser_t* parser) {
   }
 
   bool is_assertion = false;
-  err = check_switches(parser, &tok);
+  err = light_parse_switches(parser, &tok);
   if (err == NK_SUCCESS) {
-    err = check_alt(&checker, &tok, &is_assertion);
+    err = light_parse_alt(&light, &tok, &is_assertion);
   }
   if (err != NK_SUCCESS) {
     if (parser->error_bytes == NULL) {
@@ -949,9 +949,59 @@ nk_error_t nk_parser_check(nk_parser_t* parser) {
     return parser->warnings_error;
   }
 
-  err = resolve_refs(&checker);
+  err = resolve_refs(&light);
   if (err != NK_SUCCESS) {
     return err;
   }
   return parser->warnings_error;
+}
+
+nk_parse_light_result_t nk_parse_light(
+  const nk_prism_encoding_t* enc,
+  const uint8_t* pattern_bytes,
+  const uint8_t* pattern_bytes_end,
+  nk_parser_options_t options,
+  const nk_parse_light_callbacks_t* callbacks
+) {
+  nk_parse_light_result_t result = {0};
+  nk_parser_t parser;
+  result.error = ink_parser_init(NULL, enc->scheme, pattern_bytes, pattern_bytes_end, options, &parser);
+  if (result.error != NK_SUCCESS) {
+    return result;
+  }
+
+  result.error = parse_light(&parser);
+  if (result.error != NK_SUCCESS) {
+    if (parser.error_bytes != NULL && parser.error_bytes >= pattern_bytes) {
+      result.error_offset = (size_t)(parser.error_bytes - pattern_bytes);
+      if (parser.error_bytes_end != NULL && parser.error_bytes_end >= parser.error_bytes) {
+        result.error_length = (size_t)(parser.error_bytes_end - parser.error_bytes);
+      }
+    }
+  } else {
+    result.num_capture_groups = parser.num_capture_groups;
+    result.has_named_captures = parser.has_named_captures;
+  }
+
+  if (callbacks != NULL && callbacks->warning != NULL) {
+    for (size_t i = 0; i < parser.warnings_len; i++) {
+      const nk_parser_warning_t* w = &parser.warnings[i];
+      callbacks->warning(callbacks->data, w->warning, w->offset, w->length);
+    }
+  }
+  if (result.error == NK_SUCCESS && callbacks != NULL && callbacks->named_capture != NULL) {
+    for (size_t i = 0; i < parser.capture_entries_len; i++) {
+      const nk_capture_entry_t* entry = &parser.capture_entries[i];
+      callbacks->named_capture(
+        callbacks->data,
+        entry->name_buf.bytes,
+        entry->name_buf.bytes_end,
+        entry->capture_nums,
+        entry->capture_nums_len
+      );
+    }
+  }
+
+  nk_parser_free(&parser);
+  return result;
 }

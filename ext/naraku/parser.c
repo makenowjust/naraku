@@ -666,20 +666,73 @@ static VALUE parser_parse(VALUE self) {
 }
 
 // ----------------------------------------------------------------------------
-// `Naraku::Parser#check`
+// `Naraku::Parser#parse_light`
 // ----------------------------------------------------------------------------
 
-// Checks the pattern by the light parser (`nk_parser_check`), with the scheme
-// of the encoding only, in place of `parse` (once): returns `nil`, and sets
-// the warnings and the information of the captures as `parse` does. Raises
-// `Naraku::ParseError` on an error.
-static VALUE parser_check(VALUE self) {
+// The encoding for prism of the same name as `enc`, or `NULL`.
+static const nk_prism_encoding_t* prism_encoding_of(const nk_encoding_t* enc) {
+#define PRISM_ENCODING_OF(name)       \
+  if (enc == &nk_encoding_##name) {   \
+    return &nk_prism_encoding_##name; \
+  }
+  NK_PRISM_ENCODING_NAMES(PRISM_ENCODING_OF)
+#undef PRISM_ENCODING_OF
+  return NULL;
+}
+
+typedef struct {
+  VALUE warnings;
+  VALUE capture_entries;
+  VALUE capture_names_map;
+  int encindex;
+} light_result_t;
+
+static void light_warning(void* data, nk_warning_t warning, size_t offset, size_t length) {
+  light_result_t* r = data;
+  VALUE h = rb_hash_new();
+  rb_hash_aset(h, ID2SYM(rb_intern("warning")), INT2FIX(warning));
+  rb_hash_aset(h, ID2SYM(rb_intern("offset")), SIZET2NUM(offset));
+  rb_hash_aset(h, ID2SYM(rb_intern("length")), SIZET2NUM(length));
+  rb_ary_push(r->warnings, h);
+}
+
+static void light_named_capture(
+  void* data,
+  const uint8_t* name_bytes,
+  const uint8_t* name_bytes_end,
+  const uint32_t* capture_nums,
+  size_t capture_nums_len
+) {
+  light_result_t* r = data;
+  VALUE nums = rb_ary_new_capa((long)capture_nums_len);
+  for (size_t i = 0; i < capture_nums_len; i++) {
+    rb_ary_push(nums, UINT2NUM(capture_nums[i]));
+  }
+  VALUE name = rb_str_new((const char*)name_bytes, (long)(name_bytes_end - name_bytes));
+  rb_enc_associate_index(name, r->encindex);
+  VALUE h = rb_hash_new();
+  rb_hash_aset(h, ID2SYM(rb_intern("name")), name);
+  rb_hash_aset(h, ID2SYM(rb_intern("capture_nums")), nums);
+  rb_hash_aset(r->capture_names_map, name, LONG2NUM(RARRAY_LEN(r->capture_entries)));
+  rb_ary_push(r->capture_entries, h);
+}
+
+// Parses the pattern by the light parser (`nk_parse_light`), with the encoding
+// for prism of the same name, in place of `parse` (once): returns `nil`, and
+// sets the warnings and the information of the captures as `parse` does
+// (without the names, no entries of the captures). Raises
+// `Naraku::ParseError` on an error, and `ArgumentError` if the encoding has no
+// encoding for prism.
+static VALUE parser_parse_light(VALUE self) {
   parser_data_t* data = parser_get(self);
   if (!data->initialized) {
     rb_raise(rb_eRuntimeError, "the pattern is already parsed");
   }
+  const nk_prism_encoding_t* prism_enc = prism_encoding_of(data->parser.enc);
+  if (prism_enc == NULL) {
+    rb_raise(rb_eArgError, "the encoding has no encoding for prism");
+  }
 
-  // A parser of the same pattern and options, without the charset.
   const nk_parser_t* full = &data->parser;
   nk_parser_options_t options = {
     .is_extended_mode = full->is_extended_mode,
@@ -693,27 +746,33 @@ static VALUE parser_check(VALUE self) {
     .strict_escapes = full->strict_escapes,
     .limits = full->limits,
   };
-  nk_parser_t light;
-  nk_error_t err =
-    nk_parser_init_scheme(full->scheme, full->pattern_bytes_begin, full->pattern_bytes_end, options, &light);
-  if (err != NK_SUCCESS) {
-    naraku_raise_error(err);
-  }
-  nk_parser_free(&data->parser);
-  data->parser = light;
+  light_result_t r = {
+    .warnings = rb_ary_new(),
+    .capture_entries = rb_ary_new(),
+    .capture_names_map = rb_hash_new(),
+    .encindex = data->encindex,
+  };
+  nk_parse_light_callbacks_t callbacks = {
+    .data = &r,
+    .warning = light_warning,
+    .named_capture = light_named_capture,
+  };
+  // A callback raises only when Ruby has no memory, which leaks the memory of
+  // the light parser.
+  nk_parse_light_result_t result =
+    nk_parse_light(prism_enc, full->pattern_bytes_begin, full->pattern_bytes_end, options, &callbacks);
 
-  err = nk_parser_check(&data->parser);
-  rb_ivar_set(self, rb_intern("@warnings"), warnings_to_a(&data->parser));
-  if (err != NK_SUCCESS) {
-    VALUE error = new_parse_error(self, data, err);
+  rb_ivar_set(self, rb_intern("@warnings"), r.warnings);
+  if (result.error != NK_SUCCESS) {
     release_parser(data);
-    rb_exc_raise(error);
+    VALUE args[4] = {self, INT2FIX(result.error), SIZET2NUM(result.error_offset), SIZET2NUM(result.error_length)};
+    rb_exc_raise(rb_class_new_instance(4, args, rb_eNarakuParseError));
   }
 
-  rb_ivar_set(self, rb_intern("@num_capture_groups"), UINT2NUM(data->parser.num_capture_groups));
-  rb_ivar_set(self, rb_intern("@has_named_captures"), NK_RBOOL(data->parser.has_named_captures));
-  rb_ivar_set(self, rb_intern("@capture_entries"), capture_entries_to_a(data));
-  rb_ivar_set(self, rb_intern("@capture_names_map"), capture_names_map_to_h(data));
+  rb_ivar_set(self, rb_intern("@num_capture_groups"), UINT2NUM(result.num_capture_groups));
+  rb_ivar_set(self, rb_intern("@has_named_captures"), NK_RBOOL(result.has_named_captures));
+  rb_ivar_set(self, rb_intern("@capture_entries"), r.capture_entries);
+  rb_ivar_set(self, rb_intern("@capture_names_map"), r.capture_names_map);
   release_parser(data);
   return Qnil;
 }
@@ -729,7 +788,7 @@ void Init_naraku_parser(void) {
   rb_undef_alloc_func(naraku_cParser);
   rb_define_singleton_method(naraku_cParser, "_new", parser_s_new, 3);
   rb_define_method(naraku_cParser, "parse", parser_parse, 0);
-  rb_define_method(naraku_cParser, "check", parser_check, 0);
+  rb_define_method(naraku_cParser, "parse_light", parser_parse_light, 0);
 
   rb_define_const(
     naraku_cParser,

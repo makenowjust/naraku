@@ -6,7 +6,7 @@
 #include <string.h>  // for memcpy, memcmp, strlen
 #include <stdint.h>  // for SIZE_MAX
 
-static nk_error_t parser_init(
+nk_error_t ink_parser_init(
   const nk_encoding_t* enc,
   nk_scheme_t scheme,
   const uint8_t* pattern_bytes,
@@ -66,17 +66,7 @@ nk_error_t nk_parser_init(
   nk_parser_options_t options,
   nk_parser_t* out_parser
 ) {
-  return parser_init(enc, enc->scheme, pattern_bytes, pattern_bytes_end, options, out_parser);
-}
-
-nk_error_t nk_parser_init_scheme(
-  nk_scheme_t scheme,
-  const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
-  nk_parser_options_t options,
-  nk_parser_t* out_parser
-) {
-  return parser_init(NULL, scheme, pattern_bytes, pattern_bytes_end, options, out_parser);
+  return ink_parser_init(enc, enc->scheme, pattern_bytes, pattern_bytes_end, options, out_parser);
 }
 
 nk_error_t ink_parser_add_warning(nk_parser_t* parser, nk_warning_t warning, size_t offset, size_t length) {
