@@ -505,18 +505,31 @@ static bool expand_item(const char* item, const file_state_t* state, item_list_t
   return true;
 }
 
-// The items of a token: a quoted text is one item; otherwise the items
-// separated by commas, each expanded.
+// The items of a token: the items separated by the commas out of the quoted
+// texts, each expanded (a quoted text is not expanded).
 static bool
 expand_token(const char* token, const file_state_t* state, item_list_t* out, char* error, size_t error_cap) {
-  if (token[0] == '\'' || strchr(token, ',') == NULL) {
-    return token[0] == '\'' ? (items_push(out, xstrdup(token)), true)
-                            : expand_item(token, state, out, error, error_cap);
-  }
   char* copy = xstrdup(token);
   bool ok = true;
-  for (char* item = strtok(copy, ","); item != NULL && ok; item = strtok(NULL, ",")) {
-    ok = expand_item(item, state, out, error, error_cap);
+  char* item = copy;
+  bool quoted = false;
+  for (char* p = copy;; p++) {
+    if (quoted && *p == '\\' && (p[1] == '\'' || p[1] == '\\')) {
+      p++;
+    } else if (*p == '\'') {
+      quoted = !quoted;
+    } else if (*p == '\0' || (*p == ',' && !quoted)) {
+      bool end = *p == '\0';
+      *p = '\0';
+      if (*item != '\0') {
+        ok = strchr(item, '\'') != NULL ? (items_push(out, xstrdup(item)), true)
+                                        : expand_item(item, state, out, error, error_cap);
+      }
+      if (end || !ok) {
+        break;
+      }
+      item = p + 1;
+    }
   }
   free(copy);
   return ok;

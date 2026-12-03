@@ -37,6 +37,14 @@ parse_char_prop @japanese Hira,Kana,Hani,Latn => ok
 parse_char_prop @others @posix => ok
 parse_char_prop @others @jis_scripts,@unicode_only,XPosixPunct,Newline => unsupported_char_property
 
+# The names are matched ignoring ASCII case, `-`, `_` and the white space of
+# ASCII (U+0009..U+000D and U+0020); an initial prefix "is" is not ignored.
+parse_char_prop @unicode L_u,'L'09'u','l'0a'U','L'0b'u','L'0c'u','L'0d'u','L u',09'Alpha'0d0a => ok
+parse_char_prop @japanese,@others Alpha,'A'09'l p'0b'ha',' Space'0d => ok
+parse_char_prop @unicode,@japanese,@others IsL,IsAlpha,Is_Alpha,'is Space' => invalid_char_prop_name
+parse_char_prop @unicode,@japanese,@others IsL,IsAlpha mode=consistent => invalid_char_prop_name
+parse_char_prop @unicode L.u,'L'00'u','L'08'u','L'0e'u','L'1f'u','L'7f'u' => invalid_char_prop_name
+
 # ---------------------------------------------------------------------------
 # The consistent mode
 # ---------------------------------------------------------------------------

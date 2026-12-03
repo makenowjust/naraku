@@ -697,6 +697,16 @@ uint32_t ink_charset_linear_index(ink_charset_linear_form_t form, uint32_t code)
  * `INK_CHARSET_UNMAPPED` if it has none.
  */
 uint32_t ink_charset_mapped_from_unicode_near(const ink_charset_t* cs, uint32_t u, uint32_t original);
+/**
+ * The code of the Unicode character `u` in a mapped charset, or
+ * `INK_CHARSET_UNMAPPED` if it has none: of the codes mapped to `u` (not a
+ * code mapped to a sequence), the one that encoding gives (the case mapping
+ * takes it too): a code out of every slot first, then the slots in their
+ * order, and the smallest code in a slot. For any character, not only those
+ * of the reverse table: the others are searched in the table from codes to
+ * Unicode (for the names of characters, out of the matching).
+ */
+uint32_t ink_charset_mapped_from_unicode(const ink_charset_t* cs, uint32_t u);
 nk_prop_kind_t ink_charset_mapped_prop_kind(nk_char_prop_t char_prop);
 bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_char_prop_t char_prop);
 /**

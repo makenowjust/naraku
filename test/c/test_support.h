@@ -99,6 +99,7 @@ void case_map_invariants_register(test_add_fn_t add);
 void parser_invariants_register(test_add_fn_t add);
 void word_paths_register(test_add_fn_t add);
 void prop_names_register(test_add_fn_t add);
+void char_names_register(test_add_fn_t add);
 void string_props_invariants_register(test_add_fn_t add);
 void grapheme_invariants_register(test_add_fn_t add);
 void normalization_invariants_register(test_add_fn_t add);

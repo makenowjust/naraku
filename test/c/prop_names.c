@@ -4,7 +4,8 @@
  * (src/encoding/generated/name2prop.gen.h):
  *
  * - Every name of the table is found, with its property, also written with
- *   other cases and with `_`, `-` and spaces between its characters:
+ *   other cases and with `_`, `-` and white space (U+0009..U+000D, U+0020)
+ *   between its characters:
  *   `nk_prop_name_lookup` finds the properties of characters and of strings,
  *   and `nk_prop_lookup` only the properties of characters.
  * - A name that is not in the table is not found: the names changed by a
@@ -141,13 +142,14 @@ static void test_found(const void* arg) {
     size_t len = names[i].len;
     check_lookup(names, name, len, name, len);
     // In upper case, and with a separator after each character (by turns).
-    static const char SEPARATORS[] = {'_', '-', ' '};
+    static const char SEPARATORS[] = {'_', '-', ' ', '\t', '\n', '\v', '\f', '\r'};
+    size_t separator_count = sizeof(SEPARATORS);
     uint8_t buf[BUF_MAX];
     size_t n = 0;
     for (size_t k = 0; k < len; k++) {
       uint8_t c = name[k];
       buf[n++] = (uint8_t)(c >= 'a' && c <= 'z' ? c - ('a' - 'A') : c);
-      buf[n++] = (uint8_t)SEPARATORS[(i + k) % 3];
+      buf[n++] = (uint8_t)SEPARATORS[(i + k) % separator_count];
     }
     check_lookup(names, buf, n, name, len);
   }
@@ -207,7 +209,16 @@ static void test_not_found(const void* arg) {
   check_lookup(names, buf, BUF_MAX, (const uint8_t*)"alpha", 5);
   // The empty name, and separators alone.
   check_lookup(names, buf, 0, buf, 0);
-  check_lookup(names, (const uint8_t*)"_- ", 3, buf, 0);
+  check_lookup(names, (const uint8_t*)"_- \t\n\v\f\r", 8, buf, 0);
+  // The other control characters are not white space, and an initial "is"
+  // is not ignored.
+  for (uint8_t c = 0; c < 0x20; c++) {
+    if (c < '\t' || c > '\r') {
+      uint8_t alpha[] = {'a', 'l', c, 'p', 'h', 'a'};
+      check_lookup(names, alpha, sizeof(alpha), alpha, sizeof(alpha));
+    }
+  }
+  check_lookup(names, (const uint8_t*)"IsL", 3, (const uint8_t*)"isl", 3);
   free(names);
 }
 

@@ -220,6 +220,82 @@ uint32_t ink_charset_mapped_from_unicode_near(const ink_charset_t* cs, uint32_t 
   return cs->reverse_mappings[lo].code;
 }
 
+// Whether `code` comes before `best` in the order of the codes of a
+// character (`best` may be UNMAPPED): a code out of every slot first, then
+// the slots in their order, and the smaller code in a slot.
+static bool precedes(const ink_charset_t* cs, uint32_t code, uint32_t best) {
+  if (best == UNMAPPED) {
+    return true;
+  }
+  // UINT32_MAX (out of every slot) + 1 is 0, the first.
+  uint32_t rank = slot_of(cs, code) + 1;
+  uint32_t best_rank = slot_of(cs, best) + 1;
+  return rank != best_rank ? rank < best_rank : code < best;
+}
+
+// Whether `code` is mapped to a sequence (the table has its base character).
+static bool is_sequence_code(const ink_charset_t* cs, uint32_t code) {
+  return ink_charset_mapped_sequence_chars(cs, code) != NULL;
+}
+
+uint32_t ink_charset_mapped_from_unicode(const ink_charset_t* cs, uint32_t u) {
+  // An ASCII code mapped to itself out of every slot comes first: every
+  // other code of the character is larger.
+  if (cs->ascii_identity && u < 0x80 && slot_of(cs, u) == UINT32_MAX) {
+    return u;
+  }
+  // The reverse table has the first code of each of its characters.
+  size_t lo = 0;
+  size_t hi = cs->reverse_mapping_count;
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (cs->reverse_mappings[mid].unicode < u) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  if (lo < cs->reverse_mapping_count && cs->reverse_mappings[lo].unicode == u) {
+    return cs->reverse_mappings[lo].code;
+  }
+  // The others: the codes are searched in increasing order, so the first one
+  // out of every slot is the first of all.
+  uint32_t best = UNMAPPED;
+  if (u >= 0xFFFF) {
+    for (size_t i = 0; i < cs->mapping_exception_count; i++) {
+      uint32_t code = cs->mapping_exceptions[i].code;
+      if (cs->mapping_exceptions[i].unicode == u && !is_sequence_code(cs, code) && precedes(cs, code, best)) {
+        best = code;
+        if (slot_of(cs, code) == UINT32_MAX) {
+          break;
+        }
+      }
+    }
+  } else {
+    uint16_t value = (uint16_t)u;
+    for (size_t i = 0; i < cs->mapping_row_count; i++) {
+      const ink_charset_mapping_row_t* r = &cs->mapping_rows[i];
+      const uint16_t* values = cs->mapping_values + r->offset;
+      for (uint32_t b = 0; b < r->count; b++) {
+        if (values[b] != value) {
+          continue;
+        }
+        uint32_t code = (r->row << 8) | (r->first + b);
+        if ((u != 0 || code == 0) && !is_sequence_code(cs, code) && precedes(cs, code, best)) {
+          best = code;
+          if (slot_of(cs, code) == UINT32_MAX) {
+            return best;
+          }
+        }
+      }
+    }
+  }
+  if (best == UNMAPPED && cs->linear_form != INK_CHARSET_LINEAR_NONE) {
+    best = linear_code_of(cs, u);
+  }
+  return best;
+}
+
 static bool in_ranges(const uint32_t* ranges, size_t count, uint32_t code) {
   size_t lo = 0;
   size_t hi = count;

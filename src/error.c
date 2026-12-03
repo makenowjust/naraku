@@ -141,6 +141,10 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"invalid normalization form";
     case NK_ERR_NO_ROOM:
       return (const uint8_t*)"no room in the output buffer";
+    case NK_ERR_INVALID_CHAR_NAME:
+      return (const uint8_t*)"invalid character name";
+    case NK_ERR_CHAR_NAME_NOT_IN_ENCODING:
+      return (const uint8_t*)"the character of the name is not in the encoding";
   }
 
   return (const uint8_t*)"BUG: unknown error";

@@ -250,8 +250,18 @@ ci ASCII-8BIT C9 E9 mode=consistent => false
 # Property names
 # ---------------------------------------------------------------------------
 
-# Case, spaces, `-` and `_` are ignored.
+# Case, `-`, `_` and white space (the characters of ASCII with White_Space:
+# U+0009..U+000D and U+0020) are ignored.
 same_prop NEWLINE newline,NewLine,nEWlINE,NEW_LINE,NEW-LINE,'NEW LINE','  N-E-W__L-I-N-E  ' => true
+same_prop NEWLINE NEW_LINE,'NEW'09'LINE','NEW'0a'LINE','NEW'0b'LINE','NEW'0c'LINE','NEW'0d'LINE',09'new'0d0a'line'20 => true
+same_prop L 'L'09'u' => false
+same_prop Lu L-u,'L'09'u','L'0b'u','l'0c'U' => true
+# The other control characters, and the white space out of ASCII, are not ignored.
+prop_id NEW.LINE,'NEW'00'LINE','NEW'08'LINE','NEW'0e'LINE','NEW'1f'LINE','NEW'7f'LINE','NEW'c2a0'LINE' => invalid_char_prop_name
+# An initial prefix "is" is not ignored.
+prop_id IsL,isAlpha,Is_Greek,'is Lu' => invalid_char_prop_name
+prop_id 'Script=isGreek' => invalid_char_prop_name
+prop_id 'sc=Is_Greek' => invalid_char_prop_name
 # The POSIX bracket properties come first, in the order of Onigmo's ctypes.
 prop_id NEWLINE => 0
 prop_id Alpha => 1

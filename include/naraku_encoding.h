@@ -222,6 +222,11 @@ typedef uint32_t nk_char_prop_t;
  * `name` is ASCII bytes. The resolution does not depend on any charset:
  * whether `\p{...}` may name the property is decided by the parser.
  *
+ * The names are matched ignoring ASCII case, `_`, `-` and white space (the
+ * characters of ASCII with White_Space: U+0009..U+000D and U+0020, as the
+ * loose matching of UAX #44, UAX44-LM3); an initial prefix "is" is not
+ * ignored (`IsL` is not `L`).
+ *
  * Returns `NK_ERR_INVALID_CHAR_PROP_NAME` if the name is unknown, also for
  * the name of a property of strings (`nk_prop_name_lookup` finds both).
  */
@@ -460,6 +465,92 @@ nk_error_t nk_encoding_string_prop_strings(
   nk_charset_mode_t m,
   nk_string_prop_t string_prop,
   nk_strings_t* out_strings
+);
+
+// ============================================================================
+//
+// Names of characters
+//
+// ============================================================================
+
+/**
+ * What a name of `nk_encoding_char_name_lookup` names.
+ */
+typedef enum {
+  /**
+   * A character: a name of the Name property (UnicodeData.txt, and the names
+   * derived by rule such as `CJK UNIFIED IDEOGRAPH-4E00` and the names of the
+   * Hangul syllables), or an alias (NameAliases.txt).
+   */
+  NK_CHAR_NAME_CHAR = 0,
+  /** A named character sequence (NamedSequences.txt): two or more characters. */
+  NK_CHAR_NAME_SEQUENCE = 1,
+} nk_char_name_kind_t;
+
+/**
+ * The largest number of the characters a name names (the longest named
+ * character sequence).
+ */
+#define NK_MAX_CHAR_NAME_CODES 4
+
+/**
+ * The characters a name names, as codes of an encoding: `string` is one
+ * string of `nk_strings_t` (`string[0]` is the number of the codes, 1 for
+ * `NK_CHAR_NAME_CHAR`, and `string[1..string[0]]` the codes), so that
+ * `nk_char_name_strings` gives it as a list of one string, as
+ * `nk_encoding_string_prop_strings` gives the strings of a property of
+ * strings.
+ */
+typedef struct {
+  nk_char_name_kind_t kind;
+  uint32_t string[1 + NK_MAX_CHAR_NAME_CODES];
+} nk_char_name_t;
+
+/**
+ * The codes of `char_name` as a list of one string (`data` points into
+ * `char_name`).
+ */
+NARAKU_INLINE nk_strings_t nk_char_name_strings(const nk_char_name_t* char_name) {
+  nk_strings_t strings = {1, 1 + (size_t)char_name->string[0], char_name->string};
+  return strings;
+}
+
+/**
+ * Looks up a character or a named character sequence by its name (as in
+ * `\x{...}`), and writes its codes in the encoding with the charset of mode
+ * `m` to `out_char_name`.
+ *
+ * `name` is ASCII bytes. The names of the characters, their aliases and the
+ * named character sequences of the version of Unicode of Naraku are matched
+ * by the loose matching of UAX #44 for the names of characters (UAX44-LM2):
+ * case, white space (the characters of ASCII with White_Space:
+ * U+0009..U+000D and U+0020), `_` and the medial hyphens (a hyphen between
+ * two letters or digits) are ignored, except the hyphen of U+1180 HANGUL
+ * JUNGSEONG O-E (`HANGUL JUNGSEONG OE` is U+116C). Another hyphen is not
+ * ignored: `TIBETAN LETTER -A` is U+0F60, and `TIBETAN LETTER A` U+0F68. A
+ * name derived from a code (e.g. `CJK UNIFIED IDEOGRAPH-4E00`) has the code
+ * in 4 to 6 digits, without more zeros.
+ *
+ * The codes, by the encoding and the mode:
+ *
+ * - An encoding of Unicode codes (`NK_SCHEME_FLAG_UNICODE_CODES`), in both
+ *   modes: the code points.
+ * - The consistent mode of another encoding: the code of each character in
+ *   the charset (by its mapping to Unicode; the code that a case mapping
+ *   gives when a character has several codes).
+ *   `NK_ERR_CHAR_NAME_NOT_IN_ENCODING` if some character has no code.
+ * - The compat mode of another encoding: `NK_ERR_UNSUPPORTED_ENCODING` (a
+ *   compat charset has no mapping to Unicode).
+ *
+ * Returns `NK_ERR_INVALID_CHAR_NAME` if the name is unknown.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_encoding_char_name_lookup(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  const uint8_t* name,
+  size_t n,
+  nk_char_name_t* out_char_name
 );
 
 // ============================================================================

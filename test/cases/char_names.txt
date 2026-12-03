@@ -1,0 +1,188 @@
+# The lookup of a character or a named character sequence by its name
+# (`nk_encoding_char_name_lookup`), by hand from these rules (every name of
+# the UCD is in char_names_ucd.txt):
+#
+# - The names are the Name property (UnicodeData.txt, the names of the Hangul
+#   syllables and the names of a prefix and the code), the aliases
+#   (NameAliases.txt) and the named sequences (NamedSequences.txt).
+# - They are matched by UAX44-LM2: case, white space (the characters of ASCII
+#   with White_Space: U+0009..U+000D, U+0020), `_` and the medial hyphens (a
+#   hyphen between two letters or digits as the name is written) are
+#   ignored, except the hyphen of U+1180 HANGUL JUNGSEONG O-E.
+# - A name of a prefix and a code has the code in 4 to 6 digits (without more
+#   zeros), in the ranges of the prefix.
+# - An encoding of Unicode codes gives the code points in both modes. The
+#   consistent mode of another encoding gives the code of each character (the
+#   code that its encoder gives for a character of several codes), or an error
+#   when some character has no code. The compat mode of another encoding is an
+#   error for every name.
+#
+#     char_name ENCODING NAME [mode=] => char CODE | sequence CODES | ERROR
+
+group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE
+group non_unicode = US-ASCII ASCII-8BIT ISO-8859-1 Shift_JIS EUC-JP Windows-31J EUC-JIS-2004 EUC-KR GB18030 Big5 Windows-1252 KOI8-R Emacs-Mule
+
+# ---------------------------------------------------------------------------
+# The matching (UAX44-LM2)
+# ---------------------------------------------------------------------------
+
+# Case, white space and `_` are ignored.
+char_name UTF-8 'LATIN SMALL LETTER A',latin_small_letter_a,LATINSMALLLETTERA,'Latin Small Letter A' => char 0061
+char_name UTF-8 'LATIN'09'SMALL'0a'LETTER'0b0c'A','  latin small letter a'0d0a,'_LATIN__SMALL LETTER_A_' => char 0061
+# The other control characters and the white space out of ASCII are not.
+char_name UTF-8 'LATIN'00'SMALL LETTER A','LATIN'1f'SMALL LETTER A','LATIN'c2a0'SMALL LETTER A','LATIN'7f'SMALL LETTER A' => invalid_char_name
+
+# The medial hyphens are ignored, also in a name written with them in other
+# places: ZERO WIDTH SPACE (U+200B), NO-BREAK SPACE (U+00A0).
+char_name UTF-8 'ZERO WIDTH SPACE','zero-width space',ZERO-WIDTH-SPACE,zerowidthspace,'ZERO WIDTH-SPACE' => char 200B
+char_name UTF-8 'NO-BREAK SPACE','NO BREAK SPACE',nobreakspace,'no_break-space' => char 00A0
+char_name UTF-8 'SINGLE-SHIFT-2','SINGLE SHIFT 2',singleshift2 => char 008E
+char_name UTF-8 'MODIFIER LETTER EXTRA-HIGH EXTRA-LOW CONTOUR TONE BAR','modifier letter extra high extra low contour tone bar' => sequence 02E5 02E9
+
+# A hyphen that is not medial (after or before a space, at an end) is not
+# ignored: TIBETAN LETTER -A (U+0F60) and TIBETAN LETTER A (U+0F68).
+char_name UTF-8 'TIBETAN LETTER -A','tibetan letter -a','TIBETAN LETTER - A','tibetanletter -a' => char 0F60
+# A hyphen between two letters as the name is written is medial.
+char_name UTF-8 'TIBETAN LETTER A','TIBETAN LETTER-A',TIBETANLETTERA,tibetanletter-a => char 0F68
+char_name UTF-8 'TIBETAN MARK BKA- SHOG GI MGO RGYAN','tibetan mark bka-_shog gi mgo rgyan' => char 0FD0
+char_name UTF-8 'TIBETAN MARK BSKA- SHOG GI MGO RGYAN' => char 0FD0
+char_name UTF-8 'TIBETAN MARK BKA SHOG GI MGO RGYAN','TIBETAN MARK BKA-SHOG GI MGO RGYAN' => invalid_char_name
+char_name UTF-8 'MARCHEN LETTER -A' => char 11C88
+char_name UTF-8 'MARCHEN LETTER A' => char 11C8F
+char_name UTF-8 '-LATIN SMALL LETTER A','LATIN SMALL LETTER A-','LATIN SMALL LETTER -A','LATIN SMALL--LETTER A' => invalid_char_name
+
+# The hyphen of U+1180 HANGUL JUNGSEONG O-E is not ignored (HANGUL JUNGSEONG
+# OE is U+116C); a medial hyphen elsewhere in the name is.
+char_name UTF-8 'HANGUL JUNGSEONG O-E','hangul_jungseong_o-e','HANGUL-JUNGSEONG O-E',HANGULJUNGSEONGO-E,'HANGUL JUNGSEONG O -E' => char 1180
+char_name UTF-8 'HANGUL JUNGSEONG OE','HANGUL JUNGSEONG O E','HANGUL-JUNGSEONG OE','HANGUL JUNG-SEONG OE' => char 116C
+char_name UTF-8 'HANGUL JUNGSEONG O--E','HANGUL JUNGSEONG OE-','HANGUL JUNGSEONG -OE' => invalid_char_name
+# The hyphens of the other names of O and E are ignored.
+char_name UTF-8 'HANGUL JUNGSEONG O-YE','HANGUL JUNGSEONG OYE' => char 1181
+
+# ---------------------------------------------------------------------------
+# The names derived by rule
+# ---------------------------------------------------------------------------
+
+# A prefix and the code in 4 to 6 digits, in the ranges of the prefix.
+char_name UTF-8 'CJK UNIFIED IDEOGRAPH-4E00','cjk unified ideograph-4e00','CJK UNIFIED IDEOGRAPH 4E00',CJKUNIFIEDIDEOGRAPH4E00,'CJK UNIFIED IDEOGRAPH-4E00 ' => char 4E00
+char_name UTF-8 'CJK UNIFIED IDEOGRAPH-20000' => char 20000
+char_name UTF-8 'CJK UNIFIED IDEOGRAPH-2A6DF' => char 2A6DF
+char_name UTF-8 'CJK UNIFIED IDEOGRAPH-33479' => char 33479
+char_name UTF-8 'CJK UNIFIED IDEOGRAPH-04E00','CJK UNIFIED IDEOGRAPH-004E00','CJK UNIFIED IDEOGRAPH-4E0','CJK UNIFIED IDEOGRAPH -4E00' => invalid_char_name
+# Codes out of the ranges: before, between and after them, and a code not hexadecimal.
+char_name UTF-8 'CJK UNIFIED IDEOGRAPH-33FF','CJK UNIFIED IDEOGRAPH-4DC0','CJK UNIFIED IDEOGRAPH-A000','CJK UNIFIED IDEOGRAPH-2A6E0','CJK UNIFIED IDEOGRAPH-3347A','CJK UNIFIED IDEOGRAPH-0041','CJK UNIFIED IDEOGRAPH-4G00' => invalid_char_name
+char_name UTF-8 'CJK COMPATIBILITY IDEOGRAPH-F900' => char F900
+char_name UTF-8 'CJK COMPATIBILITY IDEOGRAPH-FA70' => char FA70
+char_name UTF-8 'CJK COMPATIBILITY IDEOGRAPH-2FA1D' => char 2FA1D
+char_name UTF-8 'CJK COMPATIBILITY IDEOGRAPH-FA6E','CJK COMPATIBILITY IDEOGRAPH-4E00','CJK UNIFIED IDEOGRAPH-F900' => invalid_char_name
+char_name UTF-8 'TANGUT IDEOGRAPH-17000' => char 17000
+char_name UTF-8 'TANGUT IDEOGRAPH-187FF' => char 187FF
+char_name UTF-8 'TANGUT IDEOGRAPH-18D00' => char 18D00
+char_name UTF-8 'TANGUT IDEOGRAPH-18D1E' => char 18D1E
+char_name UTF-8 'TANGUT IDEOGRAPH-18800','TANGUT IDEOGRAPH-18D1F' => invalid_char_name
+char_name UTF-8 'TANGUT COMPONENT-001' => char 18800
+char_name UTF-8 'KHITAN SMALL SCRIPT CHARACTER-18B00' => char 18B00
+char_name UTF-8 'KHITAN SMALL SCRIPT CHARACTER-18CFF' => char 18CFF
+char_name UTF-8 'KHITAN SMALL SCRIPT CHARACTER-18CD6','KHITAN SMALL SCRIPT CHARACTER-18CFE' => invalid_char_name
+char_name UTF-8 'NUSHU CHARACTER-1B170' => char 1B170
+char_name UTF-8 'NUSHU CHARACTER-1B2FB' => char 1B2FB
+char_name UTF-8 'EGYPTIAN HIEROGLYPH-13460' => char 13460
+char_name UTF-8 'EGYPTIAN HIEROGLYPH-143FA' => char 143FA
+char_name UTF-8 'EGYPTIAN HIEROGLYPH-1345F','EGYPTIAN HIEROGLYPH-13000' => invalid_char_name
+# A name of the table after a prefix (A001 is hexadecimal, out of the range).
+char_name UTF-8 'EGYPTIAN HIEROGLYPH A001','EGYPTIAN HIEROGLYPH-A001' => char 13000
+
+# The Hangul syllables (the Unicode Standard, 3.12): the prefix and the short
+# names of the jamos L, V and T (L and T may be empty).
+char_name UTF-8 'HANGUL SYLLABLE GA','hangul syllable ga','HANGUL SYLLABLE G A','HANGUL SYLLABLE-GA' => char AC00
+char_name UTF-8 'HANGUL SYLLABLE GAG' => char AC01
+char_name UTF-8 'HANGUL SYLLABLE A' => char C544
+char_name UTF-8 'HANGUL SYLLABLE GGAE' => char AE68
+char_name UTF-8 'HANGUL SYLLABLE PWILH' => char D4DB
+char_name UTF-8 'HANGUL SYLLABLE HIH' => char D7A3
+char_name UTF-8 'HANGUL SYLLABLE','HANGUL SYLLABLE G','HANGUL SYLLABLE GAX','HANGUL SYLLABLE GAGX','HANGUL SYLLABLE GGG','HANGUL SYLLABLE -GA' => invalid_char_name
+
+# ---------------------------------------------------------------------------
+# Aliases, named sequences and the other names
+# ---------------------------------------------------------------------------
+
+# Every type of alias: control, abbreviation, correction, figment, alternate.
+char_name UTF-8 NULL,NUL => char 0000
+char_name UTF-8 'LINE FEED',LF,'NEW LINE',EOL,'END OF LINE',NL => char 000A
+char_name UTF-8 'FORM FEED',FF => char 000C
+char_name UTF-8 'LATIN CAPITAL LETTER GHA','LATIN CAPITAL LETTER OI' => char 01A2
+char_name UTF-8 'PARTIAL LINE DOWN','PARTIAL LINE FORWARD' => char 008B
+char_name UTF-8 'PADDING CHARACTER',PAD => char 0080
+char_name UTF-8 'BYTE ORDER MARK',BOM,'ZERO WIDTH NO-BREAK SPACE' => char FEFF
+# Names of hexadecimal digits are names, not codes.
+char_name UTF-8 BED => char 1F6CF
+char_name UTF-8 DC1 => char 0011
+char_name UTF-8 263A,0041,'U+0041' => invalid_char_name
+# A named sequence.
+char_name UTF-8 'KEYCAP DIGIT ONE','keycap_digit_one' => sequence 0031 FE0F 20E3
+char_name UTF-8 'LATIN SMALL LETTER R WITH TILDE' => sequence 0072 0303
+char_name UTF-8 'TAMIL CONSONANT K' => sequence 0B95 0BCD
+
+# Names of nothing: the empty name, white space alone, a prefix of a name, a
+# name with another character, a code point label.
+char_name UTF-8 '','   ','LATIN SMALL LETTER','LATIN SMALL LETTER AX','LATIN SMALL LETTER A!','LATIN SMALL LETTER 'c3a1,'control-0009','<control-0009>' => invalid_char_name
+char_name UTF-8 'LATIN SMALL LETTER A WITH ACUTE AND A VERY LONG TAIL THAT NO NAME OF UNICODE HAS AT ALL' => invalid_char_name
+
+# ---------------------------------------------------------------------------
+# The encodings
+# ---------------------------------------------------------------------------
+
+# The encodings of Unicode codes: the code points, in both modes.
+char_name @unicode 'LATIN SMALL LETTER A' mode=compat,consistent => char 0061
+char_name @unicode 'GRINNING FACE' mode=compat,consistent => char 1F600
+char_name @unicode 'CJK UNIFIED IDEOGRAPH-20000' mode=compat,consistent => char 20000
+char_name @unicode 'KEYCAP DIGIT ONE' mode=compat,consistent => sequence 0031 FE0F 20E3
+
+# The compat mode of the other encodings: an error, for every name.
+char_name @non_unicode 'LATIN SMALL LETTER A','GRINNING FACE','NO SUCH NAME' => unsupported_encoding
+
+# The consistent mode of the other encodings: the code of each character.
+char_name US-ASCII,ASCII-8BIT 'LATIN SMALL LETTER A' mode=consistent => char 61
+char_name US-ASCII,ASCII-8BIT DELETE,DEL mode=consistent => char 7F
+char_name US-ASCII,ASCII-8BIT 'NO-BREAK SPACE' mode=consistent => char_name_not_in_encoding
+char_name ISO-8859-1,Windows-1252 'LATIN SMALL LETTER E WITH ACUTE' mode=consistent => char E9
+char_name Windows-1252 'EURO SIGN' mode=consistent => char 80
+char_name ISO-8859-1 'EURO SIGN' mode=consistent => char_name_not_in_encoding
+char_name KOI8-R 'CYRILLIC SMALL LETTER A' mode=consistent => char C1
+char_name Shift_JIS,Windows-31J 'HIRAGANA LETTER A' mode=consistent => char 82A0
+char_name Shift_JIS,Windows-31J 'CJK UNIFIED IDEOGRAPH-4E9C' mode=consistent => char 889F
+char_name Shift_JIS,Windows-31J 'LATIN SMALL LETTER A' mode=consistent => char 61
+char_name EUC-JP 'HIRAGANA LETTER A' mode=consistent => char A4A2
+char_name EUC-JP 'CJK UNIFIED IDEOGRAPH-4E9C' mode=consistent => char B0A1
+char_name EUC-KR 'HANGUL SYLLABLE GA' mode=consistent => char B0A1
+char_name Big5 'CJK UNIFIED IDEOGRAPH-4E00' mode=consistent => char A440
+char_name GB18030 'CJK UNIFIED IDEOGRAPH-4E00' mode=consistent => char D2BB
+char_name GB18030 'LATIN SMALL LETTER A WITH ACUTE' mode=consistent => char A8A2
+# GB18030: the four-byte codes of the linear ranges (the index of U+1F600 is
+# 189000 + 0xF600, and of U+AC00 22205 by index-gb18030-ranges.txt of WHATWG).
+char_name GB18030 'GRINNING FACE' mode=consistent => char 9439FC36
+char_name GB18030 'HANGUL SYLLABLE GA' mode=consistent => char 8237CF35
+# A character without a code.
+char_name Shift_JIS,EUC-KR,Big5 'LATIN SMALL LETTER A WITH OGONEK','GRINNING FACE' mode=consistent => char_name_not_in_encoding
+char_name EUC-JP 'GRINNING FACE' mode=consistent => char_name_not_in_encoding
+# EUC-JP has JIS X 0212.
+char_name EUC-JP 'LATIN SMALL LETTER A WITH OGONEK' mode=consistent => char 8FABA8
+# An unknown name is an error of the name.
+char_name @non_unicode 'NO SUCH NAME' mode=consistent => invalid_char_name
+
+# A character of several codes: the code that the encoder of the encoding
+# gives. Windows-31J: ROMAN NUMERAL ONE has the codes of NEC (0x8754) and of
+# IBM (0xFA4A); SMALL ROMAN NUMERAL ONE of the IBM extensions selected by NEC
+# (0xEEEF) and of IBM (0xFA40); FULLWIDTH NOT SIGN 0x81CA, 0xEEF9 and 0xFA54;
+# U+7E8A 0xED40 and 0xFA5C.
+char_name Windows-31J 'ROMAN NUMERAL ONE' mode=consistent => char 8754
+char_name Windows-31J 'SMALL ROMAN NUMERAL ONE' mode=consistent => char FA40
+char_name Windows-31J 'FULLWIDTH NOT SIGN' mode=consistent => char 81CA
+char_name Windows-31J 'CJK UNIFIED IDEOGRAPH-7E8A' mode=consistent => char FA5C
+# EUC-JP: TILDE is 0x7E (and 0x8FA2B7).
+char_name EUC-JP 'TILDE' mode=consistent => char 7E
+
+# A named sequence: the code of each character, or an error when some
+# character has no code.
+char_name Shift_JIS 'KEYCAP DIGIT ONE' mode=consistent => char_name_not_in_encoding
+char_name ISO-8859-1 'LATIN SMALL LETTER R WITH TILDE' mode=consistent => char_name_not_in_encoding
