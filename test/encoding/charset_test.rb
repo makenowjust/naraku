@@ -80,7 +80,7 @@ class CharsetTest < Minitest::Test
   # The compat charsets and their specification
   # ==========================================================================
 
-  UNICODE_VERSION = '17.0.0'
+  UNICODE_VERSION = Unicode::VERSION
 
   # Whether the sorted and disjoint `ranges` contain `code`.
   def member?(ranges, code)

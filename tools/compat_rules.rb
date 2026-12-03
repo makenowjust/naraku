@@ -32,12 +32,14 @@
 
 require_relative 'unicode/char_prop_catalog'
 require_relative 'unicode/case_map'
+require_relative 'unicode/version'
 require_relative 'compat_charset'
 
 module CompatRules
   MAPPINGS_DIR = File.expand_path('compat/mappings', __dir__)
-  # The version of the UCD for EmojiSources.txt (as the Rakefile).
-  UNICODE_VERSION = '17.0.0'
+  # The version of the UCD for EmojiSources.txt and the other files of the UCD
+  # that the families read.
+  UNICODE_VERSION = Unicode::VERSION
 
   # A quirk: `id`, the charsets it applies to, the rule, its meaning, and its
   # source in Onigmo; and its effects:

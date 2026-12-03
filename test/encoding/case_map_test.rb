@@ -71,7 +71,7 @@ class CaseMapTest < Minitest::Test
 
   COMPAT.each do |name, enc|
     define_method(:"test_compat_case_maps_are_the_rules_#{name}") do
-      _, table = CompatRules.build(name, '17.0.0')
+      _, table = CompatRules.build(name, Unicode::VERSION)
       maps = table.maps.to_h { [[it.op, it.option, it.code], it.to] }
       NarakuTestCodes.sample(CompatRules.charset(name).codes).each do |code|
         CompatCharset::CASE_MAP_OPS.each do |op|

@@ -8,13 +8,12 @@ require 'rbconfig'
 require 'shellwords'
 
 require_relative 'tools/generated_files'
+require_relative 'tools/unicode/version'
 
-UNICODE_VERSION = '17.0.0'
-# The older versions of Unicode that the Unicode charset answers for (only
-# whether a code is uppercase or titlecase, for the parsers of older versions
-# of Ruby): the versions of Ruby 3.3 and later use Unicode 15.0.0 and later.
-# Their UCD is in data/unicode/VERSION too.
-UNICODE_OLDER_VERSIONS = %w[15.0.0 15.1.0 16.0.0].freeze
+# The version of Unicode and the older versions that the Unicode charset
+# answers for (tools/unicode/version.rb).
+UNICODE_VERSION = Unicode::VERSION
+UNICODE_OLDER_VERSIONS = Unicode::OLDER_VERSIONS
 UNICODE_RUBY_SOURCES = FileList['tools/unicode/*.rb'].to_a.freeze
 
 # Compat charsets (the default charsets of the non-Unicode encodings,

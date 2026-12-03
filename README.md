@@ -34,7 +34,7 @@ nor the Unicode Character Database. After a change to a generator (`tools/`)
 or to its inputs, generate them again:
 
 ```sh
-ruby tools/download_ucd.rb 17.0.0   # once: the UCD into data/unicode
+ruby tools/download_ucd.rb 17.0.0 16.0.0 15.1.0 15.0.0   # once: the UCD into data/unicode
 bundle exec rake generate
 ```
 
@@ -51,7 +51,7 @@ bundle exec rake test         # test:c and test:ruby
 - `rake test:ruby`: the tests in Ruby (`test/**/*_test.rb`), which load Naraku
   as a CRuby extension (`ext/naraku`, with `lib/naraku`). Some of them make
   their expected values with the generators, so they need the UCD in
-  `data/unicode` (`ruby tools/download_ucd.rb 17.0.0`).
+  `data/unicode` (`ruby tools/download_ucd.rb 17.0.0 16.0.0 15.1.0 15.0.0`).
   - `rake test:ruby:asan`: with the library and the extension built with ASan.
 
 `TESTOPTS` is passed to the runner of the tests, and `JOBS` is the number of the processes.
