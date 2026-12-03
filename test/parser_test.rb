@@ -1435,6 +1435,16 @@ class ParserTest < Minitest::Test
     assert_equal 'b', result[:no_child][:buf]
   end
 
+  def test_conditional_relative
+    result = parse('(a)(?(-1)b|c)')
+    assert_equal :conditional, result[:children][1][:type]
+    assert_equal 1, result[:children][1][:capture_num]
+
+    result = parse('(a)(?(+1)b|c)(d)')
+    assert_equal :conditional, result[:children][1][:type]
+    assert_equal 2, result[:children][1][:capture_num]
+  end
+
   def test_conditional_named
     result = parse('(?(<name>)a|b)')
     assert_equal :conditional, result[:type]
@@ -1733,6 +1743,62 @@ class ParserTest < Minitest::Test
     assert_equal(-1, result[:depth])
   end
 
+  def test_back_ref_named_with_sign_in_name
+    # A sign is a depth only when it is followed only by digits up to the end.
+    result = parse('\k<dec-octet>')
+    assert_equal 'dec-octet', result[:name]
+    assert_equal false, result[:has_depth]
+
+    result = parse('\k<a+b>')
+    assert_equal 'a+b', result[:name]
+    assert_equal false, result[:has_depth]
+
+    result = parse('\k<a->')
+    assert_equal 'a-', result[:name]
+    assert_equal false, result[:has_depth]
+
+    result = parse('\k<a-1-2>')
+    assert_equal 'a-1', result[:name]
+    assert_equal true, result[:has_depth]
+    assert_equal(-2, result[:depth])
+
+    # An escaped sign is a part of the name.
+    result = parse('\k<a\\-1>')
+    assert_equal 'a-1', result[:name]
+    assert_equal false, result[:has_depth]
+
+    result = parse('(?<dec-octet>x)(?(<dec-octet>)y)')
+    assert_equal :conditional, result[:children][1][:type]
+    assert_equal 'dec-octet', result[:children][1][:name]
+    assert_equal false, result[:children][1][:has_depth]
+  end
+
+  def test_back_ref_relative
+    result = parse('(a)\k<-1>')
+    assert_equal :back_ref, result[:children][1][:type]
+    assert_equal :capture_num, result[:children][1][:target_kind]
+    assert_equal 1, result[:children][1][:capture_num]
+
+    # `+n` refers to the n-th group opened after the reference.
+    result = parse('(a)\k<+1>(b)')
+    assert_equal :back_ref, result[:children][1][:type]
+    assert_equal :capture_num, result[:children][1][:target_kind]
+    assert_equal 2, result[:children][1][:capture_num]
+
+    result = parse('(a)\k<-1+0>')
+    assert_equal 1, result[:children][1][:capture_num]
+    assert_equal true, result[:children][1][:has_depth]
+    assert_equal 0, result[:children][1][:depth]
+  end
+
+  def test_error_relative_zero
+    assert_parse_error('(a)\k<+0>', 'invalid group name', offset: 6, length: 2)
+    assert_parse_error('(a)\k<-0>', 'invalid group name', offset: 6, length: 2)
+    assert_parse_error('\g<+0>', 'invalid group name', offset: 3, length: 2)
+    assert_parse_error('(a)\g<-0>', 'invalid group name', offset: 6, length: 2)
+    assert_parse_error('(a)(?(-0)b)', 'invalid group name', offset: 6, length: 2)
+  end
+
   def test_back_ref_literal
     result = parse('\k')
     assert_equal :literal, result[:type]
@@ -1760,9 +1826,10 @@ class ParserTest < Minitest::Test
     assert_parse_error(%q(\k'name), 'incomplete back reference', offset: 0, length: 7)
   end
 
-  def test_error_incomplete_capture_depth
-    assert_parse_error('\k<name+', 'incomplete capture depth', offset: 7, length: 1)
-    assert_parse_error('\k<name-', 'incomplete capture depth', offset: 7, length: 1)
+  def test_error_unterminated_back_ref_with_sign
+    # Without the terminator, the sign is not a depth.
+    assert_parse_error('\k<name+', 'incomplete back reference', offset: 0, length: 8)
+    assert_parse_error('\k<name-1', 'incomplete back reference', offset: 0, length: 9)
   end
 
   def test_error_capture_depth_too_large
@@ -1828,6 +1895,12 @@ class ParserTest < Minitest::Test
     assert_equal :call, result[:children][1][:type]
     assert_equal :capture_num, result[:children][1][:target_kind]
     assert_equal 1, result[:children][1][:capture_num]
+
+    # `+n` calls the n-th group opened after the call.
+    result = parse('(a)\g<+1>(b)')
+    assert_equal :call, result[:children][1][:type]
+    assert_equal :capture_num, result[:children][1][:target_kind]
+    assert_equal 2, result[:children][1][:capture_num]
   end
 
   def test_subexp_call_literal

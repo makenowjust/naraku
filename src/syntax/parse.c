@@ -1016,10 +1016,14 @@ static nk_error_t lex_escape_bytes(nk_parser_t* parser, const uint8_t* escape_by
   return NK_SUCCESS;
 }
 
+/**
+ * Lexes a name up to `terminator` (not consumed), or up to `limit` if it is
+ * not `NULL`. Escapes in the name are interpreted.
+ */
 static nk_error_t lex_name(
   nk_parser_t* parser,
   uint32_t terminator,
-  bool with_depth,
+  const uint8_t* limit,
   nk_pbuf_t* out_name_buf,
   nk_error_t unterminated_error
 ) {
@@ -1027,6 +1031,15 @@ static nk_error_t lex_name(
   out_name_buf->bytes = out_name_buf->bytes_end = parser->pattern_bytes;
 
   while (parser->pattern_bytes < parser->pattern_bytes_end) {
+    if (limit != NULL && parser->pattern_bytes >= limit) {
+      nk_error_t err = ink_pbuf_resize(out_name_buf);
+      if (err != NK_SUCCESS) {
+        nk_pbuf_free(out_name_buf);
+        return err;
+      }
+      return NK_SUCCESS;
+    }
+
     int8_t width;
     uint32_t code;
     nk_error_t err = consume(parser, &width, &code);
@@ -1035,7 +1048,7 @@ static nk_error_t lex_name(
       return err;
     }
 
-    if (code == terminator || (with_depth && (code == '+' || code == '-'))) {
+    if (code == terminator) {
       parser->pattern_bytes -= width;  // put back the terminator
 
       nk_error_t err = ink_pbuf_resize(out_name_buf);
@@ -1128,7 +1141,7 @@ static nk_error_t lex_name(
 static nk_error_t lex_capture_num_or_name(
   nk_parser_t* parser,
   uint32_t terminator,
-  bool with_depth,
+  const uint8_t* limit,
   uint32_t* out_num,
   bool* out_has_name,
   nk_pbuf_t* out_name_buf,
@@ -1148,6 +1161,7 @@ static nk_error_t lex_capture_num_or_name(
   }
 
   int32_t sign = 1;
+  bool is_forward_relative = false;
   const uint8_t* num_begin = parser->pattern_bytes;
   if (is_decimal_digit(code)) {
     *out_has_name = false;
@@ -1167,10 +1181,32 @@ static nk_error_t lex_capture_num_or_name(
     }
 
     *out_has_name = false;
+  } else if (code == '+') {
+    // `+n` is a relative number to a group after this position (e.g.,
+    // `\g<+1>`). `+` followed by a non-digit begins a name.
+    const uint8_t* plus_bytes = parser->pattern_bytes;
+    parser->pattern_bytes += width;  // consume `+`
+
+    int8_t next_width = 0;
+    uint32_t next_code = 0;
+    if (parser->pattern_bytes < parser->pattern_bytes_end) {
+      err = peek(parser, &next_width, &next_code);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+    }
+
+    if (parser->pattern_bytes < parser->pattern_bytes_end && is_decimal_digit(next_code)) {
+      num_begin = plus_bytes;
+      *out_has_name = false;
+      is_forward_relative = true;
+    } else {
+      parser->pattern_bytes = plus_bytes;  // put back `+` as a part of the name
+    }
   }
 
   if (*out_has_name) {
-    nk_error_t err = lex_name(parser, terminator, with_depth, out_name_buf, unterminated_error);
+    nk_error_t err = lex_name(parser, terminator, limit, out_name_buf, unterminated_error);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -1189,6 +1225,23 @@ static nk_error_t lex_capture_num_or_name(
     return err;
   }
 
+  if ((is_forward_relative || sign < 0) && num == 0) {
+    // A relative number must not be zero (e.g., `\g<+0>`, `\k<-0>`).
+    set_error_span_to_current(parser, num_begin);
+    return NK_ERR_INVALID_GROUP_NAME;
+  }
+
+  if (is_forward_relative) {
+    // The `num`-th group opened after this position. Whether the group
+    // exists is checked when the references are resolved.
+    if ((uint64_t)parser->num_capture_groups + num > parser->back_ref_max_num_limit) {
+      set_error_span_to_current(parser, num_begin);
+      return NK_ERR_TOO_LARGE_CAPTURE_NUMBER;
+    }
+    *out_num = parser->num_capture_groups + num;
+    return NK_SUCCESS;
+  }
+
   int32_t num_or_relative_num = sign * (int32_t)num;
   if (num_or_relative_num >= 0) {
     *out_num = (uint32_t)num_or_relative_num;
@@ -1204,6 +1257,57 @@ static nk_error_t lex_capture_num_or_name(
   return NK_SUCCESS;
 }
 
+/**
+ * Finds where the depth (`+n` or `-n` at the end, e.g., `\k<name+0>`) begins
+ * in a reference up to `terminator`, without consuming anything. Returns
+ * `NULL` if there is no depth: a sign is a depth only when it is not escaped,
+ * is followed only by digits up to the terminator, and is not at the
+ * beginning (`\k<-1>` is a relative number).
+ */
+static const uint8_t* find_depth_suffix(nk_parser_t* parser, uint32_t terminator) {
+  const uint8_t* begin = parser->pattern_bytes;
+  const uint8_t* bytes = begin;
+  const uint8_t* sign_bytes = NULL;
+  bool has_digits_after_sign = false;
+
+  while (bytes < parser->pattern_bytes_end) {
+    nk_char_t r = nk_scheme_next(parser->enc->scheme, bytes, (size_t)(parser->pattern_bytes_end - bytes));
+    if (r.status != NK_CHAR_VALID) {
+      return NULL;
+    }
+
+    if (r.code == terminator) {
+      return sign_bytes != NULL && has_digits_after_sign && sign_bytes != begin ? sign_bytes : NULL;
+    }
+
+    if (r.code == '\\') {
+      // An escaped character is a part of the name.
+      bytes += r.len;
+      if (bytes < parser->pattern_bytes_end) {
+        nk_char_t next = nk_scheme_next(parser->enc->scheme, bytes, (size_t)(parser->pattern_bytes_end - bytes));
+        if (next.status != NK_CHAR_VALID) {
+          return NULL;
+        }
+        bytes += next.len;
+      }
+      sign_bytes = NULL;
+      continue;
+    }
+
+    if (r.code == '+' || r.code == '-') {
+      sign_bytes = bytes;
+      has_digits_after_sign = false;
+    } else if (is_decimal_digit(r.code)) {
+      has_digits_after_sign = true;
+    } else {
+      sign_bytes = NULL;
+    }
+    bytes += r.len;
+  }
+
+  return NULL;
+}
+
 static nk_error_t lex_capture_num_or_name_with_depth(
   nk_parser_t* parser,
   uint32_t terminator,
@@ -1216,57 +1320,42 @@ static nk_error_t lex_capture_num_or_name_with_depth(
 ) {
   *out_has_depth = false;
 
+  // The depth is only the sign and the digits at the end; any other `+` or
+  // `-` is a part of the name (e.g., `\k<dec-octet>`).
+  const uint8_t* depth_begin = find_depth_suffix(parser, terminator);
+
   nk_error_t err =
-    lex_capture_num_or_name(parser, terminator, true, out_num, out_has_name, out_name_buf, unterminated_error);
+    lex_capture_num_or_name(parser, terminator, depth_begin, out_num, out_has_name, out_name_buf, unterminated_error);
   if (err != NK_SUCCESS) {
     return err;
   }
 
-  if (parser->pattern_bytes >= parser->pattern_bytes_end) {
+  if (depth_begin == NULL || parser->pattern_bytes != depth_begin) {
     return NK_SUCCESS;
   }
 
   int8_t width;
   uint32_t code;
-  err = peek(parser, &width, &code);
+  err = consume(parser, &width, &code);  // consume `+` or `-`
   if (err != NK_SUCCESS) {
+    if (*out_has_name) {
+      nk_pbuf_free(out_name_buf);
+    }
+    return err;
+  }
+  int sign = code == '+' ? 1 : -1;
+
+  uint32_t depth;
+  err = lex_decimal_number(parser, &depth, parser->max_capture_depth_limit, NK_ERR_TOO_LARGE_CAPTURE_DEPTH);
+  if (err != NK_SUCCESS) {
+    if (*out_has_name) {
+      nk_pbuf_free(out_name_buf);
+    }
     return err;
   }
 
-  if (code == '+' || code == '-') {
-    const uint8_t* depth_begin = parser->pattern_bytes;
-    parser->pattern_bytes += width;  // consume `+` or `-`
-    int sign = code == '+' ? 1 : -1;
-
-    if (parser->pattern_bytes >= parser->pattern_bytes_end) {
-      if (*out_has_name) {
-        nk_pbuf_free(out_name_buf);
-      }
-      set_error_span_to_current(parser, depth_begin);
-      return NK_ERR_INCOMPLETE_CAPTURE_DEPTH;
-    }
-
-    err = peek(parser, &width, &code);
-    if (err != NK_SUCCESS) {
-      if (*out_has_name) {
-        nk_pbuf_free(out_name_buf);
-      }
-      return err;
-    }
-
-    uint32_t depth;
-    err = lex_decimal_number(parser, &depth, parser->max_capture_depth_limit, NK_ERR_TOO_LARGE_CAPTURE_DEPTH);
-    if (err != NK_SUCCESS) {
-      if (*out_has_name) {
-        nk_pbuf_free(out_name_buf);
-      }
-      return err;
-    }
-
-    *out_has_depth = true;
-    *out_depth = sign * (int32_t)depth;
-  }
-
+  *out_has_depth = true;
+  *out_depth = sign * (int32_t)depth;
   return NK_SUCCESS;
 }
 
@@ -1450,7 +1539,7 @@ static nk_error_t lex_char_prop_escape(nk_parser_t* parser, uint32_t code, token
   }
 
   nk_pbuf_t name_buf;
-  err = lex_name(parser, '}', false, &name_buf, NK_ERR_UNCLOSED_CHAR_PROP_ESCAPE_BRACE);
+  err = lex_name(parser, '}', NULL, &name_buf, NK_ERR_UNCLOSED_CHAR_PROP_ESCAPE_BRACE);
   if (err != NK_SUCCESS) {
     if (err == NK_ERR_UNCLOSED_CHAR_PROP_ESCAPE_BRACE) {
       set_error_span_to_current(parser, out_token->span_bytes);
@@ -1936,7 +2025,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                 nk_error_t err = lex_capture_num_or_name(
                   parser,
                   name_terminator,
-                  false,
+                  NULL,
                   &capture_num,
                   &has_name,
                   &name_buf,
@@ -1995,7 +2084,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                 bool has_depth;
                 int32_t depth;
 
-                if (is_decimal_digit(code) || code == '-') {
+                if (is_decimal_digit(code) || code == '-' || code == '+') {
                   nk_error_t err = lex_capture_num_or_name_with_depth(
                     parser,
                     ')',
@@ -2477,7 +2566,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
             err = lex_capture_num_or_name(
               parser,
               name_terminator,
-              false,
+              NULL,
               &capture_num,
               &has_name,
               &name_buf,
