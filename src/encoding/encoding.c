@@ -367,7 +367,7 @@ static size_t limited_unicode_fold(const ink_charset_t* cs, nk_fold_flag_t flags
     const nk_fold_flag_t tries[] = {
       flags,
       flags & ~(nk_fold_flag_t)NK_FOLD_TURKISH_AZERI,
-      flags & ~(nk_fold_flag_t)(NK_FOLD_TURKISH_AZERI | NK_FOLD_FULL),
+      (nk_fold_flag_t)((flags & ~(nk_fold_flag_t)NK_FOLD_TURKISH_AZERI) | NK_FOLD_SIMPLE),
     };
     for (size_t t = 0; t < sizeof(tries) / sizeof(tries[0]); t++) {
       size_t n = ink_charset_unicode_fold(tries[t], code, out_codes);
@@ -406,7 +406,7 @@ static size_t limited_unicode_unfold(
   const nk_fold_flag_t tries[] = {
     flags,
     flags & ~(nk_fold_flag_t)NK_FOLD_TURKISH_AZERI,
-    flags & ~(nk_fold_flag_t)(NK_FOLD_TURKISH_AZERI | NK_FOLD_FULL),
+    (nk_fold_flag_t)((flags & ~(nk_fold_flag_t)NK_FOLD_TURKISH_AZERI) | NK_FOLD_SIMPLE),
   };
   nk_unfold_item_t found[sizeof(tries) / sizeof(tries[0]) * NK_MAX_UNFOLD_ITEMS];
   size_t count = 0;

@@ -9,7 +9,7 @@
 # computed for the Unicode charset from the UCD (the simple and the full
 # folding, with and without the Turkic tailoring), and for the table and the
 # mapped charsets from their generated tables of the reverse folding (the
-# simple entries without NK_FOLD_FULL; with it, the full entries and the
+# simple entries with NK_FOLD_SIMPLE; without it, the full entries and the
 # simple entries of the codes without a full one).
 #
 # Usage: ruby tools/gen_unfold_limit.rb UNICODE_VERSION GENERATED_CHARSET_HEADER...

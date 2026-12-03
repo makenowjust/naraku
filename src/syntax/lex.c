@@ -2128,7 +2128,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                         return NK_ERR_NON_BOOLEAN_GROUP_OPTION;
                       }
                       parser->pattern_bytes += width;
-                      out_token->data.option.fold_flags &= (nk_fold_flag_t)~NK_FOLD_FULL;
+                      out_token->data.option.fold_flags |= NK_FOLD_SIMPLE;
                       break;
                     case 'F':
                       if (!is_positive) {
@@ -2136,7 +2136,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                         return NK_ERR_NON_BOOLEAN_GROUP_OPTION;
                       }
                       parser->pattern_bytes += width;
-                      out_token->data.option.fold_flags |= NK_FOLD_FULL;
+                      out_token->data.option.fold_flags &= (nk_fold_flag_t)~NK_FOLD_SIMPLE;
                       break;
                     case 'A':
                     case 'T':

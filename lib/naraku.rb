@@ -16,8 +16,8 @@ module Naraku
     flags = FOLD_DEFAULT
     options.each do |option|
       case option
-      when :full
-        flags |= FOLD_FULL
+      when :simple
+        flags |= FOLD_SIMPLE
       when :turkish_azeri
         flags |= FOLD_TURKISH_AZERI
       when :ascii_only

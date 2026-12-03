@@ -347,7 +347,8 @@ the charset of mode `m` (as Ruby's `rb_sym_constant_char_p`): with the
 Unicode charset, an uppercase or titlecase letter in the version
 `unicode_version` of Unicode (`nk_unicode_is_upper_or_titlecase`); with the
 others, an uppercase code, or a code neither uppercase nor lowercase that
-the case folding (`NK_FOLD_FULL`) changes (`unicode_version` is not used).
+the full case folding (`NK_FOLD_DEFAULT`) changes (`unicode_version` is not
+used).
 The charsets other than the Unicode charset answer by a set made at build
 time, with one lookup.
 
@@ -582,7 +583,7 @@ Returns `NK_ERR_INVALID_CHAR_NAME` if the name is unknown.
 ```c
 typedef enum {
   NK_FOLD_DEFAULT = 0,
-  NK_FOLD_FULL = 1U << 0,
+  NK_FOLD_SIMPLE = 1U << 0,
   NK_FOLD_TURKISH_AZERI = 1U << 1,
   NK_FOLD_ASCII_ONLY = 1U << 2,
   NK_FOLD_LITHUANIAN = 1U << 3,
@@ -603,12 +604,12 @@ function taking the flags reports it in the same way:
 - `nk_encoding_each_fold`, `nk_encoding_each_fold_class` and
   `nk_parser_init` return `NK_ERR_INVALID_FOLD_FLAGS`.
 
-- `NK_FOLD_DEFAULT` = 0: Simple 1-to-1 case folding (the default).
-- `NK_FOLD_FULL` = 1: Full case folding (including 1-to-many, such as `ß` to `ss`).
+- `NK_FOLD_DEFAULT` = 0: Full case folding (including 1-to-many, such as `ß` to `ss`; the default).
+- `NK_FOLD_SIMPLE` = 1: Simple 1-to-1 case folding.
 - `NK_FOLD_TURKISH_AZERI` = 2: Turkish/Azeri rules (`I` to `ı`, `İ` to `i`). Only for the Unicode charset.
 - `NK_FOLD_ASCII_ONLY` = 4: ASCII-only case folding.
-- `NK_FOLD_LITHUANIAN` = 8: The Lithuanian tailoring: the same as the default case folding (Unicode
-  has only the Turkic tailoring of the case folding).
+- `NK_FOLD_LITHUANIAN` = 8: The Lithuanian tailoring: the same as no tailoring (Unicode has only the
+  Turkic tailoring of the case folding).
 
 ## `NK_FOLD_TAILORINGS`
 
@@ -621,7 +622,7 @@ The tailorings of `nk_fold_flag_t` (at most one of them).
 ## `NK_FOLD_ALL_FLAGS`
 
 ```c
-#define NK_FOLD_ALL_FLAGS (NK_FOLD_FULL | NK_FOLD_TAILORINGS)
+#define NK_FOLD_ALL_FLAGS (NK_FOLD_SIMPLE | NK_FOLD_TAILORINGS)
 ```
 
 All the flags of `nk_fold_flag_t`.
@@ -768,8 +769,8 @@ nk_error_t nk_encoding_each_fold_class(
 ```
 
 Calls `callback` once for every class of case folding (for the engine, e.g.
-Onigmo's `apply_all_case_fold`). With `NK_FOLD_FULL`, the classes of the
-folds to several codes are included.
+Onigmo's `apply_all_case_fold`). Without `NK_FOLD_SIMPLE`, the classes of
+the folds to several codes are included.
 
 ## `nk_casemap_op_t`
 

@@ -34,8 +34,9 @@ static bool get_mode(case_call_t* call, const char* key, nk_charset_mode_t* out)
   return false;
 }
 
-// Fold flags: `default`, or names joined with `+` (`full`, `ascii_only`,
-// `turkish_azeri`, `lithuanian`), or a hexadecimal number (for invalid flags).
+// Fold flags: `default` (full case folding), or names joined with `+`
+// (`simple`, `ascii_only`, `turkish_azeri`, `lithuanian`), or a hexadecimal
+// number (for invalid flags).
 static bool get_fold_flags(case_call_t* call, nk_fold_flag_t* out) {
   const char* text = case_option(call, "flags", "default");
   uint32_t flags = 0;
@@ -52,8 +53,8 @@ static bool get_fold_flags(case_call_t* call, nk_fold_flag_t* out) {
   for (char* name = strtok(copy, "+"); name != NULL; name = strtok(NULL, "+")) {
     if (strcmp(name, "default") == 0) {
       flags |= NK_FOLD_DEFAULT;
-    } else if (strcmp(name, "full") == 0) {
-      flags |= NK_FOLD_FULL;
+    } else if (strcmp(name, "simple") == 0) {
+      flags |= NK_FOLD_SIMPLE;
     } else if (strcmp(name, "ascii_only") == 0) {
       flags |= NK_FOLD_ASCII_ONLY;
     } else if (strcmp(name, "turkish_azeri") == 0) {
@@ -860,8 +861,8 @@ static void op_ci(case_call_t* call) {
   if (case_hex(call, call->args[1], &a) && case_hex(call, call->args[2], &b) && get_mode(call, "mode", &m)) {
     uint32_t fa[NK_MAX_FOLD_LEN];
     uint32_t fb[NK_MAX_FOLD_LEN];
-    size_t na = nk_encoding_fold(enc, m, NK_FOLD_DEFAULT, a, fa);
-    size_t nb = nk_encoding_fold(enc, m, NK_FOLD_DEFAULT, b, fb);
+    size_t na = nk_encoding_fold(enc, m, NK_FOLD_SIMPLE, a, fa);
+    size_t nb = nk_encoding_fold(enc, m, NK_FOLD_SIMPLE, b, fb);
     case_result_bool(call, NULL, na == nb && memcmp(fa, fb, na * sizeof(uint32_t)) == 0);
   }
 }
@@ -943,7 +944,7 @@ static void op_fold_class(case_call_t* call) {
     return;
   }
   nk_unfold_item_t items[UNFOLD_CAP];
-  size_t n = nk_encoding_unfold(enc, m, NK_FOLD_DEFAULT, &folded, 1, items, UNFOLD_CAP);
+  size_t n = nk_encoding_unfold(enc, m, NK_FOLD_SIMPLE, &folded, 1, items, UNFOLD_CAP);
   uint32_t codes[UNFOLD_CAP];
   size_t count = 0;
   for (size_t i = 0; i < n && i < UNFOLD_CAP; i++) {
@@ -959,7 +960,7 @@ static void op_fold_class(case_call_t* call) {
   for (size_t i = 0; i <= count; i++) {
     uint32_t out[NK_MAX_FOLD_LEN];
     uint32_t code = i < count ? codes[i] : folded;
-    size_t k = nk_encoding_fold(enc, m, NK_FOLD_DEFAULT, code, out);
+    size_t k = nk_encoding_fold(enc, m, NK_FOLD_SIMPLE, code, out);
     all_fold = all_fold && k == 1 && out[0] == folded;
     if (i < count) {
       case_result_code(call, NULL, codes[i]);

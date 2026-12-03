@@ -11,7 +11,7 @@ has GB2312,GB12345 B0A1 Alpha,Han => false
 has GBK,GB18030 8140 Word,Print => true
 has GBK,GB18030 8140 Alpha,Han => false
 # Ａ does not fold, and only ASCII changes case.
-fold GB2312,GB12345,GBK,GB18030 A3C1 => A3C1
+fold GB2312,GB12345,GBK,GB18030 A3C1 flags=simple => A3C1
 case_map GB2312,GB12345,GBK,GB18030 downcase a3e141 => a3e161
 # GBK's single byte 0x80 has no property.
 has GBK 80 Word,Print => false
@@ -19,7 +19,7 @@ has GBK 80 Word,Print => false
 has GB18030 81308130,8431A439,8431A530,9030E734,FE39FE39 Word => true
 has GB18030 81308130,8431A439,8431A530,9030E734,FE39FE39 Upper => false
 # 𐐀 does not fold.
-fold GB18030 9030E734 => 9030E734
+fold GB18030 9030E734 flags=simple => 9030E734
 
 # ---------------------------------------------------------------------------
 # GB2312 and GB12345
@@ -33,8 +33,8 @@ has GB2312 A1A4 Po mode=consistent => true
 has GB2312 A1A4 Katakana mode=consistent => false
 has GB2312 A1AA Pd mode=consistent => true
 # Greek and full-width letters fold: Α → α, Ａ → ａ.
-fold GB2312 A6A1 mode=consistent => A6C1
-fold GB2312 A3C1 mode=consistent => A3E1
+fold GB2312 A6A1 flags=simple mode=consistent => A6C1
+fold GB2312 A3C1 flags=simple mode=consistent => A3E1
 case_map GB2312 upcase a3e1 mode=consistent => a3c1
 # The user-defined areas (the rows 10..15 and 88..94) are Co; the other
 # unmapped codes are Cn: an empty cell of the row 2, and ⅰ of GBK (a character
@@ -65,7 +65,7 @@ has GBK AAA1,AFFE,F8A1,FEFE,A140,A7A0 Co mode=consistent => true
 # CJK radical in GB18030).
 has GBK A2E3,A6D9,A2AB,FE50 Cn mode=consistent => true
 # Ⅰ and ⅰ fold (both in GBK).
-fold GBK A2F1 mode=consistent => A2A1
+fold GBK A2F1 flags=simple mode=consistent => A2A1
 
 # ---------------------------------------------------------------------------
 # GB18030 (GB 18030-2022)
@@ -108,12 +108,12 @@ has GB18030 8431A530,E3329A36,FE39FE39 Cn mode=consistent => true
 
 # The case folding across the two-byte and the four-byte codes: Ā (four
 # bytes) folds to ā (two bytes); Ⅺ (two bytes) to ⅺ (four bytes).
-fold GB18030 81308B38 mode=consistent => A8A1
-fold GB18030 A2FB mode=consistent => 8136C530
-unfold GB18030 A8A1 mode=consistent => 1:81308B38
+fold GB18030 81308B38 flags=simple mode=consistent => A8A1
+fold GB18030 A2FB flags=simple mode=consistent => 8136C530
+unfold GB18030 A8A1 flags=simple mode=consistent => 1:81308B38
 # Both in the four-byte area: 𐐀 → 𐐨, and Ḿ → ḿ (0xA8BC).
-fold GB18030 9030E734 mode=consistent => 9030EB34
-fold GB18030 8135F436 mode=consistent => A8BC
+fold GB18030 9030E734 flags=simple mode=consistent => 9030EB34
+fold GB18030 8135F436 flags=simple mode=consistent => A8BC
 # The case mapping goes both ways.
 case_map GB18030 upcase a8a1 mode=consistent => 81308b38
 case_map GB18030 downcase a2fb mode=consistent => 8136c530

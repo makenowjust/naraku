@@ -412,14 +412,14 @@ static void test_props(const void* arg) {
 // ============================================================================
 
 static const nk_fold_flag_t FOLD_FLAGS[] = {
+  NK_FOLD_SIMPLE,
   NK_FOLD_DEFAULT,
-  NK_FOLD_FULL,
+  NK_FOLD_ASCII_ONLY | NK_FOLD_SIMPLE,
   NK_FOLD_ASCII_ONLY,
-  NK_FOLD_ASCII_ONLY | NK_FOLD_FULL,
+  NK_FOLD_TURKISH_AZERI | NK_FOLD_SIMPLE,
   NK_FOLD_TURKISH_AZERI,
-  NK_FOLD_TURKISH_AZERI | NK_FOLD_FULL,
+  NK_FOLD_LITHUANIAN | NK_FOLD_SIMPLE,
   NK_FOLD_LITHUANIAN,
-  NK_FOLD_LITHUANIAN | NK_FOLD_FULL,
 };
 
 static uint32_t ascii_lower(uint32_t c) {
@@ -771,7 +771,7 @@ static void test_fold(const void* arg) {
     (nk_fold_flag_t)(1U << 5),
     (nk_fold_flag_t)(NK_FOLD_ASCII_ONLY | NK_FOLD_TURKISH_AZERI),
     (nk_fold_flag_t)(NK_FOLD_ASCII_ONLY | NK_FOLD_LITHUANIAN),
-    (nk_fold_flag_t)(NK_FOLD_TURKISH_AZERI | NK_FOLD_LITHUANIAN | NK_FOLD_FULL),
+    (nk_fold_flag_t)(NK_FOLD_TURKISH_AZERI | NK_FOLD_LITHUANIAN | NK_FOLD_SIMPLE),
   };
   for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
     nk_fold_flag_t flags = invalid[i];
@@ -971,7 +971,7 @@ static bool constant_start_by_rule(const nk_encoding_t* enc, nk_charset_mode_t m
     return false;
   }
   uint32_t folded[NK_MAX_FOLD_LEN];
-  size_t len = nk_encoding_fold(enc, m, NK_FOLD_FULL, code, folded);
+  size_t len = nk_encoding_fold(enc, m, NK_FOLD_DEFAULT, code, folded);
   return len != 1 || folded[0] != code;
 }
 

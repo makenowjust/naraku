@@ -134,9 +134,9 @@ class CharsetTest < Minitest::Test
         end
 
         codes.each do |code|
-          assert_equal folds.fetch([code, false], [code]), enc.fold(code), "#{enc.name}: fold #{code.to_s(16)}"
+          assert_equal folds.fetch([code, false], [code]), enc.fold(code, :simple), "#{enc.name}: simple fold #{code.to_s(16)}"
           expected_full = folds[[code, true]] || folds.fetch([code, false], [code])
-          assert_equal expected_full, enc.fold(code, :full), "#{enc.name}: full fold #{code.to_s(16)}"
+          assert_equal expected_full, enc.fold(code), "#{enc.name}: full fold #{code.to_s(16)}"
         end
       end
     end

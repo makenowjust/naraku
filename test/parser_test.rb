@@ -1463,7 +1463,8 @@ class ParserTest < Minitest::Test
     assert_equal 0, tailoring_of(parse('(?iTD:a)')[:child])
     assert_equal 0, tailoring_of(parse('(?iT:(?D:a))')[:child][:child])
     assert_equal Naraku::FOLD_ASCII_ONLY, tailoring_of(parse('(?iDA:a)')[:child])
-    assert_equal Naraku::FOLD_FULL, parse('(?iFT:(?D:a))')[:child][:child][:fold_flags]
+    assert_equal Naraku::FOLD_SIMPLE, parse('(?iST:(?D:a))')[:child][:child][:fold_flags]
+    assert_equal Naraku::FOLD_DEFAULT, parse('(?iFT:(?D:a))')[:child][:child][:fold_flags]
     assert_parse_error('(?-D:a)', 'group option is not boolean', offset: 3, length: 1)
   end
 
@@ -1480,9 +1481,11 @@ class ParserTest < Minitest::Test
     assert_parse_error('(?i-mT:a)', 'group option is not boolean', offset: 5, length: 1)
   end
 
-  # The Lithuanian tailoring of the case folding is the default case folding.
+  # The Lithuanian tailoring of the case folding is the same as no tailoring.
   def test_fold_tailoring_lithuanian_folds_by_default
     assert_equal tailoring_of(parse('(?i:a)')[:child]) | Naraku::FOLD_LITHUANIAN, tailoring_of(parse('(?iL:a)')[:child])
+    assert_equal Naraku::Encoding::UTF_8.fold(0x49, :simple), Naraku::Encoding::UTF_8.fold(0x49, :simple, :lithuanian)
+    assert_equal Naraku::Encoding::UTF_8.unfold([0x69], :simple), Naraku::Encoding::UTF_8.unfold([0x69], :simple, :lithuanian)
     assert_equal Naraku::Encoding::UTF_8.fold(0x49), Naraku::Encoding::UTF_8.fold(0x49, :lithuanian)
     assert_equal Naraku::Encoding::UTF_8.unfold([0x69]), Naraku::Encoding::UTF_8.unfold([0x69], :lithuanian)
   end

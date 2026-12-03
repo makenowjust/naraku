@@ -12,7 +12,7 @@ const ink_charset_prop_t* ink_charset_table_find_prop(const ink_charset_t* cs, n
 }
 
 static bool fold_applies(uint8_t entry_flags, nk_fold_flag_t flags) {
-  return (entry_flags & INK_CHARSET_FOLD_FULL_ONLY) == 0 || (flags & NK_FOLD_FULL) != 0;
+  return (entry_flags & INK_CHARSET_FOLD_FULL_ONLY) == 0 || (flags & NK_FOLD_SIMPLE) == 0;
 }
 
 // The index of the first entry of `code` in the table of folding (or
@@ -37,7 +37,7 @@ static size_t first_fold_of(const ink_charset_t* cs, uint32_t code) {
 }
 
 // The entry of the folding of `code` with `flags`, or NULL: the full folding
-// with `NK_FOLD_FULL` if the code has one, otherwise the simple folding.
+// without `NK_FOLD_SIMPLE` if the code has one, otherwise the simple folding.
 static const ink_charset_fold_t* fold_entry(const ink_charset_t* cs, nk_fold_flag_t flags, uint32_t code) {
   // Most codes of a multibyte charset are above the last code with a folding
   // (the ideographs of the CJK charsets): no search for them.
@@ -48,7 +48,7 @@ static const ink_charset_fold_t* fold_entry(const ink_charset_t* cs, nk_fold_fla
   for (size_t i = first_fold_of(cs, code); i < cs->fold_count && cs->folds[i].code == code; i++) {
     const ink_charset_fold_t* fold = &cs->folds[i];
     if ((fold->flags & INK_CHARSET_FOLD_FULL_ONLY) != 0) {
-      if ((flags & NK_FOLD_FULL) != 0) {
+      if ((flags & NK_FOLD_SIMPLE) == 0) {
         return fold;
       }
     } else {
@@ -69,13 +69,13 @@ static bool has_full_only_fold(const ink_charset_t* cs, uint32_t code) {
 }
 
 // Whether an entry (of the folding or of the reverse table) of `code` is the
-// folding of `code` with `flags`: a full one only with `NK_FOLD_FULL`, and a
-// simple one unless the full folding takes its place.
+// folding of `code` with `flags`: a full one only without `NK_FOLD_SIMPLE`, and
+// a simple one unless the full folding takes its place.
 static bool entry_applies(const ink_charset_t* cs, uint8_t entry_flags, nk_fold_flag_t flags, uint32_t code) {
   if (!fold_applies(entry_flags, flags)) {
     return false;
   }
-  return (entry_flags & INK_CHARSET_FOLD_FULL_ONLY) != 0 || (flags & NK_FOLD_FULL) == 0 ||
+  return (entry_flags & INK_CHARSET_FOLD_FULL_ONLY) != 0 || (flags & NK_FOLD_SIMPLE) != 0 ||
          !has_full_only_fold(cs, code);
 }
 

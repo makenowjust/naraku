@@ -75,25 +75,25 @@ prop_kind Shift_JIS Lu => unsupported
 # by `fold` and by `unfold`)
 # ---------------------------------------------------------------------------
 
-fold US-ASCII 61,41 => 61
-fold ASCII-8BIT E9 => E9
-fold ASCII-8BIT C9 => C9
-fold ISO-8859-1 E9,C9 => E9
-fold ISO-8859-1 FF => FF
-fold ISO-8859-1 D7 => D7
-fold ISO-8859-1 F7 => F7
-fold ISO-8859-1 B5 => B5
-fold Shift_JIS 8281,8260 => 8281
-fold Shift_JIS 83BF,839F => 83BF
-fold Shift_JIS 8470,8440 => 8470
-fold Shift_JIS 82A0 => 82A0
-fold Shift_JIS B1 => B1
-fold UTF-8 6B,4B,212A => 6B
-fold UTF-8 73,53,17F => 73
-fold UTF-8 3C9,3A9,2126 => 3C9
-fold UTF-8 2C => 2C
-fold UTF-8 77,57 => 77
-fold UTF-8 3042 => 3042
+fold US-ASCII 61,41 flags=simple => 61
+fold ASCII-8BIT E9 flags=simple => E9
+fold ASCII-8BIT C9 flags=simple => C9
+fold ISO-8859-1 E9,C9 flags=simple => E9
+fold ISO-8859-1 FF flags=simple => FF
+fold ISO-8859-1 D7 flags=simple => D7
+fold ISO-8859-1 F7 flags=simple => F7
+fold ISO-8859-1 B5 flags=simple => B5
+fold Shift_JIS 8281,8260 flags=simple => 8281
+fold Shift_JIS 83BF,839F flags=simple => 83BF
+fold Shift_JIS 8470,8440 flags=simple => 8470
+fold Shift_JIS 82A0 flags=simple => 82A0
+fold Shift_JIS B1 flags=simple => B1
+fold UTF-8 6B,4B,212A flags=simple => 6B
+fold UTF-8 73,53,17F flags=simple => 73
+fold UTF-8 3C9,3A9,2126 flags=simple => 3C9
+fold UTF-8 2C flags=simple => 2C
+fold UTF-8 77,57 flags=simple => 77
+fold UTF-8 3042 flags=simple => 3042
 
 fold_class US-ASCII 61 => 41
 fold_class ASCII-8BIT E9 => -
@@ -111,36 +111,36 @@ fold_class UTF-8 77 => 57
 fold_class UTF-8 2C,3042 => -
 
 # The classes of `nk_encoding_each_fold_class`.
-fold_class_codes UTF-8 6B => 4B 212A
-fold_class_codes UTF-8 73 => 53 17F
-fold_class_codes UTF-8 DF => 1E9E 1DF95
-fold_class_codes UTF-8 73+73 flags=full => DF 1E9E 1DF95
-fold_class_codes ISO-8859-1 73+73 flags=full => DF
-fold_class_codes UTF-8 131 flags=turkish_azeri => 49
+fold_class_codes UTF-8 6B flags=simple => 4B 212A
+fold_class_codes UTF-8 73 flags=simple => 53 17F
+fold_class_codes UTF-8 DF flags=simple => 1E9E 1DF95
+fold_class_codes UTF-8 73+73 => DF 1E9E 1DF95
+fold_class_codes ISO-8859-1 73+73 => DF
+fold_class_codes UTF-8 131 flags=turkish_azeri+simple => 49
 
 # Full case folding: ß folds to "ss"; `S` folds to a prefix (`s`) of "ss".
-fold ISO-8859-1 DF => DF
-fold ISO-8859-1 DF flags=full => 73 73
-unfold ISO-8859-1 73+73 flags=full => 1:53 2:DF
-fold UTF-8 DF => DF
-fold UTF-8 DF flags=full => 73 73
-unfold_has UTF-8 73+73 2:DF,2:1E9E flags=full => true
-unfold UTF-8 73+73 flags=full exact=true => 2:DF 2:1E9E 2:1DF95
+fold ISO-8859-1 DF flags=simple => DF
+fold ISO-8859-1 DF => 73 73
+unfold ISO-8859-1 73+73 => 1:53 2:DF
+fold UTF-8 DF flags=simple => DF
+fold UTF-8 DF => 73 73
+unfold_has UTF-8 73+73 2:DF,2:1E9E => true
+unfold UTF-8 73+73 exact=true => 2:DF 2:1E9E 2:1DF95
 # LATIN SMALL LIGATURE LONG S WITH DESCENDER S (added in Unicode 18.0) folds
 # to ß (simple) and to "ss" (full), as LATIN CAPITAL LETTER SHARP S.
-fold UTF-8 1E9E,1DF95 => DF
-fold UTF-8 1E9E,1DF95 flags=full => 73 73
+fold UTF-8 1E9E,1DF95 flags=simple => DF
+fold UTF-8 1E9E,1DF95 => 73 73
 
 # The Turkish and Azeri folding, and the folding of ASCII only.
-fold UTF-8 49 flags=turkish_azeri => 131
-fold UTF-8 130 flags=turkish_azeri => 69
-fold UTF-8 49 => 69
-fold @seven 41 flags=ascii_only => 61
-unfold @seven 61 flags=ascii_only => 1:41
-fold UTF-8 212A flags=ascii_only => 212A
-fold ISO-8859-1 C9 flags=ascii_only => C9
+fold UTF-8 49 flags=turkish_azeri+simple => 131
+fold UTF-8 130 flags=turkish_azeri+simple => 69
+fold UTF-8 49 flags=simple => 69
+fold @seven 41 flags=ascii_only+simple => 61
+unfold @seven 61 flags=ascii_only+simple => 1:41
+fold UTF-8 212A flags=ascii_only+simple => 212A
+fold ISO-8859-1 C9 flags=ascii_only+simple => C9
 # The folding of ASCII only with the full folding is the same as alone.
-fold UTF-8 17F flags=ascii_only+full => 17F
+fold UTF-8 17F flags=ascii_only => 17F
 
 # A bit other than the flags, and two tailorings together, are invalid (the
 # tailorings exclude each other).
@@ -202,7 +202,7 @@ prop_size Shift_JIS Cn mode=consistent => 2521
 prop_size Shift_JIS Any mode=consistent => 11471
 has Shift_JIS 8100 Any mode=consistent => false
 # The case folding: the full-width letters fold (as in the compat charset).
-fold Shift_JIS 8260 mode=consistent => 8281
+fold Shift_JIS 8260 flags=simple mode=consistent => 8281
 
 # ISO-8859-1: the superscript digits are not word (as in the compat charset
 # for compatibility). The class of µ is µ alone: μ (U+03BC) is not in
@@ -210,9 +210,9 @@ fold Shift_JIS 8260 mode=consistent => 8281
 # several codes is used when all of them are in the charset.
 has ISO-8859-1 B2 Word mode=consistent => false
 has ISO-8859-1 B2 Word => true
-fold ISO-8859-1 B5 mode=consistent => B5
-unfold ISO-8859-1 B5 mode=consistent => -
-fold ISO-8859-1 DF flags=full mode=consistent => 73 73
+fold ISO-8859-1 B5 flags=simple mode=consistent => B5
+unfold ISO-8859-1 B5 flags=simple mode=consistent => -
+fold ISO-8859-1 DF mode=consistent => 73 73
 prop_size ISO-8859-1 Any mode=consistent => 256
 
 # US-ASCII and ASCII-8BIT: the Unicode charset limited to 0x00..0x7F (no data
@@ -239,15 +239,15 @@ starts_constant ASCII-8BIT C0 mode=consistent => false
 # has no KELVIN SIGN (U+212A), that of `s` no LONG S (U+017F), and `ss` no
 # `ß` (U+00DF) nor U+1E9E. With the Turkic folding, `I` (to U+0131, out of
 # the charset) falls back to the folding without it.
-fold US-ASCII,ASCII-8BIT 4B mode=consistent => 6B
-unfold US-ASCII,ASCII-8BIT 6B mode=consistent => 1:4B
-unfold US-ASCII,ASCII-8BIT 73 mode=consistent => 1:53
-unfold US-ASCII,ASCII-8BIT 73+73 flags=full mode=consistent => 1:53
-unfold US-ASCII,ASCII-8BIT 73+73 flags=full mode=consistent exact=true => -
-fold US-ASCII,ASCII-8BIT 49 flags=turkish_azeri mode=consistent => 69
-unfold US-ASCII,ASCII-8BIT 69 flags=turkish_azeri mode=consistent => 1:49
-fold ASCII-8BIT E9 mode=consistent => E9
-unfold ASCII-8BIT E9 mode=consistent => -
+fold US-ASCII,ASCII-8BIT 4B flags=simple mode=consistent => 6B
+unfold US-ASCII,ASCII-8BIT 6B flags=simple mode=consistent => 1:4B
+unfold US-ASCII,ASCII-8BIT 73 flags=simple mode=consistent => 1:53
+unfold US-ASCII,ASCII-8BIT 73+73 mode=consistent => 1:53
+unfold US-ASCII,ASCII-8BIT 73+73 mode=consistent exact=true => -
+fold US-ASCII,ASCII-8BIT 49 flags=turkish_azeri+simple mode=consistent => 69
+unfold US-ASCII,ASCII-8BIT 69 flags=turkish_azeri+simple mode=consistent => 1:49
+fold ASCII-8BIT E9 flags=simple mode=consistent => E9
+unfold ASCII-8BIT E9 flags=simple mode=consistent => -
 ci ASCII-8BIT C9 E9 mode=consistent => false
 
 # ---------------------------------------------------------------------------
@@ -291,5 +291,5 @@ prop_id 'Alphá' => invalid_char_prop_name
 
 # A code with a simple folding and a full one (ᾈ U+1F88 folds to ᾀ U+1F80,
 # and fully to ἀι): each flag gives its own, and `each_fold` gives the code once.
-fold GB18030 81369736 mode=consistent => 81369638
-fold GB18030 81369736 flags=full mode=consistent => 81368A30 A6C9
+fold GB18030 81369736 flags=simple mode=consistent => 81369638
+fold GB18030 81369736 mode=consistent => 81368A30 A6C9

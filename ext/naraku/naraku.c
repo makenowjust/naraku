@@ -27,7 +27,7 @@ RUBY_FUNC_EXPORTED void Init_naraku(void) {
   rb_define_singleton_method(rb_mNaraku, "warning_message", naraku_s_warning_message, 1);
 
   rb_define_const(rb_mNaraku, "FOLD_DEFAULT", INT2FIX(NK_FOLD_DEFAULT));
-  rb_define_const(rb_mNaraku, "FOLD_FULL", INT2FIX(NK_FOLD_FULL));
+  rb_define_const(rb_mNaraku, "FOLD_SIMPLE", INT2FIX(NK_FOLD_SIMPLE));
   rb_define_const(rb_mNaraku, "FOLD_TURKISH_AZERI", INT2FIX(NK_FOLD_TURKISH_AZERI));
   rb_define_const(rb_mNaraku, "FOLD_ASCII_ONLY", INT2FIX(NK_FOLD_ASCII_ONLY));
   rb_define_const(rb_mNaraku, "FOLD_LITHUANIAN", INT2FIX(NK_FOLD_LITHUANIAN));

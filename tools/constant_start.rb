@@ -4,7 +4,7 @@
 # Unicode charset (as Ruby's `rb_sym_constant_char_p` for a non-Unicode
 # encoding): an uppercase code, or a code neither uppercase nor lowercase that
 # the case folding changes (the full folding when the code has one, otherwise
-# the simple one, as `nk_encoding_fold` with `NK_FOLD_FULL`).
+# the simple one, as `nk_encoding_fold` with `NK_FOLD_DEFAULT`).
 #
 # The sets are made at build time, so that `nk_encoding_starts_constant`
 # answers with one lookup. The ranges are arrays of `[from, to]`.

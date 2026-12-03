@@ -179,10 +179,10 @@ size_t ink_charset_unicode_fold(nk_fold_flag_t flags, uint32_t code, uint32_t* o
   }
 
   uint32_t type_flags = 0;
-  if ((flags & NK_FOLD_FULL) != 0) {
-    type_flags |= FOLD_FULL;
-  } else {
+  if ((flags & NK_FOLD_SIMPLE) != 0) {
     type_flags |= FOLD;
+  } else {
+    type_flags |= FOLD_FULL;
   }
 
   if ((flags & NK_FOLD_TURKISH_AZERI) != 0) {
@@ -239,10 +239,10 @@ static size_t unicode_unfold_all(
   size_t min_len
 ) {
   uint32_t type_flags = 0;
-  if ((flags & NK_FOLD_FULL) != 0) {
-    type_flags |= FOLD_FULL;
-  } else {
+  if ((flags & NK_FOLD_SIMPLE) != 0) {
     type_flags |= FOLD;
+  } else {
+    type_flags |= FOLD_FULL;
   }
 
   size_t unfold_items_len = 0;
@@ -337,10 +337,10 @@ static size_t unicode_unfold_all(
 
 nk_error_t ink_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data) {
   uint32_t type_flags = 0;
-  if ((flags & NK_FOLD_FULL) != 0) {
-    type_flags |= FOLD_FULL;
-  } else {
+  if ((flags & NK_FOLD_SIMPLE) != 0) {
     type_flags |= FOLD;
+  } else {
+    type_flags |= FOLD_FULL;
   }
 
   for (size_t i = 0; i < sizeof(UNICODE_FOLD_ITEMS) / sizeof(struct unicode_fold_item); i++) {
@@ -473,7 +473,7 @@ size_t ink_charset_unicode_case_map_simple(nk_casemap_op_t op, uint32_t code, ui
       return simple_case_map_kind(2, code, out_codes);
     }
     case NK_CASEMAP_FOLD:
-      return ink_charset_unicode_fold(NK_FOLD_DEFAULT, code, out_codes);
+      return ink_charset_unicode_fold(NK_FOLD_SIMPLE, code, out_codes);
   }
   out_codes[0] = code;
   return 1;

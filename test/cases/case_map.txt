@@ -178,7 +178,7 @@ case_map ISO-8859-1 upcase b5ff => b5ff
 case_map ISO-8859-1 downcase c0 => e0
 # Shift_JIS changes only ASCII, while the case folding (`/i`) folds the full-width letters.
 case_map Shift_JIS upcase 618281 => 418281
-fold Shift_JIS 8260 => 8281
+fold Shift_JIS 8260 flags=simple => 8281
 case_map ASCII-8BIT upcase e961 => e941
 case_map US-ASCII upcase 'a' => 'A'
 # The consistent charset of US-ASCII and ASCII-8BIT (the Unicode charset

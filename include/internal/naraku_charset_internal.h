@@ -115,7 +115,7 @@ typedef struct {
 } ink_charset_prop_t;
 
 /**
- * The folding is used only for full case folding (`NK_FOLD_FULL`).
+ * The folding is used only for full case folding (without `NK_FOLD_SIMPLE`).
  */
 #define INK_CHARSET_FOLD_FULL_ONLY (1U << 0)
 
@@ -182,8 +182,8 @@ struct ink_case_map_table {
 /**
  * The codes that begin a constant name of Ruby in a charset other than the
  * Unicode charsets (which answer by the versions of Unicode): an uppercase
- * code, or a code neither uppercase nor lowercase that the case folding
- * (`NK_FOLD_FULL`) changes. The codes 0..0xFF are bits (bit `code % 64` of
+ * code, or a code neither uppercase nor lowercase that the full case folding
+ * (`NK_FOLD_DEFAULT`) changes. The codes 0..0xFF are bits (bit `code % 64` of
  * `bytes[code / 64]`), and the codes above 0xFF are sorted ranges
  * `[from, to]` (2 entries each). The encodings for prism point to the sets of
  * their compat charsets (`naraku_prism.h`), without the charsets.

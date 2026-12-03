@@ -189,7 +189,7 @@ static nk_parser_options_t random_options(test_rng_t* rng) {
   options.strict_escapes = (bits & 512) != 0;
   options.char_type_is_ascii_only = (bits & 16) != 0;
   options.posix_char_class_is_ascii_only = (bits & 32) != 0;
-  options.fold_flags = (bits & 64) != 0 ? NK_FOLD_FULL : NK_FOLD_DEFAULT;
+  options.fold_flags = (bits & 64) != 0 ? NK_FOLD_DEFAULT : NK_FOLD_SIMPLE;
   // Small limits sometimes, to reach the errors of the limits.
   if ((bits & 128) != 0) {
     options.limits.max_parse_depth = 4;
