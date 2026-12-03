@@ -56,9 +56,18 @@ module Naraku
 
     attr_reader :enc, :pattern
 
+    # The warnings (`[{warning:, offset:, length:}, ...]`) and the information
+    # of the captures, set by `#parse`.
+    attr_reader :warnings, :num_capture_groups, :has_named_captures, :capture_entries, :capture_names_map
+
     def set_pattern(enc, pattern)
       @enc = enc
       @pattern = pattern
+      @warnings = []
+      @num_capture_groups = 0
+      @has_named_captures = false
+      @capture_entries = []
+      @capture_names_map = {}
     end
   end
 end

@@ -8,16 +8,16 @@
 
 // ============================================================================
 //
-// `Naraku::Parser` and `Naraku::Node`.
+// `Naraku::Parser`.
 //
-// A `Naraku::Node` refers to the root of a parsed tree, which lives in the
-// arena of the parser (the node keeps the parser alive); `to_h` converts the
-// whole tree to Hashes in C (the tests only look at the Hashes).
+// `parse` parses the pattern, resolves the names and the references in it, and
+// returns the tree as Hashes. The tree lives in the arena of the C parser, so
+// the parser is freed as soon as the tree, the warnings, and the information of
+// the captures are converted (kept in the instance variables).
 //
 // ============================================================================
 
 static VALUE naraku_cParser;
-static VALUE naraku_cNode;
 
 // ----------------------------------------------------------------------------
 // Parser
@@ -31,12 +31,11 @@ typedef struct {
   int encindex;
 } parser_data_t;
 
+static void release_parser(parser_data_t* data);
+
 static void parser_free(void* ptr) {
   parser_data_t* data = (parser_data_t*)ptr;
-  if (data->initialized) {
-    nk_parser_free(&data->parser);
-  }
-  xfree(data->pattern);
+  release_parser(data);
   xfree(data);
 }
 
@@ -50,9 +49,8 @@ static parser_data_t* parser_get(VALUE obj) {
   return (parser_data_t*)rb_check_typeddata(obj, &parser_type);
 }
 
-static NORETURN(void raise_parse_error(VALUE self, parser_data_t* data, nk_error_t err));
-
-static void raise_parse_error(VALUE self, parser_data_t* data, nk_error_t err) {
+// Makes the `Naraku::ParseError` of `err` at the place the parser tells.
+static VALUE new_parse_error(VALUE self, parser_data_t* data, nk_error_t err) {
   const nk_parser_t* parser = &data->parser;
   size_t offset = 0;
   size_t length = 0;
@@ -63,7 +61,16 @@ static void raise_parse_error(VALUE self, parser_data_t* data, nk_error_t err) {
     }
   }
   VALUE args[4] = {self, INT2FIX(err), SIZET2NUM(offset), SIZET2NUM(length)};
-  rb_exc_raise(rb_class_new_instance(4, args, rb_eNarakuParseError));
+  return rb_class_new_instance(4, args, rb_eNarakuParseError);
+}
+
+static void release_parser(parser_data_t* data) {
+  if (data->initialized) {
+    nk_parser_free(&data->parser);
+    data->initialized = false;
+  }
+  xfree(data->pattern);
+  data->pattern = NULL;
 }
 
 // `_new(enc, pattern, options_array)`; `options_array` is
@@ -118,64 +125,10 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
   return obj;
 }
 
-// ----------------------------------------------------------------------------
-// Node
-// ----------------------------------------------------------------------------
-
-typedef struct {
-  nk_node_t* root;
-  VALUE parser;
-} node_data_t;
-
-static void node_mark(void* ptr) {
-  rb_gc_mark(((node_data_t*)ptr)->parser);
-}
-
-static void node_free(void* ptr) {
-  // The tree is freed with the arena of the parser.
-  xfree(ptr);
-}
-
-static const rb_data_type_t node_type = {
-  .wrap_struct_name = "Naraku::Node",
-  .function = {.dmark = node_mark, .dfree = node_free, .dsize = NULL},
-  .flags = RUBY_TYPED_FREE_IMMEDIATELY,
-};
-
-static VALUE parser_parse(VALUE self) {
-  parser_data_t* data = parser_get(self);
-
-  nk_node_t* node = NULL;
-  nk_error_t err = nk_parser_parse(&data->parser, &node);
-  if (err != NK_SUCCESS) {
-    raise_parse_error(self, data, err);
-  }
-  if (node == NULL) {
-    return Qnil;
-  }
-
-  node_data_t* node_data = ALLOC(node_data_t);
-  node_data->root = node;
-  node_data->parser = self;
-  return TypedData_Wrap_Struct(naraku_cNode, &node_type, node_data);
-}
-
-static VALUE parser_postprocess(VALUE self, VALUE node_obj) {
-  parser_data_t* data = parser_get(self);
-  node_data_t* node_data = (node_data_t*)rb_check_typeddata(node_obj, &node_type);
-
-  nk_error_t err = nk_parser_postprocess(&data->parser, node_data->root);
-  if (err != NK_SUCCESS) {
-    raise_parse_error(self, data, err);
-  }
-  node_data->parser = self;
-  return node_obj;
-}
-
 // Returns `[{warning:, offset:, length:}, ...]`, in the order they are found.
-static VALUE parser_warnings(VALUE self) {
+static VALUE warnings_to_a(const nk_parser_t* parser) {
   size_t len;
-  const nk_parser_warning_t* warnings = nk_parser_warnings(&parser_get(self)->parser, &len);
+  const nk_parser_warning_t* warnings = nk_parser_warnings(parser, &len);
   VALUE ary = rb_ary_new_capa((long)len);
   for (size_t i = 0; i < len; i++) {
     VALUE h = rb_hash_new();
@@ -187,17 +140,8 @@ static VALUE parser_warnings(VALUE self) {
   return ary;
 }
 
-static VALUE parser_num_capture_groups(VALUE self) {
-  return UINT2NUM(parser_get(self)->parser.num_capture_groups);
-}
-
-static VALUE parser_has_named_captures(VALUE self) {
-  return NK_RBOOL(parser_get(self)->parser.has_named_captures);
-}
-
 // Returns `[{capture_nums: [...]}, ...]`.
-static VALUE parser_capture_entries(VALUE self) {
-  const nk_parser_t* parser = &parser_get(self)->parser;
+static VALUE capture_entries_to_a(const nk_parser_t* parser) {
   VALUE ary = rb_ary_new_capa((long)parser->capture_entries_len);
   for (size_t i = 0; i < parser->capture_entries_len; i++) {
     const nk_capture_entry_t* entry = &parser->capture_entries[i];
@@ -213,8 +157,7 @@ static VALUE parser_capture_entries(VALUE self) {
 }
 
 // Returns `{name => capture entry index}`.
-static VALUE parser_capture_names_map(VALUE self) {
-  parser_data_t* data = parser_get(self);
+static VALUE capture_names_map_to_h(const parser_data_t* data) {
   const nk_parser_t* parser = &data->parser;
   VALUE h = rb_hash_new();
   if (parser->capture_names_map == NULL) {
@@ -234,7 +177,7 @@ static VALUE parser_capture_names_map(VALUE self) {
 }
 
 // ----------------------------------------------------------------------------
-// `Naraku::Node#to_h`
+// The tree as Hashes
 // ----------------------------------------------------------------------------
 
 #define SYM(name) ID2SYM(rb_intern(name))
@@ -516,10 +459,6 @@ static VALUE resolved_capture_nums(const nk_parser_t* parser, const nk_node_t* n
   if (count == 0) {
     return ary;
   }
-  if (parser == NULL) {
-    rb_raise(rb_eRuntimeError, "resolved_capture_nums requires parser.postprocess result");
-  }
-
   uint32_t* nums = ALLOC_N(uint32_t, count);
   nk_error_t err = nk_node_get_resolved_capture_nums(parser, node, nums);
   if (err != NK_SUCCESS) {
@@ -678,16 +617,44 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
   return h;
 }
 
-static VALUE node_to_h(VALUE self) {
-  node_data_t* data = (node_data_t*)rb_check_typeddata(self, &node_type);
-  parser_data_t* parser_data = parser_get(data->parser);
-  to_h_encindex = parser_data->encindex;
-  return node_to_h_impl(&parser_data->parser, data->root);
-}
+// ----------------------------------------------------------------------------
+// `Naraku::Parser#parse`
+// ----------------------------------------------------------------------------
 
-static VALUE node_type_method(VALUE self) {
-  node_data_t* data = (node_data_t*)rb_check_typeddata(self, &node_type);
-  return SYM(node_type_name(data->root->base.type));
+// Parses the pattern and resolves the names and the references in it (once).
+// Returns the tree as Hashes (`nil` without a tree), and sets
+// `@warnings`, and the information of the captures (`@num_capture_groups`,
+// `@has_named_captures`, `@capture_entries`, `@capture_names_map`). Raises
+// `Naraku::ParseError` on an error of either step, with the warnings found
+// until it.
+static VALUE parser_parse(VALUE self) {
+  parser_data_t* data = parser_get(self);
+  if (!data->initialized) {
+    rb_raise(rb_eRuntimeError, "the pattern is already parsed");
+  }
+  nk_parser_t* parser = &data->parser;
+
+  nk_node_t* node = NULL;
+  nk_error_t err = nk_parser_parse(parser, &node);
+  if (err == NK_SUCCESS && node != NULL) {
+    err = nk_parser_postprocess(parser, node);
+  }
+
+  rb_ivar_set(self, rb_intern("@warnings"), warnings_to_a(parser));
+  if (err != NK_SUCCESS) {
+    VALUE error = new_parse_error(self, data, err);
+    release_parser(data);
+    rb_exc_raise(error);
+  }
+
+  rb_ivar_set(self, rb_intern("@num_capture_groups"), UINT2NUM(parser->num_capture_groups));
+  rb_ivar_set(self, rb_intern("@has_named_captures"), NK_RBOOL(parser->has_named_captures));
+  rb_ivar_set(self, rb_intern("@capture_entries"), capture_entries_to_a(parser));
+  rb_ivar_set(self, rb_intern("@capture_names_map"), capture_names_map_to_h(data));
+  to_h_encindex = data->encindex;
+  VALUE result = node_to_h_impl(parser, node);
+  release_parser(data);
+  return result;
 }
 
 // ============================================================================
@@ -701,12 +668,6 @@ void Init_naraku_parser(void) {
   rb_undef_alloc_func(naraku_cParser);
   rb_define_singleton_method(naraku_cParser, "_new", parser_s_new, 3);
   rb_define_method(naraku_cParser, "parse", parser_parse, 0);
-  rb_define_method(naraku_cParser, "postprocess", parser_postprocess, 1);
-  rb_define_method(naraku_cParser, "warnings", parser_warnings, 0);
-  rb_define_method(naraku_cParser, "num_capture_groups", parser_num_capture_groups, 0);
-  rb_define_method(naraku_cParser, "has_named_captures", parser_has_named_captures, 0);
-  rb_define_method(naraku_cParser, "capture_entries", parser_capture_entries, 0);
-  rb_define_method(naraku_cParser, "capture_names_map", parser_capture_names_map, 0);
 
   rb_define_const(
     naraku_cParser,
@@ -719,9 +680,4 @@ void Init_naraku_parser(void) {
   rb_define_const(naraku_cParser, "DEFAULT_MAX_CAPTURE_DEPTH", UINT2NUM(NK_DEFAULT_MAX_CAPTURE_DEPTH));
   rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_DEPTH", UINT2NUM(NK_DEFAULT_MAX_PARSE_DEPTH));
   rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_ARENA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_PARSE_ARENA_SIZE));
-
-  naraku_cNode = rb_define_class_under(rb_mNaraku, "Node", rb_cObject);
-  rb_undef_alloc_func(naraku_cNode);
-  rb_define_method(naraku_cNode, "to_h", node_to_h, 0);
-  rb_define_method(naraku_cNode, "type", node_type_method, 0);
 }

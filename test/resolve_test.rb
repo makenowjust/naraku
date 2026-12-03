@@ -2,12 +2,13 @@
 
 require_relative 'test_helper'
 
-class PostprocessTest < Minitest::Test
-  def assert_postprocess_error(pattern, message, offset:, length:)
+# The resolution of the names and the references, which `Parser#parse` does
+# after parsing.
+class ResolveTest < Minitest::Test
+  def assert_resolve_error(pattern, message, offset:, length:)
     parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern)
-    root = parser.parse
     begin
-      parser.postprocess(root)
+      parser.parse
     rescue Naraku::ParseError => e
       expected_message =
         if length.positive?
@@ -24,10 +25,9 @@ class PostprocessTest < Minitest::Test
     assert false, "Expected Naraku::ParseError to be raised for #{pattern.inspect}"
   end
 
-  def collect_postprocess_warnings(pattern, encoding: Naraku::Encoding::UTF_8, **)
+  def collect_warnings(pattern, encoding: Naraku::Encoding::UTF_8, **)
     parser = Naraku::Parser.new(encoding, pattern, **)
-    root = parser.parse
-    parser.postprocess(root)
+    parser.parse
     parser.warnings.map do |w|
       { warning: w[:warning], message: Naraku.warning_message(w[:warning]), offset: w[:offset], length: w[:length] }
     end
@@ -35,9 +35,7 @@ class PostprocessTest < Minitest::Test
 
   def test_named_capture_are_renumbered_and_numbered_capture_becomes_group
     parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, '(?<a>x)(y)(?<b>z)')
-    root = parser.parse
-    parser.postprocess(root)
-    result = root.to_h
+    result = parser.parse
 
     assert_equal true, parser.has_named_captures
     assert_equal 2, parser.num_capture_groups
@@ -63,18 +61,46 @@ class PostprocessTest < Minitest::Test
     assert_equal 2, third[:capture_num]
   end
 
-  def test_postprocess_is_noop_when_no_named_capture_exists
-    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, '(a)(b)')
-    root = parser.parse
-    before = root.to_h
+  # `#parse` resolves the tree, which is the Hashes; the C tree is freed.
+  def test_parse_is_once
+    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, 'a')
+    assert_equal :literal, parser.parse[:type]
+    assert_raises(RuntimeError) { parser.parse }
+  end
 
-    parser.postprocess(root)
-    after = root.to_h
+  def test_empty_pattern
+    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, '')
+    assert_equal({ type: :concat, span_offset: 0, span_length: 0, children: [] }, parser.parse)
+    assert_equal 0, parser.num_capture_groups
+  end
+
+  # The warnings found until an error are kept.
+  def test_warnings_until_an_error
+    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, '\o\k<a>')
+    assert_raises(Naraku::ParseError) { parser.parse }
+    warnings = parser.warnings.map { [Naraku.warning_message(it[:warning]), it[:offset], it[:length]] }
+    assert_equal [['unknown escape sequence', 0, 2]], warnings
+  end
+
+  def test_capture_information
+    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, '(?<a>x)(?<b>y)(?<a>z)')
+    assert_equal [], parser.capture_entries
+    parser.parse
+    assert_equal 3, parser.num_capture_groups
+    assert_equal true, parser.has_named_captures
+    entries = parser.capture_entries
+    names = parser.capture_names_map
+    assert_equal [1, 3], entries[names['a']][:capture_nums]
+    assert_equal [2], entries[names['b']][:capture_nums]
+  end
+
+  def test_numbered_captures_are_kept_when_no_named_capture_exists
+    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, '(a)(b)')
+    after = parser.parse
 
     assert_equal false, parser.has_named_captures
     assert_equal 2, parser.num_capture_groups
 
-    assert_equal before, after
     assert_equal :concat, after[:type]
     assert_equal :capture, after[:children][0][:type]
     assert_equal 1, after[:children][0][:capture_num]
@@ -87,9 +113,7 @@ class PostprocessTest < Minitest::Test
       Naraku::Encoding::UTF_8,
       '(?:(?<foo>1)(?<foo>2)\k<foo>(?(<foo>)a|b)(?<foo>3)(?<foo>4))*'
     )
-    root = parser.parse
-    parser.postprocess(root)
-    result = root.to_h
+    result = parser.parse
 
     concat = result[:child][:child]
     assert_equal [1, 2, 3, 4], concat[:children][2][:resolved_capture_nums]
@@ -98,9 +122,7 @@ class PostprocessTest < Minitest::Test
 
   def test_resolved_capture_nums_for_numeric_back_ref_and_conditional_without_named_capture
     parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, '(a)(b)\2(?(1)x|y)')
-    root = parser.parse
-    parser.postprocess(root)
-    result = root.to_h
+    result = parser.parse
 
     assert_equal [2], result[:children][2][:resolved_capture_nums]
     assert_equal [1], result[:children][3][:resolved_capture_nums]
@@ -108,9 +130,7 @@ class PostprocessTest < Minitest::Test
 
   def test_call_resolved_capture_num
     parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, '(?<a>x)\g<a>\g<0>')
-    root = parser.parse
-    parser.postprocess(root)
-    result = root.to_h
+    result = parser.parse
 
     assert_equal 1, result[:children][1][:resolved_capture_num]
     assert_equal 0, result[:children][2][:resolved_capture_num]
@@ -119,44 +139,38 @@ class PostprocessTest < Minitest::Test
   # All the groups of a name are the candidates of a reference, also the ones
   # defined after it, as MatchData resolves the name.
   def test_named_reference_candidates_include_groups_after_it
-    assert_equal [], collect_postprocess_warnings('(?:(?<foo>1)(?<foo>2)\k<foo>(?<foo>3)(?<foo>4))*')
+    assert_equal [], collect_warnings('(?:(?<foo>1)(?<foo>2)\k<foo>(?<foo>3)(?<foo>4))*')
 
     parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, '(?<n>a)\k<n>(?<n>b)(?(<n>)c)')
-    root = parser.parse
-    parser.postprocess(root)
-    children = root.to_h[:children]
+    children = parser.parse[:children]
     assert_equal [1, 2], children[1][:resolved_capture_nums]
     assert_equal [1, 2], children[3][:resolved_capture_nums]
   end
 
   def test_named_forward_reference
-    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, '\k<n>(?<n>a)')
-    root = parser.parse
-    parser.postprocess(root)
-    assert_equal [1], root.to_h[:children][0][:resolved_capture_nums]
+    result = Naraku::Parser.new(Naraku::Encoding::UTF_8, '\k<n>(?<n>a)').parse
+    assert_equal [1], result[:children][0][:resolved_capture_nums]
 
-    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, '(?(<n>)a)(?<n>b)')
-    root = parser.parse
-    parser.postprocess(root)
-    assert_equal [1], root.to_h[:children][0][:resolved_capture_nums]
+    result = Naraku::Parser.new(Naraku::Encoding::UTF_8, '(?(<n>)a)(?<n>b)').parse
+    assert_equal [1], result[:children][0][:resolved_capture_nums]
   end
 
   def test_invalid_reference_kind_mismatch_errors
-    assert_postprocess_error('(?<a>x)\1', 'invalid back reference', offset: 7, length: 2)
-    assert_postprocess_error('(?<a>x)(?(1)a|b)', 'invalid conditional group', offset: 7, length: 9)
-    assert_postprocess_error('(?<a>x)\g<1>', 'invalid sub-expression call', offset: 7, length: 5)
+    assert_resolve_error('(?<a>x)\1', 'invalid back reference', offset: 7, length: 2)
+    assert_resolve_error('(?<a>x)(?(1)a|b)', 'invalid conditional group', offset: 7, length: 9)
+    assert_resolve_error('(?<a>x)\g<1>', 'invalid sub-expression call', offset: 7, length: 5)
 
-    assert_postprocess_error('(a)\k<a>', 'invalid back reference', offset: 3, length: 5)
-    assert_postprocess_error('(a)(?(<a>)x|y)', 'invalid conditional group', offset: 3, length: 11)
-    assert_postprocess_error('(a)\g<a>', 'invalid sub-expression call', offset: 3, length: 5)
+    assert_resolve_error('(a)\k<a>', 'invalid back reference', offset: 3, length: 5)
+    assert_resolve_error('(a)(?(<a>)x|y)', 'invalid conditional group', offset: 3, length: 11)
+    assert_resolve_error('(a)\g<a>', 'invalid sub-expression call', offset: 3, length: 5)
   end
 
   def test_undefined_reference_errors
-    assert_postprocess_error('\k<a>(?<b>x)', 'undefined back reference', offset: 0, length: 5)
-    assert_postprocess_error('(?(<a>)x|y)(?<b>x)', 'undefined conditional reference', offset: 0, length: 11)
-    assert_postprocess_error('\g<a>(?<b>x)', 'undefined sub-expression call', offset: 0, length: 5)
-    assert_postprocess_error('\g<a>(?<a>x)(?<a>y)', 'invalid sub-expression call', offset: 0, length: 5)
-    assert_postprocess_error('\g<a>(a)', 'invalid sub-expression call', offset: 0, length: 5)
-    assert_postprocess_error('\g<2>(a)', 'undefined sub-expression call', offset: 0, length: 5)
+    assert_resolve_error('\k<a>(?<b>x)', 'undefined back reference', offset: 0, length: 5)
+    assert_resolve_error('(?(<a>)x|y)(?<b>x)', 'undefined conditional reference', offset: 0, length: 11)
+    assert_resolve_error('\g<a>(?<b>x)', 'undefined sub-expression call', offset: 0, length: 5)
+    assert_resolve_error('\g<a>(?<a>x)(?<a>y)', 'invalid sub-expression call', offset: 0, length: 5)
+    assert_resolve_error('\g<a>(a)', 'invalid sub-expression call', offset: 0, length: 5)
+    assert_resolve_error('\g<2>(a)', 'undefined sub-expression call', offset: 0, length: 5)
   end
 end
