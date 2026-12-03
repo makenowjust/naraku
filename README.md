@@ -11,7 +11,7 @@ It is aimed to be a successor to Oniguruma (鬼車) and Onigmo (鬼雲).
 
 **NOTE**: This project is in the early stages of development.
 
-- Implemented: encoding API (schemes and charsets; see `docs/ja/design/encoding-design/`) and parser.
+- Implemented: encoding API (schemes and charsets) and parser.
 - Not yet implemented: regular expression compiler and VM.
 
 ## Build
@@ -44,13 +44,6 @@ Build `build/libnaraku.a` and the extension with ASan, and run the tests:
 ```sh
 bundle exec rake naraku:test_cruby_asan
 ```
-
-### Compat charsets
-
-The compat charsets are made at build time from `tools/compat/NAME.extracted.txt`
-(the tables extracted once from Ruby 4.0.10 by `tools/extract_compat_charset.rb`)
-and `tools/compat/NAME.fixes.txt` (the fixes listed in
-`docs/ja/design/encoding-design/behavior-changes.md`).
 
 ## Development
 
