@@ -23,7 +23,6 @@ module Naraku
       max_parse_depth_limit = options.include?(:max_parse_depth_limit) ? options[:max_parse_depth_limit] : DEFAULT_MAX_PARSE_DEPTH
       max_parse_arena_size_limit =
         options.include?(:max_parse_arena_size_limit) ? options[:max_parse_arena_size_limit] : DEFAULT_MAX_PARSE_ARENA_SIZE
-      warning_func = options.include?(:warning_func) ? options[:warning_func] : nil
 
       fold_flags = Naraku.parse_fold_flags(fold_flags) if fold_flags.is_a?(Array)
 
@@ -45,8 +44,7 @@ module Naraku
           max_capture_depth_limit,
           max_parse_depth_limit,
           max_parse_arena_size_limit,
-        ],
-        warning_func
+        ]
       )
       parser.set_pattern(enc, pattern)
       parser

@@ -39,6 +39,17 @@ nk_error_t ink_encode_code(const nk_encoding_t* enc, uint32_t code, uint8_t* buf
 
 // ==========================================================================
 //
+// src/syntax/parse.c
+//
+// ==========================================================================
+
+/**
+ * Appends a warning to the warnings of `parser`.
+ */
+nk_error_t ink_parser_add_warning(nk_parser_t* parser, nk_warning_t warning, size_t offset, size_t length);
+
+// ==========================================================================
+//
 // src/syntax/postprocess.c
 //
 // ==========================================================================

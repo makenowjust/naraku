@@ -100,18 +100,20 @@ static nk_parser_options_t random_options(test_rng_t* rng) {
   return options;
 }
 
-typedef struct {
-  const uint8_t* begin;
-  const uint8_t* end;
-  size_t warnings;
-} warning_context_t;
-
-static void count_warning(const nk_parser_t* parser, nk_warning_t warning, size_t offset, size_t length) {
-  (void)warning;
-  warning_context_t* context = parser->user_data;
-  size_t n = (size_t)(context->end - context->begin);
-  CHECK(offset <= n && length <= n - offset, "a warning at %zu+%zu out of %zu bytes", offset, length, n);
-  context->warnings++;
+// Checks that the warnings of `parser` are within the pattern of `n` bytes.
+static void check_warnings(const nk_parser_t* parser, size_t n, const char* hex) {
+  size_t len;
+  const nk_parser_warning_t* warnings = nk_parser_warnings(parser, &len);
+  for (size_t i = 0; i < len; i++) {
+    CHECK(
+      warnings[i].offset <= n && warnings[i].length <= n - warnings[i].offset,
+      "%s: a warning at %zu+%zu out of %zu bytes",
+      hex,
+      warnings[i].offset,
+      warnings[i].length,
+      n
+    );
+  }
 }
 
 static void test_random_patterns(const void* arg) {
@@ -128,10 +130,7 @@ static void test_random_patterns(const void* arg) {
       memcpy(pattern, buf.bytes, buf.len);
     }
     const char* hex = test_hex(pattern, buf.len);
-    warning_context_t context = {pattern, pattern + buf.len, 0};
     nk_parser_options_t options = random_options(&rng);
-    options.warning_func = count_warning;
-    options.user_data = &context;
 
     nk_parser_t parser;
     nk_error_t err = nk_parser_init(enc, pattern, pattern + buf.len, options, &parser);
@@ -169,6 +168,7 @@ static void test_random_patterns(const void* arg) {
         (int)err
       );
     }
+    check_warnings(&parser, buf.len, hex);
     // The tree is freed with the parser.
     nk_parser_free(&parser);
     free(pattern);

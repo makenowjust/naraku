@@ -128,8 +128,6 @@ nk_error_t nk_parser_init(
   out_parser->enc = enc;
   out_parser->pattern_bytes_begin = pattern_bytes;
   out_parser->pattern_bytes_end = pattern_bytes_end;
-  out_parser->warning_func = options.warning_func;
-  out_parser->user_data = options.user_data;
 
   out_parser->range_quantifier_max_repetition_limit = options.range_quantifier_max_repetition_limit;
   out_parser->bare_back_ref_max_num_limit = options.bare_back_ref_max_num_limit;
@@ -160,10 +158,46 @@ nk_error_t nk_parser_init(
   out_parser->capture_entries_cap = 0;
   out_parser->capture_names_map = NULL;
 
+  out_parser->warnings = NULL;
+  out_parser->warnings_len = 0;
+  out_parser->warnings_cap = 0;
+  out_parser->warnings_error = NK_SUCCESS;
+
   out_parser->error_bytes = NULL;
   out_parser->error_bytes_end = NULL;
 
   return NK_SUCCESS;
+}
+
+nk_error_t ink_parser_add_warning(nk_parser_t* parser, nk_warning_t warning, size_t offset, size_t length) {
+  if (parser->warnings_len >= parser->warnings_cap) {
+    size_t new_cap = parser->warnings_cap == 0 ? 4 : parser->warnings_cap * 2;
+    if (new_cap > SIZE_MAX / sizeof(nk_parser_warning_t)) {
+      return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    }
+    nk_error_t err = ink_arena_grow(
+      &parser->arena,
+      (void**)&parser->warnings,
+      parser->warnings_cap * sizeof(nk_parser_warning_t),
+      new_cap * sizeof(nk_parser_warning_t)
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    parser->warnings_cap = new_cap;
+  }
+
+  parser->warnings[parser->warnings_len++] = (nk_parser_warning_t){
+    .warning = warning,
+    .offset = offset,
+    .length = length,
+  };
+  return NK_SUCCESS;
+}
+
+const nk_parser_warning_t* nk_parser_warnings(const nk_parser_t* parser, size_t* out_len) {
+  *out_len = parser->warnings_len;
+  return parser->warnings;
 }
 
 void nk_parser_free(nk_parser_t* parser) {
@@ -250,22 +284,23 @@ static inline void set_error_span_to_current(nk_parser_t* parser, const uint8_t*
   set_error_span(parser, error_bytes, parser->pattern_bytes);
 }
 
+// Records a warning. An error in recording it is kept and returned at the
+// end of parsing, so that the lexer does not have to handle it everywhere.
 static inline void report_warning(
   nk_parser_t* parser,
   nk_warning_t warning,
   const uint8_t* warning_bytes,
   const uint8_t* warning_bytes_end
 ) {
-  if (parser->warning_func == NULL) {
-    return;
-  }
-
-  parser->warning_func(
+  nk_error_t err = ink_parser_add_warning(
     parser,
     warning,
     (size_t)(warning_bytes - parser->pattern_bytes_begin),
     (size_t)(warning_bytes_end - warning_bytes)
   );
+  if (err != NK_SUCCESS && parser->warnings_error == NK_SUCCESS) {
+    parser->warnings_error = err;
+  }
 }
 
 static inline void consume_contiguous_hex_digits(nk_parser_t* parser) {
@@ -4521,6 +4556,11 @@ nk_error_t nk_parser_parse(nk_parser_t* parser, nk_node_t** out_node_ptr) {
     }
 
     return NK_ERR_PARSER_BUG;
+  }
+
+  if (parser->warnings_error != NK_SUCCESS) {
+    *out_node_ptr = NULL;
+    return parser->warnings_error;
   }
 
   return NK_SUCCESS;

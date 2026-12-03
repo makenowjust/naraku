@@ -29,15 +29,7 @@ typedef struct {
   bool initialized;
   // The Ruby encoding of the pattern; strings in the tree are returned in it.
   int encindex;
-  VALUE warning_func;
-  // The state of an exception raised by `warning_func` (re-raised after parsing).
-  int warning_state;
 } parser_data_t;
-
-static void parser_mark(void* ptr) {
-  parser_data_t* data = (parser_data_t*)ptr;
-  rb_gc_mark(data->warning_func);
-}
 
 static void parser_free(void* ptr) {
   parser_data_t* data = (parser_data_t*)ptr;
@@ -50,43 +42,12 @@ static void parser_free(void* ptr) {
 
 static const rb_data_type_t parser_type = {
   .wrap_struct_name = "Naraku::Parser",
-  .function = {.dmark = parser_mark, .dfree = parser_free, .dsize = NULL},
+  .function = {.dmark = NULL, .dfree = parser_free, .dsize = NULL},
   .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
 
 static parser_data_t* parser_get(VALUE obj) {
   return (parser_data_t*)rb_check_typeddata(obj, &parser_type);
-}
-
-struct warning_args {
-  VALUE func;
-  VALUE warning;
-  VALUE offset;
-  VALUE length;
-};
-
-static VALUE call_warning_func(VALUE arg) {
-  struct warning_args* args = (struct warning_args*)arg;
-  return rb_funcall(args->func, rb_intern("call"), 3, args->warning, args->offset, args->length);
-}
-
-static void warning_callback(const nk_parser_t* parser, nk_warning_t warning, size_t offset, size_t length) {
-  parser_data_t* data = (parser_data_t*)parser->user_data;
-  if (data == NULL || NIL_P(data->warning_func) || data->warning_state != 0) {
-    return;
-  }
-
-  // Do not let a Ruby exception jump over Naraku's frames.
-  struct warning_args args = {data->warning_func, INT2FIX(warning), SIZET2NUM(offset), SIZET2NUM(length)};
-  rb_protect(call_warning_func, (VALUE)&args, &data->warning_state);
-}
-
-static void check_warning_state(parser_data_t* data) {
-  if (data->warning_state != 0) {
-    int state = data->warning_state;
-    data->warning_state = 0;
-    rb_jump_tag(state);
-  }
 }
 
 static NORETURN(void raise_parse_error(VALUE self, parser_data_t* data, nk_error_t err));
@@ -105,10 +66,10 @@ static void raise_parse_error(VALUE self, parser_data_t* data, nk_error_t err) {
   rb_exc_raise(rb_class_new_instance(4, args, rb_eNarakuParseError));
 }
 
-// `_new(enc, pattern, options_array, warning_func)`; `options_array` is
+// `_new(enc, pattern, options_array)`; `options_array` is
 // `[is_extended_mode, is_ignore_case, dot_allows_newline, char_class_is_strict,
 // char_type_is_ascii_only, posix_char_class_is_ascii_only, fold_flags, limits...]`.
-static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts, VALUE warning_func) {
+static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts) {
   const nk_encoding_t* enc = naraku_encoding_get(enc_obj);
   StringValue(pattern);
   Check_Type(opts, T_ARRAY);
@@ -118,7 +79,6 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts,
 
   parser_data_t* data = ALLOC(parser_data_t);
   memset(data, 0, sizeof(*data));
-  data->warning_func = warning_func;
   VALUE obj = TypedData_Wrap_Struct(klass, &parser_type, data);
 
   data->encindex = rb_enc_get_index(pattern);
@@ -142,8 +102,6 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts,
     .max_capture_depth_limit = NUM2UINT(OPT(11)),
     .max_parse_depth_limit = NUM2UINT(OPT(12)),
     .max_parse_arena_size_limit = NUM2SIZET(OPT(13)),
-    .warning_func = NIL_P(warning_func) ? NULL : warning_callback,
-    .user_data = data,
   };
 #undef OPT
 
@@ -185,10 +143,8 @@ static VALUE parser_parse(VALUE self) {
   nk_node_t* node = NULL;
   nk_error_t err = nk_parser_parse(&data->parser, &node);
   if (err != NK_SUCCESS) {
-    check_warning_state(data);
     raise_parse_error(self, data, err);
   }
-  check_warning_state(data);
   if (node == NULL) {
     return Qnil;
   }
@@ -204,12 +160,26 @@ static VALUE parser_postprocess(VALUE self, VALUE node_obj) {
   node_data_t* node_data = (node_data_t*)rb_check_typeddata(node_obj, &node_type);
 
   nk_error_t err = nk_parser_postprocess(&data->parser, node_data->root);
-  check_warning_state(data);
   if (err != NK_SUCCESS) {
     raise_parse_error(self, data, err);
   }
   node_data->parser = self;
   return node_obj;
+}
+
+// Returns `[{warning:, offset:, length:}, ...]`, in the order they are found.
+static VALUE parser_warnings(VALUE self) {
+  size_t len;
+  const nk_parser_warning_t* warnings = nk_parser_warnings(&parser_get(self)->parser, &len);
+  VALUE ary = rb_ary_new_capa((long)len);
+  for (size_t i = 0; i < len; i++) {
+    VALUE h = rb_hash_new();
+    rb_hash_aset(h, ID2SYM(rb_intern("warning")), INT2FIX(warnings[i].warning));
+    rb_hash_aset(h, ID2SYM(rb_intern("offset")), SIZET2NUM(warnings[i].offset));
+    rb_hash_aset(h, ID2SYM(rb_intern("length")), SIZET2NUM(warnings[i].length));
+    rb_ary_push(ary, h);
+  }
+  return ary;
 }
 
 static VALUE parser_num_capture_groups(VALUE self) {
@@ -688,9 +658,10 @@ static VALUE node_type_method(VALUE self) {
 void Init_naraku_parser(void) {
   naraku_cParser = rb_define_class_under(rb_mNaraku, "Parser", rb_cObject);
   rb_undef_alloc_func(naraku_cParser);
-  rb_define_singleton_method(naraku_cParser, "_new", parser_s_new, 4);
+  rb_define_singleton_method(naraku_cParser, "_new", parser_s_new, 3);
   rb_define_method(naraku_cParser, "parse", parser_parse, 0);
   rb_define_method(naraku_cParser, "postprocess", parser_postprocess, 1);
+  rb_define_method(naraku_cParser, "warnings", parser_warnings, 0);
   rb_define_method(naraku_cParser, "num_capture_groups", parser_num_capture_groups, 0);
   rb_define_method(naraku_cParser, "has_named_captures", parser_has_named_captures, 0);
   rb_define_method(naraku_cParser, "capture_entries", parser_capture_entries, 0);

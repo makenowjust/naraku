@@ -25,23 +25,12 @@ class PostprocessTest < Minitest::Test
   end
 
   def collect_postprocess_warnings(pattern, encoding: Naraku::Encoding::UTF_8, **)
-    warnings = []
-    parser = Naraku::Parser.new(
-      encoding,
-      pattern,
-      warning_func: lambda { |warning, offset, length|
-        warnings << {
-          warning:,
-          message: Naraku.warning_message(warning),
-          offset:,
-          length:,
-        }
-      },
-      **
-    )
+    parser = Naraku::Parser.new(encoding, pattern, **)
     root = parser.parse
     parser.postprocess(root)
-    warnings
+    parser.warnings.map do |w|
+      { warning: w[:warning], message: Naraku.warning_message(w[:warning]), offset: w[:offset], length: w[:length] }
+    end
   end
 
   def test_named_capture_are_renumbered_and_numbered_capture_becomes_group

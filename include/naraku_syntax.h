@@ -497,9 +497,14 @@ union nk_node {
 typedef struct nk_parser nk_parser_t;
 
 /**
- * Type representing a warning function.
+ * Structure representing a warning of the parser: its kind and its place in
+ * the pattern (in bytes).
  */
-typedef void (*nk_warning_func_t)(const nk_parser_t* parser, nk_warning_t warning, size_t offset, size_t length);
+typedef struct {
+  nk_warning_t warning;
+  size_t offset;
+  size_t length;
+} nk_parser_warning_t;
 
 typedef struct {
   uint32_t* capture_nums;
@@ -521,8 +526,6 @@ struct nk_parser {
   const nk_encoding_t* enc;
   const uint8_t* pattern_bytes_begin;
   const uint8_t* pattern_bytes_end;
-  nk_warning_func_t warning_func;
-  void* user_data;
 
   // States:
   const uint8_t* pattern_bytes;
@@ -563,6 +566,14 @@ struct nk_parser {
   size_t capture_entries_cap;
   nk_capture_names_map_t* capture_names_map;
 
+  // The warnings, in the order they are found (allocated from the arena).
+  nk_parser_warning_t* warnings;
+  size_t warnings_len;
+  size_t warnings_cap;
+  // An error in recording a warning (e.g., no memory), returned at the end
+  // of parsing.
+  nk_error_t warnings_error;
+
   // Error reporting:
   const uint8_t* error_bytes;
   const uint8_t* error_bytes_end;
@@ -588,9 +599,6 @@ typedef struct {
   uint32_t max_capture_depth_limit;
   uint32_t max_parse_depth_limit;
   size_t max_parse_arena_size_limit;  // the upper limit of the memory for the tree
-
-  nk_warning_func_t warning_func;
-  void* user_data;
 } nk_parser_options_t;
 
 static inline nk_parser_options_t nk_parser_options_default(void) {
@@ -609,8 +617,6 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
     .max_capture_depth_limit = NK_DEFAULT_MAX_CAPTURE_DEPTH,
     .max_parse_depth_limit = NK_DEFAULT_MAX_PARSE_DEPTH,
     .max_parse_arena_size_limit = NK_DEFAULT_MAX_PARSE_ARENA_SIZE,
-    .warning_func = (nk_warning_func_t)0,
-    .user_data = (void*)0,
   };
 }
 
@@ -650,6 +656,14 @@ nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node);
 NARAKU_EXPORTED_FUNCTION
 nk_error_t
 nk_node_get_resolved_capture_nums(const nk_parser_t* parser, const nk_node_t* node, uint32_t* out_capture_nums);
+
+/**
+ * Returns the warnings found by `nk_parser_parse` and
+ * `nk_parser_postprocess`, in the order they are found, and stores their
+ * number in `*out_len`. They live until the parser is freed.
+ */
+NARAKU_EXPORTED_FUNCTION
+const nk_parser_warning_t* nk_parser_warnings(const nk_parser_t* parser, size_t* out_len);
 
 /**
  * Releases the memory allocated for the regex parser, including the tree.

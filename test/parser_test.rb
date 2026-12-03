@@ -32,23 +32,12 @@ class ParserTest < Minitest::Test
   end
 
   def collect_parse_warnings(pattern, encoding: Naraku::Encoding::UTF_8, **)
-    warnings = []
-    parser = Naraku::Parser.new(
-      encoding,
-      pattern,
-      warning_func: lambda { |warning, offset, length|
-        warnings << {
-          warning:,
-          message: Naraku.warning_message(warning),
-          offset:,
-          length:,
-        }
-      },
-      **
-    )
+    parser = Naraku::Parser.new(encoding, pattern, **)
     result = parser.parse.to_h
     assert_span_consistency(pattern, result)
-    warnings
+    parser.warnings.map do |w|
+      { warning: w[:warning], message: Naraku.warning_message(w[:warning]), offset: w[:offset], length: w[:length] }
+    end
   end
 
   def assert_span_consistency(pattern, root)

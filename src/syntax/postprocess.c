@@ -200,8 +200,9 @@ static inline void set_error_span_from_node(nk_parser_t* parser, nk_node_t* node
 }
 
 static inline void report_warning_from_node(nk_parser_t* parser, nk_warning_t warning, nk_node_t* node) {
-  if (parser->warning_func != NULL) {
-    parser->warning_func(parser, warning, node->base.span_offset, node->base.span_length);
+  nk_error_t err = ink_parser_add_warning(parser, warning, node->base.span_offset, node->base.span_length);
+  if (err != NK_SUCCESS && parser->warnings_error == NK_SUCCESS) {
+    parser->warnings_error = err;
   }
 }
 
@@ -757,7 +758,11 @@ nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node) {
     return err;
   }
 
-  return resolve_refs(parser, root_node);
+  err = resolve_refs(parser, root_node);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  return parser->warnings_error;
 }
 
 nk_error_t
