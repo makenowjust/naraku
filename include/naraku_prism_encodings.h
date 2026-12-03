@@ -183,7 +183,7 @@ NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_euc_tw;
   X(big5_uao)                      \
   X(euc_tw)
 
-/** The NAMEs of the encodings of prism's minimal build (the profile `prism-minimal`). */
+/** The NAMEs of the encodings of prism's minimal build. */
 #define NK_PRISM_MINIMAL_ENCODING_NAMES(X) \
   X(utf_8)                                 \
   X(us_ascii)                              \

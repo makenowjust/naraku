@@ -1,9 +1,9 @@
 /**
- * The program of `make check-profile-prism-minimal`: it is linked with the
- * objects of the sources of profiles/prism-minimal.txt alone, so the link
- * fails when one of them refers to a symbol out of the profile (e.g. an
- * encoding out of prism's minimal build). It also checks a few answers through
- * the encodings of the minimal build.
+ * The program of `make check-prism-sources` for the sources for prism's
+ * minimal build (`ruby tools/prism_encodings.rb --minimal-sources`): it is
+ * linked with their objects alone, so the link fails when one of them refers
+ * to a symbol out of them (e.g. an encoding out of prism's minimal build). It
+ * also checks a few answers through the encodings of the minimal build.
  */
 
 #include <naraku_prism.h>
@@ -22,7 +22,7 @@ static void check(int ok, const char* what) {
 #define REFER(name) &nk_prism_encoding_##name,
 
 int main(void) {
-  // Every encoding of the minimal build is in the profile.
+  // Every encoding of the minimal build is in the sources.
   static const nk_prism_encoding_t* const encodings[] = {NK_PRISM_MINIMAL_ENCODING_NAMES(REFER)};
   for (size_t i = 0; i < sizeof(encodings) / sizeof(encodings[0]); i++) {
     check(nk_prism_encoding_starts_constant(encodings[i], 'A', NK_UNICODE_VERSION), "`A` begins a constant name");
@@ -48,7 +48,7 @@ int main(void) {
   );
 
   if (failures == 0) {
-    printf("the profile `prism-minimal` links alone and answers\n");
+    printf("the sources for prism's minimal build link alone and answer\n");
   }
   return failures == 0 ? 0 : 1;
 }

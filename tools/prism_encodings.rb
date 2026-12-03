@@ -96,18 +96,52 @@ PRISM_ENCODINGS = {
 
 # The encodings of prism's minimal build (PRISM_ENCODING_EXCLUDE_FULL: the
 # encodings to read Ruby code without an encoding comment), in
-# src/prism/prism.c (the profile `prism-minimal`); the others are in
-# src/prism/others.c.
+# src/prism/prism.c; the others are in src/prism/others.c.
 PRISM_MINIMAL_ENCODINGS = %w[utf_8 us_ascii ascii_8bit euc_jp windows_31j].freeze
 
-# The sources of the profiles for prism besides the encodings for prism and
-# the sets of their compat charsets: reading a character, the lookup of a set,
-# and the uppercase and titlecase letters of Unicode.
-PRISM_PROFILE_SOURCES = %w[
-  src/encoding/scheme/next.c
-  src/encoding/charset/constant_start.c
-  src/encoding/charset/unicode_upper_or_title.c
-].freeze
-
 # The source of the set of the codes that begin a constant name of a compat charset.
-def constant_start_source(charset) = "src/encoding/charset/generated/constant_start_#{charset.delete_prefix('ink_charset_')}.gen.c"
+def constant_start_source(charset)
+  "src/encoding/charset/generated/constant_start_#{charset.delete_prefix('ink_charset_')}.gen.c"
+end
+
+# The sources that compile the given encodings for prism: reading a character
+# of the schemes, the lookup of a set, the uppercase and titlecase letters of
+# Unicode (by the version of Unicode), the definitions of the encodings, and
+# the sets of the codes that begin a constant name of their compat charsets.
+#
+# Not in them: `nk_encoding_t` and its operations, the charsets (their
+# properties and case folding), the case mapping of strings, the other
+# operations of the schemes, the tables of the properties of Unicode, and the
+# names of the properties.
+def prism_sources(names)
+  charsets = names.map { |name| PRISM_ENCODINGS.fetch(name)[1] }.uniq - ['ink_charset_unicode']
+  [
+    'src/encoding/scheme/next.c',
+    'src/encoding/charset/constant_start.c',
+    'src/encoding/charset/unicode_upper_or_title.c',
+    'src/prism/prism.c',
+    *('src/prism/others.c' unless (names - PRISM_MINIMAL_ENCODINGS).empty?),
+    *charsets.map { |charset| constant_start_source(charset) },
+  ].freeze
+end
+
+# The sources of Naraku that prism compiles (include/naraku_prism.h), relative
+# to the root of Naraku: all the encodings for prism, and only those of the
+# minimal build.
+PRISM_SOURCES = prism_sources(PRISM_ENCODINGS.keys)
+PRISM_MINIMAL_SOURCES = prism_sources(PRISM_ENCODINGS.keys & PRISM_MINIMAL_ENCODINGS)
+
+# Prints the sources, a path per line, for the builds of prism:
+#
+#   ruby tools/prism_encodings.rb --sources
+#   ruby tools/prism_encodings.rb --minimal-sources
+#
+# It runs with `ruby` alone (no gems), also with the older versions of Ruby
+# that prism builds with.
+if __FILE__ == $PROGRAM_NAME
+  case ARGV
+  when ['--sources'] then puts PRISM_SOURCES
+  when ['--minimal-sources'] then puts PRISM_MINIMAL_SOURCES
+  else abort 'usage: prism_encodings.rb --sources|--minimal-sources'
+  end
+end

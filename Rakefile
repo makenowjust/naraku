@@ -271,12 +271,6 @@ GENERATED_HEADER_RULES = {
     script: 'tools/gen_unicode_versions.rb', args: [UNICODE_VERSION, *UNICODE_OLDER_VERSIONS],
     inputs: UNICODE_VERSIONS_INPUTS
   },
-  'profiles/prism.txt' => {
-    script: 'tools/gen_prism_encodings.rb', args: ['--profile'], inputs: ['tools/prism_encodings.rb']
-  },
-  'profiles/prism-minimal.txt' => {
-    script: 'tools/gen_prism_encodings.rb', args: ['--profile-minimal'], inputs: ['tools/prism_encodings.rb']
-  },
   'include/naraku_prism_encodings.h' => {
     script: 'tools/gen_prism_encodings.rb', args: ['--header'], inputs: ['tools/prism_encodings.rb']
   },
@@ -581,8 +575,8 @@ namespace :test do
   end
 end
 
-desc 'Run all the lints (lint:ruby, lint:generated, lint:mappings, lint:profiles, lint:headers)'
-task lint: %w[lint:ruby lint:generated lint:mappings lint:profiles lint:headers]
+desc 'Run all the lints (lint:ruby, lint:generated, lint:mappings, lint:prism_sources, lint:headers)'
+task lint: %w[lint:ruby lint:generated lint:mappings lint:prism_sources lint:headers]
 
 namespace :lint do
   desc 'Lint Ruby files with RuboCop'
@@ -601,8 +595,8 @@ namespace :lint do
     end
   end
 
-  desc 'Check that the sources of each profile (profiles/*.txt) build and link alone'
-  task(:profiles) { sh 'make', 'check-profiles' }
+  desc 'Check that the sources for prism (tools/prism_encodings.rb --sources, --minimal-sources) build and link alone'
+  task(:prism_sources) { sh 'make', 'check-prism-sources' }
 
   desc 'Check that the public headers compile without the internal ones (include/internal; also run by test:c)'
   task(:headers) { sh 'make', 'check-public-headers' }

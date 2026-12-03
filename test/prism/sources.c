@@ -1,8 +1,8 @@
 /**
- * The program of `make check-profile-prism`: it is linked with the objects of
- * the sources of profiles/prism.txt alone, so the link fails when one of them
- * refers to a symbol out of the profile. It also checks a few answers through
- * the encodings for prism.
+ * The program of `make check-prism-sources` for the sources for prism
+ * (`ruby tools/prism_encodings.rb --sources`): it is linked with their objects
+ * alone, so the link fails when one of them refers to a symbol out of them. It
+ * also checks a few answers through the encodings for prism.
  */
 
 #include <naraku_prism.h>
@@ -45,7 +45,7 @@ int main(void) {
   );
 
   if (failures == 0) {
-    printf("the profile `prism` links alone and answers\n");
+    printf("the sources for prism link alone and answer\n");
   }
   return failures == 0 ? 0 : 1;
 }

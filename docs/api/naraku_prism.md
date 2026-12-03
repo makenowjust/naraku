@@ -7,10 +7,10 @@ characters of a source in its encoding, apart from `nk_encoding_t`. An
 encoding for prism has the scheme (for the widths of the characters, by the
 scheme API of `naraku_scheme.h`) of the encoding of Naraku of the same name,
 and the set of the codes that begin a constant name of its compat charset,
-without the charset. The sources of the profile `prism` (profiles/prism.txt)
-compile them without the charsets; those of the profile `prism-minimal`
-compile only the encodings of prism's minimal build
-(`NK_PRISM_MINIMAL_ENCODING_NAMES`).
+without the charset. The sources that prism compiles, listed by
+`ruby tools/prism_encodings.rb --sources`, compile them without the
+charsets; those listed by `--minimal-sources` compile only the encodings of
+prism's minimal build (`NK_PRISM_MINIMAL_ENCODING_NAMES`).
 
 ## `nk_prism_encoding_t`
 

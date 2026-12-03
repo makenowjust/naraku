@@ -67,7 +67,8 @@ bundle exec rake format       # format:c (clang-format) and format:ruby (RuboCop
 - `rake lint:generated`: the generated headers in the repository are the output of the generators.
 - `rake lint:mappings`: the mappings of the compat charsets against the converters of Ruby
   (`CONVERTER_RUBY` is the command of the Ruby to run).
-- `rake lint:profiles`: the sources of each profile (`profiles/*.txt`) build and link alone.
+- `rake lint:prism_sources`: the sources of Naraku for prism build and link alone, with all the encodings for prism
+  and with only those of prism's minimal build (`ruby tools/prism_encodings.rb --sources` and `--minimal-sources`).
 - `rake lint:headers`: the public headers compile without the internal ones.
 
 `rake verify:cbmc` proves the scheme API with CBMC (`verify/cbmc`).

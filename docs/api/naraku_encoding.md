@@ -64,8 +64,8 @@ the encodings whose compat charset maps through Unicode.
 - `case_map_table`: The case mapping of strings of the compat charset, for a non-Unicode
   encoding whose compat charset is a table of Onigmo's behavior (`NULL` for
   the others, which map through Unicode). It is apart from the charset, so
-  that a build without the case mapping of strings (e.g. the profile
-  `prism`) does not compile it.
+  that a build without the case mapping of strings (e.g. the sources for
+  prism) does not compile it.
 
 ## `nk_charset_mode_t`
 

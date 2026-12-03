@@ -200,7 +200,7 @@ The NAMEs of the encodings above, as `X(NAME)` each.
   X(windows_31j)
 ```
 
-The NAMEs of the encodings of prism's minimal build (the profile `prism-minimal`).
+The NAMEs of the encodings of prism's minimal build.
 
 ## Declarations without a description
 

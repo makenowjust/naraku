@@ -1,8 +1,8 @@
 // Whether a code is uppercase or titlecase in the versions of Unicode
 // (nk_unicode_is_upper_or_titlecase), by a table of a bit per code of the
 // latest version and the differences of the older versions: apart from the
-// Unicode charset, for a build that only asks this (e.g. the profiles `prism`
-// and `prism-minimal`, for the constant names).
+// Unicode charset, for a build that only asks this (e.g. the sources for
+// prism, for the constant names).
 
 #include <internal/naraku_charset_internal.h>
 

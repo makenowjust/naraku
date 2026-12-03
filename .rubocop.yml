@@ -15,7 +15,7 @@ AllCops:
     - 'tools/compat/mappings/**/*'
     - 'test/c/**/*'
     - 'test/cases/**/*'
-    - 'test/profile/**/*'
+    - 'test/prism/**/*'
 
 Layout/FirstHashElementIndentation:
   EnforcedStyle: consistent
