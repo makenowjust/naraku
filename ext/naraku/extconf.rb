@@ -5,7 +5,7 @@
 # The core of Naraku (include/ and src/) does not depend on Ruby; this
 # extension links `build/libnaraku.a` built by `make build/libnaraku.a`.
 #
-# Usage (from the repository root; `rake naraku:build_ext` does this):
+# Usage (from the repository root; `rake build:ext` does this):
 #
 #   mkdir -p build/ext/naraku && cd build/ext/naraku
 #   ruby ../../../ext/naraku/extconf.rb && make

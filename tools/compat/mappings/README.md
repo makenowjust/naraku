@@ -199,7 +199,7 @@ each with its source in Ruby's conversion tables:
 | cp951-hkscs-2001-mappings | CP951 0x91B5, 0x9D73, 0x9EE5, 0xC87E | U+E53B, U+EC77, U+ED64 (private use: their HKSCS-2016 characters are not in Unicode 3.0), U+4491 | U+3D1D, U+4CA4, U+47B6, U+F7EA (HKSCS-2001 in ISO/IEC 10646-1:2000) |
 
 Where Ruby's converter is wrong (an older edition of the standard or of the
-vendor's table), Naraku follows the correct data, and `naraku:check_mappings`
+vendor's table), Naraku follows the correct data, and `rake lint:mappings`
 lists the differences as ones to fix on Ruby's side, with their reasons
 (`RUBY_SIDE_FIXES` in `tools/check_mappings.rb`):
 

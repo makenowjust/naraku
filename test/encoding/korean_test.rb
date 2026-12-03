@@ -5,7 +5,7 @@ require_relative '../../tools/compat_rules'
 
 # Tests of the data of the Korean encodings (EUC-KR, CP949) made by their
 # specification (`tools/compat/korean.rb`). The expected values of the
-# charsets are in test/cases/korean.txt (`rake naraku:test_c`).
+# charsets are in test/cases/korean.txt (`rake test:c`).
 class KoreanTest < Minitest::Test
   def test_charset_data
     euc_kr = CompatRules.charset('euc_kr')

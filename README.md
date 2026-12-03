@@ -16,54 +16,61 @@ It is aimed to be a successor to Oniguruma (鬼車) and Onigmo (鬼雲).
 
 ## Build
 
-Primary task runner:
-
-```sh
-bundle exec rake -T
-```
-
 Build the library (`build/libnaraku.a`; C99, no dependency on Ruby):
 
 ```sh
-bundle exec rake naraku:build_lib
+make build/libnaraku.a
+```
+
+The same through Rake, the task runner of the development (`bundle install` first):
+
+```sh
+bundle exec rake        # the default task is `build`
+bundle exec rake -T     # the list of the tasks
+```
+
+The generated headers are in the repository, so the build needs neither Ruby
+nor the Unicode Character Database. After a change to a generator (`tools/`)
+or to its inputs, generate them again:
+
+```sh
+ruby tools/download_ucd.rb 17.0.0   # once: the UCD into data/unicode
+bundle exec rake generate
 ```
 
 ## Test
 
-The tests load Naraku as a CRuby extension (`ext/naraku`, with `lib/naraku`),
-and check the results against expected values and invariants:
-
 ```sh
-bundle exec rake naraku:test_cruby
+bundle exec rake test         # test:c and test:ruby
 ```
 
-### Test with AddressSanitizer
+- `rake test:c`: the tests in C (`test/c`, with the expected values in
+  `test/cases`), built with `cc` alone, without Ruby.
+  - `rake test:c:asan`: with AddressSanitizer and UBSan.
+  - `rake test:c:filc`: built with Fil-C (`FILC_CC`, Linux only).
+- `rake test:ruby`: the tests in Ruby (`test/**/*_test.rb`), which load Naraku
+  as a CRuby extension (`ext/naraku`, with `lib/naraku`). Some of them make
+  their expected values with the generators, so they need the UCD in
+  `data/unicode` (`ruby tools/download_ucd.rb 17.0.0`).
+  - `rake test:ruby:asan`: with the library and the extension built with ASan.
 
-Build `build/libnaraku.a` and the extension with ASan, and run the tests:
+`TESTOPTS` is passed to the runner of the tests, and `JOBS` is the number of the processes.
 
-```sh
-bundle exec rake naraku:test_cruby_asan
-```
-
-## Development
-
-Bundler setup (project root):
-
-```sh
-bundle install
-```
-
-Lint:
+## Lint and format
 
 ```sh
-bundle exec rake lint
+bundle exec rake lint         # all the lints below
+bundle exec rake format       # format:c (clang-format) and format:ruby (RuboCop)
 ```
 
-Format (C + Ruby):
+- `rake lint:ruby`: RuboCop.
+- `rake lint:generated`: the generated headers in the repository are the output of the generators.
+- `rake lint:mappings`: the mappings of the compat charsets against the converters of Ruby
+  (`CONVERTER_RUBY` is the command of the Ruby to run).
+- `rake lint:profiles`: the sources of each profile (`profiles/*.txt`) build and link alone.
+- `rake lint:headers`: the public headers compile without the internal ones.
 
-```sh
-bundle exec rake format
-```
+`rake verify:cbmc` proves the scheme API with CBMC (`verify/cbmc`).
 
 ## License
 
