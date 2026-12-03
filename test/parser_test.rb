@@ -1287,20 +1287,10 @@ class ParserTest < Minitest::Test
     assert_equal false, literal[:is_ignore_case]
   end
 
-  def test_group_inline_option_captital_i_is_sugar
-    result_i = parse('(?I:[a])')
-    result_ivsa = parse('(?ivSA:[a])')
-    assert_equal result_ivsa[:child][:is_ignore_case], result_i[:child][:is_ignore_case]
-    assert_equal result_ivsa[:child][:is_strict], result_i[:child][:is_strict]
-    assert_equal result_ivsa[:child][:fold_flags], result_i[:child][:fold_flags]
-  end
-
-  def test_group_inline_option_minus_capital_i_is_same_as_minus_small_i
-    result_minus_iv = parse('(?iv-iv:[a])')
-    result_minus_capital_i = parse('(?iv-I:[a])')
-    assert_equal result_minus_iv[:child][:is_ignore_case], result_minus_capital_i[:child][:is_ignore_case]
-    assert_equal result_minus_iv[:child][:is_strict], result_minus_capital_i[:child][:is_strict]
-    assert_equal result_minus_iv[:child][:fold_flags], result_minus_capital_i[:child][:fold_flags]
+  def test_group_inline_option_v_and_capital_i_are_removed
+    assert_parse_error('(?v:a)', 'undefined group option', offset: 2, length: 1)
+    assert_parse_error('(?I:a)', 'undefined group option', offset: 2, length: 1)
+    assert_parse_error('(?i-v:a)', 'undefined group option', offset: 4, length: 1)
   end
 
   # The tailoring of the case folding (A, T, L) is one value, as the character
@@ -1312,6 +1302,14 @@ class ParserTest < Minitest::Test
     assert_equal Naraku::FOLD_TURKISH_AZERI, tailoring_of(parse('(?iAT:a)')[:child])
     assert_equal Naraku::FOLD_LITHUANIAN, tailoring_of(parse('(?iTL:a)')[:child])
     assert_equal Naraku::FOLD_ASCII_ONLY, tailoring_of(parse('(?iLTA:a)')[:child])
+  end
+
+  def test_fold_tailoring_d_selects_no_tailoring
+    assert_equal 0, tailoring_of(parse('(?iTD:a)')[:child])
+    assert_equal 0, tailoring_of(parse('(?iT:(?D:a))')[:child][:child])
+    assert_equal Naraku::FOLD_ASCII_ONLY, tailoring_of(parse('(?iDA:a)')[:child])
+    assert_equal Naraku::FOLD_FULL, parse('(?iFT:(?D:a))')[:child][:child][:fold_flags]
+    assert_parse_error('(?-D:a)', 'group option is not boolean', offset: 3, length: 1)
   end
 
   def test_fold_tailoring_of_inner_group_replaces_outer
@@ -1335,12 +1333,99 @@ class ParserTest < Minitest::Test
   end
 
   # Whether a pattern is valid depends on the selected charset: in Shift_JIS,
-  # `\p{Lu}` is valid only with the consistent charset (selected by `(?v)` for now).
+  # `\p{Lu}` is valid only with the consistent charset.
   def test_consistent_charset_switch_allows_more_properties
     sjis = Naraku::Encoding::SHIFT_JIS
-    parse('(?v)\\p{Lu}', encoding: sjis)
-    parse('(?v:\\p{Hiragana})', encoding: sjis)
+    parse('(*unicode_consistent)\\p{Lu}', encoding: sjis)
+    parse('(?:(*unicode_consistent)\\p{Hiragana})', encoding: sjis)
+    parse('\\p{Lu}', encoding: sjis, unicode_consistent: true)
     assert_raises(Naraku::ParseError) { parse('\\p{Lu}', encoding: sjis) }
+    assert_raises(Naraku::ParseError) { parse('(?:(*unicode_consistent)a)\\p{Lu}', encoding: sjis) }
+    assert_raises(Naraku::ParseError) { parse('(*unicode_consistent=off)\\p{Lu}', encoding: sjis, unicode_consistent: true) }
+  end
+
+  def test_switch_at_head_of_pattern
+    result = parse('(*class_sets)[a]')
+    assert_equal :char_class, result[:type]
+    assert_equal true, result[:class_sets]
+    assert_equal false, parse('[a]')[:class_sets]
+    assert_equal true, parse('[a]', class_sets: true)[:class_sets]
+    assert_equal false, parse('(*class_sets=off)[a]', class_sets: true)[:class_sets]
+  end
+
+  def test_switches_in_a_row
+    result = parse('(*class_sets)(*strict_escapes)(*unicode_consistent)[a]')
+    assert_equal true, result[:class_sets]
+    result = parse('(*class_sets)(*class_sets=off)[a]')
+    assert_equal false, result[:class_sets]
+  end
+
+  def test_switch_at_head_of_group_lasts_until_its_end
+    result = parse('a(?:(*class_sets)[b]|[c])[d]')
+    group = result[:children][1]
+    alt = group[:child]
+    assert_equal :alt, alt[:type]
+    assert_equal([true, true], alt[:children].map { it[:class_sets] })
+    assert_equal false, result[:children][2][:class_sets]
+  end
+
+  def test_switch_at_head_of_any_group
+    %w[( (?: (?<n> (?= (?! (?<= (?<! (?> (?~ (?i: (?(1)].each do |open|
+      prefix = open.start_with?('(?(') ? '(x)' : ''
+      pattern = "#{prefix}#{open}(*class_sets)[a])[b]"
+      result = parse(pattern)
+      assert_equal false, result[:children].last[:class_sets], pattern
+    end
+  end
+
+  def test_switch_in_conditional_covers_both_branches
+    result = parse('(x)(?(1)(*class_sets)[a]|[b])')
+    conditional = result[:children][1]
+    assert_equal true, conditional[:yes_child][:class_sets]
+    assert_equal true, conditional[:no_child][:class_sets]
+  end
+
+  def test_switch_before_standalone_option
+    result = parse('(*class_sets)(?i)[a]')
+    assert_equal true, result[:child][:class_sets]
+    assert_equal true, result[:child][:is_ignore_case]
+  end
+
+  def test_switch_after_ignored_spaces_and_comments_under_x
+    result = parse("\n  (*class_sets)  # comment\n  [a]\n", is_extended_mode: true)
+    assert_equal true, result[:class_sets]
+    assert_equal true, parse('(?x: (?#c) (*class_sets) [a])')[:child][:class_sets]
+  end
+
+  def test_error_misplaced_switch
+    assert_parse_error('a(*class_sets)', 'switch not at the head of the pattern or a group', offset: 1, length: 13)
+    assert_parse_error('(?:b|(*class_sets)c)', 'switch not at the head of the pattern or a group', offset: 5, length: 13)
+    assert_parse_error('b|(*class_sets)c', 'switch not at the head of the pattern or a group', offset: 2, length: 13)
+    assert_parse_error('(?i)(*class_sets)a', 'switch not at the head of the pattern or a group', offset: 4, length: 13)
+    assert_parse_error('(x)(?(1)a|(*class_sets)b)', 'switch not at the head of the pattern or a group', offset: 10, length: 13)
+  end
+
+  def test_space_inside_switch_open_is_not_a_switch
+    assert_parse_error('( *class_sets)', 'nothing to repeat', offset: 2, length: 1, is_extended_mode: true)
+  end
+
+  def test_error_undefined_switch
+    assert_parse_error('(*foo)', 'undefined switch', offset: 2, length: 3)
+    assert_parse_error('(*UTF)', 'undefined switch', offset: 2, length: 3)
+    assert_parse_error('(*CLASS_SETS)', 'undefined switch', offset: 2, length: 10)
+    assert_parse_error('(*)', 'undefined switch', offset: 2, length: 0)
+    assert_parse_error('(*foo=off)', 'undefined switch', offset: 2, length: 3)
+  end
+
+  def test_error_invalid_switch_value
+    assert_parse_error('(*class_sets=on)', 'invalid switch value', offset: 13, length: 2)
+    assert_parse_error('(*class_sets=)', 'invalid switch value', offset: 13, length: 0)
+    assert_parse_error('(*class_sets=off=off)', 'invalid switch value', offset: 13, length: 7)
+  end
+
+  def test_error_incomplete_switch
+    assert_parse_error('(*class_sets', 'end pattern in switch', offset: 0, length: 12)
+    assert_parse_error('(*', 'end pattern in switch', offset: 0, length: 2)
   end
 
   def test_undefined_group_option

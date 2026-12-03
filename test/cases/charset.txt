@@ -170,7 +170,7 @@ has UTF-8 0A Newline => true
 parse_char_prop UTF-8 Newline => unsupported_char_property
 
 # ---------------------------------------------------------------------------
-# The consistent charsets (under the `v` flag): the properties of a
+# The consistent charsets (under `(*unicode_consistent)`): the properties of a
 # non-Unicode encoding are derived from its table from codes to Unicode.
 # ---------------------------------------------------------------------------
 

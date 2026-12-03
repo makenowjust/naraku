@@ -74,7 +74,7 @@ COMPAT_CHARSETS = {
   'windows_874' => %w[ink_charset_windows_874_compat NK_SCHEME_SINGLE_BYTE],
 }.freeze
 
-# Consistent charsets of non-Unicode encodings (used under the `v` flag):
+# Consistent charsets of non-Unicode encodings (used under `(*unicode_consistent)`):
 # name => [C symbol, scheme]. They are the table from codes to Unicode of the
 # correct data and the case folding restricted to the charset. The ones of the
 # families are used only by the source of their family (static, without the

@@ -10,10 +10,12 @@ module Naraku
       is_extended_mode = options.include?(:is_extended_mode) ? options[:is_extended_mode] : false
       is_ignore_case = options.include?(:is_ignore_case) ? options[:is_ignore_case] : false
       dot_allows_newline = options.include?(:dot_allows_newline) ? options[:dot_allows_newline] : false
-      char_class_is_strict = options.include?(:char_class_is_strict) ? options[:char_class_is_strict] : false
       char_type_is_ascii_only = options.include?(:char_type_is_ascii_only) ? options[:char_type_is_ascii_only] : true
       posix_char_class_is_ascii_only = options.include?(:posix_char_class_is_ascii_only) ? options[:posix_char_class_is_ascii_only] : false
       fold_flags = options.include?(:fold_flags) ? options[:fold_flags] : []
+      class_sets = options.include?(:class_sets) ? options[:class_sets] : false
+      unicode_consistent = options.include?(:unicode_consistent) ? options[:unicode_consistent] : false
+      strict_escapes = options.include?(:strict_escapes) ? options[:strict_escapes] : false
       range_quantifier_max_repetition_limit =
         options.include?(:range_quantifier_max_repetition_limit) ? options[:range_quantifier_max_repetition_limit] : DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION
       bare_back_ref_max_num_limit = options.include?(:bare_back_ref_max_num_limit) ? options[:bare_back_ref_max_num_limit] : DEFAULT_BARE_BACK_REF_MAX_NUM
@@ -33,10 +35,12 @@ module Naraku
           is_extended_mode,
           is_ignore_case,
           dot_allows_newline,
-          char_class_is_strict,
           char_type_is_ascii_only,
           posix_char_class_is_ascii_only,
           fold_flags,
+          class_sets,
+          unicode_consistent,
+          strict_escapes,
           range_quantifier_max_repetition_limit,
           bare_back_ref_max_num_limit,
           max_capture_num_limit,

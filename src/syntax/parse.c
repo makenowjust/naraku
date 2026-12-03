@@ -2,7 +2,7 @@
 #include <internal/naraku_arena_internal.h>
 #include <internal/naraku_syntax_internal.h>
 
-#include <string.h>  // for memcpy
+#include <string.h>  // for memcpy, memcmp, strlen
 #include <stdint.h>  // for SIZE_MAX
 
 // The tokens of the lexer.
@@ -21,8 +21,9 @@ typedef enum {
   TK_CALL,               // e.g., `\g<name>`, `\g'name'`
   TK_ASSERTION,          // e.g., `^`, `$`, `\b`
   TK_GROUP_OPEN,         // `(`
-  TK_OPTION_GROUP_OPEN,  // `(?imxvdauSFAT-imxv:`
-  TK_OPTION,             // `(?imxvdauSFAT-imxv)`
+  TK_OPTION_GROUP_OPEN,  // `(?imxdauSFATLD-imx:`
+  TK_OPTION,             // `(?imxdauSFATLD-imx)`
+  TK_SWITCH,             // `(*name)`, `(*name=off)`
   TK_NAMED_GROUP_OPEN,   // `(?<name>`, `(?'name'`
   TK_LOOKAROUND_OPEN,    // `(?=`, `(?!`, `(?<=`, `(?<!`
   TK_ATOMIC_OPEN,        // `(?>`
@@ -41,6 +42,12 @@ typedef enum {
   TK_CHAR_CLASS_INTERSECTION,    // `&&`
   TK_POSIX_CHAR_CLASS,           // e.g., `[:alnum:]`
 } token_type_t;
+
+typedef enum {
+  SWITCH_CLASS_SETS,
+  SWITCH_UNICODE_CONSISTENT,
+  SWITCH_STRICT_ESCAPES,
+} switch_kind_t;
 
 typedef struct {
   token_type_t type;
@@ -84,11 +91,14 @@ typedef struct {
       bool is_extended_mode;                // corresponds to `x`
       bool is_ignore_case;                  // corresponds to `i`
       bool dot_allows_newline;              // corresponds to `m`
-      bool char_class_is_strict;            // corresponds to `v`
       bool char_type_is_ascii_only;         // corresponds to `a`, `d`, `u`
       bool posix_char_class_is_ascii_only;  // corresponds to `a`, `d`, `u`
-      nk_fold_flag_t fold_flags;            // corresponds to `S`, `F`, `T`, `A`
+      nk_fold_flag_t fold_flags;            // corresponds to `S`, `F`, `A`, `T`, `L`, `D`
     } option;
+    struct {
+      switch_kind_t kind;
+      bool is_on;  // false for `(*name=off)`
+    } switch_;
     struct {
       nk_pbuf_t name_buf;
     } named_group;
@@ -137,10 +147,12 @@ nk_error_t nk_parser_init(
   out_parser->is_extended_mode = options.is_extended_mode;
   out_parser->is_ignore_case = options.is_ignore_case;
   out_parser->dot_allows_newline = options.dot_allows_newline;
-  out_parser->char_class_is_strict = options.char_class_is_strict;
   out_parser->char_type_is_ascii_only = options.char_type_is_ascii_only;
   out_parser->posix_char_class_is_ascii_only = options.posix_char_class_is_ascii_only;
   out_parser->fold_flags = options.fold_flags;
+  out_parser->class_sets = options.class_sets;
+  out_parser->unicode_consistent = options.unicode_consistent;
+  out_parser->strict_escapes = options.strict_escapes;
 
   out_parser->in_unicode_escape_brace = false;
   out_parser->num_capture_groups = 0;
@@ -1453,8 +1465,9 @@ static bool char_prop_name_allowed(nk_charset_mode_t mode, nk_scheme_t scheme, n
  * Resolves the name of a character property escape (`\p{...}`).
  *
  * Whether the property may be named depends on the mode of the charset
- * selected by the `v` flag at this position and on the scheme (e.g. `\p{Lu}`
- * is an error in Shift_JIS, and `(?v)\p{Lu}` is valid).
+ * selected by `(*unicode_consistent)` at this position and on the scheme
+ * (e.g. `\p{Lu}` is an error in Shift_JIS, and `(*unicode_consistent)\p{Lu}`
+ * is valid).
  */
 static nk_error_t resolve_char_prop(nk_parser_t* parser, const nk_pbuf_t* name_buf, nk_char_prop_t* out_char_prop) {
   uint8_t ascii_bytes[256];
@@ -1478,7 +1491,7 @@ static nk_error_t resolve_char_prop(nk_parser_t* parser, const nk_pbuf_t* name_b
     return err;
   }
 
-  nk_charset_mode_t mode = parser->char_class_is_strict ? NK_CHARSET_CONSISTENT : NK_CHARSET_COMPAT;
+  nk_charset_mode_t mode = parser->unicode_consistent ? NK_CHARSET_CONSISTENT : NK_CHARSET_COMPAT;
   if (!char_prop_name_allowed(mode, parser->enc->scheme, *out_char_prop)) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN;
   }
@@ -1715,6 +1728,90 @@ static nk_error_t lex_escaped_token_common(
   return NK_SUCCESS;
 }
 
+// Appends `code` to the ASCII word `buf` of `cap` bytes; a code out of ASCII
+// or a word too long makes it unknown (`*fits` is false).
+static inline void append_ascii_word(char* buf, size_t cap, size_t* len, bool* fits, uint32_t code) {
+  if (code >= 0x80 || *len >= cap) {
+    *fits = false;
+    return;
+  }
+  buf[(*len)++] = (char)code;
+}
+
+static inline bool ascii_word_equals(const char* buf, size_t len, bool fits, const char* word) {
+  return fits && len == strlen(word) && memcmp(buf, word, len) == 0;
+}
+
+/**
+ * Lexes a switch `(*name)` or `(*name=off)`, after `(*` beginning at
+ * `switch_begin`. Only `(` followed by `*` is a switch, also under `x`.
+ */
+static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, token_t* out_token) {
+  char name[32];
+  size_t name_len = 0;
+  bool name_fits = true;
+  char value[8];
+  size_t value_len = 0;
+  bool value_fits = true;
+  bool has_value = false;
+
+  const uint8_t* name_bytes = parser->pattern_bytes;
+  const uint8_t* name_bytes_end = NULL;
+  const uint8_t* value_bytes = NULL;
+  const uint8_t* close_bytes = NULL;
+
+  while (close_bytes == NULL) {
+    if (parser->pattern_bytes >= parser->pattern_bytes_end) {
+      set_error_span_to_current(parser, switch_begin);
+      return NK_ERR_INCOMPLETE_SWITCH;
+    }
+
+    int8_t width;
+    uint32_t code;
+    nk_error_t err = consume(parser, &width, &code);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+
+    if (code == ')') {
+      close_bytes = parser->pattern_bytes - width;
+    } else if (code == '=' && !has_value) {
+      has_value = true;
+      name_bytes_end = parser->pattern_bytes - width;
+      value_bytes = parser->pattern_bytes;
+    } else if (has_value) {
+      append_ascii_word(value, sizeof(value), &value_len, &value_fits, code);
+    } else {
+      append_ascii_word(name, sizeof(name), &name_len, &name_fits, code);
+    }
+  }
+  if (!has_value) {
+    name_bytes_end = close_bytes;
+  }
+
+  switch_kind_t kind;
+  if (ascii_word_equals(name, name_len, name_fits, "class_sets")) {
+    kind = SWITCH_CLASS_SETS;
+  } else if (ascii_word_equals(name, name_len, name_fits, "unicode_consistent")) {
+    kind = SWITCH_UNICODE_CONSISTENT;
+  } else if (ascii_word_equals(name, name_len, name_fits, "strict_escapes")) {
+    kind = SWITCH_STRICT_ESCAPES;
+  } else {
+    set_error_span(parser, name_bytes, name_bytes_end);
+    return NK_ERR_UNDEFINED_SWITCH;
+  }
+
+  if (has_value && !ascii_word_equals(value, value_len, value_fits, "off")) {
+    set_error_span(parser, value_bytes, close_bytes);
+    return NK_ERR_INVALID_SWITCH_VALUE;
+  }
+
+  out_token->type = TK_SWITCH;
+  out_token->data.switch_.kind = kind;
+  out_token->data.switch_.is_on = !has_value;
+  return NK_SUCCESS;
+}
+
 static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
   out_token->span_bytes = parser->pattern_bytes;
   out_token->span_bytes_end = NULL;
@@ -1882,6 +1979,11 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
           nk_error_t err = peek(parser, &width, &code);
           if (err != NK_SUCCESS) {
             return err;
+          }
+
+          if (code == '*') {
+            parser->pattern_bytes += width;  // consume `*`
+            return lex_switch(parser, group_open_begin, out_token);
           }
 
           if (code == '?') {
@@ -2166,7 +2268,6 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
               case 'i':
               case 'm':
               case 'x':
-              case 'v':
               case 'd':
               case 'a':
               case 'u':
@@ -2175,14 +2276,13 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
               case 'A':
               case 'T':
               case 'L':
-              case 'I':
+              case 'D':
               case '-':
               case ':':
               {
                 out_token->data.option.is_extended_mode = parser->is_extended_mode;
                 out_token->data.option.is_ignore_case = parser->is_ignore_case;
                 out_token->data.option.dot_allows_newline = parser->dot_allows_newline;
-                out_token->data.option.char_class_is_strict = parser->char_class_is_strict;
                 out_token->data.option.char_type_is_ascii_only = parser->char_type_is_ascii_only;
                 out_token->data.option.posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
                 out_token->data.option.fold_flags = parser->fold_flags;
@@ -2209,10 +2309,6 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                     case 'x':
                       parser->pattern_bytes += width;
                       out_token->data.option.is_extended_mode = is_positive;
-                      break;
-                    case 'v':
-                      parser->pattern_bytes += width;
-                      out_token->data.option.char_class_is_strict = is_positive;
                       break;
                     case 'd':
                       if (!is_positive) {
@@ -2260,10 +2356,11 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                     case 'A':
                     case 'T':
                     case 'L':
+                    case 'D':
                       // The tailoring of the case folding is one value, as the
                       // character types `d`, `a` and `u`:
                       // the last one wins, an inner group replaces the outer one,
-                      // and it cannot be negated.
+                      // and it cannot be negated. `D` is no tailoring.
                       if (!is_positive) {
                         set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
                         return NK_ERR_NON_BOOLEAN_GROUP_OPTION;
@@ -2273,22 +2370,9 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                         out_token->data.option.fold_flags,
                         code == 'A'   ? NK_FOLD_ASCII_ONLY
                         : code == 'T' ? NK_FOLD_TURKISH_AZERI
-                                      : NK_FOLD_LITHUANIAN
+                        : code == 'L' ? NK_FOLD_LITHUANIAN
+                                      : NK_FOLD_DEFAULT
                       );
-                      break;
-                    case 'I':
-                      parser->pattern_bytes += width;
-                      if (is_positive) {
-                        out_token->data.option.is_ignore_case = true;
-                        out_token->data.option.char_class_is_strict = true;
-                        out_token->data.option.fold_flags &= (nk_fold_flag_t)~NK_FOLD_FULL;
-                        // The tailoring is one value: ASCII only replaces the outer one.
-                        out_token->data.option.fold_flags =
-                          with_fold_tailoring(out_token->data.option.fold_flags, NK_FOLD_ASCII_ONLY);
-                      } else {
-                        out_token->data.option.is_ignore_case = false;
-                        out_token->data.option.char_class_is_strict = false;
-                      }
                       break;
                     case '-':
                       if (!is_positive) {
@@ -3679,14 +3763,92 @@ static nk_error_t parse_group_alt_body_impl(nk_parser_t* parser, token_t* tok, n
 static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr);
 static nk_error_t parse_quantifier_impl(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr);
 
+typedef struct {
+  bool is_extended_mode;
+  bool is_ignore_case;
+  bool dot_allows_newline;
+  bool char_type_is_ascii_only;
+  bool posix_char_class_is_ascii_only;
+  nk_fold_flag_t fold_flags;
+  bool class_sets;
+  bool unicode_consistent;
+  bool strict_escapes;
+} parser_state_t;
+
+static inline void parser_state_save(nk_parser_t* parser, parser_state_t* out_state) {
+  out_state->is_extended_mode = parser->is_extended_mode;
+  out_state->is_ignore_case = parser->is_ignore_case;
+  out_state->dot_allows_newline = parser->dot_allows_newline;
+  out_state->class_sets = parser->class_sets;
+  out_state->unicode_consistent = parser->unicode_consistent;
+  out_state->strict_escapes = parser->strict_escapes;
+  out_state->char_type_is_ascii_only = parser->char_type_is_ascii_only;
+  out_state->posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
+  out_state->fold_flags = parser->fold_flags;
+}
+
+static inline void parser_state_apply_option(nk_parser_t* parser, const token_t* tok) {
+  parser->is_extended_mode = tok->data.option.is_extended_mode;
+  parser->is_ignore_case = tok->data.option.is_ignore_case;
+  parser->dot_allows_newline = tok->data.option.dot_allows_newline;
+  parser->char_type_is_ascii_only = tok->data.option.char_type_is_ascii_only;
+  parser->posix_char_class_is_ascii_only = tok->data.option.posix_char_class_is_ascii_only;
+  parser->fold_flags = tok->data.option.fold_flags;
+}
+
+static inline void parser_state_restore(nk_parser_t* parser, const parser_state_t* state) {
+  parser->is_extended_mode = state->is_extended_mode;
+  parser->is_ignore_case = state->is_ignore_case;
+  parser->dot_allows_newline = state->dot_allows_newline;
+  parser->class_sets = state->class_sets;
+  parser->unicode_consistent = state->unicode_consistent;
+  parser->strict_escapes = state->strict_escapes;
+  parser->char_type_is_ascii_only = state->char_type_is_ascii_only;
+  parser->posix_char_class_is_ascii_only = state->posix_char_class_is_ascii_only;
+  parser->fold_flags = state->fold_flags;
+}
+
+// Applies the switches at the head of the pattern or a group (e.g.,
+// `(*class_sets)(*strict_escapes=off)`) to the parser, until the end of it
+// (the caller restores the state). A switch elsewhere is an error of the atom.
+static nk_error_t parse_switches(nk_parser_t* parser, token_t* tok) {
+  while (tok->type == TK_SWITCH) {
+    bool is_on = tok->data.switch_.is_on;
+    switch (tok->data.switch_.kind) {
+      case SWITCH_CLASS_SETS:
+        parser->class_sets = is_on;
+        break;
+      case SWITCH_UNICODE_CONSISTENT:
+        parser->unicode_consistent = is_on;
+        break;
+      case SWITCH_STRICT_ESCAPES:
+        parser->strict_escapes = is_on;
+        break;
+    }
+
+    nk_error_t err = lex(parser, tok);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  return NK_SUCCESS;
+}
+
 static nk_error_t parse_group_alt_body_impl(nk_parser_t* parser, token_t* tok, nk_node_t** out_child_node_ptr) {
+  // The switches at the head of the group last until its end.
+  parser_state_t saved_state;
+  parser_state_save(parser, &saved_state);
+
   nk_error_t err = lex(parser, tok);
-  if (err != NK_SUCCESS) {
-    return err;
+  if (err == NK_SUCCESS) {
+    err = parse_switches(parser, tok);
   }
 
   nk_node_t* child_node = NULL;
-  err = parse_alt(parser, tok, &child_node);
+  if (err == NK_SUCCESS) {
+    err = parse_alt(parser, tok, &child_node);
+  }
+  parser_state_restore(parser, &saved_state);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -3697,46 +3859,6 @@ static nk_error_t parse_group_alt_body_impl(nk_parser_t* parser, token_t* tok, n
 
   *out_child_node_ptr = child_node;
   return NK_SUCCESS;
-}
-
-typedef struct {
-  bool is_extended_mode;
-  bool is_ignore_case;
-  bool dot_allows_newline;
-  bool char_class_is_strict;
-  bool char_type_is_ascii_only;
-  bool posix_char_class_is_ascii_only;
-  nk_fold_flag_t fold_flags;
-} parser_state_t;
-
-static inline void parser_state_save(nk_parser_t* parser, parser_state_t* out_state) {
-  out_state->is_extended_mode = parser->is_extended_mode;
-  out_state->is_ignore_case = parser->is_ignore_case;
-  out_state->dot_allows_newline = parser->dot_allows_newline;
-  out_state->char_class_is_strict = parser->char_class_is_strict;
-  out_state->char_type_is_ascii_only = parser->char_type_is_ascii_only;
-  out_state->posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
-  out_state->fold_flags = parser->fold_flags;
-}
-
-static inline void parser_state_apply_option(nk_parser_t* parser, const token_t* tok) {
-  parser->is_extended_mode = tok->data.option.is_extended_mode;
-  parser->is_ignore_case = tok->data.option.is_ignore_case;
-  parser->dot_allows_newline = tok->data.option.dot_allows_newline;
-  parser->char_class_is_strict = tok->data.option.char_class_is_strict;
-  parser->char_type_is_ascii_only = tok->data.option.char_type_is_ascii_only;
-  parser->posix_char_class_is_ascii_only = tok->data.option.posix_char_class_is_ascii_only;
-  parser->fold_flags = tok->data.option.fold_flags;
-}
-
-static inline void parser_state_restore(nk_parser_t* parser, const parser_state_t* state) {
-  parser->is_extended_mode = state->is_extended_mode;
-  parser->is_ignore_case = state->is_ignore_case;
-  parser->dot_allows_newline = state->dot_allows_newline;
-  parser->char_class_is_strict = state->char_class_is_strict;
-  parser->char_type_is_ascii_only = state->char_type_is_ascii_only;
-  parser->posix_char_class_is_ascii_only = state->posix_char_class_is_ascii_only;
-  parser->fold_flags = state->fold_flags;
 }
 
 static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr) {
@@ -3814,7 +3936,7 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
         return err;
       }
 
-      char_class_node->char_class.is_strict = parser->char_class_is_strict;
+      char_class_node->char_class.class_sets = parser->class_sets;
       char_class_node->char_class.is_ignore_case = parser->is_ignore_case;
       char_class_node->char_class.fold_flags = parser->fold_flags;
       char_class_node->char_class.is_positive = is_positive;
@@ -4167,28 +4289,31 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
       bool has_depth = tok->data.back_ref.has_depth;
       int32_t depth = tok->data.back_ref.depth;
 
+      // The switches at the head of the group last until its end (both
+      // branches).
+      parser_state_t saved_state;
+      parser_state_save(parser, &saved_state);
+
       nk_error_t err = lex(parser, tok);
-      if (err != NK_SUCCESS) {
-        return err;
+      if (err == NK_SUCCESS) {
+        err = parse_switches(parser, tok);
       }
 
-      nk_node_t* yes_node;
-      err = parse_concat(parser, tok, &yes_node);
-      if (err != NK_SUCCESS) {
-        return err;
+      nk_node_t* yes_node = NULL;
+      if (err == NK_SUCCESS) {
+        err = parse_concat(parser, tok, &yes_node);
       }
 
       nk_node_t* no_node = NULL;
-      if (tok->type == TK_ALT) {
-        nk_error_t err = lex(parser, tok);
-        if (err != NK_SUCCESS) {
-          return err;
+      if (err == NK_SUCCESS && tok->type == TK_ALT) {
+        err = lex(parser, tok);
+        if (err == NK_SUCCESS) {
+          err = parse_concat(parser, tok, &no_node);
         }
-
-        err = parse_concat(parser, tok, &no_node);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+      }
+      parser_state_restore(parser, &saved_state);
+      if (err != NK_SUCCESS) {
+        return err;
       }
 
       if (tok->type != TK_GROUP_CLOSE) {
@@ -4227,6 +4352,10 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
       return NK_ERR_UNMATCHED_CLOSE_PARENTHESIS;
     case TK_END:
       return NK_ERR_UNEXPECTED_END_OF_PATTERN;
+    case TK_SWITCH:
+      // Switches are read at the head of the pattern or a group (`parse_switches`).
+      set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
+      return NK_ERR_MISPLACED_SWITCH;
     default:
       return NK_ERR_PARSER_BUG;
   }
@@ -4529,7 +4658,10 @@ nk_error_t nk_parser_parse(nk_parser_t* parser, nk_node_t** out_node_ptr) {
     return err;
   }
 
-  err = parse_alt(parser, &tok, out_node_ptr);
+  err = parse_switches(parser, &tok);
+  if (err == NK_SUCCESS) {
+    err = parse_alt(parser, &tok, out_node_ptr);
+  }
   if (err != NK_SUCCESS) {
     if (parser->error_bytes == NULL) {
       parser->error_bytes = tok.span_bytes;

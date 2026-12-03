@@ -475,7 +475,7 @@ Structure representing a union of character class items.
 ```c
 struct nk_char_class_node {
   nk_node_base_t base;
-  bool is_strict;
+  bool class_sets;
   bool is_ignore_case;
   nk_fold_flag_t fold_flags;
   bool is_positive;
@@ -893,10 +893,12 @@ struct nk_parser {
   bool is_extended_mode;
   bool is_ignore_case;
   bool dot_allows_newline;
-  bool char_class_is_strict;
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
   nk_fold_flag_t fold_flags;
+  bool class_sets;
+  bool unicode_consistent;
+  bool strict_escapes;
   nk_resource_limits_t limits;
   nk_arena_t arena;
   bool in_unicode_escape_brace;
@@ -926,10 +928,12 @@ typedef struct {
   bool is_extended_mode;
   bool is_ignore_case;
   bool dot_allows_newline;
-  bool char_class_is_strict;
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
   nk_fold_flag_t fold_flags;
+  bool class_sets;
+  bool unicode_consistent;
+  bool strict_escapes;
   nk_resource_limits_t limits;
 } nk_parser_options_t;
 ```

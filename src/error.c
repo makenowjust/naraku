@@ -126,6 +126,14 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"empty POSIX character class name";
     case NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME:
       return (const uint8_t*)"invalid POSIX character class name";
+    case NK_ERR_INCOMPLETE_SWITCH:
+      return (const uint8_t*)"end pattern in switch";
+    case NK_ERR_UNDEFINED_SWITCH:
+      return (const uint8_t*)"undefined switch";
+    case NK_ERR_INVALID_SWITCH_VALUE:
+      return (const uint8_t*)"invalid switch value";
+    case NK_ERR_MISPLACED_SWITCH:
+      return (const uint8_t*)"switch not at the head of the pattern or a group";
     case NK_ERR_UNSUPPORTED_POSIX_BRACKET:
       return (const uint8_t*)"unsupported POSIX bracket expression";
     // Encoding-related errors:

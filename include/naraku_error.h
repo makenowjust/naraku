@@ -162,6 +162,19 @@ typedef enum nk_error {
   /** A collating element or an equivalence class (e.g., `[[.a.]]`, `[[=a=]]`). */
   NK_ERR_UNSUPPORTED_POSIX_BRACKET = 432,
 
+  // Errors related to switches (e.g., `(*class_sets)`):
+  /** A switch is not closed (e.g., `(*class_sets`). */
+  NK_ERR_INCOMPLETE_SWITCH = 440,
+  /** No switch has the name (e.g., `(*foo)`). */
+  NK_ERR_UNDEFINED_SWITCH = 441,
+  /** The value of a switch is not `off` (e.g., `(*class_sets=on)`). */
+  NK_ERR_INVALID_SWITCH_VALUE = 442,
+  /**
+   * A switch is not at the head of the pattern or a group (e.g., `a(*class_sets)`,
+   * `a|(*class_sets)b`, `(?i)(*class_sets)a`).
+   */
+  NK_ERR_MISPLACED_SWITCH = 443,
+
   // ============================================================================
   //
   // Limits of the resources exceeded (700..799):

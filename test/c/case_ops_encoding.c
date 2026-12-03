@@ -437,7 +437,7 @@ static void op_has_same_as(case_call_t* call) {
 }
 
 // parse_char_prop ENCODING NAME [mode=] => RESULT: parses `\p{NAME}` (in the
-// scheme of the encoding; under `v` with mode=consistent), and gives `ok` or
+// scheme of the encoding; under `(*unicode_consistent)` with mode=consistent), and gives `ok` or
 // the name of the error. NAME may be bytes (a quoted text and hexadecimal
 // digits), each byte a character of ASCII.
 static void op_parse_char_prop(case_call_t* call) {
@@ -468,7 +468,7 @@ static void op_parse_char_prop(case_call_t* call) {
     len += test_encode(enc->scheme, text[i], pattern + len, sizeof(pattern) - len);
   }
   nk_parser_options_t options = nk_parser_options_default();
-  options.char_class_is_strict = m == NK_CHARSET_CONSISTENT;
+  options.unicode_consistent = m == NK_CHARSET_CONSISTENT;
   nk_parser_t parser;
   nk_error_t err = nk_parser_init(enc, pattern, pattern + len, options, &parser);
   nk_node_t* node = NULL;

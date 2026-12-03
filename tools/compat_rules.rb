@@ -2,7 +2,7 @@
 
 # The source of truth of the compat charsets (the default charsets of the
 # non-Unicode encodings, which keep the behavior of Ruby (Onigmo); the
-# consistent charsets, used under the `v` flag, are made from the mappings
+# consistent charsets, used under `(*unicode_consistent)`, are made from the mappings
 # alone): correct data and the rules of the quirks kept for compatibility.
 #
 # - Correct data: the Unicode Character Database, and the mapping tables of

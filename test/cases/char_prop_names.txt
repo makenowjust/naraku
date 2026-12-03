@@ -13,7 +13,7 @@
 #
 #     parse_char_prop ENCODING NAME [mode=compat|consistent] => ok | ERROR
 #
-# (parses `\p{NAME}`, under `v` with mode=consistent).
+# (parses `\p{NAME}`, under `(*unicode_consistent)` with mode=consistent).
 
 group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE
 group japanese = Shift_JIS EUC-JP Windows-31J SJIS-DoCoMo SJIS-KDDI SJIS-SoftBank CP51932 eucJP-ms EUC-JIS-2004 MacJapanese Shift_JIS-2004

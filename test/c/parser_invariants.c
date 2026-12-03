@@ -81,11 +81,13 @@ static void random_pattern(const nk_encoding_t* enc, test_rng_t* rng, test_buf_t
 
 static nk_parser_options_t random_options(test_rng_t* rng) {
   nk_parser_options_t options = nk_parser_options_default();
-  uint32_t bits = test_rng_below(rng, 1u << 8);
+  uint32_t bits = test_rng_below(rng, 1u << 10);
   options.is_extended_mode = (bits & 1) != 0;
   options.is_ignore_case = (bits & 2) != 0;
   options.dot_allows_newline = (bits & 4) != 0;
-  options.char_class_is_strict = (bits & 8) != 0;
+  options.class_sets = (bits & 8) != 0;
+  options.unicode_consistent = (bits & 256) != 0;
+  options.strict_escapes = (bits & 512) != 0;
   options.char_type_is_ascii_only = (bits & 16) != 0;
   options.posix_char_class_is_ascii_only = (bits & 32) != 0;
   options.fold_flags = (bits & 64) != 0 ? NK_FOLD_FULL : NK_FOLD_DEFAULT;
@@ -178,13 +180,13 @@ static void test_random_patterns(const void* arg) {
   test_buf_free(&buf);
 }
 
-// Parses `pattern` with `enc` (and `v` when `strict`), and returns the error;
+// Parses `pattern` with `enc` (under `unicode_consistent` when `consistent`), and returns the error;
 // on success, `*out_char_prop` is the property of the tree if it is a
 // property node, and `NK_MAX_CHAR_PROP + 1` otherwise.
 static nk_error_t
-parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool strict, nk_char_prop_t* out_char_prop) {
+parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consistent, nk_char_prop_t* out_char_prop) {
   nk_parser_options_t options = nk_parser_options_default();
-  options.char_class_is_strict = strict;
+  options.unicode_consistent = consistent;
   nk_parser_t parser;
   nk_error_t err =
     nk_parser_init(enc, (const uint8_t*)pattern, (const uint8_t*)pattern + strlen(pattern), options, &parser);
@@ -200,10 +202,10 @@ parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool strict,
   return err;
 }
 
-// US-ASCII and ASCII-8BIT under `v`: `\p{...}` takes the names of Unicode, and
+// US-ASCII and ASCII-8BIT under `(*unicode_consistent)`: `\p{...}` takes the names of Unicode, and
 // the consistent charset (the Unicode charset limited to 0x00..0x7F) has the
 // properties of Unicode: `\p{Lu}` is A..Z, and the bytes 0x80..0xFF of
-// ASCII-8BIT are Cn. From the parser to the sets that a match under `v` uses
+// ASCII-8BIT are Cn. From the parser to the sets that a match under the switch uses
 // (the ranges and the membership of the property of the node in the
 // consistent charset).
 static void test_strict_char_prop_ascii(const void* arg) {
@@ -218,12 +220,24 @@ static void test_strict_char_prop_ascii(const void* arg) {
     const nk_encoding_t* enc = encodings[e];
     nk_char_prop_t parsed;
     nk_error_t err = parse_char_prop_with(enc, "\\p{Lu}", true, &parsed);
-    CHECK(err == NK_SUCCESS && parsed == lu, "encoding %zu: \\p{Lu} under v: %d", e, (int)err);
+    CHECK(err == NK_SUCCESS && parsed == lu, "encoding %zu: \\p{Lu} under unicode_consistent: %d", e, (int)err);
     nk_char_prop_t ignored;
-    err = parse_char_prop_with(enc, "(?v)\\p{Lu}", false, &ignored);
-    CHECK(err == NK_SUCCESS, "encoding %zu: (?v)\\p{Lu}: %d", e, (int)err);
+    err = parse_char_prop_with(enc, "(*unicode_consistent)\\p{Lu}", false, &ignored);
+    CHECK(err == NK_SUCCESS, "encoding %zu: (*unicode_consistent)\\p{Lu}: %d", e, (int)err);
+    err = parse_char_prop_with(enc, "(?:(*unicode_consistent)a)\\p{Lu}", false, &ignored);
+    CHECK(
+      err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN,
+      "encoding %zu: \\p{Lu} after a group with the switch: %d",
+      e,
+      (int)err
+    );
     err = parse_char_prop_with(enc, "\\p{Lu}", false, &ignored);
-    CHECK(err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN, "encoding %zu: \\p{Lu} without v: %d", e, (int)err);
+    CHECK(
+      err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN,
+      "encoding %zu: \\p{Lu} without the switch: %d",
+      e,
+      (int)err
+    );
 
     nk_ranges_t ranges;
     // The set of the node: the char_prop of the node in the consistent charset.

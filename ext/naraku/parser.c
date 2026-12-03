@@ -67,13 +67,14 @@ static void raise_parse_error(VALUE self, parser_data_t* data, nk_error_t err) {
 }
 
 // `_new(enc, pattern, options_array)`; `options_array` is
-// `[is_extended_mode, is_ignore_case, dot_allows_newline, char_class_is_strict,
-// char_type_is_ascii_only, posix_char_class_is_ascii_only, fold_flags, limits...]`.
+// `[is_extended_mode, is_ignore_case, dot_allows_newline,
+// char_type_is_ascii_only, posix_char_class_is_ascii_only, fold_flags,
+// class_sets, unicode_consistent, strict_escapes, limits...]`.
 static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts) {
   const nk_encoding_t* enc = naraku_encoding_get(enc_obj);
   StringValue(pattern);
   Check_Type(opts, T_ARRAY);
-  if (RARRAY_LEN(opts) != 14) {
+  if (RARRAY_LEN(opts) != 16) {
     rb_raise(rb_eArgError, "wrong number of parser options");
   }
 
@@ -91,18 +92,20 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
     .is_extended_mode = RTEST(OPT(0)),
     .is_ignore_case = RTEST(OPT(1)),
     .dot_allows_newline = RTEST(OPT(2)),
-    .char_class_is_strict = RTEST(OPT(3)),
-    .char_type_is_ascii_only = RTEST(OPT(4)),
-    .posix_char_class_is_ascii_only = RTEST(OPT(5)),
-    .fold_flags = (nk_fold_flag_t)NUM2INT(OPT(6)),
+    .char_type_is_ascii_only = RTEST(OPT(3)),
+    .posix_char_class_is_ascii_only = RTEST(OPT(4)),
+    .fold_flags = (nk_fold_flag_t)NUM2INT(OPT(5)),
+    .class_sets = RTEST(OPT(6)),
+    .unicode_consistent = RTEST(OPT(7)),
+    .strict_escapes = RTEST(OPT(8)),
     .limits = {
-      .range_quantifier_max_repetition = NUM2UINT(OPT(7)),
-      .bare_back_ref_max_num = NUM2UINT(OPT(8)),
-      .max_capture_num = NUM2UINT(OPT(9)),
-      .back_ref_max_num = NUM2UINT(OPT(10)),
-      .max_capture_depth = NUM2UINT(OPT(11)),
-      .max_parse_depth = NUM2UINT(OPT(12)),
-      .max_parse_arena_size = NUM2SIZET(OPT(13)),
+      .range_quantifier_max_repetition = NUM2UINT(OPT(9)),
+      .bare_back_ref_max_num = NUM2UINT(OPT(10)),
+      .max_capture_num = NUM2UINT(OPT(11)),
+      .back_ref_max_num = NUM2UINT(OPT(12)),
+      .max_capture_depth = NUM2UINT(OPT(13)),
+      .max_parse_depth = NUM2UINT(OPT(14)),
+      .max_parse_arena_size = NUM2SIZET(OPT(15)),
     },
   };
 #undef OPT
@@ -517,7 +520,7 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
       break;
     case NK_NODE_TYPE_CHAR_CLASS:
     {
-      SET(h, "is_strict", NK_RBOOL(node->char_class.is_strict));
+      SET(h, "class_sets", NK_RBOOL(node->char_class.class_sets));
       SET(h, "is_ignore_case", NK_RBOOL(node->char_class.is_ignore_case));
       SET(h, "fold_flags", INT2FIX(node->char_class.fold_flags));
       SET(h, "is_positive", NK_RBOOL(node->char_class.is_positive));

@@ -8,7 +8,7 @@
  *   Naraku's generator. Its layout is private (`internal/naraku_charset_internal.h`).
  * - An encoding is a pair of a scheme (`naraku_scheme.h`) and its charsets: the
  *   compat charset (the default; it reproduces the current Ruby) and the
- *   consistent charset (under the `v` flag; derived from Unicode).
+ *   consistent charset (under `(*unicode_consistent)`; derived from Unicode).
  *
  * The functions asking about properties take an encoding and a
  * `nk_charset_mode_t`, never a charset directly, so that a charset cannot be
@@ -61,7 +61,7 @@ typedef struct {
   const struct ink_charset* compat_charset;
   /**
    * The consistent charset: the charset consistent with the mapping to
-   * Unicode (under the `v` flag). The same as `compat_charset` for
+   * Unicode (under `(*unicode_consistent)`). The same as `compat_charset` for
    * Unicode encodings. For US-ASCII and ASCII-8BIT, the Unicode charset
    * limited to 0x00..0x7F (the bytes 0x80..0xFF of ASCII-8BIT are Cn), whose
    * properties are derived. For the other encodings, it

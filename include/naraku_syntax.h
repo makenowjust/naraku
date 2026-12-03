@@ -223,7 +223,7 @@ typedef struct nk_char_class_union {
  */
 struct nk_char_class_node {
   nk_node_base_t base;
-  bool is_strict;
+  bool class_sets;  // under `(*class_sets)`
   bool is_ignore_case;
   nk_fold_flag_t fold_flags;
   bool is_positive;
@@ -527,10 +527,14 @@ struct nk_parser {
   bool is_extended_mode;
   bool is_ignore_case;
   bool dot_allows_newline;
-  bool char_class_is_strict;
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
   nk_fold_flag_t fold_flags;
+
+  // Switches:
+  bool class_sets;
+  bool unicode_consistent;
+  bool strict_escapes;
 
   nk_resource_limits_t limits;
 
@@ -571,10 +575,15 @@ typedef struct {
   bool is_extended_mode;                // corresponds to `x`
   bool is_ignore_case;                  // corresponds to `i`
   bool dot_allows_newline;              // corresponds to `m`
-  bool char_class_is_strict;            // corresponds to `v`
   bool char_type_is_ascii_only;         // corresponds to `a`, `d`, `u`
   bool posix_char_class_is_ascii_only;  // corresponds to `a`, `d`, `u`
-  nk_fold_flag_t fold_flags;            // corresponds to `S`, `F`, `T`, `A`, `L`
+  nk_fold_flag_t fold_flags;            // corresponds to `S`, `F`, `A`, `T`, `L`, `D`
+
+  // The switches, as if the pattern began with them (e.g., from a magic
+  // comment of the host). A switch in the pattern overrides them.
+  bool class_sets;          // corresponds to `(*class_sets)`
+  bool unicode_consistent;  // corresponds to `(*unicode_consistent)`
+  bool strict_escapes;      // corresponds to `(*strict_escapes)`
 
   nk_resource_limits_t limits;  // only the limits of parsing are used
 } nk_parser_options_t;
@@ -584,10 +593,12 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
     .is_extended_mode = false,
     .is_ignore_case = false,
     .dot_allows_newline = false,
-    .char_class_is_strict = false,
     .char_type_is_ascii_only = true,
     .posix_char_class_is_ascii_only = false,
     .fold_flags = NK_FOLD_DEFAULT,
+    .class_sets = false,
+    .unicode_consistent = false,
+    .strict_escapes = false,
     .limits = nk_resource_limits_default(),
   };
 }
