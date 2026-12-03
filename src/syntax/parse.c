@@ -1499,16 +1499,35 @@ static nk_error_t resolve_char_prop(nk_parser_t* parser, const nk_pbuf_t* name_b
   return NK_SUCCESS;
 }
 
+/**
+ * Lexes an escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+ * `\o`, `\pL`, `\ka`, `\80`, `[\R]`), after the letter `code`: the letter itself
+ * with a warning, or an error under `(*strict_escapes)`. The letters are kept
+ * for new escapes.
+ */
+static nk_error_t lex_unknown_escape(nk_parser_t* parser, uint32_t code, token_t* out_token) {
+  if (parser->strict_escapes) {
+    set_error_span_to_current(parser, out_token->span_bytes);
+    return NK_ERR_UNKNOWN_ESCAPE;
+  }
+
+  report_warning(parser, NK_WARN_UNKNOWN_ESCAPE, out_token->span_bytes, parser->pattern_bytes);
+  out_token->type = TK_CODE;
+  out_token->data.code.value = code;
+  out_token->data.code.code_bytes = out_token->span_bytes;
+  out_token->data.code.code_bytes_end = parser->pattern_bytes;
+  return NK_SUCCESS;
+}
+
+static inline bool is_ascii_alnum(uint32_t code) {
+  return ('0' <= code && code <= '9') || ('A' <= code && code <= 'Z') || ('a' <= code && code <= 'z');
+}
+
 static nk_error_t lex_char_prop_escape(nk_parser_t* parser, uint32_t code, token_t* out_token) {
   bool is_positive = code == 'p';
 
   if (parser->pattern_bytes >= parser->pattern_bytes_end) {
-    report_warning(parser, NK_WARN_INCOMPLETE_CHAR_PROP_ESCAPE, out_token->span_bytes, parser->pattern_bytes);
-    out_token->type = TK_CODE;
-    out_token->data.code.value = code;  // 'p' or 'P'
-    out_token->data.code.code_bytes = out_token->span_bytes;
-    out_token->data.code.code_bytes_end = parser->pattern_bytes;
-    return NK_SUCCESS;
+    return lex_unknown_escape(parser, code, out_token);
   }
 
   int8_t brace_width;
@@ -1519,12 +1538,7 @@ static nk_error_t lex_char_prop_escape(nk_parser_t* parser, uint32_t code, token
   }
 
   if (brace_code != '{') {
-    report_warning(parser, NK_WARN_INCOMPLETE_CHAR_PROP_ESCAPE, out_token->span_bytes, parser->pattern_bytes);
-    out_token->type = TK_CODE;
-    out_token->data.code.value = code;  // 'p' or 'P'
-    out_token->data.code.code_bytes = out_token->span_bytes;
-    out_token->data.code.code_bytes_end = parser->pattern_bytes;
-    return NK_SUCCESS;
+    return lex_unknown_escape(parser, code, out_token);
   }
 
   parser->pattern_bytes += brace_width;  // consume `{`
@@ -1719,6 +1733,10 @@ static nk_error_t lex_escaped_token_common(
   }
   if (is_handled) {
     return NK_SUCCESS;
+  }
+
+  if (is_ascii_alnum(code)) {
+    return lex_unknown_escape(parser, code, out_token);
   }
 
   out_token->type = TK_CODE;
@@ -2490,12 +2508,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
           {
             const uint8_t* back_ref_begin = out_token->span_bytes;
             if (parser->pattern_bytes >= parser->pattern_bytes_end) {
-              report_warning(parser, NK_WARN_INCOMPLETE_NAMED_BACK_REF_ESCAPE, back_ref_begin, parser->pattern_bytes);
-              out_token->type = TK_CODE;
-              out_token->data.code.value = 'k';
-              out_token->data.code.code_bytes = out_token->span_bytes;
-              out_token->data.code.code_bytes_end = parser->pattern_bytes;
-              return NK_SUCCESS;
+              return lex_unknown_escape(parser, 'k', out_token);
             }
 
             int8_t next_width;
@@ -2506,12 +2519,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
             }
 
             if (next_code != '<' && next_code != '\'') {
-              report_warning(parser, NK_WARN_INCOMPLETE_NAMED_BACK_REF_ESCAPE, back_ref_begin, parser->pattern_bytes);
-              out_token->type = TK_CODE;
-              out_token->data.code.value = 'k';
-              out_token->data.code.code_bytes = out_token->span_bytes;
-              out_token->data.code.code_bytes_end = parser->pattern_bytes;
-              return NK_SUCCESS;
+              return lex_unknown_escape(parser, 'k', out_token);
             }
 
             parser->pattern_bytes += next_width;  // consume `<` or `'`
@@ -2587,12 +2595,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
           {
             const uint8_t* subexp_call_begin = out_token->span_bytes;
             if (parser->pattern_bytes >= parser->pattern_bytes_end) {
-              report_warning(parser, NK_WARN_INCOMPLETE_SUBEXP_CALL_ESCAPE, subexp_call_begin, parser->pattern_bytes);
-              out_token->type = TK_CODE;
-              out_token->data.code.value = 'g';
-              out_token->data.code.code_bytes = out_token->span_bytes;
-              out_token->data.code.code_bytes_end = parser->pattern_bytes;
-              return NK_SUCCESS;
+              return lex_unknown_escape(parser, 'g', out_token);
             }
 
             int8_t next_width;
@@ -2603,12 +2606,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
             }
 
             if (next_code != '<' && next_code != '\'') {
-              report_warning(parser, NK_WARN_INCOMPLETE_SUBEXP_CALL_ESCAPE, subexp_call_begin, parser->pattern_bytes);
-              out_token->type = TK_CODE;
-              out_token->data.code.value = 'g';
-              out_token->data.code.code_bytes = out_token->span_bytes;
-              out_token->data.code.code_bytes_end = parser->pattern_bytes;
-              return NK_SUCCESS;
+              return lex_unknown_escape(parser, 'g', out_token);
             }
 
             parser->pattern_bytes += next_width;  // consume `<` or `'`

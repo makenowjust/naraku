@@ -28,6 +28,8 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"incomplete escape sequence";
     case NK_ERR_INVALID_ESCAPE:
       return (const uint8_t*)"invalid escape sequence";
+    case NK_ERR_UNKNOWN_ESCAPE:
+      return (const uint8_t*)"unknown escape sequence";
     case NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE:
       return (const uint8_t*)"invalid escaped byte sequence";
     case NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE:
@@ -168,12 +170,8 @@ const uint8_t* nk_error_message(nk_error_t err) {
 
 const uint8_t* nk_warning_message(nk_warning_t warning) {
   switch (warning) {
-    case NK_WARN_INCOMPLETE_CHAR_PROP_ESCAPE:
-      return (const uint8_t*)"incomplete character property escape";
-    case NK_WARN_INCOMPLETE_NAMED_BACK_REF_ESCAPE:
-      return (const uint8_t*)"incomplete named back-reference escape";
-    case NK_WARN_INCOMPLETE_SUBEXP_CALL_ESCAPE:
-      return (const uint8_t*)"incomplete sub-expression call escape";
+    case NK_WARN_UNKNOWN_ESCAPE:
+      return (const uint8_t*)"unknown escape sequence";
     case NK_WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS:
       return (const uint8_t*)"literal `]` outside character class";
     case NK_WARN_LITERAL_HYPHEN_IN_CHAR_CLASS:

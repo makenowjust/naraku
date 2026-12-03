@@ -18,6 +18,7 @@ enum nk_error {
   NK_ERR_UNEXPECTED_END_OF_PATTERN = 302,
   NK_ERR_INCOMPLETE_ESCAPE = 310,
   NK_ERR_INVALID_ESCAPE = 311,
+  NK_ERR_UNKNOWN_ESCAPE = 312,
   NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE = 320,
   NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE = 321,
   NK_ERR_INCOMPLETE_HEX_ESCAPE = 322,
@@ -120,15 +121,36 @@ the pattern.
 - `NK_ERR_UNEXPECTED_END_OF_PATTERN` = 302: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
 - `NK_ERR_INCOMPLETE_ESCAPE` = 310: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
 - `NK_ERR_INVALID_ESCAPE` = 311: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
-- `NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE` = 320: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
-- `NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE` = 321: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
-- `NK_ERR_INCOMPLETE_HEX_ESCAPE` = 322: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
-- `NK_ERR_INCOMPLETE_META_ESCAPE` = 323: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
-- `NK_ERR_INCOMPLETE_CONTROL_ESCAPE` = 324: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
-- `NK_ERR_INVALID_META_ESCAPE_CODE` = 325: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
-- `NK_ERR_INVALID_CONTROL_ESCAPE_CODE` = 326: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
-- `NK_ERR_DUPLICATE_META_ESCAPE` = 327: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
-- `NK_ERR_DUPLICATE_CONTROL_ESCAPE` = 328: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
+- `NK_ERR_UNKNOWN_ESCAPE` = 312: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
+  `NK_WARN_UNKNOWN_ESCAPE`.
+- `NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE` = 320: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
+  `NK_WARN_UNKNOWN_ESCAPE`.
+- `NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE` = 321: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
+  `NK_WARN_UNKNOWN_ESCAPE`.
+- `NK_ERR_INCOMPLETE_HEX_ESCAPE` = 322: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
+  `NK_WARN_UNKNOWN_ESCAPE`.
+- `NK_ERR_INCOMPLETE_META_ESCAPE` = 323: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
+  `NK_WARN_UNKNOWN_ESCAPE`.
+- `NK_ERR_INCOMPLETE_CONTROL_ESCAPE` = 324: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
+  `NK_WARN_UNKNOWN_ESCAPE`.
+- `NK_ERR_INVALID_META_ESCAPE_CODE` = 325: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
+  `NK_WARN_UNKNOWN_ESCAPE`.
+- `NK_ERR_INVALID_CONTROL_ESCAPE_CODE` = 326: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
+  `NK_WARN_UNKNOWN_ESCAPE`.
+- `NK_ERR_DUPLICATE_META_ESCAPE` = 327: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
+  `NK_WARN_UNKNOWN_ESCAPE`.
+- `NK_ERR_DUPLICATE_CONTROL_ESCAPE` = 328: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
+  `NK_WARN_UNKNOWN_ESCAPE`.
 - `NK_ERR_INCOMPLETE_UNICODE_ESCAPE` = 330
 - `NK_ERR_EMPTY_UNICODE_ESCAPE_BRACE` = 331
 - `NK_ERR_INVALID_UNICODE_ESCAPE` = 332
@@ -208,6 +230,7 @@ typedef enum nk_error {
   NK_ERR_UNEXPECTED_END_OF_PATTERN = 302,
   NK_ERR_INCOMPLETE_ESCAPE = 310,
   NK_ERR_INVALID_ESCAPE = 311,
+  NK_ERR_UNKNOWN_ESCAPE = 312,
   NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE = 320,
   NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE = 321,
   NK_ERR_INCOMPLETE_HEX_ESCAPE = 322,
@@ -334,9 +357,7 @@ Returns the category of the error `err`, by the range of its code.
 
 ```c
 enum nk_warning {
-  NK_WARN_INCOMPLETE_CHAR_PROP_ESCAPE,
-  NK_WARN_INCOMPLETE_NAMED_BACK_REF_ESCAPE,
-  NK_WARN_INCOMPLETE_SUBEXP_CALL_ESCAPE,
+  NK_WARN_UNKNOWN_ESCAPE,
   NK_WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS,
   NK_WARN_LITERAL_HYPHEN_IN_CHAR_CLASS,
   NK_WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS,
@@ -349,24 +370,28 @@ enum nk_warning {
 
 Type representing a warning code.
 
-- `NK_WARN_INCOMPLETE_CHAR_PROP_ESCAPE` = 0
-- `NK_WARN_INCOMPLETE_NAMED_BACK_REF_ESCAPE` = 1
-- `NK_WARN_INCOMPLETE_SUBEXP_CALL_ESCAPE` = 2
-- `NK_WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS` = 3
-- `NK_WARN_LITERAL_HYPHEN_IN_CHAR_CLASS` = 4
-- `NK_WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS` = 5
-- `NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS` = 6
-- `NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS` = 7
-- `NK_WARN_REDUNDANT_GROUP_OPTION_MINUS` = 8
-- `NK_WARN_NAMED_GROUP_DEFINED_AFTER_REFERENCE` = 9
+- `NK_WARN_UNKNOWN_ESCAPE` = 0: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
+- `NK_WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS` = 1: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
+- `NK_WARN_LITERAL_HYPHEN_IN_CHAR_CLASS` = 2: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
+- `NK_WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS` = 3: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
+- `NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS` = 4: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
+- `NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS` = 5: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
+- `NK_WARN_REDUNDANT_GROUP_OPTION_MINUS` = 6: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
+- `NK_WARN_NAMED_GROUP_DEFINED_AFTER_REFERENCE` = 7: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+  `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
 
 ## `nk_warning_t`
 
 ```c
 typedef enum nk_warning {
-  NK_WARN_INCOMPLETE_CHAR_PROP_ESCAPE,
-  NK_WARN_INCOMPLETE_NAMED_BACK_REF_ESCAPE,
-  NK_WARN_INCOMPLETE_SUBEXP_CALL_ESCAPE,
+  NK_WARN_UNKNOWN_ESCAPE,
   NK_WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS,
   NK_WARN_LITERAL_HYPHEN_IN_CHAR_CLASS,
   NK_WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS,

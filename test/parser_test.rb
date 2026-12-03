@@ -641,24 +641,45 @@ class ParserTest < Minitest::Test
     assert_parse_error('\xED\xA0\x80', 'invalid escaped byte sequence', offset: 0, length: 12)
   end
 
-  def test_warning_for_incomplete_named_escapes
-    warnings = collect_parse_warnings('\p')
-    assert_equal 1, warnings.length
-    assert_equal 'incomplete character property escape', warnings[0][:message]
-    assert_equal 0, warnings[0][:offset]
-    assert_equal 2, warnings[0][:length]
+  UNKNOWN_ESCAPES = {
+    '\\p' => [0, 2], '\\pL' => [0, 2], '\\P' => [0, 2], '\\k' => [0, 2], '\\ka' => [0, 2], '\\g' => [0, 2],
+    '\\ga' => [0, 2], '\\i' => [0, 2], '\\N' => [0, 2], '\\O' => [0, 2], '\\o{101}' => [0, 2], '\\Q' => [0, 2],
+    '\\E' => [0, 2], '\\80' => [0, 2], '\\91' => [0, 2], '[\\R]' => [1, 2], '[\\X]' => [1, 2], '[\\G]' => [1, 2],
+    '[\\A]' => [1, 2], '[\\K]' => [1, 2], '[\\y]' => [1, 2], '[\\k]' => [1, 2], '[\\8]' => [1, 2], '[\\pL]' => [1, 2]
+  }.freeze
 
-    warnings = collect_parse_warnings('\k')
-    assert_equal 1, warnings.length
-    assert_equal 'incomplete named back-reference escape', warnings[0][:message]
-    assert_equal 0, warnings[0][:offset]
-    assert_equal 2, warnings[0][:length]
+  def test_warning_for_unknown_escapes
+    UNKNOWN_ESCAPES.each do |pattern, (offset, length)|
+      warnings = collect_parse_warnings(pattern)
+      assert_equal [{ message: 'unknown escape sequence', offset:, length: }],
+                   warnings.map { it.slice(:message, :offset, :length) }, pattern
+    end
+  end
 
-    warnings = collect_parse_warnings('\g')
-    assert_equal 1, warnings.length
-    assert_equal 'incomplete sub-expression call escape', warnings[0][:message]
-    assert_equal 0, warnings[0][:offset]
-    assert_equal 2, warnings[0][:length]
+  def test_unknown_escape_is_the_letter_itself
+    assert_equal({ type: :literal, buf: 'pL', is_ignore_case: false, fold_flags: 0 },
+                 parse('\\pL').slice(:type, :buf, :is_ignore_case, :fold_flags))
+    assert_equal 'i', parse('\\i')[:buf]
+  end
+
+  def test_error_unknown_escape_under_strict_escapes
+    UNKNOWN_ESCAPES.each do |pattern, (offset, length)|
+      assert_parse_error("(*strict_escapes)#{pattern}", 'unknown escape sequence', offset: offset + 17, length:)
+      assert_parse_error(pattern, 'unknown escape sequence', offset:, length:, strict_escapes: true)
+    end
+  end
+
+  def test_escapes_of_other_characters_have_no_warning
+    ['\\!', '\\-', '\\_', "\\\u3042", '[\\!]', '\\1', '(a)\\1', '\\12', '[\\1]', '\\y', '\\x41', '[\\b]'].each do |pattern|
+      assert_equal [], collect_parse_warnings(pattern), pattern
+      parse(pattern, strict_escapes: true)
+    end
+  end
+
+  def test_strict_escapes_off_and_scope
+    assert_equal 1, collect_parse_warnings('(*strict_escapes=off)\\i', strict_escapes: true).length
+    assert_equal 1, collect_parse_warnings('(?:(*strict_escapes)a)\\i').length
+    assert_parse_error('(?:(*strict_escapes)\\i)', 'unknown escape sequence', offset: 20, length: 2)
   end
 
   def test_warning_for_literal_right_bracket_outside_char_class

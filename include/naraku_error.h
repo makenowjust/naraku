@@ -81,6 +81,12 @@ typedef enum nk_error {
   // Errors related to general escape:
   NK_ERR_INCOMPLETE_ESCAPE = 310,
   NK_ERR_INVALID_ESCAPE = 311,
+  /**
+   * An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+   * `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
+   * `NK_WARN_UNKNOWN_ESCAPE`.
+   */
+  NK_ERR_UNKNOWN_ESCAPE = 312,
 
   // Errors related to byte escape sequence (e.g., `\xHH`, `\OOO`, `\cX`, `\M-X`):
   NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE = 320,
@@ -254,9 +260,11 @@ static inline nk_error_category_t nk_error_category(nk_error_t err) {
  * Type representing a warning code.
  */
 typedef enum nk_warning {
-  NK_WARN_INCOMPLETE_CHAR_PROP_ESCAPE,
-  NK_WARN_INCOMPLETE_NAMED_BACK_REF_ESCAPE,
-  NK_WARN_INCOMPLETE_SUBEXP_CALL_ESCAPE,
+  /**
+   * An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+   * `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
+   */
+  NK_WARN_UNKNOWN_ESCAPE,
   NK_WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS,
   NK_WARN_LITERAL_HYPHEN_IN_CHAR_CLASS,
   NK_WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS,
