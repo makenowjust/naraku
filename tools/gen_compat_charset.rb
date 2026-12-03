@@ -11,7 +11,7 @@
 #
 # For example:
 #
-#   ruby tools/gen_compat_charset.rb 17.0.0 shift_jis ink_charset_shift_jis_compat NK_SCHEME_SHIFT_JIS
+#   ruby tools/gen_compat_charset.rb 18.0.0 shift_jis ink_charset_shift_jis_compat NK_SCHEME_SHIFT_JIS
 #
 # The charset (properties and case folding), its case mapping of strings
 # (`SYMBOL_case_maps`), and its set of the codes that begin a constant name

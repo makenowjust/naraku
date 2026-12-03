@@ -984,7 +984,7 @@ static void test_constant_start(const void* arg) {
   const ink_charset_t* cs = charset_of(enc, m);
   const test_codes_t* valid = test_valid_codes(enc->scheme);
   code_sample_t codes = sample_codes(valid, coverage_of(unit, true), NULL, 0);
-  static const uint32_t versions[] = {0x0F0000, 0x100000, NK_UNICODE_VERSION};
+  static const uint32_t versions[] = {0x0F0000, 0x100000, 0x110000, NK_UNICODE_VERSION};
   for (size_t i = 0; i < codes.count; i++) {
     uint32_t code = codes.codes[i];
     if (cs->kind == INK_CHARSET_KIND_UNICODE) {
@@ -1062,7 +1062,7 @@ static void test_prism_encodings(const void* arg) {
 // code in a new version of Unicode would break this, and needs a look).
 static void test_upper_or_titlecase(const void* arg) {
   (void)arg;
-  static const uint32_t versions[] = {0, 0x0F0000, 0x0F0100, 0x100000, NK_UNICODE_VERSION, 0xFFFFFF};
+  static const uint32_t versions[] = {0, 0x0F0000, 0x0F0100, 0x100000, 0x110000, NK_UNICODE_VERSION, 0xFFFFFF};
   for (uint32_t code = 0; code < 0x110000; code++) {
     bool latest =
       nk_encoding_has(&nk_encoding_utf_8, NK_CHARSET_COMPAT, code, NK_CHAR_PROP_UPPER) ||

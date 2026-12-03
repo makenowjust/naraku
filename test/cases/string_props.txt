@@ -51,13 +51,13 @@ string_prop_id RGI_Emoji => 32774
 # Unicode
 # ---------------------------------------------------------------------------
 
-string_prop_count @unicode Basic_Emoji mode=compat,consistent => 1400
+string_prop_count @unicode Basic_Emoji mode=compat,consistent => 1409
 string_prop_count @unicode Emoji_Keycap_Sequence mode=compat,consistent => 12
 string_prop_count @unicode RGI_Emoji_Flag_Sequence mode=compat,consistent => 259
 string_prop_count @unicode RGI_Emoji_Tag_Sequence mode=compat,consistent => 3
-string_prop_count @unicode RGI_Emoji_Modifier_Sequence mode=compat,consistent => 665
+string_prop_count @unicode RGI_Emoji_Modifier_Sequence mode=compat,consistent => 675
 string_prop_count @unicode RGI_Emoji_ZWJ_Sequence mode=compat,consistent => 1614
-string_prop_count @unicode RGI_Emoji mode=compat,consistent => 3953
+string_prop_count @unicode RGI_Emoji mode=compat,consistent => 3972
 
 # The longest: the families of four people with ZWJ (7 code points) are not
 # the longest; the kiss and the couple with heart with skin tones are 10.
@@ -117,13 +117,13 @@ string_prop_has Shift_JIS,Windows-31J,US-ASCII Emoji_Keycap_Sequence,RGI_Emoji 2
 
 # GB18030 has a code for every Unicode scalar value (one each): the strings of
 # Unicode, in its codes (U+1F600 is 0x9439FC36, of the index 189000 + 0xF600).
-string_prop_count GB18030 Basic_Emoji mode=consistent => 1400
+string_prop_count GB18030 Basic_Emoji mode=consistent => 1409
 string_prop_count GB18030 Emoji_Keycap_Sequence mode=consistent => 12
 string_prop_count GB18030 RGI_Emoji_Flag_Sequence mode=consistent => 259
 string_prop_count GB18030 RGI_Emoji_Tag_Sequence mode=consistent => 3
-string_prop_count GB18030 RGI_Emoji_Modifier_Sequence mode=consistent => 665
+string_prop_count GB18030 RGI_Emoji_Modifier_Sequence mode=consistent => 675
 string_prop_count GB18030 RGI_Emoji_ZWJ_Sequence mode=consistent => 1614
-string_prop_count GB18030 RGI_Emoji mode=consistent => 3953
+string_prop_count GB18030 RGI_Emoji mode=consistent => 3972
 string_prop_has GB18030 Basic_Emoji,RGI_Emoji 9439FC36 mode=consistent => true
 string_prop_has GB18030 Basic_Emoji 1F600 mode=consistent => false
 

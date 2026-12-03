@@ -1,7 +1,7 @@
 # Uppercase or titlecase (the Uppercase property, or the general category Lt)
 # in the versions of Unicode: the characters that begin a constant name of
 # Ruby in a Unicode encoding. The versions are written as MAJOR.MINOR.UPDATE,
-# and `latest` is NK_UNICODE_VERSION (17.0.0).
+# and `latest` is NK_UNICODE_VERSION (18.0.0).
 #
 #     upper_or_title CODE VERSION => BOOL
 
@@ -33,7 +33,7 @@ upper_or_title 2170,24D0,3042,4E00 latest => false
 upper_or_title 110000,7FFFFFFF,FFFFFFFF latest => false
 
 # ---------------------------------------------------------------------------
-# The older versions (15.0.0, 15.1.0, 16.0.0)
+# The older versions (15.0.0, 15.1.0, 16.0.0, 17.0.0)
 # ---------------------------------------------------------------------------
 
 # The uppercase letters added in Unicode 16.0 (DerivedAge.txt): CYRILLIC
@@ -41,24 +41,35 @@ upper_or_title 110000,7FFFFFFF,FFFFFFFF latest => false
 # WITH DIAGONAL STROKE, LATIN CAPITAL LETTER LAMBDA, LATIN CAPITAL LETTER
 # LAMBDA WITH STROKE, and GARAY CAPITAL LETTER A..GARAY CAPITAL LETTER OLD NA.
 upper_or_title 1C89,A7CB,A7CC,A7DA,A7DC,10D50..10D65 15.0.0,15.1.0 => false
-upper_or_title 1C89,A7CB,A7CC,A7DA,A7DC,10D50..10D65 16.0.0,latest => true
+upper_or_title 1C89,A7CB,A7CC,A7DA,A7DC,10D50..10D65 16.0.0,17.0.0,latest => true
 # The uppercase letters added in Unicode 17.0: LATIN CAPITAL LETTER PHARYNGEAL
 # VOICED FRICATIVE, LATIN CAPITAL LETTER DOUBLE THORN, LATIN CAPITAL LETTER
 # DOUBLE WYNN, and BERIA ERFE CAPITAL LETTER ARKAB..BERIA ERFE CAPITAL LETTER AY.
 upper_or_title A7CE,A7D2,A7D4,16EA0..16EB8 15.0.0,15.1.0,16.0.0 => false
-upper_or_title A7CE,A7D2,A7D4,16EA0..16EB8 latest => true
+upper_or_title A7CE,A7D2,A7D4,16EA0..16EB8 17.0.0,latest => true
+# The uppercase letters added in Unicode 18.0: LATIN CAPITAL LETTER CLOSED
+# OMEGA, LATIN CAPITAL LETTER R WITH LONG LEG, LATIN CAPITAL LETTER SCRIPT R,
+# LATIN CAPITAL LETTER SCRIPT R WITH RING, LATIN CAPITAL LETTER BARRED A, and
+# LATIN CAPITAL LETTER REVERSED U.
+upper_or_title A7DD,A7E2,AB6C,AB6D,1DF40,1DF7E 15.0.0,15.1.0,16.0.0,17.0.0 => false
+upper_or_title A7DD,A7E2,AB6C,AB6D,1DF40,1DF7E latest => true
 # Their lowercase letters are not uppercase in any version.
-upper_or_title 1C8A,A7CD,A7CF,A7DB,10D70,16EBB 15.0.0,16.0.0,latest => false
+upper_or_title 1C8A,A7CD,A7CF,A7DB,10D70,16EBB,277,AB4B,1DF41 15.0.0,16.0.0,17.0.0,latest => false
+# LATIN CAPITAL LETTER A WITH TOPBAR and LATIN CAPITAL LETTER E WITH BENT
+# TOPBAR (added in Unicode 18.0) are Lo, not uppercase.
+upper_or_title 1DF80,1DF81 17.0.0,latest => false
 # The characters uppercase or titlecase since before 15.0.0 are so in all
 # the versions.
-upper_or_title 41,C0,1C5,1FFC,2160,1F130,A7C0,1E900 15.0.0,15.1.0,16.0.0,latest => true
+upper_or_title 41,C0,1C5,1FFC,2160,1F130,A7C0,1E900 15.0.0,15.1.0,16.0.0,17.0.0,latest => true
 
 # A version older than 15.0.0 is answered as 15.0.0, a version newer than the
 # latest as the latest, and a version between two versions of the data as
 # the older of them.
 upper_or_title 41 1.1.0,14.0.0 => true
-upper_or_title 1C89,A7CE 1.1.0,14.0.0 => false
-upper_or_title 1C89,A7CE 18.0.0,255.255.255 => true
+upper_or_title 1C89,A7CE,A7DD 1.1.0,14.0.0 => false
+upper_or_title 1C89,A7CE,A7DD 19.0.0,255.255.255 => true
 upper_or_title 1C89 15.0.5,15.255.255 => false
 upper_or_title 1C89,10D50 16.0.1,16.5.0 => true
 upper_or_title A7CE,16EA0 16.0.1,16.255.255 => false
+upper_or_title A7CE,16EA0 17.0.1,17.255.255 => true
+upper_or_title A7DD,1DF40 17.0.1,17.255.255 => false

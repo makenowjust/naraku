@@ -38,6 +38,9 @@ grapheme_breaks @unicode 41+1F1EF+1F1F5+1F1EF+1F1F5+1F1EF mode=compat,consistent
 # Hangul syllables of jamo, and Devanagari conjuncts (GB9c).
 grapheme_breaks @unicode 1100+1161+11A8+AC00+11A8 mode=compat,consistent => 0 3 5
 grapheme_breaks @unicode 915+94D+937+93F+915 mode=compat,consistent => 0 4 5
+# A consonant joins the linker before it after any character (since Unicode
+# 18.0), also a linker that begins a cluster (U+1CF5 VEDIC SIGN JIHVAMULIYA).
+grapheme_breaks @unicode 61+94D+924+1CF5+995 mode=compat,consistent => 0 3 5
 
 # ---------------------------------------------------------------------------
 # Broken input: an invalid unit is a cluster by itself.

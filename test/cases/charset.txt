@@ -113,8 +113,8 @@ fold_class UTF-8 2C,3042 => -
 # The classes of `nk_encoding_each_fold_class`.
 fold_class_codes UTF-8 6B => 4B 212A
 fold_class_codes UTF-8 73 => 53 17F
-fold_class_codes UTF-8 DF => 1E9E
-fold_class_codes UTF-8 73+73 flags=full => DF 1E9E
+fold_class_codes UTF-8 DF => 1E9E 1DF95
+fold_class_codes UTF-8 73+73 flags=full => DF 1E9E 1DF95
 fold_class_codes ISO-8859-1 73+73 flags=full => DF
 fold_class_codes UTF-8 131 flags=turkish_azeri => 49
 
@@ -125,7 +125,11 @@ unfold ISO-8859-1 73+73 flags=full => 1:53 2:DF
 fold UTF-8 DF => DF
 fold UTF-8 DF flags=full => 73 73
 unfold_has UTF-8 73+73 2:DF,2:1E9E flags=full => true
-unfold UTF-8 73+73 flags=full exact=true => 2:DF 2:1E9E
+unfold UTF-8 73+73 flags=full exact=true => 2:DF 2:1E9E 2:1DF95
+# LATIN SMALL LIGATURE LONG S WITH DESCENDER S (added in Unicode 18.0) folds
+# to ß (simple) and to "ss" (full), as LATIN CAPITAL LETTER SHARP S.
+fold UTF-8 1E9E,1DF95 => DF
+fold UTF-8 1E9E,1DF95 flags=full => 73 73
 
 # The Turkish and Azeri folding, and the folding of ASCII only.
 fold UTF-8 49 flags=turkish_azeri => 131

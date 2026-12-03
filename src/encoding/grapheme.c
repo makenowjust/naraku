@@ -14,8 +14,8 @@
 // character, and a transition tells whether the position before the
 // character is a boundary and gives the state after it. The state is what
 // the rules need of the text before a position (the parity of a run of
-// regional indicators, an emoji before Extend* ZWJ, an Indic consonant and
-// its linker), so a scan forward needs no other memory.
+// regional indicators, an emoji before Extend* ZWJ, an Indic linker before
+// InCB Extend characters), so a scan forward needs no other memory.
 //
 // A unit of the text is a step of the scheme (a character, or an invalid unit
 // of `nk_scheme_next`), read as one or more characters of the automaton:
@@ -226,7 +226,7 @@ static size_t unit_head_at_or_before(nk_scheme_t s, const uint8_t* p, size_t n, 
 // state to the character after the position is a boundary. The generator
 // finds these classes from the rules of UAX #29: the rules that look further
 // back than one character (GB9c, GB11, GB12 and GB13) look back only over the
-// classes of their runs (InCB Extend and Linker; Extend and ZWJ; Regional
+// classes of their runs (InCB Extend after a linker; Extend and ZWJ; Regional
 // Indicator), so a character of any other class cuts them, and the state
 // after it is decided by its class alone. E.g. after an Other the state is
 // the state at the start of the text, and the position after it is a boundary

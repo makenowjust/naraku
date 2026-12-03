@@ -117,7 +117,6 @@ module Unicode
       all = @classes.each_index.to_set
       any = seq # the empty text: the rule applies after anything
       ri = gcb('Regional_Indicator')
-      incb_extend_or_linker = set(incb('Extend', 'Linker'))
       [
         ['GB3', set(gcb('CR')), false, gcb('LF')],
         ['GB4', set(gcb('Control', 'CR', 'LF')), true, all],
@@ -128,8 +127,11 @@ module Unicode
         ['GB9', any, false, gcb('Extend', 'ZWJ')],
         ['GB9a', any, false, gcb('SpacingMark')],
         ['GB9b', set(gcb('Prepend')), false, all],
-        ['GB9c', seq(set(incb('Consonant')), star(incb_extend_or_linker), set(incb('Linker')),
-                     star(incb_extend_or_linker)), false, incb('Consonant')],
+        # GB9c of Unicode 18.0 looks back only to the last linker (up to 17.0,
+        # it was `Consonant [Extend Linker]* Linker [Extend Linker]*`): a
+        # consonant joins the linker before it whatever precedes the linker,
+        # also a linker of the class Other that begins a cluster.
+        ['GB9c', seq(set(incb('Linker')), star(set(incb('Extend')))), false, incb('Consonant')],
         ['GB11', seq(set(classes_where(&:ext_pict)), star(set(gcb('Extend'))), set(gcb('ZWJ'))), false,
          classes_where(&:ext_pict)],
         ['GB12', seq(set([SOT]), star(seq(set(ri), set(ri))), set(ri)), false, ri],

@@ -248,6 +248,7 @@ static const uint32_t INTERESTING_CHARS[] = {
   0x0903,   // SpacingMark
   0x0915,   // InCB Consonant
   0x094D,   // InCB Linker
+  0x1CF5,   // InCB Linker of the class Other
   0x093C,   // InCB Extend
   0x1100,   // L
   0x1161,   // V
