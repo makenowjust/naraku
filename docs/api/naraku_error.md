@@ -72,6 +72,8 @@ enum nk_error {
   NK_ERR_INVALID_FOLD_FLAGS = -531,
   NK_ERR_INVALID_NORMALIZATION_FORM = -532,
   NK_ERR_NO_ROOM = -540,
+  NK_ERR_INVALID_CHAR_NAME = -550,
+  NK_ERR_CHAR_NAME_NOT_IN_ENCODING = -551,
 };
 ```
 
@@ -145,6 +147,8 @@ The error codes are negative integers.
 - `NK_ERR_INVALID_FOLD_FLAGS` = -531: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
 - `NK_ERR_INVALID_NORMALIZATION_FORM` = -532: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
 - `NK_ERR_NO_ROOM` = -540: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
+- `NK_ERR_INVALID_CHAR_NAME` = -550: No character or named character sequence has the name.
+- `NK_ERR_CHAR_NAME_NOT_IN_ENCODING` = -551: A character of the name has no code in the charset of the encoding.
 
 ## `nk_error_t`
 
@@ -216,6 +220,8 @@ typedef enum nk_error {
   NK_ERR_INVALID_FOLD_FLAGS = -531,
   NK_ERR_INVALID_NORMALIZATION_FORM = -532,
   NK_ERR_NO_ROOM = -540,
+  NK_ERR_INVALID_CHAR_NAME = -550,
+  NK_ERR_CHAR_NAME_NOT_IN_ENCODING = -551,
 } nk_error_t;
 ```
 
