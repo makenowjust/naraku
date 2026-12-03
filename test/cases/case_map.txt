@@ -146,18 +146,18 @@ case_map_pieces UTF-8 capitalize 'ΣΑΣ ΣΑΣ' cap=2 => 'Σας σας'
 # The output is full after some characters: no error, the caller continues.
 case_map ISO-8859-1 upcase 73df cap=2 => 53 read=1 error=success
 # Not even the first character fits: nothing is read or written.
-case_map ISO-8859-1 upcase df cap=1 => - read=0 error=no_room
-case_map UTF-8 upcase 'a' cap=0 => - read=0 error=no_room
+case_map ISO-8859-1 upcase df cap=1 => - read=0 no_room=true
+case_map UTF-8 upcase 'a' cap=0 => - read=0 no_room=true
 # An empty input needs no room.
 case_map UTF-8 upcase - cap=0 => - read=0 error=success
-case_map UTF-8 upcase 'ß' cap=1 => - read=0 error=no_room modified=false
+case_map UTF-8 upcase 'ß' cap=1 => - read=0 no_room=true modified=false
 case_map UTF-8 upcase 'ß' cap=2 => 'SS' read=2 error=success modified=true
 case_map UTF-8 upcase 'aß' cap=2 => 'A' read=1 error=success modified=true
 
 # GB18030: the 1-byte `i` maps to the 4-byte `İ` (U+0130, the pointer 152 of
 # the four-byte codes) with the Turkic tailoring, within the bound.
 case_map GB18030 upcase 69 tailoring=turkic mode=consistent => 81309032 within_bound=true
-case_map GB18030 upcase 69 tailoring=turkic mode=consistent cap=3 => - read=0 error=no_room
+case_map GB18030 upcase 69 tailoring=turkic mode=consistent cap=3 => - read=0 no_room=true
 
 # Invalid input: read up to the invalid character.
 case_map UTF-8 upcase 61ff62 => 'A' read=1 error=invalid_byte_sequence modified=true

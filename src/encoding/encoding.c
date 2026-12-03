@@ -1493,7 +1493,7 @@ nk_casemap_t nk_encoding_case_map(
   // fit in `dst`; when not even the first one fits, the caller must know that
   // a larger buffer is needed.
   if (result.error == NK_SUCCESS && result.read == 0 && n > 0) {
-    result.error = NK_ERR_NO_ROOM;
+    result.no_room = true;
   }
   return result;
 }

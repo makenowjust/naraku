@@ -330,7 +330,7 @@ const char* test_normalization_disagreement(
       size_t cap = test_rng_range(&rng, 1, 12);
       test_buf_reserve(&pieces, cap);
       nk_normalize_t part = nk_encoding_normalize(enc, m, form, p + read, n - read, pieces.bytes + pieces.len, cap);
-      if (part.error == NK_ERR_NO_ROOM) {
+      if (part.no_room) {
         size_t bound = nk_encoding_normalize_bound(enc, form, n - read);
         test_buf_reserve(&pieces, bound);
         part = nk_encoding_normalize(enc, m, form, p + read, n - read, pieces.bytes + pieces.len, bound);
@@ -711,7 +711,7 @@ static void test_long_run(const void* arg) {
 
 // Normalizes `p[0..n)` from a small output, grown (doubled) when a piece
 // does not fit, continuing from where the last call stopped. Returns false on
-// an error other than NK_ERR_NO_ROOM.
+// an error.
 static bool normalize_growing(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -728,7 +728,7 @@ static bool normalize_growing(
   while (read < n) {
     test_buf_reserve(out, cap);
     nk_normalize_t r = nk_encoding_normalize(enc, m, form, p + read, n - read, out->bytes + out->len, cap);
-    if (r.error == NK_ERR_NO_ROOM) {
+    if (r.no_room) {
       cap *= 2;
       (*grows)++;
       continue;

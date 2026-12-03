@@ -31,10 +31,10 @@ Structure representing a pattern buffer.
 
 A pattern buffer is a contiguous sequence of bytes that represents a portion
 of the regex pattern. It can either be a view into the original pattern
-string (i.e., `NK_PBUF_VIEW`) or an owned buffer that has been allocated and
-needs to be freed (i.e., `NK_PBUF_OWNED`). The `type` field indicates whether
-the buffer is a view or owned, and the `bytes` and `bytes_end` fields
-indicate the range of bytes in the buffer.
+string (i.e., `NK_PBUF_VIEW`) or a buffer allocated from the arena of the
+parser (i.e., `NK_PBUF_OWNED`), e.g., for a name with escapes. Both live as
+long as the parser (and the pattern string). The `bytes` and `bytes_end`
+fields indicate the range of bytes in the buffer.
 
 ## `nk_node_base_t`
 
@@ -645,6 +645,8 @@ typedef enum {
   NK_ASSERTION_TYPE_NON_WORD_BOUNDARY,
   NK_ASSERTION_TYPE_ASCII_WORD_BOUNDARY,
   NK_ASSERTION_TYPE_NON_ASCII_WORD_BOUNDARY,
+  NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY,
+  NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY,
   NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD,
   NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD,
   NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND,
@@ -664,10 +666,12 @@ Enumeration of assertion types (e.g., `^`, `$`, `\b`, `(?=...)`).
 - `NK_ASSERTION_TYPE_NON_WORD_BOUNDARY` = 7
 - `NK_ASSERTION_TYPE_ASCII_WORD_BOUNDARY` = 8
 - `NK_ASSERTION_TYPE_NON_ASCII_WORD_BOUNDARY` = 9
-- `NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD` = 10
-- `NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD` = 11
-- `NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND` = 12
-- `NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND` = 13
+- `NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY` = 10
+- `NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY` = 11
+- `NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD` = 12
+- `NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD` = 13
+- `NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND` = 14
+- `NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND` = 15
 
 ## `struct nk_assertion_node`
 
@@ -837,47 +841,6 @@ union nk_node {
 
 Type representing a regex AST node.
 
-## `nk_pbuf_free`
-
-```c
-void nk_pbuf_free(nk_pbuf_t* pbuf);
-```
-
-Releases the memory allocated for a pattern buffer if it is owned.
-
-## `nk_pbuf_to_owned`
-
-```c
-nk_error_t nk_pbuf_to_owned(nk_pbuf_t* pbuf);
-```
-
-Converts a pattern buffer from a view to an owned copy.
-
-If the buffer is already owned, this function does nothing.
-If the buffer is a view, a copy of the data is allocated and the buffer
-is updated to be owned.
-
-## `nk_node_free`
-
-```c
-void nk_node_free(nk_node_t* node);
-```
-
-Releases the memory allocated for a regex AST node and its children
-recursively.
-
-## `nk_node_to_owned`
-
-```c
-nk_error_t nk_node_to_owned(nk_node_t* node);
-```
-
-Recursively converts all pattern buffers in the given node tree from views
-to owned copies.
-
-This is useful when the node tree needs to outlive the original pattern
-string (e.g., when the parser is freed but the AST is retained).
-
 ## `nk_parser_t`
 
 ```c
@@ -886,13 +849,18 @@ typedef struct nk_parser nk_parser_t;
 
 Type representing a regex parser.
 
-## `nk_warning_func_t`
+## `nk_parser_warning_t`
 
 ```c
-typedef void (*nk_warning_func_t)(const nk_parser_t* parser, nk_warning_t warning, size_t offset, size_t length);
+typedef struct {
+  nk_warning_t warning;
+  size_t offset;
+  size_t length;
+} nk_parser_warning_t;
 ```
 
-Type representing a warning function.
+Structure representing a warning of the parser: its kind and its place in
+the pattern (in bytes).
 
 ## `nk_capture_entry_t`
 
@@ -914,19 +882,6 @@ typedef struct {
 
 (No description.)
 
-## `NK_DEFAULT_*`
-
-6 macros without a description.
-
-```c
-#define NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION 1000000u
-#define NK_DEFAULT_BARE_BACK_REF_MAX_NUM 10000u
-#define NK_DEFAULT_MAX_CAPTURE_NUM 10000000u
-#define NK_DEFAULT_BACK_REF_MAX_NUM 10000000u
-#define NK_DEFAULT_MAX_CAPTURE_DEPTH 1000u
-#define NK_DEFAULT_MAX_PARSE_DEPTH 1000u
-```
-
 ## `struct nk_parser`
 
 ```c
@@ -934,8 +889,6 @@ struct nk_parser {
   const nk_encoding_t* enc;
   const uint8_t* pattern_bytes_begin;
   const uint8_t* pattern_bytes_end;
-  nk_warning_func_t warning_func;
-  void* user_data;
   const uint8_t* pattern_bytes;
   bool is_extended_mode;
   bool is_ignore_case;
@@ -944,20 +897,21 @@ struct nk_parser {
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
   nk_fold_flag_t fold_flags;
-  uint32_t range_quantifier_max_repetition_limit;
-  uint32_t bare_back_ref_max_num_limit;
-  uint32_t max_capture_num_limit;
-  uint32_t back_ref_max_num_limit;
-  uint32_t max_capture_depth_limit;
-  uint32_t max_parse_depth_limit;
+  nk_resource_limits_t limits;
+  nk_arena_t arena;
   bool in_unicode_escape_brace;
   uint32_t num_capture_groups;
   uint32_t parse_depth;
+  uint32_t lookbehind_depth;
   bool has_named_captures;
   nk_capture_entry_t* capture_entries;
   size_t capture_entries_len;
   size_t capture_entries_cap;
   nk_capture_names_map_t* capture_names_map;
+  nk_parser_warning_t* warnings;
+  size_t warnings_len;
+  size_t warnings_cap;
+  nk_error_t warnings_error;
   const uint8_t* error_bytes;
   const uint8_t* error_bytes_end;
 };
@@ -976,14 +930,7 @@ typedef struct {
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
   nk_fold_flag_t fold_flags;
-  uint32_t range_quantifier_max_repetition_limit;
-  uint32_t bare_back_ref_max_num_limit;
-  uint32_t max_capture_num_limit;
-  uint32_t back_ref_max_num_limit;
-  uint32_t max_capture_depth_limit;
-  uint32_t max_parse_depth_limit;
-  nk_warning_func_t warning_func;
-  void* user_data;
+  nk_resource_limits_t limits;
 } nk_parser_options_t;
 ```
 
@@ -1011,6 +958,8 @@ nk_error_t nk_parser_init(
 
 Initializes a regex parser with the given pattern and options.
 
+The pattern must live as long as the parser: the tree refers to it.
+
 ## `nk_parser_parse`
 
 ```c
@@ -1018,6 +967,9 @@ nk_error_t nk_parser_parse(nk_parser_t* parser, nk_node_t** out_node_ptr);
 ```
 
 Parses the regex pattern and builds the AST.
+
+The nodes are allocated from the arena of the parser, and live until
+`nk_parser_free` is called. They cannot be freed one by one.
 
 ## `nk_parser_postprocess`
 
@@ -1037,13 +989,23 @@ nk_node_get_resolved_capture_nums(const nk_parser_t* parser, const nk_node_t* no
 Copies resolved capture numbers for a resolved reference node
 (`back_ref`, `conditional`) into `out_capture_nums`.
 
+## `nk_parser_warnings`
+
+```c
+const nk_parser_warning_t* nk_parser_warnings(const nk_parser_t* parser, size_t* out_len);
+```
+
+Returns the warnings found by `nk_parser_parse` and
+`nk_parser_postprocess`, in the order they are found, and stores their
+number in `*out_len`. They live until the parser is freed.
+
 ## `nk_parser_free`
 
 ```c
 void nk_parser_free(nk_parser_t* parser);
 ```
 
-Releases the memory allocated for the regex parser.
+Releases the memory allocated for the regex parser, including the tree.
 
 ## Declarations without a description
 
@@ -1072,7 +1034,6 @@ Releases the memory allocated for the regex parser.
 - `struct nk_call_node`
 - `nk_capture_entry_t`
 - `NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED`
-- `NK_DEFAULT_*` (6 macros)
 - `struct nk_parser`
 - `nk_parser_options_default`
 

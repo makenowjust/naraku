@@ -7,8 +7,6 @@ const uint8_t* nk_error_message(nk_error_t err) {
     // Normal cases:
     case NK_SUCCESS:
       return NULL;
-    case NK_NO_MATCH:
-      return (const uint8_t*)"no match";
     // General errors:
     case NK_ERR_MEMORY_ALLOCATION_FAILED:
       return (const uint8_t*)"memory allocation failed";
@@ -20,7 +18,7 @@ const uint8_t* nk_error_message(nk_error_t err) {
     case NK_ERR_PARSER_BUG:
       return (const uint8_t*)"BUG: parser";
     // Parser-related errors:
-    case NK_ERR_INVALID_BYTE_SEQUENCE:
+    case NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN:
       return (const uint8_t*)"invalid byte sequence";
     case NK_ERR_INCOMPLETE_BYTE_SEQUENCE:
       return (const uint8_t*)"incomplete byte sequence";
@@ -96,8 +94,6 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"capture number is too large";
     case NK_ERR_CAPTURE_NUMBER_OUT_OF_RANGE:
       return (const uint8_t*)"capture number is out of range";
-    case NK_ERR_INCOMPLETE_CAPTURE_DEPTH:
-      return (const uint8_t*)"incomplete capture depth";
     case NK_ERR_TOO_LARGE_CAPTURE_DEPTH:
       return (const uint8_t*)"capture depth is too large";
     case NK_ERR_INCOMPLETE_SUBEXP_CALL:
@@ -138,9 +134,13 @@ const uint8_t* nk_error_message(nk_error_t err) {
     case NK_ERR_CODE_POINT_OUT_OF_RANGE:
       return (const uint8_t*)"code point is out of range";
     case NK_ERR_INVALID_CHAR_PROP_NAME:
+    case NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN:
       return (const uint8_t*)"invalid character property name";
     case NK_ERR_UNSUPPORTED_CHAR_PROPERTY:
+    case NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN:
       return (const uint8_t*)"unsupported character property";
+    case NK_ERR_INVALID_BYTE_SEQUENCE:
+      return (const uint8_t*)"invalid byte sequence";
     case NK_ERR_UNSUPPORTED_ENCODING:
       return (const uint8_t*)"the operation is not available for the encoding";
     case NK_ERR_INVALID_CASEMAP_TAILORING:
@@ -149,8 +149,6 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"invalid case folding flags";
     case NK_ERR_INVALID_NORMALIZATION_FORM:
       return (const uint8_t*)"invalid normalization form";
-    case NK_ERR_NO_ROOM:
-      return (const uint8_t*)"no room in the output buffer";
     case NK_ERR_INVALID_CHAR_NAME:
       return (const uint8_t*)"invalid character name";
     case NK_ERR_CHAR_NAME_NOT_IN_ENCODING:

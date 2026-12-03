@@ -832,6 +832,7 @@ typedef struct {
   size_t read;
   size_t written;
   nk_error_t error;
+  bool no_room;
   bool modified;
 } nk_casemap_t;
 ```
@@ -840,11 +841,13 @@ The result of `nk_encoding_case_map`.
 
 - `read`: The number of the read bytes (whole characters).
 - `written`: The number of the written bytes.
-- `error`: `NK_SUCCESS` if all the input was read or the output was full.
-  `NK_ERR_NO_ROOM` if the mapping of the first character does not fit in
-  the output (nothing is read or written; `nk_encoding_case_map_bound` of
-  the character's length is enough). `NK_ERR_INVALID_BYTE_SEQUENCE` if
-  the input has an invalid or incomplete character at `read`.
+- `error`: `NK_SUCCESS` if all the input was read, the output was full, or
+  `no_room`. `NK_ERR_INVALID_BYTE_SEQUENCE` if the input has an invalid or
+  incomplete character at `read`.
+- `no_room`: Whether the mapping of the first character does not fit in the output
+  (nothing is read or written; `nk_encoding_case_map_bound` of the
+  character's length is enough). It is not an error: the caller grows the
+  output and calls again.
 - `modified`: Whether some character was changed.
 
 ## `nk_casemap_state_t`
@@ -905,7 +908,7 @@ must extend to the end of the text.
 
 It writes whole characters only: when the mapping of the next character does
 not fit in the rest of `dst`, it stops before the character (with
-`NK_ERR_NO_ROOM` if it is the first one). Call it again with the rest of the
+`no_room` if it is the first one). Call it again with the rest of the
 input and the same `state` to continue (the same `op`, also for
 `NK_CASEMAP_CAPITALIZE`). `state` may be NULL for a text mapped in one call.
 
@@ -969,6 +972,7 @@ typedef struct {
   size_t read;
   size_t written;
   nk_error_t error;
+  bool no_room;
   bool modified;
 } nk_normalize_t;
 ```
@@ -977,15 +981,17 @@ The result of `nk_encoding_normalize`.
 
 - `read`: The number of the read bytes (up to a boundary of the normalization).
 - `written`: The number of the written bytes.
-- `error`: `NK_SUCCESS` if all the input was read or the output was full.
-  `NK_ERR_NO_ROOM` if the normalization of the first piece of the input
-  does not fit in the output (nothing is read or written;
-  `nk_encoding_normalize_bound` of the input is enough).
+- `error`: `NK_SUCCESS` if all the input was read, the output was full, or
+  `no_room`.
   `NK_ERR_INVALID_BYTE_SEQUENCE` if the input has an invalid or incomplete
   character at `read`. `NK_ERR_UNSUPPORTED_ENCODING` if the encoding has
   no normalization in the mode, and `NK_ERR_INVALID_NORMALIZATION_FORM`
   for a value out of `nk_normalization_form_t` (nothing is read or
   written).
+- `no_room`: Whether the normalization of the first piece of the input does not fit
+  in the output (nothing is read or written; `nk_encoding_normalize_bound`
+  of the input is enough). It is not an error: the caller grows the output
+  and calls again.
 - `modified`: Whether some character was changed.
 
 ## `nk_encoding_normalize`
@@ -1036,7 +1042,7 @@ read again from `src`, written to `dst` only when its whole result fits.
 
 It writes whole pieces only: when the normalization of the next piece does
 not fit in the rest of `dst`, it stops before the piece (with
-`NK_ERR_NO_ROOM` if it is the first one; the caller grows `dst` and calls it
+`no_room` if it is the first one; the caller grows `dst` and calls it
 again). The text is cut into pieces at
 the boundaries where the normalization of the text after does not depend on
 the text before, so call it again with the rest of the input (from `read`)
@@ -1074,7 +1080,7 @@ Sets `*out_normalized` to whether `src[0..n)` is in the normalization form
 the quick check properties, normalizing only the pieces where they cannot
 tell.
 
-Returns the errors of `nk_encoding_normalize` (except `NK_ERR_NO_ROOM`);
+Returns the errors of `nk_encoding_normalize`;
 `*out_normalized` is then not set. An invalid character is an error, also
 after a piece that is not normalized.
 

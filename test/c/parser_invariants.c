@@ -150,14 +150,15 @@ static void test_random_patterns(const void* arg) {
       CHECK(node == NULL, "parse of %s: a tree with the error %d", hex, (int)err);
     }
     if (err != NK_SUCCESS) {
-      // An error of the input or of the limit of the arena (not of the
-      // memory or a bug), at a place within the pattern.
+      // An error of the pattern or of a limit (not of the memory or a bug),
+      // at a place within the pattern.
+      nk_error_category_t category = nk_error_category(err);
       CHECK(
-        err <= NK_ERR_INVALID_BYTE_SEQUENCE || err == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED,
+        category == NK_ERROR_CATEGORY_PATTERN || category == NK_ERROR_CATEGORY_LIMIT,
         "parse of %s: error %d (%s)",
         hex,
         (int)err,
-        err == NK_ERR_PARSER_BUG ? "a bug of the parser" : "not an error of the input"
+        err == NK_ERR_PARSER_BUG ? "a bug of the parser" : "not an error of the pattern or a limit"
       );
       CHECK(
         parser.error_bytes == NULL ||
@@ -222,7 +223,7 @@ static void test_strict_char_prop_ascii(const void* arg) {
     err = parse_char_prop_with(enc, "(?v)\\p{Lu}", false, &ignored);
     CHECK(err == NK_SUCCESS, "encoding %zu: (?v)\\p{Lu}: %d", e, (int)err);
     err = parse_char_prop_with(enc, "\\p{Lu}", false, &ignored);
-    CHECK(err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY, "encoding %zu: \\p{Lu} without v: %d", e, (int)err);
+    CHECK(err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN, "encoding %zu: \\p{Lu} without v: %d", e, (int)err);
 
     nk_ranges_t ranges;
     // The set of the node: the char_prop of the node in the consistent charset.

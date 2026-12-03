@@ -139,8 +139,6 @@ static const char* error_name(nk_error_t err) {
   switch (err) {
     case NK_SUCCESS:
       return "success";
-    case NK_ERR_NO_ROOM:
-      return "no_room";
     case NK_ERR_INVALID_BYTE_SEQUENCE:
       return "invalid_byte_sequence";
     case NK_ERR_INVALID_CASEMAP_TAILORING:
@@ -148,8 +146,10 @@ static const char* error_name(nk_error_t err) {
     case NK_ERR_INVALID_FOLD_FLAGS:
       return "invalid_fold_flags";
     case NK_ERR_UNSUPPORTED_CHAR_PROPERTY:
+    case NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN:
       return "unsupported_char_property";
     case NK_ERR_INVALID_CHAR_PROP_NAME:
+    case NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN:
       return "invalid_char_prop_name";
     case NK_ERR_UNSUPPORTED_ENCODING:
       return "unsupported_encoding";
@@ -1052,9 +1052,9 @@ static void op_each_fold(case_call_t* call) {
 // ============================================================================
 
 // case_map ENCODING OP BYTES [tailoring=] [mode=] [cap=] => BYTES read=N
-// error=NAME modified=BOOL within_bound=BOOL (`cap` defaults to the bound;
-// without a named `read` and `error`, the whole input is read without an
-// error)
+// error=NAME no_room=BOOL modified=BOOL within_bound=BOOL (`cap` defaults to
+// the bound; without a named `read`, `error` and `no_room`, the whole input is
+// read without an error)
 static void op_case_map(case_call_t* call) {
   ENC(0);
   nk_casemap_op_t op;
@@ -1079,12 +1079,14 @@ static void op_case_map(case_call_t* call) {
   case_result_bytes(call, NULL, dst, r.written <= cap ? r.written : 0);
   case_result_int(call, "read", r.read);
   case_result_word(call, "error", error_name(r.error));
+  case_result_bool(call, "no_room", r.no_room);
   case_result_bool(call, "modified", r.modified);
   case_result_bool(call, "within_bound", r.written <= bound);
   char n_text[32];
   snprintf(n_text, sizeof(n_text), "%zu", n);
   case_expect_by_default(call, "read", n_text);
   case_expect_by_default(call, "error", "success");
+  case_expect_by_default(call, "no_room", "false");
   free(dst);
 }
 
@@ -1335,9 +1337,9 @@ static bool get_form(case_call_t* call, const char* text, nk_normalization_form_
 }
 
 // normalize ENCODING FORM BYTES [mode=] [cap=] => BYTES read=N error=NAME
-// modified=BOOL within_bound=BOOL agree=BOOL (`cap` defaults to the bound;
-// without a named `read` and `error`, the whole input is read without an
-// error; `agree`, true by default, is whether the invariants hold on the
+// no_room=BOOL modified=BOOL within_bound=BOOL agree=BOOL (`cap` defaults to
+// the bound; without a named `read`, `error` and `no_room`, the whole input is
+// read without an error; `agree`, true by default, is whether the invariants hold on the
 // input: test_normalization_disagreement)
 static void op_normalize(case_call_t* call) {
   ENC(0);
@@ -1362,6 +1364,7 @@ static void op_normalize(case_call_t* call) {
   case_result_bytes(call, NULL, dst, r.written <= cap ? r.written : 0);
   case_result_int(call, "read", r.read);
   case_result_word(call, "error", error_name(r.error));
+  case_result_bool(call, "no_room", r.no_room);
   case_result_bool(call, "modified", r.modified);
   case_result_bool(call, "within_bound", r.written <= bound);
   const char* d = (unsigned)form < 4 ? test_normalization_disagreement(enc, m, form, src, n, n) : NULL;
@@ -1373,6 +1376,7 @@ static void op_normalize(case_call_t* call) {
   snprintf(n_text, sizeof(n_text), "%zu", n);
   case_expect_by_default(call, "read", n_text);
   case_expect_by_default(call, "error", "success");
+  case_expect_by_default(call, "no_room", "false");
   case_expect_by_default(call, "agree", "true");
   free(dst);
 }

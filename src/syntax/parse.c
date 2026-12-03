@@ -241,7 +241,7 @@ static inline nk_error_t peek(nk_parser_t* parser, int8_t* out_width, uint32_t* 
     (size_t)(parser->pattern_bytes_end - parser->pattern_bytes)
   );
   if (r.status == NK_CHAR_INVALID) {
-    return NK_ERR_INVALID_BYTE_SEQUENCE;
+    return NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN;
   }
   if (r.status == NK_CHAR_INCOMPLETE) {
     return NK_ERR_INCOMPLETE_BYTE_SEQUENCE;
@@ -1464,20 +1464,23 @@ static nk_error_t resolve_char_prop(nk_parser_t* parser, const nk_pbuf_t* name_b
   while (bytes < name_buf->bytes_end) {
     nk_char_t r = nk_scheme_next(parser->enc->scheme, bytes, (size_t)(name_buf->bytes_end - bytes));
     if (r.status != NK_CHAR_VALID || r.code >= 0x80 || ascii_bytes_len >= sizeof(ascii_bytes)) {
-      return NK_ERR_INVALID_CHAR_PROP_NAME;
+      return NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN;
     }
     ascii_bytes[ascii_bytes_len++] = (uint8_t)r.code;
     bytes += r.len;
   }
 
   nk_error_t err = nk_prop_lookup(ascii_bytes, ascii_bytes_len, out_char_prop);
+  if (err == NK_ERR_INVALID_CHAR_PROP_NAME) {
+    return NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN;
+  }
   if (err != NK_SUCCESS) {
     return err;
   }
 
   nk_charset_mode_t mode = parser->char_class_is_strict ? NK_CHARSET_CONSISTENT : NK_CHARSET_COMPAT;
   if (!char_prop_name_allowed(mode, parser->enc->scheme, *out_char_prop)) {
-    return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
+    return NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN;
   }
 
   return NK_SUCCESS;
@@ -2863,7 +2866,7 @@ static nk_error_t name_to_posix_char_class(
         return NK_ERR_INCOMPLETE_BYTE_SEQUENCE;
       }
       if (r.status == NK_CHAR_INVALID) {
-        return NK_ERR_INVALID_BYTE_SEQUENCE;
+        return NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN;
       }
 
       if (r.code != *entry_name_bytes) {

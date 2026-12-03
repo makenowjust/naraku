@@ -75,7 +75,7 @@ is_normalized UTF-8 nfc - => true
 is_normalized UTF-8 nfc 'x'cc81 => true
 
 # Output too small: whole pieces only.
-normalize UTF-8 nfd 'é' cap=1 => - read=0 error=no_room
+normalize UTF-8 nfd 'é' cap=1 => - read=0 no_room=true
 normalize UTF-8 nfd 'aé' cap=2 => 'a' read=1
 normalize UTF-8 nfc 'abc'cc81 cap=2 => 'ab' read=2
 normalize UTF-8 nfc 'abc' cap=2 => 'ab' read=2
