@@ -398,6 +398,10 @@ static const char* assertion_type_name(nk_assertion_type_t type) {
       return "ascii_word_boundary";
     case NK_ASSERTION_TYPE_NON_ASCII_WORD_BOUNDARY:
       return "non_ascii_word_boundary";
+    case NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY:
+      return "grapheme_boundary";
+    case NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY:
+      return "non_grapheme_boundary";
     case NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD:
       return "positive_lookahead";
     case NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD:

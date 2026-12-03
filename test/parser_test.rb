@@ -285,6 +285,21 @@ class ParserTest < Minitest::Test
     assert_equal :non_ascii_word_boundary, result[:assertion_type]
   end
 
+  def test_assertion_grapheme_boundary
+    result = parse('\\y')
+    assert_equal :assertion, result[:type]
+    assert_equal :grapheme_boundary, result[:assertion_type]
+
+    result = parse('\\Y')
+    assert_equal :assertion, result[:type]
+    assert_equal :non_grapheme_boundary, result[:assertion_type]
+
+    # In a character class, `\y` is still the character `y`.
+    result = parse('[\\y]')
+    assert_equal :code, result[:unions][0][:items][0][:type]
+    assert_equal 'y'.ord, result[:unions][0][:items][0][:code]
+  end
+
   def test_assertion_begin_of_string
     result = parse('\A')
     assert_equal :assertion, result[:type]

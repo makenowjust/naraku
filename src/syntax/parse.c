@@ -2410,6 +2410,14 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                                                ? NK_ASSERTION_TYPE_NON_ASCII_WORD_BOUNDARY
                                                : NK_ASSERTION_TYPE_NON_WORD_BOUNDARY;
             return NK_SUCCESS;
+          case 'y':
+            out_token->type = TK_ASSERTION;
+            out_token->data.assertion.type = NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY;
+            return NK_SUCCESS;
+          case 'Y':
+            out_token->type = TK_ASSERTION;
+            out_token->data.assertion.type = NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY;
+            return NK_SUCCESS;
           case 'A':
             out_token->type = TK_ASSERTION;
             out_token->data.assertion.type = NK_ASSERTION_TYPE_BEGIN_OF_STRING;
