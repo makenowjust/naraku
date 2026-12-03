@@ -15,10 +15,6 @@ Naraku is a Ruby/Onigmo-compatible regular expression engine implemented in C.
     - node handling: `src/syntax/node.c`
 - `ext/naraku/`, `lib/`
   - CRuby extension used as the entry point of the tests (like Prism's `ext/prism`).
-- `ruby-prototype/`
-  - Ruby-side prototyping code (VM/compiler experiments and bridge utilities).
-  - `ruby-prototype/lib/naraku_ruby/`: CRuby-side helper code; calls Naraku through the CRuby extension.
-  - `ruby-prototype/test/`: prototype tests (run via top-level Rake task).
 - `test/`
   - Minitest tests through the CRuby extension; they check expected values and invariants (not the behavior of CRuby).
 
@@ -28,10 +24,8 @@ Naraku is a Ruby/Onigmo-compatible regular expression engine implemented in C.
   - encoding layer (multiple encodings)
   - parser/lexer and AST construction
   - parser warning callback pipeline to Ruby
-- In progress:
-  - regex VM/compiler prototyping in Ruby
 - Not implemented yet:
-  - production VM/compiler in C
+  - regex compiler and VM
 
 ## Build and test commands
 
@@ -42,8 +36,6 @@ Naraku is a Ruby/Onigmo-compatible regular expression engine implemented in C.
 - Tests:
   - `bundle exec rake naraku:test_cruby`
   - with ASan: `bundle exec rake naraku:test_cruby_asan`
-- Ruby prototype test:
-  - `bundle exec rake ruby_prototype:test`
 - Lint:
   - `bundle exec rake lint`
 - Format (C + Ruby):

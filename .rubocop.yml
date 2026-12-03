@@ -5,7 +5,6 @@ AllCops:
   Include:
     - 'Gemfile'
     - 'Rakefile'
-    - 'ruby-prototype/**/*'
     - 'tools/**/*'
     - 'lib/**/*'
     - 'ext/**/*.rb'
@@ -13,8 +12,6 @@ AllCops:
   Exclude:
     - 'build/**/*'
     - '.ruby-lsp/**/*'
-    - 'ruby-prototype/benchmark/data/**/*'
-    - 'ruby-prototype/benchmark/results/**/*'
     - 'tools/compat/mappings/**/*'
     - 'test/c/**/*'
     - 'test/cases/**/*'
@@ -30,7 +27,6 @@ Metrics/AbcSize:
   Max: 220
   Exclude:
     - 'test/**/*'
-    - 'ruby-prototype/test/**/*'
 
 Metrics/BlockLength:
   Max: 60
@@ -42,7 +38,6 @@ Metrics/ClassLength:
   Max: 500
   Exclude:
     - 'test/**/*'
-    - 'ruby-prototype/test/**/*'
 
 Metrics/CyclomaticComplexity:
   Max: 50

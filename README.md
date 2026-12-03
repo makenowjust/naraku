@@ -12,8 +12,7 @@ It is aimed to be a successor to Oniguruma (鬼車) and Onigmo (鬼雲).
 **NOTE**: This project is in the early stages of development.
 
 - Implemented: encoding API (schemes and charsets; see `docs/ja/design/encoding-design/`) and parser.
-- In progress: regular expression VM/compiler design and prototyping (currently in Ruby).
-- Not yet implemented: production VM/compiler in C.
+- Not yet implemented: regular expression compiler and VM.
 
 ## Build
 
@@ -53,37 +52,12 @@ The compat charsets are made at build time from `tools/compat/NAME.extracted.txt
 and `tools/compat/NAME.fixes.txt` (the fixes listed in
 `docs/ja/design/encoding-design/behavior-changes.md`).
 
-## Ruby prototype
-
-- Prototype code is placed under `ruby-prototype/`.
-  - Library code: `ruby-prototype/lib`
-  - Tests: `ruby-prototype/test`
+## Development
 
 Bundler setup (project root):
 
 ```sh
 bundle install
-```
-
-The prototype calls Naraku's C parser through the CRuby extension:
-
-```sh
-bundle exec rake ruby_prototype:test
-```
-
-Run DFA profiling (outputs under `ruby-prototype/benchmark/results/profiles`):
-
-```sh
-bundle exec rake ruby_prototype:benchmark:profile
-```
-
-Compare two benchmark JSON files:
-
-```sh
-bundle exec ruby ruby-prototype/benchmark/compare_results.rb \
-  ruby-prototype/benchmark/results/plain.before.json \
-  ruby-prototype/benchmark/results/plain.json \
-  --name-before=before --name-after=after
 ```
 
 Lint:
