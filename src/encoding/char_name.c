@@ -78,6 +78,10 @@ static bool normalize(const uint8_t* name, size_t n, uint8_t* key, size_t* out_l
 
 // Whether `key[0..len)` begins with the string `prefix`; sets `*rest` after it.
 static bool starts_with(const uint8_t* key, size_t len, const char* prefix, size_t* rest) {
+  // Most of the prefixes differ from the key at the first byte.
+  if (prefix[0] != '\0' && (len == 0 || key[0] != (uint8_t)prefix[0])) {
+    return false;
+  }
   size_t k = strlen(prefix);
   if (k > len || memcmp(key, prefix, k) != 0) {
     return false;
