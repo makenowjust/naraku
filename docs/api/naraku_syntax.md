@@ -952,6 +952,7 @@ An entry of the table of the captures: the numbers of the groups of a name
 struct nk_parser {
   const nk_encoding_t* enc;
   nk_scheme_t scheme;
+  bool ascii_compatible;
   const uint8_t* pattern_bytes_begin;
   const uint8_t* pattern_bytes_end;
   const uint8_t* pattern_bytes;
@@ -1062,10 +1063,11 @@ of a range with an end of `\x{...}`). It also has no limit of the size of
 the tree (`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` only for its own records).
 
 The same as the parser: the error and its place (`error_bytes`,
-`error_bytes_end`), the warnings (`nk_parser_warnings`), and on success the
-table of the captures (`num_capture_groups`, `has_named_captures`,
-`capture_entries`, whose names are in the order of their first groups). A
-parser checks its pattern once.
+`error_bytes_end`), the warnings (`nk_parser_warnings`), and on success
+`num_capture_groups`, `has_named_captures`, and with the names the table of
+the captures (`capture_entries`, whose names are in the order of their first
+groups; without the names, the table is empty). A parser checks its pattern
+once.
 
 ## `nk_parser_parse`
 

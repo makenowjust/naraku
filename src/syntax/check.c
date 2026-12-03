@@ -713,6 +713,23 @@ static inline bool ends_concat(const token_t* tok) {
   return tok->type == TK_ALT || tok->type == TK_GROUP_CLOSE || tok->type == TK_END;
 }
 
+// Checks an element of a sequence. A literal (most of a pattern) is read
+// here, without the steps of a quantifier and an atom, when their depths are
+// within the limit (so that the error of the limit is the same).
+static inline nk_error_t check_element(checker_t* checker, token_t* tok, bool* out_is_assertion) {
+  nk_parser_t* parser = checker->parser;
+  if (tok->type != TK_LITERAL || parser->parse_depth + 2 > parser->limits.max_parse_depth) {
+    return check_quantifier(checker, tok, out_is_assertion);
+  }
+
+  *out_is_assertion = false;
+  nk_error_t err = ink_lex(parser, tok);
+  while (err == NK_SUCCESS && tok->type == TK_QUANTIFIER) {
+    err = ink_lex(parser, tok);
+  }
+  return err;
+}
+
 static nk_error_t check_concat_impl(checker_t* checker, token_t* tok, bool* out_is_assertion) {
   *out_is_assertion = false;
   if (ends_concat(tok)) {
@@ -723,7 +740,7 @@ static nk_error_t check_concat_impl(checker_t* checker, token_t* tok, bool* out_
   // not an assertion (the literals in a row are one element, but not an
   // assertion either).
   bool is_assertion = false;
-  nk_error_t err = check_quantifier(checker, tok, &is_assertion);
+  nk_error_t err = check_element(checker, tok, &is_assertion);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -733,7 +750,7 @@ static nk_error_t check_concat_impl(checker_t* checker, token_t* tok, bool* out_
   }
 
   while (true) {
-    err = check_quantifier(checker, tok, &is_assertion);
+    err = check_element(checker, tok, &is_assertion);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -808,20 +825,9 @@ static nk_error_t build_capture_entries(checker_t* checker) {
       }
     }
     parser->num_capture_groups = (uint32_t)checker->group_names_len;
-    return NK_SUCCESS;
   }
-
-  for (uint32_t capture_num = 1; capture_num <= parser->num_capture_groups; capture_num++) {
-    size_t entry_index = SIZE_MAX;
-    nk_error_t err = ink_append_capture_entry(parser, &entry_index);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    err = ink_append_capture_num(&parser->arena, &parser->capture_entries[entry_index], capture_num);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-  }
+  // Without the names, the table is not made: the group of the number `n` is
+  // the `n`-th, which `num_capture_groups` tells.
   return NK_SUCCESS;
 }
 

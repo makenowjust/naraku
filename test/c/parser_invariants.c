@@ -295,10 +295,11 @@ static bool compare_light_parser(
         );
       }
       if (full_err == NK_SUCCESS && light_err == NK_SUCCESS) {
+        // Without the names, the light parser makes no table.
         bool same_table = full.num_capture_groups == light.num_capture_groups &&
                           full.has_named_captures == light.has_named_captures &&
-                          full.capture_entries_len == light.capture_entries_len;
-        for (size_t i = 0; same_table && i < full.capture_entries_len; i++) {
+                          (full.has_named_captures ? full.capture_entries_len : 0) == light.capture_entries_len;
+        for (size_t i = 0; same_table && i < light.capture_entries_len; i++) {
           const nk_capture_entry_t* a = &full.capture_entries[i];
           const nk_capture_entry_t* b = &light.capture_entries[i];
           same_table = same_pbuf(&a->name_buf, &b->name_buf) && a->capture_nums_len == b->capture_nums_len &&

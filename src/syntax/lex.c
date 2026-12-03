@@ -50,6 +50,13 @@ static inline nk_error_t peek(nk_parser_t* parser, int8_t* out_width, uint32_t* 
     return NK_ERR_UNEXPECTED_END_OF_PATTERN;
   }
 
+  // Most of a pattern is ASCII: read it without a call.
+  if (parser->ascii_compatible && *parser->pattern_bytes < 0x80) {
+    *out_width = 1;
+    *out_code = *parser->pattern_bytes;
+    return NK_SUCCESS;
+  }
+
   nk_char_t r =
     nk_scheme_next(parser->scheme, parser->pattern_bytes, (size_t)(parser->pattern_bytes_end - parser->pattern_bytes));
   if (r.status == NK_CHAR_INVALID) {
@@ -2492,7 +2499,45 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
   return NK_ERR_PARSER_BUG;  // unreachable
 }
 
+// The ASCII characters with a meaning outside a class (`]` for its warning);
+// the spaces and `#` only in the extended mode.
+static const bool lex_special_ascii[0x80] = {
+  ['\\'] = true,
+  ['['] = true,
+  [']'] = true,
+  ['.'] = true,
+  ['^'] = true,
+  ['$'] = true,
+  ['|'] = true,
+  ['*'] = true,
+  ['+'] = true,
+  ['?'] = true,
+  ['{'] = true,
+  ['('] = true,
+  [')'] = true,
+};
+
+static inline bool is_extended_mode_special(uint8_t c) {
+  return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '#';
+}
+
 nk_error_t ink_lex(nk_parser_t* parser, token_t* out_token) {
+  // Most of a pattern is the ASCII characters without a meaning: a literal of
+  // one byte.
+  const uint8_t* bytes = parser->pattern_bytes;
+  if (
+    bytes < parser->pattern_bytes_end && *bytes < 0x80 && parser->ascii_compatible && !lex_special_ascii[*bytes] &&
+    !parser->in_unicode_escape_brace && !(parser->is_extended_mode && is_extended_mode_special(*bytes))
+  ) {
+    parser->pattern_bytes = bytes + 1;
+    out_token->type = TK_LITERAL;
+    out_token->span_bytes = bytes;
+    out_token->span_bytes_end = bytes + 1;
+    out_token->data.literal.bytes = bytes;
+    out_token->data.literal.bytes_end = bytes + 1;
+    return NK_SUCCESS;
+  }
+
   nk_error_t err = lex_impl(parser, out_token);
   if (err != NK_SUCCESS) {
     // If an error location is not set yet, we set it to the current position for better error

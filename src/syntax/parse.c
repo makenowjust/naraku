@@ -19,6 +19,7 @@ static nk_error_t parser_init(
   }
   out_parser->enc = enc;
   out_parser->scheme = scheme;
+  out_parser->ascii_compatible = (nk_scheme_info(scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   out_parser->pattern_bytes_begin = pattern_bytes;
   out_parser->pattern_bytes_end = pattern_bytes_end;
 

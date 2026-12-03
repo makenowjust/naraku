@@ -42,8 +42,8 @@ Minitest::Test.singleton_class.prepend(NarakuTestShard) if ENV.key?('NARAKU_TEST
 
 # The light parser (`Naraku::Parser#check`) decides as the parser
 # (`Naraku::Parser#parse`): the same error at the same place, the same
-# warnings, and the same table of the captures, except for the errors that
-# need the data of the names.
+# warnings, and the same table of the captures (only with the names), except
+# for the errors that need the data of the names.
 module NarakuLightParserCheck
   NAME_ERROR_MESSAGES = [
     'invalid character property name',
@@ -82,7 +82,10 @@ module NarakuLightParserCheck
     end
     assert_nil error_summary(light_error), "the light parser: #{pattern.inspect}"
 
-    %i[num_capture_groups has_named_captures capture_entries capture_names_map].each do |name|
+    names = %i[num_capture_groups has_named_captures]
+    # Without the names, the light parser makes no table of the captures.
+    names += %i[capture_entries capture_names_map] if full.has_named_captures
+    names.each do |name|
       assert_equal full.public_send(name), light.public_send(name), "the light parser: #{name} of #{pattern.inspect}"
     end
   end
