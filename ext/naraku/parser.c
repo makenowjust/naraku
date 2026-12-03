@@ -140,8 +140,10 @@ static VALUE warnings_to_a(const nk_parser_t* parser) {
   return ary;
 }
 
-// Returns `[{capture_nums: [...]}, ...]`.
-static VALUE capture_entries_to_a(const nk_parser_t* parser) {
+// Returns `[{name:, capture_nums: [...]}, ...]` (`name` is `nil` without the
+// names).
+static VALUE capture_entries_to_a(const parser_data_t* data) {
+  const nk_parser_t* parser = &data->parser;
   VALUE ary = rb_ary_new_capa((long)parser->capture_entries_len);
   for (size_t i = 0; i < parser->capture_entries_len; i++) {
     const nk_capture_entry_t* entry = &parser->capture_entries[i];
@@ -149,7 +151,13 @@ static VALUE capture_entries_to_a(const nk_parser_t* parser) {
     for (size_t j = 0; j < entry->capture_nums_len; j++) {
       rb_ary_push(capture_nums, UINT2NUM(entry->capture_nums[j]));
     }
+    VALUE name = Qnil;
+    if (parser->has_named_captures) {
+      name = rb_str_new((const char*)entry->name_buf.bytes, (long)(entry->name_buf.bytes_end - entry->name_buf.bytes));
+      rb_enc_associate_index(name, data->encindex);
+    }
     VALUE h = rb_hash_new();
+    rb_hash_aset(h, ID2SYM(rb_intern("name")), name);
     rb_hash_aset(h, ID2SYM(rb_intern("capture_nums")), capture_nums);
     rb_ary_push(ary, h);
   }
@@ -649,12 +657,65 @@ static VALUE parser_parse(VALUE self) {
 
   rb_ivar_set(self, rb_intern("@num_capture_groups"), UINT2NUM(parser->num_capture_groups));
   rb_ivar_set(self, rb_intern("@has_named_captures"), NK_RBOOL(parser->has_named_captures));
-  rb_ivar_set(self, rb_intern("@capture_entries"), capture_entries_to_a(parser));
+  rb_ivar_set(self, rb_intern("@capture_entries"), capture_entries_to_a(data));
   rb_ivar_set(self, rb_intern("@capture_names_map"), capture_names_map_to_h(data));
   to_h_encindex = data->encindex;
   VALUE result = node_to_h_impl(parser, node);
   release_parser(data);
   return result;
+}
+
+// ----------------------------------------------------------------------------
+// `Naraku::Parser#check`
+// ----------------------------------------------------------------------------
+
+// Checks the pattern by the light parser (`nk_parser_check`), with the scheme
+// of the encoding only, in place of `parse` (once): returns `nil`, and sets
+// the warnings and the information of the captures as `parse` does. Raises
+// `Naraku::ParseError` on an error.
+static VALUE parser_check(VALUE self) {
+  parser_data_t* data = parser_get(self);
+  if (!data->initialized) {
+    rb_raise(rb_eRuntimeError, "the pattern is already parsed");
+  }
+
+  // A parser of the same pattern and options, without the charset.
+  const nk_parser_t* full = &data->parser;
+  nk_parser_options_t options = {
+    .is_extended_mode = full->is_extended_mode,
+    .is_ignore_case = full->is_ignore_case,
+    .dot_allows_newline = full->dot_allows_newline,
+    .char_type_is_ascii_only = full->char_type_is_ascii_only,
+    .posix_char_class_is_ascii_only = full->posix_char_class_is_ascii_only,
+    .fold_flags = full->fold_flags,
+    .class_sets = full->class_sets,
+    .unicode_consistent = full->unicode_consistent,
+    .strict_escapes = full->strict_escapes,
+    .limits = full->limits,
+  };
+  nk_parser_t light;
+  nk_error_t err =
+    nk_parser_init_scheme(full->scheme, full->pattern_bytes_begin, full->pattern_bytes_end, options, &light);
+  if (err != NK_SUCCESS) {
+    naraku_raise_error(err);
+  }
+  nk_parser_free(&data->parser);
+  data->parser = light;
+
+  err = nk_parser_check(&data->parser);
+  rb_ivar_set(self, rb_intern("@warnings"), warnings_to_a(&data->parser));
+  if (err != NK_SUCCESS) {
+    VALUE error = new_parse_error(self, data, err);
+    release_parser(data);
+    rb_exc_raise(error);
+  }
+
+  rb_ivar_set(self, rb_intern("@num_capture_groups"), UINT2NUM(data->parser.num_capture_groups));
+  rb_ivar_set(self, rb_intern("@has_named_captures"), NK_RBOOL(data->parser.has_named_captures));
+  rb_ivar_set(self, rb_intern("@capture_entries"), capture_entries_to_a(data));
+  rb_ivar_set(self, rb_intern("@capture_names_map"), capture_names_map_to_h(data));
+  release_parser(data);
+  return Qnil;
 }
 
 // ============================================================================
@@ -668,6 +729,7 @@ void Init_naraku_parser(void) {
   rb_undef_alloc_func(naraku_cParser);
   rb_define_singleton_method(naraku_cParser, "_new", parser_s_new, 3);
   rb_define_method(naraku_cParser, "parse", parser_parse, 0);
+  rb_define_method(naraku_cParser, "check", parser_check, 0);
 
   rb_define_const(
     naraku_cParser,

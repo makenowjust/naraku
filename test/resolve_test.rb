@@ -5,7 +5,10 @@ require_relative 'test_helper'
 # The resolution of the names and the references, which `Parser#parse` does
 # after parsing.
 class ResolveTest < Minitest::Test
+  include NarakuLightParserCheck
+
   def assert_resolve_error(pattern, message, offset:, length:)
+    assert_light_parser_agrees(pattern)
     parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern)
     begin
       parser.parse

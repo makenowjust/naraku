@@ -5,195 +5,6 @@
 #include <stdint.h>
 #include <string.h>
 
-#define CAPTURE_NAMES_MAP_MIN_BUCKETS 16
-
-static inline bool checked_add_size(size_t left, size_t right, size_t* out) {
-  if (left > SIZE_MAX - right) {
-    return false;
-  }
-  *out = left + right;
-  return true;
-}
-
-static inline bool checked_mul_size(size_t left, size_t right, size_t* out) {
-  if (left != 0 && right > SIZE_MAX / left) {
-    return false;
-  }
-  *out = left * right;
-  return true;
-}
-
-static inline bool can_mul_size(size_t left, size_t right) {
-  return left == 0 || right <= SIZE_MAX / left;
-}
-
-static inline bool should_rehash_after_put(const nk_capture_names_map_t* map, bool* out_should_rehash) {
-  size_t used_after_put = 0;
-  if (!checked_add_size(map->buckets_used, 1, &used_after_put)) {
-    return false;
-  }
-
-  // Rehash threshold is 70%: ceil(map->buckets_len * 7 / 10), computed without overflow.
-  size_t q = map->buckets_len / 10;
-  size_t r = map->buckets_len % 10;
-
-  size_t base = 0;
-  if (!checked_mul_size(q, 7, &base)) {
-    return false;
-  }
-  size_t threshold = 0;
-  if (!checked_add_size(base, (r * 7 + 9) / 10, &threshold)) {
-    return false;
-  }
-
-  *out_should_rehash = used_after_put >= threshold;
-  return true;
-}
-
-static bool pbuf_equal(const nk_pbuf_t* left, const nk_pbuf_t* right) {
-  size_t left_len = (size_t)(left->bytes_end - left->bytes);
-  size_t right_len = (size_t)(right->bytes_end - right->bytes);
-  return left_len == right_len && memcmp(left->bytes, right->bytes, left_len) == 0;
-}
-
-static uint64_t pbuf_hash(const nk_pbuf_t* pbuf) {
-  uint64_t h = 1469598103934665603ULL;
-  for (const uint8_t* p = pbuf->bytes; p < pbuf->bytes_end; p++) {
-    h ^= *p;
-    h *= 1099511628211ULL;
-  }
-  return h;
-}
-
-static nk_error_t capture_names_map_init(nk_arena_t* arena, nk_capture_names_map_t** out_map) {
-  nk_capture_names_map_t* map = NULL;
-  nk_error_t err = ink_arena_alloc(arena, sizeof(nk_capture_names_map_t), (void**)&map);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  if (!can_mul_size(CAPTURE_NAMES_MAP_MIN_BUCKETS, sizeof(ink_capture_names_map_bucket_t))) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
-  err = ink_arena_calloc(
-    arena,
-    CAPTURE_NAMES_MAP_MIN_BUCKETS * sizeof(ink_capture_names_map_bucket_t),
-    (void**)&map->buckets
-  );
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  map->buckets_len = CAPTURE_NAMES_MAP_MIN_BUCKETS;
-  map->buckets_used = 0;
-  *out_map = map;
-  return NK_SUCCESS;
-}
-
-static nk_error_t capture_names_map_rehash(nk_arena_t* arena, nk_capture_names_map_t* map, size_t new_len) {
-  if (new_len == 0) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
-
-  ink_capture_names_map_bucket_t* old_buckets = map->buckets;
-  size_t old_len = map->buckets_len;
-  if (!can_mul_size(new_len, sizeof(ink_capture_names_map_bucket_t))) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
-  ink_capture_names_map_bucket_t* new_buckets = NULL;
-  nk_error_t err = ink_arena_calloc(arena, new_len * sizeof(ink_capture_names_map_bucket_t), (void**)&new_buckets);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-
-  map->buckets = new_buckets;
-  map->buckets_len = new_len;
-  map->buckets_used = 0;
-
-  for (size_t i = 0; i < old_len; i++) {
-    ink_capture_names_map_bucket_t* old = &old_buckets[i];
-    if (!old->in_use) {
-      continue;
-    }
-
-    uint64_t h = pbuf_hash(&old->name_buf);
-    size_t index = (size_t)(h % map->buckets_len);
-    while (map->buckets[index].in_use) {
-      index = (index + 1) % map->buckets_len;
-    }
-    map->buckets[index] = *old;
-    map->buckets[index].in_use = true;
-    map->buckets_used++;
-  }
-
-  return NK_SUCCESS;
-}
-
-static nk_error_t
-capture_names_map_get(const nk_capture_names_map_t* map, const nk_pbuf_t* name_buf, size_t* out_index) {
-  if (map == NULL || map->buckets_len == 0) {
-    return NK_ERR_UNDEFINED_BACK_REF;
-  }
-
-  uint64_t h = pbuf_hash(name_buf);
-  size_t index = (size_t)(h % map->buckets_len);
-  for (size_t i = 0; i < map->buckets_len; i++) {
-    const ink_capture_names_map_bucket_t* bucket = &map->buckets[index];
-    if (!bucket->in_use) {
-      return NK_ERR_UNDEFINED_BACK_REF;
-    }
-
-    if (pbuf_equal(&bucket->name_buf, name_buf)) {
-      *out_index = bucket->capture_entry_index;
-      return NK_SUCCESS;
-    }
-    index = (index + 1) % map->buckets_len;
-  }
-
-  return NK_ERR_UNDEFINED_BACK_REF;
-}
-
-static nk_error_t capture_names_map_put(
-  nk_arena_t* arena,
-  nk_capture_names_map_t* map,
-  const nk_pbuf_t* name_buf,
-  size_t capture_entry_index
-) {
-  bool rehash = false;
-  if (!should_rehash_after_put(map, &rehash)) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
-  if (rehash) {
-    size_t new_buckets_len = 0;
-    if (!checked_mul_size(map->buckets_len, 2, &new_buckets_len)) {
-      return NK_ERR_MEMORY_ALLOCATION_FAILED;
-    }
-    nk_error_t err = capture_names_map_rehash(arena, map, new_buckets_len);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-  }
-
-  uint64_t h = pbuf_hash(name_buf);
-  size_t index = (size_t)(h % map->buckets_len);
-  for (size_t i = 0; i < map->buckets_len; i++) {
-    ink_capture_names_map_bucket_t* bucket = &map->buckets[index];
-    if (!bucket->in_use) {
-      bucket->name_buf = *name_buf;
-      bucket->capture_entry_index = capture_entry_index;
-      bucket->in_use = true;
-      map->buckets_used++;
-      return NK_SUCCESS;
-    }
-
-    if (pbuf_equal(&bucket->name_buf, name_buf)) {
-      bucket->capture_entry_index = capture_entry_index;
-      return NK_SUCCESS;
-    }
-
-    index = (index + 1) % map->buckets_len;
-  }
-  return NK_ERR_INTERNAL_ERROR;
-}
-
 static inline void set_error_span_from_node(nk_parser_t* parser, nk_node_t* node) {
   parser->error_bytes = parser->pattern_bytes_begin + node->base.span_offset;
   parser->error_bytes_end = parser->error_bytes + node->base.span_length;
@@ -637,95 +448,6 @@ static nk_error_t resolve_char_class_node(nk_parser_t* parser, nk_node_t* node) 
   );
 }
 
-static void clear_capture_data(nk_parser_t* parser) {
-  // The old data stays in the arena until the parser is freed.
-  parser->capture_entries = NULL;
-  parser->capture_entries_len = 0;
-  parser->capture_entries_cap = 0;
-  parser->capture_names_map = NULL;
-}
-
-static nk_error_t append_capture_num(nk_arena_t* arena, nk_capture_entry_t* entry, uint32_t capture_num) {
-  if (entry->capture_nums_len >= entry->capture_nums_cap) {
-    size_t new_cap = 0;
-    if (entry->capture_nums_cap == 0) {
-      new_cap = 4;
-    } else {
-      if (!checked_mul_size(entry->capture_nums_cap, 2, &new_cap)) {
-        return NK_ERR_MEMORY_ALLOCATION_FAILED;
-      }
-    }
-    size_t alloc_size = 0;
-    if (!checked_mul_size(new_cap, sizeof(uint32_t), &alloc_size)) {
-      return NK_ERR_MEMORY_ALLOCATION_FAILED;
-    }
-    nk_error_t err =
-      ink_arena_grow(arena, (void**)&entry->capture_nums, entry->capture_nums_cap * sizeof(uint32_t), alloc_size);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    entry->capture_nums_cap = new_cap;
-  }
-  if (entry->capture_nums_len == SIZE_MAX) {
-    return NK_ERR_TOO_MANY_CAPTURE_GROUPS;
-  }
-  entry->capture_nums[entry->capture_nums_len++] = capture_num;
-  return NK_SUCCESS;
-}
-
-static nk_error_t append_capture_entry(nk_parser_t* parser, size_t* out_index) {
-  if (parser->capture_entries_len >= parser->capture_entries_cap) {
-    size_t new_cap = 0;
-    if (parser->capture_entries_cap == 0) {
-      new_cap = 8;
-    } else {
-      if (!checked_mul_size(parser->capture_entries_cap, 2, &new_cap)) {
-        return NK_ERR_MEMORY_ALLOCATION_FAILED;
-      }
-    }
-    size_t alloc_size = 0;
-    if (!checked_mul_size(new_cap, sizeof(nk_capture_entry_t), &alloc_size)) {
-      return NK_ERR_MEMORY_ALLOCATION_FAILED;
-    }
-    nk_error_t err = ink_arena_grow(
-      &parser->arena,
-      (void**)&parser->capture_entries,
-      parser->capture_entries_cap * sizeof(nk_capture_entry_t),
-      alloc_size
-    );
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    parser->capture_entries_cap = new_cap;
-  }
-  if (parser->capture_entries_len == SIZE_MAX) {
-    return NK_ERR_TOO_MANY_CAPTURE_GROUPS;
-  }
-  *out_index = parser->capture_entries_len;
-  parser->capture_entries[parser->capture_entries_len] = (nk_capture_entry_t){0};
-  parser->capture_entries_len++;
-  return NK_SUCCESS;
-}
-
-static nk_error_t get_or_add_capture_entry_for_name(nk_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index) {
-  if (parser->capture_names_map == NULL) {
-    nk_error_t err = capture_names_map_init(&parser->arena, &parser->capture_names_map);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-  }
-
-  if (capture_names_map_get(parser->capture_names_map, name_buf, out_index) == NK_SUCCESS) {
-    return NK_SUCCESS;
-  }
-
-  nk_error_t err = append_capture_entry(parser, out_index);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  return capture_names_map_put(&parser->arena, parser->capture_names_map, name_buf, *out_index);
-}
-
 static nk_error_t set_capture_num_impl(nk_node_t* node, uint32_t* next_capture_num) {
   if (node == NULL) {
     return NK_SUCCESS;
@@ -841,11 +563,11 @@ static nk_error_t collect_named_capture_entries_impl(nk_parser_t* parser, nk_nod
     case NK_NODE_TYPE_CAPTURE:
     {
       size_t entry_index = SIZE_MAX;
-      nk_error_t err = get_or_add_capture_entry_for_name(parser, &node->capture.name_buf, &entry_index);
+      nk_error_t err = ink_capture_entry_for_name(parser, &node->capture.name_buf, &entry_index);
       if (err != NK_SUCCESS) {
         return err;
       }
-      err = append_capture_num(&parser->arena, &parser->capture_entries[entry_index], node->capture.capture_num);
+      err = ink_append_capture_num(&parser->arena, &parser->capture_entries[entry_index], node->capture.capture_num);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -895,23 +617,16 @@ static nk_error_t build_capture_entries(nk_parser_t* parser, nk_node_t* root_nod
 
   for (uint32_t capture_num = 1; capture_num <= parser->num_capture_groups; capture_num++) {
     size_t entry_index = SIZE_MAX;
-    nk_error_t err = append_capture_entry(parser, &entry_index);
+    nk_error_t err = ink_append_capture_entry(parser, &entry_index);
     if (err != NK_SUCCESS) {
       return err;
     }
-    err = append_capture_num(&parser->arena, &parser->capture_entries[entry_index], capture_num);
+    err = ink_append_capture_num(&parser->arena, &parser->capture_entries[entry_index], capture_num);
     if (err != NK_SUCCESS) {
       return err;
     }
   }
   return NK_SUCCESS;
-}
-
-static nk_error_t find_capture_entry_index(nk_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index) {
-  if (parser->capture_names_map == NULL) {
-    return NK_ERR_UNDEFINED_BACK_REF;
-  }
-  return capture_names_map_get(parser->capture_names_map, name_buf, out_index);
 }
 
 static inline bool is_valid_numeric_capture_ref(const nk_parser_t* parser, uint32_t capture_num) {
@@ -982,7 +697,7 @@ static nk_error_t resolve_back_ref(nk_parser_t* parser, nk_node_t* node) {
       return NK_ERR_INVALID_BACK_REF;
     }
     size_t entry_index = SIZE_MAX;
-    if (find_capture_entry_index(parser, &node->back_ref.name_buf, &entry_index) != NK_SUCCESS) {
+    if (ink_find_capture_entry(parser, &node->back_ref.name_buf, &entry_index) != NK_SUCCESS) {
       set_error_span_from_node(parser, node);
       return NK_ERR_UNDEFINED_BACK_REF;
     }
@@ -1013,7 +728,7 @@ static nk_error_t resolve_conditional(nk_parser_t* parser, nk_node_t* node) {
       return NK_ERR_INVALID_CONDITIONAL_GROUP;
     }
     size_t entry_index = SIZE_MAX;
-    if (find_capture_entry_index(parser, &node->conditional.name_buf, &entry_index) != NK_SUCCESS) {
+    if (ink_find_capture_entry(parser, &node->conditional.name_buf, &entry_index) != NK_SUCCESS) {
       set_error_span_from_node(parser, node);
       return NK_ERR_UNDEFINED_CONDITIONAL_REF;
     }
@@ -1049,7 +764,7 @@ static nk_error_t resolve_call(nk_parser_t* parser, nk_node_t* node) {
       return NK_ERR_INVALID_SUBEXP_CALL;
     }
     size_t entry_index = SIZE_MAX;
-    if (find_capture_entry_index(parser, &node->call.name_buf, &entry_index) != NK_SUCCESS) {
+    if (ink_find_capture_entry(parser, &node->call.name_buf, &entry_index) != NK_SUCCESS) {
       set_error_span_from_node(parser, node);
       return NK_ERR_UNDEFINED_SUBEXP_CALL;
     }
@@ -1150,9 +865,12 @@ static nk_error_t resolve_refs(nk_parser_t* parser, nk_node_t* root_node) {
 }
 
 nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node) {
+  if (parser->enc == NULL) {
+    return NK_ERR_PARSER_WITHOUT_CHARSET;
+  }
   parser->error_bytes = NULL;
   parser->error_bytes_end = NULL;
-  clear_capture_data(parser);
+  ink_clear_capture_data(parser);
   clear_resolved_refs_impl(root_node);
 
   nk_error_t err = set_capture_num(parser, root_node);

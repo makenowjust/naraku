@@ -65,4 +65,36 @@ struct nk_capture_names_map {
   size_t buckets_used;
 };
 
+// ==========================================================================
+//
+// src/syntax/captures.c
+//
+// ==========================================================================
+
+/**
+ * Clears the table of the captures of `parser` (the entries and the map of
+ * the names).
+ */
+void ink_clear_capture_data(nk_parser_t* parser);
+
+/**
+ * Appends an empty entry to the table of the captures, at `*out_index`.
+ */
+nk_error_t ink_append_capture_entry(nk_parser_t* parser, size_t* out_index);
+
+/**
+ * Appends the number of a group to an entry.
+ */
+nk_error_t ink_append_capture_num(nk_arena_t* arena, nk_capture_entry_t* entry, uint32_t capture_num);
+
+/**
+ * Finds the entry of the name, or appends one for it, at `*out_index`.
+ */
+nk_error_t ink_capture_entry_for_name(nk_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index);
+
+/**
+ * Finds the entry of the name (`NK_ERR_UNDEFINED_BACK_REF` if none).
+ */
+nk_error_t ink_find_capture_entry(nk_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index);
+
 #endif  // NARAKU_SYNTAX_INTERNAL_H

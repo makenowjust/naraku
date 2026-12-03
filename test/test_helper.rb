@@ -39,3 +39,60 @@ module NarakuTestShard
   end
 end
 Minitest::Test.singleton_class.prepend(NarakuTestShard) if ENV.key?('NARAKU_TEST_SHARD')
+
+# The light parser (`Naraku::Parser#check`) decides as the parser
+# (`Naraku::Parser#parse`): the same error at the same place, the same
+# warnings, and the same table of the captures, except for the errors that
+# need the data of the names.
+module NarakuLightParserCheck
+  NAME_ERROR_MESSAGES = [
+    'invalid character property name',
+    'unsupported character property',
+    'negated character class may contain strings',
+    'strings without (*class_sets)',
+    'invalid character name',
+    'character name not in the encoding',
+    'unsupported character name',
+  ].freeze
+
+  RANGE_ERROR_MESSAGES = ['character class range out of order', 'invalid character class range'].freeze
+
+  def assert_light_parser_agrees(pattern, encoding: Naraku::Encoding::UTF_8, **)
+    full = Naraku::Parser.new(encoding, pattern, **)
+    full_error = begin
+      full.parse
+      nil
+    rescue Naraku::ParseError => e
+      e
+    end
+    light = Naraku::Parser.new(encoding, pattern, **)
+    light_error = begin
+      light.check
+      nil
+    rescue Naraku::ParseError => e
+      e
+    end
+
+    assert_equal full.warnings, light.warnings, "the warnings of the light parser: #{pattern.inspect}"
+    return if full_error && name_error?(pattern, full_error)
+
+    if full_error
+      assert_equal error_summary(full_error), error_summary(light_error), "the light parser: #{pattern.inspect}"
+      return
+    end
+    assert_nil error_summary(light_error), "the light parser: #{pattern.inspect}"
+
+    %i[num_capture_groups has_named_captures capture_entries capture_names_map].each do |name|
+      assert_equal full.public_send(name), light.public_send(name), "the light parser: #{name} of #{pattern.inspect}"
+    end
+  end
+
+  private
+
+  def name_error?(pattern, error)
+    message = Naraku.error_message(error.error_code)
+    NAME_ERROR_MESSAGES.include?(message) || (RANGE_ERROR_MESSAGES.include?(message) && pattern.include?('\\x{'))
+  end
+
+  def error_summary(error) = error && [error.error_code, error.offset, error.length]
+end

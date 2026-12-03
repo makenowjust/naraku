@@ -6,6 +6,10 @@
  * - Parsing ends with success or with an error code of the parser, never
  *   anything else, and the place of an error is within the pattern.
  * - The tree lives in the arena of the parser until the parser is freed.
+ * - The light parser (`nk_parser_check`, with the scheme only) decides as the
+ *   parser and the resolution do: the same error at the same place, the same
+ *   warnings, and the same table of the captures, except for the errors that
+ *   need the data of the names (and the limit of the size of the tree).
  *
  * Each pattern is in its own allocation of its exact size, so that a read
  * beyond the end is caught by a checker of memory safety.
@@ -21,15 +25,110 @@
 #include <string.h>
 
 static const char* const FRAGMENTS[] = {
-  "a",      "b",         "\\",          "(",          ")",         "(?:",    "(?<n>", "(?'n'", "\\k<n>",    "\\g<n>",
-  "\\g<0>", "(?i)",      "(?i:",        "(?x)",       "(?m-i)",    "(?=",    "(?!",   "(?<=",  "(?<!",      "(?>",
-  "(?~",    "(?(1)",     "(?(<n>)",     "\\1",        "\\2",       "\\10",   "[",     "]",     "[^",        "-",
-  "&&",     "[:alpha:]", "[[:^word:]]", "\\p{Alpha}", "\\p{^Han}", "\\P{L}", "\\p{",  "}",     "*",         "+",
-  "?",      "*?",        "++",          "{",          "{2}",       "{2,3}",  "{,3}",  "{1,}?", "|",         "^",
-  "$",      ".",         "\\A",         "\\z",        "\\Z",       "\\b",    "\\B",   "\\G",   "\\K",       "\\R",
-  "\\X",    "\\h",       "\\w",         "\\d",        "\\s",       "\\x",    "\\x4",  "\\x41", "\\x{3042}", "\\x{",
-  "\\u",    "\\u3042",   "\\u{1F600}",  "\\0",        "\\07",      "\\c",    "\\cA",  "\\C-a", "\\M-a",     "\\M-\\C-a",
-  "\\e",    "\\n",       "\\t",         "#",          "\n",        " ",      "(?#c)", "\\Q",   "\\E",       "\\y",
+  "a",
+  "b",
+  "\\",
+  "(",
+  ")",
+  "(?:",
+  "(?<n>",
+  "(?'n'",
+  "\\k<n>",
+  "\\g<n>",
+  "\\g<0>",
+  "(?i)",
+  "(?i:",
+  "(?x)",
+  "(?m-i)",
+  "(?=",
+  "(?!",
+  "(?<=",
+  "(?<!",
+  "(?>",
+  "(?~",
+  "(?(1)",
+  "(?(<n>)",
+  "\\1",
+  "\\2",
+  "\\10",
+  "[",
+  "]",
+  "[^",
+  "-",
+  "&&",
+  "[:alpha:]",
+  "[[:^word:]]",
+  "\\p{Alpha}",
+  "\\p{^Han}",
+  "\\P{L}",
+  "\\p{",
+  "}",
+  "*",
+  "+",
+  "?",
+  "*?",
+  "++",
+  "{",
+  "{2}",
+  "{2,3}",
+  "{,3}",
+  "{1,}?",
+  "|",
+  "^",
+  "$",
+  ".",
+  "\\A",
+  "\\z",
+  "\\Z",
+  "\\b",
+  "\\B",
+  "\\G",
+  "\\K",
+  "\\R",
+  "\\X",
+  "\\h",
+  "\\w",
+  "\\d",
+  "\\s",
+  "\\x",
+  "\\x4",
+  "\\x41",
+  "\\x{3042}",
+  "\\x{",
+  "\\u",
+  "\\u3042",
+  "\\u{1F600}",
+  "\\0",
+  "\\07",
+  "\\c",
+  "\\cA",
+  "\\C-a",
+  "\\M-a",
+  "\\M-\\C-a",
+  "\\e",
+  "\\n",
+  "\\t",
+  "#",
+  "\n",
+  " ",
+  "(?#c)",
+  "\\Q",
+  "\\E",
+  "\\y",
+  "(*class_sets)",
+  "(*unicode_consistent)",
+  "(*strict_escapes=off)",
+  "--",
+  "~~",
+  "\\x{LATIN SMALL LETTER A}",
+  "\\x{KEYCAP DIGIT ONE}",
+  "\\p{RGI_Emoji}",
+  "\\k<-1>",
+  "\\g<+1>",
+  "(?(<m>)",
+  "(?<m>",
+  "\\k<m>",
+  "\\o",
 };
 
 #define FRAGMENT_COUNT (sizeof(FRAGMENTS) / sizeof(FRAGMENTS[0]))
@@ -116,6 +215,135 @@ static void check_warnings(const nk_parser_t* parser, size_t n, const char* hex)
       n
     );
   }
+}
+
+// The errors of the resolution of the references, which the light parser
+// decides; the others of the resolution need the data of the names.
+static bool is_ref_error(nk_error_t err) {
+  switch (err) {
+    case NK_ERR_INVALID_BACK_REF:
+    case NK_ERR_UNDEFINED_BACK_REF:
+    case NK_ERR_INVALID_CONDITIONAL_GROUP:
+    case NK_ERR_UNDEFINED_CONDITIONAL_REF:
+    case NK_ERR_INVALID_SUBEXP_CALL:
+    case NK_ERR_UNDEFINED_SUBEXP_CALL:
+      return true;
+    default:
+      return false;
+  }
+}
+
+static bool same_pbuf(const nk_pbuf_t* a, const nk_pbuf_t* b) {
+  size_t len = (size_t)(a->bytes_end - a->bytes);
+  return len == (size_t)(b->bytes_end - b->bytes) && (len == 0 || memcmp(a->bytes, b->bytes, len) == 0);
+}
+
+// Compares the light parser with the parser and the resolution on a pattern.
+// Returns whether they were compared.
+static bool compare_light_parser(
+  const nk_encoding_t* enc,
+  const uint8_t* pattern,
+  size_t n,
+  nk_parser_options_t options,
+  const char* hex
+) {
+  nk_parser_t full;
+  nk_parser_t light;
+  if (
+    nk_parser_init(enc, pattern, pattern + n, options, &full) != NK_SUCCESS ||
+    nk_parser_init_scheme(enc->scheme, pattern, pattern + n, options, &light) != NK_SUCCESS
+  ) {
+    CHECK(false, "init of %s", hex);
+    return false;
+  }
+
+  nk_node_t* node = NULL;
+  nk_error_t full_err = nk_parser_parse(&full, &node);
+  bool in_resolution = false;
+  if (full_err == NK_SUCCESS) {
+    in_resolution = true;
+    full_err = nk_parser_postprocess(&full, node);
+  }
+  nk_error_t light_err = nk_parser_check(&light);
+
+  bool compared = false;
+  if (full_err == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED || light_err == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED) {
+    // The tree is not made by the light parser.
+  } else {
+    // The warnings are of the lexer, which reads the same tokens.
+    size_t full_len;
+    size_t light_len;
+    const nk_parser_warning_t* full_warnings = nk_parser_warnings(&full, &full_len);
+    const nk_parser_warning_t* light_warnings = nk_parser_warnings(&light, &light_len);
+    bool same_warnings = full_len == light_len;
+    for (size_t i = 0; same_warnings && i < full_len; i++) {
+      same_warnings = full_warnings[i].warning == light_warnings[i].warning &&
+                      full_warnings[i].offset == light_warnings[i].offset &&
+                      full_warnings[i].length == light_warnings[i].length;
+    }
+    CHECK(same_warnings, "%s: the warnings (%zu and %zu of the light parser)", hex, full_len, light_len);
+
+    if (!in_resolution || full_err == NK_SUCCESS || is_ref_error(full_err)) {
+      compared = true;
+      CHECK(full_err == light_err, "%s: error %d, and %d of the light parser", hex, (int)full_err, (int)light_err);
+      if (full_err != NK_SUCCESS && full_err == light_err) {
+        CHECK(
+          full.error_bytes == light.error_bytes && full.error_bytes_end == light.error_bytes_end,
+          "%s: the place of the error %d",
+          hex,
+          (int)full_err
+        );
+      }
+      if (full_err == NK_SUCCESS && light_err == NK_SUCCESS) {
+        bool same_table = full.num_capture_groups == light.num_capture_groups &&
+                          full.has_named_captures == light.has_named_captures &&
+                          full.capture_entries_len == light.capture_entries_len;
+        for (size_t i = 0; same_table && i < full.capture_entries_len; i++) {
+          const nk_capture_entry_t* a = &full.capture_entries[i];
+          const nk_capture_entry_t* b = &light.capture_entries[i];
+          same_table = same_pbuf(&a->name_buf, &b->name_buf) && a->capture_nums_len == b->capture_nums_len &&
+                       memcmp(a->capture_nums, b->capture_nums, a->capture_nums_len * sizeof(uint32_t)) == 0;
+        }
+        CHECK(same_table, "%s: the table of the captures", hex);
+      }
+    } else {
+      // An error of a name; the light parser does not find it, but may find an
+      // error of a reference after it.
+      CHECK(
+        light_err == NK_SUCCESS || is_ref_error(light_err),
+        "%s: error %d of the light parser after an error of a name",
+        hex,
+        (int)light_err
+      );
+    }
+  }
+
+  nk_parser_free(&full);
+  nk_parser_free(&light);
+  return compared;
+}
+
+static void test_light_parser(const void* arg) {
+  (void)arg;
+  test_rng_t rng = test_rng_new(0x6c69676874ULL);
+  test_buf_t buf = {NULL, 0, 0};
+  size_t patterns = test_by_depth(10000, 40000, 400000);
+  size_t compared = 0;
+  for (size_t i = 0; i < patterns; i++) {
+    const nk_encoding_t* enc = ENCODINGS[test_rng_below(&rng, (uint32_t)ENCODING_COUNT)];
+    random_pattern(enc, &rng, &buf);
+    uint8_t* pattern = test_xmalloc(buf.len);
+    if (buf.len > 0) {
+      memcpy(pattern, buf.bytes, buf.len);
+    }
+    const char* hex = test_hex(pattern, buf.len);
+    if (compare_light_parser(enc, pattern, buf.len, random_options(&rng), hex)) {
+      compared++;
+    }
+    free(pattern);
+  }
+  CHECK(compared > patterns / 2, "only %zu of %zu patterns are compared", compared, patterns);
+  test_buf_free(&buf);
 }
 
 static void test_random_patterns(const void* arg) {
@@ -271,5 +499,6 @@ static void test_strict_char_prop_ascii(const void* arg) {
 
 void parser_invariants_register(test_add_fn_t add) {
   add("parser/random_patterns", test_random_patterns, NULL);
+  add("parser/light_parser", test_light_parser, NULL);
   add("parser/strict_char_prop_ascii", test_strict_char_prop_ascii, NULL);
 }

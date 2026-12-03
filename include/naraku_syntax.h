@@ -596,7 +596,12 @@ typedef struct {
   size_t length;
 } nk_parser_warning_t;
 
+/**
+ * An entry of the table of the captures: the numbers of the groups of a name
+ * (in the order of the groups), or the number of a group without the names.
+ */
 typedef struct {
+  nk_pbuf_t name_buf;  // the name (empty without the names)
   uint32_t* capture_nums;
   size_t capture_nums_len;
   size_t capture_nums_cap;
@@ -708,6 +713,40 @@ nk_error_t nk_parser_init(
 );
 
 /**
+ * Initializes a parser of the pattern in the scheme `scheme`, without a
+ * charset, for `nk_parser_check` only (it cannot parse into a tree).
+ *
+ * The pattern must live as long as the parser.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_parser_init_scheme(
+  nk_scheme_t scheme,
+  const uint8_t* pattern_bytes,
+  const uint8_t* pattern_bytes_end,
+  nk_parser_options_t options,
+  nk_parser_t* out_parser
+);
+
+/**
+ * Checks the pattern without building the tree and without the data of the
+ * names (the light parser). It decides as `nk_parser_parse` and
+ * `nk_parser_postprocess` do, except for the errors that need the data of the
+ * names: those of the names of `\p{...}` and `\x{...}` (e.g., an unknown name,
+ * a property the charset does not have), and those decided by what the names
+ * are (`NK_ERR_CLASS_SETS_REQUIRED`, `NK_ERR_COMPLEMENT_OF_STRINGS`, the order
+ * of a range with an end of `\x{...}`). It also has no limit of the size of
+ * the tree (`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` only for its own records).
+ *
+ * The same as the parser: the error and its place (`error_bytes`,
+ * `error_bytes_end`), the warnings (`nk_parser_warnings`), and on success the
+ * table of the captures (`num_capture_groups`, `has_named_captures`,
+ * `capture_entries`, whose names are in the order of their first groups). A
+ * parser checks its pattern once.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_parser_check(nk_parser_t* parser);
+
+/**
  * Parses the regex pattern and builds the AST.
  *
  * The nodes are allocated from the arena of the parser, and live until
@@ -717,7 +756,10 @@ NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_parser_parse(nk_parser_t* parser, nk_node_t** out_node_ptr);
 
 /**
- * Post-processes the parsed AST.
+ * Resolves the names and the references in the parsed AST: numbers the
+ * captures, resolves the references to the groups, and looks up the names of
+ * `\p{...}` and `\x{...}`. A parser without a charset
+ * (`nk_parser_init_scheme`) cannot (`NK_ERR_PARSER_WITHOUT_CHARSET`).
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node);

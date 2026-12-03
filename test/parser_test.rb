@@ -3,15 +3,20 @@
 require_relative 'test_helper'
 
 class ParserTest < Minitest::Test
+  include NarakuLightParserCheck
+
   # Parses `pattern`, with the names and the references in it resolved.
+  # Also checks that the light parser decides the same.
   def parse(pattern, encoding: Naraku::Encoding::UTF_8, **)
     result = Naraku::Parser.new(encoding, pattern, **).parse
     assert_span_consistency(pattern, result)
+    assert_light_parser_agrees(pattern, encoding:, **)
     result
   end
 
   # An error of parsing, or of resolving the names and the references.
   def assert_parse_error(pattern, message, offset:, length:, encoding: Naraku::Encoding::UTF_8, **)
+    assert_light_parser_agrees(pattern, encoding:, **)
     parser = Naraku::Parser.new(encoding, pattern, **)
     begin
       parser.parse
@@ -35,6 +40,7 @@ class ParserTest < Minitest::Test
     parser = Naraku::Parser.new(encoding, pattern, **)
     result = parser.parse
     assert_span_consistency(pattern, result)
+    assert_light_parser_agrees(pattern, encoding:, **)
     parser.warnings.map do |w|
       { warning: w[:warning], message: Naraku.warning_message(w[:warning]), offset: w[:offset], length: w[:length] }
     end
