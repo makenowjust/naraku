@@ -326,7 +326,7 @@ def gen_index(names, entries_by_header)
   puts
   puts 'The documentation of the headers of `include/`, made from the declarations'
   puts 'as the compiler reads them and their documentation comments'
-  puts '(`rake naraku:doc`, `tools/gen_api_doc.rb`).'
+  puts '(`rake doc`, `tools/gen_api_doc.rb`).'
   puts
   puts '| Header | Declarations | Without a description |'
   puts '|---|--:|--:|'

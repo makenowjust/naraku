@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # The test helper. The tests load Naraku through the CRuby extension
-# (`ext/naraku`, built by `rake naraku:build_ext`) and check the results
+# (`ext/naraku`, built by `rake build:ext`) and check the results
 # against expected values and invariants. Any Ruby that can build the
 # extension can run them.
 
@@ -22,7 +22,7 @@ module NarakuTestCodes
 end
 
 # A part of a parallel run (`NARAKU_TEST_SHARD=INDEX/COUNT`, set by
-# `rake naraku:test_cruby`): the parts take the tests in turn, in the order of
+# `rake test:ruby`): the parts take the tests in turn, in the order of
 # their names, so that the tests of each charset are spread over them.
 module NarakuTestShard
   def self.index_and_count = @index_and_count ||= ENV.fetch('NARAKU_TEST_SHARD').split('/').map { Integer(it) }

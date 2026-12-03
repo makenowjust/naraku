@@ -6,7 +6,7 @@ require 'fileutils'
 require 'json'
 
 # Runs the generators of the generated files (the headers that the Rakefile
-# lists) for `rake naraku:codegen` and `rake naraku:check_generated`:
+# lists) for `rake generate` and `rake lint:generated`:
 #
 # - Fingerprints: a file is generated again only when the fingerprint of its
 #   inputs (the generator, the files it requires, and the data it reads: the

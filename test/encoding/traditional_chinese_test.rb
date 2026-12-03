@@ -7,7 +7,7 @@ require_relative '../../tools/compat_rules'
 # Big5-HKSCS, CP951, Big5-UAO, EUC-TW) made by their specification
 # (`tools/compat/traditional_chinese.rb`). The expected values of the schemes
 # and the charsets are in test/cases/scheme_east_asian.txt and
-# test/cases/traditional_chinese.txt (`rake naraku:test_c`).
+# test/cases/traditional_chinese.txt (`rake test:c`).
 class TraditionalChineseTest < Minitest::Test
   def test_tables
     big5 = CompatRules.charset('big5')

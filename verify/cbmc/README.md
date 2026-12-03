@@ -12,8 +12,8 @@ when a function they prove changes (see "When a function changes").
 ## Running
 
 ```sh
-rake naraku:cbmc                      # all the proofs, then the reachability check
-rake naraku:cbmc SCHEMES="UTF_8 CESU_8" HARNESSES="next char_head" JOBS=4
+rake verify:cbmc                      # all the proofs, then the reachability check
+rake verify:cbmc SCHEMES="UTF_8 CESU_8" HARNESSES="next char_head" JOBS=4
 make -C verify/cbmc -j8               # the proofs only
 make -C verify/cbmc -j8 cover         # the reachability check only
 make -C verify/cbmc summary           # the results of the last proofs
@@ -111,8 +111,8 @@ valid character, or wrong missing bytes).
    change of a decoder needs all the harnesses of its scheme).
 2. Run them, and their reachability check, for the schemes the change can
    affect:
-   `rake naraku:cbmc HARNESSES="next length_inline" SCHEMES="GB18030"`.
-   When in doubt, run everything (`rake naraku:cbmc`).
+   `rake verify:cbmc HARNESSES="next length_inline" SCHEMES="GB18030"`.
+   When in doubt, run everything (`rake verify:cbmc`).
 3. If a proof fails, `build/cbmc/<harness>-<scheme>.log` names the failed
    property; `cbmc ... --property <name> --trace` (the command line is in
    `run_proof.sh`) gives the counterexample. Check it with a plain C program

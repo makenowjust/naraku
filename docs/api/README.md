@@ -4,7 +4,7 @@
 
 The documentation of the headers of `include/`, made from the declarations
 as the compiler reads them and their documentation comments
-(`rake naraku:doc`, `tools/gen_api_doc.rb`).
+(`rake doc`, `tools/gen_api_doc.rb`).
 
 | Header | Declarations | Without a description |
 |---|--:|--:|

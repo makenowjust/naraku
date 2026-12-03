@@ -7,7 +7,7 @@ require_relative '../../tools/compat_rules'
 # made by their specification (`tools/compat_rules.rb`; not compared with
 # Ruby's behavior). The expected values written by hand are in
 # test/cases/case_map.txt, and the invariants in test/c/case_map_invariants.c
-# and test/c/charset_invariants.c (`rake naraku:test_c`).
+# and test/c/charset_invariants.c (`rake test:c`).
 class CaseMapTest < Minitest::Test
   ISO_8859_1 = Naraku::Encoding::ISO_8859_1
   SHIFT_JIS = Naraku::Encoding::SHIFT_JIS

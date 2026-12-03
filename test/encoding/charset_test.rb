@@ -9,7 +9,7 @@ require_relative '../../tools/compat_rules'
 # effect, and the charsets in C must be what the rules make. Nothing is
 # compared with Ruby. The expected values written by hand are in
 # test/cases/charset.txt, and the invariants in test/c/charset_invariants.c
-# (`rake naraku:test_c`).
+# (`rake test:c`).
 class CharsetTest < Minitest::Test
   ASCII_8BIT = Naraku::Encoding::ASCII_8BIT
   US_ASCII = Naraku::Encoding::US_ASCII

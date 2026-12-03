@@ -190,7 +190,7 @@ end
 
 # The version of Ruby whose converters the mappings of the compat charsets are
 # checked against (`tools/check_mappings.rb`). Run with that Ruby, e.g.
-# `CONVERTER_RUBY="mise exec ruby@4.0.10 -- ruby" rake naraku:check_mappings`.
+# `CONVERTER_RUBY="mise exec ruby@4.0.10 -- ruby" rake lint:mappings`.
 CONVERTER_RUBY_VERSION = '4.0.10'
 
 # The command to load the test files (the tests run on the Ruby running rake).
@@ -515,34 +515,14 @@ def run_cbmc
   sh 'make', '-k', '-C', 'verify/cbmc', "-j#{ENV.fetch('JOBS', Etc.nprocessors)}", *args, 'check'
 end
 
-namespace :naraku do
-  desc 'Generate the headers whose inputs have changed (all with FORCE=1; JOBS=N processes)'
-  task(:codegen) { codegen }
+desc 'Build libnaraku.a'
+task :build do
+  sh 'make build/libnaraku.a'
+end
 
-  desc 'Generate the documentation of the API (docs/api; INTERNAL=1: all the headers into build/doc-internal)'
-  task(:doc) { generate_api_doc }
-
-  desc "Check the mappings of the compat charsets against Ruby #{CONVERTER_RUBY_VERSION}'s converters"
-  task :check_mappings do
-    # The Ruby of the converters runs outside the bundle of this Rakefile.
-    Bundler.with_unbundled_env do
-      sh("#{ENV.fetch('CONVERTER_RUBY', 'ruby')} tools/check_mappings.rb #{CONVERTER_RUBY_VERSION}")
-    end
-  end
-
-  # The generated headers are in the repository, so that building Naraku does
-  # not need Ruby. This task checks that they are the same as the output of the
-  # generators.
-  desc 'Check that the generated headers in the repository match the generators (all with FORCE=1; JOBS=N)'
-  task(:check_generated) { check_generated }
-
-  desc 'Build libnaraku.a (C build)'
-  task build_lib: :codegen do
-    sh 'make build/libnaraku.a'
-  end
-
-  desc 'Build the CRuby extension (ext/naraku), the entry point of the tests'
-  task build_ext: :build_lib do
+namespace :build do
+  desc 'Build the CRuby extension (ext/naraku), the entry point of the tests in Ruby'
+  task ext: :build do
     mkdir_p 'build/ext/naraku'
     Dir.chdir('build/ext/naraku') do
       # The extension links build/libnaraku.a statically; relink it every time.
@@ -550,67 +530,96 @@ namespace :naraku do
       sh "#{RbConfig.ruby} ../../../ext/naraku/extconf.rb > /dev/null && make V=0"
     end
   end
+end
 
-  desc 'Run the CRuby tests with libnaraku.a and the extension built with ASan'
-  task :test_cruby_asan do
-    run_cruby_tests_with_asan
+desc 'Clean the build artifacts'
+task :clean do
+  sh 'make clean'
+end
+
+# The generated headers are in the repository, so that building Naraku needs
+# neither Ruby nor the UCD: `rake build` does not generate them. After a change
+# to a generator or to its inputs, run `rake generate`; `rake lint:generated`
+# checks that the headers in the repository are the output of the generators.
+desc 'Generate the headers whose inputs have changed (all with FORCE=1; JOBS=N processes)'
+task(:generate) { codegen }
+
+desc 'Generate the documentation of the API (docs/api; INTERNAL=1: all the headers into build/doc-internal)'
+task(:doc) { generate_api_doc }
+
+desc 'Run the tests in C and the tests in Ruby'
+task test: %w[test:c test:ruby]
+
+namespace :test do
+  desc 'Run the tests in C (test/c) built with cc, without Ruby'
+  task(:c) { run_c_tests('plain', ENV.fetch('CC', nil)) }
+
+  namespace :c do
+    desc 'Run the tests in C with AddressSanitizer and UBSan (CC defaults to clang)'
+    task(:asan) { run_c_tests('asan', ENV.fetch('CC', 'clang')) }
+
+    desc 'Run the tests in C built with Fil-C (FILC_CC: <fil-c>/build/bin/clang of a release, Linux only)'
+    task(:filc) { run_c_tests('filc', ENV.fetch('FILC_CC') { abort 'Set FILC_CC to the clang of Fil-C.' }) }
   end
 
-  desc 'Run the tests with the CRuby extension'
-  task test_cruby: :build_ext do
+  desc 'Run the tests in Ruby (test/**/*_test.rb) with the CRuby extension'
+  task ruby: 'build:ext' do
     run_cruby_tests('build/ext')
   end
 
-  desc 'Run the tests in C (test/c) built with cc, without Ruby'
-  task(:test_c) { run_c_tests('plain', ENV.fetch('CC', nil)) }
-
-  desc 'Run the tests in C with AddressSanitizer and UBSan (CC defaults to clang)'
-  task(:test_c_asan) { run_c_tests('asan', ENV.fetch('CC', 'clang')) }
-
-  desc 'Run the tests in C built with Fil-C (FILC_CC: <fil-c>/build/bin/clang of a release, Linux only)'
-  task(:test_c_filc) { run_c_tests('filc', ENV.fetch('FILC_CC') { abort 'Set FILC_CC to the clang of Fil-C.' }) }
-
-  desc 'Prove the scheme API with CBMC and check that no proof holds vacuously (verify/cbmc; SCHEMES=, HARNESSES=, JOBS=)'
-  task(:cbmc) { run_cbmc }
-
-  desc 'Format C source files'
-  task :format do
-    sh 'make format'
-  end
-
-  desc 'Clean C build artifacts'
-  task :clean do
-    sh 'make clean'
+  namespace :ruby do
+    desc 'Run the tests in Ruby with libnaraku.a and the extension built with ASan'
+    task :asan do
+      run_cruby_tests_with_asan
+    end
   end
 end
 
-namespace :ruby do
+desc 'Run all the lints (lint:ruby, lint:generated, lint:mappings, lint:profiles, lint:headers)'
+task lint: %w[lint:ruby lint:generated lint:mappings lint:profiles lint:headers]
+
+namespace :lint do
   desc 'Lint Ruby files with RuboCop'
-  task :lint do
+  task :ruby do
     sh 'bundle exec rubocop'
   end
 
+  desc 'Check that the generated headers in the repository match the generators (all with FORCE=1; JOBS=N)'
+  task(:generated) { check_generated }
+
+  desc "Check the mappings of the compat charsets against Ruby #{CONVERTER_RUBY_VERSION}'s converters"
+  task :mappings do
+    # The Ruby of the converters runs outside the bundle of this Rakefile.
+    Bundler.with_unbundled_env do
+      sh("#{ENV.fetch('CONVERTER_RUBY', 'ruby')} tools/check_mappings.rb #{CONVERTER_RUBY_VERSION}")
+    end
+  end
+
+  desc 'Check that the sources of each profile (profiles/*.txt) build and link alone'
+  task(:profiles) { sh 'make', 'check-profiles' }
+
+  desc 'Check that the public headers compile without the internal ones (include/internal; also run by test:c)'
+  task(:headers) { sh 'make', 'check-public-headers' }
+end
+
+namespace :verify do
+  desc 'Prove the scheme API with CBMC and check that no proof holds vacuously (verify/cbmc; SCHEMES=, HARNESSES=, JOBS=)'
+  task(:cbmc) { run_cbmc }
+end
+
+desc 'Format C and Ruby source files'
+task format: %w[format:c format:ruby]
+
+namespace :format do
+  desc 'Format C source files'
+  task :c do
+    sh 'make format'
+  end
+
   desc 'Auto-correct Ruby files with RuboCop'
-  task :format do
+  task :ruby do
     sh 'bundle exec rubocop -A'
   end
 end
 
-desc 'Lint source files'
-task lint: 'ruby:lint'
-
-desc 'Format C and Ruby source files'
-task format: ['naraku:format', 'ruby:format']
-
-namespace :naraku do
-  desc 'Check that the sources of each profile (profiles/*.txt) build and link alone'
-  task(:check_profiles) { sh 'make', 'check-profiles' }
-
-  desc 'Check that the public headers compile without the internal ones (include/internal; also run by test_c)'
-  task(:check_public_headers) { sh 'make', 'check-public-headers' }
-end
-
-desc 'Show available Rake tasks'
-task :default do
-  sh 'rake -T'
-end
+task default: :build
