@@ -45,6 +45,9 @@ puts '};'
 puts
 puts "#define GRAPHEME_CLASS_COUNT #{classes.size}"
 puts "#define GRAPHEME_STATE_COUNT #{rules.states.size}"
+puts '// The length of a row of GRAPHEME_TRANSITIONS: the number of the classes'
+puts '// rounded up to a power of two, so that a row is found by a shift.'
+puts "#define GRAPHEME_CLASS_STRIDE #{1 << (classes.size - 1).bit_length}"
 puts
 puts '// The class of the characters that are always alone in a cluster (a boundary'
 puts '// before and after them): also for an invalid unit and a code without a'
@@ -60,8 +63,9 @@ end
 puts
 puts '// The transitions: GRAPHEME_TRANSITIONS[state][class] is'
 puts '// `(boundary << 7) | next state`: whether the position before a character of'
-puts '// the class is a boundary, and the state after the character.'
-puts 'static const uint8_t GRAPHEME_TRANSITIONS[GRAPHEME_STATE_COUNT][GRAPHEME_CLASS_COUNT] = {'
+puts '// the class is a boundary, and the state after the character (the rest of'
+puts '// a row is zeros).'
+puts 'static const uint8_t GRAPHEME_TRANSITIONS[GRAPHEME_STATE_COUNT][GRAPHEME_CLASS_STRIDE] = {'
 rules.transitions.each_with_index do |row, s|
   values = row.map { |brk, t| format('0x%02X', ((brk ? 1 : 0) << 7) | t) }
   puts "  /* #{s} */ {#{values.join(', ')}},"

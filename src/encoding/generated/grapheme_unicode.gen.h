@@ -29,6 +29,9 @@ enum {
 
 #define GRAPHEME_CLASS_COUNT 19
 #define GRAPHEME_STATE_COUNT 13
+// The length of a row of GRAPHEME_TRANSITIONS: the number of the classes
+// rounded up to a power of two, so that a row is found by a shift.
+#define GRAPHEME_CLASS_STRIDE 32
 
 // The class of the characters that are always alone in a cluster (a boundary
 // before and after them): also for an invalid unit and a code without a
@@ -53,8 +56,9 @@ enum {
 
 // The transitions: GRAPHEME_TRANSITIONS[state][class] is
 // `(boundary << 7) | next state`: whether the position before a character of
-// the class is a boundary, and the state after the character.
-static const uint8_t GRAPHEME_TRANSITIONS[GRAPHEME_STATE_COUNT][GRAPHEME_CLASS_COUNT] = {
+// the class is a boundary, and the state after the character (the rest of
+// a row is zeros).
+static const uint8_t GRAPHEME_TRANSITIONS[GRAPHEME_STATE_COUNT][GRAPHEME_CLASS_STRIDE] = {
   /* 0 */ {0x80, 0x81, 0x81, 0x82, 0x83, 0x00, 0x84, 0x00, 0x80, 0x05, 0x86, 0x87, 0x88, 0x85, 0x00, 0x00, 0x87, 0x88, 0x89},
   /* 1 */ {0x80, 0x81, 0x81, 0x82, 0x83, 0x80, 0x84, 0x80, 0x80, 0x85, 0x86, 0x87, 0x88, 0x85, 0x80, 0x80, 0x87, 0x88, 0x89},
   /* 2 */ {0x80, 0x81, 0x01, 0x82, 0x83, 0x80, 0x84, 0x80, 0x80, 0x85, 0x86, 0x87, 0x88, 0x85, 0x80, 0x80, 0x87, 0x88, 0x89},
