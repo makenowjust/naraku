@@ -92,8 +92,8 @@ class PostprocessTest < Minitest::Test
     result = root.to_h
 
     concat = result[:child][:child]
-    assert_equal [1, 2], concat[:children][2][:resolved_capture_nums]
-    assert_equal [1, 2], concat[:children][3][:resolved_capture_nums]
+    assert_equal [1, 2, 3, 4], concat[:children][2][:resolved_capture_nums]
+    assert_equal [1, 2, 3, 4], concat[:children][3][:resolved_capture_nums]
   end
 
   def test_resolved_capture_nums_for_numeric_back_ref_and_conditional_without_named_capture
@@ -116,12 +116,29 @@ class PostprocessTest < Minitest::Test
     assert_equal 0, result[:children][2][:resolved_capture_num]
   end
 
-  def test_warn_named_group_defined_after_reference
-    warnings = collect_postprocess_warnings('(?:(?<foo>1)(?<foo>2)\k<foo>(?<foo>3)(?<foo>4))*')
-    assert_equal 1, warnings.length
-    assert_equal 'named group defined after this reference will not be used', warnings[0][:message]
-    assert_equal 21, warnings[0][:offset]
-    assert_equal 7, warnings[0][:length]
+  # All the groups of a name are the candidates of a reference, also the ones
+  # defined after it, as MatchData resolves the name.
+  def test_named_reference_candidates_include_groups_after_it
+    assert_equal [], collect_postprocess_warnings('(?:(?<foo>1)(?<foo>2)\k<foo>(?<foo>3)(?<foo>4))*')
+
+    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, '(?<n>a)\k<n>(?<n>b)(?(<n>)c)')
+    root = parser.parse
+    parser.postprocess(root)
+    children = root.to_h[:children]
+    assert_equal [1, 2], children[1][:resolved_capture_nums]
+    assert_equal [1, 2], children[3][:resolved_capture_nums]
+  end
+
+  def test_named_forward_reference
+    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, '\k<n>(?<n>a)')
+    root = parser.parse
+    parser.postprocess(root)
+    assert_equal [1], root.to_h[:children][0][:resolved_capture_nums]
+
+    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, '(?(<n>)a)(?<n>b)')
+    root = parser.parse
+    parser.postprocess(root)
+    assert_equal [1], root.to_h[:children][0][:resolved_capture_nums]
   end
 
   def test_invalid_reference_kind_mismatch_errors
@@ -135,8 +152,8 @@ class PostprocessTest < Minitest::Test
   end
 
   def test_undefined_reference_errors
-    assert_postprocess_error('\k<a>(?<a>x)', 'undefined back reference', offset: 0, length: 5)
-    assert_postprocess_error('(?(<a>)x|y)(?<a>x)', 'undefined conditional reference', offset: 0, length: 11)
+    assert_postprocess_error('\k<a>(?<b>x)', 'undefined back reference', offset: 0, length: 5)
+    assert_postprocess_error('(?(<a>)x|y)(?<b>x)', 'undefined conditional reference', offset: 0, length: 11)
     assert_postprocess_error('\g<a>(?<b>x)', 'undefined sub-expression call', offset: 0, length: 5)
     assert_postprocess_error('\g<a>(?<a>x)(?<a>y)', 'invalid sub-expression call', offset: 0, length: 5)
     assert_postprocess_error('\g<a>(a)', 'invalid sub-expression call', offset: 0, length: 5)

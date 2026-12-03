@@ -186,8 +186,6 @@ const uint8_t* nk_warning_message(nk_warning_t warning) {
       return (const uint8_t*)"literal `-` at end of character class";
     case NK_WARN_REDUNDANT_GROUP_OPTION_MINUS:
       return (const uint8_t*)"redundant '-' in group options";
-    case NK_WARN_NAMED_GROUP_DEFINED_AFTER_REFERENCE:
-      return (const uint8_t*)"named group defined after this reference will not be used";
   }
 
   return (const uint8_t*)"BUG: unknown warning";

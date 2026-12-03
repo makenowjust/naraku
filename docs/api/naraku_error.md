@@ -367,7 +367,6 @@ enum nk_warning {
   NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS,
   NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS,
   NK_WARN_REDUNDANT_GROUP_OPTION_MINUS,
-  NK_WARN_NAMED_GROUP_DEFINED_AFTER_REFERENCE,
 };
 ```
 
@@ -387,8 +386,6 @@ Type representing a warning code.
   `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
 - `NK_WARN_REDUNDANT_GROUP_OPTION_MINUS` = 6: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
   `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
-- `NK_WARN_NAMED_GROUP_DEFINED_AFTER_REFERENCE` = 7: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
-  `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
 
 ## `nk_warning_t`
 
@@ -401,7 +398,6 @@ typedef enum nk_warning {
   NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS,
   NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS,
   NK_WARN_REDUNDANT_GROUP_OPTION_MINUS,
-  NK_WARN_NAMED_GROUP_DEFINED_AFTER_REFERENCE,
 } nk_warning_t;
 ```
 

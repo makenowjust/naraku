@@ -273,7 +273,6 @@ typedef enum nk_warning {
   NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS,
   NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS,
   NK_WARN_REDUNDANT_GROUP_OPTION_MINUS,
-  NK_WARN_NAMED_GROUP_DEFINED_AFTER_REFERENCE,
 } nk_warning_t;
 
 // ==========================================================================
