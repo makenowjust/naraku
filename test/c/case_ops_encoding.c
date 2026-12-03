@@ -474,10 +474,6 @@ static void op_parse_char_prop(case_call_t* call) {
   nk_node_t* node = NULL;
   if (err == NK_SUCCESS) {
     err = nk_parser_parse(&parser, &node);
-    if (err == NK_SUCCESS && node != NULL) {
-      err = nk_node_to_owned(node);
-      nk_node_free(node);
-    }
   }
   nk_parser_free(&parser);
   case_result_word(call, NULL, err == NK_SUCCESS ? "ok" : error_name(err));

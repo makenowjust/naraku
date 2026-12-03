@@ -5,7 +5,7 @@
  *
  * - Parsing ends with success or with an error code of the parser, never
  *   anything else, and the place of an error is within the pattern.
- * - A tree made owned (`nk_node_to_owned`) outlives the parser and the pattern.
+ * - The tree lives in the arena of the parser until the parser is freed.
  *
  * Each pattern is in its own allocation of its exact size, so that a read
  * beyond the end is caught by a checker of memory safety.
@@ -94,6 +94,8 @@ static nk_parser_options_t random_options(test_rng_t* rng) {
     options.max_parse_depth_limit = 4;
     options.max_capture_depth_limit = 3;
     options.range_quantifier_max_repetition_limit = 5;
+    // One chunk of the arena: a large tree fails in the middle of parsing.
+    options.max_parse_arena_size_limit = 4096;
   }
   return options;
 }
@@ -143,17 +145,16 @@ static void test_random_patterns(const void* arg) {
       parsed++;
       CHECK(node != NULL || buf.len == 0, "parse of %s: no tree", hex);
       if (node != NULL) {
-        err = nk_node_to_owned(node);
-        CHECK(err == NK_SUCCESS, "to_owned of %s: %d", hex, (int)err);
         err = nk_parser_postprocess(&parser, node);
       }
     } else {
       CHECK(node == NULL, "parse of %s: a tree with the error %d", hex, (int)err);
     }
     if (err != NK_SUCCESS) {
-      // An error of the input (not of the memory or a bug), at a place within the pattern.
+      // An error of the input or of the limit of the arena (not of the
+      // memory or a bug), at a place within the pattern.
       CHECK(
-        err <= NK_ERR_INVALID_BYTE_SEQUENCE,
+        err <= NK_ERR_INVALID_BYTE_SEQUENCE || err == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED,
         "parse of %s: error %d (%s)",
         hex,
         (int)err,
@@ -168,30 +169,30 @@ static void test_random_patterns(const void* arg) {
         (int)err
       );
     }
-    // The owned tree outlives the parser and the pattern.
+    // The tree is freed with the parser.
     nk_parser_free(&parser);
     free(pattern);
-    if (node != NULL) {
-      nk_node_free(node);
-    }
   }
   CHECK(parsed > patterns / 50, "only %zu of %zu patterns are parsed", parsed, patterns);
   test_buf_free(&buf);
 }
 
 // Parses `pattern` with `enc` (and `v` when `strict`), and returns the error;
-// the tree is in `*out_node` on success (to free).
-static nk_error_t parse_with(const nk_encoding_t* enc, const char* pattern, bool strict, nk_node_t** out_node) {
+// on success, `*out_char_prop` is the property of the tree if it is a
+// property node, and `NK_MAX_CHAR_PROP + 1` otherwise.
+static nk_error_t
+parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool strict, nk_char_prop_t* out_char_prop) {
   nk_parser_options_t options = nk_parser_options_default();
   options.char_class_is_strict = strict;
   nk_parser_t parser;
   nk_error_t err =
     nk_parser_init(enc, (const uint8_t*)pattern, (const uint8_t*)pattern + strlen(pattern), options, &parser);
-  *out_node = NULL;
+  *out_char_prop = NK_MAX_CHAR_PROP + 1;
   if (err == NK_SUCCESS) {
-    err = nk_parser_parse(&parser, out_node);
-    if (err == NK_SUCCESS && *out_node != NULL) {
-      err = nk_node_to_owned(*out_node);
+    nk_node_t* node = NULL;
+    err = nk_parser_parse(&parser, &node);
+    if (err == NK_SUCCESS && node != NULL && node->base.type == NK_NODE_TYPE_CHAR_PROP) {
+      *out_char_prop = node->char_prop.char_prop;
     }
   }
   nk_parser_free(&parser);
@@ -214,24 +215,14 @@ static void test_strict_char_prop_ascii(const void* arg) {
   nk_prop_cache_t* cache = nk_prop_cache_new();
   for (size_t e = 0; e < sizeof(encodings) / sizeof(encodings[0]); e++) {
     const nk_encoding_t* enc = encodings[e];
-    nk_node_t* node;
-    nk_error_t err = parse_with(enc, "\\p{Lu}", true, &node);
-    nk_char_prop_t parsed =
-      node != NULL && node->base.type == NK_NODE_TYPE_CHAR_PROP ? node->char_prop.char_prop : NK_MAX_CHAR_PROP + 1;
+    nk_char_prop_t parsed;
+    nk_error_t err = parse_char_prop_with(enc, "\\p{Lu}", true, &parsed);
     CHECK(err == NK_SUCCESS && parsed == lu, "encoding %zu: \\p{Lu} under v: %d", e, (int)err);
-    if (node != NULL) {
-      nk_node_free(node);
-    }
-    err = parse_with(enc, "(?v)\\p{Lu}", false, &node);
+    nk_char_prop_t ignored;
+    err = parse_char_prop_with(enc, "(?v)\\p{Lu}", false, &ignored);
     CHECK(err == NK_SUCCESS, "encoding %zu: (?v)\\p{Lu}: %d", e, (int)err);
-    if (node != NULL) {
-      nk_node_free(node);
-    }
-    err = parse_with(enc, "\\p{Lu}", false, &node);
+    err = parse_char_prop_with(enc, "\\p{Lu}", false, &ignored);
     CHECK(err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY, "encoding %zu: \\p{Lu} without v: %d", e, (int)err);
-    if (node != NULL) {
-      nk_node_free(node);
-    }
 
     nk_ranges_t ranges;
     // The set of the node: the char_prop of the node in the consistent charset.

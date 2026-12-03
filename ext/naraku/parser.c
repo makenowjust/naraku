@@ -10,8 +10,9 @@
 //
 // `Naraku::Parser` and `Naraku::Node`.
 //
-// A `Naraku::Node` owns the root of a parsed tree; `to_h` converts the whole
-// tree to Hashes in C (the tests only look at the Hashes).
+// A `Naraku::Node` refers to the root of a parsed tree, which lives in the
+// arena of the parser (the node keeps the parser alive); `to_h` converts the
+// whole tree to Hashes in C (the tests only look at the Hashes).
 //
 // ============================================================================
 
@@ -111,7 +112,7 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts,
   const nk_encoding_t* enc = naraku_encoding_get(enc_obj);
   StringValue(pattern);
   Check_Type(opts, T_ARRAY);
-  if (RARRAY_LEN(opts) != 13) {
+  if (RARRAY_LEN(opts) != 14) {
     rb_raise(rb_eArgError, "wrong number of parser options");
   }
 
@@ -140,6 +141,7 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts,
     .back_ref_max_num_limit = NUM2UINT(OPT(10)),
     .max_capture_depth_limit = NUM2UINT(OPT(11)),
     .max_parse_depth_limit = NUM2UINT(OPT(12)),
+    .max_parse_arena_size_limit = NUM2SIZET(OPT(13)),
     .warning_func = NIL_P(warning_func) ? NULL : warning_callback,
     .user_data = data,
   };
@@ -167,11 +169,8 @@ static void node_mark(void* ptr) {
 }
 
 static void node_free(void* ptr) {
-  node_data_t* data = (node_data_t*)ptr;
-  if (data->root != NULL) {
-    nk_node_free(data->root);  // frees the node itself, too
-  }
-  xfree(data);
+  // The tree is freed with the arena of the parser.
+  xfree(ptr);
 }
 
 static const rb_data_type_t node_type = {
@@ -192,13 +191,6 @@ static VALUE parser_parse(VALUE self) {
   check_warning_state(data);
   if (node == NULL) {
     return Qnil;
-  }
-
-  // Make the pattern buffers owned by the tree.
-  err = nk_node_to_owned(node);
-  if (err != NK_SUCCESS) {
-    nk_node_free(node);
-    naraku_raise_error(err);
   }
 
   node_data_t* node_data = ALLOC(node_data_t);
@@ -714,6 +706,7 @@ void Init_naraku_parser(void) {
   rb_define_const(naraku_cParser, "DEFAULT_BACK_REF_MAX_NUM", UINT2NUM(NK_DEFAULT_BACK_REF_MAX_NUM));
   rb_define_const(naraku_cParser, "DEFAULT_MAX_CAPTURE_DEPTH", UINT2NUM(NK_DEFAULT_MAX_CAPTURE_DEPTH));
   rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_DEPTH", UINT2NUM(NK_DEFAULT_MAX_PARSE_DEPTH));
+  rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_ARENA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_PARSE_ARENA_SIZE));
 
   naraku_cNode = rb_define_class_under(rb_mNaraku, "Node", rb_cObject);
   rb_undef_alloc_func(naraku_cNode);

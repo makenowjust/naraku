@@ -35,6 +35,8 @@ typedef enum nk_error {
   // ============================================================================
 
   NK_ERR_MEMORY_ALLOCATION_FAILED = -100,
+  /** An arena would exceed its size limit (e.g., the parser's arena for a huge pattern). */
+  NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED = -101,
 
   // ============================================================================
   //

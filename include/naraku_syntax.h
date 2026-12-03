@@ -5,6 +5,7 @@
 #ifndef NARAKU_SYNTAX_H
 #define NARAKU_SYNTAX_H
 
+#include <naraku_arena.h>
 #include <naraku_common.h>
 #include <naraku_encoding.h>
 #include <naraku_error.h>
@@ -32,14 +33,14 @@ typedef enum {
  *
  * A pattern buffer is a contiguous sequence of bytes that represents a portion
  * of the regex pattern. It can either be a view into the original pattern
- * string (i.e., `NK_PBUF_VIEW`) or an owned buffer that has been allocated and
- * needs to be freed (i.e., `NK_PBUF_OWNED`). The `type` field indicates whether
- * the buffer is a view or owned, and the `bytes` and `bytes_end` fields
- * indicate the range of bytes in the buffer.
+ * string (i.e., `NK_PBUF_VIEW`) or a buffer allocated from the arena of the
+ * parser (i.e., `NK_PBUF_OWNED`), e.g., for a name with escapes. Both live as
+ * long as the parser (and the pattern string). The `bytes` and `bytes_end`
+ * fields indicate the range of bytes in the buffer.
  */
 typedef struct {
   nk_pbuf_type_t type;
-  size_t cap;  // capacity of the buffer (only used for owned buffers)
+  size_t cap;  // capacity of the buffer (only used for buffers in the arena)
   const uint8_t* bytes;
   const uint8_t* bytes_end;
 } nk_pbuf_t;
@@ -486,45 +487,6 @@ union nk_node {
 
 // ==========================================================================
 //
-// src/syntax/node.c
-//
-// ==========================================================================
-
-/**
- * Releases the memory allocated for a pattern buffer if it is owned.
- */
-NARAKU_EXPORTED_FUNCTION
-void nk_pbuf_free(nk_pbuf_t* pbuf);
-
-/**
- * Converts a pattern buffer from a view to an owned copy.
- *
- * If the buffer is already owned, this function does nothing.
- * If the buffer is a view, a copy of the data is allocated and the buffer
- * is updated to be owned.
- */
-NARAKU_EXPORTED_FUNCTION
-nk_error_t nk_pbuf_to_owned(nk_pbuf_t* pbuf);
-
-/**
- * Releases the memory allocated for a regex AST node and its children
- * recursively.
- */
-NARAKU_EXPORTED_FUNCTION
-void nk_node_free(nk_node_t* node);
-
-/**
- * Recursively converts all pattern buffers in the given node tree from views
- * to owned copies.
- *
- * This is useful when the node tree needs to outlive the original pattern
- * string (e.g., when the parser is freed but the AST is retained).
- */
-NARAKU_EXPORTED_FUNCTION
-nk_error_t nk_node_to_owned(nk_node_t* node);
-
-// ==========================================================================
-//
 // src/syntax/parse.c
 //
 // ==========================================================================
@@ -553,6 +515,7 @@ typedef struct {
 #define NK_DEFAULT_BACK_REF_MAX_NUM 10000000u
 #define NK_DEFAULT_MAX_CAPTURE_DEPTH 1000u
 #define NK_DEFAULT_MAX_PARSE_DEPTH 1000u
+#define NK_DEFAULT_MAX_PARSE_ARENA_SIZE ((size_t)1 << 30)
 
 struct nk_parser {
   const nk_encoding_t* enc;
@@ -580,6 +543,12 @@ struct nk_parser {
   uint32_t back_ref_max_num_limit;
   uint32_t max_capture_depth_limit;
   uint32_t max_parse_depth_limit;
+
+  size_t max_parse_arena_size_limit;
+
+  // The arena from which the nodes and the buffers of the tree are allocated.
+  // The tree lives until the parser is freed.
+  nk_arena_t arena;
 
   // Internal states:
   bool in_unicode_escape_brace;
@@ -618,6 +587,7 @@ typedef struct {
   uint32_t back_ref_max_num_limit;
   uint32_t max_capture_depth_limit;
   uint32_t max_parse_depth_limit;
+  size_t max_parse_arena_size_limit;  // the upper limit of the memory for the tree
 
   nk_warning_func_t warning_func;
   void* user_data;
@@ -638,6 +608,7 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
     .back_ref_max_num_limit = NK_DEFAULT_BACK_REF_MAX_NUM,
     .max_capture_depth_limit = NK_DEFAULT_MAX_CAPTURE_DEPTH,
     .max_parse_depth_limit = NK_DEFAULT_MAX_PARSE_DEPTH,
+    .max_parse_arena_size_limit = NK_DEFAULT_MAX_PARSE_ARENA_SIZE,
     .warning_func = (nk_warning_func_t)0,
     .user_data = (void*)0,
   };
@@ -645,6 +616,8 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
 
 /**
  * Initializes a regex parser with the given pattern and options.
+ *
+ * The pattern must live as long as the parser: the tree refers to it.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_parser_init(
@@ -657,6 +630,9 @@ nk_error_t nk_parser_init(
 
 /**
  * Parses the regex pattern and builds the AST.
+ *
+ * The nodes are allocated from the arena of the parser, and live until
+ * `nk_parser_free` is called. They cannot be freed one by one.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_parser_parse(nk_parser_t* parser, nk_node_t** out_node_ptr);
@@ -676,7 +652,7 @@ nk_error_t
 nk_node_get_resolved_capture_nums(const nk_parser_t* parser, const nk_node_t* node, uint32_t* out_capture_nums);
 
 /**
- * Releases the memory allocated for the regex parser.
+ * Releases the memory allocated for the regex parser, including the tree.
  */
 NARAKU_EXPORTED_FUNCTION
 void nk_parser_free(nk_parser_t* parser);
