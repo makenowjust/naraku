@@ -19,6 +19,9 @@ FILES = %w[
   DerivedCoreProperties.txt
   DerivedNormalizationProps.txt
   EmojiSources.txt
+  Jamo.txt
+  NameAliases.txt
+  NamedSequences.txt
   NormalizationTest.txt
   CaseFolding.txt
   PropList.txt
