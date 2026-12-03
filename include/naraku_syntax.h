@@ -116,13 +116,23 @@ struct nk_node_base {
 };
 
 /**
+ * Structure representing how a node reads characters, by the settings at its
+ * position. The nodes that read characters (literals, character classes,
+ * character types, character properties and back references) have it.
+ */
+typedef struct {
+  bool is_ignore_case;             // `i`
+  nk_fold_flag_t fold_flags;       // `S`, `F`, `A`, `T`, `L`, `D`
+  nk_charset_mode_t charset_mode;  // `NK_CHARSET_CONSISTENT` under `(*unicode_consistent)`
+} nk_char_settings_t;
+
+/**
  * Structure representing a literal node in the regex AST.
  */
 struct nk_literal_node {
   nk_node_base_t base;
   nk_pbuf_t buf;
-  bool is_ignore_case;
-  nk_fold_flag_t fold_flags;
+  nk_char_settings_t char_settings;
 };
 
 /**
@@ -223,9 +233,8 @@ typedef struct nk_char_class_union {
  */
 struct nk_char_class_node {
   nk_node_base_t base;
+  nk_char_settings_t char_settings;
   bool class_sets;  // under `(*class_sets)`
-  bool is_ignore_case;
-  nk_fold_flag_t fold_flags;
   bool is_positive;
   size_t unions_len;
   nk_char_class_union_t** unions;
@@ -237,8 +246,7 @@ struct nk_char_class_node {
  */
 struct nk_char_type_node {
   nk_node_base_t base;
-  bool is_ignore_case;
-  nk_fold_flag_t fold_flags;
+  nk_char_settings_t char_settings;
   bool is_positive;
   bool is_ascii_only;
   nk_char_type_t char_type;
@@ -250,8 +258,7 @@ struct nk_char_type_node {
  */
 struct nk_char_prop_node {
   nk_node_base_t base;
-  bool is_ignore_case;
-  nk_fold_flag_t fold_flags;
+  nk_char_settings_t char_settings;
   bool is_positive;
   nk_char_prop_t char_prop;
 };
@@ -276,6 +283,7 @@ struct nk_newline_node {
  */
 struct nk_grapheme_cluster_node {
   nk_node_base_t base;
+  nk_charset_mode_t charset_mode;  // `NK_CHARSET_CONSISTENT` under `(*unicode_consistent)`
 };
 
 /**
@@ -300,8 +308,7 @@ typedef enum {
  */
 struct nk_back_ref_node {
   nk_node_base_t base;
-  bool is_ignore_case;
-  nk_fold_flag_t fold_flags;
+  nk_char_settings_t char_settings;
   nk_ref_target_kind_t target_kind;
   nk_pbuf_t name_buf;    // valid when `target_kind == NK_REF_TARGET_KIND_NAME`
   uint32_t capture_num;  // valid (`capture_num > 0`) when `target_kind == NK_REF_TARGET_KIND_CAPTURE_NUM`
@@ -337,22 +344,20 @@ struct nk_call_node {
  * Enumeration of assertion types (e.g., `^`, `$`, `\b`, `(?=...)`).
  */
 typedef enum {
-  NK_ASSERTION_TYPE_BEGIN_OF_LINE = 0,        // `^`
-  NK_ASSERTION_TYPE_END_OF_LINE,              // `$`
-  NK_ASSERTION_TYPE_BEGIN_OF_STRING,          // `\A`
-  NK_ASSERTION_TYPE_END_OF_STRING_STRICT,     // `\z`
-  NK_ASSERTION_TYPE_END_OF_STRING_LOOSE,      // `\Z`
-  NK_ASSERTION_TYPE_BEGIN_OF_MATCHING,        // `\G`
-  NK_ASSERTION_TYPE_WORD_BOUNDARY,            // `\b`
-  NK_ASSERTION_TYPE_NON_WORD_BOUNDARY,        // `\B`
-  NK_ASSERTION_TYPE_ASCII_WORD_BOUNDARY,      // `\b` (with `a` flag)
-  NK_ASSERTION_TYPE_NON_ASCII_WORD_BOUNDARY,  // `\B` (with `a` flag)
-  NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY,        // `\y`
-  NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY,    // `\Y`
-  NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD,       // `(?=...)`
-  NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD,       // `(?!...)`
-  NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND,      // `(?<=...)`
-  NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND,      // `(?<!...)`
+  NK_ASSERTION_TYPE_BEGIN_OF_LINE = 0,      // `^`
+  NK_ASSERTION_TYPE_END_OF_LINE,            // `$`
+  NK_ASSERTION_TYPE_BEGIN_OF_STRING,        // `\A`
+  NK_ASSERTION_TYPE_END_OF_STRING_STRICT,   // `\z`
+  NK_ASSERTION_TYPE_END_OF_STRING_LOOSE,    // `\Z`
+  NK_ASSERTION_TYPE_BEGIN_OF_MATCHING,      // `\G`
+  NK_ASSERTION_TYPE_WORD_BOUNDARY,          // `\b`
+  NK_ASSERTION_TYPE_NON_WORD_BOUNDARY,      // `\B`
+  NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY,      // `\y`
+  NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY,  // `\Y`
+  NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD,     // `(?=...)`
+  NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD,     // `(?!...)`
+  NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND,    // `(?<=...)`
+  NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND,    // `(?<!...)`
 } nk_assertion_type_t;
 
 /**
@@ -362,6 +367,12 @@ typedef enum {
 struct nk_assertion_node {
   nk_node_base_t base;
   nk_assertion_type_t type;
+  // For the boundaries (`\b`, `\B`, `\y`, `\Y`): the charset whose
+  // properties decide them (`NK_CHARSET_CONSISTENT` under
+  // `(*unicode_consistent)`), and, for `\b` and `\B`, whether the word
+  // characters are ASCII only (under `a`).
+  nk_charset_mode_t charset_mode;
+  bool is_ascii_only;
   nk_node_t* child;  // nullable, used for lookaround assertions
 };
 

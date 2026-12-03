@@ -361,10 +361,6 @@ static const char* assertion_type_name(nk_assertion_type_t type) {
       return "word_boundary";
     case NK_ASSERTION_TYPE_NON_WORD_BOUNDARY:
       return "non_word_boundary";
-    case NK_ASSERTION_TYPE_ASCII_WORD_BOUNDARY:
-      return "ascii_word_boundary";
-    case NK_ASSERTION_TYPE_NON_ASCII_WORD_BOUNDARY:
-      return "non_ascii_word_boundary";
     case NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY:
       return "grapheme_boundary";
     case NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY:
@@ -406,6 +402,17 @@ static const char* quantifier_type_name(nk_quantifier_type_t type) {
 }
 
 static VALUE char_class_union_to_h(const nk_char_class_union_t* u);
+
+static VALUE charset_mode_sym(nk_charset_mode_t mode) {
+  return SYM(mode == NK_CHARSET_CONSISTENT ? "consistent" : "compat");
+}
+
+// The settings of reading characters, as the keys of the node itself.
+static void set_char_settings(VALUE h, const nk_char_settings_t* settings) {
+  SET(h, "is_ignore_case", NK_RBOOL(settings->is_ignore_case));
+  SET(h, "fold_flags", INT2FIX(settings->fold_flags));
+  SET(h, "charset_mode", charset_mode_sym(settings->charset_mode));
+}
 
 static VALUE char_class_item_to_h(const nk_char_class_item_t* item) {
   VALUE h = rb_hash_new();
@@ -515,14 +522,12 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
   switch (node->base.type) {
     case NK_NODE_TYPE_LITERAL:
       SET(h, "buf", pbuf_to_str(&node->literal.buf));
-      SET(h, "is_ignore_case", NK_RBOOL(node->literal.is_ignore_case));
-      SET(h, "fold_flags", INT2FIX(node->literal.fold_flags));
+      set_char_settings(h, &node->literal.char_settings);
       break;
     case NK_NODE_TYPE_CHAR_CLASS:
     {
       SET(h, "class_sets", NK_RBOOL(node->char_class.class_sets));
-      SET(h, "is_ignore_case", NK_RBOOL(node->char_class.is_ignore_case));
-      SET(h, "fold_flags", INT2FIX(node->char_class.fold_flags));
+      set_char_settings(h, &node->char_class.char_settings);
       SET(h, "is_positive", NK_RBOOL(node->char_class.is_positive));
       VALUE unions = rb_ary_new();
       for (size_t i = 0; i < node->char_class.unions_len; i++) {
@@ -532,23 +537,23 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
       break;
     }
     case NK_NODE_TYPE_CHAR_TYPE:
-      SET(h, "is_ignore_case", NK_RBOOL(node->char_type.is_ignore_case));
-      SET(h, "fold_flags", INT2FIX(node->char_type.fold_flags));
+      set_char_settings(h, &node->char_type.char_settings);
       SET(h, "is_positive", NK_RBOOL(node->char_type.is_positive));
       SET(h, "is_ascii_only", NK_RBOOL(node->char_type.is_ascii_only));
       SET(h, "char_type", SYM(char_type_name(node->char_type.char_type)));
       break;
     case NK_NODE_TYPE_CHAR_PROP:
-      SET(h, "is_ignore_case", NK_RBOOL(node->char_prop.is_ignore_case));
-      SET(h, "fold_flags", INT2FIX(node->char_prop.fold_flags));
+      set_char_settings(h, &node->char_prop.char_settings);
       SET(h, "is_positive", NK_RBOOL(node->char_prop.is_positive));
       SET(h, "char_prop", UINT2NUM(node->char_prop.char_prop));
       break;
     case NK_NODE_TYPE_DOT:
       SET(h, "allows_newline", NK_RBOOL(node->dot.allows_newline));
       break;
-    case NK_NODE_TYPE_NEWLINE:
     case NK_NODE_TYPE_GRAPHEME_CLUSTER:
+      SET(h, "charset_mode", charset_mode_sym(node->grapheme_cluster.charset_mode));
+      break;
+    case NK_NODE_TYPE_NEWLINE:
     case NK_NODE_TYPE_KEEP:
     case NK_NODE_TYPE_UNKNOWN:
       break;
@@ -556,8 +561,7 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
     {
       bool by_name = node->back_ref.target_kind == NK_REF_TARGET_KIND_NAME;
       SET(h, "target_kind", SYM(by_name ? "name" : "capture_num"));
-      SET(h, "is_ignore_case", NK_RBOOL(node->back_ref.is_ignore_case));
-      SET(h, "fold_flags", INT2FIX(node->back_ref.fold_flags));
+      set_char_settings(h, &node->back_ref.char_settings);
       SET(h, "has_name", NK_RBOOL(by_name));
       SET(h, "name", by_name ? pbuf_to_str(&node->back_ref.name_buf) : Qnil);
       SET(h, "capture_num", by_name ? Qnil : UINT2NUM(node->back_ref.capture_num));
@@ -582,6 +586,8 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
     }
     case NK_NODE_TYPE_ASSERTION:
       SET(h, "assertion_type", SYM(assertion_type_name(node->assertion.type)));
+      SET(h, "charset_mode", charset_mode_sym(node->assertion.charset_mode));
+      SET(h, "is_ascii_only", NK_RBOOL(node->assertion.is_ascii_only));
       SET(h, "child", node_to_h_impl(parser, node->assertion.child));
       break;
     case NK_NODE_TYPE_QUANTIFIER:

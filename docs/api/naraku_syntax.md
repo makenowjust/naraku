@@ -277,14 +277,27 @@ struct nk_node_base {
 
 Base structure for all regex AST nodes.
 
+## `nk_char_settings_t`
+
+```c
+typedef struct {
+  bool is_ignore_case;
+  nk_fold_flag_t fold_flags;
+  nk_charset_mode_t charset_mode;
+} nk_char_settings_t;
+```
+
+Structure representing how a node reads characters, by the settings at its
+position. The nodes that read characters (literals, character classes,
+character types, character properties and back references) have it.
+
 ## `struct nk_literal_node`
 
 ```c
 struct nk_literal_node {
   nk_node_base_t base;
   nk_pbuf_t buf;
-  bool is_ignore_case;
-  nk_fold_flag_t fold_flags;
+  nk_char_settings_t char_settings;
 };
 ```
 
@@ -475,9 +488,8 @@ Structure representing a union of character class items.
 ```c
 struct nk_char_class_node {
   nk_node_base_t base;
+  nk_char_settings_t char_settings;
   bool class_sets;
-  bool is_ignore_case;
-  nk_fold_flag_t fold_flags;
   bool is_positive;
   size_t unions_len;
   nk_char_class_union_t** unions;
@@ -491,8 +503,7 @@ Structure representing a character class node in the regex AST.
 ```c
 struct nk_char_type_node {
   nk_node_base_t base;
-  bool is_ignore_case;
-  nk_fold_flag_t fold_flags;
+  nk_char_settings_t char_settings;
   bool is_positive;
   bool is_ascii_only;
   nk_char_type_t char_type;
@@ -507,8 +518,7 @@ Structure representing a character type node in the regex AST
 ```c
 struct nk_char_prop_node {
   nk_node_base_t base;
-  bool is_ignore_case;
-  nk_fold_flag_t fold_flags;
+  nk_char_settings_t char_settings;
   bool is_positive;
   nk_char_prop_t char_prop;
 };
@@ -543,6 +553,7 @@ Structure representing a newline node in the regex AST (i.e., `\R`).
 ```c
 struct nk_grapheme_cluster_node {
   nk_node_base_t base;
+  nk_charset_mode_t charset_mode;
 };
 ```
 
@@ -578,8 +589,7 @@ conditionals.
 ```c
 struct nk_back_ref_node {
   nk_node_base_t base;
-  bool is_ignore_case;
-  nk_fold_flag_t fold_flags;
+  nk_char_settings_t char_settings;
   nk_ref_target_kind_t target_kind;
   nk_pbuf_t name_buf;
   uint32_t capture_num;
@@ -643,8 +653,6 @@ typedef enum {
   NK_ASSERTION_TYPE_BEGIN_OF_MATCHING,
   NK_ASSERTION_TYPE_WORD_BOUNDARY,
   NK_ASSERTION_TYPE_NON_WORD_BOUNDARY,
-  NK_ASSERTION_TYPE_ASCII_WORD_BOUNDARY,
-  NK_ASSERTION_TYPE_NON_ASCII_WORD_BOUNDARY,
   NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY,
   NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY,
   NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD,
@@ -664,14 +672,12 @@ Enumeration of assertion types (e.g., `^`, `$`, `\b`, `(?=...)`).
 - `NK_ASSERTION_TYPE_BEGIN_OF_MATCHING` = 5
 - `NK_ASSERTION_TYPE_WORD_BOUNDARY` = 6
 - `NK_ASSERTION_TYPE_NON_WORD_BOUNDARY` = 7
-- `NK_ASSERTION_TYPE_ASCII_WORD_BOUNDARY` = 8
-- `NK_ASSERTION_TYPE_NON_ASCII_WORD_BOUNDARY` = 9
-- `NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY` = 10
-- `NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY` = 11
-- `NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD` = 12
-- `NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD` = 13
-- `NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND` = 14
-- `NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND` = 15
+- `NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY` = 8
+- `NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY` = 9
+- `NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD` = 10
+- `NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD` = 11
+- `NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND` = 12
+- `NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND` = 13
 
 ## `struct nk_assertion_node`
 
@@ -679,6 +685,8 @@ Enumeration of assertion types (e.g., `^`, `$`, `\b`, `(?=...)`).
 struct nk_assertion_node {
   nk_node_base_t base;
   nk_assertion_type_t type;
+  nk_charset_mode_t charset_mode;
+  bool is_ascii_only;
   nk_node_t* child;
 };
 ```

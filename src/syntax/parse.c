@@ -281,6 +281,19 @@ static inline nk_error_t consume(nk_parser_t* parser, int8_t* out_width, uint32_
   return NK_SUCCESS;
 }
 
+static inline nk_charset_mode_t current_charset_mode(const nk_parser_t* parser) {
+  return parser->unicode_consistent ? NK_CHARSET_CONSISTENT : NK_CHARSET_COMPAT;
+}
+
+// The settings of reading characters at the current position.
+static inline nk_char_settings_t current_char_settings(const nk_parser_t* parser) {
+  return (nk_char_settings_t){
+    .is_ignore_case = parser->is_ignore_case,
+    .fold_flags = parser->fold_flags,
+    .charset_mode = current_charset_mode(parser),
+  };
+}
+
 static inline void set_error_span(nk_parser_t* parser, const uint8_t* error_bytes, const uint8_t* error_bytes_end) {
   parser->error_bytes = error_bytes;
   parser->error_bytes_end = error_bytes_end;
@@ -1491,7 +1504,7 @@ static nk_error_t resolve_char_prop(nk_parser_t* parser, const nk_pbuf_t* name_b
     return err;
   }
 
-  nk_charset_mode_t mode = parser->unicode_consistent ? NK_CHARSET_CONSISTENT : NK_CHARSET_COMPAT;
+  nk_charset_mode_t mode = current_charset_mode(parser);
   if (!char_prop_name_allowed(mode, parser->enc->scheme, *out_char_prop)) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN;
   }
@@ -2468,15 +2481,11 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
           // Assertions:
           case 'b':
             out_token->type = TK_ASSERTION;
-            out_token->data.assertion.type = parser->posix_char_class_is_ascii_only
-                                               ? NK_ASSERTION_TYPE_ASCII_WORD_BOUNDARY
-                                               : NK_ASSERTION_TYPE_WORD_BOUNDARY;
+            out_token->data.assertion.type = NK_ASSERTION_TYPE_WORD_BOUNDARY;
             return NK_SUCCESS;
           case 'B':
             out_token->type = TK_ASSERTION;
-            out_token->data.assertion.type = parser->posix_char_class_is_ascii_only
-                                               ? NK_ASSERTION_TYPE_NON_ASCII_WORD_BOUNDARY
-                                               : NK_ASSERTION_TYPE_NON_WORD_BOUNDARY;
+            out_token->data.assertion.type = NK_ASSERTION_TYPE_NON_WORD_BOUNDARY;
             return NK_SUCCESS;
           case 'y':
             out_token->type = TK_ASSERTION;
@@ -3872,8 +3881,7 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
       }
       literal_node->literal.buf =
         (nk_pbuf_t){.type = NK_PBUF_VIEW, .bytes = tok->data.literal.bytes, .bytes_end = tok->data.literal.bytes_end};
-      literal_node->literal.is_ignore_case = parser->is_ignore_case;
-      literal_node->literal.fold_flags = parser->fold_flags;
+      literal_node->literal.char_settings = current_char_settings(parser);
       *out_node_ptr = literal_node;
       break;
     }
@@ -3906,8 +3914,7 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
         .bytes = (const uint8_t*)bytes,
         .bytes_end = (const uint8_t*)bytes + width
       };
-      literal_node->literal.is_ignore_case = parser->is_ignore_case;
-      literal_node->literal.fold_flags = parser->fold_flags;
+      literal_node->literal.char_settings = current_char_settings(parser);
 
       *out_node_ptr = literal_node;
       break;
@@ -3935,8 +3942,7 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
       }
 
       char_class_node->char_class.class_sets = parser->class_sets;
-      char_class_node->char_class.is_ignore_case = parser->is_ignore_case;
-      char_class_node->char_class.fold_flags = parser->fold_flags;
+      char_class_node->char_class.char_settings = current_char_settings(parser);
       char_class_node->char_class.is_positive = is_positive;
       char_class_node->char_class.unions_len = unions_len;
       char_class_node->char_class.unions = unions;
@@ -3965,7 +3971,13 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
         return err;
       }
 
-      assertion_node->assertion.type = tok->data.assertion.type;
+      nk_assertion_type_t type = tok->data.assertion.type;
+      assertion_node->assertion.type = type;
+      assertion_node->assertion.charset_mode = current_charset_mode(parser);
+      // The word characters of `\b` follow `a`, as the POSIX brackets.
+      assertion_node->assertion.is_ascii_only =
+        (type == NK_ASSERTION_TYPE_WORD_BOUNDARY || type == NK_ASSERTION_TYPE_NON_WORD_BOUNDARY) &&
+        parser->posix_char_class_is_ascii_only;
       assertion_node->assertion.child = NULL;
 
       *out_node_ptr = assertion_node;
@@ -3984,8 +3996,7 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
       char_type_node->char_type.char_type = tok->data.char_type.type;
       char_type_node->char_type.is_positive = tok->data.char_type.is_positive;
       char_type_node->char_type.is_ascii_only = parser->char_type_is_ascii_only;
-      char_type_node->char_type.is_ignore_case = parser->is_ignore_case;
-      char_type_node->char_type.fold_flags = parser->fold_flags;
+      char_type_node->char_type.char_settings = current_char_settings(parser);
 
       *out_node_ptr = char_type_node;
       break;
@@ -4000,8 +4011,7 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
 
       char_prop_node->char_prop.char_prop = tok->data.char_prop.char_prop;
       char_prop_node->char_prop.is_positive = tok->data.char_prop.is_positive;
-      char_prop_node->char_prop.is_ignore_case = parser->is_ignore_case;
-      char_prop_node->char_prop.fold_flags = parser->fold_flags;
+      char_prop_node->char_prop.char_settings = current_char_settings(parser);
 
       *out_node_ptr = char_prop_node;
       break;
@@ -4014,6 +4024,7 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
         return err;
       }
 
+      gc_node->grapheme_cluster.charset_mode = current_charset_mode(parser);
       *out_node_ptr = gc_node;
       break;
     }
@@ -4052,8 +4063,7 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
         return err;
       }
 
-      back_ref_node->back_ref.is_ignore_case = parser->is_ignore_case;
-      back_ref_node->back_ref.fold_flags = parser->fold_flags;
+      back_ref_node->back_ref.char_settings = current_char_settings(parser);
       back_ref_node->back_ref.target_kind = tok->data.back_ref.target_kind;
       if (tok->data.back_ref.target_kind == NK_REF_TARGET_KIND_NAME) {
         back_ref_node->back_ref.name_buf = tok->data.back_ref.name_buf;
@@ -4167,6 +4177,8 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
       }
 
       lookaround_node->assertion.type = type;
+      lookaround_node->assertion.charset_mode = current_charset_mode(parser);
+      lookaround_node->assertion.is_ascii_only = false;
       lookaround_node->assertion.child = child_node;
 
       *out_node_ptr = lookaround_node;

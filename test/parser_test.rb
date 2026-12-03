@@ -265,13 +265,17 @@ class ParserTest < Minitest::Test
   def test_assertion_ascii_word_boundary
     result = parse('\b', posix_char_class_is_ascii_only: true)
     assert_equal :assertion, result[:type]
-    assert_equal :ascii_word_boundary, result[:assertion_type]
+    assert_equal :word_boundary, result[:assertion_type]
+    assert_equal true, result[:is_ascii_only]
+    assert_equal false, parse('\b')[:is_ascii_only]
+    assert_equal true, parse('(?a)\b')[:child][:is_ascii_only]
   end
 
   def test_assertion_non_ascii_word_boundary
     result = parse('\B', posix_char_class_is_ascii_only: true)
     assert_equal :assertion, result[:type]
-    assert_equal :non_ascii_word_boundary, result[:assertion_type]
+    assert_equal :non_word_boundary, result[:assertion_type]
+    assert_equal true, result[:is_ascii_only]
   end
 
   def test_assertion_grapheme_boundary
@@ -1363,6 +1367,17 @@ class ParserTest < Minitest::Test
     assert_raises(Naraku::ParseError) { parse('\\p{Lu}', encoding: sjis) }
     assert_raises(Naraku::ParseError) { parse('(?:(*unicode_consistent)a)\\p{Lu}', encoding: sjis) }
     assert_raises(Naraku::ParseError) { parse('(*unicode_consistent=off)\\p{Lu}', encoding: sjis, unicode_consistent: true) }
+  end
+
+  # The nodes that read characters have the charset of their position.
+  def test_unicode_consistent_charset_mode_of_nodes
+    ['a', '[a]', '\\w', '\\p{Alpha}', '\\X', '\\b', '\\y'].each do |atom|
+      assert_equal :compat, parse(atom)[:charset_mode], atom
+      assert_equal :consistent, parse("(*unicode_consistent)#{atom}")[:charset_mode], atom
+      assert_equal :consistent, parse(atom, unicode_consistent: true)[:charset_mode], atom
+    end
+    result = parse('(a)(?:(*unicode_consistent)\\1)\\1')
+    assert_equal %i[consistent compat], [result[:children][1][:child][:charset_mode], result[:children][2][:charset_mode]]
   end
 
   def test_switch_at_head_of_pattern
