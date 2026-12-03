@@ -155,6 +155,12 @@ typedef enum nk_error {
 
   // Errors related to buffers:
   NK_ERR_NO_ROOM = -540,
+
+  // Errors related to the names of characters:
+  /** No character or named character sequence has the name. */
+  NK_ERR_INVALID_CHAR_NAME = -550,
+  /** A character of the name has no code in the charset of the encoding. */
+  NK_ERR_CHAR_NAME_NOT_IN_ENCODING = -551,
 } nk_error_t;
 
 /**

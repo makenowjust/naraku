@@ -509,6 +509,7 @@ int main(int argc, char** argv) {
   parser_invariants_register(add_case);
   word_paths_register(add_case);
   prop_names_register(add_case);
+  char_names_register(add_case);
   string_props_invariants_register(add_case);
   grapheme_invariants_register(add_case);
   normalization_invariants_register(add_case);

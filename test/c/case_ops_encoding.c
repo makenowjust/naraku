@@ -157,6 +157,10 @@ static const char* error_name(nk_error_t err) {
       return "invalid_normalization_form";
     case NK_ERR_MEMORY_ALLOCATION_FAILED:
       return "memory_allocation_failed";
+    case NK_ERR_INVALID_CHAR_NAME:
+      return "invalid_char_name";
+    case NK_ERR_CHAR_NAME_NOT_IN_ENCODING:
+      return "char_name_not_in_encoding";
     default:
       return "other_error";
   }
@@ -726,6 +730,89 @@ static void op_string_prop_has(case_call_t* call) {
     found = list.data[i] == len && memcmp(&list.data[i + 1], codes, len * sizeof(uint32_t)) == 0;
   }
   case_result_bool(call, NULL, found);
+}
+
+// ============================================================================
+//
+// Names of characters
+//
+// ============================================================================
+
+// Looks up the name `token` (bytes with a quoted text, or a word) in the
+// encoding `enc` with the mode, and checks that the list of one string of
+// the result is its codes. Returns the error (NK_ERR_INTERNAL_ERROR for a
+// token that is not bytes).
+static nk_error_t lookup_char_name(
+  case_call_t* call,
+  const char* token,
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_char_name_t* out
+) {
+  size_t len = strlen(token);
+  const uint8_t* name = (const uint8_t*)token;
+  if (strchr(token, '\'') != NULL) {
+    name = case_bytes(call, token, &len);
+    if (name == NULL) {
+      return NK_ERR_INTERNAL_ERROR;
+    }
+  }
+  // The name in an allocation of its exact size (for the checkers of memory).
+  uint8_t* exact = test_xmalloc(len + 1);
+  memcpy(exact, name, len);
+  memset(out, 0xA5, sizeof(*out));
+  nk_error_t err = nk_encoding_char_name_lookup(enc, m, exact, len, out);
+  free(exact);
+  if (err == NK_SUCCESS) {
+    nk_strings_t strings = nk_char_name_strings(out);
+    uint32_t count = out->string[0];
+    CHECK(
+      count >= 1 && count <= NK_MAX_CHAR_NAME_CODES && strings.count == 1 && strings.size == 1 + (size_t)count &&
+        strings.data == out->string && (out->kind == NK_CHAR_NAME_SEQUENCE) == (count > 1),
+      "the codes of %s: kind %d, %u codes",
+      token,
+      (int)out->kind,
+      count
+    );
+  }
+  return err;
+}
+
+// Gives the result of a lookup of a name: the error, or the kind (with
+// `with_kind`) and the codes.
+static void char_name_result(case_call_t* call, nk_error_t err, const nk_char_name_t* char_name, bool with_kind) {
+  if (err == NK_ERR_INTERNAL_ERROR) {
+    return;
+  }
+  if (err != NK_SUCCESS) {
+    case_result_word(call, NULL, error_name(err));
+    return;
+  }
+  if (with_kind) {
+    case_result_word(call, NULL, char_name->kind == NK_CHAR_NAME_SEQUENCE ? "sequence" : "char");
+  }
+  for (uint32_t i = 0; i < char_name->string[0] && i < NK_MAX_CHAR_NAME_CODES; i++) {
+    case_result_code(call, NULL, char_name->string[1 + i]);
+  }
+}
+
+// char_name ENCODING NAME [mode=] => char CODE | sequence CODES | ERROR
+static void op_char_name(case_call_t* call) {
+  ENC(0);
+  nk_charset_mode_t m;
+  nk_char_name_t char_name;
+  if (get_mode(call, "mode", &m)) {
+    nk_error_t err = lookup_char_name(call, call->args[1], enc, m, &char_name);
+    char_name_result(call, err, &char_name, true);
+  }
+}
+
+// ucd_name NAME => CODES | ERROR (the name in UTF-8: a character as one code,
+// a named sequence as its codes)
+static void op_ucd_name(case_call_t* call) {
+  nk_char_name_t char_name;
+  nk_error_t err = lookup_char_name(call, call->args[0], &nk_encoding_utf_8, NK_CHARSET_COMPAT, &char_name);
+  char_name_result(call, err, &char_name, false);
 }
 
 // ============================================================================
@@ -1628,6 +1715,8 @@ const case_op_t case_encoding_ops[] = {
   {"string_prop_count", 2, 2, op_string_prop_count, "mode"},
   {"string_prop_max_len", 2, 2, op_string_prop_max_len, "mode"},
   {"string_prop_has", 3, 3, op_string_prop_has, "mode"},
+  {"char_name", 2, 2, op_char_name, "mode"},
+  {"ucd_name", 1, 1, op_ucd_name, ""},
   {"fold", 2, 2, op_fold, "flags mode"},
   {"fold_to_itself", 2, 2, op_fold_to_itself, "flags mode"},
   {"ci", 3, 3, op_ci, "mode"},

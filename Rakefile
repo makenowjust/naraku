@@ -225,6 +225,9 @@ GENERATED_HEADER_RULES = {
   'src/encoding/generated/name2prop.gen.h' => {
     script: 'tools/gen_prop_names.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
   },
+  'src/encoding/generated/char_names_unicode.gen.h' => {
+    script: 'tools/gen_char_names.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
+  },
   'src/encoding/generated/string_props_unicode.gen.h' => {
     script: 'tools/gen_string_props.rb', args: [UNICODE_VERSION], inputs: ['tools/string_props_table.rb', *UNICODE_INPUTS]
   },
@@ -240,6 +243,10 @@ GENERATED_HEADER_RULES = {
   },
   'test/cases/normalization_test_unchanged.txt' => {
     script: 'tools/gen_normalization_test.rb', args: ['--unchanged', UNICODE_VERSION], inputs: UNICODE_INPUTS
+  },
+  # The names of the characters of the UCD, as a case file of the tests in C.
+  'test/cases/char_names_ucd.txt' => {
+    script: 'tools/gen_char_names_test.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
   },
   # The expected boundaries of GraphemeBreakTest.txt, as a case file of the tests in C.
   'test/cases/grapheme_break_test.txt' => {
