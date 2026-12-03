@@ -165,7 +165,8 @@ typedef enum nk_error {
   NK_ERR_MIXED_CHAR_CLASS_OPERATORS = 425,
   /**
    * A negated set that may have strings (e.g., `[^\p{RGI_Emoji}]`,
-   * `\P{RGI_Emoji}` under `(*class_sets)`).
+   * `\P{RGI_Emoji}` under `(*class_sets)`). It is decided by the meaning of
+   * the matching (with the case folding), not by the parser.
    */
   NK_ERR_COMPLEMENT_OF_STRINGS = 426,
   /**

@@ -203,18 +203,15 @@ static bool char_prop_name_allowed(nk_charset_mode_t mode, nk_scheme_t scheme, n
  * `name_length` bytes in the pattern, in the escape at `escape_offset` of
  * `escape_length` bytes) at a place whose charset is of `mode`: a property of
  * characters that the charset may name, or, under `class_sets`, a property of
- * strings that the charset has, not negated.
+ * strings that the charset has.
  */
 static nk_error_t resolve_prop_name(
   nk_parser_t* parser,
   const nk_pbuf_t* name_buf,
   size_t name_offset,
   size_t name_length,
-  size_t escape_offset,
-  size_t escape_length,
   nk_charset_mode_t mode,
   bool class_sets,
-  bool is_positive,
   nk_prop_name_t* out_prop
 ) {
   uint8_t ascii_bytes[256];
@@ -252,14 +249,7 @@ static nk_error_t resolve_prop_name(
     set_error_span_from_offsets(parser, name_offset, name_length);
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN;
   }
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  if (!is_positive) {
-    set_error_span_from_offsets(parser, escape_offset, escape_length);
-    return NK_ERR_COMPLEMENT_OF_STRINGS;
-  }
-  return NK_SUCCESS;
+  return err;
 }
 
 static nk_error_t resolve_char_prop_node(nk_parser_t* parser, nk_node_t* node) {
@@ -270,11 +260,8 @@ static nk_error_t resolve_char_prop_node(nk_parser_t* parser, nk_node_t* node) {
     &char_prop->name_buf,
     char_prop->name_offset,
     char_prop->name_length,
-    node->base.span_offset,
-    node->base.span_length,
     char_prop->char_settings.charset_mode,
     char_prop->class_sets,
-    char_prop->is_positive,
     &prop
   );
   if (err != NK_SUCCESS) {
@@ -287,28 +274,20 @@ static nk_error_t resolve_char_prop_node(nk_parser_t* parser, nk_node_t* node) {
   }
 
   nk_char_settings_t char_settings = char_prop->char_settings;
+  bool is_positive = char_prop->is_positive;
   node->base.type = NK_NODE_TYPE_STRING_PROP;
   node->string_prop.char_settings = char_settings;
+  node->string_prop.is_positive = is_positive;
   node->string_prop.string_prop = prop.string_prop;
   return NK_SUCCESS;
 }
 
 /**
  * Resolves the names in the expression `expr` of a character class whose
- * charset is of `mode`. `*out_may_contain_strings` is whether the set may have
- * a string of two or more characters, as JavaScript decides it: a union or a
- * symmetric difference if some operand may, an intersection if all may, and a
- * difference if the first may. Negating such a set is an error.
+ * charset is of `mode`.
  */
-static nk_error_t resolve_class_expr(
-  nk_parser_t* parser,
-  nk_class_expr_t* expr,
-  nk_charset_mode_t mode,
-  bool class_sets,
-  bool* out_may_contain_strings
-) {
-  *out_may_contain_strings = false;
-
+static nk_error_t
+resolve_class_expr(nk_parser_t* parser, nk_class_expr_t* expr, nk_charset_mode_t mode, bool class_sets) {
   switch (expr->type) {
     case NK_CLASS_EXPR_CODE:
     case NK_CLASS_EXPR_CHAR_TYPE:
@@ -358,11 +337,9 @@ static nk_error_t resolve_class_expr(
       expr->type = NK_CLASS_EXPR_STRING;
       expr->data.string.codes_len = codes_len;
       expr->data.string.codes = (uint32_t*)codes;
-      *out_may_contain_strings = true;
       return NK_SUCCESS;
     }
     case NK_CLASS_EXPR_STRING:
-      *out_may_contain_strings = true;
       return NK_SUCCESS;
     case NK_CLASS_EXPR_CHAR_PROP:
     {
@@ -372,11 +349,8 @@ static nk_error_t resolve_class_expr(
         &expr->data.char_prop.name_buf,
         expr->data.char_prop.name_offset,
         expr->data.char_prop.name_length,
-        expr->span_offset,
-        expr->span_length,
         mode,
         class_sets,
-        expr->data.char_prop.is_positive,
         &prop
       );
       if (err != NK_SUCCESS) {
@@ -386,65 +360,39 @@ static nk_error_t resolve_class_expr(
         expr->data.char_prop.char_prop = prop.char_prop;
         return NK_SUCCESS;
       }
+      bool is_positive = expr->data.char_prop.is_positive;
       expr->type = NK_CLASS_EXPR_STRING_PROP;
+      expr->data.string_prop.is_positive = is_positive;
       expr->data.string_prop.string_prop = prop.string_prop;
-      *out_may_contain_strings = true;
       return NK_SUCCESS;
     }
     case NK_CLASS_EXPR_STRING_PROP:
-      *out_may_contain_strings = true;
       return NK_SUCCESS;
     case NK_CLASS_EXPR_UNION:
     case NK_CLASS_EXPR_INTERSECTION:
     case NK_CLASS_EXPR_DIFFERENCE:
     case NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE:
     {
-      bool any = false;
-      bool all = true;
-      bool first = false;
       for (size_t i = 0; i < expr->data.nary.children_len; i++) {
-        bool may_contain_strings;
-        nk_error_t err =
-          resolve_class_expr(parser, expr->data.nary.children[i], mode, class_sets, &may_contain_strings);
+        nk_error_t err = resolve_class_expr(parser, expr->data.nary.children[i], mode, class_sets);
         if (err != NK_SUCCESS) {
           return err;
         }
-        any = any || may_contain_strings;
-        all = all && may_contain_strings;
-        if (i == 0) {
-          first = may_contain_strings;
-        }
       }
-      *out_may_contain_strings = expr->type == NK_CLASS_EXPR_INTERSECTION ? all
-                                 : expr->type == NK_CLASS_EXPR_DIFFERENCE ? first
-                                                                          : any;
       return NK_SUCCESS;
     }
     case NK_CLASS_EXPR_COMPLEMENT:
-    {
-      bool may_contain_strings;
-      nk_error_t err = resolve_class_expr(parser, expr->data.complement.child, mode, class_sets, &may_contain_strings);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-      if (may_contain_strings) {
-        set_error_span_from_offsets(parser, expr->span_offset, expr->span_length);
-        return NK_ERR_COMPLEMENT_OF_STRINGS;
-      }
-      return NK_SUCCESS;
-    }
+      return resolve_class_expr(parser, expr->data.complement.child, mode, class_sets);
   }
   return NK_ERR_PARSER_BUG;
 }
 
 static nk_error_t resolve_char_class_node(nk_parser_t* parser, nk_node_t* node) {
-  bool may_contain_strings;
   return resolve_class_expr(
     parser,
     node->char_class.expr,
     node->char_class.char_settings.charset_mode,
-    node->char_class.class_sets,
-    &may_contain_strings
+    node->char_class.class_sets
   );
 }
 

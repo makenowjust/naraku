@@ -97,8 +97,8 @@ typedef struct {
  * the errors that need the data of the names: those of the names of `\p{...}`
  * and `\x{...}` (e.g., an unknown name, a property the charset does not
  * have), and those decided by what the names are
- * (`NK_ERR_CLASS_SETS_REQUIRED`, `NK_ERR_COMPLEMENT_OF_STRINGS`, the order of
- * a range with an end of `\x{...}`). It also has no limit of the size of the
+ * (`NK_ERR_CLASS_SETS_REQUIRED`, the order of a range with an end of
+ * `\x{...}`). It also has no limit of the size of the
  * tree (`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` only for its own records).
  *
  * The same as the parser: the error and its place, the warnings, the number of

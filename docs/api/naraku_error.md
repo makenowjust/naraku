@@ -198,7 +198,8 @@ the pattern.
 - `NK_ERR_EMPTY_CHAR_CLASS_OPERAND` = 424: An operand of a character class operator is empty (e.g., `[a&&]`).
 - `NK_ERR_MIXED_CHAR_CLASS_OPERATORS` = 425: Different operators of a character class without brackets (e.g., `[a--b&&c]` under `(*class_sets)`).
 - `NK_ERR_COMPLEMENT_OF_STRINGS` = 426: A negated set that may have strings (e.g., `[^\p{RGI_Emoji}]`,
-  `\P{RGI_Emoji}` under `(*class_sets)`).
+  `\P{RGI_Emoji}` under `(*class_sets)`). It is decided by the meaning of
+  the matching (with the case folding), not by the parser.
 - `NK_ERR_CLASS_SETS_REQUIRED` = 427: Strings without `(*class_sets)`: a property of strings (e.g.,
   `\p{RGI_Emoji}`), or a named character sequence (e.g.,
   `\x{KEYCAP DIGIT ONE}`).

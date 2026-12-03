@@ -472,6 +472,7 @@ struct nk_class_expr {
       size_t name_length;
     } char_prop;
     struct {
+      bool is_positive;
       nk_string_prop_t string_prop;
     } string_prop;
     nk_char_name_ref_t char_name;
@@ -501,6 +502,10 @@ A nested class is the expression of its contents, whose span is widened to
 the brackets (`[a[bc]]` is `UNION(a, UNION(b, c))`, the second union
 spanning `[bc]`); a negated one is a `COMPLEMENT` spanning the brackets.
 `\P{...}`, `\W` and `[:^alpha:]` are leaves with `is_positive` false.
+
+The parser does not decide whether a negated set may have strings (e.g.,
+`[^\p{RGI_Emoji}]`, or `[^ß]` under `i`, whose case folding makes a string):
+it is decided by the meaning of the matching.
 
 ## `struct nk_char_class_node`
 
@@ -571,6 +576,7 @@ it.
 struct nk_string_prop_node {
   nk_node_base_t base;
   nk_char_settings_t char_settings;
+  bool is_positive;
   nk_string_prop_t string_prop;
 };
 ```

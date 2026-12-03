@@ -793,22 +793,20 @@ class ParserTest < Minitest::Test
     assert_equal :string_prop, result[:type]
   end
 
-  def test_error_complement_of_strings
-    msg = 'negated character class may contain strings'
-    assert_parse_error('\\P{RGI_Emoji}', msg, offset: 0, length: 13, class_sets: true)
-    assert_parse_error('\\p{^RGI_Emoji}', msg, offset: 0, length: 14, class_sets: true)
-    assert_parse_error('[\\P{RGI_Emoji}]', msg, offset: 1, length: 13, class_sets: true)
-    assert_parse_error('[^\\p{RGI_Emoji}]', msg, offset: 0, length: 16, class_sets: true)
-    assert_parse_error('[a[^\\p{RGI_Emoji}]]', msg, offset: 2, length: 16, class_sets: true)
-    # A union, a symmetric difference: if some operand may have strings.
-    assert_parse_error('[^a\\p{RGI_Emoji}]', msg, offset: 0, length: 17, class_sets: true)
-    assert_parse_error('[^a~~\\p{RGI_Emoji}]', msg, offset: 0, length: 19, class_sets: true)
-    # A difference: if the first operand may.
-    assert_parse_error('[^\\p{RGI_Emoji}--a]', msg, offset: 0, length: 19, class_sets: true)
-    parse('[^a--\\p{RGI_Emoji}]', class_sets: true)
-    # An intersection: if all the operands may.
-    parse('[^\\p{RGI_Emoji}&&\\p{L}]', class_sets: true)
-    assert_parse_error('[^\\p{RGI_Emoji}&&\\p{Basic_Emoji}]', msg, offset: 0, length: 33, class_sets: true)
+  # Whether a negated set may have strings is not decided by the parser.
+  def test_negated_strings
+    result = parse('\\P{RGI_Emoji}', class_sets: true)
+    assert_equal [:string_prop, false], [result[:type], result[:is_positive]]
+    assert_equal false, parse('\\p{^RGI_Emoji}', class_sets: true)[:is_positive]
+    assert_equal true, parse('\\p{RGI_Emoji}', class_sets: true)[:is_positive]
+
+    result = parse('[\\P{RGI_Emoji}]', class_sets: true)
+    assert_equal [:string_prop, false], [result[:expr][:type], result[:expr][:is_positive]]
+    result = parse('[^\\p{RGI_Emoji}]', class_sets: true)
+    assert_equal :complement, result[:expr][:type]
+    assert_equal [:string_prop, true], [result[:expr][:child][:type], result[:expr][:child][:is_positive]]
+    parse('[^a~~\\p{RGI_Emoji}]', class_sets: true)
+    parse('[^\\x{KEYCAP DIGIT ONE}]', class_sets: true)
   end
 
   # `\x{...}` writes a character by its name (never by a hexadecimal code).
@@ -862,8 +860,6 @@ class ParserTest < Minitest::Test
 
     assert_parse_error('\x{KEYCAP DIGIT ONE}', 'strings without (*class_sets)', offset: 3, length: 16)
     assert_parse_error('[\x{KEYCAP DIGIT ONE}]', 'strings without (*class_sets)', offset: 4, length: 16)
-    assert_parse_error('[^\x{KEYCAP DIGIT ONE}]', 'negated character class may contain strings',
-                       offset: 0, length: 23, class_sets: true)
     assert_parse_error('[\x{KEYCAP DIGIT ONE}-z]', 'invalid character class range',
                        offset: 4, length: 16, class_sets: true)
   end

@@ -215,6 +215,10 @@ typedef struct nk_class_expr nk_class_expr_t;
  * the brackets (`[a[bc]]` is `UNION(a, UNION(b, c))`, the second union
  * spanning `[bc]`); a negated one is a `COMPLEMENT` spanning the brackets.
  * `\P{...}`, `\W` and `[:^alpha:]` are leaves with `is_positive` false.
+ *
+ * The parser does not decide whether a negated set may have strings (e.g.,
+ * `[^\p{RGI_Emoji}]`, or `[^ß]` under `i`, whose case folding makes a string):
+ * it is decided by the meaning of the matching.
  */
 struct nk_class_expr {
   nk_class_expr_type_t type;
@@ -254,8 +258,9 @@ struct nk_class_expr {
       size_t name_offset;        // the span of the name in the pattern
       size_t name_length;
     } char_prop;
-    // e.g., `\p{RGI_Emoji}`
+    // e.g., `\p{RGI_Emoji}`, `\P{RGI_Emoji}`
     struct {
+      bool is_positive;
       nk_string_prop_t string_prop;
     } string_prop;
     // e.g., `\x{LATIN SMALL LETTER A}`
@@ -336,6 +341,7 @@ struct nk_char_name_node {
 struct nk_string_prop_node {
   nk_node_base_t base;
   nk_char_settings_t char_settings;
+  bool is_positive;  // false for `\P{...}` and `\p{^...}`
   nk_string_prop_t string_prop;
 };
 

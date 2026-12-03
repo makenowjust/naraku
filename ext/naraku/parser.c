@@ -429,6 +429,7 @@ static VALUE class_expr_to_h(const nk_class_expr_t* expr) {
       SET(h, "char_prop", UINT2NUM(expr->data.char_prop.char_prop));
       break;
     case NK_CLASS_EXPR_STRING_PROP:
+      SET(h, "is_positive", NK_RBOOL(expr->data.string_prop.is_positive));
       SET(h, "string_prop", UINT2NUM(expr->data.string_prop.string_prop));
       break;
     case NK_CLASS_EXPR_CHAR_NAME:
@@ -517,6 +518,7 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
       break;
     case NK_NODE_TYPE_STRING_PROP:
       set_char_settings(h, &node->string_prop.char_settings);
+      SET(h, "is_positive", NK_RBOOL(node->string_prop.is_positive));
       SET(h, "string_prop", UINT2NUM(node->string_prop.string_prop));
       break;
     case NK_NODE_TYPE_CHAR_NAME:

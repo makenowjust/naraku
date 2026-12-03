@@ -49,7 +49,6 @@ module NarakuLightParserCheck
   NAME_ERROR_MESSAGES = [
     'invalid character property name',
     'unsupported character property',
-    'negated character class may contain strings',
     'strings without (*class_sets)',
     'invalid character name',
     'character name not in the encoding',
