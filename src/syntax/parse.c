@@ -34,13 +34,15 @@ typedef enum {
   TK_ALT,                // `|`
 
   // Only available in character class context:
-  TK_CHAR_CLASS_LITERAL_CODE,    // a multibyte character literal in a character class
-  TK_CHAR_CLASS_NEGATION,        // `^` at the beginning of a character class
-  TK_CHAR_CLASS_LITERAL_HYPHEN,  // `-` in a character class, which can be a literal
-  TK_CHAR_CLASS_RANGE_HYPHEN,    // `-` in a character class, which indicates a range
-  TK_CHAR_CLASS_CLOSE,           // `]`
-  TK_CHAR_CLASS_INTERSECTION,    // `&&`
-  TK_POSIX_CHAR_CLASS,           // e.g., `[:alnum:]`
+  TK_CHAR_CLASS_LITERAL_CODE,          // a multibyte character literal in a character class
+  TK_CHAR_CLASS_NEGATION,              // `^` at the beginning of a character class
+  TK_CHAR_CLASS_LITERAL_HYPHEN,        // `-` in a character class, which can be a literal
+  TK_CHAR_CLASS_RANGE_HYPHEN,          // `-` in a character class, which indicates a range
+  TK_CHAR_CLASS_CLOSE,                 // `]`
+  TK_CHAR_CLASS_INTERSECTION,          // `&&`
+  TK_CHAR_CLASS_DIFFERENCE,            // `--` under `(*class_sets)`
+  TK_CHAR_CLASS_SYMMETRIC_DIFFERENCE,  // `~~` under `(*class_sets)`
+  TK_POSIX_CHAR_CLASS,                 // e.g., `[:alnum:]`
 } token_type_t;
 
 typedef enum {
@@ -2977,6 +2979,43 @@ static nk_error_t name_to_posix_char_class(
   return NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME;
 }
 
+// Whether the next two characters are both `c` (e.g., `&&`). Nothing is
+// consumed.
+static nk_error_t peek_doubled(nk_parser_t* parser, uint32_t c, bool* out_is_doubled) {
+  *out_is_doubled = false;
+  const uint8_t* pattern_bytes_backup = parser->pattern_bytes;
+  for (int i = 0; i < 2; i++) {
+    if (parser->pattern_bytes >= parser->pattern_bytes_end) {
+      parser->pattern_bytes = pattern_bytes_backup;
+      return NK_SUCCESS;
+    }
+    int8_t width;
+    uint32_t code;
+    nk_error_t err = consume(parser, &width, &code);
+    if (err != NK_SUCCESS || code != c) {
+      parser->pattern_bytes = pattern_bytes_backup;
+      return err;
+    }
+  }
+  parser->pattern_bytes = pattern_bytes_backup;
+  *out_is_doubled = true;
+  return NK_SUCCESS;
+}
+
+// Whether an operator of character classes follows: `&&`, and under
+// `(*class_sets)` `--` and `~~`. Nothing is consumed.
+static nk_error_t peek_char_class_operator(nk_parser_t* parser, bool* out_is_operator) {
+  nk_error_t err = peek_doubled(parser, '&', out_is_operator);
+  if (err != NK_SUCCESS || *out_is_operator || !parser->class_sets) {
+    return err;
+  }
+  err = peek_doubled(parser, '-', out_is_operator);
+  if (err != NK_SUCCESS || *out_is_operator) {
+    return err;
+  }
+  return peek_doubled(parser, '~', out_is_operator);
+}
+
 typedef enum lex_cc_state {
   CC_STATE_BEGIN,
   CC_STATE_BEGIN_AFTER_NEGATION,
@@ -3025,6 +3064,20 @@ static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token
         break;
       case '-':
       {
+        if (parser->class_sets && parser->pattern_bytes < parser->pattern_bytes_end) {
+          int8_t next_width;
+          uint32_t next_code;
+          nk_error_t err = peek(parser, &next_width, &next_code);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
+          if (next_code == '-') {
+            parser->pattern_bytes += next_width;  // consume `-`
+            out_token->type = TK_CHAR_CLASS_DIFFERENCE;
+            return NK_SUCCESS;
+          }
+        }
+
         bool is_range_hyphen = state == CC_STATE_HAS_RANGE_BEGIN;
         bool is_first = state == CC_STATE_BEGIN || state == CC_STATE_BEGIN_AFTER_NEGATION;
         bool is_last = false;
@@ -3047,25 +3100,14 @@ static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token
             is_range_hyphen = false;
             is_last = true;
           }
-          if (next_code == '&') {
-            parser->pattern_bytes += next_width;  // consume `&`
-
-            if (parser->pattern_bytes >= parser->pattern_bytes_end) {
-              parser->pattern_bytes -= next_width;  // put back `&`
-            } else {
-              int8_t next_next_width;
-              uint32_t next_next_code;
-              nk_error_t err = peek(parser, &next_next_width, &next_next_code);
-              if (err != NK_SUCCESS) {
-                return err;
-              }
-
-              if (next_next_code == '&') {  // `&&`
-                // `-&&` is not a range hyphen
-                is_range_hyphen = false;
-              }
-              parser->pattern_bytes -= next_width;  // put back `&`
-            }
+          // `-&&` (and `-~~` under `(*class_sets)`) is not a range hyphen.
+          bool is_before_operator;
+          err = peek_char_class_operator(parser, &is_before_operator);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
+          if (is_before_operator) {
+            is_range_hyphen = false;
           }
         }
 
@@ -3100,6 +3142,26 @@ static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token
         if (next_code == '&') {
           parser->pattern_bytes += next_width;  // consume `&`
           out_token->type = TK_CHAR_CLASS_INTERSECTION;
+          return NK_SUCCESS;
+        }
+        break;
+      }
+      case '~':
+      {
+        if (!parser->class_sets || parser->pattern_bytes >= parser->pattern_bytes_end) {
+          break;
+        }
+
+        int8_t next_width;
+        uint32_t next_code;
+        nk_error_t err = peek(parser, &next_width, &next_code);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+
+        if (next_code == '~') {
+          parser->pattern_bytes += next_width;  // consume `~`
+          out_token->type = TK_CHAR_CLASS_SYMMETRIC_DIFFERENCE;
           return NK_SUCCESS;
         }
         break;
@@ -3285,20 +3347,6 @@ static nk_error_t arena_array_reserve(nk_parser_t* parser, void** elems, size_t 
   return NK_SUCCESS;
 }
 
-static inline nk_error_t
-char_class_union_items_ensure_capacity(nk_parser_t* parser, nk_char_class_union_t* u, size_t* items_cap) {
-  return arena_array_reserve(parser, (void**)&u->items, u->items_len, items_cap, sizeof(nk_char_class_item_t*));
-}
-
-static inline nk_error_t char_class_unions_ensure_capacity(
-  nk_parser_t* parser,
-  nk_char_class_union_t*** unions_ptr,
-  size_t* unions_cap,
-  size_t unions_len
-) {
-  return arena_array_reserve(parser, (void**)unions_ptr, unions_len, unions_cap, sizeof(nk_char_class_union_t*));
-}
-
 static inline nk_error_t enter_parse_depth(nk_parser_t* parser) {
   parser->parse_depth++;
   if (parser->parse_depth > parser->limits.max_parse_depth) {
@@ -3313,37 +3361,106 @@ static inline void leave_parse_depth(nk_parser_t* parser) {
   parser->parse_depth--;
 }
 
-static nk_error_t parse_char_class_item(nk_parser_t* parser, const token_t* tok, nk_char_class_item_t** out_item_ptr);
-static nk_error_t parse_char_class_union(nk_parser_t* parser, token_t* tok, nk_char_class_union_t** out_union_ptr);
-static nk_error_t parse_char_class_intersection(
-  nk_parser_t* parser,
-  const uint8_t* char_class_open_span_bytes,
-  bool* out_is_positive,
-  size_t* out_unions_len,
-  nk_char_class_union_t*** out_unions_ptr
-);
+static nk_error_t parse_char_class_item(nk_parser_t* parser, const token_t* tok, nk_class_expr_t** out_expr_ptr);
+static nk_error_t parse_char_class_operand(nk_parser_t* parser, token_t* tok, nk_class_expr_t** out_expr_ptr);
 static nk_error_t
-parse_char_class_item_impl(nk_parser_t* parser, const token_t* tok, nk_char_class_item_t** out_item_ptr);
-static nk_error_t parse_char_class_union_impl(nk_parser_t* parser, token_t* tok, nk_char_class_union_t** out_union_ptr);
-static nk_error_t parse_char_class_intersection_impl(
+parse_char_class_body(nk_parser_t* parser, const uint8_t* char_class_open_span_bytes, nk_class_expr_t** out_expr_ptr);
+
+static nk_error_t alloc_class_expr(
   nk_parser_t* parser,
-  const uint8_t* char_class_open_span_bytes,
-  bool* out_is_positive,
-  size_t* out_unions_len,
-  nk_char_class_union_t*** out_unions_ptr
-);
-
-static nk_error_t
-parse_char_class_item_impl(nk_parser_t* parser, const token_t* tok, nk_char_class_item_t** out_item_ptr) {
-  *out_item_ptr = NULL;
-
-  nk_char_class_item_t* item = NULL;
-  nk_error_t alloc_err = ink_arena_alloc(&parser->arena, sizeof(nk_char_class_item_t), (void**)&item);
-  if (alloc_err != NK_SUCCESS) {
-    return alloc_err;
+  nk_class_expr_type_t type,
+  const uint8_t* span_bytes,
+  const uint8_t* span_bytes_end,
+  nk_class_expr_t** out_expr_ptr
+) {
+  nk_class_expr_t* expr = NULL;
+  nk_error_t err = ink_arena_alloc(&parser->arena, sizeof(nk_class_expr_t), (void**)&expr);
+  if (err != NK_SUCCESS) {
+    return err;
   }
-  item->span_offset = span_offset_from_bytes(parser, tok->span_bytes);
-  item->span_length = span_length_from_bytes(tok->span_bytes, tok->span_bytes_end);
+  expr->type = type;
+  expr->span_offset = span_offset_from_bytes(parser, span_bytes);
+  expr->span_length = span_length_from_bytes(span_bytes, span_bytes_end);
+  *out_expr_ptr = expr;
+  return NK_SUCCESS;
+}
+
+static inline const uint8_t* class_expr_span_bytes(nk_parser_t* parser, const nk_class_expr_t* expr) {
+  return parser->pattern_bytes_begin + expr->span_offset;
+}
+
+static inline const uint8_t* class_expr_span_end_bytes(nk_parser_t* parser, const nk_class_expr_t* expr) {
+  return parser->pattern_bytes_begin + expr->span_offset + expr->span_length;
+}
+
+static inline bool is_char_class_operator(token_type_t type) {
+  return type == TK_CHAR_CLASS_INTERSECTION || type == TK_CHAR_CLASS_DIFFERENCE ||
+         type == TK_CHAR_CLASS_SYMMETRIC_DIFFERENCE;
+}
+
+// Whether `tok` ends an operand (the items written in a row).
+static inline bool ends_char_class_operand(const token_t* tok) {
+  return tok->type == TK_CHAR_CLASS_CLOSE || tok->type == TK_END || is_char_class_operator(tok->type);
+}
+
+// Whether the token can be an end of a range (a character, not a nested class
+// or a set such as `\w`).
+static inline bool is_char_class_range_end_token(token_type_t type) {
+  return type == TK_CODE || type == TK_CHAR_CLASS_LITERAL_CODE || type == TK_CHAR_CLASS_LITERAL_HYPHEN;
+}
+
+// Makes an expression of `children` (`children_len >= 1`) joined by `type`:
+// the child itself if it is alone.
+static nk_error_t make_class_nary_expr(
+  nk_parser_t* parser,
+  nk_class_expr_type_t type,
+  nk_class_expr_t** children,
+  size_t children_len,
+  nk_class_expr_t** out_expr_ptr
+) {
+  if (children_len == 1) {
+    *out_expr_ptr = children[0];
+    return NK_SUCCESS;
+  }
+
+  nk_class_expr_t* expr = NULL;
+  nk_error_t err = alloc_class_expr(
+    parser,
+    type,
+    class_expr_span_bytes(parser, children[0]),
+    class_expr_span_end_bytes(parser, children[children_len - 1]),
+    &expr
+  );
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  expr->data.nary.children_len = children_len;
+  expr->data.nary.children = children;
+  *out_expr_ptr = expr;
+  return NK_SUCCESS;
+}
+
+static nk_error_t parse_char_class_item_impl(nk_parser_t* parser, const token_t* tok, nk_class_expr_t** out_expr_ptr) {
+  *out_expr_ptr = NULL;
+
+  if (tok->type == TK_CHAR_CLASS_OPEN) {
+    // A nested class: the expression of its contents, spanning the brackets.
+    nk_class_expr_t* expr = NULL;
+    nk_error_t err = parse_char_class_body(parser, tok->span_bytes, &expr);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    expr->span_offset = span_offset_from_bytes(parser, tok->span_bytes);
+    expr->span_length = span_length_from_bytes(tok->span_bytes, parser->pattern_bytes);
+    *out_expr_ptr = expr;
+    return NK_SUCCESS;
+  }
+
+  nk_class_expr_t* expr = NULL;
+  nk_error_t err = alloc_class_expr(parser, NK_CLASS_EXPR_CODE, tok->span_bytes, tok->span_bytes_end, &expr);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
 
   switch (tok->type) {
     case TK_CODE:
@@ -3356,102 +3473,62 @@ parse_char_class_item_impl(nk_parser_t* parser, const token_t* tok, nk_char_clas
       NARAKU_FALLTHROUGH;
     }
     case TK_CHAR_CLASS_LITERAL_CODE:
-    {
-      item->type = NK_CHAR_CLASS_ITEM_TYPE_CODE;
-      item->data.code = tok->data.code.value;
-      *out_item_ptr = item;
-      return NK_SUCCESS;
-    }
+      expr->type = NK_CLASS_EXPR_CODE;
+      expr->data.code.code = tok->data.code.value;
+      break;
     case TK_CHAR_CLASS_LITERAL_HYPHEN:
-    {
-      item->type = NK_CHAR_CLASS_ITEM_TYPE_CODE;
-      item->data.code = '-';
-      *out_item_ptr = item;
-      return NK_SUCCESS;
-    }
+      expr->type = NK_CLASS_EXPR_CODE;
+      expr->data.code.code = '-';
+      break;
     case TK_CHAR_TYPE:
-    {
-      item->type = NK_CHAR_CLASS_ITEM_TYPE_CHAR_TYPE;
-      item->data.char_type.char_type = tok->data.char_type.type;
-      item->data.char_type.is_positive = tok->data.char_type.is_positive;
-      item->data.char_type.is_ascii_only = parser->char_type_is_ascii_only;
-      *out_item_ptr = item;
-      return NK_SUCCESS;
-    }
+      expr->type = NK_CLASS_EXPR_CHAR_TYPE;
+      expr->data.char_type.char_type = tok->data.char_type.type;
+      expr->data.char_type.is_positive = tok->data.char_type.is_positive;
+      expr->data.char_type.is_ascii_only = parser->char_type_is_ascii_only;
+      break;
     case TK_CHAR_PROP:
-    {
-      item->type = NK_CHAR_CLASS_ITEM_TYPE_CHAR_PROP;
-      item->data.char_prop.char_prop = tok->data.char_prop.char_prop;
-      item->data.char_prop.is_positive = tok->data.char_prop.is_positive;
-      *out_item_ptr = item;
-      return NK_SUCCESS;
-    }
+      expr->type = NK_CLASS_EXPR_CHAR_PROP;
+      expr->data.char_prop.char_prop = tok->data.char_prop.char_prop;
+      expr->data.char_prop.is_positive = tok->data.char_prop.is_positive;
+      break;
     case TK_POSIX_CHAR_CLASS:
-    {
-      item->type = NK_CHAR_CLASS_ITEM_TYPE_POSIX_CHAR_CLASS;
-      item->data.posix_char_class.posix_char_class = tok->data.posix_char_class.char_class;
-      item->data.posix_char_class.is_positive = tok->data.posix_char_class.is_positive;
-      item->data.posix_char_class.is_ascii_only = parser->posix_char_class_is_ascii_only;
-      *out_item_ptr = item;
-      return NK_SUCCESS;
-    }
-    case TK_CHAR_CLASS_OPEN:
-    {
-      const uint8_t* span_bytes = tok->span_bytes;
-      bool is_positive = true;
-      size_t unions_len = 0;
-      nk_char_class_union_t** unions = NULL;
-      nk_error_t err = parse_char_class_intersection(parser, tok->span_bytes, &is_positive, &unions_len, &unions);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-
-      item->type = NK_CHAR_CLASS_ITEM_TYPE_NESTED_CHAR_CLASS;
-      item->data.nested_char_class.is_positive = is_positive;
-      item->data.nested_char_class.unions_len = unions_len;
-      item->data.nested_char_class.unions = unions;
-      item->span_offset = span_offset_from_bytes(parser, span_bytes);
-      item->span_length = span_length_from_bytes(span_bytes, parser->pattern_bytes);
-      *out_item_ptr = item;
-
-      return NK_SUCCESS;
-    }
+      expr->type = NK_CLASS_EXPR_POSIX_CLASS;
+      expr->data.posix_class.posix_class = tok->data.posix_char_class.char_class;
+      expr->data.posix_class.is_positive = tok->data.posix_char_class.is_positive;
+      expr->data.posix_class.is_ascii_only = parser->posix_char_class_is_ascii_only;
+      break;
     default:
       return NK_ERR_PARSER_BUG;
   }
+
+  *out_expr_ptr = expr;
+  return NK_SUCCESS;
 }
 
-static nk_error_t
-parse_char_class_union_impl(nk_parser_t* parser, token_t* tok, nk_char_class_union_t** out_union_ptr) {
-  *out_union_ptr = NULL;
+// Parses the items written in a row (e.g., `a-z\d[xy]`) up to an operator,
+// `]` or the end. `*out_expr_ptr` is `NULL` if there is no item.
+static nk_error_t parse_char_class_operand_impl(nk_parser_t* parser, token_t* tok, nk_class_expr_t** out_expr_ptr) {
+  *out_expr_ptr = NULL;
   const uint8_t* span_bytes = tok->span_bytes;
 
-  nk_char_class_union_t* u = NULL;
-  nk_error_t alloc_err = ink_arena_alloc(&parser->arena, sizeof(nk_char_class_union_t), (void**)&u);
-  if (alloc_err != NK_SUCCESS) {
-    return alloc_err;
-  }
-  u->span_offset = span_offset_from_bytes(parser, span_bytes);
-  u->span_length = 0;
-  u->items_len = 0;
-  u->items = NULL;
-
-  if (tok->type == TK_CHAR_CLASS_CLOSE || tok->type == TK_CHAR_CLASS_INTERSECTION || tok->type == TK_END) {
-    u->span_length = 0;
-    *out_union_ptr = u;
-    return NK_SUCCESS;
-  }
+  size_t items_len = 0;
   size_t items_cap = 0;
+  nk_class_expr_t** items = NULL;
 
-  nk_char_class_item_t* begin_item = NULL;
-  token_t begin_tok;
+  while (!ends_char_class_operand(tok)) {
+    token_t begin_tok = *tok;
+    nk_class_expr_t* item = NULL;
+    nk_error_t err = parse_char_class_item(parser, tok, &item);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
 
-  while (tok->type != TK_CHAR_CLASS_CLOSE && tok->type != TK_CHAR_CLASS_INTERSECTION && tok->type != TK_END) {
+    err = lex_in_char_class(parser, tok, CC_STATE_HAS_RANGE_BEGIN);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+
     if (tok->type == TK_CHAR_CLASS_RANGE_HYPHEN) {
-      if (begin_item == NULL) {
-        return NK_ERR_PARSER_BUG;
-      }
-
       if (begin_tok.type == TK_CHAR_CLASS_LITERAL_HYPHEN && begin_tok.data.literal_hyphen.is_first) {
         report_warning(
           parser,
@@ -3461,7 +3538,7 @@ parse_char_class_union_impl(nk_parser_t* parser, token_t* tok, nk_char_class_uni
         );
       }
 
-      nk_error_t err = lex_in_char_class(parser, tok, CC_STATE_WAIT_RANGE_END);
+      err = lex_in_char_class(parser, tok, CC_STATE_WAIT_RANGE_END);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -3470,108 +3547,86 @@ parse_char_class_union_impl(nk_parser_t* parser, token_t* tok, nk_char_class_uni
         report_warning(parser, NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS, tok->span_bytes, tok->span_bytes_end);
       }
 
-      if (begin_item->type != NK_CHAR_CLASS_ITEM_TYPE_CODE) {
-        parser->error_bytes = parser->pattern_bytes_begin + begin_item->span_offset;
-        parser->error_bytes_end = parser->error_bytes + begin_item->span_length;
+      if (!is_char_class_range_end_token(begin_tok.type)) {
+        set_error_span(parser, class_expr_span_bytes(parser, item), class_expr_span_end_bytes(parser, item));
         return NK_ERR_INVALID_CHAR_CLASS_RANGE;
       }
 
-      nk_char_class_item_t* end_item = NULL;
+      token_type_t end_tok_type = tok->type;
+      nk_class_expr_t* end_item = NULL;
       err = parse_char_class_item(parser, tok, &end_item);
       if (err != NK_SUCCESS) {
         return err;
       }
 
-      if (end_item->type != NK_CHAR_CLASS_ITEM_TYPE_CODE) {
-        parser->error_bytes = parser->pattern_bytes_begin + end_item->span_offset;
-        parser->error_bytes_end = parser->error_bytes + end_item->span_length;
+      if (!is_char_class_range_end_token(end_tok_type)) {
+        set_error_span(parser, class_expr_span_bytes(parser, end_item), class_expr_span_end_bytes(parser, end_item));
         return NK_ERR_INVALID_CHAR_CLASS_RANGE;
       }
 
-      if (begin_item->data.code > end_item->data.code) {
-        parser->error_bytes = parser->pattern_bytes_begin + begin_item->span_offset;
-        parser->error_bytes_end = parser->pattern_bytes_begin + end_item->span_offset + end_item->span_length;
+      uint32_t begin_code = item->data.code.code;
+      uint32_t end_code = end_item->data.code.code;
+      if (begin_code > end_code) {
+        set_error_span(parser, class_expr_span_bytes(parser, item), class_expr_span_end_bytes(parser, end_item));
         return NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER;
       }
 
-      uint32_t begin_code = begin_item->data.code;
-      uint32_t end_code = end_item->data.code;
-
-      begin_item->type = NK_CHAR_CLASS_ITEM_TYPE_RANGE;
-      begin_item->data.range.begin_code = begin_code;
-      begin_item->data.range.end_code = end_code;
-      begin_item->span_offset = span_offset_from_bytes(parser, begin_tok.span_bytes);
-      begin_item->span_length = span_length_from_bytes(begin_tok.span_bytes, tok->span_bytes_end);
-
-      err = char_class_union_items_ensure_capacity(parser, u, &items_cap);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-
-      u->items[u->items_len++] = begin_item;
-
-      begin_item = NULL;
+      item->type = NK_CLASS_EXPR_RANGE;
+      item->data.range.begin_code = begin_code;
+      item->data.range.end_code = end_code;
+      item->span_length = span_length_from_bytes(begin_tok.span_bytes, tok->span_bytes_end);
 
       err = lex_in_char_class(parser, tok, CC_STATE_WAIT_RANGE_BEGIN);
       if (err != NK_SUCCESS) {
         return err;
       }
-
-      if (tok->type == TK_CHAR_CLASS_CLOSE || tok->type == TK_CHAR_CLASS_INTERSECTION || tok->type == TK_END) {
-        break;
-      }
     }
 
-    if (begin_item != NULL) {
-      nk_error_t err = char_class_union_items_ensure_capacity(parser, u, &items_cap);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-
-      u->items[u->items_len++] = begin_item;
-
-      begin_item = NULL;
-    }
-
-    begin_tok = *tok;
-    nk_error_t err = parse_char_class_item(parser, tok, &begin_item);
+    err = arena_array_reserve(parser, (void**)&items, items_len, &items_cap, sizeof(nk_class_expr_t*));
     if (err != NK_SUCCESS) {
       return err;
     }
-
-    err = lex_in_char_class(parser, tok, CC_STATE_HAS_RANGE_BEGIN);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    items[items_len++] = item;
   }
 
-  if (begin_item != NULL) {
-    nk_error_t err = char_class_union_items_ensure_capacity(parser, u, &items_cap);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-
-    u->items[u->items_len++] = begin_item;
-
-    begin_item = NULL;
+  if (items_len == 0) {
+    return NK_SUCCESS;
+  }
+  if (items_len == 1) {
+    *out_expr_ptr = items[0];
+    return NK_SUCCESS;
   }
 
-  u->span_length = span_length_from_bytes(span_bytes, tok->span_bytes);
-  *out_union_ptr = u;
-
+  nk_class_expr_t* expr = NULL;
+  nk_error_t err = alloc_class_expr(parser, NK_CLASS_EXPR_UNION, span_bytes, tok->span_bytes, &expr);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  expr->data.nary.children_len = items_len;
+  expr->data.nary.children = items;
+  *out_expr_ptr = expr;
   return NK_SUCCESS;
 }
 
-static nk_error_t parse_char_class_intersection_impl(
+static nk_class_expr_type_t class_expr_type_of_operator(token_type_t type) {
+  switch (type) {
+    case TK_CHAR_CLASS_DIFFERENCE:
+      return NK_CLASS_EXPR_DIFFERENCE;
+    case TK_CHAR_CLASS_SYMMETRIC_DIFFERENCE:
+      return NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE;
+    default:
+      return NK_CLASS_EXPR_INTERSECTION;
+  }
+}
+
+// Parses the contents of a class after `[` (at `char_class_open_span_bytes`)
+// through `]`: the operands joined by one operator, negated by `^`.
+static nk_error_t parse_char_class_body_impl(
   nk_parser_t* parser,
   const uint8_t* char_class_open_span_bytes,
-  bool* out_is_positive,
-  size_t* out_unions_len,
-  nk_char_class_union_t*** out_unions_ptr
+  nk_class_expr_t** out_expr_ptr
 ) {
-  *out_is_positive = true;
-  *out_unions_len = 0;
-  *out_unions_ptr = NULL;
+  *out_expr_ptr = NULL;
 
   token_t tok;
   nk_error_t err = lex_in_char_class(parser, &tok, CC_STATE_BEGIN);
@@ -3579,8 +3634,9 @@ static nk_error_t parse_char_class_intersection_impl(
     return err;
   }
 
+  bool is_negated = false;
   if (tok.type == TK_CHAR_CLASS_NEGATION) {
-    *out_is_positive = false;
+    is_negated = true;
 
     err = lex_in_char_class(parser, &tok, CC_STATE_BEGIN_AFTER_NEGATION);
     if (err != NK_SUCCESS) {
@@ -3589,113 +3645,126 @@ static nk_error_t parse_char_class_intersection_impl(
   }
 
   if (tok.type == TK_CHAR_CLASS_CLOSE) {
-    parser->error_bytes = char_class_open_span_bytes;
-    parser->error_bytes_end = tok.span_bytes_end;
+    set_error_span(parser, char_class_open_span_bytes, tok.span_bytes_end);
     return NK_ERR_EMPTY_CHAR_CLASS;
   }
 
-  nk_char_class_union_t* u = NULL;
-  err = parse_char_class_union(parser, &tok, &u);
+  nk_class_expr_t* operand = NULL;
+  err = parse_char_class_operand(parser, &tok, &operand);
   if (err != NK_SUCCESS) {
     return err;
   }
 
-  size_t unions_len = 0;
-  size_t unions_cap = 0;
-  nk_char_class_union_t** unions = NULL;
-  err = char_class_unions_ensure_capacity(parser, &unions, &unions_cap, unions_len);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  unions[unions_len++] = u;
+  size_t operands_len = 0;
+  size_t operands_cap = 0;
+  nk_class_expr_t** operands = NULL;
+  token_type_t operator_type = TK_CHAR_CLASS_INTERSECTION;
 
-  // Both operands of `&&` must not be empty (e.g., `[a&&]`, `[&&a]`).
-  if (tok.type == TK_CHAR_CLASS_INTERSECTION && u->items_len == 0) {
-    parser->error_bytes = tok.span_bytes;
-    parser->error_bytes_end = tok.span_bytes_end;
-    return NK_ERR_EMPTY_CHAR_CLASS_OPERAND;
-  }
-
-  while (tok.type == TK_CHAR_CLASS_INTERSECTION) {
-    token_t intersection_tok = tok;
-    nk_error_t err = lex_in_char_class(parser, &tok, CC_STATE_WAIT_RANGE_BEGIN);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-
-    nk_char_class_union_t* u = NULL;
-    err = parse_char_class_union(parser, &tok, &u);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-
-    if (u->items_len == 0) {
-      parser->error_bytes = intersection_tok.span_bytes;
-      parser->error_bytes_end = intersection_tok.span_bytes_end;
+  while (is_char_class_operator(tok.type)) {
+    // Both operands of an operator must not be empty (e.g., `[a&&]`, `[&&a]`).
+    if (operand == NULL) {
+      set_error_span(parser, tok.span_bytes, tok.span_bytes_end);
       return NK_ERR_EMPTY_CHAR_CLASS_OPERAND;
     }
+    // Different operators need brackets (e.g., `[a--b&&c]`).
+    if (operands_len > 0 && tok.type != operator_type) {
+      set_error_span(parser, tok.span_bytes, tok.span_bytes_end);
+      return NK_ERR_MIXED_CHAR_CLASS_OPERATORS;
+    }
+    operator_type = tok.type;
 
-    err = char_class_unions_ensure_capacity(parser, &unions, &unions_cap, unions_len);
+    err = arena_array_reserve(parser, (void**)&operands, operands_len, &operands_cap, sizeof(nk_class_expr_t*));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    operands[operands_len++] = operand;
+
+    token_t operator_tok = tok;
+    err = lex_in_char_class(parser, &tok, CC_STATE_WAIT_RANGE_BEGIN);
     if (err != NK_SUCCESS) {
       return err;
     }
 
-    unions[unions_len++] = u;
+    err = parse_char_class_operand(parser, &tok, &operand);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    if (operand == NULL) {
+      set_error_span(parser, operator_tok.span_bytes, operator_tok.span_bytes_end);
+      return NK_ERR_EMPTY_CHAR_CLASS_OPERAND;
+    }
   }
 
   if (tok.type != TK_CHAR_CLASS_CLOSE) {
-    parser->error_bytes = tok.span_bytes;
-    parser->error_bytes_end = tok.span_bytes_end;
+    set_error_span(parser, tok.span_bytes, tok.span_bytes_end);
     return NK_ERR_UNTERMINATED_CHAR_CLASS;
   }
+  if (operand == NULL) {
+    return NK_ERR_PARSER_BUG;
+  }
 
-  *out_unions_len = unions_len;
-  *out_unions_ptr = unions;
+  err = arena_array_reserve(parser, (void**)&operands, operands_len, &operands_cap, sizeof(nk_class_expr_t*));
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  operands[operands_len++] = operand;
 
+  nk_class_expr_t* expr = NULL;
+  err = make_class_nary_expr(parser, class_expr_type_of_operator(operator_type), operands, operands_len, &expr);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+
+  if (is_negated) {
+    nk_class_expr_t* complement = NULL;
+    err = alloc_class_expr(
+      parser,
+      NK_CLASS_EXPR_COMPLEMENT,
+      char_class_open_span_bytes,
+      parser->pattern_bytes,
+      &complement
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    complement->data.complement.child = expr;
+    expr = complement;
+  }
+
+  *out_expr_ptr = expr;
   return NK_SUCCESS;
 }
 
-static nk_error_t parse_char_class_item(nk_parser_t* parser, const token_t* tok, nk_char_class_item_t** out_item_ptr) {
+static nk_error_t parse_char_class_item(nk_parser_t* parser, const token_t* tok, nk_class_expr_t** out_expr_ptr) {
   nk_error_t err = enter_parse_depth(parser);
   if (err != NK_SUCCESS) {
     return err;
   }
 
-  err = parse_char_class_item_impl(parser, tok, out_item_ptr);
+  err = parse_char_class_item_impl(parser, tok, out_expr_ptr);
   leave_parse_depth(parser);
   return err;
 }
 
-static nk_error_t parse_char_class_union(nk_parser_t* parser, token_t* tok, nk_char_class_union_t** out_union_ptr) {
+static nk_error_t parse_char_class_operand(nk_parser_t* parser, token_t* tok, nk_class_expr_t** out_expr_ptr) {
   nk_error_t err = enter_parse_depth(parser);
   if (err != NK_SUCCESS) {
     return err;
   }
 
-  err = parse_char_class_union_impl(parser, tok, out_union_ptr);
+  err = parse_char_class_operand_impl(parser, tok, out_expr_ptr);
   leave_parse_depth(parser);
   return err;
 }
 
-static nk_error_t parse_char_class_intersection(
-  nk_parser_t* parser,
-  const uint8_t* char_class_open_span_bytes,
-  bool* out_is_positive,
-  size_t* out_unions_len,
-  nk_char_class_union_t*** out_unions_ptr
-) {
+static nk_error_t
+parse_char_class_body(nk_parser_t* parser, const uint8_t* char_class_open_span_bytes, nk_class_expr_t** out_expr_ptr) {
   nk_error_t err = enter_parse_depth(parser);
   if (err != NK_SUCCESS) {
     return err;
   }
 
-  err = parse_char_class_intersection_impl(
-    parser,
-    char_class_open_span_bytes,
-    out_is_positive,
-    out_unions_len,
-    out_unions_ptr
-  );
+  err = parse_char_class_body_impl(parser, char_class_open_span_bytes, out_expr_ptr);
   leave_parse_depth(parser);
   return err;
 }
@@ -3921,10 +3990,8 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
     }
     case TK_CHAR_CLASS_OPEN:
     {
-      bool is_positive = true;
-      size_t unions_len = 0;
-      nk_char_class_union_t** unions = NULL;
-      nk_error_t err = parse_char_class_intersection(parser, tok->span_bytes, &is_positive, &unions_len, &unions);
+      nk_class_expr_t* expr = NULL;
+      nk_error_t err = parse_char_class_body(parser, tok->span_bytes, &expr);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -3943,9 +4010,7 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
 
       char_class_node->char_class.class_sets = parser->class_sets;
       char_class_node->char_class.char_settings = current_char_settings(parser);
-      char_class_node->char_class.is_positive = is_positive;
-      char_class_node->char_class.unions_len = unions_len;
-      char_class_node->char_class.unions = unions;
+      char_class_node->char_class.expr = expr;
 
       *out_node_ptr = char_class_node;
       break;

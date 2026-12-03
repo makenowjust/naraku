@@ -69,9 +69,7 @@ class ParserTest < Minitest::Test
 
     case node[:type]
     when :char_class
-      node[:unions].each do |char_class_union|
-        assert_char_class_union_span(char_class_union, pattern_len, offset, span_end)
-      end
+      assert_class_expr_span(node[:expr], pattern_len, offset, span_end)
     when :assertion, :quantifier, :capture, :group, :atomic, :absence
       assert_node_span(node[:child], pattern_len, offset, span_end) if node[:child]
     when :conditional
@@ -84,20 +82,25 @@ class ParserTest < Minitest::Test
     end
   end
 
-  def assert_char_class_union_span(char_class_union, pattern_len, parent_offset, parent_end)
-    offset, span_end = assert_span_fields(char_class_union, 'char_class_union', pattern_len, parent_offset, parent_end)
-    char_class_union[:items].each do |item|
-      assert_char_class_item_span(item, pattern_len, offset, span_end)
-    end
+  def assert_class_expr_span(expr, pattern_len, parent_offset, parent_end)
+    offset, span_end = assert_span_fields(expr, "class_expr(#{expr[:type]})", pattern_len, parent_offset, parent_end)
+    children = expr[:children] || [expr[:child]].compact
+    children.each { assert_class_expr_span(it, pattern_len, offset, span_end) }
   end
 
-  def assert_char_class_item_span(item, pattern_len, parent_offset, parent_end)
-    offset, span_end = assert_span_fields(item, "char_class_item(#{item[:type]})", pattern_len, parent_offset,
-                                          parent_end)
-    return unless item[:type] == :nested_char_class
-
-    item[:unions].each do |char_class_union|
-      assert_char_class_union_span(char_class_union, pattern_len, offset, span_end)
+  # The expression of a character class in short: a character for a code,
+  # `[:range, 'a', 'z']`, `[:char_type, :digit, true]` and the like for the
+  # other leaves (with `is_positive`), and `[:union, ...]` for the inner nodes.
+  def class_sexp(expr)
+    expr = expr[:expr] if expr[:type] == :char_class
+    case expr[:type]
+    when :code then expr[:code].chr(Encoding::UTF_8)
+    when :range then [:range, expr[:begin_code].chr(Encoding::UTF_8), expr[:end_code].chr(Encoding::UTF_8)]
+    when :char_type then [:char_type, expr[:char_type], expr[:is_positive]]
+    when :posix_class then [:posix_class, expr[:posix_class], expr[:is_positive]]
+    when :char_prop then [:char_prop, expr[:char_prop], expr[:is_positive]]
+    when :complement then [:complement, class_sexp(expr[:child])]
+    else [expr[:type], *expr[:children].map { class_sexp(it) }]
     end
   end
 
@@ -288,9 +291,7 @@ class ParserTest < Minitest::Test
     assert_equal :non_grapheme_boundary, result[:assertion_type]
 
     # In a character class, `\y` is still the character `y`.
-    result = parse('[\\y]')
-    assert_equal :code, result[:unions][0][:items][0][:type]
-    assert_equal 'y'.ord, result[:unions][0][:items][0][:code]
+    assert_equal 'y', class_sexp(parse('[\\y]'))
   end
 
   def test_assertion_begin_of_string
@@ -1661,101 +1662,58 @@ class ParserTest < Minitest::Test
   def test_char_class
     result = parse('[abc]')
     assert_equal :char_class, result[:type]
-    assert_equal true, result[:is_positive]
-    assert_equal 1, result[:unions].length
-    assert_equal 3, result[:unions][0][:items].length
-    assert_equal :code, result[:unions][0][:items][0][:type]
-    assert_equal 97, result[:unions][0][:items][0][:code]
-    assert_equal :code, result[:unions][0][:items][1][:type]
-    assert_equal 98, result[:unions][0][:items][1][:code]
-    assert_equal :code, result[:unions][0][:items][2][:type]
-    assert_equal 99, result[:unions][0][:items][2][:code]
-
-    result = parse('[\\d\\w]')
-    assert_equal :char_class, result[:type]
-    assert_equal :char_type, result[:unions][0][:items][0][:type]
-    assert_equal true, result[:unions][0][:items][0][:is_positive]
-    assert_equal :digit, result[:unions][0][:items][0][:char_type]
-    assert_equal :char_type, result[:unions][0][:items][1][:type]
-    assert_equal true, result[:unions][0][:items][1][:is_positive]
-    assert_equal :word, result[:unions][0][:items][1][:char_type]
-
-    result = parse('[\\p{Lu}]')
-    assert_equal :char_class, result[:type]
-    assert_equal :char_prop, result[:unions][0][:items][0][:type]
-    assert_equal true, result[:unions][0][:items][0][:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:unions][0][:items][0][:char_prop]
+    assert_equal [:union, 'a', 'b', 'c'], class_sexp(result)
+    assert_equal 'a', class_sexp(parse('[a]'))
+    assert_equal [:union, [:char_type, :digit, true], [:char_type, :word, true]], class_sexp(parse('[\\d\\w]'))
+    assert_equal [:char_prop, Naraku::Encoding.prop_lookup('Lu'), true], class_sexp(parse('[\\p{Lu}]'))
+    assert_equal [:char_prop, Naraku::Encoding.prop_lookup('Lu'), false], class_sexp(parse('[\\P{Lu}]'))
+    assert_equal [:char_type, :word, false], class_sexp(parse('[\\W]'))
   end
 
   def test_char_class_backspace
     # `\b` is a backspace in a character class.
-    result = parse('[\b]')
-    assert_equal :char_class, result[:type]
-    assert_equal :code, result[:unions][0][:items][0][:type]
-    assert_equal 0x08, result[:unions][0][:items][0][:code]
+    assert_equal "\b", class_sexp(parse('[\b]'))
   end
 
   def test_char_class_negated
-    result = parse('[^abc]')
-    assert_equal :char_class, result[:type]
-    assert_equal false, result[:is_positive]
-    assert_equal 3, result[:unions][0][:items].length
-    assert_equal :code, result[:unions][0][:items][0][:type]
-    assert_equal 97, result[:unions][0][:items][0][:code]
+    assert_equal [:complement, [:union, 'a', 'b', 'c']], class_sexp(parse('[^abc]'))
+    assert_equal [:complement, 'a'], class_sexp(parse('[^a]'))
+    # The outer `^` covers the whole (`[^a&&b]` is NOT(a AND b)).
+    assert_equal [:complement, [:intersection, 'a', 'b']], class_sexp(parse('[^a&&b]'))
+    # `^` after `&&` is a character.
+    assert_equal [:intersection, 'a', '^'], class_sexp(parse('[a&&^]'))
   end
 
   def test_char_class_range
-    result = parse('[a-z]')
-    assert_equal :char_class, result[:type]
-    assert_equal :range, result[:unions][0][:items][0][:type]
-    assert_equal 97, result[:unions][0][:items][0][:begin_code]
-    assert_equal 122, result[:unions][0][:items][0][:end_code]
-
-    result = parse('[a-z0-9]')
-    assert_equal :char_class, result[:type]
-    assert_equal :range, result[:unions][0][:items][0][:type]
-    assert_equal :range, result[:unions][0][:items][1][:type]
-
-    result = parse('[-a]')
-    assert_equal :char_class, result[:type]
-    assert_equal :code, result[:unions][0][:items][0][:type]
-    assert_equal 45, result[:unions][0][:items][0][:code]
-
-    result = parse('[a-]')
-    assert_equal :char_class, result[:type]
-    assert_equal :code, result[:unions][0][:items][1][:type]
-    assert_equal 45, result[:unions][0][:items][1][:code]
+    assert_equal [:range, 'a', 'z'], class_sexp(parse('[a-z]'))
+    assert_equal [:union, [:range, 'a', 'z'], [:range, '0', '9']], class_sexp(parse('[a-z0-9]'))
+    assert_equal [:union, '-', 'a'], class_sexp(parse('[-a]'))
+    assert_equal [:union, 'a', '-'], class_sexp(parse('[a-]'))
+    assert_equal [:range, '-', 'a'], class_sexp(parse('[--a]'))
   end
 
   def test_char_class_nested
-    result = parse('[[ab]]')
-    assert_equal :char_class, result[:type]
-    assert_equal :nested_char_class, result[:unions][0][:items][0][:type]
-    assert_equal true, result[:unions][0][:items][0][:is_positive]
-    assert_equal :code, result[:unions][0][:items][0][:unions][0][:items][0][:type]
-    assert_equal 97, result[:unions][0][:items][0][:unions][0][:items][0][:code]
+    assert_equal [:union, 'a', 'b'], class_sexp(parse('[[ab]]'))
+    assert_equal [:union, 'a', [:union, 'b', 'c']], class_sexp(parse('[a[bc]]'))
+    assert_equal [:intersection, [:complement, 'a'], [:union, 'a', 'b']], class_sexp(parse('[[^a]&&[ab]]'))
 
-    result = parse('[[^a]&&[ab]]')
-    assert_equal :char_class, result[:type]
-    assert_equal 2, result[:unions].length
-    assert_equal :nested_char_class, result[:unions][0][:items][0][:type]
-    assert_equal false, result[:unions][0][:items][0][:is_positive]
+    # A nested class spans its brackets.
+    nested = parse('[a[bc]]')[:expr][:children][1]
+    assert_equal [2, 4], [nested[:span_offset], nested[:span_length]]
+    nested = parse('[a[b]]')[:expr][:children][1]
+    assert_equal [:code, 2, 3], [nested[:type], nested[:span_offset], nested[:span_length]]
+  end
+
+  def test_char_class_nested_is_not_a_range_end
+    assert_parse_error('[[a]-z]', 'invalid character class range', offset: 1, length: 3)
+    assert_parse_error('[a-[z]]', 'invalid character class range', offset: 3, length: 3)
   end
 
   def test_char_class_intersection
-    result = parse('[a&&b]')
-    assert_equal :char_class, result[:type]
-    assert_equal 2, result[:unions].length
-    assert_equal :code, result[:unions][0][:items][0][:type]
-    assert_equal 97, result[:unions][0][:items][0][:code]
-    assert_equal :code, result[:unions][1][:items][0][:type]
-    assert_equal 98, result[:unions][1][:items][0][:code]
-
-    result = parse('[a&&b&&c]')
-    assert_equal :char_class, result[:type]
-    assert_equal 3, result[:unions].length
-    assert_equal :code, result[:unions][2][:items][0][:type]
-    assert_equal 99, result[:unions][2][:items][0][:code]
+    assert_equal [:intersection, 'a', 'b'], class_sexp(parse('[a&&b]'))
+    assert_equal [:intersection, 'a', 'b', 'c'], class_sexp(parse('[a&&b&&c]'))
+    # The items written in a row bind tighter than `&&`.
+    assert_equal [:intersection, [:union, 'a', 'b'], [:union, 'c', 'd']], class_sexp(parse('[ab&&cd]'))
   end
 
   def test_char_class_intersection_with_empty_operand
@@ -1767,18 +1725,58 @@ class ParserTest < Minitest::Test
     assert_parse_error('[a&&&&b]', msg, offset: 2, length: 2)
   end
 
-  def test_char_class_posix
-    result = parse('[[:digit:]]')
-    assert_equal :char_class, result[:type]
-    assert_equal :posix_char_class, result[:unions][0][:items][0][:type]
-    assert_equal true, result[:unions][0][:items][0][:is_positive]
-    assert_equal :digit, result[:unions][0][:items][0][:posix_char_class]
+  # Without `(*class_sets)`, `--` and `~~` are characters and ranges, as in
+  # the current Ruby.
+  def test_char_class_difference_and_symmetric_difference_without_class_sets
+    assert_equal [:union, [:range, '!', '-'], 'b'], class_sexp(parse('[!--b]'))
+    assert_parse_error('[a--b]', 'character class range out of order', offset: 1, length: 3)
+    assert_equal [:union, [:range, 'a', 'z'], [:range, '-', '-']], class_sexp(parse('[a-z---]'))
+    assert_equal [:union, 'a', '~', '~', 'b'], class_sexp(parse('[a~~b]'))
+  end
 
-    result = parse('[[:^digit:]]')
-    assert_equal :char_class, result[:type]
-    assert_equal :posix_char_class, result[:unions][0][:items][0][:type]
-    assert_equal false, result[:unions][0][:items][0][:is_positive]
-    assert_equal :digit, result[:unions][0][:items][0][:posix_char_class]
+  def test_char_class_difference
+    assert_equal [:difference, [:range, 'a', 'z'], [:union, 'a', 'e', 'i', 'o', 'u']],
+                 class_sexp(parse('(*class_sets)[a-z--aeiou]'))
+    assert_equal [:difference, 'a', 'b', 'c'], class_sexp(parse('[a--b--c]', class_sets: true))
+    assert_equal [:difference, [:char_prop, Naraku::Encoding.prop_lookup('L'), true], [:complement, 'a']],
+                 class_sexp(parse('[\\p{L}--[^a]]', class_sets: true))
+  end
+
+  def test_char_class_symmetric_difference
+    assert_equal [:symmetric_difference, [:range, 'a', 'z'], [:range, 'x', '~']],
+                 class_sexp(parse('[a-z~~[x-~]]', class_sets: true))
+    assert_equal [:symmetric_difference, 'a', 'b', 'c'], class_sexp(parse('[a~~b~~c]', class_sets: true))
+    # A single `~` is a character.
+    assert_equal [:union, 'a', '~'], class_sexp(parse('[a~]', class_sets: true))
+  end
+
+  def test_char_class_operator_ends_a_range
+    # `-` before an operator is not a range hyphen.
+    assert_equal [:intersection, [:union, 'a', '-'], 'b'], class_sexp(parse('[a-&&b]'))
+    assert_equal [:symmetric_difference, [:union, 'a', '-'], 'b'], class_sexp(parse('[a-~~b]', class_sets: true))
+  end
+
+  def test_char_class_mixed_operators
+    msg = 'mixed operators in character class'
+    assert_parse_error('[a--b&&c]', msg, offset: 5, length: 2, class_sets: true)
+    assert_parse_error('[a&&b--c]', msg, offset: 5, length: 2, class_sets: true)
+    assert_parse_error('[a~~b--c]', msg, offset: 5, length: 2, class_sets: true)
+    assert_parse_error('[a--b--c~~d]', msg, offset: 8, length: 2, class_sets: true)
+    # Brackets clarify it.
+    assert_equal [:intersection, [:difference, 'a', 'b'], 'c'], class_sexp(parse('[[a--b]&&c]', class_sets: true))
+  end
+
+  def test_char_class_set_operators_with_empty_operand
+    msg = 'empty operand in character class'
+    assert_parse_error('[a--]', msg, offset: 2, length: 2, class_sets: true)
+    assert_parse_error('[--a]', msg, offset: 1, length: 2, class_sets: true)
+    assert_parse_error('[~~a]', msg, offset: 1, length: 2, class_sets: true)
+    assert_parse_error('[a~~]', msg, offset: 2, length: 2, class_sets: true)
+  end
+
+  def test_char_class_posix
+    assert_equal [:posix_class, :digit, true], class_sexp(parse('[[:digit:]]'))
+    assert_equal [:posix_class, :digit, false], class_sexp(parse('[[:^digit:]]'))
   end
 
   def test_char_class_posix_collating_element_and_equivalence_class
@@ -1788,8 +1786,7 @@ class ParserTest < Minitest::Test
     assert_parse_error('[x[.ab.]y]', msg, offset: 2, length: 6)
 
     # Without the closing delimiter, it is a nested class.
-    result = parse('[[.]]')
-    assert_equal :nested_char_class, result[:unions][0][:items][0][:type]
+    assert_equal '.', class_sexp(parse('[[.]]'))
   end
 
   def test_char_class_errors
@@ -1843,14 +1840,16 @@ class ParserTest < Minitest::Test
     assert_equal 0, result[:span_offset]
     assert_equal 5, result[:span_length]
 
-    union = result[:unions][0]
-    assert_equal 1, union[:span_offset]
-    assert_equal 3, union[:span_length]
+    expr = result[:expr]
+    assert_equal :range, expr[:type]
+    assert_equal 1, expr[:span_offset]
+    assert_equal 3, expr[:span_length]
 
-    item = union[:items][0]
-    assert_equal :range, item[:type]
-    assert_equal 1, item[:span_offset]
-    assert_equal 3, item[:span_length]
+    union = parse('[ab&&c]')[:expr][:children][0]
+    assert_equal [:union, 1, 2], [union[:type], union[:span_offset], union[:span_length]]
+
+    complement = parse('x[^ab]')[:children][1][:expr]
+    assert_equal [:complement, 1, 5], [complement[:type], complement[:span_offset], complement[:span_length]]
   end
 
   # ========================================================================

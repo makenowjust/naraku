@@ -303,28 +303,6 @@ struct nk_literal_node {
 
 Structure representing a literal node in the regex AST.
 
-## `nk_char_class_item_type_t`
-
-```c
-typedef enum {
-  NK_CHAR_CLASS_ITEM_TYPE_CODE = 0,
-  NK_CHAR_CLASS_ITEM_TYPE_RANGE,
-  NK_CHAR_CLASS_ITEM_TYPE_CHAR_TYPE,
-  NK_CHAR_CLASS_ITEM_TYPE_POSIX_CHAR_CLASS,
-  NK_CHAR_CLASS_ITEM_TYPE_CHAR_PROP,
-  NK_CHAR_CLASS_ITEM_TYPE_NESTED_CHAR_CLASS,
-} nk_char_class_item_type_t;
-```
-
-Enumeration of character class item types.
-
-- `NK_CHAR_CLASS_ITEM_TYPE_CODE` = 0
-- `NK_CHAR_CLASS_ITEM_TYPE_RANGE` = 1
-- `NK_CHAR_CLASS_ITEM_TYPE_CHAR_TYPE` = 2
-- `NK_CHAR_CLASS_ITEM_TYPE_POSIX_CHAR_CLASS` = 3
-- `NK_CHAR_CLASS_ITEM_TYPE_CHAR_PROP` = 4
-- `NK_CHAR_CLASS_ITEM_TYPE_NESTED_CHAR_CLASS` = 5
-
 ## `nk_char_type_t`
 
 ```c
@@ -381,15 +359,56 @@ Enumeration of POSIX character classes (e.g., `[[:digit:]]`).
 - `NK_POSIX_CHAR_CLASS_ASCII` = 12
 - `NK_POSIX_CHAR_CLASS_WORD` = 13
 
-## `struct nk_char_class_item`
+## `nk_class_expr_type_t`
 
 ```c
-struct nk_char_class_item {
-  nk_char_class_item_type_t type;
+typedef enum {
+  NK_CLASS_EXPR_CODE = 0,
+  NK_CLASS_EXPR_RANGE,
+  NK_CLASS_EXPR_CHAR_TYPE,
+  NK_CLASS_EXPR_POSIX_CLASS,
+  NK_CLASS_EXPR_CHAR_PROP,
+  NK_CLASS_EXPR_UNION,
+  NK_CLASS_EXPR_INTERSECTION,
+  NK_CLASS_EXPR_DIFFERENCE,
+  NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE,
+  NK_CLASS_EXPR_COMPLEMENT,
+} nk_class_expr_type_t;
+```
+
+Enumeration of the kinds of the expressions in a character class: the
+leaves are the items, and the inner nodes are the operations.
+
+- `NK_CLASS_EXPR_CODE` = 0
+- `NK_CLASS_EXPR_RANGE` = 1
+- `NK_CLASS_EXPR_CHAR_TYPE` = 2
+- `NK_CLASS_EXPR_POSIX_CLASS` = 3
+- `NK_CLASS_EXPR_CHAR_PROP` = 4
+- `NK_CLASS_EXPR_UNION` = 5
+- `NK_CLASS_EXPR_INTERSECTION` = 6
+- `NK_CLASS_EXPR_DIFFERENCE` = 7
+- `NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE` = 8
+- `NK_CLASS_EXPR_COMPLEMENT` = 9
+
+## `nk_class_expr_t`
+
+```c
+typedef struct nk_class_expr nk_class_expr_t;
+```
+
+(No description.)
+
+## `struct nk_class_expr`
+
+```c
+struct nk_class_expr {
+  nk_class_expr_type_t type;
   size_t span_offset;
   size_t span_length;
   union {
-    uint32_t code;
+    struct {
+      uint32_t code;
+    } code;
     struct {
       uint32_t begin_code;
       uint32_t end_code;
@@ -402,86 +421,34 @@ struct nk_char_class_item {
     struct {
       bool is_positive;
       bool is_ascii_only;
-      nk_posix_char_class_t posix_char_class;
-    } posix_char_class;
+      nk_posix_char_class_t posix_class;
+    } posix_class;
     struct {
       bool is_positive;
       nk_char_prop_t char_prop;
     } char_prop;
     struct {
-      bool is_positive;
-      size_t unions_len;
-      struct nk_char_class_union** unions;
-    } nested_char_class;
+      size_t children_len;
+      nk_class_expr_t** children;
+    } nary;
+    struct {
+      nk_class_expr_t* child;
+    } complement;
   } data;
 };
 ```
 
-Structure representing an item in a character class.
+Structure representing an expression in a character class.
 
-## `nk_char_class_item_t`
+The items written in a row bind tighter than the operators (`[a-z--aeiou]`
+is `DIFFERENCE(a-z, UNION(a, e, i, o, u))`), and a chain of one operator is
+one node (`[a&&b&&c]` is `INTERSECTION(a, b, c)`). Different operators
+cannot be mixed without brackets (`NK_ERR_MIXED_CHAR_CLASS_OPERATORS`).
 
-```c
-typedef struct nk_char_class_item {
-  nk_char_class_item_type_t type;
-  size_t span_offset;
-  size_t span_length;
-  union {
-    uint32_t code;
-    struct {
-      uint32_t begin_code;
-      uint32_t end_code;
-    } range;
-    struct {
-      bool is_positive;
-      bool is_ascii_only;
-      nk_char_type_t char_type;
-    } char_type;
-    struct {
-      bool is_positive;
-      bool is_ascii_only;
-      nk_posix_char_class_t posix_char_class;
-    } posix_char_class;
-    struct {
-      bool is_positive;
-      nk_char_prop_t char_prop;
-    } char_prop;
-    struct {
-      bool is_positive;
-      size_t unions_len;
-      struct nk_char_class_union** unions;
-    } nested_char_class;
-  } data;
-} nk_char_class_item_t;
-```
-
-Structure representing an item in a character class.
-
-## `struct nk_char_class_union`
-
-```c
-struct nk_char_class_union {
-  size_t span_offset;
-  size_t span_length;
-  size_t items_len;
-  nk_char_class_item_t** items;
-};
-```
-
-Structure representing a union of character class items.
-
-## `nk_char_class_union_t`
-
-```c
-typedef struct nk_char_class_union {
-  size_t span_offset;
-  size_t span_length;
-  size_t items_len;
-  nk_char_class_item_t** items;
-} nk_char_class_union_t;
-```
-
-Structure representing a union of character class items.
+A nested class is the expression of its contents, whose span is widened to
+the brackets (`[a[bc]]` is `UNION(a, UNION(b, c))`, the second union
+spanning `[bc]`); a negated one is a `COMPLEMENT` spanning the brackets.
+`\P{...}`, `\W` and `[:^alpha:]` are leaves with `is_positive` false.
 
 ## `struct nk_char_class_node`
 
@@ -490,9 +457,7 @@ struct nk_char_class_node {
   nk_node_base_t base;
   nk_char_settings_t char_settings;
   bool class_sets;
-  bool is_positive;
-  size_t unions_len;
-  nk_char_class_union_t** unions;
+  nk_class_expr_t* expr;
 };
 ```
 
@@ -1043,6 +1008,7 @@ Releases the memory allocated for the regex parser, including the tree.
 - `nk_alt_node_t`
 - `nk_capture_names_map_t`
 - `nk_node_t`
+- `nk_class_expr_t`
 - `struct nk_call_node`
 - `nk_capture_entry_t`
 - `NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED`

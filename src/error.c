@@ -122,6 +122,8 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"character class range out of order";
     case NK_ERR_EMPTY_CHAR_CLASS:
       return (const uint8_t*)"empty character class";
+    case NK_ERR_MIXED_CHAR_CLASS_OPERATORS:
+      return (const uint8_t*)"mixed operators in character class";
     case NK_ERR_EMPTY_CHAR_CLASS_OPERAND:
       return (const uint8_t*)"empty operand in character class";
     case NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME:

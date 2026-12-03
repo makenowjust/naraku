@@ -401,8 +401,6 @@ static const char* quantifier_type_name(nk_quantifier_type_t type) {
   return "unknown";
 }
 
-static VALUE char_class_union_to_h(const nk_char_class_union_t* u);
-
 static VALUE charset_mode_sym(nk_charset_mode_t mode) {
   return SYM(mode == NK_CHARSET_CONSISTENT ? "consistent" : "compat");
 }
@@ -414,76 +412,76 @@ static void set_char_settings(VALUE h, const nk_char_settings_t* settings) {
   SET(h, "charset_mode", charset_mode_sym(settings->charset_mode));
 }
 
-static VALUE char_class_item_to_h(const nk_char_class_item_t* item) {
-  VALUE h = rb_hash_new();
-  switch (item->type) {
-    case NK_CHAR_CLASS_ITEM_TYPE_CODE:
-      SET(h, "type", SYM("code"));
-      break;
-    case NK_CHAR_CLASS_ITEM_TYPE_RANGE:
-      SET(h, "type", SYM("range"));
-      break;
-    case NK_CHAR_CLASS_ITEM_TYPE_CHAR_TYPE:
-      SET(h, "type", SYM("char_type"));
-      break;
-    case NK_CHAR_CLASS_ITEM_TYPE_POSIX_CHAR_CLASS:
-      SET(h, "type", SYM("posix_char_class"));
-      break;
-    case NK_CHAR_CLASS_ITEM_TYPE_CHAR_PROP:
-      SET(h, "type", SYM("char_prop"));
-      break;
-    case NK_CHAR_CLASS_ITEM_TYPE_NESTED_CHAR_CLASS:
-      SET(h, "type", SYM("nested_char_class"));
-      break;
+static const char* class_expr_type_name(nk_class_expr_type_t type) {
+  switch (type) {
+    case NK_CLASS_EXPR_CODE:
+      return "code";
+    case NK_CLASS_EXPR_RANGE:
+      return "range";
+    case NK_CLASS_EXPR_CHAR_TYPE:
+      return "char_type";
+    case NK_CLASS_EXPR_POSIX_CLASS:
+      return "posix_class";
+    case NK_CLASS_EXPR_CHAR_PROP:
+      return "char_prop";
+    case NK_CLASS_EXPR_UNION:
+      return "union";
+    case NK_CLASS_EXPR_INTERSECTION:
+      return "intersection";
+    case NK_CLASS_EXPR_DIFFERENCE:
+      return "difference";
+    case NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE:
+      return "symmetric_difference";
+    case NK_CLASS_EXPR_COMPLEMENT:
+      return "complement";
   }
-  SET(h, "span_offset", SIZET2NUM(item->span_offset));
-  SET(h, "span_length", SIZET2NUM(item->span_length));
-
-  switch (item->type) {
-    case NK_CHAR_CLASS_ITEM_TYPE_CODE:
-      SET(h, "code", UINT2NUM(item->data.code));
-      break;
-    case NK_CHAR_CLASS_ITEM_TYPE_RANGE:
-      SET(h, "begin_code", UINT2NUM(item->data.range.begin_code));
-      SET(h, "end_code", UINT2NUM(item->data.range.end_code));
-      break;
-    case NK_CHAR_CLASS_ITEM_TYPE_CHAR_TYPE:
-      SET(h, "is_positive", NK_RBOOL(item->data.char_type.is_positive));
-      SET(h, "is_ascii_only", NK_RBOOL(item->data.char_type.is_ascii_only));
-      SET(h, "char_type", SYM(char_type_name(item->data.char_type.char_type)));
-      break;
-    case NK_CHAR_CLASS_ITEM_TYPE_POSIX_CHAR_CLASS:
-      SET(h, "is_positive", NK_RBOOL(item->data.posix_char_class.is_positive));
-      SET(h, "is_ascii_only", NK_RBOOL(item->data.posix_char_class.is_ascii_only));
-      SET(h, "posix_char_class", SYM(posix_char_class_name(item->data.posix_char_class.posix_char_class)));
-      break;
-    case NK_CHAR_CLASS_ITEM_TYPE_CHAR_PROP:
-      SET(h, "is_positive", NK_RBOOL(item->data.char_prop.is_positive));
-      SET(h, "char_prop", UINT2NUM(item->data.char_prop.char_prop));
-      break;
-    case NK_CHAR_CLASS_ITEM_TYPE_NESTED_CHAR_CLASS:
-    {
-      SET(h, "is_positive", NK_RBOOL(item->data.nested_char_class.is_positive));
-      VALUE unions = rb_ary_new();
-      for (size_t i = 0; i < item->data.nested_char_class.unions_len; i++) {
-        rb_ary_push(unions, char_class_union_to_h(item->data.nested_char_class.unions[i]));
-      }
-      SET(h, "unions", unions);
-      break;
-    }
-  }
-  return h;
+  return "unknown";
 }
 
-static VALUE char_class_union_to_h(const nk_char_class_union_t* u) {
+static VALUE class_expr_to_h(const nk_class_expr_t* expr) {
   VALUE h = rb_hash_new();
-  SET(h, "span_offset", SIZET2NUM(u->span_offset));
-  SET(h, "span_length", SIZET2NUM(u->span_length));
-  VALUE items = rb_ary_new();
-  for (size_t i = 0; i < u->items_len; i++) {
-    rb_ary_push(items, char_class_item_to_h(u->items[i]));
+  SET(h, "type", SYM(class_expr_type_name(expr->type)));
+  SET(h, "span_offset", SIZET2NUM(expr->span_offset));
+  SET(h, "span_length", SIZET2NUM(expr->span_length));
+
+  switch (expr->type) {
+    case NK_CLASS_EXPR_CODE:
+      SET(h, "code", UINT2NUM(expr->data.code.code));
+      break;
+    case NK_CLASS_EXPR_RANGE:
+      SET(h, "begin_code", UINT2NUM(expr->data.range.begin_code));
+      SET(h, "end_code", UINT2NUM(expr->data.range.end_code));
+      break;
+    case NK_CLASS_EXPR_CHAR_TYPE:
+      SET(h, "is_positive", NK_RBOOL(expr->data.char_type.is_positive));
+      SET(h, "is_ascii_only", NK_RBOOL(expr->data.char_type.is_ascii_only));
+      SET(h, "char_type", SYM(char_type_name(expr->data.char_type.char_type)));
+      break;
+    case NK_CLASS_EXPR_POSIX_CLASS:
+      SET(h, "is_positive", NK_RBOOL(expr->data.posix_class.is_positive));
+      SET(h, "is_ascii_only", NK_RBOOL(expr->data.posix_class.is_ascii_only));
+      SET(h, "posix_class", SYM(posix_char_class_name(expr->data.posix_class.posix_class)));
+      break;
+    case NK_CLASS_EXPR_CHAR_PROP:
+      SET(h, "is_positive", NK_RBOOL(expr->data.char_prop.is_positive));
+      SET(h, "char_prop", UINT2NUM(expr->data.char_prop.char_prop));
+      break;
+    case NK_CLASS_EXPR_UNION:
+    case NK_CLASS_EXPR_INTERSECTION:
+    case NK_CLASS_EXPR_DIFFERENCE:
+    case NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE:
+    {
+      VALUE children = rb_ary_new();
+      for (size_t i = 0; i < expr->data.nary.children_len; i++) {
+        rb_ary_push(children, class_expr_to_h(expr->data.nary.children[i]));
+      }
+      SET(h, "children", children);
+      break;
+    }
+    case NK_CLASS_EXPR_COMPLEMENT:
+      SET(h, "child", class_expr_to_h(expr->data.complement.child));
+      break;
   }
-  SET(h, "items", items);
   return h;
 }
 
@@ -528,12 +526,7 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
     {
       SET(h, "class_sets", NK_RBOOL(node->char_class.class_sets));
       set_char_settings(h, &node->char_class.char_settings);
-      SET(h, "is_positive", NK_RBOOL(node->char_class.is_positive));
-      VALUE unions = rb_ary_new();
-      for (size_t i = 0; i < node->char_class.unions_len; i++) {
-        rb_ary_push(unions, char_class_union_to_h(node->char_class.unions[i]));
-      }
-      SET(h, "unions", unions);
+      SET(h, "expr", class_expr_to_h(node->char_class.expr));
       break;
     }
     case NK_NODE_TYPE_CHAR_TYPE:

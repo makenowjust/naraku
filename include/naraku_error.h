@@ -161,6 +161,8 @@ typedef enum nk_error {
   NK_ERR_EMPTY_CHAR_CLASS = 423,
   /** An operand of a character class operator is empty (e.g., `[a&&]`). */
   NK_ERR_EMPTY_CHAR_CLASS_OPERAND = 424,
+  /** Different operators of a character class without brackets (e.g., `[a--b&&c]` under `(*class_sets)`). */
+  NK_ERR_MIXED_CHAR_CLASS_OPERATORS = 425,
 
   // Errors related to POSIX character classes (e.g., `[[:digit:]]`):
   NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME = 430,
