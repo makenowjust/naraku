@@ -42,27 +42,15 @@ Minitest::Test.singleton_class.prepend(NarakuTestShard) if ENV.key?('NARAKU_TEST
 
 # The light parser (`Naraku::Parser#parse_light`) decides as the parser
 # (`Naraku::Parser#parse`): the same error at the same place, the same
-# warnings, and the same table of the captures (only with the names), except
-# for the errors that need the data of the names. It is only for the encodings
-# for prism (not UTF-16 and UTF-32).
+# warnings, and the same table of the captures (only with the names). It is
+# only for the encodings for prism (not UTF-16 and UTF-32).
 module NarakuLightParserCheck
-  NAME_ERROR_MESSAGES = [
-    'invalid character property name',
-    'unsupported character property',
-    'strings without (*class_sets)',
-    'invalid character name',
-    'character name not in the encoding',
-    'unsupported character name',
-  ].freeze
-
   # The encodings that have an encoding for prism.
   PRISM_ENCODINGS = Naraku::Encoding.constants.map { Naraku::Encoding.const_get(it) }.select do |encoding|
     encoding.is_a?(Naraku::Encoding) && Naraku::Parser.new(encoding, ''.b).parse_light.nil?
   rescue ArgumentError
     false
   end.freeze
-
-  RANGE_ERROR_MESSAGES = ['character class range out of order', 'invalid character class range'].freeze
 
   def assert_light_parser_agrees(pattern, encoding: Naraku::Encoding::UTF_8, **)
     full = Naraku::Parser.new(encoding, pattern, **)
@@ -83,8 +71,6 @@ module NarakuLightParserCheck
     end
 
     assert_equal full.warnings, light.warnings, "the warnings of the light parser: #{pattern.inspect}"
-    return if full_error && name_error?(pattern, full_error)
-
     if full_error
       assert_equal error_summary(full_error), error_summary(light_error), "the light parser: #{pattern.inspect}"
       return
@@ -100,11 +86,6 @@ module NarakuLightParserCheck
   end
 
   private
-
-  def name_error?(pattern, error)
-    message = Naraku.error_message(error.error_code)
-    NAME_ERROR_MESSAGES.include?(message) || (RANGE_ERROR_MESSAGES.include?(message) && pattern.include?('\\x{'))
-  end
 
   def error_summary(error) = error && [error.error_code, error.offset, error.length]
 end

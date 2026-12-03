@@ -6,10 +6,10 @@
  * - Parsing ends with success or with an error code of the parser, never
  *   anything else, and the place of an error is within the pattern.
  * - The tree lives in the arena of the parser until the parser is freed.
- * - The light parser (`nk_prism_parse_regexp`, with the encoding for prism of the
- *   same name) decides as the parser and the resolution do: the same error at the same place, the same
- *   warnings, and the same table of the captures, except for the errors that
- *   need the data of the names (and the limit of the size of the tree).
+ * - The light parser (`nk_prism_parse_regexp`, with the encoding for prism of
+ *   the same name) decides as the parser and the resolution of the references
+ *   do: the same error at the same place, the same warnings, and the same
+ *   table of the captures (but the limit of the size of the tree).
  *
  * Each pattern is in its own allocation of its exact size, so that a read
  * beyond the end is caught by a checker of memory safety.
@@ -20,6 +20,7 @@
 #include <naraku_encoding.h>
 #include <naraku_prism.h>
 #include <naraku_syntax.h>
+#include <internal/naraku_syntax_internal.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -218,22 +219,6 @@ static void check_warnings(const nk_parser_t* parser, size_t n, const char* hex)
   }
 }
 
-// The errors of the resolution of the references, which the light parser
-// decides; the others of the resolution need the data of the names.
-static bool is_ref_error(nk_error_t err) {
-  switch (err) {
-    case NK_ERR_INVALID_BACK_REF:
-    case NK_ERR_UNDEFINED_BACK_REF:
-    case NK_ERR_INVALID_CONDITIONAL_GROUP:
-    case NK_ERR_UNDEFINED_CONDITIONAL_REF:
-    case NK_ERR_INVALID_SUBEXP_CALL:
-    case NK_ERR_UNDEFINED_SUBEXP_CALL:
-      return true;
-    default:
-      return false;
-  }
-}
-
 static bool same_pbuf(const nk_pbuf_t* a, const nk_pbuf_t* b) {
   size_t len = (size_t)(a->bytes_end - a->bytes);
   return len == (size_t)(b->bytes_end - b->bytes) && (len == 0 || memcmp(a->bytes, b->bytes, len) == 0);
@@ -250,7 +235,8 @@ static const nk_prism_encoding_t* prism_encoding_of(const nk_encoding_t* enc) {
   return NULL;
 }
 
-// Compares the light parser with the parser and the resolution on a pattern.
+// Compares the light parser with the parser and the resolution of the
+// references on a pattern.
 // Returns whether they were compared.
 // Compares what the light parser gives to its callbacks with the parser.
 typedef struct {
@@ -294,7 +280,8 @@ static void light_named_capture(
   }
 }
 
-// Compares the light parser with the parser and the resolution on a pattern.
+// Compares the light parser with the parser and the resolution of the
+// references on a pattern.
 // Returns whether they were compared.
 static bool compare_light_parser(
   const nk_encoding_t* enc,
@@ -311,9 +298,7 @@ static bool compare_light_parser(
 
   nk_node_t* node = NULL;
   nk_error_t full_err = nk_parser_parse(&full, &node);
-  bool in_resolution = false;
   if (full_err == NK_SUCCESS) {
-    in_resolution = true;
     full_err = nk_parser_postprocess(&full, node);
   }
 
@@ -342,38 +327,27 @@ static bool compare_light_parser(
       record.warnings_len
     );
 
-    if (!in_resolution || full_err == NK_SUCCESS || is_ref_error(full_err)) {
-      compared = true;
-      CHECK(full_err == light_err, "%s: error %d, and %d of the light parser", hex, (int)full_err, (int)light_err);
-      if (full_err != NK_SUCCESS && full_err == light_err) {
-        size_t offset = full.error_bytes == NULL ? 0 : (size_t)(full.error_bytes - pattern);
-        size_t length =
-          full.error_bytes == NULL || full.error_bytes_end == NULL || full.error_bytes_end < full.error_bytes
-            ? 0
-            : (size_t)(full.error_bytes_end - full.error_bytes);
-        CHECK(
-          offset == light.error_offset && length == light.error_length,
-          "%s: the place of the error %d",
-          hex,
-          (int)full_err
-        );
-      }
-      if (full_err == NK_SUCCESS && light_err == NK_SUCCESS) {
-        // Without the names, the light parser gives no names.
-        bool same_table = full.num_capture_groups == light.num_capture_groups &&
-                          full.has_named_captures == light.has_named_captures && record.same_names &&
-                          (full.has_named_captures ? full.capture_entries_len : 0) == record.names_len;
-        CHECK(same_table, "%s: the table of the captures", hex);
-      }
-    } else {
-      // An error of a name; the light parser does not find it, but may find an
-      // error of a reference after it.
+    compared = true;
+    CHECK(full_err == light_err, "%s: error %d, and %d of the light parser", hex, (int)full_err, (int)light_err);
+    if (full_err != NK_SUCCESS && full_err == light_err) {
+      size_t offset = full.error_bytes == NULL ? 0 : (size_t)(full.error_bytes - pattern);
+      size_t length =
+        full.error_bytes == NULL || full.error_bytes_end == NULL || full.error_bytes_end < full.error_bytes
+          ? 0
+          : (size_t)(full.error_bytes_end - full.error_bytes);
       CHECK(
-        light_err == NK_SUCCESS || is_ref_error(light_err),
-        "%s: error %d of the light parser after an error of a name",
+        offset == light.error_offset && length == light.error_length,
+        "%s: the place of the error %d",
         hex,
-        (int)light_err
+        (int)full_err
       );
+    }
+    if (full_err == NK_SUCCESS && light_err == NK_SUCCESS) {
+      // Without the names, the light parser gives no names.
+      bool same_table = full.num_capture_groups == light.num_capture_groups &&
+                        full.has_named_captures == light.has_named_captures && record.same_names &&
+                        (full.has_named_captures ? full.capture_entries_len : 0) == record.names_len;
+      CHECK(same_table, "%s: the table of the captures", hex);
     }
   }
 
@@ -470,9 +444,10 @@ static void test_random_patterns(const void* arg) {
   test_buf_free(&buf);
 }
 
-// Parses `pattern` with `enc` (under `unicode_consistent` when `consistent`), and returns the error;
-// on success, `*out_char_prop` is the property of the tree if it is a
-// property node, and `NK_MAX_CHAR_PROP + 1` otherwise.
+// Parses `pattern` with `enc` (under `unicode_consistent` when `consistent`),
+// whose last item is `\p{...}`, and looks up its name at its place (the stage
+// after parsing does). Returns the error; on success, `*out_char_prop` is the
+// property of the name.
 static nk_error_t
 parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consistent, nk_char_prop_t* out_char_prop) {
   nk_parser_options_t options = nk_parser_options_default();
@@ -485,10 +460,27 @@ parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consist
     nk_node_t* node = NULL;
     err = nk_parser_parse(&parser, &node);
     if (err == NK_SUCCESS) {
-      err = nk_parser_postprocess(&parser, node);  // resolves the name
+      err = nk_parser_postprocess(&parser, node);
     }
-    if (err == NK_SUCCESS && node != NULL && node->base.type == NK_NODE_TYPE_CHAR_PROP) {
-      *out_char_prop = node->char_prop.char_prop;
+    if (err == NK_SUCCESS && node != NULL && node->base.type == NK_NODE_TYPE_CONCAT) {
+      node = node->concat.children[node->concat.children_len - 1];
+    }
+    if (err == NK_SUCCESS) {
+      if (node == NULL || node->base.type != NK_NODE_TYPE_CHAR_PROP) {
+        err = NK_ERR_PARSER_BUG;
+      } else {
+        nk_prop_name_t prop;
+        err = ink_lookup_prop_name(
+          enc,
+          node->char_prop.char_settings.charset_mode,
+          node->char_prop.class_sets,
+          &node->char_prop.name_buf,
+          &prop
+        );
+        if (err == NK_SUCCESS) {
+          *out_char_prop = prop.char_prop;
+        }
+      }
     }
   }
   nk_parser_free(&parser);

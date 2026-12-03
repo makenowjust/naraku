@@ -23,7 +23,7 @@ has EUC-TW 8EAFFEFE Word => true
 fold Big5 A2CF flags=simple => A2CF
 fold Big5 41 flags=simple => 61
 # No Han property in the compat charsets.
-parse_char_prop Big5 Han => unsupported_char_property
+prop_name_in_pattern Big5 Han => unsupported_char_property
 
 # ---------------------------------------------------------------------------
 # The consistent charsets

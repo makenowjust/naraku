@@ -85,12 +85,46 @@ nk_error_t ink_parser_init(
 );
 
 /**
- * Parses the pattern of `parser` without building the tree and without the
- * data of the names (the light parser of `nk_prism_parse_regexp`): the error
+ * Parses the pattern of `parser` without building the tree (the light parser
+ * of `nk_prism_parse_regexp`): the error
  * and its place, the warnings, and on success `num_capture_groups`,
  * `has_named_captures`, and with the names the table of the captures.
  */
 nk_error_t ink_parse_light(nk_parser_t* parser);
+
+/**
+ * Looks up the name of `\p{...}` (`name_buf`, in the scheme of `enc`) at a
+ * place whose charset is of `mode`: a property of characters that the charset
+ * may name (as Ruby does), or, under `class_sets`, a property of strings that
+ * the charset has. `NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN`,
+ * `NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` or
+ * `NK_ERR_CLASS_SETS_REQUIRED` otherwise. The parser does not look up the
+ * names; this is for the stage after it.
+ */
+nk_error_t ink_lookup_prop_name(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t mode,
+  bool class_sets,
+  const nk_pbuf_t* name_buf,
+  nk_prop_name_t* out_prop
+);
+
+/**
+ * Looks up the name of `\x{...}` (`name_buf`, in the scheme of `enc`) at a
+ * place whose charset is of `mode`: a character, or, under `class_sets`, a
+ * named character sequence. `NK_ERR_INVALID_CHAR_NAME_IN_PATTERN`,
+ * `NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`,
+ * `NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN` or `NK_ERR_CLASS_SETS_REQUIRED`
+ * otherwise. The parser does not look up the names; this is for the stage
+ * after it.
+ */
+nk_error_t ink_lookup_char_name(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t mode,
+  bool class_sets,
+  const nk_pbuf_t* name_buf,
+  nk_char_name_t* out_char_name
+);
 
 /**
  * Clears the table of the captures of `parser` (the entries and the map of

@@ -95,16 +95,21 @@ class ParserTest < Minitest::Test
   end
 
   # The expression of a character class in short: a character for a code,
-  # `[:range, 'a', 'z']`, `[:char_type, :digit, true]` and the like for the
-  # other leaves (with `is_positive`), and `[:union, ...]` for the inner nodes.
+  # `[:range, 'a', 'z']` (an end of `\x{...}` by its name),
+  # `[:char_type, :digit, true]` and the like for the other leaves (with
+  # `is_positive`; `\p{...}` and `\x{...}` by their names), and
+  # `[:union, ...]` for the inner nodes.
   def class_sexp(expr)
     expr = expr[:expr] if expr[:type] == :char_class
     case expr[:type]
     when :code then expr[:code].chr(Encoding::UTF_8)
-    when :range then [:range, expr[:begin_code].chr(Encoding::UTF_8), expr[:end_code].chr(Encoding::UTF_8)]
+    when :range
+      [:range, expr[:begin_name] || expr[:begin_code].chr(Encoding::UTF_8),
+       expr[:end_name] || expr[:end_code].chr(Encoding::UTF_8)]
     when :char_type then [:char_type, expr[:char_type], expr[:is_positive]]
     when :posix_class then [:posix_class, expr[:posix_class], expr[:is_positive]]
-    when :char_prop then [:char_prop, expr[:char_prop], expr[:is_positive]]
+    when :char_prop then [:char_prop, expr[:name], expr[:is_positive]]
+    when :char_name then [:char_name, expr[:name]]
     when :complement then [:complement, class_sexp(expr[:child])]
     else [expr[:type], *expr[:children].map { class_sexp(it) }]
     end
@@ -707,179 +712,83 @@ class ParserTest < Minitest::Test
   #
   # ========================================================================
 
+  # The names of `\p{...}` are left as they are written: the parser does not
+  # look them up.
   def test_char_prop
-    # Positive property \p{...}
-    result = parse('\p{Lu}')
-    assert_equal :char_prop, result[:type]
-    assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:char_prop]
+    [['\p{Lu}', 'Lu', true], ['\p{L}', 'L', true], ['\P{Lu}', 'Lu', false], ['\P{Digit}', 'Digit', false],
+     ['\p{^Lu}', 'Lu', false], ['\P{^Digit}', 'Digit', true]].each do |pattern, name, is_positive|
+      result = parse(pattern)
+      assert_equal [:char_prop, name, is_positive], [result[:type], result[:name], result[:is_positive]], pattern
+      refute result.key?(:char_prop), pattern
+    end
 
-    result = parse('\p{L}')
-    assert_equal :char_prop, result[:type]
-    assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('L'), result[:char_prop]
-
-    result = parse('\p{Digit}')
-    assert_equal :char_prop, result[:type]
-    assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Digit'), result[:char_prop]
-
-    # Negative property \P{...}
-    result = parse('\P{Lu}')
-    assert_equal :char_prop, result[:type]
-    assert_equal false, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:char_prop]
-
-    result = parse('\P{Digit}')
-    assert_equal :char_prop, result[:type]
-    assert_equal false, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Digit'), result[:char_prop]
-
-    # Negative property \p{^...}
-    result = parse('\p{^Lu}')
-    assert_equal :char_prop, result[:type]
-    assert_equal false, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:char_prop]
-
-    result = parse('\P{^Digit}')
-    assert_equal :char_prop, result[:type]
-    assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Digit'), result[:char_prop]
-
-    # Unicode escapes in property names
-    result = parse('\p{\u004c\u0075}')
-    assert_equal :char_prop, result[:type]
-    assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:char_prop]
-
-    result = parse('\p{\u{4c 75}}')
-    assert_equal :char_prop, result[:type]
-    assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:char_prop]
-
-    result = parse('\p{\u{4c}u}')
-    assert_equal :char_prop, result[:type]
-    assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.prop_lookup('Lu'), result[:char_prop]
+    # Unicode escapes in the names.
+    assert_equal 'Lu', parse('\p{\u004c\u0075}')[:name]
+    assert_equal 'Lu', parse('\p{\u{4c 75}}')[:name]
+    assert_equal 'Lu', parse('\p{\u{4c}u}')[:name]
   end
 
-  # The names are resolved after parsing: an error of the name comes after
-  # the errors of the syntax.
-  def test_char_prop_name_is_resolved_after_parsing
-    assert_parse_error('\\p{Foo}(', 'unterminated group: missing closing parenthesis', offset: 8, length: 0)
-    assert_equal 'Lu', parse('\\p{^Lu}')[:name]
+  # What a name names (or whether it names anything) is not decided by the
+  # parser.
+  def test_char_prop_names_are_not_looked_up
+    assert_equal 'Foo', parse('\p{Foo}')[:name]
+    assert_equal 'Newline', parse('\p{Newline}')[:name]
+    # The properties of strings, also without `(*class_sets)` and negated.
+    result = parse('\p{RGI_Emoji}')
+    assert_equal [:char_prop, 'RGI_Emoji', true, false],
+                 [result[:type], result[:name], result[:is_positive], result[:class_sets]]
+    result = parse('(*class_sets)\P{RGI_Emoji}')
+    assert_equal [:char_prop, 'RGI_Emoji', false, true],
+                 [result[:type], result[:name], result[:is_positive], result[:class_sets]]
+    assert_equal [:char_prop, 'RGI_Emoji', true], class_sexp(parse('[\p{RGI_Emoji}a]'))[1]
+    assert_equal [:complement, [:char_prop, 'RGI_Emoji', true]], class_sexp(parse('[^\p{RGI_Emoji}]', class_sets: true))
+    # In an encoding whose compat charset does not have the property.
+    assert_equal 'Greek', parse('\p{Greek}', encoding: Naraku::Encoding::ISO_8859_1)[:name]
   end
 
-  # The properties of strings are available under `(*class_sets)`.
-  def test_string_prop
-    result = parse('(*class_sets)\\p{RGI_Emoji}')
-    assert_equal :string_prop, result[:type]
-    assert_equal [13, 13], [result[:span_offset], result[:span_length]]
-    refute_equal result[:string_prop], parse('\\p{Basic_Emoji}', class_sets: true)[:string_prop]
-
-    result = parse('[\\p{RGI_Emoji}a]', class_sets: true)
-    assert_equal :string_prop, result[:expr][:children][0][:type]
-
-    # Only under the switch.
-    assert_parse_error('\\p{RGI_Emoji}', 'strings without (*class_sets)', offset: 3, length: 9)
-    assert_parse_error('[\\p{RGI_Emoji}]', 'strings without (*class_sets)', offset: 4, length: 9)
-  end
-
-  def test_string_prop_needs_the_charset_to_have_it
-    sjis = Naraku::Encoding::SHIFT_JIS
-    assert_parse_error('\\p{RGI_Emoji}', 'unsupported character property',
-                       offset: 3, length: 9, encoding: sjis, class_sets: true)
-    result = parse('(*unicode_consistent)\\p{RGI_Emoji}', encoding: sjis, class_sets: true)
-    assert_equal :string_prop, result[:type]
-  end
-
-  # Whether a negated set may have strings is not decided by the parser.
-  def test_negated_strings
-    result = parse('\\P{RGI_Emoji}', class_sets: true)
-    assert_equal [:string_prop, false], [result[:type], result[:is_positive]]
-    assert_equal false, parse('\\p{^RGI_Emoji}', class_sets: true)[:is_positive]
-    assert_equal true, parse('\\p{RGI_Emoji}', class_sets: true)[:is_positive]
-
-    result = parse('[\\P{RGI_Emoji}]', class_sets: true)
-    assert_equal [:string_prop, false], [result[:expr][:type], result[:expr][:is_positive]]
-    result = parse('[^\\p{RGI_Emoji}]', class_sets: true)
-    assert_equal :complement, result[:expr][:type]
-    assert_equal [:string_prop, true], [result[:expr][:child][:type], result[:expr][:child][:is_positive]]
-    parse('[^a~~\\p{RGI_Emoji}]', class_sets: true)
-    parse('[^\\x{KEYCAP DIGIT ONE}]', class_sets: true)
-  end
-
-  # `\x{...}` writes a character by its name (never by a hexadecimal code).
+  # `\x{...}` writes a character by its name (never by a hexadecimal code),
+  # left as it is written.
   def test_char_name
-    assert_equal 'a', parse('\x{LATIN SMALL LETTER A}')[:buf]
-    # The loose matching of the names: the case, spaces, `_`, and a medial `-`.
-    assert_equal 'a', parse('\x{latin_small-letter a}')[:buf]
-    # A hyphen kept: two characters of the names that only `-` tells apart.
-    assert_equal "\u0F60\u0F68", parse('\x{TIBETAN LETTER -A}\x{TIBETAN LETTER A}')[:buf]
-    assert_equal "\u1180\u116C", parse('\x{HANGUL JUNGSEONG O-E}\x{HANGUL JUNGSEONG OE}')[:buf]
-    # A name of hexadecimal digits.
-    assert_equal "\u{1F6CF}", parse('\x{BED}')[:buf]
+    result = parse('\x{LATIN SMALL LETTER A}')
+    assert_equal [:char_name, 'LATIN SMALL LETTER A', false], [result[:type], result[:name], result[:class_sets]]
+    assert_equal [0, 24], [result[:span_offset], result[:span_length]]
+    # A name of hexadecimal digits is a name.
+    assert_equal 'BED', parse('\x{BED}')[:name]
     # Spaces are a part of the name also under `x`.
-    assert_equal 'a', parse('(?x)\x{LATIN SMALL LETTER A}')[:child][:buf]
+    assert_equal 'LATIN SMALL LETTER A', parse('(?x)\x{LATIN SMALL LETTER A}')[:child][:name]
+    # Not joined to the literals next to it.
+    result = parse('a\x{LATIN SMALL LETTER B}c')
+    assert_equal(%i[literal char_name literal], result[:children].map { it[:type] })
+    result = parse('a\x{LATIN SMALL LETTER B}*')
+    assert_equal :char_name, result[:children][1][:child][:type]
   end
 
-  # An escape does not cut a run of literals.
-  def test_char_name_joins_the_literals
-    result = parse('a\x{LATIN SMALL LETTER B}c')
-    assert_equal :literal, result[:type]
-    assert_equal 'abc', result[:buf]
-    assert_equal [0, 26], [result[:span_offset], result[:span_length]]
-
-    result = parse('a\x{LATIN SMALL LETTER B}*')
-    assert_equal(%i[literal quantifier], result[:children].map { it[:type] })
-    assert_equal 'b', result[:children][1][:child][:buf]
-
-    # Not the literals of other settings.
-    result = parse('a(?i)\x{LATIN SMALL LETTER B}')
-    assert_equal 'b', result[:children][1][:child][:buf]
-    assert_equal true, result[:children][1][:child][:is_ignore_case]
+  # What a name names (or whether it names anything) is not decided by the
+  # parser.
+  def test_char_names_are_not_looked_up
+    assert_equal 'NO SUCH NAME', parse('\x{NO SUCH NAME}')[:name]
+    assert_equal '41', parse('\x{41}')[:name]
+    # A named character sequence, also without `(*class_sets)`.
+    assert_equal 'KEYCAP DIGIT ONE', parse('\x{KEYCAP DIGIT ONE}')[:name]
+    assert_equal [:char_name, 'KEYCAP DIGIT ONE'], class_sexp(parse('[\x{KEYCAP DIGIT ONE}]'))
+    # In an encoding without the mapping to Unicode.
+    assert_equal 'LATIN SMALL LETTER A', parse('\x{LATIN SMALL LETTER A}', encoding: Naraku::Encoding::SHIFT_JIS)[:name]
   end
 
   def test_char_name_in_char_class
-    assert_equal 'a', class_sexp(parse('[\x{LATIN SMALL LETTER A}]'))
-    assert_equal [:range, 'a', 'z'],
+    assert_equal [:char_name, 'LATIN SMALL LETTER A'], class_sexp(parse('[\x{LATIN SMALL LETTER A}]'))
+    # A range with an end of a name keeps the name; the order of the ends is
+    # not decided by the parser.
+    assert_equal [:range, 'LATIN SMALL LETTER A', 'LATIN SMALL LETTER Z'],
                  class_sexp(parse('[\x{LATIN SMALL LETTER A}-\x{LATIN SMALL LETTER Z}]'))
-    assert_equal [:range, 'a', 'z'], class_sexp(parse('[a-\x{LATIN SMALL LETTER Z}]'))
-    assert_parse_error('[\x{LATIN SMALL LETTER Z}-a]', 'character class range out of order', offset: 1, length: 26)
-  end
-
-  # A named character sequence, only under `(*class_sets)`.
-  def test_char_name_of_a_sequence
-    result = parse('(*class_sets)\x{KEYCAP DIGIT ONE}+')
-    assert_equal :quantifier, result[:type]
-    assert_equal "1\uFE0F\u20E3", result[:child][:buf]
-
-    result = parse('[\x{KEYCAP DIGIT ONE}a]', class_sets: true)
-    assert_equal({ type: :string, span_offset: 1, span_length: 20, codes: [0x31, 0xFE0F, 0x20E3] },
-                 result[:expr][:children][0])
-
-    assert_parse_error('\x{KEYCAP DIGIT ONE}', 'strings without (*class_sets)', offset: 3, length: 16)
-    assert_parse_error('[\x{KEYCAP DIGIT ONE}]', 'strings without (*class_sets)', offset: 4, length: 16)
-    assert_parse_error('[\x{KEYCAP DIGIT ONE}-z]', 'invalid character class range',
-                       offset: 4, length: 16, class_sets: true)
+    assert_equal [:range, 'a', 'LATIN SMALL LETTER Z'], class_sexp(parse('[a-\x{LATIN SMALL LETTER Z}]'))
+    assert_equal [:range, 'LATIN SMALL LETTER Z', 'a'], class_sexp(parse('[\x{LATIN SMALL LETTER Z}-a]'))
+    assert_equal [:range, 'KEYCAP DIGIT ONE', 'z'], class_sexp(parse('[\x{KEYCAP DIGIT ONE}-z]'))
   end
 
   def test_char_name_errors
     assert_parse_error('\x{LATIN', 'unclosed character name escape sequence brace', offset: 0, length: 8)
     assert_parse_error('\x{}', 'empty character name', offset: 0, length: 3)
-    assert_parse_error('\x{41}', 'invalid character name', offset: 3, length: 2)
-    assert_parse_error('\x{FOO}', 'invalid character name', offset: 3, length: 3)
-    # The names are resolved after parsing.
-    assert_parse_error('\x{FOO}(', 'unterminated group: missing closing parenthesis', offset: 8, length: 0)
-  end
-
-  def test_char_name_needs_unicode
-    sjis = Naraku::Encoding::SHIFT_JIS
-    assert_parse_error('\x{LATIN SMALL LETTER A}', 'unsupported character name', offset: 3, length: 20, encoding: sjis)
-    result = parse('(*unicode_consistent)\x{HIRAGANA LETTER A}', encoding: sjis)
-    assert_equal "\u3042".encode('Shift_JIS').b, result[:buf].b
-    assert_parse_error('(*unicode_consistent)\x{GRINNING FACE}', 'character name not in the encoding',
-                       offset: 24, length: 13, encoding: sjis)
   end
 
   def test_char_prop_missing_brace
@@ -897,9 +806,6 @@ class ParserTest < Minitest::Test
     assert_parse_error('\p{Lu', 'unclosed character property escape sequence brace', offset: 0, length: 5)
     # Empty property name
     assert_parse_error('\p{}', 'empty character property name', offset: 0, length: 3)
-    # Invalid property name
-    assert_parse_error('\p{InvalidProperty}', 'invalid character property name', offset: 3, length: 15)
-    assert_parse_error('\p{^InvalidProperty}', 'invalid character property name', offset: 4, length: 15)
   end
 
   # ========================================================================
@@ -1486,16 +1392,23 @@ class ParserTest < Minitest::Test
     assert_equal Naraku::Encoding::UTF_8.unfold([0x69]), Naraku::Encoding::UTF_8.unfold([0x69], :lithuanian)
   end
 
-  # Whether a pattern is valid depends on the selected charset: in Shift_JIS,
-  # `\p{Lu}` is valid only with the consistent charset.
+  # A name of `\p{...}` is looked up (after parsing) by the charset of its
+  # place: in Shift_JIS, `\p{Lu}` names a property only with the consistent
+  # charset.
   def test_consistent_charset_switch_allows_more_properties
     sjis = Naraku::Encoding::SHIFT_JIS
-    parse('(*unicode_consistent)\\p{Lu}', encoding: sjis)
-    parse('(?:(*unicode_consistent)\\p{Hiragana})', encoding: sjis)
-    parse('\\p{Lu}', encoding: sjis, unicode_consistent: true)
-    assert_raises(Naraku::ParseError) { parse('\\p{Lu}', encoding: sjis) }
-    assert_raises(Naraku::ParseError) { parse('(?:(*unicode_consistent)a)\\p{Lu}', encoding: sjis) }
-    assert_raises(Naraku::ParseError) { parse('(*unicode_consistent=off)\\p{Lu}', encoding: sjis, unicode_consistent: true) }
+    allowed = lambda do |pattern, **options|
+      node = parse(pattern, encoding: sjis, **options)
+      node = node[:children].last if node[:type] == :concat
+      node = node[:child] if node[:type] == :group
+      Naraku::Parser._lookup_prop_name(sjis, node[:name], node[:charset_mode] == :consistent, false) >= 0
+    end
+    assert allowed.call('(*unicode_consistent)\\p{Lu}')
+    assert allowed.call('(?:(*unicode_consistent)\\p{Hiragana})')
+    assert allowed.call('\\p{Lu}', unicode_consistent: true)
+    refute allowed.call('\\p{Lu}')
+    refute allowed.call('(?:(*unicode_consistent)a)\\p{Lu}')
+    refute allowed.call('(*unicode_consistent=off)\\p{Lu}', unicode_consistent: true)
   end
 
   # The nodes that read characters have the charset of their position.
@@ -1795,8 +1708,8 @@ class ParserTest < Minitest::Test
     assert_equal [:union, 'a', 'b', 'c'], class_sexp(result)
     assert_equal 'a', class_sexp(parse('[a]'))
     assert_equal [:union, [:char_type, :digit, true], [:char_type, :word, true]], class_sexp(parse('[\\d\\w]'))
-    assert_equal [:char_prop, Naraku::Encoding.prop_lookup('Lu'), true], class_sexp(parse('[\\p{Lu}]'))
-    assert_equal [:char_prop, Naraku::Encoding.prop_lookup('Lu'), false], class_sexp(parse('[\\P{Lu}]'))
+    assert_equal [:char_prop, 'Lu', true], class_sexp(parse('[\\p{Lu}]'))
+    assert_equal [:char_prop, 'Lu', false], class_sexp(parse('[\\P{Lu}]'))
     assert_equal [:char_type, :word, false], class_sexp(parse('[\\W]'))
   end
 
@@ -1868,7 +1781,7 @@ class ParserTest < Minitest::Test
     assert_equal [:difference, [:range, 'a', 'z'], [:union, 'a', 'e', 'i', 'o', 'u']],
                  class_sexp(parse('(*class_sets)[a-z--aeiou]'))
     assert_equal [:difference, 'a', 'b', 'c'], class_sexp(parse('[a--b--c]', class_sets: true))
-    assert_equal [:difference, [:char_prop, Naraku::Encoding.prop_lookup('L'), true], [:complement, 'a']],
+    assert_equal [:difference, [:char_prop, 'L', true], [:complement, 'a']],
                  class_sexp(parse('[\\p{L}--[^a]]', class_sets: true))
   end
 

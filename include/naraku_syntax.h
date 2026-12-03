@@ -59,7 +59,6 @@ typedef struct nk_literal_node nk_literal_node_t;
 typedef struct nk_char_class_node nk_char_class_node_t;
 typedef struct nk_char_type_node nk_char_type_node_t;
 typedef struct nk_char_prop_node nk_char_prop_node_t;
-typedef struct nk_string_prop_node nk_string_prop_node_t;
 typedef struct nk_char_name_node nk_char_name_node_t;
 typedef struct nk_dot_node nk_dot_node_t;
 typedef struct nk_newline_node nk_newline_node_t;
@@ -91,7 +90,6 @@ typedef enum {
   NK_NODE_TYPE_CHAR_CLASS,
   NK_NODE_TYPE_CHAR_TYPE,
   NK_NODE_TYPE_CHAR_PROP,
-  NK_NODE_TYPE_STRING_PROP,
   NK_NODE_TYPE_CHAR_NAME,
   NK_NODE_TYPE_DOT,
   NK_NODE_TYPE_NEWLINE,
@@ -171,7 +169,7 @@ typedef enum {
 
 /**
  * Structure representing a name of `\x{...}` (e.g., `\x{LATIN SMALL LETTER A}`),
- * looked up by the resolution of the names (`nk_parser_postprocess`).
+ * as it is written: the parser does not look it up.
  */
 typedef struct {
   nk_pbuf_t name_buf;  // the name in the braces
@@ -189,10 +187,8 @@ typedef enum {
   NK_CLASS_EXPR_RANGE,        // `a-z`
   NK_CLASS_EXPR_CHAR_TYPE,    // `\w`, `\D`
   NK_CLASS_EXPR_POSIX_CLASS,  // `[:alpha:]`, `[:^alpha:]`
-  NK_CLASS_EXPR_CHAR_PROP,    // `\p{Lu}`, `\P{Lu}`
-  NK_CLASS_EXPR_STRING_PROP,  // `\p{RGI_Emoji}` under `(*class_sets)`
-  NK_CLASS_EXPR_CHAR_NAME,    // `\x{...}` before the resolution, which makes it a `CODE` or a `STRING`
-  NK_CLASS_EXPR_STRING,       // a named character sequence (`\x{...}`) under `(*class_sets)`
+  NK_CLASS_EXPR_CHAR_PROP,    // `\p{Lu}`, `\P{Lu}`, `\p{RGI_Emoji}`
+  NK_CLASS_EXPR_CHAR_NAME,    // `\x{LATIN SMALL LETTER A}`
   // Inner nodes:
   NK_CLASS_EXPR_UNION,                 // the items written in a row (`ab`, `a-z\d`); two or more children
   NK_CLASS_EXPR_INTERSECTION,          // `&&`; two or more children
@@ -216,9 +212,11 @@ typedef struct nk_class_expr nk_class_expr_t;
  * spanning `[bc]`); a negated one is a `COMPLEMENT` spanning the brackets.
  * `\P{...}`, `\W` and `[:^alpha:]` are leaves with `is_positive` false.
  *
- * The parser does not decide whether a negated set may have strings (e.g.,
- * `[^\p{RGI_Emoji}]`, or `[^ß]` under `i`, whose case folding makes a string):
- * it is decided by the meaning of the matching.
+ * The names of `\p{...}` and `\x{...}` are left as they are written: what they
+ * name (a property of characters or of strings, a character or a named
+ * character sequence), whether the charset has it, and whether a negated set
+ * may have strings (e.g., `[^\p{RGI_Emoji}]`, or `[^ß]` under `i`, whose case
+ * folding makes a string) are decided by the meaning of the matching.
  */
 struct nk_class_expr {
   nk_class_expr_type_t type;
@@ -229,8 +227,8 @@ struct nk_class_expr {
     struct {
       uint32_t code;
     } code;
-    // e.g., `[a-z]`; an end of `\x{...}` has its name (`NULL` otherwise),
-    // and its code is valid after the resolution
+    // e.g., `[a-z]`; an end of `\x{...}` has its name (`NULL` otherwise), and
+    // then its code is 0
     struct {
       uint32_t begin_code;
       uint32_t end_code;
@@ -249,27 +247,17 @@ struct nk_class_expr {
       bool is_ascii_only;
       nk_posix_char_class_t posix_class;
     } posix_class;
-    // e.g., `\p{Lu}`, `\P{Lu}`; the name is resolved to a property of
-    // characters or strings (then `STRING_PROP`) by `nk_parser_postprocess`
+    // e.g., `\p{Lu}`, `\P{Lu}`; the name may be of a property of strings
+    // (e.g., `\p{RGI_Emoji}`)
     struct {
       bool is_positive;
-      nk_char_prop_t char_prop;  // valid after the resolution
-      nk_pbuf_t name_buf;        // the name in the braces (without `^`)
-      size_t name_offset;        // the span of the name in the pattern
+      nk_pbuf_t name_buf;  // the name in the braces (without `^`)
+      size_t name_offset;  // the span of the name in the pattern
       size_t name_length;
     } char_prop;
-    // e.g., `\p{RGI_Emoji}`, `\P{RGI_Emoji}`
-    struct {
-      bool is_positive;
-      nk_string_prop_t string_prop;
-    } string_prop;
-    // e.g., `\x{LATIN SMALL LETTER A}`
+    // e.g., `\x{LATIN SMALL LETTER A}`; the name may be of a named character
+    // sequence
     nk_char_name_ref_t char_name;
-    // the codes of a named character sequence (two or more)
-    struct {
-      size_t codes_len;
-      uint32_t* codes;
-    } string;
     // UNION, INTERSECTION, DIFFERENCE and SYMMETRIC_DIFFERENCE
     struct {
       size_t children_len;
@@ -305,44 +293,31 @@ struct nk_char_type_node {
 };
 
 /**
- * Structure representing a character property node in the regex AST
- * (e.g., `\p{Lu}`, `\P{Lu}`).
+ * Structure representing a property node in the regex AST (e.g., `\p{Lu}`,
+ * `\P{Lu}`, `\p{^Lu}`), with its name as it is written. The name may be of a
+ * property of strings (e.g., `\p{RGI_Emoji}`), which is only under
+ * `(*class_sets)`.
  */
 struct nk_char_prop_node {
   nk_node_base_t base;
   nk_char_settings_t char_settings;
-  bool class_sets;  // under `(*class_sets)`, where the name may be of a property of strings
+  bool class_sets;  // under `(*class_sets)`
   bool is_positive;
-  nk_char_prop_t char_prop;  // valid after the resolution (`nk_parser_postprocess`)
-  nk_pbuf_t name_buf;        // the name in the braces (without `^`)
-  size_t name_offset;        // the span of the name in the pattern
+  nk_pbuf_t name_buf;  // the name in the braces (without `^`)
+  size_t name_offset;  // the span of the name in the pattern
   size_t name_length;
 };
 
 /**
  * Structure representing a name of a character in the regex AST (e.g.,
- * `\x{LATIN SMALL LETTER A}`). The resolution (`nk_parser_postprocess`) makes
- * it a `nk_literal_node_t` of the character, or of the characters of a named
- * character sequence (under `(*class_sets)`), joined to the literals next to
- * it.
+ * `\x{LATIN SMALL LETTER A}`), with the name as it is written. The name may
+ * be of a named character sequence, which is only under `(*class_sets)`.
  */
 struct nk_char_name_node {
   nk_node_base_t base;
   nk_char_settings_t char_settings;
-  bool class_sets;  // under `(*class_sets)`, where the name may be of a named character sequence
+  bool class_sets;  // under `(*class_sets)`
   nk_char_name_ref_t name;
-};
-
-/**
- * Structure representing a property of strings in the regex AST (e.g.,
- * `\p{RGI_Emoji}` under `(*class_sets)`). The resolution makes it from a
- * `nk_char_prop_node_t` whose name names a property of strings.
- */
-struct nk_string_prop_node {
-  nk_node_base_t base;
-  nk_char_settings_t char_settings;
-  bool is_positive;  // false for `\P{...}` and `\p{^...}`
-  nk_string_prop_t string_prop;
 };
 
 /**
@@ -562,7 +537,6 @@ union nk_node {
   nk_char_class_node_t char_class;
   nk_char_type_node_t char_type;
   nk_char_prop_node_t char_prop;
-  nk_string_prop_node_t string_prop;
   nk_char_name_node_t char_name;
   nk_dot_node_t dot;
   nk_newline_node_t newline;
@@ -729,9 +703,9 @@ NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_parser_parse(nk_parser_t* parser, nk_node_t** out_node_ptr);
 
 /**
- * Resolves the names and the references in the parsed AST: numbers the
- * captures, resolves the references to the groups, and looks up the names of
- * `\p{...}` and `\x{...}`.
+ * Resolves the references in the parsed AST: numbers the captures, makes the
+ * table of the captures, and resolves the references to the groups. The names
+ * of `\p{...}` and `\x{...}` are left as they are written.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node);

@@ -223,7 +223,6 @@ static nk_error_t parse_char_class_item_impl(nk_parser_t* parser, const token_t*
     case TK_CHAR_PROP:
       expr->type = NK_CLASS_EXPR_CHAR_PROP;
       expr->data.char_prop.is_positive = tok->data.char_prop.is_positive;
-      expr->data.char_prop.char_prop = 0;
       expr->data.char_prop.name_buf = tok->data.char_prop.name_buf;
       expr->data.char_prop.name_offset = span_offset_from_bytes(parser, tok->data.char_prop.name_bytes);
       expr->data.char_prop.name_length =
@@ -302,7 +301,8 @@ static nk_error_t parse_char_class_operand_impl(nk_parser_t* parser, token_t* to
         return NK_ERR_INVALID_CHAR_CLASS_RANGE;
       }
 
-      // An end of `\x{...}` is resolved later, with the order of the ends.
+      // An end of `\x{...}` keeps its name: what it names, and the order of
+      // the ends, are decided after parsing.
       const nk_char_name_ref_t* begin_name = NULL;
       const nk_char_name_ref_t* end_name = NULL;
       err = range_end_name(parser, item, &begin_name);
@@ -827,7 +827,6 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
       char_prop_node->char_prop.char_settings = current_char_settings(parser);
       char_prop_node->char_prop.class_sets = parser->class_sets;
       char_prop_node->char_prop.is_positive = tok->data.char_prop.is_positive;
-      char_prop_node->char_prop.char_prop = 0;
       char_prop_node->char_prop.name_buf = tok->data.char_prop.name_buf;
       char_prop_node->char_prop.name_offset = span_offset_from_bytes(parser, tok->data.char_prop.name_bytes);
       char_prop_node->char_prop.name_length =

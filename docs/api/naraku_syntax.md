@@ -76,14 +76,6 @@ typedef struct nk_char_prop_node nk_char_prop_node_t;
 
 (No description.)
 
-## `nk_string_prop_node_t`
-
-```c
-typedef struct nk_string_prop_node nk_string_prop_node_t;
-```
-
-(No description.)
-
 ## `nk_char_name_node_t`
 
 ```c
@@ -237,7 +229,6 @@ typedef enum {
   NK_NODE_TYPE_CHAR_CLASS,
   NK_NODE_TYPE_CHAR_TYPE,
   NK_NODE_TYPE_CHAR_PROP,
-  NK_NODE_TYPE_STRING_PROP,
   NK_NODE_TYPE_CHAR_NAME,
   NK_NODE_TYPE_DOT,
   NK_NODE_TYPE_NEWLINE,
@@ -267,23 +258,22 @@ which determines which member of the `nk_node` union is valid.
 - `NK_NODE_TYPE_CHAR_CLASS` = 2
 - `NK_NODE_TYPE_CHAR_TYPE` = 3
 - `NK_NODE_TYPE_CHAR_PROP` = 4
-- `NK_NODE_TYPE_STRING_PROP` = 5
-- `NK_NODE_TYPE_CHAR_NAME` = 6
-- `NK_NODE_TYPE_DOT` = 7
-- `NK_NODE_TYPE_NEWLINE` = 8
-- `NK_NODE_TYPE_GRAPHEME_CLUSTER` = 9
-- `NK_NODE_TYPE_KEEP` = 10
-- `NK_NODE_TYPE_BACK_REF` = 11
-- `NK_NODE_TYPE_CALL` = 12
-- `NK_NODE_TYPE_ASSERTION` = 13
-- `NK_NODE_TYPE_QUANTIFIER` = 14
-- `NK_NODE_TYPE_CAPTURE` = 15
-- `NK_NODE_TYPE_GROUP` = 16
-- `NK_NODE_TYPE_ATOMIC` = 17
-- `NK_NODE_TYPE_ABSENCE` = 18
-- `NK_NODE_TYPE_CONDITIONAL` = 19
-- `NK_NODE_TYPE_CONCAT` = 20
-- `NK_NODE_TYPE_ALT` = 21
+- `NK_NODE_TYPE_CHAR_NAME` = 5
+- `NK_NODE_TYPE_DOT` = 6
+- `NK_NODE_TYPE_NEWLINE` = 7
+- `NK_NODE_TYPE_GRAPHEME_CLUSTER` = 8
+- `NK_NODE_TYPE_KEEP` = 9
+- `NK_NODE_TYPE_BACK_REF` = 10
+- `NK_NODE_TYPE_CALL` = 11
+- `NK_NODE_TYPE_ASSERTION` = 12
+- `NK_NODE_TYPE_QUANTIFIER` = 13
+- `NK_NODE_TYPE_CAPTURE` = 14
+- `NK_NODE_TYPE_GROUP` = 15
+- `NK_NODE_TYPE_ATOMIC` = 16
+- `NK_NODE_TYPE_ABSENCE` = 17
+- `NK_NODE_TYPE_CONDITIONAL` = 18
+- `NK_NODE_TYPE_CONCAT` = 19
+- `NK_NODE_TYPE_ALT` = 20
 
 ## `struct nk_node_base`
 
@@ -390,7 +380,7 @@ typedef struct {
 ```
 
 Structure representing a name of `\x{...}` (e.g., `\x{LATIN SMALL LETTER A}`),
-looked up by the resolution of the names (`nk_parser_postprocess`).
+as it is written: the parser does not look it up.
 
 ## `nk_class_expr_type_t`
 
@@ -401,9 +391,7 @@ typedef enum {
   NK_CLASS_EXPR_CHAR_TYPE,
   NK_CLASS_EXPR_POSIX_CLASS,
   NK_CLASS_EXPR_CHAR_PROP,
-  NK_CLASS_EXPR_STRING_PROP,
   NK_CLASS_EXPR_CHAR_NAME,
-  NK_CLASS_EXPR_STRING,
   NK_CLASS_EXPR_UNION,
   NK_CLASS_EXPR_INTERSECTION,
   NK_CLASS_EXPR_DIFFERENCE,
@@ -420,14 +408,12 @@ leaves are the items, and the inner nodes are the operations.
 - `NK_CLASS_EXPR_CHAR_TYPE` = 2
 - `NK_CLASS_EXPR_POSIX_CLASS` = 3
 - `NK_CLASS_EXPR_CHAR_PROP` = 4
-- `NK_CLASS_EXPR_STRING_PROP` = 5
-- `NK_CLASS_EXPR_CHAR_NAME` = 6
-- `NK_CLASS_EXPR_STRING` = 7
-- `NK_CLASS_EXPR_UNION` = 8
-- `NK_CLASS_EXPR_INTERSECTION` = 9
-- `NK_CLASS_EXPR_DIFFERENCE` = 10
-- `NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE` = 11
-- `NK_CLASS_EXPR_COMPLEMENT` = 12
+- `NK_CLASS_EXPR_CHAR_NAME` = 5
+- `NK_CLASS_EXPR_UNION` = 6
+- `NK_CLASS_EXPR_INTERSECTION` = 7
+- `NK_CLASS_EXPR_DIFFERENCE` = 8
+- `NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE` = 9
+- `NK_CLASS_EXPR_COMPLEMENT` = 10
 
 ## `nk_class_expr_t`
 
@@ -466,20 +452,11 @@ struct nk_class_expr {
     } posix_class;
     struct {
       bool is_positive;
-      nk_char_prop_t char_prop;
       nk_pbuf_t name_buf;
       size_t name_offset;
       size_t name_length;
     } char_prop;
-    struct {
-      bool is_positive;
-      nk_string_prop_t string_prop;
-    } string_prop;
     nk_char_name_ref_t char_name;
-    struct {
-      size_t codes_len;
-      uint32_t* codes;
-    } string;
     struct {
       size_t children_len;
       nk_class_expr_t** children;
@@ -503,9 +480,11 @@ the brackets (`[a[bc]]` is `UNION(a, UNION(b, c))`, the second union
 spanning `[bc]`); a negated one is a `COMPLEMENT` spanning the brackets.
 `\P{...}`, `\W` and `[:^alpha:]` are leaves with `is_positive` false.
 
-The parser does not decide whether a negated set may have strings (e.g.,
-`[^\p{RGI_Emoji}]`, or `[^ß]` under `i`, whose case folding makes a string):
-it is decided by the meaning of the matching.
+The names of `\p{...}` and `\x{...}` are left as they are written: what they
+name (a property of characters or of strings, a character or a named
+character sequence), whether the charset has it, and whether a negated set
+may have strings (e.g., `[^\p{RGI_Emoji}]`, or `[^ß]` under `i`, whose case
+folding makes a string) are decided by the meaning of the matching.
 
 ## `struct nk_char_class_node`
 
@@ -543,15 +522,16 @@ struct nk_char_prop_node {
   nk_char_settings_t char_settings;
   bool class_sets;
   bool is_positive;
-  nk_char_prop_t char_prop;
   nk_pbuf_t name_buf;
   size_t name_offset;
   size_t name_length;
 };
 ```
 
-Structure representing a character property node in the regex AST
-(e.g., `\p{Lu}`, `\P{Lu}`).
+Structure representing a property node in the regex AST (e.g., `\p{Lu}`,
+`\P{Lu}`, `\p{^Lu}`), with its name as it is written. The name may be of a
+property of strings (e.g., `\p{RGI_Emoji}`), which is only under
+`(*class_sets)`.
 
 ## `struct nk_char_name_node`
 
@@ -565,25 +545,8 @@ struct nk_char_name_node {
 ```
 
 Structure representing a name of a character in the regex AST (e.g.,
-`\x{LATIN SMALL LETTER A}`). The resolution (`nk_parser_postprocess`) makes
-it a `nk_literal_node_t` of the character, or of the characters of a named
-character sequence (under `(*class_sets)`), joined to the literals next to
-it.
-
-## `struct nk_string_prop_node`
-
-```c
-struct nk_string_prop_node {
-  nk_node_base_t base;
-  nk_char_settings_t char_settings;
-  bool is_positive;
-  nk_string_prop_t string_prop;
-};
-```
-
-Structure representing a property of strings in the regex AST (e.g.,
-`\p{RGI_Emoji}` under `(*class_sets)`). The resolution makes it from a
-`nk_char_prop_node_t` whose name names a property of strings.
+`\x{LATIN SMALL LETTER A}`), with the name as it is written. The name may
+be of a named character sequence, which is only under `(*class_sets)`.
 
 ## `struct nk_dot_node`
 
@@ -887,7 +850,6 @@ union nk_node {
   nk_char_class_node_t char_class;
   nk_char_type_node_t char_type;
   nk_char_prop_node_t char_prop;
-  nk_string_prop_node_t string_prop;
   nk_char_name_node_t char_name;
   nk_dot_node_t dot;
   nk_newline_node_t newline;
@@ -1053,9 +1015,9 @@ The nodes are allocated from the arena of the parser, and live until
 nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node);
 ```
 
-Resolves the names and the references in the parsed AST: numbers the
-captures, resolves the references to the groups, and looks up the names of
-`\p{...}` and `\x{...}`.
+Resolves the references in the parsed AST: numbers the captures, makes the
+table of the captures, and resolves the references to the groups. The names
+of `\p{...}` and `\x{...}` are left as they are written.
 
 ## `nk_node_get_resolved_capture_nums`
 
@@ -1092,7 +1054,6 @@ Releases the memory allocated for the regex parser, including the tree.
 - `nk_char_class_node_t`
 - `nk_char_type_node_t`
 - `nk_char_prop_node_t`
-- `nk_string_prop_node_t`
 - `nk_char_name_node_t`
 - `nk_dot_node_t`
 - `nk_newline_node_t`

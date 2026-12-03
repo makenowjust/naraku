@@ -1298,7 +1298,7 @@ static nk_error_t lex_char_prop_escape(nk_parser_t* parser, uint32_t code, token
     return NK_ERR_UNCLOSED_CHAR_PROP_ESCAPE_BRACE;
   }
 
-  // The name is resolved by `nk_parser_postprocess`.
+  // The name is left as it is written (not looked up by the parser).
   out_token->type = TK_CHAR_PROP;
   out_token->data.char_prop.is_positive = is_positive;
   out_token->data.char_prop.name_buf = name_buf;
@@ -1311,7 +1311,7 @@ static nk_error_t lex_char_prop_escape(nk_parser_t* parser, uint32_t code, token
  * Lexes the name of a character `\x{...}` (e.g., `\x{LATIN SMALL LETTER A}`),
  * after `\x{`. The name is a name, never a hexadecimal code (some names are
  * hexadecimal digits, e.g., `BED`); spaces are a part of it, also under `x`.
- * The name is looked up by `nk_parser_postprocess`.
+ * The name is left as it is written (not looked up by the parser).
  */
 static nk_error_t lex_char_name_escape(nk_parser_t* parser, token_t* out_token) {
   const uint8_t* name_bytes = parser->pattern_bytes;

@@ -212,8 +212,6 @@ static const char* node_type_name(nk_node_type_t type) {
       return "char_type";
     case NK_NODE_TYPE_CHAR_PROP:
       return "char_prop";
-    case NK_NODE_TYPE_STRING_PROP:
-      return "string_prop";
     case NK_NODE_TYPE_CHAR_NAME:
       return "char_name";
     case NK_NODE_TYPE_DOT:
@@ -379,12 +377,8 @@ static const char* class_expr_type_name(nk_class_expr_type_t type) {
       return "posix_class";
     case NK_CLASS_EXPR_CHAR_PROP:
       return "char_prop";
-    case NK_CLASS_EXPR_STRING_PROP:
-      return "string_prop";
     case NK_CLASS_EXPR_CHAR_NAME:
       return "char_name";
-    case NK_CLASS_EXPR_STRING:
-      return "string";
     case NK_CLASS_EXPR_UNION:
       return "union";
     case NK_CLASS_EXPR_INTERSECTION:
@@ -410,8 +404,16 @@ static VALUE class_expr_to_h(const nk_class_expr_t* expr) {
       SET(h, "code", UINT2NUM(expr->data.code.code));
       break;
     case NK_CLASS_EXPR_RANGE:
-      SET(h, "begin_code", UINT2NUM(expr->data.range.begin_code));
-      SET(h, "end_code", UINT2NUM(expr->data.range.end_code));
+      if (expr->data.range.begin_name != NULL) {
+        SET(h, "begin_name", pbuf_to_str(&expr->data.range.begin_name->name_buf));
+      } else {
+        SET(h, "begin_code", UINT2NUM(expr->data.range.begin_code));
+      }
+      if (expr->data.range.end_name != NULL) {
+        SET(h, "end_name", pbuf_to_str(&expr->data.range.end_name->name_buf));
+      } else {
+        SET(h, "end_code", UINT2NUM(expr->data.range.end_code));
+      }
       break;
     case NK_CLASS_EXPR_CHAR_TYPE:
       SET(h, "is_positive", NK_RBOOL(expr->data.char_type.is_positive));
@@ -426,24 +428,10 @@ static VALUE class_expr_to_h(const nk_class_expr_t* expr) {
     case NK_CLASS_EXPR_CHAR_PROP:
       SET(h, "is_positive", NK_RBOOL(expr->data.char_prop.is_positive));
       SET(h, "name", pbuf_to_str(&expr->data.char_prop.name_buf));
-      SET(h, "char_prop", UINT2NUM(expr->data.char_prop.char_prop));
-      break;
-    case NK_CLASS_EXPR_STRING_PROP:
-      SET(h, "is_positive", NK_RBOOL(expr->data.string_prop.is_positive));
-      SET(h, "string_prop", UINT2NUM(expr->data.string_prop.string_prop));
       break;
     case NK_CLASS_EXPR_CHAR_NAME:
       SET(h, "name", pbuf_to_str(&expr->data.char_name.name_buf));
       break;
-    case NK_CLASS_EXPR_STRING:
-    {
-      VALUE codes = rb_ary_new();
-      for (size_t i = 0; i < expr->data.string.codes_len; i++) {
-        rb_ary_push(codes, UINT2NUM(expr->data.string.codes[i]));
-      }
-      SET(h, "codes", codes);
-      break;
-    }
     case NK_CLASS_EXPR_UNION:
     case NK_CLASS_EXPR_INTERSECTION:
     case NK_CLASS_EXPR_DIFFERENCE:
@@ -514,12 +502,6 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
       SET(h, "class_sets", NK_RBOOL(node->char_prop.class_sets));
       SET(h, "is_positive", NK_RBOOL(node->char_prop.is_positive));
       SET(h, "name", pbuf_to_str(&node->char_prop.name_buf));
-      SET(h, "char_prop", UINT2NUM(node->char_prop.char_prop));
-      break;
-    case NK_NODE_TYPE_STRING_PROP:
-      set_char_settings(h, &node->string_prop.char_settings);
-      SET(h, "is_positive", NK_RBOOL(node->string_prop.is_positive));
-      SET(h, "string_prop", UINT2NUM(node->string_prop.string_prop));
       break;
     case NK_NODE_TYPE_CHAR_NAME:
       set_char_settings(h, &node->char_name.char_settings);
@@ -785,10 +767,42 @@ static VALUE parser_parse_light(VALUE self) {
 //
 // ============================================================================
 
+// ----------------------------------------------------------------------------
+// `Naraku::Parser._lookup_prop_name`
+// ----------------------------------------------------------------------------
+
+// `_lookup_prop_name(enc, name, unicode_consistent, class_sets)`: the property
+// that the name of `\p{...}` (in the encoding) names in a pattern, or the
+// error code (a negative number).
+static VALUE parser_s_lookup_prop_name(VALUE klass, VALUE enc_obj, VALUE name, VALUE consistent, VALUE class_sets) {
+  (void)klass;
+  const nk_encoding_t* enc = naraku_encoding_get(enc_obj);
+  StringValue(name);
+  nk_pbuf_t name_buf = {
+    .type = NK_PBUF_VIEW,
+    .bytes = (const uint8_t*)RSTRING_PTR(name),
+    .bytes_end = (const uint8_t*)RSTRING_PTR(name) + RSTRING_LEN(name),
+  };
+  nk_prop_name_t prop;
+  nk_error_t err = ink_lookup_prop_name(
+    enc,
+    RTEST(consistent) ? NK_CHARSET_CONSISTENT : NK_CHARSET_COMPAT,
+    RTEST(class_sets),
+    &name_buf,
+    &prop
+  );
+  RB_GC_GUARD(name);
+  if (err != NK_SUCCESS) {
+    return INT2NUM(-(int)err);
+  }
+  return UINT2NUM(prop.kind == NK_PROP_NAME_CHAR ? prop.char_prop : prop.string_prop);
+}
+
 void Init_naraku_parser(void) {
   naraku_cParser = rb_define_class_under(rb_mNaraku, "Parser", rb_cObject);
   rb_undef_alloc_func(naraku_cParser);
   rb_define_singleton_method(naraku_cParser, "_new", parser_s_new, 3);
+  rb_define_singleton_method(naraku_cParser, "_lookup_prop_name", parser_s_lookup_prop_name, 4);
   rb_define_method(naraku_cParser, "parse", parser_parse, 0);
   rb_define_method(naraku_cParser, "parse_light", parser_parse_light, 0);
 

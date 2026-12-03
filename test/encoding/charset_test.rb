@@ -109,12 +109,10 @@ class CharsetTest < Minitest::Test
     end
   end
 
-  # Whether the parser accepts `\p{NAME}` in the encoding (an ASCII pattern).
-  def char_prop_name_parsed?(enc, name)
-    Naraku::Parser.new(enc, "\\p{#{name}}").parse
-    true
-  rescue Naraku::ParseError
-    false
+  # Whether `\p{NAME}` may name a property in a pattern in the encoding (an
+  # ASCII-compatible one).
+  def char_prop_name_allowed?(enc, name)
+    Naraku::Parser._lookup_prop_name(enc, name, false, false) >= 0
   end
 
   COMPAT.each do |name, encodings|
@@ -126,8 +124,8 @@ class CharsetTest < Minitest::Test
         table.props.each do |prop|
           message = "#{enc.name}: #{prop.constant_name}"
           assert_equal :static, enc.prop_kind(char_prop(prop.name)), message
-          # The parser accepts the name of every property of a compat charset but XPosixPunct.
-          assert_equal prop.constant_name != 'XPOSIXPUNCT', char_prop_name_parsed?(enc, prop.name), message
+          # A pattern may name every property of a compat charset but XPosixPunct.
+          assert_equal prop.constant_name != 'XPOSIXPUNCT', char_prop_name_allowed?(enc, prop.name), message
           codes.each do |code|
             assert_equal member?(prop.ranges, code), enc.has?(code, prop.name), "#{message} #{code.to_s(16)}"
           end

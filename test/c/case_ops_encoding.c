@@ -13,6 +13,7 @@
 #include "test_support.h"
 
 #include <naraku_syntax.h>
+#include <internal/naraku_syntax_internal.h>
 
 // ============================================================================
 //
@@ -437,11 +438,12 @@ static void op_has_same_as(case_call_t* call) {
   }
 }
 
-// parse_char_prop ENCODING NAME [mode=] => RESULT: parses `\p{NAME}` (in the
-// scheme of the encoding; under `(*unicode_consistent)` with mode=consistent), and gives `ok` or
-// the name of the error. NAME may be bytes (a quoted text and hexadecimal
-// digits), each byte a character of ASCII.
-static void op_parse_char_prop(case_call_t* call) {
+// prop_name_in_pattern ENCODING NAME [mode=] => RESULT: looks up the name of
+// `\p{NAME}` in a pattern (in the scheme of the encoding, at a place of the
+// charset of the mode), and gives `ok` or the name of the error. NAME may be
+// bytes (a quoted text and hexadecimal digits), each byte a character of
+// ASCII.
+static void op_prop_name_in_pattern(case_call_t* call) {
   ENC(0);
   nk_charset_mode_t m;
   if (!get_mode(call, "mode", &m)) {
@@ -455,31 +457,19 @@ static void op_parse_char_prop(case_call_t* call) {
       return;
     }
   }
-  uint8_t text[128];
-  if (name_len + 4 > sizeof(text)) {
-    case_bad_input(call, "too long a name: %s", call->args[1]);
-    return;
-  }
-  memcpy(text, "\\p{", 3);
-  memcpy(text + 3, name, name_len);
-  text[3 + name_len] = '}';
-  uint8_t pattern[sizeof(text) * 4];
+  // The name in the scheme of the encoding.
+  uint8_t bytes[128 * 4];
   size_t len = 0;
-  for (size_t i = 0; i < name_len + 4; i++) {
-    len += test_encode(enc->scheme, text[i], pattern + len, sizeof(pattern) - len);
+  for (size_t i = 0; i < name_len; i++) {
+    if (len + NK_SCHEME_MAX_CHAR_LEN > sizeof(bytes)) {
+      case_bad_input(call, "too long a name: %s", call->args[1]);
+      return;
+    }
+    len += test_encode(enc->scheme, name[i], bytes + len, sizeof(bytes) - len);
   }
-  nk_parser_options_t options = nk_parser_options_default();
-  options.unicode_consistent = m == NK_CHARSET_CONSISTENT;
-  nk_parser_t parser;
-  nk_error_t err = nk_parser_init(enc, pattern, pattern + len, options, &parser);
-  nk_node_t* node = NULL;
-  if (err == NK_SUCCESS) {
-    err = nk_parser_parse(&parser, &node);
-  }
-  if (err == NK_SUCCESS) {
-    err = nk_parser_postprocess(&parser, node);  // resolves the name
-  }
-  nk_parser_free(&parser);
+  nk_pbuf_t name_buf = {.type = NK_PBUF_VIEW, .bytes = bytes, .bytes_end = bytes + len};
+  nk_prop_name_t prop;
+  nk_error_t err = ink_lookup_prop_name(enc, m, false, &name_buf, &prop);
   case_result_word(call, NULL, err == NK_SUCCESS ? "ok" : error_name(err));
 }
 
@@ -1704,7 +1694,7 @@ const case_op_t case_encoding_ops[] = {
   {"can_be_non_first_byte", 2, 2, op_byte_predicate, ""},
   {"has", 3, 3, op_has, "mode"},
   {"has_same_as", 4, 4, op_has_same_as, "mode"},
-  {"parse_char_prop", 2, 2, op_parse_char_prop, "mode"},
+  {"prop_name_in_pattern", 2, 2, op_prop_name_in_pattern, "mode"},
   {"prop_kind", 2, 2, op_prop_kind, "mode"},
   {"prop_id", 1, 1, op_prop_id, ""},
   {"same_prop", 2, 2, op_same_prop, ""},

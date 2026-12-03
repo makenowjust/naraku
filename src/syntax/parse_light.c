@@ -7,10 +7,9 @@
 
 // The light parser (`ink_parse_light`, for `nk_prism_parse_regexp`): it
 // decides as the parser (`nk_parser_parse`) and the resolution of the
-// references (`nk_parser_postprocess`) do, without building the tree and without the data
-// of the names. It shares the lexer with the parser, and follows the same
-// steps of parsing (the same tokens in the same order, the same depths), so
-// that the errors, their places, and the warnings are the same.
+// references (`nk_parser_postprocess`) do, without building the tree. It shares the lexer with the parser, and follows
+// the same steps of parsing (the same tokens in the same order, the same depths), so that the errors, their places, and
+// the warnings are the same.
 //
 // In place of a tree, a step tells only whether what it parsed is an
 // assertion, which is all that the parser looks at in the tree when parsing
@@ -248,8 +247,7 @@ static nk_error_t light_parse_char_class_operand_impl(light_parser_t* light, tok
         return NK_ERR_INVALID_CHAR_CLASS_RANGE;
       }
 
-      // An end given by a name is ordered after the resolution of the name,
-      // which the light parser does not do.
+      // The order of an end given by a name is not decided by the parser.
       if (item.has_code && end_item.has_code && item.code > end_item.code) {
         set_error_span(parser, item.span_bytes, end_item.span_bytes_end);
         return NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER;
