@@ -6,7 +6,7 @@
  * - Parsing ends with success or with an error code of the parser, never
  *   anything else, and the place of an error is within the pattern.
  * - The tree lives in the arena of the parser until the parser is freed.
- * - The light parser (`nk_parse_light`, with the encoding for prism of the
+ * - The light parser (`nk_prism_parse_regexp`, with the encoding for prism of the
  *   same name) decides as the parser and the resolution do: the same error at the same place, the same
  *   warnings, and the same table of the captures, except for the errors that
  *   need the data of the names (and the limit of the size of the tree).
@@ -18,6 +18,7 @@
 #include "test_support.h"
 
 #include <naraku_encoding.h>
+#include <naraku_prism.h>
 #include <naraku_syntax.h>
 
 #include <stdio.h>
@@ -317,12 +318,13 @@ static bool compare_light_parser(
   }
 
   light_record_t record = {.full = &full, .same_warnings = true, .same_names = true};
-  nk_parse_light_callbacks_t callbacks = {
+  nk_prism_regexp_callbacks_t callbacks = {
     .data = &record,
     .warning = light_warning,
     .named_capture = light_named_capture,
   };
-  nk_parse_light_result_t light = nk_parse_light(prism_encoding_of(enc), pattern, pattern + n, options, &callbacks);
+  nk_prism_regexp_result_t light =
+    nk_prism_parse_regexp(prism_encoding_of(enc), pattern, pattern + n, options, &callbacks);
   nk_error_t light_err = light.error;
 
   bool compared = false;

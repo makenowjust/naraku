@@ -47,6 +47,12 @@ int main(void) {
     "0xC0 in ASCII-8BIT"
   );
 
+  // A regexp literal (its parse is in the minimal build too).
+  static const uint8_t named[] = "(?<a>x)";
+  nk_prism_regexp_result_t r =
+    nk_prism_parse_regexp(&nk_prism_encoding_utf_8, named, named + 7, nk_parser_options_default(), NULL);
+  check(r.error == NK_SUCCESS && r.num_capture_groups == 1 && r.has_named_captures, "the named capture of a regexp");
+
   if (failures == 0) {
     printf("the sources for prism's minimal build link alone and answer\n");
   }

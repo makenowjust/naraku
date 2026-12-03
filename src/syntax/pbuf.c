@@ -1,3 +1,7 @@
+// The buffers of the bytes of the names and the literals (`nk_pbuf_t`), and
+// the encoding of a code by the scheme, shared by the lexer, the parser and
+// the light parser.
+
 #include <naraku_syntax.h>
 #include <internal/naraku_arena_internal.h>
 #include <internal/naraku_syntax_internal.h>

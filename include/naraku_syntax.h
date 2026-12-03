@@ -10,7 +10,6 @@
 #include <naraku_encoding.h>
 #include <naraku_error.h>
 #include <naraku_limits.h>
-#include <naraku_prism.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -611,7 +610,7 @@ typedef struct {
 #define NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED SIZE_MAX
 
 struct nk_parser {
-  const nk_encoding_t* enc;  // `NULL` in the light parser (`nk_parse_light`), without the charset
+  const nk_encoding_t* enc;  // `NULL` in the light parser (`nk_prism_parse_regexp`), without the charset
   nk_scheme_t scheme;        // the scheme by which the lexer reads the characters
   bool ascii_compatible;     // the bytes 0x00..0x7F of the scheme are the ASCII characters
   const uint8_t* pattern_bytes_begin;
@@ -712,65 +711,6 @@ nk_error_t nk_parser_init(
   const uint8_t* pattern_bytes_end,
   nk_parser_options_t options,
   nk_parser_t* out_parser
-);
-
-/**
- * The callbacks of `nk_parse_light`, each of which may be NULL, and the data
- * given to them. The bytes given to a callback live only during the call.
- */
-typedef struct {
-  void* data;
-  /** A warning and its place in the pattern (in bytes), in their order; also before an error. */
-  void (*warning)(void* data, nk_warning_t warning, size_t offset, size_t length);
-  /**
-   * A name of the captures and the numbers of its groups (in their order), in
-   * the order of the first groups of the names; on success only.
-   */
-  void (*named_capture)(
-    void* data,
-    const uint8_t* name_bytes,
-    const uint8_t* name_bytes_end,
-    const uint32_t* capture_nums,
-    size_t capture_nums_len
-  );
-} nk_parse_light_callbacks_t;
-
-/** The result of `nk_parse_light`. */
-typedef struct {
-  /** `NK_SUCCESS`, or the error. */
-  nk_error_t error;
-  /** The place of the error in the pattern (in bytes). */
-  size_t error_offset;
-  size_t error_length;
-  /** The number of the capture groups (on success). */
-  uint32_t num_capture_groups;
-  /** Whether the groups have names (on success). */
-  bool has_named_captures;
-} nk_parse_light_result_t;
-
-/**
- * Parses the pattern in the encoding for prism `enc` without building the tree
- * and without the data of the names (the light parser), reading the characters
- * by the scheme of the encoding. It decides as `nk_parser_parse` and
- * `nk_parser_postprocess` with the encoding of the same name do, except for
- * the errors that need the data of the names: those of the names of `\p{...}`
- * and `\x{...}` (e.g., an unknown name, a property the charset does not
- * have), and those decided by what the names are
- * (`NK_ERR_CLASS_SETS_REQUIRED`, `NK_ERR_COMPLEMENT_OF_STRINGS`, the order of
- * a range with an end of `\x{...}`). It also has no limit of the size of the
- * tree (`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` only for its own records).
- *
- * The same as the parser: the error and its place, the warnings, the number of
- * the capture groups, whether they have names, and the names with the numbers
- * of their groups. Nothing is left to free.
- */
-NARAKU_EXPORTED_FUNCTION
-nk_parse_light_result_t nk_parse_light(
-  const nk_prism_encoding_t* enc,
-  const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
-  nk_parser_options_t options,
-  const nk_parse_light_callbacks_t* callbacks
 );
 
 /**

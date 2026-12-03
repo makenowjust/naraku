@@ -7,7 +7,7 @@
 #include <stdint.h>  // for SIZE_MAX
 
 // The lexer of the patterns, shared by the parser (`nk_parser_parse`) and the
-// light parser (`nk_parse_light`). It reads the characters by the
+// light parser (`nk_prism_parse_regexp`). It reads the characters by the
 // scheme of the parser only.
 
 // Sets the tailoring of the case folding (one of `NK_FOLD_TAILORINGS`): it is

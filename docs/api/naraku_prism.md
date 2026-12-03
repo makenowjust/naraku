@@ -2,8 +2,10 @@
 
 # naraku_prism.h
 
-The encodings for prism, the parser of Ruby: what it needs to read the
-characters of a source in its encoding, apart from `nk_encoding_t`. An
+What prism, the parser of Ruby, needs of Naraku: the encodings for prism,
+to read the characters of a source in its encoding apart from
+`nk_encoding_t`, and the parse of the regexp literals
+(`nk_prism_parse_regexp`), without the charsets. An
 encoding for prism has the scheme (for the widths of the characters, by the
 scheme API of `naraku_scheme.h`) of the encoding of Naraku of the same name,
 and the set of the codes that begin a constant name of its compat charset,
@@ -41,4 +43,73 @@ titlecase letter in the version `unicode_version` of Unicode
 neither uppercase nor lowercase that the case folding changes
 (`unicode_version` is not used). It answers as `nk_encoding_starts_constant`
 with the compat charset of the encoding of Naraku of the same name.
+
+## `nk_prism_regexp_callbacks_t`
+
+```c
+typedef struct {
+  void* data;
+  void (*warning)(void* data, nk_warning_t warning, size_t offset, size_t length);
+  void (*named_capture)(
+    void* data,
+    const uint8_t* name_bytes,
+    const uint8_t* name_bytes_end,
+    const uint32_t* capture_nums,
+    size_t capture_nums_len
+  );
+} nk_prism_regexp_callbacks_t;
+```
+
+The callbacks of `nk_prism_parse_regexp`, each of which may be NULL, and the data
+given to them. The bytes given to a callback live only during the call.
+
+- `warning`: A warning and its place in the pattern (in bytes), in their order; also before an error.
+- `named_capture`: A name of the captures and the numbers of its groups (in their order), in
+  the order of the first groups of the names; on success only.
+
+## `nk_prism_regexp_result_t`
+
+```c
+typedef struct {
+  nk_error_t error;
+  size_t error_offset;
+  size_t error_length;
+  uint32_t num_capture_groups;
+  bool has_named_captures;
+} nk_prism_regexp_result_t;
+```
+
+The result of `nk_prism_parse_regexp`.
+
+- `error`: `NK_SUCCESS`, or the error.
+- `error_offset`: The place of the error in the pattern (in bytes).
+- `num_capture_groups`: The number of the capture groups (on success).
+- `has_named_captures`: Whether the groups have names (on success).
+
+## `nk_prism_parse_regexp`
+
+```c
+nk_prism_regexp_result_t nk_prism_parse_regexp(
+  const nk_prism_encoding_t* enc,
+  const uint8_t* pattern_bytes,
+  const uint8_t* pattern_bytes_end,
+  nk_parser_options_t options,
+  const nk_prism_regexp_callbacks_t* callbacks
+);
+```
+
+Parses the pattern of a regexp literal in the encoding for prism `enc`,
+without building the tree and without the data of the names, reading the
+characters by the scheme of the encoding. It decides as `nk_parser_parse` and
+`nk_parser_postprocess` with the encoding of the same name do, except for
+the errors that need the data of the names: those of the names of `\p{...}`
+and `\x{...}` (e.g., an unknown name, a property the charset does not
+have), and those decided by what the names are
+(`NK_ERR_CLASS_SETS_REQUIRED`, `NK_ERR_COMPLEMENT_OF_STRINGS`, the order of
+a range with an end of `\x{...}`). It also has no limit of the size of the
+tree (`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` only for its own records).
+
+The same as the parser: the error and its place, the warnings, the number of
+the capture groups, whether they have names, and the names with the numbers
+of their groups. Nothing is left to free.
 

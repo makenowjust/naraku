@@ -5,9 +5,9 @@
 
 #include <stdint.h>  // for SIZE_MAX
 
-// The light parser (`nk_parse_light`): it decides as the parser
-// (`nk_parser_parse`) and the resolution of the references
-// (`nk_parser_postprocess`) do, without building the tree and without the data
+// The light parser (`ink_parse_light`, for `nk_prism_parse_regexp`): it
+// decides as the parser (`nk_parser_parse`) and the resolution of the
+// references (`nk_parser_postprocess`) do, without building the tree and without the data
 // of the names. It shares the lexer with the parser, and follows the same
 // steps of parsing (the same tokens in the same order, the same depths), so
 // that the errors, their places, and the warnings are the same.
@@ -912,7 +912,7 @@ static nk_error_t resolve_refs(light_parser_t* light) {
 //
 // ==========================================================================
 
-static nk_error_t parse_light(nk_parser_t* parser) {
+nk_error_t ink_parse_light(nk_parser_t* parser) {
   light_parser_t light = {.parser = parser};
 
   token_t tok;
@@ -954,54 +954,4 @@ static nk_error_t parse_light(nk_parser_t* parser) {
     return err;
   }
   return parser->warnings_error;
-}
-
-nk_parse_light_result_t nk_parse_light(
-  const nk_prism_encoding_t* enc,
-  const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
-  nk_parser_options_t options,
-  const nk_parse_light_callbacks_t* callbacks
-) {
-  nk_parse_light_result_t result = {0};
-  nk_parser_t parser;
-  result.error = ink_parser_init(NULL, enc->scheme, pattern_bytes, pattern_bytes_end, options, &parser);
-  if (result.error != NK_SUCCESS) {
-    return result;
-  }
-
-  result.error = parse_light(&parser);
-  if (result.error != NK_SUCCESS) {
-    if (parser.error_bytes != NULL && parser.error_bytes >= pattern_bytes) {
-      result.error_offset = (size_t)(parser.error_bytes - pattern_bytes);
-      if (parser.error_bytes_end != NULL && parser.error_bytes_end >= parser.error_bytes) {
-        result.error_length = (size_t)(parser.error_bytes_end - parser.error_bytes);
-      }
-    }
-  } else {
-    result.num_capture_groups = parser.num_capture_groups;
-    result.has_named_captures = parser.has_named_captures;
-  }
-
-  if (callbacks != NULL && callbacks->warning != NULL) {
-    for (size_t i = 0; i < parser.warnings_len; i++) {
-      const nk_parser_warning_t* w = &parser.warnings[i];
-      callbacks->warning(callbacks->data, w->warning, w->offset, w->length);
-    }
-  }
-  if (result.error == NK_SUCCESS && callbacks != NULL && callbacks->named_capture != NULL) {
-    for (size_t i = 0; i < parser.capture_entries_len; i++) {
-      const nk_capture_entry_t* entry = &parser.capture_entries[i];
-      callbacks->named_capture(
-        callbacks->data,
-        entry->name_buf.bytes,
-        entry->name_buf.bytes_end,
-        entry->capture_nums,
-        entry->capture_nums_len
-      );
-    }
-  }
-
-  nk_parser_free(&parser);
-  return result;
 }

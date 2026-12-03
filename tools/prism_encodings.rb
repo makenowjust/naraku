@@ -107,21 +107,35 @@ end
 # The sources that compile the given encodings for prism: reading a character
 # of the schemes, the lookup of a set, the uppercase and titlecase letters of
 # Unicode (by the version of Unicode), the definitions of the encodings, and
-# the sets of the codes that begin a constant name of their compat charsets.
+# the sets of the codes that begin a constant name of their compat charsets;
+# and the parse of the regexp literals (`nk_prism_parse_regexp`): the light
+# parser, the lexer, the state of a parser, the table of the captures, the
+# buffers of the bytes, the arena, and the information and the encoding of the
+# schemes.
 #
 # Not in them: `nk_encoding_t` and its operations, the charsets (their
 # properties and case folding), the case mapping of strings, the other
-# operations of the schemes, the tables of the properties of Unicode, and the
-# names of the properties.
+# operations of the schemes, the tables of the properties of Unicode, the
+# names of the properties and the characters, and the parser that builds the
+# tree.
 def prism_sources(names)
   charsets = names.map { |name| PRISM_ENCODINGS.fetch(name)[1] }.uniq - ['ink_charset_unicode']
   [
     'src/encoding/scheme/next.c',
+    'src/encoding/scheme/info.c',
+    'src/encoding/scheme/encode.c',
     'src/encoding/charset/constant_start.c',
     'src/encoding/charset/unicode_upper_or_title.c',
     'src/prism/prism.c',
     *('src/prism/others.c' unless (names - PRISM_MINIMAL_ENCODINGS).empty?),
     *charsets.map { |charset| constant_start_source(charset) },
+    'src/prism/regexp.c',
+    'src/syntax/parse_light.c',
+    'src/syntax/lex.c',
+    'src/syntax/parser_state.c',
+    'src/syntax/captures.c',
+    'src/syntax/pbuf.c',
+    'src/arena.c',
   ].freeze
 end
 

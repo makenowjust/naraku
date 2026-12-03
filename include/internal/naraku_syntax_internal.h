@@ -85,6 +85,14 @@ nk_error_t ink_parser_init(
 );
 
 /**
+ * Parses the pattern of `parser` without building the tree and without the
+ * data of the names (the light parser of `nk_prism_parse_regexp`): the error
+ * and its place, the warnings, and on success `num_capture_groups`,
+ * `has_named_captures`, and with the names the table of the captures.
+ */
+nk_error_t ink_parse_light(nk_parser_t* parser);
+
+/**
  * Clears the table of the captures of `parser` (the entries and the map of
  * the names).
  */

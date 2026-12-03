@@ -717,7 +717,7 @@ static void light_named_capture(
   rb_ary_push(r->capture_entries, h);
 }
 
-// Parses the pattern by the light parser (`nk_parse_light`), with the encoding
+// Parses the pattern by the light parser (`nk_prism_parse_regexp`), with the encoding
 // for prism of the same name, in place of `parse` (once): returns `nil`, and
 // sets the warnings and the information of the captures as `parse` does
 // (without the names, no entries of the captures). Raises
@@ -752,15 +752,15 @@ static VALUE parser_parse_light(VALUE self) {
     .capture_names_map = rb_hash_new(),
     .encindex = data->encindex,
   };
-  nk_parse_light_callbacks_t callbacks = {
+  nk_prism_regexp_callbacks_t callbacks = {
     .data = &r,
     .warning = light_warning,
     .named_capture = light_named_capture,
   };
   // A callback raises only when Ruby has no memory, which leaks the memory of
   // the light parser.
-  nk_parse_light_result_t result =
-    nk_parse_light(prism_enc, full->pattern_bytes_begin, full->pattern_bytes_end, options, &callbacks);
+  nk_prism_regexp_result_t result =
+    nk_prism_parse_regexp(prism_enc, full->pattern_bytes_begin, full->pattern_bytes_end, options, &callbacks);
 
   rb_ivar_set(self, rb_intern("@warnings"), r.warnings);
   if (result.error != NK_SUCCESS) {
