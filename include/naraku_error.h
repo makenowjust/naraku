@@ -168,6 +168,12 @@ typedef enum nk_error {
    * `\P{RGI_Emoji}` under `(*class_sets)`).
    */
   NK_ERR_COMPLEMENT_OF_STRINGS = 426,
+  /**
+   * Strings without `(*class_sets)`: a property of strings (e.g.,
+   * `\p{RGI_Emoji}`), or a named character sequence (e.g.,
+   * `\x{KEYCAP DIGIT ONE}`).
+   */
+  NK_ERR_CLASS_SETS_REQUIRED = 427,
 
   // Errors related to POSIX character classes (e.g., `[[:digit:]]`):
   NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME = 430,
@@ -187,6 +193,16 @@ typedef enum nk_error {
    * `a|(*class_sets)b`, `(?i)(*class_sets)a`).
    */
   NK_ERR_MISPLACED_SWITCH = 443,
+
+  // Errors related to the names of characters (`\x{...}`):
+  NK_ERR_INCOMPLETE_CHAR_NAME = 450,
+  NK_ERR_EMPTY_CHAR_NAME = 451,
+  /** No character has the name (cf. `NK_ERR_INVALID_CHAR_NAME` of an input). */
+  NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,
+  /** A character of the name has no code in the charset (cf. `NK_ERR_CHAR_NAME_NOT_IN_ENCODING` of an input). */
+  NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN = 453,
+  /** The charset has no names of characters (the compat charset of a non-Unicode encoding). */
+  NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN = 454,
 
   // ============================================================================
   //

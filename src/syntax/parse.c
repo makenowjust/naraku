@@ -12,6 +12,7 @@ typedef enum {
   TK_CODE,               // e.g., `\n`, `\t`, `\xHH`, `\uHHHH`, `\u{...}`
   TK_CHAR_CLASS_OPEN,    // `[`
   TK_CHAR_PROP,          // e.g., `\p{Lu}`, `\P{Lu}`
+  TK_CHAR_NAME,          // `\x{...}`
   TK_CHAR_TYPE,          // e.g., `\d`, `\w`, `\s`, `\h`
   TK_DOT,                // `.`
   TK_NEWLINE,            // `\R`
@@ -75,6 +76,11 @@ typedef struct {
       const uint8_t* name_bytes;
       const uint8_t* name_bytes_end;
     } char_prop;
+    struct {
+      nk_pbuf_t name_buf;
+      const uint8_t* name_bytes;
+      const uint8_t* name_bytes_end;
+    } char_name;
     struct {
       nk_ref_target_kind_t target_kind;
       nk_pbuf_t name_buf;
@@ -1545,6 +1551,53 @@ static nk_error_t lex_char_prop_escape(nk_parser_t* parser, uint32_t code, token
   return NK_SUCCESS;
 }
 
+/**
+ * Lexes the name of a character `\x{...}` (e.g., `\x{LATIN SMALL LETTER A}`),
+ * after `\x{`. The name is a name, never a hexadecimal code (some names are
+ * hexadecimal digits, e.g., `BED`); spaces are a part of it, also under `x`.
+ * The name is looked up by `nk_parser_postprocess`.
+ */
+static nk_error_t lex_char_name_escape(nk_parser_t* parser, token_t* out_token) {
+  const uint8_t* name_bytes = parser->pattern_bytes;
+
+  nk_pbuf_t name_buf;
+  nk_error_t err = lex_name(parser, '}', NULL, &name_buf, NK_ERR_INCOMPLETE_CHAR_NAME);
+  if (err != NK_SUCCESS) {
+    if (err == NK_ERR_INCOMPLETE_CHAR_NAME) {
+      set_error_span_to_current(parser, out_token->span_bytes);
+    }
+    return err;
+  }
+
+  if (parser->pattern_bytes >= parser->pattern_bytes_end) {
+    set_error_span_to_current(parser, out_token->span_bytes);
+    return NK_ERR_INCOMPLETE_CHAR_NAME;
+  }
+
+  const uint8_t* name_bytes_end = parser->pattern_bytes;
+  if (name_buf.bytes >= name_buf.bytes_end) {
+    set_error_span_to_current(parser, out_token->span_bytes);
+    return NK_ERR_EMPTY_CHAR_NAME;
+  }
+
+  int8_t brace_width;
+  uint32_t brace_code;
+  err = consume(parser, &brace_width, &brace_code);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (brace_code != '}') {
+    set_error_span_to_current(parser, out_token->span_bytes);
+    return NK_ERR_INCOMPLETE_CHAR_NAME;
+  }
+
+  out_token->type = TK_CHAR_NAME;
+  out_token->data.char_name.name_buf = name_buf;
+  out_token->data.char_name.name_bytes = name_bytes;
+  out_token->data.char_name.name_bytes_end = name_bytes_end;
+  return NK_SUCCESS;
+}
+
 static nk_error_t lex_common_escape(
   nk_parser_t* parser,
   const uint8_t* escape_bytes,
@@ -1669,6 +1722,19 @@ static nk_error_t lex_escaped_token_common(
 
   if (code == 'p' || code == 'P') {
     return lex_char_prop_escape(parser, code, out_token);
+  }
+
+  if (code == 'x' && parser->pattern_bytes < parser->pattern_bytes_end) {
+    int8_t brace_width;
+    uint32_t brace_code;
+    nk_error_t err = peek(parser, &brace_width, &brace_code);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    if (brace_code == '{') {
+      parser->pattern_bytes += brace_width;  // consume `{`
+      return lex_char_name_escape(parser, out_token);
+    }
   }
 
   bool is_handled = false;
@@ -3336,7 +3402,33 @@ static inline bool ends_char_class_operand(const token_t* tok) {
 // Whether the token can be an end of a range (a character, not a nested class
 // or a set such as `\w`).
 static inline bool is_char_class_range_end_token(token_type_t type) {
-  return type == TK_CODE || type == TK_CHAR_CLASS_LITERAL_CODE || type == TK_CHAR_CLASS_LITERAL_HYPHEN;
+  return type == TK_CODE || type == TK_CHAR_CLASS_LITERAL_CODE || type == TK_CHAR_CLASS_LITERAL_HYPHEN ||
+         type == TK_CHAR_NAME;
+}
+
+static inline nk_char_name_ref_t char_name_ref_from_token(nk_parser_t* parser, const token_t* tok) {
+  return (nk_char_name_ref_t){
+    .name_buf = tok->data.char_name.name_buf,
+    .name_offset = span_offset_from_bytes(parser, tok->data.char_name.name_bytes),
+    .name_length = span_length_from_bytes(tok->data.char_name.name_bytes, tok->data.char_name.name_bytes_end),
+  };
+}
+
+// The name of an end of a range (`NULL` for a code), copied out of the item,
+// whose data becomes the range.
+static nk_error_t
+range_end_name(nk_parser_t* parser, const nk_class_expr_t* item, const nk_char_name_ref_t** out_name) {
+  *out_name = NULL;
+  if (item->type != NK_CLASS_EXPR_CHAR_NAME) {
+    return NK_SUCCESS;
+  }
+  void* name = NULL;
+  nk_error_t err = ink_arena_dup(&parser->arena, &item->data.char_name, sizeof(nk_char_name_ref_t), &name);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_name = (const nk_char_name_ref_t*)name;
+  return NK_SUCCESS;
 }
 
 // Makes an expression of `children` (`children_len >= 1`) joined by `type`:
@@ -3409,6 +3501,10 @@ static nk_error_t parse_char_class_item_impl(nk_parser_t* parser, const token_t*
     case TK_CHAR_CLASS_LITERAL_HYPHEN:
       expr->type = NK_CLASS_EXPR_CODE;
       expr->data.code.code = '-';
+      break;
+    case TK_CHAR_NAME:
+      expr->type = NK_CLASS_EXPR_CHAR_NAME;
+      expr->data.char_name = char_name_ref_from_token(parser, tok);
       break;
     case TK_CHAR_TYPE:
       expr->type = NK_CLASS_EXPR_CHAR_TYPE;
@@ -3498,9 +3594,19 @@ static nk_error_t parse_char_class_operand_impl(nk_parser_t* parser, token_t* to
         return NK_ERR_INVALID_CHAR_CLASS_RANGE;
       }
 
-      uint32_t begin_code = item->data.code.code;
-      uint32_t end_code = end_item->data.code.code;
-      if (begin_code > end_code) {
+      // An end of `\x{...}` is resolved later, with the order of the ends.
+      const nk_char_name_ref_t* begin_name = NULL;
+      const nk_char_name_ref_t* end_name = NULL;
+      err = range_end_name(parser, item, &begin_name);
+      if (err == NK_SUCCESS) {
+        err = range_end_name(parser, end_item, &end_name);
+      }
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      uint32_t begin_code = begin_name == NULL ? item->data.code.code : 0;
+      uint32_t end_code = end_name == NULL ? end_item->data.code.code : 0;
+      if (begin_name == NULL && end_name == NULL && begin_code > end_code) {
         set_error_span(parser, class_expr_span_bytes(parser, item), class_expr_span_end_bytes(parser, end_item));
         return NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER;
       }
@@ -3508,6 +3614,8 @@ static nk_error_t parse_char_class_operand_impl(nk_parser_t* parser, token_t* to
       item->type = NK_CLASS_EXPR_RANGE;
       item->data.range.begin_code = begin_code;
       item->data.range.end_code = end_code;
+      item->data.range.begin_name = begin_name;
+      item->data.range.end_name = end_name;
       item->span_length = span_length_from_bytes(begin_tok.span_bytes, tok->span_bytes_end);
 
       err = lex_in_char_class(parser, tok, CC_STATE_WAIT_RANGE_BEGIN);
@@ -4018,6 +4126,21 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
         span_length_from_bytes(tok->data.char_prop.name_bytes, tok->data.char_prop.name_bytes_end);
 
       *out_node_ptr = char_prop_node;
+      break;
+    }
+    case TK_CHAR_NAME:
+    {
+      nk_node_t* char_name_node = NULL;
+      nk_error_t err = alloc_node_from_token(parser, NK_NODE_TYPE_CHAR_NAME, tok, &char_name_node);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+
+      char_name_node->char_name.char_settings = current_char_settings(parser);
+      char_name_node->char_name.class_sets = parser->class_sets;
+      char_name_node->char_name.name = char_name_ref_from_token(parser, tok);
+
+      *out_node_ptr = char_name_node;
       break;
     }
     case TK_GRAPHEME_CLUSTER:

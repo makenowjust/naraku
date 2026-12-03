@@ -67,6 +67,7 @@ enum nk_error {
   NK_ERR_EMPTY_CHAR_CLASS_OPERAND = 424,
   NK_ERR_MIXED_CHAR_CLASS_OPERATORS = 425,
   NK_ERR_COMPLEMENT_OF_STRINGS = 426,
+  NK_ERR_CLASS_SETS_REQUIRED = 427,
   NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME = 430,
   NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME = 431,
   NK_ERR_UNSUPPORTED_POSIX_BRACKET = 432,
@@ -74,6 +75,11 @@ enum nk_error {
   NK_ERR_UNDEFINED_SWITCH = 441,
   NK_ERR_INVALID_SWITCH_VALUE = 442,
   NK_ERR_MISPLACED_SWITCH = 443,
+  NK_ERR_INCOMPLETE_CHAR_NAME = 450,
+  NK_ERR_EMPTY_CHAR_NAME = 451,
+  NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,
+  NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN = 453,
+  NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN = 454,
   NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER = 700,
   NK_ERR_TOO_MANY_CAPTURE_GROUPS = 701,
   NK_ERR_TOO_LARGE_CAPTURE_NUMBER = 702,
@@ -193,26 +199,31 @@ the pattern.
 - `NK_ERR_MIXED_CHAR_CLASS_OPERATORS` = 425: Different operators of a character class without brackets (e.g., `[a--b&&c]` under `(*class_sets)`).
 - `NK_ERR_COMPLEMENT_OF_STRINGS` = 426: A negated set that may have strings (e.g., `[^\p{RGI_Emoji}]`,
   `\P{RGI_Emoji}` under `(*class_sets)`).
-- `NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME` = 430: A negated set that may have strings (e.g., `[^\p{RGI_Emoji}]`,
-  `\P{RGI_Emoji}` under `(*class_sets)`).
-- `NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME` = 431: A negated set that may have strings (e.g., `[^\p{RGI_Emoji}]`,
-  `\P{RGI_Emoji}` under `(*class_sets)`).
+- `NK_ERR_CLASS_SETS_REQUIRED` = 427: Strings without `(*class_sets)`: a property of strings (e.g.,
+  `\p{RGI_Emoji}`), or a named character sequence (e.g.,
+  `\x{KEYCAP DIGIT ONE}`).
+- `NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME` = 430: Strings without `(*class_sets)`: a property of strings (e.g.,
+  `\p{RGI_Emoji}`), or a named character sequence (e.g.,
+  `\x{KEYCAP DIGIT ONE}`).
+- `NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME` = 431: Strings without `(*class_sets)`: a property of strings (e.g.,
+  `\p{RGI_Emoji}`), or a named character sequence (e.g.,
+  `\x{KEYCAP DIGIT ONE}`).
 - `NK_ERR_UNSUPPORTED_POSIX_BRACKET` = 432: A collating element or an equivalence class (e.g., `[[.a.]]`, `[[=a=]]`).
 - `NK_ERR_INCOMPLETE_SWITCH` = 440: A switch is not closed (e.g., `(*class_sets`).
 - `NK_ERR_UNDEFINED_SWITCH` = 441: No switch has the name (e.g., `(*foo)`).
 - `NK_ERR_INVALID_SWITCH_VALUE` = 442: The value of a switch is not `off` (e.g., `(*class_sets=on)`).
 - `NK_ERR_MISPLACED_SWITCH` = 443: A switch is not at the head of the pattern or a group (e.g., `a(*class_sets)`,
   `a|(*class_sets)b`, `(?i)(*class_sets)a`).
-- `NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER` = 700: A switch is not at the head of the pattern or a group (e.g., `a(*class_sets)`,
-  `a|(*class_sets)b`, `(?i)(*class_sets)a`).
-- `NK_ERR_TOO_MANY_CAPTURE_GROUPS` = 701: A switch is not at the head of the pattern or a group (e.g., `a(*class_sets)`,
-  `a|(*class_sets)b`, `(?i)(*class_sets)a`).
-- `NK_ERR_TOO_LARGE_CAPTURE_NUMBER` = 702: A switch is not at the head of the pattern or a group (e.g., `a(*class_sets)`,
-  `a|(*class_sets)b`, `(?i)(*class_sets)a`).
-- `NK_ERR_TOO_LARGE_CAPTURE_DEPTH` = 703: A switch is not at the head of the pattern or a group (e.g., `a(*class_sets)`,
-  `a|(*class_sets)b`, `(?i)(*class_sets)a`).
-- `NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED` = 704: A switch is not at the head of the pattern or a group (e.g., `a(*class_sets)`,
-  `a|(*class_sets)b`, `(?i)(*class_sets)a`).
+- `NK_ERR_INCOMPLETE_CHAR_NAME` = 450
+- `NK_ERR_EMPTY_CHAR_NAME` = 451
+- `NK_ERR_INVALID_CHAR_NAME_IN_PATTERN` = 452: No character has the name (cf. `NK_ERR_INVALID_CHAR_NAME` of an input).
+- `NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN` = 453: A character of the name has no code in the charset (cf. `NK_ERR_CHAR_NAME_NOT_IN_ENCODING` of an input).
+- `NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN` = 454: The charset has no names of characters (the compat charset of a non-Unicode encoding).
+- `NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER` = 700: The charset has no names of characters (the compat charset of a non-Unicode encoding).
+- `NK_ERR_TOO_MANY_CAPTURE_GROUPS` = 701: The charset has no names of characters (the compat charset of a non-Unicode encoding).
+- `NK_ERR_TOO_LARGE_CAPTURE_NUMBER` = 702: The charset has no names of characters (the compat charset of a non-Unicode encoding).
+- `NK_ERR_TOO_LARGE_CAPTURE_DEPTH` = 703: The charset has no names of characters (the compat charset of a non-Unicode encoding).
+- `NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED` = 704: The charset has no names of characters (the compat charset of a non-Unicode encoding).
 - `NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` = 705: An arena would exceed its size limit (e.g., the parser's arena for a huge pattern).
 - `NK_ERR_INVALID_BYTE_SEQUENCE` = 800: An invalid byte sequence in a string given to an encoding function.
 - `NK_ERR_UNSUPPORTED_ENCODING` = 801: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
@@ -286,6 +297,7 @@ typedef enum nk_error {
   NK_ERR_EMPTY_CHAR_CLASS_OPERAND = 424,
   NK_ERR_MIXED_CHAR_CLASS_OPERATORS = 425,
   NK_ERR_COMPLEMENT_OF_STRINGS = 426,
+  NK_ERR_CLASS_SETS_REQUIRED = 427,
   NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME = 430,
   NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME = 431,
   NK_ERR_UNSUPPORTED_POSIX_BRACKET = 432,
@@ -293,6 +305,11 @@ typedef enum nk_error {
   NK_ERR_UNDEFINED_SWITCH = 441,
   NK_ERR_INVALID_SWITCH_VALUE = 442,
   NK_ERR_MISPLACED_SWITCH = 443,
+  NK_ERR_INCOMPLETE_CHAR_NAME = 450,
+  NK_ERR_EMPTY_CHAR_NAME = 451,
+  NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,
+  NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN = 453,
+  NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN = 454,
   NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER = 700,
   NK_ERR_TOO_MANY_CAPTURE_GROUPS = 701,
   NK_ERR_TOO_LARGE_CAPTURE_NUMBER = 702,

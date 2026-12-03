@@ -84,6 +84,14 @@ typedef struct nk_string_prop_node nk_string_prop_node_t;
 
 (No description.)
 
+## `nk_char_name_node_t`
+
+```c
+typedef struct nk_char_name_node nk_char_name_node_t;
+```
+
+(No description.)
+
 ## `nk_dot_node_t`
 
 ```c
@@ -230,6 +238,7 @@ typedef enum {
   NK_NODE_TYPE_CHAR_TYPE,
   NK_NODE_TYPE_CHAR_PROP,
   NK_NODE_TYPE_STRING_PROP,
+  NK_NODE_TYPE_CHAR_NAME,
   NK_NODE_TYPE_DOT,
   NK_NODE_TYPE_NEWLINE,
   NK_NODE_TYPE_GRAPHEME_CLUSTER,
@@ -259,21 +268,22 @@ which determines which member of the `nk_node` union is valid.
 - `NK_NODE_TYPE_CHAR_TYPE` = 3
 - `NK_NODE_TYPE_CHAR_PROP` = 4
 - `NK_NODE_TYPE_STRING_PROP` = 5
-- `NK_NODE_TYPE_DOT` = 6
-- `NK_NODE_TYPE_NEWLINE` = 7
-- `NK_NODE_TYPE_GRAPHEME_CLUSTER` = 8
-- `NK_NODE_TYPE_KEEP` = 9
-- `NK_NODE_TYPE_BACK_REF` = 10
-- `NK_NODE_TYPE_CALL` = 11
-- `NK_NODE_TYPE_ASSERTION` = 12
-- `NK_NODE_TYPE_QUANTIFIER` = 13
-- `NK_NODE_TYPE_CAPTURE` = 14
-- `NK_NODE_TYPE_GROUP` = 15
-- `NK_NODE_TYPE_ATOMIC` = 16
-- `NK_NODE_TYPE_ABSENCE` = 17
-- `NK_NODE_TYPE_CONDITIONAL` = 18
-- `NK_NODE_TYPE_CONCAT` = 19
-- `NK_NODE_TYPE_ALT` = 20
+- `NK_NODE_TYPE_CHAR_NAME` = 6
+- `NK_NODE_TYPE_DOT` = 7
+- `NK_NODE_TYPE_NEWLINE` = 8
+- `NK_NODE_TYPE_GRAPHEME_CLUSTER` = 9
+- `NK_NODE_TYPE_KEEP` = 10
+- `NK_NODE_TYPE_BACK_REF` = 11
+- `NK_NODE_TYPE_CALL` = 12
+- `NK_NODE_TYPE_ASSERTION` = 13
+- `NK_NODE_TYPE_QUANTIFIER` = 14
+- `NK_NODE_TYPE_CAPTURE` = 15
+- `NK_NODE_TYPE_GROUP` = 16
+- `NK_NODE_TYPE_ATOMIC` = 17
+- `NK_NODE_TYPE_ABSENCE` = 18
+- `NK_NODE_TYPE_CONDITIONAL` = 19
+- `NK_NODE_TYPE_CONCAT` = 20
+- `NK_NODE_TYPE_ALT` = 21
 
 ## `struct nk_node_base`
 
@@ -369,6 +379,19 @@ Enumeration of POSIX character classes (e.g., `[[:digit:]]`).
 - `NK_POSIX_CHAR_CLASS_ASCII` = 12
 - `NK_POSIX_CHAR_CLASS_WORD` = 13
 
+## `nk_char_name_ref_t`
+
+```c
+typedef struct {
+  nk_pbuf_t name_buf;
+  size_t name_offset;
+  size_t name_length;
+} nk_char_name_ref_t;
+```
+
+Structure representing a name of `\x{...}` (e.g., `\x{LATIN SMALL LETTER A}`),
+looked up by the resolution of the names (`nk_parser_postprocess`).
+
 ## `nk_class_expr_type_t`
 
 ```c
@@ -379,6 +402,8 @@ typedef enum {
   NK_CLASS_EXPR_POSIX_CLASS,
   NK_CLASS_EXPR_CHAR_PROP,
   NK_CLASS_EXPR_STRING_PROP,
+  NK_CLASS_EXPR_CHAR_NAME,
+  NK_CLASS_EXPR_STRING,
   NK_CLASS_EXPR_UNION,
   NK_CLASS_EXPR_INTERSECTION,
   NK_CLASS_EXPR_DIFFERENCE,
@@ -396,11 +421,13 @@ leaves are the items, and the inner nodes are the operations.
 - `NK_CLASS_EXPR_POSIX_CLASS` = 3
 - `NK_CLASS_EXPR_CHAR_PROP` = 4
 - `NK_CLASS_EXPR_STRING_PROP` = 5
-- `NK_CLASS_EXPR_UNION` = 6
-- `NK_CLASS_EXPR_INTERSECTION` = 7
-- `NK_CLASS_EXPR_DIFFERENCE` = 8
-- `NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE` = 9
-- `NK_CLASS_EXPR_COMPLEMENT` = 10
+- `NK_CLASS_EXPR_CHAR_NAME` = 6
+- `NK_CLASS_EXPR_STRING` = 7
+- `NK_CLASS_EXPR_UNION` = 8
+- `NK_CLASS_EXPR_INTERSECTION` = 9
+- `NK_CLASS_EXPR_DIFFERENCE` = 10
+- `NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE` = 11
+- `NK_CLASS_EXPR_COMPLEMENT` = 12
 
 ## `nk_class_expr_t`
 
@@ -424,6 +451,8 @@ struct nk_class_expr {
     struct {
       uint32_t begin_code;
       uint32_t end_code;
+      const nk_char_name_ref_t* begin_name;
+      const nk_char_name_ref_t* end_name;
     } range;
     struct {
       bool is_positive;
@@ -445,6 +474,11 @@ struct nk_class_expr {
     struct {
       nk_string_prop_t string_prop;
     } string_prop;
+    nk_char_name_ref_t char_name;
+    struct {
+      size_t codes_len;
+      uint32_t* codes;
+    } string;
     struct {
       size_t children_len;
       nk_class_expr_t** children;
@@ -513,6 +547,23 @@ struct nk_char_prop_node {
 
 Structure representing a character property node in the regex AST
 (e.g., `\p{Lu}`, `\P{Lu}`).
+
+## `struct nk_char_name_node`
+
+```c
+struct nk_char_name_node {
+  nk_node_base_t base;
+  nk_char_settings_t char_settings;
+  bool class_sets;
+  nk_char_name_ref_t name;
+};
+```
+
+Structure representing a name of a character in the regex AST (e.g.,
+`\x{LATIN SMALL LETTER A}`). The resolution (`nk_parser_postprocess`) makes
+it a `nk_literal_node_t` of the character, or of the characters of a named
+character sequence (under `(*class_sets)`), joined to the literals next to
+it.
 
 ## `struct nk_string_prop_node`
 
@@ -831,6 +882,7 @@ union nk_node {
   nk_char_type_node_t char_type;
   nk_char_prop_node_t char_prop;
   nk_string_prop_node_t string_prop;
+  nk_char_name_node_t char_name;
   nk_dot_node_t dot;
   nk_newline_node_t newline;
   nk_grapheme_cluster_node_t grapheme_cluster;
@@ -1029,6 +1081,7 @@ Releases the memory allocated for the regex parser, including the tree.
 - `nk_char_type_node_t`
 - `nk_char_prop_node_t`
 - `nk_string_prop_node_t`
+- `nk_char_name_node_t`
 - `nk_dot_node_t`
 - `nk_newline_node_t`
 - `nk_grapheme_cluster_node_t`

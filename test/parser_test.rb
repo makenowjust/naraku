@@ -786,9 +786,9 @@ class ParserTest < Minitest::Test
     result = resolve('[\\p{RGI_Emoji}a]', class_sets: true)
     assert_equal :string_prop, result[:expr][:children][0][:type]
 
-    # Without the switch, the name is unknown, as in the current Ruby.
-    assert_parse_error('\\p{RGI_Emoji}', 'invalid character property name', offset: 3, length: 9)
-    assert_parse_error('[\\p{RGI_Emoji}]', 'invalid character property name', offset: 4, length: 9)
+    # Only under the switch.
+    assert_parse_error('\\p{RGI_Emoji}', 'strings without (*class_sets)', offset: 3, length: 9)
+    assert_parse_error('[\\p{RGI_Emoji}]', 'strings without (*class_sets)', offset: 4, length: 9)
   end
 
   def test_string_prop_needs_the_charset_to_have_it
@@ -815,6 +815,85 @@ class ParserTest < Minitest::Test
     # An intersection: if all the operands may.
     resolve('[^\\p{RGI_Emoji}&&\\p{L}]', class_sets: true)
     assert_parse_error('[^\\p{RGI_Emoji}&&\\p{Basic_Emoji}]', msg, offset: 0, length: 33, class_sets: true)
+  end
+
+  # `\x{...}` writes a character by its name (never by a hexadecimal code).
+  def test_char_name
+    assert_equal 'a', resolve('\x{LATIN SMALL LETTER A}')[:buf]
+    # The loose matching of the names: the case, spaces, `_`, and a medial `-`.
+    assert_equal 'a', resolve('\x{latin_small-letter a}')[:buf]
+    # A hyphen kept: two characters of the names that only `-` tells apart.
+    assert_equal "\u0F60\u0F68", resolve('\x{TIBETAN LETTER -A}\x{TIBETAN LETTER A}')[:buf]
+    assert_equal "\u1180\u116C", resolve('\x{HANGUL JUNGSEONG O-E}\x{HANGUL JUNGSEONG OE}')[:buf]
+    # A name of hexadecimal digits.
+    assert_equal "\u{1F6CF}", resolve('\x{BED}')[:buf]
+    # Spaces are a part of the name also under `x`.
+    assert_equal 'a', resolve('(?x)\x{LATIN SMALL LETTER A}')[:child][:buf]
+
+    result = parse('\x{LATIN SMALL LETTER A}')
+    assert_equal :char_name, result[:type]
+    assert_equal 'LATIN SMALL LETTER A', result[:name]
+  end
+
+  # An escape does not cut a run of literals.
+  def test_char_name_joins_the_literals
+    result = resolve('a\x{LATIN SMALL LETTER B}c')
+    assert_equal :literal, result[:type]
+    assert_equal 'abc', result[:buf]
+    assert_equal [0, 26], [result[:span_offset], result[:span_length]]
+
+    result = resolve('a\x{LATIN SMALL LETTER B}*')
+    assert_equal(%i[literal quantifier], result[:children].map { it[:type] })
+    assert_equal 'b', result[:children][1][:child][:buf]
+
+    # Not the literals of other settings.
+    result = resolve('a(?i)\x{LATIN SMALL LETTER B}')
+    assert_equal 'b', result[:children][1][:child][:buf]
+    assert_equal true, result[:children][1][:child][:is_ignore_case]
+  end
+
+  def test_char_name_in_char_class
+    assert_equal 'a', class_sexp(resolve('[\x{LATIN SMALL LETTER A}]'))
+    assert_equal [:range, 'a', 'z'],
+                 class_sexp(resolve('[\x{LATIN SMALL LETTER A}-\x{LATIN SMALL LETTER Z}]'))
+    assert_equal [:range, 'a', 'z'], class_sexp(resolve('[a-\x{LATIN SMALL LETTER Z}]'))
+    assert_parse_error('[\x{LATIN SMALL LETTER Z}-a]', 'character class range out of order', offset: 1, length: 26)
+  end
+
+  # A named character sequence, only under `(*class_sets)`.
+  def test_char_name_of_a_sequence
+    result = resolve('(*class_sets)\x{KEYCAP DIGIT ONE}+')
+    assert_equal :quantifier, result[:type]
+    assert_equal "1\uFE0F\u20E3", result[:child][:buf]
+
+    result = resolve('[\x{KEYCAP DIGIT ONE}a]', class_sets: true)
+    assert_equal({ type: :string, span_offset: 1, span_length: 20, codes: [0x31, 0xFE0F, 0x20E3] },
+                 result[:expr][:children][0])
+
+    assert_parse_error('\x{KEYCAP DIGIT ONE}', 'strings without (*class_sets)', offset: 3, length: 16)
+    assert_parse_error('[\x{KEYCAP DIGIT ONE}]', 'strings without (*class_sets)', offset: 4, length: 16)
+    assert_parse_error('[^\x{KEYCAP DIGIT ONE}]', 'negated character class may contain strings',
+                       offset: 0, length: 23, class_sets: true)
+    assert_parse_error('[\x{KEYCAP DIGIT ONE}-z]', 'invalid character class range',
+                       offset: 4, length: 16, class_sets: true)
+  end
+
+  def test_char_name_errors
+    assert_parse_error('\x{LATIN', 'unclosed character name escape sequence brace', offset: 0, length: 8)
+    assert_parse_error('\x{}', 'empty character name', offset: 0, length: 3)
+    assert_parse_error('\x{41}', 'invalid character name', offset: 3, length: 2)
+    assert_parse_error('\x{FOO}', 'invalid character name', offset: 3, length: 3)
+    # The names are resolved after parsing.
+    assert_parse_error('\x{FOO}(', 'unterminated group: missing closing parenthesis', offset: 8, length: 0)
+  end
+
+  def test_char_name_needs_unicode
+    sjis = Naraku::Encoding::SHIFT_JIS
+    assert_parse_error('\x{LATIN SMALL LETTER A}', 'unsupported character name', offset: 3, length: 20, encoding: sjis)
+    result = resolve('(*unicode_consistent)\x{HIRAGANA LETTER A}', encoding: sjis)
+    assert_equal "\u3042".encode('Shift_JIS').b, result[:buf].b
+    assert_parse_error('(*unicode_consistent)\x{GRINNING FACE}', 'character name not in the encoding',
+                       offset: 24, length: 13, encoding: sjis)
   end
 
   def test_char_prop_missing_brace

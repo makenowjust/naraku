@@ -124,6 +124,8 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"empty character class";
     case NK_ERR_COMPLEMENT_OF_STRINGS:
       return (const uint8_t*)"negated character class may contain strings";
+    case NK_ERR_CLASS_SETS_REQUIRED:
+      return (const uint8_t*)"strings without (*class_sets)";
     case NK_ERR_MIXED_CHAR_CLASS_OPERATORS:
       return (const uint8_t*)"mixed operators in character class";
     case NK_ERR_EMPTY_CHAR_CLASS_OPERAND:
@@ -140,6 +142,16 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"invalid switch value";
     case NK_ERR_MISPLACED_SWITCH:
       return (const uint8_t*)"switch not at the head of the pattern or a group";
+    case NK_ERR_INCOMPLETE_CHAR_NAME:
+      return (const uint8_t*)"unclosed character name escape sequence brace";
+    case NK_ERR_EMPTY_CHAR_NAME:
+      return (const uint8_t*)"empty character name";
+    case NK_ERR_INVALID_CHAR_NAME_IN_PATTERN:
+      return (const uint8_t*)"invalid character name";
+    case NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN:
+      return (const uint8_t*)"character name not in the encoding";
+    case NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN:
+      return (const uint8_t*)"unsupported character name";
     case NK_ERR_UNSUPPORTED_POSIX_BRACKET:
       return (const uint8_t*)"unsupported POSIX bracket expression";
     // Encoding-related errors:

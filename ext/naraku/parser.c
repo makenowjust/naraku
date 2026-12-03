@@ -263,6 +263,8 @@ static const char* node_type_name(nk_node_type_t type) {
       return "char_prop";
     case NK_NODE_TYPE_STRING_PROP:
       return "string_prop";
+    case NK_NODE_TYPE_CHAR_NAME:
+      return "char_name";
     case NK_NODE_TYPE_DOT:
       return "dot";
     case NK_NODE_TYPE_NEWLINE:
@@ -428,6 +430,10 @@ static const char* class_expr_type_name(nk_class_expr_type_t type) {
       return "char_prop";
     case NK_CLASS_EXPR_STRING_PROP:
       return "string_prop";
+    case NK_CLASS_EXPR_CHAR_NAME:
+      return "char_name";
+    case NK_CLASS_EXPR_STRING:
+      return "string";
     case NK_CLASS_EXPR_UNION:
       return "union";
     case NK_CLASS_EXPR_INTERSECTION:
@@ -474,6 +480,18 @@ static VALUE class_expr_to_h(const nk_class_expr_t* expr) {
     case NK_CLASS_EXPR_STRING_PROP:
       SET(h, "string_prop", UINT2NUM(expr->data.string_prop.string_prop));
       break;
+    case NK_CLASS_EXPR_CHAR_NAME:
+      SET(h, "name", pbuf_to_str(&expr->data.char_name.name_buf));
+      break;
+    case NK_CLASS_EXPR_STRING:
+    {
+      VALUE codes = rb_ary_new();
+      for (size_t i = 0; i < expr->data.string.codes_len; i++) {
+        rb_ary_push(codes, UINT2NUM(expr->data.string.codes[i]));
+      }
+      SET(h, "codes", codes);
+      break;
+    }
     case NK_CLASS_EXPR_UNION:
     case NK_CLASS_EXPR_INTERSECTION:
     case NK_CLASS_EXPR_DIFFERENCE:
@@ -553,6 +571,11 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
     case NK_NODE_TYPE_STRING_PROP:
       set_char_settings(h, &node->string_prop.char_settings);
       SET(h, "string_prop", UINT2NUM(node->string_prop.string_prop));
+      break;
+    case NK_NODE_TYPE_CHAR_NAME:
+      set_char_settings(h, &node->char_name.char_settings);
+      SET(h, "class_sets", NK_RBOOL(node->char_name.class_sets));
+      SET(h, "name", pbuf_to_str(&node->char_name.name.name_buf));
       break;
     case NK_NODE_TYPE_DOT:
       SET(h, "allows_newline", NK_RBOOL(node->dot.allows_newline));

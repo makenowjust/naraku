@@ -210,6 +210,152 @@ static inline void set_error_span_from_offsets(nk_parser_t* parser, size_t offse
   parser->error_bytes_end = parser->error_bytes + length;
 }
 
+// Converts a name (in the encoding of the pattern) into ASCII bytes for a
+// lookup. False if it has a character out of ASCII or is too long.
+static bool
+name_to_ascii(const nk_parser_t* parser, const nk_pbuf_t* name_buf, uint8_t* out, size_t cap, size_t* out_len) {
+  size_t len = 0;
+  const uint8_t* bytes = name_buf->bytes;
+  while (bytes < name_buf->bytes_end) {
+    nk_char_t r = nk_scheme_next(parser->enc->scheme, bytes, (size_t)(name_buf->bytes_end - bytes));
+    if (r.status != NK_CHAR_VALID || r.code >= 0x80 || len >= cap) {
+      return false;
+    }
+    out[len++] = (uint8_t)r.code;
+    bytes += r.len;
+  }
+  *out_len = len;
+  return true;
+}
+
+// ==========================================================================
+//
+// The names of characters (`\x{...}`):
+//
+// ==========================================================================
+
+/**
+ * Looks up the name of `\x{...}` at a place whose charset is of `mode`. A
+ * named character sequence (two or more characters) is only under
+ * `class_sets`.
+ */
+static nk_error_t resolve_char_name(
+  nk_parser_t* parser,
+  const nk_char_name_ref_t* ref,
+  nk_charset_mode_t mode,
+  bool class_sets,
+  nk_char_name_t* out_char_name
+) {
+  uint8_t ascii_bytes[256];
+  size_t ascii_bytes_len = 0;
+  nk_error_t err = NK_ERR_INVALID_CHAR_NAME;
+  if (name_to_ascii(parser, &ref->name_buf, ascii_bytes, sizeof(ascii_bytes), &ascii_bytes_len)) {
+    err = nk_encoding_char_name_lookup(parser->enc, mode, ascii_bytes, ascii_bytes_len, out_char_name);
+  }
+
+  switch (err) {
+    case NK_SUCCESS:
+      break;
+    case NK_ERR_INVALID_CHAR_NAME:
+      set_error_span_from_offsets(parser, ref->name_offset, ref->name_length);
+      return NK_ERR_INVALID_CHAR_NAME_IN_PATTERN;
+    case NK_ERR_CHAR_NAME_NOT_IN_ENCODING:
+      set_error_span_from_offsets(parser, ref->name_offset, ref->name_length);
+      return NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN;
+    case NK_ERR_UNSUPPORTED_ENCODING:
+      // The compat charset of a non-Unicode encoding has no mapping to Unicode.
+      set_error_span_from_offsets(parser, ref->name_offset, ref->name_length);
+      return NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN;
+    default:
+      return err;
+  }
+
+  if (out_char_name->kind == NK_CHAR_NAME_SEQUENCE && !class_sets) {
+    set_error_span_from_offsets(parser, ref->name_offset, ref->name_length);
+    return NK_ERR_CLASS_SETS_REQUIRED;
+  }
+  return NK_SUCCESS;
+}
+
+// Makes a `\x{...}` node a literal of its characters.
+static nk_error_t resolve_char_name_node(nk_parser_t* parser, nk_node_t* node) {
+  nk_char_settings_t char_settings = node->char_name.char_settings;
+  nk_char_name_ref_t name = node->char_name.name;
+  nk_char_name_t char_name;
+  nk_error_t err = resolve_char_name(parser, &name, char_settings.charset_mode, node->char_name.class_sets, &char_name);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+
+  nk_pbuf_t buf = {.type = NK_PBUF_VIEW, .cap = 0, .bytes = NULL, .bytes_end = NULL};
+  for (uint32_t i = 1; i <= char_name.string[0]; i++) {
+    err = ink_pbuf_append_code(&parser->arena, &buf, parser->enc, char_name.string[i]);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+
+  node->base.type = NK_NODE_TYPE_LITERAL;
+  node->literal.buf = buf;
+  node->literal.char_settings = char_settings;
+  return NK_SUCCESS;
+}
+
+static inline bool same_char_settings(const nk_char_settings_t* a, const nk_char_settings_t* b) {
+  return a->is_ignore_case == b->is_ignore_case && a->fold_flags == b->fold_flags && a->charset_mode == b->charset_mode;
+}
+
+// Joins the literals next to each other in `concat` (of the same settings) (e.g., of `a\x{...}b`),
+// as the escapes do not cut a run of literals.
+static nk_error_t join_adjacent_literals(nk_parser_t* parser, nk_node_t* concat) {
+  size_t len = 0;
+  for (size_t i = 0; i < concat->concat.children_len; i++) {
+    nk_node_t* child = concat->concat.children[i];
+    if (
+      len > 0 && child->base.type == NK_NODE_TYPE_LITERAL &&
+      concat->concat.children[len - 1]->base.type == NK_NODE_TYPE_LITERAL &&
+      same_char_settings(&concat->concat.children[len - 1]->literal.char_settings, &child->literal.char_settings)
+    ) {
+      nk_node_t* last = concat->concat.children[len - 1];
+      nk_error_t err = ink_pbuf_append(&parser->arena, &last->literal.buf, &child->literal.buf);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      last->base.span_length = child->base.span_offset + child->base.span_length - last->base.span_offset;
+      continue;
+    }
+    concat->concat.children[len++] = child;
+  }
+  concat->concat.children_len = len;
+  if (len == 1) {
+    // One literal is left: the concatenation becomes it (a node has the size
+    // of any node).
+    *concat = *concat->concat.children[0];
+  }
+  return NK_SUCCESS;
+}
+
+// Resolves an end of a range given by `\x{...}`: one character.
+static nk_error_t resolve_range_end_name(
+  nk_parser_t* parser,
+  const nk_char_name_ref_t* ref,
+  nk_charset_mode_t mode,
+  bool class_sets,
+  uint32_t* out_code
+) {
+  nk_char_name_t char_name;
+  nk_error_t err = resolve_char_name(parser, ref, mode, class_sets, &char_name);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (char_name.kind != NK_CHAR_NAME_CHAR) {
+    set_error_span_from_offsets(parser, ref->name_offset, ref->name_length);
+    return NK_ERR_INVALID_CHAR_CLASS_RANGE;
+  }
+  *out_code = char_name.string[1];
+  return NK_SUCCESS;
+}
+
 /**
  * Whether the name of the property `char_prop` may be used in `\p{...}` with the
  * charset of `mode` and the scheme `scheme` (as Ruby does):
@@ -262,16 +408,9 @@ static nk_error_t resolve_prop_name(
 ) {
   uint8_t ascii_bytes[256];
   size_t ascii_bytes_len = 0;
-
-  const uint8_t* bytes = name_buf->bytes;
-  while (bytes < name_buf->bytes_end) {
-    nk_char_t r = nk_scheme_next(parser->enc->scheme, bytes, (size_t)(name_buf->bytes_end - bytes));
-    if (r.status != NK_CHAR_VALID || r.code >= 0x80 || ascii_bytes_len >= sizeof(ascii_bytes)) {
-      set_error_span_from_offsets(parser, name_offset, name_length);
-      return NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN;
-    }
-    ascii_bytes[ascii_bytes_len++] = (uint8_t)r.code;
-    bytes += r.len;
+  if (!name_to_ascii(parser, name_buf, ascii_bytes, sizeof(ascii_bytes), &ascii_bytes_len)) {
+    set_error_span_from_offsets(parser, name_offset, name_length);
+    return NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN;
   }
 
   nk_error_t err = nk_prop_name_lookup(ascii_bytes, ascii_bytes_len, out_prop);
@@ -291,11 +430,10 @@ static nk_error_t resolve_prop_name(
     return NK_SUCCESS;
   }
 
-  // A property of strings, only under `(*class_sets)` (otherwise the name is
-  // unknown, as in the current Ruby).
+  // A property of strings, only under `(*class_sets)`.
   if (!class_sets) {
     set_error_span_from_offsets(parser, name_offset, name_length);
-    return NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN;
+    return NK_ERR_CLASS_SETS_REQUIRED;
   }
   nk_strings_t strings;
   err = nk_encoding_string_prop_strings(parser->enc, mode, out_prop->string_prop, &strings);
@@ -362,9 +500,58 @@ static nk_error_t resolve_class_expr(
 
   switch (expr->type) {
     case NK_CLASS_EXPR_CODE:
-    case NK_CLASS_EXPR_RANGE:
     case NK_CLASS_EXPR_CHAR_TYPE:
     case NK_CLASS_EXPR_POSIX_CLASS:
+      return NK_SUCCESS;
+    case NK_CLASS_EXPR_RANGE:
+    {
+      if (expr->data.range.begin_name == NULL && expr->data.range.end_name == NULL) {
+        return NK_SUCCESS;
+      }
+      nk_error_t err = NK_SUCCESS;
+      if (expr->data.range.begin_name != NULL) {
+        err =
+          resolve_range_end_name(parser, expr->data.range.begin_name, mode, class_sets, &expr->data.range.begin_code);
+      }
+      if (err == NK_SUCCESS && expr->data.range.end_name != NULL) {
+        err = resolve_range_end_name(parser, expr->data.range.end_name, mode, class_sets, &expr->data.range.end_code);
+      }
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      if (expr->data.range.begin_code > expr->data.range.end_code) {
+        set_error_span_from_offsets(parser, expr->span_offset, expr->span_length);
+        return NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER;
+      }
+      return NK_SUCCESS;
+    }
+    case NK_CLASS_EXPR_CHAR_NAME:
+    {
+      nk_char_name_ref_t name = expr->data.char_name;
+      nk_char_name_t char_name;
+      nk_error_t err = resolve_char_name(parser, &name, mode, class_sets, &char_name);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      if (char_name.kind == NK_CHAR_NAME_CHAR) {
+        expr->type = NK_CLASS_EXPR_CODE;
+        expr->data.code.code = char_name.string[1];
+        return NK_SUCCESS;
+      }
+      size_t codes_len = char_name.string[0];
+      void* codes = NULL;
+      err = ink_arena_dup(&parser->arena, &char_name.string[1], codes_len * sizeof(uint32_t), &codes);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      expr->type = NK_CLASS_EXPR_STRING;
+      expr->data.string.codes_len = codes_len;
+      expr->data.string.codes = (uint32_t*)codes;
+      *out_may_contain_strings = true;
+      return NK_SUCCESS;
+    }
+    case NK_CLASS_EXPR_STRING:
+      *out_may_contain_strings = true;
       return NK_SUCCESS;
     case NK_CLASS_EXPR_CHAR_PROP:
     {
@@ -550,6 +737,7 @@ static nk_error_t set_capture_num_impl(nk_node_t* node, uint32_t* next_capture_n
     case NK_NODE_TYPE_CHAR_TYPE:
     case NK_NODE_TYPE_CHAR_PROP:
     case NK_NODE_TYPE_STRING_PROP:
+    case NK_NODE_TYPE_CHAR_NAME:
     case NK_NODE_TYPE_DOT:
     case NK_NODE_TYPE_NEWLINE:
     case NK_NODE_TYPE_GRAPHEME_CLUSTER:
@@ -638,6 +826,7 @@ static nk_error_t collect_named_capture_entries_impl(nk_parser_t* parser, nk_nod
     case NK_NODE_TYPE_CHAR_TYPE:
     case NK_NODE_TYPE_CHAR_PROP:
     case NK_NODE_TYPE_STRING_PROP:
+    case NK_NODE_TYPE_CHAR_NAME:
     case NK_NODE_TYPE_DOT:
     case NK_NODE_TYPE_NEWLINE:
     case NK_NODE_TYPE_GRAPHEME_CLUSTER:
@@ -740,6 +929,7 @@ static void clear_resolved_refs_impl(nk_node_t* node) {
     case NK_NODE_TYPE_CHAR_TYPE:
     case NK_NODE_TYPE_CHAR_PROP:
     case NK_NODE_TYPE_STRING_PROP:
+    case NK_NODE_TYPE_CHAR_NAME:
     case NK_NODE_TYPE_DOT:
     case NK_NODE_TYPE_NEWLINE:
     case NK_NODE_TYPE_GRAPHEME_CLUSTER:
@@ -893,6 +1083,8 @@ static nk_error_t resolve_refs_impl(nk_parser_t* parser, nk_node_t* node) {
       return resolve_char_class_node(parser, node);
     case NK_NODE_TYPE_CHAR_PROP:
       return resolve_char_prop_node(parser, node);
+    case NK_NODE_TYPE_CHAR_NAME:
+      return resolve_char_name_node(parser, node);
     case NK_NODE_TYPE_UNKNOWN:
     case NK_NODE_TYPE_LITERAL:
     case NK_NODE_TYPE_CHAR_TYPE:
@@ -937,7 +1129,7 @@ static nk_error_t resolve_refs_impl(nk_parser_t* parser, nk_node_t* node) {
           return err;
         }
       }
-      return NK_SUCCESS;
+      return join_adjacent_literals(parser, node);
     case NK_NODE_TYPE_ALT:
       for (size_t i = 0; i < node->alt.children_len; i++) {
         nk_error_t err = resolve_refs_impl(parser, node->alt.children[i]);
