@@ -222,6 +222,11 @@ typedef uint32_t nk_char_prop_t;
  * `name` is ASCII bytes. The resolution does not depend on any charset:
  * whether `\p{...}` may name the property is decided by the parser.
  *
+ * The names are matched ignoring ASCII case, `_`, `-` and white space (the
+ * characters of ASCII with White_Space: U+0009..U+000D and U+0020, as the
+ * loose matching of UAX #44, UAX44-LM3); an initial prefix "is" is not
+ * ignored (`IsL` is not `L`).
+ *
  * Returns `NK_ERR_INVALID_CHAR_PROP_NAME` if the name is unknown, also for
  * the name of a property of strings (`nk_prop_name_lookup` finds both).
  */

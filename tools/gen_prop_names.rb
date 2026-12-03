@@ -129,6 +129,16 @@ def displace(hashes, bucket_count)
   [displacements, slots]
 end
 
+# The white space that the lookup ignores (src/encoding/prop.c) is the
+# characters of ASCII with White_Space.
+def check_white_space(version)
+  white_space = Unicode::UCD.load_props(version).fetch('White_Space')
+  ascii = white_space.each_range.flat_map(&:to_a).select { it < 0x80 }
+  return if ascii == Unicode::CharPropCatalog::IGNORED_WHITE_SPACE.codepoints.sort
+
+  raise "the white space of ASCII is not #{Unicode::CharPropCatalog::IGNORED_WHITE_SPACE.inspect}: #{ascii.inspect}"
+end
+
 def gen_source(cat)
   prop_of = {}
   cat.char_props.each do |char_prop|
@@ -218,4 +228,5 @@ if header
   exit 0
 end
 
+check_white_space(version)
 gen_source(cat)

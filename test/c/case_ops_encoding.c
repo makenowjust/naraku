@@ -98,11 +98,12 @@ static bool get_op(case_call_t* call, const char* text, nk_casemap_op_t* out) {
   return false;
 }
 
-// A property by its name (a word, or a quoted text for a name with spaces or `=`).
+// A property by its name (a word, or bytes with a quoted text for a name with
+// spaces or `=`).
 static bool get_prop(case_call_t* call, const char* name, nk_char_prop_t* out) {
   size_t len = strlen(name);
   const uint8_t* p = (const uint8_t*)name;
-  if (name[0] == '\'') {
+  if (strchr(name, '\'') != NULL) {
     p = case_bytes(call, name, &len);
     if (p == NULL) {
       return false;
@@ -433,19 +434,34 @@ static void op_has_same_as(case_call_t* call) {
 
 // parse_char_prop ENCODING NAME [mode=] => RESULT: parses `\p{NAME}` (in the
 // scheme of the encoding; under `v` with mode=consistent), and gives `ok` or
-// the name of the error.
+// the name of the error. NAME may be bytes (a quoted text and hexadecimal
+// digits), each byte a character of ASCII.
 static void op_parse_char_prop(case_call_t* call) {
   ENC(0);
   nk_charset_mode_t m;
   if (!get_mode(call, "mode", &m)) {
     return;
   }
-  char text[128];
-  snprintf(text, sizeof(text), "\\p{%s}", call->args[1]);
+  size_t name_len = strlen(call->args[1]);
+  const uint8_t* name = (const uint8_t*)call->args[1];
+  if (strchr(call->args[1], '\'') != NULL) {
+    name = case_bytes(call, call->args[1], &name_len);
+    if (name == NULL) {
+      return;
+    }
+  }
+  uint8_t text[128];
+  if (name_len + 4 > sizeof(text)) {
+    case_bad_input(call, "too long a name: %s", call->args[1]);
+    return;
+  }
+  memcpy(text, "\\p{", 3);
+  memcpy(text + 3, name, name_len);
+  text[3 + name_len] = '}';
   uint8_t pattern[sizeof(text) * 4];
   size_t len = 0;
-  for (const char* c = text; *c != '\0'; c++) {
-    len += test_encode(enc->scheme, (uint8_t)*c, pattern + len, sizeof(pattern) - len);
+  for (size_t i = 0; i < name_len + 4; i++) {
+    len += test_encode(enc->scheme, text[i], pattern + len, sizeof(pattern) - len);
   }
   nk_parser_options_t options = nk_parser_options_default();
   options.char_class_is_strict = m == NK_CHARSET_CONSISTENT;
@@ -475,11 +491,11 @@ static void op_prop_kind(case_call_t* call) {
   }
 }
 
-// prop_id NAME => N | invalid_char_prop_name (the name may be a quoted text)
+// prop_id NAME => N | invalid_char_prop_name (the name may be bytes with a quoted text)
 static void op_prop_id(case_call_t* call) {
   size_t len = strlen(call->args[0]);
   const uint8_t* p = (const uint8_t*)call->args[0];
-  if (call->args[0][0] == '\'') {
+  if (strchr(call->args[0], '\'') != NULL) {
     p = case_bytes(call, call->args[0], &len);
     if (p == NULL) {
       return;

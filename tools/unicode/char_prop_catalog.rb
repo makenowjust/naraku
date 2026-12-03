@@ -27,22 +27,29 @@ module Unicode
       Any Assigned
     ].freeze
 
-    def self.normalize_name(name)
-      # This follows the normalization rules for property and value names in UTS #18.
-      #
-      # > Matching of Binary, Enumerated, Catalog, and Name values must follow the
-      # > Matching Rules from [UAX44] with one exception: implementations are not
-      # > required to ignore an initial prefix string of "is" in property values.
-      #
-      # The "Matching Rules from [UAX44]" refers to the following normalization steps:
-      #
-      # > Ignore case, whitespace, underscore ('_'), hyphens, and any initial prefix
-      # > string "is".
-      #
-      # See https://www.unicode.org/reports/tr18/#RL1.2 and https://www.unicode.org/reports/tr44/#UAX44-LM3.
+    # The white space that the names of the properties ignore: the characters
+    # of ASCII with the property White_Space (U+0009..U+000D and U+0020).
+    #
+    # The loose matching of UAX #44 for the names and the values of the
+    # properties (UAX44-LM3, https://www.unicode.org/reports/tr44/#UAX44-LM3)
+    # ignores "whitespace" without defining it in its rules; the white space
+    # that UAX #44 defines is the property White_Space ("Spaces, separator
+    # characters and other control characters which should be treated by
+    # programming languages as 'white space' for the purpose of parsing
+    # elements"). A name is looked up as ASCII bytes, so the characters of
+    # White_Space out of ASCII never reach the lookup. `gen_prop_names.rb`
+    # checks this set against PropList.txt.
+    IGNORED_WHITE_SPACE = "\t\n\v\f\r ".freeze
 
+    def self.normalize_name(name)
+      # The names of the properties are matched as Ruby (Onigmo) matches them,
+      # with the white space of UAX44-LM3: ASCII case, `_`, `-` and white space
+      # are ignored. An initial prefix "is" is not ignored (UTS #18, RL1.2, does
+      # not require it: "implementations are not required to ignore an initial
+      # prefix string of 'is' in property values").
+      #
       # The names are ASCII, so an ASCII-only case conversion is enough.
-      name.tr('A-Z', 'a-z').gsub(/[- _]+/, '')
+      name.tr('A-Z', 'a-z').delete("-_#{IGNORED_WHITE_SPACE}")
     end
 
     CharProp = Data.define(

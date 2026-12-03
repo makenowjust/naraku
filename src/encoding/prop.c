@@ -53,7 +53,14 @@ static nk_error_t lookup_name(const uint8_t* name, size_t n, uint16_t* out_value
     if (c >= 0x80) {
       return NK_ERR_INVALID_CHAR_PROP_NAME;
     }
-    if (c == '_' || c == '-' || c == ' ') {
+    // ASCII case, `_`, `-` and white space are ignored, and an initial prefix
+    // "is" is not (as Ruby's names of the properties, with the white space of
+    // the loose matching of UAX #44 for the names and the values of the
+    // properties, UAX44-LM3). UAX #44 defines white space as the property
+    // White_Space; its characters in ASCII are U+0009..U+000D and U+0020 (the
+    // others are out of ASCII, where no name is). tools/gen_prop_names.rb
+    // checks them.
+    if (c == '_' || c == '-' || c == ' ' || (c >= '\t' && c <= '\r')) {
       continue;
     }
     if (len == PROP_NAME_MAX_BYTES) {
