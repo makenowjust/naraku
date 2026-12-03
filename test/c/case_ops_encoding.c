@@ -475,6 +475,9 @@ static void op_parse_char_prop(case_call_t* call) {
   if (err == NK_SUCCESS) {
     err = nk_parser_parse(&parser, &node);
   }
+  if (err == NK_SUCCESS) {
+    err = nk_parser_postprocess(&parser, node);  // resolves the name
+  }
   nk_parser_free(&parser);
   case_result_word(call, NULL, err == NK_SUCCESS ? "ok" : error_name(err));
 }

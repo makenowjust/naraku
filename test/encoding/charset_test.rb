@@ -109,9 +109,11 @@ class CharsetTest < Minitest::Test
     end
   end
 
-  # Whether the parser accepts `\p{NAME}` in the encoding (an ASCII pattern).
+  # Whether the parser accepts `\p{NAME}` in the encoding (an ASCII pattern),
+  # with the name resolved.
   def char_prop_name_parsed?(enc, name)
-    Naraku::Parser.new(enc, "\\p{#{name}}").parse
+    parser = Naraku::Parser.new(enc, "\\p{#{name}}")
+    parser.postprocess(parser.parse)
     true
   rescue Naraku::ParseError
     false

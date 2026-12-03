@@ -71,7 +71,9 @@ typedef struct {
     } char_type;
     struct {
       bool is_positive;
-      nk_char_prop_t char_prop;
+      nk_pbuf_t name_buf;
+      const uint8_t* name_bytes;
+      const uint8_t* name_bytes_end;
     } char_prop;
     struct {
       nk_ref_target_kind_t target_kind;
@@ -1446,75 +1448,6 @@ static inline bool lex_escaped_char_type(uint32_t code, token_t* out_token) {
 }
 
 /**
- * Whether the name of the property `char_prop` may be used in `\p{...}` with the
- * charset of `mode` and the scheme `scheme` (as Ruby does):
- *
- * - The consistent mode, and the compat mode with a scheme of Unicode: all
- *   the names of Unicode (but Newline, which is internal).
- * - The compat mode with the schemes of the Japanese encodings
- *   (`NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`): the POSIX names (but
- *   XPosixPunct, which is the internal property of `[[:punct:]]`), and Latin,
- *   Greek, Cyrillic, Hiragana, Katakana and Han.
- * - The compat mode with the other schemes: the POSIX names.
- */
-static bool char_prop_name_allowed(nk_charset_mode_t mode, nk_scheme_t scheme, nk_char_prop_t char_prop) {
-  if (char_prop > NK_MAX_CHAR_PROP) {
-    return false;
-  }
-  nk_scheme_flag_t flags = nk_scheme_info(scheme)->flags;
-  if (mode == NK_CHARSET_CONSISTENT || (flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0) {
-    return char_prop != NK_CHAR_PROP_NEWLINE;
-  }
-  if (char_prop >= NK_CHAR_PROP_ALPHA && char_prop <= NK_CHAR_PROP_PUNCT) {
-    return char_prop != NK_CHAR_PROP_XPOSIXPUNCT;
-  }
-  if ((flags & NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES) != 0) {
-    return char_prop == NK_CHAR_PROP_SCRIPT_LATIN || char_prop == NK_CHAR_PROP_SCRIPT_GREEK ||
-           char_prop == NK_CHAR_PROP_SCRIPT_CYRILLIC || char_prop == NK_CHAR_PROP_SCRIPT_HIRAGANA ||
-           char_prop == NK_CHAR_PROP_SCRIPT_KATAKANA || char_prop == NK_CHAR_PROP_SCRIPT_HAN;
-  }
-  return false;
-}
-
-/**
- * Resolves the name of a character property escape (`\p{...}`).
- *
- * Whether the property may be named depends on the mode of the charset
- * selected by `(*unicode_consistent)` at this position and on the scheme
- * (e.g. `\p{Lu}` is an error in Shift_JIS, and `(*unicode_consistent)\p{Lu}`
- * is valid).
- */
-static nk_error_t resolve_char_prop(nk_parser_t* parser, const nk_pbuf_t* name_buf, nk_char_prop_t* out_char_prop) {
-  uint8_t ascii_bytes[256];
-  size_t ascii_bytes_len = 0;
-
-  const uint8_t* bytes = name_buf->bytes;
-  while (bytes < name_buf->bytes_end) {
-    nk_char_t r = nk_scheme_next(parser->enc->scheme, bytes, (size_t)(name_buf->bytes_end - bytes));
-    if (r.status != NK_CHAR_VALID || r.code >= 0x80 || ascii_bytes_len >= sizeof(ascii_bytes)) {
-      return NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN;
-    }
-    ascii_bytes[ascii_bytes_len++] = (uint8_t)r.code;
-    bytes += r.len;
-  }
-
-  nk_error_t err = nk_prop_lookup(ascii_bytes, ascii_bytes_len, out_char_prop);
-  if (err == NK_ERR_INVALID_CHAR_PROP_NAME) {
-    return NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN;
-  }
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-
-  nk_charset_mode_t mode = current_charset_mode(parser);
-  if (!char_prop_name_allowed(mode, parser->enc->scheme, *out_char_prop)) {
-    return NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN;
-  }
-
-  return NK_SUCCESS;
-}
-
-/**
  * Lexes an escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
  * `\o`, `\pL`, `\ka`, `\80`, `[\R]`), after the letter `code`: the letter itself
  * with a warning, or an error under `(*strict_escapes)`. The letters are kept
@@ -1603,15 +1536,12 @@ static nk_error_t lex_char_prop_escape(nk_parser_t* parser, uint32_t code, token
     return NK_ERR_UNCLOSED_CHAR_PROP_ESCAPE_BRACE;
   }
 
+  // The name is resolved by `nk_parser_postprocess`.
   out_token->type = TK_CHAR_PROP;
   out_token->data.char_prop.is_positive = is_positive;
-  err = resolve_char_prop(parser, &name_buf, &out_token->data.char_prop.char_prop);
-  if (err != NK_SUCCESS) {
-    parser->error_bytes = name_bytes_for_error_report;
-    parser->error_bytes_end = parser->pattern_bytes - brace_width;  // point to `}`
-    return err;
-  }
-
+  out_token->data.char_prop.name_buf = name_buf;
+  out_token->data.char_prop.name_bytes = name_bytes_for_error_report;
+  out_token->data.char_prop.name_bytes_end = parser->pattern_bytes - brace_width;  // point to `}`
   return NK_SUCCESS;
 }
 
@@ -3488,8 +3418,12 @@ static nk_error_t parse_char_class_item_impl(nk_parser_t* parser, const token_t*
       break;
     case TK_CHAR_PROP:
       expr->type = NK_CLASS_EXPR_CHAR_PROP;
-      expr->data.char_prop.char_prop = tok->data.char_prop.char_prop;
       expr->data.char_prop.is_positive = tok->data.char_prop.is_positive;
+      expr->data.char_prop.char_prop = 0;
+      expr->data.char_prop.name_buf = tok->data.char_prop.name_buf;
+      expr->data.char_prop.name_offset = span_offset_from_bytes(parser, tok->data.char_prop.name_bytes);
+      expr->data.char_prop.name_length =
+        span_length_from_bytes(tok->data.char_prop.name_bytes, tok->data.char_prop.name_bytes_end);
       break;
     case TK_POSIX_CHAR_CLASS:
       expr->type = NK_CLASS_EXPR_POSIX_CLASS;
@@ -4074,9 +4008,14 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
         return err;
       }
 
-      char_prop_node->char_prop.char_prop = tok->data.char_prop.char_prop;
-      char_prop_node->char_prop.is_positive = tok->data.char_prop.is_positive;
       char_prop_node->char_prop.char_settings = current_char_settings(parser);
+      char_prop_node->char_prop.class_sets = parser->class_sets;
+      char_prop_node->char_prop.is_positive = tok->data.char_prop.is_positive;
+      char_prop_node->char_prop.char_prop = 0;
+      char_prop_node->char_prop.name_buf = tok->data.char_prop.name_buf;
+      char_prop_node->char_prop.name_offset = span_offset_from_bytes(parser, tok->data.char_prop.name_bytes);
+      char_prop_node->char_prop.name_length =
+        span_length_from_bytes(tok->data.char_prop.name_bytes, tok->data.char_prop.name_bytes_end);
 
       *out_node_ptr = char_prop_node;
       break;

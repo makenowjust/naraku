@@ -76,6 +76,14 @@ typedef struct nk_char_prop_node nk_char_prop_node_t;
 
 (No description.)
 
+## `nk_string_prop_node_t`
+
+```c
+typedef struct nk_string_prop_node nk_string_prop_node_t;
+```
+
+(No description.)
+
 ## `nk_dot_node_t`
 
 ```c
@@ -221,6 +229,7 @@ typedef enum {
   NK_NODE_TYPE_CHAR_CLASS,
   NK_NODE_TYPE_CHAR_TYPE,
   NK_NODE_TYPE_CHAR_PROP,
+  NK_NODE_TYPE_STRING_PROP,
   NK_NODE_TYPE_DOT,
   NK_NODE_TYPE_NEWLINE,
   NK_NODE_TYPE_GRAPHEME_CLUSTER,
@@ -249,21 +258,22 @@ which determines which member of the `nk_node` union is valid.
 - `NK_NODE_TYPE_CHAR_CLASS` = 2
 - `NK_NODE_TYPE_CHAR_TYPE` = 3
 - `NK_NODE_TYPE_CHAR_PROP` = 4
-- `NK_NODE_TYPE_DOT` = 5
-- `NK_NODE_TYPE_NEWLINE` = 6
-- `NK_NODE_TYPE_GRAPHEME_CLUSTER` = 7
-- `NK_NODE_TYPE_KEEP` = 8
-- `NK_NODE_TYPE_BACK_REF` = 9
-- `NK_NODE_TYPE_CALL` = 10
-- `NK_NODE_TYPE_ASSERTION` = 11
-- `NK_NODE_TYPE_QUANTIFIER` = 12
-- `NK_NODE_TYPE_CAPTURE` = 13
-- `NK_NODE_TYPE_GROUP` = 14
-- `NK_NODE_TYPE_ATOMIC` = 15
-- `NK_NODE_TYPE_ABSENCE` = 16
-- `NK_NODE_TYPE_CONDITIONAL` = 17
-- `NK_NODE_TYPE_CONCAT` = 18
-- `NK_NODE_TYPE_ALT` = 19
+- `NK_NODE_TYPE_STRING_PROP` = 5
+- `NK_NODE_TYPE_DOT` = 6
+- `NK_NODE_TYPE_NEWLINE` = 7
+- `NK_NODE_TYPE_GRAPHEME_CLUSTER` = 8
+- `NK_NODE_TYPE_KEEP` = 9
+- `NK_NODE_TYPE_BACK_REF` = 10
+- `NK_NODE_TYPE_CALL` = 11
+- `NK_NODE_TYPE_ASSERTION` = 12
+- `NK_NODE_TYPE_QUANTIFIER` = 13
+- `NK_NODE_TYPE_CAPTURE` = 14
+- `NK_NODE_TYPE_GROUP` = 15
+- `NK_NODE_TYPE_ATOMIC` = 16
+- `NK_NODE_TYPE_ABSENCE` = 17
+- `NK_NODE_TYPE_CONDITIONAL` = 18
+- `NK_NODE_TYPE_CONCAT` = 19
+- `NK_NODE_TYPE_ALT` = 20
 
 ## `struct nk_node_base`
 
@@ -368,6 +378,7 @@ typedef enum {
   NK_CLASS_EXPR_CHAR_TYPE,
   NK_CLASS_EXPR_POSIX_CLASS,
   NK_CLASS_EXPR_CHAR_PROP,
+  NK_CLASS_EXPR_STRING_PROP,
   NK_CLASS_EXPR_UNION,
   NK_CLASS_EXPR_INTERSECTION,
   NK_CLASS_EXPR_DIFFERENCE,
@@ -384,11 +395,12 @@ leaves are the items, and the inner nodes are the operations.
 - `NK_CLASS_EXPR_CHAR_TYPE` = 2
 - `NK_CLASS_EXPR_POSIX_CLASS` = 3
 - `NK_CLASS_EXPR_CHAR_PROP` = 4
-- `NK_CLASS_EXPR_UNION` = 5
-- `NK_CLASS_EXPR_INTERSECTION` = 6
-- `NK_CLASS_EXPR_DIFFERENCE` = 7
-- `NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE` = 8
-- `NK_CLASS_EXPR_COMPLEMENT` = 9
+- `NK_CLASS_EXPR_STRING_PROP` = 5
+- `NK_CLASS_EXPR_UNION` = 6
+- `NK_CLASS_EXPR_INTERSECTION` = 7
+- `NK_CLASS_EXPR_DIFFERENCE` = 8
+- `NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE` = 9
+- `NK_CLASS_EXPR_COMPLEMENT` = 10
 
 ## `nk_class_expr_t`
 
@@ -426,7 +438,13 @@ struct nk_class_expr {
     struct {
       bool is_positive;
       nk_char_prop_t char_prop;
+      nk_pbuf_t name_buf;
+      size_t name_offset;
+      size_t name_length;
     } char_prop;
+    struct {
+      nk_string_prop_t string_prop;
+    } string_prop;
     struct {
       size_t children_len;
       nk_class_expr_t** children;
@@ -484,13 +502,31 @@ Structure representing a character type node in the regex AST
 struct nk_char_prop_node {
   nk_node_base_t base;
   nk_char_settings_t char_settings;
+  bool class_sets;
   bool is_positive;
   nk_char_prop_t char_prop;
+  nk_pbuf_t name_buf;
+  size_t name_offset;
+  size_t name_length;
 };
 ```
 
 Structure representing a character property node in the regex AST
 (e.g., `\p{Lu}`, `\P{Lu}`).
+
+## `struct nk_string_prop_node`
+
+```c
+struct nk_string_prop_node {
+  nk_node_base_t base;
+  nk_char_settings_t char_settings;
+  nk_string_prop_t string_prop;
+};
+```
+
+Structure representing a property of strings in the regex AST (e.g.,
+`\p{RGI_Emoji}` under `(*class_sets)`). The resolution makes it from a
+`nk_char_prop_node_t` whose name names a property of strings.
 
 ## `struct nk_dot_node`
 
@@ -794,6 +830,7 @@ union nk_node {
   nk_char_class_node_t char_class;
   nk_char_type_node_t char_type;
   nk_char_prop_node_t char_prop;
+  nk_string_prop_node_t string_prop;
   nk_dot_node_t dot;
   nk_newline_node_t newline;
   nk_grapheme_cluster_node_t grapheme_cluster;
@@ -991,6 +1028,7 @@ Releases the memory allocated for the regex parser, including the tree.
 - `nk_char_class_node_t`
 - `nk_char_type_node_t`
 - `nk_char_prop_node_t`
+- `nk_string_prop_node_t`
 - `nk_dot_node_t`
 - `nk_newline_node_t`
 - `nk_grapheme_cluster_node_t`

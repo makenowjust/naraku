@@ -163,6 +163,11 @@ typedef enum nk_error {
   NK_ERR_EMPTY_CHAR_CLASS_OPERAND = 424,
   /** Different operators of a character class without brackets (e.g., `[a--b&&c]` under `(*class_sets)`). */
   NK_ERR_MIXED_CHAR_CLASS_OPERATORS = 425,
+  /**
+   * A negated set that may have strings (e.g., `[^\p{RGI_Emoji}]`,
+   * `\P{RGI_Emoji}` under `(*class_sets)`).
+   */
+  NK_ERR_COMPLEMENT_OF_STRINGS = 426,
 
   // Errors related to POSIX character classes (e.g., `[[:digit:]]`):
   NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME = 430,

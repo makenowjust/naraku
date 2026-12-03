@@ -194,6 +194,9 @@ parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consist
   if (err == NK_SUCCESS) {
     nk_node_t* node = NULL;
     err = nk_parser_parse(&parser, &node);
+    if (err == NK_SUCCESS) {
+      err = nk_parser_postprocess(&parser, node);  // resolves the name
+    }
     if (err == NK_SUCCESS && node != NULL && node->base.type == NK_NODE_TYPE_CHAR_PROP) {
       *out_char_prop = node->char_prop.char_prop;
     }

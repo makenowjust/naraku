@@ -199,6 +199,257 @@ static inline void set_error_span_from_node(nk_parser_t* parser, nk_node_t* node
   parser->error_bytes_end = parser->error_bytes + node->base.span_length;
 }
 
+// ==========================================================================
+//
+// The names of the properties (`\p{...}`):
+//
+// ==========================================================================
+
+static inline void set_error_span_from_offsets(nk_parser_t* parser, size_t offset, size_t length) {
+  parser->error_bytes = parser->pattern_bytes_begin + offset;
+  parser->error_bytes_end = parser->error_bytes + length;
+}
+
+/**
+ * Whether the name of the property `char_prop` may be used in `\p{...}` with the
+ * charset of `mode` and the scheme `scheme` (as Ruby does):
+ *
+ * - The consistent mode, and the compat mode with a scheme of Unicode: all
+ *   the names of Unicode (but Newline, which is internal).
+ * - The compat mode with the schemes of the Japanese encodings
+ *   (`NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`): the POSIX names (but
+ *   XPosixPunct, which is the internal property of `[[:punct:]]`), and Latin,
+ *   Greek, Cyrillic, Hiragana, Katakana and Han.
+ * - The compat mode with the other schemes: the POSIX names.
+ */
+static bool char_prop_name_allowed(nk_charset_mode_t mode, nk_scheme_t scheme, nk_char_prop_t char_prop) {
+  if (char_prop > NK_MAX_CHAR_PROP) {
+    return false;
+  }
+  nk_scheme_flag_t flags = nk_scheme_info(scheme)->flags;
+  if (mode == NK_CHARSET_CONSISTENT || (flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0) {
+    return char_prop != NK_CHAR_PROP_NEWLINE;
+  }
+  if (char_prop >= NK_CHAR_PROP_ALPHA && char_prop <= NK_CHAR_PROP_PUNCT) {
+    return char_prop != NK_CHAR_PROP_XPOSIXPUNCT;
+  }
+  if ((flags & NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES) != 0) {
+    return char_prop == NK_CHAR_PROP_SCRIPT_LATIN || char_prop == NK_CHAR_PROP_SCRIPT_GREEK ||
+           char_prop == NK_CHAR_PROP_SCRIPT_CYRILLIC || char_prop == NK_CHAR_PROP_SCRIPT_HIRAGANA ||
+           char_prop == NK_CHAR_PROP_SCRIPT_KATAKANA || char_prop == NK_CHAR_PROP_SCRIPT_HAN;
+  }
+  return false;
+}
+
+/**
+ * Resolves the name of `\p{...}` (`name_buf`, at `name_offset` of
+ * `name_length` bytes in the pattern, in the escape at `escape_offset` of
+ * `escape_length` bytes) at a place whose charset is of `mode`: a property of
+ * characters that the charset may name, or, under `class_sets`, a property of
+ * strings that the charset has, not negated.
+ */
+static nk_error_t resolve_prop_name(
+  nk_parser_t* parser,
+  const nk_pbuf_t* name_buf,
+  size_t name_offset,
+  size_t name_length,
+  size_t escape_offset,
+  size_t escape_length,
+  nk_charset_mode_t mode,
+  bool class_sets,
+  bool is_positive,
+  nk_prop_name_t* out_prop
+) {
+  uint8_t ascii_bytes[256];
+  size_t ascii_bytes_len = 0;
+
+  const uint8_t* bytes = name_buf->bytes;
+  while (bytes < name_buf->bytes_end) {
+    nk_char_t r = nk_scheme_next(parser->enc->scheme, bytes, (size_t)(name_buf->bytes_end - bytes));
+    if (r.status != NK_CHAR_VALID || r.code >= 0x80 || ascii_bytes_len >= sizeof(ascii_bytes)) {
+      set_error_span_from_offsets(parser, name_offset, name_length);
+      return NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN;
+    }
+    ascii_bytes[ascii_bytes_len++] = (uint8_t)r.code;
+    bytes += r.len;
+  }
+
+  nk_error_t err = nk_prop_name_lookup(ascii_bytes, ascii_bytes_len, out_prop);
+  if (err == NK_ERR_INVALID_CHAR_PROP_NAME) {
+    set_error_span_from_offsets(parser, name_offset, name_length);
+    return NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN;
+  }
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+
+  if (out_prop->kind == NK_PROP_NAME_CHAR) {
+    if (!char_prop_name_allowed(mode, parser->enc->scheme, out_prop->char_prop)) {
+      set_error_span_from_offsets(parser, name_offset, name_length);
+      return NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN;
+    }
+    return NK_SUCCESS;
+  }
+
+  // A property of strings, only under `(*class_sets)` (otherwise the name is
+  // unknown, as in the current Ruby).
+  if (!class_sets) {
+    set_error_span_from_offsets(parser, name_offset, name_length);
+    return NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN;
+  }
+  nk_strings_t strings;
+  err = nk_encoding_string_prop_strings(parser->enc, mode, out_prop->string_prop, &strings);
+  if (err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY) {
+    set_error_span_from_offsets(parser, name_offset, name_length);
+    return NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN;
+  }
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (!is_positive) {
+    set_error_span_from_offsets(parser, escape_offset, escape_length);
+    return NK_ERR_COMPLEMENT_OF_STRINGS;
+  }
+  return NK_SUCCESS;
+}
+
+static nk_error_t resolve_char_prop_node(nk_parser_t* parser, nk_node_t* node) {
+  nk_char_prop_node_t* char_prop = &node->char_prop;
+  nk_prop_name_t prop;
+  nk_error_t err = resolve_prop_name(
+    parser,
+    &char_prop->name_buf,
+    char_prop->name_offset,
+    char_prop->name_length,
+    node->base.span_offset,
+    node->base.span_length,
+    char_prop->char_settings.charset_mode,
+    char_prop->class_sets,
+    char_prop->is_positive,
+    &prop
+  );
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+
+  if (prop.kind == NK_PROP_NAME_CHAR) {
+    char_prop->char_prop = prop.char_prop;
+    return NK_SUCCESS;
+  }
+
+  nk_char_settings_t char_settings = char_prop->char_settings;
+  node->base.type = NK_NODE_TYPE_STRING_PROP;
+  node->string_prop.char_settings = char_settings;
+  node->string_prop.string_prop = prop.string_prop;
+  return NK_SUCCESS;
+}
+
+/**
+ * Resolves the names in the expression `expr` of a character class whose
+ * charset is of `mode`. `*out_may_contain_strings` is whether the set may have
+ * a string of two or more characters, as JavaScript decides it: a union or a
+ * symmetric difference if some operand may, an intersection if all may, and a
+ * difference if the first may. Negating such a set is an error.
+ */
+static nk_error_t resolve_class_expr(
+  nk_parser_t* parser,
+  nk_class_expr_t* expr,
+  nk_charset_mode_t mode,
+  bool class_sets,
+  bool* out_may_contain_strings
+) {
+  *out_may_contain_strings = false;
+
+  switch (expr->type) {
+    case NK_CLASS_EXPR_CODE:
+    case NK_CLASS_EXPR_RANGE:
+    case NK_CLASS_EXPR_CHAR_TYPE:
+    case NK_CLASS_EXPR_POSIX_CLASS:
+      return NK_SUCCESS;
+    case NK_CLASS_EXPR_CHAR_PROP:
+    {
+      nk_prop_name_t prop;
+      nk_error_t err = resolve_prop_name(
+        parser,
+        &expr->data.char_prop.name_buf,
+        expr->data.char_prop.name_offset,
+        expr->data.char_prop.name_length,
+        expr->span_offset,
+        expr->span_length,
+        mode,
+        class_sets,
+        expr->data.char_prop.is_positive,
+        &prop
+      );
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      if (prop.kind == NK_PROP_NAME_CHAR) {
+        expr->data.char_prop.char_prop = prop.char_prop;
+        return NK_SUCCESS;
+      }
+      expr->type = NK_CLASS_EXPR_STRING_PROP;
+      expr->data.string_prop.string_prop = prop.string_prop;
+      *out_may_contain_strings = true;
+      return NK_SUCCESS;
+    }
+    case NK_CLASS_EXPR_STRING_PROP:
+      *out_may_contain_strings = true;
+      return NK_SUCCESS;
+    case NK_CLASS_EXPR_UNION:
+    case NK_CLASS_EXPR_INTERSECTION:
+    case NK_CLASS_EXPR_DIFFERENCE:
+    case NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE:
+    {
+      bool any = false;
+      bool all = true;
+      bool first = false;
+      for (size_t i = 0; i < expr->data.nary.children_len; i++) {
+        bool may_contain_strings;
+        nk_error_t err =
+          resolve_class_expr(parser, expr->data.nary.children[i], mode, class_sets, &may_contain_strings);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        any = any || may_contain_strings;
+        all = all && may_contain_strings;
+        if (i == 0) {
+          first = may_contain_strings;
+        }
+      }
+      *out_may_contain_strings = expr->type == NK_CLASS_EXPR_INTERSECTION ? all
+                                 : expr->type == NK_CLASS_EXPR_DIFFERENCE ? first
+                                                                          : any;
+      return NK_SUCCESS;
+    }
+    case NK_CLASS_EXPR_COMPLEMENT:
+    {
+      bool may_contain_strings;
+      nk_error_t err = resolve_class_expr(parser, expr->data.complement.child, mode, class_sets, &may_contain_strings);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      if (may_contain_strings) {
+        set_error_span_from_offsets(parser, expr->span_offset, expr->span_length);
+        return NK_ERR_COMPLEMENT_OF_STRINGS;
+      }
+      return NK_SUCCESS;
+    }
+  }
+  return NK_ERR_PARSER_BUG;
+}
+
+static nk_error_t resolve_char_class_node(nk_parser_t* parser, nk_node_t* node) {
+  bool may_contain_strings;
+  return resolve_class_expr(
+    parser,
+    node->char_class.expr,
+    node->char_class.char_settings.charset_mode,
+    node->char_class.class_sets,
+    &may_contain_strings
+  );
+}
+
 static void clear_capture_data(nk_parser_t* parser) {
   // The old data stays in the arena until the parser is freed.
   parser->capture_entries = NULL;
@@ -298,6 +549,7 @@ static nk_error_t set_capture_num_impl(nk_node_t* node, uint32_t* next_capture_n
     case NK_NODE_TYPE_CHAR_CLASS:
     case NK_NODE_TYPE_CHAR_TYPE:
     case NK_NODE_TYPE_CHAR_PROP:
+    case NK_NODE_TYPE_STRING_PROP:
     case NK_NODE_TYPE_DOT:
     case NK_NODE_TYPE_NEWLINE:
     case NK_NODE_TYPE_GRAPHEME_CLUSTER:
@@ -385,6 +637,7 @@ static nk_error_t collect_named_capture_entries_impl(nk_parser_t* parser, nk_nod
     case NK_NODE_TYPE_CHAR_CLASS:
     case NK_NODE_TYPE_CHAR_TYPE:
     case NK_NODE_TYPE_CHAR_PROP:
+    case NK_NODE_TYPE_STRING_PROP:
     case NK_NODE_TYPE_DOT:
     case NK_NODE_TYPE_NEWLINE:
     case NK_NODE_TYPE_GRAPHEME_CLUSTER:
@@ -486,6 +739,7 @@ static void clear_resolved_refs_impl(nk_node_t* node) {
     case NK_NODE_TYPE_CHAR_CLASS:
     case NK_NODE_TYPE_CHAR_TYPE:
     case NK_NODE_TYPE_CHAR_PROP:
+    case NK_NODE_TYPE_STRING_PROP:
     case NK_NODE_TYPE_DOT:
     case NK_NODE_TYPE_NEWLINE:
     case NK_NODE_TYPE_GRAPHEME_CLUSTER:
@@ -635,11 +889,14 @@ static nk_error_t resolve_refs_impl(nk_parser_t* parser, nk_node_t* node) {
     return NK_SUCCESS;
   }
   switch (node->base.type) {
+    case NK_NODE_TYPE_CHAR_CLASS:
+      return resolve_char_class_node(parser, node);
+    case NK_NODE_TYPE_CHAR_PROP:
+      return resolve_char_prop_node(parser, node);
     case NK_NODE_TYPE_UNKNOWN:
     case NK_NODE_TYPE_LITERAL:
-    case NK_NODE_TYPE_CHAR_CLASS:
     case NK_NODE_TYPE_CHAR_TYPE:
-    case NK_NODE_TYPE_CHAR_PROP:
+    case NK_NODE_TYPE_STRING_PROP:
     case NK_NODE_TYPE_DOT:
     case NK_NODE_TYPE_NEWLINE:
     case NK_NODE_TYPE_GRAPHEME_CLUSTER:

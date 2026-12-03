@@ -261,6 +261,8 @@ static const char* node_type_name(nk_node_type_t type) {
       return "char_type";
     case NK_NODE_TYPE_CHAR_PROP:
       return "char_prop";
+    case NK_NODE_TYPE_STRING_PROP:
+      return "string_prop";
     case NK_NODE_TYPE_DOT:
       return "dot";
     case NK_NODE_TYPE_NEWLINE:
@@ -424,6 +426,8 @@ static const char* class_expr_type_name(nk_class_expr_type_t type) {
       return "posix_class";
     case NK_CLASS_EXPR_CHAR_PROP:
       return "char_prop";
+    case NK_CLASS_EXPR_STRING_PROP:
+      return "string_prop";
     case NK_CLASS_EXPR_UNION:
       return "union";
     case NK_CLASS_EXPR_INTERSECTION:
@@ -464,7 +468,11 @@ static VALUE class_expr_to_h(const nk_class_expr_t* expr) {
       break;
     case NK_CLASS_EXPR_CHAR_PROP:
       SET(h, "is_positive", NK_RBOOL(expr->data.char_prop.is_positive));
+      SET(h, "name", pbuf_to_str(&expr->data.char_prop.name_buf));
       SET(h, "char_prop", UINT2NUM(expr->data.char_prop.char_prop));
+      break;
+    case NK_CLASS_EXPR_STRING_PROP:
+      SET(h, "string_prop", UINT2NUM(expr->data.string_prop.string_prop));
       break;
     case NK_CLASS_EXPR_UNION:
     case NK_CLASS_EXPR_INTERSECTION:
@@ -537,8 +545,14 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
       break;
     case NK_NODE_TYPE_CHAR_PROP:
       set_char_settings(h, &node->char_prop.char_settings);
+      SET(h, "class_sets", NK_RBOOL(node->char_prop.class_sets));
       SET(h, "is_positive", NK_RBOOL(node->char_prop.is_positive));
+      SET(h, "name", pbuf_to_str(&node->char_prop.name_buf));
       SET(h, "char_prop", UINT2NUM(node->char_prop.char_prop));
+      break;
+    case NK_NODE_TYPE_STRING_PROP:
+      set_char_settings(h, &node->string_prop.char_settings);
+      SET(h, "string_prop", UINT2NUM(node->string_prop.string_prop));
       break;
     case NK_NODE_TYPE_DOT:
       SET(h, "allows_newline", NK_RBOOL(node->dot.allows_newline));

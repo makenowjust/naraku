@@ -59,6 +59,7 @@ typedef struct nk_literal_node nk_literal_node_t;
 typedef struct nk_char_class_node nk_char_class_node_t;
 typedef struct nk_char_type_node nk_char_type_node_t;
 typedef struct nk_char_prop_node nk_char_prop_node_t;
+typedef struct nk_string_prop_node nk_string_prop_node_t;
 typedef struct nk_dot_node nk_dot_node_t;
 typedef struct nk_newline_node nk_newline_node_t;
 typedef struct nk_grapheme_cluster_node nk_grapheme_cluster_node_t;
@@ -89,6 +90,7 @@ typedef enum {
   NK_NODE_TYPE_CHAR_CLASS,
   NK_NODE_TYPE_CHAR_TYPE,
   NK_NODE_TYPE_CHAR_PROP,
+  NK_NODE_TYPE_STRING_PROP,
   NK_NODE_TYPE_DOT,
   NK_NODE_TYPE_NEWLINE,
   NK_NODE_TYPE_GRAPHEME_CLUSTER,
@@ -176,6 +178,7 @@ typedef enum {
   NK_CLASS_EXPR_CHAR_TYPE,    // `\w`, `\D`
   NK_CLASS_EXPR_POSIX_CLASS,  // `[:alpha:]`, `[:^alpha:]`
   NK_CLASS_EXPR_CHAR_PROP,    // `\p{Lu}`, `\P{Lu}`
+  NK_CLASS_EXPR_STRING_PROP,  // `\p{RGI_Emoji}` under `(*class_sets)`
   // Inner nodes:
   NK_CLASS_EXPR_UNION,                 // the items written in a row (`ab`, `a-z\d`); two or more children
   NK_CLASS_EXPR_INTERSECTION,          // `&&`; two or more children
@@ -225,11 +228,19 @@ struct nk_class_expr {
       bool is_ascii_only;
       nk_posix_char_class_t posix_class;
     } posix_class;
-    // e.g., `\p{Lu}`, `\P{Lu}`
+    // e.g., `\p{Lu}`, `\P{Lu}`; the name is resolved to a property of
+    // characters or strings (then `STRING_PROP`) by `nk_parser_postprocess`
     struct {
       bool is_positive;
-      nk_char_prop_t char_prop;
+      nk_char_prop_t char_prop;  // valid after the resolution
+      nk_pbuf_t name_buf;        // the name in the braces (without `^`)
+      size_t name_offset;        // the span of the name in the pattern
+      size_t name_length;
     } char_prop;
+    // e.g., `\p{RGI_Emoji}`
+    struct {
+      nk_string_prop_t string_prop;
+    } string_prop;
     // UNION, INTERSECTION, DIFFERENCE and SYMMETRIC_DIFFERENCE
     struct {
       size_t children_len;
@@ -271,8 +282,23 @@ struct nk_char_type_node {
 struct nk_char_prop_node {
   nk_node_base_t base;
   nk_char_settings_t char_settings;
+  bool class_sets;  // under `(*class_sets)`, where the name may be of a property of strings
   bool is_positive;
-  nk_char_prop_t char_prop;
+  nk_char_prop_t char_prop;  // valid after the resolution (`nk_parser_postprocess`)
+  nk_pbuf_t name_buf;        // the name in the braces (without `^`)
+  size_t name_offset;        // the span of the name in the pattern
+  size_t name_length;
+};
+
+/**
+ * Structure representing a property of strings in the regex AST (e.g.,
+ * `\p{RGI_Emoji}` under `(*class_sets)`). The resolution makes it from a
+ * `nk_char_prop_node_t` whose name names a property of strings.
+ */
+struct nk_string_prop_node {
+  nk_node_base_t base;
+  nk_char_settings_t char_settings;
+  nk_string_prop_t string_prop;
 };
 
 /**
@@ -492,6 +518,7 @@ union nk_node {
   nk_char_class_node_t char_class;
   nk_char_type_node_t char_type;
   nk_char_prop_node_t char_prop;
+  nk_string_prop_node_t string_prop;
   nk_dot_node_t dot;
   nk_newline_node_t newline;
   nk_grapheme_cluster_node_t grapheme_cluster;

@@ -66,6 +66,7 @@ enum nk_error {
   NK_ERR_EMPTY_CHAR_CLASS = 423,
   NK_ERR_EMPTY_CHAR_CLASS_OPERAND = 424,
   NK_ERR_MIXED_CHAR_CLASS_OPERATORS = 425,
+  NK_ERR_COMPLEMENT_OF_STRINGS = 426,
   NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME = 430,
   NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME = 431,
   NK_ERR_UNSUPPORTED_POSIX_BRACKET = 432,
@@ -190,8 +191,12 @@ the pattern.
 - `NK_ERR_EMPTY_CHAR_CLASS` = 423: `\K` in a lookbehind (e.g., `(?<=a\Kb)`).
 - `NK_ERR_EMPTY_CHAR_CLASS_OPERAND` = 424: An operand of a character class operator is empty (e.g., `[a&&]`).
 - `NK_ERR_MIXED_CHAR_CLASS_OPERATORS` = 425: Different operators of a character class without brackets (e.g., `[a--b&&c]` under `(*class_sets)`).
-- `NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME` = 430: Different operators of a character class without brackets (e.g., `[a--b&&c]` under `(*class_sets)`).
-- `NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME` = 431: Different operators of a character class without brackets (e.g., `[a--b&&c]` under `(*class_sets)`).
+- `NK_ERR_COMPLEMENT_OF_STRINGS` = 426: A negated set that may have strings (e.g., `[^\p{RGI_Emoji}]`,
+  `\P{RGI_Emoji}` under `(*class_sets)`).
+- `NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME` = 430: A negated set that may have strings (e.g., `[^\p{RGI_Emoji}]`,
+  `\P{RGI_Emoji}` under `(*class_sets)`).
+- `NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME` = 431: A negated set that may have strings (e.g., `[^\p{RGI_Emoji}]`,
+  `\P{RGI_Emoji}` under `(*class_sets)`).
 - `NK_ERR_UNSUPPORTED_POSIX_BRACKET` = 432: A collating element or an equivalence class (e.g., `[[.a.]]`, `[[=a=]]`).
 - `NK_ERR_INCOMPLETE_SWITCH` = 440: A switch is not closed (e.g., `(*class_sets`).
 - `NK_ERR_UNDEFINED_SWITCH` = 441: No switch has the name (e.g., `(*foo)`).
@@ -280,6 +285,7 @@ typedef enum nk_error {
   NK_ERR_EMPTY_CHAR_CLASS = 423,
   NK_ERR_EMPTY_CHAR_CLASS_OPERAND = 424,
   NK_ERR_MIXED_CHAR_CLASS_OPERATORS = 425,
+  NK_ERR_COMPLEMENT_OF_STRINGS = 426,
   NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME = 430,
   NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME = 431,
   NK_ERR_UNSUPPORTED_POSIX_BRACKET = 432,
