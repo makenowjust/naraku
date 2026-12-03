@@ -605,7 +605,8 @@ typedef struct {
 #define NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED SIZE_MAX
 
 struct nk_parser {
-  const nk_encoding_t* enc;
+  const nk_encoding_t* enc;  // `NULL` for a checker without the charset (`nk_parser_init_scheme`)
+  nk_scheme_t scheme;        // the scheme by which the lexer reads the characters
   const uint8_t* pattern_bytes_begin;
   const uint8_t* pattern_bytes_end;
 

@@ -1,0 +1,198 @@
+/**
+ * @file naraku_lex_internal.h
+ *
+ * The lexer of the patterns (src/syntax/lex.c), shared by the parser and the
+ * checker. Internal to the syntax.
+ */
+
+#ifndef NARAKU_LEX_INTERNAL_H
+#define NARAKU_LEX_INTERNAL_H
+
+#include <naraku_syntax.h>
+#include <internal/naraku_syntax_internal.h>
+
+// The tokens of the lexer.
+typedef enum {
+  TK_END,
+  TK_LITERAL,            // a multibyte character literal
+  TK_CODE,               // e.g., `\n`, `\t`, `\xHH`, `\uHHHH`, `\u{...}`
+  TK_CHAR_CLASS_OPEN,    // `[`
+  TK_CHAR_PROP,          // e.g., `\p{Lu}`, `\P{Lu}`
+  TK_CHAR_NAME,          // `\x{...}`
+  TK_CHAR_TYPE,          // e.g., `\d`, `\w`, `\s`, `\h`
+  TK_DOT,                // `.`
+  TK_NEWLINE,            // `\R`
+  TK_GRAPHEME_CLUSTER,   // `\X`
+  TK_KEEP,               // `\K`
+  TK_BACK_REF,           // e.g., `\1`, `\k<name>`, `\k'name'`
+  TK_CALL,               // e.g., `\g<name>`, `\g'name'`
+  TK_ASSERTION,          // e.g., `^`, `$`, `\b`
+  TK_GROUP_OPEN,         // `(`
+  TK_OPTION_GROUP_OPEN,  // `(?imxdauSFATLD-imx:`
+  TK_OPTION,             // `(?imxdauSFATLD-imx)`
+  TK_SWITCH,             // `(*name)`, `(*name=off)`
+  TK_NAMED_GROUP_OPEN,   // `(?<name>`, `(?'name'`
+  TK_LOOKAROUND_OPEN,    // `(?=`, `(?!`, `(?<=`, `(?<!`
+  TK_ATOMIC_OPEN,        // `(?>`
+  TK_ABSENCE_OPEN,       // `(?~`
+  TK_CONDITIONAL_OPEN,   // `(?(condition)`
+  TK_GROUP_CLOSE,        // `)`
+  TK_QUANTIFIER,         // e.g., `*`, `+`, `?`, `{m,n}`
+  TK_ALT,                // `|`
+
+  // Only available in character class context:
+  TK_CHAR_CLASS_LITERAL_CODE,          // a multibyte character literal in a character class
+  TK_CHAR_CLASS_NEGATION,              // `^` at the beginning of a character class
+  TK_CHAR_CLASS_LITERAL_HYPHEN,        // `-` in a character class, which can be a literal
+  TK_CHAR_CLASS_RANGE_HYPHEN,          // `-` in a character class, which indicates a range
+  TK_CHAR_CLASS_CLOSE,                 // `]`
+  TK_CHAR_CLASS_INTERSECTION,          // `&&`
+  TK_CHAR_CLASS_DIFFERENCE,            // `--` under `(*class_sets)`
+  TK_CHAR_CLASS_SYMMETRIC_DIFFERENCE,  // `~~` under `(*class_sets)`
+  TK_POSIX_CHAR_CLASS,                 // e.g., `[:alnum:]`
+} token_type_t;
+
+typedef enum {
+  SWITCH_CLASS_SETS,
+  SWITCH_UNICODE_CONSISTENT,
+  SWITCH_STRICT_ESCAPES,
+} switch_kind_t;
+
+typedef struct {
+  token_type_t type;
+  const uint8_t* span_bytes;
+  const uint8_t* span_bytes_end;
+  union {
+    struct {
+      const uint8_t* bytes;
+      const uint8_t* bytes_end;
+    } literal;
+    struct {
+      uint32_t value;
+      const uint8_t* code_bytes;
+      const uint8_t* code_bytes_end;
+    } code;
+    struct {
+      bool is_positive;
+      nk_char_type_t type;
+    } char_type;
+    struct {
+      bool is_positive;
+      nk_pbuf_t name_buf;
+      const uint8_t* name_bytes;
+      const uint8_t* name_bytes_end;
+    } char_prop;
+    struct {
+      nk_pbuf_t name_buf;
+      const uint8_t* name_bytes;
+      const uint8_t* name_bytes_end;
+    } char_name;
+    struct {
+      nk_ref_target_kind_t target_kind;
+      nk_pbuf_t name_buf;
+      uint32_t capture_num;
+      bool has_depth;
+      int32_t depth;
+    } back_ref;
+    struct {
+      nk_assertion_type_t type;
+    } assertion;
+    struct {
+      uint32_t min;
+      bool has_max;
+      uint32_t max;
+      nk_quantifier_type_t type;
+    } quantifier;
+    struct {
+      bool is_extended_mode;                // corresponds to `x`
+      bool is_ignore_case;                  // corresponds to `i`
+      bool dot_allows_newline;              // corresponds to `m`
+      bool char_type_is_ascii_only;         // corresponds to `a`, `d`, `u`
+      bool posix_char_class_is_ascii_only;  // corresponds to `a`, `d`, `u`
+      nk_fold_flag_t fold_flags;            // corresponds to `S`, `F`, `A`, `T`, `L`, `D`
+    } option;
+    struct {
+      switch_kind_t kind;
+      bool is_on;  // false for `(*name=off)`
+    } switch_;
+    struct {
+      nk_pbuf_t name_buf;
+    } named_group;
+    struct {
+      nk_call_target_kind_t target_kind;
+      nk_pbuf_t name_buf;
+      uint32_t capture_num;
+    } call;
+    struct {
+      bool is_first;
+      bool is_last;
+    } literal_hyphen;
+    struct {
+      bool is_positive;
+      nk_posix_char_class_t char_class;
+    } posix_char_class;
+  } data;
+} token_t;
+
+// The states of lexing in a character class.
+typedef enum lex_cc_state {
+  CC_STATE_BEGIN,
+  CC_STATE_BEGIN_AFTER_NEGATION,
+  CC_STATE_WAIT_RANGE_BEGIN,
+  CC_STATE_HAS_RANGE_BEGIN,
+  CC_STATE_WAIT_RANGE_END,
+} lex_cc_state_t;
+
+static inline nk_charset_mode_t current_charset_mode(const nk_parser_t* parser) {
+  return parser->unicode_consistent ? NK_CHARSET_CONSISTENT : NK_CHARSET_COMPAT;
+}
+
+// The settings of reading characters at the current position.
+static inline nk_char_settings_t current_char_settings(const nk_parser_t* parser) {
+  return (nk_char_settings_t){
+    .is_ignore_case = parser->is_ignore_case,
+    .fold_flags = parser->fold_flags,
+    .charset_mode = current_charset_mode(parser),
+  };
+}
+
+static inline void set_error_span(nk_parser_t* parser, const uint8_t* error_bytes, const uint8_t* error_bytes_end) {
+  parser->error_bytes = error_bytes;
+  parser->error_bytes_end = error_bytes_end;
+}
+
+static inline void set_error_span_to_current(nk_parser_t* parser, const uint8_t* error_bytes) {
+  set_error_span(parser, error_bytes, parser->pattern_bytes);
+}
+
+// Records a warning. An error in recording it is kept and returned at the
+// end of parsing, so that the lexer does not have to handle it everywhere.
+static inline void report_warning(
+  nk_parser_t* parser,
+  nk_warning_t warning,
+  const uint8_t* warning_bytes,
+  const uint8_t* warning_bytes_end
+) {
+  nk_error_t err = ink_parser_add_warning(
+    parser,
+    warning,
+    (size_t)(warning_bytes - parser->pattern_bytes_begin),
+    (size_t)(warning_bytes_end - warning_bytes)
+  );
+  if (err != NK_SUCCESS && parser->warnings_error == NK_SUCCESS) {
+    parser->warnings_error = err;
+  }
+}
+
+/**
+ * Lexes the next token outside a character class into `out_token`. On an
+ * error, the place of the error is set (the current position if no other).
+ */
+nk_error_t ink_lex(nk_parser_t* parser, token_t* out_token);
+
+/**
+ * Lexes the next token in a character class, in the state `state`.
+ */
+nk_error_t ink_lex_in_char_class(nk_parser_t* parser, token_t* out_token, lex_cc_state_t state);
+
+#endif  // NARAKU_LEX_INTERNAL_H

@@ -949,6 +949,7 @@ typedef struct {
 ```c
 struct nk_parser {
   const nk_encoding_t* enc;
+  nk_scheme_t scheme;
   const uint8_t* pattern_bytes_begin;
   const uint8_t* pattern_bytes_end;
   const uint8_t* pattern_bytes;

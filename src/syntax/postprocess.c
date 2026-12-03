@@ -289,7 +289,7 @@ static nk_error_t resolve_char_name_node(nk_parser_t* parser, nk_node_t* node) {
 
   nk_pbuf_t buf = {.type = NK_PBUF_VIEW, .cap = 0, .bytes = NULL, .bytes_end = NULL};
   for (uint32_t i = 1; i <= char_name.string[0]; i++) {
-    err = ink_pbuf_append_code(&parser->arena, &buf, parser->enc, char_name.string[i]);
+    err = ink_pbuf_append_code(&parser->arena, &buf, parser->scheme, char_name.string[i]);
     if (err != NK_SUCCESS) {
       return err;
     }

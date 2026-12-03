@@ -68,20 +68,20 @@ static nk_error_t encode_status_to_error(uint8_t status) {
   }
 }
 
-nk_error_t ink_encode_code_check(const nk_encoding_t* enc, uint32_t code) {
-  return encode_status_to_error(nk_scheme_encode(enc->scheme, code, NULL, 0).status);
+nk_error_t ink_encode_code_check(nk_scheme_t scheme, uint32_t code) {
+  return encode_status_to_error(nk_scheme_encode(scheme, code, NULL, 0).status);
 }
 
-nk_error_t ink_encode_code(const nk_encoding_t* enc, uint32_t code, uint8_t* buf, size_t cap, size_t* out_len) {
-  nk_encode_t r = nk_scheme_encode(enc->scheme, code, buf, cap);
+nk_error_t ink_encode_code(nk_scheme_t scheme, uint32_t code, uint8_t* buf, size_t cap, size_t* out_len) {
+  nk_encode_t r = nk_scheme_encode(scheme, code, buf, cap);
   *out_len = r.len;
   return encode_status_to_error(r.status);
 }
 
-nk_error_t ink_pbuf_append_code(nk_arena_t* arena, nk_pbuf_t* buf, const nk_encoding_t* enc, uint32_t code) {
+nk_error_t ink_pbuf_append_code(nk_arena_t* arena, nk_pbuf_t* buf, nk_scheme_t scheme, uint32_t code) {
   uint8_t mbc_bytes[NK_SCHEME_MAX_CHAR_LEN];
   size_t mbc_width;
-  nk_error_t err = ink_encode_code(enc, code, mbc_bytes, sizeof(mbc_bytes), &mbc_width);
+  nk_error_t err = ink_encode_code(scheme, code, mbc_bytes, sizeof(mbc_bytes), &mbc_width);
   if (err != NK_SUCCESS) {
     return err;
   }
