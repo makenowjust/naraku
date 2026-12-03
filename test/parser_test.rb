@@ -763,6 +763,14 @@ class ParserTest < Minitest::Test
     assert_equal :keep, result[:type]
   end
 
+  def test_error_keep_in_lookbehind
+    assert_parse_error('(?<=a\\Kb)', 'invalid pattern in look-behind', offset: 5, length: 2)
+    assert_parse_error('(?<!a(?=\\K))', 'invalid pattern in look-behind', offset: 8, length: 2)
+
+    result = parse('(?=a\\K)b')
+    assert_equal :concat, result[:type]
+  end
+
   def test_newline
     result = parse('\R')
     assert_equal :newline, result[:type]
@@ -985,6 +993,26 @@ class ParserTest < Minitest::Test
     assert_parse_error('+', 'nothing to repeat', offset: 0, length: 1)
     assert_parse_error('?', 'nothing to repeat', offset: 0, length: 1)
     assert_parse_error('{1}', 'nothing to repeat', offset: 0, length: 3)
+  end
+
+  def test_quantifier_on_assertion
+    msg = 'target of repeat operator is invalid'
+    assert_parse_error('^*', msg, offset: 1, length: 1)
+    assert_parse_error('$?', msg, offset: 1, length: 1)
+    assert_parse_error('\\b+', msg, offset: 2, length: 1)
+    assert_parse_error('\\A{2}', msg, offset: 2, length: 3)
+    assert_parse_error('(?=a)*', msg, offset: 5, length: 1)
+    assert_parse_error('(?<!a)+', msg, offset: 6, length: 1)
+
+    # A non-capturing group around an assertion does not change it.
+    assert_parse_error('(?:^)*', msg, offset: 5, length: 1)
+    assert_parse_error('(?:(?i:^))?', msg, offset: 10, length: 1)
+
+    # A group containing more than an assertion can be repeated.
+    result = parse('(?:^a)*')
+    assert_equal :quantifier, result[:type]
+    result = parse('(^)*')
+    assert_equal :quantifier, result[:type]
   end
 
   def test_quantifier_error_too_large_number
@@ -1605,6 +1633,15 @@ class ParserTest < Minitest::Test
     assert_equal 99, result[:unions][2][:items][0][:code]
   end
 
+  def test_char_class_intersection_with_empty_operand
+    msg = 'empty operand in character class'
+    assert_parse_error('[a&&]', msg, offset: 2, length: 2)
+    assert_parse_error('[&&a]', msg, offset: 1, length: 2)
+    assert_parse_error('[&&]', msg, offset: 1, length: 2)
+    assert_parse_error('[^&&a]', msg, offset: 2, length: 2)
+    assert_parse_error('[a&&&&b]', msg, offset: 2, length: 2)
+  end
+
   def test_char_class_posix
     result = parse('[[:digit:]]')
     assert_equal :char_class, result[:type]
@@ -1617,6 +1654,17 @@ class ParserTest < Minitest::Test
     assert_equal :posix_char_class, result[:unions][0][:items][0][:type]
     assert_equal false, result[:unions][0][:items][0][:is_positive]
     assert_equal :digit, result[:unions][0][:items][0][:posix_char_class]
+  end
+
+  def test_char_class_posix_collating_element_and_equivalence_class
+    msg = 'unsupported POSIX bracket expression'
+    assert_parse_error('[[.a.]]', msg, offset: 1, length: 5)
+    assert_parse_error('[[=a=]]', msg, offset: 1, length: 5)
+    assert_parse_error('[x[.ab.]y]', msg, offset: 2, length: 6)
+
+    # Without the closing delimiter, it is a nested class.
+    result = parse('[[.]]')
+    assert_equal :nested_char_class, result[:unions][0][:items][0][:type]
   end
 
   def test_char_class_errors

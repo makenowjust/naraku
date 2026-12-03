@@ -66,6 +66,8 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"numbers in quantifier are out of order";
     case NK_ERR_NOTHING_TO_REPEAT:
       return (const uint8_t*)"nothing to repeat";
+    case NK_ERR_QUANTIFIED_ASSERTION:
+      return (const uint8_t*)"target of repeat operator is invalid";
     case NK_ERR_UNMATCHED_CLOSE_PARENTHESIS:
       return (const uint8_t*)"unmatched close parenthesis";
     case NK_ERR_INCOMPLETE_GROUP_SPECIFIER:
@@ -110,6 +112,8 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"undefined back reference";
     case NK_ERR_UNDEFINED_CONDITIONAL_REF:
       return (const uint8_t*)"undefined conditional reference";
+    case NK_ERR_KEEP_IN_LOOKBEHIND:
+      return (const uint8_t*)"invalid pattern in look-behind";
     case NK_ERR_UNTERMINATED_CHAR_CLASS:
       return (const uint8_t*)"unterminated character class";
     case NK_ERR_INVALID_CHAR_CLASS_RANGE:
@@ -118,10 +122,14 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"character class range out of order";
     case NK_ERR_EMPTY_CHAR_CLASS:
       return (const uint8_t*)"empty character class";
+    case NK_ERR_EMPTY_CHAR_CLASS_OPERAND:
+      return (const uint8_t*)"empty operand in character class";
     case NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME:
       return (const uint8_t*)"empty POSIX character class name";
     case NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME:
       return (const uint8_t*)"invalid POSIX character class name";
+    case NK_ERR_UNSUPPORTED_POSIX_BRACKET:
+      return (const uint8_t*)"unsupported POSIX bracket expression";
     // Encoding-related errors:
     case NK_ERR_INVALID_CODE_POINT:
       return (const uint8_t*)"invalid code point";

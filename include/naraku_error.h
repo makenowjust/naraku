@@ -86,6 +86,8 @@ typedef enum nk_error {
   NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER = -350,
   NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER = -351,
   NK_ERR_NOTHING_TO_REPEAT = -352,
+  /** A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`). */
+  NK_ERR_QUANTIFIED_ASSERTION = -353,
 
   // Errors related to groups:
   NK_ERR_UNMATCHED_CLOSE_PARENTHESIS = -360,
@@ -120,15 +122,23 @@ typedef enum nk_error {
   // Errors related to conditionals:
   NK_ERR_UNDEFINED_CONDITIONAL_REF = -395,
 
+  // Errors related to lookbehinds:
+  /** `\K` in a lookbehind (e.g., `(?<=a\Kb)`). */
+  NK_ERR_KEEP_IN_LOOKBEHIND = -396,
+
   // Errors related to character classes:
   NK_ERR_UNTERMINATED_CHAR_CLASS = -400,
   NK_ERR_INVALID_CHAR_CLASS_RANGE = -401,
   NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER = -402,
   NK_ERR_EMPTY_CHAR_CLASS = -403,
+  /** An operand of a character class operator is empty (e.g., `[a&&]`). */
+  NK_ERR_EMPTY_CHAR_CLASS_OPERAND = -404,
 
   // Errors related to POSIX character classes (e.g., `[[:digit:]]`):
   NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME = -410,
   NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME = -411,
+  /** A collating element or an equivalence class (e.g., `[[.a.]]`, `[[=a=]]`). */
+  NK_ERR_UNSUPPORTED_POSIX_BRACKET = -412,
 
   // ============================================================================
   //

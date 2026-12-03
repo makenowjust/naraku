@@ -151,6 +151,7 @@ nk_error_t nk_parser_init(
   out_parser->in_unicode_escape_brace = false;
   out_parser->num_capture_groups = 0;
   out_parser->parse_depth = 0;
+  out_parser->lookbehind_depth = 0;
   out_parser->has_named_captures = false;
   out_parser->capture_entries = NULL;
   out_parser->capture_entries_len = 0;
@@ -2704,6 +2705,45 @@ static inline nk_error_t lex(nk_parser_t* parser, token_t* out_token) {
   return NK_SUCCESS;
 }
 
+/**
+ * Finds the end of a collating element `[.x.]` or an equivalence class
+ * `[=x=]` beginning at the current position (just after `[`), where
+ * `delimiter` (`.` or `=`, `delimiter_width` bytes) is the next character.
+ * Returns the end of the closing `]`, or `NULL` if `delimiter` and `]` do not
+ * appear before another `[` or `]`. Nothing is consumed.
+ */
+static const uint8_t* find_posix_bracket_end(nk_parser_t* parser, int8_t delimiter_width, uint32_t delimiter) {
+  const uint8_t* bytes = parser->pattern_bytes + delimiter_width;
+  bool follows_delimiter = false;
+
+  while (bytes < parser->pattern_bytes_end) {
+    nk_char_t r = nk_scheme_next(parser->enc->scheme, bytes, (size_t)(parser->pattern_bytes_end - bytes));
+    if (r.status != NK_CHAR_VALID) {
+      return NULL;
+    }
+
+    if (r.code == ']') {
+      return follows_delimiter ? bytes + r.len : NULL;
+    }
+    if (r.code == '[') {
+      return NULL;
+    }
+
+    follows_delimiter = r.code == delimiter;
+    bytes += r.len;
+
+    if (r.code == '\\' && bytes < parser->pattern_bytes_end) {
+      nk_char_t next = nk_scheme_next(parser->enc->scheme, bytes, (size_t)(parser->pattern_bytes_end - bytes));
+      if (next.status != NK_CHAR_VALID) {
+        return NULL;
+      }
+      bytes += next.len;
+    }
+  }
+
+  return NULL;
+}
+
 static nk_error_t lex_posix_char_class_name(
   nk_parser_t* parser,
   bool* out_is_closed,
@@ -3083,6 +3123,14 @@ static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token
           }
 
           parser->pattern_bytes = pattern_bytes_backup;
+        }
+
+        if (colon_code == '.' || colon_code == '=') {
+          const uint8_t* bracket_end = find_posix_bracket_end(parser, colon_width, colon_code);
+          if (bracket_end != NULL) {
+            set_error_span(parser, out_token->span_bytes, bracket_end);
+            return NK_ERR_UNSUPPORTED_POSIX_BRACKET;
+          }
         }
 
         // Onigmo treats `[` as a literal if a pattern contains `:]` after `[:`
@@ -3569,7 +3617,16 @@ static nk_error_t parse_char_class_intersection_impl(
 
   unions[0] = u;
 
+  // Both operands of `&&` must not be empty (e.g., `[a&&]`, `[&&a]`).
+  if (tok.type == TK_CHAR_CLASS_INTERSECTION && u->items_len == 0) {
+    char_class_unions_free(unions, unions_len);
+    parser->error_bytes = tok.span_bytes;
+    parser->error_bytes_end = tok.span_bytes_end;
+    return NK_ERR_EMPTY_CHAR_CLASS_OPERAND;
+  }
+
   while (tok.type == TK_CHAR_CLASS_INTERSECTION) {
+    token_t intersection_tok = tok;
     nk_error_t err = lex_in_char_class(parser, &tok, CC_STATE_WAIT_RANGE_BEGIN);
     if (err != NK_SUCCESS) {
       char_class_unions_free(unions, unions_len);
@@ -3581,6 +3638,14 @@ static nk_error_t parse_char_class_intersection_impl(
     if (err != NK_SUCCESS) {
       char_class_unions_free(unions, unions_len);
       return err;
+    }
+
+    if (u->items_len == 0) {
+      ink_char_class_union_free(u);
+      char_class_unions_free(unions, unions_len);
+      parser->error_bytes = intersection_tok.span_bytes;
+      parser->error_bytes_end = intersection_tok.span_bytes_end;
+      return NK_ERR_EMPTY_CHAR_CLASS_OPERAND;
     }
 
     err = char_class_unions_ensure_capacity(&unions, &unions_cap, unions_len);
@@ -3949,6 +4014,11 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
     }
     case TK_KEEP:
     {
+      if (parser->lookbehind_depth > 0) {
+        set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
+        return NK_ERR_KEEP_IN_LOOKBEHIND;
+      }
+
       nk_node_t* keep_node = NULL;
       nk_error_t err = alloc_node_from_token(parser, NK_NODE_TYPE_KEEP, tok, &keep_node);
       if (err != NK_SUCCESS) {
@@ -4074,8 +4144,16 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
     case TK_LOOKAROUND_OPEN:
     {
       nk_assertion_type_t type = tok->data.assertion.type;
+      bool is_lookbehind =
+        type == NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND || type == NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND;
+      if (is_lookbehind) {
+        parser->lookbehind_depth++;
+      }
       nk_node_t* child_node = NULL;
       nk_error_t err = parse_group_alt_body(parser, tok, &child_node);
+      if (is_lookbehind) {
+        parser->lookbehind_depth--;
+      }
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -4306,6 +4384,19 @@ static nk_error_t parse_quantifier_impl(nk_parser_t* parser, token_t* tok, nk_no
   }
 
   while (tok->type == TK_QUANTIFIER) {
+    // An anchor or a lookaround cannot be repeated, even in a non-capturing
+    // group (e.g., `^*`, `(?=a)*`, `(?:^)*`).
+    const nk_node_t* target = *out_node_ptr;
+    while (target->base.type == NK_NODE_TYPE_GROUP) {
+      target = target->group.child;
+    }
+    if (target->base.type == NK_NODE_TYPE_ASSERTION) {
+      nk_node_free(*out_node_ptr);
+      *out_node_ptr = NULL;
+      set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
+      return NK_ERR_QUANTIFIED_ASSERTION;
+    }
+
     nk_node_t* quantifier_node = NULL;
     err = alloc_node_from_bytes(
       parser,
