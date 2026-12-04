@@ -481,31 +481,34 @@ module Kagura
     # or `:fail` (the iteration fails).
     #
     # An iteration that ends at another position than where it began is a
-    # progress. One that ends where it began is a progress if it changed a
-    # capture, judged by the groups entered in it, with their values before
-    # the entries:
+    # progress. One that ends where it began is judged by the groups entered
+    # in it, comparing the value of each when the iteration began (a group
+    # may be entered more than once in an iteration) with its value now. A
+    # value goes forward from unset to nonempty to empty (`stage`):
     #
-    # - a group that was not set is a progress;
-    # - a group whose value was not empty is a progress if it is empty now
-    #   (a group in a lookaround may be set to the same nonempty value in
-    #   every iteration, which is not a progress);
-    # - a group whose value was empty at another position makes the
-    #   iteration fail, unless another group is a progress.
+    # - the iteration is a progress if a group went forward and none went
+    #   back (a group in a lookaround may be set to the same nonempty value
+    #   in every iteration, which is not a progress);
+    # - otherwise, a group whose value was empty at another position makes
+    #   the iteration fail.
+    #
+    # The empty iterations that are a progress in a row are finite, as each
+    # of them moves a group forward and none back.
     def empty_iteration(iteration, state)
       return :progress if state.pos != iteration.begin_pos
 
-      result = :empty
-      iteration.entries.each do |num, previous|
-        if previous.nil?
-          return :progress
-        elsif previous[0] != previous[1]
-          current = state.capture(num)
-          return :progress if current && current[0] == current[1]
-        elsif previous[1] != state.pos
-          result = :fail
-        end
+      began = iteration.entries.uniq(&:first)
+      stages = began.map { |num, before| [stage(before), stage(state.capture(num))] }
+      return :progress if stages.any? { |b, a| a > b } && stages.none? { |b, a| a < b }
+
+      began.any? { |_, before| before && before[0] == before[1] && before[1] != state.pos } ? :fail : :empty
+    end
+
+    def stage(value)
+      if value.nil? then 0
+      elsif value[0] != value[1] then 1
+      else 2
       end
-      result
     end
   end
 end
