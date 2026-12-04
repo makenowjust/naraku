@@ -220,6 +220,9 @@ bool nk_encoding_starts_constant(
   if (cs->kind == INK_CHARSET_KIND_UNICODE) {
     return code <= cs->max_code && nk_unicode_is_upper_or_titlecase(code, unicode_version);
   }
+  if (cs->linear_form == INK_CHARSET_LINEAR_UNICODE) {
+    return ink_charset_unicode_form_starts_constant(cs, code);
+  }
   return ink_constant_start_set_contains(cs->constant_start, code);
 }
 
@@ -518,8 +521,14 @@ size_t nk_encoding_fold(
         return limited_unicode_fold(cs, case_fold, code, out_codes);
       }
       return ink_charset_unicode_fold(case_fold, code, out_codes);
-    case INK_CHARSET_KIND_TABLE:
     case INK_CHARSET_KIND_MAPPED:
+      if (cs->linear_form == INK_CHARSET_LINEAR_UNICODE) {
+        return ink_charset_unicode_form_may_fold(cs, code)
+                 ? ink_charset_unicode_form_fold(cs, case_fold, code, out_codes)
+                 : ink_charset_unicode_fold(ink_charset_unicode_form_case_fold(case_fold), code, out_codes);
+      }
+      return ink_charset_table_fold(cs, case_fold, code, out_codes);
+    case INK_CHARSET_KIND_TABLE:
       return ink_charset_table_fold(cs, case_fold, code, out_codes);
   }
 
@@ -552,8 +561,12 @@ static size_t unfold(
         return limited_unicode_unfold(cs, case_fold, codes, len, out_items, cap, exact);
       }
       return ink_charset_unicode_unfold(case_fold, codes, len, out_items, cap, exact);
-    case INK_CHARSET_KIND_TABLE:
     case INK_CHARSET_KIND_MAPPED:
+      if (cs->linear_form == INK_CHARSET_LINEAR_UNICODE) {
+        return ink_charset_unicode_form_unfold(cs, case_fold, codes, len, out_items, cap, exact);
+      }
+      return ink_charset_table_unfold(cs, case_fold, codes, len, out_items, cap, exact);
+    case INK_CHARSET_KIND_TABLE:
       return ink_charset_table_unfold(cs, case_fold, codes, len, out_items, cap, exact);
   }
   return 0;
@@ -615,8 +628,12 @@ nk_error_t nk_encoding_each_fold(
         return NK_SUCCESS;
       }
       return ink_charset_unicode_each_fold(case_fold, callback, user_data);
-    case INK_CHARSET_KIND_TABLE:
     case INK_CHARSET_KIND_MAPPED:
+      if (cs->linear_form == INK_CHARSET_LINEAR_UNICODE) {
+        return ink_charset_unicode_form_each_fold(cs, case_fold, callback, user_data);
+      }
+      return ink_charset_table_each_fold(cs, case_fold, callback, user_data);
+    case INK_CHARSET_KIND_TABLE:
       return ink_charset_table_each_fold(cs, case_fold, callback, user_data);
   }
   return NK_SUCCESS;

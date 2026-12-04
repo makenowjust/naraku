@@ -647,6 +647,157 @@ nk_error_t ink_charset_mapped_prop_ranges(
 
 // ============================================================================
 //
+// The case folding and the constant names of a mapped charset of the code
+// points as themselves (INK_CHARSET_LINEAR_UNICODE): those of Unicode for the
+// codes of the linear ranges, and the tables of the charset for the codes out
+// of them (`folds`, `unfolds` and `constant_start` have only these). The codes
+// out of the ranges have no case in Unicode as code points (the private use
+// characters of the emoji), and fold to codes of the ranges, which are their
+// characters; the generator checks it.
+//
+// ============================================================================
+
+size_t
+ink_charset_unicode_form_fold(const ink_charset_t* cs, nk_case_fold_t case_fold, uint32_t code, uint32_t* out_codes) {
+  if (ink_charset_unicode_form_may_fold(cs, code)) {
+    size_t n = ink_charset_table_fold(cs, case_fold, code, out_codes);
+    if (n != 1 || out_codes[0] != code) {
+      return n;
+    }
+  }
+  // A code out of the ranges without an entry folds to itself in Unicode too.
+  return ink_charset_unicode_fold(ink_charset_unicode_form_case_fold(case_fold), code, out_codes);
+}
+
+// Whether the item `item` of the codes `codes` is a folding of its code (the
+// Unicode charset lists also, in the full mode, a code whose simple folding is
+// the key but whose full folding is another one, e.g. U+1E9E for U+00DF).
+static bool unicode_form_item_folds(nk_case_fold_t case_fold, const nk_unfold_item_t* item, const uint32_t* codes) {
+  uint32_t folded[NK_MAX_FOLD_LEN];
+  size_t n = ink_charset_unicode_fold(case_fold, item->code, folded);
+  if (n != item->folded_len) {
+    return false;
+  }
+  for (size_t i = 0; i < n; i++) {
+    if (folded[i] != codes[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Whether the item `a` comes after `b` (by the length of the folding, then by the code).
+static inline bool unfold_item_after(const nk_unfold_item_t* a, const nk_unfold_item_t* b) {
+  return a->folded_len != b->folded_len ? a->folded_len > b->folded_len : a->code > b->code;
+}
+
+size_t ink_charset_unicode_form_unfold(
+  const ink_charset_t* cs,
+  nk_case_fold_t case_fold,
+  const uint32_t* codes,
+  size_t len,
+  nk_unfold_item_t* out_items,
+  size_t cap,
+  bool exact
+) {
+  nk_case_fold_t unicode_fold = ink_charset_unicode_form_case_fold(case_fold);
+  // The items of Unicode, then those of the table.
+  nk_unfold_item_t items[2 * NK_MAX_UNFOLD_ITEMS];
+  size_t total = ink_charset_unicode_unfold(unicode_fold, codes, len, items, NK_MAX_UNFOLD_ITEMS, exact);
+  size_t count = 0;
+  for (size_t i = 0; i < total && i < NK_MAX_UNFOLD_ITEMS; i++) {
+    if (unicode_form_item_folds(unicode_fold, &items[i], codes)) {
+      items[count++] = items[i];
+    }
+  }
+  if (cs->unfold_count > 0) {
+    size_t extra = ink_charset_table_unfold(cs, case_fold, codes, len, items + count, NK_MAX_UNFOLD_ITEMS, exact);
+    count += extra < NK_MAX_UNFOLD_ITEMS ? extra : NK_MAX_UNFOLD_ITEMS;
+    // In the order of the tables of the mapped charsets: by the length of the
+    // folding, then by the code (insertion sort: a few items).
+    for (size_t i = 1; i < count; i++) {
+      nk_unfold_item_t item = items[i];
+      size_t j = i;
+      while (j > 0 && unfold_item_after(&items[j - 1], &item)) {
+        items[j] = items[j - 1];
+        j--;
+      }
+      items[j] = item;
+    }
+  }
+  for (size_t i = 0; i < count && i < cap; i++) {
+    out_items[i] = items[i];
+  }
+  return count;
+}
+
+typedef struct {
+  const ink_charset_t* cs;
+  nk_case_fold_t case_fold;
+  /** The next entry of `folds` to visit. */
+  size_t next;
+  nk_fold_callback_t callback;
+  void* user_data;
+} unicode_form_each_fold_t;
+
+// Visits the codes of the table below `limit` not visited yet.
+static nk_error_t unicode_form_each_table_fold(unicode_form_each_fold_t* each, uint64_t limit) {
+  const ink_charset_t* cs = each->cs;
+  while (each->next < cs->fold_count && cs->folds[each->next].code < limit) {
+    uint32_t code = cs->folds[each->next].code;
+    while (each->next < cs->fold_count && cs->folds[each->next].code == code) {
+      each->next++;
+    }
+    uint32_t folded[NK_MAX_FOLD_LEN];
+    size_t n = ink_charset_table_fold(cs, each->case_fold, code, folded);
+    if (n != 1 || folded[0] != code) {
+      nk_error_t err = each->callback(code, folded, n, each->user_data);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+    }
+  }
+  return NK_SUCCESS;
+}
+
+static nk_error_t unicode_form_each_fold_visit(uint32_t code, const uint32_t* folded, size_t len, void* user_data) {
+  unicode_form_each_fold_t* each = user_data;
+  nk_error_t err = unicode_form_each_table_fold(each, code);
+  return err != NK_SUCCESS ? err : each->callback(code, folded, len, each->user_data);
+}
+
+nk_error_t ink_charset_unicode_form_each_fold(
+  const ink_charset_t* cs,
+  nk_case_fold_t case_fold,
+  nk_fold_callback_t callback,
+  void* user_data
+) {
+  // The codes of Unicode and of the table in the order of the codes (Unicode
+  // visits its codes in order).
+  unicode_form_each_fold_t each =
+    {.cs = cs, .case_fold = case_fold, .next = 0, .callback = callback, .user_data = user_data};
+  nk_error_t err =
+    ink_charset_unicode_each_fold(ink_charset_unicode_form_case_fold(case_fold), unicode_form_each_fold_visit, &each);
+  return err != NK_SUCCESS ? err : unicode_form_each_table_fold(&each, UINT64_MAX);
+}
+
+bool ink_charset_unicode_form_starts_constant(const ink_charset_t* cs, uint32_t code) {
+  // The set has only codes above 0xFF (the generator checks it).
+  const ink_constant_start_set_t* set = cs->constant_start;
+  if (
+    set->range_count > 0 && code >= set->ranges[0] && code <= set->ranges[2 * set->range_count - 1] &&
+    ink_constant_start_set_contains(set, code)
+  ) {
+    return true;
+  }
+  // The rule of the sets of the other charsets, on the properties and the
+  // case folding of Unicode; a code out of the ranges has none of them in
+  // Unicode.
+  return ink_charset_unicode_starts_constant_by_rule(code);
+}
+
+// ============================================================================
+//
 // The limited Unicode charsets: as a mapped charset whose codes up to
 // `max_code` map to themselves, and whose other codes (the single-byte codes
 // of the scheme above `max_code`) have no mapping (Cn).

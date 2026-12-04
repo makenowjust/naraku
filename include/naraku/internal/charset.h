@@ -15,7 +15,7 @@
 /**
  * The version of the layout below. Increase it on any change of the layout.
  */
-#define INK_CHARSET_FORMAT_VERSION 14
+#define INK_CHARSET_FORMAT_VERSION 15
 
 /** The largest number of the characters of a code mapped to a sequence (`sequence_chars`). */
 #define INK_CHARSET_SEQUENCE_MAX_CHARS 4
@@ -83,7 +83,10 @@ typedef enum {
    * of Unicode codes): a charset that keeps most code points as they are and
    * maps a few others to other characters, which are in the rows (the
    * private use characters of the emoji of the Japanese mobile carriers in
-   * UTF8-DoCoMo, UTF8-KDDI and UTF8-SoftBank).
+   * UTF8-DoCoMo, UTF8-KDDI and UTF8-SoftBank). The codes of the ranges have
+   * the case folding and the constant names of Unicode: `folds`, `unfolds`
+   * and `constant_start` have only the codes out of the ranges
+   * (`ink_charset_unicode_form_fold` and the others).
    */
   INK_CHARSET_LINEAR_UNICODE = 2,
 } ink_charset_linear_form_t;
@@ -720,6 +723,65 @@ uint32_t ink_charset_mapped_from_unicode_near(const ink_charset_t* cs, uint32_t 
  * Unicode (for the names of characters, out of the matching).
  */
 uint32_t ink_charset_mapped_from_unicode(const ink_charset_t* cs, uint32_t u);
+/**
+ * Whether `code` begins a constant name by the rule of the sets of the
+ * charsets other than the Unicode charset (`ink_constant_start_set_t`: an
+ * uppercase code, or a code neither uppercase nor lowercase that the full
+ * case folding changes), on the properties and the case folding of Unicode.
+ */
+bool ink_charset_unicode_starts_constant_by_rule(uint32_t code);
+
+/**
+ * The case folding of Unicode for the codes of the linear ranges of a mapped
+ * charset of the code points as themselves: without the locales, as the
+ * tables of the mapped charsets.
+ */
+static inline nk_case_fold_t ink_charset_unicode_form_case_fold(nk_case_fold_t case_fold) {
+  case_fold.locale = NK_CASE_FOLD_LOCALE_NONE;
+  return case_fold;
+}
+
+/**
+ * Whether `code` may have an entry in the tables of the case folding of a
+ * mapped charset of the code points as themselves (they are sorted by the
+ * code): the other codes fold as Unicode
+ * (`ink_charset_unicode_form_case_fold`).
+ */
+static inline bool ink_charset_unicode_form_may_fold(const ink_charset_t* cs, uint32_t code) {
+  return cs->fold_count > 0 && code >= cs->folds[0].code && code <= cs->folds[cs->fold_count - 1].code;
+}
+
+/**
+ * The case folding of a mapped charset of the code points as themselves
+ * (`INK_CHARSET_LINEAR_UNICODE`): the tables of the charset for the codes out
+ * of the linear ranges, and the case folding of Unicode without the locales
+ * for the others. As `ink_charset_table_fold` and the others for the other
+ * mapped charsets (the order of the items of the unfolding too).
+ */
+size_t
+ink_charset_unicode_form_fold(const ink_charset_t* cs, nk_case_fold_t case_fold, uint32_t code, uint32_t* out_codes);
+size_t ink_charset_unicode_form_unfold(
+  const ink_charset_t* cs,
+  nk_case_fold_t case_fold,
+  const uint32_t* codes,
+  size_t len,
+  nk_unfold_item_t* out_items,
+  size_t cap,
+  bool exact
+);
+nk_error_t ink_charset_unicode_form_each_fold(
+  const ink_charset_t* cs,
+  nk_case_fold_t case_fold,
+  nk_fold_callback_t callback,
+  void* user_data
+);
+/**
+ * Whether `code` begins a constant name in a mapped charset of the code points
+ * as themselves: by its set (`constant_start`, of the codes out of the linear
+ * ranges), or by the same rule as the sets on the properties and the case
+ * folding of Unicode.
+ */
+bool ink_charset_unicode_form_starts_constant(const ink_charset_t* cs, uint32_t code);
 nk_prop_kind_t ink_charset_mapped_prop_kind(nk_char_prop_t char_prop);
 bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_char_prop_t char_prop);
 /**

@@ -356,7 +356,9 @@ others, an uppercase code, or a code neither uppercase nor lowercase that
 the full case folding (`NK_CASE_FOLD_MODE_FULL`) changes (`unicode_version` is not
 used).
 The charsets other than the Unicode charset answer by a set made at build
-time, with one lookup.
+time, with one lookup; the consistent charsets of the UTF-8 of the Japanese
+mobile carriers, by a set of their emoji and by the same rule on the data
+of Unicode for the other codes.
 
 ## `nk_ranges_t`
 

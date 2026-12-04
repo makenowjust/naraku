@@ -345,7 +345,9 @@ bool nk_unicode_is_upper_or_titlecase(uint32_t code, uint32_t unicode_version);
  * the full case folding (`NK_CASE_FOLD_MODE_FULL`) changes (`unicode_version` is not
  * used).
  * The charsets other than the Unicode charset answer by a set made at build
- * time, with one lookup.
+ * time, with one lookup; the consistent charsets of the UTF-8 of the Japanese
+ * mobile carriers, by a set of their emoji and by the same rule on the data
+ * of Unicode for the other codes.
  */
 NARAKU_EXPORTED_FUNCTION
 bool nk_encoding_starts_constant(

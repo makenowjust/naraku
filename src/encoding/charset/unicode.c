@@ -419,6 +419,29 @@ size_t ink_charset_unicode_unfold(
   return unicode_unfold_all(case_fold, codes, len, out_items, cap, exact ? len : 1);
 }
 
+bool ink_charset_unicode_starts_constant_by_rule(uint32_t code) {
+  // ASCII: the uppercase letters (the others neither are uppercase nor fold).
+  if (code < 0x80) {
+    return code - 'A' < 26;
+  }
+  // Most codes are not cased (neither uppercase nor lowercase) and do not
+  // fold (one lookup).
+  const struct ink_unicode_case_info* info = unicode_case_info(code);
+  const struct unicode_fold_item* fold = unicode_fold_item_of(info);
+  if ((info->classes & INK_CASE_CONTEXT_CASED) == 0 && fold == NULL) {
+    return false;
+  }
+  if (ink_charset_unicode_has_ctype(code, NK_CHAR_PROP_UPPER)) {
+    return true;
+  }
+  if (fold == NULL || ink_charset_unicode_has_ctype(code, NK_CHAR_PROP_LOWER)) {
+    return false;
+  }
+  uint32_t folded[NK_MAX_FOLD_LEN];
+  size_t n = ink_charset_unicode_fold(nk_case_fold_default(), code, folded);
+  return n != 1 || folded[0] != code;
+}
+
 nk_prop_kind_t ink_charset_unicode_prop_kind(nk_char_prop_t char_prop) {
   return char_prop <= NK_MAX_CHAR_PROP ? NK_PROP_STATIC : NK_PROP_UNSUPPORTED;
 }

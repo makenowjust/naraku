@@ -36,6 +36,10 @@ limits = {}
 case_map = Unicode::CaseMap.new(version)
 turkic_codes = [0x49, 0x130]
 candidates = case_map.fold_items.keys | turkic_codes
+# The codes that fold to each sequence in Unicode without the locales, by the
+# mode: a mapped charset of the code points as themselves has them besides its
+# tables.
+unicode_codes_of = {}
 [%i[simple], %i[full], %i[simple turkic], %i[full turkic]].each do |mode, language|
   codes_of = Hash.new { |h, k| h[k] = [] }
   candidates.each do |code|
@@ -44,6 +48,7 @@ candidates = case_map.fold_items.keys | turkic_codes
   end
   name = "the Unicode charset (#{[mode, language].compact.join(', ')})"
   limits[name] = max_items(codes_of)
+  unicode_codes_of[mode] = codes_of if language.nil?
 end
 
 # The name of the charset of the tables `PREFIX_UNFOLDS` in the documentation:
@@ -67,9 +72,13 @@ headers.each do |path|
       { to: m[1..3].map { it.to_i(16) }.first(len), full_only: m[4] != '0', code: m[6].to_i(16) }
     end
     with_full = entries.select { it[:full_only] }.to_set { it[:code] }
-    { 'default' => entries.reject { it[:full_only] },
-      'full' => entries.select { it[:full_only] || !with_full.include?(it[:code]) } }.each do |flags, applied|
+    # A charset of the code points as themselves folds the codes of its linear
+    # ranges as Unicode, and its tables have only the other codes.
+    unicode_form = text.include?('.linear_form = INK_CHARSET_LINEAR_UNICODE,')
+    { 'default' => [:simple, entries.reject { it[:full_only] }],
+      'full' => [:full, entries.select { it[:full_only] || !with_full.include?(it[:code]) }] }.each do |flags, (mode, applied)|
       codes_of = applied.group_by { it[:to] }.transform_values { |list| list.map { it[:code] } }
+      codes_of = unicode_codes_of[mode].merge(codes_of) { |_, a, b| a + b } if unicode_form
       limits["#{charset_label(prefix)} (#{flags})"] = max_items(codes_of)
     end
   end

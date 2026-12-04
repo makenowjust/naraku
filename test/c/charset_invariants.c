@@ -15,6 +15,10 @@
  *   the same codes within the bound.
  * - Constant names: the sets made at build time agree with the properties
  *   and the case folding, and the encodings for prism with the encodings.
+ * - The mapped charsets of the code points as themselves: over every code
+ *   point, the case folding, the unfolding, `each_fold` and the constant names
+ *   agree with the case folding of Unicode and the table of the charset,
+ *   expanded independently of the tables of the case folding.
  */
 
 #include "test_support.h"
@@ -1212,6 +1216,277 @@ static void test_prism_encodings(const void* arg) {
 
 // ============================================================================
 //
+// The mapped charsets of the code points as themselves
+//
+// ============================================================================
+
+// A mapped charset of the code points as themselves (the UTF-8 of the Japanese
+// mobile carriers) keeps in its tables only the case folding and the constant
+// names of the codes out of its linear ranges, and reads Unicode for the
+// others. Over every code point, its case folding is the one expanded here
+// from the case folding of Unicode (UTF-8, without the locales) and its table
+// from codes to Unicode, as the tables of the other mapped charsets restrict
+// the case folding of Unicode to their characters: a code of the ranges folds
+// as in Unicode; a code out of them, to the codes of the folding of its
+// character (each its own code point), or, when its character folds to itself
+// but has a case, to its character (the code of the ranges of a cased
+// character is the first of its codes); a code mapped to a sequence folds to
+// itself (the sequences of the carriers have no case). The unfolding,
+// `each_fold` and the constant names agree with it.
+
+// A folding expanded for the check: `code` folds to `to[0..len)`.
+typedef struct {
+  uint32_t to[NK_MAX_FOLD_LEN];
+  size_t len;
+  uint32_t code;
+} expanded_fold_t;
+
+typedef struct {
+  expanded_fold_t* entries;
+  size_t count;
+  size_t cap;
+} expanded_folds_t;
+
+static void expanded_folds_add(expanded_folds_t* folds, uint32_t code, const uint32_t* to, size_t len) {
+  if (folds->count == folds->cap) {
+    folds->cap = folds->cap == 0 ? 1024 : folds->cap * 2;
+    folds->entries = test_xrealloc(folds->entries, folds->cap * sizeof(expanded_fold_t));
+  }
+  expanded_fold_t* e = &folds->entries[folds->count++];
+  memset(e, 0, sizeof(*e));
+  memcpy(e->to, to, len * sizeof(uint32_t));
+  e->len = len;
+  e->code = code;
+}
+
+// Compares the folding of `e` with `codes[0..len)` (by the length, then the codes).
+static int expanded_key_compare(const expanded_fold_t* e, const uint32_t* codes, size_t len) {
+  if (e->len != len) {
+    return e->len < len ? -1 : 1;
+  }
+  for (size_t i = 0; i < len; i++) {
+    if (e->to[i] != codes[i]) {
+      return e->to[i] < codes[i] ? -1 : 1;
+    }
+  }
+  return 0;
+}
+
+// By the folding (by its length first), then by the code.
+static int compare_expanded_folds(const void* a, const void* b) {
+  const expanded_fold_t* x = a;
+  const expanded_fold_t* y = b;
+  int c = expanded_key_compare(x, y->to, y->len);
+  return c != 0 ? c : (x->code > y->code) - (x->code < y->code);
+}
+
+// The case folding of Unicode without the locales (`case_fold` with no locale).
+static size_t unicode_fold_without_locale(nk_case_fold_t case_fold, uint32_t code, uint32_t* out) {
+  case_fold.locale = NK_CASE_FOLD_LOCALE_NONE;
+  return nk_encoding_fold(&nk_encoding_utf_8, NK_CHARSET_CONSISTENT, case_fold, code, out);
+}
+
+// Whether every character of `to[0..len)` is its own code in `cs`.
+static bool own_codes(const ink_charset_t* cs, const uint32_t* to, size_t len) {
+  for (size_t i = 0; i < len; i++) {
+    if (ink_charset_mapped_to_unicode(cs, to[i]) != to[i] || ink_charset_mapped_sequence_chars(cs, to[i]) != NULL) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Whether the Unicode character `u` has a case (a case mapping or a full case
+// folding that changes it).
+static bool unicode_cased(uint32_t u) {
+  static const nk_casemap_op_t ops[] = {NK_CASEMAP_UPCASE, NK_CASEMAP_DOWNCASE, NK_CASEMAP_CAPITALIZE};
+  for (size_t i = 0; i < sizeof(ops) / sizeof(ops[0]); i++) {
+    uint32_t out[NK_MAX_CASEMAP_LEN];
+    size_t n =
+      nk_encoding_case_map_code(&nk_encoding_utf_8, NK_CHARSET_CONSISTENT, ops[i], NK_CASEMAP_TAILORING_NONE, u, out);
+    if (n != 1 || out[0] != u) {
+      return true;
+    }
+  }
+  uint32_t folded[NK_MAX_FOLD_LEN];
+  size_t n = unicode_fold_without_locale(nk_case_fold_default(), u, folded);
+  return n != 1 || folded[0] != u;
+}
+
+// The expanded folding of `code` (see above) into `out`.
+static size_t expanded_fold(const ink_charset_t* cs, nk_case_fold_t case_fold, uint32_t code, uint32_t* out) {
+  out[0] = code;
+  uint32_t u = ink_charset_mapped_to_unicode(cs, code);
+  if (u == INK_CHARSET_UNMAPPED || ink_charset_mapped_sequence_chars(cs, code) != NULL) {
+    return 1;
+  }
+  if (u == code) {
+    return unicode_fold_without_locale(case_fold, code, out);
+  }
+  // A full folding out of the charset falls back to the simple one.
+  nk_case_fold_t tries[2] = {case_fold, case_fold};
+  tries[1].mode = NK_CASE_FOLD_MODE_SIMPLE;
+  for (size_t t = 0; t < 2; t++) {
+    uint32_t folded[NK_MAX_FOLD_LEN];
+    size_t n = unicode_fold_without_locale(tries[t], u, folded);
+    if (n == 1 && folded[0] == u) {
+      break;
+    }
+    if (own_codes(cs, folded, n)) {
+      memcpy(out, folded, n * sizeof(uint32_t));
+      return n;
+    }
+  }
+  if (unicode_cased(u) && own_codes(cs, &u, 1)) {
+    out[0] = u;
+  }
+  return 1;
+}
+
+typedef struct {
+  const expanded_folds_t* expected;
+  size_t next;
+  bool ok;
+  const char* name;
+} each_fold_check_t;
+
+static nk_error_t check_each_fold_visit(uint32_t code, const uint32_t* folded, size_t len, void* user_data) {
+  each_fold_check_t* check = user_data;
+  if (!check->ok) {
+    return NK_SUCCESS;
+  }
+  const expanded_folds_t* expected = check->expected;
+  const expanded_fold_t* e = check->next < expected->count ? &expected->entries[check->next] : NULL;
+  check->ok = CHECK(
+    e != NULL && e->code == code && expanded_key_compare(e, folded, len) == 0,
+    "%s: each_fold visits 0x%X (expected 0x%X)",
+    check->name,
+    code,
+    e != NULL ? e->code : 0
+  );
+  check->next++;
+  return NK_SUCCESS;
+}
+
+// Checks the unfolding of `codes[0..len)` against the expanded foldings
+// (sorted by `compare_expanded_folds`): the codes that fold to a prefix (all of
+// it when `exact`), other than `codes[0]`, by the length of the folding and
+// then by the code.
+static bool check_expanded_unfold(
+  const charset_unit_t* unit,
+  nk_case_fold_t case_fold,
+  const expanded_folds_t* sorted,
+  const uint32_t* codes,
+  size_t len,
+  bool exact
+) {
+  nk_unfold_item_t expected[NK_MAX_UNFOLD_ITEMS + 1];
+  size_t count = 0;
+  for (size_t k = exact ? len : 1; k <= len; k++) {
+    size_t lo = 0;
+    size_t hi = sorted->count;
+    while (lo < hi) {
+      size_t mid = lo + (hi - lo) / 2;
+      if (expanded_key_compare(&sorted->entries[mid], codes, k) < 0) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    for (size_t i = lo; i < sorted->count && expanded_key_compare(&sorted->entries[i], codes, k) == 0; i++) {
+      if (!CHECK(count <= NK_MAX_UNFOLD_ITEMS, "%s: more than NK_MAX_UNFOLD_ITEMS for 0x%X", unit->name, codes[0])) {
+        return false;
+      }
+      expected[count++] = (nk_unfold_item_t){.folded_len = k, .code = sorted->entries[i].code};
+    }
+  }
+  nk_unfold_item_t actual[NK_MAX_UNFOLD_ITEMS];
+  size_t n =
+    exact ? nk_encoding_unfold_exact(unit->encoding, unit->mode, case_fold, codes, len, actual, NK_MAX_UNFOLD_ITEMS)
+          : nk_encoding_unfold(unit->encoding, unit->mode, case_fold, codes, len, actual, NK_MAX_UNFOLD_ITEMS);
+  bool same = n == count;
+  for (size_t i = 0; same && i < n; i++) {
+    same = actual[i].code == expected[i].code && actual[i].folded_len == expected[i].folded_len;
+  }
+  return CHECK(
+    same,
+    "%s: unfold%s of 0x%X (%zu codes; mode %d, locale %d): %zu items, %zu expected",
+    unit->name,
+    exact ? "_exact" : "",
+    codes[0],
+    len,
+    case_fold.mode,
+    case_fold.locale,
+    n,
+    count
+  );
+}
+
+static void test_unicode_form(const void* arg) {
+  const charset_unit_t* unit = arg;
+  const ink_charset_t* cs = charset_of(unit->encoding, unit->mode);
+  static const nk_case_fold_t case_folds[] = {
+    {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_NONE},
+    {NK_CASE_FOLD_MODE_SIMPLE, NK_CASE_FOLD_LOCALE_NONE},
+    {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_TURKIC},
+    {NK_CASE_FOLD_MODE_SIMPLE, NK_CASE_FOLD_LOCALE_TURKIC},
+    {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_LITHUANIAN},
+  };
+  for (size_t f = 0; f < sizeof(case_folds) / sizeof(case_folds[0]); f++) {
+    nk_case_fold_t case_fold = case_folds[f];
+    expanded_folds_t folds = {0};
+    bool ok = true;
+    for (uint32_t code = 0; code <= 0x10FFFF && ok; code++) {
+      uint32_t expected[NK_MAX_FOLD_LEN];
+      size_t len = expanded_fold(cs, case_fold, code, expected);
+      uint32_t actual[NK_MAX_FOLD_LEN];
+      size_t n = nk_encoding_fold(unit->encoding, unit->mode, case_fold, code, actual);
+      ok = CHECK(
+        n == len && memcmp(actual, expected, len * sizeof(uint32_t)) == 0,
+        "%s: fold of 0x%X (mode %d, locale %d)",
+        unit->name,
+        code,
+        case_fold.mode,
+        case_fold.locale
+      );
+      if (len != 1 || expected[0] != code) {
+        expanded_folds_add(&folds, code, expected, len);
+      }
+    }
+
+    // each_fold visits the codes that fold to others, in order.
+    each_fold_check_t check = {.expected = &folds, .next = 0, .ok = ok, .name = unit->name};
+    nk_encoding_each_fold(unit->encoding, unit->mode, case_fold, check_each_fold_visit, &check);
+    if (check.ok) {
+      CHECK_EQ(check.next, folds.count, "%s: the codes of each_fold", unit->name);
+    }
+
+    // The unfolding of every code (also of a code that is not folded, e.g. ß
+    // in the full mode: the codes that fold to it, not to "ss") and of every
+    // folding of several codes.
+    qsort(folds.entries, folds.count, sizeof(expanded_fold_t), compare_expanded_folds);
+    for (uint32_t code = 0; code <= 0x10FFFF && ok; code++) {
+      ok = check_expanded_unfold(unit, case_fold, &folds, &code, 1, false) &&
+           check_expanded_unfold(unit, case_fold, &folds, &code, 1, true);
+    }
+    for (size_t i = 0; i < folds.count && ok; i++) {
+      const expanded_fold_t* e = &folds.entries[i];
+      ok = e->len == 1 || (check_expanded_unfold(unit, case_fold, &folds, e->to, e->len, false) &&
+                           check_expanded_unfold(unit, case_fold, &folds, e->to, e->len, true));
+    }
+    free(folds.entries);
+  }
+
+  // The constant names, by the rule on the properties and the case folding.
+  for (uint32_t code = 0; code <= 0x10FFFF; code++) {
+    if (!test_check_constant_start_code(unit, code)) {
+      break;
+    }
+  }
+}
+
+// ============================================================================
+//
 // Uppercase or titlecase in the versions of Unicode
 //
 // ============================================================================
@@ -1269,4 +1544,11 @@ void charset_invariants_register(test_add_fn_t add) {
     add(name, test_constant_start, &units[i]);
   }
   add("charset/prism_encodings", test_prism_encodings, NULL);
+  for (size_t i = 0; i < unit_count; i++) {
+    const ink_charset_t* cs = charset_of(units[i].encoding, units[i].mode);
+    if (cs->kind == INK_CHARSET_KIND_MAPPED && cs->linear_form == INK_CHARSET_LINEAR_UNICODE) {
+      snprintf(name, sizeof(name), "charset/unicode_form/%.96s", units[i].name);
+      add(name, test_unicode_form, &units[i]);
+    }
+  }
 }
