@@ -37,6 +37,7 @@ extern "C" {
  * the pattern.
  */
 typedef enum nk_error {
+  /** No error. */
   NK_SUCCESS = 0,
 
   // ============================================================================
@@ -45,6 +46,7 @@ typedef enum nk_error {
   //
   // ============================================================================
 
+  /** Memory cannot be allocated: the allocator fails, or the size overflows `size_t`. */
   NK_ERR_MEMORY_ALLOCATION_FAILED = 1,
 
   // ============================================================================
@@ -53,7 +55,9 @@ typedef enum nk_error {
   //
   // ============================================================================
 
+  /** A state that Naraku does not expect (a bug of Naraku). */
   NK_ERR_INTERNAL_ERROR = 100,
+  /** A state that the parser does not expect (a bug of the parser). */
   NK_ERR_PARSER_BUG = 101,
 
   // ============================================================================
@@ -310,12 +314,19 @@ typedef enum nk_error {
  * Enumeration of the categories of the errors (see `nk_error_t`).
  */
 typedef enum {
+  /** `NK_SUCCESS` (0). */
   NK_ERROR_CATEGORY_SUCCESS = 0,
+  /** 1..99: no memory, or data not available. */
   NK_ERROR_CATEGORY_RESOURCE,
+  /** 100..199: a bug of Naraku. */
   NK_ERROR_CATEGORY_INTERNAL,
+  /** 200..299: a misuse of the API by the caller (a bad argument). */
   NK_ERROR_CATEGORY_API_MISUSE,
+  /** 300..699: an error of the pattern. */
   NK_ERROR_CATEGORY_PATTERN,
+  /** 700..799: a limit of the resources is exceeded. */
   NK_ERROR_CATEGORY_LIMIT,
+  /** 800..899: an error of the input (a string given to an encoding function, or a subject). */
   NK_ERROR_CATEGORY_INPUT,
 } nk_error_category_t;
 

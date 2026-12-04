@@ -113,10 +113,10 @@ encoding functions it calls (e.g., `NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN`
 for `NK_ERR_INVALID_CHAR_PROP_NAME` of `nk_prop_lookup`), with the place in
 the pattern.
 
-- `NK_SUCCESS` = 0
-- `NK_ERR_MEMORY_ALLOCATION_FAILED` = 1
-- `NK_ERR_INTERNAL_ERROR` = 100
-- `NK_ERR_PARSER_BUG` = 101
+- `NK_SUCCESS` = 0: No error.
+- `NK_ERR_MEMORY_ALLOCATION_FAILED` = 1: Memory cannot be allocated: the allocator fails, or the size overflows `size_t`.
+- `NK_ERR_INTERNAL_ERROR` = 100: A state that Naraku does not expect (a bug of Naraku).
+- `NK_ERR_PARSER_BUG` = 101: A state that the parser does not expect (a bug of the parser).
 - `NK_ERR_INVALID_CASE_MAP_LOCALE` = 200
 - `NK_ERR_INVALID_CASE_FOLD` = 201
 - `NK_ERR_INVALID_NORMALIZATION_FORM` = 202
@@ -339,13 +339,13 @@ typedef enum {
 
 Enumeration of the categories of the errors (see `nk_error_t`).
 
-- `NK_ERROR_CATEGORY_SUCCESS` = 0
-- `NK_ERROR_CATEGORY_RESOURCE` = 1
-- `NK_ERROR_CATEGORY_INTERNAL` = 2
-- `NK_ERROR_CATEGORY_API_MISUSE` = 3
-- `NK_ERROR_CATEGORY_PATTERN` = 4
-- `NK_ERROR_CATEGORY_LIMIT` = 5
-- `NK_ERROR_CATEGORY_INPUT` = 6
+- `NK_ERROR_CATEGORY_SUCCESS` = 0: `NK_SUCCESS` (0).
+- `NK_ERROR_CATEGORY_RESOURCE` = 1: 1..99: no memory, or data not available.
+- `NK_ERROR_CATEGORY_INTERNAL` = 2: 100..199: a bug of Naraku.
+- `NK_ERROR_CATEGORY_API_MISUSE` = 3: 200..299: a misuse of the API by the caller (a bad argument).
+- `NK_ERROR_CATEGORY_PATTERN` = 4: 300..699: an error of the pattern.
+- `NK_ERROR_CATEGORY_LIMIT` = 5: 700..799: a limit of the resources is exceeded.
+- `NK_ERROR_CATEGORY_INPUT` = 6: 800..899: an error of the input (a string given to an encoding function, or a subject).
 
 ## `nk_error_category`
 
