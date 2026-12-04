@@ -103,15 +103,21 @@ PRISM_ENCODINGS = {
 # src/prism/prism.c; the others are in src/prism/others.c.
 PRISM_MINIMAL_ENCODINGS = %w[utf_8 us_ascii ascii_8bit euc_jp windows_31j].freeze
 
-# The source of the set of the codes that begin a constant name of a compat charset.
+# The source of the copy for the encodings for prism of the set of the codes
+# that begin a constant name of a compat charset (`ink_prism_NAME_constant_start`,
+# from the data of the charset): the charset has its own set, in its own source.
 def constant_start_source(charset)
-  "src/encoding/charset/generated/constant_start_#{charset.delete_prefix('ink_charset_')}.gen.c"
+  "src/prism/generated/constant_start_#{charset.delete_prefix('ink_charset_')}.gen.c"
 end
+
+# The symbol of the copy of the set of `charset` (`constant_start_source`).
+def prism_constant_start(charset) = "#{charset.sub('ink_charset_', 'ink_prism_')}_constant_start"
 
 # The sources that compile the given encodings for prism: reading a character
 # of the schemes, the lookup of a set, the uppercase and titlecase letters of
 # Unicode (by the version of Unicode), the definitions of the encodings, and
-# the sets of the codes that begin a constant name of their compat charsets;
+# the copies of the sets of the codes that begin a constant name of their
+# compat charsets;
 # and the parse of the regexp literals (`nk_prism_parse_regexp`): the light
 # parser, the lexer, the state of a parser, the table of the captures, the
 # buffers of the bytes, the arena, and the information and the encoding of the

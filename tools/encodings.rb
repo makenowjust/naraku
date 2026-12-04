@@ -8,7 +8,9 @@
 # (`src/encoding/charset/generated/`), so that a host can build each encoding
 # apart from the others (e.g. in a library loaded on demand) and a static link
 # takes only the encodings it refers to. `sources.mk` lists the sources of each
-# encoding and the common ones.
+# encoding and the common ones. A pointer of the data of a source to the data
+# of a source that may be in another library is passed at load time under
+# NARAKU_SHARED_DATA_IMPORTED (`imported_pointers`).
 
 # Compat charsets (the default charsets of the non-Unicode encodings,
 # compatible with Onigmo): name => [C symbol, scheme]. They are made from the
@@ -172,9 +174,8 @@ CONSISTENT_CHARSETS = {
 
 # The charsets in the common sources (not of an encoding): the Unicode
 # charsets (`src/encoding/charset/unicode_ctype.c`), and the compat charset of
-# ASCII with its case mapping of strings and its set of the codes that begin a
-# constant name, which the operations of every encoding use (the case folding
-# with `NK_CASE_FOLD_LOCALE_ASCII`).
+# ASCII with its case mapping of strings, which the operations of every
+# encoding use (the case folding with `NK_CASE_FOLD_LOCALE_ASCII`).
 COMMON_CHARSETS = %w[ink_charset_unicode ink_charset_unicode_ascii ink_charset_ascii].freeze
 
 # The encodings (`nk_encoding_NAME`, include/naraku/encoding.h): NAME => [the
@@ -328,27 +329,124 @@ end
 
 def case_maps_source(charset) = "src/encoding/charset/generated/case_maps_#{charset}.gen.c"
 
-# The set of the codes that begin a constant name of a compat charset
-# (`ink_charset_NAME_constant_start`), which the charset points to (the
-# encodings for prism point to it too). A consistent charset has its set in
-# its own source.
-def compat_constant_start_source(charset) = "src/encoding/charset/generated/constant_start_#{charset}.gen.c"
-
 # Whether `charset` (a symbol without `ink_charset_`) is a compat charset.
 def compat_charset?(charset) = COMPAT_CHARSETS.any? { |_, (symbol, _)| symbol == "ink_charset_#{charset}" }
 
 def encoding_source(name) = "src/encoding/generated/encoding_#{name}.gen.c"
 
 # The sources of the encoding NAME besides the common ones: its definition,
-# its charsets, the set of the codes that begin a constant name of its compat
-# charset, and its case mapping of strings (not the common ones).
+# its charsets, and its case mapping of strings (not the common ones). A
+# charset has its set of the codes that begin a constant name in its source.
 def encoding_sources(name)
   _, _, compat, consistent, case_maps = ENCODINGS.fetch(name)
   charsets = [compat, consistent].uniq.reject { COMMON_CHARSETS.include?("ink_charset_#{it}") }
   [
     encoding_source(name),
     *charsets.map { charset_source(it) },
-    *charsets.select { compat_charset?(it) }.map { compat_constant_start_source(it) },
     *(case_maps_source(case_maps) unless case_maps == '-' || COMMON_CHARSETS.include?("ink_charset_#{case_maps}")),
   ]
+end
+
+# The encodings that take each source of an encoding (`encoding_sources`).
+def encodings_by_source
+  @encodings_by_source ||= ENCODINGS.keys.each_with_object({}) do |name, users|
+    encoding_sources(name).each { (users[it] ||= []) << name }
+  end.freeze
+end
+
+# Whether the source `source` of an encoding is shared: several encodings take
+# it (`NARAKU_ENCODING_NAME_SHARED_SOURCES` of sources.mk), the compat charset
+# of an encoding that Ruby replicates and its case mapping of strings.
+def shared_source?(source) = encodings_by_source.fetch(source).size > 1
+
+# The base of the encoding NAME (`NARAKU_ENCODING_NAME_BASE` of sources.mk):
+# for an encoding that shares its compat charset with others (a replica in
+# Ruby, e.g. MacJapanese of Shift_JIS), the encoding whose compat charset it
+# is (`shift_jis` of `shift_jis_compat`); itself for the others. A host builds
+# the encodings of a base into one library, as Ruby defines the replicas in
+# the library of the encoding they replicate.
+def base_encoding(name)
+  compat = ENCODINGS.fetch(name)[2]
+  return name unless encodings_by_source.fetch(charset_source(compat), []).size > 1
+
+  base = compat.delete_suffix('_compat')
+  raise "#{name}: no encoding has the compat charset #{compat} as its own" unless ENCODINGS.dig(base, 2) == compat
+
+  base
+end
+
+# A pointer of the data of a source to the data of another source: the field
+# `field` of `object` (a `type`) points to `target` (a `target_type`), defined
+# in `target_source` (nil for the Unicode charsets, of the common sources).
+DataPointer = Data.define(:object, :type, :field, :target, :target_type, :target_source)
+
+# The pointers of the data of the source `source` of an encoding to the data
+# of other sources: an encoding points to its charsets and its case mapping of
+# strings. (A charset and a case mapping of strings point only to the tables
+# of their own source.)
+def data_pointers(source)
+  name = File.basename(source, '.gen.c')[/\Aencoding_(\w+)\z/, 1] or return []
+  _, _, compat, consistent, case_maps = ENCODINGS.fetch(name)
+  pointer = lambda do |field, charset, type, target_source|
+    DataPointer.new("nk_encoding_#{name}", 'nk_encoding_t', field, "ink_charset_#{charset}", type, target_source)
+  end
+  [
+    pointer.call('compat_charset', compat, 'ink_charset_t', charset_source(compat)),
+    pointer.call('consistent_charset', consistent, 'ink_charset_t', charset_source(consistent)),
+    *(pointer.call('case_map_table', "#{case_maps}_case_maps", 'ink_case_map_table_t', case_maps_source(case_maps)) unless case_maps == '-'),
+  ]
+end
+
+# The pointers of `data_pointers(source)` that a host which builds the sources
+# into several libraries passes when it loads the library of `source`, under
+# NARAKU_SHARED_DATA_IMPORTED (naraku/internal/charset.h): those to the data
+# of a source that may be in another library. The common sources are in one
+# library, and the sources of the encodings of a base in one library, which
+# may be the one of the common sources (sources.mk): only the pointers to the
+# data of the common sources may cross. (The common sources point only to each
+# other.)
+def imported_pointers(source)
+  users = encodings_by_source[source] or return []
+
+  base = base_encoding(users.first)
+  data_pointers(source).reject do |pointer|
+    encodings_by_source.fetch(pointer.target_source, []).then { |targets| !targets.empty? && targets.all? { base_encoding(it) == base } }
+  end
+end
+
+# The function that passes the pointers of `imported_pointers(source)`
+# (`src/.../NAME.gen.c`: `ink_NAME_init`).
+def init_function(source) = "ink_#{File.basename(source, '.gen.c')}_init"
+
+# The parameters of `init_function(source)`: a parameter per target of the
+# pointers, in the order of the fields, named as the target without
+# `ink_charset_`.
+def init_parameters(pointers)
+  pointers.uniq(&:target).map { [it.target_type, it.target.delete_prefix('ink_charset_'), it.target] }
+end
+
+# The initializer of the field of `pointer`: its address, or under
+# NARAKU_SHARED_DATA_IMPORTED none (NULL), for an imported pointer.
+def pointer_initializer(pointer, imported)
+  imported.include?(pointer) ? "INK_ADDRESS_UNLESS_IMPORTED(&#{pointer.target})" : "&#{pointer.target}"
+end
+
+# The qualifier of the definition of an object: `const`, or
+# NARAKU_CONST_UNLESS_IMPORTED for an object with imported pointers.
+def object_qualifier(object, imported) = imported.any? { it.object == object } ? 'NARAKU_CONST_UNLESS_IMPORTED' : 'const'
+
+# Prints the function that passes the imported pointers `imported` of the
+# source `source`, under NARAKU_SHARED_DATA_IMPORTED.
+def emit_init_function(source, imported)
+  return if imported.empty?
+
+  parameters = init_parameters(imported).map { |type, name, _| "const #{type}* #{name}" }
+  puts
+  puts '#if defined(NARAKU_SHARED_DATA_IMPORTED)'
+  puts '// The pointers to the data of the common sources, which may be in another'
+  puts '// library (naraku/internal/charset.h).'
+  puts "void #{init_function(source)}(#{parameters.join(', ')}) {"
+  imported.each { puts "  #{it.object}.#{it.field} = #{it.target.delete_prefix('ink_charset_')};" }
+  puts '}'
+  puts '#endif'
 end

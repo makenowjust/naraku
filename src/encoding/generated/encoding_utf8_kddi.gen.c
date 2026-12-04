@@ -3,8 +3,16 @@
 
 #include <naraku/internal/charset.h>
 
-const nk_encoding_t nk_encoding_utf8_kddi = {
+NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_utf8_kddi = {
   .scheme = NK_SCHEME_UTF_8,
-  .compat_charset = &ink_charset_unicode,
+  .compat_charset = INK_ADDRESS_UNLESS_IMPORTED(&ink_charset_unicode),
   .consistent_charset = &ink_charset_utf8_kddi_consistent,
 };
+
+#if defined(NARAKU_SHARED_DATA_IMPORTED)
+// The pointers to the data of the common sources, which may be in another
+// library (naraku/internal/charset.h).
+void ink_encoding_utf8_kddi_init(const ink_charset_t* unicode) {
+  nk_encoding_utf8_kddi.compat_charset = unicode;
+}
+#endif

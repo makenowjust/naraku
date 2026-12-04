@@ -258,6 +258,12 @@ static const uint16_t CHARSET_ISO_8859_5_COMPAT_BYTE_CTYPES[256] = {
   0xA0, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0xA0, 0x30E2, 0x30E2,
 };
 
+static const ink_constant_start_set_t CHARSET_ISO_8859_5_COMPAT_CONSTANT_START = {
+  .bytes = {0x0ULL, 0x7FFFFFEULL, 0xFFFFDFFE00000000ULL, 0xFFFFULL},
+  .range_count = 0,
+  .ranges = NULL,
+};
+
 const ink_charset_t ink_charset_iso_8859_5_compat = {
   .format_version = INK_CHARSET_FORMAT_VERSION,
   .kind = INK_CHARSET_KIND_TABLE,
@@ -269,7 +275,7 @@ const ink_charset_t ink_charset_iso_8859_5_compat = {
   .folds = CHARSET_ISO_8859_5_COMPAT_FOLDS,
   .unfold_count = 72,
   .unfolds = CHARSET_ISO_8859_5_COMPAT_UNFOLDS,
-  .constant_start = &ink_charset_iso_8859_5_compat_constant_start,
+  .constant_start = &CHARSET_ISO_8859_5_COMPAT_CONSTANT_START,
   .byte_ctypes = CHARSET_ISO_8859_5_COMPAT_BYTE_CTYPES,
   .wide_ctypes = 0x0,
   .wide_first = 0x0,

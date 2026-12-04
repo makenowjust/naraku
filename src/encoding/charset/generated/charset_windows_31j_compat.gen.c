@@ -359,6 +359,16 @@ static const uint16_t CHARSET_WINDOWS_31J_COMPAT_BYTE_CTYPES[256] = {
   0x10A0, 0x10A0, 0x10A0, 0x10A0, 0x10A0, 0x10A0, 0x10A0, 0x10A0, 0x10A0, 0x10A0, 0x10A0, 0x10A0, 0x10A0, 0x10A0, 0x10A0, 0x10A0,
 };
 
+static const uint32_t CHARSET_WINDOWS_31J_COMPAT_CONSTANT_START_RANGES[] = {
+  0x8260, 0x8279, 0x839F, 0x83B6, 0x8440, 0x8460,
+};
+
+static const ink_constant_start_set_t CHARSET_WINDOWS_31J_COMPAT_CONSTANT_START = {
+  .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
+  .range_count = 3,
+  .ranges = CHARSET_WINDOWS_31J_COMPAT_CONSTANT_START_RANGES,
+};
+
 const ink_charset_t ink_charset_windows_31j_compat = {
   .format_version = INK_CHARSET_FORMAT_VERSION,
   .kind = INK_CHARSET_KIND_TABLE,
@@ -370,7 +380,7 @@ const ink_charset_t ink_charset_windows_31j_compat = {
   .folds = CHARSET_WINDOWS_31J_COMPAT_FOLDS,
   .unfold_count = 109,
   .unfolds = CHARSET_WINDOWS_31J_COMPAT_UNFOLDS,
-  .constant_start = &ink_charset_windows_31j_compat_constant_start,
+  .constant_start = &CHARSET_WINDOWS_31J_COMPAT_CONSTANT_START,
   .byte_ctypes = CHARSET_WINDOWS_31J_COMPAT_BYTE_CTYPES,
   .wide_ctypes = 0x10A0,
   .wide_first = 0x100,

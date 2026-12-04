@@ -253,6 +253,12 @@ static const uint16_t CHARSET_WINDOWS_1257_COMPAT_BYTE_CTYPES[256] = {
   0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0xA0, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0x30E2, 0xA0,
 };
 
+static const ink_constant_start_set_t CHARSET_WINDOWS_1257_COMPAT_CONSTANT_START = {
+  .bytes = {0x0ULL, 0x7FFFFFEULL, 0x850000000000ULL, 0x7F7FFFFFULL},
+  .range_count = 0,
+  .ranges = NULL,
+};
+
 const ink_charset_t ink_charset_windows_1257_compat = {
   .format_version = INK_CHARSET_FORMAT_VERSION,
   .kind = INK_CHARSET_KIND_TABLE,
@@ -264,7 +270,7 @@ const ink_charset_t ink_charset_windows_1257_compat = {
   .folds = CHARSET_WINDOWS_1257_COMPAT_FOLDS,
   .unfold_count = 60,
   .unfolds = CHARSET_WINDOWS_1257_COMPAT_UNFOLDS,
-  .constant_start = &ink_charset_windows_1257_compat_constant_start,
+  .constant_start = &CHARSET_WINDOWS_1257_COMPAT_CONSTANT_START,
   .byte_ctypes = CHARSET_WINDOWS_1257_COMPAT_BYTE_CTYPES,
   .wide_ctypes = 0x0,
   .wide_first = 0x0,

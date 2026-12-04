@@ -117,12 +117,13 @@ GENERATED_HEADER_RULES = {
       { script: 'tools/gen_prism_encodings.rb', args: ["--#{group}"], inputs: ['tools/prism_encodings.rb'] },
     ]
   end,
-  # A compat charset, its set of the codes that begin a constant name (for the
-  # encodings for prism), and its case mapping of strings, in sources of their own.
+  # A compat charset (with its set of the codes that begin a constant name), its
+  # case mapping of strings, in sources of their own, and the copy of the set
+  # for the encodings for prism.
   **COMPAT_CHARSETS.each_with_object({}) do |(name, (symbol, scheme)), rules|
     {
       "src/encoding/charset/generated/#{symbol.delete_prefix('ink_')}.gen.c" => [],
-      "src/encoding/charset/generated/constant_start_#{symbol.delete_prefix('ink_charset_')}.gen.c" => ['--constant-start'],
+      "src/prism/generated/constant_start_#{symbol.delete_prefix('ink_charset_')}.gen.c" => ['--constant-start'],
       "src/encoding/charset/generated/case_maps_#{symbol.delete_prefix('ink_charset_')}.gen.c" => ['--case-maps'],
     }.each do |target, option|
       rules[target] = { script: 'tools/gen_compat_charset.rb', args: [*option, UNICODE_VERSION, name, symbol, scheme],

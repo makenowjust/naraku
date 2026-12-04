@@ -105,11 +105,15 @@ typedef enum {
 // The encodings and their charsets are in tools/encodings.rb. Each encoding is
 // defined in a source of its own, apart from its charsets: a static link takes
 // only the encodings it refers to, and sources.mk lists the sources of each
-// encoding for a host that builds the encodings apart.
+// encoding for a host that builds the encodings apart. An encoding with
+// NARAKU_CONST_UNLESS_IMPORTED points to the charsets of the common sources
+// (the Unicode charsets, or the compat charset of ASCII), which such a host
+// may build into another library (`NARAKU_SHARED_DATA_IMPORTED`,
+// naraku/internal/charset.h).
 
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ascii_8bit;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_us_ascii;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf_8;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ascii_8bit;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_us_ascii;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_utf_8;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_1;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_shift_jis;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_jp;
@@ -121,18 +125,18 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp51932;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_eucjp_ms;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_jis_2004;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_shift_jis_2004;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf_16le;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf_16be;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf_32le;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf_32be;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cesu_8;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_8;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_16le;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_16be;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf8_mac;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf8_docomo;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf8_kddi;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf8_softbank;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_utf_16le;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_utf_16be;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_utf_32le;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_utf_32be;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_cesu_8;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_wtf_8;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_wtf_16le;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_wtf_16be;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_utf8_mac;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_utf8_docomo;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_utf8_kddi;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_utf8_softbank;
 
 // ---- Korean (EUC-KR, CP949)
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_kr;
@@ -181,40 +185,40 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_1254;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_1255;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_1256;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_1257;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_1258;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_windows_1258;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_windows_874;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_koi8_r;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_koi8_u;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_tis_620;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm437;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm720;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm737;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm775;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp850;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm852;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp852;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm855;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp855;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm857;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm860;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm861;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm862;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm863;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm864;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm865;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm866;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ibm869;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_cent_euro;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_croatian;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_cyrillic;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_greek;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_iceland;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_roman;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_romania;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_thai;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_turkish;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_ukraine;
-NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb1988;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ibm437;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ibm720;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ibm737;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ibm775;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_cp850;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ibm852;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_cp852;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ibm855;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_cp855;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ibm857;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ibm860;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ibm861;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ibm862;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ibm863;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ibm864;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ibm865;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ibm866;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ibm869;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_mac_cent_euro;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_mac_croatian;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_mac_cyrillic;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_mac_greek;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_mac_iceland;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_mac_roman;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_mac_romania;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_mac_thai;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_mac_turkish;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_mac_ukraine;
+NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_gb1988;
 
 // ============================================================================
 //

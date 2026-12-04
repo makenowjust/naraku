@@ -86,8 +86,7 @@ check-prism-sources: build/prism/check build/prism-minimal/check
 # - a program that parses (test/sources/syntax.c) with the common sources, the
 #   sources of the parser and those of UTF-8;
 # - the program of the encodings for prism (test/prism/sources.c) with the
-#   common sources, the sources of the parser, the sources for prism and the
-#   sets that its encodings point to (NARAKU_PRISM_ENCODING_SOURCES).
+#   common sources, the sources of the parser and the sources for prism.
 include sources.mk
 
 ENCODING_SOURCES_DIR := build/encoding-sources
@@ -113,22 +112,83 @@ $(ENCODING_SOURCES_DIR)/syntax: test/sources/syntax.c $(COMMON_OBJECTS) $(SYNTAX
 	$(Q) $@
 
 $(ENCODING_SOURCES_DIR)/prism: test/prism/sources.c $(COMMON_OBJECTS) $(SYNTAX_OBJECTS) \
-  $(call sources_objects,$(NARAKU_PRISM_SOURCES) $(NARAKU_PRISM_ENCODING_SOURCES))
+  $(call sources_objects,$(NARAKU_PRISM_SOURCES))
 	$(Q) $(MAKEDIRS) $(@D)
 	$(Q) $(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^
 	$(Q) $@
 
 ALL_LISTED_SOURCES := $(NARAKU_COMMON_SOURCES) $(ENCODING_SOURCES) $(NARAKU_SYNTAX_SOURCES) $(NARAKU_PRISM_SOURCES)
 
+# The build with NARAKU_SHARED_DATA_IMPORTED (include/naraku/internal/charset.h),
+# for a host whose libraries cannot point to the data of each other in a static
+# initializer (MSVC with DLLs): the common sources and the sources of the
+# encodings compiled with it in build/imported. `make check-encoding-sources`
+# also checks, without MSVC, that no static initializer of a source of an
+# encoding then takes the address of data that may be in another library: the
+# objects of the sources of the encodings of a base (NARAKU_ENCODING_NAME_BASE,
+# one library) refer only to the symbols they define. (The objects have only
+# data and the functions that store the addresses, so the symbols they refer
+# to are those of the initializers.) It cannot tell that MSVC compiles them,
+# but every address that is left is of the same library, which is a constant
+# for MSVC too. It also runs test/sources/imported.c with the objects of the
+# common sources and of a few encodings, built with it (calling the functions
+# of NARAKU_INIT_ENCODINGS) and without it, and compares the answers.
+IMPORTED_DIR := build/imported
+IMPORTED_FLAGS := -DNARAKU_SHARED_DATA_IMPORTED
+imported_objects = $(patsubst src/%.c,$(IMPORTED_DIR)/src/%.o,$(1))
+ENCODING_BASES := $(sort $(foreach e,$(NARAKU_ENCODINGS),$(NARAKU_ENCODING_$(e)_BASE)))
+# The sources of the encodings of the base $(1).
+base_sources = $(sort $(foreach e,$(NARAKU_ENCODINGS),$(if $(filter $(1),$(NARAKU_ENCODING_$(e)_BASE)),$(NARAKU_ENCODING_$(e)_SOURCES))))
+# The encodings of test/sources/imported.c: a Unicode encoding and a replica
+# of ASCII-8BIT (with functions of NARAKU_INIT_ENCODINGS), an encoding with its
+# own compat charset, and a replica of Shift_JIS (with the shared charset of
+# Shift_JIS).
+IMPORTED_TEST_ENCODINGS := utf_16le ibm437 iso_8859_2 mac_japanese
+IMPORTED_TEST_SOURCES := $(NARAKU_COMMON_SOURCES) $(sort $(foreach e,$(IMPORTED_TEST_ENCODINGS),$(NARAKU_ENCODING_$(e)_SOURCES)))
+
+$(IMPORTED_DIR)/src/%.o: src/%.c Makefile $(HEADERS) $(GENERATED_HEADERS)
+	$(ECHO) "compiling $@"
+	$(Q) $(MAKEDIRS) $(@D)
+	$(Q) $(CC) $(CPPFLAGS) $(IMPORTED_FLAGS) $(CFLAGS) -c -o $@ $<
+
+define imported_sources_rules
+$(IMPORTED_DIR)/check/$(1): $(call imported_objects,$(call base_sources,$(1)))
+	$$(Q) $$(MAKEDIRS) $$(@D)
+	$$(Q) nm -A -u $$^ | awk '{ print $$$$NF }' | sort -u > $$@.undefined
+	$$(Q) nm -A -g --defined-only $$^ | awk '{ print $$$$NF }' | sort -u > $$@.defined
+	$$(Q) outside=`comm -23 $$@.undefined $$@.defined`; \
+	  if [ -n "$$$$outside" ]; then echo "the encodings of $(1) point to data of another library:"; echo "$$$$outside"; exit 1; fi
+	$$(Q) touch $$@
+endef
+$(foreach b,$(ENCODING_BASES),$(eval $(call imported_sources_rules,$(b))))
+
+$(IMPORTED_DIR)/test-imported: test/sources/imported.c $(call imported_objects,$(IMPORTED_TEST_SOURCES))
+	$(Q) $(MAKEDIRS) $(@D)
+	$(Q) $(CC) $(CPPFLAGS) $(IMPORTED_FLAGS) $(CFLAGS) -o $@ $^
+
+$(IMPORTED_DIR)/test-default: test/sources/imported.c $(call sources_objects,$(IMPORTED_TEST_SOURCES))
+	$(Q) $(MAKEDIRS) $(@D)
+	$(Q) $(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^
+
+$(IMPORTED_DIR)/check/test: $(IMPORTED_DIR)/test-imported $(IMPORTED_DIR)/test-default
+	$(Q) $(MAKEDIRS) $(@D)
+	$(Q) $(IMPORTED_DIR)/test-imported > $@.imported
+	$(Q) $(IMPORTED_DIR)/test-default > $@.default
+	$(Q) if ! cmp -s $@.imported $@.default; then \
+	  echo "the answers with NARAKU_SHARED_DATA_IMPORTED differ:"; diff $@.default $@.imported | head -20; exit 1; fi
+	$(Q) touch $@
+
+.PHONY: check-imported-sources
+check-imported-sources: $(addprefix $(IMPORTED_DIR)/check/,$(ENCODING_BASES) test)
+	$(ECHO) "checked that the data of the sources of $(words $(NARAKU_ENCODINGS)) encodings point only to their library with NARAKU_SHARED_DATA_IMPORTED"
+
 .PHONY: check-encoding-sources
-check-encoding-sources: $(addprefix $(ENCODING_SOURCES_DIR)/,$(NARAKU_ENCODINGS) syntax prism)
+check-encoding-sources: $(addprefix $(ENCODING_SOURCES_DIR)/,$(NARAKU_ENCODINGS) syntax prism) check-imported-sources
 	$(ECHO) "checking that sources.mk lists the sources of src/"
 	$(Q) if [ "$(sort $(SOURCES))" != "$(sort $(ALL_LISTED_SOURCES))" ]; then \
 	  echo "sources.mk does not list the sources of src/ (rake generate)"; exit 1; fi
 	$(Q) if [ $(words $(ALL_LISTED_SOURCES)) -ne $(words $(sort $(ALL_LISTED_SOURCES))) ]; then \
 	  echo "sources.mk lists a source in two of the lists"; exit 1; fi
-	$(Q) if [ -n "$(filter-out $(ENCODING_SOURCES),$(NARAKU_PRISM_ENCODING_SOURCES))" ]; then \
-	  echo "sources.mk lists a set for prism that no encoding has"; exit 1; fi
 	$(ECHO) "linked $(words $(NARAKU_ENCODINGS)) encodings, the parser and the encodings for prism with their sources alone"
 
 # The build with the allocator of the host (`-DNARAKU_XALLOCATOR`, see
