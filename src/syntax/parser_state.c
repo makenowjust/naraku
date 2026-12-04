@@ -40,6 +40,7 @@ nk_error_t ink_parser_init(
   out_parser->class_sets = options.class_sets;
   out_parser->unicode_consistent = options.unicode_consistent;
   out_parser->strict_escapes = options.strict_escapes;
+  out_parser->grapheme_cluster_boundaries = options.grapheme_cluster_boundaries;
 
   out_parser->code_escape_brace_bytes = NULL;
   out_parser->code_escape_brace_bytes_end = NULL;

@@ -292,17 +292,31 @@ class ParserTest < Minitest::Test
     assert_equal true, result[:is_ascii_only]
   end
 
+  # `\y` and `\Y` are the boundaries of the grapheme clusters under
+  # `(*grapheme_cluster_boundaries)`, and unknown escapes otherwise.
   def test_assertion_grapheme_boundary
-    result = parse('\\y')
+    result = parse('(*grapheme_cluster_boundaries)\\y')
     assert_equal :assertion, result[:type]
     assert_equal :grapheme_boundary, result[:assertion_type]
 
-    result = parse('\\Y')
+    result = parse('\\Y', grapheme_cluster_boundaries: true)
     assert_equal :assertion, result[:type]
     assert_equal :non_grapheme_boundary, result[:assertion_type]
 
-    # In a character class, `\y` is still the character `y`.
-    assert_equal 'y', class_sexp(parse('[\\y]'))
+    # Not unknown escapes under the switch, also under `(*strict_escapes)`.
+    assert_equal [], collect_parse_warnings('(*grapheme_cluster_boundaries)\\y\\Y')
+    assert_equal :grapheme_boundary, parse('(*grapheme_cluster_boundaries)(*strict_escapes)\\y')[:assertion_type]
+
+    # In a character class, `\y` is still an unknown escape.
+    assert_equal 'y', class_sexp(parse('(*grapheme_cluster_boundaries)[\\y]'))
+  end
+
+  def test_grapheme_boundary_escapes_are_unknown_escapes_by_default
+    assert_equal 'y', parse('\\y')[:buf]
+    assert_equal 'Y', parse('\\Y')[:buf]
+    assert_equal 'y', parse('(*grapheme_cluster_boundaries=off)\\y', grapheme_cluster_boundaries: true)[:buf]
+    # The switch lasts until the end of its group.
+    assert_equal :literal, parse('(?:(*grapheme_cluster_boundaries)a)\\y')[:children].last[:type]
   end
 
   def test_assertion_begin_of_string
@@ -697,8 +711,9 @@ class ParserTest < Minitest::Test
   UNKNOWN_ESCAPES = {
     '\\p' => [0, 2], '\\pL' => [0, 2], '\\P' => [0, 2], '\\k' => [0, 2], '\\ka' => [0, 2], '\\g' => [0, 2],
     '\\ga' => [0, 2], '\\i' => [0, 2], '\\N' => [0, 2], '\\O' => [0, 2], '\\o{101}' => [0, 2], '\\Q' => [0, 2],
-    '\\E' => [0, 2], '\\80' => [0, 2], '\\91' => [0, 2], '[\\R]' => [1, 2], '[\\X]' => [1, 2], '[\\G]' => [1, 2],
-    '[\\A]' => [1, 2], '[\\K]' => [1, 2], '[\\y]' => [1, 2], '[\\k]' => [1, 2], '[\\8]' => [1, 2], '[\\pL]' => [1, 2]
+    '\\E' => [0, 2], '\\80' => [0, 2], '\\91' => [0, 2], '\\y' => [0, 2], '\\Y' => [0, 2], '[\\R]' => [1, 2],
+    '[\\X]' => [1, 2], '[\\G]' => [1, 2], '[\\A]' => [1, 2], '[\\K]' => [1, 2], '[\\y]' => [1, 2], '[\\k]' => [1, 2],
+    '[\\8]' => [1, 2], '[\\pL]' => [1, 2]
   }.freeze
 
   def test_warning_for_unknown_escapes
@@ -723,7 +738,7 @@ class ParserTest < Minitest::Test
   end
 
   def test_escapes_of_other_characters_have_no_warning
-    ['\\!', '\\-', '\\_', "\\\u3042", '[\\!]', '(a)\\1', '\\12', '[\\1]', '\\y', '\\x41', '[\\b]'].each do |pattern|
+    ['\\!', '\\-', '\\_', "\\\u3042", '[\\!]', '(a)\\1', '\\12', '[\\1]', '\\x41', '[\\b]'].each do |pattern|
       assert_equal [], collect_parse_warnings(pattern), pattern
       parse(pattern, strict_escapes: true)
     end
@@ -1514,7 +1529,7 @@ class ParserTest < Minitest::Test
 
   # The nodes that read characters have the charset of their position.
   def test_unicode_consistent_charset_mode_of_nodes
-    ['a', '[a]', '\\w', '\\p{Alpha}', '\\X', '\\b', '\\y'].each do |atom|
+    ['a', '[a]', '\\w', '\\p{Alpha}', '\\X', '\\b', '(*grapheme_cluster_boundaries)\\y'].each do |atom|
       assert_equal :compat, parse(atom)[:charset_mode], atom
       assert_equal :consistent, parse("(*unicode_consistent)#{atom}")[:charset_mode], atom
       assert_equal :consistent, parse(atom, unicode_consistent: true)[:charset_mode], atom

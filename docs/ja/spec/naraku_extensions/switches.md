@@ -16,6 +16,7 @@ Regexp.new('(*class_sets)a')   # => RegexpError (target of repeat operator is no
 - `(*class_sets)`: 文字クラスを文字と文字列の集合として扱います ([文字クラス](../classes.md))。
 - `(*unicode_consistent)`: Unicodeでないエンコーディングで、一貫したcharsetを使います ([エンコーディング](../encoding.md))。
 - `(*strict_escapes)`: 英数字の未知のエスケープをエラーにします ([文字](../characters.md#未知のエスケープ))。
+- `(*grapheme_cluster_boundaries)`: `\y` と `\Y` を書記素クラスタの境界のアサーションにします ([`grapheme_boundary_escapes`](./grapheme_boundary_escapes.md))。
 
 値を選ぶスイッチは `(*名前=値)` と書きます。
 

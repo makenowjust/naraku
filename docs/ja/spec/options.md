@@ -67,6 +67,7 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 | `(*class_sets)` | 文字クラスを文字と文字の列の集合として扱う ([文字クラス](./classes.md#文字の列を含む集合-class_sets)) |
 | `(*unicode_consistent)` | Unicodeでないエンコーディングで、Unicodeへの対応から作ったcharsetを使う ([エンコーディング](./encoding.md)) |
 | `(*strict_escapes)` | 英数字の未知のエスケープをエラーにする ([文字](./characters.md#未知のエスケープ)) |
+| `(*grapheme_cluster_boundaries)` | `\y` を書記素クラスタの境界に、`\Y` を境界でない位置にマッチさせる ([アサーション](./assertions.md#書記素クラスタの境界)) |
 | `(*case_fold=値)` | `i` のcase foldingの種類を選ぶ。`full` (完全。デフォルト) か `simple` (単純) ([大文字・小文字を区別しないマッチ](./case-folding.md#case-folding)) |
 | `(*case_fold_locale=値)` | `i` のcase foldingのロケールを選ぶ。`none` (デフォルト)、`tr`、`az`、`lt`、`ascii` のどれか ([大文字・小文字を区別しないマッチ](./case-folding.md#case-folding)) |
 

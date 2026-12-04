@@ -949,6 +949,7 @@ struct nk_parser {
   bool class_sets;
   bool unicode_consistent;
   bool strict_escapes;
+  bool grapheme_cluster_boundaries;
   nk_case_fold_t case_fold;
   nk_resource_limits_t limits;
   uintptr_t stack_base;
@@ -993,6 +994,7 @@ typedef struct {
   bool class_sets;
   bool unicode_consistent;
   bool strict_escapes;
+  bool grapheme_cluster_boundaries;
   nk_case_fold_t case_fold;
   nk_resource_limits_t limits;
   uintptr_t stack_base;

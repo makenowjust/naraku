@@ -71,22 +71,31 @@
 
 ## 書記素クラスタの境界
 
-`\y` は書記素クラスタの境界にマッチします。
+`(*grapheme_cluster_boundaries)` のもとでは、`\y` は書記素クラスタの境界にマッチします。
 `\Y` は境界でない位置にマッチします。
 文字列の始めと終わりは境界です。
 書記素クラスタの区切り方は `\X` と同じです ([文字](./characters.md#書記素クラスタ))。
 
+スイッチのないところでは、`\y` と `\Y` は[未知のエスケープ](./characters.md#未知のエスケープ)で、文字 `y` と `Y` にマッチします。
+スイッチがあれば、`(*strict_escapes)` のもとでもエラーになりません。
+文字クラスの中の `\y` と `\Y` は、スイッチのもとでも未知のエスケープです。
+
 > **テストケース**: `grapheme_boundary`
 >
-> * `/\y/ =~ "a"` => MATCH `[(0, 0)]` (onigmo=NO MATCH)
-> * `/\y/ =~ ""` => MATCH `[(0, 0)]` (onigmo=NO MATCH)
-> * `/\Y/ =~ ""` => NO MATCH
-> * `/a\yb/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
-> * `/e\Y/ =~ "é"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
-> * `/e\ý/ =~ "é"` => NO MATCH
-> * `/\r\Y\n/ =~ "\r\n"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/(*grapheme_cluster_boundaries)\y/ =~ "a"` => MATCH `[(0, 0)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*grapheme_cluster_boundaries)\y/ =~ ""` => MATCH `[(0, 0)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*grapheme_cluster_boundaries)\Y/ =~ ""` => NO MATCH
+> * `/(*grapheme_cluster_boundaries)a\yb/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*grapheme_cluster_boundaries)e\Y/ =~ "é"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*grapheme_cluster_boundaries)e\ý/ =~ "é"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*grapheme_cluster_boundaries)\r\Y\n/ =~ "\r\n"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*grapheme_cluster_boundaries)(*strict_escapes)\y/ =~ "a"` => MATCH `[(0, 0)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*grapheme_cluster_boundaries)[\y]/ =~ "y"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/\y/ =~ "y"` => MATCH `[(0, 1)]`
+> * `/\Y/ =~ "Y"` => MATCH `[(0, 1)]`
+> * `/(*strict_escapes)\y/ =~ "y"` => ERROR `UNKNOWN_ESCAPE`
 >
-> いまのRubyでは、`\y` と `\Y` は未知のエスケープとして文字 `y` と `Y` にマッチします ([`grapheme_boundary_escapes`](./naraku_extensions/grapheme_boundary_escapes.md))。
+> 書記素クラスタの境界の `\y` と `\Y` は、Narakuの拡張です ([`grapheme_boundary_escapes`](./naraku_extensions/grapheme_boundary_escapes.md))。
 
 ## 先読みと後読み
 

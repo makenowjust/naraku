@@ -409,8 +409,8 @@ typedef enum {
   NK_ASSERTION_TYPE_BEGIN_OF_MATCHING,      // `\G`
   NK_ASSERTION_TYPE_WORD_BOUNDARY,          // `\b`
   NK_ASSERTION_TYPE_NON_WORD_BOUNDARY,      // `\B`
-  NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY,      // `\y`
-  NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY,  // `\Y`
+  NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY,      // `\y` under `(*grapheme_cluster_boundaries)`
+  NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY,  // `\Y` under `(*grapheme_cluster_boundaries)`
   NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD,     // `(?=...)`
   NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD,     // `(?!...)`
   NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND,    // `(?<=...)`
@@ -626,6 +626,7 @@ struct nk_parser {
   bool class_sets;
   bool unicode_consistent;
   bool strict_escapes;
+  bool grapheme_cluster_boundaries;
   nk_case_fold_t case_fold;
 
   nk_resource_limits_t limits;
@@ -691,9 +692,10 @@ typedef struct {
 
   // The switches, as if the pattern began with them (e.g., from a magic
   // comment of the host). A switch in the pattern overrides them.
-  bool class_sets;          // corresponds to `(*class_sets)`
-  bool unicode_consistent;  // corresponds to `(*unicode_consistent)`
-  bool strict_escapes;      // corresponds to `(*strict_escapes)`
+  bool class_sets;                   // corresponds to `(*class_sets)`
+  bool unicode_consistent;           // corresponds to `(*unicode_consistent)`
+  bool strict_escapes;               // corresponds to `(*strict_escapes)`
+  bool grapheme_cluster_boundaries;  // corresponds to `(*grapheme_cluster_boundaries)`
   // corresponds to `(*case_fold=...)` (the mode) and `(*case_fold_locale=...)`
   // (the locale)
   nk_case_fold_t case_fold;
@@ -717,6 +719,7 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
     .class_sets = false,
     .unicode_consistent = false,
     .strict_escapes = false,
+    .grapheme_cluster_boundaries = false,
     .case_fold = {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_NONE},
     .limits = nk_resource_limits_default(),
     .stack_base = 0,
