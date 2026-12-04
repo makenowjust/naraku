@@ -96,6 +96,11 @@ typedef enum {
 //
 // ============================================================================
 
+// The encodings and their charsets are in tools/encodings.rb. Each encoding is
+// defined in a source of its own, apart from its charsets: a static link takes
+// only the encodings it refers to, and sources.mk lists the sources of each
+// encoding for a host that builds the encodings apart.
+
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ascii_8bit;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_us_ascii;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf_8;
@@ -123,18 +128,17 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf8_docomo;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf8_kddi;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf8_softbank;
 
-// ---- Korean (EUC-KR, CP949): src/encoding/family/korean.c
+// ---- Korean (EUC-KR, CP949)
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_kr;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp949;
 
-// ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): src/encoding/family/simplified_chinese.c
+// ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb2312;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb12345;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gbk;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb18030;
 
-// ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW):
-// src/encoding/family/traditional_chinese.c
+// ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_big5;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp950;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_big5_hkscs;
@@ -142,13 +146,13 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp951;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_big5_uao;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_tw;
 
-// ---- Special (MacJapanese, Emacs-Mule): src/encoding/family/special.c
+// ---- Special (MacJapanese, Emacs-Mule)
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_mac_japanese;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_emacs_mule;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_stateless_iso_2022_jp;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_stateless_iso_2022_jp_kddi;
 
-// ---- Single-byte (the remaining single-byte encodings): src/encoding/family/single_byte.c
+// ---- Single-byte (the remaining single-byte encodings)
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_2;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_3;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_iso_8859_4;

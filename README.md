@@ -26,6 +26,13 @@ The headers are in `include/` (compile with `-Iinclude`): `naraku.h` includes
 the public headers of `include/naraku/`, and `naraku_prism.h` is the header for
 prism. The headers of `include/naraku/internal/` are not a part of the API.
 
+A host that builds the encodings apart (e.g. each in a library loaded on
+demand) takes the sources from `sources.mk`, a fragment of a Makefile generated
+from `tools/encodings.rb`: the common sources, and the sources of each encoding
+besides them. When they go into several shared libraries, the host defines
+`NARAKU_SHARED_DATA` (`include/naraku/internal/charset.h`) so that the charsets
+are visible between them.
+
 The same through Rake, the task runner of the development (`bundle install` first):
 
 ```sh
@@ -73,6 +80,8 @@ bundle exec rake format       # format:c (clang-format) and format:ruby (RuboCop
   (`CONVERTER_RUBY` is the command of the Ruby to run).
 - `rake lint:prism_sources`: the sources of Naraku for prism build and link alone, with all the encodings for prism
   and with only those of prism's minimal build (`ruby tools/prism_encodings.rb --sources` and `--minimal-sources`).
+- `rake lint:encoding_sources`: `sources.mk` lists the sources of `src/`, and each encoding links with the common
+  sources and its own alone, without the other encodings.
 - `rake lint:headers`: the public headers compile without the internal ones.
 - `rake lint:xallocator`: the sources built with `-DNARAKU_XALLOCATOR` allocate and free only through the macros
   of the host, with the sizes of the blocks, and free every block, also when an allocation fails (`test/xallocator`).

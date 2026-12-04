@@ -1,0 +1,342 @@
+# frozen_string_literal: true
+
+# The charsets and the encodings of Naraku: the tables that the Rakefile and
+# `tools/gen_encodings.rb` generate the sources from.
+#
+# Each encoding is a source of its own (`src/encoding/generated/encoding_NAME.gen.c`),
+# and so is each of its charsets and its case mapping of strings
+# (`src/encoding/charset/generated/`), so that a host can build each encoding
+# apart from the others (e.g. in a library loaded on demand) and a static link
+# takes only the encodings it refers to. `sources.mk` lists the sources of each
+# encoding and the common ones.
+
+# Compat charsets (the default charsets of the non-Unicode encodings,
+# compatible with Onigmo): name => [C symbol, scheme]. They are made from the
+# correct data (the UCD and `tools/compat/mappings`) and the quirks of Onigmo
+# kept for compatibility (`tools/compat_rules.rb`).
+COMPAT_CHARSETS = {
+  'ascii' => %w[ink_charset_ascii NK_SCHEME_US_ASCII],
+  'iso_8859_1' => %w[ink_charset_iso_8859_1_compat NK_SCHEME_SINGLE_BYTE],
+  'shift_jis' => %w[ink_charset_shift_jis_compat NK_SCHEME_SHIFT_JIS],
+  'euc_jp' => %w[ink_charset_euc_jp_compat NK_SCHEME_EUC_JP],
+  'windows_31j' => %w[ink_charset_windows_31j_compat NK_SCHEME_SHIFT_JIS],
+  # ---- Korean (EUC-KR, CP949): tools/compat/korean.rb
+  'euc_kr' => %w[ink_charset_euc_kr_compat NK_SCHEME_EUC_KR],
+  'cp949' => %w[ink_charset_cp949_compat NK_SCHEME_CP949],
+
+  # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): tools/compat/simplified_chinese.rb
+  'gb2312' => %w[ink_charset_gb2312_compat NK_SCHEME_EUC_KR],
+  'gb12345' => %w[ink_charset_gb12345_compat NK_SCHEME_EUC_KR],
+  'gbk' => %w[ink_charset_gbk_compat NK_SCHEME_GBK],
+  'gb18030' => %w[ink_charset_gb18030_compat NK_SCHEME_GB18030],
+
+  # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): tools/compat/traditional_chinese.rb
+  'big5' => %w[ink_charset_big5_compat NK_SCHEME_BIG5],
+  'big5_hkscs' => %w[ink_charset_big5_hkscs_compat NK_SCHEME_BIG5_HKSCS],
+  'big5_uao' => %w[ink_charset_big5_uao_compat NK_SCHEME_BIG5_UAO],
+  'euc_tw' => %w[ink_charset_euc_tw_compat NK_SCHEME_EUC_TW],
+
+  # ---- Special (MacJapanese, Emacs-Mule): tools/compat/special.rb
+  'emacs_mule' => %w[ink_charset_emacs_mule_compat NK_SCHEME_EMACS_MULE],
+
+  # ---- Single-byte (the remaining single-byte encodings): tools/compat/single_byte.rb
+
+  'iso_8859_2' => %w[ink_charset_iso_8859_2_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_3' => %w[ink_charset_iso_8859_3_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_4' => %w[ink_charset_iso_8859_4_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_5' => %w[ink_charset_iso_8859_5_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_6' => %w[ink_charset_iso_8859_6_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_7' => %w[ink_charset_iso_8859_7_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_8' => %w[ink_charset_iso_8859_8_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_9' => %w[ink_charset_iso_8859_9_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_10' => %w[ink_charset_iso_8859_10_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_11' => %w[ink_charset_iso_8859_11_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_13' => %w[ink_charset_iso_8859_13_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_14' => %w[ink_charset_iso_8859_14_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_15' => %w[ink_charset_iso_8859_15_compat NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_16' => %w[ink_charset_iso_8859_16_compat NK_SCHEME_SINGLE_BYTE],
+  'koi8_r' => %w[ink_charset_koi8_r_compat NK_SCHEME_SINGLE_BYTE],
+  'koi8_u' => %w[ink_charset_koi8_u_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_1250' => %w[ink_charset_windows_1250_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_1251' => %w[ink_charset_windows_1251_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_1252' => %w[ink_charset_windows_1252_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_1253' => %w[ink_charset_windows_1253_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_1254' => %w[ink_charset_windows_1254_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_1255' => %w[ink_charset_windows_1255_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_1256' => %w[ink_charset_windows_1256_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_1257' => %w[ink_charset_windows_1257_compat NK_SCHEME_SINGLE_BYTE],
+  'windows_874' => %w[ink_charset_windows_874_compat NK_SCHEME_SINGLE_BYTE],
+}.freeze
+
+# Consistent charsets of non-Unicode encodings (used under `(*unicode_consistent)`):
+# name => [C symbol, scheme]. They are the table from codes to Unicode of the
+# correct data and the case folding restricted to the charset.
+CONSISTENT_CHARSETS = {
+  'iso_8859_1' => %w[ink_charset_iso_8859_1_consistent NK_SCHEME_SINGLE_BYTE],
+  'shift_jis' => %w[ink_charset_shift_jis_consistent NK_SCHEME_SHIFT_JIS],
+  'euc_jp' => %w[ink_charset_euc_jp_consistent NK_SCHEME_EUC_JP],
+  'windows_31j' => %w[ink_charset_windows_31j_consistent NK_SCHEME_SHIFT_JIS],
+  'sjis_docomo' => %w[ink_charset_sjis_docomo_consistent NK_SCHEME_SHIFT_JIS],
+  'sjis_kddi' => %w[ink_charset_sjis_kddi_consistent NK_SCHEME_SHIFT_JIS],
+  'sjis_softbank' => %w[ink_charset_sjis_softbank_consistent NK_SCHEME_SHIFT_JIS],
+  'utf8_docomo' => %w[ink_charset_utf8_docomo_consistent NK_SCHEME_UTF_8],
+  'utf8_kddi' => %w[ink_charset_utf8_kddi_consistent NK_SCHEME_UTF_8],
+  'utf8_softbank' => %w[ink_charset_utf8_softbank_consistent NK_SCHEME_UTF_8],
+  'cp51932' => %w[ink_charset_cp51932_consistent NK_SCHEME_EUC_JP],
+  'eucjp_ms' => %w[ink_charset_eucjp_ms_consistent NK_SCHEME_EUC_JP],
+  'euc_jis_2004' => %w[ink_charset_euc_jis_2004_consistent NK_SCHEME_EUC_JP],
+  'shift_jis_2004' => %w[ink_charset_shift_jis_2004_consistent NK_SCHEME_SHIFT_JIS],
+  # ---- Korean (EUC-KR, CP949): tools/compat/korean.rb
+  'euc_kr' => %w[ink_charset_euc_kr_consistent NK_SCHEME_EUC_KR],
+  'cp949' => %w[ink_charset_cp949_consistent NK_SCHEME_CP949],
+
+  # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): tools/compat/simplified_chinese.rb
+  'gb2312' => %w[ink_charset_gb2312_consistent NK_SCHEME_EUC_KR],
+  'gb12345' => %w[ink_charset_gb12345_consistent NK_SCHEME_EUC_KR],
+  'gbk' => %w[ink_charset_gbk_consistent NK_SCHEME_GBK],
+  'gb18030_2022' => %w[ink_charset_gb18030_consistent NK_SCHEME_GB18030],
+
+  # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): tools/compat/traditional_chinese.rb
+  'big5' => %w[ink_charset_big5_consistent NK_SCHEME_BIG5],
+  'cp950' => %w[ink_charset_cp950_consistent NK_SCHEME_BIG5],
+  'big5_hkscs' => %w[ink_charset_big5_hkscs_consistent NK_SCHEME_BIG5_HKSCS],
+  'cp951' => %w[ink_charset_cp951_consistent NK_SCHEME_BIG5_HKSCS],
+  'big5_uao' => %w[ink_charset_big5_uao_consistent NK_SCHEME_BIG5_UAO],
+  'euc_tw' => %w[ink_charset_euc_tw_consistent NK_SCHEME_EUC_TW],
+
+  # ---- Special (MacJapanese, Emacs-Mule): tools/compat/special.rb
+  'mac_japanese' => %w[ink_charset_mac_japanese_consistent NK_SCHEME_SHIFT_JIS],
+  'emacs_mule' => %w[ink_charset_emacs_mule_consistent NK_SCHEME_EMACS_MULE],
+  'stateless_iso_2022_jp' => %w[ink_charset_stateless_iso_2022_jp_consistent NK_SCHEME_EMACS_MULE],
+  'stateless_iso_2022_jp_kddi' => %w[ink_charset_stateless_iso_2022_jp_kddi_consistent NK_SCHEME_EMACS_MULE],
+
+  # ---- Single-byte (the remaining single-byte encodings): tools/compat/single_byte.rb
+
+  'iso_8859_2' => %w[ink_charset_iso_8859_2_consistent NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_3' => %w[ink_charset_iso_8859_3_consistent NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_4' => %w[ink_charset_iso_8859_4_consistent NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_5' => %w[ink_charset_iso_8859_5_consistent NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_6' => %w[ink_charset_iso_8859_6_consistent NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_7' => %w[ink_charset_iso_8859_7_consistent NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_8' => %w[ink_charset_iso_8859_8_consistent NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_9' => %w[ink_charset_iso_8859_9_consistent NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_10' => %w[ink_charset_iso_8859_10_consistent NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_11' => %w[ink_charset_iso_8859_11_consistent NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_13' => %w[ink_charset_iso_8859_13_consistent NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_14' => %w[ink_charset_iso_8859_14_consistent NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_15' => %w[ink_charset_iso_8859_15_consistent NK_SCHEME_SINGLE_BYTE],
+  'iso_8859_16' => %w[ink_charset_iso_8859_16_consistent NK_SCHEME_SINGLE_BYTE],
+  'windows_1250' => %w[ink_charset_windows_1250_consistent NK_SCHEME_SINGLE_BYTE],
+  'windows_1251' => %w[ink_charset_windows_1251_consistent NK_SCHEME_SINGLE_BYTE],
+  'windows_1252' => %w[ink_charset_windows_1252_consistent NK_SCHEME_SINGLE_BYTE],
+  'windows_1253' => %w[ink_charset_windows_1253_consistent NK_SCHEME_SINGLE_BYTE],
+  'windows_1254' => %w[ink_charset_windows_1254_consistent NK_SCHEME_SINGLE_BYTE],
+  'windows_1255' => %w[ink_charset_windows_1255_consistent NK_SCHEME_SINGLE_BYTE],
+  'windows_1256' => %w[ink_charset_windows_1256_consistent NK_SCHEME_SINGLE_BYTE],
+  'windows_1257' => %w[ink_charset_windows_1257_consistent NK_SCHEME_SINGLE_BYTE],
+  'windows_1258' => %w[ink_charset_windows_1258_consistent NK_SCHEME_SINGLE_BYTE],
+  'windows_874' => %w[ink_charset_windows_874_consistent NK_SCHEME_SINGLE_BYTE],
+  'koi8_r' => %w[ink_charset_koi8_r_consistent NK_SCHEME_SINGLE_BYTE],
+  'koi8_u' => %w[ink_charset_koi8_u_consistent NK_SCHEME_SINGLE_BYTE],
+  'tis_620' => %w[ink_charset_tis_620_consistent NK_SCHEME_SINGLE_BYTE],
+  'ibm437' => %w[ink_charset_ibm437_consistent NK_SCHEME_SINGLE_BYTE],
+  'ibm720' => %w[ink_charset_ibm720_consistent NK_SCHEME_SINGLE_BYTE],
+  'ibm737' => %w[ink_charset_ibm737_consistent NK_SCHEME_SINGLE_BYTE],
+  'ibm775' => %w[ink_charset_ibm775_consistent NK_SCHEME_SINGLE_BYTE],
+  'cp850' => %w[ink_charset_cp850_consistent NK_SCHEME_SINGLE_BYTE],
+  'ibm852' => %w[ink_charset_ibm852_consistent NK_SCHEME_SINGLE_BYTE],
+  'cp852' => %w[ink_charset_cp852_consistent NK_SCHEME_SINGLE_BYTE],
+  'ibm855' => %w[ink_charset_ibm855_consistent NK_SCHEME_SINGLE_BYTE],
+  'cp855' => %w[ink_charset_cp855_consistent NK_SCHEME_SINGLE_BYTE],
+  'ibm857' => %w[ink_charset_ibm857_consistent NK_SCHEME_SINGLE_BYTE],
+  'ibm860' => %w[ink_charset_ibm860_consistent NK_SCHEME_SINGLE_BYTE],
+  'ibm861' => %w[ink_charset_ibm861_consistent NK_SCHEME_SINGLE_BYTE],
+  'ibm862' => %w[ink_charset_ibm862_consistent NK_SCHEME_SINGLE_BYTE],
+  'ibm863' => %w[ink_charset_ibm863_consistent NK_SCHEME_SINGLE_BYTE],
+  'ibm864' => %w[ink_charset_ibm864_consistent NK_SCHEME_SINGLE_BYTE],
+  'ibm865' => %w[ink_charset_ibm865_consistent NK_SCHEME_SINGLE_BYTE],
+  'ibm866' => %w[ink_charset_ibm866_consistent NK_SCHEME_SINGLE_BYTE],
+  'ibm869' => %w[ink_charset_ibm869_consistent NK_SCHEME_SINGLE_BYTE],
+  'mac_cent_euro' => %w[ink_charset_mac_cent_euro_consistent NK_SCHEME_SINGLE_BYTE],
+  'mac_croatian' => %w[ink_charset_mac_croatian_consistent NK_SCHEME_SINGLE_BYTE],
+  'mac_cyrillic' => %w[ink_charset_mac_cyrillic_consistent NK_SCHEME_SINGLE_BYTE],
+  'mac_greek' => %w[ink_charset_mac_greek_consistent NK_SCHEME_SINGLE_BYTE],
+  'mac_iceland' => %w[ink_charset_mac_iceland_consistent NK_SCHEME_SINGLE_BYTE],
+  'mac_roman' => %w[ink_charset_mac_roman_consistent NK_SCHEME_SINGLE_BYTE],
+  'mac_romania' => %w[ink_charset_mac_romania_consistent NK_SCHEME_SINGLE_BYTE],
+  'mac_thai' => %w[ink_charset_mac_thai_consistent NK_SCHEME_SINGLE_BYTE],
+  'mac_turkish' => %w[ink_charset_mac_turkish_consistent NK_SCHEME_SINGLE_BYTE],
+  'mac_ukraine' => %w[ink_charset_mac_ukraine_consistent NK_SCHEME_SINGLE_BYTE],
+  'gb1988' => %w[ink_charset_gb1988_consistent NK_SCHEME_SINGLE_BYTE],
+}.freeze
+
+# The charsets in the common sources (not of an encoding): the Unicode
+# charsets (`src/encoding/charset/unicode_ctype.c`), and the compat charset of
+# ASCII and its case mapping of strings, which the operations of every encoding
+# use (the case folding with `NK_CASE_FOLD_LOCALE_ASCII`).
+COMMON_CHARSETS = %w[ink_charset_unicode ink_charset_unicode_ascii ink_charset_ascii].freeze
+
+# The encodings (`nk_encoding_NAME`, include/naraku/encoding.h): NAME => [the
+# name in Ruby, scheme, compat charset, consistent charset, the compat charset
+# whose case mapping of strings it has (`-`: none; the charsets that map
+# through Unicode)]. The charsets are their symbols without `ink_charset_`.
+#
+# A replica in Ruby has the compat charset (and the case mapping of strings) of
+# the encoding it replicates, as Onigmo, and its own consistent charset.
+ENCODINGS = {
+  # The consistent charset of US-ASCII and ASCII-8BIT is the Unicode charset
+  # limited to 0x00..0x7F (the bytes 0x80..0xFF of ASCII-8BIT are Cn).
+  'ascii_8bit' => %w[ASCII-8BIT NK_SCHEME_SINGLE_BYTE ascii unicode_ascii ascii],
+  'us_ascii' => %w[US-ASCII NK_SCHEME_US_ASCII ascii unicode_ascii ascii],
+  'utf_8' => %w[UTF-8 NK_SCHEME_UTF_8 unicode unicode -],
+  'iso_8859_1' => %w[ISO-8859-1 NK_SCHEME_SINGLE_BYTE iso_8859_1_compat iso_8859_1_consistent iso_8859_1_compat],
+  'shift_jis' => %w[Shift_JIS NK_SCHEME_SHIFT_JIS shift_jis_compat shift_jis_consistent shift_jis_compat],
+  'euc_jp' => %w[EUC-JP NK_SCHEME_EUC_JP euc_jp_compat euc_jp_consistent euc_jp_compat],
+  'windows_31j' => %w[Windows-31J NK_SCHEME_SHIFT_JIS windows_31j_compat windows_31j_consistent windows_31j_compat],
+  # The replicas of Windows-31J in Ruby (the Shift_JIS of the Japanese mobile
+  # carriers): their own consistent charsets with their emoji.
+  'sjis_docomo' => %w[SJIS-DoCoMo NK_SCHEME_SHIFT_JIS windows_31j_compat sjis_docomo_consistent windows_31j_compat],
+  'sjis_kddi' => %w[SJIS-KDDI NK_SCHEME_SHIFT_JIS windows_31j_compat sjis_kddi_consistent windows_31j_compat],
+  'sjis_softbank' => %w[SJIS-SoftBank NK_SCHEME_SHIFT_JIS windows_31j_compat sjis_softbank_consistent windows_31j_compat],
+  # The replicas of EUC-JP in Ruby.
+  'cp51932' => %w[CP51932 NK_SCHEME_EUC_JP euc_jp_compat cp51932_consistent euc_jp_compat],
+  'eucjp_ms' => %w[eucJP-ms NK_SCHEME_EUC_JP euc_jp_compat eucjp_ms_consistent euc_jp_compat],
+  'euc_jis_2004' => %w[EUC-JIS-2004 NK_SCHEME_EUC_JP euc_jp_compat euc_jis_2004_consistent euc_jp_compat],
+  # Shift_JIS-2004 (the Shift_JIS scheme with JIS X 0201 katakana and JIS X 0213
+  # planes 1 and 2, sharing the charset components of EUC-JIS-2004, so that the
+  # characters of JIS X 0213 have an encoding of the Shift_JIS form) is not in
+  # Ruby: it has no Onigmo behavior to keep, so its compat charset is the
+  # consistent one.
+  'shift_jis_2004' => %w[Shift_JIS-2004 NK_SCHEME_SHIFT_JIS shift_jis_2004_consistent shift_jis_2004_consistent -],
+  'utf_16le' => %w[UTF-16LE NK_SCHEME_UTF_16LE unicode unicode -],
+  'utf_16be' => %w[UTF-16BE NK_SCHEME_UTF_16BE unicode unicode -],
+  'utf_32le' => %w[UTF-32LE NK_SCHEME_UTF_32LE unicode unicode -],
+  'utf_32be' => %w[UTF-32BE NK_SCHEME_UTF_32BE unicode unicode -],
+  'cesu_8' => %w[CESU-8 NK_SCHEME_CESU_8 unicode unicode -],
+  'wtf_8' => %w[WTF-8 NK_SCHEME_WTF_8 unicode unicode -],
+  'wtf_16le' => %w[WTF-16LE NK_SCHEME_WTF_16LE unicode unicode -],
+  'wtf_16be' => %w[WTF-16BE NK_SCHEME_WTF_16BE unicode unicode -],
+  # UTF8-MAC (a replica of UTF-8 in Ruby, which differs only in the conversion
+  # from and to UTF-8: NFD and NFC) is UTF-8.
+  'utf8_mac' => %w[UTF8-MAC NK_SCHEME_UTF_8 unicode unicode -],
+  # The UTF-8 of the Japanese mobile carriers (replicas of UTF-8 in Ruby): the
+  # compat charset of UTF-8 (the private use characters of the emoji are Co),
+  # and their own consistent charsets, which map the private use characters of
+  # their emoji as the consistent charsets of their Shift_JIS.
+  'utf8_docomo' => %w[UTF8-DoCoMo NK_SCHEME_UTF_8 unicode utf8_docomo_consistent -],
+  'utf8_kddi' => %w[UTF8-KDDI NK_SCHEME_UTF_8 unicode utf8_kddi_consistent -],
+  'utf8_softbank' => %w[UTF8-SoftBank NK_SCHEME_UTF_8 unicode utf8_softbank_consistent -],
+
+  # ---- Korean (EUC-KR, CP949)
+  # EUC-KR: KS X 1001 in the EUC form (KSX1001.TXT, with the alignments
+  # euc-kr-0xa2e6-euro-sign and euc-kr-0xa2e7-registered-sign).
+  'euc_kr' => %w[EUC-KR NK_SCHEME_EUC_KR euc_kr_compat euc_kr_consistent euc_kr_compat],
+  # CP949 (Unified Hangul Code): Microsoft's CP949.TXT. The single byte 0x80 is
+  # a valid character without a Unicode mapping.
+  'cp949' => %w[CP949 NK_SCHEME_CP949 cp949_compat cp949_consistent cp949_compat],
+
+  # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
+  # GB2312 (EUC-CN) and GB12345: replicas of EUC-KR in Ruby (the EUC-KR
+  # scheme, and the compat charset of the CJK quirk on it); their consistent
+  # charsets are from GB2312.TXT and GB12345.TXT.
+  'gb2312' => %w[GB2312 NK_SCHEME_EUC_KR gb2312_compat gb2312_consistent gb2312_compat],
+  'gb12345' => %w[GB12345 NK_SCHEME_EUC_KR gb12345_compat gb12345_consistent gb12345_compat],
+  # GBK (CP936): CP936.TXT, separate from GB18030 (as Ruby's GBK converter).
+  'gbk' => %w[GBK NK_SCHEME_GBK gbk_compat gbk_consistent gbk_compat],
+  # GB18030: GB 18030-2022 with the UTC recommendation L2/23-003; the
+  # four-byte codes by the linear ranges.
+  'gb18030' => %w[GB18030 NK_SCHEME_GB18030 gb18030_compat gb18030_consistent gb18030_compat],
+
+  # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
+  'big5' => %w[Big5 NK_SCHEME_BIG5 big5_compat big5_consistent big5_compat],
+  # CP950 (a replica of Big5 in Ruby): its own consistent charset (Microsoft's CP950).
+  'cp950' => %w[CP950 NK_SCHEME_BIG5 big5_compat cp950_consistent big5_compat],
+  'big5_hkscs' => %w[Big5-HKSCS NK_SCHEME_BIG5_HKSCS big5_hkscs_compat big5_hkscs_consistent big5_hkscs_compat],
+  # CP951 (a replica of Big5-HKSCS in Ruby): its own consistent charset (CP950
+  # with the characters of HKSCS-2001 that ISO/IEC 10646-1:2000 has).
+  'cp951' => %w[CP951 NK_SCHEME_BIG5_HKSCS big5_hkscs_compat cp951_consistent big5_hkscs_compat],
+  'big5_uao' => %w[Big5-UAO NK_SCHEME_BIG5_UAO big5_uao_compat big5_uao_consistent big5_uao_compat],
+  'euc_tw' => %w[EUC-TW NK_SCHEME_EUC_TW euc_tw_compat euc_tw_consistent euc_tw_compat],
+
+  # ---- Special (MacJapanese, Emacs-Mule)
+  # MacJapanese (a replica of Shift_JIS in Ruby): its own consistent charset
+  # from Apple's JAPANESE.TXT (MacJapanese has no converter in Ruby;
+  # tools/compat/special.rb).
+  'mac_japanese' => %w[MacJapanese NK_SCHEME_SHIFT_JIS shift_jis_compat mac_japanese_consistent shift_jis_compat],
+  # Emacs-Mule: the compat charset (emacs-mule-multibyte-word-graph-print-only),
+  # and the consistent charset of the slots of its leading codes, filled with
+  # the charset components of the other encodings (Emacs-Mule has no mapping
+  # table of its own: a leading code tells the character set of the bytes after it).
+  'emacs_mule' => %w[Emacs-Mule NK_SCHEME_EMACS_MULE emacs_mule_compat emacs_mule_consistent emacs_mule_compat],
+  # stateless-ISO-2022-JP (a replica of Emacs-Mule in Ruby): its own consistent
+  # charset (ASCII and JIS X 0208, as Ruby's converters).
+  'stateless_iso_2022_jp' => %w[
+    stateless-ISO-2022-JP NK_SCHEME_EMACS_MULE emacs_mule_compat stateless_iso_2022_jp_consistent emacs_mule_compat
+  ],
+  # stateless-ISO-2022-JP-KDDI (a replica of stateless-ISO-2022-JP in Ruby): its
+  # own consistent charset (SJIS-KDDI in the JIS form, with the emoji of KDDI at
+  # the JIS rows 85..91 by KDDI's list).
+  'stateless_iso_2022_jp_kddi' => %w[
+    stateless-ISO-2022-JP-KDDI NK_SCHEME_EMACS_MULE emacs_mule_compat stateless_iso_2022_jp_kddi_consistent emacs_mule_compat
+  ],
+
+  # ---- Single-byte (the remaining single-byte encodings)
+  # - The encodings with Onigmo's own tables (ISO-8859-*, Windows-125*, KOI8-*)
+  #   have their compat charsets (tools/compat/single_byte.rb). Windows-1255,
+  #   Windows-1256 and Windows-874 have their own ones too (in Ruby they borrow
+  #   the tables of ISO-8859-8, ISO-8859-6 and ISO-8859-11, which disagree with
+  #   their characters), and TIS-620 has the one of ISO-8859-11 (a replica in
+  #   Ruby).
+  # - The replicas of ASCII-8BIT in Ruby (IBM*, CP85*, mac*, Windows-1258,
+  #   GB1988) have the compat charset of ASCII-8BIT (no property above 0x7F, as
+  #   in Ruby).
+  # - Every encoding has its consistent charset from its original table.
+  **{
+    'iso_8859_2' => 'ISO-8859-2', 'iso_8859_3' => 'ISO-8859-3', 'iso_8859_4' => 'ISO-8859-4',
+    'iso_8859_5' => 'ISO-8859-5', 'iso_8859_6' => 'ISO-8859-6', 'iso_8859_7' => 'ISO-8859-7',
+    'iso_8859_8' => 'ISO-8859-8', 'iso_8859_9' => 'ISO-8859-9', 'iso_8859_10' => 'ISO-8859-10',
+    'iso_8859_11' => 'ISO-8859-11', 'iso_8859_13' => 'ISO-8859-13', 'iso_8859_14' => 'ISO-8859-14',
+    'iso_8859_15' => 'ISO-8859-15', 'iso_8859_16' => 'ISO-8859-16', 'windows_1250' => 'Windows-1250',
+    'windows_1251' => 'Windows-1251', 'windows_1252' => 'Windows-1252', 'windows_1253' => 'Windows-1253',
+    'windows_1254' => 'Windows-1254', 'windows_1255' => 'Windows-1255', 'windows_1256' => 'Windows-1256',
+    'windows_1257' => 'Windows-1257', 'windows_1258' => 'Windows-1258', 'windows_874' => 'Windows-874',
+    'koi8_r' => 'KOI8-R', 'koi8_u' => 'KOI8-U', 'tis_620' => 'TIS-620', 'ibm437' => 'IBM437',
+    'ibm720' => 'IBM720', 'ibm737' => 'IBM737', 'ibm775' => 'IBM775', 'cp850' => 'CP850', 'ibm852' => 'IBM852',
+    'cp852' => 'CP852', 'ibm855' => 'IBM855', 'cp855' => 'CP855', 'ibm857' => 'IBM857', 'ibm860' => 'IBM860',
+    'ibm861' => 'IBM861', 'ibm862' => 'IBM862', 'ibm863' => 'IBM863', 'ibm864' => 'IBM864', 'ibm865' => 'IBM865',
+    'ibm866' => 'IBM866', 'ibm869' => 'IBM869', 'mac_cent_euro' => 'macCentEuro', 'mac_croatian' => 'macCroatian',
+    'mac_cyrillic' => 'macCyrillic', 'mac_greek' => 'macGreek', 'mac_iceland' => 'macIceland',
+    'mac_roman' => 'macRoman', 'mac_romania' => 'macRomania', 'mac_thai' => 'macThai',
+    'mac_turkish' => 'macTurkish', 'mac_ukraine' => 'macUkraine', 'gb1988' => 'GB1988'
+  }.to_h do |name, ruby_name|
+    compat = { 'tis_620' => 'iso_8859_11_compat' }.fetch(name) do
+      COMPAT_CHARSETS.key?(name) ? "#{name}_compat" : 'ascii'
+    end
+    [name, [ruby_name, 'NK_SCHEME_SINGLE_BYTE', compat, "#{name}_consistent", compat]]
+  end,
+}.freeze
+
+# The source that defines a charset (`ink_charset_NAME`) or the case mapping of
+# strings of a compat charset (`ink_charset_NAME_case_maps`), or nil for the
+# Unicode charsets (`src/encoding/charset/unicode_ctype.c`, a common source).
+def charset_source(charset)
+  return nil if charset.start_with?('unicode')
+
+  "src/encoding/charset/generated/charset_#{charset}.gen.c"
+end
+
+def case_maps_source(charset) = "src/encoding/charset/generated/case_maps_#{charset}.gen.c"
+
+def encoding_source(name) = "src/encoding/generated/encoding_#{name}.gen.c"
+
+# The sources of the encoding NAME besides the common ones: its definition and
+# its charsets (not the common ones).
+def encoding_sources(name)
+  _, _, compat, consistent, case_maps = ENCODINGS.fetch(name)
+  charsets = [compat, consistent].uniq.reject { COMMON_CHARSETS.include?("ink_charset_#{it}") }
+  [
+    encoding_source(name),
+    *charsets.map { charset_source(it) },
+    *(case_maps_source(case_maps) unless case_maps == '-' || COMMON_CHARSETS.include?("ink_charset_#{case_maps}")),
+  ]
+end
