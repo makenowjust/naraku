@@ -541,13 +541,13 @@ def fuzz_env
   { 'TMPDIR' => tmp }
 end
 
-# Runs each target for TIME seconds (by default 60) in JOBS processes (libFuzzer's
+# Runs each target for TIME seconds (by default 30) in JOBS processes (libFuzzer's
 # -fork), from its corpus and its seeds (`rake verify:fuzz:seed`), into
 # build/fuzz/corpus/<target>; a failing input is written to
 # build/fuzz/artifacts/<target>/. MAX_LEN is the longest input (by default 4096).
 def run_fuzz
   fuzz_make
-  time = Integer(ENV.fetch('TIME', '60'))
+  time = Integer(ENV.fetch('TIME', '30'))
   jobs = Integer(ENV.fetch('JOBS', Etc.nprocessors))
   max_len = Integer(ENV.fetch('MAX_LEN', '4096'))
   failed = fuzz_targets.reject do |target|

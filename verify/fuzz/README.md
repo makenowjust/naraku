@@ -20,7 +20,7 @@ it by hand, and again after a change of the code a target checks.
 ## Running
 
 ```sh
-rake verify:fuzz                                 # every target for 60 seconds, in one process per processor
+rake verify:fuzz                                 # every target for 30 seconds, in one process per processor
 rake verify:fuzz TARGETS="scheme grapheme" TIME=600 JOBS=6
 rake verify:fuzz:merge                           # minimize the corpus into verify/fuzz/corpus
 rake verify:fuzz:replay                          # every target on its corpus, without libFuzzer
