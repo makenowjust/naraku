@@ -1,4 +1,4 @@
-#include <internal/naraku_charset_internal.h>
+#include <naraku/internal/charset.h>
 
 // Operations of table charsets (`INK_CHARSET_KIND_TABLE`).
 

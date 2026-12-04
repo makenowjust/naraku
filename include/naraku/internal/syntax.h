@@ -1,12 +1,12 @@
 /**
- * @file naraku_syntax_internal.h
+ * @file naraku/internal/syntax.h
  */
 
-#ifndef NARAKU_SYNTAX_INTERNAL_H
-#define NARAKU_SYNTAX_INTERNAL_H
+#ifndef NARAKU_INTERNAL_SYNTAX_H
+#define NARAKU_INTERNAL_SYNTAX_H
 
-#include <naraku_encoding.h>
-#include <naraku_syntax.h>
+#include <naraku/encoding.h>
+#include <naraku/syntax.h>
 
 #include <stdint.h>
 
@@ -198,4 +198,4 @@ nk_error_t ink_capture_entry_for_name(nk_parser_t* parser, const nk_pbuf_t* name
  */
 nk_error_t ink_find_capture_entry(nk_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index);
 
-#endif  // NARAKU_SYNTAX_INTERNAL_H
+#endif  // NARAKU_INTERNAL_SYNTAX_H

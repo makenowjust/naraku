@@ -1,6 +1,6 @@
 /**
  * The operations of the case files for the encodings: the scheme API
- * (`include/naraku_scheme.h`) and the charset API (`include/naraku_encoding.h`).
+ * (`include/naraku/scheme.h`) and the charset API (`include/naraku/encoding.h`).
  * Each operation gives its results; the runner compares them with the file
  * or prints them.
  */
@@ -12,8 +12,8 @@
 #include "case_file.h"
 #include "test_support.h"
 
-#include <naraku_syntax.h>
-#include <internal/naraku_syntax_internal.h>
+#include <naraku/syntax.h>
+#include <naraku/internal/syntax.h>
 
 // ============================================================================
 //

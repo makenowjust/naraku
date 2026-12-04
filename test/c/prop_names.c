@@ -17,7 +17,7 @@
 
 #include "test_support.h"
 
-#include <naraku_encoding.h>
+#include <naraku/encoding.h>
 
 #include <stdio.h>
 #include <stdlib.h>

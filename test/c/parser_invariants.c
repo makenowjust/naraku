@@ -1,5 +1,5 @@
 /**
- * Invariants of the parser (`include/naraku_syntax.h`) on random patterns,
+ * Invariants of the parser (`include/naraku/syntax.h`) on random patterns,
  * made of the fragments of the syntax, characters of the encoding and random
  * bytes, with random options:
  *
@@ -17,10 +17,10 @@
 
 #include "test_support.h"
 
-#include <naraku_encoding.h>
+#include <naraku/encoding.h>
 #include <naraku_prism.h>
-#include <naraku_syntax.h>
-#include <internal/naraku_syntax_internal.h>
+#include <naraku/syntax.h>
+#include <naraku/internal/syntax.h>
 
 #include <stdio.h>
 #include <stdlib.h>

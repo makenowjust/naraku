@@ -1,5 +1,5 @@
-#include <internal/naraku_allocator_internal.h>
-#include <internal/naraku_arena_internal.h>
+#include <naraku/internal/allocator.h>
+#include <naraku/internal/arena.h>
 
 #include <stddef.h>  // for offsetof
 #include <stdint.h>  // for SIZE_MAX

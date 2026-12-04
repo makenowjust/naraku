@@ -39,7 +39,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <naraku_encoding.h>
+#include <naraku/encoding.h>
 
 /** The type of a result, for comparing it with the expected token. */
 typedef enum {

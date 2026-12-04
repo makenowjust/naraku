@@ -3,7 +3,7 @@
 require_relative 'unicode/string_props'
 
 # The tables of the properties of strings (`ink_string_props_t` of
-# `include/internal/naraku_charset_internal.h`): the strings of each part
+# `include/naraku/internal/charset.h`): the strings of each part
 # (`Unicode::StringProps::PARTS`) one after another, each as its length and its
 # codes; the union of the parts (`RGI_Emoji`) is all of them.
 module StringPropsTable

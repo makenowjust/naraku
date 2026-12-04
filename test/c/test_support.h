@@ -17,9 +17,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <naraku_encoding.h>
+#include <naraku/encoding.h>
 #include <naraku_prism.h>
-#include <naraku_scheme.h>
+#include <naraku/scheme.h>
 
 // ============================================================================
 //

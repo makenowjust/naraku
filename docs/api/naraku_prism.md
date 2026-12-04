@@ -7,7 +7,7 @@ to read the characters of a source in its encoding apart from
 `nk_encoding_t`, and the parse of the regexp literals
 (`nk_prism_parse_regexp`), without the charsets. An
 encoding for prism has the scheme (for the widths of the characters, by the
-scheme API of `naraku_scheme.h`) of the encoding of Naraku of the same name,
+scheme API of `naraku/scheme.h`) of the encoding of Naraku of the same name,
 and the set of the codes that begin a constant name of its compat charset,
 without the charset. The sources that prism compiles, listed by
 `ruby tools/prism_encodings.rb --sources`, compile them without the
@@ -39,7 +39,7 @@ bool nk_prism_encoding_starts_constant(const nk_prism_encoding_t* enc, uint32_t 
 Returns whether the character `code` begins a constant name of Ruby (as
 Ruby's `rb_sym_constant_char_p`): with the Unicode charset, an uppercase or
 titlecase letter in the version `unicode_version` of Unicode
-(`naraku_unicode_versions.h`); with the others, an uppercase code, or a code
+(`naraku/unicode_versions.h`); with the others, an uppercase code, or a code
 neither uppercase nor lowercase that the case folding changes
 (`unicode_version` is not used). It answers as `nk_encoding_starts_constant`
 with the compat charset of the encoding of Naraku of the same name.

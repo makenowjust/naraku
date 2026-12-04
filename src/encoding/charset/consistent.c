@@ -1,4 +1,4 @@
-#include <internal/naraku_charset_internal.h>
+#include <naraku/internal/charset.h>
 
 // The consistent charsets of the Japanese encodings of src/encoding/encoding.c, generated
 // by `tools/gen_consistent_charset.rb`.

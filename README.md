@@ -22,6 +22,10 @@ Build the library (`build/libnaraku.a`; C99, no dependency on Ruby):
 make build/libnaraku.a
 ```
 
+The headers are in `include/` (compile with `-Iinclude`): `naraku.h` includes
+the public headers of `include/naraku/`, and `naraku_prism.h` is the header for
+prism. The headers of `include/naraku/internal/` are not a part of the API.
+
 The same through Rake, the task runner of the development (`bundle install` first):
 
 ```sh

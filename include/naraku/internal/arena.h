@@ -1,12 +1,12 @@
 /**
- * @file naraku_arena_internal.h
+ * @file naraku/internal/arena.h
  */
 
-#ifndef NARAKU_ARENA_INTERNAL_H
-#define NARAKU_ARENA_INTERNAL_H
+#ifndef NARAKU_INTERNAL_ARENA_H
+#define NARAKU_INTERNAL_ARENA_H
 
-#include <naraku_arena.h>
-#include <naraku_error.h>
+#include <naraku/arena.h>
+#include <naraku/error.h>
 
 #include <stddef.h>
 
@@ -55,4 +55,4 @@ nk_error_t ink_arena_dup(nk_arena_t* arena, const void* src, size_t size, void**
  */
 void ink_arena_free(nk_arena_t* arena);
 
-#endif  // NARAKU_ARENA_INTERNAL_H
+#endif  // NARAKU_INTERNAL_ARENA_H

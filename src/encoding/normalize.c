@@ -1,4 +1,4 @@
-#include <internal/naraku_charset_internal.h>
+#include <naraku/internal/charset.h>
 
 #include <stdint.h>  // for SIZE_MAX
 #include <string.h>  // for memcpy, memcmp

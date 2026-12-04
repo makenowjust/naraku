@@ -1,11 +1,11 @@
 /**
- * @file naraku_scheme.h
+ * @file naraku/scheme.h
  *
  * The scheme API: conversion between byte sequences and codes.
  *
  * A scheme decides how to read bytes: the width of a character, its validity,
  * forward and backward scanning, and encoding. It knows nothing about
- * character properties (they belong to charsets, see `naraku_encoding.h`).
+ * character properties (they belong to charsets, see `naraku/encoding.h`).
  *
  * A "code" is the value Ruby exposes as `String#ord`: a Unicode code point for
  * Unicode schemes, and the bytes of the character packed into an integer (big
@@ -22,7 +22,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <naraku_common.h>
+#include <naraku/common.h>
 
 #ifdef __cplusplus
 extern "C" {

@@ -1,6 +1,6 @@
 #include <naraku_prism.h>
 
-#include <internal/naraku_error_messages_internal.h>
+#include <naraku/internal/error_messages.h>
 
 #include <stddef.h>
 

@@ -13,7 +13,7 @@ module Kagura
   # - An end of a range given by `\N{...}` must be one character, and the
   #   ends must be in order.
   class NameResolver
-    # The error codes of the ranges (`NK_ERR_*` of `naraku_error.h`).
+    # The error codes of the ranges (`NK_ERR_*` of `naraku/error.h`).
     ERR_INVALID_CHAR_CLASS_RANGE = 421
     ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER = 422
 

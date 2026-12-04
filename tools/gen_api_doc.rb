@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 # Generates the documentation of the API in Markdown from the headers
-# (include/naraku_*.h, and include/internal/naraku_*.h with `--internal`), as
-# the compiler reads them: the declarations are found in the syntax tree that
-# clang dumps (`-Xclang -ast-dump=json`) and written as the text of the header
-# in their ranges (without comments), with the documentation comments
+# (include/*.h and include/naraku/*.h, and include/naraku/internal/*.h with
+# `--internal`), as the compiler reads them: the declarations are found in the
+# syntax tree that clang dumps (`-Xclang -ast-dump=json`) and written as the
+# text of the header in their ranges (without comments), with the documentation comments
 # (`/** ... */`) that clang attaches to them and the values of the
 # enumerators; the macros are the ones that the preprocessor keeps (`-E -dM`),
 # written as their definitions in the header, with the comments before them.
@@ -15,12 +15,12 @@
 #   ruby tools/gen_api_doc.rb [--internal] HEADER > docs/api/HEADER.md
 #   ruby tools/gen_api_doc.rb [--internal] --index > docs/api/README.md
 #
-# HEADER is the path of a header in include/ (e.g. naraku_scheme.h, or
-# internal/naraku_charset_internal.h). The public headers are the headers of
-# include/, read without the internal ones; `--internal` takes the internal
-# ones of include/internal too. The index lists the headers and the public
-# declarations without a documentation comment. CLANG is the command of clang
-# (`clang` by default).
+# HEADER is the path of a header in include/ (e.g. naraku/scheme.h, or
+# naraku/internal/charset.h). The public headers are the headers of include/
+# and include/naraku/, read without the internal ones; `--internal` takes the
+# internal ones of include/naraku/internal too. The index lists the headers
+# and the public declarations without a documentation comment. CLANG is the
+# command of clang (`clang` by default).
 
 require 'json'
 require 'open3'
@@ -35,9 +35,12 @@ CLANG = ENV.fetch('CLANG', 'clang')
 # header.
 Entry = Struct.new(:kind, :name, :code, :doc, :fields, :offset, keyword_init: true)
 
+# The headers, in the order of the translation unit: the ones of include/
+# first (naraku/prism_encodings.h is a part of naraku_prism.h, which declares
+# the type that it uses).
 def headers(internal)
-  patterns = internal ? ['naraku_*.h', 'internal/naraku_*.h'] : ['naraku_*.h']
-  patterns.flat_map { Dir[File.join(INCLUDE_DIR, it)] }.map { it.delete_prefix("#{INCLUDE_DIR}/") }.sort
+  patterns = internal ? ['*.h', 'naraku/*.h', 'naraku/internal/*.h'] : ['*.h', 'naraku/*.h']
+  patterns.flat_map { Dir[File.join(INCLUDE_DIR, it)] }.map { it.delete_prefix("#{INCLUDE_DIR}/") }
 end
 
 # The translation unit that includes the headers.

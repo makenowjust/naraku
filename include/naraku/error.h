@@ -1,11 +1,11 @@
 /**
- * @file naraku_error.h
+ * @file naraku/error.h
  */
 
 #ifndef NARAKU_ERROR_H
 #define NARAKU_ERROR_H
 
-#include <naraku_common.h>
+#include <naraku/common.h>
 
 #include <stdint.h>
 

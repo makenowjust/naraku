@@ -11,8 +11,8 @@
 //   in Ruby).
 // - Every encoding has its consistent charset from its original table.
 
-#include "internal/naraku_charset_internal.h"
-#include "naraku_encoding.h"
+#include "naraku/internal/charset.h"
+#include "naraku/encoding.h"
 
 #include "generated/charset_iso_8859_2_consistent.gen.h"
 #include "generated/charset_iso_8859_3_consistent.gen.h"

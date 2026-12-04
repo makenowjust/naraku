@@ -1,15 +1,15 @@
 /**
- * @file naraku_syntax.h
+ * @file naraku/syntax.h
  */
 
 #ifndef NARAKU_SYNTAX_H
 #define NARAKU_SYNTAX_H
 
-#include <naraku_arena.h>
-#include <naraku_common.h>
-#include <naraku_encoding.h>
-#include <naraku_error.h>
-#include <naraku_limits.h>
+#include <naraku/arena.h>
+#include <naraku/common.h>
+#include <naraku/encoding.h>
+#include <naraku/error.h>
+#include <naraku/limits.h>
 
 #ifdef __cplusplus
 extern "C" {

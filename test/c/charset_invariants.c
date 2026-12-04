@@ -1,5 +1,5 @@
 /**
- * Invariants of the charsets (`include/naraku_encoding.h`), for the charsets of
+ * Invariants of the charsets (`include/naraku/encoding.h`), for the charsets of
  * every encoding, on a sample of the valid codes of the scheme (`--full`
  * checks every code of each charset where the codes are not too many, and
  * `--exhaustive` every code of every charset with every scheme).
@@ -19,7 +19,7 @@
 
 #include "test_support.h"
 
-#include <internal/naraku_charset_internal.h>
+#include <naraku/internal/charset.h>
 
 #include <stdio.h>
 #include <stdlib.h>

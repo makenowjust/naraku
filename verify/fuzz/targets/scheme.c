@@ -1,5 +1,5 @@
 /**
- * The scheme API (`naraku_scheme.h`) on any bytes, longer than the bounds of
+ * The scheme API (`naraku/scheme.h`) on any bytes, longer than the bounds of
  * the proofs with CBMC (`verify/cbmc`), with the checks of
  * `test_check_scheme_sequence` (test/c/scheme_invariants.c): the steps of
  * `nk_scheme_next` against `count`, `offset_of`, `scan`, the variants for

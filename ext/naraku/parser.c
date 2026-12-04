@@ -2,7 +2,7 @@
 
 #include <ruby/encoding.h>
 
-#include <internal/naraku_syntax_internal.h>  // for the capture names map
+#include <naraku/internal/syntax.h>  // for the capture names map
 
 #include <string.h>
 

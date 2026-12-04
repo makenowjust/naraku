@@ -1,5 +1,5 @@
 /**
- * @file naraku_name_hash_internal.h
+ * @file naraku/internal/name_hash.h
  *
  * The perfect hash of normalized names, for the tables of the names of the
  * properties (`src/encoding/prop.c`) and of the characters
@@ -7,8 +7,8 @@
  * `tools/unicode/name_hash.rb` (which describes the hash).
  */
 
-#ifndef NARAKU_NAME_HASH_INTERNAL_H
-#define NARAKU_NAME_HASH_INTERNAL_H
+#ifndef NARAKU_INTERNAL_NAME_HASH_H
+#define NARAKU_INTERNAL_NAME_HASH_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -71,4 +71,4 @@ ink_name_hash_slot(uint64_t hash, const uint16_t* displacements, uint32_t bucket
   );
 }
 
-#endif  // NARAKU_NAME_HASH_INTERNAL_H
+#endif  // NARAKU_INTERNAL_NAME_HASH_H

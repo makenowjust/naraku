@@ -1,5 +1,5 @@
 /**
- * @file naraku_error_messages_internal.h
+ * @file naraku/internal/error_messages.h
  *
  * The messages of the errors that the parsers return: the errors of the
  * resources, the internal errors, the errors of the pattern and the exceeded
@@ -9,10 +9,10 @@
  * `INK_PARSER_ERROR_MESSAGES(X)` calls `X(code, message)` for each of them.
  */
 
-#ifndef NARAKU_ERROR_MESSAGES_INTERNAL_H
-#define NARAKU_ERROR_MESSAGES_INTERNAL_H
+#ifndef NARAKU_INTERNAL_ERROR_MESSAGES_H
+#define NARAKU_INTERNAL_ERROR_MESSAGES_H
 
-#include <naraku_error.h>
+#include <naraku/error.h>
 
 // clang-format off
 #define INK_PARSER_ERROR_MESSAGES(X)                                                                          \
@@ -94,4 +94,4 @@
   X(NK_ERR_STACK_LIMIT_EXCEEDED, "stack limit exceeded")
 // clang-format on
 
-#endif  // NARAKU_ERROR_MESSAGES_INTERNAL_H
+#endif  // NARAKU_INTERNAL_ERROR_MESSAGES_H

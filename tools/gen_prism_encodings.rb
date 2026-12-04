@@ -2,7 +2,7 @@
 
 # Generates the encodings for prism (`nk_prism_encoding_t`) from
 # tools/prism_encodings.rb: the declarations and the lists of their names
-# (`--header`, include/naraku_prism_encodings.h), their definitions, which
+# (`--header`, include/naraku/prism_encodings.h), their definitions, which
 # point to the sets of the codes that begin a constant name of their compat
 # charsets (src/encoding/charset/generated/constant_start_*.gen.c): those of
 # prism's minimal build (`--minimal`, compiled by src/prism/prism.c) and the
@@ -10,7 +10,7 @@
 # compile them are listed by `ruby tools/prism_encodings.rb --sources`.
 #
 # Usage:
-#   ruby tools/gen_prism_encodings.rb --header > include/naraku_prism_encodings.h
+#   ruby tools/gen_prism_encodings.rb --header > include/naraku/prism_encodings.h
 #   ruby tools/gen_prism_encodings.rb --minimal > src/prism/generated/prism_encodings_minimal.gen.h
 #   ruby tools/gen_prism_encodings.rb --others > src/prism/generated/prism_encodings_others.gen.h
 

@@ -1,6 +1,6 @@
-#include <naraku_syntax.h>
-#include <internal/naraku_arena_internal.h>
-#include <internal/naraku_syntax_internal.h>
+#include <naraku/syntax.h>
+#include <naraku/internal/arena.h>
+#include <naraku/internal/syntax.h>
 
 #include <stdint.h>
 #include <string.h>

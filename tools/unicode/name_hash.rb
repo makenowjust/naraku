@@ -4,7 +4,7 @@ module Unicode
   # A perfect hash of normalized names (CHD, "compress, hash and displace"),
   # for the tables of the names of the properties (tools/gen_prop_names.rb)
   # and of the characters (tools/gen_char_names.rb). The lookup in C is
-  # `include/internal/naraku_name_hash_internal.h`.
+  # `include/naraku/internal/name_hash.h`.
   #
   # A name is hashed by words of 8 bytes (the first byte the lowest): each
   # full word and the last one (the rest of the bytes, with the length in its

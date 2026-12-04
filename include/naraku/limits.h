@@ -1,11 +1,11 @@
 /**
- * @file naraku_limits.h
+ * @file naraku/limits.h
  */
 
 #ifndef NARAKU_LIMITS_H
 #define NARAKU_LIMITS_H
 
-#include <naraku_common.h>
+#include <naraku/common.h>
 
 #include <stddef.h>
 #include <stdint.h>

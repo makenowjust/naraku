@@ -4,7 +4,7 @@
 // codes that begin a constant name of their compat charsets
 // (src/encoding/charset/generated/constant_start_*.gen.c).
 
-#include <internal/naraku_charset_internal.h>
+#include <naraku/internal/charset.h>
 #include <naraku_prism.h>
 
 #include "generated/prism_encodings_others.gen.h"

@@ -3,13 +3,13 @@
 // Include the generated consistent charsets of the family here (`#include
 // "generated/charset_<name>_consistent.gen.h"`; the compat charsets are in
 // src/encoding/charset/compat.c, and their case mapping of strings in
-// src/encoding/charset/case_maps_compat.c, with the declarations in naraku_charset_internal.h),
+// src/encoding/charset/case_maps_compat.c, with the declarations in naraku/internal/charset.h),
 // and define their encodings (`const nk_encoding_t nk_encoding_<name> = {...};`, declared in
-// include/naraku_encoding.h). The Makefile builds every src/encoding/family/*.c with
+// include/naraku/encoding.h). The Makefile builds every src/encoding/family/*.c with
 // the generated headers as dependencies.
 
-#include "internal/naraku_charset_internal.h"
-#include "naraku_encoding.h"
+#include "naraku/internal/charset.h"
+#include "naraku/encoding.h"
 
 #include "generated/charset_cp949_consistent.gen.h"
 #include "generated/charset_euc_kr_consistent.gen.h"

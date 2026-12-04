@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Generates include/naraku_unfold_limit.h: NK_MAX_UNFOLD_ITEMS, the largest
+# Generates include/naraku/unfold_limit.h: NK_MAX_UNFOLD_ITEMS, the largest
 # number of the items of `nk_encoding_unfold` for any charset and any fold
 # flags.
 #

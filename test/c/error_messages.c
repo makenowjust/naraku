@@ -9,7 +9,7 @@
 
 #include "test_support.h"
 
-#include <naraku_error.h>
+#include <naraku/error.h>
 #include <naraku_prism.h>
 
 #include <stdbool.h>

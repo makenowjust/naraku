@@ -1,5 +1,5 @@
 /**
- * @file naraku_charset_internal.h
+ * @file naraku/internal/charset.h
  *
  * The private layout of charsets. A charset is data only, and the host loads
  * it with its encoding. Charsets are made only by Naraku's
@@ -7,10 +7,10 @@
  * their consistency is verified at build time, not at runtime.
  */
 
-#ifndef NARAKU_CHARSET_INTERNAL_H
-#define NARAKU_CHARSET_INTERNAL_H
+#ifndef NARAKU_INTERNAL_CHARSET_H
+#define NARAKU_INTERNAL_CHARSET_H
 
-#include <naraku_encoding.h>
+#include <naraku/encoding.h>
 
 /**
  * The version of the layout below. Increase it on any change of the layout.
@@ -20,12 +20,12 @@
 /** The largest number of the characters of a code mapped to a sequence (`sequence_chars`). */
 #define INK_CHARSET_SEQUENCE_MAX_CHARS 4
 
-/** A charset (`struct ink_charset` below; opaque in `naraku_encoding.h`). */
+/** A charset (`struct ink_charset` below; opaque in `naraku/encoding.h`). */
 typedef struct ink_charset ink_charset_t;
 
 /**
  * The case mapping of strings of a compat charset (`struct
- * ink_case_map_table` below; opaque in `naraku_encoding.h`).
+ * ink_case_map_table` below; opaque in `naraku/encoding.h`).
  */
 typedef struct ink_case_map_table ink_case_map_table_t;
 
@@ -800,4 +800,4 @@ nk_normalize_t ink_encoding_normalize_for_test(
   size_t cap
 );
 
-#endif  // NARAKU_CHARSET_INTERNAL_H
+#endif  // NARAKU_INTERNAL_CHARSET_H

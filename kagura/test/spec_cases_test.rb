@@ -30,7 +30,7 @@ class SpecCasesTest < Minitest::Test
   }.freeze
 
   # The names of the error codes (`NK_ERR_` taken off) by the codes.
-  ERROR_NAMES = File.read(File.expand_path('../../include/naraku_error.h', __dir__))
+  ERROR_NAMES = File.read(File.expand_path('../../include/naraku/error.h', __dir__))
                     .scan(/\bNK_ERR_([A-Z0-9_]+) = (\d+)/).to_h { |name, code| [code.to_i, name] }.freeze
 
   # A string that cannot be matched to the pattern in its encoding; Naraku

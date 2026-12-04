@@ -1,15 +1,15 @@
 /**
- * @file naraku_lex_internal.h
+ * @file naraku/internal/lex.h
  *
  * The lexer of the patterns (src/syntax/lex.c), shared by the parser and the
  * light parser. Internal to the syntax.
  */
 
-#ifndef NARAKU_LEX_INTERNAL_H
-#define NARAKU_LEX_INTERNAL_H
+#ifndef NARAKU_INTERNAL_LEX_H
+#define NARAKU_INTERNAL_LEX_H
 
-#include <naraku_syntax.h>
-#include <internal/naraku_syntax_internal.h>
+#include <naraku/syntax.h>
+#include <naraku/internal/syntax.h>
 
 // The tokens of the lexer.
 typedef enum {
@@ -229,4 +229,4 @@ nk_error_t ink_lex(nk_parser_t* parser, token_t* out_token);
  */
 nk_error_t ink_lex_in_char_class(nk_parser_t* parser, token_t* out_token, lex_cc_state_t state);
 
-#endif  // NARAKU_LEX_INTERNAL_H
+#endif  // NARAKU_INTERNAL_LEX_H

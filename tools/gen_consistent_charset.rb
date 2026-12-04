@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Generates the C tables of the consistent charset of a non-Unicode encoding
-# (see `include/internal/naraku_charset_internal.h`): the table from codes to Unicode,
+# (see `include/naraku/internal/charset.h`): the table from codes to Unicode,
 # the user-defined area, the valid codes, the case folding, and the strings of
 # the properties of strings of emoji in its codes. The sets of the properties
 # of characters are not in the tables: they are derived at run time from the

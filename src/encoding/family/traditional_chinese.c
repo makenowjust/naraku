@@ -1,8 +1,8 @@
 // The charsets and the encodings of the family "Traditional Chinese" (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO,
 // EUC-TW). The tables of each charset are in tools/compat/traditional_chinese.rb.
 
-#include "internal/naraku_charset_internal.h"
-#include "naraku_encoding.h"
+#include "naraku/internal/charset.h"
+#include "naraku/encoding.h"
 
 #include "generated/charset_big5_consistent.gen.h"
 #include "generated/charset_cp950_consistent.gen.h"

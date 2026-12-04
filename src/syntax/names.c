@@ -3,8 +3,8 @@
 // written; these are for the stage after parsing, which resolves them by the
 // charset of the encoding (with the data of the names of Unicode).
 
-#include <naraku_syntax.h>
-#include <internal/naraku_syntax_internal.h>
+#include <naraku/syntax.h>
+#include <naraku/internal/syntax.h>
 
 // Converts a name (in the scheme of the pattern) into ASCII bytes for a
 // lookup. False if it has a character out of ASCII or is too long.

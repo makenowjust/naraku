@@ -1,5 +1,5 @@
 /**
- * @file naraku_allocator_internal.h
+ * @file naraku/internal/allocator.h
  *
  * The functions by which Naraku allocates and frees memory, chosen when it is
  * compiled. By default they are those of the C library. Compiled with
@@ -27,8 +27,8 @@
  * ignored.
  */
 
-#ifndef NARAKU_ALLOCATOR_INTERNAL_H
-#define NARAKU_ALLOCATOR_INTERNAL_H
+#ifndef NARAKU_INTERNAL_ALLOCATOR_H
+#define NARAKU_INTERNAL_ALLOCATOR_H
 
 #ifdef NARAKU_XALLOCATOR
 #include "naraku_xallocator.h"
@@ -50,4 +50,4 @@
 #define NARAKU_XFREE_SIZED(ptr, size) NARAKU_XFREE(((void)(size), (ptr)))
 #endif
 
-#endif  // NARAKU_ALLOCATOR_INTERNAL_H
+#endif  // NARAKU_INTERNAL_ALLOCATOR_H

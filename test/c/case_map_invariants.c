@@ -25,7 +25,7 @@
 
 #include "test_support.h"
 
-#include <internal/naraku_charset_internal.h>
+#include <naraku/internal/charset.h>
 
 #include "../../src/encoding/generated/case_info_unicode.gen.h"
 

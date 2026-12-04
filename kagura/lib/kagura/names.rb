@@ -5,7 +5,7 @@ module Kagura
   # characters of `\N{...}`. The parser leaves them as they are written; they
   # are resolved when the pattern is compiled, by the charset of the place.
   module Names
-    # The error codes of the names (`NK_ERR_*` of `naraku_error.h`).
+    # The error codes of the names (`NK_ERR_*` of `naraku/error.h`).
     ERR_INVALID_CHAR_PROP_NAME = 342
     ERR_UNSUPPORTED_CHAR_PROPERTY = 343
     ERR_CLASS_SETS_REQUIRED = 427

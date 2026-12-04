@@ -1,5 +1,5 @@
 // Reading one character of a scheme (nk_scheme_next, nk_scheme_next_valid),
-// with the tables of the bytes that the inline functions of naraku_scheme.h
+// with the tables of the bytes that the inline functions of naraku/scheme.h
 // read.
 
 #include "common.h"

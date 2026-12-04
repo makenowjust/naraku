@@ -1,5 +1,5 @@
 /**
- * Invariants of the schemes (`include/naraku_scheme.h`), for every scheme.
+ * Invariants of the schemes (`include/naraku/scheme.h`), for every scheme.
  *
  * - The constant information agrees with reading single bytes.
  * - Every valid code (found by walking the byte sequences that the scheme reads

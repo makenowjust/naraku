@@ -1,5 +1,5 @@
 /**
- * The charsets (`naraku_encoding.h`) on codes of an encoding, with the checks
+ * The charsets (`naraku/encoding.h`) on codes of an encoding, with the checks
  * of test/c/charset_invariants.c on each code: a property against its ranges
  * (`nk_encoding_prop_ranges`, or the derived ones), the case folding in
  * every mode and locale (the folded codes fold to themselves, `unfold` of

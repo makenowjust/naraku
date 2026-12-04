@@ -3,7 +3,7 @@
 // tools/compat/mappings) with the quirks of Onigmo kept for compatibility
 // (tools/compat_rules.rb): punct-property-is-posix-punct, single-byte-soft-hyphen-punct, single-byte-section-pilcrow-not-punct, iso-8859-nel-not-space, iso-8859-2-4-caron-not-alpha.
 
-#include <internal/naraku_charset_internal.h>
+#include <naraku/internal/charset.h>
 
 const ink_constant_start_set_t ink_charset_iso_8859_2_compat_constant_start = {
   .bytes = {0x0ULL, 0x7FFFFFEULL, 0xDE6A00000000ULL, 0x7F7FFFFFULL},

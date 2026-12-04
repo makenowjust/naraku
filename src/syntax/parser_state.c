@@ -2,9 +2,9 @@
 // (`nk_parser_parse`) and the light parser (`nk_prism_parse_regexp`): its
 // initialization, its warnings, and its release.
 
-#include <naraku_syntax.h>
-#include <internal/naraku_arena_internal.h>
-#include <internal/naraku_syntax_internal.h>
+#include <naraku/syntax.h>
+#include <naraku/internal/arena.h>
+#include <naraku/internal/syntax.h>
 
 #include <stdint.h>  // for SIZE_MAX
 

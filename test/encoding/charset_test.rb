@@ -3,7 +3,7 @@
 require_relative '../test_helper'
 require_relative '../../tools/compat_rules'
 
-# Tests of the compat charsets (`include/naraku_encoding.h`) against their
+# Tests of the compat charsets (`include/naraku/encoding.h`) against their
 # specification: the correct data (the UCD and the original mapping tables)
 # with the quirk rules (`tools/compat_rules.rb`). Every quirk must have an
 # effect, and the charsets in C must be what the rules make. Nothing is

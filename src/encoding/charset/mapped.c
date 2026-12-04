@@ -1,5 +1,5 @@
-#include <internal/naraku_allocator_internal.h>
-#include <internal/naraku_charset_internal.h>
+#include <naraku/internal/allocator.h>
+#include <naraku/internal/charset.h>
 
 // ============================================================================
 //

@@ -3,7 +3,7 @@
 // encoding for prism alone.
 
 #include <naraku_prism.h>
-#include <internal/naraku_syntax_internal.h>
+#include <naraku/internal/syntax.h>
 
 nk_prism_regexp_result_t nk_prism_parse_regexp(
   const nk_prism_encoding_t* enc,

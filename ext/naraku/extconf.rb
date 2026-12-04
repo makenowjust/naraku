@@ -28,7 +28,7 @@ $LDFLAGS << " #{ENV.fetch('NARAKU_EXT_LDFLAGS', '')}"
 create_makefile('naraku/naraku')
 
 # The objects of the extension depend on the headers of the core (e.g. the
-# layout of the charsets in internal/naraku_charset_internal.h), which mkmf does not track.
+# layout of the charsets in naraku/internal/charset.h), which mkmf does not track.
 File.open('Makefile', 'a') do |makefile|
   makefile.puts
   makefile.puts "$(OBJS): #{Dir[File.join(root, 'include', '**', '*.h')].join(' ')}"

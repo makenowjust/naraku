@@ -208,18 +208,19 @@ COMPAT_INPUTS = [
   *FileList['tools/compat/mappings/**/*'].select { File.file?(it) }, *UNICODE_INPUTS
 ].freeze
 
-# The public headers (the headers of include/; the internal ones are in
-# include/internal), and the inputs of their documentation
-# (tools/gen_api_doc.rb reads the public headers as one translation unit).
-API_DOC_HEADERS = FileList['include/naraku_*.h'].map { File.basename(it) }.sort.freeze
-API_DOC_INPUTS = FileList['include/naraku_*.h'].to_a.freeze
+# The public headers (include/naraku.h, include/naraku_prism.h and the headers
+# of include/naraku; the internal ones are in include/naraku/internal), and the
+# inputs of their documentation (tools/gen_api_doc.rb reads the public headers
+# as one translation unit).
+API_DOC_INPUTS = [*FileList['include/*.h'].sort, *FileList['include/naraku/*.h'].sort].freeze
+API_DOC_HEADERS = API_DOC_INPUTS.map { it.delete_prefix('include/') }.freeze
 
 # The generated headers: target => the generator (`ruby SCRIPT ARGS... > target`),
 # its inputs besides the script (`inputs`), and the group of the files
 # generated in one process (`group`; by default the file alone). See
 # tools/generated_files.rb.
 GENERATED_HEADER_RULES = {
-  'include/naraku_prop_names.h' => {
+  'include/naraku/prop_names.h' => {
     script: 'tools/gen_prop_names.rb', args: ['--header', UNICODE_VERSION], inputs: UNICODE_INPUTS
   },
   'src/encoding/generated/name2prop.gen.h' => {
@@ -264,7 +265,7 @@ GENERATED_HEADER_RULES = {
   'src/encoding/generated/case_info_unicode.gen.h' => {
     script: 'tools/gen_case_map.rb', args: [UNICODE_VERSION, '--unicode-lookup'], inputs: UNICODE_INPUTS
   },
-  'include/naraku_unicode_versions.h' => {
+  'include/naraku/unicode_versions.h' => {
     script: 'tools/gen_unicode_versions.rb', args: ['--header', UNICODE_VERSION, *UNICODE_OLDER_VERSIONS],
     inputs: UNICODE_VERSIONS_INPUTS
   },
@@ -272,7 +273,7 @@ GENERATED_HEADER_RULES = {
     script: 'tools/gen_unicode_versions.rb', args: [UNICODE_VERSION, *UNICODE_OLDER_VERSIONS],
     inputs: UNICODE_VERSIONS_INPUTS
   },
-  'include/naraku_prism_encodings.h' => {
+  'include/naraku/prism_encodings.h' => {
     script: 'tools/gen_prism_encodings.rb', args: ['--header'], inputs: ['tools/prism_encodings.rb']
   },
   **%w[minimal others].to_h do |group|
@@ -313,7 +314,7 @@ GENERATED_HEADER_RULES = {
   # NK_MAX_UNFOLD_ITEMS, from the Unicode charset and the tables of all the charsets above.
   charset_headers = rules.keys.grep(%r{/generated/charset_}).sort
   rules.merge(
-    'include/naraku_unfold_limit.h' => {
+    'include/naraku/unfold_limit.h' => {
       script: 'tools/gen_unfold_limit.rb', args: [UNICODE_VERSION, *charset_headers],
       inputs: [*UNICODE_INPUTS, *charset_headers]
     }
@@ -410,7 +411,7 @@ end
 # (with the internal ones) into build/doc-internal, apart from the repository.
 def generate_api_doc
   if ENV['INTERNAL'] == '1'
-    names = FileList['include/naraku_*.h', 'include/internal/naraku_*.h'].map { it.delete_prefix('include/') }.sort
+    names = [*API_DOC_HEADERS, *FileList['include/naraku/internal/*.h'].sort.map { it.delete_prefix('include/') }]
     jobs = [*names.map { [it, "#{it.delete_suffix('.h')}.md"] }, ['--index', 'README.md']].map do |arg, out|
       GeneratedFiles::Job.new(target: "build/doc-internal/#{out}", script: 'tools/gen_api_doc.rb',
                               args: ['--internal', arg], inputs: [], group: 'api doc')
@@ -672,7 +673,7 @@ namespace :lint do
   desc 'Check that the sources for prism (tools/prism_encodings.rb --sources, --minimal-sources) build and link alone'
   task(:prism_sources) { sh 'make', 'check-prism-sources' }
 
-  desc 'Check that the public headers compile without the internal ones (include/internal; also run by test:c)'
+  desc 'Check that the public headers compile without the internal ones (include/naraku/internal; also run by test:c)'
   task(:headers) { sh 'make', 'check-public-headers' }
 
   desc 'Check that the sources built with NARAKU_XALLOCATOR allocate and free only through it, with the sizes'

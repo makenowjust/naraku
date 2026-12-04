@@ -96,7 +96,7 @@ Onigmoと挙動が違うところは、次の3つのディレクトリで説明�
     1つもマッチしなかった場合は `` MATCHES `[]` `` です。
   * `` ERROR `<error>` ``:
     エラーが起こる場合。
-    `<error>` はエラーコードの名前で、`include/naraku_error.h` の `NK_ERR_` を除いたものです (例: `` ERROR `COMPLEMENT_OF_STRINGS` ``)。
+    `<error>` はエラーコードの名前で、`include/naraku/error.h` の `NK_ERR_` を除いたものです (例: `` ERROR `COMPLEMENT_OF_STRINGS` ``)。
     文字列をパターンのエンコーディングでマッチングできない場合は、`INCOMPATIBLE_ENCODING` と書きます。
 - `(onigmo=<onigmo_result>)` (省略可能): 現在のOnigmo/Rubyのマッチング結果。
   OnigmoとNarakuで結果が異なる場合のみ記述してください。

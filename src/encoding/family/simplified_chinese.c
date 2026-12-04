@@ -3,8 +3,8 @@
 // The Makefile builds every src/encoding/family/*.c with the generated headers as
 // dependencies. The charsets are made by tools/compat/simplified_chinese.rb.
 
-#include "internal/naraku_charset_internal.h"
-#include "naraku_encoding.h"
+#include "naraku/internal/charset.h"
+#include "naraku/encoding.h"
 
 #include "generated/charset_gb2312_consistent.gen.h"
 #include "generated/charset_gb12345_consistent.gen.h"

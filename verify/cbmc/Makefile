@@ -1,4 +1,4 @@
-# Proofs of the scheme API (include/naraku_scheme.h, src/encoding/scheme/*.c) with CBMC,
+# Proofs of the scheme API (include/naraku/scheme.h, src/encoding/scheme/*.c) with CBMC,
 # the bounded model checker (https://www.cprover.org/cbmc/).
 #
 # Each harness in proofs/ states the properties of one entry point for all the

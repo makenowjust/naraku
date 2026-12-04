@@ -8,8 +8,8 @@
  * allocation fails at any point.
  */
 
-#include <naraku_encoding.h>
-#include <naraku_syntax.h>
+#include <naraku/encoding.h>
+#include <naraku/syntax.h>
 
 #include "naraku_xallocator.h"
 

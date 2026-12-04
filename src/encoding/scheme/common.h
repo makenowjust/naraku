@@ -4,7 +4,7 @@
 #ifndef NARAKU_SCHEME_COMMON_H
 #define NARAKU_SCHEME_COMMON_H
 
-#include <naraku_scheme.h>
+#include <naraku/scheme.h>
 
 #define UTF_8_TRANS_ACCEPT NK_UTF_8_TRANS_ACCEPT
 #define UTF_8_TRANS_FAILURE NK_UTF_8_TRANS_FAILURE

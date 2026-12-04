@@ -3,9 +3,9 @@
 
 #include <ruby.h>
 
-#include <naraku_encoding.h>
+#include <naraku/encoding.h>
 #include <naraku_prism.h>
-#include <naraku_syntax.h>
+#include <naraku/syntax.h>
 
 #define NK_RBOOL(x) ((x) ? Qtrue : Qfalse)
 

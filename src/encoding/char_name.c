@@ -1,5 +1,5 @@
-#include <internal/naraku_charset_internal.h>
-#include <internal/naraku_name_hash_internal.h>
+#include <naraku/internal/charset.h>
+#include <naraku/internal/name_hash.h>
 
 #include <string.h>  // for memcmp, memcpy, memset, strlen
 

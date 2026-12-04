@@ -1,7 +1,7 @@
 # Proofs of the scheme API with CBMC
 
 The harnesses in `proofs/` prove the properties of the scheme API
-(`include/naraku_scheme.h`, `src/encoding/scheme/*.c`) with [CBMC](https://www.cprover.org/cbmc/),
+(`include/naraku/scheme.h`, `src/encoding/scheme/*.c`) with [CBMC](https://www.cprover.org/cbmc/),
 the bounded model checker: for all the bytes (and positions, codes, indexes)
 that satisfy the assumptions of a harness, not only for the inputs of a test.
 Each harness runs once for each scheme.
@@ -124,7 +124,7 @@ valid character, or wrong missing bytes).
 ## Workarounds of CBMC 6.11
 
 - An index into an array whose type was incomplete where the index was
-  written stops CBMC with an invariant violation, and `naraku_scheme.h`
+  written stops CBMC with an invariant violation, and `naraku/scheme.h`
   declares the UTF-8 automaton as `[][256]`. `sources/scheme.c` declares it
   with its size first; `run_proof.sh` counts the rows of the table
   (`sources/utf_8_trans_rows.c`).

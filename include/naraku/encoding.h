@@ -1,12 +1,12 @@
 /**
- * @file naraku_encoding.h
+ * @file naraku/encoding.h
  *
  * The charset and encoding API.
  *
  * - A charset answers the properties of codes: character properties, case
  *   folding. It is a data-only descriptor without function pointers, made by
- *   Naraku's generator. Its layout is private (`internal/naraku_charset_internal.h`).
- * - An encoding is a pair of a scheme (`naraku_scheme.h`) and its charsets: the
+ *   Naraku's generator. Its layout is private (`naraku/internal/charset.h`).
+ * - An encoding is a pair of a scheme (`naraku/scheme.h`) and its charsets: the
  *   compat charset (the default; it reproduces the current Ruby) and the
  *   consistent charset (under `(*unicode_consistent)`; derived from Unicode).
  *
@@ -26,13 +26,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <naraku_common.h>
-#include <naraku_error.h>
-#include <naraku_scheme.h>
+#include <naraku/common.h>
+#include <naraku/error.h>
+#include <naraku/scheme.h>
 
-#include <naraku_prop_names.h>
-#include <naraku_unfold_limit.h>
-#include <naraku_unicode_versions.h>
+#include <naraku/prop_names.h>
+#include <naraku/unfold_limit.h>
+#include <naraku/unicode_versions.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -207,7 +207,7 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb1988;
 // ============================================================================
 
 /**
- * A character property. One namespace for all charsets (`naraku_prop_names.h`):
+ * A character property. One namespace for all charsets (`naraku/prop_names.h`):
  * 0..14 are in the same order as Onigmo's `ONIGENC_CTYPE_*`. The numbers are
  * `NK_MIN_CHAR_PROP..NK_MAX_CHAR_PROP`, apart from the numbers of the
  * properties of strings (`nk_string_prop_t`): the functions taking a property
@@ -234,7 +234,7 @@ NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_char_prop_t* out_char_prop);
 
 /**
- * A property of strings (`NK_STRING_PROP_*` of `naraku_prop_names.h`): the
+ * A property of strings (`NK_STRING_PROP_*` of `naraku/prop_names.h`): the
  * properties of strings of emoji (`RGI_Emoji` and its parts), whose members
  * are strings of one or more characters. The numbers are
  * `NK_MIN_STRING_PROP..NK_MAX_STRING_PROP`, above every property of
@@ -321,7 +321,7 @@ bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t cod
  * version of Ruby asks for the version of Unicode of that version.
  *
  * `unicode_version` is `(major << 16) | (minor << 8) | update`, e.g.
- * `NK_UNICODE_VERSION` (`naraku_unicode_versions.h`). Only this question is
+ * `NK_UNICODE_VERSION` (`naraku/unicode_versions.h`). Only this question is
  * answered for the versions older than `NK_UNICODE_VERSION`, from
  * `NK_UNICODE_OLDEST_VERSION`: a version older than it is answered as it, a
  * version newer than `NK_UNICODE_VERSION` as `NK_UNICODE_VERSION`, and a
@@ -624,7 +624,7 @@ static inline bool nk_case_fold_valid(nk_case_fold_t case_fold) {
 #define NK_MAX_FOLD_LEN 3
 
 // NK_MAX_UNFOLD_ITEMS, the maximum number of the items of `nk_encoding_unfold`
-// for any charset, is generated from the charsets (`naraku_unfold_limit.h`).
+// for any charset, is generated from the charsets (`naraku/unfold_limit.h`).
 
 /**
  * Writes the case folding of `code` to `out_codes` (`NK_MAX_FOLD_LEN` codes)

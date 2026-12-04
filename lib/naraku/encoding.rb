@@ -2,7 +2,7 @@
 
 module Naraku
   # An encoding: a scheme (how to read bytes) and its charsets (properties of
-  # codes). See `include/naraku_scheme.h` and `include/naraku_encoding.h`.
+  # codes). See `include/naraku/scheme.h` and `include/naraku/encoding.h`.
   class Encoding
     # rubocop:disable Naming/VariableNumber
     SCHEMES = %i[

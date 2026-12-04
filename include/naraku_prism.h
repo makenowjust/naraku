@@ -6,7 +6,7 @@
  * `nk_encoding_t`, and the parse of the regexp literals
  * (`nk_prism_parse_regexp`), without the charsets. An
  * encoding for prism has the scheme (for the widths of the characters, by the
- * scheme API of `naraku_scheme.h`) of the encoding of Naraku of the same name,
+ * scheme API of `naraku/scheme.h`) of the encoding of Naraku of the same name,
  * and the set of the codes that begin a constant name of its compat charset,
  * without the charset. The sources that prism compiles, listed by
  * `ruby tools/prism_encodings.rb --sources`, compile them without the
@@ -20,10 +20,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include <naraku_common.h>
-#include <naraku_scheme.h>
-#include <naraku_syntax.h>
-#include <naraku_unicode_versions.h>
+#include <naraku/common.h>
+#include <naraku/scheme.h>
+#include <naraku/syntax.h>
+#include <naraku/unicode_versions.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -47,7 +47,7 @@ typedef struct {
  * Returns whether the character `code` begins a constant name of Ruby (as
  * Ruby's `rb_sym_constant_char_p`): with the Unicode charset, an uppercase or
  * titlecase letter in the version `unicode_version` of Unicode
- * (`naraku_unicode_versions.h`); with the others, an uppercase code, or a code
+ * (`naraku/unicode_versions.h`); with the others, an uppercase code, or a code
  * neither uppercase nor lowercase that the case folding changes
  * (`unicode_version` is not used). It answers as `nk_encoding_starts_constant`
  * with the compat charset of the encoding of Naraku of the same name.
@@ -134,7 +134,7 @@ nk_prism_regexp_result_t nk_prism_parse_regexp(
 NARAKU_EXPORTED_FUNCTION
 const uint8_t* nk_prism_error_message(nk_error_t err);
 
-#include <naraku_prism_encodings.h>
+#include <naraku/prism_encodings.h>
 
 #ifdef __cplusplus
 }

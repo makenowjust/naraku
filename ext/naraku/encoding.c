@@ -1,6 +1,6 @@
 #include "naraku_ext.h"
 
-#include <naraku_encoding.h>
+#include <naraku/encoding.h>
 
 #include <string.h>
 
