@@ -132,8 +132,9 @@ GENERATED_HEADER_RULES = {
   **CONSISTENT_CHARSETS.to_h do |name, (symbol, scheme)|
     [
       "src/encoding/charset/generated/#{symbol.delete_prefix('ink_')}.gen.c",
+      # It checks the case of the codes of the compat charsets of its encodings (tools/encodings.rb).
       { script: 'tools/gen_consistent_charset.rb', args: [UNICODE_VERSION, name, symbol, scheme],
-        inputs: COMPAT_INPUTS },
+        inputs: [*COMPAT_INPUTS, 'tools/encodings.rb'] },
     ]
   end,
   # The definition of each encoding in a source of its own, and the declarations

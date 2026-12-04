@@ -1339,7 +1339,12 @@ static nk_case_map_t case_map_any(
   // A mapped charset (the consistent charset of a non-Unicode encoding) maps
   // the case through Unicode: the codes to Unicode, the case mapping of the
   // Unicode charset, and back. A character whose mapping has a character
-  // without a code in the charset stays as it is.
+  // without a code in the charset stays as it is. A code without a Unicode
+  // character stays as it is too, which is right because no such code has
+  // case, in either mode (the user-defined and the unassigned codes, and the
+  // properties given directly are of no case): a code with case in the compat
+  // charset has a Unicode character here. The generator of the consistent
+  // charsets and the tests in C check it.
   const ink_charset_t* mapped = NULL;
   if (cs->kind == INK_CHARSET_KIND_MAPPED) {
     mapped = cs;
