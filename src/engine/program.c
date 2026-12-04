@@ -298,6 +298,8 @@ static bool memo_points_valid(ink_program_t* prog) {
     if (prog->memo_point_groups[m] != 0) {
       prog->memo_bases[m] += bits_keys;
     }
+    bool plain = prog->memo_points[m].num_ctxs == 0 && prog->memo_value_bits[m] == 1;
+    prog->memo_plain_keys[m] = plain ? prog->memo_bases[m] : SIZE_MAX;
   }
   prog->memo_keys = bits_keys;
   prog->memo_all_keys = keys;
@@ -356,7 +358,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   size_t size = sizeof(ink_program_t);
   size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, group_lists_at, repeats_at, bytes_at, codes_at, nums_at,
     ranges_at, memo_points_at, memo_ctxs_at, memo_of_pc_at, memo_bases_at, memo_value_bits_at, memo_point_groups_at,
-    memo_strides_at;
+    memo_plain_keys_at, memo_strides_at;
   size_t total_bytes = 0;
   size_t total_codes = 0;
   size_t total_nums = 0;
@@ -400,6 +402,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     !reserve(&size, desc->num_memo_points, sizeof(size_t), ALIGN, &memo_bases_at) ||
     !reserve(&size, desc->num_memo_points, sizeof(uint32_t), ALIGN, &memo_value_bits_at) ||
     !reserve(&size, desc->num_memo_points, sizeof(uint32_t), ALIGN, &memo_point_groups_at) ||
+    !reserve(&size, desc->num_memo_points, sizeof(size_t), ALIGN, &memo_plain_keys_at) ||
     !reserve(&size, desc->num_memo_ctxs, sizeof(size_t), ALIGN, &memo_strides_at) ||
     !reserve(&size, total_codes, sizeof(uint32_t), ALIGN, &codes_at) ||
     !reserve(&size, total_nums, sizeof(uint32_t), ALIGN, &nums_at) ||
@@ -443,6 +446,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->memo_bases = (size_t*)(void*)(block + memo_bases_at);
   prog->memo_value_bits = (uint32_t*)(void*)(block + memo_value_bits_at);
   prog->memo_point_groups = (uint32_t*)(void*)(block + memo_point_groups_at);
+  prog->memo_plain_keys = (size_t*)(void*)(block + memo_plain_keys_at);
   prog->memo_strides = (size_t*)(void*)(block + memo_strides_at);
   prog->memo_keys = 0;
   prog->memo_all_keys = 0;

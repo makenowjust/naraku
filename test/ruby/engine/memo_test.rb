@@ -73,11 +73,12 @@ class EngineMemoTest < Minitest::Test
     end
   end
 
-  # Patterns for the successive matches: those above, and those whose
-  # matching depends on where it began (`\G`) or reads before the try.
+  # Patterns for the successive matches: those above, those whose matching
+  # depends on where it began (`\G`) or reads before the try, and those
+  # whose next search reaches the keys of the end of the match again.
   SUCCESSIVE = [
     *PATTERNS, 'a*c|a', '\Ga|b', '\G(?:a|a)*b|a', '(?<=a|ab)b', '(?<=(?:a|a)*)b|a', '(?<!(?:a|ab)*c)a',
-    '(?:a|a)*b|\Ga'
+    '(?:a|a)*b|\Ga', '(?:a|a)*', 'a*', '(?:a|b)*?b'
   ].freeze
 
   SUCCESSIVE.each_with_index do |source, i|
