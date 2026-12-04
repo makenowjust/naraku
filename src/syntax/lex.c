@@ -2729,6 +2729,8 @@ static const posix_char_class_entry_t posix_char_class_entries[] = {
   {(const uint8_t*)"space", NK_POSIX_CHAR_CLASS_SPACE},
   {(const uint8_t*)"upper", NK_POSIX_CHAR_CLASS_UPPER},
   {(const uint8_t*)"xdigit", NK_POSIX_CHAR_CLASS_XDIGIT},
+  {(const uint8_t*)"ascii", NK_POSIX_CHAR_CLASS_ASCII},
+  {(const uint8_t*)"word", NK_POSIX_CHAR_CLASS_WORD},
 };
 
 static nk_error_t name_to_posix_char_class(
