@@ -1,6 +1,5 @@
+#include <internal/naraku_allocator_internal.h>
 #include <internal/naraku_charset_internal.h>
-
-#include <stdlib.h>  // for malloc, realloc, free
 
 // ============================================================================
 //
@@ -412,7 +411,7 @@ static nk_error_t push_interval(uint32_t** intervals, size_t* len, size_t* cap, 
   }
   if (*len == *cap) {
     size_t grown_cap = *cap * 2;
-    uint32_t* grown = realloc(*intervals, grown_cap * 2 * sizeof(uint32_t));
+    uint32_t* grown = NARAKU_XREALLOC_SIZED(*intervals, grown_cap * 2 * sizeof(uint32_t), *cap * 2 * sizeof(uint32_t));
     if (grown == NULL) {
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
@@ -530,10 +529,12 @@ nk_error_t ink_charset_mapped_prop_ranges(
   const ink_charset_t* cs,
   nk_char_prop_t char_prop,
   uint32_t** out_intervals,
-  size_t* out_len
+  size_t* out_len,
+  size_t* out_cap
 ) {
   *out_intervals = NULL;
   *out_len = 0;
+  *out_cap = 0;
   if (char_prop > NK_MAX_CHAR_PROP) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }
@@ -542,7 +543,7 @@ nk_error_t ink_charset_mapped_prop_ranges(
   bool cn = unmapped_has(false, char_prop);
   size_t cap = 16;
   size_t len = 0;
-  uint32_t* intervals = malloc(cap * 2 * sizeof(uint32_t));
+  uint32_t* intervals = NARAKU_XMALLOC(cap * 2 * sizeof(uint32_t));
   if (intervals == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -579,13 +580,13 @@ nk_error_t ink_charset_mapped_prop_ranges(
           intervals[2 * len - 1] = code;
         } else {
           if (len == cap) {
-            cap *= 2;
-            uint32_t* grown = realloc(intervals, cap * 2 * sizeof(uint32_t));
+            uint32_t* grown = NARAKU_XREALLOC_SIZED(intervals, cap * 4 * sizeof(uint32_t), cap * 2 * sizeof(uint32_t));
             if (grown == NULL) {
-              free(intervals);
+              NARAKU_XFREE_SIZED(intervals, cap * 2 * sizeof(uint32_t));
               return NK_ERR_MEMORY_ALLOCATION_FAILED;
             }
             intervals = grown;
+            cap *= 2;
           }
           intervals[2 * len] = code;
           intervals[2 * len + 1] = code;
@@ -601,13 +602,14 @@ nk_error_t ink_charset_mapped_prop_ranges(
   if (cs->linear_form != INK_CHARSET_LINEAR_NONE) {
     nk_error_t err = linear_prop_ranges(cs, char_prop, cn, &intervals, &len, &cap);
     if (err != NK_SUCCESS) {
-      free(intervals);
+      NARAKU_XFREE_SIZED(intervals, cap * 2 * sizeof(uint32_t));
       return err;
     }
   }
 
   *out_intervals = intervals;
   *out_len = len;
+  *out_cap = cap;
   return NK_SUCCESS;
 }
 
@@ -646,10 +648,12 @@ nk_error_t ink_charset_unicode_limited_prop_ranges(
   nk_scheme_t scheme,
   nk_char_prop_t char_prop,
   uint32_t** out_intervals,
-  size_t* out_len
+  size_t* out_len,
+  size_t* out_cap
 ) {
   *out_intervals = NULL;
   *out_len = 0;
+  *out_cap = 0;
   nk_ranges_t ranges;
   if (char_prop > NK_MAX_CHAR_PROP || ink_charset_unicode_prop_ranges(char_prop, &ranges) != NK_SUCCESS) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
@@ -657,7 +661,7 @@ nk_error_t ink_charset_unicode_limited_prop_ranges(
 
   size_t cap = ranges.len + 2;
   size_t len = 0;
-  uint32_t* intervals = malloc(cap * 2 * sizeof(uint32_t));
+  uint32_t* intervals = NARAKU_XMALLOC(cap * 2 * sizeof(uint32_t));
   if (intervals == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -676,10 +680,11 @@ nk_error_t ink_charset_unicode_limited_prop_ranges(
     }
   }
   if (err != NK_SUCCESS) {
-    free(intervals);
+    NARAKU_XFREE_SIZED(intervals, cap * 2 * sizeof(uint32_t));
     return err;
   }
   *out_intervals = intervals;
   *out_len = len;
+  *out_cap = cap;
   return NK_SUCCESS;
 }

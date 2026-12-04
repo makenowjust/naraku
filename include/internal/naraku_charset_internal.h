@@ -711,14 +711,17 @@ nk_prop_kind_t ink_charset_mapped_prop_kind(nk_char_prop_t char_prop);
 bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_char_prop_t char_prop);
 /**
  * Derives the ranges of `char_prop` in the code space of a mapped charset, into a
- * newly allocated array (`*out_intervals`, 2 entries per range; free it with
- * `free`). Returns `NK_ERR_MEMORY_ALLOCATION_FAILED` on failure.
+ * newly allocated array (`*out_intervals`, 2 entries per range, with room for
+ * `*out_cap` ranges; free it with `NARAKU_XFREE_SIZED` and its size,
+ * `*out_cap * 2 * sizeof(uint32_t)`). Returns
+ * `NK_ERR_MEMORY_ALLOCATION_FAILED` on failure.
  */
 nk_error_t ink_charset_mapped_prop_ranges(
   const ink_charset_t* cs,
   nk_char_prop_t char_prop,
   uint32_t** out_intervals,
-  size_t* out_len
+  size_t* out_len,
+  size_t* out_cap
 );
 /**
  * Whether `code` of the scheme `scheme` has `char_prop` in the limited Unicode
@@ -741,7 +744,8 @@ nk_error_t ink_charset_unicode_limited_prop_ranges(
   nk_scheme_t scheme,
   nk_char_prop_t char_prop,
   uint32_t** out_intervals,
-  size_t* out_len
+  size_t* out_len,
+  size_t* out_cap
 );
 
 const ink_charset_prop_t* ink_charset_table_find_prop(const ink_charset_t* cs, nk_char_prop_t char_prop);

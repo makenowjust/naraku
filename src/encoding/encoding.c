@@ -1,6 +1,6 @@
+#include <internal/naraku_allocator_internal.h>
 #include <internal/naraku_charset_internal.h>
 
-#include <stdlib.h>  // for malloc, realloc, free
 #include <string.h>  // for memcpy
 #include "generated/case_info_unicode.gen.h"
 
@@ -250,6 +250,7 @@ typedef struct {
   nk_char_prop_t char_prop;
   uint32_t* intervals;
   size_t len;
+  size_t cap;  // the ranges that `intervals` has room for
 } prop_cache_entry_t;
 
 struct nk_prop_cache {
@@ -259,7 +260,7 @@ struct nk_prop_cache {
 };
 
 nk_prop_cache_t* nk_prop_cache_new(void) {
-  nk_prop_cache_t* cache = malloc(sizeof(nk_prop_cache_t));
+  nk_prop_cache_t* cache = NARAKU_XMALLOC(sizeof(nk_prop_cache_t));
   if (cache != NULL) {
     cache->len = 0;
     cache->cap = 0;
@@ -273,10 +274,10 @@ void nk_prop_cache_free(nk_prop_cache_t* cache) {
     return;
   }
   for (size_t i = 0; i < cache->len; i++) {
-    free(cache->entries[i].intervals);
+    NARAKU_XFREE_SIZED(cache->entries[i].intervals, cache->entries[i].cap * 2 * sizeof(uint32_t));
   }
-  free(cache->entries);
-  free(cache);
+  NARAKU_XFREE_SIZED(cache->entries, cache->cap * sizeof(prop_cache_entry_t));
+  NARAKU_XFREE_SIZED(cache, sizeof(nk_prop_cache_t));
 }
 
 nk_error_t nk_encoding_prop_ranges_cached(
@@ -305,7 +306,8 @@ nk_error_t nk_encoding_prop_ranges_cached(
 
   if (cache->len == cache->cap) {
     size_t cap = cache->cap == 0 ? 8 : cache->cap * 2;
-    prop_cache_entry_t* entries = realloc(cache->entries, cap * sizeof(prop_cache_entry_t));
+    prop_cache_entry_t* entries =
+      NARAKU_XREALLOC_SIZED(cache->entries, cap * sizeof(prop_cache_entry_t), cache->cap * sizeof(prop_cache_entry_t));
     if (entries == NULL) {
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
@@ -315,13 +317,14 @@ nk_error_t nk_encoding_prop_ranges_cached(
 
   uint32_t* intervals;
   size_t len;
-  nk_error_t err = limited ? ink_charset_unicode_limited_prop_ranges(cs, enc->scheme, char_prop, &intervals, &len)
-                           : ink_charset_mapped_prop_ranges(cs, char_prop, &intervals, &len);
+  size_t cap;
+  nk_error_t err = limited ? ink_charset_unicode_limited_prop_ranges(cs, enc->scheme, char_prop, &intervals, &len, &cap)
+                           : ink_charset_mapped_prop_ranges(cs, char_prop, &intervals, &len, &cap);
   if (err != NK_SUCCESS) {
     return err;
   }
   cache->entries[cache->len++] =
-    (prop_cache_entry_t){.charset = cs, .char_prop = char_prop, .intervals = intervals, .len = len};
+    (prop_cache_entry_t){.charset = cs, .char_prop = char_prop, .intervals = intervals, .len = len, .cap = cap};
   out_ranges->len = len;
   out_ranges->intervals = intervals;
   return NK_SUCCESS;

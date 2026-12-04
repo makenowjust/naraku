@@ -1,8 +1,8 @@
+#include <internal/naraku_allocator_internal.h>
 #include <internal/naraku_arena_internal.h>
 
 #include <stddef.h>  // for offsetof
 #include <stdint.h>  // for SIZE_MAX
-#include <stdlib.h>  // for malloc, free
 #include <string.h>  // for memcpy, memset
 
 // A type aligned for any object (C99 has no `max_align_t`).
@@ -63,7 +63,7 @@ static nk_error_t arena_new_chunk(nk_arena_t* arena, size_t min_cap) {
   if (cap > SIZE_MAX - sizeof(ink_arena_chunk_t)) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  ink_arena_chunk_t* chunk = (ink_arena_chunk_t*)malloc(sizeof(ink_arena_chunk_t) + cap);
+  ink_arena_chunk_t* chunk = (ink_arena_chunk_t*)NARAKU_XMALLOC(sizeof(ink_arena_chunk_t) + cap);
   if (chunk == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -153,7 +153,7 @@ void ink_arena_free(nk_arena_t* arena) {
   ink_arena_chunk_t* chunk = arena->head;
   while (chunk != NULL) {
     ink_arena_chunk_t* next = chunk->next;
-    free(chunk);
+    NARAKU_XFREE_SIZED(chunk, sizeof(ink_arena_chunk_t) + chunk->cap);
     chunk = next;
   }
   arena->head = NULL;

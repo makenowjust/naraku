@@ -38,6 +38,40 @@ ruby tools/download_ucd.rb 18.0.0 17.0.0 16.0.0 15.1.0 15.0.0   # once: the UCD 
 bundle exec rake generate
 ```
 
+### The allocator
+
+Naraku allocates its memory with `malloc`, `realloc` and `free` of the C library.
+A host replaces them when it compiles Naraku: with `-DNARAKU_XALLOCATOR`, the
+sources include `naraku_xallocator.h` (from the paths of the includes), which the
+host writes to define these macros:
+
+| Macro | Required | Behaves as |
+|---|---|---|
+| `NARAKU_XMALLOC(size)` | yes | `malloc` |
+| `NARAKU_XREALLOC(ptr, size)` | yes | `realloc` (with NULL, it allocates) |
+| `NARAKU_XFREE(ptr)` | yes | `free` (with NULL, it does nothing) |
+| `NARAKU_XREALLOC_SIZED(ptr, new_size, old_size)` | no | `NARAKU_XREALLOC`, also given the size of the block |
+| `NARAKU_XFREE_SIZED(ptr, size)` | no | `NARAKU_XFREE`, also given the size of the block |
+
+Naraku frees and reallocates by the sized macros, with the size the block was
+allocated or last reallocated with; without them, the size is ignored. An
+allocation that fails returns NULL, and the function of Naraku returns
+`NK_ERR_MEMORY_ALLOCATION_FAILED`. An allocator may also not return on failure
+(e.g. raise by `longjmp`), but then the blocks that the call holds only in its
+local variables are left unfreed (those of a parser stay with it until
+`nk_parser_free`).
+
+```c
+#ifndef NARAKU_XALLOCATOR_H
+#define NARAKU_XALLOCATOR_H
+#define NARAKU_XMALLOC(size) my_malloc(size)
+#define NARAKU_XREALLOC(ptr, size) my_realloc(ptr, size)
+#define NARAKU_XFREE(ptr) my_free(ptr)
+#define NARAKU_XREALLOC_SIZED(ptr, new_size, old_size) my_realloc_sized(ptr, new_size, old_size)
+#define NARAKU_XFREE_SIZED(ptr, size) my_free_sized(ptr, size)
+#endif
+```
+
 ## Test
 
 ```sh
@@ -70,6 +104,8 @@ bundle exec rake format       # format:c (clang-format) and format:ruby (RuboCop
 - `rake lint:prism_sources`: the sources of Naraku for prism build and link alone, with all the encodings for prism
   and with only those of prism's minimal build (`ruby tools/prism_encodings.rb --sources` and `--minimal-sources`).
 - `rake lint:headers`: the public headers compile without the internal ones.
+- `rake lint:xallocator`: the sources built with `-DNARAKU_XALLOCATOR` allocate and free only through the macros
+  of the host, with the sizes of the blocks, and free every block, also when an allocation fails (`test/xallocator`).
 
 `rake verify:cbmc` proves the scheme API with CBMC (`verify/cbmc`).
 
