@@ -249,16 +249,20 @@ static void clear_resolved_refs_impl(nk_node_t* node) {
   }
 }
 
+// The references (back-references, conditions, and calls) are resolved by
+// the same rules, with the same errors: in a pattern with named groups, only
+// by names; without them, only by numbers (a name refers to no group).
+
 static nk_error_t resolve_back_ref(nk_parser_t* parser, nk_node_t* node) {
   if (parser->has_named_captures) {
     if (node->back_ref.target_kind != NK_REF_TARGET_KIND_NAME) {
       set_error_span_from_node(parser, node);
-      return NK_ERR_INVALID_BACK_REF;
+      return NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS;
     }
     size_t entry_index = SIZE_MAX;
     if (ink_find_capture_entry(parser, &node->back_ref.name_buf, &entry_index) != NK_SUCCESS) {
       set_error_span_from_node(parser, node);
-      return NK_ERR_UNDEFINED_BACK_REF;
+      return NK_ERR_UNDEFINED_GROUP;
     }
     // All the groups of the name are the candidates, also the ones defined
     // after the reference, as `MatchData` resolves the name.
@@ -267,13 +271,12 @@ static nk_error_t resolve_back_ref(nk_parser_t* parser, nk_node_t* node) {
     return NK_SUCCESS;
   }
 
-  if (node->back_ref.target_kind != NK_REF_TARGET_KIND_CAPTURE_NUM) {
+  if (
+    node->back_ref.target_kind != NK_REF_TARGET_KIND_CAPTURE_NUM ||
+    !is_valid_numeric_capture_ref(parser, node->back_ref.capture_num)
+  ) {
     set_error_span_from_node(parser, node);
-    return NK_ERR_INVALID_BACK_REF;
-  }
-  if (!is_valid_numeric_capture_ref(parser, node->back_ref.capture_num)) {
-    set_error_span_from_node(parser, node);
-    return NK_ERR_UNDEFINED_BACK_REF;
+    return NK_ERR_UNDEFINED_GROUP;
   }
   node->back_ref.resolved_capture_name_map_entry_index = (size_t)node->back_ref.capture_num - 1;
   node->back_ref.resolved_capture_num_count = 1;
@@ -284,12 +287,12 @@ static nk_error_t resolve_conditional(nk_parser_t* parser, nk_node_t* node) {
   if (parser->has_named_captures) {
     if (node->conditional.target_kind != NK_REF_TARGET_KIND_NAME) {
       set_error_span_from_node(parser, node);
-      return NK_ERR_INVALID_CONDITIONAL_GROUP;
+      return NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS;
     }
     size_t entry_index = SIZE_MAX;
     if (ink_find_capture_entry(parser, &node->conditional.name_buf, &entry_index) != NK_SUCCESS) {
       set_error_span_from_node(parser, node);
-      return NK_ERR_UNDEFINED_CONDITIONAL_REF;
+      return NK_ERR_UNDEFINED_GROUP;
     }
     // All the groups of the name are the candidates, also the ones defined
     // after the reference, as `MatchData` resolves the name.
@@ -298,13 +301,12 @@ static nk_error_t resolve_conditional(nk_parser_t* parser, nk_node_t* node) {
     return NK_SUCCESS;
   }
 
-  if (node->conditional.target_kind != NK_REF_TARGET_KIND_CAPTURE_NUM) {
+  if (
+    node->conditional.target_kind != NK_REF_TARGET_KIND_CAPTURE_NUM ||
+    !is_valid_numeric_capture_ref(parser, node->conditional.capture_num)
+  ) {
     set_error_span_from_node(parser, node);
-    return NK_ERR_INVALID_CONDITIONAL_GROUP;
-  }
-  if (!is_valid_numeric_capture_ref(parser, node->conditional.capture_num)) {
-    set_error_span_from_node(parser, node);
-    return NK_ERR_UNDEFINED_CONDITIONAL_REF;
+    return NK_ERR_UNDEFINED_GROUP;
   }
   node->conditional.resolved_capture_name_map_entry_index = (size_t)node->conditional.capture_num - 1;
   node->conditional.resolved_capture_num_count = 1;
@@ -320,29 +322,28 @@ static nk_error_t resolve_call(nk_parser_t* parser, nk_node_t* node) {
   if (parser->has_named_captures) {
     if (node->call.target_kind != NK_CALL_TARGET_KIND_NAME) {
       set_error_span_from_node(parser, node);
-      return NK_ERR_INVALID_SUBEXP_CALL;
+      return NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS;
     }
     size_t entry_index = SIZE_MAX;
     if (ink_find_capture_entry(parser, &node->call.name_buf, &entry_index) != NK_SUCCESS) {
       set_error_span_from_node(parser, node);
-      return NK_ERR_UNDEFINED_SUBEXP_CALL;
+      return NK_ERR_UNDEFINED_GROUP;
     }
     nk_capture_entry_t* entry = &parser->capture_entries[entry_index];
     if (entry->capture_nums_len != 1) {
       set_error_span_from_node(parser, node);
-      return NK_ERR_INVALID_SUBEXP_CALL;
+      return NK_ERR_AMBIGUOUS_SUBEXP_CALL;
     }
     node->call.resolved_capture_num = entry->capture_nums[0];
     return NK_SUCCESS;
   }
 
-  if (node->call.target_kind != NK_CALL_TARGET_KIND_CAPTURE_NUM) {
+  if (
+    node->call.target_kind != NK_CALL_TARGET_KIND_CAPTURE_NUM ||
+    !is_valid_numeric_capture_ref(parser, node->call.capture_num)
+  ) {
     set_error_span_from_node(parser, node);
-    return NK_ERR_INVALID_SUBEXP_CALL;
-  }
-  if (!is_valid_numeric_capture_ref(parser, node->call.capture_num)) {
-    set_error_span_from_node(parser, node);
-    return NK_ERR_UNDEFINED_SUBEXP_CALL;
+    return NK_ERR_UNDEFINED_GROUP;
   }
   node->call.resolved_capture_num = node->call.capture_num;
   return NK_SUCCESS;

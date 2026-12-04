@@ -14,8 +14,6 @@ enum nk_error {
   NK_ERR_INVALID_FOLD_FLAGS = 201,
   NK_ERR_INVALID_NORMALIZATION_FORM = 202,
   NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN = 300,
-  NK_ERR_INCOMPLETE_BYTE_SEQUENCE = 301,
-  NK_ERR_UNEXPECTED_END_OF_PATTERN = 302,
   NK_ERR_INCOMPLETE_ESCAPE = 310,
   NK_ERR_INVALID_ESCAPE = 311,
   NK_ERR_UNKNOWN_ESCAPE = 312,
@@ -28,14 +26,15 @@ enum nk_error {
   NK_ERR_INVALID_CONTROL_ESCAPE_CODE = 326,
   NK_ERR_DUPLICATE_META_ESCAPE = 327,
   NK_ERR_DUPLICATE_CONTROL_ESCAPE = 328,
+  NK_ERR_TOO_LARGE_OCTAL_ESCAPE = 329,
   NK_ERR_INCOMPLETE_UNICODE_ESCAPE = 330,
   NK_ERR_EMPTY_UNICODE_ESCAPE_BRACE = 331,
   NK_ERR_INVALID_UNICODE_ESCAPE = 332,
-  NK_ERR_UNCLOSED_UNICODE_ESCAPE_BRACE = 333,
+  NK_ERR_UNTERMINATED_UNICODE_ESCAPE = 333,
   NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING = 334,
   NK_ERR_INVALID_CODE_POINT = 335,
   NK_ERR_CODE_POINT_OUT_OF_RANGE = 336,
-  NK_ERR_UNCLOSED_CHAR_PROP_ESCAPE_BRACE = 340,
+  NK_ERR_UNTERMINATED_CHAR_PROP = 340,
   NK_ERR_EMPTY_CHAR_PROP_NAME = 341,
   NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN = 342,
   NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN = 343,
@@ -43,22 +42,18 @@ enum nk_error {
   NK_ERR_NOTHING_TO_REPEAT = 351,
   NK_ERR_QUANTIFIED_ASSERTION = 352,
   NK_ERR_UNMATCHED_CLOSE_PARENTHESIS = 360,
-  NK_ERR_INCOMPLETE_GROUP_SPECIFIER = 361,
   NK_ERR_UNDEFINED_GROUP_OPTION = 362,
   NK_ERR_UNTERMINATED_GROUP = 363,
-  NK_ERR_INVALID_CONDITIONAL_GROUP = 364,
-  NK_ERR_INVALID_CONDITIONAL_CAPTURE_NUMBER = 365,
   NK_ERR_NON_BOOLEAN_GROUP_OPTION = 366,
+  NK_ERR_INVALID_CONDITION = 367,
+  NK_ERR_TOO_MANY_CONDITIONAL_BRANCHES = 368,
   NK_ERR_INVALID_GROUP_NAME = 370,
   NK_ERR_EMPTY_GROUP_NAME = 371,
-  NK_ERR_CAPTURE_NUMBER_OUT_OF_RANGE = 372,
-  NK_ERR_INCOMPLETE_SUBEXP_CALL = 380,
-  NK_ERR_INVALID_SUBEXP_CALL = 381,
-  NK_ERR_UNDEFINED_SUBEXP_CALL = 382,
-  NK_ERR_INCOMPLETE_BACK_REF = 390,
-  NK_ERR_INVALID_BACK_REF = 391,
-  NK_ERR_UNDEFINED_BACK_REF = 392,
-  NK_ERR_UNDEFINED_CONDITIONAL_REF = 400,
+  NK_ERR_UNTERMINATED_GROUP_NAME = 373,
+  NK_ERR_INVALID_GROUP_NUMBER = 374,
+  NK_ERR_UNDEFINED_GROUP = 380,
+  NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS = 381,
+  NK_ERR_AMBIGUOUS_SUBEXP_CALL = 382,
   NK_ERR_KEEP_IN_LOOKBEHIND = 410,
   NK_ERR_UNTERMINATED_CHAR_CLASS = 420,
   NK_ERR_INVALID_CHAR_CLASS_RANGE = 421,
@@ -71,11 +66,11 @@ enum nk_error {
   NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME = 430,
   NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME = 431,
   NK_ERR_UNSUPPORTED_POSIX_BRACKET = 432,
-  NK_ERR_INCOMPLETE_SWITCH = 440,
+  NK_ERR_UNTERMINATED_SWITCH = 440,
   NK_ERR_UNDEFINED_SWITCH = 441,
   NK_ERR_INVALID_SWITCH_VALUE = 442,
   NK_ERR_MISPLACED_SWITCH = 443,
-  NK_ERR_INCOMPLETE_CHAR_NAME = 450,
+  NK_ERR_UNTERMINATED_CHAR_NAME = 450,
   NK_ERR_EMPTY_CHAR_NAME = 451,
   NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,
   NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN = 453,
@@ -124,11 +119,10 @@ the pattern.
 - `NK_ERR_INVALID_CASEMAP_TAILORING` = 200
 - `NK_ERR_INVALID_FOLD_FLAGS` = 201
 - `NK_ERR_INVALID_NORMALIZATION_FORM` = 202
-- `NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN` = 300: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
-- `NK_ERR_INCOMPLETE_BYTE_SEQUENCE` = 301: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
-- `NK_ERR_UNEXPECTED_END_OF_PATTERN` = 302: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
-- `NK_ERR_INCOMPLETE_ESCAPE` = 310: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
-- `NK_ERR_INVALID_ESCAPE` = 311: An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
+- `NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN` = 300: An invalid byte sequence in the pattern, also one cut by the end of the
+  pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
+- `NK_ERR_INCOMPLETE_ESCAPE` = 310: A backslash at the end of the pattern.
+- `NK_ERR_INVALID_ESCAPE` = 311: An escape of a character that is not ASCII in a name (e.g., `\p{a\あ}`, `(?<a\あ>x)`).
 - `NK_ERR_UNKNOWN_ESCAPE` = 312: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
   `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
   `NK_WARN_UNKNOWN_ESCAPE`.
@@ -159,37 +153,37 @@ the pattern.
 - `NK_ERR_DUPLICATE_CONTROL_ESCAPE` = 328: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
   `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
   `NK_WARN_UNKNOWN_ESCAPE`.
+- `NK_ERR_TOO_LARGE_OCTAL_ESCAPE` = 329: An octal escape larger than a byte (e.g., `\400`).
 - `NK_ERR_INCOMPLETE_UNICODE_ESCAPE` = 330
 - `NK_ERR_EMPTY_UNICODE_ESCAPE_BRACE` = 331
 - `NK_ERR_INVALID_UNICODE_ESCAPE` = 332
-- `NK_ERR_UNCLOSED_UNICODE_ESCAPE_BRACE` = 333
-- `NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` = 334
-- `NK_ERR_INVALID_CODE_POINT` = 335
-- `NK_ERR_CODE_POINT_OUT_OF_RANGE` = 336
-- `NK_ERR_UNCLOSED_CHAR_PROP_ESCAPE_BRACE` = 340
-- `NK_ERR_EMPTY_CHAR_PROP_NAME` = 341
+- `NK_ERR_UNTERMINATED_UNICODE_ESCAPE` = 333: `\u{...}` is not closed (e.g., `\u{41`).
+- `NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` = 334: `\u{...}` is not closed (e.g., `\u{41`).
+- `NK_ERR_INVALID_CODE_POINT` = 335: `\u{...}` is not closed (e.g., `\u{41`).
+- `NK_ERR_CODE_POINT_OUT_OF_RANGE` = 336: `\u{...}` is not closed (e.g., `\u{41`).
+- `NK_ERR_UNTERMINATED_CHAR_PROP` = 340: `\p{...}` is not closed (e.g., `\p{L`).
+- `NK_ERR_EMPTY_CHAR_PROP_NAME` = 341: `\p{...}` is not closed (e.g., `\p{L`).
 - `NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN` = 342: No property has the name (cf. `NK_ERR_INVALID_CHAR_PROP_NAME` of an input).
 - `NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` = 343: The property cannot be used here (cf. `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` of an input).
 - `NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER` = 350
 - `NK_ERR_NOTHING_TO_REPEAT` = 351
 - `NK_ERR_QUANTIFIED_ASSERTION` = 352: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
 - `NK_ERR_UNMATCHED_CLOSE_PARENTHESIS` = 360: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_INCOMPLETE_GROUP_SPECIFIER` = 361: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_UNDEFINED_GROUP_OPTION` = 362: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_UNTERMINATED_GROUP` = 363: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_INVALID_CONDITIONAL_GROUP` = 364: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_INVALID_CONDITIONAL_CAPTURE_NUMBER` = 365: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_NON_BOOLEAN_GROUP_OPTION` = 366: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_INVALID_GROUP_NAME` = 370: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_EMPTY_GROUP_NAME` = 371: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_CAPTURE_NUMBER_OUT_OF_RANGE` = 372: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_INCOMPLETE_SUBEXP_CALL` = 380: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_INVALID_SUBEXP_CALL` = 381: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_UNDEFINED_SUBEXP_CALL` = 382: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_INCOMPLETE_BACK_REF` = 390: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_INVALID_BACK_REF` = 391: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_UNDEFINED_BACK_REF` = 392: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_UNDEFINED_CONDITIONAL_REF` = 400: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
+- `NK_ERR_UNDEFINED_GROUP_OPTION` = 362: A letter that is not an option, after `(?` (e.g., `(?Q)`, `(?iQ)`).
+- `NK_ERR_UNTERMINATED_GROUP` = 363: A group is not closed: the pattern ends in its body or its head (e.g.,
+  `(a`, `(?#a`, `(?`, `(?i`, `(?(1)a`).
+- `NK_ERR_NON_BOOLEAN_GROUP_OPTION` = 366: An option that is not boolean is negated (e.g., `(?-d)`).
+- `NK_ERR_INVALID_CONDITION` = 367: The condition of a conditional group is not a number or a name (e.g., `(?(x)a)`, `(?(1x)a)`).
+- `NK_ERR_TOO_MANY_CONDITIONAL_BRANCHES` = 368: A conditional group has more than two branches (e.g., `(?(1)a|b|c)`).
+- `NK_ERR_INVALID_GROUP_NAME` = 370: A name that begins as a number but is not one (e.g., `\k<1x>`,
+  `\k<-a>`), or a number in place of the name of a group (e.g., `(?<1>a)`).
+- `NK_ERR_EMPTY_GROUP_NAME` = 371: A name that begins as a number but is not one (e.g., `\k<1x>`,
+  `\k<-a>`), or a number in place of the name of a group (e.g., `(?<1>a)`).
+- `NK_ERR_UNTERMINATED_GROUP_NAME` = 373: A name or a number in `<...>` or `'...'` is not closed (e.g., `(?<a`, `\k<1`).
+- `NK_ERR_INVALID_GROUP_NUMBER` = 374: A number that cannot refer to a group (e.g., `\k<0>`, `(?(0)a)`, `\k<-0>`).
+- `NK_ERR_UNDEFINED_GROUP` = 380: No group has the name or the number (e.g., `(a)\k<b>`, `(a)\2`, `(a)\k<-2>`).
+- `NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS` = 381: A reference by a number in a pattern with named groups (e.g., `(?<a>x)\1`).
+- `NK_ERR_AMBIGUOUS_SUBEXP_CALL` = 382: A call of a name of more than one group (e.g., `(?<a>x)(?<a>y)\g<a>`).
 - `NK_ERR_KEEP_IN_LOOKBEHIND` = 410: `\K` in a lookbehind (e.g., `(?<=a\Kb)`).
 - `NK_ERR_UNTERMINATED_CHAR_CLASS` = 420: `\K` in a lookbehind (e.g., `(?<=a\Kb)`).
 - `NK_ERR_INVALID_CHAR_CLASS_RANGE` = 421: `\K` in a lookbehind (e.g., `(?<=a\Kb)`).
@@ -210,13 +204,13 @@ the pattern.
   `\p{RGI_Emoji}`), or a named character sequence (e.g.,
   `\x{KEYCAP DIGIT ONE}`).
 - `NK_ERR_UNSUPPORTED_POSIX_BRACKET` = 432: A collating element or an equivalence class (e.g., `[[.a.]]`, `[[=a=]]`).
-- `NK_ERR_INCOMPLETE_SWITCH` = 440: A switch is not closed (e.g., `(*class_sets`).
+- `NK_ERR_UNTERMINATED_SWITCH` = 440: A switch is not closed (e.g., `(*class_sets`).
 - `NK_ERR_UNDEFINED_SWITCH` = 441: No switch has the name (e.g., `(*foo)`).
 - `NK_ERR_INVALID_SWITCH_VALUE` = 442: The value of a switch is not `off` (e.g., `(*class_sets=on)`).
 - `NK_ERR_MISPLACED_SWITCH` = 443: A switch is not at the head of the pattern or a group (e.g., `a(*class_sets)`,
   `a|(*class_sets)b`, `(?i)(*class_sets)a`).
-- `NK_ERR_INCOMPLETE_CHAR_NAME` = 450
-- `NK_ERR_EMPTY_CHAR_NAME` = 451
+- `NK_ERR_UNTERMINATED_CHAR_NAME` = 450: `\x{...}` is not closed (e.g., `\x{LATIN`).
+- `NK_ERR_EMPTY_CHAR_NAME` = 451: `\x{...}` is not closed (e.g., `\x{LATIN`).
 - `NK_ERR_INVALID_CHAR_NAME_IN_PATTERN` = 452: No character has the name (cf. `NK_ERR_INVALID_CHAR_NAME` of an input).
 - `NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN` = 453: A character of the name has no code in the charset (cf. `NK_ERR_CHAR_NAME_NOT_IN_ENCODING` of an input).
 - `NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN` = 454: The charset has no names of characters (the compat charset of a non-Unicode encoding).
@@ -245,8 +239,6 @@ typedef enum nk_error {
   NK_ERR_INVALID_FOLD_FLAGS = 201,
   NK_ERR_INVALID_NORMALIZATION_FORM = 202,
   NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN = 300,
-  NK_ERR_INCOMPLETE_BYTE_SEQUENCE = 301,
-  NK_ERR_UNEXPECTED_END_OF_PATTERN = 302,
   NK_ERR_INCOMPLETE_ESCAPE = 310,
   NK_ERR_INVALID_ESCAPE = 311,
   NK_ERR_UNKNOWN_ESCAPE = 312,
@@ -259,14 +251,15 @@ typedef enum nk_error {
   NK_ERR_INVALID_CONTROL_ESCAPE_CODE = 326,
   NK_ERR_DUPLICATE_META_ESCAPE = 327,
   NK_ERR_DUPLICATE_CONTROL_ESCAPE = 328,
+  NK_ERR_TOO_LARGE_OCTAL_ESCAPE = 329,
   NK_ERR_INCOMPLETE_UNICODE_ESCAPE = 330,
   NK_ERR_EMPTY_UNICODE_ESCAPE_BRACE = 331,
   NK_ERR_INVALID_UNICODE_ESCAPE = 332,
-  NK_ERR_UNCLOSED_UNICODE_ESCAPE_BRACE = 333,
+  NK_ERR_UNTERMINATED_UNICODE_ESCAPE = 333,
   NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING = 334,
   NK_ERR_INVALID_CODE_POINT = 335,
   NK_ERR_CODE_POINT_OUT_OF_RANGE = 336,
-  NK_ERR_UNCLOSED_CHAR_PROP_ESCAPE_BRACE = 340,
+  NK_ERR_UNTERMINATED_CHAR_PROP = 340,
   NK_ERR_EMPTY_CHAR_PROP_NAME = 341,
   NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN = 342,
   NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN = 343,
@@ -274,22 +267,18 @@ typedef enum nk_error {
   NK_ERR_NOTHING_TO_REPEAT = 351,
   NK_ERR_QUANTIFIED_ASSERTION = 352,
   NK_ERR_UNMATCHED_CLOSE_PARENTHESIS = 360,
-  NK_ERR_INCOMPLETE_GROUP_SPECIFIER = 361,
   NK_ERR_UNDEFINED_GROUP_OPTION = 362,
   NK_ERR_UNTERMINATED_GROUP = 363,
-  NK_ERR_INVALID_CONDITIONAL_GROUP = 364,
-  NK_ERR_INVALID_CONDITIONAL_CAPTURE_NUMBER = 365,
   NK_ERR_NON_BOOLEAN_GROUP_OPTION = 366,
+  NK_ERR_INVALID_CONDITION = 367,
+  NK_ERR_TOO_MANY_CONDITIONAL_BRANCHES = 368,
   NK_ERR_INVALID_GROUP_NAME = 370,
   NK_ERR_EMPTY_GROUP_NAME = 371,
-  NK_ERR_CAPTURE_NUMBER_OUT_OF_RANGE = 372,
-  NK_ERR_INCOMPLETE_SUBEXP_CALL = 380,
-  NK_ERR_INVALID_SUBEXP_CALL = 381,
-  NK_ERR_UNDEFINED_SUBEXP_CALL = 382,
-  NK_ERR_INCOMPLETE_BACK_REF = 390,
-  NK_ERR_INVALID_BACK_REF = 391,
-  NK_ERR_UNDEFINED_BACK_REF = 392,
-  NK_ERR_UNDEFINED_CONDITIONAL_REF = 400,
+  NK_ERR_UNTERMINATED_GROUP_NAME = 373,
+  NK_ERR_INVALID_GROUP_NUMBER = 374,
+  NK_ERR_UNDEFINED_GROUP = 380,
+  NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS = 381,
+  NK_ERR_AMBIGUOUS_SUBEXP_CALL = 382,
   NK_ERR_KEEP_IN_LOOKBEHIND = 410,
   NK_ERR_UNTERMINATED_CHAR_CLASS = 420,
   NK_ERR_INVALID_CHAR_CLASS_RANGE = 421,
@@ -302,11 +291,11 @@ typedef enum nk_error {
   NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME = 430,
   NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME = 431,
   NK_ERR_UNSUPPORTED_POSIX_BRACKET = 432,
-  NK_ERR_INCOMPLETE_SWITCH = 440,
+  NK_ERR_UNTERMINATED_SWITCH = 440,
   NK_ERR_UNDEFINED_SWITCH = 441,
   NK_ERR_INVALID_SWITCH_VALUE = 442,
   NK_ERR_MISPLACED_SWITCH = 443,
-  NK_ERR_INCOMPLETE_CHAR_NAME = 450,
+  NK_ERR_UNTERMINATED_CHAR_NAME = 450,
   NK_ERR_EMPTY_CHAR_NAME = 451,
   NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,
   NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN = 453,

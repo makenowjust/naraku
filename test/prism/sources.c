@@ -51,7 +51,10 @@ int main(void) {
   check(r.error == NK_SUCCESS && r.num_capture_groups == 2 && r.has_named_captures, "the named captures of a regexp");
   static const uint8_t unclosed[] = "a(b";
   r = nk_prism_parse_regexp(&nk_prism_encoding_utf_8, unclosed, unclosed + 3, nk_parser_options_default(), NULL);
-  check(r.error == NK_ERR_UNTERMINATED_GROUP && r.error_offset == 3, "the error of a regexp");
+  check(
+    r.error == NK_ERR_UNTERMINATED_GROUP && r.error_offset == 1 && r.error_length == 1,
+    "the error of a regexp: the opening `(`"
+  );
 
   if (failures == 0) {
     printf("the sources for prism link alone and answer\n");

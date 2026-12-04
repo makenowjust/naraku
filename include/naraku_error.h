@@ -73,13 +73,16 @@ typedef enum nk_error {
   // ============================================================================
 
   // Errors on reading bytes from the pattern:
-  /** An invalid byte sequence in the pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input). */
+  /**
+   * An invalid byte sequence in the pattern, also one cut by the end of the
+   * pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
+   */
   NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN = 300,
-  NK_ERR_INCOMPLETE_BYTE_SEQUENCE = 301,
-  NK_ERR_UNEXPECTED_END_OF_PATTERN = 302,
 
   // Errors related to general escape:
+  /** A backslash at the end of the pattern. */
   NK_ERR_INCOMPLETE_ESCAPE = 310,
+  /** An escape of a character that is not ASCII in a name (e.g., `\p{a\あ}`, `(?<a\あ>x)`). */
   NK_ERR_INVALID_ESCAPE = 311,
   /**
    * An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
@@ -98,18 +101,22 @@ typedef enum nk_error {
   NK_ERR_INVALID_CONTROL_ESCAPE_CODE = 326,
   NK_ERR_DUPLICATE_META_ESCAPE = 327,
   NK_ERR_DUPLICATE_CONTROL_ESCAPE = 328,
+  /** An octal escape larger than a byte (e.g., `\400`). */
+  NK_ERR_TOO_LARGE_OCTAL_ESCAPE = 329,
 
   // Errors related to Unicode code point escape sequence (`\uHHHH` and `\u{...}`) and code points:
   NK_ERR_INCOMPLETE_UNICODE_ESCAPE = 330,
   NK_ERR_EMPTY_UNICODE_ESCAPE_BRACE = 331,
   NK_ERR_INVALID_UNICODE_ESCAPE = 332,
-  NK_ERR_UNCLOSED_UNICODE_ESCAPE_BRACE = 333,
+  /** `\u{...}` is not closed (e.g., `\u{41`). */
+  NK_ERR_UNTERMINATED_UNICODE_ESCAPE = 333,
   NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING = 334,
   NK_ERR_INVALID_CODE_POINT = 335,
   NK_ERR_CODE_POINT_OUT_OF_RANGE = 336,
 
   // Errors related to character properties (e.g., `\p{Lu}`, `\P{Lu}`):
-  NK_ERR_UNCLOSED_CHAR_PROP_ESCAPE_BRACE = 340,
+  /** `\p{...}` is not closed (e.g., `\p{L`). */
+  NK_ERR_UNTERMINATED_CHAR_PROP = 340,
   NK_ERR_EMPTY_CHAR_PROP_NAME = 341,
   /** No property has the name (cf. `NK_ERR_INVALID_CHAR_PROP_NAME` of an input). */
   NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN = 342,
@@ -124,31 +131,39 @@ typedef enum nk_error {
 
   // Errors related to groups:
   NK_ERR_UNMATCHED_CLOSE_PARENTHESIS = 360,
-  NK_ERR_INCOMPLETE_GROUP_SPECIFIER = 361,
+  /** A letter that is not an option, after `(?` (e.g., `(?Q)`, `(?iQ)`). */
   NK_ERR_UNDEFINED_GROUP_OPTION = 362,
+  /**
+   * A group is not closed: the pattern ends in its body or its head (e.g.,
+   * `(a`, `(?#a`, `(?`, `(?i`, `(?(1)a`).
+   */
   NK_ERR_UNTERMINATED_GROUP = 363,
-  NK_ERR_INVALID_CONDITIONAL_GROUP = 364,
-  NK_ERR_INVALID_CONDITIONAL_CAPTURE_NUMBER = 365,
+  /** An option that is not boolean is negated (e.g., `(?-d)`). */
   NK_ERR_NON_BOOLEAN_GROUP_OPTION = 366,
+  /** The condition of a conditional group is not a number or a name (e.g., `(?(x)a)`, `(?(1x)a)`). */
+  NK_ERR_INVALID_CONDITION = 367,
+  /** A conditional group has more than two branches (e.g., `(?(1)a|b|c)`). */
+  NK_ERR_TOO_MANY_CONDITIONAL_BRANCHES = 368,
 
-  // Errors related to group names and capture numbers
-  // (for named groups, named back-references, and sub-expression calls):
+  // Errors related to group names and capture numbers, of the groups and of
+  // the references to them (back-references, sub-expression calls, and
+  // conditions), which are not told apart:
+  /**
+   * A name that begins as a number but is not one (e.g., `\k<1x>`,
+   * `\k<-a>`), or a number in place of the name of a group (e.g., `(?<1>a)`).
+   */
   NK_ERR_INVALID_GROUP_NAME = 370,
   NK_ERR_EMPTY_GROUP_NAME = 371,
-  NK_ERR_CAPTURE_NUMBER_OUT_OF_RANGE = 372,
-
-  // Errors related to sub-expression calls:
-  NK_ERR_INCOMPLETE_SUBEXP_CALL = 380,
-  NK_ERR_INVALID_SUBEXP_CALL = 381,
-  NK_ERR_UNDEFINED_SUBEXP_CALL = 382,
-
-  // Errors related to back-references:
-  NK_ERR_INCOMPLETE_BACK_REF = 390,
-  NK_ERR_INVALID_BACK_REF = 391,
-  NK_ERR_UNDEFINED_BACK_REF = 392,
-
-  // Errors related to conditionals:
-  NK_ERR_UNDEFINED_CONDITIONAL_REF = 400,
+  /** A name or a number in `<...>` or `'...'` is not closed (e.g., `(?<a`, `\k<1`). */
+  NK_ERR_UNTERMINATED_GROUP_NAME = 373,
+  /** A number that cannot refer to a group (e.g., `\k<0>`, `(?(0)a)`, `\k<-0>`). */
+  NK_ERR_INVALID_GROUP_NUMBER = 374,
+  /** No group has the name or the number (e.g., `(a)\k<b>`, `(a)\2`, `(a)\k<-2>`). */
+  NK_ERR_UNDEFINED_GROUP = 380,
+  /** A reference by a number in a pattern with named groups (e.g., `(?<a>x)\1`). */
+  NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS = 381,
+  /** A call of a name of more than one group (e.g., `(?<a>x)(?<a>y)\g<a>`). */
+  NK_ERR_AMBIGUOUS_SUBEXP_CALL = 382,
 
   // Errors related to lookbehinds:
   /** `\K` in a lookbehind (e.g., `(?<=a\Kb)`). */
@@ -184,7 +199,7 @@ typedef enum nk_error {
 
   // Errors related to switches (e.g., `(*class_sets)`):
   /** A switch is not closed (e.g., `(*class_sets`). */
-  NK_ERR_INCOMPLETE_SWITCH = 440,
+  NK_ERR_UNTERMINATED_SWITCH = 440,
   /** No switch has the name (e.g., `(*foo)`). */
   NK_ERR_UNDEFINED_SWITCH = 441,
   /** The value of a switch is not `off` (e.g., `(*class_sets=on)`). */
@@ -196,7 +211,8 @@ typedef enum nk_error {
   NK_ERR_MISPLACED_SWITCH = 443,
 
   // Errors related to the names of characters (`\x{...}`):
-  NK_ERR_INCOMPLETE_CHAR_NAME = 450,
+  /** `\x{...}` is not closed (e.g., `\x{LATIN`). */
+  NK_ERR_UNTERMINATED_CHAR_NAME = 450,
   NK_ERR_EMPTY_CHAR_NAME = 451,
   /** No character has the name (cf. `NK_ERR_INVALID_CHAR_NAME` of an input). */
   NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,

@@ -133,7 +133,7 @@ static nk_error_t capture_names_map_rehash(nk_arena_t* arena, nk_capture_names_m
 static nk_error_t
 capture_names_map_get(const nk_capture_names_map_t* map, const nk_pbuf_t* name_buf, size_t* out_index) {
   if (map == NULL || map->buckets_len == 0) {
-    return NK_ERR_UNDEFINED_BACK_REF;
+    return NK_ERR_UNDEFINED_GROUP;
   }
 
   uint64_t h = pbuf_hash(name_buf);
@@ -141,7 +141,7 @@ capture_names_map_get(const nk_capture_names_map_t* map, const nk_pbuf_t* name_b
   for (size_t i = 0; i < map->buckets_len; i++) {
     const ink_capture_names_map_bucket_t* bucket = &map->buckets[index];
     if (!bucket->in_use) {
-      return NK_ERR_UNDEFINED_BACK_REF;
+      return NK_ERR_UNDEFINED_GROUP;
     }
 
     if (pbuf_equal(&bucket->name_buf, name_buf)) {
@@ -151,7 +151,7 @@ capture_names_map_get(const nk_capture_names_map_t* map, const nk_pbuf_t* name_b
     index = (index + 1) % map->buckets_len;
   }
 
-  return NK_ERR_UNDEFINED_BACK_REF;
+  return NK_ERR_UNDEFINED_GROUP;
 }
 
 static nk_error_t capture_names_map_put(
@@ -289,7 +289,7 @@ nk_error_t ink_capture_entry_for_name(nk_parser_t* parser, const nk_pbuf_t* name
 
 nk_error_t ink_find_capture_entry(nk_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index) {
   if (parser->capture_names_map == NULL) {
-    return NK_ERR_UNDEFINED_BACK_REF;
+    return NK_ERR_UNDEFINED_GROUP;
   }
   return capture_names_map_get(parser->capture_names_map, name_buf, out_index);
 }

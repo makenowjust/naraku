@@ -619,7 +619,9 @@ struct nk_parser {
   nk_arena_t arena;
 
   // Internal states:
-  bool in_unicode_escape_brace;
+  // The opening `\u{` of a `\u{...}` with more codes to read, or NULL.
+  const uint8_t* unicode_escape_brace_bytes;
+  const uint8_t* unicode_escape_brace_bytes_end;
   uint32_t num_capture_groups;
   uint32_t parse_depth;
   uint32_t lookbehind_depth;  // the number of the lookbehinds enclosing the current position

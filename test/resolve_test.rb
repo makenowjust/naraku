@@ -158,22 +158,24 @@ class ResolveTest < Minitest::Test
     assert_equal [1], result[:children][0][:resolved_capture_nums]
   end
 
-  def test_invalid_reference_kind_mismatch_errors
-    assert_resolve_error('(?<a>x)\1', 'invalid back reference', offset: 7, length: 2)
-    assert_resolve_error('(?<a>x)(?(1)a|b)', 'invalid conditional group', offset: 7, length: 9)
-    assert_resolve_error('(?<a>x)\g<1>', 'invalid sub-expression call', offset: 7, length: 5)
+  # In a pattern with named groups, a reference is by a name; without them, a
+  # name refers to no group.
+  def test_reference_kind_mismatch_errors
+    assert_resolve_error('(?<a>x)\1', 'group number in a pattern with named groups', offset: 7, length: 2)
+    assert_resolve_error('(?<a>x)(?(1)a|b)', 'group number in a pattern with named groups', offset: 7, length: 9)
+    assert_resolve_error('(?<a>x)\g<1>', 'group number in a pattern with named groups', offset: 7, length: 5)
 
-    assert_resolve_error('(a)\k<a>', 'invalid back reference', offset: 3, length: 5)
-    assert_resolve_error('(a)(?(<a>)x|y)', 'invalid conditional group', offset: 3, length: 11)
-    assert_resolve_error('(a)\g<a>', 'invalid sub-expression call', offset: 3, length: 5)
+    assert_resolve_error('(a)\k<a>', 'undefined group', offset: 3, length: 5)
+    assert_resolve_error('(a)(?(<a>)x|y)', 'undefined group', offset: 3, length: 11)
+    assert_resolve_error('(a)\g<a>', 'undefined group', offset: 3, length: 5)
   end
 
   def test_undefined_reference_errors
-    assert_resolve_error('\k<a>(?<b>x)', 'undefined back reference', offset: 0, length: 5)
-    assert_resolve_error('(?(<a>)x|y)(?<b>x)', 'undefined conditional reference', offset: 0, length: 11)
-    assert_resolve_error('\g<a>(?<b>x)', 'undefined sub-expression call', offset: 0, length: 5)
-    assert_resolve_error('\g<a>(?<a>x)(?<a>y)', 'invalid sub-expression call', offset: 0, length: 5)
-    assert_resolve_error('\g<a>(a)', 'invalid sub-expression call', offset: 0, length: 5)
-    assert_resolve_error('\g<2>(a)', 'undefined sub-expression call', offset: 0, length: 5)
+    assert_resolve_error('\k<a>(?<b>x)', 'undefined group', offset: 0, length: 5)
+    assert_resolve_error('(?(<a>)x|y)(?<b>x)', 'undefined group', offset: 0, length: 11)
+    assert_resolve_error('\g<a>(?<b>x)', 'undefined group', offset: 0, length: 5)
+    assert_resolve_error('\g<a>(?<a>x)(?<a>y)', 'call of a name of more than one group', offset: 0, length: 5)
+    assert_resolve_error('\g<a>(a)', 'undefined group', offset: 0, length: 5)
+    assert_resolve_error('\g<2>(a)', 'undefined group', offset: 0, length: 5)
   end
 end

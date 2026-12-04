@@ -480,15 +480,17 @@ class ParserTest < Minitest::Test
 
   def test_unicode_escape_errors
     # Trailing \u
-    assert_parse_error('\u', 'unclosed Unicode escape sequence brace', offset: 0, length: 2)
+    assert_parse_error('\u', 'incomplete Unicode escape sequence', offset: 0, length: 2)
     # Too short fixed escape
     assert_parse_error('\u123', 'incomplete Unicode escape sequence', offset: 0, length: 5)
     # Invalid hex digit
     assert_parse_error('\u123G', 'incomplete Unicode escape sequence', offset: 0, length: 5)
-    # Unclosed brace
-    assert_parse_error('\u{61', 'unclosed Unicode escape sequence brace', offset: 5, length: 0)
+    # Unclosed brace: the span is the opening `\u{`
+    assert_parse_error('\u{61', 'unterminated Unicode escape sequence', offset: 0, length: 3)
+    assert_parse_error('a\u{61 62', 'unterminated Unicode escape sequence', offset: 1, length: 3)
+    assert_parse_error('\u{61 \\', 'invalid Unicode escape sequence', offset: 6, length: 1)
     # Invalid hex in brace
-    assert_parse_error('\u{G}', 'invalid Unicode escape sequence', offset: 3, length: 0)
+    assert_parse_error('\u{G}', 'invalid Unicode escape sequence', offset: 3, length: 1)
     # Empty brace
     assert_parse_error('\u{}', 'empty Unicode escape sequence brace', offset: 0, length: 4)
   end
@@ -500,7 +502,7 @@ class ParserTest < Minitest::Test
   # ========================================================================
 
   def test_trailing_backslash
-    assert_parse_error('\\', 'incomplete escape sequence', offset: 1, length: 0)
+    assert_parse_error('\\', 'incomplete escape sequence', offset: 0, length: 1)
   end
 
   def test_backslash_and_newline
@@ -547,10 +549,19 @@ class ParserTest < Minitest::Test
     assert_equal "\a", result[:buf]
   end
 
+  # Only an ASCII character may be escaped in a name, and after `\M-\` and
+  # `\c\` (as after `\M-` and `\c`).
+  def test_escape_of_non_ascii_character
+    assert_parse_error('\p{a\あ}', 'invalid escape sequence in name', offset: 4, length: 4)
+    assert_parse_error('(?<a\あ>x)', 'invalid escape sequence in name', offset: 4, length: 4)
+    assert_parse_error('\M-\あ', 'invalid code in \M- escape sequence', offset: 0, length: 7)
+    assert_parse_error('\c\あ', 'invalid code in \c/\C- escape sequence', offset: 0, length: 6)
+  end
+
   def test_octal_escape_above_a_byte
-    assert_parse_error('\400', 'invalid escape sequence', offset: 0, length: 4)
-    assert_parse_error('\777', 'invalid escape sequence', offset: 0, length: 4)
-    assert_parse_error('[\400]', 'invalid escape sequence', offset: 1, length: 4)
+    assert_parse_error('\400', 'too large octal escape sequence', offset: 0, length: 4)
+    assert_parse_error('\777', 'too large octal escape sequence', offset: 0, length: 4)
+    assert_parse_error('[\400]', 'too large octal escape sequence', offset: 1, length: 4)
 
     # An octal escape takes at most three digits.
     result = parse('\0400')
@@ -568,8 +579,8 @@ class ParserTest < Minitest::Test
     assert_equal :literal, result[:type]
     assert_equal 'ab', result[:buf]
 
-    assert_parse_error('a(?#abc', 'unterminated group: missing closing parenthesis', offset: 1, length: 6)
-    assert_parse_error('a(?#abc\)', 'unterminated group: missing closing parenthesis', offset: 1, length: 8)
+    assert_parse_error('a(?#abc', 'unterminated group', offset: 1, length: 3)
+    assert_parse_error('a(?#abc\)', 'unterminated group', offset: 1, length: 3)
   end
 
   def test_meta_control_escape
@@ -799,8 +810,8 @@ class ParserTest < Minitest::Test
   end
 
   def test_char_name_errors
-    assert_parse_error('\x{LATIN', 'unclosed character name escape sequence brace', offset: 0, length: 8)
-    assert_parse_error('\x{}', 'empty character name', offset: 0, length: 3)
+    assert_parse_error('\x{LATIN', 'unterminated character name', offset: 0, length: 3)
+    assert_parse_error('\x{}', 'empty character name', offset: 0, length: 4)
   end
 
   def test_char_prop_missing_brace
@@ -815,9 +826,9 @@ class ParserTest < Minitest::Test
 
   def test_char_prop_errors
     # Unclosed brace
-    assert_parse_error('\p{Lu', 'unclosed character property escape sequence brace', offset: 0, length: 5)
+    assert_parse_error('\p{Lu', 'unterminated character property', offset: 0, length: 3)
     # Empty property name
-    assert_parse_error('\p{}', 'empty character property name', offset: 0, length: 3)
+    assert_parse_error('\p{}', 'empty character property name', offset: 0, length: 4)
   end
 
   # ========================================================================
@@ -837,8 +848,8 @@ class ParserTest < Minitest::Test
   end
 
   def test_error_keep_in_lookbehind
-    assert_parse_error('(?<=a\\Kb)', 'invalid pattern in look-behind', offset: 5, length: 2)
-    assert_parse_error('(?<!a(?=\\K))', 'invalid pattern in look-behind', offset: 8, length: 2)
+    assert_parse_error('(?<=a\\Kb)', '\K cannot be used in a look-behind', offset: 5, length: 2)
+    assert_parse_error('(?<!a(?=\\K))', '\K cannot be used in a look-behind', offset: 8, length: 2)
 
     result = parse('(?=a\\K)b')
     assert_equal :concat, result[:type]
@@ -1069,7 +1080,7 @@ class ParserTest < Minitest::Test
   end
 
   def test_quantifier_on_assertion
-    msg = 'target of repeat operator is invalid'
+    msg = 'an anchor or a look-around cannot be repeated'
     assert_parse_error('^*', msg, offset: 1, length: 1)
     assert_parse_error('$?', msg, offset: 1, length: 1)
     assert_parse_error('\\b+', msg, offset: 2, length: 1)
@@ -1513,9 +1524,9 @@ class ParserTest < Minitest::Test
     assert_parse_error('(*class_sets=off=off)', 'invalid switch value', offset: 13, length: 7)
   end
 
-  def test_error_incomplete_switch
-    assert_parse_error('(*class_sets', 'end pattern in switch', offset: 0, length: 12)
-    assert_parse_error('(*', 'end pattern in switch', offset: 0, length: 2)
+  def test_error_unterminated_switch
+    assert_parse_error('(*class_sets', 'unterminated switch', offset: 0, length: 2)
+    assert_parse_error('(*', 'unterminated switch', offset: 0, length: 2)
   end
 
   def test_undefined_group_option
@@ -1559,8 +1570,8 @@ class ParserTest < Minitest::Test
   end
 
   def test_error_empty_group_name
-    assert_parse_error('(?<>)', 'empty group name', offset: 3, length: 0)
-    assert_parse_error("(?'')", 'empty group name', offset: 3, length: 0)
+    assert_parse_error('(?<>)', 'empty group name', offset: 0, length: 4)
+    assert_parse_error("(?'')", 'empty group name', offset: 0, length: 4)
   end
 
   def test_lookahead_positive
@@ -1678,25 +1689,38 @@ class ParserTest < Minitest::Test
     assert_equal 'b', result[:no_child][:buf]
   end
 
-  def test_conditional_incomplete
-    assert_parse_error('(?(1', 'incomplete group specifier', offset: 0, length: 4)
+  # The span of an unterminated group is its head, as far as it is written.
+  def test_conditional_unterminated
+    assert_parse_error('(?(', 'unterminated group', offset: 0, length: 3)
+    assert_parse_error('(?(1', 'unterminated group', offset: 0, length: 4)
+    assert_parse_error('(?(<a>', 'unterminated group', offset: 0, length: 6)
   end
 
-  def test_conditional_invalid_capture_number
-    assert_parse_error('(?(0)a|b)', 'invalid conditional capture number', offset: 3, length: 1)
+  def test_conditional_group_zero
+    assert_parse_error('(?(0)a|b)', 'invalid group number', offset: 3, length: 1)
+    assert_parse_error('(a)(?(<0>)b)', 'invalid group number', offset: 7, length: 1)
   end
 
   def test_conditional_errors
-    assert_parse_error('(?(<>)a|b)', 'empty group name', offset: 4, length: 0)
-    assert_parse_error('(?(x)a|b)', 'incomplete group specifier', offset: 0, length: 3)
-    assert_parse_error('(?(<name)a)', 'incomplete group specifier', offset: 0, length: 11)
-    assert_parse_error('(?(1)a', 'invalid conditional group', offset: 6, length: 0)
-    assert_parse_error('(?(1)a|b', 'invalid conditional group', offset: 8, length: 0)
+    assert_parse_error('(?(<>)a|b)', 'empty group name', offset: 0, length: 5)
+    assert_parse_error('(?(x)a|b)', 'invalid condition of conditional group', offset: 2, length: 2)
+    assert_parse_error('(?(<name)a)', 'unterminated group name', offset: 0, length: 4)
+    assert_parse_error('(?(1)a', 'unterminated group', offset: 0, length: 5)
+    assert_parse_error('(?(1)a|b', 'unterminated group', offset: 0, length: 5)
+    # The span is the condition up to the wrong character.
+    assert_parse_error('(?(1x)a)', 'invalid condition of conditional group', offset: 2, length: 3)
+    assert_parse_error('(?(<a>x)a)', 'invalid condition of conditional group', offset: 2, length: 5)
+    # The span is the second `|`.
+    assert_parse_error('(a)(?(1)b|c|d)', 'too many branches in conditional group', offset: 11, length: 1)
   end
 
-  def test_unclosed_group
-    assert_parse_error('(', 'unterminated group: missing closing parenthesis', offset: 1, length: 0)
-    assert_parse_error('(abc', 'unterminated group: missing closing parenthesis', offset: 4, length: 0)
+  # The span of an unterminated group is its head.
+  def test_unterminated_group
+    assert_parse_error('(', 'unterminated group', offset: 0, length: 1)
+    assert_parse_error('(abc', 'unterminated group', offset: 0, length: 1)
+    assert_parse_error('a(?:b', 'unterminated group', offset: 1, length: 3)
+    assert_parse_error('(?<n>b', 'unterminated group', offset: 0, length: 5)
+    assert_parse_error('(a(b)', 'unterminated group', offset: 0, length: 1)
   end
 
   def test_unmatched_close_paren
@@ -1704,8 +1728,25 @@ class ParserTest < Minitest::Test
     assert_parse_error('abc)', 'unmatched close parenthesis', offset: 3, length: 1)
   end
 
-  def test_incomplete_group_specifier
-    assert_parse_error('(?', 'incomplete group specifier', offset: 0, length: 2)
+  # A group whose head is cut by the end of the pattern is not closed.
+  def test_unterminated_group_head
+    assert_parse_error('(?', 'unterminated group', offset: 0, length: 2)
+    assert_parse_error('(?<', 'unterminated group', offset: 0, length: 3)
+    assert_parse_error('(?i', 'unterminated group', offset: 0, length: 3)
+    assert_parse_error('(?i-', 'unterminated group', offset: 0, length: 4)
+    # The name is not closed: the span is the opening.
+    assert_parse_error('(?<a', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error('(?<a)b', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error("(?'a", 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error('(?<a\\', 'unterminated group name', offset: 0, length: 3)
+  end
+
+  # A number is not a name of a group: the span is all of it.
+  def test_error_number_as_group_name
+    assert_parse_error('(?<1>a)', 'invalid group name', offset: 3, length: 1)
+    assert_parse_error('(?<-1>a)', 'invalid group name', offset: 3, length: 2)
+    assert_parse_error('(?<+1>a)', 'invalid group name', offset: 3, length: 2)
+    assert_parse_error("(?'12'a)", 'invalid group name', offset: 3, length: 2)
   end
 
   # ========================================================================
@@ -1848,16 +1889,16 @@ class ParserTest < Minitest::Test
   end
 
   def test_char_class_errors
-    assert_parse_error('[', 'unterminated character class', offset: 1, length: 0)
-    assert_parse_error('[-', 'unterminated character class', offset: 2, length: 0)
-    assert_parse_error('[&', 'unterminated character class', offset: 2, length: 0)
+    assert_parse_error('[', 'unterminated character class', offset: 0, length: 1)
+    assert_parse_error('[-', 'unterminated character class', offset: 0, length: 1)
+    assert_parse_error('[&', 'unterminated character class', offset: 0, length: 1)
     assert_parse_error('[]', 'empty character class', offset: 0, length: 2)
     assert_parse_error('[z-a]', 'character class range out of order', offset: 1, length: 3)
     assert_parse_error('[\\d-\\w]', 'invalid character class range', offset: 1, length: 2)
     assert_parse_error('[a-\\d]', 'invalid character class range', offset: 3, length: 2)
     assert_parse_error('[a-\\p{Lu}]', 'invalid character class range', offset: 3, length: 6)
-    assert_parse_error('[[:digit:', 'unterminated character class', offset: 9, length: 0)
-    assert_parse_error('[[:^:]]', 'empty POSIX character class name', offset: 4, length: 0)
+    assert_parse_error('[[:digit:', 'unterminated character class', offset: 1, length: 1)
+    assert_parse_error('[[:^:]]', 'empty POSIX character class name', offset: 1, length: 5)
     assert_parse_error('[[:foo:]]', 'invalid POSIX character class name', offset: 3, length: 3)
     assert_parse_error('[[:^foo:]]', 'invalid POSIX character class name', offset: 4, length: 3)
     assert_parse_error('[[:digitx:]]', 'invalid POSIX character class name', offset: 3, length: 6)
@@ -2026,11 +2067,11 @@ class ParserTest < Minitest::Test
   end
 
   def test_error_relative_zero
-    assert_parse_error('(a)\k<+0>', 'invalid group name', offset: 6, length: 2)
-    assert_parse_error('(a)\k<-0>', 'invalid group name', offset: 6, length: 2)
-    assert_parse_error('\g<+0>', 'invalid group name', offset: 3, length: 2)
-    assert_parse_error('(a)\g<-0>', 'invalid group name', offset: 6, length: 2)
-    assert_parse_error('(a)(?(-0)b)', 'invalid group name', offset: 6, length: 2)
+    assert_parse_error('(a)\k<+0>', 'invalid group number', offset: 6, length: 2)
+    assert_parse_error('(a)\k<-0>', 'invalid group number', offset: 6, length: 2)
+    assert_parse_error('\g<+0>', 'invalid group number', offset: 3, length: 2)
+    assert_parse_error('(a)\g<-0>', 'invalid group number', offset: 6, length: 2)
+    assert_parse_error('(a)(?(-0)b)', 'invalid group number', offset: 6, length: 2)
   end
 
   def test_back_ref_literal
@@ -2049,21 +2090,30 @@ class ParserTest < Minitest::Test
     assert_equal '9', result[:buf]
   end
 
-  def test_error_capture_number_out_of_range
-    assert_parse_error('\k<-1>', 'capture number is out of range', offset: 3, length: 2)
-    assert_parse_error('\g<-1>', 'capture number is out of range', offset: 3, length: 2)
+  def test_error_relative_number_before_the_first_group
+    assert_parse_error('\k<-1>', 'undefined group', offset: 3, length: 2)
+    assert_parse_error('\g<-1>', 'undefined group', offset: 3, length: 2)
   end
 
-  def test_error_incomplete_back_ref
-    assert_parse_error('\k<', 'incomplete back reference', offset: 0, length: 3)
-    assert_parse_error('\k<name', 'incomplete back reference', offset: 0, length: 7)
-    assert_parse_error(%q(\k'name), 'incomplete back reference', offset: 0, length: 7)
+  def test_error_unterminated_back_ref_name
+    assert_parse_error('\k<', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error('\k<name', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error(%q(\k'name), 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error('\k<name\\', 'unterminated group name', offset: 0, length: 3)
+  end
+
+  # What begins as a number but is not one is not a name either: the span is
+  # all of it.
+  def test_error_invalid_back_ref_name
+    assert_parse_error('(a)\k<1x>', 'invalid group name', offset: 6, length: 2)
+    assert_parse_error('(a)\k<-a>', 'invalid group name', offset: 6, length: 2)
+    assert_parse_error('(a)\g<1x>', 'invalid group name', offset: 6, length: 2)
   end
 
   def test_error_unterminated_back_ref_with_sign
     # Without the terminator, the sign is not a depth.
-    assert_parse_error('\k<name+', 'incomplete back reference', offset: 0, length: 8)
-    assert_parse_error('\k<name-1', 'incomplete back reference', offset: 0, length: 9)
+    assert_parse_error('\k<name+', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error('\k<name-1', 'unterminated group name', offset: 0, length: 3)
   end
 
   def test_error_capture_depth_too_large
@@ -2077,8 +2127,8 @@ class ParserTest < Minitest::Test
     assert_parse_error('\k<11>', 'capture number is too large', offset: 3, length: 2, back_ref_max_num_limit: 10)
   end
 
-  def test_error_invalid_back_ref
-    assert_parse_error('\k<0>', 'invalid back reference', offset: 3, length: 1)
+  def test_error_back_ref_to_group_zero
+    assert_parse_error('\k<0>', 'invalid group number', offset: 3, length: 1)
   end
 
   def test_error_too_many_capture_groups_with_custom_limit
@@ -2149,10 +2199,10 @@ class ParserTest < Minitest::Test
     assert_equal 'ga', result[:buf]
   end
 
-  def test_error_incomplete_subexp_call
-    assert_parse_error('\g<', 'incomplete sub-expression call', offset: 0, length: 3)
-    assert_parse_error('\g<name', 'incomplete sub-expression call', offset: 0, length: 7)
-    assert_parse_error(%q(\g'name), 'incomplete sub-expression call', offset: 0, length: 7)
+  def test_error_unterminated_call_name
+    assert_parse_error('\g<', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error('\g<name', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error(%q(\g'name), 'unterminated group name', offset: 0, length: 3)
   end
 
   # ========================================================================

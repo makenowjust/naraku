@@ -165,6 +165,13 @@ static inline void set_error_span_to_current(nk_parser_t* parser, const uint8_t*
   set_error_span(parser, error_bytes, parser->pattern_bytes);
 }
 
+// Sets the span of the error to the character at `bytes` (e.g., the `[` of an
+// unterminated class).
+static inline void set_error_span_to_char_at(nk_parser_t* parser, const uint8_t* bytes) {
+  nk_char_t r = nk_scheme_next(parser->scheme, bytes, (size_t)(parser->pattern_bytes_end - bytes));
+  set_error_span(parser, bytes, bytes + (r.status == NK_CHAR_VALID ? r.len : 1));
+}
+
 // Records a warning. An error in recording it is kept and returned at the
 // end of parsing, so that the lexer does not have to handle it everywhere.
 static inline void report_warning(

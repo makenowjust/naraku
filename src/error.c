@@ -20,14 +20,10 @@ const uint8_t* nk_error_message(nk_error_t err) {
     // Parser-related errors:
     case NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN:
       return (const uint8_t*)"invalid byte sequence";
-    case NK_ERR_INCOMPLETE_BYTE_SEQUENCE:
-      return (const uint8_t*)"incomplete byte sequence";
-    case NK_ERR_UNEXPECTED_END_OF_PATTERN:
-      return (const uint8_t*)"unexpected end of pattern";
     case NK_ERR_INCOMPLETE_ESCAPE:
       return (const uint8_t*)"incomplete escape sequence";
     case NK_ERR_INVALID_ESCAPE:
-      return (const uint8_t*)"invalid escape sequence";
+      return (const uint8_t*)"invalid escape sequence in name";
     case NK_ERR_UNKNOWN_ESCAPE:
       return (const uint8_t*)"unknown escape sequence";
     case NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE:
@@ -48,18 +44,20 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"duplicate \\M- escape sequence";
     case NK_ERR_DUPLICATE_CONTROL_ESCAPE:
       return (const uint8_t*)"duplicate \\c/\\C- escape sequence";
+    case NK_ERR_TOO_LARGE_OCTAL_ESCAPE:
+      return (const uint8_t*)"too large octal escape sequence";
     case NK_ERR_INCOMPLETE_UNICODE_ESCAPE:
       return (const uint8_t*)"incomplete Unicode escape sequence";
     case NK_ERR_EMPTY_UNICODE_ESCAPE_BRACE:
       return (const uint8_t*)"empty Unicode escape sequence brace";
     case NK_ERR_INVALID_UNICODE_ESCAPE:
       return (const uint8_t*)"invalid Unicode escape sequence";
-    case NK_ERR_UNCLOSED_UNICODE_ESCAPE_BRACE:
-      return (const uint8_t*)"unclosed Unicode escape sequence brace";
+    case NK_ERR_UNTERMINATED_UNICODE_ESCAPE:
+      return (const uint8_t*)"unterminated Unicode escape sequence";
     case NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING:
       return (const uint8_t*)"Unicode escape sequence in non-Unicode encoding";
-    case NK_ERR_UNCLOSED_CHAR_PROP_ESCAPE_BRACE:
-      return (const uint8_t*)"unclosed character property escape sequence brace";
+    case NK_ERR_UNTERMINATED_CHAR_PROP:
+      return (const uint8_t*)"unterminated character property";
     case NK_ERR_EMPTY_CHAR_PROP_NAME:
       return (const uint8_t*)"empty character property name";
     case NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER:
@@ -69,21 +67,19 @@ const uint8_t* nk_error_message(nk_error_t err) {
     case NK_ERR_NOTHING_TO_REPEAT:
       return (const uint8_t*)"nothing to repeat";
     case NK_ERR_QUANTIFIED_ASSERTION:
-      return (const uint8_t*)"target of repeat operator is invalid";
+      return (const uint8_t*)"an anchor or a look-around cannot be repeated";
     case NK_ERR_UNMATCHED_CLOSE_PARENTHESIS:
       return (const uint8_t*)"unmatched close parenthesis";
-    case NK_ERR_INCOMPLETE_GROUP_SPECIFIER:
-      return (const uint8_t*)"incomplete group specifier";
     case NK_ERR_UNDEFINED_GROUP_OPTION:
       return (const uint8_t*)"undefined group option";
     case NK_ERR_UNTERMINATED_GROUP:
-      return (const uint8_t*)"unterminated group: missing closing parenthesis";
+      return (const uint8_t*)"unterminated group";
     case NK_ERR_TOO_MANY_CAPTURE_GROUPS:
       return (const uint8_t*)"too many capture groups";
-    case NK_ERR_INVALID_CONDITIONAL_GROUP:
-      return (const uint8_t*)"invalid conditional group";
-    case NK_ERR_INVALID_CONDITIONAL_CAPTURE_NUMBER:
-      return (const uint8_t*)"invalid conditional capture number";
+    case NK_ERR_INVALID_CONDITION:
+      return (const uint8_t*)"invalid condition of conditional group";
+    case NK_ERR_TOO_MANY_CONDITIONAL_BRANCHES:
+      return (const uint8_t*)"too many branches in conditional group";
     case NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED:
       return (const uint8_t*)"parse depth limit exceeded";
     case NK_ERR_NON_BOOLEAN_GROUP_OPTION:
@@ -94,26 +90,20 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"empty group name";
     case NK_ERR_TOO_LARGE_CAPTURE_NUMBER:
       return (const uint8_t*)"capture number is too large";
-    case NK_ERR_CAPTURE_NUMBER_OUT_OF_RANGE:
-      return (const uint8_t*)"capture number is out of range";
+    case NK_ERR_UNTERMINATED_GROUP_NAME:
+      return (const uint8_t*)"unterminated group name";
+    case NK_ERR_INVALID_GROUP_NUMBER:
+      return (const uint8_t*)"invalid group number";
     case NK_ERR_TOO_LARGE_CAPTURE_DEPTH:
       return (const uint8_t*)"capture depth is too large";
-    case NK_ERR_INCOMPLETE_SUBEXP_CALL:
-      return (const uint8_t*)"incomplete sub-expression call";
-    case NK_ERR_INVALID_SUBEXP_CALL:
-      return (const uint8_t*)"invalid sub-expression call";
-    case NK_ERR_UNDEFINED_SUBEXP_CALL:
-      return (const uint8_t*)"undefined sub-expression call";
-    case NK_ERR_INCOMPLETE_BACK_REF:
-      return (const uint8_t*)"incomplete back reference";
-    case NK_ERR_INVALID_BACK_REF:
-      return (const uint8_t*)"invalid back reference";
-    case NK_ERR_UNDEFINED_BACK_REF:
-      return (const uint8_t*)"undefined back reference";
-    case NK_ERR_UNDEFINED_CONDITIONAL_REF:
-      return (const uint8_t*)"undefined conditional reference";
+    case NK_ERR_UNDEFINED_GROUP:
+      return (const uint8_t*)"undefined group";
+    case NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS:
+      return (const uint8_t*)"group number in a pattern with named groups";
+    case NK_ERR_AMBIGUOUS_SUBEXP_CALL:
+      return (const uint8_t*)"call of a name of more than one group";
     case NK_ERR_KEEP_IN_LOOKBEHIND:
-      return (const uint8_t*)"invalid pattern in look-behind";
+      return (const uint8_t*)"\\K cannot be used in a look-behind";
     case NK_ERR_UNTERMINATED_CHAR_CLASS:
       return (const uint8_t*)"unterminated character class";
     case NK_ERR_INVALID_CHAR_CLASS_RANGE:
@@ -134,16 +124,16 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"empty POSIX character class name";
     case NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME:
       return (const uint8_t*)"invalid POSIX character class name";
-    case NK_ERR_INCOMPLETE_SWITCH:
-      return (const uint8_t*)"end pattern in switch";
+    case NK_ERR_UNTERMINATED_SWITCH:
+      return (const uint8_t*)"unterminated switch";
     case NK_ERR_UNDEFINED_SWITCH:
       return (const uint8_t*)"undefined switch";
     case NK_ERR_INVALID_SWITCH_VALUE:
       return (const uint8_t*)"invalid switch value";
     case NK_ERR_MISPLACED_SWITCH:
       return (const uint8_t*)"switch not at the head of the pattern or a group";
-    case NK_ERR_INCOMPLETE_CHAR_NAME:
-      return (const uint8_t*)"unclosed character name escape sequence brace";
+    case NK_ERR_UNTERMINATED_CHAR_NAME:
+      return (const uint8_t*)"unterminated character name";
     case NK_ERR_EMPTY_CHAR_NAME:
       return (const uint8_t*)"empty character name";
     case NK_ERR_INVALID_CHAR_NAME_IN_PATTERN:

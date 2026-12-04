@@ -324,7 +324,7 @@ static nk_error_t light_parse_char_class_body_impl(light_parser_t* light, const 
   }
 
   if (tok.type != TK_CHAR_CLASS_CLOSE) {
-    set_error_span(parser, tok.span_bytes, tok.span_bytes_end);
+    set_error_span_to_char_at(parser, char_class_open_span_bytes);  // `[`
     return NK_ERR_UNTERMINATED_CHAR_CLASS;
   }
   if (is_empty) {
@@ -443,6 +443,8 @@ static nk_error_t light_parse_switches(nk_parser_t* parser, token_t* tok) {
 
 static nk_error_t light_parse_group_alt_body_impl(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
   nk_parser_t* parser = light->parser;
+  const uint8_t* open_bytes = tok->span_bytes;
+  const uint8_t* open_bytes_end = tok->span_bytes_end;
   parser_state_t saved_state;
   parser_state_save(parser, &saved_state);
 
@@ -459,6 +461,7 @@ static nk_error_t light_parse_group_alt_body_impl(light_parser_t* light, token_t
   }
 
   if (tok->type != TK_GROUP_CLOSE) {
+    set_error_span(parser, open_bytes, open_bytes_end);  // the head of the group
     return NK_ERR_UNTERMINATED_GROUP;
   }
   return NK_SUCCESS;
@@ -641,6 +644,8 @@ static nk_error_t light_parse_atom_impl(light_parser_t* light, token_t* tok, boo
       if (err != NK_SUCCESS) {
         return err;
       }
+      const uint8_t* open_bytes = tok->span_bytes;
+      const uint8_t* open_bytes_end = tok->span_bytes_end;
 
       parser_state_t saved_state;
       parser_state_save(parser, &saved_state);
@@ -664,9 +669,13 @@ static nk_error_t light_parse_atom_impl(light_parser_t* light, token_t* tok, boo
         return err;
       }
 
+      if (tok->type == TK_ALT) {
+        set_error_span(parser, tok->span_bytes, tok->span_bytes_end);  // the second `|`
+        return NK_ERR_TOO_MANY_CONDITIONAL_BRANCHES;
+      }
       if (tok->type != TK_GROUP_CLOSE) {
-        set_error_span(parser, tok->span_bytes, tok->span_bytes);
-        return NK_ERR_INVALID_CONDITIONAL_GROUP;
+        set_error_span(parser, open_bytes, open_bytes_end);  // the head of the group
+        return NK_ERR_UNTERMINATED_GROUP;
       }
       light->refs[ref_index].span_bytes_end = tok->span_bytes_end;
       break;
@@ -674,7 +683,7 @@ static nk_error_t light_parse_atom_impl(light_parser_t* light, token_t* tok, boo
     case TK_GROUP_CLOSE:
       return NK_ERR_UNMATCHED_CLOSE_PARENTHESIS;
     case TK_END:
-      return NK_ERR_UNEXPECTED_END_OF_PATTERN;
+      return NK_ERR_PARSER_BUG;  // a sequence ends before the end of the pattern
     case TK_SWITCH:
       set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
       return NK_ERR_MISPLACED_SWITCH;
@@ -834,19 +843,14 @@ static nk_error_t ref_error(nk_parser_t* parser, const ref_t* ref, nk_error_t er
   return err;
 }
 
+// The same rules and errors as the resolution of the parser
+// (`nk_parser_postprocess`).
 static nk_error_t resolve_ref(nk_parser_t* parser, const ref_t* ref) {
-  nk_error_t invalid_error = NK_ERR_INVALID_BACK_REF;
-  nk_error_t undefined_error = NK_ERR_UNDEFINED_BACK_REF;
   bool by_name = false;
   bool by_capture_num = false;
   switch (ref->kind) {
     case REF_BACK_REF:
-      by_name = ref->target_kind == (int)NK_REF_TARGET_KIND_NAME;
-      by_capture_num = ref->target_kind == (int)NK_REF_TARGET_KIND_CAPTURE_NUM;
-      break;
     case REF_CONDITIONAL:
-      invalid_error = NK_ERR_INVALID_CONDITIONAL_GROUP;
-      undefined_error = NK_ERR_UNDEFINED_CONDITIONAL_REF;
       by_name = ref->target_kind == (int)NK_REF_TARGET_KIND_NAME;
       by_capture_num = ref->target_kind == (int)NK_REF_TARGET_KIND_CAPTURE_NUM;
       break;
@@ -854,8 +858,6 @@ static nk_error_t resolve_ref(nk_parser_t* parser, const ref_t* ref) {
       if (ref->target_kind == (int)NK_CALL_TARGET_KIND_ROOT) {
         return NK_SUCCESS;
       }
-      invalid_error = NK_ERR_INVALID_SUBEXP_CALL;
-      undefined_error = NK_ERR_UNDEFINED_SUBEXP_CALL;
       by_name = ref->target_kind == (int)NK_CALL_TARGET_KIND_NAME;
       by_capture_num = ref->target_kind == (int)NK_CALL_TARGET_KIND_CAPTURE_NUM;
       break;
@@ -863,24 +865,22 @@ static nk_error_t resolve_ref(nk_parser_t* parser, const ref_t* ref) {
 
   if (parser->has_named_captures) {
     if (!by_name) {
-      return ref_error(parser, ref, invalid_error);
+      return ref_error(parser, ref, NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS);
     }
     size_t entry_index = SIZE_MAX;
     if (ink_find_capture_entry(parser, &ref->name_buf, &entry_index) != NK_SUCCESS) {
-      return ref_error(parser, ref, undefined_error);
+      return ref_error(parser, ref, NK_ERR_UNDEFINED_GROUP);
     }
     // A call needs one group of the name.
     if (ref->kind == REF_CALL && parser->capture_entries[entry_index].capture_nums_len != 1) {
-      return ref_error(parser, ref, invalid_error);
+      return ref_error(parser, ref, NK_ERR_AMBIGUOUS_SUBEXP_CALL);
     }
     return NK_SUCCESS;
   }
 
-  if (!by_capture_num) {
-    return ref_error(parser, ref, invalid_error);
-  }
-  if (ref->capture_num == 0 || ref->capture_num > parser->num_capture_groups) {
-    return ref_error(parser, ref, undefined_error);
+  // Without named groups, a name refers to no group.
+  if (!by_capture_num || ref->capture_num == 0 || ref->capture_num > parser->num_capture_groups) {
+    return ref_error(parser, ref, NK_ERR_UNDEFINED_GROUP);
   }
   return NK_SUCCESS;
 }
@@ -932,8 +932,9 @@ nk_error_t ink_parse_light(nk_parser_t* parser) {
     return err;
   }
 
-  if (parser->in_unicode_escape_brace) {
-    return NK_ERR_UNCLOSED_UNICODE_ESCAPE_BRACE;
+  if (parser->unicode_escape_brace_bytes != NULL) {
+    set_error_span(parser, parser->unicode_escape_brace_bytes, parser->unicode_escape_brace_bytes_end);
+    return NK_ERR_UNTERMINATED_UNICODE_ESCAPE;
   }
   if (tok.type != TK_END) {
     if (tok.type == TK_GROUP_CLOSE) {

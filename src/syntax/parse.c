@@ -446,7 +446,7 @@ static nk_error_t parse_char_class_body_impl(
   }
 
   if (tok.type != TK_CHAR_CLASS_CLOSE) {
-    set_error_span(parser, tok.span_bytes, tok.span_bytes_end);
+    set_error_span_to_char_at(parser, char_class_open_span_bytes);  // `[`
     return NK_ERR_UNTERMINATED_CHAR_CLASS;
   }
   if (operand == NULL) {
@@ -661,6 +661,9 @@ static nk_error_t parse_switches(nk_parser_t* parser, token_t* tok) {
 }
 
 static nk_error_t parse_group_alt_body_impl(nk_parser_t* parser, token_t* tok, nk_node_t** out_child_node_ptr) {
+  const uint8_t* open_bytes = tok->span_bytes;
+  const uint8_t* open_bytes_end = tok->span_bytes_end;
+
   // The switches at the head of the group last until its end.
   parser_state_t saved_state;
   parser_state_save(parser, &saved_state);
@@ -680,6 +683,7 @@ static nk_error_t parse_group_alt_body_impl(nk_parser_t* parser, token_t* tok, n
   }
 
   if (tok->type != TK_GROUP_CLOSE) {
+    set_error_span(parser, open_bytes, open_bytes_end);  // the head of the group
     return NK_ERR_UNTERMINATED_GROUP;
   }
 
@@ -1132,6 +1136,8 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
       nk_pbuf_t name_buf = tok->data.back_ref.name_buf;
       bool has_depth = tok->data.back_ref.has_depth;
       int32_t depth = tok->data.back_ref.depth;
+      const uint8_t* open_bytes = tok->span_bytes;
+      const uint8_t* open_bytes_end = tok->span_bytes_end;
 
       // The switches at the head of the group last until its end (both
       // branches).
@@ -1160,9 +1166,13 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
         return err;
       }
 
+      if (tok->type == TK_ALT) {
+        set_error_span(parser, tok->span_bytes, tok->span_bytes_end);  // the second `|`
+        return NK_ERR_TOO_MANY_CONDITIONAL_BRANCHES;
+      }
       if (tok->type != TK_GROUP_CLOSE) {
-        set_error_span(parser, tok->span_bytes, tok->span_bytes);
-        return NK_ERR_INVALID_CONDITIONAL_GROUP;
+        set_error_span(parser, open_bytes, open_bytes_end);  // the head of the group
+        return NK_ERR_UNTERMINATED_GROUP;
       }
 
       nk_node_t* conditional_node = NULL;
@@ -1195,7 +1205,7 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
     case TK_GROUP_CLOSE:
       return NK_ERR_UNMATCHED_CLOSE_PARENTHESIS;
     case TK_END:
-      return NK_ERR_UNEXPECTED_END_OF_PATTERN;
+      return NK_ERR_PARSER_BUG;  // a sequence ends before the end of the pattern
     case TK_SWITCH:
       // Switches are read at the head of the pattern or a group (`parse_switches`).
       set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
@@ -1515,11 +1525,12 @@ nk_error_t nk_parser_parse(nk_parser_t* parser, nk_node_t** out_node_ptr) {
     return err;
   }
 
-  if (parser->in_unicode_escape_brace || tok.type != TK_END) {
+  if (parser->unicode_escape_brace_bytes != NULL || tok.type != TK_END) {
     *out_node_ptr = NULL;
 
-    if (parser->in_unicode_escape_brace) {
-      return NK_ERR_UNCLOSED_UNICODE_ESCAPE_BRACE;
+    if (parser->unicode_escape_brace_bytes != NULL) {
+      set_error_span(parser, parser->unicode_escape_brace_bytes, parser->unicode_escape_brace_bytes_end);
+      return NK_ERR_UNTERMINATED_UNICODE_ESCAPE;
     }
 
     if (tok.type == TK_GROUP_CLOSE) {

@@ -148,7 +148,7 @@ nk_error_t ink_append_capture_num(nk_arena_t* arena, nk_capture_entry_t* entry, 
 nk_error_t ink_capture_entry_for_name(nk_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index);
 
 /**
- * Finds the entry of the name (`NK_ERR_UNDEFINED_BACK_REF` if none).
+ * Finds the entry of the name (`NK_ERR_UNDEFINED_GROUP` if none).
  */
 nk_error_t ink_find_capture_entry(nk_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index);
 
