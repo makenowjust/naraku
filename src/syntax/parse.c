@@ -51,13 +51,16 @@ static nk_error_t arena_array_reserve(nk_parser_t* parser, void** elems, size_t 
   return NK_SUCCESS;
 }
 
+/**
+ * Enters a group or a character class (the caller sets the span of the error
+ * to its opening): the depth of parsing is their nesting, as the recursion of
+ * the parser in one of them is bounded.
+ */
 static inline nk_error_t enter_parse_depth(nk_parser_t* parser) {
-  parser->parse_depth++;
-  if (parser->parse_depth > parser->limits.max_parse_depth) {
-    set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes);
-    parser->parse_depth--;
+  if (parser->parse_depth >= parser->limits.max_parse_depth) {
     return NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED;
   }
+  parser->parse_depth++;
   return NK_SUCCESS;
 }
 
@@ -170,7 +173,7 @@ static nk_error_t make_class_nary_expr(
   return NK_SUCCESS;
 }
 
-static nk_error_t parse_char_class_item_impl(nk_parser_t* parser, const token_t* tok, nk_class_expr_t** out_expr_ptr) {
+static nk_error_t parse_char_class_item(nk_parser_t* parser, const token_t* tok, nk_class_expr_t** out_expr_ptr) {
   *out_expr_ptr = NULL;
 
   if (tok->type == TK_CHAR_CLASS_OPEN) {
@@ -244,7 +247,7 @@ static nk_error_t parse_char_class_item_impl(nk_parser_t* parser, const token_t*
 
 // Parses the items written in a row (e.g., `a-z\d[xy]`) up to an operator,
 // `]` or the end. `*out_expr_ptr` is `NULL` if there is no item.
-static nk_error_t parse_char_class_operand_impl(nk_parser_t* parser, token_t* tok, nk_class_expr_t** out_expr_ptr) {
+static nk_error_t parse_char_class_operand(nk_parser_t* parser, token_t* tok, nk_class_expr_t** out_expr_ptr) {
   *out_expr_ptr = NULL;
   const uint8_t* span_bytes = tok->span_bytes;
 
@@ -485,32 +488,11 @@ static nk_error_t parse_char_class_body_impl(
   return NK_SUCCESS;
 }
 
-static nk_error_t parse_char_class_item(nk_parser_t* parser, const token_t* tok, nk_class_expr_t** out_expr_ptr) {
-  nk_error_t err = enter_parse_depth(parser);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-
-  err = parse_char_class_item_impl(parser, tok, out_expr_ptr);
-  leave_parse_depth(parser);
-  return err;
-}
-
-static nk_error_t parse_char_class_operand(nk_parser_t* parser, token_t* tok, nk_class_expr_t** out_expr_ptr) {
-  nk_error_t err = enter_parse_depth(parser);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-
-  err = parse_char_class_operand_impl(parser, tok, out_expr_ptr);
-  leave_parse_depth(parser);
-  return err;
-}
-
 static nk_error_t
 parse_char_class_body(nk_parser_t* parser, const uint8_t* char_class_open_span_bytes, nk_class_expr_t** out_expr_ptr) {
   nk_error_t err = enter_parse_depth(parser);
   if (err != NK_SUCCESS) {
+    set_error_span_to_char_at(parser, char_class_open_span_bytes);  // `[`
     return err;
   }
 
@@ -583,11 +565,7 @@ static nk_error_t parse_group_alt_body(nk_parser_t* parser, token_t* tok, nk_nod
 static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr);
 static nk_error_t parse_quantifier(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr);
 
-static nk_error_t parse_alt_impl(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr);
-static nk_error_t parse_concat_impl(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr);
 static nk_error_t parse_group_alt_body_impl(nk_parser_t* parser, token_t* tok, nk_node_t** out_child_node_ptr);
-static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr);
-static nk_error_t parse_quantifier_impl(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr);
 
 typedef struct {
   bool is_extended_mode;
@@ -691,7 +669,7 @@ static nk_error_t parse_group_alt_body_impl(nk_parser_t* parser, token_t* tok, n
   return NK_SUCCESS;
 }
 
-static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr) {
+static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr) {
   const uint8_t* atom_span_bytes = tok->span_bytes;
 
   switch (tok->type) {
@@ -1089,18 +1067,28 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
     }
     case TK_OPTION:
     {
+      // The rest of the enclosing group is nested in the option (e.g.,
+      // `a(?i)b(?m)c`).
+      nk_error_t err = enter_parse_depth(parser);
+      if (err != NK_SUCCESS) {
+        set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
+        return err;
+      }
+
       parser_state_t saved_state;
       parser_state_save(parser, &saved_state);
       parser_state_apply_option(parser, tok);
 
-      nk_error_t err = ink_lex(parser, tok);
+      err = ink_lex(parser, tok);
       if (err != NK_SUCCESS) {
         parser_state_restore(parser, &saved_state);
+        leave_parse_depth(parser);
         return err;
       }
 
       nk_node_t* child_node = NULL;
       err = parse_alt(parser, tok, &child_node);
+      leave_parse_depth(parser);
       if (err != NK_SUCCESS) {
         parser_state_restore(parser, &saved_state);
         return err;
@@ -1139,12 +1127,18 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
       const uint8_t* open_bytes = tok->span_bytes;
       const uint8_t* open_bytes_end = tok->span_bytes_end;
 
+      nk_error_t err = enter_parse_depth(parser);
+      if (err != NK_SUCCESS) {
+        set_error_span(parser, open_bytes, open_bytes_end);
+        return err;
+      }
+
       // The switches at the head of the group last until its end (both
       // branches).
       parser_state_t saved_state;
       parser_state_save(parser, &saved_state);
 
-      nk_error_t err = ink_lex(parser, tok);
+      err = ink_lex(parser, tok);
       if (err == NK_SUCCESS) {
         err = parse_switches(parser, tok);
       }
@@ -1162,6 +1156,7 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
         }
       }
       parser_state_restore(parser, &saved_state);
+      leave_parse_depth(parser);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -1223,7 +1218,7 @@ static nk_error_t parse_atom_impl(nk_parser_t* parser, token_t* tok, nk_node_t**
   return NK_SUCCESS;
 }
 
-static nk_error_t parse_quantifier_impl(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr) {
+static nk_error_t parse_quantifier(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr) {
   nk_error_t err = parse_atom(parser, tok, out_node_ptr);
   if (err != NK_SUCCESS) {
     return err;
@@ -1273,7 +1268,7 @@ static nk_error_t parse_quantifier_impl(nk_parser_t* parser, token_t* tok, nk_no
   return NK_SUCCESS;
 }
 
-static nk_error_t parse_concat_impl(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr) {
+static nk_error_t parse_concat(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr) {
   if (tok->type == TK_ALT || tok->type == TK_GROUP_CLOSE || tok->type == TK_END) {
     nk_node_t* empty_node = NULL;
     nk_error_t err = alloc_node_from_bytes(parser, NK_NODE_TYPE_CONCAT, tok->span_bytes, tok->span_bytes, &empty_node);
@@ -1386,7 +1381,7 @@ static nk_error_t parse_concat_impl(nk_parser_t* parser, token_t* tok, nk_node_t
   return NK_SUCCESS;
 }
 
-static nk_error_t parse_alt_impl(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr) {
+static nk_error_t parse_alt(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr) {
   nk_error_t err = parse_concat(parser, tok, out_node_ptr);
   if (err != NK_SUCCESS) {
     return err;
@@ -1451,54 +1446,11 @@ static nk_error_t parse_alt_impl(nk_parser_t* parser, token_t* tok, nk_node_t** 
 static nk_error_t parse_group_alt_body(nk_parser_t* parser, token_t* tok, nk_node_t** out_child_node_ptr) {
   nk_error_t err = enter_parse_depth(parser);
   if (err != NK_SUCCESS) {
+    set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
     return err;
   }
 
   err = parse_group_alt_body_impl(parser, tok, out_child_node_ptr);
-  leave_parse_depth(parser);
-  return err;
-}
-
-static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr) {
-  nk_error_t err = enter_parse_depth(parser);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-
-  err = parse_atom_impl(parser, tok, out_node_ptr);
-  leave_parse_depth(parser);
-  return err;
-}
-
-static nk_error_t parse_quantifier(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr) {
-  nk_error_t err = enter_parse_depth(parser);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-
-  err = parse_quantifier_impl(parser, tok, out_node_ptr);
-  leave_parse_depth(parser);
-  return err;
-}
-
-static nk_error_t parse_concat(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr) {
-  nk_error_t err = enter_parse_depth(parser);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-
-  err = parse_concat_impl(parser, tok, out_node_ptr);
-  leave_parse_depth(parser);
-  return err;
-}
-
-static nk_error_t parse_alt(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr) {
-  nk_error_t err = enter_parse_depth(parser);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-
-  err = parse_alt_impl(parser, tok, out_node_ptr);
   leave_parse_depth(parser);
   return err;
 }

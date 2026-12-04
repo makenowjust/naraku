@@ -42,7 +42,10 @@ pattern, because the limits can be changed.
 - `max_capture_num`: The largest number of capture groups.
 - `back_ref_max_num`: The largest number in a reference (e.g., `\k<n>`, `\g<n>`).
 - `max_capture_depth`: The largest depth (level) of a back reference (e.g., `\k<n+3>`).
-- `max_parse_depth`: The deepest nesting of the parser.
+- `max_parse_depth`: The deepest nesting of groups and character classes (e.g., 3 for
+  `((a))[[b]]` with `[[b]]` as 2, `(a(?i)b)` as 2: an option without a
+  group, `(?i)`, nests the rest of its group). The stack of the parser is
+  at most about 600 bytes per nesting.
 - `max_parse_arena_size`: The largest memory for the tree (the arena of the parser), in bytes.
 
 ## `nk_resource_limits_default`

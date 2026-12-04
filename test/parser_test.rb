@@ -2170,7 +2170,18 @@ class ParserTest < Minitest::Test
   end
 
   def test_error_parse_depth_limit_exceeded
-    assert_parse_error('a', 'parse depth limit exceeded', offset: 1, length: 0, max_parse_depth_limit: 1)
+    # The depth is the nesting of groups and character classes; the span is the
+    # opening that is too deep.
+    assert_parse_error('a(b(c))', 'parse depth limit exceeded', offset: 3, length: 1, max_parse_depth_limit: 1)
+    assert_parse_error('(?:(?<n>a))', 'parse depth limit exceeded', offset: 3, length: 5, max_parse_depth_limit: 1)
+    assert_parse_error('[a[b[c]]]', 'parse depth limit exceeded', offset: 4, length: 1, max_parse_depth_limit: 2)
+    assert_parse_error('((?(1)(a)|b))', 'parse depth limit exceeded', offset: 6, length: 1, max_parse_depth_limit: 2)
+    # An option without a group nests the rest of its group.
+    assert_parse_error('a(?i)b(?m)c', 'parse depth limit exceeded', offset: 6, length: 4, max_parse_depth_limit: 1)
+
+    # What is not nested has no depth.
+    assert_equal :concat, parse(('a' * 100) + ('*' * 3), max_parse_depth_limit: 0)[:type]
+    assert_equal :alt, parse('(a)|(b)|[c]', max_parse_depth_limit: 1)[:type]
   end
 
   # ========================================================================

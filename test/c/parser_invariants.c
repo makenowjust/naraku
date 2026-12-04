@@ -194,7 +194,7 @@ static nk_parser_options_t random_options(test_rng_t* rng) {
   options.fold_flags = (bits & 64) != 0 ? NK_FOLD_DEFAULT : NK_FOLD_SIMPLE;
   // Small limits sometimes, to reach the errors of the limits.
   if ((bits & 128) != 0) {
-    options.limits.max_parse_depth = 4;
+    options.limits.max_parse_depth = 2;
     options.limits.max_capture_depth = 3;
     options.limits.range_quantifier_max_repetition = 5;
     // One chunk of the arena: a large tree fails in the middle of parsing.

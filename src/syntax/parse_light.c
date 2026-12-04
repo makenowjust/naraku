@@ -107,13 +107,12 @@ static nk_error_t add_group_name(light_parser_t* light, nk_pbuf_t name_buf) {
 //
 // ==========================================================================
 
+// Enters a group or a character class, as src/syntax/parse.c.
 static inline nk_error_t enter_parse_depth(nk_parser_t* parser) {
-  parser->parse_depth++;
-  if (parser->parse_depth > parser->limits.max_parse_depth) {
-    set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes);
-    parser->parse_depth--;
+  if (parser->parse_depth >= parser->limits.max_parse_depth) {
     return NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED;
   }
+  parser->parse_depth++;
   return NK_SUCCESS;
 }
 
@@ -148,7 +147,7 @@ static nk_error_t light_parse_char_class_item(light_parser_t* light, const token
 static nk_error_t light_parse_char_class_operand(light_parser_t* light, token_t* tok, bool* out_is_empty);
 static nk_error_t light_parse_char_class_body(light_parser_t* light, const uint8_t* char_class_open_span_bytes);
 
-static nk_error_t light_parse_char_class_item_impl(light_parser_t* light, const token_t* tok, class_item_t* out_item) {
+static nk_error_t light_parse_char_class_item(light_parser_t* light, const token_t* tok, class_item_t* out_item) {
   nk_parser_t* parser = light->parser;
   out_item->span_bytes = tok->span_bytes;
   out_item->span_bytes_end = tok->span_bytes_end;
@@ -194,7 +193,7 @@ static nk_error_t light_parse_char_class_item_impl(light_parser_t* light, const 
   }
 }
 
-static nk_error_t light_parse_char_class_operand_impl(light_parser_t* light, token_t* tok, bool* out_is_empty) {
+static nk_error_t light_parse_char_class_operand(light_parser_t* light, token_t* tok, bool* out_is_empty) {
   nk_parser_t* parser = light->parser;
   *out_is_empty = true;
 
@@ -333,29 +332,10 @@ static nk_error_t light_parse_char_class_body_impl(light_parser_t* light, const 
   return NK_SUCCESS;
 }
 
-static nk_error_t light_parse_char_class_item(light_parser_t* light, const token_t* tok, class_item_t* out_item) {
-  nk_error_t err = enter_parse_depth(light->parser);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = light_parse_char_class_item_impl(light, tok, out_item);
-  leave_parse_depth(light->parser);
-  return err;
-}
-
-static nk_error_t light_parse_char_class_operand(light_parser_t* light, token_t* tok, bool* out_is_empty) {
-  nk_error_t err = enter_parse_depth(light->parser);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = light_parse_char_class_operand_impl(light, tok, out_is_empty);
-  leave_parse_depth(light->parser);
-  return err;
-}
-
 static nk_error_t light_parse_char_class_body(light_parser_t* light, const uint8_t* char_class_open_span_bytes) {
   nk_error_t err = enter_parse_depth(light->parser);
   if (err != NK_SUCCESS) {
+    set_error_span_to_char_at(light->parser, char_class_open_span_bytes);  // `[`
     return err;
   }
   err = light_parse_char_class_body_impl(light, char_class_open_span_bytes);
@@ -467,7 +447,7 @@ static nk_error_t light_parse_group_alt_body_impl(light_parser_t* light, token_t
   return NK_SUCCESS;
 }
 
-static nk_error_t light_parse_atom_impl(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
+static nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
   nk_parser_t* parser = light->parser;
   const uint8_t* atom_span_bytes = tok->span_bytes;
   *out_is_assertion = false;
@@ -616,15 +596,23 @@ static nk_error_t light_parse_atom_impl(light_parser_t* light, token_t* tok, boo
     }
     case TK_OPTION:
     {
+      // The rest of the enclosing group is nested in the option.
+      nk_error_t err = enter_parse_depth(parser);
+      if (err != NK_SUCCESS) {
+        set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
+        return err;
+      }
+
       parser_state_t saved_state;
       parser_state_save(parser, &saved_state);
       parser_state_apply_option(parser, tok);
 
-      nk_error_t err = ink_lex(parser, tok);
+      err = ink_lex(parser, tok);
       if (err == NK_SUCCESS) {
         err = light_parse_alt(light, tok, out_is_assertion);
       }
       parser_state_restore(parser, &saved_state);
+      leave_parse_depth(parser);
       // The next token is already lexed by `light_parse_alt`.
       return err;
     }
@@ -647,6 +635,12 @@ static nk_error_t light_parse_atom_impl(light_parser_t* light, token_t* tok, boo
       const uint8_t* open_bytes = tok->span_bytes;
       const uint8_t* open_bytes_end = tok->span_bytes_end;
 
+      err = enter_parse_depth(parser);
+      if (err != NK_SUCCESS) {
+        set_error_span(parser, open_bytes, open_bytes_end);
+        return err;
+      }
+
       parser_state_t saved_state;
       parser_state_save(parser, &saved_state);
 
@@ -665,6 +659,7 @@ static nk_error_t light_parse_atom_impl(light_parser_t* light, token_t* tok, boo
         }
       }
       parser_state_restore(parser, &saved_state);
+      leave_parse_depth(parser);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -694,7 +689,7 @@ static nk_error_t light_parse_atom_impl(light_parser_t* light, token_t* tok, boo
   return ink_lex(parser, tok);
 }
 
-static nk_error_t light_parse_quantifier_impl(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
+static nk_error_t light_parse_quantifier(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
   nk_error_t err = light_parse_atom(light, tok, out_is_assertion);
   if (err != NK_SUCCESS) {
     return err;
@@ -721,11 +716,10 @@ static inline bool ends_concat(const token_t* tok) {
 }
 
 // Parses an element of a sequence. A literal (most of a pattern) is read
-// here, without the steps of a quantifier and an atom, when their depths are
-// within the limit (so that the error of the limit is the same).
+// here, without the steps of a quantifier and an atom.
 static inline nk_error_t light_parse_element(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
   nk_parser_t* parser = light->parser;
-  if (tok->type != TK_LITERAL || parser->parse_depth + 2 > parser->limits.max_parse_depth) {
+  if (tok->type != TK_LITERAL) {
     return light_parse_quantifier(light, tok, out_is_assertion);
   }
 
@@ -737,7 +731,7 @@ static inline nk_error_t light_parse_element(light_parser_t* light, token_t* tok
   return err;
 }
 
-static nk_error_t light_parse_concat_impl(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
+static nk_error_t light_parse_concat(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
   *out_is_assertion = false;
   if (ends_concat(tok)) {
     return NK_SUCCESS;
@@ -767,7 +761,7 @@ static nk_error_t light_parse_concat_impl(light_parser_t* light, token_t* tok, b
   }
 }
 
-static nk_error_t light_parse_alt_impl(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
+static nk_error_t light_parse_alt(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
   nk_error_t err = light_parse_concat(light, tok, out_is_assertion);
   if (err != NK_SUCCESS) {
     return err;
@@ -791,24 +785,16 @@ static nk_error_t light_parse_alt_impl(light_parser_t* light, token_t* tok, bool
   return NK_SUCCESS;
 }
 
-#define DEFINE_WITH_DEPTH(name)                                                         \
-  static nk_error_t name(light_parser_t* light, token_t* tok, bool* out_is_assertion) { \
-    nk_error_t err = enter_parse_depth(light->parser);                                  \
-    if (err != NK_SUCCESS) {                                                            \
-      return err;                                                                       \
-    }                                                                                   \
-    err = name##_impl(light, tok, out_is_assertion);                                    \
-    leave_parse_depth(light->parser);                                                   \
-    return err;                                                                         \
+static nk_error_t light_parse_group_alt_body(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
+  nk_error_t err = enter_parse_depth(light->parser);
+  if (err != NK_SUCCESS) {
+    set_error_span(light->parser, tok->span_bytes, tok->span_bytes_end);
+    return err;
   }
-
-DEFINE_WITH_DEPTH(light_parse_group_alt_body)
-DEFINE_WITH_DEPTH(light_parse_atom)
-DEFINE_WITH_DEPTH(light_parse_quantifier)
-DEFINE_WITH_DEPTH(light_parse_concat)
-DEFINE_WITH_DEPTH(light_parse_alt)
-
-#undef DEFINE_WITH_DEPTH
+  err = light_parse_group_alt_body_impl(light, tok, out_is_assertion);
+  leave_parse_depth(light->parser);
+  return err;
+}
 
 // ==========================================================================
 //

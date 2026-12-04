@@ -42,7 +42,12 @@ typedef struct {
   uint32_t back_ref_max_num;
   /** The largest depth (level) of a back reference (e.g., `\k<n+3>`). */
   uint32_t max_capture_depth;
-  /** The deepest nesting of the parser. */
+  /**
+   * The deepest nesting of groups and character classes (e.g., 3 for
+   * `((a))[[b]]` with `[[b]]` as 2, `(a(?i)b)` as 2: an option without a
+   * group, `(?i)`, nests the rest of its group). The stack of the parser is
+   * at most about 600 bytes per nesting.
+   */
   uint32_t max_parse_depth;
   /** The largest memory for the tree (the arena of the parser), in bytes. */
   size_t max_parse_arena_size;
