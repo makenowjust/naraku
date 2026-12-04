@@ -819,7 +819,12 @@ nk_error_t nk_encoding_each_fold_class(
  * Operations of case mapping.
  */
 typedef enum {
+  /** Ruby's String#upcase: the full uppercase of each character (U+00DF to SS). */
   NK_CASE_MAP_UPCASE = 0,
+  /**
+   * Ruby's String#downcase: the full lowercase of each character, with the
+   * final sigma (U+03A3 at the end of a word to U+03C2).
+   */
   NK_CASE_MAP_DOWNCASE = 1,
   /**
    * Ruby's String#capitalize (as onigenc_unicode_case_map of Ruby's
@@ -829,6 +834,13 @@ typedef enum {
    * (the rule capitalize-georgian-mtavruli-to-mkhedruli).
    */
   NK_CASE_MAP_CAPITALIZE = 2,
+  /**
+   * Ruby's String#swapcase: the full lowercase of an uppercase character and
+   * the full uppercase of a lowercase one, with the final sigma. A titlecase
+   * character swaps the case of each of its letters, as Ruby does: U+01C5
+   * (Dz with caron) to d and U+017D, and a Greek letter with prosgegrammeni
+   * (U+1F88) to its lowercase letter (U+1F00) and U+0399.
+   */
   NK_CASE_MAP_SWAPCASE = 3,
   /** Full case folding (`String#downcase(:fold)`). */
   NK_CASE_MAP_FOLD = 4,
