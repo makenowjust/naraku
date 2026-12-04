@@ -18,11 +18,17 @@
 
 itemには次のものを書けます。
 
-- 文字: 文字リテラルと、1文字を表すエスケープ ([文字](./characters.md))。
+- 文字: 文字リテラルと、文字を表すエスケープ ([文字](./characters.md))。
+  `\u{61 62}` のように複数の文字を書いたエスケープは、その文字がそれぞれ1つのitemです ([文字](./characters.md#unicodeのエスケープ))。
 - 範囲: `a-z` のように、2つの文字を `-` でつないだもの。両端を含むコードの範囲です。
 - 文字タイプ、POSIXブラケット、プロパティ。
 - 入れ子の文字クラス: `[a[b-d]]` など。
 - 積集合: `[a-z&&[^aeiou]]` のように、`&&` の両側の積集合です。`&&` はほかのitemより弱く結びつきます。
+
+`&&` の両側には、それぞれ1つ以上のitemが要ります。
+空の側があれば (`[a&&]`、`[&&a]`、`[a&&&&b]`)、エラー `EMPTY_CHAR_CLASS_OPERAND` です。
+`[a&&b&&c]` のように続けた `&&` は、すべての側の積集合です。
+`[^...]` の否定は、`&&` を含む全体の補集合です (`[^a&&b]` は `a` と `b` の積集合の補集合)。
 
 `[` の直後の `]` (否定なら `[^` の直後) は文字の `]` です。
 `-` は範囲の形にならない位置 (先頭や末尾) では、文字の `-` です。
@@ -50,8 +56,11 @@ itemには次のものを書けます。
 > * `/[a-z&&b-y&&c-x]/ =~ "bc"` => MATCH `[(1, 2)]`
 > * `/[^a-z&&b]/ =~ "b"` => NO MATCH
 > * `/[^a-z&&b]/ =~ "a"` => MATCH `[(0, 1)]`
+> * `/[a&&]/ =~ "a"` => ERROR `EMPTY_CHAR_CLASS_OPERAND` (onigmo=NO MATCH)
+> * `/[&&a]/ =~ "a"` => ERROR `EMPTY_CHAR_CLASS_OPERAND` (onigmo=NO MATCH)
 >
 > `[^a-z&&b]` は `[a-z&&b]` (つまり `b`) の補集合です。
+> 空の側は、Onigmoでは空の集合として読まれ、`[a&&]` は何にもマッチしませんでした ([`empty_class_operand`](./onigmo_quirks/empty_class_operand.md))。
 
 範囲の両端は1つの文字でなければなりません。
 始まりが終わりより大きい範囲は、エラー `CHAR_CLASS_RANGE_OUT_OF_ORDER` です。
@@ -123,6 +132,30 @@ itemには次のものを書けます。
 POSIXブラケットは、デフォルトとフラグ `u` のもとではASCIIの外の文字も含み、フラグ `a` のもとではASCIIの文字だけを含みます。
 文字タイプとは、デフォルトの範囲が逆です。
 
+Unicodeのcharsetでは、POSIXブラケットと文字タイプの集合を、Unicodeの文字データベースのプロパティで次のように定めます。
+ASCIIの文字だけを含むときは、この集合とASCIIの文字の積集合です。
+
+| 名前 | Unicodeのcharsetでの集合 |
+|---|---|
+| `alnum` | `alpha` と `digit` の和集合 |
+| `alpha` | `Alphabetic` |
+| `ascii` | U+0000〜U+007F |
+| `blank` | 一般カテゴリ `Zs` と U+0009 |
+| `cntrl` | 一般カテゴリ `Cc` |
+| `digit` (`\d`) | 一般カテゴリ `Nd` |
+| `graph` | 一般カテゴリ `Z`、`Cc`、`Cs`、`Cn` 以外のすべての文字 |
+| `lower` | `Lowercase` |
+| `print` | `graph` と一般カテゴリ `Zs` の和集合 |
+| `punct` | 一般カテゴリ `P` と、`$`、`+`、`<`、`=`、`>`、`^`、`` ` ``、`\|`、`~` |
+| `space` (`\s`) | `White_Space` |
+| `upper` | `Uppercase` |
+| `word` (`\w`) | `Alphabetic`、一般カテゴリ `M`、`Nd`、`Pc`、`Join_Control` の和集合 |
+| `xdigit` | `ASCII_Hex_Digit` |
+
+Unicodeでないエンコーディングの互換のcharsetでは、いまのRubyの集合を保ちます ([charset](./encoding.md#charset))。
+
+`[:punct:]` は、プロパティの `\p{Punct}` (一般カテゴリ `P`) と違い、ASCIIの記号の一部 (`$`、`+` など) も含みます。
+
 > **テストケース**: `posix_bracket`
 >
 > * `/[[:alpha:]]/ =~ "1a"` => MATCH `[(1, 2)]`
@@ -132,6 +165,9 @@ POSIXブラケットは、デフォルトとフラグ `u` のもとではASCII�
 > * `/[[:digit:][:upper:]]/ =~ "aB"` => MATCH `[(1, 2)]`
 > * `/[[:word:]]/ =~ "あ"` => MATCH `[(0, 3)]`
 > * `/[[:xdigit:]]/ =~ "xf"` => MATCH `[(1, 2)]`
+> * `/[[:punct:]]/ =~ "$"` => MATCH `[(0, 1)]`
+> * `/\p{Punct}/ =~ "$"` => NO MATCH
+> * `/(?u)\w/ =~ "\u{301}"` => MATCH `[(0, 2)]`
 
 ## プロパティ
 
@@ -139,6 +175,7 @@ POSIXブラケットは、デフォルトとフラグ `u` のもとではASCII�
 `\P{名前}` と `\p{^名前}` はその補集合です。
 名前には一般カテゴリ (`Lu` など)、スクリプト (`Hiragana` など)、ブロック (`In_Hiragana` など)、二値のプロパティ (`Alphabetic` など)、POSIXの名前 (`Alpha` など) を書けます。
 `名前=値` の形 (`Script=Greek`、`gc=Lu`、`scx=Hira`、`Age=6.0` など) も書けます。
+`Age=版` は、その版かそれより前の版で割り当てられた文字の集合です (`\p{Age=6.0}` は、Unicode 6.0までに割り当てられた文字)。
 
 名前の照合ではASCIIの大文字・小文字の違いと、空白、`-`、`_` を無視します。
 無視する空白は[UAX #44](https://www.unicode.org/reports/tr44/) のUAX44-LM3と同じです。
@@ -164,6 +201,8 @@ POSIXブラケットは、デフォルトとフラグ `u` のもとではASCII�
 > * `/\p{Script=Hiragana}/ =~ "アあ"` => MATCH `[(3, 6)]` (onigmo=ERROR `"invalid character property name {Script=Hiragana}"`)
 > * `/\p{gc=Lu}/ =~ "aB"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid character property name {gc=Lu}"`)
 > * `/\p{Age=6.0}/ =~ "a"` => MATCH `[(0, 1)]`
+> * `/\p{Age=2.1}/ =~ "\u{20AC}"` => MATCH `[(0, 3)]`
+> * `/\p{Age=1.1}/ =~ "\u{20AC}"` => NO MATCH
 > * `/\p{l u}/ =~ "aB"` => MATCH `[(1, 2)]`
 > * `/\p{L<TAB>u}/ =~ "aB"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid character property name {L\tu}"`)
 > * `/(?a)\p{Alpha}/ =~ "あ"` => MATCH `[(0, 3)]`
@@ -189,6 +228,10 @@ POSIXブラケットは、デフォルトとフラグ `u` のもとではASCII�
   文字クラスの外にも書けます。
 - 名前の付いた文字の列 ([文字](./characters.md#文字の名前)) を、文字クラスの中に書けます。
 - 差集合 `--` と対称差 `~~` を書けます。`&&` と同じく、ほかのitemより弱く結びつきます。
+  同じ括弧の中では、1種類の演算子しか使えません。
+  違う演算子を混ぜる (`[a--b&&c]`) とエラー `MIXED_CHAR_CLASS_OPERATORS` で、入れ子の文字クラスで区切ります (`[a&&[b--c]]`)。
+  同じ演算子を続けたものは、左から順に計算します (`[abc--b--c]` は `a`)。
+  空の側はエラー `EMPTY_CHAR_CLASS_OPERAND` です。
 - 文字の列を含む集合の補集合 (`[^...]`、`\P{...}`) は、エラー `COMPLEMENT_OF_STRINGS` です。
 
 文字の列を含む集合は、いまの位置から集合の列のどれかを読みます。
@@ -216,5 +259,9 @@ POSIXブラケットは、デフォルトとフラグ `u` のもとではASCII�
 > * `/(*class_sets)[a-c~~b-d]/ =~ "bcd"` => MATCH `[(2, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/[a-c--b]/ =~ "b"` => MATCH `[(0, 1)]`
 > * `/(*class_sets)[^a-c--b]/ =~ "b"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*class_sets)[abc--b--c]/ =~ "ac"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*class_sets)[a&&[b--c]]/ =~ "a"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*class_sets)[a--b&&c]/ =~ "a"` => ERROR `MIXED_CHAR_CLASS_OPERATORS`
+> * `/(*class_sets)[a--]/ =~ "a"` => ERROR `EMPTY_CHAR_CLASS_OPERAND`
 >
 > デフォルトの `[a-c--b]` は `a-c` と `-` と `b` の和集合です。
