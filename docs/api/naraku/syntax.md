@@ -379,8 +379,8 @@ typedef struct {
 } nk_char_name_ref_t;
 ```
 
-Structure representing a name of `\N{...}` (e.g., `\N{LATIN SMALL LETTER A}`),
-as it is written: the parser does not look it up.
+Structure representing a name of `\N{...}` (e.g., `\N{LATIN SMALL LETTER A}`)
+under `(*character_names)`, as it is written: the parser does not look it up.
 
 ## `nk_class_expr_type_t`
 
@@ -545,8 +545,9 @@ struct nk_char_name_node {
 ```
 
 Structure representing a name of a character in the regex AST (e.g.,
-`\N{LATIN SMALL LETTER A}`), with the name as it is written. The name may
-be of a named character sequence, which is only under `(*class_sets)`.
+`\N{LATIN SMALL LETTER A}` under `(*character_names)`), with the name as it
+is written. The name may be of a named character sequence, which is only
+under `(*class_sets)`.
 
 ## `struct nk_dot_node`
 
@@ -951,6 +952,7 @@ struct nk_parser {
   bool strict_escapes;
   bool grapheme_cluster_boundaries;
   bool strict_assertion_quantifiers;
+  bool character_names;
   nk_case_fold_t case_fold;
   nk_resource_limits_t limits;
   uintptr_t stack_base;
@@ -997,6 +999,7 @@ typedef struct {
   bool strict_escapes;
   bool grapheme_cluster_boundaries;
   bool strict_assertion_quantifiers;
+  bool character_names;
   nk_case_fold_t case_fold;
   nk_resource_limits_t limits;
   uintptr_t stack_base;

@@ -18,6 +18,7 @@ module Naraku
       strict_escapes = options.include?(:strict_escapes) ? options[:strict_escapes] : false
       grapheme_cluster_boundaries = options.include?(:grapheme_cluster_boundaries) ? options[:grapheme_cluster_boundaries] : false
       strict_assertion_quantifiers = options.include?(:strict_assertion_quantifiers) ? options[:strict_assertion_quantifiers] : false
+      character_names = options.include?(:character_names) ? options[:character_names] : false
       range_quantifier_max_repetition_limit =
         options.include?(:range_quantifier_max_repetition_limit) ? options[:range_quantifier_max_repetition_limit] : DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION
       bare_back_ref_max_num_limit = options.include?(:bare_back_ref_max_num_limit) ? options[:bare_back_ref_max_num_limit] : DEFAULT_BARE_BACK_REF_MAX_NUM
@@ -45,6 +46,7 @@ module Naraku
           strict_escapes,
           grapheme_cluster_boundaries,
           strict_assertion_quantifiers,
+          character_names,
           range_quantifier_max_repetition_limit,
           bare_back_ref_max_num_limit,
           max_capture_num_limit,

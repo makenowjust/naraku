@@ -572,7 +572,7 @@ class ParserTest < Minitest::Test
   def test_escape_of_non_printable_character_in_name
     assert_equal 'aあ', parse('\p{a\あ}')[:name]
     assert_equal "a\x01", parse("\\p{a\\\x01}")[:name]
-    assert_equal 'aあ', parse('\N{a\あ}')[:name]
+    assert_equal 'aあ', parse('\N{a\あ}', character_names: true)[:name]
     # The same name as written without `\`.
     result = parse('(?<a\あ>x)\k<aあ>')
     assert_equal [1], result[:children][1][:resolved_capture_nums]
@@ -711,9 +711,9 @@ class ParserTest < Minitest::Test
   UNKNOWN_ESCAPES = {
     '\\p' => [0, 2], '\\pL' => [0, 2], '\\P' => [0, 2], '\\k' => [0, 2], '\\ka' => [0, 2], '\\g' => [0, 2],
     '\\ga' => [0, 2], '\\i' => [0, 2], '\\N' => [0, 2], '\\O' => [0, 2], '\\o{101}' => [0, 2], '\\Q' => [0, 2],
-    '\\E' => [0, 2], '\\80' => [0, 2], '\\91' => [0, 2], '\\y' => [0, 2], '\\Y' => [0, 2], '[\\R]' => [1, 2],
-    '[\\X]' => [1, 2], '[\\G]' => [1, 2], '[\\A]' => [1, 2], '[\\K]' => [1, 2], '[\\y]' => [1, 2], '[\\k]' => [1, 2],
-    '[\\8]' => [1, 2], '[\\pL]' => [1, 2]
+    '\\E' => [0, 2], '\\80' => [0, 2], '\\91' => [0, 2], '\\y' => [0, 2], '\\Y' => [0, 2], '\\N{A}' => [0, 2],
+    '[\\R]' => [1, 2], '[\\X]' => [1, 2], '[\\G]' => [1, 2], '[\\A]' => [1, 2], '[\\K]' => [1, 2], '[\\y]' => [1, 2],
+    '[\\k]' => [1, 2], '[\\8]' => [1, 2], '[\\pL]' => [1, 2], '[\\N{A}]' => [1, 2]
   }.freeze
 
   def test_warning_for_unknown_escapes
@@ -800,52 +800,70 @@ class ParserTest < Minitest::Test
 
   # `\N{...}` writes a character by its name, left as it is written.
   def test_char_name
-    result = parse('\N{LATIN SMALL LETTER A}')
+    result = parse('\N{LATIN SMALL LETTER A}', character_names: true)
     assert_equal [:char_name, 'LATIN SMALL LETTER A', false], [result[:type], result[:name], result[:class_sets]]
     assert_equal [0, 24], [result[:span_offset], result[:span_length]]
     # A name of hexadecimal digits is a name.
-    assert_equal 'BED', parse('\N{BED}')[:name]
+    assert_equal 'BED', parse('\N{BED}', character_names: true)[:name]
     # Spaces are a part of the name also under `x`.
-    assert_equal 'LATIN SMALL LETTER A', parse('(?x)\N{LATIN SMALL LETTER A}')[:child][:name]
+    assert_equal 'LATIN SMALL LETTER A', parse('(?x)\N{LATIN SMALL LETTER A}', character_names: true)[:child][:name]
     # Not joined to the literals next to it.
-    result = parse('a\N{LATIN SMALL LETTER B}c')
+    result = parse('a\N{LATIN SMALL LETTER B}c', character_names: true)
     assert_equal(%i[literal char_name literal], result[:children].map { it[:type] })
-    result = parse('a\N{LATIN SMALL LETTER B}*')
+    result = parse('a\N{LATIN SMALL LETTER B}*', character_names: true)
     assert_equal :char_name, result[:children][1][:child][:type]
   end
 
   # What a name names (or whether it names anything) is not decided by the
   # parser.
   def test_char_names_are_not_looked_up
-    assert_equal 'NO SUCH NAME', parse('\N{NO SUCH NAME}')[:name]
-    assert_equal '41', parse('\N{41}')[:name]
+    assert_equal 'NO SUCH NAME', parse('\N{NO SUCH NAME}', character_names: true)[:name]
+    assert_equal '41', parse('\N{41}', character_names: true)[:name]
     # A named character sequence, also without `(*class_sets)`.
-    assert_equal 'KEYCAP DIGIT ONE', parse('\N{KEYCAP DIGIT ONE}')[:name]
-    assert_equal [:char_name, 'KEYCAP DIGIT ONE'], class_sexp(parse('[\N{KEYCAP DIGIT ONE}]'))
+    assert_equal 'KEYCAP DIGIT ONE', parse('\N{KEYCAP DIGIT ONE}', character_names: true)[:name]
+    assert_equal [:char_name, 'KEYCAP DIGIT ONE'], class_sexp(parse('[\N{KEYCAP DIGIT ONE}]', character_names: true))
     # In an encoding without the mapping to Unicode.
-    assert_equal 'LATIN SMALL LETTER A', parse('\N{LATIN SMALL LETTER A}', encoding: Naraku::Encoding::SHIFT_JIS)[:name]
+    assert_equal 'LATIN SMALL LETTER A', parse('\N{LATIN SMALL LETTER A}', encoding: Naraku::Encoding::SHIFT_JIS, character_names: true)[:name]
   end
 
   def test_char_name_in_char_class
-    assert_equal [:char_name, 'LATIN SMALL LETTER A'], class_sexp(parse('[\N{LATIN SMALL LETTER A}]'))
+    assert_equal [:char_name, 'LATIN SMALL LETTER A'], class_sexp(parse('[\N{LATIN SMALL LETTER A}]', character_names: true))
     # A range with an end of a name keeps the name; the order of the ends is
     # not decided by the parser.
     assert_equal [:range, 'LATIN SMALL LETTER A', 'LATIN SMALL LETTER Z'],
-                 class_sexp(parse('[\N{LATIN SMALL LETTER A}-\N{LATIN SMALL LETTER Z}]'))
-    assert_equal [:range, 'a', 'LATIN SMALL LETTER Z'], class_sexp(parse('[a-\N{LATIN SMALL LETTER Z}]'))
-    assert_equal [:range, 'LATIN SMALL LETTER Z', 'a'], class_sexp(parse('[\N{LATIN SMALL LETTER Z}-a]'))
-    assert_equal [:range, 'KEYCAP DIGIT ONE', 'z'], class_sexp(parse('[\N{KEYCAP DIGIT ONE}-z]'))
+                 class_sexp(parse('[\N{LATIN SMALL LETTER A}-\N{LATIN SMALL LETTER Z}]', character_names: true))
+    assert_equal [:range, 'a', 'LATIN SMALL LETTER Z'], class_sexp(parse('[a-\N{LATIN SMALL LETTER Z}]', character_names: true))
+    assert_equal [:range, 'LATIN SMALL LETTER Z', 'a'], class_sexp(parse('[\N{LATIN SMALL LETTER Z}-a]', character_names: true))
+    assert_equal [:range, 'KEYCAP DIGIT ONE', 'z'], class_sexp(parse('[\N{KEYCAP DIGIT ONE}-z]', character_names: true))
   end
 
   def test_char_name_errors
-    assert_parse_error('\N{LATIN', 'unterminated character name', offset: 0, length: 3)
-    assert_parse_error('\N{}', 'empty character name', offset: 0, length: 4)
+    assert_parse_error('\N{LATIN', 'unterminated character name', offset: 0, length: 3, character_names: true)
+    assert_parse_error('\N{}', 'empty character name', offset: 0, length: 4, character_names: true)
   end
 
   # `\N` without `{` is an unknown escape.
   def test_n_without_brace
     result = parse('\N')
     assert_equal [:literal, 'N'], [result[:type], result[:buf]]
+    result = parse('\N', character_names: true)
+    assert_equal [:literal, 'N'], [result[:type], result[:buf]]
+  end
+
+  # Without `(*character_names)`, `\N` is an unknown escape also before `{`,
+  # and what follows it is read as after any other character.
+  def test_char_name_escape_without_character_names
+    result = parse('\N{LATIN SMALL LETTER A}')
+    assert_equal [:literal, 'N{LATIN SMALL LETTER A}'], [result[:type], result[:buf]]
+    result = parse('\N{3}')
+    assert_equal [:quantifier, 3, 3, 'N'], [result[:type], result[:min], result[:max], result[:child][:buf]]
+    assert_equal :char_class, parse('[\N{A}]')[:type]
+    assert_parse_error('[\N{LATIN SMALL LETTER A}-\N{LATIN SMALL LETTER C}]',
+                       'character class range out of order', offset: 24, length: 4)
+    assert_parse_error('(*strict_escapes)\N{A}', 'unknown escape sequence', offset: 17, length: 2)
+    # The switch where `\N` is decides.
+    assert_equal :char_name, parse('(?:(*character_names)\N{A})')[:child][:type]
+    assert_equal :literal, parse('(*character_names=off)\N{A}', character_names: true)[:type]
   end
 
   # `\x{...}` writes characters by their codes of the encoding, separated by
@@ -2402,7 +2420,7 @@ class ParserTest < Minitest::Test
   def test_light_parser_reads_on_after_errors_in_escapes
     assert_equal [['unknown escape sequence', '\\i'], ['unknown escape sequence', '\\o'], ['unmatched close parenthesis', ')']],
                  light_errors('(*strict_escapes)\\i\\o)')
-    assert_equal [['empty character property name', '\\p{}'], ['empty character name', '\\N{}']], light_errors('\\p{}\\N{}')
+    assert_equal [['empty character property name', '\\p{}'], ['empty character name', '\\N{}']], light_errors('(*character_names)\\p{}\\N{}')
   end
 
   # The code of an escape in error is given up.

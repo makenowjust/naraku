@@ -35,7 +35,7 @@
 - エンコーディングがASCII互換でない。
 - パターンが書く文字に、ASCIIの外の文字がある。
   パターンが書く文字とは、文字リテラル、文字クラスの中の文字と範囲の端、文字を表すエスケープ (バイトのエスケープ、`\u{...}`、`\x{...}` など) が表す文字です。
-- `\p{...}` (`\P{...}`、`\p{^...}` を含む) か `\N{...}` に、US-ASCIIのcharsetで使えない名前がある。
+- `\p{...}` (`\P{...}`、`\p{^...}` を含む) か `(*character_names)` のもとの `\N{...}` に、US-ASCIIのcharsetで使えない名前がある。
 
 文字の集合を表すもの (`\w`、`[[:lower:]]`、`\X` など) は、ASCIIの外の文字にマッチしても、エンコーディングを固定しません。
 コメントとグループの名前は文字を書くものではないので、ASCIIの外の文字を含んでいてもエンコーディングを固定しません。
@@ -207,17 +207,17 @@ ASCIIの外の文字を書くと、パターンはUTF-8のパターンに切り�
 
 ### 文字の名前
 
-`\N{名前}` の名前はマッチングするエンコーディングのcharsetで解決します ([文字](./characters.md#文字の名前))。
+`(*character_names)` のもとの `\N{名前}` の名前は、マッチングするエンコーディングのcharsetで解決します ([文字](./characters.md#文字の名前))。
 Unicodeのエンコーディングと、`(*unicode_consistent)` のもとでは、Unicodeの文字の名前を使えます。
 そのエンコーディングで表せない文字の名前は、エラー `CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN` です。
 Unicodeでないエンコーディングの互換のcharsetでは、文字の名前を使えず、エラー `UNSUPPORTED_CHAR_NAME_IN_PATTERN` です。
 
 > **テストケース**: `enc_char_names`
 >
-> * `/(*unicode_consistent)\N{HIRAGANA LETTER A}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/\N{HIRAGANA LETTER A}/ =~ "あ"` (enc=Windows-31J) => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN` (onigmo=NO MATCH)
-> * `/(*unicode_consistent)\N{LATIN SMALL LETTER E WITH ACUTE}/ =~ "a"` (enc=Windows-31J) => ERROR `CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`
-> * `/\N{LATIN SMALL LETTER A}/s =~ "a"` => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN` (onigmo=NO MATCH)
+> * `/(*unicode_consistent)(*character_names)\N{HIRAGANA LETTER A}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*character_names)\N{HIRAGANA LETTER A}/ =~ "あ"` (enc=Windows-31J) => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN`
+> * `/(*unicode_consistent)(*character_names)\N{LATIN SMALL LETTER E WITH ACUTE}/ =~ "a"` (enc=Windows-31J) => ERROR `CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`
+> * `/(*character_names)\N{LATIN SMALL LETTER A}/s =~ "a"` => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN`
 
 ### 文字クラス
 

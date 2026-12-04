@@ -18,6 +18,7 @@ Regexp.new('(*class_sets)a')   # => RegexpError (target of repeat operator is no
 - `(*strict_escapes)`: 英数字の未知のエスケープをエラーにします ([文字](../characters.md#未知のエスケープ))。
 - `(*grapheme_cluster_boundaries)`: `\y` と `\Y` を書記素クラスタの境界のアサーションにします ([`grapheme_boundary_escapes`](./grapheme_boundary_escapes.md))。
 - `(*strict_assertion_quantifiers)`: アンカーと先読み・後読みに付けた量指定子をエラーにします ([`quantified_assertion`](../onigmo_quirks/quantified_assertion.md))。
+- `(*character_names)`: `\N{名前}` を文字の名前にします ([`character_names`](./character_names.md))。
 
 値を選ぶスイッチは `(*名前=値)` と書きます。
 

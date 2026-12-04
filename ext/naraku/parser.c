@@ -77,12 +77,12 @@ static void release_parser(parser_data_t* data) {
 // `[is_extended_mode, is_ignore_case, dot_allows_newline,
 // char_type_is_ascii_only, posix_char_class_is_ascii_only, case_fold,
 // class_sets, unicode_consistent, strict_escapes, grapheme_cluster_boundaries,
-// strict_assertion_quantifiers, limits...]`.
+// strict_assertion_quantifiers, character_names, limits...]`.
 static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts) {
   const nk_encoding_t* enc = naraku_encoding_get(enc_obj);
   StringValue(pattern);
   Check_Type(opts, T_ARRAY);
-  if (RARRAY_LEN(opts) != 19) {
+  if (RARRAY_LEN(opts) != 20) {
     rb_raise(rb_eArgError, "wrong number of parser options");
   }
 
@@ -108,15 +108,16 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
     .strict_escapes = RTEST(OPT(8)),
     .grapheme_cluster_boundaries = RTEST(OPT(9)),
     .strict_assertion_quantifiers = RTEST(OPT(10)),
+    .character_names = RTEST(OPT(11)),
     .limits = {
-      .range_quantifier_max_repetition = NUM2UINT(OPT(11)),
-      .bare_back_ref_max_num = NUM2UINT(OPT(12)),
-      .max_capture_num = NUM2UINT(OPT(13)),
-      .back_ref_max_num = NUM2UINT(OPT(14)),
-      .max_capture_depth = NUM2UINT(OPT(15)),
-      .max_parse_depth = NUM2UINT(OPT(16)),
-      .max_parse_arena_size = NUM2SIZET(OPT(17)),
-      .max_stack_size = NIL_P(OPT(18)) ? SIZE_MAX : NUM2SIZET(OPT(18)),
+      .range_quantifier_max_repetition = NUM2UINT(OPT(12)),
+      .bare_back_ref_max_num = NUM2UINT(OPT(13)),
+      .max_capture_num = NUM2UINT(OPT(14)),
+      .back_ref_max_num = NUM2UINT(OPT(15)),
+      .max_capture_depth = NUM2UINT(OPT(16)),
+      .max_parse_depth = NUM2UINT(OPT(17)),
+      .max_parse_arena_size = NUM2SIZET(OPT(18)),
+      .max_stack_size = NIL_P(OPT(19)) ? SIZE_MAX : NUM2SIZET(OPT(19)),
     },
   };
 #undef OPT
@@ -758,6 +759,7 @@ static VALUE parser_parse_light(int argc, VALUE* argv, VALUE self) {
     .strict_escapes = full->strict_escapes,
     .grapheme_cluster_boundaries = full->grapheme_cluster_boundaries,
     .strict_assertion_quantifiers = full->strict_assertion_quantifiers,
+    .character_names = full->character_names,
     .limits = full->limits,
   };
   light_result_t r = {

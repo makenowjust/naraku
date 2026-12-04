@@ -168,8 +168,8 @@ typedef enum {
 } nk_posix_char_class_t;
 
 /**
- * Structure representing a name of `\N{...}` (e.g., `\N{LATIN SMALL LETTER A}`),
- * as it is written: the parser does not look it up.
+ * Structure representing a name of `\N{...}` (e.g., `\N{LATIN SMALL LETTER A}`)
+ * under `(*character_names)`, as it is written: the parser does not look it up.
  */
 typedef struct {
   nk_pbuf_t name_buf;  // the name in the braces
@@ -310,8 +310,9 @@ struct nk_char_prop_node {
 
 /**
  * Structure representing a name of a character in the regex AST (e.g.,
- * `\N{LATIN SMALL LETTER A}`), with the name as it is written. The name may
- * be of a named character sequence, which is only under `(*class_sets)`.
+ * `\N{LATIN SMALL LETTER A}` under `(*character_names)`), with the name as it
+ * is written. The name may be of a named character sequence, which is only
+ * under `(*class_sets)`.
  */
 struct nk_char_name_node {
   nk_node_base_t base;
@@ -628,6 +629,7 @@ struct nk_parser {
   bool strict_escapes;
   bool grapheme_cluster_boundaries;
   bool strict_assertion_quantifiers;
+  bool character_names;
   nk_case_fold_t case_fold;
 
   nk_resource_limits_t limits;
@@ -698,6 +700,7 @@ typedef struct {
   bool strict_escapes;                // corresponds to `(*strict_escapes)`
   bool grapheme_cluster_boundaries;   // corresponds to `(*grapheme_cluster_boundaries)`
   bool strict_assertion_quantifiers;  // corresponds to `(*strict_assertion_quantifiers)`
+  bool character_names;               // corresponds to `(*character_names)`
   // corresponds to `(*case_fold=...)` (the mode) and `(*case_fold_locale=...)`
   // (the locale)
   nk_case_fold_t case_fold;
@@ -723,6 +726,7 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
     .strict_escapes = false,
     .grapheme_cluster_boundaries = false,
     .strict_assertion_quantifiers = false,
+    .character_names = false,
     .case_fold = {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_NONE},
     .limits = nk_resource_limits_default(),
     .stack_base = 0,

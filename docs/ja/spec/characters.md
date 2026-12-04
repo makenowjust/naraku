@@ -261,7 +261,7 @@ UTF-8では符号位置、US-ASCIIとASCII-8BITではバイトの値です。
 
 ### 文字の名前
 
-`\N{名前}` はUnicodeの文字の名前で文字を表します (例: `\N{LATIN SMALL LETTER A}`)。
+`(*character_names)` のもとでは、`\N{名前}` はUnicodeの文字の名前で文字を表します (例: `\N{LATIN SMALL LETTER A}`)。
 名前の照合は[UAX #44](https://www.unicode.org/reports/tr44/) のUAX44-LM2に従います。
 大文字・小文字、空白、`_` を無視し、`-` は語の途中にあるものだけを無視します。
 `{` の続かない `\N` は[未知のエスケープ](#未知のエスケープ)です。
@@ -277,19 +277,35 @@ US-ASCIIとASCII-8BITでは、文字の名前を使えず、エラー `UNSUPPORT
 
 > **テストケース**: `esc_char_name`
 >
-> * `/\N{LATIN SMALL LETTER A}/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
-> * `/\N{latin_small_letter_a}/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
-> * `/\N{HIRAGANA LETTER A}\N{HIRAGANA LETTER I}/ =~ "あい"` => MATCH `[(0, 6)]` (onigmo=NO MATCH)
-> * `/\N{BED}/ =~ "\u{1F6CF}"` => MATCH `[(0, 4)]` (onigmo=NO MATCH)
-> * `/\N{NO SUCH NAME}/ =~ "a"` => ERROR `INVALID_CHAR_NAME_IN_PATTERN` (onigmo=NO MATCH)
-> * `/\N{LATIN SMALL LETTER A}/ =~ "a"` (enc=US-ASCII) => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN` (onigmo=NO MATCH)
-> * `/\N{KEYCAP NUMBER SIGN}/ =~ "#\u{FE0F}\u{20E3}"` => ERROR `CLASS_SETS_REQUIRED` (onigmo=NO MATCH)
-> * `/(*class_sets)\N{KEYCAP NUMBER SIGN}/ =~ "#\u{FE0F}\u{20E3}"` => MATCH `[(0, 7)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/\N{}/ =~ "a"` => ERROR `EMPTY_CHAR_NAME` (onigmo=NO MATCH)
-> * `/\N/ =~ "N"` => MATCH `[(0, 1)]`
+> * `/(*character_names)\N{LATIN SMALL LETTER A}/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*character_names)\N{latin_small_letter_a}/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*character_names)\N{HIRAGANA LETTER A}\N{HIRAGANA LETTER I}/ =~ "あい"` => MATCH `[(0, 6)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*character_names)\N{BED}/ =~ "\u{1F6CF}"` => MATCH `[(0, 4)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*character_names)\N{NO SUCH NAME}/ =~ "a"` => ERROR `INVALID_CHAR_NAME_IN_PATTERN`
+> * `/(*character_names)\N{LATIN SMALL LETTER A}/ =~ "a"` (enc=US-ASCII) => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN`
+> * `/(*character_names)\N{KEYCAP NUMBER SIGN}/ =~ "#\u{FE0F}\u{20E3}"` => ERROR `CLASS_SETS_REQUIRED`
+> * `/(*class_sets)(*character_names)\N{KEYCAP NUMBER SIGN}/ =~ "#\u{FE0F}\u{20E3}"` => MATCH `[(0, 7)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*character_names)\N{}/ =~ "a"` => ERROR `EMPTY_CHAR_NAME`
+> * `/(*character_names)\N/ =~ "N"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
-> `\N{名前}` は、いまのRubyでは未知のエスケープ `\N` と文字の並びで、Narakuでは意味が変わります ([`character_names`](./naraku_extensions/character_names.md))。
 > `\N{BED}` のように、16進数の数字だけでできた名前もあります。
+> `\N{名前}` とスイッチ `(*名前)` は、Narakuの拡張です ([`character_names`](./naraku_extensions/character_names.md)、[`switches`](./naraku_extensions/switches.md))。
+
+スイッチのないところでは、`{` が続いても `\N` は未知のエスケープで、`{...}` はそのあとの文字の並びとして読みます。
+文字クラスの中でも同じです。
+
+> **テストケース**: `esc_char_name_without_switch`
+>
+> * `/\N{LATIN SMALL LETTER A}/ =~ "N{LATIN SMALL LETTER A}"` => MATCH `[(0, 23)]`
+> * `/\N{LATIN SMALL LETTER A}/ =~ "a"` => NO MATCH
+> * `/\N{3}/ =~ "NNN"` => MATCH `[(0, 3)]`
+> * `/\N/ =~ "N"` => MATCH `[(0, 1)]`
+> * `/[\N{A}]+/ =~ "N{A}"` => MATCH `[(0, 4)]`
+> * `/[\N{LATIN SMALL LETTER A}-\N{LATIN SMALL LETTER C}]/ =~ "a"` => ERROR `CHAR_CLASS_RANGE_OUT_OF_ORDER`
+> * `/(*strict_escapes)\N{LATIN SMALL LETTER A}/ =~ "a"` => ERROR `UNKNOWN_ESCAPE`
+>
+> 3つ目は `N` の3回の繰り返しです。
+> 6つ目は、`}` から `N` までの範囲が逆順です。
 
 ## ドット
 

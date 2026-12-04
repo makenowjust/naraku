@@ -258,7 +258,7 @@ typedef enum nk_error {
    */
   NK_ERR_MISPLACED_SWITCH = 443,
 
-  // Errors related to the names of characters (`\N{...}`):
+  // Errors related to the names of characters (`\N{...}` under `(*character_names)`):
   /** `\N{...}` is not closed (e.g., `\N{LATIN`). */
   NK_ERR_UNTERMINATED_CHAR_NAME = 450,
   /** No name in the braces (`\N{}`). */
