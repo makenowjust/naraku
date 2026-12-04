@@ -2734,7 +2734,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                 }
 
                 const uint8_t* name_bytes = parser->pattern_bytes;
-                const uint8_t* name_bytes_end;
+                const uint8_t* name_bytes_end = name_bytes;
 
                 uint32_t capture_num;
                 bool has_name;

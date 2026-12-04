@@ -330,9 +330,24 @@ def run_cruby_tests(ext_dir, env = {}, dir: 'test', libs: [])
 end
 
 # Builds libnaraku.a and the CRuby extension with ASan, and runs the CRuby tests.
+# The environment that preloads the ASan runtime into a Ruby built without
+# ASan: on macOS the runtime of clang, and on Linux the one of the compiler of
+# Ruby, which builds the extension (gcc's libasan.so, or clang's).
+def asan_preload_env
+  if RUBY_PLATFORM.include?('darwin')
+    variable = 'DYLD_INSERT_LIBRARIES'
+    candidates = [%w[clang libclang_rt.asan_osx_dynamic.dylib]]
+  else
+    variable = 'LD_PRELOAD'
+    cc = RbConfig::CONFIG['CC']
+    candidates = [[cc, 'libasan.so'], [cc, "libclang_rt.asan-#{RbConfig::CONFIG['host_cpu']}.so"]]
+  end
+  runtime = candidates.map { |cc, name| `#{cc} -print-file-name=#{name}`.strip }.find { File.file?(it) }
+  runtime ? { variable => runtime } : {}
+end
+
 def run_cruby_tests_with_asan
   asan = ENV.fetch('ASAN_FLAGS', '-fsanitize=address -fno-omit-frame-pointer')
-  asan_runtime = `clang -print-file-name=libclang_rt.asan_osx_dynamic.dylib`.strip
   sh 'make clean'
   sh({ 'CFLAGS' => "-g #{asan}" }, 'make build/libnaraku.a')
   mkdir_p 'build/ext-asan/naraku'
@@ -343,10 +358,10 @@ def run_cruby_tests_with_asan
       "#{RbConfig.ruby} ../../../ext/naraku/extconf.rb > /dev/null && make V=0"
     )
   end
-  env = { 'ASAN_OPTIONS' => 'detect_leaks=0' }
-  # On macOS, a Ruby built without ASan needs the ASan runtime to be preloaded.
-  env['DYLD_INSERT_LIBRARIES'] = asan_runtime if RUBY_PLATFORM.include?('darwin') && File.exist?(asan_runtime)
-  run_cruby_tests('build/ext-asan', env)
+  # Ruby does not free all at exit, and it gives its threads alternate signal
+  # stacks of its own, which ASan would unmap as its own when a thread ends.
+  options = { 'ASAN_OPTIONS' => 'detect_leaks=0:use_sigaltstack=0' }
+  run_cruby_tests('build/ext-asan', options.merge(asan_preload_env))
 ensure
   # Do not leave the ASan objects for the normal build.
   sh 'make clean'
@@ -461,7 +476,18 @@ end
 desc 'Generate the headers whose inputs have changed (all with FORCE=1; JOBS=N processes)'
 task(generate: 'data:mappings') { codegen }
 
+desc 'Download the data that are not in the repository (data:unicode and data:mappings)'
+task data: %w[data:unicode data:mappings]
+
 namespace :data do
+  desc 'Download the UCD of the versions of Unicode that are missing into data/unicode (tools/download_ucd.rb)'
+  task :unicode do
+    missing = [UNICODE_VERSION, *UNICODE_OLDER_VERSIONS].reject do |version|
+      File.exist?("data/unicode/#{version}/ucd/UnicodeData.txt")
+    end
+    sh 'ruby', 'tools/download_ucd.rb', *missing unless missing.empty?
+  end
+
   # The mapping tables that the repository does not contain (their terms do
   # not allow redistributing them, or state no terms; see COPYRIGHT).
   desc 'Download the mapping tables that are not in the repository into data/mappings (tools/download_mappings.rb)'

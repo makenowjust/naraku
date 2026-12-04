@@ -469,6 +469,10 @@ static void free_all(void) {
   free(cases);
   free(patterns);
   free(selected_cases);
+  // The outputs not printed yet (a worker started after others finished has them too).
+  for (size_t i = 0; results != NULL && i < selected_count; i++) {
+    free(results[i].output);
+  }
   free(results);
   test_free_normalization_tables();
   test_free_valid_codes();

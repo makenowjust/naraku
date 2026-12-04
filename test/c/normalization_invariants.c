@@ -354,7 +354,7 @@ const char* test_normalization_disagreement(
       read += part.read;
       pieces.len += part.written;
     }
-    if (pieces.len != out.len || memcmp(pieces.bytes, out.bytes, out.len) != 0) {
+    if (pieces.len != out.len || (out.len != 0 && memcmp(pieces.bytes, out.bytes, out.len) != 0)) {
       DISAGREE("%s gives %s over calls", test_hex(p, n), test_hex(pieces.bytes, pieces.len));
     }
   }
@@ -631,7 +631,7 @@ static void test_normalization(const void* arg) {
         m == NK_CHARSET_COMPAT ? "compat" : "consistent",
         form_name(form)
       );
-      test_rng_t rng = test_rng_new(0x6E6F726D616C697AULL ^ (uint64_t)(mi * 4 + fi));
+      test_rng_t rng = test_rng_new(UINT64_C(0x6E6F726D616C697A) ^ (uint64_t)(mi * 4 + fi));
       size_t texts = test_by_depth(40, 300, 3000);
       for (size_t t = 0; t < texts && test_failure_count() < 20; t++) {
         random_text(&buf, &rng, enc, &pool, test_rng_range(&rng, 0, 24), t % 4 == 3);

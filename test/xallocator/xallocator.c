@@ -96,12 +96,17 @@ void* counting_realloc(void* ptr, size_t new_size, size_t old_size, bool sized) 
   if (fails()) {
     return NULL;  // the block of `ptr` stays
   }
-  void* grown = realloc(ptr, new_size);
-  if (grown == NULL) {
-    return NULL;
-  }
+  // The block of `ptr` is taken off before `realloc`, after which `ptr` is not
+  // to be used unless it fails.
   if (ptr != NULL) {
     remove_block(ptr, old_size, sized);
+  }
+  void* grown = realloc(ptr, new_size);
+  if (grown == NULL) {
+    if (ptr != NULL) {
+      add_block(ptr, old_size);  // the block of `ptr` stays
+    }
+    return NULL;
   }
   add_block(grown, new_size);
   return grown;

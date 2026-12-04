@@ -39,11 +39,17 @@ void test_fail(const char* file, int line, const char* expr, const char* fmt, ..
 /** The number of the failed checks of the running test. */
 size_t test_failure_count(void);
 
+/** The value of a check (a check whose value is not used is then not an expression without an effect). */
+static inline bool test_check_value(bool passed) {
+  return passed;
+}
+
 /**
  * Checks `cond`; on failure, prints the expression and the message (a printf
  * format and its arguments) and continues. Evaluates to `cond`.
  */
-#define CHECK(cond, ...) ((cond) ? true : (test_fail(__FILE__, __LINE__, #cond, __VA_ARGS__), false))
+#define CHECK(cond, ...) \
+  test_check_value((cond) ? true : (test_fail(__FILE__, __LINE__, #cond, __VA_ARGS__), false))
 
 /** Checks that two unsigned integers are equal, printing both on failure. */
 #define CHECK_EQ(actual, expected, ...) \
