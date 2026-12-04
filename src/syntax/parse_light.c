@@ -272,7 +272,9 @@ static nk_error_t light_parse_char_class_operand(light_parser_t* light, token_t*
         return err;
       }
 
-      if (!is_char_class_range_end_token(end_tok_type)) {
+      // One error for a range: an end is not checked after the beginning is
+      // wrong (e.g., `[\w-\d]`).
+      if (is_char_class_range_end_token(begin_tok.type) && !is_char_class_range_end_token(end_tok_type)) {
         set_error_span(parser, end_item.span_bytes, end_item.span_bytes_end);
         err = recover_from_error(parser, NK_ERR_INVALID_CHAR_CLASS_RANGE);
         if (err != NK_SUCCESS) {
