@@ -1,0 +1,148 @@
+# 大文字・小文字を区別しないマッチ
+
+このファイルは `i` フラグのもとのマッチを説明します。
+文字の大文字・小文字の対応 (case folding) は、その位置で効いているcharsetのものです ([エンコーディング](./encoding.md))。
+
+## case folding
+
+`i` のもとでは、2つの文字列は、それぞれの文字をcase foldingした結果をつないだものが等しいときに、等しいとみなします。
+case foldingは文字を大文字・小文字の区別のない形に写します。
+`A` と `a` はどちらも `a` に写ります。
+
+case foldingには単純なもの (1文字を1文字に写す) と、完全なもの (1文字を複数の文字に写すことがある) があります。
+`ß` は、完全なcase foldingでは `ss` に写り、単純なcase foldingでは `ß` のままです。
+デフォルトは完全なもので、フラグ `S` で単純なもの、フラグ `F` で完全なものを選びます ([オプション](./options.md#フラグ))。
+
+case foldingの調整はフラグで選びます。
+
+| フラグ | 調整 |
+|---|---|
+| `D` | 調整なし (デフォルト) |
+| `A` | ASCIIの文字とASCIIの外の文字を、互いに写さない (`k` と `K` (U+212A KELVIN SIGN)、`s` と `ſ`、`ss` と `ß` など) |
+| `T` | トルコ語の対応 (`I` と `ı`、`İ` と `i`) |
+| `L` | リトアニア語の対応 (Unicodeのcase foldingにはリトアニア語の調整がないので、`D` と同じ) |
+
+> **テストケース**： `fold_simple`
+>
+> * `/a/i =~ "A"` => MATCH `[(0, 1)]`
+> * `/ss/i =~ "ß"` => MATCH `[(0, 2)]`
+> * `/ß/i =~ "SS"` => MATCH `[(0, 2)]`
+> * `/ß/i =~ "s"` => NO MATCH
+> * `/st/i =~ "ﬆ"` => MATCH `[(0, 3)]`
+> * `/ﬆ/i =~ "st"` => MATCH `[(0, 2)]`
+> * `/k/i =~ "\u{212A}"` => MATCH `[(0, 3)]`
+
+> **テストケース**： `fold_flags`
+>
+> * `/(?iS)ß/ =~ "ss"` => NO MATCH (onigmo=ERROR `"undefined group option"`)
+> * `/(?iS)ß/ =~ "ẞ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"undefined group option"`)
+> * `/(?iA)k/ =~ "\u{212A}"` => NO MATCH (onigmo=ERROR `"undefined group option"`)
+> * `/(?iA)ss/ =~ "ß"` => NO MATCH (onigmo=ERROR `"undefined group option"`)
+> * `/(?iT)i/ =~ "İ"` => MATCH `[(0, 2)]` (onigmo=ERROR `"undefined group option"`)
+> * `/(?iT)I/ =~ "ı"` => MATCH `[(0, 2)]` (onigmo=ERROR `"undefined group option"`)
+> * `/(?iT)I/ =~ "i"` => NO MATCH (onigmo=ERROR `"undefined group option"`)
+> * `/(?iL)i/ =~ "I"` => MATCH `[(0, 1)]` (onigmo=ERROR `"undefined group option"`)
+> * `/(?iT:(?A:i))/ =~ "İ"` => NO MATCH (onigmo=ERROR `"undefined group option"`)
+>
+> 内側のグループの調整は、外側の調整を置き換えます。
+> フラグ `S`、`F`、`A`、`T`、`L`、`D` はNarakuの拡張です ([`case_fold_flags`](./naraku_extensions/case_fold_flags.md))。
+
+## 文字の並び
+
+パターンに続けて書いた文字の並び (文字リテラルと、1文字を表すエスケープの連なり) は、`i` のもとで、全体をcase foldingした結果と等しい文字列を読みます。
+並びの途中の文字の境目にはよりません。
+`ss` は `ß` を、`ß` は `ss` を読みます。
+
+量指定子、グループ、オプションの切り替わりは並びを切ります。
+`s{2}` や `(?:s)s` は `ß` を読みません。
+並びを切った部分は、それぞれが文字列の文字の境目で終わらなければならないためです。
+
+> **テストケース**： `fold_literal_runs`
+>
+> * `/s(?:s)/i =~ "ß"` => NO MATCH
+> * `/(s)s/i =~ "ß"` => NO MATCH
+> * `/(?i:s)s/ =~ "ß"` => NO MATCH
+> * `/s{2}/i =~ "ß"` => NO MATCH (onigmo=MATCH `[(0, 2)]`)
+> * `/\x{73}s/i =~ "ß"` => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
+>
+> Onigmoでは、`s{2}` が文字の並び `ss` に展開されて、`ß` を読んでいました ([`fold_across_quantifier`](./onigmo_bugs/fold_across_quantifier.md))。
+
+## 後方参照
+
+`i` のもとの後方参照はグループの値をcase foldingした結果と等しい文字列を読みます。
+文字の並びと同じく、完全なcase foldingのもとでは、`ß` の値は `ss` を読み、`ss` の値は `ß` を読みます。
+
+> **テストケース**： `fold_back_ref`
+>
+> * `/(a)\1/i =~ "aA"` => MATCH `[(0, 2), (0, 1)]`
+> * `/(ß)\1/i =~ "ßss"` => MATCH `[(0, 4), (0, 2)]` (onigmo=NO MATCH)
+> * `/(ss)\1/i =~ "ssß"` => MATCH `[(0, 4), (0, 2)]` (onigmo=NO MATCH)
+>
+> Onigmoの後方参照は、1文字を複数の文字に写すcase foldingを使いませんでした ([`back_ref_without_multichar_fold`](./onigmo_quirks/back_ref_without_multichar_fold.md))。
+
+## 文字クラス
+
+`i` のもとの文字クラス、プロパティ、POSIXブラケットの規則は `(*class_sets)` のありなしで違います。
+文字タイプ (`\w`、`\d`、`\s`、`\h`) はどちらでもcase foldingで広げません。
+
+### デフォルト
+
+デフォルトではいまのRubyの挙動を保ちます。
+
+- 集合演算 (`&&`、入れ子) は、書かれた文字の上で行い、いちばん外側のクラスで1回だけ、case foldingで広げます。
+  広げた集合は、case foldingした結果が、集合の文字のどれかをcase foldingした結果と等しい文字を含みます。
+- いちばん外側の否定 (`[^...]`、クラスの外の `\P{...}`) は、広げたあとの補集合です。
+  入れ子の否定と、クラスの中の `\P{...}` は、書かれた文字の補集合です。
+- ASCIIとして定義されたitem (デフォルトの `\w`、`[:ascii:]`、`\p{ASCII}`、`a` フラグのもとのPOSIXブラケット) は、ASCIIの文字とASCIIの外の文字の間では広げません。
+- 集合の文字の完全なcase foldingが複数の文字のとき (`ß` の `ss`)、その集合は、case foldingした結果が等しい文字の列 (`ss`、`SS` など) も読みます。
+  否定の集合は列を読みません。
+  範囲、プロパティ、POSIXブラケットに含まれる文字も同じです。
+- 1文字だけのクラスも文字の並びにならず、クラスのままです。
+- 1文字を先に試し、そのあと、短い列から試します。
+
+> **テストケース**： `fold_class_default`
+>
+> * `/\A[À-ÿ]\z/i =~ "ss"` => MATCH `[(0, 2)]`
+> * `/\A\p{Lu}\z/i =~ "ss"` => MATCH `[(0, 2)]`
+> * `/[[a-zA-Z]&&[^A]]/i =~ "A"` => MATCH `[(0, 1)]`
+> * `/[^[^a]]/i =~ "a"` => NO MATCH
+> * `/\P{Lu}/i =~ "a"` => NO MATCH
+> * `/[\P{Lu}]/i =~ "a"` => MATCH `[(0, 1)]`
+> * `/[^ß]/i =~ "s"` => MATCH `[(0, 1)]`
+> * `/\A[^ß]\z/i =~ "ss"` => NO MATCH
+> * `/[^a-z]/i =~ "\u{212A}"` => NO MATCH
+> * `/[\w]/i =~ "\u{212A}"` => NO MATCH
+> * `/\w/i =~ "\u{212A}"` => NO MATCH
+> * `/[\p{L}]/i =~ "ss"` => MATCH `[(0, 1)]`
+> * `/\A[[:alpha:]]+s\z/i =~ "class"` => MATCH `[(0, 5)]`
+> * `/[s]s/i =~ "ß"` => NO MATCH (onigmo=MATCH `[(0, 2)]`)
+>
+> `[[a-zA-Z]&&[^A]]` は、書かれた文字の上で `a-zB-Z` を作ってから広げるので、`A` を読みます。
+> `[^[^a]]` は、書かれた文字の上で `a` を作り、広げずに、外の否定の否定として何も読みません。
+> `[\p{L}]` は1文字の `s` を先に試します。
+> 最後は、Onigmoでは `[s]` が文字 `s` になり、続く `s` と並びになっていました ([`single_char_class_becomes_string`](./onigmo_bugs/single_char_class_becomes_string.md))。
+
+### `(*class_sets)` のもと
+
+`(*class_sets)` のもとでは、itemごとにcase foldingで閉じてから、集合演算をします ([文字クラス](./classes.md#文字の列を含む集合-class_sets))。
+
+- 閉じたitemは、case foldingした結果が、itemの文字か列のどれかをcase foldingした結果と等しい、すべての文字と列を含みます。
+- ASCIIとして定義されたitemも、例外なくほかのitemと同じに閉じます。
+- 否定は閉じた集合の補集合です。
+  閉じた集合が文字の列を含むときは、エラー `COMPLEMENT_OF_STRINGS` です。
+- 長い列から試し、最後に1文字を試します。
+
+> **テストケース**： `fold_class_sets`
+>
+> * `/(*class_sets)[[a-zA-Z]&&[^A]]/i =~ "A"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*class_sets)[^[^a]]/i =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*class_sets)[^a-z]/i =~ "1"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*class_sets)[\w]/i =~ "\u{212A}"` => MATCH `[(0, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*class_sets)[\p{L}]/i =~ "ss"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*class_sets)\A[[:alpha:]]+s\z/i =~ "class"` => MATCH `[(0, 5)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*class_sets)[^ß]/i =~ "s"` => ERROR `COMPLEMENT_OF_STRINGS`
+> * `/(*class_sets)[\P{Lu}]/i =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
+>
+> `[^a-z]` は、閉じた `a-z` が列を含まないので、補集合を取れます。
+> `\P{Lu}` は、閉じた `\p{Lu}` が `ẞ` の `ss` を含むので、補集合はエラーです。
+> `\A[[:alpha:]]+s\z` は `ss` の列を先に試し、続きが失敗すると1文字に戻ります。

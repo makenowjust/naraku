@@ -1,0 +1,111 @@
+# エンコーディング
+
+このファイルは、エンコーディングの性質、パターンと文字列がそれぞれ持つエンコーディング、パターンが文字列にマッチするときのエンコーディング、文字の性質を決めるcharsetを説明します。
+
+## エンコーディングの性質
+
+- ASCII互換：ASCIIの文字を、ASCIIと同じ1バイト (0x00〜0x7F) で表すエンコーディングです。
+  UTF-8、EUC-JP、Windows-31J、ISO-8859-1、US-ASCII、ASCII-8BITなどがASCII互換です。
+  UTF-16LEやUTF-32LEなどはASCII互換ではありません。
+- Unicodeのエンコーディング：UTF-8、UTF-16、UTF-32です。
+  文字の性質を決めるcharsetが、Unicodeのエンコーディングとそれ以外のエンコーディングで違います ([charset](#charset))。
+
+## パターンのエンコーディング
+
+パターンは、エンコーディングと、それが固定されているかどうかを持ちます。
+
+`Regexp.new` では、エンコーディングはパターンの文字列のエンコーディングで、固定しません。
+オプションで次のように変わります。
+
+- `Regexp::FIXEDENCODING`：エンコーディングを固定します。
+- `Regexp::NOENCODING`：エンコーディングをASCII-8BITにします。固定はしません。
+
+正規表現リテラルでは、エンコーディングはソースのエンコーディングで、固定しません。
+フラグで次のように変わります。
+
+- `u`、`e`、`s`：エンコーディングを、それぞれUTF-8、EUC-JP、Windows-31Jに固定します (`Regexp::FIXEDENCODING` が付きます)。
+- `n`：`Regexp::NOENCODING` と同じです。
+
+### エンコーディングの自動の固定
+
+オプションやフラグで固定しなくても、パターンが次のどれかに当たれば、エンコーディングは固定されます。
+
+- エンコーディングがASCII互換でない。
+- マッチングで読む文字に、ASCIIの外の文字がある。
+- `\p{...}` か `\N{...}` に、US-ASCIIのcharsetで使えない名前がある。
+
+コメントとグループの名前はマッチングで読まないので、ASCIIの外の文字を含んでいてもエンコーディングを固定しません。
+`\p{...}` も、US-ASCIIのcharsetで使える名前 (`\p{Alpha}` など) なら、エンコーディングを固定しません。
+
+エンコーディングが固定されていないパターンは、ASCII互換のエンコーディングの文字列に、その文字列のエンコーディングでマッチします ([マッチングのエンコーディング](#マッチングのエンコーディング))。
+パターンのエラーも文字列のエンコーディングごとに決まります。
+
+Rubyと同じく、エンコーディングが自動で固定されたパターンにも `Regexp::FIXEDENCODING` が付きます (`Regexp#fixed_encoding?` が真)。
+エンコーディングが固定されていないパターンは、エンコーディングとしてUS-ASCIIを示します (`Regexp#encoding`)。
+
+> **テストケース**： `encoding_not_fixed`
+>
+> * `/\A[[:lower:]]x/i =~ "ssx"` => MATCH `[(0, 3)]` (onigmo=NO MATCH)
+> * `/\A[[:lower:]]x/i =~ "ssx"` (string_enc=Windows-31J) => NO MATCH
+> * `/\p{Alpha}/ =~ "あa"` (string_enc=EUC-JP) => MATCH `[(2, 3)]` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
+> * `/a(?#é)/ =~ "あa"` (string_enc=EUC-JP) => MATCH `[(2, 3)]` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
+> * `/(?<名前>a)/ =~ "あa"` (string_enc=EUC-JP) => MATCH `[(2, 3), (2, 3)]` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
+> * `/(*class_sets)[^[:alpha:]]/i =~ "1"` (string_enc=Windows-31J) => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*class_sets)[^[:alpha:]]/i =~ "1"` => ERROR `COMPLEMENT_OF_STRINGS`
+>
+> 1つ目は、パターンがUTF-8の文字列にUTF-8でマッチするので、`ss` が `ß` の小文字の列として `[[:lower:]]` に読まれます。
+> いまのRubyでは、ASCIIの文字だけの文字列には、パターンがUS-ASCIIでマッチしていたので、文字列の中身でマッチの結果が変わりました ([`unfixed_pattern_on_ascii_string`](./onigmo_bugs/unfixed_pattern_on_ascii_string.md))。
+> 3つ目から5つ目は、いまのRubyでは `\p{...}`、コメント、グループの名前があるとパターンのエンコーディングが固定されていました ([`fixed_by_what_is_read`](./onigmo_quirks/fixed_by_what_is_read.md))。
+> 最後の2つはUTF-8では `[:alpha:]` を `i` で閉じると `ß` の `ss` を含むので、補集合がエラーになります。
+
+## 文字列のエンコーディング
+
+文字列は、バイト列と、そのエンコーディングを持ちます。
+
+ASCII互換のエンコーディングの文字列で、すべてのバイトが0x80より小さいものを、ASCIIの文字だけの文字列と呼びます。
+これは文字列の中身から決まる性質です。
+ASCIIの文字だけの文字列は、どのASCII互換のエンコーディングで読んでも、同じ文字の並びです。
+
+## マッチングのエンコーディング
+
+パターンは、次のエンコーディングで文字列にマッチします。
+
+- 文字列のエンコーディングがパターンのエンコーディングと同じなら、そのエンコーディング。
+- パターンのエンコーディングが固定されていなくて、文字列のエンコーディングがASCII互換なら、文字列のエンコーディング。
+- パターンのエンコーディングが固定されていて、パターンと文字列のエンコーディングがどちらもASCII互換で、文字列がASCIIの文字だけなら、パターンのエンコーディング。
+- それ以外はエラーです (Rubyの `Encoding::CompatibilityError`)。
+
+> **テストケース**： `encoding_fixed`
+>
+> * `/é/ =~ "abc"` (string_enc=EUC-JP) => NO MATCH
+> * `/é/ =~ "é"` (string_enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING`
+> * `/\p{Lu}/ =~ "A"` (string_enc=EUC-JP) => MATCH `[(0, 1)]`
+> * `/[[:alpha:]]/u =~ "a"` (string_enc=EUC-JP) => MATCH `[(0, 1)]`
+> * `/[[:alpha:]]/u =~ "あ"` (string_enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING`
+> * `/a/ =~ "a"` (enc=UTF-16LE, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING`
+>
+> `\p{Lu}` はUS-ASCIIのcharsetで使えない名前なので、パターンのエンコーディングはUTF-8に自動で固定されます。
+> `/[[:alpha:]]/u` は、フラグ `u` でUTF-8に固定されています。
+> EUC-JPの `"a"` にマッチするのは、文字列がASCIIの文字だけなので、パターンがUTF-8でマッチするためです。
+> `"あ"` はASCIIの文字だけではないので、エラーです。
+
+## charset
+
+文字の性質 (文字タイプ、POSIXブラケット、`\p{...}`、case folding、文字の名前) は、charsetで決まります。
+Unicodeのエンコーディングのcharsetは、Unicodeの文字データベースのとおりです。
+
+Unicodeでないエンコーディングはcharsetを2つ持ちます。
+
+- 互換のcharset (デフォルト): いまのRubyの挙動を保ちます。
+  ただし、同じ問いに経路で違う答えを返すものと、明らかな誤りは直します ([`compat_charset_fixes`](./onigmo_bugs/compat_charset_fixes.md))。
+- 一貫したcharset (`(*unicode_consistent)` のもと): それぞれの文字はUnicodeへの対応で写した先の文字の性質を持ちます。
+
+charsetはスイッチ `(*unicode_consistent)` でパターンやグループごとに選びます ([オプション](./options.md#スイッチ))。
+`\p{...}` に書ける名前もcharsetで決まります ([文字クラス](./classes.md#プロパティ))。
+
+> **テストケース**： `charset_switch`
+>
+> * `/[[:alpha:]]/ =~ "あ"` (enc=EUC-JP) => NO MATCH
+> * `/(*unicode_consistent)[[:alpha:]]/ =~ "あ"` (enc=EUC-JP) => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(?:(*unicode_consistent)[[:alpha:]])|[[:alpha:]]/ =~ "あ"` (enc=EUC-JP) => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(?:(*unicode_consistent)a)|[[:alpha:]]/ =~ "あ"` (enc=EUC-JP) => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
