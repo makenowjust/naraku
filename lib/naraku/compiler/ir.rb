@@ -187,9 +187,9 @@ module Naraku
       end
 
       # A lookaround: whether it is positive, whether its contents may set a
-      # group, and whether they have a call.
-      def new_look(positive, sets_groups, calls)
-        @looks << [positive, sets_groups, calls]
+      # group, whether they have a call, and whether it reads backward.
+      def new_look(positive, sets_groups, calls, backward)
+        @looks << [positive, sets_groups, calls, backward]
         @num_looks += 1
         @num_looks - 1
       end

@@ -58,10 +58,11 @@ Defined in `ext/naraku/engine.c` (`program_linear_time_p`).
 ### `#match_at`
 
 ```ruby
-match_at(string, pos, begin_of_matching)
+match_at(string, pos, begin_of_matching) -> [ranges, tried_at] or nil
 ```
 
-(No description.)
+The match of the bytes of `string` from the byte `pos` exactly, as `search`
+gives it, or `nil`.
 
 Defined in `ext/naraku/engine.c` (`program_match_at`).
 
@@ -91,12 +92,22 @@ matching (e.g., of its limits).
 
 Defined in `ext/naraku/engine.c` (`program_search`).
 
+### `#search_again`
+
+```ruby
+search_again(string, start, begin_of_matching) -> [ranges, tried_at] or nil
+```
+
+The same as `search`, on the same string (unchanged) as the last search by
+the program, keeping the records of its memo table.
+
+Defined in `ext/naraku/engine.c` (`program_search_again`).
+
 ## Without a description
 
 - `INSNS`
 - `.new`
 - `#encoding`
 - `#linear_time?`
-- `#match_at`
 - `#num_captures`
 

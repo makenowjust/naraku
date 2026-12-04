@@ -32,7 +32,9 @@ module Naraku
       def initialize(ir, max_linear_memo_keys_per_char: DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR)
         @ir = ir
         @max_linear_keys = max_linear_memo_keys_per_char
-        @memo_parts = MemoPoints.new(ir).points
+        memo_points = MemoPoints.new(ir)
+        @memo_parts = memo_points.points
+        @memo_backward = memo_points.backward?(@memo_parts)
         # The memo points: `[index of the instruction, block]`.
         @memo = []
         # The instruction at the end of each lookaround.
@@ -59,8 +61,9 @@ module Naraku
          @ir.num_atomics, @ir.num_looks, @ir.num_absences, @ir.num_captures, memo]
       end
 
-      # The memo points: `[points, parts, keeps]` (see `Naraku::Program.new`).
-      # The points beyond the most keys of a program are not memoized.
+      # The memo points: `[points, parts, keeps, backward]` (see
+      # `Naraku::Program.new`). The points beyond the most keys of a program
+      # are not memoized.
       #
       # The program keeps the memo table (it takes a linear time, its
       # `linear_time?`) if each instruction that pushes a choice is a memo
@@ -90,7 +93,7 @@ module Naraku
           parts.concat(block_parts.flatten)
         end
         linear &&= points.size / 5 == @insns.count { CHOICES.include?(it[0]) } && keys <= @max_linear_keys
-        [points, parts, linear]
+        [points, parts, linear, @memo_backward]
       end
 
       private

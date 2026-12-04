@@ -199,6 +199,17 @@ struct ink_matching_state {
   size_t memo_stamp;
   size_t memo_replay;
   size_t memo_replay_count;
+  // Whether the memo table is ready for the matchings (`memo_start`), and
+  // the program, the string and where the matching began of the last search
+  // whose records it has.
+  bool memo_active;
+  // The backtracks before the matchings use the memo table
+  // (`INK_MEMO_AUTO`), which a search again goes on counting.
+  size_t memo_countdown;
+  const ink_program_t* memo_prog;
+  const uint8_t* memo_str;
+  size_t memo_len;
+  size_t memo_begin;
 };
 
 #define INITIAL_CAP 64
@@ -294,13 +305,19 @@ static nk_error_t grow(const ink_matching_state_t* state, void** items, size_t* 
 // - `d + 1`: the matching failed at the point;
 // - `d + 2`: the matching went to the end of the lookaround.
 //
-// Out of the atomic groups and the lookarounds, a matching that reaches a key
-// again has failed from it the first time (it would have ended otherwise),
-// and records it when it reaches it. In them, it records it when it is
-// known: the key waits on the stack of the memo table (`memo_stack`). The
-// matching from it failed when the matching backtracks below its height,
-// the height of the atomic group when it went to the end of one; and went
-// to the end of the lookaround when the matching does.
+// The keys of the points with groups are in the slots of the memo table
+// instead, by their values (`memo_slot_t`).
+//
+// A key is recorded when how the matching went from it is known: the key
+// waits on the stack of the memo table (`memo_stack`). The matching from it
+// failed when the matching backtracks below its height, the height of the
+// atomic group when it went to the end of one; and went to the end of the
+// lookaround when the matching does. The keys still waiting when the search
+// ends are not recorded: the records are of the matchings that went so on
+// the string, whatever search they were in. A search again on the same
+// string (`ink_search_again`) keeps them, unless the program reads where
+// the matching began; and a program without memo points in lookbehinds
+// frees those before the position of a try, as it does not read them again.
 
 #define MEMO_CHUNK_SHIFT 6
 
@@ -334,6 +351,7 @@ static void memo_clear(ink_matching_state_t* state) {
     state->memo_slots_used = 0;
   }
   state->memo_values_len = 0;
+  state->memo_active = false;
   state->memo_bytes = state->memo_chunks_cap * sizeof(uint64_t*) + state->memo_slots_cap * sizeof(memo_slot_t) +
                       state->memo_values_cap * sizeof(size_t) + state->memo_scratch_cap * sizeof(size_t);
   state->memo_top = 0;
@@ -365,8 +383,60 @@ static nk_error_t memo_start(ink_matching_state_t* state, const ink_program_t* p
     state->memo_chunks_cap = need;
   }
   state->memo_chunk_words = prog->memo_keys;
+  state->memo_active = true;
   *on = true;
   return NK_SUCCESS;
+}
+
+// Makes the memo table ready for a search by `prog` on `str` from `start`
+// where the matching began at `begin`: keeps the records of the last search
+// if `again` and it was on the same string by the same program (with the
+// same beginning, if the program reads it), and frees those it does not
+// read again; or clears it.
+static void memo_release_below(ink_matching_state_t* state, size_t pos);
+
+static void memo_begin_search(
+  ink_matching_state_t* state,
+  const ink_program_t* prog,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t begin,
+  bool again
+) {
+  if (
+    again && state->memo_prog == prog && state->memo_str == str && state->memo_len == len &&
+    (!prog->reads_begin || state->memo_begin == begin)
+  ) {
+    state->memo_top = 0;
+    if (!prog->memo_backward) {
+      memo_release_below(state, start);
+    }
+  } else {
+    memo_clear(state);
+    size_t keys = prog->memo_all_keys;
+    state->memo_countdown = keys == 0 || len >= SIZE_MAX / keys ? SIZE_MAX : (len + 1) * keys;
+  }
+  state->memo_prog = prog;
+  state->memo_str = str;
+  state->memo_len = len;
+  state->memo_begin = begin;
+}
+
+// Frees the chunks of the memo table before the chunk of `pos`: a program
+// without memo points in lookbehinds does not read them again in the tries
+// from `pos` on.
+static void memo_release_below(ink_matching_state_t* state, size_t pos) {
+  size_t bytes = state->memo_chunk_words * sizeof(uint64_t);
+  size_t end = pos >> MEMO_CHUNK_SHIFT;
+  while (state->memo_lo < state->memo_hi && state->memo_lo < end) {
+    if (state->memo_chunks[state->memo_lo] != NULL) {
+      NARAKU_XFREE_SIZED(state->memo_chunks[state->memo_lo], bytes);
+      state->memo_chunks[state->memo_lo] = NULL;
+      state->memo_bytes -= bytes;
+    }
+    state->memo_lo++;
+  }
 }
 
 // Makes the chunk `c` of the memo table, within its limit: drops the chunks
@@ -907,10 +977,6 @@ static memo_result_t memo_visit(
       return got;
     }
     *value = memo_read(words, key, bits, pos);
-    if (*value == 0 && bits == 1) {
-      words[key] |= UINT64_C(1) << (pos & 63);
-      return MEMO_NEW;
-    }
   } else {
     // A group not set has the value it gets at its end: where it was
     // entered.
@@ -933,10 +999,6 @@ static memo_result_t memo_visit(
     }
     *value = state->memo_slots[slot].value;
     vals_at = state->memo_slots[slot].vals;
-    if (*value == 0 && bits == 1) {
-      state->memo_slots[slot].value = 1;
-      return MEMO_NEW;
-    }
   }
   if (*value != 0) {
     if (point->look_captures) {
@@ -1430,12 +1492,14 @@ static nk_error_t run(
   bool memo_on = false;
   size_t memo_countdown = SIZE_MAX;
   if (prog->memo_all_keys > 0) {
-    if (st->memo_mode == INK_MEMO_ALWAYS) {
+    // A search again goes on with the memo table of the last one, if it was
+    // used.
+    if (st->memo_mode == INK_MEMO_ALWAYS || (st->memo_mode == INK_MEMO_AUTO && st->memo_active)) {
       if ((err = memo_start(st, prog, len, &memo_on)) != NK_SUCCESS) {
         return err;
       }
     } else if (st->memo_mode == INK_MEMO_AUTO) {
-      memo_countdown = len >= SIZE_MAX / prog->memo_all_keys ? SIZE_MAX : (len + 1) * prog->memo_all_keys;
+      memo_countdown = st->memo_countdown;
     }
   }
   // Whether the cache of the boundaries of the grapheme clusters by each
@@ -1607,6 +1671,7 @@ static nk_error_t run(
     caps[1] = pos;
     *matched_at = start;
     *result = RUN_MATCH;
+    st->memo_countdown = memo_countdown;
     return NK_SUCCESS;
   }
 
@@ -2329,12 +2394,16 @@ static nk_error_t run(
   INSN(SEARCH_NEXT) {
     if (pos >= len) {
       *result = RUN_NO_MATCH;
+      st->memo_countdown = memo_countdown;
       return NK_SUCCESS;
     }
     size_t clen;
     read_char(s, ascii, str, len, pos, &clen);
     pos += clen;
     start = pos;
+    if (memo_on && !prog->memo_backward) {
+      memo_release_below(st, start);
+    }
     PUSH_BOTTOM(bottom, start);
     pc = insns;
     DISPATCH();
@@ -2342,6 +2411,7 @@ static nk_error_t run(
 
   INSN(NO_MATCH) {
     *result = RUN_NO_MATCH;
+    st->memo_countdown = memo_countdown;
     return NK_SUCCESS;
   }
 
@@ -2416,6 +2486,7 @@ fail:
 step_limit:
   err = NK_ERR_MATCH_STEP_LIMIT_EXCEEDED;
 error:
+  st->memo_countdown = memo_countdown;
   return err;
 
 #undef UNLIKELY
@@ -2479,10 +2550,39 @@ nk_error_t ink_match_at(
   if (err != NK_SUCCESS) {
     return err;
   }
-  memo_clear(state);
+  memo_begin_search(state, prog, str, len, pos, begin_of_matching, false);
   run_result_t result;
   size_t at;
   err = run(prog, state, &layout, str, len, pos, begin_of_matching, false, &at, &result);
+  if (err == NK_SUCCESS && result == RUN_MATCH) {
+    fill_match(prog, state, at, match);
+    *matched = true;
+  }
+  return err;
+}
+
+// Searches `str` from `start` (see `ink_search`), keeping the records of the
+// memo table if `again` (see `ink_search_again`).
+static nk_error_t search(
+  const ink_program_t* prog,
+  ink_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t begin_of_matching,
+  bool again,
+  ink_match_t* match,
+  bool* matched
+) {
+  reg_layout_t layout;
+  nk_error_t err = prepare(prog, state, &layout);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  memo_begin_search(state, prog, str, len, start, begin_of_matching, again);
+  run_result_t result;
+  size_t at;
+  err = run(prog, state, &layout, str, len, start, begin_of_matching, true, &at, &result);
   if (err == NK_SUCCESS && result == RUN_MATCH) {
     fill_match(prog, state, at, match);
     *matched = true;
@@ -2504,18 +2604,22 @@ nk_error_t ink_search(
   if (start > len) {
     return NK_SUCCESS;
   }
-  reg_layout_t layout;
-  nk_error_t err = prepare(prog, state, &layout);
-  if (err != NK_SUCCESS) {
-    return err;
+  return search(prog, state, str, len, start, begin_of_matching, false, match, matched);
+}
+
+nk_error_t ink_search_again(
+  const ink_program_t* prog,
+  ink_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t begin_of_matching,
+  ink_match_t* match,
+  bool* matched
+) {
+  *matched = false;
+  if (start > len) {
+    return NK_SUCCESS;
   }
-  memo_clear(state);
-  run_result_t result;
-  size_t at;
-  err = run(prog, state, &layout, str, len, start, begin_of_matching, true, &at, &result);
-  if (err == NK_SUCCESS && result == RUN_MATCH) {
-    fill_match(prog, state, at, match);
-    *matched = true;
-  }
-  return err;
+  return search(prog, state, str, len, start, begin_of_matching, true, match, matched);
 }

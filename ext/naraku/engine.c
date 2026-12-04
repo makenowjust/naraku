@@ -92,11 +92,12 @@ static const uint32_t* codes_of(VALUE arys, VALUE keep) {
 // last, ...]`), `group_lists` the numbers of the groups of each list
 // (Arrays), `repeats` the lower and the upper bounds of each repetition and
 // whether its iterations are checked for emptiness, in a row (`nil` for no
-// upper bound), and `memo` the memo points: `[points, parts, keeps]`, the
-// instruction, the first part, the number of the parts, the end of the
-// lookaround (`nil` for none) and whether the groups set are recorded of
-// each point in a row, the kind, the index and the radix of each part in a
-// row, and whether the memo table is kept.
+// upper bound), and `memo` the memo points: `[points, parts, keeps,
+// backward]`, the instruction, the first part, the number of the parts, the
+// end of the lookaround (`nil` for none) and whether the groups set are
+// recorded of each point in a row, the kind, the index and the radix of
+// each part in a row, whether the memo table is kept, and whether a point is
+// in a lookbehind.
 static VALUE program_initialize(
   VALUE self,
   VALUE enc,
@@ -126,8 +127,8 @@ static VALUE program_initialize(
   Check_Type(group_lists, T_ARRAY);
   Check_Type(repeats, T_ARRAY);
   Check_Type(memo, T_ARRAY);
-  if (RARRAY_LEN(memo) != 3) {
-    rb_raise(rb_eArgError, "the memo points are [points, parts, keeps]");
+  if (RARRAY_LEN(memo) != 4) {
+    rb_raise(rb_eArgError, "the memo points are [points, parts, keeps, backward]");
   }
   VALUE memo_points = RARRAY_AREF(memo, 0);
   VALUE memo_ctxs = RARRAY_AREF(memo, 1);
@@ -258,6 +259,7 @@ static VALUE program_initialize(
     .memo_ctxs = memo_ctx_buf,
     .num_memo_ctxs = num_memo_ctxs,
     .memo_keeps = RTEST(RARRAY_AREF(memo, 2)),
+    .memo_backward = RTEST(RARRAY_AREF(memo, 3)),
   };
   ink_program_t* prog;
   nk_error_t err = ink_program_new(encoding, &desc, &prog);
@@ -355,6 +357,24 @@ static VALUE program_search(VALUE self, VALUE string, VALUE start, VALUE begin_o
   return run_matching(self, ink_search, string, start, begin_of_matching);
 }
 
+/*
+ * call-seq:
+ *   search_again(string, start, begin_of_matching) -> [ranges, tried_at] or nil
+ *
+ * The same as `search`, on the same string (unchanged) as the last search by
+ * the program, keeping the records of its memo table.
+ */
+static VALUE program_search_again(VALUE self, VALUE string, VALUE start, VALUE begin_of_matching) {
+  return run_matching(self, ink_search_again, string, start, begin_of_matching);
+}
+
+/*
+ * call-seq:
+ *   match_at(string, pos, begin_of_matching) -> [ranges, tried_at] or nil
+ *
+ * The match of the bytes of `string` from the byte `pos` exactly, as `search`
+ * gives it, or `nil`.
+ */
 static VALUE program_match_at(VALUE self, VALUE string, VALUE pos, VALUE begin_of_matching) {
   return run_matching(self, ink_match_at, string, pos, begin_of_matching);
 }
@@ -416,6 +436,7 @@ void Init_naraku_engine(void) {
   rb_define_method(naraku_cProgram, "initialize", program_initialize, 13);
   rb_define_method(naraku_cProgram, "memo_mode=", program_set_memo_mode, 1);
   rb_define_method(naraku_cProgram, "search", program_search, 3);
+  rb_define_method(naraku_cProgram, "search_again", program_search_again, 3);
   rb_define_method(naraku_cProgram, "match_at", program_match_at, 3);
   rb_define_method(naraku_cProgram, "num_captures", program_num_captures, 0);
   rb_define_method(naraku_cProgram, "linear_time?", program_linear_time_p, 0);

@@ -11,7 +11,9 @@
  * not. The search is the first match from the boundaries of the characters,
  * as `ink_match_at` finds it from each, if the memo table is not used (with
  * it, the matching from a memo point must depend only on its key, as the
- * compiler makes it, not in any program).
+ * compiler makes it, not in any program). A search again on the same
+ * string (`ink_search_again`, from the same position and from the next) is
+ * the same as the search, if the memo table is not used.
  *
  * The input:
  *
@@ -37,7 +39,7 @@
  * - byte: bits 0..1, the number of the memo points (0..3); bits 2..3, when
  *   the memo table is used (`ink_memo_mode_t`, 3 as `INK_MEMO_NEVER`); bit
  *   4, whether the program keeps it; bits 5..6, its limit (the default, 0,
- *   64 or 4096 bytes);
+ *   64 or 4096 bytes); bit 7, whether a point is in a lookbehind;
  * - then each memo point: its instruction, its number of parts (0..3), its
  *   end of a lookaround (255 for none) and whether the groups set are
  *   recorded (0..2), a byte each, then each part: its
@@ -212,6 +214,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     .memo_ctxs = memo_ctxs,
     .num_memo_ctxs = num_memo_ctxs,
     .memo_keeps = (memo_byte & 0x10) != 0,
+    .memo_backward = (memo_byte & 0x80) != 0,
   };
 
   fuzz_begin();
@@ -289,6 +292,47 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     }
     if (!found && !memo_used) {
       CHECK(!matched, "a match by the search at %zu, none at the positions", match.tried_at);
+    }
+  }
+
+  // A search again keeps the records of the memo table of the last one (here
+  // from `ink_match_at`), from the same position and from the next.
+  nk_error_t first_err = err;
+  bool first_matched = matched;
+  size_t first_captures[2 * 8];
+  memcpy(first_captures, captures, sizeof(captures));
+  size_t first_tried_at = match.tried_at;
+  for (size_t again = 0; again < 2; again++) {
+    size_t from =
+      again == 0 || start >= len ? start : start + nk_scheme_next(te->encoding->scheme, str + start, len - start).len;
+    bool again_matched;
+    nk_error_t again_err = ink_search_again(prog, state, str, len, from, start, &at_match, &again_matched);
+    CHECK(
+      again_err == NK_SUCCESS || again_err == NK_ERR_MATCH_STEP_LIMIT_EXCEEDED ||
+        again_err == NK_ERR_MATCH_STACK_LIMIT_EXCEEDED || again_err == NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED ||
+        again_err == NK_ERR_MEMORY_ALLOCATION_FAILED,
+      "ink_search_again: %d",
+      (int)again_err
+    );
+    if (again_err == NK_SUCCESS && again_matched) {
+      check_match(&at_match, num_captures, len, from);
+    }
+    if (again == 0 && !memo_used && first_err == NK_SUCCESS && again_err == NK_SUCCESS) {
+      CHECK(
+        again_matched == first_matched,
+        "the search again matched: %d, the search: %d",
+        again_matched,
+        first_matched
+      );
+      if (again_matched && first_matched) {
+        CHECK(
+          memcmp(first_captures, at_captures, 2 * (num_captures + 1) * sizeof(size_t)) == 0 &&
+            at_match.tried_at == first_tried_at,
+          "the search again tried at %zu, the search at %zu",
+          at_match.tried_at,
+          first_tried_at
+        );
+      }
     }
   }
 

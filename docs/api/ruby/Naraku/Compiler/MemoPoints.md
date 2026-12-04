@@ -162,6 +162,17 @@ Defined in `lib/naraku/compiler/memo_points.rb` (`initialize`).
 
 ## Instance methods
 
+### `#backward?`
+
+```ruby
+backward?(points)
+```
+
+Whether a memo point of `points` is in a lookbehind, where the
+matching may reach it before the position where it began.
+
+Defined in `lib/naraku/compiler/memo_points.rb`.
+
 ### `#points`
 
 ```ruby

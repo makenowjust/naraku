@@ -73,6 +73,24 @@ class EngineMemoTest < Minitest::Test
     end
   end
 
+  # Patterns for the successive matches: those above, and those whose
+  # matching depends on where it began (`\G`) or reads before the try.
+  SUCCESSIVE = [
+    *PATTERNS, 'a*c|a', '\Ga|b', '\G(?:a|a)*b|a', '(?<=a|ab)b', '(?<=(?:a|a)*)b|a', '(?<!(?:a|ab)*c)a',
+    '(?:a|a)*b|\Ga'
+  ].freeze
+
+  SUCCESSIVE.each_with_index do |source, i|
+    define_method("test_successive_matches_with_memo_#{i}") do
+      regexp = Naraku::Regexp.new(source.b, ENC)
+      STRINGS.each do |string|
+        expected = matches(regexp, string, :never)
+        assert_equal expected, matches(regexp, string, :always), "#{source} on #{string.inspect}, always"
+        assert_equal expected, matches(regexp, string, :auto), "#{source} on #{string.inspect}, auto"
+      end
+    end
+  end
+
   # The backtracks of these grow exponentially in the length without the
   # memo table, beyond the limit of the steps.
   EXPONENTIAL = [
@@ -111,6 +129,12 @@ class EngineMemoTest < Minitest::Test
   end
 
   private
+
+  # The ranges and the captures of the successive matches of `string`.
+  def matches(regexp, string, memo_mode)
+    regexp.memo_mode = memo_mode
+    regexp.matches(string, ENC).map { [it.range, it.captures] }
+  end
 
   # The match of `string` (its range and its captures), or `:no_match`.
   def search(regexp, string, memo_mode)

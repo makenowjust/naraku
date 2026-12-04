@@ -384,7 +384,7 @@ module Naraku
       # positive one keeps the captures made in it, and goes back to the
       # position; after a negative one, nothing is changed.
       def build_lookaround(node, block, dir, positive)
-        index = @ir.new_look(positive, sets_groups?(node[:child]), calls?(node[:child]))
+        index = @ir.new_look(positive, sets_groups?(node[:child]), calls?(node[:child]), dir == :backward)
         if positive
           @ir.add_op(block, [:look_begin, index])
           last = within(:lookaround, block, index) { reading(dir) { build(node[:child], block) } }

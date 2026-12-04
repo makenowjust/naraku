@@ -212,6 +212,12 @@ typedef struct {
    * larger than its limit returns an error instead of dropping records.
    */
   bool memo_keeps;
+  /**
+   * Whether a memo point is in a lookbehind, where the matching may reach it
+   * before the position where it began: otherwise, the records before the
+   * position of a try are not read again.
+   */
+  bool memo_backward;
 } ink_program_desc_t;
 
 /** The value of `memo_of_pc` of a program for an instruction that is not a memo point. */
@@ -275,6 +281,10 @@ typedef struct ink_program {
   size_t memo_all_keys;
   /** Whether an instruction reads the groups set at a depth of the calls. */
   bool has_levels;
+  /** Whether an instruction reads where the matching began (`\G`). */
+  bool reads_begin;
+  /** See `ink_program_desc_t`. */
+  bool memo_backward;
   /** The size of the block of the program (with its arrays). */
   size_t size;
 } ink_program_t;
@@ -374,6 +384,24 @@ typedef struct {
  * `begin_of_matching`. Sets `*matched`.
  */
 nk_error_t ink_search(
+  const ink_program_t* prog,
+  ink_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t begin_of_matching,
+  ink_match_t* match,
+  bool* matched
+);
+
+/**
+ * The same as `ink_search`, on the same string (unchanged) as the last
+ * search by `state` with `prog`: the records of the memo table of the last
+ * search are kept (see "The memo table" in the matching), as they are those
+ * of the matchings on the string that failed, unless the program reads
+ * where the matching began and it is not the same.
+ */
+nk_error_t ink_search_again(
   const ink_program_t* prog,
   ink_matching_state_t* state,
   const uint8_t* str,

@@ -98,6 +98,21 @@ module Naraku
         result
       end
 
+      # Whether a memo point of `points` is in a lookbehind, where the
+      # matching may reach it before the position where it began.
+      def backward?(points)
+        points.each_key.any? do |i|
+          region = @ir.blocks[i].region
+          found = false
+          while region && !found
+            r = @ir.regions[region]
+            found = r.kind == :lookaround && @ir.looks[r.data][3]
+            region = r.parent
+          end
+          found
+        end
+      end
+
       private
 
       def choice?(term) = (term[0] == :split && term[1].size >= 2) || term[0] == :repeat

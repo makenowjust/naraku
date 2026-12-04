@@ -111,7 +111,8 @@ module Naraku
     # block). Each search begins where the previous match ended; after a match
     # that read nothing, one character after it. A match of the same range
     # as the previous one is not taken. `\G` matches where the previous match
-    # ended.
+    # ended. The searches after the first keep the records of the memo table
+    # (`Naraku::Program#search_again`): they are on the same bytes.
     def matches(string, enc, start = 0)
       return enum_for(__method__, string, enc, start) unless block_given?
 
@@ -119,7 +120,9 @@ module Naraku
       bytes = string.b
       begin_of_matching = start
       previous = nil
-      while (match = to_match(prog.search(bytes, start, begin_of_matching)))
+      search = :search
+      while (match = to_match(prog.public_send(search, bytes, start, begin_of_matching)))
+        search = :search_again
         yield match unless match.range == previous
         previous = match.range
         begin_of_matching = match.end

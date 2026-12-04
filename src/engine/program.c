@@ -438,6 +438,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->memo_ctxs = (ink_memo_ctx_t*)(void*)(block + memo_ctxs_at);
   prog->num_memo_ctxs = desc->num_memo_ctxs;
   prog->memo_keeps = desc->memo_keeps;
+  prog->memo_backward = desc->memo_backward;
   prog->memo_of_pc = (uint32_t*)(void*)(block + memo_of_pc_at);
   prog->memo_bases = (size_t*)(void*)(block + memo_bases_at);
   prog->memo_value_bits = (uint32_t*)(void*)(block + memo_value_bits_at);
@@ -520,6 +521,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     set_ascii_folds(enc, &prog->folds[i]);
   }
   prog->has_levels = false;
+  prog->reads_begin = false;
   for (size_t pc = 0; pc < prog->num_insns; pc++) {
     switch (prog->insns[pc].op) {
       case INK_OP_BACK_REF_LEVEL:
@@ -528,6 +530,9 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
       case INK_OP_BACK_REF_LEVEL_FOLD_BACK:
       case INK_OP_JUMP_IF_SET_LEVEL:
         prog->has_levels = true;
+        break;
+      case INK_OP_BEGIN_MATCHING:
+        prog->reads_begin = true;
         break;
       default:
         break;
