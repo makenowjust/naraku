@@ -11,6 +11,12 @@ typedef enum {
   INK_OPERAND_LABEL,
   // The index of a string of the program.
   INK_OPERAND_STR,
+  // The index of a string of the program of the codes after the case
+  // folding.
+  INK_OPERAND_FOLD_STR,
+  // The index of a case folding of the program (the case folding and the
+  // charset).
+  INK_OPERAND_FOLD,
   // The index of a set of characters of the program.
   INK_OPERAND_SET,
   // The number of a group (1 to the number of the groups).
@@ -22,6 +28,18 @@ typedef enum {
   // The index of the registers of a lookaround.
   INK_OPERAND_LOOK,
 } ink_operand_kind_t;
+
+// The kinds of the operands: X(NAME, name).
+#define INK_OPERAND_KINDS(X) \
+  X(LABEL, label) \
+  X(STR, str) \
+  X(FOLD_STR, fold_str) \
+  X(FOLD, fold) \
+  X(SET, set) \
+  X(CAPTURE, capture) \
+  X(REPEAT, repeat) \
+  X(ATOMIC, atomic) \
+  X(LOOK, look)
 
 // The opcodes.
 typedef enum {
@@ -42,105 +60,119 @@ typedef enum {
   INK_OP_ANY = 6,
   // ANY_BUT_NEWLINE: Reads a character other than the newline (U+000A).
   INK_OP_ANY_BUT_NEWLINE = 7,
+  // STR_FOLD str (fold_str), fold (fold): Reads the characters whose case
+  // foldings by `fold`, joined, are `str` (not empty).
+  INK_OP_STR_FOLD = 8,
   // STR_BACK str (str): Reads the bytes of `str` (not empty) backward.
-  INK_OP_STR_BACK = 8,
+  INK_OP_STR_BACK = 9,
   // SET_BACK set (set): Reads a character of `set` backward.
-  INK_OP_SET_BACK = 9,
+  INK_OP_SET_BACK = 10,
   // ANY_BACK: Reads a character backward.
-  INK_OP_ANY_BACK = 10,
+  INK_OP_ANY_BACK = 11,
   // ANY_BUT_NEWLINE_BACK: Reads a character other than the newline (U+000A)
   // backward.
-  INK_OP_ANY_BUT_NEWLINE_BACK = 11,
+  INK_OP_ANY_BUT_NEWLINE_BACK = 12,
+  // STR_FOLD_BACK str (fold_str), fold (fold): Reads backward the characters
+  // whose case foldings by `fold`, joined, are `str` (not empty).
+  INK_OP_STR_FOLD_BACK = 13,
   // BEGIN_LINE: At the beginning of a line (`^`).
-  INK_OP_BEGIN_LINE = 12,
+  INK_OP_BEGIN_LINE = 14,
   // END_LINE: At the end of a line (`$`).
-  INK_OP_END_LINE = 13,
+  INK_OP_END_LINE = 15,
   // BEGIN_STRING: At the beginning of the string (`\A`).
-  INK_OP_BEGIN_STRING = 14,
+  INK_OP_BEGIN_STRING = 16,
   // END_STRING: At the end of the string (`\z`).
-  INK_OP_END_STRING = 15,
+  INK_OP_END_STRING = 17,
   // END_STRING_LOOSE: At the end of the string, or before a newline that
   // ends it (`\Z`).
-  INK_OP_END_STRING_LOOSE = 16,
+  INK_OP_END_STRING_LOOSE = 18,
   // BEGIN_MATCHING: Where the matching began (`\G`).
-  INK_OP_BEGIN_MATCHING = 17,
+  INK_OP_BEGIN_MATCHING = 19,
   // WORD_BOUNDARY word (set): Between a character of `word` and one that is
   // not (or an end of the string) (`\b`).
-  INK_OP_WORD_BOUNDARY = 18,
+  INK_OP_WORD_BOUNDARY = 20,
   // NOT_WORD_BOUNDARY word (set): Not between a character of `word` and one
   // that is not (`\B`).
-  INK_OP_NOT_WORD_BOUNDARY = 19,
+  INK_OP_NOT_WORD_BOUNDARY = 21,
   // CAPTURE_BEGIN group (capture): Enters the group: unsets it, and records
   // the position where it begins.
-  INK_OP_CAPTURE_BEGIN = 20,
+  INK_OP_CAPTURE_BEGIN = 22,
   // CAPTURE_END group (capture): Leaves the group: sets it, from where it
   // began to the current position.
-  INK_OP_CAPTURE_END = 21,
+  INK_OP_CAPTURE_END = 23,
   // CAPTURE_END_BACK group (capture): Leaves the group read backward: sets
   // it, from the current position to where it began.
-  INK_OP_CAPTURE_END_BACK = 22,
+  INK_OP_CAPTURE_END_BACK = 24,
   // BACK_REF group (capture): Reads the string of `group`; fails if it is
   // not set.
-  INK_OP_BACK_REF = 23,
+  INK_OP_BACK_REF = 25,
   // BACK_REF_BACK group (capture): Reads the string of `group` backward;
   // fails if it is not set.
-  INK_OP_BACK_REF_BACK = 24,
+  INK_OP_BACK_REF_BACK = 26,
+  // BACK_REF_FOLD group (capture), fold (fold): Reads the characters whose
+  // case foldings by `fold`, joined, are those of the string of `group`;
+  // fails if it is not set.
+  INK_OP_BACK_REF_FOLD = 27,
+  // BACK_REF_FOLD_BACK group (capture), fold (fold): Reads backward the
+  // characters whose case foldings by `fold`, joined, are those of the
+  // string of `group`; fails if it is not set.
+  INK_OP_BACK_REF_FOLD_BACK = 28,
   // JUMP_IF_SET group (capture), target (label): Moves to `target` if
   // `group` is set.
-  INK_OP_JUMP_IF_SET = 25,
+  INK_OP_JUMP_IF_SET = 29,
   // REPEAT_INIT repeat (repeat): Begins a repetition: no iteration yet.
-  INK_OP_REPEAT_INIT = 26,
+  INK_OP_REPEAT_INIT = 30,
   // REPEAT_GREEDY repeat (repeat), exit (label): Under the lower bound,
   // moves to the body (the second instruction after). At the upper bound,
   // moves to `exit`. Otherwise, pushes a choice of `exit`, enters an
   // optional iteration, and moves to the body.
-  INK_OP_REPEAT_GREEDY = 27,
+  INK_OP_REPEAT_GREEDY = 31,
   // REPEAT_LAZY repeat (repeat), exit (label): Under the lower bound, moves
   // to the body (the second instruction after). At the upper bound, moves to
   // `exit`. Otherwise, pushes a choice of the next instruction (LOOP_ENTER),
   // and moves to `exit`.
-  INK_OP_REPEAT_LAZY = 28,
+  INK_OP_REPEAT_LAZY = 32,
   // LOOP_ENTER repeat (repeat): Enters an optional iteration: records where
   // it begins, for the check of an empty iteration.
-  INK_OP_LOOP_ENTER = 29,
+  INK_OP_LOOP_ENTER = 33,
   // REPEAT_END repeat (repeat), head (label), exit (label): Ends an
   // iteration. An optional one is checked for emptiness: if it made
   // progress, or it is a mandatory one, the repetition goes on at `head`; if
   // it is empty, the repetition ends at `exit`; otherwise it fails.
-  INK_OP_REPEAT_END = 30,
+  INK_OP_REPEAT_END = 34,
   // ATOMIC_BEGIN atomic (atomic): Enters an atomic group: records the height
   // of the stack of the choices.
-  INK_OP_ATOMIC_BEGIN = 31,
+  INK_OP_ATOMIC_BEGIN = 35,
   // ATOMIC_END atomic (atomic): Leaves an atomic group: takes away the
   // choices pushed in it.
-  INK_OP_ATOMIC_END = 32,
+  INK_OP_ATOMIC_END = 36,
   // LOOK_BEGIN look (look): Enters a positive lookaround: records the height
   // of the stack of the choices, and the position.
-  INK_OP_LOOK_BEGIN = 33,
+  INK_OP_LOOK_BEGIN = 37,
   // LOOK_END look (look): Leaves a positive lookaround: takes away the
   // choices pushed in it, and moves back to the position where it was
   // entered.
-  INK_OP_LOOK_END = 34,
+  INK_OP_LOOK_END = 38,
   // NEG_LOOK_BEGIN look (look), after (label): Enters a negative lookaround:
   // records the height of the stack of the choices, and pushes a choice of
   // `after`, at the current position.
-  INK_OP_NEG_LOOK_BEGIN = 35,
+  INK_OP_NEG_LOOK_BEGIN = 39,
   // NEG_LOOK_END look (look): The contents of a negative lookaround matched:
   // takes away the choices pushed in it with the choice of `after`, and
   // fails.
-  INK_OP_NEG_LOOK_END = 36,
+  INK_OP_NEG_LOOK_END = 40,
   // SEARCH_NEXT: The bottom choice of a search: no match from the position;
   // the search goes on from the next character, or ends without a match at
   // the end of the string.
-  INK_OP_SEARCH_NEXT = 37,
+  INK_OP_SEARCH_NEXT = 41,
   // NO_MATCH: The bottom choice of a matching from one position: it ends
   // without a match.
-  INK_OP_NO_MATCH = 38,
+  INK_OP_NO_MATCH = 42,
   // The number of the opcodes of the instructions that a program has (those
   // before).
-  INK_OP_COUNT = 37,
+  INK_OP_COUNT = 41,
   // The number of all the opcodes, with the internal instructions.
-  INK_OP_ALL_COUNT = 39,
+  INK_OP_ALL_COUNT = 43,
 } ink_opcode_t;
 
 // The index of each operand of an instruction, by its name.
@@ -148,8 +180,12 @@ typedef enum {
 #define INK_ARG_PUSH_TARGET 0
 #define INK_ARG_STR_STR 0
 #define INK_ARG_SET_SET 0
+#define INK_ARG_STR_FOLD_STR 0
+#define INK_ARG_STR_FOLD_FOLD 1
 #define INK_ARG_STR_BACK_STR 0
 #define INK_ARG_SET_BACK_SET 0
+#define INK_ARG_STR_FOLD_BACK_STR 0
+#define INK_ARG_STR_FOLD_BACK_FOLD 1
 #define INK_ARG_WORD_BOUNDARY_WORD 0
 #define INK_ARG_NOT_WORD_BOUNDARY_WORD 0
 #define INK_ARG_CAPTURE_BEGIN_GROUP 0
@@ -157,6 +193,10 @@ typedef enum {
 #define INK_ARG_CAPTURE_END_BACK_GROUP 0
 #define INK_ARG_BACK_REF_GROUP 0
 #define INK_ARG_BACK_REF_BACK_GROUP 0
+#define INK_ARG_BACK_REF_FOLD_GROUP 0
+#define INK_ARG_BACK_REF_FOLD_FOLD 1
+#define INK_ARG_BACK_REF_FOLD_BACK_GROUP 0
+#define INK_ARG_BACK_REF_FOLD_BACK_FOLD 1
 #define INK_ARG_JUMP_IF_SET_GROUP 0
 #define INK_ARG_JUMP_IF_SET_TARGET 1
 #define INK_ARG_REPEAT_INIT_REPEAT 0
@@ -186,10 +226,12 @@ typedef enum {
   X(SET, set, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(ANY, any, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(ANY_BUT_NEWLINE, any_but_newline, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(STR_FOLD, str_fold, 2, INK_OPERAND_FOLD_STR, INK_OPERAND_FOLD, INK_OPERAND_NONE) \
   X(STR_BACK, str_back, 1, INK_OPERAND_STR, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(SET_BACK, set_back, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(ANY_BACK, any_back, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(ANY_BUT_NEWLINE_BACK, any_but_newline_back, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(STR_FOLD_BACK, str_fold_back, 2, INK_OPERAND_FOLD_STR, INK_OPERAND_FOLD, INK_OPERAND_NONE) \
   X(BEGIN_LINE, begin_line, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(END_LINE, end_line, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(BEGIN_STRING, begin_string, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
@@ -203,6 +245,8 @@ typedef enum {
   X(CAPTURE_END_BACK, capture_end_back, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(BACK_REF, back_ref, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(BACK_REF_BACK, back_ref_back, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(BACK_REF_FOLD, back_ref_fold, 2, INK_OPERAND_CAPTURE, INK_OPERAND_FOLD, INK_OPERAND_NONE) \
+  X(BACK_REF_FOLD_BACK, back_ref_fold_back, 2, INK_OPERAND_CAPTURE, INK_OPERAND_FOLD, INK_OPERAND_NONE) \
   X(JUMP_IF_SET, jump_if_set, 2, INK_OPERAND_CAPTURE, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
   X(REPEAT_INIT, repeat_init, 1, INK_OPERAND_REPEAT, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(REPEAT_GREEDY, repeat_greedy, 2, INK_OPERAND_REPEAT, INK_OPERAND_LABEL, INK_OPERAND_NONE) \

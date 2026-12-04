@@ -20,13 +20,15 @@ class EngineKaguraDiffTest < Minitest::Test
   COUNT = Integer(ENV.fetch('NARAKU_DIFF_COUNT', '300'))
   SEED = Integer(ENV.fetch('NARAKU_DIFF_SEED', '20261205'))
 
-  # The characters of the strings: ASCII, a newline, and characters of two
-  # and three bytes in UTF-8.
-  CHARS = %W[a b \n é あ].freeze
+  # The characters of the strings: ASCII, a newline, characters of two and
+  # three bytes in UTF-8, and those that fold to others (`ß` to `ss`, `ſ`
+  # and `S` to `s`, `É` to `é`).
+  CHARS = %W[a b \n é あ s S ß ſ É].freeze
 
   ATOMS = [
     'a', 'b', 'あ', 'ab', '.', '[ab]', '[^a]', '[a-cé]', '\w', '\W', '\s', '\n', '\R',
-    '^', '$', '\A', '\z', '\Z', '\G', '\b', '\B', '()'
+    '^', '$', '\A', '\z', '\Z', '\G', '\b', '\B', '()',
+    's', 'ss', 'ß', 'É', '[sß]', '[^ß]', '[a-zß]', '\p{Lu}', '\P{Ll}'
   ].freeze
 
   # The errors of the limits of the steps and of the stacks of a matching.
@@ -76,7 +78,7 @@ class EngineKaguraDiffTest < Minitest::Test
     def reference = @named ? '\k<a>' : "\\#{@random.rand(1..@groups)}"
 
     def group(depth)
-      opens = ['(?:', '(?>', '(?=', '(?!', '(?<=', '(?<!', @named ? '(?<a>' : '(']
+      opens = ['(?:', '(?>', '(?=', '(?!', '(?<=', '(?<!', '(?i:', '(?-i:', @named ? '(?<a>' : '(']
       opens << (@named ? '(?(<a>)' : "(?(#{@random.rand(1..@groups)})") if @groups.positive?
       open = opens.sample(random: @random)
       @groups += 1 if ['(', '(?<a>'].include?(open)

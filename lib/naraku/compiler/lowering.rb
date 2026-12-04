@@ -34,8 +34,8 @@ module Naraku
         emit_stubs
         @fixups.each { |at, i, target| @insns[at][i] = @labels.fetch(target) }
         repeats = @ir.repeats.flat_map { |min, max| [min, max] }
-        [enc, @insns.flatten, @ir.strs, @ir.sets.map(&:flatten), repeats, @ir.num_atomics, @ir.num_looks,
-         @ir.num_captures]
+        [enc, @insns.flatten, @ir.strs, @ir.fold_strs, @ir.folds, @ir.sets.map(&:flatten), repeats, @ir.num_atomics,
+         @ir.num_looks, @ir.num_captures]
       end
 
       private
@@ -93,15 +93,12 @@ module Naraku
         end
       end
 
+      # An operation is an instruction of its name, but an assertion.
       def emit_op(op)
-        case op[0]
-        when :str, :set, :str_back, :set_back, :word_boundary, :not_word_boundary, :capture_begin, :capture_end,
-             :capture_end_back, :back_ref, :back_ref_back, :repeat_init, :atomic_begin, :atomic_end, :look_begin,
-             :look_end
-          emit(op[0], op[1])
-        when :any, :any_but_newline, :any_back, :any_but_newline_back then emit(op[0])
-        when :assert then emit(ASSERTION_INSNS.fetch(op[1]))
-        else raise ArgumentError, "unknown operation: #{op[0]}"
+        if op[0] == :assert
+          emit(ASSERTION_INSNS.fetch(op[1]))
+        else
+          emit(*op)
         end
       end
 
@@ -162,7 +159,7 @@ module Naraku
       def label(block) = [:block, block]
 
       def emit(name, *operands)
-        op, kinds = OPCODES.fetch(name)
+        op, kinds = OPCODES.fetch(name) { raise ArgumentError, "unknown instruction: #{name}" }
         raise ArgumentError, "#{name} takes #{kinds.size} operands" unless operands.size == kinds.size
 
         insn = [op, 0, 0, 0]

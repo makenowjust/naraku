@@ -15,14 +15,20 @@ module Naraku
     # - `[:set, set]`: reads a character of the set `set`;
     # - `[:any]`, `[:any_but_newline]`: reads a character (other than the
     #   newline);
+    # - `[:str_fold, fold_str, fold]`: reads the characters whose case
+    #   foldings by `fold`, joined, are the codes of `fold_str`;
     # - `[:str_back, str]`, `[:set_back, set]`, `[:any_back]`,
-    #   `[:any_but_newline_back]`: the same, read backward (in a lookbehind);
+    #   `[:any_but_newline_back]`, `[:str_fold_back, fold_str, fold]`: the
+    #   same, read backward (in a lookbehind);
     # - `[:assert, kind]`: `kind` of `ASSERTIONS`;
     # - `[:word_boundary, set]`, `[:not_word_boundary, set]`;
     # - `[:capture_begin, group]`, `[:capture_end, group]`,
     #   `[:capture_end_back, group]` (a group read backward);
     # - `[:back_ref, group]`, `[:back_ref_back, group]`: reads the string of
     #   the group (backward);
+    # - `[:back_ref_fold, group, fold]`, `[:back_ref_fold_back, group, fold]`:
+    #   reads the characters whose case foldings by `fold` are those of the
+    #   string of the group (backward);
     # - `[:repeat_init, repeat]`;
     # - `[:atomic_begin, atomic]`, `[:atomic_end, atomic]`;
     # - `[:look_begin, look]`, `[:look_end, look]`: a positive lookaround.
@@ -52,7 +58,7 @@ module Naraku
       Block = Struct.new(:ops, :term)
       Region = Struct.new(:kind, :parent, :entry, :exit, :data)
 
-      attr_reader :blocks, :regions, :strs, :sets, :repeats
+      attr_reader :blocks, :regions, :strs, :fold_strs, :folds, :sets, :repeats
       attr_accessor :num_atomics, :num_looks, :num_captures
 
       def initialize
@@ -60,6 +66,10 @@ module Naraku
         @regions = []
         @strs = []
         @str_index = {}
+        @fold_strs = []
+        @fold_str_index = {}
+        @folds = []
+        @fold_index = {}
         @sets = []
         @set_index = {}
         @repeats = []
@@ -90,6 +100,19 @@ module Naraku
       def str(bytes)
         bytes = bytes.b.freeze
         @str_index[bytes] ||= (@strs << bytes).size - 1
+      end
+
+      # The index of the string of the codes `codes`, after the case folding.
+      def fold_str(codes)
+        key = codes.dup.freeze
+        @fold_str_index[key] ||= (@fold_strs << key).size - 1
+      end
+
+      # The index of the case folding `fold`: `[charset mode, mode, locale]`,
+      # as the values of the C API.
+      def fold(fold)
+        key = fold.dup.freeze
+        @fold_index[key] ||= (@folds << key).size - 1
       end
 
       # The index of the set of the code ranges `ranges`.

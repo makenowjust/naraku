@@ -61,16 +61,43 @@ static uint32_t to_u32(VALUE v) {
   return (uint32_t)n;
 }
 
-// `Naraku::Program.new(enc, insns, strs, sets, repeats, num_atomics,
-// num_looks, num_captures)`: `insns` is the opcodes and the three operands of each
-// instruction in a row, `strs` the strings (Strings), `sets` the ranges of
-// each set (`[first, last, first, last, ...]`), `repeats` the lower and the
-// upper bounds of each repetition in a row (`nil` for no upper bound).
+// Copies the 32-bit integers of the Arrays of `arys`, one after another, into
+// a String, which `keep` keeps alive, and returns where they begin.
+static const uint32_t* codes_of(VALUE arys, VALUE keep) {
+  size_t n = 0;
+  for (long i = 0; i < RARRAY_LEN(arys); i++) {
+    VALUE ary = RARRAY_AREF(arys, i);
+    Check_Type(ary, T_ARRAY);
+    n += (size_t)RARRAY_LEN(ary);
+  }
+  VALUE buf = rb_str_new(NULL, (long)(n * sizeof(uint32_t)));
+  rb_ary_push(keep, buf);
+  uint32_t* codes = (uint32_t*)(void*)RSTRING_PTR(buf);
+  size_t k = 0;
+  for (long i = 0; i < RARRAY_LEN(arys); i++) {
+    VALUE ary = RARRAY_AREF(arys, i);
+    for (long j = 0; j < RARRAY_LEN(ary); j++) {
+      codes[k++] = to_u32(RARRAY_AREF(ary, j));
+    }
+  }
+  return codes;
+}
+
+// `Naraku::Program.new(enc, insns, strs, fold_strs, folds, sets, repeats,
+// num_atomics, num_looks, num_captures)`: `insns` is the opcodes and the three
+// operands of each instruction in a row, `strs` the strings (Strings),
+// `fold_strs` the codes of the strings after the case folding (Arrays),
+// `folds` the case foldings (`[charset mode, mode, locale]`, as the values of
+// the C API), `sets` the ranges of each set (`[first, last, first, last,
+// ...]`), `repeats` the lower and the upper bounds of each repetition in a
+// row (`nil` for no upper bound).
 static VALUE program_initialize(
   VALUE self,
   VALUE enc,
   VALUE insns,
   VALUE strs,
+  VALUE fold_strs,
+  VALUE folds,
   VALUE sets,
   VALUE repeats,
   VALUE num_atomics,
@@ -84,6 +111,8 @@ static VALUE program_initialize(
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   Check_Type(insns, T_ARRAY);
   Check_Type(strs, T_ARRAY);
+  Check_Type(fold_strs, T_ARRAY);
+  Check_Type(folds, T_ARRAY);
   Check_Type(sets, T_ARRAY);
   Check_Type(repeats, T_ARRAY);
   if (RARRAY_LEN(insns) % 4 != 0 || RARRAY_LEN(repeats) % 2 != 0) {
@@ -92,14 +121,19 @@ static VALUE program_initialize(
 
   size_t num_insns = (size_t)RARRAY_LEN(insns) / 4;
   size_t num_strs = (size_t)RARRAY_LEN(strs);
+  size_t num_fold_strs = (size_t)RARRAY_LEN(fold_strs);
+  size_t num_folds = (size_t)RARRAY_LEN(folds);
   size_t num_sets = (size_t)RARRAY_LEN(sets);
   size_t num_repeats = (size_t)RARRAY_LEN(repeats) / 2;
-  VALUE insns_v, strs_v, sets_v, repeats_v;
+  VALUE insns_v, strs_v, fold_strs_v, folds_v, sets_v, repeats_v;
   ink_insn_t* insn_buf = ALLOCV_N(ink_insn_t, insns_v, num_insns);
   ink_bytes_t* str_buf = ALLOCV_N(ink_bytes_t, strs_v, num_strs);
+  ink_codes_t* fold_str_buf = ALLOCV_N(ink_codes_t, fold_strs_v, num_fold_strs);
+  ink_fold_t* fold_buf = ALLOCV_N(ink_fold_t, folds_v, num_folds);
   ink_code_set_t* set_buf = ALLOCV_N(ink_code_set_t, sets_v, num_sets);
   ink_repeat_t* repeat_buf = ALLOCV_N(ink_repeat_t, repeats_v, num_repeats);
-  // The ranges of the sets, in Strings kept alive on the stack.
+  // The codes of the strings after the case folding and the ranges of the
+  // sets, in Strings kept alive on the stack.
   VALUE ranges_strs = rb_ary_new_capa((long)num_sets);
 
   for (size_t i = 0; i < num_insns; i++) {
@@ -113,6 +147,22 @@ static VALUE program_initialize(
     StringValue(s);
     str_buf[i].bytes = (const uint8_t*)RSTRING_PTR(s);
     str_buf[i].len = (size_t)RSTRING_LEN(s);
+  }
+  const uint32_t* codes = codes_of(fold_strs, ranges_strs);
+  for (size_t i = 0; i < num_fold_strs; i++) {
+    fold_str_buf[i].codes = codes;
+    fold_str_buf[i].len = (size_t)RARRAY_LEN(RARRAY_AREF(fold_strs, (long)i));
+    codes += fold_str_buf[i].len;
+  }
+  for (size_t i = 0; i < num_folds; i++) {
+    VALUE fold = RARRAY_AREF(folds, (long)i);
+    Check_Type(fold, T_ARRAY);
+    if (RARRAY_LEN(fold) != 3) {
+      rb_raise(rb_eArgError, "a case folding is [charset mode, mode, locale]");
+    }
+    fold_buf[i].mode = (nk_charset_mode_t)to_u32(RARRAY_AREF(fold, 0));
+    fold_buf[i].case_fold.mode = (nk_case_fold_mode_t)to_u32(RARRAY_AREF(fold, 1));
+    fold_buf[i].case_fold.locale = (nk_case_fold_locale_t)to_u32(RARRAY_AREF(fold, 2));
   }
   for (size_t i = 0; i < num_sets; i++) {
     VALUE ranges = RARRAY_AREF(sets, (long)i);
@@ -141,6 +191,10 @@ static VALUE program_initialize(
     .num_insns = num_insns,
     .strs = str_buf,
     .num_strs = num_strs,
+    .fold_strs = fold_str_buf,
+    .num_fold_strs = num_fold_strs,
+    .folds = fold_buf,
+    .num_folds = num_folds,
     .sets = set_buf,
     .num_sets = num_sets,
     .repeats = repeat_buf,
@@ -153,6 +207,8 @@ static VALUE program_initialize(
   nk_error_t err = ink_program_new(encoding, &desc, &prog);
   ALLOCV_END(insns_v);
   ALLOCV_END(strs_v);
+  ALLOCV_END(fold_strs_v);
+  ALLOCV_END(folds_v);
   ALLOCV_END(sets_v);
   ALLOCV_END(repeats_v);
   RB_GC_GUARD(strs);
@@ -276,7 +332,7 @@ void Init_naraku_engine(void) {
    */
   naraku_cProgram = rb_define_class_under(rb_mNaraku, "Program", rb_cObject);
   rb_define_alloc_func(naraku_cProgram, program_alloc);
-  rb_define_method(naraku_cProgram, "initialize", program_initialize, 8);
+  rb_define_method(naraku_cProgram, "initialize", program_initialize, 10);
   rb_define_method(naraku_cProgram, "search", program_search, 3);
   rb_define_method(naraku_cProgram, "match_at", program_match_at, 3);
   rb_define_method(naraku_cProgram, "num_captures", program_num_captures, 0);

@@ -21,16 +21,9 @@ typedef struct {
 static const insn_info_t insn_infos[INK_OP_ALL_COUNT] = {INK_INSNS(INSN_INFO)};
 #undef INSN_INFO
 
-static const char* const operand_kind_names[] = {
-  NULL,
-  "label",
-  "str",
-  "set",
-  "capture",
-  "repeat",
-  "atomic",
-  "look",
-};
+#define OPERAND_KIND_NAME(NAME, name) #name,
+static const char* const operand_kind_names[] = {NULL, INK_OPERAND_KINDS(OPERAND_KIND_NAME)};
+#undef OPERAND_KIND_NAME
 
 size_t ink_insn_count(void) {
   return INK_OP_COUNT;
@@ -72,6 +65,10 @@ static bool operand_valid(const ink_program_t* prog, uint8_t kind, uint32_t valu
       return value < prog->num_insns;
     case INK_OPERAND_STR:
       return value < prog->num_strs;
+    case INK_OPERAND_FOLD_STR:
+      return value < prog->num_fold_strs;
+    case INK_OPERAND_FOLD:
+      return value < prog->num_folds;
     case INK_OPERAND_SET:
       return value < prog->num_sets;
     case INK_OPERAND_CAPTURE:
@@ -122,6 +119,12 @@ static bool program_valid(const ink_program_t* prog) {
     if (insn->op == INK_OP_STR_BACK && prog->strs[insn->args[INK_ARG_STR_BACK_STR]].len == 0) {
       return false;
     }
+    if (insn->op == INK_OP_STR_FOLD && prog->fold_strs[insn->args[INK_ARG_STR_FOLD_STR]].len == 0) {
+      return false;
+    }
+    if (insn->op == INK_OP_STR_FOLD_BACK && prog->fold_strs[insn->args[INK_ARG_STR_FOLD_BACK_STR]].len == 0) {
+      return false;
+    }
     if (falls_through(insn->op) && pc + 1 >= prog->num_insns) {
       return false;
     }
@@ -132,6 +135,11 @@ static bool program_valid(const ink_program_t* prog) {
   }
   for (size_t i = 0; i < prog->num_sets; i++) {
     if (!set_valid(&prog->sets[i])) {
+      return false;
+    }
+  }
+  for (size_t i = 0; i < prog->num_folds; i++) {
+    if ((uint32_t)prog->folds[i].mode > NK_CHARSET_CONSISTENT || !nk_case_fold_valid(prog->folds[i].case_fold)) {
       return false;
     }
   }
@@ -169,6 +177,16 @@ static bool reserve(size_t* offset, size_t count, size_t size, size_t align, siz
 // The instructions after a program: SEARCH_NEXT and NO_MATCH.
 #define NUM_BOTTOM_INSNS 2
 
+// The foldings of the codes below 0x80, for the instructions that fold the
+// characters they read.
+static void set_ascii_folds(const nk_encoding_t* enc, ink_fold_t* fold) {
+  for (uint32_t c = 0; c < 0x80; c++) {
+    uint32_t folded[NK_MAX_FOLD_LEN];
+    size_t n = nk_encoding_fold(enc, fold->mode, fold->case_fold, c, folded);
+    fold->ascii[c] = n == 1 ? folded[0] : INK_FOLD_MULTI;
+  }
+}
+
 static void set_ascii_bitmap(ink_code_set_t* set) {
   memset(set->ascii, 0, sizeof(set->ascii));
   for (size_t i = 0; i < set->num_ranges; i++) {
@@ -183,14 +201,21 @@ static void set_ascii_bitmap(ink_code_set_t* set) {
 nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_t** out) {
   *out = NULL;
   size_t size = sizeof(ink_program_t);
-  size_t insns_at, strs_at, sets_at, repeats_at, bytes_at, ranges_at;
+  size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, repeats_at, bytes_at, codes_at, ranges_at;
   size_t total_bytes = 0;
+  size_t total_codes = 0;
   size_t total_ranges = 0;
   for (size_t i = 0; i < desc->num_strs; i++) {
     if (desc->strs[i].len > SIZE_MAX - total_bytes) {
       return NK_ERR_INVALID_PROGRAM;
     }
     total_bytes += desc->strs[i].len;
+  }
+  for (size_t i = 0; i < desc->num_fold_strs; i++) {
+    if (desc->fold_strs[i].len > SIZE_MAX - total_codes) {
+      return NK_ERR_INVALID_PROGRAM;
+    }
+    total_codes += desc->fold_strs[i].len;
   }
   for (size_t i = 0; i < desc->num_sets; i++) {
     if (desc->sets[i].num_ranges > SIZE_MAX / 2 - total_ranges) {
@@ -202,8 +227,11 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     desc->num_insns > SIZE_MAX - NUM_BOTTOM_INSNS ||
     !reserve(&size, desc->num_insns + NUM_BOTTOM_INSNS, sizeof(ink_insn_t), ALIGN, &insns_at) ||
     !reserve(&size, desc->num_strs, sizeof(ink_bytes_t), ALIGN, &strs_at) ||
+    !reserve(&size, desc->num_fold_strs, sizeof(ink_codes_t), ALIGN, &fold_strs_at) ||
+    !reserve(&size, desc->num_folds, sizeof(ink_fold_t), ALIGN, &folds_at) ||
     !reserve(&size, desc->num_sets, sizeof(ink_code_set_t), ALIGN, &sets_at) ||
     !reserve(&size, desc->num_repeats, sizeof(ink_repeat_t), ALIGN, &repeats_at) ||
+    !reserve(&size, total_codes, sizeof(uint32_t), ALIGN, &codes_at) ||
     !reserve(&size, 2 * total_ranges, sizeof(uint32_t), ALIGN, &ranges_at) ||
     !reserve(&size, total_bytes, 1, 1, &bytes_at)
   ) {
@@ -220,6 +248,10 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->num_insns = desc->num_insns;
   prog->strs = (ink_bytes_t*)(void*)(block + strs_at);
   prog->num_strs = desc->num_strs;
+  prog->fold_strs = (ink_codes_t*)(void*)(block + fold_strs_at);
+  prog->num_fold_strs = desc->num_fold_strs;
+  prog->folds = (ink_fold_t*)(void*)(block + folds_at);
+  prog->num_folds = desc->num_folds;
   prog->sets = (ink_code_set_t*)(void*)(block + sets_at);
   prog->num_sets = desc->num_sets;
   prog->repeats = (ink_repeat_t*)(void*)(block + repeats_at);
@@ -247,6 +279,20 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     prog->strs[i].len = len;
     bytes += len;
   }
+  uint32_t* codes = (uint32_t*)(void*)(block + codes_at);
+  for (size_t i = 0; i < desc->num_fold_strs; i++) {
+    size_t len = desc->fold_strs[i].len;
+    if (len > 0) {
+      memcpy(codes, desc->fold_strs[i].codes, len * sizeof(uint32_t));
+    }
+    prog->fold_strs[i].codes = codes;
+    prog->fold_strs[i].len = len;
+    codes += len;
+  }
+  for (size_t i = 0; i < desc->num_folds; i++) {
+    prog->folds[i].mode = desc->folds[i].mode;
+    prog->folds[i].case_fold = desc->folds[i].case_fold;
+  }
   uint32_t* ranges = (uint32_t*)(void*)(block + ranges_at);
   for (size_t i = 0; i < desc->num_sets; i++) {
     size_t n = desc->sets[i].num_ranges;
@@ -267,6 +313,9 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   }
   for (size_t i = 0; i < prog->num_sets; i++) {
     set_ascii_bitmap(&prog->sets[i]);
+  }
+  for (size_t i = 0; i < prog->num_folds; i++) {
+    set_ascii_folds(enc, &prog->folds[i]);
   }
   *out = prog;
   return NK_SUCCESS;

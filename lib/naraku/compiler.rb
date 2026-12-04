@@ -38,6 +38,7 @@ end
 
 require_relative 'compiler/code_ranges'
 require_relative 'compiler/names'
+require_relative 'compiler/case_folds'
 require_relative 'compiler/char_sets'
 require_relative 'compiler/ir'
 require_relative 'compiler/builder'

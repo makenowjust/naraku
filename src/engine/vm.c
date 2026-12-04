@@ -218,6 +218,41 @@ static inline uint32_t char_before(nk_scheme_t s, bool ascii, const uint8_t* str
   return char_before_at(s, ascii, str, len, pos, &head);
 }
 
+// Writes the case folding of `c` by `fold` to `out` (`NK_MAX_FOLD_LEN`
+// codes), and returns the number of its codes.
+static inline size_t fold_code(const nk_encoding_t* enc, const ink_fold_t* fold, uint32_t c, uint32_t* out) {
+  if (c < 0x80 && fold->ascii[c] != INK_FOLD_MULTI) {
+    out[0] = fold->ascii[c];
+    return 1;
+  }
+  size_t n = nk_encoding_fold(enc, fold->mode, fold->case_fold, c, out);
+  if (n == 0) {
+    // Not for the case foldings of a program (the verifier checks them).
+    out[0] = c;
+    n = 1;
+  }
+  return n;
+}
+
+static inline bool codes_equal(const uint32_t* a, const uint32_t* b, size_t n) {
+  for (size_t i = 0; i < n; i++) {
+    if (a[i] != b[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Whether the codes `a` are those of `b` in the reverse order.
+static inline bool codes_reversed(const uint32_t* a, const uint32_t* b, size_t n) {
+  for (size_t i = 0; i < n; i++) {
+    if (a[i] != b[n - 1 - i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 static inline bool set_has(const ink_code_set_t* set, uint32_t c) {
   if (c < 0x80) {
     return (set->ascii[c >> 5] >> (c & 31)) & 1;
@@ -284,7 +319,8 @@ static nk_error_t run(
   size_t* matched_at,
   run_result_t* result
 ) {
-  nk_scheme_t s = prog->enc->scheme;
+  const nk_encoding_t* enc = prog->enc;
+  nk_scheme_t s = enc->scheme;
   uint32_t scheme_flags = nk_scheme_info(s)->flags;
   bool ascii = (scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   // Whether bytes that end at a boundary of the characters and are those of
@@ -472,6 +508,28 @@ static nk_error_t run(
     NEXT();
   }
 
+  // The characters are read one by one, and the case folding of each must be
+  // the next codes of the string.
+  INSN(STR_FOLD) {
+    const ink_codes_t* target = &prog->fold_strs[ARG(STR_FOLD, STR)];
+    const ink_fold_t* fold = &prog->folds[ARG(STR_FOLD, FOLD)];
+    size_t k = 0;
+    do {
+      if (pos >= len) {
+        goto fail;
+      }
+      size_t clen;
+      uint32_t folded[NK_MAX_FOLD_LEN];
+      size_t n = fold_code(enc, fold, read_char(s, ascii, str, len, pos, &clen), folded);
+      if (n > target->len - k || !codes_equal(target->codes + k, folded, n)) {
+        goto fail;
+      }
+      k += n;
+      pos += clen;
+    } while (k < target->len);
+    NEXT();
+  }
+
   INSN(STR_BACK) {
     const ink_bytes_t* bytes = &prog->strs[ARG(STR_BACK, STR)];
     size_t n = bytes->len;
@@ -482,6 +540,27 @@ static nk_error_t run(
       goto fail;
     }
     pos -= n;
+    NEXT();
+  }
+
+  INSN(STR_FOLD_BACK) {
+    const ink_codes_t* target = &prog->fold_strs[ARG(STR_FOLD_BACK, STR)];
+    const ink_fold_t* fold = &prog->folds[ARG(STR_FOLD_BACK, FOLD)];
+    // The codes of the string left to read, from its end.
+    size_t k = target->len;
+    do {
+      if (pos == 0) {
+        goto fail;
+      }
+      size_t head;
+      uint32_t folded[NK_MAX_FOLD_LEN];
+      size_t n = fold_code(enc, fold, char_before_at(s, ascii, str, len, pos, &head), folded);
+      if (n > k || !codes_equal(target->codes + k - n, folded, n)) {
+        goto fail;
+      }
+      k -= n;
+      pos = head;
+    } while (k > 0);
     NEXT();
   }
 
@@ -632,6 +711,81 @@ static nk_error_t run(
       goto fail;
     }
     pos -= m;
+    NEXT();
+  }
+
+  // The case foldings of the characters of the group, as many codes as the
+  // case folding of each character of the string, must be those of the
+  // character. `want` keeps the codes of the group not yet compared: fewer
+  // than those of a character of the string, with those of one more of the
+  // group.
+  INSN(BACK_REF_FOLD) {
+    uint32_t n = ARG(BACK_REF_FOLD, GROUP);
+    if (caps[2 * n] == INK_UNSET) {
+      goto fail;
+    }
+    const ink_fold_t* fold = &prog->folds[ARG(BACK_REF_FOLD, FOLD)];
+    size_t at = caps[2 * n];
+    size_t end = caps[2 * n + 1];
+    uint32_t want[2 * NK_MAX_FOLD_LEN];
+    size_t wn = 0;
+    while (wn > 0 || at < end) {
+      if (pos >= len) {
+        goto fail;
+      }
+      size_t clen;
+      uint32_t got[NK_MAX_FOLD_LEN];
+      size_t gn = fold_code(enc, fold, read_char(s, ascii, str, len, pos, &clen), got);
+      while (wn < gn && at < end) {
+        size_t glen;
+        wn += fold_code(enc, fold, read_char(s, ascii, str, len, at, &glen), want + wn);
+        at += glen;
+      }
+      if (wn < gn || !codes_equal(want, got, gn)) {
+        goto fail;
+      }
+      wn -= gn;
+      memmove(want, want + gn, wn * sizeof(uint32_t));
+      pos += clen;
+    }
+    NEXT();
+  }
+
+  // The same, from the ends: `want` keeps the codes in the reverse order.
+  INSN(BACK_REF_FOLD_BACK) {
+    uint32_t n = ARG(BACK_REF_FOLD_BACK, GROUP);
+    if (caps[2 * n] == INK_UNSET) {
+      goto fail;
+    }
+    const ink_fold_t* fold = &prog->folds[ARG(BACK_REF_FOLD_BACK, FOLD)];
+    size_t begin = caps[2 * n];
+    size_t at = caps[2 * n + 1];
+    uint32_t want[2 * NK_MAX_FOLD_LEN];
+    size_t wn = 0;
+    while (wn > 0 || at > begin) {
+      if (pos == 0) {
+        goto fail;
+      }
+      size_t head;
+      uint32_t got[NK_MAX_FOLD_LEN];
+      size_t gn = fold_code(enc, fold, char_before_at(s, ascii, str, len, pos, &head), got);
+      while (wn < gn && at > begin) {
+        size_t ghead;
+        uint32_t folded[NK_MAX_FOLD_LEN];
+        size_t fn = fold_code(enc, fold, char_before_at(s, ascii, str, len, at, &ghead), folded);
+        for (size_t i = 0; i < fn; i++) {
+          want[wn + i] = folded[fn - 1 - i];
+        }
+        wn += fn;
+        at = ghead;
+      }
+      if (wn < gn || !codes_reversed(want, got, gn)) {
+        goto fail;
+      }
+      wn -= gn;
+      memmove(want, want + gn, wn * sizeof(uint32_t));
+      pos = head;
+    }
     NEXT();
   }
 

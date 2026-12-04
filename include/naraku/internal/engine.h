@@ -51,6 +51,26 @@ typedef struct {
   size_t len;
 } ink_bytes_t;
 
+/** A string of codes of the program: those of a string after the case folding. */
+typedef struct {
+  const uint32_t* codes;
+  size_t len;
+} ink_codes_t;
+
+/** The value of `ascii` of `ink_fold_t` for a code that folds to more than one code. */
+#define INK_FOLD_MULTI UINT32_MAX
+
+/**
+ * A case folding of the program: the case folding, in the charset of `mode`,
+ * and the folding of each code below 0x80 (made by `ink_program_new`).
+ */
+typedef struct {
+  nk_charset_mode_t mode;
+  nk_case_fold_t case_fold;
+  /** The code each code below 0x80 folds to, or `INK_FOLD_MULTI`. */
+  uint32_t ascii[0x80];
+} ink_fold_t;
+
 /**
  * A set of characters: sorted ranges of codes that neither overlap nor touch,
  * each `[first, last]`, and a bitmap of the codes below 0x80 (made by
@@ -65,13 +85,18 @@ typedef struct {
 
 /**
  * The parts of a program, in the arrays of the caller. The sets are given by
- * their ranges (their `ascii` is not read).
+ * their ranges, and the case foldings by their modes (their `ascii` is not
+ * read).
  */
 typedef struct {
   const ink_insn_t* insns;
   size_t num_insns;
   const ink_bytes_t* strs;
   size_t num_strs;
+  const ink_codes_t* fold_strs;
+  size_t num_fold_strs;
+  const ink_fold_t* folds;
+  size_t num_folds;
   const ink_code_set_t* sets;
   size_t num_sets;
   const ink_repeat_t* repeats;
@@ -93,6 +118,10 @@ typedef struct ink_program {
   size_t num_insns;
   ink_bytes_t* strs;
   size_t num_strs;
+  ink_codes_t* fold_strs;
+  size_t num_fold_strs;
+  ink_fold_t* folds;
+  size_t num_folds;
   ink_code_set_t* sets;
   size_t num_sets;
   ink_repeat_t* repeats;

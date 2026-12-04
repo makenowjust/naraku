@@ -2,10 +2,10 @@
  * The virtual machine of the matching (`naraku/internal/engine.h`) on any
  * program: a program of random instructions is made by `ink_program_new`,
  * and, if its verifier accepts it, searched in a string under limits of the
- * steps and of the stacks. The virtual machine stays in its memory and in the string (as
- * AddressSanitizer checks), and the match is within the string: the whole
- * match from where it was tried, each group set (both of its ends) within the
- * string. In any program, a match may end before it begins (after reading
+ * steps and of the stacks. The virtual machine stays in its memory and in the
+ * string (as AddressSanitizer checks), and the match is within the string:
+ * the whole match from where it was tried, each group set (both of its ends)
+ * within the string. In any program, a match may end before it begins (after reading
  * backward), and so may a group: the programs of the compiler read backward
  * only in lookbehinds. The search is the first match from the boundaries of
  * the characters, as `ink_match_at` finds it from each.
@@ -20,10 +20,14 @@
  * - byte 4: the number of the instructions (1..64);
  * - then each instruction: the opcode (modulo the number of the opcodes,
  *   one more for an invalid one), and its three operands, a byte each;
- * - then two strings (a length 0..7 and its bytes), two sets (a number of
- *   ranges 0..3, and each range: a first code and a length, a byte each, the
- *   codes of the next range after the previous one), and the repetitions (a
- *   lower and an upper bound, a byte each, 255 for no upper bound);
+ * - then two strings (a length 0..7 and its bytes), two strings of codes
+ *   after the case folding (a length 0..3, and each code in two bytes, big
+ *   endian), two case foldings (a byte each: bit 0 the charset mode, bit 1
+ *   the mode, bits 2..4 the locale, those above 3 invalid), two sets (a
+ *   number of ranges 0..3, and each range: a first code and a length, a byte
+ *   each, the codes of the next range after the previous one), and the
+ *   repetitions (a lower and an upper bound, a byte each, 255 for no upper
+ *   bound);
  * - byte: the position to search from;
  * - the rest: the string, at most 64 bytes.
  */
@@ -86,6 +90,26 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     strs[i].len = n;
   }
 
+  uint32_t fold_codes[2][3];
+  ink_codes_t fold_strs[2];
+  for (size_t i = 0; i < 2; i++) {
+    size_t n = fuzz_below(&in, 4);
+    for (size_t j = 0; j < n; j++) {
+      uint32_t hi = fuzz_byte(&in);
+      fold_codes[i][j] = hi << 8 | fuzz_byte(&in);
+    }
+    fold_strs[i].codes = fold_codes[i];
+    fold_strs[i].len = n;
+  }
+
+  ink_fold_t folds[2];
+  for (size_t i = 0; i < 2; i++) {
+    uint8_t b = fuzz_byte(&in);
+    folds[i].mode = (nk_charset_mode_t)(b & 1);
+    folds[i].case_fold.mode = (nk_case_fold_mode_t)((b >> 1) & 1);
+    folds[i].case_fold.locale = (nk_case_fold_locale_t)((b >> 2) & 7);
+  }
+
   uint32_t ranges[2][6];
   ink_code_set_t sets[2];
   for (size_t i = 0; i < 2; i++) {
@@ -120,6 +144,10 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     .num_insns = num_insns,
     .strs = strs,
     .num_strs = 2,
+    .fold_strs = fold_strs,
+    .num_fold_strs = 2,
+    .folds = folds,
+    .num_folds = 2,
     .sets = sets,
     .num_sets = 2,
     .repeats = repeats,

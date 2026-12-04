@@ -29,6 +29,12 @@ module Generators
       end
       out.puts '} ink_operand_kind_t;'
       out.puts
+      out.puts '// The kinds of the operands: X(NAME, name).'
+      out.puts '#define INK_OPERAND_KINDS(X) \\'
+      EngineInsns::OPERAND_KINDS.each_key.with_index do |kind, i|
+        out.puts "  X(#{kind.upcase}, #{kind})#{' \\' if i < EngineInsns::OPERAND_KINDS.size - 1}"
+      end
+      out.puts
       out.puts '// The opcodes.'
       out.puts 'typedef enum {'
       EngineInsns::INSNS.each_with_index do |insn, i|

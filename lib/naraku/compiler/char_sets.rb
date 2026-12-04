@@ -14,9 +14,10 @@ module Naraku
 
       ASCII = PROPS.fetch(:ascii)
 
-      def initialize(enc, names, errors)
+      def initialize(enc, names, folds, errors)
         @enc = enc
         @names = names
+        @folds = folds
         @errors = errors
         @props = {}
       end
@@ -46,7 +47,82 @@ module Naraku
         end
       end
 
+      # The set of a node that reads one character under `i` (a property or a
+      # character class, without `(*class_sets)`): the characters it reads,
+      # and the case foldings of the sequences of two characters or more it
+      # also reads, the shortest first.
+      #
+      # - The set operations work on the characters as written, and the case
+      #   folding widens the result once, at the outermost class. A complement
+      #   nested in the class, and `\P{...}` in the class, are the complements
+      #   of the characters as written.
+      # - The outermost complement (`[^...]`, and `\P{...}` out of a class) is
+      #   taken after the widening. It does not read the sequences.
+      # - The items defined as ASCII (`\w` and the POSIX brackets limited to
+      #   ASCII, `[:ascii:]`, `\p{ASCII}`) do not widen across ASCII and the
+      #   other characters.
+      # - A character of the set whose case folding is two characters or more
+      #   (`ß` to `ss`) makes the set read the sequences of the same case
+      #   folding (`ss`, `SS`, ...), out of a complement. A character whose
+      #   case folding is that of a sequence is read as one character.
+      def ignore_case(node)
+        mode = node[:charset_mode]
+        case_fold = node[:case_fold]
+        complement, expr = outermost(node)
+        written = of_expr(expr, mode, node[:string_escapes])
+        widened = widen(written, of_expr(expr, mode, node[:string_escapes], ascii_items: false), case_fold, mode)
+        return [CodeRanges.complement(widened), []] if complement
+
+        sequences = sequences(written, case_fold, mode)
+        singles = sequences.flat_map { @folds.folding_to(it, case_fold, mode) }
+        [CodeRanges.union(widened, singles.map { [it, it] }), sequences]
+      end
+
       private
+
+      # Whether the outermost set is a complement, and the expression of the
+      # set without it.
+      def outermost(node)
+        case node[:type]
+        when :char_prop then [!node[:is_positive], node.merge(is_positive: true)]
+        when :char_class
+          expr = node[:expr]
+          expr[:type] == :complement ? [true, expr[:child]] : [false, expr]
+        else raise ArgumentError, "not a set that folds: #{node[:type]}"
+        end
+      end
+
+      # The characters of `written`, and those whose simple case folding is
+      # that of one of them: across ASCII and the other characters, only by
+      # one of `not_ascii_items` (the set without the items defined as ASCII).
+      def widen(written, not_ascii_items, case_fold, mode)
+        ascii = prop(ASCII, mode)
+        added = []
+        @folds.simple_classes(case_fold, mode).each do |codes|
+          members = codes.select { CodeRanges.include?(written, it) }
+          next if members.empty? || members.size == codes.size
+
+          (codes - members).each do |code|
+            ascii_code = CodeRanges.include?(ascii, code)
+            widens = members.any? do |other|
+              CodeRanges.include?(not_ascii_items, other) || (ascii_code && CodeRanges.include?(ascii, other))
+            end
+            added << [code, code] if widens
+          end
+        end
+        CodeRanges.union(written, added)
+      end
+
+      # The case foldings of two codes or more of the characters of `written`,
+      # the shortest first.
+      def sequences(written, case_fold, mode)
+        return [] if case_fold.simple?
+
+        folded = @folds.multi_folds(case_fold, mode).filter_map do |code, codes|
+          codes if CodeRanges.include?(written, code)
+        end
+        folded.uniq.each_with_index.sort_by { |codes, i| [codes.size, i] }.map(&:first)
+      end
 
       # A character type or a POSIX bracket: the codes of its property, of
       # ASCII only with `ascii_only`, or the others when it is negated.
@@ -57,15 +133,23 @@ module Naraku
       end
 
       # The characters of the expression of a class (`string_escapes` of the
-      # class).
-      def of_expr(expr, mode, string_escapes)
+      # class). Without `ascii_items`, the items defined as ASCII are empty.
+      def of_expr(expr, mode, string_escapes, ascii_items: true)
         case expr[:type]
         when :code then [[expr[:code], expr[:code]]]
         when :range then of_range(expr, mode, string_escapes)
-        when :char_type then named(expr[:char_type], expr[:is_ascii_only], expr[:is_positive], mode)
-        when :posix_class then named(expr[:posix_class], expr[:is_ascii_only], expr[:is_positive], mode)
+        when :char_type
+          return CodeRanges::EMPTY if !ascii_items && expr[:is_ascii_only]
+
+          named(expr[:char_type], expr[:is_ascii_only], expr[:is_positive], mode)
+        when :posix_class
+          return CodeRanges::EMPTY if !ascii_items && (expr[:is_ascii_only] || expr[:posix_class] == :ascii)
+
+          named(expr[:posix_class], expr[:is_ascii_only], expr[:is_positive], mode)
         when :char_prop
           _, number = @names.prop(expr, mode, false, string_escapes)
+          return CodeRanges::EMPTY if !ascii_items && number == ASCII
+
           ranges = prop(number, mode)
           expr[:is_positive] ? ranges : CodeRanges.complement(ranges)
         when :char_name
@@ -74,10 +158,12 @@ module Naraku
 
           [[codes[0], codes[0]]]
         when :union
-          expr[:children].map { of_expr(it, mode, string_escapes) }.reduce(CodeRanges::EMPTY) { |a, b| CodeRanges.union(a, b) }
+          expr[:children].map { of_expr(it, mode, string_escapes, ascii_items:) }
+                         .reduce(CodeRanges::EMPTY) { |a, b| CodeRanges.union(a, b) }
         when :intersection
-          expr[:children].map { of_expr(it, mode, string_escapes) }.reduce(CodeRanges::ALL) { |a, b| CodeRanges.intersection(a, b) }
-        when :complement then CodeRanges.complement(of_expr(expr[:child], mode, string_escapes))
+          expr[:children].map { of_expr(it, mode, string_escapes, ascii_items:) }
+                         .reduce(CodeRanges::ALL) { |a, b| CodeRanges.intersection(a, b) }
+        when :complement then CodeRanges.complement(of_expr(expr[:child], mode, string_escapes, ascii_items:))
         else raise NotImplementedError, "class item #{expr[:type]}"
         end
       end

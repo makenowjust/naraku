@@ -34,7 +34,8 @@ module Naraku
         @enc = enc
         @errors = errors
         @names = Names.new(enc, errors)
-        @char_sets = CharSets.new(enc, @names, errors)
+        @folds = CaseFolds.new(enc)
+        @char_sets = CharSets.new(enc, @names, @folds, errors)
         @ir = IR.new
         @region = nil
         @dir = :forward
@@ -78,11 +79,42 @@ module Naraku
       # Characters
       # ----------------------------------------------------------------------
 
+      # A literal reads its characters as they are, or, under `i`, the
+      # characters whose case foldings, joined, are the case folding of the
+      # literal. The codes of the case folding that only their characters
+      # fold to are read as their bytes.
       def build_literal(node, block)
-        raise NotImplementedError, 'literals under i' if node[:is_ignore_case]
+        return read_str(block, node[:buf]) unless node[:is_ignore_case]
 
-        read_str(block, node[:buf])
+        mode = node[:charset_mode]
+        case_fold = node[:case_fold]
+        folded = codes_of(node[:buf]).flat_map { @folds.fold(it, case_fold, mode) }
+        others = @folds.folded_from_others(case_fold, mode)
+        parts = folded.chunk_while { |a, b| others.include?(a) == others.include?(b) }.to_a
+        parts.reverse! if @dir == :backward
+        parts.each do |part|
+          if others.include?(part[0])
+            read(block, :str_fold, @ir.fold_str(part), fold_of(node))
+          else
+            read_str(block, part.map { @enc.encode(it) }.join)
+          end
+        end
+        block
       end
+
+      def codes_of(bytes)
+        codes = []
+        pos = 0
+        while pos < bytes.bytesize
+          _, len, code = @enc.next_char(bytes.byteslice(pos, bytes.bytesize - pos))
+          codes << code
+          pos += len
+        end
+        codes
+      end
+
+      # The case folding of the node, for the instructions.
+      def fold_of(node) = @ir.fold([Encoding::MODES.fetch(node[:charset_mode]), *node[:case_fold].to_ext])
 
       # Reads the bytes `bytes`, a set of characters, or one of the other
       # characters (`kind`: `:any`, `:any_but_newline`), in the direction.
@@ -102,9 +134,32 @@ module Naraku
 
       def build_char_set(node, block)
         raise NotImplementedError, 'sets under (*class_sets)' if node[:class_sets]
-        raise NotImplementedError, 'sets under i' if node[:is_ignore_case]
+        return read_set(block, @char_sets.of_node(node)) unless node[:is_ignore_case]
 
-        read_set(block, @char_sets.of_node(node))
+        ranges, sequences = @char_sets.ignore_case(node)
+        return read_set(block, ranges) if sequences.empty?
+
+        branches = [->(b) { read_set(b, ranges) }]
+        sequences.each { branches.concat(sequence_branches(node, it)) }
+        alt(block, branches)
+      end
+
+      # The ways to read two characters or more whose case foldings, joined,
+      # are `folded`: by the first character read (the last one, backward),
+      # whose case folding is a part of it, and the rest.
+      def sequence_branches(node, folded)
+        mode = node[:charset_mode]
+        case_fold = node[:case_fold]
+        (1...folded.size).filter_map do |n|
+          first, rest = @dir == :forward ? [folded[0, n], folded[n..]] : [folded[-n..], folded[0, folded.size - n]]
+          chars = @folds.folding_to(first, case_fold, mode)
+          next if chars.empty?
+
+          lambda { |b|
+            read_set(b, CodeRanges.normalize(chars.map { [it, it] }))
+            read(b, :str_fold, @ir.fold_str(rest), fold_of(node))
+          }
+        end
       end
 
       # `\R`: CR LF, or one of the newlines; atomic (CR LF is not given back).
@@ -225,13 +280,14 @@ module Naraku
       # fails if none is set.
       def build_back_ref(node, block)
         raise NotImplementedError, 'back references with a level' if node[:has_depth]
-        raise NotImplementedError, 'back references under i' if node[:is_ignore_case]
 
-        op = @dir == :forward ? :back_ref : :back_ref_back
         branches = node[:resolved_capture_nums].sort.reverse.map do |num|
           lambda { |b|
-            @ir.add_op(b, [op, num])
-            b
+            if node[:is_ignore_case]
+              read(b, :back_ref_fold, num, fold_of(node))
+            else
+              read(b, :back_ref, num)
+            end
           }
         end
         if_set_chain(block, node[:resolved_capture_nums].sort.reverse, branches, ->(b) { fail_block(b) })
