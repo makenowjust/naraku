@@ -390,10 +390,10 @@ struct ink_charset {
 // ============================================================================
 
 /*
- * NARAKU_SHARED_DATA declares the data that the sources of an encoding and the
- * common sources refer to across each other (sources.mk): the charsets, their
- * case mapping of strings and their sets of the codes that begin a constant
- * name. By default it is `extern`, and the symbols have the visibility of the
+ * NARAKU_SHARED_DATA declares the data that the sources of an encoding, the
+ * common sources and the sources for prism refer to across each other
+ * (sources.mk): the charsets, their case mapping of strings and their sets of
+ * the codes that begin a constant name. By default it is `extern`, and the symbols have the visibility of the
  * build (hidden with `-fvisibility=hidden`): all the sources go into one
  * library or program. A host that builds the sources of some encodings into
  * another shared library than the common sources defines it so that the

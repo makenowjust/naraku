@@ -165,7 +165,9 @@ GENERATED_HEADER_RULES = {
       script: 'tools/gen_unfold_limit.rb', args: [UNICODE_VERSION, *charset_headers],
       inputs: [*UNICODE_INPUTS, *charset_headers]
     },
-    'sources.mk' => { script: 'tools/gen_encodings.rb', args: ['--sources'], inputs: ['tools/encodings.rb', *sources] }
+    'sources.mk' => {
+      script: 'tools/gen_encodings.rb', args: ['--sources'], inputs: ['tools/encodings.rb', 'tools/prism_encodings.rb', *sources]
+    }
   )
 end.freeze
 
@@ -533,7 +535,7 @@ namespace :lint do
   desc 'Check that the sources for prism (tools/prism_encodings.rb --sources, --minimal-sources) build and link alone'
   task(:prism_sources) { sh 'make', 'check-prism-sources' }
 
-  desc 'Check that the sources of each encoding (sources.mk) link alone with the common sources'
+  desc 'Check that the sources of each encoding, of the parser and for prism (sources.mk) link alone on the common sources'
   task(:encoding_sources) { sh 'make', "-j#{ENV.fetch('JOBS', Etc.nprocessors)}", 'check-encoding-sources' }
 
   desc 'Check that the public headers compile without the internal ones (include/naraku/internal; also run by test:c)'

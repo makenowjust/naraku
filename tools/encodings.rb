@@ -172,8 +172,9 @@ CONSISTENT_CHARSETS = {
 
 # The charsets in the common sources (not of an encoding): the Unicode
 # charsets (`src/encoding/charset/unicode_ctype.c`), and the compat charset of
-# ASCII and its case mapping of strings, which the operations of every encoding
-# use (the case folding with `NK_CASE_FOLD_LOCALE_ASCII`).
+# ASCII with its case mapping of strings and its set of the codes that begin a
+# constant name, which the operations of every encoding use (the case folding
+# with `NK_CASE_FOLD_LOCALE_ASCII`).
 COMMON_CHARSETS = %w[ink_charset_unicode ink_charset_unicode_ascii ink_charset_ascii].freeze
 
 # The encodings (`nk_encoding_NAME`, include/naraku/encoding.h): NAME => [the
@@ -327,16 +328,27 @@ end
 
 def case_maps_source(charset) = "src/encoding/charset/generated/case_maps_#{charset}.gen.c"
 
+# The set of the codes that begin a constant name of a compat charset
+# (`ink_charset_NAME_constant_start`), which the charset points to (the
+# encodings for prism point to it too). A consistent charset has its set in
+# its own source.
+def compat_constant_start_source(charset) = "src/encoding/charset/generated/constant_start_#{charset}.gen.c"
+
+# Whether `charset` (a symbol without `ink_charset_`) is a compat charset.
+def compat_charset?(charset) = COMPAT_CHARSETS.any? { |_, (symbol, _)| symbol == "ink_charset_#{charset}" }
+
 def encoding_source(name) = "src/encoding/generated/encoding_#{name}.gen.c"
 
-# The sources of the encoding NAME besides the common ones: its definition and
-# its charsets (not the common ones).
+# The sources of the encoding NAME besides the common ones: its definition,
+# its charsets, the set of the codes that begin a constant name of its compat
+# charset, and its case mapping of strings (not the common ones).
 def encoding_sources(name)
   _, _, compat, consistent, case_maps = ENCODINGS.fetch(name)
   charsets = [compat, consistent].uniq.reject { COMMON_CHARSETS.include?("ink_charset_#{it}") }
   [
     encoding_source(name),
     *charsets.map { charset_source(it) },
+    *charsets.select { compat_charset?(it) }.map { compat_constant_start_source(it) },
     *(case_maps_source(case_maps) unless case_maps == '-' || COMMON_CHARSETS.include?("ink_charset_#{case_maps}")),
   ]
 end

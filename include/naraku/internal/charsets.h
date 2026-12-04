@@ -94,8 +94,8 @@ NARAKU_SHARED_DATA const ink_case_map_table_t ink_charset_windows_1257_compat_ca
 NARAKU_SHARED_DATA const ink_case_map_table_t ink_charset_windows_874_compat_case_maps;
 
 // The sets of the codes that begin a constant name of the compat charsets
-// (`constant_start_NAME.gen.c`, common sources: the encodings for prism
-// (naraku_prism.h) point to them too).
+// (`constant_start_NAME.gen.c`; the encodings for prism (naraku_prism.h)
+// point to them too).
 NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_ascii_constant_start;
 NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_iso_8859_1_compat_constant_start;
 NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_shift_jis_compat_constant_start;

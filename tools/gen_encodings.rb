@@ -9,10 +9,12 @@
 # - `--encoding NAME`: the definition of `nk_encoding_NAME`, a source of its own.
 # - `--declarations`: the declarations of the charsets, their case mapping of
 #   strings and their sets of the codes that begin a constant name.
-# - `--sources`: the sources of Naraku by the encodings, as a fragment of a
-#   Makefile (the sources of src/ as they are when it runs).
+# - `--sources`: the sources of Naraku by the encodings, the parser and the API
+#   for prism, as a fragment of a Makefile (the sources of src/ as they are
+#   when it runs).
 
 require_relative 'encodings'
+require_relative 'prism_encodings'
 
 def usage = abort('usage: gen_encodings.rb --encoding NAME | --declarations | --sources')
 
@@ -51,8 +53,8 @@ def emit_declarations
   compat.each { puts "NARAKU_SHARED_DATA const ink_case_map_table_t #{it}_case_maps;" }
   puts
   puts '// The sets of the codes that begin a constant name of the compat charsets'
-  puts '// (`constant_start_NAME.gen.c`, common sources: the encodings for prism'
-  puts '// (naraku_prism.h) point to them too).'
+  puts '// (`constant_start_NAME.gen.c`; the encodings for prism (naraku_prism.h)'
+  puts '// point to them too).'
   compat.each { puts "NARAKU_SHARED_DATA const ink_constant_start_set_t #{it}_constant_start;" }
   puts
   puts '// The consistent charsets (`charset_NAME_consistent.gen.c`).'
@@ -67,46 +69,82 @@ def make_variable(name, values)
   values.each_with_index { |value, i| puts "\t#{value}#{' \\' if i < values.size - 1}" }
 end
 
+# The sources of the parser (naraku/syntax.h, and the messages of the errors of
+# naraku/error.h) and of the API for prism (naraku_prism.h).
+SYNTAX_SOURCES = %w[src/arena.c src/error.c src/syntax/**/*.c].freeze
+PRISM_SOURCES = %w[src/prism/**/*.c].freeze
+
+# The sets of the codes that begin a constant name that the encodings for
+# prism point to (tools/prism_encodings.rb), but those of the common sources.
+def prism_encoding_sources
+  PRISM_ENCODINGS.values.map { |_, charset| charset.delete_prefix('ink_charset_') }.uniq
+                 .reject { COMMON_CHARSETS.include?("ink_charset_#{it}") }.map { compat_constant_start_source(it) }
+end
+
 def emit_sources
   of_encoding = ENCODINGS.keys.to_h { [it, encoding_sources(it)] }
   users = Hash.new { |h, k| h[k] = [] }
   of_encoding.each { |name, sources| sources.each { users[it] << name } }
-  common = Dir.glob('src/**/*.c') - users.keys
-  missing = users.keys.reject { File.exist?(it) }
+  prism_encoding = prism_encoding_sources
+  syntax = Dir.glob(SYNTAX_SOURCES)
+  prism = Dir.glob(PRISM_SOURCES)
+  common = Dir.glob('src/**/*.c') - users.keys - syntax - prism
+  missing = [*users.keys, *prism_encoding].reject { File.exist?(it) }
   abort "missing sources: #{missing.join(' ')}" unless missing.empty?
+  stray = prism_encoding - users.keys
+  abort "the sets for prism of no encoding: #{stray.join(' ')}" unless stray.empty?
 
   puts "# #{generated_line('--sources')}"
   puts <<~COMMENT.gsub(/^(?=.)/, '# ').gsub(/^$/, '#')
     The sources of Naraku by the encodings, for a host that builds the
-    encodings apart (e.g. each in a library loaded on demand), and the common
-    sources. The paths are relative to the root of Naraku.
+    encodings apart (e.g. each in a library loaded on demand), the common
+    sources, and the sources of the parser and of the API for prism. The paths
+    are relative to the root of Naraku.
 
-    - NARAKU_COMMON_SOURCES: the sources that the encodings need: the operations
-      of the schemes and the encodings, the Unicode charset and its tables, the
-      compat charset of ASCII, the sets of the codes that begin a constant name
-      of the compat charsets, the encodings for prism and the parser.
+    - NARAKU_COMMON_SOURCES: the sources that every encoding needs: the
+      operations of the schemes and the encodings (naraku/encoding.h), the
+      Unicode charset and its tables, and the compat charset of ASCII.
     - NARAKU_ENCODINGS: the encodings (`nk_encoding_NAME`, naraku/encoding.h).
     - NARAKU_ENCODING_NAME_SOURCES: the sources of the encoding NAME besides the
-      common ones: its definition and its charsets.
-    - NARAKU_ENCODING_NAME_SHARED_SOURCES: those of them that other encodings
-      also have (a compat charset of the encodings that Ruby replicates).
+      common ones: its definition, its charsets, the set of the codes that begin
+      a constant name of its compat charset, and its case mapping of strings.
+    - NARAKU_ENCODING_NAME_SHARED_SOURCES: those of them that other encodings or
+      the encodings for prism (NARAKU_PRISM_ENCODING_SOURCES) also need: the
+      compat charset of the encodings that Ruby replicates, and the sets of the
+      codes that begin a constant name.
+    - NARAKU_SYNTAX_SOURCES: the parser (naraku/syntax.h) and the messages of the
+      errors (naraku/error.h), on the common sources (and the encodings that the
+      host parses with).
+    - NARAKU_PRISM_SOURCES: the encodings for prism and the parse of the regexp
+      literals (naraku_prism.h), on the common sources, the sources of the
+      parser and NARAKU_PRISM_ENCODING_SOURCES.
+    - NARAKU_PRISM_ENCODING_SOURCES: the sets of the codes that begin a constant
+      name of the compat charsets that the encodings for prism point to: sources
+      of the encodings above, without the charsets.
 
     A static link of the common sources and of the sources of some encodings
     takes no other encoding. When the sources go into several libraries (e.g.
     the common ones and some encodings into one, and each other encoding into
-    one of its own), a source of the encodings must be in one library only, and
-    its symbols (the charsets, declared with NARAKU_SHARED_DATA in
-    naraku/internal/charset.h) visible to the others.
+    one of its own), a source must be in one library only, and the symbols of
+    the sources of the encodings (the charsets and the sets, declared with
+    NARAKU_SHARED_DATA in naraku/internal/charset.h) visible to the others.
   COMMENT
   puts
   make_variable('NARAKU_COMMON_SOURCES', common)
+  puts
+  make_variable('NARAKU_SYNTAX_SOURCES', syntax)
+  puts
+  make_variable('NARAKU_PRISM_SOURCES', prism)
+  puts
+  make_variable('NARAKU_PRISM_ENCODING_SOURCES', prism_encoding)
   puts
   make_variable('NARAKU_ENCODINGS', of_encoding.keys)
   of_encoding.each do |name, sources|
     puts
     puts "# #{ENCODINGS.fetch(name).first}"
     make_variable("NARAKU_ENCODING_#{name}_SOURCES", sources)
-    make_variable("NARAKU_ENCODING_#{name}_SHARED_SOURCES", sources.select { users[it].size > 1 })
+    make_variable("NARAKU_ENCODING_#{name}_SHARED_SOURCES",
+                  sources.select { users[it].size > 1 || prism_encoding.include?(it) })
   end
 end
 
