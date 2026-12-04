@@ -106,24 +106,24 @@ module ReferenceMatcher
 
     def fixed_encoding? = @fixed_encoding
 
-    # The match of the string `subject` in the encoding `enc` from `pos`
+    # The match of `string` in the encoding `enc` from `pos`
     # exactly, or `nil`. `\G` matches at `begin_of_matching`.
-    def match_at(subject, enc, pos, begin_of_matching: pos)
-      pattern = compiled_for(subject, enc)
-      match_from(pattern, State.start(subject, pattern.enc, @num_capture_groups, begin_of_matching), pos)
+    def match_at(string, enc, pos, begin_of_matching: pos)
+      pattern = compiled_for(string, enc)
+      match_from(pattern, State.start(string, pattern.enc, @num_capture_groups, begin_of_matching), pos)
     end
 
-    # Searches the string `subject` in the encoding `enc` from `start`: the
+    # Searches `string` in the encoding `enc` from `start`: the
     # match from the first position that matches, trying the boundaries of the
     # characters from `start` to the end of the string (`:forward`) or to its
     # beginning (`:backward`). Each one is a match from the position, read
     # forward. `\G` matches at `start`.
-    def search(subject, enc, start = 0, direction: :forward)
-      pattern = compiled_for(subject, enc)
-      search_in(pattern, State.start(subject, pattern.enc, @num_capture_groups, start), start, direction)
+    def search(string, enc, start = 0, direction: :forward)
+      pattern = compiled_for(string, enc)
+      search_in(pattern, State.start(string, pattern.enc, @num_capture_groups, start), start, direction)
     end
 
-    # The successive matches of the string `subject` in the encoding `enc` from
+    # The successive matches of `string` in the encoding `enc` from
     # `start` (an Enumerator without a block), as `gsub`, `scan` and `split`
     # take them. Each search begins where the previous match ended. After a
     # match that read nothing (it ends where its matching was tried from), the
@@ -134,11 +134,11 @@ module ReferenceMatcher
     # match read nothing. `\G` matches where the previous match ended (at
     # `start` for the first): after a match that read nothing, a pattern that
     # begins with `\G` matches no more.
-    def matches(subject, enc, start = 0)
-      return enum_for(__method__, subject, enc, start) unless block_given?
+    def matches(string, enc, start = 0)
+      return enum_for(__method__, string, enc, start) unless block_given?
 
-      pattern = compiled_for(subject, enc)
-      state = State.start(subject, pattern.enc, @num_capture_groups, start)
+      pattern = compiled_for(string, enc)
+      state = State.start(string, pattern.enc, @num_capture_groups, start)
       previous = nil
       while (match = search_in(pattern, state, start, :forward))
         yield match unless match.range == previous
@@ -184,11 +184,11 @@ module ReferenceMatcher
     #   ASCII compatible encoding: the encoding of the pattern, if it is ASCII
     #   compatible;
     # - otherwise, an error (`IncompatibleEncoding`).
-    def compiled_for(subject, enc)
-      raise TypeError, "not a String: #{subject.class}" unless subject.is_a?(String)
+    def compiled_for(string, enc)
+      raise TypeError, "not a String: #{string.class}" unless string.is_a?(String)
       raise TypeError, "not a Naraku::Encoding: #{enc.class}" unless enc.is_a?(Naraku::Encoding)
       return @compiled[enc] ||= compile(enc) if enc == @enc || (!@fixed_encoding && enc.ascii_compatible?)
-      return @compiled.fetch(@enc) if @enc.ascii_compatible? && enc.ascii_compatible? && subject.b.bytes.all? { it < 0x80 }
+      return @compiled.fetch(@enc) if @enc.ascii_compatible? && enc.ascii_compatible? && string.b.bytes.all? { it < 0x80 }
 
       raise IncompatibleEncoding, "a pattern of #{@enc.name} and a string of #{enc.name}"
     end

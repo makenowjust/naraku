@@ -6,9 +6,9 @@ module ReferenceMatcher
   # so that going back to an earlier choice (backtracking) takes the state of
   # that time with it, captures included.
   #
-  # The subject of the matching:
+  # What the matching reads:
   #
-  # - `subject`: the bytes of the string.
+  # - `string`: the bytes of the string.
   # - `enc`: the encoding the string is read in.
   # - `chars_after`, `chars_before`: the characters of the string, by the
   #   positions where they begin and where they end (`[code, the other end]`).
@@ -30,16 +30,16 @@ module ReferenceMatcher
   # - `level_captures`: the captures made at each depth of the calls, for the
   #   back references with a level (`\k<name+n>`).
   State = Data.define(
-    :subject, :enc, :chars_after, :chars_before, :begin_of_matching,
+    :string, :enc, :chars_after, :chars_before, :begin_of_matching,
     :pos, :keep, :captures, :loops, :depth, :level_captures
   ) do
-    # The state before a matching of the string `subject` in the encoding
+    # The state before a matching of `string` in the encoding
     # `enc`, from `begin_of_matching`.
-    def self.start(subject, enc, num_captures, begin_of_matching)
-      bytes = subject.b.freeze
+    def self.start(string, enc, num_captures, begin_of_matching)
+      bytes = string.b.freeze
       chars_after, chars_before = read_chars(bytes, enc)
       new(
-        subject: bytes, enc:, chars_after:, chars_before:, begin_of_matching:,
+        string: bytes, enc:, chars_after:, chars_before:, begin_of_matching:,
         pos: begin_of_matching,
         keep: begin_of_matching,
         captures: Array.new(num_captures + 1).freeze,
@@ -70,7 +70,7 @@ module ReferenceMatcher
     def from(pos) = with(pos:, keep: pos)
 
     # The length of the string in bytes.
-    def size = subject.bytesize
+    def size = string.bytesize
 
     # Whether `pos` is the boundary of two characters (or an end of the
     # string).
@@ -101,7 +101,7 @@ module ReferenceMatcher
 
     # The boundaries of the grapheme clusters, by the charset of `mode`,
     # found from the beginning of the whole string.
-    def grapheme_boundaries(mode) = enc.grapheme_boundaries(subject, mode:)
+    def grapheme_boundaries(mode) = enc.grapheme_boundaries(string, mode:)
 
     def capture(num) = captures[num]
 

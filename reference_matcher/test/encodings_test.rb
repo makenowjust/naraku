@@ -91,7 +91,7 @@ class ReferenceEncodingsTest < Minitest::Test
     assert_raises(ReferenceMatcher::IncompatibleEncoding) { search(compile('a', US_ASCII), 'a', UTF_16LE) }
   end
 
-  def test_subject_is_a_string
+  def test_matched_string_is_a_string
     assert_raises(TypeError) { compile('a', US_ASCII).search(:a, US_ASCII) }
   end
 end
