@@ -2301,6 +2301,49 @@ class ParserTest < Minitest::Test
     assert_parse_error(%q(\g'name), 'unterminated group name', offset: 0, length: 3)
   end
 
+  # The errors of the light parser reading on after them, each with its span.
+  def light_errors(pattern)
+    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern)
+    begin
+      parser.parse_light(true)
+    rescue Naraku::ParseError
+      nil
+    end
+    parser.errors.map { [Naraku.error_message(it[:error]), pattern.byteslice(it[:offset], it[:length])] }
+  end
+
+  def test_light_parser_reads_on_after_errors
+    assert_equal [['unmatched close parenthesis', ')']] * 3, light_errors(')))')
+    assert_equal [['empty operand in character class', '&&'], ['empty character class', '[]']], light_errors('[a&&]b[]')
+    # Ends at an error that breaks the structure.
+    assert_equal [['nothing to repeat', '*'], ['unterminated group', '(']], light_errors('*(a')
+  end
+
+  def test_light_parser_reads_on_after_errors_in_names
+    # A group without its name.
+    assert_equal [['empty group name', '(?<>'], ['character class range out of order', 'b-a']],
+                 light_errors('(?<>a)[b-a]')
+    assert_equal [['invalid group name', '1'], ['empty group name', '\\k<>']], light_errors('(?<1>a)\\k<>')
+    # Still a named group, so a number refers to none.
+    assert_equal [['empty group name', '(?<>'], ['group number in a pattern with named groups', '\\1']],
+                 light_errors('(?<>a)\\1')
+    # A reference without its target.
+    assert_equal [['invalid group number', '0'], ['undefined group', '-1'], ['invalid group number', '+0']],
+                 light_errors('\\k<0>\\k<-1>\\g<+0>')
+    assert_equal [['capture depth is too large', '99999999999'], ['unmatched close parenthesis', ')']],
+                 light_errors('(?<a>.)\\k<a+99999999999>)')
+    # Ends at a name not terminated.
+    assert_equal [['unterminated group name', '(?<']], light_errors('(?<a)b>)')
+  end
+
+  def test_light_parser_reads_on_after_errors_in_quantifiers
+    assert_equal [['numbers in quantifier are out of order', '{3,2}'],
+                  ['number in quantifier is too large', '99999999999'],
+                  ['numbers in quantifier are out of order', '{2,1}']],
+                 light_errors('a{3,2}b{99999999999}c{2,1}')
+    assert_equal [['number in quantifier is too large', '99999999999']], light_errors('a{99999999999')
+  end
+
   # ========================================================================
   #
   # Combined patterns:

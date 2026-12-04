@@ -144,6 +144,25 @@ lex_decimal_number(nk_parser_t* parser, uint32_t* out_value, uint32_t max_value,
   return NK_SUCCESS;
 }
 
+/**
+ * Goes on after a number in a quantifier too large (`err`), when the parser
+ * recovers from errors: the number is `max_value`, and its digits are skipped.
+ */
+static nk_error_t
+recover_from_too_large_number(nk_parser_t* parser, nk_error_t err, uint32_t max_value, uint32_t* out_value) {
+  if (err != NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER || !parser->recovers_errors) {
+    return err;
+  }
+  const uint8_t* digits_end = parser->error_bytes_end;
+  err = recover_from_error(parser, err);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  parser->pattern_bytes = digits_end;
+  *out_value = max_value;
+  return NK_SUCCESS;
+}
+
 static nk_error_t lex_bounded_quantifier(
   nk_parser_t* parser,
   const uint8_t* quantifier_begin,
@@ -176,6 +195,7 @@ static nk_error_t lex_bounded_quantifier(
       parser->limits.range_quantifier_max_repetition,
       NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER
     );
+    err = recover_from_too_large_number(parser, err, parser->limits.range_quantifier_max_repetition, out_min);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -214,6 +234,7 @@ static nk_error_t lex_bounded_quantifier(
         parser->limits.range_quantifier_max_repetition,
         NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER
       );
+      err = recover_from_too_large_number(parser, err, parser->limits.range_quantifier_max_repetition, out_max);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -251,7 +272,10 @@ static nk_error_t lex_bounded_quantifier(
   // The order of the numbers is checked only for a complete quantifier.
   if (*out_has_max && *out_min > *out_max) {
     set_error_span_to_current(parser, quantifier_begin);
-    return NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER;
+    err = recover_from_error(parser, NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
   }
 
   *out_is_incomplete = false;
@@ -1070,13 +1094,22 @@ static nk_error_t lex_name(
  * `terminator` does not follow, `unterminated_error` with the span of the
  * opening (from `opening_bytes` up to `name_bytes`, e.g., `\k<`).
  */
-static nk_error_t invalid_group_name(
+// The name of a group, or the target of a reference, given up after an error
+// when the parser recovers from errors.
+#define EMPTY_NAME_BUF ((nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = NULL, .bytes_end = NULL})
+
+/**
+ * Finds `terminator` after a name of a group from `name_bytes` (an escaped
+ * character is a part of the name): `*out_terminator_bytes` is where it
+ * begins, or NULL if the name is not terminated (`)` ends a name).
+ */
+static nk_error_t find_group_name_terminator(
   nk_parser_t* parser,
-  const uint8_t* opening_bytes,
   const uint8_t* name_bytes,
   uint32_t terminator,
-  nk_error_t unterminated_error
+  const uint8_t** out_terminator_bytes
 ) {
+  *out_terminator_bytes = NULL;
   const uint8_t* bytes = name_bytes;
   while (bytes < parser->pattern_bytes_end) {
     nk_char_t r = nk_scheme_next(parser->scheme, bytes, (size_t)(parser->pattern_bytes_end - bytes));
@@ -1085,11 +1118,11 @@ static nk_error_t invalid_group_name(
       return NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN;
     }
     if (r.code == terminator) {
-      set_error_span(parser, name_bytes, bytes);
-      return NK_ERR_INVALID_GROUP_NAME;
+      *out_terminator_bytes = bytes;
+      return NK_SUCCESS;
     }
     if (r.code == ')') {
-      break;  // `)` ends a name of a group
+      return NK_SUCCESS;  // `)` ends a name of a group
     }
     bytes += r.len;
     if (r.code == '\\' && bytes < parser->pattern_bytes_end) {
@@ -1102,9 +1135,83 @@ static nk_error_t invalid_group_name(
       bytes += next.len;
     }
   }
+  return NK_SUCCESS;
+}
 
+static nk_error_t invalid_group_name(
+  nk_parser_t* parser,
+  const uint8_t* opening_bytes,
+  const uint8_t* name_bytes,
+  uint32_t terminator,
+  nk_error_t unterminated_error
+) {
+  const uint8_t* terminator_bytes;
+  nk_error_t err = find_group_name_terminator(parser, name_bytes, terminator, &terminator_bytes);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (terminator_bytes != NULL) {
+    set_error_span(parser, name_bytes, terminator_bytes);
+    return NK_ERR_INVALID_GROUP_NAME;
+  }
   set_error_span(parser, opening_bytes, name_bytes);
   return unterminated_error;
+}
+
+/**
+ * Goes on after an error `err` in a name or a number of a group from
+ * `name_bytes` up to `terminator` (e.g., `\k<>`, `\k<1x>`, `(?<1>`), when the
+ * parser recovers from errors and the name is terminated: the name and the
+ * terminator are skipped, and `*out_is_recovered` is true (the token is made
+ * without its target). Otherwise returns `err`.
+ */
+static nk_error_t recover_from_group_name_error(
+  nk_parser_t* parser,
+  nk_error_t err,
+  const uint8_t* name_bytes,
+  uint32_t terminator,
+  bool* out_is_recovered
+) {
+  *out_is_recovered = false;
+  if (!parser->recovers_errors) {
+    return err;
+  }
+  switch (err) {
+    case NK_ERR_EMPTY_GROUP_NAME:
+    case NK_ERR_INVALID_GROUP_NAME:
+    case NK_ERR_INVALID_GROUP_NUMBER:
+    case NK_ERR_TOO_LARGE_CAPTURE_NUMBER:
+    case NK_ERR_TOO_LARGE_CAPTURE_DEPTH:
+    case NK_ERR_UNDEFINED_GROUP:
+      break;
+    default:
+      return err;
+  }
+
+  const uint8_t* error_bytes = parser->error_bytes;
+  const uint8_t* error_bytes_end = parser->error_bytes_end;
+  const uint8_t* terminator_bytes;
+  nk_error_t find_err = find_group_name_terminator(parser, name_bytes, terminator, &terminator_bytes);
+  parser->error_bytes = error_bytes;
+  parser->error_bytes_end = error_bytes_end;
+  if (find_err != NK_SUCCESS || terminator_bytes == NULL) {
+    return err;
+  }
+
+  err = recover_from_error(parser, err);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  int8_t width;
+  uint32_t code;
+  parser->pattern_bytes = terminator_bytes;
+  err = peek(parser, &width, &code);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  parser->pattern_bytes += width;  // consume the terminator
+  *out_is_recovered = true;
+  return NK_SUCCESS;
 }
 
 /**
@@ -2149,38 +2256,45 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                 const uint8_t* group_name_begin = parser->pattern_bytes;
 
                 uint32_t name_terminator = code == '\'' ? '\'' : '>';
-                // A number is not a name of a group (e.g., `(?<1>a)`, `(?<-1>a)`).
+                uint32_t capture_num;
+                bool has_name;
+                nk_pbuf_t name_buf = EMPTY_NAME_BUF;
+                nk_error_t err;
                 if (begins_capture_num(parser)) {
-                  return invalid_group_name(
+                  // A number is not a name of a group (e.g., `(?<1>a)`, `(?<-1>a)`).
+                  err = invalid_group_name(
                     parser,
                     group_specifier_begin,
                     group_name_begin,
                     name_terminator,
                     NK_ERR_UNTERMINATED_GROUP_NAME
                   );
-                }
-
-                uint32_t capture_num;
-                bool has_name;
-                nk_pbuf_t name_buf;
-                nk_error_t err = lex_capture_num_or_name(
-                  parser,
-                  group_specifier_begin,
-                  name_terminator,
-                  NULL,
-                  &capture_num,
-                  &has_name,
-                  &name_buf,
-                  NK_ERR_UNTERMINATED_GROUP_NAME
-                );
-                if (err != NK_SUCCESS) {
-                  return err;
+                } else {
+                  err = lex_capture_num_or_name(
+                    parser,
+                    group_specifier_begin,
+                    name_terminator,
+                    NULL,
+                    &capture_num,
+                    &has_name,
+                    &name_buf,
+                    NK_ERR_UNTERMINATED_GROUP_NAME
+                  );
                 }
 
                 const uint8_t* group_name_end = parser->pattern_bytes;
-                err = lex_group_name_terminator(parser, group_specifier_begin, group_name_begin, name_terminator);
+                if (err == NK_SUCCESS) {
+                  err = lex_group_name_terminator(parser, group_specifier_begin, group_name_begin, name_terminator);
+                }
+                bool is_recovered;
+                err = recover_from_group_name_error(parser, err, group_name_begin, name_terminator, &is_recovered);
                 if (err != NK_SUCCESS) {
                   return err;
+                }
+                if (is_recovered) {
+                  // A group without a name.
+                  name_buf = EMPTY_NAME_BUF;
+                  group_name_end = group_name_begin;
                 }
 
                 out_token->type = TK_NAMED_GROUP_OPEN;
@@ -2557,24 +2671,34 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
               &depth,
               NK_ERR_UNTERMINATED_GROUP_NAME
             );
-            if (err != NK_SUCCESS) {
-              return err;
-            }
             const uint8_t* name_bytes_end = parser->pattern_bytes;
-
-            err = lex_group_name_terminator(parser, back_ref_begin, name_bytes, name_terminator);
+            if (err == NK_SUCCESS) {
+              err = lex_group_name_terminator(parser, back_ref_begin, name_bytes, name_terminator);
+            }
+            bool is_recovered;
+            err = recover_from_group_name_error(parser, err, name_bytes, name_terminator, &is_recovered);
             if (err != NK_SUCCESS) {
               return err;
             }
 
             // The group 0 is the whole pattern, not a group to refer back to.
-            if (!has_name && capture_num == 0) {
+            if (!is_recovered && !has_name && capture_num == 0) {
               set_error_span(parser, name_bytes, name_bytes_end);
-              return NK_ERR_INVALID_GROUP_NUMBER;
+              err = recover_from_error(parser, NK_ERR_INVALID_GROUP_NUMBER);
+              if (err != NK_SUCCESS) {
+                return err;
+              }
+              is_recovered = true;
             }
 
             out_token->type = TK_BACK_REF;
-            if (has_name) {
+            if (is_recovered) {
+              // A reference without its target.
+              out_token->data.back_ref.target_kind = NK_REF_TARGET_KIND_NAME;
+              out_token->data.back_ref.name_buf = EMPTY_NAME_BUF;
+              out_token->data.back_ref.capture_num = 0;
+              has_depth = false;
+            } else if (has_name) {
               out_token->data.back_ref.target_kind = NK_REF_TARGET_KIND_NAME;
               out_token->data.back_ref.name_buf = name_buf;
               out_token->data.back_ref.capture_num = 0;
@@ -2624,17 +2748,22 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
               &name_buf,
               NK_ERR_UNTERMINATED_GROUP_NAME
             );
-            if (err != NK_SUCCESS) {
-              return err;
+            if (err == NK_SUCCESS) {
+              err = lex_group_name_terminator(parser, subexp_call_begin, name_bytes, name_terminator);
             }
-
-            err = lex_group_name_terminator(parser, subexp_call_begin, name_bytes, name_terminator);
+            bool is_recovered;
+            err = recover_from_group_name_error(parser, err, name_bytes, name_terminator, &is_recovered);
             if (err != NK_SUCCESS) {
               return err;
             }
 
             out_token->type = TK_CALL;
-            if (has_name) {
+            if (is_recovered) {
+              // A call without its target.
+              out_token->data.call.target_kind = NK_CALL_TARGET_KIND_NAME;
+              out_token->data.call.capture_num = 0;
+              out_token->data.call.name_buf = EMPTY_NAME_BUF;
+            } else if (has_name) {
               out_token->data.call.target_kind = NK_CALL_TARGET_KIND_NAME;
               out_token->data.call.capture_num = 0;
               out_token->data.call.name_buf = name_buf;

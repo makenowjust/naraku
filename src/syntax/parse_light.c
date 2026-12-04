@@ -94,6 +94,9 @@ static nk_error_t add_ref(light_parser_t* light, ref_t ref, size_t* out_index) {
 }
 
 static nk_error_t add_group_name(light_parser_t* light, const token_t* tok) {
+  if (tok->data.named_group.name_buf.bytes >= tok->data.named_group.name_buf.bytes_end) {
+    return NK_SUCCESS;  // a group whose name was an error, after recovering
+  }
   nk_error_t err = arena_array_reserve(
     light->parser,
     (void**)&light->group_names,
@@ -538,6 +541,12 @@ static nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, bool* ou
       break;
     case TK_BACK_REF:
     {
+      if (
+        tok->data.back_ref.target_kind == NK_REF_TARGET_KIND_NAME &&
+        tok->data.back_ref.name_buf.bytes >= tok->data.back_ref.name_buf.bytes_end
+      ) {
+        break;  // a reference whose target was an error, after recovering
+      }
       ref_t ref = {
         .kind = REF_BACK_REF,
         .target_kind = (int)tok->data.back_ref.target_kind,
@@ -554,6 +563,12 @@ static nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, bool* ou
     }
     case TK_CALL:
     {
+      if (
+        tok->data.call.target_kind == NK_CALL_TARGET_KIND_NAME &&
+        tok->data.call.name_buf.bytes >= tok->data.call.name_buf.bytes_end
+      ) {
+        break;  // a reference whose target was an error, after recovering
+      }
       ref_t ref = {
         .kind = REF_CALL,
         .target_kind = (int)tok->data.call.target_kind,
