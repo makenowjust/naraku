@@ -2449,6 +2449,19 @@ class ParserTest < Minitest::Test
                  light_errors('[\w-\d][a-\s]')
   end
 
+  # The errors are in the order of their places, though a group not closed is
+  # found at the end, and the references are resolved after parsing. The
+  # error of the parser is the first one found.
+  def test_light_parser_reports_errors_in_order_of_places
+    assert_equal [['undefined group', '\1'], ['unmatched close parenthesis', ')']], light_errors('\1)')
+    assert_equal [['unmatched close parenthesis', ')'], ['undefined group', '\k<q>'],
+                  ['unmatched close parenthesis', ')']],
+                 light_errors('a)\k<q>(?<p>)b)')
+    assert_equal [['unterminated group', '('], ['invalid character class range', '\w']], light_errors('(a[\w-\d]')
+    assert_parse_error('\1)', 'unmatched close parenthesis', offset: 2, length: 1)
+    assert_parse_error('(a[\w-\d]', 'invalid character class range', offset: 3, length: 2)
+  end
+
   # ========================================================================
   #
   # Combined patterns:

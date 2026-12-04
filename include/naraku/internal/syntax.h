@@ -134,7 +134,11 @@ nk_error_t ink_parser_init(
  * Parses the pattern of `parser` without building the tree (the light parser
  * of `nk_prism_parse_regexp`): the error
  * and its place, the warnings, and on success `num_capture_groups`,
- * `has_named_captures`, and with the names the table of the captures.
+ * `has_named_captures`, and with the names the table of the captures. When
+ * recovering from the errors (`recovers_errors`), the error is the first one
+ * found (the one the parser stops at without recovering), and `errors` has
+ * all of them in the order of their places (`offset`; at the same place, in
+ * the order they are found).
  */
 nk_error_t ink_parse_light(nk_parser_t* parser);
 

@@ -72,7 +72,7 @@ module NarakuLightParserCheck
 
     assert_equal full.warnings, light.warnings, "the warnings of the light parser: #{pattern.inspect}"
 
-    # Reading on after the errors, the first error is the error of the parser.
+    # Reading on after the errors, the error is still the error of the parser.
     recovering = Naraku::Parser.new(encoding, pattern, **)
     recovering_error = begin
       recovering.parse_light(true)
@@ -85,8 +85,15 @@ module NarakuLightParserCheck
     else
       assert_nil error_summary(recovering_error), "recovering: #{pattern.inspect}"
     end
-    first_errors = recovering.errors.first(1).map { |e| e.values_at(:error, :offset, :length) }
-    assert_equal full_error ? [error_summary(full_error)] : [], first_errors, "recovering: #{pattern.inspect}"
+    # The errors are in the order of their places, and have the error of the
+    # parser.
+    errors = recovering.errors.map { |e| e.values_at(:error, :offset, :length) }
+    assert_equal errors.sort_by.with_index { |(_, offset), i| [offset, i] }, errors, "recovering: #{pattern.inspect}"
+    if full_error
+      assert_includes errors, error_summary(full_error), "recovering: #{pattern.inspect}"
+    else
+      assert_empty errors, "recovering: #{pattern.inspect}"
+    end
 
     if full_error
       assert_equal error_summary(full_error), error_summary(light_error), "the light parser: #{pattern.inspect}"

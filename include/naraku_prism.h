@@ -80,8 +80,11 @@ typedef struct {
     size_t capture_nums_len
   );
   /**
-   * Each error and its place in the pattern (in bytes), in the order they are
-   * found, the first of which is the error of the result. With this
+   * Each error and its place in the pattern (in bytes), in the order of their
+   * places (`offset`; at the same place, in the order they are found). The
+   * error of the result is one of them: the first one found, which is not
+   * always the first in the pattern (e.g., the errors of the references are
+   * found after parsing, as a reference may be to a later group). With this
    * callback, parsing goes on after an error that keeps the structure of the
    * pattern (e.g., `)` without its group, an empty group name, a range out of
    * order, a reference to no group) and reports all of them; an error that
