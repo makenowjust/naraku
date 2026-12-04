@@ -133,7 +133,7 @@
 > * `/(?<=a(?=b))b/ =~ "ab"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid pattern in look-behind"`)
 > * `/(?<=a\z)/ =~ "a"` => MATCH `[(1, 1)]` (onigmo=ERROR `"invalid pattern in look-behind"`)
 >
-> 後読みの中の繰り返しは後ろ向きに読むので、最後の周は文字列の手前の側の文字を読みます。
+> 後読みの中の繰り返しは後ろ向きに読むので、最後のループは文字列の手前の側の文字を読みます。
 > Onigmoでは、固定長の後読みはその長さだけ戻ってから前向きに読んでいました ([`lookbehind_not_atomic`](./onigmo_bugs/lookbehind_not_atomic.md))。
 > 長さに制限のない後読み、後読みの中の先読みと `\z` は、Narakuの拡張です ([`unrestricted_lookbehind`](./naraku_extensions/unrestricted_lookbehind.md))。
 
