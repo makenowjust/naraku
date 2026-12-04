@@ -112,6 +112,37 @@ void normalization_invariants_register(test_add_fn_t add);
 const char*
 test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const uint8_t* p, size_t n, uint64_t seed);
 
+/**
+ * Checks that the grapheme clusters of `p[0..n)` are the clusters of the
+ * characters of Unicode of its units (grapheme_invariants.c), with CHECK.
+ */
+void test_check_grapheme_characters(
+  const char* name,
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  const uint8_t* p,
+  size_t n
+);
+
+/**
+ * Checks the functions of the scheme on the bytes `b[0..n)` (scheme_invariants.c),
+ * with CHECK: the steps of `nk_scheme_next` and the encoding of their codes,
+ * the inline variants, `count`, `offset_of`, `scan`, the variants for valid
+ * bytes, `invalid_span` at each step, and `char_head` (also cached and
+ * inline) at every position.
+ */
+void test_check_scheme_sequence(nk_scheme_t s, const uint8_t* b, size_t n);
+
+/** Checks the name of a property `name[0..len)` against the sorted names (prop_names.c), with CHECK. */
+void test_check_prop_name(const uint8_t* name, size_t len);
+
+/**
+ * Checks the lookup of the name of a character `name[0..n)` in UTF-8 against
+ * the sorted keys of the names (char_names.c), with CHECK. `n` is less than
+ * 320 (a longer name is taken as no name).
+ */
+void test_check_char_name(const char* name, size_t n);
+
 /** The test charset of the linear ranges (`linear-test` in the case files). */
 const nk_encoding_t* test_linear_encoding(void);
 
@@ -217,6 +248,43 @@ typedef struct {
 
 /** The charsets of all the encodings, as units. */
 size_t test_charset_units(const charset_unit_t** out_units);
+
+/**
+ * The checks of the charset of `unit` on one code (charset_invariants.c and
+ * case_map_invariants.c), with CHECK, for the valid codes of the scheme:
+ *
+ * - `test_check_prop_codes`: how the charset has `char_prop`, its ranges, and
+ *   `nk_encoding_has` on `codes[0..count)` against them (`cache` derives the
+ *   derived ranges).
+ * - `test_check_fold_code`: the case folding of the code with `flags` (its
+ *   codes are valid and fold to themselves; `unfold` of them has the code, and
+ *   each of its items folds to them). Returns whether the code folds to others.
+ * - `test_check_case_map_code`: the case mapping of the code by every
+ *   operation and tailoring, and of the text of the code alone.
+ * - `test_check_constant_start_code`: whether the code begins a constant name,
+ *   by the rule. Returns false on a failure.
+ * - `test_check_case_map_text`: the case mapping of the text `src[0..n)` by
+ *   `op` and `tailoring` (also an invalid one): at once, in pieces into outputs
+ *   of random sizes chosen by `seed`, and as the mappings of its codes.
+ */
+void test_check_prop_codes(
+  const charset_unit_t* unit,
+  nk_char_prop_t char_prop,
+  const uint32_t* codes,
+  size_t count,
+  nk_prop_cache_t* cache
+);
+bool test_check_fold_code(const charset_unit_t* unit, nk_fold_flag_t flags, uint32_t code);
+void test_check_case_map_code(const charset_unit_t* unit, uint32_t code);
+bool test_check_constant_start_code(const charset_unit_t* unit, uint32_t code);
+void test_check_case_map_text(
+  const charset_unit_t* unit,
+  nk_casemap_op_t op,
+  nk_casemap_tailoring_t tailoring,
+  const uint8_t* src,
+  size_t n,
+  uint64_t seed
+);
 
 /** The number of the codes in `codes` below `code`. */
 size_t test_codes_lower_bound(const test_codes_t* codes, uint32_t code);

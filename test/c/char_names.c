@@ -301,6 +301,14 @@ static void check_against_keys(const key_table_t* table, const char* name, size_
   }
 }
 
+void test_check_char_name(const char* name, size_t n) {
+  static key_table_t table;
+  if (table.entries == NULL) {
+    table = all_keys();
+  }
+  check_against_keys(&table, name, n);
+}
+
 // The name with each space replaced by `space` (a byte or "" for none).
 static size_t replace_spaces(const char* name, const char* space, char* out) {
   size_t len = 0;

@@ -132,6 +132,32 @@ static void check_lookup(
   free(exact);
 }
 
+void test_check_prop_name(const uint8_t* name, size_t len) {
+  static name_entry_t* names;
+  if (names == NULL) {
+    names = sorted_names();
+  }
+  // The normalized name: ASCII letters in lowercase, without `_`, `-` and white
+  // space. A name with a byte out of ASCII is no name.
+  uint8_t* normalized = test_xmalloc(len + 1);
+  size_t normalized_len = 0;
+  bool ascii = true;
+  for (size_t i = 0; i < len; i++) {
+    uint8_t c = name[i];
+    ascii = ascii && c < 0x80;
+    if (c == '_' || c == '-' || c == ' ' || (c >= '\t' && c <= '\r')) {
+      continue;
+    }
+    normalized[normalized_len++] = (uint8_t)(c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c);
+  }
+  if (ascii) {
+    check_lookup(names, name, len, normalized, normalized_len);
+  } else {
+    check_lookup(names, name, len, (const uint8_t*)"\x80", 1);
+  }
+  free(normalized);
+}
+
 #define BUF_MAX (PROP_NAME_MAX_BYTES * 4 + 8)
 
 static void test_found(const void* arg) {

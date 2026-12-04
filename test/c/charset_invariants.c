@@ -241,12 +241,16 @@ static const nk_char_prop_t DERIVED_SAMPLE_CHAR_PROPS[] = {
   NK_CHAR_PROP_GENERAL_CATEGORY_PRIVATE_USE,
 };
 
+// Checks `char_prop` in the charset of `unit`: on the codes of `coverage`, or
+// on `codes[0..count)` when `codes` is not NULL.
 static void check_prop(
   const charset_unit_t* unit,
   nk_char_prop_t char_prop,
   const test_codes_t* valid,
   code_coverage_t coverage,
-  nk_prop_cache_t* cache
+  nk_prop_cache_t* cache,
+  const uint32_t* codes,
+  size_t count
 ) {
   const nk_encoding_t* enc = unit->encoding;
   nk_charset_mode_t m = unit->mode;
@@ -255,10 +259,13 @@ static void check_prop(
   // names of Unicode but Newline in the consistent mode and with a scheme of
   // Unicode; the POSIX names but XPosixPunct, and the names of the Japanese
   // scripts with their schemes, in the compat mode) have their properties in
-  // the charset.
+  // the charset. A number out of the properties has no name and no property.
   nk_scheme_flag_t flags = nk_scheme_info(enc->scheme)->flags;
   bool named;
-  if (m == NK_CHARSET_CONSISTENT || (flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0) {
+  if (char_prop > NK_MAX_CHAR_PROP) {
+    named = false;
+    CHECK(kind == NK_PROP_UNSUPPORTED, "%s: char_prop %u beyond the last: kind %d", unit->name, char_prop, (int)kind);
+  } else if (m == NK_CHARSET_CONSISTENT || (flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0) {
     named = char_prop != NK_CHAR_PROP_NEWLINE;
   } else if (char_prop >= NK_CHAR_PROP_ALPHA && char_prop <= NK_CHAR_PROP_PUNCT) {
     named = char_prop != NK_CHAR_PROP_XPOSIXPUNCT;
@@ -277,6 +284,15 @@ static void check_prop(
     // A few codes: an unsupported property has no code.
     for (size_t i = 0; i < valid->count; i += valid->count / 61 + 1) {
       CHECK(!nk_encoding_has(enc, m, valid->codes[i], char_prop), "%s: char_prop %u: has", unit->name, char_prop);
+    }
+    for (size_t i = 0; codes != NULL && i < count; i++) {
+      CHECK(
+        !nk_encoding_has(enc, m, codes[i], char_prop),
+        "%s: char_prop %u: has(%X)",
+        unit->name,
+        char_prop,
+        codes[i]
+      );
     }
     return;
   }
@@ -344,9 +360,14 @@ static void check_prop(
   }
 
   // `has` agrees with the ranges.
-  code_sample_t sample = sample_codes(valid, coverage, ranges.intervals, ranges.len * 2);
-  for (size_t i = 0; i < sample.count; i++) {
-    uint32_t code = sample.codes[i];
+  code_sample_t sample = {NULL, 0};
+  if (codes == NULL) {
+    sample = sample_codes(valid, coverage, ranges.intervals, ranges.len * 2);
+    codes = sample.codes;
+    count = sample.count;
+  }
+  for (size_t i = 0; i < count; i++) {
+    uint32_t code = codes[i];
     bool member = ranges_contain(&ranges, code);
     CHECK(
       nk_encoding_has(enc, m, code, char_prop) == member,
@@ -358,6 +379,16 @@ static void check_prop(
     );
   }
   free(sample.codes);
+}
+
+void test_check_prop_codes(
+  const charset_unit_t* unit,
+  nk_char_prop_t char_prop,
+  const uint32_t* codes,
+  size_t count,
+  nk_prop_cache_t* cache
+) {
+  check_prop(unit, char_prop, test_valid_codes(unit->encoding->scheme), CODES_ALL, cache, codes, count);
 }
 
 static void test_props(const void* arg) {
@@ -382,11 +413,11 @@ static void test_props(const void* arg) {
     size_t count = fewer ? sizeof(DERIVED_SAMPLE_CHAR_PROPS) / sizeof(DERIVED_SAMPLE_CHAR_PROPS[0])
                          : sizeof(COMMON_CHAR_PROPS) / sizeof(COMMON_CHAR_PROPS[0]);
     for (size_t i = 0; i < count; i++) {
-      check_prop(unit, char_props[i], valid, coverage == CODES_ALL ? CODES_DENSE_SAMPLE : coverage, cache);
+      check_prop(unit, char_props[i], valid, coverage == CODES_ALL ? CODES_DENSE_SAMPLE : coverage, cache, NULL, 0);
     }
   } else {
     for (nk_char_prop_t char_prop = 0; char_prop <= NK_MAX_CHAR_PROP; char_prop++) {
-      check_prop(unit, char_prop, valid, coverage, cache);
+      check_prop(unit, char_prop, valid, coverage, cache, NULL, 0);
     }
   }
   nk_prop_cache_free(cache);
@@ -558,6 +589,68 @@ static size_t unfold_items(
   return count < UNFOLD_CAP ? count : UNFOLD_CAP;
 }
 
+bool test_check_fold_code(const charset_unit_t* unit, nk_fold_flag_t flags, uint32_t code) {
+  const nk_encoding_t* enc = unit->encoding;
+  nk_charset_mode_t m = unit->mode;
+  const test_codes_t* valid = test_valid_codes(enc->scheme);
+  const char* name = unit->name;
+  uint32_t out[NK_MAX_FOLD_LEN];
+  size_t n = nk_encoding_fold(enc, m, flags, code, out);
+  if (!CHECK(n >= 1 && n <= NK_MAX_FOLD_LEN, "%s: fold(%X, %u): %zu codes", name, code, flags, n)) {
+    return false;
+  }
+  for (size_t k = 0; k < n; k++) {
+    CHECK(test_codes_contain(valid, out[k]), "%s: fold(%X, %u) has an invalid code %X", name, code, flags, out[k]);
+  }
+  if (flags & NK_FOLD_ASCII_ONLY) {
+    CHECK(n == 1 && out[0] == ascii_lower(code), "%s: ASCII-only fold(%X) is %X", name, code, out[0]);
+  }
+  bool changed = !(n == 1 && out[0] == code);
+  // The folded codes fold to themselves.
+  for (size_t k = 0; changed && k < n; k++) {
+    uint32_t again[NK_MAX_FOLD_LEN];
+    size_t again_n = nk_encoding_fold(enc, m, flags, out[k], again);
+    CHECK(
+      again_n == 1 && again[0] == out[k],
+      "%s: fold(%X, %u): %X does not fold to itself",
+      name,
+      code,
+      flags,
+      out[k]
+    );
+  }
+  // `unfold` of the folded codes has the code (when it changes), and each of
+  // its items is a valid code other than the first folded code, which folds
+  // to the prefix of the folded codes of its length.
+  nk_unfold_item_t items[UNFOLD_CAP];
+  size_t item_n = changed ? unfold_items(unit, flags, out, n, false, items)
+                          : nk_encoding_unfold(enc, m, flags, out, n, items, UNFOLD_CAP);
+  if (item_n > UNFOLD_CAP) {
+    item_n = UNFOLD_CAP;
+  }
+  bool found = !changed;
+  for (size_t k = 0; k < item_n; k++) {
+    found = found || (items[k].code == code && items[k].folded_len == n);
+    uint32_t item_folded[NK_MAX_FOLD_LEN];
+    size_t item_folded_n = nk_encoding_fold(enc, m, flags, items[k].code, item_folded);
+    CHECK(
+      items[k].folded_len >= 1 && items[k].folded_len <= n && test_codes_contain(valid, items[k].code) &&
+        !(items[k].code == out[0] && items[k].folded_len == 1) &&
+        same_codes(item_folded, item_folded_n, out, items[k].folded_len),
+      "%s: unfold(fold(%X), %u) has %X (of %zu codes), which folds to %zu codes from %X",
+      name,
+      code,
+      flags,
+      items[k].code,
+      items[k].folded_len,
+      item_folded_n,
+      item_folded[0]
+    );
+  }
+  CHECK(found, "%s: unfold(fold(%X), %u) does not have it", name, code, flags);
+  return changed;
+}
+
 static void check_fold_flags(const charset_unit_t* unit, nk_fold_flag_t flags, const code_sample_t* codes) {
   const nk_encoding_t* enc = unit->encoding;
   nk_charset_mode_t m = unit->mode;
@@ -568,43 +661,7 @@ static void check_fold_flags(const charset_unit_t* unit, nk_fold_flag_t flags, c
   // `fold` of every code.
   size_t changed = 0;
   for (size_t i = 0; i < codes->count; i++) {
-    uint32_t code = codes->codes[i];
-    uint32_t out[NK_MAX_FOLD_LEN];
-    size_t n = nk_encoding_fold(enc, m, flags, code, out);
-    if (!CHECK(n >= 1 && n <= NK_MAX_FOLD_LEN, "%s: fold(%X, %u): %zu codes", name, code, flags, n)) {
-      continue;
-    }
-    for (size_t k = 0; k < n; k++) {
-      CHECK(test_codes_contain(valid, out[k]), "%s: fold(%X, %u) has an invalid code %X", name, code, flags, out[k]);
-    }
-    if (flags & NK_FOLD_ASCII_ONLY) {
-      CHECK(n == 1 && out[0] == ascii_lower(code), "%s: ASCII-only fold(%X) is %X", name, code, out[0]);
-    }
-    if (n == 1 && out[0] == code) {
-      continue;
-    }
-    changed++;
-    // The folded codes fold to themselves.
-    for (size_t k = 0; k < n; k++) {
-      uint32_t again[NK_MAX_FOLD_LEN];
-      size_t again_n = nk_encoding_fold(enc, m, flags, out[k], again);
-      CHECK(
-        again_n == 1 && again[0] == out[k],
-        "%s: fold(%X, %u): %X does not fold to itself",
-        name,
-        code,
-        flags,
-        out[k]
-      );
-    }
-    // `unfold` of the folded codes has the code.
-    nk_unfold_item_t items[UNFOLD_CAP];
-    size_t item_n = unfold_items(unit, flags, out, n, false, items);
-    bool found = false;
-    for (size_t k = 0; k < item_n; k++) {
-      found = found || (items[k].code == code && items[k].folded_len == n);
-    }
-    CHECK(found, "%s: unfold(fold(%X), %u) does not have it", name, code, flags);
+    changed += test_check_fold_code(unit, flags, codes->codes[i]);
   }
 
   // `each_fold` gives exactly the codes that fold to others.
@@ -833,125 +890,127 @@ static uint32_t ascii_case_map(nk_casemap_op_t op, uint32_t c) {
   return c;
 }
 
-static void test_case_map_code(const void* arg) {
-  const charset_unit_t* unit = arg;
+void test_check_case_map_code(const charset_unit_t* unit, uint32_t code) {
   const nk_encoding_t* enc = unit->encoding;
   nk_charset_mode_t m = unit->mode;
   nk_scheme_t s = enc->scheme;
-  const test_codes_t* valid = test_valid_codes(s);
-  code_sample_t codes = sample_codes(valid, coverage_of(unit, true), NULL, 0);
   const char* name = unit->name;
   size_t max_len = nk_scheme_info(s)->max_len;
   uint8_t* dst = test_xmalloc(nk_encoding_case_map_bound(enc, NK_CASEMAP_UPCASE, max_len) + 16);
-
-  for (size_t i = 0; i < codes.count; i++) {
-    uint32_t code = codes.codes[i];
-    uint8_t src_buf[NK_SCHEME_MAX_CHAR_LEN];
-    size_t src_len = test_encode(s, code, src_buf, sizeof(src_buf));
-    // The text of the code alone, in its own allocation of its exact size.
-    uint8_t* src = test_xmalloc(src_len);
-    memcpy(src, src_buf, src_len);
-    for (int op = 0; op <= NK_CASEMAP_FOLD; op++) {
-      size_t bound = nk_encoding_case_map_bound(enc, (nk_casemap_op_t)op, src_len);
-      for (int tailoring = 0; tailoring <= NK_CASEMAP_TAILORING_LITHUANIAN; tailoring++) {
-        uint32_t out[NK_MAX_CASEMAP_LEN];
-        size_t n = nk_encoding_case_map_code(enc, m, (nk_casemap_op_t)op, (nk_casemap_tailoring_t)tailoring, code, out);
-        if (!CHECK(
-              n >= 1 && n <= NK_MAX_CASEMAP_LEN,
-              "%s: %s/%s of %X: %zu codes",
-              name,
-              OP_NAMES[op],
-              TAILORING_NAMES[tailoring],
-              code,
-              n
-            )) {
-          continue;
-        }
-        const ink_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
-        bool mapped = cs->kind == INK_CHARSET_KIND_MAPPED;
-        if (tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY) {
-          // Only the ASCII letters change: by their codes, or in a mapped
-          // charset, by their Unicode characters.
-          uint32_t u = mapped ? ink_charset_mapped_case_unicode(cs, code) : code;
-          uint32_t expected_u = u < 0x80 ? ascii_case_map((nk_casemap_op_t)op, u) : u;
-          bool as_expected =
-            n == 1 && (expected_u == u ? out[0] == code
-                                       : (mapped ? ink_charset_mapped_to_unicode(cs, out[0]) : out[0]) == expected_u);
-          CHECK(as_expected, "%s: %s/ascii of %X is %X", name, OP_NAMES[op], code, out[0]);
-        }
-        // A mapped charset keeps the code when the character does not change
-        // (not another code of the same character).
-        if (mapped && n == 1 && out[0] != code) {
-          uint32_t u = ink_charset_mapped_to_unicode(cs, code);
-          CHECK(
-            u == INK_CHARSET_UNMAPPED || ink_charset_mapped_to_unicode(cs, out[0]) != u,
-            "%s: %s/%s of %X gives %X, another code of the same character U+%04X",
+  uint8_t src_buf[NK_SCHEME_MAX_CHAR_LEN];
+  size_t src_len = test_encode(s, code, src_buf, sizeof(src_buf));
+  // The text of the code alone, in its own allocation of its exact size.
+  uint8_t* src = test_xmalloc(src_len);
+  memcpy(src, src_buf, src_len);
+  for (int op = 0; op <= NK_CASEMAP_FOLD; op++) {
+    size_t bound = nk_encoding_case_map_bound(enc, (nk_casemap_op_t)op, src_len);
+    for (int tailoring = 0; tailoring <= NK_CASEMAP_TAILORING_LITHUANIAN; tailoring++) {
+      uint32_t out[NK_MAX_CASEMAP_LEN];
+      size_t n = nk_encoding_case_map_code(enc, m, (nk_casemap_op_t)op, (nk_casemap_tailoring_t)tailoring, code, out);
+      if (!CHECK(
+            n >= 1 && n <= NK_MAX_CASEMAP_LEN,
+            "%s: %s/%s of %X: %zu codes",
             name,
             OP_NAMES[op],
             TAILORING_NAMES[tailoring],
             code,
-            out[0],
-            u
-          );
-        }
-        // The codes are valid, and the text of the code alone maps to them.
-        uint8_t expected[NK_MAX_CASEMAP_LEN * NK_SCHEME_MAX_CHAR_LEN];
-        size_t expected_len = 0;
-        bool codes_valid = true;
-        for (size_t k = 0; k < n; k++) {
-          size_t len = test_encode(s, out[k], expected + expected_len, sizeof(expected) - expected_len);
-          codes_valid = codes_valid && len > 0;
-          expected_len += len;
-        }
-        if (!CHECK(
-              codes_valid,
-              "%s: %s/%s of %X has an invalid code",
-              name,
-              OP_NAMES[op],
-              TAILORING_NAMES[tailoring],
-              code
-            )) {
-          continue;
-        }
-        nk_casemap_t r = nk_encoding_case_map(
-          enc,
-          m,
-          (nk_casemap_op_t)op,
-          (nk_casemap_tailoring_t)tailoring,
-          NULL,
-          src,
-          src_len,
-          dst,
-          bound
-        );
-        bool modified = !(n == 1 && out[0] == code);
+            n
+          )) {
+        continue;
+      }
+      const ink_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
+      bool mapped = cs->kind == INK_CHARSET_KIND_MAPPED;
+      if (tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY) {
+        // Only the ASCII letters change: by their codes, or in a mapped
+        // charset, by their Unicode characters.
+        uint32_t u = mapped ? ink_charset_mapped_case_unicode(cs, code) : code;
+        uint32_t expected_u = u < 0x80 ? ascii_case_map((nk_casemap_op_t)op, u) : u;
+        bool as_expected =
+          n == 1 && (expected_u == u ? out[0] == code
+                                     : (mapped ? ink_charset_mapped_to_unicode(cs, out[0]) : out[0]) == expected_u);
+        CHECK(as_expected, "%s: %s/ascii of %X is %X", name, OP_NAMES[op], code, out[0]);
+      }
+      // A mapped charset keeps the code when the character does not change
+      // (not another code of the same character).
+      if (mapped && n == 1 && out[0] != code) {
+        uint32_t u = ink_charset_mapped_to_unicode(cs, code);
         CHECK(
-          r.error == NK_SUCCESS && r.read == src_len && r.written == expected_len &&
-            memcmp(dst, expected, expected_len) == 0 && r.modified == modified,
-          "%s: %s/%s of %s: read %zu, written %s, error %d, modified %d; expected %s",
+          u == INK_CHARSET_UNMAPPED || ink_charset_mapped_to_unicode(cs, out[0]) != u,
+          "%s: %s/%s of %X gives %X, another code of the same character U+%04X",
           name,
           OP_NAMES[op],
           TAILORING_NAMES[tailoring],
-          test_hex(src, src_len),
-          r.read,
-          test_hex(dst, r.written <= bound ? r.written : 0),
-          (int)r.error,
-          (int)r.modified,
-          test_hex(expected, expected_len)
+          code,
+          out[0],
+          u
         );
       }
-      // A tailoring out of the values.
-      uint32_t out[NK_MAX_CASEMAP_LEN];
-      CHECK_EQ(
-        nk_encoding_case_map_code(enc, m, (nk_casemap_op_t)op, (nk_casemap_tailoring_t)4, code, out),
-        0,
-        "%s: an invalid tailoring",
-        name
+      // The codes are valid, and the text of the code alone maps to them.
+      uint8_t expected[NK_MAX_CASEMAP_LEN * NK_SCHEME_MAX_CHAR_LEN];
+      size_t expected_len = 0;
+      bool codes_valid = true;
+      for (size_t k = 0; k < n; k++) {
+        size_t len = test_encode(s, out[k], expected + expected_len, sizeof(expected) - expected_len);
+        codes_valid = codes_valid && len > 0;
+        expected_len += len;
+      }
+      if (!CHECK(
+            codes_valid,
+            "%s: %s/%s of %X has an invalid code",
+            name,
+            OP_NAMES[op],
+            TAILORING_NAMES[tailoring],
+            code
+          )) {
+        continue;
+      }
+      nk_casemap_t r = nk_encoding_case_map(
+        enc,
+        m,
+        (nk_casemap_op_t)op,
+        (nk_casemap_tailoring_t)tailoring,
+        NULL,
+        src,
+        src_len,
+        dst,
+        bound
+      );
+      bool modified = !(n == 1 && out[0] == code);
+      CHECK(
+        r.error == NK_SUCCESS && r.read == src_len && r.written == expected_len &&
+          memcmp(dst, expected, expected_len) == 0 && r.modified == modified,
+        "%s: %s/%s of %s: read %zu, written %s, error %d, modified %d; expected %s",
+        name,
+        OP_NAMES[op],
+        TAILORING_NAMES[tailoring],
+        test_hex(src, src_len),
+        r.read,
+        test_hex(dst, r.written <= bound ? r.written : 0),
+        (int)r.error,
+        (int)r.modified,
+        test_hex(expected, expected_len)
       );
     }
-    free(src);
+    // A tailoring out of the values.
+    uint32_t out[NK_MAX_CASEMAP_LEN];
+    CHECK_EQ(
+      nk_encoding_case_map_code(enc, m, (nk_casemap_op_t)op, (nk_casemap_tailoring_t)4, code, out),
+      0,
+      "%s: an invalid tailoring",
+      name
+    );
   }
+  free(src);
   free(dst);
+}
+
+static void test_case_map_code(const void* arg) {
+  const charset_unit_t* unit = arg;
+  const test_codes_t* valid = test_valid_codes(unit->encoding->scheme);
+  code_sample_t codes = sample_codes(valid, coverage_of(unit, true), NULL, 0);
+  for (size_t i = 0; i < codes.count; i++) {
+    test_check_case_map_code(unit, codes.codes[i]);
+  }
   free(codes.codes);
 }
 
@@ -977,33 +1036,37 @@ static bool constant_start_by_rule(const nk_encoding_t* enc, nk_charset_mode_t m
 
 // The set made at build time agrees with the rule (and the Unicode charset
 // with nk_unicode_is_upper_or_titlecase, in every version).
-static void test_constant_start(const void* arg) {
-  const charset_unit_t* unit = arg;
+bool test_check_constant_start_code(const charset_unit_t* unit, uint32_t code) {
   const nk_encoding_t* enc = unit->encoding;
   nk_charset_mode_t m = unit->mode;
   const ink_charset_t* cs = charset_of(enc, m);
-  const test_codes_t* valid = test_valid_codes(enc->scheme);
-  code_sample_t codes = sample_codes(valid, coverage_of(unit, true), NULL, 0);
   static const uint32_t versions[] = {0x0F0000, 0x100000, 0x110000, NK_UNICODE_VERSION};
-  for (size_t i = 0; i < codes.count; i++) {
-    uint32_t code = codes.codes[i];
-    if (cs->kind == INK_CHARSET_KIND_UNICODE) {
-      for (size_t v = 0; v < sizeof(versions) / sizeof(versions[0]); v++) {
-        if (!CHECK_EQ(
-              nk_encoding_starts_constant(enc, m, code, versions[v]),
-              code <= cs->max_code && nk_unicode_is_upper_or_titlecase(code, versions[v]),
-              "%s: 0x%X in 0x%06X",
-              unit->name,
-              code,
-              versions[v]
-            )) {
-          break;
-        }
+  if (cs->kind == INK_CHARSET_KIND_UNICODE) {
+    for (size_t v = 0; v < sizeof(versions) / sizeof(versions[0]); v++) {
+      if (!CHECK_EQ(
+            nk_encoding_starts_constant(enc, m, code, versions[v]),
+            code <= cs->max_code && nk_unicode_is_upper_or_titlecase(code, versions[v]),
+            "%s: 0x%X in 0x%06X",
+            unit->name,
+            code,
+            versions[v]
+          )) {
+        return false;
       }
-      continue;
     }
-    bool expected = constant_start_by_rule(enc, m, code);
-    if (!CHECK_EQ(nk_encoding_starts_constant(enc, m, code, 0x0F0000), expected, "%s: 0x%X", unit->name, code)) {
+    return true;
+  }
+  bool expected = constant_start_by_rule(enc, m, code);
+  return CHECK_EQ(nk_encoding_starts_constant(enc, m, code, 0x0F0000), expected, "%s: 0x%X", unit->name, code);
+}
+
+static void test_constant_start(const void* arg) {
+  const charset_unit_t* unit = arg;
+  const ink_charset_t* cs = charset_of(unit->encoding, unit->mode);
+  const test_codes_t* valid = test_valid_codes(unit->encoding->scheme);
+  code_sample_t codes = sample_codes(valid, coverage_of(unit, true), NULL, 0);
+  for (size_t i = 0; i < codes.count; i++) {
+    if (!test_check_constant_start_code(unit, codes.codes[i])) {
       break;
     }
   }

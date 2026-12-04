@@ -404,9 +404,13 @@ unit_chars(const nk_encoding_t* enc, nk_charset_mode_t m, const uint8_t* p, size
   return 1;
 }
 
-static void check_characters(const char* name, const nk_encoding_t* enc, nk_charset_mode_t m, const test_buf_t* buf) {
-  const uint8_t* p = buf->bytes;
-  size_t n = buf->len;
+void test_check_grapheme_characters(
+  const char* name,
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  const uint8_t* p,
+  size_t n
+) {
   test_buf_t utf32 = {NULL, 0, 0};
   size_t* unit_at = test_xmalloc((n + 1) * sizeof(size_t));  // the index of the first character of each unit head
   bool* head = test_xcalloc(n + 1, sizeof(bool));
@@ -474,7 +478,7 @@ static void test_grapheme(const void* arg) {
     for (size_t t = 0; t < texts; t++) {
       random_text(&buf, &rng, enc, &pool, test_rng_range(&rng, 0, 40));
       check_text(name, enc, m, &buf, test_rng_next(&rng));
-      check_characters(name, enc, m, &buf);
+      test_check_grapheme_characters(name, enc, m, buf.bytes, buf.len);
     }
     // Long runs: regional indicators (odd and even, after another character),
     // emoji joined by ZWJ, consonants joined by linkers, CR LF.
@@ -495,7 +499,7 @@ static void test_grapheme(const void* arg) {
         pattern_text(&buf, enc->scheme, patterns[k].first, patterns[k].a, patterns[k].b, count);
         if (buf.len > 0) {
           check_text(name, enc, m, &buf, count);
-          check_characters(name, enc, m, &buf);
+          test_check_grapheme_characters(name, enc, m, buf.bytes, buf.len);
         }
       }
     }
@@ -506,7 +510,7 @@ static void test_grapheme(const void* arg) {
         for (size_t count = 1; count < 6; count++) {
           pattern_text(&buf, enc->scheme, UINT32_MAX, cs->sequence_codes[i], cs->sequence_codes[i], count);
           check_text(name, enc, m, &buf, count);
-          check_characters(name, enc, m, &buf);
+          test_check_grapheme_characters(name, enc, m, buf.bytes, buf.len);
         }
       }
     }

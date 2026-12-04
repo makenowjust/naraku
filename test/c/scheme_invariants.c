@@ -8,7 +8,8 @@
  * - On all the sequences of 1 and 2 bytes and on random sequences: `next`,
  *   `count`, `offset_of` and `scan` agree, the variants for valid bytes and
  *   the inline ones (`next_inline`, `length_inline`) agree with them,
- *   `invalid_span` is 0 exactly at a valid character, and `char_head` is the
+ *   `invalid_span` at each step is 0 exactly at a valid character (and the
+ *   rest of the bytes at an incomplete one), and `char_head` is the
  *   head of the containing sequence (by the definition of each scheme) and
  *   agrees with `char_head_cached` and `char_head_inline`.
  */
@@ -342,6 +343,23 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
         CHECK(r.status == NK_CHAR_INVALID && r.missing == 0, "%s: %s at %zu: status", name, hex, offset);
       }
     }
+    // `invalid_span` is 0 exactly at a valid character, the rest of the bytes
+    // at an incomplete one, and at most the longest character at an invalid one.
+    size_t span_here = nk_scheme_invalid_span(s, b + offset, n - offset);
+    if (r.status == NK_CHAR_VALID) {
+      CHECK_EQ(span_here, 0, "%s: %s at %zu: invalid_span", name, hex, offset);
+    } else if (r.status == NK_CHAR_INCOMPLETE) {
+      CHECK_EQ(span_here, n - offset, "%s: %s at %zu: invalid_span of an incomplete character", name, hex, offset);
+    } else {
+      CHECK(
+        span_here >= 1 && span_here <= n - offset && span_here <= info->max_len,
+        "%s: %s at %zu: invalid_span %zu",
+        name,
+        hex,
+        offset,
+        span_here
+      );
+    }
     // The inline length agrees: the length of a valid character, 0 for an
     // invalid unit, and minus the missing bytes for an incomplete one.
     int expected_length = r.status == NK_CHAR_VALID ? (int)r.len : r.status == NK_CHAR_INVALID ? 0 : -(int)r.missing;
@@ -397,14 +415,6 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
         i
       );
     }
-  }
-
-  // `invalid_span` is 0 exactly at a valid character.
-  size_t span = nk_scheme_invalid_span(s, b, n);
-  if (scratch->chars[0].r.status == NK_CHAR_VALID) {
-    CHECK_EQ(span, 0, "%s: %s: invalid_span", name, hex);
-  } else {
-    CHECK(span >= 1 && span <= n && span <= info->max_len, "%s: %s: invalid_span %zu", name, hex, span);
   }
 
   // `char_head`: on valid bytes, the boundaries of the forward scan; on all
@@ -491,6 +501,23 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
       }
     }
   }
+}
+
+void test_check_scheme_sequence(nk_scheme_t s, const uint8_t* b, size_t n) {
+  if (n == 0) {
+    return;
+  }
+  sequence_scratch_t scratch = {
+    test_xcalloc(n + 1, sizeof(forward_char_t)),
+    test_xcalloc(n + 1, sizeof(size_t)),
+    test_xcalloc(n + 1, sizeof(size_t)),
+    test_xcalloc((n + 1) / 64 + 1, sizeof(uint64_t)),
+  };
+  check_sequence(s, b, n, &scratch);
+  free(scratch.chars);
+  free(scratch.heads);
+  free(scratch.expected_heads);
+  free(scratch.cache_bits);
 }
 
 // ============================================================================
