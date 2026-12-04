@@ -16,14 +16,15 @@ class EngineKaguraDiffTest < Minitest::Test
   SEED = Integer(ENV.fetch('NARAKU_DIFF_SEED', '20261205'))
 
   # The characters of the strings: ASCII, a newline, characters of two and
-  # three bytes in UTF-8, and those that fold to others (`ß` to `ss`, `ſ`
-  # and `S` to `s`, `É` to `é`).
-  CHARS = %W[a b \n é あ s S ß ſ É].freeze
+  # three bytes in UTF-8, those that fold to others (`ß` to `ss`, `ſ` and `S`
+  # to `s`, `É` to `é`), and a combining character (in a grapheme cluster
+  # with the one before it).
+  CHARS = %W[a b \n é あ s S ß ſ É \u0301].freeze
 
   ATOMS = [
     'a', 'b', 'あ', 'ab', '.', '[ab]', '[^a]', '[a-cé]', '\w', '\W', '\s', '\n', '\R',
     '^', '$', '\A', '\z', '\Z', '\G', '\b', '\B', '()',
-    's', 'ss', 'ß', 'É', '[sß]', '[^ß]', '[a-zß]', '\p{Lu}', '\P{Ll}', '\K'
+    's', 'ss', 'ß', 'É', '[sß]', '[^ß]', '[a-zß]', '\p{Lu}', '\P{Ll}', '\K', '\X', '\y', '\Y'
   ].freeze
 
   QUANTIFIERS = ['*', '+', '?', '{0,2}', '{1,3}', '{2}', '{2,}'].freeze
@@ -31,7 +32,8 @@ class EngineKaguraDiffTest < Minitest::Test
 
   # A random pattern (as its source) of `depth` levels of nesting at most.
   # The groups of a pattern are all named (`a`) or all numbered, and its
-  # references and conditions refer to the groups before them.
+  # references and conditions refer to the groups before them. Some patterns
+  # make `\y` and `\Y` the boundaries of the grapheme clusters.
   class PatternGenerator
     def initialize(random)
       @random = random
@@ -40,7 +42,8 @@ class EngineKaguraDiffTest < Minitest::Test
     def pattern
       @named = @random.rand(2).zero?
       @groups = 0
-      alternation(3)
+      switch = @random.rand(3).zero? ? '(*grapheme_cluster_boundaries)' : ''
+      "#{switch}#{alternation(3)}"
     end
 
     private

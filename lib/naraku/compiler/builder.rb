@@ -81,6 +81,7 @@ module Naraku
         when :char_type then read_set(block, @char_sets.of_node(node))
         when :char_prop, :char_class then build_char_set(node, block)
         when :dot then read(block, node[:allows_newline] ? :any : :any_but_newline)
+        when :grapheme_cluster then read(block, :grapheme_cluster, mode_of(node))
         when :newline then build_newline(block)
         when :assertion then build_assertion(node, block)
         when :quantifier then build_quantifier(node, block)
@@ -137,7 +138,10 @@ module Naraku
       end
 
       # The case folding of the node, for the instructions.
-      def fold_of(node) = @ir.fold([Encoding::MODES.fetch(node[:charset_mode]), *node[:case_fold].to_ext])
+      def fold_of(node) = @ir.fold([mode_of(node), *node[:case_fold].to_ext])
+
+      # The charset mode of the node, as the value of the C API.
+      def mode_of(node) = Encoding::MODES.fetch(node[:charset_mode])
 
       # Reads the bytes `bytes`, a set of characters, or one of the other
       # characters (`kind`: `:any`, `:any_but_newline`), in the direction.
@@ -214,6 +218,9 @@ module Naraku
         elsif %i[word_boundary non_word_boundary].include?(type)
           word = @ir.set(@char_sets.word(node[:charset_mode], node[:is_ascii_only]))
           @ir.add_op(block, [type == :word_boundary ? :word_boundary : :not_word_boundary, word])
+        elsif %i[grapheme_boundary non_grapheme_boundary].include?(type)
+          op = type == :grapheme_boundary ? :grapheme_boundary : :not_grapheme_boundary
+          @ir.add_op(block, [op, mode_of(node)])
         else
           raise NotImplementedError, "assertion #{type}"
         end

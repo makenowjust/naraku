@@ -15,13 +15,17 @@ module Naraku
     # - `[:set, set]`: reads a character of the set `set`;
     # - `[:any]`, `[:any_but_newline]`: reads a character (other than the
     #   newline);
+    # - `[:grapheme_cluster, mode]`: reads up to the next boundary of the
+    #   grapheme clusters by the charset of `mode` (`\X`);
     # - `[:str_fold, fold_str, fold]`: reads the characters whose case
     #   foldings by `fold`, joined, are the codes of `fold_str`;
     # - `[:str_back, str]`, `[:set_back, set]`, `[:any_back]`,
-    #   `[:any_but_newline_back]`, `[:str_fold_back, fold_str, fold]`: the
-    #   same, read backward (in a lookbehind);
+    #   `[:any_but_newline_back]`, `[:str_fold_back, fold_str, fold]`,
+    #   `[:grapheme_cluster_back, mode]`: the same, read backward (in a
+    #   lookbehind);
     # - `[:assert, kind]`: `kind` of `ASSERTIONS`;
     # - `[:word_boundary, set]`, `[:not_word_boundary, set]`;
+    # - `[:grapheme_boundary, mode]`, `[:not_grapheme_boundary, mode]`;
     # - `[:capture_begin, group]`, `[:capture_end, group]`,
     #   `[:capture_end_back, group]` (a group read backward);
     # - `[:back_ref, groups]`, `[:back_ref_back, groups]`: reads the string of

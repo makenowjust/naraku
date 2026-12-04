@@ -27,6 +27,7 @@ module EngineInsns
     repeat: 'the index of a repetition of the program',
     atomic: 'the index of a register of an atomic group',
     look: 'the index of the registers of a lookaround',
+    mode: 'a charset mode (`nk_charset_mode_t`)',
   }.freeze
 
   MAX_OPERANDS = 3
@@ -49,6 +50,8 @@ module EngineInsns
     insn(:set, { set: :set }, 'Reads a character of `set`.'),
     insn(:any, {}, 'Reads a character.'),
     insn(:any_but_newline, {}, 'Reads a character other than the newline (U+000A).'),
+    insn(:grapheme_cluster, { mode: :mode },
+         'Reads up to the next boundary of the grapheme clusters of the string, by the charset of `mode` (`\X`).'),
     insn(:str_fold, { str: :fold_str, fold: :fold },
          'Reads the characters whose case foldings by `fold`, joined, are `str` (not empty).'),
 
@@ -58,6 +61,9 @@ module EngineInsns
     insn(:set_back, { set: :set }, 'Reads a character of `set` backward.'),
     insn(:any_back, {}, 'Reads a character backward.'),
     insn(:any_but_newline_back, {}, 'Reads a character other than the newline (U+000A) backward.'),
+    insn(:grapheme_cluster_back, { mode: :mode },
+         'Reads backward up to the previous boundary of the grapheme clusters of the string, by the charset of ' \
+         '`mode`.'),
     insn(:str_fold_back, { str: :fold_str, fold: :fold },
          'Reads backward the characters whose case foldings by `fold`, joined, are `str` (not empty).'),
 
@@ -71,6 +77,10 @@ module EngineInsns
     insn(:word_boundary, { word: :set },
          'Between a character of `word` and one that is not (or an end of the string) (`\b`).'),
     insn(:not_word_boundary, { word: :set }, 'Not between a character of `word` and one that is not (`\B`).'),
+    insn(:grapheme_boundary, { mode: :mode },
+         'At a boundary of the grapheme clusters of the string, by the charset of `mode` (`\y`).'),
+    insn(:not_grapheme_boundary, { mode: :mode },
+         'Not at a boundary of the grapheme clusters of the string, by the charset of `mode` (`\Y`).'),
 
     # Captures
     insn(:capture_begin, { group: :capture },
@@ -78,7 +88,7 @@ module EngineInsns
     insn(:capture_end, { group: :capture }, 'Leaves the group: sets it, from where it began to the current position.'),
     insn(:capture_end_back, { group: :capture },
          'Leaves the group read backward: sets it, from the current position to where it began.'),
-    insn(:keep, {}, 'Moves the beginning of the match to the current position (`\\K`).'),
+    insn(:keep, {}, 'Moves the beginning of the match to the current position (`\K`).'),
     # Back references. Each tries the groups of `groups` in order: it reads
     # the string of the first that is set and whose string it can read, and
     # does not come back to try the others.

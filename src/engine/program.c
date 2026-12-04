@@ -81,6 +81,8 @@ static bool operand_valid(const ink_program_t* prog, uint8_t kind, uint32_t valu
       return value < prog->num_atomics;
     case INK_OPERAND_LOOK:
       return value < prog->num_looks;
+    case INK_OPERAND_MODE:
+      return value <= NK_CHARSET_CONSISTENT;
   }
   return false;
 }

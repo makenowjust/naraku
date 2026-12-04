@@ -94,6 +94,11 @@ struct ink_matching_state {
   // (`SIZE_MAX` for none).
   size_t step_limit;
   size_t stack_limit;
+  // The boundaries of the grapheme clusters of the string of a matching, by
+  // the charset of each mode: their caches, and the storage of each.
+  nk_grapheme_cache_t graphemes[2];
+  uint64_t* grapheme_bits[2];
+  size_t grapheme_bits_cap[2];
 };
 
 #define INITIAL_CAP 64
@@ -123,6 +128,9 @@ void ink_matching_state_free(ink_matching_state_t* state) {
   NARAKU_XFREE_SIZED(state->choices, state->choices_cap * sizeof(choice_t));
   NARAKU_XFREE_SIZED(state->trail, state->trail_cap * sizeof(trail_t));
   NARAKU_XFREE_SIZED(state->regs, state->regs_cap * sizeof(size_t));
+  for (size_t m = 0; m < 2; m++) {
+    NARAKU_XFREE_SIZED(state->grapheme_bits[m], state->grapheme_bits_cap[m] * sizeof(uint64_t));
+  }
   NARAKU_XFREE_SIZED(state, sizeof(*state));
 }
 
@@ -295,6 +303,35 @@ word_boundary(const ink_code_set_t* word, nk_scheme_t s, bool ascii, const uint8
   size_t clen;
   bool after = pos < len && set_has(word, read_char(s, ascii, str, len, pos, &clen));
   return before != after;
+}
+
+// The cache of the boundaries of the grapheme clusters of the string of `len`
+// bytes by the charset of `m`, made at its first question in a matching
+// (`ready`): with the storage for all the positions of the string.
+static nk_error_t
+grapheme_cache(ink_matching_state_t* st, nk_charset_mode_t m, size_t len, bool* ready, nk_grapheme_cache_t** out) {
+  if (!ready[m]) {
+    size_t words = len / 64 + 1;
+    if (st->grapheme_bits_cap[m] < words) {
+      if (words > SIZE_MAX / sizeof(uint64_t)) {
+        return NK_ERR_MEMORY_ALLOCATION_FAILED;
+      }
+      uint64_t* bits = NARAKU_XREALLOC_SIZED(
+        st->grapheme_bits[m],
+        words * sizeof(uint64_t),
+        st->grapheme_bits_cap[m] * sizeof(uint64_t)
+      );
+      if (bits == NULL) {
+        return NK_ERR_MEMORY_ALLOCATION_FAILED;
+      }
+      st->grapheme_bits[m] = bits;
+      st->grapheme_bits_cap[m] = words;
+    }
+    nk_grapheme_cache_init(&st->graphemes[m], st->grapheme_bits[m], st->grapheme_bits_cap[m]);
+    ready[m] = true;
+  }
+  *out = &st->graphemes[m];
+  return NK_SUCCESS;
 }
 
 // ============================================================================
@@ -493,6 +530,10 @@ static nk_error_t run(
   size_t ttop = 0;
   size_t steps_left = st->step_limit;
   nk_error_t err = NK_SUCCESS;
+  // Whether the cache of the boundaries of the grapheme clusters by each
+  // mode is made for the string.
+  bool grapheme_ready[2] = {false, false};
+  nk_grapheme_cache_t* graphemes;
 
   for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {
     caps[i] = INK_UNSET;
@@ -679,6 +720,18 @@ static nk_error_t run(
     NEXT();
   }
 
+  INSN(GRAPHEME_CLUSTER) {
+    if (pos >= len) {
+      goto fail;
+    }
+    nk_charset_mode_t m = (nk_charset_mode_t)ARG(GRAPHEME_CLUSTER, MODE);
+    if ((err = grapheme_cache(st, m, len, grapheme_ready, &graphemes)) != NK_SUCCESS) {
+      goto error;
+    }
+    pos = nk_encoding_grapheme_next_boundary(enc, m, str, len, pos, graphemes);
+    NEXT();
+  }
+
   INSN(STR_BACK) {
     const ink_bytes_t* bytes = &prog->strs[ARG(STR_BACK, STR)];
     size_t n = bytes->len;
@@ -710,6 +763,18 @@ static nk_error_t run(
       k -= n;
       pos = head;
     } while (k > 0);
+    NEXT();
+  }
+
+  INSN(GRAPHEME_CLUSTER_BACK) {
+    if (pos == 0) {
+      goto fail;
+    }
+    nk_charset_mode_t m = (nk_charset_mode_t)ARG(GRAPHEME_CLUSTER_BACK, MODE);
+    if ((err = grapheme_cache(st, m, len, grapheme_ready, &graphemes)) != NK_SUCCESS) {
+      goto error;
+    }
+    pos = nk_encoding_grapheme_prev_boundary(enc, m, str, len, pos, graphemes);
     NEXT();
   }
 
@@ -802,6 +867,28 @@ static nk_error_t run(
 
   INSN(NOT_WORD_BOUNDARY) {
     if (word_boundary(&prog->sets[ARG(NOT_WORD_BOUNDARY, WORD)], s, ascii, str, len, pos)) {
+      goto fail;
+    }
+    NEXT();
+  }
+
+  INSN(GRAPHEME_BOUNDARY) {
+    nk_charset_mode_t m = (nk_charset_mode_t)ARG(GRAPHEME_BOUNDARY, MODE);
+    if ((err = grapheme_cache(st, m, len, grapheme_ready, &graphemes)) != NK_SUCCESS) {
+      goto error;
+    }
+    if (!nk_encoding_grapheme_is_boundary(enc, m, str, len, pos, graphemes)) {
+      goto fail;
+    }
+    NEXT();
+  }
+
+  INSN(NOT_GRAPHEME_BOUNDARY) {
+    nk_charset_mode_t m = (nk_charset_mode_t)ARG(NOT_GRAPHEME_BOUNDARY, MODE);
+    if ((err = grapheme_cache(st, m, len, grapheme_ready, &graphemes)) != NK_SUCCESS) {
+      goto error;
+    }
+    if (nk_encoding_grapheme_is_boundary(enc, m, str, len, pos, graphemes)) {
       goto fail;
     }
     NEXT();
