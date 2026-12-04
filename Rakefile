@@ -461,7 +461,18 @@ end
 desc 'Generate the headers whose inputs have changed (all with FORCE=1; JOBS=N processes)'
 task(generate: 'data:mappings') { codegen }
 
+desc 'Download the data that are not in the repository (data:unicode and data:mappings)'
+task data: %w[data:unicode data:mappings]
+
 namespace :data do
+  desc 'Download the UCD of the versions of Unicode that are missing into data/unicode (tools/download_ucd.rb)'
+  task :unicode do
+    missing = [UNICODE_VERSION, *UNICODE_OLDER_VERSIONS].reject do |version|
+      File.exist?("data/unicode/#{version}/ucd/UnicodeData.txt")
+    end
+    sh 'ruby', 'tools/download_ucd.rb', *missing unless missing.empty?
+  end
+
   # The mapping tables that the repository does not contain (their terms do
   # not allow redistributing them, or state no terms; see COPYRIGHT).
   desc 'Download the mapping tables that are not in the repository into data/mappings (tools/download_mappings.rb)'
