@@ -652,7 +652,7 @@ static nk_error_t run(
   init_frame(prog, layout, regs + frame);
 
 #define UNLIKELY(cond) (!NARAKU_LIKELY(!(cond)))
-#define PUSH_CHOICE(target, at)                                                                       \
+#define PUSH_BOTTOM(target, at)                                                                       \
   do {                                                                                                \
     if (UNLIKELY(ctop == choices_cap)) {                                                              \
       if ((err = grow(st, (void**)&st->choices, &st->choices_cap, sizeof(choice_t))) != NK_SUCCESS) { \
@@ -665,6 +665,15 @@ static nk_error_t run(
     choices[ctop].pos = (at);                                                                         \
     choices[ctop].trail = ttop;                                                                       \
     ctop++;                                                                                           \
+  } while (0)
+
+// Each choice pushed is a step: a backtrack comes back to one. The bottom
+// choice of a try is not (the tries of a search are as many as the
+// positions).
+#define PUSH_CHOICE(target, at)  \
+  do {                           \
+    STEP();                      \
+    PUSH_BOTTOM((target), (at)); \
   } while (0)
 
 #define PUSH_TRAIL(k, i, va, vb, vc)                                                             \
@@ -716,7 +725,7 @@ static nk_error_t run(
     DISPATCH(); \
   } while (0)
 
-  PUSH_CHOICE(bottom, start);
+  PUSH_BOTTOM(bottom, start);
   DISPATCH();
   VM_BEGIN
 
@@ -1437,7 +1446,7 @@ static nk_error_t run(
     read_char(s, ascii, str, len, pos, &clen);
     pos += clen;
     start = pos;
-    PUSH_CHOICE(bottom, start);
+    PUSH_BOTTOM(bottom, start);
     pc = insns;
     DISPATCH();
   }
@@ -1451,8 +1460,8 @@ static nk_error_t run(
 
 fail:
   // The bottom choice is never taken away: the heights of the atomic groups
-  // and of the lookarounds are above it.
-  STEP();
+  // and of the lookarounds are above it. A backtrack is not a step: the push
+  // of the choice was.
   {
     const choice_t* c = &choices[--ctop];
     while (ttop > c->trail) {
@@ -1508,6 +1517,7 @@ error:
 #undef LOAD_REGS
 #undef LOAD_FRAME
 #undef PUSH_CHOICE
+#undef PUSH_BOTTOM
 #undef PUSH_TRAIL
 #undef INSN
 #undef DISPATCH

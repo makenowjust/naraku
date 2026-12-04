@@ -66,10 +66,12 @@ pattern, because the limits can be changed.
   the same limit, without an error. Setting of the implementation:
   `(**max_nfa_size=...)`.
 - `max_match_steps`: The most steps of a search (or a matching from one position): the
-  backtracks, and the moves in the program to other places than the next
-  instruction. Each loop of a matching takes a step, so that a matching
-  stops under this limit, also one whose loop does not end. `SIZE_MAX` (the
-  default) does not check it.
+  choices pushed to come back to (each backtrack comes back to one; the
+  moves of a search to the next position are not counted), and the moves
+  in the program to other places than the next instruction. Each loop of a
+  matching takes a step, so that a matching stops under this limit, also
+  one whose loop does not end. `SIZE_MAX` (the default) does not check
+  it.
 - `max_match_stack_size`: The most memory of the stacks of a matching (of the choices to come back
   to, and of the changes to undo), in bytes. `SIZE_MAX` does not check it.
 
