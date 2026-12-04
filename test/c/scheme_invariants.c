@@ -6,8 +6,9 @@
  *   as valid characters) encodes to its bytes and back, and no other code
  *   encodes.
  * - On all the sequences of 1 and 2 bytes and on random sequences: `next`,
- *   `count`, `offset_of` and `scan` agree, the variants for valid bytes and
- *   the inline ones (`next_inline`, `length_inline`) agree with them,
+ *   `count`, `offset_of` and `scan` agree, the variants for valid bytes,
+ *   `length` and the inline ones (`next_inline`, `length_inline`) agree with
+ *   them,
  *   `invalid_span` at each step is 0 exactly at a valid character (and the
  *   rest of the bytes at an incomplete one), and `char_head` is the
  *   head of the containing sequence (by the definition of each scheme) and
@@ -360,9 +361,19 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
         span_here
       );
     }
-    // The inline length agrees: the length of a valid character, 0 for an
-    // invalid unit, and minus the missing bytes for an incomplete one.
+    // The length and the inline length agree: the length of a valid
+    // character, 0 for an invalid unit, and minus the missing bytes for an
+    // incomplete one.
     int expected_length = r.status == NK_CHAR_VALID ? (int)r.len : r.status == NK_CHAR_INVALID ? 0 : -(int)r.missing;
+    CHECK(
+      nk_scheme_length(s, b + offset, n - offset) == expected_length,
+      "%s: %s at %zu: nk_scheme_length is %d, not %d",
+      name,
+      hex,
+      offset,
+      nk_scheme_length(s, b + offset, n - offset),
+      expected_length
+    );
     CHECK(
       nk_scheme_length_inline(s, b + offset, n - offset) == expected_length,
       "%s: %s at %zu: nk_scheme_length_inline is %d, not %d",

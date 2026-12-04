@@ -261,6 +261,25 @@ NARAKU_EXPORTED_DATA const int8_t nk_scheme_utf_8_width[256];
 
 (No description.)
 
+## `nk_scheme_shift_jis_first_bytes`
+
+```c
+NARAKU_EXPORTED_DATA const int8_t nk_scheme_shift_jis_first_bytes[256];
+```
+
+The kinds of the first bytes of Shift_JIS, for the inline decoding below:
+2 for a first byte of a double-byte character, 1 for a single-byte
+character and 0 for an invalid byte.
+
+## `nk_scheme_shift_jis_second_bytes`
+
+```c
+NARAKU_EXPORTED_DATA const int8_t nk_scheme_shift_jis_second_bytes[256];
+```
+
+The kinds of the second bytes of Shift_JIS: 2 for a second byte of a
+double-byte character and 0 for the others.
+
 ## `nk_scheme_utf_8_next_inline`
 
 ```c
@@ -293,23 +312,37 @@ An inline version of `nk_scheme_next` for hot loops. It decides ASCII bytes
 of ASCII-compatible schemes, the bytes of `NK_SCHEME_SINGLE_BYTE`, and UTF-8
 without a function call, and calls `nk_scheme_next` for the others.
 
+## `nk_scheme_length`
+
+```c
+int nk_scheme_length(nk_scheme_t s, const uint8_t* p, size_t n);
+```
+
+The length of the character at `p` (`n` >= 1 bytes) without its code: the
+length of a valid character, 0 for an invalid one (its unit is the minimal
+unit of `nk_scheme_next`), or minus the number of the missing bytes for an
+incomplete one. It agrees with `nk_scheme_next`; `nk_scheme_length_inline`
+calls it for the characters that it does not decide inline.
+
+`n` must be at least 1.
+
 ## `nk_scheme_length_inline`
 
 ```c
 NARAKU_INLINE int nk_scheme_length_inline(nk_scheme_t s, const uint8_t* p, size_t n);
 ```
 
-The length of the character at `p` (`n` >= 1 bytes) without its code,
-inline for hot loops (the length functions of a host, as Onigmo's
-mbc_enc_len): the length of a valid character, 0 for an invalid one (its
-unit is the minimal unit of `nk_scheme_next`), or minus the number of the
-missing bytes for an incomplete one. It agrees with `nk_scheme_next`.
+`nk_scheme_length` inline for hot loops (the length functions of a host, as
+Onigmo's mbc_enc_len).
 
 It decides the common characters and the common invalid units of each
-scheme with plain comparisons of the bytes, and takes `nk_scheme_next` for
-the others (the SS2/SS3 sequences of EUC-JP and EUC-TW, the four-byte
-characters of GB18030, the private character sets of Emacs-Mule and so on).
-`s` should be a constant at the call, so that the other schemes fold away.
+scheme with plain comparisons of the bytes (and the tables of the bytes of
+Shift_JIS), and calls `nk_scheme_length` for the others (the SS3 sequences
+of EUC-JP, the SS2 sequences of EUC-TW, the four-byte characters of
+GB18030, the private character sets of Emacs-Mule and so on). The call
+returns its result as it is, so a caller needs no stack frame on the paths
+that decide inline. `s` should be a constant at the call, so that the other
+schemes fold away.
 
 ## `nk_scheme_next_valid`
 

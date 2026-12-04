@@ -4,7 +4,7 @@
 
 ## `NARAKU_*`
 
-7 macros without a description.
+8 macros without a description.
 
 ```c
 #define NARAKU_EXPORTED_FUNCTION
@@ -14,9 +14,10 @@
 #define NARAKU_FALLTHROUGH __attribute__((fallthrough))
 #define NARAKU_INLINE static inline __attribute__((always_inline))
 #define NARAKU_LIKELY(cond) __builtin_expect(!!(cond), 1)
+#define NARAKU_PROBABLY(cond) __builtin_expect_with_probability(!!(cond), 1, 0.6)
 ```
 
 ## Declarations without a description
 
-- `NARAKU_*` (7 macros)
+- `NARAKU_*` (8 macros)
 

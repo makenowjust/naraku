@@ -203,6 +203,19 @@ NARAKU_EXPORTED_DATA const int8_t nk_scheme_utf_8_trans[][256];
 NARAKU_EXPORTED_DATA const int8_t nk_scheme_utf_8_width[256];
 
 /**
+ * The kinds of the first bytes of Shift_JIS, for the inline decoding below:
+ * 2 for a first byte of a double-byte character, 1 for a single-byte
+ * character and 0 for an invalid byte.
+ */
+NARAKU_EXPORTED_DATA const int8_t nk_scheme_shift_jis_first_bytes[256];
+
+/**
+ * The kinds of the second bytes of Shift_JIS: 2 for a second byte of a
+ * double-byte character and 0 for the others.
+ */
+NARAKU_EXPORTED_DATA const int8_t nk_scheme_shift_jis_second_bytes[256];
+
+/**
  * `nk_scheme_next` of `NK_SCHEME_UTF_8`, inline for hot loops (to be as fast
  * as Onigmo's macros).
  */
@@ -275,16 +288,21 @@ NARAKU_INLINE nk_char_t nk_scheme_utf_8_next_inline(const uint8_t* p, size_t n) 
  * branches here into selects, and the caller then waits for the loads.
  */
 NARAKU_INLINE int nk_scheme_utf_8_length_inline(const uint8_t* p, size_t n) {
-  // The automaton, unrolled as Onigmo's mbc_enc_len. The length of a valid
-  // character is returned on a branch of its own (NARAKU_LIKELY), not
+  // ASCII by the byte itself, on the path that falls through to its return
+  // (NARAKU_PROBABLY): a loop over mostly ASCII text takes no branch here,
+  // and a misprediction between ASCII and the others is resolved by the byte
+  // without the table.
+  uint8_t b0 = p[0];
+  if (NARAKU_PROBABLY(b0 < 0x80)) {
+    return 1;
+  }
+  // The automaton, unrolled as Onigmo's mbc_enc_len, from a first byte that
+  // is not ASCII (the first state is not an accepting one). The length of a
+  // valid character is returned on a branch of its own (NARAKU_LIKELY), not
   // selected by the state: a caller that advances by it then does not wait
   // for the loads of the automaton.
-  uint8_t b0 = p[0];
   int8_t state = nk_scheme_utf_8_trans[0][b0];
   if (state < 0) {
-    if (NARAKU_LIKELY(state == NK_UTF_8_TRANS_ACCEPT)) {
-      return 1;
-    }
     return 0;
   }
   if (n == 1) {
@@ -435,17 +453,29 @@ NARAKU_INLINE nk_char_t nk_scheme_next_inline(nk_scheme_t s, const uint8_t* p, s
 }
 
 /**
- * The length of the character at `p` (`n` >= 1 bytes) without its code,
- * inline for hot loops (the length functions of a host, as Onigmo's
- * mbc_enc_len): the length of a valid character, 0 for an invalid one (its
- * unit is the minimal unit of `nk_scheme_next`), or minus the number of the
- * missing bytes for an incomplete one. It agrees with `nk_scheme_next`.
+ * The length of the character at `p` (`n` >= 1 bytes) without its code: the
+ * length of a valid character, 0 for an invalid one (its unit is the minimal
+ * unit of `nk_scheme_next`), or minus the number of the missing bytes for an
+ * incomplete one. It agrees with `nk_scheme_next`; `nk_scheme_length_inline`
+ * calls it for the characters that it does not decide inline.
+ *
+ * `n` must be at least 1.
+ */
+NARAKU_EXPORTED_FUNCTION
+int nk_scheme_length(nk_scheme_t s, const uint8_t* p, size_t n);
+
+/**
+ * `nk_scheme_length` inline for hot loops (the length functions of a host, as
+ * Onigmo's mbc_enc_len).
  *
  * It decides the common characters and the common invalid units of each
- * scheme with plain comparisons of the bytes, and takes `nk_scheme_next` for
- * the others (the SS2/SS3 sequences of EUC-JP and EUC-TW, the four-byte
- * characters of GB18030, the private character sets of Emacs-Mule and so on).
- * `s` should be a constant at the call, so that the other schemes fold away.
+ * scheme with plain comparisons of the bytes (and the tables of the bytes of
+ * Shift_JIS), and calls `nk_scheme_length` for the others (the SS3 sequences
+ * of EUC-JP, the SS2 sequences of EUC-TW, the four-byte characters of
+ * GB18030, the private character sets of Emacs-Mule and so on). The call
+ * returns its result as it is, so a caller needs no stack frame on the paths
+ * that decide inline. `s` should be a constant at the call, so that the other
+ * schemes fold away.
  */
 NARAKU_INLINE int nk_scheme_length_inline(nk_scheme_t s, const uint8_t* p, size_t n) {
   if (s == NK_SCHEME_SINGLE_BYTE) {
@@ -455,9 +485,33 @@ NARAKU_INLINE int nk_scheme_length_inline(nk_scheme_t s, const uint8_t* p, size_
     return nk_scheme_utf_8_length_inline(p, n);
   }
   uint8_t b = p[0];
+  if (s == NK_SCHEME_SHIFT_JIS) {
+    // By the kind of the first byte: a single-byte character (ASCII and the
+    // katakana A1..DF) on the path that falls through to its return, as ASCII
+    // in UTF-8; a first byte (81..9F, E0..FC) and a second byte (40..7E,
+    // 80..FC); or an invalid byte (80, A0, FD..FF).
+    int8_t kind = nk_scheme_shift_jis_first_bytes[b];
+    if (NARAKU_PROBABLY(kind == 1)) {
+      return 1;
+    }
+    if (NARAKU_LIKELY(kind == 2)) {
+      if (n < 2) {
+        return -1;
+      }
+      if (NARAKU_LIKELY(nk_scheme_shift_jis_second_bytes[p[1]] == 2)) {
+        return 2;
+      }
+      return 0;
+    }
+    return 0;
+  }
+  // ASCII in the ASCII-compatible schemes, on the path that falls through to
+  // its return, as in UTF-8.
   if (
-    b < 0x80 && s != NK_SCHEME_UTF_16LE && s != NK_SCHEME_UTF_16BE && s != NK_SCHEME_UTF_32LE &&
-    s != NK_SCHEME_UTF_32BE && s != NK_SCHEME_WTF_16LE && s != NK_SCHEME_WTF_16BE
+    NARAKU_PROBABLY(
+      b < 0x80 && s != NK_SCHEME_UTF_16LE && s != NK_SCHEME_UTF_16BE && s != NK_SCHEME_UTF_32LE &&
+      s != NK_SCHEME_UTF_32BE && s != NK_SCHEME_WTF_16LE && s != NK_SCHEME_WTF_16BE
+    )
   ) {
     return 1;
   }
@@ -465,9 +519,9 @@ NARAKU_INLINE int nk_scheme_length_inline(nk_scheme_t s, const uint8_t* p, size_
     return 0;
   }
   if (s == NK_SCHEME_EUC_JP || s == NK_SCHEME_EUC_KR || s == NK_SCHEME_EUC_TW) {
-    // A first byte A1..FE and a second byte A1..FE. The single shifts 8E (and
-    // 8F in EUC-JP) take nk_scheme_next; the other bytes are invalid.
-    if (b >= 0xA1 && b <= 0xFE) {
+    // A first byte A1..FE and a second byte A1..FE, on the path that falls
+    // through (NARAKU_LIKELY).
+    if (NARAKU_LIKELY(b >= 0xA1 && b <= 0xFE)) {
       if (n < 2) {
         return -1;
       }
@@ -476,7 +530,21 @@ NARAKU_INLINE int nk_scheme_length_inline(nk_scheme_t s, const uint8_t* p, size_
       }
       return 0;
     }
-    if (!((b == 0x8E && s != NK_SCHEME_EUC_KR) || (b == 0x8F && s == NK_SCHEME_EUC_JP))) {
+    // The single shift 8E in EUC-JP (the katakana of JIS X 0201) and a byte
+    // A1..FE, apart from the condition above: with it, GCC branches over this
+    // test on the common characters.
+    if (b == 0x8E && s == NK_SCHEME_EUC_JP) {
+      if (n < 2) {
+        return -1;
+      }
+      if (NARAKU_LIKELY(p[1] >= 0xA1 && p[1] <= 0xFE)) {
+        return 2;
+      }
+      return 0;
+    }
+    // The single shifts of the longer sequences, 8F in EUC-JP and 8E in
+    // EUC-TW, take nk_scheme_length; the other bytes are invalid.
+    if (!((b == 0x8E && s == NK_SCHEME_EUC_TW) || (b == 0x8F && s == NK_SCHEME_EUC_JP))) {
       return 0;
     }
   } else if (s == NK_SCHEME_GBK || s == NK_SCHEME_GB18030) {
@@ -526,28 +594,46 @@ NARAKU_INLINE int nk_scheme_length_inline(nk_scheme_t s, const uint8_t* p, size_
       return 2;
     }
     return 0;
-  } else if (s == NK_SCHEME_SHIFT_JIS) {
-    // The single-byte katakana A1..DF; a first byte 81..9F or E0..FC and a
-    // second byte 40..7E or 80..FC (the other bytes take nk_scheme_next).
-    if (b >= 0xA1 && b <= 0xDF) {
-      return 1;
-    }
-    if ((b >= 0x81 && b <= 0x9F) || (b >= 0xE0 && b <= 0xFC)) {
+  } else if (s == NK_SCHEME_EMACS_MULE) {
+    // The official character sets: a leading code 81..8F and one byte, or
+    // 90..99 and two bytes (A0..FF). The private ones (9A..9D) take
+    // nk_scheme_length; the other bytes are invalid.
+    if (b >= 0x81 && b <= 0x8F) {
       if (n < 2) {
         return -1;
       }
-      uint8_t t = p[1];
-      if (NARAKU_LIKELY(t >= 0x40 && t <= 0xFC && t != 0x7F)) {
+      if (NARAKU_LIKELY(p[1] >= 0xA0)) {
         return 2;
       }
       return 0;
     }
+    if (b >= 0x90 && b <= 0x99) {
+      if (n < 2) {
+        return -2;
+      }
+      if (p[1] < 0xA0) {
+        return 0;
+      }
+      if (n < 3) {
+        return -1;
+      }
+      if (NARAKU_LIKELY(p[2] >= 0xA0)) {
+        return 3;
+      }
+      return 0;
+    }
+    if (b < 0x9A || b > 0x9D) {
+      return 0;
+    }
+  } else if (s == NK_SCHEME_UTF_16LE || s == NK_SCHEME_UTF_16BE || s == NK_SCHEME_UTF_32LE || s == NK_SCHEME_UTF_32BE) {
+    // The code units decided by nk_scheme_next_inline.
+    nk_char_t r = nk_scheme_next_inline(s, p, n);
+    if (r.status == NK_CHAR_VALID) {
+      return r.len;
+    }
+    return r.status == NK_CHAR_INVALID ? 0 : -(int)r.missing;
   }
-  nk_char_t r = nk_scheme_next_inline(s, p, n);
-  if (r.status == NK_CHAR_VALID) {
-    return r.len;
-  }
-  return r.status == NK_CHAR_INVALID ? 0 : -(int)r.missing;
+  return nk_scheme_length(s, p, n);
 }
 
 /**

@@ -173,7 +173,7 @@ const int8_t nk_scheme_utf_8_trans[][256] = {
 #undef A
 #undef F
 
-const int8_t ink_scheme_shift_jis_first_bytes[256] = {
+const int8_t nk_scheme_shift_jis_first_bytes[256] = {
   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
@@ -183,7 +183,7 @@ const int8_t ink_scheme_shift_jis_first_bytes[256] = {
   1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0,
 };
 
-const int8_t ink_scheme_shift_jis_second_bytes[256] = {
+const int8_t nk_scheme_shift_jis_second_bytes[256] = {
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
   2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
@@ -218,14 +218,14 @@ static nk_char_t utf_8_next(const uint8_t* p, size_t n) {
 
 static nk_char_t shift_jis_next(const uint8_t* p, size_t n) {
   uint8_t b0 = p[0];
-  switch (ink_scheme_shift_jis_first_bytes[b0]) {
+  switch (nk_scheme_shift_jis_first_bytes[b0]) {
     case 1:
       return char_valid(b0, 1);
     case 2:
       if (n == 1) {
         return char_incomplete(1);
       }
-      if (ink_scheme_shift_jis_second_bytes[p[1]] == 2) {
+      if (nk_scheme_shift_jis_second_bytes[p[1]] == 2) {
         return char_valid(((uint32_t)b0 << 8) | p[1], 2);
       }
       return char_invalid();
@@ -549,6 +549,14 @@ nk_char_t nk_scheme_next(nk_scheme_t s, const uint8_t* p, size_t n) {
     default:
       return char_invalid();
   }
+}
+
+int nk_scheme_length(nk_scheme_t s, const uint8_t* p, size_t n) {
+  nk_char_t r = nk_scheme_next(s, p, n);
+  if (r.status == NK_CHAR_VALID) {
+    return (int)r.len;
+  }
+  return r.status == NK_CHAR_INVALID ? 0 : -(int)r.missing;
 }
 
 uint32_t nk_scheme_next_valid(nk_scheme_t s, const uint8_t* p, size_t n, size_t* out_len) {
