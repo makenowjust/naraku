@@ -1039,6 +1039,60 @@ static nk_error_t parse_light(light_parser_t* light) {
   return parser->warnings_error;
 }
 
+// Sorts the errors recovered from by their places (`offset`), keeping the
+// order in which they were found at the same place: they are found out of
+// that order when an error is reported at the end of what it is about (e.g.,
+// a group not closed), and the errors of the references are found after
+// parsing. A merge sort, with a buffer in the arena.
+static nk_error_t sort_errors_by_offset(nk_parser_t* parser) {
+  size_t n = parser->errors_len;
+  bool is_sorted = true;
+  for (size_t i = 1; is_sorted && i < n; i++) {
+    is_sorted = parser->errors[i - 1].offset <= parser->errors[i].offset;
+  }
+  if (is_sorted) {
+    return NK_SUCCESS;
+  }
+
+  if (n > SIZE_MAX / sizeof(nk_parser_error_t)) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  nk_parser_error_t* buffer = NULL;
+  nk_error_t err = ink_arena_alloc(&parser->arena, n * sizeof(nk_parser_error_t), (void**)&buffer);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  nk_parser_error_t* src = parser->errors;
+  nk_parser_error_t* dst = buffer;
+  for (size_t width = 1; width < n; width *= 2) {
+    for (size_t lo = 0; lo < n; lo += 2 * width) {
+      size_t mid = n - lo > width ? lo + width : n;
+      size_t hi = n - mid > width ? mid + width : n;
+      size_t i = lo;
+      size_t j = mid;
+      size_t k = lo;
+      while (i < mid && j < hi) {
+        dst[k++] = src[j].offset < src[i].offset ? src[j++] : src[i++];
+      }
+      while (i < mid) {
+        dst[k++] = src[i++];
+      }
+      while (j < hi) {
+        dst[k++] = src[j++];
+      }
+    }
+    nk_parser_error_t* tmp = src;
+    src = dst;
+    dst = tmp;
+  }
+  if (src != parser->errors) {
+    for (size_t i = 0; i < n; i++) {
+      parser->errors[i] = src[i];
+    }
+  }
+  return NK_SUCCESS;
+}
+
 nk_error_t ink_parse_light(nk_parser_t* parser) {
   light_parser_t light = {.parser = parser};
   ink_stack_base_init(parser);
@@ -1063,9 +1117,13 @@ nk_error_t ink_parse_light(nk_parser_t* parser) {
     return NK_SUCCESS;
   }
 
-  // The first error is the one of the parser.
-  const nk_parser_error_t* first = &parser->errors[0];
-  parser->error_bytes = parser->pattern_bytes_begin + first->offset;
-  parser->error_bytes_end = parser->error_bytes + first->length;
-  return first->error;
+  // The first error found is the one of the parser.
+  nk_parser_error_t first = parser->errors[0];
+  parser->error_bytes = parser->pattern_bytes_begin + first.offset;
+  parser->error_bytes_end = parser->error_bytes + first.length;
+  nk_error_t sort_err = sort_errors_by_offset(parser);
+  if (sort_err != NK_SUCCESS) {
+    return sort_err;
+  }
+  return first.error;
 }
