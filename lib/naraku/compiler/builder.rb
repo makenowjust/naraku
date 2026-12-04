@@ -30,7 +30,8 @@ module Naraku
       ERR_RECURSION_AT_SAME_POSITION = 383
 
       # The most nodes of the contents of a repetition, times its lower bound,
-      # whose mandatory iterations are read before its loop.
+      # whose mandatory iterations are read before its loop; times its upper
+      # bound, whose optional iterations are choices one in another.
       UNROLL_LIMIT = 16
 
       # The nodes that are sets under `(*class_sets)`.
@@ -43,9 +44,10 @@ module Naraku
         begin_of_matching: :begin_matching
       }.freeze
 
-      def initialize(enc, errors)
+      def initialize(enc, errors, optimize: true)
         @enc = enc
         @errors = errors
+        @optimize = optimize
         @names = Names.new(enc, errors)
         @folds = CaseFolds.new(enc)
         @char_sets = CharSets.new(enc, @names, @folds, errors)
@@ -559,15 +561,26 @@ module Naraku
         # An iteration that cannot match the empty string cannot end where it
         # began: the repetition does not check its iterations for emptiness.
         checks_empty = @nullable.nullable?(node[:child])
-        # Then the mandatory iterations of small contents are read before the
-        # loop, so that a position where the first one fails takes nothing
-        # more.
-        if !checks_empty && min.positive? && min * tree_size(node[:child]) <= UNROLL_LIMIT
-          min.times { block = build(node[:child], block) }
-          max -= min if max
-          min = 0
-          return block if max&.zero?
+        size = tree_size(node[:child])
+        if @optimize && !checks_empty
+          # Then the mandatory iterations of small contents are read before
+          # the loop, so that a position where the first one fails takes
+          # nothing more.
+          if min.positive? && min * size <= UNROLL_LIMIT
+            min.times { block = build(node[:child], block) }
+            max -= min if max
+            min = 0
+            return block if max&.zero?
+          end
+          # Without an upper bound, the rest is a loop that counts nothing.
+          return uncounted_loop(node, block, greedy) if min.zero? && max.nil?
         end
+        # The optional iterations of small contents up to an upper bound are
+        # choices one in another: `x{0,2}` is `(?:x(?:x)?)?`. One optional
+        # iteration is so whether its contents may match the empty string or
+        # not, as it ends the repetition either way.
+        return optionals(node, block, greedy, max) if @optimize && min.zero? && (max == 1 || (!checks_empty && max && max * size <= UNROLL_LIMIT))
+
         index = @ir.new_repeat(min, max, checks_empty, sets_groups?(node[:child]))
         # A repetition from 0 without an upper bound that does not check its
         # iterations has nothing to begin.
@@ -581,6 +594,35 @@ module Naraku
           @ir.terminate(last, [:repeat_end, index, head, exit])
         end
         @ir.terminate(head, [:repeat, index, greedy, body, exit])
+        exit
+      end
+
+      # A repetition from 0 without an upper bound whose contents cannot match
+      # the empty string: the head is a choice between an iteration, which
+      # goes back to it, and the exit (the exit first if it is reluctant).
+      def uncounted_loop(node, block, greedy)
+        head = @ir.new_block
+        @ir.terminate(block, [:goto, head])
+        body = @ir.new_block
+        exit = @ir.new_block
+        within(:loop, head, nil) do
+          last = build(node[:child], body)
+          @ir.terminate(last, [:goto, head])
+        end
+        @ir.terminate(head, [:split, greedy ? [body, exit] : [exit, body]])
+        exit
+      end
+
+      # Up to `max` optional iterations: each is a choice between it (with
+      # the next ones) and the exit.
+      def optionals(node, block, greedy, max)
+        exit = @ir.new_block
+        max.times do
+          body = @ir.new_block
+          @ir.terminate(block, [:split, greedy ? [body, exit] : [exit, body]])
+          block = build(node[:child], body)
+        end
+        @ir.terminate(block, [:goto, exit])
         exit
       end
 

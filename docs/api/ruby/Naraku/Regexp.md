@@ -47,10 +47,15 @@ Defined in `lib/naraku/regexp.rb`.
 ### `.new`
 
 ```ruby
-new(pattern, enc, fixed_encoding: false, no_encoding: false, **parser_options)
+new(pattern, enc, fixed_encoding: false, no_encoding: false, optimize: true, **parser_options)
 ```
 
-(No description.)
+The pattern `pattern` (a String of its bytes) in the encoding `enc` (a
+[`Naraku::Encoding`](Encoding.md)), parsed and compiled. Raises [`Naraku::ParseError`](ParseError.md)
+for an error of the pattern.
+
+`optimize: false` compiles the programs without the optimizations (for
+the tests that compare the matchings with and without them).
 
 Defined in `lib/naraku/regexp.rb` (`initialize`).
 
@@ -150,8 +155,4 @@ Searches `string` in the encoding `enc` from `start` to its end: the
 match from the first position that matches. `\G` matches at `start`.
 
 Defined in `lib/naraku/regexp.rb`.
-
-## Without a description
-
-- `.new`
 

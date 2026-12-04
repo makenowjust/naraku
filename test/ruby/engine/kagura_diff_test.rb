@@ -5,7 +5,8 @@ require_relative '../../../kagura/lib/kagura'
 
 # Compares the matching of Naraku with Kagura, the reference implementation,
 # on random patterns of the constructions the compiler has, and random
-# strings: the search from each position, and the successive matches.
+# strings: the search from each position, and the successive matches, with
+# the program compiled with the optimizations and without them.
 #
 # `NARAKU_DIFF_COUNT` is the number of the patterns (by default 300), and
 # `NARAKU_DIFF_SEED` the seed of the random numbers.
@@ -124,27 +125,31 @@ class EngineKaguraDiffTest < Minitest::Test
 
   def compare(source, strings, memo_mode)
     kagura = regexp_or_error { Kagura::Regexp.new(source.b, UTF_8) }
-    naraku = regexp_or_error { Naraku::Regexp.new(source.b, UTF_8) }
-    if kagura.is_a?(Naraku::ParseError) || naraku.is_a?(Naraku::ParseError)
-      assert_equal error_of(kagura), error_of(naraku), "the error of /#{source}/"
+    narakus = [true, false].map { |optimize| regexp_or_error { Naraku::Regexp.new(source.b, UTF_8, optimize:) } }
+    if kagura.is_a?(Naraku::ParseError) || narakus.any?(Naraku::ParseError)
+      narakus.each { assert_equal error_of(kagura), error_of(it), "the error of /#{source}/" }
       return
     end
 
-    naraku.memo_mode = memo_mode
-    strings.each { compare_on(source, kagura, naraku, it, memo_mode) }
+    narakus.each { it.memo_mode = memo_mode }
+    strings.each { compare_on(source, kagura, narakus, it, memo_mode) }
   end
 
-  def compare_on(source, kagura, naraku, string, memo_mode)
+  def compare_on(source, kagura, narakus, string, memo_mode)
     bytes = string.b
     boundaries(bytes).each do |start|
       expected = kagura.search(bytes, UTF_8, start)&.to_a
-      actual = naraku.search(bytes, UTF_8, start)&.to_a
-      # In arrays, as either may be nil.
-      assert_equal [expected], [actual], "/#{source}/ =~ #{string.inspect} at #{start} (memo #{memo_mode})"
+      narakus.zip(%w[optimized unoptimized]).each do |naraku, kind|
+        actual = naraku.search(bytes, UTF_8, start)&.to_a
+        # In arrays, as either may be nil.
+        assert_equal [expected], [actual], "/#{source}/ =~ #{string.inspect} at #{start} (memo #{memo_mode}, #{kind})"
+      end
     end
     expected = kagura.matches(bytes, UTF_8).map(&:to_a)
-    actual = naraku.matches(bytes, UTF_8).map(&:to_a)
-    assert_equal expected, actual, "the matches of /#{source}/ in #{string.inspect} (memo #{memo_mode})"
+    narakus.zip(%w[optimized unoptimized]).each do |naraku, kind|
+      actual = naraku.matches(bytes, UTF_8).map(&:to_a)
+      assert_equal expected, actual, "the matches of /#{source}/ in #{string.inspect} (memo #{memo_mode}, #{kind})"
+    end
   end
 
   def regexp_or_error

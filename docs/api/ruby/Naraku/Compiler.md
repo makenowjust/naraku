@@ -28,7 +28,9 @@ compile(parser, tree, enc, **)
 
 Compiles the tree `tree` of `parser` for `enc`. An error of the pattern
 is a [`Naraku::ParseError`](ParseError.md); a construction that the compiler does not
-have yet is a `NotImplementedError`. The options are those of
+have yet is a `NotImplementedError`. With `optimize: false`, the
+program is made without the optimizations (for the tests that compare
+the matchings with and without them); the other options are those of
 `Lowering.new`.
 
 Defined in `lib/naraku/compiler.rb`.
@@ -36,7 +38,7 @@ Defined in `lib/naraku/compiler.rb`.
 ### `.new`
 
 ```ruby
-new(parser, enc, **options)
+new(parser, enc, optimize: true, **options)
 ```
 
 (No description.)

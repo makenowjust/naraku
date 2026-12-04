@@ -12,13 +12,16 @@ module Naraku
   class Compiler
     # Compiles the tree `tree` of `parser` for `enc`. An error of the pattern
     # is a `Naraku::ParseError`; a construction that the compiler does not
-    # have yet is a `NotImplementedError`. The options are those of
+    # have yet is a `NotImplementedError`. With `optimize: false`, the
+    # program is made without the optimizations (for the tests that compare
+    # the matchings with and without them); the other options are those of
     # `Lowering.new`.
     def self.compile(parser, tree, enc, **) = new(parser, enc, **).compile(tree)
 
-    def initialize(parser, enc, **options)
+    def initialize(parser, enc, optimize: true, **options)
       @parser = parser
       @enc = enc
+      @optimize = optimize
       @options = options
     end
 
@@ -28,7 +31,7 @@ module Naraku
 
     # The IR of the tree (for the tests).
     def build(tree)
-      Builder.new(@enc, self).build_pattern(tree, @parser.num_capture_groups)
+      Builder.new(@enc, self, optimize: @optimize).build_pattern(tree, @parser.num_capture_groups)
     end
 
     # Raises an error of the pattern at a span of it.

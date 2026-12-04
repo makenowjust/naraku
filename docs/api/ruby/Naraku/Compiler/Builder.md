@@ -103,7 +103,8 @@ UNROLL_LIMIT = 16
 ```
 
 The most nodes of the contents of a repetition, times its lower bound,
-whose mandatory iterations are read before its loop.
+whose mandatory iterations are read before its loop; times its upper
+bound, whose optional iterations are choices one in another.
 
 Defined in `lib/naraku/compiler/builder.rb`.
 
@@ -112,7 +113,7 @@ Defined in `lib/naraku/compiler/builder.rb`.
 ### `.new`
 
 ```ruby
-new(enc, errors)
+new(enc, errors, optimize: true)
 ```
 
 (No description.)

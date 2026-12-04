@@ -64,7 +64,14 @@ module Naraku
     # groups of each name (by the bytes of the name).
     attr_reader :enc, :num_capture_groups, :names
 
-    def initialize(pattern, enc, fixed_encoding: false, no_encoding: false, **parser_options)
+    # The pattern `pattern` (a String of its bytes) in the encoding `enc` (a
+    # `Naraku::Encoding`), parsed and compiled. Raises `Naraku::ParseError`
+    # for an error of the pattern.
+    #
+    # `optimize: false` compiles the programs without the optimizations (for
+    # the tests that compare the matchings with and without them).
+    def initialize(pattern, enc, fixed_encoding: false, no_encoding: false, optimize: true, **parser_options)
+      @optimize = optimize
       enc, fixed_encoding = parse(pattern.b, enc, fixed_encoding, no_encoding, parser_options)
       @num_capture_groups = @parser.num_capture_groups
       entries = @parser.capture_entries
@@ -169,7 +176,7 @@ module Naraku
     end
 
     def compile(enc)
-      prog = Compiler.compile(@parser, @tree, enc)
+      prog = Compiler.compile(@parser, @tree, enc, optimize: @optimize)
       prog.memo_mode = @memo_mode if @memo_mode
       prog
     end
