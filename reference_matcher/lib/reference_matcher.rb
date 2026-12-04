@@ -58,13 +58,18 @@ module ReferenceMatcher
 
   # A pattern, parsed by the parser of Naraku and compiled for its encoding.
   #
-  # A pattern is ASCII neutral when its encoding is ASCII compatible and it can
-  # be compiled for US-ASCII: the characters it reads as they are written are
-  # all of ASCII, and its names (`\p{...}`, `\x{...}`) are of the charset of
-  # US-ASCII. The comments and the names of the groups do not count, as they
-  # are not read. A pattern that is ASCII neutral is matched to a string of an
-  # ASCII compatible encoding in the encoding of the string, compiled again
-  # for it; one that is not is matched in its own encoding.
+  # A pattern is ASCII neutral when its encoding is not fixed by who made it
+  # (`fixed_encoding`, as the flags `u`, `e` and `s` of Ruby fix it), its
+  # encoding is ASCII compatible, and it can be compiled for US-ASCII: the
+  # characters it reads as they are written are all of ASCII, and its names
+  # (`\p{...}`, `\x{...}`) are of the charset of US-ASCII. The comments and
+  # the names of the groups do not count, as they are not read.
+  #
+  # A pattern that is ASCII neutral is of no encoding of its own: its
+  # encoding (`enc`) is US-ASCII, as Ruby marks such a pattern, and it is
+  # compiled for the encoding of each ASCII compatible string it is matched
+  # to, errors of the pattern included. One that is not is compiled for its
+  # own encoding when it is made.
   class Regexp
     # The error code of `\K` in a lookaround (`NK_ERR_KEEP_IN_LOOKBEHIND`,
     # which the parser gives for a lookbehind).
@@ -78,16 +83,16 @@ module ReferenceMatcher
     # the order of the numbers.
     attr_reader :names
 
-    def initialize(pattern, enc, **parser_options)
+    def initialize(pattern, enc, fixed_encoding: false, **parser_options)
       @parser = Naraku::Parser.new(enc, pattern.b, **parser_options)
-      @enc = enc
       @parsed = @parser.parse
       @num_capture_groups = @parser.num_capture_groups
       entries = @parser.capture_entries
       @names = @parser.capture_names_map.to_h { |name, index| [name.b.freeze, entries[index][:capture_nums].sort.freeze] }.freeze
       pattern_errors { check_keeps(@parsed) }
-      @compiled = { enc => compile(enc) }
-      @ascii_neutral = enc.ascii_compatible? && compiles_for_ascii?
+      @ascii_neutral = !fixed_encoding && enc.ascii_compatible? && compiles_for_ascii?
+      @enc = @ascii_neutral ? Naraku::Encoding::US_ASCII : enc
+      @compiled = { @enc => compile(@enc) }
     end
 
     def ascii_neutral? = @ascii_neutral
