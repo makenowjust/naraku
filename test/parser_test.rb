@@ -2441,6 +2441,14 @@ class ParserTest < Minitest::Test
     assert_equal [['number in quantifier is too large', '99999999999']], light_errors('a{99999999999')
   end
 
+  # A range has one error: the end is not checked after the beginning is wrong.
+  def test_light_parser_reports_one_error_for_a_range
+    assert_equal [['invalid character class range', '\w']], light_errors('[\w-\d]')
+    assert_equal [['invalid character class range', '\d']], light_errors('[a-\d]')
+    assert_equal [['invalid character class range', '\w'], ['invalid character class range', '\s']],
+                 light_errors('[\w-\d][a-\s]')
+  end
+
   # ========================================================================
   #
   # Combined patterns:
