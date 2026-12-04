@@ -35,7 +35,7 @@ module Naraku
         @fixups.each { |at, i, target| @insns[at][i] = @labels.fetch(target) }
         repeats = @ir.repeats.flat_map { |min, max| [min, max] }
         [enc, @insns.flatten, @ir.strs, @ir.fold_strs, @ir.folds, @ir.sets.map(&:flatten), @ir.group_lists, repeats,
-         @ir.num_atomics, @ir.num_looks, @ir.num_captures]
+         @ir.num_atomics, @ir.num_looks, @ir.num_absences, @ir.num_captures]
       end
 
       private
@@ -68,7 +68,8 @@ module Naraku
         # The exit, or the block where the matching goes on when the group is
         # not set, first.
         when :repeat_end, :if_set then [term[3], term[2]]
-        when :if_set_level then [term[4], term[3]]
+        # The same, and the block after an absence operator, then its X.
+        when :if_set_level, :absence then [term[4], term[3]]
         when :neg_look then [term[2], term[3]]
         # The block after the call, then the subroutine.
         when :call then [term[2], term[1]]
@@ -136,6 +137,15 @@ module Naraku
           emit(:call, label(target))
           jump(after, block)
         when :return then emit(:return)
+        when :absence
+          _, index, backward, body, after = term
+          emit(:absence_begin, index, label(body))
+          emit(backward ? :absence_step_back : :absence_step, index, label(body))
+          emit(backward ? :absence_shorter_back : :absence_shorter, index)
+          jump(after, block)
+        when :absence_end
+          _, index, backward = term
+          emit(backward ? :absence_matched_back : :absence_matched, index)
         when :match then emit(:match)
         when :fail then emit(:fail)
         else raise ArgumentError, "unknown terminator: #{term[0]}"

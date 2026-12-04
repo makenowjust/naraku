@@ -59,6 +59,10 @@ module Naraku
     #   otherwise to `else`;
     # - `[:if_set_level, group, level, then, else]`: the same, with the group
     #   set at the depth `level` from the current one;
+    # - `[:absence, absence, backward, body, after]`: an absence operator,
+    #   whose X begins at `body` (read backward if `backward`), and after
+    #   which the matching goes on at `after` (see `ABSENCE_BEGIN`);
+    # - `[:absence_end, absence, backward]`: the end of X (a match of X);
     # - `[:call, target, after]`: calls the subroutine that begins at
     #   `target`, and goes on at `after` when it returns;
     # - `[:return]`: the end of a subroutine;
@@ -74,7 +78,7 @@ module Naraku
       Region = Struct.new(:kind, :parent, :entry, :exit, :data)
 
       attr_reader :blocks, :regions, :strs, :fold_strs, :folds, :sets, :group_lists, :repeats
-      attr_accessor :num_atomics, :num_looks, :num_captures
+      attr_accessor :num_atomics, :num_looks, :num_absences, :num_captures
 
       def initialize
         @blocks = []
@@ -92,6 +96,7 @@ module Naraku
         @repeats = []
         @num_atomics = 0
         @num_looks = 0
+        @num_absences = 0
         @num_captures = 0
       end
 
@@ -157,6 +162,11 @@ module Naraku
       def new_look
         @num_looks += 1
         @num_looks - 1
+      end
+
+      def new_absence
+        @num_absences += 1
+        @num_absences - 1
       end
 
       # A text of the blocks, for the tests and the debugging.

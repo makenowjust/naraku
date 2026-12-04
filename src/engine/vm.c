@@ -28,6 +28,9 @@
 //   entered;
 // - of each lookaround, the height of the stack of the choices and the
 //   position when it was entered;
+// - of each absence operator, the position where it was entered, the
+//   position X is read from and the one before it, the nearest end of a match
+//   of X, and the height of the stack of the choices when it was entered;
 // - the ranges of the groups set at the depth, for the back references with
 //   a level (kept after the calls of the depth return).
 //
@@ -90,6 +93,9 @@ typedef enum {
   TRAIL_CALL,
   // A return: `a` the frame returned from.
   TRAIL_RETURN,
+  // An absence operator was entered: `index` the absence, `a` the position
+  // where it was entered before.
+  TRAIL_ABSENCE,
 } trail_kind_t;
 
 typedef struct {
@@ -196,6 +202,8 @@ typedef struct {
   // Two for each lookaround: the height of the stack of the choices, and the
   // position.
   size_t looks;
+  // `ABSENCE_REGS` for each absence operator (`ABSENCE_*`).
+  size_t absences;
   // Two for each group: its range.
   size_t levels;
   size_t frame_size;
@@ -203,12 +211,26 @@ typedef struct {
   size_t total;
 } reg_layout_t;
 
+// The registers of an absence operator.
+enum {
+  // The position where it was entered (in the trail).
+  ABSENCE_ENTERED,
+  // The position X is read from, and the one before it.
+  ABSENCE_FROM,
+  ABSENCE_PREV,
+  // The nearest end of a match of X (`INK_UNSET` for none).
+  ABSENCE_NEAREST,
+  // The height of the stack of the choices when it was entered.
+  ABSENCE_HEIGHT,
+  ABSENCE_REGS
+};
+
 static bool reg_layout(const ink_program_t* prog, reg_layout_t* layout) {
   size_t groups = prog->num_captures + 1;
   size_t reps = prog->num_repeats;
   if (
     groups == 0 || groups > SIZE_MAX / 32 || reps > SIZE_MAX / 32 || prog->num_atomics > SIZE_MAX / 32 ||
-    prog->num_looks > SIZE_MAX / 32
+    prog->num_looks > SIZE_MAX / 32 || prog->num_absences > SIZE_MAX / 32
   ) {
     return false;
   }
@@ -223,7 +245,8 @@ static bool reg_layout(const ink_program_t* prog, reg_layout_t* layout) {
   layout->loop_trail = layout->loop_pos + reps;
   layout->atomics = layout->loop_trail + reps;
   layout->looks = layout->atomics + prog->num_atomics;
-  layout->levels = layout->looks + 2 * prog->num_looks;
+  layout->absences = layout->looks + 2 * prog->num_looks;
+  layout->levels = layout->absences + ABSENCE_REGS * prog->num_absences;
   layout->frame_size = layout->levels + 2 * groups;
   layout->total = layout->frames + layout->frame_size;
   return layout->total <= SIZE_MAX / sizeof(size_t);
@@ -242,6 +265,10 @@ static void init_frame(const ink_program_t* prog, const reg_layout_t* layout, si
   }
   for (size_t i = 0; i < prog->num_looks; i++) {
     frame[layout->looks + 2 * i] = 1;
+  }
+  for (size_t i = 0; i < prog->num_absences; i++) {
+    frame[layout->absences + ABSENCE_REGS * i + ABSENCE_NEAREST] = INK_UNSET;
+    frame[layout->absences + ABSENCE_REGS * i + ABSENCE_HEIGHT] = 1;
   }
   for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {
     frame[layout->levels + i] = INK_UNSET;
@@ -268,6 +295,13 @@ static inline uint32_t read_char(nk_scheme_t s, bool ascii, const uint8_t* str, 
     s == NK_SCHEME_UTF_8 ? nk_scheme_utf_8_next_inline(str + pos, len - pos) : nk_scheme_next(s, str + pos, len - pos);
   *clen = c.len;
   return c.code;
+}
+
+// The position after the character at `pos` (before `len`).
+static inline size_t char_end(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t pos) {
+  size_t clen;
+  read_char(s, ascii, str, len, pos, &clen);
+  return pos + clen;
 }
 
 // The code of the character that ends at `pos` (after 0), and where it
@@ -568,6 +602,7 @@ static nk_error_t run(
   size_t* loop_trail;
   size_t* atomics;
   size_t* looks;
+  size_t* absences;
   size_t* levels;
 #define LOAD_REGS()               \
   do {                            \
@@ -586,6 +621,7 @@ static nk_error_t run(
     loop_trail = f + layout->loop_trail; \
     atomics = f + layout->atomics;       \
     looks = f + layout->looks;           \
+    absences = f + layout->absences;     \
     levels = f + layout->levels;         \
   } while (0)
   LOAD_REGS();
@@ -1064,6 +1100,123 @@ static nk_error_t run(
   }
 #undef LEVELS_AT
 
+  // The absence operators. Each position X is read from (forward, from the
+  // position where the operator was entered) is a step: X is read from it
+  // every way, and the nearest end of its matches is kept. A match from a
+  // later position ends at that position or after it, so the steps end at
+  // the nearest end. The registers but the position where it was entered
+  // are not in the trail: they are read only while X is read, and an
+  // absence operator is not in its X (a call enters another frame).
+  INSN(ABSENCE_BEGIN) {
+    size_t* a = &absences[ABSENCE_REGS * ARG(ABSENCE_BEGIN, ABSENCE)];
+    PUSH_TRAIL(TRAIL_ABSENCE, ARG(ABSENCE_BEGIN, ABSENCE), a[ABSENCE_ENTERED], 0, 0);
+    a[ABSENCE_ENTERED] = pos;
+    a[ABSENCE_FROM] = pos;
+    a[ABSENCE_PREV] = pos;
+    a[ABSENCE_NEAREST] = INK_UNSET;
+    a[ABSENCE_HEIGHT] = ctop;
+    PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
+    pc = insns + ARG(ABSENCE_BEGIN, BODY);
+    DISPATCH();
+  }
+
+  // X matched. A match that ends where X began is the nearest from there:
+  // the other ways from there are not tried.
+#define ABSENCE_MATCHED_INSN(NAME, NEARER)                    \
+  INSN(NAME) {                                                \
+    size_t* a = &absences[ABSENCE_REGS * ARG(NAME, ABSENCE)]; \
+    if (a[ABSENCE_NEAREST] == INK_UNSET || (NEARER)) {        \
+      a[ABSENCE_NEAREST] = pos;                               \
+    }                                                         \
+    if (pos == a[ABSENCE_FROM] && a[ABSENCE_HEIGHT] < ctop) { \
+      ctop = a[ABSENCE_HEIGHT] + 1;                           \
+    }                                                         \
+    goto fail;                                                \
+  }
+
+  ABSENCE_MATCHED_INSN(ABSENCE_MATCHED, pos < a[ABSENCE_NEAREST])
+  ABSENCE_MATCHED_INSN(ABSENCE_MATCHED_BACK, pos > a[ABSENCE_NEAREST])
+#undef ABSENCE_MATCHED_INSN
+
+  // X was read every way from a position. The next position is read from
+  // if a match from it may end nearer. Otherwise, the ranges that contain no
+  // match end before the nearest end (`end` the longest one): it fails if
+  // the nearest end is where the operator was entered.
+#define ABSENCE_STEP_INSN(NAME, MORE, NEXT_POS, NEARER)       \
+  INSN(NAME) {                                                \
+    STEP();                                                   \
+    size_t* a = &absences[ABSENCE_REGS * ARG(NAME, ABSENCE)]; \
+    size_t from = a[ABSENCE_FROM];                            \
+    size_t nearest = a[ABSENCE_NEAREST];                      \
+    if (nearest != from && (MORE)) {                          \
+      size_t next = (NEXT_POS);                               \
+      if (nearest == INK_UNSET || (NEARER)) {                 \
+        a[ABSENCE_PREV] = from;                               \
+        a[ABSENCE_FROM] = next;                               \
+        PUSH_CHOICE((uint32_t)(pc - insns), pos);             \
+        pos = next;                                           \
+        pc = insns + ARG(NAME, BODY);                         \
+        DISPATCH();                                           \
+      }                                                       \
+    }                                                         \
+    size_t end = from;                                        \
+    if (nearest == from) {                                    \
+      if (from == a[ABSENCE_ENTERED]) {                       \
+        goto fail;                                            \
+      }                                                       \
+      end = a[ABSENCE_PREV];                                  \
+    }                                                         \
+    if (end != a[ABSENCE_ENTERED]) {                          \
+      PUSH_CHOICE((uint32_t)(pc - insns) + 1, end);           \
+    }                                                         \
+    pos = end;                                                \
+    pc += 2;                                                  \
+    DISPATCH();                                               \
+  }
+
+  ABSENCE_STEP_INSN(ABSENCE_STEP, from < len, char_end(s, ascii, str, len, from), next < nearest)
+  ABSENCE_STEP_INSN(
+    ABSENCE_STEP_BACK,
+    from > 0 && from <= len,
+    nk_scheme_char_head_inline(s, str, len, from - 1),
+    next > nearest
+  )
+#undef ABSENCE_STEP_INSN
+
+  INSN(ABSENCE_SHORTER) {
+    size_t entered = absences[ABSENCE_REGS * ARG(ABSENCE_SHORTER, ABSENCE) + ABSENCE_ENTERED];
+    if (pos <= entered) {
+      // Not in the programs of the compiler.
+      goto fail;
+    }
+    size_t end = nk_scheme_char_head_inline(s, str, len, pos - 1);
+    if (end < entered) {
+      end = entered;
+    }
+    if (end != entered) {
+      PUSH_CHOICE((uint32_t)(pc - insns), end);
+    }
+    pos = end;
+    NEXT();
+  }
+
+  INSN(ABSENCE_SHORTER_BACK) {
+    size_t entered = absences[ABSENCE_REGS * ARG(ABSENCE_SHORTER_BACK, ABSENCE) + ABSENCE_ENTERED];
+    if (pos >= entered || pos >= len) {
+      // Not in the programs of the compiler.
+      goto fail;
+    }
+    size_t end = char_end(s, ascii, str, len, pos);
+    if (end > entered) {
+      end = entered;
+    }
+    if (end != entered) {
+      PUSH_CHOICE((uint32_t)(pc - insns), end);
+    }
+    pos = end;
+    NEXT();
+  }
+
   // A call enters a frame one deeper: initialized the first time it is
   // entered, and grown with the stacks.
   INSN(CALL) {
@@ -1326,6 +1479,9 @@ fail:
           frame = e->a;
           depth++;
           LOAD_FRAME();
+          break;
+        case TRAIL_ABSENCE:
+          absences[ABSENCE_REGS * e->index + ABSENCE_ENTERED] = e->a;
           break;
       }
     }

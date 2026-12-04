@@ -140,6 +140,7 @@ module Naraku
         when :atomic then atomic(block) { build(node[:child], it) }
         when :back_ref then build_back_ref(node, block)
         when :call then build_call(node, block)
+        when :absence then build_absence(node, block)
         when :keep
           @ir.add_op(block, [:keep])
           block
@@ -340,6 +341,22 @@ module Naraku
         last = within(:atomic, block, index) { yield block }
         @ir.add_op(last, [:atomic_end, index])
         last
+      end
+
+      # `(?~X)` reads the ranges from the position (to the position, read
+      # backward) that contain no match of X, from the longest. The captures
+      # made in X do not stay.
+      def build_absence(node, block)
+        index = @ir.new_absence
+        backward = @dir == :backward
+        body = @ir.new_block
+        after = @ir.new_block
+        @ir.terminate(block, [:absence, index, backward, body, after])
+        within(:absence, block, index) do
+          last = build(node[:child], body)
+          @ir.terminate(last, [:absence_end, index, backward])
+        end
+        after
       end
 
       def build_capture(node, block)

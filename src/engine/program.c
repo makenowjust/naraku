@@ -54,7 +54,8 @@ const char* ink_insn_operand_kind(size_t op, size_t i) {
 // move elsewhere or end.
 static bool falls_through(uint32_t op) {
   return op != INK_OP_MATCH && op != INK_OP_FAIL && op != INK_OP_JUMP && op != INK_OP_REPEAT_END &&
-         op != INK_OP_NEG_LOOK_END && op != INK_OP_RETURN;
+         op != INK_OP_NEG_LOOK_END && op != INK_OP_RETURN && op != INK_OP_ABSENCE_MATCHED &&
+         op != INK_OP_ABSENCE_MATCHED_BACK;
 }
 
 static bool operand_valid(const ink_program_t* prog, uint8_t kind, uint32_t value) {
@@ -81,6 +82,8 @@ static bool operand_valid(const ink_program_t* prog, uint8_t kind, uint32_t valu
       return value < prog->num_atomics;
     case INK_OPERAND_LOOK:
       return value < prog->num_looks;
+    case INK_OPERAND_ABSENCE:
+      return value < prog->num_absences;
     case INK_OPERAND_MODE:
       return value <= NK_CHARSET_CONSISTENT;
     case INK_OPERAND_LEVEL:
@@ -136,6 +139,10 @@ static bool program_valid(const ink_program_t* prog) {
     }
     // A repetition moves to its body, the second instruction after it.
     if ((insn->op == INK_OP_REPEAT_GREEDY || insn->op == INK_OP_REPEAT_LAZY) && pc + 2 >= prog->num_insns) {
+      return false;
+    }
+    // The step of an absence goes on at the second instruction after it.
+    if ((insn->op == INK_OP_ABSENCE_STEP || insn->op == INK_OP_ABSENCE_STEP_BACK) && pc + 2 >= prog->num_insns) {
       return false;
     }
   }
@@ -287,6 +294,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->num_repeats = desc->num_repeats;
   prog->num_atomics = desc->num_atomics;
   prog->num_looks = desc->num_looks;
+  prog->num_absences = desc->num_absences;
   prog->num_captures = desc->num_captures;
   prog->size = size;
 

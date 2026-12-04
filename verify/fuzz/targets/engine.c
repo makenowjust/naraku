@@ -17,7 +17,8 @@
  * - byte 1: the number of the groups (0..7);
  * - byte 2: the number of the repetitions (0..3);
  * - byte 3: bits 0..1, the number of the atomic groups (0..3); bits 2..3, the
- *   number of the lookarounds (0..3);
+ *   number of the lookarounds (0..3); bits 4..5, the number of the absence
+ *   operators (0..3);
  * - byte 4: the number of the instructions (1..64);
  * - then each instruction: the opcode (modulo the number of the opcodes,
  *   one more for an invalid one), and its three operands, a byte each;
@@ -70,6 +71,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   uint8_t registers = fuzz_byte(&in);
   size_t num_atomics = registers & 3;
   size_t num_looks = (registers >> 2) & 3;
+  size_t num_absences = (registers >> 4) & 3;
   size_t num_insns = 1 + fuzz_below(&in, MAX_INSNS);
 
   ink_insn_t insns[MAX_INSNS];
@@ -169,6 +171,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     .num_repeats = num_repeats,
     .num_atomics = num_atomics,
     .num_looks = num_looks,
+    .num_absences = num_absences,
     .num_captures = num_captures,
   };
 

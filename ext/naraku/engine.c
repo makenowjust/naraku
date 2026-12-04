@@ -84,7 +84,7 @@ static const uint32_t* codes_of(VALUE arys, VALUE keep) {
 }
 
 // `Naraku::Program.new(enc, insns, strs, fold_strs, folds, sets, group_lists,
-// repeats, num_atomics, num_looks, num_captures)`: `insns` is the opcodes and
+// repeats, num_atomics, num_looks, num_absences, num_captures)`: `insns` is the opcodes and
 // the three operands of each instruction in a row, `strs` the strings
 // (Strings), `fold_strs` the codes of the strings after the case folding
 // (Arrays), `folds` the case foldings (`[charset mode, mode, locale]`, as the
@@ -104,6 +104,7 @@ static VALUE program_initialize(
   VALUE repeats,
   VALUE num_atomics,
   VALUE num_looks,
+  VALUE num_absences,
   VALUE num_captures
 ) {
   program_t* data = (program_t*)rb_check_typeddata(self, &program_type);
@@ -215,6 +216,7 @@ static VALUE program_initialize(
     .num_repeats = num_repeats,
     .num_atomics = NUM2SIZET(num_atomics),
     .num_looks = NUM2SIZET(num_looks),
+    .num_absences = NUM2SIZET(num_absences),
     .num_captures = NUM2SIZET(num_captures),
   };
   ink_program_t* prog;
@@ -347,7 +349,7 @@ void Init_naraku_engine(void) {
    */
   naraku_cProgram = rb_define_class_under(rb_mNaraku, "Program", rb_cObject);
   rb_define_alloc_func(naraku_cProgram, program_alloc);
-  rb_define_method(naraku_cProgram, "initialize", program_initialize, 11);
+  rb_define_method(naraku_cProgram, "initialize", program_initialize, 12);
   rb_define_method(naraku_cProgram, "search", program_search, 3);
   rb_define_method(naraku_cProgram, "match_at", program_match_at, 3);
   rb_define_method(naraku_cProgram, "num_captures", program_num_captures, 0);

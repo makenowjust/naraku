@@ -94,7 +94,7 @@ class EngineKaguraDiffTest < Minitest::Test
     end
 
     def group(depth)
-      opens = ['(?:', '(?>', '(?=', '(?!', '(?<=', '(?<!', '(?i:', '(?-i:', @named ? '(?<a>' : '(']
+      opens = ['(?:', '(?>', '(?=', '(?!', '(?<=', '(?<!', '(?i:', '(?-i:', '(?~', @named ? '(?<a>' : '(']
       opens << condition if @groups.positive?
       open = opens.sample(random: @random)
       @groups += 1 if ['(', '(?<a>'].include?(open)
