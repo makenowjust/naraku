@@ -1111,6 +1111,9 @@ class ParserTest < Minitest::Test
 
   def test_quantifier_error_too_large_number
     assert_parse_error('a{1000001}', 'number in quantifier is too large', offset: 2, length: 7)
+    # The span is all the digits, also after the place where the number overflows.
+    assert_parse_error('a{99999999999}', 'number in quantifier is too large', offset: 2, length: 11)
+    assert_parse_error('a{1,99999999999}', 'number in quantifier is too large', offset: 4, length: 11)
   end
 
   def test_quantifier_error_too_large_number_with_custom_limit
@@ -2129,12 +2132,15 @@ class ParserTest < Minitest::Test
   def test_error_capture_depth_too_large
     assert_parse_error('\k<name+1001>', 'capture depth is too large', offset: 8, length: 4)
     assert_parse_error('\k<name+3>', 'capture depth is too large', offset: 8, length: 1, max_capture_depth_limit: 2)
+    assert_parse_error('\k<name+99999>', 'capture depth is too large', offset: 8, length: 5)
   end
 
   def test_error_capture_number_too_large
     assert_parse_error('\k<10000001>', 'capture number is too large', offset: 3, length: 8)
     assert_parse_error('\g<10000001>', 'capture number is too large', offset: 3, length: 8)
     assert_parse_error('\k<11>', 'capture number is too large', offset: 3, length: 2, back_ref_max_num_limit: 10)
+    assert_parse_error('\k<99999999999>', 'capture number is too large', offset: 3, length: 11)
+    assert_parse_error('(?(99999999999)a)', 'capture number is too large', offset: 3, length: 11)
   end
 
   def test_error_back_ref_to_group_zero

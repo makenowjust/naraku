@@ -121,8 +121,18 @@ lex_decimal_number(nk_parser_t* parser, uint32_t* out_value, uint32_t max_value,
 
     if (*out_value > max_value / 10 || (*out_value == max_value / 10 && digit_value > max_value % 10)) {
       if (overflow_error != NK_ERR_INTERNAL_ERROR) {
+        // The span is all the digits of the number.
+        const uint8_t* overflow_bytes = parser->pattern_bytes;
+        while (parser->pattern_bytes < parser->pattern_bytes_end) {
+          err = peek(parser, &width, &code);
+          if (err != NK_SUCCESS || !is_decimal_digit(code)) {
+            break;
+          }
+          parser->pattern_bytes += width;
+        }
         parser->error_bytes = num_begin;
-        parser->error_bytes_end = parser->pattern_bytes + width;
+        parser->error_bytes_end = parser->pattern_bytes;
+        parser->pattern_bytes = overflow_bytes;
       }
       return overflow_error;
     }
