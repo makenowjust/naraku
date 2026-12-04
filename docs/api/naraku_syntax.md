@@ -953,8 +953,9 @@ struct nk_parser {
   nk_resource_limits_t limits;
   uintptr_t stack_base;
   nk_arena_t arena;
-  const uint8_t* unicode_escape_brace_bytes;
-  const uint8_t* unicode_escape_brace_bytes_end;
+  const uint8_t* code_escape_brace_bytes;
+  const uint8_t* code_escape_brace_bytes_end;
+  int code_escape_max_digits;
   uint32_t num_capture_groups;
   uint32_t parse_depth;
   uint32_t lookbehind_depth;

@@ -1486,12 +1486,12 @@ nk_error_t nk_parser_parse(nk_parser_t* parser, nk_node_t** out_node_ptr) {
     return err;
   }
 
-  if (parser->unicode_escape_brace_bytes != NULL || tok.type != TK_END) {
+  if (parser->code_escape_brace_bytes != NULL || tok.type != TK_END) {
     *out_node_ptr = NULL;
 
-    if (parser->unicode_escape_brace_bytes != NULL) {
-      set_error_span(parser, parser->unicode_escape_brace_bytes, parser->unicode_escape_brace_bytes_end);
-      return NK_ERR_UNTERMINATED_UNICODE_ESCAPE;
+    if (parser->code_escape_brace_bytes != NULL) {
+      set_error_span(parser, parser->code_escape_brace_bytes, parser->code_escape_brace_bytes_end);
+      return NK_ERR_UNTERMINATED_CODE_ESCAPE;
     }
 
     if (tok.type == TK_GROUP_CLOSE) {

@@ -48,12 +48,12 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"too large octal escape sequence";
     case NK_ERR_INCOMPLETE_UNICODE_ESCAPE:
       return (const uint8_t*)"incomplete Unicode escape sequence";
-    case NK_ERR_EMPTY_UNICODE_ESCAPE_BRACE:
-      return (const uint8_t*)"empty Unicode escape sequence brace";
-    case NK_ERR_INVALID_UNICODE_ESCAPE:
-      return (const uint8_t*)"invalid Unicode escape sequence";
-    case NK_ERR_UNTERMINATED_UNICODE_ESCAPE:
-      return (const uint8_t*)"unterminated Unicode escape sequence";
+    case NK_ERR_EMPTY_CODE_ESCAPE_BRACE:
+      return (const uint8_t*)"empty braces of escape sequence";
+    case NK_ERR_INVALID_CODE_ESCAPE:
+      return (const uint8_t*)"invalid hexadecimal digit in escape sequence";
+    case NK_ERR_UNTERMINATED_CODE_ESCAPE:
+      return (const uint8_t*)"unterminated escape sequence of codes";
     case NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING:
       return (const uint8_t*)"Unicode escape sequence in non-Unicode encoding";
     case NK_ERR_UNTERMINATED_CHAR_PROP:

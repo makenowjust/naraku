@@ -37,8 +37,8 @@ class ReferenceEncodingsTest < Minitest::Test
   # makes a pattern fixed to its encoding, unless the charset is the
   # consistent one.
   def test_char_names_by_charset
-    refute_predicate compile('\x{LATIN SMALL LETTER A}', UTF_8), :ascii_neutral?
-    assert_predicate compile('(*unicode_consistent)\x{LATIN SMALL LETTER A}', UTF_8), :ascii_neutral?
+    refute_predicate compile('\N{LATIN SMALL LETTER A}', UTF_8), :ascii_neutral?
+    assert_predicate compile('(*unicode_consistent)\N{LATIN SMALL LETTER A}', UTF_8), :ascii_neutral?
   end
 
   # A pattern that is ASCII neutral reads a string in its encoding: the

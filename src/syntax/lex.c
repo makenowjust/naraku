@@ -351,11 +351,113 @@ static void set_error_span_to_next_char(nk_parser_t* parser) {
   }
 }
 
-// The span of an unterminated `\u{...}`: its opening `\u{`.
-static nk_error_t
-unterminated_unicode_escape(nk_parser_t* parser, const uint8_t* brace_bytes, const uint8_t* brace_bytes_end) {
-  set_error_span(parser, brace_bytes, brace_bytes_end);
-  return NK_ERR_UNTERMINATED_UNICODE_ESCAPE;
+// The largest numbers of the hexadecimal digits of a code in `\u{...}` (a
+// code point) and `\x{...}` (a code of the encoding).
+#define UNICODE_ESCAPE_MAX_DIGITS 6
+#define HEX_ESCAPE_MAX_DIGITS 8
+
+// The span of an unterminated `\u{...}` or `\x{...}`: its opening.
+static nk_error_t unterminated_code_escape(nk_parser_t* parser) {
+  set_error_span(parser, parser->code_escape_brace_bytes, parser->code_escape_brace_bytes_end);
+  return NK_ERR_UNTERMINATED_CODE_ESCAPE;
+}
+
+/**
+ * Lexes the next code in the braces of `\u{...}` or `\x{...}`, whose
+ * opening is in the parser (`code_escape_brace_bytes`). The codes are
+ * separated by spaces; after the last one, `}` is consumed and the opening
+ * is cleared (`*out_is_unclosed_brace` is false).
+ */
+static nk_error_t lex_code_escape_in_brace(
+  nk_parser_t* parser,
+  uint32_t* out_code,
+  bool* out_is_unclosed_brace,
+  const uint8_t** out_code_bytes,
+  const uint8_t** out_code_bytes_end
+) {
+  *out_code = 0;
+  *out_is_unclosed_brace = true;
+  *out_code_bytes = NULL;
+  *out_code_bytes_end = NULL;
+
+  skip_whitespace_in_unicode_brace(parser);
+  if (parser->pattern_bytes >= parser->pattern_bytes_end) {
+    return unterminated_code_escape(parser);
+  }
+
+  int8_t width;
+  uint32_t code;
+  nk_error_t err = peek(parser, &width, &code);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (code == '}') {
+    // Only before the first code (e.g., `\u{}`, `\x{ }`): the span is all of it.
+    set_error_span(parser, parser->code_escape_brace_bytes, parser->pattern_bytes + width);
+    return NK_ERR_EMPTY_CODE_ESCAPE_BRACE;
+  }
+
+  const uint8_t* code_begin = parser->pattern_bytes;
+  err = lex_hexdecimal_number(parser, out_code, 1, parser->code_escape_max_digits, NK_ERR_INVALID_CODE_ESCAPE);
+  if (err != NK_SUCCESS) {
+    if (err == NK_ERR_INVALID_CODE_ESCAPE) {
+      set_error_span_to_next_char(parser);
+    }
+    return err;
+  }
+
+  if (parser->pattern_bytes >= parser->pattern_bytes_end) {
+    return unterminated_code_escape(parser);
+  }
+
+  err = peek(parser, &width, &code);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (is_hexdecimal_digit(code)) {
+    consume_contiguous_hex_digits(parser);
+    set_error_span_to_current(parser, code_begin);
+    return NK_ERR_CODE_POINT_OUT_OF_RANGE;
+  }
+  *out_code_bytes = code_begin;
+  *out_code_bytes_end = parser->pattern_bytes;
+
+  skip_whitespace_in_unicode_brace(parser);
+  if (parser->pattern_bytes >= parser->pattern_bytes_end) {
+    return unterminated_code_escape(parser);
+  }
+
+  err = peek(parser, &width, &code);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (code == '}') {
+    parser->pattern_bytes += width;  // consume `}`
+    *out_is_unclosed_brace = false;
+    parser->code_escape_brace_bytes = NULL;
+    parser->code_escape_brace_bytes_end = NULL;
+  }
+
+  return NK_SUCCESS;
+}
+
+/**
+ * Lexes the first code of `\u{...}` or `\x{...}` (beginning at
+ * `escape_bytes`), after `{`, with codes of at most `max_digits` digits.
+ */
+static nk_error_t lex_code_escape_brace(
+  nk_parser_t* parser,
+  const uint8_t* escape_bytes,
+  int max_digits,
+  uint32_t* out_code,
+  bool* out_is_unclosed_brace,
+  const uint8_t** out_code_bytes,
+  const uint8_t** out_code_bytes_end
+) {
+  parser->code_escape_brace_bytes = escape_bytes;
+  parser->code_escape_brace_bytes_end = parser->pattern_bytes;
+  parser->code_escape_max_digits = max_digits;
+  return lex_code_escape_in_brace(parser, out_code, out_is_unclosed_brace, out_code_bytes, out_code_bytes_end);
 }
 
 static nk_error_t lex_unicode_escape(
@@ -403,150 +505,41 @@ static nk_error_t lex_unicode_escape(
 
     return NK_SUCCESS;
   } else if (code == '{') {
-    *out_is_unclosed_brace = true;
     parser->pattern_bytes += width;  // consume `{`
-    const uint8_t* brace_bytes_end = parser->pattern_bytes;
-    parser->unicode_escape_brace_bytes = escape_bytes;
-    parser->unicode_escape_brace_bytes_end = brace_bytes_end;
-    skip_whitespace_in_unicode_brace(parser);
-
-    if (parser->pattern_bytes >= parser->pattern_bytes_end) {
-      return unterminated_unicode_escape(parser, escape_bytes, brace_bytes_end);
-    }
-
-    int8_t width;
-    uint32_t code;
-    nk_error_t err = peek(parser, &width, &code);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    if (code == '}') {
-      set_error_span(parser, escape_bytes, parser->pattern_bytes + width);
-      return NK_ERR_EMPTY_UNICODE_ESCAPE_BRACE;
-    }
-
-    const uint8_t* codepoint_begin = parser->pattern_bytes;
-    err = lex_hexdecimal_number(parser, out_code, 1, 6, NK_ERR_INVALID_UNICODE_ESCAPE);
-    if (err != NK_SUCCESS) {
-      if (err == NK_ERR_INVALID_UNICODE_ESCAPE) {
-        set_error_span_to_next_char(parser);
-      }
-      return err;
-    }
-
-    if (parser->pattern_bytes >= parser->pattern_bytes_end) {
-      return unterminated_unicode_escape(parser, escape_bytes, brace_bytes_end);
-    }
-
-    err = peek(parser, &width, &code);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    if (is_hexdecimal_digit(code)) {
-      consume_contiguous_hex_digits(parser);
-      set_error_span_to_current(parser, codepoint_begin);
-      return NK_ERR_CODE_POINT_OUT_OF_RANGE;
-    }
-
-    *out_code_bytes = codepoint_begin;
-    *out_code_bytes_end = parser->pattern_bytes;
-
-    skip_whitespace_in_unicode_brace(parser);
-    if (parser->pattern_bytes >= parser->pattern_bytes_end) {
-      return unterminated_unicode_escape(parser, escape_bytes, brace_bytes_end);
-    }
-
-    err = peek(parser, &width, &code);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-
-    if (code == '}') {
-      parser->pattern_bytes += width;  // consume `}`
-      *out_is_unclosed_brace = false;
-      parser->unicode_escape_brace_bytes = NULL;
-      parser->unicode_escape_brace_bytes_end = NULL;
-    }
-
-    return NK_SUCCESS;
+    return lex_code_escape_brace(
+      parser,
+      escape_bytes,
+      UNICODE_ESCAPE_MAX_DIGITS,
+      out_code,
+      out_is_unclosed_brace,
+      out_code_bytes,
+      out_code_bytes_end
+    );
   }
 
   set_error_span_to_current(parser, escape_bytes);
   return NK_ERR_INCOMPLETE_UNICODE_ESCAPE;
 }
 
-static nk_error_t lex_unicode_escape_in_brace(
-  nk_parser_t* parser,
-  uint32_t* out_code,
-  bool* out_is_unclosed_brace,
-  const uint8_t** out_code_bytes,
-  const uint8_t** out_code_bytes_end
-) {
-  *out_code = 0;
-  *out_is_unclosed_brace = true;
-  *out_code_bytes = NULL;
-  *out_code_bytes_end = NULL;
-  const uint8_t* brace_bytes = parser->unicode_escape_brace_bytes;
-  const uint8_t* brace_bytes_end = parser->unicode_escape_brace_bytes_end;
-
+/**
+ * Whether the letter of an escape (consumed) is followed by `{` (e.g., the
+ * codes `\x{93A1}`, the name `\N{...}`): if so, consumes `{`.
+ */
+static nk_error_t consume_escape_brace(nk_parser_t* parser, bool* out_has_brace) {
+  *out_has_brace = false;
   if (parser->pattern_bytes >= parser->pattern_bytes_end) {
-    return unterminated_unicode_escape(parser, brace_bytes, brace_bytes_end);
+    return NK_SUCCESS;
   }
-
   int8_t width;
   uint32_t code;
   nk_error_t err = peek(parser, &width, &code);
   if (err != NK_SUCCESS) {
     return err;
   }
-  if (code == '}') {
-    set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
-    return NK_ERR_EMPTY_UNICODE_ESCAPE_BRACE;
+  if (code == '{') {
+    parser->pattern_bytes += width;
+    *out_has_brace = true;
   }
-
-  const uint8_t* codepoint_begin = parser->pattern_bytes;
-  err = lex_hexdecimal_number(parser, out_code, 1, 6, NK_ERR_INVALID_UNICODE_ESCAPE);
-  if (err != NK_SUCCESS) {
-    if (err == NK_ERR_INVALID_UNICODE_ESCAPE) {
-      set_error_span_to_next_char(parser);
-    }
-    return err;
-  }
-
-  if (parser->pattern_bytes >= parser->pattern_bytes_end) {
-    return unterminated_unicode_escape(parser, brace_bytes, brace_bytes_end);
-  }
-
-  err = peek(parser, &width, &code);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  if (is_hexdecimal_digit(code)) {
-    consume_contiguous_hex_digits(parser);
-    set_error_span_to_current(parser, codepoint_begin);
-    return NK_ERR_CODE_POINT_OUT_OF_RANGE;
-  }
-  *out_code_bytes = codepoint_begin;
-  *out_code_bytes_end = parser->pattern_bytes;
-
-  skip_whitespace_in_unicode_brace(parser);
-
-  if (parser->pattern_bytes >= parser->pattern_bytes_end) {
-    return unterminated_unicode_escape(parser, brace_bytes, brace_bytes_end);
-  }
-
-  err = peek(parser, &width, &code);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-
-  if (code == '}') {
-    parser->pattern_bytes += width;  // consume `}`
-    *out_is_unclosed_brace = false;
-    parser->unicode_escape_brace_bytes = NULL;
-    parser->unicode_escape_brace_bytes_end = NULL;
-  }
-
   return NK_SUCCESS;
 }
 
@@ -909,6 +902,73 @@ static nk_error_t lex_escaped_char_in_name(nk_parser_t* parser, int8_t width, nk
 }
 
 /**
+ * Reads, in a name, the codes of `\u...` and `\x{...}` (`escape_bytes` is
+ * the `\`, followed by `code` of `width`, not consumed), appending them to the
+ * name. `*out_is_handled` is false for the other escapes.
+ */
+static nk_error_t lex_code_escape_in_name(
+  nk_parser_t* parser,
+  const uint8_t* escape_bytes,
+  int8_t width,
+  uint32_t code,
+  nk_pbuf_t* out_name_buf,
+  bool* out_is_handled
+) {
+  *out_is_handled = false;
+  if (code != 'u' && code != 'x') {
+    return NK_SUCCESS;
+  }
+  const uint8_t* letter_bytes = parser->pattern_bytes;
+  parser->pattern_bytes += width;  // consume `u` or `x`
+
+  uint32_t escaped_code;
+  bool is_unclosed_brace;
+  const uint8_t* code_bytes;
+  const uint8_t* code_bytes_end;
+  nk_error_t err;
+  if (code == 'u') {
+    err = lex_unicode_escape(parser, escape_bytes, &escaped_code, &is_unclosed_brace, &code_bytes, &code_bytes_end);
+  } else {
+    bool has_brace = false;
+    err = consume_escape_brace(parser, &has_brace);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    if (!has_brace) {
+      parser->pattern_bytes = letter_bytes;  // `\xHH`, a byte
+      return NK_SUCCESS;
+    }
+    err = lex_code_escape_brace(
+      parser,
+      escape_bytes,
+      HEX_ESCAPE_MAX_DIGITS,
+      &escaped_code,
+      &is_unclosed_brace,
+      &code_bytes,
+      &code_bytes_end
+    );
+  }
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_is_handled = true;
+
+  while (true) {
+    err = ink_pbuf_append_code(&parser->arena, out_name_buf, parser->scheme, escaped_code);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    if (!is_unclosed_brace) {
+      return NK_SUCCESS;
+    }
+    err = lex_code_escape_in_brace(parser, &escaped_code, &is_unclosed_brace, &code_bytes, &code_bytes_end);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+}
+
+/**
  * Reads a name up to `terminator` (not consumed) or `limit`. If the pattern
  * ends before `terminator`, or, in a name of a group, an unescaped `)` comes
  * (e.g., `(?<a)b>`, as the `)` closes the group), returns
@@ -967,37 +1027,12 @@ static nk_error_t lex_name(
         continue;
       }
 
-      if (code == 'u') {
-        parser->pattern_bytes += width;  // consume `u`
-
-        uint32_t code;
-        bool u_is_unclosed_brace;
-        const uint8_t* code_bytes;
-        const uint8_t* code_bytes_end;
-        nk_error_t err =
-          lex_unicode_escape(parser, escape_bytes, &code, &u_is_unclosed_brace, &code_bytes, &code_bytes_end);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-
-        while (true) {
-          nk_error_t err = ink_pbuf_append_code(&parser->arena, out_name_buf, parser->scheme, code);
-          if (err != NK_SUCCESS) {
-            return err;
-          }
-
-          if (!u_is_unclosed_brace) {
-            break;
-          }
-
-          const uint8_t* code_bytes;
-          const uint8_t* code_bytes_end;
-          err = lex_unicode_escape_in_brace(parser, &code, &u_is_unclosed_brace, &code_bytes, &code_bytes_end);
-          if (err != NK_SUCCESS) {
-            return err;
-          }
-        }
-
+      bool is_handled = false;
+      err = lex_code_escape_in_name(parser, escape_bytes, width, code, out_name_buf, &is_handled);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      if (is_handled) {
         continue;
       }
 
@@ -1375,10 +1410,10 @@ static nk_error_t lex_capture_num_or_name_with_depth(
   return NK_SUCCESS;
 }
 
-static nk_error_t lex_pending_unicode_escape_in_brace(nk_parser_t* parser, token_t* out_token, bool* out_is_handled) {
+static nk_error_t lex_pending_code_escape_in_brace(nk_parser_t* parser, token_t* out_token, bool* out_is_handled) {
   *out_is_handled = false;
 
-  if (parser->unicode_escape_brace_bytes == NULL) {
+  if (parser->code_escape_brace_bytes == NULL) {
     return NK_SUCCESS;
   }
 
@@ -1386,7 +1421,7 @@ static nk_error_t lex_pending_unicode_escape_in_brace(nk_parser_t* parser, token
   bool is_unclosed_brace;
   const uint8_t* code_bytes;
   const uint8_t* code_bytes_end;
-  nk_error_t err = lex_unicode_escape_in_brace(parser, &code, &is_unclosed_brace, &code_bytes, &code_bytes_end);
+  nk_error_t err = lex_code_escape_in_brace(parser, &code, &is_unclosed_brace, &code_bytes, &code_bytes_end);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -1530,10 +1565,9 @@ static nk_error_t lex_char_prop_escape(nk_parser_t* parser, uint32_t code, token
 }
 
 /**
- * Lexes the name of a character `\x{...}` (e.g., `\x{LATIN SMALL LETTER A}`),
- * after `\x{`. The name is a name, never a hexadecimal code (some names are
- * hexadecimal digits, e.g., `BED`); spaces are a part of it, also under `x`.
- * The name is left as it is written (not looked up by the parser).
+ * Lexes the name of a character `\N{...}` (e.g., `\N{LATIN SMALL LETTER A}`),
+ * after `\N{`. Spaces are a part of the name, also under `x`. The name is
+ * left as it is written (not looked up by the parser).
  */
 static nk_error_t lex_char_name_escape(nk_parser_t* parser, token_t* out_token) {
   const uint8_t* name_bytes = parser->pattern_bytes;
@@ -1543,7 +1577,7 @@ static nk_error_t lex_char_name_escape(nk_parser_t* parser, token_t* out_token) 
   nk_error_t err = lex_name(parser, '}', NULL, false, &name_buf, NK_ERR_UNTERMINATED_CHAR_NAME);
   if (err != NK_SUCCESS) {
     if (err == NK_ERR_UNTERMINATED_CHAR_NAME) {
-      set_error_span(parser, out_token->span_bytes, name_bytes);  // `\x{`
+      set_error_span(parser, out_token->span_bytes, name_bytes);  // `\N{`
     }
     return err;
   }
@@ -1693,16 +1727,38 @@ static nk_error_t lex_escaped_token_common(
     return lex_char_prop_escape(parser, code, out_token);
   }
 
-  if (code == 'x' && parser->pattern_bytes < parser->pattern_bytes_end) {
-    int8_t brace_width;
-    uint32_t brace_code;
-    nk_error_t err = peek(parser, &brace_width, &brace_code);
+  if (code == 'N' || code == 'x') {
+    bool has_brace = false;
+    nk_error_t err = consume_escape_brace(parser, &has_brace);
     if (err != NK_SUCCESS) {
       return err;
     }
-    if (brace_code == '{') {
-      parser->pattern_bytes += brace_width;  // consume `{`
+    if (has_brace && code == 'N') {
       return lex_char_name_escape(parser, out_token);
+    }
+    if (has_brace) {
+      // The codes of the encoding (e.g., `\x{93A1}`, `\x{41 42}`).
+      uint32_t escaped_code;
+      bool is_unclosed_brace;
+      const uint8_t* code_bytes;
+      const uint8_t* code_bytes_end;
+      err = lex_code_escape_brace(
+        parser,
+        escape_bytes,
+        HEX_ESCAPE_MAX_DIGITS,
+        &escaped_code,
+        &is_unclosed_brace,
+        &code_bytes,
+        &code_bytes_end
+      );
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      out_token->type = TK_CODE;
+      out_token->data.code.value = escaped_code;
+      out_token->data.code.code_bytes = code_bytes;
+      out_token->data.code.code_bytes_end = code_bytes_end;
+      return NK_SUCCESS;
     }
   }
 
@@ -1815,7 +1871,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
   out_token->span_bytes_end = NULL;
 
   bool has_pending_unicode_escape = false;
-  nk_error_t err = lex_pending_unicode_escape_in_brace(parser, out_token, &has_pending_unicode_escape);
+  nk_error_t err = lex_pending_code_escape_in_brace(parser, out_token, &has_pending_unicode_escape);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -2688,7 +2744,7 @@ nk_error_t ink_lex(nk_parser_t* parser, token_t* out_token) {
   const uint8_t* bytes = parser->pattern_bytes;
   if (
     bytes < parser->pattern_bytes_end && *bytes < 0x80 && parser->ascii_compatible && !lex_special_ascii[*bytes] &&
-    parser->unicode_escape_brace_bytes == NULL && !(parser->is_extended_mode && is_extended_mode_special(*bytes))
+    parser->code_escape_brace_bytes == NULL && !(parser->is_extended_mode && is_extended_mode_special(*bytes))
   ) {
     parser->pattern_bytes = bytes + 1;
     out_token->type = TK_LITERAL;
@@ -2818,37 +2874,12 @@ static nk_error_t lex_posix_char_class_name(
         continue;
       }
 
-      if (code == 'u') {
-        parser->pattern_bytes += width;  // consume `u`
-
-        uint32_t code;
-        bool u_is_unclosed_brace;
-        const uint8_t* code_bytes;
-        const uint8_t* code_bytes_end;
-        nk_error_t err =
-          lex_unicode_escape(parser, escape_bytes, &code, &u_is_unclosed_brace, &code_bytes, &code_bytes_end);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-
-        while (true) {
-          nk_error_t err = ink_pbuf_append_code(&parser->arena, out_name_buf, parser->scheme, code);
-          if (err != NK_SUCCESS) {
-            return err;
-          }
-
-          if (!u_is_unclosed_brace) {
-            break;
-          }
-
-          const uint8_t* code_bytes;
-          const uint8_t* code_bytes_end;
-          err = lex_unicode_escape_in_brace(parser, &code, &u_is_unclosed_brace, &code_bytes, &code_bytes_end);
-          if (err != NK_SUCCESS) {
-            return err;
-          }
-        }
-
+      bool is_handled = false;
+      err = lex_code_escape_in_name(parser, escape_bytes, width, code, out_name_buf, &is_handled);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      if (is_handled) {
         continue;
       }
 
@@ -2983,7 +3014,7 @@ static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token
   out_token->span_bytes_end = NULL;
 
   bool has_pending_unicode_escape = false;
-  nk_error_t err = lex_pending_unicode_escape_in_brace(parser, out_token, &has_pending_unicode_escape);
+  nk_error_t err = lex_pending_code_escape_in_brace(parser, out_token, &has_pending_unicode_escape);
   if (err != NK_SUCCESS) {
     return err;
   }

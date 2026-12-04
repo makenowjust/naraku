@@ -41,8 +41,9 @@ nk_error_t ink_parser_init(
   out_parser->unicode_consistent = options.unicode_consistent;
   out_parser->strict_escapes = options.strict_escapes;
 
-  out_parser->unicode_escape_brace_bytes = NULL;
-  out_parser->unicode_escape_brace_bytes_end = NULL;
+  out_parser->code_escape_brace_bytes = NULL;
+  out_parser->code_escape_brace_bytes_end = NULL;
+  out_parser->code_escape_max_digits = 0;
   out_parser->num_capture_groups = 0;
   out_parser->parse_depth = 0;
   out_parser->lookbehind_depth = 0;

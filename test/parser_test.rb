@@ -95,9 +95,9 @@ class ParserTest < Minitest::Test
   end
 
   # The expression of a character class in short: a character for a code,
-  # `[:range, 'a', 'z']` (an end of `\x{...}` by its name),
+  # `[:range, 'a', 'z']` (an end of `\N{...}` by its name),
   # `[:char_type, :digit, true]` and the like for the other leaves (with
-  # `is_positive`; `\p{...}` and `\x{...}` by their names), and
+  # `is_positive`; `\p{...}` and `\N{...}` by their names), and
   # `[:union, ...]` for the inner nodes.
   def class_sexp(expr)
     expr = expr[:expr] if expr[:type] == :char_class
@@ -486,13 +486,13 @@ class ParserTest < Minitest::Test
     # Invalid hex digit
     assert_parse_error('\u123G', 'incomplete Unicode escape sequence', offset: 0, length: 5)
     # Unclosed brace: the span is the opening `\u{`
-    assert_parse_error('\u{61', 'unterminated Unicode escape sequence', offset: 0, length: 3)
-    assert_parse_error('a\u{61 62', 'unterminated Unicode escape sequence', offset: 1, length: 3)
-    assert_parse_error('\u{61 \\', 'invalid Unicode escape sequence', offset: 6, length: 1)
+    assert_parse_error('\u{61', 'unterminated escape sequence of codes', offset: 0, length: 3)
+    assert_parse_error('a\u{61 62', 'unterminated escape sequence of codes', offset: 1, length: 3)
+    assert_parse_error('\u{61 \\', 'invalid hexadecimal digit in escape sequence', offset: 6, length: 1)
     # Invalid hex in brace
-    assert_parse_error('\u{G}', 'invalid Unicode escape sequence', offset: 3, length: 1)
+    assert_parse_error('\u{G}', 'invalid hexadecimal digit in escape sequence', offset: 3, length: 1)
     # Empty brace
-    assert_parse_error('\u{}', 'empty Unicode escape sequence brace', offset: 0, length: 4)
+    assert_parse_error('\u{}', 'empty braces of escape sequence', offset: 0, length: 4)
   end
 
   # ========================================================================
@@ -554,7 +554,7 @@ class ParserTest < Minitest::Test
   def test_escape_of_non_printable_character_in_name
     assert_equal 'aあ', parse('\p{a\あ}')[:name]
     assert_equal "a\x01", parse("\\p{a\\\x01}")[:name]
-    assert_equal 'aあ', parse('\x{a\あ}')[:name]
+    assert_equal 'aあ', parse('\N{a\あ}')[:name]
     # The same name as written without `\`.
     result = parse('(?<a\あ>x)\k<aあ>')
     assert_equal [1], result[:children][1][:resolved_capture_nums]
@@ -779,49 +779,84 @@ class ParserTest < Minitest::Test
     assert_equal 'Greek', parse('\p{Greek}', encoding: Naraku::Encoding::ISO_8859_1)[:name]
   end
 
-  # `\x{...}` writes a character by its name (never by a hexadecimal code),
-  # left as it is written.
+  # `\N{...}` writes a character by its name, left as it is written.
   def test_char_name
-    result = parse('\x{LATIN SMALL LETTER A}')
+    result = parse('\N{LATIN SMALL LETTER A}')
     assert_equal [:char_name, 'LATIN SMALL LETTER A', false], [result[:type], result[:name], result[:class_sets]]
     assert_equal [0, 24], [result[:span_offset], result[:span_length]]
     # A name of hexadecimal digits is a name.
-    assert_equal 'BED', parse('\x{BED}')[:name]
+    assert_equal 'BED', parse('\N{BED}')[:name]
     # Spaces are a part of the name also under `x`.
-    assert_equal 'LATIN SMALL LETTER A', parse('(?x)\x{LATIN SMALL LETTER A}')[:child][:name]
+    assert_equal 'LATIN SMALL LETTER A', parse('(?x)\N{LATIN SMALL LETTER A}')[:child][:name]
     # Not joined to the literals next to it.
-    result = parse('a\x{LATIN SMALL LETTER B}c')
+    result = parse('a\N{LATIN SMALL LETTER B}c')
     assert_equal(%i[literal char_name literal], result[:children].map { it[:type] })
-    result = parse('a\x{LATIN SMALL LETTER B}*')
+    result = parse('a\N{LATIN SMALL LETTER B}*')
     assert_equal :char_name, result[:children][1][:child][:type]
   end
 
   # What a name names (or whether it names anything) is not decided by the
   # parser.
   def test_char_names_are_not_looked_up
-    assert_equal 'NO SUCH NAME', parse('\x{NO SUCH NAME}')[:name]
-    assert_equal '41', parse('\x{41}')[:name]
+    assert_equal 'NO SUCH NAME', parse('\N{NO SUCH NAME}')[:name]
+    assert_equal '41', parse('\N{41}')[:name]
     # A named character sequence, also without `(*class_sets)`.
-    assert_equal 'KEYCAP DIGIT ONE', parse('\x{KEYCAP DIGIT ONE}')[:name]
-    assert_equal [:char_name, 'KEYCAP DIGIT ONE'], class_sexp(parse('[\x{KEYCAP DIGIT ONE}]'))
+    assert_equal 'KEYCAP DIGIT ONE', parse('\N{KEYCAP DIGIT ONE}')[:name]
+    assert_equal [:char_name, 'KEYCAP DIGIT ONE'], class_sexp(parse('[\N{KEYCAP DIGIT ONE}]'))
     # In an encoding without the mapping to Unicode.
-    assert_equal 'LATIN SMALL LETTER A', parse('\x{LATIN SMALL LETTER A}', encoding: Naraku::Encoding::SHIFT_JIS)[:name]
+    assert_equal 'LATIN SMALL LETTER A', parse('\N{LATIN SMALL LETTER A}', encoding: Naraku::Encoding::SHIFT_JIS)[:name]
   end
 
   def test_char_name_in_char_class
-    assert_equal [:char_name, 'LATIN SMALL LETTER A'], class_sexp(parse('[\x{LATIN SMALL LETTER A}]'))
+    assert_equal [:char_name, 'LATIN SMALL LETTER A'], class_sexp(parse('[\N{LATIN SMALL LETTER A}]'))
     # A range with an end of a name keeps the name; the order of the ends is
     # not decided by the parser.
     assert_equal [:range, 'LATIN SMALL LETTER A', 'LATIN SMALL LETTER Z'],
-                 class_sexp(parse('[\x{LATIN SMALL LETTER A}-\x{LATIN SMALL LETTER Z}]'))
-    assert_equal [:range, 'a', 'LATIN SMALL LETTER Z'], class_sexp(parse('[a-\x{LATIN SMALL LETTER Z}]'))
-    assert_equal [:range, 'LATIN SMALL LETTER Z', 'a'], class_sexp(parse('[\x{LATIN SMALL LETTER Z}-a]'))
-    assert_equal [:range, 'KEYCAP DIGIT ONE', 'z'], class_sexp(parse('[\x{KEYCAP DIGIT ONE}-z]'))
+                 class_sexp(parse('[\N{LATIN SMALL LETTER A}-\N{LATIN SMALL LETTER Z}]'))
+    assert_equal [:range, 'a', 'LATIN SMALL LETTER Z'], class_sexp(parse('[a-\N{LATIN SMALL LETTER Z}]'))
+    assert_equal [:range, 'LATIN SMALL LETTER Z', 'a'], class_sexp(parse('[\N{LATIN SMALL LETTER Z}-a]'))
+    assert_equal [:range, 'KEYCAP DIGIT ONE', 'z'], class_sexp(parse('[\N{KEYCAP DIGIT ONE}-z]'))
   end
 
   def test_char_name_errors
-    assert_parse_error('\x{LATIN', 'unterminated character name', offset: 0, length: 3)
-    assert_parse_error('\x{}', 'empty character name', offset: 0, length: 4)
+    assert_parse_error('\N{LATIN', 'unterminated character name', offset: 0, length: 3)
+    assert_parse_error('\N{}', 'empty character name', offset: 0, length: 4)
+  end
+
+  # `\N` without `{` is an unknown escape.
+  def test_n_without_brace
+    result = parse('\N')
+    assert_equal [:literal, 'N'], [result[:type], result[:buf]]
+  end
+
+  # `\x{...}` writes characters by their codes of the encoding, separated by
+  # spaces as `\u{...}`.
+  def test_hex_escape_brace
+    result = parse('\x{41}')
+    assert_equal [:literal, 'A', 0, 6], [result[:type], result[:buf], result[:span_offset], result[:span_length]]
+    assert_equal 'AB', parse('\x{41 42}')[:buf]
+    assert_equal 'AB', parse('\x{ 41  42 }')[:buf]
+    assert_equal 'A', parse('(?x)\x{ 41 }')[:child][:buf]
+    assert_equal "\u3042", parse('\x{3042}')[:buf]
+    # A code of the encoding, not of Unicode.
+    assert_equal '藤'.encode('Shift_JIS').b, parse('\x{93A1}', encoding: Naraku::Encoding::SHIFT_JIS)[:buf].b
+    assert_equal "\xFF".b, parse('\x{FF}', encoding: Naraku::Encoding::ASCII_8BIT)[:buf].b
+    # In a class, also as an end of a range.
+    assert_equal [:range, 'A', 'Z'], class_sexp(parse('[\x{41}-\x{5A}]'))
+    # In a name.
+    assert_equal 'Lu', parse('\p{\x{4C 75}}')[:name]
+    # `\x` without `{` is a byte.
+    assert_equal 'A', parse('\x41')[:buf]
+  end
+
+  def test_hex_escape_brace_errors
+    assert_parse_error('\x{}', 'empty braces of escape sequence', offset: 0, length: 4)
+    assert_parse_error('\x{41', 'unterminated escape sequence of codes', offset: 0, length: 3)
+    assert_parse_error('a\x{41 42', 'unterminated escape sequence of codes', offset: 1, length: 3)
+    assert_parse_error('\x{4G}', 'invalid hexadecimal digit in escape sequence', offset: 4, length: 1)
+    assert_parse_error('\x{123456789}', 'code point is out of range', offset: 3, length: 9)
+    assert_parse_error('\x{FFFF}', 'invalid code point', offset: 3, length: 4, encoding: Naraku::Encoding::SHIFT_JIS)
+    assert_parse_error('\x{100}', 'code point is out of range', offset: 3, length: 3, encoding: Naraku::Encoding::ASCII_8BIT)
   end
 
   def test_char_prop_missing_brace

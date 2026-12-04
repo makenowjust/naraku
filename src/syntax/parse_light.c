@@ -978,7 +978,7 @@ static nk_error_t parse_light(light_parser_t* light) {
   if (err == NK_SUCCESS) {
     err = light_parse_alt(light, &tok, &is_assertion);
   }
-  while (err == NK_SUCCESS && tok.type == TK_GROUP_CLOSE && parser->unicode_escape_brace_bytes == NULL) {
+  while (err == NK_SUCCESS && tok.type == TK_GROUP_CLOSE && parser->code_escape_brace_bytes == NULL) {
     // A `)` without its group: when recovering, read on after it.
     set_error_span(parser, tok.span_bytes, tok.span_bytes_end);
     err = recover_from_error(parser, NK_ERR_UNMATCHED_CLOSE_PARENTHESIS);
@@ -997,9 +997,9 @@ static nk_error_t parse_light(light_parser_t* light) {
     return err;
   }
 
-  if (parser->unicode_escape_brace_bytes != NULL) {
-    set_error_span(parser, parser->unicode_escape_brace_bytes, parser->unicode_escape_brace_bytes_end);
-    return NK_ERR_UNTERMINATED_UNICODE_ESCAPE;
+  if (parser->code_escape_brace_bytes != NULL) {
+    set_error_span(parser, parser->code_escape_brace_bytes, parser->code_escape_brace_bytes_end);
+    return NK_ERR_UNTERMINATED_CODE_ESCAPE;
   }
   if (tok.type != TK_END) {
     return NK_ERR_PARSER_BUG;

@@ -78,41 +78,41 @@ class ReferenceNamesTest < Minitest::Test
   # A character of `\x{...}` joins the literals next to it: `s` and `s` are
   # one run, which reads `ß` under `i`.
   def test_char_name_joins_literals
-    assert_search [[1, 4]], 'a\x{LATIN SMALL LETTER B}c', 'xabc'
-    assert_search [[0, 2]], '\x{LATIN SMALL LETTER S}s', 'ß', is_ignore_case: true
-    assert_search [[0, 2]], '\x{LATIN SMALL LETTER S}\x{LATIN SMALL LETTER S}', 'ß', is_ignore_case: true
-    assert_search nil, '(?i:s)\x{LATIN SMALL LETTER S}', 'ß'
+    assert_search [[1, 4]], 'a\N{LATIN SMALL LETTER B}c', 'xabc'
+    assert_search [[0, 2]], '\N{LATIN SMALL LETTER S}s', 'ß', is_ignore_case: true
+    assert_search [[0, 2]], '\N{LATIN SMALL LETTER S}\N{LATIN SMALL LETTER S}', 'ß', is_ignore_case: true
+    assert_search nil, '(?i:s)\N{LATIN SMALL LETTER S}', 'ß'
   end
 
   def test_named_sequence
-    assert_search [[1, 8]], '(*class_sets)\x{KEYCAP DIGIT ONE}', "x1\u{FE0F}\u{20E3}"
-    assert_search [[1, 8]], '(*class_sets)[\x{KEYCAP DIGIT ONE}]', "x1\u{FE0F}\u{20E3}"
-    assert_compile_error 'strings without (*class_sets) (at span 3...19)', '\x{KEYCAP DIGIT ONE}'
-    assert_compile_error 'strings without (*class_sets) (at span 4...20)', '[\x{KEYCAP DIGIT ONE}]'
+    assert_search [[1, 8]], '(*class_sets)\N{KEYCAP DIGIT ONE}', "x1\u{FE0F}\u{20E3}"
+    assert_search [[1, 8]], '(*class_sets)[\N{KEYCAP DIGIT ONE}]', "x1\u{FE0F}\u{20E3}"
+    assert_compile_error 'strings without (*class_sets) (at span 3...19)', '\N{KEYCAP DIGIT ONE}'
+    assert_compile_error 'strings without (*class_sets) (at span 4...20)', '[\N{KEYCAP DIGIT ONE}]'
   end
 
   def test_unknown_char_name
-    assert_compile_error 'invalid character name (at span 3...15)', '\x{NO SUCH NAME}'
+    assert_compile_error 'invalid character name (at span 3...15)', '\N{NO SUCH NAME}'
   end
 
   def test_char_names_by_charset
-    assert_compile_error 'unsupported character name (at span 3...20)', '\x{HIRAGANA LETTER A}', SHIFT_JIS
-    assert_search [[0, 2]], '(*unicode_consistent)\x{HIRAGANA LETTER A}', "\x82\xA0", SHIFT_JIS
+    assert_compile_error 'unsupported character name (at span 3...20)', '\N{HIRAGANA LETTER A}', SHIFT_JIS
+    assert_search [[0, 2]], '(*unicode_consistent)\N{HIRAGANA LETTER A}', "\x82\xA0", SHIFT_JIS
     assert_compile_error 'character name not in the encoding (at span 24...50)',
-                         '(*unicode_consistent)\x{LATIN SMALL LETTER SHARP S}', SHIFT_JIS
+                         '(*unicode_consistent)\N{LATIN SMALL LETTER SHARP S}', SHIFT_JIS
   end
 
   def test_ranges_of_char_names
-    assert_search [[1, 4]], '[\x{LATIN SMALL LETTER A}-\x{LATIN SMALL LETTER C}]+', 'xabcd'
-    assert_compile_error 'character class range out of order (at span 1...27)', '[\x{LATIN SMALL LETTER C}-a]'
-    assert_compile_error 'invalid character class range (at span 17...33)', '(*class_sets)[\x{KEYCAP DIGIT ONE}-z]'
-    assert_compile_error 'strings without (*class_sets) (at span 6...22)', '[a-\x{KEYCAP DIGIT ONE}]'
+    assert_search [[1, 4]], '[\N{LATIN SMALL LETTER A}-\N{LATIN SMALL LETTER C}]+', 'xabcd'
+    assert_compile_error 'character class range out of order (at span 1...27)', '[\N{LATIN SMALL LETTER C}-a]'
+    assert_compile_error 'invalid character class range (at span 17...33)', '(*class_sets)[\N{KEYCAP DIGIT ONE}-z]'
+    assert_compile_error 'strings without (*class_sets) (at span 6...22)', '[a-\N{KEYCAP DIGIT ONE}]'
   end
 
   # The spans of the names are in the bytes of the encoding.
   def test_spans_in_utf16
     assert_compile_error 'invalid character property name (at span 6...12)', '\p{Foo}'.encode('UTF-16LE'), UTF_16LE
     assert_compile_error 'invalid character name (at span 58...72)',
-                         '[\x{LATIN SMALL LETTER A}-\x{NO SUCH}]'.encode('UTF-16LE'), UTF_16LE
+                         '[\N{LATIN SMALL LETTER A}-\N{NO SUCH}]'.encode('UTF-16LE'), UTF_16LE
   end
 end

@@ -102,12 +102,15 @@ typedef enum nk_error {
   /** An octal escape larger than a byte (e.g., `\400`). */
   NK_ERR_TOO_LARGE_OCTAL_ESCAPE = 329,
 
-  // Errors related to Unicode code point escape sequence (`\uHHHH` and `\u{...}`) and code points:
+  // Errors related to the escapes of codes (`\uHHHH`, `\u{...}` of code points,
+  // and `\x{...}` of the codes of the encoding) and the codes:
   NK_ERR_INCOMPLETE_UNICODE_ESCAPE = 330,
-  NK_ERR_EMPTY_UNICODE_ESCAPE_BRACE = 331,
-  NK_ERR_INVALID_UNICODE_ESCAPE = 332,
-  /** `\u{...}` is not closed (e.g., `\u{41`). */
-  NK_ERR_UNTERMINATED_UNICODE_ESCAPE = 333,
+  /** No code in the braces (e.g., `\u{}`, `\x{ }`). */
+  NK_ERR_EMPTY_CODE_ESCAPE_BRACE = 331,
+  /** Not a hexadecimal digit in the braces (e.g., `\u{G}`, `\x{41 Z}`). */
+  NK_ERR_INVALID_CODE_ESCAPE = 332,
+  /** `\u{...}` or `\x{...}` is not closed (e.g., `\u{41`). */
+  NK_ERR_UNTERMINATED_CODE_ESCAPE = 333,
   NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING = 334,
   NK_ERR_INVALID_CODE_POINT = 335,
   NK_ERR_CODE_POINT_OUT_OF_RANGE = 336,
