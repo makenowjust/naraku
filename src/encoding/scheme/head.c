@@ -111,23 +111,39 @@ static inline size_t dbcs_declared_len(nk_scheme_t s, const uint8_t* p, size_t n
   return i + 1 < n && !dbcs_second(s, p[i + 1]) ? 1 : 2;
 }
 
-static size_t dbcs_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos) {
+static size_t dbcs_char_head(nk_scheme_t s, const uint8_t* p, size_t pos) {
   if (!dbcs_second(s, p[pos])) {
     return pos;
   }
+
+  // The run of the bytes before `pos` that can be both first bytes and second
+  // bytes: A1..FE, and 81..FE in GBK and CP949. (Every first byte of EUC-KR,
+  // Big5, GBK and CP949 can be a second byte; the first bytes of Big5-HKSCS
+  // and Big5-UAO below A1 cannot.)
+  uint8_t lo = s == NK_SCHEME_GBK || s == NK_SCHEME_CP949 ? 0x81 : 0xA1;
+  uint8_t width = (uint8_t)(0xFE - lo);
   size_t k = pos;
-  while (k > 0 && !dbcs_single(s, p[k - 1]) && dbcs_first(s, p[k - 1])) {
+  while (k > 0 && (uint8_t)(p[k - 1] - lo) <= width) {
     k--;
   }
-  size_t i = k;
-  while (i < pos) {
-    size_t len = dbcs_declared_len(s, p, n, i);
-    if (i + len > pos) {
-      return i;
-    }
-    i += len;
+
+  // If the byte before `k` cannot be a first byte, no sequence crosses `k`. If
+  // it is a first byte that cannot be a second byte, no sequence before it
+  // covers it, so a sequence starts at it.
+  if (k > 0 && dbcs_first(s, p[k - 1])) {
+    k--;
   }
-  return pos;
+
+  // Every byte from `k` to `pos - 1` is a first byte, and every byte after `k`
+  // up to `pos` can be a second byte, so every sequence from `k` has 2 bytes:
+  // the head is at an even distance from `k`.
+  return k + ((pos - k) & ~(size_t)1);
+}
+
+// A byte of GB18030 that can be the first byte of a double-byte or a
+// four-byte sequence (and its third byte).
+static inline bool is_gb18030_lead(uint8_t b) {
+  return b >= 0x81 && b <= 0xFE;
 }
 
 // The length of the GB18030 sequence at `p[i]`: up to the bytes that can
@@ -162,22 +178,37 @@ static size_t gb18030_char_head(const uint8_t* p, size_t n, size_t pos) {
   if (!dbcs_second(NK_SCHEME_GB18030, p[pos]) && !is_gb18030_digit(p[pos])) {
     return pos;
   }
+
   // A sequence crosses `k` only if the byte before `k` is its first byte or
   // third byte (81..FE), or its second byte (30..39 after 81..FE).
   size_t k = pos;
-  while (k > 0 && ((p[k - 1] >= 0x81 && p[k - 1] <= 0xFE) ||
-                   (is_gb18030_digit(p[k - 1]) && k >= 2 && p[k - 2] >= 0x81 && p[k - 2] <= 0xFE))) {
+  while (k > 0 && is_gb18030_lead(p[k - 1])) {
+    k--;
+  }
+  if (k < 2 || !is_gb18030_digit(p[k - 1]) || !is_gb18030_lead(p[k - 2])) {
+    // No sequence crosses `k`. Every byte from `k` to `pos - 1` is 81..FE,
+    // which can also be a second byte, so every sequence from `k` has 2 bytes
+    // (but one from `pos - 1`, which covers `pos` anyway, as `pos` is a second
+    // byte or 30..39): the head is at an even distance from `k`.
+    return k + ((pos - k) & ~(size_t)1);
+  }
+
+  // The run goes on over a second byte of a four-byte sequence (30..39): walk
+  // from the start of the run while the head is not after the last 30..39,
+  // then by the parity from the head, as above.
+  size_t last_digit = k - 1;
+  while (k > 0 && (is_gb18030_lead(p[k - 1]) || (is_gb18030_digit(p[k - 1]) && k >= 2 && is_gb18030_lead(p[k - 2])))) {
     k--;
   }
   size_t i = k;
-  while (i < pos) {
+  while (i <= last_digit) {
     size_t len = gb18030_declared_len(p, n, i);
     if (i + len > pos) {
       return i;
     }
     i += len;
   }
-  return pos;
+  return i + ((pos - i) & ~(size_t)1);
 }
 
 // The length of the EUC-TW sequence at `p[i]` (as euc_jp_declared_len).
@@ -284,7 +315,7 @@ size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos
     case NK_SCHEME_BIG5_UAO:
     case NK_SCHEME_GBK:
     case NK_SCHEME_CP949:
-      return dbcs_char_head(s, p, n, pos);
+      return dbcs_char_head(s, p, pos);
     case NK_SCHEME_GB18030:
       return gb18030_char_head(p, n, pos);
     case NK_SCHEME_EUC_TW:

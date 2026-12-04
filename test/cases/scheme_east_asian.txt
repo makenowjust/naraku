@@ -117,6 +117,36 @@ char_head scheme:gb18030 41308130 => 0 1 2 2 4
 char_head scheme:gb18030 8181308130 => 0 0 2 3 3 5
 char_head scheme:gb18030 81308141 => 0 0 0 3 4
 char_head scheme:gb18030 8130813081308130 => 0 0 0 0 4 4 4 4 8
+# A long run of the bytes that can be both first and second bytes pairs from
+# its start, or from a first byte before it that cannot be a second byte
+# (81..A0 in Big5-UAO, 87..A0 in Big5-HKSCS).
+char_head scheme:euc_kr b0a1b0a1b0 => 0 0 2 2 4 5
+char_head scheme:euc_kr 41b0a1b041 => 0 1 1 3 4 5
+char_head scheme:euc_kr a0b0a1b0 => 0 1 1 3 4
+char_head scheme:big5 a4a4a4a440 => 0 0 2 2 4 5
+char_head scheme:big5 a4a4a4a4a440 => 0 0 2 2 4 4 6
+char_head scheme:big5_hkscs 87a4a4a4 => 0 0 2 2 4
+char_head scheme:big5_hkscs 86a4a4a4 => 0 1 1 3 4
+char_head scheme:big5_hkscs a487a4a440 => 0 1 1 3 3 5
+char_head scheme:big5_uao a4a4a481a4a440 => 0 0 2 3 3 5 5 7
+char_head scheme:big5_uao a4818140 => 0 1 2 2 4
+char_head scheme:gbk 8181818140 => 0 0 2 2 4 5
+char_head scheme:gbk 81818140 => 0 0 2 2 4
+char_head scheme:gbk 80818181 => 0 1 1 3 4
+char_head scheme:gbk 8180 => 0 0 2
+char_head scheme:cp949 b0b0b041 => 0 0 2 2 4
+char_head scheme:cp949 b0b041 => 0 0 2 3
+# GB18030: a run of 81..FE pairs from its start, also before 30..39; the run
+# goes on over a second byte of a four-byte sequence (30..39 after 81..FE).
+char_head scheme:gb18030 81818140 => 0 0 2 2 4
+char_head scheme:gb18030 4181818130 => 0 1 1 3 3 5
+char_head scheme:gb18030 41818130 => 0 1 1 3 4
+char_head scheme:gb18030 ff818180 => 0 1 1 3 4
+char_head scheme:gb18030 8181813081308181 => 0 0 2 2 2 2 6 6 8
+char_head scheme:gb18030 81813081308181 => 0 0 2 3 3 3 6 7
+char_head scheme:gb18030 8130813081818140 => 0 0 0 0 4 4 6 6 8
+char_head scheme:gb18030 8181813081 => 0 0 2 2 2 5
+char_head scheme:gb18030 813030818140 => 0 0 2 3 3 5 6
 char_head scheme:euc_tw 8ea2a1a1c4a1 => 0 0 0 0 4 4 6
 char_head scheme:euc_tw 8eb1a1 => 0 1 1 3
 char_head scheme:euc_tw 8ea241 => 0 0 2 3
