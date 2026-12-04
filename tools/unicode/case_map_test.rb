@@ -3,11 +3,11 @@
 require 'test/unit'
 
 require_relative 'case_map'
+require_relative 'version'
 
 module Unicode
   class CaseMapTest < Test::Unit::TestCase
-    UNICODE_VERSION = '17.0.0'
-    CASE_MAP_INSTANCE = Unicode::CaseMap.new(UNICODE_VERSION)
+    CASE_MAP_INSTANCE = Unicode::CaseMap.new(Unicode::VERSION)
 
     def setup
       @mapper = CASE_MAP_INSTANCE

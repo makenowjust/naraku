@@ -1,0 +1,229 @@
+# The single-byte encodings other than ASCII and ISO-8859-1 (ISO-8859-*,
+# Windows-125*, KOI8-*, TIS-620, and the replicas of ASCII-8BIT: IBM*, CP85*,
+# mac*, Windows-1258, GB1988), by hand-written expected values. Bytes and
+# codes are hexadecimal.
+
+group single_byte = ISO-8859-2 ISO-8859-3 ISO-8859-4 ISO-8859-5 ISO-8859-6 ISO-8859-7 ISO-8859-8 ISO-8859-9 ISO-8859-10 ISO-8859-11 ISO-8859-13 ISO-8859-14 ISO-8859-15 ISO-8859-16 Windows-1250 Windows-1251 Windows-1252 Windows-1253 Windows-1254 Windows-1255 Windows-1256 Windows-1257 Windows-1258 Windows-874 KOI8-R KOI8-U TIS-620 IBM437 IBM720 IBM737 IBM775 CP850 IBM852 CP852 IBM855 CP855 IBM857 IBM860 IBM861 IBM862 IBM863 IBM864 IBM865 IBM866 IBM869 GB1988 macCentEuro macCroatian macCyrillic macGreek macIceland macRoman macRomania macThai macTurkish macUkraine
+
+# The replicas of ASCII-8BIT in Ruby (no property above 0x7F in the compat charset).
+group ascii_8bit_replicas = IBM437 IBM720 IBM737 IBM775 CP850 IBM852 CP852 IBM855 CP855 IBM857 IBM860 IBM861 IBM862 IBM863 IBM864 IBM865 IBM866 IBM869 Windows-1258 GB1988 macCentEuro macCroatian macCyrillic macGreek macIceland macRoman macRomania macThai macTurkish macUkraine
+
+# ---------------------------------------------------------------------------
+# Every encoding
+# ---------------------------------------------------------------------------
+
+# 0x00..0x7F are ASCII in every charset, as Ruby's encodings are
+# ASCII-compatible (CP864.TXT maps 0x25 to ARABIC PERCENT SIGN, IBM's table of
+# IBM720 exchanges 0x1A, 0x1C and 0x7F).
+has @single_byte 25 Punct mode=compat,consistent => true
+has @single_byte 41 Upper mode=compat,consistent => true
+has @single_byte 7F Cntrl mode=compat,consistent => true
+fold @single_byte 41 case_fold=simple mode=compat,consistent => 61
+has @single_byte 1A Cc mode=consistent => true
+has @single_byte 25 Po mode=consistent => true
+
+# ---------------------------------------------------------------------------
+# The replicas of ASCII-8BIT
+# ---------------------------------------------------------------------------
+
+# The compat charset: the bytes 0x80..0xFF have no property and do not fold.
+has @ascii_8bit_replicas 80..FF Alpha,Graph,Print,Cntrl,Punct,Space,Word => false
+fold_to_itself @ascii_8bit_replicas 80..FF case_fold=simple => true
+case_map @ascii_8bit_replicas upcase 82 => 82
+
+# The consistent charsets, from the tables: Ç (folds to ç), ä, COMBINING GRAVE
+# ACCENT, А, א, ء, % (ASCII, not ARABIC PERCENT SIGN), and Ä of macCentEuro
+# (which has no converter in Ruby).
+has IBM437 80 Lu mode=consistent => true
+fold IBM437 80 case_fold=simple mode=consistent => 87
+case_map IBM437 upcase 87 mode=consistent => 80
+has macRoman 8A Ll mode=consistent => true
+has Windows-1258 CC Mn mode=consistent => true
+has IBM866 80 Cyrillic mode=consistent => true
+has IBM862 80 Hebrew mode=consistent => true
+has IBM720 98 Arabic mode=consistent => true
+has IBM864 25 Po mode=consistent => true
+has macCentEuro 80 Lu mode=consistent => true
+
+# GB1988 is ASCII only (GB 1988 defines 7 bits, and its ¥ and ‾ are ASCII in Ruby).
+has GB1988 24 Sc mode=consistent => true
+has GB1988 7E Sm mode=consistent => true
+has GB1988 80..FF Cn mode=consistent => true
+
+# macThai maps some bytes to a Thai character with Apple's hint character
+# (THAI.TXT): they have the properties of the Thai character (MAI EK, ก).
+has macThai 83 Mn,Thai mode=consistent => true
+has macThai A1 Lo mode=consistent => true
+
+# Apple's corporate use characters, which Ruby's converters do not have:
+# private use characters (the Apple logo U+F8FF, U+F8A0).
+has macRoman F0 Co mode=consistent => true
+has macCroatian D8 Co mode=consistent => true
+has macTurkish F5 Co mode=consistent => true
+
+# Where the original table and Ruby's converter disagree, Naraku follows the
+# converter: HEBREW POINT HOLAM HASER FOR VAV, €, ARABIC TAIL FRAGMENT.
+has Windows-1255 CA Mn mode=consistent => true
+has IBM864 A7 Sc mode=consistent => true
+has IBM864 9F Lo mode=consistent => true
+
+# The mac encodings follow Apple's current tables (Ruby's converters follow
+# earlier versions): € (Mac OS 8.5), Ω, Ґ (Mac OS 9.0; folds to ґ), €, €
+# (Mac OS 9.2.2), SOFT HYPHEN, Ș (folds to ș).
+has macRoman DB Sc mode=consistent => true
+has macRoman BD Lu mode=consistent => true
+has macCyrillic A2 Lu mode=consistent => true
+fold macCyrillic A2 case_fold=simple mode=consistent => B6
+has macUkraine FF Sc mode=consistent => true
+has macGreek 9C Sc mode=consistent => true
+has macGreek FF Cf mode=consistent => true
+has macRomania AF Lu mode=consistent => true
+fold macRomania AF case_fold=simple mode=consistent => BF
+
+# ---------------------------------------------------------------------------
+# Fixes of Onigmo's single-byte tables
+# ---------------------------------------------------------------------------
+
+# × and ÷ are not a case pair (Onigmo's fold table of Windows-1252, also in
+# Windows-1250); ¯ and ¿ neither; € and „ neither.
+ci Windows-1252,Windows-1250 D7 F7 => false
+ci Windows-1252 AF BF => false
+ci ISO-8859-16 A4 A5 => false
+# ¶ is not in the class of Ά and ά (Onigmo took the place of Ά in ISO-8859-7).
+ci Windows-1253 B6 A2,DC => false
+ci Windows-1253 A2 DC => true
+# The final ς folds as σ and Σ (Onigmo's tables lack the pair).
+ci ISO-8859-7,Windows-1253 F2 F3,D3 => true
+
+# The printable characters of 0x80..0x9F (Onigmo marks them as the C1 controls): ‚ and €.
+group c1_printable = Windows-1250 Windows-1252 Windows-1253 Windows-1254 Windows-1257
+has @c1_printable 82 Cntrl => false
+has @c1_printable 82 Punct,Print => true
+has @c1_printable 80 Graph => true
+has @c1_printable 80 Punct => false
+# ƒ and Š (not in the C1 controls before).
+has Windows-1252 83 Lower => true
+has Windows-1252 8A Upper => true
+# The unassigned bytes stay as they are (as Onigmo).
+has Windows-1252 81 Cntrl => false
+has Windows-1257 81 Cntrl => true
+
+# The character types of Windows-1250, 1253 and 1257 are their own (Onigmo's
+# tables keep the ones of Windows-1252, ISO-8859-7 and ISO-8859-13 at some bytes).
+# Windows-1250: ˇ (MODIFIER LETTER CARON; ¡ in Windows-1252), ˛ and ˝.
+has Windows-1250 A1 Alpha => true
+has Windows-1250 A1 Punct => false
+has Windows-1250 B2,BD Word => false
+# Windows-1253: ΅ (‘ in ISO-8859-7), ¥ (unassigned in ISO-8859-7:1987), ¶ (Ά in ISO-8859-7).
+has Windows-1253 A1 Punct => false
+has Windows-1253 A5 Graph => true
+has Windows-1253 B6 Upper,Alpha => false
+# Windows-1257: an unassigned byte (” in ISO-8859-13), and ˙ (’ in ISO-8859-13).
+has Windows-1257 A1 Graph => false
+has Windows-1257 FF Punct => false
+
+# € ™ № of Windows-1251 have their properties (Onigmo's table gives them none).
+has Windows-1251 88,99,B9 Graph,Print => true
+
+# Windows-1256, Windows-1255 and Windows-874 have their own tables (in Ruby
+# they borrow the ones of ISO-8859-6, ISO-8859-8 and ISO-8859-11).
+# Windows-1256: پ, Œ and œ, × (ط in ISO-8859-6), SOFT HYPHEN (punct, as ISO-8859-6).
+has Windows-1256 81 Alpha => true
+has Windows-1256 81 Cntrl => false
+ci Windows-1256 8C 9C => true
+case_map Windows-1256 downcase 8c => 9c
+has Windows-1256 D7 Alpha => false
+has Windows-1256 AD Punct => true
+# Windows-1255: HEBREW POINT SHEVA, ₪, an unassigned byte (‗ in ISO-8859-8),
+# ¹ (word, as ISO-8859-8), LRM (no property, as ISO-8859-8).
+has Windows-1255 C0 Alpha => true
+has Windows-1255 A4 Graph => true
+has Windows-1255 DF Graph => false
+has Windows-1255 B9 Word => true
+has Windows-1255 FD Graph => false
+# Windows-874: …, €, an unassigned byte (a control, as Onigmo), and ่ (MAI EK:
+# alpha, as ISO-8859-11).
+has Windows-874 85 Punct => true
+has Windows-874 85 Cntrl => false
+has Windows-874 80 Graph => true
+has Windows-874 81 Cntrl => true
+has Windows-874 E8 Alpha => true
+
+# TIS-620 has the compat charset of ISO-8859-11 (a replica in Ruby), and its
+# own consistent charset (0xA0 and 0x85 are not in TIS-620).
+has TIS-620 A0 Space => true
+has TIS-620 85 Cntrl => true
+has TIS-620 A0,85 Cn mode=consistent => true
+has ISO-8859-11 A0 Zs mode=consistent => true
+
+# ---------------------------------------------------------------------------
+# The differences of the compat charsets from the correct data, kept for
+# compatibility with Onigmo
+# ---------------------------------------------------------------------------
+
+# The superscript digits (other numbers) are word.
+has Windows-1252 B2 Word => true
+has Windows-1252 B2 Word mode=consistent => false
+has KOI8-R 9D Word => true
+# SOFT HYPHEN is punct; § and ¶ are not (but § is punct in Windows-1251).
+has ISO-8859-2 AD Punct => true
+has ISO-8859-2 A7 Punct => false
+has ISO-8859-2 A7 Po mode=consistent => true
+has Windows-1251 A7 Punct => true
+# NEXT LINE (0x85) is not a space in the ISO-8859 encodings.
+has ISO-8859-5 85 Space => false
+has ISO-8859-5 85 Space mode=consistent => true
+# The Turkish dotted capital I folds to i.
+fold ISO-8859-9 DD case_fold=simple => 69
+fold ISO-8859-9 DD case_fold=simple mode=consistent => DD
+fold ISO-8859-3 A9 case_fold=simple => 69
+fold Windows-1254 DD case_fold=simple => 69
+# The case mapping of strings of KOI8 changes only ASCII; the case folding pairs а and А.
+case_map KOI8-R upcase c1 => c1
+case_map KOI8-R upcase c1 mode=consistent => e1
+ci KOI8-R C1 E1 => true
+# The Thai characters are alpha and word: ๑ (not digit), ฿.
+has ISO-8859-11 F1 Alpha => true
+has ISO-8859-11 F1 Digit => false
+has ISO-8859-11 F1 Nd mode=consistent => true
+has ISO-8859-11 DF Word => true
+# The caron of ISO-8859-2 is not alpha.
+has ISO-8859-2 B7 Alpha => false
+has ISO-8859-2 B7 Lm mode=consistent => true
+# ½ is punct in ISO-8859-3.
+has ISO-8859-3 BD Punct => true
+# The additions of ISO-8859-7:2003 (€) have no property.
+has ISO-8859-7 A4 Graph => false
+has ISO-8859-7 A4 Sc mode=consistent => true
+# The directional marks of ISO-8859-8 have no property.
+has ISO-8859-8 FD Graph => false
+# Windows-1251: the symbols of Latin-1 are punct (©); NO-BREAK SPACE is a space, not blank.
+has Windows-1251 A9 Punct => true
+has Windows-1251 A0 Blank => false
+has Windows-1251 A0 Space => true
+# An unassigned byte of Windows-1250 is a control.
+has Windows-1250 83 Cntrl => true
+
+# ---------------------------------------------------------------------------
+# Case mapping
+# ---------------------------------------------------------------------------
+
+# The full lowercase of İ ("i̇") is not in the charset, so the case mapping
+# falls back to the simple one (i). The case folding of strings folds İ to i
+# in the compat charset too; the consistent charset has no simple folding of İ.
+case_map ISO-8859-3 downcase,swapcase,fold a9 => 'i'
+case_map ISO-8859-3 downcase a9 mode=consistent => 'i'
+case_map ISO-8859-3 fold a9 mode=consistent => a9
+case_map ISO-8859-9,Windows-1254 downcase,swapcase,fold dd => 'i'
+case_map ISO-8859-9,Windows-1254 downcase dd mode=consistent => 'i'
+case_map ISO-8859-9,Windows-1254 fold dd mode=consistent => dd
+
+# Onigmo's ctype table of Windows-1251 marks TAB as print, but `[[:print:]]`
+# does not match it (a contradiction in Onigmo). Naraku answers no to both.
+has Windows-1251 09 Print => false
+
+# Windows-1257 has no İ and ı, so the Turkic tailoring falls back to the
+# ordinary mapping (Onigmo's windows_1257.c uses the bytes of ISO-8859-3,
+# 0xA9 © and 0xB9 ¹).
+case_map Windows-1257 downcase 'I' tailoring=turkic => 'i'
+case_map Windows-1257 upcase 'i' tailoring=turkic => 'I'

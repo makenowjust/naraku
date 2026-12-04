@@ -1,0 +1,191 @@
+# MacJapanese (Apple's JAPANESE.TXT), Emacs-Mule and its replicas
+# (stateless-ISO-2022-JP, stateless-ISO-2022-JP-KDDI), by hand-written
+# expected values. Bytes and codes are hexadecimal.
+
+# ---------------------------------------------------------------------------
+# MacJapanese
+# ---------------------------------------------------------------------------
+
+# The compat charset is the one of Shift_JIS: Ａ → ａ, あ is Hiragana, a
+# multibyte character is word, graph and print only, and only ASCII changes
+# case in strings.
+fold MacJapanese 8260 case_fold=simple => 8281
+has MacJapanese 82A0 Hiragana => true
+has MacJapanese 82A0 Alpha => false
+case_map MacJapanese upcase 8281 => 8281
+
+# The consistent charset.
+has MacJapanese 82A0 Hiragana,Alpha mode=consistent => true
+# The ideographic space.
+has MacJapanese 8140 Zs mode=consistent => true
+fold MacJapanese 8260 case_fold=simple mode=consistent => 8281
+case_map MacJapanese upcase 8281 mode=consistent => 8260
+# 0x00..0x7F are ASCII (not the YEN SIGN of JAPANESE.TXT at 0x5C).
+has MacJapanese 5C Po mode=consistent => true
+has MacJapanese 5C Sc mode=consistent => false
+# 0x815C and 0x815F as in the table (EM DASH, FULLWIDTH REVERSE SOLIDUS).
+has MacJapanese 815C Pd mode=consistent => true
+has MacJapanese 815F Po mode=consistent => true
+# The Apple additions with a single character: ① (0x8540), Ⅰ and ⅰ (0x859F, 0x85B3).
+has MacJapanese 8540 No mode=consistent => true
+fold MacJapanese 859F case_fold=simple mode=consistent => 85B3
+# The vertical forms (0xEB41..0xED96): ぁ (vertical).
+has MacJapanese EC9F Hiragana mode=consistent => true
+
+# The codes mapped to a sequence have the properties of the base character
+# (the first one that is not Apple's transcoding hint), and the case of the
+# sequence: 0x85AB "XIII" (U+F862 X I I I) and 0x85BF "xiii".
+has MacJapanese 85AB Lu,Latin mode=consistent => true
+has MacJapanese 85BF Ll mode=consistent => true
+fold MacJapanese 85AB case_fold=simple mode=consistent => 85BF
+# XIV → xiv, XV → xv.
+fold MacJapanese 85AC case_fold=simple mode=consistent => 85C0
+fold MacJapanese 85AD case_fold=simple mode=consistent => 85C1
+unfold MacJapanese 85BF case_fold=simple mode=consistent => 1:85AB
+fold MacJapanese 85BF case_fold=simple mode=consistent => 85BF
+# The case mapping of strings by sequence; capitalize gives the titlecase of
+# every character of the sequence (xiii → XIII, as ⅻ → Ⅻ).
+case_map MacJapanese upcase 85bf61 mode=consistent => 85ab41
+case_map MacJapanese downcase 85ab mode=consistent => 85bf
+case_map MacJapanese swapcase 85bf85ab mode=consistent => 85ab85bf
+case_map MacJapanese capitalize 85bf85ab mode=consistent => 85ab85bf
+case_map MacJapanese fold 85ad mode=consistent => 85c1
+case_map_code MacJapanese downcase 85AC mode=consistent => 85C0
+case_map_code MacJapanese capitalize 85BF mode=consistent => 85AB
+# The Turkic tailoring falls back to the ordinary mapping ("xııı" is not a code).
+case_map MacJapanese downcase 85ab tailoring=turkic mode=consistent => 85bf
+# The compat charset (Shift_JIS's) keeps them.
+case_map MacJapanese upcase 85bf => 85bf
+# A sequence without a partner stays: 0x865D "TB" (cased, no "tb").
+case_map MacJapanese downcase 865d mode=consistent => 865d
+has MacJapanese 865D Lu mode=consistent => true
+fold MacJapanese 865D case_fold=simple mode=consistent => 865D
+# 0x8591 "0." (digit zero full stop), 0x8645 ｍ (square m, the variant tag after it).
+has MacJapanese 8591 Nd mode=consistent => true
+has MacJapanese 8645 Ll mode=consistent => true
+# 0x8791 大 with COMBINING ENCLOSING CIRCLE, 0xEB41 the vertical 、.
+has MacJapanese 8791 Han mode=consistent => true
+has MacJapanese EB41 Po mode=consistent => true
+# 0x86D3 the black rightwards arrow (U+21E8 with the variant tag "negative").
+has MacJapanese 86D3 So mode=consistent => true
+
+# The user-defined area 0xF040..0xFCFC maps to U+E000..U+E98B; a code that
+# the table does not map is unassigned.
+has MacJapanese F040,FCFC Co mode=consistent => true
+has MacJapanese 81AD Cn mode=consistent => true
+
+# ---------------------------------------------------------------------------
+# Emacs-Mule
+# ---------------------------------------------------------------------------
+
+# The compat charset: a multibyte character is word, graph and print only.
+has Emacs-Mule 92A4A2 Word => true
+has Emacs-Mule 9DFEFFFF Graph => true
+has Emacs-Mule 92A4A2 Alpha => false
+has Emacs-Mule 81C9 Upper => false
+fold Emacs-Mule 81C9 case_fold=simple => 81C9
+# The Roman part of JIS X 0201 (0x8A) is not ASCII: no fold, no case mapping.
+fold Emacs-Mule 8AC1 case_fold=simple => 8AC1
+case_map Emacs-Mule downcase 8ae141 => 8ae161
+case_map Emacs-Mule upcase 81e9 => 81e9
+
+# The slots of the consistent charset. 0x81: the right-hand part of
+# ISO-8859-1 (É → é, NO-BREAK SPACE).
+fold Emacs-Mule 81C9 case_fold=simple mode=consistent => 81E9
+case_map Emacs-Mule upcase 81e9 mode=consistent => 81c9
+has Emacs-Mule 81A0 Zs mode=consistent => true
+# 0x89: the katakana of JIS X 0201 (A1..DF; E0..FE are unassigned).
+has Emacs-Mule 89B1 Katakana mode=consistent => true
+has Emacs-Mule 89E0 Cn mode=consistent => true
+# 0x8A: the Roman part of JIS X 0201 (0x5C is YEN SIGN, 0x7E is OVERLINE).
+has Emacs-Mule 8ADC Sc mode=consistent => true
+has Emacs-Mule 8AFE Po mode=consistent => true
+# Its letters are the same characters as ASCII: one class of case folding.
+fold Emacs-Mule 8AC1,8AE1 case_fold=simple mode=consistent => 61
+# 0x92: JIS X 0208 (as EUC-JP, 0xA1BD is EM DASH).
+has Emacs-Mule 92A4A2 Hiragana mode=consistent => true
+has Emacs-Mule 92A1BD Pd mode=consistent => true
+# Ａ → ａ (one class with the ones of JIS C 6226-1978 after 0x90; the smallest
+# code represents it).
+fold Emacs-Mule 92A3C1 case_fold=simple mode=consistent => 90A3E1
+case_map Emacs-Mule upcase 92a3e1 mode=consistent => 92a3c1
+# 0x94: JIS X 0212.
+has Emacs-Mule 94B0A1 Han mode=consistent => true
+# 0x97: JIS X 0213:2000 plane 1: a sequence (か゚), À, and an addition of 2004
+# (俱), which is not in the edition of 2000.
+has Emacs-Mule 97A4F7 Hiragana mode=consistent => true
+has Emacs-Mule 97A9B7 Lu mode=consistent => true
+has Emacs-Mule 97AEA1 Cn mode=consistent => true
+# 9D FE: JIS X 0213 plane 2 (𠂉).
+has Emacs-Mule 9DFEA1A1 Han mode=consistent => true
+# 9C F2..F4: the subsets of Unicode of Emacs (U+2500, U+E000, U+FFFF, after max-code).
+has Emacs-Mule 9CF2A0A0 So mode=consistent => true
+has Emacs-Mule 9CF3A0A0 Co mode=consistent => true
+has Emacs-Mule 9CF3F5BF,9CF3F5C0 Cn mode=consistent => true
+# U+0400 Ѐ → U+0450 ѐ.
+fold Emacs-Mule 9CF4A8A0 case_fold=simple mode=consistent => 9CF4A8F0
+# The slots whose charset components are not connected yet (GB 2312 and so on) are unassigned.
+has Emacs-Mule 91B0A1,93B0A1 Cn mode=consistent => true
+
+# The character sets with a public source besides Emacs, and the ones that
+# only Emacs defines (Co), after either leading code of their dimension (as
+# Emacs reads them). 0x90: JIS C 6226-1978 (made from its differences from
+# JIS X 0208): 亜; the box drawing of row 8, row 84 and 2-26 are not in it.
+has Emacs-Mule 90B0A1 Han mode=consistent => true
+has Emacs-Mule 90A8A1,90F4A1,90A2BA Cn mode=consistent => true
+# A2/A3: VISCII (RFC 1456), small letters at their byte less 0x80, and their
+# capitals at the same codes after A3 (ắ, Ắ).
+has Emacs-Mule 9AA2A1 Ll mode=consistent => true
+has Emacs-Mule 9BA3A1 Lu mode=consistent => true
+case_map Emacs-Mule upcase 9aa2a1 mode=consistent => 9aa3a1
+# The character sets that only Emacs defines, the ones without a source to
+# connect (indian-is13194 E1), and Emacs's glyphs: Co.
+has Emacs-Mule 9AA0A1,9BA1A0,9AA4A2,9AA5A1,9AA7A1,9BE0A1,9BE1A1,9AE1FE,9CF0A0A0,9DF1A1A1,9CF5A1A1,9DFBA1A1,9DFCA5FE Co mode=consistent => true
+# Out of their code-space, and the ids without a character set: Cn.
+has Emacs-Mule 9AA4A1,9DFCA6A1,9AA6A1,8BA1,9DFDA1A1,9BE1A0 Cn mode=consistent => true
+# mule-unicode-2500-33ff after 9D.
+has Emacs-Mule 9DF2A1A1 So mode=consistent => true
+
+# Codes of one cased character in several slots are one class: é of
+# ISO-8859-1 and of JIS X 0212. Uncased duplicates stay apart: 亜 of JIS X
+# 0208 and of JIS X 0213.
+fold Emacs-Mule 94ABB1 case_fold=simple mode=consistent => 81E9
+fold Emacs-Mule 97B0A1 case_fold=simple mode=consistent => 97B0A1
+
+# ---------------------------------------------------------------------------
+# The replicas of Emacs-Mule
+# ---------------------------------------------------------------------------
+
+# They have the compat charset of Emacs-Mule.
+has_same_as stateless-ISO-2022-JP,stateless-ISO-2022-JP-KDDI Emacs-Mule 41,5F,81C9,8AC1,92A4A2,9AE0A0,9DFEFFFF Word,Graph,Print,Alpha,Upper,Lower,Punct,Space => true
+fold stateless-ISO-2022-JP-KDDI 41 case_fold=simple => 61
+
+# stateless-ISO-2022-JP: ASCII and JIS X 0208 (0x92), and JIS X 0208-1978
+# (0x90) as JIS X 0208.
+has stateless-ISO-2022-JP 92A4A2 Hiragana => false
+has stateless-ISO-2022-JP 92A4A2 Hiragana mode=consistent => true
+has stateless-ISO-2022-JP 90B0A1 Han mode=consistent => true
+# Ａ and ａ of both are one class (the codes of a cased character fold together).
+fold stateless-ISO-2022-JP 92A3E1,90A3C1,90A3E1,92A3C1 case_fold=simple mode=consistent => 90A3E1
+# The case mapping maps to the code in the slot of the original one: ａ after
+# 0x92 to Ａ after 0x92, and after 0x90 to after 0x90.
+case_map stateless-ISO-2022-JP upcase 92a3e1 mode=consistent => 92a3c1
+case_map stateless-ISO-2022-JP upcase 90a3e1 mode=consistent => 90a3c1
+case_map_code stateless-ISO-2022-JP downcase 92A3C1 mode=consistent => 92A3E1
+# The other slots are characters of Emacs-Mule.
+has stateless-ISO-2022-JP 81E9,94B0A1 Cn mode=consistent => true
+
+# stateless-ISO-2022-JP-KDDI.
+has stateless-ISO-2022-JP-KDDI 92A4A2 Word => true
+has stateless-ISO-2022-JP-KDDI 92A4A2 Hiragana mode=consistent => true
+# The NEC special characters (row 13) and the NEC-selected IBM extensions of row 92.
+has stateless-ISO-2022-JP-KDDI 92ADB5 Nl mode=consistent => true
+has stateless-ISO-2022-JP-KDDI 92FCA1 Han mode=consistent => true
+# KDDI's emoji at the JIS rows 85..91 (KDDI's list typeD: the emoji of
+# Shift_JIS F659 is JIS 753A); a code that is no emoji is KDDI's own (Co);
+# not the IBM extensions.
+has stateless-ISO-2022-JP-KDDI 92F5BA So mode=consistent => true
+has stateless-ISO-2022-JP-KDDI 92FBF4 Co mode=consistent => true
+has stateless-ISO-2022-JP-KDDI 92F9A1 Han mode=consistent => false
+# JIS X 0208 after 0x90 too.
+has stateless-ISO-2022-JP-KDDI 90B0A1 Han mode=consistent => true

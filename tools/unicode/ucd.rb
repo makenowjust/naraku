@@ -14,7 +14,7 @@ module Unicode
     # returns a hash mapping character names to their code points.
     #
     # ```ruby
-    # names = Unicode::UCD.load_name('17.0.0')
+    # names = Unicode::UCD.load_name('18.0.0')
     #
     # names['LATIN CAPITAL LETTER A'] # => 0x0041
     # ```
@@ -47,7 +47,7 @@ module Unicode
     # Note that each key in the result is a short name for the property value.
     #
     # ```ruby
-    # gc = Unicode::UCD.load_gc('17.0.0')
+    # gc = Unicode::UCD.load_gc('18.0.0')
     #
     # gc['L'].include?(0x0041) # => true
     # ```
@@ -76,7 +76,7 @@ module Unicode
     # Note that each key in the result is a long name for the property value.
     #
     # ```ruby
-    # sc = Unicode::UCD.load_sc('17.0.0')
+    # sc = Unicode::UCD.load_sc('18.0.0')
     #
     # sc['Hiragana'].include?(0x3042) # => true
     # sc['Hiragana'].include?(0x30FC) # => false
@@ -109,9 +109,9 @@ module Unicode
     # of `load_property_value_aliases` as an argument `sc_aliases`.
     #
     # ```ruby
-    # sc = Unicode::UCD.load_sc('17.0.0')
-    # _, sc_aliases = Unicode::UCD.load_property_value_aliases('17.0.0')
-    # scx = Unicode::UCD.load_scx('17.0.0', sc, sc_aliases)
+    # sc = Unicode::UCD.load_sc('18.0.0')
+    # _, sc_aliases = Unicode::UCD.load_property_value_aliases('18.0.0')
+    # scx = Unicode::UCD.load_scx('18.0.0', sc, sc_aliases)
     #
     # scx['Hiragana'].include?(0x3042) # => true
     # scx['Hiragana'].include?(0x30FC) # => true
@@ -147,7 +147,7 @@ module Unicode
     # mapping block names to their code point ranges.
     #
     # ```ruby
-    # blocks = Unicode::UCD.load_blocks('17.0.0')
+    # blocks = Unicode::UCD.load_blocks('18.0.0')
     #
     # blocks['Basic Latin'].include?(0x0041) # => true
     # ```
@@ -165,7 +165,7 @@ module Unicode
     # a hash mapping age values to their code point ranges.
     #
     # ```ruby
-    # ages = Unicode::UCD.load_ages('17.0.0')
+    # ages = Unicode::UCD.load_ages('18.0.0')
     #
     # ages['1.1'].include?(0x0041) # => true
     # ages['6.1'].include?(0x1F600) # => true
@@ -193,7 +193,7 @@ module Unicode
     # Note that each key in the result is a long name for the property.
     #
     # ```ruby
-    # props = Unicode::UCD.load_props('17.0.0')
+    # props = Unicode::UCD.load_props('18.0.0')
     #
     # props['ASCII_Hex_Digit'].include?(0x30) # => true
     # props['ASCII_Hex_Digit'].include?(0x41) # => true
@@ -217,7 +217,7 @@ module Unicode
     # Note that each key in the first hash is a long name for the property.
     #
     # ```ruby
-    # props, in_cb = Unicode::UCD.load_core_props('17.0.0')
+    # props, in_cb = Unicode::UCD.load_core_props('18.0.0')
     #
     # props['Alphabetic'].include?(0x0041) # => true
     # in_cb['Consonant'].include?(0x0915) # => true
@@ -246,7 +246,7 @@ module Unicode
     # Note that each key in the result is a long name for the property.
     #
     # ```ruby
-    # props = Unicode::UCD.load_emoji_props('17.0.0')
+    # props = Unicode::UCD.load_emoji_props('18.0.0')
     #
     # props['Emoji'].include?(0x1F600) # => true
     # ```
@@ -266,7 +266,7 @@ module Unicode
     # Note that the keys in the result are string of decimal numbers.
     #
     # ```ruby
-    # ccc = Unicode::UCD.load_ccc('17.0.0')
+    # ccc = Unicode::UCD.load_ccc('18.0.0')
     #
     # ccc['230'].include?(0x0301) # => true
     # ```
@@ -289,7 +289,7 @@ module Unicode
     # property to their code point ranges.
     #
     # ```ruby
-    # gcb = Unicode::UCD.load_grapheme_cluster_breaks('17.0.0')
+    # gcb = Unicode::UCD.load_grapheme_cluster_breaks('18.0.0')
     #
     # gcb['CR'].include?(0x000D) # => true
     # ```
@@ -309,7 +309,7 @@ module Unicode
     # Note that the keys in the result are `Rational` objects, and they can be used as numbers.
     #
     # ```ruby
-    # numeric_values = Unicode::UCD.load_numeric_values('17.0.0')
+    # numeric_values = Unicode::UCD.load_numeric_values('18.0.0')
     #
     # numeric_values[1].include?(0x0031) # => true
     # numeric_values[1/320r].include?(0x11FC0) # => true
@@ -329,7 +329,7 @@ module Unicode
     # a hash mapping property name aliases to their long names.
     #
     # ```ruby
-    # prop_aliases = Unicode::UCD.load_prop_aliases('17.0.0')
+    # prop_aliases = Unicode::UCD.load_prop_aliases('18.0.0')
     #
     # prop_aliases['gc'] # => 'General_Category'
     # prop_aliases['sc'] # => 'Script'
@@ -349,7 +349,7 @@ module Unicode
     # the `Script` property to their long names.
     #
     # ```ruby
-    # value_aliases = Unicode::UCD.load_prop_value_aliases('17.0.0')
+    # value_aliases = Unicode::UCD.load_prop_value_aliases('18.0.0')
     #
     # value_aliases['gc']['L'] # => 'Letter'
     # value_aliases['sc']['Hira'] # => 'Hiragana'
@@ -365,6 +365,19 @@ module Unicode
       end
 
       prop_value_aliases
+    end
+
+    # Loads the simple case mappings of `UnicodeData.txt` (without SpecialCasing.txt):
+    # code => { upper:, lower:, title: } (single code points), for the codes with any.
+    def load_simple_case_map(version)
+      simple = {}
+      load_file(version, :ucd, 'UnicodeData.txt') do |code, *line|
+        next if code.start_with?('<')
+
+        upper, lower, title = line[11..13].map { |v| v.empty? ? nil : v.to_i(16) }
+        simple[code.to_i(16)] = { upper:, lower:, title: } if upper || lower || title
+      end
+      simple
     end
 
     # Loads `UnicodeData.txt`, `SpecialCasing.txt`, and `CaseFolding.txt` from
@@ -384,7 +397,7 @@ module Unicode
     # as an array for consistency with the other keys.
     #
     # ```ruby
-    # case_map = Unicode::UCD.load_case_map('17.0.0')
+    # case_map = Unicode::UCD.load_case_map('18.0.0')
     #
     # case_map[0x0041]
     # # => {
@@ -463,7 +476,7 @@ module Unicode
     #   that have the property.
     #
     # ```ruby
-    # emoji_seqs = Unicode::UCD.load_emoji_seqs('17.0.0')
+    # emoji_seqs = Unicode::UCD.load_emoji_seqs('18.0.0')
     #
     # emoji_seqs['Basic_Emoji'][:rs].include?(0x1F600) # => true
     # emoji_seqs['RGI_Emoji'][:seqs].include?([0x1F468, 0x200D, 0x1F469, 0x200D, 0x1F467, 0x200D, 0x1F466]) # => true

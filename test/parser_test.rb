@@ -1,13 +1,22 @@
-class ParserTest < Mtest::Test
+# frozen_string_literal: true
+
+require_relative 'test_helper'
+
+class ParserTest < Minitest::Test
+  include NarakuLightParserCheck
+
+  # Parses `pattern`, with the names and the references in it resolved.
+  # Also checks that the light parser decides the same.
   def parse(pattern, encoding: Naraku::Encoding::UTF_8, **)
-    parser = Naraku::Parser.new(encoding, pattern, **)
-    node = parser.parse
-    result = node.to_h
+    result = Naraku::Parser.new(encoding, pattern, **).parse
     assert_span_consistency(pattern, result)
+    assert_light_parser_agrees(pattern, encoding:, **)
     result
   end
 
+  # An error of parsing, or of resolving the names and the references.
   def assert_parse_error(pattern, message, offset:, length:, encoding: Naraku::Encoding::UTF_8, **)
+    assert_light_parser_agrees(pattern, encoding:, **)
     parser = Naraku::Parser.new(encoding, pattern, **)
     begin
       parser.parse
@@ -28,23 +37,13 @@ class ParserTest < Mtest::Test
   end
 
   def collect_parse_warnings(pattern, encoding: Naraku::Encoding::UTF_8, **)
-    warnings = []
-    parser = Naraku::Parser.new(
-      encoding,
-      pattern,
-      warning_func: lambda { |warning, offset, length|
-        warnings << {
-          warning:,
-          message: Naraku.warning_message(warning),
-          offset:,
-          length:,
-        }
-      },
-      **
-    )
-    result = parser.parse.to_h
+    parser = Naraku::Parser.new(encoding, pattern, **)
+    result = parser.parse
     assert_span_consistency(pattern, result)
-    warnings
+    assert_light_parser_agrees(pattern, encoding:, **)
+    parser.warnings.map do |w|
+      { warning: w[:warning], message: Naraku.warning_message(w[:warning]), offset: w[:offset], length: w[:length] }
+    end
   end
 
   def assert_span_consistency(pattern, root)
@@ -76,9 +75,7 @@ class ParserTest < Mtest::Test
 
     case node[:type]
     when :char_class
-      node[:unions].each do |char_class_union|
-        assert_char_class_union_span(char_class_union, pattern_len, offset, span_end)
-      end
+      assert_class_expr_span(node[:expr], pattern_len, offset, span_end)
     when :assertion, :quantifier, :capture, :group, :atomic, :absence
       assert_node_span(node[:child], pattern_len, offset, span_end) if node[:child]
     when :conditional
@@ -91,20 +88,30 @@ class ParserTest < Mtest::Test
     end
   end
 
-  def assert_char_class_union_span(char_class_union, pattern_len, parent_offset, parent_end)
-    offset, span_end = assert_span_fields(char_class_union, 'char_class_union', pattern_len, parent_offset, parent_end)
-    char_class_union[:items].each do |item|
-      assert_char_class_item_span(item, pattern_len, offset, span_end)
-    end
+  def assert_class_expr_span(expr, pattern_len, parent_offset, parent_end)
+    offset, span_end = assert_span_fields(expr, "class_expr(#{expr[:type]})", pattern_len, parent_offset, parent_end)
+    children = expr[:children] || [expr[:child]].compact
+    children.each { assert_class_expr_span(it, pattern_len, offset, span_end) }
   end
 
-  def assert_char_class_item_span(item, pattern_len, parent_offset, parent_end)
-    offset, span_end = assert_span_fields(item, "char_class_item(#{item[:type]})", pattern_len, parent_offset,
-                                          parent_end)
-    return unless item[:type] == :nested_char_class
-
-    item[:unions].each do |char_class_union|
-      assert_char_class_union_span(char_class_union, pattern_len, offset, span_end)
+  # The expression of a character class in short: a character for a code,
+  # `[:range, 'a', 'z']` (an end of `\N{...}` by its name),
+  # `[:char_type, :digit, true]` and the like for the other leaves (with
+  # `is_positive`; `\p{...}` and `\N{...}` by their names), and
+  # `[:union, ...]` for the inner nodes.
+  def class_sexp(expr)
+    expr = expr[:expr] if expr[:type] == :char_class
+    case expr[:type]
+    when :code then expr[:code].chr(Encoding::UTF_8)
+    when :range
+      [:range, expr[:begin_name] || expr[:begin_code].chr(Encoding::UTF_8),
+       expr[:end_name] || expr[:end_code].chr(Encoding::UTF_8)]
+    when :char_type then [:char_type, expr[:char_type], expr[:is_positive]]
+    when :posix_class then [:posix_class, expr[:posix_class], expr[:is_positive]]
+    when :char_prop then [:char_prop, expr[:name], expr[:is_positive]]
+    when :char_name then [:char_name, expr[:name]]
+    when :complement then [:complement, class_sexp(expr[:child])]
+    else [expr[:type], *expr[:children].map { class_sexp(it) }]
     end
   end
 
@@ -272,13 +279,30 @@ class ParserTest < Mtest::Test
   def test_assertion_ascii_word_boundary
     result = parse('\b', posix_char_class_is_ascii_only: true)
     assert_equal :assertion, result[:type]
-    assert_equal :ascii_word_boundary, result[:assertion_type]
+    assert_equal :word_boundary, result[:assertion_type]
+    assert_equal true, result[:is_ascii_only]
+    assert_equal false, parse('\b')[:is_ascii_only]
+    assert_equal true, parse('(?a)\b')[:child][:is_ascii_only]
   end
 
   def test_assertion_non_ascii_word_boundary
     result = parse('\B', posix_char_class_is_ascii_only: true)
     assert_equal :assertion, result[:type]
-    assert_equal :non_ascii_word_boundary, result[:assertion_type]
+    assert_equal :non_word_boundary, result[:assertion_type]
+    assert_equal true, result[:is_ascii_only]
+  end
+
+  def test_assertion_grapheme_boundary
+    result = parse('\\y')
+    assert_equal :assertion, result[:type]
+    assert_equal :grapheme_boundary, result[:assertion_type]
+
+    result = parse('\\Y')
+    assert_equal :assertion, result[:type]
+    assert_equal :non_grapheme_boundary, result[:assertion_type]
+
+    # In a character class, `\y` is still the character `y`.
+    assert_equal 'y', class_sexp(parse('[\\y]'))
   end
 
   def test_assertion_begin_of_string
@@ -449,24 +473,30 @@ class ParserTest < Mtest::Test
   end
 
   def test_unicode_escape_encoding_constraint
-    # U+0080 is out of range for US-ASCII.
-    assert_parse_error('\u0080', 'Unicode escape sequence in non-Unicode encoding', offset: 0, length: 2, encoding: Naraku::Encoding::US_ASCII)
-    assert_parse_error('\u{80}', 'Unicode escape sequence in non-Unicode encoding', offset: 0, length: 2, encoding: Naraku::Encoding::US_ASCII)
+    # An encoding without the codes of Unicode takes the ones up to 0x7F, its
+    # ASCII characters.
+    assert_equal 'A', parse('\u0041', encoding: Naraku::Encoding::US_ASCII)[:buf].b
+    assert_equal "\x7F", parse('\u{7F}', encoding: Naraku::Encoding::SHIFT_JIS)[:buf].b
+    assert_parse_error('\u0080', 'non-ASCII Unicode escape sequence in non-Unicode encoding', offset: 2, length: 4, encoding: Naraku::Encoding::US_ASCII)
+    assert_parse_error('\u{80}', 'non-ASCII Unicode escape sequence in non-Unicode encoding', offset: 3, length: 2, encoding: Naraku::Encoding::US_ASCII)
+    assert_parse_error('\u{41 3042}', 'non-ASCII Unicode escape sequence in non-Unicode encoding', offset: 6, length: 4, encoding: Naraku::Encoding::SHIFT_JIS)
   end
 
   def test_unicode_escape_errors
     # Trailing \u
-    assert_parse_error('\u', 'unclosed Unicode escape sequence brace', offset: 0, length: 2)
+    assert_parse_error('\u', 'incomplete Unicode escape sequence', offset: 0, length: 2)
     # Too short fixed escape
     assert_parse_error('\u123', 'incomplete Unicode escape sequence', offset: 0, length: 5)
     # Invalid hex digit
     assert_parse_error('\u123G', 'incomplete Unicode escape sequence', offset: 0, length: 5)
-    # Unclosed brace
-    assert_parse_error('\u{61', 'unclosed Unicode escape sequence brace', offset: 5, length: 0)
+    # Unclosed brace: the span is the opening `\u{`
+    assert_parse_error('\u{61', 'unterminated escape sequence of codes', offset: 0, length: 3)
+    assert_parse_error('a\u{61 62', 'unterminated escape sequence of codes', offset: 1, length: 3)
+    assert_parse_error('\u{61 \\', 'invalid hexadecimal digit in escape sequence', offset: 6, length: 1)
     # Invalid hex in brace
-    assert_parse_error('\u{G}', 'invalid Unicode escape sequence', offset: 3, length: 0)
+    assert_parse_error('\u{G}', 'invalid hexadecimal digit in escape sequence', offset: 3, length: 1)
     # Empty brace
-    assert_parse_error('\u{}', 'empty Unicode escape sequence brace', offset: 0, length: 4)
+    assert_parse_error('\u{}', 'empty braces of escape sequence', offset: 0, length: 4)
   end
 
   # ========================================================================
@@ -476,7 +506,7 @@ class ParserTest < Mtest::Test
   # ========================================================================
 
   def test_trailing_backslash
-    assert_parse_error('\\', 'incomplete escape sequence', offset: 1, length: 0)
+    assert_parse_error('\\', 'incomplete escape sequence', offset: 0, length: 1)
   end
 
   def test_backslash_and_newline
@@ -523,10 +553,54 @@ class ParserTest < Mtest::Test
     assert_equal "\a", result[:buf]
   end
 
+  # In a name, `\` followed by a character that is not printable ASCII is
+  # read as outside a name: the character itself.
+  def test_escape_of_non_printable_character_in_name
+    assert_equal 'aあ', parse('\p{a\あ}')[:name]
+    assert_equal "a\x01", parse("\\p{a\\\x01}")[:name]
+    assert_equal 'aあ', parse('\N{a\あ}')[:name]
+    # The same name as written without `\`.
+    result = parse('(?<a\あ>x)\k<aあ>')
+    assert_equal [1], result[:children][1][:resolved_capture_nums]
+  end
+
+  # After `\M-\` and `\c\`, only an ASCII character (as after `\M-` and `\c`).
+  def test_escape_of_non_ascii_character_after_meta_and_control
+    assert_parse_error('\M-\あ', 'invalid code in \M- escape sequence', offset: 0, length: 7)
+    assert_parse_error('\c\あ', 'invalid code in \c/\C- escape sequence', offset: 0, length: 6)
+    # An escaped byte that begins a character is followed by escaped bytes.
+    assert_parse_error('\xE3\あ', 'incomplete escaped byte sequence', offset: 0, length: 4)
+  end
+
+  def test_octal_escape_above_a_byte
+    assert_parse_error('\400', 'too large octal escape sequence', offset: 0, length: 4)
+    assert_parse_error('\777', 'too large octal escape sequence', offset: 0, length: 4)
+    assert_parse_error('[\400]', 'too large octal escape sequence', offset: 1, length: 4)
+
+    # An octal escape takes at most three digits.
+    result = parse('\0400')
+    assert_equal :literal, result[:type]
+    assert_equal ' 0', result[:buf]
+  end
+
+  def test_comment_group
+    result = parse('a(?#comment)b')
+    assert_equal :literal, result[:type]
+    assert_equal 'ab', result[:buf]
+
+    # A backslash escapes the next character in a comment.
+    result = parse('a(?#x\)y)b')
+    assert_equal :literal, result[:type]
+    assert_equal 'ab', result[:buf]
+
+    assert_parse_error('a(?#abc', 'unterminated group', offset: 1, length: 3)
+    assert_parse_error('a(?#abc\)', 'unterminated group', offset: 1, length: 3)
+  end
+
   def test_meta_control_escape
     result = parse('\M-a', encoding: Naraku::Encoding::ASCII_8BIT)
     assert_equal :literal, result[:type]
-    assert_equal "\xe1", result[:buf].bytes.map(&:chr).join
+    assert_equal [0xE1], result[:buf].bytes
 
     result = parse('\C-a', encoding: Naraku::Encoding::ASCII_8BIT)
     assert_equal :literal, result[:type]
@@ -554,11 +628,23 @@ class ParserTest < Mtest::Test
 
     result = parse('\M-\C-a', encoding: Naraku::Encoding::ASCII_8BIT)
     assert_equal :literal, result[:type]
-    assert_equal "\x81", result[:buf].bytes.map(&:chr).join
+    assert_equal [0x81], result[:buf].bytes
 
     result = parse('\M-\ca', encoding: Naraku::Encoding::ASCII_8BIT)
     assert_equal :literal, result[:type]
-    assert_equal "\x81", result[:buf].bytes.map(&:chr).join
+    assert_equal [0x81], result[:buf].bytes
+  end
+
+  # The values are those of Ruby's literals: `\C-x` and `\cx` are `x & 0x9F`
+  # (`\C-?` is 0x7F), and `\M-x` is `x | 0x80`.
+  def test_meta_control_escape_of_bytes_with_the_high_bit
+    {
+      '\C-\xE1' => 0x81, '\c\xE1' => 0x81, '\C-\M-a' => 0x81, '\c\M-a' => 0x81, '\M-\C-a' => 0x81,
+      '\C-\M-?' => 0x9F, '\M-\C-?' => 0xFF, '\C-\x41' => 0x01, '\M-\x41' => 0xC1, '\C-\\\\' => 0x1C
+    }.each do |pattern, byte|
+      result = parse(pattern, encoding: Naraku::Encoding::ASCII_8BIT)
+      assert_equal [:literal, [byte]], [result[:type], result[:buf].bytes], pattern
+    end
   end
 
   def test_standard_escapes
@@ -608,24 +694,45 @@ class ParserTest < Mtest::Test
     assert_parse_error('\xED\xA0\x80', 'invalid escaped byte sequence', offset: 0, length: 12)
   end
 
-  def test_warning_for_incomplete_named_escapes
-    warnings = collect_parse_warnings('\p')
-    assert_equal 1, warnings.length
-    assert_equal 'incomplete character property escape', warnings[0][:message]
-    assert_equal 0, warnings[0][:offset]
-    assert_equal 2, warnings[0][:length]
+  UNKNOWN_ESCAPES = {
+    '\\p' => [0, 2], '\\pL' => [0, 2], '\\P' => [0, 2], '\\k' => [0, 2], '\\ka' => [0, 2], '\\g' => [0, 2],
+    '\\ga' => [0, 2], '\\i' => [0, 2], '\\N' => [0, 2], '\\O' => [0, 2], '\\o{101}' => [0, 2], '\\Q' => [0, 2],
+    '\\E' => [0, 2], '\\80' => [0, 2], '\\91' => [0, 2], '[\\R]' => [1, 2], '[\\X]' => [1, 2], '[\\G]' => [1, 2],
+    '[\\A]' => [1, 2], '[\\K]' => [1, 2], '[\\y]' => [1, 2], '[\\k]' => [1, 2], '[\\8]' => [1, 2], '[\\pL]' => [1, 2]
+  }.freeze
 
-    warnings = collect_parse_warnings('\k')
-    assert_equal 1, warnings.length
-    assert_equal 'incomplete named back-reference escape', warnings[0][:message]
-    assert_equal 0, warnings[0][:offset]
-    assert_equal 2, warnings[0][:length]
+  def test_warning_for_unknown_escapes
+    UNKNOWN_ESCAPES.each do |pattern, (offset, length)|
+      warnings = collect_parse_warnings(pattern)
+      assert_equal [{ message: 'unknown escape sequence', offset:, length: }],
+                   warnings.map { it.slice(:message, :offset, :length) }, pattern
+    end
+  end
 
-    warnings = collect_parse_warnings('\g')
-    assert_equal 1, warnings.length
-    assert_equal 'incomplete sub-expression call escape', warnings[0][:message]
-    assert_equal 0, warnings[0][:offset]
-    assert_equal 2, warnings[0][:length]
+  def test_unknown_escape_is_the_letter_itself
+    assert_equal({ type: :literal, buf: 'pL', is_ignore_case: false, case_fold: Naraku::CaseFold::DEFAULT },
+                 parse('\\pL').slice(:type, :buf, :is_ignore_case, :case_fold))
+    assert_equal 'i', parse('\\i')[:buf]
+  end
+
+  def test_error_unknown_escape_under_strict_escapes
+    UNKNOWN_ESCAPES.each do |pattern, (offset, length)|
+      assert_parse_error("(*strict_escapes)#{pattern}", 'unknown escape sequence', offset: offset + 17, length:)
+      assert_parse_error(pattern, 'unknown escape sequence', offset:, length:, strict_escapes: true)
+    end
+  end
+
+  def test_escapes_of_other_characters_have_no_warning
+    ['\\!', '\\-', '\\_', "\\\u3042", '[\\!]', '(a)\\1', '\\12', '[\\1]', '\\y', '\\x41', '[\\b]'].each do |pattern|
+      assert_equal [], collect_parse_warnings(pattern), pattern
+      parse(pattern, strict_escapes: true)
+    end
+  end
+
+  def test_strict_escapes_off_and_scope
+    assert_equal 1, collect_parse_warnings('(*strict_escapes=off)\\i', strict_escapes: true).length
+    assert_equal 1, collect_parse_warnings('(?:(*strict_escapes)a)\\i').length
+    assert_parse_error('(?:(*strict_escapes)\\i)', 'unknown escape sequence', offset: 20, length: 2)
   end
 
   def test_warning_for_literal_right_bracket_outside_char_class
@@ -642,60 +749,122 @@ class ParserTest < Mtest::Test
   #
   # ========================================================================
 
+  # The names of `\p{...}` are left as they are written: the parser does not
+  # look them up.
   def test_char_prop
-    # Positive property \p{...}
-    result = parse('\p{Lu}')
-    assert_equal :char_prop, result[:type]
-    assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.name_to_cprop('Lu'), result[:cprop]
+    [['\p{Lu}', 'Lu', true], ['\p{L}', 'L', true], ['\P{Lu}', 'Lu', false], ['\P{Digit}', 'Digit', false],
+     ['\p{^Lu}', 'Lu', false], ['\P{^Digit}', 'Digit', true]].each do |pattern, name, is_positive|
+      result = parse(pattern)
+      assert_equal [:char_prop, name, is_positive], [result[:type], result[:name], result[:is_positive]], pattern
+      refute result.key?(:char_prop), pattern
+    end
 
-    result = parse('\p{L}')
-    assert_equal :char_prop, result[:type]
-    assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.name_to_cprop('L'), result[:cprop]
+    # Unicode escapes in the names.
+    assert_equal 'Lu', parse('\p{\u004c\u0075}')[:name]
+    assert_equal 'Lu', parse('\p{\u{4c 75}}')[:name]
+    assert_equal 'Lu', parse('\p{\u{4c}u}')[:name]
+  end
 
-    result = parse('\p{Digit}')
-    assert_equal :char_prop, result[:type]
-    assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.name_to_cprop('Digit'), result[:cprop]
+  # What a name names (or whether it names anything) is not decided by the
+  # parser.
+  def test_char_prop_names_are_not_looked_up
+    assert_equal 'Foo', parse('\p{Foo}')[:name]
+    assert_equal 'Newline', parse('\p{Newline}')[:name]
+    # The properties of strings, also without `(*class_sets)` and negated.
+    result = parse('\p{RGI_Emoji}')
+    assert_equal [:char_prop, 'RGI_Emoji', true, false],
+                 [result[:type], result[:name], result[:is_positive], result[:class_sets]]
+    result = parse('(*class_sets)\P{RGI_Emoji}')
+    assert_equal [:char_prop, 'RGI_Emoji', false, true],
+                 [result[:type], result[:name], result[:is_positive], result[:class_sets]]
+    assert_equal [:char_prop, 'RGI_Emoji', true], class_sexp(parse('[\p{RGI_Emoji}a]'))[1]
+    assert_equal [:complement, [:char_prop, 'RGI_Emoji', true]], class_sexp(parse('[^\p{RGI_Emoji}]', class_sets: true))
+    # In an encoding whose compat charset does not have the property.
+    assert_equal 'Greek', parse('\p{Greek}', encoding: Naraku::Encoding::ISO_8859_1)[:name]
+  end
 
-    # Negative property \P{...}
-    result = parse('\P{Lu}')
-    assert_equal :char_prop, result[:type]
-    assert_equal false, result[:is_positive]
-    assert_equal Naraku::Encoding.name_to_cprop('Lu'), result[:cprop]
+  # `\N{...}` writes a character by its name, left as it is written.
+  def test_char_name
+    result = parse('\N{LATIN SMALL LETTER A}')
+    assert_equal [:char_name, 'LATIN SMALL LETTER A', false], [result[:type], result[:name], result[:class_sets]]
+    assert_equal [0, 24], [result[:span_offset], result[:span_length]]
+    # A name of hexadecimal digits is a name.
+    assert_equal 'BED', parse('\N{BED}')[:name]
+    # Spaces are a part of the name also under `x`.
+    assert_equal 'LATIN SMALL LETTER A', parse('(?x)\N{LATIN SMALL LETTER A}')[:child][:name]
+    # Not joined to the literals next to it.
+    result = parse('a\N{LATIN SMALL LETTER B}c')
+    assert_equal(%i[literal char_name literal], result[:children].map { it[:type] })
+    result = parse('a\N{LATIN SMALL LETTER B}*')
+    assert_equal :char_name, result[:children][1][:child][:type]
+  end
 
-    result = parse('\P{Digit}')
-    assert_equal :char_prop, result[:type]
-    assert_equal false, result[:is_positive]
-    assert_equal Naraku::Encoding.name_to_cprop('Digit'), result[:cprop]
+  # What a name names (or whether it names anything) is not decided by the
+  # parser.
+  def test_char_names_are_not_looked_up
+    assert_equal 'NO SUCH NAME', parse('\N{NO SUCH NAME}')[:name]
+    assert_equal '41', parse('\N{41}')[:name]
+    # A named character sequence, also without `(*class_sets)`.
+    assert_equal 'KEYCAP DIGIT ONE', parse('\N{KEYCAP DIGIT ONE}')[:name]
+    assert_equal [:char_name, 'KEYCAP DIGIT ONE'], class_sexp(parse('[\N{KEYCAP DIGIT ONE}]'))
+    # In an encoding without the mapping to Unicode.
+    assert_equal 'LATIN SMALL LETTER A', parse('\N{LATIN SMALL LETTER A}', encoding: Naraku::Encoding::SHIFT_JIS)[:name]
+  end
 
-    # Negative property \p{^...}
-    result = parse('\p{^Lu}')
-    assert_equal :char_prop, result[:type]
-    assert_equal false, result[:is_positive]
-    assert_equal Naraku::Encoding.name_to_cprop('Lu'), result[:cprop]
+  def test_char_name_in_char_class
+    assert_equal [:char_name, 'LATIN SMALL LETTER A'], class_sexp(parse('[\N{LATIN SMALL LETTER A}]'))
+    # A range with an end of a name keeps the name; the order of the ends is
+    # not decided by the parser.
+    assert_equal [:range, 'LATIN SMALL LETTER A', 'LATIN SMALL LETTER Z'],
+                 class_sexp(parse('[\N{LATIN SMALL LETTER A}-\N{LATIN SMALL LETTER Z}]'))
+    assert_equal [:range, 'a', 'LATIN SMALL LETTER Z'], class_sexp(parse('[a-\N{LATIN SMALL LETTER Z}]'))
+    assert_equal [:range, 'LATIN SMALL LETTER Z', 'a'], class_sexp(parse('[\N{LATIN SMALL LETTER Z}-a]'))
+    assert_equal [:range, 'KEYCAP DIGIT ONE', 'z'], class_sexp(parse('[\N{KEYCAP DIGIT ONE}-z]'))
+  end
 
-    result = parse('\P{^Digit}')
-    assert_equal :char_prop, result[:type]
-    assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.name_to_cprop('Digit'), result[:cprop]
+  def test_char_name_errors
+    assert_parse_error('\N{LATIN', 'unterminated character name', offset: 0, length: 3)
+    assert_parse_error('\N{}', 'empty character name', offset: 0, length: 4)
+  end
 
-    # Unicode escapes in property names
-    result = parse('\p{\u004c\u0075}')
-    assert_equal :char_prop, result[:type]
-    assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.name_to_cprop('Lu'), result[:cprop]
+  # `\N` without `{` is an unknown escape.
+  def test_n_without_brace
+    result = parse('\N')
+    assert_equal [:literal, 'N'], [result[:type], result[:buf]]
+  end
 
-    result = parse('\p{\u{4c 75}}')
-    assert_equal :char_prop, result[:type]
-    assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.name_to_cprop('Lu'), result[:cprop]
+  # `\x{...}` writes characters by their codes of the encoding, separated by
+  # spaces as `\u{...}`.
+  def test_hex_escape_brace
+    result = parse('\x{41}')
+    assert_equal [:literal, 'A', 0, 6], [result[:type], result[:buf], result[:span_offset], result[:span_length]]
+    assert_equal 'AB', parse('\x{41 42}')[:buf]
+    assert_equal 'AB', parse('\x{ 41  42 }')[:buf]
+    assert_equal 'A', parse('(?x)\x{ 41 }')[:child][:buf]
+    assert_equal "\u3042", parse('\x{3042}')[:buf]
+    # A code of the encoding, not of Unicode.
+    assert_equal '藤'.encode('Shift_JIS').b, parse('\x{93A1}', encoding: Naraku::Encoding::SHIFT_JIS)[:buf].b
+    assert_equal "\xFF".b, parse('\x{FF}', encoding: Naraku::Encoding::ASCII_8BIT)[:buf].b
+    # In a class, also as an end of a range.
+    assert_equal [:range, 'A', 'Z'], class_sexp(parse('[\x{41}-\x{5A}]'))
+    # In a name.
+    assert_equal 'Lu', parse('\p{\x{4C 75}}')[:name]
+    # `\x` without `{` is a byte.
+    assert_equal 'A', parse('\x41')[:buf]
+  end
 
-    result = parse('\p{\u{4c}u}')
-    assert_equal :char_prop, result[:type]
-    assert_equal true, result[:is_positive]
-    assert_equal Naraku::Encoding.name_to_cprop('Lu'), result[:cprop]
+  def test_hex_escape_brace_errors
+    # In a name, as outside it.
+    assert_parse_error('\\p{\\x{110000}L}', 'code point is out of range', offset: 6, length: 6)
+    assert_parse_error('(?<a\\u{110000}>.)', 'code point is out of range', offset: 7, length: 6)
+    assert_parse_error('(?<a\\x{FFFF}>.)', 'invalid code point', offset: 7, length: 4, encoding: Naraku::Encoding::SHIFT_JIS)
+    assert_parse_error('\x{}', 'empty braces of escape sequence', offset: 0, length: 4)
+    assert_parse_error('\x{41', 'unterminated escape sequence of codes', offset: 0, length: 3)
+    assert_parse_error('a\x{41 42', 'unterminated escape sequence of codes', offset: 1, length: 3)
+    assert_parse_error('\x{4G}', 'invalid hexadecimal digit in escape sequence', offset: 4, length: 1)
+    assert_parse_error('\x{123456789}', 'code point is out of range', offset: 3, length: 9)
+    assert_parse_error('\x{FFFF}', 'invalid code point', offset: 3, length: 4, encoding: Naraku::Encoding::SHIFT_JIS)
+    assert_parse_error('\x{100}', 'code point is out of range', offset: 3, length: 3, encoding: Naraku::Encoding::ASCII_8BIT)
   end
 
   def test_char_prop_missing_brace
@@ -710,12 +879,9 @@ class ParserTest < Mtest::Test
 
   def test_char_prop_errors
     # Unclosed brace
-    assert_parse_error('\p{Lu', 'unclosed character property escape sequence brace', offset: 0, length: 5)
+    assert_parse_error('\p{Lu', 'unterminated character property', offset: 0, length: 3)
     # Empty property name
-    assert_parse_error('\p{}', 'empty character property name', offset: 0, length: 3)
-    # Invalid property name
-    assert_parse_error('\p{InvalidProperty}', 'invalid character property name', offset: 3, length: 15)
-    assert_parse_error('\p{^InvalidProperty}', 'invalid character property name', offset: 4, length: 15)
+    assert_parse_error('\p{}', 'empty character property name', offset: 0, length: 4)
   end
 
   # ========================================================================
@@ -732,6 +898,14 @@ class ParserTest < Mtest::Test
   def test_keep
     result = parse('\K')
     assert_equal :keep, result[:type]
+  end
+
+  def test_error_keep_in_lookbehind
+    assert_parse_error('(?<=a\\Kb)', '\K cannot be used in a look-behind', offset: 5, length: 2)
+    assert_parse_error('(?<!a(?=\\K))', '\K cannot be used in a look-behind', offset: 8, length: 2)
+
+    result = parse('(?=a\\K)b')
+    assert_equal :concat, result[:type]
   end
 
   def test_newline
@@ -752,7 +926,7 @@ class ParserTest < Mtest::Test
     assert_equal :quantifier, result[:type]
     assert_equal 0, result[:min]
     assert_equal false, result[:has_max]
-    assert_equal nil, result[:max]
+    assert_nil result[:max]
     assert_equal :greedy, result[:quantifier_type]
     assert_equal :literal, result[:child][:type]
     assert_equal 'a', result[:child][:buf]
@@ -763,7 +937,7 @@ class ParserTest < Mtest::Test
     assert_equal :quantifier, result[:type]
     assert_equal 1, result[:min]
     assert_equal false, result[:has_max]
-    assert_equal nil, result[:max]
+    assert_nil result[:max]
     assert_equal :greedy, result[:quantifier_type]
   end
 
@@ -783,7 +957,7 @@ class ParserTest < Mtest::Test
     assert_equal :quantifier, result[:type]
     assert_equal 0, result[:min]
     assert_equal false, result[:has_max]
-    assert_equal nil, result[:max]
+    assert_nil result[:max]
     assert_equal :reluctant, result[:quantifier_type]
   end
 
@@ -792,7 +966,7 @@ class ParserTest < Mtest::Test
     assert_equal :quantifier, result[:type]
     assert_equal 1, result[:min]
     assert_equal false, result[:has_max]
-    assert_equal nil, result[:max]
+    assert_nil result[:max]
     assert_equal :reluctant, result[:quantifier_type]
   end
 
@@ -812,7 +986,7 @@ class ParserTest < Mtest::Test
     assert_equal :quantifier, result[:type]
     assert_equal 0, result[:min]
     assert_equal false, result[:has_max]
-    assert_equal nil, result[:max]
+    assert_nil result[:max]
     assert_equal :possessive, result[:quantifier_type]
   end
 
@@ -821,7 +995,7 @@ class ParserTest < Mtest::Test
     assert_equal :quantifier, result[:type]
     assert_equal 1, result[:min]
     assert_equal false, result[:has_max]
-    assert_equal nil, result[:max]
+    assert_nil result[:max]
     assert_equal :possessive, result[:quantifier_type]
   end
 
@@ -859,7 +1033,7 @@ class ParserTest < Mtest::Test
     assert_equal :quantifier, result[:type]
     assert_equal 2, result[:min]
     assert_equal false, result[:has_max]
-    assert_equal nil, result[:max]
+    assert_nil result[:max]
     assert_equal :greedy, result[:quantifier_type]
   end
 
@@ -924,6 +1098,18 @@ class ParserTest < Mtest::Test
     assert_equal 'a{2,5', result[:buf]
   end
 
+  def test_incomplete_range_quantifier_with_numbers_out_of_order
+    # Without the closing brace, it is not a quantifier, so the order of the
+    # numbers does not matter.
+    result = parse('a{2,1x')
+    assert_equal :literal, result[:type]
+    assert_equal 'a{2,1x', result[:buf]
+
+    result = parse('a{2,1')
+    assert_equal :literal, result[:type]
+    assert_equal 'a{2,1', result[:buf]
+  end
+
   # Quantifier on non-literal:
 
   def test_quantifier_on_dot
@@ -946,8 +1132,31 @@ class ParserTest < Mtest::Test
     assert_parse_error('{1}', 'nothing to repeat', offset: 0, length: 3)
   end
 
+  def test_quantifier_on_assertion
+    msg = 'an anchor or a look-around cannot be repeated'
+    assert_parse_error('^*', msg, offset: 1, length: 1)
+    assert_parse_error('$?', msg, offset: 1, length: 1)
+    assert_parse_error('\\b+', msg, offset: 2, length: 1)
+    assert_parse_error('\\A{2}', msg, offset: 2, length: 3)
+    assert_parse_error('(?=a)*', msg, offset: 5, length: 1)
+    assert_parse_error('(?<!a)+', msg, offset: 6, length: 1)
+
+    # A non-capturing group around an assertion does not change it.
+    assert_parse_error('(?:^)*', msg, offset: 5, length: 1)
+    assert_parse_error('(?:(?i:^))?', msg, offset: 10, length: 1)
+
+    # A group containing more than an assertion can be repeated.
+    result = parse('(?:^a)*')
+    assert_equal :quantifier, result[:type]
+    result = parse('(^)*')
+    assert_equal :quantifier, result[:type]
+  end
+
   def test_quantifier_error_too_large_number
     assert_parse_error('a{1000001}', 'number in quantifier is too large', offset: 2, length: 7)
+    # The span is all the digits, also after the place where the number overflows.
+    assert_parse_error('a{99999999999}', 'number in quantifier is too large', offset: 2, length: 11)
+    assert_parse_error('a{1,99999999999}', 'number in quantifier is too large', offset: 4, length: 11)
   end
 
   def test_quantifier_error_too_large_number_with_custom_limit
@@ -961,7 +1170,7 @@ class ParserTest < Mtest::Test
   end
 
   def test_quantifier_error_numbers_out_of_order
-    assert_parse_error('a{2,1}', 'numbers in quantifier are out of order', offset: 1, length: 4)
+    assert_parse_error('a{2,1}', 'numbers in quantifier are out of order', offset: 1, length: 5)
   end
 
   # ========================================================================
@@ -1214,27 +1423,188 @@ class ParserTest < Mtest::Test
     assert_equal false, literal[:is_ignore_case]
   end
 
-  def test_group_inline_option_captital_i_is_sugar
-    result_i = parse('(?I:[a])')
-    result_ivsa = parse('(?ivSA:[a])')
-    assert_equal result_ivsa[:child][:is_ignore_case], result_i[:child][:is_ignore_case]
-    assert_equal result_ivsa[:child][:is_strict], result_i[:child][:is_strict]
-    assert_equal result_ivsa[:child][:fold_flags], result_i[:child][:fold_flags]
+  def test_group_inline_option_v_and_capital_i_are_removed
+    assert_parse_error('(?v:a)', 'undefined group option', offset: 2, length: 1)
+    assert_parse_error('(?I:a)', 'undefined group option', offset: 2, length: 1)
+    assert_parse_error('(?i-v:a)', 'undefined group option', offset: 4, length: 1)
   end
 
-  def test_group_inline_option_minus_capital_i_is_same_as_minus_small_i
-    result_minus_iv = parse('(?iv-iv:[a])')
-    result_minus_capital_i = parse('(?iv-I:[a])')
-    assert_equal result_minus_iv[:child][:is_ignore_case], result_minus_capital_i[:child][:is_ignore_case]
-    assert_equal result_minus_iv[:child][:is_strict], result_minus_capital_i[:child][:is_strict]
-    assert_equal result_minus_iv[:child][:fold_flags], result_minus_capital_i[:child][:fold_flags]
+  def case_fold_of(pattern, **) = parse(pattern, **)[:case_fold]
+
+  def test_case_fold_switch_selects_mode
+    assert_equal Naraku::CaseFold.new(mode: :simple), case_fold_of('(*case_fold=simple)a')
+    assert_equal Naraku::CaseFold::DEFAULT, case_fold_of('(*case_fold=full)a')
+    assert_equal Naraku::CaseFold::DEFAULT, case_fold_of('(*case_fold=simple)(*case_fold=full)a')
   end
 
-  def test_group_inline_option_minus_capital_a_and_minus_capital_t
-    result_i = parse('(?i:a)')
-    result_iat_minus_at = parse('(?iAT-AT:a)')
-    assert_equal result_i[:child][:is_ignore_case], result_iat_minus_at[:child][:is_ignore_case]
-    assert_equal result_i[:child][:fold_flags], result_iat_minus_at[:child][:fold_flags]
+  def test_case_fold_locale_switch_selects_locale
+    assert_equal :turkic, case_fold_of('(*case_fold_locale=tr)a').locale
+    assert_equal :turkic, case_fold_of('(*case_fold_locale=az)a').locale
+    assert_equal :lithuanian, case_fold_of('(*case_fold_locale=lt)a').locale
+    assert_equal :ascii, case_fold_of('(*case_fold_locale=ascii)a').locale
+    assert_equal :none, case_fold_of('(*case_fold_locale=tr)(*case_fold_locale=none)a').locale
+    assert_equal Naraku::CaseFold.new(mode: :simple, locale: :ascii),
+                 case_fold_of('(*case_fold=simple)(*case_fold_locale=ascii)a')
+  end
+
+  # The switches of a group replace the outer ones until its end.
+  def test_case_fold_switches_of_inner_group_replace_outer
+    result = parse('(*case_fold_locale=tr)(?:(*case_fold_locale=ascii)(*case_fold=simple)a)b')
+    assert_equal Naraku::CaseFold.new(mode: :simple, locale: :ascii), result[:children][0][:child][:case_fold]
+    assert_equal Naraku::CaseFold.new(locale: :turkic), result[:children][1][:case_fold]
+  end
+
+  # A switch in the pattern overrides the option.
+  def test_case_fold_switches_override_option
+    simple_turkic = Naraku::CaseFold.new(mode: :simple, locale: :turkic)
+    assert_equal simple_turkic, case_fold_of('a', case_fold: simple_turkic)
+    assert_equal Naraku::CaseFold.new(locale: :turkic), case_fold_of('(*case_fold=full)a', case_fold: simple_turkic)
+    assert_equal Naraku::CaseFold.new(mode: :simple), case_fold_of('(*case_fold_locale=none)a', case_fold: simple_turkic)
+  end
+
+  def test_case_fold_letters_are_not_group_options
+    %w[S F A T L D].each do |letter|
+      assert_parse_error("(?i#{letter}:a)", 'undefined group option', offset: 3, length: 1)
+      assert_parse_error("(?-#{letter}:a)", 'undefined group option', offset: 3, length: 1)
+    end
+  end
+
+  def test_error_invalid_case_fold_switch_value
+    assert_parse_error('(*case_fold)', 'invalid switch value', offset: 2, length: 9)
+    assert_parse_error('(*case_fold=off)', 'invalid switch value', offset: 12, length: 3)
+    assert_parse_error('(*case_fold=Simple)', 'invalid switch value', offset: 12, length: 6)
+    assert_parse_error('(*case_fold=none)', 'invalid switch value', offset: 12, length: 4)
+    assert_parse_error('(*case_fold_locale)', 'invalid switch value', offset: 2, length: 16)
+    assert_parse_error('(*case_fold_locale=off)', 'invalid switch value', offset: 19, length: 3)
+    assert_parse_error('(*case_fold_locale=turkic)', 'invalid switch value', offset: 19, length: 6)
+    assert_parse_error('(*case_fold_locale=)', 'invalid switch value', offset: 19, length: 0)
+    assert_parse_error('(*class_sets=simple)', 'invalid switch value', offset: 13, length: 6)
+  end
+
+  # The Lithuanian locale of the case folding is the same as no locale.
+  def test_case_fold_locale_lithuanian_folds_by_default
+    utf8 = Naraku::Encoding::UTF_8
+    simple = Naraku::CaseFold.new(mode: :simple)
+    simple_lithuanian = Naraku::CaseFold.new(mode: :simple, locale: :lithuanian)
+    lithuanian = Naraku::CaseFold.new(locale: :lithuanian)
+    assert_equal utf8.fold(0x49, simple), utf8.fold(0x49, simple_lithuanian)
+    assert_equal utf8.unfold([0x69], simple), utf8.unfold([0x69], simple_lithuanian)
+    assert_equal utf8.fold(0x49), utf8.fold(0x49, lithuanian)
+    assert_equal utf8.unfold([0x69]), utf8.unfold([0x69], lithuanian)
+  end
+
+  # A name of `\p{...}` is looked up (after parsing) by the charset of its
+  # place: in Shift_JIS, `\p{Lu}` names a property only with the consistent
+  # charset.
+  def test_consistent_charset_switch_allows_more_properties
+    sjis = Naraku::Encoding::SHIFT_JIS
+    allowed = lambda do |pattern, **options|
+      node = parse(pattern, encoding: sjis, **options)
+      node = node[:children].last if node[:type] == :concat
+      node = node[:child] if node[:type] == :group
+      Naraku::Parser._lookup_prop_name(sjis, node[:name], node[:charset_mode] == :consistent, false) >= 0
+    end
+    assert allowed.call('(*unicode_consistent)\\p{Lu}')
+    assert allowed.call('(?:(*unicode_consistent)\\p{Hiragana})')
+    assert allowed.call('\\p{Lu}', unicode_consistent: true)
+    refute allowed.call('\\p{Lu}')
+    refute allowed.call('(?:(*unicode_consistent)a)\\p{Lu}')
+    refute allowed.call('(*unicode_consistent=off)\\p{Lu}', unicode_consistent: true)
+  end
+
+  # The nodes that read characters have the charset of their position.
+  def test_unicode_consistent_charset_mode_of_nodes
+    ['a', '[a]', '\\w', '\\p{Alpha}', '\\X', '\\b', '\\y'].each do |atom|
+      assert_equal :compat, parse(atom)[:charset_mode], atom
+      assert_equal :consistent, parse("(*unicode_consistent)#{atom}")[:charset_mode], atom
+      assert_equal :consistent, parse(atom, unicode_consistent: true)[:charset_mode], atom
+    end
+    result = parse('(a)(?:(*unicode_consistent)\\1)\\1')
+    assert_equal %i[consistent compat], [result[:children][1][:child][:charset_mode], result[:children][2][:charset_mode]]
+  end
+
+  def test_switch_at_head_of_pattern
+    result = parse('(*class_sets)[a]')
+    assert_equal :char_class, result[:type]
+    assert_equal true, result[:class_sets]
+    assert_equal false, parse('[a]')[:class_sets]
+    assert_equal true, parse('[a]', class_sets: true)[:class_sets]
+    assert_equal false, parse('(*class_sets=off)[a]', class_sets: true)[:class_sets]
+  end
+
+  def test_switches_in_a_row
+    result = parse('(*class_sets)(*strict_escapes)(*unicode_consistent)[a]')
+    assert_equal true, result[:class_sets]
+    result = parse('(*class_sets)(*class_sets=off)[a]')
+    assert_equal false, result[:class_sets]
+  end
+
+  def test_switch_at_head_of_group_lasts_until_its_end
+    result = parse('a(?:(*class_sets)[b]|[c])[d]')
+    group = result[:children][1]
+    alt = group[:child]
+    assert_equal :alt, alt[:type]
+    assert_equal([true, true], alt[:children].map { it[:class_sets] })
+    assert_equal false, result[:children][2][:class_sets]
+  end
+
+  def test_switch_at_head_of_any_group
+    %w[( (?: (?<n> (?= (?! (?<= (?<! (?> (?~ (?i: (?(1)].each do |open|
+      prefix = open.start_with?('(?(') ? '(x)' : ''
+      pattern = "#{prefix}#{open}(*class_sets)[a])[b]"
+      result = parse(pattern)
+      assert_equal false, result[:children].last[:class_sets], pattern
+    end
+  end
+
+  def test_switch_in_conditional_covers_both_branches
+    result = parse('(x)(?(1)(*class_sets)[a]|[b])')
+    conditional = result[:children][1]
+    assert_equal true, conditional[:yes_child][:class_sets]
+    assert_equal true, conditional[:no_child][:class_sets]
+  end
+
+  def test_switch_before_standalone_option
+    result = parse('(*class_sets)(?i)[a]')
+    assert_equal true, result[:child][:class_sets]
+    assert_equal true, result[:child][:is_ignore_case]
+  end
+
+  def test_switch_after_ignored_spaces_and_comments_under_x
+    result = parse("\n  (*class_sets)  # comment\n  [a]\n", is_extended_mode: true)
+    assert_equal true, result[:class_sets]
+    assert_equal true, parse('(?x: (?#c) (*class_sets) [a])')[:child][:class_sets]
+  end
+
+  def test_error_misplaced_switch
+    assert_parse_error('a(*class_sets)', 'switch not at the head of the pattern or a group', offset: 1, length: 13)
+    assert_parse_error('(?:b|(*class_sets)c)', 'switch not at the head of the pattern or a group', offset: 5, length: 13)
+    assert_parse_error('b|(*class_sets)c', 'switch not at the head of the pattern or a group', offset: 2, length: 13)
+    assert_parse_error('(?i)(*class_sets)a', 'switch not at the head of the pattern or a group', offset: 4, length: 13)
+    assert_parse_error('(x)(?(1)a|(*class_sets)b)', 'switch not at the head of the pattern or a group', offset: 10, length: 13)
+  end
+
+  def test_space_inside_switch_open_is_not_a_switch
+    assert_parse_error('( *class_sets)', 'nothing to repeat', offset: 2, length: 1, is_extended_mode: true)
+  end
+
+  def test_error_undefined_switch
+    assert_parse_error('(*foo)', 'undefined switch', offset: 2, length: 3)
+    assert_parse_error('(*UTF)', 'undefined switch', offset: 2, length: 3)
+    assert_parse_error('(*CLASS_SETS)', 'undefined switch', offset: 2, length: 10)
+    assert_parse_error('(*)', 'undefined switch', offset: 2, length: 0)
+    assert_parse_error('(*foo=off)', 'undefined switch', offset: 2, length: 3)
+  end
+
+  def test_error_invalid_switch_value
+    assert_parse_error('(*class_sets=on)', 'invalid switch value', offset: 13, length: 2)
+    assert_parse_error('(*class_sets=)', 'invalid switch value', offset: 13, length: 0)
+    assert_parse_error('(*class_sets=off=off)', 'invalid switch value', offset: 13, length: 7)
+  end
+
+  def test_error_unterminated_switch
+    assert_parse_error('(*class_sets', 'unterminated switch', offset: 0, length: 2)
+    assert_parse_error('(*', 'unterminated switch', offset: 0, length: 2)
   end
 
   def test_undefined_group_option
@@ -1242,8 +1612,6 @@ class ParserTest < Mtest::Test
   end
 
   def test_non_boolean_group_option_in_negative_mode
-    assert_parse_error('(?-S:a)', 'group option is not boolean', offset: 3, length: 1)
-    assert_parse_error('(?-F:a)', 'group option is not boolean', offset: 3, length: 1)
     assert_parse_error('(?-a:a)', 'group option is not boolean', offset: 3, length: 1)
     assert_parse_error('(?-d:a)', 'group option is not boolean', offset: 3, length: 1)
     assert_parse_error('(?-u:a)', 'group option is not boolean', offset: 3, length: 1)
@@ -1262,13 +1630,13 @@ class ParserTest < Mtest::Test
     assert_equal :capture, result[:type]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal 0, result[:capture_num]
+    assert_equal 1, result[:capture_num]
 
     result = parse("(?'name'a)")
     assert_equal :capture, result[:type]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal 0, result[:capture_num]
+    assert_equal 1, result[:capture_num]
   end
 
   def test_error_invalid_group_name
@@ -1278,8 +1646,8 @@ class ParserTest < Mtest::Test
   end
 
   def test_error_empty_group_name
-    assert_parse_error('(?<>)', 'empty group name', offset: 3, length: 0)
-    assert_parse_error("(?'')", 'empty group name', offset: 3, length: 0)
+    assert_parse_error('(?<>)', 'empty group name', offset: 0, length: 4)
+    assert_parse_error("(?'')", 'empty group name', offset: 0, length: 4)
   end
 
   def test_lookahead_positive
@@ -1329,27 +1697,28 @@ class ParserTest < Mtest::Test
   end
 
   def test_conditional
-    result = parse('(?(1)a|b)')
+    result = parse('(x)(?(1)a|b)')[:children][1]
     assert_equal :conditional, result[:type]
     assert_equal :capture_num, result[:target_kind]
     assert_equal 1, result[:capture_num]
+    assert_equal [1], result[:resolved_capture_nums]
     assert_equal :literal, result[:yes_child][:type]
     assert_equal 'a', result[:yes_child][:buf]
     assert_equal :literal, result[:no_child][:type]
     assert_equal 'b', result[:no_child][:buf]
 
     # Conditional with only true branch
-    result = parse('(?(1)a)')
+    result = parse('(x)(?(1)a)')[:children][1]
     assert_equal :conditional, result[:type]
     assert_equal :capture_num, result[:target_kind]
     assert_equal 1, result[:capture_num]
     assert_equal :literal, result[:yes_child][:type]
     assert_equal 'a', result[:yes_child][:buf]
-    assert_equal nil, result[:no_child]
+    assert_nil result[:no_child]
   end
 
   def test_conditional_with_depth
-    result = parse('(?(1+1)a|b)')
+    result = parse('(x)(?(1+1)a|b)')[:children][1]
     assert_equal :conditional, result[:type]
     assert_equal :capture_num, result[:target_kind]
     assert_equal 1, result[:capture_num]
@@ -1361,49 +1730,73 @@ class ParserTest < Mtest::Test
     assert_equal 'b', result[:no_child][:buf]
   end
 
+  def test_conditional_relative
+    result = parse('(a)(?(-1)b|c)')
+    assert_equal :conditional, result[:children][1][:type]
+    assert_equal 1, result[:children][1][:capture_num]
+
+    result = parse('(a)(?(+1)b|c)(d)')
+    assert_equal :conditional, result[:children][1][:type]
+    assert_equal 2, result[:children][1][:capture_num]
+  end
+
   def test_conditional_named
-    result = parse('(?(<name>)a|b)')
+    result = parse('(?<name>x)(?(<name>)a|b)')[:children][1]
     assert_equal :conditional, result[:type]
     assert_equal :name, result[:target_kind]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
+    assert_equal [1], result[:resolved_capture_nums]
     assert_equal :literal, result[:yes_child][:type]
     assert_equal 'a', result[:yes_child][:buf]
     assert_equal :literal, result[:no_child][:type]
     assert_equal 'b', result[:no_child][:buf]
 
-    result = parse("(?('name')a|b)")
+    result = parse("(?<name>x)(?('name')a|b)")[:children][1]
     assert_equal :conditional, result[:type]
     assert_equal :name, result[:target_kind]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
     assert_equal :literal, result[:yes_child][:type]
     assert_equal 'a', result[:yes_child][:buf]
     assert_equal :literal, result[:no_child][:type]
     assert_equal 'b', result[:no_child][:buf]
   end
 
-  def test_conditional_incomplete
-    assert_parse_error('(?(1', 'incomplete group specifier', offset: 0, length: 4)
+  # The span of an unterminated group is its head, as far as it is written.
+  def test_conditional_unterminated
+    assert_parse_error('(?(', 'unterminated group', offset: 0, length: 3)
+    assert_parse_error('(?(1', 'unterminated group', offset: 0, length: 4)
+    assert_parse_error('(?(<a>', 'unterminated group', offset: 0, length: 6)
   end
 
-  def test_conditional_invalid_capture_number
-    assert_parse_error('(?(0)a|b)', 'invalid conditional capture number', offset: 3, length: 1)
+  def test_conditional_group_zero
+    assert_parse_error('(?(0)a|b)', 'invalid group number', offset: 3, length: 1)
+    assert_parse_error('(a)(?(<0>)b)', 'invalid group number', offset: 7, length: 1)
   end
 
   def test_conditional_errors
-    assert_parse_error('(?(<>)a|b)', 'empty group name', offset: 4, length: 0)
-    assert_parse_error('(?(x)a|b)', 'incomplete group specifier', offset: 0, length: 3)
-    assert_parse_error('(?(<name)a)', 'incomplete group specifier', offset: 0, length: 11)
-    assert_parse_error('(?(1)a', 'invalid conditional group', offset: 6, length: 0)
-    assert_parse_error('(?(1)a|b', 'invalid conditional group', offset: 8, length: 0)
+    assert_parse_error('(?(<>)a|b)', 'empty group name', offset: 0, length: 5)
+    assert_parse_error('(?(x)a|b)', 'invalid condition of conditional group', offset: 2, length: 2)
+    assert_parse_error('(?(<name)a)', 'unterminated group name', offset: 0, length: 4)
+    assert_parse_error('(?(1)a', 'unterminated group', offset: 0, length: 5)
+    assert_parse_error('(?(1)a|b', 'unterminated group', offset: 0, length: 5)
+    # The span is the condition up to the wrong character.
+    assert_parse_error('(?(1x)a)', 'invalid condition of conditional group', offset: 2, length: 3)
+    assert_parse_error('(?(<a>x)a)', 'invalid condition of conditional group', offset: 2, length: 5)
+    # The span is the second `|`.
+    assert_parse_error('(a)(?(1)b|c|d)', 'too many branches in conditional group', offset: 11, length: 1)
   end
 
-  def test_unclosed_group
-    assert_parse_error('(', 'unterminated group: missing closing parenthesis', offset: 1, length: 0)
-    assert_parse_error('(abc', 'unterminated group: missing closing parenthesis', offset: 4, length: 0)
+  # The span of an unterminated group is its head.
+  def test_unterminated_group
+    assert_parse_error('(', 'unterminated group', offset: 0, length: 1)
+    assert_parse_error('(abc', 'unterminated group', offset: 0, length: 1)
+    assert_parse_error('a(?:b', 'unterminated group', offset: 1, length: 3)
+    assert_parse_error('(?<n>b', 'unterminated group', offset: 0, length: 5)
+    assert_parse_error('(a(b)', 'unterminated group', offset: 0, length: 1)
   end
 
   def test_unmatched_close_paren
@@ -1411,8 +1804,43 @@ class ParserTest < Mtest::Test
     assert_parse_error('abc)', 'unmatched close parenthesis', offset: 3, length: 1)
   end
 
-  def test_incomplete_group_specifier
-    assert_parse_error('(?', 'incomplete group specifier', offset: 0, length: 2)
+  # A group whose head is cut by the end of the pattern is not closed.
+  def test_unterminated_group_head
+    assert_parse_error('(?', 'unterminated group', offset: 0, length: 2)
+    assert_parse_error('(?<', 'unterminated group', offset: 0, length: 3)
+    assert_parse_error('(?i', 'unterminated group', offset: 0, length: 3)
+    assert_parse_error('(?i-', 'unterminated group', offset: 0, length: 4)
+    # The name is not closed: the span is the opening.
+    assert_parse_error('(?<a', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error('(?<a)b', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error("(?'a", 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error('(?<a\\', 'unterminated group name', offset: 0, length: 3)
+  end
+
+  # An unescaped `)` ends a name of a group (it closes the group), so that
+  # the name is not closed: the span is the opening.
+  def test_close_paren_ends_group_name
+    assert_parse_error('(?<a)b>x)', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error("(?'a)b'x)", 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error('(?<1)>x)', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error('(?<a>x)\k<a)b>', 'unterminated group name', offset: 7, length: 3)
+    assert_parse_error('(?<a>x)\k<a+1)>', 'unterminated group name', offset: 7, length: 3)
+    assert_parse_error('(a)\k<1)>', 'unterminated group name', offset: 3, length: 3)
+    assert_parse_error('(?<a>x)\g<a)b>', 'unterminated group name', offset: 7, length: 3)
+    assert_parse_error('(?<a>x)(?(<a)b>)y)', 'unterminated group name', offset: 7, length: 4)
+
+    # An escaped `)` is a part of the name.
+    result = parse('(?<a\\)b>x)\\k<a\\)b>')
+    assert_equal 'a)b', result[:children][0][:name]
+    assert_equal [1], result[:children][1][:resolved_capture_nums]
+  end
+
+  # A number is not a name of a group: the span is all of it.
+  def test_error_number_as_group_name
+    assert_parse_error('(?<1>a)', 'invalid group name', offset: 3, length: 1)
+    assert_parse_error('(?<-1>a)', 'invalid group name', offset: 3, length: 2)
+    assert_parse_error('(?<+1>a)', 'invalid group name', offset: 3, length: 2)
+    assert_parse_error("(?'12'a)", 'invalid group name', offset: 3, length: 2)
   end
 
   # ========================================================================
@@ -1424,120 +1852,152 @@ class ParserTest < Mtest::Test
   def test_char_class
     result = parse('[abc]')
     assert_equal :char_class, result[:type]
-    assert_equal true, result[:is_positive]
-    assert_equal 1, result[:unions].length
-    assert_equal 3, result[:unions][0][:items].length
-    assert_equal :code, result[:unions][0][:items][0][:type]
-    assert_equal 97, result[:unions][0][:items][0][:code]
-    assert_equal :code, result[:unions][0][:items][1][:type]
-    assert_equal 98, result[:unions][0][:items][1][:code]
-    assert_equal :code, result[:unions][0][:items][2][:type]
-    assert_equal 99, result[:unions][0][:items][2][:code]
+    assert_equal [:union, 'a', 'b', 'c'], class_sexp(result)
+    assert_equal 'a', class_sexp(parse('[a]'))
+    assert_equal [:union, [:char_type, :digit, true], [:char_type, :word, true]], class_sexp(parse('[\\d\\w]'))
+    assert_equal [:char_prop, 'Lu', true], class_sexp(parse('[\\p{Lu}]'))
+    assert_equal [:char_prop, 'Lu', false], class_sexp(parse('[\\P{Lu}]'))
+    assert_equal [:char_type, :word, false], class_sexp(parse('[\\W]'))
+  end
 
-    result = parse('[\\d\\w]')
-    assert_equal :char_class, result[:type]
-    assert_equal :char_type, result[:unions][0][:items][0][:type]
-    assert_equal true, result[:unions][0][:items][0][:is_positive]
-    assert_equal :digit, result[:unions][0][:items][0][:char_type]
-    assert_equal :char_type, result[:unions][0][:items][1][:type]
-    assert_equal true, result[:unions][0][:items][1][:is_positive]
-    assert_equal :word, result[:unions][0][:items][1][:char_type]
-
-    result = parse('[\\p{Lu}]')
-    assert_equal :char_class, result[:type]
-    assert_equal :char_prop, result[:unions][0][:items][0][:type]
-    assert_equal true, result[:unions][0][:items][0][:is_positive]
-    assert_equal Naraku::Encoding.name_to_cprop('Lu'), result[:unions][0][:items][0][:cprop]
+  def test_char_class_backspace
+    # `\b` is a backspace in a character class.
+    assert_equal "\b", class_sexp(parse('[\b]'))
   end
 
   def test_char_class_negated
-    result = parse('[^abc]')
-    assert_equal :char_class, result[:type]
-    assert_equal false, result[:is_positive]
-    assert_equal 3, result[:unions][0][:items].length
-    assert_equal :code, result[:unions][0][:items][0][:type]
-    assert_equal 97, result[:unions][0][:items][0][:code]
+    assert_equal [:complement, [:union, 'a', 'b', 'c']], class_sexp(parse('[^abc]'))
+    assert_equal [:complement, 'a'], class_sexp(parse('[^a]'))
+    # The outer `^` covers the whole (`[^a&&b]` is NOT(a AND b)).
+    assert_equal [:complement, [:intersection, 'a', 'b']], class_sexp(parse('[^a&&b]'))
+    # `^` after `&&` is a character.
+    assert_equal [:intersection, 'a', '^'], class_sexp(parse('[a&&^]'))
   end
 
   def test_char_class_range
-    result = parse('[a-z]')
-    assert_equal :char_class, result[:type]
-    assert_equal :range, result[:unions][0][:items][0][:type]
-    assert_equal 97, result[:unions][0][:items][0][:begin_code]
-    assert_equal 122, result[:unions][0][:items][0][:end_code]
-
-    result = parse('[a-z0-9]')
-    assert_equal :char_class, result[:type]
-    assert_equal :range, result[:unions][0][:items][0][:type]
-    assert_equal :range, result[:unions][0][:items][1][:type]
-
-    result = parse('[-a]')
-    assert_equal :char_class, result[:type]
-    assert_equal :code, result[:unions][0][:items][0][:type]
-    assert_equal 45, result[:unions][0][:items][0][:code]
-
-    result = parse('[a-]')
-    assert_equal :char_class, result[:type]
-    assert_equal :code, result[:unions][0][:items][1][:type]
-    assert_equal 45, result[:unions][0][:items][1][:code]
+    assert_equal [:range, 'a', 'z'], class_sexp(parse('[a-z]'))
+    assert_equal [:union, [:range, 'a', 'z'], [:range, '0', '9']], class_sexp(parse('[a-z0-9]'))
+    assert_equal [:union, '-', 'a'], class_sexp(parse('[-a]'))
+    assert_equal [:union, 'a', '-'], class_sexp(parse('[a-]'))
+    assert_equal [:range, '-', 'a'], class_sexp(parse('[--a]'))
+    # A line continuation after `-` is dropped: what follows it decides the
+    # hyphen.
+    assert_equal [:union, 'a', '-'], class_sexp(parse("[a-\\\n]"))
+    assert_equal [:union, 'a', '-'], class_sexp(parse("[a-\\\r\n\\\n]"))
+    assert_equal [:range, 'a', 'b'], class_sexp(parse("[a-\\\nb]"))
   end
 
   def test_char_class_nested
-    result = parse('[[ab]]')
-    assert_equal :char_class, result[:type]
-    assert_equal :nested_char_class, result[:unions][0][:items][0][:type]
-    assert_equal true, result[:unions][0][:items][0][:is_positive]
-    assert_equal :code, result[:unions][0][:items][0][:unions][0][:items][0][:type]
-    assert_equal 97, result[:unions][0][:items][0][:unions][0][:items][0][:code]
+    assert_equal [:union, 'a', 'b'], class_sexp(parse('[[ab]]'))
+    assert_equal [:union, 'a', [:union, 'b', 'c']], class_sexp(parse('[a[bc]]'))
+    assert_equal [:intersection, [:complement, 'a'], [:union, 'a', 'b']], class_sexp(parse('[[^a]&&[ab]]'))
 
-    result = parse('[[^a]&&[ab]]')
-    assert_equal :char_class, result[:type]
-    assert_equal 2, result[:unions].length
-    assert_equal :nested_char_class, result[:unions][0][:items][0][:type]
-    assert_equal false, result[:unions][0][:items][0][:is_positive]
+    # A nested class spans its brackets.
+    nested = parse('[a[bc]]')[:expr][:children][1]
+    assert_equal [2, 4], [nested[:span_offset], nested[:span_length]]
+    nested = parse('[a[b]]')[:expr][:children][1]
+    assert_equal [:code, 2, 3], [nested[:type], nested[:span_offset], nested[:span_length]]
+  end
+
+  def test_char_class_nested_is_not_a_range_end
+    assert_parse_error('[[a]-z]', 'invalid character class range', offset: 1, length: 3)
+    assert_parse_error('[a-[z]]', 'invalid character class range', offset: 3, length: 3)
   end
 
   def test_char_class_intersection
-    result = parse('[a&&b]')
-    assert_equal :char_class, result[:type]
-    assert_equal 2, result[:unions].length
-    assert_equal :code, result[:unions][0][:items][0][:type]
-    assert_equal 97, result[:unions][0][:items][0][:code]
-    assert_equal :code, result[:unions][1][:items][0][:type]
-    assert_equal 98, result[:unions][1][:items][0][:code]
+    assert_equal [:intersection, 'a', 'b'], class_sexp(parse('[a&&b]'))
+    assert_equal [:intersection, 'a', 'b', 'c'], class_sexp(parse('[a&&b&&c]'))
+    # The items written in a row bind tighter than `&&`.
+    assert_equal [:intersection, [:union, 'a', 'b'], [:union, 'c', 'd']], class_sexp(parse('[ab&&cd]'))
+  end
 
-    result = parse('[a&&b&&c]')
-    assert_equal :char_class, result[:type]
-    assert_equal 3, result[:unions].length
-    assert_equal :code, result[:unions][2][:items][0][:type]
-    assert_equal 99, result[:unions][2][:items][0][:code]
+  def test_char_class_intersection_with_empty_operand
+    msg = 'empty operand in character class'
+    assert_parse_error('[a&&]', msg, offset: 2, length: 2)
+    assert_parse_error('[&&a]', msg, offset: 1, length: 2)
+    assert_parse_error('[&&]', msg, offset: 1, length: 2)
+    assert_parse_error('[^&&a]', msg, offset: 2, length: 2)
+    assert_parse_error('[a&&&&b]', msg, offset: 2, length: 2)
+  end
+
+  # Without `(*class_sets)`, `--` and `~~` are characters and ranges, as in
+  # the current Ruby.
+  def test_char_class_difference_and_symmetric_difference_without_class_sets
+    assert_equal [:union, [:range, '!', '-'], 'b'], class_sexp(parse('[!--b]'))
+    assert_parse_error('[a--b]', 'character class range out of order', offset: 1, length: 3)
+    assert_equal [:union, [:range, 'a', 'z'], [:range, '-', '-']], class_sexp(parse('[a-z---]'))
+    assert_equal [:union, 'a', '~', '~', 'b'], class_sexp(parse('[a~~b]'))
+  end
+
+  def test_char_class_difference
+    assert_equal [:difference, [:range, 'a', 'z'], [:union, 'a', 'e', 'i', 'o', 'u']],
+                 class_sexp(parse('(*class_sets)[a-z--aeiou]'))
+    assert_equal [:difference, 'a', 'b', 'c'], class_sexp(parse('[a--b--c]', class_sets: true))
+    assert_equal [:difference, [:char_prop, 'L', true], [:complement, 'a']],
+                 class_sexp(parse('[\\p{L}--[^a]]', class_sets: true))
+  end
+
+  def test_char_class_symmetric_difference
+    assert_equal [:symmetric_difference, [:range, 'a', 'z'], [:range, 'x', '~']],
+                 class_sexp(parse('[a-z~~[x-~]]', class_sets: true))
+    assert_equal [:symmetric_difference, 'a', 'b', 'c'], class_sexp(parse('[a~~b~~c]', class_sets: true))
+    # A single `~` is a character.
+    assert_equal [:union, 'a', '~'], class_sexp(parse('[a~]', class_sets: true))
+  end
+
+  def test_char_class_operator_ends_a_range
+    # `-` before an operator is not a range hyphen.
+    assert_equal [:intersection, [:union, 'a', '-'], 'b'], class_sexp(parse('[a-&&b]'))
+    assert_equal [:symmetric_difference, [:union, 'a', '-'], 'b'], class_sexp(parse('[a-~~b]', class_sets: true))
+  end
+
+  def test_char_class_mixed_operators
+    msg = 'mixed operators in character class'
+    assert_parse_error('[a--b&&c]', msg, offset: 5, length: 2, class_sets: true)
+    assert_parse_error('[a&&b--c]', msg, offset: 5, length: 2, class_sets: true)
+    assert_parse_error('[a~~b--c]', msg, offset: 5, length: 2, class_sets: true)
+    assert_parse_error('[a--b--c~~d]', msg, offset: 8, length: 2, class_sets: true)
+    # Brackets clarify it.
+    assert_equal [:intersection, [:difference, 'a', 'b'], 'c'], class_sexp(parse('[[a--b]&&c]', class_sets: true))
+  end
+
+  def test_char_class_set_operators_with_empty_operand
+    msg = 'empty operand in character class'
+    assert_parse_error('[a--]', msg, offset: 2, length: 2, class_sets: true)
+    assert_parse_error('[--a]', msg, offset: 1, length: 2, class_sets: true)
+    assert_parse_error('[~~a]', msg, offset: 1, length: 2, class_sets: true)
+    assert_parse_error('[a~~]', msg, offset: 2, length: 2, class_sets: true)
   end
 
   def test_char_class_posix
-    result = parse('[[:digit:]]')
-    assert_equal :char_class, result[:type]
-    assert_equal :posix_char_class, result[:unions][0][:items][0][:type]
-    assert_equal true, result[:unions][0][:items][0][:is_positive]
-    assert_equal :digit, result[:unions][0][:items][0][:posix_char_class]
+    assert_equal [:posix_class, :digit, true], class_sexp(parse('[[:digit:]]'))
+    assert_equal [:posix_class, :digit, false], class_sexp(parse('[[:^digit:]]'))
+    assert_equal [:posix_class, :ascii, true], class_sexp(parse('[[:ascii:]]'))
+    assert_equal [:posix_class, :ascii, false], class_sexp(parse('[[:^ascii:]]'))
+    assert_equal [:posix_class, :word, true], class_sexp(parse('[[:word:]]'))
+  end
 
-    result = parse('[[:^digit:]]')
-    assert_equal :char_class, result[:type]
-    assert_equal :posix_char_class, result[:unions][0][:items][0][:type]
-    assert_equal false, result[:unions][0][:items][0][:is_positive]
-    assert_equal :digit, result[:unions][0][:items][0][:posix_char_class]
+  def test_char_class_posix_collating_element_and_equivalence_class
+    msg = 'unsupported POSIX bracket expression'
+    assert_parse_error('[[.a.]]', msg, offset: 1, length: 5)
+    assert_parse_error('[[=a=]]', msg, offset: 1, length: 5)
+    assert_parse_error('[x[.ab.]y]', msg, offset: 2, length: 6)
+
+    # Without the closing delimiter, it is a nested class.
+    assert_equal '.', class_sexp(parse('[[.]]'))
   end
 
   def test_char_class_errors
-    assert_parse_error('[', 'unterminated character class', offset: 1, length: 0)
-    assert_parse_error('[-', 'unterminated character class', offset: 2, length: 0)
-    assert_parse_error('[&', 'unterminated character class', offset: 2, length: 0)
+    assert_parse_error('[', 'unterminated character class', offset: 0, length: 1)
+    assert_parse_error('[-', 'unterminated character class', offset: 0, length: 1)
+    assert_parse_error('[&', 'unterminated character class', offset: 0, length: 1)
     assert_parse_error('[]', 'empty character class', offset: 0, length: 2)
     assert_parse_error('[z-a]', 'character class range out of order', offset: 1, length: 3)
     assert_parse_error('[\\d-\\w]', 'invalid character class range', offset: 1, length: 2)
     assert_parse_error('[a-\\d]', 'invalid character class range', offset: 3, length: 2)
     assert_parse_error('[a-\\p{Lu}]', 'invalid character class range', offset: 3, length: 6)
-    assert_parse_error('[[:digit:', 'unterminated character class', offset: 9, length: 0)
-    assert_parse_error('[[:^:]]', 'empty POSIX character class name', offset: 4, length: 0)
+    assert_parse_error('[[:digit:', 'unterminated character class', offset: 1, length: 1)
+    assert_parse_error('[[:^:]]', 'empty POSIX character class name', offset: 1, length: 5)
     assert_parse_error('[[:foo:]]', 'invalid POSIX character class name', offset: 3, length: 3)
     assert_parse_error('[[:^foo:]]', 'invalid POSIX character class name', offset: 4, length: 3)
     assert_parse_error('[[:digitx:]]', 'invalid POSIX character class name', offset: 3, length: 6)
@@ -1578,14 +2038,16 @@ class ParserTest < Mtest::Test
     assert_equal 0, result[:span_offset]
     assert_equal 5, result[:span_length]
 
-    union = result[:unions][0]
-    assert_equal 1, union[:span_offset]
-    assert_equal 3, union[:span_length]
+    expr = result[:expr]
+    assert_equal :range, expr[:type]
+    assert_equal 1, expr[:span_offset]
+    assert_equal 3, expr[:span_length]
 
-    item = union[:items][0]
-    assert_equal :range, item[:type]
-    assert_equal 1, item[:span_offset]
-    assert_equal 3, item[:span_length]
+    union = parse('[ab&&c]')[:expr][:children][0]
+    assert_equal [:union, 1, 2], [union[:type], union[:span_offset], union[:span_length]]
+
+    complement = parse('x[^ab]')[:children][1][:expr]
+    assert_equal [:complement, 1, 5], [complement[:type], complement[:span_offset], complement[:span_length]]
   end
 
   # ========================================================================
@@ -1594,14 +2056,17 @@ class ParserTest < Mtest::Test
   #
   # ========================================================================
 
+  # The tree is the one after the resolution of the references: a reference
+  # needs its group.
   def test_back_ref_number
-    result = parse('\1')
+    result = parse('(a)\1')[:children][1]
     assert_equal :back_ref, result[:type]
     assert_equal :capture_num, result[:target_kind]
     assert_equal false, result[:has_name]
     assert_equal 1, result[:capture_num]
+    assert_equal [1], result[:resolved_capture_nums]
 
-    result = parse('\k<1>')
+    result = parse('(a)\k<1>')[:children][1]
     assert_equal :back_ref, result[:type]
     assert_equal :capture_num, result[:target_kind]
     assert_equal false, result[:has_name]
@@ -1617,38 +2082,95 @@ class ParserTest < Mtest::Test
   end
 
   def test_back_ref_named
-    result = parse('\k<name>')
+    result = parse('(?<name>a)\k<name>')[:children][1]
     assert_equal :back_ref, result[:type]
     assert_equal :name, result[:target_kind]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
+    assert_equal [1], result[:resolved_capture_nums]
 
-    result = parse(%q(\k'name'))
+    result = parse(%q((?<name>a)\k'name'))[:children][1]
     assert_equal :back_ref, result[:type]
     assert_equal :name, result[:target_kind]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
 
     # With depth
-    result = parse('\k<name+1>')
+    result = parse('(?<name>a)\k<name+1>')[:children][1]
     assert_equal :back_ref, result[:type]
     assert_equal :name, result[:target_kind]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
     assert_equal true, result[:has_depth]
     assert_equal 1, result[:depth]
 
-    result = parse('\k<name-1>')
+    result = parse('(?<name>a)\k<name-1>')[:children][1]
     assert_equal :back_ref, result[:type]
     assert_equal :name, result[:target_kind]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
     assert_equal true, result[:has_depth]
     assert_equal(-1, result[:depth])
+  end
+
+  def test_back_ref_named_with_sign_in_name
+    # A sign is a depth only when it is followed only by digits up to the end.
+    result = parse('(?<dec-octet>x)\k<dec-octet>')[:children][1]
+    assert_equal 'dec-octet', result[:name]
+    assert_equal false, result[:has_depth]
+
+    result = parse('(?<a+b>x)\k<a+b>')[:children][1]
+    assert_equal 'a+b', result[:name]
+    assert_equal false, result[:has_depth]
+
+    result = parse('(?<a->x)\k<a->')[:children][1]
+    assert_equal 'a-', result[:name]
+    assert_equal false, result[:has_depth]
+
+    result = parse('(?<a-1>x)\k<a-1-2>')[:children][1]
+    assert_equal 'a-1', result[:name]
+    assert_equal true, result[:has_depth]
+    assert_equal(-2, result[:depth])
+
+    # An escaped sign is a part of the name.
+    result = parse('(?<a-1>x)\k<a\\-1>')[:children][1]
+    assert_equal 'a-1', result[:name]
+    assert_equal false, result[:has_depth]
+
+    result = parse('(?<dec-octet>x)(?(<dec-octet>)y)')
+    assert_equal :conditional, result[:children][1][:type]
+    assert_equal 'dec-octet', result[:children][1][:name]
+    assert_equal false, result[:children][1][:has_depth]
+  end
+
+  def test_back_ref_relative
+    result = parse('(a)\k<-1>')
+    assert_equal :back_ref, result[:children][1][:type]
+    assert_equal :capture_num, result[:children][1][:target_kind]
+    assert_equal 1, result[:children][1][:capture_num]
+
+    # `+n` refers to the n-th group opened after the reference.
+    result = parse('(a)\k<+1>(b)')
+    assert_equal :back_ref, result[:children][1][:type]
+    assert_equal :capture_num, result[:children][1][:target_kind]
+    assert_equal 2, result[:children][1][:capture_num]
+
+    result = parse('(a)\k<-1+0>')
+    assert_equal 1, result[:children][1][:capture_num]
+    assert_equal true, result[:children][1][:has_depth]
+    assert_equal 0, result[:children][1][:depth]
+  end
+
+  def test_error_relative_zero
+    assert_parse_error('(a)\k<+0>', 'invalid group number', offset: 6, length: 2)
+    assert_parse_error('(a)\k<-0>', 'invalid group number', offset: 6, length: 2)
+    assert_parse_error('\g<+0>', 'invalid group number', offset: 3, length: 2)
+    assert_parse_error('(a)\g<-0>', 'invalid group number', offset: 6, length: 2)
+    assert_parse_error('(a)(?(-0)b)', 'invalid group number', offset: 6, length: 2)
   end
 
   def test_back_ref_literal
@@ -1667,43 +2189,83 @@ class ParserTest < Mtest::Test
     assert_equal '9', result[:buf]
   end
 
-  def test_error_capture_number_out_of_range
-    assert_parse_error('\k<-1>', 'capture number is out of range', offset: 3, length: 2)
-    assert_parse_error('\g<-1>', 'capture number is out of range', offset: 3, length: 2)
+  def test_error_relative_number_before_the_first_group
+    assert_parse_error('\k<-1>', 'undefined group', offset: 3, length: 2)
+    assert_parse_error('\g<-1>', 'undefined group', offset: 3, length: 2)
   end
 
-  def test_error_incomplete_back_ref
-    assert_parse_error('\k<', 'incomplete back reference', offset: 0, length: 3)
-    assert_parse_error('\k<name', 'incomplete back reference', offset: 0, length: 7)
-    assert_parse_error(%q(\k'name), 'incomplete back reference', offset: 0, length: 7)
+  def test_error_unterminated_back_ref_name
+    assert_parse_error('\k<', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error('\k<name', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error(%q(\k'name), 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error('\k<name\\', 'unterminated group name', offset: 0, length: 3)
   end
 
-  def test_error_incomplete_capture_depth
-    assert_parse_error('\k<name+', 'incomplete capture depth', offset: 7, length: 1)
-    assert_parse_error('\k<name-', 'incomplete capture depth', offset: 7, length: 1)
+  # What begins as a number but is not one is not a name either: the span is
+  # all of it.
+  def test_error_invalid_back_ref_name
+    assert_parse_error('(a)\k<1x>', 'invalid group name', offset: 6, length: 2)
+    assert_parse_error('(a)\k<-a>', 'invalid group name', offset: 6, length: 2)
+    assert_parse_error('(a)\g<1x>', 'invalid group name', offset: 6, length: 2)
+  end
+
+  def test_error_unterminated_back_ref_with_sign
+    # Without the terminator, the sign is not a depth.
+    assert_parse_error('\k<name+', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error('\k<name-1', 'unterminated group name', offset: 0, length: 3)
   end
 
   def test_error_capture_depth_too_large
     assert_parse_error('\k<name+1001>', 'capture depth is too large', offset: 8, length: 4)
     assert_parse_error('\k<name+3>', 'capture depth is too large', offset: 8, length: 1, max_capture_depth_limit: 2)
+    assert_parse_error('\k<name+99999>', 'capture depth is too large', offset: 8, length: 5)
   end
 
   def test_error_capture_number_too_large
     assert_parse_error('\k<10000001>', 'capture number is too large', offset: 3, length: 8)
     assert_parse_error('\g<10000001>', 'capture number is too large', offset: 3, length: 8)
     assert_parse_error('\k<11>', 'capture number is too large', offset: 3, length: 2, back_ref_max_num_limit: 10)
+    assert_parse_error('\k<99999999999>', 'capture number is too large', offset: 3, length: 11)
+    assert_parse_error('(?(99999999999)a)', 'capture number is too large', offset: 3, length: 11)
   end
 
-  def test_error_invalid_back_ref
-    assert_parse_error('\k<0>', 'invalid back reference', offset: 3, length: 1)
+  def test_error_back_ref_to_group_zero
+    assert_parse_error('\k<0>', 'invalid group number', offset: 3, length: 1)
   end
 
   def test_error_too_many_capture_groups_with_custom_limit
     assert_parse_error('(a)(b)', 'too many capture groups', offset: 3, length: 1, max_capture_num_limit: 1)
   end
 
+  # The stack is checked at each nesting; where it is exceeded depends on the
+  # frames of each parser.
+  def test_error_stack_limit_exceeded
+    pattern = ('(' * 100) + (')' * 100)
+    %i[parse parse_light].each do |method|
+      parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern, max_stack_size_limit: 1000)
+      error = assert_raises(Naraku::ParseError) { parser.public_send(method) }
+      assert_match(/\Astack limit exceeded/, error.message, method)
+      assert_equal '(', pattern.byteslice(error.offset, error.length), method
+    end
+
+    # Within the limit, and without it (the default).
+    assert_equal :capture, parse(pattern, max_stack_size_limit: 1_000_000)[:type]
+    assert_equal :capture, parse(pattern)[:type]
+  end
+
   def test_error_parse_depth_limit_exceeded
-    assert_parse_error('a', 'parse depth limit exceeded', offset: 1, length: 0, max_parse_depth_limit: 1)
+    # The depth is the nesting of groups and character classes; the span is the
+    # opening that is too deep.
+    assert_parse_error('a(b(c))', 'parse depth limit exceeded', offset: 3, length: 1, max_parse_depth_limit: 1)
+    assert_parse_error('(?:(?<n>a))', 'parse depth limit exceeded', offset: 3, length: 5, max_parse_depth_limit: 1)
+    assert_parse_error('[a[b[c]]]', 'parse depth limit exceeded', offset: 4, length: 1, max_parse_depth_limit: 2)
+    assert_parse_error('((?(1)(a)|b))', 'parse depth limit exceeded', offset: 6, length: 1, max_parse_depth_limit: 2)
+    # An option without a group nests the rest of its group.
+    assert_parse_error('a(?i)b(?m)c', 'parse depth limit exceeded', offset: 6, length: 4, max_parse_depth_limit: 1)
+
+    # What is not nested has no depth.
+    assert_equal :concat, parse(('a' * 100) + ('*' * 3), max_parse_depth_limit: 0)[:type]
+    assert_equal :alt, parse('(a)|(b)|[c]', max_parse_depth_limit: 1)[:type]
   end
 
   # ========================================================================
@@ -1713,31 +2275,33 @@ class ParserTest < Mtest::Test
   # ========================================================================
 
   def test_subexp_call
-    result = parse('\g<1>')
+    result = parse('(a)\g<1>')[:children][1]
     assert_equal :call, result[:type]
     assert_equal :capture_num, result[:target_kind]
     assert_equal false, result[:has_name]
     assert_equal 1, result[:capture_num]
+    assert_equal 1, result[:resolved_capture_num]
 
     result = parse('\g<0>')
     assert_equal :call, result[:type]
     assert_equal :root, result[:target_kind]
     assert_equal false, result[:has_name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
 
-    result = parse('\g<name>')
+    result = parse('(?<name>a)\g<name>')[:children][1]
     assert_equal :call, result[:type]
     assert_equal :name, result[:target_kind]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
+    assert_equal 1, result[:resolved_capture_num]
 
-    result = parse(%q(\g'name'))
+    result = parse(%q((?<name>a)\g'name'))[:children][1]
     assert_equal :call, result[:type]
     assert_equal :name, result[:target_kind]
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
-    assert_equal nil, result[:capture_num]
+    assert_nil result[:capture_num]
 
     # Relative call
     result = parse('()\g<-1>')
@@ -1746,6 +2310,12 @@ class ParserTest < Mtest::Test
     assert_equal :call, result[:children][1][:type]
     assert_equal :capture_num, result[:children][1][:target_kind]
     assert_equal 1, result[:children][1][:capture_num]
+
+    # `+n` calls the n-th group opened after the call.
+    result = parse('(a)\g<+1>(b)')
+    assert_equal :call, result[:children][1][:type]
+    assert_equal :capture_num, result[:children][1][:target_kind]
+    assert_equal 2, result[:children][1][:capture_num]
   end
 
   def test_subexp_call_literal
@@ -1758,10 +2328,117 @@ class ParserTest < Mtest::Test
     assert_equal 'ga', result[:buf]
   end
 
-  def test_error_incomplete_subexp_call
-    assert_parse_error('\g<', 'incomplete sub-expression call', offset: 0, length: 3)
-    assert_parse_error('\g<name', 'incomplete sub-expression call', offset: 0, length: 7)
-    assert_parse_error(%q(\g'name), 'incomplete sub-expression call', offset: 0, length: 7)
+  def test_error_unterminated_call_name
+    assert_parse_error('\g<', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error('\g<name', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error(%q(\g'name), 'unterminated group name', offset: 0, length: 3)
+  end
+
+  # The errors of the light parser reading on after them, each with its span.
+  def light_errors(pattern, encoding: Naraku::Encoding::UTF_8)
+    parser = Naraku::Parser.new(encoding, pattern)
+    begin
+      parser.parse_light(true)
+    rescue Naraku::ParseError
+      nil
+    end
+    parser.errors.map { [Naraku.error_message(it[:error]), pattern.byteslice(it[:offset], it[:length])] }
+  end
+
+  def test_light_parser_reads_on_after_errors
+    assert_equal [['unmatched close parenthesis', ')']] * 3, light_errors(')))')
+    assert_equal [['empty operand in character class', '&&'], ['empty character class', '[]']], light_errors('[a&&]b[]')
+    # Ends at an error that breaks the structure.
+    assert_equal [['nothing to repeat', '*'], ['unterminated group', '(']], light_errors('*(a')
+  end
+
+  def test_light_parser_reads_on_after_errors_in_names
+    # A group without its name.
+    assert_equal [['empty group name', '(?<>'], ['character class range out of order', 'b-a']],
+                 light_errors('(?<>a)[b-a]')
+    assert_equal [['invalid group name', '1'], ['empty group name', '\\k<>']], light_errors('(?<1>a)\\k<>')
+    # Still a named group, so a number refers to none.
+    assert_equal [['empty group name', '(?<>'], ['group number in a pattern with named groups', '\\1']],
+                 light_errors('(?<>a)\\1')
+    # A reference without its target.
+    assert_equal [['invalid group number', '0'], ['undefined group', '-1'], ['invalid group number', '+0']],
+                 light_errors('\\k<0>\\k<-1>\\g<+0>')
+    assert_equal [['capture depth is too large', '99999999999'], ['unmatched close parenthesis', ')']],
+                 light_errors('(?<a>.)\\k<a+99999999999>)')
+    # Ends at a name not terminated.
+    assert_equal [['unterminated group name', '(?<']], light_errors('(?<a)b>)')
+  end
+
+  def test_light_parser_reads_on_after_errors_in_escapes
+    assert_equal [['unknown escape sequence', '\\i'], ['unknown escape sequence', '\\o'], ['unmatched close parenthesis', ')']],
+                 light_errors('(*strict_escapes)\\i\\o)')
+    assert_equal [['empty character property name', '\\p{}'], ['empty character name', '\\N{}']], light_errors('\\p{}\\N{}')
+  end
+
+  # The code of an escape in error is given up.
+  def test_light_parser_reads_on_after_errors_in_codes
+    assert_equal [['incomplete \\x escape sequence', '\\x'], ['duplicate \\M- escape sequence', '\\c\\M-\\M'],
+                  ['too large octal escape sequence', '\\400'], ['nothing to repeat', '*']],
+                 light_errors('\\xZ\\c\\M-\\M-a\\400|*')
+    assert_equal [['incomplete escaped byte sequence', '\\xE3\\x81'], ['nothing to repeat', '*']],
+                 light_errors('\\xE3\\x81|*')
+    # Not an end of a range to check.
+    assert_equal [['code point is out of range', '110000'], ['nothing to repeat', '*']], light_errors('[\\x{110000}-a]|*')
+    # Any code of 32 bits is a code, checked.
+    assert_equal [['code point is out of range', 'FFFFFFFF'], ['invalid hexadecimal digit in escape sequence', 'g']],
+                 light_errors('\\x{FFFFFFFF g}')
+    # In the braces, a code too large is given up, and the codes after it are
+    # read; the other errors give up the rest of them.
+    assert_equal [['code point is out of range', '110000'], ['nothing to repeat', '*']],
+                 light_errors('\\u{41 110000 42}|*')
+    assert_equal [['empty braces of escape sequence', '\\u{}'], ['nothing to repeat', '*']], light_errors('\\u{}|*')
+    assert_equal [['invalid hexadecimal digit in escape sequence', 'G'], ['nothing to repeat', '*']],
+                 light_errors('\\u{4G 41}|*')
+    # Ends at the braces not closed before `)`.
+    assert_equal [['invalid hexadecimal digit in escape sequence', 'G']], light_errors('(\\u{G)|*')
+    # In a name.
+    assert_equal [['empty braces of escape sequence', '\\u{}']], light_errors('(?<a\\u{}b>.)\\k<ab>')
+    assert_equal [['code point is out of range', '110000']], light_errors('(?<a\\u{110000}b>.)\\k<ab>')
+    # In an encoding without the codes of Unicode, a code above 0x7F is given
+    # up, and the codes after it are read.
+    assert_equal [['non-ASCII Unicode escape sequence in non-Unicode encoding', '3042'], ['nothing to repeat', '*']],
+                 light_errors('\\u{41 3042 42}|*', encoding: Naraku::Encoding::SHIFT_JIS)
+  end
+
+  def test_light_parser_reads_on_after_errors_in_options
+    assert_equal [['undefined switch', 'foo'], ['invalid switch value', 'on']], light_errors('(*foo)(*class_sets=on)')
+    # An option is skipped; an undefined one only if it is a letter.
+    assert_equal [['undefined group option', 'z'], ['group option is not boolean', 'a'],
+                  ['undefined group option', 'q'], ['group option is not boolean', 'u']],
+                 light_errors('(?iz-a:b)(?q)(?-u)')
+    assert_equal [['undefined group option', '+']], light_errors('(?i+a)')
+  end
+
+  def test_light_parser_reads_on_after_errors_in_posix_brackets
+    assert_equal [['invalid POSIX character class name', 'foo'], ['empty POSIX character class name', '[::]'],
+                  ['unsupported POSIX bracket expression', '[.a.]']],
+                 light_errors('[[:foo:][::][[.a.]]]')
+  end
+
+  # A condition in error is skipped up to `)`, without its target.
+  def test_light_parser_reads_on_after_errors_in_conditions
+    assert_equal [['invalid condition of conditional group', '(x'], ['nothing to repeat', '*']],
+                 light_errors('(a)(?(x)b|c)|*')
+    assert_equal [['invalid condition of conditional group', '(<a>x'], ['nothing to repeat', '*']],
+                 light_errors('(?<a>.)(?(<a>x)b|c)|*')
+    assert_equal [['empty group name', '(?(<>'], ['nothing to repeat', '*']], light_errors('(a)(?(<>)b|c)|*')
+    assert_equal [['invalid group number', '0'], ['nothing to repeat', '*']], light_errors('(a)(?(0)b|c)|*')
+    assert_equal [['undefined group', '-5'], ['nothing to repeat', '*']], light_errors('(a)(?(-5)b)|*')
+    # Ends at a condition not closed.
+    assert_equal [['invalid condition of conditional group', '(x']], light_errors('(a)(?(x')
+  end
+
+  def test_light_parser_reads_on_after_errors_in_quantifiers
+    assert_equal [['numbers in quantifier are out of order', '{3,2}'],
+                  ['number in quantifier is too large', '99999999999'],
+                  ['numbers in quantifier are out of order', '{2,1}']],
+                 light_errors('a{3,2}b{99999999999}c{2,1}')
+    assert_equal [['number in quantifier is too large', '99999999999']], light_errors('a{99999999999')
   end
 
   # ========================================================================
@@ -1802,7 +2479,7 @@ class ParserTest < Mtest::Test
     assert_equal :quantifier, child[:type]
     assert_equal 0, child[:min]
     assert_equal false, child[:has_max]
-    assert_equal nil, child[:max]
+    assert_nil child[:max]
     assert_equal :greedy, child[:quantifier_type]
 
     child = child[:child]

@@ -1,0 +1,27 @@
+# エスケープの意味が、正規表現リテラルと `Regexp.new` で違う
+
+## 現在のOnigmo/Rubyの挙動
+
+Rubyの正規表現リテラルは、Rubyのパーサがエスケープの一部を前処理してからOnigmoに渡します。
+`Regexp.new` に渡した文字列は、Rubyの `re.c` が前処理し、残りをOnigmoが読みます。
+同じエスケープを2つの経路が別々に解釈するので、結果が違うことがあります。
+
+```ruby
+/\c?/ =~ "\x7F"                          # => 0 (0x7F)
+Regexp.new('\c?') =~ "\x7F"              # => nil (0x1F)
+/\xE3\C-\x81\M-\C-B/ =~ "あ"              # => 0
+Regexp.new('\xE3\C-\x81\M-\C-B')         # => RegexpError (invalid multibyte escape)
+```
+
+## Narakuの挙動
+
+エスケープは、Narakuのパーサだけが1か所で解釈します。
+結果はどちらの経路でもRubyの正規表現リテラルと同じです ([文字](../characters.md#バイトのエスケープ)、テストケース `esc_bytes`、`esc_byte_sequences`)。
+
+## 理由
+
+同じパターンの意味が書き方の経路で変わるのは、誰も望まないバグです。
+文字列リテラルと揃えるため、リテラルの解釈に合わせます。
+
+TruffleRuby 40.1.0では、`Regexp.new('\c?')` も、Narakuと同じく0x7Fにマッチします。
+`\C-` と `\M-` の例は、いまのRubyと同じ結果です。

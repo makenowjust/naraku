@@ -1,0 +1,170 @@
+# The properties of strings of emoji (`\p{RGI_Emoji}` and its parts), by hand
+# from these rules:
+#
+# - The names: RGI_Emoji, Basic_Emoji, Emoji_Keycap_Sequence,
+#   RGI_Emoji_Modifier_Sequence, RGI_Emoji_Flag_Sequence,
+#   RGI_Emoji_Tag_Sequence and RGI_Emoji_ZWJ_Sequence (the short name of each
+#   is the long name), matched as the names of the properties of characters.
+#   `nk_prop_lookup` does not find them (it finds only the properties of
+#   characters).
+# - The strings of a part are the lines of its type field in
+#   emoji-sequences.txt and emoji-zwj-sequences.txt (a range of code points
+#   is a string of one code point each); RGI_Emoji is all of them. The counts
+#   are the "Total elements" of the files (RGI_Emoji_ZWJ_Sequence: the sum of
+#   its five groups, 411 + 438 + 628 + 72 + 65).
+# - An encoding of Unicode codes has them in both modes. The compat mode of
+#   another encoding has none (an error). The consistent mode of another
+#   encoding has the strings all of whose characters have codes, as every
+#   string of codes mapped to one (a character may have several codes), and
+#   the codes mapped to one of them as strings of one code.
+# - The strings are static data, but those of the consistent mode of the
+#   carriers' UTF-8, which are built into a cache (derived).
+#
+#     string_prop_kind ENCODING NAME [mode=] => unsupported | static | derived
+#     string_prop_count ENCODING NAME [mode=] => N | ERROR
+#     string_prop_has ENCODING NAME CODES [mode=] => BOOL | ERROR
+#     string_prop_max_len ENCODING NAME [mode=] => N | ERROR
+
+group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE UTF8-MAC
+group parts = Basic_Emoji Emoji_Keycap_Sequence RGI_Emoji_Modifier_Sequence RGI_Emoji_Flag_Sequence RGI_Emoji_Tag_Sequence RGI_Emoji_ZWJ_Sequence
+group all = RGI_Emoji @parts
+group carriers = SJIS-DoCoMo SJIS-KDDI SJIS-SoftBank
+group no_emoji = ISO-8859-1 Shift_JIS EUC-JP Windows-31J CP51932 eucJP-ms EUC-JIS-2004 Shift_JIS-2004 MacJapanese EUC-KR CP949 GBK Big5 Big5-HKSCS Windows-1252 KOI8-R
+
+# ---------------------------------------------------------------------------
+# The names
+# ---------------------------------------------------------------------------
+
+prop_name @all => string
+prop_name rgi_emoji,RGIEMOJI,Rgi-Emoji,basicemoji,EMOJI_KEYCAP_SEQUENCE => string
+prop_name Emoji,Emoji_Presentation,Lu,Hiragana => char
+prop_name RGI,RGI_Emoji_Sequence,Emoji_Sequence,Is_RGI_Emoji => invalid_char_prop_name
+prop_id @all => invalid_char_prop_name
+
+# The numbers are from 0x8000 (32768), apart from the properties of characters.
+string_prop_id Basic_Emoji => 32768
+string_prop_id Emoji_Keycap_Sequence => 32769
+string_prop_id RGI_Emoji_Modifier_Sequence => 32770
+string_prop_id RGI_Emoji_Flag_Sequence => 32771
+string_prop_id RGI_Emoji_Tag_Sequence => 32772
+string_prop_id RGI_Emoji_ZWJ_Sequence => 32773
+string_prop_id RGI_Emoji => 32774
+
+# ---------------------------------------------------------------------------
+# Unicode
+# ---------------------------------------------------------------------------
+
+string_prop_kind @unicode @all mode=compat,consistent => static
+string_prop_count @unicode Basic_Emoji mode=compat,consistent => 1409
+string_prop_count @unicode Emoji_Keycap_Sequence mode=compat,consistent => 12
+string_prop_count @unicode RGI_Emoji_Flag_Sequence mode=compat,consistent => 259
+string_prop_count @unicode RGI_Emoji_Tag_Sequence mode=compat,consistent => 3
+string_prop_count @unicode RGI_Emoji_Modifier_Sequence mode=compat,consistent => 675
+string_prop_count @unicode RGI_Emoji_ZWJ_Sequence mode=compat,consistent => 1614
+string_prop_count @unicode RGI_Emoji mode=compat,consistent => 3972
+
+# The longest: the families of four people with ZWJ (7 code points) are not
+# the longest; the kiss and the couple with heart with skin tones are 10.
+string_prop_max_len UTF-8 RGI_Emoji_ZWJ_Sequence => 10
+string_prop_max_len UTF-8 RGI_Emoji_Tag_Sequence => 7
+string_prop_max_len UTF-8 Emoji_Keycap_Sequence => 3
+string_prop_max_len UTF-8 Basic_Emoji,RGI_Emoji_Flag_Sequence,RGI_Emoji_Modifier_Sequence => 2
+string_prop_max_len UTF-8 RGI_Emoji => 10
+
+# Basic_Emoji: the characters of Emoji_Presentation, and the presentation
+# sequences (with U+FE0F) of the others.
+string_prop_has @unicode Basic_Emoji,RGI_Emoji 1F600 => true
+string_prop_has @unicode Basic_Emoji,RGI_Emoji 231A,231B,2614,2615,2B55 => true
+string_prop_has @unicode Basic_Emoji,RGI_Emoji A9+FE0F,AE+FE0F,2600+FE0F => true
+string_prop_has @unicode Basic_Emoji,RGI_Emoji A9,AE,2600,23,30,2600+FE0E,1F600+FE0F => false
+string_prop_has @unicode @parts,RGI_Emoji 41,41+42 => false
+# Keycaps: [0-9#*] U+FE0F U+20E3, not without U+FE0F.
+string_prop_has @unicode Emoji_Keycap_Sequence,RGI_Emoji 23+FE0F+20E3,2A+FE0F+20E3,30+FE0F+20E3,39+FE0F+20E3 => true
+string_prop_has @unicode Emoji_Keycap_Sequence,RGI_Emoji 23+20E3,31+20E3,41+FE0F+20E3 => false
+string_prop_has @unicode Basic_Emoji 23+FE0F+20E3 => false
+# Flags: pairs of regional indicators of the RGI list (JP, US, EU, UN).
+string_prop_has @unicode RGI_Emoji_Flag_Sequence,RGI_Emoji 1F1EF+1F1F5,1F1FA+1F1F8,1F1EA+1F1FA,1F1FA+1F1F3 => true
+string_prop_has @unicode RGI_Emoji_Flag_Sequence,RGI_Emoji 1F1EF,1F1E6+1F1E6,1F1F5+1F1EF => false
+# Tag sequences: England, Scotland, Wales.
+string_prop_has @unicode RGI_Emoji_Tag_Sequence,RGI_Emoji 1F3F4+E0067+E0062+E0065+E006E+E0067+E007F => true
+string_prop_has @unicode RGI_Emoji_Tag_Sequence,RGI_Emoji 1F3F4+E0067+E0062+E0073+E0063+E0074+E007F => true
+string_prop_has @unicode RGI_Emoji_Tag_Sequence,RGI_Emoji 1F3F4+E0067+E0062+E0077+E006C+E0073+E007F => true
+string_prop_has @unicode RGI_Emoji_Tag_Sequence 1F3F4+E0075+E0073+E0074+E0078+E007F,1F3F4 => false
+# Modifier sequences: a modifier base with a skin tone.
+string_prop_has @unicode RGI_Emoji_Modifier_Sequence,RGI_Emoji 1F44D+1F3FB,1F44D+1F3FF,270C+1F3FD => true
+string_prop_has @unicode RGI_Emoji_Modifier_Sequence 1F44D,1F600+1F3FB => false
+string_prop_has @unicode Basic_Emoji 1F3FB,1F44D => true
+# ZWJ sequences: a family, a profession, a gendered role.
+string_prop_has @unicode RGI_Emoji_ZWJ_Sequence,RGI_Emoji 1F468+200D+1F469+200D+1F467+200D+1F466 => true
+string_prop_has @unicode RGI_Emoji_ZWJ_Sequence,RGI_Emoji 1F469+200D+1F4BB,1F3C3+200D+2642+FE0F => true
+string_prop_has @unicode RGI_Emoji_ZWJ_Sequence 1F468+200D,1F468+200D+1F468+200D+1F468+200D+1F468+200D+1F468 => false
+string_prop_has @unicode Basic_Emoji,RGI_Emoji_Modifier_Sequence 1F468+200D+1F469+200D+1F467+200D+1F466 => false
+
+# ---------------------------------------------------------------------------
+# The compat mode of the encodings of other codes: not available
+# ---------------------------------------------------------------------------
+
+string_prop_kind @no_emoji,@carriers,GB18030,US-ASCII,ASCII-8BIT,EUC-TW,Emacs-Mule @all => unsupported
+string_prop_count @no_emoji,@carriers,GB18030,US-ASCII,ASCII-8BIT,EUC-TW,Emacs-Mule @all => unsupported_char_property
+string_prop_has Shift_JIS RGI_Emoji 23 => unsupported_char_property
+# Shift_JIS-2004 has its consistent charset in the compat mode too, but not
+# Unicode codes.
+string_prop_count Shift_JIS-2004 @all mode=compat => unsupported_char_property
+
+# ---------------------------------------------------------------------------
+# The consistent mode of the encodings of other codes
+# ---------------------------------------------------------------------------
+
+# No character of emoji presentation, and no U+FE0F: no string (a keycap of
+# Shift_JIS lacks U+FE0F and U+20E3).
+string_prop_kind @no_emoji,@carriers,GB18030,US-ASCII,ASCII-8BIT @all mode=consistent => static
+string_prop_count @no_emoji,US-ASCII,ASCII-8BIT @all mode=consistent => 0
+string_prop_has Shift_JIS,Windows-31J,US-ASCII Emoji_Keycap_Sequence,RGI_Emoji 23+FE0F+20E3 mode=consistent => false
+
+# GB18030 has a code for every Unicode scalar value (one each): the strings of
+# Unicode, in its codes (U+1F600 is 0x9439FC36, of the index 189000 + 0xF600).
+string_prop_count GB18030 Basic_Emoji mode=consistent => 1409
+string_prop_count GB18030 Emoji_Keycap_Sequence mode=consistent => 12
+string_prop_count GB18030 RGI_Emoji_Flag_Sequence mode=consistent => 259
+string_prop_count GB18030 RGI_Emoji_Tag_Sequence mode=consistent => 3
+string_prop_count GB18030 RGI_Emoji_Modifier_Sequence mode=consistent => 675
+string_prop_count GB18030 RGI_Emoji_ZWJ_Sequence mode=consistent => 1614
+string_prop_count GB18030 RGI_Emoji mode=consistent => 3972
+string_prop_has GB18030 Basic_Emoji,RGI_Emoji 9439FC36 mode=consistent => true
+string_prop_has GB18030 Basic_Emoji 1F600 mode=consistent => false
+
+# The Japanese mobile carriers: their emoji of EmojiSources.txt. A character
+# of Emoji_Presentation is a string of one code (U+2614: DoCoMo 0xF8A1, KDDI
+# 0xF664, SoftBank 0xF98C); U+2600 (sun) is only with U+FE0F, which they do
+# not have.
+string_prop_has SJIS-DoCoMo Basic_Emoji,RGI_Emoji F8A1,F8E9 mode=consistent => true
+string_prop_has SJIS-KDDI Basic_Emoji,RGI_Emoji F664,F7A5,F381 mode=consistent => true
+string_prop_has SJIS-SoftBank Basic_Emoji,RGI_Emoji F98C,F94A,F9D2 mode=consistent => true
+string_prop_has SJIS-DoCoMo Basic_Emoji,RGI_Emoji F89F mode=consistent => false
+string_prop_has SJIS-KDDI Basic_Emoji,RGI_Emoji F660 mode=consistent => false
+string_prop_has SJIS-SoftBank Basic_Emoji,RGI_Emoji F98B mode=consistent => false
+# SJIS-SoftBank: a code of the user-defined area whose private use character
+# is the one of an emoji is that emoji too (0xF08C as 0xF98C, U+2614).
+string_prop_has SJIS-SoftBank Basic_Emoji,RGI_Emoji F08C mode=consistent => true
+
+# Their keycaps map to [0-9#] U+20E3, without U+FE0F: not a keycap of
+# Emoji_Keycap_Sequence (DoCoMo 0xF985, KDDI 0xF489, SoftBank 0xF7B0 for #).
+string_prop_count @carriers Emoji_Keycap_Sequence mode=consistent => 0
+string_prop_has SJIS-DoCoMo RGI_Emoji F985,F990 mode=consistent => false
+string_prop_has SJIS-KDDI RGI_Emoji F489 mode=consistent => false
+string_prop_has SJIS-SoftBank RGI_Emoji F7B0 mode=consistent => false
+
+# The flags of KDDI and SoftBank: a code mapped to a pair of regional
+# indicators (the 10 flags of EmojiSources.txt), as a string of one code.
+# SoftBank has each twice: its code and the code of the user-defined area
+# with the same private use character. DoCoMo has no flag.
+string_prop_count SJIS-KDDI RGI_Emoji_Flag_Sequence mode=consistent => 10
+string_prop_count SJIS-SoftBank RGI_Emoji_Flag_Sequence mode=consistent => 20
+string_prop_count SJIS-DoCoMo RGI_Emoji_Flag_Sequence mode=consistent => 0
+string_prop_has SJIS-KDDI RGI_Emoji_Flag_Sequence,RGI_Emoji F6A5,F348,F790 mode=consistent => true
+string_prop_has SJIS-SoftBank RGI_Emoji_Flag_Sequence,RGI_Emoji FBAB,FBAC,FBB4 mode=consistent => true
+string_prop_has SJIS-KDDI,SJIS-SoftBank Basic_Emoji F6A5,FBAB mode=consistent => false
+string_prop_max_len @carriers RGI_Emoji mode=consistent => 1
+
+# No modifier, tag or ZWJ sequence (no skin tone, tag or U+200D).
+string_prop_count @carriers RGI_Emoji_Modifier_Sequence,RGI_Emoji_Tag_Sequence,RGI_Emoji_ZWJ_Sequence mode=consistent => 0

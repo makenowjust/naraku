@@ -1,0 +1,75 @@
+# Uppercase or titlecase (the Uppercase property, or the general category Lt)
+# in the versions of Unicode: the characters that begin a constant name of
+# Ruby in a Unicode encoding. The versions are written as MAJOR.MINOR.UPDATE,
+# and `latest` is NK_UNICODE_VERSION (18.0.0).
+#
+#     upper_or_title CODE VERSION => BOOL
+
+# ---------------------------------------------------------------------------
+# The latest version
+# ---------------------------------------------------------------------------
+
+# ASCII: A..Z only.
+upper_or_title 41,5A latest => true
+upper_or_title 40,5B,61,7A,30,5F latest => false
+# Lu and Ll (LATIN CAPITAL LETTER A WITH GRAVE, LATIN SMALL LETTER SHARP S,
+# GREEK CAPITAL LETTER OMEGA, CYRILLIC CAPITAL LETTER A, FULLWIDTH LATIN
+# CAPITAL LETTER A).
+upper_or_title C0,3A9,410,FF21 latest => true
+upper_or_title DF,3C9,430,FF41 latest => false
+# Lt: the titlecase digraphs (U+01C5 LATIN CAPITAL LETTER D WITH SMALL LETTER
+# Z WITH CARON) and the Greek letters with prosgegrammeni. Their uppercase
+# (U+01C4) is Lu, and their lowercase (U+01C6) is Ll.
+upper_or_title 1C5,1C8,1CB,1F2,1F88..1F8F,1F98..1F9F,1FA8..1FAF,1FBC,1FCC,1FFC latest => true
+upper_or_title 1C4 latest => true
+upper_or_title 1C6,1F80,1FB3 latest => false
+# Other_Uppercase without being Lu: ROMAN NUMERAL ONE (Nl), CIRCLED LATIN
+# CAPITAL LETTER A (So), SQUARED LATIN CAPITAL LETTER A (So).
+upper_or_title 2160,24B6,1F130 latest => true
+# Other_Lowercase (SMALL ROMAN NUMERAL ONE, CIRCLED LATIN SMALL LETTER A) and
+# letters without case (HIRAGANA LETTER A, a CJK ideograph).
+upper_or_title 2170,24D0,3042,4E00 latest => false
+# Out of the code points.
+upper_or_title 110000,7FFFFFFF,FFFFFFFF latest => false
+
+# ---------------------------------------------------------------------------
+# The older versions (15.0.0, 15.1.0, 16.0.0, 17.0.0)
+# ---------------------------------------------------------------------------
+
+# The uppercase letters added in Unicode 16.0 (DerivedAge.txt): CYRILLIC
+# CAPITAL LETTER TJE, LATIN CAPITAL LETTER RAMS HORN, LATIN CAPITAL LETTER S
+# WITH DIAGONAL STROKE, LATIN CAPITAL LETTER LAMBDA, LATIN CAPITAL LETTER
+# LAMBDA WITH STROKE, and GARAY CAPITAL LETTER A..GARAY CAPITAL LETTER OLD NA.
+upper_or_title 1C89,A7CB,A7CC,A7DA,A7DC,10D50..10D65 15.0.0,15.1.0 => false
+upper_or_title 1C89,A7CB,A7CC,A7DA,A7DC,10D50..10D65 16.0.0,17.0.0,latest => true
+# The uppercase letters added in Unicode 17.0: LATIN CAPITAL LETTER PHARYNGEAL
+# VOICED FRICATIVE, LATIN CAPITAL LETTER DOUBLE THORN, LATIN CAPITAL LETTER
+# DOUBLE WYNN, and BERIA ERFE CAPITAL LETTER ARKAB..BERIA ERFE CAPITAL LETTER AY.
+upper_or_title A7CE,A7D2,A7D4,16EA0..16EB8 15.0.0,15.1.0,16.0.0 => false
+upper_or_title A7CE,A7D2,A7D4,16EA0..16EB8 17.0.0,latest => true
+# The uppercase letters added in Unicode 18.0: LATIN CAPITAL LETTER CLOSED
+# OMEGA, LATIN CAPITAL LETTER R WITH LONG LEG, LATIN CAPITAL LETTER SCRIPT R,
+# LATIN CAPITAL LETTER SCRIPT R WITH RING, LATIN CAPITAL LETTER BARRED A, and
+# LATIN CAPITAL LETTER REVERSED U.
+upper_or_title A7DD,A7E2,AB6C,AB6D,1DF40,1DF7E 15.0.0,15.1.0,16.0.0,17.0.0 => false
+upper_or_title A7DD,A7E2,AB6C,AB6D,1DF40,1DF7E latest => true
+# Their lowercase letters are not uppercase in any version.
+upper_or_title 1C8A,A7CD,A7CF,A7DB,10D70,16EBB,277,AB4B,1DF41 15.0.0,16.0.0,17.0.0,latest => false
+# LATIN CAPITAL LETTER A WITH TOPBAR and LATIN CAPITAL LETTER E WITH BENT
+# TOPBAR (added in Unicode 18.0) are Lo, not uppercase.
+upper_or_title 1DF80,1DF81 17.0.0,latest => false
+# The characters uppercase or titlecase since before 15.0.0 are so in all
+# the versions.
+upper_or_title 41,C0,1C5,1FFC,2160,1F130,A7C0,1E900 15.0.0,15.1.0,16.0.0,17.0.0,latest => true
+
+# A version older than 15.0.0 is answered as 15.0.0, a version newer than the
+# latest as the latest, and a version between two versions of the data as
+# the older of them.
+upper_or_title 41 1.1.0,14.0.0 => true
+upper_or_title 1C89,A7CE,A7DD 1.1.0,14.0.0 => false
+upper_or_title 1C89,A7CE,A7DD 19.0.0,255.255.255 => true
+upper_or_title 1C89 15.0.5,15.255.255 => false
+upper_or_title 1C89,10D50 16.0.1,16.5.0 => true
+upper_or_title A7CE,16EA0 16.0.1,16.255.255 => false
+upper_or_title A7CE,16EA0 17.0.1,17.255.255 => true
+upper_or_title A7DD,1DF40 17.0.1,17.255.255 => false

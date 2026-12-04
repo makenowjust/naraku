@@ -1,0 +1,27 @@
+# 機能のスイッチ `(*名前)`
+
+## 現在のOnigmo/Rubyの挙動
+
+`(*` は `(` のあとに量指定子 `*` が続く形で、エラーです。
+
+```ruby
+Regexp.new('(*class_sets)a')   # => RegexpError (target of repeat operator is not specified)
+```
+
+## Narakuの挙動
+
+パターンかグループの先頭の `(*名前)` は、その部分式の全体で機能を切り替えます ([オプション](../options.md))。
+デフォルトに戻すのは `(*名前=off)` です。
+
+- `(*class_sets)`: 文字クラスを文字と文字列の集合として扱います ([文字クラス](../classes.md))。
+- `(*unicode_consistent)`: Unicodeでないエンコーディングで、一貫したcharsetを使います ([エンコーディング](../encoding.md))。
+- `(*strict_escapes)`: 英数字の未知のエスケープをエラーにします ([文字](../characters.md#未知のエスケープ))。
+
+値を選ぶスイッチは `(*名前=値)` と書きます。
+
+- `(*case_fold=値)`、`(*case_fold_locale=値)`: case foldingの種類とロケールを選びます ([`case_fold_switches`](./case_fold_switches.md))。
+
+## 理由
+
+いまのRubyと違う挙動のうち、デフォルトで変えられないものを機能ごとに選べるようにするためです。
+`(*` はいまエラーになる書き方なので、いま動いているパターンは変わりません。

@@ -5,19 +5,19 @@ AllCops:
   Include:
     - 'Gemfile'
     - 'Rakefile'
-    - 'build_config.rb'
-    - 'ruby-prototype/**/*'
     - 'tools/**/*'
+    - 'lib/**/*'
+    - 'ext/**/*.rb'
     - 'test/**/*'
-    - 'mrbgems/mruby-naraku/mrblib/**/*'
-    - 'mrbgems/mruby-naraku/mrbgem.rake'
+    - 'kagura/**/*'
   Exclude:
-    - 'submodules/**/*'
     - 'build/**/*'
     - '.ruby-lsp/**/*'
-    - 'ruby-prototype/lib/mruby-scripts/**/*'
-    - 'ruby-prototype/benchmark/data/**/*'
-    - 'ruby-prototype/benchmark/results/**/*'
+    - 'tools/compat/mappings/**/*'
+    - 'test/c/**/*'
+    - 'test/cases/**/*'
+    - 'test/prism/**/*'
+    - 'test/xallocator/**/*'
 
 Layout/FirstHashElementIndentation:
   EnforcedStyle: consistent
@@ -29,7 +29,7 @@ Metrics/AbcSize:
   Max: 220
   Exclude:
     - 'test/**/*'
-    - 'ruby-prototype/test/**/*'
+    - 'kagura/test/**/*'
 
 Metrics/BlockLength:
   Max: 60
@@ -41,7 +41,7 @@ Metrics/ClassLength:
   Max: 500
   Exclude:
     - 'test/**/*'
-    - 'ruby-prototype/test/**/*'
+    - 'kagura/test/**/*'
 
 Metrics/CyclomaticComplexity:
   Max: 50
@@ -71,7 +71,7 @@ Style/Documentation:
 Style/ExpandPathArguments:
   Exclude:
     - 'test/**/*'
-    - 'mrbgems/mruby-naraku/mrblib/**/*'
+    - 'kagura/test/**/*'
 
 Style/FormatStringToken:
   Enabled: false

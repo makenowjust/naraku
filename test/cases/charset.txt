@@ -1,0 +1,300 @@
+# The charsets: properties, their names, and case folding, by hand-written
+# expected values (ASCII, ISO-8859-1, Shift_JIS, Windows-31J, EUC-JP and the
+# Unicode charset; the other encodings have their own files).
+
+group seven = ASCII-8BIT US-ASCII UTF-8 ISO-8859-1 Shift_JIS EUC-JP Windows-31J
+
+# ---------------------------------------------------------------------------
+# The compat charsets: properties
+# ---------------------------------------------------------------------------
+
+# ASCII: no properties beyond ASCII. Ruby's POSIX `Punct` contains symbols
+# such as `$` in non-Unicode encodings.
+has ASCII-8BIT 41 Alpha => true
+has ASCII-8BIT 80 Print => false
+has ASCII-8BIT E9 Alpha => false
+has US-ASCII 24 Punct => true
+has US-ASCII 24 XPosixPunct => true
+has US-ASCII 5F Word => true
+has US-ASCII 0B Space => true
+has US-ASCII 7F Cntrl => true
+# ISO-8859-1: Onigmo's own table, including its differences from Unicode by
+# definition (kept for compatibility).
+has ISO-8859-1 E9 Alpha => true
+has ISO-8859-1 E9 Lower => true
+has ISO-8859-1 C9 Upper => true
+has ISO-8859-1 D7 Alpha => false
+has ISO-8859-1 DF Lower => true
+has ISO-8859-1 A0 Space => true
+has ISO-8859-1 85 Space => false
+has ISO-8859-1 85 Cntrl => true
+has ISO-8859-1 B2 Word => true
+has ISO-8859-1 A7 Punct => false
+has ISO-8859-1 AD Punct => true
+# Shift_JIS: a multibyte character is word, graph and print without any other
+# property; the JIS properties are Onigmo's hand-written tables.
+has Shift_JIS 82A0 Word => true
+has Shift_JIS 82A0 Graph => true
+has Shift_JIS 82A0 Alpha => false
+has Shift_JIS 8141 Word => true
+has Shift_JIS 8141 Punct => false
+has Shift_JIS 8140 Space => false
+has Shift_JIS 8260 Upper => false
+has Shift_JIS 824F Digit => false
+has Shift_JIS 82A0 Hiragana => true
+has Shift_JIS 8340 Katakana => true
+has Shift_JIS 88EA Han => true
+has Shift_JIS 8260 Latin => true
+has Shift_JIS 839F Greek => true
+has Shift_JIS 8440 Cyrillic => true
+has Shift_JIS 8157 Han => true
+has Shift_JIS 82A0 Han => false
+# The half-width katakana of Onigmo's table of Katakana (0xA6..0xAF,
+# 0xB1..0xDD) are Katakana (Onigmo has them in the table, but its matching of
+# a property cannot match a single-byte character of Shift_JIS).
+has Shift_JIS A6,B1,DD Katakana => true
+has Shift_JIS A1,B0,DE Katakana => false
+has Shift_JIS B1 Word => true
+
+# The names that `\p{...}` accepts. Names are resolved independently of the
+# encoding, so an alias of an accepted property (e.g. `Hira`) is accepted.
+prop_name_in_pattern ASCII-8BIT Alpha,Word => ok
+prop_name_in_pattern ASCII-8BIT Lu,Latin,XPosixPunct,Any,Newline => unsupported_char_property
+prop_name_in_pattern ISO-8859-1 Alpha => ok
+prop_name_in_pattern ISO-8859-1 Latin,L => unsupported_char_property
+prop_name_in_pattern Shift_JIS Hiragana,Hira,Katakana,Han,Latin,Greek,Cyrillic => ok
+prop_name_in_pattern Shift_JIS Lu,Arabic,XPosixPunct => unsupported_char_property
+prop_name_in_pattern UTF-8 Lu,Hiragana,XPosixPunct,Any => ok
+prop_name_in_pattern UTF-8 Newline => unsupported_char_property
+# `XPosixPunct` is not named for non-Unicode encodings, but exists for `[[:punct:]]`.
+prop_kind Shift_JIS XPosixPunct => static
+prop_kind Shift_JIS Lu => unsupported
+
+# ---------------------------------------------------------------------------
+# Case folding: the classes (the folded code, and the others that fold to it,
+# by `fold` and by `unfold`)
+# ---------------------------------------------------------------------------
+
+fold US-ASCII 61,41 case_fold=simple => 61
+fold ASCII-8BIT E9 case_fold=simple => E9
+fold ASCII-8BIT C9 case_fold=simple => C9
+fold ISO-8859-1 E9,C9 case_fold=simple => E9
+fold ISO-8859-1 FF case_fold=simple => FF
+fold ISO-8859-1 D7 case_fold=simple => D7
+fold ISO-8859-1 F7 case_fold=simple => F7
+fold ISO-8859-1 B5 case_fold=simple => B5
+fold Shift_JIS 8281,8260 case_fold=simple => 8281
+fold Shift_JIS 83BF,839F case_fold=simple => 83BF
+fold Shift_JIS 8470,8440 case_fold=simple => 8470
+fold Shift_JIS 82A0 case_fold=simple => 82A0
+fold Shift_JIS B1 case_fold=simple => B1
+fold UTF-8 6B,4B,212A case_fold=simple => 6B
+fold UTF-8 73,53,17F case_fold=simple => 73
+fold UTF-8 3C9,3A9,2126 case_fold=simple => 3C9
+fold UTF-8 2C case_fold=simple => 2C
+fold UTF-8 77,57 case_fold=simple => 77
+fold UTF-8 3042 case_fold=simple => 3042
+
+fold_class US-ASCII 61 => 41
+fold_class ASCII-8BIT E9 => -
+fold_class ASCII-8BIT C9 => -
+fold_class ISO-8859-1 E9 => C9
+fold_class ISO-8859-1 FF,D7,F7,B5 => -
+fold_class Shift_JIS 8281 => 8260
+fold_class Shift_JIS 83BF => 839F
+fold_class Shift_JIS 8470 => 8440
+fold_class Shift_JIS 82A0,B1 => -
+fold_class UTF-8 6B => 4B 212A
+fold_class UTF-8 73 => 53 17F
+fold_class UTF-8 3C9 => 3A9 2126
+fold_class UTF-8 77 => 57
+fold_class UTF-8 2C,3042 => -
+
+# The classes of `nk_encoding_each_fold_class`.
+fold_class_codes UTF-8 6B case_fold=simple => 4B 212A
+fold_class_codes UTF-8 73 case_fold=simple => 53 17F
+fold_class_codes UTF-8 DF case_fold=simple => 1E9E 1DF95
+fold_class_codes UTF-8 73+73 => DF 1E9E 1DF95
+fold_class_codes ISO-8859-1 73+73 => DF
+fold_class_codes UTF-8 131 case_fold=simple case_fold_locale=turkic => 49
+
+# Full case folding: ß folds to "ss"; `S` folds to a prefix (`s`) of "ss".
+fold ISO-8859-1 DF case_fold=simple => DF
+fold ISO-8859-1 DF => 73 73
+unfold ISO-8859-1 73+73 => 1:53 2:DF
+fold UTF-8 DF case_fold=simple => DF
+fold UTF-8 DF => 73 73
+unfold_has UTF-8 73+73 2:DF,2:1E9E => true
+unfold UTF-8 73+73 exact=true => 2:DF 2:1E9E 2:1DF95
+# LATIN SMALL LIGATURE LONG S WITH DESCENDER S (added in Unicode 18.0) folds
+# to ß (simple) and to "ss" (full), as LATIN CAPITAL LETTER SHARP S.
+fold UTF-8 1E9E,1DF95 case_fold=simple => DF
+fold UTF-8 1E9E,1DF95 => 73 73
+
+# The Turkish and Azeri folding, and the folding of ASCII only.
+fold UTF-8 49 case_fold=simple case_fold_locale=turkic => 131
+fold UTF-8 130 case_fold=simple case_fold_locale=turkic => 69
+fold UTF-8 49 case_fold=simple => 69
+fold @seven 41 case_fold=simple case_fold_locale=ascii => 61
+unfold @seven 61 case_fold=simple case_fold_locale=ascii => 1:41
+fold UTF-8 212A case_fold=simple case_fold_locale=ascii => 212A
+fold ISO-8859-1 C9 case_fold=simple case_fold_locale=ascii => C9
+# The folding of ASCII only with the full folding is the same as alone.
+fold UTF-8 17F case_fold_locale=ascii => 17F
+
+# A mode or a locale out of its enumeration is invalid.
+group invalid_case_fold_modes = 0x2 0x100
+group invalid_case_fold_locales = 0x4 0x100
+fold @seven 41 case_fold=@invalid_case_fold_modes => -
+unfold @seven 61 case_fold=@invalid_case_fold_modes => -
+unfold @seven 61 case_fold=@invalid_case_fold_modes exact=true => -
+each_fold @seven case_fold=@invalid_case_fold_modes => invalid_case_fold
+each_fold_class @seven case_fold=@invalid_case_fold_modes => invalid_case_fold
+fold @seven 41 case_fold_locale=@invalid_case_fold_locales => -
+unfold @seven 61 case_fold_locale=@invalid_case_fold_locales => -
+unfold @seven 61 case_fold_locale=@invalid_case_fold_locales exact=true => -
+each_fold @seven case_fold_locale=@invalid_case_fold_locales => invalid_case_fold
+each_fold_class @seven case_fold_locale=@invalid_case_fold_locales => invalid_case_fold
+
+# ---------------------------------------------------------------------------
+# The Unicode charset
+# ---------------------------------------------------------------------------
+
+has UTF-8 3042 Hiragana => true
+has UTF-8 41 Lu => true
+has UTF-8 61 Lu => false
+has UTF-8 1F600 Emoji => true
+has UTF-8 10FFFF Cn => true
+has UTF-8 E000 Co => true
+# `Punct` is the General_Category P; `XPosixPunct` (`[[:punct:]]`) adds ASCII symbols.
+has UTF-8 24 Punct => false
+has UTF-8 24 XPosixPunct => true
+has UTF-8 3001 Punct => true
+# `Newline` is internal.
+has UTF-8 0A Newline => true
+prop_name_in_pattern UTF-8 Newline => unsupported_char_property
+
+# ---------------------------------------------------------------------------
+# The consistent charsets (under `(*unicode_consistent)`): the properties of a
+# non-Unicode encoding are derived from its table from codes to Unicode.
+# ---------------------------------------------------------------------------
+
+prop_kind Shift_JIS Lu mode=consistent => derived
+prop_name_in_pattern Shift_JIS Lu mode=consistent => ok
+prop_name_in_pattern Shift_JIS Lu => unsupported_char_property
+
+# Shift_JIS: CJK characters are not all word, graph and print: [[:alpha:]]
+# matches 6,758 more characters than in the compat charset, and the
+# ideographic space is a space.
+prop_size Shift_JIS Alpha mode=consistent minus=compat => 6758
+prop_size Shift_JIS Alpha mode=compat minus=consistent => 0
+has Shift_JIS 8140 Space mode=consistent => true
+has Shift_JIS 8140 Space => false
+has Shift_JIS 8141 Word mode=consistent => false
+has Shift_JIS 8141 Word => true
+# \p{Hiragana} is the Unicode set: ゝ (0x8154) is in it.
+has Shift_JIS 8154 Hiragana mode=consistent => true
+prop_size Shift_JIS Hiragana mode=consistent => 85
+# Uppercase and lowercase: Latin, Greek and Cyrillic, ASCII and full-width.
+prop_size Shift_JIS Lu mode=consistent => 110
+# The codes without a mapping: the user-defined area is Co, the others are Cn.
+prop_size Shift_JIS Co mode=consistent => 1880
+has Shift_JIS F040 Co,Assigned mode=consistent => true
+has Shift_JIS 85A0 Cn mode=consistent => true
+has Shift_JIS 85A0 Assigned,Graph mode=consistent => false
+prop_size Shift_JIS Cn mode=consistent => 2521
+# Only the valid codes: Any is the valid codes of Shift_JIS (128 + 63 + (31 + 29) * 188).
+prop_size Shift_JIS Any mode=consistent => 11471
+has Shift_JIS 8100 Any mode=consistent => false
+# The case folding: the full-width letters fold (as in the compat charset).
+fold Shift_JIS 8260 case_fold=simple mode=consistent => 8281
+
+# ISO-8859-1: the superscript digits are not word (as in the compat charset
+# for compatibility). The class of µ is µ alone: μ (U+03BC) is not in
+# ISO-8859-1 (the case folding is restricted to the charset). A folding to
+# several codes is used when all of them are in the charset.
+has ISO-8859-1 B2 Word mode=consistent => false
+has ISO-8859-1 B2 Word => true
+fold ISO-8859-1 B5 case_fold=simple mode=consistent => B5
+unfold ISO-8859-1 B5 case_fold=simple mode=consistent => -
+fold ISO-8859-1 DF mode=consistent => 73 73
+prop_size ISO-8859-1 Any mode=consistent => 256
+
+# US-ASCII and ASCII-8BIT: the Unicode charset limited to 0x00..0x7F (no data
+# of its own). The ASCII codes have all the properties of Unicode; the bytes
+# 0x80..0xFF of ASCII-8BIT are not Unicode characters (not U+0080..U+00FF),
+# so they are Cn (as the codes without a mapping of a mapped charset).
+prop_kind US-ASCII,ASCII-8BIT Lu mode=consistent => derived
+prop_name_in_pattern US-ASCII,ASCII-8BIT Lu,Latin,Hiragana,Any,Cn mode=consistent => ok
+prop_name_in_pattern US-ASCII,ASCII-8BIT Lu => unsupported_char_property
+prop_range US-ASCII,ASCII-8BIT Lu 41 5A mode=consistent => true
+prop_size US-ASCII,ASCII-8BIT Lu mode=consistent => 26
+prop_size US-ASCII,ASCII-8BIT Latin mode=consistent => 52
+prop_size US-ASCII,ASCII-8BIT Hiragana mode=consistent => 0
+has US-ASCII,ASCII-8BIT 41 Lu,L,Latin,Alpha,Upper,Assigned mode=consistent => true
+has ASCII-8BIT E9 Alpha,L,Ll,Lower,Latin,Graph,Print,Word,Assigned mode=consistent => false
+has ASCII-8BIT E9 Cn,Any mode=consistent => true
+prop_size US-ASCII Cn mode=consistent => 0
+prop_size ASCII-8BIT Cn mode=consistent => 128
+prop_size US-ASCII Any mode=consistent => 128
+prop_size ASCII-8BIT Any mode=consistent => 256
+starts_constant US-ASCII,ASCII-8BIT 41 mode=consistent => true
+starts_constant ASCII-8BIT C0 mode=consistent => false
+# A case folding to a code above 0x7F is out of the charset: the class of `k`
+# has no KELVIN SIGN (U+212A), that of `s` no LONG S (U+017F), and `ss` no
+# `ß` (U+00DF) nor U+1E9E. With the Turkic folding, `I` (to U+0131, out of
+# the charset) falls back to the folding without it.
+fold US-ASCII,ASCII-8BIT 4B case_fold=simple mode=consistent => 6B
+unfold US-ASCII,ASCII-8BIT 6B case_fold=simple mode=consistent => 1:4B
+unfold US-ASCII,ASCII-8BIT 73 case_fold=simple mode=consistent => 1:53
+unfold US-ASCII,ASCII-8BIT 73+73 mode=consistent => 1:53
+unfold US-ASCII,ASCII-8BIT 73+73 mode=consistent exact=true => -
+fold US-ASCII,ASCII-8BIT 49 case_fold=simple case_fold_locale=turkic mode=consistent => 69
+unfold US-ASCII,ASCII-8BIT 69 case_fold=simple case_fold_locale=turkic mode=consistent => 1:49
+fold ASCII-8BIT E9 case_fold=simple mode=consistent => E9
+unfold ASCII-8BIT E9 case_fold=simple mode=consistent => -
+ci ASCII-8BIT C9 E9 mode=consistent => false
+
+# ---------------------------------------------------------------------------
+# Property names
+# ---------------------------------------------------------------------------
+
+# Case, `-`, `_` and white space (the characters of ASCII with White_Space:
+# U+0009..U+000D and U+0020) are ignored.
+same_prop NEWLINE newline,NewLine,nEWlINE,NEW_LINE,NEW-LINE,'NEW LINE','  N-E-W__L-I-N-E  ' => true
+same_prop NEWLINE NEW_LINE,'NEW'09'LINE','NEW'0a'LINE','NEW'0b'LINE','NEW'0c'LINE','NEW'0d'LINE',09'new'0d0a'line'20 => true
+same_prop L 'L'09'u' => false
+same_prop Lu L-u,'L'09'u','L'0b'u','l'0c'U' => true
+# The other control characters, and the white space out of ASCII, are not ignored.
+prop_id NEW.LINE,'NEW'00'LINE','NEW'08'LINE','NEW'0e'LINE','NEW'1f'LINE','NEW'7f'LINE','NEW'c2a0'LINE' => invalid_char_prop_name
+# An initial prefix "is" is not ignored.
+prop_id IsL,isAlpha,Is_Greek,'is Lu' => invalid_char_prop_name
+prop_id 'Script=isGreek' => invalid_char_prop_name
+prop_id 'sc=Is_Greek' => invalid_char_prop_name
+# The POSIX bracket properties come first, in the order of Onigmo's ctypes.
+prop_id NEWLINE => 0
+prop_id Alpha => 1
+prop_id Blank => 2
+prop_id Cntrl => 3
+prop_id Digit => 4
+prop_id Graph => 5
+prop_id Lower => 6
+prop_id Print => 7
+prop_id XPosixPunct => 8
+prop_id Space => 9
+prop_id Upper => 10
+prop_id XDigit => 11
+prop_id Word => 12
+prop_id Alnum => 13
+prop_id ASCII => 14
+prop_id Punct => 15
+# The aliases of a script, with and without its property name.
+same_prop Katakana Kana,'Script=Katakana','sc=Kana','Script=Kana' => true
+same_prop Katakana 'scx=Katakana' => false
+prop_id InvalidProperty => invalid_char_prop_name
+prop_id 'Alphá' => invalid_char_prop_name
+
+# A code with a simple folding and a full one (ᾈ U+1F88 folds to ᾀ U+1F80,
+# and fully to ἀι): each flag gives its own, and `each_fold` gives the code once.
+fold GB18030 81369736 case_fold=simple mode=consistent => 81369638
+fold GB18030 81369736 mode=consistent => 81368A30 A6C9

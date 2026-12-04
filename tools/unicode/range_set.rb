@@ -123,6 +123,11 @@ module Unicode
     # rs.include?(190..210) # => false
     # ```
     def include?(range)
+      if range.is_a?(Integer)
+        found = @ranges.bsearch { |r| range <= r.end }
+        return !found.nil? && found.begin <= range
+      end
+
       range = range..range unless range.is_a?(Range)
       range = range.begin..(range.end - 1) if range.exclude_end?
       raise ArgumentError, "Invalid range: #{range}" if range.begin > range.end

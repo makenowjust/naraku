@@ -1,0 +1,61 @@
+# The names of the properties that `\p{...}` may use, through the parser:
+# decided by the mode and the scheme, by hand from these rules.
+#
+# - The consistent mode: all the names of Unicode, in every encoding.
+# - The compat mode with a scheme of Unicode: all the names of Unicode.
+# - The compat mode with the schemes of the Japanese encodings (Shift_JIS and
+#   EUC-JP, with all their replicas): the POSIX names, and Latin, Greek,
+#   Cyrillic, Hiragana, Katakana and Han.
+# - The compat mode with the other schemes: the POSIX names.
+#
+# Newline is never accepted (it is internal), and XPosixPunct is not a POSIX
+# name (it is the internal property of `[[:punct:]]` of the compat charsets).
+#
+#     prop_name_in_pattern ENCODING NAME [mode=compat|consistent] => ok | ERROR
+#
+# (looks up the name of `\p{NAME}` in a pattern, at a place of the charset of
+# the mode).
+
+group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE UTF8-MAC
+group japanese = Shift_JIS EUC-JP Windows-31J SJIS-DoCoMo SJIS-KDDI SJIS-SoftBank CP51932 eucJP-ms EUC-JIS-2004 MacJapanese Shift_JIS-2004
+group others = ASCII-8BIT US-ASCII ISO-8859-1 Windows-1252 Windows-1256 KOI8-R IBM437 EUC-KR CP949 GB2312 GBK GB18030 Big5 Big5-HKSCS Big5-UAO EUC-TW Emacs-Mule stateless-ISO-2022-JP
+group posix = Alpha Blank Cntrl Digit Graph Lower Print Space Upper XDigit Word Alnum ASCII Punct
+group jis_scripts = Latin Greek Cyrillic Hiragana Katakana Han
+group unicode_only = Lu L Any Arabic Hangul Emoji ID_Start In_Hiragana
+
+# ---------------------------------------------------------------------------
+# The compat mode
+# ---------------------------------------------------------------------------
+
+prop_name_in_pattern @unicode @posix,@jis_scripts,@unicode_only,XPosixPunct => ok
+prop_name_in_pattern @unicode Newline => unsupported_char_property
+
+prop_name_in_pattern @japanese @posix,@jis_scripts => ok
+prop_name_in_pattern @japanese @unicode_only,XPosixPunct,Newline => unsupported_char_property
+# An alias of a name is the name (`Hira` is Hiragana).
+prop_name_in_pattern @japanese Hira,Kana,Hani,Latn => ok
+
+prop_name_in_pattern @others @posix => ok
+prop_name_in_pattern @others @jis_scripts,@unicode_only,XPosixPunct,Newline => unsupported_char_property
+
+# The names are matched ignoring ASCII case, `-`, `_` and the white space of
+# ASCII (U+0009..U+000D and U+0020); an initial prefix "is" is not ignored.
+prop_name_in_pattern @unicode L_u,'L'09'u','l'0a'U','L'0b'u','L'0c'u','L'0d'u','L u',09'Alpha'0d0a => ok
+prop_name_in_pattern @japanese,@others Alpha,'A'09'l p'0b'ha',' Space'0d => ok
+prop_name_in_pattern @unicode,@japanese,@others IsL,IsAlpha,Is_Alpha,'is Space' => invalid_char_prop_name
+prop_name_in_pattern @unicode,@japanese,@others IsL,IsAlpha mode=consistent => invalid_char_prop_name
+prop_name_in_pattern @unicode L.u,'L'00'u','L'08'u','L'0e'u','L'1f'u','L'7f'u' => invalid_char_prop_name
+
+# ---------------------------------------------------------------------------
+# The consistent mode
+# ---------------------------------------------------------------------------
+
+prop_name_in_pattern @unicode,@japanese,@others @posix,@jis_scripts,@unicode_only,XPosixPunct mode=consistent => ok
+prop_name_in_pattern @unicode,@japanese,@others Newline mode=consistent => unsupported_char_property
+
+# ---------------------------------------------------------------------------
+# The flag of the schemes of the Japanese encodings
+# ---------------------------------------------------------------------------
+
+flag scheme:shift_jis,scheme:euc_jp compat_jis_script_names => true
+flag scheme:single_byte,scheme:us_ascii,scheme:utf_8,scheme:euc_kr,scheme:gbk,scheme:big5,scheme:emacs_mule compat_jis_script_names => false

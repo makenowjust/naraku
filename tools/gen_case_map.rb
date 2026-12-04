@@ -1,106 +1,7 @@
 # frozen_string_literal: true
 
-require 'optparse'
-
 require_relative 'unicode/case_map'
-
-def gen_ascii(case_map)
-  print 'static const uint8_t ascii_fold_map[128] = {'
-  codes = (0x00..0x7F).to_a
-  diff_map = {}
-  codes.each_with_index do |code, index|
-    if (index % 8).zero?
-      puts
-      print '// '
-      codes[index, 8].each do |c|
-        printf ' %6s,', c.chr(Encoding::ASCII_8BIT).inspect
-      end
-      puts
-      print '   '
-    end
-
-    fold_result = case_map.fold([code], mode: :simple)
-    raise "Unexpected fold result for ASCII code #{code}: #{fold_result.inspect}" if fold_result.length > 1
-
-    fold_code = fold_result.first
-    printf '   0x%02X,', fold_code
-
-    diff = code - fold_code
-    next if diff.zero?
-
-    diff_map[diff] ||= Unicode::RangeSet.new
-    diff_map[diff] << fold_code
-  end
-  puts
-  puts '};'
-  puts
-
-  puts 'size_t nk_enc_ascii_get_case_fold('
-  puts '    const nk_encoding_t* enc NARAKU_ARG_UNUSED,'
-  puts '    nk_fold_flag_t flags NARAKU_ARG_UNUSED,'
-  puts '    uint32_t code,'
-  puts '    uint32_t* folded_codes'
-  puts ') {'
-  puts '  if (folded_codes != NULL) {'
-  puts '    folded_codes[0] = code <= 0x7F ? ascii_fold_map[code] : code;'
-  puts '  }'
-  puts '  return 1;'
-  puts '}'
-  puts
-
-  puts 'size_t nk_enc_ascii_expand_case_unfold('
-  puts '    const nk_encoding_t* enc NARAKU_ARG_UNUSED,'
-  puts '    nk_fold_flag_t flags NARAKU_ARG_UNUSED,'
-  puts '    const uint32_t* folded_codes,'
-  puts '    size_t folded_codes_len NARAKU_ARG_UNUSED,'
-  puts '    nk_unfold_item_t* unfold_items'
-  puts ') {'
-  puts '  uint32_t code = folded_codes[0];'
-
-  diff_map.each do |diff, range_set|
-    cond = []
-    range_set.each_range do |r|
-      cond << if r.begin == r.end
-                format('code == 0x%02X', r.begin)
-              else
-                format('(code >= 0x%02X && code <= 0x%02X)', r.begin, r.end)
-              end
-    end
-    puts "  if (#{cond.join(' || ')}) {"
-    puts '    unfold_items[0].folded_codes_len = 1;'
-    puts "    unfold_items[0].unfolded_code = (uint32_t)(code #{diff.negative? ? '-' : '+'} #{diff.abs});"
-    puts '    return 1;'
-    puts '  }'
-  end
-
-  puts '  return 0;'
-  puts '}'
-  puts
-
-  puts 'nk_error_t nk_enc_ascii_iterate_case_fold('
-  puts '    const nk_encoding_t* enc NARAKU_ARG_UNUSED,'
-  puts '    nk_fold_flag_t flags NARAKU_ARG_UNUSED,'
-  puts '    nk_case_fold_callback_t callback,'
-  puts '    void* user_data'
-  puts ') {'
-
-  diff_map.each do |diff, range_set|
-    range_set.each_range do |r|
-      puts format('  for (uint32_t code = 0x%02X; code <= 0x%02X; code++) {', r.begin + diff, r.end + diff)
-      puts "    uint32_t folded_code = (uint32_t)(code #{diff.negative? ? '+' : '-'} #{diff.abs});"
-      puts '    nk_error_t err = callback(code, &folded_code, 1, user_data);'
-      puts '    if (err < 0) {'
-      puts '      return err;'
-      puts '    }'
-      puts '  }'
-    end
-  end
-
-  puts '  return NK_SUCCESS;'
-  puts '}'
-end
-
-GPERF_COMMAND = %w[gperf -L ANSI-C -c -j1 -i0 -t -C -P -T -E].freeze
+require_relative 'unicode/trie'
 
 def gen_unicode(case_map)
   flags = {
@@ -213,53 +114,7 @@ def gen_unicode(case_map)
   puts '};'
   puts '#undef SL'
 
-  fold_table_source = IO.popen(
-    [*GPERF_COMMAND, '-H', 'unicode_fold_table_hash', '-Q', 'unicode_fold_table_pool', '-N',
-     'unicode_fold_table_lookup', { err: :err }], 'w+'
-  ) do |io|
-    io.puts '%{'
-    io.puts '%}'
-    io.puts 'struct unicode_table_entry;'
-    io.puts '%%'
-
-    fold_items.each_with_index do |(from_code, _), index|
-      from_code_str = 3.times.map { |i| from_code[i * 8, 8] }.reverse.map { |part| format('\\x%.2x', part) }.join
-      io.puts format('%-20s %d', "\"#{from_code_str}\",", index)
-    end
-    io.puts '%%'
-    io.close_write
-
-    io.read
-      .gsub(%r{/\*FALLTHROUGH\*/}, 'NARAKU_FALLTHROUGH;')
-      .gsub('{-1}', '{-1, 0}')
-      .gsub('offsetof', '(uint16_t)offsetof')
-  end
-
-  puts fold_table_source
-
-  case_map_table_source = IO.popen(
-    [*GPERF_COMMAND, '-H', 'unicode_case_map_table_hash', '-Q', 'unicode_case_map_table_pool', '-N',
-     'unicode_case_map_table_lookup', { err: :err }], 'w+'
-  ) do |io|
-    io.puts '%{'
-    io.puts '%}'
-    io.puts 'struct unicode_table_entry;'
-    io.puts '%%'
-
-    case_map_items.each_with_index do |(from_code, _), index|
-      from_code_str = 3.times.map { |i| from_code[i * 8, 8] }.reverse.map { |part| format('\\x%.2x', part) }.join
-      io.puts format('%-20s %d', "\"#{from_code_str}\",", index)
-    end
-    io.puts '%%'
-    io.close_write
-
-    io.read
-      .gsub(%r{/\*FALLTHROUGH\*/}, 'NARAKU_FALLTHROUGH;')
-      .gsub('{-1}', '{-1, 0}')
-      .gsub('offsetof', '(uint16_t)offsetof')
-  end
-
-  puts case_map_table_source
+  # The items are found through the three-stage table of gen_case_context.
 
   unfold_index_count_shift = fold_items.size.bit_length
   puts "#define UNICODE_UNFOLD_INDEX_COUNT_SHIFT #{unfold_index_count_shift}"
@@ -293,382 +148,281 @@ def gen_unicode(case_map)
   puts '};'
   puts '#undef UI'
 
-  unfold_indices.each do |to_codes_len, items|
-    unfold_table_source = IO.popen(
-      [*GPERF_COMMAND, '-H', "unicode_unfold#{to_codes_len}_table_hash", '-Q', "unicode_unfold#{to_codes_len}_table_pool", '-N',
-       "unicode_unfold#{to_codes_len}_table_lookup", { err: :err }], 'w+'
-    ) do |io|
-      io.puts '%{'
-      io.puts '%}'
-      io.puts 'struct unicode_table_entry;'
-      io.puts '%%'
-      items.each do |(to_codes, unfold_index)|
-        to_codes_str = to_codes.flat_map do |to_code|
-          3.times.map { |i| to_code[i * 8, 8] }.reverse.map { |part| format('\\x%.2x', part) }
-        end.join
-        io.puts format('%-20s %d', "\"#{to_codes_str}\",", unfold_index)
-      end
-      io.puts '%%'
-      io.close_write
+  # The reverse of the 1-code foldings: a three-stage table of the index + 1
+  # (one lookup per code). The longer ones are in sorted arrays (below).
+  unfold1 = unfold_indices.fetch(1).to_h { |(to_codes, unfold_index)| [to_codes.first, unfold_index + 1] }
+  raise 'too many unfold indices' if unfold1.values.max >= 0x10000
 
-      io.read
-        .gsub(%r{/\*FALLTHROUGH\*/}, 'NARAKU_FALLTHROUGH;')
-        .gsub('{-1}', '{-1, 0}')
-        .gsub('offsetof', '(uint16_t)offsetof')
-    end
+  trie = Unicode::Trie.new(unfold1)
+  warn "unfold1 trie: #{trie.size} bytes (b2=#{trie.b2}, b3=#{trie.b3})"
+  puts
+  puts '// The reverse of the 1-code foldings: the index in UNICODE_UNFOLD_INDICES + 1, or 0.'
+  trie.emit($stdout, 'UNICODE_UNFOLD1', 'unicode_unfold1_index')
 
+  # The reverse of the 2- and 3-code foldings: few, so sorted arrays for binary search.
+  [2, 3].each do |to_codes_len|
+    items = unfold_indices.fetch(to_codes_len, []).sort_by(&:first)
+    fields = Array.new(to_codes_len) { "code#{it + 1}" }
     puts
-    puts unfold_table_source
+    puts "// The reverse of the #{to_codes_len}-code foldings, sorted by the codes."
+    puts "static const struct unicode_unfold#{to_codes_len}_entry UNICODE_UNFOLD#{to_codes_len}[] = {"
+    items.each do |to_codes, unfold_index|
+      puts "  {#{to_codes.map { format('0x%04X', it) }.join(', ')}, #{unfold_index}},"
+    end
+    puts '};'
+    raise "no #{fields.size}-code unfolds" if items.empty?
   end
 end
 
-def gen_sb(case_map, enc, prefix)
-  codes = (0x80..0xFF).to_a
-  valid_range_set = Unicode::RangeSet.new(0x00..0x7F)
-  map = {}
-  rev_map = {}
-  codes.each do |code|
-    enc_str = code.chr(enc)
-    unicode_code = enc_str.encode(Encoding::UTF_8).ord
-    valid_range_set << unicode_code
-    map[code] = unicode_code
-    rev_map[unicode_code] = code
-  rescue StandardError
-    next
-  end
+# The data for the conditions of SpecialCasing.txt (the Unicode Standard, 3.13,
+# Table 3-17): the classes of the codes, and the conditional mappings.
+# More bits of the classes: the first code of a 2- or 3-code folding
+# (INK_CASE_INFO_UNFOLD2_HEAD and INK_CASE_INFO_UNFOLD3_HEAD), and a code with
+# conditional mappings (INK_CASE_INFO_CONDITIONAL).
+UNFOLD2_HEAD = 32
+UNFOLD3_HEAD = 64
+CONDITIONAL = 128
 
-  diff_map = {}
-  print "static const uint8_t #{prefix}_fold_map[128] = {"
-  codes.each_with_index do |enc_code, index|
-    if (index % 8).zero?
-      puts
-      print '// '
-      codes[index, 8].each do |c|
-        c = map[c]&.chr(Encoding::UTF_8)&.inspect || format('"\\x%02X"', c)
-        printf ' %8s,', c
+# The values are INK_CASE_CONTEXT_* of include/naraku/internal/charset.h.
+CONTEXT_CLASSES = {
+  'CC_CASED' => 1, 'CC_CASE_IGNORABLE' => 2, 'CC_SOFT_DOTTED' => 4, 'CC_CCC_ZERO' => 8, 'CC_CCC_ABOVE' => 16
+}.freeze
+# The order is INK_CASE_CONDITION_* of include/naraku/internal/charset.h.
+CONDITIONS = %w[None Final_Sigma After_Soft_Dotted More_Above Before_Dot Not_Before_Dot After_I].freeze
+LANGUAGES = { nil => 'NONE', 'lt' => 'LITHUANIAN', 'tr' => 'TURKIC', 'az' => 'TURKIC' }.freeze
+
+# The simple mappings: a code other than ASCII without conditional mappings
+# whose case mappings (upcase, downcase, swapcase and the case folding) are
+# either itself or one other code, its uppercase (for a lowercase code) or its
+# lowercase (for an uppercase code, also its case folding), maps by the
+# distance to it. Returns the index of the distance of each such code (1..127
+# for a lowercase code, 129..255 for an uppercase code) and the distances by
+# the index (INK_UNICODE_CASE_SIMPLE_DELTAS; 0 at 0 and 128).
+def simple_case_deltas(case_map, classes)
+  index = { lower: {}, upper: {} }
+  simple = {}
+  case_map.mappable_codes.each do |code|
+    next if code < 0x80 || classes[code].anybits?(CONDITIONAL) || Unicode::CaseMap::LANGUAGE_RULE_CODES.include?(code)
+
+    up = case_map.case_map(:upper, [code])
+    down = case_map.case_map(:lower, [code])
+    swap = case_map.case_map(:swap, [code])
+    fold = case_map.fold([code])
+    kind, other =
+      if down == [code] && up.size == 1 && up != [code] && swap == up && fold == [code] then [:lower, up[0]]
+      elsif up == [code] && down.size == 1 && down != [code] && swap == down && fold == down then [:upper, down[0]]
       end
-      puts
-      print '   '
-    end
+    next unless kind
 
-    begin
-      unicode_code = map[enc_code]
-      raise format("Encoding #{enc} code 0x%02X does not map to any Unicode code point", enc_code) unless unicode_code
+    table = index[kind]
+    table[other - code] ||= table.size + 1
+    raise "too many distances of the #{kind} codes" if table.size > 127
 
-      fold_result = case_map.fold([unicode_code], mode: :simple).pack('U*').encode(enc).codepoints
-      raise "Unexpected fold result for code #{unicode_code} (#{enc_code} in encoding #{enc}): #{fold_result.inspect}" if fold_result.length > 1
-
-      fold_code = fold_result.first
-    rescue StandardError
-      fold_code = enc_code
-    end
-    printf '     0x%02X,', fold_code
-
-    diff = enc_code - fold_code
-    next if diff.zero?
-
-    diff_map[diff] ||= Unicode::RangeSet.new
-    diff_map[diff] << fold_code
+    simple[code] = kind == :lower ? table[other - code] : 0x80 | table[other - code]
   end
-  puts
+  deltas = Array.new(256, 0)
+  index[:lower].each { |delta, i| deltas[i] = delta }
+  index[:upper].each { |delta, i| deltas[0x80 | i] = delta }
+  [simple, deltas]
+end
+
+# Prints the table of the information of the codes (`gen_case_context`): the
+# distances of the simple mappings, and the three stages, whose third holds the
+# information itself.
+def emit_case_info(trie, infos, deltas)
+  puts '// The distances of the simple mappings (the field `simple` of'
+  puts '// ink_unicode_case_info): 1..127 to the uppercase of a lowercase code, and'
+  puts '// 129..255 to the lowercase of an uppercase code.'
+  puts 'const int32_t INK_UNICODE_CASE_SIMPLE_DELTAS[256] = {'
+  deltas.each_slice(16) { |slice| puts "  #{slice.join(', ')}," }
   puts '};'
   puts
 
-  has_sharp_s = rev_map.key?(0x00DF)
-  puts "size_t #{prefix}_get_case_fold("
-  puts '    const nk_encoding_t* enc NARAKU_ARG_UNUSED,'
-  puts '    nk_fold_flag_t flags,'
-  puts '    uint32_t code,'
-  puts '    uint32_t* folded_codes'
-  puts ') {'
-  puts '  if (code < 0x80) {'
-  puts '    return nk_enc_ascii_get_case_fold(enc, flags, code, folded_codes);'
-  puts '  }'
-  if has_sharp_s
-    puts format('  if (code == 0x%02X && (flags & NK_FOLD_FULL) != 0) { // LATIN SMALL LETTER SHARP S', rev_map[0x00DF])
-    puts '    if (folded_codes != NULL) {'
-    puts '      folded_codes[0] = 0x73;'
-    puts '      folded_codes[1] = 0x73;'
-    puts '    }'
-    puts '    return 2;'
-    puts '  }'
-  end
-  puts '  if (folded_codes != NULL) {'
-  puts "    folded_codes[0] = #{prefix}_fold_map[code - 0x80];"
-  puts '  }'
-  puts '  return 1;'
-  puts '}'
+  info_list = infos.keys
+  puts '// The information of the codes: the item (0, a fold item i as i + 1, or a'
+  puts '// case map item j as 0x8000 | (j + 1)), the classes (INK_CASE_CONTEXT_*) and'
+  puts '// the simple mapping (INK_UNICODE_CASE_SIMPLE_DELTAS), the third stage of a'
+  puts '// three-stage table (INK_UNICODE_CASE_INFO_STAGE1 and'
+  puts '// INK_UNICODE_CASE_INFO_STAGE2). Shared with src/encoding/encoding.c through'
+  puts '// case_info_unicode.gen.h.'
+  puts 'const struct ink_unicode_case_info INK_UNICODE_CASE_INFOS[] = {'
+  trie.stage3.each { |index| printf("  {0x%04X, %d, %d},\n", *info_list[index]) }
+  puts '};'
   puts
-
-  puts "size_t #{prefix}_expand_case_unfold("
-  puts '    const nk_encoding_t* enc NARAKU_ARG_UNUSED,'
-  puts '    nk_fold_flag_t flags,'
-  puts '    const uint32_t* folded_codes,'
-  puts '    size_t folded_codes_len NARAKU_ARG_UNUSED,'
-  puts '    nk_unfold_item_t* unfold_items'
-  puts ') {'
-  puts '  size_t unfold_count = nk_enc_ascii_expand_case_unfold(enc, flags, folded_codes, folded_codes_len, unfold_items);'
-  puts '  uint32_t code = folded_codes[0];'
-
-  diff_map.each do |diff, range_set|
-    cond = []
-    range_set.each_range do |r|
-      cond << if r.begin == r.end
-                format('code == 0x%02X', r.begin)
-              else
-                format('(code >= 0x%02X && code <= 0x%02X)', r.begin, r.end)
-              end
-    end
-    puts "  if (#{cond.join(' || ')}) {"
-    puts '    unfold_items[unfold_count].folded_codes_len = 1;'
-    puts "    unfold_items[unfold_count].unfolded_code = (uint32_t)(code #{diff.negative? ? '-' : '+'} #{diff.abs});"
-    puts '    unfold_count++;'
-    puts '  }'
-  end
-
-  if has_sharp_s
-    puts '  if ((flags & NK_FOLD_FULL) != 0 && code == 0x73 && folded_codes_len >= 2 && folded_codes[1] == 0x73) { // "ss"'
-    puts '    unfold_items[unfold_count].folded_codes_len = 2;'
-    puts format('    unfold_items[unfold_count].unfolded_code = 0x%02X;', rev_map[0x00DF])
-    puts '    unfold_count++;'
-    puts '  }'
-  end
-
-  puts '  return unfold_count;'
-  puts '}'
+  stage_bytes = [1, 2].sum { |i| trie.public_send(:"stage#{i}").size * trie.stage_type(i)[/\d+/].to_i / 8 }
+  warn "case info trie: #{stage_bytes + (trie.stage3.size * 4)} bytes " \
+       "(b2=#{trie.b2}, b3=#{trie.b3}), #{infos.size} infos"
+  trie.emit_tables($stdout, 'INK_UNICODE_CASE_INFO', stages: 1..2)
   puts
-
-  puts "nk_error_t #{prefix}_iterate_case_fold("
-  puts '    const nk_encoding_t* enc NARAKU_ARG_UNUSED,'
-  puts '    nk_fold_flag_t flags,'
-  puts '    nk_case_fold_callback_t callback,'
-  puts '    void* user_data'
-  puts ') {'
-  puts '  nk_error_t err = nk_enc_ascii_iterate_case_fold(enc, flags, callback, user_data);'
-  puts '  if (err < 0) {'
-  puts '    return err;'
-  puts '  }'
-
-  diff_map.each do |diff, range_set|
-    range_set.each_range do |r|
-      puts format('  for (uint32_t code = 0x%02X; code <= 0x%02X; code++) {', r.begin + diff, r.end + diff)
-      puts "    uint32_t folded_code = (uint32_t)(code #{diff.negative? ? '+' : '-'} #{diff.abs});"
-      puts '    nk_error_t err = callback(code, &folded_code, 1, user_data);'
-      puts '    if (err < 0) {'
-      puts '      return err;'
-      puts '    }'
-      puts '  }'
-    end
-  end
-
-  if has_sharp_s
-    puts '  if ((flags & NK_FOLD_FULL) != 0) {'
-    puts '    uint32_t folded_codes[2] = {0x73, 0x73}; // "ss"'
-    puts format('    nk_error_t err = callback(0x%02X, folded_codes, 2, user_data); // LATIN SMALL LETTER SHARP S', rev_map[0x00DF])
-    puts '    if (err < 0) {'
-    puts '      return err;'
-    puts '    }'
-    puts '  }'
-  end
-
-  puts '  return NK_SUCCESS;'
-  puts '}'
 end
 
-def gen_mb2(case_map, enc, prefix)
-  codes = (0x80..0xFFFF).to_a
-  valid_range_set = Unicode::RangeSet.new(0x00..0x7F)
-  map = {}
-  rev_map = {}
+def gen_case_context(version, case_map, lookup_only: false)
+  core_props, = Unicode::UCD.load_core_props(version)
+  props = Unicode::UCD.load_props(version)
+  ccc = Unicode::UCD.load_ccc(version)
+  sets = {
+    'CC_CASED' => core_props.fetch('Cased'),
+    'CC_CASE_IGNORABLE' => core_props.fetch('Case_Ignorable'),
+    'CC_SOFT_DOTTED' => props.fetch('Soft_Dotted'),
+    'CC_CCC_ZERO' => ccc.fetch('0'),
+    'CC_CCC_ABOVE' => ccc.fetch('230'),
+  }
+
+  # Split the code space at every boundary, and give each piece its classes.
+  bounds = [0, 0x110000]
+  sets.each_value { |set| set.each_range { |r| bounds << r.begin << (r.end + 1) } }
+  bounds = bounds.uniq.sort
+  pieces = []
+  bounds.each_cons(2) do |from, to|
+    classes = sets.sum { |name, set| set.include?(from) ? CONTEXT_CLASSES[name] : 0 }
+    next if classes == CONTEXT_CLASSES['CC_CCC_ZERO'] # the default
+
+    if pieces.last && pieces.last[1] == from - 1 && pieces.last[2] == classes
+      pieces.last[1] = to - 1
+    else
+      pieces << [from, to - 1, classes]
+    end
+  end
+
+  # The information of each code: its item (a fold item i as i + 1, a case
+  # map item j as 0x8000 | (j + 1), or 0), its classes and its simple mapping
+  # (`simple_case_deltas`), in the third stage of a three-stage table (three
+  # reads per code).
+  fold_index = case_map.fold_items.keys.sort.each_with_index.to_h
+  case_map_index = case_map.case_map_items.keys.sort.each_with_index.to_h
+  raise 'too many fold items' if fold_index.size >= 0x8000
+
+  classes = Hash.new(CONTEXT_CLASSES['CC_CCC_ZERO'])
+  pieces.each { |from, to, c| (from..to).each { classes[it] = c } }
+  # The first codes of the 2- and 3-code foldings, to skip the lookups of the
+  # reverse of them for the other codes.
+  case_map.unfold_items.each_key do |to_codes|
+    next if to_codes.size < 2
+
+    classes[to_codes.first] |= to_codes.size == 2 ? UNFOLD2_HEAD : UNFOLD3_HEAD
+  end
+  # The codes with mappings of SpecialCasing.txt with a condition or a
+  # language, to skip the search of them for the other codes.
+  Unicode::UCD.send(:load_file, version, :ucd, 'SpecialCasing.txt') do |code, _lower, _title, _upper, conditions|
+    classes[code.to_i(16)] |= CONDITIONAL unless conditions.empty?
+  end
+  simple, deltas = simple_case_deltas(case_map, classes)
+  codes = (classes.keys + fold_index.keys + case_map_index.keys).uniq
+  default_info = [0, CONTEXT_CLASSES['CC_CCC_ZERO'], 0]
+  infos = { default_info => 0 }
+  values = {}
   codes.each do |code|
-    enc_str = code.chr(enc)
-    unicode_code = enc_str.encode(Encoding::UTF_8).ord
-    valid_range_set << unicode_code
-    map[code] = unicode_code
-    rev_map[unicode_code] = code
-  rescue StandardError
-    next
+    item =
+      if fold_index.key?(code) then fold_index[code] + 1
+      elsif case_map_index.key?(code) then 0x8000 | (case_map_index[code] + 1)
+      else 0
+      end
+    info = [item, classes[code], simple.fetch(code, 0)]
+    values[code] = infos[info] ||= infos.size
   end
 
-  diff_map = {}
-  codes.each_with_index do |enc_code, _index|
-    begin
-      unicode_code = map[enc_code]
-      raise format('Encoding %s code 0x%02X does not map to any Unicode code point', enc, enc_code) unless unicode_code
+  # The third stage holds the information itself (a struct of 4 bytes), not
+  # its index, so that a lookup reads one table less.
+  trie = Unicode::Trie.new(values, value_bytes: 4)
+  return [trie, infos, classes] if lookup_only
 
-      fold_result = case_map.fold([unicode_code], mode: :simple).pack('U*').encode(enc).codepoints
-      raise format('Unexpected fold result for code %d (0x%02X in encoding %s): %s', unicode_code, enc_code, enc, fold_result.inspect) if fold_result.length > 1
+  emit_case_info(trie, infos, deltas)
 
-      fold_code = fold_result.first
-    rescue StandardError
-      fold_code = enc_code
+  # The simple mappings (UnicodeData.txt) of the codes whose full mappings
+  # (SpecialCasing.txt, unconditional) differ: the case mapping of a mapped
+  # charset falls back to them when the full mapping is out of the charset.
+  simple = []
+  full_specials = {}
+  Unicode::UCD.send(:load_file, version, :ucd, 'SpecialCasing.txt') do |code, lower, title, upper, conditions|
+    next unless conditions.empty?
+
+    full_specials[code.to_i(16)] = [lower, title, upper].map { |v| v.split.map { it.to_i(16) } }
+  end
+  Unicode::UCD.send(:load_file, version, :ucd, 'UnicodeData.txt') do |code, *fields|
+    next if code.start_with?('<')
+
+    code = code.to_i(16)
+    full = full_specials[code] or next
+    upper, lower, title = fields[11..13].map { |v| v.empty? ? code : v.to_i(16) }
+    title = upper if fields[13].empty? && !fields[11].empty?
+    [[lower, full[0]], [title, full[1]], [upper, full[2]]].each_with_index do |(s, f), kind|
+      simple << [code, kind, s] if f != [s]
     end
-
-    diff = enc_code - fold_code
-    next if diff.zero?
-
-    diff_map[diff] ||= Unicode::RangeSet.new
-    diff_map[diff] << fold_code
   end
-
-  has_sharp_s = rev_map.key?(0x00DF)
-
-  puts "size_t #{prefix}_get_case_fold("
-  puts '    const nk_encoding_t* enc NARAKU_ARG_UNUSED,'
-  puts '    nk_fold_flag_t flags,'
-  puts '    uint32_t code,'
-  puts '    uint32_t* folded_codes'
-  puts ') {'
-  puts '  if (code < 0x80) {'
-  puts '    return nk_enc_ascii_get_case_fold(enc, flags, code, folded_codes);'
-  puts '  }'
-  if has_sharp_s
-    puts format('  if (code == 0x%02X && (flags & NK_FOLD_FULL) != 0) { // LATIN SMALL LETTER SHARP S', rev_map[0x00DF])
-    puts '    if (folded_codes != NULL) {'
-    puts '      folded_codes[0] = 0x73;'
-    puts '      folded_codes[1] = 0x73;'
-    puts '    }'
-    puts '    return 2;'
-    puts '  }'
-  end
-  diff_map.each do |diff, range_set|
-    cond = []
-    range_set.each_range do |r|
-      cond << if r.begin == r.end
-                format('code == 0x%02X', r.begin + diff)
-              else
-                format('code >= 0x%02X && code <= 0x%02X', r.begin + diff, r.end + diff)
-              end
-    end
-    puts "  if (#{cond.join(' || ')}) {"
-    puts '    if (folded_codes != NULL) {'
-    puts "      folded_codes[0] = (uint32_t)(code #{diff.negative? ? '+' : '-'} #{diff.abs});"
-    puts '    }'
-    puts '    return 1;'
-    puts '  }'
-  end
-  puts '  if (folded_codes != NULL) {'
-  puts '    folded_codes[0] = code;'
-  puts '  }'
-  puts '  return 1;'
-  puts '}'
+  simple.sort!
+  puts '// The simple mappings (kind 0: lower, 1: title, 2: upper) of the codes whose full'
+  puts '// mappings differ, sorted by code and kind.'
+  puts 'static const struct unicode_simple_case_map UNICODE_SIMPLE_CASE_MAPS[] = {'
+  simple.each { |code, kind, s| printf("  {0x%04X, %d, 0x%04X},\n", code, kind, s) }
+  puts '};'
   puts
 
-  puts "size_t #{prefix}_expand_case_unfold("
-  puts '    const nk_encoding_t* enc NARAKU_ARG_UNUSED,'
-  puts '    nk_fold_flag_t flags,'
-  puts '    const uint32_t* folded_codes,'
-  puts '    size_t folded_codes_len NARAKU_ARG_UNUSED,'
-  puts '    nk_unfold_item_t* unfold_items'
-  puts ') {'
-  puts '  size_t unfold_count = nk_enc_ascii_expand_case_unfold(enc, flags, folded_codes, folded_codes_len, unfold_items);'
-  puts '  uint32_t code = folded_codes[0];'
+  # The conditional mappings (with a condition or a language). `tr` and `az`
+  # have the same mappings.
+  maps = []
+  Unicode::UCD.send(:load_file, version, :ucd, 'SpecialCasing.txt') do |code, lower, title, upper, conditions|
+    next if conditions.empty?
 
-  diff_map.each do |diff, range_set|
-    cond = []
-    range_set.each_range do |r|
-      cond << if r.begin == r.end
-                format('code == 0x%02X', r.begin + diff)
-              else
-                format('code >= 0x%02X && code <= 0x%02X', r.begin, r.end)
-              end
-    end
+    words = conditions.split
+    language = words.find { LANGUAGES.key?(it) }
+    condition = (words - [language]).first || 'None'
+    raise "unknown condition: #{conditions}" unless CONDITIONS.include?(condition)
 
-    puts "  if (#{cond.join(' || ')}) {"
-    puts '    unfold_items[unfold_count].folded_codes_len = 1;'
-    puts "    unfold_items[unfold_count].unfolded_code = (uint32_t)(code #{diff.negative? ? '-' : '+'} #{diff.abs});"
-    puts '    unfold_count++;'
-    puts '  }'
+    codes = [lower, title, upper].map { |v| v.split.map { it.to_i(16) } }
+    raise "too long: #{code}" if codes.any? { it.size > 3 }
+
+    maps << [code.to_i(16), LANGUAGES.fetch(language), condition, *codes]
   end
+  maps.uniq!
+  maps.sort_by! { |code, language, condition| [code, language, CONDITIONS.index(condition)] }
 
-  if has_sharp_s
-    puts '  if ((flags & NK_FOLD_FULL) != 0 && code == 0x73 && folded_codes_len >= 2 && folded_codes[1] == 0x73) { // "ss"'
-    puts '    unfold_items[unfold_count].folded_codes_len = 2;'
-    puts format('    unfold_items[unfold_count].unfolded_code = 0x%02X;', rev_map[0x00DF])
-    puts '    unfold_count++;'
-    puts '  }'
+  puts '// The mappings of SpecialCasing.txt with a condition or a language, sorted by code.'
+  puts 'static const struct unicode_conditional_case_map UNICODE_CONDITIONAL_CASE_MAPS[] = {'
+  maps.each do |code, language, condition, lower, title, upper|
+    arrays = [lower, title, upper].map { |c| "{#{(c + ([0] * (3 - c.size))).map { format('0x%04X', it) }.join(', ')}}" }
+    printf("  {0x%04X, CASE_LANGUAGE_%s, INK_CASE_CONDITION_%s, %d, %d, %d, %s},\n",
+           code, language, condition.upcase, lower.size, title.size, upper.size, arrays.join(', '))
   end
-  puts '  return unfold_count;'
-  puts '}'
-  puts
-
-  puts "nk_error_t #{prefix}_iterate_case_fold("
-  puts '    const nk_encoding_t* enc NARAKU_ARG_UNUSED,'
-  puts '    nk_fold_flag_t flags,'
-  puts '    nk_case_fold_callback_t callback,'
-  puts '    void* user_data'
-  puts ') {'
-  puts '  nk_error_t err = nk_enc_ascii_iterate_case_fold(enc, flags, callback, user_data);'
-  puts '  if (err < 0) {'
-  puts '    return err;'
-  puts '  }'
-
-  diff_map.each do |diff, range_set|
-    range_set.each_range do |r|
-      puts format('  for (uint32_t code = 0x%02X; code <= 0x%02X; code++) {', r.begin + diff, r.end + diff)
-      puts format('    uint32_t folded_code = (uint32_t)(code %s %d);', diff.negative? ? '+' : '-', diff.abs)
-      puts '    nk_error_t err = callback(code, &folded_code, 1, user_data);'
-      puts '    if (err < 0) {'
-      puts '      return err;'
-      puts '    }'
-      puts '  }'
-    end
-  end
-
-  if has_sharp_s
-    puts '  if ((flags & NK_FOLD_FULL) != 0) {'
-    puts '    uint32_t folded_codes[2] = {0x73, 0x73}; // "ss"'
-    puts format('    nk_error_t err = callback(0x%02X, folded_codes, 2, user_data); // LATIN SMALL LETTER SHARP S', rev_map[0x00DF])
-    puts '    if (err < 0) {'
-    puts '      return err;'
-    puts '    }'
-    puts '  }'
-  end
-
-  puts '  return NK_SUCCESS;'
-  puts '}'
+  puts '};'
 end
-
-opt = OptionParser.new
-
-mode = nil
-enc_name = nil
-prefix = nil
-opt.on('--ascii', 'Generate ASCII case map') { mode = :ascii }
-opt.on('--unicode', 'Generate Unicode case map') { mode = :unicode }
-opt.on('--single-byte ENC', 'Generate case map for single-byte encoding ENC') do |en|
-  mode = :single_byte
-  enc_name = en
-end
-opt.on('--multi-byte2 ENC', 'Generate case map for multi-byte encoding ENC with 2 bytes max') do |en|
-  mode = :multi_byte2
-  enc_name = en
-end
-opt.on('--prefix PREFIX', 'Prefix for generated function names') do |p|
-  prefix = p
-end
-
-opt.parse!(ARGV)
 
 version = ARGV[0]
-if version.nil?
-  puts opt
+if version && ARGV[1] == '--unicode-lookup'
+  # The declarations of the table of the information of the codes, for the
+  # files other than src/encoding/charset/unicode.c (to look it up inline there).
+  trie, _, classes = gen_case_context(version, Unicode::CaseMap.new(version), lookup_only: true)
+  puts '// This file is generated by `tools/gen_case_map.rb --unicode-lookup`. DO NOT EDIT!'
+  puts
+  b2 = trie.b2
+  b3 = trie.b3
+  puts "extern const #{trie.stage_type(1)} INK_UNICODE_CASE_INFO_STAGE1[];"
+  puts "extern const #{trie.stage_type(2)} INK_UNICODE_CASE_INFO_STAGE2[];"
+  puts
+  puts '// The information of `code` (the one of U+0000, no information, for a code'
+  puts '// of 0x110000 or more).'
+  puts 'static inline const struct ink_unicode_case_info* ink_unicode_case_info(uint32_t code) {'
+  puts '  code = code < 0x110000 ? code : 0;'
+  puts "  return &INK_UNICODE_CASE_INFOS[INK_UNICODE_CASE_INFO_STAGE2[INK_UNICODE_CASE_INFO_STAGE1[code >> #{b2 + b3}] + " \
+       "((code >> #{b3}) & #{(1 << b2) - 1})] + (code & #{(1 << b3) - 1})];"
+  puts '}'
+  puts
+  # The classes of the ASCII codes by one load, for the state of the case
+  # mapping at an ASCII character (the same as in INK_UNICODE_CASE_INFOS).
+  puts '// The classes (INK_CASE_CONTEXT_*) of the ASCII codes.'
+  puts 'static const uint8_t INK_UNICODE_ASCII_CASE_CLASSES[128] = {'
+  (0...128).each_slice(16) { |slice| puts "  #{slice.map { classes[it] }.join(', ')}," }
+  puts '};'
+  exit
+end
+if version.nil? || ARGV[1] != '--unicode'
+  warn 'usage: gen_case_map.rb UNICODE_VERSION --unicode'
   exit 1
 end
 
-puts '// This file is generated by `tools/gen-case-map.rb`. DO NOT EDIT!'
+puts '// This file is generated by `tools/gen_case_map.rb`. DO NOT EDIT!'
 puts
 
 case_map = Unicode::CaseMap.new(version)
-case mode
-when :ascii
-  gen_ascii(case_map)
-when :unicode
-  gen_unicode(case_map)
-when :single_byte
-  enc = Encoding.find(enc_name)
-  gen_sb(case_map, enc, prefix)
-when :multi_byte2
-  enc = Encoding.find(enc_name)
-  gen_mb2(case_map, enc, prefix)
-end
+gen_unicode(case_map)
+puts
+gen_case_context(version, case_map)

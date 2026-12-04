@@ -1,0 +1,1 @@
+2\d\k<0-1>(*strict_escapes=off)\y;z\p{*lpha}\cA\y(?<!\e{2[^

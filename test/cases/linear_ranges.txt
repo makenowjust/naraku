@@ -1,0 +1,47 @@
+# The linear ranges of the mapped charsets (the four-byte codes of GB18030),
+# on a hand-written charset `linear-test` (test/c/linear_test_charset.c):
+# ASCII, 0x8140 = U+4E02, the ranges of the indexes 0..35 = U+0080..,
+# 36..37 = U+00A5.., 38..44 = U+00A9.. and 189000..1237575 =
+# U+10000..U+10FFFF, and the exception 50 = U+0130 out of the ranges. Codes
+# are hexadecimal.
+
+# The codes to Unicode: the index 0 (U+0080), 36 (U+00A5 ¥), 37 (U+00A6 ¦),
+# 38 (U+00A9 ©), 190024 (U+10400 𐐀), and the double-byte and ASCII codes.
+has linear-test 81308130 Cc mode=consistent => true
+has linear-test 81308436 Sc mode=consistent => true
+has linear-test 81308437 So mode=consistent => true
+has linear-test 81308438 So mode=consistent => true
+has linear-test 9030E734 Lu mode=consistent => true
+has linear-test 8140 Han mode=consistent => true
+has linear-test 41 Lu mode=consistent => true
+
+# The codes out of the ranges are unassigned: the index 45, 1237575 (U+10FFFF,
+# a noncharacter), 1237576 (beyond U+10FFFF), and the last four-byte code.
+has linear-test 81308535,E3329A35,E3329A36,FE39FE39 Cn mode=consistent => true
+has linear-test 81308535 Assigned mode=consistent => false
+
+# The exception out of the ranges: the index 50 is U+0130 İ; 49 and 51 are unassigned.
+has linear-test 81308630 Lu mode=consistent => true
+has linear-test 81308539,81308631 Cn mode=consistent => true
+# Unicode to the code: the Turkic upcase of i is İ (four bytes from one,
+# beyond nk_encoding_case_map_bound, so with a larger capacity).
+case_map linear-test upcase 'i' tailoring=turkic mode=consistent cap=8 => 81308630 error=success
+prop_range linear-test Lu 81308630 81308630 mode=consistent => true
+prop_covers linear-test Cn 81308630 mode=consistent => false
+prop_covers linear-test Cn 81308539,81308631 mode=consistent => true
+
+# U+10400 𐐀 (index 190024) <-> U+10428 𐐨 (index 190064): both directions of the ranges.
+case_map linear-test downcase 9030e734 mode=consistent => 9030eb34 read=4 error=success
+case_map linear-test upcase 9030eb34 mode=consistent => 9030e734
+
+# The ranges of the properties.
+prop_first_range linear-test Lu mode=consistent => first=41 last=5A
+prop_covers linear-test Lu 9030E734 mode=consistent => true
+prop_covers linear-test Lu 9030EB34 mode=consistent => false
+# ¢ £ (the indexes 34, 35 of the first range) and ¥ (36, the second) in one interval.
+prop_range linear-test Sc 81308434 81308436 mode=consistent => true
+# The unassigned four-byte codes: the gap after the index 44, and after U+10FFFF.
+prop_covers linear-test Cn 81308535 mode=consistent => true
+prop_last_range linear-test Cn mode=consistent => * last=FE39FE39
+# Every range agrees with `has` at its ends.
+prop_ends_have linear-test Lu,Sc,Cn mode=consistent => true

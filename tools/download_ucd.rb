@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-# download-ucd.rb - Download Unicode Character Database (UCD) files for a given version.
+# download_ucd.rb - Download Unicode Character Database (UCD) files for the given versions.
 #
-# Usage: ruby tools/download-ucd.rb <version>
+# Usage: ruby tools/download_ucd.rb <version>...
 #
-# This script downloads the necessary Unicode Character Database (UCD) files for a specified
+# This script downloads the necessary Unicode Character Database (UCD) files for each specified
 # Unicode version. It also downloads files related to emoji sequences. The downloaded files
 # are saved in the `data/unicode/<version>/` directory.
 
@@ -18,6 +18,11 @@ FILES = %w[
   DerivedAge.txt
   DerivedCoreProperties.txt
   DerivedNormalizationProps.txt
+  EmojiSources.txt
+  Jamo.txt
+  NameAliases.txt
+  NamedSequences.txt
+  NormalizationTest.txt
   CaseFolding.txt
   PropList.txt
   PropertyAliases.txt
@@ -27,6 +32,7 @@ FILES = %w[
   SpecialCasing.txt
   UnicodeData.txt
   auxiliary/GraphemeBreakProperty.txt
+  auxiliary/GraphemeBreakTest.txt
   emoji/emoji-data.txt
   extracted/DerivedCombiningClass.txt
   extracted/DerivedGeneralCategory.txt
@@ -100,16 +106,17 @@ def download(version, type, file)
   end
 end
 
-version = ARGV[0]
-if version.nil?
-  puts 'Usage: tools/download-ucd.rb <version>'
+if ARGV.empty?
+  puts 'Usage: tools/download_ucd.rb <version>...'
   exit 1
 end
 
-FILES.each do |file|
-  download(version, :ucd, file)
-end
+ARGV.each do |version|
+  FILES.each do |file|
+    download(version, :ucd, file)
+  end
 
-EMOJI_FILES.each do |file|
-  download(version, :emoji, file)
+  EMOJI_FILES.each do |file|
+    download(version, :emoji, file)
+  end
 end
