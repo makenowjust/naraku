@@ -231,9 +231,18 @@ typedef enum {
 
 #define ARG(NAME, OPERAND) (pc->args[INK_ARG_##NAME##_##OPERAND])
 
-// Runs the program from `start`. On a match, the registers of the groups
-// hold the match. `*steps` is the number of the steps (the backtracks and the
-// moves to labels) left to the search.
+// Runs the program from `start`, and, with `search`, from each boundary of
+// the characters after it, until a match. On a match, the registers of the
+// groups hold the match, and `*matched_at` is the position it was tried
+// from.
+//
+// Each try begins with a bottom choice (SEARCH_NEXT or NO_MATCH, after the
+// instructions of the program) on the stack of the choices: coming back to
+// it undoes all the changes of the registers of the try, so the next try
+// begins with the registers as the first one, without setting them again.
+// The registers are only read after they are set in the programs of the
+// compiler; in any other program, a register read before it is set holds its
+// first value, whatever the position of the try.
 static nk_error_t run(
   const ink_program_t* prog,
   ink_matching_state_t* st,
@@ -242,13 +251,15 @@ static nk_error_t run(
   size_t len,
   size_t start,
   size_t begin_of_matching,
-  size_t* steps,
+  bool search,
+  size_t* matched_at,
   run_result_t* result
 ) {
   nk_scheme_t s = prog->enc->scheme;
   bool ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   const ink_insn_t* insns = prog->insns;
   const ink_insn_t* pc = insns;
+  const uint32_t bottom = (uint32_t)prog->num_insns + (search ? 0 : 1);
   size_t pos = start;
   size_t* regs = st->regs;
   size_t* caps = regs + layout->caps;
@@ -257,55 +268,69 @@ static nk_error_t run(
   size_t* loop_pos = regs + layout->loop_pos;
   size_t* loop_trail = regs + layout->loop_trail;
   size_t* atomics = regs + layout->atomics;
+  // The stacks, in locals: a store to a register or a stack cannot change
+  // them.
+  choice_t* choices = st->choices;
+  size_t choices_cap = st->choices_cap;
+  trail_t* trail = st->trail;
+  size_t trail_cap = st->trail_cap;
   size_t ctop = 0;
   size_t ttop = 0;
-  size_t steps_left = *steps;
+  size_t steps_left = st->step_limit;
   nk_error_t err = NK_SUCCESS;
 
   for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {
     caps[i] = INK_UNSET;
   }
   for (size_t i = 0; i <= prog->num_captures; i++) {
-    starts[i] = start;
+    starts[i] = 0;
   }
   for (size_t i = 0; i < prog->num_repeats; i++) {
     counts[i] = 0;
     loop_pos[i] = INK_UNSET;
     loop_trail[i] = 0;
   }
+  // Above the bottom choice: an atomic group never takes it away.
   for (size_t i = 0; i < prog->num_atomics; i++) {
-    atomics[i] = 0;
+    atomics[i] = 1;
   }
 
-#define PUSH_CHOICE(target, at)                                                                                       \
-  do {                                                                                                                \
-    if (                                                                                                              \
-      ctop == st->choices_cap && (err = grow((void**)&st->choices, &st->choices_cap, sizeof(choice_t))) != NK_SUCCESS \
-    ) {                                                                                                               \
-      goto error;                                                                                                     \
-    }                                                                                                                 \
-    st->choices[ctop].pc = (target);                                                                                  \
-    st->choices[ctop].pos = (at);                                                                                     \
-    st->choices[ctop].trail = ttop;                                                                                   \
-    ctop++;                                                                                                           \
+#define UNLIKELY(cond) (!NARAKU_LIKELY(!(cond)))
+#define PUSH_CHOICE(target, at)                                                                   \
+  do {                                                                                            \
+    if (UNLIKELY(ctop == choices_cap)) {                                                          \
+      if ((err = grow((void**)&st->choices, &st->choices_cap, sizeof(choice_t))) != NK_SUCCESS) { \
+        goto error;                                                                               \
+      }                                                                                           \
+      choices = st->choices;                                                                      \
+      choices_cap = st->choices_cap;                                                              \
+    }                                                                                             \
+    choices[ctop].pc = (target);                                                                  \
+    choices[ctop].pos = (at);                                                                     \
+    choices[ctop].trail = ttop;                                                                   \
+    ctop++;                                                                                       \
   } while (0)
 
-#define PUSH_TRAIL(k, i, va, vb, vc)                                                                                \
-  do {                                                                                                              \
-    if (ttop == st->trail_cap && (err = grow((void**)&st->trail, &st->trail_cap, sizeof(trail_t))) != NK_SUCCESS) { \
-      goto error;                                                                                                   \
-    }                                                                                                               \
-    st->trail[ttop].kind = (k);                                                                                     \
-    st->trail[ttop].index = (i);                                                                                    \
-    st->trail[ttop].a = (va);                                                                                       \
-    st->trail[ttop].b = (vb);                                                                                       \
-    st->trail[ttop].c = (vc);                                                                                       \
-    ttop++;                                                                                                         \
+#define PUSH_TRAIL(k, i, va, vb, vc)                                                         \
+  do {                                                                                       \
+    if (UNLIKELY(ttop == trail_cap)) {                                                       \
+      if ((err = grow((void**)&st->trail, &st->trail_cap, sizeof(trail_t))) != NK_SUCCESS) { \
+        goto error;                                                                          \
+      }                                                                                      \
+      trail = st->trail;                                                                     \
+      trail_cap = st->trail_cap;                                                             \
+    }                                                                                        \
+    trail[ttop].kind = (k);                                                                  \
+    trail[ttop].index = (i);                                                                 \
+    trail[ttop].a = (va);                                                                    \
+    trail[ttop].b = (vb);                                                                    \
+    trail[ttop].c = (vc);                                                                    \
+    ttop++;                                                                                  \
   } while (0)
 
 #if VM_THREADED
 #define INSN_LABEL(NAME, name, n, k0, k1, k2) &&L_##NAME,
-  static const void* const labels[INK_OP_COUNT] = {INK_INSNS(INSN_LABEL)};
+  static const void* const labels[INK_OP_ALL_COUNT] = {INK_INSNS(INSN_LABEL)};
 #undef INSN_LABEL
 #define INSN(NAME) L_##NAME:
 #define DISPATCH() goto* labels[pc->op]
@@ -335,13 +360,14 @@ static nk_error_t run(
     DISPATCH(); \
   } while (0)
 
+  PUSH_CHOICE(bottom, start);
   DISPATCH();
   VM_BEGIN
 
   INSN(MATCH) {
     caps[0] = start;
     caps[1] = pos;
-    *steps = steps_left;
+    *matched_at = start;
     *result = RUN_MATCH;
     return NK_SUCCESS;
   }
@@ -362,11 +388,13 @@ static nk_error_t run(
   }
 
   INSN(STR) {
+    // Not empty (the verifier says so): the first byte before the call.
     const ink_bytes_t* bytes = &prog->strs[ARG(STR, STR)];
-    if (len - pos < bytes->len || memcmp(str + pos, bytes->bytes, bytes->len) != 0) {
+    size_t n = bytes->len;
+    if (len - pos < n || str[pos] != bytes->bytes[0] || memcmp(str + pos + 1, bytes->bytes + 1, n - 1) != 0) {
       goto fail;
     }
-    pos += bytes->len;
+    pos += n;
     NEXT();
   }
 
@@ -548,7 +576,7 @@ static nk_error_t run(
       for (size_t i = loop_trail[k] < ttop ? loop_trail[k] : ttop; i < ttop; i++) {
         // Each entry read is a step, so that a limit bounds the time.
         STEP();
-        const trail_t* e = &st->trail[i];
+        const trail_t* e = &trail[i];
         if (e->kind != TRAIL_CAPTURE_ENTER) {
           continue;
         }
@@ -595,19 +623,34 @@ static nk_error_t run(
     NEXT();
   }
 
-  VM_END
+  INSN(SEARCH_NEXT) {
+    if (pos >= len) {
+      *result = RUN_NO_MATCH;
+      return NK_SUCCESS;
+    }
+    size_t clen;
+    read_char(s, ascii, str, len, pos, &clen);
+    pos += clen;
+    start = pos;
+    PUSH_CHOICE(bottom, start);
+    pc = insns;
+    DISPATCH();
+  }
 
-fail:
-  if (ctop == 0) {
-    *steps = steps_left;
+  INSN(NO_MATCH) {
     *result = RUN_NO_MATCH;
     return NK_SUCCESS;
   }
+
+  VM_END
+
+fail:
+  // The bottom choice is never taken away (see ATOMIC_END).
   STEP();
   {
-    const choice_t* c = &st->choices[--ctop];
+    const choice_t* c = &choices[--ctop];
     while (ttop > c->trail) {
-      const trail_t* e = &st->trail[--ttop];
+      const trail_t* e = &trail[--ttop];
       switch ((trail_kind_t)e->kind) {
         case TRAIL_CAPTURE_ENTER:
           starts[e->index] = e->c;
@@ -637,6 +680,7 @@ step_limit:
 error:
   return err;
 
+#undef UNLIKELY
 #undef PUSH_CHOICE
 #undef PUSH_TRAIL
 #undef INSN
@@ -693,10 +737,10 @@ nk_error_t ink_match_at(
     return err;
   }
   run_result_t result;
-  size_t steps = state->step_limit;
-  err = run(prog, state, &layout, str, len, pos, begin_of_matching, &steps, &result);
+  size_t at;
+  err = run(prog, state, &layout, str, len, pos, begin_of_matching, false, &at, &result);
   if (err == NK_SUCCESS && result == RUN_MATCH) {
-    fill_match(prog, state, pos, match);
+    fill_match(prog, state, at, match);
     *matched = true;
   }
   return err;
@@ -721,25 +765,12 @@ nk_error_t ink_search(
   if (err != NK_SUCCESS) {
     return err;
   }
-  nk_scheme_t s = prog->enc->scheme;
-  bool ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
-  size_t steps = state->step_limit;
-  for (size_t pos = start;;) {
-    run_result_t result;
-    err = run(prog, state, &layout, str, len, pos, begin_of_matching, &steps, &result);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    if (result == RUN_MATCH) {
-      fill_match(prog, state, pos, match);
-      *matched = true;
-      return NK_SUCCESS;
-    }
-    if (pos >= len) {
-      return NK_SUCCESS;
-    }
-    size_t clen;
-    read_char(s, ascii, str, len, pos, &clen);
-    pos += clen;
+  run_result_t result;
+  size_t at;
+  err = run(prog, state, &layout, str, len, start, begin_of_matching, true, &at, &result);
+  if (err == NK_SUCCESS && result == RUN_MATCH) {
+    fill_match(prog, state, at, match);
+    *matched = true;
   }
+  return err;
 }

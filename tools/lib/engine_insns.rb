@@ -27,9 +27,11 @@ module EngineInsns
 
   MAX_OPERANDS = 3
 
-  Insn = Data.define(:name, :operands, :doc)
+  # `internal`: an instruction that the virtual machine puts after each
+  # program, not one that a program has.
+  Insn = Data.define(:name, :operands, :doc, :internal)
 
-  def self.insn(name, operands, doc) = Insn.new(name:, operands:, doc:)
+  def self.insn(name, operands, doc, internal: false) = Insn.new(name:, operands:, doc:, internal:)
 
   INSNS = [
     insn(:match, {}, 'The match ends here: the matching succeeds.'),
@@ -39,7 +41,7 @@ module EngineInsns
          'Pushes a choice to come back to: `target`, at the current position.'),
 
     # Characters
-    insn(:str, { str: :str }, 'Reads the bytes of `str`.'),
+    insn(:str, { str: :str }, 'Reads the bytes of `str` (not empty).'),
     insn(:set, { set: :set }, 'Reads a character of `set`.'),
     insn(:any, {}, 'Reads a character.'),
     insn(:any_but_newline, {}, 'Reads a character other than the newline (U+000A).'),
@@ -88,5 +90,18 @@ module EngineInsns
     insn(:atomic_begin, { atomic: :atomic }, 'Enters an atomic group: records the height of the stack of the choices.'),
     insn(:atomic_end, { atomic: :atomic },
          'Leaves an atomic group: takes away the choices pushed in it.'),
+
+    # The bottom choices. Each try of a matching begins with one of them on
+    # the stack of the choices, and coming back to it undoes all the changes
+    # of the registers of the try.
+    insn(:search_next, {},
+         'The bottom choice of a search: no match from the position; the search goes on from the next character, ' \
+         'or ends without a match at the end of the string.',
+         internal: true),
+    insn(:no_match, {}, 'The bottom choice of a matching from one position: it ends without a match.', internal: true),
   ].freeze
+
+  # The instructions that a program has.
+  PROGRAM_INSNS = INSNS.reject(&:internal)
+  raise 'the internal instructions must be the last' unless INSNS.take(PROGRAM_INSNS.size) == PROGRAM_INSNS
 end

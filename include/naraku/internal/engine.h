@@ -83,6 +83,10 @@ typedef struct {
 /** A program (the sources of the engine read it; the others take the functions below). */
 typedef struct ink_program {
   const nk_encoding_t* enc;
+  /**
+   * The instructions: those of the program (`num_insns`), then the bottom
+   * choices of the tries, SEARCH_NEXT and NO_MATCH.
+   */
   ink_insn_t* insns;
   size_t num_insns;
   ink_bytes_t* strs;

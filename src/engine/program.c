@@ -18,7 +18,7 @@ typedef struct {
 } insn_info_t;
 
 #define INSN_INFO(NAME, name, n, k0, k1, k2) {#name, n, {k0, k1, k2}},
-static const insn_info_t insn_infos[INK_OP_COUNT] = {INK_INSNS(INSN_INFO)};
+static const insn_info_t insn_infos[INK_OP_ALL_COUNT] = {INK_INSNS(INSN_INFO)};
 #undef INSN_INFO
 
 static const char* const operand_kind_names[] = {
@@ -112,6 +112,9 @@ static bool program_valid(const ink_program_t* prog) {
         return false;
       }
     }
+    if (insn->op == INK_OP_STR && prog->strs[insn->args[INK_ARG_STR_STR]].len == 0) {
+      return false;
+    }
     if (falls_through(insn->op) && pc + 1 >= prog->num_insns) {
       return false;
     }
@@ -156,6 +159,9 @@ static bool reserve(size_t* offset, size_t count, size_t size, size_t align, siz
 // (32-bit integers, sizes and pointers).
 #define ALIGN 8
 
+// The instructions after a program: SEARCH_NEXT and NO_MATCH.
+#define NUM_BOTTOM_INSNS 2
+
 static void set_ascii_bitmap(ink_code_set_t* set) {
   memset(set->ascii, 0, sizeof(set->ascii));
   for (size_t i = 0; i < set->num_ranges; i++) {
@@ -186,7 +192,8 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     total_ranges += desc->sets[i].num_ranges;
   }
   if (
-    !reserve(&size, desc->num_insns, sizeof(ink_insn_t), ALIGN, &insns_at) ||
+    desc->num_insns > SIZE_MAX - NUM_BOTTOM_INSNS ||
+    !reserve(&size, desc->num_insns + NUM_BOTTOM_INSNS, sizeof(ink_insn_t), ALIGN, &insns_at) ||
     !reserve(&size, desc->num_strs, sizeof(ink_bytes_t), ALIGN, &strs_at) ||
     !reserve(&size, desc->num_sets, sizeof(ink_code_set_t), ALIGN, &sets_at) ||
     !reserve(&size, desc->num_repeats, sizeof(ink_repeat_t), ALIGN, &repeats_at) ||
@@ -217,6 +224,11 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   if (desc->num_insns > 0) {
     memcpy(prog->insns, desc->insns, desc->num_insns * sizeof(ink_insn_t));
   }
+  // The bottom choices of the tries, after the program (`ink_program_t`).
+  ink_insn_t* bottom = prog->insns + desc->num_insns;
+  memset(bottom, 0, NUM_BOTTOM_INSNS * sizeof(ink_insn_t));
+  bottom[0].op = INK_OP_SEARCH_NEXT;
+  bottom[1].op = INK_OP_NO_MATCH;
   uint8_t* bytes = block + bytes_at;
   for (size_t i = 0; i < desc->num_strs; i++) {
     size_t len = desc->strs[i].len;

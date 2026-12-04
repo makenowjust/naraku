@@ -36,7 +36,10 @@ module Generators
         out.puts c_comment("#{macro_name(insn)}#{" #{operands}" unless operands.empty?}: #{insn.doc}", '  ')
         out.puts "  INK_OP_#{macro_name(insn)} = #{i},"
       end
-      out.puts "  INK_OP_COUNT = #{EngineInsns::INSNS.size},"
+      out.puts c_comment('The number of the opcodes of the instructions that a program has (those before).', '  ')
+      out.puts "  INK_OP_COUNT = #{EngineInsns::PROGRAM_INSNS.size},"
+      out.puts c_comment('The number of all the opcodes, with the internal instructions.', '  ')
+      out.puts "  INK_OP_ALL_COUNT = #{EngineInsns::INSNS.size},"
       out.puts '} ink_opcode_t;'
       out.puts
       out.puts '// The index of each operand of an instruction, by its name.'

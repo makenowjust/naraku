@@ -32,7 +32,7 @@ typedef enum {
   // PUSH target (label): Pushes a choice to come back to: `target`, at the
   // current position.
   INK_OP_PUSH = 3,
-  // STR str (str): Reads the bytes of `str`.
+  // STR str (str): Reads the bytes of `str` (not empty).
   INK_OP_STR = 4,
   // SET set (set): Reads a character of `set`.
   INK_OP_SET = 5,
@@ -91,7 +91,18 @@ typedef enum {
   // ATOMIC_END atomic (atomic): Leaves an atomic group: takes away the
   // choices pushed in it.
   INK_OP_ATOMIC_END = 24,
+  // SEARCH_NEXT: The bottom choice of a search: no match from the position;
+  // the search goes on from the next character, or ends without a match at
+  // the end of the string.
+  INK_OP_SEARCH_NEXT = 25,
+  // NO_MATCH: The bottom choice of a matching from one position: it ends
+  // without a match.
+  INK_OP_NO_MATCH = 26,
+  // The number of the opcodes of the instructions that a program has (those
+  // before).
   INK_OP_COUNT = 25,
+  // The number of all the opcodes, with the internal instructions.
+  INK_OP_ALL_COUNT = 27,
 } ink_opcode_t;
 
 // The index of each operand of an instruction, by its name.
@@ -141,6 +152,8 @@ typedef enum {
   X(LOOP_ENTER, loop_enter, 1, INK_OPERAND_REPEAT, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(REPEAT_END, repeat_end, 3, INK_OPERAND_REPEAT, INK_OPERAND_LABEL, INK_OPERAND_LABEL) \
   X(ATOMIC_BEGIN, atomic_begin, 1, INK_OPERAND_ATOMIC, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(ATOMIC_END, atomic_end, 1, INK_OPERAND_ATOMIC, INK_OPERAND_NONE, INK_OPERAND_NONE)
+  X(ATOMIC_END, atomic_end, 1, INK_OPERAND_ATOMIC, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(SEARCH_NEXT, search_next, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(NO_MATCH, no_match, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE)
 
 #endif  // NARAKU_ENGINE_GENERATED_INSNS_H
