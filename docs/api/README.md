@@ -26,7 +26,7 @@ as the compiler reads them and their documentation comments
 
 - [naraku/arena.h](naraku/arena.md): `ink_arena_chunk_t`
 - [naraku/common.h](naraku/common.md): `NARAKU_*` (6 macros)
-- [naraku/encoding.h](naraku/encoding.md): `nk_encoding_*` (98 variables), `NK_CASEMAP_STATE_INIT`
+- [naraku/encoding.h](naraku/encoding.md): `nk_encoding_*` (98 variables), `NK_CASE_MAP_STATE_INIT`
 - [naraku/limits.h](naraku/limits.md): `NK_DEFAULT_*` (8 macros)
 - [naraku/prism_encodings.h](naraku/prism_encodings.md): `nk_prism_encoding_*` (90 variables)
 - [naraku/prop_names.h](naraku/prop_names.md): `NK_CHAR_PROP_*` (930 macros), `NK_MIN_CHAR_PROP`, `NK_MAX_CHAR_PROP`, `NK_MAX_DEFAULT_SUPPORT_CHAR_PROP`, `NK_STRING_PROP_*` (7 macros), `NK_MIN_STRING_PROP`, `NK_MAX_STRING_PROP`

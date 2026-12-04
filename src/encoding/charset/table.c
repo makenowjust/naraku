@@ -166,8 +166,8 @@ nk_error_t ink_charset_table_each_fold(
 
 size_t ink_charset_table_case_map(
   const ink_case_map_table_t* table,
-  nk_casemap_op_t op,
-  nk_casemap_tailoring_t tailoring,
+  nk_case_map_op_t op,
+  nk_case_map_locale_t locale,
   uint32_t code,
   uint32_t* out_codes
 ) {
@@ -176,9 +176,9 @@ size_t ink_charset_table_case_map(
     return 1;
   }
   uint8_t option = INK_CHARSET_CASE_MAP_OPTION_NONE;
-  if (tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY) {
+  if (locale == NK_CASE_MAP_LOCALE_ASCII) {
     option = INK_CHARSET_CASE_MAP_OPTION_ASCII;
-  } else if (tailoring == NK_CASEMAP_TAILORING_TURKIC) {
+  } else if (locale == NK_CASE_MAP_LOCALE_TURKIC) {
     option = INK_CHARSET_CASE_MAP_OPTION_TURKIC;
   }
 

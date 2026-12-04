@@ -16,8 +16,8 @@ const uint8_t* nk_error_message(nk_error_t err) {
     // The errors that the parsers return:
     INK_PARSER_ERROR_MESSAGES(MESSAGE_CASE)
     // Errors of the caller:
-    case NK_ERR_INVALID_CASEMAP_TAILORING:
-      return (const uint8_t*)"invalid tailoring for this case mapping";
+    case NK_ERR_INVALID_CASE_MAP_LOCALE:
+      return (const uint8_t*)"invalid locale for this case mapping";
     case NK_ERR_INVALID_CASE_FOLD:
       return (const uint8_t*)"invalid mode or locale of case folding";
     case NK_ERR_INVALID_NORMALIZATION_FORM:

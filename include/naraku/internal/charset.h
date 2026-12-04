@@ -160,7 +160,7 @@ typedef enum {
 /**
  * An entry of the case mapping table: `op` with `option` maps `code` to
  * `to[0..len)`. Sorted by `code`, `op` and `option`. Only the codes that change
- * are listed. For `NK_CASEMAP_CAPITALIZE`, the charsets give the titlecase of
+ * are listed. For `NK_CASE_MAP_CAPITALIZE`, the charsets give the titlecase of
  * one code.
  */
 typedef struct {
@@ -168,7 +168,7 @@ typedef struct {
   uint8_t op;
   uint8_t option;
   uint8_t len;
-  uint32_t to[NK_MAX_CASEMAP_LEN];
+  uint32_t to[NK_MAX_CASE_MAP_LEN];
 } ink_charset_case_map_t;
 
 /**
@@ -613,8 +613,8 @@ extern const int32_t INK_UNICODE_CASE_SIMPLE_DELTAS[256];
 #define INK_UNICODE_CASE_SIMPLE_TO_LOWER 0x80
 
 /**
- * The case mapping of `code` by `op` (not `NK_CASEMAP_CAPITALIZE`) with every
- * tailoring but `NK_CASEMAP_TAILORING_ASCII_ONLY`, when its information `info`
+ * The case mapping of `code` by `op` (not `NK_CASE_MAP_CAPITALIZE`) with every
+ * locale but `NK_CASE_MAP_LOCALE_ASCII`, when its information `info`
  * has a simple mapping (`info->simple != 0`): a code other than ASCII without
  * conditional mappings, whose mappings are itself or the other code of its
  * pair (its uppercase, or its lowercase, which is also its case folding), at
@@ -622,10 +622,10 @@ extern const int32_t INK_UNICODE_CASE_SIMPLE_DELTAS[256];
  * `ink_charset_unicode_case_map` without its lookups.
  */
 static inline uint32_t
-ink_unicode_case_simple_map(const struct ink_unicode_case_info* info, nk_casemap_op_t op, uint32_t code) {
+ink_unicode_case_simple_map(const struct ink_unicode_case_info* info, nk_case_map_op_t op, uint32_t code) {
   bool to_lower = (info->simple & INK_UNICODE_CASE_SIMPLE_TO_LOWER) != 0;
-  bool maps = op == NK_CASEMAP_SWAPCASE ||
-              (to_lower ? op == NK_CASEMAP_DOWNCASE || op == NK_CASEMAP_FOLD : op == NK_CASEMAP_UPCASE);
+  bool maps = op == NK_CASE_MAP_SWAPCASE ||
+              (to_lower ? op == NK_CASE_MAP_DOWNCASE || op == NK_CASE_MAP_FOLD : op == NK_CASE_MAP_UPCASE);
   return maps ? (uint32_t)((int32_t)code + INK_UNICODE_CASE_SIMPLE_DELTAS[info->simple]) : code;
 }
 
@@ -649,28 +649,28 @@ enum {
 
 /**
  * Returns the conditions the conditional mappings of `code` use with `op` and
- * `tailoring` (0 if `code` has none).
+ * `locale` (0 if `code` has none).
  */
-uint32_t ink_charset_unicode_case_conditions(nk_casemap_op_t op, nk_casemap_tailoring_t tailoring, uint32_t code);
+uint32_t ink_charset_unicode_case_conditions(nk_case_map_op_t op, nk_case_map_locale_t locale, uint32_t code);
 
 /**
  * Maps the case of `code`, where `satisfied` is the set of the conditions that
- * hold at the code. `NK_CASEMAP_CAPITALIZE` is the titlecase of the code.
+ * hold at the code. `NK_CASE_MAP_CAPITALIZE` is the titlecase of the code.
  * Returns the number of the codes (may be 0).
  */
 /**
  * The simple case mapping (UnicodeData.txt; the simple case folding for
- * `NK_CASEMAP_FOLD`) of `code`: always one code. `NK_CASEMAP_CAPITALIZE` is the
+ * `NK_CASE_MAP_FOLD`) of `code`: always one code. `NK_CASE_MAP_CAPITALIZE` is the
  * titlecase.
  */
-size_t ink_charset_unicode_case_map_simple(nk_casemap_op_t op, uint32_t code, uint32_t* out_codes);
+size_t ink_charset_unicode_case_map_simple(nk_case_map_op_t op, uint32_t code, uint32_t* out_codes);
 
 /** Whether `code` has `char_prop` (less than `INK_CTYPE_CHAR_PROP_COUNT`), with one lookup. */
 bool ink_charset_unicode_has_ctype(uint32_t code, nk_char_prop_t char_prop);
 
 size_t ink_charset_unicode_case_map(
-  nk_casemap_op_t op,
-  nk_casemap_tailoring_t tailoring,
+  nk_case_map_op_t op,
+  nk_case_map_locale_t locale,
   uint32_t code,
   uint32_t satisfied,
   uint32_t* out_codes
@@ -681,8 +681,8 @@ size_t ink_charset_unicode_case_map(
  * (`ink_charset_unicode_case_conditions`), which the caller has.
  */
 size_t ink_charset_unicode_case_map_info(
-  nk_casemap_op_t op,
-  nk_casemap_tailoring_t tailoring,
+  nk_case_map_op_t op,
+  nk_case_map_locale_t locale,
   uint32_t code,
   const struct ink_unicode_case_info* info,
   uint32_t conditions,
@@ -874,8 +874,8 @@ size_t ink_charset_table_unfold(
  */
 size_t ink_charset_table_case_map(
   const ink_case_map_table_t* table,
-  nk_casemap_op_t op,
-  nk_casemap_tailoring_t tailoring,
+  nk_case_map_op_t op,
+  nk_case_map_locale_t locale,
   uint32_t code,
   uint32_t* out_codes
 );

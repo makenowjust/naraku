@@ -4,7 +4,7 @@
  * (`nk_encoding_prop_ranges`, or the derived ones), the case folding in
  * every mode and locale (the folded codes fold to themselves, `unfold` of
  * them has the code, and each of its items folds to them), the case mapping
- * of the code by every operation and tailoring (and of the text of the code
+ * of the code by every operation and locale (and of the text of the code
  * alone), and whether the code begins a constant name.
  *
  * The input:

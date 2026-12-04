@@ -261,11 +261,11 @@ size_t test_charset_units(const charset_unit_t** out_units);
  *   codes are valid and fold to themselves; `unfold` of them has the code, and
  *   each of its items folds to them). Returns whether the code folds to others.
  * - `test_check_case_map_code`: the case mapping of the code by every
- *   operation and tailoring, and of the text of the code alone.
+ *   operation and locale, and of the text of the code alone.
  * - `test_check_constant_start_code`: whether the code begins a constant name,
  *   by the rule. Returns false on a failure.
  * - `test_check_case_map_text`: the case mapping of the text `src[0..n)` by
- *   `op` and `tailoring` (also an invalid one): at once, in pieces into outputs
+ *   `op` and `locale` (also an invalid one): at once, in pieces into outputs
  *   of random sizes chosen by `seed`, and as the mappings of its codes.
  */
 void test_check_prop_codes(
@@ -280,8 +280,8 @@ void test_check_case_map_code(const charset_unit_t* unit, uint32_t code);
 bool test_check_constant_start_code(const charset_unit_t* unit, uint32_t code);
 void test_check_case_map_text(
   const charset_unit_t* unit,
-  nk_casemap_op_t op,
-  nk_casemap_tailoring_t tailoring,
+  nk_case_map_op_t op,
+  nk_case_map_locale_t locale,
   const uint8_t* src,
   size_t n,
   uint64_t seed

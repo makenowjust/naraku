@@ -356,7 +356,7 @@ end
 unless sequence_case_maps.empty?
   puts "static const ink_charset_case_map_t #{prefix}_CASE_MAPS[] = {"
   sequence_case_maps.each do |code, op, option, to|
-    puts "  {#{hex(code)}, NK_CASEMAP_#{op.upcase}, INK_CHARSET_CASE_MAP_OPTION_#{option.upcase}, 1, #{to_initializer([to])}},"
+    puts "  {#{hex(code)}, NK_CASE_MAP_#{op.upcase}, INK_CHARSET_CASE_MAP_OPTION_#{option.upcase}, 1, #{to_initializer([to])}},"
   end
   puts '};'
   puts

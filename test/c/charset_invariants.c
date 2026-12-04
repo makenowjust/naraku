@@ -10,7 +10,7 @@
  * - Case folding: the folded codes are valid and fold to themselves; `unfold`,
  *   `unfold_exact`, `each_fold` and `each_fold_class` agree with `fold`; the
  *   ASCII-only folding changes only ASCII letters; invalid case_fold are refused.
- * - Case mapping of one code: the codes are valid, the ASCII-only tailoring
+ * - Case mapping of one code: the codes are valid, the ASCII locale
  *   changes only ASCII letters, and mapping the text of the code alone gives
  *   the same codes within the bound.
  * - Constant names: the sets made at build time agree with the properties
@@ -976,17 +976,17 @@ static void test_fold(const void* arg) {
 // ============================================================================
 
 static const char* const OP_NAMES[] = {"upcase", "downcase", "capitalize", "swapcase", "fold"};
-static const char* const TAILORING_NAMES[] = {"none", "ascii", "turkic", "lithuanian"};
+static const char* const LOCALE_NAMES[] = {"none", "turkic", "lithuanian", "ascii"};
 
-static uint32_t ascii_case_map(nk_casemap_op_t op, uint32_t c) {
+static uint32_t ascii_case_map(nk_case_map_op_t op, uint32_t c) {
   switch (op) {
-    case NK_CASEMAP_UPCASE:
-    case NK_CASEMAP_CAPITALIZE:
+    case NK_CASE_MAP_UPCASE:
+    case NK_CASE_MAP_CAPITALIZE:
       return ascii_upper(c);
-    case NK_CASEMAP_DOWNCASE:
-    case NK_CASEMAP_FOLD:
+    case NK_CASE_MAP_DOWNCASE:
+    case NK_CASE_MAP_FOLD:
       return ascii_lower(c);
-    case NK_CASEMAP_SWAPCASE:
+    case NK_CASE_MAP_SWAPCASE:
       return c >= 'a' && c <= 'z' ? ascii_upper(c) : ascii_lower(c);
   }
   return c;
@@ -998,23 +998,23 @@ void test_check_case_map_code(const charset_unit_t* unit, uint32_t code) {
   nk_scheme_t s = enc->scheme;
   const char* name = unit->name;
   size_t max_len = nk_scheme_info(s)->max_len;
-  uint8_t* dst = test_xmalloc(nk_encoding_case_map_bound(enc, NK_CASEMAP_UPCASE, max_len) + 16);
+  uint8_t* dst = test_xmalloc(nk_encoding_case_map_bound(enc, NK_CASE_MAP_UPCASE, max_len) + 16);
   uint8_t src_buf[NK_SCHEME_MAX_CHAR_LEN];
   size_t src_len = test_encode(s, code, src_buf, sizeof(src_buf));
   // The text of the code alone, in its own allocation of its exact size.
   uint8_t* src = test_xmalloc(src_len);
   memcpy(src, src_buf, src_len);
-  for (int op = 0; op <= NK_CASEMAP_FOLD; op++) {
-    size_t bound = nk_encoding_case_map_bound(enc, (nk_casemap_op_t)op, src_len);
-    for (int tailoring = 0; tailoring <= NK_CASEMAP_TAILORING_LITHUANIAN; tailoring++) {
-      uint32_t out[NK_MAX_CASEMAP_LEN];
-      size_t n = nk_encoding_case_map_code(enc, m, (nk_casemap_op_t)op, (nk_casemap_tailoring_t)tailoring, code, out);
+  for (int op = 0; op <= NK_CASE_MAP_FOLD; op++) {
+    size_t bound = nk_encoding_case_map_bound(enc, (nk_case_map_op_t)op, src_len);
+    for (int locale = 0; locale <= NK_CASE_MAP_LOCALE_ASCII; locale++) {
+      uint32_t out[NK_MAX_CASE_MAP_LEN];
+      size_t n = nk_encoding_case_map_code(enc, m, (nk_case_map_op_t)op, (nk_case_map_locale_t)locale, code, out);
       if (!CHECK(
-            n >= 1 && n <= NK_MAX_CASEMAP_LEN,
+            n >= 1 && n <= NK_MAX_CASE_MAP_LEN,
             "%s: %s/%s of %X: %zu codes",
             name,
             OP_NAMES[op],
-            TAILORING_NAMES[tailoring],
+            LOCALE_NAMES[locale],
             code,
             n
           )) {
@@ -1022,11 +1022,11 @@ void test_check_case_map_code(const charset_unit_t* unit, uint32_t code) {
       }
       const ink_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
       bool mapped = cs->kind == INK_CHARSET_KIND_MAPPED;
-      if (tailoring == NK_CASEMAP_TAILORING_ASCII_ONLY) {
+      if (locale == NK_CASE_MAP_LOCALE_ASCII) {
         // Only the ASCII letters change: by their codes, or in a mapped
         // charset, by their Unicode characters.
         uint32_t u = mapped ? ink_charset_mapped_case_unicode(cs, code) : code;
-        uint32_t expected_u = u < 0x80 ? ascii_case_map((nk_casemap_op_t)op, u) : u;
+        uint32_t expected_u = u < 0x80 ? ascii_case_map((nk_case_map_op_t)op, u) : u;
         bool as_expected =
           n == 1 && (expected_u == u ? out[0] == code
                                      : (mapped ? ink_charset_mapped_to_unicode(cs, out[0]) : out[0]) == expected_u);
@@ -1041,14 +1041,14 @@ void test_check_case_map_code(const charset_unit_t* unit, uint32_t code) {
           "%s: %s/%s of %X gives %X, another code of the same character U+%04X",
           name,
           OP_NAMES[op],
-          TAILORING_NAMES[tailoring],
+          LOCALE_NAMES[locale],
           code,
           out[0],
           u
         );
       }
       // The codes are valid, and the text of the code alone maps to them.
-      uint8_t expected[NK_MAX_CASEMAP_LEN * NK_SCHEME_MAX_CHAR_LEN];
+      uint8_t expected[NK_MAX_CASE_MAP_LEN * NK_SCHEME_MAX_CHAR_LEN];
       size_t expected_len = 0;
       bool codes_valid = true;
       for (size_t k = 0; k < n; k++) {
@@ -1061,16 +1061,16 @@ void test_check_case_map_code(const charset_unit_t* unit, uint32_t code) {
             "%s: %s/%s of %X has an invalid code",
             name,
             OP_NAMES[op],
-            TAILORING_NAMES[tailoring],
+            LOCALE_NAMES[locale],
             code
           )) {
         continue;
       }
-      nk_casemap_t r = nk_encoding_case_map(
+      nk_case_map_t r = nk_encoding_case_map(
         enc,
         m,
-        (nk_casemap_op_t)op,
-        (nk_casemap_tailoring_t)tailoring,
+        (nk_case_map_op_t)op,
+        (nk_case_map_locale_t)locale,
         NULL,
         src,
         src_len,
@@ -1084,7 +1084,7 @@ void test_check_case_map_code(const charset_unit_t* unit, uint32_t code) {
         "%s: %s/%s of %s: read %zu, written %s, error %d, modified %d; expected %s",
         name,
         OP_NAMES[op],
-        TAILORING_NAMES[tailoring],
+        LOCALE_NAMES[locale],
         test_hex(src, src_len),
         r.read,
         test_hex(dst, r.written <= bound ? r.written : 0),
@@ -1093,12 +1093,12 @@ void test_check_case_map_code(const charset_unit_t* unit, uint32_t code) {
         test_hex(expected, expected_len)
       );
     }
-    // A tailoring out of the values.
-    uint32_t out[NK_MAX_CASEMAP_LEN];
+    // A locale out of the values.
+    uint32_t out[NK_MAX_CASE_MAP_LEN];
     CHECK_EQ(
-      nk_encoding_case_map_code(enc, m, (nk_casemap_op_t)op, (nk_casemap_tailoring_t)4, code, out),
+      nk_encoding_case_map_code(enc, m, (nk_case_map_op_t)op, (nk_case_map_locale_t)4, code, out),
       0,
-      "%s: an invalid tailoring",
+      "%s: an invalid locale",
       name
     );
   }
@@ -1299,11 +1299,11 @@ static bool own_codes(const ink_charset_t* cs, const uint32_t* to, size_t len) {
 // Whether the Unicode character `u` has a case (a case mapping or a full case
 // folding that changes it).
 static bool unicode_cased(uint32_t u) {
-  static const nk_casemap_op_t ops[] = {NK_CASEMAP_UPCASE, NK_CASEMAP_DOWNCASE, NK_CASEMAP_CAPITALIZE};
+  static const nk_case_map_op_t ops[] = {NK_CASE_MAP_UPCASE, NK_CASE_MAP_DOWNCASE, NK_CASE_MAP_CAPITALIZE};
   for (size_t i = 0; i < sizeof(ops) / sizeof(ops[0]); i++) {
-    uint32_t out[NK_MAX_CASEMAP_LEN];
+    uint32_t out[NK_MAX_CASE_MAP_LEN];
     size_t n =
-      nk_encoding_case_map_code(&nk_encoding_utf_8, NK_CHARSET_CONSISTENT, ops[i], NK_CASEMAP_TAILORING_NONE, u, out);
+      nk_encoding_case_map_code(&nk_encoding_utf_8, NK_CHARSET_CONSISTENT, ops[i], NK_CASE_MAP_LOCALE_NONE, u, out);
     if (n != 1 || out[0] != u) {
       return true;
     }
