@@ -4,11 +4,12 @@
 
 ## `NARAKU_*`
 
-6 macros without a description.
+7 macros without a description.
 
 ```c
 #define NARAKU_EXPORTED_FUNCTION
 #define NARAKU_EXPORTED_DATA extern
+#define NARAKU_CONST_UNLESS_IMPORTED const
 #define NARAKU_ARG_UNUSED __attribute__((unused))
 #define NARAKU_FALLTHROUGH __attribute__((fallthrough))
 #define NARAKU_INLINE static inline __attribute__((always_inline))
@@ -17,5 +18,5 @@
 
 ## Declarations without a description
 
-- `NARAKU_*` (6 macros)
+- `NARAKU_*` (7 macros)
 

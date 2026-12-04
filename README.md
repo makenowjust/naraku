@@ -32,7 +32,11 @@ from `tools/encodings.rb`: the common sources of the encodings, the sources of
 each encoding besides them, and the sources of the parser and of the API for
 prism. When they go into several shared libraries, the host defines
 `NARAKU_SHARED_DATA` (`include/naraku/internal/charset.h`) so that the charsets
-are visible between them.
+are visible between them. Where the address of the data of another library is
+not a constant (DLLs with MSVC), it also defines `NARAKU_SHARED_DATA_IMPORTED`:
+then the encodings of `NARAKU_INIT_ENCODINGS`, which point to the charsets of
+the common sources, take those addresses through a function that the host
+calls when it loads the library.
 
 The same through Rake, the task runner of the development (`bundle install` first):
 
@@ -83,7 +87,8 @@ bundle exec rake format       # format:c (clang-format) and format:ruby (RuboCop
   and with only those of prism's minimal build (`ruby tools/prism_encodings.rb --sources` and `--minimal-sources`).
 - `rake lint:encoding_sources`: `sources.mk` lists the sources of `src/`, and each encoding links with the common
   sources and its own alone, without the other encodings; the parser and the API for prism link on the common
-  sources with their own.
+  sources with their own. Built with `NARAKU_SHARED_DATA_IMPORTED`, the data of the sources of the encodings of a
+  base point only to the data of their library, and a few encodings answer the same after their functions run.
 - `rake lint:headers`: the public headers compile without the internal ones.
 - `rake lint:xallocator`: the sources built with `-DNARAKU_XALLOCATOR` allocate and free only through the macros
   of the host, with the sizes of the blocks, and free every block, also when an allocation fails (`test/xallocator`).

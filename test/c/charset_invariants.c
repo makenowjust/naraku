@@ -1056,14 +1056,7 @@ void test_check_case_map_code(const charset_unit_t* unit, uint32_t code) {
         codes_valid = codes_valid && len > 0;
         expected_len += len;
       }
-      if (!CHECK(
-            codes_valid,
-            "%s: %s/%s of %X has an invalid code",
-            name,
-            OP_NAMES[op],
-            LOCALE_NAMES[locale],
-            code
-          )) {
+      if (!CHECK(codes_valid, "%s: %s/%s of %X has an invalid code", name, OP_NAMES[op], LOCALE_NAMES[locale], code)) {
         continue;
       }
       nk_case_map_t r = nk_encoding_case_map(
@@ -1186,17 +1179,29 @@ static void test_constant_start(const void* arg) {
   }
 }
 
-// The encodings for prism: the scheme and the set of the codes that begin a
-// constant name of the compat charset of the encoding of Naraku of the same
-// name, and the same answers about constant names (on a sample of the codes,
-// in two versions of Unicode).
+// Whether the sets of the codes that begin a constant name `a` and `b` (or
+// NULL) have the same contents.
+static bool test_same_constant_start(const ink_constant_start_set_t* a, const ink_constant_start_set_t* b) {
+  if (a == NULL || b == NULL) {
+    return a == b;
+  }
+  if (memcmp(a->bytes, b->bytes, sizeof(a->bytes)) != 0 || a->range_count != b->range_count) {
+    return false;
+  }
+  return a->range_count == 0 || memcmp(a->ranges, b->ranges, 2 * a->range_count * sizeof(a->ranges[0])) == 0;
+}
+
+// The encodings for prism: the scheme and a copy of the set of the codes that
+// begin a constant name of the compat charset of the encoding of Naraku of the
+// same name, and the same answers about constant names (on a sample of the
+// codes, in two versions of Unicode).
 static void test_prism_encodings(const void* arg) {
   (void)arg;
   for (size_t i = 0; i < test_prism_pair_count; i++) {
     const test_prism_pair_t* pair = &test_prism_pairs[i];
     CHECK(pair->prism->scheme == pair->encoding->scheme, "%s: scheme", pair->name);
     CHECK(
-      pair->prism->constant_start == pair->encoding->compat_charset->constant_start,
+      test_same_constant_start(pair->prism->constant_start, pair->encoding->compat_charset->constant_start),
       "%s: the set of the constant names",
       pair->name
     );

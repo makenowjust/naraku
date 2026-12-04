@@ -196,8 +196,9 @@ struct ink_case_map_table {
  * code, or a code neither uppercase nor lowercase that the full case folding
  * (`NK_CASE_FOLD_MODE_FULL`) changes. The codes 0..0xFF are bits (bit `code % 64` of
  * `bytes[code / 64]`), and the codes above 0xFF are sorted ranges
- * `[from, to]` (2 entries each). The encodings for prism point to the sets of
- * their compat charsets (`naraku_prism.h`), without the charsets.
+ * `[from, to]` (2 entries each). A charset has its set in its own source;
+ * the encodings for prism (`naraku_prism.h`) point to copies of the sets of
+ * their compat charsets (src/prism/generated), without the charsets.
  */
 typedef struct ink_constant_start_set {
   uint64_t bytes[4];
@@ -390,10 +391,9 @@ struct ink_charset {
 // ============================================================================
 
 /*
- * NARAKU_SHARED_DATA declares the data that the sources of an encoding, the
- * common sources and the sources for prism refer to across each other
- * (sources.mk): the charsets, their case mapping of strings and their sets of
- * the codes that begin a constant name. By default it is `extern`, and the symbols have the visibility of the
+ * NARAKU_SHARED_DATA declares the data that the sources of an encoding and the
+ * common sources refer to across each other (sources.mk): the charsets and
+ * their case mapping of strings. By default it is `extern`, and the symbols have the visibility of the
  * build (hidden with `-fvisibility=hidden`): all the sources go into one
  * library or program. A host that builds the sources of some encodings into
  * another shared library than the common sources defines it so that the
@@ -404,6 +404,44 @@ struct ink_charset {
  */
 #if !defined(NARAKU_SHARED_DATA)
 #define NARAKU_SHARED_DATA extern
+#endif
+
+/*
+ * NARAKU_SHARED_DATA_IMPORTED is for a host whose libraries cannot point to
+ * the data of each other in a static initializer: with MSVC, the address of
+ * data imported from a DLL (`__declspec(dllimport)`) is not a constant. The
+ * sources of the encodings of a base (an encoding and its replicas in Ruby,
+ * `NARAKU_ENCODING_NAME_BASE` of sources.mk) are in one library, so the only
+ * data that may be in another library are those of the common sources: the
+ * encodings of `NARAKU_INIT_ENCODINGS` point to the Unicode charsets or to
+ * the compat charset of ASCII and its case mapping of strings
+ * (`&ink_charset_unicode` in `nk_encoding_utf_16le`). Defined (the host
+ * compiles all the sources with it), those pointers are NULL at first, those
+ * encodings are not `const` (NARAKU_CONST_UNLESS_IMPORTED), and the source of
+ * the encoding NAME defines `ink_encoding_NAME_init`
+ * (naraku/internal/charsets.h), whose parameters are the addresses, e.g.
+ *
+ *     void ink_encoding_utf_16le_init(const ink_charset_t* unicode);
+ *     void ink_encoding_ibm437_init(
+ *       const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+ *
+ * The other data stay `const` and point only to the data of their library.
+ * The library of such an encoding calls its function once when it is loaded,
+ * before it uses the encoding or gives it out; the function only stores the
+ * addresses, so a second call changes nothing. The addresses are not
+ * constant but are known at run time: a source of the host that declares the
+ * data with `NARAKU_SHARED_DATA` as `__declspec(dllimport) extern` takes them
+ * with `&`, as `INK_ENCODING_NAME_INIT()` does (the call of
+ * `ink_encoding_NAME_init` with the addresses of the symbols that the default
+ * build points to), and the library of the common sources exports the data as
+ * NARAKU_SHARED_DATA tells (no function is needed to reach them). The
+ * pointers are the same as in the default build, so the answers are too.
+ */
+#if defined(NARAKU_SHARED_DATA_IMPORTED)
+/** The initializer of a pointer to the data of a source that may be in another library: none. */
+#define INK_ADDRESS_UNLESS_IMPORTED(address) NULL
+#else
+#define INK_ADDRESS_UNLESS_IMPORTED(address) (address)
 #endif
 
 /** The Unicode charset (src/encoding/charset/unicode_ctype.c, a common source). */

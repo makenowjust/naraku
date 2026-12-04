@@ -93,51 +93,6 @@ NARAKU_SHARED_DATA const ink_case_map_table_t ink_charset_windows_1256_compat_ca
 NARAKU_SHARED_DATA const ink_case_map_table_t ink_charset_windows_1257_compat_case_maps;
 NARAKU_SHARED_DATA const ink_case_map_table_t ink_charset_windows_874_compat_case_maps;
 
-// The sets of the codes that begin a constant name of the compat charsets
-// (`constant_start_NAME.gen.c`; the encodings for prism (naraku_prism.h)
-// point to them too).
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_ascii_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_iso_8859_1_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_shift_jis_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_euc_jp_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_windows_31j_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_euc_kr_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_cp949_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_gb2312_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_gb12345_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_gbk_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_gb18030_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_big5_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_big5_hkscs_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_big5_uao_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_euc_tw_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_emacs_mule_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_iso_8859_2_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_iso_8859_3_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_iso_8859_4_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_iso_8859_5_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_iso_8859_6_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_iso_8859_7_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_iso_8859_8_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_iso_8859_9_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_iso_8859_10_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_iso_8859_11_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_iso_8859_13_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_iso_8859_14_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_iso_8859_15_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_iso_8859_16_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_koi8_r_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_koi8_u_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_windows_1250_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_windows_1251_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_windows_1252_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_windows_1253_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_windows_1254_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_windows_1255_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_windows_1256_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_windows_1257_compat_constant_start;
-NARAKU_SHARED_DATA const ink_constant_start_set_t ink_charset_windows_874_compat_constant_start;
-
 // The consistent charsets (`charset_NAME_consistent.gen.c`).
 NARAKU_SHARED_DATA const ink_charset_t ink_charset_iso_8859_1_consistent;
 NARAKU_SHARED_DATA const ink_charset_t ink_charset_shift_jis_consistent;
@@ -225,5 +180,116 @@ NARAKU_SHARED_DATA const ink_charset_t ink_charset_mac_thai_consistent;
 NARAKU_SHARED_DATA const ink_charset_t ink_charset_mac_turkish_consistent;
 NARAKU_SHARED_DATA const ink_charset_t ink_charset_mac_ukraine_consistent;
 NARAKU_SHARED_DATA const ink_charset_t ink_charset_gb1988_consistent;
+
+#if defined(NARAKU_SHARED_DATA_IMPORTED)
+// The functions that pass the pointers of the encodings
+// `NARAKU_INIT_ENCODINGS` (sources.mk) to the data of the common sources
+// (naraku/internal/charset.h), and `INK_ENCODING_NAME_INIT()` for each, the
+// call with the addresses of the symbols.
+void ink_encoding_ascii_8bit_init(
+  const ink_charset_t* ascii,
+  const ink_charset_t* unicode_ascii,
+  const ink_case_map_table_t* ascii_case_maps
+);
+#define INK_ENCODING_ASCII_8BIT_INIT() \
+  ink_encoding_ascii_8bit_init(&ink_charset_ascii, &ink_charset_unicode_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_us_ascii_init(
+  const ink_charset_t* ascii,
+  const ink_charset_t* unicode_ascii,
+  const ink_case_map_table_t* ascii_case_maps
+);
+#define INK_ENCODING_US_ASCII_INIT() \
+  ink_encoding_us_ascii_init(&ink_charset_ascii, &ink_charset_unicode_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_utf_8_init(const ink_charset_t* unicode);
+#define INK_ENCODING_UTF_8_INIT() ink_encoding_utf_8_init(&ink_charset_unicode)
+void ink_encoding_utf_16le_init(const ink_charset_t* unicode);
+#define INK_ENCODING_UTF_16LE_INIT() ink_encoding_utf_16le_init(&ink_charset_unicode)
+void ink_encoding_utf_16be_init(const ink_charset_t* unicode);
+#define INK_ENCODING_UTF_16BE_INIT() ink_encoding_utf_16be_init(&ink_charset_unicode)
+void ink_encoding_utf_32le_init(const ink_charset_t* unicode);
+#define INK_ENCODING_UTF_32LE_INIT() ink_encoding_utf_32le_init(&ink_charset_unicode)
+void ink_encoding_utf_32be_init(const ink_charset_t* unicode);
+#define INK_ENCODING_UTF_32BE_INIT() ink_encoding_utf_32be_init(&ink_charset_unicode)
+void ink_encoding_cesu_8_init(const ink_charset_t* unicode);
+#define INK_ENCODING_CESU_8_INIT() ink_encoding_cesu_8_init(&ink_charset_unicode)
+void ink_encoding_wtf_8_init(const ink_charset_t* unicode);
+#define INK_ENCODING_WTF_8_INIT() ink_encoding_wtf_8_init(&ink_charset_unicode)
+void ink_encoding_wtf_16le_init(const ink_charset_t* unicode);
+#define INK_ENCODING_WTF_16LE_INIT() ink_encoding_wtf_16le_init(&ink_charset_unicode)
+void ink_encoding_wtf_16be_init(const ink_charset_t* unicode);
+#define INK_ENCODING_WTF_16BE_INIT() ink_encoding_wtf_16be_init(&ink_charset_unicode)
+void ink_encoding_utf8_mac_init(const ink_charset_t* unicode);
+#define INK_ENCODING_UTF8_MAC_INIT() ink_encoding_utf8_mac_init(&ink_charset_unicode)
+void ink_encoding_utf8_docomo_init(const ink_charset_t* unicode);
+#define INK_ENCODING_UTF8_DOCOMO_INIT() ink_encoding_utf8_docomo_init(&ink_charset_unicode)
+void ink_encoding_utf8_kddi_init(const ink_charset_t* unicode);
+#define INK_ENCODING_UTF8_KDDI_INIT() ink_encoding_utf8_kddi_init(&ink_charset_unicode)
+void ink_encoding_utf8_softbank_init(const ink_charset_t* unicode);
+#define INK_ENCODING_UTF8_SOFTBANK_INIT() ink_encoding_utf8_softbank_init(&ink_charset_unicode)
+void ink_encoding_windows_1258_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_WINDOWS_1258_INIT() \
+  ink_encoding_windows_1258_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_ibm437_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_IBM437_INIT() ink_encoding_ibm437_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_ibm720_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_IBM720_INIT() ink_encoding_ibm720_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_ibm737_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_IBM737_INIT() ink_encoding_ibm737_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_ibm775_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_IBM775_INIT() ink_encoding_ibm775_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_cp850_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_CP850_INIT() ink_encoding_cp850_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_ibm852_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_IBM852_INIT() ink_encoding_ibm852_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_cp852_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_CP852_INIT() ink_encoding_cp852_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_ibm855_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_IBM855_INIT() ink_encoding_ibm855_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_cp855_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_CP855_INIT() ink_encoding_cp855_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_ibm857_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_IBM857_INIT() ink_encoding_ibm857_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_ibm860_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_IBM860_INIT() ink_encoding_ibm860_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_ibm861_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_IBM861_INIT() ink_encoding_ibm861_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_ibm862_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_IBM862_INIT() ink_encoding_ibm862_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_ibm863_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_IBM863_INIT() ink_encoding_ibm863_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_ibm864_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_IBM864_INIT() ink_encoding_ibm864_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_ibm865_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_IBM865_INIT() ink_encoding_ibm865_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_ibm866_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_IBM866_INIT() ink_encoding_ibm866_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_ibm869_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_IBM869_INIT() ink_encoding_ibm869_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_mac_cent_euro_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_MAC_CENT_EURO_INIT() \
+  ink_encoding_mac_cent_euro_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_mac_croatian_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_MAC_CROATIAN_INIT() \
+  ink_encoding_mac_croatian_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_mac_cyrillic_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_MAC_CYRILLIC_INIT() \
+  ink_encoding_mac_cyrillic_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_mac_greek_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_MAC_GREEK_INIT() ink_encoding_mac_greek_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_mac_iceland_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_MAC_ICELAND_INIT() ink_encoding_mac_iceland_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_mac_roman_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_MAC_ROMAN_INIT() ink_encoding_mac_roman_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_mac_romania_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_MAC_ROMANIA_INIT() ink_encoding_mac_romania_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_mac_thai_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_MAC_THAI_INIT() ink_encoding_mac_thai_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_mac_turkish_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_MAC_TURKISH_INIT() ink_encoding_mac_turkish_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_mac_ukraine_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_MAC_UKRAINE_INIT() ink_encoding_mac_ukraine_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+void ink_encoding_gb1988_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
+#define INK_ENCODING_GB1988_INIT() ink_encoding_gb1988_init(&ink_charset_ascii, &ink_charset_ascii_case_maps)
+#endif
 
 #endif  // NARAKU_INTERNAL_CHARSETS_H

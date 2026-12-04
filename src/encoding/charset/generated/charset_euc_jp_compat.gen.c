@@ -358,6 +358,16 @@ static const uint16_t CHARSET_EUC_JP_COMPAT_BYTE_CTYPES[256] = {
   0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
 };
 
+static const uint32_t CHARSET_EUC_JP_COMPAT_CONSTANT_START_RANGES[] = {
+  0xA3C1, 0xA3DA, 0xA6A1, 0xA6B8, 0xA7A1, 0xA7C1,
+};
+
+static const ink_constant_start_set_t CHARSET_EUC_JP_COMPAT_CONSTANT_START = {
+  .bytes = {0x0ULL, 0x7FFFFFEULL, 0x0ULL, 0x0ULL},
+  .range_count = 3,
+  .ranges = CHARSET_EUC_JP_COMPAT_CONSTANT_START_RANGES,
+};
+
 const ink_charset_t ink_charset_euc_jp_compat = {
   .format_version = INK_CHARSET_FORMAT_VERSION,
   .kind = INK_CHARSET_KIND_TABLE,
@@ -369,7 +379,7 @@ const ink_charset_t ink_charset_euc_jp_compat = {
   .folds = CHARSET_EUC_JP_COMPAT_FOLDS,
   .unfold_count = 109,
   .unfolds = CHARSET_EUC_JP_COMPAT_UNFOLDS,
-  .constant_start = &ink_charset_euc_jp_compat_constant_start,
+  .constant_start = &CHARSET_EUC_JP_COMPAT_CONSTANT_START,
   .byte_ctypes = CHARSET_EUC_JP_COMPAT_BYTE_CTYPES,
   .wide_ctypes = 0x10A0,
   .wide_first = 0x8EA1,

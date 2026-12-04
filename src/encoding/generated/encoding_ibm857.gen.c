@@ -3,9 +3,18 @@
 
 #include <naraku/internal/charset.h>
 
-const nk_encoding_t nk_encoding_ibm857 = {
+NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ibm857 = {
   .scheme = NK_SCHEME_SINGLE_BYTE,
-  .compat_charset = &ink_charset_ascii,
+  .compat_charset = INK_ADDRESS_UNLESS_IMPORTED(&ink_charset_ascii),
   .consistent_charset = &ink_charset_ibm857_consistent,
-  .case_map_table = &ink_charset_ascii_case_maps,
+  .case_map_table = INK_ADDRESS_UNLESS_IMPORTED(&ink_charset_ascii_case_maps),
 };
+
+#if defined(NARAKU_SHARED_DATA_IMPORTED)
+// The pointers to the data of the common sources, which may be in another
+// library (naraku/internal/charset.h).
+void ink_encoding_ibm857_init(const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps) {
+  nk_encoding_ibm857.compat_charset = ascii;
+  nk_encoding_ibm857.case_map_table = ascii_case_maps;
+}
+#endif

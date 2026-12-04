@@ -3,8 +3,17 @@
 
 #include <naraku/internal/charset.h>
 
-const nk_encoding_t nk_encoding_wtf_16be = {
+NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_wtf_16be = {
   .scheme = NK_SCHEME_WTF_16BE,
-  .compat_charset = &ink_charset_unicode,
-  .consistent_charset = &ink_charset_unicode,
+  .compat_charset = INK_ADDRESS_UNLESS_IMPORTED(&ink_charset_unicode),
+  .consistent_charset = INK_ADDRESS_UNLESS_IMPORTED(&ink_charset_unicode),
 };
+
+#if defined(NARAKU_SHARED_DATA_IMPORTED)
+// The pointers to the data of the common sources, which may be in another
+// library (naraku/internal/charset.h).
+void ink_encoding_wtf_16be_init(const ink_charset_t* unicode) {
+  nk_encoding_wtf_16be.compat_charset = unicode;
+  nk_encoding_wtf_16be.consistent_charset = unicode;
+}
+#endif

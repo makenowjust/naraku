@@ -16,6 +16,19 @@
 #endif
 #endif
 
+/*
+ * The qualifier of the data that point to the data of another library under
+ * NARAKU_SHARED_DATA_IMPORTED (naraku/internal/charset.h, for a host that
+ * builds the encodings into several libraries with MSVC): `const` by default,
+ * and none with NARAKU_SHARED_DATA_IMPORTED, where the host fills their
+ * pointers when it loads the library.
+ */
+#if defined(NARAKU_SHARED_DATA_IMPORTED)
+#define NARAKU_CONST_UNLESS_IMPORTED
+#else
+#define NARAKU_CONST_UNLESS_IMPORTED const
+#endif
+
 #if !defined(NARAKU_ARG_UNUSED)
 #if defined(__GNUC__) || defined(__clang__)
 #define NARAKU_ARG_UNUSED __attribute__((unused))
