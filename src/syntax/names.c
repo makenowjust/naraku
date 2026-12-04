@@ -82,16 +82,15 @@ nk_error_t ink_lookup_prop_name(
     return NK_SUCCESS;
   }
 
-  // A property of strings, only under `(*class_sets)`.
+  // A property of strings, only under `(*class_sets)`, where the charset has
+  // its strings (static or built into a cache: they are not needed here).
   if (!class_sets) {
     return NK_ERR_CLASS_SETS_REQUIRED;
   }
-  nk_strings_t strings;
-  err = nk_encoding_string_prop_strings(enc, mode, out_prop->string_prop, &strings);
-  if (err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY) {
+  if (nk_encoding_string_prop_kind(enc, mode, out_prop->string_prop) == NK_PROP_UNSUPPORTED) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN;
   }
-  return err;
+  return NK_SUCCESS;
 }
 
 nk_error_t ink_lookup_char_name(

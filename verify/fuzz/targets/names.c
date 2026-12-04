@@ -6,7 +6,8 @@
  * test/c/prop_names.c, `test_check_char_name` of test/c/char_names.c). A
  * property found is answered by the functions of the properties of the
  * encoding (`nk_encoding_prop_ranges` as `nk_encoding_prop_kind` says, the
- * strings of a property of strings where they are available); a character
+ * strings of a property of strings where they are available, static or
+ * built into a cache as `nk_encoding_string_prop_kind` says); a character
  * found has, in the encoding, the codes of the same characters of Unicode, or
  * `NK_ERR_CHAR_NAME_NOT_IN_ENCODING` exactly when one of them has no code.
  *
@@ -53,21 +54,44 @@ static void check_prop(const test_encoding_t* te, nk_charset_mode_t m, const uin
     "string_prop %u",
     prop.string_prop
   );
+  nk_prop_kind_t kind = nk_encoding_string_prop_kind(enc, m, prop.string_prop);
+  nk_strings_t plain;
+  nk_error_t plain_err = nk_encoding_string_prop_strings(enc, m, prop.string_prop, &plain);
+  nk_prop_cache_t* cache = nk_prop_cache_new();
+  if (!CHECK(cache != NULL, "prop_cache_new")) {
+    return;
+  }
   nk_strings_t strings;
-  nk_error_t err = nk_encoding_string_prop_strings(enc, m, prop.string_prop, &strings);
+  nk_error_t err = nk_encoding_string_prop_strings_cached(enc, m, prop.string_prop, cache, &strings);
   bool available = unicode_codes || m == NK_CHARSET_CONSISTENT;
-  if (!CHECK((err == NK_SUCCESS) == available, "%s: string_prop %u: %d", te->name, prop.string_prop, (int)err)) {
+  if (
+    !CHECK(
+      (err == NK_SUCCESS) == available && (kind != NK_PROP_UNSUPPORTED) == available &&
+        (plain_err == NK_SUCCESS) == (kind == NK_PROP_STATIC),
+      "%s: string_prop %u: kind %d, %d, %d without a cache",
+      te->name,
+      prop.string_prop,
+      (int)kind,
+      (int)err,
+      (int)plain_err
+    ) ||
+    !available
+  ) {
+    nk_prop_cache_free(cache);
     return;
   }
-  if (!available) {
-    return;
-  }
+  CHECK(
+    plain_err != NK_SUCCESS || (plain.data == strings.data && plain.count == strings.count),
+    "%s: other static strings with a cache",
+    te->name
+  );
   const test_codes_t* valid = test_valid_codes(enc->scheme);
   size_t count = 0;
   size_t i = 0;
   while (i < strings.size) {
     uint32_t len = strings.data[i];
     if (!CHECK(len >= 1 && i + 1 + len <= strings.size, "%s: a string of %u codes at %zu", te->name, len, i)) {
+      nk_prop_cache_free(cache);
       return;
     }
     for (size_t k = 0; k < len; k++) {
@@ -82,6 +106,7 @@ static void check_prop(const test_encoding_t* te, nk_charset_mode_t m, const uin
     i += 1 + len;
   }
   CHECK(count == strings.count, "%s: %zu strings, count %zu", te->name, count, strings.count);
+  nk_prop_cache_free(cache);
 }
 
 static void check_char(const test_encoding_t* te, nk_charset_mode_t m, const uint8_t* name, size_t n) {

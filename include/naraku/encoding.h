@@ -275,7 +275,7 @@ typedef struct {
  *
  * `name` is ASCII bytes. The resolution does not depend on any charset:
  * whether `\p{...}` may name the property is decided by the parser (and
- * `nk_encoding_string_prop_strings` answers for the properties of strings).
+ * `nk_encoding_string_prop_kind` answers for the properties of strings).
  *
  * Returns `NK_ERR_INVALID_CHAR_PROP_NAME` if the name is unknown.
  */
@@ -293,7 +293,10 @@ typedef enum {
   /**
    * The ranges are derived from the table from codes to Unicode (the
    * consistent charset of a non-Unicode encoding): `nk_encoding_has` answers
-   * directly, and `nk_encoding_prop_ranges_cached` gives the ranges.
+   * directly, and `nk_encoding_prop_ranges_cached` gives the ranges. For a
+   * property of strings (`nk_encoding_string_prop_kind`): the strings are
+   * built from the strings of Unicode, and
+   * `nk_encoding_string_prop_strings_cached` gives them.
    */
   NK_PROP_DERIVED = 2,
 } nk_prop_kind_t;
@@ -385,10 +388,12 @@ nk_error_t nk_encoding_prop_ranges(
 /**
  * The cache of the derived ranges of properties, owned by the host (the
  * consistent charsets have only the table from codes to Unicode, and the
- * ranges of a property are derived from it once). Naraku has no global state: the
+ * ranges of a property are derived from it once), and of the built strings
+ * of the properties of strings (`nk_encoding_string_prop_strings_cached`).
+ * Naraku has no global state: the
  * host decides its lifetime and synchronizes it between threads. A cache keeps
- * each (charset, scheme, property) once, and may be shared by all the
- * encodings and modes.
+ * each (charset, scheme, property) once, and the strings of each (charset,
+ * scheme) once, and may be shared by all the encodings and modes.
  */
 typedef struct nk_prop_cache nk_prop_cache_t;
 
@@ -396,7 +401,10 @@ typedef struct nk_prop_cache nk_prop_cache_t;
 NARAKU_EXPORTED_FUNCTION
 nk_prop_cache_t* nk_prop_cache_new(void);
 
-/** Frees a cache and the ranges in it (the ranges given from it become invalid). */
+/**
+ * Frees a cache and the ranges and the strings in it (the ranges and the
+ * strings given from it become invalid).
+ */
 NARAKU_EXPORTED_FUNCTION
 void nk_prop_cache_free(nk_prop_cache_t* cache);
 
@@ -447,13 +455,36 @@ typedef struct {
 } nk_strings_t;
 
 /**
+ * Returns how the charset of mode `m` has the property of strings
+ * `string_prop`:
+ *
+ * - `NK_PROP_STATIC`: its strings are static data of Naraku
+ *   (`nk_encoding_string_prop_strings`), also when there is no string.
+ * - `NK_PROP_DERIVED`: its strings are built into a cache
+ *   (`nk_encoding_string_prop_strings_cached`): the consistent mode of the
+ *   UTF-8 of the Japanese mobile carriers (UTF8-DoCoMo, UTF8-KDDI,
+ *   UTF8-SoftBank), whose strings are those of Unicode with the codes of
+ *   their emoji in every combination.
+ * - `NK_PROP_UNSUPPORTED`: in the compat mode of an encoding that is not of
+ *   Unicode codes (`NK_SCHEME_FLAG_UNICODE_CODES`; the properties of strings
+ *   are not available there), and for a number that is not a property of
+ *   strings (out of `NK_MIN_STRING_PROP..NK_MAX_STRING_PROP`, e.g. a property
+ *   of characters).
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_prop_kind_t
+nk_encoding_string_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t m, nk_string_prop_t string_prop);
+
+/**
  * Writes the strings of the property of strings `string_prop` in the codes of
- * the encoding with the charset of mode `m` to `out_strings`. The strings are
+ * the encoding with the charset of mode `m` to `out_strings`, for a
+ * `NK_PROP_STATIC` property (`nk_encoding_string_prop_kind`). The strings are
  * static data of Naraku (nothing is allocated): no string is listed twice, and
  * no string is empty.
  *
  * - An encoding of Unicode codes (`NK_SCHEME_FLAG_UNICODE_CODES`), in both
- *   modes: the strings of the data of Unicode.
+ *   modes: the strings of the data of Unicode (but the consistent mode of the
+ *   UTF-8 of the Japanese mobile carriers, `NK_PROP_DERIVED`).
  * - The consistent mode of another encoding: the strings of Unicode all of
  *   whose characters have codes in the charset, as every string of codes that
  *   maps to one of them (a character may have several codes), and a code that
@@ -464,16 +495,37 @@ typedef struct {
  * `NK_STRING_PROP_RGI_EMOJI_ZWJ_SEQUENCE`; `NK_STRING_PROP_RGI_EMOJI` is all
  * of them), each part sorted by the codes (a prefix first).
  *
- * Returns `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` in the compat mode of an encoding
- * that is not of Unicode codes (the properties of strings are not available
- * there), and for a number that is not a property of strings (out of
- * `NK_MIN_STRING_PROP..NK_MAX_STRING_PROP`, e.g. a property of characters).
+ * Returns `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` if the property is not
+ * `NK_PROP_STATIC`: also for a `NK_PROP_DERIVED` property, whose strings
+ * `nk_encoding_string_prop_strings_cached` gives.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_string_prop_strings(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_string_prop_t string_prop,
+  nk_strings_t* out_strings
+);
+
+/**
+ * `nk_encoding_string_prop_strings` that also builds the strings of a
+ * `NK_PROP_DERIVED` property into `cache`, as a static list would have them
+ * (the consistent mode of the UTF-8 of the Japanese mobile carriers: the
+ * strings of Unicode all of whose characters have codes, as every string of
+ * codes that maps to one of them, and a code that maps to one of them as a
+ * string of one code). The strings of every property of the charset are built
+ * at once, on the first call for the charset and the scheme; the next calls
+ * only look them up. The strings are valid until the cache is freed.
+ *
+ * Returns `NK_ERR_MEMORY_ALLOCATION_FAILED` if the allocation fails, and
+ * `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` for a `NK_PROP_UNSUPPORTED` property.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_encoding_string_prop_strings_cached(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_string_prop_t string_prop,
+  nk_prop_cache_t* cache,
   nk_strings_t* out_strings
 );
 

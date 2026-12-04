@@ -439,12 +439,20 @@ static VALUE encoding_char_name_lookup(VALUE self, VALUE name, VALUE mode) {
   return rb_ary_new_from_args(2, kind, codes);
 }
 
-// Returns the strings of a property of strings, as arrays of codes.
+// Returns the strings of a property of strings (static or built, with a cache
+// for the call), as arrays of codes.
 static VALUE encoding_string_prop_strings(VALUE self, VALUE string_prop, VALUE mode) {
+  const nk_encoding_t* enc = naraku_encoding_get(self);
+  nk_charset_mode_t m = get_mode(mode);
+  nk_string_prop_t p = NUM2UINT(string_prop);
+  nk_prop_cache_t* cache = nk_prop_cache_new();
+  if (cache == NULL) {
+    naraku_raise_error(NK_ERR_MEMORY_ALLOCATION_FAILED);
+  }
   nk_strings_t strings;
-  nk_error_t err =
-    nk_encoding_string_prop_strings(naraku_encoding_get(self), get_mode(mode), NUM2UINT(string_prop), &strings);
+  nk_error_t err = nk_encoding_string_prop_strings_cached(enc, m, p, cache, &strings);
   if (err != NK_SUCCESS) {
+    nk_prop_cache_free(cache);
     naraku_raise_error(err);
   }
   VALUE ary = rb_ary_new_capa((long)strings.count);
@@ -455,6 +463,7 @@ static VALUE encoding_string_prop_strings(VALUE self, VALUE string_prop, VALUE m
     }
     rb_ary_push(ary, codes);
   }
+  nk_prop_cache_free(cache);
   return ary;
 }
 

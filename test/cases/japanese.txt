@@ -225,7 +225,19 @@ normalize UTF8-KDDI nfc,nfd,nfkc,nfkd ee938c mode=consistent => ee938c modified=
 normalize_bound UTF8-MAC,UTF8-DoCoMo,UTF8-KDDI,UTF8-SoftBank nfkc 3 => 33
 
 # The strings of emoji: the private use characters of the carriers' emoji in
-# their strings, besides the strings of UTF-8.
+# their strings, besides the strings of UTF-8, in every combination (built
+# into a cache: U+2600 U+FE0F is also 0xE63E U+FE0F in DoCoMo, and a ZWJ
+# sequence of KDDI has the codes of its emoji in each place).
+string_prop_kind UTF8-DoCoMo,UTF8-KDDI,UTF8-SoftBank RGI_Emoji,Basic_Emoji,RGI_Emoji_ZWJ_Sequence mode=consistent => derived
+string_prop_kind UTF8-MAC,UTF8-DoCoMo,UTF8-KDDI,UTF8-SoftBank RGI_Emoji mode=compat => static
+string_prop_kind UTF8-MAC RGI_Emoji mode=consistent => static
+string_prop_count UTF8-DoCoMo RGI_Emoji mode=consistent => 4788
+string_prop_count UTF8-KDDI RGI_Emoji_ZWJ_Sequence mode=consistent => 5206
+# The woman cook: KDDI 0xE4FA is U+1F469, and 0xE4D1 U+1F373.
+string_prop_has UTF8-KDDI RGI_Emoji_ZWJ_Sequence,RGI_Emoji 1F469+200D+1F373,E4FA+200D+1F373,1F469+200D+E4D1,E4FA+200D+E4D1 mode=consistent => true
+string_prop_has UTF8-KDDI RGI_Emoji_ZWJ_Sequence E4FA+200D+E4D1 mode=compat => false
+string_prop_count UTF8-KDDI,UTF8-SoftBank RGI_Emoji_ZWJ_Sequence mode=compat => 1614
+string_prop_max_len UTF8-DoCoMo,UTF8-KDDI,UTF8-SoftBank RGI_Emoji mode=consistent => 10
 string_prop_count UTF8-MAC,UTF8-DoCoMo,UTF8-KDDI,UTF8-SoftBank RGI_Emoji_Flag_Sequence mode=compat => 259
 string_prop_count UTF8-DoCoMo RGI_Emoji_Flag_Sequence mode=consistent => 259
 string_prop_count UTF8-KDDI,UTF8-SoftBank RGI_Emoji_Flag_Sequence mode=consistent => 269

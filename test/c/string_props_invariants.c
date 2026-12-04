@@ -1,9 +1,16 @@
 /**
- * Invariants of the properties of strings (`nk_encoding_string_prop_strings`),
+ * Invariants of the properties of strings (`nk_encoding_string_prop_kind`,
+ * `nk_encoding_string_prop_strings` and `nk_encoding_string_prop_strings_cached`),
  * for every encoding in both modes:
  *
  * - Availability: an error exactly in the compat mode of an encoding that is
  *   not of Unicode codes, and for a number that is not a property of strings.
+ * - Kinds: the strings are built into a cache (`NK_PROP_DERIVED`) exactly in
+ *   the mapped charsets of Unicode codes (the consistent charsets of the
+ *   carriers' UTF-8), where `nk_encoding_string_prop_strings` refuses them;
+ *   the others are static, and the cached function gives the same static
+ *   data. A cached call gives the same strings again, and a cache with the
+ *   strings of other encodings too gives the same strings.
  * - Ranges: the numbers of the properties of characters and of strings are
  *   apart; the functions of the properties of characters answer a property of
  *   strings as a property that no charset has, and
@@ -244,6 +251,152 @@ static void check_mapped(
   free(codes_of);
 }
 
+// A code of a character other than its code point, found over the valid codes.
+typedef struct {
+  uint32_t unicode;
+  uint32_t code;
+} other_code_t;
+
+static int compare_list_strings(const void* a, const void* b) {
+  const uint32_t* x = *(const uint32_t* const*)a;
+  const uint32_t* y = *(const uint32_t* const*)b;
+  return compare_codes(x + 1, x[0], y + 1, y[0]);
+}
+
+// The built strings of a mapped charset of Unicode codes against a brute-force
+// expansion of the strings of Unicode: every combination of the codes of
+// their characters, and the codes mapped to a whole string, sorted.
+static void check_built(
+  const char* name,
+  const ink_charset_t* cs,
+  const test_codes_t* valid,
+  const nk_strings_t lists[STRING_PROP_COUNT]
+) {
+  other_code_t* others = test_xmalloc(valid->count * sizeof(other_code_t));
+  size_t other_count = 0;
+  uint32_t* sequence_codes = test_xmalloc(valid->count * sizeof(uint32_t));
+  size_t sequence_count = 0;
+  for (size_t i = 0; i < valid->count; i++) {
+    uint32_t code = valid->codes[i];
+    if (ink_charset_mapped_sequence_chars(cs, code) != NULL) {
+      sequence_codes[sequence_count++] = code;
+      continue;
+    }
+    uint32_t u = ink_charset_mapped_to_unicode(cs, code);
+    if (u != INK_CHARSET_UNMAPPED && u != code) {
+      others[other_count++] = (other_code_t){u, code};
+    }
+  }
+
+  for (nk_string_prop_t p = NK_MIN_STRING_PROP; p < NK_STRING_PROP_RGI_EMOJI; p++) {
+    nk_strings_t uni = unicode_strings(p);
+    // The expanded strings, one after another, and pointers to them.
+    size_t cap = 1024;
+    size_t size = 0;
+    uint32_t* data = test_xmalloc(cap * sizeof(uint32_t));
+    size_t count = 0;
+    for (size_t i = 0; i < uni.size; i += 1 + uni.data[i]) {
+      uint32_t len = uni.data[i];
+      const uint32_t* chars = &uni.data[i + 1];
+      // The codes of each character.
+      uint32_t codes[16][8];
+      uint32_t counts[16];
+      size_t combinations = 1;
+      if (!CHECK(len <= 16, "%s %s: a string of %u characters", name, PART_NAMES[INDEX(p)], len)) {
+        continue;
+      }
+      for (uint32_t k = 0; k < len; k++) {
+        counts[k] = 0;
+        if (
+          ink_charset_mapped_to_unicode(cs, chars[k]) == chars[k] &&
+          ink_charset_mapped_sequence_chars(cs, chars[k]) == NULL
+        ) {
+          codes[k][counts[k]++] = chars[k];
+        }
+        for (size_t o = 0; o < other_count && counts[k] < 8; o++) {
+          if (others[o].unicode == chars[k]) {
+            codes[k][counts[k]++] = others[o].code;
+          }
+        }
+        combinations *= counts[k];
+      }
+      size_t extra = 0;
+      for (size_t s = 0; s < sequence_count; s++) {
+        const uint32_t* seq = ink_charset_mapped_sequence_chars(cs, sequence_codes[s]);
+        uint32_t n = 0;
+        while (n < INK_CHARSET_SEQUENCE_MAX_CHARS && seq[n] != 0) {
+          n++;
+        }
+        extra += n == len && memcmp(seq, chars, len * sizeof(uint32_t)) == 0;
+      }
+      while (size + combinations * (1 + len) + 2 * extra > cap) {
+        cap *= 2;
+        data = test_xrealloc(data, cap * sizeof(uint32_t));
+      }
+      uint32_t choice[16] = {0};
+      for (size_t c = 0; c < combinations; c++) {
+        data[size++] = len;
+        for (uint32_t k = 0; k < len; k++) {
+          data[size++] = codes[k][choice[k]];
+        }
+        for (uint32_t k = len; k-- > 0;) {
+          if (++choice[k] < counts[k]) {
+            break;
+          }
+          choice[k] = 0;
+        }
+      }
+      for (size_t s = 0; s < sequence_count; s++) {
+        const uint32_t* seq = ink_charset_mapped_sequence_chars(cs, sequence_codes[s]);
+        uint32_t n = 0;
+        while (n < INK_CHARSET_SEQUENCE_MAX_CHARS && seq[n] != 0) {
+          n++;
+        }
+        if (n == len && memcmp(seq, chars, len * sizeof(uint32_t)) == 0) {
+          data[size++] = 1;
+          data[size++] = sequence_codes[s];
+        }
+      }
+    }
+    for (size_t i = 0; i < size; i += 1 + data[i]) {
+      count++;
+    }
+    const uint32_t** strings = test_xmalloc((count + 1) * sizeof(const uint32_t*));
+    count = 0;
+    for (size_t i = 0; i < size; i += 1 + data[i]) {
+      strings[count++] = &data[i];
+    }
+    qsort(strings, count, sizeof(const uint32_t*), compare_list_strings);
+
+    // The list has them in this order, each once.
+    const nk_strings_t* list = &lists[INDEX(p)];
+    size_t at = 0;
+    size_t listed = 0;
+    bool same = true;
+    for (size_t k = 0; k < count && same; k++) {
+      if (k > 0 && compare_list_strings(&strings[k - 1], &strings[k]) == 0) {
+        continue;
+      }
+      const uint32_t* s = strings[k];
+      same = at + 1 + s[0] <= list->size && memcmp(&list->data[at], s, (1 + s[0]) * sizeof(uint32_t)) == 0;
+      at += 1 + s[0];
+      listed++;
+    }
+    CHECK(
+      same && at == list->size && listed == list->count,
+      "%s %s: not the strings of Unicode with the codes of their characters (%zu of %zu strings)",
+      name,
+      PART_NAMES[INDEX(p)],
+      listed,
+      list->count
+    );
+    free(strings);
+    free(data);
+  }
+  free(others);
+  free(sequence_codes);
+}
+
 // The numbers of the properties of characters and of strings are apart, and
 // each function refuses a number of the other kind: a property of strings is
 // a property of characters that no charset has, and a property of characters
@@ -279,9 +432,12 @@ static void check_out_of_range(const nk_encoding_t* enc, nk_charset_mode_t m, co
   nk_prop_cache_free(cache);
 
   nk_strings_t list;
+  cache = nk_prop_cache_new();
   for (nk_char_prop_t c = NK_MIN_CHAR_PROP; c <= NK_MAX_CHAR_PROP; c++) {
     CHECK(
-      nk_encoding_string_prop_strings(enc, m, c, &list) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
+      nk_encoding_string_prop_kind(enc, m, c) == NK_PROP_UNSUPPORTED &&
+        nk_encoding_string_prop_strings(enc, m, c, &list) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY && cache != NULL &&
+        nk_encoding_string_prop_strings_cached(enc, m, c, cache, &list) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
       "%s: the strings of the property of strings %u",
       name,
       c
@@ -290,12 +446,16 @@ static void check_out_of_range(const nk_encoding_t* enc, nk_charset_mode_t m, co
   static const uint32_t others[] = {NK_MAX_CHAR_PROP + 1, NK_MIN_STRING_PROP - 1, NK_MAX_STRING_PROP + 1, UINT32_MAX};
   for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++) {
     CHECK(
-      nk_encoding_string_prop_strings(enc, m, others[i], &list) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
+      nk_encoding_string_prop_kind(enc, m, others[i]) == NK_PROP_UNSUPPORTED &&
+        nk_encoding_string_prop_strings(enc, m, others[i], &list) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY &&
+        cache != NULL &&
+        nk_encoding_string_prop_strings_cached(enc, m, others[i], cache, &list) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
       "%s: the strings of the property of strings %u",
       name,
       others[i]
     );
   }
+  nk_prop_cache_free(cache);
 }
 
 static void test_strings(const void* arg) {
@@ -303,19 +463,68 @@ static void test_strings(const void* arg) {
   const nk_encoding_t* enc = te->encoding;
   bool unicode_codes = (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
   const test_codes_t* valid = test_valid_codes(enc->scheme);
+  // A cache with the strings of the other encodings too.
+  nk_prop_cache_t* shared_cache = nk_prop_cache_new();
+  if (!CHECK(shared_cache != NULL, "prop_cache_new")) {
+    return;
+  }
+  static const nk_encoding_t* const others[] = {
+    &nk_encoding_utf_8,
+    &nk_encoding_utf8_docomo,
+    &nk_encoding_utf8_kddi,
+    &nk_encoding_utf8_softbank,
+  };
+  for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++) {
+    nk_strings_t list;
+    if (others[i] != enc) {
+      CHECK(
+        nk_encoding_string_prop_strings_cached(
+          others[i],
+          NK_CHARSET_CONSISTENT,
+          NK_STRING_PROP_RGI_EMOJI,
+          shared_cache,
+          &list
+        ) == NK_SUCCESS,
+        "the strings of another encoding"
+      );
+    }
+  }
   for (int mi = 0; mi < 2; mi++) {
     nk_charset_mode_t m = (nk_charset_mode_t)mi;
     char name[128];
     snprintf(name, sizeof(name), "%s (%s)", te->name, m == NK_CHARSET_COMPAT ? "compat" : "consistent");
 
+    const ink_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
     nk_strings_t lists[STRING_PROP_COUNT];
     bool available = unicode_codes || m == NK_CHARSET_CONSISTENT;
+    bool built = available && cs->kind == INK_CHARSET_KIND_MAPPED && cs->unicode_codes;
+    nk_prop_kind_t expected_kind = !available ? NK_PROP_UNSUPPORTED : built ? NK_PROP_DERIVED : NK_PROP_STATIC;
     bool ok = true;
+    nk_prop_cache_t* cache = nk_prop_cache_new();
+    if (!CHECK(cache != NULL, "prop_cache_new")) {
+      break;
+    }
     for (nk_string_prop_t p = NK_MIN_STRING_PROP; p <= NK_MAX_STRING_PROP; p++) {
-      nk_error_t err = nk_encoding_string_prop_strings(enc, m, p, &lists[INDEX(p)]);
-      if (available) {
-        ok = CHECK(err == NK_SUCCESS, "%s %s: %d", name, PART_NAMES[INDEX(p)], (int)err) && ok;
-      } else {
+      nk_prop_kind_t kind = nk_encoding_string_prop_kind(enc, m, p);
+      CHECK(
+        kind == expected_kind,
+        "%s %s: kind %d (%d expected)",
+        name,
+        PART_NAMES[INDEX(p)],
+        (int)kind,
+        (int)expected_kind
+      );
+      nk_strings_t plain = {0, 0, NULL};
+      nk_error_t plain_err = nk_encoding_string_prop_strings(enc, m, p, &plain);
+      nk_error_t err = nk_encoding_string_prop_strings_cached(enc, m, p, cache, &lists[INDEX(p)]);
+      CHECK(
+        plain_err == (expected_kind == NK_PROP_STATIC ? NK_SUCCESS : NK_ERR_UNSUPPORTED_CHAR_PROPERTY),
+        "%s %s: %d without a cache",
+        name,
+        PART_NAMES[INDEX(p)],
+        (int)plain_err
+      );
+      if (!available) {
         CHECK(
           err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
           "%s %s: %d (unsupported expected)",
@@ -324,10 +533,45 @@ static void test_strings(const void* arg) {
           (int)err
         );
         ok = false;
+        continue;
       }
+      if (!CHECK(err == NK_SUCCESS, "%s %s: %d", name, PART_NAMES[INDEX(p)], (int)err)) {
+        ok = false;
+        continue;
+      }
+      const nk_strings_t* got = &lists[INDEX(p)];
+      // The static strings are the same with the cache.
+      if (plain_err == NK_SUCCESS) {
+        CHECK(
+          plain.data == got->data && plain.count == got->count && plain.size == got->size,
+          "%s %s: other strings with a cache",
+          name,
+          PART_NAMES[INDEX(p)]
+        );
+      }
+      // A cached call gives the same strings again.
+      nk_strings_t again = {0, 0, NULL};
+      CHECK(
+        nk_encoding_string_prop_strings_cached(enc, m, p, cache, &again) == NK_SUCCESS && again.data == got->data &&
+          again.count == got->count && again.size == got->size,
+        "%s %s: other strings from the cache",
+        name,
+        PART_NAMES[INDEX(p)]
+      );
+      // A cache with the strings of other encodings has the same strings.
+      nk_strings_t shared = {0, 0, NULL};
+      CHECK(
+        nk_encoding_string_prop_strings_cached(enc, m, p, shared_cache, &shared) == NK_SUCCESS &&
+          shared.count == got->count && shared.size == got->size &&
+          memcmp(shared.data, got->data, got->size * sizeof(uint32_t)) == 0,
+        "%s %s: other strings from the shared cache",
+        name,
+        PART_NAMES[INDEX(p)]
+      );
     }
     check_out_of_range(enc, m, name);
     if (!ok) {
+      nk_prop_cache_free(cache);
       continue;
     }
 
@@ -336,10 +580,12 @@ static void test_strings(const void* arg) {
     }
     check_union(name, lists);
 
-    const ink_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
     if (cs->kind == INK_CHARSET_KIND_MAPPED) {
       // With Unicode codes too (the carriers' UTF-8): their emoji are more codes of the characters.
       check_mapped(name, cs, valid, lists);
+      if (built) {
+        check_built(name, cs, valid, lists);
+      }
     } else if (unicode_codes) {
       for (nk_string_prop_t p = NK_MIN_STRING_PROP; p <= NK_MAX_STRING_PROP; p++) {
         nk_strings_t uni = unicode_strings(p);
@@ -355,7 +601,9 @@ static void test_strings(const void* arg) {
       // The Unicode charset limited to ASCII: no string of emoji fits.
       CHECK(lists[INDEX(NK_STRING_PROP_RGI_EMOJI)].count == 0, "%s: strings in a charset of ASCII", name);
     }
+    nk_prop_cache_free(cache);
   }
+  nk_prop_cache_free(shared_cache);
 }
 
 void string_props_invariants_register(test_add_fn_t add) {

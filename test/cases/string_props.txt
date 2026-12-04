@@ -17,7 +17,10 @@
 #   encoding has the strings all of whose characters have codes, as every
 #   string of codes mapped to one (a character may have several codes), and
 #   the codes mapped to one of them as strings of one code.
+# - The strings are static data, but those of the consistent mode of the
+#   carriers' UTF-8, which are built into a cache (derived).
 #
+#     string_prop_kind ENCODING NAME [mode=] => unsupported | static | derived
 #     string_prop_count ENCODING NAME [mode=] => N | ERROR
 #     string_prop_has ENCODING NAME CODES [mode=] => BOOL | ERROR
 #     string_prop_max_len ENCODING NAME [mode=] => N | ERROR
@@ -51,6 +54,7 @@ string_prop_id RGI_Emoji => 32774
 # Unicode
 # ---------------------------------------------------------------------------
 
+string_prop_kind @unicode @all mode=compat,consistent => static
 string_prop_count @unicode Basic_Emoji mode=compat,consistent => 1409
 string_prop_count @unicode Emoji_Keycap_Sequence mode=compat,consistent => 12
 string_prop_count @unicode RGI_Emoji_Flag_Sequence mode=compat,consistent => 259
@@ -100,6 +104,7 @@ string_prop_has @unicode Basic_Emoji,RGI_Emoji_Modifier_Sequence 1F468+200D+1F46
 # The compat mode of the encodings of other codes: not available
 # ---------------------------------------------------------------------------
 
+string_prop_kind @no_emoji,@carriers,GB18030,US-ASCII,ASCII-8BIT,EUC-TW,Emacs-Mule @all => unsupported
 string_prop_count @no_emoji,@carriers,GB18030,US-ASCII,ASCII-8BIT,EUC-TW,Emacs-Mule @all => unsupported_char_property
 string_prop_has Shift_JIS RGI_Emoji 23 => unsupported_char_property
 # Shift_JIS-2004 has its consistent charset in the compat mode too, but not
@@ -112,6 +117,7 @@ string_prop_count Shift_JIS-2004 @all mode=compat => unsupported_char_property
 
 # No character of emoji presentation, and no U+FE0F: no string (a keycap of
 # Shift_JIS lacks U+FE0F and U+20E3).
+string_prop_kind @no_emoji,@carriers,GB18030,US-ASCII,ASCII-8BIT @all mode=consistent => static
 string_prop_count @no_emoji,US-ASCII,ASCII-8BIT @all mode=consistent => 0
 string_prop_has Shift_JIS,Windows-31J,US-ASCII Emoji_Keycap_Sequence,RGI_Emoji 23+FE0F+20E3 mode=consistent => false
 
