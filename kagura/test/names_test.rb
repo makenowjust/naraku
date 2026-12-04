@@ -4,15 +4,16 @@ require_relative '../../test/test_helper'
 require 'kagura'
 
 # The names written in a pattern (`\p{...}`, `\N{...}`), resolved when the
-# reference implementation compiles the pattern.
+# reference implementation compiles the pattern. The patterns are compiled
+# under `(*character_names)` unless a test says otherwise.
 class KaguraNamesTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
   UTF_16LE = Naraku::Encoding::UTF_16LE
   SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
   ASCII_8BIT = Naraku::Encoding::ASCII_8BIT
 
-  def compile(pattern, enc = UTF_8, **)
-    Kagura::Regexp.new(pattern.b, enc, **)
+  def compile(pattern, enc = UTF_8, character_names: true, **)
+    Kagura::Regexp.new(pattern.b, enc, character_names:, **)
   end
 
   def assert_compile_error(message, pattern, enc = UTF_8, **)
@@ -74,6 +75,14 @@ class KaguraNamesTest < Minitest::Test
   # ----------------------------------------------------------------------
   # Names of characters
   # ----------------------------------------------------------------------
+
+  # Without `(*character_names)`, `\N` is an unknown escape, and `{...}` is
+  # the characters after it.
+  def test_char_name_without_character_names
+    assert_search [[0, 23]], '\N{LATIN SMALL LETTER A}', 'N{LATIN SMALL LETTER A}', character_names: false
+    assert_search nil, '\N{LATIN SMALL LETTER A}', 'a', character_names: false
+    assert_search [[0, 1]], '(*character_names)\N{LATIN SMALL LETTER A}', 'a', character_names: false
+  end
 
   # A character of `\N{...}` joins the literals next to it: `s` and `s` are
   # one run, which reads `ß` under `i`.

@@ -48,8 +48,8 @@ class KaguraEncodingsTest < Minitest::Test
   # makes a pattern fixed to its encoding, unless the charset is the
   # consistent one.
   def test_char_names_by_charset
-    assert_predicate compile('\N{LATIN SMALL LETTER A}', UTF_8), :fixed_encoding?
-    refute_predicate compile('(*unicode_consistent)\N{LATIN SMALL LETTER A}', UTF_8), :fixed_encoding?
+    assert_predicate compile('\N{LATIN SMALL LETTER A}', UTF_8, character_names: true), :fixed_encoding?
+    refute_predicate compile('(*unicode_consistent)\N{LATIN SMALL LETTER A}', UTF_8, character_names: true), :fixed_encoding?
   end
 
   # A pattern whose encoding is not fixed reads a string in its encoding: the

@@ -1900,9 +1900,9 @@ static nk_error_t skip_group_option_in_error(nk_parser_t* parser, int8_t width, 
 /**
  * Lexes an escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
  * `\o`, `\pL`, `\ka`, `\80`, `[\R]`, `\y` without
- * `(*grapheme_cluster_boundaries)`), after the letter `code`: the letter
- * itself with a warning, or an error under `(*strict_escapes)`. The letters
- * are kept for new escapes.
+ * `(*grapheme_cluster_boundaries)`, `\N` without `(*character_names)`), after
+ * the letter `code`: the letter itself with a warning, or an error under
+ * `(*strict_escapes)`. The letters are kept for new escapes.
  */
 static nk_error_t lex_unknown_escape(nk_parser_t* parser, uint32_t code, token_t* out_token) {
   if (parser->strict_escapes) {
@@ -1996,9 +1996,9 @@ static nk_error_t lex_char_prop_escape(nk_parser_t* parser, uint32_t code, token
 }
 
 /**
- * Lexes the name of a character `\N{...}` (e.g., `\N{LATIN SMALL LETTER A}`),
- * after `\N{`. Spaces are a part of the name, also under `x`. The name is
- * left as it is written (not looked up by the parser).
+ * Lexes the name of a character `\N{...}` (e.g., `\N{LATIN SMALL LETTER A}`)
+ * under `(*character_names)`, after `\N{`. Spaces are a part of the name, also
+ * under `x`. The name is left as it is written (not looked up by the parser).
  */
 static nk_error_t lex_char_name_escape(nk_parser_t* parser, token_t* out_token) {
   const uint8_t* name_bytes = parser->pattern_bytes;
@@ -2164,7 +2164,9 @@ static nk_error_t lex_escaped_token_common(
     return lex_char_prop_escape(parser, code, out_token);
   }
 
-  if (code == 'N' || code == 'x') {
+  // `\N{...}` is a name only under `(*character_names)`; otherwise `\N` is an
+  // unknown escape, and `{...}` the characters after it.
+  if ((code == 'N' && parser->character_names) || code == 'x') {
     bool has_brace = false;
     nk_error_t err = consume_escape_brace(parser, &has_brace);
     if (err != NK_SUCCESS) {
@@ -2318,6 +2320,8 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
     kind = SWITCH_GRAPHEME_CLUSTER_BOUNDARIES;
   } else if (ascii_word_equals(name, name_len, name_fits, "strict_assertion_quantifiers")) {
     kind = SWITCH_STRICT_ASSERTION_QUANTIFIERS;
+  } else if (ascii_word_equals(name, name_len, name_fits, "character_names")) {
+    kind = SWITCH_CHARACTER_NAMES;
   } else if (ascii_word_equals(name, name_len, name_fits, "case_fold")) {
     kind = SWITCH_CASE_FOLD;
   } else if (ascii_word_equals(name, name_len, name_fits, "case_fold_locale")) {
