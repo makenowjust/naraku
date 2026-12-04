@@ -69,7 +69,7 @@ bool nk_scheme_can_be_non_first_byte(nk_scheme_t s, uint8_t b) {
     case NK_SCHEME_UTF_8:
       return (b & 0xC0) == 0x80;
     case NK_SCHEME_SHIFT_JIS:
-      return ink_scheme_shift_jis_second_bytes[b] == 2;
+      return nk_scheme_shift_jis_second_bytes[b] == 2;
     case NK_SCHEME_WTF_8:
       return (b & 0xC0) == 0x80;
     case NK_SCHEME_CESU_8:

@@ -45,6 +45,10 @@ rows_program="$out/utf_8_trans_rows-$name"
 rm -f "$rows_program"
 
 defines="-DPROOF_SCHEME=NK_SCHEME_$scheme -DPROOF_UTF_8_TRANS_ROWS=$rows"
+# CBMC preprocesses with the host compiler, which has
+# __builtin_expect_with_probability, but has no model of it. The hint of
+# NARAKU_PROBABLY (naraku/common.h) changes only the layout of the code.
+defines="$defines -DNARAKU_PROBABLY(cond)=(cond)"
 if [ "$bound" != any ]; then
   defines="$defines -DPROOF_BOUND=$bound"
 fi

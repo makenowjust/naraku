@@ -67,4 +67,18 @@
 #endif
 #endif
 
+// NARAKU_PROBABLY(cond): `cond` holds more often than not, and the other
+// branch is common too. In the inline decoders, it puts the path of `cond`
+// first, falling through to its own return, and keeps a return on each of the
+// other paths: with NARAKU_LIKELY, GCC makes them jump to the return of
+// `cond` instead, one more taken branch for each of them.
+#if !defined(NARAKU_PROBABLY) && defined(__has_builtin)
+#if __has_builtin(__builtin_expect_with_probability)
+#define NARAKU_PROBABLY(cond) __builtin_expect_with_probability(!!(cond), 1, 0.6)
+#endif
+#endif
+#if !defined(NARAKU_PROBABLY)
+#define NARAKU_PROBABLY(cond) (cond)
+#endif
+
 #endif  // NARAKU_COMMON_H
