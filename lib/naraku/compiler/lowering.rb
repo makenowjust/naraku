@@ -18,8 +18,20 @@ module Naraku
       # (`INK_MEMO_MAX_KEYS`).
       MAX_MEMO_KEYS = (1 << 32) - 1
 
-      def initialize(ir)
+      # The default of the most keys of the memo points for each position of a
+      # program that takes a linear time (a limit of compiling, to be in
+      # `nk_pattern_limits_t` with the compiler in C): 32 bytes of the memo
+      # table for each byte of the string.
+      DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR = 256
+
+      # The instructions that push a choice for the matching from the
+      # instruction they go to (the others push a choice for a lookaround or
+      # an absence operator).
+      CHOICES = %i[push repeat_greedy repeat_lazy].map { OPCODES.fetch(it)[0] }.freeze
+
+      def initialize(ir, max_linear_memo_keys_per_char: DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR)
         @ir = ir
+        @max_linear_keys = max_linear_memo_keys_per_char
         @memo_parts = MemoPoints.new(ir).points
         # The memo points: `[index of the instruction, block]`.
         @memo = []
@@ -49,23 +61,48 @@ module Naraku
 
       # The memo points: `[points, parts, keeps]` (see `Naraku::Program.new`).
       # The points beyond the most keys of a program are not memoized.
+      #
+      # The program keeps the memo table (it takes a linear time, its
+      # `linear_time?`) if each instruction that pushes a choice is a memo
+      # point, whose keys have no groups, the keys of all the points are at
+      # most `max_linear_memo_keys_per_char`, and the pattern has no call,
+      # absence operator, back reference nor condition. A point skipped while
+      # the iteration of a repetition began at the position is reached from
+      # a key of the head of the repetition (after an iteration that was not
+      # empty) a number of times bounded by the pattern: the empty iterations
+      # in a row are.
       def memo
         points = []
         parts = []
         keys = 0
+        linear = linear_constructs?
         @memo.each do |pc, block|
           block_parts, look, captures = @memo_parts[block]
           n = MemoPoints.keys(block_parts, look)
-          next if n > MAX_MEMO_KEYS - keys
+          if n > MAX_MEMO_KEYS - keys
+            linear = false
+            next
+          end
 
           keys += n
+          linear &&= block_parts.none? { it[0] == MemoPoints::GROUP }
           points.push(pc, parts.size / 3, block_parts.size, look && @look_ends.fetch(look), captures)
           parts.concat(block_parts.flatten)
         end
-        [points, parts, false]
+        linear &&= points.size / 5 == @insns.count { CHOICES.include?(it[0]) } && keys <= @max_linear_keys
+        [points, parts, linear]
       end
 
       private
+
+      # Whether the pattern has no call, absence operator, back reference nor
+      # condition.
+      def linear_constructs?
+        @ir.blocks.none? do |block|
+          %i[call absence if_set if_set_level].include?(block.term[0]) ||
+            block.ops.any? { it[0].start_with?('back_ref') }
+        end
+      end
 
       # The order of the blocks: each one is followed, if it can be, by the
       # block it goes to first (the first branch, the body of a repetition,

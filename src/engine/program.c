@@ -546,3 +546,7 @@ void ink_program_free(ink_program_t* prog) {
 size_t ink_program_num_captures(const ink_program_t* prog) {
   return prog->num_captures;
 }
+
+bool ink_program_linear_time(const ink_program_t* prog) {
+  return prog->memo_keeps;
+}

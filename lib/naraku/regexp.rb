@@ -88,6 +88,10 @@ module Naraku
     # The program for `enc` (for the tests).
     def program(enc = @enc) = @programs[enc] ||= compile(enc) # :nodoc:
 
+    # Whether a matching takes a time linear in the length of the string
+    # (`Regexp.linear_time?`).
+    def linear_time? = program.linear_time?
+
     # The match of `string` in the encoding `enc` from `pos` exactly, or
     # `nil`. `\G` matches at `begin_of_matching`.
     def match_at(string, enc, pos, begin_of_matching: pos)

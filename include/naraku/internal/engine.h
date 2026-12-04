@@ -290,6 +290,12 @@ void ink_program_free(ink_program_t* prog);
 /** The number of the groups of the program (the group 0 not counted). */
 size_t ink_program_num_captures(const ink_program_t* prog);
 
+/**
+ * Whether a matching by the program takes a time linear in the length of
+ * the string: it keeps its memo table (`memo_keeps`).
+ */
+bool ink_program_linear_time(const ink_program_t* prog);
+
 /** The number of the opcodes. */
 size_t ink_insn_count(void);
 

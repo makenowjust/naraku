@@ -45,6 +45,16 @@ encoding
 
 Defined in `ext/naraku/engine.c` (`program_encoding`).
 
+### `#linear_time?`
+
+```ruby
+linear_time?
+```
+
+(No description.)
+
+Defined in `ext/naraku/engine.c` (`program_linear_time_p`).
+
 ### `#match_at`
 
 ```ruby
@@ -86,6 +96,7 @@ Defined in `ext/naraku/engine.c` (`program_search`).
 - `INSNS`
 - `.new`
 - `#encoding`
+- `#linear_time?`
 - `#match_at`
 - `#num_captures`
 

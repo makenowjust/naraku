@@ -1,0 +1,121 @@
+# frozen_string_literal: true
+
+require_relative '../test_helper'
+
+# Checks the memo table of the matching: the matching with it from the
+# beginning of each search is the same as without it, the backtracks that
+# grow exponentially without it do not, and which programs keep it (take a
+# linear time).
+class EngineMemoTest < Minitest::Test
+  ENC = Naraku::Encoding::UTF_8
+
+  # Patterns whose memo points are in atomic groups and lookarounds, read
+  # back references and conditions, and whose repetitions may be empty.
+  PATTERNS = [
+    '(?>(a|ab)(c|bcd))(d*)',
+    '\A(?:(?>a|ab)b)*c',
+    '\A(?:(?!(?:a|a)*c)a)*b',
+    '\A(?:(?=(?:a|a)*b)a)*',
+    '\A(?:(?>(?:a|a)*)b|a)*c',
+    '(?>(?:a|aa)*)a',
+    '(?>(?:a|aa)*?)b',
+    '\A(?:(?>(?:x|xx)+y)|x)*z',
+    '(?<=(?:a|a)*b)c',
+    '(?<!(?:a|ab)*c)d',
+    '\A(?>(?:(?>a|aa)|b)*)c',
+    '\A(?:a(?=(?:b|bb)*c))*',
+    '(?>(?:(?!b)a|a)*)b',
+    '\A(?:(?:a|a)(?>b|bc)c)*d',
+    '\A(?:a++|a)*b',
+    '\A(?:(?:a|a)*+b|a)*c',
+    '(?>(?:a|ab)(?:c|bc))*d',
+    '\A(?:(?=((?:a|a)*)(b)?)a)*c',
+    '\A(?:(?=(a|ab)(c|bc)?)\w)*d',
+    '\A(?:(?=(a)|(b))\w)*',
+    '\A(?:(?=((a)|(a))(b|))a)*(c)',
+    '(?<=((?:a|a)*)b)c',
+    '\A(?:(?=(?>(a)|(ab))(b))\w)*',
+    '\A(?:(?=(?:(a)|(a))*b)a)*b',
+    '(?<=(a|ab)(c|bc))d',
+    '\A(?:(?<=(?:(a)|(b))*)\w)*c',
+    '\A(?:(?=((?:(a)|a)*)(?:b|))a)*c',
+    '\A(?:(?<=((?:a|a)*))a)*c',
+    '\A(?:(?<=((?:(a)|a)*))\w)*c',
+    '\A(?:(?=(a|a)*(?=(b|b)*c))\w)*',
+    '\A(?:(?=((?:a|a)*)(?<=((?:a|a)*)))\w)*c',
+    '(?<=((?:(a)|b)*?)c)\w',
+    '(a|b)*\1',
+    '(?:(a)|b)*(?(1)c|d)',
+    '\A((?:a|a)*?)\1\1c',
+    '(?:(a)|(b))*(?(1)\1|\2)c',
+    '\A(?:(a)(?=\1)|a)*b',
+    '(?<n>a)|(?<n>b)(?:c|d)*\k<n>',
+    '\A(?:(?>(a)|ab)\1)*c',
+    '\A(?:(?=(a+))\1b|a)*c',
+    '(?i)(a|b)*\1',
+    '(?<=(a|b)(?:c|d)*\1)e',
+    '\A(?:((?:a|a)*)b\1)*c',
+    '(?:()|a)*b',
+  ].freeze
+
+  STRINGS = ['', 'a', 'ab', 'aa', 'abc', 'abcd', 'aab', 'aaab', 'aaaa', 'aaaac', 'aaaaab', 'xxxxz', 'xxyxz', 'abcabcd',
+             'aaaaaaaaaaaab', 'abcbcd', 'abcbcbcd', 'aaabaaac', 'ababababd', 'abba', 'aabaabc', 'acdce', 'bdbde',
+             'aAbB', 'adcd', 'abac'].freeze
+
+  PATTERNS.each_with_index do |source, i|
+    define_method("test_same_with_memo_#{i}") do
+      regexp = Naraku::Regexp.new(source.b, ENC)
+      STRINGS.each do |string|
+        expected = search(regexp, string, :never)
+        assert_equal expected, search(regexp, string, :always), "#{source} on #{string.inspect}, always"
+        assert_equal expected, search(regexp, string, :auto), "#{source} on #{string.inspect}, auto"
+      end
+    end
+  end
+
+  # The backtracks of these grow exponentially in the length without the
+  # memo table, beyond the limit of the steps.
+  EXPONENTIAL = [
+    '\A(?:a|a)*b',
+    '\A(?=(?:a|a)*b)',
+    '\A(?!(?:a|a)*b)c',
+    '\A(?:(?>a|a)(?:a|a))*b',
+    '\A(?=((a|a)*)b)',
+    '\A(?:(a|a)*)*\1b',
+    '\A(?:(a)|a)*(?(1)b|c)',
+    '\A(?:(a?)|(a?)|a)*c',
+  ].freeze
+
+  EXPONENTIAL.each_with_index do |source, i|
+    define_method("test_exponential_#{i}") do
+      regexp = Naraku::Regexp.new(source.b, ENC)
+      assert_equal :no_match, search(regexp, 'a' * 200, :auto), source
+    end
+  end
+
+  def test_linear_time
+    {
+      'a' => true, 'a*b' => true, '(a|b)*c' => true, '(?:a|a)*b' => true, '\A(?:(a)|b)*c' => true,
+      '(?>a|ab)*c' => true, '(?=a|b)' => true, '(?=((?:a|a)*)b)' => true, '(?<=(a|b)c)d' => true,
+      '(a|)*' => true, 'a{1,100}' => true, '(a)\1' => false, '(a)?(?(1)b|c)' => false, '(?<x>a|b)\g<x>' => false,
+      '(?~abc)' => false, '(?:a{0,30}){0,30}' => false
+    }.each do |source, expected|
+      assert_equal expected, Naraku::Regexp.new(source.b, ENC).linear_time?, source
+    end
+  end
+
+  def test_linear_time_by_the_keys_of_a_position
+    parser = Naraku::Parser.new(ENC, '(?:a{0,30}){0,30}'.b)
+    tree = parser.parse
+    assert Naraku::Compiler.compile(parser, tree, ENC, max_linear_memo_keys_per_char: 1 << 20).linear_time?
+  end
+
+  private
+
+  # The match of `string` (its range and its captures), or `:no_match`.
+  def search(regexp, string, memo_mode)
+    regexp.memo_mode = memo_mode
+    match = regexp.search(string, ENC)
+    match ? [match.range, match.captures] : :no_match
+  end
+end

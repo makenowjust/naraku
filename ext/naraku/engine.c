@@ -381,6 +381,10 @@ static VALUE program_num_captures(VALUE self) {
   return SIZET2NUM(ink_program_num_captures(program_get(self)->prog));
 }
 
+static VALUE program_linear_time_p(VALUE self) {
+  return ink_program_linear_time(program_get(self)->prog) ? Qtrue : Qfalse;
+}
+
 static VALUE program_encoding(VALUE self) {
   return program_get(self)->enc;
 }
@@ -414,6 +418,7 @@ void Init_naraku_engine(void) {
   rb_define_method(naraku_cProgram, "search", program_search, 3);
   rb_define_method(naraku_cProgram, "match_at", program_match_at, 3);
   rb_define_method(naraku_cProgram, "num_captures", program_num_captures, 0);
+  rb_define_method(naraku_cProgram, "linear_time?", program_linear_time_p, 0);
   rb_define_method(naraku_cProgram, "encoding", program_encoding, 0);
   rb_define_const(naraku_cProgram, "INSNS", insns_table());
 }

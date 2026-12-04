@@ -12,16 +12,18 @@ module Naraku
   class Compiler
     # Compiles the tree `tree` of `parser` for `enc`. An error of the pattern
     # is a `Naraku::ParseError`; a construction that the compiler does not
-    # have yet is a `NotImplementedError`.
-    def self.compile(parser, tree, enc) = new(parser, enc).compile(tree)
+    # have yet is a `NotImplementedError`. The options are those of
+    # `Lowering.new`.
+    def self.compile(parser, tree, enc, **) = new(parser, enc, **).compile(tree)
 
-    def initialize(parser, enc)
+    def initialize(parser, enc, **options)
       @parser = parser
       @enc = enc
+      @options = options
     end
 
     def compile(tree) # :nodoc:
-      Program.new(*Lowering.new(build(tree)).lower(@enc))
+      Program.new(*Lowering.new(build(tree), **@options).lower(@enc))
     end
 
     # The IR of the tree (for the tests).

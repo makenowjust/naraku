@@ -78,6 +78,17 @@ Whether the encoding of the pattern is fixed (see the class).
 
 Defined in `lib/naraku/regexp.rb`.
 
+### `#linear_time?`
+
+```ruby
+linear_time?
+```
+
+Whether a matching takes a time linear in the length of the string
+(`Regexp.linear_time?`).
+
+Defined in `lib/naraku/regexp.rb`.
+
 ### `#match_at`
 
 ```ruby

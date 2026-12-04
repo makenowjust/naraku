@@ -23,19 +23,20 @@ encodings from [`Naraku::Encoding`](Encoding.md).
 ### `.compile`
 
 ```ruby
-compile(parser, tree, enc)
+compile(parser, tree, enc, **)
 ```
 
 Compiles the tree `tree` of `parser` for `enc`. An error of the pattern
 is a [`Naraku::ParseError`](ParseError.md); a construction that the compiler does not
-have yet is a `NotImplementedError`.
+have yet is a `NotImplementedError`. The options are those of
+`Lowering.new`.
 
 Defined in `lib/naraku/compiler.rb`.
 
 ### `.new`
 
 ```ruby
-new(parser, enc)
+new(parser, enc, **options)
 ```
 
 (No description.)
