@@ -118,3 +118,9 @@ bundle exec rake format       # format:c (clang-format) and format:ruby (RuboCop
 This project is licensed under the BSD License. See the [LICENSE](LICENSE) file for details.
 
 Some code snippets are derived from Oniguruma, Onigmo and Ruby, which are also BSD-licensed. See the [COPYRIGHT](COPYRIGHT) file for details.
+
+The mapping tables in `tools/compat/mappings/` and the files generated from them and from the Unicode Character
+Database (`src/encoding/**/generated/` and others) are third-party data under their own terms: the Unicode License
+v3, the WHATWG Encoding Standard's CC BY 4.0 (BSD 3-Clause for its portions in source code), and the terms of the
+other sources. The [COPYRIGHT](COPYRIGHT) file lists each source, its copyright notice and its terms, and the files
+it covers.

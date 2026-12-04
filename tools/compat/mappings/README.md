@@ -96,9 +96,13 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 | `JAPANESE.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/JAPANESE.TXT (Mac OS Japanese, version c02 2005-04-05) | 2026-11-26T03:27Z | `a0443474f88dd56c8de52189b8c07c9098b77a396607afe46ed05ff1e8356af4` |
 | `rfc1456.txt` | https://www.rfc-editor.org/rfc/rfc1456.txt (RFC 1456, VISCII; "Distribution of this memo is unlimited") | 2026-11-26T06:08Z | `4bd921e49d84cf4e265ae8eb201f87fbe9ea596943464605b3010b634bf6f87d` |
 
-The files of the WHATWG Encoding Standard are under its license (CC BY 4.0). The files of
-unicode.org are © Unicode, Inc. See the terms of use noted in each
-file (https://www.unicode.org/terms_of_use.html). The files of x0213.org are
+The copyright notices and the terms of these files, and of the files generated
+from them, are in `COPYRIGHT` at the top of the repository. The files of the
+WHATWG Encoding Standard are under its license (CC BY 4.0). The files of
+unicode.org are under the Terms of Use of Unicode
+(https://www.unicode.org/terms_of_use.html) and the notices in each file; the
+tables of `VENDORS/MICSFT` and `VENDORS/APPLE` are Microsoft's and Apple's
+(© Apple Computer, Inc.). The files of x0213.org are
 distributed under the terms noted in each file. The files of `eucjp-ms/` are the
 tables of TOG/JVC CDE/Motif Technical WG (the appendix of "日本語 EUC・シフト JIS
 と UCS とのコード変換仕様", archived at
