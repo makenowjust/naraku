@@ -77,7 +77,8 @@ test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const 
     i += len;
     boundary[i] = true;
   }
-  if (nk_encoding_grapheme_next(enc, m, &state, p + n, 0) != 0) {
+  // (`p` may be NULL for the empty text, to which no offset is added.)
+  if (nk_encoding_grapheme_next(enc, m, &state, n == 0 ? p : p + n, 0) != 0) {
     DISAGREE("next at the end is not 0");
   }
   size_t clusters = 0;
@@ -161,7 +162,9 @@ test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const 
     bool b_ = nk_encoding_grapheme_is_boundary(enc, m, p, n, q_, (cache));         \
     size_t nb_ = nk_encoding_grapheme_next_boundary(enc, m, p, n, q_, (cache));    \
     size_t pb_ = nk_encoding_grapheme_prev_boundary(enc, m, p, n, q_, (cache));    \
-    if (b_ != boundary[q_] || nb_ != next_of[q_] || pb_ != prev_of[q_]) {          \
+    size_t next_ = next_of[q_];                                                    \
+    size_t prev_ = prev_of[q_];                                                    \
+    if (b_ != boundary[q_] || nb_ != next_ || pb_ != prev_) {                      \
       free(next_of);                                                               \
       free(prev_of);                                                               \
       DISAGREE(                                                                    \
@@ -171,9 +174,9 @@ test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const 
         b_,                                                                        \
         boundary[q_],                                                              \
         nb_,                                                                       \
-        next_of[q_],                                                               \
+        next_,                                                                     \
         pb_,                                                                       \
-        prev_of[q_]                                                                \
+        prev_                                                                      \
       );                                                                           \
     }                                                                              \
   } while (0)
@@ -473,7 +476,7 @@ static void test_grapheme(const void* arg) {
     char name[128];
     snprintf(name, sizeof(name), "%s (%s)", te->name, m == NK_CHARSET_COMPAT ? "compat" : "consistent");
     code_pool_t pool = code_pool(enc, m);
-    test_rng_t rng = test_rng_new(0x6772617068656D65ULL ^ (uint64_t)mi);
+    test_rng_t rng = test_rng_new(UINT64_C(0x6772617068656D65) ^ (uint64_t)mi);
     size_t texts = test_by_depth(60, 400, 4000);
     for (size_t t = 0; t < texts; t++) {
       random_text(&buf, &rng, enc, &pool, test_rng_range(&rng, 0, 40));

@@ -972,7 +972,9 @@ NARAKU_INLINE size_t copy_run(
   if (end - span > cap - *written) {
     end = last_boundary(scheme, params, src, n, span, span + (cap - *written));
   }
-  memcpy(dst + *written, src + span, end - span);
+  if (end > span) {  // `dst` and `src` may be NULL with nothing to copy
+    memcpy(dst + *written, src + span, end - span);
+  }
   *written += end - span;
   return end;
 }
