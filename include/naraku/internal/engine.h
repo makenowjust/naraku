@@ -100,12 +100,12 @@ typedef struct {
  */
 typedef enum {
   /**
-   * The number of the iterations of the repetition `repeat` (of the current
+   * The number of the iterations of the repetition `index` (of the current
    * frame), up to `radix - 1`: a larger number is taken as `radix - 1`.
    */
   INK_MEMO_COUNT,
   /**
-   * Whether the current iteration of the repetition `repeat`, which checks
+   * Whether the current iteration of the repetition `index`, which checks
    * its iterations for emptiness, began at the position. The parts of this
    * kind of a point are one part of the key, the number of those whose
    * iteration began there: the repetitions are nested, so that the
@@ -118,28 +118,54 @@ typedef enum {
    * position.
    */
   INK_MEMO_EMPTY_SKIP,
+  /**
+   * Not a part of the key: the atomic group `index` is around the point (in
+   * its lookaround, if any). These of a point are from the outermost.
+   */
+  INK_MEMO_ATOMIC,
 } ink_memo_kind_t;
 
 /** A part of the key of a memo point. */
 typedef struct {
   /** `ink_memo_kind_t`. */
   uint32_t kind;
-  uint32_t repeat;
+  /** The repetition, or the atomic group. */
+  uint32_t index;
   /** The number of the values of the part (`INK_MEMO_COUNT`, at least 1). */
   uint32_t radix;
 } ink_memo_ctx_t;
 
 /**
  * A memo point: an instruction that pushes a choice (PUSH, REPEAT_GREEDY or
- * REPEAT_LAZY), from which the matching does not succeed if it did not the
- * first time from the same key (the point, the position, and the parts of
- * the key `num_ctxs` from `ctx_begin` in the parts of the program): the
- * matching from the point depends on nothing else.
+ * REPEAT_LAZY), from which the matching goes as it did the first time from
+ * the same key (the point, the position, and the parts of the key
+ * `num_ctxs` from `ctx_begin` in the parts of the program): the matching
+ * from the point depends on nothing else.
+ *
+ * The memo table records how the matching from a key went, when it is
+ * known: it failed there, it failed below the beginning of the `i`-th
+ * atomic group around the point (one that it went to the end of), or it
+ * went to the end of the lookaround around the point (the innermost). The
+ * matching that reaches the key again does the same. Out of the atomic
+ * groups and the lookarounds, the matching from a key is known to fail
+ * when it reaches the key: it would have ended otherwise.
  */
 typedef struct {
   uint32_t pc;
   uint32_t ctx_begin;
   uint32_t num_ctxs;
+  /**
+   * The end of the lookaround around the point (its LOOK_END or
+   * NEG_LOOK_END), or `INK_NO_MEMO`.
+   */
+  uint32_t look_end;
+  /**
+   * Whether the matching from the point to the end of its lookaround (a
+   * positive one) may set groups, by captures and not by calls: the record
+   * of a key that went to the end also has the values of the groups that
+   * the matching from it set, which a matching that reaches it again sets.
+   */
+  uint32_t look_captures;
 } ink_memo_point_t;
 
 /**
@@ -219,6 +245,11 @@ typedef struct ink_program {
   uint32_t* memo_of_pc;
   /** The first key of each memo point. */
   size_t* memo_bases;
+  /**
+   * The keys of each value of each memo point: the bits of its records (the
+   * keys of the point are those of its parts times these).
+   */
+  uint32_t* memo_value_bits;
   /** What each part of the keys adds to the key for a value of 1. */
   size_t* memo_strides;
   /** The number of the keys of all the memo points (for each position). */

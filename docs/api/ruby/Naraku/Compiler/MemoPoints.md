@@ -12,7 +12,8 @@ so that a matching that reaches a key again fails there, as it did the
 first time.
 
 The parts are of the repetitions whose ends the matching from the point
-reaches: those around it, and the one it is the head of.
+reaches: those around it (in its lookaround, if any), and the one it is
+the head of.
 
 - The number of the iterations, if the repetition has a lower or an
   upper bound: up to the upper bound, or up to the lower one without an
@@ -23,12 +24,30 @@ reaches: those around it, and the one it is the head of.
   groups when the iterations began: the point is not memoized while the
   iteration (or, at its head, the previous one) began at the position.
 
-A point is not memoized (for now) in an atomic group, a lookaround, the
-X of an absence operator or a subroutine of a call, where the matching
-from it depends on more, nor in a pattern whose matching reads the
-groups (a back reference, a condition).
+In an atomic group or a lookaround, the matching from a point may go to
+the end of the atomic group, or of the lookaround, and the record tells
+which (`ink_memo_point_t`): the parts also have the atomic groups around
+the point, in its lookaround, if any (from the outermost), and the
+point has the lookaround, and whether the record also has the groups
+that the matching from the point set (in a positive lookaround whose
+contents may set a group).
+
+A point is not memoized (for now) in a positive lookaround whose
+contents have a call, the X of an absence operator or a subroutine of a
+call, where the matching from it depends on more, nor in a pattern
+whose matching reads the groups (a back reference, a condition).
 
 ## Constants
+
+### `ATOMIC`
+
+```ruby
+ATOMIC = 3
+```
+
+(No description.)
+
+Defined in `lib/naraku/compiler/memo_points.rb`.
 
 ### `COUNT`
 
@@ -74,7 +93,7 @@ Defined in `lib/naraku/compiler/memo_points.rb`.
 ### `UNMEMOIZED`
 
 ```ruby
-UNMEMOIZED = %i[atomic lookaround absence subroutine].freeze
+UNMEMOIZED = %i[absence subroutine].freeze
 ```
 
 The regions in which no point is memoized.
@@ -86,11 +105,13 @@ Defined in `lib/naraku/compiler/memo_points.rb`.
 ### `.keys`
 
 ```ruby
-keys(parts)
+keys(parts, look)
 ```
 
-The number of the keys of a point of the parts `parts`, for each
-position.
+The number of the keys of a point of the parts `parts` in the
+lookaround `look` (or `nil`), for each position: those of the parts,
+times the bits of the values (the atomic groups, the point, and the
+end of the lookaround).
 
 Defined in `lib/naraku/compiler/memo_points.rb`.
 
@@ -112,13 +133,15 @@ Defined in `lib/naraku/compiler/memo_points.rb` (`initialize`).
 points
 ```
 
-The parts of the key of each memo point (`[kind, repeat, radix]`), by
+The parts of the key of each memo point (`[kind, index, radix]`), its
+lookaround (or `nil`), and whether its record has the groups set, by
 its block.
 
 Defined in `lib/naraku/compiler/memo_points.rb`.
 
 ## Without a description
 
+- `ATOMIC`
 - `EMPTY`
 - `EMPTY_SKIP`
 - `.new`

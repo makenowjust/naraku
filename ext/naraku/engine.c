@@ -93,9 +93,10 @@ static const uint32_t* codes_of(VALUE arys, VALUE keep) {
 // (Arrays), `repeats` the lower and the upper bounds of each repetition and
 // whether its iterations are checked for emptiness, in a row (`nil` for no
 // upper bound), and `memo` the memo points: `[points, parts, keeps]`, the
-// instruction, the first part and the number of the parts of each point in
-// a row, the kind, the repetition and the radix of each part in a row, and
-// whether the memo table is kept.
+// instruction, the first part, the number of the parts, the end of the
+// lookaround (`nil` for none) and whether the groups set are recorded of
+// each point in a row, the kind, the index and the radix of each part in a
+// row, and whether the memo table is kept.
 static VALUE program_initialize(
   VALUE self,
   VALUE enc,
@@ -133,7 +134,7 @@ static VALUE program_initialize(
   Check_Type(memo_points, T_ARRAY);
   Check_Type(memo_ctxs, T_ARRAY);
   if (
-    RARRAY_LEN(insns) % 4 != 0 || RARRAY_LEN(repeats) % 3 != 0 || RARRAY_LEN(memo_points) % 3 != 0 ||
+    RARRAY_LEN(insns) % 4 != 0 || RARRAY_LEN(repeats) % 3 != 0 || RARRAY_LEN(memo_points) % 5 != 0 ||
     RARRAY_LEN(memo_ctxs) % 3 != 0
   ) {
     rb_raise(rb_eArgError, "the instructions, the repetitions or the memo points are cut");
@@ -146,7 +147,7 @@ static VALUE program_initialize(
   size_t num_sets = (size_t)RARRAY_LEN(sets);
   size_t num_group_lists = (size_t)RARRAY_LEN(group_lists);
   size_t num_repeats = (size_t)RARRAY_LEN(repeats) / 3;
-  size_t num_memo_points = (size_t)RARRAY_LEN(memo_points) / 3;
+  size_t num_memo_points = (size_t)RARRAY_LEN(memo_points) / 5;
   size_t num_memo_ctxs = (size_t)RARRAY_LEN(memo_ctxs) / 3;
   VALUE insns_v, strs_v, fold_strs_v, folds_v, sets_v, group_lists_v, repeats_v, memo_points_v, memo_ctxs_v;
   ink_insn_t* insn_buf = ALLOCV_N(ink_insn_t, insns_v, num_insns);
@@ -220,13 +221,16 @@ static VALUE program_initialize(
     repeat_buf[i].checks_empty = RTEST(RARRAY_AREF(repeats, (long)(3 * i + 2)));
   }
   for (size_t i = 0; i < num_memo_points; i++) {
-    memo_point_buf[i].pc = to_u32(RARRAY_AREF(memo_points, (long)(3 * i)));
-    memo_point_buf[i].ctx_begin = to_u32(RARRAY_AREF(memo_points, (long)(3 * i + 1)));
-    memo_point_buf[i].num_ctxs = to_u32(RARRAY_AREF(memo_points, (long)(3 * i + 2)));
+    memo_point_buf[i].pc = to_u32(RARRAY_AREF(memo_points, (long)(5 * i)));
+    memo_point_buf[i].ctx_begin = to_u32(RARRAY_AREF(memo_points, (long)(5 * i + 1)));
+    memo_point_buf[i].num_ctxs = to_u32(RARRAY_AREF(memo_points, (long)(5 * i + 2)));
+    VALUE look_end = RARRAY_AREF(memo_points, (long)(5 * i + 3));
+    memo_point_buf[i].look_end = NIL_P(look_end) ? INK_NO_MEMO : to_u32(look_end);
+    memo_point_buf[i].look_captures = RTEST(RARRAY_AREF(memo_points, (long)(5 * i + 4)));
   }
   for (size_t i = 0; i < num_memo_ctxs; i++) {
     memo_ctx_buf[i].kind = to_u32(RARRAY_AREF(memo_ctxs, (long)(3 * i)));
-    memo_ctx_buf[i].repeat = to_u32(RARRAY_AREF(memo_ctxs, (long)(3 * i + 1)));
+    memo_ctx_buf[i].index = to_u32(RARRAY_AREF(memo_ctxs, (long)(3 * i + 1)));
     memo_ctx_buf[i].radix = to_u32(RARRAY_AREF(memo_ctxs, (long)(3 * i + 2)));
   }
 

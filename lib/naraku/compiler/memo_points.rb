@@ -10,7 +10,8 @@ module Naraku
     # first time.
     #
     # The parts are of the repetitions whose ends the matching from the point
-    # reaches: those around it, and the one it is the head of.
+    # reaches: those around it (in its lookaround, if any), and the one it is
+    # the head of.
     #
     # - The number of the iterations, if the repetition has a lower or an
     #   upper bound: up to the upper bound, or up to the lower one without an
@@ -21,35 +22,48 @@ module Naraku
     #   groups when the iterations began: the point is not memoized while the
     #   iteration (or, at its head, the previous one) began at the position.
     #
-    # A point is not memoized (for now) in an atomic group, a lookaround, the
-    # X of an absence operator or a subroutine of a call, where the matching
-    # from it depends on more, nor in a pattern whose matching reads the
-    # groups (a back reference, a condition).
+    # In an atomic group or a lookaround, the matching from a point may go to
+    # the end of the atomic group, or of the lookaround, and the record tells
+    # which (`ink_memo_point_t`): the parts also have the atomic groups around
+    # the point, in its lookaround, if any (from the outermost), and the
+    # point has the lookaround, and whether the record also has the groups
+    # that the matching from the point set (in a positive lookaround whose
+    # contents may set a group).
+    #
+    # A point is not memoized (for now) in a positive lookaround whose
+    # contents have a call, the X of an absence operator or a subroutine of a
+    # call, where the matching from it depends on more, nor in a pattern
+    # whose matching reads the groups (a back reference, a condition).
     class MemoPoints
       # The kinds of the parts (`ink_memo_kind_t`).
       COUNT = 0
       EMPTY = 1
       EMPTY_SKIP = 2
+      ATOMIC = 3
 
       # The regions in which no point is memoized.
-      UNMEMOIZED = %i[atomic lookaround absence subroutine].freeze
+      UNMEMOIZED = %i[absence subroutine].freeze
 
       # The most keys of a point for each position: a point with more is not
       # memoized.
       MAX_KEYS_OF_POINT = 1 << 20
 
-      # The number of the keys of a point of the parts `parts`, for each
-      # position.
-      def self.keys(parts)
+      # The number of the keys of a point of the parts `parts` in the
+      # lookaround `look` (or `nil`), for each position: those of the parts,
+      # times the bits of the values (the atomic groups, the point, and the
+      # end of the lookaround).
+      def self.keys(parts, look)
         empty = parts.count { it[0] == EMPTY }
-        parts.select { it[0] == COUNT }.reduce(empty + 1) { |n, part| n * part[2] }
+        values = parts.count { it[0] == ATOMIC } + 1 + (look ? 1 : 0)
+        parts.select { it[0] == COUNT }.reduce((empty + 1) * values.bit_length) { |n, part| n * part[2] }
       end
 
       def initialize(ir)
         @ir = ir
       end
 
-      # The parts of the key of each memo point (`[kind, repeat, radix]`), by
+      # The parts of the key of each memo point (`[kind, index, radix]`), its
+      # lookaround (or `nil`), and whether its record has the groups set, by
       # its block.
       def points
         return {} if reads_groups?
@@ -59,8 +73,8 @@ module Naraku
           term = block.term
           next unless choice?(term)
 
-          parts = parts_of(block.region, term[0] == :repeat ? term[1] : nil)
-          result[i] = parts if parts && MemoPoints.keys(parts) <= MAX_KEYS_OF_POINT
+          point = point_of(block.region, term[0] == :repeat ? term[1] : nil)
+          result[i] = point if point && MemoPoints.keys(point[0], point[1]) <= MAX_KEYS_OF_POINT
         end
         result
       end
@@ -78,25 +92,33 @@ module Naraku
       end
 
       # The parts of the key of a point in `region`, the head of the
-      # repetition `head` (or `nil`), or `nil` if it is not memoized.
-      def parts_of(region, head)
+      # repetition `head` (or `nil`), its lookaround and whether its record
+      # has the groups set, or `nil` if it is not memoized.
+      def point_of(region, head)
         parts = []
+        atomics = []
         if head
           parts << count_part(head)
           parts << [EMPTY_SKIP, head, 1] if @ir.repeats[head][2] && @ir.repeat_sets_groups[head]
         end
         while region
           r = @ir.regions[region]
-          return nil if UNMEMOIZED.include?(r.kind)
+          case r.kind
+          when *UNMEMOIZED then return nil
+          when :lookaround
+            positive, sets_groups, calls = @ir.looks[r.data]
+            return nil if positive && calls
 
-          if r.kind == :repeat
+            return [parts.compact + atomics, r.data, positive && sets_groups]
+          when :atomic then atomics.unshift([ATOMIC, r.data, 0])
+          when :repeat
             k = r.data
             parts << count_part(k)
             parts << [@ir.repeat_sets_groups[k] ? EMPTY_SKIP : EMPTY, k, 1] if @ir.repeats[k][2]
           end
           region = r.parent
         end
-        parts.compact
+        [parts.compact + atomics, nil, false]
       end
 
       # The part of the number of the iterations of the repetition `k`, or

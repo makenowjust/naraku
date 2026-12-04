@@ -78,7 +78,8 @@ module Naraku
       Block = Struct.new(:ops, :term, :region)
       Region = Struct.new(:kind, :parent, :entry, :exit, :data)
 
-      attr_reader :blocks, :regions, :strs, :fold_strs, :folds, :sets, :group_lists, :repeats, :repeat_sets_groups
+      attr_reader :blocks, :regions, :strs, :fold_strs, :folds, :sets, :group_lists, :repeats, :repeat_sets_groups,
+                  :looks
       attr_accessor :num_atomics, :num_looks, :num_absences, :num_captures, :current_region
 
       def initialize
@@ -96,6 +97,7 @@ module Naraku
         @group_list_index = {}
         @repeats = []
         @repeat_sets_groups = []
+        @looks = []
         @num_atomics = 0
         @num_looks = 0
         @num_absences = 0
@@ -166,7 +168,10 @@ module Naraku
         @num_atomics - 1
       end
 
-      def new_look
+      # A lookaround: whether it is positive, whether its contents may set a
+      # group, and whether they have a call.
+      def new_look(positive, sets_groups, calls)
+        @looks << [positive, sets_groups, calls]
         @num_looks += 1
         @num_looks - 1
       end

@@ -38,9 +38,11 @@
  *   the memo table is used (`ink_memo_mode_t`, 3 as `INK_MEMO_NEVER`); bit
  *   4, whether the program keeps it; bits 5..6, its limit (the default, 0,
  *   64 or 4096 bytes);
- * - then each memo point: its instruction, and its number of parts (0..3), a
- *   byte each, then each part: its kind (one more for an invalid one), its
- *   repetition (0..3) and its radix (0..255), a byte each;
+ * - then each memo point: its instruction, its number of parts (0..3), its
+ *   end of a lookaround (255 for none) and whether the groups set are
+ *   recorded (0..2), a byte each, then each part: its
+ *   kind (one more for an invalid one), its index (0..3) and its radix
+ *   (0..255), a byte each;
  * - byte: the position to search from;
  * - the rest: the string, at most 64 bytes.
  */
@@ -170,10 +172,13 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     memo_points[i].pc = fuzz_byte(&in);
     memo_points[i].ctx_begin = (uint32_t)num_memo_ctxs;
     memo_points[i].num_ctxs = fuzz_below(&in, 4);
+    uint8_t look_end = fuzz_byte(&in);
+    memo_points[i].look_end = look_end == 255 ? INK_NO_MEMO : look_end;
+    memo_points[i].look_captures = fuzz_below(&in, 3);
     for (size_t j = 0; j < memo_points[i].num_ctxs; j++) {
       ink_memo_ctx_t* ctx = &memo_ctxs[num_memo_ctxs++];
-      ctx->kind = fuzz_below(&in, INK_MEMO_EMPTY_SKIP + 2);
-      ctx->repeat = fuzz_below(&in, 4);
+      ctx->kind = fuzz_below(&in, INK_MEMO_ATOMIC + 2);
+      ctx->index = fuzz_below(&in, 4);
       ctx->radix = fuzz_byte(&in);
     }
   }

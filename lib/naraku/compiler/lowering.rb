@@ -23,6 +23,8 @@ module Naraku
         @memo_parts = MemoPoints.new(ir).points
         # The memo points: `[index of the instruction, block]`.
         @memo = []
+        # The instruction at the end of each lookaround.
+        @look_ends = {}
         @insns = []
         # The instructions whose operands are blocks, fixed when the blocks
         # are placed: `[index of the instruction, index of the operand, block]`.
@@ -52,12 +54,12 @@ module Naraku
         parts = []
         keys = 0
         @memo.each do |pc, block|
-          block_parts = @memo_parts[block]
-          n = MemoPoints.keys(block_parts)
+          block_parts, look, captures = @memo_parts[block]
+          n = MemoPoints.keys(block_parts, look)
           next if n > MAX_MEMO_KEYS - keys
 
           keys += n
-          points.push(pc, parts.size / 3, block_parts.size)
+          points.push(pc, parts.size / 3, block_parts.size, look && @look_ends.fetch(look), captures)
           parts.concat(block_parts.flatten)
         end
         [points, parts, false]
@@ -128,6 +130,7 @@ module Naraku
         if op[0] == :assert
           emit(ASSERTION_INSNS.fetch(op[1]))
         else
+          @look_ends[op[1]] = @insns.size if op[0] == :look_end
           emit(*op)
         end
       end
@@ -149,7 +152,9 @@ module Naraku
           _, index, body, after = term
           emit(:neg_look_begin, index, label(after))
           jump(body, block)
-        when :neg_look_end then emit(:neg_look_end, term[1])
+        when :neg_look_end
+          @look_ends[term[1]] = @insns.size
+          emit(:neg_look_end, term[1])
         when :if_set
           _, group, yes, no = term
           emit(:jump_if_set, group, label(yes))

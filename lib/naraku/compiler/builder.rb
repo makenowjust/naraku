@@ -384,7 +384,7 @@ module Naraku
       # positive one keeps the captures made in it, and goes back to the
       # position; after a negative one, nothing is changed.
       def build_lookaround(node, block, dir, positive)
-        index = @ir.new_look
+        index = @ir.new_look(positive, sets_groups?(node[:child]), calls?(node[:child]))
         if positive
           @ir.add_op(block, [:look_begin, index])
           last = within(:lookaround, block, index) { reading(dir) { build(node[:child], block) } }
@@ -591,6 +591,14 @@ module Naraku
         return true if node[:type] == :call || (node[:type] == :capture && node[:capture_num].positive?)
 
         %i[child yes_child no_child].any? { sets_groups?(node[it]) } || (node[:children] || []).any? { sets_groups?(it) }
+      end
+
+      # Whether a node has a call.
+      def calls?(node)
+        return false if node.nil?
+        return true if node[:type] == :call
+
+        %i[child yes_child no_child].any? { calls?(node[it]) } || (node[:children] || []).any? { calls?(it) }
       end
 
       # The number of the nodes of a tree.
