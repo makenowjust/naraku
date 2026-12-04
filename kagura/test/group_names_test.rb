@@ -1,20 +1,20 @@
 # frozen_string_literal: true
 
 require_relative '../../test/test_helper'
-require 'reference_matcher'
+require 'kagura'
 
 # A match looked up by the names of the groups (as `MatchData#[]` with a
 # name): of the groups of a name, the one of the largest number that is set.
-class ReferenceGroupNamesTest < Minitest::Test
+class KaguraGroupNamesTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
   UTF_16LE = Naraku::Encoding::UTF_16LE
 
   def search(pattern, string, enc = UTF_8)
-    ReferenceMatcher::Regexp.new(pattern.b, enc).search(string.b, enc)
+    Kagura::Regexp.new(pattern.b, enc).search(string.b, enc)
   end
 
   def test_names
-    regexp = ReferenceMatcher::Regexp.new('(?<a>x)|(?<b>y)(?<a>z)'.b, UTF_8)
+    regexp = Kagura::Regexp.new('(?<a>x)|(?<b>y)(?<a>z)'.b, UTF_8)
     assert_equal({ 'a' => [1, 3], 'b' => [2] }, regexp.names)
   end
 

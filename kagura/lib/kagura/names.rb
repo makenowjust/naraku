@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module ReferenceMatcher
+module Kagura
   # The names written in a pattern: the properties of `\p{...}` and the
   # characters of `\N{...}`. The parser leaves them as they are written; they
   # are resolved when the pattern is compiled, by the charset of the place.

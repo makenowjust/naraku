@@ -2,7 +2,7 @@
 
 require_relative '../../test/test_helper'
 require_relative 'spec_cases'
-require 'reference_matcher'
+require 'kagura'
 
 # Runs the test cases of the specification on the reference implementation.
 class SpecCasesTest < Minitest::Test
@@ -56,7 +56,7 @@ class SpecCasesTest < Minitest::Test
       refute_nil match, assert.line
       assert_equal expected, match.to_a, assert.line
     end
-  rescue Naraku::ParseError, ReferenceMatcher::InvalidByteSequence, ReferenceMatcher::IncompatibleEncoding => e
+  rescue Naraku::ParseError, Kagura::InvalidByteSequence, Kagura::IncompatibleEncoding => e
     raise unless kind == :error
 
     assert_equal expected, error_name(e), assert.line
@@ -81,7 +81,7 @@ class SpecCasesTest < Minitest::Test
 
     pattern = encode_pattern(assert.pattern, assert.encoding, pattern_encoding)
     string = encode_string(assert.string, assert.encoding, assert.string_encoding)
-    regexp = ReferenceMatcher::Regexp.new(pattern, ENCODINGS.fetch(pattern_encoding), fixed_encoding:, **options)
+    regexp = Kagura::Regexp.new(pattern, ENCODINGS.fetch(pattern_encoding), fixed_encoding:, **options)
     enc = ENCODINGS.fetch(assert.string_encoding)
     return regexp.matches(string, enc, assert.pos).map(&:to_a) if assert.all
 
@@ -91,7 +91,7 @@ class SpecCasesTest < Minitest::Test
   def error_name(error)
     case error
     when Naraku::ParseError then ERROR_NAMES.fetch(error.error_code)
-    when ReferenceMatcher::InvalidByteSequence then ERROR_NAMES.fetch(ReferenceMatcher::InvalidByteSequence::ERROR_CODE)
+    when Kagura::InvalidByteSequence then ERROR_NAMES.fetch(Kagura::InvalidByteSequence::ERROR_CODE)
     else INCOMPATIBLE_ENCODING
     end
   end

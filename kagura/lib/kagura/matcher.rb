@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module ReferenceMatcher
+module Kagura
   # The matching read an invalid byte sequence of the string. The matching
   # assumes a valid string; a string that is not (given through an API that does
   # not check it) is an error when the matching reads the broken part.

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module ReferenceMatcher
+module Kagura
   # The sets of characters of the nodes that read one character (character
   # types, properties, POSIX brackets, character classes), and the case
   # folding.

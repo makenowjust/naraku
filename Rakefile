@@ -613,8 +613,8 @@ task(:generate) { codegen }
 desc 'Generate the documentation of the API (docs/api; INTERNAL=1: all the headers into build/doc-internal)'
 task(:doc) { generate_api_doc }
 
-desc 'Run the tests in C, the tests in Ruby and the tests of the reference matcher'
-task test: %w[test:c test:ruby test:reference_matcher]
+desc 'Run the tests in C, the tests in Ruby and the tests of Kagura'
+task test: %w[test:c test:ruby test:kagura]
 
 namespace :test do
   desc 'Run the tests in C (test/c) built with cc, without Ruby'
@@ -640,12 +640,12 @@ namespace :test do
     end
   end
 
-  # The reference matcher (reference_matcher/) is not a part of Naraku: a plain
-  # implementation of the matching on the tree of the parser, which defines
-  # the results of a matching.
-  desc 'Run the tests of the reference matcher (reference_matcher/test) with the CRuby extension'
-  task reference_matcher: 'build:ext' do
-    run_cruby_tests('build/ext', dir: 'reference_matcher/test', libs: ['reference_matcher/lib'])
+  # Kagura (kagura/), the reference implementation, is not a part of Naraku:
+  # a plain implementation of the matching on the tree of the parser, which
+  # defines the results of a matching.
+  desc 'Run the tests of Kagura, the reference implementation (kagura/test), with the CRuby extension'
+  task kagura: 'build:ext' do
+    run_cruby_tests('build/ext', dir: 'kagura/test', libs: ['kagura/lib'])
   end
 end
 

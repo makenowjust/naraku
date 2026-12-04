@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module ReferenceMatcher
+module Kagura
   # Resolves the names that the parser leaves in the tree, when a pattern is
   # compiled (see `Names`):
   #

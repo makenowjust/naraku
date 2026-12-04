@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module ReferenceMatcher
+module Kagura
   # The state of a matching, carried from a part of the pattern to the next.
   # It is a value: a part makes a new state, and the old one stays as it was,
   # so that going back to an earlier choice (backtracking) takes the state of

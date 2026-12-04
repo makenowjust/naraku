@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module ReferenceMatcher
+module Kagura
   # A pattern compiled for an encoding: the tree of the parser with its names
   # resolved in the encoding (see `NameResolver`), and the sets of characters
   # of the encoding (`CharSets`, and the `ClassSet` of each node under

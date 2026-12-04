@@ -1,16 +1,16 @@
 # frozen_string_literal: true
 
 require_relative '../../test/test_helper'
-require 'reference_matcher'
+require 'kagura'
 
 # The successive matches of a string (as `gsub`, `scan` and `split` take
 # them): after a match that read nothing, the next search begins one
 # character after it.
-class ReferenceMatchesTest < Minitest::Test
+class KaguraMatchesTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
 
   def ranges(pattern, string)
-    ReferenceMatcher::Regexp.new(pattern.b, UTF_8).matches(string.b, UTF_8).map(&:range)
+    Kagura::Regexp.new(pattern.b, UTF_8).matches(string.b, UTF_8).map(&:range)
   end
 
   def test_empty_matches
@@ -37,7 +37,7 @@ class ReferenceMatchesTest < Minitest::Test
   # match that read `a` from 1 (made empty at 2 by `\K`), the match that reads
   # nothing from 2 has the same range.
   def test_no_match_of_the_same_range
-    matches = ReferenceMatcher::Regexp.new('(a)?\K'.b, UTF_8).matches('aa'.b, UTF_8).map(&:to_a)
+    matches = Kagura::Regexp.new('(a)?\K'.b, UTF_8).matches('aa'.b, UTF_8).map(&:to_a)
     assert_equal [[[1, 1], [0, 1]], [[2, 2], [1, 2]]], matches
     assert_equal [[1, 1], [2, 2], [3, 3]], ranges('a?\K', 'aaa')
     assert_equal [[1, 1], [2, 2]], ranges('a\K|', 'aa')
@@ -62,7 +62,7 @@ class ReferenceMatchesTest < Minitest::Test
   end
 
   def test_from_a_position
-    regexp = ReferenceMatcher::Regexp.new('a'.b, UTF_8)
+    regexp = Kagura::Regexp.new('a'.b, UTF_8)
     assert_equal [[2, 3]], regexp.matches('aba'.b, UTF_8, 1).map(&:range)
   end
 end

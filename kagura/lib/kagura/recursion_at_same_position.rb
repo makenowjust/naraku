@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module ReferenceMatcher
+module Kagura
   # Finds a recursion at the same position: the matching may enter a group (or
   # the whole pattern) again, at the same position and in the same direction,
   # by following calls. The matching would never end. Such a pattern is an error, at a call

@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
-# The reference implementation of the matching: a plain interpreter on the tree
-# of a pattern (`Naraku::Parser#parse`), written for clarity, not for speed. It
-# defines what a matching results in. It is not a part of Naraku (the C
-# extension and `lib/`): it uses Naraku, and is not distributed with it.
+# Kagura, the reference implementation of the matching: a plain interpreter on
+# the tree of a pattern (`Naraku::Parser#parse`), written for clarity, not for
+# speed. It defines what a matching results in. It is not a part of Naraku
+# (the C extension and `lib/`): it uses Naraku, and is not distributed with
+# it.
 #
 # It reads the characters and their properties through `Naraku::Encoding`
 # only, without `Regexp` and the methods of `String` that depend on the
@@ -11,18 +12,18 @@
 
 require 'naraku'
 
-require_relative 'reference_matcher/pattern_error'
-require_relative 'reference_matcher/state'
-require_relative 'reference_matcher/char_sets'
-require_relative 'reference_matcher/names'
-require_relative 'reference_matcher/name_resolver'
-require_relative 'reference_matcher/char_class'
-require_relative 'reference_matcher/class_set'
-require_relative 'reference_matcher/compiled_pattern'
-require_relative 'reference_matcher/recursion_at_same_position'
-require_relative 'reference_matcher/matcher'
+require_relative 'kagura/pattern_error'
+require_relative 'kagura/state'
+require_relative 'kagura/char_sets'
+require_relative 'kagura/names'
+require_relative 'kagura/name_resolver'
+require_relative 'kagura/char_class'
+require_relative 'kagura/class_set'
+require_relative 'kagura/compiled_pattern'
+require_relative 'kagura/recursion_at_same_position'
+require_relative 'kagura/matcher'
 
-module ReferenceMatcher
+module Kagura
   # A match: the range of the whole match, and of each group (`nil` if the
   # group is not set), in bytes, and the position the matching was tried from
   # (`tried_at`). The match begins at `tried_at`, or after it when `\K`

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module ReferenceMatcher
+module Kagura
   # An error of a pattern found when it is compiled, at a span of it, with
   # the error code of the pattern (`NK_ERR_*` of `naraku_error.h`). It becomes
   # a `Naraku::ParseError`.

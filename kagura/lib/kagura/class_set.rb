@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module ReferenceMatcher
+module Kagura
   # A set of characters and sequences of characters under `(*class_sets)`: a
   # character class, a property (`\p{...}`, `\P{...}`) or a property of
   # strings (`\p{RGI_Emoji}`).

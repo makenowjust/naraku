@@ -1,18 +1,18 @@
 # frozen_string_literal: true
 
 require_relative '../../test/test_helper'
-require 'reference_matcher'
+require 'kagura'
 
 # The names written in a pattern (`\p{...}`, `\N{...}`), resolved when the
 # reference implementation compiles the pattern.
-class ReferenceNamesTest < Minitest::Test
+class KaguraNamesTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
   UTF_16LE = Naraku::Encoding::UTF_16LE
   SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
   ASCII_8BIT = Naraku::Encoding::ASCII_8BIT
 
   def compile(pattern, enc = UTF_8, **)
-    ReferenceMatcher::Regexp.new(pattern.b, enc, **)
+    Kagura::Regexp.new(pattern.b, enc, **)
   end
 
   def assert_compile_error(message, pattern, enc = UTF_8, **)

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module ReferenceMatcher
+module Kagura
   # A set of characters read by one node: a character type (`\w`), a
   # property (`\p{Lu}`) or a character class (`[a-z]`), with its rules of the
   # case folding under `i` (without `(*class_sets)`):

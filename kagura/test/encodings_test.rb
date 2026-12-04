@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
 require_relative '../../test/test_helper'
-require 'reference_matcher'
+require 'kagura'
 
 # The encoding a string is matched in: a pattern whose encoding is not fixed
 # is matched in the encoding of the string, and one whose encoding is fixed in
 # its own.
-class ReferenceEncodingsTest < Minitest::Test
+class KaguraEncodingsTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
   US_ASCII = Naraku::Encoding::US_ASCII
   EUC_JP = Naraku::Encoding::EUC_JP
@@ -14,7 +14,7 @@ class ReferenceEncodingsTest < Minitest::Test
   UTF_16LE = Naraku::Encoding::UTF_16LE
 
   def compile(pattern, enc, **)
-    ReferenceMatcher::Regexp.new(pattern.encode(enc.name).b, enc, **)
+    Kagura::Regexp.new(pattern.encode(enc.name).b, enc, **)
   end
 
   def search(regexp, string, enc)
@@ -40,7 +40,7 @@ class ReferenceEncodingsTest < Minitest::Test
     a = compile('[[:alpha:]]', UTF_8, fixed_encoding: true)
     assert_predicate a, :fixed_encoding?
     assert_equal [[0, 1]], search(a, 'a', EUC_JP)
-    assert_raises(ReferenceMatcher::IncompatibleEncoding) { search(a, 'あ', EUC_JP) }
+    assert_raises(Kagura::IncompatibleEncoding) { search(a, 'あ', EUC_JP) }
     assert_equal [[2, 3]], search(compile('[[:alpha:]]', UTF_8), 'あa', EUC_JP)
   end
 
@@ -73,7 +73,7 @@ class ReferenceEncodingsTest < Minitest::Test
   def test_fixed_pattern
     e_acute = compile('é', UTF_8)
     assert_nil search(e_acute, 'abc', EUC_JP)
-    assert_raises(ReferenceMatcher::IncompatibleEncoding) { search(e_acute, 'é', EUC_JP) }
+    assert_raises(Kagura::IncompatibleEncoding) { search(e_acute, 'é', EUC_JP) }
     assert_equal [[0, 1]], search(compile('\p{Lu}', UTF_8), 'A', EUC_JP)
   end
 
@@ -88,7 +88,7 @@ class ReferenceEncodingsTest < Minitest::Test
   end
 
   def test_encoding_not_ascii_compatible
-    assert_raises(ReferenceMatcher::IncompatibleEncoding) { search(compile('a', US_ASCII), 'a', UTF_16LE) }
+    assert_raises(Kagura::IncompatibleEncoding) { search(compile('a', US_ASCII), 'a', UTF_16LE) }
   end
 
   def test_matched_string_is_a_string
