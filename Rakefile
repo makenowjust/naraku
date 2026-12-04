@@ -192,8 +192,9 @@ end
 # `CONVERTER_RUBY="mise exec ruby@4.0.10 -- ruby" rake lint:mappings`.
 CONVERTER_RUBY_VERSION = '4.0.10'
 
-# The command to load the test files (the tests run on the Ruby running rake).
-TEST_LOADER = 'Dir.glob("test/**/*_test.rb").sort.each { require File.expand_path(it) }'
+# The command to load the test files in `dir` (the tests run on the Ruby running
+# rake).
+def test_loader(dir) = "Dir.glob(#{"#{dir}/**/*_test.rb".inspect}).sort.each { require File.expand_path(it) }"
 
 # The inputs of the generators besides their scripts: the libraries they
 # require and the data they read (the UCD of each version, the mapping tables).
@@ -449,13 +450,14 @@ def check_generated
   puts 'The generated files match the generators.'
 end
 
-# Runs the CRuby tests with the extension in `ext_dir`, in JOBS processes (by
-# default, one per processor) that take the tests in turn
+# Runs the CRuby tests in `dir` with the extension in `ext_dir`, in JOBS
+# processes (by default, one per processor) that take the tests in turn
 # (test/test_helper.rb); the output of each process is printed after all have
-# ended. Not through /bin/sh: macOS drops DYLD_* variables of `env` when
-# running a protected binary such as /bin/sh.
-def run_cruby_tests(ext_dir, env = {})
-  command = [RbConfig.ruby, "-I#{ext_dir}", '-Ilib', '-Itest', '-e', TEST_LOADER, '--',
+# ended. `libs` are more directories to load from. Not through /bin/sh: macOS
+# drops DYLD_* variables of `env` when running a protected binary such as
+# /bin/sh.
+def run_cruby_tests(ext_dir, env = {}, dir: 'test', libs: [])
+  command = [RbConfig.ruby, "-I#{ext_dir}", '-Ilib', *libs.map { "-I#{it}" }, '-Itest', '-e', test_loader(dir), '--',
              *Shellwords.split(ENV.fetch('TESTOPTS', ''))]
   count = Integer(ENV.fetch('JOBS', Etc.nprocessors))
   return sh(env, *command) if count <= 1
@@ -547,8 +549,8 @@ task(:generate) { codegen }
 desc 'Generate the documentation of the API (docs/api; INTERNAL=1: all the headers into build/doc-internal)'
 task(:doc) { generate_api_doc }
 
-desc 'Run the tests in C and the tests in Ruby'
-task test: %w[test:c test:ruby]
+desc 'Run the tests in C, the tests in Ruby and the tests of the reference matcher'
+task test: %w[test:c test:ruby test:reference_matcher]
 
 namespace :test do
   desc 'Run the tests in C (test/c) built with cc, without Ruby'
@@ -572,6 +574,14 @@ namespace :test do
     task :asan do
       run_cruby_tests_with_asan
     end
+  end
+
+  # The reference matcher (reference_matcher/) is not a part of Naraku: a plain
+  # implementation of the matching on the tree of the parser, which defines
+  # the results of a matching.
+  desc 'Run the tests of the reference matcher (reference_matcher/test) with the CRuby extension'
+  task reference_matcher: 'build:ext' do
+    run_cruby_tests('build/ext', dir: 'reference_matcher/test', libs: ['reference_matcher/lib'])
   end
 end
 

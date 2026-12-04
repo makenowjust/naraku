@@ -9,6 +9,7 @@ AllCops:
     - 'lib/**/*'
     - 'ext/**/*.rb'
     - 'test/**/*'
+    - 'reference_matcher/**/*'
   Exclude:
     - 'build/**/*'
     - '.ruby-lsp/**/*'
@@ -28,6 +29,7 @@ Metrics/AbcSize:
   Max: 220
   Exclude:
     - 'test/**/*'
+    - 'reference_matcher/test/**/*'
 
 Metrics/BlockLength:
   Max: 60
@@ -39,6 +41,7 @@ Metrics/ClassLength:
   Max: 500
   Exclude:
     - 'test/**/*'
+    - 'reference_matcher/test/**/*'
 
 Metrics/CyclomaticComplexity:
   Max: 50
@@ -68,6 +71,7 @@ Style/Documentation:
 Style/ExpandPathArguments:
   Exclude:
     - 'test/**/*'
+    - 'reference_matcher/test/**/*'
 
 Style/FormatStringToken:
   Enabled: false
