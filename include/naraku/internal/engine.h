@@ -353,8 +353,10 @@ void ink_matching_state_set_limits(ink_matching_state_t* state, const nk_pattern
 /** When the matchings by a state record and read the memo table. */
 typedef enum {
   /**
-   * After a search (or a matching from one position) backtracked more times
-   * than the keys of the memo points for the positions of the string: the
+   * After a search (or a matching from one position, with the searches again
+   * after it) reached the instructions that may be memo points (where it
+   * pushes choices) more times than the keys of the memo points for the
+   * positions of the string: the
    * memo table is for the matchings that the backtracks make slower than
    * linear, and takes time.
    */

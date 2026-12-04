@@ -203,8 +203,9 @@ struct ink_matching_state {
   // the program, the string and where the matching began of the last search
   // whose records it has.
   bool memo_active;
-  // The backtracks before the matchings use the memo table
-  // (`INK_MEMO_AUTO`), which a search again goes on counting.
+  // The visits of the instructions that may be memo points before the
+  // matchings use the memo table (`INK_MEMO_AUTO`), which a search again
+  // goes on counting.
   size_t memo_countdown;
   const ink_program_t* memo_prog;
   const uint8_t* memo_str;
@@ -1547,18 +1548,26 @@ static nk_error_t run(
   size_t ttop = 0;
   size_t steps_left = st->step_limit;
   nk_error_t err = NK_SUCCESS;
-  // Whether the memo points are memoized, and the backtracks before they
-  // are (`INK_MEMO_AUTO`).
+  // Whether the memo points are memoized. The visits of the instructions
+  // that may be memo points count `memo_countdown` down: with
+  // `INK_MEMO_AUTO`, the memo points are memoized after the visits of the
+  // countdown of the state (`ink_matching_state_t`); and while they are, it
+  // is 0, so that each visit looks up the memo table.
   bool memo_on = false;
+  bool memo_counting = false;
   size_t memo_countdown = SIZE_MAX;
   if (prog->memo_all_keys > 0) {
     // A search again goes on with the memo table of the last one, if it was
     // used.
     if (st->memo_mode == INK_MEMO_ALWAYS || (st->memo_mode == INK_MEMO_AUTO && st->memo_active)) {
-      if ((err = memo_start(st, prog, len, &memo_on)) != NK_SUCCESS) {
+      bool on;
+      if ((err = memo_start(st, prog, len, &on)) != NK_SUCCESS) {
         return err;
       }
+      memo_on = on;
+      memo_countdown = on ? 0 : SIZE_MAX;
     } else if (st->memo_mode == INK_MEMO_AUTO) {
+      memo_counting = true;
       memo_countdown = st->memo_countdown;
     }
   }
@@ -1636,85 +1645,33 @@ static nk_error_t run(
     goto fail; \
     }
 #endif
-// A step: a backtrack, or a move to a label (which may be backward).
-#define STEP()               \
-  do {                       \
-    if (steps_left-- == 0) { \
-      goto step_limit;       \
-    }                        \
+// A step: a push of a choice, or a move to a label (which may be backward).
+#define STEP()                         \
+  do {                                 \
+    if (UNLIKELY(steps_left-- == 0)) { \
+      goto step_limit;                 \
+    }                                  \
+  } while (0)
+// The countdown of `INK_MEMO_AUTO` left, for a search again.
+#define SAVE_COUNTDOWN()                   \
+  do {                                     \
+    if (memo_counting && !memo_on) {       \
+      st->memo_countdown = memo_countdown; \
+    }                                      \
   } while (0)
 #define NEXT()  \
   do {          \
     pc++;       \
     DISPATCH(); \
   } while (0)
-// At a memo point, before its choice: if the matching reached it with the
-// same key before, does as it did from there (fails, fails below an atomic
-// group, or goes to the end of the lookaround, setting the groups it set).
-#define MEMO_VISIT()                                                                                    \
-  do {                                                                                                  \
-    if (UNLIKELY(memo_on)) {                                                                            \
-      uint32_t m_ = prog->memo_of_pc[pc - insns];                                                       \
-      uint32_t v_;                                                                                      \
-      uint64_t* w_;                                                                                     \
-      if (m_ == INK_NO_MEMO) {                                                                          \
-      } else if ((w_ = memo_plain_words(st, prog, m_, pos)) != NULL) {                                  \
-        /* A key of a bit, in a chunk made: failed if it is recorded. */                                \
-        size_t k_ = prog->memo_plain_keys[m_];                                                          \
-        uint64_t b_ = UINT64_C(1) << (pos & 63);                                                        \
-        if ((w_[k_] & b_) != 0) {                                                                       \
-          goto fail;                                                                                    \
-        }                                                                                               \
-        w_[k_] |= b_;                                                                                   \
-      } else {                                                                                          \
-        switch (memo_visit(st, prog, m_, counts, loop_pos, caps, starts, pos, ctop, ttop, &v_, &err)) { \
-          case MEMO_HIT:                                                                                \
-          {                                                                                             \
-            const ink_memo_point_t* point_ = &prog->memo_points[m_];                                    \
-            uint32_t count_;                                                                            \
-            uint32_t atomic_ = memo_atomics(prog, m_, v_, &count_);                                     \
-            if (atomic_ != INK_NO_MEMO) {                                                               \
-              /* The keys waiting in the atomic group go to its end too. */                             \
-              memo_commit(st, atomics[2 * atomic_ + 1], atomic_, atomics[2 * atomic_]);                 \
-              if (atomics[2 * atomic_] < ctop) {                                                        \
-                ctop = atomics[2 * atomic_];                                                            \
-              }                                                                                         \
-            } else if (v_ == count_ + 2 && point_->look_end != INK_NO_MEMO) {                           \
-              if (point_->look_captures) {                                                              \
-                for (size_t i_ = 0; i_ < st->memo_replay_count; i_++) {                                 \
-                  /* A group not entered after the key begins (or ends, backward) */                    \
-                  /* where it was entered; the trail tells it to the keys around. */                    \
-                  const size_t* g_ = st->memo_values + st->memo_replay + 3 * i_;                        \
-                  uint32_t n_ = (uint32_t)(g_[0] >> 2);                                                 \
-                  if ((g_[0] & 1) != 0) {                                                               \
-                    size_t backward_ = (g_[0] >> 1) & 1;                                                \
-                    PUSH_TRAIL(TRAIL_CAPTURE, n_, caps[2 * n_], caps[2 * n_ + 1], backward_);           \
-                    caps[2 * n_] = backward_ ? g_[1] : starts[n_];                                      \
-                    caps[2 * n_ + 1] = backward_ ? starts[n_] : g_[2];                                  \
-                  } else {                                                                              \
-                    PUSH_TRAIL(TRAIL_CAPTURE_ENTER, n_, caps[2 * n_], caps[2 * n_ + 1], starts[n_]);    \
-                    caps[2 * n_] = g_[1];                                                               \
-                    caps[2 * n_ + 1] = g_[2];                                                           \
-                  }                                                                                     \
-                }                                                                                       \
-              }                                                                                         \
-              pc = insns + point_->look_end;                                                            \
-              DISPATCH();                                                                               \
-            }                                                                                           \
-            goto fail;                                                                                  \
-          }                                                                                             \
-          case MEMO_OFF:                                                                                \
-            if (err != NK_SUCCESS) {                                                                    \
-              goto error;                                                                               \
-            }                                                                                           \
-            memo_on = false;                                                                            \
-            st->memo_top = 0;                                                                           \
-            break;                                                                                      \
-          default:                                                                                      \
-            break;                                                                                      \
-        }                                                                                               \
-      }                                                                                                 \
-    }                                                                                                   \
+// At an instruction that may be a memo point, before its choice: when the
+// countdown is over or the memo table is used (`memo_countdown` is 0), the
+// visit is done at `memo_visit`.
+#define MEMO_VISIT()                       \
+  do {                                     \
+    if (UNLIKELY(memo_countdown-- == 0)) { \
+      goto memo_visit;                     \
+    }                                      \
   } while (0)
 // The keys waiting above `height` on the stack of the memo table are
 // recorded: their matching failed, or went to the end of the lookaround
@@ -1726,6 +1683,7 @@ static nk_error_t run(
         goto error;                                                                                           \
       }                                                                                                       \
       memo_on = false;                                                                                        \
+      memo_countdown = SIZE_MAX;                                                                              \
       st->memo_top = 0;                                                                                       \
     }                                                                                                         \
   } while (0)
@@ -1741,7 +1699,7 @@ static nk_error_t run(
     caps[1] = pos;
     *matched_at = start;
     *result = RUN_MATCH;
-    st->memo_countdown = memo_countdown;
+    SAVE_COUNTDOWN();
     return NK_SUCCESS;
   }
 
@@ -2058,22 +2016,24 @@ static nk_error_t run(
     const ink_groups_t* groups = &prog->group_lists[ARG(NAME, GROUPS)]; \
     for (size_t i = 0; i < groups->len; i++) {                          \
       size_t* cap = &caps[2 * groups->nums[i]];                         \
+      size_t next_ = pos;                                               \
       if (cap[0] != INK_UNSET && (READ)) {                              \
+        pos = next_;                                                    \
         NEXT();                                                         \
       }                                                                 \
     }                                                                   \
     goto fail;                                                          \
   }
 
-  BACK_REF_INSN(BACK_REF, read_ref(str, len, cap[0], cap[1], &pos))
-  BACK_REF_INSN(BACK_REF_BACK, read_ref_back(s, back_bytes_aligned, str, len, cap[0], cap[1], &pos))
+  BACK_REF_INSN(BACK_REF, read_ref(str, len, cap[0], cap[1], &next_))
+  BACK_REF_INSN(BACK_REF_BACK, read_ref_back(s, back_bytes_aligned, str, len, cap[0], cap[1], &next_))
   BACK_REF_INSN(
     BACK_REF_FOLD,
-    read_ref_fold(enc, &prog->folds[ARG(BACK_REF_FOLD, FOLD)], s, ascii, str, len, cap[0], cap[1], &pos)
+    read_ref_fold(enc, &prog->folds[ARG(BACK_REF_FOLD, FOLD)], s, ascii, str, len, cap[0], cap[1], &next_)
   )
   BACK_REF_INSN(
     BACK_REF_FOLD_BACK,
-    read_ref_fold_back(enc, &prog->folds[ARG(BACK_REF_FOLD_BACK, FOLD)], s, ascii, str, len, cap[0], cap[1], &pos)
+    read_ref_fold_back(enc, &prog->folds[ARG(BACK_REF_FOLD_BACK, FOLD)], s, ascii, str, len, cap[0], cap[1], &next_)
   )
 #undef BACK_REF_INSN
 
@@ -2089,22 +2049,34 @@ static nk_error_t run(
     size_t* at_level = LEVELS_AT(ARG(NAME, LEVEL));                     \
     for (size_t i = 0; at_level != NULL && i < groups->len; i++) {      \
       size_t* cap = &at_level[2 * groups->nums[i]];                     \
+      size_t next_ = pos;                                               \
       if (cap[0] != INK_UNSET && (READ)) {                              \
+        pos = next_;                                                    \
         NEXT();                                                         \
       }                                                                 \
     }                                                                   \
     goto fail;                                                          \
   }
 
-  BACK_REF_LEVEL_INSN(BACK_REF_LEVEL, read_ref(str, len, cap[0], cap[1], &pos))
-  BACK_REF_LEVEL_INSN(BACK_REF_LEVEL_BACK, read_ref_back(s, back_bytes_aligned, str, len, cap[0], cap[1], &pos))
+  BACK_REF_LEVEL_INSN(BACK_REF_LEVEL, read_ref(str, len, cap[0], cap[1], &next_))
+  BACK_REF_LEVEL_INSN(BACK_REF_LEVEL_BACK, read_ref_back(s, back_bytes_aligned, str, len, cap[0], cap[1], &next_))
   BACK_REF_LEVEL_INSN(
     BACK_REF_LEVEL_FOLD,
-    read_ref_fold(enc, &prog->folds[ARG(BACK_REF_LEVEL_FOLD, FOLD)], s, ascii, str, len, cap[0], cap[1], &pos)
+    read_ref_fold(enc, &prog->folds[ARG(BACK_REF_LEVEL_FOLD, FOLD)], s, ascii, str, len, cap[0], cap[1], &next_)
   )
   BACK_REF_LEVEL_INSN(
     BACK_REF_LEVEL_FOLD_BACK,
-    read_ref_fold_back(enc, &prog->folds[ARG(BACK_REF_LEVEL_FOLD_BACK, FOLD)], s, ascii, str, len, cap[0], cap[1], &pos)
+    read_ref_fold_back(
+      enc,
+      &prog->folds[ARG(BACK_REF_LEVEL_FOLD_BACK, FOLD)],
+      s,
+      ascii,
+      str,
+      len,
+      cap[0],
+      cap[1],
+      &next_
+    )
   )
 #undef BACK_REF_LEVEL_INSN
 
@@ -2467,7 +2439,7 @@ static nk_error_t run(
   INSN(SEARCH_NEXT) {
     if (pos >= len) {
       *result = RUN_NO_MATCH;
-      st->memo_countdown = memo_countdown;
+      SAVE_COUNTDOWN();
       return NK_SUCCESS;
     }
     size_t clen;
@@ -2484,22 +2456,103 @@ static nk_error_t run(
 
   INSN(NO_MATCH) {
     *result = RUN_NO_MATCH;
-    st->memo_countdown = memo_countdown;
+    SAVE_COUNTDOWN();
     return NK_SUCCESS;
   }
 
   VM_END
 
+  // The visit of an instruction that may be a memo point (`MEMO_VISIT`):
+  // the matching uses the memo table from the first one after the countdown
+  // of `INK_MEMO_AUTO`. If the matching reached the key before, it does as it
+  // did from there (fails, fails below an atomic group, or goes to the end of
+  // the lookaround, setting the groups it set). Otherwise the instruction
+  // runs again, without a visit (`memo_countdown` is 1, then 0 after it).
+memo_visit:
+  if (!memo_on) {
+    bool on;
+    if ((err = memo_start(st, prog, len, &on)) != NK_SUCCESS) {
+      goto error;
+    }
+    memo_on = on;
+    if (!on) {
+      memo_countdown = SIZE_MAX;
+      DISPATCH();
+    }
+  }
+  {
+    uint32_t m = prog->memo_of_pc[pc - insns];
+    memo_countdown = 1;
+    if (m == INK_NO_MEMO) {
+      DISPATCH();
+    }
+    uint64_t* w = memo_plain_words(st, prog, m, pos);
+    if (w != NULL) {
+      // A key of a bit, in a chunk made: failed if it is recorded.
+      size_t k = prog->memo_plain_keys[m];
+      uint64_t b = UINT64_C(1) << (pos & 63);
+      if ((w[k] & b) != 0) {
+        memo_countdown = 0;
+        goto fail;
+      }
+      w[k] |= b;
+      DISPATCH();
+    }
+    uint32_t v;
+    switch (memo_visit(st, prog, m, counts, loop_pos, caps, starts, pos, ctop, ttop, &v, &err)) {
+      case MEMO_HIT:
+      {
+        memo_countdown = 0;
+        const ink_memo_point_t* point = &prog->memo_points[m];
+        uint32_t count;
+        uint32_t atomic = memo_atomics(prog, m, v, &count);
+        if (atomic != INK_NO_MEMO) {
+          // The keys waiting in the atomic group go to its end too.
+          memo_commit(st, atomics[2 * atomic + 1], atomic, atomics[2 * atomic]);
+          if (atomics[2 * atomic] < ctop) {
+            ctop = atomics[2 * atomic];
+          }
+        } else if (v == count + 2 && point->look_end != INK_NO_MEMO) {
+          if (point->look_captures) {
+            for (size_t i = 0; i < st->memo_replay_count; i++) {
+              // A group not entered after the key begins (or ends, backward)
+              // where it was entered; the trail tells it to the keys around.
+              const size_t* g = st->memo_values + st->memo_replay + 3 * i;
+              uint32_t n = (uint32_t)(g[0] >> 2);
+              if ((g[0] & 1) != 0) {
+                size_t backward = (g[0] >> 1) & 1;
+                PUSH_TRAIL(TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], backward);
+                caps[2 * n] = backward ? g[1] : starts[n];
+                caps[2 * n + 1] = backward ? starts[n] : g[2];
+              } else {
+                PUSH_TRAIL(TRAIL_CAPTURE_ENTER, n, caps[2 * n], caps[2 * n + 1], starts[n]);
+                caps[2 * n] = g[1];
+                caps[2 * n + 1] = g[2];
+              }
+            }
+          }
+          pc = insns + point->look_end;
+          DISPATCH();
+        }
+        goto fail;
+      }
+      case MEMO_OFF:
+        if (err != NK_SUCCESS) {
+          goto error;
+        }
+        memo_on = false;
+        memo_countdown = SIZE_MAX;
+        st->memo_top = 0;
+        DISPATCH();
+      default:
+        DISPATCH();
+    }
+  }
+
 fail:
   // The bottom choice is never taken away: the heights of the atomic groups
   // and of the lookarounds are above it. A backtrack is not a step: the push
   // of the choice was.
-  if (UNLIKELY(memo_countdown-- == 0)) {
-    memo_countdown = SIZE_MAX;
-    if (st->memo_mode == INK_MEMO_AUTO && (err = memo_start(st, prog, len, &memo_on)) != NK_SUCCESS) {
-      goto error;
-    }
-  }
   {
     const choice_t* c = &choices[--ctop];
     if (UNLIKELY(memo_on) && st->memo_top > 0 && st->memo_stack[st->memo_top - 1].height > ctop) {
@@ -2509,6 +2562,7 @@ fail:
           goto error;
         }
         memo_on = false;
+        memo_countdown = SIZE_MAX;
         st->memo_top = 0;
       }
     }
@@ -2559,7 +2613,7 @@ fail:
 step_limit:
   err = NK_ERR_MATCH_STEP_LIMIT_EXCEEDED;
 error:
-  st->memo_countdown = memo_countdown;
+  SAVE_COUNTDOWN();
   return err;
 
 #undef UNLIKELY
