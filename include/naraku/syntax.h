@@ -641,6 +641,10 @@ struct nk_parser {
   const uint8_t* code_escape_brace_bytes;
   const uint8_t* code_escape_brace_bytes_end;
   int code_escape_max_digits;
+  // Whether those codes are code points of Unicode (the braces of the Unicode
+  // escape), which an encoding without the codes of Unicode takes only up to
+  // 0x7F.
+  bool code_escape_is_unicode;
   uint32_t num_capture_groups;
   uint32_t parse_depth;
   uint32_t lookbehind_depth;  // the number of the lookbehinds enclosing the current position

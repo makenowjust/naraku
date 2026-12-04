@@ -956,6 +956,7 @@ struct nk_parser {
   const uint8_t* code_escape_brace_bytes;
   const uint8_t* code_escape_brace_bytes_end;
   int code_escape_max_digits;
+  bool code_escape_is_unicode;
   uint32_t num_capture_groups;
   uint32_t parse_depth;
   uint32_t lookbehind_depth;

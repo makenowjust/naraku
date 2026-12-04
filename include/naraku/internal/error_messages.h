@@ -39,7 +39,7 @@
   X(NK_ERR_EMPTY_CODE_ESCAPE_BRACE, "empty braces of escape sequence")                                       \
   X(NK_ERR_INVALID_CODE_ESCAPE, "invalid hexadecimal digit in escape sequence")                              \
   X(NK_ERR_UNTERMINATED_CODE_ESCAPE, "unterminated escape sequence of codes")                                \
-  X(NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING, "Unicode escape sequence in non-Unicode encoding")        \
+  X(NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING, "non-ASCII Unicode escape sequence in non-Unicode encoding")        \
   X(NK_ERR_INVALID_CODE_POINT, "invalid code point")                                                         \
   X(NK_ERR_CODE_POINT_OUT_OF_RANGE, "code point is out of range")                                            \
   X(NK_ERR_UNTERMINATED_CHAR_PROP, "unterminated character property")                                        \

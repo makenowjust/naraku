@@ -152,12 +152,14 @@ UTF-16LEの `\x41` だけではエラーで、`\x41\x00` が `A` です。
 
 ### Unicodeのエスケープ
 
-UnicodeのエスケープはUnicodeのエンコーディング (UTF-8、UTF-16、UTF-32など) で使えます ([文字](./characters.md#unicodeのエスケープ))。
-ほかのエンコーディングではエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
+Unicodeのエスケープは、Unicodeのエンコーディング (UTF-8、UTF-16、UTF-32など) では、すべての文字を書けます ([文字](./characters.md#unicodeのエスケープ))。
+ほかのエンコーディングでは、ASCIIの文字 (U+007Fまで) だけを書けます。
+それより大きい値はエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
 
 > **テストケース**: `enc_unicode_escapes`
 >
 > * `/\u3042/ =~ "あ"` (enc=UTF-16LE) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/\u0041/ =~ "A"` (enc=Windows-31J) => MATCH `[(0, 1)]`
 > * `/\u3042/ =~ "あ"` (enc=Windows-31J) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
 >
 > UTF-16LEのパターンのUnicodeのエスケープは、Onigmoではマッチしませんでした ([`unicode_escape_in_utf16`](./onigmo_bugs/unicode_escape_in_utf16.md))。

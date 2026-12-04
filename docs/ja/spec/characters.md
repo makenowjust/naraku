@@ -206,8 +206,8 @@ ASCIIの外の文字も同じです。
 
 サロゲート (U+D800〜U+DFFF) はエラー `INVALID_CODE_POINT`、U+10FFFFより大きい値はエラー `CODE_POINT_OUT_OF_RANGE` です。
 `\u{...}` の括弧の中が空ならエラー `EMPTY_CODE_ESCAPE_BRACE`、16進数の数字と区切り以外の文字はエラー `INVALID_CODE_ESCAPE`、閉じていなければエラー `UNTERMINATED_CODE_ESCAPE` です。
-UnicodeのエスケープはUTF-8でだけ使えます。
-US-ASCIIとASCII-8BITではエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
+US-ASCIIとASCII-8BITでは、ASCIIの文字 (U+007Fまで) だけを書けます。
+それより大きい値はエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
 
 > **テストケース**: `esc_unicode`
 >
@@ -224,6 +224,8 @@ US-ASCIIとASCII-8BITではエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` �
 > * `/\u{3042/ =~ "a"` => ERROR `UNTERMINATED_CODE_ESCAPE`
 > * `/\uD83D/ =~ "a"` => ERROR `INVALID_CODE_POINT`
 > * `/\u{110000}/ =~ "a"` => ERROR `CODE_POINT_OUT_OF_RANGE`
+> * `/\u0041/ =~ "A"` (enc=US-ASCII) => MATCH `[(0, 1)]`
+> * `/\u{80}/ =~ "a"` (enc=ASCII-8BIT) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` (onigmo=NO MATCH)
 >
 > 区切りの改行はOnigmoでは使えました ([`newline_in_unicode_escape`](./onigmo_quirks/newline_in_unicode_escape.md))。
 

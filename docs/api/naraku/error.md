@@ -158,9 +158,9 @@ the pattern.
 - `NK_ERR_EMPTY_CODE_ESCAPE_BRACE` = 331: No code in the braces (e.g., `\u{}`, `\x{ }`).
 - `NK_ERR_INVALID_CODE_ESCAPE` = 332: Not a hexadecimal digit in the braces (e.g., `\u{G}`, `\x{41 Z}`).
 - `NK_ERR_UNTERMINATED_CODE_ESCAPE` = 333: `\u{...}` or `\x{...}` is not closed (e.g., `\u{41`).
-- `NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` = 334: `\u{...}` or `\x{...}` is not closed (e.g., `\u{41`).
-- `NK_ERR_INVALID_CODE_POINT` = 335: `\u{...}` or `\x{...}` is not closed (e.g., `\u{41`).
-- `NK_ERR_CODE_POINT_OUT_OF_RANGE` = 336: `\u{...}` or `\x{...}` is not closed (e.g., `\u{41`).
+- `NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` = 334: A Unicode escape of a code above 0x7F in an encoding without the codes of Unicode (e.g., U+3042 in Shift_JIS).
+- `NK_ERR_INVALID_CODE_POINT` = 335: A code that the encoding does not have as a character (e.g., a surrogate in a Unicode encoding).
+- `NK_ERR_CODE_POINT_OUT_OF_RANGE` = 336: A code beyond the codes of the encoding (e.g., U+110000), or of more than 8 digits.
 - `NK_ERR_UNTERMINATED_CHAR_PROP` = 340: `\p{...}` is not closed (e.g., `\p{L`).
 - `NK_ERR_EMPTY_CHAR_PROP_NAME` = 341: `\p{...}` is not closed (e.g., `\p{L`).
 - `NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN` = 342: No property has the name (cf. `NK_ERR_INVALID_CHAR_PROP_NAME` of an input).

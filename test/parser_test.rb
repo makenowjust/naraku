@@ -473,9 +473,13 @@ class ParserTest < Minitest::Test
   end
 
   def test_unicode_escape_encoding_constraint
-    # U+0080 is out of range for US-ASCII.
-    assert_parse_error('\u0080', 'Unicode escape sequence in non-Unicode encoding', offset: 0, length: 2, encoding: Naraku::Encoding::US_ASCII)
-    assert_parse_error('\u{80}', 'Unicode escape sequence in non-Unicode encoding', offset: 0, length: 2, encoding: Naraku::Encoding::US_ASCII)
+    # An encoding without the codes of Unicode takes the ones up to 0x7F, its
+    # ASCII characters.
+    assert_equal 'A', parse('\u0041', encoding: Naraku::Encoding::US_ASCII)[:buf].b
+    assert_equal "\x7F", parse('\u{7F}', encoding: Naraku::Encoding::SHIFT_JIS)[:buf].b
+    assert_parse_error('\u0080', 'non-ASCII Unicode escape sequence in non-Unicode encoding', offset: 2, length: 4, encoding: Naraku::Encoding::US_ASCII)
+    assert_parse_error('\u{80}', 'non-ASCII Unicode escape sequence in non-Unicode encoding', offset: 3, length: 2, encoding: Naraku::Encoding::US_ASCII)
+    assert_parse_error('\u{41 3042}', 'non-ASCII Unicode escape sequence in non-Unicode encoding', offset: 6, length: 4, encoding: Naraku::Encoding::SHIFT_JIS)
   end
 
   def test_unicode_escape_errors
@@ -2395,9 +2399,10 @@ class ParserTest < Minitest::Test
     # In a name.
     assert_equal [['empty braces of escape sequence', '\\u{}']], light_errors('(?<a\\u{}b>.)\\k<ab>')
     assert_equal [['code point is out of range', '110000']], light_errors('(?<a\\u{110000}b>.)\\k<ab>')
-    # In an encoding without the codes of Unicode, the escape is read.
-    assert_equal [['Unicode escape sequence in non-Unicode encoding', '\\u'], ['nothing to repeat', '*']],
-                 light_errors('\\u{41 42}|*', encoding: Naraku::Encoding::SHIFT_JIS)
+    # In an encoding without the codes of Unicode, a code above 0x7F is given
+    # up, and the codes after it are read.
+    assert_equal [['non-ASCII Unicode escape sequence in non-Unicode encoding', '3042'], ['nothing to repeat', '*']],
+                 light_errors('\\u{41 3042 42}|*', encoding: Naraku::Encoding::SHIFT_JIS)
   end
 
   def test_light_parser_reads_on_after_errors_in_options

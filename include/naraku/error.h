@@ -111,8 +111,11 @@ typedef enum nk_error {
   NK_ERR_INVALID_CODE_ESCAPE = 332,
   /** `\u{...}` or `\x{...}` is not closed (e.g., `\u{41`). */
   NK_ERR_UNTERMINATED_CODE_ESCAPE = 333,
+  /** A Unicode escape of a code above 0x7F in an encoding without the codes of Unicode (e.g., U+3042 in Shift_JIS). */
   NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING = 334,
+  /** A code that the encoding does not have as a character (e.g., a surrogate in a Unicode encoding). */
   NK_ERR_INVALID_CODE_POINT = 335,
+  /** A code beyond the codes of the encoding (e.g., U+110000), or of more than 8 digits. */
   NK_ERR_CODE_POINT_OUT_OF_RANGE = 336,
 
   // Errors related to character properties (e.g., `\p{Lu}`, `\P{Lu}`):
