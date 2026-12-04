@@ -11,8 +11,8 @@ const ink_charset_prop_t* ink_charset_table_find_prop(const ink_charset_t* cs, n
   return NULL;
 }
 
-static bool fold_applies(uint8_t entry_flags, nk_fold_flag_t flags) {
-  return (entry_flags & INK_CHARSET_FOLD_FULL_ONLY) == 0 || (flags & NK_FOLD_SIMPLE) == 0;
+static bool fold_applies(uint8_t entry_flags, nk_case_fold_t case_fold) {
+  return (entry_flags & INK_CHARSET_FOLD_FULL_ONLY) == 0 || case_fold.mode != NK_CASE_FOLD_MODE_SIMPLE;
 }
 
 // The index of the first entry of `code` in the table of folding (or
@@ -36,9 +36,9 @@ static size_t first_fold_of(const ink_charset_t* cs, uint32_t code) {
   return (size_t)(base - cs->folds) + (base->code < code ? 1 : 0);
 }
 
-// The entry of the folding of `code` with `flags`, or NULL: the full folding
-// without `NK_FOLD_SIMPLE` if the code has one, otherwise the simple folding.
-static const ink_charset_fold_t* fold_entry(const ink_charset_t* cs, nk_fold_flag_t flags, uint32_t code) {
+// The entry of the folding of `code` with `case_fold`, or NULL: the full folding
+// in the full mode if the code has one, otherwise the simple folding.
+static const ink_charset_fold_t* fold_entry(const ink_charset_t* cs, nk_case_fold_t case_fold, uint32_t code) {
   // Most codes of a multibyte charset are above the last code with a folding
   // (the ideographs of the CJK charsets): no search for them.
   if (cs->fold_count == 0 || code > cs->folds[cs->fold_count - 1].code) {
@@ -48,7 +48,7 @@ static const ink_charset_fold_t* fold_entry(const ink_charset_t* cs, nk_fold_fla
   for (size_t i = first_fold_of(cs, code); i < cs->fold_count && cs->folds[i].code == code; i++) {
     const ink_charset_fold_t* fold = &cs->folds[i];
     if ((fold->flags & INK_CHARSET_FOLD_FULL_ONLY) != 0) {
-      if ((flags & NK_FOLD_SIMPLE) == 0) {
+      if (case_fold.mode != NK_CASE_FOLD_MODE_SIMPLE) {
         return fold;
       }
     } else {
@@ -69,18 +69,18 @@ static bool has_full_only_fold(const ink_charset_t* cs, uint32_t code) {
 }
 
 // Whether an entry (of the folding or of the reverse table) of `code` is the
-// folding of `code` with `flags`: a full one only without `NK_FOLD_SIMPLE`, and
+// folding of `code` with `case_fold`: a full one only in the full mode, and
 // a simple one unless the full folding takes its place.
-static bool entry_applies(const ink_charset_t* cs, uint8_t entry_flags, nk_fold_flag_t flags, uint32_t code) {
-  if (!fold_applies(entry_flags, flags)) {
+static bool entry_applies(const ink_charset_t* cs, uint8_t entry_flags, nk_case_fold_t case_fold, uint32_t code) {
+  if (!fold_applies(entry_flags, case_fold)) {
     return false;
   }
-  return (entry_flags & INK_CHARSET_FOLD_FULL_ONLY) != 0 || (flags & NK_FOLD_SIMPLE) != 0 ||
+  return (entry_flags & INK_CHARSET_FOLD_FULL_ONLY) != 0 || case_fold.mode == NK_CASE_FOLD_MODE_SIMPLE ||
          !has_full_only_fold(cs, code);
 }
 
-size_t ink_charset_table_fold(const ink_charset_t* cs, nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes) {
-  const ink_charset_fold_t* fold = fold_entry(cs, flags, code);
+size_t ink_charset_table_fold(const ink_charset_t* cs, nk_case_fold_t case_fold, uint32_t code, uint32_t* out_codes) {
+  const ink_charset_fold_t* fold = fold_entry(cs, case_fold, code);
   if (fold != NULL) {
     for (size_t i = 0; i < fold->len; i++) {
       out_codes[i] = fold->to[i];
@@ -107,7 +107,7 @@ static int unfold_key_compare(const ink_charset_unfold_t* unfold, const uint32_t
 
 size_t ink_charset_table_unfold(
   const ink_charset_t* cs,
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
   nk_unfold_item_t* out_items,
@@ -131,7 +131,7 @@ size_t ink_charset_table_unfold(
 
     for (size_t i = lo; i < cs->unfold_count && unfold_key_compare(&cs->unfolds[i], codes, k) == 0; i++) {
       const ink_charset_unfold_t* unfold = &cs->unfolds[i];
-      if (!entry_applies(cs, unfold->flags, flags, unfold->code)) {
+      if (!entry_applies(cs, unfold->flags, case_fold, unfold->code)) {
         continue;
       }
       if (count < cap) {
@@ -146,13 +146,13 @@ size_t ink_charset_table_unfold(
 
 nk_error_t ink_charset_table_each_fold(
   const ink_charset_t* cs,
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   nk_fold_callback_t callback,
   void* user_data
 ) {
   for (size_t i = 0; i < cs->fold_count; i++) {
     const ink_charset_fold_t* fold = &cs->folds[i];
-    if (!entry_applies(cs, fold->flags, flags, fold->code)) {
+    if (!entry_applies(cs, fold->flags, case_fold, fold->code)) {
       continue;
     }
 

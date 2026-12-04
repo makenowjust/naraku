@@ -124,7 +124,7 @@ struct nk_node_base {
  */
 typedef struct {
   bool is_ignore_case;             // `i`
-  nk_fold_flag_t fold_flags;       // `S`, `F`, `A`, `T`, `L`, `D`
+  nk_case_fold_t case_fold;        // the mode and the locale of the case folding
   nk_charset_mode_t charset_mode;  // `NK_CHARSET_CONSISTENT` under `(*unicode_consistent)`
 } nk_char_settings_t;
 
@@ -621,7 +621,7 @@ struct nk_parser {
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
-  nk_fold_flag_t fold_flags;
+  nk_case_fold_t case_fold;
 
   // Switches:
   bool class_sets;
@@ -684,7 +684,7 @@ typedef struct {
   bool dot_allows_newline;              // corresponds to `m`
   bool char_type_is_ascii_only;         // corresponds to `a`, `d`, `u`
   bool posix_char_class_is_ascii_only;  // corresponds to `a`, `d`, `u`
-  nk_fold_flag_t fold_flags;            // corresponds to `S`, `F`, `A`, `T`, `L`, `D`
+  nk_case_fold_t case_fold;             // the mode and the locale of the case folding
 
   // The switches, as if the pattern began with them (e.g., from a magic
   // comment of the host). A switch in the pattern overrides them.
@@ -708,7 +708,7 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
     .dot_allows_newline = false,
     .char_type_is_ascii_only = true,
     .posix_char_class_is_ascii_only = false,
-    .fold_flags = NK_FOLD_DEFAULT,
+    .case_fold = {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_NONE},
     .class_sets = false,
     .unicode_consistent = false,
     .strict_escapes = false,

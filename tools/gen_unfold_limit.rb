@@ -7,10 +7,10 @@
 # The items of the codes F[0..len) are the codes that fold to a prefix
 # F[0..k) of them (k = 1..len), other than F[0] itself. The number is
 # computed for the Unicode charset from the UCD (the simple and the full
-# folding, with and without the Turkic tailoring), and for the table and the
+# folding, with and without the Turkic locale), and for the table and the
 # mapped charsets from their generated tables of the reverse folding (the
-# simple entries with NK_FOLD_SIMPLE; without it, the full entries and the
-# simple entries of the codes without a full one).
+# simple entries in the simple mode; in the full mode, the full entries and
+# the simple entries of the codes without a full one).
 #
 # Usage: ruby tools/gen_unfold_limit.rb UNICODE_VERSION GENERATED_CHARSET_HEADER...
 

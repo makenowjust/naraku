@@ -35,41 +35,45 @@ static bool get_mode(case_call_t* call, const char* key, nk_charset_mode_t* out)
   return false;
 }
 
-// Fold flags: `default` (full case folding), or names joined with `+`
-// (`simple`, `ascii_only`, `turkish_azeri`, `lithuanian`), or a hexadecimal
-// number (for invalid flags).
-static bool get_fold_flags(case_call_t* call, nk_fold_flag_t* out) {
-  const char* text = case_option(call, "flags", "default");
-  uint32_t flags = 0;
+// The value of an option of a case folding: one of the names, or a
+// hexadecimal number (for an invalid value).
+static bool
+get_case_fold_value(case_call_t* call, const char* option, const char* const* names, size_t name_count, uint32_t* out) {
+  const char* text = case_option(call, option, names[0]);
   if (strncmp(text, "0x", 2) == 0) {
-    uint32_t v;
-    if (!case_hex(call, text + 2, &v)) {
-      return false;
-    }
-    *out = (nk_fold_flag_t)v;
-    return true;
+    return case_hex(call, text + 2, out);
   }
-  char copy[128];
-  snprintf(copy, sizeof(copy), "%s", text);
-  for (char* name = strtok(copy, "+"); name != NULL; name = strtok(NULL, "+")) {
-    if (strcmp(name, "default") == 0) {
-      flags |= NK_FOLD_DEFAULT;
-    } else if (strcmp(name, "simple") == 0) {
-      flags |= NK_FOLD_SIMPLE;
-    } else if (strcmp(name, "ascii_only") == 0) {
-      flags |= NK_FOLD_ASCII_ONLY;
-    } else if (strcmp(name, "turkish_azeri") == 0) {
-      flags |= NK_FOLD_TURKISH_AZERI;
-    } else if (strcmp(name, "lithuanian") == 0) {
-      flags |= NK_FOLD_LITHUANIAN;
-    } else {
-      case_bad_input(call, "unknown fold flag: %s", name);
-      return false;
+  for (size_t i = 0; i < name_count; i++) {
+    if (strcmp(text, names[i]) == 0) {
+      *out = (uint32_t)i;
+      return true;
     }
   }
-  *out = (nk_fold_flag_t)flags;
+  case_bad_input(call, "unknown %s: %s", option, text);
+  return false;
+}
+
+// The case folding: `case_fold=` (`full`, the default, or `simple`) and
+// `case_fold_locale=` (`none`, the default, `turkic`, `lithuanian` or
+// `ascii`), each also a hexadecimal number (for an invalid value).
+static bool get_case_fold(case_call_t* call, nk_case_fold_t* out) {
+  static const char* const modes[] = {"full", "simple"};
+  static const char* const locales[] = {"none", "turkic", "lithuanian", "ascii"};
+  uint32_t mode;
+  uint32_t locale;
+  if (
+    !get_case_fold_value(call, "case_fold", modes, sizeof(modes) / sizeof(modes[0]), &mode) ||
+    !get_case_fold_value(call, "case_fold_locale", locales, sizeof(locales) / sizeof(locales[0]), &locale)
+  ) {
+    return false;
+  }
+  out->mode = (nk_case_fold_mode_t)mode;
+  out->locale = (nk_case_fold_locale_t)locale;
   return true;
 }
+
+// The simple case folding (no locale).
+static const nk_case_fold_t SIMPLE_CASE_FOLD = {NK_CASE_FOLD_MODE_SIMPLE, NK_CASE_FOLD_LOCALE_NONE};
 
 static bool get_tailoring(case_call_t* call, nk_casemap_tailoring_t* out) {
   const char* text = case_option(call, "tailoring", "none");
@@ -145,8 +149,8 @@ static const char* error_name(nk_error_t err) {
       return "invalid_byte_sequence";
     case NK_ERR_INVALID_CASEMAP_TAILORING:
       return "invalid_casemap_tailoring";
-    case NK_ERR_INVALID_FOLD_FLAGS:
-      return "invalid_fold_flags";
+    case NK_ERR_INVALID_CASE_FOLD:
+      return "invalid_case_fold";
     case NK_ERR_UNSUPPORTED_CHAR_PROPERTY:
     case NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN:
       return "unsupported_char_property";
@@ -811,15 +815,15 @@ static void op_ucd_name(case_call_t* call) {
 //
 // ============================================================================
 
-// fold ENCODING CODE [flags=] [mode=] => CODE ... (`-` for none: invalid flags)
+// fold ENCODING CODE [case_fold=] [case_fold_locale=] [mode=] => CODE ... (`-` for none: an invalid case folding)
 static void op_fold(case_call_t* call) {
   ENC(0);
   uint32_t code;
-  nk_fold_flag_t flags;
+  nk_case_fold_t case_fold;
   nk_charset_mode_t m;
-  if (case_hex(call, call->args[1], &code) && get_fold_flags(call, &flags) && get_mode(call, "mode", &m)) {
+  if (case_hex(call, call->args[1], &code) && get_case_fold(call, &case_fold) && get_mode(call, "mode", &m)) {
     uint32_t out[NK_MAX_FOLD_LEN];
-    size_t n = nk_encoding_fold(enc, m, flags, code, out);
+    size_t n = nk_encoding_fold(enc, m, case_fold, code, out);
     if (n == 0) {
       case_result_none(call);
     }
@@ -829,15 +833,15 @@ static void op_fold(case_call_t* call) {
   }
 }
 
-// fold_to_itself ENCODING CODE [flags=] [mode=] => BOOL (the code folds to itself alone)
+// fold_to_itself ENCODING CODE [case_fold=] [case_fold_locale=] [mode=] => BOOL (the code folds to itself alone)
 static void op_fold_to_itself(case_call_t* call) {
   ENC(0);
   uint32_t code;
-  nk_fold_flag_t flags;
+  nk_case_fold_t case_fold;
   nk_charset_mode_t m;
-  if (case_hex(call, call->args[1], &code) && get_fold_flags(call, &flags) && get_mode(call, "mode", &m)) {
+  if (case_hex(call, call->args[1], &code) && get_case_fold(call, &case_fold) && get_mode(call, "mode", &m)) {
     uint32_t out[NK_MAX_FOLD_LEN];
-    size_t n = nk_encoding_fold(enc, m, flags, code, out);
+    size_t n = nk_encoding_fold(enc, m, case_fold, code, out);
     case_result_bool(call, NULL, n == 1 && out[0] == code);
   }
 }
@@ -851,8 +855,8 @@ static void op_ci(case_call_t* call) {
   if (case_hex(call, call->args[1], &a) && case_hex(call, call->args[2], &b) && get_mode(call, "mode", &m)) {
     uint32_t fa[NK_MAX_FOLD_LEN];
     uint32_t fb[NK_MAX_FOLD_LEN];
-    size_t na = nk_encoding_fold(enc, m, NK_FOLD_SIMPLE, a, fa);
-    size_t nb = nk_encoding_fold(enc, m, NK_FOLD_SIMPLE, b, fb);
+    size_t na = nk_encoding_fold(enc, m, SIMPLE_CASE_FOLD, a, fa);
+    size_t nb = nk_encoding_fold(enc, m, SIMPLE_CASE_FOLD, b, fb);
     case_result_bool(call, NULL, na == nb && memcmp(fa, fb, na * sizeof(uint32_t)) == 0);
   }
 }
@@ -864,17 +868,17 @@ static size_t
 get_unfold(case_call_t* call, const nk_encoding_t* enc, const char* codes_token, nk_unfold_item_t* items) {
   uint32_t codes[NK_MAX_FOLD_LEN];
   size_t len;
-  nk_fold_flag_t flags;
+  nk_case_fold_t case_fold;
   nk_charset_mode_t m;
   bool exact = false;
   const char* exact_text = case_option(call, "exact", "false");
   if (
-    !case_codes(call, codes_token, codes, NK_MAX_FOLD_LEN, &len) || !get_fold_flags(call, &flags) ||
+    !case_codes(call, codes_token, codes, NK_MAX_FOLD_LEN, &len) || !get_case_fold(call, &case_fold) ||
     !get_mode(call, "mode", &m) || !case_bool(call, exact_text, &exact)
   ) {
     return SIZE_MAX;
   }
-  size_t n = (exact ? nk_encoding_unfold_exact : nk_encoding_unfold)(enc, m, flags, codes, len, items, UNFOLD_CAP);
+  size_t n = (exact ? nk_encoding_unfold_exact : nk_encoding_unfold)(enc, m, case_fold, codes, len, items, UNFOLD_CAP);
   return n < UNFOLD_CAP ? n : UNFOLD_CAP;
 }
 
@@ -882,7 +886,7 @@ static void item_text(const nk_unfold_item_t* item, char* buf, size_t cap) {
   snprintf(buf, cap, "%zu:%X", item->folded_len, (unsigned)item->code);
 }
 
-// unfold ENCODING CODES [flags=] [mode=] [exact=] => LEN:CODE ... (`-` for none)
+// unfold ENCODING CODES [case_fold=] [case_fold_locale=] [mode=] [exact=] => LEN:CODE ... (`-` for none)
 static void op_unfold(case_call_t* call) {
   ENC(0);
   nk_unfold_item_t items[UNFOLD_CAP];
@@ -900,7 +904,7 @@ static void op_unfold(case_call_t* call) {
   }
 }
 
-// unfold_has ENCODING CODES LEN:CODE [flags=] [mode=] [exact=] => BOOL (an item of the unfold)
+// unfold_has ENCODING CODES LEN:CODE [case_fold=] [case_fold_locale=] [mode=] [exact=] => BOOL (an item of the unfold)
 static void op_unfold_has(case_call_t* call) {
   ENC(0);
   nk_unfold_item_t items[UNFOLD_CAP];
@@ -934,7 +938,7 @@ static void op_fold_class(case_call_t* call) {
     return;
   }
   nk_unfold_item_t items[UNFOLD_CAP];
-  size_t n = nk_encoding_unfold(enc, m, NK_FOLD_SIMPLE, &folded, 1, items, UNFOLD_CAP);
+  size_t n = nk_encoding_unfold(enc, m, SIMPLE_CASE_FOLD, &folded, 1, items, UNFOLD_CAP);
   uint32_t codes[UNFOLD_CAP];
   size_t count = 0;
   for (size_t i = 0; i < n && i < UNFOLD_CAP; i++) {
@@ -950,7 +954,7 @@ static void op_fold_class(case_call_t* call) {
   for (size_t i = 0; i <= count; i++) {
     uint32_t out[NK_MAX_FOLD_LEN];
     uint32_t code = i < count ? codes[i] : folded;
-    size_t k = nk_encoding_fold(enc, m, NK_FOLD_SIMPLE, code, out);
+    size_t k = nk_encoding_fold(enc, m, SIMPLE_CASE_FOLD, code, out);
     all_fold = all_fold && k == 1 && out[0] == folded;
     if (i < count) {
       case_result_code(call, NULL, codes[i]);
@@ -979,22 +983,22 @@ find_class(const uint32_t* folded, size_t folded_len, const uint32_t* codes, siz
   return NK_SUCCESS;
 }
 
-// fold_class_codes ENCODING FOLDED_CODES [flags=] [mode=] => CODE ... (the
+// fold_class_codes ENCODING FOLDED_CODES [case_fold=] [case_fold_locale=] [mode=] => CODE ... (the
 // codes of the class of `nk_encoding_each_fold_class` that folds to the codes;
 // `none` without the class)
 static void op_fold_class_codes(case_call_t* call) {
   ENC(0);
   class_search_t s;
   memset(&s, 0, sizeof(s));
-  nk_fold_flag_t flags;
+  nk_case_fold_t case_fold;
   nk_charset_mode_t m;
   if (
-    !case_codes(call, call->args[1], s.folded, NK_MAX_FOLD_LEN, &s.folded_len) || !get_fold_flags(call, &flags) ||
+    !case_codes(call, call->args[1], s.folded, NK_MAX_FOLD_LEN, &s.folded_len) || !get_case_fold(call, &case_fold) ||
     !get_mode(call, "mode", &m)
   ) {
     return;
   }
-  nk_error_t err = nk_encoding_each_fold_class(enc, m, flags, find_class, &s);
+  nk_error_t err = nk_encoding_each_fold_class(enc, m, case_fold, find_class, &s);
   if (err != NK_SUCCESS) {
     case_result_word(call, NULL, error_name(err));
     return;
@@ -1025,16 +1029,16 @@ count_class(const uint32_t* folded, size_t folded_len, const uint32_t* codes, si
   return NK_SUCCESS;
 }
 
-// each_fold / each_fold_class ENCODING [flags=] [mode=] => ERROR (`success` or the error)
+// each_fold / each_fold_class ENCODING [case_fold=] [case_fold_locale=] [mode=] => ERROR (`success` or the error)
 static void op_each_fold(case_call_t* call) {
   ENC(0);
-  nk_fold_flag_t flags;
+  nk_case_fold_t case_fold;
   nk_charset_mode_t m;
-  if (get_fold_flags(call, &flags) && get_mode(call, "mode", &m)) {
+  if (get_case_fold(call, &case_fold) && get_mode(call, "mode", &m)) {
     size_t calls = 0;
     nk_error_t err = strcmp(call->op, "each_fold") == 0
-                       ? nk_encoding_each_fold(enc, m, flags, count_fold, &calls)
-                       : nk_encoding_each_fold_class(enc, m, flags, count_class, &calls);
+                       ? nk_encoding_each_fold(enc, m, case_fold, count_fold, &calls)
+                       : nk_encoding_each_fold_class(enc, m, case_fold, count_class, &calls);
     case_result_word(call, NULL, error_name(err));
   }
 }
@@ -1711,15 +1715,15 @@ const case_op_t case_encoding_ops[] = {
   {"string_prop_has", 3, 3, op_string_prop_has, "mode"},
   {"char_name", 2, 2, op_char_name, "mode"},
   {"ucd_name", 1, 1, op_ucd_name, ""},
-  {"fold", 2, 2, op_fold, "flags mode"},
-  {"fold_to_itself", 2, 2, op_fold_to_itself, "flags mode"},
+  {"fold", 2, 2, op_fold, "case_fold case_fold_locale mode"},
+  {"fold_to_itself", 2, 2, op_fold_to_itself, "case_fold case_fold_locale mode"},
   {"ci", 3, 3, op_ci, "mode"},
-  {"unfold", 2, 2, op_unfold, "flags mode exact"},
-  {"unfold_has", 3, 3, op_unfold_has, "flags mode exact"},
+  {"unfold", 2, 2, op_unfold, "case_fold case_fold_locale mode exact"},
+  {"unfold_has", 3, 3, op_unfold_has, "case_fold case_fold_locale mode exact"},
   {"fold_class", 2, 2, op_fold_class, "mode"},
-  {"fold_class_codes", 2, 2, op_fold_class_codes, "flags mode"},
-  {"each_fold", 1, 1, op_each_fold, "flags mode"},
-  {"each_fold_class", 1, 1, op_each_fold, "flags mode"},
+  {"fold_class_codes", 2, 2, op_fold_class_codes, "case_fold case_fold_locale mode"},
+  {"each_fold", 1, 1, op_each_fold, "case_fold case_fold_locale mode"},
+  {"each_fold_class", 1, 1, op_each_fold, "case_fold case_fold_locale mode"},
   {"case_map", 3, 3, op_case_map, "tailoring mode cap"},
   {"case_map_pieces", 3, 3, op_case_map_pieces, "tailoring mode cap"},
   {"case_map_code", 3, 3, op_case_map_code, "tailoring mode"},

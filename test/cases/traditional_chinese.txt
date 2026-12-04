@@ -20,8 +20,8 @@ has EUC-TW C4A1,8EA2A1A1 Alpha,Alnum,Punct,Space,Upper,Lower => false
 has Big5 A3FE Word => true
 has EUC-TW 8EAFFEFE Word => true
 # The full-width Latin letters do not fold (ASCII only).
-fold Big5 A2CF flags=simple => A2CF
-fold Big5 41 flags=simple => 61
+fold Big5 A2CF case_fold=simple => A2CF
+fold Big5 41 case_fold=simple => 61
 # No Han property in the compat charsets.
 prop_name_in_pattern Big5 Han => unsupported_char_property
 
@@ -32,7 +32,7 @@ prop_name_in_pattern Big5 Han => unsupported_char_property
 # Big5: 一, Ａ (folds to ａ), € (CP950.TXT).
 has Big5 A440 Han mode=consistent => true
 has Big5 A2CF Lu mode=consistent => true
-fold Big5 A2CF flags=simple mode=consistent => A2E9
+fold Big5 A2CF case_fold=simple mode=consistent => A2E9
 has Big5 A3E1 Sc mode=consistent => true
 # 0xA145 is U+2027 (CP950.TXT), not U+2022 of BIG5.TXT.
 has Big5 A145 Po mode=consistent => true
@@ -42,7 +42,7 @@ has Big5 C6A1,FA40 Co mode=consistent => true
 # An unassigned code: Cn.
 has Big5 A3FE Cn mode=consistent => true
 # The Greek letters fold: Α → α.
-fold Big5 A344 flags=simple mode=consistent => A35C
+fold Big5 A344 case_fold=simple mode=consistent => A35C
 
 # CP950: every user-defined area of the Big5 structure maps to the private use area.
 has CP950 FA40,C6A1 Co mode=consistent => true
@@ -61,15 +61,15 @@ has Big5-HKSCS 877A Han mode=consistent => true
 # A code mapped to a sequence (Ê̄): the properties of the base character, and
 # the case of the sequence (Ê̄ 0x8862 folds to ê̄ 0x88A3, which HKSCS has).
 has Big5-HKSCS 8862 Lu mode=consistent => true
-fold Big5-HKSCS 8862,88A3 flags=simple mode=consistent => 88A3
+fold Big5-HKSCS 8862,88A3 case_fold=simple mode=consistent => 88A3
 # Ê (0x8866) folds to ê (0x88A7).
-fold Big5-HKSCS 8866 flags=simple mode=consistent => 88A7
+fold Big5-HKSCS 8866 case_fold=simple mode=consistent => 88A7
 # HKSCS-2016: 0x9D73 is U+9FD0 (Ruby's converter: U+4CA4 of HKSCS-2008).
 has Big5-HKSCS 9D73 Han mode=consistent => true
 
 # CP951: À of HKSCS-2001 (0x8859) is in Unicode 3.0, and folds to à.
 has CP951 8859 Lu mode=consistent => true
-fold CP951 8859 flags=simple mode=consistent => 886A
+fold CP951 8859 case_fold=simple mode=consistent => 886A
 # 䏰 (U+43F0, HKSCS-2004) and 𧉧 (U+27267, out of the BMP) stay in the private use area.
 has CP951 8740,8745 Co mode=consistent => true
 # The user-defined area of CP950 in the Big5-HKSCS structure.
@@ -86,7 +86,7 @@ has EUC-TW C4A1,8EA1C4A1,8EA2A1A1 Han mode=consistent => true
 # The full-width Latin letters of plane 1 (1-2441 is Ａ): Ａ folds to ａ, and
 # the two forms of the same cased character are one class.
 has EUC-TW A4C1 Lu mode=consistent => true
-fold EUC-TW A4C1,8EA1A4C1 flags=simple mode=consistent => A4DB
+fold EUC-TW A4C1,8EA1A4C1 case_fold=simple mode=consistent => A4DB
 # The characters that the open data of CNS 11643 maps to the supplementary
 # private use area have their properties directly. A component of plane 1
 # (1-2B22, U+F6001 in the open data): So and Han, as the Kangxi radicals.

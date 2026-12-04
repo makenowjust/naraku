@@ -292,7 +292,7 @@ Base structure for all regex AST nodes.
 ```c
 typedef struct {
   bool is_ignore_case;
-  nk_fold_flag_t fold_flags;
+  nk_case_fold_t case_fold;
   nk_charset_mode_t charset_mode;
 } nk_char_settings_t;
 ```
@@ -946,7 +946,7 @@ struct nk_parser {
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
-  nk_fold_flag_t fold_flags;
+  nk_case_fold_t case_fold;
   bool class_sets;
   bool unicode_consistent;
   bool strict_escapes;
@@ -989,7 +989,7 @@ typedef struct {
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
-  nk_fold_flag_t fold_flags;
+  nk_case_fold_t case_fold;
   bool class_sets;
   bool unicode_consistent;
   bool strict_escapes;

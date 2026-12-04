@@ -25,7 +25,7 @@ module Kagura
 
       @sets = sets
       @mode = node[:charset_mode]
-      @flags = node[:fold_flags]
+      @case_fold = node[:case_fold]
       @ignore_case = node[:is_ignore_case] && node[:type] != :char_type
       @complement, @expr = outermost(node)
     end
@@ -40,9 +40,9 @@ module Kagura
 
     # The case foldings of the sequences the set reads (empty without `i`).
     def strings
-      return [] if !@ignore_case || @complement || @flags.anybits?(Naraku::FOLD_SIMPLE)
+      return [] if !@ignore_case || @complement || @case_fold.simple?
 
-      @strings ||= @sets.multi_folds(@flags, @mode).filter_map do |code, folded|
+      @strings ||= @sets.multi_folds(@case_fold, @mode).filter_map do |code, folded|
         folded if member?(@expr, code, ascii_items: true)
       end.uniq
     end
@@ -67,7 +67,7 @@ module Kagura
     def widened?(code)
       return true if member?(@expr, code, ascii_items: true)
 
-      @sets.simple_fold_class(code, @flags, @mode).any? do |other|
+      @sets.simple_fold_class(code, @case_fold, @mode).any? do |other|
         next false if other == code || !member?(@expr, other, ascii_items: true)
 
         (@sets.ascii?(code, @mode) && @sets.ascii?(other, @mode)) || member?(@expr, other, ascii_items: false)

@@ -75,7 +75,7 @@ static void release_parser(parser_data_t* data) {
 
 // `_new(enc, pattern, options_array)`; `options_array` is
 // `[is_extended_mode, is_ignore_case, dot_allows_newline,
-// char_type_is_ascii_only, posix_char_class_is_ascii_only, fold_flags,
+// char_type_is_ascii_only, posix_char_class_is_ascii_only, case_fold,
 // class_sets, unicode_consistent, strict_escapes, limits...]`.
 static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts) {
   const nk_encoding_t* enc = naraku_encoding_get(enc_obj);
@@ -101,7 +101,7 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
     .dot_allows_newline = RTEST(OPT(2)),
     .char_type_is_ascii_only = RTEST(OPT(3)),
     .posix_char_class_is_ascii_only = RTEST(OPT(4)),
-    .fold_flags = (nk_fold_flag_t)NUM2INT(OPT(5)),
+    .case_fold = naraku_case_fold_get(OPT(5)),
     .class_sets = RTEST(OPT(6)),
     .unicode_consistent = RTEST(OPT(7)),
     .strict_escapes = RTEST(OPT(8)),
@@ -368,7 +368,7 @@ static VALUE charset_mode_sym(nk_charset_mode_t mode) {
 // The settings of reading characters, as the keys of the node itself.
 static void set_char_settings(VALUE h, const nk_char_settings_t* settings) {
   SET(h, "is_ignore_case", NK_RBOOL(settings->is_ignore_case));
-  SET(h, "fold_flags", INT2FIX(settings->fold_flags));
+  SET(h, "case_fold", naraku_case_fold_new(settings->case_fold));
   SET(h, "charset_mode", charset_mode_sym(settings->charset_mode));
 }
 
@@ -749,7 +749,7 @@ static VALUE parser_parse_light(int argc, VALUE* argv, VALUE self) {
     .dot_allows_newline = full->dot_allows_newline,
     .char_type_is_ascii_only = full->char_type_is_ascii_only,
     .posix_char_class_is_ascii_only = full->posix_char_class_is_ascii_only,
-    .fold_flags = full->fold_flags,
+    .case_fold = full->case_fold,
     .class_sets = full->class_sets,
     .unicode_consistent = full->unicode_consistent,
     .strict_escapes = full->strict_escapes,

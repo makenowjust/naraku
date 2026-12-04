@@ -62,7 +62,7 @@ scan UTF-16BE 0041de00 => broken 2
 
 # The encodings of UTF-16 and UTF-32 have the Unicode charset (あ, A → a, aß → ASS).
 has UTF-16LE 3042 Hiragana => true
-fold UTF-16BE 41 flags=simple => 61
+fold UTF-16BE 41 case_fold=simple => 61
 case_map UTF-16LE upcase 6100df00 => 410053005300
 
 # ---------------------------------------------------------------------------

@@ -18,7 +18,7 @@ group ascii_8bit_replicas = IBM437 IBM720 IBM737 IBM775 CP850 IBM852 CP852 IBM85
 has @single_byte 25 Punct mode=compat,consistent => true
 has @single_byte 41 Upper mode=compat,consistent => true
 has @single_byte 7F Cntrl mode=compat,consistent => true
-fold @single_byte 41 flags=simple mode=compat,consistent => 61
+fold @single_byte 41 case_fold=simple mode=compat,consistent => 61
 has @single_byte 1A Cc mode=consistent => true
 has @single_byte 25 Po mode=consistent => true
 
@@ -28,14 +28,14 @@ has @single_byte 25 Po mode=consistent => true
 
 # The compat charset: the bytes 0x80..0xFF have no property and do not fold.
 has @ascii_8bit_replicas 80..FF Alpha,Graph,Print,Cntrl,Punct,Space,Word => false
-fold_to_itself @ascii_8bit_replicas 80..FF flags=simple => true
+fold_to_itself @ascii_8bit_replicas 80..FF case_fold=simple => true
 case_map @ascii_8bit_replicas upcase 82 => 82
 
 # The consistent charsets, from the tables: Ç (folds to ç), ä, COMBINING GRAVE
 # ACCENT, А, א, ء, % (ASCII, not ARABIC PERCENT SIGN), and Ä of macCentEuro
 # (which has no converter in Ruby).
 has IBM437 80 Lu mode=consistent => true
-fold IBM437 80 flags=simple mode=consistent => 87
+fold IBM437 80 case_fold=simple mode=consistent => 87
 case_map IBM437 upcase 87 mode=consistent => 80
 has macRoman 8A Ll mode=consistent => true
 has Windows-1258 CC Mn mode=consistent => true
@@ -73,12 +73,12 @@ has IBM864 9F Lo mode=consistent => true
 has macRoman DB Sc mode=consistent => true
 has macRoman BD Lu mode=consistent => true
 has macCyrillic A2 Lu mode=consistent => true
-fold macCyrillic A2 flags=simple mode=consistent => B6
+fold macCyrillic A2 case_fold=simple mode=consistent => B6
 has macUkraine FF Sc mode=consistent => true
 has macGreek 9C Sc mode=consistent => true
 has macGreek FF Cf mode=consistent => true
 has macRomania AF Lu mode=consistent => true
-fold macRomania AF flags=simple mode=consistent => BF
+fold macRomania AF case_fold=simple mode=consistent => BF
 
 # ---------------------------------------------------------------------------
 # Fixes of Onigmo's single-byte tables
@@ -174,10 +174,10 @@ has Windows-1251 A7 Punct => true
 has ISO-8859-5 85 Space => false
 has ISO-8859-5 85 Space mode=consistent => true
 # The Turkish dotted capital I folds to i.
-fold ISO-8859-9 DD flags=simple => 69
-fold ISO-8859-9 DD flags=simple mode=consistent => DD
-fold ISO-8859-3 A9 flags=simple => 69
-fold Windows-1254 DD flags=simple => 69
+fold ISO-8859-9 DD case_fold=simple => 69
+fold ISO-8859-9 DD case_fold=simple mode=consistent => DD
+fold ISO-8859-3 A9 case_fold=simple => 69
+fold Windows-1254 DD case_fold=simple => 69
 # The case mapping of strings of KOI8 changes only ASCII; the case folding pairs а and А.
 case_map KOI8-R upcase c1 => c1
 case_map KOI8-R upcase c1 mode=consistent => e1

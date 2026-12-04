@@ -115,7 +115,7 @@ typedef struct {
 } ink_charset_prop_t;
 
 /**
- * The folding is used only for full case folding (without `NK_FOLD_SIMPLE`).
+ * The folding is used only for full case folding (`NK_CASE_FOLD_MODE_FULL`).
  */
 #define INK_CHARSET_FOLD_FULL_ONLY (1U << 0)
 
@@ -183,7 +183,7 @@ struct ink_case_map_table {
  * The codes that begin a constant name of Ruby in a charset other than the
  * Unicode charsets (which answer by the versions of Unicode): an uppercase
  * code, or a code neither uppercase nor lowercase that the full case folding
- * (`NK_FOLD_DEFAULT`) changes. The codes 0..0xFF are bits (bit `code % 64` of
+ * (`NK_CASE_FOLD_MODE_FULL`) changes. The codes 0..0xFF are bits (bit `code % 64` of
  * `bytes[code / 64]`), and the codes above 0xFF are sorted ranges
  * `[from, to]` (2 entries each). The encodings for prism point to the sets of
  * their compat charsets (`naraku_prism.h`), without the charsets.
@@ -540,9 +540,9 @@ bool ink_ranges_contain(const uint32_t* intervals, size_t len, uint32_t code);
 
 nk_prop_kind_t ink_charset_unicode_prop_kind(nk_char_prop_t char_prop);
 nk_error_t ink_charset_unicode_prop_ranges(nk_char_prop_t char_prop, nk_ranges_t* out_ranges);
-size_t ink_charset_unicode_fold(nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes);
+size_t ink_charset_unicode_fold(nk_case_fold_t case_fold, uint32_t code, uint32_t* out_codes);
 size_t ink_charset_unicode_unfold(
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
   nk_unfold_item_t* out_items,
@@ -671,7 +671,7 @@ size_t ink_charset_unicode_case_map_info(
   uint32_t satisfied,
   uint32_t* out_codes
 );
-nk_error_t ink_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data);
+nk_error_t ink_charset_unicode_each_fold(nk_case_fold_t case_fold, nk_fold_callback_t callback, void* user_data);
 
 #define INK_CHARSET_UNMAPPED UINT32_MAX
 /** The Unicode character of `code` in a mapped charset, or `INK_CHARSET_UNMAPPED`. */
@@ -749,10 +749,10 @@ nk_error_t ink_charset_unicode_limited_prop_ranges(
 );
 
 const ink_charset_prop_t* ink_charset_table_find_prop(const ink_charset_t* cs, nk_char_prop_t char_prop);
-size_t ink_charset_table_fold(const ink_charset_t* cs, nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes);
+size_t ink_charset_table_fold(const ink_charset_t* cs, nk_case_fold_t case_fold, uint32_t code, uint32_t* out_codes);
 size_t ink_charset_table_unfold(
   const ink_charset_t* cs,
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
   nk_unfold_item_t* out_items,
@@ -774,7 +774,7 @@ bool ink_constant_start_set_contains(const ink_constant_start_set_t* set, uint32
 
 nk_error_t ink_charset_table_each_fold(
   const ink_charset_t* cs,
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   nk_fold_callback_t callback,
   void* user_data
 );

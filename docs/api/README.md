@@ -10,7 +10,7 @@ as the compiler reads them and their documentation comments
 |---|--:|--:|
 | [naraku_arena.h](naraku_arena.md) | 2 | 1 |
 | [naraku_common.h](naraku_common.md) | 6 | 6 |
-| [naraku_encoding.h](naraku_encoding.md) | 160 | 95 |
+| [naraku_encoding.h](naraku_encoding.md) | 161 | 95 |
 | [naraku_error.h](naraku_error.md) | 8 | 0 |
 | [naraku_limits.h](naraku_limits.md) | 10 | 8 |
 | [naraku_prism.h](naraku_prism.md) | 6 | 0 |

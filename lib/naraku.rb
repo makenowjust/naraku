@@ -10,24 +10,33 @@ require_relative 'naraku/error'
 require_relative 'naraku/parser'
 
 module Naraku
-  def self.parse_fold_flags(options)
-    return options[0] if options.length == 1 && options[0].is_a?(Integer)
+  # The case folding (`nk_case_fold_t`): its mode, `:full` (the default) or
+  # `:simple`, and its locale, `:none` (the default), `:turkic`, `:lithuanian`
+  # or `:ascii`.
+  CaseFold = Data.define(:mode, :locale)
 
-    flags = FOLD_DEFAULT
-    options.each do |option|
-      case option
-      when :simple
-        flags |= FOLD_SIMPLE
-      when :turkish_azeri
-        flags |= FOLD_TURKISH_AZERI
-      when :ascii_only
-        flags |= FOLD_ASCII_ONLY
-      when :lithuanian
-        flags |= FOLD_LITHUANIAN
-      else
-        raise ArgumentError, "invalid option: #{option}"
-      end
+  class CaseFold
+    MODES = { full: CASE_FOLD_MODE_FULL, simple: CASE_FOLD_MODE_SIMPLE }.freeze
+    LOCALES = {
+      none: CASE_FOLD_LOCALE_NONE, turkic: CASE_FOLD_LOCALE_TURKIC,
+      lithuanian: CASE_FOLD_LOCALE_LITHUANIAN, ascii: CASE_FOLD_LOCALE_ASCII
+    }.freeze
+
+    def initialize(mode: :full, locale: :none)
+      raise ArgumentError, "invalid mode of case folding: #{mode.inspect}" unless MODES.key?(mode)
+      raise ArgumentError, "invalid locale of case folding: #{locale.inspect}" unless LOCALES.key?(locale)
+
+      super
     end
-    flags
+
+    # From the values of the C API (for the extension).
+    def self.from_ext(mode, locale) = new(mode: MODES.key(mode), locale: LOCALES.key(locale))
+
+    # As the values of the C API, `[mode, locale]` (for the extension).
+    def to_ext = [MODES.fetch(mode), LOCALES.fetch(locale)]
+
+    def simple? = mode == :simple
+
+    DEFAULT = new
   end
 end

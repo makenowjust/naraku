@@ -10,13 +10,6 @@
 // light parser (`nk_prism_parse_regexp`). It reads the characters by the
 // scheme of the parser only.
 
-// Sets the tailoring of the case folding (one of `NK_FOLD_TAILORINGS`): it is
-// one value, so it replaces the other one (as Ruby's character types `d`, `a`
-// and `u`).
-static nk_fold_flag_t with_fold_tailoring(nk_fold_flag_t flags, nk_fold_flag_t tailoring) {
-  return (nk_fold_flag_t)((flags & ~(uint32_t)NK_FOLD_TAILORINGS) | tailoring);
-}
-
 // ==========================================================================
 //
 // Lexer implementation:
@@ -2804,7 +2797,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                 out_token->data.option.dot_allows_newline = parser->dot_allows_newline;
                 out_token->data.option.char_type_is_ascii_only = parser->char_type_is_ascii_only;
                 out_token->data.option.posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
-                out_token->data.option.fold_flags = parser->fold_flags;
+                out_token->data.option.case_fold = parser->case_fold;
 
                 bool is_positive = true;
 
@@ -2874,7 +2867,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                         break;
                       }
                       parser->pattern_bytes += width;
-                      out_token->data.option.fold_flags |= NK_FOLD_SIMPLE;
+                      out_token->data.option.case_fold.mode = NK_CASE_FOLD_MODE_SIMPLE;
                       break;
                     case 'F':
                       if (!is_positive) {
@@ -2885,7 +2878,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                         break;
                       }
                       parser->pattern_bytes += width;
-                      out_token->data.option.fold_flags &= (nk_fold_flag_t)~NK_FOLD_SIMPLE;
+                      out_token->data.option.case_fold.mode = NK_CASE_FOLD_MODE_FULL;
                       break;
                     case 'A':
                     case 'T':
@@ -2903,13 +2896,10 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                         break;
                       }
                       parser->pattern_bytes += width;
-                      out_token->data.option.fold_flags = with_fold_tailoring(
-                        out_token->data.option.fold_flags,
-                        code == 'A'   ? NK_FOLD_ASCII_ONLY
-                        : code == 'T' ? NK_FOLD_TURKISH_AZERI
-                        : code == 'L' ? NK_FOLD_LITHUANIAN
-                                      : NK_FOLD_DEFAULT
-                      );
+                      out_token->data.option.case_fold.locale = code == 'A'   ? NK_CASE_FOLD_LOCALE_ASCII
+                                                                : code == 'T' ? NK_CASE_FOLD_LOCALE_TURKIC
+                                                                : code == 'L' ? NK_CASE_FOLD_LOCALE_LITHUANIAN
+                                                                              : NK_CASE_FOLD_LOCALE_NONE;
                       break;
                     case '-':
                       if (!is_positive) {

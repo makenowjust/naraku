@@ -125,19 +125,19 @@ module Naraku
       _grapheme_boundaries(bytes, MODES.fetch(mode))
     end
 
-    def fold(code, *options, mode: :compat)
-      _fold(code, Naraku.parse_fold_flags(options), MODES.fetch(mode))
+    def fold(code, case_fold = CaseFold::DEFAULT, mode: :compat)
+      _fold(code, case_fold.to_ext, MODES.fetch(mode))
     end
 
     # Returns `[[folded_len, code], ...]`. With `exact: true`, only the codes
     # that fold to all of `codes` (`nk_encoding_unfold_exact`).
-    def unfold(codes, *options, mode: :compat, exact: false)
-      _unfold(codes, Naraku.parse_fold_flags(options), MODES.fetch(mode), exact)
+    def unfold(codes, case_fold = CaseFold::DEFAULT, mode: :compat, exact: false)
+      _unfold(codes, case_fold.to_ext, MODES.fetch(mode), exact)
     end
 
     # Yields `code, folded` for every code whose case folding is not itself.
-    def each_fold(*options, mode: :compat, &)
-      _fold_entries(Naraku.parse_fold_flags(options), MODES.fetch(mode)).each(&)
+    def each_fold(case_fold = CaseFold::DEFAULT, mode: :compat, &)
+      _fold_entries(case_fold.to_ext, MODES.fetch(mode)).each(&)
     end
 
     CASE_MAP_OPS = { upcase: 0, downcase: 1, capitalize: 2, swapcase: 3, fold: 4 }.freeze
@@ -164,8 +164,8 @@ module Naraku
     end
 
     # Returns `[[folded, codes], ...]`, one per class of case folding.
-    def fold_classes(*options, mode: :compat)
-      _fold_classes(Naraku.parse_fold_flags(options), MODES.fetch(mode))
+    def fold_classes(case_fold = CaseFold::DEFAULT, mode: :compat)
+      _fold_classes(case_fold.to_ext, MODES.fetch(mode))
     end
 
     def inspect

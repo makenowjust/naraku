@@ -12,7 +12,7 @@ module Naraku
       dot_allows_newline = options.include?(:dot_allows_newline) ? options[:dot_allows_newline] : false
       char_type_is_ascii_only = options.include?(:char_type_is_ascii_only) ? options[:char_type_is_ascii_only] : true
       posix_char_class_is_ascii_only = options.include?(:posix_char_class_is_ascii_only) ? options[:posix_char_class_is_ascii_only] : false
-      fold_flags = options.include?(:fold_flags) ? options[:fold_flags] : []
+      case_fold = options.include?(:case_fold) ? options[:case_fold] : CaseFold::DEFAULT
       class_sets = options.include?(:class_sets) ? options[:class_sets] : false
       unicode_consistent = options.include?(:unicode_consistent) ? options[:unicode_consistent] : false
       strict_escapes = options.include?(:strict_escapes) ? options[:strict_escapes] : false
@@ -28,8 +28,6 @@ module Naraku
       # The stack that parsing may use, in bytes (`nil`, the default, does not check it).
       max_stack_size_limit = options[:max_stack_size_limit]
 
-      fold_flags = Naraku.parse_fold_flags(fold_flags) if fold_flags.is_a?(Array)
-
       parser = _new(
         enc,
         pattern,
@@ -39,7 +37,7 @@ module Naraku
           dot_allows_newline,
           char_type_is_ascii_only,
           posix_char_class_is_ascii_only,
-          fold_flags,
+          case_fold.to_ext,
           class_sets,
           unicode_consistent,
           strict_escapes,

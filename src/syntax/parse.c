@@ -576,7 +576,7 @@ typedef struct {
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
-  nk_fold_flag_t fold_flags;
+  nk_case_fold_t case_fold;
   bool class_sets;
   bool unicode_consistent;
   bool strict_escapes;
@@ -591,7 +591,7 @@ static inline void parser_state_save(nk_parser_t* parser, parser_state_t* out_st
   out_state->strict_escapes = parser->strict_escapes;
   out_state->char_type_is_ascii_only = parser->char_type_is_ascii_only;
   out_state->posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
-  out_state->fold_flags = parser->fold_flags;
+  out_state->case_fold = parser->case_fold;
 }
 
 static inline void parser_state_apply_option(nk_parser_t* parser, const token_t* tok) {
@@ -600,7 +600,7 @@ static inline void parser_state_apply_option(nk_parser_t* parser, const token_t*
   parser->dot_allows_newline = tok->data.option.dot_allows_newline;
   parser->char_type_is_ascii_only = tok->data.option.char_type_is_ascii_only;
   parser->posix_char_class_is_ascii_only = tok->data.option.posix_char_class_is_ascii_only;
-  parser->fold_flags = tok->data.option.fold_flags;
+  parser->case_fold = tok->data.option.case_fold;
 }
 
 static inline void parser_state_restore(nk_parser_t* parser, const parser_state_t* state) {
@@ -612,7 +612,7 @@ static inline void parser_state_restore(nk_parser_t* parser, const parser_state_
   parser->strict_escapes = state->strict_escapes;
   parser->char_type_is_ascii_only = state->char_type_is_ascii_only;
   parser->posix_char_class_is_ascii_only = state->posix_char_class_is_ascii_only;
-  parser->fold_flags = state->fold_flags;
+  parser->case_fold = state->case_fold;
 }
 
 // Applies the switches at the head of the pattern or a group (e.g.,

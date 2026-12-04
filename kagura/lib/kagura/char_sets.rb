@@ -44,15 +44,15 @@ module Kagura
     end
 
     # The case folding of `code` (an array of codes).
-    def fold(code, flags, mode)
-      @enc.fold(code, flags, mode:)
+    def fold(code, case_fold, mode)
+      @enc.fold(code, case_fold, mode:)
     end
 
     # The codes that fold to the same code as `code` by the simple case
-    # folding (with the tailoring of `flags`), `code` included: the codes
+    # folding (with the locale of `case_fold`), `code` included: the codes
     # that one character of the pattern matches under `i`.
-    def simple_fold_class(code, flags, mode)
-      simple = flags | Naraku::FOLD_SIMPLE
+    def simple_fold_class(code, case_fold, mode)
+      simple = case_fold.with(mode: :simple)
       folded = fold(code, simple, mode)
       return [code] unless folded.size == 1
 
@@ -60,8 +60,8 @@ module Kagura
     end
 
     # The codes other than `folded[0]` whose case folding is `folded`.
-    def unfold_exact(folded, flags, mode)
-      @enc.unfold(folded, flags, mode:, exact: true).map { it[1] }
+    def unfold_exact(folded, case_fold, mode)
+      @enc.unfold(folded, case_fold, mode:, exact: true).map { it[1] }
     end
 
     # The strings of a property of strings, as arrays of codes.
@@ -71,8 +71,8 @@ module Kagura
 
     # The codes whose full case folding is two or more codes, with their
     # foldings: `{code => [folded codes]}`.
-    def multi_folds(flags, mode)
-      @multi_folds[[flags, mode]] ||= @enc.each_fold(flags, mode:).with_object({}) do |(code, folded), h|
+    def multi_folds(case_fold, mode)
+      @multi_folds[[case_fold, mode]] ||= @enc.each_fold(case_fold, mode:).with_object({}) do |(code, folded), h|
         h[code] = folded if folded.size >= 2
       end
     end

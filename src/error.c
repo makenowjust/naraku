@@ -18,8 +18,8 @@ const uint8_t* nk_error_message(nk_error_t err) {
     // Errors of the caller:
     case NK_ERR_INVALID_CASEMAP_TAILORING:
       return (const uint8_t*)"invalid tailoring for this case mapping";
-    case NK_ERR_INVALID_FOLD_FLAGS:
-      return (const uint8_t*)"invalid case folding flags";
+    case NK_ERR_INVALID_CASE_FOLD:
+      return (const uint8_t*)"invalid mode or locale of case folding";
     case NK_ERR_INVALID_NORMALIZATION_FORM:
       return (const uint8_t*)"invalid normalization form";
     // Errors of the input:

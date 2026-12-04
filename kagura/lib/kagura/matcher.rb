@@ -113,8 +113,8 @@ module Kagura
     def each_literal(node, state, dir)
       codes = pattern_codes(node[:buf])
       if node[:is_ignore_case]
-        target = codes.flat_map { @sets.fold(it, node[:fold_flags], mode(node)) }
-        pos = read_folded(state, target, state.pos, dir, node[:fold_flags], mode(node))
+        target = codes.flat_map { @sets.fold(it, node[:case_fold], mode(node)) }
+        pos = read_folded(state, target, state.pos, dir, node[:case_fold], mode(node))
       else
         pos = read_codes(state, codes, state.pos, dir)
       end
@@ -150,14 +150,14 @@ module Kagura
 
     # Reads the characters from `pos` whose case foldings, joined, are
     # `target`; the position after them, or `nil`.
-    def read_folded(state, target, pos, dir, flags, mode)
+    def read_folded(state, target, pos, dir, case_fold, mode)
       target = target.reverse if dir == :backward
       read = 0
       while read < target.size
         char = char_at(state, pos, dir)
         return nil if char.nil? || char[0].nil?
 
-        folded = @sets.fold(char[0], flags, mode)
+        folded = @sets.fold(char[0], case_fold, mode)
         folded = folded.reverse if dir == :backward
         return nil unless target[read, folded.size] == folded
 
@@ -236,7 +236,7 @@ module Kagura
       char = char_at(state, pos, dir)
       ends << char[1] if char && char_class.single?(char[0])
       sequence_ends = char_class.strings.filter_map do |target|
-        read_folded(state, target, pos, dir, node[:fold_flags], mode(node))
+        read_folded(state, target, pos, dir, node[:case_fold], mode(node))
       end
       ends + sequence_ends.sort_by { (it - pos).abs }
     end
@@ -245,7 +245,7 @@ module Kagura
       pos = state.pos
       class_set = @class_sets.fetch(node)
       ends = class_set.sequence_keys.filter_map do |k|
-        to = node[:is_ignore_case] ? read_folded(state, k, pos, dir, node[:fold_flags], mode(node)) : read_codes(state, k, pos, dir)
+        to = node[:is_ignore_case] ? read_folded(state, k, pos, dir, node[:case_fold], mode(node)) : read_codes(state, k, pos, dir)
         [to, state.char_codes(*[pos, to].minmax).size] if to
       end
       ends = ends.select { it[1] >= 2 }.sort_by { -it[1] }.map(&:first)
@@ -290,8 +290,8 @@ module Kagura
 
       pos =
         if node[:is_ignore_case]
-          target = codes.flat_map { @sets.fold(it, node[:fold_flags], mode(node)) }
-          read_folded(state, target, state.pos, dir, node[:fold_flags], mode(node))
+          target = codes.flat_map { @sets.fold(it, node[:case_fold], mode(node)) }
+          read_folded(state, target, state.pos, dir, node[:case_fold], mode(node))
         else
           read_codes(state, codes, state.pos, dir)
         end

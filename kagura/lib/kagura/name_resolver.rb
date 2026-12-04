@@ -53,7 +53,7 @@ module Kagura
       {
         type: :literal, span_offset: node[:span_offset], span_length: node[:span_length],
         buf: codes.map { @enc.encode(it) }.join.b,
-        is_ignore_case: node[:is_ignore_case], fold_flags: node[:fold_flags], charset_mode: node[:charset_mode]
+        is_ignore_case: node[:is_ignore_case], case_fold: node[:case_fold], charset_mode: node[:charset_mode]
       }
     end
 
@@ -105,7 +105,7 @@ module Kagura
     end
 
     def same_settings?(a, b)
-      %i[is_ignore_case fold_flags charset_mode].all? { a[it] == b[it] }
+      %i[is_ignore_case case_fold charset_mode].all? { a[it] == b[it] }
     end
 
     # Runs a lookup of `Names` for the escape `written`, with the span of its

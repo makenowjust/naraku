@@ -114,7 +114,7 @@ typedef struct {
       bool dot_allows_newline;              // corresponds to `m`
       bool char_type_is_ascii_only;         // corresponds to `a`, `d`, `u`
       bool posix_char_class_is_ascii_only;  // corresponds to `a`, `d`, `u`
-      nk_fold_flag_t fold_flags;            // corresponds to `S`, `F`, `A`, `T`, `L`, `D`
+      nk_case_fold_t case_fold;             // the mode and the locale of the case folding
     } option;
     struct {
       switch_kind_t kind;
@@ -158,7 +158,7 @@ static inline nk_charset_mode_t current_charset_mode(const nk_parser_t* parser) 
 static inline nk_char_settings_t current_char_settings(const nk_parser_t* parser) {
   return (nk_char_settings_t){
     .is_ignore_case = parser->is_ignore_case,
-    .fold_flags = parser->fold_flags,
+    .case_fold = parser->case_fold,
     .charset_mode = current_charset_mode(parser),
   };
 }

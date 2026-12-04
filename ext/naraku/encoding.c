@@ -261,10 +261,15 @@ static VALUE encoding_prop_ranges(VALUE self, VALUE char_prop, VALUE mode) {
   return ary;
 }
 
-static VALUE encoding_fold(VALUE self, VALUE code, VALUE flags, VALUE mode) {
+static VALUE encoding_fold(VALUE self, VALUE code, VALUE case_fold, VALUE mode) {
   uint32_t folded[NK_MAX_FOLD_LEN];
-  size_t len =
-    nk_encoding_fold(naraku_encoding_get(self), get_mode(mode), (nk_fold_flag_t)NUM2INT(flags), NUM2UINT(code), folded);
+  size_t len = nk_encoding_fold(
+    naraku_encoding_get(self),
+    get_mode(mode),
+    naraku_case_fold_get(case_fold),
+    NUM2UINT(code),
+    folded
+  );
   return codes_to_array(folded, len);
 }
 
@@ -316,7 +321,7 @@ static VALUE encoding_case_map_code(VALUE self, VALUE op, VALUE tailoring, VALUE
 }
 
 // Returns `[[folded_len, code], ...]`.
-static VALUE encoding_unfold(VALUE self, VALUE codes_ary, VALUE flags, VALUE mode, VALUE exact) {
+static VALUE encoding_unfold(VALUE self, VALUE codes_ary, VALUE case_fold_pair, VALUE mode, VALUE exact) {
   Check_Type(codes_ary, T_ARRAY);
   long len = RARRAY_LEN(codes_ary);
   if (len < 1 || len > NK_MAX_FOLD_LEN) {
@@ -332,7 +337,7 @@ static VALUE encoding_unfold(VALUE self, VALUE codes_ary, VALUE flags, VALUE mod
   size_t (*unfold)(
     const nk_encoding_t*,
     nk_charset_mode_t,
-    nk_fold_flag_t,
+    nk_case_fold_t,
     const uint32_t*,
     size_t,
     nk_unfold_item_t*,
@@ -340,14 +345,14 @@ static VALUE encoding_unfold(VALUE self, VALUE codes_ary, VALUE flags, VALUE mod
   ) = RTEST(exact) ? nk_encoding_unfold_exact : nk_encoding_unfold;
   const nk_encoding_t* enc = naraku_encoding_get(self);
   nk_charset_mode_t m = get_mode(mode);
-  nk_fold_flag_t fold_flags = (nk_fold_flag_t)NUM2INT(flags);
+  nk_case_fold_t case_fold = naraku_case_fold_get(case_fold_pair);
   nk_unfold_item_t buf[NK_MAX_UNFOLD_ITEMS];
   nk_unfold_item_t* items = buf;
   VALUE heap = 0;
-  size_t count = unfold(enc, m, fold_flags, codes, (size_t)len, items, NK_MAX_UNFOLD_ITEMS);
+  size_t count = unfold(enc, m, case_fold, codes, (size_t)len, items, NK_MAX_UNFOLD_ITEMS);
   if (count > NK_MAX_UNFOLD_ITEMS) {
     items = ALLOCV_N(nk_unfold_item_t, heap, count);
-    count = unfold(enc, m, fold_flags, codes, (size_t)len, items, count);
+    count = unfold(enc, m, case_fold, codes, (size_t)len, items, count);
   }
 
   VALUE ary = rb_ary_new_capa((long)count);
@@ -379,12 +384,12 @@ static nk_error_t each_fold_class_callback(
 }
 
 // Returns `[[folded, codes], ...]`.
-static VALUE encoding_fold_classes(VALUE self, VALUE flags, VALUE mode) {
+static VALUE encoding_fold_classes(VALUE self, VALUE case_fold, VALUE mode) {
   VALUE ary = rb_ary_new();
   nk_error_t err = nk_encoding_each_fold_class(
     naraku_encoding_get(self),
     get_mode(mode),
-    (nk_fold_flag_t)NUM2INT(flags),
+    naraku_case_fold_get(case_fold),
     each_fold_class_callback,
     (void*)ary
   );
@@ -396,12 +401,12 @@ static VALUE encoding_fold_classes(VALUE self, VALUE flags, VALUE mode) {
 
 // Returns `[[code, folded], ...]` (collected first, so that no Ruby code runs
 // inside Naraku).
-static VALUE encoding_fold_entries(VALUE self, VALUE flags, VALUE mode) {
+static VALUE encoding_fold_entries(VALUE self, VALUE case_fold, VALUE mode) {
   VALUE ary = rb_ary_new();
   nk_error_t err = nk_encoding_each_fold(
     naraku_encoding_get(self),
     get_mode(mode),
-    (nk_fold_flag_t)NUM2INT(flags),
+    naraku_case_fold_get(case_fold),
     each_fold_callback,
     (void*)ary
   );

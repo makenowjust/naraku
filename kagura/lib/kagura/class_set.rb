@@ -25,7 +25,7 @@ module Kagura
     def initialize(node, sets)
       @sets = sets
       @mode = node[:charset_mode]
-      @flags = node[:fold_flags]
+      @case_fold = node[:case_fold]
       @ignore_case = node[:is_ignore_case]
       @expr = expression(node)
       @string_keys = {}
@@ -35,7 +35,7 @@ module Kagura
 
     # The key of a character or a sequence of characters (`codes`).
     def key(codes)
-      @ignore_case ? codes.flat_map { @sets.fold(it, @flags, @mode) } : codes
+      @ignore_case ? codes.flat_map { @sets.fold(it, @case_fold, @mode) } : codes
     end
 
     # Whether the set has the character `code`.
@@ -66,7 +66,7 @@ module Kagura
     # folding is two or more codes.
     def sequence_candidates
       candidates = strings_in(@expr).map { key(it) }
-      candidates.concat(@sets.multi_folds(@flags, @mode).values) if @ignore_case && @flags.nobits?(Naraku::FOLD_SIMPLE)
+      candidates.concat(@sets.multi_folds(@case_fold, @mode).values) if @ignore_case && !@case_fold.simple?
       candidates.select { it.size >= 2 }
     end
 
@@ -118,8 +118,8 @@ module Kagura
     def chars_of(k)
       return k.size == 1 ? [k[0]] : [] unless @ignore_case
 
-      chars = @sets.unfold_exact(k, @flags, @mode)
-      chars += [k[0]] if k.size == 1 && @sets.fold(k[0], @flags, @mode) == k
+      chars = @sets.unfold_exact(k, @case_fold, @mode)
+      chars += [k[0]] if k.size == 1 && @sets.fold(k[0], @case_fold, @mode) == k
       chars
     end
 

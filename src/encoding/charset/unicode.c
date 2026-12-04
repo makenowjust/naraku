@@ -171,7 +171,7 @@ static uint32_t unicode_unfold3_lookup(uint32_t code1, uint32_t code2, uint32_t 
   return UNICODE_UNFOLD_NOT_FOUND;
 }
 
-size_t ink_charset_unicode_fold(nk_fold_flag_t flags, uint32_t code, uint32_t* out_folded_codes) {
+size_t ink_charset_unicode_fold(nk_case_fold_t case_fold, uint32_t code, uint32_t* out_folded_codes) {
   const struct unicode_fold_item* item = unicode_fold_item_lookup(code);
   if (item == NULL) {
     out_folded_codes[0] = code;
@@ -179,13 +179,13 @@ size_t ink_charset_unicode_fold(nk_fold_flag_t flags, uint32_t code, uint32_t* o
   }
 
   uint32_t type_flags = 0;
-  if ((flags & NK_FOLD_SIMPLE) != 0) {
+  if (case_fold.mode == NK_CASE_FOLD_MODE_SIMPLE) {
     type_flags |= FOLD;
   } else {
     type_flags |= FOLD_FULL;
   }
 
-  if ((flags & NK_FOLD_TURKISH_AZERI) != 0) {
+  if (case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC) {
     if (code == 0x0049) {            // LATIN CAPITAL LETTER I
       out_folded_codes[0] = 0x0131;  // LATIN SMALL LETTER DOTLESS I
       return 1;
@@ -231,7 +231,7 @@ unfold_item_add(nk_unfold_item_t* out_items, size_t cap, size_t n, size_t folded
 }
 
 static size_t unicode_unfold_all(
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   const uint32_t* folded_codes,
   size_t folded_codes_len,
   nk_unfold_item_t* out_unfold_items,
@@ -239,7 +239,7 @@ static size_t unicode_unfold_all(
   size_t min_len
 ) {
   uint32_t type_flags = 0;
-  if ((flags & NK_FOLD_SIMPLE) != 0) {
+  if (case_fold.mode == NK_CASE_FOLD_MODE_SIMPLE) {
     type_flags |= FOLD;
   } else {
     type_flags |= FOLD_FULL;
@@ -247,7 +247,7 @@ static size_t unicode_unfold_all(
 
   size_t unfold_items_len = 0;
 
-  if (min_len <= 1 && (flags & NK_FOLD_TURKISH_AZERI) != 0) {
+  if (min_len <= 1 && case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC) {
     if (folded_codes[0] == 0x0131) {  // LATIN SMALL LETTER DOTLESS I
       unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 1, 0x0049);  // LATIN CAPITAL LETTER I
     }
@@ -264,7 +264,10 @@ static size_t unicode_unfold_all(
     for (size_t i = 0; i < len; i++) {
       uint32_t fold_index = UNICODE_UNFOLD_INDEX(UNICODE_UNFOLD_INDICES[unfold_index + i]);
       const struct unicode_fold_item* fold_item = &UNICODE_FOLD_ITEMS[fold_index];
-      if ((flags & NK_FOLD_TURKISH_AZERI) != 0 && (fold_item->from_code == 0x0049 || fold_item->from_code == 0x0130)) {
+      if (
+        case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC &&
+        (fold_item->from_code == 0x0049 || fold_item->from_code == 0x0130)
+      ) {
         continue;
       }
 
@@ -292,7 +295,10 @@ static size_t unicode_unfold_all(
     for (size_t i = 0; i < len; i++) {
       uint32_t fold_index = UNICODE_UNFOLD_INDEX(UNICODE_UNFOLD_INDICES[unfold_index + i]);
       const struct unicode_fold_item* fold_item = &UNICODE_FOLD_ITEMS[fold_index];
-      if ((flags & NK_FOLD_TURKISH_AZERI) != 0 && (fold_item->from_code == 0x0049 || fold_item->from_code == 0x0130)) {
+      if (
+        case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC &&
+        (fold_item->from_code == 0x0049 || fold_item->from_code == 0x0130)
+      ) {
         continue;
       }
 
@@ -318,7 +324,10 @@ static size_t unicode_unfold_all(
     for (size_t i = 0; i < len; i++) {
       uint32_t fold_index = UNICODE_UNFOLD_INDEX(UNICODE_UNFOLD_INDICES[unfold_index + i]);
       const struct unicode_fold_item* fold_item = &UNICODE_FOLD_ITEMS[fold_index];
-      if ((flags & NK_FOLD_TURKISH_AZERI) != 0 && (fold_item->from_code == 0x0049 || fold_item->from_code == 0x0130)) {
+      if (
+        case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC &&
+        (fold_item->from_code == 0x0049 || fold_item->from_code == 0x0130)
+      ) {
         continue;
       }
 
@@ -335,9 +344,9 @@ static size_t unicode_unfold_all(
   return unfold_items_len;
 }
 
-nk_error_t ink_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_t callback, void* user_data) {
+nk_error_t ink_charset_unicode_each_fold(nk_case_fold_t case_fold, nk_fold_callback_t callback, void* user_data) {
   uint32_t type_flags = 0;
-  if ((flags & NK_FOLD_SIMPLE) != 0) {
+  if (case_fold.mode == NK_CASE_FOLD_MODE_SIMPLE) {
     type_flags |= FOLD;
   } else {
     type_flags |= FOLD_FULL;
@@ -346,9 +355,9 @@ nk_error_t ink_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_
   for (size_t i = 0; i < sizeof(UNICODE_FOLD_ITEMS) / sizeof(struct unicode_fold_item); i++) {
     const struct unicode_fold_item* item = &UNICODE_FOLD_ITEMS[i];
 
-    if (item->from_code == 0x0049 && (flags & NK_FOLD_TURKISH_AZERI) != 0) {  // LATIN CAPITAL
-                                                                              // LETTER I
-      uint32_t folded_code = 0x0131;                                          // LATIN SMALL LETTER DOTLESS I
+    if (item->from_code == 0x0049 && case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC) {  // LATIN CAPITAL
+                                                                                        // LETTER I
+      uint32_t folded_code = 0x0131;                                                    // LATIN SMALL LETTER DOTLESS I
       nk_error_t err = callback(item->from_code, &folded_code, 1, user_data);
       if (err != 0) {
         return err;
@@ -356,10 +365,10 @@ nk_error_t ink_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_
       continue;
     }
 
-    if (item->from_code == 0x0130 && (flags & NK_FOLD_TURKISH_AZERI) != 0) {  // LATIN CAPITAL
-                                                                              // LETTER I WITH DOT
-                                                                              // ABOVE
-      uint32_t folded_code = 0x0069;                                          // LATIN SMALL LETTER I
+    if (item->from_code == 0x0130 && case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC) {  // LATIN CAPITAL
+                                                                                        // LETTER I WITH DOT
+                                                                                        // ABOVE
+      uint32_t folded_code = 0x0069;                                                    // LATIN SMALL LETTER I
       nk_error_t err = callback(item->from_code, &folded_code, 1, user_data);
       if (err != 0) {
         return err;
@@ -400,14 +409,14 @@ nk_error_t ink_charset_unicode_each_fold(nk_fold_flag_t flags, nk_fold_callback_
 }
 
 size_t ink_charset_unicode_unfold(
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
   nk_unfold_item_t* out_items,
   size_t cap,
   bool exact
 ) {
-  return unicode_unfold_all(flags, codes, len, out_items, cap, exact ? len : 1);
+  return unicode_unfold_all(case_fold, codes, len, out_items, cap, exact ? len : 1);
 }
 
 nk_prop_kind_t ink_charset_unicode_prop_kind(nk_char_prop_t char_prop) {
@@ -473,7 +482,10 @@ size_t ink_charset_unicode_case_map_simple(nk_casemap_op_t op, uint32_t code, ui
       return simple_case_map_kind(2, code, out_codes);
     }
     case NK_CASEMAP_FOLD:
-      return ink_charset_unicode_fold(NK_FOLD_SIMPLE, code, out_codes);
+    {
+      nk_case_fold_t simple = {NK_CASE_FOLD_MODE_SIMPLE, NK_CASE_FOLD_LOCALE_NONE};
+      return ink_charset_unicode_fold(simple, code, out_codes);
+    }
   }
   out_codes[0] = code;
   return 1;

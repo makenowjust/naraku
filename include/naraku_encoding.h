@@ -336,7 +336,7 @@ bool nk_unicode_is_upper_or_titlecase(uint32_t code, uint32_t unicode_version);
  * Unicode charset, an uppercase or titlecase letter in the version
  * `unicode_version` of Unicode (`nk_unicode_is_upper_or_titlecase`); with the
  * others, an uppercase code, or a code neither uppercase nor lowercase that
- * the full case folding (`NK_FOLD_DEFAULT`) changes (`unicode_version` is not
+ * the full case folding (`NK_CASE_FOLD_MODE_FULL`) changes (`unicode_version` is not
  * used).
  * The charsets other than the Unicode charset answer by a set made at build
  * time, with one lookup.
@@ -562,49 +562,60 @@ nk_error_t nk_encoding_char_name_lookup(
 // ============================================================================
 
 /**
- * Flags for case folding (a set of bits, bitwise OR).
- *
- * `NK_FOLD_ASCII_ONLY`, `NK_FOLD_TURKISH_AZERI` and `NK_FOLD_LITHUANIAN` are
- * tailorings and exclude each other. A
- * value with two of them, or with a bit other than these, is invalid, and every
- * function taking the flags reports it in the same way:
- *
- * - `nk_encoding_fold`, `nk_encoding_unfold` and `nk_encoding_unfold_exact`
- *   return 0 (a valid call of `nk_encoding_fold` returns at least 1; for the
- *   unfolds, check the flags with `nk_fold_flags_valid` to tell no items from
- *   invalid flags).
- * - `nk_encoding_each_fold`, `nk_encoding_each_fold_class` and
- *   `nk_parser_init` return `NK_ERR_INVALID_FOLD_FLAGS`.
+ * The mode of case folding (`(*case_fold=...)` in a pattern).
  */
 typedef enum {
   /** Full case folding (including 1-to-many, such as `ß` to `ss`; the default). */
-  NK_FOLD_DEFAULT = 0,
+  NK_CASE_FOLD_MODE_FULL = 0,
   /** Simple 1-to-1 case folding. */
-  NK_FOLD_SIMPLE = 1U << 0,
-  /** Turkish/Azeri rules (`I` to `ı`, `İ` to `i`). Only for the Unicode charset. */
-  NK_FOLD_TURKISH_AZERI = 1U << 1,
-  /** ASCII-only case folding. */
-  NK_FOLD_ASCII_ONLY = 1U << 2,
-  /**
-   * The Lithuanian tailoring: the same as no tailoring (Unicode has only the
-   * Turkic tailoring of the case folding).
-   */
-  NK_FOLD_LITHUANIAN = 1U << 3,
-} nk_fold_flag_t;
-
-/** The tailorings of `nk_fold_flag_t` (at most one of them). */
-#define NK_FOLD_TAILORINGS (NK_FOLD_ASCII_ONLY | NK_FOLD_TURKISH_AZERI | NK_FOLD_LITHUANIAN)
-
-/** All the flags of `nk_fold_flag_t`. */
-#define NK_FOLD_ALL_FLAGS (NK_FOLD_SIMPLE | NK_FOLD_TAILORINGS)
+  NK_CASE_FOLD_MODE_SIMPLE = 1,
+} nk_case_fold_mode_t;
 
 /**
- * Whether `flags` is valid: only the bits of `nk_fold_flag_t`, and at most one
- * tailoring.
+ * The locale of case folding (`(*case_fold_locale=...)` in a pattern): the
+ * rules of a language, or of ASCII, on the case folding of Unicode.
  */
-static inline bool nk_fold_flags_valid(nk_fold_flag_t flags) {
-  uint32_t tailoring = (uint32_t)flags & NK_FOLD_TAILORINGS;
-  return ((uint32_t)flags & ~(uint32_t)NK_FOLD_ALL_FLAGS) == 0 && (tailoring & (tailoring - 1)) == 0;
+typedef enum {
+  /** No rules of a locale (the default). */
+  NK_CASE_FOLD_LOCALE_NONE = 0,
+  /** The Turkic rules (Turkish and Azeri: `I` to `ı`, `İ` to `i`). Only for the Unicode charset. */
+  NK_CASE_FOLD_LOCALE_TURKIC = 1,
+  /**
+   * The Lithuanian rules: the same as no rules (Unicode has the rules of a
+   * language only for the Turkic case folding).
+   */
+  NK_CASE_FOLD_LOCALE_LITHUANIAN = 2,
+  /** ASCII: the codes of ASCII and the other codes do not fold to each other. */
+  NK_CASE_FOLD_LOCALE_ASCII = 3,
+} nk_case_fold_locale_t;
+
+/**
+ * The case folding: its mode and its locale. A value with a mode or a locale
+ * out of their enumerations is invalid, and every function taking it reports
+ * it in the same way:
+ *
+ * - `nk_encoding_fold`, `nk_encoding_unfold` and `nk_encoding_unfold_exact`
+ *   return 0 (a valid call of `nk_encoding_fold` returns at least 1; for the
+ *   unfolds, check the value with `nk_case_fold_valid` to tell no items from
+ *   an invalid value).
+ * - `nk_encoding_each_fold`, `nk_encoding_each_fold_class` and
+ *   `nk_parser_init` return `NK_ERR_INVALID_CASE_FOLD`.
+ */
+typedef struct {
+  nk_case_fold_mode_t mode;
+  nk_case_fold_locale_t locale;
+} nk_case_fold_t;
+
+/** The default case folding: full, without the rules of a locale. */
+static inline nk_case_fold_t nk_case_fold_default(void) {
+  nk_case_fold_t case_fold = {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_NONE};
+  return case_fold;
+}
+
+/** Whether `case_fold` is valid: its mode and its locale are of their enumerations. */
+static inline bool nk_case_fold_valid(nk_case_fold_t case_fold) {
+  return (uint32_t)case_fold.mode <= NK_CASE_FOLD_MODE_SIMPLE &&
+         (uint32_t)case_fold.locale <= NK_CASE_FOLD_LOCALE_ASCII;
 }
 
 /**
@@ -618,7 +629,7 @@ static inline bool nk_fold_flags_valid(nk_fold_flag_t flags) {
 /**
  * Writes the case folding of `code` to `out_codes` (`NK_MAX_FOLD_LEN` codes)
  * and returns the number of the written codes (at least 1; a code without
- * case folding folds to itself), or 0 for invalid `flags`.
+ * case folding folds to itself), or 0 for an invalid `case_fold`.
  *
  * The equivalence classes are limited to the codes of the charset, and a
  * multi-code folding is used only when all of its codes are in the charset.
@@ -627,7 +638,7 @@ NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_fold(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   uint32_t code,
   uint32_t* out_codes
 );
@@ -647,13 +658,13 @@ typedef struct {
  * ones.
  *
  * Writes at most `cap` items to `out_items`, and returns the total number of
- * the items (which may be larger than `cap`), or 0 for invalid `flags`.
+ * the items (which may be larger than `cap`), or 0 for an invalid `case_fold`.
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_unfold(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
   nk_unfold_item_t* out_items,
@@ -669,7 +680,7 @@ NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_unfold_exact(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
   nk_unfold_item_t* out_items,
@@ -690,7 +701,7 @@ NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_each_fold(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   nk_fold_callback_t callback,
   void* user_data
 );
@@ -712,14 +723,14 @@ typedef nk_error_t (*nk_fold_class_callback_t)(
 
 /**
  * Calls `callback` once for every class of case folding (for the engine, e.g.
- * Onigmo's `apply_all_case_fold`). Without `NK_FOLD_SIMPLE`, the classes of
- * the folds to several codes are included.
+ * Onigmo's `apply_all_case_fold`). In the full mode, the classes of the folds
+ * to several codes are included.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_each_fold_class(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   nk_fold_class_callback_t callback,
   void* user_data
 );

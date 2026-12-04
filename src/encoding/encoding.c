@@ -374,15 +374,31 @@ bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t cod
 // The case folding of a limited Unicode charset: the folding of the Unicode
 // charset when all its codes are in the charset; otherwise, as in a mapped
 // charset (its folding restricted to its characters), the folding without the
-// Turkic tailoring, then the simple one, and else the code itself.
-static size_t limited_unicode_fold(const ink_charset_t* cs, nk_fold_flag_t flags, uint32_t code, uint32_t* out_codes) {
+// Turkic locale, then the simple one, and else the code itself.
+
+// The case foldings that a limited Unicode charset tries (`limited_unicode_fold`).
+#define LIMITED_UNICODE_FOLD_TRIES 3
+
+static void limited_unicode_fold_tries(nk_case_fold_t case_fold, nk_case_fold_t* out_tries) {
+  out_tries[0] = case_fold;
+  out_tries[1] = case_fold;
+  if (out_tries[1].locale == NK_CASE_FOLD_LOCALE_TURKIC) {
+    out_tries[1].locale = NK_CASE_FOLD_LOCALE_NONE;
+  }
+  out_tries[2] = out_tries[1];
+  out_tries[2].mode = NK_CASE_FOLD_MODE_SIMPLE;
+}
+
+static bool same_case_fold(nk_case_fold_t a, nk_case_fold_t b) {
+  return a.mode == b.mode && a.locale == b.locale;
+}
+
+static size_t
+limited_unicode_fold(const ink_charset_t* cs, nk_case_fold_t case_fold, uint32_t code, uint32_t* out_codes) {
   if (code <= cs->max_code) {
-    const nk_fold_flag_t tries[] = {
-      flags,
-      flags & ~(nk_fold_flag_t)NK_FOLD_TURKISH_AZERI,
-      (nk_fold_flag_t)((flags & ~(nk_fold_flag_t)NK_FOLD_TURKISH_AZERI) | NK_FOLD_SIMPLE),
-    };
-    for (size_t t = 0; t < sizeof(tries) / sizeof(tries[0]); t++) {
+    nk_case_fold_t tries[LIMITED_UNICODE_FOLD_TRIES];
+    limited_unicode_fold_tries(case_fold, tries);
+    for (size_t t = 0; t < LIMITED_UNICODE_FOLD_TRIES; t++) {
       size_t n = ink_charset_unicode_fold(tries[t], code, out_codes);
       bool within = true;
       for (size_t i = 0; i < n; i++) {
@@ -400,11 +416,11 @@ static size_t limited_unicode_fold(const ink_charset_t* cs, nk_fold_flag_t flags
 // The codes of a limited Unicode charset other than `codes[0]` whose folding
 // (`limited_unicode_fold`) is a prefix of `codes[0..len)` (the whole of it
 // when `exact`): those of the Unicode charset whose foldings are the ones of
-// the charset, out of the codes that fold to a prefix with the flags of
-// `limited_unicode_fold`.
+// the charset, out of the codes that fold to a prefix with the case foldings
+// that `limited_unicode_fold` tries.
 static size_t limited_unicode_unfold(
   const ink_charset_t* cs,
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
   nk_unfold_item_t* out_items,
@@ -416,15 +432,12 @@ static size_t limited_unicode_unfold(
       return 0;
     }
   }
-  const nk_fold_flag_t tries[] = {
-    flags,
-    flags & ~(nk_fold_flag_t)NK_FOLD_TURKISH_AZERI,
-    (nk_fold_flag_t)((flags & ~(nk_fold_flag_t)NK_FOLD_TURKISH_AZERI) | NK_FOLD_SIMPLE),
-  };
-  nk_unfold_item_t found[sizeof(tries) / sizeof(tries[0]) * NK_MAX_UNFOLD_ITEMS];
+  nk_case_fold_t tries[LIMITED_UNICODE_FOLD_TRIES];
+  limited_unicode_fold_tries(case_fold, tries);
+  nk_unfold_item_t found[LIMITED_UNICODE_FOLD_TRIES * NK_MAX_UNFOLD_ITEMS];
   size_t count = 0;
-  for (size_t t = 0; t < sizeof(tries) / sizeof(tries[0]); t++) {
-    if (t > 0 && tries[t] == tries[t - 1]) {
+  for (size_t t = 0; t < LIMITED_UNICODE_FOLD_TRIES; t++) {
+    if (t > 0 && same_case_fold(tries[t], tries[t - 1])) {
       continue;
     }
     nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
@@ -433,7 +446,7 @@ static size_t limited_unicode_unfold(
       uint32_t code = items[i].code;
       size_t folded_len = items[i].folded_len;
       uint32_t folded[NK_MAX_FOLD_LEN];
-      if (code > cs->max_code || limited_unicode_fold(cs, flags, code, folded) != folded_len) {
+      if (code > cs->max_code || limited_unicode_fold(cs, case_fold, code, folded) != folded_len) {
         continue;
       }
       bool fresh = true;
@@ -457,27 +470,27 @@ static size_t limited_unicode_unfold(
 size_t nk_encoding_fold(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   uint32_t code,
   uint32_t* out_codes
 ) {
-  if (!nk_fold_flags_valid(flags)) {
+  if (!nk_case_fold_valid(case_fold)) {
     return 0;
   }
-  if ((flags & NK_FOLD_ASCII_ONLY) != 0) {
-    return ink_charset_table_fold(&ink_charset_ascii, flags, code, out_codes);
+  if (case_fold.locale == NK_CASE_FOLD_LOCALE_ASCII) {
+    return ink_charset_table_fold(&ink_charset_ascii, case_fold, code, out_codes);
   }
 
   const ink_charset_t* cs = charset_of(enc, m);
   switch (cs->kind) {
     case INK_CHARSET_KIND_UNICODE:
       if (INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
-        return limited_unicode_fold(cs, flags, code, out_codes);
+        return limited_unicode_fold(cs, case_fold, code, out_codes);
       }
-      return ink_charset_unicode_fold(flags, code, out_codes);
+      return ink_charset_unicode_fold(case_fold, code, out_codes);
     case INK_CHARSET_KIND_TABLE:
     case INK_CHARSET_KIND_MAPPED:
-      return ink_charset_table_fold(cs, flags, code, out_codes);
+      return ink_charset_table_fold(cs, case_fold, code, out_codes);
   }
 
   out_codes[0] = code;
@@ -487,31 +500,31 @@ size_t nk_encoding_fold(
 static size_t unfold(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
   nk_unfold_item_t* out_items,
   size_t cap,
   bool exact
 ) {
-  if (len == 0 || !nk_fold_flags_valid(flags)) {
+  if (len == 0 || !nk_case_fold_valid(case_fold)) {
     return 0;
   }
 
-  if ((flags & NK_FOLD_ASCII_ONLY) != 0) {
-    return ink_charset_table_unfold(&ink_charset_ascii, flags, codes, len, out_items, cap, exact);
+  if (case_fold.locale == NK_CASE_FOLD_LOCALE_ASCII) {
+    return ink_charset_table_unfold(&ink_charset_ascii, case_fold, codes, len, out_items, cap, exact);
   }
 
   const ink_charset_t* cs = charset_of(enc, m);
   switch (cs->kind) {
     case INK_CHARSET_KIND_UNICODE:
       if (INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
-        return limited_unicode_unfold(cs, flags, codes, len, out_items, cap, exact);
+        return limited_unicode_unfold(cs, case_fold, codes, len, out_items, cap, exact);
       }
-      return ink_charset_unicode_unfold(flags, codes, len, out_items, cap, exact);
+      return ink_charset_unicode_unfold(case_fold, codes, len, out_items, cap, exact);
     case INK_CHARSET_KIND_TABLE:
     case INK_CHARSET_KIND_MAPPED:
-      return ink_charset_table_unfold(cs, flags, codes, len, out_items, cap, exact);
+      return ink_charset_table_unfold(cs, case_fold, codes, len, out_items, cap, exact);
   }
   return 0;
 }
@@ -519,39 +532,39 @@ static size_t unfold(
 size_t nk_encoding_unfold(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
   nk_unfold_item_t* out_items,
   size_t cap
 ) {
-  return unfold(enc, m, flags, codes, len, out_items, cap, false);
+  return unfold(enc, m, case_fold, codes, len, out_items, cap, false);
 }
 
 size_t nk_encoding_unfold_exact(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
   nk_unfold_item_t* out_items,
   size_t cap
 ) {
-  return unfold(enc, m, flags, codes, len, out_items, cap, true);
+  return unfold(enc, m, case_fold, codes, len, out_items, cap, true);
 }
 
 nk_error_t nk_encoding_each_fold(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   nk_fold_callback_t callback,
   void* user_data
 ) {
-  if (!nk_fold_flags_valid(flags)) {
-    return NK_ERR_INVALID_FOLD_FLAGS;
+  if (!nk_case_fold_valid(case_fold)) {
+    return NK_ERR_INVALID_CASE_FOLD;
   }
-  if ((flags & NK_FOLD_ASCII_ONLY) != 0) {
-    return ink_charset_table_each_fold(&ink_charset_ascii, flags, callback, user_data);
+  if (case_fold.locale == NK_CASE_FOLD_LOCALE_ASCII) {
+    return ink_charset_table_each_fold(&ink_charset_ascii, case_fold, callback, user_data);
   }
 
   const ink_charset_t* cs = charset_of(enc, m);
@@ -561,7 +574,7 @@ nk_error_t nk_encoding_each_fold(
         // The codes of the charset in order (a few).
         for (uint32_t code = 0; code <= cs->max_code; code++) {
           uint32_t folded[NK_MAX_FOLD_LEN];
-          size_t n = limited_unicode_fold(cs, flags, code, folded);
+          size_t n = limited_unicode_fold(cs, case_fold, code, folded);
           if (n != 1 || folded[0] != code) {
             nk_error_t err = callback(code, folded, n, user_data);
             if (err != NK_SUCCESS) {
@@ -571,10 +584,10 @@ nk_error_t nk_encoding_each_fold(
         }
         return NK_SUCCESS;
       }
-      return ink_charset_unicode_each_fold(flags, callback, user_data);
+      return ink_charset_unicode_each_fold(case_fold, callback, user_data);
     case INK_CHARSET_KIND_TABLE:
     case INK_CHARSET_KIND_MAPPED:
-      return ink_charset_table_each_fold(cs, flags, callback, user_data);
+      return ink_charset_table_each_fold(cs, case_fold, callback, user_data);
   }
   return NK_SUCCESS;
 }
@@ -1542,7 +1555,7 @@ size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_casemap_op_t op, 
 typedef struct {
   const nk_encoding_t* enc;
   nk_charset_mode_t mode;
-  nk_fold_flag_t flags;
+  nk_case_fold_t case_fold;
   nk_fold_class_callback_t callback;
   void* user_data;
 } fold_class_context_t;
@@ -1550,7 +1563,7 @@ typedef struct {
 static nk_error_t fold_class_visit(uint32_t code, const uint32_t* folded, size_t folded_len, void* user_data) {
   fold_class_context_t* ctx = (fold_class_context_t*)user_data;
   nk_unfold_item_t items[FOLD_CLASS_CAP];
-  size_t total = nk_encoding_unfold(ctx->enc, ctx->mode, ctx->flags, folded, folded_len, items, FOLD_CLASS_CAP);
+  size_t total = nk_encoding_unfold(ctx->enc, ctx->mode, ctx->case_fold, folded, folded_len, items, FOLD_CLASS_CAP);
   if (total > FOLD_CLASS_CAP) {
     return NK_ERR_INTERNAL_ERROR;
   }
@@ -1580,10 +1593,11 @@ static nk_error_t fold_class_visit(uint32_t code, const uint32_t* folded, size_t
 nk_error_t nk_encoding_each_fold_class(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
-  nk_fold_flag_t flags,
+  nk_case_fold_t case_fold,
   nk_fold_class_callback_t callback,
   void* user_data
 ) {
-  fold_class_context_t ctx = {.enc = enc, .mode = m, .flags = flags, .callback = callback, .user_data = user_data};
-  return nk_encoding_each_fold(enc, m, flags, fold_class_visit, &ctx);
+  fold_class_context_t ctx =
+    {.enc = enc, .mode = m, .case_fold = case_fold, .callback = callback, .user_data = user_data};
+  return nk_encoding_each_fold(enc, m, case_fold, fold_class_visit, &ctx);
 }

@@ -706,8 +706,8 @@ class ParserTest < Minitest::Test
   end
 
   def test_unknown_escape_is_the_letter_itself
-    assert_equal({ type: :literal, buf: 'pL', is_ignore_case: false, fold_flags: 0 },
-                 parse('\\pL').slice(:type, :buf, :is_ignore_case, :fold_flags))
+    assert_equal({ type: :literal, buf: 'pL', is_ignore_case: false, case_fold: Naraku::CaseFold::DEFAULT },
+                 parse('\\pL').slice(:type, :buf, :is_ignore_case, :case_fold))
     assert_equal 'i', parse('\\i')[:buf]
   end
 
@@ -1425,30 +1425,30 @@ class ParserTest < Minitest::Test
     assert_parse_error('(?i-v:a)', 'undefined group option', offset: 4, length: 1)
   end
 
-  # The tailoring of the case folding (A, T, L) is one value, as the character
+  # The locale of the case folding (A, T, L) is one value, as the character
   # types d, a and u.
-  def tailoring_of(node) = node[:fold_flags] & (Naraku::FOLD_ASCII_ONLY | Naraku::FOLD_TURKISH_AZERI | Naraku::FOLD_LITHUANIAN)
+  def locale_of(node) = node[:case_fold].locale
 
   def test_fold_tailoring_last_one_wins
-    assert_equal Naraku::FOLD_ASCII_ONLY, tailoring_of(parse('(?iTA:a)')[:child])
-    assert_equal Naraku::FOLD_TURKISH_AZERI, tailoring_of(parse('(?iAT:a)')[:child])
-    assert_equal Naraku::FOLD_LITHUANIAN, tailoring_of(parse('(?iTL:a)')[:child])
-    assert_equal Naraku::FOLD_ASCII_ONLY, tailoring_of(parse('(?iLTA:a)')[:child])
+    assert_equal :ascii, locale_of(parse('(?iTA:a)')[:child])
+    assert_equal :turkic, locale_of(parse('(?iAT:a)')[:child])
+    assert_equal :lithuanian, locale_of(parse('(?iTL:a)')[:child])
+    assert_equal :ascii, locale_of(parse('(?iLTA:a)')[:child])
   end
 
   def test_fold_tailoring_d_selects_no_tailoring
-    assert_equal 0, tailoring_of(parse('(?iTD:a)')[:child])
-    assert_equal 0, tailoring_of(parse('(?iT:(?D:a))')[:child][:child])
-    assert_equal Naraku::FOLD_ASCII_ONLY, tailoring_of(parse('(?iDA:a)')[:child])
-    assert_equal Naraku::FOLD_SIMPLE, parse('(?iST:(?D:a))')[:child][:child][:fold_flags]
-    assert_equal Naraku::FOLD_DEFAULT, parse('(?iFT:(?D:a))')[:child][:child][:fold_flags]
+    assert_equal :none, locale_of(parse('(?iTD:a)')[:child])
+    assert_equal :none, locale_of(parse('(?iT:(?D:a))')[:child][:child])
+    assert_equal :ascii, locale_of(parse('(?iDA:a)')[:child])
+    assert_equal Naraku::CaseFold.new(mode: :simple), parse('(?iST:(?D:a))')[:child][:child][:case_fold]
+    assert_equal Naraku::CaseFold::DEFAULT, parse('(?iFT:(?D:a))')[:child][:child][:case_fold]
     assert_parse_error('(?-D:a)', 'group option is not boolean', offset: 3, length: 1)
   end
 
   def test_fold_tailoring_of_inner_group_replaces_outer
-    assert_equal Naraku::FOLD_ASCII_ONLY, tailoring_of(parse('(?iT:(?A:a))')[:child][:child])
-    assert_equal Naraku::FOLD_TURKISH_AZERI, tailoring_of(parse('(?iA:(?T:a))')[:child][:child])
-    assert_equal Naraku::FOLD_LITHUANIAN, tailoring_of(parse('(?iA:(?L:a))')[:child][:child])
+    assert_equal :ascii, locale_of(parse('(?iT:(?A:a))')[:child][:child])
+    assert_equal :turkic, locale_of(parse('(?iA:(?T:a))')[:child][:child])
+    assert_equal :lithuanian, locale_of(parse('(?iA:(?L:a))')[:child][:child])
   end
 
   def test_fold_tailoring_cannot_be_negated
@@ -1458,13 +1458,17 @@ class ParserTest < Minitest::Test
     assert_parse_error('(?i-mT:a)', 'group option is not boolean', offset: 5, length: 1)
   end
 
-  # The Lithuanian tailoring of the case folding is the same as no tailoring.
+  # The Lithuanian locale of the case folding is the same as no locale.
   def test_fold_tailoring_lithuanian_folds_by_default
-    assert_equal tailoring_of(parse('(?i:a)')[:child]) | Naraku::FOLD_LITHUANIAN, tailoring_of(parse('(?iL:a)')[:child])
-    assert_equal Naraku::Encoding::UTF_8.fold(0x49, :simple), Naraku::Encoding::UTF_8.fold(0x49, :simple, :lithuanian)
-    assert_equal Naraku::Encoding::UTF_8.unfold([0x69], :simple), Naraku::Encoding::UTF_8.unfold([0x69], :simple, :lithuanian)
-    assert_equal Naraku::Encoding::UTF_8.fold(0x49), Naraku::Encoding::UTF_8.fold(0x49, :lithuanian)
-    assert_equal Naraku::Encoding::UTF_8.unfold([0x69]), Naraku::Encoding::UTF_8.unfold([0x69], :lithuanian)
+    assert_equal :lithuanian, locale_of(parse('(?iL:a)')[:child])
+    utf8 = Naraku::Encoding::UTF_8
+    simple = Naraku::CaseFold.new(mode: :simple)
+    simple_lithuanian = Naraku::CaseFold.new(mode: :simple, locale: :lithuanian)
+    lithuanian = Naraku::CaseFold.new(locale: :lithuanian)
+    assert_equal utf8.fold(0x49, simple), utf8.fold(0x49, simple_lithuanian)
+    assert_equal utf8.unfold([0x69], simple), utf8.unfold([0x69], simple_lithuanian)
+    assert_equal utf8.fold(0x49), utf8.fold(0x49, lithuanian)
+    assert_equal utf8.unfold([0x69]), utf8.unfold([0x69], lithuanian)
   end
 
   # A name of `\p{...}` is looked up (after parsing) by the charset of its
