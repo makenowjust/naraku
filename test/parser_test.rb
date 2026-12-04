@@ -1856,6 +1856,11 @@ class ParserTest < Minitest::Test
     assert_equal [:union, '-', 'a'], class_sexp(parse('[-a]'))
     assert_equal [:union, 'a', '-'], class_sexp(parse('[a-]'))
     assert_equal [:range, '-', 'a'], class_sexp(parse('[--a]'))
+    # A line continuation after `-` is dropped: what follows it decides the
+    # hyphen.
+    assert_equal [:union, 'a', '-'], class_sexp(parse("[a-\\\n]"))
+    assert_equal [:union, 'a', '-'], class_sexp(parse("[a-\\\r\n\\\n]"))
+    assert_equal [:range, 'a', 'b'], class_sexp(parse("[a-\\\nb]"))
   end
 
   def test_char_class_nested

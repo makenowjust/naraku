@@ -3500,6 +3500,43 @@ static nk_error_t peek_char_class_operator(nk_parser_t* parser, bool* out_is_ope
   return peek_doubled(parser, '~', out_is_operator);
 }
 
+/**
+ * Where the pattern goes on from `bytes` after the line continuations (`\`
+ * followed by a newline, `\n` or `\r\n`), which the lexer drops: the
+ * look-ahead of a token sees what follows them.
+ */
+static const uint8_t* skip_line_continuations(const nk_parser_t* parser, const uint8_t* bytes) {
+  while (bytes < parser->pattern_bytes_end) {
+    nk_char_t r = nk_scheme_next(parser->scheme, bytes, (size_t)(parser->pattern_bytes_end - bytes));
+    if (r.status != NK_CHAR_VALID || r.code != '\\') {
+      return bytes;
+    }
+    const uint8_t* next = bytes + r.len;
+    if (next >= parser->pattern_bytes_end) {
+      return bytes;
+    }
+    nk_char_t r2 = nk_scheme_next(parser->scheme, next, (size_t)(parser->pattern_bytes_end - next));
+    if (r2.status != NK_CHAR_VALID) {
+      return bytes;
+    }
+    if (r2.code == '\r') {
+      next += r2.len;
+      if (next >= parser->pattern_bytes_end) {
+        return bytes;
+      }
+      r2 = nk_scheme_next(parser->scheme, next, (size_t)(parser->pattern_bytes_end - next));
+      if (r2.status != NK_CHAR_VALID) {
+        return bytes;
+      }
+    }
+    if (r2.code != '\n') {
+      return bytes;
+    }
+    bytes = next + r2.len;
+  }
+  return bytes;
+}
+
 static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token, lex_cc_state_t state) {
   out_token->span_bytes = parser->pattern_bytes;
   out_token->span_bytes_end = NULL;
@@ -3558,6 +3595,11 @@ static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token
         bool is_first = state == CC_STATE_BEGIN || state == CC_STATE_BEGIN_AFTER_NEGATION;
         bool is_last = false;
 
+        // What follows the hyphen, after the line continuations (e.g., the
+        // `]` of `[a-\<newline>]`), decides it; they are dropped later.
+        const uint8_t* hyphen_end = parser->pattern_bytes;
+        parser->pattern_bytes = skip_line_continuations(parser, hyphen_end);
+
         if (parser->pattern_bytes >= parser->pattern_bytes_end) {
           is_range_hyphen = false;
           is_last = true;
@@ -3568,6 +3610,7 @@ static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token
         if (parser->pattern_bytes < parser->pattern_bytes_end) {
           nk_error_t err = peek(parser, &next_width, &next_code);
           if (err != NK_SUCCESS) {
+            parser->pattern_bytes = hyphen_end;
             return err;
           }
 
@@ -3580,12 +3623,14 @@ static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token
           bool is_before_operator;
           err = peek_char_class_operator(parser, &is_before_operator);
           if (err != NK_SUCCESS) {
+            parser->pattern_bytes = hyphen_end;
             return err;
           }
           if (is_before_operator) {
             is_range_hyphen = false;
           }
         }
+        parser->pattern_bytes = hyphen_end;
 
         if (is_range_hyphen) {
           out_token->type = TK_CHAR_CLASS_RANGE_HYPHEN;
