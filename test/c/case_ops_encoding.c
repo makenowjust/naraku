@@ -1439,7 +1439,7 @@ static bool normalize_chars(
   nk_error_t check = nk_encoding_is_normalized(enc, m, form, text.bytes, text.len, out_normalized);
   bool ok = r.error == NK_SUCCESS && r.read == text.len && check == NK_SUCCESS;
   if (ok) {
-    *out_len = test_text_to_unicode(enc, dst, r.written, out, cap);
+    *out_len = test_text_to_unicode(enc, m, dst, r.written, out, cap);
   } else {
     *what = error_name(r.error != NK_SUCCESS ? r.error : check);
   }

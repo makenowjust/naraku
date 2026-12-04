@@ -22,7 +22,7 @@
 #     string_prop_has ENCODING NAME CODES [mode=] => BOOL | ERROR
 #     string_prop_max_len ENCODING NAME [mode=] => N | ERROR
 
-group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE
+group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE UTF8-MAC
 group parts = Basic_Emoji Emoji_Keycap_Sequence RGI_Emoji_Modifier_Sequence RGI_Emoji_Flag_Sequence RGI_Emoji_Tag_Sequence RGI_Emoji_ZWJ_Sequence
 group all = RGI_Emoji @parts
 group carriers = SJIS-DoCoMo SJIS-KDDI SJIS-SoftBank

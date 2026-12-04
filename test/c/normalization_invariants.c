@@ -144,15 +144,25 @@ bool test_unicode_to_text(const nk_encoding_t* enc, const uint32_t* codes, size_
   return true;
 }
 
-size_t test_text_to_unicode(const nk_encoding_t* enc, const uint8_t* p, size_t n, uint32_t* out, size_t cap) {
+size_t test_text_to_unicode(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  const uint8_t* p,
+  size_t n,
+  uint32_t* out,
+  size_t cap
+) {
   bool unicode_codes = (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
   const ink_charset_t* cs = enc->consistent_charset;
+  // The consistent charset of the UTF-8 of the Japanese mobile carriers reads
+  // their emoji as other characters.
+  bool by_charset = !unicode_codes || (m == NK_CHARSET_CONSISTENT && cs->kind == INK_CHARSET_KIND_MAPPED);
   size_t count = 0;
   for (size_t i = 0; i < n;) {
     nk_char_t c = nk_scheme_next(enc->scheme, p + i, n - i);
     uint32_t chars[INK_CHARSET_SEQUENCE_MAX_CHARS] = {c.status == NK_CHAR_VALID ? c.code : INK_CHARSET_UNMAPPED};
     size_t k = 1;
-    if (c.status == NK_CHAR_VALID && !unicode_codes) {
+    if (c.status == NK_CHAR_VALID && by_charset) {
       const uint32_t* sequence =
         cs->kind == INK_CHARSET_KIND_MAPPED ? ink_charset_mapped_sequence_chars(cs, c.code) : NULL;
       if (sequence != NULL) {
@@ -355,9 +365,9 @@ const char* test_normalization_disagreement(
   bool all_characters =
     (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0 || enc->scheme == NK_SCHEME_GB18030;
   if (all_characters) {
-    count = test_text_to_unicode(enc, p, n, NULL, 0);
+    count = test_text_to_unicode(enc, m, p, n, NULL, 0);
     chars = test_xmalloc((count + 1) * sizeof(uint32_t));
-    test_text_to_unicode(enc, p, n, chars, count);
+    test_text_to_unicode(enc, m, p, n, chars, count);
     for (size_t i = 0; i < count; i++) {
       // (A surrogate code point of WTF-8 and WTF-16 is not a character of UTF-32.)
       all_characters = all_characters && chars[i] != INK_CHARSET_UNMAPPED && (chars[i] < 0xD800 || chars[i] > 0xDFFF);
@@ -373,9 +383,9 @@ const char* test_normalization_disagreement(
     nk_normalize_t u = normalize_all(&nk_encoding_utf_32le, NK_CHARSET_COMPAT, form, utf32.bytes, utf32.len, &other, 0);
     test_buf_free(&utf32);
     size_t expected_count = other.len / 4;
-    size_t actual_count = test_text_to_unicode(enc, out.bytes, out.len, NULL, 0);
+    size_t actual_count = test_text_to_unicode(enc, m, out.bytes, out.len, NULL, 0);
     expected_chars = test_xmalloc((actual_count + 1) * sizeof(uint32_t));
-    test_text_to_unicode(enc, out.bytes, out.len, expected_chars, actual_count);
+    test_text_to_unicode(enc, m, out.bytes, out.len, expected_chars, actual_count);
     bool agree = u.error == NK_SUCCESS && expected_count == actual_count;
     for (size_t i = 0; agree && i < actual_count; i++) {
       const uint8_t* b = other.bytes + 4 * i;

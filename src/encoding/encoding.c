@@ -164,6 +164,36 @@ const nk_encoding_t nk_encoding_wtf_16be = {
   .consistent_charset = &ink_charset_unicode,
 };
 
+// UTF8-MAC (a replica of UTF-8 in Ruby, which differs only in the conversion
+// from and to UTF-8: NFD and NFC) is UTF-8.
+const nk_encoding_t nk_encoding_utf8_mac = {
+  .scheme = NK_SCHEME_UTF_8,
+  .compat_charset = &ink_charset_unicode,
+  .consistent_charset = &ink_charset_unicode,
+};
+
+// The UTF-8 of the Japanese mobile carriers (replicas of UTF-8 in Ruby): the
+// compat charset of UTF-8 (the private use characters of the emoji are Co),
+// and their own consistent charsets, which map the private use characters of
+// their emoji as the consistent charsets of their Shift_JIS.
+const nk_encoding_t nk_encoding_utf8_docomo = {
+  .scheme = NK_SCHEME_UTF_8,
+  .compat_charset = &ink_charset_unicode,
+  .consistent_charset = &ink_charset_utf8_docomo_consistent,
+};
+
+const nk_encoding_t nk_encoding_utf8_kddi = {
+  .scheme = NK_SCHEME_UTF_8,
+  .compat_charset = &ink_charset_unicode,
+  .consistent_charset = &ink_charset_utf8_kddi_consistent,
+};
+
+const nk_encoding_t nk_encoding_utf8_softbank = {
+  .scheme = NK_SCHEME_UTF_8,
+  .compat_charset = &ink_charset_unicode,
+  .consistent_charset = &ink_charset_utf8_softbank_consistent,
+};
+
 // ============================================================================
 //
 // Dispatch to the charsets

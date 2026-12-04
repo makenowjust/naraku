@@ -4,7 +4,7 @@
 
 ## `nk_prism_encoding_*`
 
-86 variables without a description.
+90 variables without a description.
 
 ```c
 NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_ascii_8bit;
@@ -21,6 +21,10 @@ NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_cp51932;
 NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_eucjp_ms;
 NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_euc_jis_2004;
 NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_cesu_8;
+NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_utf8_mac;
+NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_utf8_docomo;
+NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_utf8_kddi;
+NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_utf8_softbank;
 NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_euc_kr;
 NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_cp949;
 NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_gb2312;
@@ -113,6 +117,10 @@ NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_euc_tw;
   X(eucjp_ms)                      \
   X(euc_jis_2004)                  \
   X(cesu_8)                        \
+  X(utf8_mac)                      \
+  X(utf8_docomo)                   \
+  X(utf8_kddi)                     \
+  X(utf8_softbank)                 \
   X(euc_kr)                        \
   X(cp949)                         \
   X(gb2312)                        \
@@ -204,5 +212,5 @@ The NAMEs of the encodings of prism's minimal build.
 
 ## Declarations without a description
 
-- `nk_prism_encoding_*` (86 variables)
+- `nk_prism_encoding_*` (90 variables)
 

@@ -130,6 +130,8 @@ The names of the original tables do not match the names of Ruby's encodings
 | Windows-31J | `windows_31j` | `CP932.TXT` (its lines without a mapping, such as the lead bytes, are not entries), and the user-defined area 0xF040..0xF9FC mapped to U+E000..U+E757 in order (windows-31j-user-defined-area-to-private-use, as Ruby's converter and Microsoft's) |
 | EUC-JP | `euc_jp` | ASCII for 0x00..0x7F, the katakana part of `JIS0201.TXT` after 0x8E (SS2), `JIS0208.TXT` (its second column is the JIS code; the EUC code is it with 0x8080) for the double-byte characters, and `JIS0212.TXT` after 0x8F (SS3) for the triple-byte ones, with the alignments euc-jp-* |
 | SJIS-DoCoMo, SJIS-KDDI, SJIS-SoftBank | (consistent only) | the ones of Windows-31J, with the emoji of `EmojiSources.txt` of the UCD (`data/unicode/<version>/ucd/`, downloaded by `tools/download_ucd.rb`), and the rules sjis-softbank-* (`tools/compat/japanese_carriers.rb`) |
+| UTF8-MAC | `unicode` (the same as UTF-8) | none (Ruby's converters differ from UTF-8's by NFD and NFC only) |
+| UTF8-DoCoMo, UTF8-KDDI, UTF8-SoftBank | `unicode` (the consistent charsets are `utf8_docomo`, `utf8_kddi`, `utf8_softbank`) | the code points as themselves, but the private use characters of the carrier's emoji, mapped as their Shift_JIS codes in SJIS-DoCoMo and so on (`EmojiSources.txt`), by the carriers' lists of their emoji (utf8-docomo-emoji-private-use, utf8-kddi-emoji-private-use, utf8-softbank-emoji-private-use: below) |
 | eucJP-ms | (consistent only) | ASCII for 0x00..0x7F, and the tables of eucJP-ms in the appendix: `eucJP-0201A.txt`, `eucJP-0208M.txt`, `eucJP-0212M.txt`, `eucJP-13th.txt`, `eucJP-udc.txt` and `eucJP-ibmext.txt` |
 | CP51932 | (consistent only) | ASCII for 0x00..0x7F, and `CP932.TXT` in the EUC form (rows 1..94, and the katakana after SS2) |
 | EUC-JIS-2004, Shift_JIS-2004 | (consistent only) | ASCII for 0x00..0x7F, and `euc-jis-2004-std.txt` or `sjis-0213-2004-std.txt` (a code mapped to a sequence has no single character), with the alignments jis-x0213-1-17-fullwidth-macron and jis-x0213-1-79-fullwidth-yen for EUC-JIS-2004 |
@@ -207,6 +209,8 @@ lists the differences as ones to fix on Ruby's side, with their reasons
 |---|---|---|---|
 | SJIS-DoCoMo 0xF9A7, SJIS-KDDI 0xF65A, SJIS-SoftBank 0xF961 (and 0xF061) | U+2757 (EmojiSources.txt) | U+2762 | Ruby's emoji table predates the final mapping of EmojiSources.txt |
 | SJIS-KDDI 0xF3D1, SJIS-SoftBank 0xFBB0 (and 0xF6E9) | U+1F1EC U+1F1E7 (GB) | U+1F1FA U+1F1F0 (UK) | Ruby's emoji table predates the final mapping of EmojiSources.txt |
+| UTF8-DoCoMo U+E702, UTF8-KDDI U+E482, UTF8-SoftBank U+E021 (the emoji of 0xF9A7 and so on) | U+2757 (EmojiSources.txt) | U+2762 | Ruby's emoji table predates the final mapping of EmojiSources.txt |
+| UTF8-KDDI U+EB10, UTF8-SoftBank U+E510 (the emoji of 0xF3D1 and 0xFBB0) | U+1F1EC U+1F1E7 (GB) | U+1F1FA U+1F1F0 (UK) | Ruby's emoji table predates the final mapping of EmojiSources.txt |
 <!-- Korean -->
 | EUC-KR 0xA2E8 (euc-kr-0xa2e8-postal-code-mark) | U+327E CIRCLED HANGUL IEUNG U | none (not converted) | Ruby's converter lacks the postal code mark of KS X 1001:2002 |
 <!-- Single-byte -->
@@ -334,6 +338,50 @@ UTF8-KDDI puts the NEC-selected IBM extensions into the cells of row 91
 without an emoji (0x7B74..0x7B7E); Naraku keeps the row for the emoji (Co),
 and check_mappings lists them as to be fixed on Ruby's side.
 
+## The emoji of the UTF-8 of the mobile carriers
+
+<!-- Japanese -->
+
+UTF8-DoCoMo, UTF8-KDDI and UTF8-SoftBank put each emoji at the private use
+character that the carrier's list of its emoji gives with its Shift_JIS code.
+`EmojiSources.txt` gives the characters by the Shift_JIS codes, so the
+consistent charsets map the private use characters through these lists
+(`tools/compat/japanese_carriers.rb`). The documents are not copied here:
+
+- utf8-docomo-emoji-private-use: DoCoMo's lists ("基本絵文字一覧" and
+  "拡張絵文字一覧": the columns "S-JIS" and "Unicode"), whose 252 emoji are
+  at the private use characters of their codes in the user-defined area of
+  Windows-31J (0xF89F is U+E63E). The lists:
+  https://web.archive.org/web/20111020142546id_/http://www.nttdocomo.co.jp/service/developer/make/content/pictograph/basic/index.html
+  (retrieved 2026-12-04T09:13Z, SHA-256
+  `2acff786bd17cec2e05d71ebdefa3cf9f8b07680197fb1c40830c40fc02442cb`) and
+  https://web.archive.org/web/20111020142904id_/http://www.nttdocomo.co.jp/service/developer/make/content/pictograph/extention/index.html
+  (retrieved 2026-12-04T09:14Z, SHA-256
+  `337d8676cfae2e1f91b904d0a4a8b10a53503310c8d0154833064bfa34069e8b`); the
+  later snapshots
+  https://web.archive.org/web/20120706171901id_/http://www.nttdocomo.co.jp/service/developer/make/content/pictograph/basic/
+  (2026-12-04T09:14Z, `98657d27dab27a322705e275e75640685d9dd4fb07fee8ff0fb08435dd6b9bfa`)
+  and
+  https://web.archive.org/web/20130903075212id_/http://www.nttdocomo.co.jp:80/service/developer/make/content/pictograph/extention/
+  (2026-12-04T09:14Z, `e3a9fe71f371f7d14e71bee1b69ae7595779c05674388c3506a2bf14c18eaab9`)
+  have the same codes.
+- utf8-kddi-emoji-private-use: KDDI's list of the emoji (typeD.pdf, above:
+  the column "Unicode"), whose 641 emoji are at U+E468..U+EB88 in 12 runs of
+  Shift_JIS codes (`KDDI_PRIVATE_USE`). It is the only layout that KDDI's
+  documents give (and the one of Ruby's converters). The private use
+  characters of the Shift_JIS codes less 0x700 (U+EF59 for 0xF659), which
+  some software uses, are in no document of KDDI, and stay Co.
+- utf8-softbank-emoji-private-use: SoftBank's "ウェブコンテンツ開発ガイド
+  [HTML 編]" Version 2.1.1 (Appendix A, the tables A-6..A-11 "絵文字#1..#6":
+  the columns "UTF-8" and "Shift_JIS"), whose 471 emoji are at
+  U+E001..U+E537 in 6 groups (`SOFTBANK_PRIVATE_USE`):
+  https://web.archive.org/web/20120227071316id_/http://creation.mb.softbank.jp:80/mc/tech/doc/A-005-111-HTML_2.1.1.pdf
+  (retrieved 2026-12-04T09:16Z, SHA-256
+  `a0597887d10fd40cfcdb5253685128025bba24f0be6ead0f07c6b2fb001756d7`).
+
+The emoji of a list without a character in `EmojiSources.txt` (8 of DoCoMo,
+8 of KDDI, 2 of SoftBank) stay private use characters (Co), as in UTF-8.
+
 ## The slots of the other consistent charsets
 
 <!-- Special -->
@@ -347,6 +395,7 @@ characters of several codes of each charset.
 |---|---|---|
 | Windows-31J | JIS X 0208 (rows 1..8, 16..84), NEC special characters (row 13), IBM extensions (0xFA40..), NEC-selected IBM extensions (rows 89..92), user-defined area | `enc/trans/japanese_sjis.trans` (JISX0208:MS, JISX0208VDC:NEC, CP932VDC:IBM, CP932VDC:NEC_IBM, CP932UDA) |
 | SJIS-DoCoMo, SJIS-KDDI, SJIS-SoftBank | NEC special characters, NEC-selected IBM extensions, IBM extensions, user-defined area, JIS X 0208 | `enc/trans/emoji_sjis_*.trans` (after the emoji: JISX0208VDC:NEC, CP932VDC:NEC_IBM, CP932VDC:IBM, CP932UDA, JISX0208:MS) |
+| UTF8-DoCoMo, UTF8-KDDI, UTF8-SoftBank | the carrier's emoji, the other code points | `enc/trans/emoji.trans` (the converter from UTF-8 writes the private use character of an emoji: U+2600 is U+E63E of UTF8-DoCoMo) |
 | eucJP-ms | JIS X 0208, NEC special characters (row 13), user-defined area, IBM extensions (SS3 rows 83..84), user-defined area (SS3), JIS X 0212 | `enc/trans/japanese_euc.trans` (JISX0208:MS, JISX0208VDC:NEC, JISX0208UDC, then JISX0212VDC:IBM, JISX0212UDC, JISX0212:MS) |
 | stateless-ISO-2022-JP | JIS X 0208 (0x92), JIS X 0208-1978 (0x90) | `enc/trans/iso2022.trans` (eucjp_to_stateless_iso2022jp writes 0x92) |
 | Emacs-Mule | each id after each leading code, by the id, the leading code Emacs writes first | no converter; Emacs's EMACS_MULE_LEADING_CODES |

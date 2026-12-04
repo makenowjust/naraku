@@ -347,12 +347,21 @@ const char* test_normalization_disagreement(
 bool test_unicode_to_text(const nk_encoding_t* enc, const uint32_t* codes, size_t len, test_buf_t* out);
 
 /**
- * Writes the Unicode characters of the text `p[0..n)` in the encoding (read by
- * the consistent charset) to `out[0..cap)`, and returns their number (which
- * may be larger than `cap`). An invalid unit or a code without a character
- * is `INK_CHARSET_UNMAPPED` (UINT32_MAX).
+ * Writes the Unicode characters of the text `p[0..n)` in the encoding in the
+ * mode `m` (the codes of Unicode as themselves, but in the consistent mode of
+ * a mapped charset; the other codes by the consistent charset) to
+ * `out[0..cap)`, and returns their number (which may be larger than `cap`). An
+ * invalid unit or a code without a character is `INK_CHARSET_UNMAPPED`
+ * (UINT32_MAX).
  */
-size_t test_text_to_unicode(const nk_encoding_t* enc, const uint8_t* p, size_t n, uint32_t* out, size_t cap);
+size_t test_text_to_unicode(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  const uint8_t* p,
+  size_t n,
+  uint32_t* out,
+  size_t cap
+);
 
 /** For the runner: frees the tables of test_unicode_to_text. */
 void test_free_normalization_tables(void);

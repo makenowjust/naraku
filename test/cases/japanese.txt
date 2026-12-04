@@ -152,3 +152,83 @@ has SJIS-SoftBank F049 So mode=consistent => true
 # character (Co), not the kanji of Windows-31J.
 has SJIS-SoftBank FBAA Co mode=consistent => true
 has SJIS-SoftBank FBAA Han mode=consistent => false
+
+# ---------------------------------------------------------------------------
+# UTF8-MAC and the UTF-8 of the mobile carriers (replicas of UTF-8)
+# ---------------------------------------------------------------------------
+
+# UTF8-MAC is UTF-8: Ruby converts it from and to UTF-8 by NFD and NFC, and its
+# codes mean the same.
+has_same_as UTF8-MAC UTF-8 41,E9,3042,2600,E63E,1F1EF,FFFF Word,Alpha,Upper,Lower,So,Co,Cn,Emoji mode=compat,consistent => true
+normalize UTF8-MAC nfd 'é' mode=compat,consistent => 'e'cc81 modified=true
+
+# The compat charset of UTF8-DoCoMo, UTF8-KDDI and UTF8-SoftBank is the one of
+# UTF-8: the private use characters of their emoji are Co.
+has_same_as UTF8-DoCoMo,UTF8-KDDI,UTF8-SoftBank UTF-8 41,E9,3042,2600,E63E,E488,E04A,E4CC,E50B Word,Alpha,So,Co,Emoji mode=compat => true
+
+# The consistent charset maps their emoji as the consistent charsets of their
+# Shift_JIS (EmojiSources.txt): DoCoMo U+E63E (0xF89F), KDDI U+E488 (0xF660)
+# and SoftBank U+E04A (0xF98B) are U+2600 (☀).
+has UTF8-DoCoMo E63E So,Emoji mode=consistent => true
+has UTF8-KDDI E488 So,Emoji mode=consistent => true
+has UTF8-SoftBank E04A So,Emoji mode=consistent => true
+has UTF8-DoCoMo E63E Co mode=consistent => false
+# The other code points are themselves: U+2600, and the private use characters
+# that are no emoji of the carrier. KDDI's emoji are at the private use
+# characters of its list (U+E488 for 0xF660), not at its Shift_JIS codes less
+# 0x700 (U+EF59 for 0xF659), which no document of KDDI gives.
+has UTF8-DoCoMo,UTF8-KDDI,UTF8-SoftBank 2600 So,Emoji mode=consistent => true
+has UTF8-DoCoMo,UTF8-KDDI,UTF8-SoftBank E000,F8FF Co mode=consistent => true
+has UTF8-KDDI EF59,E63E Co mode=consistent => true
+has UTF8-SoftBank E63E,E488 Co mode=consistent => true
+# An emoji of DoCoMo's lists without a character in EmojiSources.txt stays Co.
+has UTF8-DoCoMo E6D1 Co mode=consistent => true
+
+# A flag of KDDI (U+E4CC) and SoftBank (U+E50B), the regional indicators J and
+# P, is one cluster, and the next does not pair with its second regional
+# indicator, as in their Shift_JIS. In the compat mode each is a character of
+# its own.
+grapheme_boundaries UTF8-KDDI ee938c mode=consistent => 0 3
+grapheme_boundaries UTF8-KDDI ee938cee938cee938c mode=consistent => 0 3 6 9
+grapheme_boundaries UTF8-SoftBank ee948bee948b mode=consistent => 0 3 6
+grapheme_boundaries UTF8-KDDI,UTF8-SoftBank ee938cee948b mode=compat => 0 3 6
+# A flag of regional indicators after the carrier's flag.
+grapheme_boundaries UTF8-KDDI ee938cf09f87aff09f87b5 mode=consistent => 0 3 11
+# A keycap of DoCoMo (U+E6E0, 0x23 U+20E3) after a digit: a cluster of its own.
+grapheme_boundaries UTF8-DoCoMo 31ee9ba0 mode=consistent => 0 1 4
+
+# The case folding of UTF-8, and Ⓜ of DoCoMo (U+E65C, U+24C2), a cased
+# character, folds as U+24C2 in the consistent mode; ☀ is uncased, and its
+# two codes are not the same by the case folding.
+fold UTF8-DoCoMo,UTF8-KDDI,UTF8-SoftBank 4B,212A case_fold=simple mode=compat,consistent => 6B
+fold UTF8-DoCoMo E65C,24C2 case_fold=simple mode=consistent => 24DC
+fold UTF8-DoCoMo E65C case_fold=simple mode=compat => E65C
+ci UTF8-DoCoMo E65C 24DC mode=consistent => true
+ci UTF8-DoCoMo E65C 24DC mode=compat => false
+ci UTF8-DoCoMo E63E 2600 mode=consistent => false
+# The case mapping keeps the area of the code: ⓜ upcases to U+24C2, and Ⓜ of
+# DoCoMo downcases to ⓜ.
+case_map UTF8-DoCoMo upcase e2939c mode=consistent => e29382
+case_map UTF8-DoCoMo downcase ee999c mode=consistent => e2939c
+case_map UTF8-DoCoMo downcase ee999c mode=compat => ee999c
+
+# The normalization of the consistent mode reads the emoji as their
+# characters, as in the Shift_JIS of the carriers: ™ of DoCoMo (U+E732) is TM
+# by NFKC; the result keeps the area of the code (U+2000 is U+2002, not the
+# EN SPACE of KDDI, U+E58D); a flag (a code mapped to a sequence) is
+# unchanged.
+normalize UTF8-DoCoMo nfkc ee9cb2 mode=consistent => 'TM' modified=true
+normalize UTF8-DoCoMo nfkc ee9cb2 mode=compat => ee9cb2 modified=false
+normalize UTF8-KDDI nfc e28080 mode=consistent => e28082 modified=true
+normalize UTF8-KDDI nfkc ee968d mode=consistent => ' ' modified=true
+normalize UTF8-KDDI nfc,nfd,nfkc,nfkd ee938c mode=consistent => ee938c modified=false
+normalize_bound UTF8-MAC,UTF8-DoCoMo,UTF8-KDDI,UTF8-SoftBank nfkc 3 => 33
+
+# The strings of emoji: the private use characters of the carriers' emoji in
+# their strings, besides the strings of UTF-8.
+string_prop_count UTF8-MAC,UTF8-DoCoMo,UTF8-KDDI,UTF8-SoftBank RGI_Emoji_Flag_Sequence mode=compat => 259
+string_prop_count UTF8-DoCoMo RGI_Emoji_Flag_Sequence mode=consistent => 259
+string_prop_count UTF8-KDDI,UTF8-SoftBank RGI_Emoji_Flag_Sequence mode=consistent => 269
+string_prop_has UTF8-KDDI RGI_Emoji_Flag_Sequence,RGI_Emoji E4CC,1F1EF+1F1F5 mode=consistent => true
+string_prop_has UTF8-KDDI RGI_Emoji_Flag_Sequence E4CC mode=compat => false
+string_prop_has UTF8-DoCoMo Basic_Emoji E63E+FE0F,2600+FE0F mode=consistent => true

@@ -19,7 +19,7 @@
 # with the state, the questions with and without a cache, and the questions
 # started in the middle agree (`agree=true`).
 
-group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE
+group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE UTF8-MAC
 group sjis = Shift_JIS Windows-31J SJIS-DoCoMo SJIS-KDDI SJIS-SoftBank Shift_JIS-2004 MacJapanese
 
 # ---------------------------------------------------------------------------

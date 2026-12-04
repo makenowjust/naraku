@@ -12,10 +12,10 @@ as the compiler reads them and their documentation comments
 | [naraku_prism.h](naraku_prism.md) | 6 | 0 |
 | [naraku/arena.h](naraku/arena.md) | 2 | 1 |
 | [naraku/common.h](naraku/common.md) | 6 | 6 |
-| [naraku/encoding.h](naraku/encoding.md) | 161 | 95 |
+| [naraku/encoding.h](naraku/encoding.md) | 165 | 99 |
 | [naraku/error.h](naraku/error.md) | 8 | 0 |
 | [naraku/limits.h](naraku/limits.md) | 10 | 8 |
-| [naraku/prism_encodings.h](naraku/prism_encodings.md) | 88 | 86 |
+| [naraku/prism_encodings.h](naraku/prism_encodings.md) | 92 | 90 |
 | [naraku/prop_names.h](naraku/prop_names.md) | 942 | 942 |
 | [naraku/scheme.h](naraku/scheme.md) | 36 | 8 |
 | [naraku/syntax.h](naraku/syntax.md) | 74 | 28 |
@@ -26,9 +26,9 @@ as the compiler reads them and their documentation comments
 
 - [naraku/arena.h](naraku/arena.md): `ink_arena_chunk_t`
 - [naraku/common.h](naraku/common.md): `NARAKU_*` (6 macros)
-- [naraku/encoding.h](naraku/encoding.md): `nk_encoding_*` (94 variables), `NK_CASEMAP_STATE_INIT`
+- [naraku/encoding.h](naraku/encoding.md): `nk_encoding_*` (98 variables), `NK_CASEMAP_STATE_INIT`
 - [naraku/limits.h](naraku/limits.md): `NK_DEFAULT_*` (8 macros)
-- [naraku/prism_encodings.h](naraku/prism_encodings.md): `nk_prism_encoding_*` (86 variables)
+- [naraku/prism_encodings.h](naraku/prism_encodings.md): `nk_prism_encoding_*` (90 variables)
 - [naraku/prop_names.h](naraku/prop_names.md): `NK_CHAR_PROP_*` (930 macros), `NK_MIN_CHAR_PROP`, `NK_MAX_CHAR_PROP`, `NK_MAX_DEFAULT_SUPPORT_CHAR_PROP`, `NK_STRING_PROP_*` (7 macros), `NK_MIN_STRING_PROP`, `NK_MAX_STRING_PROP`
 - [naraku/scheme.h](naraku/scheme.md): `nk_char_status_t`, `NK_UTF_8_TRANS_FAILURE`, `nk_scheme_utf_8_trans`, `nk_scheme_utf_8_width`, `nk_range_kind_t`, `nk_scan_t`, `nk_encode_status_t`, `nk_encode_t`
 - [naraku/syntax.h](naraku/syntax.md): `nk_node_base_t`, `nk_literal_node_t`, `nk_char_class_node_t`, `nk_char_type_node_t`, `nk_char_prop_node_t`, `nk_char_name_node_t`, `nk_dot_node_t`, `nk_newline_node_t`, `nk_grapheme_cluster_node_t`, `nk_keep_node_t`, `nk_back_ref_node_t`, `nk_call_node_t`, `nk_assertion_node_t`, `nk_quantifier_node_t`, `nk_capture_node_t`, `nk_group_node_t`, `nk_atomic_node_t`, `nk_absence_node_t`, `nk_conditional_node_t`, `nk_concat_node_t`, `nk_alt_node_t`, `nk_capture_names_map_t`, `nk_node_t`, `nk_class_expr_t`, `struct nk_call_node`, `NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED`, `struct nk_parser`, `nk_parser_options_default`

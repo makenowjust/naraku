@@ -26,7 +26,8 @@ puts '# CODES are the code points of the line (joined with `+`), and the results
 puts '# the indexes of the code points at the boundaries (0 and the number of the'
 puts '# code points included).'
 puts
-puts 'group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE'
+puts 'group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE UTF8-MAC UTF8-DoCoMo ' \
+     'UTF8-KDDI UTF8-SoftBank'
 puts
 count = 0
 File.foreach(path) do |line|

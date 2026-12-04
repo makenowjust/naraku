@@ -583,6 +583,10 @@ void Init_naraku_encoding(void) {
   define_encoding("WTF_8", "WTF-8", &nk_encoding_wtf_8);
   define_encoding("WTF_16LE", "WTF-16LE", &nk_encoding_wtf_16le);
   define_encoding("WTF_16BE", "WTF-16BE", &nk_encoding_wtf_16be);
+  define_encoding("UTF8_MAC", "UTF8-MAC", &nk_encoding_utf8_mac);
+  define_encoding("UTF8_DOCOMO", "UTF8-DoCoMo", &nk_encoding_utf8_docomo);
+  define_encoding("UTF8_KDDI", "UTF8-KDDI", &nk_encoding_utf8_kddi);
+  define_encoding("UTF8_SOFTBANK", "UTF8-SoftBank", &nk_encoding_utf8_softbank);
 
   // ---- Korean (EUC-KR, CP949)
   define_encoding("EUC_KR", "EUC-KR", &nk_encoding_euc_kr);

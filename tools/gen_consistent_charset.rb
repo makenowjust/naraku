@@ -48,11 +48,18 @@ USER_DEFINED_AREAS = {
 
 # The code of the index `index` of the linear area (as `linear_code` of src/encoding/charset/mapped.c).
 def linear_code(form, index)
+  return index if form == UNICODE_LINEAR_FORM
   raise "unknown form of linear ranges: #{form}" unless form == 'INK_CHARSET_LINEAR_GB18030_FOUR_BYTE'
 
   ((((index / 12_600) + 0x81) << 24) | ((((index / 1260) % 10) + 0x30) << 16) | ((((index / 10) % 126) + 0x81) << 8) |
    ((index % 10) + 0x30))
 end
+
+# The linear form of the code points as themselves (the UTF-8 of the Japanese
+# mobile carriers): a code point out of the linear ranges is in the table from
+# codes to Unicode, and a character may have a code in both (U+2600 and the
+# private use character of an emoji of it).
+UNICODE_LINEAR_FORM = 'INK_CHARSET_LINEAR_UNICODE'
 
 # The sets of properties given directly to codes without a Unicode mapping
 # (characters not in Unicode yet): the properties of a character of Unicode,
@@ -72,6 +79,7 @@ APPLE_TRANSCODING_HINTS = 0xF860..0xF87F
 
 cs = CompatRules.charset(name)
 case_map = Unicode::CaseMap.shared(version)
+unicode_form = cs.linear && cs.linear[:form] == UNICODE_LINEAR_FORM
 
 # Codes mapped to the same Unicode character (e.g. EUC-JP 0x7E and 0x8FA2B7,
 # both U+007E): the reverse table (for the case mapping) maps the character to
@@ -90,7 +98,10 @@ if cs.linear
     index && linear_code(cs.linear[:form], index)
   end
   code_of.default_proc = proc { |_, u| linear_code_of.call(u) }
-  explicit = cs.unicode.values.to_set
+  # With the code points as themselves, every character has its own code
+  # point as its code (the one its folding goes to), besides the table.
+  code_of.clear if unicode_form
+  explicit = unicode_form ? Set.new : cs.unicode.values.to_set
   linear_unicode = case_map.fold_items.keys.filter_map do |u|
     code = linear_code_of.call(u) unless explicit.include?(u)
     code && [code, u]
@@ -105,13 +116,15 @@ folds += CompatRules.build_folds(cs, case_map, code_of)
 # of a kanji do not match each other under `/i`): a code
 # other than the smallest one folds to it when its character folds to itself.
 cs.unicode.group_by { |_, u| u }.each do |u, entries|
-  next if entries.size < 2
+  codes = entries.map(&:first)
+  codes << linear_code_of.call(u) if unicode_form && linear_code_of.call(u)
+  next if codes.size < 2
 
   cased = %i[lower upper title].any? { case_map.case_map(it, [u]) != [u] } || case_map.fold([u], mode: :full) != [u]
   next unless cased
 
-  entries.map(&:first).sort.drop(1).each do |code|
-    next if folds.any? { it.code == code }
+  codes.sort.each do |code|
+    next if code == code_of[u] || folds.any? { it.code == code }
 
     folds << CompatCharset::Fold.new(code:, to: [code_of[u]], full_only: false)
   end
@@ -241,13 +254,25 @@ charset_chars =
   end
 targets.merge(normalization.reachable_characters(charset_chars))
 targets.merge(sequence_chars)
+# With the code points as themselves (the scheme of UTF-8), the bound of the
+# normalization of UTF-8 (`nk_encoding_normalize_bound`: at least 3 times the
+# bytes in every form) holds for the codes of the table too.
+if unicode_form
+  cs.unicode.transform_values { [it] }.merge(cs.sequences).each do |code, chars|
+    bytes = %i[nfd nfkd].map { |form| normalization.normalize(chars, form).sum { [it].pack('U').bytesize } }.max
+    raise format('U+%04X normalizes to %d bytes', code, bytes) if bytes > 3 * [code].pack('U').bytesize
+  end
+end
 # A character of several codes has an entry per slot (`cs.slots`), in the order
 # that encoding chooses (the codes out of every slot, then the slots in their
 # order; the smallest code in a slot): the first entry is the code of the
 # character, and the case mapping takes the entry in the slot of the original
 # code when there is one.
 slot_of = ->(code) { cs.slots.index { |_, ranges| ranges.any? { it.cover?(code) } } }
+# With the code points as themselves, a character of the table has its own
+# code point too (a character only of the linear ranges needs no entry).
 reverse = cs.unicode.select { |_, u| targets.include?(u) }.group_by(&:last).sort.flat_map do |u, entries|
+  entries += [[linear_code_of.call(u), u]] if unicode_form && linear_code_of.call(u)
   entries.map(&:first).sort_by { [slot_of.call(it) || -1, it] }.uniq { slot_of.call(it) }.map { [it, u] }
 end
 puts "static const ink_charset_mapping_t #{prefix}_REVERSE_MAPPINGS[] = {"
@@ -331,11 +356,20 @@ unless cs.sequences.empty?
   puts
 end
 
-ascii_identity = (0x00..0x7F).all? { cs.unicode[it] == it }
+# The Unicode character of a code of the linear ranges of the code points as
+# themselves (nil out of them).
+linear_unicode_of = lambda do |code|
+  first, _, base = cs.linear[:ranges].find { |a, b, _| code.between?(a, b) } if unicode_form
+  first && (base + code - first)
+end
+ascii_identity = (0x00..0x7F).all? { (cs.unicode[it] || linear_unicode_of.call(it)) == it }
 
-# The valid codes, with the area of the linear ranges (one range of codes).
-valid_ranges = ranges_of(valid)
-valid_ranges << [cs.linear[:valid].begin, cs.linear[:valid].end] if cs.linear
+# The valid codes, with the area of the linear ranges (one range of codes;
+# the codes of the table in it are not repeated).
+linear_valid = cs.linear ? [cs.linear[:valid]].flatten : []
+valid_ranges = ranges_of(valid.reject { |code| linear_valid.any? { it.cover?(code) } })
+valid_ranges.concat(linear_valid.map { [it.begin, it.end] })
+valid_ranges.sort!
 if cs.linear
   puts "static const ink_charset_linear_range_t #{prefix}_LINEAR_RANGES[] = {"
   cs.linear[:ranges].each { |first, last, u| puts "  {#{first}, #{last}, #{hex(u)}}," }
@@ -410,7 +444,7 @@ direct_has = lambda do |code, char_prop|
   set && char_prop.range_set.include?(DIRECT_PROPS_SETS.fetch(set))
 end
 unicode_of = lambda do |code|
-  forward[code] || (linear_unicode[code] if cs.linear)
+  forward[code] || (unicode_form ? linear_unicode_of.call(code) : (linear_unicode[code] if cs.linear))
 end
 has = lambda do |code, char_prop|
   u = unicode_of.call(code)
@@ -458,7 +492,7 @@ end
 puts "#{'static ' if file_local}const ink_charset_t #{symbol} = {"
 puts '  .format_version = INK_CHARSET_FORMAT_VERSION,'
 puts '  .kind = INK_CHARSET_KIND_MAPPED,'
-puts '  .unicode_codes = false,'
+puts "  .unicode_codes = #{unicode_form ? 'true' : 'false'},"
 puts "  .scheme = #{scheme},"
 puts "  .fold_count = #{folds.size},"
 puts "  .sequence_case_maps = #{sequence_case_maps.empty? ? 'NULL' : "&#{prefix}_SEQUENCE_CASE_MAPS"},"

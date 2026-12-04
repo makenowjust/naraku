@@ -32,6 +32,10 @@ ENCODINGS = {
   'sjis_docomo' => 'SJIS-DoCoMo',
   'sjis_kddi' => 'SJIS-KDDI',
   'sjis_softbank' => 'SJIS-SoftBank',
+  # The emoji of the carriers' UTF-8 (their other codes are the code points themselves).
+  'utf8_docomo' => 'UTF8-DoCoMo',
+  'utf8_kddi' => 'UTF8-KDDI',
+  'utf8_softbank' => 'UTF8-SoftBank',
   # ---- Korean (EUC-KR, CP949)
   'euc_kr' => 'EUC-KR',
   'cp949' => 'CP949',
@@ -110,8 +114,9 @@ ENCODINGS = {
   'mac_ukraine' => 'macUkraine',
 }.freeze
 
-def bytes_of(code)
-  if code < 0x100 then [code].pack('C')
+def bytes_of(code, encoding)
+  if encoding.start_with?('UTF8-') then [code].pack('U').b # the carriers' UTF-8
+  elsif code < 0x100 then [code].pack('C')
   elsif code < 0x10000 then [code].pack('n')
   elsif code < 0x1000000 then [code >> 16, code & 0xFFFF].pack('Cn')
   else [code].pack('N') # the four-byte codes of GB18030
@@ -148,6 +153,12 @@ RUBY_SIDE_FIXES = {
                        0xF061 => [[0x2757], [0x2762], CARRIER_EMOJI_FINAL],
                        0xFBB0 => [[0x1F1EC, 0x1F1E7], [0x1F1FA, 0x1F1F0], CARRIER_EMOJI_FINAL],
                        0xF6E9 => [[0x1F1EC, 0x1F1E7], [0x1F1FA, 0x1F1F0], CARRIER_EMOJI_FINAL] },
+  # The same emoji in the carriers' UTF-8.
+  'UTF8-DoCoMo' => { 0xE702 => [[0x2757], [0x2762], CARRIER_EMOJI_FINAL] },
+  'UTF8-KDDI' => { 0xE482 => [[0x2757], [0x2762], CARRIER_EMOJI_FINAL],
+                   0xEB10 => [[0x1F1EC, 0x1F1E7], [0x1F1FA, 0x1F1F0], CARRIER_EMOJI_FINAL] },
+  'UTF8-SoftBank' => { 0xE021 => [[0x2757], [0x2762], CARRIER_EMOJI_FINAL],
+                       0xE510 => [[0x1F1EC, 0x1F1E7], [0x1F1FA, 0x1F1F0], CARRIER_EMOJI_FINAL] },
   # ---- Korean (EUC-KR, CP949)
   # The postal code mark of KS X 1001:2002 (2-72): Ruby does not convert it.
   'EUC-KR' => { 0xA2E8 => [[0x327E], nil, EUC_KR_POSTAL_CODE_MARK] },
@@ -247,7 +258,7 @@ ENCODINGS.each do |name, encoding|
   fixed_on_ruby_side = Hash.new { |h, k| h[k] = [] }
   differences = charset.codes.filter_map do |code|
     expected = charset.unicode[code] ? [charset.unicode[code]] : charset.sequences[code]
-    actual = convert(bytes_of(code), encoding)
+    actual = convert(bytes_of(code, encoding), encoding)
     next if expected == actual
 
     fix = RUBY_SIDE_FIXES.dig(encoding, code)

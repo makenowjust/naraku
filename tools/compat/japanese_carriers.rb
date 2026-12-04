@@ -103,4 +103,89 @@ module CompatRules
                         'JIS X 0208')
     Charset.new(name:, encoding:, codes: base.codes, unicode:, place: base.place, sequences:, unconverted:, slots:)
   end
+
+  # The UTF-8 of the carriers (UTF8-DoCoMo, UTF8-KDDI, UTF8-SoftBank): the
+  # private use characters of each carrier's emoji, from its Shift_JIS codes,
+  # as each carrier's documents give them (tools/compat/mappings/README.md):
+  #
+  # - utf8-docomo-emoji-private-use: the private use character of a Shift_JIS
+  #   code in the order of the user-defined area of Windows-31J (0xF89F is
+  #   U+E63E).
+  # - utf8-kddi-emoji-private-use: the ranges `KDDI_PRIVATE_USE`.
+  # - utf8-softbank-emoji-private-use: `SOFTBANK_PRIVATE_USE`.
+  #
+  # KDDI's ranges: [first Shift_JIS code, last one, first private use character].
+  KDDI_PRIVATE_USE = [[0xF340, 0xF352, 0xE5CD], [0xF353, 0xF37E, 0xEA80], [0xF380, 0xF3CE, 0xEAAC],
+                      [0xF3CF, 0xF3FC, 0xEB0E], [0xF440, 0xF47E, 0xEB3C], [0xF480, 0xF48D, 0xEB7B],
+                      [0xF640, 0xF67E, 0xE468], [0xF680, 0xF6FC, 0xE4A7], [0xF740, 0xF77E, 0xE524],
+                      [0xF780, 0xF7D1, 0xE563], [0xF7D2, 0xF7E4, 0xEAFB], [0xF7E5, 0xF7FC, 0xE5B5]].freeze
+
+  # The private use character of the emoji of the Shift_JIS code `code` of the
+  # carrier whose Shift_JIS charset is `name`.
+  def carrier_private_use(name, code)
+    case name
+    when 'sjis_docomo'
+      # 188 codes per lead byte from 0xF040 (U+E000).
+      trail = code & 0xFF
+      0xE000 + (((code >> 8) - 0xF0) * 188) + trail - (trail >= 0x80 ? 0x41 : 0x40)
+    when 'sjis_kddi'
+      first, _, pua = KDDI_PRIVATE_USE.find { |a, b, _| (a..b).cover?(code) }
+      raise format('no emoji of KDDI at %X', code) unless first
+
+      pua + code - first
+    when 'sjis_softbank'
+      SOFTBANK_PRIVATE_USE.each do |first, pua, count|
+        c = first
+        count.times do |i|
+          return pua + i if c == code
+
+          c += (c & 0xFF) == 0x7E ? 2 : 1 # the trail bytes skip 0x7F
+        end
+      end
+      raise format('no emoji of SoftBank at %X', code)
+    end
+  end
+
+  # The consistent charset of the UTF-8 of a carrier: the code points as
+  # themselves (the linear ranges), except the private use characters of the
+  # carrier's emoji, which map as its Shift_JIS codes do (by `EmojiSources.txt`
+  # of the UCD; a keycap or a flag to its sequence). Its emoji without a
+  # mapping there stay private use characters (Co), as in UTF-8.
+  #
+  # The slots: the carrier's emoji, then the other code points, in the order
+  # that encoding a character of both chooses (Ruby's converter from UTF-8
+  # gives U+2600 as U+E63E of UTF8-DoCoMo).
+  def utf8_carrier_charset(name)
+    sjis = name.sub('utf8_', 'sjis_')
+    column = { 'sjis_docomo' => 1, 'sjis_kddi' => 2, 'sjis_softbank' => 3 }.fetch(sjis)
+    unicode = {}
+    sequences = {}
+    emoji_sources.each do |fields|
+      next if fields[column].empty?
+
+      code = carrier_private_use(sjis, fields[column].hex)
+      raise format('two emoji at U+%04X', code) if unicode.key?(code) || sequences.key?(code)
+
+      us = fields[0].split.map(&:hex)
+      if us.size == 1
+        unicode[code] = us[0]
+      else
+        sequences[code] = us
+      end
+    end
+    emoji = (unicode.keys + sequences.keys).sort
+    # The other code points but the surrogates (not valid in UTF-8).
+    gaps = [-1, *(emoji + (0xD800..0xDFFF).to_a).sort, 0x110000].each_cons(2).filter_map do |a, b|
+      [a + 1, b - 1] if b > a + 1
+    end
+    linear = { form: 'INK_CHARSET_LINEAR_UNICODE', ranges: gaps.map { |a, b| [a, b, a] },
+               valid: [0..0xD7FF, 0xE000..0x10FFFF] }
+    slots = [['carrier emoji', emoji.slice_when { |a, b| b != a + 1 }.map { it.first..it.last }],
+             ['Unicode', gaps.map { |a, b| a..b }]]
+    encoding = { 'utf8_docomo' => 'UTF8-DoCoMo', 'utf8_kddi' => 'UTF8-KDDI', 'utf8_softbank' => 'UTF8-SoftBank' }
+               .fetch(name)
+    # Ruby's converter converts only some of the emoji (as for the Shift_JIS).
+    unconverted = emoji.to_h { [it, NOT_IN_RUBY_CONVERTER] }
+    Charset.new(name:, encoding:, codes: emoji, unicode:, place: {}, sequences:, unconverted:, linear:, slots:)
+  end
 end

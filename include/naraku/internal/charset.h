@@ -15,7 +15,7 @@
 /**
  * The version of the layout below. Increase it on any change of the layout.
  */
-#define INK_CHARSET_FORMAT_VERSION 13
+#define INK_CHARSET_FORMAT_VERSION 14
 
 /** The largest number of the characters of a code mapped to a sequence (`sequence_chars`). */
 #define INK_CHARSET_SEQUENCE_MAX_CHARS 4
@@ -78,6 +78,14 @@ typedef enum {
    * - 0x30), the "pointer" of the WHATWG Encoding Standard.
    */
   INK_CHARSET_LINEAR_GB18030_FOUR_BYTE = 1,
+  /**
+   * The Unicode code points 0..0x10FFFF, by themselves (the codes of a scheme
+   * of Unicode codes): a charset that keeps most code points as they are and
+   * maps a few others to other characters, which are in the rows (the
+   * private use characters of the emoji of the Japanese mobile carriers in
+   * UTF8-DoCoMo, UTF8-KDDI and UTF8-SoftBank).
+   */
+  INK_CHARSET_LINEAR_UNICODE = 2,
 } ink_charset_linear_form_t;
 
 /**
@@ -320,8 +328,10 @@ struct ink_charset {
    * index-gb18030-ranges.txt of the WHATWG Encoding Standard): `linear_form`
    * tells the codes of the area and their indexes; `linear_ranges` are sorted
    * by `first`, and by `unicode` too (the ranges increase in both). The codes
-   * of the area are not in the rows above; a code of the area out of the
-   * ranges has no mapping, unless it is one of `linear_exceptions`.
+   * of the area are not in the rows above, except with
+   * `INK_CHARSET_LINEAR_UNICODE`, whose codes out of the ranges are in the
+   * rows; a code of the area out of the ranges and the rows has no mapping,
+   * unless it is one of `linear_exceptions`.
    */
   ink_charset_linear_form_t linear_form;
   size_t linear_range_count;
@@ -522,6 +532,9 @@ extern const ink_charset_t ink_charset_windows_31j_consistent;
 extern const ink_charset_t ink_charset_sjis_docomo_consistent;
 extern const ink_charset_t ink_charset_sjis_kddi_consistent;
 extern const ink_charset_t ink_charset_sjis_softbank_consistent;
+extern const ink_charset_t ink_charset_utf8_docomo_consistent;
+extern const ink_charset_t ink_charset_utf8_kddi_consistent;
+extern const ink_charset_t ink_charset_utf8_softbank_consistent;
 extern const ink_charset_t ink_charset_cp51932_consistent;
 extern const ink_charset_t ink_charset_eucjp_ms_consistent;
 extern const ink_charset_t ink_charset_euc_jis_2004_consistent;

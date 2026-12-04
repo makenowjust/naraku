@@ -156,6 +156,8 @@ module CompatRules
     carrier_charset(name, charset('windows_31j'))
   end
 
+  define_charset('utf8_docomo', 'utf8_kddi', 'utf8_softbank') { |name| utf8_carrier_charset(name) }
+
   define_charset('eucjp_ms') do |name|
     # eucJP-ms of TOG/JVC CDE/Motif Technical WG ("Microsoft Windows 3.51
     # style"): the tables eucJP-0201A, -0208M, -0212M, -13th, -udc and -ibmext.

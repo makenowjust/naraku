@@ -51,7 +51,12 @@ typedef struct {
 
 static reader_t reader_of(const nk_encoding_t* enc, nk_charset_mode_t m) {
   reader_t r = {enc->scheme, READ_CR_LF, NULL};
-  if ((nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0) {
+  // The consistent charset of an encoding of Unicode codes may map some codes
+  // to other characters (the emoji of the carriers' UTF-8).
+  if (m == NK_CHARSET_CONSISTENT && enc->consistent_charset->kind == INK_CHARSET_KIND_MAPPED) {
+    r.cs = enc->consistent_charset;
+    r.kind = READ_MAPPED;
+  } else if ((nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0) {
     r.kind = READ_UNICODE;
   } else if (m == NK_CHARSET_CONSISTENT) {
     r.cs = enc->consistent_charset;

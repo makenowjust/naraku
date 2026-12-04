@@ -1095,7 +1095,11 @@ static route_t route_of(const nk_encoding_t* enc, nk_charset_mode_t m, params_t*
   params->kind = READ_UNICODE;
   params->cs = NULL;
   params->ascii_fast = (info->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && !params->without_quick_check;
-  if ((info->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0) {
+  // An encoding of Unicode codes normalizes its codes, unless its consistent
+  // charset maps some codes to other characters (the emoji of the carriers'
+  // UTF-8).
+  bool unicode_codes = (info->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
+  if (unicode_codes && (m == NK_CHARSET_COMPAT || enc->consistent_charset->kind != INK_CHARSET_KIND_MAPPED)) {
     return ROUTE_NORMALIZE;
   }
   if (m == NK_CHARSET_COMPAT && s != NK_SCHEME_GB18030) {

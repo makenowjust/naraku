@@ -45,6 +45,26 @@ const nk_prism_encoding_t nk_prism_encoding_cesu_8 = {
   .constant_start = NULL,
 };
 
+const nk_prism_encoding_t nk_prism_encoding_utf8_mac = {
+  .scheme = NK_SCHEME_UTF_8,
+  .constant_start = NULL,
+};
+
+const nk_prism_encoding_t nk_prism_encoding_utf8_docomo = {
+  .scheme = NK_SCHEME_UTF_8,
+  .constant_start = NULL,
+};
+
+const nk_prism_encoding_t nk_prism_encoding_utf8_kddi = {
+  .scheme = NK_SCHEME_UTF_8,
+  .constant_start = NULL,
+};
+
+const nk_prism_encoding_t nk_prism_encoding_utf8_softbank = {
+  .scheme = NK_SCHEME_UTF_8,
+  .constant_start = NULL,
+};
+
 const nk_prism_encoding_t nk_prism_encoding_euc_kr = {
   .scheme = NK_SCHEME_EUC_KR,
   .constant_start = &ink_charset_euc_kr_compat_constant_start,

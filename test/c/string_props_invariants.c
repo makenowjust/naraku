@@ -337,7 +337,10 @@ static void test_strings(const void* arg) {
     check_union(name, lists);
 
     const ink_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
-    if (unicode_codes) {
+    if (cs->kind == INK_CHARSET_KIND_MAPPED) {
+      // With Unicode codes too (the carriers' UTF-8): their emoji are more codes of the characters.
+      check_mapped(name, cs, valid, lists);
+    } else if (unicode_codes) {
       for (nk_string_prop_t p = NK_MIN_STRING_PROP; p <= NK_MAX_STRING_PROP; p++) {
         nk_strings_t uni = unicode_strings(p);
         CHECK(
@@ -348,8 +351,6 @@ static void test_strings(const void* arg) {
           PART_NAMES[INDEX(p)]
         );
       }
-    } else if (cs->kind == INK_CHARSET_KIND_MAPPED) {
-      check_mapped(name, cs, valid, lists);
     } else {
       // The Unicode charset limited to ASCII: no string of emoji fits.
       CHECK(lists[INDEX(NK_STRING_PROP_RGI_EMOJI)].count == 0, "%s: strings in a charset of ASCII", name);

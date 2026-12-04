@@ -19,7 +19,7 @@
 #
 #     char_name ENCODING NAME [mode=] => char CODE | sequence CODES | ERROR
 
-group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE
+group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE UTF8-MAC
 group non_unicode = US-ASCII ASCII-8BIT ISO-8859-1 Shift_JIS EUC-JP Windows-31J EUC-JIS-2004 EUC-KR GB18030 Big5 Windows-1252 KOI8-R Emacs-Mule
 
 # ---------------------------------------------------------------------------

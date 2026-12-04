@@ -55,7 +55,9 @@ the encodings whose compat charset maps through Unicode.
 - `compat_charset`: The compat charset (the default).
 - `consistent_charset`: The consistent charset: the charset consistent with the mapping to
   Unicode (under `(*unicode_consistent)`). The same as `compat_charset` for
-  Unicode encodings. For US-ASCII and ASCII-8BIT, the Unicode charset
+  Unicode encodings, but the UTF-8 of the Japanese mobile carriers
+  (UTF8-DoCoMo, UTF8-KDDI, UTF8-SoftBank), whose consistent charsets map
+  the private use characters of their emoji to Unicode. For US-ASCII and ASCII-8BIT, the Unicode charset
   limited to 0x00..0x7F (the bytes 0x80..0xFF of ASCII-8BIT are Cn), whose
   properties are derived. For the other encodings, it
   maps the codes to Unicode, and its properties are derived
@@ -83,7 +85,7 @@ Which of the two charsets of an encoding to use.
 
 ## `nk_encoding_*`
 
-94 variables without a description.
+98 variables without a description.
 
 ```c
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_ascii_8bit;
@@ -108,6 +110,10 @@ NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cesu_8;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_8;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_16le;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_wtf_16be;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf8_mac;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf8_docomo;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf8_kddi;
+NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_utf8_softbank;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_euc_kr;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_cp949;
 NARAKU_EXPORTED_DATA const nk_encoding_t nk_encoding_gb2312;
@@ -1314,6 +1320,6 @@ at most `n`. `cache` may be NULL.
 
 ## Declarations without a description
 
-- `nk_encoding_*` (94 variables)
+- `nk_encoding_*` (98 variables)
 - `NK_CASEMAP_STATE_INIT`
 

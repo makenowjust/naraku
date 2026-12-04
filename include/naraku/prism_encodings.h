@@ -21,6 +21,10 @@ NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_cp51932;
 NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_eucjp_ms;
 NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_euc_jis_2004;
 NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_cesu_8;
+NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_utf8_mac;
+NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_utf8_docomo;
+NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_utf8_kddi;
+NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_utf8_softbank;
 NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_euc_kr;
 NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_cp949;
 NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_gb2312;
@@ -110,6 +114,10 @@ NARAKU_EXPORTED_DATA const nk_prism_encoding_t nk_prism_encoding_euc_tw;
   X(eucjp_ms)                      \
   X(euc_jis_2004)                  \
   X(cesu_8)                        \
+  X(utf8_mac)                      \
+  X(utf8_docomo)                   \
+  X(utf8_kddi)                     \
+  X(utf8_softbank)                 \
   X(euc_kr)                        \
   X(cp949)                         \
   X(gb2312)                        \

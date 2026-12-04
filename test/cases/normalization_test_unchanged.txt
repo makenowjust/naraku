@@ -10,7 +10,7 @@
 # The claims are checked in both modes. GB18030 reads the characters by its
 # mapping to Unicode.
 
-group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE GB18030
+group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE UTF8-MAC GB18030
 
 normalization_unchanged @unicode 0000 009F => conformant
 normalization_unchanged @unicode 00A1 00A7 => conformant

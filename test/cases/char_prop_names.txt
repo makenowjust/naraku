@@ -16,7 +16,7 @@
 # (looks up the name of `\p{NAME}` in a pattern, at a place of the charset of
 # the mode).
 
-group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE
+group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE UTF8-MAC
 group japanese = Shift_JIS EUC-JP Windows-31J SJIS-DoCoMo SJIS-KDDI SJIS-SoftBank CP51932 eucJP-ms EUC-JIS-2004 MacJapanese Shift_JIS-2004
 group others = ASCII-8BIT US-ASCII ISO-8859-1 Windows-1252 Windows-1256 KOI8-R IBM437 EUC-KR CP949 GB2312 GBK GB18030 Big5 Big5-HKSCS Big5-UAO EUC-TW Emacs-Mule stateless-ISO-2022-JP
 group posix = Alpha Blank Cntrl Digit Graph Lower Print Space Upper XDigit Word Alnum ASCII Punct

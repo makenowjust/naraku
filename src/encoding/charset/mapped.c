@@ -30,10 +30,15 @@ static uint32_t exception_unicode(const ink_charset_t* cs, uint32_t code) {
 }
 
 // ----------------------------------------------------------------------------
-// The linear ranges (the four-byte codes of GB18030)
+// The linear ranges (the four-byte codes of GB18030, and the code points of
+// the charsets of the carriers' UTF-8)
 // ----------------------------------------------------------------------------
 
 uint32_t ink_charset_linear_index(ink_charset_linear_form_t form, uint32_t code) {
+  if (form == INK_CHARSET_LINEAR_UNICODE) {
+    // The code points but the surrogates (not valid in the schemes).
+    return code <= 0x10FFFF && (code < 0xD800 || code > 0xDFFF) ? code : UNMAPPED;
+  }
   if (form != INK_CHARSET_LINEAR_GB18030_FOUR_BYTE) {
     return UNMAPPED;
   }
@@ -47,9 +52,17 @@ uint32_t ink_charset_linear_index(ink_charset_linear_form_t form, uint32_t code)
   return (((b1 - 0x81) * 10 + (b2 - 0x30)) * 126 + (b3 - 0x81)) * 10 + (b4 - 0x30);
 }
 
+// The number of the indexes of the area of `form`.
+static uint32_t linear_index_count(ink_charset_linear_form_t form) {
+  return form == INK_CHARSET_LINEAR_UNICODE ? 0x110000U : 126U * 10U * 126U * 10U;
+}
+
 // The code of the index `index` of the area of `form`.
 static uint32_t linear_code(ink_charset_linear_form_t form, uint32_t index) {
-  (void)form;  // INK_CHARSET_LINEAR_GB18030_FOUR_BYTE
+  if (form == INK_CHARSET_LINEAR_UNICODE) {
+    return index;
+  }
+  // INK_CHARSET_LINEAR_GB18030_FOUR_BYTE
   uint32_t b4 = index % 10;
   index /= 10;
   uint32_t b3 = index % 126;
@@ -109,7 +122,11 @@ static uint32_t mapped_unicode(const ink_charset_t* cs, uint32_t code) {
   if (cs->linear_form != INK_CHARSET_LINEAR_NONE) {
     uint32_t index = ink_charset_linear_index(cs->linear_form, code);
     if (index != UNMAPPED) {
-      return linear_unicode(cs, index);
+      // With INK_CHARSET_LINEAR_UNICODE, the codes out of the ranges are in the rows.
+      uint32_t u = linear_unicode(cs, index);
+      if (u != UNMAPPED || cs->linear_form != INK_CHARSET_LINEAR_UNICODE) {
+        return u;
+      }
     }
   }
   uint32_t row = code >> 8;
@@ -424,12 +441,10 @@ static nk_error_t push_interval(uint32_t** intervals, size_t* len, size_t* cap, 
   return NK_SUCCESS;
 }
 
-// The number of the indexes of the area of the linear ranges.
-#define GB18030_FOUR_BYTE_INDEX_COUNT (126U * 10U * 126U * 10U)
-
 // Appends the intervals of the codes of the indexes `[from, to)` out of the
 // linear ranges: the exceptions with `char_prop`, and the others (no mapping) if
-// `cn`.
+// `cn`. With INK_CHARSET_LINEAR_UNICODE, the codes out of the ranges are in
+// the rows (a few), and are walked one by one.
 static nk_error_t linear_gap_prop_ranges(
   const ink_charset_t* cs,
   nk_char_prop_t char_prop,
@@ -440,6 +455,21 @@ static nk_error_t linear_gap_prop_ranges(
   size_t* len,
   size_t* cap
 ) {
+  if (cs->linear_form == INK_CHARSET_LINEAR_UNICODE) {
+    for (uint32_t code = from; code < to; code++) {
+      if (ink_charset_linear_index(cs->linear_form, code) == UNMAPPED) {
+        continue;  // a surrogate
+      }
+      uint32_t u = mapped_unicode(cs, code);
+      if (u != UNMAPPED ? unicode_has(u, char_prop) : cn) {
+        nk_error_t err = push_interval(intervals, len, cap, code, code);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+      }
+    }
+    return NK_SUCCESS;
+  }
   for (size_t e = 0; e <= cs->linear_exception_count && from < to; e++) {
     uint32_t index = e < cs->linear_exception_count ? cs->linear_exceptions[e].code : to;
     if (index < from || index > to) {
@@ -480,7 +510,7 @@ static nk_error_t linear_prop_ranges(
   bool by_ranges = ink_charset_unicode_prop_ranges(char_prop, &unicode_ranges) == NK_SUCCESS;
   uint32_t next = 0;  // the first index not walked yet
   for (size_t i = 0; i <= cs->linear_range_count; i++) {
-    uint32_t gap_end = i < cs->linear_range_count ? cs->linear_ranges[i].first : GB18030_FOUR_BYTE_INDEX_COUNT;
+    uint32_t gap_end = i < cs->linear_range_count ? cs->linear_ranges[i].first : linear_index_count(cs->linear_form);
     nk_error_t gap_err = linear_gap_prop_ranges(cs, char_prop, cn, next, gap_end, intervals, len, cap);
     if (gap_err != NK_SUCCESS) {
       return gap_err;
@@ -555,7 +585,9 @@ nk_error_t ink_charset_mapped_prop_ranges(
   for (size_t v = 0; v < cs->valid_count; v++) {
     for (uint32_t code = cs->valid[2 * v];; code++) {
       if (cs->linear_form != INK_CHARSET_LINEAR_NONE && ink_charset_linear_index(cs->linear_form, code) != UNMAPPED) {
-        break;  // the rest of this valid range is in the linear area (GB18030: the codes from 0x81308130)
+        // The rest of this valid range is in the linear area (GB18030: the
+        // codes from 0x81308130; INK_CHARSET_LINEAR_UNICODE: every code).
+        break;
       }
       while (p < cs->private_use_count && cs->private_use[2 * p + 1] < code) {
         p++;

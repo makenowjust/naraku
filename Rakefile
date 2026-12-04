@@ -87,6 +87,9 @@ CONSISTENT_CHARSETS = {
   'sjis_docomo' => %w[ink_charset_sjis_docomo_consistent NK_SCHEME_SHIFT_JIS],
   'sjis_kddi' => %w[ink_charset_sjis_kddi_consistent NK_SCHEME_SHIFT_JIS],
   'sjis_softbank' => %w[ink_charset_sjis_softbank_consistent NK_SCHEME_SHIFT_JIS],
+  'utf8_docomo' => %w[ink_charset_utf8_docomo_consistent NK_SCHEME_UTF_8],
+  'utf8_kddi' => %w[ink_charset_utf8_kddi_consistent NK_SCHEME_UTF_8],
+  'utf8_softbank' => %w[ink_charset_utf8_softbank_consistent NK_SCHEME_UTF_8],
   'cp51932' => %w[ink_charset_cp51932_consistent NK_SCHEME_EUC_JP],
   'eucjp_ms' => %w[ink_charset_eucjp_ms_consistent NK_SCHEME_EUC_JP],
   'euc_jis_2004' => %w[ink_charset_euc_jis_2004_consistent NK_SCHEME_EUC_JP],
@@ -179,8 +182,8 @@ CONSISTENT_CHARSETS = {
 # others are compiled by the files of their families (src/encoding/family/*.c).
 # Their generated headers are next to the files that include them.
 CHARSET_SOURCE_CONSISTENT_CHARSETS = %w[
-  iso_8859_1 shift_jis euc_jp windows_31j sjis_docomo sjis_kddi sjis_softbank cp51932 eucjp_ms euc_jis_2004
-  shift_jis_2004
+  iso_8859_1 shift_jis euc_jp windows_31j sjis_docomo sjis_kddi sjis_softbank utf8_docomo utf8_kddi utf8_softbank cp51932
+  eucjp_ms euc_jis_2004 shift_jis_2004
 ].freeze
 
 def consistent_charset_dir(name)

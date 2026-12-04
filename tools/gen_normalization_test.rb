@@ -6,11 +6,13 @@
 # - Each line of the test data is a claim that the invariants of the
 #   conformance hold on its columns (the NFC, NFD, NFKC and NFKD of each column,
 #   and the check of whether it is normalized), in every encoding of Unicode
-#   codes and in GB18030 (in both modes).
+#   codes and in GB18030 (in both modes; the UTF-8 of the Japanese mobile
+#   carriers too, whose consistent charsets read their emoji as the characters).
 # - With `--unchanged`: the code points not in the part 1 of the test data are
 #   their own normalizations in every form (the second invariant of the
 #   conformance, for the assigned characters; checked for every code point), as
-#   ranges. (A file of its own, so that the two run in parallel.)
+#   ranges. Not in the UTF-8 of the Japanese mobile carriers, whose emoji are
+#   other characters in the consistent mode. (A file of its own, so that the two run in parallel.)
 #
 # Usage:
 #
@@ -44,7 +46,8 @@ end
 puts '# The claims are checked in both modes. GB18030 reads the characters by its'
 puts '# mapping to Unicode.'
 puts
-puts 'group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE GB18030'
+carriers = unchanged ? '' : ' UTF8-DoCoMo UTF8-KDDI UTF8-SoftBank'
+puts "group unicode = UTF-8 UTF-16LE UTF-16BE UTF-32LE UTF-32BE CESU-8 WTF-8 WTF-16LE WTF-16BE UTF8-MAC#{carriers} GB18030"
 puts
 count = 0
 part1 = []

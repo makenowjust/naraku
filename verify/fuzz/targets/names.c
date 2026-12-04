@@ -140,7 +140,7 @@ static void check_char(const test_encoding_t* te, nk_charset_mode_t m, const uin
     uint8_t bytes[NK_SCHEME_MAX_CHAR_LEN];
     size_t len = test_encode(enc->scheme, got.string[1 + i], bytes, sizeof(bytes));
     uint32_t chars[4];
-    size_t count = len > 0 ? test_text_to_unicode(enc, bytes, len, chars, 4) : 0;
+    size_t count = len > 0 ? test_text_to_unicode(enc, m, bytes, len, chars, 4) : 0;
     CHECK(
       count == 1 && chars[0] == base.string[1 + i],
       "%s: the code %X of U+%04X is %zu characters from U+%04X",
