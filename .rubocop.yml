@@ -12,6 +12,7 @@ AllCops:
     - 'kagura/**/*'
   Exclude:
     - 'build/**/*'
+    - 'vendor/**/*'
     - '.ruby-lsp/**/*'
     - 'tools/compat/mappings/**/*'
     - 'test/c/**/*'

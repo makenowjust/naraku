@@ -330,9 +330,24 @@ def run_cruby_tests(ext_dir, env = {}, dir: 'test', libs: [])
 end
 
 # Builds libnaraku.a and the CRuby extension with ASan, and runs the CRuby tests.
+# The environment that preloads the ASan runtime into a Ruby built without
+# ASan: on macOS the runtime of clang, and on Linux the one of the compiler of
+# Ruby, which builds the extension (gcc's libasan.so, or clang's).
+def asan_preload_env
+  if RUBY_PLATFORM.include?('darwin')
+    variable = 'DYLD_INSERT_LIBRARIES'
+    candidates = [%w[clang libclang_rt.asan_osx_dynamic.dylib]]
+  else
+    variable = 'LD_PRELOAD'
+    cc = RbConfig::CONFIG['CC']
+    candidates = [[cc, 'libasan.so'], [cc, "libclang_rt.asan-#{RbConfig::CONFIG['host_cpu']}.so"]]
+  end
+  runtime = candidates.map { |cc, name| `#{cc} -print-file-name=#{name}`.strip }.find { File.file?(it) }
+  runtime ? { variable => runtime } : {}
+end
+
 def run_cruby_tests_with_asan
   asan = ENV.fetch('ASAN_FLAGS', '-fsanitize=address -fno-omit-frame-pointer')
-  asan_runtime = `clang -print-file-name=libclang_rt.asan_osx_dynamic.dylib`.strip
   sh 'make clean'
   sh({ 'CFLAGS' => "-g #{asan}" }, 'make build/libnaraku.a')
   mkdir_p 'build/ext-asan/naraku'
@@ -343,10 +358,10 @@ def run_cruby_tests_with_asan
       "#{RbConfig.ruby} ../../../ext/naraku/extconf.rb > /dev/null && make V=0"
     )
   end
-  env = { 'ASAN_OPTIONS' => 'detect_leaks=0' }
-  # On macOS, a Ruby built without ASan needs the ASan runtime to be preloaded.
-  env['DYLD_INSERT_LIBRARIES'] = asan_runtime if RUBY_PLATFORM.include?('darwin') && File.exist?(asan_runtime)
-  run_cruby_tests('build/ext-asan', env)
+  # Ruby does not free all at exit, and it gives its threads alternate signal
+  # stacks of its own, which ASan would unmap as its own when a thread ends.
+  options = { 'ASAN_OPTIONS' => 'detect_leaks=0:use_sigaltstack=0' }
+  run_cruby_tests('build/ext-asan', options.merge(asan_preload_env))
 ensure
   # Do not leave the ASan objects for the normal build.
   sh 'make clean'
