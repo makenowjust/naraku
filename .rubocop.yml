@@ -17,6 +17,7 @@ AllCops:
     - 'test/c/**/*'
     - 'test/cases/**/*'
     - 'test/prism/**/*'
+    - 'test/sources/**/*'
     - 'test/xallocator/**/*'
 
 Layout/FirstHashElementIndentation:

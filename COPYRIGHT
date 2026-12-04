@@ -103,8 +103,8 @@ downloads the mapping tables that are not redistributed (GB12345.TXT, the
 tables of eucJP-ms and the table of Big5-UAO, below) into data/mappings/. The
 files generated from these data are in the repository:
 
-- the files of src/encoding/charset/generated/, src/encoding/family/generated/
-  and src/encoding/generated/ (the header of each file names its charset, and
+- the files of src/encoding/charset/generated/ and src/encoding/generated/
+  (the header of each file names its charset, and
   tools/compat/mappings/README.md lists the tables of each charset);
 - include/naraku/prop_names.h, include/naraku/unicode_versions.h and
   docs/api/naraku/prop_names.md;

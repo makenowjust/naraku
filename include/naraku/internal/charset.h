@@ -389,161 +389,38 @@ struct ink_charset {
 //
 // ============================================================================
 
-extern const ink_charset_t ink_charset_unicode;
+/*
+ * NARAKU_SHARED_DATA declares the data that the sources of an encoding, the
+ * common sources and the sources for prism refer to across each other
+ * (sources.mk): the charsets, their case mapping of strings and their sets of
+ * the codes that begin a constant name. By default it is `extern`, and the symbols have the visibility of the
+ * build (hidden with `-fvisibility=hidden`): all the sources go into one
+ * library or program. A host that builds the sources of some encodings into
+ * another shared library than the common sources defines it so that the
+ * symbols are visible between the libraries, e.g.
+ * `-DNARAKU_SHARED_DATA='__attribute__((visibility("default"))) extern'`
+ * (on Windows, `__declspec(dllexport) extern` for the library that defines
+ * them and `__declspec(dllimport) extern` for the others).
+ */
+#if !defined(NARAKU_SHARED_DATA)
+#define NARAKU_SHARED_DATA extern
+#endif
+
+/** The Unicode charset (src/encoding/charset/unicode_ctype.c, a common source). */
+NARAKU_SHARED_DATA const ink_charset_t ink_charset_unicode;
 /**
  * The Unicode charset limited to 0x00..0x7F: the consistent charset of
  * US-ASCII and ASCII-8BIT.
  */
-extern const ink_charset_t ink_charset_unicode_ascii;
+NARAKU_SHARED_DATA const ink_charset_t ink_charset_unicode_ascii;
 
 /** Whether the Unicode charset `cs` is limited to a range below 0x10FFFF. */
 #define INK_CHARSET_UNICODE_IS_LIMITED(cs) ((cs)->max_code < 0x10FFFF)
 
-// The compat charsets (src/encoding/charset/compat.c) and their case mapping of strings
-// (src/encoding/charset/case_maps_compat.c).
-// The sets of the codes that begin a constant name of the compat charsets
-// (src/prism/prism.c and src/prism/others.c, with the encodings for prism that point
-// to them).
-extern const ink_constant_start_set_t ink_charset_ascii_constant_start;
-extern const ink_constant_start_set_t ink_charset_iso_8859_1_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_shift_jis_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_euc_jp_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_windows_31j_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_euc_kr_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_cp949_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_gb2312_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_gb12345_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_gbk_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_gb18030_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_iso_8859_2_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_iso_8859_3_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_iso_8859_4_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_iso_8859_5_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_iso_8859_6_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_iso_8859_7_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_iso_8859_8_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_iso_8859_9_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_iso_8859_10_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_iso_8859_11_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_iso_8859_13_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_iso_8859_14_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_iso_8859_15_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_iso_8859_16_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_windows_1250_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_windows_1251_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_windows_1252_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_windows_1253_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_windows_1254_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_windows_1255_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_windows_1256_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_windows_1257_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_windows_874_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_koi8_r_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_koi8_u_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_emacs_mule_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_big5_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_big5_hkscs_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_big5_uao_compat_constant_start;
-extern const ink_constant_start_set_t ink_charset_euc_tw_compat_constant_start;
-
-extern const ink_charset_t ink_charset_ascii;
-extern const ink_charset_t ink_charset_iso_8859_1_compat;
-extern const ink_charset_t ink_charset_shift_jis_compat;
-extern const ink_charset_t ink_charset_euc_jp_compat;
-extern const ink_charset_t ink_charset_windows_31j_compat;
-extern const ink_charset_t ink_charset_euc_kr_compat;
-extern const ink_charset_t ink_charset_cp949_compat;
-extern const ink_charset_t ink_charset_gb2312_compat;
-extern const ink_charset_t ink_charset_gb12345_compat;
-extern const ink_charset_t ink_charset_gbk_compat;
-extern const ink_charset_t ink_charset_gb18030_compat;
-extern const ink_charset_t ink_charset_big5_compat;
-extern const ink_charset_t ink_charset_big5_hkscs_compat;
-extern const ink_charset_t ink_charset_big5_uao_compat;
-extern const ink_charset_t ink_charset_euc_tw_compat;
-extern const ink_charset_t ink_charset_emacs_mule_compat;
-extern const ink_charset_t ink_charset_iso_8859_2_compat;
-extern const ink_charset_t ink_charset_iso_8859_3_compat;
-extern const ink_charset_t ink_charset_iso_8859_4_compat;
-extern const ink_charset_t ink_charset_iso_8859_5_compat;
-extern const ink_charset_t ink_charset_iso_8859_6_compat;
-extern const ink_charset_t ink_charset_iso_8859_7_compat;
-extern const ink_charset_t ink_charset_iso_8859_8_compat;
-extern const ink_charset_t ink_charset_iso_8859_9_compat;
-extern const ink_charset_t ink_charset_iso_8859_10_compat;
-extern const ink_charset_t ink_charset_iso_8859_11_compat;
-extern const ink_charset_t ink_charset_iso_8859_13_compat;
-extern const ink_charset_t ink_charset_iso_8859_14_compat;
-extern const ink_charset_t ink_charset_iso_8859_15_compat;
-extern const ink_charset_t ink_charset_iso_8859_16_compat;
-extern const ink_charset_t ink_charset_koi8_r_compat;
-extern const ink_charset_t ink_charset_koi8_u_compat;
-extern const ink_charset_t ink_charset_windows_1250_compat;
-extern const ink_charset_t ink_charset_windows_1251_compat;
-extern const ink_charset_t ink_charset_windows_1252_compat;
-extern const ink_charset_t ink_charset_windows_1253_compat;
-extern const ink_charset_t ink_charset_windows_1254_compat;
-extern const ink_charset_t ink_charset_windows_1255_compat;
-extern const ink_charset_t ink_charset_windows_1256_compat;
-extern const ink_charset_t ink_charset_windows_1257_compat;
-extern const ink_charset_t ink_charset_windows_874_compat;
-extern const ink_case_map_table_t ink_charset_ascii_case_maps;
-extern const ink_case_map_table_t ink_charset_iso_8859_1_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_shift_jis_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_euc_jp_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_windows_31j_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_euc_kr_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_cp949_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_gb2312_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_gb12345_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_gbk_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_gb18030_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_big5_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_big5_hkscs_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_big5_uao_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_euc_tw_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_emacs_mule_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_iso_8859_2_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_iso_8859_3_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_iso_8859_4_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_iso_8859_5_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_iso_8859_6_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_iso_8859_7_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_iso_8859_8_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_iso_8859_9_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_iso_8859_10_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_iso_8859_11_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_iso_8859_13_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_iso_8859_14_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_iso_8859_15_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_iso_8859_16_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_koi8_r_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_koi8_u_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_windows_1250_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_windows_1251_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_windows_1252_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_windows_1253_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_windows_1254_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_windows_1255_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_windows_1256_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_windows_1257_compat_case_maps;
-extern const ink_case_map_table_t ink_charset_windows_874_compat_case_maps;
-
-// The consistent charsets of the Japanese encodings of src/encoding/encoding.c (src/encoding/charset/consistent.c).
-extern const ink_charset_t ink_charset_iso_8859_1_consistent;
-extern const ink_charset_t ink_charset_shift_jis_consistent;
-extern const ink_charset_t ink_charset_euc_jp_consistent;
-extern const ink_charset_t ink_charset_windows_31j_consistent;
-extern const ink_charset_t ink_charset_sjis_docomo_consistent;
-extern const ink_charset_t ink_charset_sjis_kddi_consistent;
-extern const ink_charset_t ink_charset_sjis_softbank_consistent;
-extern const ink_charset_t ink_charset_utf8_docomo_consistent;
-extern const ink_charset_t ink_charset_utf8_kddi_consistent;
-extern const ink_charset_t ink_charset_utf8_softbank_consistent;
-extern const ink_charset_t ink_charset_cp51932_consistent;
-extern const ink_charset_t ink_charset_eucjp_ms_consistent;
-extern const ink_charset_t ink_charset_euc_jis_2004_consistent;
-extern const ink_charset_t ink_charset_shift_jis_2004_consistent;
+// The compat charsets, their case mapping of strings and their sets of the
+// codes that begin a constant name, and the consistent charsets (generated
+// from tools/encodings.rb).
+#include <naraku/internal/charsets.h>
 
 // ============================================================================
 //

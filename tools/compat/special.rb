@@ -25,7 +25,7 @@ module CompatRules
 
   # MacJapanese (a replica of Shift_JIS in Ruby, without a converter): Apple's
   # JAPANESE.TXT (Mac OS Japanese, the standard variant). Its compat charset
-  # is the one of Shift_JIS (`src/encoding/family/special.c`).
+  # is the one of Shift_JIS (`tools/encodings.rb`).
   # - 0x00..0x7F are ASCII (Ruby's encodings are ASCII-compatible), not the
   #   YEN SIGN of the table at 0x5C.
   # - The single bytes 0x80, 0xA0 and 0xFD..0xFF of the table are not
