@@ -66,8 +66,11 @@ typedef enum nk_error {
   //
   // ============================================================================
 
+  /** The locale of a case mapping is not a value of `nk_case_map_locale_t`. */
   NK_ERR_INVALID_CASE_MAP_LOCALE = 200,
+  /** The mode or the locale of an `nk_case_fold_t` is not a value of its enumeration. */
   NK_ERR_INVALID_CASE_FOLD = 201,
+  /** The form of a normalization is not a value of `nk_normalization_form_t`. */
   NK_ERR_INVALID_NORMALIZATION_FORM = 202,
 
   // ============================================================================
@@ -300,7 +303,16 @@ typedef enum nk_error {
   NK_ERR_UNSUPPORTED_ENCODING = 801,
 
   // Errors related to character properties:
+  /**
+   * No property of the kind looked up has the name (e.g., `nk_prop_lookup` for
+   * the name of a property of strings).
+   */
   NK_ERR_INVALID_CHAR_PROP_NAME = 810,
+  /**
+   * The function does not answer for the property in the charset of the
+   * encoding in the mode (e.g., the ranges of a property that is not
+   * `NK_PROP_STATIC`, without a cache), or the number is not a property.
+   */
   NK_ERR_UNSUPPORTED_CHAR_PROPERTY = 811,
 
   // Errors related to the names of characters:
