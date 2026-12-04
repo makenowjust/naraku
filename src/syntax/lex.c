@@ -573,10 +573,10 @@ static nk_error_t lex_escape_single_byte(nk_parser_t* parser, const uint8_t* esc
   bool retry = true;
   bool control_prefix = false;
   bool meta_prefix = false;
-  // The error of a character that cannot be escaped: after `\M-\` or `\c\`
-  // (the last one), the error of the code that it cannot take; otherwise in a
-  // name (e.g., `\p{a\あ}`).
-  nk_error_t invalid_code_error = NK_ERR_INVALID_ESCAPE;
+  // The error of a code that `\M-` or `\c` (the last one, followed by `\`)
+  // cannot take. The other escapes of a character that is not printable ASCII
+  // do not come here (in a name, `lex_escaped_char_in_name`).
+  nk_error_t invalid_code_error = NK_ERR_PARSER_BUG;
 
   while (retry) {
     retry = false;
@@ -787,7 +787,7 @@ static nk_error_t lex_escape_single_byte(nk_parser_t* parser, const uint8_t* esc
       }
 
       default:
-        // E.g., `\M-\あ`, `\p{a\あ}`.
+        // E.g., `\M-\あ`.
         if (!is_ascii_printable(code)) {
           set_error_span(parser, escape_bytes, parser->pattern_bytes + width);
           return invalid_code_error;
@@ -853,6 +853,20 @@ static nk_error_t lex_escape_bytes(nk_parser_t* parser, const uint8_t* escape_by
     const uint8_t* continued_escape_bytes = parser->pattern_bytes;
     parser->pattern_bytes += backslash_width;  // consume `\`
 
+    // A character that is not printable ASCII is not a byte (e.g., `\xE3\あ`).
+    if (parser->pattern_bytes < parser->pattern_bytes_end) {
+      int8_t next_width;
+      uint32_t next_code;
+      err = peek(parser, &next_width, &next_code);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      if (!is_ascii_printable(next_code)) {
+        set_error_span(parser, escape_bytes, continued_escape_bytes);
+        return NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE;
+      }
+    }
+
     err = lex_escape_single_byte(parser, continued_escape_bytes, &bytes[i]);
     if (err != NK_SUCCESS) {
       return err;
@@ -873,6 +887,17 @@ static nk_error_t lex_escape_bytes(nk_parser_t* parser, const uint8_t* escape_by
  * Lexes a name up to `terminator` (not consumed), or up to `limit` if it is
  * not `NULL`. Escapes in the name are interpreted.
  */
+/**
+ * Reads, in a name, `\` followed by a character that is not printable ASCII
+ * (of `width`, e.g., `\あ`) as outside a name: the character itself.
+ */
+static nk_error_t lex_escaped_char_in_name(nk_parser_t* parser, int8_t width, nk_pbuf_t* out_name_buf) {
+  const uint8_t* char_bytes = parser->pattern_bytes;
+  parser->pattern_bytes += width;
+  nk_pbuf_t char_pbuf = {.type = NK_PBUF_VIEW, .bytes = char_bytes, .bytes_end = parser->pattern_bytes};
+  return ink_pbuf_append(&parser->arena, out_name_buf, &char_pbuf);
+}
+
 static nk_error_t lex_name(
   nk_parser_t* parser,
   uint32_t terminator,
@@ -910,6 +935,14 @@ static nk_error_t lex_name(
       nk_error_t err = peek(parser, &width, &code);
       if (err != NK_SUCCESS) {
         return err;
+      }
+
+      if (!is_ascii_printable(code)) {
+        err = lex_escaped_char_in_name(parser, width, out_name_buf);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        continue;
       }
 
       if (code == 'u') {
@@ -2744,6 +2777,14 @@ static nk_error_t lex_posix_char_class_name(
       nk_error_t err = peek(parser, &width, &code);
       if (err != NK_SUCCESS) {
         return err;
+      }
+
+      if (!is_ascii_printable(code)) {
+        err = lex_escaped_char_in_name(parser, width, out_name_buf);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        continue;
       }
 
       if (code == 'u') {

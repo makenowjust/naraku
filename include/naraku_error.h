@@ -82,8 +82,6 @@ typedef enum nk_error {
   // Errors related to general escape:
   /** A backslash at the end of the pattern. */
   NK_ERR_INCOMPLETE_ESCAPE = 310,
-  /** An escape of a character that is not ASCII in a name (e.g., `\p{a\あ}`, `(?<a\あ>x)`). */
-  NK_ERR_INVALID_ESCAPE = 311,
   /**
    * An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
    * `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with

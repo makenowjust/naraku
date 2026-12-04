@@ -22,8 +22,6 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"invalid byte sequence";
     case NK_ERR_INCOMPLETE_ESCAPE:
       return (const uint8_t*)"incomplete escape sequence";
-    case NK_ERR_INVALID_ESCAPE:
-      return (const uint8_t*)"invalid escape sequence in name";
     case NK_ERR_UNKNOWN_ESCAPE:
       return (const uint8_t*)"unknown escape sequence";
     case NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE:

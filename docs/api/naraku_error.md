@@ -15,7 +15,6 @@ enum nk_error {
   NK_ERR_INVALID_NORMALIZATION_FORM = 202,
   NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN = 300,
   NK_ERR_INCOMPLETE_ESCAPE = 310,
-  NK_ERR_INVALID_ESCAPE = 311,
   NK_ERR_UNKNOWN_ESCAPE = 312,
   NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE = 320,
   NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE = 321,
@@ -122,7 +121,6 @@ the pattern.
 - `NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN` = 300: An invalid byte sequence in the pattern, also one cut by the end of the
   pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
 - `NK_ERR_INCOMPLETE_ESCAPE` = 310: A backslash at the end of the pattern.
-- `NK_ERR_INVALID_ESCAPE` = 311: An escape of a character that is not ASCII in a name (e.g., `\p{a\あ}`, `(?<a\あ>x)`).
 - `NK_ERR_UNKNOWN_ESCAPE` = 312: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
   `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
   `NK_WARN_UNKNOWN_ESCAPE`.
@@ -240,7 +238,6 @@ typedef enum nk_error {
   NK_ERR_INVALID_NORMALIZATION_FORM = 202,
   NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN = 300,
   NK_ERR_INCOMPLETE_ESCAPE = 310,
-  NK_ERR_INVALID_ESCAPE = 311,
   NK_ERR_UNKNOWN_ESCAPE = 312,
   NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE = 320,
   NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE = 321,

@@ -549,13 +549,23 @@ class ParserTest < Minitest::Test
     assert_equal "\a", result[:buf]
   end
 
-  # Only an ASCII character may be escaped in a name, and after `\M-\` and
-  # `\c\` (as after `\M-` and `\c`).
-  def test_escape_of_non_ascii_character
-    assert_parse_error('\p{a\あ}', 'invalid escape sequence in name', offset: 4, length: 4)
-    assert_parse_error('(?<a\あ>x)', 'invalid escape sequence in name', offset: 4, length: 4)
+  # In a name, `\` followed by a character that is not printable ASCII is
+  # read as outside a name: the character itself.
+  def test_escape_of_non_printable_character_in_name
+    assert_equal 'aあ', parse('\p{a\あ}')[:name]
+    assert_equal "a\x01", parse("\\p{a\\\x01}")[:name]
+    assert_equal 'aあ', parse('\x{a\あ}')[:name]
+    # The same name as written without `\`.
+    result = parse('(?<a\あ>x)\k<aあ>')
+    assert_equal [1], result[:children][1][:resolved_capture_nums]
+  end
+
+  # After `\M-\` and `\c\`, only an ASCII character (as after `\M-` and `\c`).
+  def test_escape_of_non_ascii_character_after_meta_and_control
     assert_parse_error('\M-\あ', 'invalid code in \M- escape sequence', offset: 0, length: 7)
     assert_parse_error('\c\あ', 'invalid code in \c/\C- escape sequence', offset: 0, length: 6)
+    # An escaped byte that begins a character is followed by escaped bytes.
+    assert_parse_error('\xE3\あ', 'incomplete escaped byte sequence', offset: 0, length: 4)
   end
 
   def test_octal_escape_above_a_byte
