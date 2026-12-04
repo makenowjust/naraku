@@ -1719,6 +1719,27 @@ static nk_error_t run(
     NEXT();
   }
 
+  // Visits the memo table whichever way it goes on: a loop whose head goes
+  // on one way is still reached at each position once.
+  INSN(SPLIT_PEEK) {
+    MEMO_VISIT();
+    const uint8_t* table = prog->strs[ARG(SPLIT_PEEK, PEEK)].bytes;
+    uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
+    if (ways == 3) {
+      PUSH_CHOICE(ARG(SPLIT_PEEK, TARGET), pos);
+      NEXT();
+    }
+    if (ways == 1) {
+      NEXT();
+    }
+    if (ways == 0) {
+      goto fail;
+    }
+    STEP();
+    pc = insns + ARG(SPLIT_PEEK, TARGET);
+    DISPATCH();
+  }
+
   INSN(STR) {
     // Not empty (the verifier says so): the first byte before the call.
     const ink_bytes_t* bytes = &prog->strs[ARG(STR, STR)];

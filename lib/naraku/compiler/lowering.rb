@@ -27,10 +27,12 @@ module Naraku
       # The instructions that push a choice for the matching from the
       # instruction they go to (the others push a choice for a lookaround or
       # an absence operator).
-      CHOICES = %i[push repeat_greedy repeat_lazy].map { OPCODES.fetch(it)[0] }.freeze
+      CHOICES = %i[push split_peek repeat_greedy repeat_lazy].map { OPCODES.fetch(it)[0] }.freeze
 
-      def initialize(ir, max_linear_memo_keys_per_char: DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR)
+      # With `optimize: false`, each choice is pushed (no SPLIT_PEEK).
+      def initialize(ir, max_linear_memo_keys_per_char: DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR, optimize: true)
         @ir = ir
+        @optimize = optimize
         @max_linear_keys = max_linear_memo_keys_per_char
         memo_points = MemoPoints.new(ir)
         @memo_parts = memo_points.points
@@ -51,6 +53,7 @@ module Naraku
 
       # The arguments of `Naraku::Program.new` for `enc`.
       def lower(enc)
+        @first_bytes = FirstBytes.new(@ir, enc) if @optimize
         @layout = layout
         @position = @layout.each_with_index.to_h
         @layout.each { emit_block(it) }
@@ -142,7 +145,7 @@ module Naraku
           block, (first, *rest) = @stubs[i]
           @labels[[:stub, i]] = @insns.size
           memo_point(block)
-          emit(:push, rest.size == 1 ? label(rest[0]) : stub(rest, block))
+          choose(first, rest, block)
           emit(:jump, label(first))
           i += 1
         end
@@ -220,11 +223,30 @@ module Naraku
         when 0 then emit(:fail)
         when 1 then jump(targets[0], block)
         else
-          rest = targets.drop(1)
           memo_point(block)
-          emit(:push, rest.size == 1 ? label(rest[0]) : stub(rest, block))
+          choose(targets[0], targets.drop(1), block)
           jump(targets[0], block)
         end
+      end
+
+      # The choice of the branches `rest` (the next instruction goes to
+      # `first`): pushed, or by the byte at the position (SPLIT_PEEK) if the
+      # first bytes of the branches tell more than that both may succeed
+      # (not where the matching moves backward).
+      def choose(first, rest, block)
+        target = rest.size == 1 ? label(rest[0]) : stub(rest, block)
+        table = @first_bytes && !FirstBytes.backward?(@ir, block) && peek_table(first, rest)
+        table ? emit(:split_peek, @ir.str(table), target) : emit(:push, target)
+      end
+
+      # The table of SPLIT_PEEK (`INK_PEEK_SIZE` bytes) of the branches `first`
+      # (bit 0) and `rest` (bit 1), or `nil` if both may succeed from each.
+      def peek_table(first, rest)
+        a = @first_bytes[first]
+        b = rest.reduce(0) { |acc, t| acc | @first_bytes[t] }
+        return nil if (a & b) == FirstBytes::ANYTHING
+
+        (0..256).map { |i| a[i] | (b[i] << 1) }.pack('C*')
       end
 
       # A stub of the choice of `targets`, of the terminator of `block`.

@@ -58,6 +58,19 @@ static bool falls_through(uint32_t op) {
          op != INK_OP_ABSENCE_MATCHED_BACK;
 }
 
+// A table of the bytes of SPLIT_PEEK: 257 bytes, each 0 to 3.
+static bool peek_valid(const ink_bytes_t* table) {
+  if (table->len != INK_PEEK_SIZE) {
+    return false;
+  }
+  for (size_t i = 0; i < INK_PEEK_SIZE; i++) {
+    if (table->bytes[i] > 3) {
+      return false;
+    }
+  }
+  return true;
+}
+
 static bool operand_valid(const ink_program_t* prog, uint8_t kind, uint32_t value) {
   switch ((ink_operand_kind_t)kind) {
     case INK_OPERAND_NONE:
@@ -88,6 +101,8 @@ static bool operand_valid(const ink_program_t* prog, uint8_t kind, uint32_t valu
       return value <= NK_CHARSET_CONSISTENT;
     case INK_OPERAND_LEVEL:
       return true;
+    case INK_OPERAND_PEEK:
+      return value < prog->num_strs && peek_valid(&prog->strs[value]);
   }
   return false;
 }
@@ -199,7 +214,7 @@ static bool memo_points_valid(ink_program_t* prog) {
       return false;
     }
     uint32_t op = prog->insns[point->pc].op;
-    if (op != INK_OP_PUSH && op != INK_OP_REPEAT_GREEDY && op != INK_OP_REPEAT_LAZY) {
+    if (op != INK_OP_PUSH && op != INK_OP_SPLIT_PEEK && op != INK_OP_REPEAT_GREEDY && op != INK_OP_REPEAT_LAZY) {
       return false;
     }
     if (point->look_end != INK_NO_MEMO) {

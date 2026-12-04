@@ -37,6 +37,9 @@ typedef enum {
   // A level of the depth of the calls of subexpressions (a signed integer,
   // in two's complement).
   INK_OPERAND_LEVEL,
+  // The index of a string of the program of 257 bytes, each 0 to 3: a table
+  // of the bytes, and of the end of the string at 256.
+  INK_OPERAND_PEEK,
 } ink_operand_kind_t;
 
 // The kinds of the operands: X(NAME, name).
@@ -53,7 +56,8 @@ typedef enum {
   X(LOOK, look) \
   X(MODE, mode) \
   X(ABSENCE, absence) \
-  X(LEVEL, level)
+  X(LEVEL, level) \
+  X(PEEK, peek)
 
 // The opcodes.
 typedef enum {
@@ -66,202 +70,211 @@ typedef enum {
   // PUSH target (label): Pushes a choice to come back to: `target`, at the
   // current position.
   INK_OP_PUSH = 3,
+  // SPLIT_PEEK peek (peek), target (label): Looks up the byte at the current
+  // position (256 at the end of the string) in `peek`: its bit 0 tells
+  // whether the matching from the next instruction may succeed from there,
+  // its bit 1 whether the one from `target` may. Goes on at the one that
+  // may; if both may, pushes a choice of `target` first. Fails if neither
+  // may.
+  INK_OP_SPLIT_PEEK = 4,
   // STR str (str): Reads the bytes of `str` (not empty).
-  INK_OP_STR = 4,
+  INK_OP_STR = 5,
   // SET set (set): Reads a character of `set`.
-  INK_OP_SET = 5,
+  INK_OP_SET = 6,
   // ANY: Reads a character.
-  INK_OP_ANY = 6,
+  INK_OP_ANY = 7,
   // ANY_BUT_NEWLINE: Reads a character other than the newline (U+000A).
-  INK_OP_ANY_BUT_NEWLINE = 7,
+  INK_OP_ANY_BUT_NEWLINE = 8,
   // GRAPHEME_CLUSTER mode (mode): Reads up to the next boundary of the
   // grapheme clusters of the string, by the charset of `mode` (`\X`).
-  INK_OP_GRAPHEME_CLUSTER = 8,
+  INK_OP_GRAPHEME_CLUSTER = 9,
   // STR_FOLD str (fold_str), fold (fold): Reads the characters whose case
   // foldings by `fold`, joined, are `str` (not empty).
-  INK_OP_STR_FOLD = 9,
+  INK_OP_STR_FOLD = 10,
   // STR_BACK str (str): Reads the bytes of `str` (not empty) backward.
-  INK_OP_STR_BACK = 10,
+  INK_OP_STR_BACK = 11,
   // SET_BACK set (set): Reads a character of `set` backward.
-  INK_OP_SET_BACK = 11,
+  INK_OP_SET_BACK = 12,
   // ANY_BACK: Reads a character backward.
-  INK_OP_ANY_BACK = 12,
+  INK_OP_ANY_BACK = 13,
   // ANY_BUT_NEWLINE_BACK: Reads a character other than the newline (U+000A)
   // backward.
-  INK_OP_ANY_BUT_NEWLINE_BACK = 13,
+  INK_OP_ANY_BUT_NEWLINE_BACK = 14,
   // GRAPHEME_CLUSTER_BACK mode (mode): Reads backward up to the previous
   // boundary of the grapheme clusters of the string, by the charset of
   // `mode`.
-  INK_OP_GRAPHEME_CLUSTER_BACK = 14,
+  INK_OP_GRAPHEME_CLUSTER_BACK = 15,
   // STR_FOLD_BACK str (fold_str), fold (fold): Reads backward the characters
   // whose case foldings by `fold`, joined, are `str` (not empty).
-  INK_OP_STR_FOLD_BACK = 15,
+  INK_OP_STR_FOLD_BACK = 16,
   // BEGIN_LINE: At the beginning of a line (`^`).
-  INK_OP_BEGIN_LINE = 16,
+  INK_OP_BEGIN_LINE = 17,
   // END_LINE: At the end of a line (`$`).
-  INK_OP_END_LINE = 17,
+  INK_OP_END_LINE = 18,
   // BEGIN_STRING: At the beginning of the string (`\A`).
-  INK_OP_BEGIN_STRING = 18,
+  INK_OP_BEGIN_STRING = 19,
   // END_STRING: At the end of the string (`\z`).
-  INK_OP_END_STRING = 19,
+  INK_OP_END_STRING = 20,
   // END_STRING_LOOSE: At the end of the string, or before a newline that
   // ends it (`\Z`).
-  INK_OP_END_STRING_LOOSE = 20,
+  INK_OP_END_STRING_LOOSE = 21,
   // BEGIN_MATCHING: Where the matching began (`\G`).
-  INK_OP_BEGIN_MATCHING = 21,
+  INK_OP_BEGIN_MATCHING = 22,
   // WORD_BOUNDARY word (set): Between a character of `word` and one that is
   // not (or an end of the string) (`\b`).
-  INK_OP_WORD_BOUNDARY = 22,
+  INK_OP_WORD_BOUNDARY = 23,
   // NOT_WORD_BOUNDARY word (set): Not between a character of `word` and one
   // that is not (`\B`).
-  INK_OP_NOT_WORD_BOUNDARY = 23,
+  INK_OP_NOT_WORD_BOUNDARY = 24,
   // GRAPHEME_BOUNDARY mode (mode): At a boundary of the grapheme clusters of
   // the string, by the charset of `mode` (`\y`).
-  INK_OP_GRAPHEME_BOUNDARY = 24,
+  INK_OP_GRAPHEME_BOUNDARY = 25,
   // NOT_GRAPHEME_BOUNDARY mode (mode): Not at a boundary of the grapheme
   // clusters of the string, by the charset of `mode` (`\Y`).
-  INK_OP_NOT_GRAPHEME_BOUNDARY = 25,
+  INK_OP_NOT_GRAPHEME_BOUNDARY = 26,
   // CAPTURE_BEGIN group (capture): Enters the group: unsets it, and records
   // the position where it begins.
-  INK_OP_CAPTURE_BEGIN = 26,
+  INK_OP_CAPTURE_BEGIN = 27,
   // CAPTURE_END group (capture): Leaves the group: sets it, from where it
   // began to the current position.
-  INK_OP_CAPTURE_END = 27,
+  INK_OP_CAPTURE_END = 28,
   // CAPTURE_END_BACK group (capture): Leaves the group read backward: sets
   // it, from the current position to where it began.
-  INK_OP_CAPTURE_END_BACK = 28,
+  INK_OP_CAPTURE_END_BACK = 29,
   // KEEP: Moves the beginning of the match to the current position (`\K`).
-  INK_OP_KEEP = 29,
+  INK_OP_KEEP = 30,
   // BACK_REF groups (groups): Reads the string of a group of `groups`.
-  INK_OP_BACK_REF = 30,
+  INK_OP_BACK_REF = 31,
   // BACK_REF_BACK groups (groups): Reads the string of a group of `groups`
   // backward.
-  INK_OP_BACK_REF_BACK = 31,
+  INK_OP_BACK_REF_BACK = 32,
   // BACK_REF_FOLD groups (groups), fold (fold): Reads the characters whose
   // case foldings by `fold`, joined, are those of the string of a group of
   // `groups`.
-  INK_OP_BACK_REF_FOLD = 32,
+  INK_OP_BACK_REF_FOLD = 33,
   // BACK_REF_FOLD_BACK groups (groups), fold (fold): Reads backward the
   // characters whose case foldings by `fold`, joined, are those of the
   // string of a group of `groups`.
-  INK_OP_BACK_REF_FOLD_BACK = 33,
+  INK_OP_BACK_REF_FOLD_BACK = 34,
   // JUMP_IF_SET group (capture), target (label): Moves to `target` if
   // `group` is set.
-  INK_OP_JUMP_IF_SET = 34,
+  INK_OP_JUMP_IF_SET = 35,
   // BACK_REF_LEVEL groups (groups), level (level): Reads the string of a
   // group of `groups` set at the depth `level` from the current one.
-  INK_OP_BACK_REF_LEVEL = 35,
+  INK_OP_BACK_REF_LEVEL = 36,
   // BACK_REF_LEVEL_BACK groups (groups), level (level): Reads backward the
   // string of a group of `groups` set at the depth `level` from the current
   // one.
-  INK_OP_BACK_REF_LEVEL_BACK = 36,
+  INK_OP_BACK_REF_LEVEL_BACK = 37,
   // BACK_REF_LEVEL_FOLD groups (groups), fold (fold), level (level): Reads
   // the characters whose case foldings by `fold`, joined, are those of the
   // string of a group of `groups` set at the depth `level` from the current
   // one.
-  INK_OP_BACK_REF_LEVEL_FOLD = 37,
+  INK_OP_BACK_REF_LEVEL_FOLD = 38,
   // BACK_REF_LEVEL_FOLD_BACK groups (groups), fold (fold), level (level):
   // Reads backward the characters whose case foldings by `fold`, joined, are
   // those of the string of a group of `groups` set at the depth `level` from
   // the current one.
-  INK_OP_BACK_REF_LEVEL_FOLD_BACK = 38,
+  INK_OP_BACK_REF_LEVEL_FOLD_BACK = 39,
   // JUMP_IF_SET_LEVEL group (capture), level (level), target (label): Moves
   // to `target` if `group` is set at the depth `level` from the current one.
-  INK_OP_JUMP_IF_SET_LEVEL = 39,
+  INK_OP_JUMP_IF_SET_LEVEL = 40,
   // REPEAT_INIT repeat (repeat): Begins a repetition: no iteration yet.
-  INK_OP_REPEAT_INIT = 40,
+  INK_OP_REPEAT_INIT = 41,
   // REPEAT_GREEDY repeat (repeat), exit (label): At the upper bound, moves
   // to `exit`. Otherwise, pushes a choice of `exit` if the lower bound is
   // reached, enters an iteration as LOOP_ENTER does, and moves to the body
   // (the second instruction after).
-  INK_OP_REPEAT_GREEDY = 41,
+  INK_OP_REPEAT_GREEDY = 42,
   // REPEAT_LAZY repeat (repeat), exit (label): Under the lower bound, moves
   // to the next instruction (LOOP_ENTER). At the upper bound, moves to
   // `exit`. Otherwise, pushes a choice of the next instruction, and moves to
   // `exit`.
-  INK_OP_REPEAT_LAZY = 42,
+  INK_OP_REPEAT_LAZY = 43,
   // LOOP_ENTER repeat (repeat): Enters an iteration: records where it
   // begins, for the check of an empty iteration (if the repetition checks
   // its iterations).
-  INK_OP_LOOP_ENTER = 43,
+  INK_OP_LOOP_ENTER = 44,
   // REPEAT_END repeat (repeat), head (label), exit (label): Ends an
   // iteration. An optional one that ends where it began is taken and ends
   // the repetition at `exit` if the captures are those of when an iteration
   // began at the position, one after another up to this one. Otherwise, the
   // repetition goes on at `head`.
-  INK_OP_REPEAT_END = 44,
+  INK_OP_REPEAT_END = 45,
   // ATOMIC_BEGIN atomic (atomic): Enters an atomic group: records the height
   // of the stack of the choices.
-  INK_OP_ATOMIC_BEGIN = 45,
+  INK_OP_ATOMIC_BEGIN = 46,
   // ATOMIC_END atomic (atomic): Leaves an atomic group: takes away the
   // choices pushed in it.
-  INK_OP_ATOMIC_END = 46,
+  INK_OP_ATOMIC_END = 47,
   // LOOK_BEGIN look (look): Enters a positive lookaround: records the height
   // of the stack of the choices, and the position.
-  INK_OP_LOOK_BEGIN = 47,
+  INK_OP_LOOK_BEGIN = 48,
   // LOOK_END look (look): Leaves a positive lookaround: takes away the
   // choices pushed in it, and moves back to the position where it was
   // entered.
-  INK_OP_LOOK_END = 48,
+  INK_OP_LOOK_END = 49,
   // NEG_LOOK_BEGIN look (look), after (label): Enters a negative lookaround:
   // records the height of the stack of the choices, and pushes a choice of
   // `after`, at the current position.
-  INK_OP_NEG_LOOK_BEGIN = 49,
+  INK_OP_NEG_LOOK_BEGIN = 50,
   // NEG_LOOK_END look (look): The contents of a negative lookaround matched:
   // takes away the choices pushed in it with the choice of `after`, and
   // fails.
-  INK_OP_NEG_LOOK_END = 50,
+  INK_OP_NEG_LOOK_END = 51,
   // ABSENCE_BEGIN absence (absence), body (label): Enters an absence
   // operator: records the position, pushes a choice of the next instruction
   // (the step), and reads X from the position at `body`.
-  INK_OP_ABSENCE_BEGIN = 51,
+  INK_OP_ABSENCE_BEGIN = 52,
   // ABSENCE_MATCHED absence (absence): X matched: records the end if it is
   // the nearest, and fails. If it is where X began, X is not read from there
   // any more.
-  INK_OP_ABSENCE_MATCHED = 52,
+  INK_OP_ABSENCE_MATCHED = 53,
   // ABSENCE_MATCHED_BACK absence (absence): The same as ABSENCE_MATCHED, X
   // read backward.
-  INK_OP_ABSENCE_MATCHED_BACK = 53,
+  INK_OP_ABSENCE_MATCHED_BACK = 54,
   // ABSENCE_STEP absence (absence), body (label): X was read every way from
   // a position: reads it from the next position at `body` (with a choice of
   // this instruction) if a match from there may end nearer. Otherwise, moves
   // to the end of the longest range that contains no match, pushes a choice
   // of the next instruction for the shorter ones, and goes on at the second
   // instruction after; fails if there is none.
-  INK_OP_ABSENCE_STEP = 54,
+  INK_OP_ABSENCE_STEP = 55,
   // ABSENCE_STEP_BACK absence (absence), body (label): The same as
   // ABSENCE_STEP, X read backward.
-  INK_OP_ABSENCE_STEP_BACK = 55,
+  INK_OP_ABSENCE_STEP_BACK = 56,
   // ABSENCE_SHORTER absence (absence): Moves to the end of the range one
   // character shorter, with a choice of this instruction for the next one,
   // if any.
-  INK_OP_ABSENCE_SHORTER = 56,
+  INK_OP_ABSENCE_SHORTER = 57,
   // ABSENCE_SHORTER_BACK absence (absence): The same as ABSENCE_SHORTER, the
   // range read backward.
-  INK_OP_ABSENCE_SHORTER_BACK = 57,
+  INK_OP_ABSENCE_SHORTER_BACK = 58,
   // CALL target (label): Calls the subexpression at `target`: enters the
   // depth one deeper, to return to the next instruction.
-  INK_OP_CALL = 58,
+  INK_OP_CALL = 59,
   // RETURN: Returns from a call: leaves the depth, to the instruction after
   // the call. At the depth 0, fails.
-  INK_OP_RETURN = 59,
+  INK_OP_RETURN = 60,
   // SEARCH_NEXT: The bottom choice of a search: no match from the position;
   // the search goes on from the next character, or ends without a match at
   // the end of the string.
-  INK_OP_SEARCH_NEXT = 60,
+  INK_OP_SEARCH_NEXT = 61,
   // NO_MATCH: The bottom choice of a matching from one position: it ends
   // without a match.
-  INK_OP_NO_MATCH = 61,
+  INK_OP_NO_MATCH = 62,
   // The number of the opcodes of the instructions that a program has (those
   // before).
-  INK_OP_COUNT = 60,
+  INK_OP_COUNT = 61,
   // The number of all the opcodes, with the internal instructions.
-  INK_OP_ALL_COUNT = 62,
+  INK_OP_ALL_COUNT = 63,
 } ink_opcode_t;
 
 // The index of each operand of an instruction, by its name.
 #define INK_ARG_JUMP_TARGET 0
 #define INK_ARG_PUSH_TARGET 0
+#define INK_ARG_SPLIT_PEEK_PEEK 0
+#define INK_ARG_SPLIT_PEEK_TARGET 1
 #define INK_ARG_STR_STR 0
 #define INK_ARG_SET_SET 0
 #define INK_ARG_GRAPHEME_CLUSTER_MODE 0
@@ -334,6 +347,7 @@ typedef enum {
   X(FAIL, fail, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(JUMP, jump, 1, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(PUSH, push, 1, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(SPLIT_PEEK, split_peek, 2, INK_OPERAND_PEEK, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
   X(STR, str, 1, INK_OPERAND_STR, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(SET, set, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(ANY, any, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \

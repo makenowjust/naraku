@@ -38,6 +38,12 @@ typedef struct {
 /** The upper bound of a repetition without one. */
 #define INK_REPEAT_INFINITE UINT32_MAX
 
+/**
+ * The length of a table of the bytes of SPLIT_PEEK (a string of the program):
+ * an entry for each byte, and one for the end of the string.
+ */
+#define INK_PEEK_SIZE 257
+
 /** A repetition: the bounds of the number of its iterations. */
 typedef struct {
   uint32_t min;

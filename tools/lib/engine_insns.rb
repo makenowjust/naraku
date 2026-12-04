@@ -30,6 +30,8 @@ module EngineInsns
     mode: 'a charset mode (`nk_charset_mode_t`)',
     absence: 'the index of the registers of an absence operator',
     level: 'a level of the depth of the calls of subexpressions (a signed integer, in two\'s complement)',
+    peek: 'the index of a string of the program of 257 bytes, each 0 to 3: a table of the bytes, and of the end of ' \
+          'the string at 256',
   }.freeze
 
   MAX_OPERANDS = 3
@@ -46,6 +48,11 @@ module EngineInsns
     insn(:jump, { target: :label }, 'Moves to `target`.'),
     insn(:push, { target: :label },
          'Pushes a choice to come back to: `target`, at the current position.'),
+    insn(:split_peek, { peek: :peek, target: :label },
+         'Looks up the byte at the current position (256 at the end of the string) in `peek`: its bit 0 tells ' \
+         'whether the matching from the next instruction may succeed from there, its bit 1 whether the one from ' \
+         '`target` may. Goes on at the one that may; if both may, pushes a choice of `target` first. Fails if ' \
+         'neither may.'),
 
     # Characters
     insn(:str, { str: :str }, 'Reads the bytes of `str` (not empty).'),

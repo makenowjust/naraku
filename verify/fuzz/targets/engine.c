@@ -26,7 +26,9 @@
  * - byte 4: the number of the instructions (1..64);
  * - then each instruction: the opcode (modulo the number of the opcodes,
  *   one more for an invalid one), and its three operands, a byte each;
- * - then two strings (a length 0..7 and its bytes), two strings of codes
+ * - then two strings (a length 0..7 and its bytes), a third string of 257
+ *   bytes, a table of SPLIT_PEEK (its entries 0..3 from a seed of four
+ *   bytes, by a linear congruential generator), two strings of codes
  *   after the case folding (a length 0..3, and each code in two bytes, big
  *   endian), two case foldings (a byte each: bit 0 the charset mode, bit 1
  *   the mode, bits 2..4 the locale, those above 3 invalid), two sets (a
@@ -98,7 +100,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   }
 
   uint8_t str_bytes[2][8];
-  ink_bytes_t strs[2];
+  ink_bytes_t strs[3];
   for (size_t i = 0; i < 2; i++) {
     size_t n = fuzz_below(&in, 8);
     for (size_t j = 0; j < n; j++) {
@@ -107,6 +109,17 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     strs[i].bytes = str_bytes[i];
     strs[i].len = n;
   }
+  uint8_t peek[INK_PEEK_SIZE];
+  uint32_t seed = 0;
+  for (size_t j = 0; j < 4; j++) {
+    seed = seed << 8 | fuzz_byte(&in);
+  }
+  for (size_t j = 0; j < INK_PEEK_SIZE; j++) {
+    seed = seed * 1103515245u + 12345u;
+    peek[j] = (uint8_t)((seed >> 16) & 3);
+  }
+  strs[2].bytes = peek;
+  strs[2].len = INK_PEEK_SIZE;
 
   uint32_t fold_codes[2][3];
   ink_codes_t fold_strs[2];
@@ -194,7 +207,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     .insns = insns,
     .num_insns = num_insns,
     .strs = strs,
-    .num_strs = 2,
+    .num_strs = 3,
     .fold_strs = fold_strs,
     .num_fold_strs = 2,
     .folds = folds,

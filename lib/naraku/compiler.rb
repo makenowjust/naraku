@@ -26,7 +26,7 @@ module Naraku
     end
 
     def compile(tree) # :nodoc:
-      Program.new(*Lowering.new(build(tree), **@options).lower(@enc))
+      Program.new(*Lowering.new(build(tree), optimize: @optimize, **@options).lower(@enc))
     end
 
     # The IR of the tree (for the tests).
@@ -50,5 +50,6 @@ require_relative 'compiler/recursion_at_same_position'
 require_relative 'compiler/char_sets'
 require_relative 'compiler/class_set'
 require_relative 'compiler/ir'
+require_relative 'compiler/first_bytes'
 require_relative 'compiler/builder'
 require_relative 'compiler/lowering'
