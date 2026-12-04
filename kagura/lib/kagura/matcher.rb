@@ -264,9 +264,7 @@ module Kagura
       num = node[:capture_num]
       return each_match(node[:child], state, dir) { yield it } unless num.positive?
 
-      previous = state.capture(num)
-      entered = state.with_capture(num, nil).with(loops: state.loops.map { it.with_entry(num, previous) }.freeze)
-      each_match(node[:child], entered, dir) do |s|
+      each_match(node[:child], state.with_capture(num, nil), dir) do |s|
         value = dir == :forward ? [state.pos, s.pos] : [s.pos, state.pos]
         yield s.with_capture(num, value).with_level_capture(num, value)
       end
@@ -450,69 +448,46 @@ module Kagura
       end
     end
 
-    def each_iteration(node, state, dir, count, &)
+    # `began` holds the captures when the iterations of this loop that began
+    # at the current position began: as the position moves only one way in a
+    # loop, they are the iterations that ended where they began, one after
+    # another, up to the current position.
+    def each_iteration(node, state, dir, count, began = [], &)
       if count < node[:min]
         # The iterations up to the lower bound are not checked for emptiness.
-        each_match(node[:child], state, dir) { |s| each_iteration(node, s, dir, count + 1, &) }
+        began_here = began + [state.captures]
+        each_match(node[:child], state, dir) do |s|
+          each_iteration(node, s, dir, count + 1, s.pos == state.pos ? began_here : [], &)
+        end
         return
       end
 
       more = node[:max].nil? || count < node[:max]
       if node[:quantifier_type] == :greedy
-        each_optional_iteration(node, state, dir, count, &) if more
+        each_optional_iteration(node, state, dir, count, began, &) if more
         yield state
       else
         yield state
-        each_optional_iteration(node, state, dir, count, &) if more
+        each_optional_iteration(node, state, dir, count, began, &) if more
       end
     end
 
-    # An iteration after the lower bound. When it ends where it began, the
-    # check of an empty iteration (`empty_iteration`) decides what follows.
-    def each_optional_iteration(node, state, dir, count, &)
-      entered = state.with(loops: (state.loops + [LoopIteration.new(begin_pos: state.pos, entries: [].freeze)]).freeze)
-      each_match(node[:child], entered, dir) do |s|
-        iteration = s.loops.last
-        left = s.with(loops: s.loops[0...-1].freeze)
-        case empty_iteration(iteration, left)
-        when :progress then each_iteration(node, left, dir, count + 1, &)
-        when :empty then yield left
+    # An iteration after the lower bound. One that ends at another position
+    # than where it began is a progress, and the loop may go on. One that ends
+    # where it began is a progress if its captures are not those of when an
+    # iteration of the loop began at this position (this one included);
+    # otherwise it is taken, and the loop ends there. The captures are finite,
+    # so the empty iterations that are a progress in a row are finite.
+    def each_optional_iteration(node, state, dir, count, began, &)
+      began_here = began + [state.captures]
+      each_match(node[:child], state, dir) do |s|
+        if s.pos != state.pos
+          each_iteration(node, s, dir, count + 1, &)
+        elsif began_here.include?(s.captures)
+          yield s
+        else
+          each_iteration(node, s, dir, count + 1, began_here, &)
         end
-      end
-    end
-
-    # The check of an iteration of a loop. It returns `:progress` (the loop
-    # may go on), `:empty` (the iteration is taken, and the loop ends there),
-    # or `:fail` (the iteration fails).
-    #
-    # An iteration that ends at another position than where it began is a
-    # progress. One that ends where it began is judged by the groups entered
-    # in it, comparing the value of each when the iteration began (a group
-    # may be entered more than once in an iteration) with its value now. A
-    # value goes forward from unset to nonempty to empty (`stage`):
-    #
-    # - the iteration is a progress if a group went forward and none went
-    #   back (a group in a lookaround may be set to the same nonempty value
-    #   in every iteration, which is not a progress);
-    # - otherwise, a group whose value was empty at another position makes
-    #   the iteration fail.
-    #
-    # The empty iterations that are a progress in a row are finite, as each
-    # of them moves a group forward and none back.
-    def empty_iteration(iteration, state)
-      return :progress if state.pos != iteration.begin_pos
-
-      began = iteration.entries.uniq(&:first)
-      stages = began.map { |num, before| [stage(before), stage(state.capture(num))] }
-      return :progress if stages.any? { |b, a| a > b } && stages.none? { |b, a| a < b }
-
-      began.any? { |_, before| before && before[0] == before[1] && before[1] != state.pos } ? :fail : :empty
-    end
-
-    def stage(value)
-      if value.nil? then 0
-      elsif value[0] != value[1] then 1
-      else 2
       end
     end
   end

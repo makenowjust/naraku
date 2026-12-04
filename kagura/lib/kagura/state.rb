@@ -24,14 +24,12 @@ module Kagura
   # - `keep`: the beginning of the match, moved by `\K`.
   # - `captures`: the captures by the numbers of the groups; `captures[n]` is
   #   `[begin, end]`, or `nil` when the group is not set.
-  # - `loops`: the iterations of the loops that enclose the current position,
-  #   the innermost last (see `LoopIteration`).
   # - `depth`: the depth of the calls of subexpressions.
   # - `level_captures`: the captures made at each depth of the calls, for the
   #   back references with a level (`\k<name+n>`).
   State = Data.define(
     :string, :enc, :chars_after, :chars_before, :begin_of_matching,
-    :pos, :keep, :captures, :loops, :depth, :level_captures
+    :pos, :keep, :captures, :depth, :level_captures
   ) do
     # The state before a matching of `string` in the encoding
     # `enc`, from `begin_of_matching`.
@@ -43,7 +41,6 @@ module Kagura
         pos: begin_of_matching,
         keep: begin_of_matching,
         captures: Array.new(num_captures + 1).freeze,
-        loops: [].freeze,
         depth: 0,
         level_captures: {}.freeze
       )
@@ -122,16 +119,6 @@ module Kagura
     # The capture `num` made at the depth `target_depth`.
     def level_capture(target_depth, num)
       level_captures[target_depth]&.[](num)
-    end
-  end
-
-  # An iteration of a loop, for the check of an empty iteration: the
-  # position where it began, and the groups entered in it with their values
-  # before the entries (`[num, previous value]`, in the order of the entries;
-  # the first entry of a group has its value when the iteration began).
-  LoopIteration = Data.define(:begin_pos, :entries) do
-    def with_entry(num, previous)
-      with(entries: (entries + [[num, previous].freeze]).freeze)
     end
   end
 end
