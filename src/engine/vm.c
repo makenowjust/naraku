@@ -762,7 +762,7 @@ static memo_result_t memo_record_groups(
   size_t* values = state->memo_values + at;
   for (size_t j = 0; j < count; j++) {
     size_t n = list[j];
-    values[3 * j] = 4 * n + (entered[n] != stamp) + 2 * (backward[n] == stamp);
+    values[3 * j] = 4 * n + (entered[n] != stamp ? 1 : 0) + (backward[n] == stamp ? 2 : 0);
     values[3 * j + 1] = caps[2 * n];
     values[3 * j + 2] = caps[2 * n + 1];
   }
