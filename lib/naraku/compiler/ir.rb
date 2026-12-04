@@ -24,6 +24,8 @@ module Naraku
     #   `[:grapheme_cluster_back, mode]`: the same, read backward (in a
     #   lookbehind);
     # - `[:assert, kind]`: `kind` of `ASSERTIONS`;
+    # - `[:peek, table]`: at a byte whose entry of the string `table` (of
+    #   `INK_PEEK_SIZE` bytes) has the bit 0 (see `PEEK`);
     # - `[:word_boundary, set]`, `[:not_word_boundary, set]`;
     # - `[:grapheme_boundary, mode]`, `[:not_grapheme_boundary, mode]`;
     # - `[:capture_begin, group]`, `[:capture_end, group]`,

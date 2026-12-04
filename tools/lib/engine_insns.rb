@@ -48,6 +48,12 @@ module EngineInsns
     insn(:jump, { target: :label }, 'Moves to `target`.'),
     insn(:push, { target: :label },
          'Pushes a choice to come back to: `target`, at the current position.'),
+    insn(:loop_set, { set: :set, peek: :peek },
+         'The head of a greedy loop whose iteration reads a character of `set`, and whose exit is the next ' \
+         'instruction: looks up the byte at the current position in `peek` as SPLIT_PEEK does (bit 0 for the ' \
+         'iteration, bit 1 for the exit). If the iteration may and the character at the position is of `set`, ' \
+         'reads it, and runs again; if the exit may too, pushes a choice of the next instruction first. ' \
+         'Otherwise, moves to the next instruction if the exit may, or fails.'),
     insn(:split_peek, { peek: :peek, target: :label },
          'Looks up the byte at the current position (256 at the end of the string) in `peek`: its bit 0 tells ' \
          'whether the matching from the next instruction may succeed from there, its bit 1 whether the one from ' \
@@ -83,6 +89,9 @@ module EngineInsns
     insn(:end_string, {}, 'At the end of the string (`\z`).'),
     insn(:end_string_loose, {}, 'At the end of the string, or before a newline that ends it (`\Z`).'),
     insn(:begin_matching, {}, 'Where the matching began (`\G`).'),
+    insn(:peek, { peek: :peek },
+         'Where the bit 0 of the entry of the byte at the current position (256 at the end of the string) in ' \
+         '`peek` is set.'),
     insn(:word_boundary, { word: :set },
          'Between a character of `word` and one that is not (or an end of the string) (`\b`).'),
     insn(:not_word_boundary, { word: :set }, 'Not between a character of `word` and one that is not (`\B`).'),

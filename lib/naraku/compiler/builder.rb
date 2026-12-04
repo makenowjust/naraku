@@ -34,6 +34,10 @@ module Naraku
       # bound, whose optional iterations are choices one in another.
       UNROLL_LIMIT = 16
 
+      # The length of a table of the bytes (`INK_PEEK_SIZE`): an entry for each
+      # byte, and one for the end of the string.
+      INK_PEEK_SIZE = 257
+
       # The nodes that are sets under `(*class_sets)`.
       CLASS_SET_NODES = %i[char_class char_prop].freeze
 
@@ -386,6 +390,11 @@ module Naraku
       # positive one keeps the captures made in it, and goes back to the
       # position; after a negative one, nothing is changed.
       def build_lookaround(node, block, dir, positive)
+        if (table = byte_peek(node[:child], dir, positive))
+          @ir.add_op(block, [:peek, @ir.str(table)])
+          return block
+        end
+
         index = @ir.new_look(positive, sets_groups?(node[:child]), calls?(node[:child]), dir == :backward)
         if positive
           @ir.add_op(block, [:look_begin, index])
@@ -402,6 +411,34 @@ module Naraku
           @ir.terminate(last, [:neg_look_end, index])
         end
         after
+      end
+
+      # A lookahead of one character of a set of ASCII without NUL, in an
+      # encoding compatible with ASCII, is a look at the byte at the position
+      # (PEEK): a byte out of ASCII begins a character out of the set, or an
+      # invalid one, read as NUL. The table of the bytes, or `nil`.
+      def byte_peek(child, dir, positive)
+        return nil unless @optimize && dir == :forward && @enc.ascii_compatible?
+
+        ranges = one_char_set(child)
+        return nil unless ranges&.all? { |first, last| first >= 1 && last <= 0x7F }
+
+        table = Array.new(INK_PEEK_SIZE, positive ? 0 : 1)
+        ranges.each { |first, last| (first..last).each { table[it] = positive ? 1 : 0 } }
+        table.pack('C*')
+      end
+
+      # The set of the characters that a node reads, if it reads one
+      # character of a set as it is (not a sequence), or `nil`.
+      def one_char_set(node)
+        node = node[:child] while node && node[:type] == :group
+        case node&.dig(:type)
+        when :literal
+          codes = node[:is_ignore_case] ? [] : codes_of(node[:buf])
+          codes.size == 1 ? [[codes[0], codes[0]]] : nil
+        when :char_type then @char_sets.of_node(node)
+        when :char_prop, :char_class then node[:class_sets] || node[:is_ignore_case] ? nil : @char_sets.of_node(node)
+        end
       end
 
       def reading(dir)

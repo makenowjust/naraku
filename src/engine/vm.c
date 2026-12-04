@@ -1719,6 +1719,30 @@ static nk_error_t run(
     NEXT();
   }
 
+  // Visits the memo table at each iteration, as the head of the loop.
+  INSN(LOOP_SET) {
+    MEMO_VISIT();
+    const uint8_t* table = prog->strs[ARG(LOOP_SET, PEEK)].bytes;
+    uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
+    if ((ways & 1) != 0 && pos < len) {
+      size_t clen;
+      uint32_t c = read_char(s, ascii, str, len, pos, &clen);
+      if (set_has(&prog->sets[ARG(LOOP_SET, SET)], c)) {
+        if (ways == 3) {
+          PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
+        } else {
+          STEP();
+        }
+        pos += clen;
+        DISPATCH();
+      }
+    }
+    if ((ways & 2) != 0) {
+      NEXT();
+    }
+    goto fail;
+  }
+
   // Visits the memo table whichever way it goes on: a loop whose head goes
   // on one way is still reached at each position once.
   INSN(SPLIT_PEEK) {
@@ -1944,6 +1968,14 @@ static nk_error_t run(
 
   INSN(BEGIN_MATCHING) {
     if (pos != begin_of_matching) {
+      goto fail;
+    }
+    NEXT();
+  }
+
+  INSN(PEEK) {
+    const uint8_t* table = prog->strs[ARG(PEEK, PEEK)].bytes;
+    if ((table[pos < len ? str[pos] : INK_PEEK_SIZE - 1] & 1) == 0) {
       goto fail;
     }
     NEXT();

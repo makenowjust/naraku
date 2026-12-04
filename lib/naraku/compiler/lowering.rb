@@ -27,7 +27,12 @@ module Naraku
       # The instructions that push a choice for the matching from the
       # instruction they go to (the others push a choice for a lookaround or
       # an absence operator).
-      CHOICES = %i[push split_peek repeat_greedy repeat_lazy].map { OPCODES.fetch(it)[0] }.freeze
+      CHOICES = %i[push split_peek loop_set repeat_greedy repeat_lazy].map { OPCODES.fetch(it)[0] }.freeze
+
+      # The largest code of the sets of all the characters.
+      MAX_CODE = 0xFFFF_FFFF
+
+      NEWLINE = 0x0A
 
       # With `optimize: false`, each choice is pushed (no SPLIT_PEEK).
       def initialize(ir, max_linear_memo_keys_per_char: DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR, optimize: true)
@@ -53,7 +58,9 @@ module Naraku
 
       # The arguments of `Naraku::Program.new` for `enc`.
       def lower(enc)
+        @enc = enc
         @first_bytes = FirstBytes.new(@ir, enc) if @optimize
+        @char_loops = @first_bytes ? char_loops : {}
         @layout = layout
         @position = @layout.each_with_index.to_h
         @layout.each { emit_block(it) }
@@ -122,7 +129,8 @@ module Naraku
           while block && !placed[block]
             placed[block] = true
             order << block
-            successors = @ir.successors(@ir.blocks[block].term)
+            # A loop of a character is its head: its iteration is not placed.
+            successors = @char_loops.key?(block) ? [@char_loops[block][1]] : @ir.successors(@ir.blocks[block].term)
             pending.concat(successors.drop(1).reverse)
             block = successors.first
           end
@@ -162,6 +170,13 @@ module Naraku
       end
 
       def emit_term(term, block)
+        if (loop = @char_loops[block])
+          set, exit = loop
+          memo_point(block)
+          emit(:loop_set, set, @ir.str(peek_table(term[1][0], [exit]) || ([3] * 257).pack('C*')))
+          return jump(exit, block)
+        end
+
         case term[0]
         when :goto then jump(term[1], block)
         when :split then split(term[1], block)
@@ -247,6 +262,38 @@ module Naraku
         return nil if (a & b) == FirstBytes::ANYTHING
 
         (0..256).map { |i| a[i] | (b[i] << 1) }.pack('C*')
+      end
+
+      # The heads of the greedy loops whose iteration reads one character of a
+      # set (LOOP_SET), not where the matching moves backward: `{head => [set,
+      # exit]}`. LOOP_SET runs again from itself, so the head has no
+      # operations.
+      def char_loops
+        @ir.blocks.each_index.with_object({}) do |head, loops|
+          term = @ir.blocks[head].term
+          next unless term[0] == :split && term[1].size == 2 && @ir.blocks[head].ops.empty?
+
+          body, exit = term[1]
+          ops = @ir.blocks[body].ops
+          next unless ops.size == 1 && @ir.blocks[body].term == [:goto, head] && !FirstBytes.backward?(@ir, head)
+
+          set = char_set_of(ops[0])
+          loops[head] = [set, exit] if set
+        end
+      end
+
+      # The set of the characters that an operation reads, if it reads one
+      # character, or `nil`.
+      def char_set_of(op)
+        case op[0]
+        when :set then op[1]
+        when :any then @ir.set([[0, MAX_CODE]])
+        when :any_but_newline then @ir.set([[0, NEWLINE - 1], [NEWLINE + 1, MAX_CODE]])
+        when :str
+          bytes = @ir.strs[op[1]]
+          status, len, code = @enc.next_char(bytes)
+          @ir.set([[code, code]]) if status == :valid && len == bytes.bytesize
+        end
       end
 
       # A stub of the choice of `targets`, of the terminator of `block`.

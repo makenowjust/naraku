@@ -100,13 +100,11 @@ module Naraku
 
       def after_term(term)
         case term[0]
-        when :goto then @entries[term[1]]
+        when :goto, :call then @entries[term[1]]
         when :split then term[1].reduce(0) { |acc, b| acc | @entries[b] }
-        when :repeat then @entries[term[3]] | @entries[term[4]]
+        when :repeat, :if_set_level then @entries[term[3]] | @entries[term[4]]
         when :repeat_end, :if_set then @entries[term[2]] | @entries[term[3]]
-        when :if_set_level then @entries[term[3]] | @entries[term[4]]
         when :neg_look then @entries[term[3]]
-        when :call then @entries[term[1]]
         when :fail then 0
         else ANYTHING
         end
@@ -120,11 +118,19 @@ module Naraku
         when :any_but_newline then @enc.ascii_compatible? ? ALL_BYTES & ~(1 << NEWLINE) : ALL_BYTES
         when *BACK_REFS, *BACKWARD_READS, :atomic_end then ANYTHING
         when :look_end then end_look(op[1], value)
+        when :peek then value & peek_bits(op[1])
         when :look_begin
           after = @after_looks[op[1]]
           @ir.looks[op[1]][3] ? after : value & after
         else value
         end
+      end
+
+      # The bytes (and the end) whose entries of the table of PEEK `str` have
+      # the bit 0.
+      def peek_bits(str)
+        @peeks ||= {}
+        @peeks[str] ||= @ir.strs[str].bytes.each_with_index.sum { |entry, i| (entry & 1) << i }
       end
 
       def end_look(look, value)
@@ -139,7 +145,7 @@ module Naraku
       # The first bytes of the characters of the set of the code ranges
       # `ranges`. An invalid byte sequence is read as the code 0.
       def first_bytes(ranges)
-        bytes = @enc.scheme == :utf_8 ? utf_8_first_bytes(ranges) : ascii_first_bytes(ranges)
+        bytes = @enc.scheme == :utf_8 ? utf_8_first_bytes(ranges) : ascii_first_bytes(ranges) # rubocop:disable Naming/VariableNumber
         return ALL_BYTES unless bytes
 
         invalid = ranges.any? { |first, _| first.zero? }

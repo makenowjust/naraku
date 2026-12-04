@@ -62,6 +62,17 @@ The error code of a recursion at the same position
 
 Defined in `lib/naraku/compiler/builder.rb`.
 
+### `INK_PEEK_SIZE`
+
+```ruby
+INK_PEEK_SIZE = 257
+```
+
+The length of a table of the bytes (`INK_PEEK_SIZE`): an entry for each
+byte, and one for the end of the string.
+
+Defined in `lib/naraku/compiler/builder.rb`.
+
 ### `LOOKAROUNDS`
 
 ```ruby
