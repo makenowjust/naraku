@@ -28,9 +28,9 @@ typedef enum {
   TK_CALL,               // e.g., `\g<name>`, `\g'name'`
   TK_ASSERTION,          // e.g., `^`, `$`, `\b`
   TK_GROUP_OPEN,         // `(`
-  TK_OPTION_GROUP_OPEN,  // `(?imxdauSFATLD-imx:`
-  TK_OPTION,             // `(?imxdauSFATLD-imx)`
-  TK_SWITCH,             // `(*name)`, `(*name=off)`
+  TK_OPTION_GROUP_OPEN,  // `(?imxdau-imx:`
+  TK_OPTION,             // `(?imxdau-imx)`
+  TK_SWITCH,             // `(*name)`, `(*name=off)`, `(*name=value)`
   TK_NAMED_GROUP_OPEN,   // `(?<name>`, `(?'name'`
   TK_LOOKAROUND_OPEN,    // `(?=`, `(?!`, `(?<=`, `(?<!`
   TK_ATOMIC_OPEN,        // `(?>`
@@ -56,6 +56,8 @@ typedef enum {
   SWITCH_CLASS_SETS,
   SWITCH_UNICODE_CONSISTENT,
   SWITCH_STRICT_ESCAPES,
+  SWITCH_CASE_FOLD,         // `(*case_fold=full)`, `(*case_fold=simple)`
+  SWITCH_CASE_FOLD_LOCALE,  // `(*case_fold_locale=none)`, `tr`, `az`, `lt`, `ascii`
   // A switch given up after an error, when the parser recovers from errors.
   SWITCH_UNDEFINED,
 } switch_kind_t;
@@ -114,11 +116,12 @@ typedef struct {
       bool dot_allows_newline;              // corresponds to `m`
       bool char_type_is_ascii_only;         // corresponds to `a`, `d`, `u`
       bool posix_char_class_is_ascii_only;  // corresponds to `a`, `d`, `u`
-      nk_case_fold_t case_fold;             // the mode and the locale of the case folding
     } option;
     struct {
       switch_kind_t kind;
-      bool is_on;  // false for `(*name=off)`
+      bool is_on;                              // false for `(*name=off)`
+      nk_case_fold_mode_t case_fold_mode;      // the value of `(*case_fold=...)`
+      nk_case_fold_locale_t case_fold_locale;  // the value of `(*case_fold_locale=...)`
     } switch_;
     struct {
       nk_pbuf_t name_buf;

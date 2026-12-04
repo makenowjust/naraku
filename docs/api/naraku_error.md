@@ -208,7 +208,9 @@ the pattern.
 - `NK_ERR_UNSUPPORTED_POSIX_BRACKET` = 432: A collating element or an equivalence class (e.g., `[[.a.]]`, `[[=a=]]`).
 - `NK_ERR_UNTERMINATED_SWITCH` = 440: A switch is not closed (e.g., `(*class_sets`).
 - `NK_ERR_UNDEFINED_SWITCH` = 441: No switch has the name (e.g., `(*foo)`).
-- `NK_ERR_INVALID_SWITCH_VALUE` = 442: The value of a switch is not `off` (e.g., `(*class_sets=on)`).
+- `NK_ERR_INVALID_SWITCH_VALUE` = 442: The value of a switch is not one of its values: a boolean switch takes no
+  value or `off` (e.g., `(*class_sets=on)`), and a switch of the case
+  folding takes one of its values (e.g., `(*case_fold)`, `(*case_fold=off)`).
 - `NK_ERR_MISPLACED_SWITCH` = 443: A switch is not at the head of the pattern or a group (e.g., `a(*class_sets)`,
   `a|(*class_sets)b`, `(?i)(*class_sets)a`).
 - `NK_ERR_UNTERMINATED_CHAR_NAME` = 450: `\x{...}` is not closed (e.g., `\x{LATIN`).

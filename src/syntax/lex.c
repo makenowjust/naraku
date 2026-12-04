@@ -2236,9 +2236,21 @@ static inline bool ascii_word_equals(const char* buf, size_t len, bool fits, con
   return fits && len == strlen(word) && memcmp(buf, word, len) == 0;
 }
 
+// The value of a switch that selects one of several values: the index of
+// `value` in `names`, or -1.
+static int switch_value_index(const char* value, size_t len, bool fits, const char* const* names, size_t name_count) {
+  for (size_t i = 0; i < name_count; i++) {
+    if (ascii_word_equals(value, len, fits, names[i])) {
+      return (int)i;
+    }
+  }
+  return -1;
+}
+
 /**
- * Lexes a switch `(*name)` or `(*name=off)`, after `(*` beginning at
- * `switch_begin`. Only `(` followed by `*` is a switch, also under `x`.
+ * Lexes a switch after `(*` beginning at `switch_begin`: a boolean one,
+ * `(*name)` or `(*name=off)`, or one with a value, `(*name=value)`. Only `(`
+ * followed by `*` is a switch, also under `x`.
  */
 static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, token_t* out_token) {
   char name[32];
@@ -2283,6 +2295,18 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
     name_bytes_end = close_bytes;
   }
 
+  // The values of the switches of the case folding, in the order of their
+  // enumerations (`tr` and `az` are both the Turkic locale).
+  static const char* const case_fold_modes[] = {"full", "simple"};
+  static const char* const case_fold_locales[] = {"none", "tr", "az", "lt", "ascii"};
+  static const nk_case_fold_locale_t case_fold_locale_values[] = {
+    NK_CASE_FOLD_LOCALE_NONE,
+    NK_CASE_FOLD_LOCALE_TURKIC,
+    NK_CASE_FOLD_LOCALE_TURKIC,
+    NK_CASE_FOLD_LOCALE_LITHUANIAN,
+    NK_CASE_FOLD_LOCALE_ASCII,
+  };
+
   switch_kind_t kind;
   if (ascii_word_equals(name, name_len, name_fits, "class_sets")) {
     kind = SWITCH_CLASS_SETS;
@@ -2290,6 +2314,10 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
     kind = SWITCH_UNICODE_CONSISTENT;
   } else if (ascii_word_equals(name, name_len, name_fits, "strict_escapes")) {
     kind = SWITCH_STRICT_ESCAPES;
+  } else if (ascii_word_equals(name, name_len, name_fits, "case_fold")) {
+    kind = SWITCH_CASE_FOLD;
+  } else if (ascii_word_equals(name, name_len, name_fits, "case_fold_locale")) {
+    kind = SWITCH_CASE_FOLD_LOCALE;
   } else {
     set_error_span(parser, name_bytes, name_bytes_end);
     nk_error_t err = recover_from_error(parser, NK_ERR_UNDEFINED_SWITCH);
@@ -2299,8 +2327,45 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
     kind = SWITCH_UNDEFINED;
   }
 
-  if (has_value && !ascii_word_equals(value, value_len, value_fits, "off")) {
-    set_error_span(parser, value_bytes, close_bytes);
+  // A boolean switch takes no value or `off`; a switch of the case folding
+  // takes one of its values.
+  bool is_valid_value;
+  int index = -1;
+  switch (kind) {
+    case SWITCH_CASE_FOLD:
+      index = switch_value_index(
+        value,
+        value_len,
+        value_fits,
+        case_fold_modes,
+        sizeof(case_fold_modes) / sizeof(case_fold_modes[0])
+      );
+      is_valid_value = has_value && index >= 0;
+      break;
+    case SWITCH_CASE_FOLD_LOCALE:
+      index = switch_value_index(
+        value,
+        value_len,
+        value_fits,
+        case_fold_locales,
+        sizeof(case_fold_locales) / sizeof(case_fold_locales[0])
+      );
+      is_valid_value = has_value && index >= 0;
+      break;
+    case SWITCH_UNDEFINED:
+      is_valid_value = true;
+      break;
+    default:
+      is_valid_value = !has_value || ascii_word_equals(value, value_len, value_fits, "off");
+      break;
+  }
+  if (!is_valid_value) {
+    // Without a value, the span is the name.
+    if (has_value) {
+      set_error_span(parser, value_bytes, close_bytes);
+    } else {
+      set_error_span(parser, name_bytes, name_bytes_end);
+    }
     nk_error_t err = recover_from_error(parser, NK_ERR_INVALID_SWITCH_VALUE);
     if (err != NK_SUCCESS) {
       return err;
@@ -2311,6 +2376,10 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
   out_token->type = TK_SWITCH;
   out_token->data.switch_.kind = kind;
   out_token->data.switch_.is_on = !has_value;
+  out_token->data.switch_.case_fold_mode =
+    kind == SWITCH_CASE_FOLD ? (nk_case_fold_mode_t)index : NK_CASE_FOLD_MODE_FULL;
+  out_token->data.switch_.case_fold_locale =
+    kind == SWITCH_CASE_FOLD_LOCALE ? case_fold_locale_values[index] : NK_CASE_FOLD_LOCALE_NONE;
   return NK_SUCCESS;
 }
 
@@ -2783,12 +2852,6 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
               case 'd':
               case 'a':
               case 'u':
-              case 'S':
-              case 'F':
-              case 'A':
-              case 'T':
-              case 'L':
-              case 'D':
               case '-':
               case ':':
               {
@@ -2797,7 +2860,6 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                 out_token->data.option.dot_allows_newline = parser->dot_allows_newline;
                 out_token->data.option.char_type_is_ascii_only = parser->char_type_is_ascii_only;
                 out_token->data.option.posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
-                out_token->data.option.case_fold = parser->case_fold;
 
                 bool is_positive = true;
 
@@ -2857,49 +2919,6 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                       parser->pattern_bytes += width;
                       out_token->data.option.char_type_is_ascii_only = false;
                       out_token->data.option.posix_char_class_is_ascii_only = false;
-                      break;
-                    case 'S':
-                      if (!is_positive) {
-                        err = skip_group_option_in_error(parser, width, NK_ERR_NON_BOOLEAN_GROUP_OPTION);
-                        if (err != NK_SUCCESS) {
-                          return err;
-                        }
-                        break;
-                      }
-                      parser->pattern_bytes += width;
-                      out_token->data.option.case_fold.mode = NK_CASE_FOLD_MODE_SIMPLE;
-                      break;
-                    case 'F':
-                      if (!is_positive) {
-                        err = skip_group_option_in_error(parser, width, NK_ERR_NON_BOOLEAN_GROUP_OPTION);
-                        if (err != NK_SUCCESS) {
-                          return err;
-                        }
-                        break;
-                      }
-                      parser->pattern_bytes += width;
-                      out_token->data.option.case_fold.mode = NK_CASE_FOLD_MODE_FULL;
-                      break;
-                    case 'A':
-                    case 'T':
-                    case 'L':
-                    case 'D':
-                      // The tailoring of the case folding is one value, as the
-                      // character types `d`, `a` and `u`:
-                      // the last one wins, an inner group replaces the outer one,
-                      // and it cannot be negated. `D` is no tailoring.
-                      if (!is_positive) {
-                        err = skip_group_option_in_error(parser, width, NK_ERR_NON_BOOLEAN_GROUP_OPTION);
-                        if (err != NK_SUCCESS) {
-                          return err;
-                        }
-                        break;
-                      }
-                      parser->pattern_bytes += width;
-                      out_token->data.option.case_fold.locale = code == 'A'   ? NK_CASE_FOLD_LOCALE_ASCII
-                                                                : code == 'T' ? NK_CASE_FOLD_LOCALE_TURKIC
-                                                                : code == 'L' ? NK_CASE_FOLD_LOCALE_LITHUANIAN
-                                                                              : NK_CASE_FOLD_LOCALE_NONE;
                       break;
                     case '-':
                       if (!is_positive) {

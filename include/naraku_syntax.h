@@ -124,7 +124,7 @@ struct nk_node_base {
  */
 typedef struct {
   bool is_ignore_case;             // `i`
-  nk_case_fold_t case_fold;        // the mode and the locale of the case folding
+  nk_case_fold_t case_fold;        // `(*case_fold=...)` and `(*case_fold_locale=...)`
   nk_charset_mode_t charset_mode;  // `NK_CHARSET_CONSISTENT` under `(*unicode_consistent)`
 } nk_char_settings_t;
 
@@ -621,12 +621,12 @@ struct nk_parser {
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
-  nk_case_fold_t case_fold;
 
   // Switches:
   bool class_sets;
   bool unicode_consistent;
   bool strict_escapes;
+  nk_case_fold_t case_fold;
 
   nk_resource_limits_t limits;
   uintptr_t stack_base;  // 0 until parsing begins, without the one of the options
@@ -684,13 +684,15 @@ typedef struct {
   bool dot_allows_newline;              // corresponds to `m`
   bool char_type_is_ascii_only;         // corresponds to `a`, `d`, `u`
   bool posix_char_class_is_ascii_only;  // corresponds to `a`, `d`, `u`
-  nk_case_fold_t case_fold;             // the mode and the locale of the case folding
 
   // The switches, as if the pattern began with them (e.g., from a magic
   // comment of the host). A switch in the pattern overrides them.
   bool class_sets;          // corresponds to `(*class_sets)`
   bool unicode_consistent;  // corresponds to `(*unicode_consistent)`
   bool strict_escapes;      // corresponds to `(*strict_escapes)`
+  // corresponds to `(*case_fold=...)` (the mode) and `(*case_fold_locale=...)`
+  // (the locale)
+  nk_case_fold_t case_fold;
 
   nk_resource_limits_t limits;  // only the limits of parsing are used
 
@@ -708,10 +710,10 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
     .dot_allows_newline = false,
     .char_type_is_ascii_only = true,
     .posix_char_class_is_ascii_only = false,
-    .case_fold = {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_NONE},
     .class_sets = false,
     .unicode_consistent = false,
     .strict_escapes = false,
+    .case_fold = {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_NONE},
     .limits = nk_resource_limits_default(),
     .stack_base = 0,
   };

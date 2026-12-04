@@ -1425,42 +1425,60 @@ class ParserTest < Minitest::Test
     assert_parse_error('(?i-v:a)', 'undefined group option', offset: 4, length: 1)
   end
 
-  # The locale of the case folding (A, T, L) is one value, as the character
-  # types d, a and u.
-  def locale_of(node) = node[:case_fold].locale
+  def case_fold_of(pattern, **) = parse(pattern, **)[:case_fold]
 
-  def test_fold_tailoring_last_one_wins
-    assert_equal :ascii, locale_of(parse('(?iTA:a)')[:child])
-    assert_equal :turkic, locale_of(parse('(?iAT:a)')[:child])
-    assert_equal :lithuanian, locale_of(parse('(?iTL:a)')[:child])
-    assert_equal :ascii, locale_of(parse('(?iLTA:a)')[:child])
+  def test_case_fold_switch_selects_mode
+    assert_equal Naraku::CaseFold.new(mode: :simple), case_fold_of('(*case_fold=simple)a')
+    assert_equal Naraku::CaseFold::DEFAULT, case_fold_of('(*case_fold=full)a')
+    assert_equal Naraku::CaseFold::DEFAULT, case_fold_of('(*case_fold=simple)(*case_fold=full)a')
   end
 
-  def test_fold_tailoring_d_selects_no_tailoring
-    assert_equal :none, locale_of(parse('(?iTD:a)')[:child])
-    assert_equal :none, locale_of(parse('(?iT:(?D:a))')[:child][:child])
-    assert_equal :ascii, locale_of(parse('(?iDA:a)')[:child])
-    assert_equal Naraku::CaseFold.new(mode: :simple), parse('(?iST:(?D:a))')[:child][:child][:case_fold]
-    assert_equal Naraku::CaseFold::DEFAULT, parse('(?iFT:(?D:a))')[:child][:child][:case_fold]
-    assert_parse_error('(?-D:a)', 'group option is not boolean', offset: 3, length: 1)
+  def test_case_fold_locale_switch_selects_locale
+    assert_equal :turkic, case_fold_of('(*case_fold_locale=tr)a').locale
+    assert_equal :turkic, case_fold_of('(*case_fold_locale=az)a').locale
+    assert_equal :lithuanian, case_fold_of('(*case_fold_locale=lt)a').locale
+    assert_equal :ascii, case_fold_of('(*case_fold_locale=ascii)a').locale
+    assert_equal :none, case_fold_of('(*case_fold_locale=tr)(*case_fold_locale=none)a').locale
+    assert_equal Naraku::CaseFold.new(mode: :simple, locale: :ascii),
+                 case_fold_of('(*case_fold=simple)(*case_fold_locale=ascii)a')
   end
 
-  def test_fold_tailoring_of_inner_group_replaces_outer
-    assert_equal :ascii, locale_of(parse('(?iT:(?A:a))')[:child][:child])
-    assert_equal :turkic, locale_of(parse('(?iA:(?T:a))')[:child][:child])
-    assert_equal :lithuanian, locale_of(parse('(?iA:(?L:a))')[:child][:child])
+  # The switches of a group replace the outer ones until its end.
+  def test_case_fold_switches_of_inner_group_replace_outer
+    result = parse('(*case_fold_locale=tr)(?:(*case_fold_locale=ascii)(*case_fold=simple)a)b')
+    assert_equal Naraku::CaseFold.new(mode: :simple, locale: :ascii), result[:children][0][:child][:case_fold]
+    assert_equal Naraku::CaseFold.new(locale: :turkic), result[:children][1][:case_fold]
   end
 
-  def test_fold_tailoring_cannot_be_negated
-    assert_parse_error('(?-A:a)', 'group option is not boolean', offset: 3, length: 1)
-    assert_parse_error('(?-T:a)', 'group option is not boolean', offset: 3, length: 1)
-    assert_parse_error('(?-L:a)', 'group option is not boolean', offset: 3, length: 1)
-    assert_parse_error('(?i-mT:a)', 'group option is not boolean', offset: 5, length: 1)
+  # A switch in the pattern overrides the option.
+  def test_case_fold_switches_override_option
+    simple_turkic = Naraku::CaseFold.new(mode: :simple, locale: :turkic)
+    assert_equal simple_turkic, case_fold_of('a', case_fold: simple_turkic)
+    assert_equal Naraku::CaseFold.new(locale: :turkic), case_fold_of('(*case_fold=full)a', case_fold: simple_turkic)
+    assert_equal Naraku::CaseFold.new(mode: :simple), case_fold_of('(*case_fold_locale=none)a', case_fold: simple_turkic)
+  end
+
+  def test_case_fold_letters_are_not_group_options
+    %w[S F A T L D].each do |letter|
+      assert_parse_error("(?i#{letter}:a)", 'undefined group option', offset: 3, length: 1)
+      assert_parse_error("(?-#{letter}:a)", 'undefined group option', offset: 3, length: 1)
+    end
+  end
+
+  def test_error_invalid_case_fold_switch_value
+    assert_parse_error('(*case_fold)', 'invalid switch value', offset: 2, length: 9)
+    assert_parse_error('(*case_fold=off)', 'invalid switch value', offset: 12, length: 3)
+    assert_parse_error('(*case_fold=Simple)', 'invalid switch value', offset: 12, length: 6)
+    assert_parse_error('(*case_fold=none)', 'invalid switch value', offset: 12, length: 4)
+    assert_parse_error('(*case_fold_locale)', 'invalid switch value', offset: 2, length: 16)
+    assert_parse_error('(*case_fold_locale=off)', 'invalid switch value', offset: 19, length: 3)
+    assert_parse_error('(*case_fold_locale=turkic)', 'invalid switch value', offset: 19, length: 6)
+    assert_parse_error('(*case_fold_locale=)', 'invalid switch value', offset: 19, length: 0)
+    assert_parse_error('(*class_sets=simple)', 'invalid switch value', offset: 13, length: 6)
   end
 
   # The Lithuanian locale of the case folding is the same as no locale.
-  def test_fold_tailoring_lithuanian_folds_by_default
-    assert_equal :lithuanian, locale_of(parse('(?iL:a)')[:child])
+  def test_case_fold_locale_lithuanian_folds_by_default
     utf8 = Naraku::Encoding::UTF_8
     simple = Naraku::CaseFold.new(mode: :simple)
     simple_lithuanian = Naraku::CaseFold.new(mode: :simple, locale: :lithuanian)
@@ -1590,8 +1608,6 @@ class ParserTest < Minitest::Test
   end
 
   def test_non_boolean_group_option_in_negative_mode
-    assert_parse_error('(?-S:a)', 'group option is not boolean', offset: 3, length: 1)
-    assert_parse_error('(?-F:a)', 'group option is not boolean', offset: 3, length: 1)
     assert_parse_error('(?-a:a)', 'group option is not boolean', offset: 3, length: 1)
     assert_parse_error('(?-d:a)', 'group option is not boolean', offset: 3, length: 1)
     assert_parse_error('(?-u:a)', 'group option is not boolean', offset: 3, length: 1)

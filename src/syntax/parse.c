@@ -600,7 +600,6 @@ static inline void parser_state_apply_option(nk_parser_t* parser, const token_t*
   parser->dot_allows_newline = tok->data.option.dot_allows_newline;
   parser->char_type_is_ascii_only = tok->data.option.char_type_is_ascii_only;
   parser->posix_char_class_is_ascii_only = tok->data.option.posix_char_class_is_ascii_only;
-  parser->case_fold = tok->data.option.case_fold;
 }
 
 static inline void parser_state_restore(nk_parser_t* parser, const parser_state_t* state) {
@@ -630,6 +629,12 @@ static nk_error_t parse_switches(nk_parser_t* parser, token_t* tok) {
         break;
       case SWITCH_STRICT_ESCAPES:
         parser->strict_escapes = is_on;
+        break;
+      case SWITCH_CASE_FOLD:
+        parser->case_fold.mode = tok->data.switch_.case_fold_mode;
+        break;
+      case SWITCH_CASE_FOLD_LOCALE:
+        parser->case_fold.locale = tok->data.switch_.case_fold_locale;
         break;
       case SWITCH_UNDEFINED:
         break;

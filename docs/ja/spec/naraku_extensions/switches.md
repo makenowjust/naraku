@@ -17,6 +17,10 @@ Regexp.new('(*class_sets)a')   # => RegexpError (target of repeat operator is no
 - `(*unicode_consistent)`: Unicodeでないエンコーディングで、一貫したcharsetを使います ([エンコーディング](../encoding.md))。
 - `(*strict_escapes)`: 英数字の未知のエスケープをエラーにします ([文字](../characters.md#未知のエスケープ))。
 
+値を選ぶスイッチは `(*名前=値)` と書きます。
+
+- `(*case_fold=値)`、`(*case_fold_locale=値)`: case foldingの種類とロケールを選びます ([`case_fold_switches`](./case_fold_switches.md))。
+
 ## 理由
 
 いまのRubyと違う挙動のうち、デフォルトで変えられないものを機能ごとに選べるようにするためです。

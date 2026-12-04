@@ -11,16 +11,16 @@ case foldingは文字を大文字・小文字の区別のない形に写しま�
 
 case foldingには単純なもの (1文字を1文字に写す) と、完全なもの (1文字を複数の文字に写すことがある) があります。
 `ß` は、完全なcase foldingでは `ss` に写り、単純なcase foldingでは `ß` のままです。
-デフォルトは完全なもので、フラグ `S` で単純なもの、フラグ `F` で完全なものを選びます ([オプション](./options.md#フラグ))。
+デフォルトは完全なもので、スイッチ `(*case_fold=simple)` で単純なもの、`(*case_fold=full)` で完全なものを選びます ([オプション](./options.md#スイッチ))。
 
-case foldingの調整はフラグで選びます。
+case foldingのロケールは、スイッチ `(*case_fold_locale=値)` で選びます。
 
-| フラグ | 調整 |
+| 値 | ロケール |
 |---|---|
-| `D` | 調整なし (デフォルト) |
-| `A` | ASCIIの文字とASCIIの外の文字を、互いに写さない (`k` と `K` (U+212A KELVIN SIGN)、`s` と `ſ`、`ss` と `ß` など) |
-| `T` | トルコ語の対応 (`I` と `ı`、`İ` と `i`) |
-| `L` | リトアニア語の対応 (Unicodeのcase foldingにはリトアニア語の調整がないので、`D` と同じ) |
+| `none` | ロケールなし (デフォルト) |
+| `tr`、`az` | トルコ語とアゼルバイジャン語の対応 (`I` と `ı`、`İ` と `i`) |
+| `lt` | リトアニア語の対応 (Unicodeのcase foldingにはリトアニア語のものがないので、`none` と同じ) |
+| `ascii` | ASCIIの文字とASCIIの外の文字を、互いに写さない (`k` と `K` (U+212A KELVIN SIGN)、`s` と `ſ`、`ss` と `ß` など) |
 
 > **テストケース**: `fold_simple`
 >
@@ -32,20 +32,23 @@ case foldingの調整はフラグで選びます。
 > * `/ﬆ/i =~ "st"` => MATCH `[(0, 2)]`
 > * `/k/i =~ "\u{212A}"` => MATCH `[(0, 3)]`
 
-> **テストケース**: `fold_flags`
+> **テストケース**: `fold_switches`
 >
-> * `/(?iS)ß/ =~ "ss"` => NO MATCH (onigmo=ERROR `"undefined group option"`)
-> * `/(?iS)ß/ =~ "ẞ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"undefined group option"`)
-> * `/(?iA)k/ =~ "\u{212A}"` => NO MATCH (onigmo=ERROR `"undefined group option"`)
-> * `/(?iA)ss/ =~ "ß"` => NO MATCH (onigmo=ERROR `"undefined group option"`)
-> * `/(?iT)i/ =~ "İ"` => MATCH `[(0, 2)]` (onigmo=ERROR `"undefined group option"`)
-> * `/(?iT)I/ =~ "ı"` => MATCH `[(0, 2)]` (onigmo=ERROR `"undefined group option"`)
-> * `/(?iT)I/ =~ "i"` => NO MATCH (onigmo=ERROR `"undefined group option"`)
-> * `/(?iL)i/ =~ "I"` => MATCH `[(0, 1)]` (onigmo=ERROR `"undefined group option"`)
-> * `/(?iT:(?A:i))/ =~ "İ"` => NO MATCH (onigmo=ERROR `"undefined group option"`)
+> * `/(*case_fold=simple)ß/i =~ "ss"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*case_fold=simple)ß/i =~ "ẞ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*case_fold=full)ß/i =~ "ss"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*case_fold_locale=ascii)k/i =~ "\u{212A}"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*case_fold_locale=ascii)ss/i =~ "ß"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*case_fold_locale=tr)i/i =~ "İ"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*case_fold_locale=az)I/i =~ "ı"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*case_fold_locale=tr)I/i =~ "i"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*case_fold_locale=lt)i/i =~ "I"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*case_fold_locale=tr)(?:(*case_fold_locale=ascii)i)/i =~ "İ"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*case_fold)a/i =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*case_fold_locale=turkic)a/i =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
 >
-> 内側のグループの調整は、外側の調整を置き換えます。
-> フラグ `S`、`F`、`A`、`T`、`L`、`D` はNarakuの拡張です ([`case_fold_flags`](./naraku_extensions/case_fold_flags.md))。
+> 内側のグループのスイッチは、そのグループの中で外側のものを置き換えます。
+> スイッチ `case_fold` と `case_fold_locale` はNarakuの拡張です ([`case_fold_switches`](./naraku_extensions/case_fold_switches.md))。
 
 ## 文字の並び
 

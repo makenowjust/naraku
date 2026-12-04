@@ -946,10 +946,10 @@ struct nk_parser {
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
-  nk_case_fold_t case_fold;
   bool class_sets;
   bool unicode_consistent;
   bool strict_escapes;
+  nk_case_fold_t case_fold;
   nk_resource_limits_t limits;
   uintptr_t stack_base;
   nk_arena_t arena;
@@ -989,10 +989,10 @@ typedef struct {
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
-  nk_case_fold_t case_fold;
   bool class_sets;
   bool unicode_consistent;
   bool strict_escapes;
+  nk_case_fold_t case_fold;
   nk_resource_limits_t limits;
   uintptr_t stack_base;
 } nk_parser_options_t;

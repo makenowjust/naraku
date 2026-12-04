@@ -208,7 +208,11 @@ typedef enum nk_error {
   NK_ERR_UNTERMINATED_SWITCH = 440,
   /** No switch has the name (e.g., `(*foo)`). */
   NK_ERR_UNDEFINED_SWITCH = 441,
-  /** The value of a switch is not `off` (e.g., `(*class_sets=on)`). */
+  /**
+   * The value of a switch is not one of its values: a boolean switch takes no
+   * value or `off` (e.g., `(*class_sets=on)`), and a switch of the case
+   * folding takes one of its values (e.g., `(*case_fold)`, `(*case_fold=off)`).
+   */
   NK_ERR_INVALID_SWITCH_VALUE = 442,
   /**
    * A switch is not at the head of the pattern or a group (e.g., `a(*class_sets)`,
