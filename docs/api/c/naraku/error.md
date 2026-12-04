@@ -93,6 +93,7 @@ enum nk_error {
   NK_ERR_MATCH_STACK_LIMIT_EXCEEDED = 707,
   NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED = 708,
   NK_ERR_MATCH_TIMEOUT = 709,
+  NK_ERR_MATCH_STEP_LIMIT_EXCEEDED = 710,
   NK_ERR_INVALID_BYTE_SEQUENCE = 800,
   NK_ERR_UNSUPPORTED_ENCODING = 801,
   NK_ERR_INVALID_CHAR_PROP_NAME = 810,
@@ -253,6 +254,7 @@ the pattern.
 - `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED` = 708: A matching that keeps its memo table to take a linear time would make
   it larger than `max_memo_table_size` of the limits.
 - `NK_ERR_MATCH_TIMEOUT` = 709: A matching ran longer than `match_timeout_ns` of the limits, by the clock of the host.
+- `NK_ERR_MATCH_STEP_LIMIT_EXCEEDED` = 710: A matching took more steps than the limit of its state (`ink_matching_state_set_step_limit`).
 - `NK_ERR_INVALID_BYTE_SEQUENCE` = 800: An invalid byte sequence in a string given to an encoding function.
 - `NK_ERR_UNSUPPORTED_ENCODING` = 801: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
 - `NK_ERR_INVALID_CHAR_PROP_NAME` = 810: No property of the kind looked up has the name (e.g., `nk_prop_lookup` for
@@ -354,6 +356,7 @@ typedef enum nk_error {
   NK_ERR_MATCH_STACK_LIMIT_EXCEEDED = 707,
   NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED = 708,
   NK_ERR_MATCH_TIMEOUT = 709,
+  NK_ERR_MATCH_STEP_LIMIT_EXCEEDED = 710,
   NK_ERR_INVALID_BYTE_SEQUENCE = 800,
   NK_ERR_UNSUPPORTED_ENCODING = 801,
   NK_ERR_INVALID_CHAR_PROP_NAME = 810,

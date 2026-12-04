@@ -124,6 +124,7 @@
   X(NK_ERR_MATCH_STACK_LIMIT_EXCEEDED, "the matching used more stack than its limit")                        \
   X(NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED, "the matching used more memo table than its limit")                    \
   X(NK_ERR_MATCH_TIMEOUT, "the matching ran longer than its timeout")                                        \
+  X(NK_ERR_MATCH_STEP_LIMIT_EXCEEDED, "the matching took more steps than its limit")                         \
   X(NK_ERR_MATCH_INTERRUPTED, "the matching was interrupted")                                                \
   /* The input: */                                                                                           \
   X(NK_ERR_INVALID_BYTE_SEQUENCE, "invalid byte sequence")                                                   \

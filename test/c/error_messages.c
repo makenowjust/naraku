@@ -28,7 +28,7 @@ static bool same_message(const uint8_t* a, const uint8_t* b) {
 
 static bool of_matching(nk_error_t err) {
   return err == NK_ERR_MATCH_STACK_LIMIT_EXCEEDED || err == NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED ||
-         err == NK_ERR_MATCH_TIMEOUT || err == NK_ERR_MATCH_INTERRUPTED;
+         err == NK_ERR_MATCH_TIMEOUT || err == NK_ERR_MATCH_INTERRUPTED || err == NK_ERR_MATCH_STEP_LIMIT_EXCEEDED;
 }
 
 static bool returned_by_parsers(nk_error_t err) {
@@ -80,6 +80,7 @@ static void test_matching_categories(const void* arg) {
     {NK_ERR_MATCH_STACK_LIMIT_EXCEEDED, NK_ERROR_CATEGORY_LIMIT},
     {NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED, NK_ERROR_CATEGORY_LIMIT},
     {NK_ERR_MATCH_TIMEOUT, NK_ERROR_CATEGORY_LIMIT},
+    {NK_ERR_MATCH_STEP_LIMIT_EXCEEDED, NK_ERROR_CATEGORY_LIMIT},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     nk_error_category_t category = nk_error_category(cases[i].err);

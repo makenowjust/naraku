@@ -1,0 +1,197 @@
+/**
+ * The virtual machine of the matching (`naraku/internal/engine.h`) on any
+ * program: a program of random instructions is made by `ink_program_new`,
+ * and, if its verifier accepts it, searched in a string under a limit of the
+ * steps. The virtual machine stays in its memory and in the string (as
+ * AddressSanitizer checks), and the match is within the string: the whole
+ * match from where it was tried, each group set within the whole string with
+ * its beginning before its end. The search is the first match from the
+ * boundaries of the characters, as `ink_match_at` finds it from each.
+ *
+ * The input:
+ *
+ * - byte 0: the encoding (`test_encodings`, modulo their number);
+ * - byte 1: the number of the groups (0..7);
+ * - byte 2: the number of the repetitions (0..3);
+ * - byte 3: the number of the atomic groups (0..3);
+ * - byte 4: the number of the instructions (1..64);
+ * - then each instruction: the opcode (modulo the number of the opcodes,
+ *   one more for an invalid one), and its three operands, a byte each;
+ * - then two strings (a length 0..7 and its bytes), two sets (a number of
+ *   ranges 0..3, and each range: a first code and a length, a byte each, the
+ *   codes of the next range after the previous one), and the repetitions (a
+ *   lower and an upper bound, a byte each, 255 for no upper bound);
+ * - byte: the position to search from;
+ * - the rest: the string, at most 64 bytes.
+ */
+
+#include "../fuzz_support.h"
+
+#include <naraku/internal/engine.h>
+
+#include <stdlib.h>
+#include <string.h>
+
+#define MAX_INSNS 64
+#define MAX_STRING 64
+#define STEP_LIMIT 10000
+
+static void check_match(const ink_match_t* match, size_t num_captures, size_t len, size_t start) {
+  size_t* caps = match->captures;
+  CHECK(match->tried_at >= start && match->tried_at <= len, "tried at %zu (from %zu)", match->tried_at, start);
+  CHECK(caps[0] == match->tried_at, "the match begins at %zu, tried at %zu", caps[0], match->tried_at);
+  CHECK(caps[1] >= caps[0] && caps[1] <= len, "the match ends at %zu", caps[1]);
+  for (size_t i = 1; i <= num_captures; i++) {
+    size_t b = caps[2 * i];
+    size_t e = caps[2 * i + 1];
+    if (b == INK_UNSET || e == INK_UNSET) {
+      CHECK(b == e, "the group %zu is half set: %zu, %zu", i, b, e);
+      continue;
+    }
+    CHECK(b <= e && e <= len, "the group %zu: %zu, %zu", i, b, e);
+  }
+}
+
+int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
+  fuzz_input_t in = fuzz_input(data, size);
+  const test_encoding_t* te = fuzz_encoding(&in);
+  size_t num_captures = fuzz_below(&in, 8);
+  size_t num_repeats = fuzz_below(&in, 4);
+  size_t num_atomics = fuzz_below(&in, 4);
+  size_t num_insns = 1 + fuzz_below(&in, MAX_INSNS);
+
+  ink_insn_t insns[MAX_INSNS];
+  uint32_t ops = (uint32_t)ink_insn_count();
+  for (size_t i = 0; i < num_insns; i++) {
+    insns[i].op = fuzz_below(&in, ops + 1);
+    for (size_t j = 0; j < 3; j++) {
+      insns[i].args[j] = fuzz_byte(&in);
+    }
+  }
+
+  uint8_t str_bytes[2][8];
+  ink_bytes_t strs[2];
+  for (size_t i = 0; i < 2; i++) {
+    size_t n = fuzz_below(&in, 8);
+    for (size_t j = 0; j < n; j++) {
+      str_bytes[i][j] = fuzz_byte(&in);
+    }
+    strs[i].bytes = str_bytes[i];
+    strs[i].len = n;
+  }
+
+  uint32_t ranges[2][6];
+  ink_code_set_t sets[2];
+  for (size_t i = 0; i < 2; i++) {
+    size_t n = fuzz_below(&in, 4);
+    uint32_t next = 0;
+    for (size_t j = 0; j < n; j++) {
+      uint32_t first = next + fuzz_byte(&in);
+      uint32_t last = first + fuzz_byte(&in);
+      ranges[i][2 * j] = first;
+      ranges[i][2 * j + 1] = last;
+      next = last + 2;
+    }
+    sets[i].ranges = ranges[i];
+    sets[i].num_ranges = n;
+  }
+
+  ink_repeat_t repeats[3];
+  for (size_t i = 0; i < num_repeats; i++) {
+    uint8_t min = fuzz_byte(&in);
+    uint8_t max = fuzz_byte(&in);
+    repeats[i].min = min;
+    repeats[i].max = max == 255 ? INK_REPEAT_INFINITE : max;
+  }
+  uint8_t start_byte = fuzz_byte(&in);
+  size_t len;
+  const uint8_t* rest = fuzz_rest(&in, MAX_STRING, &len);
+  uint8_t* str = fuzz_copy(rest, len, 0);
+  size_t start = len == 0 ? 0 : start_byte % (len + 1);
+
+  ink_program_desc_t desc = {
+    .insns = insns,
+    .num_insns = num_insns,
+    .strs = strs,
+    .num_strs = 2,
+    .sets = sets,
+    .num_sets = 2,
+    .repeats = repeats,
+    .num_repeats = num_repeats,
+    .num_atomics = num_atomics,
+    .num_captures = num_captures,
+  };
+
+  fuzz_begin();
+  ink_program_t* prog;
+  nk_error_t err = ink_program_new(te->encoding, &desc, &prog);
+  CHECK(err == NK_SUCCESS || err == NK_ERR_INVALID_PROGRAM, "ink_program_new: %d", (int)err);
+  if (err != NK_SUCCESS) {
+    fuzz_free_copy(str, 0);
+    fuzz_end(te->name);
+    return 0;
+  }
+
+  ink_matching_state_t* state;
+  if (ink_matching_state_new(&state) != NK_SUCCESS) {
+    abort();
+  }
+  ink_matching_state_set_step_limit(state, STEP_LIMIT);
+  size_t captures[2 * 8];
+  size_t at_captures[2 * 8];
+  ink_match_t match = {.captures = captures, .tried_at = 0};
+  ink_match_t at_match = {.captures = at_captures, .tried_at = 0};
+  bool matched;
+  err = ink_search(prog, state, str, len, start, start, &match, &matched);
+  CHECK(
+    err == NK_SUCCESS || err == NK_ERR_MATCH_STEP_LIMIT_EXCEEDED || err == NK_ERR_MEMORY_ALLOCATION_FAILED,
+    "ink_search: %d",
+    (int)err
+  );
+  if (err == NK_SUCCESS && matched) {
+    check_match(&match, num_captures, len, start);
+  }
+
+  // The search is the first match from the positions it tries.
+  if (err == NK_SUCCESS) {
+    nk_scheme_t s = te->encoding->scheme;
+    size_t pos = start;
+    bool found = false;
+    for (;;) {
+      bool at_matched;
+      nk_error_t at_err = ink_match_at(prog, state, str, len, pos, start, &at_match, &at_matched);
+      if (at_err != NK_SUCCESS) {
+        // The search took fewer steps up to here: a match from one position may take more.
+        found = true;
+        break;
+      }
+      if (at_matched) {
+        check_match(&at_match, num_captures, len, start);
+        CHECK(matched, "no match by the search, a match at %zu", pos);
+        if (matched) {
+          CHECK(
+            memcmp(captures, at_captures, 2 * (num_captures + 1) * sizeof(size_t)) == 0 && match.tried_at == pos,
+            "the search tried at %zu, the first match at %zu",
+            match.tried_at,
+            pos
+          );
+        }
+        found = true;
+        break;
+      }
+      if (pos >= len) {
+        break;
+      }
+      pos += nk_scheme_next(s, str + pos, len - pos).len;
+    }
+    if (!found) {
+      CHECK(!matched, "a match by the search at %zu, none at the positions", match.tried_at);
+    }
+  }
+
+  ink_matching_state_free(state);
+  ink_program_free(prog);
+  fuzz_free_copy(str, 0);
+  fuzz_end(te->name);
+  return 0;
+}

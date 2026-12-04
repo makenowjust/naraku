@@ -85,6 +85,8 @@ struct ink_matching_state {
   size_t trail_cap;
   size_t* regs;
   size_t regs_cap;
+  // The limit of the steps of a search (`SIZE_MAX` for none).
+  size_t step_limit;
 };
 
 #define INITIAL_CAP 64
@@ -96,8 +98,13 @@ nk_error_t ink_matching_state_new(ink_matching_state_t** out) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   memset(state, 0, sizeof(*state));
+  state->step_limit = SIZE_MAX;
   *out = state;
   return NK_SUCCESS;
+}
+
+void ink_matching_state_set_step_limit(ink_matching_state_t* state, size_t limit) {
+  state->step_limit = limit == 0 ? SIZE_MAX : limit;
 }
 
 void ink_matching_state_free(ink_matching_state_t* state) {
@@ -225,7 +232,8 @@ typedef enum {
 #define ARG(NAME, OPERAND) (pc->args[INK_ARG_##NAME##_##OPERAND])
 
 // Runs the program from `start`. On a match, the registers of the groups
-// hold the match.
+// hold the match. `*steps` is the number of the steps (the backtracks and the
+// moves to labels) left to the search.
 static nk_error_t run(
   const ink_program_t* prog,
   ink_matching_state_t* st,
@@ -234,6 +242,7 @@ static nk_error_t run(
   size_t len,
   size_t start,
   size_t begin_of_matching,
+  size_t* steps,
   run_result_t* result
 ) {
   nk_scheme_t s = prog->enc->scheme;
@@ -250,6 +259,7 @@ static nk_error_t run(
   size_t* atomics = regs + layout->atomics;
   size_t ctop = 0;
   size_t ttop = 0;
+  size_t steps_left = *steps;
   nk_error_t err = NK_SUCCESS;
 
   for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {
@@ -312,6 +322,13 @@ static nk_error_t run(
     goto fail; \
     }
 #endif
+// A step: a backtrack, or a move to a label (which may be backward).
+#define STEP()               \
+  do {                       \
+    if (steps_left-- == 0) { \
+      goto step_limit;       \
+    }                        \
+  } while (0)
 #define NEXT()  \
   do {          \
     pc++;       \
@@ -324,6 +341,7 @@ static nk_error_t run(
   INSN(MATCH) {
     caps[0] = start;
     caps[1] = pos;
+    *steps = steps_left;
     *result = RUN_MATCH;
     return NK_SUCCESS;
   }
@@ -333,6 +351,7 @@ static nk_error_t run(
   }
 
   INSN(JUMP) {
+    STEP();
     pc = insns + ARG(JUMP, TARGET);
     DISPATCH();
   }
@@ -479,6 +498,7 @@ static nk_error_t run(
       DISPATCH();
     }
     if (counts[k] >= rep->max) {
+      STEP();
       pc = insns + ARG(REPEAT_GREEDY, EXIT);
       DISPATCH();
     }
@@ -500,6 +520,7 @@ static nk_error_t run(
     if (counts[k] < rep->max) {
       PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
     }
+    STEP();
     pc = insns + ARG(REPEAT_LAZY, EXIT);
     DISPATCH();
   }
@@ -513,6 +534,7 @@ static nk_error_t run(
   }
 
   INSN(REPEAT_END) {
+    STEP();
     uint32_t k = ARG(REPEAT_END, REPEAT);
     const ink_repeat_t* rep = &prog->repeats[k];
     if (counts[k] >= rep->min && pos == loop_pos[k]) {
@@ -524,6 +546,8 @@ static nk_error_t run(
       bool progress = false;
       bool failed = false;
       for (size_t i = loop_trail[k] < ttop ? loop_trail[k] : ttop; i < ttop; i++) {
+        // Each entry read is a step, so that a limit bounds the time.
+        STEP();
         const trail_t* e = &st->trail[i];
         if (e->kind != TRAIL_CAPTURE_ENTER) {
           continue;
@@ -575,9 +599,11 @@ static nk_error_t run(
 
 fail:
   if (ctop == 0) {
+    *steps = steps_left;
     *result = RUN_NO_MATCH;
     return NK_SUCCESS;
   }
+  STEP();
   {
     const choice_t* c = &st->choices[--ctop];
     while (ttop > c->trail) {
@@ -606,6 +632,8 @@ fail:
   }
   DISPATCH();
 
+step_limit:
+  err = NK_ERR_MATCH_STEP_LIMIT_EXCEEDED;
 error:
   return err;
 
@@ -616,6 +644,7 @@ error:
 #undef VM_BEGIN
 #undef VM_END
 #undef NEXT
+#undef STEP
 }
 
 // ============================================================================
@@ -664,7 +693,8 @@ nk_error_t ink_match_at(
     return err;
   }
   run_result_t result;
-  err = run(prog, state, &layout, str, len, pos, begin_of_matching, &result);
+  size_t steps = state->step_limit;
+  err = run(prog, state, &layout, str, len, pos, begin_of_matching, &steps, &result);
   if (err == NK_SUCCESS && result == RUN_MATCH) {
     fill_match(prog, state, pos, match);
     *matched = true;
@@ -693,9 +723,10 @@ nk_error_t ink_search(
   }
   nk_scheme_t s = prog->enc->scheme;
   bool ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+  size_t steps = state->step_limit;
   for (size_t pos = start;;) {
     run_result_t result;
-    err = run(prog, state, &layout, str, len, pos, begin_of_matching, &result);
+    err = run(prog, state, &layout, str, len, pos, begin_of_matching, &steps, &result);
     if (err != NK_SUCCESS) {
       return err;
     }
