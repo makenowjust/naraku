@@ -1,0 +1,44 @@
+# frozen_string_literal: true
+
+module Naraku
+  # The compiler of a pattern, from the tree of the parser
+  # (`Naraku::Parser#parse`) to a program of the matching (`Naraku::Program`)
+  # for an encoding: the tree is made the IR (`Builder`), then the IR is
+  # lowered to the instructions of the virtual machine (`Lowering`).
+  #
+  # It is written in Ruby for now, to be moved to C: it keeps its parts in
+  # arrays referred to by indices, and takes the computations of the
+  # encodings from `Naraku::Encoding`.
+  class Compiler
+    # Compiles the tree `tree` of `parser` for `enc`. An error of the pattern
+    # is a `Naraku::ParseError`; a construction that the compiler does not
+    # have yet is a `NotImplementedError`.
+    def self.compile(parser, tree, enc) = new(parser, enc).compile(tree)
+
+    def initialize(parser, enc)
+      @parser = parser
+      @enc = enc
+    end
+
+    def compile(tree) # :nodoc:
+      Program.new(*Lowering.new(build(tree)).lower(@enc))
+    end
+
+    # The IR of the tree (for the tests).
+    def build(tree)
+      Builder.new(@enc, self).build_pattern(tree, @parser.num_capture_groups)
+    end
+
+    # Raises an error of the pattern at a span of it.
+    def raise_at(error_code, offset, length) # :nodoc:
+      raise ParseError.new(@parser, error_code, offset, length)
+    end
+  end
+end
+
+require_relative 'compiler/code_ranges'
+require_relative 'compiler/names'
+require_relative 'compiler/char_sets'
+require_relative 'compiler/ir'
+require_relative 'compiler/builder'
+require_relative 'compiler/lowering'

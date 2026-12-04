@@ -1,0 +1,263 @@
+#include <naraku/internal/allocator.h>
+#include <naraku/internal/engine.h>
+
+#include "generated/insns.h"
+
+#include <string.h>
+
+// ============================================================================
+//
+// The instructions
+//
+// ============================================================================
+
+typedef struct {
+  const char* name;
+  uint8_t num_operands;
+  uint8_t kinds[3];
+} insn_info_t;
+
+#define INSN_INFO(NAME, name, n, k0, k1, k2) {#name, n, {k0, k1, k2}},
+static const insn_info_t insn_infos[INK_OP_COUNT] = {INK_INSNS(INSN_INFO)};
+#undef INSN_INFO
+
+static const char* const operand_kind_names[] = {
+  NULL,
+  "label",
+  "str",
+  "set",
+  "capture",
+  "repeat",
+  "atomic",
+};
+
+size_t ink_insn_count(void) {
+  return INK_OP_COUNT;
+}
+
+const char* ink_insn_name(size_t op) {
+  return op < INK_OP_COUNT ? insn_infos[op].name : NULL;
+}
+
+size_t ink_insn_num_operands(size_t op) {
+  return op < INK_OP_COUNT ? insn_infos[op].num_operands : 0;
+}
+
+const char* ink_insn_operand_kind(size_t op, size_t i) {
+  if (op >= INK_OP_COUNT || i >= insn_infos[op].num_operands) {
+    return NULL;
+  }
+  return operand_kind_names[insn_infos[op].kinds[i]];
+}
+
+// ============================================================================
+//
+// The verifier
+//
+// ============================================================================
+
+// The instructions after which the next one runs: all but those that always
+// move elsewhere or end.
+static bool falls_through(uint32_t op) {
+  return op != INK_OP_MATCH && op != INK_OP_FAIL && op != INK_OP_JUMP && op != INK_OP_REPEAT_END;
+}
+
+static bool operand_valid(const ink_program_t* prog, uint8_t kind, uint32_t value) {
+  switch ((ink_operand_kind_t)kind) {
+    case INK_OPERAND_NONE:
+      return value == 0;
+    case INK_OPERAND_LABEL:
+      return value < prog->num_insns;
+    case INK_OPERAND_STR:
+      return value < prog->num_strs;
+    case INK_OPERAND_SET:
+      return value < prog->num_sets;
+    case INK_OPERAND_CAPTURE:
+      return value >= 1 && value <= prog->num_captures;
+    case INK_OPERAND_REPEAT:
+      return value < prog->num_repeats;
+    case INK_OPERAND_ATOMIC:
+      return value < prog->num_atomics;
+  }
+  return false;
+}
+
+static bool set_valid(const ink_code_set_t* set) {
+  for (size_t i = 0; i < set->num_ranges; i++) {
+    uint32_t first = set->ranges[2 * i];
+    uint32_t last = set->ranges[2 * i + 1];
+    if (first > last) {
+      return false;
+    }
+    // The ranges are sorted, and neither overlap nor touch.
+    if (i > 0 && (set->ranges[2 * i - 1] == UINT32_MAX || first <= set->ranges[2 * i - 1] + 1)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool program_valid(const ink_program_t* prog) {
+  if (prog->num_insns == 0 || prog->num_insns > UINT32_MAX) {
+    return false;
+  }
+  for (size_t pc = 0; pc < prog->num_insns; pc++) {
+    const ink_insn_t* insn = &prog->insns[pc];
+    if (insn->op >= INK_OP_COUNT) {
+      return false;
+    }
+    const insn_info_t* info = &insn_infos[insn->op];
+    for (size_t i = 0; i < 3; i++) {
+      if (!operand_valid(prog, info->kinds[i], insn->args[i])) {
+        return false;
+      }
+    }
+    if (falls_through(insn->op) && pc + 1 >= prog->num_insns) {
+      return false;
+    }
+    // A repetition moves to its body, the second instruction after it.
+    if ((insn->op == INK_OP_REPEAT_GREEDY || insn->op == INK_OP_REPEAT_LAZY) && pc + 2 >= prog->num_insns) {
+      return false;
+    }
+  }
+  for (size_t i = 0; i < prog->num_sets; i++) {
+    if (!set_valid(&prog->sets[i])) {
+      return false;
+    }
+  }
+  for (size_t i = 0; i < prog->num_repeats; i++) {
+    if (prog->repeats[i].min > prog->repeats[i].max) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// ============================================================================
+//
+// Making a program
+//
+// ============================================================================
+
+// The size of a block with `count` items of `size` bytes after `*offset`
+// (aligned to `align`): adds it to `*offset` and returns where the items
+// begin, or false on an overflow.
+static bool reserve(size_t* offset, size_t count, size_t size, size_t align, size_t* at) {
+  size_t begin = (*offset + align - 1) / align * align;
+  if (begin < *offset || (size != 0 && count > (SIZE_MAX - begin) / size)) {
+    return false;
+  }
+  *at = begin;
+  *offset = begin + count * size;
+  return true;
+}
+
+// The alignment of the arrays of a program: enough for each of their items
+// (32-bit integers, sizes and pointers).
+#define ALIGN 8
+
+static void set_ascii_bitmap(ink_code_set_t* set) {
+  memset(set->ascii, 0, sizeof(set->ascii));
+  for (size_t i = 0; i < set->num_ranges; i++) {
+    uint32_t first = set->ranges[2 * i];
+    uint32_t last = set->ranges[2 * i + 1];
+    for (uint32_t c = first; c <= last && c < 0x80; c++) {
+      set->ascii[c >> 5] |= UINT32_C(1) << (c & 31);
+    }
+  }
+}
+
+nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_t** out) {
+  *out = NULL;
+  size_t size = sizeof(ink_program_t);
+  size_t insns_at, strs_at, sets_at, repeats_at, bytes_at, ranges_at;
+  size_t total_bytes = 0;
+  size_t total_ranges = 0;
+  for (size_t i = 0; i < desc->num_strs; i++) {
+    if (desc->strs[i].len > SIZE_MAX - total_bytes) {
+      return NK_ERR_INVALID_PROGRAM;
+    }
+    total_bytes += desc->strs[i].len;
+  }
+  for (size_t i = 0; i < desc->num_sets; i++) {
+    if (desc->sets[i].num_ranges > SIZE_MAX / 2 - total_ranges) {
+      return NK_ERR_INVALID_PROGRAM;
+    }
+    total_ranges += desc->sets[i].num_ranges;
+  }
+  if (
+    !reserve(&size, desc->num_insns, sizeof(ink_insn_t), ALIGN, &insns_at) ||
+    !reserve(&size, desc->num_strs, sizeof(ink_bytes_t), ALIGN, &strs_at) ||
+    !reserve(&size, desc->num_sets, sizeof(ink_code_set_t), ALIGN, &sets_at) ||
+    !reserve(&size, desc->num_repeats, sizeof(ink_repeat_t), ALIGN, &repeats_at) ||
+    !reserve(&size, 2 * total_ranges, sizeof(uint32_t), ALIGN, &ranges_at) ||
+    !reserve(&size, total_bytes, 1, 1, &bytes_at)
+  ) {
+    return NK_ERR_INVALID_PROGRAM;
+  }
+
+  uint8_t* block = NARAKU_XMALLOC(size);
+  if (block == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  ink_program_t* prog = (ink_program_t*)(void*)block;
+  prog->enc = enc;
+  prog->insns = (ink_insn_t*)(void*)(block + insns_at);
+  prog->num_insns = desc->num_insns;
+  prog->strs = (ink_bytes_t*)(void*)(block + strs_at);
+  prog->num_strs = desc->num_strs;
+  prog->sets = (ink_code_set_t*)(void*)(block + sets_at);
+  prog->num_sets = desc->num_sets;
+  prog->repeats = (ink_repeat_t*)(void*)(block + repeats_at);
+  prog->num_repeats = desc->num_repeats;
+  prog->num_atomics = desc->num_atomics;
+  prog->num_captures = desc->num_captures;
+  prog->size = size;
+
+  if (desc->num_insns > 0) {
+    memcpy(prog->insns, desc->insns, desc->num_insns * sizeof(ink_insn_t));
+  }
+  uint8_t* bytes = block + bytes_at;
+  for (size_t i = 0; i < desc->num_strs; i++) {
+    size_t len = desc->strs[i].len;
+    if (len > 0) {
+      memcpy(bytes, desc->strs[i].bytes, len);
+    }
+    prog->strs[i].bytes = bytes;
+    prog->strs[i].len = len;
+    bytes += len;
+  }
+  uint32_t* ranges = (uint32_t*)(void*)(block + ranges_at);
+  for (size_t i = 0; i < desc->num_sets; i++) {
+    size_t n = desc->sets[i].num_ranges;
+    if (n > 0) {
+      memcpy(ranges, desc->sets[i].ranges, 2 * n * sizeof(uint32_t));
+    }
+    prog->sets[i].ranges = ranges;
+    prog->sets[i].num_ranges = n;
+    ranges += 2 * n;
+  }
+  if (desc->num_repeats > 0) {
+    memcpy(prog->repeats, desc->repeats, desc->num_repeats * sizeof(ink_repeat_t));
+  }
+
+  if (!program_valid(prog)) {
+    NARAKU_XFREE_SIZED(prog, size);
+    return NK_ERR_INVALID_PROGRAM;
+  }
+  for (size_t i = 0; i < prog->num_sets; i++) {
+    set_ascii_bitmap(&prog->sets[i]);
+  }
+  *out = prog;
+  return NK_SUCCESS;
+}
+
+void ink_program_free(ink_program_t* prog) {
+  if (prog != NULL) {
+    NARAKU_XFREE_SIZED(prog, prog->size);
+  }
+}
+
+size_t ink_program_num_captures(const ink_program_t* prog) {
+  return prog->num_captures;
+}

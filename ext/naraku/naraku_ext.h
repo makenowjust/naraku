@@ -31,6 +31,7 @@ void Init_naraku_scheme(void);
 void Init_naraku_syntax(void);
 void Init_naraku_prism(void);
 void Init_naraku_internal(void);
+void Init_naraku_engine(void);
 
 // The bytes of a String.
 #define NARAKU_BYTES_PTR(str) ((const uint8_t*)RSTRING_PTR(str))

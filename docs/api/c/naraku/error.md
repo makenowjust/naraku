@@ -14,6 +14,7 @@ enum nk_error {
   NK_ERR_INVALID_CASE_MAP_LOCALE = 200,
   NK_ERR_INVALID_CASE_FOLD = 201,
   NK_ERR_INVALID_NORMALIZATION_FORM = 202,
+  NK_ERR_INVALID_PROGRAM = 203,
   NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN = 300,
   NK_ERR_INCOMPLETE_ESCAPE = 310,
   NK_ERR_UNKNOWN_ESCAPE = 312,
@@ -131,6 +132,7 @@ the pattern.
 - `NK_ERR_INVALID_CASE_MAP_LOCALE` = 200: The locale of a case mapping is not a value of `nk_case_map_locale_t`.
 - `NK_ERR_INVALID_CASE_FOLD` = 201: The mode or the locale of an `nk_case_fold_t` is not a value of its enumeration.
 - `NK_ERR_INVALID_NORMALIZATION_FORM` = 202: The form of a normalization is not a value of `nk_normalization_form_t`.
+- `NK_ERR_INVALID_PROGRAM` = 203: A program of the matching that its verifier rejects.
 - `NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN` = 300: An invalid byte sequence in the pattern, also one cut by the end of the
   pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
 - `NK_ERR_INCOMPLETE_ESCAPE` = 310: A backslash at the end of the pattern.
@@ -273,6 +275,7 @@ typedef enum nk_error {
   NK_ERR_INVALID_CASE_MAP_LOCALE = 200,
   NK_ERR_INVALID_CASE_FOLD = 201,
   NK_ERR_INVALID_NORMALIZATION_FORM = 202,
+  NK_ERR_INVALID_PROGRAM = 203,
   NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN = 300,
   NK_ERR_INCOMPLETE_ESCAPE = 310,
   NK_ERR_UNKNOWN_ESCAPE = 312,

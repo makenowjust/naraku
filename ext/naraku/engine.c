@@ -1,0 +1,275 @@
+#include "naraku_ext.h"
+
+#include <naraku/internal/engine.h>
+
+// ============================================================================
+//
+// `Naraku::Program`: a program of the matching (naraku/internal/engine.h),
+// which the compiler in Ruby (`lib/naraku/compiler.rb`) assembles.
+//
+// ============================================================================
+
+static VALUE naraku_cProgram;
+
+typedef struct {
+  ink_program_t* prog;
+  ink_matching_state_t* state;
+  VALUE enc;
+} program_t;
+
+static void program_mark(void* ptr) {
+  program_t* data = (program_t*)ptr;
+  rb_gc_mark(data->enc);
+}
+
+static void program_free(void* ptr) {
+  program_t* data = (program_t*)ptr;
+  ink_program_free(data->prog);
+  ink_matching_state_free(data->state);
+  xfree(data);
+}
+
+static const rb_data_type_t program_type = {
+  .wrap_struct_name = "Naraku::Program",
+  .function = {.dmark = program_mark, .dfree = program_free, .dsize = NULL},
+  .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
+static VALUE program_alloc(VALUE klass) {
+  program_t* data;
+  VALUE obj = TypedData_Make_Struct(klass, program_t, &program_type, data);
+  data->enc = Qnil;
+  return obj;
+}
+
+static program_t* program_get(VALUE obj) {
+  program_t* data = (program_t*)rb_check_typeddata(obj, &program_type);
+  if (data->prog == NULL) {
+    rb_raise(rb_eNarakuError, "uninitialized program");
+  }
+  return data;
+}
+
+static uint32_t to_u32(VALUE v) {
+  unsigned long n = NUM2ULONG(v);
+  if (n > UINT32_MAX) {
+    rb_raise(rb_eRangeError, "not a 32-bit unsigned integer: %lu", n);
+  }
+  return (uint32_t)n;
+}
+
+// `Naraku::Program.new(enc, insns, strs, sets, repeats, num_atomics,
+// num_captures)`: `insns` is the opcodes and the three operands of each
+// instruction in a row, `strs` the strings (Strings), `sets` the ranges of
+// each set (`[first, last, first, last, ...]`), `repeats` the lower and the
+// upper bounds of each repetition in a row (`nil` for no upper bound).
+static VALUE program_initialize(
+  VALUE self,
+  VALUE enc,
+  VALUE insns,
+  VALUE strs,
+  VALUE sets,
+  VALUE repeats,
+  VALUE num_atomics,
+  VALUE num_captures
+) {
+  program_t* data = (program_t*)rb_check_typeddata(self, &program_type);
+  if (data->prog != NULL) {
+    rb_raise(rb_eNarakuError, "already initialized");
+  }
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  Check_Type(insns, T_ARRAY);
+  Check_Type(strs, T_ARRAY);
+  Check_Type(sets, T_ARRAY);
+  Check_Type(repeats, T_ARRAY);
+  if (RARRAY_LEN(insns) % 4 != 0 || RARRAY_LEN(repeats) % 2 != 0) {
+    rb_raise(rb_eArgError, "the instructions or the repetitions are cut");
+  }
+
+  size_t num_insns = (size_t)RARRAY_LEN(insns) / 4;
+  size_t num_strs = (size_t)RARRAY_LEN(strs);
+  size_t num_sets = (size_t)RARRAY_LEN(sets);
+  size_t num_repeats = (size_t)RARRAY_LEN(repeats) / 2;
+  VALUE insns_v, strs_v, sets_v, repeats_v;
+  ink_insn_t* insn_buf = ALLOCV_N(ink_insn_t, insns_v, num_insns);
+  ink_bytes_t* str_buf = ALLOCV_N(ink_bytes_t, strs_v, num_strs);
+  ink_code_set_t* set_buf = ALLOCV_N(ink_code_set_t, sets_v, num_sets);
+  ink_repeat_t* repeat_buf = ALLOCV_N(ink_repeat_t, repeats_v, num_repeats);
+  // The ranges of the sets, in Strings kept alive on the stack.
+  VALUE ranges_strs = rb_ary_new_capa((long)num_sets);
+
+  for (size_t i = 0; i < num_insns; i++) {
+    insn_buf[i].op = to_u32(RARRAY_AREF(insns, (long)(4 * i)));
+    for (size_t j = 0; j < 3; j++) {
+      insn_buf[i].args[j] = to_u32(RARRAY_AREF(insns, (long)(4 * i + 1 + j)));
+    }
+  }
+  for (size_t i = 0; i < num_strs; i++) {
+    VALUE s = RARRAY_AREF(strs, (long)i);
+    StringValue(s);
+    str_buf[i].bytes = (const uint8_t*)RSTRING_PTR(s);
+    str_buf[i].len = (size_t)RSTRING_LEN(s);
+  }
+  for (size_t i = 0; i < num_sets; i++) {
+    VALUE ranges = RARRAY_AREF(sets, (long)i);
+    Check_Type(ranges, T_ARRAY);
+    long n = RARRAY_LEN(ranges);
+    if (n % 2 != 0) {
+      rb_raise(rb_eArgError, "a range of a set is cut");
+    }
+    VALUE buf = rb_str_new(NULL, (long)((size_t)n * sizeof(uint32_t)));
+    rb_ary_push(ranges_strs, buf);
+    uint32_t* codes = (uint32_t*)(void*)RSTRING_PTR(buf);
+    for (long j = 0; j < n; j++) {
+      codes[j] = to_u32(RARRAY_AREF(ranges, j));
+    }
+    set_buf[i].ranges = codes;
+    set_buf[i].num_ranges = (size_t)n / 2;
+  }
+  for (size_t i = 0; i < num_repeats; i++) {
+    repeat_buf[i].min = to_u32(RARRAY_AREF(repeats, (long)(2 * i)));
+    VALUE max = RARRAY_AREF(repeats, (long)(2 * i + 1));
+    repeat_buf[i].max = NIL_P(max) ? INK_REPEAT_INFINITE : to_u32(max);
+  }
+
+  ink_program_desc_t desc = {
+    .insns = insn_buf,
+    .num_insns = num_insns,
+    .strs = str_buf,
+    .num_strs = num_strs,
+    .sets = set_buf,
+    .num_sets = num_sets,
+    .repeats = repeat_buf,
+    .num_repeats = num_repeats,
+    .num_atomics = NUM2SIZET(num_atomics),
+    .num_captures = NUM2SIZET(num_captures),
+  };
+  ink_program_t* prog;
+  nk_error_t err = ink_program_new(encoding, &desc, &prog);
+  ALLOCV_END(insns_v);
+  ALLOCV_END(strs_v);
+  ALLOCV_END(sets_v);
+  ALLOCV_END(repeats_v);
+  RB_GC_GUARD(strs);
+  RB_GC_GUARD(ranges_strs);
+  if (err != NK_SUCCESS) {
+    naraku_raise_error(err);
+  }
+  ink_matching_state_t* state;
+  err = ink_matching_state_new(&state);
+  if (err != NK_SUCCESS) {
+    ink_program_free(prog);
+    naraku_raise_error(err);
+  }
+  data->prog = prog;
+  data->state = state;
+  RB_OBJ_WRITE(self, &data->enc, enc);
+  return self;
+}
+
+typedef nk_error_t (*matching_fn)(
+  const ink_program_t*,
+  ink_matching_state_t*,
+  const uint8_t*,
+  size_t,
+  size_t,
+  size_t,
+  ink_match_t*,
+  bool*
+);
+
+// The match as `[[begin, end, begin, end or nil, ...], tried_at]`, or nil.
+static VALUE run_matching(VALUE self, matching_fn fn, VALUE string, VALUE pos, VALUE begin_of_matching) {
+  program_t* data = program_get(self);
+  StringValue(string);
+  size_t n = 2 * (ink_program_num_captures(data->prog) + 1);
+  VALUE buf_v;
+  size_t* captures = ALLOCV_N(size_t, buf_v, n);
+  ink_match_t match = {.captures = captures, .tried_at = 0};
+  bool matched;
+  nk_error_t err = fn(
+    data->prog,
+    data->state,
+    (const uint8_t*)RSTRING_PTR(string),
+    (size_t)RSTRING_LEN(string),
+    NUM2SIZET(pos),
+    NUM2SIZET(begin_of_matching),
+    &match,
+    &matched
+  );
+  RB_GC_GUARD(string);
+  if (err != NK_SUCCESS) {
+    ALLOCV_END(buf_v);
+    naraku_raise_error(err);
+  }
+  if (!matched) {
+    ALLOCV_END(buf_v);
+    return Qnil;
+  }
+  VALUE ranges = rb_ary_new_capa((long)n);
+  for (size_t i = 0; i < n; i++) {
+    rb_ary_push(ranges, captures[i] == INK_UNSET ? Qnil : SIZET2NUM(captures[i]));
+  }
+  ALLOCV_END(buf_v);
+  return rb_assoc_new(ranges, SIZET2NUM(match.tried_at));
+}
+
+/*
+ * call-seq:
+ *   search(string, start, begin_of_matching) -> [ranges, tried_at] or nil
+ *
+ * Searches the bytes of `string` from the byte `start` to their end: the
+ * match from the first position that matches, as `[ranges, tried_at]`, or
+ * `nil`. `ranges` is `[begin, end, begin, end, ...]`, the range of the whole
+ * match and then of each group (`nil` and `nil` for a group not set), in
+ * bytes, and `tried_at` the position the matching was tried from. `\G`
+ * matches at `begin_of_matching`. Raises `Naraku::Error` for an error of the
+ * matching (e.g., of its limits).
+ */
+static VALUE program_search(VALUE self, VALUE string, VALUE start, VALUE begin_of_matching) {
+  return run_matching(self, ink_search, string, start, begin_of_matching);
+}
+
+static VALUE program_match_at(VALUE self, VALUE string, VALUE pos, VALUE begin_of_matching) {
+  return run_matching(self, ink_match_at, string, pos, begin_of_matching);
+}
+
+static VALUE program_num_captures(VALUE self) {
+  return SIZET2NUM(ink_program_num_captures(program_get(self)->prog));
+}
+
+static VALUE program_encoding(VALUE self) {
+  return program_get(self)->enc;
+}
+
+// `[[name, [kind, ...]], ...]` by the opcodes.
+static VALUE insns_table(void) {
+  size_t count = ink_insn_count();
+  VALUE table = rb_ary_new_capa((long)count);
+  for (size_t op = 0; op < count; op++) {
+    size_t n = ink_insn_num_operands(op);
+    VALUE kinds = rb_ary_new_capa((long)n);
+    for (size_t i = 0; i < n; i++) {
+      rb_ary_push(kinds, ID2SYM(rb_intern(ink_insn_operand_kind(op, i))));
+    }
+    rb_ary_push(table, rb_assoc_new(ID2SYM(rb_intern(ink_insn_name(op))), rb_ary_freeze(kinds)));
+  }
+  return rb_ary_freeze(table);
+}
+
+void Init_naraku_engine(void) {
+  /*
+   * A program of the matching, which the compiler makes of a pattern for an
+   * encoding (`Naraku::Compiler.compile`). Its matchings run on the bytes of a
+   * string by the virtual machine, which backtracks, or, when the program has
+   * an NFA, by the Pike VM and the DFA of the NFA.
+   */
+  naraku_cProgram = rb_define_class_under(rb_mNaraku, "Program", rb_cObject);
+  rb_define_alloc_func(naraku_cProgram, program_alloc);
+  rb_define_method(naraku_cProgram, "initialize", program_initialize, 7);
+  rb_define_method(naraku_cProgram, "search", program_search, 3);
+  rb_define_method(naraku_cProgram, "match_at", program_match_at, 3);
+  rb_define_method(naraku_cProgram, "num_captures", program_num_captures, 0);
+  rb_define_method(naraku_cProgram, "encoding", program_encoding, 0);
+  rb_define_const(naraku_cProgram, "INSNS", insns_table());
+}

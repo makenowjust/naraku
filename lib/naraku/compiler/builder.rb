@@ -1,0 +1,207 @@
+# frozen_string_literal: true
+
+module Naraku
+  class Compiler
+    # Makes the IR of a tree of the parser (`Naraku::Parser#parse`) for an
+    # encoding: the settings of each node applied, the names resolved, and
+    # the nodes that read one character made sets of characters.
+    #
+    # `build(node, block)` adds the node to the block where the matching is,
+    # and returns the block where it goes on after the node.
+    class Builder
+      NEWLINE_CODES = [0x0A, 0x0B, 0x0C, 0x0D].freeze
+      UNICODE_NEWLINE_CODES = [0x85, 0x2028, 0x2029].freeze
+
+      # The instructions of the assertions that read no set.
+      ASSERTION_OPS = {
+        begin_of_line: :begin_line, end_of_line: :end_line, begin_of_string: :begin_string,
+        end_of_string_strict: :end_string, end_of_string_loose: :end_string_loose,
+        begin_of_matching: :begin_matching
+      }.freeze
+
+      def initialize(enc, errors)
+        @enc = enc
+        @errors = errors
+        @names = Names.new(enc, errors)
+        @char_sets = CharSets.new(enc, @names, errors)
+        @ir = IR.new
+        @region = nil
+      end
+
+      def build_pattern(tree, num_captures)
+        @ir.num_captures = num_captures
+        entry = @ir.new_block
+        @region = @ir.new_region(:pattern, nil, entry)
+        last = build(tree, entry)
+        @ir.terminate(last, [:match])
+        @ir
+      end
+
+      private
+
+      def build(node, block)
+        return block if node.nil?
+
+        case node[:type]
+        when :literal then build_literal(node, block)
+        when :char_name then build_literal(literal_of(node), block)
+        when :char_type
+          @ir.add_op(block, [:set, @ir.set(@char_sets.of_node(node))])
+          block
+        when :char_prop, :char_class then build_char_set(node, block)
+        when :dot
+          @ir.add_op(block, node[:allows_newline] ? [:any] : [:any_but_newline])
+          block
+        when :newline then build_newline(block)
+        when :assertion then build_assertion(node, block)
+        when :quantifier then build_quantifier(node, block)
+        when :capture then build_capture(node, block)
+        when :group then build(node[:child], block)
+        when :atomic then atomic(block) { build(node[:child], it) }
+        when :concat then build_concat(node[:children], block)
+        when :alt then build_alt(node[:children], block)
+        else raise NotImplementedError, "node #{node[:type]}"
+        end
+      end
+
+      # ----------------------------------------------------------------------
+      # Characters
+      # ----------------------------------------------------------------------
+
+      def build_literal(node, block)
+        raise NotImplementedError, 'literals under i' if node[:is_ignore_case]
+
+        @ir.add_op(block, [:str, @ir.str(node[:buf])])
+        block
+      end
+
+      # `\N{...}` out of a class: a literal of its characters.
+      def literal_of(node)
+        _, codes = @names.char_name(node, node[:charset_mode], node[:string_escapes])
+        node.merge(type: :literal, buf: codes.map { @enc.encode(it) }.join.b)
+      end
+
+      def build_char_set(node, block)
+        raise NotImplementedError, 'sets under (*class_sets)' if node[:class_sets]
+        raise NotImplementedError, 'sets under i' if node[:is_ignore_case]
+
+        @ir.add_op(block, [:set, @ir.set(@char_sets.of_node(node))])
+        block
+      end
+
+      # `\R`: CR LF, or one of the newlines; atomic (CR LF is not given back).
+      def build_newline(block)
+        crlf = @enc.encode(0x0D) + @enc.encode(0x0A)
+        codes = NEWLINE_CODES + (@enc.unicode? ? UNICODE_NEWLINE_CODES : [])
+        newlines = CodeRanges.normalize(codes.map { [it, it] })
+        atomic(block) do |b|
+          alt(b, [
+                lambda { |x|
+                  @ir.add_op(x, [:str, @ir.str(crlf)])
+                  x
+                },
+                lambda { |x|
+                  @ir.add_op(x, [:set, @ir.set(newlines)])
+                  x
+                },
+              ])
+        end
+      end
+
+      # ----------------------------------------------------------------------
+      # Assertions
+      # ----------------------------------------------------------------------
+
+      def build_assertion(node, block)
+        type = node[:assertion_type]
+        if (kind = ASSERTION_OPS[type])
+          @ir.add_op(block, [:assert, kind])
+        elsif %i[word_boundary non_word_boundary].include?(type)
+          word = @ir.set(@char_sets.word(node[:charset_mode], node[:is_ascii_only]))
+          @ir.add_op(block, [type == :word_boundary ? :word_boundary : :not_word_boundary, word])
+        else
+          raise NotImplementedError, "assertion #{type}"
+        end
+        block
+      end
+
+      # ----------------------------------------------------------------------
+      # Structures
+      # ----------------------------------------------------------------------
+
+      def build_concat(children, block)
+        children.reduce(block) { |b, child| build(child, b) }
+      end
+
+      def build_alt(children, block)
+        alt(block, children.map { |child| ->(b) { build(child, b) } })
+      end
+
+      # The branches (each a lambda that builds from its block and returns
+      # where it goes on) in the order of the priority, joined after them.
+      def alt(block, branches)
+        join = @ir.new_block
+        entries = branches.map do |branch|
+          entry = @ir.new_block
+          @ir.terminate(branch.call(entry), [:goto, join])
+          entry
+        end
+        @ir.terminate(block, [:split, entries])
+        join
+      end
+
+      def atomic(block)
+        index = @ir.new_atomic
+        @ir.add_op(block, [:atomic_begin, index])
+        last = within(:atomic, block, index) { yield block }
+        @ir.add_op(last, [:atomic_end, index])
+        last
+      end
+
+      def build_capture(node, block)
+        num = node[:capture_num]
+        return build(node[:child], block) unless num.positive?
+
+        @ir.add_op(block, [:capture_begin, num])
+        last = within(:capture, block, num) { build(node[:child], block) }
+        @ir.add_op(last, [:capture_end, num])
+        last
+      end
+
+      # A greedy or a reluctant repetition, or a possessive one (atomic, as
+      # the greedy one).
+      def build_quantifier(node, block)
+        return atomic(block) { repeat(node, it, true) } if node[:quantifier_type] == :possessive
+
+        repeat(node, block, node[:quantifier_type] == :greedy)
+      end
+
+      def repeat(node, block, greedy)
+        min = node[:min]
+        max = node[:max]
+        index = @ir.new_repeat(min, max)
+        # A repetition from 0 without an upper bound does not count its
+        # iterations.
+        @ir.add_op(block, [:repeat_init, index]) unless min.zero? && max.nil?
+        head = @ir.new_block
+        @ir.terminate(block, [:goto, head])
+        body = @ir.new_block
+        exit = @ir.new_block
+        within(:repeat, head, index) do
+          last = build(node[:child], body)
+          @ir.terminate(last, [:repeat_end, index, head, exit])
+        end
+        @ir.terminate(head, [:repeat, index, greedy, body, exit])
+        exit
+      end
+
+      def within(kind, entry, data)
+        parent = @region
+        @region = @ir.new_region(kind, parent, entry, data)
+        yield
+      ensure
+        @region = parent
+      end
+    end
+  end
+end

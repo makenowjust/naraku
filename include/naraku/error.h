@@ -74,6 +74,8 @@ typedef enum nk_error {
   NK_ERR_INVALID_CASE_FOLD = 201,
   /** The form of a normalization is not a value of `nk_normalization_form_t`. */
   NK_ERR_INVALID_NORMALIZATION_FORM = 202,
+  /** A program of the matching that its verifier rejects. */
+  NK_ERR_INVALID_PROGRAM = 203,
 
   // ============================================================================
   //

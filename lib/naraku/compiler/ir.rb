@@ -1,0 +1,118 @@
+# frozen_string_literal: true
+
+module Naraku
+  class Compiler
+    # The intermediate representation of a pattern compiled for an encoding:
+    # blocks of operations, which keep the concatenations, joined by their
+    # terminators. A block runs its operations in order (each may fail),
+    # then its terminator moves to other blocks.
+    #
+    # The parts are in arrays, and refer to each other by their indices.
+    #
+    # Operations (arrays, the kind first):
+    #
+    # - `[:str, str]`: reads the bytes of the string `str`;
+    # - `[:set, set]`: reads a character of the set `set`;
+    # - `[:any]`, `[:any_but_newline]`: reads a character (other than the
+    #   newline);
+    # - `[:assert, kind]`: `kind` of `ASSERTIONS`;
+    # - `[:word_boundary, set]`, `[:not_word_boundary, set]`;
+    # - `[:capture_begin, group]`, `[:capture_end, group]`;
+    # - `[:repeat_init, repeat]`;
+    # - `[:atomic_begin, atomic]`, `[:atomic_end, atomic]`.
+    #
+    # Terminators:
+    #
+    # - `[:goto, block]`;
+    # - `[:split, [block, ...]]`: the blocks in the order of the priority;
+    # - `[:repeat, repeat, greedy, body, exit]`: the head of a repetition (see
+    #   `REPEAT_GREEDY` and `REPEAT_LAZY` of tools/lib/engine_insns.rb);
+    # - `[:repeat_end, repeat, head, exit]`: the end of an iteration;
+    # - `[:match]`, `[:fail]`.
+    #
+    # Regions: the nesting of the structures of the pattern (`kind`, the
+    # region that encloses it, and the blocks where it begins and where it
+    # goes on after it), for the analyses.
+    class IR # :nodoc:
+      ASSERTIONS = %i[begin_line end_line begin_string end_string end_string_loose begin_matching].freeze
+
+      Block = Struct.new(:ops, :term)
+      Region = Struct.new(:kind, :parent, :entry, :exit, :data)
+
+      attr_reader :blocks, :regions, :strs, :sets, :repeats
+      attr_accessor :num_atomics, :num_captures
+
+      def initialize
+        @blocks = []
+        @regions = []
+        @strs = []
+        @str_index = {}
+        @sets = []
+        @set_index = {}
+        @repeats = []
+        @num_atomics = 0
+        @num_captures = 0
+      end
+
+      def new_block
+        @blocks << Block.new([], nil)
+        @blocks.size - 1
+      end
+
+      def add_op(block, op) = @blocks[block].ops << op
+
+      def terminate(block, term)
+        raise ArgumentError, "the block #{block} is terminated" if @blocks[block].term
+
+        @blocks[block].term = term
+      end
+
+      def new_region(kind, parent, entry, data = nil)
+        @regions << Region.new(kind, parent, entry, nil, data)
+        @regions.size - 1
+      end
+
+      # The index of the string `bytes` (the same strings are one).
+      def str(bytes)
+        bytes = bytes.b.freeze
+        @str_index[bytes] ||= (@strs << bytes).size - 1
+      end
+
+      # The index of the set of the code ranges `ranges`.
+      def set(ranges)
+        key = ranges.map { it.dup.freeze }.freeze
+        @set_index[key] ||= (@sets << key).size - 1
+      end
+
+      def new_repeat(min, max)
+        @repeats << [min, max]
+        @repeats.size - 1
+      end
+
+      def new_atomic
+        @num_atomics += 1
+        @num_atomics - 1
+      end
+
+      # A text of the blocks, for the tests and the debugging.
+      def dump
+        @blocks.each_with_index.map do |block, i|
+          ops = block.ops.map { it.join(' ') }
+          "B#{i}: #{[*ops, block.term&.then { dump_term(it) }].compact.join('; ')}"
+        end.join("\n")
+      end
+
+      private
+
+      def dump_term(term)
+        case term[0]
+        when :goto then "goto B#{term[1]}"
+        when :split then "split #{term[1].map { "B#{it}" }.join(', ')}"
+        when :repeat then "repeat #{term[1]} #{term[2] ? 'greedy' : 'lazy'} body B#{term[3]} exit B#{term[4]}"
+        when :repeat_end then "repeat_end #{term[1]} head B#{term[2]} exit B#{term[3]}"
+        else term.join(' ')
+        end
+      end
+    end
+  end
+end

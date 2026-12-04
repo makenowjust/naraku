@@ -13,6 +13,8 @@ require_relative 'naraku/limits'
 require_relative 'naraku/encoding'
 require_relative 'naraku/node'
 require_relative 'naraku/parse'
+require_relative 'naraku/compiler'
+require_relative 'naraku/regexp'
 
 # Naraku, the regular expression engine, as a CRuby extension (the entry
 # point of the tests in Ruby): the parser of the patterns (`Naraku.parse`,

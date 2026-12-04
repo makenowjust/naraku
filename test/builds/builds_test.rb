@@ -196,7 +196,7 @@ class BuildsTest < Minitest::Test
   # root of the repository.
   def listed_sources
     lists = variables('encoding_sources', 'SOURCES', 'NARAKU_COMMON_SOURCES', 'ENCODING_SOURCES', 'NARAKU_SYNTAX_SOURCES',
-                      'NARAKU_PRISM_SOURCES')
+                      'NARAKU_PRISM_SOURCES', 'NARAKU_ENGINE_SOURCES')
     sources = lists.delete('SOURCES').map { from_root(directory('encoding_sources'), it) }
     refute_empty sources
     [sources, lists.values.flatten]

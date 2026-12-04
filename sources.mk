@@ -25,6 +25,8 @@
 #   literals (naraku_prism.h), on the common sources and the sources of the
 #   parser, with copies of the sets of the codes that begin a constant name
 #   of the compat charsets (no source of an encoding).
+# - NARAKU_ENGINE_SOURCES: the matching (naraku/internal/engine.h), on the
+#   common sources.
 # - NARAKU_INIT_ENCODINGS: the encodings that point to the data of the common
 #   sources (the Unicode charsets, and the compat charset of ASCII and its
 #   case mapping of strings), which may be in another library: under
@@ -128,6 +130,10 @@ NARAKU_PRISM_SOURCES = \
 	src/prism/others.c \
 	src/prism/prism.c \
 	src/prism/regexp.c
+
+NARAKU_ENGINE_SOURCES = \
+	src/engine/program.c \
+	src/engine/vm.c
 
 NARAKU_INIT_ENCODINGS = \
 	ascii_8bit \

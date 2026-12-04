@@ -1,0 +1,231 @@
+# frozen_string_literal: true
+
+module Naraku
+  # A match: the range of the whole match, and of each group (`nil` if the
+  # group is not set), in bytes, and the position the matching was tried
+  # from (`tried_at`). `names` has the numbers of the groups of each name.
+  Match = Data.define(:range, :captures, :tried_at, :names) do
+    # The range of the group `group` (a number, 0 for the whole match, or a
+    # name, see `number_of`): `[begin, end]` in bytes, or `nil` if the group
+    # is not set.
+    def [](group)
+      num = number_of(group)
+      num.zero? ? range : captures[num]
+    end
+
+    # The beginning of the range of the group `group` (as `[]` takes it), or
+    # `nil` if the group is not set.
+    def begin(group = 0) = self[group]&.first
+
+    # The end of the range of the group `group` (as `[]` takes it), or `nil`
+    # if the group is not set.
+    def end(group = 0) = self[group]&.last
+
+    # `[[begin, end], [begin, end] or nil, ...]`, the whole match first.
+    def to_a = [range] + captures[1..]
+
+    # The number of a group by its number or its name: of the groups of a
+    # name, the one of the largest number that is set, or the largest one.
+    def number_of(group)
+      return group if group.is_a?(Integer)
+
+      nums = names.fetch(group.to_s.b) { raise IndexError, "undefined group name reference: #{group}" }
+      nums.rfind { captures[it] } || nums.last
+    end
+  end
+
+  # A string cannot be matched to a pattern in its encoding.
+  class IncompatibleEncoding < Error; end
+
+  # A pattern, parsed and compiled for its encoding, and searched in strings
+  # by the virtual machine.
+  #
+  # The encoding of a pattern is fixed by who made it (`fixed_encoding`, as
+  # the flags `u`, `e` and `s` of Ruby fix it), or by the pattern itself when
+  # its encoding is not ASCII compatible, or it cannot be compiled for
+  # US-ASCII (some character it reads as it is written is out of ASCII, or
+  # some of its names are not of the charset of US-ASCII). A pattern of an
+  # encoding without the codes of Unicode that writes characters out of ASCII
+  # by Unicode escapes is one of UTF-8, its encoding fixed.
+  #
+  # A pattern whose encoding is not fixed is of no encoding of its own: its
+  # encoding (`enc`) is US-ASCII, and it is compiled for the encoding of each
+  # ASCII compatible string it is matched to.
+  class Regexp
+    # `NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`.
+    ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING = 334
+
+    # The error codes that an escape of bytes or of a code out of ASCII gives
+    # in US-ASCII.
+    ERRS_OF_NON_ASCII_ESCAPES = [320, 321, 335, 336].freeze
+
+    # The encoding of the pattern (US-ASCII for a pattern whose encoding is
+    # not fixed), the number of its capture groups, and the numbers of the
+    # groups of each name (by the bytes of the name).
+    attr_reader :enc, :num_capture_groups, :names
+
+    def initialize(pattern, enc, fixed_encoding: false, no_encoding: false, **parser_options)
+      enc, fixed_encoding = parse(pattern.b, enc, fixed_encoding, no_encoding, parser_options)
+      @num_capture_groups = @parser.num_capture_groups
+      entries = @parser.capture_entries
+      @names = @parser.capture_names_map.to_h { |name, index| [name.b.freeze, entries[index][:capture_nums].sort.freeze] }
+                                        .freeze
+      @fixed_encoding = fixed_encoding || !enc.ascii_compatible? || !compiles_for_ascii?
+      @enc = @fixed_encoding ? enc : Encoding::US_ASCII
+      @programs = { @enc => compile(@enc) }
+    end
+
+    # Whether the encoding of the pattern is fixed (see the class).
+    def fixed_encoding? = @fixed_encoding
+
+    # The program for `enc` (for the tests).
+    def program(enc = @enc) = @programs[enc] ||= compile(enc) # :nodoc:
+
+    # The match of `string` in the encoding `enc` from `pos` exactly, or
+    # `nil`. `\G` matches at `begin_of_matching`.
+    def match_at(string, enc, pos, begin_of_matching: pos)
+      to_match(program_for(string, enc).match_at(string.b, pos, begin_of_matching))
+    end
+
+    # Searches `string` in the encoding `enc` from `start` to its end: the
+    # match from the first position that matches. `\G` matches at `start`.
+    def search(string, enc, start = 0, direction: :forward)
+      raise NotImplementedError, 'the backward search' unless direction == :forward
+
+      to_match(program_for(string, enc).search(string.b, start, start))
+    end
+
+    # The successive matches of `string` in the encoding `enc` from `start`,
+    # as `gsub`, `scan` and `split` take them (an Enumerator without a
+    # block). Each search begins where the previous match ended; after a match
+    # that read nothing, one character after it. A match of the same range
+    # as the previous one is not taken. `\G` matches where the previous match
+    # ended.
+    def matches(string, enc, start = 0)
+      return enum_for(__method__, string, enc, start) unless block_given?
+
+      prog = program_for(string, enc)
+      bytes = string.b
+      begin_of_matching = start
+      previous = nil
+      while (match = to_match(prog.search(bytes, start, begin_of_matching)))
+        yield match unless match.range == previous
+        previous = match.range
+        begin_of_matching = match.end
+        if match.end == match.tried_at
+          break if match.end == bytes.bytesize
+
+          start = match.end + char_length(enc, bytes, match.end)
+        else
+          start = match.end
+        end
+      end
+    end
+
+    private
+
+    # Parses the pattern in `enc`. In an encoding without the codes of
+    # Unicode, a Unicode escape of a character out of ASCII makes the pattern
+    # one of UTF-8, its encoding fixed, unless its encoding is fixed or of no
+    # encoding, or it writes other characters out of ASCII. Returns the
+    # encoding and whether it is fixed.
+    def parse(pattern, enc, fixed_encoding, no_encoding, parser_options)
+      @parser = Parser.new(enc, pattern, **parser_options)
+      @tree = @parser.parse
+      [enc, fixed_encoding]
+    rescue ParseError => e
+      raise unless e.error_code == ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING && !fixed_encoding && !no_encoding &&
+                   non_ascii_only_by_unicode_escapes?(pattern, parser_options)
+
+      @parser = Parser.new(Encoding::UTF_8, pattern, **parser_options)
+      @tree = @parser.parse
+      [Encoding::UTF_8, true]
+    end
+
+    def non_ascii_only_by_unicode_escapes?(pattern, parser_options)
+      return false unless pattern.bytes.all? { it < 0x80 }
+
+      parser = Parser.new(Encoding::US_ASCII, pattern, **parser_options)
+      begin
+        parser.parse_light(true)
+      rescue ParseError
+        nil
+      end
+      parser.errors.none? { ERRS_OF_NON_ASCII_ESCAPES.include?(it[:error]) }
+    end
+
+    def compile(enc) = Compiler.compile(@parser, @tree, enc)
+
+    # Whether the pattern compiles for US-ASCII, reading ASCII only: the
+    # characters, the ranges and the strings it writes, and the characters of
+    # its names.
+    def compiles_for_ascii?
+      compile(Encoding::US_ASCII)
+      ascii_only?(@tree)
+    rescue ParseError
+      false
+    end
+
+    def ascii_only?(node)
+      return true if node.nil?
+
+      case node[:type]
+      when :literal then return false unless node[:buf].b.bytes.all? { it < 0x80 }
+      when :char_name then return false unless node[:name] && char_name_codes(node).all? { it < 0x80 }
+      when :char_class then return false unless ascii_only_expr?(node[:expr], node)
+      end
+      %i[child yes_child no_child].all? { ascii_only?(node[it]) } && (node[:children] || []).all? { ascii_only?(it) }
+    end
+
+    def ascii_only_expr?(expr, node)
+      case expr[:type]
+      when :code then expr[:code] < 0x80
+      when :range then range_end_code(expr, :end, node) < 0x80
+      when :char_name then char_name_codes(expr, node).all? { it < 0x80 }
+      when :complement then ascii_only_expr?(expr[:child], node)
+      when :string, :union, :intersection, :difference, :symmetric_difference
+        expr[:children].all? { ascii_only_expr?(it, node) }
+      else true
+      end
+    end
+
+    # The codes of a name of `\N{...}` in US-ASCII (an error if it has none).
+    def char_name_codes(written, node = written)
+      ascii_names.char_name(written, node[:charset_mode], node[:string_escapes])[1]
+    end
+
+    def range_end_code(range, which, node)
+      return range[:"#{which}_code"] unless range[:"#{which}_name"]
+
+      ascii_names.range_end(range, which, node[:charset_mode], node[:string_escapes])
+    end
+
+    def ascii_names
+      @ascii_names ||= Compiler::Names.new(Encoding::US_ASCII, Compiler.new(@parser, Encoding::US_ASCII))
+    end
+
+    # The program for the encoding the string is matched in (as `re.c`
+    # decides it).
+    def program_for(string, enc)
+      raise TypeError, "not a String: #{string.class}" unless string.is_a?(String)
+      raise TypeError, "not a Naraku::Encoding: #{enc.class}" unless enc.is_a?(Encoding)
+      return @programs[enc] ||= compile(enc) if enc == @enc || (!@fixed_encoding && enc.ascii_compatible?)
+      return @programs.fetch(@enc) if @enc.ascii_compatible? && enc.ascii_compatible? && string.b.bytes.all? { it < 0x80 }
+
+      raise IncompatibleEncoding, "a pattern of #{@enc.name} and a string of #{enc.name}"
+    end
+
+    def to_match(result)
+      return nil unless result
+
+      ranges, tried_at = result
+      pairs = ranges.each_slice(2).map { |b, e| b && [b, e].freeze }
+      Match.new(range: pairs[0], captures: [nil, *pairs[1..]].freeze, tried_at:, names: @names)
+    end
+
+    def char_length(enc, bytes, pos)
+      _, len, = enc.next_char(bytes.byteslice(pos, bytes.bytesize - pos))
+      len
+    end
+  end
+end

@@ -1,0 +1,714 @@
+// The virtual machine of the matching: a backtracking machine that runs a
+// program (naraku/internal/engine.h) from a position of a string.
+//
+// It keeps the current position, the registers, the stack of the choices to
+// come back to, and the trail. A choice is an instruction and a position to
+// come back to, with the height of the trail when it was pushed. The trail
+// logs the changes of the registers: each change pushes the value before it,
+// and coming back to a choice undoes the changes logged after it, so that the
+// registers are again as they were when the choice was pushed.
+//
+// The registers:
+//
+// - the ranges of the groups (`INK_UNSET` for a group that is not set), the
+//   whole match first;
+// - the position where each group was entered (for the range it gets when
+//   it is left);
+// - of each repetition, the number of its iterations, and where its current
+//   optional iteration began (the position, and the height of the trail);
+// - of each atomic group, the height of the stack of the choices when it was
+//   entered.
+//
+// The instructions are dispatched by the addresses of their labels (token
+// threading) with GCC and Clang, and by a `switch` otherwise (or with
+// NARAKU_VM_SWITCH).
+
+#include <naraku/internal/allocator.h>
+#include <naraku/internal/engine.h>
+#include <naraku/scheme.h>
+
+#include "generated/insns.h"
+
+#include <string.h>
+
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(NARAKU_VM_SWITCH)
+#define VM_THREADED 1
+// The addresses of the labels are an extension of GCC and Clang.
+#if defined(__clang__)
+#pragma clang diagnostic ignored "-Wgnu-label-as-value"
+#endif
+#pragma GCC diagnostic ignored "-Wpedantic"
+#else
+#define VM_THREADED 0
+#endif
+
+// ============================================================================
+//
+// The state
+//
+// ============================================================================
+
+typedef struct {
+  uint32_t pc;
+  size_t pos;
+  size_t trail;
+} choice_t;
+
+// The kinds of the entries of the trail.
+typedef enum {
+  // A group was entered: `index` the group, `a` and `b` its range before, `c`
+  // where it was entered before.
+  TRAIL_CAPTURE_ENTER,
+  // A group was set: `index` the group, `a` and `b` its range before.
+  TRAIL_CAPTURE,
+  // An optional iteration of a repetition began: `index` the repetition, `a`
+  // and `b` where the previous one began (the position, the height of the
+  // trail).
+  TRAIL_LOOP,
+  // The number of the iterations of a repetition changed: `index` the
+  // repetition, `a` the number before.
+  TRAIL_COUNT,
+} trail_kind_t;
+
+typedef struct {
+  uint32_t kind;
+  uint32_t index;
+  size_t a;
+  size_t b;
+  size_t c;
+} trail_t;
+
+struct ink_matching_state {
+  choice_t* choices;
+  size_t choices_cap;
+  trail_t* trail;
+  size_t trail_cap;
+  size_t* regs;
+  size_t regs_cap;
+};
+
+#define INITIAL_CAP 64
+
+nk_error_t ink_matching_state_new(ink_matching_state_t** out) {
+  ink_matching_state_t* state = NARAKU_XMALLOC(sizeof(ink_matching_state_t));
+  if (state == NULL) {
+    *out = NULL;
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  memset(state, 0, sizeof(*state));
+  *out = state;
+  return NK_SUCCESS;
+}
+
+void ink_matching_state_free(ink_matching_state_t* state) {
+  if (state == NULL) {
+    return;
+  }
+  NARAKU_XFREE_SIZED(state->choices, state->choices_cap * sizeof(choice_t));
+  NARAKU_XFREE_SIZED(state->trail, state->trail_cap * sizeof(trail_t));
+  NARAKU_XFREE_SIZED(state->regs, state->regs_cap * sizeof(size_t));
+  NARAKU_XFREE_SIZED(state, sizeof(*state));
+}
+
+// Grows the array `*items` of `*cap` items of `size` bytes to hold at least
+// one more.
+static nk_error_t grow(void** items, size_t* cap, size_t size) {
+  size_t new_cap = *cap == 0 ? INITIAL_CAP : *cap * 2;
+  if (new_cap < *cap || new_cap > SIZE_MAX / size) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  void* grown = NARAKU_XREALLOC_SIZED(*items, new_cap * size, *cap * size);
+  if (grown == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  *items = grown;
+  *cap = new_cap;
+  return NK_SUCCESS;
+}
+
+// The layout of the registers of a program.
+typedef struct {
+  size_t caps;
+  size_t starts;
+  size_t counts;
+  size_t loop_pos;
+  size_t loop_trail;
+  size_t atomics;
+  size_t total;
+} reg_layout_t;
+
+static bool reg_layout(const ink_program_t* prog, reg_layout_t* layout) {
+  size_t groups = prog->num_captures + 1;
+  size_t reps = prog->num_repeats;
+  if (groups == 0 || groups > SIZE_MAX / 8 || reps > SIZE_MAX / 8 || prog->num_atomics > SIZE_MAX / 8) {
+    return false;
+  }
+  layout->caps = 0;
+  layout->starts = 2 * groups;
+  layout->counts = layout->starts + groups;
+  layout->loop_pos = layout->counts + reps;
+  layout->loop_trail = layout->loop_pos + reps;
+  layout->atomics = layout->loop_trail + reps;
+  layout->total = layout->atomics + prog->num_atomics;
+  return layout->total <= SIZE_MAX / sizeof(size_t);
+}
+
+// ============================================================================
+//
+// Characters
+//
+// ============================================================================
+
+#define NEWLINE 0x0A
+
+// Reads the character at `pos` (before `len`): returns its code, and its
+// length in `*clen`. An invalid one is read as the scheme reads it (as a code
+// of 0).
+static inline uint32_t read_char(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t pos, size_t* clen) {
+  if (ascii && str[pos] < 0x80) {
+    *clen = 1;
+    return str[pos];
+  }
+  nk_char_t c =
+    s == NK_SCHEME_UTF_8 ? nk_scheme_utf_8_next_inline(str + pos, len - pos) : nk_scheme_next(s, str + pos, len - pos);
+  *clen = c.len;
+  return c.code;
+}
+
+// The code of the character that ends at `pos` (after 0).
+static inline uint32_t char_before(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t pos) {
+  size_t head = nk_scheme_char_head_inline(s, str, len, pos - 1);
+  size_t clen;
+  return read_char(s, ascii, str, len, head, &clen);
+}
+
+static inline bool set_has(const ink_code_set_t* set, uint32_t c) {
+  if (c < 0x80) {
+    return (set->ascii[c >> 5] >> (c & 31)) & 1;
+  }
+  size_t lo = 0;
+  size_t hi = set->num_ranges;
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (c < set->ranges[2 * mid]) {
+      hi = mid;
+    } else if (c > set->ranges[2 * mid + 1]) {
+      lo = mid + 1;
+    } else {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Whether the character before `pos`, and the one after it, are of `word`
+// (an end of the string is not).
+static inline bool
+word_boundary(const ink_code_set_t* word, nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t pos) {
+  bool before = pos > 0 && set_has(word, char_before(s, ascii, str, len, pos));
+  size_t clen;
+  bool after = pos < len && set_has(word, read_char(s, ascii, str, len, pos, &clen));
+  return before != after;
+}
+
+// ============================================================================
+//
+// The machine
+//
+// ============================================================================
+
+typedef enum {
+  RUN_MATCH,
+  RUN_NO_MATCH,
+} run_result_t;
+
+#define ARG(NAME, OPERAND) (pc->args[INK_ARG_##NAME##_##OPERAND])
+
+// Runs the program from `start`. On a match, the registers of the groups
+// hold the match.
+static nk_error_t run(
+  const ink_program_t* prog,
+  ink_matching_state_t* st,
+  const reg_layout_t* layout,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t begin_of_matching,
+  run_result_t* result
+) {
+  nk_scheme_t s = prog->enc->scheme;
+  bool ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+  const ink_insn_t* insns = prog->insns;
+  const ink_insn_t* pc = insns;
+  size_t pos = start;
+  size_t* regs = st->regs;
+  size_t* caps = regs + layout->caps;
+  size_t* starts = regs + layout->starts;
+  size_t* counts = regs + layout->counts;
+  size_t* loop_pos = regs + layout->loop_pos;
+  size_t* loop_trail = regs + layout->loop_trail;
+  size_t* atomics = regs + layout->atomics;
+  size_t ctop = 0;
+  size_t ttop = 0;
+  nk_error_t err = NK_SUCCESS;
+
+  for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {
+    caps[i] = INK_UNSET;
+  }
+  for (size_t i = 0; i <= prog->num_captures; i++) {
+    starts[i] = start;
+  }
+  for (size_t i = 0; i < prog->num_repeats; i++) {
+    counts[i] = 0;
+    loop_pos[i] = INK_UNSET;
+    loop_trail[i] = 0;
+  }
+  for (size_t i = 0; i < prog->num_atomics; i++) {
+    atomics[i] = 0;
+  }
+
+#define PUSH_CHOICE(target, at)                                                                                       \
+  do {                                                                                                                \
+    if (                                                                                                              \
+      ctop == st->choices_cap && (err = grow((void**)&st->choices, &st->choices_cap, sizeof(choice_t))) != NK_SUCCESS \
+    ) {                                                                                                               \
+      goto error;                                                                                                     \
+    }                                                                                                                 \
+    st->choices[ctop].pc = (target);                                                                                  \
+    st->choices[ctop].pos = (at);                                                                                     \
+    st->choices[ctop].trail = ttop;                                                                                   \
+    ctop++;                                                                                                           \
+  } while (0)
+
+#define PUSH_TRAIL(k, i, va, vb, vc)                                                                                \
+  do {                                                                                                              \
+    if (ttop == st->trail_cap && (err = grow((void**)&st->trail, &st->trail_cap, sizeof(trail_t))) != NK_SUCCESS) { \
+      goto error;                                                                                                   \
+    }                                                                                                               \
+    st->trail[ttop].kind = (k);                                                                                     \
+    st->trail[ttop].index = (i);                                                                                    \
+    st->trail[ttop].a = (va);                                                                                       \
+    st->trail[ttop].b = (vb);                                                                                       \
+    st->trail[ttop].c = (vc);                                                                                       \
+    ttop++;                                                                                                         \
+  } while (0)
+
+#if VM_THREADED
+#define INSN_LABEL(NAME, name, n, k0, k1, k2) &&L_##NAME,
+  static const void* const labels[INK_OP_COUNT] = {INK_INSNS(INSN_LABEL)};
+#undef INSN_LABEL
+#define INSN(NAME) L_##NAME:
+#define DISPATCH() goto* labels[pc->op]
+#define VM_BEGIN {
+#define VM_END }
+#else
+#define INSN(NAME) case INK_OP_##NAME:
+#define DISPATCH() goto dispatch
+#define VM_BEGIN \
+  dispatch:      \
+  switch (pc->op) {
+#define VM_END \
+  default:     \
+    goto fail; \
+    }
+#endif
+#define NEXT()  \
+  do {          \
+    pc++;       \
+    DISPATCH(); \
+  } while (0)
+
+  DISPATCH();
+  VM_BEGIN
+
+  INSN(MATCH) {
+    caps[0] = start;
+    caps[1] = pos;
+    *result = RUN_MATCH;
+    return NK_SUCCESS;
+  }
+
+  INSN(FAIL) {
+    goto fail;
+  }
+
+  INSN(JUMP) {
+    pc = insns + ARG(JUMP, TARGET);
+    DISPATCH();
+  }
+
+  INSN(PUSH) {
+    PUSH_CHOICE(ARG(PUSH, TARGET), pos);
+    NEXT();
+  }
+
+  INSN(STR) {
+    const ink_bytes_t* bytes = &prog->strs[ARG(STR, STR)];
+    if (len - pos < bytes->len || memcmp(str + pos, bytes->bytes, bytes->len) != 0) {
+      goto fail;
+    }
+    pos += bytes->len;
+    NEXT();
+  }
+
+  INSN(SET) {
+    if (pos >= len) {
+      goto fail;
+    }
+    size_t clen;
+    uint32_t c = read_char(s, ascii, str, len, pos, &clen);
+    if (!set_has(&prog->sets[ARG(SET, SET)], c)) {
+      goto fail;
+    }
+    pos += clen;
+    NEXT();
+  }
+
+  INSN(ANY) {
+    if (pos >= len) {
+      goto fail;
+    }
+    size_t clen;
+    read_char(s, ascii, str, len, pos, &clen);
+    pos += clen;
+    NEXT();
+  }
+
+  INSN(ANY_BUT_NEWLINE) {
+    if (pos >= len) {
+      goto fail;
+    }
+    size_t clen;
+    if (read_char(s, ascii, str, len, pos, &clen) == NEWLINE) {
+      goto fail;
+    }
+    pos += clen;
+    NEXT();
+  }
+
+  INSN(BEGIN_LINE) {
+    // A newline that ends the string begins no line.
+    if (pos != 0 && (pos == len || char_before(s, ascii, str, len, pos) != NEWLINE)) {
+      goto fail;
+    }
+    NEXT();
+  }
+
+  INSN(END_LINE) {
+    size_t clen;
+    if (pos != len && read_char(s, ascii, str, len, pos, &clen) != NEWLINE) {
+      goto fail;
+    }
+    NEXT();
+  }
+
+  INSN(BEGIN_STRING) {
+    if (pos != 0) {
+      goto fail;
+    }
+    NEXT();
+  }
+
+  INSN(END_STRING) {
+    if (pos != len) {
+      goto fail;
+    }
+    NEXT();
+  }
+
+  INSN(END_STRING_LOOSE) {
+    if (pos != len) {
+      size_t clen;
+      if (read_char(s, ascii, str, len, pos, &clen) != NEWLINE || pos + clen != len) {
+        goto fail;
+      }
+    }
+    NEXT();
+  }
+
+  INSN(BEGIN_MATCHING) {
+    if (pos != begin_of_matching) {
+      goto fail;
+    }
+    NEXT();
+  }
+
+  INSN(WORD_BOUNDARY) {
+    if (!word_boundary(&prog->sets[ARG(WORD_BOUNDARY, WORD)], s, ascii, str, len, pos)) {
+      goto fail;
+    }
+    NEXT();
+  }
+
+  INSN(NOT_WORD_BOUNDARY) {
+    if (word_boundary(&prog->sets[ARG(NOT_WORD_BOUNDARY, WORD)], s, ascii, str, len, pos)) {
+      goto fail;
+    }
+    NEXT();
+  }
+
+  INSN(CAPTURE_BEGIN) {
+    uint32_t n = ARG(CAPTURE_BEGIN, GROUP);
+    PUSH_TRAIL(TRAIL_CAPTURE_ENTER, n, caps[2 * n], caps[2 * n + 1], starts[n]);
+    caps[2 * n] = INK_UNSET;
+    caps[2 * n + 1] = INK_UNSET;
+    starts[n] = pos;
+    NEXT();
+  }
+
+  INSN(CAPTURE_END) {
+    uint32_t n = ARG(CAPTURE_END, GROUP);
+    PUSH_TRAIL(TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], 0);
+    caps[2 * n] = starts[n];
+    caps[2 * n + 1] = pos;
+    NEXT();
+  }
+
+  INSN(REPEAT_INIT) {
+    uint32_t k = ARG(REPEAT_INIT, REPEAT);
+    PUSH_TRAIL(TRAIL_COUNT, k, counts[k], 0, 0);
+    counts[k] = 0;
+    NEXT();
+  }
+
+  INSN(REPEAT_GREEDY) {
+    uint32_t k = ARG(REPEAT_GREEDY, REPEAT);
+    const ink_repeat_t* rep = &prog->repeats[k];
+    if (counts[k] < rep->min) {
+      pc += 2;
+      DISPATCH();
+    }
+    if (counts[k] >= rep->max) {
+      pc = insns + ARG(REPEAT_GREEDY, EXIT);
+      DISPATCH();
+    }
+    PUSH_CHOICE(ARG(REPEAT_GREEDY, EXIT), pos);
+    PUSH_TRAIL(TRAIL_LOOP, k, loop_pos[k], loop_trail[k], 0);
+    loop_pos[k] = pos;
+    loop_trail[k] = ttop;
+    pc += 2;
+    DISPATCH();
+  }
+
+  INSN(REPEAT_LAZY) {
+    uint32_t k = ARG(REPEAT_LAZY, REPEAT);
+    const ink_repeat_t* rep = &prog->repeats[k];
+    if (counts[k] < rep->min) {
+      pc += 2;
+      DISPATCH();
+    }
+    if (counts[k] < rep->max) {
+      PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
+    }
+    pc = insns + ARG(REPEAT_LAZY, EXIT);
+    DISPATCH();
+  }
+
+  INSN(LOOP_ENTER) {
+    uint32_t k = ARG(LOOP_ENTER, REPEAT);
+    PUSH_TRAIL(TRAIL_LOOP, k, loop_pos[k], loop_trail[k], 0);
+    loop_pos[k] = pos;
+    loop_trail[k] = ttop;
+    NEXT();
+  }
+
+  INSN(REPEAT_END) {
+    uint32_t k = ARG(REPEAT_END, REPEAT);
+    const ink_repeat_t* rep = &prog->repeats[k];
+    if (counts[k] >= rep->min && pos == loop_pos[k]) {
+      // An optional iteration that ends where it began: a progress if it
+      // changed a group it entered (one that was not set, or one that was
+      // not empty and is empty now). Otherwise, it is taken and ends the
+      // repetition, but it fails if it entered a group that was empty at
+      // another position.
+      bool progress = false;
+      bool failed = false;
+      for (size_t i = loop_trail[k] < ttop ? loop_trail[k] : ttop; i < ttop; i++) {
+        const trail_t* e = &st->trail[i];
+        if (e->kind != TRAIL_CAPTURE_ENTER) {
+          continue;
+        }
+        size_t n = e->index;
+        if (e->a == INK_UNSET) {
+          progress = true;
+          break;
+        }
+        if (e->a != e->b) {
+          if (caps[2 * n] != INK_UNSET && caps[2 * n] == caps[2 * n + 1]) {
+            progress = true;
+            break;
+          }
+        } else if (e->b != pos) {
+          failed = true;
+        }
+      }
+      if (!progress) {
+        if (failed) {
+          goto fail;
+        }
+        pc = insns + ARG(REPEAT_END, EXIT);
+        DISPATCH();
+      }
+    }
+    if (rep->min != 0 || rep->max != INK_REPEAT_INFINITE) {
+      PUSH_TRAIL(TRAIL_COUNT, k, counts[k], 0, 0);
+      counts[k]++;
+    }
+    pc = insns + ARG(REPEAT_END, HEAD);
+    DISPATCH();
+  }
+
+  INSN(ATOMIC_BEGIN) {
+    atomics[ARG(ATOMIC_BEGIN, ATOMIC)] = ctop;
+    NEXT();
+  }
+
+  INSN(ATOMIC_END) {
+    size_t height = atomics[ARG(ATOMIC_END, ATOMIC)];
+    if (height < ctop) {
+      ctop = height;
+    }
+    NEXT();
+  }
+
+  VM_END
+
+fail:
+  if (ctop == 0) {
+    *result = RUN_NO_MATCH;
+    return NK_SUCCESS;
+  }
+  {
+    const choice_t* c = &st->choices[--ctop];
+    while (ttop > c->trail) {
+      const trail_t* e = &st->trail[--ttop];
+      switch ((trail_kind_t)e->kind) {
+        case TRAIL_CAPTURE_ENTER:
+          starts[e->index] = e->c;
+          caps[2 * e->index] = e->a;
+          caps[2 * e->index + 1] = e->b;
+          break;
+        case TRAIL_CAPTURE:
+          caps[2 * e->index] = e->a;
+          caps[2 * e->index + 1] = e->b;
+          break;
+        case TRAIL_LOOP:
+          loop_pos[e->index] = e->a;
+          loop_trail[e->index] = e->b;
+          break;
+        case TRAIL_COUNT:
+          counts[e->index] = e->a;
+          break;
+      }
+    }
+    pos = c->pos;
+    pc = insns + c->pc;
+  }
+  DISPATCH();
+
+error:
+  return err;
+
+#undef PUSH_CHOICE
+#undef PUSH_TRAIL
+#undef INSN
+#undef DISPATCH
+#undef VM_BEGIN
+#undef VM_END
+#undef NEXT
+}
+
+// ============================================================================
+//
+// Searching
+//
+// ============================================================================
+
+static nk_error_t prepare(const ink_program_t* prog, ink_matching_state_t* state, reg_layout_t* layout) {
+  if (!reg_layout(prog, layout)) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  if (state->regs_cap < layout->total) {
+    size_t* regs = NARAKU_XREALLOC_SIZED(state->regs, layout->total * sizeof(size_t), state->regs_cap * sizeof(size_t));
+    if (regs == NULL) {
+      return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    }
+    state->regs = regs;
+    state->regs_cap = layout->total;
+  }
+  return NK_SUCCESS;
+}
+
+static void fill_match(const ink_program_t* prog, const ink_matching_state_t* state, size_t at, ink_match_t* match) {
+  memcpy(match->captures, state->regs, 2 * (prog->num_captures + 1) * sizeof(size_t));
+  match->tried_at = at;
+}
+
+nk_error_t ink_match_at(
+  const ink_program_t* prog,
+  ink_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t begin_of_matching,
+  ink_match_t* match,
+  bool* matched
+) {
+  *matched = false;
+  if (pos > len) {
+    return NK_SUCCESS;
+  }
+  reg_layout_t layout;
+  nk_error_t err = prepare(prog, state, &layout);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  run_result_t result;
+  err = run(prog, state, &layout, str, len, pos, begin_of_matching, &result);
+  if (err == NK_SUCCESS && result == RUN_MATCH) {
+    fill_match(prog, state, pos, match);
+    *matched = true;
+  }
+  return err;
+}
+
+nk_error_t ink_search(
+  const ink_program_t* prog,
+  ink_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t begin_of_matching,
+  ink_match_t* match,
+  bool* matched
+) {
+  *matched = false;
+  if (start > len) {
+    return NK_SUCCESS;
+  }
+  reg_layout_t layout;
+  nk_error_t err = prepare(prog, state, &layout);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  nk_scheme_t s = prog->enc->scheme;
+  bool ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+  for (size_t pos = start;;) {
+    run_result_t result;
+    err = run(prog, state, &layout, str, len, pos, begin_of_matching, &result);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    if (result == RUN_MATCH) {
+      fill_match(prog, state, pos, match);
+      *matched = true;
+      return NK_SUCCESS;
+    }
+    if (pos >= len) {
+      return NK_SUCCESS;
+    }
+    size_t clen;
+    read_char(s, ascii, str, len, pos, &clen);
+    pos += clen;
+  }
+}

@@ -115,6 +115,10 @@ module GeneratedRules
         generator: g::UnicodeTables.method(:upper_or_title), args: [UNICODE_VERSION, *UNICODE_OLDER_VERSIONS],
         inputs: unicode_versions
       },
+      # The instructions of the virtual machine of the matching.
+      generated_source('src/engine', 'insns.h') => {
+        generator: g::EngineInsnsHeader.method(:generate), args: [], inputs: ['tools/lib/engine_insns.rb']
+      },
       'include/naraku/prism_encodings.h' => {
         generator: g::Encodings.method(:prism_header), args: [], inputs: encodings
       },
