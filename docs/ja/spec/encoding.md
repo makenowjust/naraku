@@ -7,8 +7,10 @@
 - ASCII互換: ASCIIの文字を、ASCIIと同じ1バイト (0x00〜0x7F) で表すエンコーディングです。
   UTF-8、EUC-JP、Windows-31J、ISO-8859-1、US-ASCII、ASCII-8BITなどがASCII互換です。
   UTF-16LEやUTF-32LEなどはASCII互換ではありません。
-- Unicodeのエンコーディング: UTF-8、UTF-16、UTF-32です。  
+- Unicodeのエンコーディング: UTF-8、UTF-16、UTF-32などです。
   文字の性質を決めるcharsetは、Unicodeのエンコーディングとそれ以外のエンコーディングで異なります ([charset](#charset))。
+
+使えるエンコーディングは[エンコーディングの一覧](./encoding_list.md)にあります。
 
 ## パターンのエンコーディング
 
