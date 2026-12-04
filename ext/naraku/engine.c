@@ -83,13 +83,14 @@ static const uint32_t* codes_of(VALUE arys, VALUE keep) {
   return codes;
 }
 
-// `Naraku::Program.new(enc, insns, strs, fold_strs, folds, sets, repeats,
-// num_atomics, num_looks, num_captures)`: `insns` is the opcodes and the three
-// operands of each instruction in a row, `strs` the strings (Strings),
-// `fold_strs` the codes of the strings after the case folding (Arrays),
-// `folds` the case foldings (`[charset mode, mode, locale]`, as the values of
-// the C API), `sets` the ranges of each set (`[first, last, first, last,
-// ...]`), `repeats` the lower and the upper bounds of each repetition in a
+// `Naraku::Program.new(enc, insns, strs, fold_strs, folds, sets, group_lists,
+// repeats, num_atomics, num_looks, num_captures)`: `insns` is the opcodes and
+// the three operands of each instruction in a row, `strs` the strings
+// (Strings), `fold_strs` the codes of the strings after the case folding
+// (Arrays), `folds` the case foldings (`[charset mode, mode, locale]`, as the
+// values of the C API), `sets` the ranges of each set (`[first, last, first,
+// last, ...]`), `group_lists` the numbers of the groups of each list
+// (Arrays), `repeats` the lower and the upper bounds of each repetition in a
 // row (`nil` for no upper bound).
 static VALUE program_initialize(
   VALUE self,
@@ -99,6 +100,7 @@ static VALUE program_initialize(
   VALUE fold_strs,
   VALUE folds,
   VALUE sets,
+  VALUE group_lists,
   VALUE repeats,
   VALUE num_atomics,
   VALUE num_looks,
@@ -114,6 +116,7 @@ static VALUE program_initialize(
   Check_Type(fold_strs, T_ARRAY);
   Check_Type(folds, T_ARRAY);
   Check_Type(sets, T_ARRAY);
+  Check_Type(group_lists, T_ARRAY);
   Check_Type(repeats, T_ARRAY);
   if (RARRAY_LEN(insns) % 4 != 0 || RARRAY_LEN(repeats) % 2 != 0) {
     rb_raise(rb_eArgError, "the instructions or the repetitions are cut");
@@ -124,16 +127,19 @@ static VALUE program_initialize(
   size_t num_fold_strs = (size_t)RARRAY_LEN(fold_strs);
   size_t num_folds = (size_t)RARRAY_LEN(folds);
   size_t num_sets = (size_t)RARRAY_LEN(sets);
+  size_t num_group_lists = (size_t)RARRAY_LEN(group_lists);
   size_t num_repeats = (size_t)RARRAY_LEN(repeats) / 2;
-  VALUE insns_v, strs_v, fold_strs_v, folds_v, sets_v, repeats_v;
+  VALUE insns_v, strs_v, fold_strs_v, folds_v, sets_v, group_lists_v, repeats_v;
   ink_insn_t* insn_buf = ALLOCV_N(ink_insn_t, insns_v, num_insns);
   ink_bytes_t* str_buf = ALLOCV_N(ink_bytes_t, strs_v, num_strs);
   ink_codes_t* fold_str_buf = ALLOCV_N(ink_codes_t, fold_strs_v, num_fold_strs);
   ink_fold_t* fold_buf = ALLOCV_N(ink_fold_t, folds_v, num_folds);
   ink_code_set_t* set_buf = ALLOCV_N(ink_code_set_t, sets_v, num_sets);
+  ink_groups_t* group_list_buf = ALLOCV_N(ink_groups_t, group_lists_v, num_group_lists);
   ink_repeat_t* repeat_buf = ALLOCV_N(ink_repeat_t, repeats_v, num_repeats);
-  // The codes of the strings after the case folding and the ranges of the
-  // sets, in Strings kept alive on the stack.
+  // The codes of the strings after the case folding, the numbers of the
+  // lists of groups and the ranges of the sets, in Strings kept alive on the
+  // stack.
   VALUE ranges_strs = rb_ary_new_capa((long)num_sets);
 
   for (size_t i = 0; i < num_insns; i++) {
@@ -153,6 +159,12 @@ static VALUE program_initialize(
     fold_str_buf[i].codes = codes;
     fold_str_buf[i].len = (size_t)RARRAY_LEN(RARRAY_AREF(fold_strs, (long)i));
     codes += fold_str_buf[i].len;
+  }
+  const uint32_t* nums = codes_of(group_lists, ranges_strs);
+  for (size_t i = 0; i < num_group_lists; i++) {
+    group_list_buf[i].nums = nums;
+    group_list_buf[i].len = (size_t)RARRAY_LEN(RARRAY_AREF(group_lists, (long)i));
+    nums += group_list_buf[i].len;
   }
   for (size_t i = 0; i < num_folds; i++) {
     VALUE fold = RARRAY_AREF(folds, (long)i);
@@ -197,6 +209,8 @@ static VALUE program_initialize(
     .num_folds = num_folds,
     .sets = set_buf,
     .num_sets = num_sets,
+    .group_lists = group_list_buf,
+    .num_group_lists = num_group_lists,
     .repeats = repeat_buf,
     .num_repeats = num_repeats,
     .num_atomics = NUM2SIZET(num_atomics),
@@ -210,6 +224,7 @@ static VALUE program_initialize(
   ALLOCV_END(fold_strs_v);
   ALLOCV_END(folds_v);
   ALLOCV_END(sets_v);
+  ALLOCV_END(group_lists_v);
   ALLOCV_END(repeats_v);
   RB_GC_GUARD(strs);
   RB_GC_GUARD(ranges_strs);
@@ -332,7 +347,7 @@ void Init_naraku_engine(void) {
    */
   naraku_cProgram = rb_define_class_under(rb_mNaraku, "Program", rb_cObject);
   rb_define_alloc_func(naraku_cProgram, program_alloc);
-  rb_define_method(naraku_cProgram, "initialize", program_initialize, 10);
+  rb_define_method(naraku_cProgram, "initialize", program_initialize, 11);
   rb_define_method(naraku_cProgram, "search", program_search, 3);
   rb_define_method(naraku_cProgram, "match_at", program_match_at, 3);
   rb_define_method(naraku_cProgram, "num_captures", program_num_captures, 0);

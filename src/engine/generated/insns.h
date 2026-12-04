@@ -19,6 +19,9 @@ typedef enum {
   INK_OPERAND_FOLD,
   // The index of a set of characters of the program.
   INK_OPERAND_SET,
+  // The index of a list of groups of the program (one or more numbers of
+  // groups, in the order to try).
+  INK_OPERAND_GROUPS,
   // The number of a group (1 to the number of the groups).
   INK_OPERAND_CAPTURE,
   // The index of a repetition of the program.
@@ -36,6 +39,7 @@ typedef enum {
   X(FOLD_STR, fold_str) \
   X(FOLD, fold) \
   X(SET, set) \
+  X(GROUPS, groups) \
   X(CAPTURE, capture) \
   X(REPEAT, repeat) \
   X(ATOMIC, atomic) \
@@ -103,19 +107,18 @@ typedef enum {
   // CAPTURE_END_BACK group (capture): Leaves the group read backward: sets
   // it, from the current position to where it began.
   INK_OP_CAPTURE_END_BACK = 24,
-  // BACK_REF group (capture): Reads the string of `group`; fails if it is
-  // not set.
+  // BACK_REF groups (groups): Reads the string of a group of `groups`.
   INK_OP_BACK_REF = 25,
-  // BACK_REF_BACK group (capture): Reads the string of `group` backward;
-  // fails if it is not set.
+  // BACK_REF_BACK groups (groups): Reads the string of a group of `groups`
+  // backward.
   INK_OP_BACK_REF_BACK = 26,
-  // BACK_REF_FOLD group (capture), fold (fold): Reads the characters whose
-  // case foldings by `fold`, joined, are those of the string of `group`;
-  // fails if it is not set.
+  // BACK_REF_FOLD groups (groups), fold (fold): Reads the characters whose
+  // case foldings by `fold`, joined, are those of the string of a group of
+  // `groups`.
   INK_OP_BACK_REF_FOLD = 27,
-  // BACK_REF_FOLD_BACK group (capture), fold (fold): Reads backward the
+  // BACK_REF_FOLD_BACK groups (groups), fold (fold): Reads backward the
   // characters whose case foldings by `fold`, joined, are those of the
-  // string of `group`; fails if it is not set.
+  // string of a group of `groups`.
   INK_OP_BACK_REF_FOLD_BACK = 28,
   // JUMP_IF_SET group (capture), target (label): Moves to `target` if
   // `group` is set.
@@ -191,11 +194,11 @@ typedef enum {
 #define INK_ARG_CAPTURE_BEGIN_GROUP 0
 #define INK_ARG_CAPTURE_END_GROUP 0
 #define INK_ARG_CAPTURE_END_BACK_GROUP 0
-#define INK_ARG_BACK_REF_GROUP 0
-#define INK_ARG_BACK_REF_BACK_GROUP 0
-#define INK_ARG_BACK_REF_FOLD_GROUP 0
+#define INK_ARG_BACK_REF_GROUPS 0
+#define INK_ARG_BACK_REF_BACK_GROUPS 0
+#define INK_ARG_BACK_REF_FOLD_GROUPS 0
 #define INK_ARG_BACK_REF_FOLD_FOLD 1
-#define INK_ARG_BACK_REF_FOLD_BACK_GROUP 0
+#define INK_ARG_BACK_REF_FOLD_BACK_GROUPS 0
 #define INK_ARG_BACK_REF_FOLD_BACK_FOLD 1
 #define INK_ARG_JUMP_IF_SET_GROUP 0
 #define INK_ARG_JUMP_IF_SET_TARGET 1
@@ -243,10 +246,10 @@ typedef enum {
   X(CAPTURE_BEGIN, capture_begin, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(CAPTURE_END, capture_end, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(CAPTURE_END_BACK, capture_end_back, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(BACK_REF, back_ref, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(BACK_REF_BACK, back_ref_back, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(BACK_REF_FOLD, back_ref_fold, 2, INK_OPERAND_CAPTURE, INK_OPERAND_FOLD, INK_OPERAND_NONE) \
-  X(BACK_REF_FOLD_BACK, back_ref_fold_back, 2, INK_OPERAND_CAPTURE, INK_OPERAND_FOLD, INK_OPERAND_NONE) \
+  X(BACK_REF, back_ref, 1, INK_OPERAND_GROUPS, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(BACK_REF_BACK, back_ref_back, 1, INK_OPERAND_GROUPS, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(BACK_REF_FOLD, back_ref_fold, 2, INK_OPERAND_GROUPS, INK_OPERAND_FOLD, INK_OPERAND_NONE) \
+  X(BACK_REF_FOLD_BACK, back_ref_fold_back, 2, INK_OPERAND_GROUPS, INK_OPERAND_FOLD, INK_OPERAND_NONE) \
   X(JUMP_IF_SET, jump_if_set, 2, INK_OPERAND_CAPTURE, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
   X(REPEAT_INIT, repeat_init, 1, INK_OPERAND_REPEAT, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(REPEAT_GREEDY, repeat_greedy, 2, INK_OPERAND_REPEAT, INK_OPERAND_LABEL, INK_OPERAND_NONE) \

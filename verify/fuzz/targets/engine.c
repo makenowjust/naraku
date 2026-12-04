@@ -25,7 +25,8 @@
  *   endian), two case foldings (a byte each: bit 0 the charset mode, bit 1
  *   the mode, bits 2..4 the locale, those above 3 invalid), two sets (a
  *   number of ranges 0..3, and each range: a first code and a length, a byte
- *   each, the codes of the next range after the previous one), and the
+ *   each, the codes of the next range after the previous one), two lists of
+ *   groups (a length 0..3, and the numbers 0..8, a byte each), and the
  *   repetitions (a lower and an upper bound, a byte each, 255 for no upper
  *   bound);
  * - byte: the position to search from;
@@ -126,6 +127,17 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     sets[i].num_ranges = n;
   }
 
+  uint32_t group_nums[2][3];
+  ink_groups_t group_lists[2];
+  for (size_t i = 0; i < 2; i++) {
+    size_t n = fuzz_below(&in, 4);
+    for (size_t j = 0; j < n; j++) {
+      group_nums[i][j] = fuzz_below(&in, 9);
+    }
+    group_lists[i].nums = group_nums[i];
+    group_lists[i].len = n;
+  }
+
   ink_repeat_t repeats[3];
   for (size_t i = 0; i < num_repeats; i++) {
     uint8_t min = fuzz_byte(&in);
@@ -150,6 +162,8 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     .num_folds = 2,
     .sets = sets,
     .num_sets = 2,
+    .group_lists = group_lists,
+    .num_group_lists = 2,
     .repeats = repeats,
     .num_repeats = num_repeats,
     .num_atomics = num_atomics,

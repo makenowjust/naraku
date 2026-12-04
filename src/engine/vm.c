@@ -17,7 +17,11 @@
 // - of each repetition, the number of its iterations, and where its current
 //   optional iteration began (the position, and the height of the trail);
 // - of each atomic group, the height of the stack of the choices when it was
-//   entered.
+//   entered;
+// - of each lookaround, the height of the stack of the choices and the
+//   position when it was entered;
+// - of each group, a mark for the check of an empty iteration (not undone by
+//   the trail).
 //
 // The instructions are dispatched by the addresses of their labels (token
 // threading) with GCC and Clang, and by a `switch` otherwise (or with
@@ -158,6 +162,7 @@ typedef struct {
   // Two for each lookaround: the height of the stack of the choices, and the
   // position.
   size_t looks;
+  size_t marks;
   size_t total;
 } reg_layout_t;
 
@@ -177,7 +182,8 @@ static bool reg_layout(const ink_program_t* prog, reg_layout_t* layout) {
   layout->loop_trail = layout->loop_pos + reps;
   layout->atomics = layout->loop_trail + reps;
   layout->looks = layout->atomics + prog->num_atomics;
-  layout->total = layout->looks + 2 * prog->num_looks;
+  layout->marks = layout->looks + 2 * prog->num_looks;
+  layout->total = layout->marks + groups;
   return layout->total <= SIZE_MAX / sizeof(size_t);
 }
 
@@ -216,6 +222,14 @@ char_before_at(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t
 static inline uint32_t char_before(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t pos) {
   size_t head;
   return char_before_at(s, ascii, str, len, pos, &head);
+}
+
+// The stages of the value of a group, in the order it goes forward in the
+// check of an empty iteration.
+enum { STAGE_UNSET, STAGE_NONEMPTY, STAGE_EMPTY };
+
+static inline int value_stage(size_t begin, size_t end) {
+  return begin == INK_UNSET ? STAGE_UNSET : begin != end ? STAGE_NONEMPTY : STAGE_EMPTY;
 }
 
 // Writes the case folding of `c` by `fold` to `out` (`NK_MAX_FOLD_LEN`
@@ -284,6 +298,131 @@ word_boundary(const ink_code_set_t* word, nk_scheme_t s, bool ascii, const uint8
 
 // ============================================================================
 //
+// Back references
+//
+// ============================================================================
+
+// Reads at `*pos` the string from `begin` to `end` (a group), and moves
+// `*pos` after it; returns whether it is there. In any program, a group may
+// end before it begins: then it is read as a long string, which is not there.
+static inline bool read_ref(const uint8_t* str, size_t len, size_t begin, size_t end, size_t* pos) {
+  size_t m = end - begin;
+  if (len - *pos < m || memcmp(str + *pos, str + begin, m) != 0) {
+    return false;
+  }
+  *pos += m;
+  return true;
+}
+
+// The same, backward: the string that ends at `*pos`, from a boundary of the
+// characters.
+static inline bool read_ref_back(
+  nk_scheme_t s,
+  bool back_bytes_aligned,
+  const uint8_t* str,
+  size_t len,
+  size_t begin,
+  size_t end,
+  size_t* pos
+) {
+  size_t m = end - begin;
+  if (
+    *pos < m || memcmp(str + *pos - m, str + begin, m) != 0 ||
+    (m != 0 && !back_bytes_aligned && nk_scheme_char_head_inline(s, str, len, *pos - m) != *pos - m)
+  ) {
+    return false;
+  }
+  *pos -= m;
+  return true;
+}
+
+// Reads at `*pos` the characters whose case foldings are those of the
+// characters from `begin` to `end`: as many codes of the group as the case
+// folding of each character read must be those of the character. `want`
+// keeps the codes of the group not yet compared: fewer than those of a
+// character read, with those of one more of the group.
+static inline bool read_ref_fold(
+  const nk_encoding_t* enc,
+  const ink_fold_t* fold,
+  nk_scheme_t s,
+  bool ascii,
+  const uint8_t* str,
+  size_t len,
+  size_t at,
+  size_t end,
+  size_t* pos
+) {
+  size_t p = *pos;
+  uint32_t want[2 * NK_MAX_FOLD_LEN];
+  size_t wn = 0;
+  while (wn > 0 || at < end) {
+    if (p >= len) {
+      return false;
+    }
+    size_t clen;
+    uint32_t got[NK_MAX_FOLD_LEN];
+    size_t gn = fold_code(enc, fold, read_char(s, ascii, str, len, p, &clen), got);
+    while (wn < gn && at < end) {
+      size_t glen;
+      wn += fold_code(enc, fold, read_char(s, ascii, str, len, at, &glen), want + wn);
+      at += glen;
+    }
+    if (wn < gn || !codes_equal(want, got, gn)) {
+      return false;
+    }
+    wn -= gn;
+    memmove(want, want + gn, wn * sizeof(uint32_t));
+    p += clen;
+  }
+  *pos = p;
+  return true;
+}
+
+// The same, backward: from the ends, with `want` in the reverse order.
+static inline bool read_ref_fold_back(
+  const nk_encoding_t* enc,
+  const ink_fold_t* fold,
+  nk_scheme_t s,
+  bool ascii,
+  const uint8_t* str,
+  size_t len,
+  size_t begin,
+  size_t at,
+  size_t* pos
+) {
+  size_t p = *pos;
+  uint32_t want[2 * NK_MAX_FOLD_LEN];
+  size_t wn = 0;
+  while (wn > 0 || at > begin) {
+    if (p == 0) {
+      return false;
+    }
+    size_t head;
+    uint32_t got[NK_MAX_FOLD_LEN];
+    size_t gn = fold_code(enc, fold, char_before_at(s, ascii, str, len, p, &head), got);
+    while (wn < gn && at > begin) {
+      size_t ghead;
+      uint32_t folded[NK_MAX_FOLD_LEN];
+      size_t fn = fold_code(enc, fold, char_before_at(s, ascii, str, len, at, &ghead), folded);
+      for (size_t i = 0; i < fn; i++) {
+        want[wn + i] = folded[fn - 1 - i];
+      }
+      wn += fn;
+      at = ghead;
+    }
+    if (wn < gn || !codes_reversed(want, got, gn)) {
+      return false;
+    }
+    wn -= gn;
+    memmove(want, want + gn, wn * sizeof(uint32_t));
+    p = head;
+  }
+  *pos = p;
+  return true;
+}
+
+// ============================================================================
+//
 // The machine
 //
 // ============================================================================
@@ -339,6 +478,10 @@ static nk_error_t run(
   size_t* loop_trail = regs + layout->loop_trail;
   size_t* atomics = regs + layout->atomics;
   size_t* looks = regs + layout->looks;
+  // The groups seen in the check of an empty iteration: those marked with
+  // `mark`, a new value for each check.
+  size_t* marks = regs + layout->marks;
+  size_t mark = 0;
   // The stacks, in locals: a store to a register or a stack cannot change
   // them.
   choice_t* choices = st->choices;
@@ -368,6 +511,9 @@ static nk_error_t run(
   for (size_t i = 0; i < prog->num_looks; i++) {
     looks[2 * i] = 1;
     looks[2 * i + 1] = 0;
+  }
+  for (size_t i = 0; i <= prog->num_captures; i++) {
+    marks[i] = 0;
   }
 
 #define UNLIKELY(cond) (!NARAKU_LIKELY(!(cond)))
@@ -683,111 +829,31 @@ static nk_error_t run(
     NEXT();
   }
 
-  INSN(BACK_REF) {
-    uint32_t n = ARG(BACK_REF, GROUP);
-    if (caps[2 * n] == INK_UNSET) {
-      goto fail;
-    }
-    // In any program, a group may end before it begins: then it is read as a
-    // long string, which is not there.
-    size_t m = caps[2 * n + 1] - caps[2 * n];
-    if (len - pos < m || memcmp(str + pos, str + caps[2 * n], m) != 0) {
-      goto fail;
-    }
-    pos += m;
-    NEXT();
+  // The back references: each group of the list in turn, until one is set
+  // and its string is read.
+#define BACK_REF_INSN(NAME, READ)                                       \
+  INSN(NAME) {                                                          \
+    const ink_groups_t* groups = &prog->group_lists[ARG(NAME, GROUPS)]; \
+    for (size_t i = 0; i < groups->len; i++) {                          \
+      size_t* cap = &caps[2 * groups->nums[i]];                         \
+      if (cap[0] != INK_UNSET && (READ)) {                              \
+        NEXT();                                                         \
+      }                                                                 \
+    }                                                                   \
+    goto fail;                                                          \
   }
 
-  INSN(BACK_REF_BACK) {
-    uint32_t n = ARG(BACK_REF_BACK, GROUP);
-    if (caps[2 * n] == INK_UNSET) {
-      goto fail;
-    }
-    size_t m = caps[2 * n + 1] - caps[2 * n];
-    if (
-      pos < m || memcmp(str + pos - m, str + caps[2 * n], m) != 0 ||
-      (m != 0 && !back_bytes_aligned && nk_scheme_char_head_inline(s, str, len, pos - m) != pos - m)
-    ) {
-      goto fail;
-    }
-    pos -= m;
-    NEXT();
-  }
-
-  // The case foldings of the characters of the group, as many codes as the
-  // case folding of each character of the string, must be those of the
-  // character. `want` keeps the codes of the group not yet compared: fewer
-  // than those of a character of the string, with those of one more of the
-  // group.
-  INSN(BACK_REF_FOLD) {
-    uint32_t n = ARG(BACK_REF_FOLD, GROUP);
-    if (caps[2 * n] == INK_UNSET) {
-      goto fail;
-    }
-    const ink_fold_t* fold = &prog->folds[ARG(BACK_REF_FOLD, FOLD)];
-    size_t at = caps[2 * n];
-    size_t end = caps[2 * n + 1];
-    uint32_t want[2 * NK_MAX_FOLD_LEN];
-    size_t wn = 0;
-    while (wn > 0 || at < end) {
-      if (pos >= len) {
-        goto fail;
-      }
-      size_t clen;
-      uint32_t got[NK_MAX_FOLD_LEN];
-      size_t gn = fold_code(enc, fold, read_char(s, ascii, str, len, pos, &clen), got);
-      while (wn < gn && at < end) {
-        size_t glen;
-        wn += fold_code(enc, fold, read_char(s, ascii, str, len, at, &glen), want + wn);
-        at += glen;
-      }
-      if (wn < gn || !codes_equal(want, got, gn)) {
-        goto fail;
-      }
-      wn -= gn;
-      memmove(want, want + gn, wn * sizeof(uint32_t));
-      pos += clen;
-    }
-    NEXT();
-  }
-
-  // The same, from the ends: `want` keeps the codes in the reverse order.
-  INSN(BACK_REF_FOLD_BACK) {
-    uint32_t n = ARG(BACK_REF_FOLD_BACK, GROUP);
-    if (caps[2 * n] == INK_UNSET) {
-      goto fail;
-    }
-    const ink_fold_t* fold = &prog->folds[ARG(BACK_REF_FOLD_BACK, FOLD)];
-    size_t begin = caps[2 * n];
-    size_t at = caps[2 * n + 1];
-    uint32_t want[2 * NK_MAX_FOLD_LEN];
-    size_t wn = 0;
-    while (wn > 0 || at > begin) {
-      if (pos == 0) {
-        goto fail;
-      }
-      size_t head;
-      uint32_t got[NK_MAX_FOLD_LEN];
-      size_t gn = fold_code(enc, fold, char_before_at(s, ascii, str, len, pos, &head), got);
-      while (wn < gn && at > begin) {
-        size_t ghead;
-        uint32_t folded[NK_MAX_FOLD_LEN];
-        size_t fn = fold_code(enc, fold, char_before_at(s, ascii, str, len, at, &ghead), folded);
-        for (size_t i = 0; i < fn; i++) {
-          want[wn + i] = folded[fn - 1 - i];
-        }
-        wn += fn;
-        at = ghead;
-      }
-      if (wn < gn || !codes_reversed(want, got, gn)) {
-        goto fail;
-      }
-      wn -= gn;
-      memmove(want, want + gn, wn * sizeof(uint32_t));
-      pos = head;
-    }
-    NEXT();
-  }
+  BACK_REF_INSN(BACK_REF, read_ref(str, len, cap[0], cap[1], &pos))
+  BACK_REF_INSN(BACK_REF_BACK, read_ref_back(s, back_bytes_aligned, str, len, cap[0], cap[1], &pos))
+  BACK_REF_INSN(
+    BACK_REF_FOLD,
+    read_ref_fold(enc, &prog->folds[ARG(BACK_REF_FOLD, FOLD)], s, ascii, str, len, cap[0], cap[1], &pos)
+  )
+  BACK_REF_INSN(
+    BACK_REF_FOLD_BACK,
+    read_ref_fold_back(enc, &prog->folds[ARG(BACK_REF_FOLD_BACK, FOLD)], s, ascii, str, len, cap[0], cap[1], &pos)
+  )
+#undef BACK_REF_INSN
 
   INSN(JUMP_IF_SET) {
     if (caps[2 * ARG(JUMP_IF_SET, GROUP)] == INK_UNSET) {
@@ -853,35 +919,37 @@ static nk_error_t run(
     uint32_t k = ARG(REPEAT_END, REPEAT);
     const ink_repeat_t* rep = &prog->repeats[k];
     if (counts[k] >= rep->min && pos == loop_pos[k]) {
-      // An optional iteration that ends where it began: a progress if it
-      // changed a group it entered (one that was not set, or one that was
-      // not empty and is empty now). Otherwise, it is taken and ends the
-      // repetition, but it fails if it entered a group that was empty at
-      // another position.
-      bool progress = false;
+      // An optional iteration that ends where it began. The value of each
+      // group entered in it when it began (that before its first entry in
+      // it) and its value now are compared: a value goes forward from unset
+      // to nonempty to empty. The iteration is a progress if a group went
+      // forward and none went back. Otherwise, it is taken and ends the
+      // repetition, but it fails if a group was empty at another position.
+      bool forward = false;
+      bool back = false;
       bool failed = false;
+      if (++mark == 0) {
+        for (size_t i = 0; i <= prog->num_captures; i++) {
+          marks[i] = 0;
+        }
+        mark = 1;
+      }
       for (size_t i = loop_trail[k] < ttop ? loop_trail[k] : ttop; i < ttop; i++) {
         // Each entry read is a step, so that a limit bounds the time.
         STEP();
         const trail_t* e = &trail[i];
-        if (e->kind != TRAIL_CAPTURE_ENTER) {
+        if (e->kind != TRAIL_CAPTURE_ENTER || marks[e->index] == mark) {
           continue;
         }
         size_t n = e->index;
-        if (e->a == INK_UNSET) {
-          progress = true;
-          break;
-        }
-        if (e->a != e->b) {
-          if (caps[2 * n] != INK_UNSET && caps[2 * n] == caps[2 * n + 1]) {
-            progress = true;
-            break;
-          }
-        } else if (e->b != pos) {
-          failed = true;
-        }
+        marks[n] = mark;
+        int before = value_stage(e->a, e->b);
+        int now = value_stage(caps[2 * n], caps[2 * n + 1]);
+        forward = forward || now > before;
+        back = back || now < before;
+        failed = failed || (before == STAGE_EMPTY && e->b != pos);
       }
-      if (!progress) {
+      if (!forward || back) {
         if (failed) {
           goto fail;
         }

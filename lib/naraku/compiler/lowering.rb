@@ -34,8 +34,8 @@ module Naraku
         emit_stubs
         @fixups.each { |at, i, target| @insns[at][i] = @labels.fetch(target) }
         repeats = @ir.repeats.flat_map { |min, max| [min, max] }
-        [enc, @insns.flatten, @ir.strs, @ir.fold_strs, @ir.folds, @ir.sets.map(&:flatten), repeats, @ir.num_atomics,
-         @ir.num_looks, @ir.num_captures]
+        [enc, @insns.flatten, @ir.strs, @ir.fold_strs, @ir.folds, @ir.sets.map(&:flatten), @ir.group_lists, repeats,
+         @ir.num_atomics, @ir.num_looks, @ir.num_captures]
       end
 
       private

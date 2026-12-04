@@ -24,11 +24,11 @@ module Naraku
     # - `[:word_boundary, set]`, `[:not_word_boundary, set]`;
     # - `[:capture_begin, group]`, `[:capture_end, group]`,
     #   `[:capture_end_back, group]` (a group read backward);
-    # - `[:back_ref, group]`, `[:back_ref_back, group]`: reads the string of
-    #   the group (backward);
-    # - `[:back_ref_fold, group, fold]`, `[:back_ref_fold_back, group, fold]`:
-    #   reads the characters whose case foldings by `fold` are those of the
-    #   string of the group (backward);
+    # - `[:back_ref, groups]`, `[:back_ref_back, groups]`: reads the string of
+    #   the first group of the list `groups` that is set and whose string is
+    #   there (backward);
+    # - `[:back_ref_fold, groups, fold]`, `[:back_ref_fold_back, groups,
+    #   fold]`: the same, by the case foldings by `fold`;
     # - `[:repeat_init, repeat]`;
     # - `[:atomic_begin, atomic]`, `[:atomic_end, atomic]`;
     # - `[:look_begin, look]`, `[:look_end, look]`: a positive lookaround.
@@ -58,7 +58,7 @@ module Naraku
       Block = Struct.new(:ops, :term)
       Region = Struct.new(:kind, :parent, :entry, :exit, :data)
 
-      attr_reader :blocks, :regions, :strs, :fold_strs, :folds, :sets, :repeats
+      attr_reader :blocks, :regions, :strs, :fold_strs, :folds, :sets, :group_lists, :repeats
       attr_accessor :num_atomics, :num_looks, :num_captures
 
       def initialize
@@ -72,6 +72,8 @@ module Naraku
         @fold_index = {}
         @sets = []
         @set_index = {}
+        @group_lists = []
+        @group_list_index = {}
         @repeats = []
         @num_atomics = 0
         @num_looks = 0
@@ -119,6 +121,12 @@ module Naraku
       def set(ranges)
         key = ranges.map { it.dup.freeze }.freeze
         @set_index[key] ||= (@sets << key).size - 1
+      end
+
+      # The index of the list of the numbers of groups `nums`.
+      def group_list(nums)
+        key = nums.dup.freeze
+        @group_list_index[key] ||= (@group_lists << key).size - 1
       end
 
       def new_repeat(min, max)

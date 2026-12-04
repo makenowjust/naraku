@@ -71,6 +71,12 @@ typedef struct {
   uint32_t ascii[0x80];
 } ink_fold_t;
 
+/** A list of groups of the program: their numbers, at least one. */
+typedef struct {
+  const uint32_t* nums;
+  size_t len;
+} ink_groups_t;
+
 /**
  * A set of characters: sorted ranges of codes that neither overlap nor touch,
  * each `[first, last]`, and a bitmap of the codes below 0x80 (made by
@@ -99,6 +105,8 @@ typedef struct {
   size_t num_folds;
   const ink_code_set_t* sets;
   size_t num_sets;
+  const ink_groups_t* group_lists;
+  size_t num_group_lists;
   const ink_repeat_t* repeats;
   size_t num_repeats;
   size_t num_atomics;
@@ -124,6 +132,8 @@ typedef struct ink_program {
   size_t num_folds;
   ink_code_set_t* sets;
   size_t num_sets;
+  ink_groups_t* group_lists;
+  size_t num_group_lists;
   ink_repeat_t* repeats;
   size_t num_repeats;
   size_t num_atomics;

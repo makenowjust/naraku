@@ -275,53 +275,34 @@ module Naraku
       # References
       # ----------------------------------------------------------------------
 
-      # A back reference reads the string of the group it refers to: of the
-      # groups of the name, the one of the largest number that is set. It
-      # fails if none is set.
+      # A back reference reads the string of a group it refers to: of the
+      # groups of the name, the first that is set and whose string it can
+      # read, from the largest number. It does not come back to try the
+      # others when what follows fails.
       def build_back_ref(node, block)
         raise NotImplementedError, 'back references with a level' if node[:has_depth]
 
-        branches = node[:resolved_capture_nums].sort.reverse.map do |num|
-          lambda { |b|
-            if node[:is_ignore_case]
-              read(b, :back_ref_fold, num, fold_of(node))
-            else
-              read(b, :back_ref, num)
-            end
-          }
-        end
-        if_set_chain(block, node[:resolved_capture_nums].sort.reverse, branches, ->(b) { fail_block(b) })
+        groups = @ir.group_list(node[:resolved_capture_nums].sort.reverse)
+        return read(block, :back_ref_fold, groups, fold_of(node)) if node[:is_ignore_case]
+
+        read(block, :back_ref, groups)
       end
 
       # `(?(cond)yes|no)`: `yes` if a group of the reference is set.
       def build_conditional(node, block)
         raise NotImplementedError, 'conditions with a level' if node[:has_depth]
 
-        nums = node[:resolved_capture_nums].sort.reverse
-        yes = ->(b) { build(node[:yes_child], b) }
-        if_set_chain(block, nums, [yes] * nums.size, ->(b) { build(node[:no_child], b) })
-      end
-
-      # To the first of `branches` whose group of `nums` is set, or to
-      # `otherwise`; each builds from its block and returns where it goes on.
-      def if_set_chain(block, nums, branches, otherwise)
-        join = @ir.new_block
+        yes = @ir.new_block
         check = block
-        nums.zip(branches).each do |num, branch|
-          entry = @ir.new_block
+        node[:resolved_capture_nums].sort.reverse_each do |num|
           following = @ir.new_block
-          @ir.terminate(check, [:if_set, num, entry, following])
-          @ir.terminate(branch.call(entry), [:goto, join])
+          @ir.terminate(check, [:if_set, num, yes, following])
           check = following
         end
-        @ir.terminate(otherwise.call(check), [:goto, join])
+        join = @ir.new_block
+        @ir.terminate(build(node[:yes_child], yes), [:goto, join])
+        @ir.terminate(build(node[:no_child], check), [:goto, join])
         join
-      end
-
-      # A block that fails: returns a block that no way reaches.
-      def fail_block(block)
-        @ir.terminate(block, [:fail])
-        @ir.new_block
       end
 
       # ----------------------------------------------------------------------

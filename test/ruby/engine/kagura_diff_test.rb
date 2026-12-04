@@ -9,11 +9,6 @@ require_relative '../../../kagura/lib/kagura'
 #
 # `NARAKU_DIFF_COUNT` is the number of the patterns (by default 300), and
 # `NARAKU_DIFF_SEED` the seed of the random numbers.
-#
-# A string on which Kagura does not end (its stack overflows) is not
-# compared: the specification does not decide yet how a loop ends when an
-# iteration sets a group twice (e.g. `(?=(a?){2})*` on `a`). Naraku then stops
-# at a limit of its matching, or matches.
 class EngineKaguraDiffTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
 
@@ -30,9 +25,6 @@ class EngineKaguraDiffTest < Minitest::Test
     '^', '$', '\A', '\z', '\Z', '\G', '\b', '\B', '()',
     's', 'ss', 'ß', 'É', '[sß]', '[^ß]', '[a-zß]', '\p{Lu}', '\P{Ll}'
   ].freeze
-
-  # The errors of the limits of the steps and of the stacks of a matching.
-  LIMIT_ERRORS = [707, 708].map { Naraku.error_message(it) }.freeze
 
   QUANTIFIERS = ['*', '+', '?', '{0,2}', '{1,3}', '{2}', '{2,}'].freeze
   QUANTIFIER_KINDS = ['', '?', '+'].freeze
@@ -89,13 +81,11 @@ class EngineKaguraDiffTest < Minitest::Test
   def test_random_patterns
     random = Random.new(SEED)
     generator = PatternGenerator.new(random)
-    @not_ending = []
     COUNT.times do
       source = generator.pattern
       strings = Array.new(4) { Array.new(random.rand(0..6)) { CHARS.sample(random:) }.join }
       compare(source, strings)
     end
-    skip "Kagura does not end on: #{@not_ending.join(', ')}" unless @not_ending.empty?
   end
 
   private
@@ -108,12 +98,7 @@ class EngineKaguraDiffTest < Minitest::Test
       return
     end
 
-    strings.each do |string|
-      compare_on(source, kagura, naraku, string)
-    rescue SystemStackError
-      @not_ending << "/#{source}/ on #{string.inspect}"
-      ends_or_stops_at_limit { naraku.matches(string.b, UTF_8) }
-    end
+    strings.each { compare_on(source, kagura, naraku, it) }
   end
 
   def compare_on(source, kagura, naraku, string)
@@ -127,12 +112,6 @@ class EngineKaguraDiffTest < Minitest::Test
     expected = kagura.matches(bytes, UTF_8).map(&:to_a)
     actual = naraku.matches(bytes, UTF_8).map(&:to_a)
     assert_equal expected, actual, "the matches of /#{source}/ in #{string.inspect}"
-  end
-
-  def ends_or_stops_at_limit
-    yield
-  rescue Naraku::Error => e
-    assert_includes LIMIT_ERRORS, e.message
   end
 
   def regexp_or_error

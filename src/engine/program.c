@@ -71,6 +71,8 @@ static bool operand_valid(const ink_program_t* prog, uint8_t kind, uint32_t valu
       return value < prog->num_folds;
     case INK_OPERAND_SET:
       return value < prog->num_sets;
+    case INK_OPERAND_GROUPS:
+      return value < prog->num_group_lists;
     case INK_OPERAND_CAPTURE:
       return value >= 1 && value <= prog->num_captures;
     case INK_OPERAND_REPEAT:
@@ -138,6 +140,17 @@ static bool program_valid(const ink_program_t* prog) {
       return false;
     }
   }
+  for (size_t i = 0; i < prog->num_group_lists; i++) {
+    const ink_groups_t* groups = &prog->group_lists[i];
+    if (groups->len == 0) {
+      return false;
+    }
+    for (size_t j = 0; j < groups->len; j++) {
+      if (groups->nums[j] == 0 || groups->nums[j] > prog->num_captures) {
+        return false;
+      }
+    }
+  }
   for (size_t i = 0; i < prog->num_folds; i++) {
     if ((uint32_t)prog->folds[i].mode > NK_CHARSET_CONSISTENT || !nk_case_fold_valid(prog->folds[i].case_fold)) {
       return false;
@@ -201,9 +214,11 @@ static void set_ascii_bitmap(ink_code_set_t* set) {
 nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_t** out) {
   *out = NULL;
   size_t size = sizeof(ink_program_t);
-  size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, repeats_at, bytes_at, codes_at, ranges_at;
+  size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, group_lists_at, repeats_at, bytes_at, codes_at, nums_at,
+    ranges_at;
   size_t total_bytes = 0;
   size_t total_codes = 0;
+  size_t total_nums = 0;
   size_t total_ranges = 0;
   for (size_t i = 0; i < desc->num_strs; i++) {
     if (desc->strs[i].len > SIZE_MAX - total_bytes) {
@@ -216,6 +231,12 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
       return NK_ERR_INVALID_PROGRAM;
     }
     total_codes += desc->fold_strs[i].len;
+  }
+  for (size_t i = 0; i < desc->num_group_lists; i++) {
+    if (desc->group_lists[i].len > SIZE_MAX - total_nums) {
+      return NK_ERR_INVALID_PROGRAM;
+    }
+    total_nums += desc->group_lists[i].len;
   }
   for (size_t i = 0; i < desc->num_sets; i++) {
     if (desc->sets[i].num_ranges > SIZE_MAX / 2 - total_ranges) {
@@ -230,8 +251,10 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     !reserve(&size, desc->num_fold_strs, sizeof(ink_codes_t), ALIGN, &fold_strs_at) ||
     !reserve(&size, desc->num_folds, sizeof(ink_fold_t), ALIGN, &folds_at) ||
     !reserve(&size, desc->num_sets, sizeof(ink_code_set_t), ALIGN, &sets_at) ||
+    !reserve(&size, desc->num_group_lists, sizeof(ink_groups_t), ALIGN, &group_lists_at) ||
     !reserve(&size, desc->num_repeats, sizeof(ink_repeat_t), ALIGN, &repeats_at) ||
     !reserve(&size, total_codes, sizeof(uint32_t), ALIGN, &codes_at) ||
+    !reserve(&size, total_nums, sizeof(uint32_t), ALIGN, &nums_at) ||
     !reserve(&size, 2 * total_ranges, sizeof(uint32_t), ALIGN, &ranges_at) ||
     !reserve(&size, total_bytes, 1, 1, &bytes_at)
   ) {
@@ -254,6 +277,8 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->num_folds = desc->num_folds;
   prog->sets = (ink_code_set_t*)(void*)(block + sets_at);
   prog->num_sets = desc->num_sets;
+  prog->group_lists = (ink_groups_t*)(void*)(block + group_lists_at);
+  prog->num_group_lists = desc->num_group_lists;
   prog->repeats = (ink_repeat_t*)(void*)(block + repeats_at);
   prog->num_repeats = desc->num_repeats;
   prog->num_atomics = desc->num_atomics;
@@ -288,6 +313,16 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     prog->fold_strs[i].codes = codes;
     prog->fold_strs[i].len = len;
     codes += len;
+  }
+  uint32_t* nums = (uint32_t*)(void*)(block + nums_at);
+  for (size_t i = 0; i < desc->num_group_lists; i++) {
+    size_t len = desc->group_lists[i].len;
+    if (len > 0) {
+      memcpy(nums, desc->group_lists[i].nums, len * sizeof(uint32_t));
+    }
+    prog->group_lists[i].nums = nums;
+    prog->group_lists[i].len = len;
+    nums += len;
   }
   for (size_t i = 0; i < desc->num_folds; i++) {
     prog->folds[i].mode = desc->folds[i].mode;

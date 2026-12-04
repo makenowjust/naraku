@@ -22,6 +22,7 @@ module EngineInsns
     fold_str: 'the index of a string of the program of the codes after the case folding',
     fold: 'the index of a case folding of the program (the case folding and the charset)',
     set: 'the index of a set of characters of the program',
+    groups: 'the index of a list of groups of the program (one or more numbers of groups, in the order to try)',
     capture: 'the number of a group (1 to the number of the groups)',
     repeat: 'the index of a repetition of the program',
     atomic: 'the index of a register of an atomic group',
@@ -77,14 +78,17 @@ module EngineInsns
     insn(:capture_end, { group: :capture }, 'Leaves the group: sets it, from where it began to the current position.'),
     insn(:capture_end_back, { group: :capture },
          'Leaves the group read backward: sets it, from the current position to where it began.'),
-    insn(:back_ref, { group: :capture }, 'Reads the string of `group`; fails if it is not set.'),
-    insn(:back_ref_back, { group: :capture }, 'Reads the string of `group` backward; fails if it is not set.'),
-    insn(:back_ref_fold, { group: :capture, fold: :fold },
-         'Reads the characters whose case foldings by `fold`, joined, are those of the string of `group`; fails ' \
-         'if it is not set.'),
-    insn(:back_ref_fold_back, { group: :capture, fold: :fold },
-         'Reads backward the characters whose case foldings by `fold`, joined, are those of the string of ' \
-         '`group`; fails if it is not set.'),
+    # Back references. Each tries the groups of `groups` in order: it reads
+    # the string of the first that is set and whose string it can read, and
+    # does not come back to try the others.
+    insn(:back_ref, { groups: :groups }, 'Reads the string of a group of `groups`.'),
+    insn(:back_ref_back, { groups: :groups }, 'Reads the string of a group of `groups` backward.'),
+    insn(:back_ref_fold, { groups: :groups, fold: :fold },
+         'Reads the characters whose case foldings by `fold`, joined, are those of the string of a group of ' \
+         '`groups`.'),
+    insn(:back_ref_fold_back, { groups: :groups, fold: :fold },
+         'Reads backward the characters whose case foldings by `fold`, joined, are those of the string of a ' \
+         'group of `groups`.'),
     insn(:jump_if_set, { group: :capture, target: :label }, 'Moves to `target` if `group` is set.'),
 
     # Repetitions. A repetition is laid out as
