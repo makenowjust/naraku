@@ -8,7 +8,7 @@ module ReferenceMatcher
     PROPS = {
       word: 'Word', digit: 'Digit', space: 'Space', hex_digit: 'XDigit',
       alnum: 'Alnum', alpha: 'Alpha', blank: 'Blank', cntrl: 'Cntrl', graph: 'Graph', lower: 'Lower',
-      print: 'Print', punct: 'Punct', upper: 'Upper', xdigit: 'XDigit', ascii: 'ASCII'
+      print: 'Print', punct: 'XPosixPunct', upper: 'Upper', xdigit: 'XDigit', ascii: 'ASCII'
     }.transform_values { Naraku::Encoding.char_prop(it) }.freeze
 
     ASCII = PROPS.fetch(:ascii)
