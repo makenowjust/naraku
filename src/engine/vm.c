@@ -1472,7 +1472,18 @@ typedef enum {
 // The registers are only read after they are set in the programs of the
 // compiler; in any other program, a register read before it is set holds its
 // first value, whatever the position of the try.
-static nk_error_t run(
+// GCC hoists the computations that begin the instructions into the dispatch
+// that they share (code hoisting, and the partial redundancy elimination of
+// GCSE), which is then too large to be copied back into each instruction:
+// all of them go through one indirect jump, whose targets are predicted
+// badly. Both are turned off for the loop of the virtual machine (code
+// hoisting is from GCC 7).
+#if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 7
+#define VM_LOOP_ATTRIBUTES __attribute__((optimize("no-code-hoisting", "no-gcse")))
+#else
+#define VM_LOOP_ATTRIBUTES
+#endif
+VM_LOOP_ATTRIBUTES static nk_error_t run(
   const ink_program_t* prog,
   ink_matching_state_t* st,
   const reg_layout_t* layout,
@@ -1502,37 +1513,23 @@ static nk_error_t run(
   size_t frame = layout->frames;
   size_t depth = 0;
   size_t frames_ready = 1;
+  // The registers but the captures, and those of the frame (`fp`), are
+  // found from where they begin where they are used, so that fewer locals
+  // live through the loop.
   size_t* regs;
   size_t* caps;
-  size_t* marks;
-  size_t* virt;
-  size_t* starts;
-  size_t* counts;
-  size_t* loop_pos;
-  size_t* loop_trail;
-  size_t* atomics;
-  size_t* looks;
-  size_t* absences;
-  size_t* levels;
-#define LOAD_REGS()               \
-  do {                            \
-    regs = st->regs;              \
-    caps = regs + layout->caps;   \
-    marks = regs + layout->marks; \
-    virt = regs + layout->virt;   \
-    LOAD_FRAME();                 \
+  size_t* fp;
+#define REGS(name) (regs + layout->name)
+#define FRAME(name) (fp + layout->name)
+#define LOAD_REGS()             \
+  do {                          \
+    regs = st->regs;            \
+    caps = regs + layout->caps; \
+    LOAD_FRAME();               \
   } while (0)
-#define LOAD_FRAME()                     \
-  do {                                   \
-    size_t* f = regs + frame;            \
-    starts = f + layout->starts;         \
-    counts = f + layout->counts;         \
-    loop_pos = f + layout->loop_pos;     \
-    loop_trail = f + layout->loop_trail; \
-    atomics = f + layout->atomics;       \
-    looks = f + layout->looks;           \
-    absences = f + layout->absences;     \
-    levels = f + layout->levels;         \
+#define LOAD_FRAME()   \
+  do {                 \
+    fp = regs + frame; \
   } while (0)
   LOAD_REGS();
   // The groups seen in the check of an empty iteration: those marked with
@@ -1580,7 +1577,7 @@ static nk_error_t run(
     caps[i] = INK_UNSET;
   }
   for (size_t i = 0; i <= prog->num_captures; i++) {
-    marks[i] = 0;
+    REGS(marks)[i] = 0;
   }
   init_frame(prog, layout, regs + frame);
 
@@ -2019,28 +2016,28 @@ static nk_error_t run(
 
   INSN(CAPTURE_BEGIN) {
     uint32_t n = ARG(CAPTURE_BEGIN, GROUP);
-    PUSH_TRAIL(TRAIL_CAPTURE_ENTER, n, caps[2 * n], caps[2 * n + 1], starts[n]);
+    PUSH_TRAIL(TRAIL_CAPTURE_ENTER, n, caps[2 * n], caps[2 * n + 1], FRAME(starts)[n]);
     caps[2 * n] = INK_UNSET;
     caps[2 * n + 1] = INK_UNSET;
-    starts[n] = pos;
+    FRAME(starts)[n] = pos;
     NEXT();
   }
 
   // A group set is also set at the depth, if a program reads the values
   // of the depths.
-#define SET_LEVEL(n)                                                       \
-  do {                                                                     \
-    if (prog->has_levels) {                                                \
-      PUSH_TRAIL(TRAIL_LEVEL, n, levels[2 * (n)], levels[2 * (n) + 1], 0); \
-      levels[2 * (n)] = caps[2 * (n)];                                     \
-      levels[2 * (n) + 1] = caps[2 * (n) + 1];                             \
-    }                                                                      \
+#define SET_LEVEL(n)                                                                     \
+  do {                                                                                   \
+    if (prog->has_levels) {                                                              \
+      PUSH_TRAIL(TRAIL_LEVEL, n, FRAME(levels)[2 * (n)], FRAME(levels)[2 * (n) + 1], 0); \
+      FRAME(levels)[2 * (n)] = caps[2 * (n)];                                            \
+      FRAME(levels)[2 * (n) + 1] = caps[2 * (n) + 1];                                    \
+    }                                                                                    \
   } while (0)
 
   INSN(CAPTURE_END) {
     uint32_t n = ARG(CAPTURE_END, GROUP);
     PUSH_TRAIL(TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], 0);
-    caps[2 * n] = starts[n];
+    caps[2 * n] = FRAME(starts)[n];
     caps[2 * n + 1] = pos;
     SET_LEVEL(n);
     NEXT();
@@ -2056,7 +2053,7 @@ static nk_error_t run(
     uint32_t n = ARG(CAPTURE_END_BACK, GROUP);
     PUSH_TRAIL(TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], 1);
     caps[2 * n] = pos;
-    caps[2 * n + 1] = starts[n];
+    caps[2 * n + 1] = FRAME(starts)[n];
     SET_LEVEL(n);
     NEXT();
   }
@@ -2152,7 +2149,7 @@ static nk_error_t run(
   // are not in the trail: they are read only while X is read, and an
   // absence operator is not in its X (a call enters another frame).
   INSN(ABSENCE_BEGIN) {
-    size_t* a = &absences[ABSENCE_REGS * ARG(ABSENCE_BEGIN, ABSENCE)];
+    size_t* a = &FRAME(absences)[ABSENCE_REGS * ARG(ABSENCE_BEGIN, ABSENCE)];
     PUSH_TRAIL(TRAIL_ABSENCE, ARG(ABSENCE_BEGIN, ABSENCE), a[ABSENCE_ENTERED], 0, 0);
     a[ABSENCE_ENTERED] = pos;
     a[ABSENCE_FROM] = pos;
@@ -2166,16 +2163,16 @@ static nk_error_t run(
 
   // X matched. A match that ends where X began is the nearest from there:
   // the other ways from there are not tried.
-#define ABSENCE_MATCHED_INSN(NAME, NEARER)                    \
-  INSN(NAME) {                                                \
-    size_t* a = &absences[ABSENCE_REGS * ARG(NAME, ABSENCE)]; \
-    if (a[ABSENCE_NEAREST] == INK_UNSET || (NEARER)) {        \
-      a[ABSENCE_NEAREST] = pos;                               \
-    }                                                         \
-    if (pos == a[ABSENCE_FROM] && a[ABSENCE_HEIGHT] < ctop) { \
-      ctop = a[ABSENCE_HEIGHT] + 1;                           \
-    }                                                         \
-    goto fail;                                                \
+#define ABSENCE_MATCHED_INSN(NAME, NEARER)                           \
+  INSN(NAME) {                                                       \
+    size_t* a = &FRAME(absences)[ABSENCE_REGS * ARG(NAME, ABSENCE)]; \
+    if (a[ABSENCE_NEAREST] == INK_UNSET || (NEARER)) {               \
+      a[ABSENCE_NEAREST] = pos;                                      \
+    }                                                                \
+    if (pos == a[ABSENCE_FROM] && a[ABSENCE_HEIGHT] < ctop) {        \
+      ctop = a[ABSENCE_HEIGHT] + 1;                                  \
+    }                                                                \
+    goto fail;                                                       \
   }
 
   ABSENCE_MATCHED_INSN(ABSENCE_MATCHED, pos < a[ABSENCE_NEAREST])
@@ -2186,36 +2183,36 @@ static nk_error_t run(
   // if a match from it may end nearer. Otherwise, the ranges that contain no
   // match end before the nearest end (`end` the longest one): it fails if
   // the nearest end is where the operator was entered.
-#define ABSENCE_STEP_INSN(NAME, MORE, NEXT_POS, NEARER)       \
-  INSN(NAME) {                                                \
-    STEP();                                                   \
-    size_t* a = &absences[ABSENCE_REGS * ARG(NAME, ABSENCE)]; \
-    size_t from = a[ABSENCE_FROM];                            \
-    size_t nearest = a[ABSENCE_NEAREST];                      \
-    if (nearest != from && (MORE)) {                          \
-      size_t next = (NEXT_POS);                               \
-      if (nearest == INK_UNSET || (NEARER)) {                 \
-        a[ABSENCE_PREV] = from;                               \
-        a[ABSENCE_FROM] = next;                               \
-        PUSH_CHOICE((uint32_t)(pc - insns), pos);             \
-        pos = next;                                           \
-        pc = insns + ARG(NAME, BODY);                         \
-        DISPATCH();                                           \
-      }                                                       \
-    }                                                         \
-    size_t end = from;                                        \
-    if (nearest == from) {                                    \
-      if (from == a[ABSENCE_ENTERED]) {                       \
-        goto fail;                                            \
-      }                                                       \
-      end = a[ABSENCE_PREV];                                  \
-    }                                                         \
-    if (end != a[ABSENCE_ENTERED]) {                          \
-      PUSH_CHOICE((uint32_t)(pc - insns) + 1, end);           \
-    }                                                         \
-    pos = end;                                                \
-    pc += 2;                                                  \
-    DISPATCH();                                               \
+#define ABSENCE_STEP_INSN(NAME, MORE, NEXT_POS, NEARER)              \
+  INSN(NAME) {                                                       \
+    STEP();                                                          \
+    size_t* a = &FRAME(absences)[ABSENCE_REGS * ARG(NAME, ABSENCE)]; \
+    size_t from = a[ABSENCE_FROM];                                   \
+    size_t nearest = a[ABSENCE_NEAREST];                             \
+    if (nearest != from && (MORE)) {                                 \
+      size_t next = (NEXT_POS);                                      \
+      if (nearest == INK_UNSET || (NEARER)) {                        \
+        a[ABSENCE_PREV] = from;                                      \
+        a[ABSENCE_FROM] = next;                                      \
+        PUSH_CHOICE((uint32_t)(pc - insns), pos);                    \
+        pos = next;                                                  \
+        pc = insns + ARG(NAME, BODY);                                \
+        DISPATCH();                                                  \
+      }                                                              \
+    }                                                                \
+    size_t end = from;                                               \
+    if (nearest == from) {                                           \
+      if (from == a[ABSENCE_ENTERED]) {                              \
+        goto fail;                                                   \
+      }                                                              \
+      end = a[ABSENCE_PREV];                                         \
+    }                                                                \
+    if (end != a[ABSENCE_ENTERED]) {                                 \
+      PUSH_CHOICE((uint32_t)(pc - insns) + 1, end);                  \
+    }                                                                \
+    pos = end;                                                       \
+    pc += 2;                                                         \
+    DISPATCH();                                                      \
   }
 
   ABSENCE_STEP_INSN(ABSENCE_STEP, from < len, char_end(s, ascii, str, len, from), next < nearest)
@@ -2228,7 +2225,7 @@ static nk_error_t run(
 #undef ABSENCE_STEP_INSN
 
   INSN(ABSENCE_SHORTER) {
-    size_t entered = absences[ABSENCE_REGS * ARG(ABSENCE_SHORTER, ABSENCE) + ABSENCE_ENTERED];
+    size_t entered = FRAME(absences)[ABSENCE_REGS * ARG(ABSENCE_SHORTER, ABSENCE) + ABSENCE_ENTERED];
     if (pos <= entered) {
       // Not in the programs of the compiler.
       goto fail;
@@ -2245,7 +2242,7 @@ static nk_error_t run(
   }
 
   INSN(ABSENCE_SHORTER_BACK) {
-    size_t entered = absences[ABSENCE_REGS * ARG(ABSENCE_SHORTER_BACK, ABSENCE) + ABSENCE_ENTERED];
+    size_t entered = FRAME(absences)[ABSENCE_REGS * ARG(ABSENCE_SHORTER_BACK, ABSENCE) + ABSENCE_ENTERED];
     if (pos >= entered || pos >= len) {
       // Not in the programs of the compiler.
       goto fail;
@@ -2312,13 +2309,13 @@ static nk_error_t run(
   // each iteration began; the others do not.
   INSN(REPEAT_INIT) {
     uint32_t k = ARG(REPEAT_INIT, REPEAT);
-    PUSH_TRAIL(TRAIL_COUNT, k, counts[k], 0, 0);
-    counts[k] = 0;
+    PUSH_TRAIL(TRAIL_COUNT, k, FRAME(counts)[k], 0, 0);
+    FRAME(counts)[k] = 0;
     if (prog->repeats[k].checks_empty) {
       // No iteration before: the check of an empty iteration does not read
       // those of an earlier run of the repetition.
-      PUSH_TRAIL(TRAIL_LOOP, k, loop_pos[k], loop_trail[k], 0);
-      loop_pos[k] = INK_UNSET;
+      PUSH_TRAIL(TRAIL_LOOP, k, FRAME(loop_pos)[k], FRAME(loop_trail)[k], 0);
+      FRAME(loop_pos)[k] = INK_UNSET;
     }
     NEXT();
   }
@@ -2326,8 +2323,8 @@ static nk_error_t run(
   INSN(REPEAT_GREEDY) {
     uint32_t k = ARG(REPEAT_GREEDY, REPEAT);
     const ink_repeat_t* rep = &prog->repeats[k];
-    if (counts[k] >= rep->min) {
-      if (counts[k] >= rep->max) {
+    if (FRAME(counts)[k] >= rep->min) {
+      if (FRAME(counts)[k] >= rep->max) {
         STEP();
         pc = insns + ARG(REPEAT_GREEDY, EXIT);
         DISPATCH();
@@ -2337,9 +2334,9 @@ static nk_error_t run(
     }
     // LOOP_ENTER, without moving to it.
     if (rep->checks_empty) {
-      PUSH_TRAIL(TRAIL_LOOP, k, loop_pos[k], loop_trail[k], 0);
-      loop_pos[k] = pos;
-      loop_trail[k] = ttop;
+      PUSH_TRAIL(TRAIL_LOOP, k, FRAME(loop_pos)[k], FRAME(loop_trail)[k], 0);
+      FRAME(loop_pos)[k] = pos;
+      FRAME(loop_trail)[k] = ttop;
     }
     pc += 2;
     DISPATCH();
@@ -2348,10 +2345,10 @@ static nk_error_t run(
   INSN(REPEAT_LAZY) {
     uint32_t k = ARG(REPEAT_LAZY, REPEAT);
     const ink_repeat_t* rep = &prog->repeats[k];
-    if (counts[k] < rep->min) {
+    if (FRAME(counts)[k] < rep->min) {
       NEXT();
     }
-    if (counts[k] < rep->max) {
+    if (FRAME(counts)[k] < rep->max) {
       MEMO_VISIT();
       PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
     }
@@ -2365,9 +2362,9 @@ static nk_error_t run(
     if (!prog->repeats[k].checks_empty) {
       NEXT();
     }
-    PUSH_TRAIL(TRAIL_LOOP, k, loop_pos[k], loop_trail[k], 0);
-    loop_pos[k] = pos;
-    loop_trail[k] = ttop;
+    PUSH_TRAIL(TRAIL_LOOP, k, FRAME(loop_pos)[k], FRAME(loop_trail)[k], 0);
+    FRAME(loop_pos)[k] = pos;
+    FRAME(loop_trail)[k] = ttop;
     NEXT();
   }
 
@@ -2375,7 +2372,7 @@ static nk_error_t run(
     STEP();
     uint32_t k = ARG(REPEAT_END, REPEAT);
     const ink_repeat_t* rep = &prog->repeats[k];
-    if (rep->checks_empty && counts[k] >= rep->min && pos == loop_pos[k]) {
+    if (rep->checks_empty && FRAME(counts)[k] >= rep->min && pos == FRAME(loop_pos)[k]) {
       // An optional iteration that ends where it began: it is taken and
       // ends the repetition if the captures (the groups but the group 0) are
       // those of when an iteration of the repetition began at the position,
@@ -2388,13 +2385,13 @@ static nk_error_t run(
       // holds where the one before it began.
       if (++mark == 0) {
         for (size_t i = 0; i <= prog->num_captures; i++) {
-          marks[i] = 0;
+          REGS(marks)[i] = 0;
         }
         mark = 1;
       }
       size_t diffs = 0;
       size_t i = ttop;
-      size_t began = loop_trail[k] < ttop ? loop_trail[k] : ttop;
+      size_t began = FRAME(loop_trail)[k] < ttop ? FRAME(loop_trail)[k] : ttop;
       for (;;) {
         while (i > began) {
           // Each entry read is a step, so that a limit bounds the time.
@@ -2405,11 +2402,11 @@ static nk_error_t run(
           }
           size_t n = e->index;
           size_t* now = &caps[2 * n];
-          bool was = marks[n] == mark && (virt[2 * n] != now[0] || virt[2 * n + 1] != now[1]);
+          bool was = REGS(marks)[n] == mark && (REGS(virt)[2 * n] != now[0] || REGS(virt)[2 * n + 1] != now[1]);
           bool is = e->a != now[0] || e->b != now[1];
-          marks[n] = mark;
-          virt[2 * n] = e->a;
-          virt[2 * n + 1] = e->b;
+          REGS(marks)[n] = mark;
+          REGS(virt)[2 * n] = e->a;
+          REGS(virt)[2 * n + 1] = e->b;
           diffs = diffs - was + is;
         }
         if (diffs == 0) {
@@ -2424,8 +2421,8 @@ static nk_error_t run(
       }
     }
     if (rep->min != 0 || rep->max != INK_REPEAT_INFINITE) {
-      PUSH_TRAIL(TRAIL_COUNT, k, counts[k], 0, 0);
-      counts[k]++;
+      PUSH_TRAIL(TRAIL_COUNT, k, FRAME(counts)[k], 0, 0);
+      FRAME(counts)[k]++;
     }
     pc = insns + ARG(REPEAT_END, HEAD);
     DISPATCH();
@@ -2436,16 +2433,16 @@ static nk_error_t run(
   // lookaround, the position).
   INSN(ATOMIC_BEGIN) {
     uint32_t k = ARG(ATOMIC_BEGIN, ATOMIC);
-    atomics[2 * k] = ctop;
-    atomics[2 * k + 1] = st->memo_top;
+    FRAME(atomics)[2 * k] = ctop;
+    FRAME(atomics)[2 * k + 1] = st->memo_top;
     NEXT();
   }
 
   INSN(ATOMIC_END) {
     uint32_t k = ARG(ATOMIC_END, ATOMIC);
-    size_t height = atomics[2 * k];
+    size_t height = FRAME(atomics)[2 * k];
     if (UNLIKELY(memo_on)) {
-      memo_commit(st, atomics[2 * k + 1], k, height);
+      memo_commit(st, FRAME(atomics)[2 * k + 1], k, height);
     }
     if (height < ctop) {
       ctop = height;
@@ -2455,34 +2452,34 @@ static nk_error_t run(
 
   INSN(LOOK_BEGIN) {
     uint32_t k = ARG(LOOK_BEGIN, LOOK);
-    looks[3 * k] = ctop;
-    looks[3 * k + 1] = pos;
-    looks[3 * k + 2] = st->memo_top;
+    FRAME(looks)[3 * k] = ctop;
+    FRAME(looks)[3 * k + 1] = pos;
+    FRAME(looks)[3 * k + 2] = st->memo_top;
     NEXT();
   }
 
   INSN(LOOK_END) {
     uint32_t k = ARG(LOOK_END, LOOK);
-    MEMO_SETTLE(looks[3 * k + 2], true);
-    if (looks[3 * k] < ctop) {
-      ctop = looks[3 * k];
+    MEMO_SETTLE(FRAME(looks)[3 * k + 2], true);
+    if (FRAME(looks)[3 * k] < ctop) {
+      ctop = FRAME(looks)[3 * k];
     }
-    pos = looks[3 * k + 1];
+    pos = FRAME(looks)[3 * k + 1];
     NEXT();
   }
 
   INSN(NEG_LOOK_BEGIN) {
     uint32_t k = ARG(NEG_LOOK_BEGIN, LOOK);
-    looks[3 * k] = ctop;
-    looks[3 * k + 2] = st->memo_top;
+    FRAME(looks)[3 * k] = ctop;
+    FRAME(looks)[3 * k + 2] = st->memo_top;
     PUSH_CHOICE(ARG(NEG_LOOK_BEGIN, AFTER), pos);
     NEXT();
   }
 
   INSN(NEG_LOOK_END) {
     uint32_t k = ARG(NEG_LOOK_END, LOOK);
-    MEMO_SETTLE(looks[3 * k + 2], true);
-    size_t height = looks[3 * k];
+    MEMO_SETTLE(FRAME(looks)[3 * k + 2], true);
+    size_t height = FRAME(looks)[3 * k];
     if (height < ctop) {
       ctop = height;
     }
@@ -2552,7 +2549,7 @@ memo_visit:
       DISPATCH();
     }
     uint32_t v;
-    switch (memo_visit(st, prog, m, counts, loop_pos, caps, starts, pos, ctop, ttop, &v, &err)) {
+    switch (memo_visit(st, prog, m, FRAME(counts), FRAME(loop_pos), caps, FRAME(starts), pos, ctop, ttop, &v, &err)) {
       case MEMO_HIT:
       {
         memo_countdown = 0;
@@ -2561,9 +2558,9 @@ memo_visit:
         uint32_t atomic = memo_atomics(prog, m, v, &count);
         if (atomic != INK_NO_MEMO) {
           // The keys waiting in the atomic group go to its end too.
-          memo_commit(st, atomics[2 * atomic + 1], atomic, atomics[2 * atomic]);
-          if (atomics[2 * atomic] < ctop) {
-            ctop = atomics[2 * atomic];
+          memo_commit(st, FRAME(atomics)[2 * atomic + 1], atomic, FRAME(atomics)[2 * atomic]);
+          if (FRAME(atomics)[2 * atomic] < ctop) {
+            ctop = FRAME(atomics)[2 * atomic];
           }
         } else if (v == count + 2 && point->look_end != INK_NO_MEMO) {
           if (point->look_captures) {
@@ -2575,10 +2572,10 @@ memo_visit:
               if ((g[0] & 1) != 0) {
                 size_t backward = (g[0] >> 1) & 1;
                 PUSH_TRAIL(TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], backward);
-                caps[2 * n] = backward ? g[1] : starts[n];
-                caps[2 * n + 1] = backward ? starts[n] : g[2];
+                caps[2 * n] = backward ? g[1] : FRAME(starts)[n];
+                caps[2 * n + 1] = backward ? FRAME(starts)[n] : g[2];
               } else {
-                PUSH_TRAIL(TRAIL_CAPTURE_ENTER, n, caps[2 * n], caps[2 * n + 1], starts[n]);
+                PUSH_TRAIL(TRAIL_CAPTURE_ENTER, n, caps[2 * n], caps[2 * n + 1], FRAME(starts)[n]);
                 caps[2 * n] = g[1];
                 caps[2 * n + 1] = g[2];
               }
@@ -2623,7 +2620,7 @@ fail:
       const trail_t* e = &trail[--ttop];
       switch ((trail_kind_t)e->kind) {
         case TRAIL_CAPTURE_ENTER:
-          starts[e->index] = e->c;
+          FRAME(starts)[e->index] = e->c;
           caps[2 * e->index] = e->a;
           caps[2 * e->index + 1] = e->b;
           break;
@@ -2632,15 +2629,15 @@ fail:
           caps[2 * e->index + 1] = e->b;
           break;
         case TRAIL_LOOP:
-          loop_pos[e->index] = e->a;
-          loop_trail[e->index] = e->b;
+          FRAME(loop_pos)[e->index] = e->a;
+          FRAME(loop_trail)[e->index] = e->b;
           break;
         case TRAIL_COUNT:
-          counts[e->index] = e->a;
+          FRAME(counts)[e->index] = e->a;
           break;
         case TRAIL_LEVEL:
-          levels[2 * e->index] = e->a;
-          levels[2 * e->index + 1] = e->b;
+          FRAME(levels)[2 * e->index] = e->a;
+          FRAME(levels)[2 * e->index + 1] = e->b;
           break;
         case TRAIL_CALL:
           regs[frame + layout->ret] = e->a;
@@ -2654,7 +2651,7 @@ fail:
           LOAD_FRAME();
           break;
         case TRAIL_ABSENCE:
-          absences[ABSENCE_REGS * e->index + ABSENCE_ENTERED] = e->a;
+          FRAME(absences)[ABSENCE_REGS * e->index + ABSENCE_ENTERED] = e->a;
           break;
       }
     }
@@ -2670,6 +2667,8 @@ error:
   return err;
 
 #undef UNLIKELY
+#undef REGS
+#undef FRAME
 #undef LOAD_REGS
 #undef LOAD_FRAME
 #undef PUSH_CHOICE
