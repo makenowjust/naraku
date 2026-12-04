@@ -1879,12 +1879,6 @@ static inline bool lex_escaped_char_type(uint32_t code, token_t* out_token) {
   }
 }
 
-/**
- * Lexes an escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
- * `\o`, `\pL`, `\ka`, `\80`, `[\R]`), after the letter `code`: the letter itself
- * with a warning, or an error under `(*strict_escapes)`. The letters are kept
- * for new escapes.
- */
 static inline bool is_ascii_letter(uint32_t code) {
   return ('A' <= code && code <= 'Z') || ('a' <= code && code <= 'z');
 }
@@ -1903,6 +1897,13 @@ static nk_error_t skip_group_option_in_error(nk_parser_t* parser, int8_t width, 
   return err;
 }
 
+/**
+ * Lexes an escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
+ * `\o`, `\pL`, `\ka`, `\80`, `[\R]`, `\y` without
+ * `(*grapheme_cluster_boundaries)`), after the letter `code`: the letter
+ * itself with a warning, or an error under `(*strict_escapes)`. The letters
+ * are kept for new escapes.
+ */
 static nk_error_t lex_unknown_escape(nk_parser_t* parser, uint32_t code, token_t* out_token) {
   if (parser->strict_escapes) {
     set_error_span_to_current(parser, out_token->span_bytes);
@@ -2313,6 +2314,8 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
     kind = SWITCH_UNICODE_CONSISTENT;
   } else if (ascii_word_equals(name, name_len, name_fits, "strict_escapes")) {
     kind = SWITCH_STRICT_ESCAPES;
+  } else if (ascii_word_equals(name, name_len, name_fits, "grapheme_cluster_boundaries")) {
+    kind = SWITCH_GRAPHEME_CLUSTER_BOUNDARIES;
   } else if (ascii_word_equals(name, name_len, name_fits, "case_fold")) {
     kind = SWITCH_CASE_FOLD;
   } else if (ascii_word_equals(name, name_len, name_fits, "case_fold_locale")) {
@@ -3005,13 +3008,16 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
             out_token->type = TK_ASSERTION;
             out_token->data.assertion.type = NK_ASSERTION_TYPE_NON_WORD_BOUNDARY;
             return NK_SUCCESS;
+          // The boundaries of the grapheme clusters, under
+          // `(*grapheme_cluster_boundaries)`; otherwise unknown escapes.
           case 'y':
-            out_token->type = TK_ASSERTION;
-            out_token->data.assertion.type = NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY;
-            return NK_SUCCESS;
           case 'Y':
+            if (!parser->grapheme_cluster_boundaries) {
+              return lex_unknown_escape(parser, code, out_token);
+            }
             out_token->type = TK_ASSERTION;
-            out_token->data.assertion.type = NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY;
+            out_token->data.assertion.type =
+              code == 'y' ? NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY : NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY;
             return NK_SUCCESS;
           case 'A':
             out_token->type = TK_ASSERTION;

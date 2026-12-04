@@ -251,4 +251,4 @@ Unicodeでないエンコーディングでは、互換のcharsetでは `\r\n` �
 > * `/\X/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]`
 > * `/\X/ =~ "\r\n"` (enc=Windows-31J) => MATCH `[(0, 2)]`
 > * `/\X\n/ =~ "\r\n"` (enc=Windows-31J) => NO MATCH
-> * `/\r\Y\n/ =~ "\r\n"` (enc=Windows-31J) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/(*grapheme_cluster_boundaries)\r\Y\n/ =~ "\r\n"` (enc=Windows-31J) => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
