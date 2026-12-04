@@ -122,6 +122,19 @@ struct ink_matching_state {
   nk_grapheme_cache_t graphemes[2];
   uint64_t* grapheme_bits[2];
   size_t grapheme_bits_cap[2];
+  // The memo table (see "The memo table"): its chunks by their indices, the
+  // number of the entries, the range of the indices of the chunks that may
+  // be made (from `memo_lo`, below `memo_hi`), the words of each chunk (the
+  // keys of the program it is for), the bytes of the chunks and the
+  // entries, the limit of those, and when the matchings use the table.
+  uint64_t** memo_chunks;
+  size_t memo_chunks_cap;
+  size_t memo_lo;
+  size_t memo_hi;
+  size_t memo_chunk_words;
+  size_t memo_bytes;
+  size_t memo_limit;
+  ink_memo_mode_t memo_mode;
 };
 
 #define INITIAL_CAP 64
@@ -142,12 +155,21 @@ nk_error_t ink_matching_state_new(ink_matching_state_t** out) {
 void ink_matching_state_set_limits(ink_matching_state_t* state, const nk_pattern_limits_t* limits) {
   state->step_limit = limits->max_match_steps;
   state->stack_limit = limits->max_match_stack_size;
+  state->memo_limit = limits->max_memo_table_size;
 }
+
+void ink_matching_state_set_memo_mode(ink_matching_state_t* state, ink_memo_mode_t mode) {
+  state->memo_mode = mode;
+}
+
+static void memo_clear(ink_matching_state_t* state);
 
 void ink_matching_state_free(ink_matching_state_t* state) {
   if (state == NULL) {
     return;
   }
+  memo_clear(state);
+  NARAKU_XFREE_SIZED(state->memo_chunks, state->memo_chunks_cap * sizeof(uint64_t*));
   NARAKU_XFREE_SIZED(state->choices, state->choices_cap * sizeof(choice_t));
   NARAKU_XFREE_SIZED(state->trail, state->trail_cap * sizeof(trail_t));
   NARAKU_XFREE_SIZED(state->regs, state->regs_cap * sizeof(size_t));
@@ -181,6 +203,167 @@ static nk_error_t grow(const ink_matching_state_t* state, void** items, size_t* 
   *items = grown;
   *cap = new_cap;
   return NK_SUCCESS;
+}
+
+// ============================================================================
+//
+// The memo table
+//
+// ============================================================================
+
+// The memo table records the keys of the memo points (`ink_memo_point_t`)
+// that a matching reached: a matching that reaches a key again fails there,
+// as it did from there the first time (it would have ended otherwise). It is
+// in chunks of 64 positions, each made when it is first written: the chunk
+// `c` has a word for each key of the program, whose bit `pos % 64` is the
+// record of the key at the position `pos` (from `64 * c`).
+
+#define MEMO_CHUNK_SHIFT 6
+
+// What `memo_visit` found.
+typedef enum {
+  // The key was not recorded: it is now.
+  MEMO_NEW,
+  // The key was recorded: the matching fails.
+  MEMO_HIT,
+  // The point is not memoized for these registers.
+  MEMO_SKIP,
+  // The table cannot hold a chunk: the matching does not use it any more.
+  MEMO_OFF,
+} memo_result_t;
+
+// Frees the chunks of the memo table.
+static void memo_clear(ink_matching_state_t* state) {
+  size_t bytes = state->memo_chunk_words * sizeof(uint64_t);
+  for (size_t c = state->memo_lo; c < state->memo_hi; c++) {
+    if (state->memo_chunks[c] != NULL) {
+      NARAKU_XFREE_SIZED(state->memo_chunks[c], bytes);
+      state->memo_chunks[c] = NULL;
+    }
+  }
+  state->memo_lo = 0;
+  state->memo_hi = 0;
+  state->memo_bytes = state->memo_chunks_cap * sizeof(uint64_t*);
+}
+
+// Makes the memo table ready for a matching by `prog` of a string of `len`
+// bytes: sets `*on` if it can be used (its entries are within the limit),
+// and returns an error if it cannot but must be.
+static nk_error_t memo_start(ink_matching_state_t* state, const ink_program_t* prog, size_t len, bool* on) {
+  *on = false;
+  size_t need = (len >> MEMO_CHUNK_SHIFT) + 1;
+  if (prog->memo_keys > SIZE_MAX / sizeof(uint64_t) || need > SIZE_MAX / sizeof(uint64_t*)) {
+    return prog->memo_keeps ? NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED : NK_SUCCESS;
+  }
+  if (state->memo_chunks_cap < need) {
+    if (need * sizeof(uint64_t*) > state->memo_limit) {
+      return prog->memo_keeps ? NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED : NK_SUCCESS;
+    }
+    uint64_t** chunks =
+      NARAKU_XREALLOC_SIZED(state->memo_chunks, need * sizeof(uint64_t*), state->memo_chunks_cap * sizeof(uint64_t*));
+    if (chunks == NULL) {
+      return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    }
+    for (size_t c = state->memo_chunks_cap; c < need; c++) {
+      chunks[c] = NULL;
+    }
+    state->memo_chunks = chunks;
+    state->memo_bytes += (need - state->memo_chunks_cap) * sizeof(uint64_t*);
+    state->memo_chunks_cap = need;
+  }
+  state->memo_chunk_words = prog->memo_keys;
+  *on = true;
+  return NK_SUCCESS;
+}
+
+// Makes the chunk `c` of the memo table, within its limit: drops the chunks
+// of the first positions if the program does not keep the table.
+static memo_result_t
+memo_make_chunk(ink_matching_state_t* state, const ink_program_t* prog, size_t c, nk_error_t* err) {
+  size_t bytes = state->memo_chunk_words * sizeof(uint64_t);
+  while (bytes > state->memo_limit || state->memo_bytes > state->memo_limit - bytes) {
+    if (prog->memo_keeps) {
+      *err = NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED;
+      return MEMO_OFF;
+    }
+    while (state->memo_lo < state->memo_hi && state->memo_chunks[state->memo_lo] == NULL) {
+      state->memo_lo++;
+    }
+    if (state->memo_lo == state->memo_hi) {
+      return MEMO_OFF;
+    }
+    NARAKU_XFREE_SIZED(state->memo_chunks[state->memo_lo], bytes);
+    state->memo_chunks[state->memo_lo] = NULL;
+    state->memo_bytes -= bytes;
+  }
+  uint64_t* chunk = NARAKU_XMALLOC(bytes);
+  if (chunk == NULL) {
+    *err = NK_ERR_MEMORY_ALLOCATION_FAILED;
+    return MEMO_OFF;
+  }
+  memset(chunk, 0, bytes);
+  state->memo_chunks[c] = chunk;
+  state->memo_bytes += bytes;
+  if (state->memo_lo == state->memo_hi) {
+    state->memo_lo = c;
+    state->memo_hi = c + 1;
+  } else if (c < state->memo_lo) {
+    state->memo_lo = c;
+  } else if (c >= state->memo_hi) {
+    state->memo_hi = c + 1;
+  }
+  return MEMO_NEW;
+}
+
+// Records the key of the memo point `m` at `pos` (by the registers of the
+// repetitions of the current frame), or finds it recorded. Sets `*err` if it
+// returns `MEMO_OFF` for an error.
+static memo_result_t memo_visit(
+  ink_matching_state_t* state,
+  const ink_program_t* prog,
+  uint32_t m,
+  const size_t* counts,
+  const size_t* loop_pos,
+  size_t pos,
+  nk_error_t* err
+) {
+  const ink_memo_point_t* point = &prog->memo_points[m];
+  size_t key = prog->memo_bases[m];
+  for (size_t i = point->ctx_begin; i < point->ctx_begin + point->num_ctxs; i++) {
+    const ink_memo_ctx_t* ctx = &prog->memo_ctxs[i];
+    switch (ctx->kind) {
+      case INK_MEMO_COUNT:
+      {
+        size_t n = counts[ctx->repeat];
+        key += (n < ctx->radix ? n : ctx->radix - 1) * prog->memo_strides[i];
+        break;
+      }
+      case INK_MEMO_EMPTY:
+        if (loop_pos[ctx->repeat] == pos) {
+          key += prog->memo_strides[i];
+        }
+        break;
+      default:
+        if (loop_pos[ctx->repeat] == pos) {
+          return MEMO_SKIP;
+        }
+        break;
+    }
+  }
+  size_t c = pos >> MEMO_CHUNK_SHIFT;
+  if (state->memo_chunks[c] == NULL) {
+    memo_result_t made = memo_make_chunk(state, prog, c, err);
+    if (made != MEMO_NEW) {
+      return made;
+    }
+  }
+  uint64_t* word = &state->memo_chunks[c][key];
+  uint64_t bit = UINT64_C(1) << (pos & 63);
+  if ((*word & bit) != 0) {
+    return MEMO_HIT;
+  }
+  *word |= bit;
+  return MEMO_NEW;
 }
 
 // The layout of the registers of a program: the indices of the registers
@@ -638,6 +821,19 @@ static nk_error_t run(
   size_t ttop = 0;
   size_t steps_left = st->step_limit;
   nk_error_t err = NK_SUCCESS;
+  // Whether the memo points are memoized, and the backtracks before they
+  // are (`INK_MEMO_AUTO`).
+  bool memo_on = false;
+  size_t memo_countdown = SIZE_MAX;
+  if (prog->memo_keys > 0) {
+    if (st->memo_mode == INK_MEMO_ALWAYS) {
+      if ((err = memo_start(st, prog, len, &memo_on)) != NK_SUCCESS) {
+        return err;
+      }
+    } else if (st->memo_mode == INK_MEMO_AUTO) {
+      memo_countdown = len >= SIZE_MAX / prog->memo_keys ? SIZE_MAX : (len + 1) * prog->memo_keys;
+    }
+  }
   // Whether the cache of the boundaries of the grapheme clusters by each
   // mode is made for the string.
   bool grapheme_ready[2] = {false, false};
@@ -724,6 +920,28 @@ static nk_error_t run(
     pc++;       \
     DISPATCH(); \
   } while (0)
+// At a memo point, before its choice: fails if the matching reached it
+// with the same key before.
+#define MEMO_VISIT()                                                     \
+  do {                                                                   \
+    if (UNLIKELY(memo_on)) {                                             \
+      uint32_t m_ = prog->memo_of_pc[pc - insns];                        \
+      if (m_ != INK_NO_MEMO) {                                           \
+        switch (memo_visit(st, prog, m_, counts, loop_pos, pos, &err)) { \
+          case MEMO_HIT:                                                 \
+            goto fail;                                                   \
+          case MEMO_OFF:                                                 \
+            if (err != NK_SUCCESS) {                                     \
+              goto error;                                                \
+            }                                                            \
+            memo_on = false;                                             \
+            break;                                                       \
+          default:                                                       \
+            break;                                                       \
+        }                                                                \
+      }                                                                  \
+    }                                                                    \
+  } while (0)
 
   PUSH_BOTTOM(bottom, start);
   DISPATCH();
@@ -750,6 +968,7 @@ static nk_error_t run(
   }
 
   INSN(PUSH) {
+    MEMO_VISIT();
     PUSH_CHOICE(ARG(PUSH, TARGET), pos);
     NEXT();
   }
@@ -1297,6 +1516,7 @@ static nk_error_t run(
         pc = insns + ARG(REPEAT_GREEDY, EXIT);
         DISPATCH();
       }
+      MEMO_VISIT();
       PUSH_CHOICE(ARG(REPEAT_GREEDY, EXIT), pos);
     }
     // LOOP_ENTER, without moving to it.
@@ -1316,6 +1536,7 @@ static nk_error_t run(
       NEXT();
     }
     if (counts[k] < rep->max) {
+      MEMO_VISIT();
       PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
     }
     STEP();
@@ -1462,6 +1683,12 @@ fail:
   // The bottom choice is never taken away: the heights of the atomic groups
   // and of the lookarounds are above it. A backtrack is not a step: the push
   // of the choice was.
+  if (UNLIKELY(memo_countdown-- == 0)) {
+    memo_countdown = SIZE_MAX;
+    if (st->memo_mode == INK_MEMO_AUTO && (err = memo_start(st, prog, len, &memo_on)) != NK_SUCCESS) {
+      goto error;
+    }
+  }
   {
     const choice_t* c = &choices[--ctop];
     while (ttop > c->trail) {
@@ -1525,6 +1752,7 @@ error:
 #undef VM_END
 #undef NEXT
 #undef STEP
+#undef MEMO_VISIT
 }
 
 // ============================================================================
@@ -1572,6 +1800,7 @@ nk_error_t ink_match_at(
   if (err != NK_SUCCESS) {
     return err;
   }
+  memo_clear(state);
   run_result_t result;
   size_t at;
   err = run(prog, state, &layout, str, len, pos, begin_of_matching, false, &at, &result);
@@ -1601,6 +1830,7 @@ nk_error_t ink_search(
   if (err != NK_SUCCESS) {
     return err;
   }
+  memo_clear(state);
   run_result_t result;
   size_t at;
   err = run(prog, state, &layout, str, len, start, begin_of_matching, true, &at, &result);

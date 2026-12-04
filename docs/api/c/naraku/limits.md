@@ -30,6 +30,7 @@ typedef struct {
   size_t max_nfa_size;
   size_t max_match_steps;
   size_t max_match_stack_size;
+  size_t max_memo_table_size;
 } nk_pattern_limits_t;
 ```
 
@@ -74,6 +75,11 @@ pattern, because the limits can be changed.
   it.
 - `max_match_stack_size`: The most memory of the stacks of a matching (of the choices to come back
   to, and of the changes to undo), in bytes. `SIZE_MAX` does not check it.
+- `max_memo_table_size`: The most memory of the memo table of a matching (the records of the
+  matchings from the points where it backtracks that failed), in bytes.
+  A matching that must keep it to take a linear time returns an error if
+  it would exceed this limit; another drops its oldest records. `SIZE_MAX`
+  does not check it.
 
 ## `nk_pattern_limits_default`
 

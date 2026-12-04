@@ -94,6 +94,14 @@ typedef struct {
    * to, and of the changes to undo), in bytes. `SIZE_MAX` does not check it.
    */
   size_t max_match_stack_size;
+  /**
+   * The most memory of the memo table of a matching (the records of the
+   * matchings from the points where it backtracks that failed), in bytes.
+   * A matching that must keep it to take a linear time returns an error if
+   * it would exceed this limit; another drops its oldest records. `SIZE_MAX`
+   * does not check it.
+   */
+  size_t max_memo_table_size;
 } nk_pattern_limits_t;
 
 /**
@@ -108,6 +116,7 @@ static inline nk_pattern_limits_t nk_pattern_limits_default(void) {
     .max_nfa_size = NK_DEFAULT_MAX_NFA_SIZE,
     .max_match_steps = NK_DEFAULT_MAX_MATCH_STEPS,
     .max_match_stack_size = NK_DEFAULT_MAX_MATCH_STACK_SIZE,
+    .max_memo_table_size = NK_DEFAULT_MAX_MEMO_TABLE_SIZE,
   };
 }
 

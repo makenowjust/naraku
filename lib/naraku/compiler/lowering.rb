@@ -14,8 +14,15 @@ module Naraku
         end_string_loose: :end_string_loose, begin_matching: :begin_matching
       }.freeze
 
+      # The most keys of the memo points of a program for each position
+      # (`INK_MEMO_MAX_KEYS`).
+      MAX_MEMO_KEYS = (1 << 32) - 1
+
       def initialize(ir)
         @ir = ir
+        @memo_parts = MemoPoints.new(ir).points
+        # The memo points: `[index of the instruction, block]`.
+        @memo = []
         @insns = []
         # The instructions whose operands are blocks, fixed when the blocks
         # are placed: `[index of the instruction, index of the operand, block]`.
@@ -35,7 +42,25 @@ module Naraku
         @fixups.each { |at, i, target| @insns[at][i] = @labels.fetch(target) }
         repeats = @ir.repeats.flatten
         [enc, @insns.flatten, @ir.strs, @ir.fold_strs, @ir.folds, @ir.sets.map(&:flatten), @ir.group_lists, repeats,
-         @ir.num_atomics, @ir.num_looks, @ir.num_absences, @ir.num_captures]
+         @ir.num_atomics, @ir.num_looks, @ir.num_absences, @ir.num_captures, memo]
+      end
+
+      # The memo points: `[points, parts, keeps]` (see `Naraku::Program.new`).
+      # The points beyond the most keys of a program are not memoized.
+      def memo
+        points = []
+        parts = []
+        keys = 0
+        @memo.each do |pc, block|
+          block_parts = @memo_parts[block]
+          n = MemoPoints.keys(block_parts)
+          next if n > MAX_MEMO_KEYS - keys
+
+          keys += n
+          points.push(pc, parts.size / 3, block_parts.size)
+          parts.concat(block_parts.flatten)
+        end
+        [points, parts, false]
       end
 
       private
@@ -89,9 +114,10 @@ module Naraku
       def emit_stubs
         i = 0
         while i < @stubs.size
-          first, *rest = @stubs[i]
+          block, (first, *rest) = @stubs[i]
           @labels[[:stub, i]] = @insns.size
-          emit(:push, rest.size == 1 ? label(rest[0]) : stub(rest))
+          memo_point(block)
+          emit(:push, rest.size == 1 ? label(rest[0]) : stub(rest, block))
           emit(:jump, label(first))
           i += 1
         end
@@ -112,6 +138,7 @@ module Naraku
         when :split then split(term[1], block)
         when :repeat
           _, index, greedy, body, exit = term
+          memo_point(block)
           emit(greedy ? :repeat_greedy : :repeat_lazy, index, label(exit))
           emit(:loop_enter, index)
           raise 'the body of a repetition is not after its head' unless placed_next?(block, body)
@@ -166,14 +193,22 @@ module Naraku
         when 1 then jump(targets[0], block)
         else
           rest = targets.drop(1)
-          emit(:push, rest.size == 1 ? label(rest[0]) : stub(rest))
+          memo_point(block)
+          emit(:push, rest.size == 1 ? label(rest[0]) : stub(rest, block))
           jump(targets[0], block)
         end
       end
 
-      def stub(targets)
-        @stubs << targets
+      # A stub of the choice of `targets`, of the terminator of `block`.
+      def stub(targets, block)
+        @stubs << [block, targets]
         [:stub, @stubs.size - 1]
+      end
+
+      # The next instruction is a memo point if the choice of the terminator
+      # of `block` is.
+      def memo_point(block)
+        @memo << [@insns.size, block] if @memo_parts.key?(block)
       end
 
       # Whether `target` comes right after `block` in the layout.

@@ -9,7 +9,9 @@
  * it begins (after reading backward, or with KEEP), and so may a group: the
  * programs of the compiler read backward only in lookbehinds, where KEEP is
  * not. The search is the first match from the boundaries of the characters,
- * as `ink_match_at` finds it from each.
+ * as `ink_match_at` finds it from each, if the memo table is not used (with
+ * it, the matching from a memo point must depend only on its key, as the
+ * compiler makes it, not in any program).
  *
  * The input:
  *
@@ -32,6 +34,13 @@
  *   repetitions (a lower and an upper bound, a byte each, 255 for no upper
  *   bound, and a byte whose bit 0 tells whether the iterations are checked
  *   for emptiness);
+ * - byte: bits 0..1, the number of the memo points (0..3); bits 2..3, when
+ *   the memo table is used (`ink_memo_mode_t`, 3 as `INK_MEMO_NEVER`); bit
+ *   4, whether the program keeps it; bits 5..6, its limit (the default, 0,
+ *   64 or 4096 bytes);
+ * - then each memo point: its instruction, and its number of parts (0..3), a
+ *   byte each, then each part: its kind (one more for an invalid one), its
+ *   repetition (0..3) and its radix (0..255), a byte each;
  * - byte: the position to search from;
  * - the rest: the string, at most 64 bytes.
  */
@@ -150,6 +159,24 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     repeats[i].max = max == 255 ? INK_REPEAT_INFINITE : max;
     repeats[i].checks_empty = (fuzz_byte(&in) & 1) != 0;
   }
+  uint8_t memo_byte = fuzz_byte(&in);
+  size_t num_memo_points = memo_byte & 3;
+  uint32_t memo_mode = (memo_byte >> 2) & 3;
+  static const size_t memo_limits[] = {NK_DEFAULT_MAX_MEMO_TABLE_SIZE, 0, 64, 4096};
+  ink_memo_point_t memo_points[3];
+  ink_memo_ctx_t memo_ctxs[9];
+  size_t num_memo_ctxs = 0;
+  for (size_t i = 0; i < num_memo_points; i++) {
+    memo_points[i].pc = fuzz_byte(&in);
+    memo_points[i].ctx_begin = (uint32_t)num_memo_ctxs;
+    memo_points[i].num_ctxs = fuzz_below(&in, 4);
+    for (size_t j = 0; j < memo_points[i].num_ctxs; j++) {
+      ink_memo_ctx_t* ctx = &memo_ctxs[num_memo_ctxs++];
+      ctx->kind = fuzz_below(&in, INK_MEMO_EMPTY_SKIP + 2);
+      ctx->repeat = fuzz_below(&in, 4);
+      ctx->radix = fuzz_byte(&in);
+    }
+  }
   uint8_t start_byte = fuzz_byte(&in);
   size_t len;
   const uint8_t* rest = fuzz_rest(&in, MAX_STRING, &len);
@@ -175,6 +202,11 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     .num_looks = num_looks,
     .num_absences = num_absences,
     .num_captures = num_captures,
+    .memo_points = memo_points,
+    .num_memo_points = num_memo_points,
+    .memo_ctxs = memo_ctxs,
+    .num_memo_ctxs = num_memo_ctxs,
+    .memo_keeps = (memo_byte & 0x10) != 0,
   };
 
   fuzz_begin();
@@ -194,7 +226,10 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   nk_pattern_limits_t limits = nk_pattern_limits_default();
   limits.max_match_steps = STEP_LIMIT;
   limits.max_match_stack_size = STACK_LIMIT;
+  limits.max_memo_table_size = memo_limits[(memo_byte >> 5) & 3];
   ink_matching_state_set_limits(state, &limits);
+  ink_matching_state_set_memo_mode(state, memo_mode > INK_MEMO_NEVER ? INK_MEMO_NEVER : (ink_memo_mode_t)memo_mode);
+  bool memo_used = memo_mode == INK_MEMO_AUTO || memo_mode == INK_MEMO_ALWAYS;
   size_t captures[2 * 8];
   size_t at_captures[2 * 8];
   ink_match_t match = {.captures = captures, .tried_at = 0};
@@ -203,7 +238,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   err = ink_search(prog, state, str, len, start, start, &match, &matched);
   CHECK(
     err == NK_SUCCESS || err == NK_ERR_MATCH_STEP_LIMIT_EXCEEDED || err == NK_ERR_MATCH_STACK_LIMIT_EXCEEDED ||
-      err == NK_ERR_MEMORY_ALLOCATION_FAILED,
+      err == NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED || err == NK_ERR_MEMORY_ALLOCATION_FAILED,
     "ink_search: %d",
     (int)err
   );
@@ -226,6 +261,10 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       }
       if (at_matched) {
         check_match(&at_match, num_captures, len, start);
+        if (memo_used) {
+          found = true;
+          break;
+        }
         CHECK(matched, "no match by the search, a match at %zu", pos);
         if (matched) {
           CHECK(
@@ -243,7 +282,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       }
       pos += nk_scheme_next(s, str + pos, len - pos).len;
     }
-    if (!found) {
+    if (!found && !memo_used) {
       CHECK(!matched, "a match by the search at %zu, none at the positions", match.tried_at);
     }
   }

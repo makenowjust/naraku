@@ -107,19 +107,22 @@ class EngineKaguraDiffTest < Minitest::Test
     end
   end
 
+  # Half of the patterns record and read the memo table from the beginning
+  # of each search (by another random, so that the patterns of a seed stay).
   def test_random_patterns
     random = Random.new(SEED)
+    memo_random = Random.new(SEED + 1)
     generator = PatternGenerator.new(random)
     COUNT.times do
       source = generator.pattern
       strings = Array.new(4) { Array.new(random.rand(0..6)) { CHARS.sample(random:) }.join }
-      compare(source, strings)
+      compare(source, strings, memo_random.rand(2).zero? ? :always : :auto)
     end
   end
 
   private
 
-  def compare(source, strings)
+  def compare(source, strings, memo_mode)
     kagura = regexp_or_error { Kagura::Regexp.new(source.b, UTF_8) }
     naraku = regexp_or_error { Naraku::Regexp.new(source.b, UTF_8) }
     if kagura.is_a?(Naraku::ParseError) || naraku.is_a?(Naraku::ParseError)
@@ -127,20 +130,21 @@ class EngineKaguraDiffTest < Minitest::Test
       return
     end
 
-    strings.each { compare_on(source, kagura, naraku, it) }
+    naraku.memo_mode = memo_mode
+    strings.each { compare_on(source, kagura, naraku, it, memo_mode) }
   end
 
-  def compare_on(source, kagura, naraku, string)
+  def compare_on(source, kagura, naraku, string, memo_mode)
     bytes = string.b
     boundaries(bytes).each do |start|
       expected = kagura.search(bytes, UTF_8, start)&.to_a
       actual = naraku.search(bytes, UTF_8, start)&.to_a
       # In arrays, as either may be nil.
-      assert_equal [expected], [actual], "/#{source}/ =~ #{string.inspect} at #{start}"
+      assert_equal [expected], [actual], "/#{source}/ =~ #{string.inspect} at #{start} (memo #{memo_mode})"
     end
     expected = kagura.matches(bytes, UTF_8).map(&:to_a)
     actual = naraku.matches(bytes, UTF_8).map(&:to_a)
-    assert_equal expected, actual, "the matches of /#{source}/ in #{string.inspect}"
+    assert_equal expected, actual, "the matches of /#{source}/ in #{string.inspect} (memo #{memo_mode})"
   end
 
   def regexp_or_error

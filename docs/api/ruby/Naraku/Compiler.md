@@ -16,6 +16,7 @@ encodings from [`Naraku::Encoding`](Encoding.md).
 ## Modules and classes
 
 - [`Naraku::Compiler::Builder`](Compiler/Builder.md)
+- [`Naraku::Compiler::MemoPoints`](Compiler/MemoPoints.md)
 
 ## Class methods
 

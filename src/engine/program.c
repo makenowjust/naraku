@@ -175,6 +175,79 @@ static bool program_valid(const ink_program_t* prog) {
   return true;
 }
 
+// Whether the memo points of `prog` are valid: each is an instruction that
+// pushes a choice, at most one point for each, and its parts are in the
+// parts of the program, of the repetitions of the program (those that check
+// their iterations for the parts on emptiness), and the number of the keys
+// of all the points is at most `INK_MEMO_MAX_KEYS`. Sets `memo_of_pc`, the
+// first key of each point, the strides of the parts and the number of the
+// keys.
+static bool memo_points_valid(ink_program_t* prog) {
+  for (size_t pc = 0; pc < prog->num_insns; pc++) {
+    prog->memo_of_pc[pc] = INK_NO_MEMO;
+  }
+  size_t keys = 0;
+  for (size_t m = 0; m < prog->num_memo_points; m++) {
+    const ink_memo_point_t* point = &prog->memo_points[m];
+    if (point->pc >= prog->num_insns || prog->memo_of_pc[point->pc] != INK_NO_MEMO) {
+      return false;
+    }
+    uint32_t op = prog->insns[point->pc].op;
+    if (op != INK_OP_PUSH && op != INK_OP_REPEAT_GREEDY && op != INK_OP_REPEAT_LAZY) {
+      return false;
+    }
+    if (point->ctx_begin > prog->num_memo_ctxs || point->num_ctxs > prog->num_memo_ctxs - point->ctx_begin) {
+      return false;
+    }
+    prog->memo_of_pc[point->pc] = (uint32_t)m;
+    // The parts of the number of the iterations first, then the part of the
+    // repetitions whose iteration began at the position.
+    size_t stride = 1;
+    size_t empty = 0;
+    for (size_t i = point->ctx_begin; i < point->ctx_begin + point->num_ctxs; i++) {
+      const ink_memo_ctx_t* ctx = &prog->memo_ctxs[i];
+      if (ctx->repeat >= prog->num_repeats) {
+        return false;
+      }
+      switch (ctx->kind) {
+        case INK_MEMO_COUNT:
+          if (ctx->radix == 0 || stride > INK_MEMO_MAX_KEYS / ctx->radix) {
+            return false;
+          }
+          prog->memo_strides[i] = stride;
+          stride *= ctx->radix;
+          break;
+        case INK_MEMO_EMPTY:
+        case INK_MEMO_EMPTY_SKIP:
+          if (!prog->repeats[ctx->repeat].checks_empty) {
+            return false;
+          }
+          empty += ctx->kind == INK_MEMO_EMPTY;
+          break;
+        default:
+          return false;
+      }
+    }
+    for (size_t i = point->ctx_begin; i < point->ctx_begin + point->num_ctxs; i++) {
+      if (prog->memo_ctxs[i].kind != INK_MEMO_COUNT) {
+        prog->memo_strides[i] = prog->memo_ctxs[i].kind == INK_MEMO_EMPTY ? stride : 0;
+      }
+    }
+    // `empty` is at most the parts of the program, below `SIZE_MAX`.
+    if (stride > INK_MEMO_MAX_KEYS / (empty + 1)) {
+      return false;
+    }
+    stride *= empty + 1;
+    if (stride > INK_MEMO_MAX_KEYS - keys) {
+      return false;
+    }
+    prog->memo_bases[m] = keys;
+    keys += stride;
+  }
+  prog->memo_keys = keys;
+  return true;
+}
+
 // ============================================================================
 //
 // Making a program
@@ -226,7 +299,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   *out = NULL;
   size_t size = sizeof(ink_program_t);
   size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, group_lists_at, repeats_at, bytes_at, codes_at, nums_at,
-    ranges_at;
+    ranges_at, memo_points_at, memo_ctxs_at, memo_of_pc_at, memo_bases_at, memo_strides_at;
   size_t total_bytes = 0;
   size_t total_codes = 0;
   size_t total_nums = 0;
@@ -264,6 +337,11 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     !reserve(&size, desc->num_sets, sizeof(ink_code_set_t), ALIGN, &sets_at) ||
     !reserve(&size, desc->num_group_lists, sizeof(ink_groups_t), ALIGN, &group_lists_at) ||
     !reserve(&size, desc->num_repeats, sizeof(ink_repeat_t), ALIGN, &repeats_at) ||
+    !reserve(&size, desc->num_memo_points, sizeof(ink_memo_point_t), ALIGN, &memo_points_at) ||
+    !reserve(&size, desc->num_memo_ctxs, sizeof(ink_memo_ctx_t), ALIGN, &memo_ctxs_at) ||
+    !reserve(&size, desc->num_insns, sizeof(uint32_t), ALIGN, &memo_of_pc_at) ||
+    !reserve(&size, desc->num_memo_points, sizeof(size_t), ALIGN, &memo_bases_at) ||
+    !reserve(&size, desc->num_memo_ctxs, sizeof(size_t), ALIGN, &memo_strides_at) ||
     !reserve(&size, total_codes, sizeof(uint32_t), ALIGN, &codes_at) ||
     !reserve(&size, total_nums, sizeof(uint32_t), ALIGN, &nums_at) ||
     !reserve(&size, 2 * total_ranges, sizeof(uint32_t), ALIGN, &ranges_at) ||
@@ -296,6 +374,15 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->num_looks = desc->num_looks;
   prog->num_absences = desc->num_absences;
   prog->num_captures = desc->num_captures;
+  prog->memo_points = (ink_memo_point_t*)(void*)(block + memo_points_at);
+  prog->num_memo_points = desc->num_memo_points;
+  prog->memo_ctxs = (ink_memo_ctx_t*)(void*)(block + memo_ctxs_at);
+  prog->num_memo_ctxs = desc->num_memo_ctxs;
+  prog->memo_keeps = desc->memo_keeps;
+  prog->memo_of_pc = (uint32_t*)(void*)(block + memo_of_pc_at);
+  prog->memo_bases = (size_t*)(void*)(block + memo_bases_at);
+  prog->memo_strides = (size_t*)(void*)(block + memo_strides_at);
+  prog->memo_keys = 0;
   prog->size = size;
 
   if (desc->num_insns > 0) {
@@ -353,8 +440,14 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   if (desc->num_repeats > 0) {
     memcpy(prog->repeats, desc->repeats, desc->num_repeats * sizeof(ink_repeat_t));
   }
+  if (desc->num_memo_points > 0) {
+    memcpy(prog->memo_points, desc->memo_points, desc->num_memo_points * sizeof(ink_memo_point_t));
+  }
+  if (desc->num_memo_ctxs > 0) {
+    memcpy(prog->memo_ctxs, desc->memo_ctxs, desc->num_memo_ctxs * sizeof(ink_memo_ctx_t));
+  }
 
-  if (!program_valid(prog)) {
+  if (!program_valid(prog) || !memo_points_valid(prog)) {
     NARAKU_XFREE_SIZED(prog, size);
     return NK_ERR_INVALID_PROGRAM;
   }

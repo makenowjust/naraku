@@ -78,6 +78,13 @@ module Naraku
     # Whether the encoding of the pattern is fixed (see the class).
     def fixed_encoding? = @fixed_encoding
 
+    # When the matchings use the memo table (`Program#memo_mode=`): `:auto`
+    # by default, `:always` for the tests.
+    def memo_mode=(mode) # :nodoc:
+      @memo_mode = mode
+      @programs.each_value { it.memo_mode = mode }
+    end
+
     # The program for `enc` (for the tests).
     def program(enc = @enc) = @programs[enc] ||= compile(enc) # :nodoc:
 
@@ -154,7 +161,11 @@ module Naraku
       parser.errors.none? { ERRS_OF_NON_ASCII_ESCAPES.include?(it[:error]) }
     end
 
-    def compile(enc) = Compiler.compile(@parser, @tree, enc)
+    def compile(enc)
+      prog = Compiler.compile(@parser, @tree, enc)
+      prog.memo_mode = @memo_mode if @memo_mode
+      prog
+    end
 
     # Whether the pattern compiles for US-ASCII, reading ASCII only: the
     # characters, the ranges and the strings it writes, and the characters of

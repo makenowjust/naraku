@@ -95,6 +95,54 @@ typedef struct {
 } ink_code_set_t;
 
 /**
+ * The kinds of the parts of the key of a memo point (`ink_memo_ctx_t`),
+ * besides the point and the position.
+ */
+typedef enum {
+  /**
+   * The number of the iterations of the repetition `repeat` (of the current
+   * frame), up to `radix - 1`: a larger number is taken as `radix - 1`.
+   */
+  INK_MEMO_COUNT,
+  /**
+   * Whether the current iteration of the repetition `repeat`, which checks
+   * its iterations for emptiness, began at the position. The parts of this
+   * kind of a point are one part of the key, the number of those whose
+   * iteration began there: the repetitions are nested, so that the
+   * iterations of the inner ones began there if one of an outer one did.
+   */
+  INK_MEMO_EMPTY,
+  /**
+   * The same, for a repetition whose check of an empty iteration reads the
+   * groups: the point is not memoized while the iteration began at the
+   * position.
+   */
+  INK_MEMO_EMPTY_SKIP,
+} ink_memo_kind_t;
+
+/** A part of the key of a memo point. */
+typedef struct {
+  /** `ink_memo_kind_t`. */
+  uint32_t kind;
+  uint32_t repeat;
+  /** The number of the values of the part (`INK_MEMO_COUNT`, at least 1). */
+  uint32_t radix;
+} ink_memo_ctx_t;
+
+/**
+ * A memo point: an instruction that pushes a choice (PUSH, REPEAT_GREEDY or
+ * REPEAT_LAZY), from which the matching does not succeed if it did not the
+ * first time from the same key (the point, the position, and the parts of
+ * the key `num_ctxs` from `ctx_begin` in the parts of the program): the
+ * matching from the point depends on nothing else.
+ */
+typedef struct {
+  uint32_t pc;
+  uint32_t ctx_begin;
+  uint32_t num_ctxs;
+} ink_memo_point_t;
+
+/**
  * The parts of a program, in the arrays of the caller. The sets are given by
  * their ranges, and the case foldings by their modes (their `ascii` is not
  * read).
@@ -119,7 +167,23 @@ typedef struct {
   size_t num_absences;
   /** The number of the groups (the group 0, the whole match, not counted). */
   size_t num_captures;
+  const ink_memo_point_t* memo_points;
+  size_t num_memo_points;
+  const ink_memo_ctx_t* memo_ctxs;
+  size_t num_memo_ctxs;
+  /**
+   * Whether the memo table must be kept, for the matching to take a time
+   * linear in the length of the string: a matching that would make it
+   * larger than its limit returns an error instead of dropping records.
+   */
+  bool memo_keeps;
 } ink_program_desc_t;
+
+/** The value of `memo_of_pc` of a program for an instruction that is not a memo point. */
+#define INK_NO_MEMO UINT32_MAX
+
+/** The most keys of the memo points of a program, for each position. */
+#define INK_MEMO_MAX_KEYS UINT32_MAX
 
 /** A program (the sources of the engine read it; the others take the functions below). */
 typedef struct ink_program {
@@ -146,6 +210,19 @@ typedef struct ink_program {
   size_t num_looks;
   size_t num_absences;
   size_t num_captures;
+  ink_memo_point_t* memo_points;
+  size_t num_memo_points;
+  ink_memo_ctx_t* memo_ctxs;
+  size_t num_memo_ctxs;
+  bool memo_keeps;
+  /** The memo point of each instruction of the program, or `INK_NO_MEMO`. */
+  uint32_t* memo_of_pc;
+  /** The first key of each memo point. */
+  size_t* memo_bases;
+  /** What each part of the keys adds to the key for a value of 1. */
+  size_t* memo_strides;
+  /** The number of the keys of all the memo points (for each position). */
+  size_t memo_keys;
   /** Whether an instruction reads the groups set at a depth of the calls. */
   bool has_levels;
   /** The size of the block of the program (with its arrays). */
@@ -187,16 +264,37 @@ nk_error_t ink_matching_state_new(ink_matching_state_t** out);
 void ink_matching_state_free(ink_matching_state_t* state);
 
 /**
- * Sets the limits of the matchings by the state: `max_match_steps` and
- * `max_match_stack_size` of `limits` (by default, those of
- * `nk_pattern_limits_default`). A matching that exceeds one returns
- * `NK_ERR_MATCH_STEP_LIMIT_EXCEEDED` or `NK_ERR_MATCH_STACK_LIMIT_EXCEEDED`.
+ * Sets the limits of the matchings by the state: `max_match_steps`,
+ * `max_match_stack_size` and `max_memo_table_size` of `limits` (by default,
+ * those of `nk_pattern_limits_default`). A matching that exceeds one of the
+ * first two returns `NK_ERR_MATCH_STEP_LIMIT_EXCEEDED` or
+ * `NK_ERR_MATCH_STACK_LIMIT_EXCEEDED`. A memo table that would exceed its
+ * limit drops its records of the first positions, or, if the program keeps
+ * it, makes the matching return `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED`.
  * Every loop of a program goes through a move to a label or a backtrack,
  * which are steps, and the other instructions take a time bounded by the
  * program and the string (or count the steps they take), so that a search by
  * any program ends under a limit of the steps.
  */
 void ink_matching_state_set_limits(ink_matching_state_t* state, const nk_pattern_limits_t* limits);
+
+/** When the matchings by a state record and read the memo table. */
+typedef enum {
+  /**
+   * After a search (or a matching from one position) backtracked more times
+   * than the keys of the memo points for the positions of the string: the
+   * memo table is for the matchings that the backtracks make slower than
+   * linear, and takes time.
+   */
+  INK_MEMO_AUTO,
+  /** From the beginning of each search (for the tests). */
+  INK_MEMO_ALWAYS,
+  /** Never. */
+  INK_MEMO_NEVER,
+} ink_memo_mode_t;
+
+/** Sets when the matchings by the state use the memo table (`INK_MEMO_AUTO` by default). */
+void ink_matching_state_set_memo_mode(ink_matching_state_t* state, ink_memo_mode_t mode);
 
 /** The value of an end of a group that is not set. */
 #define INK_UNSET SIZE_MAX

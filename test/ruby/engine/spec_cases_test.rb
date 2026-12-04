@@ -4,22 +4,26 @@ require_relative '../test_helper'
 require_relative '../spec_cases'
 
 # Runs the test cases of the specification on the matching of Naraku (the
-# compiler and the virtual machine). A construction that the compiler does not
-# have yet skips the case.
+# compiler and the virtual machine), and again with the memo table from the
+# beginning of each search. A construction that the compiler does not have
+# yet skips the case.
 class EngineSpecCasesTest < Minitest::Test
   Inputs = SpecCases::Inputs
 
   SpecCases.all.each do |spec_case|
     define_method("test_#{spec_case.name}") do
-      spec_case.asserts.each { check(it) }
+      spec_case.asserts.each { check(it, :auto) }
+    end
+    define_method("test_#{spec_case.name}_with_memo") do
+      spec_case.asserts.each { check(it, :always) }
     end
   end
 
   private
 
-  def check(assert)
+  def check(assert, memo_mode)
     kind, expected = assert.result
-    match = search_by(assert)
+    match = search_by(assert, memo_mode)
     case kind
     when :error then flunk "#{assert.line}: expected the error #{expected}"
     when :no_match then assert_nil match, assert.line
@@ -38,11 +42,12 @@ class EngineSpecCasesTest < Minitest::Test
 
   # The match of a search, or, for `MATCHES`, the successive matches (as
   # `[[b, e], ...]` each).
-  def search_by(assert)
+  def search_by(assert, memo_mode)
     pattern = Inputs.pattern_of(assert) { |flag| skip "#{assert.line}: the flag #{flag}" }
     string, enc = Inputs.string_of(assert)
     regexp = Naraku::Regexp.new(pattern.bytes, pattern.encoding, fixed_encoding: pattern.fixed_encoding,
                                                                  no_encoding: pattern.no_encoding, **pattern.options)
+    regexp.memo_mode = memo_mode
     return regexp.matches(string, enc, assert.pos).map(&:to_a) if assert.all
 
     regexp.search(string, enc, assert.pos)

@@ -71,7 +71,7 @@ module Naraku
         collect_class_sets(tree)
         @ir.num_captures = num_captures
         entry = @ir.new_block
-        @region = @ir.new_region(:pattern, nil, entry)
+        @region = @ir.current_region = @ir.new_region(:pattern, nil, entry)
         last = build(tree, entry)
         @ir.terminate(last, [:match])
         build_subroutines
@@ -533,7 +533,7 @@ module Naraku
           key = @unbuilt.shift
           num, dir = key
           entry = @subroutines.fetch(key)
-          @region = nil
+          @region = @ir.current_region = nil
           within(:subroutine, entry, key) do
             last = reading(dir) { num.zero? ? build(@root, entry) : build_capture(@captures.fetch(num), entry) }
             @ir.terminate(last, [:return])
@@ -568,7 +568,7 @@ module Naraku
           min = 0
           return block if max&.zero?
         end
-        index = @ir.new_repeat(min, max, checks_empty)
+        index = @ir.new_repeat(min, max, checks_empty, sets_groups?(node[:child]))
         # A repetition from 0 without an upper bound that does not check its
         # iterations has nothing to begin.
         @ir.add_op(block, [:repeat_init, index]) if checks_empty || !min.zero? || !max.nil?
@@ -584,6 +584,15 @@ module Naraku
         exit
       end
 
+      # Whether the matching of a tree may set a group: it has a group, or a
+      # call.
+      def sets_groups?(node)
+        return false if node.nil?
+        return true if node[:type] == :call || (node[:type] == :capture && node[:capture_num].positive?)
+
+        %i[child yes_child no_child].any? { sets_groups?(node[it]) } || (node[:children] || []).any? { sets_groups?(it) }
+      end
+
       # The number of the nodes of a tree.
       def tree_size(node)
         return 0 if node.nil?
@@ -596,10 +605,10 @@ module Naraku
 
       def within(kind, entry, data)
         parent = @region
-        @region = @ir.new_region(kind, parent, entry, data)
+        @region = @ir.current_region = @ir.new_region(kind, parent, entry, data)
         yield
       ensure
-        @region = parent
+        @region = @ir.current_region = parent
       end
     end
   end

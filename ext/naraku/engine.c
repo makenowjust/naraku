@@ -84,7 +84,7 @@ static const uint32_t* codes_of(VALUE arys, VALUE keep) {
 }
 
 // `Naraku::Program.new(enc, insns, strs, fold_strs, folds, sets, group_lists,
-// repeats, num_atomics, num_looks, num_absences, num_captures)`: `insns` is the opcodes and
+// repeats, num_atomics, num_looks, num_absences, num_captures, memo)`: `insns` is the opcodes and
 // the three operands of each instruction in a row, `strs` the strings
 // (Strings), `fold_strs` the codes of the strings after the case folding
 // (Arrays), `folds` the case foldings (`[charset mode, mode, locale]`, as the
@@ -92,7 +92,10 @@ static const uint32_t* codes_of(VALUE arys, VALUE keep) {
 // last, ...]`), `group_lists` the numbers of the groups of each list
 // (Arrays), `repeats` the lower and the upper bounds of each repetition and
 // whether its iterations are checked for emptiness, in a row (`nil` for no
-// upper bound).
+// upper bound), and `memo` the memo points: `[points, parts, keeps]`, the
+// instruction, the first part and the number of the parts of each point in
+// a row, the kind, the repetition and the radix of each part in a row, and
+// whether the memo table is kept.
 static VALUE program_initialize(
   VALUE self,
   VALUE enc,
@@ -106,7 +109,8 @@ static VALUE program_initialize(
   VALUE num_atomics,
   VALUE num_looks,
   VALUE num_absences,
-  VALUE num_captures
+  VALUE num_captures,
+  VALUE memo
 ) {
   program_t* data = (program_t*)rb_check_typeddata(self, &program_type);
   if (data->prog != NULL) {
@@ -120,8 +124,19 @@ static VALUE program_initialize(
   Check_Type(sets, T_ARRAY);
   Check_Type(group_lists, T_ARRAY);
   Check_Type(repeats, T_ARRAY);
-  if (RARRAY_LEN(insns) % 4 != 0 || RARRAY_LEN(repeats) % 3 != 0) {
-    rb_raise(rb_eArgError, "the instructions or the repetitions are cut");
+  Check_Type(memo, T_ARRAY);
+  if (RARRAY_LEN(memo) != 3) {
+    rb_raise(rb_eArgError, "the memo points are [points, parts, keeps]");
+  }
+  VALUE memo_points = RARRAY_AREF(memo, 0);
+  VALUE memo_ctxs = RARRAY_AREF(memo, 1);
+  Check_Type(memo_points, T_ARRAY);
+  Check_Type(memo_ctxs, T_ARRAY);
+  if (
+    RARRAY_LEN(insns) % 4 != 0 || RARRAY_LEN(repeats) % 3 != 0 || RARRAY_LEN(memo_points) % 3 != 0 ||
+    RARRAY_LEN(memo_ctxs) % 3 != 0
+  ) {
+    rb_raise(rb_eArgError, "the instructions, the repetitions or the memo points are cut");
   }
 
   size_t num_insns = (size_t)RARRAY_LEN(insns) / 4;
@@ -131,7 +146,9 @@ static VALUE program_initialize(
   size_t num_sets = (size_t)RARRAY_LEN(sets);
   size_t num_group_lists = (size_t)RARRAY_LEN(group_lists);
   size_t num_repeats = (size_t)RARRAY_LEN(repeats) / 3;
-  VALUE insns_v, strs_v, fold_strs_v, folds_v, sets_v, group_lists_v, repeats_v;
+  size_t num_memo_points = (size_t)RARRAY_LEN(memo_points) / 3;
+  size_t num_memo_ctxs = (size_t)RARRAY_LEN(memo_ctxs) / 3;
+  VALUE insns_v, strs_v, fold_strs_v, folds_v, sets_v, group_lists_v, repeats_v, memo_points_v, memo_ctxs_v;
   ink_insn_t* insn_buf = ALLOCV_N(ink_insn_t, insns_v, num_insns);
   ink_bytes_t* str_buf = ALLOCV_N(ink_bytes_t, strs_v, num_strs);
   ink_codes_t* fold_str_buf = ALLOCV_N(ink_codes_t, fold_strs_v, num_fold_strs);
@@ -139,6 +156,8 @@ static VALUE program_initialize(
   ink_code_set_t* set_buf = ALLOCV_N(ink_code_set_t, sets_v, num_sets);
   ink_groups_t* group_list_buf = ALLOCV_N(ink_groups_t, group_lists_v, num_group_lists);
   ink_repeat_t* repeat_buf = ALLOCV_N(ink_repeat_t, repeats_v, num_repeats);
+  ink_memo_point_t* memo_point_buf = ALLOCV_N(ink_memo_point_t, memo_points_v, num_memo_points);
+  ink_memo_ctx_t* memo_ctx_buf = ALLOCV_N(ink_memo_ctx_t, memo_ctxs_v, num_memo_ctxs);
   // The codes of the strings after the case folding, the numbers of the
   // lists of groups and the ranges of the sets, in Strings kept alive on the
   // stack.
@@ -200,6 +219,16 @@ static VALUE program_initialize(
     repeat_buf[i].max = NIL_P(max) ? INK_REPEAT_INFINITE : to_u32(max);
     repeat_buf[i].checks_empty = RTEST(RARRAY_AREF(repeats, (long)(3 * i + 2)));
   }
+  for (size_t i = 0; i < num_memo_points; i++) {
+    memo_point_buf[i].pc = to_u32(RARRAY_AREF(memo_points, (long)(3 * i)));
+    memo_point_buf[i].ctx_begin = to_u32(RARRAY_AREF(memo_points, (long)(3 * i + 1)));
+    memo_point_buf[i].num_ctxs = to_u32(RARRAY_AREF(memo_points, (long)(3 * i + 2)));
+  }
+  for (size_t i = 0; i < num_memo_ctxs; i++) {
+    memo_ctx_buf[i].kind = to_u32(RARRAY_AREF(memo_ctxs, (long)(3 * i)));
+    memo_ctx_buf[i].repeat = to_u32(RARRAY_AREF(memo_ctxs, (long)(3 * i + 1)));
+    memo_ctx_buf[i].radix = to_u32(RARRAY_AREF(memo_ctxs, (long)(3 * i + 2)));
+  }
 
   ink_program_desc_t desc = {
     .insns = insn_buf,
@@ -220,6 +249,11 @@ static VALUE program_initialize(
     .num_looks = NUM2SIZET(num_looks),
     .num_absences = NUM2SIZET(num_absences),
     .num_captures = NUM2SIZET(num_captures),
+    .memo_points = memo_point_buf,
+    .num_memo_points = num_memo_points,
+    .memo_ctxs = memo_ctx_buf,
+    .num_memo_ctxs = num_memo_ctxs,
+    .memo_keeps = RTEST(RARRAY_AREF(memo, 2)),
   };
   ink_program_t* prog;
   nk_error_t err = ink_program_new(encoding, &desc, &prog);
@@ -230,6 +264,8 @@ static VALUE program_initialize(
   ALLOCV_END(sets_v);
   ALLOCV_END(group_lists_v);
   ALLOCV_END(repeats_v);
+  ALLOCV_END(memo_points_v);
+  ALLOCV_END(memo_ctxs_v);
   RB_GC_GUARD(strs);
   RB_GC_GUARD(ranges_strs);
   if (err != NK_SUCCESS) {
@@ -319,6 +355,24 @@ static VALUE program_match_at(VALUE self, VALUE string, VALUE pos, VALUE begin_o
   return run_matching(self, ink_match_at, string, pos, begin_of_matching);
 }
 
+// `Naraku::Program#memo_mode = mode`: when the matchings use the memo table,
+// `:auto` (by default), `:always` (for the tests) or `:never`.
+/* :nodoc: */
+static VALUE program_set_memo_mode(VALUE self, VALUE mode) {
+  program_t* data = program_get(self);
+  ID id = rb_sym2id(mode);
+  if (id == rb_intern("auto")) {
+    ink_matching_state_set_memo_mode(data->state, INK_MEMO_AUTO);
+  } else if (id == rb_intern("always")) {
+    ink_matching_state_set_memo_mode(data->state, INK_MEMO_ALWAYS);
+  } else if (id == rb_intern("never")) {
+    ink_matching_state_set_memo_mode(data->state, INK_MEMO_NEVER);
+  } else {
+    rb_raise(rb_eArgError, "unknown memo mode: %" PRIsVALUE, mode);
+  }
+  return mode;
+}
+
 static VALUE program_num_captures(VALUE self) {
   return SIZET2NUM(ink_program_num_captures(program_get(self)->prog));
 }
@@ -351,7 +405,8 @@ void Init_naraku_engine(void) {
    */
   naraku_cProgram = rb_define_class_under(rb_mNaraku, "Program", rb_cObject);
   rb_define_alloc_func(naraku_cProgram, program_alloc);
-  rb_define_method(naraku_cProgram, "initialize", program_initialize, 12);
+  rb_define_method(naraku_cProgram, "initialize", program_initialize, 13);
+  rb_define_method(naraku_cProgram, "memo_mode=", program_set_memo_mode, 1);
   rb_define_method(naraku_cProgram, "search", program_search, 3);
   rb_define_method(naraku_cProgram, "match_at", program_match_at, 3);
   rb_define_method(naraku_cProgram, "num_captures", program_num_captures, 0);

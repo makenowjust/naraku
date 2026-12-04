@@ -70,15 +70,16 @@ module Naraku
     #
     # Regions: the nesting of the structures of the pattern (`kind`, the
     # region that encloses it, and the blocks where it begins and where it
-    # goes on after it), for the analyses.
+    # goes on after it), for the analyses. The terminator of a block is in
+    # the region of the block (`region`): the region where it was set.
     class IR # :nodoc:
       ASSERTIONS = %i[begin_line end_line begin_string end_string end_string_loose begin_matching].freeze
 
-      Block = Struct.new(:ops, :term)
+      Block = Struct.new(:ops, :term, :region)
       Region = Struct.new(:kind, :parent, :entry, :exit, :data)
 
-      attr_reader :blocks, :regions, :strs, :fold_strs, :folds, :sets, :group_lists, :repeats
-      attr_accessor :num_atomics, :num_looks, :num_absences, :num_captures
+      attr_reader :blocks, :regions, :strs, :fold_strs, :folds, :sets, :group_lists, :repeats, :repeat_sets_groups
+      attr_accessor :num_atomics, :num_looks, :num_absences, :num_captures, :current_region
 
       def initialize
         @blocks = []
@@ -94,6 +95,7 @@ module Naraku
         @group_lists = []
         @group_list_index = {}
         @repeats = []
+        @repeat_sets_groups = []
         @num_atomics = 0
         @num_looks = 0
         @num_absences = 0
@@ -101,7 +103,7 @@ module Naraku
       end
 
       def new_block
-        @blocks << Block.new([], nil)
+        @blocks << Block.new([], nil, nil)
         @blocks.size - 1
       end
 
@@ -111,6 +113,7 @@ module Naraku
         raise ArgumentError, "the block #{block} is terminated" if @blocks[block].term
 
         @blocks[block].term = term
+        @blocks[block].region = @current_region
       end
 
       def new_region(kind, parent, entry, data = nil)
@@ -150,9 +153,11 @@ module Naraku
       end
 
       # A repetition from `min` to `max` (`nil` for no upper bound), whose
-      # iterations are checked for emptiness if `checks_empty`.
-      def new_repeat(min, max, checks_empty)
+      # iterations are checked for emptiness if `checks_empty`, and whose
+      # contents may set a group if `sets_groups`.
+      def new_repeat(min, max, checks_empty, sets_groups)
         @repeats << [min, max, checks_empty]
+        @repeat_sets_groups << sets_groups
         @repeats.size - 1
       end
 
