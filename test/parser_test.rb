@@ -1820,6 +1820,9 @@ class ParserTest < Minitest::Test
   def test_char_class_posix
     assert_equal [:posix_class, :digit, true], class_sexp(parse('[[:digit:]]'))
     assert_equal [:posix_class, :digit, false], class_sexp(parse('[[:^digit:]]'))
+    assert_equal [:posix_class, :ascii, true], class_sexp(parse('[[:ascii:]]'))
+    assert_equal [:posix_class, :ascii, false], class_sexp(parse('[[:^ascii:]]'))
+    assert_equal [:posix_class, :word, true], class_sexp(parse('[[:word:]]'))
   end
 
   def test_char_class_posix_collating_element_and_equivalence_class
