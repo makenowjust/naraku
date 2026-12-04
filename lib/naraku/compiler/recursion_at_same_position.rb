@@ -55,11 +55,12 @@ module Naraku
         positive_lookbehind: :backward, negative_lookbehind: :backward
       }.freeze
 
-      # `captures`: the groups of the tree by their numbers.
-      def initialize(root, captures)
+      # `captures`: the groups of the tree by their numbers; `nullable`: a
+      # `Nullable` of the tree.
+      def initialize(root, captures, nullable)
         @root = root
         @captures = captures
-        @nullable = nullable_groups
+        @nullable = nullable
       end
 
       # The first call (in the pattern) of a recursion at the same position,
@@ -86,41 +87,7 @@ module Naraku
 
       def target(edge) = [edge.call[:resolved_capture_num], edge.dir]
 
-      # The numbers of the groups that may match the empty string: the least
-      # fixed point, from none.
-      def nullable_groups
-        nullable = {}
-        loop do
-          changed = false
-          [0, *@captures.keys].each do |num|
-            next if nullable[num] || !nullable?(body(num), nullable)
-
-            nullable[num] = true
-            changed = true
-          end
-          return nullable unless changed
-        end
-      end
-
-      # Whether `node` may match the empty string, the groups of `nullable`
-      # being the ones that may.
-      def nullable?(node, nullable = @nullable)
-        return true if node.nil?
-
-        case node[:type]
-        when :literal then node[:buf].empty?
-        when :char_type, :char_prop, :char_class, :string_prop, :char_name, :dot, :newline, :grapheme_cluster then false
-        when :keep, :assertion, :absence then true
-        when :back_ref then node[:resolved_capture_nums].any? { nullable[it] }
-        when :call then nullable.key?(node[:resolved_capture_num])
-        when :quantifier then node[:min].zero? || nullable?(node[:child], nullable)
-        when :capture, :group, :atomic then nullable?(node[:child], nullable)
-        when :conditional then nullable?(node[:yes_child], nullable) || nullable?(node[:no_child], nullable)
-        when :concat then node[:children].all? { nullable?(it, nullable) }
-        when :alt then node[:children].any? { nullable?(it, nullable) }
-        else raise NotImplementedError, "node #{node[:type]}"
-        end
-      end
+      def nullable?(node) = @nullable.nullable?(node)
 
       # Whether `node` may read a character (a call and a back reference are
       # taken to may).

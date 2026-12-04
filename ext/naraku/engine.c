@@ -90,8 +90,9 @@ static const uint32_t* codes_of(VALUE arys, VALUE keep) {
 // (Arrays), `folds` the case foldings (`[charset mode, mode, locale]`, as the
 // values of the C API), `sets` the ranges of each set (`[first, last, first,
 // last, ...]`), `group_lists` the numbers of the groups of each list
-// (Arrays), `repeats` the lower and the upper bounds of each repetition in a
-// row (`nil` for no upper bound).
+// (Arrays), `repeats` the lower and the upper bounds of each repetition and
+// whether its iterations are checked for emptiness, in a row (`nil` for no
+// upper bound).
 static VALUE program_initialize(
   VALUE self,
   VALUE enc,
@@ -119,7 +120,7 @@ static VALUE program_initialize(
   Check_Type(sets, T_ARRAY);
   Check_Type(group_lists, T_ARRAY);
   Check_Type(repeats, T_ARRAY);
-  if (RARRAY_LEN(insns) % 4 != 0 || RARRAY_LEN(repeats) % 2 != 0) {
+  if (RARRAY_LEN(insns) % 4 != 0 || RARRAY_LEN(repeats) % 3 != 0) {
     rb_raise(rb_eArgError, "the instructions or the repetitions are cut");
   }
 
@@ -129,7 +130,7 @@ static VALUE program_initialize(
   size_t num_folds = (size_t)RARRAY_LEN(folds);
   size_t num_sets = (size_t)RARRAY_LEN(sets);
   size_t num_group_lists = (size_t)RARRAY_LEN(group_lists);
-  size_t num_repeats = (size_t)RARRAY_LEN(repeats) / 2;
+  size_t num_repeats = (size_t)RARRAY_LEN(repeats) / 3;
   VALUE insns_v, strs_v, fold_strs_v, folds_v, sets_v, group_lists_v, repeats_v;
   ink_insn_t* insn_buf = ALLOCV_N(ink_insn_t, insns_v, num_insns);
   ink_bytes_t* str_buf = ALLOCV_N(ink_bytes_t, strs_v, num_strs);
@@ -194,9 +195,10 @@ static VALUE program_initialize(
     set_buf[i].num_ranges = (size_t)n / 2;
   }
   for (size_t i = 0; i < num_repeats; i++) {
-    repeat_buf[i].min = to_u32(RARRAY_AREF(repeats, (long)(2 * i)));
-    VALUE max = RARRAY_AREF(repeats, (long)(2 * i + 1));
+    repeat_buf[i].min = to_u32(RARRAY_AREF(repeats, (long)(3 * i)));
+    VALUE max = RARRAY_AREF(repeats, (long)(3 * i + 1));
     repeat_buf[i].max = NIL_P(max) ? INK_REPEAT_INFINITE : to_u32(max);
+    repeat_buf[i].checks_empty = RTEST(RARRAY_AREF(repeats, (long)(3 * i + 2)));
   }
 
   ink_program_desc_t desc = {

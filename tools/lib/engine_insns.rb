@@ -129,7 +129,9 @@ module EngineInsns
     #
     # and is begun by REPEAT_INIT. Each iteration begins as LOOP_ENTER does;
     # those after the lower bound are optional, and are checked at
-    # REPEAT_END for emptiness.
+    # REPEAT_END for emptiness, if the repetition checks its iterations
+    # (`checks_empty`: an iteration may end where it began). A repetition
+    # that does not, from 0 without an upper bound, needs no REPEAT_INIT.
     insn(:repeat_init, { repeat: :repeat }, 'Begins a repetition: no iteration yet.'),
     insn(:repeat_greedy, { repeat: :repeat, exit: :label },
          'At the upper bound, moves to `exit`. Otherwise, pushes a choice of `exit` if the lower bound is reached, ' \
@@ -138,7 +140,8 @@ module EngineInsns
          'Under the lower bound, moves to the next instruction (LOOP_ENTER). At the upper bound, moves to `exit`. ' \
          'Otherwise, pushes a choice of the next instruction, and moves to `exit`.'),
     insn(:loop_enter, { repeat: :repeat },
-         'Enters an iteration: records where it begins, for the check of an empty iteration.'),
+         'Enters an iteration: records where it begins, for the check of an empty iteration (if the repetition ' \
+         'checks its iterations).'),
     insn(:repeat_end, { repeat: :repeat, head: :label, exit: :label },
          'Ends an iteration. An optional one that ends where it began is taken and ends the repetition at `exit` ' \
          'if the captures are those of when an iteration began at the position, one after another up to this ' \

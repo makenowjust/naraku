@@ -43,6 +43,11 @@ typedef struct {
   uint32_t min;
   /** `INK_REPEAT_INFINITE` for no upper bound. */
   uint32_t max;
+  /**
+   * Whether the iterations are checked for emptiness (an iteration may end
+   * where it began).
+   */
+  bool checks_empty;
 } ink_repeat_t;
 
 /** A string of the program. */

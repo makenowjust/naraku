@@ -1264,14 +1264,18 @@ static nk_error_t run(
     DISPATCH();
   }
 
+  // The repetitions that check their iterations for emptiness record where
+  // each iteration began; the others do not.
   INSN(REPEAT_INIT) {
     uint32_t k = ARG(REPEAT_INIT, REPEAT);
     PUSH_TRAIL(TRAIL_COUNT, k, counts[k], 0, 0);
     counts[k] = 0;
-    // No iteration before: the check of an empty iteration does not read
-    // those of an earlier run of the repetition.
-    PUSH_TRAIL(TRAIL_LOOP, k, loop_pos[k], loop_trail[k], 0);
-    loop_pos[k] = INK_UNSET;
+    if (prog->repeats[k].checks_empty) {
+      // No iteration before: the check of an empty iteration does not read
+      // those of an earlier run of the repetition.
+      PUSH_TRAIL(TRAIL_LOOP, k, loop_pos[k], loop_trail[k], 0);
+      loop_pos[k] = INK_UNSET;
+    }
     NEXT();
   }
 
@@ -1287,9 +1291,11 @@ static nk_error_t run(
       PUSH_CHOICE(ARG(REPEAT_GREEDY, EXIT), pos);
     }
     // LOOP_ENTER, without moving to it.
-    PUSH_TRAIL(TRAIL_LOOP, k, loop_pos[k], loop_trail[k], 0);
-    loop_pos[k] = pos;
-    loop_trail[k] = ttop;
+    if (rep->checks_empty) {
+      PUSH_TRAIL(TRAIL_LOOP, k, loop_pos[k], loop_trail[k], 0);
+      loop_pos[k] = pos;
+      loop_trail[k] = ttop;
+    }
     pc += 2;
     DISPATCH();
   }
@@ -1310,6 +1316,9 @@ static nk_error_t run(
 
   INSN(LOOP_ENTER) {
     uint32_t k = ARG(LOOP_ENTER, REPEAT);
+    if (!prog->repeats[k].checks_empty) {
+      NEXT();
+    }
     PUSH_TRAIL(TRAIL_LOOP, k, loop_pos[k], loop_trail[k], 0);
     loop_pos[k] = pos;
     loop_trail[k] = ttop;
@@ -1320,7 +1329,7 @@ static nk_error_t run(
     STEP();
     uint32_t k = ARG(REPEAT_END, REPEAT);
     const ink_repeat_t* rep = &prog->repeats[k];
-    if (counts[k] >= rep->min && pos == loop_pos[k]) {
+    if (rep->checks_empty && counts[k] >= rep->min && pos == loop_pos[k]) {
       // An optional iteration that ends where it began: it is taken and
       // ends the repetition if the captures (the groups but the group 0) are
       // those of when an iteration of the repetition began at the position,

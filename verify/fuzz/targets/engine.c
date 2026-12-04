@@ -30,7 +30,8 @@
  *   each, the codes of the next range after the previous one), two lists of
  *   groups (a length 0..3, and the numbers 0..8, a byte each), and the
  *   repetitions (a lower and an upper bound, a byte each, 255 for no upper
- *   bound);
+ *   bound, and a byte whose bit 0 tells whether the iterations are checked
+ *   for emptiness);
  * - byte: the position to search from;
  * - the rest: the string, at most 64 bytes.
  */
@@ -147,6 +148,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     uint8_t max = fuzz_byte(&in);
     repeats[i].min = min;
     repeats[i].max = max == 255 ? INK_REPEAT_INFINITE : max;
+    repeats[i].checks_empty = (fuzz_byte(&in) & 1) != 0;
   }
   uint8_t start_byte = fuzz_byte(&in);
   size_t len;

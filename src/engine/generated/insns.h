@@ -181,7 +181,8 @@ typedef enum {
   // `exit`.
   INK_OP_REPEAT_LAZY = 42,
   // LOOP_ENTER repeat (repeat): Enters an iteration: records where it
-  // begins, for the check of an empty iteration.
+  // begins, for the check of an empty iteration (if the repetition checks
+  // its iterations).
   INK_OP_LOOP_ENTER = 43,
   // REPEAT_END repeat (repeat), head (label), exit (label): Ends an
   // iteration. An optional one that ends where it began is taken and ends

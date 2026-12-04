@@ -149,8 +149,10 @@ module Naraku
         @group_list_index[key] ||= (@group_lists << key).size - 1
       end
 
-      def new_repeat(min, max)
-        @repeats << [min, max]
+      # A repetition from `min` to `max` (`nil` for no upper bound), whose
+      # iterations are checked for emptiness if `checks_empty`.
+      def new_repeat(min, max, checks_empty)
+        @repeats << [min, max, checks_empty]
         @repeats.size - 1
       end
 

@@ -59,6 +59,7 @@ module Naraku
         @root = tree
         @captures = {}
         collect_captures(tree)
+        @nullable = Nullable.new(tree, @captures)
         check_keeps(tree)
         check_recursions
         check_names(tree)
@@ -122,7 +123,7 @@ module Naraku
       # A recursion at the same position is an error of the pattern, at its
       # first call (see `RecursionAtSamePosition`).
       def check_recursions
-        call = RecursionAtSamePosition.new(@root, @captures).find
+        call = RecursionAtSamePosition.new(@root, @captures, @nullable).find
         raise_at(ERR_RECURSION_AT_SAME_POSITION, call) if call
       end
 
@@ -551,8 +552,13 @@ module Naraku
       def repeat(node, block, greedy)
         min = node[:min]
         max = node[:max]
-        index = @ir.new_repeat(min, max)
-        @ir.add_op(block, [:repeat_init, index])
+        # An iteration that cannot match the empty string cannot end where it
+        # began: the repetition does not check its iterations for emptiness.
+        checks_empty = @nullable.nullable?(node[:child])
+        index = @ir.new_repeat(min, max, checks_empty)
+        # A repetition from 0 without an upper bound that does not check its
+        # iterations has nothing to begin.
+        @ir.add_op(block, [:repeat_init, index]) if checks_empty || !min.zero? || !max.nil?
         head = @ir.new_block
         @ir.terminate(block, [:goto, head])
         body = @ir.new_block
