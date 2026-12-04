@@ -106,6 +106,25 @@ module Naraku
       _prop_ranges(Encoding.char_prop(prop), MODES.fetch(mode))
     end
 
+    # The characters a name (as in `\x{...}`) names, as codes of this encoding
+    # with the charset of `mode`: `[:char, [code]]` for a character, or
+    # `[:sequence, codes]` for a named character sequence.
+    def char_name_lookup(name, mode: :compat)
+      _char_name_lookup(name, MODES.fetch(mode))
+    end
+
+    # The strings of the property of strings `string_prop` (a number, as the
+    # parser gives it), as arrays of codes.
+    def string_prop_strings(string_prop, mode: :compat)
+      _string_prop_strings(string_prop, MODES.fetch(mode))
+    end
+
+    # The boundaries of the grapheme clusters of the whole text `bytes`, from 0
+    # to `bytes.bytesize`.
+    def grapheme_boundaries(bytes, mode: :compat)
+      _grapheme_boundaries(bytes, MODES.fetch(mode))
+    end
+
     def fold(code, *options, mode: :compat)
       _fold(code, Naraku.parse_fold_flags(options), MODES.fetch(mode))
     end

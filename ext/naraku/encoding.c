@@ -92,6 +92,21 @@ static VALUE encoding_s_prop_lookup(VALUE self, VALUE name) {
   return UINT2NUM(char_prop);
 }
 
+// Returns `[:char, char_prop]` for a property of characters, or
+// `[:string, string_prop]` for a property of strings (`nk_prop_name_lookup`).
+static VALUE encoding_s_prop_name_lookup(VALUE self, VALUE name) {
+  StringValue(name);
+  nk_prop_name_t prop;
+  nk_error_t err = nk_prop_name_lookup(BYTES_PTR(name), BYTES_LEN(name), &prop);
+  if (err != NK_SUCCESS) {
+    naraku_raise_error(err);
+  }
+  if (prop.kind == NK_PROP_NAME_CHAR) {
+    return rb_ary_new_from_args(2, ID2SYM(rb_intern("char")), UINT2NUM(prop.char_prop));
+  }
+  return rb_ary_new_from_args(2, ID2SYM(rb_intern("string")), UINT2NUM(prop.string_prop));
+}
+
 static VALUE encoding_s_scheme_info(VALUE self, VALUE scheme) {
   int s = NUM2INT(scheme);
   if (s < 0 || s >= NK_SCHEME_COUNT) {
@@ -396,6 +411,65 @@ static VALUE encoding_fold_entries(VALUE self, VALUE flags, VALUE mode) {
   return ary;
 }
 
+// Returns `[:char, codes]` for the name of a character, or `[:sequence, codes]`
+// for the name of a named character sequence (`nk_encoding_char_name_lookup`).
+static VALUE encoding_char_name_lookup(VALUE self, VALUE name, VALUE mode) {
+  StringValue(name);
+  nk_char_name_t char_name;
+  nk_error_t err = nk_encoding_char_name_lookup(
+    naraku_encoding_get(self),
+    get_mode(mode),
+    BYTES_PTR(name),
+    BYTES_LEN(name),
+    &char_name
+  );
+  if (err != NK_SUCCESS) {
+    naraku_raise_error(err);
+  }
+  VALUE codes = rb_ary_new_capa((long)char_name.string[0]);
+  for (uint32_t i = 1; i <= char_name.string[0]; i++) {
+    rb_ary_push(codes, UINT2NUM(char_name.string[i]));
+  }
+  VALUE kind = ID2SYM(rb_intern(char_name.kind == NK_CHAR_NAME_CHAR ? "char" : "sequence"));
+  return rb_ary_new_from_args(2, kind, codes);
+}
+
+// Returns the strings of a property of strings, as arrays of codes.
+static VALUE encoding_string_prop_strings(VALUE self, VALUE string_prop, VALUE mode) {
+  nk_strings_t strings;
+  nk_error_t err =
+    nk_encoding_string_prop_strings(naraku_encoding_get(self), get_mode(mode), NUM2UINT(string_prop), &strings);
+  if (err != NK_SUCCESS) {
+    naraku_raise_error(err);
+  }
+  VALUE ary = rb_ary_new_capa((long)strings.count);
+  for (size_t i = 0; i < strings.size; i += 1 + strings.data[i]) {
+    VALUE codes = rb_ary_new_capa((long)strings.data[i]);
+    for (size_t j = 0; j < strings.data[i]; j++) {
+      rb_ary_push(codes, UINT2NUM(strings.data[i + 1 + j]));
+    }
+    rb_ary_push(ary, codes);
+  }
+  return ary;
+}
+
+// Returns the boundaries of the grapheme clusters of the whole text `bytes`,
+// from 0 to its length (`nk_encoding_grapheme_next` from the start).
+static VALUE encoding_grapheme_boundaries(VALUE self, VALUE bytes, VALUE mode) {
+  StringValue(bytes);
+  const nk_encoding_t* enc = naraku_encoding_get(self);
+  nk_charset_mode_t m = get_mode(mode);
+  const uint8_t* p = BYTES_PTR(bytes);
+  size_t n = BYTES_LEN(bytes);
+  VALUE ary = rb_ary_new_from_args(1, INT2FIX(0));
+  nk_grapheme_state_t state = NK_GRAPHEME_STATE_INIT;
+  for (size_t i = 0; i < n;) {
+    i += nk_encoding_grapheme_next(enc, m, &state, p + i, n - i);
+    rb_ary_push(ary, SIZET2NUM(i));
+  }
+  return ary;
+}
+
 // ----------------------------------------------------------------------------
 // `Naraku::Encoding::HeadCache`
 // ----------------------------------------------------------------------------
@@ -438,6 +512,7 @@ void Init_naraku_encoding(void) {
   rb_undef_alloc_func(naraku_cEncoding);
 
   rb_define_singleton_method(naraku_cEncoding, "prop_lookup", encoding_s_prop_lookup, 1);
+  rb_define_singleton_method(naraku_cEncoding, "prop_name_lookup", encoding_s_prop_name_lookup, 1);
   rb_define_singleton_method(naraku_cEncoding, "_scheme_info", encoding_s_scheme_info, 1);
 
   rb_define_method(naraku_cEncoding, "_scheme", encoding_scheme, 0);
@@ -463,6 +538,9 @@ void Init_naraku_encoding(void) {
   rb_define_method(naraku_cEncoding, "_unfold", encoding_unfold, 4);
   rb_define_method(naraku_cEncoding, "_fold_entries", encoding_fold_entries, 2);
   rb_define_method(naraku_cEncoding, "_fold_classes", encoding_fold_classes, 2);
+  rb_define_method(naraku_cEncoding, "_grapheme_boundaries", encoding_grapheme_boundaries, 2);
+  rb_define_method(naraku_cEncoding, "_string_prop_strings", encoding_string_prop_strings, 2);
+  rb_define_method(naraku_cEncoding, "_char_name_lookup", encoding_char_name_lookup, 2);
   rb_define_method(naraku_cEncoding, "single_byte_char?", encoding_single_byte_char_p, 1);
   rb_define_method(naraku_cEncoding, "can_be_non_first_byte?", encoding_can_be_non_first_byte_p, 1);
 
@@ -476,6 +554,7 @@ void Init_naraku_encoding(void) {
   rb_define_const(naraku_cEncoding, "FLAG_BACK_NEEDS_START", INT2FIX(NK_SCHEME_FLAG_BACK_NEEDS_START));
   rb_define_const(naraku_cEncoding, "FLAG_BACK_LINEAR", INT2FIX(NK_SCHEME_FLAG_BACK_LINEAR));
   rb_define_const(naraku_cEncoding, "FLAG_UNIMPLEMENTED", INT2FIX(NK_SCHEME_FLAG_UNIMPLEMENTED));
+  rb_define_const(naraku_cEncoding, "FLAG_COMPAT_JIS_SCRIPT_NAMES", INT2FIX(NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES));
 
   define_encoding("ASCII_8BIT", "ASCII-8BIT", &nk_encoding_ascii_8bit);
   define_encoding("US_ASCII", "US-ASCII", &nk_encoding_us_ascii);
