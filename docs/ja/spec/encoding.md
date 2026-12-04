@@ -65,6 +65,33 @@ Rubyと同じく、エンコーディングが自動で固定されたパター�
 > 3つ目から5つ目は、いまのRubyでは `\p{...}`、コメント、グループの名前があるとパターンのエンコーディングが固定されていました ([`fixed_by_what_is_read`](./onigmo_quirks/fixed_by_what_is_read.md))。
 > 最後の2つはUTF-8では `[:alpha:]` を `i` で閉じると `ß` の `ss` を含むので、補集合がエラーになります。
 
+### UTF-8への切り換え
+
+Unicodeでないエンコーディングのパターンが、ASCIIの外の文字をUnicodeのエスケープ (`\uHHHH`、`\u{H...}`) で書くと、パターンはUTF-8のパターンに切り換わり、エンコーディングはUTF-8に固定されます。
+Rubyの文字列リテラル `"\u3042"` が、ソースのエンコーディングによらずUTF-8の文字列になるのと同じです。
+このため、固定されたエンコーディングが、渡されたパターンのエンコーディングと異なることがあります。
+
+切り換わるのは、次のすべてに当たるときです。
+
+- エンコーディングが固定されていない。`Regexp::NOENCODING` (フラグ `n`) もない。
+- パターンのバイトがすべてASCIIである。
+- バイトのエスケープと `\x{...}` が、ASCIIの外の文字を書いていない。
+
+切り換わらないときは、パターンを元のエンコーディングで読み、ASCIIの外の文字のUnicodeのエスケープはエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
+
+> **テストケース**: `unicode_escape_switches_to_utf8`
+>
+> * `/\u3042/ =~ "あ"` (enc=EUC-JP, string_enc=UTF-8) => MATCH `[(0, 3)]`
+> * `/\u3042/ =~ "あ"` (enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING`
+> * `/\p{Hiragana}\u3042/ =~ "ああ"` (enc=Windows-31J, string_enc=UTF-8) => MATCH `[(0, 6)]`
+> * `/\u3042/s =~ "a"` => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
+> * `/\u3042/n =~ "a"` => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
+> * `/あ\u3042/ =~ "a"` (enc=EUC-JP) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
+> * `/\u3042\xA4\xA2/ =~ "a"` (enc=EUC-JP) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
+>
+> 1つ目と2つ目は、EUC-JPのパターンがUTF-8に切り換わるので、UTF-8の文字列にマッチし、EUC-JPの `あ` にはマッチングできません。
+> 最後の2つは、パターンがほかにもASCIIの外の文字を書くので切り換わりません。
+
 ## 文字列のエンコーディング
 
 文字列は、バイト列と、そのエンコーディングを持ちます。
@@ -153,14 +180,15 @@ UTF-16LEの `\x41` だけではエラーで、`\x41\x00` が `A` です。
 ### Unicodeのエスケープ
 
 Unicodeのエスケープは、Unicodeのエンコーディング (UTF-8、UTF-16、UTF-32など) では、すべての文字を書けます ([文字](./characters.md#unicodeのエスケープ))。
-ほかのエンコーディングでは、ASCIIの文字 (U+007Fまで) だけを書けます。
-それより大きい値はエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
+ほかのエンコーディングでは、ASCIIの文字 (U+007Fまで) を書けます。
+ASCIIの外の文字を書くと、パターンはUTF-8のパターンに切り換わります ([UTF-8への切り換え](#utf-8への切り換え))。
+切り換わらないときはエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
 
 > **テストケース**: `enc_unicode_escapes`
 >
 > * `/\u3042/ =~ "あ"` (enc=UTF-16LE) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
 > * `/\u0041/ =~ "A"` (enc=Windows-31J) => MATCH `[(0, 1)]`
-> * `/\u3042/ =~ "あ"` (enc=Windows-31J) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
+> * `/\u3042/ =~ "あ"` (enc=Windows-31J, string_enc=UTF-8) => MATCH `[(0, 3)]`
 >
 > UTF-16LEのパターンのUnicodeのエスケープは、Onigmoではマッチしませんでした ([`unicode_escape_in_utf16`](./onigmo_bugs/unicode_escape_in_utf16.md))。
 

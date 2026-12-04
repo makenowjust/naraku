@@ -66,7 +66,9 @@ module Kagura
   # US-ASCII: some character it reads as it is written is out of ASCII, or
   # some of its names (`\p{...}`, `\N{...}`) are not of the charset of
   # US-ASCII. The comments and the names of the groups do not count, as they
-  # are not read.
+  # are not read. A pattern of an encoding without the codes of Unicode that
+  # writes characters out of ASCII by Unicode escapes is one of UTF-8, its
+  # encoding fixed (see `parse`).
   #
   # A pattern whose encoding is not fixed is of no encoding of its own: its
   # encoding (`enc`) is US-ASCII, as Ruby marks such a pattern, and it is
@@ -82,6 +84,17 @@ module Kagura
     # (`NK_ERR_RECURSION_AT_SAME_POSITION`).
     ERR_RECURSION_AT_SAME_POSITION = 383
 
+    # The error code of a Unicode escape of a character out of ASCII in an
+    # encoding without the codes of Unicode
+    # (`NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`).
+    ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING = 334
+
+    # The error codes that an escape of bytes or of a code out of ASCII gives
+    # in US-ASCII (`NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE`,
+    # `NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE`, `NK_ERR_INVALID_CODE_POINT`,
+    # `NK_ERR_CODE_POINT_OUT_OF_RANGE`).
+    ERRS_OF_NON_ASCII_ESCAPES = [320, 321, 335, 336].freeze
+
     LOOKAROUNDS = %i[positive_lookahead negative_lookahead positive_lookbehind negative_lookbehind].freeze
 
     attr_reader :enc, :num_capture_groups
@@ -90,9 +103,8 @@ module Kagura
     # the order of the numbers.
     attr_reader :names
 
-    def initialize(pattern, enc, fixed_encoding: false, **parser_options)
-      @parser = Naraku::Parser.new(enc, pattern.b, **parser_options)
-      @parsed = @parser.parse
+    def initialize(pattern, enc, fixed_encoding: false, no_encoding: false, **parser_options)
+      enc, fixed_encoding = parse(pattern.b, enc, fixed_encoding, no_encoding, parser_options)
       @num_capture_groups = @parser.num_capture_groups
       entries = @parser.capture_entries
       @names = @parser.capture_names_map.to_h { |name, index| [name.b.freeze, entries[index][:capture_nums].sort.freeze] }.freeze
@@ -156,6 +168,41 @@ module Kagura
     end
 
     private
+
+    # Parses the pattern in `enc`. In an encoding without the codes of Unicode,
+    # a Unicode escape of a character out of ASCII makes the pattern one of
+    # UTF-8, its encoding fixed, as Ruby makes a string or a regular expression
+    # literal with such an escape one of UTF-8: unless its encoding is fixed
+    # or of no encoding (`no_encoding`, `Regexp::NOENCODING`), or it writes
+    # other characters out of ASCII (`non_ascii_only_by_unicode_escapes?`); then
+    # the escape is an error. Returns the encoding and whether it is fixed.
+    def parse(pattern, enc, fixed_encoding, no_encoding, parser_options)
+      @parser = Naraku::Parser.new(enc, pattern, **parser_options)
+      @parsed = @parser.parse
+      [enc, fixed_encoding]
+    rescue Naraku::ParseError => e
+      raise unless e.error_code == ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING && !fixed_encoding && !no_encoding &&
+                   non_ascii_only_by_unicode_escapes?(pattern, parser_options)
+
+      @parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern, **parser_options)
+      @parsed = @parser.parse
+      [Naraku::Encoding::UTF_8, true]
+    end
+
+    # Whether the Unicode escapes are the only characters out of ASCII that
+    # the pattern writes: its bytes are ASCII, and, read as US-ASCII, its
+    # escapes of bytes and of codes are of ASCII.
+    def non_ascii_only_by_unicode_escapes?(pattern, parser_options)
+      return false unless pattern.bytes.all? { it < 0x80 }
+
+      parser = Naraku::Parser.new(Naraku::Encoding::US_ASCII, pattern, **parser_options)
+      begin
+        parser.parse_light(true)
+      rescue Naraku::ParseError
+        nil
+      end
+      parser.errors.none? { ERRS_OF_NON_ASCII_ESCAPES.include?(it[:error]) }
+    end
 
     # Searches from `start`.
     def search_in(pattern, state, start, direction)

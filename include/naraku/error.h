@@ -111,7 +111,11 @@ typedef enum nk_error {
   NK_ERR_INVALID_CODE_ESCAPE = 332,
   /** `\u{...}` or `\x{...}` is not closed (e.g., `\u{41`). */
   NK_ERR_UNTERMINATED_CODE_ESCAPE = 333,
-  /** A Unicode escape of a code above 0x7F in an encoding without the codes of Unicode (e.g., U+3042 in Shift_JIS). */
+  /**
+   * A Unicode escape of a code above 0x7F in an encoding without the codes of Unicode (e.g., U+3042 in Shift_JIS).
+   * A pattern whose encoding is not fixed, and that writes no other character out of ASCII, is to be parsed again in
+   * UTF-8, as Ruby makes a literal with such an escape one of UTF-8.
+   */
   NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING = 334,
   /** A code that the encoding does not have as a character (e.g., a surrogate in a Unicode encoding). */
   NK_ERR_INVALID_CODE_POINT = 335,

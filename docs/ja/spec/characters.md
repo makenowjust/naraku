@@ -206,8 +206,9 @@ ASCIIの外の文字も同じです。
 
 サロゲート (U+D800〜U+DFFF) はエラー `INVALID_CODE_POINT`、U+10FFFFより大きい値はエラー `CODE_POINT_OUT_OF_RANGE` です。
 `\u{...}` の括弧の中が空ならエラー `EMPTY_CODE_ESCAPE_BRACE`、16進数の数字と区切り以外の文字はエラー `INVALID_CODE_ESCAPE`、閉じていなければエラー `UNTERMINATED_CODE_ESCAPE` です。
-US-ASCIIとASCII-8BITでは、ASCIIの文字 (U+007Fまで) だけを書けます。
-それより大きい値はエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
+US-ASCIIとASCII-8BITのパターンがASCIIの外の文字をUnicodeのエスケープで書くと、パターンはUTF-8のパターンに切り換わり、エンコーディングはUTF-8に固定されます ([UTF-8への切り換え](./encoding.md#utf-8への切り換え))。
+Rubyの文字列リテラル `"\u3042"` が、ソースのエンコーディングによらずUTF-8の文字列になるのと同じです。
+パターンがほかにもASCIIの外の文字を書くとき (ASCIIの外のバイト、バイトのエスケープ、`\x{...}`) と、フラグ `n` のときは切り換わらず、ASCIIの外の文字のUnicodeのエスケープはエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
 
 > **テストケース**: `esc_unicode`
 >
@@ -225,7 +226,10 @@ US-ASCIIとASCII-8BITでは、ASCIIの文字 (U+007Fまで) だけを書けま�
 > * `/\uD83D/ =~ "a"` => ERROR `INVALID_CODE_POINT`
 > * `/\u{110000}/ =~ "a"` => ERROR `CODE_POINT_OUT_OF_RANGE`
 > * `/\u0041/ =~ "A"` (enc=US-ASCII) => MATCH `[(0, 1)]`
-> * `/\u{80}/ =~ "a"` (enc=ASCII-8BIT) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` (onigmo=NO MATCH)
+> * `/\u3042/ =~ "あ"` (enc=US-ASCII, string_enc=UTF-8) => MATCH `[(0, 3)]`
+> * `/\u{80}/ =~ "a"` (enc=ASCII-8BIT) => NO MATCH
+> * `/\xE3\x81\x82\u3042/ =~ "a"` (enc=ASCII-8BIT) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
+> * `/\u3042/n =~ "a"` => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
 >
 > 区切りの改行はOnigmoでは使えました ([`newline_in_unicode_escape`](./onigmo_quirks/newline_in_unicode_escape.md))。
 

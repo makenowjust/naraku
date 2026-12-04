@@ -21,12 +21,14 @@ class SpecCasesTest < Minitest::Test
 
   # The flags of the encodings, as in Ruby: `u`, `e` and `s` fix the encoding
   # of the pattern; `n` does not, and the encoding of a pattern that reads
-  # characters out of ASCII is fixed to ASCII-8BIT by the pattern itself.
+  # characters out of ASCII is fixed to ASCII-8BIT by the pattern itself. `n`
+  # makes a pattern of no encoding (`Regexp::NOENCODING`), which a Unicode
+  # escape does not make one of UTF-8. Each is `[encoding, fixed, no encoding]`.
   ENCODING_FLAGS = {
-    'u' => ['UTF-8', true],
-    'e' => ['EUC-JP', true],
-    's' => ['Windows-31J', true],
-    'n' => ['ASCII-8BIT', false],
+    'u' => ['UTF-8', true, false],
+    'e' => ['EUC-JP', true, false],
+    's' => ['Windows-31J', true, false],
+    'n' => ['ASCII-8BIT', false, true],
   }.freeze
 
   # The names of the error codes (`NK_ERR_` taken off) by the codes.
@@ -70,10 +72,10 @@ class SpecCasesTest < Minitest::Test
   def search_by(assert)
     options = {}
     pattern_encoding = assert.encoding
-    fixed_encoding = false
+    fixed_encoding = no_encoding = false
     assert.flags.each_char do |flag|
       if (encoding_flag = ENCODING_FLAGS[flag])
-        pattern_encoding, fixed_encoding = encoding_flag
+        pattern_encoding, fixed_encoding, no_encoding = encoding_flag
       else
         options.merge!(FLAG_OPTIONS.fetch(flag) { skip "#{assert.line}: the flag #{flag}" })
       end
@@ -81,7 +83,7 @@ class SpecCasesTest < Minitest::Test
 
     pattern = encode_pattern(assert.pattern, assert.encoding, pattern_encoding)
     string = encode_string(assert.string, assert.encoding, assert.string_encoding)
-    regexp = Kagura::Regexp.new(pattern, ENCODINGS.fetch(pattern_encoding), fixed_encoding:, **options)
+    regexp = Kagura::Regexp.new(pattern, ENCODINGS.fetch(pattern_encoding), fixed_encoding:, no_encoding:, **options)
     enc = ENCODINGS.fetch(assert.string_encoding)
     return regexp.matches(string, enc, assert.pos).map(&:to_a) if assert.all
 
