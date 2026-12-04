@@ -21,7 +21,7 @@ Regexp.new("\\p{L\tu}")                       # => RegexpError (invalid characte
 ## Narakuの挙動
 
 `名前=値` の形を `Script`、`Script_Extensions`、`General_Category`、`Block` などのプロパティで、略した名前も含めて書けます。
-名前の照合で無視する空白は[UAX #44](https://www.unicode.org/reports/tr44/) のUAX44-LM3と同じです ([文字クラス](../classes.md#プロパティ)、テストケース `prop_simple`)。
+名前を比べるときに無視する空白は[UAX #44](https://www.unicode.org/reports/tr44/) のUAX44-LM3と同じです ([文字クラス](../classes.md#プロパティ)、テストケース `prop_simple`)。
 
 ## 理由
 

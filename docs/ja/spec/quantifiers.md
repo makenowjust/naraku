@@ -62,7 +62,8 @@
 > * `/a{2}?/ =~ "aaa"` => MATCH `[(0, 2)]`
 > * `/a{2}?/ =~ "b"` => MATCH `[(0, 0)]`
 >
-> `(ab|a|b)+` は、1回目のループで本体の最初の候補 `ab` を読みます。もう1回はループできないので、そこで止めて成功します。
+> `(ab|a|b)+` は、1回目のループで本体の最初の候補 `ab` を読みます。
+> もう1回はループできないので、そこで止めて成功します。
 > 回数を優先して `a` と `b` の2回のループを先に試すのではないので、グループ1は `(0, 2)` です。
 > 回数が決まっている `{2}+` でも、繰り返す本体に分岐があれば、所有的かどうかで結果が変わります。
 > 区間のあとの `+` は、Onigmoでは所有的でなく、繰り返しの繰り返しでした ([`possessive_interval`](./onigmo_quirks/possessive_interval.md))。
@@ -85,7 +86,8 @@
 `n` が `m` より大きい区間はエラー `NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER` です。
 
 区間の数には上限があり、上限を超える数はエラー `TOO_LARGE_NUMBER_IN_QUANTIFIER` です。
-上限は資源の制限の1つで、ホスト (Rubyなど) が決めます。デフォルトは1000000です。
+上限は資源の制限の1つで、ホスト (Rubyなど) が決めます。
+デフォルトは1000000です。
 この検査は数字を読んだときに行うので、区間が閉じていない (`a{1000001`) ときもエラーです。
 
 > **テストケース**: `quant_interval_syntax`
@@ -108,27 +110,30 @@
 量指定子の前にアトムがない (パターンや選択肢の先頭、`(` の直後) ときは、エラー `NOTHING_TO_REPEAT` です。
 `{` から始まる区間の形も同じです。
 
-`(*strict_assertion_quantifiers)` のもとでは、アンカー (`^`、`$`、`\A`、`\b` など) や先読み・後読みに付けた量指定子は、エラー `QUANTIFIED_ASSERTION` です。
-非キャプチャのグループで包んだもの (`(?:^)*`) も同じです。
-アサーションは文字を読まないので、繰り返してもほとんど意味がありません。
-スイッチが効くかは、量指定子を書いた位置で決まります。
-
 > **テストケース**: `quant_nothing_to_repeat`
 >
 > * `/*a/ =~ "a"` => ERROR `NOTHING_TO_REPEAT`
 > * `/a|*/ =~ "a"` => ERROR `NOTHING_TO_REPEAT`
 > * `/{1}/ =~ "{1}"` => ERROR `NOTHING_TO_REPEAT`
+
+`(*strict_assertion_quantifiers)` のもとでは、アンカー (`^`、`$`、`\A`、`\b` など) や先読み・後読みに付けた量指定子は、エラー `QUANTIFIED_ASSERTION` です。
+非キャプチャのグループで包んだもの (`(?:^)*`) も同じです。
+量指定子がスイッチの効く範囲 ([スイッチ](./options.md#スイッチ)) の外にあれば、エラーになりません。
+
+> **テストケース**: `quant_assertion_strict`
+>
 > * `/(*strict_assertion_quantifiers)^*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION`
 > * `/(*strict_assertion_quantifiers)\b+/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION`
 > * `/(*strict_assertion_quantifiers)(?=a)*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION`
 > * `/(*strict_assertion_quantifiers)(?:^)*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION`
 > * `/(?:(*strict_assertion_quantifiers)^)*/ =~ "a"` => MATCH `[(0, 0)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
+> 5つ目の `*` はスイッチの効くグループの外にあります。
 > スイッチ `(*名前)` は、Narakuの拡張です ([`switches`](./naraku_extensions/switches.md))。
 
 ## アサーションの繰り返し
 
-スイッチのないところでは、アンカーと先読み・後読みにも量指定子を付けられます。
+`(*strict_assertion_quantifiers)` のないところでは、アンカーと先読み・後読みにも量指定子を付けられます。
 繰り返しの意味はほかのアトムと同じです。
 アサーションは文字を読まないので、ループはどれも空のループです。
 任意のループが前進になるかは、ループの中で値を設定したキャプチャのグループの値で決まります ([空のループ](#空のループ))。
@@ -146,7 +151,8 @@
 > * `/(?=(a))*/ =~ "a"` => MATCH `[(0, 0), (0, 1)]`
 > * `/(?<=(a))?b/ =~ "ab"` => MATCH `[(1, 2), (0, 1)]`
 >
-> 8つ目は、任意の1回目のループで、値のなかったグループ1を先読みが設定するので前進です。`?` の上限の1回で繰り返しを終えます。
+> 8つ目は、1回目のループ (任意のループ) で、値のなかったグループ1を先読みが設定するので前進です。
+> `?` は上限の1回で繰り返しを終えます。
 > 9つ目は、2回目のループでグループ1が同じ空でない値に設定されるので前進でなく、そこで繰り返しを終えます。
 > アンカーと先読み・後読みの繰り返しは、Onigmoと同じです ([`quantified_assertion`](./onigmo_quirks/quantified_assertion.md))。
 

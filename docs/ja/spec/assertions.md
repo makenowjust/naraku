@@ -85,7 +85,7 @@
 >
 > * `/(*grapheme_cluster_boundaries)\y/ =~ "a"` => MATCH `[(0, 0)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*grapheme_cluster_boundaries)\y/ =~ ""` => MATCH `[(0, 0)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*grapheme_cluster_boundaries)\Y/ =~ ""` => NO MATCH
+> * `/(*grapheme_cluster_boundaries)\Y/ =~ ""` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*grapheme_cluster_boundaries)a\yb/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*grapheme_cluster_boundaries)e\Y/ =~ "é"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*grapheme_cluster_boundaries)e\ý/ =~ "é"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)

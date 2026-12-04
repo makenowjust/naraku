@@ -16,7 +16,7 @@
 Onigmoと同じく、アンカーと先読み・後読みに量指定子を付けられます ([繰り返し](../quantifiers.md#アサーションの繰り返し)、テストケース `quant_assertion`)。
 繰り返しの意味はほかのアトムと同じく空のループの規則で決まります。
 
-`(*strict_assertion_quantifiers)` のもとでは、アンカーと先読み・後読みに付けた量指定子は、非キャプチャのグループで包んだものも含めて、エラー `QUANTIFIED_ASSERTION` です ([繰り返し](../quantifiers.md#繰り返せないもの)、テストケース `quant_nothing_to_repeat`)。
+`(*strict_assertion_quantifiers)` のもとでは、アンカーと先読み・後読みに付けた量指定子は、非キャプチャのグループで包んだものも含めて、エラー `QUANTIFIED_ASSERTION` です ([繰り返し](../quantifiers.md#繰り返せないもの)、テストケース `quant_assertion_strict`)。
 
 ## 理由
 
