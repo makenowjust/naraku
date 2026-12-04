@@ -7,6 +7,7 @@ require 'rake/file_utils'
 require 'rbconfig'
 require 'shellwords'
 
+require_relative 'tools/download_mappings'
 require_relative 'tools/generated_files'
 require_relative 'tools/unicode/version'
 
@@ -208,7 +209,8 @@ UNICODE_VERSIONS_INPUTS = [*UNICODE_RUBY_SOURCES, *ucd_files(UNICODE_VERSION, *U
 COMPAT_INPUTS = [
   'tools/compat_charset.rb', 'tools/compat_rules.rb', 'tools/constant_start.rb', 'tools/string_props_table.rb',
   *FileList['tools/compat/*.rb'],
-  *FileList['tools/compat/mappings/**/*'].select { File.file?(it) }, *UNICODE_INPUTS
+  *FileList['tools/compat/mappings/**/*'].select { File.file?(it) },
+  *DownloadedMappings::FILES.keys.map { DownloadedMappings.path(it) }, *UNICODE_INPUTS
 ].freeze
 
 # The public headers (include/naraku.h, include/naraku_prism.h and the headers
@@ -612,7 +614,18 @@ end
 # to a generator or to its inputs, run `rake generate`; `rake lint:generated`
 # checks that the headers in the repository are the output of the generators.
 desc 'Generate the headers whose inputs have changed (all with FORCE=1; JOBS=N processes)'
-task(:generate) { codegen }
+task(generate: 'data:mappings') { codegen }
+
+namespace :data do
+  # The mapping tables that the repository does not contain (their terms do
+  # not allow redistributing them, or state no terms; see COPYRIGHT).
+  desc 'Download the mapping tables that are not in the repository into data/mappings (tools/download_mappings.rb)'
+  task :mappings do
+    DownloadedMappings.download_missing
+  rescue DownloadedMappings::Error => e
+    abort e.message
+  end
+end
 
 desc 'Generate the documentation of the API (docs/api; INTERNAL=1: all the headers into build/doc-internal)'
 task(:doc) { generate_api_doc }
@@ -633,13 +646,13 @@ namespace :test do
   end
 
   desc 'Run the tests in Ruby (test/**/*_test.rb) with the CRuby extension'
-  task ruby: 'build:ext' do
+  task ruby: %w[build:ext data:mappings] do
     run_cruby_tests('build/ext')
   end
 
   namespace :ruby do
     desc 'Run the tests in Ruby with libnaraku.a and the extension built with ASan'
-    task :asan do
+    task asan: 'data:mappings' do
       run_cruby_tests_with_asan
     end
   end
@@ -663,10 +676,10 @@ namespace :lint do
   end
 
   desc 'Check that the generated headers in the repository match the generators (all with FORCE=1; JOBS=N)'
-  task(:generated) { check_generated }
+  task(generated: 'data:mappings') { check_generated }
 
   desc "Check the mappings of the compat charsets against Ruby #{CONVERTER_RUBY_VERSION}'s converters"
-  task :mappings do
+  task mappings: 'data:mappings' do
     # The Ruby of the converters runs outside the bundle of this Rakefile.
     Bundler.with_unbundled_env do
       sh("#{ENV.fetch('CONVERTER_RUBY', 'ruby')} tools/check_mappings.rb #{CONVERTER_RUBY_VERSION}")

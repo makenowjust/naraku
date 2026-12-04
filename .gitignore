@@ -1,3 +1,6 @@
 build/
 
+# Downloaded data, not in the repository: the UCD (tools/download_ucd.rb, into
+# data/unicode/) and the mapping tables that cannot be redistributed
+# (tools/download_mappings.rb, into data/mappings/).
 /data/

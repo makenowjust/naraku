@@ -96,10 +96,12 @@ Third-party data
 
 The mapping tables in tools/compat/mappings/ are kept as their sources
 published them (tools/compat/mappings/README.md lists their URLs, the dates of
-retrieval and their SHA-256); only the files of cns11643/ are renamed. The
-Unicode Character Database is not in the repository: tools/download_ucd.rb
-downloads it into data/unicode/. The files generated from these data are in
-the repository:
+retrieval and their SHA-256); only the files of cns11643/ are renamed. Some
+data are not in the repository: tools/download_ucd.rb downloads the Unicode
+Character Database into data/unicode/, and tools/download_mappings.rb
+downloads the mapping tables that are not redistributed (GB12345.TXT, the
+tables of eucJP-ms and the table of Big5-UAO, below) into data/mappings/. The
+files generated from these data are in the repository:
 
 - the files of src/encoding/charset/generated/, src/encoding/family/generated/
   and src/encoding/generated/ (the header of each file names its charset, and
@@ -133,15 +135,18 @@ Files:
     CP949.TXT, CP950.TXT and single_byte/CP*.TXT;
   - the tables of Apple (VENDORS/APPLE), © 1994-2002, 2005 Apple Computer,
     Inc.: JAPANESE.TXT and single_byte/APPLE-*.TXT.
-- GB2312.TXT and GB12345.TXT in tools/compat/mappings/: tables once in
+- GB2312.TXT in tools/compat/mappings/, and GB12345.TXT (not in the
+  repository: tools/download_mappings.rb downloads it; the generated files of
+  the charsets of GB12345, *gb12345*, are derived from it): tables once in
   https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/GB/ (retrieved
   through the Internet Archive), © 1991-1999 and © 1991-1994 Unicode, Inc.
 - single_byte/ibm-720_P100-1997.ucm in tools/compat/mappings/: from ICU
   (https://github.com/unicode-org/icu), © 2016 and later Unicode, Inc. and
   others; © 1995-2007 International Business Machines Corporation and others.
-- gb18030-mapping-change-recommendations.txt in tools/compat/mappings/: the
-  attachment of L2/23-003R, "Industry Recommendations for GB 18030 Testing &
-  Certification", Unicode Technical Committee, 2023-01-17
+- The 18 mappings of GB 18030-2022 in tools/compat/simplified_chinese.rb
+  (GB18030_2022_CHANGES): from the data attached to L2/23-003R, "Industry
+  Recommendations for GB 18030 Testing & Certification", Unicode Technical
+  Committee, 2023-01-17
   (https://www.unicode.org/L2/L2023/23003r-gb18030-recommendations.pdf).
 
 The Terms of Use of Unicode (https://www.unicode.org/copyright.html) put the
@@ -155,7 +160,9 @@ notice remains attached". GB12345.TXT grants "the right to make copies in any
 form for internal distribution and to freely use the information supplied in
 the creation of products supporting Unicode", and "specifically excludes the
 right to re-distribute this file directly to third parties or other
-organizations whether for profit or not". The notices are in the files.
+organizations whether for profit or not": the repository does not contain it,
+and uses its information for the generated tables only. The notices are in
+the files.
 
 UNICODE LICENSE V3
 
@@ -292,8 +299,9 @@ https://data.gov.tw/license
 eucJP-ms
 --------
 
-Files: the files of eucjp-ms/ in tools/compat/mappings/, and the generated
-files of the charset of eucJP-ms (*eucjp_ms*).
+Files: the generated files of the charset of eucJP-ms (*eucjp_ms*), derived
+from the tables of eucjp-ms/ (not in the repository: tools/download_mappings.rb
+downloads them).
 
 Source: the tables of the appendix (添付資料) of "Unicode とユーザ定義文字・
 ベンダ定義文字に関する問題点と解決策", TOG/JVC CDE/Motif 技術検討 WG,
@@ -306,8 +314,9 @@ Internet Archive). The source states no terms of use.
 Big5-UAO
 --------
 
-Files: uao250-b2u.txt in tools/compat/mappings/, and the generated files of
-the charset of Big5-UAO (*big5_uao*).
+Files: the generated files of the charset of Big5-UAO (*big5_uao*), derived
+from uao250-b2u.txt (not in the repository: tools/download_mappings.rb
+downloads it).
 
 Source: the table of Big5-UAO 2.50 of the Unicode 補完計畫 (Unicode-at-on),
 as published by MozTW at https://moztw.org/docs/big5/ ("感謝 UAO / witchfive

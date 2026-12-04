@@ -16,20 +16,20 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 | `KSX1001.TXT` | https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/KSC/KSX1001.TXT | 2026-11-26T03:58Z | `d8d2a35206ac0ea2865f5d801c9d6717f735bf46f263a658a64a960abe59e371` |
 | `CP949.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP949.TXT | 2026-11-26T03:58Z | `f57e6fef9d1ed44f445e319a8e1b879ce6b6064520ab571c341e47b892e32abc` |
 | `GB2312.TXT` | https://web.archive.org/web/20030822130421id_/http://www.unicode.org:80/Public/MAPPINGS/OBSOLETE/EASTASIA/GB/GB2312.TXT (removed from unicode.org) | 2026-11-26T03:58Z | `52335c54396c41d3e04856cb6018bd600469f210556233aa9895b1f396b257ed` |
-| `GB12345.TXT` | https://web.archive.org/web/20020313064201id_/http://www.unicode.org:80/Public/MAPPINGS/OBSOLETE/EASTASIA/GB/GB12345.TXT (removed from unicode.org) | 2026-11-26T03:58Z | `8631e79686e088d9c1defe68b08ec7f40f4bc725c20335db6b7714e4c0e014fa` |
+| `GB12345.TXT` (downloaded into `data/mappings/`) | https://web.archive.org/web/20020313064201id_/http://www.unicode.org:80/Public/MAPPINGS/OBSOLETE/EASTASIA/GB/GB12345.TXT (removed from unicode.org) | 2026-11-26T03:58Z | `8631e79686e088d9c1defe68b08ec7f40f4bc725c20335db6b7714e4c0e014fa` |
 | `CP936.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP936.TXT | 2026-11-26T03:58Z | `b86f601c575e9ab457380b6f7abef03c75499cc6075bdc8b4b27f3f2de74bf6a` |
 | `index-gb18030.txt` | https://encoding.spec.whatwg.org/index-gb18030.txt | 2026-11-26T04:04Z | `746b3c55f1a8ec4b90b451f384437a17fd37cd51cd668456a28071a758d10784` |
 | `index-gb18030-ranges.txt` | https://encoding.spec.whatwg.org/index-gb18030-ranges.txt | 2026-11-26T04:04Z | `874c6b6f6f74cf7d427ad228d5b41ddd9354fffd92a2259bf429f86e6baa7a1e` |
 | `BIG5.TXT` | https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/OTHER/BIG5.TXT | 2026-11-26T03:58Z | `d1b60c58a1d327918f1616a620162c60ad2079a229ee42a73488f186e11f3aac` |
 | `CP950.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP950.TXT | 2026-11-26T03:58Z | `ed403857b05e07ecd5667c7eff6b25898cb1fefe2d06cfe718d82d631e6058b6` |
 | `index-big5.txt` | https://encoding.spec.whatwg.org/index-big5.txt | 2026-11-26T04:04Z | `08e24270c8e95d998c994c03f907e972480dc01f58743e078654cc466203c8ff` |
-| `uao250-b2u.txt` | https://moztw.org/docs/big5/table/uao250-b2u.txt (Big5-UAO 2.50) | 2026-11-26T04:04Z | `73e6457e39ca6d09efeaa32a7ad760d02f6fb35acd9ea0b2102114d584c37995` |
-| `eucjp-ms/eucJP-0201A.txt` | https://web.archive.org/web/19981201034114id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0201A.txt | 2026-11-26T03:22Z | `d39d1d4967278af9a53268f68621399a1744783ef4e47bb58cc0e73977cc7b57` |
-| `eucjp-ms/eucJP-0208M.txt` | https://web.archive.org/web/20000915202321id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0208M.txt | 2026-11-26T03:21Z | `e352ceb40f26dc812f41bfdc657a1e4ff3e51a25c7bf85351c8a3712e35e6d71` |
-| `eucjp-ms/eucJP-0212M.txt` | https://web.archive.org/web/20000915202338id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0212M.txt | 2026-11-26T03:21Z | `9d10055a9c74038365053067093eeef3e698d01b7a2a4b03f5525e4aeb3df6bb` |
-| `eucjp-ms/eucJP-13th.txt` | https://web.archive.org/web/19981205194352id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-13th.txt | 2026-11-26T03:21Z | `d95b9841f5f295ba7001bbb89d36b7d5a3f0a8ae94704ca8d2f1f65d3c5c70e4` |
-| `eucjp-ms/eucJP-udc.txt` | https://web.archive.org/web/19981205012155id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-udc.txt | 2026-11-26T03:21Z | `ee4de99424de328e648e292eefbcaaed077a7906b3a02e25635c9cc2b6e2b482` |
-| `eucjp-ms/eucJP-ibmext.txt` | https://web.archive.org/web/19981201230401id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-ibmext.txt | 2026-11-26T03:21Z | `a553946b869c71a833d8c1ad55d992a8e9f1b2e1e3a75765ae0b63b7e63f3583` |
+| `uao250-b2u.txt` (downloaded into `data/mappings/`) | https://moztw.org/docs/big5/table/uao250-b2u.txt (Big5-UAO 2.50) | 2026-11-26T04:04Z | `73e6457e39ca6d09efeaa32a7ad760d02f6fb35acd9ea0b2102114d584c37995` |
+| `eucjp-ms/eucJP-0201A.txt` (downloaded into `data/mappings/`) | https://web.archive.org/web/19981201034114id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0201A.txt | 2026-11-26T03:22Z | `d39d1d4967278af9a53268f68621399a1744783ef4e47bb58cc0e73977cc7b57` |
+| `eucjp-ms/eucJP-0208M.txt` (downloaded into `data/mappings/`) | https://web.archive.org/web/20000915202321id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0208M.txt | 2026-11-26T03:21Z | `e352ceb40f26dc812f41bfdc657a1e4ff3e51a25c7bf85351c8a3712e35e6d71` |
+| `eucjp-ms/eucJP-0212M.txt` (downloaded into `data/mappings/`) | https://web.archive.org/web/20000915202338id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0212M.txt | 2026-11-26T03:21Z | `9d10055a9c74038365053067093eeef3e698d01b7a2a4b03f5525e4aeb3df6bb` |
+| `eucjp-ms/eucJP-13th.txt` (downloaded into `data/mappings/`) | https://web.archive.org/web/19981205194352id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-13th.txt | 2026-11-26T03:21Z | `d95b9841f5f295ba7001bbb89d36b7d5a3f0a8ae94704ca8d2f1f65d3c5c70e4` |
+| `eucjp-ms/eucJP-udc.txt` (downloaded into `data/mappings/`) | https://web.archive.org/web/19981205012155id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-udc.txt | 2026-11-26T03:21Z | `ee4de99424de328e648e292eefbcaaed077a7906b3a02e25635c9cc2b6e2b482` |
+| `eucjp-ms/eucJP-ibmext.txt` (downloaded into `data/mappings/`) | https://web.archive.org/web/19981201230401id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-ibmext.txt | 2026-11-26T03:21Z | `a553946b869c71a833d8c1ad55d992a8e9f1b2e1e3a75765ae0b63b7e63f3583` |
 <!-- Single-byte -->
 | `single_byte/8859-2.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-2.TXT | 2026-11-26T04:57Z | `020946e114335b17e7d29fe8a8449786cffed714cf409b11d0b3a375197188d1` |
 | `single_byte/8859-3.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-3.TXT | 2026-11-26T04:57Z | `23b2d7815946cb1232c71a1543033afc396c750ffa19a3771662cf23e6194552` |
@@ -84,7 +84,7 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 | `single_byte/APPLE-UKRAINE.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/UKRAINE.TXT | 2026-11-26T04:57Z | `5a121b8f45b0a32db3df63c79deba201cd22b2f7624f240c8e4ea1e45910bb04` |
 | `single_byte/ibm-720_P100-1997.ucm` | https://raw.githubusercontent.com/unicode-org/icu/main/icu4c/source/data/mappings/ibm-720_P100-1997.ucm | 2026-11-26T04:58Z | `a9baf26bb6e3d8e02f5a3b32aca9682a4bc7126cbce853c3818ba01a7bb40d3d` |
 <!-- Simplified Chinese -->
-| `gb18030-mapping-change-recommendations.txt` | The attachment of https://www.unicode.org/L2/L2023/23003r-gb18030-recommendations.pdf (L2/23-003R, "Industry Recommendations for GB 18030 Testing & Certification", UTC, 2023-01-17; the PDF has SHA-256 `6dac3b5490be9a053c76c6cf9093eaef8da3bc37be7e48cfe64628b9d5191d8c`), extracted with `pdfdetach` | 2026-11-26T04:56Z | `771ea1b77a40a255b5eebde2890ea6c3873090b980659f596f463bdb2c318156` |
+| `gb18030-mapping-change-recommendations.txt` (not kept: its 18 mappings are `GB18030_2022_CHANGES` of `tools/compat/simplified_chinese.rb`) | The attachment of https://www.unicode.org/L2/L2023/23003r-gb18030-recommendations.pdf (L2/23-003R, "Industry Recommendations for GB 18030 Testing & Certification", UTC, 2023-01-17; the PDF has SHA-256 `6dac3b5490be9a053c76c6cf9093eaef8da3bc37be7e48cfe64628b9d5191d8c`), extracted with `pdfdetach` | 2026-11-26T04:56Z | `771ea1b77a40a255b5eebde2890ea6c3873090b980659f596f463bdb2c318156` |
 <!-- Traditional Chinese -->
 | `hkscs/HKSCS2016.json` | https://www.digitalpolicy.gov.hk/open_data/ccli/HKSCS2016.json (the HKSCS-2016 open data of the Hong Kong government: https://data.gov.hk/en-data/dataset/hk-ogcio-ogcio_hp-hong-kong-supplementary-character-set-related-information) | 2026-11-26T05:00Z | `a28a3b74e469726c7df2174346e9a3992760f5842c02ac07b834529bc5b931e5` |
 | `cns11643/CNS2UNICODE_Unicode_BMP.txt` | `Unicode/CNS2UNICODE_Unicode BMP.txt` of https://data.cns11643.gov.tw/opendata/MapingTables.zip (the CNS 11643 full character set open data, data.gov.tw dataset 5961; version 20261028) | 2026-11-26T05:02Z | `9f0d89dc002f0848e4ab88704b4940c5b74d9321eb4ccf1a1283d440cf73b782` |
@@ -95,6 +95,14 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 <!-- Special -->
 | `JAPANESE.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/JAPANESE.TXT (Mac OS Japanese, version c02 2005-04-05) | 2026-11-26T03:27Z | `a0443474f88dd56c8de52189b8c07c9098b77a396607afe46ed05ff1e8356af4` |
 | `rfc1456.txt` | https://www.rfc-editor.org/rfc/rfc1456.txt (RFC 1456, VISCII; "Distribution of this memo is unlimited") | 2026-11-26T06:08Z | `4bd921e49d84cf4e265ae8eb201f87fbe9ea596943464605b3010b634bf6f87d` |
+
+The tables marked "downloaded into `data/mappings/`" are not in the repository:
+the terms of `GB12345.TXT` exclude redistributing it, and the sources of
+`eucjp-ms/` and `uao250-b2u.txt` state no terms. `tools/download_mappings.rb`
+downloads them from the URLs above into `data/mappings/` (not in the
+repository, as `data/unicode/`) and checks their SHA-256; `rake generate`,
+`rake lint` and `rake test:ruby` run it first when a table is missing
+(`rake data:mappings`). The tables generated from them are in the repository.
 
 The copyright notices and the terms of these files, and of the files generated
 from them, are in `COPYRIGHT` at the top of the repository. The files of the
@@ -159,7 +167,7 @@ The names of the original tables do not match the names of Ruby's encodings
 | GB2312 (EUC-CN), GB12345 | `gb2312`, `gb12345` (the CJK quirk on the EUC-KR structure, as Onigmo's EUC-KR of which Ruby's GB2312 is a replica) | ASCII for 0x00..0x7F, and `GB2312.TXT` or `GB12345.TXT` in the EUC form (the GB code + 0x8080), with the alignments gb2312-* or gb12345-* |
 | GBK (CP936) | `gbk` | `CP936.TXT` (0x80 is U+20AC; its lines of the lead bytes are not entries). Ruby's GBK converter is the same table, so GBK is separate from GB18030 (whose two-byte part maps 2,149 more codes) |
 | GB18030 | `gb18030` (the consistent charset is `gb18030_2022`) | GB 18030-2022 with L2/23-003 (the current edition; Ruby's converter follows GB 18030-2000): ASCII for 0x00..0x7F, `index-gb18030.txt` for the two-byte codes, with the alignment gb18030-0xa3a0-private-use; `index-gb18030-ranges.txt` for the four-byte codes of the BMP (each entry up to the next one; the pointer 7457 = 0x8135F437 is U+E7C7, as the WHATWG decoder), and the pointers 189000..1237575 for U+10000..U+10FFFF |
-| (GB18030-2005, a charset component only) | `gb18030_2005` | The ones of GB18030, with the 18 two-byte codes of `gb18030-mapping-change-recommendations.txt` mapped to the private use area again ("Transcoding From Unicode Standard to GB 18030") |
+| (GB18030-2005, a charset component only) | `gb18030_2005` | The ones of GB18030, with the 18 two-byte codes of L2/23-003R (`GB18030_2022_CHANGES`) mapped to the private use area again ("Transcoding From Unicode Standard to GB 18030") |
 <!-- Traditional Chinese -->
 | Big5 | `big5` | ASCII for 0x00..0x7F, the double-byte entries of `CP950.TXT` (Ruby's converter is glibc's BIG5, which follows Microsoft's CP950), and the user-defined area 0xC6A1..0xC8FE mapped to U+F6B1..U+F848 as Microsoft's (big5-user-defined-area-c6a1-to-private-use; the user-defined area 0xFA40..0xFEFE stays unmapped) |
 | CP950 | (consistent only; the compat charset is `big5`) | ASCII for 0x00..0x7F, the double-byte entries of `CP950.TXT`, and the user-defined areas 0xFA40..0xFEFE, 0xC6A1..0xC8FE mapped to U+E000.. and U+F6B1.. as Microsoft's (cp950-user-defined-area-to-private-use) |

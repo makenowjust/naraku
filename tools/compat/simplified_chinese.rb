@@ -54,23 +54,20 @@ module CompatRules
 
   # The 18 two-byte codes that GB 18030-2022 moved from the private use area to
   # Unicode characters: `[code, Unicode character, private use code point (GB
-  # 18030-2005)]`, from the data of L2/23-003
-  # (gb18030-mapping-change-recommendations.txt: "Transcoding Between GB 18030
-  # & Unicode Standard" and "Transcoding From Unicode Standard to GB 18030").
-  def gb18030_2022_changes
-    to_unicode = {}
-    from_private_use = {}
-    File.foreach(File.join(MAPPINGS_DIR, 'gb18030-mapping-change-recommendations.txt')) do |line|
-      case line
-      when /\A0x(\h{4}) <-> U\+(\h+)/ then to_unicode[Regexp.last_match(1).hex] = Regexp.last_match(2).hex
-      when /\AU\+(\h+) -> 0x(\h{4})\s*\z/ then from_private_use[Regexp.last_match(2).hex] = Regexp.last_match(1).hex
-      end
-    end
-    valid = to_unicode.size == 18 && from_private_use.keys.sort == to_unicode.keys.sort
-    raise 'gb18030-mapping-change-recommendations.txt: not the 18 codes' unless valid
+  # 18030-2005)]`. They are the mappings "Transcoding Between GB 18030 &
+  # Unicode Standard" and "Transcoding From Unicode Standard to GB 18030" of the
+  # data attached to L2/23-003R, "Industry Recommendations for GB 18030 Testing
+  # & Certification", Unicode Technical Committee, 2023-01-17
+  # (https://www.unicode.org/L2/L2023/23003r-gb18030-recommendations.pdf).
+  GB18030_2022_CHANGES = [
+    [0xA6D9, 0xFE10, 0xE78D], [0xA6DA, 0xFE12, 0xE78E], [0xA6DB, 0xFE11, 0xE78F], [0xA6DC, 0xFE13, 0xE790],
+    [0xA6DD, 0xFE14, 0xE791], [0xA6DE, 0xFE15, 0xE792], [0xA6DF, 0xFE16, 0xE793], [0xA6EC, 0xFE17, 0xE794],
+    [0xA6ED, 0xFE18, 0xE795], [0xA6F3, 0xFE19, 0xE796], [0xFE59, 0x9FB4, 0xE81E], [0xFE61, 0x9FB5, 0xE826],
+    [0xFE66, 0x9FB6, 0xE82B], [0xFE67, 0x9FB7, 0xE82C], [0xFE6D, 0x9FB8, 0xE832], [0xFE7E, 0x9FB9, 0xE843],
+    [0xFE90, 0x9FBA, 0xE854], [0xFEA0, 0x9FBB, 0xE864]
+  ].freeze
 
-    to_unicode.map { |code, u| [code, u, from_private_use.fetch(code)] }
-  end
+  def gb18030_2022_changes = GB18030_2022_CHANGES
 
   # The two-byte codes of GB18030, before the alignments: the WHATWG index
   # (index-gb18030.txt, which follows GB 18030-2022 for the two-byte codes).

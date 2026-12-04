@@ -34,6 +34,7 @@ require_relative 'unicode/char_prop_catalog'
 require_relative 'unicode/case_map'
 require_relative 'unicode/version'
 require_relative 'compat_charset'
+require_relative 'download_mappings'
 
 module CompatRules
   MAPPINGS_DIR = File.expand_path('compat/mappings', __dir__)
@@ -146,8 +147,20 @@ module CompatRules
     end
   end
 
+  # The path of the mapping table `file`: in MAPPINGS_DIR, or in data/mappings/
+  # for the tables that the repository does not contain
+  # (tools/download_mappings.rb).
+  def mapping_path(file)
+    return File.join(MAPPINGS_DIR, file) unless DownloadedMappings::FILES.key?(file)
+
+    path = DownloadedMappings.absolute_path(file)
+    return path if File.file?(path)
+
+    raise "#{DownloadedMappings.path(file)} is missing: run `ruby tools/download_mappings.rb` (or `rake data:mappings`)."
+  end
+
   def read_mapping(file, columns)
-    File.foreach(File.join(MAPPINGS_DIR, file)).filter_map do |line|
+    File.foreach(mapping_path(file)).filter_map do |line|
       next if line.start_with?('#')
 
       fields = line.split
