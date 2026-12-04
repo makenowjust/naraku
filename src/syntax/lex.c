@@ -908,10 +908,17 @@ static nk_error_t lex_escaped_char_in_name(nk_parser_t* parser, int8_t width, nk
   return ink_pbuf_append(&parser->arena, out_name_buf, &char_pbuf);
 }
 
+/**
+ * Reads a name up to `terminator` (not consumed) or `limit`. If the pattern
+ * ends before `terminator`, or, in a name of a group, an unescaped `)` comes
+ * (e.g., `(?<a)b>`, as the `)` closes the group), returns
+ * `unterminated_error` (the caller sets the span).
+ */
 static nk_error_t lex_name(
   nk_parser_t* parser,
   uint32_t terminator,
   const uint8_t* limit,
+  bool is_group_name,
   nk_pbuf_t* out_name_buf,
   nk_error_t unterminated_error
 ) {
@@ -933,6 +940,11 @@ static nk_error_t lex_name(
     if (code == terminator) {
       parser->pattern_bytes -= width;  // put back the terminator
       return NK_SUCCESS;
+    }
+
+    if (is_group_name && code == ')') {
+      parser->pattern_bytes -= width;  // put back `)`
+      return unterminated_error;
     }
 
     if (code == '\\') {
@@ -1040,6 +1052,9 @@ static nk_error_t invalid_group_name(
     if (r.code == terminator) {
       set_error_span(parser, name_bytes, bytes);
       return NK_ERR_INVALID_GROUP_NAME;
+    }
+    if (r.code == ')') {
+      break;  // `)` ends a name of a group
     }
     bytes += r.len;
     if (r.code == '\\' && bytes < parser->pattern_bytes_end) {
@@ -1192,7 +1207,7 @@ static nk_error_t lex_capture_num_or_name(
   }
 
   if (*out_has_name) {
-    nk_error_t err = lex_name(parser, terminator, limit, out_name_buf, unterminated_error);
+    nk_error_t err = lex_name(parser, terminator, limit, true, out_name_buf, unterminated_error);
     if (err != NK_SUCCESS) {
       if (err == unterminated_error) {
         set_error_span(parser, opening_bytes, name_bytes);
@@ -1273,6 +1288,9 @@ static const uint8_t* find_depth_suffix(nk_parser_t* parser, uint32_t terminator
 
     if (r.code == terminator) {
       return sign_bytes != NULL && has_digits_after_sign && sign_bytes != begin ? sign_bytes : NULL;
+    }
+    if (r.code == ')') {
+      return NULL;  // `)` ends a name of a group
     }
 
     if (r.code == '\\') {
@@ -1484,7 +1502,7 @@ static nk_error_t lex_char_prop_escape(nk_parser_t* parser, uint32_t code, token
 
   nk_pbuf_t name_buf;
   // The name ends at `}` (`lex_name` returns there, or with the error).
-  err = lex_name(parser, '}', NULL, &name_buf, NK_ERR_UNTERMINATED_CHAR_PROP);
+  err = lex_name(parser, '}', NULL, false, &name_buf, NK_ERR_UNTERMINATED_CHAR_PROP);
   if (err != NK_SUCCESS) {
     if (err == NK_ERR_UNTERMINATED_CHAR_PROP) {
       set_error_span(parser, out_token->span_bytes, opening_bytes_end);
@@ -1522,7 +1540,7 @@ static nk_error_t lex_char_name_escape(nk_parser_t* parser, token_t* out_token) 
 
   // The name ends at `}` (`lex_name` returns there, or with the error).
   nk_pbuf_t name_buf;
-  nk_error_t err = lex_name(parser, '}', NULL, &name_buf, NK_ERR_UNTERMINATED_CHAR_NAME);
+  nk_error_t err = lex_name(parser, '}', NULL, false, &name_buf, NK_ERR_UNTERMINATED_CHAR_NAME);
   if (err != NK_SUCCESS) {
     if (err == NK_ERR_UNTERMINATED_CHAR_NAME) {
       set_error_span(parser, out_token->span_bytes, name_bytes);  // `\x{`

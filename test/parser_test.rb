@@ -1754,6 +1754,24 @@ class ParserTest < Minitest::Test
     assert_parse_error('(?<a\\', 'unterminated group name', offset: 0, length: 3)
   end
 
+  # An unescaped `)` ends a name of a group (it closes the group), so that
+  # the name is not closed: the span is the opening.
+  def test_close_paren_ends_group_name
+    assert_parse_error('(?<a)b>x)', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error("(?'a)b'x)", 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error('(?<1)>x)', 'unterminated group name', offset: 0, length: 3)
+    assert_parse_error('(?<a>x)\k<a)b>', 'unterminated group name', offset: 7, length: 3)
+    assert_parse_error('(?<a>x)\k<a+1)>', 'unterminated group name', offset: 7, length: 3)
+    assert_parse_error('(a)\k<1)>', 'unterminated group name', offset: 3, length: 3)
+    assert_parse_error('(?<a>x)\g<a)b>', 'unterminated group name', offset: 7, length: 3)
+    assert_parse_error('(?<a>x)(?(<a)b>)y)', 'unterminated group name', offset: 7, length: 4)
+
+    # An escaped `)` is a part of the name.
+    result = parse('(?<a\\)b>x)\\k<a\\)b>')
+    assert_equal 'a)b', result[:children][0][:name]
+    assert_equal [1], result[:children][1][:resolved_capture_nums]
+  end
+
   # A number is not a name of a group: the span is all of it.
   def test_error_number_as_group_name
     assert_parse_error('(?<1>a)', 'invalid group name', offset: 3, length: 1)
