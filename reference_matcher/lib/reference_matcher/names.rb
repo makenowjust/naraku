@@ -2,7 +2,7 @@
 
 module ReferenceMatcher
   # The names written in a pattern: the properties of `\p{...}` and the
-  # characters of `\x{...}`. The parser leaves them as they are written; they
+  # characters of `\N{...}`. The parser leaves them as they are written; they
   # are resolved when the pattern is compiled, by the charset of the place.
   module Names
     # The error codes of the names (`NK_ERR_*` of `naraku_error.h`).
@@ -85,7 +85,7 @@ module ReferenceMatcher
       false
     end
 
-    # The characters of `\x{name}` at a place of the charset of `mode`:
+    # The characters of `\N{name}` at a place of the charset of `mode`:
     # `[:char, [code]]`, or `[:sequence, codes]` (a named character sequence,
     # only under `(*class_sets)`). `name` is in the encoding of the pattern.
     def char_name(enc, mode, class_sets, name)

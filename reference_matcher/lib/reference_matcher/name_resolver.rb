@@ -6,11 +6,11 @@ module ReferenceMatcher
   #
   # - `\p{...}` becomes a property of characters (`char_prop`), or of
   #   strings (`type: :string_prop`).
-  # - `\x{...}` out of a class becomes a literal of its characters, joined to
+  # - `\N{...}` out of a class becomes a literal of its characters, joined to
   #   the literals next to it of the same settings (an escape does not cut a
   #   run of literals). In a class, it becomes a code, or a string (a named
   #   character sequence).
-  # - An end of a range given by `\x{...}` must be one character, and the
+  # - An end of a range given by `\N{...}` must be one character, and the
   #   ends must be in order.
   class NameResolver
     # The error codes of the ranges (`NK_ERR_*` of `naraku_error.h`).
@@ -120,7 +120,7 @@ module ReferenceMatcher
       raise PatternError.new(e.error_code, *span)
     end
 
-    # The span of the name of `\p{...}` or `\x{...}`: the name ends before the
+    # The span of the name of `\p{...}` or `\N{...}`: the name ends before the
     # closing brace of the escape.
     def name_span(written)
       name_end = written[:span_offset] + written[:span_length] - @unit
@@ -128,7 +128,7 @@ module ReferenceMatcher
       [name_end - length, length]
     end
 
-    # The name of the beginning of a range starts after `\x{`.
+    # The name of the beginning of a range starts after `\N{`.
     def begin_name_span(range)
       [range[:span_offset] + (3 * @unit), range[:begin_name].bytesize]
     end

@@ -106,7 +106,7 @@ module Naraku
       _prop_ranges(Encoding.char_prop(prop), MODES.fetch(mode))
     end
 
-    # The characters a name (as in `\x{...}`) names, as codes of this encoding
+    # The characters a name (as in `\N{...}`) names, as codes of this encoding
     # with the charset of `mode`: `[:char, [code]]` for a character, or
     # `[:sequence, codes]` for a named character sequence.
     def char_name_lookup(name, mode: :compat)

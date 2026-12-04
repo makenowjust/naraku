@@ -3,7 +3,7 @@
 require_relative '../../test/test_helper'
 require 'reference_matcher'
 
-# The names written in a pattern (`\p{...}`, `\x{...}`), resolved when the
+# The names written in a pattern (`\p{...}`, `\N{...}`), resolved when the
 # reference implementation compiles the pattern.
 class ReferenceNamesTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
@@ -75,7 +75,7 @@ class ReferenceNamesTest < Minitest::Test
   # Names of characters
   # ----------------------------------------------------------------------
 
-  # A character of `\x{...}` joins the literals next to it: `s` and `s` are
+  # A character of `\N{...}` joins the literals next to it: `s` and `s` are
   # one run, which reads `ß` under `i`.
   def test_char_name_joins_literals
     assert_search [[1, 4]], 'a\N{LATIN SMALL LETTER B}c', 'xabc'

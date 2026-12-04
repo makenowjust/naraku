@@ -62,7 +62,7 @@ module ReferenceMatcher
   # (`fixed_encoding`, as the flags `u`, `e` and `s` of Ruby fix it), its
   # encoding is ASCII compatible, and it can be compiled for US-ASCII: the
   # characters it reads as they are written are all of ASCII, and its names
-  # (`\p{...}`, `\x{...}`) are of the charset of US-ASCII. The comments and
+  # (`\p{...}`, `\N{...}`) are of the charset of US-ASCII. The comments and
   # the names of the groups do not count, as they are not read.
   #
   # A pattern that is ASCII neutral is of no encoding of its own: its
