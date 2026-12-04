@@ -397,7 +397,6 @@ static nk_error_t light_parse_char_class_body(light_parser_t* light, const uint8
 static nk_error_t light_parse_alt(light_parser_t* light, token_t* tok, bool* out_is_assertion);
 static nk_error_t light_parse_concat(light_parser_t* light, token_t* tok, bool* out_is_assertion);
 static nk_error_t light_parse_group_alt_body(light_parser_t* light, token_t* tok, bool* out_is_assertion);
-static nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, bool* out_is_assertion);
 static nk_error_t light_parse_quantifier(light_parser_t* light, token_t* tok, bool* out_is_assertion);
 
 typedef struct {
@@ -496,7 +495,9 @@ static nk_error_t light_parse_group_alt_body_impl(light_parser_t* light, token_t
   return NK_SUCCESS;
 }
 
-static nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
+// Parses an atom: inlined into its only caller, `light_parse_quantifier`, so
+// that an element of a sequence is one call.
+NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
   nk_parser_t* parser = light->parser;
   const uint8_t* atom_span_bytes = tok->span_bytes;
   *out_is_assertion = false;
@@ -799,8 +800,9 @@ static inline bool ends_concat(const token_t* tok) {
 }
 
 // Parses an element of a sequence. A literal (most of a pattern) is read
-// here, without the steps of a quantifier and an atom.
-static inline nk_error_t light_parse_element(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
+// here, without the steps of a quantifier and an atom. Inlined into its only
+// caller, `light_parse_concat`.
+NARAKU_INLINE nk_error_t light_parse_element(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
   nk_parser_t* parser = light->parser;
   if (tok->type != TK_LITERAL) {
     return light_parse_quantifier(light, tok, out_is_assertion);
@@ -823,24 +825,18 @@ static nk_error_t light_parse_concat(light_parser_t* light, token_t* tok, bool* 
   // A sequence of one element is the element itself; one of more elements is
   // not an assertion (the literals in a row are one element, but not an
   // assertion either).
-  bool is_assertion = false;
-  nk_error_t err = light_parse_element(light, tok, &is_assertion);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  if (ends_concat(tok)) {
-    *out_is_assertion = is_assertion;
-    return NK_SUCCESS;
-  }
-
+  bool is_first = true;
   while (true) {
-    err = light_parse_element(light, tok, &is_assertion);
+    bool is_assertion = false;
+    nk_error_t err = light_parse_element(light, tok, &is_assertion);
     if (err != NK_SUCCESS) {
       return err;
     }
     if (ends_concat(tok)) {
+      *out_is_assertion = is_first && is_assertion;
       return NK_SUCCESS;
     }
+    is_first = false;
   }
 }
 
