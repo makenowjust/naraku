@@ -41,14 +41,12 @@
 > * `/a{,/ =~ "a{,"` => MATCH `[(0, 3)]`
 > * `/#/ =~ "#"` => MATCH `[(0, 1)]`
 
-パターンはそのエンコーディングで正しいバイト列でなければなりません。
-正しくないバイト列はエラー `INVALID_BYTE_SEQUENCE_IN_PATTERN` です。
+パターンは、そのエンコーディングで正しいバイト列であることを前提にします。
+正しくないバイト列のパターンの結果は未定義です ([`invalid_bytes`](./onigmo_quirks/invalid_bytes.md))。
 
 > **テストケース**: `lit_valid_bytes`
 >
 > * `/<x90>/ =~ "\x90"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`
-> * `/<x90>/ =~ "A"` (enc=US-ASCII) => ERROR `INVALID_BYTE_SEQUENCE_IN_PATTERN`
-> * `/a<xE3>/ =~ "a"` => ERROR `INVALID_BYTE_SEQUENCE_IN_PATTERN`
 
 ## エスケープシーケンス
 
