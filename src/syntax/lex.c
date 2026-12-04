@@ -758,8 +758,10 @@ static nk_error_t lex_escape_single_byte(nk_parser_t* parser, const uint8_t* esc
     }
   }
 
+  // As Ruby's literals: `\C-x` and `\cx` keep the bit 0x80 of `x` (e.g.,
+  // `\C-\xE1` is 0x81), and `\C-?` is 0x7F.
   if (control_prefix) {
-    *out_byte &= 0x1F;
+    *out_byte &= 0x9F;
   }
   if (meta_prefix) {
     *out_byte |= 0x80;

@@ -610,6 +610,18 @@ class ParserTest < Minitest::Test
     assert_equal [0x81], result[:buf].bytes
   end
 
+  # The values are those of Ruby's literals: `\C-x` and `\cx` are `x & 0x9F`
+  # (`\C-?` is 0x7F), and `\M-x` is `x | 0x80`.
+  def test_meta_control_escape_of_bytes_with_the_high_bit
+    {
+      '\C-\xE1' => 0x81, '\c\xE1' => 0x81, '\C-\M-a' => 0x81, '\c\M-a' => 0x81, '\M-\C-a' => 0x81,
+      '\C-\M-?' => 0x9F, '\M-\C-?' => 0xFF, '\C-\x41' => 0x01, '\M-\x41' => 0xC1, '\C-\\\\' => 0x1C
+    }.each do |pattern, byte|
+      result = parse(pattern, encoding: Naraku::Encoding::ASCII_8BIT)
+      assert_equal [:literal, [byte]], [result[:type], result[:buf].bytes], pattern
+    end
+  end
+
   def test_standard_escapes
     assert_equal "\n", parse('\n')[:buf]
     assert_equal "\t", parse('\t')[:buf]
