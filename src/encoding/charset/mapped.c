@@ -119,6 +119,18 @@ static uint32_t linear_code_of(const ink_charset_t* cs, uint32_t u) {
 }
 
 static uint32_t mapped_unicode(const ink_charset_t* cs, uint32_t code) {
+  if (cs->linear_form == INK_CHARSET_LINEAR_UNICODE) {
+    // Most code points are in the first range (below the surrogates) or in
+    // the last one (above the private use characters of the emoji).
+    const ink_charset_linear_range_t* first = &cs->linear_ranges[0];
+    const ink_charset_linear_range_t* last = &cs->linear_ranges[cs->linear_range_count - 1];
+    if (code >= first->first && code <= first->last) {
+      return first->unicode + (code - first->first);
+    }
+    if (code >= last->first && code <= last->last) {
+      return last->unicode + (code - last->first);
+    }
+  }
   if (cs->linear_form != INK_CHARSET_LINEAR_NONE) {
     uint32_t index = ink_charset_linear_index(cs->linear_form, code);
     if (index != UNMAPPED) {
