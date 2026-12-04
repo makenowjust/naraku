@@ -92,7 +92,7 @@ CHECKS := \
 # default (pointers to the bytes and to the results of each step).
 OPTIONS := --object-bits 12
 
-DEPS := $(wildcard $(ROOT)/include/*.h) $(wildcard $(ROOT)/src/encoding/scheme/*) sources/scheme.c sources/utf_8_trans_rows.c include/proof_common.h run_proof.sh intended_wraps.txt
+DEPS := $(wildcard $(ROOT)/include/*.h $(ROOT)/include/naraku/*.h $(ROOT)/include/naraku/internal/*.h) $(wildcard $(ROOT)/src/encoding/scheme/*) sources/scheme.c sources/utf_8_trans_rows.c include/proof_common.h run_proof.sh intended_wraps.txt
 
 PROOFS := $(foreach h,$(HARNESSES),$(foreach s,$(call schemes_of,$(h)),$(OUT)/$(h)-$(s).ok))
 COVERS := $(PROOFS:.ok=.cover.ok)
