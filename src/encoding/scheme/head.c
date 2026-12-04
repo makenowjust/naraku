@@ -48,7 +48,7 @@ static inline size_t shift_jis_declared_len(const uint8_t* p, size_t n, size_t i
   return i + 1 < n && ink_scheme_shift_jis_second_bytes[p[i + 1]] != 2 ? 1 : 2;
 }
 
-static size_t shift_jis_char_head(const uint8_t* p, size_t n, size_t pos) {
+static size_t shift_jis_char_head(const uint8_t* p, size_t pos) {
   // A byte that cannot be a second byte is the head of its own sequence.
   if (ink_scheme_shift_jis_second_bytes[p[pos]] != 2) {
     return pos;
@@ -61,15 +61,10 @@ static size_t shift_jis_char_head(const uint8_t* p, size_t n, size_t pos) {
     k--;
   }
 
-  size_t i = k;
-  while (i < pos) {
-    size_t len = shift_jis_declared_len(p, n, i);
-    if (i + len > pos) {
-      return i;
-    }
-    i += len;
-  }
-  return pos;
+  // Every byte from `k` to `pos` can be a second byte (as every first byte
+  // can), so every sequence from `k` has 2 bytes: the head is at an even
+  // distance from `k`.
+  return k + ((pos - k) & ~(size_t)1);
 }
 
 // The length of the EUC-JP sequence at `p[i]`: what its first byte declares,
@@ -96,16 +91,15 @@ static size_t euc_jp_char_head(const uint8_t* p, size_t n, size_t pos) {
   }
   if (k > 0 && (p[k - 1] == 0x8E || p[k - 1] == 0x8F)) {
     k--;
-  }
-  size_t i = k;
-  while (i < pos) {
-    size_t len = euc_jp_declared_len(p, n, i);
-    if (i + len > pos) {
-      return i;
+    size_t len = euc_jp_declared_len(p, n, k);
+    if (k + len > pos) {
+      return k;
     }
-    i += len;
+    k += len;
   }
-  return pos;
+  // Every sequence in the run of trail bytes up to `pos` has 2 bytes: the
+  // head is at an even distance from `k`.
+  return k + ((pos - k) & ~(size_t)1);
 }
 
 // The length of the sequence at `p[i]` in a double-byte scheme (as
@@ -281,7 +275,7 @@ size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos
     case NK_SCHEME_UTF_8:
       return utf_8_char_head(p, pos);
     case NK_SCHEME_SHIFT_JIS:
-      return shift_jis_char_head(p, n, pos);
+      return shift_jis_char_head(p, pos);
     case NK_SCHEME_EUC_JP:
       return euc_jp_char_head(p, n, pos);
     case NK_SCHEME_EUC_KR:

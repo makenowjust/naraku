@@ -1425,6 +1425,28 @@ static void op_is_normalized(case_call_t* call) {
   }
 }
 
+// normalized_span ENCODING FORM BYTES [mode=] => SPAN (or the name of the error)
+static void op_normalized_span(case_call_t* call) {
+  ENC(0);
+  nk_normalization_form_t form;
+  nk_charset_mode_t m;
+  size_t n;
+  if (!get_form(call, call->args[1], &form) || !get_mode(call, "mode", &m)) {
+    return;
+  }
+  uint8_t* src = get_bytes(call, enc->scheme, call->args[2], &n);
+  if (src == NULL) {
+    return;
+  }
+  size_t span = 0;
+  nk_error_t err = nk_encoding_normalized_span(enc, m, form, src, n, &span);
+  if (err != NK_SUCCESS) {
+    case_result_word(call, NULL, error_name(err));
+  } else {
+    case_result_int(call, NULL, span);
+  }
+}
+
 // normalize_bound ENCODING FORM N => BOUND
 static void op_normalize_bound(case_call_t* call) {
   ENC(0);
@@ -1760,6 +1782,7 @@ const case_op_t case_encoding_ops[] = {
   {"grapheme_breaks", 2, 2, op_grapheme_breaks, "mode"},
   {"normalize", 3, 3, op_normalize, "mode cap"},
   {"is_normalized", 3, 3, op_is_normalized, "mode"},
+  {"normalized_span", 3, 3, op_normalized_span, "mode"},
   {"normalize_bound", 3, 3, op_normalize_bound, ""},
   {"normalize_codes", 3, 3, op_normalize_codes, "mode"},
   {"normalization_test", 6, 6, op_normalization_test, "mode"},

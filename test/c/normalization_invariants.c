@@ -1,12 +1,13 @@
 /**
- * Invariants of the Unicode normalization (`nk_encoding_normalize` and
- * `nk_encoding_is_normalized`), for every encoding in both modes and in every
- * form:
+ * Invariants of the Unicode normalization (`nk_encoding_normalize`,
+ * `nk_encoding_is_normalized` and `nk_encoding_normalized_span`), for every
+ * encoding in both modes and in every form:
  *
  * - The result is normalized: `nk_encoding_is_normalized` tells it, and its
  *   normalization is itself (unchanged, not modified).
  * - `nk_encoding_is_normalized` of a text tells whether its normalization is
- *   itself, and `modified` whether the result differs from the text.
+ *   itself, and `modified` whether the result differs from the text. The
+ *   result starts with the text before `nk_encoding_normalized_span`.
  * - The scan by the quick check and the normalization of every piece (without
  *   the quick check) give the same result.
  * - The normalization continued over calls with small outputs gives the same
@@ -287,6 +288,14 @@ const char* test_normalization_disagreement(
   }
   if (normalized != same) {
     DISAGREE("the check says %d for %s -> %s", normalized, test_hex(p, n), test_hex(out.bytes, out.len));
+  }
+  // The span: the text before the first piece that changes starts the result.
+  size_t span = 0;
+  if (
+    nk_encoding_normalized_span(enc, m, form, p, n, &span) != NK_SUCCESS || (span == n) != same || out.len < span ||
+    memcmp(out.bytes, p, span) != 0
+  ) {
+    DISAGREE("the span %zu for %s -> %s", span, test_hex(p, n), test_hex(out.bytes, out.len));
   }
 
   // The result is normalized.

@@ -830,9 +830,29 @@ static uint32_t satisfied_conditions(
 }
 
 // Copies a few bytes (a character or a short mapping) without a call of memcpy.
+// A loop of bytes is not enough: GCC turns it into a call of memcpy, which
+// costs more than the copy of a character. A character of up to 4 bytes (of
+// every scheme but CESU-8) is copied byte by byte, and only a longer mapping
+// calls memcpy.
 static inline void copy_char(uint8_t* dst, const uint8_t* src, size_t len) {
-  for (size_t i = 0; i < len; i++) {
-    dst[i] = src[i];
+  switch (len) {
+    case 4:
+      dst[3] = src[3];
+      NARAKU_FALLTHROUGH;
+    case 3:
+      dst[2] = src[2];
+      NARAKU_FALLTHROUGH;
+    case 2:
+      dst[1] = src[1];
+      NARAKU_FALLTHROUGH;
+    case 1:
+      dst[0] = src[0];
+      NARAKU_FALLTHROUGH;
+    case 0:
+      return;
+    default:
+      memcpy(dst, src, len);
+      return;
   }
 }
 

@@ -247,7 +247,10 @@ typedef struct {
   const form_t* form;
   /** Whether a byte below 0x80 is the ASCII character (an ASCII-compatible scheme). */
   bool ascii_fast;
-  /** Whether only to tell whether the text is normalized (no output). */
+  /**
+   * Whether only to tell whether the text is normalized (no output): the
+   * scan stops at the first piece that changes, with `read` at its start.
+   */
   bool check_only;
   /** For the tests: normalize every piece, without the quick check. */
   bool without_quick_check;
@@ -1046,7 +1049,8 @@ NARAKU_INLINE nk_normalize_t normalize_run(
     if (piece.modified) {
       result.modified = true;
       if (check_only) {
-        result.read = piece.end;
+        // The start of the first piece that changes (nk_encoding_normalized_span).
+        result.read = starter;
         return result;
       }
     }
@@ -1226,6 +1230,22 @@ nk_normalize_t ink_encoding_normalize_for_test(
   return result;
 }
 
+nk_error_t nk_encoding_normalized_span(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_normalization_form_t form,
+  const uint8_t* src,
+  size_t n,
+  size_t* out_span
+) {
+  nk_normalize_t result = normalize_any(enc, m, form, true, 0, src, n, NULL, 0);
+  if (result.error != NK_SUCCESS) {
+    return result.error;
+  }
+  *out_span = result.modified ? result.read : n;
+  return NK_SUCCESS;
+}
+
 nk_error_t nk_encoding_is_normalized(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -1234,15 +1254,16 @@ nk_error_t nk_encoding_is_normalized(
   size_t n,
   bool* out_normalized
 ) {
-  nk_normalize_t result = normalize_any(enc, m, form, true, 0, src, n, NULL, 0);
-  if (result.error != NK_SUCCESS) {
-    return result.error;
+  size_t span;
+  nk_error_t error = nk_encoding_normalized_span(enc, m, form, src, n, &span);
+  if (error != NK_SUCCESS) {
+    return error;
   }
-  if (result.modified && nk_scheme_scan(enc->scheme, src + result.read, n - result.read).kind == NK_RANGE_BROKEN) {
-    // An invalid character after the piece that is not normalized.
+  if (span < n && nk_scheme_scan(enc->scheme, src + span, n - span).kind == NK_RANGE_BROKEN) {
+    // An invalid character after the start of the piece that is not normalized.
     return NK_ERR_INVALID_BYTE_SEQUENCE;
   }
-  *out_normalized = !result.modified;
+  *out_normalized = span == n;
   return NK_SUCCESS;
 }
 
