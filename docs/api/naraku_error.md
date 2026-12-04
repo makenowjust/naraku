@@ -80,6 +80,7 @@ enum nk_error {
   NK_ERR_TOO_LARGE_CAPTURE_DEPTH = 703,
   NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED = 704,
   NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED = 705,
+  NK_ERR_STACK_LIMIT_EXCEEDED = 706,
   NK_ERR_INVALID_BYTE_SEQUENCE = 800,
   NK_ERR_UNSUPPORTED_ENCODING = 801,
   NK_ERR_INVALID_CHAR_PROP_NAME = 810,
@@ -218,6 +219,7 @@ the pattern.
 - `NK_ERR_TOO_LARGE_CAPTURE_DEPTH` = 703: The charset has no names of characters (the compat charset of a non-Unicode encoding).
 - `NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED` = 704: The charset has no names of characters (the compat charset of a non-Unicode encoding).
 - `NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` = 705: An arena would exceed its size limit (e.g., the parser's arena for a huge pattern).
+- `NK_ERR_STACK_LIMIT_EXCEEDED` = 706: Parsing would use more stack than `max_stack_size` of the limits.
 - `NK_ERR_INVALID_BYTE_SEQUENCE` = 800: An invalid byte sequence in a string given to an encoding function.
 - `NK_ERR_UNSUPPORTED_ENCODING` = 801: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
 - `NK_ERR_INVALID_CHAR_PROP_NAME` = 810: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
@@ -303,6 +305,7 @@ typedef enum nk_error {
   NK_ERR_TOO_LARGE_CAPTURE_DEPTH = 703,
   NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED = 704,
   NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED = 705,
+  NK_ERR_STACK_LIMIT_EXCEEDED = 706,
   NK_ERR_INVALID_BYTE_SEQUENCE = 800,
   NK_ERR_UNSUPPORTED_ENCODING = 801,
   NK_ERR_INVALID_CHAR_PROP_NAME = 810,

@@ -12,6 +12,8 @@ const uint8_t* nk_error_message(nk_error_t err) {
       return (const uint8_t*)"memory allocation failed";
     case NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED:
       return (const uint8_t*)"memory limit exceeded";
+    case NK_ERR_STACK_LIMIT_EXCEEDED:
+      return (const uint8_t*)"stack limit exceeded";
     // Internal errors:
     case NK_ERR_INTERNAL_ERROR:
       return (const uint8_t*)"BUG: internal error";

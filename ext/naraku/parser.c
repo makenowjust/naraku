@@ -81,7 +81,7 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
   const nk_encoding_t* enc = naraku_encoding_get(enc_obj);
   StringValue(pattern);
   Check_Type(opts, T_ARRAY);
-  if (RARRAY_LEN(opts) != 16) {
+  if (RARRAY_LEN(opts) != 17) {
     rb_raise(rb_eArgError, "wrong number of parser options");
   }
 
@@ -113,6 +113,7 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
       .max_capture_depth = NUM2UINT(OPT(13)),
       .max_parse_depth = NUM2UINT(OPT(14)),
       .max_parse_arena_size = NUM2SIZET(OPT(15)),
+      .max_stack_size = NIL_P(OPT(16)) ? SIZE_MAX : NUM2SIZET(OPT(16)),
     },
   };
 #undef OPT

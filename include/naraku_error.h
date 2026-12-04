@@ -232,6 +232,8 @@ typedef enum nk_error {
   NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED = 704,
   /** An arena would exceed its size limit (e.g., the parser's arena for a huge pattern). */
   NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED = 705,
+  /** Parsing would use more stack than `max_stack_size` of the limits. */
+  NK_ERR_STACK_LIMIT_EXCEEDED = 706,
 
   // ============================================================================
   //

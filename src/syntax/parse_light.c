@@ -123,6 +123,9 @@ static inline nk_error_t enter_parse_depth(nk_parser_t* parser) {
   if (parser->parse_depth >= parser->limits.max_parse_depth) {
     return NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED;
   }
+  if (ink_stack_exhausted(parser)) {
+    return NK_ERR_STACK_LIMIT_EXCEEDED;
+  }
   parser->parse_depth++;
   return NK_SUCCESS;
 }
@@ -915,6 +918,7 @@ static nk_error_t resolve_refs(light_parser_t* light) {
 
 nk_error_t ink_parse_light(nk_parser_t* parser) {
   light_parser_t light = {.parser = parser};
+  ink_stack_base_init(parser);
 
   token_t tok;
   nk_error_t err = ink_lex(parser, &tok);

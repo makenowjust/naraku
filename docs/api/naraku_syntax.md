@@ -938,6 +938,7 @@ struct nk_parser {
   bool unicode_consistent;
   bool strict_escapes;
   nk_resource_limits_t limits;
+  uintptr_t stack_base;
   nk_arena_t arena;
   const uint8_t* unicode_escape_brace_bytes;
   const uint8_t* unicode_escape_brace_bytes_end;
@@ -974,6 +975,7 @@ typedef struct {
   bool unicode_consistent;
   bool strict_escapes;
   nk_resource_limits_t limits;
+  uintptr_t stack_base;
 } nk_parser_options_t;
 ```
 

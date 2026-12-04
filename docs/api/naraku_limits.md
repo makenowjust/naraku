@@ -4,7 +4,7 @@
 
 ## `NK_DEFAULT_*`
 
-7 macros without a description.
+8 macros without a description.
 
 ```c
 #define NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION 1000000u
@@ -14,6 +14,7 @@
 #define NK_DEFAULT_MAX_CAPTURE_DEPTH 1000u
 #define NK_DEFAULT_MAX_PARSE_DEPTH 1000u
 #define NK_DEFAULT_MAX_PARSE_ARENA_SIZE ((size_t)1 << 30)
+#define NK_DEFAULT_MAX_STACK_SIZE SIZE_MAX
 ```
 
 ## `nk_resource_limits_t`
@@ -27,6 +28,7 @@ typedef struct {
   uint32_t max_capture_depth;
   uint32_t max_parse_depth;
   size_t max_parse_arena_size;
+  size_t max_stack_size;
 } nk_resource_limits_t;
 ```
 
@@ -47,6 +49,9 @@ pattern, because the limits can be changed.
   group, `(?i)`, nests the rest of its group). The stack of the parser is
   at most about 600 bytes per nesting.
 - `max_parse_arena_size`: The largest memory for the tree (the arena of the parser), in bytes.
+- `max_stack_size`: The most stack, in bytes, that parsing may use from the stack base of
+  the options (`nk_parser_options_t`), checked at each nesting (see
+  `max_parse_depth`). `SIZE_MAX` (the default) does not check it.
 
 ## `nk_resource_limits_default`
 
@@ -58,5 +63,5 @@ Returns the default limits.
 
 ## Declarations without a description
 
-- `NK_DEFAULT_*` (7 macros)
+- `NK_DEFAULT_*` (8 macros)
 

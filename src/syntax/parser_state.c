@@ -26,6 +26,7 @@ nk_error_t ink_parser_init(
   out_parser->pattern_bytes_end = pattern_bytes_end;
 
   out_parser->limits = options.limits;
+  out_parser->stack_base = options.stack_base;
   ink_arena_init(&out_parser->arena, options.limits.max_parse_arena_size);
 
   out_parser->pattern_bytes = pattern_bytes;

@@ -21,6 +21,7 @@ extern "C" {
 #define NK_DEFAULT_MAX_CAPTURE_DEPTH 1000u
 #define NK_DEFAULT_MAX_PARSE_DEPTH 1000u
 #define NK_DEFAULT_MAX_PARSE_ARENA_SIZE ((size_t)1 << 30)
+#define NK_DEFAULT_MAX_STACK_SIZE SIZE_MAX
 
 /**
  * Structure representing the limits of the resources, shared by parsing,
@@ -51,6 +52,12 @@ typedef struct {
   uint32_t max_parse_depth;
   /** The largest memory for the tree (the arena of the parser), in bytes. */
   size_t max_parse_arena_size;
+  /**
+   * The most stack, in bytes, that parsing may use from the stack base of
+   * the options (`nk_parser_options_t`), checked at each nesting (see
+   * `max_parse_depth`). `SIZE_MAX` (the default) does not check it.
+   */
+  size_t max_stack_size;
 
   // Compiling and matching: to be added with the engine.
 } nk_resource_limits_t;
@@ -67,6 +74,7 @@ static inline nk_resource_limits_t nk_resource_limits_default(void) {
     .max_capture_depth = NK_DEFAULT_MAX_CAPTURE_DEPTH,
     .max_parse_depth = NK_DEFAULT_MAX_PARSE_DEPTH,
     .max_parse_arena_size = NK_DEFAULT_MAX_PARSE_ARENA_SIZE,
+    .max_stack_size = NK_DEFAULT_MAX_STACK_SIZE,
   };
 }
 

@@ -25,6 +25,8 @@ module Naraku
       max_parse_depth_limit = options.include?(:max_parse_depth_limit) ? options[:max_parse_depth_limit] : DEFAULT_MAX_PARSE_DEPTH
       max_parse_arena_size_limit =
         options.include?(:max_parse_arena_size_limit) ? options[:max_parse_arena_size_limit] : DEFAULT_MAX_PARSE_ARENA_SIZE
+      # The stack that parsing may use, in bytes (`nil`, the default, does not check it).
+      max_stack_size_limit = options[:max_stack_size_limit]
 
       fold_flags = Naraku.parse_fold_flags(fold_flags) if fold_flags.is_a?(Array)
 
@@ -48,6 +50,7 @@ module Naraku
           max_capture_depth_limit,
           max_parse_depth_limit,
           max_parse_arena_size_limit,
+          max_stack_size_limit,
         ]
       )
       parser.set_pattern(enc, pattern)

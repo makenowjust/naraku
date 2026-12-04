@@ -8,6 +8,47 @@
 #include <naraku_encoding.h>
 #include <naraku_syntax.h>
 
+#include <stdint.h>
+
+#if defined(_MSC_VER)
+#include <intrin.h>
+#endif
+
+// ==========================================================================
+//
+// The stack (src/syntax/parse.c, src/syntax/parse_light.c)
+//
+// ==========================================================================
+
+/** The address of the stack of the caller. */
+static inline uintptr_t ink_stack_address(void) {
+#if defined(__GNUC__) || defined(__clang__)
+  return (uintptr_t)__builtin_frame_address(0);
+#elif defined(_MSC_VER)
+  return (uintptr_t)_AddressOfReturnAddress();
+#else
+  volatile char here = 0;
+  return (uintptr_t)&here;
+#endif
+}
+
+/** Sets the stack base of `parser` to here, at the beginning of parsing, unless it has one. */
+static inline void ink_stack_base_init(nk_parser_t* parser) {
+  if (parser->stack_base == 0 && parser->limits.max_stack_size != SIZE_MAX) {
+    parser->stack_base = ink_stack_address();
+  }
+}
+
+/** Returns whether parsing has used more stack than `max_stack_size` from the stack base. */
+static inline bool ink_stack_exhausted(const nk_parser_t* parser) {
+  if (parser->limits.max_stack_size == SIZE_MAX) {
+    return false;
+  }
+  uintptr_t here = ink_stack_address();
+  uintptr_t used = here < parser->stack_base ? parser->stack_base - here : here - parser->stack_base;
+  return used > parser->limits.max_stack_size;
+}
+
 // ==========================================================================
 //
 // src/syntax/node.c

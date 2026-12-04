@@ -2169,6 +2169,22 @@ class ParserTest < Minitest::Test
     assert_parse_error('(a)(b)', 'too many capture groups', offset: 3, length: 1, max_capture_num_limit: 1)
   end
 
+  # The stack is checked at each nesting; where it is exceeded depends on the
+  # frames of each parser.
+  def test_error_stack_limit_exceeded
+    pattern = ('(' * 100) + (')' * 100)
+    %i[parse parse_light].each do |method|
+      parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern, max_stack_size_limit: 1000)
+      error = assert_raises(Naraku::ParseError) { parser.public_send(method) }
+      assert_match(/\Astack limit exceeded/, error.message, method)
+      assert_equal '(', pattern.byteslice(error.offset, error.length), method
+    end
+
+    # Within the limit, and without it (the default).
+    assert_equal :capture, parse(pattern, max_stack_size_limit: 1_000_000)[:type]
+    assert_equal :capture, parse(pattern)[:type]
+  end
+
   def test_error_parse_depth_limit_exceeded
     # The depth is the nesting of groups and character classes; the span is the
     # opening that is too deep.

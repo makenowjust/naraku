@@ -12,7 +12,7 @@ as the compiler reads them and their documentation comments
 | [naraku_common.h](naraku_common.md) | 6 | 6 |
 | [naraku_encoding.h](naraku_encoding.md) | 160 | 95 |
 | [naraku_error.h](naraku_error.md) | 8 | 0 |
-| [naraku_limits.h](naraku_limits.md) | 9 | 7 |
+| [naraku_limits.h](naraku_limits.md) | 10 | 8 |
 | [naraku_prism.h](naraku_prism.md) | 5 | 0 |
 | [naraku_prism_encodings.h](naraku_prism_encodings.md) | 88 | 86 |
 | [naraku_prop_names.h](naraku_prop_names.md) | 942 | 942 |
@@ -26,7 +26,7 @@ as the compiler reads them and their documentation comments
 - [naraku_arena.h](naraku_arena.md): `ink_arena_chunk_t`
 - [naraku_common.h](naraku_common.md): `NARAKU_*` (6 macros)
 - [naraku_encoding.h](naraku_encoding.md): `nk_encoding_*` (94 variables), `NK_CASEMAP_STATE_INIT`
-- [naraku_limits.h](naraku_limits.md): `NK_DEFAULT_*` (7 macros)
+- [naraku_limits.h](naraku_limits.md): `NK_DEFAULT_*` (8 macros)
 - [naraku_prism_encodings.h](naraku_prism_encodings.md): `nk_prism_encoding_*` (86 variables)
 - [naraku_prop_names.h](naraku_prop_names.md): `NK_CHAR_PROP_*` (930 macros), `NK_MIN_CHAR_PROP`, `NK_MAX_CHAR_PROP`, `NK_MAX_DEFAULT_SUPPORT_CHAR_PROP`, `NK_STRING_PROP_*` (7 macros), `NK_MIN_STRING_PROP`, `NK_MAX_STRING_PROP`
 - [naraku_scheme.h](naraku_scheme.md): `nk_char_status_t`, `NK_UTF_8_TRANS_FAILURE`, `nk_scheme_utf_8_trans`, `nk_scheme_utf_8_width`, `nk_range_kind_t`, `nk_scan_t`, `nk_encode_status_t`, `nk_encode_t`
