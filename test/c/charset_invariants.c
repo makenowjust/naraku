@@ -381,6 +381,54 @@ static void check_prop(
   free(sample.codes);
 }
 
+// One cache of the derived ranges shared by all the encodings and modes gives
+// each the ranges of a cache of its own (the encodings that share a charset,
+// such as US-ASCII and ASCII-8BIT in the consistent mode, may differ in the
+// codes of their schemes).
+static void test_props_shared_cache(const void* arg) {
+  (void)arg;
+  static const nk_char_prop_t char_props[] = {
+    NK_CHAR_PROP_GENERAL_CATEGORY_UNASSIGNED,
+    NK_CHAR_PROP_ASSIGNED,
+    NK_CHAR_PROP_ALPHA,
+  };
+  nk_prop_cache_t* shared = nk_prop_cache_new();
+  if (!CHECK(shared != NULL, "prop_cache_new")) {
+    return;
+  }
+  for (size_t u = 0; u < unit_count; u++) {
+    const charset_unit_t* unit = &units[u];
+    nk_prop_cache_t* own = nk_prop_cache_new();
+    if (!CHECK(own != NULL, "prop_cache_new")) {
+      break;
+    }
+    for (size_t i = 0; i < sizeof(char_props) / sizeof(char_props[0]); i++) {
+      nk_ranges_t expected;
+      nk_ranges_t got;
+      nk_error_t err = nk_encoding_prop_ranges_cached(unit->encoding, unit->mode, char_props[i], own, &expected);
+      nk_error_t shared_err = nk_encoding_prop_ranges_cached(unit->encoding, unit->mode, char_props[i], shared, &got);
+      // (A compat charset of a table has no derived properties but those of
+      // the table.)
+      if (
+        !CHECK(err == shared_err, "%s: char_prop %u: %d, %d", unit->name, char_props[i], (int)err, (int)shared_err) ||
+        err != NK_SUCCESS
+      ) {
+        continue;
+      }
+      CHECK(
+        got.len == expected.len && memcmp(got.intervals, expected.intervals, got.len * 2 * sizeof(uint32_t)) == 0,
+        "%s: char_prop %u: %zu ranges from the shared cache, %zu from its own",
+        unit->name,
+        char_props[i],
+        got.len,
+        expected.len
+      );
+    }
+    nk_prop_cache_free(own);
+  }
+  nk_prop_cache_free(shared);
+}
+
 void test_check_prop_codes(
   const charset_unit_t* unit,
   nk_char_prop_t char_prop,
@@ -1156,6 +1204,7 @@ void charset_invariants_register(test_add_fn_t add) {
     snprintf(name, sizeof(name), "charset/props/%.96s", units[i].name);
     add(name, test_props, &units[i]);
   }
+  add("charset/props_shared_cache", test_props_shared_cache, NULL);
   for (size_t i = 0; i < unit_count; i++) {
     snprintf(name, sizeof(name), "charset/fold/%.96s", units[i].name);
     add(name, test_fold, &units[i]);

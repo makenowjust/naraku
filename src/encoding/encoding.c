@@ -245,8 +245,11 @@ nk_error_t nk_encoding_prop_ranges(
 //
 // ============================================================================
 
+// The ranges of a limited Unicode charset depend on the scheme too (US-ASCII
+// and ASCII-8BIT share one, and only ASCII-8BIT has the codes above 0x7F).
 typedef struct {
   const ink_charset_t* charset;
+  nk_scheme_t scheme;
   nk_char_prop_t char_prop;
   uint32_t* intervals;
   size_t len;
@@ -297,9 +300,10 @@ nk_error_t nk_encoding_prop_ranges_cached(
   }
 
   for (size_t i = 0; i < cache->len; i++) {
-    if (cache->entries[i].charset == cs && cache->entries[i].char_prop == char_prop) {
-      out_ranges->len = cache->entries[i].len;
-      out_ranges->intervals = cache->entries[i].intervals;
+    prop_cache_entry_t* entry = &cache->entries[i];
+    if (entry->charset == cs && entry->scheme == enc->scheme && entry->char_prop == char_prop) {
+      out_ranges->len = entry->len;
+      out_ranges->intervals = entry->intervals;
       return NK_SUCCESS;
     }
   }
@@ -323,8 +327,14 @@ nk_error_t nk_encoding_prop_ranges_cached(
   if (err != NK_SUCCESS) {
     return err;
   }
-  cache->entries[cache->len++] =
-    (prop_cache_entry_t){.charset = cs, .char_prop = char_prop, .intervals = intervals, .len = len, .cap = cap};
+  cache->entries[cache->len++] = (prop_cache_entry_t){
+    .charset = cs,
+    .scheme = enc->scheme,
+    .char_prop = char_prop,
+    .intervals = intervals,
+    .len = len,
+    .cap = cap,
+  };
   out_ranges->len = len;
   out_ranges->intervals = intervals;
   return NK_SUCCESS;

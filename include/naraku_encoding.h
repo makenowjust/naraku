@@ -379,7 +379,8 @@ nk_error_t nk_encoding_prop_ranges(
  * consistent charsets have only the table from codes to Unicode, and the
  * ranges of a property are derived from it once). Naraku has no global state: the
  * host decides its lifetime and synchronizes it between threads. A cache keeps
- * each (charset, property) once.
+ * each (charset, scheme, property) once, and may be shared by all the
+ * encodings and modes.
  */
 typedef struct nk_prop_cache nk_prop_cache_t;
 
@@ -393,10 +394,10 @@ void nk_prop_cache_free(nk_prop_cache_t* cache);
 
 /**
  * `nk_encoding_prop_ranges` that also derives the ranges of a `NK_PROP_DERIVED`
- * property into `cache` (once per charset and property). The ranges are valid
- * until the cache is freed. They contain only the valid codes of the scheme,
- * except in the area mapped by linear ranges (the four-byte codes of
- * GB18030), where the codes of consecutive indexes are one interval, which
+ * property into `cache` (once per charset, scheme and property). The ranges
+ * are valid until the cache is freed. They contain only the valid codes of
+ * the scheme, except in the area mapped by linear ranges (the four-byte codes
+ * of GB18030), where the codes of consecutive indexes are one interval, which
  * also covers the invalid codes between them (e.g. 0x8130813A..0x8130822F
  * between 0x81308139 and 0x81308230): their ends are valid codes.
  *
