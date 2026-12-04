@@ -68,14 +68,20 @@ typedef struct {
    * limited to 0x00..0x7F (the bytes 0x80..0xFF of ASCII-8BIT are Cn), whose
    * properties are derived. For the other encodings, it
    * maps the codes to Unicode, and its properties are derived
-   * (`NK_PROP_DERIVED`, `nk_encoding_prop_ranges_cached`); it has the case
-   * folding but no case mapping of strings, which uses the compat charset.
+   * (`NK_PROP_DERIVED`, `nk_encoding_prop_ranges_cached`). It has its case
+   * folding, and maps the case of strings through Unicode: the codes to
+   * Unicode, the case mapping of Unicode, and back to the codes; a character
+   * whose mapping has a character without a code in the charset stays as it
+   * is (`nk_encoding_case_map`). (A code mapped to a sequence of characters
+   * maps by its sequence.)
    */
   const struct ink_charset* consistent_charset;
   /**
    * The case mapping of strings of the compat charset, for a non-Unicode
    * encoding whose compat charset is a table of Onigmo's behavior (`NULL` for
-   * the others, which map through Unicode). It is apart from the charset, so
+   * the others, which map through Unicode). Only the compat mode has a table,
+   * since the case mapping of Onigmo is per encoding; the consistent mode maps
+   * through Unicode (`consistent_charset`). It is apart from the charset, so
    * that a build without the case mapping of strings (e.g. the sources for
    * prism) does not compile it.
    */

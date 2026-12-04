@@ -21,6 +21,14 @@
  * And the simple mappings of the Unicode charset (`ink_unicode_case_simple_map`)
  * are the same as its case mapping (`ink_charset_unicode_case_map`) for every
  * code that has one, operation and locale that they are taken for.
+ *
+ * And a code without a Unicode character in the consistent charset of a
+ * non-Unicode encoding has no case in either mode, which the case mapping
+ * through Unicode of the consistent mode takes for granted (it leaves such a
+ * code as it is): for every valid code of the scheme without one, neither
+ * charset gives it a property of case, and no case mapping nor case folding
+ * changes it. (So a code with case in the compat mode has a Unicode
+ * character in the consistent mode.)
  */
 
 #include "test_support.h"
@@ -301,8 +309,7 @@ void test_check_case_map_text(
         }
         cap = char_bound;
         test_buf_reserve(&pieces, cap + 1);
-        p =
-          nk_encoding_case_map(enc, m, op, locale, &state, src + offset, n - offset, pieces.bytes + pieces.len, cap);
+        p = nk_encoding_case_map(enc, m, op, locale, &state, src + offset, n - offset, pieces.bytes + pieces.len, cap);
       }
       bool at_invalid = offset + p.read == valid_n && valid_n < n;
       if (!CHECK(
@@ -435,14 +442,7 @@ static void test_strings(const void* arg) {
     memcpy(src, src_buf, n);
     for (int op = 0; op <= NK_CASE_MAP_FOLD; op++) {
       for (int locale = 0; locale <= NK_CASE_MAP_LOCALE_ASCII; locale++) {
-        test_check_case_map_text(
-          unit,
-          (nk_case_map_op_t)op,
-          (nk_case_map_locale_t)locale,
-          src,
-          n,
-          test_rng_next(&rng)
-        );
+        test_check_case_map_text(unit, (nk_case_map_op_t)op, (nk_case_map_locale_t)locale, src, n, test_rng_next(&rng));
       }
     }
     free(src);
@@ -464,7 +464,8 @@ static void test_strings(const void* arg) {
 
 static void test_unicode_simple_mappings(const void* arg) {
   (void)arg;
-  static const nk_case_map_op_t ops[] = {NK_CASE_MAP_UPCASE, NK_CASE_MAP_DOWNCASE, NK_CASE_MAP_SWAPCASE, NK_CASE_MAP_FOLD};
+  static const nk_case_map_op_t ops[] =
+    {NK_CASE_MAP_UPCASE, NK_CASE_MAP_DOWNCASE, NK_CASE_MAP_SWAPCASE, NK_CASE_MAP_FOLD};
   static const nk_case_map_locale_t locales[] = {
     NK_CASE_MAP_LOCALE_NONE,
     NK_CASE_MAP_LOCALE_TURKIC,
@@ -485,8 +486,7 @@ static void test_unicode_simple_mappings(const void* arg) {
     for (size_t i = 0; i < sizeof(ops) / sizeof(ops[0]); i++) {
       for (size_t j = 0; j < sizeof(locales) / sizeof(locales[0]); j++) {
         uint32_t expected[NK_MAX_CASE_MAP_LEN];
-        size_t count =
-          ink_charset_unicode_case_map(ops[i], locales[j], code, INK_CASE_CONDITIONS_ISOLATED, expected);
+        size_t count = ink_charset_unicode_case_map(ops[i], locales[j], code, INK_CASE_CONDITIONS_ISOLATED, expected);
         uint32_t simple = ink_unicode_case_simple_map(info, ops[i], code);
         CHECK(
           count == 1 && expected[0] == simple,
@@ -504,6 +504,79 @@ static void test_unicode_simple_mappings(const void* arg) {
   CHECK(simple_codes > 2000, "only %zu codes have simple mappings", simple_codes);
 }
 
+// Whether `code` has a Unicode character (or a sequence) in the consistent
+// charset `cs` of a non-Unicode encoding (a mapped charset, or the Unicode
+// charset limited to a range).
+static bool has_unicode_character(const ink_charset_t* cs, uint32_t code) {
+  if (cs->kind == INK_CHARSET_KIND_UNICODE) {
+    return code <= cs->max_code;
+  }
+  return ink_charset_mapped_to_unicode(cs, code) != INK_CHARSET_UNMAPPED;
+}
+
+static void test_unmapped_codes(const void* arg) {
+  const test_encoding_t* te = arg;
+  const nk_encoding_t* enc = te->encoding;
+  static const nk_char_prop_t case_props[] = {
+    NK_CHAR_PROP_UPPER,
+    NK_CHAR_PROP_LOWER,
+    NK_CHAR_PROP_UPPERCASE,
+    NK_CHAR_PROP_LOWERCASE,
+    NK_CHAR_PROP_CASED,
+    NK_CHAR_PROP_GENERAL_CATEGORY_CASED_LETTER,
+    NK_CHAR_PROP_CHANGES_WHEN_CASEMAPPED,
+  };
+  static const nk_case_map_locale_t locales[] = {NK_CASE_MAP_LOCALE_NONE, NK_CASE_MAP_LOCALE_TURKIC};
+  const test_codes_t* valid = test_valid_codes(enc->scheme);
+  for (size_t i = 0; i < valid->count; i++) {
+    uint32_t code = valid->codes[i];
+    if (has_unicode_character(enc->consistent_charset, code)) {
+      continue;
+    }
+    for (int m = NK_CHARSET_COMPAT; m <= NK_CHARSET_CONSISTENT; m++) {
+      for (size_t p = 0; p < sizeof(case_props) / sizeof(case_props[0]); p++) {
+        if (!CHECK(
+              !nk_encoding_has(enc, (nk_charset_mode_t)m, code, case_props[p]),
+              "%s: 0x%X without a Unicode character has the property %d of case (mode %d)",
+              te->name,
+              code,
+              (int)case_props[p],
+              m
+            )) {
+          return;
+        }
+      }
+      uint32_t codes[NK_MAX_CASE_MAP_LEN + NK_MAX_FOLD_LEN];
+      size_t len = nk_encoding_fold(enc, (nk_charset_mode_t)m, nk_case_fold_default(), code, codes);
+      if (!CHECK(
+            len == 1 && codes[0] == code,
+            "%s: 0x%X without a Unicode character folds (mode %d)",
+            te->name,
+            code,
+            m
+          )) {
+        return;
+      }
+      for (int op = 0; op <= NK_CASE_MAP_FOLD; op++) {
+        for (size_t l = 0; l < sizeof(locales) / sizeof(locales[0]); l++) {
+          len = nk_encoding_case_map_code(enc, (nk_charset_mode_t)m, (nk_case_map_op_t)op, locales[l], code, codes);
+          if (!CHECK(
+                len == 1 && codes[0] == code,
+                "%s: 0x%X without a Unicode character changes by %s (mode %d, locale %d)",
+                te->name,
+                code,
+                OP_NAMES[op],
+                m,
+                (int)locales[l]
+              )) {
+            return;
+          }
+        }
+      }
+    }
+  }
+}
+
 void case_map_invariants_register(test_add_fn_t add) {
   const charset_unit_t* units;
   size_t count = test_charset_units(&units);
@@ -513,4 +586,15 @@ void case_map_invariants_register(test_add_fn_t add) {
     add(name, test_strings, &units[i]);
   }
   add("case_map/unicode_simple_mappings", test_unicode_simple_mappings, NULL);
+  for (size_t i = 0; i < test_encoding_count; i++) {
+    const ink_charset_t* consistent = test_encodings[i].encoding->consistent_charset;
+    // The encodings whose consistent charset maps the codes to Unicode.
+    if (
+      consistent->kind == INK_CHARSET_KIND_MAPPED ||
+      (consistent->kind == INK_CHARSET_KIND_UNICODE && INK_CHARSET_UNICODE_IS_LIMITED(consistent))
+    ) {
+      snprintf(name, sizeof(name), "case_map/unmapped_codes/%.96s", test_encodings[i].name);
+      add(name, test_unmapped_codes, &test_encodings[i]);
+    }
+  }
 }

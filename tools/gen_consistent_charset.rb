@@ -20,6 +20,7 @@ require_relative 'compat_rules'
 require_relative 'constant_start'
 require_relative 'string_props_table'
 require_relative 'unicode/normalization'
+require_relative 'encodings'
 
 version, name, symbol, scheme = ARGV
 abort 'usage: gen_consistent_charset.rb UNICODE_VERSION NAME SYMBOL SCHEME' unless version && name && symbol && scheme
@@ -188,6 +189,57 @@ private_use = valid.select do |code|
   user_defined.include?(code) && !cs.unicode.key?(code) && !cs.sequences.key?(code) && !cs.direct_props.key?(code)
 end
 raise 'a code with direct properties has a mapping' if cs.direct_props.any? { |code, _| cs.unicode.key?(code) }
+
+# The case mapping of strings of a mapped charset goes through Unicode, and a
+# code without a Unicode character stays as it is (`case_map_any` of
+# src/encoding/encoding.c), as its case folding: that is right only because
+# such a code has no case. So a code without a mapping has no case in either
+# mode: the properties given directly have no case, and a code with case in
+# the compat charset of an encoding of this charset has a mapping here.
+catalog = Unicode::CharPropCatalog.shared(version)
+case_props = %w[UPPER LOWER CASED CHANGES_WHEN_CASEMAPPED GENERAL_CATEGORY_CASED_LETTER].map do |prop_name|
+  catalog.char_props.find { it.constant_name == prop_name } or raise "no property #{prop_name}"
+end
+DIRECT_PROPS_SETS.each do |set, like|
+  cased = case_props.any? { it.range_set.include?(like) } ||
+          %i[lower upper title].any? { case_map.case_map(it, [like]) != [like] } ||
+          %i[simple full].any? { case_map.fold([like], mode: it) != [like] }
+  raise "the properties given directly (#{set}) have a case" if cased
+end
+# The index of a code of the four-byte area of GB18030 (as `linear_code`, reversed).
+def linear_index(code)
+  bytes = [code >> 24, (code >> 16) & 0xFF, (code >> 8) & 0xFF, code & 0xFF]
+  return nil unless bytes[0].between?(0x81, 0xFE) && bytes[1].between?(0x30, 0x39) &&
+                    bytes[2].between?(0x81, 0xFE) && bytes[3].between?(0x30, 0x39)
+
+  ((((bytes[0] - 0x81) * 10) + bytes[1] - 0x30) * 1260) + ((bytes[2] - 0x81) * 10) + bytes[3] - 0x30
+end
+mapped = lambda do |code|
+  next true if cs.unicode.key?(code) || cs.sequences.key?(code)
+  next false unless cs.linear
+  next !linear_unicode_of.call(code).nil? if unicode_form
+
+  index = linear_index(code)
+  !index.nil? && (cs.linear[:ranges].any? { |a, b, _| index.between?(a, b) } || cs.linear.fetch(:exceptions, {}).key?(index))
+end
+consistent_name = symbol.delete_prefix('ink_charset_')
+ENCODINGS.values.select { it[3] == consistent_name }.map { it[2] }.uniq.each do |compat|
+  # A Unicode compat charset: the codes of the table out of the linear ranges
+  # have no case in Unicode (checked above), and the others map to themselves.
+  next if compat.start_with?('unicode') || compat == consistent_name
+
+  compat_name, = COMPAT_CHARSETS.find { |_, (compat_symbol, _)| compat_symbol == "ink_charset_#{compat}" }
+  raise "no compat charset #{compat}" unless compat_name
+
+  table, case_map_table = CompatRules.build(compat_name, version)
+  cased = table.props.select { %w[UPPER LOWER].include?(it.constant_name) }.flat_map { it.ranges.flat_map { |a, b| [*a..b] } }
+  cased += table.folds.flat_map { [it.code, *it.to] }
+  cased += case_map_table.maps.reject { it.to == [it.code] }.flat_map { [it.code, *it.to] }
+  unmapped = cased.uniq.sort.reject { mapped.call(it) }
+  next if unmapped.empty?
+
+  raise "codes with case in #{compat} have no Unicode character: #{unmapped.first(8).map { format('0x%X', it) }.join(' ')}"
+end
 
 def ranges_of(codes)
   codes.slice_when { |a, b| b != a + 1 }.map { [it.first, it.last] }
