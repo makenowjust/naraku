@@ -33,6 +33,11 @@ module Naraku
     #   there (backward);
     # - `[:back_ref_fold, groups, fold]`, `[:back_ref_fold_back, groups,
     #   fold]`: the same, by the case foldings by `fold`;
+    # - `[:back_ref_level, groups, level]`, `[:back_ref_level_back, groups,
+    #   level]`, `[:back_ref_level_fold, groups, fold, level]`,
+    #   `[:back_ref_level_fold_back, groups, fold, level]`: the same, with
+    #   the groups set at the depth of the calls `level` from the current one
+    #   (in two's complement);
     # - `[:keep]`: moves the beginning of the match to the position (`\K`);
     # - `[:repeat_init, repeat]`;
     # - `[:atomic_begin, atomic]`, `[:atomic_end, atomic]`;
@@ -52,6 +57,11 @@ module Naraku
     #   lookaround (it fails);
     # - `[:if_set, group, then, else]`: to `then` if the group is set,
     #   otherwise to `else`;
+    # - `[:if_set_level, group, level, then, else]`: the same, with the group
+    #   set at the depth `level` from the current one;
+    # - `[:call, target, after]`: calls the subroutine that begins at
+    #   `target`, and goes on at `after` when it returns;
+    # - `[:return]`: the end of a subroutine;
     # - `[:match]`, `[:fail]`.
     #
     # Regions: the nesting of the structures of the pattern (`kind`, the

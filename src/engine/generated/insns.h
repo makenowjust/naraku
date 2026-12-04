@@ -32,6 +32,9 @@ typedef enum {
   INK_OPERAND_LOOK,
   // A charset mode (`nk_charset_mode_t`).
   INK_OPERAND_MODE,
+  // A level of the depth of the calls of subexpressions (a signed integer,
+  // in two's complement).
+  INK_OPERAND_LEVEL,
 } ink_operand_kind_t;
 
 // The kinds of the operands: X(NAME, name).
@@ -46,7 +49,8 @@ typedef enum {
   X(REPEAT, repeat) \
   X(ATOMIC, atomic) \
   X(LOOK, look) \
-  X(MODE, mode)
+  X(MODE, mode) \
+  X(LEVEL, level)
 
 // The opcodes.
 typedef enum {
@@ -141,60 +145,86 @@ typedef enum {
   // JUMP_IF_SET group (capture), target (label): Moves to `target` if
   // `group` is set.
   INK_OP_JUMP_IF_SET = 34,
+  // BACK_REF_LEVEL groups (groups), level (level): Reads the string of a
+  // group of `groups` set at the depth `level` from the current one.
+  INK_OP_BACK_REF_LEVEL = 35,
+  // BACK_REF_LEVEL_BACK groups (groups), level (level): Reads backward the
+  // string of a group of `groups` set at the depth `level` from the current
+  // one.
+  INK_OP_BACK_REF_LEVEL_BACK = 36,
+  // BACK_REF_LEVEL_FOLD groups (groups), fold (fold), level (level): Reads
+  // the characters whose case foldings by `fold`, joined, are those of the
+  // string of a group of `groups` set at the depth `level` from the current
+  // one.
+  INK_OP_BACK_REF_LEVEL_FOLD = 37,
+  // BACK_REF_LEVEL_FOLD_BACK groups (groups), fold (fold), level (level):
+  // Reads backward the characters whose case foldings by `fold`, joined, are
+  // those of the string of a group of `groups` set at the depth `level` from
+  // the current one.
+  INK_OP_BACK_REF_LEVEL_FOLD_BACK = 38,
+  // JUMP_IF_SET_LEVEL group (capture), level (level), target (label): Moves
+  // to `target` if `group` is set at the depth `level` from the current one.
+  INK_OP_JUMP_IF_SET_LEVEL = 39,
   // REPEAT_INIT repeat (repeat): Begins a repetition: no iteration yet.
-  INK_OP_REPEAT_INIT = 35,
+  INK_OP_REPEAT_INIT = 40,
   // REPEAT_GREEDY repeat (repeat), exit (label): At the upper bound, moves
   // to `exit`. Otherwise, pushes a choice of `exit` if the lower bound is
   // reached, enters an iteration as LOOP_ENTER does, and moves to the body
   // (the second instruction after).
-  INK_OP_REPEAT_GREEDY = 36,
+  INK_OP_REPEAT_GREEDY = 41,
   // REPEAT_LAZY repeat (repeat), exit (label): Under the lower bound, moves
   // to the next instruction (LOOP_ENTER). At the upper bound, moves to
   // `exit`. Otherwise, pushes a choice of the next instruction, and moves to
   // `exit`.
-  INK_OP_REPEAT_LAZY = 37,
+  INK_OP_REPEAT_LAZY = 42,
   // LOOP_ENTER repeat (repeat): Enters an iteration: records where it
   // begins, for the check of an empty iteration.
-  INK_OP_LOOP_ENTER = 38,
+  INK_OP_LOOP_ENTER = 43,
   // REPEAT_END repeat (repeat), head (label), exit (label): Ends an
   // iteration. An optional one that ends where it began is taken and ends
   // the repetition at `exit` if the captures are those of when an iteration
   // began at the position, one after another up to this one. Otherwise, the
   // repetition goes on at `head`.
-  INK_OP_REPEAT_END = 39,
+  INK_OP_REPEAT_END = 44,
   // ATOMIC_BEGIN atomic (atomic): Enters an atomic group: records the height
   // of the stack of the choices.
-  INK_OP_ATOMIC_BEGIN = 40,
+  INK_OP_ATOMIC_BEGIN = 45,
   // ATOMIC_END atomic (atomic): Leaves an atomic group: takes away the
   // choices pushed in it.
-  INK_OP_ATOMIC_END = 41,
+  INK_OP_ATOMIC_END = 46,
   // LOOK_BEGIN look (look): Enters a positive lookaround: records the height
   // of the stack of the choices, and the position.
-  INK_OP_LOOK_BEGIN = 42,
+  INK_OP_LOOK_BEGIN = 47,
   // LOOK_END look (look): Leaves a positive lookaround: takes away the
   // choices pushed in it, and moves back to the position where it was
   // entered.
-  INK_OP_LOOK_END = 43,
+  INK_OP_LOOK_END = 48,
   // NEG_LOOK_BEGIN look (look), after (label): Enters a negative lookaround:
   // records the height of the stack of the choices, and pushes a choice of
   // `after`, at the current position.
-  INK_OP_NEG_LOOK_BEGIN = 44,
+  INK_OP_NEG_LOOK_BEGIN = 49,
   // NEG_LOOK_END look (look): The contents of a negative lookaround matched:
   // takes away the choices pushed in it with the choice of `after`, and
   // fails.
-  INK_OP_NEG_LOOK_END = 45,
+  INK_OP_NEG_LOOK_END = 50,
+  // CALL target (label): Calls the subexpression at `target`: enters the
+  // depth one deeper, to return to the next instruction.
+  INK_OP_CALL = 51,
+  // RETURN: Returns from a call: leaves the depth, to the instruction after
+  // the call. At the depth 0, fails.
+  INK_OP_RETURN = 52,
   // SEARCH_NEXT: The bottom choice of a search: no match from the position;
   // the search goes on from the next character, or ends without a match at
   // the end of the string.
-  INK_OP_SEARCH_NEXT = 46,
+  INK_OP_SEARCH_NEXT = 53,
   // NO_MATCH: The bottom choice of a matching from one position: it ends
   // without a match.
-  INK_OP_NO_MATCH = 47,
+  INK_OP_NO_MATCH = 54,
   // The number of the opcodes of the instructions that a program has (those
   // before).
-  INK_OP_COUNT = 46,
+  INK_OP_COUNT = 53,
   // The number of all the opcodes, with the internal instructions.
-  INK_OP_ALL_COUNT = 48,
+  INK_OP_ALL_COUNT = 55,
 } ink_opcode_t;
 
 // The index of each operand of an instruction, by its name.
@@ -225,6 +255,19 @@ typedef enum {
 #define INK_ARG_BACK_REF_FOLD_BACK_FOLD 1
 #define INK_ARG_JUMP_IF_SET_GROUP 0
 #define INK_ARG_JUMP_IF_SET_TARGET 1
+#define INK_ARG_BACK_REF_LEVEL_GROUPS 0
+#define INK_ARG_BACK_REF_LEVEL_LEVEL 1
+#define INK_ARG_BACK_REF_LEVEL_BACK_GROUPS 0
+#define INK_ARG_BACK_REF_LEVEL_BACK_LEVEL 1
+#define INK_ARG_BACK_REF_LEVEL_FOLD_GROUPS 0
+#define INK_ARG_BACK_REF_LEVEL_FOLD_FOLD 1
+#define INK_ARG_BACK_REF_LEVEL_FOLD_LEVEL 2
+#define INK_ARG_BACK_REF_LEVEL_FOLD_BACK_GROUPS 0
+#define INK_ARG_BACK_REF_LEVEL_FOLD_BACK_FOLD 1
+#define INK_ARG_BACK_REF_LEVEL_FOLD_BACK_LEVEL 2
+#define INK_ARG_JUMP_IF_SET_LEVEL_GROUP 0
+#define INK_ARG_JUMP_IF_SET_LEVEL_LEVEL 1
+#define INK_ARG_JUMP_IF_SET_LEVEL_TARGET 2
 #define INK_ARG_REPEAT_INIT_REPEAT 0
 #define INK_ARG_REPEAT_GREEDY_REPEAT 0
 #define INK_ARG_REPEAT_GREEDY_EXIT 1
@@ -241,6 +284,7 @@ typedef enum {
 #define INK_ARG_NEG_LOOK_BEGIN_LOOK 0
 #define INK_ARG_NEG_LOOK_BEGIN_AFTER 1
 #define INK_ARG_NEG_LOOK_END_LOOK 0
+#define INK_ARG_CALL_TARGET 0
 
 // The instructions: X(NAME, name, number of the operands, kinds of the three operands).
 #define INK_INSNS(X) \
@@ -279,6 +323,11 @@ typedef enum {
   X(BACK_REF_FOLD, back_ref_fold, 2, INK_OPERAND_GROUPS, INK_OPERAND_FOLD, INK_OPERAND_NONE) \
   X(BACK_REF_FOLD_BACK, back_ref_fold_back, 2, INK_OPERAND_GROUPS, INK_OPERAND_FOLD, INK_OPERAND_NONE) \
   X(JUMP_IF_SET, jump_if_set, 2, INK_OPERAND_CAPTURE, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
+  X(BACK_REF_LEVEL, back_ref_level, 2, INK_OPERAND_GROUPS, INK_OPERAND_LEVEL, INK_OPERAND_NONE) \
+  X(BACK_REF_LEVEL_BACK, back_ref_level_back, 2, INK_OPERAND_GROUPS, INK_OPERAND_LEVEL, INK_OPERAND_NONE) \
+  X(BACK_REF_LEVEL_FOLD, back_ref_level_fold, 3, INK_OPERAND_GROUPS, INK_OPERAND_FOLD, INK_OPERAND_LEVEL) \
+  X(BACK_REF_LEVEL_FOLD_BACK, back_ref_level_fold_back, 3, INK_OPERAND_GROUPS, INK_OPERAND_FOLD, INK_OPERAND_LEVEL) \
+  X(JUMP_IF_SET_LEVEL, jump_if_set_level, 3, INK_OPERAND_CAPTURE, INK_OPERAND_LEVEL, INK_OPERAND_LABEL) \
   X(REPEAT_INIT, repeat_init, 1, INK_OPERAND_REPEAT, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(REPEAT_GREEDY, repeat_greedy, 2, INK_OPERAND_REPEAT, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
   X(REPEAT_LAZY, repeat_lazy, 2, INK_OPERAND_REPEAT, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
@@ -290,6 +339,8 @@ typedef enum {
   X(LOOK_END, look_end, 1, INK_OPERAND_LOOK, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(NEG_LOOK_BEGIN, neg_look_begin, 2, INK_OPERAND_LOOK, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
   X(NEG_LOOK_END, neg_look_end, 1, INK_OPERAND_LOOK, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(CALL, call, 1, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(RETURN, return, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(SEARCH_NEXT, search_next, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(NO_MATCH, no_match, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE)
 

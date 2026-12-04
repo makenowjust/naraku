@@ -25,6 +25,9 @@ module Naraku
 
       # The error code of `\K` in a lookaround (`NK_ERR_KEEP_IN_LOOKAROUND`).
       ERR_KEEP_IN_LOOKAROUND = 410
+      # The error code of a recursion at the same position
+      # (`NK_ERR_RECURSION_AT_SAME_POSITION`).
+      ERR_RECURSION_AT_SAME_POSITION = 383
 
       # The instructions of the assertions that read no set.
       ASSERTION_OPS = {
@@ -42,35 +45,82 @@ module Naraku
         @ir = IR.new
         @region = nil
         @dir = :forward
+        # The subroutines of the calls, by the number of the group (0 for the
+        # whole pattern) and the direction: the blocks where they begin, and
+        # those not built yet.
+        @subroutines = {}
+        @unbuilt = []
       end
 
       def build_pattern(tree, num_captures)
+        @root = tree
+        @captures = {}
+        collect_captures(tree)
         check_keeps(tree)
+        check_recursions
         @ir.num_captures = num_captures
         entry = @ir.new_block
         @region = @ir.new_region(:pattern, nil, entry)
         last = build(tree, entry)
         @ir.terminate(last, [:match])
+        build_subroutines
         @ir
       end
 
       private
 
-      # `\K` in a lookaround is an error of the pattern, so that the
-      # beginning of a match does not move after its end, or before where the
-      # search began.
+      def collect_captures(node)
+        return if node.nil?
+
+        @captures[node[:capture_num]] = node if node[:type] == :capture
+        %i[child yes_child no_child].each { collect_captures(node[it]) }
+        node[:children]&.each { collect_captures(it) }
+      end
+
+      # The group (or the whole pattern) that a call reads.
+      def call_target(node)
+        num = node[:resolved_capture_num]
+        num.zero? ? @root : @captures.fetch(num)
+      end
+
+      # `\K` in a lookaround, or in a group that a call in a lookaround
+      # reaches, is an error of the pattern, so that the beginning of a match
+      # does not move after its end, or before where the search began.
       def check_keeps(node, in_lookaround: false)
         return if node.nil?
 
         case node[:type]
         when :keep
-          @errors.raise_at(ERR_KEEP_IN_LOOKAROUND, node[:span_offset], node[:span_length]) if in_lookaround
+          raise_at(ERR_KEEP_IN_LOOKAROUND, node) if in_lookaround
+        when :call
+          raise_at(ERR_KEEP_IN_LOOKAROUND, node) if in_lookaround && keep_reachable?(call_target(node), {}.compare_by_identity)
         when :assertion
           in_lookaround ||= LOOKAROUNDS.key?(node[:assertion_type])
         end
         %i[child yes_child no_child].each { check_keeps(node[it], in_lookaround:) }
         node[:children]&.each { check_keeps(it, in_lookaround:) }
       end
+
+      # Whether `\K` is in `node`, or in a group that a call in it reaches.
+      def keep_reachable?(node, visited)
+        return false if node.nil? || visited.key?(node)
+
+        visited[node] = true
+        return true if node[:type] == :keep
+        return true if node[:type] == :call && keep_reachable?(call_target(node), visited)
+
+        %i[child yes_child no_child].any? { keep_reachable?(node[it], visited) } ||
+          (node[:children] || []).any? { keep_reachable?(it, visited) }
+      end
+
+      # A recursion at the same position is an error of the pattern, at its
+      # first call (see `RecursionAtSamePosition`).
+      def check_recursions
+        call = RecursionAtSamePosition.new(@root, @captures).find
+        raise_at(ERR_RECURSION_AT_SAME_POSITION, call) if call
+      end
+
+      def raise_at(code, node) = @errors.raise_at(code, node[:span_offset], node[:span_length])
 
       def build(node, block)
         return block if node.nil?
@@ -89,6 +139,7 @@ module Naraku
         when :group then build(node[:child], block)
         when :atomic then atomic(block) { build(node[:child], it) }
         when :back_ref then build_back_ref(node, block)
+        when :call then build_call(node, block)
         when :keep
           @ir.add_op(block, [:keep])
           block
@@ -309,30 +360,67 @@ module Naraku
       # groups of the name, the first that is set and whose string it can
       # read, from the largest number. It does not come back to try the
       # others when what follows fails.
+      #
+      # With a level, the groups are those set at the depth of the calls of
+      # the level from the current one.
       def build_back_ref(node, block)
-        raise NotImplementedError, 'back references with a level' if node[:has_depth]
-
         groups = @ir.group_list(node[:resolved_capture_nums].sort.reverse)
-        return read(block, :back_ref_fold, groups, fold_of(node)) if node[:is_ignore_case]
-
-        read(block, :back_ref, groups)
+        kind = node[:has_depth] ? 'back_ref_level' : 'back_ref'
+        operands = [groups]
+        if node[:is_ignore_case]
+          kind = "#{kind}_fold"
+          operands << fold_of(node)
+        end
+        operands << level_of(node) if node[:has_depth]
+        read(block, kind.to_sym, *operands)
       end
 
-      # `(?(cond)yes|no)`: `yes` if a group of the reference is set.
-      def build_conditional(node, block)
-        raise NotImplementedError, 'conditions with a level' if node[:has_depth]
+      # The level of a reference, as an operand (in two's complement).
+      def level_of(node) = node[:depth] & 0xFFFF_FFFF
 
+      # `(?(cond)yes|no)`: `yes` if a group of the reference is set (at the
+      # depth of the level, if any).
+      def build_conditional(node, block)
         yes = @ir.new_block
         check = block
         node[:resolved_capture_nums].sort.reverse_each do |num|
           following = @ir.new_block
-          @ir.terminate(check, [:if_set, num, yes, following])
+          test = node[:has_depth] ? [:if_set_level, num, level_of(node), yes, following] : [:if_set, num, yes, following]
+          @ir.terminate(check, test)
           check = following
         end
         join = @ir.new_block
         @ir.terminate(build(node[:yes_child], yes), [:goto, join])
         @ir.terminate(build(node[:no_child], check), [:goto, join])
         join
+      end
+
+      # A call reads the group (or the whole pattern for `\g<0>`) one depth
+      # deeper, in the direction: by the subroutine of the group in the
+      # direction, built once.
+      def build_call(node, block)
+        key = [node[:resolved_capture_num], @dir]
+        target = @subroutines[key] ||= begin
+          @unbuilt << key
+          @ir.new_block
+        end
+        after = @ir.new_block
+        @ir.terminate(block, [:call, target, after])
+        after
+      end
+
+      # The subroutines of the calls, those that their calls need included.
+      def build_subroutines
+        until @unbuilt.empty?
+          key = @unbuilt.shift
+          num, dir = key
+          entry = @subroutines.fetch(key)
+          @region = nil
+          within(:subroutine, entry, key) do
+            last = reading(dir) { num.zero? ? build(@root, entry) : build_capture(@captures.fetch(num), entry) }
+            @ir.terminate(last, [:return])
+          end
+        end
       end
 
       # ----------------------------------------------------------------------

@@ -68,7 +68,10 @@ module Naraku
         # The exit, or the block where the matching goes on when the group is
         # not set, first.
         when :repeat_end, :if_set then [term[3], term[2]]
+        when :if_set_level then [term[4], term[3]]
         when :neg_look then [term[2], term[3]]
+        # The block after the call, then the subroutine.
+        when :call then [term[2], term[1]]
         else []
         end
       end
@@ -123,6 +126,16 @@ module Naraku
           _, group, yes, no = term
           emit(:jump_if_set, group, label(yes))
           jump(no, block)
+        when :if_set_level
+          _, group, level, yes, no = term
+          emit(:jump_if_set_level, group, level, label(yes))
+          jump(no, block)
+        when :call
+          _, target, after = term
+          # The call returns to the next instruction.
+          emit(:call, label(target))
+          jump(after, block)
+        when :return then emit(:return)
         when :match then emit(:match)
         when :fail then emit(:fail)
         else raise ArgumentError, "unknown terminator: #{term[0]}"

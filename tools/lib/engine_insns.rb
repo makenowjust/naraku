@@ -28,6 +28,7 @@ module EngineInsns
     atomic: 'the index of a register of an atomic group',
     look: 'the index of the registers of a lookaround',
     mode: 'a charset mode (`nk_charset_mode_t`)',
+    level: 'a level of the depth of the calls of subexpressions (a signed integer, in two\'s complement)',
   }.freeze
 
   MAX_OPERANDS = 3
@@ -101,6 +102,21 @@ module EngineInsns
          'Reads backward the characters whose case foldings by `fold`, joined, are those of the string of a ' \
          'group of `groups`.'),
     insn(:jump_if_set, { group: :capture, target: :label }, 'Moves to `target` if `group` is set.'),
+    # The same with a level: the groups set at the depth of the calls `level`
+    # from the current one (the value of the group set last at the depth,
+    # which stays after the calls of the depth return).
+    insn(:back_ref_level, { groups: :groups, level: :level },
+         'Reads the string of a group of `groups` set at the depth `level` from the current one.'),
+    insn(:back_ref_level_back, { groups: :groups, level: :level },
+         'Reads backward the string of a group of `groups` set at the depth `level` from the current one.'),
+    insn(:back_ref_level_fold, { groups: :groups, fold: :fold, level: :level },
+         'Reads the characters whose case foldings by `fold`, joined, are those of the string of a group of ' \
+         '`groups` set at the depth `level` from the current one.'),
+    insn(:back_ref_level_fold_back, { groups: :groups, fold: :fold, level: :level },
+         'Reads backward the characters whose case foldings by `fold`, joined, are those of the string of a ' \
+         'group of `groups` set at the depth `level` from the current one.'),
+    insn(:jump_if_set_level, { group: :capture, level: :level, target: :label },
+         'Moves to `target` if `group` is set at the depth `level` from the current one.'),
 
     # Repetitions. A repetition is laid out as
     #
@@ -159,6 +175,15 @@ module EngineInsns
     insn(:neg_look_end, { look: :look },
          'The contents of a negative lookaround matched: takes away the choices pushed in it with the choice of ' \
          '`after`, and fails.'),
+
+    # Calls of subexpressions. A call enters the depth one deeper, whose
+    # registers (but the captures) are its own: those of a depth entered for
+    # the first time are as at the beginning of a matching. A call and a
+    # return are undone by coming back to a choice before them.
+    insn(:call, { target: :label },
+         'Calls the subexpression at `target`: enters the depth one deeper, to return to the next instruction.'),
+    insn(:return, {},
+         'Returns from a call: leaves the depth, to the instruction after the call. At the depth 0, fails.'),
 
     # The bottom choices. Each try of a matching begins with one of them on
     # the stack of the choices, and coming back to it undoes all the changes

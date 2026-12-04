@@ -139,6 +139,8 @@ typedef struct ink_program {
   size_t num_atomics;
   size_t num_looks;
   size_t num_captures;
+  /** Whether an instruction reads the groups set at a depth of the calls. */
+  bool has_levels;
   /** The size of the block of the program (with its arrays). */
   size_t size;
 } ink_program_t;

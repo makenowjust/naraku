@@ -41,6 +41,17 @@ The error code of `\K` in a lookaround ([`NK_ERR_KEEP_IN_LOOKAROUND`](../../../c
 
 Defined in `lib/naraku/compiler/builder.rb`.
 
+### `ERR_RECURSION_AT_SAME_POSITION`
+
+```ruby
+ERR_RECURSION_AT_SAME_POSITION = 383
+```
+
+The error code of a recursion at the same position
+([`NK_ERR_RECURSION_AT_SAME_POSITION`](../../../c/naraku/error.md#enum-nk_error)).
+
+Defined in `lib/naraku/compiler/builder.rb`.
+
 ### `LOOKAROUNDS`
 
 ```ruby

@@ -8,21 +8,31 @@
 // and coming back to a choice undoes the changes logged after it, so that the
 // registers are again as they were when the choice was pushed.
 //
-// The registers:
+// The registers of the program:
 //
 // - the ranges of the groups (`INK_UNSET` for a group that is not set), the
 //   whole match first, whose beginning is set by `\K` (unset for where the
 //   matching was tried from);
+// - of each group, a mark and a value, for the check of an empty iteration
+//   (not undone by the trail).
+//
+// The registers of each depth of the calls of subexpressions, in a frame (one
+// after another from the depth 0, as deep as the calls have gone):
+//
+// - the instruction the call returns to;
 // - the position where each group was entered (for the range it gets when
 //   it is left);
 // - of each repetition, the number of its iterations, and where its current
-//   optional iteration began (the position, and the height of the trail);
+//   iteration began (the position, and the height of the trail);
 // - of each atomic group, the height of the stack of the choices when it was
 //   entered;
 // - of each lookaround, the height of the stack of the choices and the
 //   position when it was entered;
-// - of each group, a mark and a value, for the check of an empty iteration
-//   (not undone by the trail).
+// - the ranges of the groups set at the depth, for the back references with
+//   a level (kept after the calls of the depth return).
+//
+// The changes of the registers of a frame are undone in the frame: a call
+// and a return are in the trail too.
 //
 // The instructions are dispatched by the addresses of their labels (token
 // threading) with GCC and Clang, and by a `switch` otherwise (or with
@@ -66,13 +76,20 @@ typedef enum {
   TRAIL_CAPTURE_ENTER,
   // A group was set: `index` the group, `a` and `b` its range before.
   TRAIL_CAPTURE,
-  // An optional iteration of a repetition began: `index` the repetition, `a`
-  // and `b` where the previous one began (the position, the height of the
-  // trail).
+  // An iteration of a repetition began: `index` the repetition, `a` and `b`
+  // where the previous one began (the position, the height of the trail).
   TRAIL_LOOP,
   // The number of the iterations of a repetition changed: `index` the
   // repetition, `a` the number before.
   TRAIL_COUNT,
+  // A group was set at the depth of the frame: `index` the group, `a` and `b`
+  // its range at the depth before.
+  TRAIL_LEVEL,
+  // A call: `a` the instruction to return to of the frame of the call
+  // before, `b` the frame of the caller.
+  TRAIL_CALL,
+  // A return: `a` the frame returned from.
+  TRAIL_RETURN,
 } trail_kind_t;
 
 typedef struct {
@@ -134,9 +151,9 @@ void ink_matching_state_free(ink_matching_state_t* state) {
   NARAKU_XFREE_SIZED(state, sizeof(*state));
 }
 
-// The bytes of the stacks of a state.
+// The bytes of the stacks of a state (the registers with the frames).
 static size_t stack_bytes(const ink_matching_state_t* state) {
-  return state->choices_cap * sizeof(choice_t) + state->trail_cap * sizeof(trail_t);
+  return state->choices_cap * sizeof(choice_t) + state->trail_cap * sizeof(trail_t) + state->regs_cap * sizeof(size_t);
 }
 
 // Grows the array `*items` of `*cap` items of `size` bytes, one of the stacks
@@ -160,9 +177,17 @@ static nk_error_t grow(const ink_matching_state_t* state, void** items, size_t* 
   return NK_SUCCESS;
 }
 
-// The layout of the registers of a program.
+// The layout of the registers of a program: the indices of the registers
+// of the program, and in a frame.
 typedef struct {
   size_t caps;
+  size_t marks;
+  // Two for each group: a value of the group.
+  size_t virt;
+  // The frame of the depth 0.
+  size_t frames;
+  // In a frame:
+  size_t ret;
   size_t starts;
   size_t counts;
   size_t loop_pos;
@@ -171,9 +196,10 @@ typedef struct {
   // Two for each lookaround: the height of the stack of the choices, and the
   // position.
   size_t looks;
-  size_t marks;
-  // Two for each group: a value of the group.
-  size_t virt;
+  // Two for each group: its range.
+  size_t levels;
+  size_t frame_size;
+  // With the frame of the depth 0.
   size_t total;
 } reg_layout_t;
 
@@ -181,22 +207,45 @@ static bool reg_layout(const ink_program_t* prog, reg_layout_t* layout) {
   size_t groups = prog->num_captures + 1;
   size_t reps = prog->num_repeats;
   if (
-    groups == 0 || groups > SIZE_MAX / 16 || reps > SIZE_MAX / 16 || prog->num_atomics > SIZE_MAX / 16 ||
-    prog->num_looks > SIZE_MAX / 16
+    groups == 0 || groups > SIZE_MAX / 32 || reps > SIZE_MAX / 32 || prog->num_atomics > SIZE_MAX / 32 ||
+    prog->num_looks > SIZE_MAX / 32
   ) {
     return false;
   }
   layout->caps = 0;
-  layout->starts = 2 * groups;
+  layout->marks = 2 * groups;
+  layout->virt = layout->marks + groups;
+  layout->frames = layout->virt + 2 * groups;
+  layout->ret = 0;
+  layout->starts = 1;
   layout->counts = layout->starts + groups;
   layout->loop_pos = layout->counts + reps;
   layout->loop_trail = layout->loop_pos + reps;
   layout->atomics = layout->loop_trail + reps;
   layout->looks = layout->atomics + prog->num_atomics;
-  layout->marks = layout->looks + 2 * prog->num_looks;
-  layout->virt = layout->marks + groups;
-  layout->total = layout->virt + 2 * groups;
+  layout->levels = layout->looks + 2 * prog->num_looks;
+  layout->frame_size = layout->levels + 2 * groups;
+  layout->total = layout->frames + layout->frame_size;
   return layout->total <= SIZE_MAX / sizeof(size_t);
+}
+
+// The registers of a frame before its depth is entered: the groups unset at
+// the depth, and the heights above the bottom choice (an atomic group or a
+// lookaround of any program never takes it away).
+static void init_frame(const ink_program_t* prog, const reg_layout_t* layout, size_t* frame) {
+  memset(frame, 0, layout->frame_size * sizeof(size_t));
+  for (size_t i = 0; i < prog->num_repeats; i++) {
+    frame[layout->loop_pos + i] = INK_UNSET;
+  }
+  for (size_t i = 0; i < prog->num_atomics; i++) {
+    frame[layout->atomics + i] = 1;
+  }
+  for (size_t i = 0; i < prog->num_looks; i++) {
+    frame[layout->looks + 2 * i] = 1;
+  }
+  for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {
+    frame[layout->levels + i] = INK_UNSET;
+  }
 }
 
 // ============================================================================
@@ -503,18 +552,45 @@ static nk_error_t run(
   const ink_insn_t* pc = insns;
   const uint32_t bottom = (uint32_t)prog->num_insns + (search ? 0 : 1);
   size_t pos = start;
-  size_t* regs = st->regs;
-  size_t* caps = regs + layout->caps;
-  size_t* starts = regs + layout->starts;
-  size_t* counts = regs + layout->counts;
-  size_t* loop_pos = regs + layout->loop_pos;
-  size_t* loop_trail = regs + layout->loop_trail;
-  size_t* atomics = regs + layout->atomics;
-  size_t* looks = regs + layout->looks;
+  // The registers, and those of the current frame: the frame of the depth
+  // `depth` at `frame`. The frames up to the depth `frames_ready` (not
+  // included) have been initialized.
+  size_t frame = layout->frames;
+  size_t depth = 0;
+  size_t frames_ready = 1;
+  size_t* regs;
+  size_t* caps;
+  size_t* marks;
+  size_t* virt;
+  size_t* starts;
+  size_t* counts;
+  size_t* loop_pos;
+  size_t* loop_trail;
+  size_t* atomics;
+  size_t* looks;
+  size_t* levels;
+#define LOAD_REGS()               \
+  do {                            \
+    regs = st->regs;              \
+    caps = regs + layout->caps;   \
+    marks = regs + layout->marks; \
+    virt = regs + layout->virt;   \
+    LOAD_FRAME();                 \
+  } while (0)
+#define LOAD_FRAME()                     \
+  do {                                   \
+    size_t* f = regs + frame;            \
+    starts = f + layout->starts;         \
+    counts = f + layout->counts;         \
+    loop_pos = f + layout->loop_pos;     \
+    loop_trail = f + layout->loop_trail; \
+    atomics = f + layout->atomics;       \
+    looks = f + layout->looks;           \
+    levels = f + layout->levels;         \
+  } while (0)
+  LOAD_REGS();
   // The groups seen in the check of an empty iteration: those marked with
   // `mark`, a new value for each check.
-  size_t* marks = regs + layout->marks;
-  size_t* virt = regs + layout->virt;
   size_t mark = 0;
   // The stacks, in locals: a store to a register or a stack cannot change
   // them.
@@ -535,24 +611,9 @@ static nk_error_t run(
     caps[i] = INK_UNSET;
   }
   for (size_t i = 0; i <= prog->num_captures; i++) {
-    starts[i] = 0;
-  }
-  for (size_t i = 0; i < prog->num_repeats; i++) {
-    counts[i] = 0;
-    loop_pos[i] = INK_UNSET;
-    loop_trail[i] = 0;
-  }
-  // Above the bottom choice: an atomic group never takes it away.
-  for (size_t i = 0; i < prog->num_atomics; i++) {
-    atomics[i] = 1;
-  }
-  for (size_t i = 0; i < prog->num_looks; i++) {
-    looks[2 * i] = 1;
-    looks[2 * i + 1] = 0;
-  }
-  for (size_t i = 0; i <= prog->num_captures; i++) {
     marks[i] = 0;
   }
+  init_frame(prog, layout, regs + frame);
 
 #define UNLIKELY(cond) (!NARAKU_LIKELY(!(cond)))
 #define PUSH_CHOICE(target, at)                                                                       \
@@ -899,11 +960,23 @@ static nk_error_t run(
     NEXT();
   }
 
+  // A group set is also set at the depth, if a program reads the values
+  // of the depths.
+#define SET_LEVEL(n)                                                       \
+  do {                                                                     \
+    if (prog->has_levels) {                                                \
+      PUSH_TRAIL(TRAIL_LEVEL, n, levels[2 * (n)], levels[2 * (n) + 1], 0); \
+      levels[2 * (n)] = caps[2 * (n)];                                     \
+      levels[2 * (n) + 1] = caps[2 * (n) + 1];                             \
+    }                                                                      \
+  } while (0)
+
   INSN(CAPTURE_END) {
     uint32_t n = ARG(CAPTURE_END, GROUP);
     PUSH_TRAIL(TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], 0);
     caps[2 * n] = starts[n];
     caps[2 * n + 1] = pos;
+    SET_LEVEL(n);
     NEXT();
   }
 
@@ -918,8 +991,10 @@ static nk_error_t run(
     PUSH_TRAIL(TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], 0);
     caps[2 * n] = pos;
     caps[2 * n + 1] = starts[n];
+    SET_LEVEL(n);
     NEXT();
   }
+#undef SET_LEVEL
 
   // The back references: each group of the list in turn, until one is set
   // and its string is read.
@@ -946,6 +1021,86 @@ static nk_error_t run(
     read_ref_fold_back(enc, &prog->folds[ARG(BACK_REF_FOLD_BACK, FOLD)], s, ascii, str, len, cap[0], cap[1], &pos)
   )
 #undef BACK_REF_INSN
+
+  // The back references with a level: the groups set at the depth `depth +
+  // level`, if the calls have gone as deep.
+#define LEVELS_AT(LEVEL)                                                                                         \
+  (((int64_t)depth + (int32_t)(LEVEL) >= 0 && (int64_t)depth + (int32_t)(LEVEL) < (int64_t)frames_ready)         \
+     ? regs + layout->frames + (size_t)((int64_t)depth + (int32_t)(LEVEL)) * layout->frame_size + layout->levels \
+     : NULL)
+#define BACK_REF_LEVEL_INSN(NAME, READ)                                 \
+  INSN(NAME) {                                                          \
+    const ink_groups_t* groups = &prog->group_lists[ARG(NAME, GROUPS)]; \
+    size_t* at_level = LEVELS_AT(ARG(NAME, LEVEL));                     \
+    for (size_t i = 0; at_level != NULL && i < groups->len; i++) {      \
+      size_t* cap = &at_level[2 * groups->nums[i]];                     \
+      if (cap[0] != INK_UNSET && (READ)) {                              \
+        NEXT();                                                         \
+      }                                                                 \
+    }                                                                   \
+    goto fail;                                                          \
+  }
+
+  BACK_REF_LEVEL_INSN(BACK_REF_LEVEL, read_ref(str, len, cap[0], cap[1], &pos))
+  BACK_REF_LEVEL_INSN(BACK_REF_LEVEL_BACK, read_ref_back(s, back_bytes_aligned, str, len, cap[0], cap[1], &pos))
+  BACK_REF_LEVEL_INSN(
+    BACK_REF_LEVEL_FOLD,
+    read_ref_fold(enc, &prog->folds[ARG(BACK_REF_LEVEL_FOLD, FOLD)], s, ascii, str, len, cap[0], cap[1], &pos)
+  )
+  BACK_REF_LEVEL_INSN(
+    BACK_REF_LEVEL_FOLD_BACK,
+    read_ref_fold_back(enc, &prog->folds[ARG(BACK_REF_LEVEL_FOLD_BACK, FOLD)], s, ascii, str, len, cap[0], cap[1], &pos)
+  )
+#undef BACK_REF_LEVEL_INSN
+
+  INSN(JUMP_IF_SET_LEVEL) {
+    size_t* at_level = LEVELS_AT(ARG(JUMP_IF_SET_LEVEL, LEVEL));
+    if (at_level == NULL || at_level[2 * ARG(JUMP_IF_SET_LEVEL, GROUP)] == INK_UNSET) {
+      NEXT();
+    }
+    STEP();
+    pc = insns + ARG(JUMP_IF_SET_LEVEL, TARGET);
+    DISPATCH();
+  }
+#undef LEVELS_AT
+
+  // A call enters a frame one deeper: initialized the first time it is
+  // entered, and grown with the stacks.
+  INSN(CALL) {
+    STEP();
+    size_t callee = frame + layout->frame_size;
+    if (depth + 1 == frames_ready) {
+      while (st->regs_cap - callee < layout->frame_size) {
+        if ((err = grow(st, (void**)&st->regs, &st->regs_cap, sizeof(size_t))) != NK_SUCCESS) {
+          goto error;
+        }
+      }
+      regs = st->regs;
+      init_frame(prog, layout, regs + callee);
+      frames_ready++;
+    }
+    PUSH_TRAIL(TRAIL_CALL, 0, st->regs[callee + layout->ret], frame, 0);
+    frame = callee;
+    depth++;
+    LOAD_REGS();
+    regs[frame + layout->ret] = (size_t)(pc - insns) + 1;
+    pc = insns + ARG(CALL, TARGET);
+    DISPATCH();
+  }
+
+  INSN(RETURN) {
+    STEP();
+    if (depth == 0) {
+      // Not in the programs of the compiler.
+      goto fail;
+    }
+    PUSH_TRAIL(TRAIL_RETURN, 0, frame, 0, 0);
+    pc = insns + regs[frame + layout->ret];
+    frame -= layout->frame_size;
+    depth--;
+    LOAD_FRAME();
+    DISPATCH();
+  }
 
   INSN(JUMP_IF_SET) {
     if (caps[2 * ARG(JUMP_IF_SET, GROUP)] == INK_UNSET) {
@@ -1157,6 +1312,21 @@ fail:
         case TRAIL_COUNT:
           counts[e->index] = e->a;
           break;
+        case TRAIL_LEVEL:
+          levels[2 * e->index] = e->a;
+          levels[2 * e->index + 1] = e->b;
+          break;
+        case TRAIL_CALL:
+          regs[frame + layout->ret] = e->a;
+          frame = e->b;
+          depth--;
+          LOAD_FRAME();
+          break;
+        case TRAIL_RETURN:
+          frame = e->a;
+          depth++;
+          LOAD_FRAME();
+          break;
       }
     }
     pos = c->pos;
@@ -1170,6 +1340,8 @@ error:
   return err;
 
 #undef UNLIKELY
+#undef LOAD_REGS
+#undef LOAD_FRAME
 #undef PUSH_CHOICE
 #undef PUSH_TRAIL
 #undef INSN

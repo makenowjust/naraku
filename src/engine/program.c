@@ -54,7 +54,7 @@ const char* ink_insn_operand_kind(size_t op, size_t i) {
 // move elsewhere or end.
 static bool falls_through(uint32_t op) {
   return op != INK_OP_MATCH && op != INK_OP_FAIL && op != INK_OP_JUMP && op != INK_OP_REPEAT_END &&
-         op != INK_OP_NEG_LOOK_END;
+         op != INK_OP_NEG_LOOK_END && op != INK_OP_RETURN;
 }
 
 static bool operand_valid(const ink_program_t* prog, uint8_t kind, uint32_t value) {
@@ -83,6 +83,8 @@ static bool operand_valid(const ink_program_t* prog, uint8_t kind, uint32_t valu
       return value < prog->num_looks;
     case INK_OPERAND_MODE:
       return value <= NK_CHARSET_CONSISTENT;
+    case INK_OPERAND_LEVEL:
+      return true;
   }
   return false;
 }
@@ -353,6 +355,20 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   }
   for (size_t i = 0; i < prog->num_folds; i++) {
     set_ascii_folds(enc, &prog->folds[i]);
+  }
+  prog->has_levels = false;
+  for (size_t pc = 0; pc < prog->num_insns; pc++) {
+    switch (prog->insns[pc].op) {
+      case INK_OP_BACK_REF_LEVEL:
+      case INK_OP_BACK_REF_LEVEL_BACK:
+      case INK_OP_BACK_REF_LEVEL_FOLD:
+      case INK_OP_BACK_REF_LEVEL_FOLD_BACK:
+      case INK_OP_JUMP_IF_SET_LEVEL:
+        prog->has_levels = true;
+        break;
+      default:
+        break;
+    }
   }
   *out = prog;
   return NK_SUCCESS;

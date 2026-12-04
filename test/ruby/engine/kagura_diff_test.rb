@@ -30,10 +30,14 @@ class EngineKaguraDiffTest < Minitest::Test
   QUANTIFIERS = ['*', '+', '?', '{0,2}', '{1,3}', '{2}', '{2,}'].freeze
   QUANTIFIER_KINDS = ['', '?', '+'].freeze
 
+  # The levels of the back references and the conditions with a level.
+  LEVELS = ['+0', '-1', '+1'].freeze
+
   # A random pattern (as its source) of `depth` levels of nesting at most.
   # The groups of a pattern are all named (`a`) or all numbered, and its
-  # references and conditions refer to the groups before them. Some patterns
-  # make `\y` and `\Y` the boundaries of the grapheme clusters.
+  # references, calls and conditions refer to the groups before them (and
+  # calls also to the whole pattern). Some patterns make `\y` and `\Y` the
+  # boundaries of the grapheme clusters.
   class PatternGenerator
     def initialize(random)
       @random = random
@@ -64,17 +68,34 @@ class EngineKaguraDiffTest < Minitest::Test
     end
 
     def atom
-      return reference if @groups.positive? && @random.rand(6).zero?
+      return reference if @groups.positive? && @random.rand(4).zero?
+      return '\g<0>' if @random.rand(30).zero?
 
       @groups += 1 if (atom = ATOMS.sample(random: @random)) == '()' && !@named
       atom
     end
 
-    def reference = @named ? '\k<a>' : "\\#{@random.rand(1..@groups)}"
+    def reference
+      target = @named ? 'a' : @random.rand(1..@groups).to_s
+      case @random.rand(7)
+      when 0, 1 then "\\k<#{target}#{LEVELS.sample(random: @random)}>"
+      when 2, 3 then "\\g<#{target}>"
+      when 4 then '\g<0>'
+      else @named ? '\k<a>' : "\\#{target}"
+      end
+    end
+
+    def condition
+      target = @named ? '<a>' : @random.rand(1..@groups).to_s
+      level = @random.rand(3).zero? ? LEVELS.sample(random: @random) : ''
+      target = target.sub('>', "#{level}>") if @named
+      target = "<#{target}#{level}>" if !@named && !level.empty?
+      "(?(#{target})"
+    end
 
     def group(depth)
       opens = ['(?:', '(?>', '(?=', '(?!', '(?<=', '(?<!', '(?i:', '(?-i:', @named ? '(?<a>' : '(']
-      opens << (@named ? '(?(<a>)' : "(?(#{@random.rand(1..@groups)})") if @groups.positive?
+      opens << condition if @groups.positive?
       open = opens.sample(random: @random)
       @groups += 1 if ['(', '(?<a>'].include?(open)
       "#{open}#{alternation(depth)})"
