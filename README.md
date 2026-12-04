@@ -42,40 +42,6 @@ ruby tools/download_ucd.rb 18.0.0 17.0.0 16.0.0 15.1.0 15.0.0   # once: the UCD 
 bundle exec rake generate
 ```
 
-### The allocator
-
-Naraku allocates its memory with `malloc`, `realloc` and `free` of the C library.
-A host replaces them when it compiles Naraku: with `-DNARAKU_XALLOCATOR`, the
-sources include `naraku_xallocator.h` (from the paths of the includes), which the
-host writes to define these macros:
-
-| Macro | Required | Behaves as |
-|---|---|---|
-| `NARAKU_XMALLOC(size)` | yes | `malloc` |
-| `NARAKU_XREALLOC(ptr, size)` | yes | `realloc` (with NULL, it allocates) |
-| `NARAKU_XFREE(ptr)` | yes | `free` (with NULL, it does nothing) |
-| `NARAKU_XREALLOC_SIZED(ptr, new_size, old_size)` | no | `NARAKU_XREALLOC`, also given the size of the block |
-| `NARAKU_XFREE_SIZED(ptr, size)` | no | `NARAKU_XFREE`, also given the size of the block |
-
-Naraku frees and reallocates by the sized macros, with the size the block was
-allocated or last reallocated with; without them, the size is ignored. An
-allocation that fails returns NULL, and the function of Naraku returns
-`NK_ERR_MEMORY_ALLOCATION_FAILED`. An allocator may also not return on failure
-(e.g. raise by `longjmp`), but then the blocks that the call holds only in its
-local variables are left unfreed (those of a parser stay with it until
-`nk_parser_free`).
-
-```c
-#ifndef NARAKU_XALLOCATOR_H
-#define NARAKU_XALLOCATOR_H
-#define NARAKU_XMALLOC(size) my_malloc(size)
-#define NARAKU_XREALLOC(ptr, size) my_realloc(ptr, size)
-#define NARAKU_XFREE(ptr) my_free(ptr)
-#define NARAKU_XREALLOC_SIZED(ptr, new_size, old_size) my_realloc_sized(ptr, new_size, old_size)
-#define NARAKU_XFREE_SIZED(ptr, size) my_free_sized(ptr, size)
-#endif
-```
-
 ## Test
 
 ```sh
@@ -117,10 +83,6 @@ bundle exec rake format       # format:c (clang-format) and format:ruby (RuboCop
 
 This project is licensed under the BSD License. See the [LICENSE](LICENSE) file for details.
 
-Some code snippets are derived from Oniguruma, Onigmo and Ruby, which are also BSD-licensed. See the [COPYRIGHT](COPYRIGHT) file for details.
-
-The mapping tables in `tools/compat/mappings/` and the files generated from them and from the Unicode Character
-Database (`src/encoding/**/generated/` and others) are third-party data under their own terms: the Unicode License
-v3, the WHATWG Encoding Standard's CC BY 4.0 (BSD 3-Clause for its portions in source code), and the terms of the
-other sources. The [COPYRIGHT](COPYRIGHT) file lists each source, its copyright notice and its terms, and the files
-it covers.
+Some code snippets are derived from Oniguruma, Onigmo and Ruby, which are also BSD-licensed, and the repository
+contains third-party data (the mapping tables and the files generated from them and from the Unicode Character
+Database) under their own terms. See the [COPYRIGHT](COPYRIGHT) file for details.
