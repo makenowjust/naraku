@@ -22,3 +22,6 @@ Regexp.new('\xE3\C-\x81\M-\C-B')         # => RegexpError (invalid multibyte esc
 
 同じパターンの意味が書き方の経路で変わるのは、誰も望まないバグです。
 文字列リテラルと揃えるため、リテラルの解釈に合わせます。
+
+TruffleRuby 40.1.0では、`Regexp.new('\c?')` も、Narakuと同じく0x7Fにマッチします。
+`\C-` と `\M-` の例は、いまのRubyと同じ結果です。
