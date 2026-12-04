@@ -127,7 +127,8 @@ module Kagura
 
   # An iteration of a loop, for the check of an empty iteration: the
   # position where it began, and the groups entered in it with their values
-  # before the entries (`[num, previous value]`, in the order of the entries).
+  # before the entries (`[num, previous value]`, in the order of the entries;
+  # the first entry of a group has its value when the iteration began).
   LoopIteration = Data.define(:begin_pos, :entries) do
     def with_entry(num, previous)
       with(entries: (entries + [[num, previous].freeze]).freeze)
