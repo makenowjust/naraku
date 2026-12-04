@@ -31,6 +31,16 @@ The instructions of the assertions that read no set.
 
 Defined in `lib/naraku/compiler/builder.rb`.
 
+### `CLASS_SET_NODES`
+
+```ruby
+CLASS_SET_NODES = %i[char_class char_prop].freeze
+```
+
+The nodes that are sets under `(*class_sets)`.
+
+Defined in `lib/naraku/compiler/builder.rb`.
+
 ### `ERR_KEEP_IN_LOOKAROUND`
 
 ```ruby

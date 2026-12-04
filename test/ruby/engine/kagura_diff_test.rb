@@ -17,14 +17,16 @@ class EngineKaguraDiffTest < Minitest::Test
 
   # The characters of the strings: ASCII, a newline, characters of two and
   # three bytes in UTF-8, those that fold to others (`ß` to `ss`, `ſ` and `S`
-  # to `s`, `É` to `é`), and a combining character (in a grapheme cluster
-  # with the one before it).
-  CHARS = %W[a b \n é あ s S ß ſ É \u0301].freeze
+  # to `s`, `É` to `é`), a combining character (in a grapheme cluster with
+  # the one before it), and an emoji with a modifier of the skin tone (a
+  # sequence of `\p{RGI_Emoji}` with it).
+  CHARS = %W[a b \n é あ s S ß ſ É \u0301 \u{1F44D} \u{1F3FB}].freeze
 
   ATOMS = [
     'a', 'b', 'あ', 'ab', '.', '[ab]', '[^a]', '[a-cé]', '\w', '\W', '\s', '\n', '\R',
     '^', '$', '\A', '\z', '\Z', '\G', '\b', '\B', '()',
-    's', 'ss', 'ß', 'É', '[sß]', '[^ß]', '[a-zß]', '\p{Lu}', '\P{Ll}', '\K', '\X', '\y', '\Y'
+    's', 'ss', 'ß', 'É', '[sß]', '[^ß]', '[a-zß]', '\p{Lu}', '\P{Ll}', '\K', '\X', '\y', '\Y',
+    '[a-c--b]', '[\w~~[a-cß]]', '[\p{L}&&[^a]]', '[^[^s]]', '\p{RGI_Emoji}', '[\p{RGI_Emoji}a]', '[\u{1F44D}ss]'
   ].freeze
 
   QUANTIFIERS = ['*', '+', '?', '{0,2}', '{1,3}', '{2}', '{2,}'].freeze
@@ -37,7 +39,9 @@ class EngineKaguraDiffTest < Minitest::Test
   # The groups of a pattern are all named (`a`) or all numbered, and its
   # references, calls and conditions refer to the groups before them (and
   # calls also to the whole pattern). Some patterns make `\y` and `\Y` the
-  # boundaries of the grapheme clusters.
+  # boundaries of the grapheme clusters, and some read the classes as sets of
+  # sequences (`(*class_sets)`, with `(*string_escapes)` for the properties of
+  # strings).
   class PatternGenerator
     def initialize(random)
       @random = random
@@ -46,8 +50,9 @@ class EngineKaguraDiffTest < Minitest::Test
     def pattern
       @named = @random.rand(2).zero?
       @groups = 0
-      switch = @random.rand(3).zero? ? '(*grapheme_cluster_boundaries)' : ''
-      "#{switch}#{alternation(3)}"
+      switches = @random.rand(3).zero? ? '(*grapheme_cluster_boundaries)' : ''
+      switches += '(*string_escapes)(*class_sets)' if @random.rand(3).zero?
+      "#{switches}#{alternation(3)}"
     end
 
     private

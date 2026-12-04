@@ -43,8 +43,24 @@ module Naraku
         end
       end
 
+      # The classes of the codes by their case foldings: arrays of two codes
+      # or more whose case foldings are the same (a code that folds to itself
+      # and is not the case folding of another code is in none).
+      def classes(case_fold, mode)
+        table(:classes, case_fold, mode) do
+          by_folded = Hash.new { |h, k| h[k] = [] }
+          each_fold(case_fold, mode) { |code, folded| by_folded[folded] << code }
+          by_folded.map do |folded, codes|
+            own = folded.size == 1 && fold(folded[0], case_fold, mode) == folded ? [folded[0]] : []
+            (own + codes).uniq.freeze
+          end
+        end
+      end
+
       # The codes whose case folding is `folded`.
       def folding_to(folded, case_fold, mode)
+        return [] if folded.size > Encoding::MAX_FOLD_LEN
+
         codes = @enc.unfold(folded, case_fold, mode:, exact: true).map { it[1] }
         codes << folded[0] if folded.size == 1 && fold(folded[0], case_fold, mode) == folded
         codes

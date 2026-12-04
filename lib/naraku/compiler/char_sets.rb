@@ -32,6 +32,22 @@ module Naraku
         named(:word, ascii_only, true, mode)
       end
 
+      # A character type or a POSIX bracket: the codes of its property, of
+      # ASCII only with `ascii_only`, or the others when it is negated.
+      def named(name, ascii_only, positive, mode)
+        ranges = prop(PROPS.fetch(name), mode)
+        ranges = CodeRanges.intersection(ranges, prop(ASCII, mode)) if ascii_only
+        positive ? ranges : CodeRanges.complement(ranges)
+      end
+
+      # The codes of a range of a class (`string_escapes` of the class).
+      def range(expr, mode, string_escapes)
+        first = expr[:begin_name] ? @names.range_end(expr, :begin, mode, string_escapes) : expr[:begin_code]
+        last = expr[:end_name] ? @names.range_end(expr, :end, mode, string_escapes) : expr[:end_code]
+        @errors.raise_at(Names::ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER, expr[:span_offset], expr[:span_length]) if first > last
+        [[first, last]]
+      end
+
       # The set of a node that reads one character, without `i` (or a
       # character type, which does not fold) and `(*class_sets)`.
       def of_node(node)
@@ -124,20 +140,12 @@ module Naraku
         folded.uniq.each_with_index.sort_by { |codes, i| [codes.size, i] }.map(&:first)
       end
 
-      # A character type or a POSIX bracket: the codes of its property, of
-      # ASCII only with `ascii_only`, or the others when it is negated.
-      def named(name, ascii_only, positive, mode)
-        ranges = prop(PROPS.fetch(name), mode)
-        ranges = CodeRanges.intersection(ranges, prop(ASCII, mode)) if ascii_only
-        positive ? ranges : CodeRanges.complement(ranges)
-      end
-
       # The characters of the expression of a class (`string_escapes` of the
       # class). Without `ascii_items`, the items defined as ASCII are empty.
       def of_expr(expr, mode, string_escapes, ascii_items: true)
         case expr[:type]
         when :code then [[expr[:code], expr[:code]]]
-        when :range then of_range(expr, mode, string_escapes)
+        when :range then range(expr, mode, string_escapes)
         when :char_type
           return CodeRanges::EMPTY if !ascii_items && expr[:is_ascii_only]
 
@@ -166,13 +174,6 @@ module Naraku
         when :complement then CodeRanges.complement(of_expr(expr[:child], mode, string_escapes, ascii_items:))
         else raise NotImplementedError, "class item #{expr[:type]}"
         end
-      end
-
-      def of_range(expr, mode, string_escapes)
-        first = expr[:begin_name] ? @names.range_end(expr, :begin, mode, string_escapes) : expr[:begin_code]
-        last = expr[:end_name] ? @names.range_end(expr, :end, mode, string_escapes) : expr[:end_code]
-        @errors.raise_at(Names::ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER, expr[:span_offset], expr[:span_length]) if first > last
-        [[first, last]]
       end
     end
   end

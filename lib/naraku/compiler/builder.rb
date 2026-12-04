@@ -29,6 +29,9 @@ module Naraku
       # (`NK_ERR_RECURSION_AT_SAME_POSITION`).
       ERR_RECURSION_AT_SAME_POSITION = 383
 
+      # The nodes that are sets under `(*class_sets)`.
+      CLASS_SET_NODES = %i[char_class char_prop].freeze
+
       # The instructions of the assertions that read no set.
       ASSERTION_OPS = {
         begin_of_line: :begin_line, end_of_line: :end_line, begin_of_string: :begin_string,
@@ -58,6 +61,9 @@ module Naraku
         collect_captures(tree)
         check_keeps(tree)
         check_recursions
+        check_names(tree)
+        @class_sets = {}.compare_by_identity
+        collect_class_sets(tree)
         @ir.num_captures = num_captures
         entry = @ir.new_block
         @region = @ir.new_region(:pattern, nil, entry)
@@ -121,6 +127,46 @@ module Naraku
       end
 
       def raise_at(code, node) = @errors.raise_at(code, node[:span_offset], node[:span_length])
+
+      # The names of the properties and of the characters, and the ranges of
+      # the classes, are looked up before the build, in the order of the
+      # pattern (a lookbehind is built from its end), so that an error is
+      # given at the first.
+      def check_names(node)
+        return if node.nil?
+
+        mode = node[:charset_mode]
+        case node[:type]
+        when :char_prop then @names.prop(node, mode, node[:class_sets], node[:string_escapes])
+        when :char_name then @names.char_name(node, mode, node[:string_escapes])
+        when :char_class then check_item_names(node[:expr], mode, node[:class_sets], node[:string_escapes])
+        end
+        %i[child yes_child no_child].each { check_names(node[it]) }
+        node[:children]&.each { check_names(it) }
+      end
+
+      def check_item_names(expr, mode, class_sets, string_escapes)
+        case expr[:type]
+        when :char_prop then @names.prop(expr, mode, class_sets, string_escapes)
+        when :char_name then @names.char_name(expr, mode, string_escapes)
+        when :range then @char_sets.range(expr, mode, string_escapes)
+        when :complement then check_item_names(expr[:child], mode, class_sets, string_escapes)
+        when :union, :intersection, :difference, :symmetric_difference
+          expr[:children].each { check_item_names(it, mode, class_sets, string_escapes) }
+        end
+      end
+
+      # The sets under `(*class_sets)`, made in the order of the pattern (a
+      # complement of a set that may have a sequence is an error).
+      def collect_class_sets(node)
+        return if node.nil?
+
+        @class_sets[node] = class_set(node) if node[:class_sets] && CLASS_SET_NODES.include?(node[:type])
+        %i[child yes_child no_child].each { collect_class_sets(node[it]) }
+        node[:children]&.each { collect_class_sets(it) }
+      end
+
+      def class_set(node) = ClassSet.new(node, @enc, @names, @char_sets, @folds, @errors)
 
       def build(node, block)
         return block if node.nil?
@@ -212,7 +258,7 @@ module Naraku
       end
 
       def build_char_set(node, block)
-        raise NotImplementedError, 'sets under (*class_sets)' if node[:class_sets]
+        return build_class_set(node, block) if node[:class_sets]
         return read_set(block, @char_sets.of_node(node)) unless node[:is_ignore_case]
 
         ranges, sequences = @char_sets.ignore_case(node)
@@ -238,6 +284,56 @@ module Naraku
             read_set(b, CodeRanges.normalize(chars.map { [it, it] }))
             read(b, :str_fold, @ir.fold_str(rest), fold_of(node))
           }
+        end
+      end
+
+      # A set under `(*class_sets)` reads a sequence of characters of the set,
+      # the longer first, then a character. It is not atomic.
+      def build_class_set(node, block)
+        set = @class_sets.fetch(node)
+        return read_set(block, set.singles) if set.sequences.empty?
+
+        branches =
+          if node[:is_ignore_case]
+            set.sequences.flat_map { sequence_branches(node, it) }
+          else
+            trie_branches(trie(set.sequences))
+          end
+        branches << ->(b) { read_set(b, set.singles) }
+        alt(block, branches)
+      end
+
+      # The sequences (arrays of codes) as a trie of what is read: their
+      # bytes forward; their characters backward, from the last.
+      def trie(sequences)
+        root = { children: {}, terminal: false }
+        sequences.each do |codes|
+          chars = codes.map { @enc.encode(it).b }
+          units = @dir == :forward ? chars.join.bytes : chars.reverse
+          node = units.reduce(root) { |n, unit| n[:children][unit] ||= { children: {}, terminal: false } }
+          node[:terminal] = true
+        end
+        root
+      end
+
+      # The ways on from a node of a trie: each reads the units to the next
+      # node where the trie branches or a sequence ends, then goes on from it,
+      # and the sequence that ends there last (the longer first). The ways
+      # from a node read different units, so at most one of them can match.
+      def trie_branches(node)
+        node[:children].map do |unit, child|
+          path = [unit]
+          while child[:children].size == 1 && !child[:terminal]
+            unit, child = child[:children].first
+            path << unit
+          end
+          bytes = @dir == :forward ? path.pack('C*') : path.reverse.join
+          lambda do |b|
+            read_str(b, bytes)
+            rest = trie_branches(child)
+            rest << ->(x) { x } if child[:terminal]
+            rest.size == 1 ? rest[0].call(b) : alt(b, rest)
+          end
         end
       end
 
