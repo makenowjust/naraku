@@ -29,6 +29,10 @@ module Naraku
       # (`NK_ERR_RECURSION_AT_SAME_POSITION`).
       ERR_RECURSION_AT_SAME_POSITION = 383
 
+      # The most nodes of the contents of a repetition, times its lower bound,
+      # whose mandatory iterations are read before its loop.
+      UNROLL_LIMIT = 16
+
       # The nodes that are sets under `(*class_sets)`.
       CLASS_SET_NODES = %i[char_class char_prop].freeze
 
@@ -555,6 +559,15 @@ module Naraku
         # An iteration that cannot match the empty string cannot end where it
         # began: the repetition does not check its iterations for emptiness.
         checks_empty = @nullable.nullable?(node[:child])
+        # Then the mandatory iterations of small contents are read before the
+        # loop, so that a position where the first one fails takes nothing
+        # more.
+        if !checks_empty && min.positive? && min * tree_size(node[:child]) <= UNROLL_LIMIT
+          min.times { block = build(node[:child], block) }
+          max -= min if max
+          min = 0
+          return block if max&.zero?
+        end
         index = @ir.new_repeat(min, max, checks_empty)
         # A repetition from 0 without an upper bound that does not check its
         # iterations has nothing to begin.
@@ -569,6 +582,16 @@ module Naraku
         end
         @ir.terminate(head, [:repeat, index, greedy, body, exit])
         exit
+      end
+
+      # The number of the nodes of a tree.
+      def tree_size(node)
+        return 0 if node.nil?
+
+        size = 1
+        %i[child yes_child no_child].each { size += tree_size(node[it]) }
+        node[:children]&.each { size += tree_size(it) }
+        size
       end
 
       def within(kind, entry, data)

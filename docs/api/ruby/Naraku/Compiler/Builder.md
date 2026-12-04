@@ -96,6 +96,17 @@ UNICODE_NEWLINE_CODES = [0x85, 0x2028, 0x2029].freeze
 
 Defined in `lib/naraku/compiler/builder.rb`.
 
+### `UNROLL_LIMIT`
+
+```ruby
+UNROLL_LIMIT = 16
+```
+
+The most nodes of the contents of a repetition, times its lower bound,
+whose mandatory iterations are read before its loop.
+
+Defined in `lib/naraku/compiler/builder.rb`.
+
 ## Class methods
 
 ### `.new`
