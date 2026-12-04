@@ -850,6 +850,10 @@ class ParserTest < Minitest::Test
   end
 
   def test_hex_escape_brace_errors
+    # In a name, as outside it.
+    assert_parse_error('\\p{\\x{110000}L}', 'code point is out of range', offset: 6, length: 6)
+    assert_parse_error('(?<a\\u{110000}>.)', 'code point is out of range', offset: 7, length: 6)
+    assert_parse_error('(?<a\\x{FFFF}>.)', 'invalid code point', offset: 7, length: 4, encoding: Naraku::Encoding::SHIFT_JIS)
     assert_parse_error('\x{}', 'empty braces of escape sequence', offset: 0, length: 4)
     assert_parse_error('\x{41', 'unterminated escape sequence of codes', offset: 0, length: 3)
     assert_parse_error('a\x{41 42', 'unterminated escape sequence of codes', offset: 1, length: 3)
@@ -2362,6 +2366,7 @@ class ParserTest < Minitest::Test
     assert_equal [['invalid hexadecimal digit in escape sequence', 'G']], light_errors('(\\u{G)|*')
     # In a name.
     assert_equal [['empty braces of escape sequence', '\\u{}']], light_errors('(?<a\\u{}b>.)\\k<ab>')
+    assert_equal [['code point is out of range', '110000']], light_errors('(?<a\\u{110000}b>.)\\k<ab>')
     # In an encoding without the codes of Unicode, the escape is read.
     assert_equal [['Unicode escape sequence in non-Unicode encoding', '\\u'], ['nothing to repeat', '*']],
                  light_errors('\\u{41 42}|*', encoding: Naraku::Encoding::SHIFT_JIS)

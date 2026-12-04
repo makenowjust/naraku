@@ -1108,6 +1108,30 @@ static nk_error_t lex_escaped_char_in_name(nk_parser_t* parser, int8_t width, nk
 }
 
 /**
+ * Appends the code of an escape (of `code_bytes`) to a name. A code that the
+ * encoding cannot have is an error with the span of the code, as outside a
+ * name; when the parser recovers from errors, it is given up, as the code of
+ * an escape in error (`GIVEN_UP_CODE`).
+ */
+static nk_error_t append_escaped_code_to_name(
+  nk_parser_t* parser,
+  nk_pbuf_t* out_name_buf,
+  uint32_t code,
+  const uint8_t* code_bytes,
+  const uint8_t* code_bytes_end
+) {
+  if (code == GIVEN_UP_CODE) {
+    return NK_SUCCESS;
+  }
+  nk_error_t err = ink_pbuf_append_code(&parser->arena, out_name_buf, parser->scheme, code);
+  if (err == NK_ERR_INVALID_CODE_POINT || err == NK_ERR_CODE_POINT_OUT_OF_RANGE) {
+    set_error_span(parser, code_bytes, code_bytes_end);
+    err = recover_from_error(parser, err);
+  }
+  return err;
+}
+
+/**
  * Reads, in a name, the codes of `\u...` and `\x{...}` (`escape_bytes` is
  * the `\`, followed by `code` of `width`, not consumed), appending them to the
  * name. `*out_is_handled` is false for the other escapes.
@@ -1160,11 +1184,9 @@ static nk_error_t lex_code_escape_in_name(
   *out_is_handled = true;
 
   while (true) {
-    if (escaped_code != GIVEN_UP_CODE) {
-      err = ink_pbuf_append_code(&parser->arena, out_name_buf, parser->scheme, escaped_code);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+    err = append_escaped_code_to_name(parser, out_name_buf, escaped_code, code_bytes, code_bytes_end);
+    if (err != NK_SUCCESS) {
+      return err;
     }
     if (!is_unclosed_brace) {
       return NK_SUCCESS;
@@ -1249,11 +1271,9 @@ static nk_error_t lex_name(
         return err;
       }
 
-      if (code != GIVEN_UP_CODE) {
-        err = ink_pbuf_append_code(&parser->arena, out_name_buf, parser->scheme, code);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+      err = append_escaped_code_to_name(parser, out_name_buf, code, escape_bytes, parser->pattern_bytes);
+      if (err != NK_SUCCESS) {
+        return err;
       }
 
       continue;
@@ -3266,11 +3286,9 @@ static nk_error_t lex_posix_char_class_name(
         return err;
       }
 
-      if (code != GIVEN_UP_CODE) {
-        err = ink_pbuf_append_code(&parser->arena, out_name_buf, parser->scheme, code);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+      err = append_escaped_code_to_name(parser, out_name_buf, code, escape_bytes, parser->pattern_bytes);
+      if (err != NK_SUCCESS) {
+        return err;
       }
 
       continue;
