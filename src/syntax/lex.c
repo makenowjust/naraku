@@ -1587,13 +1587,34 @@ static inline bool lex_escaped_char_type(uint32_t code, token_t* out_token) {
  * with a warning, or an error under `(*strict_escapes)`. The letters are kept
  * for new escapes.
  */
+static inline bool is_ascii_letter(uint32_t code) {
+  return ('A' <= code && code <= 'Z') || ('a' <= code && code <= 'z');
+}
+
+/**
+ * The error `err` of the option of `width` at the current position in a group
+ * (e.g., `(?z)`, `(?-a)`); when the parser recovers from errors, the option
+ * is skipped.
+ */
+static nk_error_t skip_group_option_in_error(nk_parser_t* parser, int8_t width, nk_error_t err) {
+  set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
+  err = recover_from_error(parser, err);
+  if (err == NK_SUCCESS) {
+    parser->pattern_bytes += width;
+  }
+  return err;
+}
+
 static nk_error_t lex_unknown_escape(nk_parser_t* parser, uint32_t code, token_t* out_token) {
   if (parser->strict_escapes) {
     set_error_span_to_current(parser, out_token->span_bytes);
-    return NK_ERR_UNKNOWN_ESCAPE;
+    nk_error_t err = recover_from_error(parser, NK_ERR_UNKNOWN_ESCAPE);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  } else {
+    report_warning(parser, NK_WARN_UNKNOWN_ESCAPE, out_token->span_bytes, parser->pattern_bytes);
   }
-
-  report_warning(parser, NK_WARN_UNKNOWN_ESCAPE, out_token->span_bytes, parser->pattern_bytes);
   out_token->type = TK_CODE;
   out_token->data.code.value = code;
   out_token->data.code.code_bytes = out_token->span_bytes;
@@ -1659,7 +1680,10 @@ static nk_error_t lex_char_prop_escape(nk_parser_t* parser, uint32_t code, token
 
   if (name_buf.bytes >= name_buf.bytes_end) {
     set_error_span_to_current(parser, out_token->span_bytes);
-    return NK_ERR_EMPTY_CHAR_PROP_NAME;
+    err = recover_from_error(parser, NK_ERR_EMPTY_CHAR_PROP_NAME);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
   }
 
   // The name is left as it is written (not looked up by the parser).
@@ -1699,7 +1723,10 @@ static nk_error_t lex_char_name_escape(nk_parser_t* parser, token_t* out_token) 
 
   if (name_buf.bytes >= name_buf.bytes_end) {
     set_error_span_to_current(parser, out_token->span_bytes);
-    return NK_ERR_EMPTY_CHAR_NAME;
+    err = recover_from_error(parser, NK_ERR_EMPTY_CHAR_NAME);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
   }
 
   out_token->type = TK_CHAR_NAME;
@@ -1959,12 +1986,20 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
     kind = SWITCH_STRICT_ESCAPES;
   } else {
     set_error_span(parser, name_bytes, name_bytes_end);
-    return NK_ERR_UNDEFINED_SWITCH;
+    nk_error_t err = recover_from_error(parser, NK_ERR_UNDEFINED_SWITCH);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    kind = SWITCH_UNDEFINED;
   }
 
   if (has_value && !ascii_word_equals(value, value_len, value_fits, "off")) {
     set_error_span(parser, value_bytes, close_bytes);
-    return NK_ERR_INVALID_SWITCH_VALUE;
+    nk_error_t err = recover_from_error(parser, NK_ERR_INVALID_SWITCH_VALUE);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    kind = SWITCH_UNDEFINED;
   }
 
   out_token->type = TK_SWITCH;
@@ -2415,6 +2450,13 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                 return NK_SUCCESS;
               }
 
+              default:
+                if (!is_ascii_letter(code)) {
+                  set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
+                  return NK_ERR_UNDEFINED_GROUP_OPTION;
+                }
+                // An undefined option (e.g., `(?z)`), found in the options.
+                NARAKU_FALLTHROUGH;
               case 'i':
               case 'm':
               case 'x':
@@ -2462,8 +2504,11 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                       break;
                     case 'd':
                       if (!is_positive) {
-                        set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
-                        return NK_ERR_NON_BOOLEAN_GROUP_OPTION;
+                        err = skip_group_option_in_error(parser, width, NK_ERR_NON_BOOLEAN_GROUP_OPTION);
+                        if (err != NK_SUCCESS) {
+                          return err;
+                        }
+                        break;
                       }
                       parser->pattern_bytes += width;
                       out_token->data.option.char_type_is_ascii_only = true;
@@ -2471,8 +2516,11 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                       break;
                     case 'a':
                       if (!is_positive) {
-                        set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
-                        return NK_ERR_NON_BOOLEAN_GROUP_OPTION;
+                        err = skip_group_option_in_error(parser, width, NK_ERR_NON_BOOLEAN_GROUP_OPTION);
+                        if (err != NK_SUCCESS) {
+                          return err;
+                        }
+                        break;
                       }
                       parser->pattern_bytes += width;
                       out_token->data.option.char_type_is_ascii_only = true;
@@ -2480,8 +2528,11 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                       break;
                     case 'u':
                       if (!is_positive) {
-                        set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
-                        return NK_ERR_NON_BOOLEAN_GROUP_OPTION;
+                        err = skip_group_option_in_error(parser, width, NK_ERR_NON_BOOLEAN_GROUP_OPTION);
+                        if (err != NK_SUCCESS) {
+                          return err;
+                        }
+                        break;
                       }
                       parser->pattern_bytes += width;
                       out_token->data.option.char_type_is_ascii_only = false;
@@ -2489,16 +2540,22 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                       break;
                     case 'S':
                       if (!is_positive) {
-                        set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
-                        return NK_ERR_NON_BOOLEAN_GROUP_OPTION;
+                        err = skip_group_option_in_error(parser, width, NK_ERR_NON_BOOLEAN_GROUP_OPTION);
+                        if (err != NK_SUCCESS) {
+                          return err;
+                        }
+                        break;
                       }
                       parser->pattern_bytes += width;
                       out_token->data.option.fold_flags |= NK_FOLD_SIMPLE;
                       break;
                     case 'F':
                       if (!is_positive) {
-                        set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
-                        return NK_ERR_NON_BOOLEAN_GROUP_OPTION;
+                        err = skip_group_option_in_error(parser, width, NK_ERR_NON_BOOLEAN_GROUP_OPTION);
+                        if (err != NK_SUCCESS) {
+                          return err;
+                        }
+                        break;
                       }
                       parser->pattern_bytes += width;
                       out_token->data.option.fold_flags &= (nk_fold_flag_t)~NK_FOLD_SIMPLE;
@@ -2512,8 +2569,11 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                       // the last one wins, an inner group replaces the outer one,
                       // and it cannot be negated. `D` is no tailoring.
                       if (!is_positive) {
-                        set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
-                        return NK_ERR_NON_BOOLEAN_GROUP_OPTION;
+                        err = skip_group_option_in_error(parser, width, NK_ERR_NON_BOOLEAN_GROUP_OPTION);
+                        if (err != NK_SUCCESS) {
+                          return err;
+                        }
+                        break;
                       }
                       parser->pattern_bytes += width;
                       out_token->data.option.fold_flags = with_fold_tailoring(
@@ -2547,18 +2607,21 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                       out_token->type = TK_OPTION;
                       return NK_SUCCESS;
                     default:
-                      set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
-                      return NK_ERR_UNDEFINED_GROUP_OPTION;
+                      if (!is_ascii_letter(code)) {
+                        set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
+                        return NK_ERR_UNDEFINED_GROUP_OPTION;
+                      }
+                      err = skip_group_option_in_error(parser, width, NK_ERR_UNDEFINED_GROUP_OPTION);
+                      if (err != NK_SUCCESS) {
+                        return err;
+                      }
+                      break;
                   }
                 }
 
                 set_error_span_to_current(parser, group_specifier_begin);
                 return NK_ERR_UNTERMINATED_GROUP;
               }
-
-              default:
-                set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
-                return NK_ERR_UNDEFINED_GROUP_OPTION;
             }
           }
         }
@@ -3329,11 +3392,15 @@ static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token
             nk_error_t err = name_to_posix_char_class(parser->scheme, name_buf.bytes, name_buf.bytes_end, &char_class);
             if (err == NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME) {
               set_error_span_to_current(parser, out_token->span_bytes);  // `[::]`
-              return err;
-            }
-            if (err != NK_SUCCESS) {
+            } else if (err != NK_SUCCESS) {
               parser->error_bytes = name_bytes_for_error_report;
               parser->error_bytes_end = name_bytes_end_for_error_report;
+            }
+            if (err == NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME || err == NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME) {
+              err = recover_from_error(parser, err);
+              char_class = NK_POSIX_CHAR_CLASS_ALNUM;  // any, for the class given up
+            }
+            if (err != NK_SUCCESS) {
               return err;
             }
 
@@ -3350,7 +3417,15 @@ static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token
           const uint8_t* bracket_end = find_posix_bracket_end(parser, colon_width, colon_code);
           if (bracket_end != NULL) {
             set_error_span(parser, out_token->span_bytes, bracket_end);
-            return NK_ERR_UNSUPPORTED_POSIX_BRACKET;
+            nk_error_t err = recover_from_error(parser, NK_ERR_UNSUPPORTED_POSIX_BRACKET);
+            if (err != NK_SUCCESS) {
+              return err;
+            }
+            parser->pattern_bytes = bracket_end;
+            out_token->type = TK_POSIX_CHAR_CLASS;  // any, for the bracket given up
+            out_token->data.posix_char_class.is_positive = true;
+            out_token->data.posix_char_class.char_class = NK_POSIX_CHAR_CLASS_ALNUM;
+            return NK_SUCCESS;
           }
         }
 

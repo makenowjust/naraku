@@ -2336,6 +2336,27 @@ class ParserTest < Minitest::Test
     assert_equal [['unterminated group name', '(?<']], light_errors('(?<a)b>)')
   end
 
+  def test_light_parser_reads_on_after_errors_in_escapes
+    assert_equal [['unknown escape sequence', '\\i'], ['unknown escape sequence', '\\o'], ['unmatched close parenthesis', ')']],
+                 light_errors('(*strict_escapes)\\i\\o)')
+    assert_equal [['empty character property name', '\\p{}'], ['empty character name', '\\N{}']], light_errors('\\p{}\\N{}')
+  end
+
+  def test_light_parser_reads_on_after_errors_in_options
+    assert_equal [['undefined switch', 'foo'], ['invalid switch value', 'on']], light_errors('(*foo)(*class_sets=on)')
+    # An option is skipped; an undefined one only if it is a letter.
+    assert_equal [['undefined group option', 'z'], ['group option is not boolean', 'a'],
+                  ['undefined group option', 'q'], ['group option is not boolean', 'u']],
+                 light_errors('(?iz-a:b)(?q)(?-u)')
+    assert_equal [['undefined group option', '+']], light_errors('(?i+a)')
+  end
+
+  def test_light_parser_reads_on_after_errors_in_posix_brackets
+    assert_equal [['invalid POSIX character class name', 'foo'], ['empty POSIX character class name', '[::]'],
+                  ['unsupported POSIX bracket expression', '[.a.]']],
+                 light_errors('[[:foo:][::][[.a.]]]')
+  end
+
   def test_light_parser_reads_on_after_errors_in_quantifiers
     assert_equal [['numbers in quantifier are out of order', '{3,2}'],
                   ['number in quantifier is too large', '99999999999'],

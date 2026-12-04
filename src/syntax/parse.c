@@ -631,6 +631,8 @@ static nk_error_t parse_switches(nk_parser_t* parser, token_t* tok) {
       case SWITCH_STRICT_ESCAPES:
         parser->strict_escapes = is_on;
         break;
+      case SWITCH_UNDEFINED:
+        break;
     }
 
     nk_error_t err = ink_lex(parser, tok);

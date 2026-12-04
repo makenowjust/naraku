@@ -56,6 +56,8 @@ typedef enum {
   SWITCH_CLASS_SETS,
   SWITCH_UNICODE_CONSISTENT,
   SWITCH_STRICT_ESCAPES,
+  // A switch given up after an error, when the parser recovers from errors.
+  SWITCH_UNDEFINED,
 } switch_kind_t;
 
 typedef struct {

@@ -186,7 +186,8 @@ static nk_error_t light_parse_char_class_item(light_parser_t* light, const token
       nk_error_t err = ink_encode_code_check(parser->scheme, tok->data.code.value);
       if (err != NK_SUCCESS) {
         set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
-        return err;
+        // After recovering, the code is not an end of a range to check.
+        return recover_from_error(parser, err);
       }
       out_item->has_code = true;
       out_item->code = tok->data.code.value;
@@ -446,6 +447,8 @@ static nk_error_t light_parse_switches(nk_parser_t* parser, token_t* tok) {
         break;
       case SWITCH_STRICT_ESCAPES:
         parser->strict_escapes = is_on;
+        break;
+      case SWITCH_UNDEFINED:
         break;
     }
 
