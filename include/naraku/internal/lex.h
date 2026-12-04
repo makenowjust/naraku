@@ -57,6 +57,7 @@ typedef enum {
   SWITCH_UNICODE_CONSISTENT,
   SWITCH_STRICT_ESCAPES,
   SWITCH_GRAPHEME_CLUSTER_BOUNDARIES,
+  SWITCH_STRICT_ASSERTION_QUANTIFIERS,
   SWITCH_CASE_FOLD,         // `(*case_fold=full)`, `(*case_fold=simple)`
   SWITCH_CASE_FOLD_LOCALE,  // `(*case_fold_locale=none)`, `tr`, `az`, `lt`, `ascii`
   // A switch given up after an error, when the parser recovers from errors.

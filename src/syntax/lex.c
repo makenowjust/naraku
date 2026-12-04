@@ -2316,6 +2316,8 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
     kind = SWITCH_STRICT_ESCAPES;
   } else if (ascii_word_equals(name, name_len, name_fits, "grapheme_cluster_boundaries")) {
     kind = SWITCH_GRAPHEME_CLUSTER_BOUNDARIES;
+  } else if (ascii_word_equals(name, name_len, name_fits, "strict_assertion_quantifiers")) {
+    kind = SWITCH_STRICT_ASSERTION_QUANTIFIERS;
   } else if (ascii_word_equals(name, name_len, name_fits, "case_fold")) {
     kind = SWITCH_CASE_FOLD;
   } else if (ascii_word_equals(name, name_len, name_fits, "case_fold_locale")) {

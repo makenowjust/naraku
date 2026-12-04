@@ -154,7 +154,7 @@ typedef enum nk_error {
   NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER = 350,
   /** A quantifier without an atom before it (e.g., `*a`, `a|*b`, `(?:*a)`). */
   NK_ERR_NOTHING_TO_REPEAT = 351,
-  /** A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`). */
+  /** A quantifier on an anchor or a lookaround under `(*strict_assertion_quantifiers)` (e.g., `^*`, `(?=a)*`). */
   NK_ERR_QUANTIFIED_ASSERTION = 352,
 
   // Errors related to groups:

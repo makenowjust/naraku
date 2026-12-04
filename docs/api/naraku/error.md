@@ -151,7 +151,7 @@ the pattern.
 - `NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` = 343: The property cannot be used here (cf. `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` of an input).
 - `NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER` = 350: The lower number of a range quantifier is larger than the upper one (e.g., `a{2,1}`).
 - `NK_ERR_NOTHING_TO_REPEAT` = 351: A quantifier without an atom before it (e.g., `*a`, `a|*b`, `(?:*a)`).
-- `NK_ERR_QUANTIFIED_ASSERTION` = 352: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
+- `NK_ERR_QUANTIFIED_ASSERTION` = 352: A quantifier on an anchor or a lookaround under `(*strict_assertion_quantifiers)` (e.g., `^*`, `(?=a)*`).
 - `NK_ERR_UNMATCHED_CLOSE_PARENTHESIS` = 360: `)` without a group to close (e.g., `a)`).
 - `NK_ERR_UNDEFINED_GROUP_OPTION` = 362: A letter that is not an option, after `(?` (e.g., `(?Q)`, `(?iQ)`).
 - `NK_ERR_UNTERMINATED_GROUP` = 363: A group is not closed: the pattern ends in its body or its head (e.g.,

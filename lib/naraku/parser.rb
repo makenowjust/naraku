@@ -17,6 +17,7 @@ module Naraku
       unicode_consistent = options.include?(:unicode_consistent) ? options[:unicode_consistent] : false
       strict_escapes = options.include?(:strict_escapes) ? options[:strict_escapes] : false
       grapheme_cluster_boundaries = options.include?(:grapheme_cluster_boundaries) ? options[:grapheme_cluster_boundaries] : false
+      strict_assertion_quantifiers = options.include?(:strict_assertion_quantifiers) ? options[:strict_assertion_quantifiers] : false
       range_quantifier_max_repetition_limit =
         options.include?(:range_quantifier_max_repetition_limit) ? options[:range_quantifier_max_repetition_limit] : DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION
       bare_back_ref_max_num_limit = options.include?(:bare_back_ref_max_num_limit) ? options[:bare_back_ref_max_num_limit] : DEFAULT_BARE_BACK_REF_MAX_NUM
@@ -43,6 +44,7 @@ module Naraku
           unicode_consistent,
           strict_escapes,
           grapheme_cluster_boundaries,
+          strict_assertion_quantifiers,
           range_quantifier_max_repetition_limit,
           bare_back_ref_max_num_limit,
           max_capture_num_limit,

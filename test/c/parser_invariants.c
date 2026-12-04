@@ -123,6 +123,7 @@ static const char* const FRAGMENTS[] = {
   "(*unicode_consistent)",
   "(*strict_escapes=off)",
   "(*grapheme_cluster_boundaries)",
+  "(*strict_assertion_quantifiers)",
   "--",
   "~~",
   "\\N{LATIN SMALL LETTER A}",
@@ -192,6 +193,7 @@ nk_parser_options_t test_parser_options(uint32_t bits) {
   options.unicode_consistent = (bits & 256) != 0;
   options.strict_escapes = (bits & 512) != 0;
   options.grapheme_cluster_boundaries = (bits & 1024) != 0;
+  options.strict_assertion_quantifiers = (bits & 2048) != 0;
   options.char_type_is_ascii_only = (bits & 16) != 0;
   options.posix_char_class_is_ascii_only = (bits & 32) != 0;
   options.case_fold.mode = (bits & 64) != 0 ? NK_CASE_FOLD_MODE_FULL : NK_CASE_FOLD_MODE_SIMPLE;
