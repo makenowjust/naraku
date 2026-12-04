@@ -377,13 +377,34 @@ static void set_error_span_to_next_char(nk_parser_t* parser) {
 
 // The largest numbers of the hexadecimal digits of a code in `\u{...}` (a
 // code point) and `\x{...}` (a code of the encoding).
+/**
+ * Gives up the code of an escape after an error, when the parser recovers
+ * from errors: the token or the name that takes the code
+ * (`take_given_up_code`) skips it. Every value of 32 bits can be the code of
+ * `\x{...}`, so no value marks it.
+ */
+static inline void give_up_code(nk_parser_t* parser, uint32_t* out_code) {
+  *out_code = 0;
+  parser->has_given_up_code = true;
+}
+
+/**
+ * Whether the code of the escape just read was given up (`give_up_code`), for
+ * the token or the name that takes it.
+ */
+static inline bool take_given_up_code(nk_parser_t* parser) {
+  bool has_given_up_code = parser->has_given_up_code;
+  parser->has_given_up_code = false;
+  return has_given_up_code;
+}
+
 #define UNICODE_ESCAPE_MAX_DIGITS 6
 #define HEX_ESCAPE_MAX_DIGITS 8
 
 /**
  * Goes on after an error `err` of an escape of a code, when the parser
  * recovers from errors: the escape is skipped up to the end of the error,
- * and its code is `GIVEN_UP_CODE`. Not in the braces of `\u{...}` or
+ * and its code is given up (`give_up_code`). Not in the braces of `\u{...}` or
  * `\x{...}`, which are left by their reader.
  */
 static nk_error_t recover_from_escape_error(nk_parser_t* parser, nk_error_t err, uint32_t* out_code) {
@@ -415,7 +436,7 @@ static nk_error_t recover_from_escape_error(nk_parser_t* parser, nk_error_t err,
   if (error_bytes_end != NULL && error_bytes_end > parser->pattern_bytes) {
     parser->pattern_bytes = error_bytes_end;
   }
-  *out_code = GIVEN_UP_CODE;
+  give_up_code(parser, out_code);
   return NK_SUCCESS;
 }
 
@@ -448,8 +469,8 @@ static nk_error_t skip_code_escape_brace(nk_parser_t* parser, bool* out_is_skipp
 /**
  * Goes on after an error `err` in the braces of `\u{...}` or `\x{...}` that
  * ends them (e.g., `\u{}`, `\u{4G}`), when the parser recovers from errors
- * and they are closed: the rest of them is skipped, and the code is
- * `GIVEN_UP_CODE`.
+ * and they are closed: the rest of them is skipped, and the code is given
+ * up (`give_up_code`).
  */
 static nk_error_t recover_from_code_escape_brace_error(
   nk_parser_t* parser,
@@ -475,7 +496,7 @@ static nk_error_t recover_from_code_escape_brace_error(
   if (err != NK_SUCCESS) {
     return err;
   }
-  *out_code = GIVEN_UP_CODE;
+  give_up_code(parser, out_code);
   *out_is_unclosed_brace = false;
   return NK_SUCCESS;
 }
@@ -553,7 +574,7 @@ static nk_error_t lex_code_escape_in_brace(
     if (err != NK_SUCCESS) {
       return err;
     }
-    *out_code = GIVEN_UP_CODE;
+    give_up_code(parser, out_code);
   }
   *out_code_bytes = code_begin;
   *out_code_bytes_end = parser->pattern_bytes;
@@ -650,7 +671,7 @@ static nk_error_t lex_unicode_escape(
       }
       *out_is_unclosed_brace = !is_skipped;
     }
-    *out_code = GIVEN_UP_CODE;
+    give_up_code(parser, out_code);
     return NK_SUCCESS;
   }
 
@@ -1013,7 +1034,7 @@ static nk_error_t lex_escape_bytes_impl(nk_parser_t* parser, const uint8_t* esca
 /**
  * Lexes an escape of bytes from `escape_bytes` (e.g., `\n`, `\xE3\x81\x82`,
  * `\C-a`) into the code of their character. When the parser recovers from
- * errors, an escape in error is given up (`GIVEN_UP_CODE`).
+ * errors, an escape in error is given up (`give_up_code`).
  */
 static nk_error_t lex_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, uint32_t* out_code) {
   nk_error_t err = lex_escape_bytes_impl(parser, escape_bytes, out_code);
@@ -1111,7 +1132,7 @@ static nk_error_t lex_escaped_char_in_name(nk_parser_t* parser, int8_t width, nk
  * Appends the code of an escape (of `code_bytes`) to a name. A code that the
  * encoding cannot have is an error with the span of the code, as outside a
  * name; when the parser recovers from errors, it is given up, as the code of
- * an escape in error (`GIVEN_UP_CODE`).
+ * an escape in error (`give_up_code`).
  */
 static nk_error_t append_escaped_code_to_name(
   nk_parser_t* parser,
@@ -1120,7 +1141,7 @@ static nk_error_t append_escaped_code_to_name(
   const uint8_t* code_bytes,
   const uint8_t* code_bytes_end
 ) {
-  if (code == GIVEN_UP_CODE) {
+  if (take_given_up_code(parser)) {
     return NK_SUCCESS;
   }
   nk_error_t err = ink_pbuf_append_code(&parser->arena, out_name_buf, parser->scheme, code);
@@ -1820,6 +1841,7 @@ static nk_error_t lex_pending_code_escape_in_brace(nk_parser_t* parser, token_t*
 
   out_token->type = TK_CODE;
   out_token->data.code.value = code;
+  out_token->data.code.is_given_up = take_given_up_code(parser);
   out_token->data.code.code_bytes = code_bytes;
   out_token->data.code.code_bytes_end = code_bytes_end;
   *out_is_handled = true;
@@ -1902,6 +1924,7 @@ static nk_error_t lex_unknown_escape(nk_parser_t* parser, uint32_t code, token_t
   }
   out_token->type = TK_CODE;
   out_token->data.code.value = code;
+  out_token->data.code.is_given_up = false;
   out_token->data.code.code_bytes = out_token->span_bytes;
   out_token->data.code.code_bytes_end = parser->pattern_bytes;
   return NK_SUCCESS;
@@ -2048,6 +2071,7 @@ static nk_error_t lex_common_escape(
 
       out_token->type = TK_CODE;
       out_token->data.code.value = escaped_code;
+      out_token->data.code.is_given_up = take_given_up_code(parser);
       out_token->data.code.code_bytes = code_bytes;
       out_token->data.code.code_bytes_end = code_bytes_end;
       *out_is_handled = true;
@@ -2086,6 +2110,7 @@ static nk_error_t lex_common_escape(
 
       out_token->type = TK_CODE;
       out_token->data.code.value = escaped_code;
+      out_token->data.code.is_given_up = take_given_up_code(parser);
       out_token->data.code.code_bytes = out_token->span_bytes;
       out_token->data.code.code_bytes_end = parser->pattern_bytes;
       *out_is_handled = true;
@@ -2112,6 +2137,7 @@ static nk_error_t lex_common_escape(
 
       out_token->type = TK_CODE;
       out_token->data.code.value = '\r';
+      out_token->data.code.is_given_up = false;
       out_token->data.code.code_bytes = out_token->span_bytes;
       out_token->data.code.code_bytes_end = parser->pattern_bytes;
       *out_is_handled = true;
@@ -2175,6 +2201,7 @@ static nk_error_t lex_escaped_token_common(
       }
       out_token->type = TK_CODE;
       out_token->data.code.value = escaped_code;
+      out_token->data.code.is_given_up = take_given_up_code(parser);
       out_token->data.code.code_bytes = code_bytes;
       out_token->data.code.code_bytes_end = code_bytes_end;
       return NK_SUCCESS;
@@ -2196,6 +2223,7 @@ static nk_error_t lex_escaped_token_common(
 
   out_token->type = TK_CODE;
   out_token->data.code.value = code;
+  out_token->data.code.is_given_up = false;
   out_token->data.code.code_bytes = out_token->span_bytes;
   out_token->data.code.code_bytes_end = parser->pattern_bytes;
   return NK_SUCCESS;

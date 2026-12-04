@@ -667,6 +667,9 @@ struct nk_parser {
   // pattern (the light parser, for `nk_prism_parse_regexp`), recording the
   // errors here in the order they are found (allocated from the arena).
   bool recovers_errors;
+  // Whether the escape of a code just read was given up after an error (only
+  // when recovering from errors): its code is not a code of the pattern.
+  bool has_given_up_code;
   nk_parser_error_t* errors;
   size_t errors_len;
   size_t errors_cap;

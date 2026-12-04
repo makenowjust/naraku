@@ -52,10 +52,6 @@ typedef enum {
   TK_POSIX_CHAR_CLASS,                 // e.g., `[:alnum:]`
 } token_type_t;
 
-// The code of an escape given up after an error, when the parser recovers
-// from errors (no code is this large).
-#define GIVEN_UP_CODE UINT32_MAX
-
 typedef enum {
   SWITCH_CLASS_SETS,
   SWITCH_UNICODE_CONSISTENT,
@@ -75,6 +71,9 @@ typedef struct {
     } literal;
     struct {
       uint32_t value;
+      // Whether the escape was given up after an error, when the parser
+      // recovers from errors (then `value` is no code).
+      bool is_given_up;
       const uint8_t* code_bytes;
       const uint8_t* code_bytes_end;
     } code;

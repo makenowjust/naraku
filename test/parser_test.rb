@@ -2360,6 +2360,9 @@ class ParserTest < Minitest::Test
                  light_errors('\\xE3\\x81|*')
     # Not an end of a range to check.
     assert_equal [['code point is out of range', '110000'], ['nothing to repeat', '*']], light_errors('[\\x{110000}-a]|*')
+    # Any code of 32 bits is a code, checked.
+    assert_equal [['code point is out of range', 'FFFFFFFF'], ['invalid hexadecimal digit in escape sequence', 'g']],
+                 light_errors('\\x{FFFFFFFF g}')
     # In the braces, a code too large is given up, and the codes after it are
     # read; the other errors give up the rest of them.
     assert_equal [['code point is out of range', '110000'], ['nothing to repeat', '*']],

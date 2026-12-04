@@ -971,6 +971,7 @@ struct nk_parser {
   const uint8_t* error_bytes;
   const uint8_t* error_bytes_end;
   bool recovers_errors;
+  bool has_given_up_code;
   nk_parser_error_t* errors;
   size_t errors_len;
   size_t errors_cap;

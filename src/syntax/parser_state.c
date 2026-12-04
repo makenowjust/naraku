@@ -61,6 +61,7 @@ nk_error_t ink_parser_init(
   out_parser->error_bytes = NULL;
   out_parser->error_bytes_end = NULL;
   out_parser->recovers_errors = false;
+  out_parser->has_given_up_code = false;
   out_parser->errors = NULL;
   out_parser->errors_len = 0;
   out_parser->errors_cap = 0;

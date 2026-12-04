@@ -190,7 +190,7 @@ static nk_error_t light_parse_char_class_item(light_parser_t* light, const token
     }
     case TK_CODE:
     {
-      if (tok->data.code.value == GIVEN_UP_CODE) {
+      if (tok->data.code.is_given_up) {
         return NK_SUCCESS;  // not an end of a range to check
       }
       nk_error_t err = ink_encode_code_check(parser->scheme, tok->data.code.value);
@@ -513,7 +513,7 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, b
       break;
     case TK_CODE:
     {
-      if (tok->data.code.value == GIVEN_UP_CODE) {
+      if (tok->data.code.is_given_up) {
         break;
       }
       nk_error_t err = ink_encode_code_check(parser->scheme, tok->data.code.value);
