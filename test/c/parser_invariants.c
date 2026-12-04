@@ -161,7 +161,7 @@ static void append_code(test_buf_t* buf, nk_scheme_t s, uint32_t code) {
   test_buf_append(buf, bytes, len);
 }
 
-static void random_pattern(const nk_encoding_t* enc, test_rng_t* rng, test_buf_t* buf) {
+void test_random_parser_pattern(const nk_encoding_t* enc, test_rng_t* rng, test_buf_t* buf) {
   nk_scheme_t s = enc->scheme;
   const test_codes_t* valid = test_valid_codes(s);
   buf->len = 0;
@@ -182,9 +182,8 @@ static void random_pattern(const nk_encoding_t* enc, test_rng_t* rng, test_buf_t
   }
 }
 
-static nk_parser_options_t random_options(test_rng_t* rng) {
+nk_parser_options_t test_parser_options(uint32_t bits) {
   nk_parser_options_t options = nk_parser_options_default();
-  uint32_t bits = test_rng_below(rng, 1u << 10);
   options.is_extended_mode = (bits & 1) != 0;
   options.is_ignore_case = (bits & 2) != 0;
   options.dot_allows_newline = (bits & 4) != 0;
@@ -203,6 +202,10 @@ static nk_parser_options_t random_options(test_rng_t* rng) {
     options.limits.max_parse_arena_size = 4096;
   }
   return options;
+}
+
+static nk_parser_options_t random_options(test_rng_t* rng) {
+  return test_parser_options(test_rng_below(rng, 1u << TEST_PARSER_OPTION_BITS));
 }
 
 // Checks that the warnings of `parser` are within the pattern of `n` bytes.
@@ -312,16 +315,11 @@ static void light_error(void* data, nk_error_t error, size_t offset, size_t leng
   }
 }
 
-// Compares the light parser with the parser and the resolution of the
-// references on a pattern.
-// Returns whether they were compared.
-static bool compare_light_parser(
-  const nk_encoding_t* enc,
-  const uint8_t* pattern,
-  size_t n,
-  nk_parser_options_t options,
-  const char* hex
-) {
+bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t n, nk_parser_options_t options) {
+  if (prism_encoding_of(enc) == NULL) {
+    return false;
+  }
+  const char* hex = test_hex(pattern, n);
   nk_parser_t full;
   if (nk_parser_init(enc, pattern, pattern + n, options, &full) != NK_SUCCESS) {
     CHECK(false, "init of %s", hex);
@@ -348,11 +346,13 @@ static bool compare_light_parser(
   if (full_err == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED || light_err == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED) {
     // The tree is not made by the light parser.
   } else {
-    // The warnings are of the lexer, which reads the same tokens.
+    // The warnings are of the lexer, which reads the same tokens; but the
+    // parser may have no room for one in the arena with the tree, and stop at
+    // an error of the pattern before it returns the failure of the warning.
     size_t full_len;
     nk_parser_warnings(&full, &full_len);
     CHECK(
-      record.same_warnings && record.warnings_len == full_len,
+      full.warnings_error != NK_SUCCESS || (record.same_warnings && record.warnings_len == full_len),
       "%s: the warnings (%zu and %zu of the light parser)",
       hex,
       full_len,
@@ -415,6 +415,51 @@ static bool compare_light_parser(
   return compared;
 }
 
+bool test_check_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t n, nk_parser_options_t options) {
+  const char* hex = test_hex(pattern, n);
+  bool parsed = false;
+  nk_parser_t parser;
+  nk_error_t err = nk_parser_init(enc, pattern, pattern + n, options, &parser);
+  if (!CHECK(err == NK_SUCCESS, "init of %s: %d", hex, (int)err)) {
+    return false;
+  }
+  nk_node_t* node = NULL;
+  err = nk_parser_parse(&parser, &node);
+  if (err == NK_SUCCESS) {
+    parsed = true;
+    CHECK(node != NULL || n == 0, "parse of %s: no tree", hex);
+    if (node != NULL) {
+      err = nk_parser_postprocess(&parser, node);
+    }
+  } else {
+    CHECK(node == NULL, "parse of %s: a tree with the error %d", hex, (int)err);
+  }
+  if (err != NK_SUCCESS) {
+    // An error of the pattern or of a limit (not of the memory or a bug),
+    // at a place within the pattern.
+    nk_error_category_t category = nk_error_category(err);
+    CHECK(
+      category == NK_ERROR_CATEGORY_PATTERN || category == NK_ERROR_CATEGORY_LIMIT,
+      "parse of %s: error %d (%s)",
+      hex,
+      (int)err,
+      err == NK_ERR_PARSER_BUG ? "a bug of the parser" : "not an error of the pattern or a limit"
+    );
+    CHECK(
+      parser.error_bytes == NULL ||
+        (parser.error_bytes >= pattern && parser.error_bytes <= pattern + n &&
+         parser.error_bytes_end >= parser.error_bytes && parser.error_bytes_end <= pattern + n),
+      "parse of %s: the place of the error %d is out of the pattern",
+      hex,
+      (int)err
+    );
+  }
+  check_warnings(&parser, n, hex);
+  // The tree is freed with the parser.
+  nk_parser_free(&parser);
+  return parsed;
+}
+
 static void test_light_parser(const void* arg) {
   (void)arg;
   test_rng_t rng = test_rng_new(0x6c69676874ULL);
@@ -427,13 +472,12 @@ static void test_light_parser(const void* arg) {
     do {
       enc = ENCODINGS[test_rng_below(&rng, (uint32_t)ENCODING_COUNT)];
     } while (prism_encoding_of(enc) == NULL);
-    random_pattern(enc, &rng, &buf);
+    test_random_parser_pattern(enc, &rng, &buf);
     uint8_t* pattern = test_xmalloc(buf.len);
     if (buf.len > 0) {
       memcpy(pattern, buf.bytes, buf.len);
     }
-    const char* hex = test_hex(pattern, buf.len);
-    if (compare_light_parser(enc, pattern, buf.len, random_options(&rng), hex)) {
+    if (test_check_light_parser(enc, pattern, buf.len, random_options(&rng))) {
       compared++;
     }
     free(pattern);
@@ -450,54 +494,14 @@ static void test_random_patterns(const void* arg) {
   size_t parsed = 0;
   for (size_t i = 0; i < patterns; i++) {
     const nk_encoding_t* enc = ENCODINGS[test_rng_below(&rng, (uint32_t)ENCODING_COUNT)];
-    random_pattern(enc, &rng, &buf);
+    test_random_parser_pattern(enc, &rng, &buf);
     uint8_t* pattern = test_xmalloc(buf.len);
     if (buf.len > 0) {
       memcpy(pattern, buf.bytes, buf.len);
     }
-    const char* hex = test_hex(pattern, buf.len);
-    nk_parser_options_t options = random_options(&rng);
-
-    nk_parser_t parser;
-    nk_error_t err = nk_parser_init(enc, pattern, pattern + buf.len, options, &parser);
-    if (!CHECK(err == NK_SUCCESS, "init of %s: %d", hex, (int)err)) {
-      free(pattern);
-      continue;
-    }
-    nk_node_t* node = NULL;
-    err = nk_parser_parse(&parser, &node);
-    if (err == NK_SUCCESS) {
+    if (test_check_parser(enc, pattern, buf.len, random_options(&rng))) {
       parsed++;
-      CHECK(node != NULL || buf.len == 0, "parse of %s: no tree", hex);
-      if (node != NULL) {
-        err = nk_parser_postprocess(&parser, node);
-      }
-    } else {
-      CHECK(node == NULL, "parse of %s: a tree with the error %d", hex, (int)err);
     }
-    if (err != NK_SUCCESS) {
-      // An error of the pattern or of a limit (not of the memory or a bug),
-      // at a place within the pattern.
-      nk_error_category_t category = nk_error_category(err);
-      CHECK(
-        category == NK_ERROR_CATEGORY_PATTERN || category == NK_ERROR_CATEGORY_LIMIT,
-        "parse of %s: error %d (%s)",
-        hex,
-        (int)err,
-        err == NK_ERR_PARSER_BUG ? "a bug of the parser" : "not an error of the pattern or a limit"
-      );
-      CHECK(
-        parser.error_bytes == NULL ||
-          (parser.error_bytes >= pattern && parser.error_bytes <= pattern + buf.len &&
-           parser.error_bytes_end >= parser.error_bytes && parser.error_bytes_end <= pattern + buf.len),
-        "parse of %s: the place of the error %d is out of the pattern",
-        hex,
-        (int)err
-      );
-    }
-    check_warnings(&parser, buf.len, hex);
-    // The tree is freed with the parser.
-    nk_parser_free(&parser);
     free(pattern);
   }
   CHECK(parsed > patterns / 50, "only %zu of %zu patterns are parsed", parsed, patterns);

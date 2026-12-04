@@ -357,4 +357,46 @@ size_t test_text_to_unicode(const nk_encoding_t* enc, const uint8_t* p, size_t n
 /** For the runner: frees the tables of test_unicode_to_text. */
 void test_free_normalization_tables(void);
 
+// ============================================================================
+//
+// The parser
+//
+// ============================================================================
+
+/** The number of the bits of the options of `test_parser_options`. */
+#define TEST_PARSER_OPTION_BITS 10
+
+/**
+ * The options of the parser from `bits` (the low `TEST_PARSER_OPTION_BITS`
+ * bits; parser_invariants.c): the flags of the modes and the switches, and
+ * small limits (to reach their errors).
+ */
+nk_parser_options_t test_parser_options(uint32_t bits);
+
+/**
+ * A random pattern of the encoding into `buf` (parser_invariants.c): the
+ * fragments of the syntax, characters of the encoding and random bytes.
+ */
+void test_random_parser_pattern(const nk_encoding_t* enc, test_rng_t* rng, test_buf_t* buf);
+
+/**
+ * Checks the parser on the pattern `pattern[0..n)` (parser_invariants.c), with
+ * CHECK: parsing and the stage after it end with success or with an error of
+ * the pattern or of a limit, at a place within the pattern, and the warnings
+ * are within the pattern. Returns whether the pattern is parsed.
+ */
+bool test_check_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t n, nk_parser_options_t options);
+
+/**
+ * Checks the light parser (`nk_prism_parse_regexp`) against the parser and the
+ * resolution of the references on the pattern `pattern[0..n)`
+ * (parser_invariants.c), with CHECK: the same error at the same place, the
+ * same warnings and the same table of the captures; reading on after the
+ * errors, the first error is the same, and the others are within the
+ * pattern and of the pattern or a limit. Returns whether they are compared
+ * (not when the encoding has no encoding for prism, or the tree is too large
+ * for the arena).
+ */
+bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t n, nk_parser_options_t options);
+
 #endif  // NARAKU_TEST_SUPPORT_H

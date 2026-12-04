@@ -3,7 +3,7 @@
  * texts and the names of the case files (test/cases): the sequences of code
  * points (`0044+0307`) and the quoted texts, written in the encodings (the
  * characters that an encoding has), and the names of the properties and of
- * the characters.
+ * the characters; and of the parser, random patterns of the tests in C.
  *
  * Usage: seeds OUTPUT_DIRECTORY   (run at the top of the repository)
  *
@@ -29,6 +29,7 @@
 #define MAX_TEXTS 800
 #define MAX_NAMES 1500
 #define ENCODINGS_PER_TEXT 3
+#define MAX_PARSER_PATTERNS 2000
 
 typedef struct {
   uint32_t codes[MAX_CODES];
@@ -375,6 +376,26 @@ static void write_name_seeds(const char* out_dir) {
   test_buf_free(&seed);
 }
 
+// parser: random patterns of the tests (`test_random_parser_pattern`), in
+// the encodings in turn (UTF-8 for one of four), with random options.
+static void write_parser_seeds(const char* out_dir) {
+  test_rng_t rng = test_rng_new(0x7365656473ULL);
+  test_buf_t pattern = {NULL, 0, 0};
+  test_buf_t seed = {NULL, 0, 0};
+  for (size_t index = 1; index <= MAX_PARSER_PATTERNS; index++) {
+    size_t e = index % 4 == 0 ? 2 : (index * 13) % test_encoding_count;
+    test_random_parser_pattern(test_encodings[e].encoding, &rng, &pattern);
+    uint32_t bits = test_rng_below(&rng, 1u << TEST_PARSER_OPTION_BITS);
+    uint8_t header[] = {(uint8_t)e, (uint8_t)(bits >> 8), (uint8_t)bits};
+    seed.len = 0;
+    test_buf_append(&seed, header, sizeof(header));
+    test_buf_append(&seed, pattern.bytes, pattern.len);
+    write_seed(out_dir, "parser", index, seed.bytes, seed.len);
+  }
+  test_buf_free(&pattern);
+  test_buf_free(&seed);
+}
+
 int main(int argc, char** argv) {
   if (argc != 2) {
     fprintf(stderr, "usage: %s OUTPUT_DIRECTORY\n", argv[0]);
@@ -384,6 +405,7 @@ int main(int argc, char** argv) {
   make_dir(argv[1]);
   write_text_seeds(argv[1]);
   write_name_seeds(argv[1]);
+  write_parser_seeds(argv[1]);
   printf("%zu texts and %zu names read; %zu seeds written to %s\n", text_count, name_count, written, argv[1]);
   for (size_t i = 0; i < name_count; i++) {
     free(names[i]);
