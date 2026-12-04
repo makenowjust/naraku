@@ -110,21 +110,22 @@ module EngineInsns
     #          REPEAT_END repeat, head, exit
     #   exit:
     #
-    # and is begun by REPEAT_INIT. The iterations up to the lower bound go
-    # into the body directly; the others are optional, begin with
-    # LOOP_ENTER, and are checked at REPEAT_END for emptiness.
+    # and is begun by REPEAT_INIT. Each iteration begins as LOOP_ENTER does;
+    # those after the lower bound are optional, and are checked at
+    # REPEAT_END for emptiness.
     insn(:repeat_init, { repeat: :repeat }, 'Begins a repetition: no iteration yet.'),
     insn(:repeat_greedy, { repeat: :repeat, exit: :label },
-         'Under the lower bound, moves to the body (the second instruction after). At the upper bound, moves to ' \
-         '`exit`. Otherwise, pushes a choice of `exit`, enters an optional iteration, and moves to the body.'),
+         'At the upper bound, moves to `exit`. Otherwise, pushes a choice of `exit` if the lower bound is reached, ' \
+         'enters an iteration as LOOP_ENTER does, and moves to the body (the second instruction after).'),
     insn(:repeat_lazy, { repeat: :repeat, exit: :label },
-         'Under the lower bound, moves to the body (the second instruction after). At the upper bound, moves to ' \
-         '`exit`. Otherwise, pushes a choice of the next instruction (LOOP_ENTER), and moves to `exit`.'),
+         'Under the lower bound, moves to the next instruction (LOOP_ENTER). At the upper bound, moves to `exit`. ' \
+         'Otherwise, pushes a choice of the next instruction, and moves to `exit`.'),
     insn(:loop_enter, { repeat: :repeat },
-         'Enters an optional iteration: records where it begins, for the check of an empty iteration.'),
+         'Enters an iteration: records where it begins, for the check of an empty iteration.'),
     insn(:repeat_end, { repeat: :repeat, head: :label, exit: :label },
-         'Ends an iteration. An optional one is checked for emptiness: if it made progress, or it is a mandatory ' \
-         'one, the repetition goes on at `head`; if it is empty, the repetition ends at `exit`; otherwise it fails.'),
+         'Ends an iteration. An optional one that ends where it began is taken and ends the repetition at `exit` ' \
+         'if the captures are those of when an iteration began at the position, one after another up to this ' \
+         'one. Otherwise, the repetition goes on at `head`.'),
 
     # Atomic groups
     insn(:atomic_begin, { atomic: :atomic }, 'Enters an atomic group: records the height of the stack of the choices.'),

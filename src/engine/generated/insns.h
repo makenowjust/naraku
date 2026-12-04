@@ -143,23 +143,24 @@ typedef enum {
   INK_OP_JUMP_IF_SET = 34,
   // REPEAT_INIT repeat (repeat): Begins a repetition: no iteration yet.
   INK_OP_REPEAT_INIT = 35,
-  // REPEAT_GREEDY repeat (repeat), exit (label): Under the lower bound,
-  // moves to the body (the second instruction after). At the upper bound,
-  // moves to `exit`. Otherwise, pushes a choice of `exit`, enters an
-  // optional iteration, and moves to the body.
+  // REPEAT_GREEDY repeat (repeat), exit (label): At the upper bound, moves
+  // to `exit`. Otherwise, pushes a choice of `exit` if the lower bound is
+  // reached, enters an iteration as LOOP_ENTER does, and moves to the body
+  // (the second instruction after).
   INK_OP_REPEAT_GREEDY = 36,
   // REPEAT_LAZY repeat (repeat), exit (label): Under the lower bound, moves
-  // to the body (the second instruction after). At the upper bound, moves to
-  // `exit`. Otherwise, pushes a choice of the next instruction (LOOP_ENTER),
-  // and moves to `exit`.
+  // to the next instruction (LOOP_ENTER). At the upper bound, moves to
+  // `exit`. Otherwise, pushes a choice of the next instruction, and moves to
+  // `exit`.
   INK_OP_REPEAT_LAZY = 37,
-  // LOOP_ENTER repeat (repeat): Enters an optional iteration: records where
-  // it begins, for the check of an empty iteration.
+  // LOOP_ENTER repeat (repeat): Enters an iteration: records where it
+  // begins, for the check of an empty iteration.
   INK_OP_LOOP_ENTER = 38,
   // REPEAT_END repeat (repeat), head (label), exit (label): Ends an
-  // iteration. An optional one is checked for emptiness: if it made
-  // progress, or it is a mandatory one, the repetition goes on at `head`; if
-  // it is empty, the repetition ends at `exit`; otherwise it fails.
+  // iteration. An optional one that ends where it began is taken and ends
+  // the repetition at `exit` if the captures are those of when an iteration
+  // began at the position, one after another up to this one. Otherwise, the
+  // repetition goes on at `head`.
   INK_OP_REPEAT_END = 39,
   // ATOMIC_BEGIN atomic (atomic): Enters an atomic group: records the height
   // of the stack of the choices.

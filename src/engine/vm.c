@@ -21,8 +21,8 @@
 //   entered;
 // - of each lookaround, the height of the stack of the choices and the
 //   position when it was entered;
-// - of each group, a mark for the check of an empty iteration (not undone by
-//   the trail).
+// - of each group, a mark and a value, for the check of an empty iteration
+//   (not undone by the trail).
 //
 // The instructions are dispatched by the addresses of their labels (token
 // threading) with GCC and Clang, and by a `switch` otherwise (or with
@@ -172,6 +172,8 @@ typedef struct {
   // position.
   size_t looks;
   size_t marks;
+  // Two for each group: a value of the group.
+  size_t virt;
   size_t total;
 } reg_layout_t;
 
@@ -179,8 +181,8 @@ static bool reg_layout(const ink_program_t* prog, reg_layout_t* layout) {
   size_t groups = prog->num_captures + 1;
   size_t reps = prog->num_repeats;
   if (
-    groups == 0 || groups > SIZE_MAX / 8 || reps > SIZE_MAX / 8 || prog->num_atomics > SIZE_MAX / 8 ||
-    prog->num_looks > SIZE_MAX / 8
+    groups == 0 || groups > SIZE_MAX / 16 || reps > SIZE_MAX / 16 || prog->num_atomics > SIZE_MAX / 16 ||
+    prog->num_looks > SIZE_MAX / 16
   ) {
     return false;
   }
@@ -192,7 +194,8 @@ static bool reg_layout(const ink_program_t* prog, reg_layout_t* layout) {
   layout->atomics = layout->loop_trail + reps;
   layout->looks = layout->atomics + prog->num_atomics;
   layout->marks = layout->looks + 2 * prog->num_looks;
-  layout->total = layout->marks + groups;
+  layout->virt = layout->marks + groups;
+  layout->total = layout->virt + 2 * groups;
   return layout->total <= SIZE_MAX / sizeof(size_t);
 }
 
@@ -231,14 +234,6 @@ char_before_at(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t
 static inline uint32_t char_before(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t pos) {
   size_t head;
   return char_before_at(s, ascii, str, len, pos, &head);
-}
-
-// The stages of the value of a group, in the order it goes forward in the
-// check of an empty iteration.
-enum { STAGE_UNSET, STAGE_NONEMPTY, STAGE_EMPTY };
-
-static inline int value_stage(size_t begin, size_t end) {
-  return begin == INK_UNSET ? STAGE_UNSET : begin != end ? STAGE_NONEMPTY : STAGE_EMPTY;
 }
 
 // Writes the case folding of `c` by `fold` to `out` (`NK_MAX_FOLD_LEN`
@@ -519,6 +514,7 @@ static nk_error_t run(
   // The groups seen in the check of an empty iteration: those marked with
   // `mark`, a new value for each check.
   size_t* marks = regs + layout->marks;
+  size_t* virt = regs + layout->virt;
   size_t mark = 0;
   // The stacks, in locals: a store to a register or a stack cannot change
   // them.
@@ -964,22 +960,25 @@ static nk_error_t run(
     uint32_t k = ARG(REPEAT_INIT, REPEAT);
     PUSH_TRAIL(TRAIL_COUNT, k, counts[k], 0, 0);
     counts[k] = 0;
+    // No iteration before: the check of an empty iteration does not read
+    // those of an earlier run of the repetition.
+    PUSH_TRAIL(TRAIL_LOOP, k, loop_pos[k], loop_trail[k], 0);
+    loop_pos[k] = INK_UNSET;
     NEXT();
   }
 
   INSN(REPEAT_GREEDY) {
     uint32_t k = ARG(REPEAT_GREEDY, REPEAT);
     const ink_repeat_t* rep = &prog->repeats[k];
-    if (counts[k] < rep->min) {
-      pc += 2;
-      DISPATCH();
+    if (counts[k] >= rep->min) {
+      if (counts[k] >= rep->max) {
+        STEP();
+        pc = insns + ARG(REPEAT_GREEDY, EXIT);
+        DISPATCH();
+      }
+      PUSH_CHOICE(ARG(REPEAT_GREEDY, EXIT), pos);
     }
-    if (counts[k] >= rep->max) {
-      STEP();
-      pc = insns + ARG(REPEAT_GREEDY, EXIT);
-      DISPATCH();
-    }
-    PUSH_CHOICE(ARG(REPEAT_GREEDY, EXIT), pos);
+    // LOOP_ENTER, without moving to it.
     PUSH_TRAIL(TRAIL_LOOP, k, loop_pos[k], loop_trail[k], 0);
     loop_pos[k] = pos;
     loop_trail[k] = ttop;
@@ -991,8 +990,7 @@ static nk_error_t run(
     uint32_t k = ARG(REPEAT_LAZY, REPEAT);
     const ink_repeat_t* rep = &prog->repeats[k];
     if (counts[k] < rep->min) {
-      pc += 2;
-      DISPATCH();
+      NEXT();
     }
     if (counts[k] < rep->max) {
       PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
@@ -1015,42 +1013,51 @@ static nk_error_t run(
     uint32_t k = ARG(REPEAT_END, REPEAT);
     const ink_repeat_t* rep = &prog->repeats[k];
     if (counts[k] >= rep->min && pos == loop_pos[k]) {
-      // An optional iteration that ends where it began. The value of each
-      // group entered in it when it began (that before its first entry in
-      // it) and its value now are compared: a value goes forward from unset
-      // to nonempty to empty. The iteration is a progress if a group went
-      // forward and none went back. Otherwise, it is taken and ends the
-      // repetition, but it fails if a group was empty at another position.
-      bool forward = false;
-      bool back = false;
-      bool failed = false;
+      // An optional iteration that ends where it began: it is taken and
+      // ends the repetition if the captures (the groups but the group 0) are
+      // those of when an iteration of the repetition began at the position,
+      // one after another up to this one.
+      //
+      // The trail is read back from its top. `virt` holds the value of each
+      // group before the changes read (for the groups marked with `mark`),
+      // and `diffs` the number of the groups whose value then is not the
+      // value now. Each iteration began after its TRAIL_LOOP entry, which
+      // holds where the one before it began.
       if (++mark == 0) {
         for (size_t i = 0; i <= prog->num_captures; i++) {
           marks[i] = 0;
         }
         mark = 1;
       }
-      for (size_t i = loop_trail[k] < ttop ? loop_trail[k] : ttop; i < ttop; i++) {
-        // Each entry read is a step, so that a limit bounds the time.
-        STEP();
-        const trail_t* e = &trail[i];
-        if (e->kind != TRAIL_CAPTURE_ENTER || marks[e->index] == mark) {
-          continue;
+      size_t diffs = 0;
+      size_t i = ttop;
+      size_t began = loop_trail[k] < ttop ? loop_trail[k] : ttop;
+      for (;;) {
+        while (i > began) {
+          // Each entry read is a step, so that a limit bounds the time.
+          STEP();
+          const trail_t* e = &trail[--i];
+          if ((e->kind != TRAIL_CAPTURE && e->kind != TRAIL_CAPTURE_ENTER) || e->index == 0) {
+            continue;
+          }
+          size_t n = e->index;
+          size_t* now = &caps[2 * n];
+          bool was = marks[n] == mark && (virt[2 * n] != now[0] || virt[2 * n + 1] != now[1]);
+          bool is = e->a != now[0] || e->b != now[1];
+          marks[n] = mark;
+          virt[2 * n] = e->a;
+          virt[2 * n + 1] = e->b;
+          diffs = diffs - was + is;
         }
-        size_t n = e->index;
-        marks[n] = mark;
-        int before = value_stage(e->a, e->b);
-        int now = value_stage(caps[2 * n], caps[2 * n + 1]);
-        forward = forward || now > before;
-        back = back || now < before;
-        failed = failed || (before == STAGE_EMPTY && e->b != pos);
-      }
-      if (!forward || back) {
-        if (failed) {
-          goto fail;
+        if (diffs == 0) {
+          pc = insns + ARG(REPEAT_END, EXIT);
+          DISPATCH();
         }
-        pc = insns + ARG(REPEAT_END, EXIT);
-        DISPATCH();
+        const trail_t* e = began > 0 ? &trail[began - 1] : NULL;
+        if (e == NULL || e->kind != TRAIL_LOOP || e->index != k || e->a != pos) {
+          break;
+        }
+        began = e->b < i ? e->b : i;
       }
     }
     if (rep->min != 0 || rep->max != INK_REPEAT_INFINITE) {

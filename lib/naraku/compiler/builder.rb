@@ -351,9 +351,7 @@ module Naraku
         min = node[:min]
         max = node[:max]
         index = @ir.new_repeat(min, max)
-        # A repetition from 0 without an upper bound does not count its
-        # iterations.
-        @ir.add_op(block, [:repeat_init, index]) unless min.zero? && max.nil?
+        @ir.add_op(block, [:repeat_init, index])
         head = @ir.new_block
         @ir.terminate(block, [:goto, head])
         body = @ir.new_block
