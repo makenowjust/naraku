@@ -98,6 +98,7 @@ ASCIIの文字だけの文字列は、どのASCII互換のエンコーディン�
 
 文字の性質 (文字タイプ、POSIXブラケット、`\p{...}`、case folding、文字の名前) は、charsetで決まります。
 Unicodeのエンコーディングのcharsetは、Unicodeの文字データベースのとおりです。
+Unicodeの文字データベースの版はRubyと同じで、いまはUnicode 18.0です。
 
 Unicodeでないエンコーディングはcharsetを2つ持ちます。
 
