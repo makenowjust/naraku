@@ -126,33 +126,15 @@ the pattern.
 - `NK_ERR_UNKNOWN_ESCAPE` = 312: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
   `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
   `NK_WARN_UNKNOWN_ESCAPE`.
-- `NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE` = 320: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
-  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
-  `NK_WARN_UNKNOWN_ESCAPE`.
-- `NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE` = 321: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
-  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
-  `NK_WARN_UNKNOWN_ESCAPE`.
-- `NK_ERR_INCOMPLETE_HEX_ESCAPE` = 322: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
-  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
-  `NK_WARN_UNKNOWN_ESCAPE`.
-- `NK_ERR_INCOMPLETE_META_ESCAPE` = 323: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
-  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
-  `NK_WARN_UNKNOWN_ESCAPE`.
-- `NK_ERR_INCOMPLETE_CONTROL_ESCAPE` = 324: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
-  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
-  `NK_WARN_UNKNOWN_ESCAPE`.
-- `NK_ERR_INVALID_META_ESCAPE_CODE` = 325: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
-  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
-  `NK_WARN_UNKNOWN_ESCAPE`.
-- `NK_ERR_INVALID_CONTROL_ESCAPE_CODE` = 326: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
-  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
-  `NK_WARN_UNKNOWN_ESCAPE`.
-- `NK_ERR_DUPLICATE_META_ESCAPE` = 327: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
-  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
-  `NK_WARN_UNKNOWN_ESCAPE`.
-- `NK_ERR_DUPLICATE_CONTROL_ESCAPE` = 328: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
-  `\pL`), under `(*strict_escapes)`. Otherwise it is the letter itself with
-  `NK_WARN_UNKNOWN_ESCAPE`.
+- `NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE` = 320
+- `NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE` = 321
+- `NK_ERR_INCOMPLETE_HEX_ESCAPE` = 322
+- `NK_ERR_INCOMPLETE_META_ESCAPE` = 323
+- `NK_ERR_INCOMPLETE_CONTROL_ESCAPE` = 324
+- `NK_ERR_INVALID_META_ESCAPE_CODE` = 325
+- `NK_ERR_INVALID_CONTROL_ESCAPE_CODE` = 326
+- `NK_ERR_DUPLICATE_META_ESCAPE` = 327
+- `NK_ERR_DUPLICATE_CONTROL_ESCAPE` = 328
 - `NK_ERR_TOO_LARGE_OCTAL_ESCAPE` = 329: An octal escape larger than a byte (e.g., `\400`).
 - `NK_ERR_INCOMPLETE_UNICODE_ESCAPE` = 330
 - `NK_ERR_EMPTY_CODE_ESCAPE_BRACE` = 331: No code in the braces (e.g., `\u{}`, `\x{ }`).
@@ -164,13 +146,13 @@ the pattern.
 - `NK_ERR_INVALID_CODE_POINT` = 335: A code that the encoding does not have as a character (e.g., a surrogate in a Unicode encoding).
 - `NK_ERR_CODE_POINT_OUT_OF_RANGE` = 336: A code beyond the codes of the encoding (e.g., U+110000), or of more than 8 digits.
 - `NK_ERR_UNTERMINATED_CHAR_PROP` = 340: `\p{...}` is not closed (e.g., `\p{L`).
-- `NK_ERR_EMPTY_CHAR_PROP_NAME` = 341: `\p{...}` is not closed (e.g., `\p{L`).
+- `NK_ERR_EMPTY_CHAR_PROP_NAME` = 341
 - `NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN` = 342: No property has the name (cf. `NK_ERR_INVALID_CHAR_PROP_NAME` of an input).
 - `NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` = 343: The property cannot be used here (cf. `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` of an input).
 - `NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER` = 350
 - `NK_ERR_NOTHING_TO_REPEAT` = 351
 - `NK_ERR_QUANTIFIED_ASSERTION` = 352: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
-- `NK_ERR_UNMATCHED_CLOSE_PARENTHESIS` = 360: A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`).
+- `NK_ERR_UNMATCHED_CLOSE_PARENTHESIS` = 360
 - `NK_ERR_UNDEFINED_GROUP_OPTION` = 362: A letter that is not an option, after `(?` (e.g., `(?Q)`, `(?iQ)`).
 - `NK_ERR_UNTERMINATED_GROUP` = 363: A group is not closed: the pattern ends in its body or its head (e.g.,
   `(a`, `(?#a`, `(?`, `(?i`, `(?(1)a`).
@@ -179,8 +161,7 @@ the pattern.
 - `NK_ERR_TOO_MANY_CONDITIONAL_BRANCHES` = 368: A conditional group has more than two branches (e.g., `(?(1)a|b|c)`).
 - `NK_ERR_INVALID_GROUP_NAME` = 370: A name that begins as a number but is not one (e.g., `\k<1x>`,
   `\k<-a>`), or a number in place of the name of a group (e.g., `(?<1>a)`).
-- `NK_ERR_EMPTY_GROUP_NAME` = 371: A name that begins as a number but is not one (e.g., `\k<1x>`,
-  `\k<-a>`), or a number in place of the name of a group (e.g., `(?<1>a)`).
+- `NK_ERR_EMPTY_GROUP_NAME` = 371
 - `NK_ERR_UNTERMINATED_GROUP_NAME` = 373: A name or a number in `<...>` or `'...'` is not closed (e.g., `(?<a`, `\k<1`).
 - `NK_ERR_INVALID_GROUP_NUMBER` = 374: A number that cannot refer to a group (e.g., `\k<0>`, `(?(0)a)`, `\k<-0>`).
 - `NK_ERR_UNDEFINED_GROUP` = 380: No group has the name or the number (e.g., `(a)\k<b>`, `(a)\2`, `(a)\k<-2>`).
@@ -189,10 +170,10 @@ the pattern.
 - `NK_ERR_RECURSION_AT_SAME_POSITION` = 383: Calls that may enter a group again at the same position and in the same
   direction (e.g., `(a|\g<1>)`, `(a?\g<1>|b)`, `(?<a>x(?<=(?=\g<a>)x))`).
 - `NK_ERR_KEEP_IN_LOOKBEHIND` = 410: `\K` in a lookbehind (e.g., `(?<=a\Kb)`).
-- `NK_ERR_UNTERMINATED_CHAR_CLASS` = 420: `\K` in a lookbehind (e.g., `(?<=a\Kb)`).
-- `NK_ERR_INVALID_CHAR_CLASS_RANGE` = 421: `\K` in a lookbehind (e.g., `(?<=a\Kb)`).
-- `NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER` = 422: `\K` in a lookbehind (e.g., `(?<=a\Kb)`).
-- `NK_ERR_EMPTY_CHAR_CLASS` = 423: `\K` in a lookbehind (e.g., `(?<=a\Kb)`).
+- `NK_ERR_UNTERMINATED_CHAR_CLASS` = 420
+- `NK_ERR_INVALID_CHAR_CLASS_RANGE` = 421
+- `NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER` = 422
+- `NK_ERR_EMPTY_CHAR_CLASS` = 423
 - `NK_ERR_EMPTY_CHAR_CLASS_OPERAND` = 424: An operand of a character class operator is empty (e.g., `[a&&]`).
 - `NK_ERR_MIXED_CHAR_CLASS_OPERATORS` = 425: Different operators of a character class without brackets (e.g., `[a--b&&c]` under `(*class_sets)`).
 - `NK_ERR_COMPLEMENT_OF_STRINGS` = 426: A negated set that may have strings (e.g., `[^\p{RGI_Emoji}]`,
@@ -201,12 +182,8 @@ the pattern.
 - `NK_ERR_CLASS_SETS_REQUIRED` = 427: Strings without `(*class_sets)`: a property of strings (e.g.,
   `\p{RGI_Emoji}`), or a named character sequence (e.g.,
   `\N{KEYCAP DIGIT ONE}`).
-- `NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME` = 430: Strings without `(*class_sets)`: a property of strings (e.g.,
-  `\p{RGI_Emoji}`), or a named character sequence (e.g.,
-  `\N{KEYCAP DIGIT ONE}`).
-- `NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME` = 431: Strings without `(*class_sets)`: a property of strings (e.g.,
-  `\p{RGI_Emoji}`), or a named character sequence (e.g.,
-  `\N{KEYCAP DIGIT ONE}`).
+- `NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME` = 430
+- `NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME` = 431
 - `NK_ERR_UNSUPPORTED_POSIX_BRACKET` = 432: A collating element or an equivalence class (e.g., `[[.a.]]`, `[[=a=]]`).
 - `NK_ERR_UNTERMINATED_SWITCH` = 440: A switch is not closed (e.g., `(*class_sets`).
 - `NK_ERR_UNDEFINED_SWITCH` = 441: No switch has the name (e.g., `(*foo)`).
@@ -220,17 +197,17 @@ the pattern.
 - `NK_ERR_INVALID_CHAR_NAME_IN_PATTERN` = 452: No character has the name (cf. `NK_ERR_INVALID_CHAR_NAME` of an input).
 - `NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN` = 453: A character of the name has no code in the charset (cf. `NK_ERR_CHAR_NAME_NOT_IN_ENCODING` of an input).
 - `NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN` = 454: The charset has no names of characters (the compat charset of a non-Unicode encoding).
-- `NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER` = 700: The charset has no names of characters (the compat charset of a non-Unicode encoding).
-- `NK_ERR_TOO_MANY_CAPTURE_GROUPS` = 701: The charset has no names of characters (the compat charset of a non-Unicode encoding).
-- `NK_ERR_TOO_LARGE_CAPTURE_NUMBER` = 702: The charset has no names of characters (the compat charset of a non-Unicode encoding).
-- `NK_ERR_TOO_LARGE_CAPTURE_DEPTH` = 703: The charset has no names of characters (the compat charset of a non-Unicode encoding).
-- `NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED` = 704: The charset has no names of characters (the compat charset of a non-Unicode encoding).
+- `NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER` = 700
+- `NK_ERR_TOO_MANY_CAPTURE_GROUPS` = 701
+- `NK_ERR_TOO_LARGE_CAPTURE_NUMBER` = 702
+- `NK_ERR_TOO_LARGE_CAPTURE_DEPTH` = 703
+- `NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED` = 704
 - `NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` = 705: An arena would exceed its size limit (e.g., the parser's arena for a huge pattern).
 - `NK_ERR_STACK_LIMIT_EXCEEDED` = 706: Parsing would use more stack than `max_stack_size` of the limits.
 - `NK_ERR_INVALID_BYTE_SEQUENCE` = 800: An invalid byte sequence in a string given to an encoding function.
 - `NK_ERR_UNSUPPORTED_ENCODING` = 801: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
-- `NK_ERR_INVALID_CHAR_PROP_NAME` = 810: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
-- `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` = 811: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
+- `NK_ERR_INVALID_CHAR_PROP_NAME` = 810
+- `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` = 811
 - `NK_ERR_INVALID_CHAR_NAME` = 820: No character or named character sequence has the name.
 - `NK_ERR_CHAR_NAME_NOT_IN_ENCODING` = 821: A character of the name has no code in the charset of the encoding.
 
@@ -395,18 +372,12 @@ Type representing a warning code.
 
 - `NK_WARN_UNKNOWN_ESCAPE` = 0: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
   `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
-- `NK_WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS` = 1: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
-  `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
-- `NK_WARN_LITERAL_HYPHEN_IN_CHAR_CLASS` = 2: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
-  `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
-- `NK_WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS` = 3: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
-  `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
-- `NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS` = 4: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
-  `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
-- `NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS` = 5: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
-  `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
-- `NK_WARN_REDUNDANT_GROUP_OPTION_MINUS` = 6: An escape of an ASCII letter or digit that has no meaning (e.g., `\i`,
-  `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
+- `NK_WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS` = 1
+- `NK_WARN_LITERAL_HYPHEN_IN_CHAR_CLASS` = 2
+- `NK_WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS` = 3
+- `NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS` = 4
+- `NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS` = 5
+- `NK_WARN_REDUNDANT_GROUP_OPTION_MINUS` = 6
 
 ## `nk_warning_t`
 

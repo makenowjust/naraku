@@ -874,11 +874,7 @@ Operations of case mapping.
   for the first character and downcase for the rest, except that a first
   character of Georgian Mtavruli (U+1C90..U+1CBF) is downcased to Mkhedruli
   (the rule capitalize-georgian-mtavruli-to-mkhedruli).
-- `NK_CASE_MAP_SWAPCASE` = 3: Ruby's String#capitalize (as onigenc_unicode_case_map of Ruby's
-  enc/unicode.c does it): titlecase
-  for the first character and downcase for the rest, except that a first
-  character of Georgian Mtavruli (U+1C90..U+1CBF) is downcased to Mkhedruli
-  (the rule capitalize-georgian-mtavruli-to-mkhedruli).
+- `NK_CASE_MAP_SWAPCASE` = 3
 - `NK_CASE_MAP_FOLD` = 4: Full case folding (`String#downcase(:fold)`).
 
 ## `nk_case_map_locale_t`

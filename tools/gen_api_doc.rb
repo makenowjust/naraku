@@ -5,7 +5,8 @@
 # `--internal`), as the compiler reads them: the declarations are found in the
 # syntax tree that clang dumps (`-Xclang -ast-dump=json`) and written as the
 # text of the header in their ranges (without comments), with the documentation comments
-# (`/** ... */`) that clang attaches to them and the values of the
+# (`/** ... */`) that clang attaches to them (of an enumerator, only the one
+# written for it) and the values of the
 # enumerators; the macros are the ones that the preprocessor keeps (`-E -dM`),
 # written as their definitions in the header, with the comments before them.
 # Nothing is written as clang prints it, so the output does not depend on the
@@ -55,7 +56,7 @@ end
 # The text of a documentation comment `/** ... */` (or `///` lines) without
 # its marks and the leading `*` of its lines.
 def comment_text(raw)
-  lines = raw.sub(%r{\A/\*\*}, '').sub(%r{\*/\z}, '').lines.map(&:rstrip)
+  lines = raw.sub(%r{\A/\*\*<?}, '').sub(%r{\*/\z}, '').lines.map(&:rstrip)
   lines = lines.map { it.sub(%r{\A\s*///\s?}, '').sub(/\A\s*\*( |\z)/, '').sub(/\A\s+\z/, '') }
   lines.shift while lines.first&.strip&.empty?
   lines.pop while lines.last&.strip&.empty?
@@ -63,16 +64,22 @@ def comment_text(raw)
   lines.join("\n").force_encoding(Encoding::UTF_8)
 end
 
-# The documentation comment around `offset` of `source` (an offset in the
-# comment, as clang gives it).
-def comment_at(source, offset)
+# The range of the documentation comment around `offset` of `source` (an
+# offset in the comment, as clang gives it).
+def comment_range_at(source, offset)
   start = source.rindex('/**', offset) || source.rindex('///', offset)
   return nil unless start
 
   finish = source.index('*/', start)
   return nil unless finish
 
-  comment_text(source[start...(finish + 2)])
+  start...(finish + 2)
+end
+
+# The documentation comment around `offset` of `source`.
+def comment_at(source, offset)
+  range = comment_range_at(source, offset)
+  range && comment_text(source[range])
 end
 
 # The location of a node in the file it is expanded in.
@@ -82,12 +89,32 @@ def location(node)
   [loc['file'], loc['offset'], node.dig('range', 'begin', 'expansionLoc', 'file') || node.dig('range', 'begin', 'file')]
 end
 
-def comment_of(node, source)
+def comment_offset(node)
   full = (node['inner'] || []).find { it['kind'] == 'FullComment' }
-  return nil unless full
+  full && (full.dig('loc', 'offset') || full.dig('range', 'begin', 'offset'))
+end
 
-  offset = full.dig('loc', 'offset') || full.dig('range', 'begin', 'offset')
+def comment_of(node, source)
+  offset = comment_offset(node)
   offset && comment_at(source, offset)
+end
+
+# The documentation comment of an enumerator: the one just before it (with
+# only spaces between them), or the one after it on its line (`/**< ... */`).
+# clang also gives an enumerator the comment of an enumerator before it, as
+# only `,` is between them.
+def enumerator_comment(member, source)
+  offset = comment_offset(member)
+  range = offset && comment_range_at(source, offset)
+  return nil unless range
+
+  member_offset = offset_of(member.dig('range', 'begin'))
+  own = if range.begin < member_offset
+          !source[range].start_with?('/**<') && source[range.end...member_offset].strip.empty?
+        else
+          !source[member_offset...range.begin].include?("\n")
+        end
+  own ? comment_text(source[range]) : nil
 end
 
 # The offset of a location in the file it is expanded in, and the offset of
@@ -146,7 +173,7 @@ def tag_fields(node, source)
     when 'EnumConstantDecl'
       value = constant_value(member) || next_value
       next_value = value + 1
-      [member['name'], value, comment_of(member, source)]
+      [member['name'], value, enumerator_comment(member, source)]
     end
   end
 end
