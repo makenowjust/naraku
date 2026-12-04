@@ -51,10 +51,10 @@ case_map UTF-8 capitalize 'აბგ' => 'აბგ'
 # Asomtavruli and Nuskhuri are not in the rule: the titlecase of Nuskhuri is Asomtavruli.
 case_map UTF-8 capitalize 'ႠႡ' => 'Ⴀⴁ'
 case_map UTF-8 capitalize 'ⴀⴁ' => 'Ⴀⴁ'
-# The Turkic tailoring.
-case_map UTF-8 capitalize 'II' tailoring=turkic => 'Iı'
-case_map UTF-8 capitalize 'İİ' tailoring=turkic => 'İi'
-case_map UTF-8 capitalize 'i' tailoring=turkic => 'İ'
+# The Turkic locale.
+case_map UTF-8 capitalize 'II' locale=turkic => 'Iı'
+case_map UTF-8 capitalize 'İİ' locale=turkic => 'İi'
+case_map UTF-8 capitalize 'i' locale=turkic => 'İ'
 
 # U+1CBB and U+1CBC are unassigned in the Mtavruli block: they do not change.
 case_map UTF-8 capitalize '᲻' => '᲻'
@@ -67,14 +67,14 @@ case_map UTF-8 fold 'ΐ' => 'ΐ'
 case_map UTF-8 fold 'Ꭰ' => 'Ꭰ'
 case_map UTF-8 fold 'İ' => 'i̇'
 
-# The tailorings.
-case_map UTF-8 upcase 'i' tailoring=turkic => 'İ'
-case_map UTF-8 downcase 'I' tailoring=turkic => 'ı'
-case_map UTF-8 downcase 'İ' tailoring=turkic => 'i'
-case_map UTF-8 fold 'I' tailoring=turkic => 'ı'
-case_map UTF-8 swapcase 'iI' tailoring=turkic => 'İı'
-case_map UTF-8 upcase 'äb' tailoring=ascii => 'äB'
-case_map UTF-8 upcase 'ä' tailoring=lithuanian => 'Ä'
+# The locales.
+case_map UTF-8 upcase 'i' locale=turkic => 'İ'
+case_map UTF-8 downcase 'I' locale=turkic => 'ı'
+case_map UTF-8 downcase 'İ' locale=turkic => 'i'
+case_map UTF-8 fold 'I' locale=turkic => 'ı'
+case_map UTF-8 swapcase 'iI' locale=turkic => 'İı'
+case_map UTF-8 upcase 'äb' locale=ascii => 'äB'
+case_map UTF-8 upcase 'ä' locale=lithuanian => 'Ä'
 
 # ---------------------------------------------------------------------------
 # The conditional mappings and the tailorings of the Unicode Standard, 3.13
@@ -102,39 +102,39 @@ case_map UTF-8 fold 'ΑΣ' => 'ασ'
 # After_I: the dot above after I is removed (I followed by the dot is not
 # Not_Before_Dot). Characters of a combining class other than 0 and 230 may
 # be between; one of the class 230 (Above) blocks them.
-case_map UTF-8 downcase 'İ' tailoring=turkic => 'i'
-case_map UTF-8 downcase 'İX' tailoring=turkic => 'ix'
-case_map UTF-8 downcase 'İ̖' tailoring=turkic => 'i̖'
-case_map UTF-8 downcase 'Í̇' tailoring=turkic => 'ı́̇'
-# Without the Turkic tailoring, nothing special.
+case_map UTF-8 downcase 'İ' locale=turkic => 'i'
+case_map UTF-8 downcase 'İX' locale=turkic => 'ix'
+case_map UTF-8 downcase 'İ̖' locale=turkic => 'i̖'
+case_map UTF-8 downcase 'Í̇' locale=turkic => 'ı́̇'
+# Without the Turkic locale, nothing special.
 case_map UTF-8 downcase 'İ' => 'i̇'
 # The case folding (CaseFolding.txt, status T).
-case_map UTF-8 fold 'Iİ' tailoring=turkic => 'ıi'
-case_map UTF-8 capitalize 'i' tailoring=turkic => 'İ'
+case_map UTF-8 fold 'Iİ' locale=turkic => 'ıi'
+case_map UTF-8 capitalize 'i' locale=turkic => 'İ'
 
 # More_Above: I, J and Į keep the dot before an accent above.
-case_map UTF-8 downcase 'Ì' tailoring=lithuanian => 'i̇̀'
-case_map UTF-8 downcase 'J́' tailoring=lithuanian => 'j̇́'
-case_map UTF-8 downcase 'Į̃' tailoring=lithuanian => 'į̇̃'
-case_map UTF-8 downcase 'I' tailoring=lithuanian => 'i'
-case_map UTF-8 downcase 'I̖' tailoring=lithuanian => 'i̖'
+case_map UTF-8 downcase 'Ì' locale=lithuanian => 'i̇̀'
+case_map UTF-8 downcase 'J́' locale=lithuanian => 'j̇́'
+case_map UTF-8 downcase 'Į̃' locale=lithuanian => 'į̇̃'
+case_map UTF-8 downcase 'I' locale=lithuanian => 'i'
+case_map UTF-8 downcase 'I̖' locale=lithuanian => 'i̖'
 # Ì, Í and Ĩ keep the dot.
-case_map UTF-8 downcase 'ÌÍĨ' tailoring=lithuanian => 'i̇̀i̇́i̇̃'
+case_map UTF-8 downcase 'ÌÍĨ' locale=lithuanian => 'i̇̀i̇́i̇̃'
 # After_Soft_Dotted: upcase removes the dot above after i and j.
-case_map UTF-8 upcase 'i̇' tailoring=lithuanian => 'I'
-case_map UTF-8 upcase 'j̖̇' tailoring=lithuanian => 'J̖'
-case_map UTF-8 upcase 'í̇' tailoring=lithuanian => 'Í̇'
-case_map UTF-8 upcase 'ȧ' tailoring=lithuanian => 'Ȧ'
+case_map UTF-8 upcase 'i̇' locale=lithuanian => 'I'
+case_map UTF-8 upcase 'j̖̇' locale=lithuanian => 'J̖'
+case_map UTF-8 upcase 'í̇' locale=lithuanian => 'Í̇'
+case_map UTF-8 upcase 'ȧ' locale=lithuanian => 'Ȧ'
 case_map UTF-8 upcase 'i̇' => 'İ'
 
 # The case folding of ASCII only.
-case_map UTF-8 fold 'AÀ' tailoring=ascii => 'aÀ'
-case_map ISO-8859-1 fold 41c0 tailoring=ascii => 61c0
-# The case folding with the Lithuanian tailoring is the default one.
-case_map UTF-8 fold 'Iİ' tailoring=lithuanian => 'ii̇'
-case_map_code UTF-8 fold 49 tailoring=lithuanian => 69
-# A value out of the tailorings.
-case_map UTF-8 downcase 'a' tailoring=4 => - read=0 error=invalid_casemap_tailoring
+case_map UTF-8 fold 'AÀ' locale=ascii => 'aÀ'
+case_map ISO-8859-1 fold 41c0 locale=ascii => 61c0
+# The case folding with the Lithuanian locale is the default one.
+case_map UTF-8 fold 'Iİ' locale=lithuanian => 'ii̇'
+case_map_code UTF-8 fold 49 locale=lithuanian => 69
+# A value out of the locales.
+case_map UTF-8 downcase 'a' locale=4 => - read=0 error=invalid_case_map_locale
 
 # The final sigma and capitalize continued over calls with a small buffer.
 case_map_pieces UTF-8 capitalize 'ΣΑΣ ΣΑΣ' cap=2 => 'Σας σας'
@@ -155,9 +155,9 @@ case_map UTF-8 upcase 'ß' cap=2 => 'SS' read=2 error=success modified=true
 case_map UTF-8 upcase 'aß' cap=2 => 'A' read=1 error=success modified=true
 
 # GB18030: the 1-byte `i` maps to the 4-byte `İ` (U+0130, the pointer 152 of
-# the four-byte codes) with the Turkic tailoring, within the bound.
-case_map GB18030 upcase 69 tailoring=turkic mode=consistent => 81309032 within_bound=true
-case_map GB18030 upcase 69 tailoring=turkic mode=consistent cap=3 => - read=0 no_room=true
+# the four-byte codes) with the Turkic locale, within the bound.
+case_map GB18030 upcase 69 locale=turkic mode=consistent => 81309032 within_bound=true
+case_map GB18030 upcase 69 locale=turkic mode=consistent cap=3 => - read=0 no_room=true
 
 # Invalid input: read up to the invalid character.
 case_map UTF-8 upcase 61ff62 => 'A' read=1 error=invalid_byte_sequence modified=true
@@ -184,16 +184,16 @@ case_map US-ASCII upcase 'a' => 'A'
 # The consistent charset of US-ASCII and ASCII-8BIT (the Unicode charset
 # limited to 0x00..0x7F): the bytes 0x80..0xFF of ASCII-8BIT stay, and a
 # mapping to a code above 0x7F falls back as in a mapped charset (the Turkic
-# `i` to `İ` falls back to the mapping without the tailoring, `I`).
+# `i` to `İ` falls back to the mapping without the locale, `I`).
 case_map ASCII-8BIT upcase e961 mode=consistent => e941
-case_map US-ASCII upcase 'i' tailoring=turkic mode=consistent => 'I'
-case_map US-ASCII downcase 'I' tailoring=turkic mode=consistent => 'i'
-case_map_code US-ASCII,ASCII-8BIT upcase 69 tailoring=turkic mode=consistent => 49
+case_map US-ASCII upcase 'i' locale=turkic mode=consistent => 'I'
+case_map US-ASCII downcase 'I' locale=turkic mode=consistent => 'i'
+case_map_code US-ASCII,ASCII-8BIT upcase 69 locale=turkic mode=consistent => 49
 case_map_code ASCII-8BIT upcase E9 mode=consistent => E9
 case_map ASCII-8BIT fold 'Kk' mode=consistent => 'kk'
-# The Turkic tailoring falls back to the ordinary mapping when İ and ı are not in the charset.
-case_map ISO-8859-1 upcase 'i' tailoring=turkic => 'I'
-case_map ISO-8859-1 downcase 'I' tailoring=turkic => 'i'
+# The Turkic locale falls back to the ordinary mapping when İ and ı are not in the charset.
+case_map ISO-8859-1 upcase 'i' locale=turkic => 'I'
+case_map ISO-8859-1 downcase 'I' locale=turkic => 'i'
 
 # ---------------------------------------------------------------------------
 # The consistent charsets of non-Unicode encodings: through the table from

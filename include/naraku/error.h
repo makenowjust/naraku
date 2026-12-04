@@ -62,7 +62,7 @@ typedef enum nk_error {
   //
   // ============================================================================
 
-  NK_ERR_INVALID_CASEMAP_TAILORING = 200,
+  NK_ERR_INVALID_CASE_MAP_LOCALE = 200,
   NK_ERR_INVALID_CASE_FOLD = 201,
   NK_ERR_INVALID_NORMALIZATION_FORM = 202,
 

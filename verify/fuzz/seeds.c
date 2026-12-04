@@ -603,11 +603,11 @@ static void write_text_seeds(const char* out_dir) {
       test_buf_append(&seed, text.bytes, text.len);
       write_seed(out_dir, "charset", index, seed.bytes, seed.len);
 
-      // case_map: the encoding, the mode, the operation and the tailoring (by turns), a seed.
+      // case_map: the encoding, the mode, the operation and the locale (by turns), a seed.
       seed.len = 0;
       uint8_t op = (uint8_t)(index % 5);
-      uint8_t tailoring = (uint8_t)((index / 5) % 4);
-      uint8_t case_map_header[] = {enc_byte, (uint8_t)(mode | op << 1 | tailoring << 4)};
+      uint8_t locale = (uint8_t)((index / 5) % 4);
+      uint8_t case_map_header[] = {enc_byte, (uint8_t)(mode | op << 1 | locale << 4)};
       test_buf_append(&seed, case_map_header, sizeof(case_map_header));
       put_u64(&seed, index);
       test_buf_append(&seed, text.bytes, text.len);

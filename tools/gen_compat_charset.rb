@@ -121,7 +121,7 @@ end
 section(:case_maps) do
   puts "static const ink_charset_case_map_t #{prefix}_CASE_MAPS[] = {"
   case_maps.each do |m|
-    op = "NK_CASEMAP_#{m.op.upcase}"
+    op = "NK_CASE_MAP_#{m.op.upcase}"
     option = "INK_CHARSET_CASE_MAP_OPTION_#{m.option.upcase}"
     puts "  {#{hex(m.code)}, #{op}, #{option}, #{m.to.size}, #{to_initializer(m.to)}},"
   end

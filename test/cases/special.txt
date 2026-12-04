@@ -52,8 +52,8 @@ case_map MacJapanese capitalize 85bf85ab mode=consistent => 85ab85bf
 case_map MacJapanese fold 85ad mode=consistent => 85c1
 case_map_code MacJapanese downcase 85AC mode=consistent => 85C0
 case_map_code MacJapanese capitalize 85BF mode=consistent => 85AB
-# The Turkic tailoring falls back to the ordinary mapping ("xııı" is not a code).
-case_map MacJapanese downcase 85ab tailoring=turkic mode=consistent => 85bf
+# The Turkic locale falls back to the ordinary mapping ("xııı" is not a code).
+case_map MacJapanese downcase 85ab locale=turkic mode=consistent => 85bf
 # The compat charset (Shift_JIS's) keeps them.
 case_map MacJapanese upcase 85bf => 85bf
 # A sequence without a partner stays: 0x865D "TB" (cased, no "tb").

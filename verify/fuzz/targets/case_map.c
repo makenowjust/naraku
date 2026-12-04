@@ -5,7 +5,7 @@
  * output is that of the text before it; `modified` tells whether the output
  * differs from the input; the mapping continued over calls into outputs of
  * random sizes (down to none: `no_room`, then the bound of a character) gives
- * the same output; and without a tailoring, the output is the mappings of the
+ * the same output; and without a locale, the output is the mappings of the
  * codes (`nk_encoding_case_map_code`) when no code depends on the codes
  * around it (but Σ, by Final_Sigma). And in an encoding of Unicode codes,
  * the output is the mapping of the same characters in UTF-32 (whose ASCII
@@ -15,7 +15,7 @@
  *
  * - byte 0: the encoding (`test_encodings`, modulo their number);
  * - byte 1: bit 0, the mode (compat or consistent); bits 1..3, the operation
- *   (modulo 5); bits 4..6, the tailoring (modulo 5: 4 is an invalid one);
+ *   (modulo 5); bits 4..6, the locale (modulo 5: 4 is an invalid one);
  * - bytes 2..9: the seed of the sizes of the outputs (big endian);
  * - the rest: the text, at most 1024 bytes.
  */
@@ -47,8 +47,8 @@ static size_t codes_of(nk_scheme_t s, const uint8_t* p, size_t n, uint32_t** out
 static void check_as_utf_32(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
-  nk_casemap_op_t op,
-  nk_casemap_tailoring_t tailoring,
+  nk_case_map_op_t op,
+  nk_case_map_locale_t locale,
   const uint8_t* src,
   size_t n
 ) {
@@ -67,12 +67,12 @@ static void check_as_utf_32(
     size_t utf_32_bound = nk_encoding_case_map_bound(&nk_encoding_utf_32le, op, utf_32.len);
     uint8_t* out = test_xmalloc(bound + 1);
     uint8_t* utf_32_out = test_xmalloc(utf_32_bound + 1);
-    nk_casemap_t r = nk_encoding_case_map(enc, m, op, tailoring, NULL, src, n, out, bound);
-    nk_casemap_t u = nk_encoding_case_map(
+    nk_case_map_t r = nk_encoding_case_map(enc, m, op, locale, NULL, src, n, out, bound);
+    nk_case_map_t u = nk_encoding_case_map(
       &nk_encoding_utf_32le,
       NK_CHARSET_COMPAT,
       op,
-      tailoring,
+      locale,
       NULL,
       utf_32.bytes,
       utf_32.len,
@@ -109,8 +109,8 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   const test_encoding_t* te = fuzz_encoding(&in);
   uint8_t options = fuzz_byte(&in);
   nk_charset_mode_t m = (options & 1) ? NK_CHARSET_CONSISTENT : NK_CHARSET_COMPAT;
-  nk_casemap_op_t op = (nk_casemap_op_t)(((options >> 1) & 7) % 5);
-  nk_casemap_tailoring_t tailoring = (nk_casemap_tailoring_t)(((options >> 4) & 7) % 5);
+  nk_case_map_op_t op = (nk_case_map_op_t)(((options >> 1) & 7) % 5);
+  nk_case_map_locale_t locale = (nk_case_map_locale_t)(((options >> 4) & 7) % 5);
   uint64_t seed = fuzz_u64(&in);
   size_t n;
   const uint8_t* text = fuzz_rest(&in, MAX_TEXT, &n);
@@ -118,10 +118,10 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   fuzz_begin();
   charset_unit_t unit = fuzz_charset_unit(te, m);
   uint8_t* src = fuzz_copy(text, n, 0);
-  test_check_case_map_text(&unit, op, tailoring, src, n, seed);
+  test_check_case_map_text(&unit, op, locale, src, n, seed);
   bool unicode_codes = (nk_scheme_info(te->encoding->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
-  if (unicode_codes && tailoring <= NK_CASEMAP_TAILORING_LITHUANIAN) {
-    check_as_utf_32(te->encoding, m, op, tailoring, src, n);
+  if (unicode_codes && locale <= NK_CASE_MAP_LOCALE_ASCII) {
+    check_as_utf_32(te->encoding, m, op, locale, src, n);
   }
   fuzz_free_copy(src, 0);
   fuzz_end(unit.name);

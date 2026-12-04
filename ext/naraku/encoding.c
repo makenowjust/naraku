@@ -273,19 +273,19 @@ static VALUE encoding_fold(VALUE self, VALUE code, VALUE case_fold, VALUE mode) 
   return codes_to_array(folded, len);
 }
 
-// Returns `[read, written_bytes, error, modified, state]` (`state` is the bits of `nk_casemap_state_t`).
-static VALUE encoding_case_map(VALUE self, VALUE op, VALUE tailoring, VALUE bytes, VALUE cap, VALUE mode, VALUE state) {
+// Returns `[read, written_bytes, error, modified, state]` (`state` is the bits of `nk_case_map_state_t`).
+static VALUE encoding_case_map(VALUE self, VALUE op, VALUE locale, VALUE bytes, VALUE cap, VALUE mode, VALUE state) {
   StringValue(bytes);
   size_t capacity =
-    NIL_P(cap) ? nk_encoding_case_map_bound(naraku_encoding_get(self), (nk_casemap_op_t)NUM2INT(op), BYTES_LEN(bytes))
+    NIL_P(cap) ? nk_encoding_case_map_bound(naraku_encoding_get(self), (nk_case_map_op_t)NUM2INT(op), BYTES_LEN(bytes))
                : NUM2SIZET(cap);
   VALUE out = rb_str_buf_new((long)(capacity > 0 ? capacity : 1));
-  nk_casemap_state_t st = {.bits = NUM2UINT(state)};
-  nk_casemap_t r = nk_encoding_case_map(
+  nk_case_map_state_t st = {.bits = NUM2UINT(state)};
+  nk_case_map_t r = nk_encoding_case_map(
     naraku_encoding_get(self),
     get_mode(mode),
-    (nk_casemap_op_t)NUM2INT(op),
-    (nk_casemap_tailoring_t)NUM2INT(tailoring),
+    (nk_case_map_op_t)NUM2INT(op),
+    (nk_case_map_locale_t)NUM2INT(locale),
     &st,
     BYTES_PTR(bytes),
     BYTES_LEN(bytes),
@@ -304,16 +304,16 @@ static VALUE encoding_case_map(VALUE self, VALUE op, VALUE tailoring, VALUE byte
 }
 
 static VALUE encoding_case_map_bound(VALUE self, VALUE op, VALUE n) {
-  return SIZET2NUM(nk_encoding_case_map_bound(naraku_encoding_get(self), (nk_casemap_op_t)NUM2INT(op), NUM2SIZET(n)));
+  return SIZET2NUM(nk_encoding_case_map_bound(naraku_encoding_get(self), (nk_case_map_op_t)NUM2INT(op), NUM2SIZET(n)));
 }
 
-static VALUE encoding_case_map_code(VALUE self, VALUE op, VALUE tailoring, VALUE code, VALUE mode) {
-  uint32_t codes[NK_MAX_CASEMAP_LEN];
+static VALUE encoding_case_map_code(VALUE self, VALUE op, VALUE locale, VALUE code, VALUE mode) {
+  uint32_t codes[NK_MAX_CASE_MAP_LEN];
   size_t len = nk_encoding_case_map_code(
     naraku_encoding_get(self),
     get_mode(mode),
-    (nk_casemap_op_t)NUM2INT(op),
-    (nk_casemap_tailoring_t)NUM2INT(tailoring),
+    (nk_case_map_op_t)NUM2INT(op),
+    (nk_case_map_locale_t)NUM2INT(locale),
     NUM2UINT(code),
     codes
   );

@@ -141,26 +141,26 @@ module Naraku
     end
 
     CASE_MAP_OPS = { upcase: 0, downcase: 1, capitalize: 2, swapcase: 3, fold: 4 }.freeze
-    CASE_MAP_TAILORINGS = { ascii: 1, turkic: 2, lithuanian: 3 }.freeze
+    CASE_MAP_LOCALES = { turkic: 1, lithuanian: 2, ascii: 3 }.freeze
 
-    # The tailoring (`nk_casemap_tailoring_t`) of the options: none or one of
+    # The locale (`nk_case_map_locale_t`) of the options: none or one of
     # `:ascii`, `:turkic` and `:lithuanian`.
-    def self.case_map_tailoring(options)
-      raise ArgumentError, "one tailoring at most: #{options}" if options.size > 1
+    def self.case_map_locale(options)
+      raise ArgumentError, "one locale at most: #{options}" if options.size > 1
 
-      options.empty? ? 0 : CASE_MAP_TAILORINGS.fetch(options.first)
+      options.empty? ? 0 : CASE_MAP_LOCALES.fetch(options.first)
     end
 
     # Returns `[read, written_bytes, error, modified, state]`. `cap` defaults to
-    # the bound. `state` (the bits of `nk_casemap_state_t`) continues a mapping.
+    # the bound. `state` (the bits of `nk_case_map_state_t`) continues a mapping.
     def case_map(op, bytes, *options, cap: nil, mode: :compat, state: 0)
-      _case_map(CASE_MAP_OPS.fetch(op), Encoding.case_map_tailoring(options), bytes.b, cap, MODES.fetch(mode), state)
+      _case_map(CASE_MAP_OPS.fetch(op), Encoding.case_map_locale(options), bytes.b, cap, MODES.fetch(mode), state)
     end
 
     def case_map_bound(op, n) = _case_map_bound(CASE_MAP_OPS.fetch(op), n)
 
     def case_map_code(op, code, *options, mode: :compat)
-      _case_map_code(CASE_MAP_OPS.fetch(op), Encoding.case_map_tailoring(options), code, MODES.fetch(mode))
+      _case_map_code(CASE_MAP_OPS.fetch(op), Encoding.case_map_locale(options), code, MODES.fetch(mode))
     end
 
     # Returns `[[folded, codes], ...]`, one per class of case folding.

@@ -222,8 +222,8 @@ case_map ISO-8859-9,Windows-1254 fold dd mode=consistent => dd
 # does not match it (a contradiction in Onigmo). Naraku answers no to both.
 has Windows-1251 09 Print => false
 
-# Windows-1257 has no İ and ı, so the Turkic tailoring falls back to the
+# Windows-1257 has no İ and ı, so the Turkic locale falls back to the
 # ordinary mapping (Onigmo's windows_1257.c uses the bytes of ISO-8859-3,
 # 0xA9 © and 0xB9 ¹).
-case_map Windows-1257 downcase 'I' tailoring=turkic => 'i'
-case_map Windows-1257 upcase 'i' tailoring=turkic => 'I'
+case_map Windows-1257 downcase 'I' locale=turkic => 'i'
+case_map Windows-1257 upcase 'i' locale=turkic => 'I'

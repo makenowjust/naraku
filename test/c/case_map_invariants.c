@@ -9,18 +9,18 @@
  *   sizes gives the same output and the same `modified`: an output too small
  *   for the next character takes nothing (`no_room` for the first one), and
  *   the bound of a character is enough.
- * - Without a tailoring, the output is the concatenation of the mappings of
+ * - Without a locale, the output is the concatenation of the mappings of
  *   the codes (`nk_encoding_case_map_code`; the first by the operation, the
  *   others by downcase for capitalize), where Σ of Unicode becomes the final ς
  *   by the definition of Final_Sigma; the strings with another code whose
  *   mapping depends on the codes around it are not compared.
  * - A string with an invalid character is read up to it, with
  *   `NK_ERR_INVALID_BYTE_SEQUENCE`, and the output is that of the text before
- *   it. An invalid tailoring reads nothing.
+ *   it. An invalid locale reads nothing.
  *
  * And the simple mappings of the Unicode charset (`ink_unicode_case_simple_map`)
  * are the same as its case mapping (`ink_charset_unicode_case_map`) for every
- * code that has one, operation and tailoring that they are taken for.
+ * code that has one, operation and locale that they are taken for.
  */
 
 #include "test_support.h"
@@ -35,7 +35,7 @@
 
 static const char* const OP_NAMES[] = {"upcase", "downcase", "capitalize", "swapcase", "fold"};
 
-// Code points around the conditional mappings and the tailorings, used when
+// Code points around the conditional mappings and the locales, used when
 // the codes are Unicode code points.
 static const uint32_t UNICODE_CONTEXT_CODES[] = {
   0x0049, 0x0069, 0x004A, 0x006A, 0x0130, 0x0131, 0x012E, 0x00CC, 0x00CD, 0x0128, 0x03A3, 0x03C3,
@@ -54,9 +54,9 @@ typedef struct {
 } code_pool_t;
 
 static size_t
-map_text(const charset_unit_t* unit, nk_casemap_op_t op, const uint8_t* src, size_t n, uint8_t* dst, size_t cap) {
-  nk_casemap_t r =
-    nk_encoding_case_map(unit->encoding, unit->mode, op, NK_CASEMAP_TAILORING_NONE, NULL, src, n, dst, cap);
+map_text(const charset_unit_t* unit, nk_case_map_op_t op, const uint8_t* src, size_t n, uint8_t* dst, size_t cap) {
+  nk_case_map_t r =
+    nk_encoding_case_map(unit->encoding, unit->mode, op, NK_CASE_MAP_LOCALE_NONE, NULL, src, n, dst, cap);
   return r.error == NK_SUCCESS && r.read == n ? r.written : (size_t)-1;
 }
 
@@ -70,9 +70,9 @@ static bool is_contextual(const charset_unit_t* unit, uint32_t code) {
   uint8_t together[64];
   uint8_t alone_a[64];
   uint8_t alone_c[64];
-  size_t together_len = map_text(unit, NK_CASEMAP_DOWNCASE, src, a_len + c_len, together, sizeof(together));
-  size_t a_out = map_text(unit, NK_CASEMAP_DOWNCASE, src, a_len, alone_a, sizeof(alone_a));
-  size_t c_out = map_text(unit, NK_CASEMAP_DOWNCASE, src + a_len, c_len, alone_c, sizeof(alone_c));
+  size_t together_len = map_text(unit, NK_CASE_MAP_DOWNCASE, src, a_len + c_len, together, sizeof(together));
+  size_t a_out = map_text(unit, NK_CASE_MAP_DOWNCASE, src, a_len, alone_a, sizeof(alone_a));
+  size_t c_out = map_text(unit, NK_CASE_MAP_DOWNCASE, src + a_len, c_len, alone_c, sizeof(alone_c));
   if (together_len == (size_t)-1 || a_out == (size_t)-1 || c_out == (size_t)-1) {
     return true;
   }
@@ -118,11 +118,11 @@ static void make_pool(const charset_unit_t* unit, code_pool_t* pool, test_rng_t*
   size_t changing_target = pool->count + 48;
   for (size_t tries = 0; tries < 200000 && pool->count < changing_target; tries++) {
     uint32_t code = valid->codes[test_rng_below(rng, (uint32_t)valid->count)];
-    uint32_t up[NK_MAX_CASEMAP_LEN];
-    uint32_t down[NK_MAX_CASEMAP_LEN];
-    size_t up_n = nk_encoding_case_map_code(enc, unit->mode, NK_CASEMAP_UPCASE, NK_CASEMAP_TAILORING_NONE, code, up);
+    uint32_t up[NK_MAX_CASE_MAP_LEN];
+    uint32_t down[NK_MAX_CASE_MAP_LEN];
+    size_t up_n = nk_encoding_case_map_code(enc, unit->mode, NK_CASE_MAP_UPCASE, NK_CASE_MAP_LOCALE_NONE, code, up);
     size_t down_n =
-      nk_encoding_case_map_code(enc, unit->mode, NK_CASEMAP_DOWNCASE, NK_CASEMAP_TAILORING_NONE, code, down);
+      nk_encoding_case_map_code(enc, unit->mode, NK_CASE_MAP_DOWNCASE, NK_CASE_MAP_LOCALE_NONE, code, down);
     bool changes = !(up_n == 1 && up[0] == code) || !(down_n == 1 && down[0] == code);
     if (changes || tries % 64 == 0) {
       pool->codes[pool->count++] = code;
@@ -179,8 +179,8 @@ static bool has_contextual(const charset_unit_t* unit, const uint32_t* codes, si
 
 void test_check_case_map_text(
   const charset_unit_t* unit,
-  nk_casemap_op_t op,
-  nk_casemap_tailoring_t tailoring,
+  nk_case_map_op_t op,
+  nk_case_map_locale_t locale,
   const uint8_t* src,
   size_t n,
   uint64_t seed
@@ -197,16 +197,16 @@ void test_check_case_map_text(
   test_buf_t expected = {NULL, 0, 0};
   uint32_t* codes = NULL;
 
-  // An invalid tailoring: nothing is read or written.
-  if ((unsigned)tailoring > NK_CASEMAP_TAILORING_LITHUANIAN) {
+  // An invalid locale: nothing is read or written.
+  if ((unsigned)locale > NK_CASE_MAP_LOCALE_ASCII) {
     uint8_t dst[8];
-    nk_casemap_t r = nk_encoding_case_map(enc, m, op, tailoring, NULL, src, n, dst, sizeof(dst));
+    nk_case_map_t r = nk_encoding_case_map(enc, m, op, locale, NULL, src, n, dst, sizeof(dst));
     CHECK(
-      r.error == NK_ERR_INVALID_CASEMAP_TAILORING && r.read == 0 && r.written == 0 && !r.modified,
-      "%s: %s with the tailoring %d: error %d",
+      r.error == NK_ERR_INVALID_CASE_MAP_LOCALE && r.read == 0 && r.written == 0 && !r.modified,
+      "%s: %s with the locale %d: error %d",
       name,
       OP_NAMES[op],
-      (int)tailoring,
+      (int)locale,
       (int)r.error
     );
     return;
@@ -215,14 +215,14 @@ void test_check_case_map_text(
   // The whole text at once: read up to the first invalid character, within the bound.
   size_t valid_n = nk_scheme_scan(s, src, n).first_invalid;
   test_buf_reserve(&whole, bound + 1);
-  nk_casemap_t r = nk_encoding_case_map(enc, m, op, tailoring, NULL, src, n, whole.bytes, bound);
+  nk_case_map_t r = nk_encoding_case_map(enc, m, op, locale, NULL, src, n, whole.bytes, bound);
   if (!CHECK(
         r.error == (valid_n < n ? NK_ERR_INVALID_BYTE_SEQUENCE : NK_SUCCESS) && r.read == valid_n &&
           r.written <= bound && !r.no_room,
         "%s: %s/%d of %s: read %zu, written %zu, error %d, no_room %d (the first invalid at %zu)",
         name,
         OP_NAMES[op],
-        (int)tailoring,
+        (int)locale,
         hex,
         r.read,
         r.written,
@@ -239,7 +239,7 @@ void test_check_case_map_text(
     "%s: %s/%d of %s: modified %d, but %s",
     name,
     OP_NAMES[op],
-    (int)tailoring,
+    (int)locale,
     hex,
     (int)r.modified,
     test_hex(whole.bytes, whole.len)
@@ -250,14 +250,14 @@ void test_check_case_map_text(
     uint8_t* prefix = test_xmalloc(valid_n);
     memcpy(prefix, src, valid_n);
     test_buf_reserve(&expected, bound + 1);
-    nk_casemap_t before = nk_encoding_case_map(enc, m, op, tailoring, NULL, prefix, valid_n, expected.bytes, bound);
+    nk_case_map_t before = nk_encoding_case_map(enc, m, op, locale, NULL, prefix, valid_n, expected.bytes, bound);
     CHECK(
       before.error == NK_SUCCESS && before.read == valid_n && before.written == whole.len &&
         memcmp(expected.bytes, whole.bytes, whole.len) == 0 && before.modified == r.modified,
       "%s: %s/%d of %s: the text before the invalid character at %zu maps to %s",
       name,
       OP_NAMES[op],
-      (int)tailoring,
+      (int)locale,
       hex,
       valid_n,
       test_hex(expected.bytes, before.written <= bound ? before.written : 0)
@@ -271,7 +271,7 @@ void test_check_case_map_text(
   // grown to the bound of a character takes it.
   {
     test_rng_t rng = test_rng_new(seed);
-    nk_casemap_state_t state = NK_CASEMAP_STATE_INIT;
+    nk_case_map_state_t state = NK_CASE_MAP_STATE_INIT;
     size_t char_bound = nk_encoding_case_map_bound(enc, op, max_len);
     bool modified = false;
     size_t offset = 0;
@@ -281,15 +281,15 @@ void test_check_case_map_text(
                    : kind == 1 ? char_bound + test_rng_below(&rng, 7)
                                : test_rng_below(&rng, (uint32_t)(2 * char_bound + 1));
       test_buf_reserve(&pieces, cap + 1);
-      nk_casemap_t p =
-        nk_encoding_case_map(enc, m, op, tailoring, &state, src + offset, n - offset, pieces.bytes + pieces.len, cap);
+      nk_case_map_t p =
+        nk_encoding_case_map(enc, m, op, locale, &state, src + offset, n - offset, pieces.bytes + pieces.len, cap);
       if (p.no_room) {
         if (!CHECK(
               p.error == NK_SUCCESS && p.read == 0 && p.written == 0,
               "%s: %s/%d of %s: no room at %zu with %zu bytes, but read %zu, written %zu, error %d",
               name,
               OP_NAMES[op],
-              (int)tailoring,
+              (int)locale,
               hex,
               offset,
               cap,
@@ -302,7 +302,7 @@ void test_check_case_map_text(
         cap = char_bound;
         test_buf_reserve(&pieces, cap + 1);
         p =
-          nk_encoding_case_map(enc, m, op, tailoring, &state, src + offset, n - offset, pieces.bytes + pieces.len, cap);
+          nk_encoding_case_map(enc, m, op, locale, &state, src + offset, n - offset, pieces.bytes + pieces.len, cap);
       }
       bool at_invalid = offset + p.read == valid_n && valid_n < n;
       if (!CHECK(
@@ -311,7 +311,7 @@ void test_check_case_map_text(
             "%s: %s/%d of %s: a piece at %zu with %zu bytes: read %zu, written %zu, error %d, no_room %d",
             name,
             OP_NAMES[op],
-            (int)tailoring,
+            (int)locale,
             hex,
             offset,
             cap,
@@ -331,17 +331,17 @@ void test_check_case_map_text(
       "%s: %s/%d of %s: in pieces %s, at once %s",
       name,
       OP_NAMES[op],
-      (int)tailoring,
+      (int)locale,
       hex,
       test_hex(pieces.bytes, pieces.len),
       test_hex(whole.bytes, whole.len)
     );
   }
 
-  // Without a tailoring and without contextual codes: the concatenation of the
+  // Without a locale and without contextual codes: the concatenation of the
   // mappings of the codes (the first by the operation, the others by downcase
   // for capitalize).
-  if (tailoring == NK_CASEMAP_TAILORING_NONE) {
+  if (locale == NK_CASE_MAP_LOCALE_NONE) {
     size_t len = text_codes(s, src, valid_n, NULL, 0);
     codes = test_xmalloc((len + 1) * sizeof(uint32_t));
     text_codes(s, src, valid_n, codes, len);
@@ -351,17 +351,17 @@ void test_check_case_map_text(
     expected.len = 0;
     bool changed = false;
     for (size_t i = 0; i < len; i++) {
-      nk_casemap_op_t code_op = op == NK_CASEMAP_CAPITALIZE && i > 0 ? NK_CASEMAP_DOWNCASE : op;
-      uint32_t out[NK_MAX_CASEMAP_LEN];
+      nk_case_map_op_t code_op = op == NK_CASE_MAP_CAPITALIZE && i > 0 ? NK_CASE_MAP_DOWNCASE : op;
+      uint32_t out[NK_MAX_CASE_MAP_LEN];
       size_t out_n;
       if (
         unicode_charset(unit) && codes[i] == 0x03A3 &&
-        (code_op == NK_CASEMAP_DOWNCASE || code_op == NK_CASEMAP_SWAPCASE)
+        (code_op == NK_CASE_MAP_DOWNCASE || code_op == NK_CASE_MAP_SWAPCASE)
       ) {
         out[0] = final_sigma(enc, codes, len, i) ? 0x03C2 : 0x03C3;
         out_n = 1;
       } else {
-        out_n = nk_encoding_case_map_code(enc, m, code_op, tailoring, codes[i], out);
+        out_n = nk_encoding_case_map_code(enc, m, code_op, locale, codes[i], out);
       }
       changed = changed || !(out_n == 1 && out[0] == codes[i]);
       for (size_t k = 0; k < out_n; k++) {
@@ -433,12 +433,12 @@ static void test_strings(const void* arg) {
     // Each in its own allocation of its exact size.
     uint8_t* src = test_xmalloc(n);
     memcpy(src, src_buf, n);
-    for (int op = 0; op <= NK_CASEMAP_FOLD; op++) {
-      for (int tailoring = 0; tailoring <= NK_CASEMAP_TAILORING_LITHUANIAN; tailoring++) {
+    for (int op = 0; op <= NK_CASE_MAP_FOLD; op++) {
+      for (int locale = 0; locale <= NK_CASE_MAP_LOCALE_ASCII; locale++) {
         test_check_case_map_text(
           unit,
-          (nk_casemap_op_t)op,
-          (nk_casemap_tailoring_t)tailoring,
+          (nk_case_map_op_t)op,
+          (nk_case_map_locale_t)locale,
           src,
           n,
           test_rng_next(&rng)
@@ -451,8 +451,8 @@ static void test_strings(const void* arg) {
       memcpy(broken, src_buf, broken_n);
       test_check_case_map_text(
         unit,
-        NK_CASEMAP_UPCASE,
-        NK_CASEMAP_TAILORING_NONE,
+        NK_CASE_MAP_UPCASE,
+        NK_CASE_MAP_LOCALE_NONE,
         broken,
         broken_n,
         test_rng_next(&rng)
@@ -464,11 +464,11 @@ static void test_strings(const void* arg) {
 
 static void test_unicode_simple_mappings(const void* arg) {
   (void)arg;
-  static const nk_casemap_op_t ops[] = {NK_CASEMAP_UPCASE, NK_CASEMAP_DOWNCASE, NK_CASEMAP_SWAPCASE, NK_CASEMAP_FOLD};
-  static const nk_casemap_tailoring_t tailorings[] = {
-    NK_CASEMAP_TAILORING_NONE,
-    NK_CASEMAP_TAILORING_TURKIC,
-    NK_CASEMAP_TAILORING_LITHUANIAN,
+  static const nk_case_map_op_t ops[] = {NK_CASE_MAP_UPCASE, NK_CASE_MAP_DOWNCASE, NK_CASE_MAP_SWAPCASE, NK_CASE_MAP_FOLD};
+  static const nk_case_map_locale_t locales[] = {
+    NK_CASE_MAP_LOCALE_NONE,
+    NK_CASE_MAP_LOCALE_TURKIC,
+    NK_CASE_MAP_LOCALE_LITHUANIAN,
   };
   size_t simple_codes = 0;
   for (uint32_t code = 0; code < 0x110000; code++) {
@@ -483,17 +483,17 @@ static void test_unicode_simple_mappings(const void* arg) {
       code
     );
     for (size_t i = 0; i < sizeof(ops) / sizeof(ops[0]); i++) {
-      for (size_t j = 0; j < sizeof(tailorings) / sizeof(tailorings[0]); j++) {
-        uint32_t expected[NK_MAX_CASEMAP_LEN];
+      for (size_t j = 0; j < sizeof(locales) / sizeof(locales[0]); j++) {
+        uint32_t expected[NK_MAX_CASE_MAP_LEN];
         size_t count =
-          ink_charset_unicode_case_map(ops[i], tailorings[j], code, INK_CASE_CONDITIONS_ISOLATED, expected);
+          ink_charset_unicode_case_map(ops[i], locales[j], code, INK_CASE_CONDITIONS_ISOLATED, expected);
         uint32_t simple = ink_unicode_case_simple_map(info, ops[i], code);
         CHECK(
           count == 1 && expected[0] == simple,
-          "U+%04X by %s with the tailoring %d: simple U+%04X, the mapping of %zu codes from U+%04X",
+          "U+%04X by %s with the locale %d: simple U+%04X, the mapping of %zu codes from U+%04X",
           code,
           OP_NAMES[ops[i]],
-          (int)tailorings[j],
+          (int)locales[j],
           simple,
           count,
           expected[0]

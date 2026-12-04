@@ -75,28 +75,28 @@ static bool get_case_fold(case_call_t* call, nk_case_fold_t* out) {
 // The simple case folding (no locale).
 static const nk_case_fold_t SIMPLE_CASE_FOLD = {NK_CASE_FOLD_MODE_SIMPLE, NK_CASE_FOLD_LOCALE_NONE};
 
-static bool get_tailoring(case_call_t* call, nk_casemap_tailoring_t* out) {
-  const char* text = case_option(call, "tailoring", "none");
-  static const char* const names[] = {"none", "ascii", "turkic", "lithuanian"};
+static bool get_case_map_locale(case_call_t* call, nk_case_map_locale_t* out) {
+  const char* text = case_option(call, "locale", "none");
+  static const char* const names[] = {"none", "turkic", "lithuanian", "ascii"};
   for (int i = 0; i < 4; i++) {
     if (strcmp(text, names[i]) == 0) {
-      *out = (nk_casemap_tailoring_t)i;
+      *out = (nk_case_map_locale_t)i;
       return true;
     }
   }
   uint64_t n;
   if (case_int(call, text, &n)) {
-    *out = (nk_casemap_tailoring_t)n;
+    *out = (nk_case_map_locale_t)n;
     return true;
   }
   return false;
 }
 
-static bool get_op(case_call_t* call, const char* text, nk_casemap_op_t* out) {
+static bool get_op(case_call_t* call, const char* text, nk_case_map_op_t* out) {
   static const char* const names[] = {"upcase", "downcase", "capitalize", "swapcase", "fold"};
   for (int i = 0; i < 5; i++) {
     if (strcmp(text, names[i]) == 0) {
-      *out = (nk_casemap_op_t)i;
+      *out = (nk_case_map_op_t)i;
       return true;
     }
   }
@@ -147,8 +147,8 @@ static const char* error_name(nk_error_t err) {
       return "success";
     case NK_ERR_INVALID_BYTE_SEQUENCE:
       return "invalid_byte_sequence";
-    case NK_ERR_INVALID_CASEMAP_TAILORING:
-      return "invalid_casemap_tailoring";
+    case NK_ERR_INVALID_CASE_MAP_LOCALE:
+      return "invalid_case_map_locale";
     case NK_ERR_INVALID_CASE_FOLD:
       return "invalid_case_fold";
     case NK_ERR_UNSUPPORTED_CHAR_PROPERTY:
@@ -1073,17 +1073,17 @@ static void op_each_fold(case_call_t* call) {
 //
 // ============================================================================
 
-// case_map ENCODING OP BYTES [tailoring=] [mode=] [cap=] => BYTES read=N
+// case_map ENCODING OP BYTES [locale=] [mode=] [cap=] => BYTES read=N
 // error=NAME no_room=BOOL modified=BOOL within_bound=BOOL (`cap` defaults to
 // the bound; without a named `read`, `error` and `no_room`, the whole input is
 // read without an error)
 static void op_case_map(case_call_t* call) {
   ENC(0);
-  nk_casemap_op_t op;
-  nk_casemap_tailoring_t tailoring;
+  nk_case_map_op_t op;
+  nk_case_map_locale_t locale;
   nk_charset_mode_t m;
   size_t n;
-  if (!get_op(call, call->args[1], &op) || !get_tailoring(call, &tailoring) || !get_mode(call, "mode", &m)) {
+  if (!get_op(call, call->args[1], &op) || !get_case_map_locale(call, &locale) || !get_mode(call, "mode", &m)) {
     return;
   }
   uint8_t* src = get_bytes(call, enc->scheme, call->args[2], &n);
@@ -1097,7 +1097,7 @@ static void op_case_map(case_call_t* call) {
     return;
   }
   uint8_t* dst = test_xmalloc(cap > 0 ? (size_t)cap : 1);
-  nk_casemap_t r = nk_encoding_case_map(enc, m, op, tailoring, NULL, src, n, dst, (size_t)cap);
+  nk_case_map_t r = nk_encoding_case_map(enc, m, op, locale, NULL, src, n, dst, (size_t)cap);
   case_result_bytes(call, NULL, dst, r.written <= cap ? r.written : 0);
   case_result_int(call, "read", r.read);
   case_result_word(call, "error", error_name(r.error));
@@ -1112,17 +1112,17 @@ static void op_case_map(case_call_t* call) {
   free(dst);
 }
 
-// case_map_pieces ENCODING OP BYTES cap=N [tailoring=] [mode=] => BYTES (the
+// case_map_pieces ENCODING OP BYTES cap=N [locale=] [mode=] => BYTES (the
 // mapping continued over calls with the state, each with `cap` bytes)
 static void op_case_map_pieces(case_call_t* call) {
   ENC(0);
-  nk_casemap_op_t op;
-  nk_casemap_tailoring_t tailoring;
+  nk_case_map_op_t op;
+  nk_case_map_locale_t locale;
   nk_charset_mode_t m;
   size_t n;
   uint64_t cap;
   if (
-    !get_op(call, call->args[1], &op) || !get_tailoring(call, &tailoring) || !get_mode(call, "mode", &m) ||
+    !get_op(call, call->args[1], &op) || !get_case_map_locale(call, &locale) || !get_mode(call, "mode", &m) ||
     !case_int(call, case_option(call, "cap", "0"), &cap) || cap == 0
   ) {
     return;
@@ -1132,13 +1132,13 @@ static void op_case_map_pieces(case_call_t* call) {
     return;
   }
   test_buf_t out = {NULL, 0, 0};
-  nk_casemap_state_t state = NK_CASEMAP_STATE_INIT;
+  nk_case_map_state_t state = NK_CASE_MAP_STATE_INIT;
   size_t offset = 0;
   bool ok = true;
   while (offset < n && ok) {
     test_buf_reserve(&out, (size_t)cap);
-    nk_casemap_t r =
-      nk_encoding_case_map(enc, m, op, tailoring, &state, src + offset, n - offset, out.bytes + out.len, (size_t)cap);
+    nk_case_map_t r =
+      nk_encoding_case_map(enc, m, op, locale, &state, src + offset, n - offset, out.bytes + out.len, (size_t)cap);
     ok = r.error == NK_SUCCESS && r.read > 0;
     offset += r.read;
     out.len += r.written;
@@ -1149,25 +1149,25 @@ static void op_case_map_pieces(case_call_t* call) {
   test_buf_free(&out);
 }
 
-// case_map_code ENCODING OP CODE [tailoring=] [mode=] => CODE ... (`-` for none)
+// case_map_code ENCODING OP CODE [locale=] [mode=] => CODE ... (`-` for none)
 static void op_case_map_code(case_call_t* call) {
   ENC(0);
-  nk_casemap_op_t op;
-  nk_casemap_tailoring_t tailoring;
+  nk_case_map_op_t op;
+  nk_case_map_locale_t locale;
   nk_charset_mode_t m;
   uint32_t code;
   if (
-    !get_op(call, call->args[1], &op) || !get_tailoring(call, &tailoring) || !get_mode(call, "mode", &m) ||
+    !get_op(call, call->args[1], &op) || !get_case_map_locale(call, &locale) || !get_mode(call, "mode", &m) ||
     !case_hex(call, call->args[2], &code)
   ) {
     return;
   }
-  uint32_t out[NK_MAX_CASEMAP_LEN];
-  size_t k = nk_encoding_case_map_code(enc, m, op, tailoring, code, out);
+  uint32_t out[NK_MAX_CASE_MAP_LEN];
+  size_t k = nk_encoding_case_map_code(enc, m, op, locale, code, out);
   if (k == 0) {
     case_result_none(call);
   }
-  for (size_t i = 0; i < k && i < NK_MAX_CASEMAP_LEN; i++) {
+  for (size_t i = 0; i < k && i < NK_MAX_CASE_MAP_LEN; i++) {
     case_result_code(call, NULL, out[i]);
   }
 }
@@ -1175,7 +1175,7 @@ static void op_case_map_code(case_call_t* call) {
 // case_map_bound ENCODING OP N => BOUND
 static void op_case_map_bound(case_call_t* call) {
   ENC(0);
-  nk_casemap_op_t op;
+  nk_case_map_op_t op;
   uint64_t n;
   if (get_op(call, call->args[1], &op) && case_int(call, call->args[2], &n)) {
     case_result_int(call, NULL, nk_encoding_case_map_bound(enc, op, (size_t)n));
@@ -1749,9 +1749,9 @@ const case_op_t case_encoding_ops[] = {
   {"fold_class_codes", 2, 2, op_fold_class_codes, "case_fold case_fold_locale mode"},
   {"each_fold", 1, 1, op_each_fold, "case_fold case_fold_locale mode"},
   {"each_fold_class", 1, 1, op_each_fold, "case_fold case_fold_locale mode"},
-  {"case_map", 3, 3, op_case_map, "tailoring mode cap"},
-  {"case_map_pieces", 3, 3, op_case_map_pieces, "tailoring mode cap"},
-  {"case_map_code", 3, 3, op_case_map_code, "tailoring mode"},
+  {"case_map", 3, 3, op_case_map, "locale mode cap"},
+  {"case_map_pieces", 3, 3, op_case_map_pieces, "locale mode cap"},
+  {"case_map_code", 3, 3, op_case_map_code, "locale mode"},
   {"case_map_bound", 3, 3, op_case_map_bound, ""},
   {"upper_or_title", 2, 2, op_upper_or_title, ""},
   {"starts_constant", 2, 2, op_starts_constant, "mode version"},
