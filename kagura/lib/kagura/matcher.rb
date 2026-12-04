@@ -272,30 +272,35 @@ module Kagura
       end
     end
 
-    # The group a reference refers to: of the groups of the name, the one of
-    # the largest number that is set (as `MatchData` does).
-    def referred_value(node, state)
+    # The values of the groups a reference refers to (several for a name of
+    # several groups): the groups that are set (at the depth of the level, if
+    # any), from the largest number.
+    def referred_values(node, state)
       values = node[:resolved_capture_nums].sort.reverse.map do |num|
         node[:has_depth] ? state.level_capture(state.depth + node[:depth], num) : state.capture(num)
       end
-      values.compact.first
+      values.compact
     end
 
+    # A back reference reads the value of the first group that it can read,
+    # trying the groups from the largest number. It does not come back to try
+    # the others when what follows fails.
     def each_back_ref(node, state, dir)
-      value = referred_value(node, state)
-      return if value.nil?
+      pos = referred_values(node, state).lazy.filter_map { read_value(node, state, it, dir) }.first
+      yield state.with(pos:) if pos
+    end
 
+    # The position after reading the string of `value`, or nil if it cannot.
+    def read_value(node, state, value, dir)
       codes = state.char_codes(value[0], value[1])
       return if codes.any?(&:nil?)
 
-      pos =
-        if node[:is_ignore_case]
-          target = codes.flat_map { @sets.fold(it, node[:case_fold], mode(node)) }
-          read_folded(state, target, state.pos, dir, node[:case_fold], mode(node))
-        else
-          read_codes(state, codes, state.pos, dir)
-        end
-      yield state.with(pos:) if pos
+      if node[:is_ignore_case]
+        target = codes.flat_map { @sets.fold(it, node[:case_fold], mode(node)) }
+        read_folded(state, target, state.pos, dir, node[:case_fold], mode(node))
+      else
+        read_codes(state, codes, state.pos, dir)
+      end
     end
 
     # A call reads the group (or the whole pattern for `\g<0>`) one depth
@@ -311,7 +316,7 @@ module Kagura
     # `(?(cond)yes|no)`: the condition holds if a group of the reference is
     # set.
     def each_conditional(node, state, dir, &)
-      child = referred_value(node, state) ? node[:yes_child] : node[:no_child]
+      child = referred_values(node, state).empty? ? node[:no_child] : node[:yes_child]
       each_match(child, state, dir, &)
     end
 
