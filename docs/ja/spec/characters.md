@@ -26,7 +26,6 @@
 > * `/A/ =~ "A"` => MATCH `[(0, 1)]`
 > * `/A/ =~ "B"` => NO MATCH
 > * `/あ/ =~ "あ"` => MATCH `[(0, 3)]`
-> * `/あ/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]`
 
 `]` と `}` は、対応する `[` や `{` がなければ、ふつうの文字リテラルです。
 `{` も回数を指定する繰り返しの形になっていなければ、ふつうの文字リテラルです。
@@ -178,7 +177,6 @@ ASCIIの外の文字も同じです。
 正しくない文字はエラー `INVALID_ESCAPED_BYTE_SEQUENCE` です。
 文字の途中で連なりが終わっている場合は、エラー `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` です。
 そのため、エスケープしたバイトと、パターンにそのまま書いた文字を混ぜて、1つの文字を書くことはできません。
-UTF-16のようなASCII互換でないエンコーディングでも、バイトのエスケープを並べて1つの文字を書けるようにするためです (UTF-16LEの `\x41` だけではエラーで、`\x41\x00` が `A` です)。
 量指定子は、連なりの最後の文字に付きます (`\xE3\x81\x82+` は `あ+`)。
 文字クラスの中でも同じで、区切ったそれぞれの文字が1つのitemです。
 
@@ -186,17 +184,10 @@ UTF-16のようなASCII互換でないエンコーディングでも、バイト
 >
 > * `/\xE3\x81\x82/ =~ "あ"` => MATCH `[(0, 3)]`
 > * `/\xE3\C-\x81\M-\C-B/ =~ "あ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid multibyte escape"`)
-> * `/\x95\x5C/ =~ "表"` (enc=Windows-31J) => MATCH `[(0, 2)]`
 > * `/\xED/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
 > * `/\xED\xA0\xBD/ =~ "a"` => ERROR `INVALID_ESCAPED_BYTE_SEQUENCE`
-> * `/\x20\x00/ =~ " "` (enc=UTF-16LE) => MATCH `[(0, 2)]`
-> * `/\x42\x30/ =~ "あ"` (enc=UTF-16LE) => MATCH `[(0, 2)]`
-> * `/\x420/ =~ "あ"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
-> * `/\x41/ =~ "A"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
 > * `/\xE3\x81\x82+/ =~ "ああ"` => MATCH `[(0, 6)]`
 >
-> `\x42\x30` はUTF-16LEの `あ` (U+3042) のバイト列です。
-> `\x420` は、`\x42` のあとの `0` が1バイトではなく文字 (U+0030) なので、`\x42` だけでは文字になりません。
 > `\xE3\C-\x81\M-\C-B` は `Regexp.new` ではエラーでした ([`escapes_differ_by_path`](./onigmo_bugs/escapes_differ_by_path.md))。
 
 ### Unicodeのエスケープ
@@ -215,8 +206,8 @@ UTF-16のようなASCII互換でないエンコーディングでも、バイト
 
 サロゲート (U+D800〜U+DFFF) はエラー `INVALID_CODE_POINT`、U+10FFFFより大きい値はエラー `CODE_POINT_OUT_OF_RANGE` です。
 `\u{...}` の括弧の中が空ならエラー `EMPTY_CODE_ESCAPE_BRACE`、16進数の数字と区切り以外の文字はエラー `INVALID_CODE_ESCAPE`、閉じていなければエラー `UNTERMINATED_CODE_ESCAPE` です。
-UnicodeのエスケープはUnicodeのエンコーディングでだけ使えます。
-ほかのエンコーディングではエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
+UnicodeのエスケープはUTF-8でだけ使えます。
+US-ASCIIとASCII-8BITではエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
 
 > **テストケース**: `esc_unicode`
 >
@@ -233,16 +224,13 @@ UnicodeのエスケープはUnicodeのエンコーディングでだけ使えま
 > * `/\u{3042/ =~ "a"` => ERROR `UNTERMINATED_CODE_ESCAPE`
 > * `/\uD83D/ =~ "a"` => ERROR `INVALID_CODE_POINT`
 > * `/\u{110000}/ =~ "a"` => ERROR `CODE_POINT_OUT_OF_RANGE`
-> * `/\u3042/ =~ "あ"` (enc=UTF-16LE) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
-> * `/\u3042/ =~ "あ"` (enc=Windows-31J) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
 >
 > 区切りの改行はOnigmoでは使えました ([`newline_in_unicode_escape`](./onigmo_quirks/newline_in_unicode_escape.md))。
-> UTF-16LEのパターンの `\u3042` はOnigmoではマッチしませんでした ([`unicode_escape_in_utf16`](./onigmo_bugs/unicode_escape_in_utf16.md))。
 
 ### 文字のコード
 
 `\x{H...}` はパターンのエンコーディングでの文字のコード (16進数) で文字を表します。
-Unicodeのエンコーディングでは符号位置、Shift_JISやEUC-JPではその文字のバイト列を1つの数として読んだ値、ASCII-8BITではバイトの値です。
+UTF-8では符号位置、US-ASCIIとASCII-8BITではバイトの値です。
 `\u{...}` と同じく、空白で区切って複数の文字を並べて書けます。
 文字クラスの範囲の端にも書けます。
 
@@ -254,20 +242,16 @@ Unicodeのエンコーディングでは符号位置、Shift_JISやEUC-JPでは�
 >
 > * `/\x{41}/ =~ "A"` => MATCH `[(0, 1)]` (onigmo=ERROR `"invalid hex escape"`)
 > * `/\x{3042 3044}/ =~ "あい"` => MATCH `[(0, 6)]` (onigmo=ERROR `"invalid hex escape"`)
-> * `/\x{82A0}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
-> * `/\x{A4A2}/ =~ "あ"` (enc=EUC-JP) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
 > * `/\x{E3}/ =~ "\xE3"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]` (onigmo=ERROR `"invalid hex escape"`)
-> * `/\x{3042}/ =~ "あ"` (enc=UTF-16LE) => MATCH `[(0, 2)]`
 > * `/[\x{3041}-\x{3093}]/ =~ "い"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid hex escape"`)
 > * `/\x{D800}/ =~ "a"` => ERROR `INVALID_CODE_POINT`
-> * `/\x{FF}/ =~ "a"` (enc=Windows-31J) => ERROR `INVALID_CODE_POINT`
 > * `/\x{110000}/ =~ "a"` => ERROR `CODE_POINT_OUT_OF_RANGE`
 > * `/\x{100}/ =~ "a"` (enc=ASCII-8BIT) => ERROR `CODE_POINT_OUT_OF_RANGE`
+> * `/\x{80}/ =~ "a"` (enc=US-ASCII) => ERROR `CODE_POINT_OUT_OF_RANGE`
 > * `/\x{123456789}/ =~ "a"` => ERROR `CODE_POINT_OUT_OF_RANGE`
 > * `/\x{}/ =~ "a"` => ERROR `EMPTY_CODE_ESCAPE_BRACE`
 > * `/\x{4G}/ =~ "a"` => ERROR `INVALID_CODE_ESCAPE`
 >
-> UTF-16LEのパターンでは、いまのRubyでも `\x{...}` を書けました。
 > `\x{...}` はNarakuの拡張です ([`code_escapes`](./naraku_extensions/code_escapes.md))。
 
 ### 文字の名前
@@ -281,11 +265,9 @@ Unicodeのエンコーディングでは符号位置、Shift_JISやEUC-JPでは�
 名前の付いた文字の列 (`NamedSequences.txt` の名前) は、複数の文字の列を表します。
 文字の列は `(*class_sets)` のもとでだけ使えます。ほかではエラー `CLASS_SETS_REQUIRED` です。
 
-名前は、マッチングするエンコーディング ([エンコーディング](./encoding.md#マッチングのエンコーディング)) のcharsetで解決します。
-そのエンコーディングで表せない文字の名前は、エラー `CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN` です。
+名前は、マッチングするエンコーディング ([エンコーディング](./encoding.md#マッチングのエンコーディング)) で解決します。
 どの文字の名前でもない名前はエラー `INVALID_CHAR_NAME_IN_PATTERN` です。
-文字の名前を持たないcharset (US-ASCIIなどの互換のcharset) では、エラー `UNSUPPORTED_CHAR_NAME_IN_PATTERN` です。
-charsetは[エンコーディング](./encoding.md)で説明します。
+US-ASCIIとASCII-8BITでは、文字の名前を使えず、エラー `UNSUPPORTED_CHAR_NAME_IN_PATTERN` です。
 名前が空ならエラー `EMPTY_CHAR_NAME`、閉じていなければエラー `UNTERMINATED_CHAR_NAME` です。
 
 > **テストケース**: `esc_char_name`
@@ -294,11 +276,8 @@ charsetは[エンコーディング](./encoding.md)で説明します。
 > * `/\N{latin_small_letter_a}/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
 > * `/\N{HIRAGANA LETTER A}\N{HIRAGANA LETTER I}/ =~ "あい"` => MATCH `[(0, 6)]` (onigmo=NO MATCH)
 > * `/\N{BED}/ =~ "\u{1F6CF}"` => MATCH `[(0, 4)]` (onigmo=NO MATCH)
-> * `/(*unicode_consistent)\N{HIRAGANA LETTER A}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/\N{HIRAGANA LETTER A}/ =~ "あ"` (enc=Windows-31J) => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN` (onigmo=NO MATCH)
 > * `/\N{NO SUCH NAME}/ =~ "a"` => ERROR `INVALID_CHAR_NAME_IN_PATTERN` (onigmo=NO MATCH)
-> * `/(*unicode_consistent)\N{LATIN SMALL LETTER E WITH ACUTE}/ =~ "a"` (enc=Windows-31J) => ERROR `CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`
-> * `/\N{LATIN SMALL LETTER A}/s =~ "a"` => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN` (onigmo=NO MATCH)
+> * `/\N{LATIN SMALL LETTER A}/ =~ "a"` (enc=US-ASCII) => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN` (onigmo=NO MATCH)
 > * `/\N{KEYCAP NUMBER SIGN}/ =~ "#\u{FE0F}\u{20E3}"` => ERROR `CLASS_SETS_REQUIRED` (onigmo=NO MATCH)
 > * `/(*class_sets)\N{KEYCAP NUMBER SIGN}/ =~ "#\u{FE0F}\u{20E3}"` => MATCH `[(0, 7)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/\N{}/ =~ "a"` => ERROR `EMPTY_CHAR_NAME` (onigmo=NO MATCH)
@@ -320,13 +299,12 @@ charsetは[エンコーディング](./encoding.md)で説明します。
 > * `/./m =~ "\n"` => MATCH `[(0, 1)]`
 > * `/(?m)./ =~ "\n"` => MATCH `[(0, 1)]`
 > * `/./ =~ "あ"` => MATCH `[(0, 3)]`
-> * `/./ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]`
 
 ## 改行
 
 `\R` は改行にマッチします。
 `\r\n` (CR LF) か、`\n` (0x0A) から `\r` (0x0D) までの1文字です。
-UnicodeのエンコーディングではU+0085、U+2028、U+2029の1文字にもマッチします。
+UTF-8ではU+0085、U+2028、U+2029の1文字にもマッチします。
 `\R` はアトミックで、`\r\n` にマッチしたあとに続きが失敗しても、`\r` だけにマッチする候補には戻りません。
 後読みの中で後ろ向きに読むときも同じで、いまの位置の前が `\r\n` なら、`\r\n` の全体を読み、`\n` だけを読む候補には戻りません。
 
@@ -357,9 +335,8 @@ UnicodeのエンコーディングではU+0085、U+2028、U+2029の1文字にも
 そのため、書記素クラスタの途中から始めても、`\X` はそのクラスタの残りにマッチします。
 `\y` (書記素クラスタの境界) と同じ境界です ([アサーション](./assertions.md))。
 
-境界の求め方はcharsetで決まります。
-Unicodeのエンコーディングでは、[UAX #29](https://www.unicode.org/reports/tr29/) の拡張書記素クラスタです。
-ほかのエンコーディングでは、互換のcharsetでは `\r\n` か1文字、`(*unicode_consistent)` のもとではUnicodeへの対応を通してUAX #29を当てます ([エンコーディング](./encoding.md))。
+UTF-8では、書記素クラスタは[UAX #29](https://www.unicode.org/reports/tr29/) の拡張書記素クラスタです。
+US-ASCIIとASCII-8BITでは、`\r\n` か1文字です。
 `a` フラグの影響は受けません。
 
 > **テストケース**: `gc_simple`
@@ -371,6 +348,8 @@ Unicodeのエンコーディングでは、[UAX #29](https://www.unicode.org/rep
 > * `/\X/ =~ "\r\n"` => MATCH `[(0, 2)]`
 > * `/\X/ =~ ""` => NO MATCH
 > * `/(?a)\X/ =~ "か\u{309A}"` => MATCH `[(0, 6)]`
+> * `/\X/ =~ "\r\n"` (enc=ASCII-8BIT) => MATCH `[(0, 2)]`
+> * `/\X\n/ =~ "\r\n"` (enc=ASCII-8BIT) => NO MATCH
 
 > **テストケース**: `gc_from_inside`
 >
@@ -388,9 +367,3 @@ Unicodeのエンコーディングでは、[UAX #29](https://www.unicode.org/rep
 > * `/(?<=\A\X)x/ =~ "か\u{309A}x"` => MATCH `[(6, 7)]` (onigmo=ERROR `"invalid pattern in look-behind"`)
 >
 > 後読みの中の `\X` はOnigmoではエラーでした ([`unrestricted_lookbehind`](./naraku_extensions/unrestricted_lookbehind.md))。
-
-> **テストケース**: `gc_non_unicode`
->
-> * `/\X/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]`
-> * `/\X/ =~ "\r\n"` (enc=Windows-31J) => MATCH `[(0, 2)]`
-> * `/\X\n/ =~ "\r\n"` (enc=Windows-31J) => NO MATCH

@@ -12,7 +12,7 @@ Regexp.new('\N{LATIN SMALL LETTER A}') =~ "N{LATIN SMALL LETTER A}"  # => 0
 
 ## Narakuの挙動
 
-`\N{名前}` はUnicodeの文字の名前で文字を表します ([文字](../characters.md#文字の名前)、テストケース `esc_char_name`)。
+`\N{名前}` はUnicodeの文字の名前で文字を表します ([文字](../characters.md#文字の名前)、テストケース `esc_char_name`、`enc_char_names`)。
 
 - 名前の照合はUAX #44 のUAX44-LM2に従います。
 - 複数の文字は `\N{...}` を並べて書きます。

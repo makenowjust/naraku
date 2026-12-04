@@ -1,6 +1,6 @@
 # エンコーディング
 
-このファイルは、エンコーディングの性質、パターンと文字列がそれぞれ持つエンコーディング、パターンが文字列にマッチするときのエンコーディング、文字の性質を決めるcharsetを説明します。
+このファイルは、エンコーディングの性質、パターンと文字列がそれぞれ持つエンコーディング、パターンが文字列にマッチするときのエンコーディング、文字の性質を決めるcharset、エンコーディングで変わる規則を説明します。
 
 ## エンコーディングの性質
 
@@ -117,3 +117,109 @@ charsetはスイッチ `(*unicode_consistent)` でパターンやグループご
 > * `/(*unicode_consistent)[[:alpha:]]/ =~ "あ"` (enc=EUC-JP) => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(?:(*unicode_consistent)[[:alpha:]])|[[:alpha:]]/ =~ "あ"` (enc=EUC-JP) => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(?:(*unicode_consistent)a)|[[:alpha:]]/ =~ "あ"` (enc=EUC-JP) => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+
+## エンコーディングで変わる規則
+
+ほかのファイルは、UTF-8、US-ASCII、ASCII-8BITのパターンと文字列の規則を、スイッチ `(*unicode_consistent)` のないときについて書きます。
+この節はほかのエンコーディングと `(*unicode_consistent)` のもとで、その規則がどう変わるかをまとめます。
+
+### 文字
+
+文字リテラルとドットは、そのエンコーディングの1文字を読みます。
+
+> **テストケース**: `enc_chars`
+>
+> * `/あ/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]`
+> * `/./ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]`
+
+### バイトのエスケープ
+
+バイトのエスケープの連なりは、パターンのエンコーディングで文字に区切ります ([文字](./characters.md#バイトのエスケープ))。
+UTF-16のようなASCII互換でないエンコーディングでも、バイトのエスケープを並べて1つの文字を書けます。
+UTF-16LEの `\x41` だけではエラーで、`\x41\x00` が `A` です。
+エスケープしたバイトと、パターンにそのまま書いた文字を混ぜて1つの文字を書けないのは、このためです。
+
+> **テストケース**: `enc_byte_sequences`
+>
+> * `/\x95\x5C/ =~ "表"` (enc=Windows-31J) => MATCH `[(0, 2)]`
+> * `/\x20\x00/ =~ " "` (enc=UTF-16LE) => MATCH `[(0, 2)]`
+> * `/\x42\x30/ =~ "あ"` (enc=UTF-16LE) => MATCH `[(0, 2)]`
+> * `/\x420/ =~ "あ"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
+> * `/\x41/ =~ "A"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
+>
+> `\x42\x30` はUTF-16LEの `あ` (U+3042) のバイト列です。
+> `\x420` は、`\x42` のあとの `0` が1バイトではなく文字 (U+0030) なので、`\x42` だけでは文字になりません。
+
+### Unicodeのエスケープ
+
+UnicodeのエスケープはUnicodeのエンコーディング (UTF-8、UTF-16、UTF-32など) で使えます ([文字](./characters.md#unicodeのエスケープ))。
+ほかのエンコーディングではエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
+
+> **テストケース**: `enc_unicode_escapes`
+>
+> * `/\u3042/ =~ "あ"` (enc=UTF-16LE) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/\u3042/ =~ "あ"` (enc=Windows-31J) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
+>
+> UTF-16LEのパターンのUnicodeのエスケープは、Onigmoではマッチしませんでした ([`unicode_escape_in_utf16`](./onigmo_bugs/unicode_escape_in_utf16.md))。
+
+### 文字のコード
+
+`\x{H...}` の値は、Unicodeのエンコーディングでは符号位置、Shift_JISやEUC-JPではその文字のバイト列を1つの数として読んだ値です ([文字](./characters.md#文字のコード))。
+
+> **テストケース**: `enc_code_escapes`
+>
+> * `/\x{82A0}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
+> * `/\x{A4A2}/ =~ "あ"` (enc=EUC-JP) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
+> * `/\x{3042}/ =~ "あ"` (enc=UTF-16LE) => MATCH `[(0, 2)]`
+> * `/\x{FF}/ =~ "a"` (enc=Windows-31J) => ERROR `INVALID_CODE_POINT`
+>
+> UTF-16LEのパターンでは、いまのRubyでも `\x{...}` を書けました。
+> `\x{...}` はNarakuの拡張です ([`code_escapes`](./naraku_extensions/code_escapes.md))。
+
+### 文字の名前
+
+`\N{名前}` の名前はマッチングするエンコーディングのcharsetで解決します ([文字](./characters.md#文字の名前))。
+Unicodeのエンコーディングと、`(*unicode_consistent)` のもとでは、Unicodeの文字の名前を使えます。
+そのエンコーディングで表せない文字の名前は、エラー `CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN` です。
+Unicodeでないエンコーディングの互換のcharsetでは、文字の名前を使えず、エラー `UNSUPPORTED_CHAR_NAME_IN_PATTERN` です。
+
+> **テストケース**: `enc_char_names`
+>
+> * `/(*unicode_consistent)\N{HIRAGANA LETTER A}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/\N{HIRAGANA LETTER A}/ =~ "あ"` (enc=Windows-31J) => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN` (onigmo=NO MATCH)
+> * `/(*unicode_consistent)\N{LATIN SMALL LETTER E WITH ACUTE}/ =~ "a"` (enc=Windows-31J) => ERROR `CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`
+> * `/\N{LATIN SMALL LETTER A}/s =~ "a"` => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN` (onigmo=NO MATCH)
+
+### 文字クラス
+
+POSIXブラケットと文字タイプの集合は、Unicodeのエンコーディングでは[文字クラス](./classes.md#posixブラケット)の表のとおりです。
+Unicodeでないエンコーディングの互換のcharsetでは、いまのRubyの集合を保ちます。
+
+`\p{...}` に書ける名前はcharsetとエンコーディングで決まります ([文字クラス](./classes.md#プロパティ))。
+
+- Unicodeのエンコーディングと、`(*unicode_consistent)` のもとでは、Unicodeの名前のすべて。
+- 互換のcharsetのShift_JISとEUC-JPのエンコーディングでは、POSIXの名前と、`Latin`、`Greek`、`Cyrillic`、`Hiragana`、`Katakana`、`Han`。
+- そのほかの互換のcharsetではPOSIXの名前だけ。
+
+> **テストケース**: `enc_prop_names`
+>
+> * `/\p{Hiragana}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]`
+> * `/\p{Lu}/ =~ "A"` (enc=Windows-31J) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
+> * `/(*unicode_consistent)\p{Lu}/ =~ "aA"` (enc=Windows-31J) => MATCH `[(1, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+>
+> スイッチ `(*名前)` はNarakuの拡張です ([`switches`](./naraku_extensions/switches.md))。
+
+### 改行と書記素クラスタ
+
+`\R` は、UnicodeのエンコーディングではU+0085、U+2028、U+2029の1文字にもマッチします ([文字](./characters.md#改行))。
+
+書記素クラスタ (`\X`、`\y`、`\Y`) は、Unicodeのエンコーディングでは[UAX #29](https://www.unicode.org/reports/tr29/) の拡張書記素クラスタです ([文字](./characters.md#書記素クラスタ))。
+Unicodeでないエンコーディングでは、互換のcharsetでは `\r\n` か1文字です。
+`(*unicode_consistent)` のもとでは、Unicodeへの対応を通してUAX #29を当てます。
+
+> **テストケース**: `enc_grapheme_clusters`
+>
+> * `/\X/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]`
+> * `/\X/ =~ "\r\n"` (enc=Windows-31J) => MATCH `[(0, 2)]`
+> * `/\X\n/ =~ "\r\n"` (enc=Windows-31J) => NO MATCH
+> * `/\r\Y\n/ =~ "\r\n"` (enc=Windows-31J) => MATCH `[(0, 2)]` (onigmo=NO MATCH)

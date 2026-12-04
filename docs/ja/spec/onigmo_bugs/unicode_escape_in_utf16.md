@@ -12,7 +12,7 @@ Regexp.new('\x42\x30'.encode("UTF-16LE")) =~ "あ".encode("UTF-16LE") # => 0
 
 ## Narakuの挙動
 
-`\uHHHH` は、Unicodeのエンコーディングならどのエンコーディングでも、その符号位置の文字を表します ([文字](../characters.md#unicodeのエスケープ)、テストケース `esc_unicode`)。
+`\uHHHH` は、Unicodeのエンコーディングならどのエンコーディングでも、その符号位置の文字を表します ([エンコーディング](../encoding.md#unicodeのエスケープ)、テストケース `enc_unicode_escapes`)。
 
 ## 理由
 

@@ -18,7 +18,7 @@ Regexp.new('\x{93A1}'.encode("Windows-31J"))               # => RegexpError (inv
 
 ## Narakuの挙動
 
-`\x{H...}` はどのエンコーディングでも、パターンのエンコーディングでの文字のコードで文字を表します ([文字](../characters.md#文字のコード)、テストケース `esc_code`)。
+`\x{H...}` はどのエンコーディングでも、パターンのエンコーディングでの文字のコードで文字を表します ([文字](../characters.md#文字のコード)、テストケース `esc_code`、`enc_code_escapes`)。
 
 - Unicodeのエンコーディングでは符号位置、Shift_JISやEUC-JPではその文字のバイト列を1つの数として読んだ値、ASCII-8BITではバイトの値です。
 - `\u{...}` と同じく、空白で区切って複数の文字を書けます。
