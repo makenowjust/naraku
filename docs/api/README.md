@@ -13,7 +13,7 @@ as the compiler reads them and their documentation comments
 | [naraku_encoding.h](naraku_encoding.md) | 160 | 95 |
 | [naraku_error.h](naraku_error.md) | 8 | 0 |
 | [naraku_limits.h](naraku_limits.md) | 10 | 8 |
-| [naraku_prism.h](naraku_prism.md) | 5 | 0 |
+| [naraku_prism.h](naraku_prism.md) | 6 | 0 |
 | [naraku_prism_encodings.h](naraku_prism_encodings.md) | 88 | 86 |
 | [naraku_prop_names.h](naraku_prop_names.md) | 942 | 942 |
 | [naraku_scheme.h](naraku_scheme.md) | 36 | 8 |

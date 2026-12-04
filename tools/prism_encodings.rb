@@ -130,6 +130,7 @@ def prism_sources(names)
     *('src/prism/others.c' unless (names - PRISM_MINIMAL_ENCODINGS).empty?),
     *charsets.map { |charset| constant_start_source(charset) },
     'src/prism/regexp.c',
+    'src/prism/error.c',
     'src/syntax/parse_light.c',
     'src/syntax/lex.c',
     'src/syntax/parser_state.c',

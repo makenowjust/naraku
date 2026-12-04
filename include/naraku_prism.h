@@ -125,6 +125,15 @@ nk_prism_regexp_result_t nk_prism_parse_regexp(
   const nk_prism_regexp_callbacks_t* callbacks
 );
 
+/**
+ * Returns the message of an error that `nk_prism_parse_regexp` returns (the
+ * same as `nk_error_message`), or NULL for `NK_SUCCESS`. It has the messages
+ * of these errors only, so that prism compiles no others; for any other error,
+ * it returns a message of a bug.
+ */
+NARAKU_EXPORTED_FUNCTION
+const uint8_t* nk_prism_error_message(nk_error_t err);
+
 #include <naraku_prism_encodings.h>
 
 #ifdef __cplusplus
