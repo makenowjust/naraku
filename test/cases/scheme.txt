@@ -241,6 +241,9 @@ char_head Shift_JIS b1fc => 0 1 2
 char_head Shift_JIS 817f => 0 1 2
 char_head Shift_JIS 81208140 => 0 1 2 2 4
 char_head Shift_JIS 81817f => 0 0 2 3
+# A long run of bytes that can be first bytes pairs from its start.
+char_head Shift_JIS 8282828282 => 0 0 2 2 4 5
+char_head Shift_JIS 41828282 => 0 1 1 3 4
 
 char_head US-ASCII 618062 => 0 1 2 3
 
