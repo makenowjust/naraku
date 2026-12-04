@@ -108,21 +108,47 @@
 量指定子の前にアトムがない (パターンや選択肢の先頭、`(` の直後) ときは、エラー `NOTHING_TO_REPEAT` です。
 `{` から始まる区間の形も同じです。
 
-アンカー (`^`、`$`、`\A`、`\b` など) や先読み・後読みに付けた量指定子は、エラー `QUANTIFIED_ASSERTION` です。
+`(*strict_assertion_quantifiers)` のもとでは、アンカー (`^`、`$`、`\A`、`\b` など) や先読み・後読みに付けた量指定子は、エラー `QUANTIFIED_ASSERTION` です。
 非キャプチャのグループで包んだもの (`(?:^)*`) も同じです。
-アサーションは文字を読まず、繰り返しても意味がないためです。
+アサーションは文字を読まないので、繰り返してもほとんど意味がありません。
+スイッチが効くかは、量指定子を書いた位置で決まります。
 
 > **テストケース**: `quant_nothing_to_repeat`
 >
 > * `/*a/ =~ "a"` => ERROR `NOTHING_TO_REPEAT`
 > * `/a|*/ =~ "a"` => ERROR `NOTHING_TO_REPEAT`
 > * `/{1}/ =~ "{1}"` => ERROR `NOTHING_TO_REPEAT`
-> * `/^*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION` (onigmo=MATCH `[(0, 0)]`)
-> * `/\b+/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION` (onigmo=MATCH `[(0, 0)]`)
-> * `/(?=a)*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION` (onigmo=MATCH `[(0, 0)]`)
-> * `/(?:^)*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION` (onigmo=MATCH `[(0, 0)]`)
+> * `/(*strict_assertion_quantifiers)^*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION`
+> * `/(*strict_assertion_quantifiers)\b+/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION`
+> * `/(*strict_assertion_quantifiers)(?=a)*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION`
+> * `/(*strict_assertion_quantifiers)(?:^)*/ =~ "a"` => ERROR `QUANTIFIED_ASSERTION`
+> * `/(?:(*strict_assertion_quantifiers)^)*/ =~ "a"` => MATCH `[(0, 0)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
-> アンカーと先読み・後読みの繰り返しは、Onigmoでは通りました ([`quantified_assertion`](./onigmo_quirks/quantified_assertion.md))。
+> スイッチ `(*名前)` は、Narakuの拡張です ([`switches`](./naraku_extensions/switches.md))。
+
+## アサーションの繰り返し
+
+スイッチのないところでは、アンカーと先読み・後読みにも量指定子を付けられます。
+繰り返しの意味はほかのアトムと同じです。
+アサーションは文字を読まないので、ループはどれも空のループです。
+任意のループが前進になるかは、ループの中で値を設定したキャプチャのグループの値で決まります ([空のループ](#空のループ))。
+
+> **テストケース**: `quant_assertion`
+>
+> * `/^*/ =~ "a"` => MATCH `[(0, 0)]`
+> * `/a^?b/ =~ "ab"` => MATCH `[(0, 2)]`
+> * `/a\b?b/ =~ "ab"` => MATCH `[(0, 2)]`
+> * `/\b+/ =~ "a"` => MATCH `[(0, 0)]`
+> * `/\A?a/ =~ "ba"` => MATCH `[(1, 2)]`
+> * `/a(?=c)?b/ =~ "ab"` => MATCH `[(0, 2)]`
+> * `/(?!a)*b/ =~ "b"` => MATCH `[(0, 1)]`
+> * `/(?=(a))?/ =~ "a"` => MATCH `[(0, 0), (0, 1)]`
+> * `/(?=(a))*/ =~ "a"` => MATCH `[(0, 0), (0, 1)]`
+> * `/(?<=(a))?b/ =~ "ab"` => MATCH `[(1, 2), (0, 1)]`
+>
+> 8つ目は、任意の1回目のループで、値のなかったグループ1を先読みが設定するので前進です。`?` の上限の1回で繰り返しを終えます。
+> 9つ目は、2回目のループでグループ1が同じ空でない値に設定されるので前進でなく、そこで繰り返しを終えます。
+> アンカーと先読み・後読みの繰り返しは、Onigmoと同じです ([`quantified_assertion`](./onigmo_quirks/quantified_assertion.md))。
 
 ## 空のループ
 

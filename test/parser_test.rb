@@ -1147,24 +1147,39 @@ class ParserTest < Minitest::Test
     assert_parse_error('{1}', 'nothing to repeat', offset: 0, length: 3)
   end
 
+  # An anchor or a lookaround can be repeated, except under
+  # `(*strict_assertion_quantifiers)`.
   def test_quantifier_on_assertion
+    ['^*', '$?', '\\b+', '\\A{2}', '(?=a)*', '(?<!a)+', '(?:^)*', '(?=(a))?', '^**'].each do |pattern|
+      assert_equal :quantifier, parse(pattern)[:type], pattern
+    end
+    assert_equal :assertion, parse('(?=(a))?')[:child][:type]
+  end
+
+  def test_quantifier_on_assertion_under_strict_assertion_quantifiers
     msg = 'an anchor or a look-around cannot be repeated'
-    assert_parse_error('^*', msg, offset: 1, length: 1)
-    assert_parse_error('$?', msg, offset: 1, length: 1)
-    assert_parse_error('\\b+', msg, offset: 2, length: 1)
-    assert_parse_error('\\A{2}', msg, offset: 2, length: 3)
-    assert_parse_error('(?=a)*', msg, offset: 5, length: 1)
-    assert_parse_error('(?<!a)+', msg, offset: 6, length: 1)
+    assert_parse_error('^*', msg, offset: 1, length: 1, strict_assertion_quantifiers: true)
+    assert_parse_error('$?', msg, offset: 1, length: 1, strict_assertion_quantifiers: true)
+    assert_parse_error('\\b+', msg, offset: 2, length: 1, strict_assertion_quantifiers: true)
+    assert_parse_error('\\A{2}', msg, offset: 2, length: 3, strict_assertion_quantifiers: true)
+    assert_parse_error('(?=a)*', msg, offset: 5, length: 1, strict_assertion_quantifiers: true)
+    assert_parse_error('(?<!a)+', msg, offset: 6, length: 1, strict_assertion_quantifiers: true)
+    assert_parse_error('(*strict_assertion_quantifiers)^*', msg, offset: 32, length: 1)
+    # Only the first quantifier is on the assertion.
+    assert_parse_error('^**', msg, offset: 1, length: 1, strict_assertion_quantifiers: true)
 
     # A non-capturing group around an assertion does not change it.
-    assert_parse_error('(?:^)*', msg, offset: 5, length: 1)
-    assert_parse_error('(?:(?i:^))?', msg, offset: 10, length: 1)
+    assert_parse_error('(?:^)*', msg, offset: 5, length: 1, strict_assertion_quantifiers: true)
+    assert_parse_error('(?:(?i:^))?', msg, offset: 10, length: 1, strict_assertion_quantifiers: true)
 
     # A group containing more than an assertion can be repeated.
-    result = parse('(?:^a)*')
-    assert_equal :quantifier, result[:type]
-    result = parse('(^)*')
-    assert_equal :quantifier, result[:type]
+    assert_equal :quantifier, parse('(?:^a)*', strict_assertion_quantifiers: true)[:type]
+    assert_equal :quantifier, parse('(^)*', strict_assertion_quantifiers: true)[:type]
+
+    # The switch where the quantifier is decides.
+    assert_equal :quantifier, parse('(?:(*strict_assertion_quantifiers)^)*')[:type]
+    assert_equal :quantifier, parse('(*strict_assertion_quantifiers=off)^*', strict_assertion_quantifiers: true)[:type]
+    assert_parse_error('(?:(*strict_assertion_quantifiers)^*)', msg, offset: 35, length: 1)
   end
 
   def test_quantifier_error_too_large_number

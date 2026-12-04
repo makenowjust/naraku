@@ -13,7 +13,7 @@
 //
 // In place of a tree, a step tells only whether what it parsed is an
 // assertion, which is all that the parser looks at in the tree when parsing
-// (an assertion cannot be repeated). The references are recorded in the order
+// (an assertion cannot be repeated under `(*strict_assertion_quantifiers)`). The references are recorded in the order
 // the resolution visits them, and resolved after parsing.
 
 // ==========================================================================
@@ -412,6 +412,7 @@ typedef struct {
   bool unicode_consistent;
   bool strict_escapes;
   bool grapheme_cluster_boundaries;
+  bool strict_assertion_quantifiers;
 } parser_state_t;
 
 static inline void parser_state_save(const nk_parser_t* parser, parser_state_t* out_state) {
@@ -422,6 +423,7 @@ static inline void parser_state_save(const nk_parser_t* parser, parser_state_t* 
   out_state->unicode_consistent = parser->unicode_consistent;
   out_state->strict_escapes = parser->strict_escapes;
   out_state->grapheme_cluster_boundaries = parser->grapheme_cluster_boundaries;
+  out_state->strict_assertion_quantifiers = parser->strict_assertion_quantifiers;
   out_state->char_type_is_ascii_only = parser->char_type_is_ascii_only;
   out_state->posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
   out_state->case_fold = parser->case_fold;
@@ -443,6 +445,7 @@ static inline void parser_state_restore(nk_parser_t* parser, const parser_state_
   parser->unicode_consistent = state->unicode_consistent;
   parser->strict_escapes = state->strict_escapes;
   parser->grapheme_cluster_boundaries = state->grapheme_cluster_boundaries;
+  parser->strict_assertion_quantifiers = state->strict_assertion_quantifiers;
   parser->char_type_is_ascii_only = state->char_type_is_ascii_only;
   parser->posix_char_class_is_ascii_only = state->posix_char_class_is_ascii_only;
   parser->case_fold = state->case_fold;
@@ -463,6 +466,9 @@ static nk_error_t light_parse_switches(nk_parser_t* parser, token_t* tok) {
         break;
       case SWITCH_GRAPHEME_CLUSTER_BOUNDARIES:
         parser->grapheme_cluster_boundaries = is_on;
+        break;
+      case SWITCH_STRICT_ASSERTION_QUANTIFIERS:
+        parser->strict_assertion_quantifiers = is_on;
         break;
       case SWITCH_CASE_FOLD:
         parser->case_fold.mode = tok->data.switch_.case_fold_mode;
@@ -790,14 +796,17 @@ static nk_error_t light_parse_quantifier(light_parser_t* light, token_t* tok, bo
   }
 
   while (tok->type == TK_QUANTIFIER) {
-    // An anchor or a lookaround cannot be repeated.
-    if (*out_is_assertion) {
+    // Under `(*strict_assertion_quantifiers)`, an anchor or a lookaround
+    // cannot be repeated.
+    if (light->parser->strict_assertion_quantifiers && *out_is_assertion) {
       set_error_span(light->parser, tok->span_bytes, tok->span_bytes_end);
       err = recover_from_error(light->parser, NK_ERR_QUANTIFIED_ASSERTION);
       if (err != NK_SUCCESS) {
         return err;
       }
     }
+    // A repeated assertion is not an assertion (e.g., the second `*` of `^**`).
+    *out_is_assertion = false;
 
     err = ink_lex(light->parser, tok);
     if (err != NK_SUCCESS) {
