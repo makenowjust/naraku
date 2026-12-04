@@ -517,6 +517,70 @@ def run_cbmc
   sh 'make', '-k', '-C', 'verify/cbmc', "-j#{ENV.fetch('JOBS', Etc.nprocessors)}", *args, 'check'
 end
 
+# The fuzz targets (verify/fuzz/README.md): the files of verify/fuzz/targets,
+# or TARGETS. They run by hand, not on CI.
+FUZZ_DIR = 'verify/fuzz'
+FUZZ_BUILD = 'build/fuzz'
+
+def fuzz_targets
+  all = FileList["#{FUZZ_DIR}/targets/*.c"].map { File.basename(it, '.c') }.sort
+  chosen = ENV.fetch('TARGETS', '').split
+  unknown = chosen - all
+  abort "Unknown fuzz targets: #{unknown.join(' ')} (the targets: #{all.join(' ')})" unless unknown.empty?
+  chosen.empty? ? all : chosen
+end
+
+def fuzz_make(*)
+  sh('make', '-C', FUZZ_DIR, "-j#{ENV.fetch('JOBS', Etc.nprocessors)}", "TARGETS=#{fuzz_targets.join(' ')}", *)
+end
+
+# The environment of libFuzzer: its temporary files in the build.
+def fuzz_env
+  tmp = File.expand_path("#{FUZZ_BUILD}/tmp")
+  mkdir_p tmp
+  { 'TMPDIR' => tmp }
+end
+
+# Runs each target for TIME seconds (by default 60) in JOBS processes (libFuzzer's
+# -fork), from its corpus and its seeds (`rake verify:fuzz:seed`), into
+# build/fuzz/corpus/<target>; a failing input is written to
+# build/fuzz/artifacts/<target>/. MAX_LEN is the longest input (by default 4096).
+def run_fuzz
+  fuzz_make
+  time = Integer(ENV.fetch('TIME', '60'))
+  jobs = Integer(ENV.fetch('JOBS', Etc.nprocessors))
+  max_len = Integer(ENV.fetch('MAX_LEN', '4096'))
+  failed = fuzz_targets.reject do |target|
+    work = "#{FUZZ_BUILD}/corpus/#{target}"
+    artifacts = "#{FUZZ_BUILD}/artifacts/#{target}/"
+    mkdir_p [work, artifacts]
+    inputs = ["#{FUZZ_DIR}/corpus/#{target}", "#{FUZZ_BUILD}/seeds/#{target}"].select { File.directory?(it) }
+    system(fuzz_env, "#{FUZZ_BUILD}/libfuzzer/bin/#{target}", work, *inputs, "-fork=#{jobs}",
+           "-max_total_time=#{time}", "-max_len=#{max_len}", "-artifact_prefix=#{artifacts}", '-print_final_stats=1')
+  end
+  abort "The fuzzing of #{failed.join(', ')} found failing inputs (#{FUZZ_BUILD}/artifacts)." unless failed.empty?
+end
+
+# Minimizes the corpus of each target: the inputs of verify/fuzz/corpus/<target>
+# and of build/fuzz/corpus/<target> (the runs of `rake verify:fuzz`) that
+# reach some coverage not reached by smaller ones (libFuzzer's -merge=1)
+# become the new verify/fuzz/corpus/<target>.
+def merge_fuzz_corpus
+  fuzz_make
+  fuzz_targets.each do |target|
+    corpus = "#{FUZZ_DIR}/corpus/#{target}"
+    merged = "#{FUZZ_BUILD}/merged/#{target}"
+    rm_rf merged
+    mkdir_p [merged, corpus]
+    inputs = [corpus, "#{FUZZ_BUILD}/corpus/#{target}"].select { File.directory?(it) }
+    sh(fuzz_env, "#{FUZZ_BUILD}/libfuzzer/bin/#{target}", '-merge=1', merged, *inputs)
+    rm Dir["#{corpus}/*"]
+    cp Dir["#{merged}/*"], corpus
+    files = Dir["#{corpus}/*"]
+    puts format('%s: %d inputs, %d bytes', target, files.size, files.sum { File.size(it) })
+  end
+end
+
 desc 'Build libnaraku.a'
 task :build do
   sh 'make build/libnaraku.a'
@@ -618,6 +682,23 @@ end
 namespace :verify do
   desc 'Prove the scheme API with CBMC and check that no proof holds vacuously (verify/cbmc; SCHEMES=, HARNESSES=, JOBS=)'
   task(:cbmc) { run_cbmc }
+
+  desc 'Fuzz the targets of verify/fuzz with libFuzzer (TARGETS=, TIME= seconds each, JOBS=, MAX_LEN=, CLANG=)'
+  task(:fuzz) { run_fuzz }
+
+  namespace :fuzz do
+    desc 'Build the fuzz targets with libFuzzer, ASan and UBSan (TARGETS=, CLANG=)'
+    task(:build) { fuzz_make }
+
+    desc 'Minimize the corpus of the fuzz targets into verify/fuzz/corpus (TARGETS=)'
+    task(:merge) { merge_fuzz_corpus }
+
+    desc 'Run the fuzz targets on their corpus without libFuzzer (TARGETS=, CC=)'
+    task(:replay) { fuzz_make('replay') }
+
+    desc 'Write the seeds of the fuzz targets from test/cases into build/fuzz/seeds'
+    task(:seed) { fuzz_make('seeds') }
+  end
 end
 
 desc 'Format C and Ruby source files'
