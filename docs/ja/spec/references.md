@@ -53,7 +53,7 @@
 >
 > 5つ目は、名前 `a` のグループがないのでエラーです。
 > 9つ目は名前 `a` のレベル -1 で、深さ0より浅い深さがないので、マッチしません。
-> `+` と `-` を含む名前を後方参照と条件分岐で指すのは、Narakuの拡張です ([`signs_in_reference_names`](./naraku_extensions/signs_in_reference_names.md))。
+> Onigmoでは、名前の中の最初の `+` か `-` から後ろをレベルとして読んだので、`+` や `-` を含む名前を後方参照と条件分岐で指せませんでした ([`reference_names_cut_at_signs`](./onigmo_bugs/reference_names_cut_at_signs.md))。
 
 ## 後方参照
 
