@@ -160,7 +160,7 @@ nk_error_t ink_lookup_prop_name(
 );
 
 /**
- * Looks up the name of `\x{...}` (`name_buf`, in the scheme of `enc`) at a
+ * Looks up the name of `\N{...}` (`name_buf`, in the scheme of `enc`) at a
  * place whose charset is of `mode`: a character, or, under `class_sets`, a
  * named character sequence. `NK_ERR_INVALID_CHAR_NAME_IN_PATTERN`,
  * `NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`,

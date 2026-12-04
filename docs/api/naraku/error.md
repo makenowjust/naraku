@@ -200,13 +200,13 @@ the pattern.
   the matching (with the case folding), not by the parser.
 - `NK_ERR_CLASS_SETS_REQUIRED` = 427: Strings without `(*class_sets)`: a property of strings (e.g.,
   `\p{RGI_Emoji}`), or a named character sequence (e.g.,
-  `\x{KEYCAP DIGIT ONE}`).
+  `\N{KEYCAP DIGIT ONE}`).
 - `NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME` = 430: Strings without `(*class_sets)`: a property of strings (e.g.,
   `\p{RGI_Emoji}`), or a named character sequence (e.g.,
-  `\x{KEYCAP DIGIT ONE}`).
+  `\N{KEYCAP DIGIT ONE}`).
 - `NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME` = 431: Strings without `(*class_sets)`: a property of strings (e.g.,
   `\p{RGI_Emoji}`), or a named character sequence (e.g.,
-  `\x{KEYCAP DIGIT ONE}`).
+  `\N{KEYCAP DIGIT ONE}`).
 - `NK_ERR_UNSUPPORTED_POSIX_BRACKET` = 432: A collating element or an equivalence class (e.g., `[[.a.]]`, `[[=a=]]`).
 - `NK_ERR_UNTERMINATED_SWITCH` = 440: A switch is not closed (e.g., `(*class_sets`).
 - `NK_ERR_UNDEFINED_SWITCH` = 441: No switch has the name (e.g., `(*foo)`).
@@ -215,8 +215,8 @@ the pattern.
   folding takes one of its values (e.g., `(*case_fold)`, `(*case_fold=off)`).
 - `NK_ERR_MISPLACED_SWITCH` = 443: A switch is not at the head of the pattern or a group (e.g., `a(*class_sets)`,
   `a|(*class_sets)b`, `(?i)(*class_sets)a`).
-- `NK_ERR_UNTERMINATED_CHAR_NAME` = 450: `\x{...}` is not closed (e.g., `\x{LATIN`).
-- `NK_ERR_EMPTY_CHAR_NAME` = 451: `\x{...}` is not closed (e.g., `\x{LATIN`).
+- `NK_ERR_UNTERMINATED_CHAR_NAME` = 450: `\N{...}` is not closed (e.g., `\N{LATIN`).
+- `NK_ERR_EMPTY_CHAR_NAME` = 451: No name in the braces (`\N{}`).
 - `NK_ERR_INVALID_CHAR_NAME_IN_PATTERN` = 452: No character has the name (cf. `NK_ERR_INVALID_CHAR_NAME` of an input).
 - `NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN` = 453: A character of the name has no code in the charset (cf. `NK_ERR_CHAR_NAME_NOT_IN_ENCODING` of an input).
 - `NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN` = 454: The charset has no names of characters (the compat charset of a non-Unicode encoding).

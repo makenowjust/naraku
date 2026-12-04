@@ -593,7 +593,7 @@ NARAKU_INLINE nk_strings_t nk_char_name_strings(const nk_char_name_t* char_name)
 
 /**
  * Looks up a character or a named character sequence by its name (as in
- * `\x{...}`), and writes its codes in the encoding with the charset of mode
+ * `\N{...}`), and writes its codes in the encoding with the charset of mode
  * `m` to `out_char_name`.
  *
  * `name` is ASCII bytes. The names of the characters, their aliases and the

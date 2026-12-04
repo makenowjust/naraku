@@ -307,7 +307,7 @@ static nk_error_t parse_char_class_operand(nk_parser_t* parser, token_t* tok, nk
         return NK_ERR_INVALID_CHAR_CLASS_RANGE;
       }
 
-      // An end of `\x{...}` keeps its name: what it names, and the order of
+      // An end of `\N{...}` keeps its name: what it names, and the order of
       // the ends, are decided after parsing.
       const nk_char_name_ref_t* begin_name = NULL;
       const nk_char_name_ref_t* end_name = NULL;

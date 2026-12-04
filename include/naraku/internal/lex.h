@@ -18,7 +18,7 @@ typedef enum {
   TK_CODE,               // e.g., `\n`, `\t`, `\xHH`, `\uHHHH`, `\u{...}`
   TK_CHAR_CLASS_OPEN,    // `[`
   TK_CHAR_PROP,          // e.g., `\p{Lu}`, `\P{Lu}`
-  TK_CHAR_NAME,          // `\x{...}`
+  TK_CHAR_NAME,          // `\N{...}`
   TK_CHAR_TYPE,          // e.g., `\d`, `\w`, `\s`, `\h`
   TK_DOT,                // `.`
   TK_NEWLINE,            // `\R`

@@ -200,7 +200,7 @@ typedef enum nk_error {
   /**
    * Strings without `(*class_sets)`: a property of strings (e.g.,
    * `\p{RGI_Emoji}`), or a named character sequence (e.g.,
-   * `\x{KEYCAP DIGIT ONE}`).
+   * `\N{KEYCAP DIGIT ONE}`).
    */
   NK_ERR_CLASS_SETS_REQUIRED = 427,
 
@@ -227,9 +227,10 @@ typedef enum nk_error {
    */
   NK_ERR_MISPLACED_SWITCH = 443,
 
-  // Errors related to the names of characters (`\x{...}`):
-  /** `\x{...}` is not closed (e.g., `\x{LATIN`). */
+  // Errors related to the names of characters (`\N{...}`):
+  /** `\N{...}` is not closed (e.g., `\N{LATIN`). */
   NK_ERR_UNTERMINATED_CHAR_NAME = 450,
+  /** No name in the braces (`\N{}`). */
   NK_ERR_EMPTY_CHAR_NAME = 451,
   /** No character has the name (cf. `NK_ERR_INVALID_CHAR_NAME` of an input). */
   NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,
