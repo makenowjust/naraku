@@ -379,7 +379,8 @@ module ReferenceMatcher
     def holds?(node, state)
       pos = state.pos
       case node[:assertion_type]
-      when :begin_of_line then pos.zero? || code_at(state, pos, :backward) == NEWLINE
+      # A newline that ends the string begins no line (as in Ruby and Perl).
+      when :begin_of_line then pos.zero? || (pos != state.size && code_at(state, pos, :backward) == NEWLINE)
       when :end_of_line then pos == state.size || code_at(state, pos, :forward) == NEWLINE
       when :begin_of_string then pos.zero?
       when :end_of_string_strict then pos == state.size
