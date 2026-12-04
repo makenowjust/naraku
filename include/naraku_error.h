@@ -165,6 +165,11 @@ typedef enum nk_error {
   NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS = 381,
   /** A call of a name of more than one group (e.g., `(?<a>x)(?<a>y)\g<a>`). */
   NK_ERR_AMBIGUOUS_SUBEXP_CALL = 382,
+  /**
+   * A call that may reach its own group again at the same position, without
+   * a character read (e.g., `(a|\g<1>)`, `(a?\g<1>|b)`).
+   */
+  NK_ERR_LEFT_RECURSIVE_CALL = 383,
 
   // Errors related to lookbehinds:
   /** `\K` in a lookbehind (e.g., `(?<=a\Kb)`). */

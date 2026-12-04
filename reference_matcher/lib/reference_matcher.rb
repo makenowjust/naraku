@@ -19,6 +19,7 @@ require_relative 'reference_matcher/name_resolver'
 require_relative 'reference_matcher/char_class'
 require_relative 'reference_matcher/class_set'
 require_relative 'reference_matcher/compiled_pattern'
+require_relative 'reference_matcher/left_recursion'
 require_relative 'reference_matcher/matcher'
 
 module ReferenceMatcher
@@ -75,6 +76,9 @@ module ReferenceMatcher
     # which the parser gives for a lookbehind).
     ERR_KEEP_IN_LOOKAROUND = 410
 
+    # The error code of a left recursion (`NK_ERR_LEFT_RECURSIVE_CALL`).
+    ERR_LEFT_RECURSIVE_CALL = 383
+
     LOOKAROUNDS = %i[positive_lookahead negative_lookahead positive_lookbehind negative_lookbehind].freeze
 
     attr_reader :enc, :num_capture_groups
@@ -89,7 +93,10 @@ module ReferenceMatcher
       @num_capture_groups = @parser.num_capture_groups
       entries = @parser.capture_entries
       @names = @parser.capture_names_map.to_h { |name, index| [name.b.freeze, entries[index][:capture_nums].sort.freeze] }.freeze
-      pattern_errors { check_keeps(@parsed) }
+      pattern_errors do
+        check_keeps(@parsed)
+        check_left_recursion
+      end
       @ascii_neutral = !fixed_encoding && enc.ascii_compatible? && compiles_for_ascii?
       @enc = @ascii_neutral ? Naraku::Encoding::US_ASCII : enc
       @compiled = { @enc => compile(@enc) }
@@ -217,6 +224,13 @@ module ReferenceMatcher
       end
       %i[child yes_child no_child].each { check_keeps(node[it], in_lookaround:) }
       node[:children]&.each { check_keeps(it, in_lookaround:) }
+    end
+
+    # A left recursion is an error of the pattern, at its first call (see
+    # `LeftRecursion`).
+    def check_left_recursion
+      call = LeftRecursion.new(@parsed).find
+      raise PatternError.new(ERR_LEFT_RECURSIVE_CALL, call[:span_offset], call[:span_length]) if call
     end
 
     def raise_keep_error(node)
