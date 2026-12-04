@@ -1095,6 +1095,31 @@ nk_error_t nk_encoding_is_normalized(
   bool* out_normalized
 );
 
+/**
+ * Sets `*out_span` to the length of the text before the first piece of
+ * `src[0..n)` that the normalization to `form` changes, or to `n` when it
+ * changes none (the text is in the form), by the scan of
+ * `nk_encoding_is_normalized`. `nk_encoding_normalize` leaves the text before
+ * the piece as it is, and the piece begins at a boundary.
+ *
+ * It reads `src` only up to the end of that piece: an invalid character
+ * after it is not an error, unlike `nk_encoding_is_normalized`. A host that
+ * already knows whether the text is valid (as Ruby keeps it in the string)
+ * tells whether a long text is normalized without a scan of the rest.
+ *
+ * Returns the errors of `nk_encoding_normalize`; `*out_span` is then not
+ * set.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_encoding_normalized_span(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_normalization_form_t form,
+  const uint8_t* src,
+  size_t n,
+  size_t* out_span
+);
+
 // ============================================================================
 //
 // Grapheme clusters

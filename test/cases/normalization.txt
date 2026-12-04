@@ -74,6 +74,18 @@ is_normalized UTF-8 nfc - => true
 # Maybe, but normalized: U+0301 after a character it does not compose with.
 is_normalized UTF-8 nfc 'x'cc81 => true
 
+# The text before the first piece that changes (from its starter), without a
+# look at the text after the piece.
+normalized_span UTF-8 nfc 'Hello' => 5
+normalized_span UTF-8 nfc - => 0
+normalized_span UTF-8 nfc 'abe'cc81'f' => 2
+normalized_span UTF-8 nfd 'ab'c3a9'f' => 2
+normalized_span UTF-8 nfd 'a'cc81cca3'b' => 0
+normalized_span UTF-8 nfc 'x'cc81'e'cc81 => 3
+normalized_span UTF-8 nfc 'e'cc81ff => 0
+normalized_span UTF-8 nfc 'e'cc81'x'ff'e'cc81 => 0
+normalized_span UTF-16LE nfc 610065000103 => 2
+
 # Output too small: whole pieces only.
 normalize UTF-8 nfd 'é' cap=1 => - read=0 no_room=true
 normalize UTF-8 nfd 'aé' cap=2 => 'a' read=1
@@ -84,9 +96,11 @@ normalize UTF-8 nfc 'e'cc81ff'x' => 'é' read=3 error=invalid_byte_sequence modi
 normalize UTF-8 nfc 'ab'ff => 'ab' read=2 error=invalid_byte_sequence
 is_normalized UTF-8 nfc 'ab'ff => invalid_byte_sequence
 is_normalized UTF-8 nfc 'e'cc81ff => invalid_byte_sequence
+normalized_span UTF-8 nfc 'ab'ff'e'cc81 => invalid_byte_sequence
 # An invalid form.
 normalize UTF-8 9 'a' => - read=0 error=invalid_normalization_form
 is_normalized UTF-8 9 'a' => invalid_normalization_form
+normalized_span UTF-8 9 'a' => invalid_normalization_form
 
 # The bounds.
 normalize_bound UTF-8 nfc 3 => 9
@@ -113,12 +127,14 @@ is_normalized GB18030 nfc a5ab8139a731 mode=compat,consistent => false
 # The compat mode: no normalization, as Ruby's Encoding::CompatibilityError.
 normalize Shift_JIS nfc 'a' => - read=0 error=unsupported_encoding agree=true
 is_normalized Shift_JIS nfc 'a' => unsupported_encoding
+normalized_span Shift_JIS nfc 'a' => unsupported_encoding
 normalize ASCII-8BIT nfc 'a' => - read=0 error=unsupported_encoding
 normalize ISO-8859-1,EUC-JP,Windows-31J,EUC-KR,Big5,Windows-1252 nfkc 'a' => - read=0 error=unsupported_encoding
 # US-ASCII in the compat mode: the text as it is, without looking at the bytes (as Ruby).
 normalize US-ASCII nfkc 'abc' => 'abc'
 normalize US-ASCII nfkc 6180 => 6180
 is_normalized US-ASCII nfkd 6180 => true
+normalized_span US-ASCII nfkd 6180 => 2
 # The consistent mode of US-ASCII and ASCII-8BIT: the ASCII characters do not
 # change, and a byte above 0x7F of ASCII-8BIT has no character.
 normalize US-ASCII nfkc 6180 mode=consistent => 'a' read=1 error=invalid_byte_sequence
