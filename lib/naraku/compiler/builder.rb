@@ -8,9 +8,20 @@ module Naraku
     #
     # `build(node, block)` adds the node to the block where the matching is,
     # and returns the block where it goes on after the node.
+    #
+    # The nodes are read in the direction `@dir`: `:forward`, or `:backward`
+    # in a lookbehind, where a node reads the string that ends at the current
+    # position, and a concatenation reads its last part first.
     class Builder
       NEWLINE_CODES = [0x0A, 0x0B, 0x0C, 0x0D].freeze
       UNICODE_NEWLINE_CODES = [0x85, 0x2028, 0x2029].freeze
+
+      # The lookarounds: the direction of their contents, and whether they are
+      # positive.
+      LOOKAROUNDS = {
+        positive_lookahead: [:forward, true], negative_lookahead: [:forward, false],
+        positive_lookbehind: [:backward, true], negative_lookbehind: [:backward, false]
+      }.freeze
 
       # The instructions of the assertions that read no set.
       ASSERTION_OPS = {
@@ -26,6 +37,7 @@ module Naraku
         @char_sets = CharSets.new(enc, @names, errors)
         @ir = IR.new
         @region = nil
+        @dir = :forward
       end
 
       def build_pattern(tree, num_captures)
@@ -45,13 +57,9 @@ module Naraku
         case node[:type]
         when :literal then build_literal(node, block)
         when :char_name then build_literal(literal_of(node), block)
-        when :char_type
-          @ir.add_op(block, [:set, @ir.set(@char_sets.of_node(node))])
-          block
+        when :char_type then read_set(block, @char_sets.of_node(node))
         when :char_prop, :char_class then build_char_set(node, block)
-        when :dot
-          @ir.add_op(block, node[:allows_newline] ? [:any] : [:any_but_newline])
-          block
+        when :dot then read(block, node[:allows_newline] ? :any : :any_but_newline)
         when :newline then build_newline(block)
         when :assertion then build_assertion(node, block)
         when :quantifier then build_quantifier(node, block)
@@ -71,7 +79,16 @@ module Naraku
       def build_literal(node, block)
         raise NotImplementedError, 'literals under i' if node[:is_ignore_case]
 
-        @ir.add_op(block, [:str, @ir.str(node[:buf])])
+        read_str(block, node[:buf])
+      end
+
+      # Reads the bytes `bytes`, a set of characters, or one of the other
+      # characters (`kind`: `:any`, `:any_but_newline`), in the direction.
+      def read_str(block, bytes) = read(block, :str, @ir.str(bytes))
+      def read_set(block, ranges) = read(block, :set, @ir.set(ranges))
+
+      def read(block, kind, *operands)
+        @ir.add_op(block, [@dir == :forward ? kind : :"#{kind}_back", *operands])
         block
       end
 
@@ -85,8 +102,7 @@ module Naraku
         raise NotImplementedError, 'sets under (*class_sets)' if node[:class_sets]
         raise NotImplementedError, 'sets under i' if node[:is_ignore_case]
 
-        @ir.add_op(block, [:set, @ir.set(@char_sets.of_node(node))])
-        block
+        read_set(block, @char_sets.of_node(node))
       end
 
       # `\R`: CR LF, or one of the newlines; atomic (CR LF is not given back).
@@ -95,16 +111,7 @@ module Naraku
         codes = NEWLINE_CODES + (@enc.unicode? ? UNICODE_NEWLINE_CODES : [])
         newlines = CodeRanges.normalize(codes.map { [it, it] })
         atomic(block) do |b|
-          alt(b, [
-                lambda { |x|
-                  @ir.add_op(x, [:str, @ir.str(crlf)])
-                  x
-                },
-                lambda { |x|
-                  @ir.add_op(x, [:set, @ir.set(newlines)])
-                  x
-                },
-              ])
+          alt(b, [->(x) { read_str(x, crlf) }, ->(x) { read_set(x, newlines) }])
         end
       end
 
@@ -114,6 +121,14 @@ module Naraku
 
       def build_assertion(node, block)
         type = node[:assertion_type]
+        if (dir, positive = LOOKAROUNDS[type])
+          build_lookaround(node, block, dir, positive)
+        else
+          build_position_assertion(node, block, type)
+        end
+      end
+
+      def build_position_assertion(node, block, type)
         if (kind = ASSERTION_OPS[type])
           @ir.add_op(block, [:assert, kind])
         elsif %i[word_boundary non_word_boundary].include?(type)
@@ -125,11 +140,42 @@ module Naraku
         block
       end
 
+      # A lookaround is atomic: it takes the first way its contents match. A
+      # positive one keeps the captures made in it, and goes back to the
+      # position; after a negative one, nothing is changed.
+      def build_lookaround(node, block, dir, positive)
+        index = @ir.new_look
+        if positive
+          @ir.add_op(block, [:look_begin, index])
+          last = within(:lookaround, block, index) { reading(dir) { build(node[:child], block) } }
+          @ir.add_op(last, [:look_end, index])
+          return last
+        end
+
+        body = @ir.new_block
+        after = @ir.new_block
+        @ir.terminate(block, [:neg_look, index, body, after])
+        within(:lookaround, block, index) do
+          last = reading(dir) { build(node[:child], body) }
+          @ir.terminate(last, [:neg_look_end, index])
+        end
+        after
+      end
+
+      def reading(dir)
+        outer = @dir
+        @dir = dir
+        yield
+      ensure
+        @dir = outer
+      end
+
       # ----------------------------------------------------------------------
       # Structures
       # ----------------------------------------------------------------------
 
       def build_concat(children, block)
+        children = children.reverse if @dir == :backward
         children.reduce(block) { |b, child| build(child, b) }
       end
 
@@ -164,7 +210,7 @@ module Naraku
 
         @ir.add_op(block, [:capture_begin, num])
         last = within(:capture, block, num) { build(node[:child], block) }
-        @ir.add_op(last, [:capture_end, num])
+        @ir.add_op(last, [@dir == :forward ? :capture_end : :capture_end_back, num])
         last
       end
 

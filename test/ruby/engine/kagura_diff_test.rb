@@ -52,7 +52,7 @@ class EngineKaguraDiffTest < Minitest::Test
     end
 
     def group(depth)
-      open = ['(', '(?:', '(?>'].sample(random: @random)
+      open = ['(', '(?:', '(?>', '(?=', '(?!', '(?<=', '(?<!'].sample(random: @random)
       "#{open}#{pattern(depth)})"
     end
   end

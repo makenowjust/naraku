@@ -76,6 +76,7 @@ typedef struct {
   const ink_repeat_t* repeats;
   size_t num_repeats;
   size_t num_atomics;
+  size_t num_looks;
   /** The number of the groups (the group 0, the whole match, not counted). */
   size_t num_captures;
 } ink_program_desc_t;
@@ -96,6 +97,7 @@ typedef struct ink_program {
   ink_repeat_t* repeats;
   size_t num_repeats;
   size_t num_atomics;
+  size_t num_looks;
   size_t num_captures;
   /** The size of the block of the program (with its arrays). */
   size_t size;

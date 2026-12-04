@@ -23,6 +23,7 @@ module EngineInsns
     capture: 'the number of a group (1 to the number of the groups)',
     repeat: 'the index of a repetition of the program',
     atomic: 'the index of a register of an atomic group',
+    look: 'the index of the registers of a lookaround',
   }.freeze
 
   MAX_OPERANDS = 3
@@ -46,6 +47,13 @@ module EngineInsns
     insn(:any, {}, 'Reads a character.'),
     insn(:any_but_newline, {}, 'Reads a character other than the newline (U+000A).'),
 
+    # Characters read backward, in a lookbehind: the string that ends at the
+    # current position, which moves to its beginning.
+    insn(:str_back, { str: :str }, 'Reads the bytes of `str` (not empty) backward.'),
+    insn(:set_back, { set: :set }, 'Reads a character of `set` backward.'),
+    insn(:any_back, {}, 'Reads a character backward.'),
+    insn(:any_but_newline_back, {}, 'Reads a character other than the newline (U+000A) backward.'),
+
     # Assertions
     insn(:begin_line, {}, 'At the beginning of a line (`^`).'),
     insn(:end_line, {}, 'At the end of a line (`$`).'),
@@ -61,6 +69,8 @@ module EngineInsns
     insn(:capture_begin, { group: :capture },
          'Enters the group: unsets it, and records the position where it begins.'),
     insn(:capture_end, { group: :capture }, 'Leaves the group: sets it, from where it began to the current position.'),
+    insn(:capture_end_back, { group: :capture },
+         'Leaves the group read backward: sets it, from the current position to where it began.'),
 
     # Repetitions. A repetition is laid out as
     #
@@ -90,6 +100,34 @@ module EngineInsns
     insn(:atomic_begin, { atomic: :atomic }, 'Enters an atomic group: records the height of the stack of the choices.'),
     insn(:atomic_end, { atomic: :atomic },
          'Leaves an atomic group: takes away the choices pushed in it.'),
+
+    # Lookarounds. A lookaround is atomic: it takes the first way its contents
+    # match. A positive one is laid out as
+    #
+    #   LOOK_BEGIN look
+    #   ... (the contents)
+    #   LOOK_END look
+    #
+    # and keeps the captures made in it; a negative one as
+    #
+    #   NEG_LOOK_BEGIN look, after
+    #   ... (the contents)
+    #   NEG_LOOK_END look
+    #   after:
+    #
+    # where coming back to the choice of `after` (the contents failed) undoes
+    # all that the contents did.
+    insn(:look_begin, { look: :look },
+         'Enters a positive lookaround: records the height of the stack of the choices, and the position.'),
+    insn(:look_end, { look: :look },
+         'Leaves a positive lookaround: takes away the choices pushed in it, and moves back to the position where ' \
+         'it was entered.'),
+    insn(:neg_look_begin, { look: :look, after: :label },
+         'Enters a negative lookaround: records the height of the stack of the choices, and pushes a choice of ' \
+         '`after`, at the current position.'),
+    insn(:neg_look_end, { look: :look },
+         'The contents of a negative lookaround matched: takes away the choices pushed in it with the choice of ' \
+         '`after`, and fails.'),
 
     # The bottom choices. Each try of a matching begins with one of them on
     # the stack of the choices, and coming back to it undoes all the changes

@@ -11,6 +11,10 @@ the nodes that read one character made sets of characters.
 `build(node, block)` adds the node to the block where the matching is,
 and returns the block where it goes on after the node.
 
+The nodes are read in the direction `@dir`: `:forward`, or `:backward`
+in a lookbehind, where a node reads the string that ends at the current
+position, and a concatenation reads its last part first.
+
 ## Constants
 
 ### `ASSERTION_OPS`
@@ -24,6 +28,20 @@ ASSERTION_OPS = {
 ```
 
 The instructions of the assertions that read no set.
+
+Defined in `lib/naraku/compiler/builder.rb`.
+
+### `LOOKAROUNDS`
+
+```ruby
+LOOKAROUNDS = {
+  positive_lookahead: [:forward, true], negative_lookahead: [:forward, false],
+  positive_lookbehind: [:backward, true], negative_lookbehind: [:backward, false]
+}.freeze
+```
+
+The lookarounds: the direction of their contents, and whether they are
+positive.
 
 Defined in `lib/naraku/compiler/builder.rb`.
 

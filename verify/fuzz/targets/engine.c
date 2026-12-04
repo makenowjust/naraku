@@ -4,16 +4,19 @@
  * and, if its verifier accepts it, searched in a string under a limit of the
  * steps. The virtual machine stays in its memory and in the string (as
  * AddressSanitizer checks), and the match is within the string: the whole
- * match from where it was tried, each group set within the whole string with
- * its beginning before its end. The search is the first match from the
- * boundaries of the characters, as `ink_match_at` finds it from each.
+ * match from where it was tried, each group set (both of its ends) within the
+ * string. In any program, a match may end before it begins (after reading
+ * backward), and so may a group: the programs of the compiler read backward
+ * only in lookbehinds. The search is the first match from the boundaries of
+ * the characters, as `ink_match_at` finds it from each.
  *
  * The input:
  *
  * - byte 0: the encoding (`test_encodings`, modulo their number);
  * - byte 1: the number of the groups (0..7);
  * - byte 2: the number of the repetitions (0..3);
- * - byte 3: the number of the atomic groups (0..3);
+ * - byte 3: bits 0..1, the number of the atomic groups (0..3); bits 2..3, the
+ *   number of the lookarounds (0..3);
  * - byte 4: the number of the instructions (1..64);
  * - then each instruction: the opcode (modulo the number of the opcodes,
  *   one more for an invalid one), and its three operands, a byte each;
@@ -40,7 +43,7 @@ static void check_match(const ink_match_t* match, size_t num_captures, size_t le
   size_t* caps = match->captures;
   CHECK(match->tried_at >= start && match->tried_at <= len, "tried at %zu (from %zu)", match->tried_at, start);
   CHECK(caps[0] == match->tried_at, "the match begins at %zu, tried at %zu", caps[0], match->tried_at);
-  CHECK(caps[1] >= caps[0] && caps[1] <= len, "the match ends at %zu", caps[1]);
+  CHECK(caps[1] <= len, "the match ends at %zu", caps[1]);
   for (size_t i = 1; i <= num_captures; i++) {
     size_t b = caps[2 * i];
     size_t e = caps[2 * i + 1];
@@ -48,7 +51,7 @@ static void check_match(const ink_match_t* match, size_t num_captures, size_t le
       CHECK(b == e, "the group %zu is half set: %zu, %zu", i, b, e);
       continue;
     }
-    CHECK(b <= e && e <= len, "the group %zu: %zu, %zu", i, b, e);
+    CHECK(b <= len && e <= len, "the group %zu: %zu, %zu", i, b, e);
   }
 }
 
@@ -57,7 +60,9 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   const test_encoding_t* te = fuzz_encoding(&in);
   size_t num_captures = fuzz_below(&in, 8);
   size_t num_repeats = fuzz_below(&in, 4);
-  size_t num_atomics = fuzz_below(&in, 4);
+  uint8_t registers = fuzz_byte(&in);
+  size_t num_atomics = registers & 3;
+  size_t num_looks = (registers >> 2) & 3;
   size_t num_insns = 1 + fuzz_below(&in, MAX_INSNS);
 
   ink_insn_t insns[MAX_INSNS];
@@ -119,6 +124,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     .repeats = repeats,
     .num_repeats = num_repeats,
     .num_atomics = num_atomics,
+    .num_looks = num_looks,
     .num_captures = num_captures,
   };
 

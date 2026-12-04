@@ -15,11 +15,15 @@ module Naraku
     # - `[:set, set]`: reads a character of the set `set`;
     # - `[:any]`, `[:any_but_newline]`: reads a character (other than the
     #   newline);
+    # - `[:str_back, str]`, `[:set_back, set]`, `[:any_back]`,
+    #   `[:any_but_newline_back]`: the same, read backward (in a lookbehind);
     # - `[:assert, kind]`: `kind` of `ASSERTIONS`;
     # - `[:word_boundary, set]`, `[:not_word_boundary, set]`;
-    # - `[:capture_begin, group]`, `[:capture_end, group]`;
+    # - `[:capture_begin, group]`, `[:capture_end, group]`,
+    #   `[:capture_end_back, group]` (a group read backward);
     # - `[:repeat_init, repeat]`;
-    # - `[:atomic_begin, atomic]`, `[:atomic_end, atomic]`.
+    # - `[:atomic_begin, atomic]`, `[:atomic_end, atomic]`;
+    # - `[:look_begin, look]`, `[:look_end, look]`: a positive lookaround.
     #
     # Terminators:
     #
@@ -28,6 +32,11 @@ module Naraku
     # - `[:repeat, repeat, greedy, body, exit]`: the head of a repetition (see
     #   `REPEAT_GREEDY` and `REPEAT_LAZY` of tools/lib/engine_insns.rb);
     # - `[:repeat_end, repeat, head, exit]`: the end of an iteration;
+    # - `[:neg_look, look, body, after]`: a negative lookaround, whose
+    #   contents begin at `body`, and after which the matching goes on at
+    #   `after` (see `NEG_LOOK_BEGIN`);
+    # - `[:neg_look_end, look]`: the end of the contents of a negative
+    #   lookaround (it fails);
     # - `[:match]`, `[:fail]`.
     #
     # Regions: the nesting of the structures of the pattern (`kind`, the
@@ -40,7 +49,7 @@ module Naraku
       Region = Struct.new(:kind, :parent, :entry, :exit, :data)
 
       attr_reader :blocks, :regions, :strs, :sets, :repeats
-      attr_accessor :num_atomics, :num_captures
+      attr_accessor :num_atomics, :num_looks, :num_captures
 
       def initialize
         @blocks = []
@@ -51,6 +60,7 @@ module Naraku
         @set_index = {}
         @repeats = []
         @num_atomics = 0
+        @num_looks = 0
         @num_captures = 0
       end
 
@@ -94,6 +104,11 @@ module Naraku
         @num_atomics - 1
       end
 
+      def new_look
+        @num_looks += 1
+        @num_looks - 1
+      end
+
       # A text of the blocks, for the tests and the debugging.
       def dump
         @blocks.each_with_index.map do |block, i|
@@ -110,6 +125,7 @@ module Naraku
         when :split then "split #{term[1].map { "B#{it}" }.join(', ')}"
         when :repeat then "repeat #{term[1]} #{term[2] ? 'greedy' : 'lazy'} body B#{term[3]} exit B#{term[4]}"
         when :repeat_end then "repeat_end #{term[1]} head B#{term[2]} exit B#{term[3]}"
+        when :neg_look then "neg_look #{term[1]} body B#{term[2]} after B#{term[3]}"
         else term.join(' ')
         end
       end

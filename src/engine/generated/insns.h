@@ -19,6 +19,8 @@ typedef enum {
   INK_OPERAND_REPEAT,
   // The index of a register of an atomic group.
   INK_OPERAND_ATOMIC,
+  // The index of the registers of a lookaround.
+  INK_OPERAND_LOOK,
 } ink_operand_kind_t;
 
 // The opcodes.
@@ -40,69 +42,96 @@ typedef enum {
   INK_OP_ANY = 6,
   // ANY_BUT_NEWLINE: Reads a character other than the newline (U+000A).
   INK_OP_ANY_BUT_NEWLINE = 7,
+  // STR_BACK str (str): Reads the bytes of `str` (not empty) backward.
+  INK_OP_STR_BACK = 8,
+  // SET_BACK set (set): Reads a character of `set` backward.
+  INK_OP_SET_BACK = 9,
+  // ANY_BACK: Reads a character backward.
+  INK_OP_ANY_BACK = 10,
+  // ANY_BUT_NEWLINE_BACK: Reads a character other than the newline (U+000A)
+  // backward.
+  INK_OP_ANY_BUT_NEWLINE_BACK = 11,
   // BEGIN_LINE: At the beginning of a line (`^`).
-  INK_OP_BEGIN_LINE = 8,
+  INK_OP_BEGIN_LINE = 12,
   // END_LINE: At the end of a line (`$`).
-  INK_OP_END_LINE = 9,
+  INK_OP_END_LINE = 13,
   // BEGIN_STRING: At the beginning of the string (`\A`).
-  INK_OP_BEGIN_STRING = 10,
+  INK_OP_BEGIN_STRING = 14,
   // END_STRING: At the end of the string (`\z`).
-  INK_OP_END_STRING = 11,
+  INK_OP_END_STRING = 15,
   // END_STRING_LOOSE: At the end of the string, or before a newline that
   // ends it (`\Z`).
-  INK_OP_END_STRING_LOOSE = 12,
+  INK_OP_END_STRING_LOOSE = 16,
   // BEGIN_MATCHING: Where the matching began (`\G`).
-  INK_OP_BEGIN_MATCHING = 13,
+  INK_OP_BEGIN_MATCHING = 17,
   // WORD_BOUNDARY word (set): Between a character of `word` and one that is
   // not (or an end of the string) (`\b`).
-  INK_OP_WORD_BOUNDARY = 14,
+  INK_OP_WORD_BOUNDARY = 18,
   // NOT_WORD_BOUNDARY word (set): Not between a character of `word` and one
   // that is not (`\B`).
-  INK_OP_NOT_WORD_BOUNDARY = 15,
+  INK_OP_NOT_WORD_BOUNDARY = 19,
   // CAPTURE_BEGIN group (capture): Enters the group: unsets it, and records
   // the position where it begins.
-  INK_OP_CAPTURE_BEGIN = 16,
+  INK_OP_CAPTURE_BEGIN = 20,
   // CAPTURE_END group (capture): Leaves the group: sets it, from where it
   // began to the current position.
-  INK_OP_CAPTURE_END = 17,
+  INK_OP_CAPTURE_END = 21,
+  // CAPTURE_END_BACK group (capture): Leaves the group read backward: sets
+  // it, from the current position to where it began.
+  INK_OP_CAPTURE_END_BACK = 22,
   // REPEAT_INIT repeat (repeat): Begins a repetition: no iteration yet.
-  INK_OP_REPEAT_INIT = 18,
+  INK_OP_REPEAT_INIT = 23,
   // REPEAT_GREEDY repeat (repeat), exit (label): Under the lower bound,
   // moves to the body (the second instruction after). At the upper bound,
   // moves to `exit`. Otherwise, pushes a choice of `exit`, enters an
   // optional iteration, and moves to the body.
-  INK_OP_REPEAT_GREEDY = 19,
+  INK_OP_REPEAT_GREEDY = 24,
   // REPEAT_LAZY repeat (repeat), exit (label): Under the lower bound, moves
   // to the body (the second instruction after). At the upper bound, moves to
   // `exit`. Otherwise, pushes a choice of the next instruction (LOOP_ENTER),
   // and moves to `exit`.
-  INK_OP_REPEAT_LAZY = 20,
+  INK_OP_REPEAT_LAZY = 25,
   // LOOP_ENTER repeat (repeat): Enters an optional iteration: records where
   // it begins, for the check of an empty iteration.
-  INK_OP_LOOP_ENTER = 21,
+  INK_OP_LOOP_ENTER = 26,
   // REPEAT_END repeat (repeat), head (label), exit (label): Ends an
   // iteration. An optional one is checked for emptiness: if it made
   // progress, or it is a mandatory one, the repetition goes on at `head`; if
   // it is empty, the repetition ends at `exit`; otherwise it fails.
-  INK_OP_REPEAT_END = 22,
+  INK_OP_REPEAT_END = 27,
   // ATOMIC_BEGIN atomic (atomic): Enters an atomic group: records the height
   // of the stack of the choices.
-  INK_OP_ATOMIC_BEGIN = 23,
+  INK_OP_ATOMIC_BEGIN = 28,
   // ATOMIC_END atomic (atomic): Leaves an atomic group: takes away the
   // choices pushed in it.
-  INK_OP_ATOMIC_END = 24,
+  INK_OP_ATOMIC_END = 29,
+  // LOOK_BEGIN look (look): Enters a positive lookaround: records the height
+  // of the stack of the choices, and the position.
+  INK_OP_LOOK_BEGIN = 30,
+  // LOOK_END look (look): Leaves a positive lookaround: takes away the
+  // choices pushed in it, and moves back to the position where it was
+  // entered.
+  INK_OP_LOOK_END = 31,
+  // NEG_LOOK_BEGIN look (look), after (label): Enters a negative lookaround:
+  // records the height of the stack of the choices, and pushes a choice of
+  // `after`, at the current position.
+  INK_OP_NEG_LOOK_BEGIN = 32,
+  // NEG_LOOK_END look (look): The contents of a negative lookaround matched:
+  // takes away the choices pushed in it with the choice of `after`, and
+  // fails.
+  INK_OP_NEG_LOOK_END = 33,
   // SEARCH_NEXT: The bottom choice of a search: no match from the position;
   // the search goes on from the next character, or ends without a match at
   // the end of the string.
-  INK_OP_SEARCH_NEXT = 25,
+  INK_OP_SEARCH_NEXT = 34,
   // NO_MATCH: The bottom choice of a matching from one position: it ends
   // without a match.
-  INK_OP_NO_MATCH = 26,
+  INK_OP_NO_MATCH = 35,
   // The number of the opcodes of the instructions that a program has (those
   // before).
-  INK_OP_COUNT = 25,
+  INK_OP_COUNT = 34,
   // The number of all the opcodes, with the internal instructions.
-  INK_OP_ALL_COUNT = 27,
+  INK_OP_ALL_COUNT = 36,
 } ink_opcode_t;
 
 // The index of each operand of an instruction, by its name.
@@ -110,10 +139,13 @@ typedef enum {
 #define INK_ARG_PUSH_TARGET 0
 #define INK_ARG_STR_STR 0
 #define INK_ARG_SET_SET 0
+#define INK_ARG_STR_BACK_STR 0
+#define INK_ARG_SET_BACK_SET 0
 #define INK_ARG_WORD_BOUNDARY_WORD 0
 #define INK_ARG_NOT_WORD_BOUNDARY_WORD 0
 #define INK_ARG_CAPTURE_BEGIN_GROUP 0
 #define INK_ARG_CAPTURE_END_GROUP 0
+#define INK_ARG_CAPTURE_END_BACK_GROUP 0
 #define INK_ARG_REPEAT_INIT_REPEAT 0
 #define INK_ARG_REPEAT_GREEDY_REPEAT 0
 #define INK_ARG_REPEAT_GREEDY_EXIT 1
@@ -125,6 +157,11 @@ typedef enum {
 #define INK_ARG_REPEAT_END_EXIT 2
 #define INK_ARG_ATOMIC_BEGIN_ATOMIC 0
 #define INK_ARG_ATOMIC_END_ATOMIC 0
+#define INK_ARG_LOOK_BEGIN_LOOK 0
+#define INK_ARG_LOOK_END_LOOK 0
+#define INK_ARG_NEG_LOOK_BEGIN_LOOK 0
+#define INK_ARG_NEG_LOOK_BEGIN_AFTER 1
+#define INK_ARG_NEG_LOOK_END_LOOK 0
 
 // The instructions: X(NAME, name, number of the operands, kinds of the three operands).
 #define INK_INSNS(X) \
@@ -136,6 +173,10 @@ typedef enum {
   X(SET, set, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(ANY, any, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(ANY_BUT_NEWLINE, any_but_newline, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(STR_BACK, str_back, 1, INK_OPERAND_STR, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(SET_BACK, set_back, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(ANY_BACK, any_back, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(ANY_BUT_NEWLINE_BACK, any_but_newline_back, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(BEGIN_LINE, begin_line, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(END_LINE, end_line, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(BEGIN_STRING, begin_string, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
@@ -146,6 +187,7 @@ typedef enum {
   X(NOT_WORD_BOUNDARY, not_word_boundary, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(CAPTURE_BEGIN, capture_begin, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(CAPTURE_END, capture_end, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(CAPTURE_END_BACK, capture_end_back, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(REPEAT_INIT, repeat_init, 1, INK_OPERAND_REPEAT, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(REPEAT_GREEDY, repeat_greedy, 2, INK_OPERAND_REPEAT, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
   X(REPEAT_LAZY, repeat_lazy, 2, INK_OPERAND_REPEAT, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
@@ -153,6 +195,10 @@ typedef enum {
   X(REPEAT_END, repeat_end, 3, INK_OPERAND_REPEAT, INK_OPERAND_LABEL, INK_OPERAND_LABEL) \
   X(ATOMIC_BEGIN, atomic_begin, 1, INK_OPERAND_ATOMIC, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(ATOMIC_END, atomic_end, 1, INK_OPERAND_ATOMIC, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(LOOK_BEGIN, look_begin, 1, INK_OPERAND_LOOK, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(LOOK_END, look_end, 1, INK_OPERAND_LOOK, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(NEG_LOOK_BEGIN, neg_look_begin, 2, INK_OPERAND_LOOK, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
+  X(NEG_LOOK_END, neg_look_end, 1, INK_OPERAND_LOOK, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(SEARCH_NEXT, search_next, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(NO_MATCH, no_match, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE)
 

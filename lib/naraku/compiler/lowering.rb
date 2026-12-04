@@ -34,7 +34,8 @@ module Naraku
         emit_stubs
         @fixups.each { |at, i, target| @insns[at][i] = @labels.fetch(target) }
         repeats = @ir.repeats.flat_map { |min, max| [min, max] }
-        [enc, @insns.flatten, @ir.strs, @ir.sets.map(&:flatten), repeats, @ir.num_atomics, @ir.num_captures]
+        [enc, @insns.flatten, @ir.strs, @ir.sets.map(&:flatten), repeats, @ir.num_atomics, @ir.num_looks,
+         @ir.num_captures]
       end
 
       private
@@ -65,6 +66,7 @@ module Naraku
         when :split then term[1]
         when :repeat then [term[3], term[4]]
         when :repeat_end then [term[3], term[2]]
+        when :neg_look then [term[2], term[3]]
         else []
         end
       end
@@ -91,10 +93,10 @@ module Naraku
 
       def emit_op(op)
         case op[0]
-        when :str, :set, :word_boundary, :not_word_boundary, :capture_begin, :capture_end, :repeat_init,
-             :atomic_begin, :atomic_end
+        when :str, :set, :str_back, :set_back, :word_boundary, :not_word_boundary, :capture_begin, :capture_end,
+             :capture_end_back, :repeat_init, :atomic_begin, :atomic_end, :look_begin, :look_end
           emit(op[0], op[1])
-        when :any, :any_but_newline then emit(op[0])
+        when :any, :any_but_newline, :any_back, :any_but_newline_back then emit(op[0])
         when :assert then emit(ASSERTION_INSNS.fetch(op[1]))
         else raise ArgumentError, "unknown operation: #{op[0]}"
         end
@@ -112,6 +114,11 @@ module Naraku
         when :repeat_end
           _, index, head, exit = term
           emit(:repeat_end, index, label(head), label(exit))
+        when :neg_look
+          _, index, body, after = term
+          emit(:neg_look_begin, index, label(after))
+          jump(body, block)
+        when :neg_look_end then emit(:neg_look_end, term[1])
         when :match then emit(:match)
         when :fail then emit(:fail)
         else raise ArgumentError, "unknown terminator: #{term[0]}"

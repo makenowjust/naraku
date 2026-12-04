@@ -141,13 +141,19 @@ typedef struct {
   size_t loop_pos;
   size_t loop_trail;
   size_t atomics;
+  // Two for each lookaround: the height of the stack of the choices, and the
+  // position.
+  size_t looks;
   size_t total;
 } reg_layout_t;
 
 static bool reg_layout(const ink_program_t* prog, reg_layout_t* layout) {
   size_t groups = prog->num_captures + 1;
   size_t reps = prog->num_repeats;
-  if (groups == 0 || groups > SIZE_MAX / 8 || reps > SIZE_MAX / 8 || prog->num_atomics > SIZE_MAX / 8) {
+  if (
+    groups == 0 || groups > SIZE_MAX / 8 || reps > SIZE_MAX / 8 || prog->num_atomics > SIZE_MAX / 8 ||
+    prog->num_looks > SIZE_MAX / 8
+  ) {
     return false;
   }
   layout->caps = 0;
@@ -156,7 +162,8 @@ static bool reg_layout(const ink_program_t* prog, reg_layout_t* layout) {
   layout->loop_pos = layout->counts + reps;
   layout->loop_trail = layout->loop_pos + reps;
   layout->atomics = layout->loop_trail + reps;
-  layout->total = layout->atomics + prog->num_atomics;
+  layout->looks = layout->atomics + prog->num_atomics;
+  layout->total = layout->looks + 2 * prog->num_looks;
   return layout->total <= SIZE_MAX / sizeof(size_t);
 }
 
@@ -182,11 +189,19 @@ static inline uint32_t read_char(nk_scheme_t s, bool ascii, const uint8_t* str, 
   return c.code;
 }
 
+// The code of the character that ends at `pos` (after 0), and where it
+// begins in `*head`.
+static inline uint32_t
+char_before_at(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t pos, size_t* head) {
+  *head = nk_scheme_char_head_inline(s, str, len, pos - 1);
+  size_t clen;
+  return read_char(s, ascii, str, len, *head, &clen);
+}
+
 // The code of the character that ends at `pos` (after 0).
 static inline uint32_t char_before(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t pos) {
-  size_t head = nk_scheme_char_head_inline(s, str, len, pos - 1);
-  size_t clen;
-  return read_char(s, ascii, str, len, head, &clen);
+  size_t head;
+  return char_before_at(s, ascii, str, len, pos, &head);
 }
 
 static inline bool set_has(const ink_code_set_t* set, uint32_t c) {
@@ -256,7 +271,12 @@ static nk_error_t run(
   run_result_t* result
 ) {
   nk_scheme_t s = prog->enc->scheme;
-  bool ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+  uint32_t scheme_flags = nk_scheme_info(s)->flags;
+  bool ascii = (scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+  // Whether bytes that end at a boundary of the characters and are those of
+  // whole characters begin at a boundary too (not so where a byte of a
+  // character can be the last byte of another, as in Shift_JIS).
+  bool back_bytes_aligned = (scheme_flags & (NK_SCHEME_FLAG_SELF_SYNC | NK_SCHEME_FLAG_FIXED_WIDTH)) != 0;
   const ink_insn_t* insns = prog->insns;
   const ink_insn_t* pc = insns;
   const uint32_t bottom = (uint32_t)prog->num_insns + (search ? 0 : 1);
@@ -268,6 +288,7 @@ static nk_error_t run(
   size_t* loop_pos = regs + layout->loop_pos;
   size_t* loop_trail = regs + layout->loop_trail;
   size_t* atomics = regs + layout->atomics;
+  size_t* looks = regs + layout->looks;
   // The stacks, in locals: a store to a register or a stack cannot change
   // them.
   choice_t* choices = st->choices;
@@ -293,6 +314,10 @@ static nk_error_t run(
   // Above the bottom choice: an atomic group never takes it away.
   for (size_t i = 0; i < prog->num_atomics; i++) {
     atomics[i] = 1;
+  }
+  for (size_t i = 0; i < prog->num_looks; i++) {
+    looks[2 * i] = 1;
+    looks[2 * i + 1] = 0;
   }
 
 #define UNLIKELY(cond) (!NARAKU_LIKELY(!(cond)))
@@ -433,6 +458,52 @@ static nk_error_t run(
     NEXT();
   }
 
+  INSN(STR_BACK) {
+    const ink_bytes_t* bytes = &prog->strs[ARG(STR_BACK, STR)];
+    size_t n = bytes->len;
+    if (
+      pos < n || str[pos - n] != bytes->bytes[0] || memcmp(str + pos - n + 1, bytes->bytes + 1, n - 1) != 0 ||
+      (!back_bytes_aligned && nk_scheme_char_head_inline(s, str, len, pos - n) != pos - n)
+    ) {
+      goto fail;
+    }
+    pos -= n;
+    NEXT();
+  }
+
+  INSN(SET_BACK) {
+    if (pos == 0) {
+      goto fail;
+    }
+    size_t head;
+    uint32_t c = char_before_at(s, ascii, str, len, pos, &head);
+    if (!set_has(&prog->sets[ARG(SET_BACK, SET)], c)) {
+      goto fail;
+    }
+    pos = head;
+    NEXT();
+  }
+
+  INSN(ANY_BACK) {
+    if (pos == 0) {
+      goto fail;
+    }
+    pos = nk_scheme_char_head_inline(s, str, len, pos - 1);
+    NEXT();
+  }
+
+  INSN(ANY_BUT_NEWLINE_BACK) {
+    if (pos == 0) {
+      goto fail;
+    }
+    size_t head;
+    if (char_before_at(s, ascii, str, len, pos, &head) == NEWLINE) {
+      goto fail;
+    }
+    pos = head;
+    NEXT();
+  }
+
   INSN(BEGIN_LINE) {
     // A newline that ends the string begins no line.
     if (pos != 0 && (pos == len || char_before(s, ascii, str, len, pos) != NEWLINE)) {
@@ -508,6 +579,14 @@ static nk_error_t run(
     PUSH_TRAIL(TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], 0);
     caps[2 * n] = starts[n];
     caps[2 * n + 1] = pos;
+    NEXT();
+  }
+
+  INSN(CAPTURE_END_BACK) {
+    uint32_t n = ARG(CAPTURE_END_BACK, GROUP);
+    PUSH_TRAIL(TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], 0);
+    caps[2 * n] = pos;
+    caps[2 * n + 1] = starts[n];
     NEXT();
   }
 
@@ -623,6 +702,36 @@ static nk_error_t run(
     NEXT();
   }
 
+  INSN(LOOK_BEGIN) {
+    uint32_t k = ARG(LOOK_BEGIN, LOOK);
+    looks[2 * k] = ctop;
+    looks[2 * k + 1] = pos;
+    NEXT();
+  }
+
+  INSN(LOOK_END) {
+    uint32_t k = ARG(LOOK_END, LOOK);
+    if (looks[2 * k] < ctop) {
+      ctop = looks[2 * k];
+    }
+    pos = looks[2 * k + 1];
+    NEXT();
+  }
+
+  INSN(NEG_LOOK_BEGIN) {
+    looks[2 * ARG(NEG_LOOK_BEGIN, LOOK)] = ctop;
+    PUSH_CHOICE(ARG(NEG_LOOK_BEGIN, AFTER), pos);
+    NEXT();
+  }
+
+  INSN(NEG_LOOK_END) {
+    size_t height = looks[2 * ARG(NEG_LOOK_END, LOOK)];
+    if (height < ctop) {
+      ctop = height;
+    }
+    goto fail;
+  }
+
   INSN(SEARCH_NEXT) {
     if (pos >= len) {
       *result = RUN_NO_MATCH;
@@ -645,7 +754,8 @@ static nk_error_t run(
   VM_END
 
 fail:
-  // The bottom choice is never taken away (see ATOMIC_END).
+  // The bottom choice is never taken away: the heights of the atomic groups
+  // and of the lookarounds are above it.
   STEP();
   {
     const choice_t* c = &choices[--ctop];

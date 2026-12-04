@@ -29,6 +29,7 @@ static const char* const operand_kind_names[] = {
   "capture",
   "repeat",
   "atomic",
+  "look",
 };
 
 size_t ink_insn_count(void) {
@@ -59,7 +60,8 @@ const char* ink_insn_operand_kind(size_t op, size_t i) {
 // The instructions after which the next one runs: all but those that always
 // move elsewhere or end.
 static bool falls_through(uint32_t op) {
-  return op != INK_OP_MATCH && op != INK_OP_FAIL && op != INK_OP_JUMP && op != INK_OP_REPEAT_END;
+  return op != INK_OP_MATCH && op != INK_OP_FAIL && op != INK_OP_JUMP && op != INK_OP_REPEAT_END &&
+         op != INK_OP_NEG_LOOK_END;
 }
 
 static bool operand_valid(const ink_program_t* prog, uint8_t kind, uint32_t value) {
@@ -78,6 +80,8 @@ static bool operand_valid(const ink_program_t* prog, uint8_t kind, uint32_t valu
       return value < prog->num_repeats;
     case INK_OPERAND_ATOMIC:
       return value < prog->num_atomics;
+    case INK_OPERAND_LOOK:
+      return value < prog->num_looks;
   }
   return false;
 }
@@ -113,6 +117,9 @@ static bool program_valid(const ink_program_t* prog) {
       }
     }
     if (insn->op == INK_OP_STR && prog->strs[insn->args[INK_ARG_STR_STR]].len == 0) {
+      return false;
+    }
+    if (insn->op == INK_OP_STR_BACK && prog->strs[insn->args[INK_ARG_STR_BACK_STR]].len == 0) {
       return false;
     }
     if (falls_through(insn->op) && pc + 1 >= prog->num_insns) {
@@ -218,6 +225,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->repeats = (ink_repeat_t*)(void*)(block + repeats_at);
   prog->num_repeats = desc->num_repeats;
   prog->num_atomics = desc->num_atomics;
+  prog->num_looks = desc->num_looks;
   prog->num_captures = desc->num_captures;
   prog->size = size;
 
