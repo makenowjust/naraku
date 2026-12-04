@@ -79,59 +79,68 @@ typedef enum {
   // CAPTURE_END_BACK group (capture): Leaves the group read backward: sets
   // it, from the current position to where it began.
   INK_OP_CAPTURE_END_BACK = 22,
+  // BACK_REF group (capture): Reads the string of `group`; fails if it is
+  // not set.
+  INK_OP_BACK_REF = 23,
+  // BACK_REF_BACK group (capture): Reads the string of `group` backward;
+  // fails if it is not set.
+  INK_OP_BACK_REF_BACK = 24,
+  // JUMP_IF_SET group (capture), target (label): Moves to `target` if
+  // `group` is set.
+  INK_OP_JUMP_IF_SET = 25,
   // REPEAT_INIT repeat (repeat): Begins a repetition: no iteration yet.
-  INK_OP_REPEAT_INIT = 23,
+  INK_OP_REPEAT_INIT = 26,
   // REPEAT_GREEDY repeat (repeat), exit (label): Under the lower bound,
   // moves to the body (the second instruction after). At the upper bound,
   // moves to `exit`. Otherwise, pushes a choice of `exit`, enters an
   // optional iteration, and moves to the body.
-  INK_OP_REPEAT_GREEDY = 24,
+  INK_OP_REPEAT_GREEDY = 27,
   // REPEAT_LAZY repeat (repeat), exit (label): Under the lower bound, moves
   // to the body (the second instruction after). At the upper bound, moves to
   // `exit`. Otherwise, pushes a choice of the next instruction (LOOP_ENTER),
   // and moves to `exit`.
-  INK_OP_REPEAT_LAZY = 25,
+  INK_OP_REPEAT_LAZY = 28,
   // LOOP_ENTER repeat (repeat): Enters an optional iteration: records where
   // it begins, for the check of an empty iteration.
-  INK_OP_LOOP_ENTER = 26,
+  INK_OP_LOOP_ENTER = 29,
   // REPEAT_END repeat (repeat), head (label), exit (label): Ends an
   // iteration. An optional one is checked for emptiness: if it made
   // progress, or it is a mandatory one, the repetition goes on at `head`; if
   // it is empty, the repetition ends at `exit`; otherwise it fails.
-  INK_OP_REPEAT_END = 27,
+  INK_OP_REPEAT_END = 30,
   // ATOMIC_BEGIN atomic (atomic): Enters an atomic group: records the height
   // of the stack of the choices.
-  INK_OP_ATOMIC_BEGIN = 28,
+  INK_OP_ATOMIC_BEGIN = 31,
   // ATOMIC_END atomic (atomic): Leaves an atomic group: takes away the
   // choices pushed in it.
-  INK_OP_ATOMIC_END = 29,
+  INK_OP_ATOMIC_END = 32,
   // LOOK_BEGIN look (look): Enters a positive lookaround: records the height
   // of the stack of the choices, and the position.
-  INK_OP_LOOK_BEGIN = 30,
+  INK_OP_LOOK_BEGIN = 33,
   // LOOK_END look (look): Leaves a positive lookaround: takes away the
   // choices pushed in it, and moves back to the position where it was
   // entered.
-  INK_OP_LOOK_END = 31,
+  INK_OP_LOOK_END = 34,
   // NEG_LOOK_BEGIN look (look), after (label): Enters a negative lookaround:
   // records the height of the stack of the choices, and pushes a choice of
   // `after`, at the current position.
-  INK_OP_NEG_LOOK_BEGIN = 32,
+  INK_OP_NEG_LOOK_BEGIN = 35,
   // NEG_LOOK_END look (look): The contents of a negative lookaround matched:
   // takes away the choices pushed in it with the choice of `after`, and
   // fails.
-  INK_OP_NEG_LOOK_END = 33,
+  INK_OP_NEG_LOOK_END = 36,
   // SEARCH_NEXT: The bottom choice of a search: no match from the position;
   // the search goes on from the next character, or ends without a match at
   // the end of the string.
-  INK_OP_SEARCH_NEXT = 34,
+  INK_OP_SEARCH_NEXT = 37,
   // NO_MATCH: The bottom choice of a matching from one position: it ends
   // without a match.
-  INK_OP_NO_MATCH = 35,
+  INK_OP_NO_MATCH = 38,
   // The number of the opcodes of the instructions that a program has (those
   // before).
-  INK_OP_COUNT = 34,
+  INK_OP_COUNT = 37,
   // The number of all the opcodes, with the internal instructions.
-  INK_OP_ALL_COUNT = 36,
+  INK_OP_ALL_COUNT = 39,
 } ink_opcode_t;
 
 // The index of each operand of an instruction, by its name.
@@ -146,6 +155,10 @@ typedef enum {
 #define INK_ARG_CAPTURE_BEGIN_GROUP 0
 #define INK_ARG_CAPTURE_END_GROUP 0
 #define INK_ARG_CAPTURE_END_BACK_GROUP 0
+#define INK_ARG_BACK_REF_GROUP 0
+#define INK_ARG_BACK_REF_BACK_GROUP 0
+#define INK_ARG_JUMP_IF_SET_GROUP 0
+#define INK_ARG_JUMP_IF_SET_TARGET 1
 #define INK_ARG_REPEAT_INIT_REPEAT 0
 #define INK_ARG_REPEAT_GREEDY_REPEAT 0
 #define INK_ARG_REPEAT_GREEDY_EXIT 1
@@ -188,6 +201,9 @@ typedef enum {
   X(CAPTURE_BEGIN, capture_begin, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(CAPTURE_END, capture_end, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(CAPTURE_END_BACK, capture_end_back, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(BACK_REF, back_ref, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(BACK_REF_BACK, back_ref_back, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(JUMP_IF_SET, jump_if_set, 2, INK_OPERAND_CAPTURE, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
   X(REPEAT_INIT, repeat_init, 1, INK_OPERAND_REPEAT, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(REPEAT_GREEDY, repeat_greedy, 2, INK_OPERAND_REPEAT, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
   X(REPEAT_LAZY, repeat_lazy, 2, INK_OPERAND_REPEAT, INK_OPERAND_LABEL, INK_OPERAND_NONE) \

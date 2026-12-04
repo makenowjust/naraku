@@ -21,6 +21,8 @@ module Naraku
     # - `[:word_boundary, set]`, `[:not_word_boundary, set]`;
     # - `[:capture_begin, group]`, `[:capture_end, group]`,
     #   `[:capture_end_back, group]` (a group read backward);
+    # - `[:back_ref, group]`, `[:back_ref_back, group]`: reads the string of
+    #   the group (backward);
     # - `[:repeat_init, repeat]`;
     # - `[:atomic_begin, atomic]`, `[:atomic_end, atomic]`;
     # - `[:look_begin, look]`, `[:look_end, look]`: a positive lookaround.
@@ -37,6 +39,8 @@ module Naraku
     #   `after` (see `NEG_LOOK_BEGIN`);
     # - `[:neg_look_end, look]`: the end of the contents of a negative
     #   lookaround (it fails);
+    # - `[:if_set, group, then, else]`: to `then` if the group is set,
+    #   otherwise to `else`;
     # - `[:match]`, `[:fail]`.
     #
     # Regions: the nesting of the structures of the pattern (`kind`, the
@@ -126,6 +130,7 @@ module Naraku
         when :repeat then "repeat #{term[1]} #{term[2] ? 'greedy' : 'lazy'} body B#{term[3]} exit B#{term[4]}"
         when :repeat_end then "repeat_end #{term[1]} head B#{term[2]} exit B#{term[3]}"
         when :neg_look then "neg_look #{term[1]} body B#{term[2]} after B#{term[3]}"
+        when :if_set then "if_set #{term[1]} then B#{term[2]} else B#{term[3]}"
         else term.join(' ')
         end
       end

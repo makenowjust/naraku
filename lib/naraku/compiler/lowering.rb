@@ -65,7 +65,9 @@ module Naraku
         when :goto then [term[1]]
         when :split then term[1]
         when :repeat then [term[3], term[4]]
-        when :repeat_end then [term[3], term[2]]
+        # The exit, or the block where the matching goes on when the group is
+        # not set, first.
+        when :repeat_end, :if_set then [term[3], term[2]]
         when :neg_look then [term[2], term[3]]
         else []
         end
@@ -94,7 +96,8 @@ module Naraku
       def emit_op(op)
         case op[0]
         when :str, :set, :str_back, :set_back, :word_boundary, :not_word_boundary, :capture_begin, :capture_end,
-             :capture_end_back, :repeat_init, :atomic_begin, :atomic_end, :look_begin, :look_end
+             :capture_end_back, :back_ref, :back_ref_back, :repeat_init, :atomic_begin, :atomic_end, :look_begin,
+             :look_end
           emit(op[0], op[1])
         when :any, :any_but_newline, :any_back, :any_but_newline_back then emit(op[0])
         when :assert then emit(ASSERTION_INSNS.fetch(op[1]))
@@ -119,6 +122,10 @@ module Naraku
           emit(:neg_look_begin, index, label(after))
           jump(body, block)
         when :neg_look_end then emit(:neg_look_end, term[1])
+        when :if_set
+          _, group, yes, no = term
+          emit(:jump_if_set, group, label(yes))
+          jump(no, block)
         when :match then emit(:match)
         when :fail then emit(:fail)
         else raise ArgumentError, "unknown terminator: #{term[0]}"

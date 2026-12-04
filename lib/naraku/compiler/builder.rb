@@ -66,6 +66,8 @@ module Naraku
         when :capture then build_capture(node, block)
         when :group then build(node[:child], block)
         when :atomic then atomic(block) { build(node[:child], it) }
+        when :back_ref then build_back_ref(node, block)
+        when :conditional then build_conditional(node, block)
         when :concat then build_concat(node[:children], block)
         when :alt then build_alt(node[:children], block)
         else raise NotImplementedError, "node #{node[:type]}"
@@ -213,6 +215,62 @@ module Naraku
         @ir.add_op(last, [@dir == :forward ? :capture_end : :capture_end_back, num])
         last
       end
+
+      # ----------------------------------------------------------------------
+      # References
+      # ----------------------------------------------------------------------
+
+      # A back reference reads the string of the group it refers to: of the
+      # groups of the name, the one of the largest number that is set. It
+      # fails if none is set.
+      def build_back_ref(node, block)
+        raise NotImplementedError, 'back references with a level' if node[:has_depth]
+        raise NotImplementedError, 'back references under i' if node[:is_ignore_case]
+
+        op = @dir == :forward ? :back_ref : :back_ref_back
+        branches = node[:resolved_capture_nums].sort.reverse.map do |num|
+          lambda { |b|
+            @ir.add_op(b, [op, num])
+            b
+          }
+        end
+        if_set_chain(block, node[:resolved_capture_nums].sort.reverse, branches, ->(b) { fail_block(b) })
+      end
+
+      # `(?(cond)yes|no)`: `yes` if a group of the reference is set.
+      def build_conditional(node, block)
+        raise NotImplementedError, 'conditions with a level' if node[:has_depth]
+
+        nums = node[:resolved_capture_nums].sort.reverse
+        yes = ->(b) { build(node[:yes_child], b) }
+        if_set_chain(block, nums, [yes] * nums.size, ->(b) { build(node[:no_child], b) })
+      end
+
+      # To the first of `branches` whose group of `nums` is set, or to
+      # `otherwise`; each builds from its block and returns where it goes on.
+      def if_set_chain(block, nums, branches, otherwise)
+        join = @ir.new_block
+        check = block
+        nums.zip(branches).each do |num, branch|
+          entry = @ir.new_block
+          following = @ir.new_block
+          @ir.terminate(check, [:if_set, num, entry, following])
+          @ir.terminate(branch.call(entry), [:goto, join])
+          check = following
+        end
+        @ir.terminate(otherwise.call(check), [:goto, join])
+        join
+      end
+
+      # A block that fails: returns a block that no way reaches.
+      def fail_block(block)
+        @ir.terminate(block, [:fail])
+        @ir.new_block
+      end
+
+      # ----------------------------------------------------------------------
+      # Repetitions
+      # ----------------------------------------------------------------------
 
       # A greedy or a reluctant repetition, or a possessive one (atomic, as
       # the greedy one).

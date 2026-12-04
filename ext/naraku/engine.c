@@ -50,6 +50,9 @@ static program_t* program_get(VALUE obj) {
   return data;
 }
 
+// The limit of the steps of a search by a program.
+#define STEP_LIMIT ((size_t)100000000)
+
 static uint32_t to_u32(VALUE v) {
   unsigned long n = NUM2ULONG(v);
   if (n > UINT32_MAX) {
@@ -163,6 +166,11 @@ static VALUE program_initialize(
     ink_program_free(prog);
     naraku_raise_error(err);
   }
+  // A matching that does not end (a bug, or a pattern whose loop never ends)
+  // stops with an error: the stacks have their limit by default.
+  nk_pattern_limits_t limits = nk_pattern_limits_default();
+  limits.max_match_steps = STEP_LIMIT;
+  ink_matching_state_set_limits(state, &limits);
   data->prog = prog;
   data->state = state;
   RB_OBJ_WRITE(self, &data->enc, enc);

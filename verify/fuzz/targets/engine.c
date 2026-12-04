@@ -1,8 +1,8 @@
 /**
  * The virtual machine of the matching (`naraku/internal/engine.h`) on any
  * program: a program of random instructions is made by `ink_program_new`,
- * and, if its verifier accepts it, searched in a string under a limit of the
- * steps. The virtual machine stays in its memory and in the string (as
+ * and, if its verifier accepts it, searched in a string under limits of the
+ * steps and of the stacks. The virtual machine stays in its memory and in the string (as
  * AddressSanitizer checks), and the match is within the string: the whole
  * match from where it was tried, each group set (both of its ends) within the
  * string. In any program, a match may end before it begins (after reading
@@ -38,6 +38,7 @@
 #define MAX_INSNS 64
 #define MAX_STRING 64
 #define STEP_LIMIT 10000
+#define STACK_LIMIT ((size_t)1 << 20)
 
 static void check_match(const ink_match_t* match, size_t num_captures, size_t len, size_t start) {
   size_t* caps = match->captures;
@@ -142,7 +143,10 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   if (ink_matching_state_new(&state) != NK_SUCCESS) {
     abort();
   }
-  ink_matching_state_set_step_limit(state, STEP_LIMIT);
+  nk_pattern_limits_t limits = nk_pattern_limits_default();
+  limits.max_match_steps = STEP_LIMIT;
+  limits.max_match_stack_size = STACK_LIMIT;
+  ink_matching_state_set_limits(state, &limits);
   size_t captures[2 * 8];
   size_t at_captures[2 * 8];
   ink_match_t match = {.captures = captures, .tried_at = 0};
@@ -150,7 +154,8 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   bool matched;
   err = ink_search(prog, state, str, len, start, start, &match, &matched);
   CHECK(
-    err == NK_SUCCESS || err == NK_ERR_MATCH_STEP_LIMIT_EXCEEDED || err == NK_ERR_MEMORY_ALLOCATION_FAILED,
+    err == NK_SUCCESS || err == NK_ERR_MATCH_STEP_LIMIT_EXCEEDED || err == NK_ERR_MATCH_STACK_LIMIT_EXCEEDED ||
+      err == NK_ERR_MEMORY_ALLOCATION_FAILED,
     "ink_search: %d",
     (int)err
   );

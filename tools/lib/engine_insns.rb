@@ -71,6 +71,9 @@ module EngineInsns
     insn(:capture_end, { group: :capture }, 'Leaves the group: sets it, from where it began to the current position.'),
     insn(:capture_end_back, { group: :capture },
          'Leaves the group read backward: sets it, from the current position to where it began.'),
+    insn(:back_ref, { group: :capture }, 'Reads the string of `group`; fails if it is not set.'),
+    insn(:back_ref_back, { group: :capture }, 'Reads the string of `group` backward; fails if it is not set.'),
+    insn(:jump_if_set, { group: :capture, target: :label }, 'Moves to `target` if `group` is set.'),
 
     # Repetitions. A repetition is laid out as
     #

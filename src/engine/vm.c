@@ -85,8 +85,10 @@ struct ink_matching_state {
   size_t trail_cap;
   size_t* regs;
   size_t regs_cap;
-  // The limit of the steps of a search (`SIZE_MAX` for none).
+  // The limit of the steps of a search, and of the bytes of the stacks
+  // (`SIZE_MAX` for none).
   size_t step_limit;
+  size_t stack_limit;
 };
 
 #define INITIAL_CAP 64
@@ -98,13 +100,15 @@ nk_error_t ink_matching_state_new(ink_matching_state_t** out) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   memset(state, 0, sizeof(*state));
-  state->step_limit = SIZE_MAX;
+  nk_pattern_limits_t limits = nk_pattern_limits_default();
+  ink_matching_state_set_limits(state, &limits);
   *out = state;
   return NK_SUCCESS;
 }
 
-void ink_matching_state_set_step_limit(ink_matching_state_t* state, size_t limit) {
-  state->step_limit = limit == 0 ? SIZE_MAX : limit;
+void ink_matching_state_set_limits(ink_matching_state_t* state, const nk_pattern_limits_t* limits) {
+  state->step_limit = limits->max_match_steps;
+  state->stack_limit = limits->max_match_stack_size;
 }
 
 void ink_matching_state_free(ink_matching_state_t* state) {
@@ -117,12 +121,22 @@ void ink_matching_state_free(ink_matching_state_t* state) {
   NARAKU_XFREE_SIZED(state, sizeof(*state));
 }
 
-// Grows the array `*items` of `*cap` items of `size` bytes to hold at least
-// one more.
-static nk_error_t grow(void** items, size_t* cap, size_t size) {
+// The bytes of the stacks of a state.
+static size_t stack_bytes(const ink_matching_state_t* state) {
+  return state->choices_cap * sizeof(choice_t) + state->trail_cap * sizeof(trail_t);
+}
+
+// Grows the array `*items` of `*cap` items of `size` bytes, one of the stacks
+// of `state`, to hold at least one more, within the limit of the stacks.
+static nk_error_t grow(const ink_matching_state_t* state, void** items, size_t* cap, size_t size) {
   size_t new_cap = *cap == 0 ? INITIAL_CAP : *cap * 2;
   if (new_cap < *cap || new_cap > SIZE_MAX / size) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  // The other stack, and this one grown.
+  size_t others = stack_bytes(state) - *cap * size;
+  if (new_cap * size > state->stack_limit || others > state->stack_limit - new_cap * size) {
+    return NK_ERR_MATCH_STACK_LIMIT_EXCEEDED;
   }
   void* grown = NARAKU_XREALLOC_SIZED(*items, new_cap * size, *cap * size);
   if (grown == NULL) {
@@ -321,36 +335,36 @@ static nk_error_t run(
   }
 
 #define UNLIKELY(cond) (!NARAKU_LIKELY(!(cond)))
-#define PUSH_CHOICE(target, at)                                                                   \
-  do {                                                                                            \
-    if (UNLIKELY(ctop == choices_cap)) {                                                          \
-      if ((err = grow((void**)&st->choices, &st->choices_cap, sizeof(choice_t))) != NK_SUCCESS) { \
-        goto error;                                                                               \
-      }                                                                                           \
-      choices = st->choices;                                                                      \
-      choices_cap = st->choices_cap;                                                              \
-    }                                                                                             \
-    choices[ctop].pc = (target);                                                                  \
-    choices[ctop].pos = (at);                                                                     \
-    choices[ctop].trail = ttop;                                                                   \
-    ctop++;                                                                                       \
+#define PUSH_CHOICE(target, at)                                                                       \
+  do {                                                                                                \
+    if (UNLIKELY(ctop == choices_cap)) {                                                              \
+      if ((err = grow(st, (void**)&st->choices, &st->choices_cap, sizeof(choice_t))) != NK_SUCCESS) { \
+        goto error;                                                                                   \
+      }                                                                                               \
+      choices = st->choices;                                                                          \
+      choices_cap = st->choices_cap;                                                                  \
+    }                                                                                                 \
+    choices[ctop].pc = (target);                                                                      \
+    choices[ctop].pos = (at);                                                                         \
+    choices[ctop].trail = ttop;                                                                       \
+    ctop++;                                                                                           \
   } while (0)
 
-#define PUSH_TRAIL(k, i, va, vb, vc)                                                         \
-  do {                                                                                       \
-    if (UNLIKELY(ttop == trail_cap)) {                                                       \
-      if ((err = grow((void**)&st->trail, &st->trail_cap, sizeof(trail_t))) != NK_SUCCESS) { \
-        goto error;                                                                          \
-      }                                                                                      \
-      trail = st->trail;                                                                     \
-      trail_cap = st->trail_cap;                                                             \
-    }                                                                                        \
-    trail[ttop].kind = (k);                                                                  \
-    trail[ttop].index = (i);                                                                 \
-    trail[ttop].a = (va);                                                                    \
-    trail[ttop].b = (vb);                                                                    \
-    trail[ttop].c = (vc);                                                                    \
-    ttop++;                                                                                  \
+#define PUSH_TRAIL(k, i, va, vb, vc)                                                             \
+  do {                                                                                           \
+    if (UNLIKELY(ttop == trail_cap)) {                                                           \
+      if ((err = grow(st, (void**)&st->trail, &st->trail_cap, sizeof(trail_t))) != NK_SUCCESS) { \
+        goto error;                                                                              \
+      }                                                                                          \
+      trail = st->trail;                                                                         \
+      trail_cap = st->trail_cap;                                                                 \
+    }                                                                                            \
+    trail[ttop].kind = (k);                                                                      \
+    trail[ttop].index = (i);                                                                     \
+    trail[ttop].a = (va);                                                                        \
+    trail[ttop].b = (vb);                                                                        \
+    trail[ttop].c = (vc);                                                                        \
+    ttop++;                                                                                      \
   } while (0)
 
 #if VM_THREADED
@@ -588,6 +602,46 @@ static nk_error_t run(
     caps[2 * n] = pos;
     caps[2 * n + 1] = starts[n];
     NEXT();
+  }
+
+  INSN(BACK_REF) {
+    uint32_t n = ARG(BACK_REF, GROUP);
+    if (caps[2 * n] == INK_UNSET) {
+      goto fail;
+    }
+    // In any program, a group may end before it begins: then it is read as a
+    // long string, which is not there.
+    size_t m = caps[2 * n + 1] - caps[2 * n];
+    if (len - pos < m || memcmp(str + pos, str + caps[2 * n], m) != 0) {
+      goto fail;
+    }
+    pos += m;
+    NEXT();
+  }
+
+  INSN(BACK_REF_BACK) {
+    uint32_t n = ARG(BACK_REF_BACK, GROUP);
+    if (caps[2 * n] == INK_UNSET) {
+      goto fail;
+    }
+    size_t m = caps[2 * n + 1] - caps[2 * n];
+    if (
+      pos < m || memcmp(str + pos - m, str + caps[2 * n], m) != 0 ||
+      (m != 0 && !back_bytes_aligned && nk_scheme_char_head_inline(s, str, len, pos - m) != pos - m)
+    ) {
+      goto fail;
+    }
+    pos -= m;
+    NEXT();
+  }
+
+  INSN(JUMP_IF_SET) {
+    if (caps[2 * ARG(JUMP_IF_SET, GROUP)] == INK_UNSET) {
+      NEXT();
+    }
+    STEP();
+    pc = insns + ARG(JUMP_IF_SET, TARGET);
+    DISPATCH();
   }
 
   INSN(REPEAT_INIT) {

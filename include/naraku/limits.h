@@ -19,6 +19,7 @@ extern "C" {
 #define NK_DEFAULT_MAX_PARSE_ARENA_SIZE ((size_t)1 << 30)
 #define NK_DEFAULT_MAX_PARSE_STACK_SIZE SIZE_MAX
 #define NK_DEFAULT_MAX_NFA_SIZE ((size_t)1 << 20)
+#define NK_DEFAULT_MAX_MATCH_STEPS SIZE_MAX
 #define NK_DEFAULT_MAX_MATCH_STACK_SIZE ((size_t)64 << 20)
 #define NK_DEFAULT_MAX_MEMO_TABLE_SIZE ((size_t)64 << 20)
 #define NK_DEFAULT_MAX_DFA_CACHE_SIZE ((size_t)2 << 20)
@@ -27,7 +28,8 @@ extern "C" {
 /**
  * Structure representing the limits of reading a pattern into a program:
  * parsing, and compiling when the compiler is in C. The limits of the
- * matchings are separate from these (`nk_match_limits_t`).
+ * matchings are separate from these (`nk_match_limits_t`), but until the
+ * engine reads them from there, this structure also holds them.
  *
  * A pattern may lower a limit by its switch, as written below, at the head
  * of the pattern (see `nk_execution_settings_t`).
@@ -75,6 +77,21 @@ typedef struct {
    * `(**max_nfa_size=...)`.
    */
   size_t max_nfa_size;
+
+  // Matching:
+  /**
+   * The most steps of a search (or a matching from one position): the
+   * backtracks, and the moves in the program to other places than the next
+   * instruction. Each loop of a matching takes a step, so that a matching
+   * stops under this limit, also one whose loop does not end. `SIZE_MAX` (the
+   * default) does not check it.
+   */
+  size_t max_match_steps;
+  /**
+   * The most memory of the stacks of a matching (of the choices to come back
+   * to, and of the changes to undo), in bytes. `SIZE_MAX` does not check it.
+   */
+  size_t max_match_stack_size;
 } nk_pattern_limits_t;
 
 /**
@@ -87,6 +104,8 @@ static inline nk_pattern_limits_t nk_pattern_limits_default(void) {
     .max_parse_arena_size = NK_DEFAULT_MAX_PARSE_ARENA_SIZE,
     .max_parse_stack_size = NK_DEFAULT_MAX_PARSE_STACK_SIZE,
     .max_nfa_size = NK_DEFAULT_MAX_NFA_SIZE,
+    .max_match_steps = NK_DEFAULT_MAX_MATCH_STEPS,
+    .max_match_stack_size = NK_DEFAULT_MAX_MATCH_STACK_SIZE,
   };
 }
 

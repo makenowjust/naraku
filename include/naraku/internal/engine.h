@@ -23,6 +23,7 @@
 #include <naraku/common.h>
 #include <naraku/encoding.h>
 #include <naraku/error.h>
+#include <naraku/limits.h>
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -138,16 +139,16 @@ nk_error_t ink_matching_state_new(ink_matching_state_t** out);
 void ink_matching_state_free(ink_matching_state_t* state);
 
 /**
- * Limits the steps of each search (or matching from a position) by the
- * state: the backtracks and the moves to labels (`0`, the default, for no
- * limit). A
- * search that takes more returns `NK_ERR_MATCH_STEP_LIMIT_EXCEEDED`. Every
- * loop of a program goes through a move to a label or a backtrack, which are
- * steps, and the other instructions take a time bounded by the program and
- * the string (or count the steps they take), so that a search by any program
- * ends under a limit.
+ * Sets the limits of the matchings by the state: `max_match_steps` and
+ * `max_match_stack_size` of `limits` (by default, those of
+ * `nk_pattern_limits_default`). A matching that exceeds one returns
+ * `NK_ERR_MATCH_STEP_LIMIT_EXCEEDED` or `NK_ERR_MATCH_STACK_LIMIT_EXCEEDED`.
+ * Every loop of a program goes through a move to a label or a backtrack,
+ * which are steps, and the other instructions take a time bounded by the
+ * program and the string (or count the steps they take), so that a search by
+ * any program ends under a limit of the steps.
  */
-void ink_matching_state_set_step_limit(ink_matching_state_t* state, size_t limit);
+void ink_matching_state_set_limits(ink_matching_state_t* state, const nk_pattern_limits_t* limits);
 
 /** The value of an end of a group that is not set. */
 #define INK_UNSET SIZE_MAX
