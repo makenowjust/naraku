@@ -117,9 +117,9 @@ the pattern.
 - `NK_ERR_MEMORY_ALLOCATION_FAILED` = 1: Memory cannot be allocated: the allocator fails, or the size overflows `size_t`.
 - `NK_ERR_INTERNAL_ERROR` = 100: A state that Naraku does not expect (a bug of Naraku).
 - `NK_ERR_PARSER_BUG` = 101: A state that the parser does not expect (a bug of the parser).
-- `NK_ERR_INVALID_CASE_MAP_LOCALE` = 200
-- `NK_ERR_INVALID_CASE_FOLD` = 201
-- `NK_ERR_INVALID_NORMALIZATION_FORM` = 202
+- `NK_ERR_INVALID_CASE_MAP_LOCALE` = 200: The locale of a case mapping is not a value of `nk_case_map_locale_t`.
+- `NK_ERR_INVALID_CASE_FOLD` = 201: The mode or the locale of an `nk_case_fold_t` is not a value of its enumeration.
+- `NK_ERR_INVALID_NORMALIZATION_FORM` = 202: The form of a normalization is not a value of `nk_normalization_form_t`.
 - `NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN` = 300: An invalid byte sequence in the pattern, also one cut by the end of the
   pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
 - `NK_ERR_INCOMPLETE_ESCAPE` = 310: A backslash at the end of the pattern.
@@ -207,8 +207,11 @@ the pattern.
 - `NK_ERR_STACK_LIMIT_EXCEEDED` = 706: Parsing would use more stack than `max_stack_size` of the limits.
 - `NK_ERR_INVALID_BYTE_SEQUENCE` = 800: An invalid byte sequence in a string given to an encoding function.
 - `NK_ERR_UNSUPPORTED_ENCODING` = 801: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
-- `NK_ERR_INVALID_CHAR_PROP_NAME` = 810
-- `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` = 811
+- `NK_ERR_INVALID_CHAR_PROP_NAME` = 810: No property of the kind looked up has the name (e.g., `nk_prop_lookup` for
+  the name of a property of strings).
+- `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` = 811: The function does not answer for the property in the charset of the
+  encoding in the mode (e.g., the ranges of a property that is not
+  `NK_PROP_STATIC`, without a cache), or the number is not a property.
 - `NK_ERR_INVALID_CHAR_NAME` = 820: No character or named character sequence has the name.
 - `NK_ERR_CHAR_NAME_NOT_IN_ENCODING` = 821: A character of the name has no code in the charset of the encoding.
 
