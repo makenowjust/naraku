@@ -19,7 +19,7 @@ require_relative 'reference_matcher/name_resolver'
 require_relative 'reference_matcher/char_class'
 require_relative 'reference_matcher/class_set'
 require_relative 'reference_matcher/compiled_pattern'
-require_relative 'reference_matcher/left_recursion'
+require_relative 'reference_matcher/recursion_at_same_position'
 require_relative 'reference_matcher/matcher'
 
 module ReferenceMatcher
@@ -76,8 +76,9 @@ module ReferenceMatcher
     # which the parser gives for a lookbehind).
     ERR_KEEP_IN_LOOKAROUND = 410
 
-    # The error code of a left recursion (`NK_ERR_LEFT_RECURSIVE_CALL`).
-    ERR_LEFT_RECURSIVE_CALL = 383
+    # The error code of a recursion at the same position
+    # (`NK_ERR_RECURSION_AT_SAME_POSITION`).
+    ERR_RECURSION_AT_SAME_POSITION = 383
 
     LOOKAROUNDS = %i[positive_lookahead negative_lookahead positive_lookbehind negative_lookbehind].freeze
 
@@ -95,7 +96,7 @@ module ReferenceMatcher
       @names = @parser.capture_names_map.to_h { |name, index| [name.b.freeze, entries[index][:capture_nums].sort.freeze] }.freeze
       pattern_errors do
         check_keeps(@parsed)
-        check_left_recursion
+        check_recursion_positions
       end
       @ascii_neutral = !fixed_encoding && enc.ascii_compatible? && compiles_for_ascii?
       @enc = @ascii_neutral ? Naraku::Encoding::US_ASCII : enc
@@ -226,11 +227,11 @@ module ReferenceMatcher
       node[:children]&.each { check_keeps(it, in_lookaround:) }
     end
 
-    # A left recursion is an error of the pattern, at its first call (see
-    # `LeftRecursion`).
-    def check_left_recursion
-      call = LeftRecursion.new(@parsed).find
-      raise PatternError.new(ERR_LEFT_RECURSIVE_CALL, call[:span_offset], call[:span_length]) if call
+    # A recursion at the same position is an error of the pattern, at its
+    # first call (see `RecursionAtSamePosition`).
+    def check_recursion_positions
+      call = RecursionAtSamePosition.new(@parsed).find
+      raise PatternError.new(ERR_RECURSION_AT_SAME_POSITION, call[:span_offset], call[:span_length]) if call
     end
 
     def raise_keep_error(node)

@@ -53,7 +53,7 @@ enum nk_error {
   NK_ERR_UNDEFINED_GROUP = 380,
   NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS = 381,
   NK_ERR_AMBIGUOUS_SUBEXP_CALL = 382,
-  NK_ERR_LEFT_RECURSIVE_CALL = 383,
+  NK_ERR_RECURSION_AT_SAME_POSITION = 383,
   NK_ERR_KEEP_IN_LOOKBEHIND = 410,
   NK_ERR_UNTERMINATED_CHAR_CLASS = 420,
   NK_ERR_INVALID_CHAR_CLASS_RANGE = 421,
@@ -184,8 +184,8 @@ the pattern.
 - `NK_ERR_UNDEFINED_GROUP` = 380: No group has the name or the number (e.g., `(a)\k<b>`, `(a)\2`, `(a)\k<-2>`).
 - `NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS` = 381: A reference by a number in a pattern with named groups (e.g., `(?<a>x)\1`).
 - `NK_ERR_AMBIGUOUS_SUBEXP_CALL` = 382: A call of a name of more than one group (e.g., `(?<a>x)(?<a>y)\g<a>`).
-- `NK_ERR_LEFT_RECURSIVE_CALL` = 383: A call that may reach its own group again at the same position, without
-  a character read (e.g., `(a|\g<1>)`, `(a?\g<1>|b)`).
+- `NK_ERR_RECURSION_AT_SAME_POSITION` = 383: Calls that may enter a group again at the same position and in the same
+  direction (e.g., `(a|\g<1>)`, `(a?\g<1>|b)`, `(?<a>x(?<=(?=\g<a>)x))`).
 - `NK_ERR_KEEP_IN_LOOKBEHIND` = 410: `\K` in a lookbehind (e.g., `(?<=a\Kb)`).
 - `NK_ERR_UNTERMINATED_CHAR_CLASS` = 420: `\K` in a lookbehind (e.g., `(?<=a\Kb)`).
 - `NK_ERR_INVALID_CHAR_CLASS_RANGE` = 421: `\K` in a lookbehind (e.g., `(?<=a\Kb)`).
@@ -281,7 +281,7 @@ typedef enum nk_error {
   NK_ERR_UNDEFINED_GROUP = 380,
   NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS = 381,
   NK_ERR_AMBIGUOUS_SUBEXP_CALL = 382,
-  NK_ERR_LEFT_RECURSIVE_CALL = 383,
+  NK_ERR_RECURSION_AT_SAME_POSITION = 383,
   NK_ERR_KEEP_IN_LOOKBEHIND = 410,
   NK_ERR_UNTERMINATED_CHAR_CLASS = 420,
   NK_ERR_INVALID_CHAR_CLASS_RANGE = 421,
