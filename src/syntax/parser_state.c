@@ -59,6 +59,10 @@ nk_error_t ink_parser_init(
 
   out_parser->error_bytes = NULL;
   out_parser->error_bytes_end = NULL;
+  out_parser->recovers_errors = false;
+  out_parser->errors = NULL;
+  out_parser->errors_len = 0;
+  out_parser->errors_cap = 0;
 
   return NK_SUCCESS;
 }
@@ -83,6 +87,32 @@ nk_error_t ink_parser_add_warning(nk_parser_t* parser, nk_warning_t warning, siz
 
   parser->warnings[parser->warnings_len++] = (nk_parser_warning_t){
     .warning = warning,
+    .offset = offset,
+    .length = length,
+  };
+  return NK_SUCCESS;
+}
+
+nk_error_t ink_parser_add_error(nk_parser_t* parser, nk_error_t error, size_t offset, size_t length) {
+  if (parser->errors_len >= parser->errors_cap) {
+    size_t new_cap = parser->errors_cap == 0 ? 4 : parser->errors_cap * 2;
+    if (new_cap > SIZE_MAX / sizeof(nk_parser_error_t)) {
+      return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    }
+    nk_error_t err = ink_arena_grow(
+      &parser->arena,
+      (void**)&parser->errors,
+      parser->errors_cap * sizeof(nk_parser_error_t),
+      new_cap * sizeof(nk_parser_error_t)
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    parser->errors_cap = new_cap;
+  }
+
+  parser->errors[parser->errors_len++] = (nk_parser_error_t){
+    .error = error,
     .offset = offset,
     .length = length,
   };

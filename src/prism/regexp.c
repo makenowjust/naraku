@@ -19,6 +19,7 @@ nk_prism_regexp_result_t nk_prism_parse_regexp(
     return result;
   }
 
+  parser.recovers_errors = callbacks != NULL && callbacks->error != NULL;
   result.error = ink_parse_light(&parser);
   if (result.error != NK_SUCCESS) {
     if (parser.error_bytes != NULL && parser.error_bytes >= pattern_bytes) {
@@ -32,6 +33,12 @@ nk_prism_regexp_result_t nk_prism_parse_regexp(
     result.has_named_captures = parser.has_named_captures;
   }
 
+  if (parser.recovers_errors) {
+    for (size_t i = 0; i < parser.errors_len; i++) {
+      const nk_parser_error_t* e = &parser.errors[i];
+      callbacks->error(callbacks->data, e->error, e->offset, e->length);
+    }
+  }
   if (callbacks != NULL && callbacks->warning != NULL) {
     for (size_t i = 0; i < parser.warnings_len; i++) {
       const nk_parser_warning_t* w = &parser.warnings[i];

@@ -59,6 +59,7 @@ typedef struct {
     const uint32_t* capture_nums,
     size_t capture_nums_len
   );
+  void (*error)(void* data, nk_error_t error, size_t offset, size_t length);
 } nk_prism_regexp_callbacks_t;
 ```
 
@@ -71,6 +72,13 @@ given to them. The bytes given to a callback live only during the call.
   read (e.g., `ab` for `(?<a\u0062>x)`); `name_offset` and `name_length` are
   the place of the name as written in the first group of the name (in bytes,
   e.g., `a\u0062`).
+- `error`: Each error and its place in the pattern (in bytes), in the order they are
+  found, the first of which is the error of the result. With this
+  callback, parsing goes on after an error that keeps the structure of the
+  pattern (e.g., `)` without its group, an empty group name, a range out of
+  order, a reference to no group) and reports all of them; an error that
+  breaks it (e.g., what is not closed) ends them. Without it, parsing stops
+  at the first error.
 
 ## `nk_prism_regexp_result_t`
 
@@ -86,7 +94,7 @@ typedef struct {
 
 The result of `nk_prism_parse_regexp`.
 
-- `error`: `NK_SUCCESS`, or the error.
+- `error`: `NK_SUCCESS`, or the error (the first error).
 - `error_offset`: The place of the error in the pattern (in bytes).
 - `num_capture_groups`: The number of the capture groups (on success).
 - `has_named_captures`: Whether the groups have names (on success).

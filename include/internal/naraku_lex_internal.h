@@ -193,6 +193,23 @@ static inline void report_warning(
   }
 }
 
+// Reports `err` (with its span set) that keeps the structure of the pattern
+// (e.g., an empty group name). When the parser recovers from the errors, it
+// is recorded, and NK_SUCCESS is returned to go on as if the construct were
+// right; otherwise `err` is returned, and the parser stops there. So the
+// first error is the same whether the parser recovers or not.
+static inline nk_error_t recover_from_error(nk_parser_t* parser, nk_error_t err) {
+  if (!parser->recovers_errors) {
+    return err;
+  }
+  const uint8_t* bytes = parser->error_bytes != NULL ? parser->error_bytes : parser->pattern_bytes;
+  const uint8_t* bytes_end =
+    parser->error_bytes_end != NULL && parser->error_bytes_end >= bytes ? parser->error_bytes_end : bytes;
+  parser->error_bytes = NULL;
+  parser->error_bytes_end = NULL;
+  return ink_parser_add_error(parser, err, (size_t)(bytes - parser->pattern_bytes_begin), (size_t)(bytes_end - bytes));
+}
+
 /**
  * Lexes the next token outside a character class into `out_token`. On an
  * error, the place of the error is set (the current position if no other).

@@ -672,11 +672,21 @@ static const nk_prism_encoding_t* prism_encoding_of(const nk_encoding_t* enc) {
 }
 
 typedef struct {
+  VALUE errors;
   VALUE warnings;
   VALUE capture_entries;
   VALUE capture_names_map;
   int encindex;
 } light_result_t;
+
+static void light_error(void* data, nk_error_t error, size_t offset, size_t length) {
+  light_result_t* r = data;
+  VALUE h = rb_hash_new();
+  rb_hash_aset(h, ID2SYM(rb_intern("error")), INT2FIX(error));
+  rb_hash_aset(h, ID2SYM(rb_intern("offset")), SIZET2NUM(offset));
+  rb_hash_aset(h, ID2SYM(rb_intern("length")), SIZET2NUM(length));
+  rb_ary_push(r->errors, h);
+}
 
 static void light_warning(void* data, nk_warning_t warning, size_t offset, size_t length) {
   light_result_t* r = data;
@@ -716,9 +726,13 @@ static void light_named_capture(
 // for prism of the same name, in place of `parse` (once): returns `nil`, and
 // sets the warnings and the information of the captures as `parse` does
 // (without the names, no entries of the captures). Raises
-// `Naraku::ParseError` on an error, and `ArgumentError` if the encoding has no
-// encoding for prism.
-static VALUE parser_parse_light(VALUE self) {
+// `Naraku::ParseError` on an error (the first), and `ArgumentError` if the
+// encoding has no encoding for prism. With `recovers_errors` true, it reads
+// on after the errors that keep the structure, and sets all the errors
+// (`[{error:, offset:, length:}, ...]`, also when it raises).
+static VALUE parser_parse_light(int argc, VALUE* argv, VALUE self) {
+  VALUE recovers_errors = Qfalse;
+  rb_scan_args(argc, argv, "01", &recovers_errors);
   parser_data_t* data = parser_get(self);
   if (!data->initialized) {
     rb_raise(rb_eRuntimeError, "the pattern is already parsed");
@@ -742,6 +756,7 @@ static VALUE parser_parse_light(VALUE self) {
     .limits = full->limits,
   };
   light_result_t r = {
+    .errors = rb_ary_new(),
     .warnings = rb_ary_new(),
     .capture_entries = rb_ary_new(),
     .capture_names_map = rb_hash_new(),
@@ -751,6 +766,7 @@ static VALUE parser_parse_light(VALUE self) {
     .data = &r,
     .warning = light_warning,
     .named_capture = light_named_capture,
+    .error = RTEST(recovers_errors) ? light_error : NULL,
   };
   // A callback raises only when Ruby has no memory, which leaks the memory of
   // the light parser.
@@ -758,6 +774,7 @@ static VALUE parser_parse_light(VALUE self) {
     nk_prism_parse_regexp(prism_enc, full->pattern_bytes_begin, full->pattern_bytes_end, options, &callbacks);
 
   rb_ivar_set(self, rb_intern("@warnings"), r.warnings);
+  rb_ivar_set(self, rb_intern("@errors"), r.errors);
   if (result.error != NK_SUCCESS) {
     release_parser(data);
     VALUE args[4] = {self, INT2FIX(result.error), SIZET2NUM(result.error_offset), SIZET2NUM(result.error_length)};
@@ -815,7 +832,7 @@ void Init_naraku_parser(void) {
   rb_define_singleton_method(naraku_cParser, "_new", parser_s_new, 3);
   rb_define_singleton_method(naraku_cParser, "_lookup_prop_name", parser_s_lookup_prop_name, 4);
   rb_define_method(naraku_cParser, "parse", parser_parse, 0);
-  rb_define_method(naraku_cParser, "parse_light", parser_parse_light, 0);
+  rb_define_method(naraku_cParser, "parse_light", parser_parse_light, -1);
 
   rb_define_const(
     naraku_cParser,

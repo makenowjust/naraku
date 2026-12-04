@@ -88,6 +88,11 @@ nk_error_t ink_encode_code(nk_scheme_t scheme, uint32_t code, uint8_t* buf, size
  */
 nk_error_t ink_parser_add_warning(nk_parser_t* parser, nk_warning_t warning, size_t offset, size_t length);
 
+/**
+ * Appends an error to the errors of `parser` (when it recovers from them).
+ */
+nk_error_t ink_parser_add_error(nk_parser_t* parser, nk_error_t error, size_t offset, size_t length);
+
 // ==========================================================================
 //
 // src/syntax/postprocess.c

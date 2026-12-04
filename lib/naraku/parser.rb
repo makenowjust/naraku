@@ -63,10 +63,16 @@ module Naraku
     # of the captures, set by `#parse`.
     attr_reader :warnings, :num_capture_groups, :has_named_captures, :capture_entries, :capture_names_map
 
+    # The errors (`[{error:, offset:, length:}, ...]`), set by
+    # `#parse_light(true)`, which reads on after the errors that keep the
+    # structure of the pattern.
+    attr_reader :errors
+
     def set_pattern(enc, pattern)
       @enc = enc
       @pattern = pattern
       @warnings = []
+      @errors = []
       @num_capture_groups = 0
       @has_named_captures = false
       @capture_entries = []

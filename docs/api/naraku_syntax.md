@@ -894,6 +894,19 @@ typedef struct {
 Structure representing a warning of the parser: its kind and its place in
 the pattern (in bytes).
 
+## `nk_parser_error_t`
+
+```c
+typedef struct {
+  nk_error_t error;
+  size_t offset;
+  size_t length;
+} nk_parser_error_t;
+```
+
+Structure representing an error of the parser: its code and its place in
+the pattern (in bytes).
+
 ## `nk_capture_entry_t`
 
 ```c
@@ -956,6 +969,10 @@ struct nk_parser {
   nk_error_t warnings_error;
   const uint8_t* error_bytes;
   const uint8_t* error_bytes_end;
+  bool recovers_errors;
+  nk_parser_error_t* errors;
+  size_t errors_len;
+  size_t errors_cap;
 };
 ```
 

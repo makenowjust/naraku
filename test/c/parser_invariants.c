@@ -283,6 +283,33 @@ static void light_named_capture(
   }
 }
 
+// The errors that the light parser reports when it recovers from them.
+typedef struct {
+  size_t len;
+  nk_error_t first;
+  size_t first_offset;
+  size_t first_length;
+  size_t n;  // the length of the pattern
+  bool in_pattern;
+  bool of_pattern;  // all the errors are of the pattern or the limits
+} light_errors_t;
+
+static void light_error(void* data, nk_error_t error, size_t offset, size_t length) {
+  light_errors_t* r = data;
+  if (r->len++ == 0) {
+    r->first = error;
+    r->first_offset = offset;
+    r->first_length = length;
+  }
+  if (offset > r->n || length > r->n - offset) {
+    r->in_pattern = false;
+  }
+  nk_error_category_t category = nk_error_category(error);
+  if (category != NK_ERROR_CATEGORY_PATTERN && category != NK_ERROR_CATEGORY_LIMIT) {
+    r->of_pattern = false;
+  }
+}
+
 // Compares the light parser with the parser and the resolution of the
 // references on a pattern.
 // Returns whether they were compared.
@@ -345,6 +372,34 @@ static bool compare_light_parser(
         (int)full_err
       );
     }
+    // Reading on after the errors, the light parser reports first the error
+    // of the parser, and the others within the pattern.
+    light_errors_t errors = {.n = n, .in_pattern = true, .of_pattern = true};
+    nk_prism_regexp_callbacks_t error_callbacks = {.data = &errors, .error = light_error};
+    nk_prism_regexp_result_t recovering =
+      nk_prism_parse_regexp(prism_encoding_of(enc), pattern, pattern + n, options, &error_callbacks);
+    if (recovering.error != NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED) {
+      CHECK(
+        recovering.error == light_err && recovering.error_offset == light.error_offset &&
+          recovering.error_length == light.error_length,
+        "%s: error %d recovering, and %d",
+        hex,
+        (int)recovering.error,
+        (int)light_err
+      );
+      CHECK(
+        light_err == NK_SUCCESS
+          ? errors.len == 0
+          : errors.len > 0 && errors.first == light_err && errors.first_offset == light.error_offset &&
+              errors.first_length == light.error_length,
+        "%s: the first of %zu errors recovering",
+        hex,
+        errors.len
+      );
+      CHECK(errors.in_pattern, "%s: an error recovering out of the pattern", hex);
+      CHECK(errors.of_pattern, "%s: an error recovering not of the pattern or a limit", hex);
+    }
+
     if (full_err == NK_SUCCESS && light_err == NK_SUCCESS) {
       // Without the names, the light parser gives no names.
       bool same_table = full.num_capture_groups == light.num_capture_groups &&

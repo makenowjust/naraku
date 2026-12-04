@@ -579,6 +579,16 @@ typedef struct {
 } nk_parser_warning_t;
 
 /**
+ * Structure representing an error of the parser: its code and its place in
+ * the pattern (in bytes).
+ */
+typedef struct {
+  nk_error_t error;
+  size_t offset;
+  size_t length;
+} nk_parser_error_t;
+
+/**
  * An entry of the table of the captures: the numbers of the groups of a name
  * (in the order of the groups), or the number of a group without the names.
  */
@@ -651,6 +661,13 @@ struct nk_parser {
   // Error reporting:
   const uint8_t* error_bytes;
   const uint8_t* error_bytes_end;
+  // Whether parsing goes on after an error that keeps the structure of the
+  // pattern (the light parser, for `nk_prism_parse_regexp`), recording the
+  // errors here in the order they are found (allocated from the arena).
+  bool recovers_errors;
+  nk_parser_error_t* errors;
+  size_t errors_len;
+  size_t errors_cap;
 };
 
 /**
