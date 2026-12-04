@@ -39,7 +39,7 @@
 `i` のもとでは大文字・小文字を区別せずに読みます ([大文字・小文字を区別しないマッチ](./case-folding.md))。
 後読みの中では後ろ向きに読みます。
 
-> **テストケース**： `back_ref_simple`
+> **テストケース**: `back_ref_simple`
 >
 > * `/(a)\1/ =~ "aa"` => MATCH `[(0, 2), (0, 1)]`
 > * `/(a)\1/ =~ "ab"` => NO MATCH
@@ -54,13 +54,13 @@
 >
 > `(a\1?){4}` では、各周でグループ1に入ったときに値が消えるので、`\1?` は何も読みません。
 
-> **テストケース**： `back_ref_numbers`
+> **テストケース**: `back_ref_numbers`
 >
 > * `/\10/ =~ "\x08"` => MATCH `[(0, 1)]`
 > * `/(a)\10/ =~ "a\x08"` => MATCH `[(0, 2), (0, 1)]`
 > * `/(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\10/ =~ "abcdefghijj"` => MATCH `[(0, 11), (0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8), (8, 9), (9, 10)]`
 
-> **テストケース**： `back_ref_forward`
+> **テストケース**: `back_ref_forward`
 >
 > * `/\1(a)/ =~ "aa"` => NO MATCH
 > * `/(?:\1b|(a))+/ =~ "aab"` => MATCH `[(0, 3), (0, 1)]`
@@ -69,7 +69,7 @@
 >
 > 右のグループを相対の番号と名前で指すのは、Narakuの拡張です ([`forward_and_relative_references`](./naraku_extensions/forward_and_relative_references.md))。
 
-> **テストケース**： `back_ref_duplicate_names`
+> **テストケース**: `back_ref_duplicate_names`
 >
 > * `/(?<n>a)(?<n>b)\k<n>/ =~ "aba"` => NO MATCH (onigmo=MATCH `[(0, 3), (0, 1), (1, 2)]`)
 > * `/(?<n>a)(?<n>b)\k<n>/ =~ "abb"` => MATCH `[(0, 3), (0, 1), (1, 2)]`
@@ -82,7 +82,7 @@
 グループの値は、そのグループを含む枝が失敗してバックトラックしたとき、元に戻ります。
 値の始めと終わりの両方が戻ります。
 
-> **テストケース**： `back_ref_restored_captures`
+> **テストケース**: `back_ref_restored_captures`
 >
 > * `/(a(?:a|\1))b/ =~ "aaab"` => MATCH `[(1, 4), (1, 3)]` (onigmo=MATCH `[(0, 4), (0, 3)]`)
 > * `/(a|b|){2}aa/ =~ "aa"` => MATCH `[(0, 2), (0, 0)]` (onigmo=MATCH `[(0, 2), (1, 0)]`)
@@ -111,7 +111,7 @@
 呼び出しは再帰できます。
 呼び出しの深さはパターンの始めを0として、呼び出しに入るたびに1つ深くなります。
 
-> **テストケース**： `call_simple`
+> **テストケース**: `call_simple`
 >
 > * `/(a|b)\g<1>/ =~ "ab"` => MATCH `[(0, 2), (1, 2)]`
 > * `/(a)\g<-1>/ =~ "aa"` => MATCH `[(0, 2), (1, 2)]`
@@ -154,7 +154,7 @@
 `(?<a>x\g<a>|y)` は前向きには同じ位置に戻りませんが、後読みから呼ぶと後ろ向きに読むので戻ります。
 `{0}` の中の呼び出しにはマッチングは入りません。
 
-> **テストケース**： `call_recursion_at_same_position`
+> **テストケース**: `call_recursion_at_same_position`
 >
 > * `/\g<0>/ =~ "a"` => ERROR `RECURSION_AT_SAME_POSITION`
 > * `/(a|\g<1>)/ =~ "a"` => ERROR `RECURSION_AT_SAME_POSITION`
@@ -188,7 +188,7 @@
 その深さで行ったキャプチャで更新し、バックトラックではほかの値と同じく元に戻します。
 同じ深さの、前の呼び出しで行ったキャプチャも、その深さの値として残ります。
 
-> **テストケース**： `back_ref_level`
+> **テストケース**: `back_ref_level`
 >
 > * `/\A(?<a>|.|(?:(?<b>.)\g<a>\k<b+0>))\z/ =~ "abcba"` => MATCH `[(0, 5), (0, 5), (1, 2)]`
 > * `/(?<x>(?<b>a)|c){0}\g<x>\g<x>\k<b+1>/ =~ "aca"` => MATCH `[(0, 3), (1, 2), (0, 1)]`
@@ -216,7 +216,7 @@
 
 同じ名前のグループがいくつもあるときは、どれか1つに値があれば条件は成り立ちます。
 
-> **テストケース**： `conditional_simple`
+> **テストケース**: `conditional_simple`
 >
 > * `/(a)?(?(1)b|c)/ =~ "ab"` => MATCH `[(0, 2), (0, 1)]`
 > * `/(a)?(?(1)b|c)/ =~ "c"` => MATCH `[(0, 1), nil]`
@@ -226,14 +226,14 @@
 > * `/(?(1)b|c)(a)/ =~ "ca"` => MATCH `[(0, 2), (1, 2)]`
 > * `/(a)?(?(1)b|c|d)/ =~ "c"` => ERROR `TOO_MANY_CONDITIONAL_BRANCHES`
 
-> **テストケース**： `conditional_relative`
+> **テストケース**: `conditional_relative`
 >
 > * `/(a)(?(-1)b|c)/ =~ "ab"` => MATCH `[(0, 2), (0, 1)]` (onigmo=ERROR `"invalid conditional pattern"`)
 > * `/(?(+1)b|c)(a)/ =~ "ca"` => MATCH `[(0, 2), (1, 2)]` (onigmo=ERROR `"invalid conditional pattern"`)
 >
 > 相対の番号の条件はNarakuの拡張です ([`forward_and_relative_references`](./naraku_extensions/forward_and_relative_references.md))。
 
-> **テストケース**： `conditional_duplicate_names`
+> **テストケース**: `conditional_duplicate_names`
 >
 > * `/(?<n>a)?(?<n>b)?(?(<n>)yes|no)/ =~ "byes"` => MATCH `[(0, 4), nil, (0, 1)]` (onigmo=NO MATCH)
 > * `/(?<n>a)?(?<n>b)?(?(<n>)yes|no)/ =~ "ayes"` => MATCH `[(0, 4), (0, 1), nil]`
@@ -241,7 +241,7 @@
 >
 > Onigmoでは左端のグループだけを見ていました ([`duplicate_names_resolution`](./onigmo_bugs/duplicate_names_resolution.md))。
 
-> **テストケース**： `conditional_group_branch`
+> **テストケース**: `conditional_group_branch`
 >
 > * `/(a)(?(1)(?:b|c))/ =~ "ac"` => MATCH `[(0, 2), (0, 1)]` (onigmo=NO MATCH)
 >

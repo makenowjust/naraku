@@ -1,38 +1,33 @@
 # Narakuの正規表現の仕様
 
-マッチングの意味は参考実装（リポジトリの [`reference_matcher/`](../../../reference_matcher/)）で定義します。
-参考実装は、パーサが返す構文木の上で素朴にバックトラックする、効率を考えないRubyの実装です。
-この仕様は構文の部分を除いて、参考実装の挙動を説明します。
-
 ## 目次
 
-- [マッチングの規則](./matching.md)：マッチングの結果を決める全体の規則。ほかのファイルはこの規則の上に書かれています。
-- [文字](./characters.md)：文字リテラル、エスケープシーケンス、ドット、改行、書記素クラスタ
-- [文字クラス](./classes.md)：文字クラス、文字タイプ、Unicodeプロパティ
-- [繰り返し](./quantifiers.md)：量指定子、区間の書き方、空の周
-- [グループ](./groups.md)：選択、キャプチャ、非キャプチャ、アトミックグループ、非包含演算子
-- [アサーション](./assertions.md)：アンカー、単語の境界、書記素クラスタの境界、先読み・後読み
-- [参照](./references.md)：後方参照、部分式の呼び出し、条件
-- [オプション](./options.md)：インラインフラグ、スイッチ、フリーフォーマット、コメント
-- [大文字・小文字を区別しないマッチ](./case-folding.md)：case folding、文字の並び、後方参照、文字クラス
-- [エンコーディング](./encoding.md)：パターンと文字列のエンコーディング、エンコーディングの自動の固定、charset
+- [マッチングの規則](./matching.md): マッチングの結果を決める全体の規則
+- [文字](./characters.md): 文字リテラル、エスケープシーケンス、ドット、改行、書記素クラスタ
+- [文字クラス](./classes.md): 文字クラス、文字タイプ、Unicodeプロパティ
+- [繰り返し](./quantifiers.md): 量指定子、区間の書き方、空の周
+- [グループ](./groups.md): 選択、キャプチャ、非キャプチャ、アトミックグループ、非包含演算子
+- [アサーション](./assertions.md): アンカー、単語の境界、書記素クラスタの境界、先読み・後読み
+- [参照](./references.md): 後方参照、部分式の呼び出し、条件
+- [オプション](./options.md): インラインフラグ、スイッチ、フリーフォーマット、コメント
+- [大文字・小文字を区別しないマッチ](./case-folding.md): case folding、文字の並び、後方参照、文字クラス
+- [エンコーディング](./encoding.md): パターンと文字列のエンコーディング、エンコーディングの自動の固定、charset
 
 Onigmoと挙動が違うところは、次の3つのディレクトリで説明します。
 
-- `onigmo_bugs/`：Onigmoのバグ。Narakuは直します。
-- `onigmo_quirks/`：Onigmoの直感的でない挙動（バグではないもの）。Narakuが変えるものも、デフォルトで保つものもあります。
-- `naraku_extensions/`：Narakuの拡張。Onigmoではエラーになる書き方に意味を与えるものです。
+- `onigmo_bugs/`: Onigmoのバグ。Narakuは直します。
+- `onigmo_quirks/`: Onigmoの直感的でない挙動 (バグではないもの)。Narakuが変えるものも、デフォルトでは維持するものもあります。
+- `naraku_extensions/`: Narakuの拡張。Onigmoではエラーになる書き方に意味を与えるものです。
 
 ## ファイルのフォーマット
 
 これらのファイルは機械的にパースしてテストを自動生成できるように構造化されています。
 テストケースは各ファイルの本文に記述されています。
-テストケースは、参考実装のテスト（`rake test:reference_matcher`）が読んで確かめます。
 
 各テストケースは次のようなMarkdownの引用ブロックになっています。
 
 ```markdown
-> **テストケース**： `<name>`
+> **テストケース**: `<name>`
 >
 > * <match_assert>
 > * <match_assert>
@@ -45,12 +40,12 @@ Onigmoと挙動が違うところは、次の3つのディレクトリで説明�
 
 - `<name>`: テストケースの名前。すべてのファイルを通して一意なIDです
 - `<match_assert>`: 個々の正規表現マッチングのテスト。1つのテストケースに複数記述できます。詳細な形式は後述します
-- `<description>`: テストケースの解説。省略可能です
+- `<description>` (省略可能): テストケースの解説
 
 `<match_assert>` は次のような形式になります。
 
 ```markdown
-> * `/<pattern>/<flags> =~ "<string>"` (enc=<encoding>, string_enc=<string_encoding>) at <pos> ALL => <match_result> (onigmo=<onigmo_result>)
+> * `/<pattern>/<flags> =~ "<string>"` (enc=<encoding>, string_enc=<string_encoding>) at <pos> => <match_result> (onigmo=<onigmo_result>)
 ```
 
 各 `<...>` は次のような意味です。
@@ -74,22 +69,19 @@ Onigmoと挙動が違うところは、次の3つのディレクトリで説明�
 - `<string>`: マッチ対象の文字列。
   通常のRuby文字列で使えるエスケープシーケンスが利用できます。
   これはエンコーディングで正しいバイト列である必要があります。
-- `<encoding>`: スクリプトエンコーディング。省略可能で、デフォルトは `UTF-8` です。
+- `<encoding>` (省略可能): スクリプトエンコーディング。デフォルトは `UTF-8` です。
   `<pattern>` と `<string>` はこのエンコーディングで書かれたものとして読みます。
   テストに利用するエンコーディングは `UTF-8` (明記はしない), `UTF-16LE`, `Windows-31J`, `ASCII-8BIT`, `US-ASCII` のいずれかです。
-- `<string_encoding>`: 文字列のエンコーディング。省略可能で、デフォルトはスクリプトエンコーディング (`<encoding>`) です。
+- `<string_encoding>` (省略可能): 文字列のエンコーディング。デフォルトはスクリプトエンコーディング (`<encoding>`) です。
   文字列だけを別のエンコーディングにしたいときに書きます。
   `<string>` はこのエンコーディングに変換してからマッチングします (Rubyの `String#encode` と同じ)。
   `enc=` を省略して、`(string_enc=Shift_JIS)` のように書くこともできます。
-- `<pos>`: マッチングの開始位置。省略可能で、デフォルトは `0` です。
+- `<pos>` (省略可能): マッチングの開始位置。デフォルトは `0` です。
   バイト数で指定します。
   またこの値は `<string>` の文字列の開始位置として有効なものでなければいけません。
-- `ALL`: 省略可能です。
-  書いた場合、1回の検索ではなく、連続するマッチ (`String#gsub` や `String#scan` が取り出すマッチ) をすべて確かめます。
-  規則は[連続するマッチ](./matching.md#連続するマッチ)を見てください。
-  結果は `MATCHES` で書きます。
 - `<match_result>`: Narakuのマッチ結果に期待する値。
   次のいずれかの値を取ります。
+  `MATCHES` は連続するマッチの結果で、ほかは1回の検索の結果です。
   * `` MATCH `[(<begin>, <end>), <capture>, ...]` ``:
     `<begin>` から `<end>` (どちらもバイト数) の範囲でマッチした場合。
     さらにキャプチャを含む場合 `<capture>` の情報を含みます。
@@ -97,7 +89,8 @@ Onigmoと挙動が違うところは、次の3つのディレクトリで説明�
   * `` NO MATCH ``:
     マッチしなかった場合。
   * `` MATCHES `[[(<begin>, <end>), <capture>, ...], ...]` ``:
-    `ALL` を書いた場合の、連続するマッチの結果。
+    連続するマッチ (`String#gsub` や `String#scan` が取り出すマッチ) をすべて確かめた結果。
+    規則は[連続するマッチ](./matching.md#連続するマッチ)を見てください。
     マッチごとに、`MATCH` と同じ形の範囲とキャプチャを、マッチした順に並べます。
     1つもマッチしなかった場合は `` MATCHES `[]` `` です。
   * `` ERROR `<error>` ``:
@@ -105,13 +98,13 @@ Onigmoと挙動が違うところは、次の3つのディレクトリで説明�
     `<error>` はエラーコードの名前で、`include/naraku_error.h` の `NK_ERR_` を除いたものです (例: `` ERROR `COMPLEMENT_OF_STRINGS` ``)。
     パターンのエラーのほか、マッチング中に壊れた文字列を読んだ場合 (`INVALID_BYTE_SEQUENCE`) も含みます。
     文字列をパターンのエンコーディングでマッチングできない場合は、`INCOMPATIBLE_ENCODING` と書きます (Narakuにはこれにあたるエラーコードはありません)。
-- `<onigmo_result>`: 現在のOnigmo/Rubyのマッチング結果。省略可能です。
+- `<onigmo_result>` (省略可能): 現在のOnigmo/Rubyのマッチング結果。
   OnigmoとNarakuで結果が異なる場合のみ記述してください。
   どちらもエラーになる場合は、異なるとはみなしません。
   値の形式は `<match_result>` と同様ですが、エラーはRubyのエラーメッセージで `` ERROR `"<message>"` `` と書きます (例: `` ERROR `"invalid pattern in look-behind"` ``)。
   結果はパターンの文字列を `Regexp.new` に渡したときのものです。
   Rubyの正規表現リテラルは、Rubyのパーサがエスケープを前処理するので、結果が違うことがあります。
-  `ALL` の結果は `String#gsub` が取り出すマッチです。
+  `MATCHES` の結果は `String#gsub` が取り出すマッチです。
 
 OnigmoとNarakuで結果が異なるテストケースの近くには、その違いを説明する `onigmo_bugs/`, `onigmo_quirks/`, `naraku_extensions/` の項目へのリンクを置きます。
 

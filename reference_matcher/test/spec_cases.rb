@@ -19,7 +19,6 @@ module SpecCases
     \A>\s*\*\s*`/(?<pattern>(?:\\.|\[(?:\\.|[^\]])*\]|[^/\\\[])*)/(?<flags>[a-z]*)\s*=~\s*"(?<string>(?:\\.|[^"\\])*)"`
     (?:\s*\((?<options>(?:enc|string_enc)=[^)]+)\))?
     (?:\s*at\s+(?<pos>\d+))?
-    (?:\s+(?<all>ALL))?
     \s*=>\s*(?<result>.*?)
     (?:\s*\(onigmo=.*\))?\s*\z
   }x
@@ -49,6 +48,7 @@ module SpecCases
   def self.read_line(line, where)
     m = ASSERT.match(line) or raise "#{where}: cannot read the test case: #{line}"
     options = parse_options(m[:options], where)
+    result = parse_result(m[:result])
     Assert.new(
       line: where,
       pattern: m[:pattern].gsub('\/', '/'),
@@ -57,8 +57,8 @@ module SpecCases
       encoding: options.fetch('enc', 'UTF-8'),
       string_encoding: options['string_enc'] || options.fetch('enc', 'UTF-8'),
       pos: (m[:pos] || '0').to_i,
-      all: !m[:all].nil?,
-      result: parse_result(m[:result])
+      all: result.first == :matches,
+      result:
     )
   end
 

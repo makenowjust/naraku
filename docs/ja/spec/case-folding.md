@@ -22,7 +22,7 @@ case foldingの調整はフラグで選びます。
 | `T` | トルコ語の対応 (`I` と `ı`、`İ` と `i`) |
 | `L` | リトアニア語の対応 (Unicodeのcase foldingにはリトアニア語の調整がないので、`D` と同じ) |
 
-> **テストケース**： `fold_simple`
+> **テストケース**: `fold_simple`
 >
 > * `/a/i =~ "A"` => MATCH `[(0, 1)]`
 > * `/ss/i =~ "ß"` => MATCH `[(0, 2)]`
@@ -32,7 +32,7 @@ case foldingの調整はフラグで選びます。
 > * `/ﬆ/i =~ "st"` => MATCH `[(0, 2)]`
 > * `/k/i =~ "\u{212A}"` => MATCH `[(0, 3)]`
 
-> **テストケース**： `fold_flags`
+> **テストケース**: `fold_flags`
 >
 > * `/(?iS)ß/ =~ "ss"` => NO MATCH (onigmo=ERROR `"undefined group option"`)
 > * `/(?iS)ß/ =~ "ẞ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"undefined group option"`)
@@ -57,7 +57,7 @@ case foldingの調整はフラグで選びます。
 `s{2}` や `(?:s)s` は `ß` を読みません。
 並びを切った部分は、それぞれが文字列の文字の境目で終わらなければならないためです。
 
-> **テストケース**： `fold_literal_runs`
+> **テストケース**: `fold_literal_runs`
 >
 > * `/s(?:s)/i =~ "ß"` => NO MATCH
 > * `/(s)s/i =~ "ß"` => NO MATCH
@@ -72,7 +72,7 @@ case foldingの調整はフラグで選びます。
 `i` のもとの後方参照はグループの値をcase foldingした結果と等しい文字列を読みます。
 文字の並びと同じく、完全なcase foldingのもとでは、`ß` の値は `ss` を読み、`ss` の値は `ß` を読みます。
 
-> **テストケース**： `fold_back_ref`
+> **テストケース**: `fold_back_ref`
 >
 > * `/(a)\1/i =~ "aA"` => MATCH `[(0, 2), (0, 1)]`
 > * `/(ß)\1/i =~ "ßss"` => MATCH `[(0, 4), (0, 2)]` (onigmo=NO MATCH)
@@ -100,7 +100,7 @@ case foldingの調整はフラグで選びます。
 - 1文字だけのクラスも文字の並びにならず、クラスのままです。
 - 1文字を先に試し、そのあと、短い列から試します。
 
-> **テストケース**： `fold_class_default`
+> **テストケース**: `fold_class_default`
 >
 > * `/\A[À-ÿ]\z/i =~ "ss"` => MATCH `[(0, 2)]`
 > * `/\A\p{Lu}\z/i =~ "ss"` => MATCH `[(0, 2)]`
@@ -132,7 +132,7 @@ case foldingの調整はフラグで選びます。
   閉じた集合が文字の列を含むときは、エラー `COMPLEMENT_OF_STRINGS` です。
 - 長い列から試し、最後に1文字を試します。
 
-> **テストケース**： `fold_class_sets`
+> **テストケース**: `fold_class_sets`
 >
 > * `/(*class_sets)[[a-zA-Z]&&[^A]]/i =~ "A"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*class_sets)[^[^a]]/i =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)

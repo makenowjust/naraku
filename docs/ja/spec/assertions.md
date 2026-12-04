@@ -21,7 +21,7 @@
 `\r\n` の `\r` の直前は行の終わりではありません。
 `^` と `$` は `m` フラグの影響を受けません (Rubyの `m` フラグは、`.` が改行にマッチするかを切り替えます)。
 
-> **テストケース**： `anchor_line`
+> **テストケース**: `anchor_line`
 >
 > * `/^b/ =~ "a\nb"` => MATCH `[(2, 3)]`
 > * `/a$/ =~ "a\nb"` => MATCH `[(0, 1)]`
@@ -30,7 +30,7 @@
 > * `/^/ =~ "a\n"` => MATCH `[(0, 0)]`
 > * `/a$/m =~ "a\nb"` => MATCH `[(0, 1)]`
 
-> **テストケース**： `anchor_string`
+> **テストケース**: `anchor_string`
 >
 > * `/\Ab/ =~ "ab"` => NO MATCH
 > * `/a\z/ =~ "a\n"` => NO MATCH
@@ -49,7 +49,7 @@
 単語の文字はデフォルトとフラグ `u` のもとではASCIIの外の文字も含み、フラグ `a` のもとではASCIIの文字だけです。
 文字タイプ `\w` のデフォルト (ASCIIの文字だけ) とは違います ([文字クラス](./classes.md#文字タイプ))。
 
-> **テストケース**： `word_boundary`
+> **テストケース**: `word_boundary`
 >
 > * `/\ba/ =~ "ba a"` => MATCH `[(3, 4)]`
 > * `/a\b/ =~ "ab a"` => MATCH `[(3, 4)]`
@@ -70,7 +70,7 @@
 文字列の始めと終わりは境界です。
 書記素クラスタの区切り方は `\X` と同じです ([文字](./characters.md#書記素クラスタ))。
 
-> **テストケース**： `grapheme_boundary`
+> **テストケース**: `grapheme_boundary`
 >
 > * `/\y/ =~ "a"` => MATCH `[(0, 0)]` (onigmo=NO MATCH)
 > * `/\y/ =~ ""` => MATCH `[(0, 0)]` (onigmo=NO MATCH)
@@ -101,7 +101,7 @@
 肯定の先読み・後読みのあとは、位置は元に戻り、`X` の中で行ったキャプチャは残ります。
 否定の先読み・後読みは `X` を読めなかったときに成功するので、キャプチャは変わりません。
 
-> **テストケース**： `lookaround_simple`
+> **テストケース**: `lookaround_simple`
 >
 > * `/a(?=b)/ =~ "acab"` => MATCH `[(2, 3)]`
 > * `/a(?!b)/ =~ "abac"` => MATCH `[(2, 3)]`
@@ -110,7 +110,7 @@
 > * `/(?=(a))a/ =~ "a"` => MATCH `[(0, 1), (0, 1)]`
 > * `/(?!(a))b/ =~ "b"` => MATCH `[(0, 1), nil]`
 
-> **テストケース**： `lookaround_atomic`
+> **テストケース**: `lookaround_atomic`
 >
 > * `/(?=(a|ab))\1c/ =~ "abc"` => NO MATCH
 > * `/(?<=(?:(a)|(.))b)c\2/ =~ "abca"` => NO MATCH (onigmo=MATCH `[(2, 4), nil, (0, 1)]`)
@@ -119,7 +119,7 @@
 > 2つ目は後読みが `(a)` で `a` を読んだ読み方に決まり、グループ2は設定されないので、`\2` が失敗します。
 > Onigmoでは、後読みはアトミックでなく、`(.)` を試し直していました ([`lookbehind_not_atomic`](./onigmo_bugs/lookbehind_not_atomic.md))。
 
-> **テストケース**： `lookbehind_backward`
+> **テストケース**: `lookbehind_backward`
 >
 > * `/(?<=(.){2})x/ =~ "abx"` => MATCH `[(2, 3), (0, 1)]` (onigmo=MATCH `[(2, 3), (1, 2)]`)
 > * `/(?<=((.)(.)){2})x/ =~ "abcdx"` => MATCH `[(4, 5), (0, 2), (0, 1), (1, 2)]` (onigmo=MATCH `[(4, 5), (2, 4), (2, 3), (3, 4)]`)
@@ -135,7 +135,7 @@
 部分式の呼び出しで、先読み・後読みの中から `\K` に届くときも同じです。
 マッチの開始がマッチの終わりの後ろや検索の開始位置の前に動くのを防ぐためです。
 
-> **テストケース**： `lookaround_keep`
+> **テストケース**: `lookaround_keep`
 >
 > * `/(?<=\Ka)b/ =~ "ab"` => ERROR `KEEP_IN_LOOKBEHIND` (onigmo=MATCH `[(0, 2)]`)
 > * `/(?=a\K)a/ =~ "a"` => ERROR `KEEP_IN_LOOKBEHIND` (onigmo=MATCH `[(1, 1)]`)

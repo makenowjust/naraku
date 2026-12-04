@@ -12,7 +12,7 @@
 `|` はパターンかグループの全体を区切ります。
 `ab|cd` は `(?:ab)|(?:cd)` です。
 
-> **テストケース**： `alt_simple`
+> **テストケース**: `alt_simple`
 >
 > * `/a|ab/ =~ "ab"` => MATCH `[(0, 1)]`
 > * `/ab|a/ =~ "ab"` => MATCH `[(0, 2)]`
@@ -37,7 +37,7 @@
 数字か `-` で始まる名前と、`+` と数字で始まる名前は、番号や相対の番号 (`\g<-1>`、`\g<+1>` など) と紛れるので、エラー `INVALID_GROUP_NAME` です。
 エスケープしていない `)` は名前を終えるので、`(?<a)b>x)` はエラー `UNTERMINATED_GROUP_NAME` です。
 
-> **テストケース**： `capture_simple`
+> **テストケース**: `capture_simple`
 >
 > * `/(a)(b)/ =~ "ab"` => MATCH `[(0, 2), (0, 1), (1, 2)]`
 > * `/(a(b))/ =~ "ab"` => MATCH `[(0, 2), (0, 2), (1, 2)]`
@@ -45,7 +45,7 @@
 > * `/()/ =~ ""` => MATCH `[(0, 0), (0, 0)]`
 > * `/(?:a)(b)/ =~ "ab"` => MATCH `[(0, 2), (1, 2)]`
 
-> **テストケース**： `capture_named`
+> **テストケース**: `capture_named`
 >
 > * `/(?<x>a)/ =~ "a"` => MATCH `[(0, 1), (0, 1)]`
 > * `/(?'x'a)/ =~ "a"` => MATCH `[(0, 1), (0, 1)]`
@@ -70,7 +70,7 @@
 繰り返しの中のグループは最後の周で読んだ範囲になります。
 グループを出たあとで続きが失敗し、バックトラックしたときは、値も元に戻ります ([マッチングの規則](./matching.md#バックトラック))。
 
-> **テストケース**： `capture_values`
+> **テストケース**: `capture_values`
 >
 > * `/(a|b)*/ =~ "ab"` => MATCH `[(0, 2), (1, 2)]`
 > * `/(?:(a)|b)*/ =~ "ab"` => MATCH `[(0, 2), (0, 1)]`
@@ -90,7 +90,7 @@
 あとで続きが失敗しても、`X` のほかの読み方に戻りません。
 `X` の中で行ったキャプチャは残ります。
 
-> **テストケース**： `atomic_simple`
+> **テストケース**: `atomic_simple`
 >
 > * `/(?>a*)b/ =~ "aab"` => MATCH `[(0, 3)]`
 > * `/(?>a*)a/ =~ "aa"` => NO MATCH
@@ -115,7 +115,7 @@
 後読みの中では、`(?~X)` はいまの位置で終わる範囲を後ろ向きに読みます。
 `X` も後ろ向きに読みます。
 
-> **テストケース**： `absence_simple`
+> **テストケース**: `absence_simple`
 >
 > * `/(?~ab)/ =~ "aab"` => MATCH `[(0, 2)]`
 > * `/(?~ab)/ =~ "abc"` => MATCH `[(0, 1)]`
@@ -127,7 +127,7 @@
 > 3つ目はいちばん長い `aa` のあとに `b` が読めるので、そのまま成功します。
 > 4つ目は位置0と1からは、`c` の手前までの範囲が `ab` を含むので失敗し、位置2から `b` を読みます。
 
-> **テストケース**： `absence_empty`
+> **テストケース**: `absence_empty`
 >
 > * `/(?~)/ =~ "abc"` => NO MATCH (onigmo=MATCH `[(3, 3)]`)
 > * `/(?~)/ =~ ""` => NO MATCH (onigmo=MATCH `[(0, 0)]`)
@@ -137,7 +137,7 @@
 >
 > Onigmoでは、文字列の終わりでだけ、`X` を確かめずにマッチしていました ([`empty_absence_matches_at_end`](./onigmo_bugs/empty_absence_matches_at_end.md))。
 
-> **テストケース**： `absence_anchors`
+> **テストケース**: `absence_anchors`
 >
 > * `/(?~\z)/ =~ "ab"` => MATCH `[(0, 1)]` (onigmo=MATCH `[(0, 2)]`)
 > * `/(?~$)/ =~ "ab"` => MATCH `[(0, 1)]` (onigmo=MATCH `[(0, 2)]`)
@@ -147,14 +147,14 @@
 > 3つ目は、位置0から始まる範囲がどれも位置0の `\b` のマッチを含むので、位置1から試します。
 > Onigmoでは、`X` の中のアンカーが、範囲の終わりを文字列の終わりとして見ていました ([`absence_sees_shortened_end`](./onigmo_quirks/absence_sees_shortened_end.md))。
 
-> **テストケース**： `absence_captures`
+> **テストケース**: `absence_captures`
 >
 > * `/(?~(a))/ =~ "bba"` => MATCH `[(0, 2), nil]` (onigmo=MATCH `[(0, 2), (2, 3)]`)
 > * `/(?~(a))/ =~ "ba"` => MATCH `[(0, 1), nil]` (onigmo=MATCH `[(0, 1), (1, 2)]`)
 >
 > Onigmoでは、`X` の中のキャプチャが、マッチの範囲の外を指して残っていました ([`absence_capture_leaks`](./onigmo_bugs/absence_capture_leaks.md))。
 
-> **テストケース**： `absence_backward`
+> **テストケース**: `absence_backward`
 >
 > * `/(?<=\A(?~ab))c/ =~ "xac"` => MATCH `[(2, 3)]` (onigmo=ERROR `"invalid pattern in look-behind"`)
 > * `/(?<=\A(?~ab))c/ =~ "abc"` => NO MATCH (onigmo=ERROR `"invalid pattern in look-behind"`)

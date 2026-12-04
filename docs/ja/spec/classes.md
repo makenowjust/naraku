@@ -27,7 +27,7 @@ itemには次のものを書けます。
 `[` の直後の `]` (否定なら `[^` の直後) は文字の `]` です。
 `-` は範囲の形にならない位置 (先頭や末尾) では、文字の `-` です。
 
-> **テストケース**： `class_simple`
+> **テストケース**: `class_simple`
 >
 > * `/[abc]/ =~ "xb"` => MATCH `[(1, 2)]`
 > * `/[abc]/ =~ "x"` => NO MATCH
@@ -42,7 +42,7 @@ itemには次のものを書けます。
 >
 > `[^...]` は改行にもマッチします。
 
-> **テストケース**： `class_nested_and_intersection`
+> **テストケース**: `class_nested_and_intersection`
 >
 > * `/[a[b-d]]/ =~ "c"` => MATCH `[(0, 1)]`
 > * `/[a-z&&[^aeiou]]/ =~ "ab"` => MATCH `[(1, 2)]`
@@ -57,7 +57,7 @@ itemには次のものを書けます。
 始まりが終わりより大きい範囲は、エラー `CHAR_CLASS_RANGE_OUT_OF_ORDER` です。
 端に文字タイプや入れ子のクラスを書いたものはエラーです。
 
-> **テストケース**： `class_range_errors`
+> **テストケース**: `class_range_errors`
 >
 > * `/[z-a]/ =~ "a"` => ERROR `CHAR_CLASS_RANGE_OUT_OF_ORDER`
 > * `/[a-\w]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
@@ -79,7 +79,7 @@ itemには次のものを書けます。
 `\w`、`\d`、`\s` は、デフォルトとフラグ `a` のもとではASCIIの文字だけを含み、フラグ `u` のもとではASCIIの外の文字も含みます。
 `\h` は常にASCIIの文字だけです。
 
-> **テストケース**： `char_type_simple`
+> **テストケース**: `char_type_simple`
 >
 > * `/\w/ =~ "-a"` => MATCH `[(1, 2)]`
 > * `/\w/ =~ "_"` => MATCH `[(0, 1)]`
@@ -89,7 +89,7 @@ itemには次のものを書けます。
 > * `/\W/ =~ "a-"` => MATCH `[(1, 2)]`
 > * `/\D/ =~ "1a"` => MATCH `[(1, 2)]`
 
-> **テストケース**： `char_type_ascii`
+> **テストケース**: `char_type_ascii`
 >
 > * `/\w/ =~ "あ"` => NO MATCH
 > * `/(?u)\w/ =~ "あ"` => MATCH `[(0, 3)]`
@@ -123,7 +123,7 @@ itemには次のものを書けます。
 POSIXブラケットは、デフォルトとフラグ `u` のもとではASCIIの外の文字も含み、フラグ `a` のもとではASCIIの文字だけを含みます。
 文字タイプとは、デフォルトの範囲が逆です。
 
-> **テストケース**： `posix_bracket`
+> **テストケース**: `posix_bracket`
 >
 > * `/[[:alpha:]]/ =~ "1a"` => MATCH `[(1, 2)]`
 > * `/[[:alpha:]]/ =~ "あ"` => MATCH `[(0, 3)]`
@@ -155,7 +155,7 @@ POSIXブラケットは、デフォルトとフラグ `u` のもとではASCII�
 どのプロパティの名前でもない名前はエラー `INVALID_CHAR_PROP_NAME_IN_PATTERN` です。
 そのcharsetで書けない名前はエラー `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` です。
 
-> **テストケース**： `prop_simple`
+> **テストケース**: `prop_simple`
 >
 > * `/\p{Lu}/ =~ "aB"` => MATCH `[(1, 2)]`
 > * `/\P{Lu}/ =~ "Ba"` => MATCH `[(1, 2)]`
@@ -171,7 +171,7 @@ POSIXブラケットは、デフォルトとフラグ `u` のもとではASCII�
 >
 > `Age=` などの一部を除く `名前=値` の形と、タブなどの空白は、Narakuの拡張です ([`property_names`](./naraku_extensions/property_names.md))。
 
-> **テストケース**： `prop_names_by_charset`
+> **テストケース**: `prop_names_by_charset`
 >
 > * `/\p{Hiragana}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]`
 > * `/\p{Lu}/ =~ "A"` (enc=Windows-31J) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
@@ -198,7 +198,7 @@ POSIXブラケットは、デフォルトとフラグ `u` のもとではASCII�
 `(*class_sets)` のないところでは、文字列のプロパティはエラー `CLASS_SETS_REQUIRED` です。
 `--` と `~~` は、デフォルトではいまのRubyと同じく、文字の和集合として読みます。
 
-> **テストケース**： `class_sets_strings`
+> **テストケース**: `class_sets_strings`
 >
 > * `/(*class_sets)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => MATCH `[(0, 18)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*class_sets)[\p{RGI_Emoji}a]/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
@@ -210,7 +210,7 @@ POSIXブラケットは、デフォルトとフラグ `u` のもとではASCII�
 > 3つ目は、家族の絵文字の全体を読んだあと `\u{200D}` が読めないので、短い列に戻り、先頭の `👨` を読みます。
 > `(*class_sets)` はNarakuの拡張です ([`switches`](./naraku_extensions/switches.md))。
 
-> **テストケース**： `class_sets_operators`
+> **テストケース**: `class_sets_operators`
 >
 > * `/(*class_sets)[a-z--[aeiou]]/ =~ "ab"` => MATCH `[(1, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*class_sets)[a-c~~b-d]/ =~ "bcd"` => MATCH `[(2, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)

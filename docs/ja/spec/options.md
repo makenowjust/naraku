@@ -21,7 +21,7 @@
 `a`、`u`、`d` はどれか1つを選ぶもので、同じ場所に並べると、最後のものが効きます。
 `S`、`F` と、`A`、`T`、`L`、`D` も、それぞれ同じです。
 
-> **テストケース**： `option_char_types`
+> **テストケース**: `option_char_types`
 >
 > * `/(?a)\w/ =~ "é"` => NO MATCH
 > * `/(?u)\w/ =~ "é"` => MATCH `[(0, 2)]`
@@ -42,7 +42,7 @@
 ほかのフラグを切ろうとすると、エラー `NON_BOOLEAN_GROUP_OPTION` です。
 フラグでない文字はエラー `UNDEFINED_GROUP_OPTION` です。
 
-> **テストケース**： `option_inline`
+> **テストケース**: `option_inline`
 >
 > * `/(?i)a/ =~ "A"` => MATCH `[(0, 1)]`
 > * `/(?i:a)b/ =~ "Ab"` => MATCH `[(0, 2)]`
@@ -82,7 +82,7 @@
 
 部分式の呼び出しで読むグループには、グループを書いた位置のスイッチが効きます。
 
-> **テストケース**： `switch_position`
+> **テストケース**: `switch_position`
 >
 > * `/(*class_sets)(?i)a/ =~ "A"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/a(?:(*class_sets)b|c)/ =~ "ac"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
@@ -96,7 +96,7 @@
 >
 > スイッチはNarakuの拡張です ([`switches`](./naraku_extensions/switches.md))。
 
-> **テストケース**： `switch_scope`
+> **テストケース**: `switch_scope`
 >
 > * `/(?:(*class_sets)[\p{RGI_Emoji}])|[a]/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(?:(*class_sets)a)|[\p{RGI_Emoji}]/ =~ "a"` => ERROR `CLASS_SETS_REQUIRED`
@@ -112,7 +112,7 @@
 `(?#...)` は `x` フラグによらずコメントです。
 `)` で終わり、入れ子にはなりません。
 
-> **テストケース**： `option_extended`
+> **テストケース**: `option_extended`
 >
 > * `/a b/x =~ "ab"` => MATCH `[(0, 2)]`
 > * `/a\ b/x =~ "a b"` => MATCH `[(0, 3)]`

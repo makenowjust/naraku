@@ -47,8 +47,6 @@ class SpecCasesTest < Minitest::Test
 
   def check(assert)
     kind, expected = assert.result
-    raise "#{assert.line}: MATCHES is for ALL, and ALL for MATCHES" if assert.all != (kind == :matches)
-
     match = search_by(assert)
     case kind
     when :error then flunk "#{assert.line}: expected the error #{expected}"
@@ -68,7 +66,7 @@ class SpecCasesTest < Minitest::Test
 
   # The pattern of the script encoding, or of the encoding of its flag; the
   # string of the script encoding, or of `string_enc`. The match of a search,
-  # or, with `ALL`, the successive matches (as `[[b, e], ...]` each).
+  # or, for `MATCHES`, the successive matches (as `[[b, e], ...]` each).
   def search_by(assert)
     options = {}
     pattern_encoding = assert.encoding

@@ -4,11 +4,11 @@
 
 ## エンコーディングの性質
 
-- ASCII互換：ASCIIの文字を、ASCIIと同じ1バイト (0x00〜0x7F) で表すエンコーディングです。
+- ASCII互換: ASCIIの文字を、ASCIIと同じ1バイト (0x00〜0x7F) で表すエンコーディングです。
   UTF-8、EUC-JP、Windows-31J、ISO-8859-1、US-ASCII、ASCII-8BITなどがASCII互換です。
   UTF-16LEやUTF-32LEなどはASCII互換ではありません。
-- Unicodeのエンコーディング：UTF-8、UTF-16、UTF-32です。
-  文字の性質を決めるcharsetが、Unicodeのエンコーディングとそれ以外のエンコーディングで違います ([charset](#charset))。
+- Unicodeのエンコーディング: UTF-8、UTF-16、UTF-32です。  
+  文字の性質を決めるcharsetは、Unicodeのエンコーディングとそれ以外のエンコーディングで異なります ([charset](#charset))。
 
 ## パターンのエンコーディング
 
@@ -17,14 +17,14 @@
 `Regexp.new` では、エンコーディングはパターンの文字列のエンコーディングで、固定しません。
 オプションで次のように変わります。
 
-- `Regexp::FIXEDENCODING`：エンコーディングを固定します。
-- `Regexp::NOENCODING`：エンコーディングをASCII-8BITにします。固定はしません。
+- `Regexp::FIXEDENCODING`: エンコーディングを固定します。
+- `Regexp::NOENCODING`: エンコーディングをASCII-8BITにします。固定はしません。
 
 正規表現リテラルでは、エンコーディングはソースのエンコーディングで、固定しません。
 フラグで次のように変わります。
 
-- `u`、`e`、`s`：エンコーディングを、それぞれUTF-8、EUC-JP、Windows-31Jに固定します (`Regexp::FIXEDENCODING` が付きます)。
-- `n`：`Regexp::NOENCODING` と同じです。
+- `u`、`e`、`s`: エンコーディングを、それぞれUTF-8、EUC-JP、Windows-31Jに固定します (`Regexp::FIXEDENCODING` が付きます)。
+- `n`: `Regexp::NOENCODING` と同じです。
 
 ### エンコーディングの自動の固定
 
@@ -43,7 +43,7 @@
 Rubyと同じく、エンコーディングが自動で固定されたパターンにも `Regexp::FIXEDENCODING` が付きます (`Regexp#fixed_encoding?` が真)。
 エンコーディングが固定されていないパターンは、エンコーディングとしてUS-ASCIIを示します (`Regexp#encoding`)。
 
-> **テストケース**： `encoding_not_fixed`
+> **テストケース**: `encoding_not_fixed`
 >
 > * `/\A[[:lower:]]x/i =~ "ssx"` => MATCH `[(0, 3)]` (onigmo=NO MATCH)
 > * `/\A[[:lower:]]x/i =~ "ssx"` (string_enc=Windows-31J) => NO MATCH
@@ -75,7 +75,7 @@ ASCIIの文字だけの文字列は、どのASCII互換のエンコーディン�
 - パターンのエンコーディングが固定されていて、パターンと文字列のエンコーディングがどちらもASCII互換で、文字列がASCIIの文字だけなら、パターンのエンコーディング。
 - それ以外はエラーです (Rubyの `Encoding::CompatibilityError`)。
 
-> **テストケース**： `encoding_fixed`
+> **テストケース**: `encoding_fixed`
 >
 > * `/é/ =~ "abc"` (string_enc=EUC-JP) => NO MATCH
 > * `/é/ =~ "é"` (string_enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING`
@@ -103,7 +103,7 @@ Unicodeでないエンコーディングはcharsetを2つ持ちます。
 charsetはスイッチ `(*unicode_consistent)` でパターンやグループごとに選びます ([オプション](./options.md#スイッチ))。
 `\p{...}` に書ける名前もcharsetで決まります ([文字クラス](./classes.md#プロパティ))。
 
-> **テストケース**： `charset_switch`
+> **テストケース**: `charset_switch`
 >
 > * `/[[:alpha:]]/ =~ "あ"` (enc=EUC-JP) => NO MATCH
 > * `/(*unicode_consistent)[[:alpha:]]/ =~ "あ"` (enc=EUC-JP) => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)

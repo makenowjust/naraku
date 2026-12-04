@@ -21,7 +21,7 @@
 - `\`: エスケープ
 - `#` と空白: コメントと読み飛ばす空白 (`x` フラグが有効なとき)
 
-> **テストケース**： `lit_simple`
+> **テストケース**: `lit_simple`
 >
 > * `/A/ =~ "A"` => MATCH `[(0, 1)]`
 > * `/A/ =~ "B"` => NO MATCH
@@ -32,7 +32,7 @@
 `{` も回数を指定する繰り返しの形になっていなければ、ふつうの文字リテラルです。
 `x` フラグが有効でなければ、`#` もふつうの文字リテラルです。
 
-> **テストケース**： `lit_not_special`
+> **テストケース**: `lit_not_special`
 >
 > * `/]/ =~ "]"` => MATCH `[(0, 1)]`
 > * `/}/ =~ "}"` => MATCH `[(0, 1)]`
@@ -44,7 +44,7 @@
 パターンはそのエンコーディングで正しいバイト列でなければなりません。
 正しくないバイト列はエラー `INVALID_BYTE_SEQUENCE_IN_PATTERN` です。
 
-> **テストケース**： `lit_valid_bytes`
+> **テストケース**: `lit_valid_bytes`
 >
 > * `/<x90>/ =~ "\x90"` (enc=ASCII-8BIT) => MATCH `[(0, 1)]`
 > * `/<x90>/ =~ "A"` (enc=US-ASCII) => ERROR `INVALID_BYTE_SEQUENCE_IN_PATTERN`
@@ -56,7 +56,7 @@
 
 特別な意味を持つ文字に `\` を付けると、その文字自身にマッチします。
 
-> **テストケース**： `esc_special`
+> **テストケース**: `esc_special`
 >
 > * `/\./ =~ "."` => MATCH `[(0, 1)]`
 > * `/\./ =~ "A"` => NO MATCH
@@ -78,7 +78,7 @@
 英数字でない文字は、エスケープとしての意味がなければ、`\` を付けてもその文字自身にマッチします。
 ASCIIの外の文字も同じです。
 
-> **テストケース**： `esc_not_special`
+> **テストケース**: `esc_not_special`
 >
 > * `/\"/ =~ "\""` => MATCH `[(0, 1)]`
 > * `/\-/ =~ "-"` => MATCH `[(0, 1)]`
@@ -92,7 +92,7 @@ ASCIIの外の文字も同じです。
 `(*strict_escapes)` のもとではエラー `UNKNOWN_ESCAPE` です ([オプション](./options.md))。
 英字や数字を将来のエスケープのために空けておくためです。
 
-> **テストケース**： `esc_unknown`
+> **テストケース**: `esc_unknown`
 >
 > * `/\i/ =~ "i"` => MATCH `[(0, 1)]`
 > * `/\o{2}/ =~ "oo"` => MATCH `[(0, 2)]`
@@ -119,7 +119,7 @@ ASCIIの外の文字も同じです。
 文字クラスの外では単語の境界です ([アサーション](./assertions.md))。
 `\s` は、Rubyの文字列リテラルと違って空白ではなく文字タイプです ([文字クラス](./classes.md))。
 
-> **テストケース**： `esc_control_chars`
+> **テストケース**: `esc_control_chars`
 >
 > * `/\a/ =~ "\a"` => MATCH `[(0, 1)]`
 > * `/\t/ =~ "\t"` => MATCH `[(0, 1)]`
@@ -148,7 +148,7 @@ ASCIIの外の文字も同じです。
 `\cX`、`\C-X`、`\M-X` の `X` は1バイトの文字か、バイトのエスケープです。
 `\M-\C-X` のように組み合わせることもできます。
 
-> **テストケース**： `esc_bytes`
+> **テストケース**: `esc_bytes`
 >
 > * `/\x41/ =~ "A"` => MATCH `[(0, 1)]`
 > * `/\x9/ =~ "\t"` => MATCH `[(0, 1)]`
@@ -175,7 +175,7 @@ ASCIIの外のバイトを表すエスケープは、そのバイトをパター
 エスケープしたバイトと、パターンにそのまま書いた文字を混ぜて、1つの文字を書くことはできません。
 UTF-16のようなASCII互換でないエンコーディングでも、バイトのエスケープを並べて1つの文字を書けるようにするためです。
 
-> **テストケース**： `esc_byte_sequences`
+> **テストケース**: `esc_byte_sequences`
 >
 > * `/\xE3\x81\x82/ =~ "あ"` => MATCH `[(0, 3)]`
 > * `/\xE3\C-\x81\M-\C-B/ =~ "あ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid multibyte escape"`)
@@ -204,7 +204,7 @@ UTF-16のようなASCII互換でないエンコーディングでも、バイト
 UnicodeのエスケープはUnicodeのエンコーディングでだけ使えます。
 ほかのエンコーディングではエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
 
-> **テストケース**： `esc_unicode`
+> **テストケース**: `esc_unicode`
 >
 > * `/\u0041/ =~ "A"` => MATCH `[(0, 1)]`
 > * `/\u3042/ =~ "あ"` => MATCH `[(0, 3)]`
@@ -233,7 +233,7 @@ Unicodeのエンコーディングでは符号位置、Shift_JISやEUC-JPでは�
 そのエンコーディングの文字のコードにならない値はエラー `INVALID_CODE_POINT`、そのエンコーディングのコードの範囲を超える値と、8桁を超えるものはエラー `CODE_POINT_OUT_OF_RANGE` です。
 括弧の中の誤りは `\u{...}` と同じエラーです。
 
-> **テストケース**： `esc_code`
+> **テストケース**: `esc_code`
 >
 > * `/\x{41}/ =~ "A"` => MATCH `[(0, 1)]` (onigmo=ERROR `"invalid hex escape"`)
 > * `/\x{3042 3044}/ =~ "あい"` => MATCH `[(0, 6)]` (onigmo=ERROR `"invalid hex escape"`)
@@ -271,7 +271,7 @@ Unicodeのエンコーディングでは符号位置、Shift_JISやEUC-JPでは�
 charsetは[エンコーディング](./encoding.md)で説明します。
 名前が空ならエラー `EMPTY_CHAR_NAME`、閉じていなければエラー `UNTERMINATED_CHAR_NAME` です。
 
-> **テストケース**： `esc_char_name`
+> **テストケース**: `esc_char_name`
 >
 > * `/\N{LATIN SMALL LETTER A}/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
 > * `/\N{latin_small_letter_a}/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
@@ -295,7 +295,7 @@ charsetは[エンコーディング](./encoding.md)で説明します。
 `.` は改行 (`\n`) を除く任意の1文字にマッチします。
 `m` フラグが有効なときは、改行にもマッチします。
 
-> **テストケース**： `dot_simple`
+> **テストケース**: `dot_simple`
 >
 > * `/./ =~ "A"` => MATCH `[(0, 1)]`
 > * `/./ =~ "\n"` => NO MATCH
@@ -312,7 +312,7 @@ charsetは[エンコーディング](./encoding.md)で説明します。
 UnicodeのエンコーディングではU+0085、U+2028、U+2029の1文字にもマッチします。
 `\R` はアトミックで、`\r\n` にマッチしたあとに続きが失敗しても、`\r` だけにマッチする候補には戻りません。
 
-> **テストケース**： `newline_simple`
+> **テストケース**: `newline_simple`
 >
 > * `/\R/ =~ "A"` => NO MATCH
 > * `/\R/ =~ "\n"` => MATCH `[(0, 1)]`
@@ -340,7 +340,7 @@ Unicodeのエンコーディングでは、[UAX #29](https://www.unicode.org/rep
 ほかのエンコーディングでは、互換のcharsetでは `\r\n` か1文字、`(*unicode_consistent)` のもとではUnicodeへの対応を通してUAX #29を当てます ([エンコーディング](./encoding.md))。
 `a` フラグの影響は受けません。
 
-> **テストケース**： `gc_simple`
+> **テストケース**: `gc_simple`
 >
 > * `/\X/ =~ "a"` => MATCH `[(0, 1)]`
 > * `/\X/ =~ "か\u{309A}"` => MATCH `[(0, 6)]`
@@ -350,7 +350,7 @@ Unicodeのエンコーディングでは、[UAX #29](https://www.unicode.org/rep
 > * `/\X/ =~ ""` => NO MATCH
 > * `/(?a)\X/ =~ "か\u{309A}"` => MATCH `[(0, 6)]`
 
-> **テストケース**： `gc_from_inside`
+> **テストケース**: `gc_from_inside`
 >
 > * `/\X/ =~ "\u{1F1EF}\u{1F1F5}\u{1F1FA}\u{1F1F8}"` at 4 => MATCH `[(4, 8)]` (onigmo=MATCH `[(4, 12)]`)
 > * `/\X/ =~ "e\u{301}x"` at 1 => MATCH `[(1, 3)]`
@@ -360,14 +360,14 @@ Unicodeのエンコーディングでは、[UAX #29](https://www.unicode.org/rep
 > `\X` は日本の国旗の残り (位置8まで) にマッチします。
 > Onigmoは位置4をクラスタの始まりとみなすので、2つ目と3つ目の地域指示子を1つのクラスタとして読みます ([`grapheme_cluster_from_inside`](./onigmo_bugs/grapheme_cluster_from_inside.md))。
 
-> **テストケース**： `gc_backward`
+> **テストケース**: `gc_backward`
 >
 > * `/(?<=\X)x/ =~ "か\u{309A}x"` => MATCH `[(6, 7)]` (onigmo=ERROR `"invalid pattern in look-behind"`)
 > * `/(?<=\A\X)x/ =~ "か\u{309A}x"` => MATCH `[(6, 7)]` (onigmo=ERROR `"invalid pattern in look-behind"`)
 >
 > 後読みの中の `\X` はOnigmoではエラーでした ([`unrestricted_lookbehind`](./naraku_extensions/unrestricted_lookbehind.md))。
 
-> **テストケース**： `gc_non_unicode`
+> **テストケース**: `gc_non_unicode`
 >
 > * `/\X/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]`
 > * `/\X/ =~ "\r\n"` (enc=Windows-31J) => MATCH `[(0, 2)]`
