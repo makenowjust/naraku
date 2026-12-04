@@ -132,10 +132,10 @@ itemには次のものを書けます。
 POSIXブラケットは、デフォルトとフラグ `u` のもとではASCIIの外の文字も含み、フラグ `a` のもとではASCIIの文字だけを含みます。
 文字タイプとは、デフォルトの範囲が逆です。
 
-Unicodeのcharsetでは、POSIXブラケットと文字タイプの集合を、Unicodeの文字データベースのプロパティで次のように定めます。
-ASCIIの文字だけを含むときは、この集合とASCIIの文字の積集合です。
+UTF-8では、POSIXブラケットと文字タイプの集合を、Unicodeの文字データベースのプロパティで次のように定めます。
+ASCIIの文字だけを含むときと、US-ASCIIとASCII-8BITでは、この集合とASCIIの文字の積集合です。
 
-| 名前 | Unicodeのcharsetでの集合 |
+| 名前 | 集合 |
 |---|---|
 | `alnum` | `alpha` と `digit` の和集合 |
 | `alpha` | `Alphabetic` |
@@ -151,8 +151,6 @@ ASCIIの文字だけを含むときは、この集合とASCIIの文字の積集�
 | `upper` | `Uppercase` |
 | `word` (`\w`) | `Alphabetic`、一般カテゴリ `M`、`Nd`、`Pc`、`Join_Control` の和集合 |
 | `xdigit` | `ASCII_Hex_Digit` |
-
-Unicodeでないエンコーディングの互換のcharsetでは、いまのRubyの集合を保ちます ([charset](./encoding.md#charset))。
 
 `[:punct:]` は、プロパティの `\p{Punct}` (一般カテゴリ `P`) と違い、ASCIIの記号の一部 (`$`、`+` など) も含みます。
 
@@ -183,14 +181,11 @@ Unicodeでないエンコーディングの互換のcharsetでは、いまのRub
 
 プロパティは `a` フラグの影響を受けません。
 
-書ける名前はcharsetとエンコーディングで決まります。
-
-- Unicodeのエンコーディングと、`(*unicode_consistent)` のもとでは、Unicodeの名前のすべて。
-- 互換のcharsetのShift_JISとEUC-JPのエンコーディングでは、POSIXの名前と、`Latin`、`Greek`、`Cyrillic`、`Hiragana`、`Katakana`、`Han`。
-- そのほかの互換のcharsetではPOSIXの名前だけ。
+UTF-8では、Unicodeの名前をすべて書けます。
+US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 
 どのプロパティの名前でもない名前はエラー `INVALID_CHAR_PROP_NAME_IN_PATTERN` です。
-そのcharsetで書けない名前はエラー `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` です。
+そのエンコーディングで書けない名前はエラー `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` です。
 
 > **テストケース**: `prop_simple`
 >
@@ -212,13 +207,10 @@ Unicodeでないエンコーディングの互換のcharsetでは、いまのRub
 
 > **テストケース**: `prop_names_by_charset`
 >
-> * `/\p{Hiragana}/ =~ "あ"` (enc=Windows-31J) => MATCH `[(0, 2)]`
-> * `/\p{Lu}/ =~ "A"` (enc=Windows-31J) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
-> * `/(*unicode_consistent)\p{Lu}/ =~ "aA"` (enc=Windows-31J) => MATCH `[(1, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/\p{Alpha}/ =~ "a"` (enc=US-ASCII) => MATCH `[(0, 1)]`
+> * `/\p{Lu}/ =~ "A"` (enc=US-ASCII) => ERROR `UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`
 > * `/\p{IsL}/ =~ "a"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN`
 > * `/\p{NoSuchName}/ =~ "a"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN`
->
-> スイッチ `(*名前)` はNarakuの拡張です ([`switches`](./naraku_extensions/switches.md))。
 
 ## 文字の列を含む集合 (`(*class_sets)`)
 

@@ -85,7 +85,6 @@
 > * `/e\Y/ =~ "é"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
 > * `/e\ý/ =~ "é"` => NO MATCH
 > * `/\r\Y\n/ =~ "\r\n"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
-> * `/\r\Y\n/ =~ "\r\n"` (enc=Windows-31J) => MATCH `[(0, 2)]` (onigmo=NO MATCH)
 >
 > いまのRubyでは、`\y` と `\Y` は未知のエスケープとして文字 `y` と `Y` にマッチします ([`grapheme_boundary_escapes`](./naraku_extensions/grapheme_boundary_escapes.md))。
 
