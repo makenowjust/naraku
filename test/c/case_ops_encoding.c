@@ -673,40 +673,63 @@ static void op_string_prop_id(case_call_t* call) {
   }
 }
 
+// The strings of a property of strings: static, or built into a cache freed
+// with them.
+typedef struct {
+  nk_strings_t list;
+  nk_prop_cache_t* cache;
+} prop_strings_t;
+
 // The strings of a property of strings (args[0] the encoding, args[1] the
 // name), or false after giving the error as the result.
-static bool get_strings(case_call_t* call, nk_strings_t* out) {
+static bool get_strings(case_call_t* call, prop_strings_t* out) {
   const nk_encoding_t* enc = case_encoding(call, call->args[0]);
   nk_string_prop_t p;
   nk_charset_mode_t m;
   if (enc == NULL || !get_string_prop(call, call->args[1], &p) || !get_mode(call, "mode", &m)) {
     return false;
   }
-  nk_error_t err = nk_encoding_string_prop_strings(enc, m, p, out);
+  out->cache = nk_prop_cache_new();
+  nk_error_t err = nk_encoding_string_prop_strings_cached(enc, m, p, out->cache, &out->list);
   if (err != NK_SUCCESS) {
     case_result_word(call, NULL, error_name(err));
+    nk_prop_cache_free(out->cache);
     return false;
   }
   return true;
 }
 
+// string_prop_kind ENCODING NAME [mode=] => unsupported | static | derived
+static void op_string_prop_kind(case_call_t* call) {
+  ENC(0);
+  nk_string_prop_t p;
+  nk_charset_mode_t m;
+  static const char* const kinds[] = {"unsupported", "static", "derived"};
+  if (get_string_prop(call, call->args[1], &p) && get_mode(call, "mode", &m)) {
+    nk_prop_kind_t kind = nk_encoding_string_prop_kind(enc, m, p);
+    case_result_word(call, NULL, (unsigned)kind < 3 ? kinds[kind] : "unknown");
+  }
+}
+
 // string_prop_count ENCODING NAME [mode=] => N (the number of the strings) | ERROR
 static void op_string_prop_count(case_call_t* call) {
-  nk_strings_t list;
-  if (get_strings(call, &list)) {
-    case_result_int(call, NULL, list.count);
+  prop_strings_t s;
+  if (get_strings(call, &s)) {
+    case_result_int(call, NULL, s.list.count);
+    nk_prop_cache_free(s.cache);
   }
 }
 
 // string_prop_max_len ENCODING NAME [mode=] => N (the number of the codes of the longest string) | ERROR
 static void op_string_prop_max_len(case_call_t* call) {
-  nk_strings_t list;
-  if (get_strings(call, &list)) {
+  prop_strings_t s;
+  if (get_strings(call, &s)) {
     uint32_t max = 0;
-    for (size_t i = 0; i < list.size; i += 1 + list.data[i]) {
-      max = list.data[i] > max ? list.data[i] : max;
+    for (size_t i = 0; i < s.list.size; i += 1 + s.list.data[i]) {
+      max = s.list.data[i] > max ? s.list.data[i] : max;
     }
     case_result_int(call, NULL, max);
+    nk_prop_cache_free(s.cache);
   }
 }
 
@@ -715,15 +738,16 @@ static void op_string_prop_max_len(case_call_t* call) {
 static void op_string_prop_has(case_call_t* call) {
   uint32_t codes[16];
   size_t len;
-  nk_strings_t list;
-  if (!case_codes(call, call->args[2], codes, 16, &len) || !get_strings(call, &list)) {
+  prop_strings_t s;
+  if (!case_codes(call, call->args[2], codes, 16, &len) || !get_strings(call, &s)) {
     return;
   }
   bool found = false;
-  for (size_t i = 0; i < list.size && !found; i += 1 + list.data[i]) {
-    found = list.data[i] == len && memcmp(&list.data[i + 1], codes, len * sizeof(uint32_t)) == 0;
+  for (size_t i = 0; i < s.list.size && !found; i += 1 + s.list.data[i]) {
+    found = s.list.data[i] == len && memcmp(&s.list.data[i + 1], codes, len * sizeof(uint32_t)) == 0;
   }
   case_result_bool(call, NULL, found);
+  nk_prop_cache_free(s.cache);
 }
 
 // ============================================================================
@@ -1710,6 +1734,7 @@ const case_op_t case_encoding_ops[] = {
   {"prop_size", 2, 2, op_prop_size, "mode minus"},
   {"prop_name", 1, 1, op_prop_name, ""},
   {"string_prop_id", 1, 1, op_string_prop_id, ""},
+  {"string_prop_kind", 2, 2, op_string_prop_kind, "mode"},
   {"string_prop_count", 2, 2, op_string_prop_count, "mode"},
   {"string_prop_max_len", 2, 2, op_string_prop_max_len, "mode"},
   {"string_prop_has", 3, 3, op_string_prop_has, "mode"},

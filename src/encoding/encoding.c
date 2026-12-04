@@ -289,10 +289,23 @@ typedef struct {
   size_t cap;  // the ranges that `intervals` has room for
 } prop_cache_entry_t;
 
+// The strings of the properties of strings built for a charset and a scheme
+// (`ink_string_props_build`; `props.data` is `data`).
+typedef struct {
+  const ink_charset_t* charset;
+  nk_scheme_t scheme;
+  ink_string_props_t props;
+  uint32_t* data;
+  size_t data_cap;  // the elements that `data` has room for
+} string_props_cache_entry_t;
+
 struct nk_prop_cache {
   size_t len;
   size_t cap;
   prop_cache_entry_t* entries;
+  size_t strings_len;
+  size_t strings_cap;
+  string_props_cache_entry_t* strings;
 };
 
 nk_prop_cache_t* nk_prop_cache_new(void) {
@@ -301,6 +314,9 @@ nk_prop_cache_t* nk_prop_cache_new(void) {
     cache->len = 0;
     cache->cap = 0;
     cache->entries = NULL;
+    cache->strings_len = 0;
+    cache->strings_cap = 0;
+    cache->strings = NULL;
   }
   return cache;
 }
@@ -313,7 +329,51 @@ void nk_prop_cache_free(nk_prop_cache_t* cache) {
     NARAKU_XFREE_SIZED(cache->entries[i].intervals, cache->entries[i].cap * 2 * sizeof(uint32_t));
   }
   NARAKU_XFREE_SIZED(cache->entries, cache->cap * sizeof(prop_cache_entry_t));
+  for (size_t i = 0; i < cache->strings_len; i++) {
+    NARAKU_XFREE_SIZED(cache->strings[i].data, cache->strings[i].data_cap * sizeof(uint32_t));
+  }
+  NARAKU_XFREE_SIZED(cache->strings, cache->strings_cap * sizeof(string_props_cache_entry_t));
   NARAKU_XFREE_SIZED(cache, sizeof(nk_prop_cache_t));
+}
+
+nk_error_t ink_prop_cache_string_props(
+  nk_prop_cache_t* cache,
+  const ink_charset_t* cs,
+  nk_scheme_t scheme,
+  ink_string_props_t* out_props
+) {
+  for (size_t i = 0; i < cache->strings_len; i++) {
+    string_props_cache_entry_t* entry = &cache->strings[i];
+    if (entry->charset == cs && entry->scheme == scheme) {
+      *out_props = entry->props;
+      return NK_SUCCESS;
+    }
+  }
+
+  if (cache->strings_len == cache->strings_cap) {
+    size_t cap = cache->strings_cap == 0 ? 4 : cache->strings_cap * 2;
+    string_props_cache_entry_t* strings = NARAKU_XREALLOC_SIZED(
+      cache->strings,
+      cap * sizeof(string_props_cache_entry_t),
+      cache->strings_cap * sizeof(string_props_cache_entry_t)
+    );
+    if (strings == NULL) {
+      return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    }
+    cache->strings = strings;
+    cache->strings_cap = cap;
+  }
+
+  string_props_cache_entry_t* entry = &cache->strings[cache->strings_len];
+  nk_error_t err = ink_string_props_build(cs, &entry->props, &entry->data, &entry->data_cap);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  entry->charset = cs;
+  entry->scheme = scheme;
+  cache->strings_len++;
+  *out_props = entry->props;
+  return NK_SUCCESS;
 }
 
 nk_error_t nk_encoding_prop_ranges_cached(

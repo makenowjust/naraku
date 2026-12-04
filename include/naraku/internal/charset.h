@@ -373,7 +373,9 @@ struct ink_charset {
   /**
    * The strings of the properties of strings in the codes of the charset, or
    * NULL if it has none of them. (The Unicode charset has the table of
-   * Unicode, apart from the charset.)
+   * Unicode, apart from the charset; a mapped charset of the code points as
+   * themselves builds its strings at run time,
+   * `ink_charset_builds_string_props`.)
    */
   const ink_string_props_t* string_props;
 };
@@ -782,6 +784,39 @@ nk_error_t ink_charset_unicode_form_each_fold(
  * folding of Unicode.
  */
 bool ink_charset_unicode_form_starts_constant(const ink_charset_t* cs, uint32_t code);
+
+/**
+ * Whether the strings of the properties of strings of the charset `cs` are
+ * built at run time into the host's cache (`NK_PROP_DERIVED`): a mapped
+ * charset of the code points as themselves (the consistent charsets of the
+ * carriers' UTF-8), whose strings are those of Unicode with the other codes
+ * of their characters in every combination, too many to list.
+ */
+static inline bool ink_charset_builds_string_props(const ink_charset_t* cs) {
+  return cs->kind == INK_CHARSET_KIND_MAPPED && cs->linear_form == INK_CHARSET_LINEAR_UNICODE;
+}
+/**
+ * Builds the strings of the properties of strings in the codes of `cs`
+ * (`ink_charset_builds_string_props`), as a static table would list them,
+ * into `out_props` and a newly allocated array (`*out_data`, of `*out_cap`
+ * elements, at least 1; `out_props->data` is it; free it with
+ * `NARAKU_XFREE_SIZED` and `*out_cap * sizeof(uint32_t)`). Returns
+ * `NK_ERR_MEMORY_ALLOCATION_FAILED` on failure (nothing is left allocated).
+ */
+nk_error_t
+ink_string_props_build(const ink_charset_t* cs, ink_string_props_t* out_props, uint32_t** out_data, size_t* out_cap);
+/**
+ * Writes the strings of the properties of strings of `cs` with `scheme` in
+ * `cache` to `out_props` (whose `data` is valid until the cache is freed),
+ * built (`ink_string_props_build`) on the first call for them.
+ */
+nk_error_t ink_prop_cache_string_props(
+  nk_prop_cache_t* cache,
+  const ink_charset_t* cs,
+  nk_scheme_t scheme,
+  ink_string_props_t* out_props
+);
+
 nk_prop_kind_t ink_charset_mapped_prop_kind(nk_char_prop_t char_prop);
 bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_char_prop_t char_prop);
 /**

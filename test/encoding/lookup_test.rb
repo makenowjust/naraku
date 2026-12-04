@@ -52,6 +52,19 @@ class EncodingLookupTest < Minitest::Test
     assert_equal strings.uniq.size, strings.size
   end
 
+  # The consistent mode of the carriers' UTF-8 builds its strings (with the
+  # codes of the emoji in every combination); the compat mode has those of
+  # UTF-8.
+  def test_string_prop_strings_built
+    _, string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji_ZWJ_Sequence')
+    kddi = Naraku::Encoding::UTF8_KDDI
+    strings = kddi.string_prop_strings(string_prop, mode: :consistent)
+    assert_equal 5206, strings.size
+    assert_includes strings, [0xE4FA, 0x200D, 0xE4D1]
+    assert_equal strings.sort, strings
+    assert_equal UTF_8.string_prop_strings(string_prop), kddi.string_prop_strings(string_prop)
+  end
+
   def test_grapheme_boundaries
     assert_equal [0], UTF_8.grapheme_boundaries(''.b)
     assert_equal [0, 6, 7], UTF_8.grapheme_boundaries("か\u{309A}a".b)

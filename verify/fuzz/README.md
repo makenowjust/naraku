@@ -70,11 +70,12 @@ grow and minimize the corpus again.
 | `case_map` | `nk_encoding_case_map` | read up to the first invalid character, as the text before it; within the bound; `modified` iff the output differs; continued over calls into outputs of random sizes (down to none: `no_room`) as at once; without a tailoring, the mappings of the codes; in an encoding of Unicode codes, the mapping in UTF-32 |
 | `normalize` | `nk_encoding_normalize`, `nk_encoding_is_normalized` | the result is normalized and within the bound; the check, `modified`, the paths without the quick check and as a stream agree; continued over calls with small outputs as at once; with every character of Unicode, the normalization in UTF-32, and the forms of each other (NFC(NFD(x)) is NFC(x), NFC(NFKD(x)) is NFKC(x), ...) |
 | `grapheme` | `nk_encoding_grapheme_*` | the scan forward against `is_boundary`, `next_boundary` and `prev_boundary` at every position, without a cache and with caches of enough, little and no storage in order and in a random order; the inline and simple variants; the count; the boundaries of the characters of Unicode in UTF-32; the walk backward from the end |
-| `names` | `nk_prop_lookup`, `nk_prop_name_lookup`, `nk_encoding_char_name_lookup` | against the sorted names by the loose matching written in the tests; a property found is answered by the encoding, a character found has the codes of the same characters in the encoding, or none exactly when one of them has no code |
+| `names` | `nk_prop_lookup`, `nk_prop_name_lookup`, `nk_encoding_char_name_lookup` | against the sorted names by the loose matching written in the tests; a property found is answered by the encoding (static, derived, or built into a cache as its kind says), a character found has the codes of the same characters in the encoding, or none exactly when one of them has no code |
 | `parser` | `nk_parser_parse`, `nk_parser_postprocess`, `nk_prism_parse_regexp` | on a pattern of up to 1024 bytes with the options of the tests (small limits too): an error is of the pattern or a limit, within the pattern, and so are the warnings; in an encoding for prism, the light parser gives the same error at the same place, the same warnings and the same table of the captures, and, reading on after the errors, the same first error and the others within the pattern |
 
-The properties of strings (`nk_encoding_string_prop_strings`) take no input
-but the encoding, the mode and the property: the tests in C check all of them.
+The properties of strings (`nk_encoding_string_prop_strings` and
+`nk_encoding_string_prop_strings_cached`) take no input but the encoding, the
+mode and the property: the tests in C check all of them.
 
 ## Adding a target
 

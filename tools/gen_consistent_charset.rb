@@ -515,9 +515,15 @@ ConstantStart.emit(prefix, "#{prefix}_CONSTANT_START", constant_start, static: t
 puts
 
 # The properties of strings of emoji in the codes of the charset (most
-# charsets have no string of them, and no table).
-string_props = StringPropsTable.charset_strings(cs, Unicode::StringProps.load(version), linear_code_of:)
-has_string_props = string_props.values.any?(&:any?)
+# charsets have no string of them, and no table). With the code points as
+# themselves, they are the strings of Unicode with the other codes of their
+# characters in every combination: they are built at run time into the
+# host's cache (`nk_encoding_string_prop_strings_cached`), not listed here.
+has_string_props = false
+unless unicode_form
+  string_props = StringPropsTable.charset_strings(cs, Unicode::StringProps.load(version), linear_code_of:)
+  has_string_props = string_props.values.any?(&:any?)
+end
 if has_string_props
   puts '// The properties of strings of emoji: the strings of Unicode whose characters all'
   puts '// have codes, as every string of codes that maps to one, and the codes mapped to'
