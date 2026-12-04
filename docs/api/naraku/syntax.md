@@ -379,7 +379,7 @@ typedef struct {
 } nk_char_name_ref_t;
 ```
 
-Structure representing a name of `\x{...}` (e.g., `\x{LATIN SMALL LETTER A}`),
+Structure representing a name of `\N{...}` (e.g., `\N{LATIN SMALL LETTER A}`),
 as it is written: the parser does not look it up.
 
 ## `nk_class_expr_type_t`
@@ -480,7 +480,7 @@ the brackets (`[a[bc]]` is `UNION(a, UNION(b, c))`, the second union
 spanning `[bc]`); a negated one is a `COMPLEMENT` spanning the brackets.
 `\P{...}`, `\W` and `[:^alpha:]` are leaves with `is_positive` false.
 
-The names of `\p{...}` and `\x{...}` are left as they are written: what they
+The names of `\p{...}` and `\N{...}` are left as they are written: what they
 name (a property of characters or of strings, a character or a named
 character sequence), whether the charset has it, and whether a negated set
 may have strings (e.g., `[^\p{RGI_Emoji}]`, or `[^ß]` under `i`, whose case
@@ -545,7 +545,7 @@ struct nk_char_name_node {
 ```
 
 Structure representing a name of a character in the regex AST (e.g.,
-`\x{LATIN SMALL LETTER A}`), with the name as it is written. The name may
+`\N{LATIN SMALL LETTER A}`), with the name as it is written. The name may
 be of a named character sequence, which is only under `(*class_sets)`.
 
 ## `struct nk_dot_node`
@@ -1044,7 +1044,7 @@ nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node);
 
 Resolves the references in the parsed AST: numbers the captures, makes the
 table of the captures, and resolves the references to the groups. The names
-of `\p{...}` and `\x{...}` are left as they are written.
+of `\p{...}` and `\N{...}` are left as they are written.
 
 ## `nk_node_get_resolved_capture_nums`
 

@@ -620,7 +620,7 @@ nk_error_t nk_encoding_char_name_lookup(
 ```
 
 Looks up a character or a named character sequence by its name (as in
-`\x{...}`), and writes its codes in the encoding with the charset of mode
+`\N{...}`), and writes its codes in the encoding with the charset of mode
 `m` to `out_char_name`.
 
 `name` is ASCII bytes. The names of the characters, their aliases and the

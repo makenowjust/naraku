@@ -1,5 +1,5 @@
 // The lookup of the names in a pattern: the properties of `\p{...}` and the
-// characters of `\x{...}`. The parser leaves the names in the tree as they are
+// characters of `\N{...}`. The parser leaves the names in the tree as they are
 // written; these are for the stage after parsing, which resolves them by the
 // charset of the encoding (with the data of the names of Unicode).
 

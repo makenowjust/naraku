@@ -168,7 +168,7 @@ typedef enum {
 } nk_posix_char_class_t;
 
 /**
- * Structure representing a name of `\x{...}` (e.g., `\x{LATIN SMALL LETTER A}`),
+ * Structure representing a name of `\N{...}` (e.g., `\N{LATIN SMALL LETTER A}`),
  * as it is written: the parser does not look it up.
  */
 typedef struct {
@@ -188,7 +188,7 @@ typedef enum {
   NK_CLASS_EXPR_CHAR_TYPE,    // `\w`, `\D`
   NK_CLASS_EXPR_POSIX_CLASS,  // `[:alpha:]`, `[:^alpha:]`
   NK_CLASS_EXPR_CHAR_PROP,    // `\p{Lu}`, `\P{Lu}`, `\p{RGI_Emoji}`
-  NK_CLASS_EXPR_CHAR_NAME,    // `\x{LATIN SMALL LETTER A}`
+  NK_CLASS_EXPR_CHAR_NAME,    // `\N{LATIN SMALL LETTER A}`
   // Inner nodes:
   NK_CLASS_EXPR_UNION,                 // the items written in a row (`ab`, `a-z\d`); two or more children
   NK_CLASS_EXPR_INTERSECTION,          // `&&`; two or more children
@@ -212,7 +212,7 @@ typedef struct nk_class_expr nk_class_expr_t;
  * spanning `[bc]`); a negated one is a `COMPLEMENT` spanning the brackets.
  * `\P{...}`, `\W` and `[:^alpha:]` are leaves with `is_positive` false.
  *
- * The names of `\p{...}` and `\x{...}` are left as they are written: what they
+ * The names of `\p{...}` and `\N{...}` are left as they are written: what they
  * name (a property of characters or of strings, a character or a named
  * character sequence), whether the charset has it, and whether a negated set
  * may have strings (e.g., `[^\p{RGI_Emoji}]`, or `[^ß]` under `i`, whose case
@@ -227,7 +227,7 @@ struct nk_class_expr {
     struct {
       uint32_t code;
     } code;
-    // e.g., `[a-z]`; an end of `\x{...}` has its name (`NULL` otherwise), and
+    // e.g., `[a-z]`; an end of `\N{...}` has its name (`NULL` otherwise), and
     // then its code is 0
     struct {
       uint32_t begin_code;
@@ -255,7 +255,7 @@ struct nk_class_expr {
       size_t name_offset;  // the span of the name in the pattern
       size_t name_length;
     } char_prop;
-    // e.g., `\x{LATIN SMALL LETTER A}`; the name may be of a named character
+    // e.g., `\N{LATIN SMALL LETTER A}`; the name may be of a named character
     // sequence
     nk_char_name_ref_t char_name;
     // UNION, INTERSECTION, DIFFERENCE and SYMMETRIC_DIFFERENCE
@@ -310,7 +310,7 @@ struct nk_char_prop_node {
 
 /**
  * Structure representing a name of a character in the regex AST (e.g.,
- * `\x{LATIN SMALL LETTER A}`), with the name as it is written. The name may
+ * `\N{LATIN SMALL LETTER A}`), with the name as it is written. The name may
  * be of a named character sequence, which is only under `(*class_sets)`.
  */
 struct nk_char_name_node {
@@ -749,7 +749,7 @@ nk_error_t nk_parser_parse(nk_parser_t* parser, nk_node_t** out_node_ptr);
 /**
  * Resolves the references in the parsed AST: numbers the captures, makes the
  * table of the captures, and resolves the references to the groups. The names
- * of `\p{...}` and `\x{...}` are left as they are written.
+ * of `\p{...}` and `\N{...}` are left as they are written.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node);

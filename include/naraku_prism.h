@@ -112,7 +112,7 @@ typedef struct {
  * without building the tree, reading the characters by the scheme of the
  * encoding. It decides as `nk_parser_parse` and `nk_parser_postprocess` with
  * the encoding of the same name do, which leave the names of `\p{...}` and
- * `\x{...}` as they are written. It has no limit of the size of the tree
+ * `\N{...}` as they are written. It has no limit of the size of the tree
  * (`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` only for its own records).
  *
  * The same as the parser: the error and its place, the warnings, the number of
