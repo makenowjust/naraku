@@ -120,16 +120,20 @@ module ReferenceMatcher
     # match that read nothing (it ends where its matching was tried from), the
     # next search begins one character after it, so that the matches do not
     # stop there; a match that `\K` made empty has read characters, and is not
-    # one. `\G` matches where the previous match ended (at `start` for the
-    # first): after a match that read nothing, a pattern that begins with `\G`
-    # matches no more.
+    # one. A match of the same range as the previous one is not taken: it can
+    # be only an empty range after a match that `\K` made empty there, and the
+    # match read nothing. `\G` matches where the previous match ended (at
+    # `start` for the first): after a match that read nothing, a pattern that
+    # begins with `\G` matches no more.
     def matches(subject, enc, start = 0)
       return enum_for(__method__, subject, enc, start) unless block_given?
 
       pattern = compiled_for(subject, enc)
       state = State.start(subject, pattern.enc, @num_capture_groups, start)
+      previous = nil
       while (match = search_in(pattern, state, start, :forward))
-        yield match
+        yield match unless match.range == previous
+        previous = match.range
         state = state.with(begin_of_matching: match.end)
         if match.end == match.tried_at
           break if match.end == state.size

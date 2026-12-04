@@ -33,6 +33,16 @@ class ReferenceMatchesTest < Minitest::Test
     assert_equal ranges('(?<=a)', 'aaa'), ranges('a\K', 'aaa')
   end
 
+  # A match of the same range as the previous one is not taken: after the
+  # match that read `a` from 1 (made empty at 2 by `\K`), the match that reads
+  # nothing from 2 has the same range.
+  def test_no_match_of_the_same_range
+    matches = ReferenceMatcher::Regexp.new('(a)?\K'.b, UTF_8).matches('aa'.b, UTF_8).map(&:to_a)
+    assert_equal [[[1, 1], [0, 1]], [[2, 2], [1, 2]]], matches
+    assert_equal [[1, 1], [2, 2], [3, 3]], ranges('a?\K', 'aaa')
+    assert_equal [[1, 1], [2, 2]], ranges('a\K|', 'aa')
+  end
+
   # A match that read nothing is followed by a search from the next
   # character, also when another way to match from the same position reads
   # characters: the match of `cat` would be tried from the comma before it,
