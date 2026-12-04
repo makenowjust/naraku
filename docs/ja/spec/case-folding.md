@@ -13,7 +13,7 @@ case foldingには単純なもの (1文字を1文字に写す) と、完全な�
 `ß` は、完全なcase foldingでは `ss` に写り、単純なcase foldingでは `ß` のままです。
 デフォルトは完全なもので、スイッチ `(*case_fold=simple)` で単純なもの、`(*case_fold=full)` で完全なものを選びます ([オプション](./options.md#スイッチ))。
 
-case foldingのロケールは、スイッチ `(*case_fold_locale=値)` で選びます。
+case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選びます。
 
 | 値 | ロケール |
 |---|---|
