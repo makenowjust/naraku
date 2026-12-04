@@ -20,8 +20,8 @@ class SpecCasesTest < Minitest::Test
   }.freeze
 
   # The flags of the encodings, as in Ruby: `u`, `e` and `s` fix the encoding
-  # of the pattern; `n` does not, and a pattern that reads characters out of
-  # ASCII is not ASCII neutral, as a pattern fixed to ASCII-8BIT.
+  # of the pattern; `n` does not, and the encoding of a pattern that reads
+  # characters out of ASCII is fixed to ASCII-8BIT by the pattern itself.
   ENCODING_FLAGS = {
     'u' => ['UTF-8', true],
     'e' => ['EUC-JP', true],

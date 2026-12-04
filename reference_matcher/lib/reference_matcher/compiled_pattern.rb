@@ -6,8 +6,8 @@ module ReferenceMatcher
   # of the encoding (`CharSets`, and the `ClassSet` of each node under
   # `(*class_sets)`).
   #
-  # A pattern that is ASCII neutral is compiled again for the encoding of each
-  # string it is matched to.
+  # A pattern whose encoding is not fixed is compiled again for the encoding of
+  # each string it is matched to.
   CompiledPattern = Data.define(:enc, :tree, :sets, :class_sets) do
     # Compiles the tree of the parser `parsed` for `enc`. An error of the
     # pattern in the encoding is a `PatternError`.

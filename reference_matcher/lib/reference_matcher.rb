@@ -59,18 +59,19 @@ module ReferenceMatcher
 
   # A pattern, parsed by the parser of Naraku and compiled for its encoding.
   #
-  # A pattern is ASCII neutral when its encoding is not fixed by who made it
-  # (`fixed_encoding`, as the flags `u`, `e` and `s` of Ruby fix it), its
-  # encoding is ASCII compatible, and it can be compiled for US-ASCII: the
-  # characters it reads as they are written are all of ASCII, and its names
-  # (`\p{...}`, `\N{...}`) are of the charset of US-ASCII. The comments and
-  # the names of the groups do not count, as they are not read.
+  # The encoding of a pattern is fixed by who made it (`fixed_encoding`, as
+  # the flags `u`, `e` and `s` of Ruby fix it), or by the pattern itself when
+  # its encoding is not ASCII compatible, or it cannot be compiled for
+  # US-ASCII: some character it reads as it is written is out of ASCII, or
+  # some of its names (`\p{...}`, `\N{...}`) are not of the charset of
+  # US-ASCII. The comments and the names of the groups do not count, as they
+  # are not read.
   #
-  # A pattern that is ASCII neutral is of no encoding of its own: its
+  # A pattern whose encoding is not fixed is of no encoding of its own: its
   # encoding (`enc`) is US-ASCII, as Ruby marks such a pattern, and it is
   # compiled for the encoding of each ASCII compatible string it is matched
-  # to, errors of the pattern included. One that is not is compiled for its
-  # own encoding when it is made.
+  # to, errors of the pattern included. One whose encoding is fixed is
+  # compiled for its own encoding when it is made.
   class Regexp
     # The error code of `\K` in a lookaround (`NK_ERR_KEEP_IN_LOOKBEHIND`,
     # which the parser gives for a lookbehind).
@@ -98,12 +99,12 @@ module ReferenceMatcher
         check_keeps(@parsed)
         check_recursion_positions
       end
-      @ascii_neutral = !fixed_encoding && enc.ascii_compatible? && compiles_for_ascii?
-      @enc = @ascii_neutral ? Naraku::Encoding::US_ASCII : enc
+      @fixed_encoding = fixed_encoding || !enc.ascii_compatible? || !compiles_for_ascii?
+      @enc = @fixed_encoding ? enc : Naraku::Encoding::US_ASCII
       @compiled = { @enc => compile(@enc) }
     end
 
-    def ascii_neutral? = @ascii_neutral
+    def fixed_encoding? = @fixed_encoding
 
     # The match of the string `subject` in the encoding `enc` from `pos`
     # exactly, or `nil`. `\G` matches at `begin_of_matching`.
@@ -177,16 +178,16 @@ module ReferenceMatcher
     # `re.c` decides it):
     #
     # - a string of the encoding of the pattern: the encoding of the pattern;
-    # - a pattern that is ASCII neutral, and a string of an ASCII compatible
-    #   encoding: the encoding of the string;
-    # - a pattern that is not, and a string of ASCII only of an ASCII
-    #   compatible encoding: the encoding of the pattern, if it is ASCII
+    # - a pattern whose encoding is not fixed, and a string of an ASCII
+    #   compatible encoding: the encoding of the string;
+    # - a pattern whose encoding is fixed, and a string of ASCII only of an
+    #   ASCII compatible encoding: the encoding of the pattern, if it is ASCII
     #   compatible;
     # - otherwise, an error (`IncompatibleEncoding`).
     def compiled_for(subject, enc)
       raise TypeError, "not a String: #{subject.class}" unless subject.is_a?(String)
       raise TypeError, "not a Naraku::Encoding: #{enc.class}" unless enc.is_a?(Naraku::Encoding)
-      return @compiled[enc] ||= compile(enc) if enc == @enc || (@ascii_neutral && enc.ascii_compatible?)
+      return @compiled[enc] ||= compile(enc) if enc == @enc || (!@fixed_encoding && enc.ascii_compatible?)
       return @compiled.fetch(@enc) if @enc.ascii_compatible? && enc.ascii_compatible? && subject.b.bytes.all? { it < 0x80 }
 
       raise IncompatibleEncoding, "a pattern of #{@enc.name} and a string of #{enc.name}"
