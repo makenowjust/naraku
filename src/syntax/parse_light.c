@@ -183,6 +183,9 @@ static nk_error_t light_parse_char_class_item(light_parser_t* light, const token
     }
     case TK_CODE:
     {
+      if (tok->data.code.value == GIVEN_UP_CODE) {
+        return NK_SUCCESS;  // not an end of a range to check
+      }
       nk_error_t err = ink_encode_code_check(parser->scheme, tok->data.code.value);
       if (err != NK_SUCCESS) {
         set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
@@ -502,6 +505,9 @@ static nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, bool* ou
       break;
     case TK_CODE:
     {
+      if (tok->data.code.value == GIVEN_UP_CODE) {
+        break;
+      }
       nk_error_t err = ink_encode_code_check(parser->scheme, tok->data.code.value);
       if (err != NK_SUCCESS) {
         set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);

@@ -2302,8 +2302,8 @@ class ParserTest < Minitest::Test
   end
 
   # The errors of the light parser reading on after them, each with its span.
-  def light_errors(pattern)
-    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern)
+  def light_errors(pattern, encoding: Naraku::Encoding::UTF_8)
+    parser = Naraku::Parser.new(encoding, pattern)
     begin
       parser.parse_light(true)
     rescue Naraku::ParseError
@@ -2340,6 +2340,31 @@ class ParserTest < Minitest::Test
     assert_equal [['unknown escape sequence', '\\i'], ['unknown escape sequence', '\\o'], ['unmatched close parenthesis', ')']],
                  light_errors('(*strict_escapes)\\i\\o)')
     assert_equal [['empty character property name', '\\p{}'], ['empty character name', '\\N{}']], light_errors('\\p{}\\N{}')
+  end
+
+  # The code of an escape in error is given up.
+  def test_light_parser_reads_on_after_errors_in_codes
+    assert_equal [['incomplete \\x escape sequence', '\\x'], ['duplicate \\M- escape sequence', '\\c\\M-\\M'],
+                  ['too large octal escape sequence', '\\400'], ['nothing to repeat', '*']],
+                 light_errors('\\xZ\\c\\M-\\M-a\\400|*')
+    assert_equal [['incomplete escaped byte sequence', '\\xE3\\x81'], ['nothing to repeat', '*']],
+                 light_errors('\\xE3\\x81|*')
+    # Not an end of a range to check.
+    assert_equal [['code point is out of range', '110000'], ['nothing to repeat', '*']], light_errors('[\\x{110000}-a]|*')
+    # In the braces, a code too large is given up, and the codes after it are
+    # read; the other errors give up the rest of them.
+    assert_equal [['code point is out of range', '110000'], ['nothing to repeat', '*']],
+                 light_errors('\\u{41 110000 42}|*')
+    assert_equal [['empty braces of escape sequence', '\\u{}'], ['nothing to repeat', '*']], light_errors('\\u{}|*')
+    assert_equal [['invalid hexadecimal digit in escape sequence', 'G'], ['nothing to repeat', '*']],
+                 light_errors('\\u{4G 41}|*')
+    # Ends at the braces not closed before `)`.
+    assert_equal [['invalid hexadecimal digit in escape sequence', 'G']], light_errors('(\\u{G)|*')
+    # In a name.
+    assert_equal [['empty braces of escape sequence', '\\u{}']], light_errors('(?<a\\u{}b>.)\\k<ab>')
+    # In an encoding without the codes of Unicode, the escape is read.
+    assert_equal [['Unicode escape sequence in non-Unicode encoding', '\\u'], ['nothing to repeat', '*']],
+                 light_errors('\\u{41 42}|*', encoding: Naraku::Encoding::SHIFT_JIS)
   end
 
   def test_light_parser_reads_on_after_errors_in_options

@@ -380,6 +380,106 @@ static void set_error_span_to_next_char(nk_parser_t* parser) {
 #define UNICODE_ESCAPE_MAX_DIGITS 6
 #define HEX_ESCAPE_MAX_DIGITS 8
 
+/**
+ * Goes on after an error `err` of an escape of a code, when the parser
+ * recovers from errors: the escape is skipped up to the end of the error,
+ * and its code is `GIVEN_UP_CODE`. Not in the braces of `\u{...}` or
+ * `\x{...}`, which are left by their reader.
+ */
+static nk_error_t recover_from_escape_error(nk_parser_t* parser, nk_error_t err, uint32_t* out_code) {
+  if (!parser->recovers_errors || parser->code_escape_brace_bytes != NULL) {
+    return err;
+  }
+  switch (err) {
+    case NK_ERR_INCOMPLETE_ESCAPE:
+    case NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE:
+    case NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE:
+    case NK_ERR_INCOMPLETE_HEX_ESCAPE:
+    case NK_ERR_INCOMPLETE_META_ESCAPE:
+    case NK_ERR_INCOMPLETE_CONTROL_ESCAPE:
+    case NK_ERR_INVALID_META_ESCAPE_CODE:
+    case NK_ERR_INVALID_CONTROL_ESCAPE_CODE:
+    case NK_ERR_DUPLICATE_META_ESCAPE:
+    case NK_ERR_DUPLICATE_CONTROL_ESCAPE:
+    case NK_ERR_TOO_LARGE_OCTAL_ESCAPE:
+    case NK_ERR_INCOMPLETE_UNICODE_ESCAPE:
+      break;
+    default:
+      return err;
+  }
+  const uint8_t* error_bytes_end = parser->error_bytes_end;
+  err = recover_from_error(parser, err);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (error_bytes_end != NULL && error_bytes_end > parser->pattern_bytes) {
+    parser->pattern_bytes = error_bytes_end;
+  }
+  *out_code = GIVEN_UP_CODE;
+  return NK_SUCCESS;
+}
+
+/**
+ * Skips the rest of the braces of `\u{...}` or `\x{...}` after an error in
+ * them, when the parser recovers from errors: up to `}`, which is consumed,
+ * unless `)` or the end of the pattern comes first (then `*out_is_skipped` is
+ * false, and nothing is consumed).
+ */
+static nk_error_t skip_code_escape_brace(nk_parser_t* parser, bool* out_is_skipped) {
+  *out_is_skipped = false;
+  const uint8_t* bytes = parser->pattern_bytes;
+  while (bytes < parser->pattern_bytes_end) {
+    nk_char_t r = nk_scheme_next(parser->scheme, bytes, (size_t)(parser->pattern_bytes_end - bytes));
+    if (r.status != NK_CHAR_VALID || r.code == ')') {
+      return NK_SUCCESS;
+    }
+    bytes += r.len;
+    if (r.code == '}') {
+      parser->pattern_bytes = bytes;
+      parser->code_escape_brace_bytes = NULL;
+      parser->code_escape_brace_bytes_end = NULL;
+      *out_is_skipped = true;
+      return NK_SUCCESS;
+    }
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Goes on after an error `err` in the braces of `\u{...}` or `\x{...}` that
+ * ends them (e.g., `\u{}`, `\u{4G}`), when the parser recovers from errors
+ * and they are closed: the rest of them is skipped, and the code is
+ * `GIVEN_UP_CODE`.
+ */
+static nk_error_t recover_from_code_escape_brace_error(
+  nk_parser_t* parser,
+  nk_error_t err,
+  uint32_t* out_code,
+  bool* out_is_unclosed_brace
+) {
+  if (!parser->recovers_errors) {
+    return err;
+  }
+  const uint8_t* pattern_bytes = parser->pattern_bytes;
+  const uint8_t* brace_bytes = parser->code_escape_brace_bytes;
+  const uint8_t* brace_bytes_end = parser->code_escape_brace_bytes_end;
+  bool is_skipped;
+  nk_error_t skip_err = skip_code_escape_brace(parser, &is_skipped);
+  if (skip_err != NK_SUCCESS || !is_skipped) {
+    parser->pattern_bytes = pattern_bytes;
+    parser->code_escape_brace_bytes = brace_bytes;
+    parser->code_escape_brace_bytes_end = brace_bytes_end;
+    return err;
+  }
+  err = recover_from_error(parser, err);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_code = GIVEN_UP_CODE;
+  *out_is_unclosed_brace = false;
+  return NK_SUCCESS;
+}
+
 // The span of an unterminated `\u{...}` or `\x{...}`: its opening.
 static nk_error_t unterminated_code_escape(nk_parser_t* parser) {
   set_error_span(parser, parser->code_escape_brace_bytes, parser->code_escape_brace_bytes_end);
@@ -418,7 +518,12 @@ static nk_error_t lex_code_escape_in_brace(
   if (code == '}') {
     // Only before the first code (e.g., `\u{}`, `\x{ }`): the span is all of it.
     set_error_span(parser, parser->code_escape_brace_bytes, parser->pattern_bytes + width);
-    return NK_ERR_EMPTY_CODE_ESCAPE_BRACE;
+    return recover_from_code_escape_brace_error(
+      parser,
+      NK_ERR_EMPTY_CODE_ESCAPE_BRACE,
+      out_code,
+      out_is_unclosed_brace
+    );
   }
 
   const uint8_t* code_begin = parser->pattern_bytes;
@@ -426,6 +531,7 @@ static nk_error_t lex_code_escape_in_brace(
   if (err != NK_SUCCESS) {
     if (err == NK_ERR_INVALID_CODE_ESCAPE) {
       set_error_span_to_next_char(parser);
+      return recover_from_code_escape_brace_error(parser, err, out_code, out_is_unclosed_brace);
     }
     return err;
   }
@@ -441,7 +547,13 @@ static nk_error_t lex_code_escape_in_brace(
   if (is_hexdecimal_digit(code)) {
     consume_contiguous_hex_digits(parser);
     set_error_span_to_current(parser, code_begin);
-    return NK_ERR_CODE_POINT_OUT_OF_RANGE;
+    // When the parser recovers from errors, the code is given up, and the
+    // codes after it are read.
+    err = recover_from_error(parser, NK_ERR_CODE_POINT_OUT_OF_RANGE);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    *out_code = GIVEN_UP_CODE;
   }
   *out_code_bytes = code_begin;
   *out_code_bytes_end = parser->pattern_bytes;
@@ -484,6 +596,20 @@ static nk_error_t lex_code_escape_brace(
   return lex_code_escape_in_brace(parser, out_code, out_is_unclosed_brace, out_code_bytes, out_code_bytes_end);
 }
 
+static nk_error_t lex_unicode_escape_impl(
+  nk_parser_t* parser,
+  const uint8_t* escape_bytes,
+  uint32_t* out_code,
+  bool* out_is_unclosed_brace,
+  const uint8_t** out_code_bytes,
+  const uint8_t** out_code_bytes_end
+);
+
+/**
+ * Lexes `\uHHHH` or `\u{...}` after `\u` (from `escape_bytes`). In an
+ * encoding without the codes of Unicode, it is an error; when the parser
+ * recovers from errors, the escape is read, and its codes are given up.
+ */
 static nk_error_t lex_unicode_escape(
   nk_parser_t* parser,
   const uint8_t* escape_bytes,
@@ -499,8 +625,52 @@ static nk_error_t lex_unicode_escape(
 
   if ((nk_scheme_info(parser->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) == 0) {
     set_error_span_to_current(parser, escape_bytes);
-    return NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING;
+    nk_error_t err = recover_from_error(parser, NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    err = lex_unicode_escape_impl(
+      parser,
+      escape_bytes,
+      out_code,
+      out_is_unclosed_brace,
+      out_code_bytes,
+      out_code_bytes_end
+    );
+    err = recover_from_escape_error(parser, err, out_code);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    if (*out_is_unclosed_brace) {
+      // The other codes in the braces are given up, too.
+      bool is_skipped;
+      err = skip_code_escape_brace(parser, &is_skipped);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      *out_is_unclosed_brace = !is_skipped;
+    }
+    *out_code = GIVEN_UP_CODE;
+    return NK_SUCCESS;
   }
+
+  nk_error_t err =
+    lex_unicode_escape_impl(parser, escape_bytes, out_code, out_is_unclosed_brace, out_code_bytes, out_code_bytes_end);
+  return recover_from_escape_error(parser, err, out_code);
+}
+
+static nk_error_t lex_unicode_escape_impl(
+  nk_parser_t* parser,
+  const uint8_t* escape_bytes,
+  uint32_t* out_code,
+  bool* out_is_unclosed_brace,
+  const uint8_t** out_code_bytes,
+  const uint8_t** out_code_bytes_end
+) {
+  *out_code = 0;
+  *out_is_unclosed_brace = false;
+  *out_code_bytes = NULL;
+  *out_code_bytes_end = NULL;
 
   if (parser->pattern_bytes >= parser->pattern_bytes_end) {
     set_error_span_to_current(parser, escape_bytes);
@@ -838,7 +1008,19 @@ static nk_error_t lex_escape_single_byte(nk_parser_t* parser, const uint8_t* esc
   return NK_SUCCESS;
 }
 
+static nk_error_t lex_escape_bytes_impl(nk_parser_t* parser, const uint8_t* escape_bytes, uint32_t* out_code);
+
+/**
+ * Lexes an escape of bytes from `escape_bytes` (e.g., `\n`, `\xE3\x81\x82`,
+ * `\C-a`) into the code of their character. When the parser recovers from
+ * errors, an escape in error is given up (`GIVEN_UP_CODE`).
+ */
 static nk_error_t lex_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, uint32_t* out_code) {
+  nk_error_t err = lex_escape_bytes_impl(parser, escape_bytes, out_code);
+  return recover_from_escape_error(parser, err, out_code);
+}
+
+static nk_error_t lex_escape_bytes_impl(nk_parser_t* parser, const uint8_t* escape_bytes, uint32_t* out_code) {
   uint8_t first_byte;
   nk_error_t err = lex_escape_single_byte(parser, escape_bytes, &first_byte);
   if (err != NK_SUCCESS) {
@@ -978,9 +1160,11 @@ static nk_error_t lex_code_escape_in_name(
   *out_is_handled = true;
 
   while (true) {
-    err = ink_pbuf_append_code(&parser->arena, out_name_buf, parser->scheme, escaped_code);
-    if (err != NK_SUCCESS) {
-      return err;
+    if (escaped_code != GIVEN_UP_CODE) {
+      err = ink_pbuf_append_code(&parser->arena, out_name_buf, parser->scheme, escaped_code);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
     }
     if (!is_unclosed_brace) {
       return NK_SUCCESS;
@@ -1065,9 +1249,11 @@ static nk_error_t lex_name(
         return err;
       }
 
-      err = ink_pbuf_append_code(&parser->arena, out_name_buf, parser->scheme, code);
-      if (err != NK_SUCCESS) {
-        return err;
+      if (code != GIVEN_UP_CODE) {
+        err = ink_pbuf_append_code(&parser->arena, out_name_buf, parser->scheme, code);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
       }
 
       continue;
@@ -3080,9 +3266,11 @@ static nk_error_t lex_posix_char_class_name(
         return err;
       }
 
-      err = ink_pbuf_append_code(&parser->arena, out_name_buf, parser->scheme, code);
-      if (err != NK_SUCCESS) {
-        return err;
+      if (code != GIVEN_UP_CODE) {
+        err = ink_pbuf_append_code(&parser->arena, out_name_buf, parser->scheme, code);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
       }
 
       continue;
