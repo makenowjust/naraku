@@ -172,9 +172,14 @@ UTF-16LEの `\x41` だけではエラーで、`\x41\x00` が `A` です。
 > * `/\x42\x30/ =~ "あ"` (enc=UTF-16LE) => MATCH `[(0, 2)]`
 > * `/\x420/ =~ "あ"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
 > * `/\x41/ =~ "A"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
+> * `/\x00\xD8\x00\xDC/ =~ "\u{10000}"` (enc=UTF-16LE) => MATCH `[(0, 4)]`
+> * `/\x00\xD8/ =~ "\u{10000}"` (enc=UTF-16LE) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
+> * `/\x90\x30\x81\x30/ =~ "\u{10000}"` (enc=GB18030) => MATCH `[(0, 4)]`
 >
 > `\x42\x30` はUTF-16LEの `あ` (U+3042) のバイト列です。
 > `\x420` は、`\x42` のあとの `0` が1バイトではなく文字 (U+0030) なので、`\x42` だけでは文字になりません。
+> 6つ目はU+10000のサロゲートペアで、7つ目は上位サロゲートだけなので文字になりません。
+> 8つ目はGB18030の4バイトの文字 (U+10000) です。
 
 ### Unicodeのエスケープ
 

@@ -1020,6 +1020,8 @@ static nk_error_t lex_escape_single_byte(nk_parser_t* parser, const uint8_t* esc
 }
 
 static nk_error_t lex_escape_bytes_impl(nk_parser_t* parser, const uint8_t* escape_bytes, uint32_t* out_code);
+static nk_error_t lex_continued_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, uint8_t* bytes,
+                                             size_t len, int count);
 
 /**
  * Lexes an escape of bytes from `escape_bytes` (e.g., `\n`, `\xE3\x81\x82`,
@@ -1040,20 +1042,41 @@ static nk_error_t lex_escape_bytes_impl(nk_parser_t* parser, const uint8_t* esca
 
   uint8_t bytes[NK_SCHEME_MAX_CHAR_LEN];
   bytes[0] = first_byte;
+  size_t len = 1;
 
-  nk_char_t r = nk_scheme_next(parser->scheme, bytes, 1);
-  if (r.status == NK_CHAR_INVALID) {
+  // A scheme may tell only some of the missing bytes at a time (a high
+  // surrogate of UTF-16 needs a low one, and the first two bytes of GB18030
+  // may begin a character of four): read them, and ask again.
+  nk_char_t r = nk_scheme_next(parser->scheme, bytes, len);
+  while (r.status == NK_CHAR_INCOMPLETE) {
+    if (r.missing == 0 || len + r.missing > NK_SCHEME_MAX_CHAR_LEN) {
+      set_error_span_to_current(parser, escape_bytes);
+      return NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE;
+    }
+    nk_error_t err = lex_continued_escape_bytes(parser, escape_bytes, bytes, len, r.missing);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    len += r.missing;
+    r = nk_scheme_next(parser->scheme, bytes, len);
+  }
+
+  if (r.status != NK_CHAR_VALID || r.len != len) {
     set_error_span_to_current(parser, escape_bytes);
     return NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE;
   }
 
-  if (r.status == NK_CHAR_VALID) {
-    *out_code = r.code;
-    return NK_SUCCESS;
-  }
+  *out_code = r.code;
+  return NK_SUCCESS;
+}
 
-  int remaining_width = r.missing;
-  for (int i = 1; i <= remaining_width; i++) {
+/**
+ * Lexes `count` more escapes of single bytes into `bytes[len...]`, after the
+ * escapes from `escape_bytes`: each must be an escape, of a byte.
+ */
+static nk_error_t lex_continued_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, uint8_t* bytes,
+                                             size_t len, int count) {
+  for (size_t i = len; i < len + (size_t)count; i++) {
     if (parser->pattern_bytes >= parser->pattern_bytes_end) {
       set_error_span_to_current(parser, escape_bytes);
       return NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE;
@@ -1092,14 +1115,6 @@ static nk_error_t lex_escape_bytes_impl(nk_parser_t* parser, const uint8_t* esca
       return err;
     }
   }
-
-  r = nk_scheme_next(parser->scheme, bytes, (size_t)(1 + remaining_width));
-  if (r.status != NK_CHAR_VALID || r.len != 1 + remaining_width) {
-    set_error_span_to_current(parser, escape_bytes);
-    return NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE;
-  }
-
-  *out_code = r.code;
   return NK_SUCCESS;
 }
 
