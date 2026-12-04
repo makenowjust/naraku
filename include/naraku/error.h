@@ -90,20 +90,30 @@ typedef enum nk_error {
   NK_ERR_UNKNOWN_ESCAPE = 312,
 
   // Errors related to byte escape sequence (e.g., `\xHH`, `\OOO`, `\cX`, `\M-X`):
+  /** The bytes of the escapes are not a character of the encoding (e.g., `\xFF`, `\xED\xA0\xBD` in UTF-8). */
   NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE = 320,
+  /** The bytes of the escapes end in the middle of a character (e.g., `\xED` in UTF-8). */
   NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE = 321,
+  /** `\x` without a hexadecimal digit (e.g., `\x`, `\xG`). */
   NK_ERR_INCOMPLETE_HEX_ESCAPE = 322,
+  /** `\M` without `-` and a character after it (e.g., `\M`, `\Ma`, `\M-` at the end). */
   NK_ERR_INCOMPLETE_META_ESCAPE = 323,
+  /** `\c` without a character after it, or `\C` without `-` and a character (e.g., `\c`, `\Ca`). */
   NK_ERR_INCOMPLETE_CONTROL_ESCAPE = 324,
+  /** The character after `\M-` is out of ASCII or a control other than the spaces (e.g., `\M-あ`). */
   NK_ERR_INVALID_META_ESCAPE_CODE = 325,
+  /** The character after `\c` or `\C-` is out of ASCII or a control other than the spaces (e.g., `\cあ`). */
   NK_ERR_INVALID_CONTROL_ESCAPE_CODE = 326,
+  /** `\M-` twice in one escape (e.g., `\M-\M-a`). */
   NK_ERR_DUPLICATE_META_ESCAPE = 327,
+  /** `\c` or `\C-` twice in one escape (e.g., `\c\cA`, `\C-\c?`). */
   NK_ERR_DUPLICATE_CONTROL_ESCAPE = 328,
   /** An octal escape larger than a byte (e.g., `\400`). */
   NK_ERR_TOO_LARGE_OCTAL_ESCAPE = 329,
 
   // Errors related to the escapes of codes (`\uHHHH`, `\u{...}` of code points,
   // and `\x{...}` of the codes of the encoding) and the codes:
+  /** `\u` without four hexadecimal digits or `{` after it (e.g., `\u`, `\u12`, `\uG`). */
   NK_ERR_INCOMPLETE_UNICODE_ESCAPE = 330,
   /** No code in the braces (e.g., `\u{}`, `\x{ }`). */
   NK_ERR_EMPTY_CODE_ESCAPE_BRACE = 331,
@@ -125,6 +135,7 @@ typedef enum nk_error {
   // Errors related to character properties (e.g., `\p{Lu}`, `\P{Lu}`):
   /** `\p{...}` is not closed (e.g., `\p{L`). */
   NK_ERR_UNTERMINATED_CHAR_PROP = 340,
+  /** No name in the braces (e.g., `\p{}`, `\p{^}`). */
   NK_ERR_EMPTY_CHAR_PROP_NAME = 341,
   /** No property has the name (cf. `NK_ERR_INVALID_CHAR_PROP_NAME` of an input). */
   NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN = 342,
@@ -132,12 +143,15 @@ typedef enum nk_error {
   NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN = 343,
 
   // Errors related to quantifiers (e.g., `*`, `{m,n}`):
+  /** The lower number of a range quantifier is larger than the upper one (e.g., `a{2,1}`). */
   NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER = 350,
+  /** A quantifier without an atom before it (e.g., `*a`, `a|*b`, `(?:*a)`). */
   NK_ERR_NOTHING_TO_REPEAT = 351,
   /** A quantifier is applied to an anchor or a lookaround (e.g., `^*`, `(?=a)*`). */
   NK_ERR_QUANTIFIED_ASSERTION = 352,
 
   // Errors related to groups:
+  /** `)` without a group to close (e.g., `a)`). */
   NK_ERR_UNMATCHED_CLOSE_PARENTHESIS = 360,
   /** A letter that is not an option, after `(?` (e.g., `(?Q)`, `(?iQ)`). */
   NK_ERR_UNDEFINED_GROUP_OPTION = 362,
@@ -161,6 +175,7 @@ typedef enum nk_error {
    * `\k<-a>`), or a number in place of the name of a group (e.g., `(?<1>a)`).
    */
   NK_ERR_INVALID_GROUP_NAME = 370,
+  /** No name or number in `<...>` or `'...'` (e.g., `(?<>a)`, `\k<>`). */
   NK_ERR_EMPTY_GROUP_NAME = 371,
   /** A name or a number in `<...>` or `'...'` is not closed (e.g., `(?<a`, `\k<1`). */
   NK_ERR_UNTERMINATED_GROUP_NAME = 373,
@@ -183,9 +198,16 @@ typedef enum nk_error {
   NK_ERR_KEEP_IN_LOOKBEHIND = 410,
 
   // Errors related to character classes:
+  /** A character class is not closed (e.g., `[a`, `[]a`). */
   NK_ERR_UNTERMINATED_CHAR_CLASS = 420,
+  /** An end of a range is not a character (e.g., `[a-\w]`, `[\w-a]`, `[a-[b]]`). */
   NK_ERR_INVALID_CHAR_CLASS_RANGE = 421,
+  /** The beginning of a range is larger than its end (e.g., `[z-a]`). */
   NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER = 422,
+  /**
+   * A character class without an item: `[]` or `[^]` at the end of the
+   * pattern (elsewhere, `]` just after `[` or `[^` is a literal `]`).
+   */
   NK_ERR_EMPTY_CHAR_CLASS = 423,
   /** An operand of a character class operator is empty (e.g., `[a&&]`). */
   NK_ERR_EMPTY_CHAR_CLASS_OPERAND = 424,
@@ -205,7 +227,9 @@ typedef enum nk_error {
   NK_ERR_CLASS_SETS_REQUIRED = 427,
 
   // Errors related to POSIX character classes (e.g., `[[:digit:]]`):
+  /** No name between the colons (e.g., `[[::]]`, `[[:^:]]`). */
   NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME = 430,
+  /** No POSIX character class has the name (e.g., `[[:foo:]]`, `[[:Alpha:]]`). */
   NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME = 431,
   /** A collating element or an equivalence class (e.g., `[[.a.]]`, `[[=a=]]`). */
   NK_ERR_UNSUPPORTED_POSIX_BRACKET = 432,
@@ -245,10 +269,15 @@ typedef enum nk_error {
   //
   // ============================================================================
 
+  /** A number of a range quantifier is larger than `range_quantifier_max_repetition` (e.g., `a{99999999999}`). */
   NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER = 700,
+  /** More capture groups than `max_capture_num`. */
   NK_ERR_TOO_MANY_CAPTURE_GROUPS = 701,
+  /** A number of a reference is larger than `back_ref_max_num` (e.g., `\k<99999999999>`). */
   NK_ERR_TOO_LARGE_CAPTURE_NUMBER = 702,
+  /** The level of a back reference is larger than `max_capture_depth` (e.g., `\k<1+99999999999>`). */
   NK_ERR_TOO_LARGE_CAPTURE_DEPTH = 703,
+  /** Groups and character classes are nested deeper than `max_parse_depth`. */
   NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED = 704,
   /** An arena would exceed its size limit (e.g., the parser's arena for a huge pattern). */
   NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED = 705,
@@ -325,11 +354,17 @@ typedef enum nk_warning {
    * `\o`, `\pL`, `\ka`, `\80`, `[\R]`), read as the letter itself.
    */
   NK_WARN_UNKNOWN_ESCAPE,
+  /** `]` outside a character class, read as itself (e.g., `a]`). */
   NK_WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS,
+  /** `-` between the items of a character class, not of a range, read as itself (e.g., `[a-b-c]`). */
   NK_WARN_LITERAL_HYPHEN_IN_CHAR_CLASS,
+  /** `]` just after `[` or `[^`, read as itself (e.g., `[]a]`). */
   NK_WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS,
+  /** `-` at the beginning of a character class as the beginning of a range (e.g., `[--/]`). */
   NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS,
+  /** `-` at the end of a character class as the end of a range (e.g., `[!--]`). */
   NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS,
+  /** `-` again after `-` in the options of a group (e.g., `(?i--m)`). */
   NK_WARN_REDUNDANT_GROUP_OPTION_MINUS,
 } nk_warning_t;
 
