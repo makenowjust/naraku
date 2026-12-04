@@ -2387,6 +2387,19 @@ class ParserTest < Minitest::Test
                  light_errors('[[:foo:][::][[.a.]]]')
   end
 
+  # A condition in error is skipped up to `)`, without its target.
+  def test_light_parser_reads_on_after_errors_in_conditions
+    assert_equal [['invalid condition of conditional group', '(x'], ['nothing to repeat', '*']],
+                 light_errors('(a)(?(x)b|c)|*')
+    assert_equal [['invalid condition of conditional group', '(<a>x'], ['nothing to repeat', '*']],
+                 light_errors('(?<a>.)(?(<a>x)b|c)|*')
+    assert_equal [['empty group name', '(?(<>'], ['nothing to repeat', '*']], light_errors('(a)(?(<>)b|c)|*')
+    assert_equal [['invalid group number', '0'], ['nothing to repeat', '*']], light_errors('(a)(?(0)b|c)|*')
+    assert_equal [['undefined group', '-5'], ['nothing to repeat', '*']], light_errors('(a)(?(-5)b)|*')
+    # Ends at a condition not closed.
+    assert_equal [['invalid condition of conditional group', '(x']], light_errors('(a)(?(x')
+  end
+
   def test_light_parser_reads_on_after_errors_in_quantifiers
     assert_equal [['numbers in quantifier are out of order', '{3,2}'],
                   ['number in quantifier is too large', '99999999999'],

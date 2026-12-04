@@ -79,8 +79,15 @@ static nk_error_t arena_array_reserve(nk_parser_t* parser, void** elems, size_t 
 }
 
 // Records a reference; `*out_index` is its index (to set the end of the span
-// of a condition later).
+// of a condition later), or SIZE_MAX if it is not recorded.
 static nk_error_t add_ref(light_parser_t* light, ref_t ref, size_t* out_index) {
+  if (out_index != NULL) {
+    *out_index = SIZE_MAX;
+  }
+  int name_kind = ref.kind == REF_CALL ? (int)NK_CALL_TARGET_KIND_NAME : (int)NK_REF_TARGET_KIND_NAME;
+  if (ref.target_kind == name_kind && ref.name_buf.bytes >= ref.name_buf.bytes_end) {
+    return NK_SUCCESS;  // a reference whose target was an error, after recovering
+  }
   nk_error_t err =
     arena_array_reserve(light->parser, (void**)&light->refs, light->refs_len, &light->refs_cap, sizeof(ref_t));
   if (err != NK_SUCCESS) {
@@ -550,12 +557,6 @@ static nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, bool* ou
       break;
     case TK_BACK_REF:
     {
-      if (
-        tok->data.back_ref.target_kind == NK_REF_TARGET_KIND_NAME &&
-        tok->data.back_ref.name_buf.bytes >= tok->data.back_ref.name_buf.bytes_end
-      ) {
-        break;  // a reference whose target was an error, after recovering
-      }
       ref_t ref = {
         .kind = REF_BACK_REF,
         .target_kind = (int)tok->data.back_ref.target_kind,
@@ -572,12 +573,6 @@ static nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, bool* ou
     }
     case TK_CALL:
     {
-      if (
-        tok->data.call.target_kind == NK_CALL_TARGET_KIND_NAME &&
-        tok->data.call.name_buf.bytes >= tok->data.call.name_buf.bytes_end
-      ) {
-        break;  // a reference whose target was an error, after recovering
-      }
       ref_t ref = {
         .kind = REF_CALL,
         .target_kind = (int)tok->data.call.target_kind,
@@ -749,7 +744,9 @@ static nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, bool* ou
         set_error_span(parser, open_bytes, open_bytes_end);  // the head of the group
         return NK_ERR_UNTERMINATED_GROUP;
       }
-      light->refs[ref_index].span_bytes_end = tok->span_bytes_end;
+      if (ref_index != SIZE_MAX) {
+        light->refs[ref_index].span_bytes_end = tok->span_bytes_end;
+      }
       break;
     }
     case TK_GROUP_CLOSE:

@@ -1377,6 +1377,85 @@ static nk_error_t recover_from_group_name_error(
   const uint8_t* name_bytes,
   uint32_t terminator,
   bool* out_is_recovered
+);
+
+/**
+ * Finds `)` closing the condition of a conditional group from `bytes` (an
+ * escaped character is skipped): where it begins, or NULL if the pattern
+ * ends first.
+ */
+static const uint8_t* find_condition_close(nk_parser_t* parser, const uint8_t* bytes) {
+  while (bytes < parser->pattern_bytes_end) {
+    nk_char_t r = nk_scheme_next(parser->scheme, bytes, (size_t)(parser->pattern_bytes_end - bytes));
+    if (r.status != NK_CHAR_VALID) {
+      return NULL;
+    }
+    if (r.code == ')') {
+      return bytes;
+    }
+    bytes += r.len;
+    if (r.code == '\\' && bytes < parser->pattern_bytes_end) {
+      nk_char_t next = nk_scheme_next(parser->scheme, bytes, (size_t)(parser->pattern_bytes_end - bytes));
+      if (next.status != NK_CHAR_VALID) {
+        return NULL;
+      }
+      bytes += next.len;
+    }
+  }
+  return NULL;
+}
+
+/**
+ * Goes on after an error `err` in the condition of a conditional group from
+ * `condition_bytes` (`(`), when the parser recovers from errors and `)`
+ * closes it: the condition is skipped up to `)` (not consumed), and
+ * `*out_is_recovered` is true (the group is made without the target of the
+ * condition). Otherwise returns `err`.
+ */
+static nk_error_t recover_from_condition_error(
+  nk_parser_t* parser,
+  nk_error_t err,
+  const uint8_t* condition_bytes,
+  bool* out_is_recovered
+) {
+  *out_is_recovered = false;
+  if (!parser->recovers_errors) {
+    return err;
+  }
+  switch (err) {
+    case NK_ERR_INVALID_CONDITION:
+    case NK_ERR_EMPTY_GROUP_NAME:
+    case NK_ERR_INVALID_GROUP_NAME:
+    case NK_ERR_INVALID_GROUP_NUMBER:
+    case NK_ERR_TOO_LARGE_CAPTURE_NUMBER:
+    case NK_ERR_TOO_LARGE_CAPTURE_DEPTH:
+    case NK_ERR_UNDEFINED_GROUP:
+      break;
+    default:
+      return err;
+  }
+  nk_char_t open =
+    nk_scheme_next(parser->scheme, condition_bytes, (size_t)(parser->pattern_bytes_end - condition_bytes));
+  const uint8_t* close_bytes =
+    open.status == NK_CHAR_VALID ? find_condition_close(parser, condition_bytes + open.len) : NULL;  // after `(`
+  if (close_bytes == NULL) {
+    return err;
+  }
+  err = recover_from_error(parser, err);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  parser->pattern_bytes = close_bytes;
+  *out_is_recovered = true;
+  return NK_SUCCESS;
+}
+
+static nk_error_t recover_from_group_name_error(
+  nk_parser_t* parser,
+  nk_error_t err,
+  const uint8_t* name_bytes,
+  uint32_t terminator,
+  bool* out_is_recovered
 ) {
   *out_is_recovered = false;
   if (!parser->recovers_errors) {
@@ -2574,8 +2653,9 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                 bool has_depth;
                 int32_t depth;
 
+                bool is_recovered = false;
                 if (is_decimal_digit(code) || code == '-' || code == '+') {
-                  nk_error_t err = lex_capture_num_or_name_with_depth(
+                  err = lex_capture_num_or_name_with_depth(
                     parser,
                     group_specifier_begin,
                     ')',
@@ -2586,16 +2666,13 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                     &depth,
                     NK_ERR_UNTERMINATED_GROUP
                   );
-                  if (err != NK_SUCCESS) {
-                    return err;
-                  }
                   name_bytes_end = parser->pattern_bytes;
                 } else if (code == '\'' || code == '<') {
                   parser->pattern_bytes += width;  // consume `'` or `<`
                   name_bytes = parser->pattern_bytes;
 
                   uint32_t name_terminator = code == '\'' ? '\'' : '>';
-                  nk_error_t err = lex_capture_num_or_name_with_depth(
+                  err = lex_capture_num_or_name_with_depth(
                     parser,
                     group_specifier_begin,
                     name_terminator,
@@ -2606,18 +2683,17 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                     &depth,
                     NK_ERR_UNTERMINATED_GROUP_NAME
                   );
-                  if (err != NK_SUCCESS) {
-                    return err;
-                  }
                   name_bytes_end = parser->pattern_bytes;
-
-                  err = lex_group_name_terminator(parser, group_specifier_begin, name_bytes, name_terminator);
-                  if (err != NK_SUCCESS) {
-                    return err;
+                  if (err == NK_SUCCESS) {
+                    err = lex_group_name_terminator(parser, group_specifier_begin, name_bytes, name_terminator);
                   }
                 } else {
                   set_error_span(parser, condition_bytes, parser->pattern_bytes + width);
-                  return NK_ERR_INVALID_CONDITION;
+                  err = NK_ERR_INVALID_CONDITION;
+                }
+                err = recover_from_condition_error(parser, err, condition_bytes, &is_recovered);
+                if (err != NK_SUCCESS) {
+                  return err;
                 }
 
                 if (parser->pattern_bytes >= parser->pattern_bytes_end) {
@@ -2632,17 +2708,34 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
 
                 if (code != ')') {
                   set_error_span(parser, condition_bytes, parser->pattern_bytes + width);
-                  return NK_ERR_INVALID_CONDITION;
+                  err = recover_from_condition_error(parser, NK_ERR_INVALID_CONDITION, condition_bytes, &is_recovered);
+                  if (err != NK_SUCCESS) {
+                    return err;
+                  }
+                  err = peek(parser, &width, &code);  // `)`
+                  if (err != NK_SUCCESS) {
+                    return err;
+                  }
                 }
 
-                if (!has_name && capture_num == 0) {
+                if (!is_recovered && !has_name && capture_num == 0) {
                   set_error_span(parser, name_bytes, name_bytes_end);
-                  return NK_ERR_INVALID_GROUP_NUMBER;
+                  err = recover_from_error(parser, NK_ERR_INVALID_GROUP_NUMBER);
+                  if (err != NK_SUCCESS) {
+                    return err;
+                  }
+                  is_recovered = true;
                 }
                 parser->pattern_bytes += width;  // consume `)`
 
                 out_token->type = TK_CONDITIONAL_OPEN;
-                if (has_name) {
+                if (is_recovered) {
+                  // A condition without its target.
+                  out_token->data.back_ref.target_kind = NK_REF_TARGET_KIND_NAME;
+                  out_token->data.back_ref.name_buf = EMPTY_NAME_BUF;
+                  out_token->data.back_ref.capture_num = 0;
+                  has_depth = false;
+                } else if (has_name) {
                   out_token->data.back_ref.target_kind = NK_REF_TARGET_KIND_NAME;
                   out_token->data.back_ref.name_buf = name_buf;
                   out_token->data.back_ref.capture_num = 0;
