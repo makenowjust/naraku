@@ -79,29 +79,12 @@ module Naraku
           while block && !placed[block]
             placed[block] = true
             order << block
-            successors = successors(@ir.blocks[block].term)
+            successors = @ir.successors(@ir.blocks[block].term)
             pending.concat(successors.drop(1).reverse)
             block = successors.first
           end
         end
         order
-      end
-
-      def successors(term)
-        case term[0]
-        when :goto then [term[1]]
-        when :split then term[1]
-        when :repeat then [term[3], term[4]]
-        # The exit, or the block where the matching goes on when the group is
-        # not set, first.
-        when :repeat_end, :if_set then [term[3], term[2]]
-        # The same, and the block after an absence operator, then its X.
-        when :if_set_level, :absence then [term[4], term[3]]
-        when :neg_look then [term[2], term[3]]
-        # The block after the call, then the subroutine.
-        when :call then [term[2], term[1]]
-        else []
-        end
       end
 
       def emit_block(block)

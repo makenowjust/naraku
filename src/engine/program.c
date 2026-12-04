@@ -178,17 +178,21 @@ static bool program_valid(const ink_program_t* prog) {
 // Whether the memo points of `prog` are valid: each is an instruction that
 // pushes a choice, at most one point for each, its parts are in the parts
 // of the program, of the repetitions of the program (those that check their
-// iterations for the parts on emptiness) and of its atomic groups, its end
-// of a lookaround is LOOK_END or NEG_LOOK_END (LOOK_END if the groups set
-// are recorded), and the number of the keys of all the points is at most
-// `INK_MEMO_MAX_KEYS`. Sets `memo_of_pc`, the
-// first key and the bits of the values of each point, the strides of the
-// parts and the number of the keys.
+// iterations for the parts on emptiness), of its atomic groups and of its
+// groups (at most `INK_MEMO_MAX_GROUPS`), its end of a lookaround is
+// LOOK_END or NEG_LOOK_END (LOOK_END if the groups set are recorded), and
+// the number of the keys of all the points is at most `INK_MEMO_MAX_KEYS`.
+// Sets `memo_of_pc`, the first key, the bits of the values and the number
+// of the groups of each point, the strides of the parts and the number of
+// the keys in the bits (the keys of the points with groups come after
+// them).
 static bool memo_points_valid(ink_program_t* prog) {
   for (size_t pc = 0; pc < prog->num_insns; pc++) {
     prog->memo_of_pc[pc] = INK_NO_MEMO;
   }
+  // The keys of all the points, and of those in the bits.
   size_t keys = 0;
+  size_t bits_keys = 0;
   for (size_t m = 0; m < prog->num_memo_points; m++) {
     const ink_memo_point_t* point = &prog->memo_points[m];
     if (point->pc >= prog->num_insns || prog->memo_of_pc[point->pc] != INK_NO_MEMO) {
@@ -224,6 +228,7 @@ static bool memo_points_valid(ink_program_t* prog) {
     // The largest value: below the atomic groups, at the point, at the end
     // of the lookaround.
     size_t largest = 1 + (point->look_end != INK_NO_MEMO);
+    uint32_t groups = 0;
     for (size_t i = point->ctx_begin; i < point->ctx_begin + point->num_ctxs; i++) {
       const ink_memo_ctx_t* ctx = &prog->memo_ctxs[i];
       if (ctx->kind == INK_MEMO_ATOMIC) {
@@ -231,6 +236,13 @@ static bool memo_points_valid(ink_program_t* prog) {
           return false;
         }
         largest++;
+        continue;
+      }
+      if (ctx->kind == INK_MEMO_GROUP) {
+        if (ctx->index > prog->num_captures || groups == INK_MEMO_MAX_GROUPS) {
+          return false;
+        }
+        groups++;
         continue;
       }
       if (ctx->index >= prog->num_repeats) {
@@ -260,6 +272,7 @@ static bool memo_points_valid(ink_program_t* prog) {
       bits++;
     }
     prog->memo_value_bits[m] = bits;
+    prog->memo_point_groups[m] = groups;
     for (size_t i = point->ctx_begin; i < point->ctx_begin + point->num_ctxs; i++) {
       if (prog->memo_ctxs[i].kind != INK_MEMO_COUNT) {
         prog->memo_strides[i] = prog->memo_ctxs[i].kind == INK_MEMO_EMPTY ? stride : 0;
@@ -273,10 +286,21 @@ static bool memo_points_valid(ink_program_t* prog) {
     if (stride > INK_MEMO_MAX_KEYS - keys) {
       return false;
     }
-    prog->memo_bases[m] = keys;
+    // The keys of a point with groups from those of the points with groups,
+    // until the keys in the bits are counted.
+    prog->memo_bases[m] = groups == 0 ? bits_keys : keys - bits_keys;
     keys += stride;
+    if (groups == 0) {
+      bits_keys += stride;
+    }
   }
-  prog->memo_keys = keys;
+  for (size_t m = 0; m < prog->num_memo_points; m++) {
+    if (prog->memo_point_groups[m] != 0) {
+      prog->memo_bases[m] += bits_keys;
+    }
+  }
+  prog->memo_keys = bits_keys;
+  prog->memo_all_keys = keys;
   return true;
 }
 
@@ -331,7 +355,8 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   *out = NULL;
   size_t size = sizeof(ink_program_t);
   size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, group_lists_at, repeats_at, bytes_at, codes_at, nums_at,
-    ranges_at, memo_points_at, memo_ctxs_at, memo_of_pc_at, memo_bases_at, memo_value_bits_at, memo_strides_at;
+    ranges_at, memo_points_at, memo_ctxs_at, memo_of_pc_at, memo_bases_at, memo_value_bits_at, memo_point_groups_at,
+    memo_strides_at;
   size_t total_bytes = 0;
   size_t total_codes = 0;
   size_t total_nums = 0;
@@ -374,6 +399,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     !reserve(&size, desc->num_insns, sizeof(uint32_t), ALIGN, &memo_of_pc_at) ||
     !reserve(&size, desc->num_memo_points, sizeof(size_t), ALIGN, &memo_bases_at) ||
     !reserve(&size, desc->num_memo_points, sizeof(uint32_t), ALIGN, &memo_value_bits_at) ||
+    !reserve(&size, desc->num_memo_points, sizeof(uint32_t), ALIGN, &memo_point_groups_at) ||
     !reserve(&size, desc->num_memo_ctxs, sizeof(size_t), ALIGN, &memo_strides_at) ||
     !reserve(&size, total_codes, sizeof(uint32_t), ALIGN, &codes_at) ||
     !reserve(&size, total_nums, sizeof(uint32_t), ALIGN, &nums_at) ||
@@ -415,8 +441,10 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->memo_of_pc = (uint32_t*)(void*)(block + memo_of_pc_at);
   prog->memo_bases = (size_t*)(void*)(block + memo_bases_at);
   prog->memo_value_bits = (uint32_t*)(void*)(block + memo_value_bits_at);
+  prog->memo_point_groups = (uint32_t*)(void*)(block + memo_point_groups_at);
   prog->memo_strides = (size_t*)(void*)(block + memo_strides_at);
   prog->memo_keys = 0;
+  prog->memo_all_keys = 0;
   prog->size = size;
 
   if (desc->num_insns > 0) {

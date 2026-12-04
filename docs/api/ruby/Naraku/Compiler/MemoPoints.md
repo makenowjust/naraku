@@ -23,6 +23,9 @@ the head of.
   the point. If the contents may set a group, the check also reads the
   groups when the iterations began: the point is not memoized while the
   iteration (or, at its head, the previous one) began at the position.
+- The values of the groups that the back references and the conditions
+  after the point read (where a group is entered, when it is not set:
+  the value it gets at its end).
 
 In an atomic group or a lookaround, the matching from a point may go to
 the end of the atomic group, or of the lookaround, and the record tells
@@ -34,8 +37,10 @@ contents may set a group).
 
 A point is not memoized (for now) in a positive lookaround whose
 contents have a call, the X of an absence operator or a subroutine of a
-call, where the matching from it depends on more, nor in a pattern
-whose matching reads the groups (a back reference, a condition).
+call, where the matching from it depends on more, nor in a pattern that
+reads the groups at a depth of the calls (a back reference or a
+condition with a level), nor if it reads more than
+`MAX_GROUPS_OF_POINT` groups.
 
 ## Constants
 
@@ -46,6 +51,16 @@ ATOMIC = 3
 ```
 
 (No description.)
+
+Defined in `lib/naraku/compiler/memo_points.rb`.
+
+### `BACK_REFS`
+
+```ruby
+BACK_REFS = %i[back_ref back_ref_back back_ref_fold back_ref_fold_back].freeze
+```
+
+The back references, by the kinds of their operations.
 
 Defined in `lib/naraku/compiler/memo_points.rb`.
 
@@ -76,6 +91,26 @@ EMPTY_SKIP = 2
 ```
 
 (No description.)
+
+Defined in `lib/naraku/compiler/memo_points.rb`.
+
+### `GROUP`
+
+```ruby
+GROUP = 4
+```
+
+(No description.)
+
+Defined in `lib/naraku/compiler/memo_points.rb`.
+
+### `MAX_GROUPS_OF_POINT`
+
+```ruby
+MAX_GROUPS_OF_POINT = 16
+```
+
+The most groups whose values a key has (`INK_MEMO_MAX_GROUPS`).
 
 Defined in `lib/naraku/compiler/memo_points.rb`.
 
@@ -111,7 +146,7 @@ keys(parts, look)
 The number of the keys of a point of the parts `parts` in the
 lookaround `look` (or `nil`), for each position: those of the parts,
 times the bits of the values (the atomic groups, the point, and the
-end of the lookaround).
+end of the lookaround), for each value of its groups.
 
 Defined in `lib/naraku/compiler/memo_points.rb`.
 
@@ -144,5 +179,6 @@ Defined in `lib/naraku/compiler/memo_points.rb`.
 - `ATOMIC`
 - `EMPTY`
 - `EMPTY_SKIP`
+- `GROUP`
 - `.new`
 

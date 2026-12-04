@@ -123,7 +123,16 @@ typedef enum {
    * its lookaround, if any). These of a point are from the outermost.
    */
   INK_MEMO_ATOMIC,
+  /**
+   * The values of the group `index` (where it was entered, when it is not
+   * set: the value it gets at its end): the keys of a point with these are
+   * in a table by them, not in the bits of the memo table.
+   */
+  INK_MEMO_GROUP,
 } ink_memo_kind_t;
+
+/** The most groups of the key of a memo point. */
+#define INK_MEMO_MAX_GROUPS 16
 
 /** A part of the key of a memo point. */
 typedef struct {
@@ -250,10 +259,20 @@ typedef struct ink_program {
    * keys of the point are those of its parts times these).
    */
   uint32_t* memo_value_bits;
+  /** The number of the groups of each memo point (`INK_MEMO_GROUP`). */
+  uint32_t* memo_point_groups;
   /** What each part of the keys adds to the key for a value of 1. */
   size_t* memo_strides;
-  /** The number of the keys of all the memo points (for each position). */
+  /**
+   * The number of the keys of the memo points in the bits of the memo table,
+   * for each position (the keys of the points with groups are after them).
+   */
   size_t memo_keys;
+  /**
+   * The number of the keys of all the memo points, for each position and
+   * each value of their groups.
+   */
+  size_t memo_all_keys;
   /** Whether an instruction reads the groups set at a depth of the calls. */
   bool has_levels;
   /** The size of the block of the program (with its arrays). */

@@ -21,6 +21,9 @@ module Naraku
     #   the point. If the contents may set a group, the check also reads the
     #   groups when the iterations began: the point is not memoized while the
     #   iteration (or, at its head, the previous one) began at the position.
+    # - The values of the groups that the back references and the conditions
+    #   after the point read (where a group is entered, when it is not set:
+    #   the value it gets at its end).
     #
     # In an atomic group or a lookaround, the matching from a point may go to
     # the end of the atomic group, or of the lookaround, and the record tells
@@ -32,14 +35,17 @@ module Naraku
     #
     # A point is not memoized (for now) in a positive lookaround whose
     # contents have a call, the X of an absence operator or a subroutine of a
-    # call, where the matching from it depends on more, nor in a pattern
-    # whose matching reads the groups (a back reference, a condition).
+    # call, where the matching from it depends on more, nor in a pattern that
+    # reads the groups at a depth of the calls (a back reference or a
+    # condition with a level), nor if it reads more than
+    # `MAX_GROUPS_OF_POINT` groups.
     class MemoPoints
       # The kinds of the parts (`ink_memo_kind_t`).
       COUNT = 0
       EMPTY = 1
       EMPTY_SKIP = 2
       ATOMIC = 3
+      GROUP = 4
 
       # The regions in which no point is memoized.
       UNMEMOIZED = %i[absence subroutine].freeze
@@ -48,10 +54,16 @@ module Naraku
       # memoized.
       MAX_KEYS_OF_POINT = 1 << 20
 
+      # The most groups whose values a key has (`INK_MEMO_MAX_GROUPS`).
+      MAX_GROUPS_OF_POINT = 16
+
+      # The back references, by the kinds of their operations.
+      BACK_REFS = %i[back_ref back_ref_back back_ref_fold back_ref_fold_back].freeze
+
       # The number of the keys of a point of the parts `parts` in the
       # lookaround `look` (or `nil`), for each position: those of the parts,
       # times the bits of the values (the atomic groups, the point, and the
-      # end of the lookaround).
+      # end of the lookaround), for each value of its groups.
       def self.keys(parts, look)
         empty = parts.count { it[0] == EMPTY }
         values = parts.count { it[0] == ATOMIC } + 1 + (look ? 1 : 0)
@@ -66,15 +78,22 @@ module Naraku
       # lookaround (or `nil`), and whether its record has the groups set, by
       # its block.
       def points
-        return {} if reads_groups?
+        return {} if reads_levels?
 
+        reads = groups_read
         result = {}
         @ir.blocks.each_with_index do |block, i|
           term = block.term
           next unless choice?(term)
 
           point = point_of(block.region, term[0] == :repeat ? term[1] : nil)
-          result[i] = point if point && MemoPoints.keys(point[0], point[1]) <= MAX_KEYS_OF_POINT
+          next unless point && MemoPoints.keys(point[0], point[1]) <= MAX_KEYS_OF_POINT
+
+          groups = numbers_of(@ir.successors(term).map { reads[it] }.reduce(0, :|))
+          next if groups.size > MAX_GROUPS_OF_POINT
+
+          point[0].concat(groups.map { [GROUP, it, 0] })
+          result[i] = point
         end
         result
       end
@@ -83,12 +102,37 @@ module Naraku
 
       def choice?(term) = (term[0] == :split && term[1].size >= 2) || term[0] == :repeat
 
-      # Whether the matching reads the groups: a back reference, or a
-      # condition.
-      def reads_groups?
+      # Whether the matching reads the groups at a depth of the calls: a back
+      # reference or a condition with a level.
+      def reads_levels?
         @ir.blocks.any? do |block|
-          block.ops.any? { it[0].start_with?('back_ref') } || %i[if_set if_set_level].include?(block.term[0])
+          block.ops.any? { it[0].start_with?('back_ref_level') } || block.term[0] == :if_set_level
         end
+      end
+
+      # The groups that the matching from each block may read, as the bits of
+      # an integer: those of the back references and the conditions of the
+      # blocks it may go to (the least fixed point).
+      def groups_read
+        own = @ir.blocks.map do |block|
+          bits = block.ops.reduce(0) do |acc, op|
+            BACK_REFS.include?(op[0]) ? @ir.group_lists[op[1]].reduce(acc) { |a, n| a | (1 << n) } : acc
+          end
+          block.term[0] == :if_set ? bits | (1 << block.term[1]) : bits
+        end
+        reads = own.dup
+        loop do
+          changed = false
+          @ir.blocks.each_with_index.reverse_each do |block, i|
+            bits = @ir.successors(block.term).reduce(own[i]) { |acc, s| acc | reads[s] }
+            next if bits == reads[i]
+
+            reads[i] = bits
+            changed = true
+          end
+          break unless changed
+        end
+        reads
       end
 
       # The parts of the key of a point in `region`, the head of the
@@ -119,6 +163,11 @@ module Naraku
           region = r.parent
         end
         [parts.compact + atomics, nil, false]
+      end
+
+      # The numbers of the bits of `bits`.
+      def numbers_of(bits)
+        (0...bits.bit_length).select { bits[it] == 1 }
       end
 
       # The part of the number of the iterations of the repetition `k`, or
