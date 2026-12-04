@@ -3,7 +3,9 @@
  * texts and the names of the case files (test/cases): the sequences of code
  * points (`0044+0307`) and the quoted texts, written in the encodings (the
  * characters that an encoding has), and the names of the properties and of
- * the characters; and of the parser, random patterns of the tests in C.
+ * the characters; and of the parser, the patterns of the test cases of the
+ * specification (the Markdown files of docs/ja/spec) and random patterns of
+ * the tests in C.
  *
  * Usage: seeds OUTPUT_DIRECTORY   (run at the top of the repository)
  *
@@ -30,6 +32,8 @@
 #define MAX_NAMES 1500
 #define ENCODINGS_PER_TEXT 3
 #define MAX_PARSER_PATTERNS 2000
+#define SPEC_DIR "docs/ja/spec"
+#define MAX_SPEC_PATTERN 1024
 
 typedef struct {
   uint32_t codes[MAX_CODES];
@@ -251,6 +255,276 @@ static void read_case_files(const char* dir) {
 
 // ============================================================================
 //
+// The patterns of the test cases of the specification
+//
+// ============================================================================
+
+// A pattern of a test case: its text (in UTF-8, as written), the name of its
+// encoding (that of the script, or of its flag), the encoding of the script,
+// and the bits of its flags (`test_parser_options`).
+typedef struct {
+  char text[MAX_SPEC_PATTERN];
+  size_t len;
+  char encoding[32];
+  char script[32];
+  uint32_t bits;
+} spec_pattern_t;
+
+static spec_pattern_t* spec_patterns;
+static size_t spec_pattern_count;
+static size_t spec_pattern_cap;
+
+static bool starts_with(const char* s, const char* prefix) {
+  return strncmp(s, prefix, strlen(prefix)) == 0;
+}
+
+static void copy_name(char* out, size_t cap, const char* p, size_t len) {
+  if (len >= cap) {
+    len = cap - 1;
+  }
+  memcpy(out, p, len);
+  out[len] = '\0';
+}
+
+/**
+ * Reads a test case of a line, as the format of docs/ja/spec/README.md and
+ * the reader of the tests of the reference implementation: `` > * `/<pattern>/<flags> =~ "<string>"` (enc=<encoding>,
+ * ...) ... ``. The pattern is up to the `/` outside a class (`[...]`) and an escape, and
+ * `\/` in it is `/`.
+ */
+static void read_spec_line(const char* line) {
+  const char* p = line;
+  if (*p++ != '>') {
+    return;
+  }
+  while (*p == ' ' || *p == '\t') {
+    p++;
+  }
+  if (*p++ != '*') {
+    return;
+  }
+  while (*p == ' ' || *p == '\t') {
+    p++;
+  }
+  if (!starts_with(p, "`/")) {
+    return;
+  }
+  p += 2;
+  const char* begin = p;
+  while (*p != '\0' && *p != '/') {
+    if (*p == '\\' && p[1] != '\0') {
+      p += 2;
+    } else if (*p == '[') {
+      p++;
+      while (*p != '\0' && *p != ']') {
+        p += *p == '\\' && p[1] != '\0' ? 2 : 1;
+      }
+      if (*p == ']') {
+        p++;
+      }
+    } else {
+      p++;
+    }
+  }
+  if (*p != '/' || (size_t)(p - begin) >= MAX_SPEC_PATTERN) {
+    return;
+  }
+  spec_pattern_t pattern = {.len = 0, .bits = 0};
+  for (const char* q = begin; q < p; q++) {
+    if (q[0] == '\\' && q + 1 < p && q[1] == '/') {
+      q++;
+    }
+    pattern.text[pattern.len++] = *q;
+  }
+
+  copy_name(pattern.script, sizeof(pattern.script), "UTF-8", 5);
+  const char* options = strstr(p, "(enc=");
+  const char* enc = options != NULL ? options + 1 : strstr(p, " enc=");
+  if (enc != NULL) {
+    enc += enc[0] == ' ' ? 5 : 4;
+    size_t len = strcspn(enc, ",)");
+    copy_name(pattern.script, sizeof(pattern.script), enc, len);
+  }
+  copy_name(pattern.encoding, sizeof(pattern.encoding), pattern.script, strlen(pattern.script));
+  // The flags: the options, and the encodings of `u`, `e`, `s` and `n`.
+  for (p++; *p >= 'a' && *p <= 'z'; p++) {
+    const char* flag_encoding = NULL;
+    switch (*p) {
+      case 'x':
+        pattern.bits |= 1;
+        break;
+      case 'i':
+        pattern.bits |= 2;
+        break;
+      case 'm':
+        pattern.bits |= 4;
+        break;
+      case 'a':
+        pattern.bits |= 16 | 32;
+        break;
+      case 'u':
+        flag_encoding = "UTF-8";
+        break;
+      case 'e':
+        flag_encoding = "EUC-JP";
+        break;
+      case 's':
+        flag_encoding = "Windows-31J";
+        break;
+      case 'n':
+        flag_encoding = "ASCII-8BIT";
+        break;
+      default:
+        break;
+    }
+    if (flag_encoding != NULL) {
+      copy_name(pattern.encoding, sizeof(pattern.encoding), flag_encoding, strlen(flag_encoding));
+    }
+  }
+
+  if (spec_pattern_count == spec_pattern_cap) {
+    spec_pattern_cap = spec_pattern_cap == 0 ? 256 : spec_pattern_cap * 2;
+    spec_patterns = test_xrealloc(spec_patterns, spec_pattern_cap * sizeof(spec_pattern_t));
+  }
+  spec_patterns[spec_pattern_count++] = pattern;
+}
+
+// Reads the test cases of the files of the specification (`*.md` of `dir`,
+// outside the blocks of code), if they are there.
+static void read_spec_files(const char* dir) {
+  DIR* d = opendir(dir);
+  if (d == NULL) {
+    return;
+  }
+  struct dirent* e;
+  while ((e = readdir(d)) != NULL) {
+    size_t len = strlen(e->d_name);
+    if (len <= 3 || strcmp(e->d_name + len - 3, ".md") != 0) {
+      continue;
+    }
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
+    FILE* fp = fopen(path, "r");
+    if (fp == NULL) {
+      fprintf(stderr, "cannot open %s\n", path);
+      exit(1);
+    }
+    char line[8192];
+    bool in_code_block = false;
+    while (fgets(line, sizeof(line), fp) != NULL) {
+      if (starts_with(line, "```")) {
+        in_code_block = !in_code_block;
+      } else if (!in_code_block) {
+        read_spec_line(line);
+      }
+    }
+    fclose(fp);
+  }
+  closedir(d);
+}
+
+static const test_encoding_t* find_test_encoding(const char* name, size_t* out_index) {
+  for (size_t i = 0; i < test_encoding_count; i++) {
+    if (strcmp(test_encodings[i].name, name) == 0) {
+      *out_index = i;
+      return &test_encodings[i];
+    }
+  }
+  return NULL;
+}
+
+/**
+ * Appends a text of the script (UTF-8 bytes `p[0..n)`) in the encoding of the
+ * pattern, as the tests of the reference implementation do: in ASCII-8BIT, the
+ * bytes of the text in the encoding of the script. False if a character has
+ * no code in the encoding.
+ */
+static bool append_spec_text(
+  const test_encoding_t* enc,
+  const test_encoding_t* script,
+  const uint8_t* p,
+  size_t n,
+  test_buf_t* out
+) {
+  const test_encoding_t* target = strcmp(enc->name, "ASCII-8BIT") == 0 ? script : enc;
+  if (strcmp(target->name, "ASCII-8BIT") == 0) {
+    test_buf_append(out, p, n);
+    return true;
+  }
+  test_buf_t one = {NULL, 0, 0};
+  bool ok = true;
+  for (size_t i = 0; i < n && ok;) {
+    nk_char_t c = nk_scheme_next(NK_SCHEME_UTF_8, p + i, n - i);
+    ok = c.status == NK_CHAR_VALID && test_unicode_to_text(target->encoding, &c.code, 1, &one);
+    if (ok) {
+      test_buf_append(out, one.bytes, one.len);
+    }
+    i += c.len;
+  }
+  test_buf_free(&one);
+  return ok;
+}
+
+/**
+ * The bytes of a pattern of a test case, in its encoding: the placeholders
+ * `<TAB>`, `<LF>`, `<VT>`, `<FF>` and `<CR>` are those characters, and
+ * `<xHH>` is the byte itself. False if a character has no code in the encoding.
+ */
+static bool encode_spec_pattern(
+  const spec_pattern_t* pattern,
+  const test_encoding_t* enc,
+  const test_encoding_t* script,
+  test_buf_t* out
+) {
+  static const struct {
+    const char* name;
+    char c;
+  } placeholders[] = {{"<TAB>", '\t'}, {"<LF>", '\n'}, {"<VT>", '\v'}, {"<FF>", '\f'}, {"<CR>", '\r'}};
+  out->len = 0;
+  const char* text = pattern->text;
+  size_t start = 0;
+  size_t i = 0;
+  while (i < pattern->len) {
+    size_t width = 0;
+    char c = 0;
+    bool is_byte = false;
+    if (text[i] == '<') {
+      if (
+        i + 5 <= pattern->len && text[i + 1] == 'x' && hex_value(text[i + 2]) >= 0 && hex_value(text[i + 3]) >= 0 &&
+        text[i + 4] == '>'
+      ) {
+        width = 5;
+        c = (char)(hex_value(text[i + 2]) * 16 + hex_value(text[i + 3]));
+        is_byte = true;
+      }
+      for (size_t k = 0; width == 0 && k < sizeof(placeholders) / sizeof(placeholders[0]); k++) {
+        size_t len = strlen(placeholders[k].name);
+        if (i + len <= pattern->len && strncmp(text + i, placeholders[k].name, len) == 0) {
+          width = len;
+          c = placeholders[k].c;
+        }
+      }
+    }
+    if (width == 0) {
+      i++;
+      continue;
+    }
+    if (!append_spec_text(enc, script, (const uint8_t*)text + start, i - start, out)) {
+      return false;
+    }
+    if (is_byte) {
+      test_buf_append(out, (const uint8_t*)&c, 1);
+    } else if (!append_spec_text(enc, script, (const uint8_t*)&c, 1, out)) {
+      return false;
+    }
+    i += width;
+    start = i;
+  }
+  return append_spec_text(enc, script, (const uint8_t*)text + start, pattern->len - start, out);
+}
+
+// ============================================================================
+//
 // Writing the seeds
 //
 // ============================================================================
@@ -396,22 +670,59 @@ static void write_parser_seeds(const char* out_dir) {
   test_buf_free(&seed);
 }
 
+// parser: the patterns of the test cases of the specification, in their
+// encodings and with their flags (after the random patterns).
+static size_t write_spec_parser_seeds(const char* out_dir) {
+  test_buf_t pattern = {NULL, 0, 0};
+  test_buf_t seed = {NULL, 0, 0};
+  size_t index = MAX_PARSER_PATTERNS;
+  for (size_t i = 0; i < spec_pattern_count; i++) {
+    const spec_pattern_t* p = &spec_patterns[i];
+    size_t e;
+    size_t script_index;
+    const test_encoding_t* enc = find_test_encoding(p->encoding, &e);
+    const test_encoding_t* script = find_test_encoding(p->script, &script_index);
+    if (enc == NULL || script == NULL || !encode_spec_pattern(p, enc, script, &pattern)) {
+      continue;
+    }
+    uint8_t header[] = {(uint8_t)e, (uint8_t)(p->bits >> 8), (uint8_t)p->bits};
+    seed.len = 0;
+    test_buf_append(&seed, header, sizeof(header));
+    test_buf_append(&seed, pattern.bytes, pattern.len);
+    write_seed(out_dir, "parser", ++index, seed.bytes, seed.len);
+  }
+  test_buf_free(&pattern);
+  test_buf_free(&seed);
+  return index - MAX_PARSER_PATTERNS;
+}
+
 int main(int argc, char** argv) {
   if (argc != 2) {
     fprintf(stderr, "usage: %s OUTPUT_DIRECTORY\n", argv[0]);
     return 2;
   }
   read_case_files("test/cases");
+  read_spec_files(SPEC_DIR);
   make_dir(argv[1]);
   write_text_seeds(argv[1]);
   write_name_seeds(argv[1]);
   write_parser_seeds(argv[1]);
-  printf("%zu texts and %zu names read; %zu seeds written to %s\n", text_count, name_count, written, argv[1]);
+  size_t spec_seeds = write_spec_parser_seeds(argv[1]);
+  printf(
+    "%zu texts, %zu names and %zu patterns of the specification (%zu written) read; %zu seeds written to %s\n",
+    text_count,
+    name_count,
+    spec_pattern_count,
+    spec_seeds,
+    written,
+    argv[1]
+  );
   for (size_t i = 0; i < name_count; i++) {
     free(names[i]);
   }
   free(names);
   free(names_of_chars);
   free(texts);
+  free(spec_patterns);
   return 0;
 }

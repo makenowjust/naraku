@@ -25,7 +25,7 @@ rake verify:fuzz TARGETS="scheme grapheme" TIME=600 JOBS=6
 rake verify:fuzz:merge                           # minimize the corpus into verify/fuzz/corpus
 rake verify:fuzz:replay                          # every target on its corpus, without libFuzzer
 rake verify:fuzz:replay CC=clang                 # with another compiler (e.g. the clang of Fil-C)
-rake verify:fuzz:seed                            # the seeds (from test/cases; random patterns for the parser), into build/fuzz/seeds
+rake verify:fuzz:seed                            # the seeds (from test/cases; for the parser, the test cases of docs/ja/spec and random patterns), into build/fuzz/seeds
 ```
 
 The clang of libFuzzer is `CLANG`, by default Homebrew's LLVM
@@ -48,7 +48,9 @@ build/fuzz/libfuzzer/bin/<target> -minimize_crash=1 -runs=100000 build/fuzz/arti
 To grow the corpus: `rake verify:fuzz:seed` (once), `rake verify:fuzz` for
 some minutes per target, then `rake verify:fuzz:merge`, which keeps the
 smallest inputs that reach all the coverage of the corpus and of the runs,
-and commit the corpus.
+and commit the corpus. The seeds of the parser take the test cases of the
+specification as they are when the seeds are written: when they grow, write
+the seeds again, and grow the corpus of the parser from them.
 
 A failure found by fuzzing is fixed with a test of its own (a claim in
 `test/cases`, or a test in `test/c`) that does not depend on the corpus; the
