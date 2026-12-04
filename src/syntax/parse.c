@@ -947,6 +947,9 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       }
 
       nk_pbuf_t name_buf = tok->data.named_group.name_buf;
+      size_t name_offset = span_offset_from_bytes(parser, tok->data.named_group.name_bytes);
+      size_t name_length =
+        span_length_from_bytes(tok->data.named_group.name_bytes, tok->data.named_group.name_bytes_end);
 
       nk_node_t* child_node = NULL;
       nk_error_t err = parse_group_alt_body(parser, tok, &child_node);
@@ -963,6 +966,8 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       capture_node->capture.child = child_node;
       capture_node->capture.has_name = true;
       capture_node->capture.name_buf = name_buf;
+      capture_node->capture.name_offset = name_offset;
+      capture_node->capture.name_length = name_length;
       capture_node->capture.capture_num = 0;
 
       *out_node_ptr = capture_node;

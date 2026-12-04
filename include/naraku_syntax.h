@@ -462,7 +462,9 @@ struct nk_quantifier_node {
 struct nk_capture_node {
   nk_node_base_t base;
   bool has_name;
-  nk_pbuf_t name_buf;    // valid when `has_name == true`
+  nk_pbuf_t name_buf;  // valid when `has_name == true`
+  size_t name_offset;  // the span of the name as written in the pattern (when `has_name == true`)
+  size_t name_length;
   uint32_t capture_num;  // capture number (`capture_num > 0`) for numbered captures; otherwise 0
   nk_node_t* child;
 };
@@ -582,6 +584,10 @@ typedef struct {
  */
 typedef struct {
   nk_pbuf_t name_buf;  // the name (empty without the names)
+  // The span of the name as written in the first group of the name (e.g.,
+  // `a\u0062` of `(?<a\u0062>x)`; empty without the names).
+  size_t name_offset;
+  size_t name_length;
   uint32_t* capture_nums;
   size_t capture_nums_len;
   size_t capture_nums_cap;

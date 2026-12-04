@@ -95,6 +95,17 @@ class ResolveTest < Minitest::Test
     names = parser.capture_names_map
     assert_equal [1, 3], entries[names['a']][:capture_nums]
     assert_equal [2], entries[names['b']][:capture_nums]
+    # The span of the name as written in the first group of the name.
+    assert_equal [3, 1], entries[names['a']].values_at(:name_offset, :name_length)
+    assert_equal [10, 1], entries[names['b']].values_at(:name_offset, :name_length)
+  end
+
+  def test_capture_name_span_as_written
+    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, %q(x(?'a\u0062'y)(?<ab>z)))
+    parser.parse
+    entry = parser.capture_entries[parser.capture_names_map['ab']]
+    assert_equal [1, 2], entry[:capture_nums]
+    assert_equal [4, 7], entry.values_at(:name_offset, :name_length)
   end
 
   def test_numbered_captures_are_kept_when_no_named_capture_exists

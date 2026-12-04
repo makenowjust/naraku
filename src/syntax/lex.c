@@ -2121,6 +2121,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                   return err;
                 }
 
+                const uint8_t* group_name_end = parser->pattern_bytes;
                 err = lex_group_name_terminator(parser, group_specifier_begin, group_name_begin, name_terminator);
                 if (err != NK_SUCCESS) {
                   return err;
@@ -2128,6 +2129,8 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
 
                 out_token->type = TK_NAMED_GROUP_OPEN;
                 out_token->data.named_group.name_buf = name_buf;
+                out_token->data.named_group.name_bytes = group_name_begin;
+                out_token->data.named_group.name_bytes_end = group_name_end;
 
                 return NK_SUCCESS;
               }

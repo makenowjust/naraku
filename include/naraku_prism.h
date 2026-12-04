@@ -65,12 +65,17 @@ typedef struct {
   void (*warning)(void* data, nk_warning_t warning, size_t offset, size_t length);
   /**
    * A name of the captures and the numbers of its groups (in their order), in
-   * the order of the first groups of the names; on success only.
+   * the order of the first groups of the names; on success only. The name is
+   * read (e.g., `ab` for `(?<a\u0062>x)`); `name_offset` and `name_length` are
+   * the place of the name as written in the first group of the name (in bytes,
+   * e.g., `a\u0062`).
    */
   void (*named_capture)(
     void* data,
     const uint8_t* name_bytes,
     const uint8_t* name_bytes_end,
+    size_t name_offset,
+    size_t name_length,
     const uint32_t* capture_nums,
     size_t capture_nums_len
   );

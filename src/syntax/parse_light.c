@@ -39,6 +39,13 @@ typedef struct {
   const uint8_t* span_bytes_end;
 } ref_t;
 
+// A name of a named group, and its span as written in the pattern.
+typedef struct {
+  nk_pbuf_t name_buf;
+  const uint8_t* name_bytes;
+  const uint8_t* name_bytes_end;
+} group_name_t;
+
 typedef struct {
   nk_parser_t* parser;
 
@@ -49,7 +56,7 @@ typedef struct {
   size_t refs_cap;
 
   // The names of the named groups, in the order of the groups.
-  nk_pbuf_t* group_names;
+  group_name_t* group_names;
   size_t group_names_len;
   size_t group_names_cap;
 } light_parser_t;
@@ -86,18 +93,22 @@ static nk_error_t add_ref(light_parser_t* light, ref_t ref, size_t* out_index) {
   return NK_SUCCESS;
 }
 
-static nk_error_t add_group_name(light_parser_t* light, nk_pbuf_t name_buf) {
+static nk_error_t add_group_name(light_parser_t* light, const token_t* tok) {
   nk_error_t err = arena_array_reserve(
     light->parser,
     (void**)&light->group_names,
     light->group_names_len,
     &light->group_names_cap,
-    sizeof(nk_pbuf_t)
+    sizeof(group_name_t)
   );
   if (err != NK_SUCCESS) {
     return err;
   }
-  light->group_names[light->group_names_len++] = name_buf;
+  light->group_names[light->group_names_len++] = (group_name_t){
+    .name_buf = tok->data.named_group.name_buf,
+    .name_bytes = tok->data.named_group.name_bytes,
+    .name_bytes_end = tok->data.named_group.name_bytes_end,
+  };
   return NK_SUCCESS;
 }
 
@@ -541,7 +552,7 @@ static nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, bool* ou
       if (parser->num_capture_groups > parser->limits.max_capture_num) {
         return NK_ERR_TOO_MANY_CAPTURE_GROUPS;
       }
-      nk_error_t err = add_group_name(light, tok->data.named_group.name_buf);
+      nk_error_t err = add_group_name(light, tok);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -808,11 +819,17 @@ static nk_error_t build_capture_entries(light_parser_t* light) {
     // Only the named groups are captures, numbered in their order.
     for (size_t i = 0; i < light->group_names_len; i++) {
       size_t entry_index = SIZE_MAX;
-      nk_error_t err = ink_capture_entry_for_name(parser, &light->group_names[i], &entry_index);
+      const group_name_t* group_name = &light->group_names[i];
+      nk_error_t err = ink_capture_entry_for_name(parser, &group_name->name_buf, &entry_index);
       if (err != NK_SUCCESS) {
         return err;
       }
-      err = ink_append_capture_num(&parser->arena, &parser->capture_entries[entry_index], (uint32_t)(i + 1));
+      nk_capture_entry_t* entry = &parser->capture_entries[entry_index];
+      if (entry->capture_nums_len == 0) {  // the first group of the name
+        entry->name_offset = (size_t)(group_name->name_bytes - parser->pattern_bytes_begin);
+        entry->name_length = (size_t)(group_name->name_bytes_end - group_name->name_bytes);
+      }
+      err = ink_append_capture_num(&parser->arena, entry, (uint32_t)(i + 1));
       if (err != NK_SUCCESS) {
         return err;
       }

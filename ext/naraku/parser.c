@@ -140,8 +140,8 @@ static VALUE warnings_to_a(const nk_parser_t* parser) {
   return ary;
 }
 
-// Returns `[{name:, capture_nums: [...]}, ...]` (`name` is `nil` without the
-// names).
+// Returns `[{name:, name_offset:, name_length:, capture_nums: [...]}, ...]`
+// (`name` and its span are `nil` without the names).
 static VALUE capture_entries_to_a(const parser_data_t* data) {
   const nk_parser_t* parser = &data->parser;
   VALUE ary = rb_ary_new_capa((long)parser->capture_entries_len);
@@ -152,12 +152,18 @@ static VALUE capture_entries_to_a(const parser_data_t* data) {
       rb_ary_push(capture_nums, UINT2NUM(entry->capture_nums[j]));
     }
     VALUE name = Qnil;
+    VALUE name_offset = Qnil;
+    VALUE name_length = Qnil;
     if (parser->has_named_captures) {
       name = rb_str_new((const char*)entry->name_buf.bytes, (long)(entry->name_buf.bytes_end - entry->name_buf.bytes));
       rb_enc_associate_index(name, data->encindex);
+      name_offset = SIZET2NUM(entry->name_offset);
+      name_length = SIZET2NUM(entry->name_length);
     }
     VALUE h = rb_hash_new();
     rb_hash_aset(h, ID2SYM(rb_intern("name")), name);
+    rb_hash_aset(h, ID2SYM(rb_intern("name_offset")), name_offset);
+    rb_hash_aset(h, ID2SYM(rb_intern("name_length")), name_length);
     rb_hash_aset(h, ID2SYM(rb_intern("capture_nums")), capture_nums);
     rb_ary_push(ary, h);
   }
@@ -684,6 +690,8 @@ static void light_named_capture(
   void* data,
   const uint8_t* name_bytes,
   const uint8_t* name_bytes_end,
+  size_t name_offset,
+  size_t name_length,
   const uint32_t* capture_nums,
   size_t capture_nums_len
 ) {
@@ -696,6 +704,8 @@ static void light_named_capture(
   rb_enc_associate_index(name, r->encindex);
   VALUE h = rb_hash_new();
   rb_hash_aset(h, ID2SYM(rb_intern("name")), name);
+  rb_hash_aset(h, ID2SYM(rb_intern("name_offset")), SIZET2NUM(name_offset));
+  rb_hash_aset(h, ID2SYM(rb_intern("name_length")), SIZET2NUM(name_length));
   rb_hash_aset(h, ID2SYM(rb_intern("capture_nums")), nums);
   rb_hash_aset(r->capture_names_map, name, LONG2NUM(RARRAY_LEN(r->capture_entries)));
   rb_ary_push(r->capture_entries, h);

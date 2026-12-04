@@ -754,6 +754,8 @@ struct nk_capture_node {
   nk_node_base_t base;
   bool has_name;
   nk_pbuf_t name_buf;
+  size_t name_offset;
+  size_t name_length;
   uint32_t capture_num;
   nk_node_t* child;
 };
@@ -897,6 +899,8 @@ the pattern (in bytes).
 ```c
 typedef struct {
   nk_pbuf_t name_buf;
+  size_t name_offset;
+  size_t name_length;
   uint32_t* capture_nums;
   size_t capture_nums_len;
   size_t capture_nums_cap;

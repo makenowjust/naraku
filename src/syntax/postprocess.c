@@ -127,7 +127,12 @@ static nk_error_t collect_named_capture_entries_impl(nk_parser_t* parser, nk_nod
       if (err != NK_SUCCESS) {
         return err;
       }
-      err = ink_append_capture_num(&parser->arena, &parser->capture_entries[entry_index], node->capture.capture_num);
+      nk_capture_entry_t* entry = &parser->capture_entries[entry_index];
+      if (entry->capture_nums_len == 0) {  // the first group of the name
+        entry->name_offset = node->capture.name_offset;
+        entry->name_length = node->capture.name_length;
+      }
+      err = ink_append_capture_num(&parser->arena, entry, node->capture.capture_num);
       if (err != NK_SUCCESS) {
         return err;
       }

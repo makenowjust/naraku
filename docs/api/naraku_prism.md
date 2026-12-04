@@ -54,6 +54,8 @@ typedef struct {
     void* data,
     const uint8_t* name_bytes,
     const uint8_t* name_bytes_end,
+    size_t name_offset,
+    size_t name_length,
     const uint32_t* capture_nums,
     size_t capture_nums_len
   );
@@ -65,7 +67,10 @@ given to them. The bytes given to a callback live only during the call.
 
 - `warning`: A warning and its place in the pattern (in bytes), in their order; also before an error.
 - `named_capture`: A name of the captures and the numbers of its groups (in their order), in
-  the order of the first groups of the names; on success only.
+  the order of the first groups of the names; on success only. The name is
+  read (e.g., `ab` for `(?<a\u0062>x)`); `name_offset` and `name_length` are
+  the place of the name as written in the first group of the name (in bytes,
+  e.g., `a\u0062`).
 
 ## `nk_prism_regexp_result_t`
 

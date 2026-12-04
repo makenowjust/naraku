@@ -45,6 +45,8 @@ nk_prism_regexp_result_t nk_prism_parse_regexp(
         callbacks->data,
         entry->name_buf.bytes,
         entry->name_buf.bytes_end,
+        entry->name_offset,
+        entry->name_length,
         entry->capture_nums,
         entry->capture_nums_len
       );

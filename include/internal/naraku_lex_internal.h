@@ -117,6 +117,8 @@ typedef struct {
     } switch_;
     struct {
       nk_pbuf_t name_buf;
+      const uint8_t* name_bytes;  // the name as written (e.g., `a\u0062`)
+      const uint8_t* name_bytes_end;
     } named_group;
     struct {
       nk_call_target_kind_t target_kind;

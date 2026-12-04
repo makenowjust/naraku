@@ -261,6 +261,8 @@ static void light_named_capture(
   void* data,
   const uint8_t* name_bytes,
   const uint8_t* name_bytes_end,
+  size_t name_offset,
+  size_t name_length,
   const uint32_t* capture_nums,
   size_t capture_nums_len
 ) {
@@ -273,7 +275,8 @@ static void light_named_capture(
   const nk_capture_entry_t* entry = &r->full->capture_entries[i];
   nk_pbuf_t name = {.bytes = name_bytes, .bytes_end = name_bytes_end};
   if (
-    !same_pbuf(&entry->name_buf, &name) || entry->capture_nums_len != capture_nums_len ||
+    !same_pbuf(&entry->name_buf, &name) || entry->name_offset != name_offset || entry->name_length != name_length ||
+    entry->capture_nums_len != capture_nums_len ||
     memcmp(entry->capture_nums, capture_nums, capture_nums_len * sizeof(uint32_t)) != 0
   ) {
     r->same_names = false;
