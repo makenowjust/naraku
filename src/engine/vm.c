@@ -11,7 +11,8 @@
 // The registers:
 //
 // - the ranges of the groups (`INK_UNSET` for a group that is not set), the
-//   whole match first;
+//   whole match first, whose beginning is set by `\K` (unset for where the
+//   matching was tried from);
 // - the position where each group was entered (for the range it gets when
 //   it is left);
 // - of each repetition, the number of its iterations, and where its current
@@ -586,7 +587,9 @@ static nk_error_t run(
   VM_BEGIN
 
   INSN(MATCH) {
-    caps[0] = start;
+    if (caps[0] == INK_UNSET) {
+      caps[0] = start;
+    }
     caps[1] = pos;
     *matched_at = start;
     *result = RUN_MATCH;
@@ -818,6 +821,12 @@ static nk_error_t run(
     PUSH_TRAIL(TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], 0);
     caps[2 * n] = starts[n];
     caps[2 * n + 1] = pos;
+    NEXT();
+  }
+
+  INSN(KEEP) {
+    PUSH_TRAIL(TRAIL_CAPTURE, 0, caps[0], caps[1], 0);
+    caps[0] = pos;
     NEXT();
   }
 

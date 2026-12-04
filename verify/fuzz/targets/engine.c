@@ -4,11 +4,12 @@
  * and, if its verifier accepts it, searched in a string under limits of the
  * steps and of the stacks. The virtual machine stays in its memory and in the
  * string (as AddressSanitizer checks), and the match is within the string:
- * the whole match from where it was tried, each group set (both of its ends)
- * within the string. In any program, a match may end before it begins (after reading
- * backward), and so may a group: the programs of the compiler read backward
- * only in lookbehinds. The search is the first match from the boundaries of
- * the characters, as `ink_match_at` finds it from each.
+ * the whole match, tried from a position from the start of the search, and
+ * each group set (both of its ends). In any program, a match may end before
+ * it begins (after reading backward, or with KEEP), and so may a group: the
+ * programs of the compiler read backward only in lookbehinds, where KEEP is
+ * not. The search is the first match from the boundaries of the characters,
+ * as `ink_match_at` finds it from each.
  *
  * The input:
  *
@@ -48,8 +49,8 @@
 static void check_match(const ink_match_t* match, size_t num_captures, size_t len, size_t start) {
   size_t* caps = match->captures;
   CHECK(match->tried_at >= start && match->tried_at <= len, "tried at %zu (from %zu)", match->tried_at, start);
-  CHECK(caps[0] == match->tried_at, "the match begins at %zu, tried at %zu", caps[0], match->tried_at);
-  CHECK(caps[1] <= len, "the match ends at %zu", caps[1]);
+  // The beginning is where the match was tried from, or where KEEP moved it.
+  CHECK(caps[0] <= len && caps[1] <= len, "the match: %zu, %zu", caps[0], caps[1]);
   for (size_t i = 1; i <= num_captures; i++) {
     size_t b = caps[2 * i];
     size_t e = caps[2 * i + 1];

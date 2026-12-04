@@ -23,7 +23,7 @@ class EngineKaguraDiffTest < Minitest::Test
   ATOMS = [
     'a', 'b', 'あ', 'ab', '.', '[ab]', '[^a]', '[a-cé]', '\w', '\W', '\s', '\n', '\R',
     '^', '$', '\A', '\z', '\Z', '\G', '\b', '\B', '()',
-    's', 'ss', 'ß', 'É', '[sß]', '[^ß]', '[a-zß]', '\p{Lu}', '\P{Ll}'
+    's', 'ss', 'ß', 'É', '[sß]', '[^ß]', '[a-zß]', '\p{Lu}', '\P{Ll}', '\K'
   ].freeze
 
   QUANTIFIERS = ['*', '+', '?', '{0,2}', '{1,3}', '{2}', '{2,}'].freeze

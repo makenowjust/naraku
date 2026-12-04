@@ -78,6 +78,7 @@ module EngineInsns
     insn(:capture_end, { group: :capture }, 'Leaves the group: sets it, from where it began to the current position.'),
     insn(:capture_end_back, { group: :capture },
          'Leaves the group read backward: sets it, from the current position to where it began.'),
+    insn(:keep, {}, 'Moves the beginning of the match to the current position (`\\K`).'),
     # Back references. Each tries the groups of `groups` in order: it reads
     # the string of the first that is set and whose string it can read, and
     # does not come back to try the others.

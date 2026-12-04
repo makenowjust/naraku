@@ -31,6 +31,16 @@ The instructions of the assertions that read no set.
 
 Defined in `lib/naraku/compiler/builder.rb`.
 
+### `ERR_KEEP_IN_LOOKAROUND`
+
+```ruby
+ERR_KEEP_IN_LOOKAROUND = 410
+```
+
+The error code of `\K` in a lookaround ([`NK_ERR_KEEP_IN_LOOKAROUND`](../../../c/naraku/error.md#enum-nk_error)).
+
+Defined in `lib/naraku/compiler/builder.rb`.
+
 ### `LOOKAROUNDS`
 
 ```ruby

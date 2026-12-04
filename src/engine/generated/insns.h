@@ -107,75 +107,77 @@ typedef enum {
   // CAPTURE_END_BACK group (capture): Leaves the group read backward: sets
   // it, from the current position to where it began.
   INK_OP_CAPTURE_END_BACK = 24,
+  // KEEP: Moves the beginning of the match to the current position (`\K`).
+  INK_OP_KEEP = 25,
   // BACK_REF groups (groups): Reads the string of a group of `groups`.
-  INK_OP_BACK_REF = 25,
+  INK_OP_BACK_REF = 26,
   // BACK_REF_BACK groups (groups): Reads the string of a group of `groups`
   // backward.
-  INK_OP_BACK_REF_BACK = 26,
+  INK_OP_BACK_REF_BACK = 27,
   // BACK_REF_FOLD groups (groups), fold (fold): Reads the characters whose
   // case foldings by `fold`, joined, are those of the string of a group of
   // `groups`.
-  INK_OP_BACK_REF_FOLD = 27,
+  INK_OP_BACK_REF_FOLD = 28,
   // BACK_REF_FOLD_BACK groups (groups), fold (fold): Reads backward the
   // characters whose case foldings by `fold`, joined, are those of the
   // string of a group of `groups`.
-  INK_OP_BACK_REF_FOLD_BACK = 28,
+  INK_OP_BACK_REF_FOLD_BACK = 29,
   // JUMP_IF_SET group (capture), target (label): Moves to `target` if
   // `group` is set.
-  INK_OP_JUMP_IF_SET = 29,
+  INK_OP_JUMP_IF_SET = 30,
   // REPEAT_INIT repeat (repeat): Begins a repetition: no iteration yet.
-  INK_OP_REPEAT_INIT = 30,
+  INK_OP_REPEAT_INIT = 31,
   // REPEAT_GREEDY repeat (repeat), exit (label): Under the lower bound,
   // moves to the body (the second instruction after). At the upper bound,
   // moves to `exit`. Otherwise, pushes a choice of `exit`, enters an
   // optional iteration, and moves to the body.
-  INK_OP_REPEAT_GREEDY = 31,
+  INK_OP_REPEAT_GREEDY = 32,
   // REPEAT_LAZY repeat (repeat), exit (label): Under the lower bound, moves
   // to the body (the second instruction after). At the upper bound, moves to
   // `exit`. Otherwise, pushes a choice of the next instruction (LOOP_ENTER),
   // and moves to `exit`.
-  INK_OP_REPEAT_LAZY = 32,
+  INK_OP_REPEAT_LAZY = 33,
   // LOOP_ENTER repeat (repeat): Enters an optional iteration: records where
   // it begins, for the check of an empty iteration.
-  INK_OP_LOOP_ENTER = 33,
+  INK_OP_LOOP_ENTER = 34,
   // REPEAT_END repeat (repeat), head (label), exit (label): Ends an
   // iteration. An optional one is checked for emptiness: if it made
   // progress, or it is a mandatory one, the repetition goes on at `head`; if
   // it is empty, the repetition ends at `exit`; otherwise it fails.
-  INK_OP_REPEAT_END = 34,
+  INK_OP_REPEAT_END = 35,
   // ATOMIC_BEGIN atomic (atomic): Enters an atomic group: records the height
   // of the stack of the choices.
-  INK_OP_ATOMIC_BEGIN = 35,
+  INK_OP_ATOMIC_BEGIN = 36,
   // ATOMIC_END atomic (atomic): Leaves an atomic group: takes away the
   // choices pushed in it.
-  INK_OP_ATOMIC_END = 36,
+  INK_OP_ATOMIC_END = 37,
   // LOOK_BEGIN look (look): Enters a positive lookaround: records the height
   // of the stack of the choices, and the position.
-  INK_OP_LOOK_BEGIN = 37,
+  INK_OP_LOOK_BEGIN = 38,
   // LOOK_END look (look): Leaves a positive lookaround: takes away the
   // choices pushed in it, and moves back to the position where it was
   // entered.
-  INK_OP_LOOK_END = 38,
+  INK_OP_LOOK_END = 39,
   // NEG_LOOK_BEGIN look (look), after (label): Enters a negative lookaround:
   // records the height of the stack of the choices, and pushes a choice of
   // `after`, at the current position.
-  INK_OP_NEG_LOOK_BEGIN = 39,
+  INK_OP_NEG_LOOK_BEGIN = 40,
   // NEG_LOOK_END look (look): The contents of a negative lookaround matched:
   // takes away the choices pushed in it with the choice of `after`, and
   // fails.
-  INK_OP_NEG_LOOK_END = 40,
+  INK_OP_NEG_LOOK_END = 41,
   // SEARCH_NEXT: The bottom choice of a search: no match from the position;
   // the search goes on from the next character, or ends without a match at
   // the end of the string.
-  INK_OP_SEARCH_NEXT = 41,
+  INK_OP_SEARCH_NEXT = 42,
   // NO_MATCH: The bottom choice of a matching from one position: it ends
   // without a match.
-  INK_OP_NO_MATCH = 42,
+  INK_OP_NO_MATCH = 43,
   // The number of the opcodes of the instructions that a program has (those
   // before).
-  INK_OP_COUNT = 41,
+  INK_OP_COUNT = 42,
   // The number of all the opcodes, with the internal instructions.
-  INK_OP_ALL_COUNT = 43,
+  INK_OP_ALL_COUNT = 44,
 } ink_opcode_t;
 
 // The index of each operand of an instruction, by its name.
@@ -246,6 +248,7 @@ typedef enum {
   X(CAPTURE_BEGIN, capture_begin, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(CAPTURE_END, capture_end, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(CAPTURE_END_BACK, capture_end_back, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(KEEP, keep, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(BACK_REF, back_ref, 1, INK_OPERAND_GROUPS, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(BACK_REF_BACK, back_ref_back, 1, INK_OPERAND_GROUPS, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(BACK_REF_FOLD, back_ref_fold, 2, INK_OPERAND_GROUPS, INK_OPERAND_FOLD, INK_OPERAND_NONE) \

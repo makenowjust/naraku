@@ -29,6 +29,7 @@ module Naraku
     #   there (backward);
     # - `[:back_ref_fold, groups, fold]`, `[:back_ref_fold_back, groups,
     #   fold]`: the same, by the case foldings by `fold`;
+    # - `[:keep]`: moves the beginning of the match to the position (`\K`);
     # - `[:repeat_init, repeat]`;
     # - `[:atomic_begin, atomic]`, `[:atomic_end, atomic]`;
     # - `[:look_begin, look]`, `[:look_end, look]`: a positive lookaround.

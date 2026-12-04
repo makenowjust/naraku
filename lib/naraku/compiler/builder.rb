@@ -23,6 +23,9 @@ module Naraku
         positive_lookbehind: [:backward, true], negative_lookbehind: [:backward, false]
       }.freeze
 
+      # The error code of `\K` in a lookaround (`NK_ERR_KEEP_IN_LOOKAROUND`).
+      ERR_KEEP_IN_LOOKAROUND = 410
+
       # The instructions of the assertions that read no set.
       ASSERTION_OPS = {
         begin_of_line: :begin_line, end_of_line: :end_line, begin_of_string: :begin_string,
@@ -42,6 +45,7 @@ module Naraku
       end
 
       def build_pattern(tree, num_captures)
+        check_keeps(tree)
         @ir.num_captures = num_captures
         entry = @ir.new_block
         @region = @ir.new_region(:pattern, nil, entry)
@@ -51,6 +55,22 @@ module Naraku
       end
 
       private
+
+      # `\K` in a lookaround is an error of the pattern, so that the
+      # beginning of a match does not move after its end, or before where the
+      # search began.
+      def check_keeps(node, in_lookaround: false)
+        return if node.nil?
+
+        case node[:type]
+        when :keep
+          @errors.raise_at(ERR_KEEP_IN_LOOKAROUND, node[:span_offset], node[:span_length]) if in_lookaround
+        when :assertion
+          in_lookaround ||= LOOKAROUNDS.key?(node[:assertion_type])
+        end
+        %i[child yes_child no_child].each { check_keeps(node[it], in_lookaround:) }
+        node[:children]&.each { check_keeps(it, in_lookaround:) }
+      end
 
       def build(node, block)
         return block if node.nil?
@@ -68,6 +88,9 @@ module Naraku
         when :group then build(node[:child], block)
         when :atomic then atomic(block) { build(node[:child], it) }
         when :back_ref then build_back_ref(node, block)
+        when :keep
+          @ir.add_op(block, [:keep])
+          block
         when :conditional then build_conditional(node, block)
         when :concat then build_concat(node[:children], block)
         when :alt then build_alt(node[:children], block)
