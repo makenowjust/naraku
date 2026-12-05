@@ -39,7 +39,12 @@ class EnginePrefilterTest < Minitest::Test
     '(?i)é' => 'literal 0 min=2',
     '(?i)straße' => 'none head min=7',
     '(a|bc)foo' => 'literals 0 min=4',
-    '\w+@example\.com' => 'literal 1.. head min=13',
+    '\w+@example\.com' => 'literal 1.. head loop_before_needle min=13',
+    '\w*@ex' => 'literal 0.. head loop_before_needle min=3',
+    # A loop of characters of several bytes, and one with a character
+    # between it and the needle.
+    '[a-zあ]+@ex' => 'literal 1.. head min=4',
+    '\w+\d@ex' => 'literal 2.. head min=5',
     '(?=abcd)..' => 'literal 0 min=2',
     '.*foo' => 'literal 0.. head next_line min=3',
     '.*?foo' => 'literal 0.. head next_line min=3',
@@ -52,7 +57,7 @@ class EnginePrefilterTest < Minitest::Test
     '\d+\z' => 'literals 0 min=1',
   }.freeze
   # The flags of the prefilters, as `describe` names them.
-  FLAGS = %i[head line_head next_line once].freeze
+  FLAGS = %i[head line_head next_line once loop_before_needle].freeze
 
   # The encodings, the patterns and the strings (bytes).
   CASES = [
@@ -138,6 +143,22 @@ class EnginePrefilterTest < Minitest::Test
     [UTF_8, 'ab|abc|de', ['abc', 'xabde', 'd', "#{'a' * 20}bc"]],
     [UTF_8, '(?:fo|ba)?zz', ['fozz bazz zz', "#{'f' * 20}ozz"]],
     [Naraku::Encoding::SHIFT_JIS, 'ab|cd', ["\x82ab", "\x82\x63d cd", "#{"\x82a" * 10}b ab"]],
+    # A loop of characters of one byte right before the needle: a search
+    # moves on to the run of the bytes of the loop before the needle that it
+    # finds. Several runs and needles, a needle of bytes of the loop, and in
+    # Shift_JIS, a byte of the loop that is the second byte of the
+    # character before the run.
+    [UTF_8, '\w+@example\.com',
+     ['ab cd@example.com ef@example.com', 'x@example.co y@example.com', "#{'a' * 30} #{'b' * 20}@example.com",
+      'a-b@example.com@example.com', '@example.com']],
+    [UTF_8, '\w*@ex', ['@ex a@ex', '-@ex', "\x80@ex", 'ab-@ex']],
+    [UTF_8, '\w+?@ex', ['ab@ex cd@ex', 'a b@ex']],
+    [UTF_8, '[a-z]{2,}@ex', ['a@ex ab@ex', 'x1ab@ex', 'abc@e abc@ex']],
+    [UTF_8, '\w+abc', ['xabcabc', '-abcabc', 'abcabc abc', 'abc' * 10, 'ab-abc', 'abc']],
+    [UTF_8, '^\w+@ex', ["a b@ex\nc@ex", "ab@ex\n-cd@ex"]],
+    [UTF_8, '[a-zあ]+@ex', ['あa@ex', "\xE3\x81a@ex"]],
+    [Naraku::Encoding::SHIFT_JIS, '[a-z]+foo', ["\x82abfoo", "\x82a\x82bfoo", "\x82abc xfoo", "#{"\x82a" * 10}bfoo"]],
+    [Naraku::Encoding::SHIFT_JIS, '\w+@example\.com', ["\x82a@example.com", "\x82ab@example.com x@example.com"]],
   ].freeze
 
   def test_prefilters

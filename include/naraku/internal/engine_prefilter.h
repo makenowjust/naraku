@@ -206,6 +206,22 @@ static inline size_t ink_next_line(
   return SIZE_MAX;
 }
 
+// With `INK_PREFILTER_LOOP_BEFORE_NEEDLE`, the first position at or after
+// `at` from which the matching may succeed by the needle at `found` (the
+// first at or after `at` at the least distance) or after it: the beginning
+// of the run of the bytes that the table lets through up to the needle.
+// Without the flag, `at`.
+static inline size_t ink_loop_run_start(const ink_program_t* prog, const uint8_t* str, size_t at, size_t found) {
+  if ((prog->prefilter.flags & INK_PREFILTER_LOOP_BEFORE_NEEDLE) == 0) {
+    return at;
+  }
+  size_t run = found;
+  while (run > at && prog->prefilter_table[str[run - 1]] != 0) {
+    run--;
+  }
+  return run;
+}
+
 // `ink_prefilter_next` for `INK_SEARCH_NEXT_TABLE` and `INK_SEARCH_NEXT_NEEDLE`:
 // the first byte that the table lets through, then the boundary at or after
 // it, and the needle somewhere after it at its least distance.
@@ -230,26 +246,29 @@ static inline size_t ink_prefilter_next_table(
       if (table[INK_PEEK_SIZE - 1] == 0) {
         return SIZE_MAX;
       }
-      break;
+    } else if (!prog->heads[str[at]]) {
+      // The table lets through the byte, so it is 1 for a byte that begins
+      // a character wherever it is (`heads`).
+      known = ink_boundary_from(prog, s, ascii, str, len, known, at);
+      if (known != at) {
+        at = known;
+        continue;
+      }
     }
-    // The table lets through the byte, so it is 1 for a byte that begins a
-    // character wherever it is (`heads`).
-    if (prog->heads[str[at]]) {
-      break;
+    if (prog->search_next == INK_SEARCH_NEXT_NEEDLE) {
+      uint32_t min = prog->prefilter.min_distance;
+      size_t found = min > len - at ? SIZE_MAX : ink_needle_after(prog, cur, str, len, at + min);
+      if (found == SIZE_MAX) {
+        return SIZE_MAX;
+      }
+      size_t run = ink_loop_run_start(prog, str, at, found);
+      if (run != at) {
+        at = run;
+        continue;
+      }
     }
-    known = ink_boundary_from(prog, s, ascii, str, len, known, at);
-    if (known == at) {
-      break;
-    }
-    at = known;
+    return at;
   }
-  if (prog->search_next == INK_SEARCH_NEXT_NEEDLE) {
-    uint32_t min = prog->prefilter.min_distance;
-    if (min > len - at || ink_needle_after(prog, cur, str, len, at + min) == SIZE_MAX) {
-      return SIZE_MAX;
-    }
-  }
-  return at;
 }
 
 // The first boundary of the characters at or after `pos` (a boundary) of the
@@ -304,6 +323,11 @@ static inline size_t ink_prefilter_next(
       }
       if (pf->max_distance != INK_PREFILTER_NO_BOUND && found - at > pf->max_distance) {
         at = found - pf->max_distance;
+        continue;
+      }
+      size_t run = ink_loop_run_start(prog, str, at, found);
+      if (run != at) {
+        at = run;
         continue;
       }
     }

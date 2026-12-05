@@ -629,5 +629,8 @@ void Init_naraku_engine(void) {
   rb_define_const(naraku_cProgram, "PREFILTER_NEXT_LINE", UINT2NUM(INK_PREFILTER_NEXT_LINE));
   /* :nodoc: */
   rb_define_const(naraku_cProgram, "PREFILTER_ONCE", UINT2NUM(INK_PREFILTER_ONCE));
+  /* :nodoc: */
+  rb_define_const(naraku_cProgram, "PREFILTER_LOOP_BEFORE_NEEDLE", UINT2NUM(INK_PREFILTER_LOOP_BEFORE_NEEDLE));
+  /* :nodoc: */
   rb_define_const(naraku_cProgram, "PREFILTER_NO_BOUND", UINT2NUM(INK_PREFILTER_NO_BOUND));
 }

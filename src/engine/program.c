@@ -303,11 +303,17 @@ static uint64_t fingerprint(const ink_program_t* prog) {
 
 // The prefilter refers to the strings of the program: a literal (not empty)
 // and two bytes in it, sets of the bytes, or a set of literals, at a
-// distance; and a table of the bytes for `INK_PREFILTER_HEAD`.
+// distance; and a table of the bytes for `INK_PREFILTER_HEAD` (which
+// `INK_PREFILTER_LOOP_BEFORE_NEEDLE` needs, with a needle).
 static bool prefilter_valid(const ink_program_t* prog) {
   const ink_prefilter_t* pf = &prog->prefilter;
-  const uint32_t flags = INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD | INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE;
+  const uint32_t flags = INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD | INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE |
+                         INK_PREFILTER_LOOP_BEFORE_NEEDLE;
   if ((pf->flags & ~flags) != 0) {
+    return false;
+  }
+  bool loop = (pf->flags & INK_PREFILTER_LOOP_BEFORE_NEEDLE) != 0;
+  if (loop && (pf->flags & INK_PREFILTER_HEAD) == 0) {
     return false;
   }
   if (
@@ -320,7 +326,8 @@ static bool prefilter_valid(const ink_program_t* prog) {
     case INK_PREFILTER_NONE:
     case INK_PREFILTER_BEGIN_STRING:
     case INK_PREFILTER_BEGIN_MATCHING:
-      return pf->str == 0 && pf->offset == 0 && pf->offset2 == 0 && pf->min_distance == 0 && pf->max_distance == 0;
+      return !loop && pf->str == 0 && pf->offset == 0 && pf->offset2 == 0 && pf->min_distance == 0 &&
+             pf->max_distance == 0;
     case INK_PREFILTER_LITERAL:
     case INK_PREFILTER_SETS:
     case INK_PREFILTER_LITERALS:
@@ -371,7 +378,7 @@ static void set_prefilter_tables(ink_program_t* prog) {
     }
   }
   prog->newline_byte = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && prog->heads['\n'];
-  bool only_head = (pf->flags & ~(uint32_t)INK_PREFILTER_HEAD) == 0;
+  bool only_head = (pf->flags & ~(uint32_t)(INK_PREFILTER_HEAD | INK_PREFILTER_LOOP_BEFORE_NEEDLE)) == 0;
   bool needle =
     pf->kind == INK_PREFILTER_LITERAL || pf->kind == INK_PREFILTER_SETS || pf->kind == INK_PREFILTER_LITERALS;
   if ((pf->flags & (INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE)) != 0) {

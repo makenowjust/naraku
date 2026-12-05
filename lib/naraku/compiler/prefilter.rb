@@ -23,7 +23,10 @@ module Naraku
     #   matching begins nor at no bounded distance;
     # - unless the needle is where the matching begins, only from a position
     #   whose byte (or the end of the string) is in the set of the first bytes
-    #   of the pattern (`FirstBytes`), if it is not all of them;
+    #   of the pattern (`FirstBytes`), if it is not all of them; and if every
+    #   path begins with a loop of characters of one byte in that set, right
+    #   before the needle, only from the run of those bytes before a needle
+    #   (`loop_before_needle?`);
     # - only from where the least bytes of a match are left, and, if every
     #   match ends at the end of the string (`\z` or `\Z`), from where the most
     #   bytes of a match reach it;
@@ -98,6 +101,7 @@ module Naraku
           needle ||= single_byte(table)
           if table && !(needle && needle[2].zero? && needle[3]&.zero?)
             flags |= Program::PREFILTER_HEAD
+            flags |= Program::PREFILTER_LOOP_BEFORE_NEEDLE if loop_before_needle?(needle)
             head = @ir.str(table)
           end
         end
@@ -592,6 +596,98 @@ module Naraku
           prefix = prefixes[0]
         end
         [prefixes, true]
+      end
+
+      # ----------------------------------------------------------------------
+      # The loop before the needle
+      # ----------------------------------------------------------------------
+
+      # Whether every path begins with a loop of characters of one byte, each
+      # in the set of the first bytes of the pattern (with the characters of
+      # one byte of the same before it), right before the needle at no
+      # bounded distance (see `INK_PREFILTER_LOOP_BEFORE_NEEDLE`): from the
+      # position to the needle, the bytes are those of the characters that
+      # the loop reads, which the table of the first bytes lets through.
+      def loop_before_needle?(needle)
+        return false unless needle && %i[literal sets].include?(needle[0]) && needle[3].nil?
+
+        exit = loop_exit(@first_bytes[0] & ((1 << 256) - 1))
+        exit ? reads_first?(exit, needle[1]) : false
+      end
+
+      # The block after the loop that every path begins with, if the
+      # operations before it, those of its head, and those of its body read
+      # characters of one byte of `bytes` (a bit for each byte), besides
+      # those that read nothing; otherwise nil. A loop is a choice of two
+      # blocks, one of them its body, which goes back to it.
+      def loop_exit(bytes)
+        block = 0
+        seen = {}
+        until seen[block]
+          seen[block] = true
+          return nil unless @ir.blocks[block].ops.all? { loop_op?(it, bytes) }
+
+          term = @ir.blocks[block].term
+          case term[0]
+          when :goto then block = term[1]
+          when :split
+            body = term[1].find { loop_body?(it, block, bytes) }
+            return term[1].size == 2 && body ? term[1].find { it != body } : nil
+          else return nil
+          end
+        end
+        nil
+      end
+
+      # Whether the block `body` reads a character of one byte of `bytes` and
+      # goes back to the block `head`.
+      def loop_body?(body, head, bytes)
+        ops = @ir.blocks[body].ops
+        @ir.blocks[body].term == [:goto, head] && ops.all? { loop_op?(it, bytes) } &&
+          ops.one? { !ZERO_WIDTH.include?(it[0]) }
+      end
+
+      # Whether the operation reads nothing, or a character of a set of
+      # characters of one byte, each of `bytes`.
+      def loop_op?(op, bytes)
+        return true if ZERO_WIDTH.include?(op[0])
+        return false unless op[0] == :set
+
+        sets = sets_of_set(op[1])
+        sets&.size == 1 && sets[0].nobits?(~bytes)
+      end
+
+      # Whether every path from the beginning of the block reads the bytes in
+      # the sets `sets` first, each in its set in turn (past the operations
+      # that read nothing and the lookarounds).
+      def reads_first?(block, sets)
+        k = 0
+        seen = {}
+        while block && !seen[block]
+          seen[block] = true
+          ops = @ir.blocks[block].ops
+          i = 0
+          while i < ops.size
+            case ops[i][0]
+            when *ZERO_WIDTH then nil
+            when :look_begin
+              i = look_end_index(ops, i)
+              return false unless i
+            else
+              read, all = known_sets(ops[i])
+              (read || []).each do |set|
+                return false unless set.nobits?(~sets[k])
+
+                k += 1
+                return true if k == sets.size
+              end
+              return false unless read && all
+            end
+            i += 1
+          end
+          block = next_block(@ir.blocks[block].term)
+        end
+        false
       end
 
       # ----------------------------------------------------------------------

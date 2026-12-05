@@ -25,7 +25,10 @@ to a match (`Lengths`):
   matching begins nor at no bounded distance;
 - unless the needle is where the matching begins, only from a position
   whose byte (or the end of the string) is in the set of the first bytes
-  of the pattern (`FirstBytes`), if it is not all of them;
+  of the pattern (`FirstBytes`), if it is not all of them; and if every
+  path begins with a loop of characters of one byte in that set, right
+  before the needle, only from the run of those bytes before a needle
+  (`loop_before_needle?`);
 - only from where the least bytes of a match are left, and, if every
   match ends at the end of the string (`\z` or `\Z`), from where the most
   bytes of a match reach it;

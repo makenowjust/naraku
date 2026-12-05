@@ -241,6 +241,16 @@ typedef enum {
    * a search tries once (the pattern begins with `.*` that reads newlines).
    */
   INK_PREFILTER_ONCE = 1U << 3,
+  /**
+   * If the matching succeeds from a position, the needle is at a position at
+   * its least distance from it or more such that the table `head` lets
+   * through each byte between them (the pattern begins with a loop of
+   * characters of one byte, followed by the needle). So the matching fails
+   * from each position before the run of those bytes that ends at the first
+   * needle after it: a search moves on to the beginning of the run (with
+   * `INK_PREFILTER_HEAD` and a needle).
+   */
+  INK_PREFILTER_LOOP_BEFORE_NEEDLE = 1U << 4,
 } ink_prefilter_flag_t;
 
 /** How a search goes on after a try that fails (`search_next` of `ink_program_t`). */
