@@ -128,6 +128,7 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 > * `/\w/i =~ "\u{212A}"` => NO MATCH
 > * `/[\p{L}]/i =~ "ss"` => MATCH `[(0, 1)]`
 > * `/\A[[:alpha:]]+s\z/i =~ "class"` => MATCH `[(0, 5)]`
+> * `/[k&&\w]/i =~ "\u{212A}"` => NO MATCH (onigmo=MATCH `[(0, 3)]`)
 > * `/[s]s/i =~ "ß"` => NO MATCH (onigmo=MATCH `[(0, 2)]`)
 >
 > `[[a-zA-Z]&&[^A]]` は、書かれた文字の上で `a-zB-Z` を作ってから広げるので、`A` を読みます。
