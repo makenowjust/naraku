@@ -20,10 +20,10 @@ module Naraku
 
       # The default of the most keys of the memo locations for each position
       # of a program that takes a linear time (a limit of compiling, to be in
-      # `nk_pattern_limits_t` with the compiler in C): 32 bytes of the memo
+      # `nk_pattern_limits_t` with the compiler in C): 64 bytes of the memo
       # table for each byte of the string. A key is a bit for each position
       # (see `MemoLocations.keys`).
-      DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR = 256
+      DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR = 512
 
       # The table of a choice where each branch may succeed from each byte.
       ALL_WAYS = ([3] * 257).pack('C*').freeze

@@ -174,7 +174,8 @@ class EngineMemoTest < Minitest::Test
       'a' => true, 'a*b' => true, '(a|b)*c' => true, '(?:a|a)*b' => true, '\A(?:(a)|b)*c' => true,
       '(?>a|ab)*c' => true, '(?=a|b)' => true, '(?=((?:a|a)*)b)' => true, '(?<=(a|b)c)d' => true,
       '(a|)*' => true, 'a{1,100}' => true, '(a)\1' => false, '(a)?(?(1)b|c)' => false, '(?<x>a|b\g<x>c)' => false,
-      '(?~abc)' => false, '(?:a{0,30}){0,30}' => false, '(?:a|a){0,1000}' => true, '(?:a|ab){2,1000}c' => true
+      '(?~abc)' => false, '(?:a{0,30}){0,30}' => true, '(?:a{0,45}){0,45}' => false, '(?:a|a){0,1000}' => true,
+      '(?:a|ab){2,1000}c' => true
     }.each do |source, expected|
       VARIANTS.each_value { assert_equal expected, Naraku::Regexp.new(source.b, ENC, optimize: it).linear_time?, source }
     end
@@ -311,8 +312,20 @@ class EngineMemoTest < Minitest::Test
     end
   end
 
+  # A program takes a linear time with at most 512 keys of a position (64
+  # bytes of the memo table for each byte of the string) by default, and
+  # with more under a higher limit: each join of `(?:ab|cd)` takes a key, and
+  # `(?:a{0,45}){0,45}` takes 558.
   def test_linear_time_by_the_keys_of_a_position
-    parser = Naraku::Parser.new(ENC, '(?:a{0,30}){0,30}'.b)
+    { 512 => true, 513 => false }.each do |n, expected|
+      source = "\\A#{'(?:ab|cd)' * n}e"
+      VARIANTS.each_value do |optimize|
+        program = Naraku::Regexp.new(source.b, ENC, optimize:).program
+        assert_equal n, program.memo_all_keys, "#{n} joins (optimize: #{optimize})"
+        assert_equal expected, program.linear_time?, "#{n} joins (optimize: #{optimize})"
+      end
+    end
+    parser = Naraku::Parser.new(ENC, '(?:a{0,45}){0,45}'.b)
     tree = parser.parse
     assert Naraku::Compiler.compile(parser, tree, ENC, max_linear_memo_keys_per_char: 1 << 20).linear_time?
   end
