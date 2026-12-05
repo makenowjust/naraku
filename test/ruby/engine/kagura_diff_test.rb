@@ -161,6 +161,14 @@ class EngineKaguraDiffTest < Minitest::Test
     '(?<=(?:a|ab){0,3})c', '(?<!(?:a|b){2,3})c', '(?:(a)|ab){0,3}c', '(?:(a)|b){0,3}\\1'
   ].freeze
 
+  # The names of `\p{...}` and `\N{...}` written with escapes, whose errors
+  # are at the names as written (in the classes, as the ends of the ranges,
+  # and under `^`).
+  ESCAPED_NAMES = [
+    '\p{\x4c\x75}', '\p{\x58\x58}', '[a\p{^\x58\x58}]', '\P{\x4c\x75}a\p{\u{58 58}}',
+    '(*string_escapes)[\p{R\x47I_Emoji}]', '(*character_names)\N{\x58\x58}', '(*character_names)[a-\N{\x58}]'
+  ].freeze
+
   def setup
     @slow_patterns = []
   end
@@ -175,6 +183,10 @@ class EngineKaguraDiffTest < Minitest::Test
     strings = ['', 'a', 'ab', 'abc', 'aabc', 'ababc', 'abbc', 'bcd', 'aabbd', 'aba', 'bbaac']
     COUNTED_REPETITIONS.each { |source| %i[always auto].each { compare(source, strings, it) } }
     tell_slow_patterns
+  end
+
+  def test_escaped_names
+    ESCAPED_NAMES.each { compare(it, ['', 'aA'], :auto) }
   end
 
   # Half of the patterns record and read the memo table from the beginning
