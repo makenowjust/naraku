@@ -964,6 +964,23 @@ class ParserTest < Minitest::Test
     assert_equal 'LATIN SMALL LETTER A', parse('\N{LATIN SMALL LETTER A}', encoding: Naraku::Encoding::SHIFT_JIS, character_names: true)[:name]
   end
 
+  # A name keeps its span as written in the braces, also where the item's span
+  # is wider (a single alternative of `\q{...}`) and in the ends of a range.
+  def test_char_name_spans
+    result = parse('\N{LATIN SMALL LETTER A}', character_names: true)
+    assert_equal [3, 20], [result[:name_offset], result[:name_length]]
+    result = parse('\N{LATIN\x20SMALL LETTER A}', character_names: true)
+    assert_equal ['LATIN SMALL LETTER A', 3, 23], [result[:name], result[:name_offset], result[:name_length]]
+    expr = parse('[\N{LATIN SMALL LETTER A}]', character_names: true)[:expr]
+    assert_equal [4, 20], [expr[:name_offset], expr[:name_length]]
+    expr = parse('(*string_escapes)[\q{\N{KEYCAP NUMBER SIGN}}]', character_names: true)[:expr]
+    assert_equal [:char_name, 18, 26, 24, 18],
+                 [expr[:type], expr[:span_offset], expr[:span_length], expr[:name_offset], expr[:name_length]]
+    expr = parse('[\N{LATIN SMALL LETTER A}-\N{LATIN SMALL LETTER Z}]', character_names: true)[:expr]
+    assert_equal [4, 20, 29, 20],
+                 [expr[:begin_name_offset], expr[:begin_name_length], expr[:end_name_offset], expr[:end_name_length]]
+  end
+
   def test_char_name_in_char_class
     assert_equal [:char_name, 'LATIN SMALL LETTER A'], class_sexp(parse('[\N{LATIN SMALL LETTER A}]', character_names: true))
     # A range with an end of a name keeps the name; the order of the ends is

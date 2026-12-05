@@ -483,11 +483,15 @@ static VALUE class_expr_to_h(const nk_class_expr_t* expr) {
     case NK_CLASS_EXPR_RANGE:
       if (expr->data.range.begin_name != NULL) {
         SET(h, "begin_name", pbuf_to_str(&expr->data.range.begin_name->name_buf));
+        SET(h, "begin_name_offset", SIZET2NUM(expr->data.range.begin_name->name_offset));
+        SET(h, "begin_name_length", SIZET2NUM(expr->data.range.begin_name->name_length));
       } else {
         SET(h, "begin_code", UINT2NUM(expr->data.range.begin_code));
       }
       if (expr->data.range.end_name != NULL) {
         SET(h, "end_name", pbuf_to_str(&expr->data.range.end_name->name_buf));
+        SET(h, "end_name_offset", SIZET2NUM(expr->data.range.end_name->name_offset));
+        SET(h, "end_name_length", SIZET2NUM(expr->data.range.end_name->name_length));
       } else {
         SET(h, "end_code", UINT2NUM(expr->data.range.end_code));
       }
@@ -508,6 +512,8 @@ static VALUE class_expr_to_h(const nk_class_expr_t* expr) {
       break;
     case NK_CLASS_EXPR_CHAR_NAME:
       SET(h, "name", pbuf_to_str(&expr->data.char_name.name_buf));
+      SET(h, "name_offset", SIZET2NUM(expr->data.char_name.name_offset));
+      SET(h, "name_length", SIZET2NUM(expr->data.char_name.name_length));
       break;
     case NK_CLASS_EXPR_STRING:
     case NK_CLASS_EXPR_UNION:
@@ -587,6 +593,8 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
       set_char_settings(h, &node->char_name.char_settings);
       SET(h, "string_escapes", NK_RBOOL(node->char_name.string_escapes));
       SET(h, "name", pbuf_to_str(&node->char_name.name.name_buf));
+      SET(h, "name_offset", SIZET2NUM(node->char_name.name.name_offset));
+      SET(h, "name_length", SIZET2NUM(node->char_name.name.name_length));
       break;
     case NK_NODE_TYPE_DOT:
       SET(h, "allows_newline", NK_RBOOL(node->dot.allows_newline));
