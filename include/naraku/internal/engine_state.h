@@ -34,8 +34,8 @@ typedef enum {
    */
   INK_TRAIL_CAPTURE_ENTER,
   /**
-   * A group was set: `index` the group, `a` and `b` its range before, `c` 1
-   * if it was set reading backward (its end where it was entered), else 0.
+   * A group was set: `index` the group, `a` and `b` its range before, `c` how
+   * (`ink_trail_set_t`).
    */
   INK_TRAIL_CAPTURE,
   /**
@@ -66,6 +66,20 @@ typedef enum {
    */
   INK_TRAIL_RUN,
 } ink_trail_kind_t;
+
+/** How a group of an `INK_TRAIL_CAPTURE` entry was set (its `c`). */
+typedef enum {
+  /**
+   * At its end reading forward: its start where it was entered at the depth
+   * of the frame (also by a record of the memo table), or by `\K` (the group
+   * 0).
+   */
+  INK_TRAIL_SET_FORWARD,
+  /** At its end reading backward: its end where it was entered at the depth of the frame. */
+  INK_TRAIL_SET_BACKWARD,
+  /** To a range that a record of the memo table replayed: not entered at the depth of the frame. */
+  INK_TRAIL_SET_REPLAYED,
+} ink_trail_set_t;
 
 /** An entry of the trail: a change of the registers (`ink_trail_kind_t`). */
 typedef struct {
@@ -156,11 +170,12 @@ typedef struct {
    * (a power of 2, or 0) by the key, the position and the values of its
    * groups, `slots_used` of them used; and their values (`values_len` in
    * all): the values of the groups of the keys, and the groups set, three
-   * values of each (4 times the number, plus 1 if the group was not entered
-   * after the key, when its start is where it was entered before, plus 2 if
-   * it was set reading backward, when its end is; the start; the end). Then
-   * the stamps of the groups, of those entered, of those set backward and a
-   * list of them, to collect them; and the groups of the key that
+   * values of each (4 times the number, plus 1 if the group was set last at
+   * its end at the depth of the key, and entered there before the key, when
+   * its start is where it was entered then, plus 2 if it was set reading
+   * backward, when its end is; the start; the end). Then the stamps of the
+   * groups, of those entered at the depth of the keys, and a list of them by
+   * how each was set last, to collect them; and the groups of the key that
    * `ink_memo_visit` found.
    */
   ink_memo_slot_t* slots;

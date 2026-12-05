@@ -420,15 +420,18 @@ static ink_memo_result_t memo_insert(
 }
 
 // Records in the slot `i` the values in `caps` of the `count` groups in
-// `list`, those entered after its key stamped `stamp` in `entered`, and
-// those set backward in `backward`.
+// `list` (4 times each, plus 1 if it was set last at its end at the depth of
+// the key, plus 2 if reading backward), with those entered at that depth
+// after the key stamped `stamp` in `entered`. A group set last at its end
+// there, and not entered there after the key, begins (or ends, backward)
+// where it was entered at the key: a matching that reaches the key again
+// takes that from its own registers.
 static ink_memo_result_t memo_record_groups(
   ink_matching_state_t* state,
   size_t i,
   const size_t* list,
   size_t count,
   const size_t* entered,
-  const size_t* backward,
   size_t stamp,
   const size_t* caps,
   nk_error_t* err
@@ -448,8 +451,8 @@ static ink_memo_result_t memo_record_groups(
   }
   size_t* values = state->memo.values + at;
   for (size_t j = 0; j < count; j++) {
-    size_t n = list[j];
-    values[3 * j] = 4 * n + (entered[n] != stamp ? 1 : 0) + (backward[n] == stamp ? 2 : 0);
+    size_t n = list[j] / 4;
+    values[3 * j] = entered[n] == stamp ? 4 * n : list[j];
     values[3 * j + 1] = caps[2 * n];
     values[3 * j + 2] = caps[2 * n + 1];
   }
@@ -491,11 +494,19 @@ ink_memo_result_t ink_memo_settle(
   const size_t* caps,
   nk_error_t* err
 ) {
-  // The groups set after the keys in the trail from `scanned` (the keys are
-  // reached at heights of the trail that do not go down), in the list of
-  // the last quarter of the scratch, stamped in its first quarter, those
-  // entered in its second, and those set backward in its third.
+  // The groups set after the keys, read back in the trail from `scanned`
+  // (the keys are reached at heights of the trail that do not go down): in
+  // the list of the last third of the scratch, by how each was set last (see
+  // `memo_record_groups`), stamped in its first third, with those entered at
+  // the depth of the keys after them stamped in its second. The keys waiting
+  // are at the depth of the calls of the end of the lookaround (those reached
+  // deeper, in the lookarounds of the calls, were recorded before the calls
+  // returned), and the trail read is at `deeper` depths below it: a group
+  // that a call from a key entered is not entered at the depth of the key,
+  // whose matching still takes the start of the group from where it was
+  // entered before the key at its end.
   size_t scanned = ttop;
+  size_t deeper = 0;
   size_t listed = 0;
   size_t groups = prog->num_captures + 1;
   if (ended) {
@@ -511,10 +522,10 @@ ink_memo_result_t ink_memo_settle(
       ink_memo_atomics(prog, entry->location, 0, &count);
       value = loc->look_end == INK_NO_MEMO ? 0 : count + 2;
       if (value != 0 && loc->look_captures) {
-        if (state->memo.scratch_cap / 4 < groups) {
+        if (state->memo.scratch_cap / 3 < groups) {
           size_t old_cap = state->memo.scratch_cap;
           ink_memo_result_t reserved =
-            memo_reserve_values(state, &state->memo.scratch, &state->memo.scratch_cap, 4 * groups, err);
+            memo_reserve_values(state, &state->memo.scratch, &state->memo.scratch_cap, 3 * groups, err);
           if (reserved != INK_MEMO_NEW) {
             return reserved == INK_MEMO_SKIP ? INK_MEMO_OFF : reserved;
           }
@@ -524,19 +535,25 @@ ink_memo_result_t ink_memo_settle(
         }
         size_t* stamps = state->memo.scratch;
         size_t* entered = state->memo.scratch + groups;
-        size_t* backward = state->memo.scratch + 2 * groups;
-        size_t* list = state->memo.scratch + 3 * groups;
-        for (size_t t = entry->trail; t < scanned; t++) {
-          if (trail[t].kind == INK_TRAIL_CAPTURE || trail[t].kind == INK_TRAIL_CAPTURE_ENTER) {
-            size_t n = trail[t].index;
+        size_t* list = state->memo.scratch + 2 * groups;
+        for (size_t t = scanned; t > entry->trail; t--) {
+          const ink_trail_t* e = &trail[t - 1];
+          if (e->kind == INK_TRAIL_RETURN) {
+            deeper++;
+          } else if (e->kind == INK_TRAIL_CALL) {
+            deeper--;
+          } else if (e->kind == INK_TRAIL_CAPTURE || e->kind == INK_TRAIL_CAPTURE_ENTER) {
+            size_t n = e->index;
             if (stamps[n] != state->memo.stamp) {
+              // Its last change: at its end at the depth of the keys (from
+              // where it was entered there, as in a record replayed there),
+              // or to a range of its own (deeper, or replayed).
               stamps[n] = state->memo.stamp;
-              list[listed++] = n;
+              bool at_end = e->kind == INK_TRAIL_CAPTURE && deeper == 0 && e->c != INK_TRAIL_SET_REPLAYED;
+              list[listed++] = 4 * n + (at_end ? (e->c == INK_TRAIL_SET_BACKWARD ? 3 : 1) : 0);
             }
-            if (trail[t].kind == INK_TRAIL_CAPTURE_ENTER) {
+            if (e->kind == INK_TRAIL_CAPTURE_ENTER && deeper == 0) {
               entered[n] = state->memo.stamp;
-            } else if (trail[t].c != 0) {
-              backward[n] = state->memo.stamp;
             }
           }
         }
@@ -546,7 +563,7 @@ ink_memo_result_t ink_memo_settle(
         size_t i;
         ink_memo_result_t recorded = memo_entry_slot(state, prog, entry, &i, err);
         if (recorded == INK_MEMO_NEW) {
-          recorded = memo_record_groups(state, i, list, listed, entered, backward, state->memo.stamp, caps, err);
+          recorded = memo_record_groups(state, i, list, listed, entered, state->memo.stamp, caps, err);
         }
         if (recorded == INK_MEMO_SKIP) {
           value = 0;

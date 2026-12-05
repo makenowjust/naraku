@@ -1165,7 +1165,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 
   INSN(CAPTURE_END) {
     uint32_t n = ARG(CAPTURE_END, GROUP);
-    PUSH_TRAIL(INK_TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], 0);
+    PUSH_TRAIL(INK_TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], INK_TRAIL_SET_FORWARD);
     caps[2 * n] = FRAME(starts)[n];
     caps[2 * n + 1] = pos;
     SET_LEVEL(n);
@@ -1173,14 +1173,14 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   }
 
   INSN(KEEP) {
-    PUSH_TRAIL(INK_TRAIL_CAPTURE, 0, caps[0], caps[1], 0);
+    PUSH_TRAIL(INK_TRAIL_CAPTURE, 0, caps[0], caps[1], INK_TRAIL_SET_FORWARD);
     caps[0] = pos;
     NEXT();
   }
 
   INSN(CAPTURE_END_BACK) {
     uint32_t n = ARG(CAPTURE_END_BACK, GROUP);
-    PUSH_TRAIL(INK_TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], 1);
+    PUSH_TRAIL(INK_TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], INK_TRAIL_SET_BACKWARD);
     caps[2 * n] = pos;
     caps[2 * n + 1] = FRAME(starts)[n];
     SET_LEVEL(n);
@@ -1798,17 +1798,21 @@ memo_visit:
         } else if (v == count + 2 && loc->look_end != INK_NO_MEMO) {
           if (loc->look_captures) {
             for (size_t i = 0; i < st->memo.replay_count; i++) {
-              // A group not entered after the key begins (or ends, backward)
-              // where it was entered; the trail tells it to the keys around.
+              // A group set last at its end at the depth of the key, entered
+              // there before the key, begins (or ends, backward) where it was
+              // entered, as at its end; the others get their ranges. The trail
+              // tells the keys around how each was set: a range replayed is
+              // not entered at the depth (where it was entered stays).
               const size_t* g = st->memo.values + st->memo.replay + 3 * i;
               uint32_t n = (uint32_t)(g[0] >> 2);
               if ((g[0] & 1) != 0) {
-                size_t backward = (g[0] >> 1) & 1;
-                PUSH_TRAIL(INK_TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], backward);
+                bool backward = (g[0] & 2) != 0;
+                size_t how = backward ? INK_TRAIL_SET_BACKWARD : INK_TRAIL_SET_FORWARD;
+                PUSH_TRAIL(INK_TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], how);
                 caps[2 * n] = backward ? g[1] : FRAME(starts)[n];
                 caps[2 * n + 1] = backward ? FRAME(starts)[n] : g[2];
               } else {
-                PUSH_TRAIL(INK_TRAIL_CAPTURE_ENTER, n, caps[2 * n], caps[2 * n + 1], FRAME(starts)[n]);
+                PUSH_TRAIL(INK_TRAIL_CAPTURE, n, caps[2 * n], caps[2 * n + 1], INK_TRAIL_SET_REPLAYED);
                 caps[2 * n] = g[1];
                 caps[2 * n + 1] = g[2];
               }
