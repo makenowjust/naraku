@@ -397,6 +397,7 @@ typedef enum {
   NK_CLASS_EXPR_POSIX_CLASS,
   NK_CLASS_EXPR_CHAR_PROP,
   NK_CLASS_EXPR_CHAR_NAME,
+  NK_CLASS_EXPR_STRING,
   NK_CLASS_EXPR_UNION,
   NK_CLASS_EXPR_INTERSECTION,
   NK_CLASS_EXPR_DIFFERENCE,
@@ -414,11 +415,12 @@ leaves are the items, and the inner nodes are the operations.
 - `NK_CLASS_EXPR_POSIX_CLASS` = 3
 - `NK_CLASS_EXPR_CHAR_PROP` = 4
 - `NK_CLASS_EXPR_CHAR_NAME` = 5
-- `NK_CLASS_EXPR_UNION` = 6
-- `NK_CLASS_EXPR_INTERSECTION` = 7
-- `NK_CLASS_EXPR_DIFFERENCE` = 8
-- `NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE` = 9
-- `NK_CLASS_EXPR_COMPLEMENT` = 10
+- `NK_CLASS_EXPR_STRING` = 6
+- `NK_CLASS_EXPR_UNION` = 7
+- `NK_CLASS_EXPR_INTERSECTION` = 8
+- `NK_CLASS_EXPR_DIFFERENCE` = 9
+- `NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE` = 10
+- `NK_CLASS_EXPR_COMPLEMENT` = 11
 
 ## `nk_class_expr_t`
 
@@ -485,11 +487,34 @@ the brackets (`[a[bc]]` is `UNION(a, UNION(b, c))`, the second union
 spanning `[bc]`); a negated one is a `COMPLEMENT` spanning the brackets.
 `\P{...}`, `\W` and `[:^alpha:]` are leaves with `is_positive` false.
 
+Under `(*string_escapes)`, a class has strings (`STRING`):
+
+- `\u{...}` and `\x{...}` of two or more codes are a string of them, each
+  code a `CODE` spanning its part of the escape (`[a\u{61 62}]` is
+  `UNION(a, STRING(a, b))`, the string spanning `\u{61 62}`, its codes
+  `\u{61` and ` 62}`). An escape of one code is a `CODE`.
+- `\q{...}` is the `UNION` of its alternatives, spanning `\q{...}`. An
+  alternative of one character is the character (a `CODE` or a
+  `CHAR_NAME`), and the others are a `STRING` of the characters, spanning
+  them: an empty one is a `STRING` of no children, spanning nothing where it
+  ends (at `|` or `}`). An escape of codes in it gives all of them, and a
+  name one piece (`\q{\u{61 62}c|\N{...}}` is
+  `UNION(STRING(a, b, c), CHAR_NAME)`). One alternative alone is itself,
+  spanning `\q{...}` as a nested class (`\q{a}` is a `CODE`, `\q{}` an empty
+  `STRING`).
+- A named character sequence is a `CHAR_NAME`, as the other names.
+
+A string is not an end of a range, nor is `\q{...}`, even of one character
+(`NK_ERR_INVALID_CHAR_CLASS_RANGE`).
+
 The names of `\p{...}` and `\N{...}` are left as they are written: what they
 name (a property of characters or of strings, a character or a named
 character sequence), whether the charset has it, and whether a negated set
-may have strings (e.g., `[^\p{RGI_Emoji}]`, or `[^ß]` under `i`, whose case
-folding makes a string) are decided by the meaning of the matching.
+may have strings (e.g., `[^\p{RGI_Emoji}]`, `[^\q{ab}]`, or `[^ß]` under
+`i`, whose case folding makes a string) are decided by the meaning of the
+matching, as are the order in which a class with strings tries its
+characters and strings (by `class_sets` of the class) and what a named
+character sequence at an end of a range is.
 
 ## `struct nk_char_class_node`
 

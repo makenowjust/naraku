@@ -454,6 +454,8 @@ static const char* class_expr_type_name(nk_class_expr_type_t type) {
       return "char_prop";
     case NK_CLASS_EXPR_CHAR_NAME:
       return "char_name";
+    case NK_CLASS_EXPR_STRING:
+      return "string";
     case NK_CLASS_EXPR_UNION:
       return "union";
     case NK_CLASS_EXPR_INTERSECTION:
@@ -507,6 +509,7 @@ static VALUE class_expr_to_h(const nk_class_expr_t* expr) {
     case NK_CLASS_EXPR_CHAR_NAME:
       SET(h, "name", pbuf_to_str(&expr->data.char_name.name_buf));
       break;
+    case NK_CLASS_EXPR_STRING:
     case NK_CLASS_EXPR_UNION:
     case NK_CLASS_EXPR_INTERSECTION:
     case NK_CLASS_EXPR_DIFFERENCE:

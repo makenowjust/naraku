@@ -516,6 +516,8 @@ class ParserTest < Minitest::Test
   #
   # ========================================================================
 
+  def spans_of(*exprs) = exprs.map { it.values_at(:span_offset, :span_length) }
+
   # The codes of one `\u{...}` or `\x{...}` are one literal, which a quantifier
   # repeats as a whole.
   def test_string_escape_is_one_literal
@@ -542,6 +544,106 @@ class ParserTest < Minitest::Test
     assert_parse_error('(*string_escapes)\x{61 110000}+', 'code point is out of range', offset: 23, length: 6)
     assert_parse_error('(*string_escapes)\u{61 62', 'unterminated escape sequence of codes', offset: 17, length: 3)
     assert_parse_error('(*string_escapes)\u{61 G}', 'invalid hexadecimal digit in escape sequence', offset: 23, length: 1)
+    assert_parse_error('(*string_escapes)[\u{61 D800}]', 'invalid code point', offset: 24, length: 4)
+    assert_parse_error('(*string_escapes)[\q{\x{61 110000}}]', 'code point is out of range', offset: 27, length: 6)
+  end
+
+  # In a class, the codes of one `\u{...}` or `\x{...}` are a string of
+  # them, each spanning its part of the escape.
+  def test_string_items_in_char_class
+    assert_equal [:union, 'a', [:string, 'a', 'b']], class_sexp(parse('(*string_escapes)[a\u{61 62}]'))
+    expr = parse('(*string_escapes)[\u{61 62}]')[:expr]
+    assert_equal [:string, 'a', 'b'], class_sexp(expr)
+    assert_equal [[18, 9], [18, 6], [24, 3]], spans_of(expr, *expr[:children])
+    assert_equal [:union, [:string, 'a', 'b', 'c'], [:string, 'a', 'b']],
+                 class_sexp(parse('(*string_escapes)[\x{61 62 63}\u{61 62}]'))
+    assert_equal [:string, 'a', 'b'], class_sexp(parse('[\u{61 62}]', string_escapes: true))
+    # One code is a character.
+    assert_equal 'a', class_sexp(parse('(*string_escapes)[\u{ 61 }]'))
+    # Without the switch, each code is an item.
+    assert_equal [:union, 'a', [:range, 'b', 'z']], class_sexp(parse('[\u{61 62}-z]'))
+    # The negation and the operations are left to the meaning of the matching.
+    assert_equal [:complement, [:string, 'a', 'b']], class_sexp(parse('(*string_escapes)[^\u{61 62}]'))
+    assert_equal [:intersection, [:string, 'a', 'b'], 'c'], class_sexp(parse('(*string_escapes)[\u{61 62}&&c]'))
+    # A named character sequence is a name.
+    assert_equal [:union, 'a', [:char_name, 'KEYCAP NUMBER SIGN']],
+                 class_sexp(parse('(*character_names)(*string_escapes)[a\N{KEYCAP NUMBER SIGN}]'))
+  end
+
+  # `\q{...}` is the union of its alternatives, each a string of its
+  # characters (a character if it has one).
+  def test_string_disjunction
+    expr = parse('(*string_escapes)[\q{ab|c|}]')[:expr]
+    assert_equal [:union, [:string, 'a', 'b'], 'c', [:string]], class_sexp(expr)
+    assert_equal [[18, 9], [21, 2], [24, 1], [26, 0]], spans_of(expr, *expr[:children])
+    # An alternative alone is itself, spanning `\q{...}`.
+    assert_equal([['a', 18, 5]], [parse('(*string_escapes)[\q{a}]')[:expr]].map { [class_sexp(it), *spans_of(it)[0]] })
+    assert_equal([[[:string], 18, 4]], [parse('(*string_escapes)[\q{}]')[:expr]].map { [class_sexp(it), *spans_of(it)[0]] })
+    assert_equal([[[:string, 'a', 'b'], 18, 6]],
+                 [parse('(*string_escapes)[\q{ab}]')[:expr]].map { [class_sexp(it), *spans_of(it)[0]] })
+    assert_equal [:union, 'x', [:union, [:string], 'a']], class_sexp(parse('(*string_escapes)[x\q{|a}]'))
+    # The characters but `\`, `|` and `}` are themselves.
+    assert_equal [:string, '[', 'a', '-', ']', ' ', '&', '&'], class_sexp(parse('(*string_escapes)[\q{[a-] &&}]'))
+    assert_equal [:string, 'a', ' ', 'b'], class_sexp(parse('(*string_escapes)[\q{a b}]', is_extended_mode: true))
+    # The escapes of characters, also of `|`, `}` and `\`.
+    assert_equal [:union, [:string, 'a', '|', 'b'], '}', '\\'], class_sexp(parse('(*string_escapes)[\q{a\|b|\}|\\\\}]'))
+    assert_equal [:union, [:string, 'a', 'b', 'c'], 'A'], class_sexp(parse('(*string_escapes)[\q{\u{61 62}c|\x41}]'))
+    assert_equal [:string, 'a', 'b'], class_sexp(parse("(*string_escapes)[\\q{a\\\nb}]"))
+    assert_equal [:string, [:char_name, 'KEYCAP NUMBER SIGN'], '!'],
+                 class_sexp(parse('(*character_names)(*string_escapes)[\q{\N{KEYCAP NUMBER SIGN}!}]'))
+    # In the operations and the negation.
+    assert_equal [:intersection, [:union, [:string, 'a', 'b'], 'c'], [:union, [:string, 'a', 'b'], 'd']],
+                 class_sexp(parse('(*string_escapes)[\q{ab|c}&&\q{ab|d}]'))
+    assert_equal [:complement, [:string]], class_sexp(parse('(*string_escapes)[^\q{}]'))
+    # Not an unknown escape under `(*strict_escapes)`.
+    assert_equal [:string, 'a', 'b'], class_sexp(parse('(*strict_escapes)(*string_escapes)[\q{ab}]'))
+  end
+
+  # `\q` is an unknown escape outside a class, in a class without the switch,
+  # and without `{`.
+  def test_unknown_escape_q
+    assert_equal 'q{ab}', parse('(*string_escapes)\q{ab}')[:buf]
+    assert_equal [:union, 'q', '{', 'a', 'b', '}'], class_sexp(parse('[\q{ab}]'))
+    assert_equal 'q', class_sexp(parse('(*string_escapes)[\q]'))
+    assert_equal [:union, 'q', 'a'], class_sexp(parse('(*string_escapes)[\qa]'))
+    assert_equal [:string, 'a', 'q'], class_sexp(parse('(*string_escapes)[\q{a\q}]'))
+    assert_parse_error('(*strict_escapes)(*string_escapes)\q{ab}', 'unknown escape sequence', offset: 34, length: 2)
+    assert_parse_error('(*strict_escapes)[\q{ab}]', 'unknown escape sequence', offset: 18, length: 2)
+    assert_parse_error('(*strict_escapes)(*string_escapes)[\q]', 'unknown escape sequence', offset: 35, length: 2)
+  end
+
+  # A string is not an end of a range, nor is `\q{...}` of one character. What
+  # a name is, is decided after parsing.
+  def test_strings_are_not_range_ends
+    message = 'invalid character class range'
+    assert_parse_error('(*string_escapes)[\u{61 62}-z]', message, offset: 18, length: 9)
+    assert_parse_error('(*string_escapes)[a-\u{61 62}]', message, offset: 20, length: 9)
+    assert_parse_error('(*string_escapes)[\q{ab}-z]', message, offset: 18, length: 6)
+    assert_parse_error('(*string_escapes)[\q{a}-z]', message, offset: 18, length: 5)
+    assert_parse_error('(*string_escapes)[a-\q{b}]', message, offset: 20, length: 5)
+    assert_equal [:range, 'KEYCAP NUMBER SIGN', 'z'],
+                 class_sexp(parse('(*character_names)(*string_escapes)[\N{KEYCAP NUMBER SIGN}-z]'))
+  end
+
+  def test_string_disjunction_errors
+    unterminated = 'unterminated string disjunction \q{...}'
+    assert_parse_error('(*string_escapes)[\q{ab]', unterminated, offset: 18, length: 3)
+    assert_parse_error('(*string_escapes)[a\q{', unterminated, offset: 19, length: 3)
+    set = 'escape of a set in string disjunction \q{...}'
+    assert_parse_error('(*string_escapes)[\q{a\d}]', set, offset: 22, length: 2)
+    assert_parse_error('(*string_escapes)[\q{\p{L}}]', set, offset: 21, length: 5)
+    assert_parse_error('(*string_escapes)[\q{a\q{b}}]', set, offset: 22, length: 3)
+    assert_parse_error('(*string_escapes)[\q{a\\', 'incomplete escape sequence', offset: 22, length: 1)
+  end
+
+  def test_light_parser_reads_on_in_string_disjunction
+    set = 'escape of a set in string disjunction \q{...}'
+    assert_equal [[set, '\d'], [set, '\p{L}']], light_errors('(*string_escapes)[\q{\d|a\p{L}}]')
+    assert_equal [[set, '\q{'], ['invalid character class range', '\q{a}']],
+                 light_errors('(*string_escapes)[\q{\q{b}}\q{a}-z]')
+    # In the order of their places.
+    assert_equal [['invalid character class range', '\u{D800 62}'], ['invalid code point', 'D800']],
+                 light_errors('(*string_escapes)[\u{D800 62}-z]')
   end
 
   # ========================================================================

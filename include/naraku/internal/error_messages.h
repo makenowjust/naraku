@@ -102,6 +102,8 @@
   X(NK_ERR_INVALID_CHAR_NAME_IN_PATTERN, "invalid character name")                                           \
   X(NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN, "character name not in the encoding")                       \
   X(NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN, "unsupported character name")                                   \
+  X(NK_ERR_UNTERMINATED_STRING_DISJUNCTION, "unterminated string disjunction \\q{...}")                      \
+  X(NK_ERR_SET_IN_STRING_DISJUNCTION, "escape of a set in string disjunction \\q{...}")                      \
   /* Limits: */                                                                                              \
   X(NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER, "number in quantifier is too large")                              \
   X(NK_ERR_TOO_MANY_CAPTURE_GROUPS, "too many capture groups")                                               \
