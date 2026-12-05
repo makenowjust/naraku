@@ -11,10 +11,22 @@
 
 static VALUE naraku_cProgram;
 
+// A program with its matching state, and for the tests: the limits of the
+// matchings of the state if it has its own (`has_limits`), a fake clock (the
+// time `clock_now`, which goes on by `clock_step` at each of the
+// `clock_calls`), and an interrupt check that stops the matchings after
+// `interrupt_after` of the `interrupt_calls`.
 typedef struct {
   ink_program_t* prog;
   ink_matching_state_t* state;
   VALUE enc;
+  nk_match_limits_t limits;
+  bool has_limits;
+  uint64_t clock_now;
+  uint64_t clock_step;
+  size_t clock_calls;
+  size_t interrupt_after;
+  size_t interrupt_calls;
 } program_t;
 
 static void program_mark(void* ptr) {
@@ -52,6 +64,48 @@ static program_t* program_get(VALUE obj) {
 
 // The limit of the steps of a search by a program.
 #define STEP_LIMIT ((size_t)100000000)
+
+// The keys of the Hashes of the limits of the matchings, by their fields.
+#define MATCH_LIMIT_FIELDS(X) \
+  X(max_match_steps)          \
+  X(max_match_stack_size)     \
+  X(max_memo_table_size)      \
+  X(max_dfa_cache_size)
+
+// Sets the limit of the key `key` of a Hash to `value` in the limits `arg`.
+static int set_match_limit(VALUE key, VALUE value, VALUE arg) {
+  nk_match_limits_t* limits = (nk_match_limits_t*)arg;
+  Check_Type(key, T_SYMBOL);
+  ID id = SYM2ID(key);
+#define SET_FIELD(name)              \
+  if (id == rb_intern(#name)) {      \
+    limits->name = NUM2SIZET(value); \
+    return ST_CONTINUE;              \
+  }
+  MATCH_LIMIT_FIELDS(SET_FIELD)
+#undef SET_FIELD
+  if (id == rb_intern("match_timeout_ns")) {
+    limits->match_timeout_ns = NUM2ULL(value);
+    return ST_CONTINUE;
+  }
+  rb_raise(rb_eArgError, "unknown limit of the matchings: %" PRIsVALUE, key);
+}
+
+// The limits `*limits` with those of the Hash `hash` in their place.
+static void merge_match_limits(nk_match_limits_t* limits, VALUE hash) {
+  Check_Type(hash, T_HASH);
+  rb_hash_foreach(hash, set_match_limit, (VALUE)limits);
+}
+
+// The limits as a Hash.
+static VALUE match_limits_hash(const nk_match_limits_t* limits) {
+  VALUE hash = rb_hash_new();
+#define PUT_FIELD(name) rb_hash_aset(hash, ID2SYM(rb_intern(#name)), SIZET2NUM(limits->name));
+  MATCH_LIMIT_FIELDS(PUT_FIELD)
+#undef PUT_FIELD
+  rb_hash_aset(hash, ID2SYM(rb_intern("match_timeout_ns")), ULL2NUM(limits->match_timeout_ns));
+  return hash;
+}
 
 static uint32_t to_u32(VALUE v) {
   unsigned long n = NUM2ULONG(v);
@@ -95,7 +149,7 @@ static void nfa_states_of(VALUE values, ink_nfa_state_t* states, size_t n) {
 
 // `Naraku::Program.new(enc, insns, strs, fold_strs, folds, sets, group_lists,
 // repeats, num_atomics, num_looks, num_shortest_matches, num_captures, memo,
-// prefilter, nfa)`: `insns` is the opcodes and the three operands of each
+// prefilter, nfa, match_limits)`: `insns` is the opcodes and the three operands of each
 // instruction in a row, `strs` the strings
 // (Strings), `fold_strs` the codes of the strings after the case folding
 // (Arrays), `folds` the case foldings (`[charset mode, mode, locale]`, as the
@@ -117,8 +171,10 @@ static void nfa_states_of(VALUE values, ink_nfa_state_t* states, size_t n) {
 // kind, the argument, the next state and the other one in a row (no reverse
 // states for none), and the alphabet `[num_classes, invalid, end,
 // final_newline, ranges]` (the first and the last codes and the class of
-// each range in a row), or `nil` for none.
-static VALUE program_initialize(
+// each range in a row), or `nil` for none. `match_limits` is the limits of
+// the matchings by the program that are not the defaults, a Hash by the
+// names of the fields of `nk_match_limits_t` (`nil` for none).
+static VALUE program_init(
   VALUE self,
   VALUE enc,
   VALUE insns,
@@ -134,7 +190,8 @@ static VALUE program_initialize(
   VALUE num_captures,
   VALUE memo,
   VALUE prefilter,
-  VALUE nfa
+  VALUE nfa,
+  VALUE match_limits
 ) {
   program_t* data = (program_t*)rb_check_typeddata(self, &program_type);
   if (data->prog != NULL) {
@@ -371,6 +428,9 @@ static VALUE program_initialize(
   // stops with an error: the stacks have their limit by default.
   nk_match_limits_t limits = nk_match_limits_default();
   limits.max_match_steps = STEP_LIMIT;
+  if (!NIL_P(match_limits)) {
+    merge_match_limits(&limits, match_limits);
+  }
   desc.match_limits = &limits;
   ink_program_t* prog;
   nk_error_t err = ink_program_new(encoding, &desc, &prog);
@@ -401,6 +461,32 @@ static VALUE program_initialize(
   data->state = state;
   RB_OBJ_WRITE(self, &data->enc, enc);
   return self;
+}
+
+// `program_init` with its arguments in an array: a method takes at most 15
+// of its own.
+/* :nodoc: */
+static VALUE program_initialize(int argc, VALUE* argv, VALUE self) {
+  rb_check_arity(argc, 16, 16);
+  return program_init(
+    self,
+    argv[0],
+    argv[1],
+    argv[2],
+    argv[3],
+    argv[4],
+    argv[5],
+    argv[6],
+    argv[7],
+    argv[8],
+    argv[9],
+    argv[10],
+    argv[11],
+    argv[12],
+    argv[13],
+    argv[14],
+    argv[15]
+  );
 }
 
 typedef nk_error_t (*matching_fn)(
@@ -527,17 +613,120 @@ static VALUE program_set_engine(VALUE self, VALUE engine) {
   return engine;
 }
 
+// The limits of the matchings by the program that the state has of its own,
+// from those it has now (or those of the program).
+static nk_match_limits_t* own_match_limits(program_t* data) {
+  if (!data->has_limits) {
+    data->limits = *ink_program_match_limits(data->prog);
+    data->has_limits = true;
+  }
+  return &data->limits;
+}
+
 // `Naraku::Program#dfa_cache_size = bytes`: the limit of the memory of the
 // states of each DFA (`max_dfa_cache_size`, for the tests).
 /* :nodoc: */
 static VALUE program_set_dfa_cache_size(VALUE self, VALUE bytes) {
   program_t* data = program_get(self);
-  nk_match_limits_t limits = *ink_program_match_limits(data->prog);
-  limits.max_dfa_cache_size = NUM2SIZET(bytes);
-  ink_matching_state_set_match_limits(data->state, &limits);
+  nk_match_limits_t* limits = own_match_limits(data);
+  limits->max_dfa_cache_size = NUM2SIZET(bytes);
+  ink_matching_state_set_match_limits(data->state, limits);
   return bytes;
 }
 
+// `Naraku::Program#match_limits = limits`: the limits of the matchings, those
+// of the program with those of the Hash `limits` (as in `new`) in their
+// place, or those of the program for `nil` (for the tests).
+/* :nodoc: */
+static VALUE program_set_match_limits(VALUE self, VALUE limits) {
+  program_t* data = program_get(self);
+  if (NIL_P(limits)) {
+    data->has_limits = false;
+    ink_matching_state_set_match_limits(data->state, NULL);
+    return limits;
+  }
+  nk_match_limits_t merged = *ink_program_match_limits(data->prog);
+  merge_match_limits(&merged, limits);
+  data->limits = merged;
+  data->has_limits = true;
+  ink_matching_state_set_match_limits(data->state, &data->limits);
+  return limits;
+}
+
+/*
+ * call-seq:
+ *   match_limits -> hash
+ *
+ * The limits of the matchings that the program keeps, as a Hash by the names
+ * of the fields of `nk_match_limits_t`.
+ */
+static VALUE program_match_limits(VALUE self) {
+  return match_limits_hash(ink_program_match_limits(program_get(self)->prog));
+}
+
+// The fake clock of the tests: the time goes on by the step at each call.
+static uint64_t fake_clock(void* user_data) {
+  program_t* data = (program_t*)user_data;
+  data->clock_calls++;
+  uint64_t now = data->clock_now;
+  data->clock_now += data->clock_step;
+  return now;
+}
+
+// `Naraku::Program#clock_step = ns`: the matchings read a fake clock whose
+// time goes on by `ns` nanoseconds at each call, so that a timeout comes
+// after a number of the check points, whatever the speed; no clock for
+// `nil`. The calls are counted from 0 again (for the tests).
+static VALUE program_set_clock_step(VALUE self, VALUE ns) {
+  program_t* data = program_get(self);
+  data->clock_calls = 0;
+  if (NIL_P(ns)) {
+    ink_matching_state_set_clock(data->state, NULL, NULL);
+    return ns;
+  }
+  data->clock_step = NUM2ULL(ns);
+  ink_matching_state_set_clock(data->state, fake_clock, data);
+  return ns;
+}
+
+// `Naraku::Program#clock_calls`: the calls of the fake clock since its step
+// was set.
+/* :nodoc: */
+static VALUE program_clock_calls(VALUE self) {
+  return SIZET2NUM(program_get(self)->clock_calls);
+}
+
+// The interrupt check of the tests: stops the matchings after a number of the
+// calls.
+static bool counted_interrupt(void* user_data) {
+  program_t* data = (program_t*)user_data;
+  return ++data->interrupt_calls > data->interrupt_after;
+}
+
+// `Naraku::Program#interrupt_after = n`: the matchings call an interrupt
+// check that stops them at each of its calls after the first `n` (counted
+// from 0 again); none for `nil` (for the tests).
+/* :nodoc: */
+static VALUE program_set_interrupt_after(VALUE self, VALUE n) {
+  program_t* data = program_get(self);
+  data->interrupt_calls = 0;
+  if (NIL_P(n)) {
+    ink_matching_state_set_interrupt_check(data->state, NULL, NULL);
+    return n;
+  }
+  data->interrupt_after = NUM2SIZET(n);
+  ink_matching_state_set_interrupt_check(data->state, counted_interrupt, data);
+  return n;
+}
+
+// `Naraku::Program#interrupt_calls`: the calls of the interrupt check since
+// it was set.
+/* :nodoc: */
+static VALUE program_interrupt_calls(VALUE self) {
+  return SIZET2NUM(program_get(self)->interrupt_calls);
+}
+
+/* Whether the program has an NFA, which the Pike VM and the DFA run. */
 static VALUE program_nfa_p(VALUE self) {
   return ink_program_has_nfa(program_get(self)->prog) ? Qtrue : Qfalse;
 }
@@ -623,13 +812,19 @@ void Init_naraku_engine(void) {
    */
   naraku_cProgram = rb_define_class_under(rb_mNaraku, "Program", rb_cObject);
   rb_define_alloc_func(naraku_cProgram, program_alloc);
-  rb_define_method(naraku_cProgram, "initialize", program_initialize, 15);
+  rb_define_method(naraku_cProgram, "initialize", program_initialize, -1);
   rb_define_method(naraku_cProgram, "memo_mode=", program_set_memo_mode, 1);
   rb_define_method(naraku_cProgram, "search", program_search, 3);
   rb_define_method(naraku_cProgram, "search_again", program_search_again, 3);
   rb_define_method(naraku_cProgram, "match_at", program_match_at, 3);
   rb_define_method(naraku_cProgram, "engine=", program_set_engine, 1);
   rb_define_method(naraku_cProgram, "dfa_cache_size=", program_set_dfa_cache_size, 1);
+  rb_define_method(naraku_cProgram, "match_limits=", program_set_match_limits, 1);
+  rb_define_method(naraku_cProgram, "match_limits", program_match_limits, 0);
+  rb_define_method(naraku_cProgram, "clock_step=", program_set_clock_step, 1);
+  rb_define_method(naraku_cProgram, "clock_calls", program_clock_calls, 0);
+  rb_define_method(naraku_cProgram, "interrupt_after=", program_set_interrupt_after, 1);
+  rb_define_method(naraku_cProgram, "interrupt_calls", program_interrupt_calls, 0);
   rb_define_method(naraku_cProgram, "nfa?", program_nfa_p, 0);
   rb_define_method(naraku_cProgram, "dfa?", program_dfa_p, 0);
   rb_define_method(naraku_cProgram, "num_captures", program_num_captures, 0);

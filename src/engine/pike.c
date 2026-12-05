@@ -461,7 +461,7 @@ static size_t try_after(pike_t* p, size_t pos) {
   if ((prog->prefilter.flags & INK_PREFILTER_ONCE) != 0) {
     return SIZE_MAX;
   }
-  size_t line = ink_next_line(prog, p->s, p->ascii, p->str, p->len, pos);
+  size_t line = ink_next_line(prog, &p->cursor, p->s, p->ascii, p->str, p->len, pos);
   return line == SIZE_MAX ? SIZE_MAX : next_try(p, line);
 }
 
@@ -486,6 +486,7 @@ static nk_error_t try_from(pike_t* p, int l, size_t pos) {
 nk_error_t ink_pike_search(
   const ink_program_t* prog,
   ink_pike_buffers_t* buf,
+  ink_check_t* check,
   size_t step_limit,
   size_t stack_limit,
   const uint8_t* str,
@@ -526,6 +527,7 @@ nk_error_t ink_pike_search(
     .step_limit = step_limit,
     .stamp = {0, 0},
     .count = {0, 0},
+    .cursor = {.check = check, .scan_left = INK_CHECK_SCAN_BYTES, .err = NK_SUCCESS},
     .by_classes = false,
     .range = 0,
   };
@@ -534,12 +536,12 @@ nk_error_t ink_pike_search(
   // from the current one that the prefilter lets through.
   size_t want = start;
   if (!anchored) {
-    if (!ink_prefilter_begin(prog, len, &p.cursor)) {
+    if (!ink_prefilter_begin(prog, len, check, &p.cursor)) {
       return NK_SUCCESS;
     }
     want = ink_prefilter_next(prog, s, p.ascii, str, len, start, begin_of_matching, &p.cursor);
     if (want == SIZE_MAX) {
-      return NK_SUCCESS;
+      return p.cursor.err;
     }
   }
   if ((err = prepare_classes(buf, prog, stack_limit, &p.by_classes)) != NK_SUCCESS) {
@@ -552,7 +554,25 @@ nk_error_t ink_pike_search(
   int cur = 0;
   clear_list(&p, cur);
   size_t pos = want;
+  // The bytes between two check points (`INK_CHECK_PIKE_WORK` divided by the
+  // states of the NFA and the slots of a thread, at least one), and the
+  // position of the next one (`SIZE_MAX` past the end). The scans of the
+  // prefilter check as they read.
+  size_t slots = num_slots > 0 ? num_slots : 1;
+  size_t interval = 1;
+  if (nfa->num_states < INK_CHECK_PIKE_WORK / slots) {
+    interval = INK_CHECK_PIKE_WORK / (nfa->num_states * slots);
+  }
+  size_t check_at = len - pos > interval ? pos + interval : SIZE_MAX;
   for (;;) {
+    // A check point, after the interval from the last one (or a jump of the
+    // prefilter past it).
+    if (pos >= check_at) {
+      if ((err = ink_check(check)) != NK_SUCCESS) {
+        return err;
+      }
+      check_at = len - pos > interval ? pos + interval : SIZE_MAX;
+    }
     // The thread tried from the position, after the others.
     if (!*matched) {
       if (want < pos) {
@@ -563,6 +583,10 @@ nk_error_t ink_pike_search(
           return err;
         }
         want = anchored ? SIZE_MAX : try_after(&p, pos);
+      }
+      // A check point that stopped a scan of the prefilter stops the search.
+      if (p.cursor.err != NK_SUCCESS) {
+        return p.cursor.err;
       }
     }
     // Without threads, the search goes on to the next try at once.

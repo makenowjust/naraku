@@ -7,6 +7,7 @@
 
 #include <naraku/common.h>
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -158,6 +159,22 @@ static inline nk_match_limits_t nk_match_limits_default(void) {
     .match_timeout_ns = NK_DEFAULT_MATCH_TIMEOUT_NS,
   };
 }
+
+/**
+ * Type of a clock of the host, for the timeout of the matchings
+ * (`match_timeout_ns` of `nk_match_limits_t`): returns the time of a
+ * monotonic clock in nanoseconds. `user_data` is the data given with it.
+ * Naraku reads no clock of its own.
+ */
+typedef uint64_t (*nk_clock_t)(void* user_data);
+
+/**
+ * Type of an interrupt check of the host, which a matching calls at its
+ * check points (where it reads the clock for its timeout): returns true to
+ * stop the matching, which then returns `NK_ERR_MATCH_INTERRUPTED`.
+ * `user_data` is the data given with it.
+ */
+typedef bool (*nk_interrupt_check_t)(void* user_data);
 
 #ifdef __cplusplus
 }

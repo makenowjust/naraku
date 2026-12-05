@@ -127,7 +127,7 @@ the pattern.
 
 - `NK_SUCCESS` = 0: No error.
 - `NK_ERR_MEMORY_ALLOCATION_FAILED` = 1: Memory cannot be allocated: the allocator fails, or the size overflows `size_t`.
-- `NK_ERR_MATCH_INTERRUPTED` = 2: The interrupt check of the host stopped a matching.
+- `NK_ERR_MATCH_INTERRUPTED` = 2: The interrupt check of the host (`nk_interrupt_check_t`) stopped a matching.
 - `NK_ERR_INTERNAL_ERROR` = 100: A state that Naraku does not expect (a bug of Naraku).
 - `NK_ERR_PARSER_BUG` = 101: A state that the parser does not expect (a bug of the parser).
 - `NK_ERR_INVALID_CASE_MAP_LOCALE` = 200: The locale of a case mapping is not a value of `nk_case_map_locale_t`.

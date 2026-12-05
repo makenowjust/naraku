@@ -9,6 +9,7 @@
 #include <naraku/encoding.h>
 #include <naraku/error.h>
 #include <naraku/internal/engine.h>
+#include <naraku/internal/engine_check.h>
 #include <naraku/internal/engine_nfa.h>
 
 #include <stdbool.h>
@@ -215,6 +216,8 @@ struct ink_matching_state {
    */
   size_t step_limit;
   size_t stack_limit;
+  /** The check points of the current matching, with the clock and the interrupt check of the state. */
+  ink_check_t check;
   /**
    * The boundaries of the grapheme clusters of the string of a matching, by
    * the charset of each mode: their caches, and the storage of each.

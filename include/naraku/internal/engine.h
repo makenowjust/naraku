@@ -688,9 +688,31 @@ void ink_matching_state_free(ink_matching_state_t* state);
  * instructions take a time bounded by the program and the string (or count
  * the steps they take), so that a search by any program ends under a limit
  * of the steps. The matchings by the automata count the states of the NFA
- * that they reach as steps.
+ * that they reach as steps. A matching that runs longer than
+ * `match_timeout_ns` by the clock of the state returns
+ * `NK_ERR_MATCH_TIMEOUT`.
  */
 void ink_matching_state_set_match_limits(ink_matching_state_t* state, const nk_match_limits_t* limits);
+
+/**
+ * Sets the clock of the host for the timeouts of the matchings by the state
+ * (none if NULL, by default: no timeout). A matching reads it at its check
+ * points, which come at intervals of its work in each engine (every loop of
+ * a program, and every scan of the string, reaches them): the first sets the
+ * deadline of the matching to the time plus the timeout, and one after the
+ * deadline stops the matching with `NK_ERR_MATCH_TIMEOUT`. A matching that
+ * ends before its first check point does not read the clock.
+ */
+void ink_matching_state_set_clock(ink_matching_state_t* state, nk_clock_t clock, void* user_data);
+
+/**
+ * Sets the interrupt check of the host for the matchings by the state (none
+ * if NULL, by default). A matching calls it at its check points (see
+ * `ink_matching_state_set_clock`), and stops with `NK_ERR_MATCH_INTERRUPTED`
+ * when it returns true. After a matching that stopped so (or at its
+ * timeout), the state can be used for the next matchings.
+ */
+void ink_matching_state_set_interrupt_check(ink_matching_state_t* state, nk_interrupt_check_t check, void* user_data);
 
 /** When the matchings by a state record and read the memo table. */
 typedef enum {

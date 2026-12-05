@@ -48,7 +48,7 @@ typedef enum nk_error {
 
   /** Memory cannot be allocated: the allocator fails, or the size overflows `size_t`. */
   NK_ERR_MEMORY_ALLOCATION_FAILED = 1,
-  /** The interrupt check of the host stopped a matching. */
+  /** The interrupt check of the host (`nk_interrupt_check_t`) stopped a matching. */
   NK_ERR_MATCH_INTERRUPTED = 2,
 
   // ============================================================================

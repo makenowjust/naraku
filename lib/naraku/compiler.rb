@@ -19,19 +19,22 @@ module Naraku
     # is a `Naraku::ParseError`; a construction that the compiler does not
     # have yet is a `NotImplementedError`. With `optimize: false`, the
     # program is made without the optimizations (for the tests that compare
-    # the matchings with and without them); the other options are those of
-    # `Lowering.new`.
+    # the matchings with and without them); `match_limits` is the limits of
+    # the matchings that the program keeps, a Hash by the names of the fields
+    # of `nk_match_limits_t` (`nil` for the defaults); the other options are
+    # those of `Lowering.new`.
     def self.compile(parser, tree, enc, **) = new(parser, enc, **).compile(tree)
 
-    def initialize(parser, enc, optimize: true, **options)
+    def initialize(parser, enc, optimize: true, match_limits: nil, **options)
       @parser = parser
       @enc = enc
       @optimize = optimize
+      @match_limits = match_limits
       @options = options
     end
 
     def compile(tree) # :nodoc:
-      Program.new(*Lowering.new(build(tree), optimize: @optimize, **@options).lower(@enc))
+      Program.new(*Lowering.new(build(tree), optimize: @optimize, **@options).lower(@enc), @match_limits)
     end
 
     # The IR of the tree (for the tests).

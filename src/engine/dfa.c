@@ -518,8 +518,9 @@ static int compare_states(const void* a, const void* b) {
   return x < y ? -1 : x > y;
 }
 
-// A search: its string, the steps it took and their limit, and where it is
-// in the prefilter.
+// A search: its string, the steps it took and their limit, its check points
+// with the states of the NFA that the transitions may reach before the next
+// one, and where it is in the prefilter.
 typedef struct {
   const uint8_t* str;
   size_t len;
@@ -529,6 +530,8 @@ typedef struct {
   bool sync;
   size_t steps;
   size_t step_limit;
+  ink_check_t* check;
+  size_t states_left;
   size_t begin_of_matching;
   ink_prefilter_cursor_t cursor;
   // The range of the alphabet where the last code out of ASCII was.
@@ -564,6 +567,13 @@ transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, ui
       d->marks[s] = stamp;
       if (++x->steps > x->step_limit) {
         return NK_ERR_MATCH_STEP_LIMIT_EXCEEDED;
+      }
+      if (--x->states_left == 0) {
+        x->states_left = INK_CHECK_DFA_BYTES;
+        nk_error_t err = ink_check(x->check);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
       }
       const ink_nfa_state_t* ns = &states[s];
       switch (ns->op) {
@@ -720,6 +730,12 @@ static size_t skip(const ink_program_t* prog, search_t* x, size_t pos) {
   return ink_prefilter_next_try(prog, x->s, x->ascii, x->str, x->len, pos, x->begin_of_matching, &x->cursor);
 }
 
+// The position of the next check point of a search that reads forward from
+// `pos`: after `INK_CHECK_DFA_BYTES`, or `SIZE_MAX` past the end.
+static inline size_t next_check(const search_t* x, size_t pos) {
+  return x->len - pos > INK_CHECK_DFA_BYTES ? pos + INK_CHECK_DFA_BYTES : SIZE_MAX;
+}
+
 // The end of the first match from `start` by the forward DFA, in `*end`
 // (`SIZE_MAX` for none).
 static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, bool anchored, size_t* end, bool* fits) {
@@ -751,9 +767,18 @@ static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, bool anchored
   // (the last one may be the newline that ends the string).
   size_t fast_end = x->ascii && len > 0 ? len - 1 : 0;
   size_t pos = start;
+  size_t check_at = next_check(x, pos);
   for (;;) {
-    // A transition not made yet has the bits of the special ones.
-    while (pos < fast_end && str[pos] < 0x80) {
+    if (pos >= check_at) {
+      if ((err = ink_check(x->check)) != NK_SUCCESS) {
+        return err;
+      }
+      check_at = next_check(x, pos);
+    }
+    // A transition not made yet has the bits of the special ones. The loop
+    // stops at the check point too.
+    size_t stop = fast_end < check_at ? fast_end : check_at;
+    while (pos < stop && str[pos] < 0x80) {
       uint32_t t = trans[cur + ascii_classes[str[pos]]];
       if ((t & T_SPECIAL) != 0) {
         break;
@@ -793,7 +818,7 @@ static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, bool anchored
       // through, with the context of the character before it.
       size_t next = skip(prog, x, pos);
       if (next == SIZE_MAX) {
-        return NK_SUCCESS;
+        return x->cursor.err;
       }
       d->skipped += next - pos;
       if (++d->skip_count == SKIPS_CHECKED) {
@@ -837,12 +862,22 @@ static nk_error_t backward(ink_dfa_t* d, search_t* x, size_t start, size_t end, 
   const uint16_t* ascii_classes = prog->ascii_classes;
   size_t pos = end;
   *begin = SIZE_MAX;
+  // The position below which the search reads after its next check point (0
+  // for none, as `INK_CHECK_DFA_BYTES` from `pos` would be below `start`).
+  size_t check_at = pos - start > INK_CHECK_DFA_BYTES ? pos - INK_CHECK_DFA_BYTES : 0;
   for (;;) {
+    if (pos < check_at) {
+      if ((err = ink_check(x->check)) != NK_SUCCESS) {
+        return err;
+      }
+      check_at = pos - start > INK_CHECK_DFA_BYTES ? pos - INK_CHECK_DFA_BYTES : 0;
+    }
     // An ASCII byte is a character of its own (the scheme is
     // self-synchronizing), but the last one may be the newline that ends the
-    // string.
+    // string. The loop stops at the check point too.
     if (x->ascii) {
-      while (pos > start && pos < len && str[pos - 1] < 0x80) {
+      size_t stop = start > check_at ? start : check_at;
+      while (pos > stop && pos < len && str[pos - 1] < 0x80) {
         uint32_t t = trans[cur + ascii_classes[str[pos - 1]]];
         if ((t & T_SPECIAL) != 0) {
           break;
@@ -889,6 +924,7 @@ nk_error_t ink_dfa_search(
   const ink_program_t* prog,
   ink_dfa_t* fwd,
   ink_dfa_t* rev,
+  ink_check_t* check,
   size_t step_limit,
   size_t cache_limit,
   const uint8_t* str,
@@ -923,19 +959,22 @@ nk_error_t ink_dfa_search(
     .sync = (flags & NK_SCHEME_FLAG_SELF_SYNC) != 0,
     .steps = 0,
     .step_limit = step_limit,
+    .check = check,
+    .states_left = INK_CHECK_DFA_BYTES,
     .begin_of_matching = begin_of_matching,
+    .cursor = {.check = check, .scan_left = INK_CHECK_SCAN_BYTES, .err = NK_SUCCESS},
     .range = 0,
   };
   // The first position that the prefilter lets through (a match begins at
   // or after it).
   if (!anchored) {
     size_t first = SIZE_MAX;
-    if (ink_prefilter_begin(prog, len, &x.cursor)) {
+    if (ink_prefilter_begin(prog, len, check, &x.cursor)) {
       first = ink_prefilter_next(prog, s, x.ascii, str, len, start, begin_of_matching, &x.cursor);
     }
     if (first == SIZE_MAX) {
       *result = INK_DFA_NO_MATCH;
-      return NK_SUCCESS;
+      return x.cursor.err;
     }
     start = first;
   }

@@ -37,14 +37,41 @@ void ink_matching_state_set_match_limits(ink_matching_state_t* state, const nk_m
   }
 }
 
+void ink_matching_state_set_clock(ink_matching_state_t* state, nk_clock_t clock, void* user_data) {
+  state->check.clock = clock;
+  state->check.clock_data = user_data;
+}
+
+void ink_matching_state_set_interrupt_check(ink_matching_state_t* state, nk_interrupt_check_t check, void* user_data) {
+  state->check.interrupt_check = check;
+  state->check.interrupt_data = user_data;
+}
+
 // Begins a matching by `prog`: with the limits of the state, or those of the
-// program.
+// program, and no deadline yet.
 static void begin_matching(const ink_program_t* prog, ink_matching_state_t* state) {
   const nk_match_limits_t* limits = state->has_limits ? &state->limits : &prog->match_limits;
   state->step_limit = limits->max_match_steps;
   state->stack_limit = limits->max_match_stack_size;
   state->memo.limit = limits->max_memo_table_size;
   state->dfa_limit = limits->max_dfa_cache_size;
+  ink_check_begin(&state->check, limits->match_timeout_ns);
+}
+
+nk_error_t ink_check(ink_check_t* check) {
+  if (check->interrupt_check != NULL && check->interrupt_check(check->interrupt_data)) {
+    return NK_ERR_MATCH_INTERRUPTED;
+  }
+  if (check->clock == NULL || check->timeout_ns == 0) {
+    return NK_SUCCESS;
+  }
+  uint64_t now = check->clock(check->clock_data);
+  if (!check->has_deadline) {
+    check->deadline = now > UINT64_MAX - check->timeout_ns ? UINT64_MAX : now + check->timeout_ns;
+    check->has_deadline = true;
+    return NK_SUCCESS;
+  }
+  return now > check->deadline ? NK_ERR_MATCH_TIMEOUT : NK_SUCCESS;
 }
 
 void ink_matching_state_set_memo_mode(ink_matching_state_t* state, ink_memo_mode_t mode) {
@@ -148,6 +175,7 @@ static nk_error_t dfa_search(
     prog,
     &state->dfas[0],
     &state->dfas[1],
+    &state->check,
     state->step_limit,
     state->dfa_limit,
     str,
@@ -196,6 +224,7 @@ nk_error_t ink_match_at(
     return ink_pike_search(
       prog,
       &state->pike,
+      &state->check,
       state->step_limit,
       state->stack_limit,
       str,
@@ -234,6 +263,7 @@ static nk_error_t search(
     return ink_pike_search(
       prog,
       &state->pike,
+      &state->check,
       state->step_limit,
       state->stack_limit,
       str,

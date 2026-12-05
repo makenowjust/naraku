@@ -242,14 +242,32 @@ grapheme_cache(ink_matching_state_t* st, nk_charset_mode_t m, size_t len, bool* 
 //
 // ============================================================================
 
+// The bytes that a comparison of the `m` bytes of `a` and `b` that failed
+// read: up to the end of the block of 64 bytes where they differ (found by
+// comparing them again).
+static size_t ref_compared(const uint8_t* a, const uint8_t* b, size_t m) {
+  size_t done = 0;
+  while (m - done > 64 && memcmp(a + done, b + done, 64) == 0) {
+    done += 64;
+  }
+  return m - done > 64 ? done + 64 : m;
+}
+
 // Reads at `*pos` the string from `begin` to `end` (a group), and moves
-// `*pos` after it; returns whether it is there. In any program, a group may
-// end before it begins: then it is read as a long string, which is not there.
-static inline bool read_ref(const uint8_t* str, size_t len, size_t begin, size_t end, size_t* pos) {
+// `*pos` after it; returns whether it is there, and the bytes it compared in
+// `*read`. In any program, a group may end before it begins: then it is read
+// as a long string, which is not there.
+static inline bool read_ref(const uint8_t* str, size_t len, size_t begin, size_t end, size_t* pos, size_t* read) {
   size_t m = end - begin;
-  if (len - *pos < m || memcmp(str + *pos, str + begin, m) != 0) {
+  if (len - *pos < m) {
+    *read = 0;
     return false;
   }
+  if (memcmp(str + *pos, str + begin, m) != 0) {
+    *read = ref_compared(str + *pos, str + begin, m);
+    return false;
+  }
+  *read = m;
   *pos += m;
   return true;
 }
@@ -263,13 +281,20 @@ static inline bool read_ref_back(
   size_t len,
   size_t begin,
   size_t end,
-  size_t* pos
+  size_t* pos,
+  size_t* read
 ) {
   size_t m = end - begin;
-  if (
-    *pos < m || memcmp(str + *pos - m, str + begin, m) != 0 ||
-    (m != 0 && !back_bytes_aligned && nk_scheme_char_head_inline(s, str, len, *pos - m) != *pos - m)
-  ) {
+  if (*pos < m) {
+    *read = 0;
+    return false;
+  }
+  if (memcmp(str + *pos - m, str + begin, m) != 0) {
+    *read = ref_compared(str + *pos - m, str + begin, m);
+    return false;
+  }
+  *read = m;
+  if (m != 0 && !back_bytes_aligned && nk_scheme_char_head_inline(s, str, len, *pos - m) != *pos - m) {
     return false;
   }
   *pos -= m;
@@ -280,7 +305,8 @@ static inline bool read_ref_back(
 // characters from `begin` to `end`: as many codes of the group as the case
 // folding of each character read must be those of the character. `want`
 // keeps the codes of the group not yet compared: fewer than those of a
-// character read, with those of one more of the group.
+// character read, with those of one more of the group. The bytes of the
+// string read before the character that differs are in `*read`.
 static inline bool read_ref_fold(
   const nk_encoding_t* enc,
   const ink_fold_t* fold,
@@ -290,12 +316,14 @@ static inline bool read_ref_fold(
   size_t len,
   size_t at,
   size_t end,
-  size_t* pos
+  size_t* pos,
+  size_t* read
 ) {
   size_t p = *pos;
   uint32_t want[2 * NK_MAX_FOLD_LEN];
   size_t wn = 0;
   while (wn > 0 || at < end) {
+    *read = p - *pos;
     if (p >= len) {
       return false;
     }
@@ -314,6 +342,7 @@ static inline bool read_ref_fold(
     memmove(want, want + gn, wn * sizeof(uint32_t));
     p += clen;
   }
+  *read = p - *pos;
   *pos = p;
   return true;
 }
@@ -328,12 +357,14 @@ static inline bool read_ref_fold_back(
   size_t len,
   size_t begin,
   size_t at,
-  size_t* pos
+  size_t* pos,
+  size_t* read
 ) {
   size_t p = *pos;
   uint32_t want[2 * NK_MAX_FOLD_LEN];
   size_t wn = 0;
   while (wn > 0 || at > begin) {
+    *read = *pos - p;
     if (p == 0) {
       return false;
     }
@@ -357,6 +388,7 @@ static inline bool read_ref_fold_back(
     memmove(want, want + gn, wn * sizeof(uint32_t));
     p = head;
   }
+  *read = *pos - p;
   *pos = p;
   return true;
 }
@@ -477,6 +509,8 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   size_t ctop = 0;
   size_t ttop = 0;
   size_t steps_left = st->step_limit;
+  // The ticks left before the next check point (`TICK`).
+  size_t ticks_left = INK_CHECK_TICKS;
   nk_error_t err = NK_SUCCESS;
   // Whether the memo locations are memoized. The visits of the instructions
   // that may be memo locations count `memo_countdown` down: with
@@ -610,6 +644,36 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       goto step_limit;                 \
     }                                  \
   } while (0)
+// A tick: a check point (`ink_check`) after `INK_CHECK_TICKS` of them. A tick
+// is a backtrack, a move to a label (but to the next instructions), a
+// character that a run reads or gives back, an entry of the trail that the
+// check of an empty iteration reads, or a byte of a group that a back
+// reference reads (`TICKS`): every loop of a program goes through a
+// backtrack or a move to a label, and the other instructions take a time
+// bounded by the program, or by the bytes they read, so that a matching by
+// any program reaches its check points.
+#define TICK()                                           \
+  do {                                                   \
+    if (UNLIKELY(--ticks_left == 0)) {                   \
+      if ((err = ink_check(&st->check)) != NK_SUCCESS) { \
+        goto error;                                      \
+      }                                                  \
+      ticks_left = INK_CHECK_TICKS;                      \
+    }                                                    \
+  } while (0)
+// `n` ticks at once.
+#define TICKS(n)                                         \
+  do {                                                   \
+    size_t n_ = (n);                                     \
+    if (UNLIKELY(n_ >= ticks_left)) {                    \
+      if ((err = ink_check(&st->check)) != NK_SUCCESS) { \
+        goto error;                                      \
+      }                                                  \
+      ticks_left = INK_CHECK_TICKS;                      \
+    } else {                                             \
+      ticks_left -= n_;                                  \
+    }                                                    \
+  } while (0)
 // The countdown of `INK_MEMO_AUTO` left, for a search again.
 #define SAVE_COUNTDOWN()                   \
   do {                                     \
@@ -667,6 +731,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 
   INSN(JUMP) {
     STEP();
+    TICK();
     pc = insns + ARG(JUMP, TARGET);
     DISPATCH();
   }
@@ -699,6 +764,9 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
           if (steps_left == 0) {
             goto step_limit;
           }
+          // A tick for the move back to the instruction, and one for each
+          // character of the run after the first.
+          TICK();
           // The end of the run and its characters, the positions where the
           // exit may (see PUSH_EXITS), and whether the matching failed from
           // the key at the end.
@@ -769,6 +837,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
             if (n == steps_left) {
               goto step_limit;
             }
+            TICK();
             if ((next_ways & 2) != 0) {
               first_exit = exits == 0 ? end : first_exit;
               last_exit = end;
@@ -791,6 +860,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
         } else {
           STEP();
         }
+        TICK();
         pos += clen;
         DISPATCH();
       }
@@ -815,6 +885,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       goto fail;
     }
     STEP();
+    TICK();
     pc = insns + ARG(SPLIT_PEEK, TARGET);
     DISPATCH();
   }
@@ -835,6 +906,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     } else {
       STEP();
     }
+    TICK();
     pc = insns + ARG(LOOP_PEEK, TARGET);
     DISPATCH();
   }
@@ -1143,14 +1215,17 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 #undef SET_LEVEL
 
   // The back references: each group of the list in turn, until one is set
-  // and its string is read.
+  // and its string is read. Each byte of the string read is a tick.
 #define BACK_REF_INSN(NAME, READ)                                       \
   INSN(NAME) {                                                          \
     const ink_groups_t* groups = &prog->group_lists[ARG(NAME, GROUPS)]; \
     for (size_t i = 0; i < groups->len; i++) {                          \
       size_t* cap = &caps[2 * groups->nums[i]];                         \
       size_t next_ = pos;                                               \
-      if (cap[0] != INK_UNSET && (READ)) {                              \
+      size_t read_ = 0;                                                 \
+      bool found_ = cap[0] != INK_UNSET && (READ);                      \
+      TICKS(read_);                                                     \
+      if (found_) {                                                     \
         pos = next_;                                                    \
         NEXT();                                                         \
       }                                                                 \
@@ -1158,15 +1233,26 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     goto fail;                                                          \
   }
 
-  BACK_REF_INSN(BACK_REF, read_ref(str, len, cap[0], cap[1], &next_))
-  BACK_REF_INSN(BACK_REF_BACK, read_ref_back(s, back_bytes_aligned, str, len, cap[0], cap[1], &next_))
+  BACK_REF_INSN(BACK_REF, read_ref(str, len, cap[0], cap[1], &next_, &read_))
+  BACK_REF_INSN(BACK_REF_BACK, read_ref_back(s, back_bytes_aligned, str, len, cap[0], cap[1], &next_, &read_))
   BACK_REF_INSN(
     BACK_REF_FOLD,
-    read_ref_fold(enc, &prog->folds[ARG(BACK_REF_FOLD, FOLD)], s, ascii, str, len, cap[0], cap[1], &next_)
+    read_ref_fold(enc, &prog->folds[ARG(BACK_REF_FOLD, FOLD)], s, ascii, str, len, cap[0], cap[1], &next_, &read_)
   )
   BACK_REF_INSN(
     BACK_REF_FOLD_BACK,
-    read_ref_fold_back(enc, &prog->folds[ARG(BACK_REF_FOLD_BACK, FOLD)], s, ascii, str, len, cap[0], cap[1], &next_)
+    read_ref_fold_back(
+      enc,
+      &prog->folds[ARG(BACK_REF_FOLD_BACK, FOLD)],
+      s,
+      ascii,
+      str,
+      len,
+      cap[0],
+      cap[1],
+      &next_,
+      &read_
+    )
   )
 #undef BACK_REF_INSN
 
@@ -1183,7 +1269,10 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     for (size_t i = 0; at_level != NULL && i < groups->len; i++) {      \
       size_t* cap = &at_level[2 * groups->nums[i]];                     \
       size_t next_ = pos;                                               \
-      if (cap[0] != INK_UNSET && (READ)) {                              \
+      size_t read_ = 0;                                                 \
+      bool found_ = cap[0] != INK_UNSET && (READ);                      \
+      TICKS(read_);                                                     \
+      if (found_) {                                                     \
         pos = next_;                                                    \
         NEXT();                                                         \
       }                                                                 \
@@ -1191,11 +1280,14 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     goto fail;                                                          \
   }
 
-  BACK_REF_LEVEL_INSN(BACK_REF_LEVEL, read_ref(str, len, cap[0], cap[1], &next_))
-  BACK_REF_LEVEL_INSN(BACK_REF_LEVEL_BACK, read_ref_back(s, back_bytes_aligned, str, len, cap[0], cap[1], &next_))
+  BACK_REF_LEVEL_INSN(BACK_REF_LEVEL, read_ref(str, len, cap[0], cap[1], &next_, &read_))
+  BACK_REF_LEVEL_INSN(
+    BACK_REF_LEVEL_BACK,
+    read_ref_back(s, back_bytes_aligned, str, len, cap[0], cap[1], &next_, &read_)
+  )
   BACK_REF_LEVEL_INSN(
     BACK_REF_LEVEL_FOLD,
-    read_ref_fold(enc, &prog->folds[ARG(BACK_REF_LEVEL_FOLD, FOLD)], s, ascii, str, len, cap[0], cap[1], &next_)
+    read_ref_fold(enc, &prog->folds[ARG(BACK_REF_LEVEL_FOLD, FOLD)], s, ascii, str, len, cap[0], cap[1], &next_, &read_)
   )
   BACK_REF_LEVEL_INSN(
     BACK_REF_LEVEL_FOLD_BACK,
@@ -1208,7 +1300,8 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       len,
       cap[0],
       cap[1],
-      &next_
+      &next_,
+      &read_
     )
   )
 #undef BACK_REF_LEVEL_INSN
@@ -1219,6 +1312,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       NEXT();
     }
     STEP();
+    TICK();
     pc = insns + ARG(JUMP_IF_SET_LEVEL, TARGET);
     DISPATCH();
   }
@@ -1295,6 +1389,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
           if (steps_left == 0) {
             goto step_limit;
           }
+          TICK();
           size_t end = pos + clen;
           size_t n = 1;
           size_t exits = (ways & 2) != 0;
@@ -1315,6 +1410,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
             if (n == steps_left) {
               goto step_limit;
             }
+            TICK();
             if ((next_ways & 2) != 0) {
               first_exit = exits == 0 ? end : first_exit;
               last_exit = end;
@@ -1334,6 +1430,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
         } else {
           STEP();
         }
+        TICK();
         pos += clen;
         DISPATCH();
       }
@@ -1351,6 +1448,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   // entered, and grown with the stacks.
   INSN(CALL) {
     STEP();
+    TICK();
     size_t callee = frame + layout->frame_size;
     if (depth + 1 == frames_ready) {
       while (st->regs_cap - callee < layout->frame_size) {
@@ -1373,6 +1471,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 
   INSN(RETURN) {
     STEP();
+    TICK();
     if (depth == 0) {
       // Not in the programs of the compiler.
       goto fail;
@@ -1390,6 +1489,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       NEXT();
     }
     STEP();
+    TICK();
     pc = insns + ARG(JUMP_IF_SET, TARGET);
     DISPATCH();
   }
@@ -1415,6 +1515,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     if (FRAME(counts)[k] >= rep->min) {
       if (FRAME(counts)[k] >= rep->max) {
         STEP();
+        TICK();
         pc = insns + ARG(REPEAT_GREEDY, EXIT);
         DISPATCH();
       }
@@ -1442,6 +1543,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
     }
     STEP();
+    TICK();
     pc = insns + ARG(REPEAT_LAZY, EXIT);
     DISPATCH();
   }
@@ -1459,6 +1561,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 
   INSN(REPEAT_END) {
     STEP();
+    TICK();
     uint32_t k = ARG(REPEAT_END, REPEAT);
     const ink_repeat_t* rep = &prog->repeats[k];
     if (rep->checks_empty && FRAME(counts)[k] >= rep->min && pos == FRAME(loop_pos)[k]) {
@@ -1485,6 +1588,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
         while (i > began) {
           // Each entry read is a step, so that a limit bounds the time.
           STEP();
+          TICK();
           const ink_trail_t* e = &trail[--i];
           if ((e->kind != INK_TRAIL_CAPTURE && e->kind != INK_TRAIL_CAPTURE_ENTER) || e->index == 0) {
             continue;
@@ -1584,7 +1688,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       if ((prog->prefilter.flags & INK_PREFILTER_ONCE) != 0) {
         goto search_end;
       }
-      pos = ink_next_line(prog, s, ascii, str, len, pos);
+      pos = ink_next_line(prog, cursor, s, ascii, str, len, pos);
       if (pos == SIZE_MAX) {
         goto search_end;
       }
@@ -1638,6 +1742,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     size_t peek = loop->op == INK_OP_LOOP_SET ? INK_ARG_LOOP_SET_PEEK : INK_ARG_LOOP_BEFORE_SHORTEST_MATCH_PEEK;
     const uint8_t* table = prog->strs[loop->args[peek]].bytes;
     while (pos > from) {
+      TICK();
       if (back_linear) {
         if (heads_from != from || pos - 1 - from >= heads.bits_cap * 64) {
           size_t words = (pos - 1 - from) / 64 + 1;
@@ -1673,8 +1778,13 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 
   VM_END
 
-  // The end of a search, after the last position that it may try.
+  // The end of a search, after the last position that it may try, or where
+  // a check point stopped a scan of its prefilter.
 search_end:
+  if (cursor != NULL && cursor->err != NK_SUCCESS) {
+    err = cursor->err;
+    goto error;
+  }
   *result = RUN_NO_MATCH;
   SAVE_COUNTDOWN();
   return NK_SUCCESS;
@@ -1750,6 +1860,7 @@ memo_visit:
               }
             }
           }
+          TICK();
           pc = insns + loc->look_end;
           DISPATCH();
         }
@@ -1771,7 +1882,8 @@ memo_visit:
 fail:
   // The bottom choice is never taken away: the heights of the atomic groups
   // and of the lookarounds are above it. A backtrack is not a step: the push
-  // of the choice was.
+  // of the choice was. It is a tick.
+  TICK();
   {
     const ink_choice_t* c = &choices[--ctop];
     if (UNLIKELY(memo_on) && st->memo.top > 0 && st->memo.stack[st->memo.top - 1].height > ctop) {
@@ -1851,6 +1963,8 @@ error:
 #undef VM_END
 #undef NEXT
 #undef STEP
+#undef TICK
+#undef TICKS
 #undef MEMO_VISIT
 #undef MEMO_SETTLE
 }
@@ -1929,13 +2043,15 @@ nk_error_t ink_vm_search(
   bool ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   ink_prefilter_cursor_t cursor;
   size_t first = SIZE_MAX;
-  if (ink_prefilter_begin(prog, len, &cursor)) {
+  if (ink_prefilter_begin(prog, len, &state->check, &cursor)) {
     first = ink_prefilter_next(prog, s, ascii, str, len, start, begin_of_matching, &cursor);
   }
   run_result_t result = RUN_NO_MATCH;
   size_t at;
   if (first != SIZE_MAX) {
     err = run(prog, state, &layout, str, len, first, begin_of_matching, &cursor, &at, &result);
+  } else {
+    err = cursor.err;
   }
   if (err == NK_SUCCESS && result == RUN_MATCH) {
     fill_match(prog, state, at, match);

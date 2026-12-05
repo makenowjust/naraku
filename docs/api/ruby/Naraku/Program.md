@@ -21,19 +21,17 @@ rb_define_const(naraku_cProgram, "INSNS", insns_table());
 
 Defined in `ext/naraku/engine.c`.
 
-## Class methods
+## Instance methods
 
-### `.new`
+### `#clock_step=`
 
 ```ruby
-new(enc, insns, strs, fold_strs, folds, sets, group_lists, repeats, num_atomics, num_looks, num_shortest_matches, num_captures, memo, prefilter, nfa)
+clock_step=(ns)
 ```
 
 (No description.)
 
-Defined in `ext/naraku/engine.c` (`program_initialize`) (`initialize`).
-
-## Instance methods
+Defined in `ext/naraku/engine.c` (`program_set_clock_step`).
 
 ### `#dfa?`
 
@@ -76,13 +74,24 @@ gives it, or `nil`.
 
 Defined in `ext/naraku/engine.c` (`program_match_at`).
 
+### `#match_limits`
+
+```ruby
+match_limits -> hash
+```
+
+The limits of the matchings that the program keeps, as a Hash by the names
+of the fields of [`nk_match_limits_t`](../../c/naraku/limits.md#nk_match_limits_t).
+
+Defined in `ext/naraku/engine.c` (`program_match_limits`).
+
 ### `#nfa?`
 
 ```ruby
 nfa?
 ```
 
-(No description.)
+Whether the program has an NFA, which the Pike VM and the DFA run.
 
 Defined in `ext/naraku/engine.c` (`program_nfa_p`).
 
@@ -126,8 +135,7 @@ Defined in `ext/naraku/engine.c` (`program_search_again`).
 ## Without a description
 
 - `INSNS`
-- `.new`
+- `#clock_step=`
 - `#encoding`
 - `#linear_time?`
-- `#nfa?`
 

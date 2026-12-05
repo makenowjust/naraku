@@ -7,6 +7,7 @@
 
 #include <naraku/internal/engine.h>
 #include <naraku/internal/engine_bytes.h>
+#include <naraku/internal/engine_check.h>
 #include <naraku/internal/engine_read.h>
 #include <naraku/scheme.h>
 
@@ -23,18 +24,45 @@
 // (`SIZE_MAX` for none; `needle_from` is `SIZE_MAX` before the first), with
 // the last position from which it is at the least distance or more,
 // `needle_limit` (`SIZE_MAX` before the first).
+//
+// The scans of the prefilter read the string in pieces between the check
+// points of the search (`check`), `scan_left` bytes before the next one. A
+// check point that stops the search leaves its error in `err`, and the scan
+// finds nothing (`SIZE_MAX`), which ends the search.
 typedef struct {
   size_t low;
   size_t last;
   size_t needle_from;
   size_t needle_at;
   size_t needle_limit;
+  ink_check_t* check;
+  size_t scan_left;
+  nk_error_t err;
 } ink_prefilter_cursor_t;
+
+// The end of the piece of a scan from `at` to `end` (after it) before the
+// next check point.
+static inline size_t ink_scan_end(const ink_prefilter_cursor_t* cur, size_t at, size_t end) {
+  return end - at > cur->scan_left ? at + cur->scan_left : end;
+}
+
+// Counts the bytes from `from` to `to` that a scan read, and checks at the
+// check point: false if the check stopped the search.
+static inline bool ink_scan_count(ink_prefilter_cursor_t* cur, size_t from, size_t to) {
+  if (to - from < cur->scan_left) {
+    cur->scan_left -= to - from;
+    return true;
+  }
+  cur->scan_left = INK_CHECK_SCAN_BYTES;
+  cur->err = ink_check(cur->check);
+  return cur->err == NK_SUCCESS;
+}
 
 // The first position at or after `from` of the string of `len` bytes where
 // the needle of the prefilter of `prog` is, or `SIZE_MAX` for none (by the
 // bytes alone: it may not be a boundary of the characters).
-static inline size_t ink_needle_find(const ink_program_t* prog, const uint8_t* str, size_t len, size_t from) {
+static inline size_t
+ink_needle_find(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const uint8_t* str, size_t len, size_t from) {
   const ink_prefilter_t* pf = &prog->prefilter;
   const ink_bytes_t* s = &prog->strs[pf->str];
   size_t at = from;
@@ -51,47 +79,72 @@ static inline size_t ink_needle_find(const ink_program_t* prog, const uint8_t* s
     uint8_t b2 = s->bytes[k2];
     // The searches for the pair, by the first byte where it is rare, go on
     // with one state past the positions of the pair that the literal is not
-    // at.
+    // at, and from a piece to the next.
     ink_pair_scan_t scan = ink_pair_scan_begin(at);
     while (at < end) {
+      // A candidate in a piece of the positions, or none (`piece`); a
+      // candidate is counted as read.
+      size_t piece = ink_scan_end(cur, at, end);
+      size_t next;
       if (k1 == k2) {
-        const uint8_t* found = memchr(str + at + k1, b1, end - at);
-        if (found == NULL) {
-          break;
-        }
-        at = (size_t)(found - str) - k1;
+        const uint8_t* found = memchr(str + at + k1, b1, piece - at);
+        next = found == NULL ? piece : (size_t)(found - str) - k1;
       } else {
-        at = ink_find_pair_adaptive(&scan, str, at, end, k1, b1, k2, b2);
-        if (at == end) {
-          break;
-        }
+        next = ink_find_pair_adaptive(&scan, str, at, piece, k1, b1, k2, b2);
       }
-      if (memcmp(str + at, s->bytes, n) == 0) {
-        return at;
+      bool candidate = next < piece;
+      if (!ink_scan_count(cur, at, next + candidate)) {
+        return SIZE_MAX;
       }
-      at++;
+      if (candidate && memcmp(str + next, s->bytes, n) == 0) {
+        return next;
+      }
+      at = next + candidate;
     }
     return SIZE_MAX;
   }
   if (pf->kind == INK_PREFILTER_LITERALS) {
-    return ink_teddy_find(&prog->prefilter_teddy, s->bytes, str, len, from);
+    // A piece of the positions is searched with the bytes after it of the
+    // longest literal (of a byte of length), so that a literal that begins
+    // in it is found whole.
+    while (at < len) {
+      size_t piece = ink_scan_end(cur, at, len);
+      size_t window = len - piece > UINT8_MAX ? piece + UINT8_MAX : len;
+      size_t found = ink_teddy_find(&prog->prefilter_teddy, s->bytes, str, window, at);
+      if (found < piece) {
+        return ink_scan_count(cur, at, found + 1) ? found : SIZE_MAX;
+      }
+      if (!ink_scan_count(cur, at, piece)) {
+        return SIZE_MAX;
+      }
+      at = piece;
+    }
+    return SIZE_MAX;
   }
   // INK_PREFILTER_SETS
   size_t n = s->len / 32;
   const uint8_t* sets = s->bytes;
+  size_t counted = at;
   while (at <= len && len - at >= n) {
+    if (at - counted >= cur->scan_left) {
+      if (!ink_scan_count(cur, counted, at)) {
+        return SIZE_MAX;
+      }
+      counted = at;
+    }
     size_t i = 0;
     while (i < n && ((sets[32 * i + (str[at + i] >> 3)] >> (str[at + i] & 7)) & 1) != 0) {
       i++;
     }
     if (i == n) {
-      return at;
+      return ink_scan_count(cur, counted, at) ? at : SIZE_MAX;
     }
     if (len - at == n) {
       break;
     }
     at += prog->prefilter_shift[str[at + n]];
   }
+  (void)ink_scan_count(cur, counted, at);
   return SIZE_MAX;
 }
 
@@ -101,7 +154,7 @@ static inline size_t
 ink_needle_after(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const uint8_t* str, size_t len, size_t from) {
   if (cur->needle_from == SIZE_MAX || from < cur->needle_from || from > cur->needle_at) {
     cur->needle_from = from;
-    cur->needle_at = ink_needle_find(prog, str, len, from);
+    cur->needle_at = ink_needle_find(prog, cur, str, len, from);
     cur->needle_limit = cur->needle_at == SIZE_MAX ? 0 : cur->needle_at - prog->prefilter.min_distance;
   }
   return cur->needle_at;
@@ -114,31 +167,47 @@ ink_needle_after(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const u
 // The first position at or after `at` (at most `len`) whose byte the table
 // of the prefilter of `prog` lets through, or `len`: by a search of the
 // bytes if the table lets through at most 3.
-static inline size_t ink_table_skip(const ink_program_t* prog, const uint8_t* str, size_t len, size_t at) {
+static inline size_t
+ink_table_skip(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const uint8_t* str, size_t len, size_t at) {
   if (at >= len) {
     return at;
   }
   const uint8_t* bytes = prog->prefilter_bytes;
-  switch (prog->prefilter_num_bytes) {
-    case 0:
-      return len;
-    case 1:
-    {
-      const uint8_t* found = memchr(str + at, bytes[0], len - at);
-      return found == NULL ? len : (size_t)(found - str);
-    }
-    case 2:
-      return ink_find_byte2(str, len, at, bytes[0], bytes[1]);
-    case 3:
-      return ink_find_byte3(str, len, at, bytes[0], bytes[1], bytes[2]);
-    default:
-      break;
-  }
   const uint8_t* table = prog->prefilter_table;
-  while (at < len && table[str[at]] == 0) {
-    at++;
+  if (prog->prefilter_num_bytes == 0) {
+    return len;
   }
-  return at;
+  for (;;) {
+    size_t end = ink_scan_end(cur, at, len);
+    size_t found;
+    switch (prog->prefilter_num_bytes) {
+      case 1:
+      {
+        const uint8_t* p = memchr(str + at, bytes[0], end - at);
+        found = p == NULL ? end : (size_t)(p - str);
+        break;
+      }
+      case 2:
+        found = ink_find_byte2(str, end, at, bytes[0], bytes[1]);
+        break;
+      case 3:
+        found = ink_find_byte3(str, end, at, bytes[0], bytes[1], bytes[2]);
+        break;
+      default:
+        found = at;
+        while (found < end && table[str[found]] == 0) {
+          found++;
+        }
+        break;
+    }
+    if (!ink_scan_count(cur, at, found)) {
+      return SIZE_MAX;
+    }
+    if (found < end || end == len) {
+      return found;
+    }
+    at = end;
+  }
 }
 
 // The first boundary of the characters at or after `at`, from `known`, a
@@ -146,6 +215,7 @@ static inline size_t ink_table_skip(const ink_program_t* prog, const uint8_t* st
 // is, if one is near before `at`.
 static inline size_t ink_boundary_from(
   const ink_program_t* prog,
+  ink_prefilter_cursor_t* cur,
   nk_scheme_t s,
   bool ascii,
   const uint8_t* str,
@@ -166,10 +236,11 @@ static inline size_t ink_boundary_from(
       break;
     }
   }
+  size_t from = known;
   while (known < at) {
     known = ink_char_end(s, ascii, str, len, known);
   }
-  return known;
+  return ink_scan_count(cur, from, known) ? known : SIZE_MAX;
 }
 
 // Whether a line begins at `at` (a boundary), as `^`: a newline that ends
@@ -189,6 +260,7 @@ ink_line_head_at(const ink_program_t* prog, nk_scheme_t s, bool ascii, const uin
 // `SIZE_MAX` for none.
 static inline size_t ink_next_line(
   const ink_program_t* prog,
+  ink_prefilter_cursor_t* cur,
   nk_scheme_t s,
   bool ascii,
   const uint8_t* str,
@@ -196,17 +268,36 @@ static inline size_t ink_next_line(
   size_t at
 ) {
   if (prog->newline_byte) {
-    const uint8_t* found = at < len ? memchr(str + at, '\n', len - at) : NULL;
-    return found == NULL ? SIZE_MAX : (size_t)(found - str) + 1;
+    while (at < len) {
+      size_t end = ink_scan_end(cur, at, len);
+      const uint8_t* found = memchr(str + at, '\n', end - at);
+      size_t next = found == NULL ? end : (size_t)(found - str) + 1;
+      if (!ink_scan_count(cur, at, next)) {
+        return SIZE_MAX;
+      }
+      if (found != NULL) {
+        return next;
+      }
+      at = end;
+    }
+    return SIZE_MAX;
   }
+  size_t counted = at;
   while (at < len) {
     size_t clen;
     uint32_t c = ink_read_char(s, ascii, str, len, at, &clen);
     at += clen;
     if (c == INK_NEWLINE) {
-      return at;
+      return ink_scan_count(cur, counted, at) ? at : SIZE_MAX;
+    }
+    if (at - counted >= cur->scan_left) {
+      if (!ink_scan_count(cur, counted, at)) {
+        return SIZE_MAX;
+      }
+      counted = at;
     }
   }
+  (void)ink_scan_count(cur, counted, at);
   return SIZE_MAX;
 }
 
@@ -215,7 +306,13 @@ static inline size_t ink_next_line(
 // first at or after `at` at the least distance) or after it: the beginning
 // of the run of the bytes that the table lets through up to the needle.
 // Without the flag, `at`.
-static inline size_t ink_loop_run_start(const ink_program_t* prog, const uint8_t* str, size_t at, size_t found) {
+static inline size_t ink_loop_run_start(
+  const ink_program_t* prog,
+  ink_prefilter_cursor_t* cur,
+  const uint8_t* str,
+  size_t at,
+  size_t found
+) {
   if ((prog->prefilter.flags & INK_PREFILTER_LOOP_BEFORE_NEEDLE) == 0) {
     return at;
   }
@@ -223,7 +320,7 @@ static inline size_t ink_loop_run_start(const ink_program_t* prog, const uint8_t
   while (run > at && prog->prefilter_table[str[run - 1]] != 0) {
     run--;
   }
-  return run;
+  return ink_scan_count(cur, run, found) ? run : SIZE_MAX;
 }
 
 // `ink_prefilter_next` for `INK_SEARCH_NEXT_TABLE` and `INK_SEARCH_NEXT_NEEDLE`:
@@ -242,7 +339,7 @@ static inline size_t ink_prefilter_next_table(
   size_t known = pos;
   size_t at = pos < cur->low ? cur->low : pos;
   for (;;) {
-    at = ink_table_skip(prog, str, len, at);
+    at = ink_table_skip(prog, cur, str, len, at);
     if (at > cur->last) {
       return SIZE_MAX;
     }
@@ -253,7 +350,7 @@ static inline size_t ink_prefilter_next_table(
     } else if (!prog->heads[str[at]]) {
       // The table lets through the byte, so it is 1 for a byte that begins
       // a character wherever it is (`heads`).
-      known = ink_boundary_from(prog, s, ascii, str, len, known, at);
+      known = ink_boundary_from(prog, cur, s, ascii, str, len, known, at);
       if (known != at) {
         at = known;
         continue;
@@ -265,7 +362,7 @@ static inline size_t ink_prefilter_next_table(
       if (found == SIZE_MAX) {
         return SIZE_MAX;
       }
-      size_t run = ink_loop_run_start(prog, str, at, found);
+      size_t run = ink_loop_run_start(prog, cur, str, at, found);
       if (run != at) {
         at = run;
         continue;
@@ -329,27 +426,27 @@ static inline size_t ink_prefilter_next(
         at = found - pf->max_distance;
         continue;
       }
-      size_t run = ink_loop_run_start(prog, str, at, found);
+      size_t run = ink_loop_run_start(prog, cur, str, at, found);
       if (run != at) {
         at = run;
         continue;
       }
     }
     if (prog->prefilter_table[at < len ? str[at] : INK_PEEK_SIZE - 1] == 0) {
-      at = ink_table_skip(prog, str, len, at + 1);
+      at = ink_table_skip(prog, cur, str, len, at + 1);
       if (at == len && prog->prefilter_table[INK_PEEK_SIZE - 1] == 0) {
         return SIZE_MAX;
       }
       continue;
     }
-    size_t boundary = ink_boundary_from(prog, s, ascii, str, len, known, at);
+    size_t boundary = ink_boundary_from(prog, cur, s, ascii, str, len, known, at);
     known = boundary;
     if (boundary != at) {
       at = boundary;
       continue;
     }
     if ((pf->flags & INK_PREFILTER_LINE_HEAD) != 0 && !ink_line_head_at(prog, s, ascii, str, len, at)) {
-      at = ink_next_line(prog, s, ascii, str, len, at);
+      at = ink_next_line(prog, cur, s, ascii, str, len, at);
       if (at == SIZE_MAX) {
         return SIZE_MAX;
       }
@@ -363,10 +460,11 @@ static inline size_t ink_prefilter_next(
 // The first boundary at or after `pos` (a boundary) from which the next try
 // of a search may begin, as the virtual machine goes on after a try that
 // fails (`search_next` of `prog`, but `INK_SEARCH_NEXT_SKIP`), or `SIZE_MAX`
-// for none: `pos` itself if the table of the prefilter lets it through and
-// the needle found last is still after it, otherwise by the prefilter. The
-// automata, which go on from any position, take a position that may fail,
-// but never pass one from which the matching may succeed.
+// for none (or where a check point stopped the scan): `pos` itself if the
+// table of the prefilter lets it through and the needle found last is still
+// after it, otherwise by the prefilter. The automata, which go on from any
+// position, take a position that may fail, but never pass one from which the
+// matching may succeed.
 static inline size_t ink_prefilter_next_try(
   const ink_program_t* prog,
   nk_scheme_t s,
@@ -388,10 +486,15 @@ static inline size_t ink_prefilter_next_try(
   return pos > cur->last ? SIZE_MAX : pos;
 }
 
-// Begins the prefilter of a search of the string of `len` bytes (see
-// `ink_prefilter_cursor_t`): false if no match is long enough for it.
-static inline bool ink_prefilter_begin(const ink_program_t* prog, size_t len, ink_prefilter_cursor_t* cur) {
+// Begins the prefilter of a search of the string of `len` bytes with the
+// check points `check` (see `ink_prefilter_cursor_t`): false if no match is
+// long enough for it.
+static inline bool
+ink_prefilter_begin(const ink_program_t* prog, size_t len, ink_check_t* check, ink_prefilter_cursor_t* cur) {
   const ink_prefilter_t* pf = &prog->prefilter;
+  cur->check = check;
+  cur->scan_left = INK_CHECK_SCAN_BYTES;
+  cur->err = NK_SUCCESS;
   if (len < pf->min_len) {
     return false;
   }

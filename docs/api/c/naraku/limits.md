@@ -128,6 +128,28 @@ static inline nk_match_limits_t nk_match_limits_default(void);
 
 Returns the default limits of a matching.
 
+## `nk_clock_t`
+
+```c
+typedef uint64_t (*nk_clock_t)(void* user_data);
+```
+
+Type of a clock of the host, for the timeout of the matchings
+(`match_timeout_ns` of `nk_match_limits_t`): returns the time of a
+monotonic clock in nanoseconds. `user_data` is the data given with it.
+Naraku reads no clock of its own.
+
+## `nk_interrupt_check_t`
+
+```c
+typedef bool (*nk_interrupt_check_t)(void* user_data);
+```
+
+Type of an interrupt check of the host, which a matching calls at its
+check points (where it reads the clock for its timeout): returns true to
+stop the matching, which then returns `NK_ERR_MATCH_INTERRUPTED`.
+`user_data` is the data given with it.
+
 ## Declarations without a description
 
 - `NK_DEFAULT_*` (10 macros)
