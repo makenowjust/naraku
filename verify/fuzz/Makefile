@@ -40,7 +40,9 @@ TEST_SOURCES := $(filter-out %/test_main.c,$(wildcard $(ROOT)/test/c/*.c))
 TEST_HEADERS := $(wildcard $(ROOT)/test/c/*.h)
 SUPPORT_HEADERS := fuzz_support.h $(TEST_HEADERS)
 
-CPPFLAGS := -I$(ROOT)/include
+# Both builds check the assertions of the internal code
+# (naraku/internal/assertions.h).
+CPPFLAGS := -I$(ROOT)/include -DNARAKU_ASSERTIONS
 WARNINGS := -std=c99 -Wall -Werror -Wextra -Wpedantic -Wundef -Wconversion -Wno-missing-braces -Wimplicit-fallthrough
 FUZZ_FLAGS := -g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=undefined
 REPLAY_FLAGS := -g -O2

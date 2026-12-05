@@ -49,6 +49,11 @@ build/static/%.o: src/%.c Makefile config.mk $(HEADERS) $(GENERATED_HEADERS)
 # every scheme, more random inputs) in place of the default sample, `-j N` for
 # the number of the worker processes (by default, one per processor),
 # `--list`, or patterns of the names of the tests.
+#
+# Every configuration checks the assertions of the internal code
+# (naraku/internal/assertions.h), and so does the library of its objects of
+# the core, $(TEST_C_DIR)/libnaraku.a, which the CRuby extension of the tests
+# in Ruby links (`rake build:ext`).
 TEST_C_CONFIG ?= plain
 TEST_C_DIR := build/test-c/$(TEST_C_CONFIG)
 TEST_C_ARGS ?=
@@ -57,13 +62,18 @@ TEST_C_HEADERS := $(wildcard test/c/*.h)
 TEST_C_CONFIG_FLAGS_asan := -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined \
   -DNARAKU_TEST_TIME_FACTOR=10
 TEST_C_CONFIG_FLAGS_filc := -DNARAKU_TEST_TIME_FACTOR=10
-TEST_C_FLAGS := $(TEST_C_CONFIG_FLAGS_$(TEST_C_CONFIG))
-TEST_C_OBJECTS := $(patsubst src/%.c,$(TEST_C_DIR)/src/%.o,$(SOURCES)) \
-  $(patsubst test/c/%.c,$(TEST_C_DIR)/test/%.o,$(TEST_C_SOURCES))
+TEST_C_FLAGS := $(ASSERTIONS_FLAGS) $(TEST_C_CONFIG_FLAGS_$(TEST_C_CONFIG))
+TEST_C_LIB_OBJECTS := $(patsubst src/%.c,$(TEST_C_DIR)/src/%.o,$(SOURCES))
+TEST_C_OBJECTS := $(TEST_C_LIB_OBJECTS) $(patsubst test/c/%.c,$(TEST_C_DIR)/test/%.o,$(TEST_C_SOURCES))
 
 $(TEST_C_DIR)/naraku_test: $(TEST_C_OBJECTS)
 	$(ECHO) "linking $@"
 	$(Q) $(CC) $(CFLAGS) $(TEST_C_FLAGS) $(LDFLAGS) -o $@ $(TEST_C_OBJECTS)
+
+$(TEST_C_DIR)/libnaraku.a: $(TEST_C_LIB_OBJECTS)
+	$(ECHO) "building $@ with $(AR)"
+	$(Q) $(RMALL) $@
+	$(Q) $(AR) $(ARFLAGS) $@ $(TEST_C_LIB_OBJECTS)
 
 $(TEST_C_DIR)/src/%.o: src/%.c Makefile config.mk $(HEADERS) $(GENERATED_HEADERS)
 	$(ECHO) "compiling $@"

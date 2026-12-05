@@ -36,6 +36,10 @@ CPPFLAGS := -I$(TOP)include $(CPPFLAGS)
 CFLAGS := -g -O2 -std=c99 -Wall -Werror -Wextra -Wpedantic -Wundef -Wconversion -Wno-missing-braces -fPIC -fvisibility=hidden -Wimplicit-fallthrough $(CFLAGS)
 ARFLAGS ?= -r$(V0:1=v)
 
+# The define that turns on the assertions of the internal code
+# (naraku/internal/assertions.h), in the builds of the tests.
+ASSERTIONS_FLAGS := -DNARAKU_ASSERTIONS
+
 # The environment of a make that this make runs in another directory (`$(MAKE)
 # -C`): the flags as they were given, since that make puts its own before them.
 GIVEN_FLAGS = CPPFLAGS='$(GIVEN_CPPFLAGS)' CFLAGS='$(GIVEN_CFLAGS)'

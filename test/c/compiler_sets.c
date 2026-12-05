@@ -254,9 +254,89 @@ static void test_arena_limit(const void* arg) {
   ink_compiler_free(&compiler);
 }
 
+// An item to sort: its key, and its index before the sort.
+typedef struct {
+  uint32_t key;
+  uint32_t index;
+} keyed_t;
+
+// Compares the keys of two items, counting the calls in `context`.
+static int compare_keys(const void* left, const void* right, void* context) {
+  ++*(size_t*)context;
+  uint32_t a = ((const keyed_t*)left)->key;
+  uint32_t b = ((const keyed_t*)right)->key;
+  return (a > b) - (a < b);
+}
+
+// The sort of the runtime is stable: on arrays of many lengths (by runs of
+// insertion and their merges) with many equal keys, the items are in the
+// order of their keys, and of their indices for the same key.
+static void test_sort(const void* arg) {
+  (void)arg;
+  ink_compiler_t compiler;
+  ink_compiler_init(&compiler, 1 << 20);
+  enum { MAX_LEN = 1000 };
+  static keyed_t items[MAX_LEN];
+  static const size_t lens[] = {0, 1, 2, 3, 15, 16, 17, 31, 32, 33, 48, 64, 65, 100, 257, MAX_LEN};
+  uint32_t seed = 12345;
+  for (size_t n = 0; n < sizeof(lens) / sizeof(lens[0]); n++) {
+    size_t len = lens[n];
+    for (size_t i = 0; i < len; i++) {
+      seed = seed * 1103515245 + 12345;
+      items[i] = (keyed_t){(seed >> 16) % 23, (uint32_t)i};
+    }
+    size_t calls = 0;
+    if (!CHECK(ink_compiler_sort(&compiler, items, len, sizeof(keyed_t), compare_keys, &calls) == NK_SUCCESS, "sort")) {
+      continue;
+    }
+    for (size_t i = 1; i < len; i++) {
+      const keyed_t* a = &items[i - 1];
+      const keyed_t* b = &items[i];
+      bool ordered = a->key < b->key || (a->key == b->key && a->index < b->index);
+      if (!CHECK(ordered, "the items %zu and %zu of %zu in order", i - 1, i, len)) {
+        break;
+      }
+    }
+  }
+  // The room of the sort stays for the next sorts, in the arena.
+  CHECK_EQ(compiler.scratch_size, MAX_LEN * sizeof(keyed_t), "the room of the sorts");
+
+  // The error of the arena when it has no room for the sort.
+  ink_compiler_t small;
+  ink_compiler_init(&small, 4096);
+  size_t calls = 0;
+  nk_error_t err = ink_compiler_sort(&small, items, MAX_LEN, sizeof(keyed_t), compare_keys, &calls);
+  CHECK_EQ(err, NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED, "the limit of the arena of the sort");
+  ink_compiler_free(&small);
+  ink_compiler_free(&compiler);
+}
+
+// Whether the code at `item` is at least the code at `context`.
+static bool at_least(const void* item, void* context) {
+  return *(const uint32_t*)item >= *(const uint32_t*)context;
+}
+
+static void test_bsearch_index(const void* arg) {
+  (void)arg;
+  static const uint32_t codes[] = {2, 4, 4, 4, 9, 10, 15};
+  enum { LEN = sizeof(codes) / sizeof(codes[0]) };
+  for (uint32_t code = 0; code <= 16; code++) {
+    size_t expected = 0;
+    while (expected < LEN && codes[expected] < code) {
+      expected++;
+    }
+    for (size_t len = 0; len <= LEN; len++) {
+      size_t index = ink_compiler_bsearch_index(codes, len, sizeof(uint32_t), at_least, &code);
+      CHECK_EQ(index, expected < len ? expected : len, "the first code of %zu at least %u", len, (unsigned)code);
+    }
+  }
+}
+
 void compiler_sets_register(test_add_fn_t add) {
   add("compiler_sets/complement_at_the_largest_code", test_complement_at_the_largest_code, NULL);
   add("compiler_sets/operations", test_operations, NULL);
   add("compiler_sets/class_sets", test_class_sets, NULL);
   add("compiler_sets/arena_limit", test_arena_limit, NULL);
+  add("compiler_sets/sort", test_sort, NULL);
+  add("compiler_sets/bsearch_index", test_bsearch_index, NULL);
 }
