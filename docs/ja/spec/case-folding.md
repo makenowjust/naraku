@@ -71,6 +71,7 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 > * `/\x{73}s/i =~ "ß"` => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
 > * `/\x73s/i =~ "ß"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
 > * `/\u{73 73}/i =~ "ß"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/(?<=ß)/i =~ "ß"` => MATCH `[(2, 2)]` (onigmo=NO MATCH)
 >
 > Onigmoでは、`s{2}` が文字の並び `ss` に展開されて、`ß` を読んでいました ([`fold_across_quantifier`](./onigmo_bugs/fold_across_quantifier.md))。
 > また、バイトのエスケープや `\u{...}` で書いた文字は、並びを切っていました ([`escapes_break_fold_runs`](./onigmo_bugs/escapes_break_fold_runs.md))。
