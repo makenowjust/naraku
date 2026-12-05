@@ -3,9 +3,10 @@
  * options of its matchings are kept (by default, those of
  * `nk_match_options_default`); a program that does not backtrack has an
  * NFA, and its matchings run by the Pike VM where they would run by the
- * virtual machine; it takes a linear time, as does a program whose memo
- * table makes it so. The verifier rejects a program that does not backtrack
- * without an NFA, and a strategy of the memo table out of the enumeration.
+ * virtual machine; `Regexp.linear_time?` is true of it, as of a program that
+ * the compiler has memoized whole. The verifier rejects a program that does
+ * not backtrack without an NFA, and a strategy of the memo table out of the
+ * enumeration.
  * The errors of the settings written at the head of a pattern that the
  * compiler checks have their kinds and their messages.
  */
@@ -120,8 +121,8 @@ static void test_verifier(const void* arg) {
   CHECK(prog == NULL, "no program");
 }
 
-// A program takes a linear time if its memo table makes it so, or it does
-// not backtrack.
+// `Regexp.linear_time?` is true of a program that the compiler has memoized
+// whole (`memo_linear`), or that does not backtrack.
 static void test_linear_time(const void* arg) {
   (void)arg;
   const struct {
@@ -187,7 +188,7 @@ static void test_errors(const void* arg) {
      "the pattern needs backtracking, which (**no_backtrack) forbids"},
     {NK_ERR_NOT_MEMOIZABLE,
      NK_ERROR_CATEGORY_PATTERN,
-     "the memo table does not make the matching linear in time, as (**must_be_memoizable) requires"},
+     "the pattern cannot be memoized so that linear_time? is true, as (**must_be_memoizable) requires"},
     {NK_ERR_NFA_SIZE_LIMIT_EXCEEDED, NK_ERROR_CATEGORY_LIMIT, "NFA size limit exceeded under (**no_backtrack)"},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {

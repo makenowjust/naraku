@@ -310,9 +310,8 @@ typedef enum nk_error {
    */
   NK_ERR_BACKTRACKING_REQUIRED = 447,
   /**
-   * `(**must_be_memoizable)` on a pattern whose matchings the memo table does
-   * not make take a time linear in the length of the string (its
-   * `Regexp.linear_time?` is false; e.g., `(**must_be_memoizable)(a)\1`,
+   * `(**must_be_memoizable)` on a pattern that the compiler cannot memoize so
+   * that `Regexp.linear_time?` is true (e.g., `(**must_be_memoizable)(a)\1`,
    * `(**must_be_memoizable)(?~ab)`). An error of compiling; the span is the
    * whole pattern.
    */
@@ -366,8 +365,10 @@ typedef enum nk_error {
   /** A matching would make its stacks larger than `max_match_stack_size` of the limits. */
   NK_ERR_MATCH_STACK_LIMIT_EXCEEDED = 707,
   /**
-   * A matching that keeps its memo table to take a linear time would make
-   * it larger than `max_memo_table_size` of the limits.
+   * A matching that keeps all the records of its memo table would make it
+   * larger than `max_memo_table_size` of the limits: by
+   * `NK_MEMO_TABLE_STRATEGY_KEEP_ALL`, or by `NK_MEMO_TABLE_STRATEGY_AUTO` for
+   * a pattern memoized so that `Regexp.linear_time?` is true.
    */
   NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED = 708,
   /** A matching ran longer than `match_timeout_ns` of the limits, by the clock of the host. */

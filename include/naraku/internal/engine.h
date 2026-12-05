@@ -460,9 +460,14 @@ typedef struct {
   const ink_memo_dep_t* memo_deps;
   size_t num_memo_deps;
   /**
-   * Whether the memo table makes the matchings take a time linear in the
-   * length of the string, if it keeps all its records: then
-   * `NK_MEMO_TABLE_STRATEGY_AUTO` keeps them (see `nk_memo_table_strategy_t`).
+   * Whether the compiler has memoized the program so that
+   * `Regexp.linear_time?` is true: the memo table is used at every memo
+   * location of the program, with the keys of all the locations for each
+   * position within a limit of compiling, and the program has no
+   * construction that the memoization does not cover (a back reference, a
+   * call, an absence operator, a condition). Then
+   * `NK_MEMO_TABLE_STRATEGY_AUTO` keeps all the records of the memo table
+   * (see `nk_memo_table_strategy_t`).
    */
   bool memo_linear;
   /**
@@ -662,9 +667,12 @@ void ink_program_free(ink_program_t* prog);
 size_t ink_program_num_captures(const ink_program_t* prog);
 
 /**
- * Whether a matching by the program takes a time linear in the length of
- * the string (`Regexp.linear_time?`): the memo table makes it so
- * (`memo_linear`), or the program does not backtrack (`no_backtrack`).
+ * `Regexp.linear_time?` of the program: whether the compiler has memoized
+ * the whole program (`memo_linear`, see `ink_program_desc_t`), or it does
+ * not backtrack (`no_backtrack`). It does not promise a time linear in the
+ * length of the string: the time of a counted repetition at a position may
+ * grow with its bounds (e.g., `\A(?:a|aa){2,10000}c` on a string near the
+ * upper bound).
  */
 bool ink_program_linear_time(const ink_program_t* prog);
 
@@ -717,9 +725,10 @@ void ink_matching_state_set_match_limits(ink_matching_state_t* state, const nk_m
  * NULL (by default), those of the program of each matching. The strategy of
  * the memo table (`nk_memo_table_strategy_t`) is for the matchings by the
  * virtual machine of a program with memo locations; `NK_MEMO_TABLE_STRATEGY_AUTO`
- * keeps the records if the memo table makes the matchings by the program
- * take a linear time (`memo_linear`), and drops them otherwise. A strategy
- * that is not one of the enumeration is taken as `NK_MEMO_TABLE_STRATEGY_AUTO`.
+ * keeps the records if the compiler has memoized the program so that
+ * `Regexp.linear_time?` is true (`memo_linear`), and drops them otherwise.
+ * A strategy that is not one of the enumeration is taken as
+ * `NK_MEMO_TABLE_STRATEGY_AUTO`.
  */
 void ink_matching_state_set_match_options(ink_matching_state_t* state, const nk_match_options_t* options);
 

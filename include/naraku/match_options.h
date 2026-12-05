@@ -22,9 +22,9 @@ extern "C" {
  */
 typedef enum {
   /**
-   * The default: as `NK_MEMO_TABLE_STRATEGY_KEEP_ALL` when the memo table
-   * makes the matchings by the pattern take a time linear in the length of
-   * the string, and as `NK_MEMO_TABLE_STRATEGY_EVICT` otherwise.
+   * The default: as `NK_MEMO_TABLE_STRATEGY_KEEP_ALL` when the compiler has
+   * memoized the pattern so that `Regexp.linear_time?` is true, and as
+   * `NK_MEMO_TABLE_STRATEGY_EVICT` otherwise.
    */
   NK_MEMO_TABLE_STRATEGY_AUTO = 0,
   /**

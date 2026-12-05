@@ -234,9 +234,9 @@ static void nfa_states_of(VALUE values, ink_nfa_state_t* states, size_t n) {
 // backward]`, the instruction, the first dependency, the number of the
 // dependencies, the end of the lookaround (`nil` for none) and whether the
 // groups set are recorded of each location in a row, the kind, the index
-// and the radix of each dependency in a row, whether the memo table makes
-// the matchings take a linear time, and whether a location is in a
-// lookbehind, and `prefilter` the fields of the prefilter (`ink_prefilter_t`)
+// and the radix of each dependency in a row, whether the program is memoized
+// so that `linear_time?` is true (`memo_linear`), and whether a location is
+// in a lookbehind, and `prefilter` the fields of the prefilter (`ink_prefilter_t`)
 // in turn: `[kind, str, offset, offset2, min_distance, max_distance, flags,
 // head, min_len, max_to_end]`, and `nfa` the NFA, the
 // reverse NFA and their alphabet, or `nil` for none: `[states, start,

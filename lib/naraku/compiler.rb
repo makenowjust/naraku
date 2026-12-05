@@ -96,8 +96,9 @@ module Naraku
     # Raises an error of the pattern for an execution setting at its head
     # that the program does not meet: `(**no_backtrack)` without an NFA (for
     # a construction that needs backtracking, or an NFA larger than its
-    # limit), and `(**must_be_memoizable)` without a memo table that makes the
-    # matchings take a linear time. The span is the whole pattern.
+    # limit), and `(**must_be_memoizable)` on a pattern that the compiler
+    # cannot memoize so that `linear_time?` is true. The span is the whole
+    # pattern.
     def check_execution_settings(settings, lowering, nfa, memo_linear)
       span = [0, @parser.pattern.bytesize]
       if settings[:no_backtrack] && nfa.nil?

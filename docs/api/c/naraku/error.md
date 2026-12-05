@@ -240,9 +240,8 @@ the pattern.
   backtracking, which the NFA does not have (e.g., `(**no_backtrack)(?=ab)c`,
   `(**no_backtrack)(?>a*)`, `(**no_backtrack)(a)\1`). An error of
   compiling; the span is the whole pattern.
-- `NK_ERR_NOT_MEMOIZABLE` = 448: `(**must_be_memoizable)` on a pattern whose matchings the memo table does
-  not make take a time linear in the length of the string (its
-  `Regexp.linear_time?` is false; e.g., `(**must_be_memoizable)(a)\1`,
+- `NK_ERR_NOT_MEMOIZABLE` = 448: `(**must_be_memoizable)` on a pattern that the compiler cannot memoize so
+  that `Regexp.linear_time?` is true (e.g., `(**must_be_memoizable)(a)\1`,
   `(**must_be_memoizable)(?~ab)`). An error of compiling; the span is the
   whole pattern.
 - `NK_ERR_UNTERMINATED_CHAR_NAME` = 450: `\N{...}` is not closed (e.g., `\N{LATIN`).
@@ -262,8 +261,10 @@ the pattern.
 - `NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` = 705: An arena would exceed its size limit (e.g., the parser's arena for a huge pattern).
 - `NK_ERR_STACK_LIMIT_EXCEEDED` = 706: Parsing would use more stack than `max_parse_stack_size` of the limits.
 - `NK_ERR_MATCH_STACK_LIMIT_EXCEEDED` = 707: A matching would make its stacks larger than `max_match_stack_size` of the limits.
-- `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED` = 708: A matching that keeps its memo table to take a linear time would make
-  it larger than `max_memo_table_size` of the limits.
+- `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED` = 708: A matching that keeps all the records of its memo table would make it
+  larger than `max_memo_table_size` of the limits: by
+  `NK_MEMO_TABLE_STRATEGY_KEEP_ALL`, or by `NK_MEMO_TABLE_STRATEGY_AUTO` for
+  a pattern memoized so that `Regexp.linear_time?` is true.
 - `NK_ERR_MATCH_TIMEOUT` = 709: A matching ran longer than `match_timeout_ns` of the limits, by the clock of the host.
 - `NK_ERR_NFA_SIZE_LIMIT_EXCEEDED` = 710: The NFA of a pattern with `(**no_backtrack)` would be larger than
   `max_nfa_size` of the limits (e.g., `(**no_backtrack)(?:a{1000}){100}`).

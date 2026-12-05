@@ -14,14 +14,14 @@ require_relative '../test_helper'
 #   that the host gives to a matching replaces it. `:keep_all` stops at the
 #   limit of the memo table, `:evict` goes on without the records it drops,
 #   `:none` never uses the memo table, and `:auto` is `:keep_all` for a
-#   program whose memo table makes it take a linear time and `:evict`
-#   otherwise; a program without memo locations takes any strategy;
+#   program memoized so that `linear_time?` is true and `:evict` otherwise;
+#   a program without memo locations takes any strategy;
 # - `(**no_backtrack)`: the matchings never run by the virtual machine, a
 #   pattern without an NFA is an error (of a construction that needs
 #   backtracking, or of the limit of the size of the NFA, which the host
 #   and the pattern give as the other limits), and `linear_time?` is true;
-# - `(**must_be_memoizable)`: a pattern whose memo table does not make it
-#   take a linear time is an error.
+# - `(**must_be_memoizable)`: a pattern that the compiler cannot memoize so
+#   that `linear_time?` is true is an error.
 class EngineExecutionSettingsTest < Minitest::Test
   ENC = Naraku::Encoding::UTF_8
 
@@ -131,8 +131,8 @@ class EngineExecutionSettingsTest < Minitest::Test
     end
   end
 
-  # `:auto` drops the records of a program whose memo table does not make
-  # it take a linear time (of a back reference), as `:evict` does.
+  # `:auto` drops the records of a program not memoized so that
+  # `linear_time?` is true (of a back reference), as `:evict` does.
   def test_memo_table_auto
     source = '\A(?:a|aa)*(a)\1b'
     refute_predicate Naraku::Regexp.new(source.b, ENC), :linear_time?
@@ -285,8 +285,8 @@ class EngineExecutionSettingsTest < Minitest::Test
     assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.error_code
   end
 
-  # `(**must_be_memoizable)`: an error for a pattern whose memo table does
-  # not make it take a linear time; none for one whose memo table does,
+  # `(**must_be_memoizable)`: an error for a pattern that the compiler
+  # cannot memoize so that `linear_time?` is true; none for one that it can,
   # whatever its strategy.
   def test_must_be_memoizable
     ['(a)\1', '(?~ab)', '(?<x>a|b\g<x>c)', "\\A#{'(?:ab|cd)' * 513}e"].each do |source|
@@ -307,7 +307,7 @@ class EngineExecutionSettingsTest < Minitest::Test
   def test_error_codes
     {
       BACKTRACKING_REQUIRED: 'the pattern needs backtracking, which (**no_backtrack) forbids',
-      NOT_MEMOIZABLE: 'the memo table does not make the matching linear in time, as (**must_be_memoizable) requires',
+      NOT_MEMOIZABLE: 'the pattern cannot be memoized so that linear_time? is true, as (**must_be_memoizable) requires',
       NFA_SIZE_LIMIT_EXCEEDED: 'NFA size limit exceeded under (**no_backtrack)',
     }.each do |name, message|
       assert_equal message, Naraku.error_message(Naraku::ErrorCode.const_get(name)), name

@@ -5,7 +5,7 @@ require_relative '../test_helper'
 # Checks the memo table of the matching: the matching with it from the
 # beginning of each search is the same as without it, the backtracks that
 # grow exponentially without it do not, where its locations are, and which
-# programs keep it (take a linear time).
+# programs keep it (those memoized so that `linear_time?` is true).
 class EngineMemoTest < Minitest::Test
   ENC = Naraku::Encoding::UTF_8
 
@@ -312,10 +312,10 @@ class EngineMemoTest < Minitest::Test
     end
   end
 
-  # A program takes a linear time with at most 512 keys of a position (64
-  # bytes of the memo table for each byte of the string) by default, and
-  # with more under a higher limit: each join of `(?:ab|cd)` takes a key, and
-  # `(?:a{0,45}){0,45}` takes 558.
+  # A program is memoized so that `linear_time?` is true with at most 512
+  # keys of a position (64 bytes of the memo table for each byte of the
+  # string) by default, and with more under a higher limit: each join of
+  # `(?:ab|cd)` takes a key, and `(?:a{0,45}){0,45}` takes 558.
   def test_linear_time_by_the_keys_of_a_position
     { 512 => true, 513 => false }.each do |n, expected|
       source = "\\A#{'(?:ab|cd)' * n}e"

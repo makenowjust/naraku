@@ -71,8 +71,15 @@ Defined in `lib/naraku/regexp.rb`.
 linear_time?
 ```
 
-Whether a matching takes a time linear in the length of the string
-(`Regexp.linear_time?`).
+`Regexp.linear_time?`: whether the compiler has memoized the whole
+pattern (the memo table is used at every memo location, with the keys
+of all the locations for each position within
+`max_linear_memo_keys_per_char`, and the pattern has no construction
+that the memoization does not cover: a back reference, a call, an
+absence operator, a condition), or the pattern is `(**no_backtrack)`.
+It does not promise a time linear in the length of the string: the
+time of a counted repetition at a position may grow with its bounds
+(e.g., `\A(?:a|aa){2,10000}c` on a string near the upper bound).
 
 Defined in `lib/naraku/regexp.rb`.
 

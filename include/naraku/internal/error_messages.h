@@ -100,7 +100,7 @@
     "(**no_backtrack) and (**must_be_memoizable) cannot be used together")                                   \
   X(NK_ERR_BACKTRACKING_REQUIRED, "the pattern needs backtracking, which (**no_backtrack) forbids")          \
   X(NK_ERR_NOT_MEMOIZABLE,                                                                                   \
-    "the memo table does not make the matching linear in time, as (**must_be_memoizable) requires")          \
+    "the pattern cannot be memoized so that linear_time? is true, as (**must_be_memoizable) requires")       \
   X(NK_ERR_UNTERMINATED_CHAR_NAME, "unterminated character name")                                            \
   X(NK_ERR_EMPTY_CHAR_NAME, "empty character name")                                                          \
   X(NK_ERR_INVALID_CHAR_NAME_IN_PATTERN, "invalid character name")                                           \
