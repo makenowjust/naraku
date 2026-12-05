@@ -58,7 +58,7 @@ bundle exec rake generate
 
 ```sh
 bundle exec rake data         # once, before the tests
-bundle exec rake test         # test:c and test:ruby
+bundle exec rake test         # test:c, test:ruby and test:kagura
 ```
 
 - `rake test:c`: the tests in C (`test/c`, with the expected values in
@@ -70,6 +70,11 @@ bundle exec rake test         # test:c and test:ruby
   their expected values with the generators, so they need the UCD in
   `data/unicode` (`rake data`).
   - `rake test:ruby:asan`: with the library and the extension built with ASan.
+- `rake test:kagura`: the tests of Kagura (`kagura/`), the reference
+  implementation, with the CRuby extension. Kagura is not a part of Naraku: a
+  plain implementation of the matching in Ruby on the tree of the parser,
+  which defines the results of a matching. Its tests run the test cases
+  written in the specification (`docs/ja/spec`).
 
 `TESTOPTS` is passed to the runner of the tests, and `JOBS` is the number of the processes.
 
