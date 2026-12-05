@@ -79,9 +79,7 @@ module Kikyo
       when IR::NilLit then text(Types.c_nil(ir.type))
       when IR::Some then some(ir)
       when IR::Present then present(ir.value, true)
-      when IR::Unwrap
-        inner = value(ir.value)
-        ir.value.type.boxed? ? text("#{operand(inner, PRIMARY)}.value") : inner
+      when IR::Unwrap then unwrap(ir)
       when IR::Narrowed then value(ir.value)
       when IR::Variant then text("#{operand(value(ir.value), PRIMARY)}.as.#{ir.value.type.member_of(ir.record)}")
       when IR::IsA then tag_test(ir, '==')
@@ -129,8 +127,8 @@ module Kikyo
     end
 
     # A value of `T` as one of `T?`: in a struct with `present` for a tuple or
-    # a Struct, and otherwise as it is (an integer asserted not to be the
-    # largest of its type, which is `nil`).
+    # a Struct, and otherwise as it is (a `usize` asserted not to be
+    # `SIZE_MAX`, which is `nil`).
     def some(ir)
       inner = value(ir.value)
       return Braced.new(ir.type.c, [[:present, text('true')], [:value, inner]]) if ir.type.boxed?
@@ -140,6 +138,17 @@ module Kikyo
         assert_line("#{operand(inner, EQUALITY + 1)} != #{Types.c_nil(ir.type)}")
       end
       inner
+    end
+
+    # A value of `T?` known not to be `nil`, as one of `T`: the value of its
+    # struct, or an integer of 64 bits cast back to `T`.
+    def unwrap(ir)
+      inner = value(ir.value)
+      optional = ir.value.type
+      if optional.boxed? then text("#{operand(inner, PRIMARY)}.value")
+      elsif optional.widened? then text("(#{optional.inner.c})#{operand(inner, UNARY)}", UNARY)
+      else inner
+      end
     end
 
     # Whether a value of a union is of the class (`==`), or is not (`!=`).

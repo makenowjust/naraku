@@ -85,7 +85,7 @@ is found from the modules in it, as a constant.
 | a tuple | Array of its fields | a struct, by value (`ink_code_range_t`) |
 | a Struct, a Data | Struct, Data | a struct, by value (`ink_class_set_node_t`; the fields of a Data are not written) |
 | a union of classes of Data | a value of one of them | a struct of the tag of its class and a union of their structs, by value (`ink_ir_term_t`; see [Unions and nil](#unions-and-nil)) |
-| `T?` (`T` an integer, a union, a tuple or a Struct) | a value or `nil` | `T`, `nil` being its largest value (`SIZE_MAX`) or the tag `NONE`; a struct of `present` and `value` for a tuple or a Struct (`ink_code_range_optional_t`) |
+| `T?` (`T` an integer of 32 bits or less, `usize`, a union, a tuple or a Struct) | a value or `nil` | an integer of 64 bits for an integer of 32 bits or less (`uint64_t` of `u32?`), `nil` being its largest value; `size_t` for `usize?`, `nil` being `SIZE_MAX`; `T` for a union, `nil` being the tag `NONE`; a struct of `present` and `value` for a tuple or a Struct (`ink_code_range_optional_t`) |
 | `Array[T]` | Array | a pointer to `{T* items; size_t len; size_t cap;}` in the arena (`ink_u32_array_t*`) |
 | `Hash[K, V]`, `Set[T]` | Hash, Set | a pointer to their entries and their hash table in the arena (`ink_u32_to_u32_array_map_t*`, `ink_u32_set_t*`; see [Hashes and Sets](#hashes-and-sets)) |
 | a class | its instance | a struct of its instance variables, which `self` points to (`ink_class_set_t`) |
@@ -239,11 +239,18 @@ whose arms have all the classes of a union (not `nil`) has no `else`.
 So is a value of `T?` known not to be `nil`, a value of `T` in C: where `x`
 (as a condition), `!x.nil?` or `x.is_a?(C)` is true (`return if x.nil?`
 tells it in the statements after it). A value of `T` is one of `T?` where
-it goes to one; `nil` and `T?` are not values of `T`. In C, `nil` of an
-integer is the largest value of its type (`SIZE_MAX`, which a value of the
-type is asserted not to be), `nil` of a union has the tag `NONE`, and `T?`
-of a tuple or a Struct is a struct of whether it is there (`present`) and
-the value (`value`).
+it goes to one; `nil` and `T?` are not values of `T`.
+
+In C, `T?` of an integer of 32 bits or less is an integer of 64 bits
+(`uint64_t` of `u32?`, `int64_t` of `i32?`) whose largest value is `nil`, so
+that every value of `T` is one of `T?` (the upper bound of an interval, a
+`u32?`, may be `UINT32_MAX`); the value read where it is not `nil` is cast
+back to `T` (`(uint32_t)upper`). `nil` of `usize?` is `SIZE_MAX`, which a size
+or an index never is: a value of `usize` is asserted not to be it where it
+becomes one of `usize?`. An integer of 64 bits but `usize` has no value left
+for `nil`, and no `T?`. `nil` of a union has the tag `NONE`, and `T?` of a
+tuple or a Struct is a struct of whether it is there (`present`) and the value
+(`value`).
 
 An assignment of a local ends what is known of it; an assignment in a loop
 of a local narrowed out of the loop is an error (the next turn of the loop

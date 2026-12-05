@@ -128,12 +128,12 @@ module Kikyo
       [IR::Tag.new(subject, node.predicate), arms]
     end
 
-    # A value of `T` (or of a type that `T` takes) as one of `T?`. An integer
-    # that may be the largest of its type, `nil` in C, is checked not to be.
+    # A value of `T` (or of a type that `T` takes) as one of `T?`. A `usize`
+    # that may be the largest, `nil` in C, is checked not to be.
     def optional(ir, type, node)
       inner = type.inner
       value = coerce(ir, inner, node)
-      check = inner.is_a?(Types::Int) && range_of(value).end >= inner.max
+      check = type.sentinel? && range_of(value).end >= inner.max
       IR::Some.new(value, type, check, node)
     end
 

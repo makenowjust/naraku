@@ -249,8 +249,8 @@ static nk_error_t ink_recursion_at_same_position_may_read_nodes(
  * Whether a quantifier reads its child: its upper bound is not 0.
  */
 static bool ink_recursion_at_same_position_repeats(ink_tree_node_t node) {
-  uint32_t upper = node.upper_bound;
-  return upper == UINT32_MAX || upper > 0;
+  uint64_t upper = node.upper_bound;
+  return upper == UINT64_MAX || (uint32_t)upper > 0;
 }
 
 /**
@@ -489,8 +489,8 @@ static nk_error_t ink_recursion_at_same_position_add_calls(
           continue;
         }
         // The earlier iterations, if any.
-        uint32_t upper = node.upper_bound;
-        bool more = upper == UINT32_MAX || upper > 1;
+        uint64_t upper = node.upper_bound;
+        bool more = upper == UINT64_MAX || (uint32_t)upper > 1;
         err = ink_recursion_at_same_position_push_children(
           compiler,
           self,

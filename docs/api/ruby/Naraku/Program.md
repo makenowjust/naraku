@@ -37,7 +37,8 @@ Defined in `ext/naraku/engine.c` (`program_encoding`).
 linear_time?
 ```
 
-(No description.)
+Whether the compiler has memoized the whole program, or the program does
+not backtrack (`(**no_backtrack)`), as `Naraku::Regexp#linear_time?` tells.
 
 Defined in `ext/naraku/engine.c` (`program_linear_time_p`).
 
@@ -121,8 +122,4 @@ The same as `search`, on the same string (unchanged) as the last search by
 the program, keeping the records of its memo table.
 
 Defined in `ext/naraku/engine.c` (`program_search_again`).
-
-## Without a description
-
-- `#linear_time?`
 

@@ -413,7 +413,7 @@ nk_error_t ink_ir_new_repeat(
   ink_compiler_t* compiler,
   ink_ir_t* self,
   uint32_t min,
-  uint32_t max,
+  uint64_t max,
   bool checks_empty,
   bool sets_groups,
   size_t* out_result

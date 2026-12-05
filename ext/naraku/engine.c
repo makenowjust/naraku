@@ -977,6 +977,24 @@ static VALUE program_num_captures(VALUE self) {
   return SIZET2NUM(ink_program_num_captures(program_get(self)->prog));
 }
 
+// `Naraku::Program#repeats`: the bounds of the repetitions, `[min, max]`
+// each (`max` nil for none), as the program keeps them (for the tests).
+/* :nodoc: */
+static VALUE program_repeats(VALUE self) {
+  const ink_program_t* prog = program_get(self)->prog;
+  VALUE repeats = rb_ary_new_capa((long)prog->num_repeats);
+  for (size_t i = 0; i < prog->num_repeats; i++) {
+    const ink_repeat_t* rep = &prog->repeats[i];
+    VALUE max = rep->max == INK_REPEAT_INFINITE ? Qnil : ULL2NUM(rep->max);
+    rb_ary_push(repeats, rb_assoc_new(UINT2NUM(rep->min), max));
+  }
+  return repeats;
+}
+
+/*
+ * Whether the compiler has memoized the whole program, or the program does
+ * not backtrack (`(**no_backtrack)`), as `Naraku::Regexp#linear_time?` tells.
+ */
 static VALUE program_linear_time_p(VALUE self) {
   return ink_program_linear_time(program_get(self)->prog) ? Qtrue : Qfalse;
 }
@@ -1078,6 +1096,7 @@ void Init_naraku_engine(void) {
   rb_define_method(naraku_cProgram, "nfa?", program_nfa_p, 0);
   rb_define_method(naraku_cProgram, "dfa?", program_dfa_p, 0);
   rb_define_method(naraku_cProgram, "num_captures", program_num_captures, 0);
+  rb_define_method(naraku_cProgram, "repeats", program_repeats, 0);
   rb_define_method(naraku_cProgram, "linear_time?", program_linear_time_p, 0);
   rb_define_method(naraku_cProgram, "memo_countdown_keys", program_memo_countdown_keys, 0);
   rb_define_method(naraku_cProgram, "memo_keys", program_memo_keys, 0);

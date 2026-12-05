@@ -469,7 +469,8 @@ static bool program_valid(const ink_program_t* prog) {
     }
   }
   for (size_t i = 0; i < prog->num_repeats; i++) {
-    if (prog->repeats[i].min > prog->repeats[i].max) {
+    const ink_repeat_t* rep = &prog->repeats[i];
+    if (rep->min > rep->max || (rep->max != INK_REPEAT_INFINITE && rep->max > UINT32_MAX)) {
       return false;
     }
   }

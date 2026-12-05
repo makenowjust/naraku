@@ -2,7 +2,7 @@
 
 #include <naraku/internal/compiler.h>
 
-#include <stdint.h>  // for UINT32_MAX
+#include <stdint.h>  // for UINT32_MAX, UINT64_MAX
 
 // The parts of the compiler translated to C (naraku/internal/compiler.h), on
 // the values of the Ruby, for the tests that compare them with the Ruby
@@ -521,7 +521,7 @@ static void tree_from_ruby(ink_compiler_t* compiler, VALUE nodes_ary, ink_tree_t
       .capture_nums = codes_from_ruby(compiler, member(node, "capture_nums")),
       .has_empty_string = RTEST(member(node, "has_empty_string")),
       .has_depth = RTEST(member(node, "has_depth")),
-      .upper_bound = NIL_P(member(node, "upper_bound")) ? UINT32_MAX : code_from_ruby(member(node, "upper_bound")),
+      .upper_bound = NIL_P(member(node, "upper_bound")) ? UINT64_MAX : code_from_ruby(member(node, "upper_bound")),
       .assertion_type = assertion_type_from_ruby(member(node, "assertion_type")),
     };
     check(compiler, ink_tree_node_array_push(compiler, nodes, item));
@@ -974,7 +974,7 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_ir_t* ir) {
   VALUE repeats = rb_ary_new_capa((long)ir->repeats->len);
   for (size_t i = 0; i < ir->repeats->len; i++) {
     const ink_ir_repetition_t* repeat = &ir->repeats->items[i];
-    VALUE max = repeat->max == UINT32_MAX ? Qnil : UINT2NUM(repeat->max);
+    VALUE max = repeat->max == UINT64_MAX ? Qnil : ULL2NUM(repeat->max);
     VALUE values[] = {UINT2NUM(repeat->min), max, NK_RBOOL(repeat->checks_empty)};
     rb_ary_push(repeats, rb_ary_new_from_values(3, values));
   }
@@ -1062,7 +1062,7 @@ static VALUE ir_body(VALUE arg) {
       check(compiler, ink_ir_group_list(compiler, &ir, codes_from_ruby(compiler, a), &index));
       result = SIZET2NUM(index);
     } else if (name == rb_intern("new_repeat")) {
-      uint32_t max = NIL_P(b) ? UINT32_MAX : code_from_ruby(b);
+      uint64_t max = NIL_P(b) ? UINT64_MAX : code_from_ruby(b);
       bool checks_empty = RTEST(rb_ary_entry(entry, 3));
       bool sets_groups = RTEST(rb_ary_entry(entry, 4));
       check(compiler, ink_ir_new_repeat(compiler, &ir, code_from_ruby(a), max, checks_empty, sets_groups, &index));

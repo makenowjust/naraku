@@ -37,8 +37,11 @@ typedef struct {
   uint32_t args[3];
 } ink_insn_t;
 
-/** The upper bound of a repetition without one. */
-#define INK_REPEAT_INFINITE UINT32_MAX
+/**
+ * The upper bound of a repetition without one: above every bound of an
+ * interval, which is at most `UINT32_MAX`.
+ */
+#define INK_REPEAT_INFINITE UINT64_MAX
 
 /**
  * The length of a table of the bytes of SPLIT_PEEK (a string of the program):
@@ -48,9 +51,13 @@ typedef struct {
 
 /** A repetition: the bounds of the number of its iterations. */
 typedef struct {
+  /**
+   * At most `UINT32_MAX`, or `INK_REPEAT_INFINITE` for no upper bound. It is
+   * wider than the bounds so that every bound of an interval is one (the
+   * number of the iterations is compared with it as it is).
+   */
+  uint64_t max;
   uint32_t min;
-  /** `INK_REPEAT_INFINITE` for no upper bound. */
-  uint32_t max;
   /**
    * Whether the iterations are checked for emptiness (an iteration may end
    * where it began).

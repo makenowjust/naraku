@@ -559,18 +559,26 @@ class KikyoTest < Minitest::Test
       #: (usize? index) -> usize
       def or_zero(index) = index ? index : 0
 
+      #: (usize index) -> usize?
+      def some_index(index) = index
+
       #: (u32? upper, shape s) -> bool
       def open?(upper, s) = (upper.nil? || upper.positive?) && s.is_a?(Leaf) && s.code.odd?
     RUBY
     assert_includes header, "typedef struct {\n  bool present;\n  ink_sample_span_t value;\n} ink_sample_span_optional_t;"
-    assert_includes c, "ink_sample_span_optional_t ink_sample_span_below(uint32_t limit, ink_u32_array_t* codes) {\n  " \
-                       "if (limit == UINT32_MAX || codes->len == 0) {\n    " \
+    # A u32? is held in 64 bits, whose largest value is nil, and every u32 is
+    # a value of it; nil of a usize? is SIZE_MAX, which a usize is asserted
+    # not to be.
+    assert_includes c, "ink_sample_span_optional_t ink_sample_span_below(uint64_t limit, ink_u32_array_t* codes) {\n  " \
+                       "if (limit == UINT64_MAX || codes->len == 0) {\n    " \
                        "return (ink_sample_span_optional_t){.present = false};\n  }\n"
     assert_includes c, "  return (ink_sample_span_optional_t){\n    .present = true,\n    " \
-                       ".value = (ink_sample_span_t){.low = codes->items[0], .high = limit}\n  };\n"
-    assert_includes c, "uint32_t ink_sample_some(uint32_t code) {\n  INK_ASSERT(code != UINT32_MAX);\n  return code;\n}"
+                       ".value = (ink_sample_span_t){.low = codes->items[0], .high = (uint32_t)limit}\n  };\n"
+    assert_includes c, "uint64_t ink_sample_some(uint32_t code) {\n  return code;\n}"
     assert_includes c, 'return index != SIZE_MAX ? index : 0;'
-    assert_includes c, 'return (upper == UINT32_MAX || upper > 0) && s.tag == INK_SAMPLE_SHAPE_LEAF && s.as.leaf.code % 2 != 0;'
+    assert_includes c, "size_t ink_sample_some_index(size_t index) {\n  INK_ASSERT(index != SIZE_MAX);\n  return index;\n}"
+    assert_includes c, 'return (upper == UINT64_MAX || (uint32_t)upper > 0) && s.tag == INK_SAMPLE_SHAPE_LEAF && ' \
+                       's.as.leaf.code % 2 != 0;'
   end
 
   def test_errors_of_unions
@@ -629,6 +637,7 @@ class KikyoTest < Minitest::Test
         [3, 'takes the keywords mode:, exact: in this order'],
       "#: () -> u32\ndef f = nil\n" => [2, 'nil is of T? (not u32)'],
       "#: () -> Array[u32]?\ndef f = nil\n" => [2, 'a type out of the subset: Array[u32]?'],
+      "#: () -> u64?\ndef f = nil\n" => [2, 'a type out of the subset: u64? (nil of u64)'],
       "#: (i64 x, usize y) -> bool\ndef f(x, y) = x < y\n" => [2, 'i64 that may be negative is compared with usize'],
       "#: (i64 x) -> i64\ndef f(x) = x / 2\n" => [2, '/ of the subset is of a value that is not negative'],
       "#: (u32 x) -> u8\ndef f(x) = 300\n" => [2, '300 is out of u8'],

@@ -345,7 +345,7 @@ typedef struct {
   // of the calls (with a level).
   bool has_depth;
   // The upper bound of a quantifier (`max`), `nil` if it has none.
-  uint32_t upper_bound;
+  uint64_t upper_bound;
   // The type of an assertion (`:begin_of_line` for the other nodes).
   nk_assertion_type_t assertion_type;
 } ink_tree_node_t;
@@ -1008,7 +1008,7 @@ typedef struct {
  */
 typedef struct {
   uint32_t min;
-  uint32_t max;
+  uint64_t max;
   bool checks_empty;
 } ink_ir_repetition_t;
 
@@ -4376,7 +4376,7 @@ nk_error_t ink_ir_new_repeat(
   ink_compiler_t* compiler,
   ink_ir_t* self,
   uint32_t min,
-  uint32_t max,
+  uint64_t max,
   bool checks_empty,
   bool sets_groups,
   size_t* out_result

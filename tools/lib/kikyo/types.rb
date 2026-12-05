@@ -90,14 +90,28 @@ module Kikyo
       def variant_named(symbol) = variants.find { symbol_of(it) == symbol }
     end
 
-    # A value or `nil` (`T?`). In C, `nil` of an integer is its largest value
-    # (`SIZE_MAX` of `usize?`: a value of the type is asserted to be another),
-    # `nil` of a union has the tag `:none`, and a tuple or a Struct is in a
-    # struct with whether it is there (`present` and `value`).
+    # A value or `nil` (`T?`). In C, an integer of 32 bits or less is held
+    # in one of 64 bits (`u32?` in `uint64_t`), whose largest value, out of
+    # those of `T`, is `nil`; `nil` of `usize?` is `SIZE_MAX`, which a size or
+    # an index never is (a value of `usize` is asserted to be another); `nil`
+    # of a union has the tag `:none`; and a tuple or a Struct is in a struct
+    # with whether it is there (`present` and `value`). An integer of 64 bits
+    # but `usize` has no value left for `nil`, and no `T?`.
     Optional = Data.define(:inner) do
       def to_s = "#{inner}?"
       def boxed? = inner.is_a?(Tuple) || inner.is_a?(Record)
-      def c = boxed? ? "#{Types.c_stem(inner)}_optional_t" : Types.c_value(inner)
+      # Whether the integer is held in a wider type of 64 bits.
+      def widened? = inner.is_a?(Int) && !inner.wide?
+      # Whether `nil` is a value of the C type of `T` (`SIZE_MAX`), which a
+      # value of `T` is asserted not to be where it becomes one of `T?`.
+      def sentinel? = inner == USIZE
+
+      def c
+        if boxed? then "#{Types.c_stem(inner)}_optional_t"
+        elsif widened? then inner.signed? ? 'int64_t' : 'uint64_t'
+        else Types.c_value(inner)
+        end
+      end
     end
 
     # An object of C that a translated method only passes and calls the
@@ -184,8 +198,13 @@ module Kikyo
       end
     end
 
-    # The types of `T?`: the integers, the unions, the tuples and the Structs.
-    def self.optional_of?(type) = [Int, Union, Tuple, Record].any? { type.is_a?(it) }
+    # The types of `T?`: the integers (of 32 bits or less, and `usize`), the
+    # unions, the tuples and the Structs.
+    def self.optional_of?(type)
+      return !type.wide? || type == USIZE if type.is_a?(Int)
+
+      [Union, Tuple, Record].any? { type.is_a?(it) }
+    end
 
     # Whether a value of `type` is a C pointer to an object of the arena
     # (shared as the Ruby object is), not a value that is copied.
@@ -208,7 +227,7 @@ module Kikyo
     def self.c_nil(type)
       inner = type.inner
       case inner
-      when Int then CExpressions::BOUNDS.fetch(inner.c)[1]
+      when Int then CExpressions::BOUNDS.fetch(type.c)[1]
       when Union then "(#{inner.c}){.tag = #{inner.tag.constant(:none)}}"
       else "(#{type.c}){.present = false}"
       end

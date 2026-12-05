@@ -357,6 +357,24 @@ class EngineMemoTest < Minitest::Test
     end
   end
 
+  # The largest upper bound that the host may allow (`max_interval_bound` of
+  # `UINT32_MAX`) is an upper bound in the program, not none, and the
+  # iterations left below it are recorded as the others.
+  def test_largest_upper_bound
+    largest = 0xFFFF_FFFF
+    repeats = { "a{#{largest}}" => [[largest, largest]], "a{0,#{largest}}" => [[0, largest]],
+                "a{#{largest},}" => [[largest, nil]] }
+    VARIANTS.each_value do |optimize|
+      repeats.each do |source, expected|
+        regexp = Naraku::Regexp.new(source.b, ENC, optimize:, max_interval_bound_limit: largest)
+        assert_equal expected, regexp.program.repeats, source
+      end
+      regexp = Naraku::Regexp.new("\\A(?:a|a){0,#{largest}}b".b, ENC, optimize:, max_interval_bound_limit: largest)
+      assert_predicate regexp, :linear_time?
+      assert_equal :no_match, search(regexp, 'a' * 2000, :always)
+    end
+  end
+
   # The keys of a position of a dependency on the iterations left: one for each
   # number under the lower bound, and the bits of the most iterations left.
   # `{2,1000}` takes 2 + 10 keys at the join of its iteration, 10 at its

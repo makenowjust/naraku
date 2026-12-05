@@ -246,6 +246,31 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
+  # The largest upper bound that the host may allow (`max_interval_bound` of
+  # `UINT32_MAX`) is a bound in the trees and in the IRs of the C, not none.
+  def test_largest_upper_bound
+    largest = 0xFFFF_FFFF
+    sources = ["a{#{largest}}", "(?:ab){2,#{largest}}", "(?<a>a\\g<a>?){0,#{largest}}", "a{#{largest},}"]
+    trees = nil
+    irs = record_ir_calls do
+      trees = record_trees do
+        sources.each { Naraku::Regexp.new(it.b, Naraku::Encoding::UTF_8, max_interval_bound_limit: largest) }
+      end
+    end
+    refute_empty trees
+    trees.each do |tree|
+      found = RecursionAtSamePosition.new(tree, Nullable.new(tree)).find
+      assert_equal found.inspect, C.recursion_at_same_position(tree.nodes).inspect, tree.nodes.inspect
+    end
+    maxes = irs.flat_map do |calls|
+      c = C.ir(calls)
+      assert_equal replay_ir(calls), c, calls.inspect
+      c[1][7].map { it[1] }
+    end
+    assert_includes maxes, largest
+    assert_includes maxes, nil
+  end
+
   # A terminator is set once.
   def test_ir_terminates_a_block_once
     calls = [[:new_block], [:terminate, 0, IR::Match.new], [:terminate, 0, IR::Fail.new]]

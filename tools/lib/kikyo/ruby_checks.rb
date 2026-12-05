@@ -21,8 +21,8 @@ module Kikyo
   # - `array.first` and `array.last` (whose C reads the first and the last
   #   item), `array.max` and `array.pop`: the array is not empty;
   # - a byte of a String (`string.getbyte(i)`): the index is in the String;
-  # - an integer of `T?` (`u32?`): it is not the largest of `T`, which is `nil`
-  #   in C.
+  # - a value of `usize?`: it is not the largest of `usize`, which is `nil` in
+  #   C.
   #
   # The checks make the methods slower; `with` has them only while its block
   # runs, as for the tests that compare the C with the Ruby.

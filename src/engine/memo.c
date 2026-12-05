@@ -668,7 +668,7 @@ ink_memo_result_t ink_memo_visit(
       remaining = dep;
       if (n >= rep->min && n < rep->max) {
         offset = dep->radix - 1;
-        left = rep->max - n;
+        left = (size_t)(rep->max - n);
       } else if (n < (size_t)dep->radix - 1) {
         offset = n;
       } else {
