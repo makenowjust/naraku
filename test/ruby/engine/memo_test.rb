@@ -62,13 +62,19 @@ class EngineMemoTest < Minitest::Test
              'aaaaaaaaaaaab', 'abcbcd', 'abcbcbcd', 'aaabaaac', 'ababababd', 'abba', 'aabaabc', 'acdce', 'bdbde',
              'aAbB', 'adcd', 'abac'].freeze
 
+  # The programs with the optimizations, and those without them, whose
+  # memo points the optimizations may take away (`(?:a|a)` is `[a]`).
+  VARIANTS = { '' => true, '_unoptimized' => false }.freeze
+
   PATTERNS.each_with_index do |source, i|
-    define_method("test_same_with_memo_#{i}") do
-      regexp = Naraku::Regexp.new(source.b, ENC)
-      STRINGS.each do |string|
-        expected = search(regexp, string, :never)
-        assert_equal expected, search(regexp, string, :always), "#{source} on #{string.inspect}, always"
-        assert_equal expected, search(regexp, string, :auto), "#{source} on #{string.inspect}, auto"
+    VARIANTS.each do |suffix, optimize|
+      define_method("test_same_with_memo_#{i}#{suffix}") do
+        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        STRINGS.each do |string|
+          expected = search(regexp, string, :never)
+          assert_equal expected, search(regexp, string, :always), "#{source} on #{string.inspect}, always"
+          assert_equal expected, search(regexp, string, :auto), "#{source} on #{string.inspect}, auto"
+        end
       end
     end
   end
@@ -82,12 +88,14 @@ class EngineMemoTest < Minitest::Test
   ].freeze
 
   SUCCESSIVE.each_with_index do |source, i|
-    define_method("test_successive_matches_with_memo_#{i}") do
-      regexp = Naraku::Regexp.new(source.b, ENC)
-      STRINGS.each do |string|
-        expected = matches(regexp, string, :never)
-        assert_equal expected, matches(regexp, string, :always), "#{source} on #{string.inspect}, always"
-        assert_equal expected, matches(regexp, string, :auto), "#{source} on #{string.inspect}, auto"
+    VARIANTS.each do |suffix, optimize|
+      define_method("test_successive_matches_with_memo_#{i}#{suffix}") do
+        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        STRINGS.each do |string|
+          expected = matches(regexp, string, :never)
+          assert_equal expected, matches(regexp, string, :always), "#{source} on #{string.inspect}, always"
+          assert_equal expected, matches(regexp, string, :auto), "#{source} on #{string.inspect}, auto"
+        end
       end
     end
   end
@@ -106,9 +114,11 @@ class EngineMemoTest < Minitest::Test
   ].freeze
 
   EXPONENTIAL.each_with_index do |source, i|
-    define_method("test_exponential_#{i}") do
-      regexp = Naraku::Regexp.new(source.b, ENC)
-      assert_equal :no_match, search(regexp, 'a' * 200, :auto), source
+    VARIANTS.each do |suffix, optimize|
+      define_method("test_exponential_#{i}#{suffix}") do
+        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        assert_equal :no_match, search(regexp, 'a' * 200, :auto), source
+      end
     end
   end
 
@@ -119,7 +129,7 @@ class EngineMemoTest < Minitest::Test
       '(a|)*' => true, 'a{1,100}' => true, '(a)\1' => false, '(a)?(?(1)b|c)' => false, '(?<x>a|b)\g<x>' => false,
       '(?~abc)' => false, '(?:a{0,30}){0,30}' => false
     }.each do |source, expected|
-      assert_equal expected, Naraku::Regexp.new(source.b, ENC).linear_time?, source
+      VARIANTS.each_value { assert_equal expected, Naraku::Regexp.new(source.b, ENC, optimize: it).linear_time?, source }
     end
   end
 
