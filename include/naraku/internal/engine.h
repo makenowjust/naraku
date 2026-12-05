@@ -703,9 +703,9 @@ nk_error_t ink_search(
  * The same as `ink_search`, on the same string (unchanged) as the last
  * search by `state` with `prog`: if it starts at the end of its match or
  * after (anywhere if it did not match), the records of the memo table of
- * the last search are kept (see "The memo table" in the matching), as they
- * are those of the matchings on the string that failed, unless the program
- * reads where the matching began and it is not the same.
+ * the last search are kept (see src/engine/memo.c), as they are those of
+ * the matchings on the string that failed, unless the program reads where
+ * the matching began and it is not the same.
  */
 nk_error_t ink_search_again(
   const ink_program_t* prog,
