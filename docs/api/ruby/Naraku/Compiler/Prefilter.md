@@ -19,6 +19,10 @@ to a match (`Lengths`):
   which, at a distance, the bytes in a row are in the sets of the bytes
   that they may read (the needle): the one of the rows that it rules out
   the most positions by (`score`);
+- if each path reads some known bytes first, only from a position where
+  one of them begins (a set of literals, `prefix_literals`), if they
+  rule out more positions than the needle, which is not where the
+  matching begins nor at no bounded distance;
 - unless the needle is where the matching begins, only from a position
   whose byte (or the end of the string) is in the set of the first bytes
   of the pattern (`FirstBytes`), if it is not all of them;
@@ -45,6 +49,37 @@ COMMON = ' etaoinshrdlcumwfgypbvkjxqz'.b.freeze
 The bytes from the most common in the strings to the less common: the
 space and the letters of English text by their frequency. The other
 bytes are ranked by `rank`.
+
+Defined in `lib/naraku/compiler/prefilter.rb`.
+
+### `MAX_LITERALS`
+
+```ruby
+MAX_LITERALS = 64
+```
+
+The most literals of a set of literals (`INK_TEDDY_MAX_LITERALS`), and
+the most bytes of each.
+
+Defined in `lib/naraku/compiler/prefilter.rb`.
+
+### `MAX_LITERAL_LEN`
+
+```ruby
+MAX_LITERAL_LEN = 16
+```
+
+(No description.)
+
+Defined in `lib/naraku/compiler/prefilter.rb`.
+
+### `MAX_LITERAL_STATES`
+
+```ruby
+MAX_LITERAL_STATES = 4096
+```
+
+The most places on the paths where the literals are looked for.
 
 Defined in `lib/naraku/compiler/prefilter.rb`.
 
@@ -132,6 +167,7 @@ Defined in `lib/naraku/compiler/prefilter.rb`.
 
 ## Without a description
 
+- `MAX_LITERAL_LEN`
 - `NO_BOUND`
 - `.new`
 

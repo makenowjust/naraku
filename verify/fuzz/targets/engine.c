@@ -93,6 +93,16 @@ static bool needle_at(const ink_prefilter_t* pf, const ink_bytes_t* strs, const 
   if (pf->kind == INK_PREFILTER_LITERAL) {
     return len - at >= s->len && memcmp(str + at, s->bytes, s->len) == 0;
   }
+  if (pf->kind == INK_PREFILTER_LITERALS) {
+    // Each literal is a byte of its length and its bytes.
+    for (size_t i = 0; i < s->len; i += 1 + (size_t)s->bytes[i]) {
+      size_t n = s->bytes[i];
+      if (len - at >= n && memcmp(str + at, s->bytes + i + 1, n) == 0) {
+        return true;
+      }
+    }
+    return false;
+  }
   if (len - at < s->len / 32) {
     return false;
   }
@@ -149,6 +159,7 @@ static bool prefilter_allows(
       return pos == begin;
     case INK_PREFILTER_LITERAL:
     case INK_PREFILTER_SETS:
+    case INK_PREFILTER_LITERALS:
       for (size_t d = pf->min_distance; d <= pf->max_distance && d <= len - pos; d++) {
         if (needle_at(pf, strs, str, len, pos + d)) {
           return true;

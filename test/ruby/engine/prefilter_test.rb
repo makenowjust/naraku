@@ -21,18 +21,24 @@ class EnginePrefilterTest < Minitest::Test
     'foo\Kbar' => 'literal 0 min=6',
     '(?:ab)+c' => 'literal 0 min=3',
     '[ぁ-ん]+' => 'literal 0 min=1',
-    'apple|banana|cherry' => 'none head min=5',
+    'apple|banana|cherry' => 'literals 0 min=5',
+    '(?i)cat|dog' => 'literals 0 min=3',
+    'あい|うえ' => 'literals 0 min=6',
+    '^(?:foo|bar)' => 'literals 0 line_head min=3',
+    # A needle at no bounded distance is kept: a search tries no position
+    # where it is not after.
+    '(?:foo|bar)+baz' => 'literal 3.. head min=6',
     '(?:a|.)b' => 'literal 1..4 head min=2',
     '\Aab' => 'begin_string min=2',
     '(?=a)\Gab' => 'begin_matching min=2',
     '(?i)needle' => 'sets 0 min=6',
-    '[Nn]eedle' => 'literal 1 head min=6',
+    '[Nn]eedle' => 'literals 0 min=6',
     'a[bc]d' => 'sets 0 min=3',
     'need[lL]e' => 'literal 0 min=6',
     '(?i)fork' => 'sets 0 min=4',
     '(?i)é' => 'literal 0 min=2',
     '(?i)straße' => 'none head min=7',
-    '(a|bc)foo' => 'literal 1..2 head min=4',
+    '(a|bc)foo' => 'literals 0 min=4',
     '\w+@example\.com' => 'literal 1.. head min=13',
     '(?=abcd)..' => 'literal 0 min=2',
     '.*foo' => 'literal 0.. head next_line min=3',
@@ -43,7 +49,7 @@ class EnginePrefilterTest < Minitest::Test
     '\b.*foo' => 'literal 0.. head min=3',
     'abc\z' => 'literal 0 min=3 end=3',
     'a(?:b|cd)\Z' => 'literal 0 min=2 end=4',
-    '\d+\z' => 'none head min=1',
+    '\d+\z' => 'literals 0 min=1',
   }.freeze
   # The flags of the prefilters, as `describe` names them.
   FLAGS = %i[head line_head next_line once].freeze
@@ -118,6 +124,20 @@ class EnginePrefilterTest < Minitest::Test
     [UTF_8, '[ab]\w*foo', ["#{'-' * 33}a#{'x' * 20}foo", "#{'-' * 40}b-foo afoo", '.' * 50]],
     [UTF_8, '[abc]\w*foo', ["#{'-' * 33}c#{'x' * 20}foo", "#{'-' * 40}b-foo afoo"]],
     [Naraku::Encoding::SHIFT_JIS, '[ab]\w*foo', ["#{"\x82a" * 20}afoo", "#{"\x82b" * 10}foo"]],
+    # Sets of literals: alternations (of more literals than the buckets, up
+    # to the most of a set), of characters of several bytes, under `i`, with
+    # a literal that another begins with, after invalid bytes, and with
+    # bytes of the literals after the first byte of a character.
+    [UTF_8, 'foo|bar|baz', ["#{'-' * 20}baz", "#{'ba' * 12}r foo", "\x80foo\xE3bar", 'fo ba']],
+    [UTF_8, 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve',
+     ["#{'-' * 30}twelve", "#{'tw' * 10}o eleven", 'seve eigh nin', "#{'e' * 40}leven"]],
+    [UTF_8, '(?i)abcd|efgh|ijkl|mnop', ["#{'-' * 30}MnOp", "#{'aBc' * 8}D", 'ijk efgH']],
+    [UTF_8, 'あい|うえ|かき', ["\xE3あい", "#{'う' * 8}え", "\x81\x82うえ", "#{'-' * 20}かき"]],
+    [UTF_8, '(?i)cat|dog', ["#{'-' * 20}CaT", 'xDOG dOg', 'ca do']],
+    [UTF_8, '(?i)ask|tell', ['aſk', 'TELL ASK', "#{'-' * 20}tElL"]],
+    [UTF_8, 'ab|abc|de', ['abc', 'xabde', 'd', "#{'a' * 20}bc"]],
+    [UTF_8, '(?:fo|ba)?zz', ['fozz bazz zz', "#{'f' * 20}ozz"]],
+    [Naraku::Encoding::SHIFT_JIS, 'ab|cd', ["\x82ab", "\x82\x63d cd", "#{"\x82a" * 10}b ab"]],
   ].freeze
 
   def test_prefilters
@@ -152,7 +172,7 @@ class EnginePrefilterTest < Minitest::Test
       compiler.build(tree), optimize:
     ).lower(enc)[-2]
     words = [constant_name(kind) { !FLAGS.include?(it.to_s.delete_prefix('PREFILTER_').downcase.to_sym) }]
-    words << distances(min, max) if %w[literal sets].include?(words[0])
+    words << distances(min, max) if %w[literal sets literals].include?(words[0])
     words.concat(FLAGS.select { flags.anybits?(Naraku::Program.const_get("PREFILTER_#{it.upcase}")) })
     words << "min=#{min_len}" if min_len.positive?
     words << "end=#{max_to_end}" unless max_to_end == Naraku::Program::PREFILTER_NO_BOUND

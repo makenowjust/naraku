@@ -618,6 +618,8 @@ void Init_naraku_engine(void) {
   rb_define_const(naraku_cProgram, "PREFILTER_LITERAL", UINT2NUM(INK_PREFILTER_LITERAL));
   /* :nodoc: */
   rb_define_const(naraku_cProgram, "PREFILTER_SETS", UINT2NUM(INK_PREFILTER_SETS));
+  /* :nodoc: */
+  rb_define_const(naraku_cProgram, "PREFILTER_LITERALS", UINT2NUM(INK_PREFILTER_LITERALS));
   // The flags of the prefilters (`ink_prefilter_flag_t`), and no bound.
   /* :nodoc: */
   rb_define_const(naraku_cProgram, "PREFILTER_HEAD", UINT2NUM(INK_PREFILTER_HEAD));

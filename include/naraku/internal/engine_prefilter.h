@@ -18,7 +18,8 @@
 // Where a search is in the prefilter of its program: the positions that it
 // may try (from `low` to `last`, by the lengths of the matches), and the
 // first position at or after `needle_from` where the needle of the prefilter
-// (`INK_PREFILTER_LITERAL` or `INK_PREFILTER_SETS`) is, `needle_at`
+// (`INK_PREFILTER_LITERAL`, `INK_PREFILTER_SETS` or
+// `INK_PREFILTER_LITERALS`) is, `needle_at`
 // (`SIZE_MAX` for none; `needle_from` is `SIZE_MAX` before the first), with
 // the last position from which it is at the least distance or more,
 // `needle_limit` (`SIZE_MAX` before the first).
@@ -67,6 +68,9 @@ static inline size_t ink_needle_find(const ink_program_t* prog, const uint8_t* s
       at++;
     }
     return SIZE_MAX;
+  }
+  if (pf->kind == INK_PREFILTER_LITERALS) {
+    return ink_teddy_find(&prog->prefilter_teddy, s->bytes, str, len, from);
   }
   // INK_PREFILTER_SETS
   size_t n = s->len / 32;
@@ -279,6 +283,7 @@ static inline size_t ink_prefilter_next(
       break;
     case INK_PREFILTER_LITERAL:
     case INK_PREFILTER_SETS:
+    case INK_PREFILTER_LITERALS:
       needle = true;
       break;
   }

@@ -3,8 +3,10 @@
  * the searches by SIMD find the same positions as their scalar versions and
  * as a plain loop, on strings of the lengths up to `MAX_LEN`, from each
  * position: with the bytes found in the blocks of 16 bytes and in the bytes
- * after them, only at the last position, and nowhere. Each string is in a
- * block of its own length, so that AddressSanitizer catches a read past it.
+ * after them, only at the last position, and nowhere. The same for the
+ * search for a set of literals by Teddy, on random sets of literals. Each
+ * string is in a block of its own length, so that AddressSanitizer catches
+ * a read past it.
  */
 
 #include "test_support.h"
@@ -164,7 +166,139 @@ static void test_find_pair(const void* arg) {
   }
 }
 
+// A random set of literals for Teddy, in its string (`lits`, at most
+// `INK_TEDDY_MAX_LITERALS * 256` bytes): `n` literals of `shortest` to
+// `longest` bytes of `alphabet` values from `base`, some of them the first
+// bytes of another and others the same as another but their last byte.
+// Returns the length of the string.
+static size_t random_literals(
+  test_rng_t* rng,
+  uint8_t* lits,
+  size_t n,
+  size_t shortest,
+  size_t longest,
+  const uint8_t* base,
+  uint32_t alphabet
+) {
+  size_t len = 0;
+  size_t prev = SIZE_MAX;
+  for (size_t i = 0; i < n; i++) {
+    size_t k = test_rng_range(rng, (uint32_t)shortest, (uint32_t)longest);
+    lits[len] = (uint8_t)k;
+    for (size_t j = 0; j < k; j++) {
+      lits[len + 1 + j] = base[test_rng_below(rng, alphabet)];
+    }
+    if (prev != SIZE_MAX && test_rng_below(rng, 3) == 0) {
+      // The bytes of the previous literal, as far as they go.
+      size_t common = lits[prev] < k ? lits[prev] : k;
+      memcpy(lits + len + 1, lits + prev + 1, common - (common == k && k > shortest ? 1 : 0));
+    }
+    prev = len;
+    len += 1 + k;
+  }
+  return len;
+}
+
+// Whether one of the literals of `lits` is at `at` of the string.
+static bool literal_at(const uint8_t* lits, size_t lits_len, const uint8_t* str, size_t len, size_t at) {
+  for (size_t i = 0; i < lits_len; i += 1 + (size_t)lits[i]) {
+    size_t n = lits[i];
+    if (n <= len - at && memcmp(str + at, lits + i + 1, n) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static void check_teddy(const uint8_t* lits, size_t lits_len, const uint8_t* str, size_t len) {
+  ink_teddy_t teddy;
+  ink_teddy_init(&teddy, lits, lits_len);
+  // The expected position from each one, from the end.
+  size_t expected = SIZE_MAX;
+  for (size_t from = len + 1; from-- > 0;) {
+    if (from < len && literal_at(lits, lits_len, str, len, from)) {
+      expected = from;
+    }
+    size_t found = ink_teddy_find(&teddy, lits, str, len, from);
+    size_t scalar = ink_teddy_find_scalar(&teddy, lits, str, len, from);
+    const char* fmt = "literals %s in %s from %zu: %zu, not %zu";
+    CHECK(found == expected, fmt, test_hex(lits, lits_len), test_hex(str, len), from, found, expected);
+    CHECK(scalar == expected, fmt, test_hex(lits, lits_len), test_hex(str, len), from, scalar, expected);
+  }
+}
+
+// The bytes of the literals of few values (with the bytes of the high bit
+// and their nibbles in other bytes).
+static const uint8_t NIBBLES[] = {0x00, 0x61, 0x16, 0x80, 0xFF, 0x0F, 0xF0, 0x6A};
+
+static void test_teddy(const void* arg) {
+  (void)arg;
+  test_rng_t rng = test_rng_new(0x5465646479ULL);
+  size_t rounds = test_by_depth(4, 16, 64);
+  uint8_t lits[INK_TEDDY_MAX_LITERALS * 256];
+  for (size_t len = 0; len <= MAX_LEN; len++) {
+    uint8_t* str = test_xmalloc(len);
+    for (size_t round = 0; round < rounds; round++) {
+      // Up to 8 literals (one in a bucket) or more, of 1 to 3 bytes or more
+      // at the least (the bytes of the fingerprints), up to more than 16.
+      size_t n = round % 2 == 0 ? test_rng_range(&rng, 2, 8) : test_rng_range(&rng, 9, INK_TEDDY_MAX_LITERALS);
+      size_t shortest = test_rng_range(&rng, 1, 4);
+      size_t longest = shortest + test_rng_below(&rng, round % 3 == 0 ? 20 : 3);
+      uint32_t alphabet = round % 4 < 2 ? 2 : 8;
+      size_t lits_len = random_literals(&rng, lits, n, shortest, longest, NIBBLES, alphabet);
+      for (size_t i = 0; i < len; i++) {
+        str[i] = NIBBLES[test_rng_below(&rng, alphabet)];
+      }
+      check_teddy(lits, lits_len, str, len);
+      // Other bytes, with literals here and there, and one that ends at the
+      // end of the string.
+      for (size_t i = 0; i < len; i++) {
+        str[i] = (uint8_t)test_rng_below(&rng, 256);
+      }
+      for (size_t at = 0, i = 0; i < lits_len; i += 1 + (size_t)lits[i]) {
+        size_t k = lits[i];
+        if (k <= len && test_rng_below(&rng, 4) == 0) {
+          at = test_rng_below(&rng, 2) == 0 ? len - k : test_rng_below(&rng, (uint32_t)(len - k + 1));
+          memcpy(str + at, lits + i + 1, k);
+        }
+      }
+      check_teddy(lits, lits_len, str, len);
+    }
+    free(str);
+  }
+}
+
+static void test_teddy_valid(const void* arg) {
+  (void)arg;
+  static const struct {
+    const char* lits;
+    size_t len;
+    bool valid;
+  } cases[] = {
+    {"", 0, false},
+    {"\002ab", 3, false},
+    {"\002ab\001c", 5, true},
+    {"\002ab\000", 4, false},
+    {"\002ab\002c", 5, false},
+    {"\001a\001b\003abc", 8, true},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const uint8_t* lits = (const uint8_t*)cases[i].lits;
+    CHECK(ink_teddy_valid(lits, cases[i].len) == cases[i].valid, "literals %s", test_hex(lits, cases[i].len));
+  }
+  // The most literals, and one more.
+  uint8_t lits[2 * (INK_TEDDY_MAX_LITERALS + 1)];
+  for (size_t i = 0; i < INK_TEDDY_MAX_LITERALS + 1; i++) {
+    lits[2 * i] = 1;
+    lits[2 * i + 1] = (uint8_t)i;
+  }
+  CHECK(ink_teddy_valid(lits, 2 * INK_TEDDY_MAX_LITERALS), "the most literals");
+  CHECK(!ink_teddy_valid(lits, 2 * (INK_TEDDY_MAX_LITERALS + 1)), "one more than the most literals");
+}
+
 void engine_bytes_register(test_add_fn_t add) {
   add("engine_bytes/find_bytes", test_find_bytes, NULL);
   add("engine_bytes/find_pair", test_find_pair, NULL);
+  add("engine_bytes/teddy", test_teddy, NULL);
+  add("engine_bytes/teddy_valid", test_teddy_valid, NULL);
 }

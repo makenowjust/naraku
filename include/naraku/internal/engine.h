@@ -23,6 +23,7 @@
 #include <naraku/common.h>
 #include <naraku/encoding.h>
 #include <naraku/error.h>
+#include <naraku/internal/engine_bytes.h>
 #include <naraku/limits.h>
 
 #include <stdbool.h>
@@ -203,6 +204,14 @@ typedef enum {
    * `INK_PREFILTER_MAX_SETS` sets).
    */
   INK_PREFILTER_SETS,
+  /**
+   * Only from a position from which, at a distance, one of the literals of
+   * the string `str` of the program begins: each a byte of its length (at
+   * least 1) and its bytes, from `INK_TEDDY_MIN_LITERALS` to
+   * `INK_TEDDY_MAX_LITERALS` of them (a search finds them by Teddy,
+   * `ink_teddy_t`).
+   */
+  INK_PREFILTER_LITERALS,
 } ink_prefilter_kind_t;
 
 /** The most sets of a prefilter of `INK_PREFILTER_SETS`. */
@@ -255,7 +264,10 @@ typedef enum {
  */
 typedef struct {
   ink_prefilter_kind_t kind;
-  /** The string of the program, for `INK_PREFILTER_LITERAL` and `INK_PREFILTER_SETS` (otherwise 0). */
+  /**
+   * The string of the program, for `INK_PREFILTER_LITERAL`,
+   * `INK_PREFILTER_SETS` and `INK_PREFILTER_LITERALS` (otherwise 0).
+   */
   uint32_t str;
   /**
    * For `INK_PREFILTER_LITERAL`, the offsets in the string of the two bytes
@@ -266,9 +278,10 @@ typedef struct {
   uint32_t offset;
   uint32_t offset2;
   /**
-   * For `INK_PREFILTER_LITERAL` and `INK_PREFILTER_SETS`, the least and the
-   * most bytes from the position to where the string (or the bytes of the
-   * sets) begins, `INK_PREFILTER_NO_BOUND` for no most (otherwise 0).
+   * For `INK_PREFILTER_LITERAL`, `INK_PREFILTER_SETS` and
+   * `INK_PREFILTER_LITERALS`, the least and the most bytes from the position
+   * to where the string (or the bytes of the sets, or a literal) begins,
+   * `INK_PREFILTER_NO_BOUND` for no most (otherwise 0).
    */
   uint32_t min_distance;
   uint32_t max_distance;
@@ -533,6 +546,8 @@ typedef struct ink_program {
    * last set that has the byte to the end of the sets.
    */
   uint16_t prefilter_shift[256];
+  /** For `INK_PREFILTER_LITERALS`, the tables of the search for the literals. */
+  ink_teddy_t prefilter_teddy;
   /** Whether each byte begins a character wherever it is. */
   bool heads[256];
   /** Whether the newline is its byte, which is no other byte of a character. */

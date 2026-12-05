@@ -17,6 +17,10 @@ module Naraku
     #   which, at a distance, the bytes in a row are in the sets of the bytes
     #   that they may read (the needle): the one of the rows that it rules out
     #   the most positions by (`score`);
+    # - if each path reads some known bytes first, only from a position where
+    #   one of them begins (a set of literals, `prefix_literals`), if they
+    #   rule out more positions than the needle, which is not where the
+    #   matching begins nor at no bounded distance;
     # - unless the needle is where the matching begins, only from a position
     #   whose byte (or the end of the string) is in the set of the first bytes
     #   of the pattern (`FirstBytes`), if it is not all of them;
@@ -57,6 +61,14 @@ module Naraku
 
       NO_BOUND = Program::PREFILTER_NO_BOUND
 
+      # The most literals of a set of literals (`INK_TEDDY_MAX_LITERALS`), and
+      # the most bytes of each.
+      MAX_LITERALS = 64
+      MAX_LITERAL_LEN = 16
+
+      # The most places on the paths where the literals are looked for.
+      MAX_LITERAL_STATES = 4096
+
       def initialize(ir, enc, first_bytes)
         @ir = ir
         @enc = enc
@@ -79,6 +91,7 @@ module Naraku
         when :next_line then flags |= Program::PREFILTER_NEXT_LINE
         end
         needle = best_needle
+        needle = literals_needle(needle) || needle
         head = 0
         unless needle && needle[2].zero? && needle[3]&.zero?
           table = head_table
@@ -398,6 +411,7 @@ module Naraku
         kind, sets, min, max = needle
         fields = [bound(min, NO_BOUND - 1), bound(max, NO_BOUND - 1)]
         return [Program::PREFILTER_SETS, @ir.str(pack_sets(sets)), 0, 0, *fields] if kind == :sets
+        return [Program::PREFILTER_LITERALS, @ir.str(pack_literals(sets)), 0, 0, *fields] if kind == :literals
 
         bytes = sets.map { it.bit_length - 1 }.pack('C*')
         offset, offset2 = (0...bytes.bytesize).sort_by { [rank(bytes.getbyte(it)), it] }
@@ -460,6 +474,125 @@ module Naraku
       # The sets as a string: 32 bytes each, the bit `b % 8` of the byte `b /
       # 8` for the byte `b`.
       def pack_sets(sets) = sets.flat_map { |set| Array.new(32) { (set >> (8 * it)) & 0xFF } }.pack('C*')
+
+      # The literals as a string: each a byte of its length and its bytes.
+      def pack_literals(literals) = literals.sort.map { [it.bytesize].pack('C') + it }.join.b
+
+      # ----------------------------------------------------------------------
+      # The literals at the beginning
+      # ----------------------------------------------------------------------
+
+      # The needle of the set of the literals that every match begins with
+      # (`[:literals, literals, 0, 0]`), if it has more than one and rules out
+      # more positions than the needle `best`, or there is none; nil if
+      # `best` is where the matching begins, or at no bounded distance (a
+      # search finds it first, and tries no position where it is not after).
+      def literals_needle(best)
+        return nil if best && (best[3].nil? || best[3].zero?)
+
+        literals = prefix_literals
+        return nil unless literals && literals.size > 1
+        return nil if best && literals_value(literals) <= score(best)
+
+        [:literals, literals, 0, 0]
+      end
+
+      # How many positions a set of literals at the position rules out (a
+      # guess): the value of its weakest literal, less for the number of the
+      # literals that a search looks for.
+      def literals_value(literals)
+        weakest = literals.map { |literal| value(:literal, literal.bytes.map { 1 << it }) }.min
+        weakest - (2.0 * Math.log2(literals.size))
+      end
+
+      # The literals that every match begins with: the known bytes that each
+      # path reads first (at most `MAX_LITERAL_LEN` of them), but those that
+      # another one begins; nil if a path may read no known byte first. On a
+      # path, the operations that read nothing and the lookarounds are
+      # skipped; a string adds its bytes, and a character of a set or of a
+      # string under `i` (`known_sets`) those of the character, a path for
+      # each byte that it may read there; the path goes on after a move,
+      # into the first iteration of a repetition that has one, after a
+      # negative lookaround, and into each branch of a choice. While the
+      # paths would be more than `MAX_LITERALS`, each ends where it would
+      # branch.
+      def prefix_literals
+        literals = []
+        stack = [[0, 0, ''.b]]
+        seen = {}
+        until stack.empty?
+          state = stack.pop
+          next if seen[state]
+          return nil if seen.size == MAX_LITERAL_STATES
+
+          seen[state] = true
+          literal_paths(*state, MAX_LITERALS - literals.size - stack.size).each do |path|
+            next stack << path if path.is_a?(Array)
+            return nil if path.empty?
+
+            literals << path
+          end
+        end
+        literals.uniq.sort_by(&:bytesize).each_with_object([]) do |literal, kept|
+          kept << literal if kept.none? { literal.start_with?(it) }
+        end
+      end
+
+      # The paths from the operation `i` of the block, after the bytes
+      # `prefix`, into at most `budget` paths: each the place where it goes on
+      # (`[block, index of the operation, prefix]`) or its literal.
+      def literal_paths(block, i, prefix, budget)
+        ops = @ir.blocks[block].ops
+        while i < ops.size
+          op = ops[i]
+          case op[0]
+          when *ZERO_WIDTH then i += 1
+          when :look_begin
+            j = look_end_index(ops, i)
+            return [prefix] unless j
+
+            i = j + 1
+          else
+            sets, all = known_sets(op)
+            return [prefix] unless sets
+
+            prefixes, complete = spell(prefix, sets, budget)
+            return prefixes unless complete && all
+            return prefixes.map { [block, i + 1, it] } if prefixes.size > 1
+
+            prefix = prefixes[0]
+            i += 1
+          end
+        end
+        literal_term(@ir.blocks[block].term, prefix, budget)
+      end
+
+      # The paths after the terminator `term` (see `literal_paths`).
+      def literal_term(term, prefix, budget)
+        case term[0]
+        when :goto then [[term[1], 0, prefix]]
+        when :split then term[1].size <= budget ? term[1].map { [it, 0, prefix] } : [prefix]
+        when :repeat then @ir.repeats[term[1]][0].positive? ? [[term[3], 0, prefix]] : [prefix]
+        when :neg_look then [[term[3], 0, prefix]]
+        when :fail then []
+        else [prefix]
+        end
+      end
+
+      # The bytes `prefix` with each byte of each set of the bytes `sets` in
+      # turn, while they are at most `budget` and `MAX_LITERAL_LEN` bytes, and
+      # whether they are with all the sets.
+      def spell(prefix, sets, budget)
+        prefixes = [prefix]
+        sets.each do |set|
+          bytes = (0...256).select { set[it] == 1 }
+          return [prefixes, false] if prefix.bytesize == MAX_LITERAL_LEN || prefixes.size * bytes.size > budget
+
+          prefixes = prefixes.flat_map { |p| bytes.map { (p + it.chr).b } }
+          prefix = prefixes[0]
+        end
+        [prefixes, true]
+      end
 
       # ----------------------------------------------------------------------
       # The first bytes
