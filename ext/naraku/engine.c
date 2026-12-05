@@ -94,7 +94,7 @@ static void nfa_states_of(VALUE values, ink_nfa_state_t* states, size_t n) {
 }
 
 // `Naraku::Program.new(enc, insns, strs, fold_strs, folds, sets, group_lists,
-// repeats, num_atomics, num_looks, num_absences, num_captures, memo,
+// repeats, num_atomics, num_looks, num_shortest_matches, num_captures, memo,
 // prefilter, nfa)`: `insns` is the opcodes and the three operands of each
 // instruction in a row, `strs` the strings
 // (Strings), `fold_strs` the codes of the strings after the case folding
@@ -129,7 +129,7 @@ static VALUE program_initialize(
   VALUE repeats,
   VALUE num_atomics,
   VALUE num_looks,
-  VALUE num_absences,
+  VALUE num_shortest_matches,
   VALUE num_captures,
   VALUE memo,
   VALUE prefilter,
@@ -321,7 +321,7 @@ static VALUE program_initialize(
     .num_repeats = num_repeats,
     .num_atomics = NUM2SIZET(num_atomics),
     .num_looks = NUM2SIZET(num_looks),
-    .num_absences = NUM2SIZET(num_absences),
+    .num_shortest_matches = NUM2SIZET(num_shortest_matches),
     .num_captures = NUM2SIZET(num_captures),
     .memo_points = memo_point_buf,
     .num_memo_points = num_memo_points,

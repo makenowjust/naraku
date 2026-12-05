@@ -26,7 +26,7 @@ Defined in `ext/naraku/engine.c`.
 ### `.new`
 
 ```ruby
-new(enc, insns, strs, fold_strs, folds, sets, group_lists, repeats, num_atomics, num_looks, num_absences, num_captures, memo, prefilter, nfa)
+new(enc, insns, strs, fold_strs, folds, sets, group_lists, repeats, num_atomics, num_looks, num_shortest_matches, num_captures, memo, prefilter, nfa)
 ```
 
 (No description.)

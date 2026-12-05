@@ -43,7 +43,12 @@ module Naraku
     # - `[:keep]`: moves the beginning of the match to the position (`\K`);
     # - `[:repeat_init, repeat]`;
     # - `[:atomic_begin, atomic]`, `[:atomic_end, atomic]`;
-    # - `[:look_begin, look]`, `[:look_end, look]`: a positive lookaround.
+    # - `[:look_begin, look]`, `[:look_end, look]`: a positive lookaround;
+    # - `[:shortest_match_from, shortest_match]`: X of the shortest match is
+    #   read from the position (see `SHORTEST_MATCH_FROM`);
+    # - `[:before_shortest_match, shortest_match]`: where the position is
+    #   nearer than the end that the shortest match found (see
+    #   `BEFORE_SHORTEST_MATCH`).
     #
     # Terminators:
     #
@@ -61,10 +66,12 @@ module Naraku
     #   otherwise to `else`;
     # - `[:if_set_level, group, level, then, else]`: the same, with the group
     #   set at the depth `level` from the current one;
-    # - `[:absence, absence, backward, body, after]`: an absence operator,
-    #   whose X begins at `body` (read backward if `backward`), and after
-    #   which the matching goes on at `after` (see `ABSENCE_BEGIN`);
-    # - `[:absence_end, absence, backward]`: the end of X (a match of X);
+    # - `[:shortest_match, shortest_match, body, after]`: the shortest match
+    #   of `.*?X` of an absence operator (`.` reads any character), which
+    #   begins at `body`; the matching goes on at `after` when all its ways
+    #   have failed (see `SHORTEST_MATCH_BEGIN`);
+    # - `[:shortest_match_end, shortest_match]`: the end of `.*?X`: records
+    #   the end, and fails;
     # - `[:call, target, after]`: calls the subroutine that begins at
     #   `target`, and goes on at `after` when it returns;
     # - `[:return]`: the end of a subroutine;
@@ -82,7 +89,7 @@ module Naraku
 
       attr_reader :blocks, :regions, :strs, :fold_strs, :folds, :sets, :group_lists, :repeats, :repeat_sets_groups,
                   :looks
-      attr_accessor :num_atomics, :num_looks, :num_absences, :num_captures, :current_region
+      attr_accessor :num_atomics, :num_looks, :num_shortest_matches, :num_captures, :current_region
 
       def initialize
         @blocks = []
@@ -102,7 +109,7 @@ module Naraku
         @looks = []
         @num_atomics = 0
         @num_looks = 0
-        @num_absences = 0
+        @num_shortest_matches = 0
         @num_captures = 0
       end
 
@@ -122,9 +129,9 @@ module Naraku
         # The exit, or the block where the matching goes on when the group is
         # not set, first.
         when :repeat_end, :if_set then [term[3], term[2]]
-        # The same, and the block after an absence operator, then its X.
-        when :if_set_level, :absence then [term[4], term[3]]
-        when :neg_look then [term[2], term[3]]
+        # The same.
+        when :if_set_level then [term[4], term[3]]
+        when :neg_look, :shortest_match then [term[2], term[3]]
         # The block after the call, then the subroutine.
         when :call then [term[2], term[1]]
         else []
@@ -196,9 +203,9 @@ module Naraku
         @num_looks - 1
       end
 
-      def new_absence
-        @num_absences += 1
-        @num_absences - 1
+      def new_shortest_match
+        @num_shortest_matches += 1
+        @num_shortest_matches - 1
       end
 
       # A text of the blocks, for the tests and the debugging.
@@ -218,6 +225,7 @@ module Naraku
         when :repeat then "repeat #{term[1]} #{term[2] ? 'greedy' : 'lazy'} body B#{term[3]} exit B#{term[4]}"
         when :repeat_end then "repeat_end #{term[1]} head B#{term[2]} exit B#{term[3]}"
         when :neg_look then "neg_look #{term[1]} body B#{term[2]} after B#{term[3]}"
+        when :shortest_match then "shortest_match #{term[1]} body B#{term[2]} after B#{term[3]}"
         when :if_set then "if_set #{term[1]} then B#{term[2]} else B#{term[3]}"
         else term.join(' ')
         end

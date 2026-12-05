@@ -462,19 +462,47 @@ module Naraku
       end
 
       # `(?~X)` reads the ranges from the position (to the position, read
-      # backward) that contain no match of X, from the longest. The captures
-      # made in X do not stay.
+      # backward) that contain no match of X, from the longest. A range
+      # contains one if X, read from a position in it, ends in it: the ranges
+      # that contain none end before the nearest end of a match of X from the
+      # position or after it, the end of the shortest match of `.*?X` (`.`
+      # reads any character) over all the ways it may match. The shortest
+      # match fails at each end of `.*?X` after it records the end (so the
+      # captures made in X do not stay), and the matching goes on after it
+      # with the ranges: a greedy loop of a character that stays before the
+      # nearest end (none if it is the position).
       def build_absence(node, block)
-        index = @ir.new_absence
-        backward = @dir == :backward
-        body = @ir.new_block
+        index = @ir.new_shortest_match
+        head = @ir.new_block
         after = @ir.new_block
-        @ir.terminate(block, [:absence, index, backward, body, after])
-        within(:absence, block, index) do
-          last = build(node[:child], body)
-          @ir.terminate(last, [:absence_end, index, backward])
+        @ir.terminate(block, [:shortest_match, index, head, after])
+        within(:shortest_match, block, index) do
+          x = @ir.new_block
+          step = @ir.new_block
+          @ir.add_op(head, [:shortest_match_from, index])
+          @ir.terminate(head, [:split, [x, step]])
+          @ir.terminate(read(step, :any), [:goto, head])
+          @ir.terminate(build(node[:child], x), [:shortest_match_end, index])
         end
-        after
+        @ir.add_op(after, [:before_shortest_match, index])
+        absence_ranges(after, index)
+      end
+
+      # The greedy loop of a character of the ranges of an absence operator,
+      # each of whose iterations ends before the end of the shortest match
+      # `shortest_match`.
+      def absence_ranges(block, shortest_match)
+        head = @ir.new_block
+        @ir.terminate(block, [:goto, head])
+        body = @ir.new_block
+        exit = @ir.new_block
+        within(:loop, head, nil) do
+          read(body, :any)
+          @ir.add_op(body, [:before_shortest_match, shortest_match])
+          @ir.terminate(body, [:goto, head])
+        end
+        @ir.terminate(head, [:split, [body, exit]])
+        exit
       end
 
       def build_capture(node, block)

@@ -242,6 +242,19 @@ class EngineMemoTest < Minitest::Test
     end
   end
 
+  # Without the memo table, the shortest match of an absence operator reads
+  # X every way from each position: a runaway X takes the steps up to their
+  # limit, read forward (in a lookahead) or backward. The patterns are in a
+  # lookbehind, where Onigmo does not allow them: out of one, it does not
+  # stop on them.
+  def test_step_limit_in_absence
+    ['(?<=(?=\A(?~(?:a|aa)*b)))', '(?<=\A(?~b(?:a|aa)*))\z'].each do |source|
+      regexp = Naraku::Regexp.new(source.b, ENC)
+      error = assert_raises(Naraku::Error, source) { search(regexp, 'a' * 60, :auto) }
+      assert_match(/steps/, error.message, source)
+    end
+  end
+
   private
 
   # The memo points of the program of `source` (see `Lowering#memo`).

@@ -28,7 +28,7 @@ module EngineInsns
     atomic: 'the index of a register of an atomic group',
     look: 'the index of the registers of a lookaround',
     mode: 'a charset mode (`nk_charset_mode_t`)',
-    absence: 'the index of the registers of an absence operator',
+    shortest_match: 'the index of the registers of a shortest match (of an absence operator)',
     level: 'a level of the depth of the calls of subexpressions (a signed integer, in two\'s complement)',
     peek: 'the index of a string of the program of 257 bytes, each 0 to 3: a table of the bytes, and of the end of ' \
           'the string at 256',
@@ -200,39 +200,47 @@ module EngineInsns
          'The contents of a negative lookaround matched: takes away the choices pushed in it with the choice of ' \
          '`after`, and fails.'),
 
-    # Absence operators. `(?~X)` reads the longest range from the current
-    # position that contains no match of X, then the shorter ones in turn
-    # (backward, in a lookbehind: the ranges that end at the position). A
-    # range contains a match of X if X, read from a position in it, ends in
-    # it; so the ranges that contain none are those before the nearest end
-    # of a match of X from the position or after it. It is laid out as
+    # Absence operators. `(?~X)` reads the longest range from the position
+    # that contains no match of X, then the shorter ones in turn (in a
+    # lookbehind, backward: the ranges that end at the position). A range
+    # contains a match of X if X, read from a position in it, ends in it: the
+    # ranges that contain none end before the nearest end of a match of X
+    # from the position or after it, which is the end of the shortest match
+    # of `.*?X` (`.` reads any character) over all the ways it may match. It
+    # is laid out as
     #
-    #          ABSENCE_BEGIN absence, body
-    #   step:  ABSENCE_STEP absence, body    (or ABSENCE_STEP_BACK)
-    #          ABSENCE_SHORTER absence       (or ABSENCE_SHORTER_BACK)
-    #          ... (to the matching after it)
-    #   body:  ... (X)
-    #          ABSENCE_MATCHED absence       (or ABSENCE_MATCHED_BACK)
+    #          SHORTEST_MATCH_BEGIN shortest_match, after
+    #   head:  SHORTEST_MATCH_FROM shortest_match
+    #          PUSH next
+    #          ... (X)
+    #          SHORTEST_MATCH_END shortest_match
+    #   next:  ANY
+    #          JUMP head
+    #   after: BEFORE_SHORTEST_MATCH shortest_match
+    #          ... (the ranges: a greedy loop of ANY, then
+    #               BEFORE_SHORTEST_MATCH shortest_match)
     #
-    # X is read from each position in turn, every way it may match (each
-    # match of X fails, to try the next way), to find the nearest end.
-    insn(:absence_begin, { absence: :absence, body: :label },
-         'Enters an absence operator: records the position, pushes a choice of the next instruction (the step), ' \
-         'and reads X from the position at `body`.'),
-    insn(:absence_matched, { absence: :absence },
-         'X matched: records the end if it is the nearest, and fails. If it is where X began, X is not read ' \
-         'from there any more.'),
-    insn(:absence_matched_back, { absence: :absence }, 'The same as ABSENCE_MATCHED, X read backward.'),
-    insn(:absence_step, { absence: :absence, body: :label },
-         'X was read every way from a position: reads it from the next position at `body` (with a choice of this ' \
-         'instruction) if a match from there may end nearer. Otherwise, moves to the end of the longest range ' \
-         'that contains no match, pushes a choice of the next instruction for the shorter ones, and goes on at ' \
-         'the second instruction after; fails if there is none.'),
-    insn(:absence_step_back, { absence: :absence, body: :label }, 'The same as ABSENCE_STEP, X read backward.'),
-    insn(:absence_shorter, { absence: :absence },
-         'Moves to the end of the range one character shorter, with a choice of this instruction for the next ' \
-         'one, if any.'),
-    insn(:absence_shorter_back, { absence: :absence }, 'The same as ABSENCE_SHORTER, the range read backward.'),
+    # (ANY_BACK in a lookbehind). The shortest match reads X from each
+    # position in turn, every way; each match of X records its end if it is
+    # the nearest so far, and fails, and when all the ways have failed, the
+    # matching goes on at `after`. The ends are compared by their distances
+    # from the position where the shortest match began. X is not read from
+    # the nearest end found or beyond it, where its matches end there or
+    # beyond it, and a match that ends where it began takes the other ways
+    # away.
+    insn(:shortest_match_begin, { shortest_match: :shortest_match, after: :label },
+         'Begins a shortest match: records the position and the height of the stack of the choices, with no end ' \
+         'found, and pushes a choice of `after`, at the current position.'),
+    insn(:shortest_match_from, { shortest_match: :shortest_match },
+         'X is read from the current position: fails unless the position is nearer than the nearest end found ' \
+         '(any position is if none was), and records it.'),
+    insn(:shortest_match_end, { shortest_match: :shortest_match },
+         'X matched: records the position as the nearest end if it is nearer than the one found (or none was), ' \
+         'and fails. If it is where X was read from, takes away the choices pushed in the shortest match but the ' \
+         'choice of `after` first: no match from there or beyond ends nearer.'),
+    insn(:before_shortest_match, { shortest_match: :shortest_match },
+         'Fails unless the current position is nearer than the nearest end that the shortest match found (any ' \
+         'position is if it found none).'),
 
     # Calls of subexpressions. A call enters the depth one deeper, whose
     # registers (but the captures) are its own: those of a depth entered for

@@ -446,7 +446,7 @@ typedef struct {
   size_t num_repeats;
   size_t num_atomics;
   size_t num_looks;
-  size_t num_absences;
+  size_t num_shortest_matches;
   /** The number of the groups (the group 0, the whole match, not counted). */
   size_t num_captures;
   const ink_memo_point_t* memo_points;
@@ -501,7 +501,7 @@ typedef struct ink_program {
   size_t num_repeats;
   size_t num_atomics;
   size_t num_looks;
-  size_t num_absences;
+  size_t num_shortest_matches;
   size_t num_captures;
   ink_memo_point_t* memo_points;
   size_t num_memo_points;

@@ -18,12 +18,11 @@ module Naraku
     # An operation that reads a character forward makes the set the first
     # bytes of the characters it may read (for a string under `i`, those of
     # the characters whose case foldings begin its case folding). One that
-    # reads backward, a back
-    # reference, and the ends of the structures where the matching succeeds
-    # (`match`, the end of an atomic group, of a positive lookaround, of a
-    # subroutine, of the contents of a negative lookaround and of X of an
-    # absence operator) make it all the bytes and the end; the other
-    # operations let the set after them through. Before a positive
+    # reads backward, a back reference, and the ends of the structures where
+    # the matching succeeds (`match`, the end of an atomic group, of a
+    # positive lookaround, of a subroutine, of the contents of a negative
+    # lookaround and of a shortest match) make it all the bytes and the end;
+    # the other operations let the set after them through. Before a positive
     # lookahead, the set is those of its contents and of the matching after
     # it, both (it moves back to the position); before a lookbehind, the set
     # after it. The sets are not those of the position in the contents of a
@@ -123,7 +122,7 @@ module Naraku
         when :split then term[1].reduce(0) { |acc, b| acc | @entries[b] }
         when :repeat, :if_set_level then @entries[term[3]] | @entries[term[4]]
         when :repeat_end, :if_set then @entries[term[2]] | @entries[term[3]]
-        when :neg_look then @entries[term[3]]
+        when :neg_look, :shortest_match then @entries[term[3]]
         when :fail then 0
         else ANYTHING
         end

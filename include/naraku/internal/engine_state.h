@@ -59,11 +59,6 @@ typedef enum {
   INK_TRAIL_CALL,
   /** A return: `a` the frame returned from. */
   INK_TRAIL_RETURN,
-  /**
-   * An absence operator was entered: `index` the absence, `a` the position
-   * where it was entered before.
-   */
-  INK_TRAIL_ABSENCE,
 } ink_trail_kind_t;
 
 /** An entry of the trail: a change of the registers (`ink_trail_kind_t`). */

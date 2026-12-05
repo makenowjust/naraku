@@ -27,7 +27,7 @@ module Naraku
 
       # The instructions that push a choice for the matching from the
       # instruction they go to (the others push a choice for a lookaround or
-      # an absence operator).
+      # a shortest match).
       CHOICES = %i[push split_peek loop_peek loop_set repeat_greedy repeat_lazy].map { OPCODES.fetch(it)[0] }.freeze
 
       # The table of a choice where each branch may succeed from each byte.
@@ -78,7 +78,7 @@ module Naraku
         # The NFA may add sets to the IR.
         nfa = Automaton.new(@ir, enc).to_a
         [enc, @insns.flatten, @ir.strs, @ir.fold_strs, @ir.folds, @ir.sets.map(&:flatten), @ir.group_lists, repeats,
-         @ir.num_atomics, @ir.num_looks, @ir.num_absences, @ir.num_captures, memo, prefilter, nfa]
+         @ir.num_atomics, @ir.num_looks, @ir.num_shortest_matches, @ir.num_captures, memo, prefilter, nfa]
       end
 
       # The memo points: `[points, parts, keeps, backward]` (see
@@ -130,7 +130,7 @@ module Naraku
       # condition.
       def linear_constructs?
         @ir.blocks.none? do |block|
-          %i[call absence if_set if_set_level].include?(block.term[0]) ||
+          %i[call shortest_match if_set if_set_level].include?(block.term[0]) ||
             block.ops.any? { it[0].start_with?('back_ref') }
         end
       end
@@ -255,15 +255,11 @@ module Naraku
           emit(:call, label(target))
           jump(after, block)
         when :return then emit(:return)
-        when :absence
-          _, index, backward, body, after = term
-          emit(:absence_begin, index, label(body))
-          emit(backward ? :absence_step_back : :absence_step, index, label(body))
-          emit(backward ? :absence_shorter_back : :absence_shorter, index)
-          jump(after, block)
-        when :absence_end
-          _, index, backward = term
-          emit(backward ? :absence_matched_back : :absence_matched, index)
+        when :shortest_match
+          _, index, body, after = term
+          emit(:shortest_match_begin, index, label(after))
+          jump(body, block)
+        when :shortest_match_end then emit(:shortest_match_end, term[1])
         when :match then emit(:match)
         when :fail then emit(:fail)
         else raise ArgumentError, "unknown terminator: #{term[0]}"

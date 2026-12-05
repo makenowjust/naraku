@@ -104,7 +104,7 @@ module Naraku
       # lookaround (or `nil`), and whether its record has the groups set, by
       # its block: none in a pattern with an absence operator.
       def points
-        return {} if @ir.num_absences.positive? || reads_levels?
+        return {} if @ir.num_shortest_matches.positive? || reads_levels?
 
         reads = groups_read
         result = {}

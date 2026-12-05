@@ -11,14 +11,15 @@ module Naraku
     #
     # The paths are those of the blocks from the beginning of the pattern.
     # The contents of the lookarounds read nothing (the matching goes back to
-    # the position after them), and a negative lookaround goes on after it.
-    # A call, an absence operator and a back reference read from none to any
-    # bytes. The least of a block is that of the shortest path to it, which
-    # may read fewer bytes than any matching (a repetition may be left before
-    # its least number of iterations); the most is that of the longest one,
-    # and none if a path to it goes through a loop. The end is that of the
-    # assertions out of the lookarounds that every path has (the matching
-    # after `\z` reads nothing: if it reads, it fails).
+    # the position after them), and a negative lookaround goes on after it,
+    # as the shortest match of an absence operator does. A call and a back
+    # reference read from none to any bytes. The least of a block is that of
+    # the shortest path to it, which may read fewer bytes than any matching
+    # (a repetition may be left before its least number of iterations); the
+    # most is that of the longest one, and none if a path to it goes through
+    # a loop. The end is that of the assertions out of the lookarounds that
+    # every path has (the matching after `\z` reads nothing: if it reads, it
+    # fails).
     class Lengths # :nodoc:
       # The assertions of the end of the string, from the weakest.
       END_ANCHORS = [nil, :end_string_loose, :end_string].freeze
@@ -27,6 +28,7 @@ module Naraku
       ZERO_WIDTH = %i[
         assert peek word_boundary not_word_boundary grapheme_boundary not_grapheme_boundary
         capture_begin capture_end capture_end_back keep repeat_init atomic_begin atomic_end look_begin look_end
+        shortest_match_from before_shortest_match
       ].freeze
 
       attr_reader :min, :max, :end_anchor, :required_blocks
@@ -117,17 +119,16 @@ module Naraku
       end
 
       # The edges of the matching that stays in the pattern: `[block, [min,
-      # max]]`, the bytes read on the way (a call and an absence operator read
-      # any). The subroutines, the contents of the negative lookarounds and X
-      # of the absence operators are left out.
+      # max]]`, the bytes read on the way (a call reads any). The subroutines,
+      # the contents of the negative lookarounds and the shortest matches of
+      # the absence operators are left out.
       def successors(term)
         case term[0]
         when :goto then [[term[1], [0, 0]]]
         when :split then term[1].map { [it, [0, 0]] }
         when :repeat, :if_set_level then [[term[3], [0, 0]], [term[4], [0, 0]]]
         when :repeat_end, :if_set then [[term[2], [0, 0]], [term[3], [0, 0]]]
-        when :neg_look then [[term[3], [0, 0]]]
-        when :absence then [[term[4], [0, nil]]]
+        when :neg_look, :shortest_match then [[term[3], [0, 0]]]
         when :call then [[term[2], [0, nil]]]
         else []
         end
