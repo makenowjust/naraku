@@ -155,8 +155,25 @@ module Naraku
 
       def emit_block(block)
         @labels[label(block)] = @insns.size
-        @ir.blocks[block].ops.each { emit_op(it) }
+        simplify(block).each { emit_op(it) }
         emit_term(@ir.blocks[block].term, block)
+      end
+
+      # The operations of `block`, with the optimizations without the PEEKs
+      # that tell nothing (the matching after them fails from each byte they
+      # fail at; not where the matching moves backward), and with the strings
+      # next to each other made one.
+      def simplify(block)
+        ops = @ir.blocks[block].ops
+        return ops unless @first_bytes
+
+        unless FirstBytes.backward?(@ir, block)
+          after = @first_bytes.after_ops(block)
+          ops = ops.reject.with_index { |op, i| op[0] == :peek && @first_bytes.peek_bits(op[1]).allbits?(after[i]) }
+        end
+        ops.chunk_while { |a, b| a[0] == :str && b[0] == :str }.map do |run|
+          run.size == 1 ? run[0] : [:str, @ir.str(run.map { @ir.strs[it[1]] }.join)]
+        end
       end
 
       # The stubs of the choices of more than one branch, after the blocks:

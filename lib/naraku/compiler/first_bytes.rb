@@ -60,6 +60,23 @@ module Naraku
       # The set of the entry of the block `block`.
       def [](block) = @entries[block]
 
+      # The sets after each operation of the block `block`.
+      def after_ops(block)
+        b = @ir.blocks[block]
+        value = after_term(b.term)
+        (b.ops.size - 1).downto(0).with_object(Array.new(b.ops.size)) do |i, values|
+          values[i] = value
+          value = before_op(b.ops[i], value)
+        end
+      end
+
+      # The bytes (and the end) whose entries of the table of PEEK `str` have
+      # the bit 0.
+      def peek_bits(str)
+        @peeks ||= {}
+        @peeks[str] ||= @ir.strs[str].bytes.each_with_index.sum { |entry, i| (entry & 1) << i }
+      end
+
       # Whether the matching at the terminator of `block` moves backward: in a
       # lookbehind, or in a subroutine read backward.
       def self.backward?(ir, block)
@@ -124,13 +141,6 @@ module Naraku
           @ir.looks[op[1]][3] ? after : value & after
         else value
         end
-      end
-
-      # The bytes (and the end) whose entries of the table of PEEK `str` have
-      # the bit 0.
-      def peek_bits(str)
-        @peeks ||= {}
-        @peeks[str] ||= @ir.strs[str].bytes.each_with_index.sum { |entry, i| (entry & 1) << i }
       end
 
       def end_look(look, value)
