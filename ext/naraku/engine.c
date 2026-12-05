@@ -62,12 +62,25 @@ static program_t* program_get(VALUE obj) {
   return data;
 }
 
-// The limit of the steps of a search by a program.
-#define STEP_LIMIT ((size_t)100000000)
+// The guard of the tests against a matching that does not end (a bug, or a
+// pattern whose loop never ends): by default, the matchings read a fake clock
+// whose time goes on by `TEST_CLOCK_STEP_NS` at each call, and the programs
+// have the timeout `TEST_TIMEOUT_NS`, so that a matching stops after as many
+// check points whatever the speed.
+#define TEST_CLOCK_STEP_NS UINT64_C(1000000)
+#define TEST_TIMEOUT_NS UINT64_C(10000000000)
+
+// The fake clock of the tests: the time goes on by the step at each call.
+static uint64_t fake_clock(void* user_data) {
+  program_t* data = (program_t*)user_data;
+  data->clock_calls++;
+  uint64_t now = data->clock_now;
+  data->clock_now += data->clock_step;
+  return now;
+}
 
 // The keys of the Hashes of the limits of the matchings, by their fields.
 #define MATCH_LIMIT_FIELDS(X) \
-  X(max_match_steps)          \
   X(max_match_stack_size)     \
   X(max_memo_table_size)      \
   X(max_dfa_cache_size)
@@ -172,8 +185,9 @@ static void nfa_states_of(VALUE values, ink_nfa_state_t* states, size_t n) {
 // states for none), and the alphabet `[num_classes, invalid, end,
 // final_newline, ranges]` (the first and the last codes and the class of
 // each range in a row), or `nil` for none. `match_limits` is the limits of
-// the matchings by the program that are not the defaults, a Hash by the
-// names of the fields of `nk_match_limits_t` (`nil` for none).
+// the matchings by the program that are not the defaults (those of
+// `nk_match_limits_default`, with the timeout `TEST_TIMEOUT_NS`), a Hash by
+// the names of the fields of `nk_match_limits_t` (`nil` for none).
 static VALUE program_init(
   VALUE self,
   VALUE enc,
@@ -425,9 +439,10 @@ static VALUE program_init(
       },
   };
   // A matching that does not end (a bug, or a pattern whose loop never ends)
-  // stops with an error: the stacks have their limit by default.
+  // stops with an error: the stacks have their limit by default, and the
+  // matchings their timeout by the fake clock.
   nk_match_limits_t limits = nk_match_limits_default();
-  limits.max_match_steps = STEP_LIMIT;
+  limits.match_timeout_ns = TEST_TIMEOUT_NS;
   if (!NIL_P(match_limits)) {
     merge_match_limits(&limits, match_limits);
   }
@@ -459,6 +474,8 @@ static VALUE program_init(
   }
   data->prog = prog;
   data->state = state;
+  data->clock_step = TEST_CLOCK_STEP_NS;
+  ink_matching_state_set_clock(state, fake_clock, data);
   RB_OBJ_WRITE(self, &data->enc, enc);
   return self;
 }
@@ -664,19 +681,12 @@ static VALUE program_match_limits(VALUE self) {
   return match_limits_hash(ink_program_match_limits(program_get(self)->prog));
 }
 
-// The fake clock of the tests: the time goes on by the step at each call.
-static uint64_t fake_clock(void* user_data) {
-  program_t* data = (program_t*)user_data;
-  data->clock_calls++;
-  uint64_t now = data->clock_now;
-  data->clock_now += data->clock_step;
-  return now;
-}
-
 // `Naraku::Program#clock_step = ns`: the matchings read a fake clock whose
-// time goes on by `ns` nanoseconds at each call, so that a timeout comes
-// after a number of the check points, whatever the speed; no clock for
-// `nil`. The calls are counted from 0 again (for the tests).
+// time goes on by `ns` nanoseconds at each call (`TEST_CLOCK_STEP_NS` by
+// default), so that a timeout comes after a number of the check points,
+// whatever the speed; no clock for `nil`. The calls are counted from 0 again
+// (for the tests).
+/* :nodoc: */
 static VALUE program_set_clock_step(VALUE self, VALUE ns) {
   program_t* data = program_get(self);
   data->clock_calls = 0;

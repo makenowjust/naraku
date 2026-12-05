@@ -145,7 +145,7 @@ class EngineMemoTest < Minitest::Test
   end
 
   # The backtracks of these grow exponentially in the length without the
-  # memo table, beyond the limit of the steps.
+  # memo table, beyond the timeout of the tests.
   EXPONENTIAL = [
     '\A(?:a|a)*b',
     '\A(?=(?:a|a)*b)',
@@ -196,9 +196,9 @@ class EngineMemoTest < Minitest::Test
   # The number of the iterations of a repetition with a large upper bound is
   # the iterations left, recorded as the most of them with which the
   # matching failed: the keys of a position are few, and the program keeps
-  # the memo table. (With `:auto`, the matching without it may take the
-  # steps up to their limit first: the countdown counts a key for each
-  # number of the iterations.)
+  # the memo table. (With `:auto`, the matching without it may run until the
+  # timeout of the tests first: the countdown counts a key for each number
+  # of the iterations.)
   def test_iterations_left
     VARIANTS.each_value do |optimize|
       regexp = Naraku::Regexp.new('\A(?:a|a){0,100000}b'.b, ENC, optimize:)
@@ -330,15 +330,17 @@ class EngineMemoTest < Minitest::Test
   end
 
   # Without the memo table, the shortest match of an absence operator reads
-  # X every way from each position: a runaway X takes the steps up to their
-  # limit, read forward (in a lookahead) or backward. The patterns are in a
+  # X every way from each position: a runaway X runs until its timeout (a
+  # short one, at the second check point by the fake clock of the tests),
+  # read forward (in a lookahead) or backward. The patterns are in a
   # lookbehind, where Onigmo does not allow them: out of one, it does not
   # stop on them.
-  def test_step_limit_in_absence
+  def test_timeout_in_absence
     ['(?<=(?=\A(?~(?:a|aa)*b)))', '(?<=\A(?~b(?:a|aa)*))\z'].each do |source|
       regexp = Naraku::Regexp.new(source.b, ENC)
+      regexp.program.match_limits = { match_timeout_ns: 1 }
       error = assert_raises(Naraku::Error, source) { search(regexp, 'a' * 60, :auto) }
-      assert_match(/steps/, error.message, source)
+      assert_equal 'the matching ran longer than its timeout', error.message, source
     end
   end
 

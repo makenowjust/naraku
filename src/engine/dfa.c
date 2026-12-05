@@ -518,9 +518,9 @@ static int compare_states(const void* a, const void* b) {
   return x < y ? -1 : x > y;
 }
 
-// A search: its string, the steps it took and their limit, its check points
-// with the states of the NFA that the transitions may reach before the next
-// one, and where it is in the prefilter.
+// A search: its string, its check points with the states of the NFA that the
+// transitions may reach before the next one, and where it is in the
+// prefilter.
 typedef struct {
   const uint8_t* str;
   size_t len;
@@ -528,8 +528,6 @@ typedef struct {
   bool ascii;
   // Whether the head of a character is found from the bytes near it.
   bool sync;
-  size_t steps;
-  size_t step_limit;
   ink_check_t* check;
   size_t states_left;
   size_t begin_of_matching;
@@ -565,9 +563,6 @@ transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, ui
     bool goes_on = true;
     while (goes_on && d->marks[s] != stamp) {
       d->marks[s] = stamp;
-      if (++x->steps > x->step_limit) {
-        return NK_ERR_MATCH_STEP_LIMIT_EXCEEDED;
-      }
       if (--x->states_left == 0) {
         x->states_left = INK_CHECK_DFA_BYTES;
         nk_error_t err = ink_check(x->check);
@@ -925,7 +920,6 @@ nk_error_t ink_dfa_search(
   ink_dfa_t* fwd,
   ink_dfa_t* rev,
   ink_check_t* check,
-  size_t step_limit,
   size_t cache_limit,
   const uint8_t* str,
   size_t len,
@@ -957,8 +951,6 @@ nk_error_t ink_dfa_search(
     .s = s,
     .ascii = (flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
     .sync = (flags & NK_SCHEME_FLAG_SELF_SYNC) != 0,
-    .steps = 0,
-    .step_limit = step_limit,
     .check = check,
     .states_left = INK_CHECK_DFA_BYTES,
     .begin_of_matching = begin_of_matching,

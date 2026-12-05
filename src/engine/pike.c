@@ -178,11 +178,12 @@ static nk_error_t prepare_classes(ink_pike_buffers_t* buf, const ink_program_t* 
 // A matching: its program, string and buffers, whether the threads share
 // slots (`cow`) and the number of the slots of an array of the pool (those
 // of the groups, then where it was tried from), the arrays of the pool not
-// used yet (from `fresh`) and the free ones (`num_free`), the steps it took
-// and their limit, of each list of the threads, its stamp and the number of
-// its threads, where the search is in the prefilter, and whether it reads
-// the characters by the table of the classes (`by_classes`), with the range
-// of the alphabet where the last code out of ASCII was.
+// used yet (from `fresh`) and the free ones (`num_free`), its work since its
+// last check point (see `INK_CHECK_PIKE_WORK`), of each list of the threads,
+// its stamp and the number of its threads, where the search is in the
+// prefilter, and whether it reads the characters by the table of the classes
+// (`by_classes`), with the range of the alphabet where the last code out of
+// ASCII was.
 typedef struct {
   const ink_program_t* prog;
   const ink_nfa_state_t* states;
@@ -197,8 +198,7 @@ typedef struct {
   size_t fresh;
   size_t num_arrays;
   size_t num_free;
-  size_t steps;
-  size_t step_limit;
+  size_t work;
   uint32_t stamp[2];
   size_t count[2];
   ink_prefilter_cursor_t cursor;
@@ -215,6 +215,7 @@ static void make_row(pike_t* p, uint32_t c, uint64_t* row) {
   bool valid = c != prog->alphabet.invalid;
   uint32_t code = prog->class_codes[c];
   memset(row, 0, b->classes_words * sizeof(uint64_t));
+  p->work += b->classes_states;
   for (size_t s = 0; s < b->classes_states; s++) {
     const ink_nfa_state_t* st = &p->states[s];
     bool reads = st->op == INK_NFA_CODE ? valid && code == st->arg
@@ -351,10 +352,7 @@ static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t 
     bool goes_on = true;
     while (goes_on && marks[s] != stamp) {
       marks[s] = stamp;
-      if (++p->steps > p->step_limit) {
-        err = NK_ERR_MATCH_STEP_LIMIT_EXCEEDED;
-        break;
-      }
+      p->work++;
       const ink_nfa_state_t* st = &p->states[s];
       switch ((ink_nfa_op_t)st->op) {
         case INK_NFA_CODE:
@@ -382,6 +380,7 @@ static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t 
                 break;
               }
               memcpy(b->pool + copy * num_slots, b->pool + cap * num_slots, num_slots * sizeof(size_t));
+              p->work += num_slots;
               if (alts > 0) {
                 b->stack[top++] = (ink_pike_frame_t){.state = UINT32_MAX, .owned = owned, .cap = cap};
               } else if (owned) {
@@ -479,6 +478,7 @@ static nk_error_t try_from(pike_t* p, int l, size_t pos) {
     }
     slots[0] = pos;
     slots[p->num_slots - 1] = pos;
+    p->work += p->num_slots;
   }
   return add(p, l, p->prog->nfa.start, pos, cap, true);
 }
@@ -487,7 +487,6 @@ nk_error_t ink_pike_search(
   const ink_program_t* prog,
   ink_pike_buffers_t* buf,
   ink_check_t* check,
-  size_t step_limit,
   size_t stack_limit,
   const uint8_t* str,
   size_t len,
@@ -523,8 +522,7 @@ nk_error_t ink_pike_search(
     .fresh = 0,
     .num_arrays = cow ? pool_arrays(nfa->num_states) : 0,
     .num_free = 0,
-    .steps = 0,
-    .step_limit = step_limit,
+    .work = 0,
     .stamp = {0, 0},
     .count = {0, 0},
     .cursor = {.check = check, .scan_left = INK_CHECK_SCAN_BYTES, .err = NK_SUCCESS},
@@ -554,24 +552,14 @@ nk_error_t ink_pike_search(
   int cur = 0;
   clear_list(&p, cur);
   size_t pos = want;
-  // The bytes between two check points (`INK_CHECK_PIKE_WORK` divided by the
-  // states of the NFA and the slots of a thread, at least one), and the
-  // position of the next one (`SIZE_MAX` past the end). The scans of the
-  // prefilter check as they read.
-  size_t slots = num_slots > 0 ? num_slots : 1;
-  size_t interval = 1;
-  if (nfa->num_states < INK_CHECK_PIKE_WORK / slots) {
-    interval = INK_CHECK_PIKE_WORK / (nfa->num_states * slots);
-  }
-  size_t check_at = len - pos > interval ? pos + interval : SIZE_MAX;
   for (;;) {
-    // A check point, after the interval from the last one (or a jump of the
-    // prefilter past it).
-    if (pos >= check_at) {
+    // A check point, after the work of `INK_CHECK_PIKE_WORK` since the last
+    // one (the scans of the prefilter check as they read).
+    if (p.work >= INK_CHECK_PIKE_WORK) {
       if ((err = ink_check(check)) != NK_SUCCESS) {
         return err;
       }
-      check_at = len - pos > interval ? pos + interval : SIZE_MAX;
+      p.work = 0;
     }
     // The thread tried from the position, after the others.
     if (!*matched) {
@@ -621,6 +609,7 @@ nk_error_t ink_pike_search(
       if (st->op == INK_NFA_MATCH) {
         if (cow) {
           memcpy(buf->best, buf->pool + t.cap * num_slots, num_slots * sizeof(size_t));
+          p.work += num_slots;
         }
         best_cap = t.cap;
         best_end = pos;

@@ -108,15 +108,13 @@ static inline uint32_t ink_class_of_code(const ink_program_t* prog, uint32_t cod
 /**
  * Searches the string by the NFA of `prog` as the Pike VM, from `start` (only
  * there if `anchored`), as `ink_search` does, with the check points `check`
- * (by the bytes it reads, and those that the scans of its prefilter read).
- * Takes at most `step_limit` steps (each state that a thread reaches is one),
- * and buffers of `stack_limit` bytes.
+ * (by the states of the NFA it reaches, the slots it copies, and the bytes
+ * that the scans of its prefilter read), and buffers of `stack_limit` bytes.
  */
 nk_error_t ink_pike_search(
   const ink_program_t* prog,
   ink_pike_buffers_t* buf,
   ink_check_t* check,
-  size_t step_limit,
   size_t stack_limit,
   const uint8_t* str,
   size_t len,
@@ -213,16 +211,14 @@ typedef enum {
  * `ink_search` does: the end of the match by the DFA, then its beginning by
  * the reverse DFA (`*begin` and `*end`; the beginning of the first try that
  * matched, before `\K`), with the check points `check` (by the bytes it
- * reads, and the states of the NFA that the transitions it makes reach).
- * Takes at most `step_limit` steps (each state of the NFA that a transition
- * reaches is one) and DFAs of `cache_limit` bytes.
+ * reads, and the states of the NFA that the transitions it makes reach), and
+ * DFAs of `cache_limit` bytes.
  */
 nk_error_t ink_dfa_search(
   const ink_program_t* prog,
   ink_dfa_t* forward,
   ink_dfa_t* reverse,
   ink_check_t* check,
-  size_t step_limit,
   size_t cache_limit,
   const uint8_t* str,
   size_t len,

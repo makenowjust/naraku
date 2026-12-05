@@ -4,7 +4,7 @@
 
 ## `NK_DEFAULT_*`
 
-10 macros without a description.
+9 macros without a description.
 
 ```c
 #define NK_DEFAULT_MAX_INTERVAL_BOUND 100000u
@@ -12,7 +12,6 @@
 #define NK_DEFAULT_MAX_PARSE_ARENA_SIZE ((size_t)1 << 30)
 #define NK_DEFAULT_MAX_PARSE_STACK_SIZE SIZE_MAX
 #define NK_DEFAULT_MAX_NFA_SIZE ((size_t)1 << 20)
-#define NK_DEFAULT_MAX_MATCH_STEPS SIZE_MAX
 #define NK_DEFAULT_MAX_MATCH_STACK_SIZE ((size_t)64 << 20)
 #define NK_DEFAULT_MAX_MEMO_TABLE_SIZE ((size_t)64 << 20)
 #define NK_DEFAULT_MAX_DFA_CACHE_SIZE ((size_t)2 << 20)
@@ -75,7 +74,6 @@ Returns the default limits of reading a pattern.
 
 ```c
 typedef struct {
-  size_t max_match_steps;
   size_t max_match_stack_size;
   size_t max_memo_table_size;
   size_t max_dfa_cache_size;
@@ -94,13 +92,6 @@ can be changed; but a matching that can go on within a limit (see
 A pattern may lower a limit by its switch, as written below, at the head
 of the pattern (see `nk_execution_settings_t`).
 
-- `max_match_steps`: The most steps of a search (or a matching from one position): the
-  choices pushed to come back to (each backtrack comes back to one; the
-  moves of a search to the next position are not counted), and the moves
-  in the program to other places than the next instruction. Each loop of a
-  matching takes a step, so that a matching stops under this limit, also
-  one whose loop does not end. `SIZE_MAX` (the default) does not check
-  it.
 - `max_match_stack_size`: The most memory of the stacks of a matching (of the choices to come back
   to, of the changes to undo, and of the registers), in bytes. A matching
   that would exceed it stops with an error. `SIZE_MAX` does not check it.
@@ -152,5 +143,5 @@ stop the matching, which then returns `NK_ERR_MATCH_INTERRUPTED`.
 
 ## Declarations without a description
 
-- `NK_DEFAULT_*` (10 macros)
+- `NK_DEFAULT_*` (9 macros)
 

@@ -211,10 +211,9 @@ struct ink_matching_state {
   nk_match_limits_t limits;
   bool has_limits;
   /**
-   * Of the current matching, by its limits: the limit of the steps of a
-   * search, and of the bytes of the stacks (`SIZE_MAX` for none).
+   * Of the current matching, by its limits: the limit of the bytes of the
+   * stacks (`SIZE_MAX` for none).
    */
-  size_t step_limit;
   size_t stack_limit;
   /** The check points of the current matching, with the clock and the interrupt check of the state. */
   ink_check_t check;

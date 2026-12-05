@@ -1,19 +1,20 @@
 /**
  * The virtual machine of the matching (`naraku/internal/engine.h`) on any
  * program: a program of random instructions is made by `ink_program_new`,
- * and, if its verifier accepts it, searched in a string under limits of the
- * steps and of the stacks. The virtual machine stays in its memory and in the
- * string (as AddressSanitizer checks), and the match is within the string:
- * the whole match, tried from a position from the start of the search, and
- * each group set (both of its ends). In any program, a match may end before
- * it begins (after reading backward, or with KEEP), and so may a group: the
- * programs of the compiler read backward only in lookbehinds, where KEEP is
- * not. The search is the first match from the boundaries of the characters,
- * as `ink_match_at` finds it from each, if the memo table is not used (with
- * it, the matching from a memo location must depend only on its key, as the
- * compiler makes it, not in any program). A search again on the same
- * string (`ink_search_again`, from the same position and from the next) is
- * the same as the search, if the memo table is not used. A program may
+ * and, if its verifier accepts it, searched in a string under a timeout (by a
+ * fake clock, whose time goes past the deadline at the second check point of
+ * a matching) and a limit of the stacks. The virtual machine stays in its
+ * memory and in the string (as AddressSanitizer checks), and the match is
+ * within the string: the whole match, tried from a position from the start of
+ * the search, and each group set (both of its ends). In any program, a match
+ * may end before it begins (after reading backward, or with KEEP), and so may
+ * a group: the programs of the compiler read backward only in lookbehinds,
+ * where KEEP is not. The search is the first match from the boundaries of the
+ * characters, as `ink_match_at` finds it from each, if the memo table is not
+ * used (with it, the matching from a memo location must depend only on its
+ * key, as the compiler makes it, not in any program). A search again on the
+ * same string (`ink_search_again`, from the same position and from the next)
+ * is the same as the search, if the memo table is not used. A program may
  * have a prefilter: the search then tries only the boundaries that it lets
  * through, by its definition (`ink_prefilter_t`).
  *
@@ -66,8 +67,19 @@
 
 #define MAX_INSNS 64
 #define MAX_STRING 64
-#define STEP_LIMIT 10000
 #define STACK_LIMIT ((size_t)1 << 20)
+
+// The fake clock: its time goes on by more than the timeout at each call, so
+// that a matching stops at its second check point, whatever the speed.
+#define CLOCK_STEP 1000
+#define TIMEOUT 1
+
+static uint64_t fuzz_clock(void* user_data) {
+  (void)user_data;
+  static uint64_t now = 0;
+  now += CLOCK_STEP;
+  return now;
+}
 
 // The fields of a prefilter from the bits of `seed`: bits 1..2, the least
 // distance of the needle (0..3); bits 3..4, the most distance over it (0..3),
@@ -369,10 +381,11 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     abort();
   }
   nk_match_limits_t limits = nk_match_limits_default();
-  limits.max_match_steps = STEP_LIMIT;
+  limits.match_timeout_ns = TIMEOUT;
   limits.max_match_stack_size = STACK_LIMIT;
   limits.max_memo_table_size = memo_limits[(memo_byte >> 5) & 3];
   ink_matching_state_set_match_limits(state, &limits);
+  ink_matching_state_set_clock(state, fuzz_clock, NULL);
   ink_matching_state_set_memo_mode(state, memo_mode > INK_MEMO_NEVER ? INK_MEMO_NEVER : (ink_memo_mode_t)memo_mode);
   bool memo_used = memo_mode == INK_MEMO_AUTO || memo_mode == INK_MEMO_ALWAYS;
   size_t captures[2 * 8];
@@ -382,7 +395,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   bool matched;
   err = ink_search(prog, state, str, len, start, start, &match, &matched);
   CHECK(
-    err == NK_SUCCESS || err == NK_ERR_MATCH_STEP_LIMIT_EXCEEDED || err == NK_ERR_MATCH_STACK_LIMIT_EXCEEDED ||
+    err == NK_SUCCESS || err == NK_ERR_MATCH_TIMEOUT || err == NK_ERR_MATCH_STACK_LIMIT_EXCEEDED ||
       err == NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED || err == NK_ERR_MEMORY_ALLOCATION_FAILED,
     "ink_search: %d",
     (int)err
@@ -407,7 +420,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       bool at_matched;
       nk_error_t at_err = ink_match_at(prog, state, str, len, pos, start, &at_match, &at_matched);
       if (at_err != NK_SUCCESS) {
-        // The search took fewer steps up to here: a match from one position may take more.
+        // A match from one position may stop where the search did not.
         found = true;
         break;
       }
@@ -465,9 +478,8 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     bool again_matched;
     nk_error_t again_err = ink_search_again(prog, state, str, len, from, start, &at_match, &again_matched);
     CHECK(
-      again_err == NK_SUCCESS || again_err == NK_ERR_MATCH_STEP_LIMIT_EXCEEDED ||
-        again_err == NK_ERR_MATCH_STACK_LIMIT_EXCEEDED || again_err == NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED ||
-        again_err == NK_ERR_MEMORY_ALLOCATION_FAILED,
+      again_err == NK_SUCCESS || again_err == NK_ERR_MATCH_TIMEOUT || again_err == NK_ERR_MATCH_STACK_LIMIT_EXCEEDED ||
+        again_err == NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED || again_err == NK_ERR_MEMORY_ALLOCATION_FAILED,
       "ink_search_again: %d",
       (int)again_err
     );

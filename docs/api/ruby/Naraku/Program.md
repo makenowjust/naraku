@@ -23,16 +23,6 @@ Defined in `ext/naraku/engine.c`.
 
 ## Instance methods
 
-### `#clock_step=`
-
-```ruby
-clock_step=(ns)
-```
-
-(No description.)
-
-Defined in `ext/naraku/engine.c` (`program_set_clock_step`).
-
 ### `#dfa?`
 
 ```ruby
@@ -135,7 +125,6 @@ Defined in `ext/naraku/engine.c` (`program_search_again`).
 ## Without a description
 
 - `INSNS`
-- `#clock_step=`
 - `#encoding`
 - `#linear_time?`
 

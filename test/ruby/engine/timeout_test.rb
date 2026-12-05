@@ -3,14 +3,14 @@
 require_relative '../test_helper'
 
 # The timeouts and the interrupts of the matchings: each engine (the virtual
-# machine, by its backtracks and by the runs of its loops of a character, the
-# Pike VM and the DFA) and the scans of the prefilters stop at a check point
-# after the timeout by the clock, or when the interrupt check says so, and
-# the state can be used again after it. The clock is a fake one whose time
-# goes on by a step at each call: with a timeout of 1 nanosecond, the first
-# check point sets the deadline, and the second one is past it. A matching
-# that ends before its first check point reads no clock, and there is no
-# timeout without a clock.
+# machine, by its backtracks, by the runs of its loops of a character and by
+# its back references, the Pike VM and the DFA) and the scans of the
+# prefilters stop at a check point after the timeout by the clock, or when
+# the interrupt check says so, and the state can be used again after it. The
+# clock is a fake one whose time goes on by a step at each call: with a
+# timeout of 1 nanosecond, the first check point sets the deadline, and the
+# second one is past it. A matching that ends before its first check point
+# reads no clock, and there is no timeout without a clock.
 class EngineTimeoutTest < Minitest::Test
   ENC = Naraku::Encoding::UTF_8
 
@@ -115,6 +115,24 @@ class EngineTimeoutTest < Minitest::Test
     end
   end
 
+  # A search of a long string whose tries end at once (`\B` does not hold
+  # before a digit after a space): the engines reach their check points
+  # between the tries too, where the Pike VM has no thread.
+  def test_stops_between_the_tries
+    string = '1 ' * 300_000
+    %i[backtrack pike dfa].each do |engine|
+      prog = program('\B\d', engine)
+      prog.clock_step = CLOCK_STEP
+      prog.match_limits = { match_timeout_ns: 1 }
+      assert_stops(TIMEOUT, engine, 'between the tries') { prog.search(string, 0, 0) }
+      assert_equal 2, prog.clock_calls, engine
+      prog.clock_step = nil
+      prog.interrupt_after = 1
+      assert_stops(INTERRUPTED, engine, 'between the tries') { prog.search(string, 0, 0) }
+      assert_equal 2, prog.interrupt_calls, engine
+    end
+  end
+
   # A matching that ends before its first check point reads no clock and
   # calls no interrupt check.
   def test_quick_matching
@@ -135,6 +153,7 @@ class EngineTimeoutTest < Minitest::Test
   def test_no_timeout
     LONG_MATCHINGS.each do |engine, source, string|
       prog = program(source, engine)
+      prog.clock_step = nil
       prog.match_limits = { match_timeout_ns: 1 }
       assert_nil prog.match_at(string, 0, 0), "#{engine} #{source} without a clock"
       prog.clock_step = CLOCK_STEP
@@ -145,9 +164,11 @@ class EngineTimeoutTest < Minitest::Test
   end
 
   # The limits of the matchings given to the compiler are kept by the
-  # program; those of the state replace them, until they are taken away.
+  # program (by default, with the timeout of the tests, 10 seconds by the
+  # fake clock); those of the state replace them, until they are taken away.
   def test_limits_of_the_program_and_of_the_state
     defaults = compile('\A[a-z]*\d').match_limits
+    assert_equal 10_000_000_000, defaults[:match_timeout_ns]
     prog = compile('\A[a-z]*\d', match_limits: { match_timeout_ns: 1, max_memo_table_size: 1 << 20 })
     assert_equal defaults.merge(match_timeout_ns: 1, max_memo_table_size: 1 << 20), prog.match_limits
     string = 'a' * 100_000

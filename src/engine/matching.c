@@ -51,7 +51,6 @@ void ink_matching_state_set_interrupt_check(ink_matching_state_t* state, nk_inte
 // program, and no deadline yet.
 static void begin_matching(const ink_program_t* prog, ink_matching_state_t* state) {
   const nk_match_limits_t* limits = state->has_limits ? &state->limits : &prog->match_limits;
-  state->step_limit = limits->max_match_steps;
   state->stack_limit = limits->max_match_stack_size;
   state->memo.limit = limits->max_memo_table_size;
   state->dfa_limit = limits->max_dfa_cache_size;
@@ -176,7 +175,6 @@ static nk_error_t dfa_search(
     &state->dfas[0],
     &state->dfas[1],
     &state->check,
-    state->step_limit,
     state->dfa_limit,
     str,
     len,
@@ -225,7 +223,6 @@ nk_error_t ink_match_at(
       prog,
       &state->pike,
       &state->check,
-      state->step_limit,
       state->stack_limit,
       str,
       len,
@@ -264,7 +261,6 @@ static nk_error_t search(
       prog,
       &state->pike,
       &state->check,
-      state->step_limit,
       state->stack_limit,
       str,
       len,

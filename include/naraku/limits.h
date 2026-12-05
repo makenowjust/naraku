@@ -20,7 +20,6 @@ extern "C" {
 #define NK_DEFAULT_MAX_PARSE_ARENA_SIZE ((size_t)1 << 30)
 #define NK_DEFAULT_MAX_PARSE_STACK_SIZE SIZE_MAX
 #define NK_DEFAULT_MAX_NFA_SIZE ((size_t)1 << 20)
-#define NK_DEFAULT_MAX_MATCH_STEPS SIZE_MAX
 #define NK_DEFAULT_MAX_MATCH_STACK_SIZE ((size_t)64 << 20)
 #define NK_DEFAULT_MAX_MEMO_TABLE_SIZE ((size_t)64 << 20)
 #define NK_DEFAULT_MAX_DFA_CACHE_SIZE ((size_t)2 << 20)
@@ -106,16 +105,6 @@ static inline nk_pattern_limits_t nk_pattern_limits_default(void) {
  */
 typedef struct {
   /**
-   * The most steps of a search (or a matching from one position): the
-   * choices pushed to come back to (each backtrack comes back to one; the
-   * moves of a search to the next position are not counted), and the moves
-   * in the program to other places than the next instruction. Each loop of a
-   * matching takes a step, so that a matching stops under this limit, also
-   * one whose loop does not end. `SIZE_MAX` (the default) does not check
-   * it.
-   */
-  size_t max_match_steps;
-  /**
    * The most memory of the stacks of a matching (of the choices to come back
    * to, of the changes to undo, and of the registers), in bytes. A matching
    * that would exceed it stops with an error. `SIZE_MAX` does not check it.
@@ -152,7 +141,6 @@ typedef struct {
  */
 static inline nk_match_limits_t nk_match_limits_default(void) {
   return (nk_match_limits_t){
-    .max_match_steps = NK_DEFAULT_MAX_MATCH_STEPS,
     .max_match_stack_size = NK_DEFAULT_MAX_MATCH_STACK_SIZE,
     .max_memo_table_size = NK_DEFAULT_MAX_MEMO_TABLE_SIZE,
     .max_dfa_cache_size = NK_DEFAULT_MAX_DFA_CACHE_SIZE,

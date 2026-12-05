@@ -357,8 +357,6 @@ typedef enum nk_error {
   NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED = 708,
   /** A matching ran longer than `match_timeout_ns` of the limits, by the clock of the host. */
   NK_ERR_MATCH_TIMEOUT = 709,
-  /** A matching took more steps than `max_match_steps` of the limits. */
-  NK_ERR_MATCH_STEP_LIMIT_EXCEEDED = 710,
 
   // ============================================================================
   //

@@ -679,18 +679,14 @@ void ink_matching_state_free(ink_matching_state_t* state);
 /**
  * Sets the limits of the matchings by the state: `limits` (copied), or, if
  * NULL (by default), those of the program of each matching. A matching that
- * exceeds `max_match_steps` or `max_match_stack_size` returns
- * `NK_ERR_MATCH_STEP_LIMIT_EXCEEDED` or `NK_ERR_MATCH_STACK_LIMIT_EXCEEDED`.
+ * exceeds `max_match_stack_size` returns `NK_ERR_MATCH_STACK_LIMIT_EXCEEDED`.
  * A memo table that would exceed its limit drops its records of the first
  * positions, or, if the program keeps it, makes the matching return
- * `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED`. Every loop of a program goes through a
- * move to a label or a backtrack, which are steps, and the other
- * instructions take a time bounded by the program and the string (or count
- * the steps they take), so that a search by any program ends under a limit
- * of the steps. The matchings by the automata count the states of the NFA
- * that they reach as steps. A matching that runs longer than
+ * `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED`. A matching that runs longer than
  * `match_timeout_ns` by the clock of the state returns
- * `NK_ERR_MATCH_TIMEOUT`.
+ * `NK_ERR_MATCH_TIMEOUT`: every loop of a program, and every scan of the
+ * string, reaches the check points where it reads the clock (see
+ * `ink_matching_state_set_clock`).
  */
 void ink_matching_state_set_match_limits(ink_matching_state_t* state, const nk_match_limits_t* limits);
 

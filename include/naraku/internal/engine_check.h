@@ -47,10 +47,11 @@ typedef struct {
 #define INK_CHECK_DFA_BYTES ((size_t)1 << 18)
 
 /**
- * The work of the Pike VM between two check points, by the bytes it reads:
- * each takes a thread at each state of the NFA at most, of the slots of the
- * groups each (one without slots), so that it checks after this divided by
- * the states times the slots bytes (after each byte for a large NFA).
+ * The work of the Pike VM between two check points, which it checks before
+ * each position it reads or tries from: a unit for each state of the NFA
+ * that it reaches, for each slot of the groups that it copies, or sets for
+ * a try, and for each state of a row of the table of the classes that it
+ * makes.
  */
 #define INK_CHECK_PIKE_WORK ((size_t)1 << 16)
 

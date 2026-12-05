@@ -508,7 +508,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   size_t trail_cap = st->trail_cap;
   size_t ctop = 0;
   size_t ttop = 0;
-  size_t steps_left = st->step_limit;
   // The ticks left before the next check point (`TICK`).
   size_t ticks_left = INK_CHECK_TICKS;
   nk_error_t err = NK_SUCCESS;
@@ -551,7 +550,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   init_frame(prog, layout, regs + frame);
 
 #define UNLIKELY(cond) (!NARAKU_LIKELY(!(cond)))
-#define PUSH_BOTTOM(target, at)                                                                              \
+#define PUSH_CHOICE(target, at)                                                                              \
   do {                                                                                                       \
     if (UNLIKELY(ctop == choices_cap)) {                                                                     \
       if (                                                                                                   \
@@ -567,15 +566,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     choices[ctop].pos = (at);                                                                                \
     choices[ctop].trail = ttop;                                                                              \
     ctop++;                                                                                                  \
-  } while (0)
-
-// Each choice pushed is a step: a backtrack comes back to one. The bottom
-// choice of a try is not (the tries of a search are as many as the
-// positions).
-#define PUSH_CHOICE(target, at)  \
-  do {                           \
-    STEP();                      \
-    PUSH_BOTTOM((target), (at)); \
   } while (0)
 
 #define PUSH_TRAIL(k, i, va, vb, vc)                                                                               \
@@ -602,19 +592,19 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 // first at `first`, and the last at `last`, whose character ends at
 // `last_end`. One or two are a choice each, as the loop pushes one for a
 // character; more are one choice of the run, RUN_BACK, from the first, at
-// the end of the last. The characters of the run were steps.
+// the end of the last.
 #define PUSH_EXITS(exits, first, last, last_end)                   \
   do {                                                             \
     if ((exits) > 2) {                                             \
       PUSH_TRAIL(INK_TRAIL_RUN, 0, REGS(run)[0], REGS(run)[1], 0); \
       REGS(run)[0] = (first);                                      \
       REGS(run)[1] = (size_t)(pc - insns);                         \
-      PUSH_BOTTOM(run_back, (last_end));                           \
+      PUSH_CHOICE(run_back, (last_end));                           \
     } else if ((exits) > 0) {                                      \
       if ((exits) == 2) {                                          \
-        PUSH_BOTTOM((uint32_t)(pc - insns) + 1, (first));          \
+        PUSH_CHOICE((uint32_t)(pc - insns) + 1, (first));          \
       }                                                            \
-      PUSH_BOTTOM((uint32_t)(pc - insns) + 1, (last));             \
+      PUSH_CHOICE((uint32_t)(pc - insns) + 1, (last));             \
     }                                                              \
   } while (0)
 
@@ -637,13 +627,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     goto fail; \
     }
 #endif
-// A step: a push of a choice, or a move to a label (which may be backward).
-#define STEP()                         \
-  do {                                 \
-    if (UNLIKELY(steps_left-- == 0)) { \
-      goto step_limit;                 \
-    }                                  \
-  } while (0)
 // A tick: a check point (`ink_check`) after `INK_CHECK_TICKS` of them. A tick
 // is a backtrack, a move to a label (but to the next instructions), a
 // character that a run reads or gives back, an entry of the trail that the
@@ -710,7 +693,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     }                                                                                                                 \
   } while (0)
 
-  PUSH_BOTTOM(bottom, start);
+  PUSH_CHOICE(bottom, start);
   DISPATCH();
   VM_BEGIN
 
@@ -730,7 +713,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   }
 
   INSN(JUMP) {
-    STEP();
     TICK();
     pc = insns + ARG(JUMP, TARGET);
     DISPATCH();
@@ -761,17 +743,13 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       if (ink_set_has(set, ink_read_char_valid(s, ascii, str, len, pos, &clen, &valid))) {
         uint32_t m = UNLIKELY(memo_on) ? prog->memo_of_pc[pc - insns] : INK_NO_MEMO;
         if (valid && (m == INK_NO_MEMO || memo_failure_only(prog, m))) {
-          if (steps_left == 0) {
-            goto step_limit;
-          }
           // A tick for the move back to the instruction, and one for each
           // character of the run after the first.
           TICK();
-          // The end of the run and its characters, the positions where the
-          // exit may (see PUSH_EXITS), and whether the matching failed from
-          // the key at the end.
+          // The end of the run, the positions where the exit may (see
+          // PUSH_EXITS), and whether the matching failed from the key at the
+          // end.
           size_t end = pos + clen;
-          size_t n = 1;
           size_t exits = (ways & 2) != 0;
           size_t first_exit = pos;
           size_t last_exit = pos;
@@ -834,9 +812,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
             } else {
               memo_countdown--;
             }
-            if (n == steps_left) {
-              goto step_limit;
-            }
             TICK();
             if ((next_ways & 2) != 0) {
               first_exit = exits == 0 ? end : first_exit;
@@ -845,9 +820,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
               exits++;
             }
             end += next_len;
-            n++;
           }
-          steps_left -= n;
           PUSH_EXITS(exits, first_exit, last_exit, last_exit_end);
           pos = end;
           if (failed) {
@@ -857,8 +830,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
         }
         if (ways == 3) {
           PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
-        } else {
-          STEP();
         }
         TICK();
         pos += clen;
@@ -884,7 +855,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     if (ways == 0) {
       goto fail;
     }
-    STEP();
     TICK();
     pc = insns + ARG(SPLIT_PEEK, TARGET);
     DISPATCH();
@@ -903,8 +873,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       NEXT();
     } else if (ways == 0) {
       goto fail;
-    } else {
-      STEP();
     }
     TICK();
     pc = insns + ARG(LOOP_PEEK, TARGET);
@@ -1311,7 +1279,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     if (at_level == NULL || at_level[2 * ARG(JUMP_IF_SET_LEVEL, GROUP)] == INK_UNSET) {
       NEXT();
     }
-    STEP();
     TICK();
     pc = insns + ARG(JUMP_IF_SET_LEVEL, TARGET);
     DISPATCH();
@@ -1386,12 +1353,8 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       ink_read_char_valid(s, ascii, str, len, pos, &clen, &valid);
       if (SHORTEST_NEARER(a, pos + clen)) {
         if (valid) {
-          if (steps_left == 0) {
-            goto step_limit;
-          }
           TICK();
           size_t end = pos + clen;
-          size_t n = 1;
           size_t exits = (ways & 2) != 0;
           size_t first_exit = pos;
           size_t last_exit = pos;
@@ -1407,9 +1370,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
             if (!next_valid || !SHORTEST_NEARER(a, end + next_len)) {
               break;
             }
-            if (n == steps_left) {
-              goto step_limit;
-            }
             TICK();
             if ((next_ways & 2) != 0) {
               first_exit = exits == 0 ? end : first_exit;
@@ -1418,17 +1378,13 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
               exits++;
             }
             end += next_len;
-            n++;
           }
-          steps_left -= n;
           PUSH_EXITS(exits, first_exit, last_exit, last_exit_end);
           pos = end;
           DISPATCH();
         }
         if (ways == 3) {
           PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
-        } else {
-          STEP();
         }
         TICK();
         pos += clen;
@@ -1447,7 +1403,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   // A call enters a frame one deeper: initialized the first time it is
   // entered, and grown with the stacks.
   INSN(CALL) {
-    STEP();
     TICK();
     size_t callee = frame + layout->frame_size;
     if (depth + 1 == frames_ready) {
@@ -1470,7 +1425,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   }
 
   INSN(RETURN) {
-    STEP();
     TICK();
     if (depth == 0) {
       // Not in the programs of the compiler.
@@ -1488,7 +1442,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     if (caps[2 * ARG(JUMP_IF_SET, GROUP)] == INK_UNSET) {
       NEXT();
     }
-    STEP();
     TICK();
     pc = insns + ARG(JUMP_IF_SET, TARGET);
     DISPATCH();
@@ -1514,7 +1467,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     const ink_repeat_t* rep = &prog->repeats[k];
     if (FRAME(counts)[k] >= rep->min) {
       if (FRAME(counts)[k] >= rep->max) {
-        STEP();
         TICK();
         pc = insns + ARG(REPEAT_GREEDY, EXIT);
         DISPATCH();
@@ -1542,7 +1494,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       MEMO_VISIT();
       PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
     }
-    STEP();
     TICK();
     pc = insns + ARG(REPEAT_LAZY, EXIT);
     DISPATCH();
@@ -1560,7 +1511,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   }
 
   INSN(REPEAT_END) {
-    STEP();
     TICK();
     uint32_t k = ARG(REPEAT_END, REPEAT);
     const ink_repeat_t* rep = &prog->repeats[k];
@@ -1586,8 +1536,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       size_t began = FRAME(loop_trail)[k] < ttop ? FRAME(loop_trail)[k] : ttop;
       for (;;) {
         while (i > began) {
-          // Each entry read is a step, so that a limit bounds the time.
-          STEP();
           TICK();
           const ink_trail_t* e = &trail[--i];
           if ((e->kind != INK_TRAIL_CAPTURE && e->kind != INK_TRAIL_CAPTURE_ENTER) || e->index == 0) {
@@ -1717,7 +1665,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     if (memo_on && !prog->memo_backward) {
       ink_memo_release_below(st, start);
     }
-    PUSH_BOTTOM(bottom, start);
+    PUSH_CHOICE(bottom, start);
     pc = insns;
     DISPATCH();
   }
@@ -1767,7 +1715,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       }
       if ((table[str[pos]] & 2) != 0) {
         if (pos > from) {
-          PUSH_BOTTOM(run_back, pos);
+          PUSH_CHOICE(run_back, pos);
         }
         pc = loop + 1;
         DISPATCH();
@@ -1881,8 +1829,7 @@ memo_visit:
 
 fail:
   // The bottom choice is never taken away: the heights of the atomic groups
-  // and of the lookarounds are above it. A backtrack is not a step: the push
-  // of the choice was. It is a tick.
+  // and of the lookarounds are above it. A backtrack is a tick.
   TICK();
   {
     const ink_choice_t* c = &choices[--ctop];
@@ -1942,8 +1889,6 @@ fail:
   }
   DISPATCH();
 
-step_limit:
-  err = NK_ERR_MATCH_STEP_LIMIT_EXCEEDED;
 error:
   SAVE_COUNTDOWN();
   return err;
@@ -1954,7 +1899,6 @@ error:
 #undef LOAD_REGS
 #undef LOAD_FRAME
 #undef PUSH_CHOICE
-#undef PUSH_BOTTOM
 #undef PUSH_TRAIL
 #undef PUSH_EXITS
 #undef INSN
@@ -1962,7 +1906,6 @@ error:
 #undef VM_BEGIN
 #undef VM_END
 #undef NEXT
-#undef STEP
 #undef TICK
 #undef TICKS
 #undef MEMO_VISIT
