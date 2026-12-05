@@ -369,6 +369,7 @@ enum nk_warning {
   NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS,
   NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS,
   NK_WARN_REDUNDANT_GROUP_OPTION_MINUS,
+  NK_WARN_REDUNDANT_NESTED_QUANTIFIER,
 };
 ```
 
@@ -382,6 +383,8 @@ Type representing a warning code.
 - `NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS` = 4: `-` at the beginning of a character class as the beginning of a range (e.g., `[--/]`).
 - `NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS` = 5: `-` at the end of a character class as the end of a range (e.g., `[!--]`).
 - `NK_WARN_REDUNDANT_GROUP_OPTION_MINUS` = 6: `-` again after `-` in the options of a group (e.g., `(?i--m)`).
+- `NK_WARN_REDUNDANT_NESTED_QUANTIFIER` = 7: A quantifier on a quantifier, maybe in non-capturing groups, that is
+  redundant (e.g., `a?*`, `(?:a?)*` as `a*`, `(?:a+)?` as `a*`).
 
 ## `nk_warning_t`
 
@@ -394,6 +397,7 @@ typedef enum nk_warning {
   NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS,
   NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS,
   NK_WARN_REDUNDANT_GROUP_OPTION_MINUS,
+  NK_WARN_REDUNDANT_NESTED_QUANTIFIER,
 } nk_warning_t;
 ```
 

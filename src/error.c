@@ -56,6 +56,8 @@ const uint8_t* nk_warning_message(nk_warning_t warning) {
       return (const uint8_t*)"literal `-` at end of character class";
     case NK_WARN_REDUNDANT_GROUP_OPTION_MINUS:
       return (const uint8_t*)"redundant '-' in group options";
+    case NK_WARN_REDUNDANT_NESTED_QUANTIFIER:
+      return (const uint8_t*)"redundant nested repeat operator";
   }
 
   return (const uint8_t*)"BUG: unknown warning";

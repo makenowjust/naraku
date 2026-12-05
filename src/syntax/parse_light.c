@@ -12,9 +12,11 @@
 // the warnings are the same.
 //
 // In place of a tree, a step tells only whether what it parsed is an
-// assertion, which is all that the parser looks at in the tree when parsing
-// (an assertion cannot be repeated under `(*strict_assertion_quantifiers)`). The references are recorded in the order
-// the resolution visits them, and resolved after parsing.
+// assertion and which quantifier it is, which is all that the parser looks at
+// in the tree when parsing (an assertion cannot be repeated under
+// `(*strict_assertion_quantifiers)`, and a quantifier on a quantifier may be
+// warned of). The references are recorded in the order the resolution visits
+// them, and resolved after parsing.
 
 // ==========================================================================
 //
@@ -392,14 +394,37 @@ static nk_error_t light_parse_char_class_body(light_parser_t* light, const uint8
   return err;
 }
 
-// The outside of the classes. Each step tells whether what it parsed is an
-// assertion (an anchor or a lookaround, maybe in groups of options), as the
-// node of the parser would be.
+// The outside of the classes. Each step tells the shape of what it parsed,
+// as far as the parser looks at its node when parsing: whether it is an
+// assertion (an anchor or a lookaround), and which quantifier it is, maybe
+// in groups of options.
+typedef struct {
+  bool is_assertion;
+  // The simple quantifier that it is (`SIMPLE_QUANTIFIER_NONE` if it is none
+  // or not a quantifier).
+  simple_quantifier_t quantifier;
+} light_shape_t;
 
-static nk_error_t light_parse_alt(light_parser_t* light, token_t* tok, bool* out_is_assertion);
-static nk_error_t light_parse_concat(light_parser_t* light, token_t* tok, bool* out_is_assertion);
-static nk_error_t light_parse_group_alt_body(light_parser_t* light, token_t* tok, bool* out_is_assertion);
-static nk_error_t light_parse_quantifier(light_parser_t* light, token_t* tok, bool* out_is_assertion);
+// The shape of anything else (e.g., a literal, a sequence of two or more).
+#define LIGHT_SHAPE_OTHER ((light_shape_t){.is_assertion = false, .quantifier = SIMPLE_QUANTIFIER_NONE})
+
+// The shape of the quantifier `tok` on anything.
+static inline light_shape_t light_shape_of_quantifier(const token_t* tok) {
+  return (light_shape_t){
+    .is_assertion = false,
+    .quantifier = simple_quantifier_of(
+      tok->data.quantifier.min,
+      tok->data.quantifier.has_max,
+      tok->data.quantifier.max,
+      tok->data.quantifier.type
+    ),
+  };
+}
+
+static nk_error_t light_parse_alt(light_parser_t* light, token_t* tok, light_shape_t* out_shape);
+static nk_error_t light_parse_concat(light_parser_t* light, token_t* tok, light_shape_t* out_shape);
+static nk_error_t light_parse_group_alt_body(light_parser_t* light, token_t* tok, light_shape_t* out_shape);
+static nk_error_t light_parse_quantifier(light_parser_t* light, token_t* tok, light_shape_t* out_shape);
 
 typedef struct {
   bool is_extended_mode;
@@ -500,7 +525,7 @@ static nk_error_t light_parse_switches(nk_parser_t* parser, token_t* tok) {
   return NK_SUCCESS;
 }
 
-static nk_error_t light_parse_group_alt_body_impl(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
+static nk_error_t light_parse_group_alt_body_impl(light_parser_t* light, token_t* tok, light_shape_t* out_shape) {
   nk_parser_t* parser = light->parser;
   const uint8_t* open_bytes = tok->span_bytes;
   const uint8_t* open_bytes_end = tok->span_bytes_end;
@@ -512,7 +537,7 @@ static nk_error_t light_parse_group_alt_body_impl(light_parser_t* light, token_t
     err = light_parse_switches(parser, tok);
   }
   if (err == NK_SUCCESS) {
-    err = light_parse_alt(light, tok, out_is_assertion);
+    err = light_parse_alt(light, tok, out_shape);
   }
   parser_state_restore(parser, &saved_state);
   if (err != NK_SUCCESS) {
@@ -528,10 +553,10 @@ static nk_error_t light_parse_group_alt_body_impl(light_parser_t* light, token_t
 
 // Parses an atom: inlined into its only caller, `light_parse_quantifier`, so
 // that an element of a sequence is one call.
-NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
+NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, light_shape_t* out_shape) {
   nk_parser_t* parser = light->parser;
   const uint8_t* atom_span_bytes = tok->span_bytes;
-  *out_is_assertion = false;
+  *out_shape = LIGHT_SHAPE_OTHER;
 
   switch (tok->type) {
     case TK_LITERAL:
@@ -566,7 +591,7 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, b
       break;
     }
     case TK_ASSERTION:
-      *out_is_assertion = true;
+      *out_shape = (light_shape_t){.is_assertion = true, .quantifier = SIMPLE_QUANTIFIER_NONE};
       break;
     case TK_QUANTIFIER:
     {
@@ -625,8 +650,8 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, b
       if (parser->num_capture_groups > parser->limits.max_capture_num) {
         return NK_ERR_TOO_MANY_CAPTURE_GROUPS;
       }
-      bool is_assertion = false;
-      nk_error_t err = light_parse_group_alt_body(light, tok, &is_assertion);
+      light_shape_t shape = LIGHT_SHAPE_OTHER;
+      nk_error_t err = light_parse_group_alt_body(light, tok, &shape);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -643,8 +668,8 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, b
       if (err != NK_SUCCESS) {
         return err;
       }
-      bool is_assertion = false;
-      err = light_parse_group_alt_body(light, tok, &is_assertion);
+      light_shape_t shape = LIGHT_SHAPE_OTHER;
+      err = light_parse_group_alt_body(light, tok, &shape);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -658,22 +683,22 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, b
       if (is_lookbehind) {
         parser->lookbehind_depth++;
       }
-      bool is_assertion = false;
-      nk_error_t err = light_parse_group_alt_body(light, tok, &is_assertion);
+      light_shape_t shape = LIGHT_SHAPE_OTHER;
+      nk_error_t err = light_parse_group_alt_body(light, tok, &shape);
       if (is_lookbehind) {
         parser->lookbehind_depth--;
       }
       if (err != NK_SUCCESS) {
         return err;
       }
-      *out_is_assertion = true;
+      *out_shape = (light_shape_t){.is_assertion = true, .quantifier = SIMPLE_QUANTIFIER_NONE};
       break;
     }
     case TK_ATOMIC_OPEN:
     case TK_ABSENCE_OPEN:
     {
-      bool is_assertion = false;
-      nk_error_t err = light_parse_group_alt_body(light, tok, &is_assertion);
+      light_shape_t shape = LIGHT_SHAPE_OTHER;
+      nk_error_t err = light_parse_group_alt_body(light, tok, &shape);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -685,7 +710,7 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, b
       parser_state_t saved_state;
       parser_state_save(parser, &saved_state);
       parser_state_apply_option(parser, tok);
-      nk_error_t err = light_parse_group_alt_body(light, tok, out_is_assertion);
+      nk_error_t err = light_parse_group_alt_body(light, tok, out_shape);
       parser_state_restore(parser, &saved_state);
       if (err != NK_SUCCESS) {
         return err;
@@ -707,7 +732,7 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, b
 
       err = ink_lex(parser, tok);
       if (err == NK_SUCCESS) {
-        err = light_parse_alt(light, tok, out_is_assertion);
+        err = light_parse_alt(light, tok, out_shape);
       }
       parser_state_restore(parser, &saved_state);
       leave_parse_depth(parser);
@@ -746,14 +771,14 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, b
       if (err == NK_SUCCESS) {
         err = light_parse_switches(parser, tok);
       }
-      bool is_assertion = false;
+      light_shape_t shape = LIGHT_SHAPE_OTHER;
       if (err == NK_SUCCESS) {
-        err = light_parse_concat(light, tok, &is_assertion);
+        err = light_parse_concat(light, tok, &shape);
       }
       if (err == NK_SUCCESS && tok->type == TK_ALT) {
         err = ink_lex(parser, tok);
         if (err == NK_SUCCESS) {
-          err = light_parse_concat(light, tok, &is_assertion);
+          err = light_parse_concat(light, tok, &shape);
         }
       }
       // A branch more than two (read on, when recovering).
@@ -764,7 +789,7 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, b
           err = ink_lex(parser, tok);
         }
         if (err == NK_SUCCESS) {
-          err = light_parse_concat(light, tok, &is_assertion);
+          err = light_parse_concat(light, tok, &shape);
         }
       }
       parser_state_restore(parser, &saved_state);
@@ -801,8 +826,8 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, b
   return ink_lex(parser, tok);
 }
 
-static nk_error_t light_parse_quantifier(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
-  nk_error_t err = light_parse_atom(light, tok, out_is_assertion);
+static nk_error_t light_parse_quantifier(light_parser_t* light, token_t* tok, light_shape_t* out_shape) {
+  nk_error_t err = light_parse_atom(light, tok, out_shape);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -810,15 +835,17 @@ static nk_error_t light_parse_quantifier(light_parser_t* light, token_t* tok, bo
   while (tok->type == TK_QUANTIFIER) {
     // Under `(*strict_assertion_quantifiers)`, an anchor or a lookaround
     // cannot be repeated.
-    if (light->parser->strict_assertion_quantifiers && *out_is_assertion) {
+    if (light->parser->strict_assertion_quantifiers && out_shape->is_assertion) {
       set_error_span(light->parser, tok->span_bytes, tok->span_bytes_end);
       err = recover_from_error(light->parser, NK_ERR_QUANTIFIED_ASSERTION);
       if (err != NK_SUCCESS) {
         return err;
       }
     }
-    // A repeated assertion is not an assertion (e.g., the second `*` of `^**`).
-    *out_is_assertion = false;
+    warn_nested_quantifier(light->parser, out_shape->quantifier, tok);
+    // A repeated assertion is not an assertion (e.g., the second `*` of
+    // `^**`): it is the quantifier.
+    *out_shape = light_shape_of_quantifier(tok);
 
     err = ink_lex(light->parser, tok);
     if (err != NK_SUCCESS) {
@@ -836,46 +863,48 @@ static inline bool ends_concat(const token_t* tok) {
 // Parses an element of a sequence. A literal (most of a pattern) is read
 // here, without the steps of a quantifier and an atom. Inlined into its only
 // caller, `light_parse_concat`.
-NARAKU_INLINE nk_error_t light_parse_element(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
+NARAKU_INLINE nk_error_t light_parse_element(light_parser_t* light, token_t* tok, light_shape_t* out_shape) {
   nk_parser_t* parser = light->parser;
   if (tok->type != TK_LITERAL) {
-    return light_parse_quantifier(light, tok, out_is_assertion);
+    return light_parse_quantifier(light, tok, out_shape);
   }
 
-  *out_is_assertion = false;
+  *out_shape = LIGHT_SHAPE_OTHER;
   nk_error_t err = ink_lex(parser, tok);
   while (err == NK_SUCCESS && tok->type == TK_QUANTIFIER) {
+    warn_nested_quantifier(parser, out_shape->quantifier, tok);
+    *out_shape = light_shape_of_quantifier(tok);
     err = ink_lex(parser, tok);
   }
   return err;
 }
 
-static nk_error_t light_parse_concat(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
-  *out_is_assertion = false;
+static nk_error_t light_parse_concat(light_parser_t* light, token_t* tok, light_shape_t* out_shape) {
+  *out_shape = LIGHT_SHAPE_OTHER;
   if (ends_concat(tok)) {
     return NK_SUCCESS;
   }
 
   // A sequence of one element is the element itself; one of more elements is
-  // not an assertion (the literals in a row are one element, but not an
-  // assertion either).
+  // neither an assertion nor a quantifier (the literals in a row are one
+  // element, but neither either).
   bool is_first = true;
   while (true) {
-    bool is_assertion = false;
-    nk_error_t err = light_parse_element(light, tok, &is_assertion);
+    light_shape_t shape = LIGHT_SHAPE_OTHER;
+    nk_error_t err = light_parse_element(light, tok, &shape);
     if (err != NK_SUCCESS) {
       return err;
     }
     if (ends_concat(tok)) {
-      *out_is_assertion = is_first && is_assertion;
+      *out_shape = is_first ? shape : LIGHT_SHAPE_OTHER;
       return NK_SUCCESS;
     }
     is_first = false;
   }
 }
 
-static nk_error_t light_parse_alt(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
-  nk_error_t err = light_parse_concat(light, tok, out_is_assertion);
+static nk_error_t light_parse_alt(light_parser_t* light, token_t* tok, light_shape_t* out_shape) {
+  nk_error_t err = light_parse_concat(light, tok, out_shape);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -883,14 +912,14 @@ static nk_error_t light_parse_alt(light_parser_t* light, token_t* tok, bool* out
     return NK_SUCCESS;
   }
 
-  *out_is_assertion = false;
+  *out_shape = LIGHT_SHAPE_OTHER;
   while (tok->type == TK_ALT) {
     err = ink_lex(light->parser, tok);
     if (err != NK_SUCCESS) {
       return err;
     }
-    bool is_assertion = false;
-    err = light_parse_concat(light, tok, &is_assertion);
+    light_shape_t shape = LIGHT_SHAPE_OTHER;
+    err = light_parse_concat(light, tok, &shape);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -898,13 +927,13 @@ static nk_error_t light_parse_alt(light_parser_t* light, token_t* tok, bool* out
   return NK_SUCCESS;
 }
 
-static nk_error_t light_parse_group_alt_body(light_parser_t* light, token_t* tok, bool* out_is_assertion) {
+static nk_error_t light_parse_group_alt_body(light_parser_t* light, token_t* tok, light_shape_t* out_shape) {
   nk_error_t err = enter_parse_depth(light->parser);
   if (err != NK_SUCCESS) {
     set_error_span(light->parser, tok->span_bytes, tok->span_bytes_end);
     return err;
   }
-  err = light_parse_group_alt_body_impl(light, tok, out_is_assertion);
+  err = light_parse_group_alt_body_impl(light, tok, out_shape);
   leave_parse_depth(light->parser);
   return err;
 }
@@ -1024,10 +1053,10 @@ static nk_error_t parse_light(light_parser_t* light) {
     return err;
   }
 
-  bool is_assertion = false;
+  light_shape_t shape = LIGHT_SHAPE_OTHER;
   err = light_parse_switches(parser, &tok);
   if (err == NK_SUCCESS) {
-    err = light_parse_alt(light, &tok, &is_assertion);
+    err = light_parse_alt(light, &tok, &shape);
   }
   while (err == NK_SUCCESS && tok.type == TK_GROUP_CLOSE && parser->code_escape_brace_bytes == NULL) {
     // A `)` without its group: when recovering, read on after it.
@@ -1037,7 +1066,7 @@ static nk_error_t parse_light(light_parser_t* light) {
       err = ink_lex(parser, &tok);
     }
     if (err == NK_SUCCESS) {
-      err = light_parse_alt(light, &tok, &is_assertion);
+      err = light_parse_alt(light, &tok, &shape);
     }
   }
   if (err != NK_SUCCESS) {
