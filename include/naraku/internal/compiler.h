@@ -48,6 +48,44 @@
  */
 #define INK_LENGTHS_STRONGEST UINT8_C(2)
 
+/**
+ * The flags of the automata of an absence operator (`ink_absence_flag_t`).
+ */
+#define INK_AUTOMATON_ABSENCE_BACKWARD UINT32_C(1)
+
+#define INK_AUTOMATON_ABSENCE_DFA UINT32_C(2)
+
+#define INK_AUTOMATON_ABSENCE_REUSABLE UINT32_C(4)
+
+/**
+ * The newline, which `.` does not match without the multiline option.
+ */
+#define INK_AUTOMATON_NEWLINE UINT32_C(0x0A)
+
+/**
+ * The most states of an automaton, whatever its limit: their indices,
+ * and those of the two states of the search after them, are of `u32`
+ * (`ink_nfa_state_t`).
+ */
+#define INK_AUTOMATON_MAX_STATES ((size_t)0x7FFFFFFF)
+
+/**
+ * A construction that the NFA does not have.
+ *
+ * The error code of `raise Automaton::Unsupported`.
+ */
+#define INK_AUTOMATON_UNSUPPORTED ((nk_error_t)(INK_COMPILER_EXCEPTIONS + 0))
+
+/**
+ * The NFA would be larger than its limit.
+ *
+ * The error code of `raise Automaton::TooLarge`.
+ */
+#define INK_AUTOMATON_TOO_LARGE ((nk_error_t)(INK_COMPILER_EXCEPTIONS + 1))
+
+// The codes of the exception classes are those of the internal errors.
+typedef char ink_compiler_exceptions_check_t[INK_COMPILER_EXCEPTIONS + 2 <= 200 ? 1 : -1];
+
 // NK_MAX_FOLD_LEN is 3 (tools/lib/kikyo/prelude.rbs).
 typedef char ink_encoding_max_fold_len_check_t[NK_MAX_FOLD_LEN == 3 ? 1 : -1];
 
@@ -76,6 +114,17 @@ typedef struct {
   ink_u32_array_t* folded;
   ink_u32_array_t* codes;
 } ink_encoding_fold_class_t;
+
+/**
+ * A character at the beginning of bytes: its status, its bytes, its code
+ * (0 unless it is valid), and the bytes that an incomplete one misses.
+ */
+typedef struct {
+  nk_char_status_t status;
+  size_t len;
+  uint32_t code;
+  size_t missing;
+} ink_encoding_next_char_t;
 
 /**
  * An array of `uint8_t` (an Array of Ruby), in the arena of the compiler.
@@ -1617,22 +1666,58 @@ typedef struct {
 } ink_lengths_length_array_t;
 
 /**
- * An array of `ink_recursion_at_same_position_edge_t` (an Array of Ruby), in the arena of the compiler.
+ * The kind of a state while the automaton is made: those of the NFA
+ * (`nfa_op`), GOTO, which only goes on to the state `next`, and
+ * LOOP_ENTER and LOOP_END (`unfold_loops`).
  */
-typedef struct {
-  ink_recursion_at_same_position_edge_t* items;
-  size_t len;
-  size_t cap;
-} ink_recursion_at_same_position_edge_array_t;
+typedef enum {
+  INK_AUTOMATON_OP_CODE,
+  INK_AUTOMATON_OP_SET,
+  INK_AUTOMATON_OP_SPLIT,
+  INK_AUTOMATON_OP_BEGIN_LINE,
+  INK_AUTOMATON_OP_END_LINE,
+  INK_AUTOMATON_OP_BEGIN_STRING,
+  INK_AUTOMATON_OP_END_STRING,
+  INK_AUTOMATON_OP_END_STRING_LOOSE,
+  INK_AUTOMATON_OP_BEGIN_MATCHING,
+  INK_AUTOMATON_OP_WORD_BOUNDARY,
+  INK_AUTOMATON_OP_NOT_WORD_BOUNDARY,
+  INK_AUTOMATON_OP_PEEK,
+  INK_AUTOMATON_OP_SAVE,
+  INK_AUTOMATON_OP_MATCH,
+  INK_AUTOMATON_OP_FAIL,
+  INK_AUTOMATON_OP_GOTO,
+  INK_AUTOMATON_OP_LOOP_ENTER,
+  INK_AUTOMATON_OP_LOOP_END,
+} ink_automaton_op_t;
 
 /**
- * An array of `ink_recursion_at_same_position_visit_t` (an Array of Ruby), in the arena of the compiler.
+ * A state while the automaton is made: its kind, and the argument
+ * and the states after it, as the kind takes them.
  */
 typedef struct {
-  ink_recursion_at_same_position_visit_t* items;
+  ink_automaton_op_t op;
+  size_t arg;
+  size_t next;
+  size_t alt;
+} ink_automaton_state_t;
+
+/**
+ * An array of `ink_automaton_state_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_automaton_state_t* items;
   size_t len;
   size_t cap;
-} ink_recursion_at_same_position_visit_array_t;
+} ink_automaton_state_array_t;
+
+/**
+ * The states of an automaton, and the state where it begins.
+ */
+typedef struct {
+  ink_automaton_state_array_t* states;
+  size_t root;
+} ink_automaton_rooted_t;
 
 /**
  * An array of `ink_alphabet_nfa_state_t` (an Array of Ruby), in the arena of the compiler.
@@ -1650,6 +1735,224 @@ typedef struct {
   bool present;
   ink_alphabet_classes_t value;
 } ink_alphabet_classes_optional_t;
+
+/**
+ * The NFA of a pattern (`to_a`): its states, its start, the start
+ * of a search (a lazy loop over the characters before the start),
+ * the states of the reverse NFA and its start, and the alphabet.
+ */
+typedef struct {
+  ink_alphabet_nfa_state_array_t* states;
+  uint32_t start;
+  uint32_t search_start;
+  ink_alphabet_nfa_state_array_t* reverse_states;
+  uint32_t reverse_start;
+  ink_alphabet_classes_optional_t alphabet;
+} ink_automaton_nfa_t;
+
+/**
+ * The automata of a shortest match of an absence operator: its flags
+ * (`ABSENCE_*`), and the states where the searches begin, the search
+ * for the nearest end and the one for where the matches of X that
+ * end there begin (`absences`).
+ */
+typedef struct {
+  uint32_t flags;
+  uint32_t search;
+  uint32_t reverse;
+} ink_automaton_absence_t;
+
+/**
+ * An array of `ink_automaton_absence_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_automaton_absence_t* items;
+  size_t len;
+  size_t cap;
+} ink_automaton_absence_array_t;
+
+/**
+ * The automata of the absence operators (`absences`): those of each
+ * shortest match, the states of all of them that read forward and
+ * those that read backward, and their alphabet.
+ */
+typedef struct {
+  ink_automaton_absence_array_t* absences;
+  ink_alphabet_nfa_state_array_t* forward_states;
+  ink_alphabet_nfa_state_array_t* backward_states;
+  ink_alphabet_classes_optional_t alphabet;
+} ink_automaton_absences_t;
+
+/**
+ * The automata of the contents X of an absence operator: the one
+ * that reads in the direction of X, with the lazy loop of the search
+ * before it, and the reversed one.
+ */
+typedef struct {
+  ink_automaton_rooted_t search;
+  ink_automaton_rooted_t reversed;
+} ink_automaton_absence_automata_t;
+
+/**
+ * An iteration of a counted repetition around a block: the
+ * repetition, and the number of the iterations before it.
+ */
+typedef struct {
+  size_t repeat;
+  size_t count;
+} ink_automaton_iteration_t;
+
+/**
+ * An array of `ink_automaton_iteration_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_automaton_iteration_t* items;
+  size_t len;
+  size_t cap;
+} ink_automaton_iteration_array_t;
+
+/**
+ * A block in a context: the iterations of the counted repetitions
+ * around it, the outermost first.
+ */
+typedef struct {
+  size_t block;
+  ink_automaton_iteration_array_t* ctx;
+} ink_automaton_block_key_t;
+
+/**
+ * The head of a repetition in a context, after `count` iterations.
+ */
+typedef struct {
+  size_t repeat;
+  ink_automaton_iteration_array_t* ctx;
+  size_t count;
+} ink_automaton_head_key_t;
+
+/**
+ * The state (a GOTO) of the first state of a block in a context, to
+ * be made (`forward`).
+ */
+typedef struct {
+  size_t at;
+  size_t block;
+  ink_automaton_iteration_array_t* ctx;
+} ink_automaton_pending_block_t;
+
+/**
+ * A state reached with the least depth of the iterations that began
+ * since the last character (nil for none), which has a copy of its
+ * own (`unfold_loops`).
+ */
+typedef struct {
+  size_t state;
+  size_t fresh;
+} ink_automaton_copy_key_t;
+
+/**
+ * A copy of a state to be made: the state, the depth, and the copy.
+ */
+typedef struct {
+  size_t state;
+  size_t fresh;
+  size_t at;
+} ink_automaton_pending_copy_t;
+
+/**
+ * An entry of `ink_automaton_block_key_to_usize_map_t`.
+ */
+typedef struct {
+  ink_automaton_block_key_t key;
+  size_t value;
+} ink_automaton_block_key_to_usize_map_entry_t;
+
+/**
+ * A Hash of Ruby from `ink_automaton_block_key_t` to `size_t`, in the arena of the
+ * compiler: its entries in the order in which they were added (as Ruby iterates
+ * them), and their hash table (`ink_compiler_table_find`).
+ */
+typedef struct {
+  ink_automaton_block_key_to_usize_map_entry_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_automaton_block_key_to_usize_map_t;
+
+/**
+ * An entry of `ink_automaton_head_key_to_usize_map_t`.
+ */
+typedef struct {
+  ink_automaton_head_key_t key;
+  size_t value;
+} ink_automaton_head_key_to_usize_map_entry_t;
+
+/**
+ * A Hash of Ruby from `ink_automaton_head_key_t` to `size_t`, in the arena of the
+ * compiler: its entries in the order in which they were added (as Ruby iterates
+ * them), and their hash table (`ink_compiler_table_find`).
+ */
+typedef struct {
+  ink_automaton_head_key_to_usize_map_entry_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_automaton_head_key_to_usize_map_t;
+
+/**
+ * An array of `ink_automaton_pending_block_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_automaton_pending_block_t* items;
+  size_t len;
+  size_t cap;
+} ink_automaton_pending_block_array_t;
+
+/**
+ * An entry of `ink_automaton_copy_key_to_usize_map_t`.
+ */
+typedef struct {
+  ink_automaton_copy_key_t key;
+  size_t value;
+} ink_automaton_copy_key_to_usize_map_entry_t;
+
+/**
+ * A Hash of Ruby from `ink_automaton_copy_key_t` to `size_t`, in the arena of the
+ * compiler: its entries in the order in which they were added (as Ruby iterates
+ * them), and their hash table (`ink_compiler_table_find`).
+ */
+typedef struct {
+  ink_automaton_copy_key_to_usize_map_entry_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_automaton_copy_key_to_usize_map_t;
+
+/**
+ * An array of `ink_automaton_pending_copy_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_automaton_pending_copy_t* items;
+  size_t len;
+  size_t cap;
+} ink_automaton_pending_copy_array_t;
+
+/**
+ * An array of `ink_recursion_at_same_position_edge_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_recursion_at_same_position_edge_t* items;
+  size_t len;
+  size_t cap;
+} ink_recursion_at_same_position_edge_array_t;
+
+/**
+ * An array of `ink_recursion_at_same_position_visit_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_recursion_at_same_position_visit_t* items;
+  size_t len;
+  size_t cap;
+} ink_recursion_at_same_position_visit_array_t;
 
 /**
  * An array of `ink_alphabet_class_range_t` (an Array of Ruby), in the arena of the compiler.
@@ -1695,6 +1998,22 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_usize_array_array_t;
+
+/**
+ * `ink_automaton_nfa_t` or none (`nil` of Ruby): its value if `present`.
+ */
+typedef struct {
+  bool present;
+  ink_automaton_nfa_t value;
+} ink_automaton_nfa_optional_t;
+
+/**
+ * `ink_automaton_absence_automata_t` or none (`nil` of Ruby): its value if `present`.
+ */
+typedef struct {
+  bool present;
+  ink_automaton_absence_automata_t value;
+} ink_automaton_absence_automata_optional_t;
 
 /**
  * An array of `ink_encoding_unfold_item_t` (an Array of Ruby), in the arena of the compiler.
@@ -2058,6 +2377,49 @@ typedef struct {
   ink_usize_optional_array_t* max_dists;
   ink_u8_array_t* ranks;
 } ink_lengths_t;
+
+/**
+ * The NFA of a pattern for the matchings that do not backtrack (see
+ * `ink_nfa_t` of naraku/internal/engine.h), made from the IR, and its
+ * reverse NFA.
+ *
+ * A counted repetition is expanded: the iterations under the lower bound
+ * are copies of the contents, and each iteration after them is a choice of
+ * it and the exit, up to the upper bound; without one, the iterations
+ * after the lower bound are a loop over one copy. An optional iteration of
+ * a repetition that checks whether its iterations are empty is entered by
+ * LOOP_ENTER and ended by LOOP_END, at the depth of the repetitions that
+ * check theirs around it. Then each state is copied for the least depth of
+ * the iterations that began since the last character (those of the depths
+ * from it up to the state did; `unfold_loops`): LOOP_END after an
+ * iteration that began since then (an empty one) goes to the exit, and
+ * after another to the head, as REPEAT_END does.
+ *
+ * The IR of a pattern with a construction that the NFA does not have (see
+ * `ink_nfa_t`; also a repetition whose contents may set a group and match
+ * the empty string, whose check compares the groups) has none, nor the
+ * IR of a pattern whose NFA would be larger than its limit (the states
+ * that are made, at most `max_states`: `max_nfa_size` of
+ * `nk_pattern_limits_t` by the size of a state).
+ *
+ * It is translated to C (tools/lib/kikyo/README.md).
+ */
+typedef struct {
+  ink_ir_t* ir;
+  const nk_encoding_t* enc;
+  size_t max_states;
+  bool too_large;
+  size_t absence;
+  bool backward;
+  ink_automaton_state_array_t* states;
+  ink_automaton_block_key_to_usize_map_t* block_states;
+  ink_automaton_head_key_to_usize_map_t* head_states;
+  ink_automaton_pending_block_array_t* pending_blocks;
+  ink_usize_optional_array_t* repeat_regions;
+  ink_automaton_copy_key_to_usize_map_t* copies;
+  ink_automaton_pending_copy_array_t* pending_copies;
+  ink_automaton_state_array_t* copied;
+} ink_automaton_t;
 
 /**
  * The larger of `a` and `b` (`[a, b].max`).
@@ -3290,6 +3652,319 @@ ink_lengths_length_array_push(ink_compiler_t* compiler, ink_lengths_length_array
 /**
  * Makes an empty array (`[]`).
  */
+static inline nk_error_t
+ink_automaton_state_array_new(ink_compiler_t* compiler, ink_automaton_state_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_state_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_automaton_state_array_t*)array;
+  **out_array = (ink_automaton_state_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_automaton_state_array_push(
+  ink_compiler_t* compiler,
+  ink_automaton_state_array_t* array,
+  ink_automaton_state_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_automaton_state_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_automaton_state_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes a new array of the items of `left` and then those of `right` (`left + right`).
+ */
+static inline nk_error_t ink_automaton_state_array_concat(
+  ink_compiler_t* compiler,
+  const ink_automaton_state_array_t* left,
+  const ink_automaton_state_array_t* right,
+  ink_automaton_state_array_t** out_array
+) {
+  nk_error_t err = ink_automaton_state_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (right->len > SIZE_MAX - left->len) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  size_t len = left->len + right->len;
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_automaton_state_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_automaton_state_t*)items;
+    if (left->len > 0) {
+      memcpy((*out_array)->items, left->items, left->len * sizeof(ink_automaton_state_t));
+    }
+    if (right->len > 0) {
+      memcpy((*out_array)->items + left->len, right->items, right->len * sizeof(ink_automaton_state_t));
+    }
+  }
+  (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_alphabet_nfa_state_array_new(ink_compiler_t* compiler, ink_alphabet_nfa_state_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_alphabet_nfa_state_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_alphabet_nfa_state_array_t*)array;
+  **out_array = (ink_alphabet_nfa_state_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_alphabet_nfa_state_array_push(
+  ink_compiler_t* compiler,
+  ink_alphabet_nfa_state_array_t* array,
+  ink_alphabet_nfa_state_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_alphabet_nfa_state_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_alphabet_nfa_state_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_automaton_absence_array_new(ink_compiler_t* compiler, ink_automaton_absence_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_absence_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_automaton_absence_array_t*)array;
+  **out_array = (ink_automaton_absence_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_automaton_absence_array_push(
+  ink_compiler_t* compiler,
+  ink_automaton_absence_array_t* array,
+  ink_automaton_absence_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_automaton_absence_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_automaton_absence_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_automaton_iteration_array_new(ink_compiler_t* compiler, ink_automaton_iteration_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_iteration_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_automaton_iteration_array_t*)array;
+  **out_array = (ink_automaton_iteration_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_automaton_iteration_array_push(
+  ink_compiler_t* compiler,
+  ink_automaton_iteration_array_t* array,
+  ink_automaton_iteration_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_automaton_iteration_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_automaton_iteration_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes a new array of the items of `left` and then those of `right` (`left + right`).
+ */
+static inline nk_error_t ink_automaton_iteration_array_concat(
+  ink_compiler_t* compiler,
+  const ink_automaton_iteration_array_t* left,
+  const ink_automaton_iteration_array_t* right,
+  ink_automaton_iteration_array_t** out_array
+) {
+  nk_error_t err = ink_automaton_iteration_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (right->len > SIZE_MAX - left->len) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  size_t len = left->len + right->len;
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_automaton_iteration_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_automaton_iteration_t*)items;
+    if (left->len > 0) {
+      memcpy((*out_array)->items, left->items, left->len * sizeof(ink_automaton_iteration_t));
+    }
+    if (right->len > 0) {
+      memcpy((*out_array)->items + left->len, right->items, right->len * sizeof(ink_automaton_iteration_t));
+    }
+  }
+  (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes a new array of the items of `array` from `start` (at most its length), at most `length` of them
+ * (`array[start, length]`).
+ */
+static inline nk_error_t ink_automaton_iteration_array_slice(
+  ink_compiler_t* compiler,
+  const ink_automaton_iteration_array_t* array,
+  size_t start,
+  size_t length,
+  ink_automaton_iteration_array_t** out_array
+) {
+  INK_ASSERT(start <= array->len);
+  nk_error_t err = ink_automaton_iteration_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  size_t len = array->len - start < length ? array->len - start : length;
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_automaton_iteration_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_automaton_iteration_t*)items;
+    memcpy(items, array->items + start, len * sizeof(ink_automaton_iteration_t));
+    (*out_array)->len = len;
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_automaton_pending_block_array_new(ink_compiler_t* compiler, ink_automaton_pending_block_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_pending_block_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_automaton_pending_block_array_t*)array;
+  **out_array = (ink_automaton_pending_block_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_automaton_pending_block_array_push(
+  ink_compiler_t* compiler,
+  ink_automaton_pending_block_array_t* array,
+  ink_automaton_pending_block_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_automaton_pending_block_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_automaton_pending_block_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_automaton_pending_copy_array_new(ink_compiler_t* compiler, ink_automaton_pending_copy_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_pending_copy_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_automaton_pending_copy_array_t*)array;
+  **out_array = (ink_automaton_pending_copy_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_automaton_pending_copy_array_push(
+  ink_compiler_t* compiler,
+  ink_automaton_pending_copy_array_t* array,
+  ink_automaton_pending_copy_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_automaton_pending_copy_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_automaton_pending_copy_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
 static inline nk_error_t ink_recursion_at_same_position_edge_array_new(
   ink_compiler_t* compiler,
   ink_recursion_at_same_position_edge_array_t** out_array
@@ -3358,41 +4033,6 @@ static inline nk_error_t ink_recursion_at_same_position_visit_array_push(
       return err;
     }
     array->items = (ink_recursion_at_same_position_visit_t*)items;
-  }
-  array->items[array->len++] = item;
-  return NK_SUCCESS;
-}
-
-/**
- * Makes an empty array (`[]`).
- */
-static inline nk_error_t
-ink_alphabet_nfa_state_array_new(ink_compiler_t* compiler, ink_alphabet_nfa_state_array_t** out_array) {
-  void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_alphabet_nfa_state_array_t), &array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_array = (ink_alphabet_nfa_state_array_t*)array;
-  **out_array = (ink_alphabet_nfa_state_array_t){NULL, 0, 0};
-  return NK_SUCCESS;
-}
-
-/**
- * Adds `item` at the end of `array` (`array << item`).
- */
-static inline nk_error_t ink_alphabet_nfa_state_array_push(
-  ink_compiler_t* compiler,
-  ink_alphabet_nfa_state_array_t* array,
-  ink_alphabet_nfa_state_t item
-) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_alphabet_nfa_state_t));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    array->items = (ink_alphabet_nfa_state_t*)items;
   }
   array->items[array->len++] = item;
   return NK_SUCCESS;
@@ -3804,6 +4444,22 @@ static inline bool ink_case_fold_equal(nk_case_fold_t left, nk_case_fold_t right
 /**
  * Mixes `value` into `hash`, by its contents.
  */
+static inline uint64_t ink_encoding_unfold_item_hash(uint64_t hash, ink_encoding_unfold_item_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.folded_len);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.code);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_encoding_unfold_item_equal(ink_encoding_unfold_item_t left, ink_encoding_unfold_item_t right) {
+  return left.folded_len == right.folded_len && left.code == right.code;
+}
+
+/**
+ * Mixes `value` into `hash`, by its contents.
+ */
 static inline uint64_t ink_u32_array_hash(uint64_t hash, const ink_u32_array_t* value) {
   hash = ink_compiler_hash_mix(hash, (uint64_t)value->len);
   for (size_t i = 0; i < value->len; i++) {
@@ -4004,6 +4660,101 @@ static inline bool ink_lengths_folded_str_equal(ink_lengths_folded_str_t left, i
 }
 
 /**
+ * Mixes `value` into `hash`, by its contents.
+ */
+static inline uint64_t ink_automaton_iteration_hash(uint64_t hash, ink_automaton_iteration_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.repeat);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.count);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_automaton_iteration_equal(ink_automaton_iteration_t left, ink_automaton_iteration_t right) {
+  return left.repeat == right.repeat && left.count == right.count;
+}
+
+/**
+ * Mixes `value` into `hash`, by its contents.
+ */
+static inline uint64_t ink_automaton_iteration_array_hash(uint64_t hash, const ink_automaton_iteration_array_t* value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value->len);
+  for (size_t i = 0; i < value->len; i++) {
+    hash = ink_automaton_iteration_hash(hash, value->items[i]);
+  }
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_automaton_iteration_array_equal(
+  const ink_automaton_iteration_array_t* left,
+  const ink_automaton_iteration_array_t* right
+) {
+  if (left->len != right->len) {
+    return false;
+  }
+  for (size_t i = 0; i < left->len; i++) {
+    if (!ink_automaton_iteration_equal(left->items[i], right->items[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Mixes `value` into `hash`, by its contents.
+ */
+static inline uint64_t ink_automaton_block_key_hash(uint64_t hash, ink_automaton_block_key_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.block);
+  hash = ink_automaton_iteration_array_hash(hash, value.ctx);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_automaton_block_key_equal(ink_automaton_block_key_t left, ink_automaton_block_key_t right) {
+  return left.block == right.block && ink_automaton_iteration_array_equal(left.ctx, right.ctx);
+}
+
+/**
+ * Mixes `value` into `hash`, by its contents.
+ */
+static inline uint64_t ink_automaton_head_key_hash(uint64_t hash, ink_automaton_head_key_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.repeat);
+  hash = ink_automaton_iteration_array_hash(hash, value.ctx);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.count);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_automaton_head_key_equal(ink_automaton_head_key_t left, ink_automaton_head_key_t right) {
+  return left.repeat == right.repeat && ink_automaton_iteration_array_equal(left.ctx, right.ctx) &&
+         left.count == right.count;
+}
+
+/**
+ * Mixes `value` into `hash`, by its contents.
+ */
+static inline uint64_t ink_automaton_copy_key_hash(uint64_t hash, ink_automaton_copy_key_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.state);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.fresh);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_automaton_copy_key_equal(ink_automaton_copy_key_t left, ink_automaton_copy_key_t right) {
+  return left.state == right.state && left.fresh == right.fresh;
+}
+
+/**
  * The hash of the key at `key` (`ink_compiler_hash_t`).
  */
 static inline uint64_t ink_case_folds_table_key_key_hash(const void* key) {
@@ -4138,6 +4889,51 @@ static inline bool ink_lengths_folded_str_key_equal(const void* left, const void
 /**
  * The hash of the key at `key` (`ink_compiler_hash_t`).
  */
+static inline uint64_t ink_automaton_block_key_key_hash(const void* key) {
+  return ink_automaton_block_key_hash(0, *(ink_automaton_block_key_t const*)key);
+}
+
+/**
+ * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ */
+static inline bool ink_automaton_block_key_key_equal(const void* left, const void* right) {
+  return ink_automaton_block_key_equal(
+    *(ink_automaton_block_key_t const*)left,
+    *(ink_automaton_block_key_t const*)right
+  );
+}
+
+/**
+ * The hash of the key at `key` (`ink_compiler_hash_t`).
+ */
+static inline uint64_t ink_automaton_head_key_key_hash(const void* key) {
+  return ink_automaton_head_key_hash(0, *(ink_automaton_head_key_t const*)key);
+}
+
+/**
+ * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ */
+static inline bool ink_automaton_head_key_key_equal(const void* left, const void* right) {
+  return ink_automaton_head_key_equal(*(ink_automaton_head_key_t const*)left, *(ink_automaton_head_key_t const*)right);
+}
+
+/**
+ * The hash of the key at `key` (`ink_compiler_hash_t`).
+ */
+static inline uint64_t ink_automaton_copy_key_key_hash(const void* key) {
+  return ink_automaton_copy_key_hash(0, *(ink_automaton_copy_key_t const*)key);
+}
+
+/**
+ * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ */
+static inline bool ink_automaton_copy_key_key_equal(const void* left, const void* right) {
+  return ink_automaton_copy_key_equal(*(ink_automaton_copy_key_t const*)left, *(ink_automaton_copy_key_t const*)right);
+}
+
+/**
+ * The hash of the key at `key` (`ink_compiler_hash_t`).
+ */
 static inline uint64_t ink_alphabet_class_key_key_hash(const void* key) {
   return ink_alphabet_class_key_hash(0, *(ink_alphabet_class_key_t const*)key);
 }
@@ -4147,6 +4943,23 @@ static inline uint64_t ink_alphabet_class_key_key_hash(const void* key) {
  */
 static inline bool ink_alphabet_class_key_key_equal(const void* left, const void* right) {
   return ink_alphabet_class_key_equal(*(ink_alphabet_class_key_t const*)left, *(ink_alphabet_class_key_t const*)right);
+}
+
+/**
+ * The hash of the key at `key` (`ink_compiler_hash_t`).
+ */
+static inline uint64_t ink_encoding_unfold_item_key_hash(const void* key) {
+  return ink_encoding_unfold_item_hash(0, *(ink_encoding_unfold_item_t const*)key);
+}
+
+/**
+ * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ */
+static inline bool ink_encoding_unfold_item_key_equal(const void* left, const void* right) {
+  return ink_encoding_unfold_item_equal(
+    *(ink_encoding_unfold_item_t const*)left,
+    *(ink_encoding_unfold_item_t const*)right
+  );
 }
 
 /**
@@ -5037,6 +5850,222 @@ static inline nk_error_t ink_lengths_folded_str_to_lengths_length_map_put(
 }
 
 /**
+ * Makes an empty Hash (`{}`).
+ */
+static inline nk_error_t
+ink_automaton_block_key_to_usize_map_new(ink_compiler_t* compiler, ink_automaton_block_key_to_usize_map_t** out_table) {
+  void* table;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_block_key_to_usize_map_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_automaton_block_key_to_usize_map_t*)table;
+  **out_table = (ink_automaton_block_key_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_automaton_block_key_to_usize_map_index(
+  const ink_automaton_block_key_to_usize_map_t* table,
+  ink_automaton_block_key_t key
+) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_automaton_block_key_to_usize_map_entry_t),
+    &key,
+    ink_automaton_block_key_key_hash,
+    ink_automaton_block_key_key_equal
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline nk_error_t ink_automaton_block_key_to_usize_map_put(
+  ink_compiler_t* compiler,
+  ink_automaton_block_key_to_usize_map_t* map,
+  ink_automaton_block_key_t key,
+  size_t value
+) {
+  size_t index = ink_automaton_block_key_to_usize_map_index(map, key);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return NK_SUCCESS;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_automaton_block_key_to_usize_map_entry_t)
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_automaton_block_key_to_usize_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_automaton_block_key_to_usize_map_entry_t){key, value};
+  return ink_compiler_table_add(
+    compiler,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_automaton_block_key_to_usize_map_entry_t),
+    ink_automaton_block_key_key_hash
+  );
+}
+
+/**
+ * Makes an empty Hash (`{}`).
+ */
+static inline nk_error_t
+ink_automaton_head_key_to_usize_map_new(ink_compiler_t* compiler, ink_automaton_head_key_to_usize_map_t** out_table) {
+  void* table;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_head_key_to_usize_map_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_automaton_head_key_to_usize_map_t*)table;
+  **out_table = (ink_automaton_head_key_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_automaton_head_key_to_usize_map_index(
+  const ink_automaton_head_key_to_usize_map_t* table,
+  ink_automaton_head_key_t key
+) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_automaton_head_key_to_usize_map_entry_t),
+    &key,
+    ink_automaton_head_key_key_hash,
+    ink_automaton_head_key_key_equal
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline nk_error_t ink_automaton_head_key_to_usize_map_put(
+  ink_compiler_t* compiler,
+  ink_automaton_head_key_to_usize_map_t* map,
+  ink_automaton_head_key_t key,
+  size_t value
+) {
+  size_t index = ink_automaton_head_key_to_usize_map_index(map, key);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return NK_SUCCESS;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_automaton_head_key_to_usize_map_entry_t)
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_automaton_head_key_to_usize_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_automaton_head_key_to_usize_map_entry_t){key, value};
+  return ink_compiler_table_add(
+    compiler,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_automaton_head_key_to_usize_map_entry_t),
+    ink_automaton_head_key_key_hash
+  );
+}
+
+/**
+ * Makes an empty Hash (`{}`).
+ */
+static inline nk_error_t
+ink_automaton_copy_key_to_usize_map_new(ink_compiler_t* compiler, ink_automaton_copy_key_to_usize_map_t** out_table) {
+  void* table;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_copy_key_to_usize_map_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_automaton_copy_key_to_usize_map_t*)table;
+  **out_table = (ink_automaton_copy_key_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_automaton_copy_key_to_usize_map_index(
+  const ink_automaton_copy_key_to_usize_map_t* table,
+  ink_automaton_copy_key_t key
+) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_automaton_copy_key_to_usize_map_entry_t),
+    &key,
+    ink_automaton_copy_key_key_hash,
+    ink_automaton_copy_key_key_equal
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline nk_error_t ink_automaton_copy_key_to_usize_map_put(
+  ink_compiler_t* compiler,
+  ink_automaton_copy_key_to_usize_map_t* map,
+  ink_automaton_copy_key_t key,
+  size_t value
+) {
+  size_t index = ink_automaton_copy_key_to_usize_map_index(map, key);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return NK_SUCCESS;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_automaton_copy_key_to_usize_map_entry_t)
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_automaton_copy_key_to_usize_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_automaton_copy_key_to_usize_map_entry_t){key, value};
+  return ink_compiler_table_add(
+    compiler,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_automaton_copy_key_to_usize_map_entry_t),
+    ink_automaton_copy_key_key_hash
+  );
+}
+
+/**
  * Makes an empty Set (`Set.new`).
  */
 static inline nk_error_t ink_usize_set_new(ink_compiler_t* compiler, ink_usize_set_t** out_table) {
@@ -5277,6 +6306,52 @@ ink_usize_array_uniq(ink_compiler_t* compiler, const ink_usize_array_t* array, i
 }
 
 /**
+ * Makes an array of the items of `array` but those equal to one before them (`array.uniq`).
+ */
+static inline nk_error_t ink_encoding_unfold_item_array_uniq(
+  ink_compiler_t* compiler,
+  const ink_encoding_unfold_item_array_t* array,
+  ink_encoding_unfold_item_array_t** out_array
+) {
+  nk_error_t err = ink_encoding_unfold_item_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_compiler_slots_t slots = {NULL, 0};
+  for (size_t i = 0; i < array->len; i++) {
+    ink_encoding_unfold_item_array_t* result = *out_array;
+    size_t found = ink_compiler_table_find(
+      &slots,
+      result->items,
+      result->len,
+      sizeof(ink_encoding_unfold_item_t),
+      &array->items[i],
+      ink_encoding_unfold_item_key_hash,
+      ink_encoding_unfold_item_key_equal
+    );
+    if (found < result->len) {
+      continue;
+    }
+    err = ink_encoding_unfold_item_array_push(compiler, result, array->items[i]);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    err = ink_compiler_table_add(
+      compiler,
+      &slots,
+      result->items,
+      result->len,
+      sizeof(ink_encoding_unfold_item_t),
+      ink_encoding_unfold_item_key_hash
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  return NK_SUCCESS;
+}
+
+/**
  * The case folding of the values of the C API (`ink_case_fold_from_ext`).
  */
 nk_case_fold_t ink_case_fold_from_ext(uint32_t mode, uint32_t locale);
@@ -5303,6 +6378,12 @@ bool ink_encoding_ascii_compatible(const nk_encoding_t* self);
 size_t ink_encoding_min_len(const nk_encoding_t* self);
 
 size_t ink_encoding_max_len(const nk_encoding_t* self);
+
+/**
+ * The character of `bytes` at the byte `offset`, before their end
+ * (`nk_scheme_next`).
+ */
+ink_encoding_next_char_t ink_encoding_next_char(const nk_encoding_t* self, ink_u8_array_t* bytes, size_t offset);
 
 /**
  * The bytes of `code` in the encoding (`nk_scheme_encode`).
@@ -5818,5 +6899,45 @@ nk_error_t ink_lengths_fold_options(
   size_t i,
   ink_lengths_fold_option_array_t** out_result
 );
+
+/**
+ * The automata of the IR `ir` in `enc`, of at most `max_states` states
+ * each.
+ */
+void ink_automaton_init(ink_automaton_t* self, ink_ir_t* ir, const nk_encoding_t* enc, size_t max_states);
+
+/**
+ * The NFA of the pattern, or nil if the pattern has a construction that
+ * the NFA does not have, or the NFA would be larger than its limit
+ * (`too_large?`). The reverse NFA has no states if the pattern has `\G`
+ * or it would be larger than the limit; the alphabet is nil if it would
+ * have too many classes.
+ */
+nk_error_t
+ink_automaton_to_a(ink_compiler_t* compiler, ink_automaton_t* self, ink_automaton_nfa_optional_t* out_result);
+
+/**
+ * Whether `to_a` made no NFA because it would be larger than its limit:
+ * the pattern has none of the operations and the terminators that the
+ * NFA does not have.
+ */
+bool ink_automaton_too_large(ink_automaton_t* self);
+
+/**
+ * The automata of the contents X of the absence operators, by which the
+ * DFAs find the nearest end of a shortest match (see `ink_absence_t`):
+ * for each shortest match, its flags and the states where the searches
+ * begin, the search for the nearest end (in the direction of X, from a
+ * position, a lazy loop over the characters before X), and the one for
+ * where the matches of X that end there begin (in the other direction,
+ * from the end), and the states of all of them that read forward and
+ * those that read backward, and their alphabet. A shortest match has no
+ * automata if X has a construction that the NFA does not have or `\G`,
+ * or if they would be larger than the limit of the NFA with those before
+ * it; the alphabet is nil if none has (or it would have too many
+ * classes, and then none has).
+ */
+nk_error_t
+ink_automaton_absences(ink_compiler_t* compiler, ink_automaton_t* self, ink_automaton_absences_t* out_result);
 
 #endif  // NARAKU_INTERNAL_COMPILER_H

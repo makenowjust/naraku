@@ -13,9 +13,13 @@ module Kikyo
     # to sort or to add to a Hash or a Set, raise, or call one that may fail),
     # and the instance methods
     # that use `self` (`uses_self`: those that read or write an instance
-    # variable, or call one that uses it on `self`).
+    # variable, or call one that uses it on `self`), and gives each method
+    # the exception classes that it may raise (`exceptions`: those of its
+    # `raise`, and those of the methods it calls that it does not rescue).
     def mark(functions)
       calls = {}
+      # The classes that the clauses of `RescueClasses` rescue, by its call.
+      rescued = {}.compare_by_identity
       functions.each do |function|
         method = function.decl
         calls[method] = []
@@ -26,11 +30,15 @@ module Kikyo
                IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut,
                IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice
             method.fallible = true
+          when IR::RaiseException
+            method.fallible = true
+            method.exceptions |= [ir.exception]
           when IR::NewInstance
             method.fallible = true
             # A call of `initialize` on the new instance (not on `self`).
             calls[method] << IR::Call.new(ir.init, ir, ir.args, ir.node) if ir.init
           when IR::FieldRef, IR::FieldTarget then method.uses_self = true
+          when IR::RescueClasses then rescued[ir.call] = ir.clauses.flat_map(&:exceptions)
           when IR::Call then calls[method] << ir
           end
         end
@@ -38,6 +46,25 @@ module Kikyo
       no_recursion(calls)
       propagate(calls, :fallible) { true }
       propagate(calls, :uses_self) { |call| call.callee.instance? && call.receiver.nil? }
+      propagate_exceptions(calls, rescued)
+    end
+
+    # Adds to the exceptions of each method those of the methods it calls but
+    # those that it rescues, until no other one has more.
+    def propagate_exceptions(calls, rescued)
+      loop do
+        changed = false
+        calls.each do |method, list|
+          list.each do |call|
+            raised = call.callee.exceptions - rescued.fetch(call, [])
+            next if (raised - method.exceptions).empty?
+
+            method.exceptions |= raised
+            changed = true
+          end
+        end
+        break unless changed
+      end
     end
 
     # The C of the compiler has no recursion (whose depth would grow with the

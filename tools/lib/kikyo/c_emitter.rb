@@ -76,6 +76,9 @@ module Kikyo
       @declared = function.params.to_h { [it, true] }.compare_by_identity
       @placement = Placement.new(function)
       @method_block = @file.leading_block(method.node)
+      # The first lines of the comments written, once each (a statement of
+      # Ruby may be several of C, as `a, b = t`).
+      @commented = Set.new
       @tail = method.fallible && method.return_type == Types::VOID ? function.body.last : nil
       out.doc(method.doc) if method.private
       line_directive(out, method.node)
@@ -114,7 +117,7 @@ module Kikyo
       return unless function.decl.fallible && function.decl.return_type == Types::VOID
 
       last = function.body.last
-      return if last.is_a?(IR::Return) || last.is_a?(IR::RaisePattern) || last.is_a?(IR::RaiseInternal)
+      return if [IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException, IR::RescueClasses].any? { last.is_a?(it) }
       return if last.is_a?(IR::Perform) && last.call.callee.fallible
       return if last.is_a?(IR::SortInPlace)
 
@@ -145,6 +148,7 @@ module Kikyo
       block = @file.leading_block(ir.node)
       return unless block&.leading?
       return if @method_block && block.start_line == @method_block.start_line
+      return unless @commented.add?(block.start_line)
 
       lines = @file.doc_lines(block)
       @out.comment(lines) unless lines.empty?
@@ -194,7 +198,9 @@ module Kikyo
         args = [text('compiler'), value(ir.code), value(ir.offset), value(ir.length)]
         @out.statement('return ', Call.new('ink_compiler_error', args), ';')
       when IR::RaiseInternal then @out.line('return NK_ERR_INTERNAL_ERROR;')
+      when IR::RaiseException then @out.line("return #{ir.exception.c_code};")
       when IR::Rescue then rescue_statement(ir)
+      when IR::RescueClasses then rescue_classes_statement(ir)
       else raise "unknown statement #{ir.class}"
       end
     end
@@ -412,7 +418,7 @@ module Kikyo
       @out.line('}')
     end
 
-    def returns?(body) = !body.empty? && [IR::Return, IR::RaisePattern, IR::RaiseInternal].include?(body.last.class)
+    def returns?(body) = !body.empty? && [IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException].include?(body.last.class)
 
     def arm(writer, body)
       lines = @out.capture { @out.indented { writer.call } }
@@ -537,8 +543,10 @@ module Kikyo
         (2..).lazy.map { "i#{it}" }.find { !@names.include?(it) && !@loop_indices.include?(it) }
     end
 
+    # A name of a temporary of C from `base` (a keyword of C, or a name of the
+    # translated C, takes `_` after it), not that of another.
     def temp_name(base)
-      base = 'value' if base.nil? || base.empty?
+      base = base.nil? || base.empty? ? 'value' : CCode.local_name(base)
       name = base
       n = 1
       while @names.include?(name) || @temps.include?(name) || @loop_indices.include?(name)

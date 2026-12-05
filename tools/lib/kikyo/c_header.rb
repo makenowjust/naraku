@@ -42,6 +42,7 @@ module Kikyo
       out.line('#include <stdint.h>')
       out.line('#include <string.h>  // for memcpy')
       constants(out)
+      exception_codes(out)
       extern_constants(out)
       types(out)
       array_functions(out)
@@ -64,6 +65,24 @@ module Kikyo
           out.line("#define #{const.c} #{const_value(const)}")
         end
       end
+    end
+
+    # The error codes of the exception classes, from `INK_COMPILER_EXCEPTIONS`
+    # in their order, which are codes of the internal errors (below 200) that
+    # `nk_error_t` does not name.
+    def exception_codes(out)
+      exceptions = @program.exceptions
+      return if exceptions.empty?
+
+      exceptions.each_with_index do |ns, i|
+        out.line
+        code = "The error code of `raise #{ns.name.delete_prefix("#{Program::ROOT.join('::')}::")}`."
+        out.doc(ns.doc.empty? ? [code] : [*ns.doc, '', code])
+        out.line("#define #{ns.c_code} ((nk_error_t)(INK_COMPILER_EXCEPTIONS + #{i}))")
+      end
+      out.line
+      out.comment(['The codes of the exception classes are those of the internal errors.'])
+      out.line("typedef char ink_compiler_exceptions_check_t[INK_COMPILER_EXCEPTIONS + #{exceptions.size} <= 200 ? 1 : -1];")
     end
 
     def const_value(const)

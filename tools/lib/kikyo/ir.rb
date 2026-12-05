@@ -81,7 +81,10 @@ module Kikyo
     Convert = Data.define(:value, :type, :range, :cast, :check, :node)
     # `cond ? a : b`, `if cond then a else b end`.
     Choice = Data.define(:cond, :then_value, :else_value, :type, :node) do
-      def range = [then_value, else_value].map(&:range).then { it.map(&:begin).min..it.map(&:end).max }
+      def range
+        ranges = [then_value, else_value].map { it.respond_to?(:range) ? it.range : it.type.range }
+        ranges.map(&:begin).min..ranges.map(&:end).max
+      end
     end
     # `case subject when a then x ... else y end` as a value: `arms` are
     # `[values, expression]`.
@@ -314,6 +317,20 @@ module Kikyo
     # `Naraku::ErrorCode`) runs `handler`, the statements of the rescue,
     # which end the method; another error passes up.
     Rescue = Data.define(:target, :call, :codes, :exception, :handler, :node)
+    # `raise Unsupported` (or `raise Unsupported, 'message'`, the message
+    # Ruby only) of an exception class (`exception`, a `Namespace`): its
+    # error code returned.
+    RaiseException = Data.define(:exception, :node)
+    # The body of a method that ends with `rescue` of exception classes: the
+    # call of the function of its statements before `rescue` (`call`), as
+    # the value of the method (`target` `:result`) or alone (`target` nil),
+    # and a `RescueClause` for each `rescue`, in their order. An error of
+    # another code passes up.
+    RescueClasses = Data.define(:target, :call, :clauses, :node)
+    # A `rescue` of exception classes: `exceptions` (`Namespace`s), those
+    # classes and their subclasses that no clause before it rescues, whose
+    # errors run `handler`, its statements, which end the method.
+    RescueClause = Data.define(:exceptions, :handler, :node)
 
     # Whether the arms of a `case` on `subject` (`[values, ...]`) have all its
     # values: all the symbols of an enum, or all the classes of a union that is

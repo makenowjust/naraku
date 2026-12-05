@@ -4,9 +4,10 @@ require_relative 'types'
 
 module Kikyo
   # The C that `CEmitter` writes: expressions that know their precedence and
-  # how to break a call over lines, and the lines of a file, as clang-format
-  # lays them out with the style of Naraku (.clang-format: 2 spaces, 120
-  # columns, the arguments of a call that does not fit one per line).
+  # how to break a call or a chain of `&&` or `||` over lines, and the lines
+  # of a file, as clang-format lays them out with the style of Naraku
+  # (.clang-format: 2 spaces, 120 columns, the arguments of a call that does
+  # not fit one per line).
   module CCode
     COLUMNS = 120
 
@@ -41,6 +42,12 @@ module Kikyo
     Braced = Data.define(:type, :fields) do
       def prec = PRIMARY
       def flat = "(#{type}){#{fields.map { |field, value| ".#{field} = #{value.flat}" }.join(', ')}}"
+    end
+
+    # The operands (texts) of `&&` or `||` (`op`, of the precedence `prec`),
+    # which may be broken over lines after the operators.
+    Chain = Data.define(:op, :operands, :prec) do
+      def flat = operands.join(" #{op} ")
     end
 
     def text(text, prec = PRIMARY) = Text.new(text, prec)
@@ -134,10 +141,12 @@ module Kikyo
       # Writes `prefix`, `expr` and `suffix` on one line, or, if it does not
       # fit, the call `expr` of an assignment on the next line if it fits
       # there, or else with the arguments of the call one per line (and so a
-      # compound literal, with its fields, or its type alone).
+      # compound literal, with its fields, or its type alone), or the
+      # operands of a chain over lines (`chain`).
       def statement(prefix, expr, suffix)
         flat = "#{prefix}#{expr.flat}#{suffix}"
-        return line(flat) if fits?(flat) || !(expr.is_a?(Call) || expr.is_a?(Braced))
+        return line(flat) if fits?(flat) || !(expr.is_a?(Call) || expr.is_a?(Braced) || expr.is_a?(Chain))
+        return chain(prefix, expr, suffix) if expr.is_a?(Chain)
 
         if prefix.end_with?(' = ') && !prefix.start_with?('.') && fits?("  #{expr.flat}#{suffix}")
           line(prefix.rstrip)
@@ -167,6 +176,26 @@ module Kikyo
           expr.args.each_with_index { |arg, i| statement('', arg, i == expr.args.size - 1 ? '' : ',') }
         end
         line(")#{suffix}")
+      end
+
+      # The operands of a chain after `prefix`, as many on a line as fit, a
+      # line that another follows ending with the operator, and the lines
+      # after the first aligned with the first operand (clang-format's
+      # `AlignOperands`).
+      def chain(prefix, expr, suffix)
+        first, *rest = expr.operands
+        lines = ["#{prefix}#{first}"]
+        rest.each_with_index do |operand, i|
+          joined = "#{lines.last} #{expr.op} #{operand}"
+          if fits?("#{joined}#{i == rest.size - 1 ? suffix : " #{expr.op}"}")
+            lines[-1] = joined
+          else
+            lines[-1] += " #{expr.op}"
+            lines << "#{' ' * prefix.size}#{operand}"
+          end
+        end
+        lines[-1] += suffix
+        lines.each { line(it) }
       end
 
       # The declaration of a function or the head of its definition (`type`

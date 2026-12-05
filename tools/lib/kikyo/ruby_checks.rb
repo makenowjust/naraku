@@ -42,9 +42,11 @@ module Kikyo
       program, functions = Dir.chdir(root) { Kikyo.translate(paths) }
       functions.group_by { it.decl.file }.each do |file, list|
         rewriter = Rewriter.new(file.source)
+        # The function of the statements of a method before its `rescue` is
+        # of the method, defined with the other.
         list.each do |function|
           rewriter.add(function)
-          define(function.decl, rewriter, File.join(root, file.path))
+          define(function.decl, rewriter, File.join(root, file.path)) unless function.decl.body_of
         end
       end
       program
@@ -55,7 +57,7 @@ module Kikyo
     def with(paths)
       root = File.expand_path('../../..', __dir__)
       _, functions = Dir.chdir(root) { Kikyo.translate(paths) }
-      saved = functions.flat_map { saved_methods(it.decl) }
+      saved = functions.reject { it.decl.body_of }.flat_map { saved_methods(it.decl) }
       install(paths)
       yield
     ensure

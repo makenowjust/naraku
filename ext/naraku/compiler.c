@@ -1117,49 +1117,64 @@ static VALUE compiler_c_s_ir(VALUE self, VALUE calls) {
   return with_compiler(ir_body, &call);
 }
 
+// The names of the kinds of the states of an NFA (`ink_nfa_op_t`).
+static const char* const nfa_op_names[INK_NFA_OP_COUNT] = {
+  [INK_NFA_CODE] = "code",
+  [INK_NFA_SET] = "set",
+  [INK_NFA_SPLIT] = "split",
+  [INK_NFA_BEGIN_LINE] = "begin_line",
+  [INK_NFA_END_LINE] = "end_line",
+  [INK_NFA_BEGIN_STRING] = "begin_string",
+  [INK_NFA_END_STRING] = "end_string",
+  [INK_NFA_END_STRING_LOOSE] = "end_string_loose",
+  [INK_NFA_BEGIN_MATCHING] = "begin_matching",
+  [INK_NFA_WORD_BOUNDARY] = "word_boundary",
+  [INK_NFA_NOT_WORD_BOUNDARY] = "not_word_boundary",
+  [INK_NFA_PEEK] = "peek",
+  [INK_NFA_SAVE] = "save",
+  [INK_NFA_MATCH] = "match",
+  [INK_NFA_FAIL] = "fail",
+};
+
 static ink_nfa_op_t nfa_op_from_ruby(VALUE symbol) {
-  // The kinds of the states in the order of `ink_nfa_op_t`.
-  static const char* const names[] = {
-    "code",
-    "set",
-    "split",
-    "begin_line",
-    "end_line",
-    "begin_string",
-    "end_string",
-    "end_string_loose",
-    "begin_matching",
-    "word_boundary",
-    "not_word_boundary",
-    "peek",
-    "save",
-    "match",
-    "fail",
-  };
-  static const ink_nfa_op_t ops[] = {
-    INK_NFA_CODE,
-    INK_NFA_SET,
-    INK_NFA_SPLIT,
-    INK_NFA_BEGIN_LINE,
-    INK_NFA_END_LINE,
-    INK_NFA_BEGIN_STRING,
-    INK_NFA_END_STRING,
-    INK_NFA_END_STRING_LOOSE,
-    INK_NFA_BEGIN_MATCHING,
-    INK_NFA_WORD_BOUNDARY,
-    INK_NFA_NOT_WORD_BOUNDARY,
-    INK_NFA_PEEK,
-    INK_NFA_SAVE,
-    INK_NFA_MATCH,
-    INK_NFA_FAIL,
-  };
   Check_Type(symbol, T_SYMBOL);
-  for (size_t i = 0; i < IR_LEN(names); i++) {
-    if (SYM2ID(symbol) == rb_intern(names[i])) {
-      return ops[i];
+  for (size_t i = 0; i < INK_NFA_OP_COUNT; i++) {
+    if (SYM2ID(symbol) == rb_intern(nfa_op_names[i])) {
+      return (ink_nfa_op_t)i;
     }
   }
   rb_raise(rb_eArgError, "an unknown kind of a state of an NFA");
+}
+
+// The states of an NFA, each `[op, arg, next, alt]`.
+static VALUE nfa_states_to_ruby(const ink_alphabet_nfa_state_array_t* states) {
+  VALUE ary = rb_ary_new_capa((long)states->len);
+  for (size_t i = 0; i < states->len; i++) {
+    const ink_alphabet_nfa_state_t* state = &states->items[i];
+    VALUE values[] = {
+      ID2SYM(rb_intern(nfa_op_names[state->op])),
+      UINT2NUM(state->arg),
+      UINT2NUM(state->next),
+      UINT2NUM(state->alt),
+    };
+    rb_ary_push(ary, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
+  }
+  return ary;
+}
+
+// The classes of an alphabet as `Alphabet.of` gives them (nil for none).
+static VALUE classes_to_ruby(ink_alphabet_classes_optional_t classes) {
+  if (!classes.present) {
+    return Qnil;
+  }
+  VALUE values[] = {
+    UINT2NUM(classes.value.num_classes),
+    UINT2NUM(classes.value.invalid),
+    UINT2NUM(classes.value.end),
+    UINT2NUM(classes.value.final_newline),
+    codes_to_ruby(classes.value.ranges),
+  };
+  return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
 }
 
 static VALUE alphabet_body(VALUE arg) {
@@ -1198,17 +1213,7 @@ static VALUE alphabet_body(VALUE arg) {
   }
   ink_alphabet_classes_optional_t classes;
   check(compiler, ink_alphabet_of(compiler, &ir, states, &classes));
-  if (!classes.present) {
-    return Qnil;
-  }
-  VALUE values[] = {
-    UINT2NUM(classes.value.num_classes),
-    UINT2NUM(classes.value.invalid),
-    UINT2NUM(classes.value.end),
-    UINT2NUM(classes.value.final_newline),
-    codes_to_ruby(classes.value.ranges),
-  };
-  return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
+  return classes_to_ruby(classes);
 }
 
 // `Alphabet.of` of the states `states` (each `[op, arg, next, alt]`) of an
@@ -1363,6 +1368,74 @@ static VALUE compiler_c_s_lengths(VALUE self, VALUE calls, VALUE enc) {
   return with_compiler(lengths_body, &call);
 }
 
+static VALUE automaton_body(VALUE arg) {
+  call_t* call = (call_t*)arg;
+  ink_compiler_t* compiler = &call->compiler;
+  ink_ir_t ir;
+  replay_ir(compiler, call->args[0], &ir);
+  VALUE contents = call->args[1];
+  Check_Type(contents, T_ARRAY);
+  for (long i = 0; i < RARRAY_LEN(contents); i++) {
+    VALUE entry = rb_ary_entry(contents, i);
+    Check_Type(entry, T_ARRAY);
+    ink_ir_shortest_match_contents_t item = {
+      .entry = size_from_ruby(rb_ary_entry(entry, 0)),
+      .backward = RTEST(rb_ary_entry(entry, 1)),
+    };
+    check(compiler, ink_ir_shortest_match_contents_array_push(compiler, ir.shortest_match_contents, item));
+  }
+  ink_automaton_t automaton = {0};
+  ink_automaton_init(&automaton, &ir, naraku_encoding_get(call->args[2]), size_from_ruby(call->args[3]));
+  ink_automaton_nfa_optional_t nfa;
+  check(compiler, ink_automaton_to_a(compiler, &automaton, &nfa));
+  VALUE nfa_value = Qnil;
+  if (nfa.present) {
+    VALUE values[] = {
+      nfa_states_to_ruby(nfa.value.states),
+      UINT2NUM(nfa.value.start),
+      UINT2NUM(nfa.value.search_start),
+      nfa_states_to_ruby(nfa.value.reverse_states),
+      UINT2NUM(nfa.value.reverse_start),
+      classes_to_ruby(nfa.value.alphabet),
+    };
+    nfa_value = rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
+  }
+  VALUE too_large = NK_RBOOL(ink_automaton_too_large(&automaton));
+  // As the compiler makes them: for an IR with a shortest match.
+  VALUE absences_value = Qnil;
+  if (ir.num_shortest_matches > 0) {
+    ink_automaton_absences_t absences;
+    check(compiler, ink_automaton_absences(compiler, &automaton, &absences));
+    VALUE flags = rb_ary_new_capa((long)absences.absences->len);
+    for (size_t i = 0; i < absences.absences->len; i++) {
+      const ink_automaton_absence_t* absence = &absences.absences->items[i];
+      VALUE values[] = {UINT2NUM(absence->flags), UINT2NUM(absence->search), UINT2NUM(absence->reverse)};
+      rb_ary_push(flags, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
+    }
+    VALUE values[] = {
+      flags,
+      nfa_states_to_ruby(absences.forward_states),
+      nfa_states_to_ruby(absences.backward_states),
+      classes_to_ruby(absences.alphabet),
+    };
+    absences_value = rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
+  }
+  VALUE values[] = {nfa_value, too_large, absences_value, ir_to_ruby(compiler, &ir)};
+  return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
+}
+
+// `[to_a, too_large?, absences, state]` of `Automaton` of the IR of the calls
+// `calls` (as `C.ir` takes them) and of the contents of its shortest matches
+// `contents` (`IR#shortest_match_contents`, which the builder writes), in the
+// encoding `enc`, of at most `max_states` states: the NFA, whether it is none
+// for its limit, the automata of the absence operators (nil for an IR without
+// a shortest match, as the compiler makes none), and the parts of the IR
+// after them (the automata add sets to it), as `C.ir` gives them.
+static VALUE compiler_c_s_automaton(VALUE self, VALUE calls, VALUE contents, VALUE enc, VALUE max_states) {
+  call_t call = {.args = {calls, contents, enc, max_states}};
+  return with_compiler(automaton_body, &call);
+}
+
 void Init_naraku_compiler(void) {
   /* :nodoc: */
   VALUE module = rb_define_module_under(rb_mNaraku, "CompilerC");
@@ -1382,4 +1455,5 @@ void Init_naraku_compiler(void) {
   rb_define_singleton_method(module, "alphabet", compiler_c_s_alphabet, 3);
   rb_define_singleton_method(module, "first_bytes", compiler_c_s_first_bytes, 2);
   rb_define_singleton_method(module, "lengths", compiler_c_s_lengths, 2);
+  rb_define_singleton_method(module, "automaton", compiler_c_s_automaton, 4);
 }

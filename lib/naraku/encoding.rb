@@ -583,11 +583,12 @@ module Naraku
       C.scheme_can_be_non_first_byte(@c_scheme, byte)
     end
 
-    # The character at the head of the text `bytes` (`nk_scheme_next`): a
-    # `Naraku::Encoding::Char`, with its status, the number of the bytes to
-    # advance, and its code. Raises `ArgumentError` for an empty `bytes`.
-    def next_char(bytes)
-      char = C.scheme_next(@c_scheme, bytes)
+    # The character at the byte `offset` of the text `bytes` (before their
+    # end) (`nk_scheme_next`): a `Naraku::Encoding::Char`, with its status,
+    # the number of the bytes to advance, and its code. Raises `ArgumentError`
+    # for an empty `bytes`.
+    def next_char(bytes, offset = 0)
+      char = C.scheme_next(@c_scheme, offset.zero? ? bytes : bytes.byteslice(offset, bytes.bytesize - offset))
       Char.new(status: CHAR_STATUSES[char[:status]], len: char[:len], code: char[:code], missing: char[:missing])
     end
 

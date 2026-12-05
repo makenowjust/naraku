@@ -40,10 +40,10 @@ A construction out of the subset is an error at its line
 | File | What it does |
 |------|--------------|
 | `declarations.rb` | Reads the modules, the classes, the constants, the Structs, the methods and their annotations (`Program`). |
-| `checker.rb`, `expressions.rb`, `operators.rb`, `narrowings.rb`, `library_blocks.rb`, `multiple_assignments.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
+| `checker.rb`, `expressions.rb`, `operators.rb`, `narrowings.rb`, `library_blocks.rb`, `multiple_assignments.rb`, `exception_classes.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
 | `call_graph.rb` | Marks the methods that may fail and those that use `self`, and rejects a recursion. |
 | `ir.rb`, `types.rb` | The typed representation, and the types with their C. |
-| `c_header.rb`, `c_tables.rb`, `c_bits.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_blocks.rb`, `c_calls.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`). |
+| `c_header.rb`, `c_tables.rb`, `c_bits.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_blocks.rb`, `c_calls.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`): a call that does not fit its line with its arguments one per line, and a chain of `&&` or `\|\|` with its operands broken after the operators, aligned with the first. |
 | `ruby_checks.rb` | The checks in Ruby of the values that the C asserts, and of what it takes for granted, for the tests. |
 | `prelude.rbs` | The types of the integers of C, and the types and the functions of C that the translated methods use. |
 
@@ -92,6 +92,7 @@ is found from the modules in it, as a constant.
 | a class | its instance | a struct of its instance variables, which `self` points to (`ink_class_set_t`) |
 | a type of the prelude | its value | the type of C (`nk_case_fold_t`, `const nk_encoding_t*`; see [The prelude](#the-prelude)) |
 | (`e` of `rescue Naraku::Error => e`) | `Naraku::Error` | its code, `nk_error_t` (see [Naraku::Error](#narakuerror)) |
+| an exception class (`class Unsupported < StandardError; end`) | its exception | an error code of the compiler, `INK_AUTOMATON_UNSUPPORTED` (see [Exception classes](#exception-classes)) |
 
 An Array, a Hash and a Set are shared as Ruby shares them: two variables of
 the same Array are two pointers to the same array. So is an instance of a
@@ -122,7 +123,9 @@ The names of C begin with `ink_` and the names of the modules below
   `Naraku::Encoding#fold` is `ink_encoding_fold`, and its type `fold_class`
   is `ink_encoding_fold_class_t`;
 - a local keeps its name (a keyword of C, or `compiler`, `self`, `err`,
-  `out_result`, takes `_` after it); `it` is `item`;
+  `out_result`, takes `_` after it), and so does a temporary of C named
+  after the method whose value it keeps (`goto_` of `goto(block, ctx)`);
+  `it` is `item`;
 - the union `term` of `IR` is `ink_ir_term_t`, the enum of its tags
   `ink_ir_term_tag_t`, the tag of its class `Goto` `INK_IR_TERM_GOTO` (and
   that of `nil`, `INK_IR_TERM_NONE`), and the struct of `Goto` in it
@@ -159,7 +162,9 @@ it calls).
 
 `raise PatternError.new(ErrorCode::NAME, offset, length)` is
 `return ink_compiler_error(compiler, NK_ERR_NAME, offset, length);`, which
-keeps the span in the compiler; any other `raise` is a bug of Naraku, and
+keeps the span in the compiler; `raise Unsupported` of an exception class of
+the translated files returns its code (see [Exception
+classes](#exception-classes)); any other `raise` is a bug of Naraku, and
 returns `NK_ERR_INTERNAL_ERROR`.
 
 The arrays are allocated from the arena of the compiler
@@ -217,6 +222,79 @@ The Ruby rescues a `Naraku::Error` raised anywhere in the body, and the C only
 the codes of the call: the body calls nothing else that raises it in Ruby (the
 functions of the prelude raise no other error for the values that the
 compiler gives them).
+
+### Exception classes
+
+A class of a translated file with a superclass is an exception class, which
+the translated methods raise and rescue among themselves (the automaton gives
+up on a pattern by them: `Automaton::Unsupported`, and its subclass
+`TooLarge`). Its superclass is `StandardError` or an exception class before
+it, and it has no body:
+
+```ruby
+class Unsupported < StandardError; end
+class TooLarge < Unsupported; end
+```
+
+Each is an error code of the compiler, `INK_` and the prefix of the class
+(`INK_AUTOMATON_UNSUPPORTED`, `INK_AUTOMATON_TOO_LARGE`), defined in
+naraku/internal/compiler.h in the order of the classes from
+`INK_COMPILER_EXCEPTIONS` (150, in naraku/internal/compiler_runtime.h): codes
+of the internal errors (100 to 199; the header checks that they stay below
+200) that `nk_error_t` does not name. They are not errors of the API: a code that
+passed out of the translated parts would be a bug, as an unknown error.
+
+`raise Unsupported` (or `raise Unsupported, 'a message'`) returns the code
+(`return INK_AUTOMATON_UNSUPPORTED;`), and a method that raises one, or calls
+a method that does, may fail. The message is a string literal, and only Ruby
+has it: the translated methods rescue the exceptions they raise, and nothing
+reads it (`raise Unsupported.new` and a message of another expression are
+errors).
+
+A method that ends with `rescue` of exception classes (one clause or more, of
+one class or more each; without `=> e`, `else` and `ensure`) is two
+functions. Its statements before `rescue` are a private function of their
+own, `NAME_body` of the parameters of the method; the method calls it, and
+runs the statements of the clause whose classes (those named, and their
+subclasses that no clause before rescues) have its error:
+
+```ruby
+def to_a
+  check_constructions(0)
+  ...
+rescue TooLarge
+  @too_large = true
+  nil
+rescue Unsupported
+  nil
+end
+```
+
+```c
+err = ink_automaton_to_a_body(compiler, self, out_result);
+if (err == INK_AUTOMATON_TOO_LARGE) {
+  self->too_large = true;
+  *out_result = (ink_automaton_nfa_optional_t){.present = false};
+  return NK_SUCCESS;
+}
+if (err == INK_AUTOMATON_UNSUPPORTED) {
+  *out_result = (ink_automaton_nfa_optional_t){.present = false};
+  return NK_SUCCESS;
+}
+return err;
+```
+
+A clause compares the codes with `if`, not `case`: they are not constants of
+`nk_error_t`, against which `-Wswitch` checks a `case`. Another error (of the
+arena, or of a class that the method does not rescue) is returned as it is,
+and so is the value of the body when it has none. A clause ends the method:
+its value is that of the method (a clause of a method of no value returns
+without one). It reads the parameters and `self`, not the locals of the
+statements before `rescue`, which Ruby may not have assigned when it raised.
+
+Kikyo marks the classes that each method may raise: those it raises, and
+those of the methods it calls but the ones rescued around the call. A clause
+that rescues none of those of the statements before `rescue` is an error.
 
 ## Unions and nil
 
@@ -331,6 +409,7 @@ them, in `module Naraku`:
 | `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it) |
 | `%a{fallible} def fold: (u32 code, CaseFold case_fold, mode: charset_mode) -> Array[u32]` | `nk_error_t ink_encoding_fold(ink_compiler_t* compiler, const nk_encoding_t* self, uint32_t code, nk_case_fold_t case_fold, nk_charset_mode_t mode, ink_u32_array_t** out_result)` |
 | `%a{fallible} def encode_with_status: (u32 code) -> encoded` (`encoded` a tuple of `encode_status`, an enum of `nk_encode_status_t`, and a String) | `nk_error_t ink_encoding_encode_with_status(..., uint32_t code, ink_encoding_encoded_t* out_result)`: the status and the bytes of `nk_scheme_encode` (none where the code is not encoded, in Ruby too) |
+| `def next_char: (String bytes, usize offset) -> next_char` (`next_char` a tuple of `char_status`, an enum of `nk_char_status_t`, and integers) | `ink_encoding_next_char_t ink_encoding_next_char(const nk_encoding_t* self, ink_u8_array_t* bytes, size_t offset)`: the character of `nk_scheme_next` at the byte `offset` (before the end of the bytes) |
 | `%a{raises: INVALID_CHAR_PROP_NAME_IN_PATTERN ...} def lookup_prop_name: (String name, mode: charset_mode, class_sets: bool, string_escapes: bool) -> prop_name` | `nk_error_t ink_encoding_lookup_prop_name(..., ink_u8_array_t* name, nk_charset_mode_t mode, bool class_sets, bool string_escapes, ink_encoding_prop_name_t* out_result)`, which returns the codes as its errors (see [Naraku::Error](#narakuerror)) |
 
 A method of a class of the prelude is a function of C that takes the value of
@@ -422,9 +501,10 @@ compiler without the checks.
 ## The subset
 
 The translated files define modules and classes under `Naraku::Compiler`
-(a class has no superclass), with `module_function`, `private`, methods
-(`def name`, `def self.name`), constants, Structs, Data and `attr_reader`. The
-parameters of a method are positional and required, and it takes no block.
+(a class has no superclass, but an exception class), with `module_function`,
+`private`, methods (`def name`, `def self.name`), constants, Structs, Data and
+`attr_reader`. The parameters of a method are positional and required, and it
+takes no block.
 
 ### Statements
 
@@ -448,6 +528,8 @@ parameters of a method are positional and required, and it takes no block.
 | `a.sort_by! { \|x\| key }`, `a.sort_by!(&:name)` | `ink_T_array_sort` (`ink_compiler_sort`), with the function of the block (below) |
 | `raise PatternError.new(code, offset, length)` | `return ink_compiler_error(...)` |
 | `rescue Naraku::Error => e` at the end of a method | a `switch` on the error of the call that raises it (see [Naraku::Error](#narakuerror)) |
+| `raise Unsupported`, `raise Unsupported, 'message'` (an exception class) | `return INK_AUTOMATON_UNSUPPORTED;` (see [Exception classes](#exception-classes)) |
+| `rescue Unsupported` (exception classes) at the end of a method | a function of the statements before `rescue`, and an `if` on its error for each clause |
 | a call of a translated method | the call, with its error returned if it may fail |
 
 ### Expressions
@@ -524,8 +606,10 @@ new array each time they are called with a block (`map`, `select`,
 and an array of the results), `bsearch_index` without `||`, `h[k]` of a Hash
 without `||=`, the loops on a Hash or a Set, a Hash literal with entries,
 the methods of a String but those above, `nil` but that of `T?`, `T?` of an
-Array, a field of a union not narrowed to its class, Ranges, `rescue` but that of
-`Naraku::Error` above, `ensure`, `&.`, splats, optional parameters, and
+Array, a field of a union not narrowed to its class, Ranges, `rescue` but those
+of `Naraku::Error` and of the exception classes above, `ensure` (a method
+restores what it changed after it calls a method that rescues the
+exceptions), `&.`, splats, optional parameters, and
 keywords but those of the functions of the prelude, the
 numbered parameters (`_1`; `it` is in the subset), `begin ... end while`, and
 a recursion.
@@ -548,7 +632,7 @@ have yet, and the modules and the C it depends on.
 | `alphabet.rb` | translated (a module, `Alphabet.of`: the class `Alphabet` would be `ink_alphabet_t`, a type of the engine) | IR, the states of the automaton (the operations of the NFA of the engine in the prelude) |
 | `first_bytes.rb` | translated | IR, CaseFolds, the encoding (`scheme`, `ascii_compatible?`) |
 | `lengths.rb` | translated | IR, the encoding (`min_len`, `max_len`, `unfold`, `fold`, `encode_with_status`) |
-| `automaton.rb` (369) | the exception `Unsupported` raised and rescued; lambdas; Hashes of tuples | IR, Alphabet, the encoding |
+| `automaton.rb` | translated | IR, Alphabet, the encoding (`next_char`, `fold`, `unfold`) |
 | `prefilter.rb` (756) | floats (`Math.log2`); sets of 256 bits; Strings, `pack` | Lengths, FirstBytes |
 | `memo_locations.rb` (384) | sets of bits of the groups as Integers; Hashes | IR |
 | `lowering.rb` (466) | `emit` of an operation with the values of its fields as the operands (`to_h.values`); `pack` | MemoLocations, FirstBytes, Prefilter, Automaton |
@@ -591,7 +675,13 @@ The order, from the leaves, with what Kikyo needs for each batch:
    heap of tuples compared by their fields; the loops in place of the
    methods with blocks; the fields of a tuple assigned to instance variables;
    `''` and `empty?` of a String; and `encode_with_status` of the encoding)
-   and Automaton (the exception `Unsupported`, below).
+   and Automaton (done: the exception classes, raised and rescued as error
+   codes of the compiler; `ensure` written as the state restored after a
+   method that rescues; the lambdas made methods; the kinds of the states an
+   enum of their own, made the operations of the NFA of the prelude at the
+   end; the Hashes of tuples of arrays, and the loops in place of `count`,
+   `flat_map` and `map`; `next_char` of the encoding, at an offset; and the
+   chains of `&&` and `||` broken over lines, as clang-format breaks them).
 6. Prefilter: floats (`f64`, `Math.log2`).
 7. MemoLocations and the memo of Lowering, last (after the work on them that
    runs now): the sets of bits of the groups, and the bound of
@@ -618,7 +708,8 @@ The decisions for the next batches:
   `ClassSet::Node` is, and walked by indices: no recursion in C, and the Ruby
   stays iterative.
 - The exception `Unsupported` of the automaton stays `raise` and `rescue` in
-  Ruby. `raise Unsupported` returns an error code of the compiler, which the
-  methods that may fail pass up, and `rescue Unsupported` (also of its
-  subclass `TooLarge`) catches only that code, passing the other errors (of
-  the arena) up.
+  Ruby (done: see [Exception classes](#exception-classes)). `raise
+  Unsupported` returns an error code of the compiler, which the methods that
+  may fail pass up, and `rescue Unsupported` (also of its subclass
+  `TooLarge`) catches only that code, passing the other errors (of the arena)
+  up.

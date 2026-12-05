@@ -76,6 +76,15 @@ void ink_compiler_free(ink_compiler_t* compiler);
 nk_error_t ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t offset, size_t length);
 
 /**
+ * The first of the error codes of the exception classes of the translated
+ * parts (`raise Automaton::Unsupported`; naraku/internal/compiler.h has their
+ * codes, from this one in their order). They are codes of the internal errors
+ * that `nk_error_t` does not name: a translated function rescues them (`rescue
+ * Automaton::Unsupported`), and one that would pass out is a bug.
+ */
+#define INK_COMPILER_EXCEPTIONS 150
+
+/**
  * Allocates `size` bytes from the arena of `compiler` (not initialized).
  */
 nk_error_t ink_compiler_alloc(ink_compiler_t* compiler, size_t size, void** out_ptr);

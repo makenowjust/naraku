@@ -158,7 +158,7 @@ module Kikyo
           out.line('return true;')
         else
           tests = type.fields.zip(type.types).map { |field, t| operand(equal_of(t, "left.#{field}", "right.#{field}"), AND) }
-          out.statement('return ', text(tests.join(' && '), AND), ';')
+          out.statement('return ', Chain.new('&&', tests, AND), ';')
         end
       end
       out.line('}')

@@ -473,9 +473,12 @@ module Kikyo
       right = @right
       if right_lines.empty?
         # clang wants && in || in parentheses.
-        left_text = ir.op == :or && left.prec == AND ? "(#{left.flat})" : operand(left, prec)
         right_text = ir.op == :or && right.prec == AND ? "(#{right.flat})" : operand(right, prec + 1)
-        return text("#{left_text} #{op} #{right_text}", prec)
+        # The operands of the same operator on the left are those of one chain.
+        return Chain.new(op, [*left.operands, right_text], prec) if left.is_a?(Chain) && left.op == op
+
+        left_text = ir.op == :or && left.prec == AND ? "(#{left.flat})" : operand(left, prec)
+        return Chain.new(op, [left_text, right_text], prec)
       end
 
       temp = temp_name(ir.op == :and ? 'both' : 'either')

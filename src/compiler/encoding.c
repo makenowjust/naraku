@@ -1,9 +1,9 @@
 // The functions of the encoding that the translated parts of the compiler call
 // (`Naraku::Encoding` and `Naraku::CaseFold` of tools/lib/kikyo/prelude.rbs): the
-// values of the C API as the enums, the scheme, the bytes of a code, the case
-// folding of naraku/encoding.h, and the lookups of the names of a pattern of
-// naraku/internal/syntax.h, with the results in arrays in the arena of the
-// compiler, as the methods of the Ruby give them.
+// values of the C API as the enums, the scheme, the characters of bytes and
+// the bytes of a code, the case folding of naraku/encoding.h, and the lookups
+// of the names of a pattern of naraku/internal/syntax.h, with the results in
+// arrays in the arena of the compiler, as the methods of the Ruby give them.
 
 #include <naraku/internal/compiler.h>
 #include <naraku/internal/syntax.h>
@@ -52,6 +52,18 @@ size_t ink_encoding_min_len(const nk_encoding_t* self) {
 
 size_t ink_encoding_max_len(const nk_encoding_t* self) {
   return nk_scheme_info(self->scheme)->max_len;
+}
+
+ink_encoding_next_char_t ink_encoding_next_char(const nk_encoding_t* self, ink_u8_array_t* bytes, size_t offset) {
+  // The bytes from `offset` are not empty, as `nk_scheme_next` reads them.
+  INK_ASSERT(offset < bytes->len);
+  nk_char_t c = nk_scheme_next(self->scheme, bytes->items + offset, bytes->len - offset);
+  return (ink_encoding_next_char_t){
+    .status = (nk_char_status_t)c.status,
+    .len = c.len,
+    .code = c.code,
+    .missing = c.missing,
+  };
 }
 
 nk_error_t ink_encoding_encode_with_status(

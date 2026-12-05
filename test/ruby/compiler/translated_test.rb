@@ -14,7 +14,7 @@ require_relative '../../../rakelib/translated_files'
 # calls in them to expand and the first of a recursion at the same position,
 # the IRs of the patterns (by the calls of their
 # methods that the compiler makes), the alphabets of their automata, the first
-# bytes of their blocks, and the lengths of their paths.
+# bytes of their blocks, the lengths of their paths, and their automata.
 #
 # The C checks its assertions (the extension of the tests is built with them),
 # and the Ruby checks the same and more (tools/lib/kikyo/ruby_checks.rb) while
@@ -37,6 +37,7 @@ class TranslatedCompilerTest < Minitest::Test
   Alphabet = Naraku::Compiler::Alphabet
   FirstBytes = Naraku::Compiler::FirstBytes
   Lengths = Naraku::Compiler::Lengths
+  Automaton = Naraku::Compiler::Automaton
   C = Naraku::CompilerC
   MAX_CODE = CodeRanges::MAX_CODE
   # The kinds of the operations of two sets or more.
@@ -131,6 +132,19 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
   Lengths.singleton_class.prepend(LengthsRecorder)
+
+  # The IRs (by their calls, and the contents of their shortest matches,
+  # which the builder writes), the encodings and the limits of the
+  # `Automaton` that the compiler makes, while `record_automata` runs.
+  module AutomatonRecorder
+    def new(ir, enc, max_states)
+      if (automata = Thread.current[:naraku_automata])
+        automata << [*Marshal.load(Marshal.dump([ir.recorded_calls || [], ir.shortest_match_contents])), enc, max_states]
+      end
+      super
+    end
+  end
+  Automaton.singleton_class.prepend(AutomatonRecorder)
 
   # The methods of an IR that return nothing (whose values in Ruby are those
   # of their last expressions).
@@ -378,6 +392,66 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
+  # The limits of the automata besides that of the compiler, in states: they
+  # cut off (`too_large?`) those of more states.
+  AUTOMATON_LIMITS = [0, 3, 16, 64].freeze
+
+  # The automata of the IRs of the patterns of the test cases of the
+  # specification, in their encodings, and of random patterns of groups that
+  # call each other, at the limit of the compiler and at small ones.
+  def test_automata
+    random = Random.new(20_261_211)
+    sources = Array.new(300) { random_calls(random, 5) }
+    calls = record_automata do
+      SpecCases.all.flat_map(&:asserts).each { compile(it) }
+      sources.each { compile_source(it) }
+    end
+    refute_empty calls
+    assert(calls.any? { |_, _, enc, _| enc != Naraku::Encoding::UTF_8 })
+    results = check_automata(calls)
+    assert(results.any? { it[0] })
+    assert(results.any? { it[1] })
+    assert(results.any? { !it[0] && !it[1] })
+    assert(results.any? { |_, _, absences, _| absences && absence_dfa?(absences) })
+  end
+
+  # The automata of strings under `i`, sets, the ends, repetitions (counted,
+  # and those that check whether their iterations are empty), absence
+  # operators (forward, backward, with `\G`, with groups, and large), `\G`,
+  # and the constructions that the NFA does not have, in encodings of each
+  # kind.
+  def test_automata_in_encodings
+    sources = ['(?i)ss', '(?i)\x{DF}k', '(?i)fi+', '[\x{80}-\x{7FF}]+\z', 'a.b\Z', '(?m:.)*x$', '^ab|cd\b\B',
+               'x{2,5}y', '(?:a?)*b', '(?:a|)+c', '(?:(?:a?){2})*d', '(?:ab){3,}?c', '\Ga', '(?~abc)', '(?~a+)b',
+               '(?<=(?~ab))c', '(?~\G)', '(?~(a)\1)', '(a)\1', '(?=a)b', '(?<=a)b', '(?>a+)b', '(?<a>a\g<a>?)b',
+               '(?<b>x)(?(<b>)y|z)', '(a|)*', '(?~a{1000})', 'a{1000}', '\X\K\x{3042}']
+    encodings = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::WINDOWS_31J,
+                 Naraku::Encoding::UTF_16LE, Naraku::Encoding::ASCII_8BIT]
+    calls = record_automata do
+      sources.product(encodings).each do |source, enc|
+        Naraku::Regexp.new(source.encode(enc.name).b, enc).program(enc)
+      rescue Naraku::ParseError, Naraku::Compiler::PatternError, NotImplementedError
+        nil
+      end
+    end
+    assert_equal encodings, encodings & calls.map { it[2] }
+    results = check_automata(calls)
+    assert(results.any? { |nfa, _, _, _| nfa && nfa[3].empty? })
+    assert(results.any? { |nfa, too_large, _, _| nfa.nil? && !too_large })
+    assert(results.any? { |_, _, absences, _| absences && absence_dfa?(absences) })
+    assert(results.any? { |_, _, absences, _| absences && !absence_dfa?(absences) })
+  end
+
+  # A string that is not of characters of the encoding has no automaton.
+  def test_automata_of_strings_of_invalid_bytes
+    [[Naraku::Encoding::UTF_8, "a\xFFb".b], [Naraku::Encoding::UTF_8, "\xE3\x81".b],
+     [Naraku::Encoding::EUC_JP, "\xA4".b]].each do |enc, bytes|
+      calls = [[:new_block], [:new_block], [:str, bytes], [:add_op, 0, IR::Str.new(0)], [:terminate, 0, IR::Goto.new(1)],
+               [:terminate, 1, IR::Match.new]]
+      assert_equal [nil, false, nil], check_automaton(calls, [], enc, 100)[0, 3]
+    end
+  end
+
   # A terminator is set once.
   def test_ir_terminates_a_block_once
     calls = [[:new_block], [:terminate, 0, IR::Match.new], [:terminate, 0, IR::Fail.new]]
@@ -606,14 +680,17 @@ class TranslatedCompilerTest < Minitest::Test
       value = ir.public_send(name, *args)
       IR_VOID_METHODS.include?(name) ? nil : value
     end
+    [results, ir_state(ir)]
+  end
+
+  # The parts of an IR, as `C.ir` gives them.
+  def ir_state(ir)
     blocks = ir.blocks.each_with_index.map do |block, i|
       [block.ops, block.term, block.region, ir.successors(block.term), ir.through(i)]
     end
     regions = ir.regions.map { [it.kind, it.parent, it.entry] }
-    state = [blocks, regions, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats,
-             ir.repeat_sets_groups, ir.looks, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures,
-             ir.current_region]
-    [results, state]
+    [blocks, regions, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats, ir.repeat_sets_groups,
+     ir.looks, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, ir.current_region]
   end
 
   # Compares the alphabet of the states of an IR of the sets and the strings
@@ -685,6 +762,49 @@ class TranslatedCompilerTest < Minitest::Test
   ensure
     Thread.current[:naraku_irs] = nil
     Thread.current[:naraku_lengths] = nil
+  end
+
+  # Compares the calls of the compiler on `Automaton` of the IR of the calls
+  # and of the contents of its shortest matches in the encoding, of at most
+  # `max_states` states (`to_a`, `too_large?`, and `absences` of an IR with
+  # a shortest match), and the IR after them, with those of the C
+  # (`C.automaton`), and returns them.
+  def check_automaton(calls, contents, enc, max_states)
+    ir = IR.new
+    calls.each { |name, *args| ir.public_send(name, *args) }
+    ir.shortest_match_contents.concat(contents.map(&:dup))
+    automaton = Automaton.new(ir, enc, max_states)
+    nfa = automaton.to_a
+    too_large = automaton.too_large?
+    absences = ir.num_shortest_matches.positive? ? automaton.absences : nil
+    expected = [nfa, too_large, absences, ir_state(ir)]
+    actual = C.automaton(calls, contents, enc, max_states)
+    assert_equal expected, actual, [enc.name, max_states, contents, calls].inspect[0, 2000]
+    actual
+  end
+
+  # Compares the automata of the IRs (each once) at their limits and at
+  # `AUTOMATON_LIMITS`, and returns them.
+  def check_automata(calls)
+    calls.uniq.flat_map do |ir_calls, contents, enc, max_states|
+      [max_states, *AUTOMATON_LIMITS].map { check_automaton(ir_calls, contents, enc, it) }
+    end
+  end
+
+  # Whether a shortest match of the automata of the absence operators has
+  # its automata.
+  def absence_dfa?(absences) = absences[0].any? { it[0].anybits?(Automaton::ABSENCE_DFA) }
+
+  # The calls of the IRs of the `Automaton` that the compiler makes while the
+  # block runs, their encodings and their limits.
+  def record_automata
+    Thread.current[:naraku_irs] = []
+    Thread.current[:naraku_automata] = []
+    yield
+    Thread.current[:naraku_automata]
+  ensure
+    Thread.current[:naraku_irs] = nil
+    Thread.current[:naraku_automata] = nil
   end
 
   def check_inlined_calls(tree)

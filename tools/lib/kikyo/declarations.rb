@@ -108,8 +108,22 @@ module Kikyo
     # extern `Types::Record`), or nil for a translated module or class.
     attr_accessor :extern_type
 
+    # The exception class that an exception class inherits, nil for
+    # `StandardError`.
+    attr_accessor :superclass
+
     def name = names.join('::')
     def class? = kind == :class
+
+    # Whether it is an exception class (`class Unsupported < StandardError;
+    # end`), whose `raise` returns its error code (`c_code`).
+    def exception? = kind == :exception
+
+    # The error code of an exception class in C (`INK_AUTOMATON_UNSUPPORTED`).
+    def c_code = c_prefix.upcase
+
+    # Whether an exception class is `other` or inherits it.
+    def subclass_of?(other) = equal?(other) || (!superclass.nil? && superclass.subclass_of?(other))
 
     # The part of the C names of its declarations (`ink_class_set`): `ink`
     # and the names below `Naraku::Compiler` (or below `Naraku`, for the
@@ -164,8 +178,14 @@ module Kikyo
     # `fallible`: whether it may fail (`Checker#mark_calls`); `uses_self`:
     # whether an instance method reads or writes its instance variables,
     # also by the methods it calls (otherwise its C function takes no
-    # `self`).
-    attr_accessor :private, :raises, :fallible, :uses_self
+    # `self`); `exceptions`: the exception classes that it may raise, also
+    # by the methods it calls, and does not rescue (`CallGraph.mark`).
+    attr_accessor :private, :raises, :fallible, :uses_self, :exceptions
+
+    # The method whose statements before `rescue` of exception classes this
+    # one has (a function of C of its own, `Checker#rescued_classes`), or
+    # nil.
+    attr_accessor :body_of
 
     def initialize(name:, namespace:, kind:, params:, return_type:, node:, file:, doc:, private:, keywords: nil)
       @name = name
@@ -181,6 +201,8 @@ module Kikyo
       @raises = []
       @fallible = false
       @uses_self = false
+      @exceptions = []
+      @body_of = nil
     end
 
     def instance? = kind == :instance
@@ -223,12 +245,18 @@ module Kikyo
 
     attr_reader :files, :namespaces, :top
 
+    # The exception classes of the translated files, in their order: the
+    # error code of each is `INK_COMPILER_EXCEPTIONS` (of
+    # naraku/internal/compiler_runtime.h) and its index.
+    attr_reader :exceptions
+
     # The program of the files `paths` (with their sources in `sources`, or
     # read).
     def initialize(paths, sources: {})
       @top = Namespace.new([], nil)
       @top.kind = :module
       @namespaces = {}
+      @exceptions = []
       @alias_types = {}
       # The types are resolved after all the files are read, as a type may
       # be declared after its use, or in another file.
@@ -545,7 +573,9 @@ module Kikyo
       raise Error.at(file.path, node, 'the name of a module or a class is a constant (not a path)') unless node.constant_path.is_a?(Prism::ConstantReadNode)
 
       ns = namespace([*(parent == @top ? [] : parent.names), node.constant_path.name.to_s], parent == @top ? nil : parent)
-      kind = node.is_a?(Prism::ClassNode) ? :class : :module
+      kind = node.is_a?(Prism::ModuleNode) ? :module : :class
+      # A translated class with a superclass is an exception class.
+      kind = :exception if kind == :class && node.superclass && ns.names.size > ROOT.size
       raise Error.at(file.path, node, "#{ns.name} is a #{ns.kind}") if ns.kind && ns.kind != kind
 
       ns.kind = kind
@@ -553,9 +583,7 @@ module Kikyo
         ns.skipped = true
         return
       end
-      if node.is_a?(Prism::ClassNode) && node.superclass && !ns.names.size.between?(0, ROOT.size)
-        raise Error.at(file.path, node, 'a translated class has no superclass')
-      end
+      return read_exception(file, ns, node, doc) if kind == :exception
 
       unless doc.empty? || ns.names.size <= ROOT.size
         ns.doc = doc
@@ -564,6 +592,25 @@ module Kikyo
       end
       state = State.new
       statements(node.body).each { read_statement(file, ns, it, state) }
+    end
+
+    # An exception class: a class without a body whose superclass is
+    # `StandardError` or an exception class before it.
+    def read_exception(file, ns, node, doc)
+      names = node.superclass.slice.split('::')
+      superclass = lookup_namespace(names, ns.parent) unless names == %w[StandardError]
+      unless names == %w[StandardError] || superclass&.exception?
+        raise Error.at(file.path, node, 'a translated class has no superclass, but an exception class, of StandardError ' \
+                                        'or of an exception class before it')
+      end
+      raise Error.at(file.path, node, "the exception class #{ns.name} has no body") if node.body
+      raise Error.at(file.path, node, "the exception class #{ns.name} is defined twice") if @exceptions.include?(ns)
+
+      ns.superclass = superclass
+      ns.doc = doc
+      ns.file = file
+      ns.node = node
+      @exceptions << ns
     end
 
     def read_constant(file, ns, node, doc, skip)

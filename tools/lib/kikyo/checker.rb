@@ -3,6 +3,7 @@
 require_relative 'c_code'
 require_relative 'call_graph'
 require_relative 'declarations'
+require_relative 'exception_classes'
 require_relative 'expressions'
 require_relative 'narrowings'
 require_relative 'ir'
@@ -18,9 +19,10 @@ module Kikyo
     include Narrowings
     include LibraryBlocks
     include MultipleAssignments
+    include ExceptionClasses
 
     # The statements that leave the statements after them.
-    JUMPS = [IR::Break, IR::Next, IR::Return, IR::RaisePattern, IR::RaiseInternal].freeze
+    JUMPS = [IR::Break, IR::Next, IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException].freeze
 
     def initialize(program)
       @program = program
@@ -29,13 +31,36 @@ module Kikyo
     # The functions of the methods of the program, after the methods are
     # marked (`CallGraph.mark`).
     def check_all
-      functions = @program.methods.map { check(it) }
+      functions = @program.methods.flat_map { check(it) }
       CallGraph.mark(functions)
-      functions.each { blocks_cannot_fail(it) }
+      functions.each do |function|
+        blocks_cannot_fail(function)
+        clauses_rescue_raised(function)
+      end
       functions
     end
 
+    # The functions of a method: its own, after that of its statements before
+    # `rescue` if it ends with `rescue` of exception classes.
     def check(method)
+      node = method.node.body
+      return rescued_classes(method, node) if rescued?(node) && !rescues_naraku_error?(node.rescue_clause)
+
+      [function_of(method, node)]
+    end
+
+    private
+
+    # The function of `method` whose body is `node`.
+    def function_of(method, node)
+      start(method)
+      params = method.params.map { |name, type| declare(name, type) }
+      body = rescued?(node) ? rescued_body(node, method.return_type) : method_body(node, method.return_type)
+      raising_calls_rescued(body)
+      IR::Function.new(decl: method, params:, body:, locals: @locals)
+    end
+
+    def start(method)
       @method = method
       @file = method.file
       @ns = method.namespace
@@ -45,14 +70,7 @@ module Kikyo
       @narrowings = []
       @local_names = local_names(method.node)
       @it_name = @local_names.include?(:item) ? 'item_' : 'item'
-      params = method.params.map { |name, type| declare(name, type) }
-      node = method.node.body
-      body = rescued?(node) ? rescued_body(node, method.return_type) : method_body(node, method.return_type)
-      raising_calls_rescued(body)
-      IR::Function.new(decl: method, params:, body:, locals: @locals)
     end
-
-    private
 
     def error(node, message) = Error.at(@file.path, node, message)
 
@@ -61,6 +79,8 @@ module Kikyo
     # Whether the body of a method ends with `rescue` (a `begin` without the
     # keyword).
     def rescued?(node) = node.is_a?(Prism::BeginNode) && node.begin_keyword_loc.nil? && !node.rescue_clause.nil?
+
+    def rescues_naraku_error?(clause) = clause.exceptions.any? { constant_name(it) == %w[Naraku Error] }
 
     # The body of a method that ends with `rescue Naraku::Error` (or `=> e`):
     # its statement that calls a function of the prelude that raises it
@@ -92,7 +112,7 @@ module Kikyo
       body
     end
 
-    def ends_method?(stmts) = [IR::Return, IR::RaisePattern, IR::RaiseInternal].any? { stmts.last.is_a?(it) }
+    def ends_method?(stmts) = [IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException].any? { stmts.last.is_a?(it) }
 
     # The call of the statement `stmt` if it is a call of a function that
     # raises `Naraku::Error`: `x = call` (or `x, y = call` of a tuple), or the
@@ -524,7 +544,7 @@ module Kikyo
         return IR::RaisePattern.new(value(values[0], Types::ERROR_CODE), value(values[1], Types::USIZE),
                                     value(values[2], Types::USIZE), node)
       end
-      IR::RaiseInternal.new(node)
+      raise_exception_class(node, args) || IR::RaiseInternal.new(node)
     end
 
     # The calls with a block: the loops.

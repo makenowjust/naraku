@@ -9,6 +9,9 @@ module Naraku
       # instructions (tools/lib/engine_insns.rb).
       OPCODES = Program::INSNS.each_with_index.to_h { |(name, kinds), op| [name, [op, kinds].freeze] }.freeze
 
+      # The kinds of the states of an NFA (`ink_nfa_op_t`), by their names.
+      NFA_OPS = Program::NFA_OPS.each_with_index.to_h.freeze
+
       ASSERTION_INSNS = {
         begin_line: :begin_line, end_line: :end_line, begin_string: :begin_string, end_string: :end_string,
         end_string_loose: :end_string_loose, begin_matching: :begin_matching
@@ -84,12 +87,12 @@ module Naraku
         repeats = @ir.repeats.flatten
         prefilter = @first_bytes ? Prefilter.new(@ir, enc, @first_bytes).to_a : no_prefilter
         # The NFA may add sets to the IR.
-        automaton = Automaton.new(@ir, enc, max_nfa_size: @max_nfa_size)
+        automaton = Automaton.new(@ir, enc, @max_nfa_size / Program::NFA_STATE_SIZE)
         nfa = automaton.to_a
         @nfa_too_large = automaton.too_large?
-        @absences = @ir.num_shortest_matches.positive? ? automaton.absences : nil
+        @absences = @ir.num_shortest_matches.positive? ? encode_absences(automaton.absences) : nil
         [enc, @insns.flatten, @ir.strs, @ir.fold_strs, @ir.folds, @ir.sets.map(&:flatten), @ir.group_lists, repeats,
-         @ir.num_atomics, @ir.num_looks, @ir.num_shortest_matches, @ir.num_captures, memo, prefilter, nfa]
+         @ir.num_atomics, @ir.num_looks, @ir.num_shortest_matches, @ir.num_captures, memo, prefilter, nfa && encode_nfa(nfa)]
       end
 
       # The memo locations: `[locations, deps, linear, backward, absences]`
@@ -140,6 +143,24 @@ module Naraku
       end
 
       private
+
+      # The NFA of `Automaton#to_a` as `Naraku::Program.new` takes it: the
+      # states each `[op, arg, next, alt]` in a row, `op` the index of its kind
+      # in `Program::NFA_OPS`.
+      def encode_nfa(nfa)
+        states, start, search_start, reverse_states, reverse_start, alphabet = nfa
+        [encode_states(states), start, search_start, encode_states(reverse_states), reverse_start, alphabet]
+      end
+
+      # The automata of `Automaton#absences` as `Naraku::Program.new` takes
+      # them: the flags and the starts of each absence operator in a row, and
+      # the states as `encode_nfa` has them.
+      def encode_absences(absences)
+        flags_and_starts, forward_states, backward_states, alphabet = absences
+        [flags_and_starts.flatten, encode_states(forward_states), encode_states(backward_states), alphabet]
+      end
+
+      def encode_states(states) = states.flat_map { |op, arg, nxt, alt| [NFA_OPS.fetch(op), arg, nxt, alt] }
 
       # Whether the pattern has no call, absence operator, back reference nor
       # condition with a level.

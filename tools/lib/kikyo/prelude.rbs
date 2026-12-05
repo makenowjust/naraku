@@ -97,6 +97,16 @@ module Naraku
                 | :wtf_16be | :utf_32le | :utf_32be | :shift_jis | :euc_jp | :euc_kr | :euc_tw | :big5 | :big5_hkscs
                 | :big5_uao | :gbk | :cp949 | :gb18030 | :emacs_mule
 
+    # Whether bytes begin with a character (`nk_char_status_t`).
+    %a{c: nk_char_status_t}
+    %a{prefix: NK_CHAR}
+    type char_status = :valid | :invalid | :incomplete
+
+    # A character at the beginning of bytes: its status, its bytes, its code
+    # (0 unless it is valid), and the bytes that an incomplete one misses.
+    %a{fields: status len code missing}
+    type next_char = [char_status, usize, u32, usize]
+
     # The charset mode of the value of the C API.
     def self.charset_mode: (u32 value) -> charset_mode
 
@@ -110,6 +120,10 @@ module Naraku
     # The least and the most bytes of a character.
     def min_len: () -> usize
     def max_len: () -> usize
+
+    # The character of `bytes` at the byte `offset`, before their end
+    # (`nk_scheme_next`).
+    def next_char: (String bytes, usize offset) -> next_char
 
     # Whether a code is encoded (`nk_encode_status_t`).
     %a{c: nk_encode_status_t}

@@ -416,6 +416,169 @@ class KikyoTest < Minitest::Test
     C
   end
 
+  # The exception classes of the methods: `Failed`, and its subclass `Big`.
+  EXCEPTIONS = "class Failed < StandardError; end\nclass Big < Failed; end\n"
+
+  def test_exception_classes_raised_and_rescued
+    header, c = translate(<<~RUBY, prelude: EXCEPTIONS)
+      #: (u32 x) -> u32
+      def check(x)
+        raise Big, 'too big' if x > 10
+        raise Failed if x.zero?
+
+        x
+      end
+
+      #: (u32 x) -> u32
+      def checked(x)
+        y = check(x)
+        y + 1
+      rescue Big
+        10
+      rescue Failed
+        0
+      end
+
+      #: (u32 x) -> u32
+      def only_big(x) = check(x)
+
+      #: (u32 x, Array[u32] out) -> void
+      def note(x, out)
+        out << only_big(x)
+      rescue Failed
+        out << 0
+      end
+    RUBY
+    assert_includes header, <<~C
+      /**
+       * The error code of `raise Sample::Failed`.
+       */
+      #define INK_SAMPLE_FAILED ((nk_error_t)(INK_COMPILER_EXCEPTIONS + 0))
+
+      /**
+       * The error code of `raise Sample::Big`.
+       */
+      #define INK_SAMPLE_BIG ((nk_error_t)(INK_COMPILER_EXCEPTIONS + 1))
+
+      // The codes of the exception classes are those of the internal errors.
+      typedef char ink_compiler_exceptions_check_t[INK_COMPILER_EXCEPTIONS + 2 <= 200 ? 1 : -1];
+    C
+    assert_includes c, "  if (x > 10) {\n    return INK_SAMPLE_BIG;\n  }\n  if (x == 0) {\n    return INK_SAMPLE_FAILED;\n  }\n"
+    assert_includes c, <<~C
+      nk_error_t ink_sample_checked(ink_compiler_t* compiler, uint32_t x, uint32_t* out_result) {
+        nk_error_t err;
+        err = ink_sample_checked_body(compiler, x, out_result);
+        if (err == INK_SAMPLE_BIG) {
+          *out_result = 10;
+          return NK_SUCCESS;
+        }
+        if (err == INK_SAMPLE_FAILED) {
+          *out_result = 0;
+          return NK_SUCCESS;
+        }
+        return err;
+      }
+    C
+    assert_includes c, <<~C
+      nk_error_t ink_sample_note(ink_compiler_t* compiler, uint32_t x, ink_u32_array_t* out) {
+        nk_error_t err;
+        err = ink_sample_note_body(compiler, x, out);
+        if (err == INK_SAMPLE_FAILED || err == INK_SAMPLE_BIG) {
+          err = ink_u32_array_push(compiler, out, 0);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
+          return NK_SUCCESS;
+        }
+        return err;
+      }
+    C
+    assert_includes c, 'static nk_error_t ink_sample_checked_body(ink_compiler_t* compiler, uint32_t x, uint32_t* out_result);'
+  end
+
+  def test_errors_of_exception_classes
+    raises = "#: (u32 x) -> u32\ndef check(x)\n  raise Big if x > 10\n\n  x\nend\n"
+    {
+      "#: (u32 x) -> u32\ndef f(x)\n  raise Failed.new if x.zero?\n\n  x\nend\n" =>
+        [3, 'an exception class is raised as raise Failed (or with a message), not by new'],
+      "#: (u32 x) -> u32\ndef f(x)\n  raise Failed, \"x \#{x}\" if x.zero?\n\n  x\nend\n" =>
+        [3, 'raise Failed takes a string literal as its message, or none'],
+      "#{raises}#: (u32 x) -> u32\ndef f(x)\n  check(x)\nrescue Big\n  0\nelse\n  1\nend\n" =>
+        [12, 'a rescue of the subset has no else'],
+      "#{raises}#: (u32 x) -> u32\ndef f(x)\n  check(x)\nrescue Big\n  0\nensure\n  x\nend\n" =>
+        [12, 'ensure is out of the subset'],
+      "#{raises}#: (u32 x) -> u32\ndef f(x)\n  check(x)\nrescue Big => e\n  0\nend\n" =>
+        [10, 'a rescue of exception classes names them, and takes no variable'],
+      "#{raises}#: (u32 x) -> u32\ndef f(x)\n  check(x)\nrescue ArgumentError\n  0\nend\n" =>
+        [10, 'or rescue of the exception classes of the translated files (not ArgumentError)'],
+      "#{raises}#: (u32 x) -> u32\ndef f(x)\n  check(x)\nrescue Big\n  0\nrescue Failed\n  1\nend\n" =>
+        [12, 'f rescues Failed, but its statements before rescue raise none of it'],
+      "#{raises}#: (u32 x) -> u32\ndef g(x)\n  check(x)\nrescue Failed\n  0\nend\n" \
+      "#: (u32 x) -> u32\ndef f(x)\n  g(x)\nrescue Big\n  0\nend\n" =>
+        [16, 'f rescues Big, but its statements before rescue raise none of it'],
+    }.each do |body, (line, message)|
+      error = assert_raises(Kikyo::Error, body) { translate(body, prelude: EXCEPTIONS) }
+      assert error.message.start_with?("#{PATH}:#{FIRST_LINE + EXCEPTIONS.lines.size + line}: "),
+             "#{body}: #{error.message}"
+      assert_includes error.message, message, body
+    end
+    {
+      "class Odd < ArgumentError; end\n" => 'of StandardError or of an exception class before it',
+      "class Late < Later; end\nclass Later < StandardError; end\n" =>
+        'of StandardError or of an exception class before it',
+      "class Full < StandardError\n  X = 1\nend\n" => 'the exception class Naraku::Compiler::Sample::Full has no body',
+    }.each do |prelude, message|
+      error = assert_raises(Kikyo::Error, prelude) { translate("#: () -> u32\ndef f = 0\n", prelude:) }
+      assert error.message.start_with?("#{PATH}:#{FIRST_LINE - 1}: "), "#{prelude}: #{error.message}"
+      assert_includes error.message, message, prelude
+    end
+  end
+
+  # A chain of `&&` too long for its line is broken after the operators, and
+  # aligned with its first operand, as clang-format does.
+  def test_a_chain_too_long_for_its_line
+    _, c = translate(<<~RUBY)
+      #: (u32 first_code_of_the_range, u32 last_code_of_the_range, u32 code_that_is_read) -> bool
+      def inside_and_odd(first_code_of_the_range, last_code_of_the_range, code_that_is_read)
+        first_code_of_the_range <= code_that_is_read && code_that_is_read <= last_code_of_the_range && code_that_is_read.odd?
+      end
+    RUBY
+    assert_includes c, <<~C
+      return first_code_of_the_range <= code_that_is_read && code_that_is_read <= last_code_of_the_range &&
+               code_that_is_read % 2 != 0;
+    C
+  end
+
+  # The comment of a statement of Ruby that is several of C is written once.
+  def test_a_comment_of_a_tuple_assigned_to_locals
+    _, c = translate(<<~RUBY)
+      #: (code_range r) -> u32
+      def width(r)
+        # The ends of the range.
+        first, last = r
+        last - first
+      end
+    RUBY
+    assert_equal 1, c.scan('// The ends of the range.').size, c
+  end
+
+  # A temporary of C named after a method takes `_` after a keyword of C, and
+  # a choice of a value of a local is of the range of the type of the local.
+  def test_keywords_of_c_and_choices_of_locals
+    _, c = translate(<<~RUBY)
+      #: (Array[u32] a) -> usize
+      def goto(a) = (a << 1).size
+
+      #: (Array[u32] a) -> usize
+      def twice(a) = goto(a) * 2
+
+      #: (u32 x, bool b) -> u32
+      def pick(x, b) = b ? x : 0
+    RUBY
+    assert_includes c, "  size_t goto_;\n  err = ink_sample_goto(compiler, a, &goto_);\n"
+    assert_includes c, '  return b ? x : 0;'
+  end
+
   def test_instances_of_the_translated_classes
     header, c = translate(<<~RUBY)
       class Counter

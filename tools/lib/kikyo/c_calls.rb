@@ -6,8 +6,9 @@ require_relative 'types'
 
 module Kikyo
   # The calls of the functions that may fail for `CEmitter`: a call whose
-  # error the function returns, and a call that raises `Naraku::Error`,
-  # rescued by the method.
+  # error the function returns, a call that raises `Naraku::Error`, rescued
+  # by the method, and the call of the statements of a method before its
+  # `rescue` of exception classes.
   module CCalls
     include CCode
 
@@ -78,6 +79,22 @@ module Kikyo
       return @out.line('return err;') if ir.target == :result
 
       return_on_error(@out)
+    end
+
+    # The call of the function of the statements of a method before its
+    # `rescue` of exception classes: an `if` for each clause, on the codes of
+    # its classes, which runs its statements, and then the error (or none)
+    # returned. The codes are not of `nk_error_t` (the `case` of a `switch`
+    # would be out of the enum).
+    def rescue_classes_statement(ir)
+      result = ir.target == :result ? text('out_result') : nil
+      @out.statement('err = ', fallible_call(ir.call, result), ';')
+      ir.clauses.each do |clause|
+        @out.line("if (#{clause.exceptions.map { "err == #{it.c_code}" }.join(' || ')}) {")
+        @out.indented { block(clause.handler, @placement.id_of(clause.handler)) }
+        @out.line('}')
+      end
+      @out.line('return err;')
     end
 
     def reads?(stmts, local)
