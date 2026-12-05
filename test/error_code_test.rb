@@ -7,7 +7,7 @@ class ErrorCodeTest < Minitest::Test
 
   def test_code_of_parse_error
     error = assert_raises(Naraku::ParseError) { Naraku::Parser.new(Naraku::Encoding::UTF_8, '(?<=a\K)').parse }
-    assert_equal Naraku::ErrorCode::KEEP_IN_LOOKBEHIND, error.error_code
+    assert_equal Naraku::ErrorCode::KEEP_IN_LOOKAROUND, error.error_code
   end
 
   def test_code_of_error_of_input

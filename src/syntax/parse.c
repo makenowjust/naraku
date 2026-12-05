@@ -891,9 +891,11 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
     }
     case TK_KEEP:
     {
-      if (parser->lookbehind_depth > 0) {
+      // `\K` written in a look-around (one reached through a call is not the
+      // parser's to find).
+      if (parser->lookaround_depth > 0) {
         set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
-        return NK_ERR_KEEP_IN_LOOKBEHIND;
+        return NK_ERR_KEEP_IN_LOOKAROUND;
       }
 
       nk_node_t* keep_node = NULL;
@@ -1021,16 +1023,10 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
     case TK_LOOKAROUND_OPEN:
     {
       nk_assertion_type_t type = tok->data.assertion.type;
-      bool is_lookbehind =
-        type == NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND || type == NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND;
-      if (is_lookbehind) {
-        parser->lookbehind_depth++;
-      }
+      parser->lookaround_depth++;
       nk_node_t* child_node = NULL;
       nk_error_t err = parse_group_alt_body(parser, tok, &child_node);
-      if (is_lookbehind) {
-        parser->lookbehind_depth--;
-      }
+      parser->lookaround_depth--;
       if (err != NK_SUCCESS) {
         return err;
       }

@@ -735,7 +735,7 @@ struct nk_parser {
   bool code_escape_is_unicode;
   uint32_t num_capture_groups;
   uint32_t parse_depth;
-  uint32_t lookbehind_depth;  // the number of the lookbehinds enclosing the current position
+  uint32_t lookaround_depth;  // the number of the look-arounds enclosing the current position
 
   // Statistics:
   bool has_named_captures;

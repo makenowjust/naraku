@@ -55,7 +55,7 @@ enum nk_error {
   NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS = 381,
   NK_ERR_AMBIGUOUS_SUBEXP_CALL = 382,
   NK_ERR_RECURSION_AT_SAME_POSITION = 383,
-  NK_ERR_KEEP_IN_LOOKBEHIND = 410,
+  NK_ERR_KEEP_IN_LOOKAROUND = 410,
   NK_ERR_UNTERMINATED_CHAR_CLASS = 420,
   NK_ERR_INVALID_CHAR_CLASS_RANGE = 421,
   NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER = 422,
@@ -177,7 +177,7 @@ the pattern.
 - `NK_ERR_AMBIGUOUS_SUBEXP_CALL` = 382: A call of a name of more than one group (e.g., `(?<a>x)(?<a>y)\g<a>`).
 - `NK_ERR_RECURSION_AT_SAME_POSITION` = 383: Calls that may enter a group again at the same position and in the same
   direction (e.g., `(a|\g<1>)`, `(a?\g<1>|b)`, `(?<a>x(?<=(?=\g<a>)x))`).
-- `NK_ERR_KEEP_IN_LOOKBEHIND` = 410: `\K` in a lookbehind (e.g., `(?<=a\Kb)`).
+- `NK_ERR_KEEP_IN_LOOKAROUND` = 410: `\K` in a look-around, written in it or reached through a call (e.g., `(?<=a\Kb)`, `(?=a\K)`).
 - `NK_ERR_UNTERMINATED_CHAR_CLASS` = 420: A character class is not closed (e.g., `[a`, `[]a`).
 - `NK_ERR_INVALID_CHAR_CLASS_RANGE` = 421: An end of a range is not a character (e.g., `[a-\w]`, `[\w-a]`, `[a-[b]]`).
 - `NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER` = 422: The beginning of a range is larger than its end (e.g., `[z-a]`).
@@ -302,7 +302,7 @@ typedef enum nk_error {
   NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS = 381,
   NK_ERR_AMBIGUOUS_SUBEXP_CALL = 382,
   NK_ERR_RECURSION_AT_SAME_POSITION = 383,
-  NK_ERR_KEEP_IN_LOOKBEHIND = 410,
+  NK_ERR_KEEP_IN_LOOKAROUND = 410,
   NK_ERR_UNTERMINATED_CHAR_CLASS = 420,
   NK_ERR_INVALID_CHAR_CLASS_RANGE = 421,
   NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER = 422,
