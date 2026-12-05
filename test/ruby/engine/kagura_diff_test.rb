@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'timeout'
 require_relative '../test_helper'
 require_relative '../../../kagura/lib/kagura'
 
@@ -10,11 +11,17 @@ require_relative '../../../kagura/lib/kagura'
 #
 # `NARAKU_DIFF_COUNT` is the number of the patterns (by default 300), and
 # `NARAKU_DIFF_SEED` the seed of the random numbers.
+#
+# Kagura backtracks without a memo table, and may take an exponential time on
+# a random pattern. The matchings of Kagura for a pattern are stopped after
+# `NARAKU_DIFF_KAGURA_SECONDS` seconds (by default 5); the pattern is then not
+# compared, and the test tells the number of such patterns.
 class EngineKaguraDiffTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
 
   COUNT = Integer(ENV.fetch('NARAKU_DIFF_COUNT', '300'))
   SEED = Integer(ENV.fetch('NARAKU_DIFF_SEED', '20261205'))
+  KAGURA_SECONDS = Float(ENV.fetch('NARAKU_DIFF_KAGURA_SECONDS', '5'))
 
   # The characters of the strings: ASCII, a newline, characters of two and
   # three bytes in UTF-8, those that fold to others (`ß` to `ss`, `ſ` and `S`
@@ -116,9 +123,14 @@ class EngineKaguraDiffTest < Minitest::Test
     '(?>(?:a+)+)b', '(?:a+){2,}b', '(?:(?:a|b)+)*\\z', '(?:a+|b)+$'
   ].freeze
 
+  def setup
+    @slow_patterns = []
+  end
+
   def test_nested_repetitions
     strings = ['', 'a', 'aa', 'aab', 'abab', 'aba', 'baab', 'abba']
     NESTED_REPETITIONS.each { |source| %i[always auto].each { compare(source, strings, it) } }
+    tell_slow_patterns
   end
 
   # Half of the patterns record and read the memo table from the beginning
@@ -132,6 +144,7 @@ class EngineKaguraDiffTest < Minitest::Test
       strings = Array.new(4) { Array.new(random.rand(0..6)) { CHARS.sample(random:) }.join }
       compare(source, strings, memo_random.rand(2).zero? ? :always : :auto)
     end
+    tell_slow_patterns
   end
 
   private
@@ -144,25 +157,51 @@ class EngineKaguraDiffTest < Minitest::Test
       return
     end
 
+    expected = expected_of(kagura, strings)
+    unless expected
+      @slow_patterns << source
+      return
+    end
+
     narakus.each { it.memo_mode = memo_mode }
-    strings.each { compare_on(source, kagura, narakus, it, memo_mode) }
+    strings.zip(expected).each { |string, results| compare_on(source, narakus, string, results, memo_mode) }
   end
 
-  def compare_on(source, kagura, narakus, string, memo_mode)
+  # The results of Kagura on each string (the searches from each boundary,
+  # then the matches), or nil if they take more than `KAGURA_SECONDS`.
+  def expected_of(kagura, strings)
+    Timeout.timeout(KAGURA_SECONDS) do
+      strings.map do |string|
+        bytes = string.b
+        searches = boundaries(bytes).map { [it, kagura.search(bytes, UTF_8, it)&.to_a] }
+        [searches, kagura.matches(bytes, UTF_8).map(&:to_a)]
+      end
+    end
+  rescue Timeout::Error
+    nil
+  end
+
+  def compare_on(source, narakus, string, results, memo_mode)
     bytes = string.b
-    boundaries(bytes).each do |start|
-      expected = kagura.search(bytes, UTF_8, start)&.to_a
+    searches, matches = results
+    searches.each do |start, expected|
       narakus.zip(%w[optimized unoptimized]).each do |naraku, kind|
         actual = naraku.search(bytes, UTF_8, start)&.to_a
         # In arrays, as either may be nil.
         assert_equal [expected], [actual], "/#{source}/ =~ #{string.inspect} at #{start} (memo #{memo_mode}, #{kind})"
       end
     end
-    expected = kagura.matches(bytes, UTF_8).map(&:to_a)
     narakus.zip(%w[optimized unoptimized]).each do |naraku, kind|
       actual = naraku.matches(bytes, UTF_8).map(&:to_a)
-      assert_equal expected, actual, "the matches of /#{source}/ in #{string.inspect} (memo #{memo_mode}, #{kind})"
+      assert_equal matches, actual, "the matches of /#{source}/ in #{string.inspect} (memo #{memo_mode}, #{kind})"
     end
+  end
+
+  def tell_slow_patterns
+    return if @slow_patterns.empty?
+
+    warn "#{name}: #{@slow_patterns.size} patterns not compared, as Kagura took more than #{KAGURA_SECONDS} s:"
+    @slow_patterns.each { warn "  /#{it}/" }
   end
 
   def regexp_or_error
