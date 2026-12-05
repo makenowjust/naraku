@@ -10,6 +10,33 @@ require_relative 'prefilter_test'
 # invalid characters, and with a DFA whose states are dropped often.
 class EngineAutomataTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
+  SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
+  EUC_JP = Naraku::Encoding::EUC_JP
+  UTF_16LE = Naraku::Encoding::UTF_16LE
+
+  # Where no thread is left, the automata go on to the next position that
+  # the prefilter lets through: needles far apart, the match at the end of
+  # the string, no match, threads that die before the next needle, the
+  # patterns that begin with `.*` (tried once a line, or once), and the
+  # characters of several bytes.
+  JUMPS = [
+    [UTF_8, 'needle', ["#{'x' * 30}needle", 'needl' * 6, "#{'-' * 20}needle#{'-' * 20}needle"]],
+    [UTF_8, '(\w+)@(\w+)\.com', ["#{'a b ' * 8}x@y.com", 'a@b.co ' * 4, '@@ a@b.com', "#{'ab' * 12}@cd.com"]],
+    [UTF_8, 'apple|banana|cherry', ["#{'-' * 30}cherry", 'ban' * 10, 'appl banan cherr apple']],
+    [UTF_8, '\A(?:a|b)*c', ["#{'ab' * 10}c", 'ab' * 10, "x#{'ab' * 5}c"]],
+    [UTF_8, '[a-z]*q', ['abc ' * 8, "#{'abc ' * 8}xq", 'q']],
+    [UTF_8, '\w+ing\b', ["#{'run ' * 6}thing", "#{'ingot ' * 4}sing", 'ing']],
+    [UTF_8, 'é+\z', ["#{'-' * 20}éé", "éé#{'-' * 20}", "#{'é-' * 10}é"]],
+    [UTF_8, '^[a-z ]*ing$', ["a thing\nnot\nsing", "x\n" * 10, "#{'-' * 10}\nring"]],
+    [UTF_8, '.*(?:foo|bar)', ["#{'-' * 20}\n#{'-' * 10}bar", "x\n" * 10, "foo\n#{'-' * 10}"]],
+    [UTF_8, '(?m).*foo', ["ab\ncd\nfoo", "ab\ncd", "#{'-' * 20}foo-"]],
+    [UTF_8, '\Gab|cd', ["ab#{'-' * 10}cd", "#{'-' * 10}ab", 'cdab']],
+    [UTF_8, '漢字|かな', ["#{'あ' * 10}漢字", "#{'漢' * 5}#{'字' * 5}", "#{'-' * 10}かな#{'-' * 10}"]],
+    [SHIFT_JIS, 'ab', ["#{"\x82a" * 10}ab", "\x82a" * 10, "#{"\x82\x61" * 8}b"]],
+    [SHIFT_JIS, '[a-z]+@ex', ["#{"\x82a" * 8}b@ex", "\x82a@ex", "#{'-' * 10}ab@e"]],
+    [EUC_JP, "\xA4\xA2\xA4\xA4", ["#{"\xA5\xA2" * 10}\xA4\xA2\xA4\xA4", "\xA2\xA4\xA2\xA4" * 5, "\xA4\xA2" * 10]],
+    [UTF_16LE, "b\x00c\x00", ["#{"a\x00" * 10}b\x00c\x00", "\x00b\x00c" * 5, "#{"b\x00" * 10}c\x00"]],
+  ].freeze
 
   CASES = [
     *EnginePrefilterTest::CASES,
@@ -52,7 +79,7 @@ class EngineAutomataTest < Minitest::Test
   ENGINES = %i[pike dfa].freeze
 
   def test_by_the_automata
-    CASES.each do |enc, pattern, strings|
+    [*CASES, *JUMPS].each do |enc, pattern, strings|
       vm = Naraku::Regexp.new(pattern.b, enc)
       vm.engine = :backtrack
       ENGINES.each do |engine|

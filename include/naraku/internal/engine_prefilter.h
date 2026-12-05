@@ -356,6 +356,34 @@ static inline size_t ink_prefilter_next(
   }
 }
 
+// The first boundary at or after `pos` (a boundary) from which the next try
+// of a search may begin, as the virtual machine goes on after a try that
+// fails (`search_next` of `prog`, but `INK_SEARCH_NEXT_SKIP`), or `SIZE_MAX`
+// for none: `pos` itself if the table of the prefilter lets it through and
+// the needle found last is still after it, otherwise by the prefilter. The
+// automata, which go on from any position, take a position that may fail,
+// but never pass one from which the matching may succeed.
+static inline size_t ink_prefilter_next_try(
+  const ink_program_t* prog,
+  nk_scheme_t s,
+  bool ascii,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t begin,
+  ink_prefilter_cursor_t* cur
+) {
+  uint8_t next = prog->search_next;
+  if (
+    next == INK_SEARCH_NEXT_PREFILTER || prog->prefilter_table[pos < len ? str[pos] : INK_PEEK_SIZE - 1] == 0 ||
+    pos > cur->needle_limit
+  ) {
+    return next == INK_SEARCH_NEXT_PREFILTER ? ink_prefilter_next(prog, s, ascii, str, len, pos, begin, cur)
+                                             : ink_prefilter_next_table(prog, s, ascii, str, len, pos, cur);
+  }
+  return pos > cur->last ? SIZE_MAX : pos;
+}
+
 // Begins the prefilter of a search of the string of `len` bytes (see
 // `ink_prefilter_cursor_t`): false if no match is long enough for it.
 static inline bool ink_prefilter_begin(const ink_program_t* prog, size_t len, ink_prefilter_cursor_t* cur) {

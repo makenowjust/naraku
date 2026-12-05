@@ -733,20 +733,10 @@ static void stop_skipping(ink_dfa_t* d) {
 }
 
 // The position at or after `pos` (from which the search alone goes on, with
-// no thread) where the prefilter lets the next try begin, as the virtual
-// machine goes on after a try that fails, or `SIZE_MAX` for none.
+// no thread) where the prefilter lets the next try begin, or `SIZE_MAX` for
+// none.
 static size_t skip(const ink_program_t* prog, search_t* x, size_t pos) {
-  uint8_t next = prog->search_next;
-  ink_prefilter_cursor_t* cursor = &x->cursor;
-  if (
-    next == INK_SEARCH_NEXT_PREFILTER || prog->prefilter_table[pos < x->len ? x->str[pos] : INK_PEEK_SIZE - 1] == 0 ||
-    pos > cursor->needle_limit
-  ) {
-    return next == INK_SEARCH_NEXT_PREFILTER
-             ? ink_prefilter_next(prog, x->s, x->ascii, x->str, x->len, pos, x->begin_of_matching, cursor)
-             : ink_prefilter_next_table(prog, x->s, x->ascii, x->str, x->len, pos, cursor);
-  }
-  return pos > cursor->last ? SIZE_MAX : pos;
+  return ink_prefilter_next_try(prog, x->s, x->ascii, x->str, x->len, pos, x->begin_of_matching, &x->cursor);
 }
 
 // The end of the first match from `start` by the forward DFA, in `*end`

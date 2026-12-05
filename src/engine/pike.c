@@ -11,10 +11,17 @@
 // thread at a match ends the search unless a thread before it goes on: the
 // threads after it are dropped, and so are the paths from the positions
 // after it, which a search tries after those of the earlier positions.
+//
+// A search tries the positions that the virtual machine tries: those that
+// the prefilter of the program lets through (`ink_prefilter_next_try`), and
+// after a try from a pattern that begins with `.*`, the next line or none
+// (`INK_SEARCH_NEXT_SKIP`). Where the list has no thread, it goes on to the
+// next of them at once, without reading the characters before it.
 
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine.h>
 #include <naraku/internal/engine_nfa.h>
+#include <naraku/internal/engine_prefilter.h>
 #include <naraku/internal/engine_read.h>
 #include <naraku/scheme.h>
 
@@ -83,8 +90,8 @@ static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, 
 
 // A matching: its program, string and buffers, the number of the slots of a
 // thread (those of the groups, then where it was tried from), the steps it
-// took and their limit, and of each list of the threads, its stamp and the
-// number of its threads.
+// took and their limit, of each list of the threads, its stamp and the
+// number of its threads, and where the search is in the prefilter.
 typedef struct {
   const ink_program_t* prog;
   const ink_nfa_state_t* states;
@@ -99,6 +106,7 @@ typedef struct {
   size_t step_limit;
   uint32_t stamp[2];
   size_t count[2];
+  ink_prefilter_cursor_t cursor;
 } pike_t;
 
 // Empties the list `l`, with a new stamp.
@@ -213,6 +221,32 @@ static inline uint32_t read_valid(const pike_t* p, size_t pos, size_t* clen, boo
   return c.code;
 }
 
+// The first position at or after `pos` from which the search may try, as the
+// virtual machine tries them, or `SIZE_MAX` for none.
+static size_t next_try(pike_t* p, size_t pos) {
+  const ink_program_t* prog = p->prog;
+  if (prog->search_next == INK_SEARCH_NEXT_SKIP) {
+    return ink_prefilter_next(prog, p->s, p->ascii, p->str, p->len, pos, p->begin_of_matching, &p->cursor);
+  }
+  return ink_prefilter_next_try(prog, p->s, p->ascii, p->str, p->len, pos, p->begin_of_matching, &p->cursor);
+}
+
+// The position of the try after the one from `pos`, or `SIZE_MAX` for none,
+// if a pattern that begins with `.*` rules out the positions before it: the
+// next line, or none (`INK_SEARCH_NEXT_SKIP`). Otherwise `pos` itself: the
+// next try is found from the next position.
+static size_t try_after(pike_t* p, size_t pos) {
+  const ink_program_t* prog = p->prog;
+  if (prog->search_next != INK_SEARCH_NEXT_SKIP) {
+    return pos;
+  }
+  if ((prog->prefilter.flags & INK_PREFILTER_ONCE) != 0) {
+    return SIZE_MAX;
+  }
+  size_t line = ink_next_line(prog, p->s, p->ascii, p->str, p->len, pos);
+  return line == SIZE_MAX ? SIZE_MAX : next_try(p, line);
+}
+
 nk_error_t ink_pike_search(
   const ink_program_t* prog,
   ink_pike_buffers_t* buf,
@@ -249,23 +283,48 @@ nk_error_t ink_pike_search(
     .stamp = {0, 0},
     .count = {0, 0},
   };
+  // The position of the next try (`SIZE_MAX` for none). A position before
+  // the current one was tried last: the next try is then the first position
+  // from the current one that the prefilter lets through.
+  size_t want = start;
+  if (!anchored) {
+    if (!ink_prefilter_begin(prog, len, &p.cursor)) {
+      return NK_SUCCESS;
+    }
+    want = ink_prefilter_next(prog, s, p.ascii, str, len, start, begin_of_matching, &p.cursor);
+    if (want == SIZE_MAX) {
+      return NK_SUCCESS;
+    }
+  }
   int cur = 0;
   clear_list(&p, cur);
-  size_t pos = start;
+  size_t pos = want;
   for (;;) {
     // The thread tried from the position, after the others.
-    if (!*matched && (!anchored || pos == start)) {
-      for (size_t i = 0; i < p.num_slots; i++) {
-        buf->path[i] = INK_UNSET;
+    if (!*matched) {
+      if (want < pos) {
+        want = next_try(&p, pos);
       }
-      buf->path[0] = pos;
-      buf->path[num_groups] = pos;
-      if ((err = add(&p, cur, nfa->start, pos)) != NK_SUCCESS) {
-        return err;
+      if (want == pos) {
+        for (size_t i = 0; i < p.num_slots; i++) {
+          buf->path[i] = INK_UNSET;
+        }
+        buf->path[0] = pos;
+        buf->path[num_groups] = pos;
+        if ((err = add(&p, cur, nfa->start, pos)) != NK_SUCCESS) {
+          return err;
+        }
+        want = anchored ? SIZE_MAX : try_after(&p, pos);
       }
     }
-    if (p.count[cur] == 0 && (*matched || anchored || pos >= len)) {
-      break;
+    // Without threads, the search goes on to the next try at once.
+    if (p.count[cur] == 0) {
+      if (*matched || pos >= len || want == SIZE_MAX) {
+        break;
+      }
+      pos = want == pos ? ink_char_end(s, p.ascii, str, len, pos) : want;
+      clear_list(&p, cur);
+      continue;
     }
     size_t clen = 0;
     bool valid = false;
