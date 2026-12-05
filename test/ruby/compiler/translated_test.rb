@@ -7,8 +7,9 @@ require_relative '../../../rakelib/translated_files'
 
 # Compares the parts of the compiler translated to C (`Naraku::CompilerC`, the
 # C of include/naraku/internal/compiler.h) with their Ruby: the operations of
-# the code ranges on random sets, and the class sets of random expressions and
-# of the patterns of the test cases of the specification.
+# the code ranges on random sets, the class sets of random expressions and of
+# the patterns of the test cases of the specification, and the tables of the
+# case folding of the encodings.
 #
 # The C checks its assertions (the extension of the tests is built with them),
 # and the Ruby checks the same and more (tools/lib/translator/ruby_checks.rb) while
@@ -22,10 +23,15 @@ class TranslatedCompilerTest < Minitest::Test
 
   CodeRanges = Naraku::Compiler::CodeRanges
   ClassSet = Naraku::Compiler::ClassSet
+  CaseFolds = Naraku::Compiler::CaseFolds
   C = Naraku::CompilerC
   MAX_CODE = CodeRanges::MAX_CODE
   # The kinds of the operations of two sets or more.
   KINDS = %i[union intersection difference symmetric_difference].freeze
+  # Each case folding with each charset.
+  CASE_FOLD_KEYS = Naraku::CaseFold::MODES.keys.product(Naraku::CaseFold::LOCALES.keys, Naraku::Encoding::MODES.keys)
+                                          .map { |mode, locale, charset| [Naraku::CaseFold.new(mode:, locale:), charset] }
+                                          .freeze
 
   # The class sets that the compiler makes (`ClassSet.new`), with their
   # results or their errors, while `record` runs.
@@ -103,7 +109,34 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
+  # The tables of the case folding of each encoding, by each case folding and
+  # each charset in the same `CaseFolds` (whose tables keep them all), and the
+  # codes that fold to sequences of codes.
+  def test_case_folds_of_the_encodings
+    encodings = Naraku::Encoding.constants.map { Naraku::Encoding.const_get(it) }.grep(Naraku::Encoding)
+    refute_empty encodings
+    keys = CASE_FOLD_KEYS.map { |case_fold, charset| [case_fold.to_ext, Naraku::Encoding::MODES.fetch(charset)] }
+    encodings.each do |enc|
+      folds = CaseFolds.new(enc)
+      queries = folding_queries(enc)
+      expected = CASE_FOLD_KEYS.map do |case_fold, charset|
+        [folds.simple_classes(case_fold, charset), folds.multi_folds(case_fold, charset).to_a,
+         folds.folded_from_others(case_fold, charset).to_a, folds.classes(case_fold, charset),
+         queries.map { folds.folding_to(it, case_fold, charset) }]
+      end
+      assert_equal [expected, true], C.case_folds(enc, keys, queries), enc.name
+    end
+  end
+
   private
+
+  # The sequences of codes to unfold in an encoding: the case foldings of two
+  # codes or more, some of one code, a code that no other code folds to, and
+  # a sequence longer than any case folding.
+  def folding_queries(enc)
+    folded = enc.fold_classes.map(&:first)
+    [*folded.select { it.size > 1 }, *folded.select { it.size == 1 }.first(40), [0x30], [0x61] * 4]
+  end
 
   def check_binary(a, b)
     message = [a, b].inspect
