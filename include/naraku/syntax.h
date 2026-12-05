@@ -633,7 +633,7 @@ struct nk_parser {
   bool possessive_intervals;
   nk_case_fold_t case_fold;
 
-  nk_resource_limits_t limits;
+  nk_pattern_limits_t limits;
   uintptr_t stack_base;  // 0 until parsing begins, without the one of the options
 
   // The arena from which the nodes and the buffers of the tree are allocated.
@@ -707,7 +707,7 @@ typedef struct {
   // (the locale)
   nk_case_fold_t case_fold;
 
-  nk_resource_limits_t limits;  // only the limits of parsing are used
+  nk_pattern_limits_t limits;  // only the limits of parsing are used
 
   // The address in the stack from which `limits.max_stack_size` counts (e.g.,
   // where the host began, so that the host and Naraku share one budget), in
@@ -731,7 +731,7 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
     .character_names = false,
     .possessive_intervals = false,
     .case_fold = {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_NONE},
-    .limits = nk_resource_limits_default(),
+    .limits = nk_pattern_limits_default(),
     .stack_base = 0,
   };
 }
