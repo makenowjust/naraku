@@ -87,13 +87,16 @@ module Naraku
         automaton = Automaton.new(@ir, enc, max_nfa_size: @max_nfa_size)
         nfa = automaton.to_a
         @nfa_too_large = automaton.too_large?
+        @absences = @ir.num_shortest_matches.positive? ? automaton.absences : nil
         [enc, @insns.flatten, @ir.strs, @ir.fold_strs, @ir.folds, @ir.sets.map(&:flatten), @ir.group_lists, repeats,
          @ir.num_atomics, @ir.num_looks, @ir.num_shortest_matches, @ir.num_captures, memo, prefilter, nfa]
       end
 
-      # The memo locations: `[locations, deps, linear, backward]` (see
-      # `Naraku::Program.new`). The locations beyond the most keys of a
-      # program are not memoized.
+      # The memo locations: `[locations, deps, linear, backward, absences]`
+      # (see `Naraku::Program.new`), with how the matching finds the nearest
+      # ends of the shortest matches of the absence operators while it uses
+      # the memo table (`Automaton#absences`, or nil for none). The locations
+      # beyond the most keys of a program are not memoized.
       #
       # The compiler memoizes the program so that `linear_time?` is true if each
       # memo location (see `MemoLocations`) is memoized, and its keys depend on
@@ -133,7 +136,7 @@ module Naraku
           deps.concat(block_deps.flatten)
         end
         linear &&= locations.size / 5 == @places && keys <= @max_linear_keys
-        [locations, deps, linear, @memo_backward]
+        [locations, deps, linear, @memo_backward, @absences]
       end
 
       private

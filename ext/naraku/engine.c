@@ -231,12 +231,15 @@ static void nfa_states_of(VALUE values, ink_nfa_state_t* states, size_t n) {
 // (Arrays), `repeats` the lower and the upper bounds of each repetition and
 // whether its iterations are checked for emptiness, in a row (`nil` for no
 // upper bound), `memo` the memo locations: `[locations, deps, linear,
-// backward]`, the instruction, the first dependency, the number of the
-// dependencies, the end of the lookaround (`nil` for none) and whether the
-// groups set are recorded of each location in a row, the kind, the index
+// backward, absences]`, the instruction, the first dependency, the number of
+// the dependencies, the end of the lookaround (`nil` for none) and whether
+// the groups set are recorded of each location in a row, the kind, the index
 // and the radix of each dependency in a row, whether the program is memoized
-// so that `linear_time?` is true (`memo_linear`), and whether a location is
-// in a lookbehind, and `prefilter` the fields of the prefilter (`ink_prefilter_t`)
+// so that `linear_time?` is true (`memo_linear`), whether a location is in a
+// lookbehind, and the absence operators (`nil` for none): `[absences, states,
+// reverse_states, alphabet]`, the fields of each (`ink_absence_t`) in a row,
+// and the automata of their contents as those of `nfa` (an alphabet of `nil`
+// for none), and `prefilter` the fields of the prefilter (`ink_prefilter_t`)
 // in turn: `[kind, str, offset, offset2, min_distance, max_distance, flags,
 // head, min_len, max_to_end]`, and `nfa` the NFA, the
 // reverse NFA and their alphabet, or `nil` for none: `[states, start,
@@ -320,8 +323,43 @@ static VALUE program_init(
       "the prefilter is [kind, str, offset, offset2, min_distance, max_distance, flags, head, min_len, max_to_end]"
     );
   }
-  if (RARRAY_LEN(memo) != 4) {
-    rb_raise(rb_eArgError, "the memo locations are [locations, deps, linear, backward]");
+  if (RARRAY_LEN(memo) != 5) {
+    rb_raise(rb_eArgError, "the memo locations are [locations, deps, linear, backward, absences]");
+  }
+  VALUE absences = RARRAY_AREF(memo, 4);
+  VALUE absences_states = Qnil;
+  VALUE absences_reverse_states = Qnil;
+  VALUE absences_alphabet = Qnil;
+  VALUE absences_ranges = Qnil;
+  if (!NIL_P(absences)) {
+    Check_Type(absences, T_ARRAY);
+    if (RARRAY_LEN(absences) != 4) {
+      rb_raise(rb_eArgError, "the absence operators are [absences, states, reverse_states, alphabet]");
+    }
+    VALUE fields = RARRAY_AREF(absences, 0);
+    absences_states = RARRAY_AREF(absences, 1);
+    absences_reverse_states = RARRAY_AREF(absences, 2);
+    absences_alphabet = RARRAY_AREF(absences, 3);
+    Check_Type(fields, T_ARRAY);
+    Check_Type(absences_states, T_ARRAY);
+    Check_Type(absences_reverse_states, T_ARRAY);
+    if (
+      (size_t)RARRAY_LEN(fields) != 3 * NUM2SIZET(num_shortest_matches) || RARRAY_LEN(absences_states) % 4 != 0 ||
+      RARRAY_LEN(absences_reverse_states) % 4 != 0
+    ) {
+      rb_raise(rb_eArgError, "the absence operators are cut");
+    }
+    if (!NIL_P(absences_alphabet)) {
+      Check_Type(absences_alphabet, T_ARRAY);
+      if (RARRAY_LEN(absences_alphabet) != 5) {
+        rb_raise(rb_eArgError, "the alphabet is [num_classes, invalid, end, final_newline, ranges]");
+      }
+      absences_ranges = RARRAY_AREF(absences_alphabet, 4);
+      Check_Type(absences_ranges, T_ARRAY);
+      if (RARRAY_LEN(absences_ranges) % 3 != 0) {
+        rb_raise(rb_eArgError, "the ranges of the alphabet are cut");
+      }
+    }
   }
   // A matching that does not end (a bug, or a pattern whose loop never ends)
   // stops with an error: the stacks have their limit by default, and the
@@ -378,6 +416,15 @@ static VALUE program_init(
   ink_nfa_state_t* nfa_buf = ALLOCV_N(ink_nfa_state_t, nfa_v, num_nfa_states);
   ink_nfa_state_t* reverse_buf = ALLOCV_N(ink_nfa_state_t, reverse_v, num_reverse_states);
   uint32_t* alphabet_buf = ALLOCV_N(uint32_t, alphabet_v, num_alphabet_values);
+  size_t num_absences = NIL_P(absences) ? 0 : NUM2SIZET(num_shortest_matches);
+  size_t num_absences_states = NIL_P(absences) ? 0 : (size_t)RARRAY_LEN(absences_states) / 4;
+  size_t num_absences_reverse_states = NIL_P(absences) ? 0 : (size_t)RARRAY_LEN(absences_reverse_states) / 4;
+  size_t num_absences_alphabet_values = NIL_P(absences_alphabet) ? 0 : (size_t)RARRAY_LEN(absences_ranges);
+  VALUE absences_v, absences_nfa_v, absences_reverse_v, absences_alphabet_v;
+  ink_absence_t* absence_buf = ALLOCV_N(ink_absence_t, absences_v, num_absences);
+  ink_nfa_state_t* absences_nfa_buf = ALLOCV_N(ink_nfa_state_t, absences_nfa_v, num_absences_states);
+  ink_nfa_state_t* absences_reverse_buf = ALLOCV_N(ink_nfa_state_t, absences_reverse_v, num_absences_reverse_states);
+  uint32_t* absences_alphabet_buf = ALLOCV_N(uint32_t, absences_alphabet_v, num_absences_alphabet_values);
   // The codes of the strings after the case folding, the numbers of the
   // lists of groups and the ranges of the sets, in Strings kept alive on the
   // stack.
@@ -457,6 +504,17 @@ static VALUE program_init(
   for (size_t i = 0; i < num_alphabet_values; i++) {
     alphabet_buf[i] = to_u32(RARRAY_AREF(alphabet_ranges, (long)i));
   }
+  for (size_t i = 0; i < num_absences; i++) {
+    VALUE fields = RARRAY_AREF(absences, 0);
+    absence_buf[i].flags = to_u32(RARRAY_AREF(fields, (long)(3 * i)));
+    absence_buf[i].search = to_u32(RARRAY_AREF(fields, (long)(3 * i + 1)));
+    absence_buf[i].start = to_u32(RARRAY_AREF(fields, (long)(3 * i + 2)));
+  }
+  nfa_states_of(absences_states, absences_nfa_buf, num_absences_states);
+  nfa_states_of(absences_reverse_states, absences_reverse_buf, num_absences_reverse_states);
+  for (size_t i = 0; i < num_absences_alphabet_values; i++) {
+    absences_alphabet_buf[i] = to_u32(RARRAY_AREF(absences_ranges, (long)i));
+  }
 
   ink_program_desc_t desc = {
     .insns = insn_buf,
@@ -520,6 +578,18 @@ static VALUE program_init(
         .ranges = alphabet_buf,
         .num_ranges = num_alphabet_values / 3,
       },
+    .absences = NIL_P(absences) ? NULL : absence_buf,
+    .absences_nfa = {.states = absences_nfa_buf, .num_states = num_absences_states},
+    .absences_reverse_nfa = {.states = absences_reverse_buf, .num_states = num_absences_reverse_states},
+    .absences_alphabet =
+      {
+        .num_classes = NIL_P(absences_alphabet) ? 0 : to_u32(RARRAY_AREF(absences_alphabet, 0)),
+        .invalid = NIL_P(absences_alphabet) ? 0 : to_u32(RARRAY_AREF(absences_alphabet, 1)),
+        .end = NIL_P(absences_alphabet) ? 0 : to_u32(RARRAY_AREF(absences_alphabet, 2)),
+        .final_newline = NIL_P(absences_alphabet) ? 0 : to_u32(RARRAY_AREF(absences_alphabet, 3)),
+        .ranges = absences_alphabet_buf,
+        .num_ranges = num_absences_alphabet_values / 3,
+      },
     .match_limits = &limits,
     .match_options = &options,
   };
@@ -537,6 +607,10 @@ static VALUE program_init(
   ALLOCV_END(nfa_v);
   ALLOCV_END(reverse_v);
   ALLOCV_END(alphabet_v);
+  ALLOCV_END(absences_v);
+  ALLOCV_END(absences_nfa_v);
+  ALLOCV_END(absences_reverse_v);
+  ALLOCV_END(absences_alphabet_v);
   RB_GC_GUARD(strs);
   RB_GC_GUARD(ranges_strs);
   if (err != NK_SUCCESS) {
@@ -937,6 +1011,15 @@ static VALUE program_memo_visits(VALUE self) {
   return SIZET2NUM(ink_matching_state_memo_visits(program_get(self)->state));
 }
 
+// `Naraku::Program#absence_reads`: the bytes that the DFAs of the absence
+// operators read to find the nearest ends of their shortest matches, by the
+// last search and the searches again after it (for the tests).
+/* :nodoc: */
+static VALUE program_absence_reads(VALUE self) {
+  return SIZET2NUM(ink_matching_state_absence_reads(program_get(self)->state));
+}
+
+/* The encoding of the program (a `Naraku::Encoding`). */
 static VALUE program_encoding(VALUE self) {
   return program_get(self)->enc;
 }
@@ -1000,6 +1083,7 @@ void Init_naraku_engine(void) {
   rb_define_method(naraku_cProgram, "memo_keys", program_memo_keys, 0);
   rb_define_method(naraku_cProgram, "memo_all_keys", program_memo_all_keys, 0);
   rb_define_method(naraku_cProgram, "memo_visits", program_memo_visits, 0);
+  rb_define_method(naraku_cProgram, "absence_reads", program_absence_reads, 0);
   rb_define_method(naraku_cProgram, "encoding", program_encoding, 0);
   // The limits of the matchings by a program by default (in the tests, with
   // the timeout `TEST_TIMEOUT_NS`), as a Hash; and the bytes of each state

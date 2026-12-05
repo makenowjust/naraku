@@ -64,13 +64,13 @@ module EngineInsns
     # them to the first. The characters of the run are a step each, as a
     # choice or a move for each was. An invalid character is read alone, with
     # a choice of its own, so that the heads of the characters that a run
-    # gives back agree with its reading forward. In a run, LOOP_SET visits the
+    # gives back agree with its reading forward. In a run, the loop visits the
     # memo table at each position as at its memo location there (a key
     # recorded as failed ends the run, and the matching fails there): the
     # keys of a memo location out of the atomic groups and the lookarounds,
     # without groups, are recorded when they are reached, as their records
     # are only failures. Those of the other memo locations wait for their
-    # choices: while the memo table is used, such a LOOP_SET reads a character
+    # choices: while the memo table is used, such a loop reads a character
     # at a time.
     insn(:loop_set, { set: :set, peek: :peek },
          'The head of a greedy loop whose iteration reads a character of `set`, and whose exit is the next ' \
@@ -89,10 +89,11 @@ module EngineInsns
          'instruction first.'),
     # The memo locations (`ink_memo_location_t`) are where the ways of the
     # matching meet: at the beginning of a block that more than one block
-    # goes to. MEMO is one; the heads of the loops (LOOP_SET, LOOP_PEEK,
-    # REPEAT_GREEDY and REPEAT_LAZY) visit the memo table themselves, as MEMO
-    # does, where they begin such a block (REPEAT_GREEDY and REPEAT_LAZY from
-    # the lower bound, below the upper one).
+    # goes to. MEMO is one; the heads of the loops (LOOP_SET,
+    # LOOP_BEFORE_SHORTEST_MATCH, LOOP_PEEK, REPEAT_GREEDY and REPEAT_LAZY)
+    # visit the memo table themselves, as MEMO does, where they begin such a
+    # block (REPEAT_GREEDY and REPEAT_LAZY from the lower bound, below the
+    # upper one).
     insn(:memo, {},
          'Visits the memo table at the memo location of the instruction, if the matching uses it: a matching that ' \
          'reached its key (the position, and the values of the dependencies of the location) before does as it ' \
@@ -262,10 +263,14 @@ module EngineInsns
     # from the position where the shortest match began. X is not read from
     # the nearest end found or beyond it, where its matches end there or
     # beyond it, and a match that ends where it began takes the other ways
-    # away.
+    # away. While the memo table is used, the nearest end from a position is
+    # found by the DFAs of X, if it has them, and kept for the positions that
+    # have the same one (see `ink_absence_t`), or kept for the position when
+    # the shortest match finds it, if nothing else changes it.
     insn(:shortest_match_begin, { shortest_match: :shortest_match, after: :label },
-         'Begins a shortest match: records the position and the height of the stack of the choices, with no end ' \
-         'found, and pushes a choice of `after`, at the current position.'),
+         'Begins a shortest match: records the position and the height of the stack of the choices. If the nearest ' \
+         'end from the position is known (while the memo table is used), records it and moves to `after`; ' \
+         'otherwise records no end found, and pushes a choice of `after`, at the current position.'),
     insn(:shortest_match_from, { shortest_match: :shortest_match },
          'X is read from the current position: fails unless the position is nearer than the nearest end found ' \
          '(any position is if none was), and records it.'),
@@ -275,11 +280,12 @@ module EngineInsns
          'choice of `after` first: no match from there or beyond ends nearer.'),
     insn(:before_shortest_match, { shortest_match: :shortest_match },
          'Fails unless the current position is nearer than the nearest end that the shortest match found (any ' \
-         'position is if it found none).'),
+         'position is if it found none). Where the shortest match began, keeps the nearest end for the position ' \
+         '(while the memo table is used).'),
     insn(:loop_before_shortest_match, { shortest_match: :shortest_match, peek: :peek },
          'The head of the greedy loop of the ranges, whose iteration reads a character to a position nearer than ' \
          'the nearest end that the shortest match found, and whose exit is the next instruction: as LOOP_SET, ' \
-         'with any character for those of the set, and without the memo table.'),
+         'with any character for those of the set.'),
 
     # Calls of subexpressions. A call enters the depth one deeper, whose
     # registers (but the captures) are its own: those of a depth entered for

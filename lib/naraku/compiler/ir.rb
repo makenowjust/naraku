@@ -88,7 +88,7 @@ module Naraku
       Region = Struct.new(:kind, :parent, :entry, :exit, :data)
 
       attr_reader :blocks, :regions, :strs, :fold_strs, :folds, :sets, :group_lists, :repeats, :repeat_sets_groups,
-                  :looks
+                  :looks, :shortest_match_contents
       attr_accessor :num_atomics, :num_looks, :num_shortest_matches, :num_captures, :current_region
 
       def initialize
@@ -107,6 +107,9 @@ module Naraku
         @repeats = []
         @repeat_sets_groups = []
         @looks = []
+        # The contents X of each shortest match: the block where X begins, and
+        # whether it is read backward (in a lookbehind).
+        @shortest_match_contents = []
         @num_atomics = 0
         @num_looks = 0
         @num_shortest_matches = 0

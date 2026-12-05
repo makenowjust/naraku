@@ -220,6 +220,53 @@ typedef struct {
   size_t open_pos;
 } ink_memo_table_t;
 
+/**
+ * A value of the table of the nearest ends of a shortest match
+ * (`ink_absence_table_t`) not known.
+ */
+#define INK_ABSENCE_UNKNOWN (SIZE_MAX - 1)
+
+/**
+ * The nearest ends of the shortest match of an absence operator from the
+ * positions of the string (see `ink_absence_t`): each a position,
+ * `INK_UNSET` for none, or `INK_ABSENCE_UNKNOWN` (at a position in a
+ * character, too). Those from `set_lo` to `set_hi` are set (the others are
+ * not known), and the DFAs filled those from `lo` to `hi` (none if `lo` is
+ * `hi`), all of the string for an absence operator read backward.
+ */
+typedef struct {
+  /** `len + 1` of them (of `ink_absences_t`), or NULL until they are needed. */
+  size_t* ends;
+  size_t set_lo;
+  size_t set_hi;
+  size_t lo;
+  size_t hi;
+  /** Whether the DFAs gave up: the table keeps only the ends found by the shortest match. */
+  bool gave_up;
+} ink_absence_table_t;
+
+/** The tables of the absence operators of a program for a string (see memo.c). */
+typedef struct {
+  /** One for each absence operator of the program (`cap` of them), or NULL. */
+  ink_absence_table_t* tables;
+  size_t cap;
+  /** The program, the string and its length of the tables, as those of the memo table. */
+  const ink_program_t* prog;
+  const uint8_t* str;
+  size_t len;
+  /** Where the search began: the DFAs fill a table from there first. */
+  size_t start;
+  /** The bytes of the tables made. */
+  size_t bytes;
+  /** The DFAs of the program of the automata of the absence operators (forward and reverse). */
+  ink_dfa_t dfas[2];
+  /**
+   * The bytes that the DFAs read since the tables were made again (for the
+   * tests: `ink_matching_state_absence_reads`).
+   */
+  size_t reads;
+} ink_absences_t;
+
 struct ink_matching_state {
   /** The stacks and the registers of the virtual machine (see vm.c). */
   ink_choice_t* choices;
@@ -263,6 +310,7 @@ struct ink_matching_state {
   uint64_t* head_bits;
   size_t head_bits_cap;
   ink_memo_table_t memo;
+  ink_absences_t absences;
   /**
    * How the matchings run, the buffers of the Pike VM, and the DFAs (forward
    * and reverse) with the limit of each.

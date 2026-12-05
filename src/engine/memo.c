@@ -55,6 +55,8 @@
 
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine_memo.h>
+#include <naraku/internal/engine_nfa.h>
+#include <naraku/internal/engine_read.h>
 
 #include <string.h>
 
@@ -636,6 +638,8 @@ ink_memo_result_t ink_memo_visit(
   const size_t* loop_pos,
   const size_t* caps,
   const size_t* starts,
+  const size_t* nearest,
+  size_t nearest_stride,
   size_t pos,
   size_t height,
   size_t trail,
@@ -728,6 +732,10 @@ ink_memo_result_t ink_memo_visit(
         // A pair as for a group: where it was entered at the depth.
         vals[nvals++] = starts[dep->index];
         vals[nvals++] = INK_UNSET;
+      } else if (dep->kind == INK_MEMO_DEP_NEAREST_END) {
+        // The same: the nearest end.
+        vals[nvals++] = nearest[nearest_stride * dep->index];
+        vals[nvals++] = INK_UNSET;
       }
     }
     slot = memo_find(state, key, pos, vals, nvals);
@@ -771,4 +779,347 @@ ink_memo_result_t ink_memo_visit(
   entry->location = m;
   entry->atomic = INK_NO_MEMO;
   return INK_MEMO_NEW;
+}
+
+// ============================================================================
+//
+// The nearest ends of the shortest matches of the absence operators
+//
+// ============================================================================
+
+// Frees the tables of the absence operators (not their DFAs).
+static void absences_clear(ink_matching_state_t* state) {
+  ink_absences_t* a = &state->absences;
+  for (size_t k = 0; k < a->cap; k++) {
+    if (a->tables[k].ends != NULL) {
+      NARAKU_XFREE_SIZED(a->tables[k].ends, (a->len + 1) * sizeof(size_t));
+    }
+    a->tables[k] = (ink_absence_table_t){.ends = NULL};
+  }
+  a->bytes = 0;
+  a->reads = 0;
+}
+
+void ink_absences_free(ink_matching_state_t* state) {
+  ink_absences_t* a = &state->absences;
+  absences_clear(state);
+  NARAKU_XFREE_SIZED(a->tables, a->cap * sizeof(ink_absence_table_t));
+  a->tables = NULL;
+  a->cap = 0;
+  ink_dfa_free(&a->dfas[0]);
+  ink_dfa_free(&a->dfas[1]);
+}
+
+void ink_absences_begin_search(
+  ink_matching_state_t* state,
+  const ink_program_t* prog,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  bool again
+) {
+  ink_absences_t* a = &state->absences;
+  if (!again || a->prog != prog || a->str != str || a->len != len) {
+    absences_clear(state);
+    a->prog = prog;
+    a->str = str;
+    a->len = len;
+  }
+  a->start = start < len ? start : len;
+}
+
+// The table of the absence operator `k` of `prog` (made with no value known),
+// or NULL if it cannot be made within the limit of the memo table (or on an
+// error, in `*err`).
+static ink_absence_table_t*
+absence_table(ink_matching_state_t* state, const ink_program_t* prog, uint32_t k, nk_error_t* err) {
+  ink_absences_t* a = &state->absences;
+  if (a->cap < prog->num_shortest_matches) {
+    size_t n = prog->num_shortest_matches;
+    ink_absence_table_t* tables =
+      NARAKU_XREALLOC_SIZED(a->tables, n * sizeof(ink_absence_table_t), a->cap * sizeof(ink_absence_table_t));
+    if (tables == NULL) {
+      *err = NK_ERR_MEMORY_ALLOCATION_FAILED;
+      return NULL;
+    }
+    for (size_t i = a->cap; i < n; i++) {
+      tables[i] = (ink_absence_table_t){.ends = NULL};
+    }
+    a->tables = tables;
+    a->cap = n;
+  }
+  ink_absence_table_t* t = &a->tables[k];
+  if (t->ends == NULL) {
+    if (a->len >= SIZE_MAX / sizeof(size_t)) {
+      return NULL;
+    }
+    size_t bytes = (a->len + 1) * sizeof(size_t);
+    if (bytes > state->memo.limit || a->bytes > state->memo.limit - bytes) {
+      return NULL;
+    }
+    size_t* ends = NARAKU_XMALLOC(bytes);
+    if (ends == NULL) {
+      *err = NK_ERR_MEMORY_ALLOCATION_FAILED;
+      return NULL;
+    }
+    a->bytes += bytes;
+    *t = (ink_absence_table_t){.ends = ends, .set_lo = a->start, .set_hi = a->start, .lo = a->start, .hi = a->start};
+  }
+  return t;
+}
+
+// The value of the table at `pos`.
+static size_t absence_value(const ink_absence_table_t* t, size_t pos) {
+  return pos >= t->set_lo && pos < t->set_hi ? t->ends[pos] : INK_ABSENCE_UNKNOWN;
+}
+
+// Sets the values of the table from `from` to `to` (included): those not set
+// before are not known.
+static void absence_set(ink_absence_table_t* t, size_t from, size_t to) {
+  if (t->set_lo == t->set_hi) {
+    t->set_lo = from;
+    t->set_hi = from;
+  }
+  while (t->set_lo > from) {
+    t->ends[--t->set_lo] = INK_ABSENCE_UNKNOWN;
+  }
+  while (t->set_hi <= to) {
+    t->ends[t->set_hi++] = INK_ABSENCE_UNKNOWN;
+  }
+}
+
+// A string of a matching, read in its scheme.
+typedef struct {
+  const uint8_t* str;
+  size_t len;
+  nk_scheme_t s;
+  bool ascii;
+} absence_string_t;
+
+// Sets the nearest end `end` at the boundaries of the characters (read from
+// `from`) from `from` to `to` (at most the length of the string).
+static void absence_fill(ink_absence_table_t* t, const absence_string_t* x, size_t from, size_t to, size_t end) {
+  absence_set(t, from, to);
+  for (size_t q = from; q <= to; q = ink_char_end(x->s, x->ascii, x->str, x->len, q)) {
+    t->ends[q] = end;
+    if (q == x->len) {
+      break;
+    }
+  }
+}
+
+// The DFAs of the absence operator `k` of `prog` find the nearest end N from
+// `pos` (X read forward), and the last beginning A of a match of X that ends
+// at N: the positions from `pos` to A have it (to the end of the string if
+// there is none). `*next` is the position after A (after the end of the
+// string at the end); `*gave_up` if the DFAs gave up.
+static nk_error_t absence_ahead(
+  ink_matching_state_t* state,
+  const ink_program_t* prog,
+  uint32_t k,
+  ink_absence_table_t* t,
+  const absence_string_t* x,
+  size_t pos,
+  size_t* next,
+  bool* gave_up
+) {
+  ink_absences_t* a = &state->absences;
+  const ink_program_t* automata = prog->absences_program;
+  const ink_absence_t* absence = &prog->absences[k];
+  size_t limit = state->dfa_limit;
+  size_t end;
+  ink_dfa_result_t result;
+  nk_error_t err = ink_dfa_first(
+    automata,
+    &a->dfas[0],
+    &state->check,
+    limit,
+    x->str,
+    x->len,
+    false,
+    absence->search,
+    pos,
+    pos,
+    &end,
+    &result
+  );
+  if (err != NK_SUCCESS || result == INK_DFA_GAVE_UP) {
+    *gave_up = true;
+    return err;
+  }
+  if (result == INK_DFA_NO_MATCH) {
+    a->reads += x->len - pos;
+    absence_fill(t, x, pos, x->len, INK_UNSET);
+    *next = x->len + 1;
+    return NK_SUCCESS;
+  }
+  a->reads += end - pos;
+  size_t begin;
+  err = ink_dfa_first(
+    automata,
+    &a->dfas[1],
+    &state->check,
+    limit,
+    x->str,
+    x->len,
+    true,
+    absence->start,
+    end,
+    pos,
+    &begin,
+    &result
+  );
+  if (err != NK_SUCCESS || result != INK_DFA_MATCH || begin < pos || begin > end) {
+    *gave_up = true;
+    return err;
+  }
+  a->reads += end - begin;
+  absence_fill(t, x, pos, begin, end);
+  *next = begin < x->len ? ink_char_end(x->s, x->ascii, x->str, x->len, begin) : x->len + 1;
+  return NK_SUCCESS;
+}
+
+// The DFAs of the absence operator `k` of `prog` (X read backward) fill its
+// table, from the end of the string: the nearest end N from a position (the
+// first beginning of a match of X read backward from it), and the first end
+// A of a match of X from N: the positions from A to the position have it
+// (from the beginning of the string if there is none).
+static nk_error_t absence_behind(
+  ink_matching_state_t* state,
+  const ink_program_t* prog,
+  uint32_t k,
+  ink_absence_table_t* t,
+  const absence_string_t* x
+) {
+  ink_absences_t* a = &state->absences;
+  const ink_program_t* automata = prog->absences_program;
+  const ink_absence_t* absence = &prog->absences[k];
+  size_t limit = state->dfa_limit;
+  size_t pos = x->len;
+  for (;;) {
+    size_t end;
+    ink_dfa_result_t result;
+    nk_error_t err = ink_dfa_first(
+      automata,
+      &a->dfas[1],
+      &state->check,
+      limit,
+      x->str,
+      x->len,
+      true,
+      absence->search,
+      pos,
+      0,
+      &end,
+      &result
+    );
+    if (err != NK_SUCCESS || result == INK_DFA_GAVE_UP) {
+      t->gave_up = true;
+      return err;
+    }
+    size_t from = 0;
+    if (result == INK_DFA_NO_MATCH) {
+      a->reads += pos;
+      end = INK_UNSET;
+    } else {
+      a->reads += pos - end;
+      err = ink_dfa_first(
+        automata,
+        &a->dfas[0],
+        &state->check,
+        limit,
+        x->str,
+        x->len,
+        false,
+        absence->start,
+        end,
+        end,
+        &from,
+        &result
+      );
+      if (err != NK_SUCCESS || result != INK_DFA_MATCH || from < end || from > pos) {
+        t->gave_up = true;
+        return err;
+      }
+      a->reads += from - end;
+    }
+    absence_fill(t, x, from, pos, end);
+    if (from == 0) {
+      break;
+    }
+    pos = nk_scheme_char_head_inline(x->s, x->str, x->len, from - 1);
+  }
+  t->lo = 0;
+  t->hi = x->len + 1;
+  return NK_SUCCESS;
+}
+
+bool ink_absence_nearest(
+  ink_matching_state_t* state,
+  const ink_program_t* prog,
+  uint32_t k,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t* end,
+  nk_error_t* err
+) {
+  const ink_absence_t* absence = &prog->absences[k];
+  if ((absence->flags & (INK_ABSENCE_DFA | INK_ABSENCE_REUSABLE)) == 0) {
+    return false;
+  }
+  ink_absence_table_t* t = absence_table(state, prog, k, err);
+  if (t == NULL) {
+    return false;
+  }
+  *end = absence_value(t, pos);
+  if (*end != INK_ABSENCE_UNKNOWN || (absence->flags & INK_ABSENCE_DFA) == 0 || t->gave_up) {
+    return *end != INK_ABSENCE_UNKNOWN;
+  }
+  nk_scheme_t s = prog->enc->scheme;
+  absence_string_t x = {
+    .str = str,
+    .len = len,
+    .s = s,
+    .ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
+  };
+  if ((absence->flags & INK_ABSENCE_BACKWARD) != 0) {
+    if (t->lo != 0 || t->hi != len + 1) {
+      *err = absence_behind(state, prog, k, t, &x);
+    }
+  } else if (pos < t->lo || pos >= t->hi) {
+    // From where the DFAs stopped, or from the beginning of the string up to
+    // where they began.
+    bool before = pos < t->lo;
+    size_t from = before ? 0 : t->hi;
+    size_t until = before ? t->lo : pos + 1;
+    bool gave_up = false;
+    while (from < until && !gave_up && *err == NK_SUCCESS) {
+      *err = absence_ahead(state, prog, k, t, &x, from, &from, &gave_up);
+    }
+    t->gave_up = gave_up;
+    if (!gave_up && *err == NK_SUCCESS) {
+      t->hi = before && t->hi > from ? t->hi : from;
+      t->lo = before ? 0 : t->lo;
+    }
+  }
+  if (*err != NK_SUCCESS) {
+    return false;
+  }
+  *end = absence_value(t, pos);
+  return *end != INK_ABSENCE_UNKNOWN;
+}
+
+nk_error_t
+ink_absence_keep(ink_matching_state_t* state, const ink_program_t* prog, uint32_t k, size_t pos, size_t end) {
+  if ((prog->absences[k].flags & INK_ABSENCE_REUSABLE) == 0) {
+    return NK_SUCCESS;
+  }
+  nk_error_t err = NK_SUCCESS;
+  ink_absence_table_t* t = absence_table(state, prog, k, &err);
+  if (t != NULL && pos <= state->absences.len) {
+    absence_set(t, pos, pos);
+    t->ends[pos] = end;
+  }
+  return err;
 }

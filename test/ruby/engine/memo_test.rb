@@ -628,14 +628,100 @@ class EngineMemoTest < Minitest::Test
     end
   end
 
-  # A pattern with an absence operator has no memo locations, even outside
-  # the operator: the pattern with something else in its place has some.
-  def test_no_memo_locations_with_absence
-    { '(?:a|b)*(?~ab)c' => '(?:a|b)*c', '(?:a|b)*(?<=(?~ab))c' => '(?:a|b)*(?<=b)c' }.each do |source, without|
+  # The shortest match of an absence operator has no memo locations (in X,
+  # also at the alternations or in another absence operator there, and in the
+  # loop that reads X from each position in turn): the head of the loop of its
+  # ranges is one, whose keys depend on the nearest end (as on the value of a
+  # group), and the other locations are those of the pattern with something
+  # else in the place of the operator. `linear_time?` is false.
+  ABSENCE_LOCATIONS = {
+    '(?:a|b)*(?~ab)c' => '(?:a|b)*c', '(?:a|b)*(?<=(?~ab))c' => '(?:a|b)*(?<=b)c',
+    '(?:a|b)*(?~(?:a|ab)(?:c|bc))d' => '(?:a|b)*d', '(?~a(?~b|bc)c)d' => 'd', '(?=(?~(?:a|ab)c))' => 'a'
+  }.freeze
+
+  def test_memo_locations_with_absence
+    nearest = Naraku::Compiler::MemoLocations::NEAREST_END
+    ABSENCE_LOCATIONS.each do |source, without|
       VARIANTS.each_value do |optimize|
-        assert_empty memo_locations(source, optimize), source
-        refute_empty memo_locations(without, optimize), without
+        assert_equal [[nearest, 0, 0]], memo_deps(source, optimize).select { it[0] == nearest }, source
+        assert_equal memo_locations(without, optimize).size + 5, memo_locations(source, optimize).size, source
         refute_predicate Naraku::Regexp.new(source.b, ENC, optimize:), :linear_time?, source
+      end
+    end
+  end
+
+  # Patterns with absence operators: with captures and back references after
+  # them, in one another, in lookarounds and atomic groups, in repetitions,
+  # whose X matches the empty string, and whose X a DFA reads (with
+  # assertions of the positions around it, and on the invalid characters) or
+  # does not (X has a back reference, a lookaround, a condition, a call or
+  # `\G`, or another absence operator; it may still depend on nothing but
+  # the position), and in lookarounds that make calls.
+  ABSENCES = [
+    '(?~ab)', '(?~abc)x', '\A(?~ab)\z', 'a(?~b)c', '(?~)', '(?~)x', '(?~a*)b', '(?~a?)', '(?~a|)c', '(?~a.*b)',
+    '\A.*(?~a.*b)c', '\A(?:(?~ab)c)*d', '(?:(?~ab)|x)*c', '(?~ab|ba)*c', '(?~ab)+c', '\A(?~a)*b', '(?~[ab]{2})',
+    '(?~(?:a|aa)*b)c', '(?i)(?~AB)c', '(?~a.b)c', '(?~a|ab)c', '(?~\z)', '(?~$)a', '(?~a\b)', '(?~\bab)', '(?~^a)',
+    '(?~a$)', '(?~\u3042)x', '((?~ab))\1', '(a|b)(?~c)\1', '(?~ab)(a|b)\1', '(?~(a)b)c\1?', '(?~a(?~b)c)d',
+    '(?~(?~a)b)', '(?~a)(?~b)c', '(?=(?~ab)c)', '(?!(?~ab)c)\w', '\A(?:(?=(?~ab)c)\w)*', '(?>(?~ab))c',
+    '(?<=(?~ab)c)', '(?<=c(?~ab))\w', '(?<!(?~ab)c)\w', '(?<=\A(?~ab)c)', '(?<=c(?~a.*b).*\z)', '(?~(a)\1)',
+    '(?~(a)\1)x', '(?~a(?=b))c', '(?~(?<=a)b)c', '(?~(?<!a)b)c', '(?~(?>ab|a)c)', '(?~(?=ab)a)c', '(?~\Ga)b',
+    '\G(?~ab)', '(a)?(?~(?(1)b|c))d', '(?~\g<x>)(?<x>ab){0}', '(?<x>a(?~b)\g<x>?){0}\g<x>c',
+    '(?<=(?~(?<=a)b)c)d', '(?<=(?~(a)\1)c)d', '(?=(?~(a)\1)c)', '(?=(?~ab)\g<x>)c(?<x>d|e\g<x>){0}',
+    '(?=\g<x>)(?<x>(?~ab)c|d\g<x>){0}'
+  ].freeze
+
+  ABSENCE_STRINGS = [
+    *STRINGS, 'bacd', 'cab', 'xabcx', 'abab', 'abcab', 'acbca', "ac\nbc", "a\xFFb".b, "\xFFab".b, "ab\xFF".b,
+    "\u3042a\u3044b", "a\u3042b", "ab\u3042c", 'zzzabzz', 'bbbbbcc', 'aaaaaab'
+  ].freeze
+
+  ABSENCES.each_with_index do |source, i|
+    VARIANTS.each do |suffix, optimize|
+      define_method("test_same_with_memo_absence_#{i}#{suffix}") do
+        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        ABSENCE_STRINGS.each do |string|
+          expected = search(regexp, string, :never)
+          assert_equal expected, search(regexp, string, :always), "#{source} on #{string.inspect}, always"
+          assert_equal expected, search(regexp, string, :auto), "#{source} on #{string.inspect}, auto"
+          expected = matches(regexp, string, :never)
+          assert_equal expected, matches(regexp, string, :always), "#{source} on #{string.inspect}, always"
+          assert_equal expected, matches(regexp, string, :auto), "#{source} on #{string.inspect}, auto"
+        end
+      end
+    end
+  end
+
+  # With the memo table, the DFAs of X find the nearest ends of the shortest
+  # matches, from the beginning of the search to the end of the string (read
+  # forward), or from the end of the string back (read backward, in a
+  # lookbehind), and the keys of the heads of the loops of the ranges depend
+  # on them: the matchings visit the memo locations, and the DFAs read the
+  # string, as many times as the length of the string, up to a factor (as
+  # `LINEAR_VISITS`), with a match of X at the end of the string (at its
+  # beginning, read backward) and without one. Where X is not read by a DFA,
+  # the visits are as many.
+  LINEAR_ABSENCES = {
+    '\A.*(?~a.*b)c' => [true, ->(n) { 'a' * n }, ->(n) { "#{'a' * n}b" }],
+    '(?<=c(?~b.*a).*\z)' => [true, ->(n) { 'a' * n }, ->(n) { "b#{'a' * n}" }],
+    '\A.*(?~(?<=x)a)c' => [false, ->(n) { 'a' * n }],
+    '\A.*(?~(a)\1b)c' => [false, ->(n) { 'a' * n }],
+  }.freeze
+
+  def test_linear_absences
+    LINEAR_ABSENCES.each do |source, (dfa, *strings)|
+      VARIANTS.each_value do |optimize|
+        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        strings.each do |string|
+          work = [20, 40, 80].map do |n|
+            assert_equal :no_match, search(regexp, string.call(n), :always), source
+            [regexp.program(ENC).memo_visits, regexp.program(ENC).absence_reads]
+          end
+          visits, reads = work.transpose
+          assert_predicate visits[0], :positive?, source
+          assert_operator visits[2] - visits[1], :<=, 2 * (visits[1] - visits[0]), "#{source}: #{visits}"
+          assert_equal dfa, reads[0].positive?, "#{source}: #{reads}"
+          assert_operator reads[2] - reads[1], :<=, 2 * (reads[1] - reads[0]), "#{source}: #{reads}"
+        end
       end
     end
   end
@@ -643,15 +729,17 @@ class EngineMemoTest < Minitest::Test
   # Without the memo table, the shortest match of an absence operator reads
   # X every way from each position: a runaway X runs until its timeout (a
   # short one, at the second check point by the fake clock of the tests),
-  # read forward (in a lookahead) or backward. The patterns are in a
+  # read forward (in a lookahead) or backward. With it, the DFAs of X find
+  # the nearest ends, and the matching ends. The patterns are in a
   # lookbehind, where Onigmo does not allow them: out of one, it does not
   # stop on them.
   def test_timeout_in_absence
-    ['(?<=(?=\A(?~(?:a|aa)*b)))', '(?<=\A(?~b(?:a|aa)*))\z'].each do |source|
+    { '(?<=(?=\A(?~(?:a|aa)*b)))' => [0, 0], '(?<=\A(?~b(?:a|aa)*))\z' => [60, 60] }.each do |source, range|
       regexp = Naraku::Regexp.new(source.b, ENC)
       regexp.program.match_limits = { match_timeout_ns: 1 }
-      error = assert_raises(Naraku::Error, source) { search(regexp, 'a' * 60, :auto) }
+      error = assert_raises(Naraku::Error, source) { search(regexp, 'a' * 60, :never) }
       assert_equal 'the matching ran longer than its timeout', error.message, source
+      assert_equal [range, [nil]], search(regexp, 'a' * 60, :always), source
     end
   end
 

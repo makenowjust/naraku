@@ -163,11 +163,12 @@ class EngineExecutionSettingsTest < Minitest::Test
     assert_raises(ArgumentError) { prog.match_options = { strategy: :auto } }
   end
 
-  # A program without memo locations (of an absence operator) takes any
-  # strategy, from the pattern, the host or a matching.
+  # A program without memo locations (of a back reference with a level)
+  # takes any strategy, from the pattern, the host or a matching.
   def test_memo_table_without_memo_locations
     %i[auto keep_all evict none].each do |strategy|
-      prog = compile("(**memo_table=#{strategy})(?:a|b)*(?~ab)c", match_limits: { max_memo_table_size: 0 })
+      source = "(**memo_table=#{strategy})(?<x>(?:a|b)*c)\\k<x+0>"
+      prog = compile(source, match_limits: { max_memo_table_size: 0 })
       assert_equal 0, prog.memo_all_keys, strategy
       assert_equal 0, visits_or_error(prog, 'ab' * 8), strategy
       prog.match_options = { memo_table: strategy }

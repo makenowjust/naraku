@@ -178,12 +178,18 @@ typedef enum {
    * its end.
    */
   INK_MEMO_DEP_GROUP_ENTERED,
+  /**
+   * The nearest end that the shortest match `index` of an absence operator
+   * found (of the current frame; a value of the key, as those of a group):
+   * the loop of the ranges of the absence operator reads it.
+   */
+  INK_MEMO_DEP_NEAREST_END,
 } ink_memo_dep_kind_t;
 
 /**
  * The most groups that the keys of a memo location depend on by their values
- * (`INK_MEMO_DEP_GROUP` and `INK_MEMO_DEP_GROUP_ENTERED`, each a pair of
- * values of the key).
+ * (`INK_MEMO_DEP_GROUP`, `INK_MEMO_DEP_GROUP_ENTERED` and
+ * `INK_MEMO_DEP_NEAREST_END`, each a pair of values of the key).
  */
 #define INK_MEMO_MAX_GROUPS 16
 
@@ -204,11 +210,11 @@ typedef struct {
 /**
  * A memo location: an instruction where the ways of the matching meet (MEMO,
  * or the head of a loop that visits the memo table itself: LOOP_SET,
- * LOOP_PEEK, REPEAT_GREEDY or REPEAT_LAZY), from which the matching goes as
- * it did the first time from the same key (the location, the position, and
- * the values of the dependencies `num_deps` from `dep_begin` in the
- * dependencies of the program): the matching from the location depends on
- * nothing else.
+ * LOOP_BEFORE_SHORTEST_MATCH, LOOP_PEEK, REPEAT_GREEDY or REPEAT_LAZY), from
+ * which the matching goes as it did the first time from the same key (the
+ * location, the position, and the values of the dependencies `num_deps` from
+ * `dep_begin` in the dependencies of the program): the matching from the
+ * location depends on nothing else.
  *
  * The memo table records how the matching from a key went, when it is
  * known: it failed there, it failed below the beginning of the `i`-th
@@ -432,6 +438,61 @@ typedef struct {
   uint32_t search_start;
 } ink_nfa_t;
 
+/** The flags of an absence operator (`ink_absence_t`). */
+typedef enum {
+  /** Its contents X are read backward (it is in a lookbehind). */
+  INK_ABSENCE_BACKWARD = 1U << 0,
+  /** X has automata, by which the DFAs find the nearest ends. */
+  INK_ABSENCE_DFA = 1U << 1,
+  /**
+   * The nearest end from a position depends on nothing else: X reads no
+   * groups (by a back reference or a condition), nor where the matching
+   * began (`\G`), and makes no call.
+   */
+  INK_ABSENCE_REUSABLE = 1U << 2,
+} ink_absence_flag_t;
+
+/**
+ * How the matching finds the nearest end of the shortest match of an absence
+ * operator `(?~X)` from a position (`.*?X`, see SHORTEST_MATCH_BEGIN) while it
+ * uses the memo table: the keys of the loop of its ranges depend on it
+ * (`INK_MEMO_DEP_NEAREST_END`), and it is kept for the positions in a table of
+ * the matching state, separate from the memo table.
+ *
+ * With the automata of X (`INK_ABSENCE_DFA`), in those of the program of the
+ * absence operators (`absences_program` of `ink_program_t`), the DFAs find the
+ * nearest end N from a position p: the search from p (the lazy loop over the
+ * characters before X, from `search`) stops at the first end of a match of X,
+ * and the search back from N (from `start`, in the other direction) stops at
+ * the first beginning A of a match of X that ends at N, the last one. The
+ * positions from p to A have the nearest end N, and those after A a farther
+ * one: the table is filled from where the search began in turn, the next
+ * position after A each time (one with no match of X after it has none). So
+ * the DFAs read each position a number of times bounded by the states of the
+ * NFA of X: once from p to A over it, and the matches of X that they found
+ * over it begin at different positions, and are in different states there
+ * (or one would end where another does, and begin after it). X read backward
+ * (in a lookbehind) is read by the reverse NFA from `search`, and A by the
+ * NFA from `start`; and as the matching tries the positions forward while it
+ * reads backward, the table is filled at once, from the end of the string,
+ * the first time a nearest end is needed.
+ *
+ * Without them, or where the DFAs give up, the shortest match finds the
+ * nearest end, which is kept for the position if it depends on nothing else
+ * (`INK_ABSENCE_REUSABLE`).
+ */
+typedef struct {
+  /** `ink_absence_flag_t`. */
+  uint32_t flags;
+  /**
+   * The state of the search for the nearest end (in the NFA if X is read
+   * forward, in the reverse NFA if it is read backward), and the state from
+   * which the search back reads X from the end (in the other one).
+   */
+  uint32_t search;
+  uint32_t start;
+} ink_absence_t;
+
 /** The most classes of an alphabet (`ink_alphabet_t`). */
 #define INK_MAX_CLASSES 1024
 
@@ -517,6 +578,16 @@ typedef struct {
   ink_nfa_t nfa;
   ink_nfa_t reverse_nfa;
   ink_alphabet_t alphabet;
+  /**
+   * The absence operators (`num_shortest_matches` of them, or NULL for none
+   * with flags), and the automata of their contents: the NFA of those read
+   * forward, the reverse NFA of those read backward (their `start` and
+   * `search_start` are not read), and their alphabet (none with no classes).
+   */
+  const ink_absence_t* absences;
+  ink_nfa_t absences_nfa;
+  ink_nfa_t absences_reverse_nfa;
+  ink_alphabet_t absences_alphabet;
   /**
    * The limits of the matchings by the program (copied), which a matching
    * state may replace with its own: NULL for `nk_match_limits_default()`.
@@ -677,6 +748,15 @@ typedef struct ink_program {
   /** The limits and the options of the matchings by the program (see `ink_program_desc_t`). */
   nk_match_limits_t match_limits;
   nk_match_options_t match_options;
+  /** The absence operators (`num_shortest_matches` of them). */
+  ink_absence_t* absences;
+  /**
+   * The program of the automata of the absence operators (see
+   * `ink_absence_t`), of the sets and the strings of this one, with no
+   * instruction but FAIL; or NULL if none has automata. It is freed with this
+   * one.
+   */
+  struct ink_program* absences_program;
   /**
    * A hash of the parts of the program that its automata read, which tells
    * it from another program made at its address after it was freed.
@@ -816,6 +896,14 @@ void ink_matching_state_set_memo_mode(ink_matching_state_t* state, ink_memo_mode
  * the length of the string, up to a factor).
  */
 size_t ink_matching_state_memo_visits(const ink_matching_state_t* state);
+
+/**
+ * The bytes that the DFAs of the absence operators read to find the nearest
+ * ends of their shortest matches (see `ink_absence_t`), since the last search
+ * of the state that did not keep them (for the tests: they read each position
+ * a number of times bounded by the states of the NFA of the contents).
+ */
+size_t ink_matching_state_absence_reads(const ink_matching_state_t* state);
 
 /**
  * How the matchings by a state run. Where the virtual machine would run a

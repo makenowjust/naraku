@@ -27,7 +27,7 @@ Defined in `ext/naraku/engine.c` (`program_dfa_p`).
 encoding
 ```
 
-(No description.)
+The encoding of the program (a [`Naraku::Encoding`](Encoding.md)).
 
 Defined in `ext/naraku/engine.c` (`program_encoding`).
 
@@ -124,6 +124,5 @@ Defined in `ext/naraku/engine.c` (`program_search_again`).
 
 ## Without a description
 
-- `#encoding`
 - `#linear_time?`
 

@@ -245,8 +245,10 @@ typedef enum {
   INK_OP_NEG_LOOK_END = 55,
   // SHORTEST_MATCH_BEGIN shortest_match (shortest_match), after (label):
   // Begins a shortest match: records the position and the height of the
-  // stack of the choices, with no end found, and pushes a choice of `after`,
-  // at the current position.
+  // stack of the choices. If the nearest end from the position is known
+  // (while the memo table is used), records it and moves to `after`;
+  // otherwise records no end found, and pushes a choice of `after`, at the
+  // current position.
   INK_OP_SHORTEST_MATCH_BEGIN = 56,
   // SHORTEST_MATCH_FROM shortest_match (shortest_match): X is read from the
   // current position: fails unless the position is nearer than the nearest
@@ -260,13 +262,15 @@ typedef enum {
   INK_OP_SHORTEST_MATCH_END = 58,
   // BEFORE_SHORTEST_MATCH shortest_match (shortest_match): Fails unless the
   // current position is nearer than the nearest end that the shortest match
-  // found (any position is if it found none).
+  // found (any position is if it found none). Where the shortest match
+  // began, keeps the nearest end for the position (while the memo table is
+  // used).
   INK_OP_BEFORE_SHORTEST_MATCH = 59,
   // LOOP_BEFORE_SHORTEST_MATCH shortest_match (shortest_match), peek (peek):
   // The head of the greedy loop of the ranges, whose iteration reads a
   // character to a position nearer than the nearest end that the shortest
   // match found, and whose exit is the next instruction: as LOOP_SET, with
-  // any character for those of the set, and without the memo table.
+  // any character for those of the set.
   INK_OP_LOOP_BEFORE_SHORTEST_MATCH = 60,
   // CALL target (label): Calls the subexpression at `target`: enters the
   // depth one deeper, to return to the next instruction.

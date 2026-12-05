@@ -479,6 +479,7 @@ module Naraku
         within(:shortest_match, block, index) do
           x = @ir.new_block
           step = @ir.new_block
+          @ir.shortest_match_contents[index] = [x, @dir == :backward]
           @ir.add_op(head, [:shortest_match_from, index])
           @ir.terminate(head, [:split, [x, step]])
           @ir.terminate(read(step, :any), [:goto, head])
@@ -490,13 +491,13 @@ module Naraku
 
       # The greedy loop of a character of the ranges of an absence operator,
       # each of whose iterations ends before the end of the shortest match
-      # `shortest_match`.
+      # `shortest_match` (the data of the region of the loop).
       def absence_ranges(block, shortest_match)
         head = @ir.new_block
         @ir.terminate(block, [:goto, head])
         body = @ir.new_block
         exit = @ir.new_block
-        within(:loop, head, nil) do
+        within(:loop, head, shortest_match) do
           read(body, :any)
           @ir.add_op(body, [:before_shortest_match, shortest_match])
           @ir.terminate(body, [:goto, head])

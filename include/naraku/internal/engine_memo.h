@@ -181,7 +181,8 @@ void ink_memo_commit(ink_matching_state_t* state, size_t height, uint32_t atomic
 
 /**
  * Reaches the key of the memo location `m` at `pos` (by the registers of the
- * repetitions and the groups of the current frame), where the stack of the
+ * repetitions and the groups of the current frame, and the nearest ends of
+ * its shortest matches, `nearest_stride` apart), where the stack of the
  * choices is at `height` (the choices of the matching from the key are
  * pushed above it), and the trail at `trail`: finds its value (`*value`; and
  * its groups, from `replay` in the values of the memo table), or records it
@@ -195,11 +196,55 @@ ink_memo_result_t ink_memo_visit(
   const size_t* loop_pos,
   const size_t* caps,
   const size_t* starts,
+  const size_t* nearest,
+  size_t nearest_stride,
   size_t pos,
   size_t height,
   size_t trail,
   uint32_t* value,
   nk_error_t* err
 );
+
+/** Frees the tables of the absence operators of `state` and their DFAs. */
+void ink_absences_free(ink_matching_state_t* state);
+
+/**
+ * Makes the tables of the absence operators ready for a search by `prog` on
+ * `str` from `start`: keeps those of the last search if `again` and it was on
+ * the same string by the same program, or makes them again (see
+ * `ink_absence_t`).
+ */
+void ink_absences_begin_search(
+  ink_matching_state_t* state,
+  const ink_program_t* prog,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  bool again
+);
+
+/**
+ * The nearest end of the shortest match of the absence operator `k` of `prog`
+ * from `pos` (a position, or `INK_UNSET` for none), in `*end`, if it is known,
+ * or found by the DFAs (see `ink_absence_t`); false otherwise. Sets `*err` on
+ * an error.
+ */
+bool ink_absence_nearest(
+  ink_matching_state_t* state,
+  const ink_program_t* prog,
+  uint32_t k,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t* end,
+  nk_error_t* err
+);
+
+/**
+ * Keeps the nearest end `end` that the shortest match of the absence
+ * operator `k` of `prog` found from `pos`, if it depends on nothing else
+ * (`INK_ABSENCE_REUSABLE`).
+ */
+nk_error_t ink_absence_keep(ink_matching_state_t* state, const ink_program_t* prog, uint32_t k, size_t pos, size_t end);
 
 #endif

@@ -147,21 +147,39 @@ module Naraku
     # lookaround and deeper, are set again before the matching after the
     # lookaround reads them.
     #
-    # A pattern with an absence operator (anywhere: in a lookaround, in a
-    # subroutine, read forward or backward) has no memo locations. In the
-    # other patterns, a location is not memoized in a subroutine (of a call
-    # that recurses: the others are expanded, see `InlinedCalls`) out of the
-    # lookarounds in it: the matching from it returns to the caller, whose
-    # frame and place the keys do not tell. In a lookaround in a subroutine,
-    # the matching from a location ends at the end of the lookaround, before
-    # the subroutine returns, and reads the registers of the frame of the
-    # call as the matching at the top level reads its own: the location is
-    # memoized there, as in a lookaround whose contents make calls. A location
-    # is not memoized in a pattern that reads the groups at a depth of the
-    # calls (a back reference or a condition with a level), which the keys do
-    # not tell; nor if its keys depend on the values of more than
-    # `MAX_GROUPS_OF_LOCATION` groups (where a group was entered counts as
-    # one more).
+    # No location is memoized in the shortest match of an absence operator
+    # `(?~X)` (in X, or in the loop that reads X from each position in turn,
+    # also in a lookaround or another structure there): the matching there
+    # records the nearest end of a match of X in the registers of the shortest
+    # match, which are not in the trail, and cuts the choices of the shortest
+    # match where X matches the empty string. The matching from a location
+    # before the shortest match goes through it all, and fails back to the
+    # ranges with the registers as at its beginning, but those of the shortest
+    # match: the nearest end, which depends on the position and the groups
+    # that X reads (as those of a back reference, the keys of the location
+    # depend on their values), and the others, which it sets before they are
+    # read. The ranges are a loop of a character whose iterations stay nearer
+    # than the nearest end (by the distances from where the shortest match
+    # began, on the side of the matching: nearer is before it, or after it
+    # backward), the only register of the shortest match that the matching
+    # from the head of the loop reads before it begins the shortest match
+    # again: the keys of the head also depend on the nearest end
+    # (`NEAREST_END`, a value of the key, as those of a group). Where the
+    # matching finds the nearest end does not change it, nor these keys.
+    #
+    # A location is not memoized in a subroutine (of a call that recurses: the
+    # others are expanded, see `InlinedCalls`) out of the lookarounds in it:
+    # the matching from it returns to the caller, whose frame and place the
+    # keys do not tell. In a lookaround in a subroutine, the matching from a
+    # location ends at the end of the lookaround, before the subroutine
+    # returns, and reads the registers of the frame of the call as the
+    # matching at the top level reads its own: the location is memoized there,
+    # as in a lookaround whose contents make calls. A location is not memoized
+    # in a pattern that reads the groups at a depth of the calls (a back
+    # reference or a condition with a level), which the keys do not tell; nor
+    # if its keys depend on the values of more than `MAX_GROUPS_OF_LOCATION`
+    # groups (where a group was entered counts as one more, and so does the
+    # nearest end of a shortest match).
     class MemoLocations # :nodoc:
       # The kinds of the dependencies (`ink_memo_dep_kind_t`).
       COUNT = 0
@@ -173,6 +191,7 @@ module Naraku
       GROUP_EMPTY = 6
       GROUP_SET = 7
       GROUP_ENTERED = 8
+      NEAREST_END = 9
 
       # The kinds of the dependencies that make the keys of a location `radix`
       # times as many: the number of the iterations, and the bits (`radix` 2).
@@ -191,7 +210,7 @@ module Naraku
 
       # The most groups that the keys of a location depend on by their values
       # (`INK_MEMO_MAX_GROUPS`), with one more for each where a group was
-      # entered.
+      # entered, and for the nearest end of a shortest match.
       MAX_GROUPS_OF_LOCATION = 16
 
       # The back references, by the kinds of their operations.
@@ -229,9 +248,13 @@ module Naraku
         # indices.
         @atomic_regions = {}
         @look_regions = {}
+        # The heads of the loops of the ranges of the absence operators, and
+        # their shortest matches.
+        @range_heads = {}
         ir.regions.each_with_index do |region, i|
           @atomic_regions[region.data] = i if region.kind == :atomic
           @look_regions[region.data] = i if region.kind == :lookaround
+          @range_heads[region.entry] = region.data if region.kind == :loop && region.data
         end
       end
 
@@ -255,9 +278,9 @@ module Naraku
 
       # The dependencies of each memo location (`[kind, index, radix]`), its
       # lookaround (or `nil`), and whether its record has the groups set, by
-      # its block (of `places`): none in a pattern with an absence operator.
+      # its block (of `places`).
       def locations
-        return {} if @ir.num_shortest_matches.positive? || reads_levels?
+        return {} if reads_levels?
 
         reads = groups_read
         tested = groups_tested
@@ -265,6 +288,8 @@ module Naraku
         forward = groups_set_forward
         called = groups_set_in_subroutines
         places.each_key.with_object({}) do |i, result|
+          next if in_shortest_match?(i)
+
           term = @ir.blocks[i].term
           head = term[0] == :repeat ? term[1] : nil
           location = location_of(start_region(i), head)
@@ -273,16 +298,19 @@ module Naraku
           values = reads[i] | (compared[i] & ~forward)
           groups = numbers_of(values)
           entered = numbers_of(values & called & groups_open(i))
-          next if groups.size + entered.size > MAX_GROUPS_OF_LOCATION
+          nearest = @range_heads.key?(i) ? [[NEAREST_END, @range_heads[i], 0]] : []
+          next if groups.size + entered.size + nearest.size > MAX_GROUPS_OF_LOCATION
 
           deps = location[0]
           deps.concat(numbers_of(compared[i] & forward & ~values).map { [GROUP_EMPTY, it, 2] })
           deps.concat(numbers_of(tested[i] & ~values).map { [GROUP_SET, it, 2] })
-          count_left(deps, head) if location[1].nil? && groups.empty? && deps.none? { it[0] == ATOMIC }
+          by_values = !groups.empty? || !nearest.empty?
+          count_left(deps, head) if location[1].nil? && !by_values && deps.none? { it[0] == ATOMIC }
           next unless MemoLocations.keys(deps, location[1], @ir.repeats) <= MAX_KEYS_OF_LOCATION
 
           deps.concat(groups.map { [GROUP, it, 0] })
           deps.concat(entered.map { [GROUP_ENTERED, it, 0] })
+          deps.concat(nearest)
           result[i] = location
         end
       end
@@ -338,6 +366,15 @@ module Naraku
         term = block.term
         sure[i] = block.ops.all? { SURE_OPS.include?(it[0]) } &&
                   (term[0] == :match || (term[0] == :goto && sure_to_match?(term[1], sure)))
+      end
+
+      # Whether the block `i` is in the shortest match of an absence operator
+      # (in X, or the loop that reads X from each position in turn), around it
+      # or in a lookaround or another structure in it.
+      def in_shortest_match?(i)
+        region = start_region(i)
+        region = @ir.regions[region].parent while region && @ir.regions[region].kind != :shortest_match
+        !region.nil?
       end
 
       # The region where the block `i` begins: that of its terminator, before

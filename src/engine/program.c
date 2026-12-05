@@ -477,15 +477,17 @@ static bool program_valid(const ink_program_t* prog) {
 }
 
 // Whether the memo locations of `prog` are valid: each is MEMO or the head of
-// a loop that visits the memo table (LOOP_SET, LOOP_PEEK, REPEAT_GREEDY or
-// REPEAT_LAZY), at most one location for each, its dependencies are in the
+// a loop that visits the memo table (LOOP_SET, LOOP_BEFORE_SHORTEST_MATCH,
+// LOOP_PEEK, REPEAT_GREEDY or REPEAT_LAZY), at most one location for each,
+// its dependencies are in the
 // dependencies of the program, on the repetitions of the program (those that
 // check their iterations for the dependencies on emptiness; at most one
 // dependency on the iterations left, of a repetition whose upper bound is
 // above its lower bound, with the keys of the numbers under the lower bound
 // or none, at a location out of the atomic groups and the lookarounds,
 // without groups), on its atomic groups and on its groups (at most
-// `INK_MEMO_MAX_GROUPS` by their values, and any number by a bit each), its
+// `INK_MEMO_MAX_GROUPS` by their values with the nearest ends of the shortest
+// matches, and any number by a bit each), its
 // end of a lookaround is LOOK_END or NEG_LOOK_END (LOOK_END if the groups set
 // are recorded), and the number of the keys of all the locations is at most
 // `INK_MEMO_MAX_KEYS`. Sets
@@ -509,8 +511,8 @@ static bool memo_locations_valid(ink_program_t* prog) {
     }
     uint32_t op = prog->insns[loc->pc].op;
     if (
-      op != INK_OP_MEMO && op != INK_OP_LOOP_PEEK && op != INK_OP_LOOP_SET && op != INK_OP_REPEAT_GREEDY &&
-      op != INK_OP_REPEAT_LAZY
+      op != INK_OP_MEMO && op != INK_OP_LOOP_PEEK && op != INK_OP_LOOP_SET && op != INK_OP_LOOP_BEFORE_SHORTEST_MATCH &&
+      op != INK_OP_REPEAT_GREEDY && op != INK_OP_REPEAT_LAZY
     ) {
       return false;
     }
@@ -559,6 +561,13 @@ static bool memo_locations_valid(ink_program_t* prog) {
       }
       if (dep->kind == INK_MEMO_DEP_GROUP || dep->kind == INK_MEMO_DEP_GROUP_ENTERED) {
         if (dep->index > prog->num_captures || groups == INK_MEMO_MAX_GROUPS) {
+          return false;
+        }
+        groups++;
+        continue;
+      }
+      if (dep->kind == INK_MEMO_DEP_NEAREST_END) {
+        if (dep->index >= prog->num_shortest_matches || groups == INK_MEMO_MAX_GROUPS) {
           return false;
         }
         groups++;
@@ -725,12 +734,67 @@ static void set_ascii_bitmap(ink_code_set_t* set) {
   }
 }
 
+// Makes the program of the automata of the absence operators of `prog` (see
+// `ink_absence_t`) from `desc`, if one has them: its sets and its strings are
+// those of `prog`, and its instructions FAIL. The flags of the absence
+// operators are known, and the states where their searches begin are in its
+// automata.
+static nk_error_t new_absences_program(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_t* prog) {
+  bool any = false;
+  for (size_t i = 0; i < prog->num_shortest_matches; i++) {
+    any = any || (prog->absences[i].flags & INK_ABSENCE_DFA) != 0;
+    if ((prog->absences[i].flags & ~(uint32_t)(INK_ABSENCE_BACKWARD | INK_ABSENCE_DFA | INK_ABSENCE_REUSABLE)) != 0) {
+      return NK_ERR_INVALID_PROGRAM;
+    }
+  }
+  if (!any) {
+    return desc->absences_alphabet.num_classes == 0 ? NK_SUCCESS : NK_ERR_INVALID_PROGRAM;
+  }
+  const ink_insn_t fail = {.op = INK_OP_FAIL};
+  ink_program_desc_t automata = {
+    .insns = &fail,
+    .num_insns = 1,
+    .strs = desc->strs,
+    .num_strs = desc->num_strs,
+    .sets = desc->sets,
+    .num_sets = desc->num_sets,
+    .num_captures = desc->num_captures,
+    .nfa = desc->absences_nfa,
+    .reverse_nfa = desc->absences_reverse_nfa,
+    .alphabet = desc->absences_alphabet,
+  };
+  automata.nfa.start = 0;
+  automata.nfa.search_start = 0;
+  automata.reverse_nfa.start = 0;
+  automata.reverse_nfa.search_start = 0;
+  ink_program_t* sub;
+  nk_error_t err = ink_program_new(enc, &automata, &sub);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  for (size_t i = 0; i < prog->num_shortest_matches; i++) {
+    const ink_absence_t* a = &prog->absences[i];
+    bool backward = (a->flags & INK_ABSENCE_BACKWARD) != 0;
+    if (
+      (a->flags & INK_ABSENCE_DFA) != 0 &&
+      (sub->alphabet.num_classes == 0 || a->search >= (backward ? sub->reverse_nfa : sub->nfa).num_states ||
+       a->start >= (backward ? sub->nfa : sub->reverse_nfa).num_states)
+    ) {
+      ink_program_free(sub);
+      return NK_ERR_INVALID_PROGRAM;
+    }
+  }
+  prog->absences_program = sub;
+  return NK_SUCCESS;
+}
+
 nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_t** out) {
   *out = NULL;
   size_t size = sizeof(ink_program_t);
   size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, group_lists_at, repeats_at, bytes_at, codes_at, nums_at,
     ranges_at, memo_locations_at, memo_deps_at, memo_of_pc_at, memo_bases_at, memo_value_bits_at,
-    memo_location_groups_at, memo_plain_keys_at, memo_strides_at, nfa_at, reverse_nfa_at, alphabet_at, class_codes_at;
+    memo_location_groups_at, memo_plain_keys_at, memo_strides_at, nfa_at, reverse_nfa_at, alphabet_at, class_codes_at,
+    absences_at;
   size_t total_bytes = 0;
   size_t total_codes = 0;
   size_t total_nums = 0;
@@ -776,6 +840,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     !reserve(&size, desc->num_memo_locations, sizeof(uint32_t), ALIGN, &memo_location_groups_at) ||
     !reserve(&size, desc->num_memo_locations, sizeof(size_t), ALIGN, &memo_plain_keys_at) ||
     !reserve(&size, desc->num_memo_deps, sizeof(size_t), ALIGN, &memo_strides_at) ||
+    !reserve(&size, desc->num_shortest_matches, sizeof(ink_absence_t), ALIGN, &absences_at) ||
     !reserve(&size, desc->nfa.num_states, sizeof(ink_nfa_state_t), ALIGN, &nfa_at) ||
     !reserve(&size, desc->reverse_nfa.num_states, sizeof(ink_nfa_state_t), ALIGN, &reverse_nfa_at) ||
     desc->alphabet.num_ranges > SIZE_MAX / 3 ||
@@ -829,6 +894,8 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->memo_location_groups = (uint32_t*)(void*)(block + memo_location_groups_at);
   prog->memo_plain_keys = (size_t*)(void*)(block + memo_plain_keys_at);
   prog->memo_strides = (size_t*)(void*)(block + memo_strides_at);
+  prog->absences = (ink_absence_t*)(void*)(block + absences_at);
+  prog->absences_program = NULL;
   prog->memo_keys = 0;
   prog->memo_all_keys = 0;
   prog->memo_countdown_keys = 0;
@@ -897,6 +964,9 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   if (desc->num_memo_deps > 0) {
     memcpy(prog->memo_deps, desc->memo_deps, desc->num_memo_deps * sizeof(ink_memo_dep_t));
   }
+  for (size_t i = 0; i < desc->num_shortest_matches; i++) {
+    prog->absences[i] = desc->absences != NULL ? desc->absences[i] : (ink_absence_t){.flags = 0};
+  }
   ink_nfa_state_t* nfa_states = (ink_nfa_state_t*)(void*)(block + nfa_at);
   ink_nfa_state_t* reverse_nfa_states = (ink_nfa_state_t*)(void*)(block + reverse_nfa_at);
   if (desc->nfa.num_states > 0) {
@@ -923,6 +993,11 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   ) {
     NARAKU_XFREE_SIZED(prog, size);
     return NK_ERR_INVALID_PROGRAM;
+  }
+  nk_error_t err = new_absences_program(enc, desc, prog);
+  if (err != NK_SUCCESS) {
+    NARAKU_XFREE_SIZED(prog, size);
+    return err;
   }
   set_prefilter_tables(prog);
   set_classes(prog);
@@ -968,6 +1043,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
 
 void ink_program_free(ink_program_t* prog) {
   if (prog != NULL) {
+    ink_program_free(prog->absences_program);
     NARAKU_XFREE_SIZED(prog, prog->size);
   }
 }

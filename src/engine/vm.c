@@ -793,6 +793,8 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
                     FRAME(loop_pos),
                     caps,
                     FRAME(starts),
+                    FRAME(shortest_matches) + SHORTEST_NEAREST,
+                    SHORTEST_REGS,
                     end,
                     ctop,
                     ttop,
@@ -1309,12 +1311,28 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 #define SHORTEST_NEARER(a, p) \
   ((a)[SHORTEST_NEAREST] == INK_UNSET || SHORTEST_DISTANCE(a, p) < SHORTEST_DISTANCE(a, (a)[SHORTEST_NEAREST]))
 
+  // While the memo table is used, the nearest end from the position may be
+  // known (`ink_absence_nearest`): the shortest match would find it, and fail
+  // to `after` with the registers as they are but those of the shortest
+  // match.
   INSN(SHORTEST_MATCH_BEGIN) {
     size_t* a = SHORTEST_REGS_OF(SHORTEST_MATCH_BEGIN);
     a[SHORTEST_BEGAN] = pos;
     a[SHORTEST_FROM] = pos;
-    a[SHORTEST_NEAREST] = INK_UNSET;
     a[SHORTEST_HEIGHT] = ctop;
+    if (UNLIKELY(memo_on)) {
+      size_t nearest;
+      if (ink_absence_nearest(st, prog, ARG(SHORTEST_MATCH_BEGIN, SHORTEST_MATCH), str, len, pos, &nearest, &err)) {
+        a[SHORTEST_NEAREST] = nearest;
+        TICK();
+        pc = insns + ARG(SHORTEST_MATCH_BEGIN, AFTER);
+        DISPATCH();
+      }
+      if (err != NK_SUCCESS) {
+        goto error;
+      }
+    }
+    a[SHORTEST_NEAREST] = INK_UNSET;
     PUSH_CHOICE(ARG(SHORTEST_MATCH_BEGIN, AFTER), pos);
     NEXT();
   }
@@ -1339,17 +1357,29 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     goto fail;
   }
 
+  // Where the shortest match began (after it, the first instruction), the
+  // nearest end that it found is kept for the position while the memo table
+  // is used.
   INSN(BEFORE_SHORTEST_MATCH) {
     size_t* a = SHORTEST_REGS_OF(BEFORE_SHORTEST_MATCH);
+    if (UNLIKELY(memo_on) && pos == a[SHORTEST_BEGAN]) {
+      err = ink_absence_keep(st, prog, ARG(BEFORE_SHORTEST_MATCH, SHORTEST_MATCH), pos, a[SHORTEST_NEAREST]);
+      if (err != NK_SUCCESS) {
+        goto error;
+      }
+    }
     if (!SHORTEST_NEARER(a, pos)) {
       goto fail;
     }
     NEXT();
   }
 
-  // As LOOP_SET, without the memo table: a run of the valid characters that
-  // end nearer than the nearest end, or an invalid character.
+  // As LOOP_SET: a run of the valid characters that end nearer than the
+  // nearest end, or an invalid character, and a character at a time at a
+  // memo location while the memo table is used (its keys depend on the
+  // nearest end, and wait for their choices).
   INSN(LOOP_BEFORE_SHORTEST_MATCH) {
+    MEMO_VISIT();
     size_t* a = SHORTEST_REGS_OF(LOOP_BEFORE_SHORTEST_MATCH);
     const uint8_t* table = prog->strs[ARG(LOOP_BEFORE_SHORTEST_MATCH, PEEK)].bytes;
     uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
@@ -1358,7 +1388,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       bool valid;
       ink_read_char_valid(s, ascii, str, len, pos, &clen, &valid);
       if (SHORTEST_NEARER(a, pos + clen)) {
-        if (valid) {
+        if (valid && (!UNLIKELY(memo_on) || prog->memo_of_pc[pc - insns] == INK_NO_MEMO)) {
           TICK();
           size_t end = pos + clen;
           size_t exits = (ways & 2) != 0;
@@ -1375,6 +1405,12 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
             ink_read_char_valid(s, ascii, str, len, end, &next_len, &next_valid);
             if (!next_valid || !SHORTEST_NEARER(a, end + next_len)) {
               break;
+            }
+            if (!UNLIKELY(memo_on)) {
+              if (memo_countdown == 0) {
+                break;
+              }
+              memo_countdown--;
             }
             TICK();
             if ((next_ways & 2) != 0) {
@@ -1781,8 +1817,23 @@ memo_visit:
       DISPATCH();
     }
     uint32_t v;
-    switch (
-      ink_memo_visit(st, prog, m, FRAME(counts), FRAME(loop_pos), caps, FRAME(starts), pos, ctop, ttop, &v, &err)) {
+    const size_t* nearest = FRAME(shortest_matches) + SHORTEST_NEAREST;
+    switch (ink_memo_visit(
+      st,
+      prog,
+      m,
+      FRAME(counts),
+      FRAME(loop_pos),
+      caps,
+      FRAME(starts),
+      nearest,
+      SHORTEST_REGS,
+      pos,
+      ctop,
+      ttop,
+      &v,
+      &err
+    )) {
       case INK_MEMO_HIT:
       {
         memo_countdown = 0;
@@ -1964,6 +2015,9 @@ nk_error_t ink_vm_match_at(
     return err;
   }
   ink_memo_begin_search(state, prog, str, len, pos, begin_of_matching, false);
+  if (prog->num_shortest_matches > 0) {
+    ink_absences_begin_search(state, prog, str, len, pos, false);
+  }
   run_result_t result;
   size_t at;
   err = run(prog, state, &layout, str, len, pos, begin_of_matching, NULL, &at, &result);
@@ -2002,6 +2056,9 @@ nk_error_t ink_vm_search(
   run_result_t result = RUN_NO_MATCH;
   size_t at;
   if (first != SIZE_MAX) {
+    if (prog->num_shortest_matches > 0) {
+      ink_absences_begin_search(state, prog, str, len, first, again);
+    }
     err = run(prog, state, &layout, str, len, first, begin_of_matching, &cursor, &at, &result);
   } else {
     err = cursor.err;

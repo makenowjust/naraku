@@ -36,6 +36,16 @@ module Naraku
       IR_OPS = %i[str set any any_but_newline str_fold assert peek word_boundary not_word_boundary capture_begin
                   capture_end keep repeat_init].freeze
 
+      # Those of the contents of an absence operator read backward (in a
+      # lookbehind), whose automaton reads the string backward.
+      BACKWARD_OPS = %i[str_back set_back any_back any_but_newline_back assert peek word_boundary not_word_boundary
+                        capture_begin capture_end_back keep repeat_init].freeze
+
+      # The flags of the automata of an absence operator (`ink_absence_flag_t`).
+      ABSENCE_BACKWARD = 1
+      ABSENCE_DFA = 2
+      ABSENCE_REUSABLE = 4
+
       # A construction that the NFA does not have.
       class Unsupported < StandardError; end
 
@@ -47,6 +57,10 @@ module Naraku
         @enc = enc
         @max_states = max_nfa_size / Program::NFA_STATE_SIZE
         @too_large = false
+        # The shortest match whose contents X the automaton is of (its end is
+        # the match), and whether X is read backward; `nil` for the pattern.
+        @absence = nil
+        @backward = false
       end
 
       # `[states, start, search_start, reverse_states, reverse_start,
@@ -56,8 +70,8 @@ module Naraku
       # states if the pattern has `\G` or it would be larger than the limit;
       # the alphabet is nil if it would have too many classes.
       def to_a
-        check_constructions
-        states, start = unfold_loops(*forward)
+        check_constructions(0)
+        states, start = unfold_loops(*forward(0))
         reverse_states, reverse_start = reverse_of(states, start)
         search_start = states.size
         any = @ir.set([[0, MAX_CODE]])
@@ -76,23 +90,118 @@ module Naraku
       # NFA does not have.
       def too_large? = @too_large
 
+      # The automata of the contents X of the absence operators, by which the
+      # DFAs find the nearest end of a shortest match (see `ink_absence_t`):
+      # `[absences, states, reverse_states, alphabet]`, the states of all of
+      # them that read forward and those that read backward, their alphabet,
+      # and for each shortest match, its flags (`ABSENCE_*`) and the states
+      # where the searches begin: the search for the nearest end (in the
+      # direction of X, from a position, a lazy loop over the characters
+      # before X), and the one for where the matches of X that end there begin
+      # (in the other direction, from the end), in a row. A shortest match has
+      # no automata if X has a construction that the NFA does not have or
+      # `\G`, or if they would be larger than the limit of the NFA with those
+      # before it; the alphabet is nil if none has (or it would have too many
+      # classes, and then none has).
+      def absences
+        forward_states = []
+        backward_states = []
+        absences = @ir.shortest_match_contents.each_with_index.flat_map do |(entry, backward), index|
+          flags = (backward ? ABSENCE_BACKWARD : 0) | (reusable?(entry, index) ? ABSENCE_REUSABLE : 0)
+          automata = absence_automata(entry, index, backward, @max_states - forward_states.size - backward_states.size)
+          next [flags, 0, 0] unless automata
+
+          along, against = backward ? [backward_states, forward_states] : [forward_states, backward_states]
+          [flags | ABSENCE_DFA, append(along, *automata[0]), append(against, *automata[1])]
+        end
+        alphabet = forward_states.empty? ? nil : Alphabet.new(@ir, forward_states + backward_states).to_a
+        unless alphabet
+          absences = absences.each_slice(3).flat_map { |flags, _, _| [flags & ~ABSENCE_DFA, 0, 0] }
+          forward_states = backward_states = []
+        end
+        [absences, encode(forward_states), encode(backward_states), alphabet]
+      end
+
       private
 
-      # Raises `Unsupported` if a block that the pattern reaches has an
-      # operation or a terminator that the NFA does not have, or is the head
-      # of a repetition that checks whether its iterations are empty and sets
-      # a group: before the states are made, so that such a pattern is not
-      # taken as too large.
-      def check_constructions
+      # Whether the nearest end of the shortest match `index` of an absence
+      # operator, whose contents X begin at `entry`, depends only on the
+      # position: X reads no groups (by a back reference or a condition),
+      # neither where the matching began (`\G`), and makes no call.
+      def reusable?(entry, index)
+        seen = { entry => true }
+        pending = [entry]
+        until pending.empty?
+          block = @ir.blocks[pending.pop]
+          return false if block.ops.any? { it[0].start_with?('back_ref') || it == %i[assert begin_matching] }
+          return false if %i[if_set if_set_level call].include?(block.term[0])
+          next if block.term == [:shortest_match_end, index]
+
+          @ir.successors(block.term).each do |s|
+            pending << s unless seen[s]
+            seen[s] = true
+          end
+        end
+        true
+      end
+
+      # The automata of X of the shortest match `index` that begins at
+      # `entry` (read backward if `backward`), of at most `room` states: the
+      # one that reads in the direction of X with the lazy loop of the search
+      # before it, and the reversed one, each `[states, root]`; or nil.
+      def absence_automata(entry, index, backward, room)
+        max_states = @max_states
+        @absence = index
+        @backward = backward
+        @max_states = room
+        check_constructions(entry)
+        states, start = unfold_loops(*forward(entry))
+        raise Unsupported, 'where the matching began' if states.any? { it[0] == :begin_matching }
+
+        reversed, reversed_start = reverse(states, start)
+        any = @ir.set([[0, MAX_CODE]])
+        search = states.size
+        states += [[:split, 0, start, search + 1], [:set, any, search, 0]]
+        raise TooLarge if states.size + reversed.size > room
+
+        [[states, search], [reversed, reversed_start]]
+      rescue Unsupported
+        nil
+      ensure
+        @absence = nil
+        @backward = false
+        @max_states = max_states
+      end
+
+      # Appends the states `states` to `all`, renumbered after those there:
+      # returns where `root` of them is.
+      def append(all, states, root)
+        offset = all.size
+        states.each do |op, arg, nxt, alt|
+          succ = successors([op, arg, nxt, alt])
+          all << [op, arg, succ.empty? ? 0 : nxt + offset, succ.size == 2 ? alt + offset : 0]
+        end
+        root + offset
+      end
+
+      # Raises `Unsupported` if a block that the pattern reaches from `entry`
+      # has an operation or a terminator that the NFA does not have, or is the
+      # head of a repetition that checks whether its iterations are empty and
+      # sets a group: before the states are made, so that such a pattern is
+      # not taken as too large.
+      def check_constructions(entry)
+        ops = @backward ? BACKWARD_OPS : IR_OPS
         seen = {}
-        queue = [0]
+        queue = [entry]
         until queue.empty?
           block = queue.shift
           next if seen[block]
 
           seen[block] = true
-          @ir.blocks[block].ops.each { raise Unsupported, it[0].to_s unless IR_OPS.include?(it[0]) }
+          @ir.blocks[block].ops.each { raise Unsupported, it[0].to_s unless ops.include?(it[0]) }
           term = @ir.blocks[block].term
+          next if absence_end?(term)
+
           case term[0]
           when :goto then queue << term[1]
           when :split then queue.concat(term[1])
@@ -120,16 +229,22 @@ module Naraku
 
       def encode(states) = states.flat_map { |op, arg, nxt, alt| [OPS.fetch(op), arg, nxt, alt] }
 
-      # The states of the NFA (each `[op, arg, next, alt]`, with GOTO,
-      # LOOP_ENTER and LOOP_END), and the start.
-      def forward
+      # Whether a terminator is the end of the contents of the absence
+      # operator that the automaton is of, its match.
+      def absence_end?(term) = @absence && term == [:shortest_match_end, @absence]
+
+      # The states of the NFA from the block `entry` (each `[op, arg, next,
+      # alt]`, with GOTO, LOOP_ENTER and LOOP_END), and the start. The
+      # contents of an absence operator read backward are read as their
+      # operations read the string: their characters from the last.
+      def forward(entry)
         @states = []
         @block_states = {}
         @head_states = {}
         @work = []
         @repeat_regions = {}
         @ir.regions.each_with_index { |region, i| @repeat_regions[region.data] = i if region.kind == :repeat }
-        start = block_state(0, [])
+        start = block_state(entry, [])
         until @work.empty?
           at, block, ctx = @work.shift
           @states[at][2] = emit_block(block, ctx)
@@ -178,14 +293,16 @@ module Naraku
       def emit_op(op, nxt)
         case op[0]
         when :str then decode(@ir.strs[op[1]]).reverse_each.inject(nxt) { |rest, code| new_state(:code, code, rest) }
-        when :set then new_state(:set, op[1], nxt)
-        when :any then new_state(:set, @ir.set([[0, MAX_CODE]]), nxt)
-        when :any_but_newline then new_state(:set, @ir.set([[0, NEWLINE - 1], [NEWLINE + 1, MAX_CODE]]), nxt)
+        when :str_back then decode(@ir.strs[op[1]]).inject(nxt) { |rest, code| new_state(:code, code, rest) }
+        when :set, :set_back then new_state(:set, op[1], nxt)
+        when :any, :any_back then new_state(:set, @ir.set([[0, MAX_CODE]]), nxt)
+        when :any_but_newline, :any_but_newline_back
+          new_state(:set, @ir.set([[0, NEWLINE - 1], [NEWLINE + 1, MAX_CODE]]), nxt)
         when :str_fold then emit_fold(op[1], op[2], nxt)
         when :assert then new_state(op[1], 0, nxt)
         when :peek, :word_boundary, :not_word_boundary then new_state(op[0], op[1], nxt)
         when :capture_begin then new_state(:save, 2 * op[1], nxt)
-        when :capture_end then new_state(:save, (2 * op[1]) + 1, nxt)
+        when :capture_end, :capture_end_back then new_state(:save, (2 * op[1]) + 1, nxt)
         when :keep then new_state(:save, 0, nxt)
         when :repeat_init then nxt
         else raise Unsupported, op[0].to_s
@@ -235,6 +352,8 @@ module Naraku
       end
 
       def emit_term(term, ctx)
+        return new_state(:match) if absence_end?(term)
+
         case term[0]
         when :goto then goto(term[1], ctx)
         when :split then choices(term[1].map { goto(it, ctx) })

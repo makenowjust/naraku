@@ -109,6 +109,10 @@ size_t ink_matching_state_memo_visits(const ink_matching_state_t* state) {
   return state->memo.visits;
 }
 
+size_t ink_matching_state_absence_reads(const ink_matching_state_t* state) {
+  return state->absences.reads;
+}
+
 void ink_matching_state_set_engine(ink_matching_state_t* state, ink_engine_t engine) {
   state->engine = engine;
 }
@@ -122,6 +126,7 @@ void ink_matching_state_free(ink_matching_state_t* state) {
     return;
   }
   ink_memo_free(state);
+  ink_absences_free(state);
   NARAKU_XFREE_SIZED(state->choices, state->choices_cap * sizeof(ink_choice_t));
   NARAKU_XFREE_SIZED(state->trail, state->trail_cap * sizeof(ink_trail_t));
   NARAKU_XFREE_SIZED(state->regs, state->regs_cap * sizeof(size_t));
