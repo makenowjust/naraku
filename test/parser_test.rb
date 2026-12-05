@@ -1862,6 +1862,41 @@ class ParserTest < Minitest::Test
     end
   end
 
+  # The limits that the parser keeps (`#limits`): those of the host, each
+  # lowered by the one written at the head of the pattern; the limit of
+  # compiling too, for the compiler.
+  def test_limits_kept_by_the_parser
+    defaults = {
+      max_interval_bound: Naraku::Parser::DEFAULT_MAX_INTERVAL_BOUND,
+      max_parse_depth: Naraku::Parser::DEFAULT_MAX_PARSE_DEPTH,
+      max_parse_arena_size: Naraku::Parser::DEFAULT_MAX_PARSE_ARENA_SIZE,
+      max_parse_stack_size: nil,
+      max_nfa_size: Naraku::Parser::DEFAULT_MAX_NFA_SIZE,
+    }
+    assert_equal defaults, limits_of('a')
+    assert_equal defaults.merge(max_parse_depth: 5, max_nfa_size: 100),
+                 limits_of('a', max_parse_depth_limit: 5, max_nfa_size_limit: 100)
+    head = '(*max_interval_bound=10)(*max_parse_depth=20)(**max_parse_arena_size=1000000)' \
+           '(**max_parse_stack_size=1000000)(**max_nfa_size=4096)'
+    lowered = { max_interval_bound: 10, max_parse_depth: 20, max_parse_arena_size: 1_000_000,
+                max_parse_stack_size: 1_000_000, max_nfa_size: 4096 }
+    assert_equal lowered, limits_of("#{head}a")
+    # Not raised above the host's.
+    assert_equal lowered.merge(max_parse_depth: 5, max_nfa_size: 100),
+                 limits_of("#{head}a", max_parse_depth_limit: 5, max_nfa_size_limit: 100)
+    # The light parser leaves them empty.
+    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, "#{head}a")
+    parser.parse_light
+    assert_equal({}, parser.limits)
+  end
+
+  # The limits that the parser keeps after parsing `pattern`.
+  def limits_of(pattern, **)
+    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern, **)
+    parser.parse
+    parser.limits
+  end
+
   # In the switches at the head of the pattern, the switches of the execution
   # settings and the feature switches are in any order.
   def test_setting_switches_mixed_with_feature_switches

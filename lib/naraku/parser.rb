@@ -72,6 +72,14 @@ module Naraku
     # `#parse_light` leaves it empty.
     attr_reader :execution_settings
 
+    # The limits of reading the pattern that the parser keeps, set by
+    # `#parse`: those of the options (`*_limit`), each lowered by the one
+    # written at the head of the pattern, by the names of the fields of
+    # `nk_pattern_limits_t` (`max_parse_stack_size` is `nil` for no limit).
+    # The limit of compiling, `max_nfa_size`, is kept for the compiler.
+    # `#parse_light` leaves it empty.
+    attr_reader :limits
+
     # The errors (`[{error:, offset:, length:}, ...]`), set by
     # `#parse_light(true)`, which reads on after the errors that keep the
     # structure of the pattern.
@@ -83,6 +91,7 @@ module Naraku
       @warnings = []
       @errors = []
       @execution_settings = {}
+      @limits = {}
       @num_capture_groups = 0
       @has_named_captures = false
       @capture_entries = []
