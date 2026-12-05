@@ -36,8 +36,9 @@ that the matching from the point set (in a positive lookaround whose
 contents may set a group).
 
 A point is not memoized (for now) in a positive lookaround whose
-contents have a call, the X of an absence operator or a subroutine of a
-call, where the matching from it depends on more, nor in a pattern that
+contents may make a call, the X of an absence operator or a subroutine
+(of a call that recurses: the others are expanded, see `InlinedCalls`),
+where the matching from it depends on more, nor in a pattern that
 reads the groups at a depth of the calls (a back reference or a
 condition with a level), nor if it reads more than
 `MAX_GROUPS_OF_POINT` groups.

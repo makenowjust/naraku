@@ -56,6 +56,11 @@ class EngineMemoTest < Minitest::Test
     '(?<=(a|b)(?:c|d)*\1)e',
     '\A(?:((?:a|a)*)b\1)*c',
     '(?:()|a)*b',
+    # The calls that do not recurse are expanded, with their memo points.
+    '(?<x>(?:a|a)*)b\g<x>c',
+    '\A(?:\g<x>|a)*c(?<x>a|ab){0}',
+    '\A(?=(?:\g<x>)*b)(?<x>a|a){0}',
+    '(?<x>a|b)(?:c|d)*\g<x>\k<x>',
   ].freeze
 
   STRINGS = ['', 'a', 'ab', 'aa', 'abc', 'abcd', 'aab', 'aaab', 'aaaa', 'aaaac', 'aaaaab', 'xxxxz', 'xxyxz', 'abcabcd',
@@ -126,11 +131,24 @@ class EngineMemoTest < Minitest::Test
     {
       'a' => true, 'a*b' => true, '(a|b)*c' => true, '(?:a|a)*b' => true, '\A(?:(a)|b)*c' => true,
       '(?>a|ab)*c' => true, '(?=a|b)' => true, '(?=((?:a|a)*)b)' => true, '(?<=(a|b)c)d' => true,
-      '(a|)*' => true, 'a{1,100}' => true, '(a)\1' => false, '(a)?(?(1)b|c)' => false, '(?<x>a|b)\g<x>' => false,
+      '(a|)*' => true, 'a{1,100}' => true, '(a)\1' => false, '(a)?(?(1)b|c)' => false, '(?<x>a|b\g<x>c)' => false,
       '(?~abc)' => false, '(?:a{0,30}){0,30}' => false
     }.each do |source, expected|
       VARIANTS.each_value { assert_equal expected, Naraku::Regexp.new(source.b, ENC, optimize: it).linear_time?, source }
     end
+  end
+
+  # The calls that do not recurse are expanded with the optimizations.
+  def test_linear_time_with_calls
+    { '(?<x>a|b)\g<x>' => true, '(?<x>(?:a|a)*){0}\g<x>b' => true, '(?<x>a)\g<x>\k<x+0>' => false }.each do |source, expected|
+      assert_equal expected, Naraku::Regexp.new(source.b, ENC).linear_time?, source
+      refute_predicate Naraku::Regexp.new(source.b, ENC, optimize: false), :linear_time?, source
+    end
+  end
+
+  def test_exponential_with_calls
+    regexp = Naraku::Regexp.new('\A(?:\g<x>)*b(?<x>a|a){0}'.b, ENC)
+    assert_equal :no_match, search(regexp, 'a' * 200, :auto)
   end
 
   def test_linear_time_by_the_keys_of_a_position

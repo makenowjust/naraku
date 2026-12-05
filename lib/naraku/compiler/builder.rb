@@ -64,6 +64,7 @@ module Naraku
         @nullable = Nullable.new(tree, @captures)
         check_keeps(tree)
         check_recursions
+        @inlined = @optimize ? InlinedCalls.new(tree, @captures).find : {}.compare_by_identity
         check_names(tree)
         @class_sets = {}.compare_by_identity
         collect_class_sets(tree)
@@ -530,9 +531,12 @@ module Naraku
       end
 
       # A call reads the group (or the whole pattern for `\g<0>`) one depth
-      # deeper, in the direction: by the subroutine of the group in the
+      # deeper, in the direction: in place if it is expanded (see
+      # `InlinedCalls`), otherwise by the subroutine of the group in the
       # direction, built once.
       def build_call(node, block)
+        return build_capture(@captures.fetch(node[:resolved_capture_num]), block) if @inlined.key?(node)
+
         key = [node[:resolved_capture_num], @dir]
         target = @subroutines[key] ||= begin
           @unbuilt << key
@@ -650,10 +654,11 @@ module Naraku
         %i[child yes_child no_child].any? { sets_groups?(node[it]) } || (node[:children] || []).any? { sets_groups?(it) }
       end
 
-      # Whether a node has a call.
+      # Whether the matching of a node may make a call: it has one that is
+      # not expanded, or one that is expanded into such a group.
       def calls?(node)
         return false if node.nil?
-        return true if node[:type] == :call
+        return @inlined.key?(node) ? calls?(@captures.fetch(node[:resolved_capture_num])) : true if node[:type] == :call
 
         %i[child yes_child no_child].any? { calls?(node[it]) } || (node[:children] || []).any? { calls?(it) }
       end

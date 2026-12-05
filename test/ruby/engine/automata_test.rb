@@ -45,6 +45,8 @@ class EngineAutomataTest < Minitest::Test
     [Naraku::Encoding::EUC_JP, "\xA4\xA2+", ["\xA4\xA2\xA4\xA2", "\xA2\xA4\xA2"]],
     [Naraku::Encoding::UTF_16LE, "a\x00+\x00", ["a\x00a\x00", "\x00a\x00"]],
     [Naraku::Encoding::ISO_8859_1, '\w+', ["caf\xE9 x", "\xE9t\xE9"]],
+    [UTF_8, '(?<x>a|bc)\g<x>', %w[abc bca aa ab]],
+    [UTF_8, '(?<d>\d+){0}\g<d>-\g<d>', %w[12-34 1- -2]],
   ].freeze
 
   ENGINES = %i[pike dfa].freeze
@@ -75,12 +77,12 @@ class EngineAutomataTest < Minitest::Test
   end
 
   def test_has_automata
-    %w[a+b (a|b)*c \bfoo$ (?i)straße a\Kb].each do |pattern|
+    %w[a+b (a|b)*c \bfoo$ (?i)straße a\Kb (?<x>a|b)\g<x>].each do |pattern|
       program = Naraku::Regexp.new(pattern.b, UTF_8).program
       assert_predicate program, :nfa?, pattern
       assert_predicate program, :dfa?, pattern
     end
-    %w[(?=ab)a (a)\1 (?>a) (a*)* \X (?~a)].each do |pattern|
+    %w[(?=ab)a (a)\1 (?>a) (a*)* \X (?~a) (?<x>a\g<x>?b)].each do |pattern|
       refute_predicate Naraku::Regexp.new(pattern.b, UTF_8).program, :nfa?, pattern
     end
   end
