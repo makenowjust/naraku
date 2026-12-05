@@ -53,10 +53,95 @@ class TranslatorTest < Minitest::Test
           if (total > 100) {
             break;
           }
+          INK_ASSERT((int64_t)total + 1 <= UINT32_MAX);
           total += 1;
         }
     C
     assert_includes c, "for (size_t i = 0; i < 3; i++) {\n    if (i % 2 == 0) {"
+  end
+
+  def test_assertions_of_the_values_out_of_their_types
+    _, c = translate(<<~RUBY)
+      #: (usize i, i64 x) -> u32
+      def narrow(i, x)
+        j = k = i * 2 #: usize
+        j > k - 1 ? x : 0
+      end
+    RUBY
+    assert_includes c, <<~C
+      INK_ASSERT(i <= SIZE_MAX / 2);
+        size_t k = i * 2;
+        size_t j = k;
+        uint32_t value;
+        INK_ASSERT(k >= 1);
+        if (j > k - 1) {
+          INK_ASSERT(x >= 0);
+          INK_ASSERT(x <= UINT32_MAX);
+          value = (uint32_t)x;
+        } else {
+          value = 0;
+        }
+        return value;
+    C
+  end
+
+  def test_sort_by_and_bsearch_index_call_the_runtime
+    header, c = translate(<<~RUBY)
+      #: (Array[code_range] ranges, u32 code) -> usize
+      def first_after(ranges, code)
+        sorted = ranges.sort_by(&:first)
+        sorted.bsearch_index { |first, _| first > code } || sorted.size
+      end
+
+      #: (Array[usize] keys, Array[u32] sizes) -> void
+      def by_size(keys, sizes)
+        keys.sort_by! { |k| [-sizes[k], k] }
+      end
+    RUBY
+    assert_includes header, 'static inline nk_error_t ink_code_range_array_sort('
+    assert_includes header, 'return ink_compiler_bsearch_index(array->items, array->len, sizeof(ink_code_range_t), predicate, context);'
+    assert_includes c, <<~C
+      static int ink_sample_first_after_block(const void* left, const void* right, void* context) {
+        (void)context;
+        ink_code_range_t item_left = *(const ink_code_range_t*)left;
+        ink_code_range_t item_right = *(const ink_code_range_t*)right;
+        uint32_t key_left = item_left.first;
+        uint32_t key_right = item_right.first;
+        return (key_left > key_right) - (key_left < key_right);
+      }
+    C
+    assert_includes c, "typedef struct {\n  uint32_t code;\n} ink_sample_first_after_block_2_context_t;"
+    assert_includes c, <<~C
+      static bool ink_sample_first_after_block_2(const void* element, void* context) {
+        const ink_sample_first_after_block_2_context_t* captured = context;
+        uint32_t code = captured->code;
+        uint32_t first = ((const ink_code_range_t*)element)->first;
+        return first > code;
+      }
+    C
+    assert_includes c, <<~C
+      err = ink_code_range_array_dup(compiler, ranges, &sorted);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        err = ink_code_range_array_sort(compiler, sorted, ink_sample_first_after_block, NULL);
+    C
+    assert_includes c, <<~C
+      ink_sample_first_after_block_2_context_t context = {.code = code};
+        *out_result = ink_code_range_array_bsearch_index(sorted, ink_sample_first_after_block_2, &context);
+    C
+    # A key of two values, compared in order.
+    assert_includes c, <<~C
+      int64_t key_left = -(int64_t)sizes->items[k_left];
+        int64_t key_right = -(int64_t)sizes->items[k_right];
+        if (key_left != key_right) {
+          return key_left < key_right ? -1 : 1;
+        }
+        size_t key_left_2 = k_left;
+        size_t key_right_2 = k_right;
+        return (key_left_2 > key_right_2) - (key_left_2 < key_right_2);
+    C
+    assert_includes c, 'return ink_usize_array_sort(compiler, keys, ink_sample_by_size_block, &context);'
   end
 
   def test_allocations_return_their_errors
@@ -150,7 +235,8 @@ class TranslatorTest < Minitest::Test
         count
       end
     RUBY
-    assert_includes c, "if (kind == INK_SAMPLE_KIND_SMALL) {\n      count += 1;\n    } else if (kind == INK_SAMPLE_KIND_LARGE) {"
+    assert_includes c, "if (kind == INK_SAMPLE_KIND_SMALL) {\n      INK_ASSERT(count <= SIZE_MAX - 1);\n      count += 1;\n    " \
+                       '} else if (kind == INK_SAMPLE_KIND_LARGE) {'
   end
 
   def test_errors_at_the_lines_of_the_ruby
@@ -168,6 +254,14 @@ class TranslatorTest < Minitest::Test
       "#: () -> void\ndef f\n  x = {} #: u32\nend\n" => [3, 'an expression out of the subset: hash_node'],
       "#: (u32 x) -> u32\ndef f(x) = x.zero? ? 0 : g(x - 1)\n#: (u32 x) -> u32\ndef g(x) = f(x)\n" =>
         [4, 'a recursion: Naraku::Compiler::Sample.g calls Naraku::Compiler::Sample.f'],
+      "#: (Array[u32] a) -> usize\ndef f(a)\n  a.bsearch_index { it > 1 }\nend\n" => [3, 'bsearch_index gives nil'],
+      "#: (Array[u32] a) -> Array[u32]\ndef f(a)\n  a.sort_by { it > 1 }\nend\n" =>
+        [3, 'a key of sort_by is an integer or an array literal of integers, not bool'],
+      "#: (Array[u32] a) -> Array[u32]\ndef f(a) = a.sort_by { g(it) }\n#: (u32 x) -> u32\n" \
+      "def g(x)\n  raise PatternError.new(ErrorCode::COMPLEMENT_OF_STRINGS, 0, 0) if x.zero?\n\n  x\nend\n" =>
+        [2, 'a block of sort_by or bsearch_index cannot fail'],
+      "#: (Array[u32] a) -> Array[u32]\ndef f(a) = a.sort_by!(&:itself)\n" => [2, 'sort_by! is a statement'],
+      "#: (i64 x) -> i64\ndef f(x) = x * x\n" => [2, '* of i64 that may overflow is out of the subset'],
     }.each do |body, (line, message)|
       error = assert_raises(Translator::Error, body) { translate(body) }
       assert error.message.start_with?("#{PATH}:#{FIRST_LINE + line - 1}: "), "#{body}: #{error.message}"

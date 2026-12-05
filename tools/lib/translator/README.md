@@ -14,7 +14,11 @@ tests. Their C is
   `lib/naraku/compiler/NAME.rb`;
 - `include/naraku/internal/compiler_runtime.h` and `src/compiler/runtime.c`
   (written by hand): the context of the compiler (`ink_compiler_t`), its arena
-  and its errors.
+  and its errors, and the library that the translated methods call: a stable
+  sort (`ink_compiler_sort`) and a binary search (`ink_compiler_bsearch_index`)
+  of the items of any size, with a function and a context;
+- `include/naraku/internal/assertions.h` (written by hand): `INK_ASSERT` (see
+  [Integers](#integers)).
 
 After a change to a translated file or to the translator, `rake generate`
 writes the C again, and `rake lint:generated` checks that it is up to date.
@@ -34,8 +38,8 @@ A construction out of the subset is an error at its line
 | `checker.rb`, `expressions.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
 | `call_graph.rb` | Marks the methods that may fail and those that use `self`, and rejects a recursion. |
 | `ir.rb`, `types.rb` | The typed representation, and the types with their C. |
-| `c_header.rb`, `c_emitter.rb`, `c_expressions.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`). |
-| `ruby_checks.rb` | The checks in Ruby of what the C takes for granted, for the tests. |
+| `c_header.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_blocks.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`). |
+| `ruby_checks.rb` | The checks in Ruby of the values that the C asserts, and of what it takes for granted, for the tests. |
 | `prelude.rbs` | The types of the integers of C. |
 
 The tests are `test/tools/translator_test.rb` (the C of the constructions, and the errors),
@@ -108,7 +112,7 @@ nk_error_t ink_code_ranges_complement(ink_compiler_t* compiler, ink_code_range_a
 Each call of one returns its error:
 
 ```c
-err = ink_code_ranges_add(compiler, result, first, last);
+err = ink_code_range_array_push(compiler, result, (ink_code_range_t){.first = first, .last = last});
 if (err != NK_SUCCESS) {
   return err;
 }
@@ -146,25 +150,59 @@ silently:
   `last` of `0xFFFFFFFF` gives `0x100000000`, after the largest code;
 - an operation of 64 bits whose result may be out of its type, and a value
   converted to a type that may not have it (at an assignment, an argument, a
-  return, a field), are checked in Ruby by the tests (below); the conversion
-  has a cast in C where C needs one (`(uint32_t)next_code`);
+  return, a field), are asserted (below); the conversion has a cast in C where
+  C needs one (`(uint32_t)next_code`);
 - `/` and `%` are of a value that is not negative by one that is positive (C
   and Ruby round other quotients differently);
+- `*` of a signed type whose result may be out of it is out of the subset;
 - the comparisons compare the values: a cast is added where the conversions
   of C would make a signed value unsigned, and a signed value that may be
   negative is not compared with an unsigned one of 64 bits;
 - `x += y` is `x += y;` in C when C computes it in the type of `x` (32 bits or
-  more), whose result the tests check.
+  more), with the assertion that the result is in it.
+
+### Assertions
+
+The values above that the translator cannot prove in their types are asserted
+in C, on the lines before the statement, without a change to the functions:
+
+```c
+INK_ASSERT(next_code >= 0);
+INK_ASSERT(next_code <= UINT32_MAX);
+err = ink_code_ranges_add(compiler, result, (uint32_t)next_code, ...);
+```
+
+The assertion reads the operands again: an operand that calls a method is kept
+in a temporary variable first, and an operation that runs only on a condition
+(the right of `&&`, a branch of `?:`, the condition of a loop) is asserted in
+an `if` of its own condition. An overflow is asserted on the operands
+(`INK_ASSERT(i <= SIZE_MAX - 1); i += 1;`), before C computes it.
+
+`INK_ASSERT` (`include/naraku/internal/assertions.h`) checks its condition, and
+aborts with its line when it is false, only when `NARAKU_ASSERTIONS` is
+defined; otherwise it is nothing (its condition is not evaluated). The builds
+of the tests define it: the C tests (`TEST_C_FLAGS` of the `Makefile`, also
+with ASan), the fuzzers (`verify/fuzz/Makefile`), the extension of the Ruby
+tests (`rake build:ext` links the library of the C tests,
+`build/test-c/plain/libnaraku.a`), and the Ruby tests under ASan. The library
+for Ruby does not, so that a release has no assertion.
+
+`NDEBUG` and `assert` of `assert.h` are not used: Ruby is built without
+`NDEBUG` (`RbConfig::CONFIG['CPPFLAGS']` has none), so `assert` would check,
+and abort Ruby, in its releases.
 
 ### The checks in Ruby
 
-`Translator::RubyChecks.install` (in `test/ruby/test_helper.rb`) defines the
-translated methods again with the checks of what their C takes for granted,
-at the same lines: the values of the operations and the conversions above are
-in their types, an index is in its array (Ruby gives `nil`, or extends the
-array, where C reads or writes out of it), and an array of `first` or `last`
-is not empty. A check that fails raises `Translator::RubyChecks::CheckError`.
-The C has no such checks.
+`Translator::RubyChecks.with(paths) { ... }` defines the translated methods of
+`paths` again, while the block runs, with the checks of what their C asserts
+and takes for granted, at the same lines: the values of the operations and the
+conversions above are in their types, an index is in its array (Ruby gives
+`nil`, or extends the array, where C reads or writes out of it), and an array
+of `first` or `last` is not empty. A check that fails raises
+`Translator::RubyChecks::CheckError`. The tests of the translated methods
+(`TranslatedCompilerTest`) run in it, so that the Ruby of the random inputs
+and of the patterns of the specification is checked; the other tests run the
+compiler without the checks.
 
 ## The subset
 
@@ -177,7 +215,7 @@ parameters of a method are positional and required, and it takes no block.
 
 | Ruby | C |
 |------|---|
-| `x = v`, `@x = v` | `x = v;`, `self->x = v;` (a local is declared in the innermost block of its uses) |
+| `x = v`, `@x = v`, `x = y = v` | `x = v;`, `self->x = v;`, `y = v; x = y;` (a local is declared in the innermost block of its uses) |
 | `x += v` (`+ - * / %`), also of `@x`, `a[i]` | `x += v;` or `x = x + v;` by the types |
 | `a[i] = v`, `t[0] = v`, `s.name = v` | `a->items[i] = v;`, `t.first = v;`, `s.name = v;` (a tuple or a Struct in an array or an instance variable, not a copy in a local) |
 | `a, b = b, a` | a swap through a temporary |
@@ -188,6 +226,7 @@ parameters of a method are positional and required, and it takes no block.
 | `next`, `break` (in a loop) | `continue;`, `break;` |
 | `return v`, the last expression of a method | `return v;` (or `*out_result = v; return NK_SUCCESS;`) |
 | `a << v`, `a.push(v)` | `ink_T_array_push` |
+| `a.sort_by! { \|x\| key }`, `a.sort_by!(&:name)` | `ink_T_array_sort` (`ink_compiler_sort`), with the function of the block (below) |
 | `raise PatternError.new(code, offset, length)` | `return ink_compiler_error(...)` |
 | a call of a translated method | the call, with its error returned if it may fail |
 
@@ -198,23 +237,55 @@ parameters of a method are positional and required, and it takes no block.
 | an integer literal | the literal, of the type of the place it goes to |
 | `true`, `false`, `:symbol` (of the enum of its place) | `true`, `false`, the constant of the enum |
 | `CONST`, `Mod::CONST`, `ErrorCode::NAME` | the macro, `NK_ERR_NAME` |
-| `+ - * / %`, `< <= > >= == !=`, `&&`, `\|\|`, `!` | the same, with the casts of the integers above |
+| `+ - * / %`, `< <= > >= == !=`, `&&`, `\|\|`, `!`, `-x` | the same, with the casts of the integers above (`-x` in `int64_t`) |
 | `c ? a : b`, `if` and `case` as values | `c ? a : b`, or an `if` or a `switch` that assigns the value |
-| `[]` (of a type given by its place), `Array.new(n, v)`, `a.dup` | `ink_T_array_new`, `ink_T_array_new_filled`, `ink_T_array_dup` |
+| `[]` (of a type given by its place), `Array.new(n, v)`, `a.dup`, `a + b` | `ink_T_array_new`, `ink_T_array_new_filled`, `ink_T_array_dup`, `ink_T_array_concat` |
 | `[a, b]` (a tuple), `Name.new(a, b)` (a Struct) | `(ink_code_range_t){.first = a, .last = b}` |
 | `[a, b].max`, `[a, b].min` | `ink_max_u32(a, b)` |
 | `a.size`, `a.length`, `a.empty?`, `a[i]`, `a.first`, `a.last` | `a->len`, `a->len == 0`, `a->items[i]`, ... |
 | `a.include?(v)` (integers, enums, bools) | `ink_T_array_include` |
 | `a.any?`, `a.any? { \|x\| c }`, `all?`, `none?` | `a->len != 0`, a loop that stops at the first answer |
-| `t[0]` (a tuple, by a literal), `s.name` (a Struct) | `t.first`, `s.name` |
+| `a.sort_by { \|x\| key }`, `a.sort_by(&:name)` | `ink_T_array_dup`, then `ink_T_array_sort` |
+| `a.bsearch_index { \|x\| c } \|\| v` | `ink_T_array_bsearch_index` (`ink_compiler_bsearch_index`), with `v` when it gives `a->len` |
+| `t[0]`, `t.first`, `t.last` (a tuple), `s.name` (a Struct) | `t.first`, `t.last`, `s.name` |
 | `x.odd?`, `x.even?`, `x.zero?`, `x.positive?` | `x % 2 != 0`, ... |
+
+### The blocks of the library
+
+The methods of the library that take a block (`sort_by`, `sort_by!`,
+`bsearch_index`) call the functions of the runtime, which the C of a block
+is given to: the block is a static function before the function of its
+method, a comparison (`ink_compiler_compare_t`) of two items by their keys or
+a condition (`ink_compiler_predicate_t`) on an item. The Ruby keeps the form
+of the library, and the block is in the subset when
+
+- it is a literal block of one expression, or `&:name` (`{ it.name }`);
+- its parameters are the element, or the fields of a tuple (`|_, last|`);
+- it reads the locals of its method that are assigned before it and `self`
+  (the C passes them to the function in a struct, the context), and assigns
+  none;
+- it cannot fail: it does not make an array, raise, or call a method that may
+  fail;
+- the key of `sort_by` is an integer, or an array literal of integers that
+  are compared in their order (`[-size, k]`);
+- `bsearch_index` gives a value besides `nil`: it is
+  `a.bsearch_index { ... } || v`. Its block finds the minimum (it is false,
+  then true, along the array), as in Ruby.
+
+The sort of the runtime is stable, and `sort_by` of Ruby is not: the Ruby
+does not depend on the order of the items of the same key (it adds the index
+as the last key, as `[-size, k]`, where the order matters). `sort_by` copies
+the array and sorts the copy; `sort_by!` sorts the array, and is a statement.
+The sort takes a room as large as the array from the arena, which it keeps
+for the next sorts.
 
 ### Out of the subset
 
 Anything else is an error at its line, among them: the methods that make a
 new array each time they are called with a block (`map`, `select`,
 `flat_map`, ...) and the blocks of other calls (write the loop with `each`
-and an array of the results), Hashes, Strings, `nil`, Ranges, `rescue` and
-`ensure`, `&.`, splats, optional and keyword parameters, the numbered
-parameters (`_1`; `it` is in the subset), `begin ... end while`, an array
-literal with elements (push them to `[]`), and a recursion.
+and an array of the results), `bsearch_index` without `||`, Hashes, Strings,
+`nil`, Ranges, `rescue` and `ensure`, `&.`, splats, optional and keyword
+parameters, the numbered parameters (`_1`; `it` is in the subset),
+`begin ... end while`, an array literal with elements (push them to `[]`),
+and a recursion.

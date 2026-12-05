@@ -190,13 +190,6 @@ static inline uint32_t ink_min_u32(uint32_t a, uint32_t b) {
 }
 
 /**
- * The larger of `a` and `b` (`[a, b].max`).
- */
-static inline size_t ink_max_usize(size_t a, size_t b) {
-  return a > b ? a : b;
-}
-
-/**
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t ink_code_range_array_new(ink_compiler_t* compiler, ink_code_range_array_t** out_array) {
@@ -253,6 +246,67 @@ static inline nk_error_t ink_code_range_array_dup(
 }
 
 /**
+ * Makes a new array of the items of `left` and then those of `right` (`left + right`).
+ */
+static inline nk_error_t ink_code_range_array_concat(
+  ink_compiler_t* compiler,
+  const ink_code_range_array_t* left,
+  const ink_code_range_array_t* right,
+  ink_code_range_array_t** out_array
+) {
+  nk_error_t err = ink_code_range_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (right->len > SIZE_MAX - left->len) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  size_t len = left->len + right->len;
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_code_range_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_code_range_t*)items;
+    if (left->len > 0) {
+      memcpy((*out_array)->items, left->items, left->len * sizeof(ink_code_range_t));
+    }
+    if (right->len > 0) {
+      memcpy((*out_array)->items + left->len, right->items, right->len * sizeof(ink_code_range_t));
+    }
+  }
+  (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Sorts `array` in place by `compare` (`ink_compiler_sort`): `array.sort_by! { ... }` with the block made
+ * a function that compares the items by their keys.
+ */
+static inline nk_error_t ink_code_range_array_sort(
+  ink_compiler_t* compiler,
+  ink_code_range_array_t* array,
+  ink_compiler_compare_t compare,
+  void* context
+) {
+  return ink_compiler_sort(compiler, array->items, array->len, sizeof(ink_code_range_t), compare, context);
+}
+
+/**
+ * The index of the first item of `array` that satisfies `predicate`, or the length of `array`
+ * (`ink_compiler_bsearch_index`): `array.bsearch_index { ... } || array.size` with the block made
+ * the predicate.
+ */
+static inline size_t ink_code_range_array_bsearch_index(
+  const ink_code_range_array_t* array,
+  ink_compiler_predicate_t predicate,
+  void* context
+) {
+  return ink_compiler_bsearch_index(array->items, array->len, sizeof(ink_code_range_t), predicate, context);
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t ink_usize_array_new(ink_compiler_t* compiler, ink_usize_array_t** out_array) {
@@ -292,6 +346,19 @@ static inline bool ink_usize_array_include(const ink_usize_array_t* array, size_
     }
   }
   return false;
+}
+
+/**
+ * Sorts `array` in place by `compare` (`ink_compiler_sort`): `array.sort_by! { ... }` with the block made
+ * a function that compares the items by their keys.
+ */
+static inline nk_error_t ink_usize_array_sort(
+  ink_compiler_t* compiler,
+  ink_usize_array_t* array,
+  ink_compiler_compare_t compare,
+  void* context
+) {
+  return ink_compiler_sort(compiler, array->items, array->len, sizeof(size_t), compare, context);
 }
 
 /**
@@ -508,6 +575,34 @@ static inline nk_error_t ink_code_range_array_array_push(
 }
 
 /**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline nk_error_t ink_code_range_array_array_new_filled(
+  ink_compiler_t* compiler,
+  size_t len,
+  ink_code_range_array_t* item,
+  ink_code_range_array_array_t** out_array
+) {
+  nk_error_t err = ink_code_range_array_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_code_range_array_t*));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_code_range_array_t**)items;
+  }
+  for (size_t i = 0; i < len; i++) {
+    (*out_array)->items[i] = item;
+  }
+  (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+/**
  * Sorts and merges any ranges.
  */
 nk_error_t ink_code_ranges_normalize(
@@ -541,26 +636,6 @@ nk_error_t ink_code_ranges_difference(
 );
 
 bool ink_code_ranges_include(ink_code_range_array_t* a, uint32_t code);
-
-/**
- * Adds a range to sorted ranges whose last one begins before it or at
- * its first code: merged with that one if they overlap or touch.
- */
-nk_error_t ink_code_ranges_add(ink_compiler_t* compiler, ink_code_range_array_t* ranges, uint32_t first, uint32_t last);
-
-bool ink_code_ranges_sorted_by_first(ink_code_range_array_t* ranges);
-
-/**
- * Sorts the ranges by their first codes in place, by a heapsort (in
- * no more memory and without recursion).
- */
-void ink_code_ranges_sort_by_first(ink_code_range_array_t* ranges);
-
-/**
- * Moves the range at `root` down the heap of the first `size` ranges,
- * whose subtrees under it are heaps, to make it a heap.
- */
-void ink_code_ranges_sift_down(ink_code_range_array_t* ranges, size_t root, size_t size);
 
 /**
  * The set of the expression `nodes` (with the keys of its strings, and of

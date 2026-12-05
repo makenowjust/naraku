@@ -12,13 +12,17 @@ module Translator
   # the checks put in (by the offsets of the nodes of Prism), at the same
   # lines:
   #
-  # - an operation that `Checker` cannot prove in its type (`IR::Arith`
-  #   with `overflow`) and a conversion to a type that may not have the
-  #   value (`IR::Convert` with `check`): the value is in the type;
+  # - an operation that `Checker` cannot prove in its type (`IR::Arith` and
+  #   `IR::Negate` with `overflow`) and a conversion to a type that may not
+  #   have the value (`IR::Convert` with `check`): the value is in the type
+  #   (as the C asserts);
   # - an element read or written by an index (`array[i]`): the index is in
   #   the array (Ruby gives nil, or extends the array);
   # - `array.first` and `array.last` (whose C reads the first and the last
   #   item): the array is not empty.
+  #
+  # The checks make the methods slower; `with` has them only while its block
+  # runs, as for the tests that compare the C with the Ruby.
   module RubyChecks
     # A value out of its C type, or an index out of its array.
     class CheckError < StandardError; end
@@ -37,6 +41,41 @@ module Translator
         end
       end
       program
+    end
+
+    # Runs the block with the translated methods of `paths` checked, and then
+    # defines them again as they were.
+    def with(paths)
+      root = File.expand_path('../../..', __dir__)
+      _, functions = Dir.chdir(root) { Translator.translate(paths) }
+      saved = functions.flat_map { saved_methods(it.decl) }
+      install(paths)
+      yield
+    ensure
+      saved&.each do |owner, name, method, visibility|
+        owner.send(:define_method, name, method)
+        owner.send(visibility, name)
+      end
+    end
+
+    # The definitions of a translated method in Ruby: `[owner, name, the
+    # method, its visibility]` (two of a method of `module_function`).
+    def saved_methods(method)
+      mod = Object.const_get(method.namespace.names.join('::'))
+      owners =
+        case method.kind
+        when :module then [mod.singleton_class, mod]
+        when :singleton then [mod.singleton_class]
+        else [mod]
+        end
+      owners.map do |owner|
+        visibility =
+          if owner.private_method_defined?(method.name) then :private
+          elsif owner.protected_method_defined?(method.name) then :protected
+          else :public
+          end
+        [owner, method.name, owner.instance_method(method.name), visibility]
+      end
     end
 
     def define(method, rewriter, path)
@@ -87,7 +126,7 @@ module Translator
         @path = function.decl.file.path
         IR.walk(function.body) do |ir|
           case ir
-          when IR::Arith then int(ir.node, ir.type) if ir.overflow
+          when IR::Arith, IR::Negate then int(ir.node, ir.type) if ir.overflow
           when IR::Convert then int(ir.node, ir.type) if ir.check
           when IR::Element, IR::ElementTarget then element(ir)
           end

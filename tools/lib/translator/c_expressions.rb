@@ -7,8 +7,21 @@ module Translator
   # The C of the expressions for `CEmitter`. An expression that needs
   # statements before it (a call that may fail, a loop of `any?`, a case) is
   # made into a temporary variable before the statement that uses it.
+  #
+  # An operation or a conversion of integers whose value `Checker` cannot
+  # prove in its type has the assertion that it is (`INK_ASSERT` of
+  # naraku/internal/assertions.h) before the statement, which the builds of
+  # the tests check; it reads the operands again, which have no effects (an
+  # operand that calls a method is kept in a temporary variable first).
   module CExpressions
     include CCode
+
+    # The macros of the bounds of the C types of the integers.
+    BOUNDS = {
+      'uint8_t' => %w[0 UINT8_MAX], 'uint16_t' => %w[0 UINT16_MAX], 'uint32_t' => %w[0 UINT32_MAX],
+      'uint64_t' => %w[0 UINT64_MAX], 'int32_t' => %w[INT32_MIN INT32_MAX], 'int64_t' => %w[INT64_MIN INT64_MAX],
+      'size_t' => %w[0 SIZE_MAX]
+    }.freeze
 
     private
 
@@ -33,7 +46,13 @@ module Translator
       when IR::Not then negate(ir.operand)
       when IR::Convert
         inner = value(ir.value)
+        if ir.check
+          inner = reusable(ir.value, inner)
+          assert_in(range_of(ir.value), inner, ir.type)
+        end
         ir.cast ? text("(#{ir.type.c})#{operand(inner, UNARY)}", UNARY) : inner
+      when IR::Negate then negate_int(ir)
+      when IR::BsearchIndex then bsearch_index(ir)
       when IR::Choice then choice(ir)
       when IR::MinMax then Call.new(min_max_fn(ir.op, ir.type), [value(ir.left), value(ir.right)])
       when IR::IntTest then int_test(ir)
@@ -46,7 +65,8 @@ module Translator
         args << (ir.receiver ? value(ir.receiver) : text('self')) if ir.callee.instance? && ir.callee.uses_self
         args.concat(ir.args.map { value(it) })
         Call.new(ir.callee.c_name, args)
-      when IR::NewArray, IR::FilledArray, IR::DupArray, IR::CaseValue, IR::Quantified then hoist(ir)
+      when IR::NewArray, IR::FilledArray, IR::DupArray, IR::CaseValue, IR::Quantified, IR::Concat, IR::SortedCopy
+        hoist(ir)
       else raise "unknown expression #{ir.class}"
       end
     end
@@ -67,10 +87,20 @@ module Translator
     end
 
     def arith(ir)
-      prec = %i[* / %].include?(ir.op) ? MULTIPLICATIVE : ADDITIVE
       left = value(ir.left)
       right = value(ir.right)
-      if ir.type == Types::I64 && [ir.left, ir.right].none? { it.type == Types::I64 }
+      if ir.overflow
+        left = reusable(ir.left, left)
+        right = reusable(ir.right, right)
+        overflow_asserts(ir, left, right)
+      end
+      arith_text(ir, left, right)
+    end
+
+    # The C of the operation `ir` on the C of its operands.
+    def arith_text(ir, left, right)
+      prec = %i[* / %].include?(ir.op) ? MULTIPLICATIVE : ADDITIVE
+      if ir.type == Types::I64 && [ir.left, ir.right].none? { c_int(it) == Types::I64 }
         if ir.left.is_a?(IR::IntLit)
           right = text("(int64_t)#{operand(right, UNARY)}", UNARY)
         else
@@ -78,6 +108,131 @@ module Translator
         end
       end
       text("#{operand(left, prec)} #{ir.op} #{operand(right, prec + 1)}", prec)
+    end
+
+    # Assertions.
+
+    def assert_line(cond) = @out.statement('', Call.new('INK_ASSERT', [text(cond)]), ';')
+
+    # The C of a bound of the C type of `type` (`:min` or `:max`).
+    def bound(type, which) = BOUNDS.fetch(type.c)[which == :min ? 0 : 1]
+
+    # Asserts that the value `c` (whose values may be those of `range`) is in
+    # `type`.
+    def assert_in(range, c, type)
+      assert_line("#{operand(c, RELATIONAL + 1)} >= #{bound(type, :min)}") if range.begin < type.min
+      assert_line("#{operand(c, RELATIONAL + 1)} <= #{bound(type, :max)}") if range.end > type.max
+    end
+
+    # Asserts that the operation `ir` on `left` and `right` (the C of its
+    # operands) does not overflow its type, on each side that it may: by a
+    # condition on the operands that cannot overflow.
+    def overflow_asserts(ir, left, right)
+      type = ir.type
+      lr = range_of(ir.left)
+      rr = range_of(ir.right)
+      max = bound(type, :max)
+      min = bound(type, :min)
+      l = operand(left, RELATIONAL + 1)
+      r = operand(right, RELATIONAL + 1)
+      l_add = operand(left, ADDITIVE + 1)
+      r_add = operand(right, ADDITIVE + 1)
+      case ir.op
+      when :+
+        if lr.end + rr.end > type.max
+          assert_line(
+            if rr.begin >= 0 then "#{l} <= #{max} - #{r_add}"
+            elsif lr.begin >= 0 then "#{r} <= #{max} - #{l_add}"
+            else "#{r} <= 0 || #{l} <= #{max} - #{r_add}"
+            end
+          )
+        end
+        if lr.begin + rr.begin < type.min
+          assert_line(
+            if rr.end <= 0 then "#{l} >= #{min} - #{r_add}"
+            elsif lr.end <= 0 then "#{r} >= #{min} - #{l_add}"
+            else "#{r} >= 0 || #{l} >= #{min} - #{r_add}"
+            end
+          )
+        end
+      when :-
+        if lr.begin - rr.end < type.min
+          assert_line(
+            if !type.signed? then "#{l} >= #{r}"
+            elsif rr.begin >= 0 then "#{l} >= #{min} + #{r_add}"
+            else "#{r} <= 0 || #{l} >= #{min} + #{r_add}"
+            end
+          )
+        end
+        if lr.end - rr.begin > type.max
+          assert_line(rr.end <= 0 ? "#{l} <= #{max} + #{r_add}" : "#{r} >= 0 || #{l} <= #{max} + #{r_add}")
+        end
+      when :*
+        # Of unsigned integers (`Checker` does not let a product of signed
+        # ones overflow).
+        mul_r = operand(right, MULTIPLICATIVE + 1)
+        mul_l = operand(left, MULTIPLICATIVE + 1)
+        assert_line(
+          if ir.right.is_a?(IR::IntLit) then "#{l} <= #{max} / #{mul_r}"
+          elsif ir.left.is_a?(IR::IntLit) then "#{r} <= #{max} / #{mul_l}"
+          else "#{r} == 0 || #{l} <= #{max} / #{mul_r}"
+          end
+        )
+      end
+    end
+
+    # The C of the value `ir` (`c`) that can be read again in an assertion: a
+    # temporary variable if it calls a method, which may have effects.
+    def reusable(ir, c)
+      calls = false
+      IR.walk(ir) { calls = true if it.is_a?(IR::Call) }
+      return c unless calls
+
+      name = temp_name('value')
+      @out.line("#{Types.c_value(ir.type)} #{name} = #{c.flat};")
+      text(name)
+    end
+
+    def negate_int(ir)
+      inner = value(ir.operand)
+      if ir.overflow
+        inner = reusable(ir.operand, inner)
+        assert_line("#{operand(inner, EQUALITY + 1)} != #{bound(ir.type, :min)}")
+      end
+      # The operand is negated in `int64_t` (C would negate an unsigned one
+      # in its type).
+      inner = text("(int64_t)#{operand(inner, UNARY)}", UNARY) unless c_int(ir.operand) == Types::I64
+      inner_text = inner.flat.start_with?('-') ? "(#{inner.flat})" : operand(inner, UNARY)
+      text("-#{inner_text}", UNARY)
+    end
+
+    # Blocks.
+
+    # `array.bsearch_index { ... } || fallback`: the function of the array
+    # gives the length of the array if no element is found, which is the
+    # fallback or is replaced by it.
+    def bsearch_index(ir)
+      array = value(ir.array)
+      call = Call.new(array_fn(ir.array.type, :bsearch_index), [array, text(@block_names[ir.block]), text(block_context(ir.block))])
+      return call if ir.fallback.is_a?(IR::ArraySize) && same_place?(ir.fallback.array, ir.array)
+
+      name = temp_name('index')
+      @out.statement("size_t #{name} = ", call, ';')
+      lines = @out.capture { @fallback = value(ir.fallback) }
+      @out.line("if (#{name} == #{operand(array, PRIMARY)}->len) {")
+      @out.add_indented(lines)
+      @out.indented { @out.line("#{name} = #{@fallback.flat};") }
+      @out.line('}')
+      text(name)
+    end
+
+    # Whether two expressions are the same variable.
+    def same_place?(a, b)
+      case [a, b]
+      in [IR::LocalRef, IR::LocalRef] then a.local.equal?(b.local)
+      in [IR::FieldRef, IR::FieldRef] then a.field.name == b.field.name
+      else false
+      end
     end
 
     # Two integers of C are compared as their values, with casts where the
@@ -141,15 +296,29 @@ module Translator
       end
     end
 
+    # `cond ? a : b`, or, if a value needs statements before it, an `if` that
+    # assigns a temporary variable (the condition is not made twice).
     def choice(ir)
-      cond = value(ir.cond)
-      lines = @out.capture do
+      lines = attempt do
+        @cond = value(ir.cond)
         @then = value(ir.then_value)
         @else = value(ir.else_value)
       end
-      return text("#{operand(cond, CONDITIONAL + 1)} ? #{operand(@then, CONDITIONAL + 1)} : #{operand(@else, CONDITIONAL)}", CONDITIONAL) if lines.empty?
+      return text("#{operand(@cond, CONDITIONAL + 1)} ? #{operand(@then, CONDITIONAL + 1)} : #{operand(@else, CONDITIONAL)}", CONDITIONAL) unless lines
 
       hoist(ir)
+    end
+
+    # The lines that the block writes, kept if there are none (and `nil`
+    # returned), or taken out with the temporary variables that they declare
+    # forgotten, for the caller to write them otherwise.
+    def attempt(&)
+      temps = @temps.dup
+      lines = @out.capture(&)
+      return nil if lines.empty?
+
+      @temps = temps
+      lines
     end
 
     def int_test(ir)
@@ -176,6 +345,9 @@ module Translator
       when IR::CaseValue, IR::Choice
         @out.line("#{Types.c_value(type)} #{name};")
         branch_into(name, ir, true)
+      when IR::SortedCopy
+        @out.line("#{Types.c_value(type)} #{name};")
+        sorted_copy_into(name, ir)
       else
         @out.line("#{Types.c_value(type)} #{name};")
         call_checked(fallible_call(ir, text("&#{name}")))
@@ -188,9 +360,19 @@ module Translator
       when IR::Call then Translator.snake(ir.callee.name.to_s.delete_suffix('?').delete_suffix('!'))
       when IR::NewArray then 'array'
       when IR::DupArray then 'copy'
+      when IR::SortedCopy then 'sorted'
+      when IR::Concat then 'joined'
       when IR::Quantified then { any: 'found', all: 'all', none: 'none' }.fetch(ir.kind)
       else 'value'
       end
+    end
+
+    # A sorted copy of an array into `lvalue`: the copy, sorted in place.
+    def sorted_copy_into(lvalue, ir)
+      type = ir.type
+      call_checked(Call.new(array_fn(type, :dup), [text('compiler'), value(ir.array), text(address_of(lvalue))]))
+      context = block_context(ir.block)
+      call_checked(Call.new(array_fn(type, :sort), [text('compiler'), text(lvalue), text(@block_names[ir.block]), text(context)]))
     end
 
     def quantified_into(lvalue, ir, declare: false)

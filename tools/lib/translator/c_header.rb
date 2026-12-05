@@ -145,6 +145,10 @@ module Translator
           when IR::FilledArray then used[ir.type] << :new_filled
           when IR::Contains then used[ir.array.type] << :include
           when IR::MinMax then min_max << [ir.op, ir.type]
+          when IR::Concat then used[ir.type] << :concat
+          when IR::SortedCopy then used[ir.type].push(:dup, :sort)
+          when IR::SortInPlace then used[ir.array.type] << :sort
+          when IR::BsearchIndex then used[ir.array.type] << :bsearch_index
           end
         end
       end
@@ -153,8 +157,11 @@ module Translator
         array_new(out, type)
         array_push(out, type)
         array_dup(out, type) if used[type].include?(:dup)
+        array_concat(out, type) if used[type].include?(:concat)
         array_new_filled(out, type) if used[type].include?(:new_filled)
         array_include(out, type) if used[type].include?(:include)
+        array_sort(out, type) if used[type].include?(:sort)
+        array_bsearch_index(out, type) if used[type].include?(:bsearch_index)
       end
     end
 
@@ -214,6 +221,68 @@ module Translator
         end
         out.line('}')
         out.line('return NK_SUCCESS;')
+      end
+      out.line('}')
+    end
+
+    def array_concat(out, type)
+      elem = Types.c_value(type.elem)
+      out.line
+      out.doc(['Makes a new array of the items of `left` and then those of `right` (`left + right`).'])
+      params = [text('ink_compiler_t* compiler'), text("const #{type.c}* left"), text("const #{type.c}* right"),
+                text("#{type.c}** out_array")]
+      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :concat), params), ' {')
+      out.indented do
+        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, out_array);")
+        return_on_error(out)
+        out.line('if (right->len > SIZE_MAX - left->len) {')
+        out.indented { out.line('return NK_ERR_MEMORY_ALLOCATION_FAILED;') }
+        out.line('}')
+        out.line('size_t len = left->len + right->len;')
+        out.line('if (len > 0) {')
+        out.indented do
+          out.line('void* items = NULL;')
+          out.line("err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(#{elem}));")
+          return_on_error(out)
+          out.line("(*out_array)->items = (#{elem}*)items;")
+          out.line('if (left->len > 0) {')
+          out.indented { out.line("memcpy((*out_array)->items, left->items, left->len * sizeof(#{elem}));") }
+          out.line('}')
+          out.line('if (right->len > 0) {')
+          out.indented { out.line("memcpy((*out_array)->items + left->len, right->items, right->len * sizeof(#{elem}));") }
+          out.line('}')
+        end
+        out.line('}')
+        out.line('(*out_array)->len = len;')
+        out.line('return NK_SUCCESS;')
+      end
+      out.line('}')
+    end
+
+    def array_sort(out, type)
+      out.line
+      out.doc(['Sorts `array` in place by `compare` (`ink_compiler_sort`): `array.sort_by! { ... }` with the block made',
+               'a function that compares the items by their keys.'])
+      params = [text('ink_compiler_t* compiler'), text("#{type.c}* array"), text('ink_compiler_compare_t compare'),
+                text('void* context')]
+      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :sort), params), ' {')
+      out.indented do
+        args = %w[compiler array->items array->len] + ["sizeof(#{Types.c_value(type.elem)})", 'compare', 'context']
+        out.statement('return ', Call.new('ink_compiler_sort', args.map { text(it) }), ';')
+      end
+      out.line('}')
+    end
+
+    def array_bsearch_index(out, type)
+      out.line
+      out.doc(['The index of the first item of `array` that satisfies `predicate`, or the length of `array`',
+               '(`ink_compiler_bsearch_index`): `array.bsearch_index { ... } || array.size` with the block made',
+               'the predicate.'])
+      params = [text("const #{type.c}* array"), text('ink_compiler_predicate_t predicate'), text('void* context')]
+      out.function_head('static inline size_t', Call.new(array_fn(type, :bsearch_index), params), ' {')
+      out.indented do
+        args = %w[array->items array->len] + ["sizeof(#{Types.c_value(type.elem)})", 'predicate', 'context']
+        out.statement('return ', Call.new('ink_compiler_bsearch_index', args.map { text(it) }), ';')
       end
       out.line('}')
     end

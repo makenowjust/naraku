@@ -59,7 +59,7 @@ module Translator
       def type = base.type.field_type(field)
     end
     # `+`, `-`, `*`, `/`, `%`. `overflow` is whether the result may be out
-    # of `type` (checked in Ruby by the tests).
+    # of `type` (asserted in C, and checked in Ruby by the tests).
     Arith = Data.define(:op, :left, :right, :type, :range, :overflow, :node)
     Compare = Data.define(:op, :left, :right, :node) do
       def type = Types::BOOL
@@ -72,7 +72,8 @@ module Translator
       def type = Types::BOOL
     end
     # The value of an integer of another type: `cast` if C needs a cast,
-    # `check` if the value may be out of the type (checked in Ruby).
+    # `check` if the value may be out of the type (asserted in C, and
+    # checked in Ruby).
     Convert = Data.define(:value, :type, :range, :cast, :check, :node)
     # `cond ? a : b`, `if cond then a else b end`.
     Choice = Data.define(:cond, :then_value, :else_value, :type, :node) do
@@ -109,6 +110,31 @@ module Translator
     Quantified = Data.define(:kind, :array, :param, :cond, :node) do
       def type = Types::BOOL
     end
+    # `-value` of an integer, in `type` (`overflow` as of `Arith`).
+    Negate = Data.define(:operand, :type, :range, :overflow, :node)
+    # `left + right` of two arrays: a new array.
+    Concat = Data.define(:left, :right, :node) do
+      def type = left.type
+    end
+    # `array.sort_by { |x| key }`: a sorted copy of the array.
+    SortedCopy = Data.define(:array, :block, :node) do
+      def type = array.type
+    end
+    # `array.bsearch_index { |x| cond } || fallback`.
+    BsearchIndex = Data.define(:array, :block, :fallback, :range, :node) do
+      def type = Types::USIZE
+    end
+
+    # A block that is a C function of its own, which a function of the
+    # runtime calls on the elements of an array (`compiler_runtime.h`):
+    # `params` are the locals of the element of the type `elem` (as of
+    # `Each`), `body` its value (a `SortKey`, or a condition of
+    # `bsearch_index`), and `captures` the locals of the method that it
+    # reads, which it is given with `self`.
+    Block = Data.define(:params, :elem, :body, :captures, :node)
+    # The key of `sort_by`: the integers compared in order (one, or those of
+    # an array literal).
+    SortKey = Data.define(:values, :node)
 
     # Places that an assignment writes.
 
@@ -133,6 +159,8 @@ module Translator
     # `a, b = x, y`: the values are taken before the targets are written.
     MultiAssign = Data.define(:targets, :values, :node)
     Push = Data.define(:array, :value, :node)
+    # `array.sort_by! { |x| key }`.
+    SortInPlace = Data.define(:array, :block, :node)
     # A call whose value is not used.
     Perform = Data.define(:call, :node)
     If = Data.define(:cond, :then_body, :else_body, :node)

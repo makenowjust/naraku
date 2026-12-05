@@ -11,6 +11,9 @@ module Translator
     COMPARE_OPS = %i[< <= > >= == !=].freeze
     INT_TESTS = { odd?: :odd, even?: :even, zero?: :zero, positive?: :positive }.freeze
     QUANTIFIERS = { any?: :any, all?: :all, none?: :none }.freeze
+    # The methods of the arrays whose blocks are C functions of their own,
+    # which the functions of the runtime call (`Block`).
+    BLOCK_FUNCTIONS = %i[sort_by sort_by! bsearch_index].freeze
 
     private
 
@@ -62,8 +65,11 @@ module Translator
       when Prism::ItLocalVariableReadNode then IR::LocalRef.new(lookup_local(:it, 0, node), node)
       when Prism::InstanceVariableReadNode then IR::FieldRef.new(field_of(node.name, node), node)
       when Prism::ConstantReadNode, Prism::ConstantPathNode then constant(node)
-      when Prism::AndNode, Prism::OrNode
-        IR::Logic.new(node.is_a?(Prism::AndNode) ? :and : :or, condition(node.left), condition(node.right), node)
+      when Prism::OrNode
+        return bsearch_index(node.left, node.right, node) if node.left.is_a?(Prism::CallNode) && node.left.name == :bsearch_index
+
+        IR::Logic.new(:or, condition(node.left), condition(node.right), node)
+      when Prism::AndNode then IR::Logic.new(:and, condition(node.left), condition(node.right), node)
       when Prism::ParenthesesNode
         stmts = statements_of(node.body)
         raise error(node, 'parentheses of the subset have an expression') unless stmts.size == 1
@@ -151,7 +157,9 @@ module Translator
     # Calls.
 
     def call(node, expected)
-      raise error(node, "a block of #{node.name} out of the subset (blocks are of the statements of loops)") if node.block && !QUANTIFIERS.key?(node.name)
+      if node.block && !QUANTIFIERS.key?(node.name) && !BLOCK_FUNCTIONS.include?(node.name)
+        raise error(node, "a block of #{node.name} out of the subset (blocks are of the statements of loops)")
+      end
       raise error(node, '&. is out of the subset') if node.safe_navigation?
 
       name = node.name
@@ -162,6 +170,13 @@ module Translator
       return constant_call(node, args, expected) if node.receiver.is_a?(Prism::ConstantReadNode) || node.receiver.is_a?(Prism::ConstantPathNode)
 
       receiver = expression(node.receiver)
+      return negate(receiver, node) if name == :-@
+
+      if name == :+ && receiver.type.is_a?(Types::Array)
+        raise error(node, '+ takes one array') unless args.size == 1
+
+        return IR::Concat.new(receiver, value(args[0], receiver.type), node)
+      end
       if ARITH_OPS.include?(name)
         raise error(node, "#{name} takes one value") unless args.size == 1
 
@@ -173,9 +188,19 @@ module Translator
         return compare(name, receiver, expression(args[0], operand_type(receiver)), node)
       end
 
+      receiver_call(receiver, name, args, node)
+    end
+
+    # A method of a value (not of `self`, a constant or a class).
+    def receiver_call(receiver, name, args, node)
       case receiver.type
       when Types::Array then array_call(receiver, name, args, node)
       when Types::Tuple
+        # `first` and `last` of a tuple are its first and last values, as of
+        # an Array.
+        if args.empty? && %i[first last].include?(name)
+          return IR::Member.new(receiver, name == :first ? receiver.type.fields.first : receiver.type.fields.last, node)
+        end
         raise error(node, "a tuple is read by a literal index: #{name}") unless name == :[] && args.size == 1
 
         IR::Member.new(receiver, tuple_field(receiver.type, args[0]), node)
@@ -279,8 +304,114 @@ module Translator
         return IR::Not.new(IR::ArrayEmpty.new(array, node), node) if name == :any? && args.empty? && node.block.nil?
 
         quantified(array, name, node)
+      when :sort_by
+        no_args.call
+        IR::SortedCopy.new(array, sort_block(node, elem), node)
+      when :sort_by! then raise error(node, 'sort_by! is a statement (its value is not used)')
+      when :bsearch_index
+        raise error(node, 'bsearch_index gives nil if no element is found (nil is out of the subset): ' \
+                          'write array.bsearch_index { ... } || default')
       else raise error(node, "a method of an array out of the subset: #{name}")
       end
+    end
+
+    # The block of `sort_by` or `sort_by!` on the elements `elem`.
+    def sort_block(node, elem)
+      function_block(node, elem) do |stmt, ir|
+        values = stmt.is_a?(Prism::ArrayNode) ? stmt.elements.map { sort_key_value(expression(it), it) } : [sort_key_value(ir || expression(stmt), node)]
+        IR::SortKey.new(values, node)
+      end
+    end
+
+    # A value of the key of `sort_by`: an integer, which Ruby compares as C
+    # does (a key that is an array literal of integers compares them in
+    # order, as Ruby compares arrays).
+    def sort_key_value(ir, node)
+      ir = coerce_int(ir, node)
+      raise error(node, "a key of sort_by is an integer or an array literal of integers, not #{ir.type}") unless ir.type.is_a?(Types::Int)
+
+      ir
+    end
+
+    # `array.bsearch_index { |x| cond } || fallback`: the index of the first
+    # element for which `cond` is true (the elements for which it is false
+    # being all before), or `fallback` if there is none.
+    def bsearch_index(call_node, fallback_node, node)
+      raise error(call_node, 'bsearch_index is of an array') unless call_node.receiver
+      raise error(call_node, 'bsearch_index takes no arguments') if call_node.arguments
+      raise error(call_node, '&. is out of the subset') if call_node.safe_navigation?
+
+      array = expression(call_node.receiver)
+      raise error(call_node, "bsearch_index of #{array.type}") unless array.type.is_a?(Types::Array)
+
+      block = function_block(call_node, array.type.elem) { |stmt, ir| coerce(ir || expression(stmt, Types::BOOL), Types::BOOL, call_node) }
+      IR::BsearchIndex.new(array, block, value(fallback_node, Types::USIZE), Types::USIZE.range, node)
+    end
+
+    # The block of a method of `BLOCK_FUNCTIONS` on the elements `elem`,
+    # which is a C function of its own: a literal block of one expression, or
+    # `&:name` (`{ it.name }`). The block gives its value from the statement
+    # of the literal block (with `nil`), or from `nil` and the value of
+    # `&:name`. The locals of the method that it reads are its captures.
+    def function_block(node, elem)
+      block = node.block
+      start = @locals.size
+      @scopes.push({})
+      case block
+      when Prism::BlockArgumentNode
+        raise error(node, "the block of #{node.name} is a literal block or &:name") unless block.expression.is_a?(Prism::SymbolNode)
+
+        param = declare_param(:it, elem)
+        params = [param]
+        body = yield nil, receiver_call(IR::LocalRef.new(param, block), block.expression.unescaped.to_sym, [], block)
+      when Prism::BlockNode
+        params = element_locals(node, block_params(block), elem)
+        stmts = statements_of(block.body)
+        raise error(node, "the block of #{node.name} is one expression") unless stmts.size == 1
+
+        body = yield stmts[0], nil
+      else raise error(node, "#{node.name} takes a block")
+      end
+      IR::Block.new(params, elem, body, captures(body, @locals[start..]), block)
+    ensure
+      @scopes.pop
+    end
+
+    # The locals that `body` reads but those of `internal` (declared in it).
+    def captures(body, internal)
+      found = []
+      IR.walk(body) do |ir|
+        next unless ir.is_a?(IR::LocalRef)
+        next if internal.any? { it.equal?(ir.local) } || found.any? { it.equal?(ir.local) }
+
+        found << ir.local
+      end
+      found
+    end
+
+    # The locals of the element `elem` of a block with the parameters
+    # `params` (`block_params`): one, or one per value of a tuple (`nil` for
+    # `_`).
+    def element_locals(node, params, elem)
+      params = params.first if params.size == 1 && params.first.is_a?(::Array)
+      return [params.first && declare_param(params.first, elem)] unless params.size > 1
+
+      raise error(node, "the element #{elem} is not a tuple of #{params.size}") unless elem.is_a?(Types::Tuple) && elem.fields.size == params.size
+
+      params.zip(elem.types).map { |name, type| name && declare_param(name, type) }
+    end
+
+    # `-value` of an integer, in `i64`.
+    def negate(operand, node)
+      raise error(node, '-@ takes no arguments') if node.arguments
+      return IR::IntLit.new(-operand.value, Types::Literal.new(-operand.value), node) if operand.type.is_a?(Types::Literal)
+      raise error(node, "- of #{operand.type}") unless operand.type.is_a?(Types::Int)
+
+      operand = coerce(operand, Types::I64, node)
+      range = -range_of(operand).end..-range_of(operand).begin
+      overflow = !Types::I64.include?(range)
+      range = [range.begin, Types::I64.min].max..[range.end, Types::I64.max].min if overflow
+      IR::Negate.new(operand, Types::I64, range, overflow, node)
     end
 
     def quantified(array, name, node)
@@ -317,7 +448,8 @@ module Translator
     # Arithmetic. The operands are of a type that has both; the result is of
     # that type if it has all the values the result may take, of `i64` if
     # the operands are of 32 bits or less (where the result is exact),
-    # and otherwise of that type, `overflow` (checked in Ruby).
+    # and otherwise of that type, `overflow` (asserted in C, and checked in
+    # Ruby).
     def arith(op, left, right, node)
       left = expression_literal(left, right)
       right = expression_literal(right, left)
@@ -349,6 +481,10 @@ module Translator
       elsif !type.wide? && Types::I64.include?(range)
         IR::Arith.new(op, left, right, Types::I64, range, false, node)
       else
+        # The C asserts that the operands do not overflow, which is simple
+        # but of a product of signed integers.
+        raise error(node, "* of #{type} that may overflow is out of the subset") if op == :* && type.signed?
+
         clamped = [range.begin, type.min].max..[range.end, type.max].min
         IR::Arith.new(op, left, right, type, clamped, true, node)
       end

@@ -9,10 +9,10 @@ module Translator
   module CallGraph
     module_function
 
-    # Marks the methods that may fail (`fallible`: those that allocate,
-    # raise, or call one that may fail), and the instance methods that use
-    # `self` (`uses_self`: those that read or write an instance variable, or
-    # call one that uses it on `self`).
+    # Marks the methods that may fail (`fallible`: those that allocate, also
+    # to sort, raise, or call one that may fail), and the instance methods
+    # that use `self` (`uses_self`: those that read or write an instance
+    # variable, or call one that uses it on `self`).
     def mark(functions)
       calls = {}
       functions.each do |function|
@@ -21,7 +21,8 @@ module Translator
         method.uses_self = method.initializer?
         IR.walk(function.body) do |ir|
           case ir
-          when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::RaisePattern, IR::RaiseInternal
+          when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::RaisePattern, IR::RaiseInternal,
+               IR::Concat, IR::SortedCopy, IR::SortInPlace
             method.fallible = true
           when IR::FieldRef, IR::FieldTarget then method.uses_self = true
           when IR::Call then calls[method] << ir

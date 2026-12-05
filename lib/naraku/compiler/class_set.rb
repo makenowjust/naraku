@@ -126,7 +126,9 @@ module Naraku
         end
 
         @singles = singles_of_nodes
-        add_longer_first(found)
+        # The longer first, and in their order for the same length.
+        found.sort_by! { |k| [-@keys[k].codes.size, k] }
+        found.each { @sequences << @keys[it].codes }
       end
 
       # Marks the nodes that have the sequence of the key `k`. A complement
@@ -188,8 +190,7 @@ module Naraku
       #
       #: () -> Array[code_range]
       def singles_of_nodes
-        results = [] #: Array[Array[code_range]]
-        @nodes.size.times { results << [] }
+        results = Array.new(@nodes.size, []) #: Array[Array[code_range]]
         i = @nodes.size
         while i.positive?
           i -= 1
@@ -248,21 +249,7 @@ module Naraku
 
           codes.each { added << [it, it] }
         end
-        CodeRanges.union(ranges, CodeRanges.normalize(added))
-      end
-
-      # Adds the codes of the keys `found` to the sequences, the longer first
-      # (in the order of `found` for the same length).
-      #
-      #: (Array[usize] found) -> void
-      def add_longer_first(found)
-        longest = 0 #: usize
-        found.each { longest = [longest, @keys[it].codes.size].max }
-        size = longest
-        while size >= 2
-          found.each { @sequences << @keys[it].codes if @keys[it].codes.size == size }
-          size -= 1
-        end
+        CodeRanges.union(ranges, added)
       end
 
       # The parts of a set as the parser writes it: the expression (in

@@ -65,6 +65,8 @@ module Translator
         case ir
         when IR::LocalRef, IR::LocalTarget then use(ir.local, path, stmt)
         when IR::Quantified then @own[ir.param] = true
+        # The locals of a block that is a function of its own are of it.
+        when IR::Block then IR.walk(ir.body) { |inner| @own[inner.local] = true if inner.is_a?(IR::LocalRef) && ir.captures.none? { it.equal?(inner.local) } }
         end
       end
     end

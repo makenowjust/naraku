@@ -22,6 +22,7 @@ module Translator
     def check_all
       functions = @program.methods.map { check(it) }
       CallGraph.mark(functions)
+      functions.each { blocks_cannot_fail(it) }
       functions
     end
 
@@ -41,6 +42,28 @@ module Translator
     private
 
     def error(node, message) = Error.at(@file.path, node, message)
+
+    # A block that is a C function of its own (`IR::Block`) returns its value
+    # to the runtime, which has no error to return: it cannot fail (by the
+    # marks of `CallGraph`).
+    def blocks_cannot_fail(function)
+      IR.walk(function.body) do |ir|
+        next unless ir.is_a?(IR::Block)
+
+        IR.walk(ir.body) do |inner|
+          fails =
+            case inner
+            when IR::Call then inner.callee.fallible
+            when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy then true
+            else false
+            end
+          next unless fails
+
+          raise Error.at(function.decl.file.path, inner.node, 'a block of sort_by or bsearch_index cannot fail ' \
+                                                              '(it allocates, raises, or calls a method that may)')
+        end
+      end
+    end
 
     # Local variables.
 
@@ -132,7 +155,7 @@ module Translator
 
     def statement(node)
       case node
-      when Prism::LocalVariableWriteNode then [local_write(node)]
+      when Prism::LocalVariableWriteNode then local_writes(node)
       when Prism::LocalVariableOperatorWriteNode
         local = lookup_local(node.name, node.depth, node)
         [IR::Assign.new(IR::LocalTarget.new(local, node), operator_value(IR::LocalRef.new(local, node), node), node)]
@@ -165,20 +188,31 @@ module Translator
       end
     end
 
-    def local_write(node)
+    # `x = v`, or `x = y = v`: `y = v` and then `x = y` (where an annotation
+    # at the end of the line gives the type of each new local).
+    def local_writes(node)
+      return [local_write(node)] unless node.value.is_a?(Prism::LocalVariableWriteNode)
+
+      inner = local_writes(node.value)
+      [*inner, local_write(node, IR::LocalRef.new(inner.last.target.local, node.value))]
+    end
+
+    # `x = v`, or `x = ` the value `assigned` (of the node of `v`).
+    def local_write(node, assigned = nil)
       annotated = @file.trailing_type(node)
       existing = (@scopes[-1 - node.depth] || {})[node.name]
       if existing
         raise error(node, "the type of #{node.name} is given where it is first written") if annotated
 
-        return IR::Assign.new(IR::LocalTarget.new(existing, node), value(node.value, existing.type), node)
+        rhs = assigned ? coerce(assigned, existing.type, node.value) : value(node.value, existing.type)
+        return IR::Assign.new(IR::LocalTarget.new(existing, node), rhs, node)
       end
 
       if annotated
         type = @program.resolve_type(annotated, @ns, @file, node.location.start_line)
-        rhs = value(node.value, type)
+        rhs = assigned ? coerce(assigned, type, node.value) : value(node.value, type)
       else
-        rhs = expression(node.value)
+        rhs = assigned || expression(node.value)
         type = rhs.type
         raise error(node, "the type of #{node.name} is not known: #: TYPE") if type.is_a?(Types::Literal) || type == Types::VOID
       end
@@ -335,6 +369,7 @@ module Translator
 
     def call_statement(node)
       return [raise_statement(node)] if node.name == :raise && node.receiver.nil?
+      return [sort_in_place(node)] if node.name == :sort_by! && node.receiver
       return [loop_statement(node)] if node.block
 
       if node.name == :[]= && node.receiver
@@ -368,6 +403,17 @@ module Translator
       raise error(node, 'a value whose value is not used') unless call.is_a?(IR::Call)
 
       [IR::Perform.new(call, node)]
+    end
+
+    # `array.sort_by! { |x| key }`.
+    def sort_in_place(node)
+      raise error(node, 'sort_by! takes no arguments') if node.arguments
+      raise error(node, '&. is out of the subset') if node.safe_navigation?
+
+      array = expression(node.receiver)
+      raise error(node, "sort_by! of #{array.type}") unless array.type.is_a?(Types::Array)
+
+      IR::SortInPlace.new(array, sort_block(node, array.type.elem), node)
     end
 
     def raise_statement(node)
@@ -410,19 +456,9 @@ module Translator
       array = expression(node.receiver)
       raise error(node, "each of #{array.type}") unless array.type.is_a?(Types::Array)
 
-      elem = array.type.elem
       in_block(block) do |params|
         index_param = node.name == :each_with_index ? params.pop : nil
-        params = params.first if params.size == 1 && params.first.is_a?(::Array)
-        locals =
-          if params.size > 1 || (params.size == 1 && params.first.is_a?(::Array))
-            names = params.size == 1 ? params.first : params
-            raise error(node, "the element #{elem} is not a tuple of #{names.size}") unless elem.is_a?(Types::Tuple) && elem.fields.size == names.size
-
-            names.zip(elem.types).map { |name, type| name && declare_param(name, type) }
-          else
-            [params.first && declare_param(params.first, elem)]
-          end
+        locals = element_locals(node, params, array.type.elem)
         index = index_param && declare_param(index_param, Types::USIZE)
         IR::Each.new(array, locals, index, body(block.body), node)
       end

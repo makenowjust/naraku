@@ -2,12 +2,24 @@
 
 require_relative '../test_helper'
 require_relative '../spec_cases'
+require_relative '../../../tools/lib/translator/ruby_checks'
+require_relative '../../../rakelib/translated_files'
 
 # Compares the parts of the compiler translated to C (`Naraku::CompilerC`, the
 # C of include/naraku/internal/compiler.h) with their Ruby: the operations of
 # the code ranges on random sets, and the class sets of random expressions and
 # of the patterns of the test cases of the specification.
+#
+# The C checks its assertions (the extension of the tests is built with them),
+# and the Ruby checks the same and more (tools/lib/translator/ruby_checks.rb) while
+# the tests of this class run.
 class TranslatedCompilerTest < Minitest::Test
+  def self.run_suite(reporter, options = {})
+    return super if filter_runnable_methods(options).empty?
+
+    Translator::RubyChecks.with(CompilerTranslation::FILES) { super }
+  end
+
   CodeRanges = Naraku::Compiler::CodeRanges
   ClassSet = Naraku::Compiler::ClassSet
   C = Naraku::CompilerC
@@ -29,6 +41,13 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
   ClassSet.singleton_class.prepend(Recorder)
+
+  # The Ruby runs with its checks in these tests: a complement without its
+  # child reads after the end of the array of the results of the nodes.
+  def test_the_ruby_is_checked
+    nodes = [ClassSet::Node.new(:complement, 1, [], [], 0, 1)]
+    assert_raises(Translator::RubyChecks::CheckError) { ClassSet.new(nodes, [], [], false) }
+  end
 
   def test_complement_up_to_the_largest_code
     assert_equal [[6, 9]], C.complement([[0, 5], [10, MAX_CODE]])
