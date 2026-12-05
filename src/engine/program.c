@@ -832,6 +832,13 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   for (size_t i = 0; i < prog->nfa.num_states; i++) {
     prog->nfa_saves = prog->nfa_saves || prog->nfa.states[i].op == INK_NFA_SAVE;
   }
+  // By the DFA: the searches, but where the pattern begins with `.*` (the
+  // virtual machine tries once, or once a line, where the DFA reads the
+  // match forward and back), and the matchings at a position that record no
+  // groups (the virtual machine would find them after the DFA).
+  bool dfa = prog->alphabet.num_classes > 0;
+  prog->auto_dfa_search = dfa && prog->search_next != INK_SEARCH_NEXT_SKIP;
+  prog->auto_dfa_match = dfa && !prog->nfa_saves;
   prog->has_levels = false;
   prog->reads_begin = false;
   for (size_t pc = 0; pc < prog->num_insns; pc++) {

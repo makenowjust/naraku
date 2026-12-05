@@ -2716,9 +2716,17 @@ static bool by_pike(const ink_program_t* prog, const ink_matching_state_t* state
   return state->engine == INK_ENGINE_PIKE && prog->nfa.num_states > 0;
 }
 
-// Whether the matchings by the state run by the DFA.
-static bool by_dfa(const ink_program_t* prog, const ink_matching_state_t* state) {
-  return state->engine == INK_ENGINE_DFA && prog->alphabet.num_classes > 0;
+// Whether the matchings by the state run by the DFA: the searches (from a
+// position on), or the matchings at a position if `anchored`.
+static bool by_dfa(const ink_program_t* prog, const ink_matching_state_t* state, bool anchored) {
+  switch (state->engine) {
+    case INK_ENGINE_AUTO:
+      return anchored ? prog->auto_dfa_match : prog->auto_dfa_search;
+    case INK_ENGINE_DFA:
+      return prog->alphabet.num_classes > 0;
+    default:
+      return false;
+  }
 }
 
 static nk_error_t vm_match_at(
@@ -2802,7 +2810,7 @@ nk_error_t ink_match_at(
       prog, &state->pike, state->step_limit, state->stack_limit, str, len, pos, begin_of_matching, true, match, matched
     );
   }
-  if (by_dfa(prog, state)) {
+  if (by_dfa(prog, state, true)) {
     bool done;
     nk_error_t err = dfa_search(prog, state, str, len, pos, begin_of_matching, true, match, matched, &done);
     if (done) {
@@ -2868,7 +2876,7 @@ static nk_error_t search(
       matched
     );
   }
-  if (by_dfa(prog, state)) {
+  if (by_dfa(prog, state, false)) {
     bool done;
     nk_error_t err = dfa_search(prog, state, str, len, start, begin_of_matching, false, match, matched, &done);
     if (done) {

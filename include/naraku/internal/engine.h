@@ -498,6 +498,13 @@ typedef struct ink_program {
   bool reads_begin;
   /** Whether the NFA records positions in the slots of the groups (it has groups, or `\K`). */
   bool nfa_saves;
+  /**
+   * Whether the searches from a position on (`auto_dfa_search`) and the
+   * matchings at a position (`auto_dfa_match`) run by the DFA with
+   * `INK_ENGINE_AUTO`.
+   */
+  bool auto_dfa_search;
+  bool auto_dfa_match;
   /** See `ink_program_desc_t`. */
   bool memo_backward;
   ink_prefilter_t prefilter;
@@ -624,7 +631,11 @@ void ink_matching_state_set_memo_mode(ink_matching_state_t* state, ink_memo_mode
 
 /** How the matchings by a state run. */
 typedef enum {
-  /** As the program is best run (by the virtual machine for now). */
+  /**
+   * As the program is best run: by the DFA where it has one (see
+   * `auto_dfa_search` and `auto_dfa_match` of `ink_program_t`), and
+   * otherwise by the virtual machine.
+   */
   INK_ENGINE_AUTO,
   /** By the virtual machine. */
   INK_ENGINE_BACKTRACK,

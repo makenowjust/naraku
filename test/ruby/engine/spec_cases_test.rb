@@ -4,11 +4,11 @@ require_relative '../test_helper'
 require_relative '../spec_cases'
 
 # Runs the test cases of the specification on the matching of Naraku (the
-# compiler and the virtual machine), again with the memo table from the
-# beginning of each search, again with the programs compiled without the
-# optimizations, and again by the NFA (the Pike VM) and by the DFA of the
-# program if it has them. A construction that the compiler does not have yet
-# skips the case.
+# compiler and the engine it chooses), again by the virtual machine, by it
+# with the memo table from the beginning of each search, by it with the
+# programs compiled without the optimizations, and again by the NFA (the
+# Pike VM) and by the DFA of the program if it has them. A construction that
+# the compiler does not have yet skips the case.
 class EngineSpecCasesTest < Minitest::Test
   Inputs = SpecCases::Inputs
 
@@ -19,11 +19,14 @@ class EngineSpecCasesTest < Minitest::Test
     define_method("test_#{spec_case.name}") do
       spec_case.asserts.each { check(it, :auto) }
     end
+    define_method("test_#{spec_case.name}_by_backtrack") do
+      spec_case.asserts.each { check(it, :auto, engine: :backtrack) }
+    end
     define_method("test_#{spec_case.name}_with_memo") do
-      spec_case.asserts.each { check(it, :always) }
+      spec_case.asserts.each { check(it, :always, engine: :backtrack) }
     end
     define_method("test_#{spec_case.name}_unoptimized") do
-      spec_case.asserts.each { check(it, :auto, optimize: false) }
+      spec_case.asserts.each { check(it, :auto, optimize: false, engine: :backtrack) }
     end
     define_method("test_#{spec_case.name}_by_pike") do
       checked = spec_case.asserts.map { check(it, :auto, engine: :pike) }
@@ -72,7 +75,8 @@ class EngineSpecCasesTest < Minitest::Test
                                                                  **pattern.options)
     regexp.memo_mode = memo_mode
     regexp.engine = engine
-    return NO_AUTOMATON unless engine == :auto || regexp.program.public_send(engine == :pike ? :nfa? : :dfa?)
+    return NO_AUTOMATON unless %i[auto backtrack].include?(engine) ||
+                               regexp.program.public_send(engine == :pike ? :nfa? : :dfa?)
 
     return regexp.matches(string, enc, assert.pos).map(&:to_a) if assert.all
 
