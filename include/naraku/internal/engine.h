@@ -529,7 +529,11 @@ typedef struct ink_program {
   ink_nfa_t nfa;
   ink_nfa_t reverse_nfa;
   ink_alphabet_t alphabet;
-  /** The class of each code below 0x80, and a code of each class (that of the newline, and 0 for an invalid character). */
+  /**
+   * The class of each code below 0x80, and a code of each class (that of the
+   * newline for the newline that ends the string, and 0 for an invalid
+   * character and for the end of the string).
+   */
   uint16_t ascii_classes[0x80];
   uint32_t* class_codes;
   /**

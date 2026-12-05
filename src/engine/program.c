@@ -214,7 +214,8 @@ static bool alphabet_valid(const ink_program_t* prog) {
   }
   if (
     prog->nfa.num_states == 0 || n > INK_MAX_CLASSES || a->invalid >= n || a->end >= n || a->final_newline >= n ||
-    a->invalid == a->end || a->num_ranges == 0 || a->ranges[0] != 0 || a->ranges[3 * (a->num_ranges - 1) + 1] != UINT32_MAX
+    a->invalid == a->end || a->num_ranges == 0 || a->ranges[0] != 0 ||
+    a->ranges[3 * (a->num_ranges - 1) + 1] != UINT32_MAX
   ) {
     return false;
   }
@@ -224,8 +225,8 @@ static bool alphabet_valid(const ink_program_t* prog) {
     uint32_t last = a->ranges[3 * i + 1];
     uint32_t c = a->ranges[3 * i + 2];
     if (
-      first > last || (i > 0 && first != a->ranges[3 * (i - 1) + 1] + 1) || (i + 1 < a->num_ranges && last == UINT32_MAX) ||
-      c >= n || c == a->invalid || c == a->end
+      first > last || (i > 0 && first != a->ranges[3 * (i - 1) + 1] + 1) ||
+      (i + 1 < a->num_ranges && last == UINT32_MAX) || c >= n || c == a->invalid || c == a->end
     ) {
       return false;
     }
@@ -285,7 +286,8 @@ static uint64_t fingerprint(const ink_program_t* prog) {
   h = hash_bytes(h, prog->reverse_nfa.states, prog->reverse_nfa.num_states * sizeof(ink_nfa_state_t));
   h = hash_bytes(h, &prog->reverse_nfa.start, sizeof(prog->reverse_nfa.start));
   h = hash_bytes(h, prog->alphabet.ranges, prog->alphabet.num_ranges * 3 * sizeof(uint32_t));
-  uint32_t specials[] = {prog->alphabet.num_classes, prog->alphabet.invalid, prog->alphabet.end, prog->alphabet.final_newline};
+  const ink_alphabet_t* a = &prog->alphabet;
+  uint32_t specials[] = {a->num_classes, a->invalid, a->end, a->final_newline};
   h = hash_bytes(h, specials, sizeof(specials));
   for (size_t i = 0; i < prog->num_sets; i++) {
     h = hash_bytes(h, prog->sets[i].ranges, prog->sets[i].num_ranges * 2 * sizeof(uint32_t));
