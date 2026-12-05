@@ -68,10 +68,13 @@ class EngineCharLoopTest < Minitest::Test
   # `■` are in `アＢ` across its two characters: a run gives back the
   # characters that it read. In UTF-16, the characters may be surrogate
   # pairs, and a search that begins at an odd byte reads them from there.
+  # The exit of `.*.` may be at each position: a run gives back each
+  # character (as one choice for three positions or more).
   ENCODINGS = [
-    [Naraku::Encoding::SHIFT_JIS, ['.*\\\\', '[^x]*\\\\', '.*ソ', '(?~ソ)\\\\'], ['ソソ\\ソソ', 'ソ\\', 'ソソa', 'aソ\\b']],
-    [Naraku::Encoding::EUC_JP, ['.*■', '[^x]*Ｂ', '(?~■)Ｂ'], %w[アＢ ア■Ｂ アＢＢア ■■]],
-    [Naraku::Encoding::UTF_16LE, ['.*b', '[^c]*b', '(?~b)c', '\w+b'], %w[a😀b😀c 😀😀b bbc ab😀]],
+    [Naraku::Encoding::SHIFT_JIS, ['.*\\\\', '[^x]*\\\\', '.*ソ', '(?~ソ)\\\\', '.*.\\\\', '.*[ソ\\\\]x'],
+     ['ソソ\\ソソ', 'ソ\\', 'ソソa', 'aソ\\b', 'ソソソ\\x']],
+    [Naraku::Encoding::EUC_JP, ['.*■', '[^x]*Ｂ', '(?~■)Ｂ', '.*.Ｂ', '(?~■).Ｂ'], %w[アＢ ア■Ｂ アＢＢア ■■ アアアＢ]],
+    [Naraku::Encoding::UTF_16LE, ['.*b', '[^c]*b', '(?~b)c', '\w+b', '.*.b', '(?~c).b'], %w[a😀b😀c 😀😀b bbc ab😀 a😀😀ab]],
   ].freeze
 
   def test_encodings

@@ -57,17 +57,20 @@ module EngineInsns
     # those where the matching moves backward.
     #
     # Each reads the valid characters in a row at once, as a run, and pushes
-    # one choice for it at its end, RUN_BACK, which gives them back one at a
-    # time: the choice is a step for each character, as a choice for each
-    # was. An invalid character is read alone, with a choice of its own, so
-    # that the heads of the characters that a run gives back agree with its
-    # reading forward. In a run, LOOP_SET visits the memo table at each
-    # position as at its own choice there (a key recorded as failed ends the
-    # run, and the matching fails there): the keys of a memo point out of the
-    # atomic groups and the lookarounds, without groups, are recorded when
-    # they are reached, as their records are only failures. Those of the
-    # other memo points wait for their choices: while the memo table is used,
-    # such a LOOP_SET reads a character at a time.
+    # at its end the choices of the exit at the positions of the run where it
+    # may (by the table of the loop): one or two are a choice each, as the
+    # loop pushes one for a character; more are one choice of the run,
+    # RUN_BACK, which gives back its characters one at a time from the last of
+    # them to the first. The characters of the run are a step each, as a
+    # choice or a move for each was. An invalid character is read alone, with
+    # a choice of its own, so that the heads of the characters that a run
+    # gives back agree with its reading forward. In a run, LOOP_SET visits the
+    # memo table at each position as at its own choice there (a key recorded
+    # as failed ends the run, and the matching fails there): the keys of a
+    # memo point out of the atomic groups and the lookarounds, without groups,
+    # are recorded when they are reached, as their records are only failures.
+    # Those of the other memo points wait for their choices: while the memo
+    # table is used, such a LOOP_SET reads a character at a time.
     insn(:loop_set, { set: :set, peek: :peek },
          'The head of a greedy loop whose iteration reads a character of `set`, and whose exit is the next ' \
          'instruction: looks up the byte at each position in `peek` as SPLIT_PEEK does (bit 0 for the ' \
@@ -287,10 +290,10 @@ module EngineInsns
 
     # The choice of a run of a loop of a character (see LOOP_SET).
     insn(:run_back, {},
-         'Gives back the characters of the run before the position one at a time, down to where the run began, ' \
-         'and moves to the exit of the loop (the instruction after it) at the first position where the exit may ' \
-         '(by the bit 1 of the table of the loop), with the choice pushed again there if the run has a character ' \
-         'before it. Fails if there is no such position.',
+         'Gives back the characters of the run before the position one at a time, down to where the run began ' \
+         '(the first position of the run where the exit may), and moves to the exit of the loop (the instruction ' \
+         'after it) at the first position where the exit may (by the bit 1 of the table of the loop), with the ' \
+         'choice pushed again there if the run began before it. Fails if there is no such position.',
          internal: true),
   ].freeze
 

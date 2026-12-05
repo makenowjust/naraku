@@ -277,11 +277,11 @@ typedef enum {
   // without a match.
   INK_OP_NO_MATCH = 63,
   // RUN_BACK: Gives back the characters of the run before the position one
-  // at a time, down to where the run began, and moves to the exit of the
-  // loop (the instruction after it) at the first position where the exit may
-  // (by the bit 1 of the table of the loop), with the choice pushed again
-  // there if the run has a character before it. Fails if there is no such
-  // position.
+  // at a time, down to where the run began (the first position of the run
+  // where the exit may), and moves to the exit of the loop (the instruction
+  // after it) at the first position where the exit may (by the bit 1 of the
+  // table of the loop), with the choice pushed again there if the run began
+  // before it. Fails if there is no such position.
   INK_OP_RUN_BACK = 64,
   // The number of the opcodes of the instructions that a program has (those
   // before).

@@ -563,14 +563,25 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     ttop++;                                                                                                        \
   } while (0)
 
-// The choice of a run of the loop of the current instruction, from `from`
-// to `at` (RUN_BACK). Its characters were steps.
-#define PUSH_RUN(from, at)                                       \
-  do {                                                           \
-    PUSH_TRAIL(INK_TRAIL_RUN, 0, REGS(run)[0], REGS(run)[1], 0); \
-    REGS(run)[0] = (from);                                       \
-    REGS(run)[1] = (size_t)(pc - insns);                         \
-    PUSH_BOTTOM(run_back, (at));                                 \
+// The choices of the exit of the loop of the current instruction (the next
+// instruction) at the positions of a run where it may: `exits` of them, the
+// first at `first`, and the last at `last`, whose character ends at
+// `last_end`. One or two are a choice each, as the loop pushes one for a
+// character; more are one choice of the run, RUN_BACK, from the first, at
+// the end of the last. The characters of the run were steps.
+#define PUSH_EXITS(exits, first, last, last_end)                   \
+  do {                                                             \
+    if ((exits) > 2) {                                             \
+      PUSH_TRAIL(INK_TRAIL_RUN, 0, REGS(run)[0], REGS(run)[1], 0); \
+      REGS(run)[0] = (first);                                      \
+      REGS(run)[1] = (size_t)(pc - insns);                         \
+      PUSH_BOTTOM(run_back, (last_end));                           \
+    } else if ((exits) > 0) {                                      \
+      if ((exits) == 2) {                                          \
+        PUSH_BOTTOM((uint32_t)(pc - insns) + 1, (first));          \
+      }                                                            \
+      PUSH_BOTTOM((uint32_t)(pc - insns) + 1, (last));             \
+    }                                                              \
   } while (0)
 
 #if VM_THREADED
@@ -666,14 +677,15 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     NEXT();
   }
 
-  // Reads a run of the characters of the set with one choice (PUSH_RUN), or
-  // one character with a choice of the exit before it: an invalid one, a
-  // valid one not followed by another, and each one while the memo table is
-  // used and the instruction is a memo point whose records are not only
-  // failures. Visits the memo table at each position, as the head of the
-  // loop: a run visits the positions it reads over (a key recorded as failed
-  // ends it before the position, and the matching fails there), and ends at
-  // one where the countdown is over, which the instruction visits from.
+  // Reads the valid characters of the set in a row as a run, and pushes the
+  // choices of the exit where it may in the run at its end (PUSH_EXITS).
+  // Reads an invalid character alone, with a choice of the exit before it if
+  // it may, and so each character while the memo table is used and the
+  // instruction is a memo point whose records are not only failures. Visits
+  // the memo table at each position, as the head of the loop: a run visits
+  // the positions it reads over (a key recorded as failed ends it before the
+  // position, and the matching fails there), and ends at one where the
+  // countdown is over, which the instruction visits from.
   INSN(LOOP_SET) {
     MEMO_VISIT();
     const uint8_t* table = prog->strs[ARG(LOOP_SET, PEEK)].bytes;
@@ -688,12 +700,21 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
           if (steps_left == 0) {
             goto step_limit;
           }
-          // The end of the run and its characters, and whether the matching
-          // failed from the key at the end before.
+          // The end of the run and its characters, the positions where the
+          // exit may (see PUSH_EXITS), and whether the matching failed from
+          // the key at the end.
           size_t end = pos + clen;
           size_t n = 1;
+          size_t exits = (ways & 2) != 0;
+          size_t first_exit = pos;
+          size_t last_exit = pos;
+          size_t last_exit_end = end;
           bool failed = false;
-          while (end < len && (table[str[end]] & 1) != 0) {
+          while (end < len) {
+            uint8_t next_ways = table[str[end]];
+            if ((next_ways & 1) == 0) {
+              break;
+            }
             size_t next_len;
             bool next_valid;
             uint32_t c = ink_read_char_valid(s, ascii, str, len, end, &next_len, &next_valid);
@@ -748,22 +769,22 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
             if (n == steps_left) {
               goto step_limit;
             }
+            if ((next_ways & 2) != 0) {
+              first_exit = exits == 0 ? end : first_exit;
+              last_exit = end;
+              last_exit_end = end + next_len;
+              exits++;
+            }
             end += next_len;
             n++;
           }
-          if (n > 1 || failed) {
-            steps_left -= n;
-            if (n > 1) {
-              PUSH_RUN(pos, end);
-            } else if (ways == 3) {
-              PUSH_BOTTOM((uint32_t)(pc - insns) + 1, pos);
-            }
-            pos = end;
-            if (failed) {
-              goto fail;
-            }
-            DISPATCH();
+          steps_left -= n;
+          PUSH_EXITS(exits, first_exit, last_exit, last_exit_end);
+          pos = end;
+          if (failed) {
+            goto fail;
           }
+          DISPATCH();
         }
         if (ways == 3) {
           PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
@@ -1255,8 +1276,8 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     NEXT();
   }
 
-  // As LOOP_SET, without the memo table: a run of the characters that end
-  // nearer than the nearest end, or one character.
+  // As LOOP_SET, without the memo table: a run of the valid characters that
+  // end nearer than the nearest end, or an invalid character.
   INSN(LOOP_BEFORE_SHORTEST_MATCH) {
     size_t* a = SHORTEST_REGS_OF(LOOP_BEFORE_SHORTEST_MATCH);
     const uint8_t* table = prog->strs[ARG(LOOP_BEFORE_SHORTEST_MATCH, PEEK)].bytes;
@@ -1272,7 +1293,15 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
           }
           size_t end = pos + clen;
           size_t n = 1;
-          while (end < len && (table[str[end]] & 1) != 0) {
+          size_t exits = (ways & 2) != 0;
+          size_t first_exit = pos;
+          size_t last_exit = pos;
+          size_t last_exit_end = end;
+          while (end < len) {
+            uint8_t next_ways = table[str[end]];
+            if ((next_ways & 1) == 0) {
+              break;
+            }
             size_t next_len;
             bool next_valid;
             ink_read_char_valid(s, ascii, str, len, end, &next_len, &next_valid);
@@ -1282,15 +1311,19 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
             if (n == steps_left) {
               goto step_limit;
             }
+            if ((next_ways & 2) != 0) {
+              first_exit = exits == 0 ? end : first_exit;
+              last_exit = end;
+              last_exit_end = end + next_len;
+              exits++;
+            }
             end += next_len;
             n++;
           }
-          if (n > 1) {
-            steps_left -= n;
-            PUSH_RUN(pos, end);
-            pos = end;
-            DISPATCH();
-          }
+          steps_left -= n;
+          PUSH_EXITS(exits, first_exit, last_exit, last_exit_end);
+          pos = end;
+          DISPATCH();
         }
         if (ways == 3) {
           PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
@@ -1587,12 +1620,14 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     return NK_SUCCESS;
   }
 
-  // The characters of a run were read forward from where it began, and are
-  // valid: the head of each, found in the bytes from there (as a string that
-  // begins there, for a run that began in the middle of a character of the
-  // string, as a search may), agrees with the reading. In a scheme where the
-  // head of a character may be found from the start of the string, the
-  // heads are cached from where the run began.
+  // The characters of a run were read forward from where it began (the first
+  // position where the exit may), and are valid: the head of each, found in
+  // the bytes from there (as a string that begins there, for a run that began
+  // in the middle of a character of the string, as a search may), agrees with
+  // the reading. In a scheme where the head of a character may be found from
+  // the start of the string, the heads are cached from where the run began;
+  // in a self-synchronizing scheme compatible with ASCII, a byte of ASCII is
+  // a head.
   INSN(RUN_BACK) {
     size_t from = REGS(run)[0];
     const ink_insn_t* loop = insns + REGS(run)[1];
@@ -1616,6 +1651,8 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
           heads_from = from;
         }
         pos = from + nk_scheme_char_head_cached(s, str + from, len - from, pos - 1 - from, &heads);
+      } else if (ascii && (scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0 && str[pos - 1] < 0x80) {
+        pos--;
       } else {
         pos = from + nk_scheme_char_head_inline(s, str + from, len - from, pos - 1 - from);
       }
@@ -1802,7 +1839,7 @@ error:
 #undef PUSH_CHOICE
 #undef PUSH_BOTTOM
 #undef PUSH_TRAIL
-#undef PUSH_RUN
+#undef PUSH_EXITS
 #undef INSN
 #undef DISPATCH
 #undef VM_BEGIN
