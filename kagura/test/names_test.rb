@@ -45,6 +45,9 @@ class KaguraNamesTest < Minitest::Test
     assert_compile_error 'invalid character property name (at span 3...6)', '\p{Foo}'
     assert_compile_error 'invalid character property name (at span 4...7)', '[\p{Foo}]'
     assert_compile_error 'invalid character property name (at span 3...7)', '\p{Ｌu}'
+    assert_compile_error 'invalid character property name (at span 4...7)', '\p{^Foo}'
+    assert_compile_error 'invalid character property name (at span 3...12)', '\p{No\x53uch}'
+    assert_compile_error 'invalid character property name (at span 4...13)', '[\p{No\x53uch}]'
   end
 
   # A property of strings needs `(*string_escapes)` first, then
