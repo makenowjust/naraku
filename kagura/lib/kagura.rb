@@ -13,6 +13,8 @@
 require 'naraku'
 
 require_relative 'kagura/pattern_error'
+require_relative 'kagura/match_timeout'
+require_relative 'kagura/deadline'
 require_relative 'kagura/state'
 require_relative 'kagura/char_sets'
 require_relative 'kagura/names'
@@ -75,6 +77,14 @@ module Kagura
   # compiled for the encoding of each ASCII compatible string it is matched
   # to, errors of the pattern included. One whose encoding is fixed is
   # compiled for its own encoding when it is made.
+  #
+  # A search has a time limit (`match_timeout_ns`, in nanoseconds, or `nil`
+  # for none): the smaller of the host's limit (`timeout:` when the pattern
+  # is made, in seconds) and the one the pattern writes (`(*timeout=...)`),
+  # as the pattern does not loosen the host's limit. The `timeout:` given to
+  # a search replaces it for that search, even when it is larger. A search
+  # that runs past its limit stops with `MatchTimeout`. Each search of the
+  # successive matches (`matches`) has the limit of its own.
   class Regexp
     # The error codes that an escape of bytes or of a code out of ASCII gives
     # in US-ASCII.
@@ -93,8 +103,14 @@ module Kagura
     # the order of the numbers.
     attr_reader :names
 
-    def initialize(pattern, enc, fixed_encoding: false, no_encoding: false, **parser_options)
+    # The time limit of a search without `timeout:`, in nanoseconds (`nil`
+    # for none).
+    attr_reader :match_timeout_ns
+
+    def initialize(pattern, enc, fixed_encoding: false, no_encoding: false, timeout: nil, **parser_options)
+      host_timeout_ns = nanoseconds(timeout)
       enc, fixed_encoding = parse(pattern.b, enc, fixed_encoding, no_encoding, parser_options)
+      @match_timeout_ns = [host_timeout_ns, @parser.execution_settings[:match_timeout_ns]].compact.min
       @num_capture_groups = @parser.num_capture_groups
       entries = @parser.capture_entries
       @names = @parser.capture_names_map.to_h { |name, index| [name.b.freeze, entries[index][:capture_nums].sort.freeze] }.freeze
@@ -110,20 +126,25 @@ module Kagura
     def fixed_encoding? = @fixed_encoding
 
     # The match of `string` in the encoding `enc` from `pos`
-    # exactly, or `nil`. `\G` matches at `begin_of_matching`.
-    def match_at(string, enc, pos, begin_of_matching: pos)
+    # exactly, or `nil`. `\G` matches at `begin_of_matching`. `timeout` (in
+    # seconds) replaces the time limit of the pattern, if it is given.
+    def match_at(string, enc, pos, begin_of_matching: pos, timeout: nil)
+      timeout_ns = search_timeout_ns(timeout)
       pattern = compiled_for(string, enc)
-      match_from(pattern, State.start(string, pattern.enc, @num_capture_groups, begin_of_matching), pos)
+      state = State.start(string, pattern.enc, @num_capture_groups, begin_of_matching)
+      match_from(Matcher.new(pattern, Deadline.after(timeout_ns)), state, pos)
     end
 
     # Searches `string` in the encoding `enc` from `start`: the
     # match from the first position that matches, trying the boundaries of the
     # characters from `start` to the end of the string (`:forward`) or to its
     # beginning (`:backward`). Each one is a match from the position, read
-    # forward. `\G` matches at `start`.
-    def search(string, enc, start = 0, direction: :forward)
+    # forward. `\G` matches at `start`. `timeout` (in seconds) replaces the
+    # time limit of the pattern, if it is given.
+    def search(string, enc, start = 0, direction: :forward, timeout: nil)
+      timeout_ns = search_timeout_ns(timeout)
       pattern = compiled_for(string, enc)
-      search_in(pattern, State.start(string, pattern.enc, @num_capture_groups, start), start, direction)
+      search_in(pattern, State.start(string, pattern.enc, @num_capture_groups, start), start, direction, Deadline.after(timeout_ns))
     end
 
     # The successive matches of `string` in the encoding `enc` from
@@ -136,14 +157,17 @@ module Kagura
     # be only an empty range after a match that `\K` made empty there, and the
     # match read nothing. `\G` matches where the previous match ended (at
     # `start` for the first): after a match that read nothing, a pattern that
-    # begins with `\G` matches no more.
-    def matches(string, enc, start = 0)
-      return enum_for(__method__, string, enc, start) unless block_given?
+    # begins with `\G` matches no more. `timeout` (in seconds) replaces the
+    # time limit of the pattern, if it is given; each search has the limit of
+    # its own.
+    def matches(string, enc, start = 0, timeout: nil)
+      return enum_for(__method__, string, enc, start, timeout:) unless block_given?
 
+      timeout_ns = search_timeout_ns(timeout)
       pattern = compiled_for(string, enc)
       state = State.start(string, pattern.enc, @num_capture_groups, start)
       previous = nil
-      while (match = search_in(pattern, state, start, :forward))
+      while (match = search_in(pattern, state, start, :forward, Deadline.after(timeout_ns)))
         yield match unless match.range == previous
         previous = match.range
         state = state.with(begin_of_matching: match.end)
@@ -194,22 +218,42 @@ module Kagura
       parser.errors.none? { ERRS_OF_NON_ASCII_ESCAPES.include?(it[:error]) }
     end
 
-    # Searches from `start`.
-    def search_in(pattern, state, start, direction)
+    # Searches from `start`, by the deadline (`nil` for none). Each position
+    # tried is a step of the deadline, as well as the steps of the matching
+    # from it.
+    def search_in(pattern, state, start, direction, deadline)
+      matcher = Matcher.new(pattern, deadline)
       positions = state.boundaries
       positions = direction == :forward ? positions.select { it >= start } : positions.select { it <= start }.reverse
       positions.each do |pos|
-        match = match_from(pattern, state, pos)
+        deadline&.step
+        match = match_from(matcher, state, pos)
         return match if match
       end
       nil
     end
 
-    def match_from(pattern, state, pos)
+    def match_from(matcher, state, pos)
       raise ArgumentError, "not a boundary of characters: #{pos}" unless state.boundary?(pos)
 
-      matched = Matcher.new(pattern).match(state.from(pos))
+      matched = matcher.match(state.from(pos))
       matched && Match.new(range: [matched.keep, matched.pos].freeze, captures: matched.captures, tried_at: pos, names: @names)
+    end
+
+    # The time limit of a search, in nanoseconds: `timeout` (in seconds) if
+    # it is given, even when it is larger than the one of the pattern;
+    # otherwise the one of the pattern.
+    def search_timeout_ns(timeout) = timeout.nil? ? @match_timeout_ns : nanoseconds(timeout)
+
+    # A time limit in seconds (a positive number; `nil` or the infinity for
+    # none) in nanoseconds.
+    def nanoseconds(seconds)
+      return nil if seconds.nil?
+      raise TypeError, "not a number of seconds: #{seconds.inspect}" unless seconds.is_a?(Numeric) && seconds.real?
+      raise ArgumentError, "invalid timeout: #{seconds}" unless seconds.positive?
+      return nil if seconds.infinite?
+
+      (seconds * 1_000_000_000).round
     end
 
     # The pattern compiled for the encoding the string is matched in (as

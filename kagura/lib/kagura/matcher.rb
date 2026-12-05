@@ -26,16 +26,21 @@ module Kagura
   # other rules are the same in both directions: an atomic group takes the
   # first way read backward, a call reads the group backward, and a back
   # reference compares the string that ends at the current position.
+  #
+  # Each node the matching tries is a step of the deadline (`Deadline`), if
+  # any: past it, the matching stops with `MatchTimeout`.
   class Matcher
     NEWLINE = 0x0A
 
     # `pattern` is the pattern compiled for the encoding of the string
-    # (`CompiledPattern`).
-    def initialize(pattern)
+    # (`CompiledPattern`). `deadline` is the `Deadline` of the search, or
+    # `nil` for none.
+    def initialize(pattern, deadline = nil)
       @root = pattern.tree
       @sets = pattern.sets
       @class_sets = pattern.class_sets
       @enc = pattern.enc
+      @deadline = deadline
       @capture_nodes = {}
       collect_captures(@root)
     end
@@ -62,6 +67,7 @@ module Kagura
     end
 
     def each_match(node, state, dir, &)
+      @deadline&.step
       return yield(state) if node.nil?
 
       case node[:type]
