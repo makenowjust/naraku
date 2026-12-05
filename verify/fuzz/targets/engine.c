@@ -368,11 +368,11 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   if (ink_matching_state_new(&state) != NK_SUCCESS) {
     abort();
   }
-  nk_pattern_limits_t limits = nk_pattern_limits_default();
+  nk_match_limits_t limits = nk_match_limits_default();
   limits.max_match_steps = STEP_LIMIT;
   limits.max_match_stack_size = STACK_LIMIT;
   limits.max_memo_table_size = memo_limits[(memo_byte >> 5) & 3];
-  ink_matching_state_set_limits(state, &limits);
+  ink_matching_state_set_match_limits(state, &limits);
   ink_matching_state_set_memo_mode(state, memo_mode > INK_MEMO_NEVER ? INK_MEMO_NEVER : (ink_memo_mode_t)memo_mode);
   bool memo_used = memo_mode == INK_MEMO_AUTO || memo_mode == INK_MEMO_ALWAYS;
   size_t captures[2 * 8];

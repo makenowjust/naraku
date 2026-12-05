@@ -26,13 +26,21 @@ nk_error_t ink_matching_state_new(ink_matching_state_t** out) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   memset(state, 0, sizeof(*state));
-  nk_pattern_limits_t limits = nk_pattern_limits_default();
-  ink_matching_state_set_limits(state, &limits);
   *out = state;
   return NK_SUCCESS;
 }
 
-void ink_matching_state_set_limits(ink_matching_state_t* state, const nk_pattern_limits_t* limits) {
+void ink_matching_state_set_match_limits(ink_matching_state_t* state, const nk_match_limits_t* limits) {
+  state->has_limits = limits != NULL;
+  if (limits != NULL) {
+    state->limits = *limits;
+  }
+}
+
+// Begins a matching by `prog`: with the limits of the state, or those of the
+// program.
+static void begin_matching(const ink_program_t* prog, ink_matching_state_t* state) {
+  const nk_match_limits_t* limits = state->has_limits ? &state->limits : &prog->match_limits;
   state->step_limit = limits->max_match_steps;
   state->stack_limit = limits->max_match_stack_size;
   state->memo.limit = limits->max_memo_table_size;
@@ -183,6 +191,7 @@ nk_error_t ink_match_at(
   if (pos > len) {
     return NK_SUCCESS;
   }
+  begin_matching(prog, state);
   if (by_pike(prog, state)) {
     return ink_pike_search(
       prog,
@@ -260,6 +269,7 @@ nk_error_t ink_search(
   if (start > len) {
     return NK_SUCCESS;
   }
+  begin_matching(prog, state);
   return search(prog, state, str, len, start, begin_of_matching, false, match, matched);
 }
 
@@ -277,5 +287,6 @@ nk_error_t ink_search_again(
   if (start > len) {
     return NK_SUCCESS;
   }
+  begin_matching(prog, state);
   return search(prog, state, str, len, start, begin_of_matching, true, match, matched);
 }

@@ -28,17 +28,12 @@ typedef struct {
   size_t max_parse_arena_size;
   size_t max_parse_stack_size;
   size_t max_nfa_size;
-  size_t max_match_steps;
-  size_t max_match_stack_size;
-  size_t max_memo_table_size;
-  size_t max_dfa_cache_size;
 } nk_pattern_limits_t;
 ```
 
 Structure representing the limits of reading a pattern into a program:
 parsing, and compiling when the compiler is in C. The limits of the
-matchings are separate from these (`nk_match_limits_t`), but until the
-engine reads them from there, this structure also holds them.
+matchings are separate from these (`nk_match_limits_t`).
 
 A pattern may lower a limit by its switch, as written below, at the head
 of the pattern (see `nk_execution_settings_t`).
@@ -67,24 +62,6 @@ pattern, because the limits can be changed.
   The NFA read backward, for the DFA that finds where a match begins, has
   the same limit, without an error. Setting of the implementation:
   `(**max_nfa_size=...)`.
-- `max_match_steps`: The most steps of a search (or a matching from one position): the
-  choices pushed to come back to (each backtrack comes back to one; the
-  moves of a search to the next position are not counted), and the moves
-  in the program to other places than the next instruction. Each loop of a
-  matching takes a step, so that a matching stops under this limit, also
-  one whose loop does not end. `SIZE_MAX` (the default) does not check
-  it.
-- `max_match_stack_size`: The most memory of the stacks of a matching (of the choices to come back
-  to, and of the changes to undo), in bytes. `SIZE_MAX` does not check it.
-- `max_memo_table_size`: The most memory of the memo table of a matching (the records of the
-  matchings from the points where it backtracks that failed), in bytes.
-  A matching that must keep it to take a linear time returns an error if
-  it would exceed this limit; another drops its oldest records. `SIZE_MAX`
-  does not check it.
-- `max_dfa_cache_size`: The most memory of the states of the DFA that a search builds as it
-  reads the string (for each direction), in bytes. A search whose states
-  would exceed it drops them and builds them again; one that drops them
-  too often runs without the DFA.
 
 ## `nk_pattern_limits_default`
 
@@ -98,6 +75,7 @@ Returns the default limits of reading a pattern.
 
 ```c
 typedef struct {
+  size_t max_match_steps;
   size_t max_match_stack_size;
   size_t max_memo_table_size;
   size_t max_dfa_cache_size;
@@ -116,6 +94,13 @@ can be changed; but a matching that can go on within a limit (see
 A pattern may lower a limit by its switch, as written below, at the head
 of the pattern (see `nk_execution_settings_t`).
 
+- `max_match_steps`: The most steps of a search (or a matching from one position): the
+  choices pushed to come back to (each backtrack comes back to one; the
+  moves of a search to the next position are not counted), and the moves
+  in the program to other places than the next instruction. Each loop of a
+  matching takes a step, so that a matching stops under this limit, also
+  one whose loop does not end. `SIZE_MAX` (the default) does not check
+  it.
 - `max_match_stack_size`: The most memory of the stacks of a matching (of the choices to come back
   to, of the changes to undo, and of the registers), in bytes. A matching
   that would exceed it stops with an error. `SIZE_MAX` does not check it.

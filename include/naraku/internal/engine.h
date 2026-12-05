@@ -475,6 +475,11 @@ typedef struct {
   ink_nfa_t nfa;
   ink_nfa_t reverse_nfa;
   ink_alphabet_t alphabet;
+  /**
+   * The limits of the matchings by the program (copied), which a matching
+   * state may replace with its own: NULL for `nk_match_limits_default()`.
+   */
+  const nk_match_limits_t* match_limits;
 } ink_program_desc_t;
 
 /** The value of `memo_of_pc` of a program for an instruction that is not a memo location. */
@@ -617,6 +622,8 @@ typedef struct ink_program {
    */
   uint16_t ascii_classes[0x80];
   uint32_t* class_codes;
+  /** The limits of the matchings by the program (see `ink_program_desc_t`). */
+  nk_match_limits_t match_limits;
   /**
    * A hash of the parts of the program that its automata read, which tells
    * it from another program made at its address after it was freed.
@@ -643,6 +650,9 @@ size_t ink_program_num_captures(const ink_program_t* prog);
  */
 bool ink_program_linear_time(const ink_program_t* prog);
 
+/** The limits of the matchings by the program, those it was made with. */
+const nk_match_limits_t* ink_program_match_limits(const ink_program_t* prog);
+
 /** The number of the opcodes. */
 size_t ink_insn_count(void);
 
@@ -667,10 +677,9 @@ nk_error_t ink_matching_state_new(ink_matching_state_t** out);
 void ink_matching_state_free(ink_matching_state_t* state);
 
 /**
- * Sets the limits of the matchings by the state: `max_match_steps`,
- * `max_match_stack_size`, `max_memo_table_size` and `max_dfa_cache_size` of
- * `limits` (by default, those of `nk_pattern_limits_default`). A matching
- * that exceeds one of the first two returns
+ * Sets the limits of the matchings by the state: `limits` (copied), or, if
+ * NULL (by default), those of the program of each matching. A matching that
+ * exceeds `max_match_steps` or `max_match_stack_size` returns
  * `NK_ERR_MATCH_STEP_LIMIT_EXCEEDED` or `NK_ERR_MATCH_STACK_LIMIT_EXCEEDED`.
  * A memo table that would exceed its limit drops its records of the first
  * positions, or, if the program keeps it, makes the matching return
@@ -681,7 +690,7 @@ void ink_matching_state_free(ink_matching_state_t* state);
  * of the steps. The matchings by the automata count the states of the NFA
  * that they reach as steps.
  */
-void ink_matching_state_set_limits(ink_matching_state_t* state, const nk_pattern_limits_t* limits);
+void ink_matching_state_set_match_limits(ink_matching_state_t* state, const nk_match_limits_t* limits);
 
 /** When the matchings by a state record and read the memo table. */
 typedef enum {

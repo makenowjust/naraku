@@ -794,6 +794,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->memo_keeps = desc->memo_keeps;
   prog->memo_backward = desc->memo_backward;
   prog->prefilter = desc->prefilter;
+  prog->match_limits = desc->match_limits != NULL ? *desc->match_limits : nk_match_limits_default();
   prog->memo_of_pc = (uint32_t*)(void*)(block + memo_of_pc_at);
   prog->memo_bases = (size_t*)(void*)(block + memo_bases_at);
   prog->memo_value_bits = (uint32_t*)(void*)(block + memo_value_bits_at);
@@ -949,6 +950,10 @@ size_t ink_program_num_captures(const ink_program_t* prog) {
 
 bool ink_program_linear_time(const ink_program_t* prog) {
   return prog->memo_keeps;
+}
+
+const nk_match_limits_t* ink_program_match_limits(const ink_program_t* prog) {
+  return &prog->match_limits;
 }
 
 bool ink_program_has_nfa(const ink_program_t* prog) {

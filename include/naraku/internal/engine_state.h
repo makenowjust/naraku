@@ -203,7 +203,16 @@ struct ink_matching_state {
   size_t trail_cap;
   size_t* regs;
   size_t regs_cap;
-  /** The limit of the steps of a search, and of the bytes of the stacks (`SIZE_MAX` for none). */
+  /**
+   * The limits of the matchings by the state, if it has its own
+   * (`has_limits`; otherwise those of the program of each matching).
+   */
+  nk_match_limits_t limits;
+  bool has_limits;
+  /**
+   * Of the current matching, by its limits: the limit of the steps of a
+   * search, and of the bytes of the stacks (`SIZE_MAX` for none).
+   */
   size_t step_limit;
   size_t stack_limit;
   /**

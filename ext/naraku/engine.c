@@ -367,6 +367,11 @@ static VALUE program_initialize(
         .num_ranges = num_alphabet_values / 3,
       },
   };
+  // A matching that does not end (a bug, or a pattern whose loop never ends)
+  // stops with an error: the stacks have their limit by default.
+  nk_match_limits_t limits = nk_match_limits_default();
+  limits.max_match_steps = STEP_LIMIT;
+  desc.match_limits = &limits;
   ink_program_t* prog;
   nk_error_t err = ink_program_new(encoding, &desc, &prog);
   ALLOCV_END(insns_v);
@@ -392,11 +397,6 @@ static VALUE program_initialize(
     ink_program_free(prog);
     naraku_raise_error(err);
   }
-  // A matching that does not end (a bug, or a pattern whose loop never ends)
-  // stops with an error: the stacks have their limit by default.
-  nk_pattern_limits_t limits = nk_pattern_limits_default();
-  limits.max_match_steps = STEP_LIMIT;
-  ink_matching_state_set_limits(state, &limits);
   data->prog = prog;
   data->state = state;
   RB_OBJ_WRITE(self, &data->enc, enc);
@@ -531,10 +531,10 @@ static VALUE program_set_engine(VALUE self, VALUE engine) {
 // states of each DFA (`max_dfa_cache_size`, for the tests).
 /* :nodoc: */
 static VALUE program_set_dfa_cache_size(VALUE self, VALUE bytes) {
-  nk_pattern_limits_t limits = nk_pattern_limits_default();
-  limits.max_match_steps = STEP_LIMIT;
+  program_t* data = program_get(self);
+  nk_match_limits_t limits = *ink_program_match_limits(data->prog);
   limits.max_dfa_cache_size = NUM2SIZET(bytes);
-  ink_matching_state_set_limits(program_get(self)->state, &limits);
+  ink_matching_state_set_match_limits(data->state, &limits);
   return bytes;
 }
 
