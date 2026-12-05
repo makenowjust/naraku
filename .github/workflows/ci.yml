@@ -34,6 +34,19 @@ jobs:
       - name: Test
         run: bundle exec rake test
 
+  # The library at -O3, the level that Ruby builds with, and with a newer GCC
+  # than that of ubuntu-latest: the warnings of GCC differ with the level and
+  # with the version.
+  build-o3:
+    name: build (gcc 15, -O3)
+    runs-on: ubuntu-latest
+    container: gcc:15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the library at -O3
+        run: CFLAGS=-O3 make -j4
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 30
