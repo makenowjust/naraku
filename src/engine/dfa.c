@@ -731,9 +731,10 @@ static inline size_t next_check(const search_t* x, size_t pos) {
   return x->len - pos > INK_CHECK_DFA_BYTES ? pos + INK_CHECK_DFA_BYTES : SIZE_MAX;
 }
 
-// The end of the first match from `start` by the forward DFA, in `*end`
-// (`SIZE_MAX` for none).
-static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, bool anchored, size_t* end, bool* fits) {
+// The end of the first match from `start` by the forward DFA from the state
+// `root` of the NFA, in `*end` (`SIZE_MAX` for none); or, if `first`, the
+// first end of a match that it reads.
+static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
   const ink_program_t* prog = d->prog;
   const uint8_t* str = x->str;
   size_t len = x->len;
@@ -749,7 +750,6 @@ static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, bool anchored
   if (start == x->begin_of_matching) {
     ctx |= CTX_BEGIN_MATCHING & d->key_mask;
   }
-  uint32_t root = anchored ? prog->nfa.start : prog->nfa.search_start;
   uint32_t cur;
   nk_error_t err = initial(d, 0, ctx, root, &cur, fits);
   if (err != NK_SUCCESS || !*fits) {
@@ -780,6 +780,9 @@ static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, bool anchored
       }
       if ((t & T_MATCHED) != 0) {
         *end = pos;
+        if (first) {
+          return NK_SUCCESS;
+        }
       }
       cur = t & ~T_MATCHED;
       pos++;
@@ -801,7 +804,7 @@ static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, bool anchored
       *end = pos;
     }
     cur = t & ~T_FLAGS;
-    if (pos == len) {
+    if (pos == len || (first && *end != SIZE_MAX)) {
       return NK_SUCCESS;
     }
     pos += clen;
@@ -841,15 +844,18 @@ static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, bool anchored
 }
 
 // The first position from `start` from which a match ends at `end`, by the
-// reverse DFA, in `*begin` (`SIZE_MAX` for none).
-static nk_error_t backward(ink_dfa_t* d, search_t* x, size_t start, size_t end, size_t* begin, bool* fits) {
+// reverse DFA from the state `root` of the reverse NFA, in `*begin`
+// (`SIZE_MAX` for none); or, if `first`, the first beginning of a match that
+// it reads (the last position).
+static nk_error_t
+backward(ink_dfa_t* d, search_t* x, size_t start, size_t end, uint32_t root, bool first, size_t* begin, bool* fits) {
   const ink_program_t* prog = d->prog;
   const uint8_t* str = x->str;
   size_t len = x->len;
   size_t clen;
   uint32_t ctx = d->class_bits[end == len ? prog->alphabet.end : class_at(prog, x, end, &clen)] & d->key_mask;
   uint32_t cur;
-  nk_error_t err = initial(d, 0, ctx, prog->reverse_nfa.start, &cur, fits);
+  nk_error_t err = initial(d, 0, ctx, root, &cur, fits);
   if (err != NK_SUCCESS || !*fits) {
     return err;
   }
@@ -879,6 +885,9 @@ static nk_error_t backward(ink_dfa_t* d, search_t* x, size_t start, size_t end, 
         }
         if ((t & T_MATCHED) != 0) {
           *begin = pos;
+          if (first) {
+            return NK_SUCCESS;
+          }
         }
         cur = t & ~T_MATCHED;
         pos--;
@@ -908,7 +917,7 @@ static nk_error_t backward(ink_dfa_t* d, search_t* x, size_t start, size_t end, 
       *begin = pos;
     }
     cur = t & ~T_FLAGS;
-    if (cur == DEAD || pos == start) {
+    if (cur == DEAD || pos == start || (first && *begin != SIZE_MAX)) {
       return NK_SUCCESS;
     }
     pos = head;
@@ -976,7 +985,8 @@ nk_error_t ink_dfa_search(
     return err;
   }
   bool fits;
-  if ((err = forward(fwd, &x, start, anchored, end, &fits)) != NK_SUCCESS || !fits) {
+  uint32_t root = anchored ? prog->nfa.start : prog->nfa.search_start;
+  if ((err = forward(fwd, &x, start, root, false, end, &fits)) != NK_SUCCESS || !fits) {
     return err;
   }
   if (*end == SIZE_MAX) {
@@ -991,9 +1001,65 @@ nk_error_t ink_dfa_search(
   if ((err = begin_search(rev, prog, true, cache_limit, &usable)) != NK_SUCCESS || !usable) {
     return err;
   }
-  if ((err = backward(rev, &x, start, *end, begin, &fits)) != NK_SUCCESS || !fits || *begin == SIZE_MAX) {
+  if (
+    (err = backward(rev, &x, start, *end, prog->reverse_nfa.start, false, begin, &fits)) != NK_SUCCESS || !fits ||
+    *begin == SIZE_MAX
+  ) {
     return err;
   }
   *result = INK_DFA_MATCH;
+  return NK_SUCCESS;
+}
+
+nk_error_t ink_dfa_first(
+  const ink_program_t* prog,
+  ink_dfa_t* dfa,
+  ink_check_t* check,
+  size_t cache_limit,
+  const uint8_t* str,
+  size_t len,
+  bool reverse,
+  uint32_t root,
+  size_t pos,
+  size_t bound,
+  size_t* found,
+  ink_dfa_result_t* result
+) {
+  *result = INK_DFA_GAVE_UP;
+  nk_scheme_t s = prog->enc->scheme;
+  uint32_t flags = nk_scheme_info(s)->flags;
+  if (prog->alphabet.num_classes == 0 || (flags & NK_SCHEME_FLAG_SELF_SYNC) == 0) {
+    return NK_SUCCESS;
+  }
+  if (cache_limit > UINT32_MAX) {
+    cache_limit = UINT32_MAX;
+  }
+  search_t x = {
+    .str = str,
+    .len = len,
+    .s = s,
+    .ascii = (flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
+    .sync = true,
+    .check = check,
+    .states_left = INK_CHECK_DFA_BYTES,
+    .begin_of_matching = SIZE_MAX,
+    .cursor = {.check = check, .scan_left = INK_CHECK_SCAN_BYTES, .err = NK_SUCCESS},
+    .range = 0,
+  };
+  bool usable;
+  nk_error_t err = begin_search(dfa, prog, reverse, cache_limit, &usable);
+  if (err != NK_SUCCESS || !usable) {
+    return err;
+  }
+  bool fits;
+  if (reverse) {
+    err = backward(dfa, &x, bound, pos, root, true, found, &fits);
+  } else {
+    err = forward(dfa, &x, pos, root, true, found, &fits);
+  }
+  if (err != NK_SUCCESS || !fits) {
+    return err;
+  }
+  *result = *found == SIZE_MAX ? INK_DFA_NO_MATCH : INK_DFA_MATCH;
   return NK_SUCCESS;
 }

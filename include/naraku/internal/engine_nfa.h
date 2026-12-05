@@ -230,4 +230,28 @@ nk_error_t ink_dfa_search(
   ink_dfa_result_t* result
 );
 
+/**
+ * The first end of a match by the NFA of `prog` from its state `root`, read
+ * forward from `pos` (`reverse` false), or the first beginning of a match by
+ * its reverse NFA from its state `root`, read backward from `pos` down to
+ * `bound` (`reverse`; the beginning nearest to `pos`), in `*found`: the DFA
+ * (`dfa`, a cache of a matching state, of `cache_limit` bytes) stops there.
+ * With the check points `check`. It gives up in a scheme where the head of a
+ * character is not found from the bytes near it.
+ */
+nk_error_t ink_dfa_first(
+  const ink_program_t* prog,
+  ink_dfa_t* dfa,
+  ink_check_t* check,
+  size_t cache_limit,
+  const uint8_t* str,
+  size_t len,
+  bool reverse,
+  uint32_t root,
+  size_t pos,
+  size_t bound,
+  size_t* found,
+  ink_dfa_result_t* result
+);
+
 #endif
