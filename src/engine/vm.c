@@ -372,13 +372,13 @@ typedef enum {
   RUN_NO_MATCH,
 } run_result_t;
 
-// Whether the records of the memo point `m` are only failures: out of the
+// Whether the records of the memo location `m` are only failures: out of the
 // atomic groups and the lookarounds, without groups. Its keys are recorded
 // when the matching reaches them, and wait for no choice.
 static bool memo_failure_only(const ink_program_t* prog, uint32_t m) {
   uint32_t atomics;
   ink_memo_atomics(prog, m, 0, &atomics);
-  return atomics == 0 && prog->memo_points[m].look_end == INK_NO_MEMO && prog->memo_point_groups[m] == 0;
+  return atomics == 0 && prog->memo_locations[m].look_end == INK_NO_MEMO && prog->memo_location_groups[m] == 0;
 }
 
 #define ARG(NAME, OPERAND) (pc->args[INK_ARG_##NAME##_##OPERAND])
@@ -478,9 +478,9 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   size_t ttop = 0;
   size_t steps_left = st->step_limit;
   nk_error_t err = NK_SUCCESS;
-  // Whether the memo points are memoized. The visits of the instructions
-  // that may be memo points count `memo_countdown` down: with
-  // `INK_MEMO_AUTO`, the memo points are memoized after the visits of the
+  // Whether the memo locations are memoized. The visits of the instructions
+  // that may be memo locations count `memo_countdown` down: with
+  // `INK_MEMO_AUTO`, the memo locations are memoized after the visits of the
   // countdown of the state (`ink_matching_state_t`); and while they are, it
   // is 0, so that each visit looks up the memo table.
   bool memo_on = false;
@@ -622,7 +622,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     pc++;       \
     DISPATCH(); \
   } while (0)
-// At an instruction that may be a memo point, before its choice: when the
+// At an instruction that may be a memo location, before its choice: when the
 // countdown is over or the memo table is used (`memo_countdown` is 0), the
 // visit is done at `memo_visit`.
 #define MEMO_VISIT()                       \
@@ -681,7 +681,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   // choices of the exit where it may in the run at its end (PUSH_EXITS).
   // Reads an invalid character alone, with a choice of the exit before it if
   // it may, and so each character while the memo table is used and the
-  // instruction is a memo point whose records are not only failures. Visits
+  // instruction is a memo location whose records are not only failures. Visits
   // the memo table at each position, as the head of the loop: a run visits
   // the positions it reads over (a key recorded as failed ends it before the
   // position, and the matching fails there), and ends at one where the
@@ -1675,7 +1675,7 @@ search_end:
   SAVE_COUNTDOWN();
   return NK_SUCCESS;
 
-  // The visit of an instruction that may be a memo point (`MEMO_VISIT`):
+  // The visit of an instruction that may be a memo location (`MEMO_VISIT`):
   // the matching uses the memo table from the first one after the countdown
   // of `INK_MEMO_AUTO`. If the matching reached the key before, it does as it
   // did from there (fails, fails below an atomic group, or goes to the end of
@@ -1717,7 +1717,7 @@ memo_visit:
       case INK_MEMO_HIT:
       {
         memo_countdown = 0;
-        const ink_memo_point_t* point = &prog->memo_points[m];
+        const ink_memo_location_t* loc = &prog->memo_locations[m];
         uint32_t count;
         uint32_t atomic = ink_memo_atomics(prog, m, v, &count);
         if (atomic != INK_NO_MEMO) {
@@ -1726,8 +1726,8 @@ memo_visit:
           if (FRAME(atomics)[2 * atomic] < ctop) {
             ctop = FRAME(atomics)[2 * atomic];
           }
-        } else if (v == count + 2 && point->look_end != INK_NO_MEMO) {
-          if (point->look_captures) {
+        } else if (v == count + 2 && loc->look_end != INK_NO_MEMO) {
+          if (loc->look_captures) {
             for (size_t i = 0; i < st->memo.replay_count; i++) {
               // A group not entered after the key begins (or ends, backward)
               // where it was entered; the trail tells it to the keys around.
@@ -1745,7 +1745,7 @@ memo_visit:
               }
             }
           }
-          pc = insns + point->look_end;
+          pc = insns + loc->look_end;
           DISPATCH();
         }
         goto fail;

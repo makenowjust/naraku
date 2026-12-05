@@ -14,15 +14,15 @@ module Naraku
         end_string_loose: :end_string_loose, begin_matching: :begin_matching
       }.freeze
 
-      # The most keys of the memo points of a program for each position
+      # The most keys of the memo locations of a program for each position
       # (`INK_MEMO_MAX_KEYS`).
       MAX_MEMO_KEYS = (1 << 32) - 1
 
-      # The default of the most keys of the memo points for each position of a
-      # program that takes a linear time (a limit of compiling, to be in
+      # The default of the most keys of the memo locations for each position
+      # of a program that takes a linear time (a limit of compiling, to be in
       # `nk_pattern_limits_t` with the compiler in C): 32 bytes of the memo
       # table for each byte of the string. A key is a bit for each position
-      # (see `MemoPoints.keys`).
+      # (see `MemoLocations.keys`).
       DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR = 256
 
       # The instructions that push a choice for the matching from the
@@ -41,10 +41,10 @@ module Naraku
         @ir = ir
         @optimize = optimize
         @max_linear_keys = max_linear_memo_keys_per_char
-        memo_points = MemoPoints.new(ir)
-        @memo_parts = memo_points.points
-        @memo_backward = memo_points.backward?(@memo_parts)
-        # The memo points: `[index of the instruction, block]`.
+        memo_locations = MemoLocations.new(ir)
+        @memo_deps = memo_locations.locations
+        @memo_backward = memo_locations.backward?(@memo_deps)
+        # The memo locations: `[index of the instruction, block]`.
         @memo = []
         # The instruction at the end of each lookaround.
         @look_ends = {}
@@ -83,47 +83,47 @@ module Naraku
          @ir.num_atomics, @ir.num_looks, @ir.num_shortest_matches, @ir.num_captures, memo, prefilter, nfa]
       end
 
-      # The memo points: `[points, parts, keeps, backward]` (see
-      # `Naraku::Program.new`). The points beyond the most keys of a program
-      # are not memoized.
+      # The memo locations: `[locations, deps, keeps, backward]` (see
+      # `Naraku::Program.new`). The locations beyond the most keys of a
+      # program are not memoized.
       #
       # The program keeps the memo table (it takes a linear time, its
       # `linear_time?`) if each instruction that pushes a choice is a memo
-      # point, whose keys have no groups, the keys of all the points are at
-      # most `max_linear_memo_keys_per_char`, and the pattern has no call,
-      # absence operator, back reference nor condition. A point skipped while
-      # the iteration of a repetition began at the position is reached from
-      # a key of the head of the repetition (after an iteration that was not
-      # empty) a number of times bounded by the pattern: the empty iterations
-      # in a row are.
+      # location, whose keys depend on no groups, the keys of all the
+      # locations are at most `max_linear_memo_keys_per_char`, and the pattern
+      # has no call, absence operator, back reference nor condition. A
+      # location skipped while the iteration of a repetition began at the
+      # position is reached from a key of the head of the repetition (after an
+      # iteration that was not empty) a number of times bounded by the
+      # pattern: the empty iterations in a row are.
       #
       # The limit is of the memory: the keys are the bits of a position in
-      # the memo table. A part of the iterations left of a point takes the
-      # bits of the most iterations left, not a key for each number of the
+      # the memo table. A dependency on the iterations left takes the bits of
+      # the most iterations left, not a key for each number of the
       # iterations; but the matching may still reach such a key with more
       # left than its record once for each number, and go on from it. So the
       # time for each position is bounded by the numbers of the iterations of
       # the repetitions, as if they were written out, and not by the limit.
       def memo
-        points = []
-        parts = []
+        locations = []
+        deps = []
         keys = 0
         linear = linear_constructs?
         @memo.each do |pc, block|
-          block_parts, look, captures = @memo_parts[block]
-          n = MemoPoints.keys(block_parts, look, @ir.repeats)
+          block_deps, look, captures = @memo_deps[block]
+          n = MemoLocations.keys(block_deps, look, @ir.repeats)
           if n > MAX_MEMO_KEYS - keys
             linear = false
             next
           end
 
           keys += n
-          linear &&= block_parts.none? { it[0] == MemoPoints::GROUP }
-          points.push(pc, parts.size / 3, block_parts.size, look && @look_ends.fetch(look), captures)
-          parts.concat(block_parts.flatten)
+          linear &&= block_deps.none? { it[0] == MemoLocations::GROUP }
+          locations.push(pc, deps.size / 3, block_deps.size, look && @look_ends.fetch(look), captures)
+          deps.concat(block_deps.flatten)
         end
-        linear &&= points.size / 5 == @insns.count { CHOICES.include?(it[0]) } && keys <= @max_linear_keys
-        [points, parts, linear, @memo_backward]
+        linear &&= locations.size / 5 == @insns.count { CHOICES.include?(it[0]) } && keys <= @max_linear_keys
+        [locations, deps, linear, @memo_backward]
       end
 
       private
@@ -199,7 +199,7 @@ module Naraku
         while i < @stubs.size
           block, (first, *rest) = @stubs[i]
           @labels[[:stub, i]] = @insns.size
-          memo_point(block)
+          memo_location(block)
           choose(first, rest, block)
           emit(:jump, label(first))
           i += 1
@@ -219,7 +219,7 @@ module Naraku
       def emit_term(term, block)
         if (loop = @char_loops[block])
           name, operand, exit = loop
-          memo_point(block)
+          memo_location(block)
           emit(name, operand, @ir.str(peek_table(term[1][0], [exit]) || ALL_WAYS))
           return jump(exit, block)
         end
@@ -229,7 +229,7 @@ module Naraku
         when :split then split(term[1], block)
         when :repeat
           _, index, greedy, body, exit = term
-          memo_point(block)
+          memo_location(block)
           emit(greedy ? :repeat_greedy : :repeat_lazy, index, label(exit))
           emit(:loop_enter, index)
           raise 'the body of a repetition is not after its head' unless placed_next?(block, body)
@@ -296,7 +296,7 @@ module Naraku
         when 0 then emit(:fail)
         when 1 then jump(targets[0], block)
         else
-          memo_point(block)
+          memo_location(block)
           first, *rest = targets
           if @optimize && rest.size == 1 && !placed_next?(block, first) && placed_next?(block, rest[0])
             emit(:loop_peek, @ir.str(table(block, first, rest) || ALL_WAYS), label(through(first)))
@@ -409,10 +409,10 @@ module Naraku
         [:stub, @stubs.size - 1]
       end
 
-      # The next instruction is a memo point if the choice of the terminator
-      # of `block` is.
-      def memo_point(block)
-        @memo << [@insns.size, block] if @memo_parts.key?(block)
+      # The next instruction is a memo location if the choice of the
+      # terminator of `block` is.
+      def memo_location(block)
+        @memo << [@insns.size, block] if @memo_deps.key?(block)
       end
 
       # Whether `target` comes right after `block` in the layout.

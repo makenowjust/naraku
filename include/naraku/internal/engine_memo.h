@@ -21,7 +21,7 @@ typedef enum {
   INK_MEMO_NEW,
   /** The key was recorded (its value). */
   INK_MEMO_HIT,
-  /** The point is not memoized for these registers. */
+  /** The location is not memoized for these registers. */
   INK_MEMO_SKIP,
   /** The table cannot hold a chunk: the matching does not use it any more. */
   INK_MEMO_OFF,
@@ -48,7 +48,7 @@ nk_error_t ink_memo_start(ink_matching_state_t* state, const ink_program_t* prog
 
 /**
  * Frees the chunks of the memo table before the chunk of `pos`: a program
- * without memo points in lookbehinds does not read them again in the tries
+ * without memo locations in lookbehinds does not read them again in the tries
  * from `pos` on.
  */
 static inline void ink_memo_release_below(ink_matching_state_t* state, size_t pos) {
@@ -127,9 +127,9 @@ ink_memo_end_search(ink_matching_state_t* state, nk_error_t err, bool matched, c
 }
 
 /**
- * The words of the chunk of `pos`, if it is made and the point `m` has a
- * key without parts and a value of a bit (`memo_plain_keys`); otherwise
- * NULL, for `ink_memo_visit`.
+ * The words of the chunk of `pos`, if it is made and the location `m` has a
+ * key without dependencies and a value of a bit (`memo_plain_keys`);
+ * otherwise NULL, for `ink_memo_visit`.
  */
 static inline uint64_t*
 ink_memo_plain_words(const ink_matching_state_t* state, const ink_program_t* prog, uint32_t m, size_t pos) {
@@ -141,7 +141,7 @@ ink_memo_plain_words(const ink_matching_state_t* state, const ink_program_t* pro
 }
 
 /**
- * The number of the atomic groups around the point `m` (`*count`), and the
+ * The number of the atomic groups around the location `m` (`*count`), and the
  * `level`-th of them (from 1, the outermost), or `INK_NO_MEMO`.
  */
 uint32_t ink_memo_atomics(const ink_program_t* prog, uint32_t m, uint32_t level, uint32_t* count);
@@ -179,7 +179,7 @@ ink_memo_settle_failed(ink_matching_state_t* state, const ink_program_t* prog, s
 void ink_memo_commit(ink_matching_state_t* state, size_t height, uint32_t atomic, size_t cut);
 
 /**
- * Reaches the key of the memo point `m` at `pos` (by the registers of the
+ * Reaches the key of the memo location `m` at `pos` (by the registers of the
  * repetitions and the groups of the current frame), whose choice is pushed
  * at `height` of the stack of the choices, and the trail at `trail`: finds
  * its value (`*value`; and its groups, from `replay` in the values of the

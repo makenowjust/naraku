@@ -76,7 +76,7 @@ typedef struct {
 } ink_trail_t;
 
 /**
- * A key of a memo point that the matching reached, whose matching is not
+ * A key of a memo location that the matching reached, whose matching is not
  * known yet (see memo.c).
  */
 typedef struct {
@@ -91,11 +91,11 @@ typedef struct {
   /** The height of the trail when it was reached. */
   size_t trail;
   /**
-   * The values of the groups of the key of a point with groups, in the
+   * The values of the groups of the key of a location with groups, in the
    * values of the memo table.
    */
   size_t vals;
-  uint32_t point;
+  uint32_t location;
   /**
    * The outermost atomic group the matching from the key went to the end
    * of, or `INK_NO_MEMO`.
@@ -106,7 +106,7 @@ typedef struct {
 /**
  * A slot of the memo table: a key (`SIZE_MAX` for none) at a position, with
  * the values of its groups (`nvals` of them from `vals` in the values of the
- * memo table), its record (for a key of a point with groups; 0 if it is not
+ * memo table), its record (for a key of a location with groups; 0 if it is not
  * known yet), and the groups that the matching from it set (`count` of them
  * from `at`, `SIZE_MAX` if they are not recorded).
  */
@@ -142,18 +142,18 @@ typedef struct {
   size_t stack_cap;
   size_t top;
   /**
-   * The slots (`ink_memo_slot_t`): the keys of the points with groups, and
-   * the groups set by the matching from the keys of the points in positive
-   * lookarounds that went to the end. A table of `slots_cap` slots (a power
-   * of 2, or 0) by the key, the position and the values of its groups,
-   * `slots_used` of them used; and their values (`values_len` in all): the
-   * values of the groups of the keys, and the groups set, three values of
-   * each (4 times the number, plus 1 if the group was not entered after the
-   * key, when its start is where it was entered before, plus 2 if it was set
-   * reading backward, when its end is; the start; the end). Then the stamps
-   * of the groups, of those entered, of those set backward and a list of
-   * them, to collect them; and the groups of the key that `ink_memo_visit`
-   * found.
+   * The slots (`ink_memo_slot_t`): the keys of the locations with groups,
+   * and the groups set by the matching from the keys of the locations in
+   * positive lookarounds that went to the end. A table of `slots_cap` slots
+   * (a power of 2, or 0) by the key, the position and the values of its
+   * groups, `slots_used` of them used; and their values (`values_len` in
+   * all): the values of the groups of the keys, and the groups set, three
+   * values of each (4 times the number, plus 1 if the group was not entered
+   * after the key, when its start is where it was entered before, plus 2 if
+   * it was set reading backward, when its end is; the start; the end). Then
+   * the stamps of the groups, of those entered, of those set backward and a
+   * list of them, to collect them; and the groups of the key that
+   * `ink_memo_visit` found.
    */
   ink_memo_slot_t* slots;
   size_t slots_cap;
@@ -173,7 +173,7 @@ typedef struct {
    */
   bool active;
   /**
-   * The visits of the instructions that may be memo points before the
+   * The visits of the instructions that may be memo locations before the
    * matchings use the memo table (`INK_MEMO_AUTO`), which a search again
    * goes on counting.
    */

@@ -102,106 +102,109 @@ typedef struct {
 } ink_code_set_t;
 
 /**
- * The kinds of the parts of the key of a memo point (`ink_memo_ctx_t`),
- * besides the point and the position.
+ * The kinds of the dependencies of a memo location (`ink_memo_dep_t`): the
+ * information that the keys of the location, besides the location and the
+ * position, or their records, depend on.
  */
 typedef enum {
   /**
    * The number of the iterations of the repetition `index` (of the current
    * frame), up to `radix - 1`: a larger number is taken as `radix - 1`.
    */
-  INK_MEMO_COUNT,
+  INK_MEMO_DEP_COUNT,
   /**
    * Whether the current iteration of the repetition `index`, which checks
-   * its iterations for emptiness, began at the position. The parts of this
-   * kind of a point are one part of the key, the number of those whose
-   * iteration began there: the repetitions are nested, so that the
+   * its iterations for emptiness, began at the position. The dependencies
+   * of this kind of a location are one part of the key, the number of those
+   * whose iteration began there: the repetitions are nested, so that the
    * iterations of the inner ones began there if one of an outer one did.
    */
-  INK_MEMO_EMPTY,
+  INK_MEMO_DEP_EMPTY,
   /**
    * The same, for a repetition whose check of an empty iteration reads the
-   * groups: the point is not memoized while the iteration began at the
+   * groups: the location is not memoized while the iteration began at the
    * position.
    */
-  INK_MEMO_EMPTY_SKIP,
+  INK_MEMO_DEP_EMPTY_SKIP,
   /**
-   * Not a part of the key: the atomic group `index` is around the point (in
-   * its lookaround, if any). These of a point are from the outermost.
+   * A dependency of the records, not of the keys: the atomic group `index`
+   * is around the location (in its lookaround, if any). These of a location
+   * are from the outermost.
    */
-  INK_MEMO_ATOMIC,
+  INK_MEMO_DEP_ATOMIC,
   /**
    * The values of the group `index` (where it was entered, when it is not
-   * set: the value it gets at its end): the keys of a point with these are
-   * in a table by them, not in the bits of the memo table.
+   * set: the value it gets at its end): the keys of a location with these
+   * are in a table by them, not in the bits of the memo table.
    */
-  INK_MEMO_GROUP,
+  INK_MEMO_DEP_GROUP,
   /**
    * The number of the iterations of the repetition `index`, which has an
    * upper bound above its lower bound, as the number of the iterations left
-   * (at most one part of a point, whose records are only failures: out of
-   * the atomic groups and the lookarounds, without groups). Each number
-   * below `radix - 1` (the lower bound, or 0) is a key, whose record is a
-   * bit. The numbers from the lower bound are one key, after them, whose
-   * record is the most iterations left with which the matching from the
-   * point failed, in the bits of the upper bound minus the lower bound:
-   * with fewer left, the matching fails too, as the ways it may go are
-   * among those with more. A number under the lower bound without a key
+   * (at most one dependency of a location, whose records are only failures:
+   * out of the atomic groups and the lookarounds, without groups). Each
+   * number below `radix - 1` (the lower bound, or 0) is a key, whose record
+   * is a bit. The numbers from the lower bound are one key, after them,
+   * whose record is the most iterations left with which the matching from
+   * the location failed, in the bits of the upper bound minus the lower
+   * bound: with fewer left, the matching fails too, as the ways it may go
+   * are among those with more. A number under the lower bound without a key
    * (not in the programs of the compiler, where only the heads of the
    * repetitions have none, and are never reached under it) is not
    * memoized.
    */
-  INK_MEMO_REMAINING,
-} ink_memo_kind_t;
+  INK_MEMO_DEP_REMAINING,
+} ink_memo_dep_kind_t;
 
-/** The most groups of the key of a memo point. */
+/** The most groups that the keys of a memo location depend on. */
 #define INK_MEMO_MAX_GROUPS 16
 
-/** A part of the key of a memo point. */
+/** A dependency of a memo location. */
 typedef struct {
-  /** `ink_memo_kind_t`. */
+  /** `ink_memo_dep_kind_t`. */
   uint32_t kind;
-  /** The repetition, or the atomic group. */
+  /** The repetition, the atomic group or the group. */
   uint32_t index;
   /**
-   * The number of the values of the part (`INK_MEMO_COUNT`, at least 1), or
-   * of its keys of a number each (`INK_MEMO_REMAINING`, plus 1).
+   * The number of the values of the dependency (`INK_MEMO_DEP_COUNT`, at
+   * least 1), or of its keys of a number each (`INK_MEMO_DEP_REMAINING`,
+   * plus 1).
    */
   uint32_t radix;
-} ink_memo_ctx_t;
+} ink_memo_dep_t;
 
 /**
- * A memo point: an instruction that pushes a choice (PUSH, REPEAT_GREEDY or
- * REPEAT_LAZY), from which the matching goes as it did the first time from
- * the same key (the point, the position, and the parts of the key
- * `num_ctxs` from `ctx_begin` in the parts of the program): the matching
- * from the point depends on nothing else.
+ * A memo location: an instruction that pushes a choice (PUSH, REPEAT_GREEDY
+ * or REPEAT_LAZY), from which the matching goes as it did the first time
+ * from the same key (the location, the position, and the values of the
+ * dependencies `num_deps` from `dep_begin` in the dependencies of the
+ * program): the matching from the location depends on nothing else.
  *
  * The memo table records how the matching from a key went, when it is
  * known: it failed there, it failed below the beginning of the `i`-th
- * atomic group around the point (one that it went to the end of), or it
- * went to the end of the lookaround around the point (the innermost). The
- * matching that reaches the key again does the same. Out of the atomic
- * groups and the lookarounds, the matching from a key is known to fail
- * when it reaches the key: it would have ended otherwise.
+ * atomic group around the location (one that it went to the end of), or it
+ * went to the end of the lookaround around the location (the innermost).
+ * The matching that reaches the key again does the same. Out of the atomic
+ * groups and the lookarounds, the matching from a key is known to fail when
+ * it reaches the key: it would have ended otherwise.
  */
 typedef struct {
   uint32_t pc;
-  uint32_t ctx_begin;
-  uint32_t num_ctxs;
+  uint32_t dep_begin;
+  uint32_t num_deps;
   /**
-   * The end of the lookaround around the point (its LOOK_END or
+   * The end of the lookaround around the location (its LOOK_END or
    * NEG_LOOK_END), or `INK_NO_MEMO`.
    */
   uint32_t look_end;
   /**
-   * Whether the matching from the point to the end of its lookaround (a
+   * Whether the matching from the location to the end of its lookaround (a
    * positive one) may set groups, by captures and not by calls: the record
    * of a key that went to the end also has the values of the groups that
    * the matching from it set, which a matching that reaches it again sets.
    */
   uint32_t look_captures;
-} ink_memo_point_t;
+} ink_memo_location_t;
 
 /** The kinds of the prefilters (`ink_prefilter_t`). */
 typedef enum {
@@ -449,10 +452,10 @@ typedef struct {
   size_t num_shortest_matches;
   /** The number of the groups (the group 0, the whole match, not counted). */
   size_t num_captures;
-  const ink_memo_point_t* memo_points;
-  size_t num_memo_points;
-  const ink_memo_ctx_t* memo_ctxs;
-  size_t num_memo_ctxs;
+  const ink_memo_location_t* memo_locations;
+  size_t num_memo_locations;
+  const ink_memo_dep_t* memo_deps;
+  size_t num_memo_deps;
   /**
    * Whether the memo table must be kept, for the matching to take a time
    * linear in the length of the string: a matching that would make it
@@ -460,8 +463,8 @@ typedef struct {
    */
   bool memo_keeps;
   /**
-   * Whether a memo point is in a lookbehind, where the matching may reach it
-   * before the position where it began: otherwise, the records before the
+   * Whether a memo location is in a lookbehind, where the matching may reach
+   * it before the position where it began: otherwise, the records before the
    * position of a try are not read again.
    */
   bool memo_backward;
@@ -472,10 +475,10 @@ typedef struct {
   ink_alphabet_t alphabet;
 } ink_program_desc_t;
 
-/** The value of `memo_of_pc` of a program for an instruction that is not a memo point. */
+/** The value of `memo_of_pc` of a program for an instruction that is not a memo location. */
 #define INK_NO_MEMO UINT32_MAX
 
-/** The most keys of the memo points of a program, for each position. */
+/** The most keys of the memo locations of a program, for each position. */
 #define INK_MEMO_MAX_KEYS UINT32_MAX
 
 /** A program (the sources of the engine read it; the others take the functions below). */
@@ -504,49 +507,51 @@ typedef struct ink_program {
   size_t num_looks;
   size_t num_shortest_matches;
   size_t num_captures;
-  ink_memo_point_t* memo_points;
-  size_t num_memo_points;
-  ink_memo_ctx_t* memo_ctxs;
-  size_t num_memo_ctxs;
+  ink_memo_location_t* memo_locations;
+  size_t num_memo_locations;
+  ink_memo_dep_t* memo_deps;
+  size_t num_memo_deps;
   bool memo_keeps;
-  /** The memo point of each instruction of the program, or `INK_NO_MEMO`. */
+  /** The memo location of each instruction of the program, or `INK_NO_MEMO`. */
   uint32_t* memo_of_pc;
-  /** The first key of each memo point. */
+  /** The first key of each memo location. */
   size_t* memo_bases;
   /**
-   * The keys of each value of each memo point: the bits of its records (the
-   * keys of the point are those of its parts times these). With a part of
-   * the iterations left, the bits of the record of the numbers from the
-   * lower bound, after the keys of the numbers under it.
+   * The keys of each value of each memo location: the bits of its records
+   * (the keys of the location are those of its dependencies times these).
+   * With a dependency on the iterations left, the bits of the record of the
+   * numbers from the lower bound, after the keys of the numbers under it.
    */
   uint32_t* memo_value_bits;
-  /** The number of the groups of each memo point (`INK_MEMO_GROUP`). */
-  uint32_t* memo_point_groups;
+  /** The number of the groups that each memo location depends on (`INK_MEMO_DEP_GROUP`). */
+  uint32_t* memo_location_groups;
   /**
-   * The key of each memo point without parts out of the atomic groups and
-   * the lookarounds (its value is a bit), or `SIZE_MAX`: the matching looks
-   * it up first.
+   * The key of each memo location without dependencies, out of the atomic
+   * groups and the lookarounds (its value is a bit), or `SIZE_MAX`: the
+   * matching looks it up first.
    */
   size_t* memo_plain_keys;
-  /** What each part of the keys adds to the key for a value of 1. */
+  /** What each dependency adds to the key for a value of 1. */
   size_t* memo_strides;
   /**
-   * The number of the keys of the memo points in the bits of the memo table,
-   * for each position (the keys of the points with groups are after them).
+   * The number of the keys of the memo locations in the bits of the memo
+   * table, for each position (the keys of the locations with groups are
+   * after them).
    */
   size_t memo_keys;
   /**
-   * The number of the keys of all the memo points, for each position and
+   * The number of the keys of all the memo locations, for each position and
    * each value of their groups.
    */
   size_t memo_all_keys;
   /**
    * The number of the keys that the countdown of `INK_MEMO_AUTO` counts for
-   * each position (up to `SIZE_MAX`): those of `memo_all_keys`, with a part
-   * of the iterations left as a key for each number of the iterations below
-   * the upper bound, as a part of the number of the iterations
-   * (`INK_MEMO_COUNT`) is. The matching without the memo table may reach a
-   * key with each of them, and the table takes fewer bits for them.
+   * each position (up to `SIZE_MAX`): those of `memo_all_keys`, with a
+   * dependency on the iterations left as a key for each number of the
+   * iterations below the upper bound, as a dependency on the number of the
+   * iterations (`INK_MEMO_DEP_COUNT`) is. The matching without the memo
+   * table may reach a key with each of them, and the table takes fewer bits
+   * for them.
    */
   size_t memo_countdown_keys;
   /** Whether an instruction reads the groups set at a depth of the calls. */
@@ -680,8 +685,8 @@ void ink_matching_state_set_limits(ink_matching_state_t* state, const nk_pattern
 typedef enum {
   /**
    * After a search (or a matching from one position, with the searches again
-   * after it) reached the instructions that may be memo points (where it
-   * pushes choices) more times than the keys of the memo points for the
+   * after it) reached the instructions that may be memo locations (where it
+   * pushes choices) more times than the keys of the memo locations for the
    * positions of the string (`memo_countdown_keys` of the program): the
    * memo table is for the matchings that the backtracks make slower than
    * linear, and takes time.

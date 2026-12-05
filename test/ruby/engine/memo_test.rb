@@ -9,12 +9,13 @@ require_relative '../test_helper'
 class EngineMemoTest < Minitest::Test
   ENC = Naraku::Encoding::UTF_8
 
-  # Counted repetitions, whose points out of the atomic groups and the
+  # Counted repetitions, whose locations out of the atomic groups and the
   # lookarounds record the most iterations left with which the matching
   # failed: from 0 and from a lower bound, without an upper bound, reluctant,
   # whose iterations may be empty, with alternations, one in another, in
-  # atomic groups and lookarounds (whose points keep a key for each number),
-  # and before a back reference (whose points have groups).
+  # atomic groups and lookarounds (whose locations keep a key for each
+  # number), and before a back reference (whose locations depend on
+  # groups).
   COUNTED = [
     '\A(?:a|ab){0,3}c',
     '\A(?:a|ab|b){2,4}c',
@@ -40,7 +41,7 @@ class EngineMemoTest < Minitest::Test
     '\A(?:(a)|b){0,3}\1',
   ].freeze
 
-  # Patterns whose memo points are in atomic groups and lookarounds, read
+  # Patterns whose memo locations are in atomic groups and lookarounds, read
   # back references and conditions, and whose repetitions may be empty.
   PATTERNS = [
     '(?>(a|ab)(c|bcd))(d*)',
@@ -87,7 +88,7 @@ class EngineMemoTest < Minitest::Test
     '(?<=(a|b)(?:c|d)*\1)e',
     '\A(?:((?:a|a)*)b\1)*c',
     '(?:()|a)*b',
-    # The calls that do not recurse are expanded, with their memo points.
+    # The calls that do not recurse are expanded, with their memo locations.
     '(?<x>(?:a|a)*)b\g<x>c',
     '\A(?:\g<x>|a)*c(?<x>a|ab){0}',
     '\A(?=(?:\g<x>)*b)(?<x>a|a){0}',
@@ -100,7 +101,7 @@ class EngineMemoTest < Minitest::Test
              'aAbB', 'adcd', 'abac', 'bbaac', 'ababc', 'abababc', 'aabbc', 'cccd', 'abcabcabcd'].freeze
 
   # The programs with the optimizations, and those without them, whose
-  # memo points the optimizations may take away (`(?:a|a)` is `[a]`).
+  # memo locations the optimizations may take away (`(?:a|a)` is `[a]`).
   VARIANTS = { '' => true, '_unoptimized' => false }.freeze
 
   PATTERNS.each_with_index do |source, i|
@@ -200,7 +201,7 @@ class EngineMemoTest < Minitest::Test
     end
   end
 
-  # The keys of a position of a part of the iterations left: one for each
+  # The keys of a position of a dependency on the iterations left: one for each
   # number under the lower bound, and the bits of the most iterations left.
   # `{2,1000}` takes 2 + 10 keys in its iteration and 10 at its head (with
   # the optimizations, the first two iterations take a key each, and the
@@ -215,7 +216,7 @@ class EngineMemoTest < Minitest::Test
     end
   end
 
-  # Counted repetitions one after another, whose points took a key for each
+  # Counted repetitions one after another, whose locations took a key for each
   # number of the iterations: 492 keys of a position, now 72.
   def test_linear_time_with_counted_repetitions
     source = "#{'(?:a|ab){0,40}(?:b|ba){0,40}' * 3}c"
@@ -227,13 +228,14 @@ class EngineMemoTest < Minitest::Test
   end
 
   # The countdown before the matching of `:auto` uses the memo table counts a
-  # part of the iterations left as a key for each number of the iterations
-  # below the upper bound, as a part of the number of the iterations is: the
-  # table takes fewer bits for them, but the matching without it may reach a
-  # key with each. `{0,1000}` has a point at its head, and one in its
-  # iteration without the optimizations (which make `a|a` a set); with them,
-  # the first two iterations of `{2,1000}` are points without parts, and the
-  # rest is `{0,998}`. Each `{0,40}` takes 40 keys at its two points.
+  # dependency on the iterations left as a key for each number of the
+  # iterations below the upper bound, as a dependency on the number of the
+  # iterations is: the table takes fewer bits for them, but the matching
+  # without it may reach a key with each. `{0,1000}` has a location at its
+  # head, and one in its iteration without the optimizations (which make
+  # `a|a` a set); with them, the first two iterations of `{2,1000}` are
+  # locations without dependencies, and the rest is `{0,998}`. Each `{0,40}`
+  # takes 40 keys at its two locations.
   def test_keys_of_the_countdown
     {
       '\A(?:a|a){0,1000}b' => [1000, 2000], '\A(?:a|ab){2,1000}c' => [1998, 2000],
@@ -251,13 +253,13 @@ class EngineMemoTest < Minitest::Test
     assert Naraku::Compiler.compile(parser, tree, ENC, max_linear_memo_keys_per_char: 1 << 20).linear_time?
   end
 
-  # A pattern with an absence operator has no memo points, even outside the
-  # operator: the pattern with something else in its place has some.
-  def test_no_memo_points_with_absence
+  # A pattern with an absence operator has no memo locations, even outside
+  # the operator: the pattern with something else in its place has some.
+  def test_no_memo_locations_with_absence
     { '(?:a|b)*(?~ab)c' => '(?:a|b)*c', '(?:a|b)*(?<=(?~ab))c' => '(?:a|b)*(?<=b)c' }.each do |source, without|
       VARIANTS.each_value do |optimize|
-        assert_empty memo_points(source, optimize), source
-        refute_empty memo_points(without, optimize), without
+        assert_empty memo_locations(source, optimize), source
+        refute_empty memo_locations(without, optimize), without
         refute_predicate Naraku::Regexp.new(source.b, ENC, optimize:), :linear_time?, source
       end
     end
@@ -278,8 +280,8 @@ class EngineMemoTest < Minitest::Test
 
   private
 
-  # The memo points of the program of `source` (see `Lowering#memo`).
-  def memo_points(source, optimize)
+  # The memo locations of the program of `source` (see `Lowering#memo`).
+  def memo_locations(source, optimize)
     parser = Naraku::Parser.new(ENC, source.b)
     tree = parser.parse
     ir = Naraku::Compiler.new(parser, ENC, optimize:).build(tree)

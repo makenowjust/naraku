@@ -125,7 +125,7 @@ class EngineKaguraDiffTest < Minitest::Test
     '(?>(?:a+)+)b', '(?:a+){2,}b', '(?:(?:a|b)+)*\\z', '(?:a+|b)+$'
   ].freeze
 
-  # Counted repetitions, whose memo points out of the atomic groups and the
+  # Counted repetitions, whose memo locations out of the atomic groups and the
   # lookarounds record the most iterations left with which they failed: from
   # 0 and from a lower bound, without an upper bound, reluctant, whose
   # iterations may be empty, one in another, in atomic groups and

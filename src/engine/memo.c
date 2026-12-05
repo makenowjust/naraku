@@ -1,45 +1,45 @@
 // The memo table of the virtual machine (vm.c) records how the matching went
-// from the keys of the memo points (`ink_memo_point_t`) that it reached: a
-// matching that reaches a key again does the same. It is in chunks of 64
-// positions, each made when it is first written: the chunk `c` has a word for
-// each key of the program, whose bit `pos % 64` is the record of the key at
-// the position `pos` (from `64 * c`). A value of a point is in as many keys as
-// its bits (0 for none):
+// from the keys of the memo locations (`ink_memo_location_t`) that it
+// reached: a matching that reaches a key again does the same. It is in chunks
+// of 64 positions, each made when it is first written: the chunk `c` has a
+// word for each key of the program, whose bit `pos % 64` is the record of the
+// key at the position `pos` (from `64 * c`). A value of a location is in as
+// many keys as its bits (0 for none):
 //
-// - 1 to `d`, for the `d` atomic groups around the point (in its
+// - 1 to `d`, for the `d` atomic groups around the location (in its
 //   lookaround, if any): the matching went to the end of the atomic group
 //   of the value (the outermost of those it went to the end of, from 1),
 //   then failed below its beginning;
-// - `d + 1`: the matching failed at the point;
+// - `d + 1`: the matching failed at the location;
 // - `d + 2`: the matching went to the end of the lookaround.
 //
-// A point with a part of the iterations left of a repetition
-// (`INK_MEMO_REMAINING`; its records are only failures) has a key for each
-// number of the iterations under the lower bound that it keeps, whose value
-// is a bit (failed), then one for the numbers from the lower bound, whose
-// value is the most iterations left with which the matching from the point
-// failed (0 for none): with fewer left, it fails too.
+// A location that depends on the iterations left of a repetition
+// (`INK_MEMO_DEP_REMAINING`; its records are only failures) has a key for
+// each number of the iterations under the lower bound that it keeps, whose
+// value is a bit (failed), then one for the numbers from the lower bound,
+// whose value is the most iterations left with which the matching from the
+// location failed (0 for none): with fewer left, it fails too.
 //
-// The keys of the points with groups are in the slots of the memo table
+// The keys of the locations with groups are in the slots of the memo table
 // instead, by their values (`ink_memo_slot_t`).
 //
 // Out of the atomic groups and the lookarounds, a matching that reaches a
 // key without groups again has failed from it the first time (it would have
-// ended otherwise), and records it when it reaches it. A key with a part of
+// ended otherwise), and records it when it reaches it. A key that depends on
 // the iterations left reached with no more left than its record fails the
 // same way; otherwise its record is raised to them. The matching from the
-// point at the position does not reach the key again with as many left or
-// fewer before it fails: from the lower bound on, an iteration of the
-// repetition that ends where it began ends it (if it set groups, the point
-// is not memoized while the iteration began at the position), and an
-// iteration that begins at the position after one that did not is another
-// key, by the part of the repetitions whose iteration began at the position
-// (a repetition without it has no empty iteration). So does the repetition
-// begun again in an iteration of one around it. The other keys are
-// recorded when how the matching went from them is known: the key waits on
-// the stack of the memo table (`stack`). The matching from it failed
-// when the matching backtracks below its height, the height of the atomic
-// group when it went to the end of one; and went to the end of the
+// location at the position does not reach the key again with as many left
+// or fewer before it fails: from the lower bound on, an iteration of the
+// repetition that ends where it began ends it (if it set groups, the
+// location is not memoized while the iteration began at the position), and
+// an iteration that begins at the position after one that did not is
+// another key, by the dependency on the repetitions whose iteration began at
+// the position (a repetition without it has no empty iteration). So does
+// the repetition begun again in an iteration of one around it. The other
+// keys are recorded when how the matching went from them is known: the key
+// waits on the stack of the memo table (`stack`). The matching from it
+// failed when the matching backtracks below its height, the height of the
+// atomic group when it went to the end of one; and went to the end of the
 // lookaround when the matching does. The keys still waiting when the search
 // ends are not recorded.
 //
@@ -49,7 +49,7 @@
 // it, on its way, they are not read again in the searches from it on). A
 // search again on the same string (`ink_search_again`) from the end of the
 // last match or after keeps the records but those, unless the program reads
-// where the matching began; and a program without memo points in
+// where the matching began; and a program without memo locations in
 // lookbehinds frees those before the position of a try, as it does not read
 // them again.
 
@@ -201,7 +201,7 @@ static void memo_store(uint64_t* words, size_t key, uint32_t bits, size_t pos, u
   }
 }
 
-// Records the value of a key of the point `m` (the first of its bits) at
+// Records the value of a key of the location `m` (the first of its bits) at
 // `pos`, if it has none.
 static ink_memo_result_t memo_write(
   ink_matching_state_t* state,
@@ -227,12 +227,12 @@ static ink_memo_result_t memo_write(
 }
 
 uint32_t ink_memo_atomics(const ink_program_t* prog, uint32_t m, uint32_t level, uint32_t* count) {
-  const ink_memo_point_t* point = &prog->memo_points[m];
+  const ink_memo_location_t* loc = &prog->memo_locations[m];
   uint32_t n = 0;
   uint32_t found = INK_NO_MEMO;
-  for (size_t i = point->ctx_begin; i < point->ctx_begin + point->num_ctxs; i++) {
-    if (prog->memo_ctxs[i].kind == INK_MEMO_ATOMIC && ++n == level) {
-      found = prog->memo_ctxs[i].index;
+  for (size_t i = loc->dep_begin; i < loc->dep_begin + loc->num_deps; i++) {
+    if (prog->memo_deps[i].kind == INK_MEMO_DEP_ATOMIC && ++n == level) {
+      found = prog->memo_deps[i].index;
     }
   }
   *count = n;
@@ -240,16 +240,16 @@ uint32_t ink_memo_atomics(const ink_program_t* prog, uint32_t m, uint32_t level,
 }
 
 // The value of the key waiting in `entry` whose matching failed: at the
-// point, or below the outermost atomic group it went to the end of. 0 if
-// the atomic group is not around the point.
+// location, or below the outermost atomic group it went to the end of. 0 if
+// the atomic group is not around the location.
 static uint32_t memo_failed_value(const ink_program_t* prog, const ink_memo_entry_t* entry) {
-  const ink_memo_point_t* point = &prog->memo_points[entry->point];
+  const ink_memo_location_t* loc = &prog->memo_locations[entry->location];
   uint32_t level = 0;
   uint32_t found = 0;
-  for (size_t i = point->ctx_begin; i < point->ctx_begin + point->num_ctxs; i++) {
-    if (prog->memo_ctxs[i].kind == INK_MEMO_ATOMIC) {
+  for (size_t i = loc->dep_begin; i < loc->dep_begin + loc->num_deps; i++) {
+    if (prog->memo_deps[i].kind == INK_MEMO_DEP_ATOMIC) {
       level++;
-      if (found == 0 && prog->memo_ctxs[i].index == entry->atomic) {
+      if (found == 0 && prog->memo_deps[i].index == entry->atomic) {
         found = level;
       }
     }
@@ -478,7 +478,7 @@ static ink_memo_result_t memo_entry_slot(
   size_t* index,
   nk_error_t* err
 ) {
-  uint32_t nvals = 2 * prog->memo_point_groups[entry->point];
+  uint32_t nvals = 2 * prog->memo_location_groups[entry->location];
   // The values of the key are in the values of the memo table: they do not
   // move while the slot is found.
   const size_t* vals = nvals == 0 ? NULL : state->memo.values + entry->vals;
@@ -514,14 +514,14 @@ ink_memo_result_t ink_memo_settle(
   }
   while (state->memo.top > height) {
     const ink_memo_entry_t* entry = &state->memo.stack[state->memo.top - 1];
-    const ink_memo_point_t* point = &prog->memo_points[entry->point];
-    bool in_slot = prog->memo_point_groups[entry->point] != 0;
+    const ink_memo_location_t* loc = &prog->memo_locations[entry->location];
+    bool in_slot = prog->memo_location_groups[entry->location] != 0;
     uint32_t value;
     if (ended) {
       uint32_t count;
-      ink_memo_atomics(prog, entry->point, 0, &count);
-      value = point->look_end == INK_NO_MEMO ? 0 : count + 2;
-      if (value != 0 && point->look_captures) {
+      ink_memo_atomics(prog, entry->location, 0, &count);
+      value = loc->look_end == INK_NO_MEMO ? 0 : count + 2;
+      if (value != 0 && loc->look_captures) {
         if (state->memo.scratch_cap / 4 < groups) {
           size_t old_cap = state->memo.scratch_cap;
           ink_memo_result_t reserved =
@@ -578,7 +578,7 @@ ink_memo_result_t ink_memo_settle(
           return found;
         }
       } else {
-        ink_memo_result_t written = memo_write(state, prog, entry->point, entry->key, entry->pos, value, err);
+        ink_memo_result_t written = memo_write(state, prog, entry->location, entry->key, entry->pos, value, err);
         if (written != INK_MEMO_NEW) {
           return written;
         }
@@ -634,35 +634,35 @@ ink_memo_result_t ink_memo_visit(
   uint32_t* value,
   nk_error_t* err
 ) {
-  const ink_memo_point_t* point = &prog->memo_points[m];
+  const ink_memo_location_t* loc = &prog->memo_locations[m];
   size_t x = 0;
-  // With a part of the iterations left: the key of the number among those
-  // for a value of the other parts, and the iterations left from the lower
-  // bound on (0 under it).
-  const ink_memo_ctx_t* remaining = NULL;
+  // With a dependency on the iterations left: the key of the number among
+  // those for a value of the other dependencies, and the iterations left
+  // from the lower bound on (0 under it).
+  const ink_memo_dep_t* remaining = NULL;
   size_t offset = 0;
   size_t left = 0;
-  for (size_t i = point->ctx_begin; i < point->ctx_begin + point->num_ctxs; i++) {
-    const ink_memo_ctx_t* ctx = &prog->memo_ctxs[i];
-    if (ctx->kind == INK_MEMO_COUNT) {
-      size_t n = counts[ctx->index];
-      x += (n < ctx->radix ? n : ctx->radix - 1) * prog->memo_strides[i];
-    } else if (ctx->kind == INK_MEMO_REMAINING) {
-      const ink_repeat_t* rep = &prog->repeats[ctx->index];
-      size_t n = counts[ctx->index];
-      remaining = ctx;
+  for (size_t i = loc->dep_begin; i < loc->dep_begin + loc->num_deps; i++) {
+    const ink_memo_dep_t* dep = &prog->memo_deps[i];
+    if (dep->kind == INK_MEMO_DEP_COUNT) {
+      size_t n = counts[dep->index];
+      x += (n < dep->radix ? n : dep->radix - 1) * prog->memo_strides[i];
+    } else if (dep->kind == INK_MEMO_DEP_REMAINING) {
+      const ink_repeat_t* rep = &prog->repeats[dep->index];
+      size_t n = counts[dep->index];
+      remaining = dep;
       if (n >= rep->min && n < rep->max) {
-        offset = ctx->radix - 1;
+        offset = dep->radix - 1;
         left = rep->max - n;
-      } else if (n < (size_t)ctx->radix - 1) {
+      } else if (n < (size_t)dep->radix - 1) {
         offset = n;
       } else {
         // Not in the programs of the compiler.
         return INK_MEMO_SKIP;
       }
-    } else if (ctx->kind == INK_MEMO_EMPTY && loop_pos[ctx->index] == pos) {
+    } else if (dep->kind == INK_MEMO_DEP_EMPTY && loop_pos[dep->index] == pos) {
       x += prog->memo_strides[i];
-    } else if (ctx->kind == INK_MEMO_EMPTY_SKIP && loop_pos[ctx->index] == pos) {
+    } else if (dep->kind == INK_MEMO_DEP_EMPTY_SKIP && loop_pos[dep->index] == pos) {
       return INK_MEMO_SKIP;
     }
   }
@@ -672,14 +672,14 @@ ink_memo_result_t ink_memo_visit(
   // The slot of a key with groups, and its values.
   size_t slot = SIZE_MAX;
   size_t vals_at = 0;
-  if (prog->memo_point_groups[m] == 0) {
+  if (prog->memo_location_groups[m] == 0) {
     uint64_t* words;
     ink_memo_result_t got = memo_chunk(state, prog, pos, &words, err);
     if (got != INK_MEMO_NEW) {
       return got;
     }
     if (remaining != NULL) {
-      // The matching failed (at the point) from the key with as many
+      // The matching failed (at the location) from the key with as many
       // iterations left or more (a number under the lower bound is a bit,
       // as with 1 left); otherwise it is recorded with these, as it fails
       // with them when the key is reached again.
@@ -702,10 +702,10 @@ ink_memo_result_t ink_memo_visit(
     // entered.
     size_t vals[2 * INK_MEMO_MAX_GROUPS];
     uint32_t nvals = 0;
-    for (size_t i = point->ctx_begin; i < point->ctx_begin + point->num_ctxs; i++) {
-      const ink_memo_ctx_t* ctx = &prog->memo_ctxs[i];
-      if (ctx->kind == INK_MEMO_GROUP) {
-        size_t n = ctx->index;
+    for (size_t i = loc->dep_begin; i < loc->dep_begin + loc->num_deps; i++) {
+      const ink_memo_dep_t* dep = &prog->memo_deps[i];
+      if (dep->kind == INK_MEMO_DEP_GROUP) {
+        size_t n = dep->index;
         vals[nvals++] = caps[2 * n];
         vals[nvals++] = caps[2 * n] == INK_UNSET ? starts[n] : caps[2 * n + 1];
       }
@@ -721,7 +721,7 @@ ink_memo_result_t ink_memo_visit(
     vals_at = state->memo.slots[slot].vals;
   }
   if (*value != 0) {
-    if (point->look_captures) {
+    if (loc->look_captures) {
       uint32_t count;
       ink_memo_atomics(prog, m, 0, &count);
       if (*value == count + 2) {
@@ -748,7 +748,7 @@ ink_memo_result_t ink_memo_visit(
   entry->height = height;
   entry->trail = trail;
   entry->vals = vals_at;
-  entry->point = m;
+  entry->location = m;
   entry->atomic = INK_NO_MEMO;
   return INK_MEMO_NEW;
 }

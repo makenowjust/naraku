@@ -6,9 +6,9 @@ module Naraku
     # (the group they call never reaches them again by calls). The expansion
     # of a call reads the group where the call is, in its direction, as its
     # subroutine would: its captures stay after it, and its options are those
-    # where the group is written. So the memo points in it have the parts of
-    # the structures around the call, and the automaton reads it as the rest
-    # of the pattern.
+    # where the group is written. So the memo locations in it have the
+    # dependencies on the structures around the call, and the automaton
+    # reads it as the rest of the pattern.
     #
     # The calls are expanded only where the depth of the calls does not
     # matter: in a pattern without the back references and the conditions

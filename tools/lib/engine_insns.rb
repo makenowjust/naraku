@@ -67,10 +67,11 @@ module EngineInsns
     # gives back agree with its reading forward. In a run, LOOP_SET visits the
     # memo table at each position as at its own choice there (a key recorded
     # as failed ends the run, and the matching fails there): the keys of a
-    # memo point out of the atomic groups and the lookarounds, without groups,
-    # are recorded when they are reached, as their records are only failures.
-    # Those of the other memo points wait for their choices: while the memo
-    # table is used, such a LOOP_SET reads a character at a time.
+    # memo location out of the atomic groups and the lookarounds, without
+    # groups, are recorded when they are reached, as their records are only
+    # failures. Those of the other memo locations wait for their choices:
+    # while the memo table is used, such a LOOP_SET reads a character at a
+    # time.
     insn(:loop_set, { set: :set, peek: :peek },
          'The head of a greedy loop whose iteration reads a character of `set`, and whose exit is the next ' \
          'instruction: looks up the byte at each position in `peek` as SPLIT_PEEK does (bit 0 for the ' \

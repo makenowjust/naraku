@@ -17,7 +17,6 @@ encodings from [`Naraku::Encoding`](Encoding.md).
 
 - [`Naraku::Compiler::Alphabet`](Compiler/Alphabet.md)
 - [`Naraku::Compiler::Builder`](Compiler/Builder.md)
-- [`Naraku::Compiler::MemoPoints`](Compiler/MemoPoints.md)
 - [`Naraku::Compiler::Prefilter`](Compiler/Prefilter.md)
 - [`Naraku::Compiler::TreeRewrites`](Compiler/TreeRewrites.md)
 

@@ -49,7 +49,7 @@ end
 require_relative 'compiler/code_ranges'
 require_relative 'compiler/names'
 require_relative 'compiler/case_folds'
-require_relative 'compiler/memo_points'
+require_relative 'compiler/memo_locations'
 require_relative 'compiler/nullable'
 require_relative 'compiler/recursion_at_same_position'
 require_relative 'compiler/inlined_calls'

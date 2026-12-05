@@ -10,7 +10,7 @@
  * programs of the compiler read backward only in lookbehinds, where KEEP is
  * not. The search is the first match from the boundaries of the characters,
  * as `ink_match_at` finds it from each, if the memo table is not used (with
- * it, the matching from a memo point must depend only on its key, as the
+ * it, the matching from a memo location must depend only on its key, as the
  * compiler makes it, not in any program). A search again on the same
  * string (`ink_search_again`, from the same position and from the next) is
  * the same as the search, if the memo table is not used. A program may
@@ -44,15 +44,15 @@
  *   repetitions (a lower and an upper bound, a byte each, 255 for no upper
  *   bound, and a byte whose bit 0 tells whether the iterations are checked
  *   for emptiness);
- * - byte: bits 0..1, the number of the memo points (0..3); bits 2..3, when
- *   the memo table is used (`ink_memo_mode_t`, 3 as `INK_MEMO_NEVER`); bit
- *   4, whether the program keeps it; bits 5..6, its limit (the default, 0,
- *   64 or 4096 bytes); bit 7, whether a point is in a lookbehind;
- * - then each memo point: its instruction, its number of parts (0..3), its
- *   end of a lookaround (255 for none) and whether the groups set are
- *   recorded (0..2), a byte each, then each part: its
- *   kind (one more for an invalid one), its index (0..3) and its radix
- *   (0..255), a byte each;
+ * - byte: bits 0..1, the number of the memo locations (0..3); bits 2..3,
+ *   when the memo table is used (`ink_memo_mode_t`, 3 as `INK_MEMO_NEVER`);
+ *   bit 4, whether the program keeps it; bits 5..6, its limit (the default,
+ *   0, 64 or 4096 bytes); bit 7, whether a location is in a lookbehind;
+ * - then each memo location: its instruction, its number of dependencies
+ *   (0..3), its end of a lookaround (255 for none) and whether the groups
+ *   set are recorded (0..2), a byte each, then each dependency: its kind
+ *   (one more for an invalid one), its index (0..3) and its radix (0..255),
+ *   a byte each;
  * - byte: the position to search from;
  * - the rest: the string, at most 64 bytes.
  */
@@ -300,24 +300,24 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     repeats[i].checks_empty = (fuzz_byte(&in) & 1) != 0;
   }
   uint8_t memo_byte = fuzz_byte(&in);
-  size_t num_memo_points = memo_byte & 3;
+  size_t num_memo_locations = memo_byte & 3;
   uint32_t memo_mode = (memo_byte >> 2) & 3;
   static const size_t memo_limits[] = {NK_DEFAULT_MAX_MEMO_TABLE_SIZE, 0, 64, 4096};
-  ink_memo_point_t memo_points[3];
-  ink_memo_ctx_t memo_ctxs[9];
-  size_t num_memo_ctxs = 0;
-  for (size_t i = 0; i < num_memo_points; i++) {
-    memo_points[i].pc = fuzz_byte(&in);
-    memo_points[i].ctx_begin = (uint32_t)num_memo_ctxs;
-    memo_points[i].num_ctxs = fuzz_below(&in, 4);
+  ink_memo_location_t memo_locations[3];
+  ink_memo_dep_t memo_deps[9];
+  size_t num_memo_deps = 0;
+  for (size_t i = 0; i < num_memo_locations; i++) {
+    memo_locations[i].pc = fuzz_byte(&in);
+    memo_locations[i].dep_begin = (uint32_t)num_memo_deps;
+    memo_locations[i].num_deps = fuzz_below(&in, 4);
     uint8_t look_end = fuzz_byte(&in);
-    memo_points[i].look_end = look_end == 255 ? INK_NO_MEMO : look_end;
-    memo_points[i].look_captures = fuzz_below(&in, 3);
-    for (size_t j = 0; j < memo_points[i].num_ctxs; j++) {
-      ink_memo_ctx_t* ctx = &memo_ctxs[num_memo_ctxs++];
-      ctx->kind = fuzz_below(&in, INK_MEMO_REMAINING + 2);
-      ctx->index = fuzz_below(&in, 4);
-      ctx->radix = fuzz_byte(&in);
+    memo_locations[i].look_end = look_end == 255 ? INK_NO_MEMO : look_end;
+    memo_locations[i].look_captures = fuzz_below(&in, 3);
+    for (size_t j = 0; j < memo_locations[i].num_deps; j++) {
+      ink_memo_dep_t* dep = &memo_deps[num_memo_deps++];
+      dep->kind = fuzz_below(&in, INK_MEMO_DEP_REMAINING + 2);
+      dep->index = fuzz_below(&in, 4);
+      dep->radix = fuzz_byte(&in);
     }
   }
   uint8_t start_byte = fuzz_byte(&in);
@@ -345,10 +345,10 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     .num_looks = num_looks,
     .num_shortest_matches = num_shortest_matches,
     .num_captures = num_captures,
-    .memo_points = memo_points,
-    .num_memo_points = num_memo_points,
-    .memo_ctxs = memo_ctxs,
-    .num_memo_ctxs = num_memo_ctxs,
+    .memo_locations = memo_locations,
+    .num_memo_locations = num_memo_locations,
+    .memo_deps = memo_deps,
+    .num_memo_deps = num_memo_deps,
     .memo_keeps = (memo_byte & 0x10) != 0,
     .memo_backward = (memo_byte & 0x80) != 0,
     .prefilter = prefilter,

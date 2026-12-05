@@ -476,35 +476,36 @@ static bool program_valid(const ink_program_t* prog) {
   return true;
 }
 
-// Whether the memo points of `prog` are valid: each is an instruction that
-// pushes a choice, at most one point for each, its parts are in the parts
-// of the program, of the repetitions of the program (those that check their
-// iterations for the parts on emptiness; at most one part of the iterations
-// left, of a repetition whose upper bound is above its lower bound, with
-// the keys of the numbers under the lower bound or none, at a point out of
-// the atomic groups and the lookarounds, without groups), of its atomic
-// groups and of its groups (at most `INK_MEMO_MAX_GROUPS`), its end of a
-// lookaround is LOOK_END or NEG_LOOK_END (LOOK_END if the groups set are
-// recorded), and the number of the keys of all the points is at most
-// `INK_MEMO_MAX_KEYS`. Sets `memo_of_pc`, the first key, the bits of the
-// values and the number of the groups of each point, the strides of the
-// parts, the number of the keys in the bits (the keys of the points with
-// groups come after them), and that of the countdown.
-static bool memo_points_valid(ink_program_t* prog) {
+// Whether the memo locations of `prog` are valid: each is an instruction
+// that pushes a choice, at most one location for each, its dependencies are
+// in the dependencies of the program, on the repetitions of the program
+// (those that check their iterations for the dependencies on emptiness; at
+// most one dependency on the iterations left, of a repetition whose upper
+// bound is above its lower bound, with the keys of the numbers under the
+// lower bound or none, at a location out of the atomic groups and the
+// lookarounds, without groups), on its atomic groups and on its groups (at
+// most `INK_MEMO_MAX_GROUPS`), its end of a lookaround is LOOK_END or
+// NEG_LOOK_END (LOOK_END if the groups set are recorded), and the number of
+// the keys of all the locations is at most `INK_MEMO_MAX_KEYS`. Sets
+// `memo_of_pc`, the first key, the bits of the values and the number of the
+// groups of each location, the strides of the dependencies, the number of
+// the keys in the bits (the keys of the locations with groups come after
+// them), and that of the countdown.
+static bool memo_locations_valid(ink_program_t* prog) {
   for (size_t pc = 0; pc < prog->num_insns; pc++) {
     prog->memo_of_pc[pc] = INK_NO_MEMO;
   }
-  // The keys of all the points, and of those in the bits, and those of the
+  // The keys of all the locations, and of those in the bits, and those of the
   // countdown (up to `SIZE_MAX`).
   size_t keys = 0;
   size_t bits_keys = 0;
   size_t countdown_keys = 0;
-  for (size_t m = 0; m < prog->num_memo_points; m++) {
-    const ink_memo_point_t* point = &prog->memo_points[m];
-    if (point->pc >= prog->num_insns || prog->memo_of_pc[point->pc] != INK_NO_MEMO) {
+  for (size_t m = 0; m < prog->num_memo_locations; m++) {
+    const ink_memo_location_t* loc = &prog->memo_locations[m];
+    if (loc->pc >= prog->num_insns || prog->memo_of_pc[loc->pc] != INK_NO_MEMO) {
       return false;
     }
-    uint32_t op = prog->insns[point->pc].op;
+    uint32_t op = prog->insns[loc->pc].op;
     if (
       op != INK_OP_PUSH && op != INK_OP_SPLIT_PEEK && op != INK_OP_LOOP_PEEK && op != INK_OP_LOOP_SET &&
       op != INK_OP_REPEAT_GREEDY &&
@@ -512,90 +513,90 @@ static bool memo_points_valid(ink_program_t* prog) {
     ) {
       return false;
     }
-    if (point->look_end != INK_NO_MEMO) {
-      if (point->look_end >= prog->num_insns) {
+    if (loc->look_end != INK_NO_MEMO) {
+      if (loc->look_end >= prog->num_insns) {
         return false;
       }
-      uint32_t end_op = prog->insns[point->look_end].op;
+      uint32_t end_op = prog->insns[loc->look_end].op;
       if (end_op != INK_OP_LOOK_END && end_op != INK_OP_NEG_LOOK_END) {
         return false;
       }
     }
     if (
-      point->look_captures > 1 ||
-      (point->look_captures && (point->look_end == INK_NO_MEMO || prog->insns[point->look_end].op != INK_OP_LOOK_END))
+      loc->look_captures > 1 ||
+      (loc->look_captures && (loc->look_end == INK_NO_MEMO || prog->insns[loc->look_end].op != INK_OP_LOOK_END))
     ) {
       return false;
     }
-    if (point->ctx_begin > prog->num_memo_ctxs || point->num_ctxs > prog->num_memo_ctxs - point->ctx_begin) {
+    if (loc->dep_begin > prog->num_memo_deps || loc->num_deps > prog->num_memo_deps - loc->dep_begin) {
       return false;
     }
-    prog->memo_of_pc[point->pc] = (uint32_t)m;
-    // The parts of the number of the iterations first, then the part of the
-    // repetitions whose iteration began at the position, then the keys of a
-    // value (with a part of the iterations left, the keys of the numbers
-    // under the lower bound, then those of the record of the numbers from
-    // it).
+    prog->memo_of_pc[loc->pc] = (uint32_t)m;
+    // The dependencies on the number of the iterations first, then the one
+    // on the repetitions whose iteration began at the position, then the
+    // keys of a value (with a dependency on the iterations left, the keys of
+    // the numbers under the lower bound, then those of the record of the
+    // numbers from it).
     size_t stride = 1;
     size_t empty = 0;
-    // The largest value: below the atomic groups, at the point, at the end
+    // The largest value: below the atomic groups, at the location, at the end
     // of the lookaround; or the most iterations left.
-    size_t largest = 1 + (point->look_end != INK_NO_MEMO);
+    size_t largest = 1 + (loc->look_end != INK_NO_MEMO);
     uint32_t groups = 0;
     uint32_t atomics = 0;
-    const ink_memo_ctx_t* remaining = NULL;
-    for (size_t i = point->ctx_begin; i < point->ctx_begin + point->num_ctxs; i++) {
-      const ink_memo_ctx_t* ctx = &prog->memo_ctxs[i];
+    const ink_memo_dep_t* remaining = NULL;
+    for (size_t i = loc->dep_begin; i < loc->dep_begin + loc->num_deps; i++) {
+      const ink_memo_dep_t* dep = &prog->memo_deps[i];
       prog->memo_strides[i] = 0;
-      if (ctx->kind == INK_MEMO_ATOMIC) {
-        if (ctx->index >= prog->num_atomics) {
+      if (dep->kind == INK_MEMO_DEP_ATOMIC) {
+        if (dep->index >= prog->num_atomics) {
           return false;
         }
         largest++;
         atomics++;
         continue;
       }
-      if (ctx->kind == INK_MEMO_GROUP) {
-        if (ctx->index > prog->num_captures || groups == INK_MEMO_MAX_GROUPS) {
+      if (dep->kind == INK_MEMO_DEP_GROUP) {
+        if (dep->index > prog->num_captures || groups == INK_MEMO_MAX_GROUPS) {
           return false;
         }
         groups++;
         continue;
       }
-      if (ctx->index >= prog->num_repeats) {
+      if (dep->index >= prog->num_repeats) {
         return false;
       }
-      const ink_repeat_t* rep = &prog->repeats[ctx->index];
-      switch (ctx->kind) {
-        case INK_MEMO_COUNT:
-          if (ctx->radix == 0 || stride > INK_MEMO_MAX_KEYS / ctx->radix) {
+      const ink_repeat_t* rep = &prog->repeats[dep->index];
+      switch (dep->kind) {
+        case INK_MEMO_DEP_COUNT:
+          if (dep->radix == 0 || stride > INK_MEMO_MAX_KEYS / dep->radix) {
             return false;
           }
           prog->memo_strides[i] = stride;
-          stride *= ctx->radix;
+          stride *= dep->radix;
           break;
-        case INK_MEMO_EMPTY:
-        case INK_MEMO_EMPTY_SKIP:
+        case INK_MEMO_DEP_EMPTY:
+        case INK_MEMO_DEP_EMPTY_SKIP:
           if (!rep->checks_empty) {
             return false;
           }
-          empty += ctx->kind == INK_MEMO_EMPTY;
+          empty += dep->kind == INK_MEMO_DEP_EMPTY;
           break;
-        case INK_MEMO_REMAINING:
+        case INK_MEMO_DEP_REMAINING:
           if (
             remaining != NULL || rep->max == INK_REPEAT_INFINITE || rep->max <= rep->min ||
-            (ctx->radix != 1 && ctx->radix != (size_t)rep->min + 1)
+            (dep->radix != 1 && dep->radix != (size_t)rep->min + 1)
           ) {
             return false;
           }
-          remaining = ctx;
+          remaining = dep;
           break;
         default:
           return false;
       }
     }
     if (remaining != NULL) {
-      if (point->look_end != INK_NO_MEMO || atomics > 0 || groups > 0) {
+      if (loc->look_end != INK_NO_MEMO || atomics > 0 || groups > 0) {
         return false;
       }
       const ink_repeat_t* rep = &prog->repeats[remaining->index];
@@ -606,46 +607,46 @@ static bool memo_points_valid(ink_program_t* prog) {
       bits++;
     }
     prog->memo_value_bits[m] = bits;
-    prog->memo_point_groups[m] = groups;
-    // The keys for each value of the other parts: with a part of the
-    // iterations left, those of the numbers under the lower bound too.
+    prog->memo_location_groups[m] = groups;
+    // The keys for each value of the other dependencies: with a dependency
+    // on the iterations left, those of the numbers under the lower bound too.
     if (remaining != NULL && remaining->radix - 1 > INK_MEMO_MAX_KEYS - bits) {
       return false;
     }
     size_t words = remaining != NULL ? (size_t)(remaining->radix - 1) + bits : bits;
-    for (size_t i = point->ctx_begin; i < point->ctx_begin + point->num_ctxs; i++) {
-      if (prog->memo_ctxs[i].kind == INK_MEMO_EMPTY) {
+    for (size_t i = loc->dep_begin; i < loc->dep_begin + loc->num_deps; i++) {
+      if (prog->memo_deps[i].kind == INK_MEMO_DEP_EMPTY) {
         prog->memo_strides[i] = stride;
       }
     }
-    // `empty` is at most the parts of the program, below `SIZE_MAX`.
+    // `empty` is at most the dependencies of the program, below `SIZE_MAX`.
     if (stride > INK_MEMO_MAX_KEYS / (empty + 1) || stride * (empty + 1) > INK_MEMO_MAX_KEYS / words) {
       return false;
     }
-    // For the countdown, a part of the iterations left is a key for each
-    // number below the upper bound, as a part of the number of the
-    // iterations is.
+    // For the countdown, a dependency on the iterations left is a key for
+    // each number below the upper bound, as a dependency on the number of
+    // the iterations is.
     size_t counted = remaining != NULL ? (size_t)prog->repeats[remaining->index].max : words;
-    size_t point_keys = stride * (empty + 1);
-    point_keys = point_keys > SIZE_MAX / counted ? SIZE_MAX : point_keys * counted;
-    countdown_keys = point_keys > SIZE_MAX - countdown_keys ? SIZE_MAX : countdown_keys + point_keys;
+    size_t location_keys = stride * (empty + 1);
+    location_keys = location_keys > SIZE_MAX / counted ? SIZE_MAX : location_keys * counted;
+    countdown_keys = location_keys > SIZE_MAX - countdown_keys ? SIZE_MAX : countdown_keys + location_keys;
     stride *= (empty + 1) * words;
     if (stride > INK_MEMO_MAX_KEYS - keys) {
       return false;
     }
-    // The keys of a point with groups from those of the points with groups,
-    // until the keys in the bits are counted.
+    // The keys of a location with groups from those of the locations with
+    // groups, until the keys in the bits are counted.
     prog->memo_bases[m] = groups == 0 ? bits_keys : keys - bits_keys;
     keys += stride;
     if (groups == 0) {
       bits_keys += stride;
     }
   }
-  for (size_t m = 0; m < prog->num_memo_points; m++) {
-    if (prog->memo_point_groups[m] != 0) {
+  for (size_t m = 0; m < prog->num_memo_locations; m++) {
+    if (prog->memo_location_groups[m] != 0) {
       prog->memo_bases[m] += bits_keys;
     }
-    bool plain = prog->memo_points[m].num_ctxs == 0 && prog->memo_value_bits[m] == 1;
+    bool plain = prog->memo_locations[m].num_deps == 0 && prog->memo_value_bits[m] == 1;
     prog->memo_plain_keys[m] = plain ? prog->memo_bases[m] : SIZE_MAX;
   }
   prog->memo_keys = bits_keys;
@@ -702,8 +703,8 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   *out = NULL;
   size_t size = sizeof(ink_program_t);
   size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, group_lists_at, repeats_at, bytes_at, codes_at, nums_at,
-    ranges_at, memo_points_at, memo_ctxs_at, memo_of_pc_at, memo_bases_at, memo_value_bits_at, memo_point_groups_at,
-    memo_plain_keys_at, memo_strides_at, nfa_at, reverse_nfa_at, alphabet_at, class_codes_at;
+    ranges_at, memo_locations_at, memo_deps_at, memo_of_pc_at, memo_bases_at, memo_value_bits_at,
+    memo_location_groups_at, memo_plain_keys_at, memo_strides_at, nfa_at, reverse_nfa_at, alphabet_at, class_codes_at;
   size_t total_bytes = 0;
   size_t total_codes = 0;
   size_t total_nums = 0;
@@ -741,14 +742,14 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     !reserve(&size, desc->num_sets, sizeof(ink_code_set_t), ALIGN, &sets_at) ||
     !reserve(&size, desc->num_group_lists, sizeof(ink_groups_t), ALIGN, &group_lists_at) ||
     !reserve(&size, desc->num_repeats, sizeof(ink_repeat_t), ALIGN, &repeats_at) ||
-    !reserve(&size, desc->num_memo_points, sizeof(ink_memo_point_t), ALIGN, &memo_points_at) ||
-    !reserve(&size, desc->num_memo_ctxs, sizeof(ink_memo_ctx_t), ALIGN, &memo_ctxs_at) ||
+    !reserve(&size, desc->num_memo_locations, sizeof(ink_memo_location_t), ALIGN, &memo_locations_at) ||
+    !reserve(&size, desc->num_memo_deps, sizeof(ink_memo_dep_t), ALIGN, &memo_deps_at) ||
     !reserve(&size, desc->num_insns, sizeof(uint32_t), ALIGN, &memo_of_pc_at) ||
-    !reserve(&size, desc->num_memo_points, sizeof(size_t), ALIGN, &memo_bases_at) ||
-    !reserve(&size, desc->num_memo_points, sizeof(uint32_t), ALIGN, &memo_value_bits_at) ||
-    !reserve(&size, desc->num_memo_points, sizeof(uint32_t), ALIGN, &memo_point_groups_at) ||
-    !reserve(&size, desc->num_memo_points, sizeof(size_t), ALIGN, &memo_plain_keys_at) ||
-    !reserve(&size, desc->num_memo_ctxs, sizeof(size_t), ALIGN, &memo_strides_at) ||
+    !reserve(&size, desc->num_memo_locations, sizeof(size_t), ALIGN, &memo_bases_at) ||
+    !reserve(&size, desc->num_memo_locations, sizeof(uint32_t), ALIGN, &memo_value_bits_at) ||
+    !reserve(&size, desc->num_memo_locations, sizeof(uint32_t), ALIGN, &memo_location_groups_at) ||
+    !reserve(&size, desc->num_memo_locations, sizeof(size_t), ALIGN, &memo_plain_keys_at) ||
+    !reserve(&size, desc->num_memo_deps, sizeof(size_t), ALIGN, &memo_strides_at) ||
     !reserve(&size, desc->nfa.num_states, sizeof(ink_nfa_state_t), ALIGN, &nfa_at) ||
     !reserve(&size, desc->reverse_nfa.num_states, sizeof(ink_nfa_state_t), ALIGN, &reverse_nfa_at) ||
     desc->alphabet.num_ranges > SIZE_MAX / 3 ||
@@ -786,17 +787,17 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->num_looks = desc->num_looks;
   prog->num_shortest_matches = desc->num_shortest_matches;
   prog->num_captures = desc->num_captures;
-  prog->memo_points = (ink_memo_point_t*)(void*)(block + memo_points_at);
-  prog->num_memo_points = desc->num_memo_points;
-  prog->memo_ctxs = (ink_memo_ctx_t*)(void*)(block + memo_ctxs_at);
-  prog->num_memo_ctxs = desc->num_memo_ctxs;
+  prog->memo_locations = (ink_memo_location_t*)(void*)(block + memo_locations_at);
+  prog->num_memo_locations = desc->num_memo_locations;
+  prog->memo_deps = (ink_memo_dep_t*)(void*)(block + memo_deps_at);
+  prog->num_memo_deps = desc->num_memo_deps;
   prog->memo_keeps = desc->memo_keeps;
   prog->memo_backward = desc->memo_backward;
   prog->prefilter = desc->prefilter;
   prog->memo_of_pc = (uint32_t*)(void*)(block + memo_of_pc_at);
   prog->memo_bases = (size_t*)(void*)(block + memo_bases_at);
   prog->memo_value_bits = (uint32_t*)(void*)(block + memo_value_bits_at);
-  prog->memo_point_groups = (uint32_t*)(void*)(block + memo_point_groups_at);
+  prog->memo_location_groups = (uint32_t*)(void*)(block + memo_location_groups_at);
   prog->memo_plain_keys = (size_t*)(void*)(block + memo_plain_keys_at);
   prog->memo_strides = (size_t*)(void*)(block + memo_strides_at);
   prog->memo_keys = 0;
@@ -861,11 +862,11 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   if (desc->num_repeats > 0) {
     memcpy(prog->repeats, desc->repeats, desc->num_repeats * sizeof(ink_repeat_t));
   }
-  if (desc->num_memo_points > 0) {
-    memcpy(prog->memo_points, desc->memo_points, desc->num_memo_points * sizeof(ink_memo_point_t));
+  if (desc->num_memo_locations > 0) {
+    memcpy(prog->memo_locations, desc->memo_locations, desc->num_memo_locations * sizeof(ink_memo_location_t));
   }
-  if (desc->num_memo_ctxs > 0) {
-    memcpy(prog->memo_ctxs, desc->memo_ctxs, desc->num_memo_ctxs * sizeof(ink_memo_ctx_t));
+  if (desc->num_memo_deps > 0) {
+    memcpy(prog->memo_deps, desc->memo_deps, desc->num_memo_deps * sizeof(ink_memo_dep_t));
   }
   ink_nfa_state_t* nfa_states = (ink_nfa_state_t*)(void*)(block + nfa_at);
   ink_nfa_state_t* reverse_nfa_states = (ink_nfa_state_t*)(void*)(block + reverse_nfa_at);
@@ -888,7 +889,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->class_codes = (uint32_t*)(void*)(block + class_codes_at);
 
   if (
-    !program_valid(prog) || !memo_points_valid(prog) || !prefilter_valid(prog) || !nfa_valid(prog, &prog->nfa) ||
+    !program_valid(prog) || !memo_locations_valid(prog) || !prefilter_valid(prog) || !nfa_valid(prog, &prog->nfa) ||
     !nfa_valid(prog, &prog->reverse_nfa) || !alphabet_valid(prog)
   ) {
     NARAKU_XFREE_SIZED(prog, size);
