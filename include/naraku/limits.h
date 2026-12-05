@@ -97,9 +97,9 @@ typedef struct {
   /**
    * The most memory of the memo table of a matching (the records of the
    * matchings from the points where it backtracks that failed), in bytes.
-   * A matching that must keep its memo table to take a linear time stops
-   * with an error if it would exceed this limit; another drops its oldest
-   * records. `SIZE_MAX` does not check it.
+   * A matching whose memo table would exceed it stops with an error or drops
+   * its oldest records, by the strategy of its memo table
+   * (`nk_memo_table_strategy_t`). `SIZE_MAX` does not check it.
    */
   size_t max_memo_table_size;
   /**

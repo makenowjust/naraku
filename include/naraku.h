@@ -14,6 +14,7 @@
 #include <naraku/encoding.h>
 #include <naraku/error.h>
 #include <naraku/limits.h>
+#include <naraku/match_options.h>
 #include <naraku/prop_names.h>
 #include <naraku/scheme.h>
 #include <naraku/syntax.h>
