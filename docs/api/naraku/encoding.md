@@ -673,13 +673,15 @@ typedef enum {
 ```
 
 The locale of case folding (`(*case_fold_locale=...)` in a pattern): the
-rules of a language, or of ASCII, on the case folding of Unicode.
+rules of a language on the case folding of Unicode, or the case folding of
+ASCII alone.
 
 - `NK_CASE_FOLD_LOCALE_NONE` = 0: No rules of a locale (the default).
 - `NK_CASE_FOLD_LOCALE_TURKIC` = 1: The Turkic rules (Turkish and Azeri: `I` to `ı`, `İ` to `i`). Only for the Unicode charset.
 - `NK_CASE_FOLD_LOCALE_LITHUANIAN` = 2: The Lithuanian rules: the same as no rules (Unicode has the rules of a
   language only for the Turkic case folding).
-- `NK_CASE_FOLD_LOCALE_ASCII` = 3: ASCII: the codes of ASCII and the other codes do not fold to each other.
+- `NK_CASE_FOLD_LOCALE_ASCII` = 3: ASCII: `A`-`Z` fold to `a`-`z`, and no other code folds (e.g. `Σ` does not
+  fold to `σ`), in both modes.
 
 ## `nk_case_fold_t`
 
