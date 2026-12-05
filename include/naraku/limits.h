@@ -18,6 +18,7 @@ extern "C" {
 #define NK_DEFAULT_MAX_PARSE_DEPTH 1000u
 #define NK_DEFAULT_MAX_PARSE_ARENA_SIZE ((size_t)1 << 30)
 #define NK_DEFAULT_MAX_STACK_SIZE SIZE_MAX
+#define NK_DEFAULT_MAX_NFA_SIZE ((size_t)1 << 20)
 #define NK_DEFAULT_MAX_MATCH_STACK_SIZE ((size_t)64 << 20)
 #define NK_DEFAULT_MAX_MEMO_TABLE_SIZE ((size_t)64 << 20)
 #define NK_DEFAULT_MAX_DFA_CACHE_SIZE ((size_t)2 << 20)
@@ -61,7 +62,19 @@ typedef struct {
    */
   size_t max_stack_size;
 
-  // Compiling: to be added with the compiler in C.
+  // Compiling:
+  /**
+   * The most memory of the NFA of the pattern, by which the matchings run
+   * without backtracking (by the Pike VM, or by the DFA), in bytes: 16 for
+   * each state that the compiler makes for it, with the counted repetitions
+   * expanded (e.g., `a{1000}` takes 1000 states at least). The default is
+   * 65536 states. A pattern whose NFA would be larger has none, and its
+   * matchings backtrack; with `(**no_backtrack)`, compiling it is an error.
+   * The NFA read backward, for the DFA that finds where a match begins, has
+   * the same limit, without an error. Setting of the implementation:
+   * `(**max_nfa_size=...)`.
+   */
+  size_t max_nfa_size;
 } nk_pattern_limits_t;
 
 /**
@@ -73,6 +86,7 @@ static inline nk_pattern_limits_t nk_pattern_limits_default(void) {
     .max_parse_depth = NK_DEFAULT_MAX_PARSE_DEPTH,
     .max_parse_arena_size = NK_DEFAULT_MAX_PARSE_ARENA_SIZE,
     .max_stack_size = NK_DEFAULT_MAX_STACK_SIZE,
+    .max_nfa_size = NK_DEFAULT_MAX_NFA_SIZE,
   };
 }
 
