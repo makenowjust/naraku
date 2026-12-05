@@ -1042,7 +1042,7 @@ struct nk_parser {
   bool code_escape_is_unicode;
   uint32_t num_capture_groups;
   uint32_t parse_depth;
-  uint32_t lookbehind_depth;
+  uint32_t lookaround_depth;
   bool has_named_captures;
   nk_capture_entry_t* capture_entries;
   size_t capture_entries_len;

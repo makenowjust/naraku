@@ -317,9 +317,11 @@ module Kagura
       raise PatternError.new(Naraku::ErrorCode::RECURSION_AT_SAME_POSITION, call[:span_offset], call[:span_length]) if call
     end
 
-    # `\K` in a lookaround is the error that the parser gives for a lookbehind.
+    # `\K` in a lookaround, or in a group that a call in a lookaround reaches,
+    # is an error. The parser finds the ones written in a lookaround; the
+    # check also finds them, so that it states the whole rule.
     def raise_keep_error(node)
-      raise PatternError.new(Naraku::ErrorCode::KEEP_IN_LOOKBEHIND, node[:span_offset], node[:span_length])
+      raise PatternError.new(Naraku::ErrorCode::KEEP_IN_LOOKAROUND, node[:span_offset], node[:span_length])
     end
 
     # Whether `\K` is in `node`, or in a group that a call in it reaches.

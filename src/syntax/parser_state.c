@@ -53,7 +53,7 @@ nk_error_t ink_parser_init(
   out_parser->code_escape_is_unicode = false;
   out_parser->num_capture_groups = 0;
   out_parser->parse_depth = 0;
-  out_parser->lookbehind_depth = 0;
+  out_parser->lookaround_depth = 0;
   out_parser->has_named_captures = false;
   out_parser->capture_entries = NULL;
   out_parser->capture_entries_len = 0;

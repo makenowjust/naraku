@@ -73,7 +73,7 @@
   X(NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS, "group number in a pattern with named groups")                    \
   X(NK_ERR_AMBIGUOUS_SUBEXP_CALL, "call of a name of more than one group")                                   \
   X(NK_ERR_RECURSION_AT_SAME_POSITION, "recursion may come back to the same position")                       \
-  X(NK_ERR_KEEP_IN_LOOKBEHIND, "\\K cannot be used in a look-behind")                                        \
+  X(NK_ERR_KEEP_IN_LOOKAROUND, "\\K cannot be used in a look-around, even through a call")                   \
   X(NK_ERR_UNTERMINATED_CHAR_CLASS, "unterminated character class")                                          \
   X(NK_ERR_INVALID_CHAR_CLASS_RANGE, "invalid character class range")                                        \
   X(NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER, "character class range out of order")                              \

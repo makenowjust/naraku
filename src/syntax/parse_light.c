@@ -615,9 +615,9 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
       break;
     }
     case TK_KEEP:
-      if (parser->lookbehind_depth > 0) {
+      if (parser->lookaround_depth > 0) {
         set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
-        nk_error_t err = recover_from_error(parser, NK_ERR_KEEP_IN_LOOKBEHIND);
+        nk_error_t err = recover_from_error(parser, NK_ERR_KEEP_IN_LOOKAROUND);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -688,17 +688,10 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
     }
     case TK_LOOKAROUND_OPEN:
     {
-      nk_assertion_type_t type = tok->data.assertion.type;
-      bool is_lookbehind =
-        type == NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND || type == NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND;
-      if (is_lookbehind) {
-        parser->lookbehind_depth++;
-      }
+      parser->lookaround_depth++;
       light_shape_t shape = LIGHT_SHAPE_OTHER;
       nk_error_t err = light_parse_group_alt_body(light, tok, &shape);
-      if (is_lookbehind) {
-        parser->lookbehind_depth--;
-      }
+      parser->lookaround_depth--;
       if (err != NK_SUCCESS) {
         return err;
       }

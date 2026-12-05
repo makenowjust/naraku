@@ -202,9 +202,9 @@ typedef enum nk_error {
    */
   NK_ERR_RECURSION_AT_SAME_POSITION = 383,
 
-  // Errors related to lookbehinds:
-  /** `\K` in a lookbehind (e.g., `(?<=a\Kb)`). */
-  NK_ERR_KEEP_IN_LOOKBEHIND = 410,
+  // Errors related to look-arounds:
+  /** `\K` in a look-around, written in it or reached through a call (e.g., `(?<=a\Kb)`, `(?=a\K)`). */
+  NK_ERR_KEEP_IN_LOOKAROUND = 410,
 
   // Errors related to character classes:
   /** A character class is not closed (e.g., `[a`, `[]a`). */

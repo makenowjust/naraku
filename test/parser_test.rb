@@ -930,12 +930,34 @@ class ParserTest < Minitest::Test
     assert_equal :keep, result[:type]
   end
 
-  def test_error_keep_in_lookbehind
-    assert_parse_error('(?<=a\\Kb)', '\K cannot be used in a look-behind', offset: 5, length: 2)
-    assert_parse_error('(?<!a(?=\\K))', '\K cannot be used in a look-behind', offset: 8, length: 2)
+  KEEP_IN_LOOKAROUND_MESSAGE = '\K cannot be used in a look-around, even through a call'
 
-    result = parse('(?=a\\K)b')
-    assert_equal :concat, result[:type]
+  # `\K` written in a look-around of any of the four kinds, with the span of
+  # `\K`.
+  def test_error_keep_in_lookaround
+    assert_parse_error('(?=a\\K)b', KEEP_IN_LOOKAROUND_MESSAGE, offset: 4, length: 2)
+    assert_parse_error('(?!a\\K)b', KEEP_IN_LOOKAROUND_MESSAGE, offset: 4, length: 2)
+    assert_parse_error('(?<=a\\Kb)', KEEP_IN_LOOKAROUND_MESSAGE, offset: 5, length: 2)
+    assert_parse_error('(?<!a\\K)b', KEEP_IN_LOOKAROUND_MESSAGE, offset: 5, length: 2)
+    assert_parse_error('(?=a|\\K)', KEEP_IN_LOOKAROUND_MESSAGE, offset: 5, length: 2)
+  end
+
+  # `\K` in a group or a look-around in a look-around.
+  def test_error_keep_in_nested_lookaround
+    assert_parse_error('(?=a(?<=\\K))', KEEP_IN_LOOKAROUND_MESSAGE, offset: 8, length: 2)
+    assert_parse_error('(?<!a(?=\\K))', KEEP_IN_LOOKAROUND_MESSAGE, offset: 8, length: 2)
+    assert_parse_error('(?=(?:a|(b\\K)))', KEEP_IN_LOOKAROUND_MESSAGE, offset: 10, length: 2)
+    assert_parse_error('(?<=(?<n>a\\K))', KEEP_IN_LOOKAROUND_MESSAGE, offset: 10, length: 2)
+    assert_parse_error('(?!(?>(?i:\\K)))', KEEP_IN_LOOKAROUND_MESSAGE, offset: 10, length: 2)
+    assert_parse_error('(?=(?i)a\\K)', KEEP_IN_LOOKAROUND_MESSAGE, offset: 8, length: 2)
+    # After the inner look-around is closed, `\K` is still in the outer one.
+    assert_parse_error('(?=(?=a)\\K)', KEEP_IN_LOOKAROUND_MESSAGE, offset: 8, length: 2)
+  end
+
+  def test_keep_outside_lookaround
+    ['a\\Kb', '(?=a)\\Kb', '(?<=a)\\Kb', '(?!a)b\\K', '(?<!a)(?:b\\K)', '(a\\K)(?=b)', '(?>\\K)(?~\\K)'].each do |pattern|
+      parse(pattern)
+    end
   end
 
   def test_newline
@@ -2890,6 +2912,14 @@ class ParserTest < Minitest::Test
     assert_equal [['empty operand in character class', '&&'], ['empty character class', '[]']], light_errors('[a&&]b[]')
     # Ends at an error that breaks the structure.
     assert_equal [['nothing to repeat', '*'], ['unterminated group', '(']], light_errors('*(a')
+  end
+
+  # `\K` in a look-around keeps the structure: the light parser reads on
+  # after it.
+  def test_light_parser_reads_on_after_keep_in_lookaround
+    assert_equal [[KEEP_IN_LOOKAROUND_MESSAGE, '\K'], [KEEP_IN_LOOKAROUND_MESSAGE, '\K'],
+                  ['unmatched close parenthesis', ')']],
+                 light_errors('(?=\K)\K(?<!a(?:\K))\K)')
   end
 
   def test_light_parser_reads_on_after_errors_in_names

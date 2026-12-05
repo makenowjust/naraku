@@ -38,7 +38,7 @@ VALUE naraku_case_fold_new(nk_case_fold_t case_fold) {
 }
 
 // Defines the error code `code` in `module`, by its name without `NK_ERR_`
-// (e.g., `Naraku::ErrorCode::KEEP_IN_LOOKBEHIND`).
+// (e.g., `Naraku::ErrorCode::KEEP_IN_LOOKAROUND`).
 #define DEFINE_ERROR_CODE(code, message) \
   rb_define_const(module, &(#code)[sizeof("NK_ERR_") - 1], INT2FIX(code));
 
