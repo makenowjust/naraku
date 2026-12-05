@@ -157,7 +157,7 @@ the pattern.
 - `NK_ERR_EMPTY_CHAR_PROP_NAME` = 341: No name in the braces (e.g., `\p{}`, `\p{^}`).
 - `NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN` = 342: No property has the name (cf. `NK_ERR_INVALID_CHAR_PROP_NAME` of an input).
 - `NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` = 343: The property cannot be used here (cf. `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` of an input).
-- `NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER` = 350: The lower number of a range quantifier is larger than the upper one (e.g., `a{2,1}`).
+- `NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER` = 350: The lower number of an interval is larger than the upper one (e.g., `a{2,1}`).
 - `NK_ERR_NOTHING_TO_REPEAT` = 351: A quantifier without an atom before it (e.g., `*a`, `a|*b`, `(?:*a)`).
 - `NK_ERR_QUANTIFIED_ASSERTION` = 352: A quantifier on an anchor or a lookaround under `(*strict_assertion_quantifiers)` (e.g., `^*`, `(?=a)*`).
 - `NK_ERR_UNMATCHED_CLOSE_PARENTHESIS` = 360: `)` without a group to close (e.g., `a)`).
@@ -206,8 +206,8 @@ the pattern.
   `(*timeout=...)` takes seconds above 0, with up to 9 digits after `.`
   (e.g., `(*timeout=0)`, `(*timeout=0.0000000001)`), a setting of the
   implementation without a value takes none (e.g., `(**no_backtrack=1)`),
-  and `(**memo_table_strategy=...)` takes one of its values (e.g.,
-  `(**memo_table_strategy=fast)`).
+  and `(**memo_table=...)` takes one of its values (e.g.,
+  `(**memo_table=fast)`).
 - `NK_ERR_MISPLACED_SWITCH` = 443: A switch is not at the head of the pattern or a group (e.g., `a(*class_sets)`,
   `a|(*class_sets)b`, `(?i)(*class_sets)a`), or a switch of an execution
   setting is not at the head of the pattern (e.g., `(?:(*max_parse_depth=1)a)`,
@@ -227,14 +227,14 @@ the pattern.
 - `NK_ERR_INVALID_CHAR_NAME_IN_PATTERN` = 452: No character has the name (cf. `NK_ERR_INVALID_CHAR_NAME` of an input).
 - `NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN` = 453: A character of the name has no code in the charset (cf. `NK_ERR_CHAR_NAME_NOT_IN_ENCODING` of an input).
 - `NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN` = 454: The charset has no names of characters (the compat charset of a non-Unicode encoding).
-- `NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER` = 700: A number of a range quantifier is larger than `range_quantifier_max_repetition` (e.g., `a{99999999999}`).
+- `NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER` = 700: A number of an interval is larger than `max_interval_bound` (e.g., `a{99999999999}`).
 - `NK_ERR_TOO_MANY_CAPTURE_GROUPS` = 701: More than 65535 capture groups.
 - `NK_ERR_TOO_LARGE_CAPTURE_NUMBER` = 702: A number of a reference is larger than 65535, the most capture groups (e.g., `\k<65536>`).
 - `NK_ERR_TOO_LARGE_CAPTURE_DEPTH` = 703: The level of a back reference does not fit `int32_t`: larger than
   2147483647 after `+`, or than 2147483648 after `-` (e.g., `\k<1+2147483648>`).
 - `NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED` = 704: Groups and character classes are nested deeper than `max_parse_depth`.
 - `NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` = 705: An arena would exceed its size limit (e.g., the parser's arena for a huge pattern).
-- `NK_ERR_STACK_LIMIT_EXCEEDED` = 706: Parsing would use more stack than `max_stack_size` of the limits.
+- `NK_ERR_STACK_LIMIT_EXCEEDED` = 706: Parsing would use more stack than `max_parse_stack_size` of the limits.
 - `NK_ERR_MATCH_STACK_LIMIT_EXCEEDED` = 707: A matching would make its stacks larger than `max_match_stack_size` of the limits.
 - `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED` = 708: A matching that keeps its memo table to take a linear time would make
   it larger than `max_memo_table_size` of the limits.

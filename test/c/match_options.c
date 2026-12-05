@@ -10,7 +10,7 @@
 static void test_match_options_default(const void* arg) {
   (void)arg;
   nk_match_options_t options = nk_match_options_default();
-  CHECK_EQ(options.memo_table_strategy, NK_MEMO_TABLE_STRATEGY_AUTO, "memo_table_strategy");
+  CHECK_EQ(options.memo_table, NK_MEMO_TABLE_STRATEGY_AUTO, "memo_table");
   CHECK_EQ(NK_MEMO_TABLE_STRATEGY_AUTO, 0, "NK_MEMO_TABLE_STRATEGY_AUTO");
 }
 

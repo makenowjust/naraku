@@ -152,7 +152,7 @@ typedef enum nk_error {
   NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN = 343,
 
   // Errors related to quantifiers (e.g., `*`, `{m,n}`):
-  /** The lower number of a range quantifier is larger than the upper one (e.g., `a{2,1}`). */
+  /** The lower number of an interval is larger than the upper one (e.g., `a{2,1}`). */
   NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER = 350,
   /** A quantifier without an atom before it (e.g., `*a`, `a|*b`, `(?:*a)`). */
   NK_ERR_NOTHING_TO_REPEAT = 351,
@@ -261,8 +261,8 @@ typedef enum nk_error {
    * `(*timeout=...)` takes seconds above 0, with up to 9 digits after `.`
    * (e.g., `(*timeout=0)`, `(*timeout=0.0000000001)`), a setting of the
    * implementation without a value takes none (e.g., `(**no_backtrack=1)`),
-   * and `(**memo_table_strategy=...)` takes one of its values (e.g.,
-   * `(**memo_table_strategy=fast)`).
+   * and `(**memo_table=...)` takes one of its values (e.g.,
+   * `(**memo_table=fast)`).
    */
   NK_ERR_INVALID_SWITCH_VALUE = 442,
   /**
@@ -310,7 +310,7 @@ typedef enum nk_error {
   //
   // ============================================================================
 
-  /** A number of a range quantifier is larger than `range_quantifier_max_repetition` (e.g., `a{99999999999}`). */
+  /** A number of an interval is larger than `max_interval_bound` (e.g., `a{99999999999}`). */
   NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER = 700,
   /** More than 65535 capture groups. */
   NK_ERR_TOO_MANY_CAPTURE_GROUPS = 701,
@@ -325,7 +325,7 @@ typedef enum nk_error {
   NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED = 704,
   /** An arena would exceed its size limit (e.g., the parser's arena for a huge pattern). */
   NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED = 705,
-  /** Parsing would use more stack than `max_stack_size` of the limits. */
+  /** Parsing would use more stack than `max_parse_stack_size` of the limits. */
   NK_ERR_STACK_LIMIT_EXCEEDED = 706,
   /** A matching would make its stacks larger than `max_match_stack_size` of the limits. */
   NK_ERR_MATCH_STACK_LIMIT_EXCEEDED = 707,

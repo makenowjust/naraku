@@ -43,14 +43,14 @@ static inline void ink_stack_base_init(nk_parser_t* parser) {
   }
 }
 
-/** Returns whether parsing has used more stack than `max_stack_size` from the stack base. */
+/** Returns whether parsing has used more stack than `max_parse_stack_size` from the stack base. */
 static inline bool ink_stack_exhausted(const nk_parser_t* parser) {
-  if (parser->limits.max_stack_size == SIZE_MAX) {
+  if (parser->limits.max_parse_stack_size == SIZE_MAX) {
     return false;
   }
   uintptr_t here = ink_stack_address();
   uintptr_t used = here < parser->stack_base ? parser->stack_base - here : here - parser->stack_base;
-  return used > parser->limits.max_stack_size;
+  return used > parser->limits.max_parse_stack_size;
 }
 
 // ==========================================================================

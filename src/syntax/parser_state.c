@@ -146,9 +146,9 @@ void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t settin
   nk_pattern_limits_t* limits = &parser->limits;
   settings->written |= (uint32_t)setting;
   switch (setting) {
-    case NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION:
-      written->range_quantifier_max_repetition = (uint32_t)value;
-      lower_uint32(&limits->range_quantifier_max_repetition, (uint32_t)value);
+    case NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND:
+      written->max_interval_bound = (uint32_t)value;
+      lower_uint32(&limits->max_interval_bound, (uint32_t)value);
       break;
     case NK_EXECUTION_SETTING_MAX_PARSE_DEPTH:
       written->max_parse_depth = (uint32_t)value;
@@ -159,9 +159,9 @@ void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t settin
       lower_size(&limits->max_parse_arena_size, (size_t)value);
       lower_size(&parser->arena.size_limit, (size_t)value);
       break;
-    case NK_EXECUTION_SETTING_MAX_STACK_SIZE:
-      written->max_stack_size = (size_t)value;
-      lower_size(&limits->max_stack_size, (size_t)value);
+    case NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE:
+      written->max_parse_stack_size = (size_t)value;
+      lower_size(&limits->max_parse_stack_size, (size_t)value);
       break;
     // The limit of compiling is kept for the compiler.
     case NK_EXECUTION_SETTING_MAX_NFA_SIZE:
@@ -181,8 +181,8 @@ void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t settin
     case NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS:
       settings->match_limits.match_timeout_ns = value;
       break;
-    case NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY:
-      settings->match_options.memo_table_strategy = (nk_memo_table_strategy_t)value;
+    case NK_EXECUTION_SETTING_MEMO_TABLE:
+      settings->match_options.memo_table = (nk_memo_table_strategy_t)value;
       break;
     // The settings without a value are only their bits.
     case NK_EXECUTION_SETTING_NO_BACKTRACK:

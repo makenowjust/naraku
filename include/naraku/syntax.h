@@ -602,16 +602,16 @@ typedef struct {
  * one of `(*timeout=...)`, which is seconds with up to 9 digits after `.`.
  */
 typedef enum {
-  /** `(*range_quantifier_max_repetition=...)`. */
-  NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION = 1 << 0,
+  /** `(*max_interval_bound=...)`. */
+  NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND = 1 << 0,
   /** `(*max_parse_depth=...)`. */
   NK_EXECUTION_SETTING_MAX_PARSE_DEPTH = 1 << 1,
   /** `(*timeout=...)`, in seconds (e.g., `(*timeout=0.5)`), as `match_timeout_ns`. */
   NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS = 1 << 2,
   /** `(**max_parse_arena_size=...)`, a setting of the implementation. */
   NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE = 1 << 3,
-  /** `(**max_stack_size=...)`, a setting of the implementation. */
-  NK_EXECUTION_SETTING_MAX_STACK_SIZE = 1 << 4,
+  /** `(**max_parse_stack_size=...)`, a setting of the implementation. */
+  NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE = 1 << 4,
   /** `(**max_match_stack_size=...)`, a setting of the implementation. */
   NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE = 1 << 5,
   /** `(**max_memo_table_size=...)`, a setting of the implementation. */
@@ -632,10 +632,10 @@ typedef enum {
    */
   NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE = 1 << 9,
   /**
-   * `(**memo_table_strategy=...)`, a setting of the implementation: `auto`,
+   * `(**memo_table=...)`, a setting of the implementation: `auto`,
    * `keep_all`, `evict` or `none` (`nk_memo_table_strategy_t`).
    */
-  NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY = 1 << 10,
+  NK_EXECUTION_SETTING_MEMO_TABLE = 1 << 10,
   /** `(**max_nfa_size=...)`, a setting of the implementation, which the compiler reads. */
   NK_EXECUTION_SETTING_MAX_NFA_SIZE = 1 << 11,
 } nk_execution_setting_t;
@@ -664,7 +664,7 @@ typedef struct {
   nk_pattern_limits_t pattern_limits;
   /** The limits of the matchings written (e.g., `(**max_memo_table_size=1048576)`, `(*timeout=0.5)`). */
   nk_match_limits_t match_limits;
-  /** The options of the matchings written (e.g., `(**memo_table_strategy=evict)`). */
+  /** The options of the matchings written (e.g., `(**memo_table=evict)`). */
   nk_match_options_t match_options;
 } nk_execution_settings_t;
 
@@ -795,10 +795,10 @@ typedef struct {
   // pattern may lower them (`nk_execution_settings_t`), but not raise them.
   nk_pattern_limits_t limits;
 
-  // The address in the stack from which `limits.max_stack_size` counts (e.g.,
-  // where the host began, so that the host and Naraku share one budget), in
-  // either direction of the growth of the stack; 0 (the default) for where
-  // parsing begins.
+  // The address in the stack from which `limits.max_parse_stack_size` counts
+  // (e.g., where the host began, so that the host and Naraku share one
+  // budget), in either direction of the growth of the stack; 0 (the default)
+  // for where parsing begins.
   uintptr_t stack_base;
 } nk_parser_options_t;
 

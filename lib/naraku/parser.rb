@@ -20,13 +20,13 @@ module Naraku
       strict_assertion_quantifiers = options.include?(:strict_assertion_quantifiers) ? options[:strict_assertion_quantifiers] : false
       character_names = options.include?(:character_names) ? options[:character_names] : false
       possessive_intervals = options.include?(:possessive_intervals) ? options[:possessive_intervals] : false
-      range_quantifier_max_repetition_limit =
-        options.include?(:range_quantifier_max_repetition_limit) ? options[:range_quantifier_max_repetition_limit] : DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION
+      max_interval_bound_limit =
+        options.include?(:max_interval_bound_limit) ? options[:max_interval_bound_limit] : DEFAULT_MAX_INTERVAL_BOUND
       max_parse_depth_limit = options.include?(:max_parse_depth_limit) ? options[:max_parse_depth_limit] : DEFAULT_MAX_PARSE_DEPTH
       max_parse_arena_size_limit =
         options.include?(:max_parse_arena_size_limit) ? options[:max_parse_arena_size_limit] : DEFAULT_MAX_PARSE_ARENA_SIZE
       # The stack that parsing may use, in bytes (`nil`, the default, does not check it).
-      max_stack_size_limit = options[:max_stack_size_limit]
+      max_parse_stack_size_limit = options[:max_parse_stack_size_limit]
       # The memory of the NFA, in bytes, which the parser keeps for the compiler.
       max_nfa_size_limit = options.include?(:max_nfa_size_limit) ? options[:max_nfa_size_limit] : DEFAULT_MAX_NFA_SIZE
 
@@ -47,10 +47,10 @@ module Naraku
           strict_assertion_quantifiers,
           character_names,
           possessive_intervals,
-          range_quantifier_max_repetition_limit,
+          max_interval_bound_limit,
           max_parse_depth_limit,
           max_parse_arena_size_limit,
-          max_stack_size_limit,
+          max_parse_stack_size_limit,
           max_nfa_size_limit,
         ]
       )
@@ -66,9 +66,9 @@ module Naraku
 
     # The execution settings written at the head of the pattern, set by
     # `#parse`: the written ones only, by the names of their fields, `true` for
-    # a setting without a value, and the name of the value of
-    # `memo_table_strategy` (e.g., `{max_parse_depth: 10, match_timeout_ns:
-    # 500_000_000, no_backtrack: true, memo_table_strategy: :evict}`).
+    # a setting without a value, and the name of the value of `memo_table`
+    # (e.g., `{max_parse_depth: 10, match_timeout_ns: 500_000_000,
+    # no_backtrack: true, memo_table: :evict}`).
     # `#parse_light` leaves it empty.
     attr_reader :execution_settings
 

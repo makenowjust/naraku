@@ -128,7 +128,7 @@ class ParserTest < Minitest::Test
   end
 
   def test_parser_default_limit_constants
-    assert_equal 100_000, Naraku::Parser::DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION
+    assert_equal 100_000, Naraku::Parser::DEFAULT_MAX_INTERVAL_BOUND
     assert_equal 1_000, Naraku::Parser::DEFAULT_MAX_PARSE_DEPTH
     assert_equal 1 << 20, Naraku::Parser::DEFAULT_MAX_NFA_SIZE
   end
@@ -1038,9 +1038,9 @@ class ParserTest < Minitest::Test
     assert_equal :possessive, result[:quantifier_type]
   end
 
-  # Range quantifiers:
+  # Intervals:
 
-  def test_quantifier_range_exact
+  def test_quantifier_interval_exact
     result = parse('a{3}')
     assert_equal :quantifier, result[:type]
     assert_equal 3, result[:min]
@@ -1049,7 +1049,7 @@ class ParserTest < Minitest::Test
     assert_equal :greedy, result[:quantifier_type]
   end
 
-  def test_quantifier_range_min_max
+  def test_quantifier_interval_min_max
     result = parse('a{2,5}')
     assert_equal :quantifier, result[:type]
     assert_equal 2, result[:min]
@@ -1058,7 +1058,7 @@ class ParserTest < Minitest::Test
     assert_equal :greedy, result[:quantifier_type]
   end
 
-  def test_quantifier_range_min_only
+  def test_quantifier_interval_min_only
     result = parse('a{2,}')
     assert_equal :quantifier, result[:type]
     assert_equal 2, result[:min]
@@ -1067,7 +1067,7 @@ class ParserTest < Minitest::Test
     assert_equal :greedy, result[:quantifier_type]
   end
 
-  def test_quantifier_range_max_only
+  def test_quantifier_interval_max_only
     result = parse('a{,5}')
     assert_equal :quantifier, result[:type]
     assert_equal 0, result[:min]
@@ -1076,7 +1076,7 @@ class ParserTest < Minitest::Test
     assert_equal :greedy, result[:quantifier_type]
   end
 
-  def test_quantifier_range_reluctant
+  def test_quantifier_interval_reluctant
     result = parse('a{2,5}?')
     assert_equal :quantifier, result[:type]
     assert_equal 2, result[:min]
@@ -1087,7 +1087,7 @@ class ParserTest < Minitest::Test
 
   # A `+` after an interval repeats the interval again, as in Ruby: it is a
   # possessive mark only under `(*possessive_intervals)`.
-  def test_quantifier_range_plus_repeats
+  def test_quantifier_interval_plus_repeats
     result = parse('a{2,5}+')
     assert_equal :quantifier, result[:type]
     assert_equal 1, result[:min]
@@ -1105,7 +1105,7 @@ class ParserTest < Minitest::Test
     assert_equal :greedy, parse('a{2}++')[:child][:quantifier_type]
   end
 
-  def test_quantifier_range_possessive
+  def test_quantifier_interval_possessive
     [
       parse('a{2,5}+', possessive_intervals: true),
       parse('(*possessive_intervals)a{2,5}+'),
@@ -1125,7 +1125,7 @@ class ParserTest < Minitest::Test
     assert_equal :greedy, parse('(?:(*possessive_intervals)a)a{2,5}+')[:children][1][:quantifier_type]
   end
 
-  def test_quantifier_range_exact_not_reluctant
+  def test_quantifier_interval_exact_not_reluctant
     # `{n}` does not allow reluctant modifier, so `?` becomes a separate quantifier.
     result = parse('a{3}?')
     assert_equal :quantifier, result[:type]
@@ -1139,27 +1139,27 @@ class ParserTest < Minitest::Test
     assert_equal 3, child[:max]
   end
 
-  # Incomplete range quantifiers (treated as literals):
+  # Incomplete intervals (treated as literals):
 
-  def test_incomplete_range_quantifier_brace_only
+  def test_incomplete_interval_brace_only
     result = parse('a{')
     assert_equal :literal, result[:type]
     assert_equal 'a{', result[:buf]
   end
 
-  def test_incomplete_range_quantifier_no_closing_brace
+  def test_incomplete_interval_no_closing_brace
     result = parse('a{3')
     assert_equal :literal, result[:type]
     assert_equal 'a{3', result[:buf]
   end
 
-  def test_incomplete_range_quantifier_comma_no_close
+  def test_incomplete_interval_comma_no_close
     result = parse('a{2,5')
     assert_equal :literal, result[:type]
     assert_equal 'a{2,5', result[:buf]
   end
 
-  def test_incomplete_range_quantifier_with_numbers_out_of_order
+  def test_incomplete_interval_with_numbers_out_of_order
     # Without the closing brace, it is not a quantifier, so the order of the
     # numbers does not matter.
     result = parse('a{2,1x')
@@ -1285,7 +1285,7 @@ class ParserTest < Minitest::Test
       'number in quantifier is too large',
       offset: 2,
       length: 2,
-      range_quantifier_max_repetition_limit: 10
+      max_interval_bound_limit: 10
     )
   end
 
@@ -1741,8 +1741,8 @@ class ParserTest < Minitest::Test
   # the switches of the specification, `(*name=...)`, and the settings of the
   # implementation, `(**name=...)`; and the settings of the implementation
   # without a value.
-  UINT32_LIMITS = %i[range_quantifier_max_repetition max_parse_depth].freeze
-  SIZE_LIMITS = %i[max_parse_arena_size max_stack_size max_nfa_size max_match_stack_size max_memo_table_size
+  UINT32_LIMITS = %i[max_interval_bound max_parse_depth].freeze
+  SIZE_LIMITS = %i[max_parse_arena_size max_parse_stack_size max_nfa_size max_match_stack_size max_memo_table_size
                    max_dfa_cache_size].freeze
   IMPLEMENTATION_FLAGS = %i[no_backtrack must_be_memoizable].freeze
   UINT32_MAX = (1 << 32) - 1
@@ -1774,9 +1774,9 @@ class ParserTest < Minitest::Test
 
       # All the settings, with one of the flags (they cannot be used together).
       all = (UINT32_LIMITS + SIZE_LIMITS).to_h { [it, 1_000_000] }.merge(match_timeout_ns: 1_000_000_000)
-      all.merge!(name => true, memo_table_strategy: :keep_all)
+      all.merge!(name => true, memo_table: :keep_all)
       head = (UINT32_LIMITS + SIZE_LIMITS).map { limit_switch(it, 1_000_000) }.join
-      head += "(**#{name})(**memo_table_strategy=keep_all)"
+      head += "(**#{name})(**memo_table=keep_all)"
       assert_equal all, execution_settings_of("#{head}(*timeout=1)a"), name
     end
   end
@@ -1787,8 +1787,8 @@ class ParserTest < Minitest::Test
     assert_equal({ max_parse_depth: 0 }, execution_settings_of('(*max_parse_depth=0)ab*'))
     prefix = '(*max_parse_depth=0)'
     assert_parse_error("#{prefix}(a)", 'parse depth limit exceeded', offset: prefix.size, length: 1)
-    prefix = '(*range_quantifier_max_repetition=0)'
-    assert_equal({ range_quantifier_max_repetition: 0 }, execution_settings_of("#{prefix}a{0}"))
+    prefix = '(*max_interval_bound=0)'
+    assert_equal({ max_interval_bound: 0 }, execution_settings_of("#{prefix}a{0}"))
     assert_parse_error("#{prefix}a{1}", 'number in quantifier is too large', offset: prefix.size + 2, length: 1)
     assert_equal({ max_memo_table_size: 0 }, execution_settings_of('(**max_memo_table_size=0)a'))
   end
@@ -1812,7 +1812,7 @@ class ParserTest < Minitest::Test
   end
 
   def test_limit_switches_lower_limits_of_parsing
-    prefix = '(*range_quantifier_max_repetition=10)'
+    prefix = '(*max_interval_bound=10)'
     assert_equal 10, parse("#{prefix}a{10}")[:min]
     assert_parse_error("#{prefix}a{11}", 'number in quantifier is too large', offset: prefix.size + 2, length: 2)
     prefix = '(*max_parse_depth=1)'
@@ -1824,14 +1824,14 @@ class ParserTest < Minitest::Test
   # host. The light parser makes no tree, which the arena limits.
   def test_limit_switches_lower_limits_of_stack_and_arena
     nested = ('(' * 100) + (')' * 100)
-    pattern = "(**max_stack_size=1000)#{nested}"
+    pattern = "(**max_parse_stack_size=1000)#{nested}"
     %i[parse parse_light].each do |method|
       parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern)
       error = assert_raises(Naraku::ParseError) { parser.public_send(method) }
       assert_match(/\Astack limit exceeded/, error.message, method)
       assert_equal '(', pattern.byteslice(error.offset, error.length), method
     end
-    assert_equal :capture, parse("(**max_stack_size=1000000)#{nested}")[:type]
+    assert_equal :capture, parse("(**max_parse_stack_size=1000000)#{nested}")[:type]
 
     alts = "#{'a|' * 1000}a"
     error = assert_raises(Naraku::ParseError) do
@@ -1851,7 +1851,7 @@ class ParserTest < Minitest::Test
     assert_equal({ max_parse_depth: 100 }, execution_settings_of("#{prefix}a(b)", max_parse_depth_limit: 1))
     assert_parse_error("#{prefix}a(b(c))", message, offset: prefix.size + 3, length: 1, max_parse_depth_limit: 1)
 
-    prefix = "(*range_quantifier_max_repetition=#{UINT32_MAX})"
+    prefix = "(*max_interval_bound=#{UINT32_MAX})"
     assert_parse_error("#{prefix}a{100001}", 'number in quantifier is too large', offset: prefix.size + 2, length: 6)
 
     # The limit of compiling, which the parser only keeps, is recorded as
@@ -1887,7 +1887,7 @@ class ParserTest < Minitest::Test
         "a#{switch}" => 1,
         "a|#{switch}b" => 2,
         "(?i)#{switch}a" => 4,
-        "(*range_quantifier_max_repetition=10)(?i)#{switch}a" => 41,
+        "(*max_interval_bound=10)(?i)#{switch}a" => 28,
         "(#{switch}a)" => 1,
         "(?:#{switch}a)" => 3,
         "(?i:#{switch}a)" => 4,
@@ -1911,10 +1911,10 @@ class ParserTest < Minitest::Test
     assert_parse_error('(**max_nfa_size=1)(**max_nfa_size=2)a', message, offset: 18, length: 18)
     assert_parse_error('(**no_backtrack)(*class_sets)(**no_backtrack)a', message, offset: 29, length: 16)
     # Each setting once.
-    settings = { max_parse_depth: 1, range_quantifier_max_repetition: 1 }
-    assert_equal settings, execution_settings_of("#{first}(*range_quantifier_max_repetition=1)a")
-    settings = { no_backtrack: true, memo_table_strategy: :none }
-    assert_equal settings, execution_settings_of('(**no_backtrack)(**memo_table_strategy=none)a')
+    settings = { max_parse_depth: 1, max_interval_bound: 1 }
+    assert_equal settings, execution_settings_of("#{first}(*max_interval_bound=1)a")
+    settings = { no_backtrack: true, memo_table: :none }
+    assert_equal settings, execution_settings_of('(**no_backtrack)(**memo_table=none)a')
   end
 
   # `(**no_backtrack)` and `(**must_be_memoizable)` cannot be used together
@@ -1933,8 +1933,8 @@ class ParserTest < Minitest::Test
     pattern = '(**no_backtrack)(?:(**must_be_memoizable)a)'
     assert_parse_error(pattern, MISPLACED_SWITCH, offset: 19, length: 22)
 
-    settings = { must_be_memoizable: true, memo_table_strategy: :none }
-    assert_equal settings, execution_settings_of('(**must_be_memoizable)(**memo_table_strategy=none)a')
+    settings = { must_be_memoizable: true, memo_table: :none }
+    assert_equal settings, execution_settings_of('(**must_be_memoizable)(**memo_table=none)a')
     settings = { must_be_memoizable: true, max_memo_table_size: 0 }
     assert_equal settings, execution_settings_of('(**max_memo_table_size=0)(**must_be_memoizable)a')
   end
@@ -1965,24 +1965,24 @@ class ParserTest < Minitest::Test
     end
   end
 
-  # `(**memo_table_strategy=...)` takes the name of a strategy.
-  def test_memo_table_strategy_setting
+  # `(**memo_table=...)` takes the name of a strategy.
+  def test_memo_table_setting
     %i[auto keep_all evict none].each do |strategy|
-      settings = execution_settings_of("(**memo_table_strategy=#{strategy})a")
-      assert_equal({ memo_table_strategy: strategy }, settings, strategy)
+      settings = execution_settings_of("(**memo_table=#{strategy})a")
+      assert_equal({ memo_table: strategy }, settings, strategy)
     end
-    assert_parse_error('(**memo_table_strategy)a', 'invalid switch value', offset: 3, length: 19)
-    head = '(**memo_table_strategy='
+    assert_parse_error('(**memo_table)a', 'invalid switch value', offset: 3, length: 10)
+    head = '(**memo_table='
     ['', 'off', 'Auto', 'keep-all', 'keep_alll', 'keep_al', 'evict ', '0', 'fast'].each do |value|
       assert_parse_error("#{head}#{value})a", 'invalid switch value', offset: head.size, length: value.bytesize)
     end
     message = 'duplicate execution setting'
-    pattern = '(**memo_table_strategy=none)(**memo_table_strategy=none)a'
-    assert_parse_error(pattern, message, offset: 28, length: 28)
+    pattern = '(**memo_table=none)(**memo_table=none)a'
+    assert_parse_error(pattern, message, offset: 19, length: 19)
     message = 'switch in the wrong form: `(*name)` for the specification, `(**name)` for the implementation'
-    assert_parse_error('(*memo_table_strategy=auto)a', message, offset: 2, length: 19)
-    pattern = '(?:(**memo_table_strategy=auto)a)'
-    assert_parse_error(pattern, MISPLACED_SWITCH, offset: 3, length: 28)
+    assert_parse_error('(*memo_table=auto)a', message, offset: 2, length: 10)
+    pattern = '(?:(**memo_table=auto)a)'
+    assert_parse_error(pattern, MISPLACED_SWITCH, offset: 3, length: 19)
   end
 
   # `(*timeout=...)` takes seconds, with up to 9 digits after `.`, and writes
@@ -2026,12 +2026,12 @@ class ParserTest < Minitest::Test
     {
       '(**max_parse_depth=1)' => [3, 15],
       '(**max_parse_depth=x)' => [3, 15],
-      '(**range_quantifier_max_repetition=1)' => [3, 31],
+      '(**max_interval_bound=1)' => [3, 18],
       '(**timeout=1)' => [3, 7],
       '(**class_sets)' => [3, 10],
       '(**case_fold=simple)' => [3, 9],
       '(*max_memo_table_size=1)' => [2, 19],
-      '(*max_stack_size=1)' => [2, 14],
+      '(*max_parse_stack_size=1)' => [2, 20],
       '(*max_nfa_size=1)' => [2, 12],
       '(*no_backtrack)' => [2, 12],
       '(*must_be_memoizable)' => [2, 18],
@@ -2056,11 +2056,17 @@ class ParserTest < Minitest::Test
     # Each one, also written again.
     assert_equal 2, collect_parse_warnings('(**foo)(*class_sets)(**foo)a').length
     assert_equal({ no_backtrack: true }, execution_settings_of('(**foo)(**no_backtrack)(**bar=1)a'))
-    # The former name of `(**must_be_memoizable)` is an unknown name, too.
+    # The former names of `(**must_be_memoizable)`,
+    # `(**max_parse_stack_size=...)` and `(**memo_table=...)` are unknown
+    # names, too.
     assert_equal(['unknown implementation setting ignored'], collect_parse_warnings('(**enforce_memoizable)a').map { it[:message] })
+    assert_equal(['unknown implementation setting ignored'], collect_parse_warnings('(**max_stack_size=1)a').map { it[:message] })
+    assert_equal(['unknown implementation setting ignored'], collect_parse_warnings('(**memo_table_strategy=none)a').map { it[:message] })
     # A switch of the specification of an unknown name is still an error.
     assert_parse_error('(*foo)a', 'undefined switch', offset: 2, length: 3)
     assert_parse_error('(*max_capture_num=1)a', 'undefined switch', offset: 2, length: 15)
+    # So is the former name of `(*max_interval_bound=...)`.
+    assert_parse_error('(*range_quantifier_max_repetition=1)a', 'undefined switch', offset: 2, length: 31)
     assert_parse_error('(**foo', 'unterminated switch', offset: 0, length: 3)
     assert_parse_error('(**', 'unterminated switch', offset: 0, length: 3)
   end
@@ -2741,14 +2747,14 @@ class ParserTest < Minitest::Test
   def test_error_stack_limit_exceeded
     pattern = ('(' * 100) + (')' * 100)
     %i[parse parse_light].each do |method|
-      parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern, max_stack_size_limit: 1000)
+      parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern, max_parse_stack_size_limit: 1000)
       error = assert_raises(Naraku::ParseError) { parser.public_send(method) }
       assert_match(/\Astack limit exceeded/, error.message, method)
       assert_equal '(', pattern.byteslice(error.offset, error.length), method
     end
 
     # Within the limit, and without it (the default).
-    assert_equal :capture, parse(pattern, max_stack_size_limit: 1_000_000)[:type]
+    assert_equal :capture, parse(pattern, max_parse_stack_size_limit: 1_000_000)[:type]
     assert_equal :capture, parse(pattern)[:type]
   end
 

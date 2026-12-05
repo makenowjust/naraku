@@ -112,10 +112,10 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
     .character_names = RTEST(OPT(11)),
     .possessive_intervals = RTEST(OPT(12)),
     .limits = {
-      .range_quantifier_max_repetition = NUM2UINT(OPT(13)),
+      .max_interval_bound = NUM2UINT(OPT(13)),
       .max_parse_depth = NUM2UINT(OPT(14)),
       .max_parse_arena_size = NUM2SIZET(OPT(15)),
-      .max_stack_size = NIL_P(OPT(16)) ? SIZE_MAX : NUM2SIZET(OPT(16)),
+      .max_parse_stack_size = NIL_P(OPT(16)) ? SIZE_MAX : NUM2SIZET(OPT(16)),
       .max_nfa_size = NUM2SIZET(OPT(17)),
     },
   };
@@ -129,7 +129,7 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
   return obj;
 }
 
-// The value of `(**memo_table_strategy=...)` as its name (e.g., `:evict`).
+// The value of `(**memo_table=...)` as its name (e.g., `:evict`).
 static VALUE memo_table_strategy_to_sym(nk_memo_table_strategy_t strategy) {
   switch (strategy) {
     case NK_MEMO_TABLE_STRATEGY_AUTO:
@@ -147,8 +147,8 @@ static VALUE memo_table_strategy_to_sym(nk_memo_table_strategy_t strategy) {
 // Returns the execution settings written at the head of the pattern, as
 // `{name => value}` of the written ones only, keyed by the names of their
 // fields, `true` for a setting without a value, and the name of the value of
-// `memo_table_strategy` (e.g., `{max_parse_depth: 10, match_timeout_ns:
-// 500000000, no_backtrack: true, memo_table_strategy: :evict}`).
+// `memo_table` (e.g., `{max_parse_depth: 10, match_timeout_ns: 500000000,
+// no_backtrack: true, memo_table: :evict}`).
 static VALUE execution_settings_to_h(const nk_parser_t* parser) {
   const nk_execution_settings_t* settings = nk_parser_execution_settings(parser);
   const nk_pattern_limits_t* pattern = &settings->pattern_limits;
@@ -158,14 +158,10 @@ static VALUE execution_settings_to_h(const nk_parser_t* parser) {
   if ((settings->written & (uint32_t)(bit)) != 0) {      \
     rb_hash_aset(h, ID2SYM(rb_intern(#field)), (value)); \
   }
-  WRITTEN(
-    NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION,
-    range_quantifier_max_repetition,
-    UINT2NUM(pattern->range_quantifier_max_repetition)
-  )
+  WRITTEN(NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND, max_interval_bound, UINT2NUM(pattern->max_interval_bound))
   WRITTEN(NK_EXECUTION_SETTING_MAX_PARSE_DEPTH, max_parse_depth, UINT2NUM(pattern->max_parse_depth))
   WRITTEN(NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE, max_parse_arena_size, SIZET2NUM(pattern->max_parse_arena_size))
-  WRITTEN(NK_EXECUTION_SETTING_MAX_STACK_SIZE, max_stack_size, SIZET2NUM(pattern->max_stack_size))
+  WRITTEN(NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE, max_parse_stack_size, SIZET2NUM(pattern->max_parse_stack_size))
   WRITTEN(NK_EXECUTION_SETTING_MAX_NFA_SIZE, max_nfa_size, SIZET2NUM(pattern->max_nfa_size))
   WRITTEN(NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE, max_match_stack_size, SIZET2NUM(match->max_match_stack_size))
   WRITTEN(NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE, max_memo_table_size, SIZET2NUM(match->max_memo_table_size))
@@ -173,11 +169,7 @@ static VALUE execution_settings_to_h(const nk_parser_t* parser) {
   WRITTEN(NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS, match_timeout_ns, ULL2NUM(match->match_timeout_ns))
   WRITTEN(NK_EXECUTION_SETTING_NO_BACKTRACK, no_backtrack, Qtrue)
   WRITTEN(NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE, must_be_memoizable, Qtrue)
-  WRITTEN(
-    NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY,
-    memo_table_strategy,
-    memo_table_strategy_to_sym(settings->match_options.memo_table_strategy)
-  )
+  WRITTEN(NK_EXECUTION_SETTING_MEMO_TABLE, memo_table, memo_table_strategy_to_sym(settings->match_options.memo_table))
 #undef WRITTEN
   return h;
 }
@@ -896,11 +888,7 @@ void Init_naraku_parser(void) {
   rb_define_method(naraku_cParser, "parse", parser_parse, 0);
   rb_define_method(naraku_cParser, "parse_light", parser_parse_light, -1);
 
-  rb_define_const(
-    naraku_cParser,
-    "DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION",
-    UINT2NUM(NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION)
-  );
+  rb_define_const(naraku_cParser, "DEFAULT_MAX_INTERVAL_BOUND", UINT2NUM(NK_DEFAULT_MAX_INTERVAL_BOUND));
   rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_DEPTH", UINT2NUM(NK_DEFAULT_MAX_PARSE_DEPTH));
   rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_ARENA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_PARSE_ARENA_SIZE));
   rb_define_const(naraku_cParser, "DEFAULT_MAX_NFA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_NFA_SIZE));

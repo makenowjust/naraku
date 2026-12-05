@@ -115,7 +115,7 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 
 | スイッチ | 制限 |
 |---|---|
-| `(*range_quantifier_max_repetition=値)` | 区間の数の上限 ([繰り返し](./quantifiers.md#区間の書き方)) |
+| `(*max_interval_bound=値)` | 区間の数の上限 ([繰り返し](./quantifiers.md#区間の書き方)) |
 | `(*max_parse_depth=値)` | グループと文字クラスの入れ子の深さの上限 |
 | `(*timeout=値)` | マッチングの時間の上限 (秒) |
 
@@ -149,10 +149,10 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 
 > **テストケース**: `limit_switch_lowers`
 >
-> * `/(*range_quantifier_max_repetition=10)a{10}/ =~ "aaaaaaaaaa"` => MATCH `[(0, 10)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*range_quantifier_max_repetition=10)a{11}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
-> * `/(*range_quantifier_max_repetition=0)a{0}b/ =~ "b"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*range_quantifier_max_repetition=0)a{1}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
+> * `/(*max_interval_bound=10)a{10}/ =~ "aaaaaaaaaa"` => MATCH `[(0, 10)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*max_interval_bound=10)a{11}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
+> * `/(*max_interval_bound=0)a{0}b/ =~ "b"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*max_interval_bound=0)a{1}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
 > * `/(*max_parse_depth=1)a(b)/ =~ "ab"` => MATCH `[(0, 2), (1, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*max_parse_depth=1)a(b(c))/ =~ "abc"` => ERROR `PARSE_DEPTH_LIMIT_EXCEEDED`
 > * `/(*max_parse_depth=0)ab*/ =~ "abb"` => MATCH `[(0, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
@@ -162,7 +162,7 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 
 > **テストケース**: `limit_switch_host_limit`
 >
-> * `/(*range_quantifier_max_repetition=200000)a{100001}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
+> * `/(*max_interval_bound=200000)a{100001}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
 > * `/(*max_parse_depth=4294967295)a(b)/ =~ "ab"` => MATCH `[(0, 2), (1, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > ホストの制限より大きい値は、エラーにならず、制限を緩めもしません。

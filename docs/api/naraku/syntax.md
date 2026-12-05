@@ -904,17 +904,17 @@ the pattern (in bytes).
 
 ```c
 typedef enum {
-  NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION = 1 << 0,
+  NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND = 1 << 0,
   NK_EXECUTION_SETTING_MAX_PARSE_DEPTH = 1 << 1,
   NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS = 1 << 2,
   NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE = 1 << 3,
-  NK_EXECUTION_SETTING_MAX_STACK_SIZE = 1 << 4,
+  NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE = 1 << 4,
   NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE = 1 << 5,
   NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE = 1 << 6,
   NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE = 1 << 7,
   NK_EXECUTION_SETTING_NO_BACKTRACK = 1 << 8,
   NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE = 1 << 9,
-  NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY = 1 << 10,
+  NK_EXECUTION_SETTING_MEMO_TABLE = 1 << 10,
   NK_EXECUTION_SETTING_MAX_NFA_SIZE = 1 << 11,
 } nk_execution_setting_t;
 ```
@@ -934,11 +934,11 @@ A name written in the other form is `NK_ERR_WRONG_SWITCH_FORM`.
 The value of a limit is decimal digits, in the unit of its field, but the
 one of `(*timeout=...)`, which is seconds with up to 9 digits after `.`.
 
-- `NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION` = 1: `(*range_quantifier_max_repetition=...)`.
+- `NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND` = 1: `(*max_interval_bound=...)`.
 - `NK_EXECUTION_SETTING_MAX_PARSE_DEPTH` = 2: `(*max_parse_depth=...)`.
 - `NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS` = 4: `(*timeout=...)`, in seconds (e.g., `(*timeout=0.5)`), as `match_timeout_ns`.
 - `NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE` = 8: `(**max_parse_arena_size=...)`, a setting of the implementation.
-- `NK_EXECUTION_SETTING_MAX_STACK_SIZE` = 16: `(**max_stack_size=...)`, a setting of the implementation.
+- `NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE` = 16: `(**max_parse_stack_size=...)`, a setting of the implementation.
 - `NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE` = 32: `(**max_match_stack_size=...)`, a setting of the implementation.
 - `NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE` = 64: `(**max_memo_table_size=...)`, a setting of the implementation.
 - `NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE` = 128: `(**max_dfa_cache_size=...)`, a setting of the implementation.
@@ -949,7 +949,7 @@ one of `(*timeout=...)`, which is seconds with up to 9 digits after `.`.
   `Regexp.linear_time?` is true, or compiling the pattern is an error.
   Written with `(**no_backtrack)`, it is an error of parsing,
   `NK_ERR_CONFLICTING_EXECUTION_SETTINGS`.
-- `NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY` = 1024: `(**memo_table_strategy=...)`, a setting of the implementation: `auto`,
+- `NK_EXECUTION_SETTING_MEMO_TABLE` = 1024: `(**memo_table=...)`, a setting of the implementation: `auto`,
   `keep_all`, `evict` or `none` (`nk_memo_table_strategy_t`).
 - `NK_EXECUTION_SETTING_MAX_NFA_SIZE` = 2048: `(**max_nfa_size=...)`, a setting of the implementation, which the compiler reads.
 
@@ -983,7 +983,7 @@ takes precedence over both.
 - `written`: The settings written, as the bits of `nk_execution_setting_t`.
 - `pattern_limits`: The limits of reading the pattern written (e.g., `(*max_parse_depth=100)`).
 - `match_limits`: The limits of the matchings written (e.g., `(**max_memo_table_size=1048576)`, `(*timeout=0.5)`).
-- `match_options`: The options of the matchings written (e.g., `(**memo_table_strategy=evict)`).
+- `match_options`: The options of the matchings written (e.g., `(**memo_table=evict)`).
 
 ## `nk_capture_entry_t`
 
