@@ -43,6 +43,8 @@
 
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine.h>
+#include <naraku/internal/engine_nfa.h>
+#include <naraku/internal/engine_read.h>
 #include <naraku/scheme.h>
 
 #include "generated/insns.h"
@@ -214,6 +216,9 @@ struct ink_matching_state {
   // The end of the match of the last search, where keys of the matching
   // that was not over may be recorded (`SIZE_MAX` for no match).
   size_t memo_open_pos;
+  // How the matchings run, and the buffers of the Pike VM.
+  ink_engine_t engine;
+  ink_pike_buffers_t pike;
 };
 
 #define INITIAL_CAP 64
@@ -241,6 +246,10 @@ void ink_matching_state_set_memo_mode(ink_matching_state_t* state, ink_memo_mode
   state->memo_mode = mode;
 }
 
+void ink_matching_state_set_engine(ink_matching_state_t* state, ink_engine_t engine) {
+  state->engine = engine;
+}
+
 static void memo_clear(ink_matching_state_t* state);
 
 void ink_matching_state_free(ink_matching_state_t* state) {
@@ -259,6 +268,7 @@ void ink_matching_state_free(ink_matching_state_t* state) {
   for (size_t m = 0; m < 2; m++) {
     NARAKU_XFREE_SIZED(state->grapheme_bits[m], state->grapheme_bits_cap[m] * sizeof(uint64_t));
   }
+  ink_pike_buffers_free(&state->pike);
   NARAKU_XFREE_SIZED(state, sizeof(*state));
 }
 
@@ -1191,44 +1201,6 @@ static void init_frame(const ink_program_t* prog, const reg_layout_t* layout, si
 //
 // ============================================================================
 
-#define NEWLINE 0x0A
-
-// Reads the character at `pos` (before `len`): returns its code, and its
-// length in `*clen`. An invalid one is read as the scheme reads it (as a code
-// of 0).
-static inline uint32_t read_char(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t pos, size_t* clen) {
-  if (ascii && str[pos] < 0x80) {
-    *clen = 1;
-    return str[pos];
-  }
-  nk_char_t c =
-    s == NK_SCHEME_UTF_8 ? nk_scheme_utf_8_next_inline(str + pos, len - pos) : nk_scheme_next(s, str + pos, len - pos);
-  *clen = c.len;
-  return c.code;
-}
-
-// The position after the character at `pos` (before `len`).
-static inline size_t char_end(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t pos) {
-  size_t clen;
-  read_char(s, ascii, str, len, pos, &clen);
-  return pos + clen;
-}
-
-// The code of the character that ends at `pos` (after 0), and where it
-// begins in `*head`.
-static inline uint32_t
-char_before_at(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t pos, size_t* head) {
-  *head = nk_scheme_char_head_inline(s, str, len, pos - 1);
-  size_t clen;
-  return read_char(s, ascii, str, len, *head, &clen);
-}
-
-// The code of the character that ends at `pos` (after 0).
-static inline uint32_t char_before(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t pos) {
-  size_t head;
-  return char_before_at(s, ascii, str, len, pos, &head);
-}
-
 // Where a search is in the prefilter of its program: the positions that it
 // may try (from `low` to `last`, by the lengths of the matches), and the
 // first position at or after `needle_from` where the needle of the prefilter
@@ -1337,7 +1309,7 @@ static size_t boundary_from(
     }
   }
   while (known < at) {
-    known = char_end(s, ascii, str, len, known);
+    known = ink_char_end(s, ascii, str, len, known);
   }
   return known;
 }
@@ -1358,7 +1330,7 @@ static bool line_head_at(
   if (at == len) {
     return false;
   }
-  return prog->newline_byte ? str[at - 1] == '\n' : char_before(s, ascii, str, len, at) == NEWLINE;
+  return prog->newline_byte ? str[at - 1] == '\n' : ink_char_before(s, ascii, str, len, at) == INK_NEWLINE;
 }
 
 // The position after the first newline at or after `at` (a boundary), or
@@ -1377,9 +1349,9 @@ static size_t next_line(
   }
   while (at < len) {
     size_t clen;
-    uint32_t c = read_char(s, ascii, str, len, at, &clen);
+    uint32_t c = ink_read_char(s, ascii, str, len, at, &clen);
     at += clen;
-    if (c == NEWLINE) {
+    if (c == INK_NEWLINE) {
       return at;
     }
   }
@@ -1561,35 +1533,6 @@ static inline bool codes_reversed(const uint32_t* a, const uint32_t* b, size_t n
   return true;
 }
 
-static inline bool set_has(const ink_code_set_t* set, uint32_t c) {
-  if (c < 0x80) {
-    return (set->ascii[c >> 5] >> (c & 31)) & 1;
-  }
-  size_t lo = 0;
-  size_t hi = set->num_ranges;
-  while (lo < hi) {
-    size_t mid = lo + (hi - lo) / 2;
-    if (c < set->ranges[2 * mid]) {
-      hi = mid;
-    } else if (c > set->ranges[2 * mid + 1]) {
-      lo = mid + 1;
-    } else {
-      return true;
-    }
-  }
-  return false;
-}
-
-// Whether the character before `pos`, and the one after it, are of `word`
-// (an end of the string is not).
-static inline bool
-word_boundary(const ink_code_set_t* word, nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t pos) {
-  bool before = pos > 0 && set_has(word, char_before(s, ascii, str, len, pos));
-  size_t clen;
-  bool after = pos < len && set_has(word, read_char(s, ascii, str, len, pos, &clen));
-  return before != after;
-}
-
 // The cache of the boundaries of the grapheme clusters of the string of `len`
 // bytes by the charset of `m`, made at its first question in a matching
 // (`ready`): with the storage for all the positions of the string.
@@ -1684,10 +1627,10 @@ static inline bool read_ref_fold(
     }
     size_t clen;
     uint32_t got[NK_MAX_FOLD_LEN];
-    size_t gn = fold_code(enc, fold, read_char(s, ascii, str, len, p, &clen), got);
+    size_t gn = fold_code(enc, fold, ink_read_char(s, ascii, str, len, p, &clen), got);
     while (wn < gn && at < end) {
       size_t glen;
-      wn += fold_code(enc, fold, read_char(s, ascii, str, len, at, &glen), want + wn);
+      wn += fold_code(enc, fold, ink_read_char(s, ascii, str, len, at, &glen), want + wn);
       at += glen;
     }
     if (wn < gn || !codes_equal(want, got, gn)) {
@@ -1722,11 +1665,11 @@ static inline bool read_ref_fold_back(
     }
     size_t head;
     uint32_t got[NK_MAX_FOLD_LEN];
-    size_t gn = fold_code(enc, fold, char_before_at(s, ascii, str, len, p, &head), got);
+    size_t gn = fold_code(enc, fold, ink_char_before_at(s, ascii, str, len, p, &head), got);
     while (wn < gn && at > begin) {
       size_t ghead;
       uint32_t folded[NK_MAX_FOLD_LEN];
-      size_t fn = fold_code(enc, fold, char_before_at(s, ascii, str, len, at, &ghead), folded);
+      size_t fn = fold_code(enc, fold, ink_char_before_at(s, ascii, str, len, at, &ghead), folded);
       for (size_t i = 0; i < fn; i++) {
         want[wn + i] = folded[fn - 1 - i];
       }
@@ -2022,8 +1965,8 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
     if ((ways & 1) != 0 && pos < len) {
       size_t clen;
-      uint32_t c = read_char(s, ascii, str, len, pos, &clen);
-      if (set_has(&prog->sets[ARG(LOOP_SET, SET)], c)) {
+      uint32_t c = ink_read_char(s, ascii, str, len, pos, &clen);
+      if (ink_set_has(&prog->sets[ARG(LOOP_SET, SET)], c)) {
         if (ways == 3) {
           PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
         } else {
@@ -2096,8 +2039,8 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       goto fail;
     }
     size_t clen;
-    uint32_t c = read_char(s, ascii, str, len, pos, &clen);
-    if (!set_has(&prog->sets[ARG(SET, SET)], c)) {
+    uint32_t c = ink_read_char(s, ascii, str, len, pos, &clen);
+    if (!ink_set_has(&prog->sets[ARG(SET, SET)], c)) {
       goto fail;
     }
     pos += clen;
@@ -2109,7 +2052,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       goto fail;
     }
     size_t clen;
-    read_char(s, ascii, str, len, pos, &clen);
+    ink_read_char(s, ascii, str, len, pos, &clen);
     pos += clen;
     NEXT();
   }
@@ -2119,7 +2062,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       goto fail;
     }
     size_t clen;
-    if (read_char(s, ascii, str, len, pos, &clen) == NEWLINE) {
+    if (ink_read_char(s, ascii, str, len, pos, &clen) == INK_NEWLINE) {
       goto fail;
     }
     pos += clen;
@@ -2138,7 +2081,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       }
       size_t clen;
       uint32_t folded[NK_MAX_FOLD_LEN];
-      size_t n = fold_code(enc, fold, read_char(s, ascii, str, len, pos, &clen), folded);
+      size_t n = fold_code(enc, fold, ink_read_char(s, ascii, str, len, pos, &clen), folded);
       if (n > target->len - k || !codes_equal(target->codes + k, folded, n)) {
         goto fail;
       }
@@ -2185,7 +2128,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       }
       size_t head;
       uint32_t folded[NK_MAX_FOLD_LEN];
-      size_t n = fold_code(enc, fold, char_before_at(s, ascii, str, len, pos, &head), folded);
+      size_t n = fold_code(enc, fold, ink_char_before_at(s, ascii, str, len, pos, &head), folded);
       if (n > k || !codes_equal(target->codes + k - n, folded, n)) {
         goto fail;
       }
@@ -2212,8 +2155,8 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       goto fail;
     }
     size_t head;
-    uint32_t c = char_before_at(s, ascii, str, len, pos, &head);
-    if (!set_has(&prog->sets[ARG(SET_BACK, SET)], c)) {
+    uint32_t c = ink_char_before_at(s, ascii, str, len, pos, &head);
+    if (!ink_set_has(&prog->sets[ARG(SET_BACK, SET)], c)) {
       goto fail;
     }
     pos = head;
@@ -2233,7 +2176,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       goto fail;
     }
     size_t head;
-    if (char_before_at(s, ascii, str, len, pos, &head) == NEWLINE) {
+    if (ink_char_before_at(s, ascii, str, len, pos, &head) == INK_NEWLINE) {
       goto fail;
     }
     pos = head;
@@ -2242,7 +2185,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 
   INSN(BEGIN_LINE) {
     // A newline that ends the string begins no line.
-    if (pos != 0 && (pos == len || char_before(s, ascii, str, len, pos) != NEWLINE)) {
+    if (pos != 0 && (pos == len || ink_char_before(s, ascii, str, len, pos) != INK_NEWLINE)) {
       goto fail;
     }
     NEXT();
@@ -2250,7 +2193,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 
   INSN(END_LINE) {
     size_t clen;
-    if (pos != len && read_char(s, ascii, str, len, pos, &clen) != NEWLINE) {
+    if (pos != len && ink_read_char(s, ascii, str, len, pos, &clen) != INK_NEWLINE) {
       goto fail;
     }
     NEXT();
@@ -2273,7 +2216,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   INSN(END_STRING_LOOSE) {
     if (pos != len) {
       size_t clen;
-      if (read_char(s, ascii, str, len, pos, &clen) != NEWLINE || pos + clen != len) {
+      if (ink_read_char(s, ascii, str, len, pos, &clen) != INK_NEWLINE || pos + clen != len) {
         goto fail;
       }
     }
@@ -2296,14 +2239,14 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   }
 
   INSN(WORD_BOUNDARY) {
-    if (!word_boundary(&prog->sets[ARG(WORD_BOUNDARY, WORD)], s, ascii, str, len, pos)) {
+    if (!ink_word_boundary(&prog->sets[ARG(WORD_BOUNDARY, WORD)], s, ascii, str, len, pos)) {
       goto fail;
     }
     NEXT();
   }
 
   INSN(NOT_WORD_BOUNDARY) {
-    if (word_boundary(&prog->sets[ARG(NOT_WORD_BOUNDARY, WORD)], s, ascii, str, len, pos)) {
+    if (ink_word_boundary(&prog->sets[ARG(NOT_WORD_BOUNDARY, WORD)], s, ascii, str, len, pos)) {
       goto fail;
     }
     NEXT();
@@ -2532,7 +2475,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     DISPATCH();                                                      \
   }
 
-  ABSENCE_STEP_INSN(ABSENCE_STEP, from < len, char_end(s, ascii, str, len, from), next < nearest)
+  ABSENCE_STEP_INSN(ABSENCE_STEP, from < len, ink_char_end(s, ascii, str, len, from), next < nearest)
   ABSENCE_STEP_INSN(
     ABSENCE_STEP_BACK,
     from > 0 && from <= len,
@@ -2564,7 +2507,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       // Not in the programs of the compiler.
       goto fail;
     }
-    size_t end = char_end(s, ascii, str, len, pos);
+    size_t end = ink_char_end(s, ascii, str, len, pos);
     if (end > entered) {
       end = entered;
     }
@@ -2819,7 +2762,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       next = INK_SEARCH_NEXT_PREFILTER;
     } else {
       size_t clen;
-      read_char(s, ascii, str, len, pos, &clen);
+      ink_read_char(s, ascii, str, len, pos, &clen);
       pos += clen;
     }
     // The next position, unless the table of the prefilter lets it through
@@ -3058,6 +3001,11 @@ static void fill_match(const ink_program_t* prog, const ink_matching_state_t* st
   match->tried_at = at;
 }
 
+// Whether the matchings by the state run by the Pike VM.
+static bool by_pike(const ink_program_t* prog, const ink_matching_state_t* state) {
+  return state->engine == INK_ENGINE_PIKE && prog->nfa.num_states > 0;
+}
+
 nk_error_t ink_match_at(
   const ink_program_t* prog,
   ink_matching_state_t* state,
@@ -3071,6 +3019,11 @@ nk_error_t ink_match_at(
   *matched = false;
   if (pos > len) {
     return NK_SUCCESS;
+  }
+  if (by_pike(prog, state)) {
+    return ink_pike_search(
+      prog, &state->pike, state->step_limit, state->stack_limit, str, len, pos, begin_of_matching, true, match, matched
+    );
   }
   reg_layout_t layout;
   nk_error_t err = prepare(prog, state, &layout);
@@ -3102,6 +3055,11 @@ static nk_error_t search(
   ink_match_t* match,
   bool* matched
 ) {
+  if (by_pike(prog, state)) {
+    return ink_pike_search(
+      prog, &state->pike, state->step_limit, state->stack_limit, str, len, start, begin_of_matching, false, match, matched
+    );
+  }
   reg_layout_t layout;
   nk_error_t err = prepare(prog, state, &layout);
   if (err != NK_SUCCESS) {

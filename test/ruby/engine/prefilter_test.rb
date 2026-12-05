@@ -138,7 +138,7 @@ class EnginePrefilterTest < Minitest::Test
     compiler = Naraku::Compiler.new(parser, enc, optimize:)
     kind, _, _, min, max, flags, _, min_len, max_to_end = Naraku::Compiler::Lowering.new(
       compiler.build(tree), optimize:
-    ).lower(enc).last
+    ).lower(enc)[-2]
     words = [constant_name(kind) { !FLAGS.include?(it.to_s.delete_prefix('PREFILTER_').downcase.to_sym) }]
     words << distances(min, max) if %w[literal sets].include?(words[0])
     words.concat(FLAGS.select { flags.anybits?(Naraku::Program.const_get("PREFILTER_#{it.upcase}")) })

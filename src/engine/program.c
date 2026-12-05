@@ -45,6 +45,28 @@ const char* ink_insn_operand_kind(size_t op, size_t i) {
   return operand_kind_names[insn_infos[op].kinds[i]];
 }
 
+static const char* const nfa_op_names[INK_NFA_OP_COUNT] = {
+  "code",
+  "set",
+  "split",
+  "begin_line",
+  "end_line",
+  "begin_string",
+  "end_string",
+  "end_string_loose",
+  "begin_matching",
+  "word_boundary",
+  "not_word_boundary",
+  "peek",
+  "save",
+  "match",
+  "fail",
+};
+
+const char* ink_nfa_op_name(size_t op) {
+  return op < INK_NFA_OP_COUNT ? nfa_op_names[op] : NULL;
+}
+
 // ============================================================================
 //
 // The verifier
@@ -117,6 +139,63 @@ static bool set_valid(const ink_code_set_t* set) {
     }
     // The ranges are sorted, and neither overlap nor touch.
     if (i > 0 && (set->ranges[2 * i - 1] == UINT32_MAX || first <= set->ranges[2 * i - 1] + 1)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// The states of an NFA go to its states, and refer to the sets, the tables of
+// the bytes and the slots of the groups of the program.
+static bool nfa_valid(const ink_program_t* prog, const ink_nfa_t* nfa) {
+  size_t n = nfa->num_states;
+  if (n == 0) {
+    return true;
+  }
+  if (n > UINT32_MAX || nfa->start >= n || nfa->search_start >= n) {
+    return false;
+  }
+  for (size_t i = 0; i < n; i++) {
+    const ink_nfa_state_t* st = &nfa->states[i];
+    bool arg_valid;
+    bool has_next = true;
+    bool has_alt = false;
+    switch (st->op) {
+      case INK_NFA_CODE:
+        arg_valid = true;
+        break;
+      case INK_NFA_SET:
+      case INK_NFA_WORD_BOUNDARY:
+      case INK_NFA_NOT_WORD_BOUNDARY:
+        arg_valid = st->arg < prog->num_sets;
+        break;
+      case INK_NFA_PEEK:
+        arg_valid = st->arg < prog->num_strs && peek_valid(&prog->strs[st->arg]);
+        break;
+      case INK_NFA_SAVE:
+        arg_valid = st->arg < 2 * (prog->num_captures + 1);
+        break;
+      case INK_NFA_SPLIT:
+        has_alt = true;
+        arg_valid = st->arg == 0;
+        break;
+      case INK_NFA_MATCH:
+      case INK_NFA_FAIL:
+        has_next = false;
+        arg_valid = st->arg == 0;
+        break;
+      case INK_NFA_BEGIN_LINE:
+      case INK_NFA_END_LINE:
+      case INK_NFA_BEGIN_STRING:
+      case INK_NFA_END_STRING:
+      case INK_NFA_END_STRING_LOOSE:
+      case INK_NFA_BEGIN_MATCHING:
+        arg_valid = st->arg == 0;
+        break;
+      default:
+        return false;
+    }
+    if (!arg_valid || (has_next ? st->next >= n : st->next != 0) || (has_alt ? st->alt >= n : st->alt != 0)) {
       return false;
     }
   }
@@ -453,7 +532,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   size_t size = sizeof(ink_program_t);
   size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, group_lists_at, repeats_at, bytes_at, codes_at, nums_at,
     ranges_at, memo_points_at, memo_ctxs_at, memo_of_pc_at, memo_bases_at, memo_value_bits_at, memo_point_groups_at,
-    memo_plain_keys_at, memo_strides_at;
+    memo_plain_keys_at, memo_strides_at, nfa_at, reverse_nfa_at;
   size_t total_bytes = 0;
   size_t total_codes = 0;
   size_t total_nums = 0;
@@ -499,6 +578,8 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     !reserve(&size, desc->num_memo_points, sizeof(uint32_t), ALIGN, &memo_point_groups_at) ||
     !reserve(&size, desc->num_memo_points, sizeof(size_t), ALIGN, &memo_plain_keys_at) ||
     !reserve(&size, desc->num_memo_ctxs, sizeof(size_t), ALIGN, &memo_strides_at) ||
+    !reserve(&size, desc->nfa.num_states, sizeof(ink_nfa_state_t), ALIGN, &nfa_at) ||
+    !reserve(&size, desc->reverse_nfa.num_states, sizeof(ink_nfa_state_t), ALIGN, &reverse_nfa_at) ||
     !reserve(&size, total_codes, sizeof(uint32_t), ALIGN, &codes_at) ||
     !reserve(&size, total_nums, sizeof(uint32_t), ALIGN, &nums_at) ||
     !reserve(&size, 2 * total_ranges, sizeof(uint32_t), ALIGN, &ranges_at) ||
@@ -609,8 +690,23 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   if (desc->num_memo_ctxs > 0) {
     memcpy(prog->memo_ctxs, desc->memo_ctxs, desc->num_memo_ctxs * sizeof(ink_memo_ctx_t));
   }
+  ink_nfa_state_t* nfa_states = (ink_nfa_state_t*)(void*)(block + nfa_at);
+  ink_nfa_state_t* reverse_nfa_states = (ink_nfa_state_t*)(void*)(block + reverse_nfa_at);
+  if (desc->nfa.num_states > 0) {
+    memcpy(nfa_states, desc->nfa.states, desc->nfa.num_states * sizeof(ink_nfa_state_t));
+  }
+  if (desc->reverse_nfa.num_states > 0) {
+    memcpy(reverse_nfa_states, desc->reverse_nfa.states, desc->reverse_nfa.num_states * sizeof(ink_nfa_state_t));
+  }
+  prog->nfa = desc->nfa;
+  prog->nfa.states = nfa_states;
+  prog->reverse_nfa = desc->reverse_nfa;
+  prog->reverse_nfa.states = reverse_nfa_states;
 
-  if (!program_valid(prog) || !memo_points_valid(prog) || !prefilter_valid(prog)) {
+  if (
+    !program_valid(prog) || !memo_points_valid(prog) || !prefilter_valid(prog) || !nfa_valid(prog, &prog->nfa) ||
+    !nfa_valid(prog, &prog->reverse_nfa)
+  ) {
     NARAKU_XFREE_SIZED(prog, size);
     return NK_ERR_INVALID_PROGRAM;
   }
@@ -655,4 +751,8 @@ size_t ink_program_num_captures(const ink_program_t* prog) {
 
 bool ink_program_linear_time(const ink_program_t* prog) {
   return prog->memo_keeps;
+}
+
+bool ink_program_has_nfa(const ink_program_t* prog) {
+  return prog->nfa.num_states > 0;
 }

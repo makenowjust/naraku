@@ -74,8 +74,10 @@ module Naraku
         @fixups.each { |at, i, target| @insns[at][i] = @labels.fetch(target) }
         repeats = @ir.repeats.flatten
         prefilter = @first_bytes ? Prefilter.new(@ir, enc, @first_bytes).to_a : no_prefilter
+        # The NFA may add sets to the IR.
+        nfa = Automaton.new(@ir, enc).to_a
         [enc, @insns.flatten, @ir.strs, @ir.fold_strs, @ir.folds, @ir.sets.map(&:flatten), @ir.group_lists, repeats,
-         @ir.num_atomics, @ir.num_looks, @ir.num_absences, @ir.num_captures, memo, prefilter]
+         @ir.num_atomics, @ir.num_looks, @ir.num_absences, @ir.num_captures, memo, prefilter, nfa]
       end
 
       # The memo points: `[points, parts, keeps, backward]` (see

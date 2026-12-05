@@ -1,0 +1,367 @@
+# frozen_string_literal: true
+
+module Naraku
+  class Compiler
+    # The NFA of a pattern for the matchings that do not backtrack (see
+    # `ink_nfa_t` of naraku/internal/engine.h), made from the IR, and its
+    # reverse NFA.
+    #
+    # A counted repetition is expanded: the iterations under the lower bound
+    # are copies of the contents, and each iteration after them is a choice of
+    # it and the exit, up to the upper bound; without one, the iterations
+    # after the lower bound are a loop over one copy. An optional iteration of
+    # a repetition that checks whether its iterations are empty is entered by
+    # LOOP_ENTER and ended by LOOP_END, at the depth of the repetitions that
+    # check theirs around it. Then each state is copied for the least depth of
+    # the iterations that began since the last character (those of the depths
+    # from it up to the state did; `unfold_loops`): LOOP_END after an
+    # iteration that began since then (an empty one) goes to the exit, and
+    # after another to the head, as REPEAT_END does.
+    #
+    # The IR of a pattern with a construction that the NFA does not have (see
+    # `ink_nfa_t`; also a repetition whose contents may set a group and match
+    # the empty string, whose check compares the groups) has none.
+    class Automaton # :nodoc:
+      OPS = Program::NFA_OPS.each_with_index.to_h.freeze
+
+      # The states that read a character or check the position, and their
+      # reversed ones too.
+      CHECKS = %i[code set begin_line end_line begin_string end_string end_string_loose begin_matching word_boundary
+                  not_word_boundary peek].freeze
+
+      # The most states of an NFA (`max_dfa_nfa_size`, to be in
+      # `nk_pattern_limits_t` with the compiler in C).
+      MAX_STATES = 1 << 16
+
+      # A construction that the NFA does not have.
+      class Unsupported < StandardError; end
+
+      def initialize(ir, enc)
+        @ir = ir
+        @enc = enc
+      end
+
+      # `[states, start, search_start, reverse_states, reverse_start]` (the
+      # argument of `Naraku::Program.new`), or nil if the pattern has a
+      # construction that the NFA does not have. The reverse NFA has no states
+      # if the pattern has `\G`.
+      def to_a
+        states, start = unfold_loops(*forward)
+        reverse_states, reverse_start = reverse_of(states, start)
+        search_start = states.size
+        any = @ir.set([[0, MAX_CODE]])
+        states += [[:split, 0, start, search_start + 1], [:set, any, search_start, 0]]
+        [encode(states), start, search_start, encode(reverse_states || []), reverse_start || 0]
+      rescue Unsupported
+        nil
+      end
+
+      # Why the pattern has no NFA, or nil.
+      def unsupported_reason
+        unfold_loops(*forward)
+        nil
+      rescue Unsupported => e
+        e.message
+      end
+
+      private
+
+      # The reverse NFA, or nil if the pattern has `\G` or it would have too
+      # many states.
+      def reverse_of(states, start)
+        return nil if states.any? { it[0] == :begin_matching }
+
+        reverse(states, start)
+      rescue Unsupported
+        nil
+      end
+
+      def encode(states) = states.flat_map { |op, arg, nxt, alt| [OPS.fetch(op), arg, nxt, alt] }
+
+      # The states of the NFA (each `[op, arg, next, alt]`, with GOTO,
+      # LOOP_ENTER and LOOP_END), and the start.
+      def forward
+        @states = []
+        @block_states = {}
+        @head_states = {}
+        @work = []
+        @repeat_regions = {}
+        @ir.regions.each_with_index { |region, i| @repeat_regions[region.data] = i if region.kind == :repeat }
+        start = block_state(0, [])
+        until @work.empty?
+          at, block, ctx = @work.shift
+          @states[at][2] = emit_block(block, ctx)
+        end
+        compact(@states, [start])
+      end
+
+      def new_state(op, arg = 0, nxt = 0, alt = 0)
+        raise Unsupported, 'too many states' if @states.size >= MAX_STATES
+
+        @states << [op, arg, nxt, alt]
+        @states.size - 1
+      end
+
+      # The state where the block begins in the context `ctx`: the iterations
+      # of the counted repetitions around it (`[repeat, copy]`, the outermost
+      # first).
+      def block_state(block, ctx)
+        ctx = within(ctx, block)
+        @block_states[[block, ctx]] ||= begin
+          at = new_state(:goto)
+          @work << [at, block, ctx]
+          at
+        end
+      end
+
+      # The context restricted to the repetitions whose regions have the block.
+      def within(ctx, block)
+        region = @ir.blocks[block].region
+        ctx.take_while { |repeat, _| inside?(region, @repeat_regions.fetch(repeat)) }
+      end
+
+      def inside?(region, outer)
+        region = @ir.regions[region].parent while region && region != outer
+        region == outer
+      end
+
+      # Emits the operations and the terminator of a block: returns its first
+      # state.
+      def emit_block(block, ctx)
+        nxt = emit_term(@ir.blocks[block].term, ctx)
+        @ir.blocks[block].ops.reverse_each { nxt = emit_op(it, nxt) }
+        nxt
+      end
+
+      def emit_op(op, nxt)
+        case op[0]
+        when :str then decode(@ir.strs[op[1]]).reverse_each.inject(nxt) { |rest, code| new_state(:code, code, rest) }
+        when :set then new_state(:set, op[1], nxt)
+        when :any then new_state(:set, @ir.set([[0, MAX_CODE]]), nxt)
+        when :any_but_newline then new_state(:set, @ir.set([[0, NEWLINE - 1], [NEWLINE + 1, MAX_CODE]]), nxt)
+        when :str_fold then emit_fold(op[1], op[2], nxt)
+        when :assert then new_state(op[1], 0, nxt)
+        when :peek, :word_boundary, :not_word_boundary then new_state(op[0], op[1], nxt)
+        when :capture_begin then new_state(:save, 2 * op[1], nxt)
+        when :capture_end then new_state(:save, (2 * op[1]) + 1, nxt)
+        when :keep then new_state(:save, 0, nxt)
+        when :repeat_init then nxt
+        else raise Unsupported, op[0].to_s
+        end
+      end
+
+      # The codes of the characters of a string, which are all valid.
+      def decode(bytes)
+        codes = []
+        until bytes.empty?
+          status, len, code = @enc.next_char(bytes)
+          raise Unsupported, 'an invalid string' unless status == :valid
+
+          codes << code
+          bytes = bytes.byteslice(len, bytes.bytesize - len)
+        end
+        codes
+      end
+
+      # The characters whose case foldings, joined, are the codes of a string
+      # (as STR_FOLD reads them): from each code, a choice of the characters
+      # whose foldings are the codes from it (and of the code, if it is its
+      # own), each to the code after those. The code 0 is also an invalid
+      # character.
+      def emit_fold(fold_str, fold, nxt)
+        codes = @ir.fold_strs[fold_str]
+        mode, *case_fold = @ir.folds[fold]
+        case_fold = CaseFold.from_ext(*case_fold)
+        mode = Encoding::MODES.key(mode)
+        at = Array.new(codes.size + 1)
+        at[codes.size] = nxt
+        (codes.size - 1).downto(0) do |i|
+          ways = @enc.unfold(codes[i, Encoding::MAX_FOLD_LEN], case_fold, mode:)
+          ways << [1, codes[i]] if @enc.fold(codes[i], case_fold, mode:) == [codes[i]]
+          ways = ways.uniq.select { |n, _| at[i + n] }
+          next if ways.empty?
+
+          at[i] = choices(ways.map { |n, code| read_folded(code, at[i + n]) })
+        end
+        at[0] || new_state(:fail)
+      end
+
+      # A character of the code `code` as STR_FOLD reads it: an invalid one
+      # reads as the code 0.
+      def read_folded(code, nxt)
+        code.zero? ? new_state(:set, @ir.set([[0, 0]]), nxt) : new_state(:code, code, nxt)
+      end
+
+      def emit_term(term, ctx)
+        case term[0]
+        when :goto then goto(term[1], ctx)
+        when :split then choices(term[1].map { goto(it, ctx) })
+        when :repeat then head_state(term, ctx, 0)
+        when :repeat_end then repeat_end(term, ctx)
+        when :match then new_state(:match)
+        when :fail then new_state(:fail)
+        else raise Unsupported, term[0].to_s
+        end
+      end
+
+      # The state of the block that a terminator goes to: the head of a
+      # repetition is entered with no iteration yet.
+      def goto(block, ctx)
+        term = @ir.blocks[block].term
+        return block_state(block, ctx) unless term[0] == :repeat && @ir.blocks[block].ops.empty?
+
+        head_state(term, within(ctx, block), 0)
+      end
+
+      def choices(states)
+        states.reverse.inject { |rest, first| new_state(:split, 0, first, rest) }
+      end
+
+      # The head of a repetition after `k` iterations: to the exit at the
+      # upper bound, to the contents under the lower bound, otherwise a choice
+      # of an iteration (entered by LOOP_ENTER if it checks it) and the exit.
+      # Without an upper bound, those after the lower bound are one copy.
+      def head_state(term, ctx, k)
+        _, repeat, greedy, body, exit = term
+        min, max, checks_empty = @ir.repeats[repeat]
+        k = min if max.nil? && k > min
+        @head_states[[repeat, ctx, k]] ||= begin
+          raise Unsupported, 'a repetition that sets a group' if checks_empty && @ir.repeat_sets_groups[repeat]
+
+          at = new_state(:goto)
+          exit_state = block_state(exit, ctx)
+          @states[at][2] =
+            if max && k >= max
+              exit_state
+            else
+              entry = block_state(body, ctx + [[repeat, k]])
+              if k < min
+                entry
+              else
+                entry = new_state(:loop_enter, depth(ctx), entry) if checks_empty
+                choices(greedy ? [entry, exit_state] : [exit_state, entry])
+              end
+            end
+          at
+        end
+      end
+
+      # The end of an iteration: to the head after one more (by LOOP_END for
+      # an optional iteration of a repetition that checks them).
+      def repeat_end(term, ctx)
+        _, repeat, head, exit = term
+        raise Unsupported, 'the end of an iteration out of it' unless ctx.last&.first == repeat
+
+        min, _, checks_empty = @ir.repeats[repeat]
+        k = ctx.last[1]
+        outer = ctx[0...-1]
+        nxt = head_state(@ir.blocks[head].term, outer, k + 1)
+        return nxt unless checks_empty && k >= min
+
+        new_state(:loop_end, depth(outer), nxt, block_state(exit, outer))
+      end
+
+      # The depth of the repetitions that check their iterations in `ctx`.
+      def depth(ctx) = ctx.count { |repeat, _| @ir.repeats[repeat][2] }
+
+      # The NFA without LOOP_ENTER and LOOP_END: each state reached with the
+      # least depth `fresh` of the iterations that began since the last
+      # character (nil for none) is a copy. LOOP_ENTER sets it, and LOOP_END
+      # ends the repetition if its iteration began since then.
+      def unfold_loops(states, start)
+        index = {}
+        out = []
+        queue = []
+        copy = lambda do |s, fresh|
+          index[[s, fresh]] ||= begin
+            raise Unsupported, 'too many states' if out.size >= MAX_STATES
+
+            out << nil
+            queue << [s, fresh, out.size - 1]
+            out.size - 1
+          end
+        end
+        root = copy.call(start, nil)
+        until queue.empty?
+          s, fresh, at = queue.shift
+          op, arg, nxt, alt = states[s]
+          out[at] =
+            case op
+            when :code, :set then [op, arg, copy.call(nxt, nil), 0]
+            when :split then [op, 0, copy.call(nxt, fresh), copy.call(alt, fresh)]
+            when :loop_enter then [:goto, 0, copy.call(nxt, fresh && fresh <= arg ? fresh : arg), 0]
+            when :loop_end
+              if fresh && fresh <= arg
+                [:goto, 0, copy.call(alt, fresh < arg ? fresh : nil), 0]
+              else
+                [:goto, 0, copy.call(nxt, nil), 0]
+              end
+            when :match, :fail then [op, 0, 0, 0]
+            else [op, arg, copy.call(nxt, fresh), 0]
+            end
+        end
+        compact(out, [root])
+      end
+
+      # The states reachable from `roots`, renumbered from them, with the
+      # states that only go on (GOTO) skipped: `[states, *roots]`.
+      def compact(states, roots)
+        target = lambda do |i|
+          seen = {}
+          while states[i][0] == :goto
+            raise Unsupported, 'a loop of no state' if seen[i]
+
+            seen[i] = true
+            i = states[i][2]
+          end
+          i
+        end
+        index = {}
+        order = []
+        queue = roots.map { target.call(it) }
+        until queue.empty?
+          i = queue.shift
+          next if index.key?(i)
+
+          index[i] = order.size
+          order << i
+          successors(states[i]).each { queue << target.call(it) }
+        end
+        out = order.map do |i|
+          op, arg, nxt, alt = states[i]
+          succ = successors(states[i])
+          [op, arg, succ.empty? ? 0 : index.fetch(target.call(nxt)), succ.size == 2 ? index.fetch(target.call(alt)) : 0]
+        end
+        [out, *roots.map { index.fetch(target.call(it)) }]
+      end
+
+      def successors(state)
+        case state[0]
+        when :split, :loop_end then [state[2], state[3]]
+        when :match, :fail then []
+        else [state[2]]
+        end
+      end
+
+      # The reverse NFA: at each state, a choice of the ways the matching came
+      # to it (from the state before it, read backward if it reads a
+      # character), and the match at the start; from a choice of the matches.
+      def reverse(states, start)
+        preds = Array.new(states.size) { [] }
+        states.each_with_index { |state, i| successors(state).each { preds[it] << i } }
+        @states = Array.new(states.size) { [:goto, 0, 0, 0] }
+        states.each_index do |y|
+          ways = preds[y].uniq.map do |x|
+            op, arg, = states[x]
+            CHECKS.include?(op) ? new_state(op, arg, x) : x
+          end
+          ways << new_state(:match) if y == start
+          @states[y][2] = ways.empty? ? new_state(:fail) : choices(ways)
+        end
+        matches = states.each_index.select { states[it][0] == :match }
+        root = matches.empty? ? new_state(:fail) : choices(matches)
+        compact(@states, [root])
+      end
+    end
+  end
+end

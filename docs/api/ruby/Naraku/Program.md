@@ -36,7 +36,7 @@ Defined in `ext/naraku/engine.c`.
 ### `.new`
 
 ```ruby
-new(enc, insns, strs, fold_strs, folds, sets, group_lists, repeats, num_atomics, num_looks, num_absences, num_captures, memo, prefilter)
+new(enc, insns, strs, fold_strs, folds, sets, group_lists, repeats, num_atomics, num_looks, num_absences, num_captures, memo, prefilter, nfa)
 ```
 
 (No description.)
@@ -54,6 +54,16 @@ encoding
 (No description.)
 
 Defined in `ext/naraku/engine.c` (`program_encoding`).
+
+### `#engine=`
+
+```ruby
+engine=(engine)
+```
+
+(No description.)
+
+Defined in `ext/naraku/engine.c` (`program_set_engine`).
 
 ### `#linear_time?`
 
@@ -75,6 +85,16 @@ The match of the bytes of `string` from the byte `pos` exactly, as `search`
 gives it, or `nil`.
 
 Defined in `ext/naraku/engine.c` (`program_match_at`).
+
+### `#nfa?`
+
+```ruby
+nfa?
+```
+
+(No description.)
+
+Defined in `ext/naraku/engine.c` (`program_nfa_p`).
 
 ### `#num_captures`
 
@@ -119,6 +139,8 @@ Defined in `ext/naraku/engine.c` (`program_search_again`).
 - `PREFILTER_NO_BOUND`
 - `.new`
 - `#encoding`
+- `#engine=`
 - `#linear_time?`
+- `#nfa?`
 - `#num_captures`
 

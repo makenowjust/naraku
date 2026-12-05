@@ -92,6 +92,13 @@ module Naraku
       @programs.each_value { it.memo_mode = mode }
     end
 
+    # How the matchings run (`Program#engine=`): `:auto` by default, `:pike`
+    # for the tests.
+    def engine=(engine) # :nodoc:
+      @engine = engine
+      @programs.each_value { it.engine = engine }
+    end
+
     # The program for `enc` (for the tests).
     def program(enc = @enc) = @programs[enc] ||= compile(enc) # :nodoc:
 
@@ -178,6 +185,7 @@ module Naraku
     def compile(enc)
       prog = Compiler.compile(@parser, @tree, enc, optimize: @optimize)
       prog.memo_mode = @memo_mode if @memo_mode
+      prog.engine = @engine if @engine
       prog
     end
 

@@ -284,6 +284,76 @@ typedef struct {
 } ink_prefilter_t;
 
 /**
+ * The kinds of the states of an NFA (`ink_nfa_state_t`). A state reads a
+ * character and goes on to `next` after it, checks the position and goes on
+ * to `next`, or goes on to `next` and then (at a lower priority) to `alt`.
+ */
+typedef enum {
+  /** Reads a valid character of the code `arg`. */
+  INK_NFA_CODE,
+  /** Reads a character of the set `arg` (an invalid one as the code 0). */
+  INK_NFA_SET,
+  /** Goes on to `next`, then to `alt`. */
+  INK_NFA_SPLIT,
+  /** The assertions of the instructions of the same names. */
+  INK_NFA_BEGIN_LINE,
+  INK_NFA_END_LINE,
+  INK_NFA_BEGIN_STRING,
+  INK_NFA_END_STRING,
+  INK_NFA_END_STRING_LOOSE,
+  INK_NFA_BEGIN_MATCHING,
+  /** The same, with the set `arg` of the word characters. */
+  INK_NFA_WORD_BOUNDARY,
+  INK_NFA_NOT_WORD_BOUNDARY,
+  /** The same, with the table of the string `arg` (`INK_PEEK_SIZE` bytes). */
+  INK_NFA_PEEK,
+  /**
+   * Records the position in the slot `arg` of the groups: the beginning of
+   * the group `arg / 2`, or its end if `arg` is odd (`\K` records it in the
+   * slot 0).
+   */
+  INK_NFA_SAVE,
+  /** A match. */
+  INK_NFA_MATCH,
+  /** Goes nowhere. */
+  INK_NFA_FAIL,
+  INK_NFA_OP_COUNT,
+} ink_nfa_op_t;
+
+/** A state of an NFA. */
+typedef struct {
+  /** `ink_nfa_op_t`. */
+  uint32_t op;
+  uint32_t arg;
+  uint32_t next;
+  uint32_t alt;
+} ink_nfa_state_t;
+
+/**
+ * An NFA of a pattern, for the matchings that do not backtrack: the states,
+ * where a matching begins (`start`), and where a search begins
+ * (`search_start`, a lazy loop over the characters before `start`). The
+ * matching by the NFA is that of the program: it takes the paths in the order
+ * of the priority, the same as the virtual machine takes them. It has no state
+ * for a construction that would need more than the position and the
+ * characters around it (a lookaround, an atomic group, a back reference, ...),
+ * and a repetition that checks whether its iterations are empty is expanded,
+ * so that an empty iteration ends it: the compiler makes no NFA for a pattern
+ * of such a construction.
+ *
+ * The reverse NFA of a program reads its matches backward, from their ends
+ * to their beginnings (`start`; `search_start` is not used): the paths of
+ * the NFA reversed, without their records of the groups.
+ */
+typedef struct {
+  const ink_nfa_state_t* states;
+  /** The number of the states (0 for none). */
+  size_t num_states;
+  uint32_t start;
+  uint32_t search_start;
+} ink_nfa_t;
+
+/**
  * The parts of a program, in the arrays of the caller. The sets are given by
  * their ranges, and the case foldings by their modes (their `ascii` is not
  * read).
@@ -325,6 +395,9 @@ typedef struct {
    */
   bool memo_backward;
   ink_prefilter_t prefilter;
+  /** The NFA and the reverse NFA (none with no states). */
+  ink_nfa_t nfa;
+  ink_nfa_t reverse_nfa;
 } ink_program_desc_t;
 
 /** The value of `memo_of_pc` of a program for an instruction that is not a memo point. */
@@ -424,6 +497,8 @@ typedef struct ink_program {
    * by the prefilter.
    */
   uint8_t search_next;
+  ink_nfa_t nfa;
+  ink_nfa_t reverse_nfa;
   /** The size of the block of the program (with its arrays). */
   size_t size;
 } ink_program_t;
@@ -502,6 +577,29 @@ typedef enum {
 
 /** Sets when the matchings by the state use the memo table (`INK_MEMO_AUTO` by default). */
 void ink_matching_state_set_memo_mode(ink_matching_state_t* state, ink_memo_mode_t mode);
+
+/** How the matchings by a state run. */
+typedef enum {
+  /** As the program is best run (by the virtual machine for now). */
+  INK_ENGINE_AUTO,
+  /** By the virtual machine. */
+  INK_ENGINE_BACKTRACK,
+  /**
+   * By the NFA of the program, as the Pike VM (for the tests): with the
+   * threads of all the paths at each position, in the order of their
+   * priority. A program without an NFA is run by the virtual machine.
+   */
+  INK_ENGINE_PIKE,
+} ink_engine_t;
+
+/** Sets how the matchings by the state run (`INK_ENGINE_AUTO` by default). */
+void ink_matching_state_set_engine(ink_matching_state_t* state, ink_engine_t engine);
+
+/** Whether the program has an NFA. */
+bool ink_program_has_nfa(const ink_program_t* prog);
+
+/** The name of the kind `op` of the states of an NFA (`"code"`, ...), or NULL. */
+const char* ink_nfa_op_name(size_t op);
 
 /** The value of an end of a group that is not set. */
 #define INK_UNSET SIZE_MAX

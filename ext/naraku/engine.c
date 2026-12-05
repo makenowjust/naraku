@@ -83,9 +83,19 @@ static const uint32_t* codes_of(VALUE arys, VALUE keep) {
   return codes;
 }
 
+// The states of an NFA from their kinds, arguments and next states in a row.
+static void nfa_states_of(VALUE values, ink_nfa_state_t* states, size_t n) {
+  for (size_t i = 0; i < n; i++) {
+    states[i].op = to_u32(RARRAY_AREF(values, (long)(4 * i)));
+    states[i].arg = to_u32(RARRAY_AREF(values, (long)(4 * i + 1)));
+    states[i].next = to_u32(RARRAY_AREF(values, (long)(4 * i + 2)));
+    states[i].alt = to_u32(RARRAY_AREF(values, (long)(4 * i + 3)));
+  }
+}
+
 // `Naraku::Program.new(enc, insns, strs, fold_strs, folds, sets, group_lists,
 // repeats, num_atomics, num_looks, num_absences, num_captures, memo,
-// prefilter)`: `insns` is the opcodes and the three operands of each
+// prefilter, nfa)`: `insns` is the opcodes and the three operands of each
 // instruction in a row, `strs` the strings
 // (Strings), `fold_strs` the codes of the strings after the case folding
 // (Arrays), `folds` the case foldings (`[charset mode, mode, locale]`, as the
@@ -100,7 +110,10 @@ static const uint32_t* codes_of(VALUE arys, VALUE keep) {
 // each part in a row, whether the memo table is kept, and whether a point is
 // in a lookbehind, and `prefilter` the fields of the prefilter
 // (`ink_prefilter_t`) in turn: `[kind, str, offset, min_distance,
-// max_distance, flags, head, min_len, max_to_end]`.
+// max_distance, flags, head, min_len, max_to_end]`, and `nfa` the NFA and
+// the reverse NFA, or `nil` for none: `[states, start, search_start,
+// reverse_states, reverse_start]`, each state the kind, the argument, the
+// next state and the other one in a row (no reverse states for none).
 static VALUE program_initialize(
   VALUE self,
   VALUE enc,
@@ -116,7 +129,8 @@ static VALUE program_initialize(
   VALUE num_absences,
   VALUE num_captures,
   VALUE memo,
-  VALUE prefilter
+  VALUE prefilter,
+  VALUE nfa
 ) {
   program_t* data = (program_t*)rb_check_typeddata(self, &program_type);
   if (data->prog != NULL) {
@@ -132,6 +146,21 @@ static VALUE program_initialize(
   Check_Type(repeats, T_ARRAY);
   Check_Type(memo, T_ARRAY);
   Check_Type(prefilter, T_ARRAY);
+  VALUE nfa_states = Qnil;
+  VALUE reverse_states = Qnil;
+  if (!NIL_P(nfa)) {
+    Check_Type(nfa, T_ARRAY);
+    if (RARRAY_LEN(nfa) != 5) {
+      rb_raise(rb_eArgError, "the NFA is [states, start, search_start, reverse_states, reverse_start]");
+    }
+    nfa_states = RARRAY_AREF(nfa, 0);
+    reverse_states = RARRAY_AREF(nfa, 3);
+    Check_Type(nfa_states, T_ARRAY);
+    Check_Type(reverse_states, T_ARRAY);
+    if (RARRAY_LEN(nfa_states) % 4 != 0 || RARRAY_LEN(reverse_states) % 4 != 0) {
+      rb_raise(rb_eArgError, "the states of the NFA are cut");
+    }
+  }
   if (RARRAY_LEN(prefilter) != 9) {
     rb_raise(
       rb_eArgError, "the prefilter is [kind, str, offset, min_distance, max_distance, flags, head, min_len, max_to_end]"
@@ -170,6 +199,11 @@ static VALUE program_initialize(
   ink_repeat_t* repeat_buf = ALLOCV_N(ink_repeat_t, repeats_v, num_repeats);
   ink_memo_point_t* memo_point_buf = ALLOCV_N(ink_memo_point_t, memo_points_v, num_memo_points);
   ink_memo_ctx_t* memo_ctx_buf = ALLOCV_N(ink_memo_ctx_t, memo_ctxs_v, num_memo_ctxs);
+  size_t num_nfa_states = NIL_P(nfa) ? 0 : (size_t)RARRAY_LEN(nfa_states) / 4;
+  size_t num_reverse_states = NIL_P(nfa) ? 0 : (size_t)RARRAY_LEN(reverse_states) / 4;
+  VALUE nfa_v, reverse_v;
+  ink_nfa_state_t* nfa_buf = ALLOCV_N(ink_nfa_state_t, nfa_v, num_nfa_states);
+  ink_nfa_state_t* reverse_buf = ALLOCV_N(ink_nfa_state_t, reverse_v, num_reverse_states);
   // The codes of the strings after the case folding, the numbers of the
   // lists of groups and the ranges of the sets, in Strings kept alive on the
   // stack.
@@ -244,6 +278,8 @@ static VALUE program_initialize(
     memo_ctx_buf[i].index = to_u32(RARRAY_AREF(memo_ctxs, (long)(3 * i + 1)));
     memo_ctx_buf[i].radix = to_u32(RARRAY_AREF(memo_ctxs, (long)(3 * i + 2)));
   }
+  nfa_states_of(nfa_states, nfa_buf, num_nfa_states);
+  nfa_states_of(reverse_states, reverse_buf, num_reverse_states);
 
   ink_program_desc_t desc = {
     .insns = insn_buf,
@@ -282,6 +318,20 @@ static VALUE program_initialize(
         .min_len = to_u32(RARRAY_AREF(prefilter, 7)),
         .max_to_end = to_u32(RARRAY_AREF(prefilter, 8)),
       },
+    .nfa =
+      {
+        .states = nfa_buf,
+        .num_states = num_nfa_states,
+        .start = NIL_P(nfa) ? 0 : to_u32(RARRAY_AREF(nfa, 1)),
+        .search_start = NIL_P(nfa) ? 0 : to_u32(RARRAY_AREF(nfa, 2)),
+      },
+    .reverse_nfa =
+      {
+        .states = reverse_buf,
+        .num_states = num_reverse_states,
+        .start = NIL_P(nfa) ? 0 : to_u32(RARRAY_AREF(nfa, 4)),
+        .search_start = NIL_P(nfa) ? 0 : to_u32(RARRAY_AREF(nfa, 4)),
+      },
   };
   ink_program_t* prog;
   nk_error_t err = ink_program_new(encoding, &desc, &prog);
@@ -294,6 +344,8 @@ static VALUE program_initialize(
   ALLOCV_END(repeats_v);
   ALLOCV_END(memo_points_v);
   ALLOCV_END(memo_ctxs_v);
+  ALLOCV_END(nfa_v);
+  ALLOCV_END(reverse_v);
   RB_GC_GUARD(strs);
   RB_GC_GUARD(ranges_strs);
   if (err != NK_SUCCESS) {
@@ -419,6 +471,28 @@ static VALUE program_set_memo_mode(VALUE self, VALUE mode) {
   return mode;
 }
 
+// `Naraku::Program#engine = engine`: how the matchings run, `:auto` (by
+// default), `:backtrack` or `:pike` (for the tests; by the virtual machine
+// if the program has no NFA).
+static VALUE program_set_engine(VALUE self, VALUE engine) {
+  program_t* data = program_get(self);
+  ID id = rb_sym2id(engine);
+  if (id == rb_intern("auto")) {
+    ink_matching_state_set_engine(data->state, INK_ENGINE_AUTO);
+  } else if (id == rb_intern("backtrack")) {
+    ink_matching_state_set_engine(data->state, INK_ENGINE_BACKTRACK);
+  } else if (id == rb_intern("pike")) {
+    ink_matching_state_set_engine(data->state, INK_ENGINE_PIKE);
+  } else {
+    rb_raise(rb_eArgError, "unknown engine: %" PRIsVALUE, engine);
+  }
+  return engine;
+}
+
+static VALUE program_nfa_p(VALUE self) {
+  return ink_program_has_nfa(program_get(self)->prog) ? Qtrue : Qfalse;
+}
+
 static VALUE program_num_captures(VALUE self) {
   return SIZET2NUM(ink_program_num_captures(program_get(self)->prog));
 }
@@ -429,6 +503,15 @@ static VALUE program_linear_time_p(VALUE self) {
 
 static VALUE program_encoding(VALUE self) {
   return program_get(self)->enc;
+}
+
+// The names of the kinds of the states of an NFA (`ink_nfa_op_t`).
+static VALUE nfa_ops_table(void) {
+  VALUE table = rb_ary_new_capa(INK_NFA_OP_COUNT);
+  for (size_t op = 0; op < INK_NFA_OP_COUNT; op++) {
+    rb_ary_push(table, ID2SYM(rb_intern(ink_nfa_op_name(op))));
+  }
+  return rb_ary_freeze(table);
 }
 
 // `[[name, [kind, ...]], ...]` by the opcodes.
@@ -455,15 +538,19 @@ void Init_naraku_engine(void) {
    */
   naraku_cProgram = rb_define_class_under(rb_mNaraku, "Program", rb_cObject);
   rb_define_alloc_func(naraku_cProgram, program_alloc);
-  rb_define_method(naraku_cProgram, "initialize", program_initialize, 14);
+  rb_define_method(naraku_cProgram, "initialize", program_initialize, 15);
   rb_define_method(naraku_cProgram, "memo_mode=", program_set_memo_mode, 1);
   rb_define_method(naraku_cProgram, "search", program_search, 3);
   rb_define_method(naraku_cProgram, "search_again", program_search_again, 3);
   rb_define_method(naraku_cProgram, "match_at", program_match_at, 3);
+  rb_define_method(naraku_cProgram, "engine=", program_set_engine, 1);
+  rb_define_method(naraku_cProgram, "nfa?", program_nfa_p, 0);
   rb_define_method(naraku_cProgram, "num_captures", program_num_captures, 0);
   rb_define_method(naraku_cProgram, "linear_time?", program_linear_time_p, 0);
   rb_define_method(naraku_cProgram, "encoding", program_encoding, 0);
   rb_define_const(naraku_cProgram, "INSNS", insns_table());
+  /* :nodoc: */
+  rb_define_const(naraku_cProgram, "NFA_OPS", nfa_ops_table());
   // The kinds of the prefilters (`ink_prefilter_kind_t`).
   /* :nodoc: */
   rb_define_const(naraku_cProgram, "PREFILTER_NONE", UINT2NUM(INK_PREFILTER_NONE));

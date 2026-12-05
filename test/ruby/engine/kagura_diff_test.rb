@@ -7,7 +7,8 @@ require_relative '../../../kagura/lib/kagura'
 # Compares the matching of Naraku with Kagura, the reference implementation,
 # on random patterns of the constructions the compiler has, and random
 # strings: the search from each position, and the successive matches, with
-# the program compiled with the optimizations and without them.
+# the program compiled with the optimizations and without them, and by the
+# NFA of the program (the Pike VM) if it has one.
 #
 # `NARAKU_DIFF_COUNT` is the number of the patterns (by default 300), and
 # `NARAKU_DIFF_SEED` the seed of the random numbers.
@@ -164,7 +165,13 @@ class EngineKaguraDiffTest < Minitest::Test
     end
 
     narakus.each { it.memo_mode = memo_mode }
-    strings.zip(expected).each { |string, results| compare_on(source, narakus, string, results, memo_mode) }
+    runs = narakus.zip(%w[optimized unoptimized])
+    by_nfa = Naraku::Regexp.new(source.b, UTF_8)
+    if by_nfa.program.nfa?
+      by_nfa.engine = :pike
+      runs << [by_nfa, 'by the NFA']
+    end
+    strings.zip(expected).each { |string, results| compare_on(source, runs, string, results, memo_mode) }
   end
 
   # The results of Kagura on each string (the searches from each boundary,
@@ -181,17 +188,19 @@ class EngineKaguraDiffTest < Minitest::Test
     nil
   end
 
-  def compare_on(source, narakus, string, results, memo_mode)
+  # Compares the searches and the matches of each of `runs` (`[regexp,
+  # kind]`) with the results of Kagura.
+  def compare_on(source, runs, string, results, memo_mode)
     bytes = string.b
     searches, matches = results
     searches.each do |start, expected|
-      narakus.zip(%w[optimized unoptimized]).each do |naraku, kind|
+      runs.each do |naraku, kind|
         actual = naraku.search(bytes, UTF_8, start)&.to_a
         # In arrays, as either may be nil.
         assert_equal [expected], [actual], "/#{source}/ =~ #{string.inspect} at #{start} (memo #{memo_mode}, #{kind})"
       end
     end
-    narakus.zip(%w[optimized unoptimized]).each do |naraku, kind|
+    runs.each do |naraku, kind|
       actual = naraku.matches(bytes, UTF_8).map(&:to_a)
       assert_equal matches, actual, "the matches of /#{source}/ in #{string.inspect} (memo #{memo_mode}, #{kind})"
     end
