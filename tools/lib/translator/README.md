@@ -372,3 +372,80 @@ Strings, `nil`, Ranges, `rescue` and `ensure`, `&.`, splats, optional
 parameters, and keywords but those of the functions of the prelude, the
 numbered parameters (`_1`; `it` is in the subset), `begin ... end while`, and
 a recursion.
+
+## Plan
+
+The rest of the compiler, by module: what it uses that the subset does not
+have yet, and the modules and the C it depends on.
+
+| Module (lines) | Out of the subset | Depends on |
+|----------------|-------------------|------------|
+| `case_folds.rb` | translated | the encoding (prelude) |
+| `ir.rb` (246) | the operations and the terms as Arrays of a Symbol and its operands; `Block` and `Region` with a `data` of several types; interning by contents (Hashes of Strings and of codes); `nil` terms; `dump` (Strings) | — |
+| `nullable.rb` (63) | a recursion on the tree; a Hash as a set | the tree of the parser |
+| `inlined_calls.rb` (108) | Hashes by identity; sets of bits as Integers wider than 64 bits (`1 << index`); a recursion; `map`, `sum`, `reduce`, `uniq` | the tree |
+| `recursion_at_same_position.rb` (199) | Data (`Reading`, `Edge`); a recursion with blocks; `group_by`, `min_by`; Hashes of `[num, dir]` | Nullable, the tree |
+| `names.rb` (148) | Strings; `rescue` of `Naraku::Error` by its message; constants made by lookups; `@errors.raise_at` | the encoding, the tree |
+| `char_sets.rb` (178) | a recursion (`of_expr`); a Hash as a cache | Names, CaseFolds, CodeRanges, the encoding (`prop_ranges` gives Ranges) |
+| `class_set.rb` (`Reader`) | a recursion on the tree | the tree, Names, CharSets, CaseFolds |
+| `alphabet.rb` (114) | Hashes of Arrays; `uniq`, `slice_when`, `flatten`; `nil` returned; `getbyte` | IR (`sets`, `strs`), the states of the automaton (`[op, arg, nxt, alt]`, the operations of the NFA of the engine) |
+| `first_bytes.rb` (204) | sets of 257 bits as Integers; Hashes as caches | IR, CaseFolds, the encoding (`scheme`, `ascii_compatible?`) |
+| `lengths.rb` (449) | integers or `nil`; a heap of Arrays compared by `<=>`; many methods with blocks | IR, FirstBytes, the encoding (`min_len`, `max_len`, `unfold`, `fold`, `encode_with_status`) |
+| `automaton.rb` (369) | the exception `Unsupported` raised and rescued; lambdas; Hashes of tuples | IR, Alphabet, the encoding |
+| `prefilter.rb` (756) | floats (`Math.log2`); sets of 256 bits; Strings, `pack` | Lengths, FirstBytes |
+| `memo_locations.rb` (384) | sets of bits of the groups as Integers; Hashes | IR |
+| `lowering.rb` (454) | `emit(*op)`; `pack` | MemoLocations, FirstBytes, Prefilter, Automaton |
+| `tree_rewrites.rb` (71) | `pack`, `merge`, `dig`, `nil` | Builder |
+| `builder.rb` (712) | most: lambdas, the tree, Strings | all |
+
+The order, from the leaves, with what the translator needs for each batch:
+
+1. CaseFolds (done): the prelude (the encoding, `CaseFold`, the charset),
+   Hashes and Sets of keys by contents, `h[k] ||= v`, array literals, `==` of
+   Arrays, `with`, `freeze`.
+2. The IR as typed values, once the work on `lowering.rb` and
+   `memo_locations.rb` that runs now is merged (this rewrites them): the
+   representation of the operations (a decision, below), and Strings as
+   bytes (`Array[u8]`). Then Alphabet, with the operations of the NFA as an
+   enum of the engine in the prelude.
+3. Names, and the functions of the encoding that the rest calls (`min_len`,
+   `max_len`, `scheme`, `encode_with_status`, `prop_ranges` as code ranges):
+   Strings as bytes, and the errors of the names as error codes.
+4. The modules of the tree, once the way to walk it is decided (below):
+   Nullable, InlinedCalls, RecursionAtSamePosition, CharSets and
+   `ClassSet::Reader`. They need the tree of the parser in the prelude, sets
+   of bits wider than 64 (`Array[u64]`, or a type of the prelude), Data as
+   Structs, and Hashes by identity (by the index of a node).
+5. FirstBytes, Lengths and Automaton: optional values (`T?`, narrowed by
+   `nil?` and `if x`), sets of 256 bits, and the exception `Unsupported` (a
+   decision, below).
+6. Prefilter: floats (`f64`, `Math.log2`).
+7. MemoLocations and the memo of Lowering, last (after the work on them that
+   runs now): the sets of bits of the groups, and the bound of
+   `MemoLocations.keys` below.
+8. Builder, TreeRewrites and the rest of Lowering: lambdas made methods.
+
+`MemoLocations.keys` multiplies the numbers of the iterations of the counted
+repetitions, which Ruby computes as bignums and C would overflow in 64 bits
+(an assertion is not enough: a pattern reaches it). When it is translated, the
+Ruby stops multiplying once the product passes `MAX_KEYS_OF_LOCATION` (it
+returns a number above it), as a location with more keys is not memoized:
+`memo_locations.rb` compares it with that limit, and `lowering.rb` sees only
+the locations within it.
+
+The decisions that the next batches need:
+
+- The operations of the IR. (A) Keep the Arrays of a Symbol and its operands,
+  typed by a union of tuples in RBS and narrowed by `case op[0]`: no change to
+  the modules that read them. (B) A Data (a Struct) of each kind of operation,
+  with named fields: clearer in Ruby and in C, but it rewrites all the modules
+  of the IR at once. Recommended: (B), as one batch after the merge.
+- The walk of the tree. (a) Flatten the tree into an array in pre-order, as
+  `ClassSet::Node` is, and walk it by indices: no recursion in C, and the Ruby
+  stays iterative. (b) Allow a recursion bounded by the depth of the parse,
+  with a check of the stack: the chains of quantifiers may not count toward
+  that depth. (c) Explicit stacks in the Ruby. Recommended: (a).
+- The exception `Unsupported` of the automaton. (a) `raise` and `rescue` of an
+  exception class of the compiler, translated to an error code that the
+  fallible path passes up and the `rescue` checks. (b) Results: the methods
+  return whether they gave up. Recommended: (a), which keeps the Ruby as it is.
