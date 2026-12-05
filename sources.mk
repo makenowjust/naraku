@@ -144,6 +144,7 @@ NARAKU_ENGINE_SOURCES = \
 
 NARAKU_COMPILER_SOURCES = \
 	src/compiler/encoding.c \
+	src/compiler/generated/case_folds.c \
 	src/compiler/generated/class_set.c \
 	src/compiler/generated/code_ranges.c \
 	src/compiler/runtime.c
