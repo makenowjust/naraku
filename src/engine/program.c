@@ -564,7 +564,7 @@ static bool memo_locations_valid(ink_program_t* prog) {
         groups++;
         continue;
       }
-      if (dep->kind == INK_MEMO_DEP_GROUP_EMPTY) {
+      if (dep->kind == INK_MEMO_DEP_GROUP_EMPTY || dep->kind == INK_MEMO_DEP_GROUP_SET) {
         if (dep->index > prog->num_captures || dep->radix != 2 || stride > INK_MEMO_MAX_KEYS / 2) {
           return false;
         }

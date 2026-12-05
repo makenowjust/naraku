@@ -165,6 +165,11 @@ typedef enum {
    * the position, and the iteration is there.
    */
   INK_MEMO_DEP_GROUP_EMPTY,
+  /**
+   * Whether the group `index` is set (a bit, `radix` 2): all that a
+   * condition without a level reads of it.
+   */
+  INK_MEMO_DEP_GROUP_SET,
 } ink_memo_dep_kind_t;
 
 /** The most groups that the keys of a memo location depend on. */
@@ -477,7 +482,7 @@ typedef struct {
    * group (as on that of a group set in a lookaround, which the check of an
    * empty iteration compares, e.g., `(?=(a))*`), and the program has no
    * construction that the memoization does not cover (a back reference, a
-   * call, an absence operator, a condition). Then
+   * call, an absence operator, a condition with a level). Then
    * `NK_MEMO_TABLE_STRATEGY_AUTO` keeps all the records of the memo table
    * (see `nk_memo_table_strategy_t`).
    */

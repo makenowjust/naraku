@@ -82,9 +82,17 @@ module Naraku
     #   the groups when the iterations began: the location is not memoized
     #   while the iteration (or, at its head, the previous one) began at the
     #   position.
-    # - The values of the groups that the back references and the conditions
-    #   after the location read (where a group is entered, when it is not
-    #   set: the value it gets at its end).
+    # - The values of the groups that the back references after the location
+    #   read (where a group is entered, when it is not set: the value it gets
+    #   at its end).
+    # - Whether each group that the conditions (without a level) after the
+    #   location test is set (`GROUP_SET`), if the keys do not depend on its
+    #   value: a condition reads only that, and a group is set at a condition
+    #   as it was at the location unless the matching from the location
+    #   entered it, which then tells whether it is. A bit for each group, not
+    #   one for the groups of a name that a condition tests together: in one
+    #   of them, entered (not set), the condition tests whether the others
+    #   are, which a bit of all of them does not tell.
     #
     # The keys also depend on the groups that the checks of the empty
     # iterations after the location may compare: those that an iteration may
@@ -134,10 +142,11 @@ module Naraku
       GROUP = 4
       REMAINING = 5
       GROUP_EMPTY = 6
+      GROUP_SET = 7
 
       # The kinds of the dependencies that make the keys of a location `radix`
       # times as many: the number of the iterations, and the bits (`radix` 2).
-      RADIX_KINDS = [COUNT, GROUP_EMPTY].freeze
+      RADIX_KINDS = [COUNT, GROUP_EMPTY, GROUP_SET].freeze
 
       # The operations that set a group.
       CAPTURES = %i[capture_begin capture_end capture_end_back].freeze
@@ -219,6 +228,7 @@ module Naraku
         return {} if @ir.num_shortest_matches.positive? || reads_levels?
 
         reads = groups_read
+        tested = groups_tested
         compared = groups_compared
         forward = groups_set_forward
         places.each_key.with_object({}) do |i, result|
@@ -233,6 +243,7 @@ module Naraku
 
           deps = location[0]
           deps.concat(numbers_of(compared[i] & forward & ~values).map { [GROUP_EMPTY, it, 2] })
+          deps.concat(numbers_of(tested[i] & ~values).map { [GROUP_SET, it, 2] })
           count_left(deps, head) if location[1].nil? && groups.empty? && deps.none? { it[0] == ATOMIC }
           next unless MemoLocations.keys(deps, location[1], @ir.repeats) <= MAX_KEYS_OF_LOCATION
 
@@ -319,16 +330,22 @@ module Naraku
         end
       end
 
-      # The groups that the matching from each block may read, as the bits of
-      # an integer: those of the back references and the conditions of the
-      # blocks it may go to.
+      # The groups whose values the matching from each block may read, as the
+      # bits of an integer: those of the back references of the blocks it may
+      # go to.
       def groups_read
         reach(@ir.blocks.map do |block|
-          bits = block.ops.reduce(0) do |acc, op|
+          block.ops.reduce(0) do |acc, op|
             BACK_REFS.include?(op[0]) ? @ir.group_lists[op[1]].reduce(acc) { |a, n| a | (1 << n) } : acc
           end
-          block.term[0] == :if_set ? bits | (1 << block.term[1]) : bits
         end)
+      end
+
+      # The groups that the matching from each block may test whether they are
+      # set, as the bits of an integer: those of the conditions (without a
+      # level) of the blocks it may go to.
+      def groups_tested
+        reach(@ir.blocks.map { it.term[0] == :if_set ? 1 << it.term[1] : 0 })
       end
 
       # The groups that the checks of the empty iterations after each block may

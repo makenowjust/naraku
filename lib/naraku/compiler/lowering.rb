@@ -19,10 +19,10 @@ module Naraku
       MAX_MEMO_KEYS = (1 << 32) - 1
 
       # The default of the most keys of the memo locations for each position
-      # of a program that takes a linear time (a limit of compiling, to be in
-      # `nk_pattern_limits_t` with the compiler in C): 64 bytes of the memo
-      # table for each byte of the string. A key is a bit for each position
-      # (see `MemoLocations.keys`).
+      # of a program memoized so that `linear_time?` is true (a limit of
+      # compiling, to be in `nk_pattern_limits_t` with the compiler in C): 64
+      # bytes of the memo table for each byte of the string. A key is a bit
+      # for each position (see `MemoLocations.keys`).
       DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR = 512
 
       # The table of a choice where each branch may succeed from each byte.
@@ -95,15 +95,17 @@ module Naraku
       # `Naraku::Program.new`). The locations beyond the most keys of a
       # program are not memoized.
       #
-      # The memo table makes the matchings by the program take a linear time
-      # (its `linear_time?`) if each memo location (see `MemoLocations`) is
-      # memoized, and its keys depend on no groups, the keys of all the
-      # locations are at most `max_linear_memo_keys_per_char`, and the pattern
-      # has no call, absence operator, back reference nor condition. A
-      # location skipped while the iteration of a repetition began at the
-      # position is reached from a key of the head of the repetition (after an
-      # iteration that was not empty) a number of times bounded by the
-      # pattern: the empty iterations in a row are.
+      # The compiler memoizes the program so that `linear_time?` is true if each
+      # memo location (see `MemoLocations`) is memoized, and its keys depend on
+      # the values of no groups (a bit of a group doubles the keys of the
+      # location), the keys of all the locations are at most
+      # `max_linear_memo_keys_per_char`, and the pattern has no call, absence
+      # operator, back reference nor condition with a level (a condition without
+      # one reads whether a group is set, a bit). A location skipped while the
+      # iteration of a repetition began at the position is reached from a key of
+      # the head of the repetition (after an iteration that was not empty) a
+      # number of times bounded by the pattern: the empty iterations in a row
+      # are.
       #
       # The limit is of the memory: the keys are the bits of a position in
       # the memo table. A dependency on the iterations left takes the bits of
@@ -137,10 +139,10 @@ module Naraku
       private
 
       # Whether the pattern has no call, absence operator, back reference nor
-      # condition.
+      # condition with a level.
       def linear_constructs?
         @ir.blocks.none? do |block|
-          %i[call shortest_match if_set if_set_level].include?(block.term[0]) ||
+          %i[call shortest_match if_set_level].include?(block.term[0]) ||
             block.ops.any? { it[0].start_with?('back_ref') }
         end
       end

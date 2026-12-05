@@ -220,6 +220,60 @@ class EngineMemoTest < Minitest::Test
     end
   end
 
+  # A condition without a level reads whether a group is set: the keys
+  # depend on a bit for each group it tests (if not on its value), as it was
+  # at the location, unless the matching from the location entered the group
+  # before the condition. A bit for each group of a name: in
+  # `(?<n>c(?(<n>)x|y))`, entered, the condition tests whether one of the
+  # other groups of the name is set, and in the second iteration on "cycx",
+  # the first one set the group 2 (not the group 1, which the matching tried
+  # first).
+  CONDITIONS = {
+    '(a)?(?(1)b|c)' => %w[ab ac b c],
+    '\A(?:(a)|a)*(?(1)b|c)' => %w[aab aac ab c],
+    '\A(a)?(?:(?(1)a|a)|a)*b' => %w[aab aaa b],
+    '\A(?:(?(1)a|b)(a)?)*c' => %w[bac baac bc babac c],
+    '\A(?:(?<n>c(?(<n>)x|y))|(?<n>cy)|(?<n>b))*\z' => %w[cycx cy cxcy bcx],
+    '\A(?:()|b)*(?(1)c|d)' => %w[c d bc bd],
+    '(?=(a)?)(?:(?(1)a|b)|c)*d' => %w[aad bbd ad cd],
+    '\A(?:(?=(a))|b?)*(?(1)a|c)' => %w[a ba bc c],
+    '\A(?:(a)|b)(?:(?(1)c|d)|e)*f' => %w[acef bdef acdf bcf],
+    '\A(?:(a)?(?:b|bb)(?(1)c|d))*e' => %w[abce bde abbcbde abbde],
+  }.freeze
+
+  def test_conditions
+    CONDITIONS.each do |source, strings|
+      VARIANTS.each_value do |optimize|
+        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        strings.each do |string|
+          expected = search(regexp, string, :never)
+          assert_equal expected, search(regexp, string, :always), "#{source} on #{string.inspect}, always"
+          assert_equal expected, search(regexp, string, :auto), "#{source} on #{string.inspect}, auto"
+        end
+      end
+    end
+    regexp = Naraku::Regexp.new('\A(?:(?<n>c(?(<n>)x|y))|(?<n>cy)|(?<n>b))*\z'.b, ENC)
+    assert_equal [[0, 4], [nil, [2, 4], [0, 2], nil]], search(regexp, 'cycx', :always)
+  end
+
+  # The keys depend on whether each group a condition tests is set, on its
+  # value if a back reference reads it, and on both a bit of whether it is
+  # set and one of whether it is empty if the checks of the empty iterations
+  # compare it.
+  def test_dependencies_on_the_groups_tested
+    kinds = Naraku::Compiler::MemoLocations
+    {
+      '\A(a)?(?:b|bc)(?(1)d|e)' => [[kinds::GROUP_SET, 1, 2]],
+      '\A(a)?(?:b|bc)(?(1)\1|e)' => [[kinds::GROUP, 1, 0]],
+      '\A(?:()|b)*(?(1)c|d)' => [[kinds::GROUP_EMPTY, 1, 2], [kinds::GROUP_SET, 1, 2]],
+    }.each do |source, expected|
+      VARIANTS.each_value do |optimize|
+        deps = memo_deps(source, optimize).select { [kinds::GROUP, kinds::GROUP_EMPTY, kinds::GROUP_SET].include?(it[0]) }
+        assert_equal expected.sort, deps.uniq.sort, "#{source} (optimize: #{optimize})"
+      end
+    end
+  end
+
   # A bit of a group compared doubles the keys of each location that depends
   # on it: those of a position count against the limit within which the
   # compiler memoizes a program so that `linear_time?` is true.
@@ -244,7 +298,8 @@ class EngineMemoTest < Minitest::Test
     {
       'a' => true, 'a*b' => true, '(a|b)*c' => true, '(?:a|a)*b' => true, '\A(?:(a)|b)*c' => true,
       '(?>a|ab)*c' => true, '(?=a|b)' => true, '(?=((?:a|a)*)b)' => true, '(?<=(a|b)c)d' => true,
-      '(a|)*' => true, 'a{1,100}' => true, '(a)\1' => false, '(a)?(?(1)b|c)' => false, '(?<x>a|b\g<x>c)' => false,
+      '(a|)*' => true, 'a{1,100}' => true, '(a)\1' => false, '(a)?(?(1)b|c)' => true, '(?<x>a|b\g<x>c)' => false,
+      '(?<n>a)|(?<n>b)(?(<n>)c|d)' => true, '(a)?(?(1)\1|c)' => false,
       '(?~abc)' => false, '(?:a{0,30}){0,30}' => true, '(?:a{0,45}){0,45}' => false, '(?:a|a){0,1000}' => true,
       '(?:a|ab){2,1000}c' => true,
       # The groups that the checks of the empty iterations compare: by a bit
@@ -370,7 +425,7 @@ class EngineMemoTest < Minitest::Test
   LINEAR_VISITS = [
     '\A(?:a|a)*b', '\A(?:a|aa)*b', '\A(?:a*)*b', '\A(?:(?:a|a)*)*b', '\A(?:a|a){0,1000}b', '\A(?:a|a){2,1000}b',
     '\A(?:(?>a|a)(?:a|a))*b', '\A(?=(?:a|a)*b)', '\A(?:a|a)*[ab]*c', '\A(?:aa|a)*[ab]*c', '\A(a*)*b',
-    '\A(?:(a?)|a)*b'
+    '\A(?:(a?)|a)*b', '\A(a)?(?:(?(1)a|a)|a)*b', '\A(?:(a)|a)*(?(1)b|c)', '\A(?:(a)?(?:(?(1)a|aa)|a))*b'
   ].freeze
 
   def test_linear_visits

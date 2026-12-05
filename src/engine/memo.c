@@ -659,6 +659,8 @@ ink_memo_result_t ink_memo_visit(
       if (cap[0] == INK_UNSET ? starts[dep->index] == pos : cap[0] == pos && cap[1] == pos) {
         x += prog->memo_strides[i];
       }
+    } else if (dep->kind == INK_MEMO_DEP_GROUP_SET && caps[2 * dep->index] != INK_UNSET) {
+      x += prog->memo_strides[i];
     }
   }
   uint32_t bits = prog->memo_value_bits[m];
