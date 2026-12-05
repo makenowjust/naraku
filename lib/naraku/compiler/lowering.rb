@@ -29,11 +29,14 @@ module Naraku
       ALL_WAYS = ([3] * 257).pack('C*').freeze
 
       # With `optimize: false`, each choice is pushed (no SPLIT_PEEK), and the
-      # heads of the loops are before their bodies.
-      def initialize(ir, max_linear_memo_keys_per_char: DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR, optimize: true)
+      # heads of the loops are before their bodies. `max_nfa_size` is the
+      # limit of the size of the NFA (`max_nfa_size` of `nk_pattern_limits_t`).
+      def initialize(ir, max_linear_memo_keys_per_char: DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
+                     max_nfa_size: Program::DEFAULT_MAX_NFA_SIZE, optimize: true)
         @ir = ir
         @optimize = optimize
         @max_linear_keys = max_linear_memo_keys_per_char
+        @max_nfa_size = max_nfa_size
         memo_locations = MemoLocations.new(ir)
         @memo_places = memo_locations.places
         @memo_deps = memo_locations.locations
@@ -57,6 +60,10 @@ module Naraku
         @stubs = []
       end
 
+      # Whether the program of the last `lower` has no NFA because it would be
+      # larger than its limit (see `Automaton#too_large?`).
+      def nfa_too_large? = @nfa_too_large
+
       # The prefilter that rules nothing out (see `Prefilter#to_a`).
       def no_prefilter
         no_bound = Program::PREFILTER_NO_BOUND
@@ -77,17 +84,19 @@ module Naraku
         repeats = @ir.repeats.flatten
         prefilter = @first_bytes ? Prefilter.new(@ir, enc, @first_bytes).to_a : no_prefilter
         # The NFA may add sets to the IR.
-        nfa = Automaton.new(@ir, enc).to_a
+        automaton = Automaton.new(@ir, enc, max_nfa_size: @max_nfa_size)
+        nfa = automaton.to_a
+        @nfa_too_large = automaton.too_large?
         [enc, @insns.flatten, @ir.strs, @ir.fold_strs, @ir.folds, @ir.sets.map(&:flatten), @ir.group_lists, repeats,
          @ir.num_atomics, @ir.num_looks, @ir.num_shortest_matches, @ir.num_captures, memo, prefilter, nfa]
       end
 
-      # The memo locations: `[locations, deps, keeps, backward]` (see
+      # The memo locations: `[locations, deps, linear, backward]` (see
       # `Naraku::Program.new`). The locations beyond the most keys of a
       # program are not memoized.
       #
-      # The program keeps the memo table (it takes a linear time, its
-      # `linear_time?`) if each memo location (see `MemoLocations`) is
+      # The memo table makes the matchings by the program take a linear time
+      # (its `linear_time?`) if each memo location (see `MemoLocations`) is
       # memoized, and its keys depend on no groups, the keys of all the
       # locations are at most `max_linear_memo_keys_per_char`, and the pattern
       # has no call, absence operator, back reference nor condition. A

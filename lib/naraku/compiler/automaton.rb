@@ -20,7 +20,10 @@ module Naraku
     #
     # The IR of a pattern with a construction that the NFA does not have (see
     # `ink_nfa_t`; also a repetition whose contents may set a group and match
-    # the empty string, whose check compares the groups) has none.
+    # the empty string, whose check compares the groups) has none, nor the
+    # IR of a pattern whose NFA would be larger than its limit
+    # (`max_nfa_size` of `nk_pattern_limits_t`: the states that are made,
+    # `Program::NFA_STATE_SIZE` bytes each).
     class Automaton # :nodoc:
       OPS = Program::NFA_OPS.each_with_index.to_h.freeze
 
@@ -29,24 +32,31 @@ module Naraku
       CHECKS = %i[code set begin_line end_line begin_string end_string end_string_loose begin_matching word_boundary
                   not_word_boundary peek].freeze
 
-      # The most states of an NFA (`max_dfa_nfa_size`, to be in
-      # `nk_pattern_limits_t` with the compiler in C).
-      MAX_STATES = 1 << 16
+      # The operations of the IR that the NFA has.
+      IR_OPS = %i[str set any any_but_newline str_fold assert peek word_boundary not_word_boundary capture_begin
+                  capture_end keep repeat_init].freeze
 
       # A construction that the NFA does not have.
       class Unsupported < StandardError; end
 
-      def initialize(ir, enc)
+      # The NFA would be larger than its limit.
+      class TooLarge < Unsupported; end
+
+      def initialize(ir, enc, max_nfa_size: Program::DEFAULT_MAX_NFA_SIZE)
         @ir = ir
         @enc = enc
+        @max_states = max_nfa_size / Program::NFA_STATE_SIZE
+        @too_large = false
       end
 
       # `[states, start, search_start, reverse_states, reverse_start,
       # alphabet]` (the argument of `Naraku::Program.new`), or nil if the
-      # pattern has a construction that the NFA does not have. The reverse NFA
-      # has no states if the pattern has `\G`; the alphabet is nil if it
-      # would have too many classes.
+      # pattern has a construction that the NFA does not have, or the NFA
+      # would be larger than its limit (`too_large?`). The reverse NFA has no
+      # states if the pattern has `\G` or it would be larger than the limit;
+      # the alphabet is nil if it would have too many classes.
       def to_a
+        check_constructions
         states, start = unfold_loops(*forward)
         reverse_states, reverse_start = reverse_of(states, start)
         search_start = states.size
@@ -54,19 +64,49 @@ module Naraku
         states += [[:split, 0, start, search_start + 1], [:set, any, search_start, 0]]
         alphabet = Alphabet.new(@ir, states).to_a
         [encode(states), start, search_start, encode(reverse_states || []), reverse_start || 0, alphabet]
+      rescue TooLarge
+        @too_large = true
+        nil
       rescue Unsupported
         nil
       end
 
-      # Why the pattern has no NFA, or nil.
-      def unsupported_reason
-        unfold_loops(*forward)
-        nil
-      rescue Unsupported => e
-        e.message
-      end
+      # Whether `to_a` made no NFA because it would be larger than its limit:
+      # the pattern has none of the operations and the terminators that the
+      # NFA does not have.
+      def too_large? = @too_large
 
       private
+
+      # Raises `Unsupported` if a block that the pattern reaches has an
+      # operation or a terminator that the NFA does not have, or is the head
+      # of a repetition that checks whether its iterations are empty and sets
+      # a group: before the states are made, so that such a pattern is not
+      # taken as too large.
+      def check_constructions
+        seen = {}
+        queue = [0]
+        until queue.empty?
+          block = queue.shift
+          next if seen[block]
+
+          seen[block] = true
+          @ir.blocks[block].ops.each { raise Unsupported, it[0].to_s unless IR_OPS.include?(it[0]) }
+          term = @ir.blocks[block].term
+          case term[0]
+          when :goto then queue << term[1]
+          when :split then queue.concat(term[1])
+          when :repeat
+            checks_empty = @ir.repeats[term[1]][2]
+            raise Unsupported, 'a repetition that sets a group' if checks_empty && @ir.repeat_sets_groups[term[1]]
+
+            queue.push(term[3], term[4])
+          when :repeat_end then queue.push(term[2], term[3])
+          when :match, :fail then nil
+          else raise Unsupported, term[0].to_s
+          end
+        end
+      end
 
       # The reverse NFA, or nil if the pattern has `\G` or it would have too
       # many states.
@@ -98,7 +138,7 @@ module Naraku
       end
 
       def new_state(op, arg = 0, nxt = 0, alt = 0)
-        raise Unsupported, 'too many states' if @states.size >= MAX_STATES
+        raise TooLarge if @states.size >= @max_states
 
         @states << [op, arg, nxt, alt]
         @states.size - 1
@@ -276,7 +316,7 @@ module Naraku
         queue = []
         copy = lambda do |s, fresh|
           index[[s, fresh]] ||= begin
-            raise Unsupported, 'too many states' if out.size >= MAX_STATES
+            raise TooLarge if out.size >= @max_states
 
             out << nil
             queue << [s, fresh, out.size - 1]

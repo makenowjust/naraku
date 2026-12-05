@@ -72,8 +72,14 @@ module Naraku
     #
     # `optimize: false` compiles the programs without the optimizations (for
     # the tests that compare the matchings with and without them).
-    def initialize(pattern, enc, fixed_encoding: false, no_encoding: false, optimize: true, **parser_options)
+    # `pattern_limits`, `match_limits` and `match_options` are the limits of
+    # compiling, and the limits and the options of the matchings, that the
+    # host gives to the compiler (see `Naraku::Compiler.compile`); the other
+    # options are those of the parser.
+    def initialize(pattern, enc, fixed_encoding: false, no_encoding: false, optimize: true, pattern_limits: nil,
+                   match_limits: nil, match_options: nil, **parser_options)
       @optimize = optimize
+      @compile_options = { pattern_limits:, match_limits:, match_options: }
       enc, fixed_encoding = parse(pattern.b, enc, fixed_encoding, no_encoding, parser_options)
       @num_capture_groups = @parser.num_capture_groups
       entries = @parser.capture_entries
@@ -192,7 +198,7 @@ module Naraku
     end
 
     def compile(enc)
-      prog = Compiler.compile(@parser, @tree, enc, optimize: @optimize)
+      prog = Compiler.compile(@parser, @tree, enc, optimize: @optimize, **@compile_options)
       prog.memo_mode = @memo_mode if @memo_mode
       prog.engine = @engine if @engine
       prog.dfa_cache_size = @dfa_cache_size if @dfa_cache_size

@@ -9,18 +9,6 @@ encoding (`Naraku::Compiler.compile`). Its matchings run on the bytes of a
 string by the virtual machine, which backtracks, or, when the program has
 an NFA, by the Pike VM and the DFA of the NFA.
 
-## Constants
-
-### `INSNS`
-
-```c
-rb_define_const(naraku_cProgram, "INSNS", insns_table());
-```
-
-(No description.)
-
-Defined in `ext/naraku/engine.c`.
-
 ## Instance methods
 
 ### `#dfa?`
@@ -75,6 +63,18 @@ of the fields of [`nk_match_limits_t`](../../c/naraku/limits.md#nk_match_limits_
 
 Defined in `ext/naraku/engine.c` (`program_match_limits`).
 
+### `#match_options`
+
+```ruby
+match_options -> hash
+```
+
+The options of the matchings that the program keeps, as a Hash by the names
+of the fields of [`nk_match_options_t`](../../c/naraku/match_options.md#nk_match_options_t) (the strategy of the memo table by its
+name, `:auto`, `:keep_all`, `:evict` or `:none`).
+
+Defined in `ext/naraku/engine.c` (`program_match_options`).
+
 ### `#nfa?`
 
 ```ruby
@@ -124,7 +124,6 @@ Defined in `ext/naraku/engine.c` (`program_search_again`).
 
 ## Without a description
 
-- `INSNS`
 - `#encoding`
 - `#linear_time?`
 

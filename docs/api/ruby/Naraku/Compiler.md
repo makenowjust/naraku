@@ -20,6 +20,19 @@ encodings from [`Naraku::Encoding`](Encoding.md).
 - [`Naraku::Compiler::Prefilter`](Compiler/Prefilter.md)
 - [`Naraku::Compiler::TreeRewrites`](Compiler/TreeRewrites.md)
 
+## Constants
+
+### `COMPILE_LIMITS`
+
+```ruby
+COMPILE_LIMITS = %i[max_nfa_size].freeze
+```
+
+The limits of compiling (of [`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t); the others are the
+limits of parsing, which the parser takes).
+
+Defined in `lib/naraku/compiler.rb`.
+
 ## Class methods
 
 ### `.compile`
@@ -32,17 +45,22 @@ Compiles the tree `tree` of `parser` for `enc`. An error of the pattern
 is a [`Naraku::ParseError`](ParseError.md); a construction that the compiler does not
 have yet is a `NotImplementedError`. With `optimize: false`, the
 program is made without the optimizations (for the tests that compare
-the matchings with and without them); `match_limits` is the limits of
-the matchings that the program keeps, a Hash by the names of the fields
-of [`nk_match_limits_t`](../../c/naraku/limits.md#nk_match_limits_t) (`nil` for the defaults); the other options are
-those of `Lowering.new`.
+the matchings with and without them). The host gives the limits of
+compiling (`pattern_limits`, a Hash by the names of the fields of
+[`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t) in `COMPILE_LIMITS`), and the limits and the
+options of the matchings that the program keeps (`match_limits` and
+`match_options`, Hashes by the names of the fields of
+[`nk_match_limits_t`](../../c/naraku/limits.md#nk_match_limits_t) and of [`nk_match_options_t`](../../c/naraku/match_options.md#nk_match_options_t)), each `nil` for the
+defaults: the execution settings written at the head of the pattern
+lower the limits and set the options (see `program_settings`). The
+other options are those of `Lowering.new`.
 
 Defined in `lib/naraku/compiler.rb`.
 
 ### `.new`
 
 ```ruby
-new(parser, enc, optimize: true, match_limits: nil, **options)
+new(parser, enc, optimize: true, pattern_limits: nil, match_limits: nil, match_options: nil, **options)
 ```
 
 (No description.)

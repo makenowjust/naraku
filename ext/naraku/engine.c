@@ -11,8 +11,9 @@
 
 static VALUE naraku_cProgram;
 
-// A program with its matching state, and for the tests: the limits of the
-// matchings of the state if it has its own (`has_limits`), a fake clock (the
+// A program with its matching state, and for the tests: the limits and the
+// options of the matchings of the state if it has its own (`has_limits`,
+// `has_options`), a fake clock (the
 // time `clock_now`, which goes on by `clock_step` at each of the
 // `clock_calls`), an interrupt check that stops the matchings after
 // `interrupt_after` of the `interrupt_calls`, and whether the last matching
@@ -23,6 +24,8 @@ typedef struct {
   VALUE enc;
   nk_match_limits_t limits;
   bool has_limits;
+  nk_match_options_t options;
+  bool has_options;
   uint64_t clock_now;
   uint64_t clock_step;
   size_t clock_calls;
@@ -123,6 +126,60 @@ static VALUE match_limits_hash(const nk_match_limits_t* limits) {
   return hash;
 }
 
+// The strategies of the memo table (`nk_memo_table_strategy_t`) by their names.
+#define MEMO_TABLE_STRATEGIES(X)               \
+  X(auto, NK_MEMO_TABLE_STRATEGY_AUTO)         \
+  X(keep_all, NK_MEMO_TABLE_STRATEGY_KEEP_ALL) \
+  X(evict, NK_MEMO_TABLE_STRATEGY_EVICT)       \
+  X(none, NK_MEMO_TABLE_STRATEGY_NONE)
+
+// Sets the option of the key `key` of a Hash to `value` in the options `arg`.
+static int set_match_option(VALUE key, VALUE value, VALUE arg) {
+  nk_match_options_t* options = (nk_match_options_t*)arg;
+  Check_Type(key, T_SYMBOL);
+  if (SYM2ID(key) != rb_intern("memo_table")) {
+    rb_raise(rb_eArgError, "unknown option of the matchings: %" PRIsVALUE, key);
+  }
+  Check_Type(value, T_SYMBOL);
+  ID id = SYM2ID(value);
+#define SET_STRATEGY(name, strategy) \
+  if (id == rb_intern(#name)) {      \
+    options->memo_table = strategy;  \
+    return ST_CONTINUE;              \
+  }
+  MEMO_TABLE_STRATEGIES(SET_STRATEGY)
+#undef SET_STRATEGY
+  rb_raise(rb_eArgError, "unknown strategy of the memo table: %" PRIsVALUE, value);
+}
+
+// The options `*options` with those of the Hash `hash` in their place.
+static void merge_match_options(nk_match_options_t* options, VALUE hash) {
+  Check_Type(hash, T_HASH);
+  rb_hash_foreach(hash, set_match_option, (VALUE)options);
+}
+
+// The options as a Hash.
+static VALUE match_options_hash(const nk_match_options_t* options) {
+  VALUE hash = rb_hash_new();
+  VALUE strategy = Qnil;
+#define STRATEGY_NAME(name, value)       \
+  if (options->memo_table == value) {    \
+    strategy = ID2SYM(rb_intern(#name)); \
+  }
+  MEMO_TABLE_STRATEGIES(STRATEGY_NAME)
+#undef STRATEGY_NAME
+  rb_hash_aset(hash, ID2SYM(rb_intern("memo_table")), strategy);
+  return hash;
+}
+
+// The limits of the matchings by a program by default in the tests:
+// `nk_match_limits_default`, with the timeout `TEST_TIMEOUT_NS`.
+static nk_match_limits_t test_match_limits_default(void) {
+  nk_match_limits_t limits = nk_match_limits_default();
+  limits.match_timeout_ns = TEST_TIMEOUT_NS;
+  return limits;
+}
+
 static uint32_t to_u32(VALUE v) {
   unsigned long n = NUM2ULONG(v);
   if (n > UINT32_MAX) {
@@ -165,8 +222,8 @@ static void nfa_states_of(VALUE values, ink_nfa_state_t* states, size_t n) {
 
 // `Naraku::Program.new(enc, insns, strs, fold_strs, folds, sets, group_lists,
 // repeats, num_atomics, num_looks, num_shortest_matches, num_captures, memo,
-// prefilter, nfa, match_limits)`: `insns` is the opcodes and the three operands of each
-// instruction in a row, `strs` the strings
+// prefilter, nfa, settings)`: `insns` is the opcodes and the three operands of
+// each instruction in a row, `strs` the strings
 // (Strings), `fold_strs` the codes of the strings after the case folding
 // (Arrays), `folds` the case foldings (`[charset mode, mode, locale]`, as the
 // values of the C API), `sets` the ranges of each set (`[first, last, first,
@@ -187,10 +244,14 @@ static void nfa_states_of(VALUE values, ink_nfa_state_t* states, size_t n) {
 // kind, the argument, the next state and the other one in a row (no reverse
 // states for none), and the alphabet `[num_classes, invalid, end,
 // final_newline, ranges]` (the first and the last codes and the class of
-// each range in a row), or `nil` for none. `match_limits` is the limits of
-// the matchings by the program that are not the defaults (those of
-// `nk_match_limits_default`, with the timeout `TEST_TIMEOUT_NS`), a Hash by
-// the names of the fields of `nk_match_limits_t` (`nil` for none).
+// each range in a row), or `nil` for none. `settings` is a Hash (or `nil`
+// for none) of the settings of the program that are not the defaults:
+// `match_limits:` the limits of its matchings (those of `DEFAULT_MATCH_LIMITS`
+// by default), a Hash by the names of the fields of `nk_match_limits_t`;
+// `match_options:` the options of its matchings, a Hash by the names of the
+// fields of `nk_match_options_t` (the strategy of the memo table by its name,
+// `:auto`, `:keep_all`, `:evict` or `:none`); and `no_backtrack:` whether the
+// program does not backtrack.
 static VALUE program_init(
   VALUE self,
   VALUE enc,
@@ -208,7 +269,7 @@ static VALUE program_init(
   VALUE memo,
   VALUE prefilter,
   VALUE nfa,
-  VALUE match_limits
+  VALUE settings
 ) {
   program_t* data = (program_t*)rb_check_typeddata(self, &program_type);
   if (data->prog != NULL) {
@@ -261,6 +322,24 @@ static VALUE program_init(
   }
   if (RARRAY_LEN(memo) != 4) {
     rb_raise(rb_eArgError, "the memo locations are [locations, deps, linear, backward]");
+  }
+  // A matching that does not end (a bug, or a pattern whose loop never ends)
+  // stops with an error: the stacks have their limit by default, and the
+  // matchings their timeout by the fake clock.
+  nk_match_limits_t limits = test_match_limits_default();
+  nk_match_options_t options = nk_match_options_default();
+  bool no_backtrack = false;
+  if (!NIL_P(settings)) {
+    Check_Type(settings, T_HASH);
+    VALUE match_limits = rb_hash_lookup(settings, ID2SYM(rb_intern("match_limits")));
+    VALUE match_options = rb_hash_lookup(settings, ID2SYM(rb_intern("match_options")));
+    if (!NIL_P(match_limits)) {
+      merge_match_limits(&limits, match_limits);
+    }
+    if (!NIL_P(match_options)) {
+      merge_match_options(&options, match_options);
+    }
+    no_backtrack = RTEST(rb_hash_lookup(settings, ID2SYM(rb_intern("no_backtrack"))));
   }
   VALUE memo_locations = RARRAY_AREF(memo, 0);
   VALUE memo_deps = RARRAY_AREF(memo, 1);
@@ -404,6 +483,7 @@ static VALUE program_init(
     .num_memo_deps = num_memo_deps,
     .memo_linear = RTEST(RARRAY_AREF(memo, 2)),
     .memo_backward = RTEST(RARRAY_AREF(memo, 3)),
+    .no_backtrack = no_backtrack,
     .prefilter =
       {
         .kind = (ink_prefilter_kind_t)to_u32(RARRAY_AREF(prefilter, 0)),
@@ -440,16 +520,9 @@ static VALUE program_init(
         .ranges = alphabet_buf,
         .num_ranges = num_alphabet_values / 3,
       },
+    .match_limits = &limits,
+    .match_options = &options,
   };
-  // A matching that does not end (a bug, or a pattern whose loop never ends)
-  // stops with an error: the stacks have their limit by default, and the
-  // matchings their timeout by the fake clock.
-  nk_match_limits_t limits = nk_match_limits_default();
-  limits.match_timeout_ns = TEST_TIMEOUT_NS;
-  if (!NIL_P(match_limits)) {
-    merge_match_limits(&limits, match_limits);
-  }
-  desc.match_limits = &limits;
   ink_program_t* prog;
   nk_error_t err = ink_program_new(encoding, &desc, &prog);
   ALLOCV_END(insns_v);
@@ -710,6 +783,56 @@ static VALUE program_match_limits(VALUE self) {
   return match_limits_hash(ink_program_match_limits(program_get(self)->prog));
 }
 
+// `Naraku::Program#match_options = options`: the options of the matchings,
+// those of the program with those of the Hash `options` (as in `new`) in
+// their place, or those of the program for `nil` (for the tests).
+/* :nodoc: */
+static VALUE program_set_match_options(VALUE self, VALUE options) {
+  program_t* data = program_get(self);
+  if (NIL_P(options)) {
+    data->has_options = false;
+    ink_matching_state_set_match_options(data->state, NULL);
+    return options;
+  }
+  nk_match_options_t merged = *ink_program_match_options(data->prog);
+  merge_match_options(&merged, options);
+  data->options = merged;
+  data->has_options = true;
+  ink_matching_state_set_match_options(data->state, &data->options);
+  return options;
+}
+
+/*
+ * call-seq:
+ *   match_options -> hash
+ *
+ * The options of the matchings that the program keeps, as a Hash by the names
+ * of the fields of `nk_match_options_t` (the strategy of the memo table by its
+ * name, `:auto`, `:keep_all`, `:evict` or `:none`).
+ */
+static VALUE program_match_options(VALUE self) {
+  return match_options_hash(ink_program_match_options(program_get(self)->prog));
+}
+
+// `Naraku::Program#engines_used`: the engines that ran the last matching by
+// the program, of `:backtrack`, `:pike` and `:dfa` in this order (for the
+// tests).
+/* :nodoc: */
+static VALUE program_engines_used(VALUE self) {
+  uint32_t used = ink_matching_state_engines_used(program_get(self)->state);
+  VALUE engines = rb_ary_new();
+  if ((used & (UINT32_C(1) << INK_ENGINE_BACKTRACK)) != 0) {
+    rb_ary_push(engines, ID2SYM(rb_intern("backtrack")));
+  }
+  if ((used & (UINT32_C(1) << INK_ENGINE_PIKE)) != 0) {
+    rb_ary_push(engines, ID2SYM(rb_intern("pike")));
+  }
+  if ((used & (UINT32_C(1) << INK_ENGINE_DFA)) != 0) {
+    rb_ary_push(engines, ID2SYM(rb_intern("dfa")));
+  }
+  return engines;
+}
+
 // `Naraku::Program#clock_step = ns`: the matchings read a fake clock whose
 // time goes on by `ns` nanoseconds at each call (`TEST_CLOCK_STEP_NS` by
 // default), so that a timeout comes after a number of the check points,
@@ -862,6 +985,9 @@ void Init_naraku_engine(void) {
   rb_define_method(naraku_cProgram, "dfa_cache_size=", program_set_dfa_cache_size, 1);
   rb_define_method(naraku_cProgram, "match_limits=", program_set_match_limits, 1);
   rb_define_method(naraku_cProgram, "match_limits", program_match_limits, 0);
+  rb_define_method(naraku_cProgram, "match_options=", program_set_match_options, 1);
+  rb_define_method(naraku_cProgram, "match_options", program_match_options, 0);
+  rb_define_method(naraku_cProgram, "engines_used", program_engines_used, 0);
   rb_define_method(naraku_cProgram, "clock_step=", program_set_clock_step, 1);
   rb_define_method(naraku_cProgram, "clock_calls", program_clock_calls, 0);
   rb_define_method(naraku_cProgram, "interrupt_after=", program_set_interrupt_after, 1);
@@ -875,6 +1001,17 @@ void Init_naraku_engine(void) {
   rb_define_method(naraku_cProgram, "memo_all_keys", program_memo_all_keys, 0);
   rb_define_method(naraku_cProgram, "memo_visits", program_memo_visits, 0);
   rb_define_method(naraku_cProgram, "encoding", program_encoding, 0);
+  // The limits of the matchings by a program by default (in the tests, with
+  // the timeout `TEST_TIMEOUT_NS`), as a Hash; and the limit of the size of
+  // the NFA by default, and the bytes of each of its states.
+  nk_match_limits_t default_limits = test_match_limits_default();
+  /* :nodoc: */
+  rb_define_const(naraku_cProgram, "DEFAULT_MATCH_LIMITS", rb_hash_freeze(match_limits_hash(&default_limits)));
+  /* :nodoc: */
+  rb_define_const(naraku_cProgram, "DEFAULT_MAX_NFA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_NFA_SIZE));
+  /* :nodoc: */
+  rb_define_const(naraku_cProgram, "NFA_STATE_SIZE", SIZET2NUM(sizeof(ink_nfa_state_t)));
+  /* :nodoc: */
   rb_define_const(naraku_cProgram, "INSNS", insns_table());
   /* :nodoc: */
   rb_define_const(naraku_cProgram, "NFA_OPS", nfa_ops_table());
