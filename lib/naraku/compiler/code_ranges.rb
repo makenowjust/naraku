@@ -66,11 +66,6 @@ module Naraku
       #: (Array[code_range] a, Array[code_range] b) -> Array[code_range]
       def difference(a, b) = intersection(a, complement(b))
 
-      # The ranges as `Naraku::Encoding#prop_ranges` gives them (Ruby ranges).
-      #
-      # @rbs skip
-      def from_ruby_ranges(ranges) = normalize(ranges.map { [it.begin, it.end] })
-
       #: (Array[code_range] a, u32 code) -> bool
       def include?(a, code)
         i = a.bsearch_index { |_, last| last >= code } || a.size

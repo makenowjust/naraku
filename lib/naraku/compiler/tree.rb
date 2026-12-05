@@ -9,6 +9,14 @@ module Naraku
     # child of a quantifier, a group or a lookaround, the two branches of a
     # conditional (the second one if it is written), and the children of a
     # concatenation and of an alternation.
+    #
+    # The expressions of the character classes are flattened too, in an
+    # array of their own (`exprs`), each in pre-order as the nodes are: the
+    # children of an operation, a string of its characters (the codes and the
+    # names), and a range of its two ends (a code, or the name of `\N{...}`).
+    # A node that reads one character of a set has the index of its
+    # expression: that of a class, or, for a character type and a property out
+    # of a class, the item of its own.
     class Tree # :nodoc:
       # A node of the tree.
       Node = Struct.new(
@@ -33,19 +41,58 @@ module Naraku
         # The upper bound of a quantifier (`max`), `nil` if it has none.
         :upper_bound, #: u32?
         # The type of an assertion (`:begin_of_line` for the other nodes).
-        :assertion_type #: assertion_type
+        :assertion_type, #: assertion_type
+        # The index of the expression of a character class, a character type
+        # or a property (in `exprs`).
+        :expr, #: usize
+        # How a node that reads characters reads them: under `i`, by a case
+        # folding, in the charset of a mode.
+        :is_ignore_case, #: bool
+        :case_fold, #: CaseFold
+        :charset_mode, #: charset_mode
+        # Whether a class or a property is under `(*string_escapes)`.
+        :string_escapes #: bool
+      )
+
+      # An expression of a character class (`nk_class_expr_t`), or the item of
+      # a character type or a property out of a class.
+      ClassExpr = Struct.new(
+        :type, #: class_expr_type
+        # The index after the last of its descendants.
+        :subtree_end, #: usize
+        # The code of a character (`:code`).
+        :code, #: u32
+        # Whether a character type, a POSIX bracket or a property is not
+        # negated (`\W`, `[:^alpha:]` and `\P{...}` are).
+        :is_positive, #: bool
+        # Whether a character type or a POSIX bracket is of ASCII only.
+        :is_ascii_only, #: bool
+        :char_type, #: char_type
+        :posix_class, #: posix_class
+        # The name of a property or of a character (`\p{...}`, `\N{...}`), as
+        # it is written, and its span in the pattern.
+        :name, #: String
+        :name_offset, #: usize
+        :name_length, #: usize
+        # The span of the expression in the pattern.
+        :span_offset, #: usize
+        :span_length #: usize
       )
 
       # The nodes, in pre-order: the root is the first.
       attr_reader :nodes #: Array[Node]
 
+      # The expressions of the character classes, each in pre-order.
+      attr_reader :exprs #: Array[ClassExpr]
+
       # The index of the node of each group by its number: the root for 0,
       # and the captures (`nodes.size` for a number of no capture).
       attr_reader :groups #: Array[usize]
 
-      #: (Array[Node] nodes) -> void
-      def initialize(nodes)
+      #: (Array[Node] nodes, Array[ClassExpr] exprs) -> void
+      def initialize(nodes, exprs)
         @nodes = nodes
+        @exprs = exprs
         num_groups = 1 #: usize
         nodes.each { num_groups = it.capture_num + 1 if it.type == :capture && it.capture_num >= num_groups }
         @groups = Array.new(num_groups, nodes.size)
@@ -66,30 +113,81 @@ module Naraku
           stack.concat(children_of(node).reverse)
         end
         indices = written.each_with_index.to_h.compare_by_identity
-        nodes = written.map { node_of(it) }
+        exprs = []
+        nodes = written.map { node_of(it, exprs) }
         # The end of each subtree: that of its last child, or after itself.
         (written.size - 1).downto(0) do |i|
           last = children_of(written[i]).last
           nodes[i].subtree_end = last ? nodes[indices[last]].subtree_end : i + 1
         end
-        [new(nodes), indices]
+        [new(nodes, exprs), indices]
       end
 
       # @rbs skip
       def self.children_of(node) = [node[:child], node[:yes_child], node[:no_child], *node[:children]].compact
 
       # @rbs skip
-      def self.node_of(node)
+      def self.node_of(node, exprs)
         capture_num =
           case node[:type]
           when :capture then node[:capture_num]
           when :call then node[:resolved_capture_num]
           else 0
           end
+        expr =
+          case node[:type]
+          when :char_class then add_exprs(node[:expr], exprs)
+          when :char_type, :char_prop then add_exprs(node, exprs)
+          else 0
+          end
         Node.new(node[:type], 0, node[:type] == :literal ? node[:buf].bytesize : 0, node[:min] || 0, capture_num,
                  node[:type] == :back_ref ? node[:resolved_capture_nums] : [],
                  node[:type] == :char_class && empty_string_in?(node[:expr]), node[:has_depth] || false,
-                 node[:max], node[:assertion_type] || :begin_of_line)
+                 node[:max], node[:assertion_type] || :begin_of_line, expr, node[:is_ignore_case] || false,
+                 node[:case_fold] || CaseFold::DEFAULT, node[:charset_mode] || :compat, node[:string_escapes] || false)
+      end
+
+      # Adds the expression `root` of a class (or a character type or a
+      # property, as an item) to `exprs` in pre-order, and returns its index.
+      #
+      # @rbs skip
+      def self.add_exprs(root, exprs)
+        start = exprs.size
+        counts = [] # the number of the children of each
+        stack = [root]
+        until stack.empty?
+          expr = stack.pop
+          children = expr_children_of(expr)
+          exprs << ClassExpr.new(expr[:type], 0, expr[:code] || 0, expr[:is_positive] != false,
+                                 expr[:is_ascii_only] || false, expr[:char_type] || :word,
+                                 expr[:posix_class] || :alnum, expr[:name] || '', expr[:name_offset] || 0,
+                                 expr[:name_length] || 0, expr[:span_offset] || 0, expr[:span_length] || 0)
+          counts << children.size
+          stack.concat(children.reverse)
+        end
+        # The end of each subtree: that of its last child, or after itself.
+        (exprs.size - 1).downto(start) do |i|
+          child = i + 1
+          counts[i - start].times { child = exprs[child].subtree_end }
+          exprs[i].subtree_end = child
+        end
+        start
+      end
+
+      # The children of an expression of a class: those of an operation and
+      # of a string, and the ends of a range (a code, or a name).
+      #
+      # @rbs skip
+      def self.expr_children_of(expr)
+        return expr[:children] || [expr[:child]].compact unless expr[:type] == :range
+
+        %i[begin end].map do |which|
+          name = expr[:"#{which}_name"]
+          next { type: :code, code: expr[:"#{which}_code"] } unless name
+
+          { type: :char_name, name:, name_offset: expr[:"#{which}_name_offset"],
+            name_length: expr[:"#{which}_name_length"] }
+        end
       end
 
       # Whether the set of the expression of a class has the empty string,

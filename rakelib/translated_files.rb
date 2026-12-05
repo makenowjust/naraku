@@ -12,6 +12,7 @@ module CompilerTranslation
     lib/naraku/compiler/case_folds.rb
     lib/naraku/compiler/names.rb
     lib/naraku/compiler/tree.rb
+    lib/naraku/compiler/char_sets.rb
     lib/naraku/compiler/nullable.rb
     lib/naraku/compiler/inlined_calls.rb
     lib/naraku/compiler/recursion_at_same_position.rb

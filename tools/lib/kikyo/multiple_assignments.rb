@@ -34,13 +34,14 @@ module Kikyo
     # `a, b = tuple`: the tuple in a hidden local, and each of its fields
     # assigned to a local, new or of the type of the field (a local whose name
     # begins with `_` takes none), or to an instance variable (`@a, @b =
-    # tuple`).
+    # tuple`). `a, b, = tuple` assigns its first fields.
     def tuple_write(node)
-      raise error(node, 'a multiple assignment of the subset has no splat') if node.rest || !node.rights.empty?
+      first_fields = node.rest.is_a?(Prism::ImplicitRestNode)
+      raise error(node, 'a multiple assignment of the subset has no splat') if (node.rest && !first_fields) || !node.rights.empty?
 
       value = expression(node.value)
       type = value.type
-      unless type.is_a?(Types::Tuple) && type.fields.size == node.lefts.size
+      unless type.is_a?(Types::Tuple) && (first_fields ? type.fields.size > node.lefts.size : type.fields.size == node.lefts.size)
         raise error(node, 'a multiple assignment of the subset assigns an array literal of as many values as its ' \
                           "targets, or a tuple of as many fields (not #{type})")
       end

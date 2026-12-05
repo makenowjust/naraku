@@ -25,10 +25,11 @@ module Kikyo
     def write(out)
       tables = @types.select { it.is_a?(Types::Map) || it.is_a?(Types::Set) }
       uniqs = uniq_arrays
+      included = included_arrays
       # A String is hashed as the array of its bytes.
       keys = [*tables.map(&:key), *uniqs.map(&:elem)].map { Types.storage(it) }.uniq
       hashed = closure(keys)
-      compared = closure(compared_arrays)
+      compared = closure([*compared_arrays, *included.map(&:elem)])
       @types.each do |type|
         next if Types.scalar?(type)
 
@@ -44,9 +45,24 @@ module Kikyo
         table_include(out, type) if used.include?(type)
       end
       uniqs.each { array_uniq(out, it) }
+      included.each { array_include(out, it) }
     end
 
     private
+
+    # The types of the arrays whose `include?` the functions call, of the
+    # elements compared by a function of their contents (those of the
+    # integers, the enums and the bools are with the other functions of the
+    # arrays).
+    def included_arrays
+      found = []
+      @functions.each do |function|
+        IR.walk(function.body) do |ir|
+          found << Types.storage(ir.array.type) if ir.is_a?(IR::Contains) && !Types.scalar?(ir.array.type.elem)
+        end
+      end
+      found.uniq
+    end
 
     # The types of the arrays that the functions compare by `==` or `!=`.
     def compared_arrays
@@ -288,6 +304,25 @@ module Kikyo
         end
         out.line('}')
         out.line('return NK_SUCCESS;')
+      end
+      out.line('}')
+    end
+
+    # `array.include?(item)` of the elements compared by their contents.
+    def array_include(out, type)
+      out.line
+      out.doc(['Whether `array` has `item`, by its contents (`array.include?(item)`).'])
+      params = [text("const #{type.c}* array"), text("#{Types.c_value(type.elem)} item")]
+      out.function_head('static inline bool', Call.new(array_fn(type, :include), params), ' {')
+      out.indented do
+        out.line('for (size_t i = 0; i < array->len; i++) {')
+        out.indented do
+          out.line("if (#{equal_of(type.elem, 'array->items[i]', 'item').flat}) {")
+          out.indented { out.line('return true;') }
+          out.line('}')
+        end
+        out.line('}')
+        out.line('return false;')
       end
       out.line('}')
     end

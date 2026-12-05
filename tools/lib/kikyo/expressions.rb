@@ -499,7 +499,9 @@ module Kikyo
         IR::DupArray.new(array, node)
       when :include?
         raise error(node, 'include? takes a value') unless args.size == 1
-        raise error(node, "include? of an array of #{elem}") unless elem.is_a?(Types::Int) || elem.is_a?(Types::Enum) || elem == Types::BOOL
+        # The elements are compared as the keys of a Hash are, by their
+        # contents (`==` of C for the integers, the enums and the bools).
+        raise error(node, "include? of an array of #{elem} (whose elements are not compared by their contents)") unless Types.hashable?(elem)
 
         IR::Contains.new(array, value(args[0], elem), node)
       when :any?, :all?, :none?

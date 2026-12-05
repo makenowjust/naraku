@@ -89,6 +89,48 @@ typedef char ink_compiler_exceptions_check_t[INK_COMPILER_EXCEPTIONS + 2 <= 200 
 // NK_MAX_FOLD_LEN is 3 (tools/lib/kikyo/prelude.rbs).
 typedef char ink_encoding_max_fold_len_check_t[NK_MAX_FOLD_LEN == 3 ? 1 : -1];
 
+// NK_CHAR_PROP_ALPHA is 1 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_encoding_char_prop_alpha_check_t[NK_CHAR_PROP_ALPHA == 1 ? 1 : -1];
+
+// NK_CHAR_PROP_BLANK is 2 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_encoding_char_prop_blank_check_t[NK_CHAR_PROP_BLANK == 2 ? 1 : -1];
+
+// NK_CHAR_PROP_CNTRL is 3 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_encoding_char_prop_cntrl_check_t[NK_CHAR_PROP_CNTRL == 3 ? 1 : -1];
+
+// NK_CHAR_PROP_DIGIT is 4 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_encoding_char_prop_digit_check_t[NK_CHAR_PROP_DIGIT == 4 ? 1 : -1];
+
+// NK_CHAR_PROP_GRAPH is 5 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_encoding_char_prop_graph_check_t[NK_CHAR_PROP_GRAPH == 5 ? 1 : -1];
+
+// NK_CHAR_PROP_LOWER is 6 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_encoding_char_prop_lower_check_t[NK_CHAR_PROP_LOWER == 6 ? 1 : -1];
+
+// NK_CHAR_PROP_PRINT is 7 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_encoding_char_prop_print_check_t[NK_CHAR_PROP_PRINT == 7 ? 1 : -1];
+
+// NK_CHAR_PROP_XPOSIXPUNCT is 8 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_encoding_char_prop_xposixpunct_check_t[NK_CHAR_PROP_XPOSIXPUNCT == 8 ? 1 : -1];
+
+// NK_CHAR_PROP_SPACE is 9 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_encoding_char_prop_space_check_t[NK_CHAR_PROP_SPACE == 9 ? 1 : -1];
+
+// NK_CHAR_PROP_UPPER is 10 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_encoding_char_prop_upper_check_t[NK_CHAR_PROP_UPPER == 10 ? 1 : -1];
+
+// NK_CHAR_PROP_XDIGIT is 11 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_encoding_char_prop_xdigit_check_t[NK_CHAR_PROP_XDIGIT == 11 ? 1 : -1];
+
+// NK_CHAR_PROP_WORD is 12 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_encoding_char_prop_word_check_t[NK_CHAR_PROP_WORD == 12 ? 1 : -1];
+
+// NK_CHAR_PROP_ALNUM is 13 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_encoding_char_prop_alnum_check_t[NK_CHAR_PROP_ALNUM == 13 ? 1 : -1];
+
+// NK_CHAR_PROP_ASCII is 14 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_encoding_char_prop_ascii_check_t[NK_CHAR_PROP_ASCII == 14 ? 1 : -1];
+
 /**
  * A code that folds to the first `folded_len` codes of a sequence.
  */
@@ -433,7 +475,44 @@ typedef struct {
   uint64_t upper_bound;
   // The type of an assertion (`:begin_of_line` for the other nodes).
   nk_assertion_type_t assertion_type;
+  // The index of the expression of a character class, a character type
+  // or a property (in `exprs`).
+  size_t expr;
+  // How a node that reads characters reads them: under `i`, by a case
+  // folding, in the charset of a mode.
+  bool is_ignore_case;
+  nk_case_fold_t case_fold;
+  nk_charset_mode_t charset_mode;
+  // Whether a class or a property is under `(*string_escapes)`.
+  bool string_escapes;
 } ink_tree_node_t;
+
+/**
+ * An expression of a character class (`nk_class_expr_t`), or the item of
+ * a character type or a property out of a class.
+ */
+typedef struct {
+  nk_class_expr_type_t type;
+  // The index after the last of its descendants.
+  size_t subtree_end;
+  // The code of a character (`:code`).
+  uint32_t code;
+  // Whether a character type, a POSIX bracket or a property is not
+  // negated (`\W`, `[:^alpha:]` and `\P{...}` are).
+  bool is_positive;
+  // Whether a character type or a POSIX bracket is of ASCII only.
+  bool is_ascii_only;
+  nk_char_type_t char_type;
+  nk_posix_char_class_t posix_class;
+  // The name of a property or of a character (`\p{...}`, `\N{...}`), as
+  // it is written, and its span in the pattern.
+  ink_u8_array_t* name;
+  size_t name_offset;
+  size_t name_length;
+  // The span of the expression in the pattern.
+  size_t span_offset;
+  size_t span_length;
+} ink_tree_class_expr_t;
 
 /**
  * An array of `ink_tree_node_t` (an Array of Ruby), in the arena of the compiler.
@@ -443,6 +522,65 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_tree_node_array_t;
+
+/**
+ * An array of `ink_tree_class_expr_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_tree_class_expr_t* items;
+  size_t len;
+  size_t cap;
+} ink_tree_class_expr_array_t;
+
+/**
+ * A property of characters and the charset of a mode: the key of
+ * the table of the ranges of the properties.
+ */
+typedef struct {
+  uint32_t prop;
+  nk_charset_mode_t mode;
+} ink_char_sets_prop_key_t;
+
+/**
+ * The characters that a set reads, and the sequences of characters
+ * (arrays of codes) that it also reads, the shorter first.
+ */
+typedef struct {
+  ink_code_range_array_t* singles;
+  ink_u32_array_array_t* sequences;
+} ink_char_sets_char_set_t;
+
+/**
+ * Whether the outermost set of a node is a complement, the index of
+ * the expression of the set without it, and whether that expression
+ * is read as positive (the item of a property out of a class, whose
+ * negation is the complement).
+ */
+typedef struct {
+  bool complement;
+  size_t expr;
+  bool positive;
+} ink_char_sets_outermost_t;
+
+/**
+ * An entry of `ink_char_sets_prop_key_to_code_range_array_map_t`.
+ */
+typedef struct {
+  ink_char_sets_prop_key_t key;
+  ink_code_range_array_t* value;
+} ink_char_sets_prop_key_to_code_range_array_map_entry_t;
+
+/**
+ * A Hash of Ruby from `ink_char_sets_prop_key_t` to `ink_code_range_array_t*`, in
+ * the arena of the compiler: its entries in the order in which they were added (as
+ * Ruby iterates them), and their hash table (`ink_compiler_table_find`).
+ */
+typedef struct {
+  ink_char_sets_prop_key_to_code_range_array_map_entry_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_char_sets_prop_key_to_code_range_array_map_t;
 
 /**
  * An array of `bool` (an Array of Ruby), in the arena of the compiler.
@@ -1937,6 +2075,15 @@ typedef struct {
 } ink_automaton_pending_copy_array_t;
 
 /**
+ * An array of `ink_u32_array_array_t*` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_u32_array_array_t** items;
+  size_t len;
+  size_t cap;
+} ink_u32_array_array_array_t;
+
+/**
  * An array of `ink_recursion_at_same_position_edge_t` (an Array of Ruby), in the arena of the compiler.
  */
 typedef struct {
@@ -2161,14 +2308,38 @@ typedef struct {
  * child of a quantifier, a group or a lookaround, the two branches of a
  * conditional (the second one if it is written), and the children of a
  * concatenation and of an alternation.
+ *
+ * The expressions of the character classes are flattened too, in an
+ * array of their own (`exprs`), each in pre-order as the nodes are: the
+ * children of an operation, a string of its characters (the codes and the
+ * names), and a range of its two ends (a code, or the name of `\N{...}`).
+ * A node that reads one character of a set has the index of its
+ * expression: that of a class, or, for a character type and a property out
+ * of a class, the item of its own.
  */
 typedef struct {
   // The nodes, in pre-order: the root is the first.
   ink_tree_node_array_t* nodes;
+  // The expressions of the character classes, each in pre-order.
+  ink_tree_class_expr_array_t* exprs;
   // The index of the node of each group by its number: the root for 0,
   // and the captures (`nodes.size` for a number of no capture).
   ink_usize_array_t* groups;
 } ink_tree_t;
+
+/**
+ * The sets of characters of the nodes that read one character (character
+ * types, properties, character classes), as code ranges
+ * (`CodeRanges`) in the encoding the pattern is compiled for. It reads
+ * the nodes and the expressions of the classes of the tree (`Tree`), and
+ * is translated to C (tools/lib/kikyo/README.md).
+ */
+typedef struct {
+  const nk_encoding_t* enc;
+  ink_names_t* names;
+  ink_case_folds_t* folds;
+  ink_char_sets_prop_key_to_code_range_array_map_t* props;
+} ink_char_sets_t;
 
 /**
  * Whether a node may match the empty string, taking every way the
@@ -2916,6 +3087,41 @@ ink_u32_array_array_push(ink_compiler_t* compiler, ink_u32_array_array_t* array,
 }
 
 /**
+ * Makes a new array of the items of `left` and then those of `right` (`left + right`).
+ */
+static inline nk_error_t ink_u32_array_array_concat(
+  ink_compiler_t* compiler,
+  const ink_u32_array_array_t* left,
+  const ink_u32_array_array_t* right,
+  ink_u32_array_array_t** out_array
+) {
+  nk_error_t err = ink_u32_array_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (right->len > SIZE_MAX - left->len) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  size_t len = left->len + right->len;
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_u32_array_t*));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_u32_array_t**)items;
+    if (left->len > 0) {
+      memcpy((*out_array)->items, left->items, left->len * sizeof(ink_u32_array_t*));
+    }
+    if (right->len > 0) {
+      memcpy((*out_array)->items + left->len, right->items, right->len * sizeof(ink_u32_array_t*));
+    }
+  }
+  (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
@@ -3040,6 +3246,41 @@ ink_tree_node_array_push(ink_compiler_t* compiler, ink_tree_node_array_t* array,
       return err;
     }
     array->items = (ink_tree_node_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_tree_class_expr_array_new(ink_compiler_t* compiler, ink_tree_class_expr_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_tree_class_expr_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_tree_class_expr_array_t*)array;
+  **out_array = (ink_tree_class_expr_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_tree_class_expr_array_push(
+  ink_compiler_t* compiler,
+  ink_tree_class_expr_array_t* array,
+  ink_tree_class_expr_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_tree_class_expr_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_tree_class_expr_t*)items;
   }
   array->items[array->len++] = item;
   return NK_SUCCESS;
@@ -3965,6 +4206,69 @@ static inline nk_error_t ink_automaton_pending_copy_array_push(
 /**
  * Makes an empty array (`[]`).
  */
+static inline nk_error_t
+ink_u32_array_array_array_new(ink_compiler_t* compiler, ink_u32_array_array_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u32_array_array_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_u32_array_array_array_t*)array;
+  **out_array = (ink_u32_array_array_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_u32_array_array_array_push(
+  ink_compiler_t* compiler,
+  ink_u32_array_array_array_t* array,
+  ink_u32_array_array_t* item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_u32_array_array_t*));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_u32_array_array_t**)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline nk_error_t ink_u32_array_array_array_new_filled(
+  ink_compiler_t* compiler,
+  size_t len,
+  ink_u32_array_array_t* item,
+  ink_u32_array_array_array_t** out_array
+) {
+  nk_error_t err = ink_u32_array_array_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_u32_array_array_t*));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_u32_array_array_t**)items;
+  }
+  for (size_t i = 0; i < len; i++) {
+    (*out_array)->items[i] = item;
+  }
+  (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
 static inline nk_error_t ink_recursion_at_same_position_edge_array_new(
   ink_compiler_t* compiler,
   ink_recursion_at_same_position_edge_array_t** out_array
@@ -4570,6 +4874,22 @@ static inline bool ink_case_folds_table_key_equal(ink_case_folds_table_key_t lef
 /**
  * Mixes `value` into `hash`, by its contents.
  */
+static inline uint64_t ink_char_sets_prop_key_hash(uint64_t hash, ink_char_sets_prop_key_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.prop);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.mode);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_char_sets_prop_key_equal(ink_char_sets_prop_key_t left, ink_char_sets_prop_key_t right) {
+  return left.prop == right.prop && left.mode == right.mode;
+}
+
+/**
+ * Mixes `value` into `hash`, by its contents.
+ */
 static inline uint64_t ink_bool_array_hash(uint64_t hash, const ink_bool_array_t* value) {
   hash = ink_compiler_hash_mix(hash, (uint64_t)value->len);
   for (size_t i = 0; i < value->len; i++) {
@@ -4783,6 +5103,20 @@ static inline uint64_t ink_u32_key_hash(const void* key) {
  */
 static inline bool ink_u32_key_equal(const void* left, const void* right) {
   return *(uint32_t const*)left == *(uint32_t const*)right;
+}
+
+/**
+ * The hash of the key at `key` (`ink_compiler_hash_t`).
+ */
+static inline uint64_t ink_char_sets_prop_key_key_hash(const void* key) {
+  return ink_char_sets_prop_key_hash(0, *(ink_char_sets_prop_key_t const*)key);
+}
+
+/**
+ * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ */
+static inline bool ink_char_sets_prop_key_key_equal(const void* left, const void* right) {
+  return ink_char_sets_prop_key_equal(*(ink_char_sets_prop_key_t const*)left, *(ink_char_sets_prop_key_t const*)right);
 }
 
 /**
@@ -5368,6 +5702,80 @@ static inline nk_error_t ink_case_folds_table_key_to_u32_set_map_put(
     map->len,
     sizeof(ink_case_folds_table_key_to_u32_set_map_entry_t),
     ink_case_folds_table_key_key_hash
+  );
+}
+
+/**
+ * Makes an empty Hash (`{}`).
+ */
+static inline nk_error_t ink_char_sets_prop_key_to_code_range_array_map_new(
+  ink_compiler_t* compiler,
+  ink_char_sets_prop_key_to_code_range_array_map_t** out_table
+) {
+  void* table;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_char_sets_prop_key_to_code_range_array_map_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_char_sets_prop_key_to_code_range_array_map_t*)table;
+  **out_table = (ink_char_sets_prop_key_to_code_range_array_map_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_char_sets_prop_key_to_code_range_array_map_index(
+  const ink_char_sets_prop_key_to_code_range_array_map_t* table,
+  ink_char_sets_prop_key_t key
+) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_char_sets_prop_key_to_code_range_array_map_entry_t),
+    &key,
+    ink_char_sets_prop_key_key_hash,
+    ink_char_sets_prop_key_key_equal
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline nk_error_t ink_char_sets_prop_key_to_code_range_array_map_put(
+  ink_compiler_t* compiler,
+  ink_char_sets_prop_key_to_code_range_array_map_t* map,
+  ink_char_sets_prop_key_t key,
+  ink_code_range_array_t* value
+) {
+  size_t index = ink_char_sets_prop_key_to_code_range_array_map_index(map, key);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return NK_SUCCESS;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_char_sets_prop_key_to_code_range_array_map_entry_t)
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_char_sets_prop_key_to_code_range_array_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_char_sets_prop_key_to_code_range_array_map_entry_t){key, value};
+  return ink_compiler_table_add(
+    compiler,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_char_sets_prop_key_to_code_range_array_map_entry_t),
+    ink_char_sets_prop_key_key_hash
   );
 }
 
@@ -6190,6 +6598,52 @@ static inline nk_error_t ink_alphabet_class_key_to_u32_map_put(
 /**
  * Makes an array of the items of `array` but those equal to one before them (`array.uniq`).
  */
+static inline nk_error_t ink_u32_array_array_uniq(
+  ink_compiler_t* compiler,
+  const ink_u32_array_array_t* array,
+  ink_u32_array_array_t** out_array
+) {
+  nk_error_t err = ink_u32_array_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_compiler_slots_t slots = {NULL, 0};
+  for (size_t i = 0; i < array->len; i++) {
+    ink_u32_array_array_t* result = *out_array;
+    size_t found = ink_compiler_table_find(
+      &slots,
+      result->items,
+      result->len,
+      sizeof(ink_u32_array_t*),
+      &array->items[i],
+      ink_u32_array_key_hash,
+      ink_u32_array_key_equal
+    );
+    if (found < result->len) {
+      continue;
+    }
+    err = ink_u32_array_array_push(compiler, result, array->items[i]);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    err = ink_compiler_table_add(
+      compiler,
+      &slots,
+      result->items,
+      result->len,
+      sizeof(ink_u32_array_t*),
+      ink_u32_array_key_hash
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an array of the items of `array` but those equal to one before them (`array.uniq`).
+ */
 static inline nk_error_t ink_code_range_array_array_uniq(
   ink_compiler_t* compiler,
   const ink_code_range_array_array_t* array,
@@ -6352,6 +6806,18 @@ static inline nk_error_t ink_encoding_unfold_item_array_uniq(
 }
 
 /**
+ * Whether `array` has `item`, by its contents (`array.include?(item)`).
+ */
+static inline bool ink_u32_array_array_include(const ink_u32_array_array_t* array, ink_u32_array_t* item) {
+  for (size_t i = 0; i < array->len; i++) {
+    if (ink_u32_array_equal(array->items[i], item)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * The case folding of the values of the C API (`ink_case_fold_from_ext`).
  */
 nk_case_fold_t ink_case_fold_from_ext(uint32_t mode, uint32_t locale);
@@ -6432,6 +6898,18 @@ nk_error_t ink_encoding_fold_classes(
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
   ink_encoding_fold_class_array_t** out_result
+);
+
+/**
+ * The codes of the property of characters `prop` in the charset of `mode`
+ * (`nk_encoding_prop_ranges_cached`), as code ranges.
+ */
+nk_error_t ink_encoding_prop_ranges(
+  ink_compiler_t* compiler,
+  const nk_encoding_t* self,
+  uint32_t prop,
+  nk_charset_mode_t mode,
+  ink_code_range_array_t** out_result
 );
 
 /**
@@ -6644,7 +7122,151 @@ nk_error_t ink_names_range_end(
   uint32_t* out_result
 );
 
-nk_error_t ink_tree_init(ink_compiler_t* compiler, ink_tree_t* self, ink_tree_node_array_t* nodes);
+nk_error_t ink_tree_init(
+  ink_compiler_t* compiler,
+  ink_tree_t* self,
+  ink_tree_node_array_t* nodes,
+  ink_tree_class_expr_array_t* exprs
+);
+
+nk_error_t ink_char_sets_init(
+  ink_compiler_t* compiler,
+  ink_char_sets_t* self,
+  const nk_encoding_t* enc,
+  ink_names_t* names,
+  ink_case_folds_t* folds
+);
+
+/**
+ * The codes of the property `prop` in the charset of `mode`.
+ */
+nk_error_t ink_char_sets_prop(
+  ink_compiler_t* compiler,
+  ink_char_sets_t* self,
+  uint32_t prop,
+  nk_charset_mode_t mode,
+  ink_code_range_array_t** out_result
+);
+
+/**
+ * The word characters, of ASCII only with `ascii_only` (`\b`, `\B`).
+ */
+nk_error_t ink_char_sets_word(
+  ink_compiler_t* compiler,
+  ink_char_sets_t* self,
+  nk_charset_mode_t mode,
+  bool ascii_only,
+  ink_code_range_array_t** out_result
+);
+
+/**
+ * A character type or a POSIX bracket (the expression `e` of `tree`): the
+ * codes of its property, of ASCII only if it is so, or the others unless
+ * `positive`.
+ */
+nk_error_t ink_char_sets_named(
+  ink_compiler_t* compiler,
+  ink_char_sets_t* self,
+  ink_tree_t* tree,
+  size_t e,
+  bool positive,
+  nk_charset_mode_t mode,
+  ink_code_range_array_t** out_result
+);
+
+/**
+ * The codes of a range of a class (the expression `e` of `tree`, whose
+ * children are its ends; `string_escapes` of the class).
+ */
+nk_error_t ink_char_sets_range(
+  ink_compiler_t* compiler,
+  ink_char_sets_t* self,
+  ink_tree_t* tree,
+  size_t e,
+  nk_charset_mode_t mode,
+  bool string_escapes,
+  ink_code_range_array_t** out_result
+);
+
+/**
+ * The set of a node that reads one character (the node `i` of `tree`),
+ * without `i` (or a character type, which does not fold) and
+ * `(*class_sets)`: the characters it reads (a class also reads its
+ * strings, `strings`).
+ */
+nk_error_t ink_char_sets_of_node(
+  ink_compiler_t* compiler,
+  ink_char_sets_t* self,
+  ink_tree_t* tree,
+  size_t i,
+  ink_code_range_array_t** out_result
+);
+
+/**
+ * The strings of a character class without `(*class_sets)` (the node `i`
+ * of `tree`), as arrays of codes, the shorter first: those written in it
+ * (under `(*string_escapes)`) that the set operations leave, none in a
+ * complement. The set operations take a string as an element, as a
+ * character (`[\q{ab|c}&&\q{ab}]` has `ab`).
+ */
+nk_error_t ink_char_sets_strings(
+  ink_compiler_t* compiler,
+  ink_char_sets_t* self,
+  ink_tree_t* tree,
+  size_t i,
+  ink_u32_array_array_t** out_result
+);
+
+/**
+ * Looks up the names of the properties and of the characters of a class
+ * (the node `i` of `tree`; `class_sets` of the class), and checks its
+ * ranges, in the order of the pattern (the ends of a range with the
+ * range), so that an error is given at the first.
+ */
+nk_error_t
+ink_char_sets_check_names(ink_compiler_t* compiler, ink_char_sets_t* self, ink_tree_t* tree, size_t i, bool class_sets);
+
+/**
+ * Checks the complements of a class without `(*class_sets)` (the node
+ * `i` of `tree`): a complement of a set that has a string is an error of
+ * the pattern, at the span of the complement (the first, from the
+ * outermost). It is decided on the characters and the strings as
+ * written, after the set operations, before the case folding widens the
+ * set (`[^ß]` under `i` has no string).
+ */
+nk_error_t ink_char_sets_check_complements(ink_compiler_t* compiler, ink_char_sets_t* self, ink_tree_t* tree, size_t i);
+
+/**
+ * The set of a node that reads one character under `i` (a property or a
+ * character class, without `(*class_sets)`; the node `i` of `tree`): the
+ * characters it reads, and the case foldings of the sequences it also
+ * reads (of two characters or more, or the empty string), the shortest
+ * first.
+ *
+ * - The set operations work on the characters as written, and the case
+ *   folding widens the result once, at the outermost class. A complement
+ *   nested in the class, and `\P{...}` in the class, are the complements
+ *   of the characters as written.
+ * - The outermost complement (`[^...]`, and `\P{...}` out of a class) is
+ *   taken after the widening. It does not read the sequences.
+ * - The items defined as ASCII (`\w` and the POSIX brackets limited to
+ *   ASCII, `[:ascii:]`, `\p{ASCII}`) do not widen across ASCII and the
+ *   other characters.
+ * - A character of the set whose case folding is two characters or more
+ *   (`ß` to `ss`) makes the set read the sequences of the same case
+ *   folding (`ss`, `SS`, ...), out of a complement. A character whose
+ *   case folding is that of a sequence is read as one character.
+ * - A string of the set (under `(*string_escapes)`) makes it read the
+ *   characters and the sequences of the same case folding (`\q{ss}`
+ *   reads `ß`, `ẞ` and `SS`).
+ */
+nk_error_t ink_char_sets_ignore_case(
+  ink_compiler_t* compiler,
+  ink_char_sets_t* self,
+  ink_tree_t* tree,
+  size_t i,
+  ink_char_sets_char_set_t* out_result
+);
 
 nk_error_t ink_nullable_init(ink_compiler_t* compiler, ink_nullable_t* self, ink_tree_t* tree);
 

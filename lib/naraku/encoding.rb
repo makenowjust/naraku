@@ -687,16 +687,16 @@ module Naraku
     end
 
     # The codes that have the property of characters `prop` (a name or a
-    # number, as `prop_kind` takes it) in the charset of `mode`, as a frozen
-    # Array of sorted inclusive Ranges of Integers that neither overlap nor
-    # touch (`nk_encoding_prop_ranges_cached`, with a cache for the call). They
-    # may have codes that are not valid characters of the scheme. Raises
+    # number, as `prop_kind` takes it) in the charset of `mode`, as sorted
+    # code ranges (`[first, last]`, inclusive) that neither overlap nor touch
+    # (`nk_encoding_prop_ranges_cached`, with a cache for the call). They may
+    # have codes that are not valid characters of the scheme. Raises
     # `Naraku::Error` for a property that the charset does not have.
     def prop_ranges(prop, mode: :compat)
       char_prop = char_prop(prop)
       mode = charset_mode(mode)
       with_encoding_cache do |cache|
-        C.encoding_prop_ranges_cached(@c_encoding, mode, char_prop, cache)
+        C.encoding_prop_ranges_cached(@c_encoding, mode, char_prop, cache).map { [it.begin, it.end] }
       end
     end
 

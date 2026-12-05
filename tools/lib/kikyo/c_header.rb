@@ -252,7 +252,9 @@ module Kikyo
           case ir
           when IR::DupArray then used[Types.storage(ir.type)] << :dup
           when IR::FilledArray then used[ir.type] << :new_filled
-          when IR::Contains then used[ir.array.type] << :include
+          # `include?` of the elements compared by a function of their contents
+          # is with the functions of the keys (`CTables`), after it.
+          when IR::Contains then used[ir.array.type] << :include if Types.scalar?(ir.array.type.elem)
           when IR::MinMax then min_max << [ir.op, ir.type]
           when IR::Concat then used[ir.type] << :concat
           when IR::Slice then used[ir.type] << :slice

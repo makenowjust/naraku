@@ -954,4 +954,19 @@ void Init_naraku_encoding(void) {
 
   rb_define_const(mC, "UNICODE_VERSION", UINT2NUM(NK_UNICODE_VERSION));
   rb_define_const(mC, "UNICODE_OLDEST_VERSION", UINT2NUM(NK_UNICODE_OLDEST_VERSION));
+  // The properties of the character types and of the POSIX brackets.
+  rb_define_const(c_cEncoding, "CHAR_PROP_ALPHA", UINT2NUM(NK_CHAR_PROP_ALPHA));
+  rb_define_const(c_cEncoding, "CHAR_PROP_BLANK", UINT2NUM(NK_CHAR_PROP_BLANK));
+  rb_define_const(c_cEncoding, "CHAR_PROP_CNTRL", UINT2NUM(NK_CHAR_PROP_CNTRL));
+  rb_define_const(c_cEncoding, "CHAR_PROP_DIGIT", UINT2NUM(NK_CHAR_PROP_DIGIT));
+  rb_define_const(c_cEncoding, "CHAR_PROP_GRAPH", UINT2NUM(NK_CHAR_PROP_GRAPH));
+  rb_define_const(c_cEncoding, "CHAR_PROP_LOWER", UINT2NUM(NK_CHAR_PROP_LOWER));
+  rb_define_const(c_cEncoding, "CHAR_PROP_PRINT", UINT2NUM(NK_CHAR_PROP_PRINT));
+  rb_define_const(c_cEncoding, "CHAR_PROP_XPOSIXPUNCT", UINT2NUM(NK_CHAR_PROP_XPOSIXPUNCT));
+  rb_define_const(c_cEncoding, "CHAR_PROP_SPACE", UINT2NUM(NK_CHAR_PROP_SPACE));
+  rb_define_const(c_cEncoding, "CHAR_PROP_UPPER", UINT2NUM(NK_CHAR_PROP_UPPER));
+  rb_define_const(c_cEncoding, "CHAR_PROP_XDIGIT", UINT2NUM(NK_CHAR_PROP_XDIGIT));
+  rb_define_const(c_cEncoding, "CHAR_PROP_WORD", UINT2NUM(NK_CHAR_PROP_WORD));
+  rb_define_const(c_cEncoding, "CHAR_PROP_ALNUM", UINT2NUM(NK_CHAR_PROP_ALNUM));
+  rb_define_const(c_cEncoding, "CHAR_PROP_ASCII", UINT2NUM(NK_CHAR_PROP_ASCII));
 }

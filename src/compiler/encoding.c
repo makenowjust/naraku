@@ -209,6 +209,32 @@ nk_error_t ink_encoding_fold_classes(
   return NK_SUCCESS;
 }
 
+nk_error_t ink_encoding_prop_ranges(
+  ink_compiler_t* compiler,
+  const nk_encoding_t* self,
+  uint32_t prop,
+  nk_charset_mode_t mode,
+  ink_code_range_array_t** out_result
+) {
+  // The ranges (derived for a property that the charset derives) in a cache
+  // of the call, as the Ruby has them, copied to the arena.
+  nk_prop_cache_t* cache = nk_prop_cache_new();
+  if (cache == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  nk_ranges_t ranges = {0, NULL};
+  nk_error_t err = nk_encoding_prop_ranges_cached(self, mode, prop, cache, &ranges);
+  if (err == NK_SUCCESS) {
+    err = ink_code_range_array_new(compiler, out_result);
+  }
+  for (size_t i = 0; err == NK_SUCCESS && i < ranges.len; i++) {
+    ink_code_range_t range = {.first = ranges.intervals[i * 2], .last = ranges.intervals[(i * 2) + 1]};
+    err = ink_code_range_array_push(compiler, *out_result, range);
+  }
+  nk_prop_cache_free(cache);
+  return err;
+}
+
 // The bytes of `name` as a buffer of the parser.
 static nk_pbuf_t name_buf_of(const ink_u8_array_t* name) {
   // An empty array may have no items (`NULL`, which no offset is added to).

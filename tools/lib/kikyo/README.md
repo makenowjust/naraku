@@ -401,15 +401,16 @@ them, in `module Naraku`:
 | RBS | C |
 |-----|---|
 | `%a{c: nk_charset_mode_t} %a{prefix: NK_CHARSET} type charset_mode = :compat \| :consistent` | an enum of C (`:compat` is `NK_CHARSET_COMPAT`) |
-| `%a{c: nk_node_type_t} %a{prefix: NK_NODE_TYPE} type node_type = :literal \| ...` | the types of the nodes of the parser (`:literal` is `NK_NODE_TYPE_LITERAL`), and so the types of the assertions (`assertion_type`) |
+| `%a{c: nk_node_type_t} %a{prefix: NK_NODE_TYPE} type node_type = :literal \| ...` | the types of the nodes of the parser (`:literal` is `NK_NODE_TYPE_LITERAL`), and so the types of the assertions (`assertion_type`), of the expressions of the classes (`class_expr_type`), the character types (`char_type`) and the POSIX brackets (`posix_class`) |
 | `%a{c: nk_case_fold_t} class CaseFold` with `attr_reader mode: mode` | a struct of C of the attributes (a Data of Ruby), by value |
 | `%a{c: nk_scheme_t} %a{prefix: NK_SCHEME} type scheme = :single_byte \| ...` | the schemes of the encodings (`@enc.scheme == :utf_8` is `ink_encoding_scheme(self->enc) == NK_SCHEME_UTF_8`) |
 | `def self.from_ext: (u32 mode, u32 locale) -> CaseFold` (a singleton method) | `nk_case_fold_t ink_case_fold_from_ext(uint32_t mode, uint32_t locale)`, without `self` |
 | `%a{c: const nk_encoding_t*} class Encoding` | a pointer of C, which the translated methods only pass on |
-| `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it) |
+| `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it); the properties of the character types and of the POSIX brackets (`%a{c: NK_CHAR_PROP_ALPHA} CHAR_PROP_ALPHA: 1`, ...) too, which the extension defines in Ruby |
 | `%a{fallible} def fold: (u32 code, CaseFold case_fold, mode: charset_mode) -> Array[u32]` | `nk_error_t ink_encoding_fold(ink_compiler_t* compiler, const nk_encoding_t* self, uint32_t code, nk_case_fold_t case_fold, nk_charset_mode_t mode, ink_u32_array_t** out_result)` |
 | `%a{fallible} def encode_with_status: (u32 code) -> encoded` (`encoded` a tuple of `encode_status`, an enum of `nk_encode_status_t`, and a String) | `nk_error_t ink_encoding_encode_with_status(..., uint32_t code, ink_encoding_encoded_t* out_result)`: the status and the bytes of `nk_scheme_encode` (none where the code is not encoded, in Ruby too) |
 | `def next_char: (String bytes, usize offset) -> next_char` (`next_char` a tuple of `char_status`, an enum of `nk_char_status_t`, and integers) | `ink_encoding_next_char_t ink_encoding_next_char(const nk_encoding_t* self, ink_u8_array_t* bytes, size_t offset)`: the character of `nk_scheme_next` at the byte `offset` (before the end of the bytes) |
+| `%a{fallible} def prop_ranges: (u32 prop, mode: charset_mode) -> Array[Compiler::code_range]` | `nk_error_t ink_encoding_prop_ranges(..., uint32_t prop, nk_charset_mode_t mode, ink_code_range_array_t** out_result)`: the ranges of `nk_encoding_prop_ranges_cached` in a cache of the call (as the extension gives them to the Ruby), copied to the arena (a type of the compiler in the prelude, whose types are resolved after all the files are read) |
 | `%a{raises: INVALID_CHAR_PROP_NAME_IN_PATTERN ...} def lookup_prop_name: (String name, mode: charset_mode, class_sets: bool, string_escapes: bool) -> prop_name` | `nk_error_t ink_encoding_lookup_prop_name(..., ink_u8_array_t* name, nk_charset_mode_t mode, bool class_sets, bool string_escapes, ink_encoding_prop_name_t* out_result)`, which returns the codes as its errors (see [Naraku::Error](#narakuerror)) |
 
 A method of a class of the prelude is a function of C that takes the value of
@@ -514,11 +515,12 @@ takes no block.
 | `x += v` (`+ - * / %`), also of `@x`, `a[i]` | `x += v;` or `x = x + v;` by the types |
 | `a[i] = v`, `t[0] = v`, `s.name = v` | `a->items[i] = v;`, `t.first = v;`, `s.name = v;` (a tuple or a Struct in an array or an instance variable, not a copy in a local) |
 | `a, b = b, a` | a swap through a temporary |
-| `x, y = t` (a tuple; `_` for a field that is not read), `@x, @y = t` | `ink_T_t t = ...;` (named after the type), then `x = t.first;` (`self->x = t.first;`), ... |
+| `x, y = t` (a tuple; `_` for a field that is not read; `x, y, = t` for its first fields), `@x, @y = t` | `ink_T_t t = ...;` (named after the type), then `x = t.first;` (`self->x = t.first;`), ... |
 | `if`, `elsif`, `else`, `unless`, the modifiers | `if`, `else if`, `else` |
 | `case x when :a then ... else ... end` (an enum or an integer), `case x when Goto, Split then ...` (a union) | `switch` (on the tag of a union), or `if` and `else if` when an arm has a `break` of a loop |
 | `while`, `until`, `loop do ... end` | `while`, `for (;;)` |
 | `a.each { \|x\| }`, `a.each { \|first, last\| }` (a tuple), `a.each_with_index { \|x, i\| }`, `n.times { \|i\| }` | `for (size_t i = 0; i < a->len; i++)` with the element in a local |
+| `h.each { \|key, value\| }` (a Hash; `_` for one that is not read), `h.each_value { \|value\| }` | `for (size_t i = 0; i < h->len; i++)` with `h->entries[i].key` and `.value` in locals, in the order the entries were added |
 | `next`, `break` (in a loop) | `continue;`, `break;` |
 | `return v`, the last expression of a method | `return v;` (or `*out_result = v; return NK_SUCCESS;`) |
 | `a << v`, `a.push(v)` | `ink_T_array_push` |
@@ -530,7 +532,7 @@ takes no block.
 | `rescue Naraku::Error => e` at the end of a method | a `switch` on the error of the call that raises it (see [Naraku::Error](#narakuerror)) |
 | `raise Unsupported`, `raise Unsupported, 'message'` (an exception class) | `return INK_AUTOMATON_UNSUPPORTED;` (see [Exception classes](#exception-classes)) |
 | `rescue Unsupported` (exception classes) at the end of a method | a function of the statements before `rescue`, and an `if` on its error for each clause |
-| a call of a translated method | the call, with its error returned if it may fail |
+| a call of a translated method | the call, with its error returned if it may fail (and its value, if it gives one that is not used, in a temporary) |
 
 ### Expressions
 
@@ -560,7 +562,7 @@ takes no block.
 | `a.pop` | the last item, in a temporary variable before `a->len--;` |
 | `(a << v).size` (`a << v` as a value) | `ink_T_array_push`, then `a->len` |
 | `a.uniq`, `a.sort` (integers), `a.max` (integers), `a.flatten` (tuples of integers of one type) | `ink_T_array_uniq`, `ink_T_array_dup` and `ink_T_array_sort`, `ink_T_array_max`, `ink_T_array_flatten` |
-| `a.include?(v)` (integers, enums, bools) | `ink_T_array_include` |
+| `a.include?(v)` (the elements that a Hash may have as its keys: integers, enums, bools, tuples, Structs, Arrays and Strings of them) | `ink_T_array_include`, which compares the elements by their contents (`==`; `ink_T_equal` but for the integers, the enums and the bools, with the functions of the keys) |
 | `a.any?`, `a.any? { \|x\| c }`, `all?`, `none?` | `a->len != 0`, a loop that stops at the first answer |
 | `a.sort_by { \|x\| key }`, `a.sort_by(&:name)` | `ink_T_array_dup`, then `ink_T_array_sort` |
 | `a.bsearch_index { \|x\| c } \|\| v` | `ink_T_array_bsearch_index` (`ink_compiler_bsearch_index`), with `v` when it gives `a->len` |
@@ -604,7 +606,7 @@ Anything else is an error at its line, among them: the methods that make a
 new array each time they are called with a block (`map`, `select`,
 `flat_map`, ...) and the blocks of other calls (write the loop with `each`
 and an array of the results), `bsearch_index` without `||`, `h[k]` of a Hash
-without `||=`, the loops on a Hash or a Set, a Hash literal with entries,
+without `||=`, the loops on a Set, a Hash literal with entries,
 the methods of a String but those above, `nil` but that of `T?`, `T?` of an
 Array, a field of a union not narrowed to its class, Ranges, `rescue` but those
 of `Naraku::Error` and of the exception classes above, `ensure` (a method
@@ -623,12 +625,12 @@ have yet, and the modules and the C it depends on.
 |----------------|-------------------|------------|
 | `case_folds.rb` | translated | the encoding (prelude) |
 | `ir.rb` | translated (but `dump`) | — |
-| `tree.rb`, `nullable.rb` | translated | the tree of the parser, flattened (`Tree.of`, in Ruby only for now) |
+| `tree.rb`, `nullable.rb` | translated | the tree of the parser and the expressions of its classes, flattened (`Tree.of`, in Ruby only for now) |
 | `inlined_calls.rb` | translated | the tree |
 | `recursion_at_same_position.rb` | translated | Nullable, the tree |
 | `names.rb` | translated | the encoding (prelude) |
-| `char_sets.rb` (178) | a recursion (`of_expr`); a Hash as a cache | the tree, Names, CaseFolds, CodeRanges, the encoding (`prop_ranges` gives Ranges) |
-| `class_set.rb` (`Reader`) | a recursion on the tree | the tree, Names, CharSets, CaseFolds |
+| `char_sets.rb` | translated | the tree, Names, CaseFolds, CodeRanges, the encoding (`prop_ranges`) |
+| `class_set.rb` (`Reader`) | (read iteratively from the flattened tree, in Ruby only for now) `string_prop_strings` of the encoding | the tree, Names, CharSets, CaseFolds |
 | `alphabet.rb` | translated (a module, `Alphabet.of`: the class `Alphabet` would be `ink_alphabet_t`, a type of the engine) | IR, the states of the automaton (the operations of the NFA of the engine in the prelude) |
 | `first_bytes.rb` | translated | IR, CaseFolds, the encoding (`scheme`, `ascii_compatible?`) |
 | `lengths.rb` | translated | IR, the encoding (`min_len`, `max_len`, `unfold`, `fold`, `encode_with_status`) |
@@ -662,10 +664,17 @@ The order, from the leaves, with what Kikyo needs for each batch:
    calls that recurse found by a search from each group that a call calls,
    on the nodes, and `pop`), RecursionAtSamePosition (done: the groups and
    the directions by integer keys, the ways back by the strongly connected
-   components of their calls, and the readings as Data), then CharSets and
-   `ClassSet::Reader`. They need the class expressions of the tree
-   flattened as well. `Tree.of` flattens the tree of the parser in Ruby; the
-   C of the compiler will flatten that of the parser with a stack.
+   components of their calls, and the readings as Data), CharSets (done: the
+   expressions of the classes flattened in pre-order into `Tree#exprs`, a
+   range with its two ends as its children and a string with its
+   characters; the recursions made two passes, the items read in their
+   order and then the operations from the last; the properties of the
+   character types and of the POSIX brackets as constants of the prelude,
+   and `prop_ranges` as code ranges; the names and the ranges of a class
+   checked by CharSets, in place of the builder; the loops on a Hash; and
+   `include?` of the arrays of arrays), then `ClassSet::Reader`. `Tree.of`
+   flattens the tree of the parser in Ruby; the C of the compiler will
+   flatten that of the parser with a stack.
 5. FirstBytes (done: the sets of bits of a fixed width, with the constants
    of them computed by Kikyo; `| & ^ >>` of integers; `a[start, length]`;
    `Klass.new` of a translated class; the singleton methods of the prelude;

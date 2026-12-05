@@ -10,6 +10,8 @@ require_relative '../../../rakelib/translated_files'
 # the code ranges on random sets, the class sets of random expressions and of
 # the patterns of the test cases of the specification, the tables of the case
 # folding of the encodings, the names of `\p{...}` and `\N{...}` in them, the
+# sets of characters of the nodes of the patterns and of random classes (by
+# the calls that the compiler makes), the
 # nodes of the trees of the patterns that may match the empty string, the
 # calls in them to expand and the first of a recursion at the same position,
 # the IRs of the patterns (by the calls of their
@@ -30,6 +32,8 @@ class TranslatedCompilerTest < Minitest::Test
   ClassSet = Naraku::Compiler::ClassSet
   CaseFolds = Naraku::Compiler::CaseFolds
   Names = Naraku::Compiler::Names
+  CharSets = Naraku::Compiler::CharSets
+  Tree = Naraku::Compiler::Tree
   Nullable = Naraku::Compiler::Nullable
   InlinedCalls = Naraku::Compiler::InlinedCalls
   RecursionAtSamePosition = Naraku::Compiler::RecursionAtSamePosition
@@ -57,6 +61,16 @@ class TranslatedCompilerTest < Minitest::Test
     *%i[prop char_name range_end].product([[0xE9], "\xFF".b, 'a' * 300, '']),
   ].freeze
 
+  # The codes, the names of `\N{...}`, the properties and the POSIX
+  # brackets of the random classes.
+  CLASS_CODES = %w[a z A Z 0 9 _ - k K s S \x{DF} \x{1E9E} \x{17F} \x{212A} \x{3A3} \x{3C3} \x{3C2} \x{130} \x{131}
+                   \x{E9} \x{C9} \x{FB00} \x{3042} \x{1F600} \x{0} \x{7F} \x{80} \x{FF} \x{100} \x{10FFFF}].freeze
+  CLASS_NAMES = ['LATIN SMALL LETTER A', 'LATIN CAPITAL LETTER SHARP S', 'GREEK SMALL LETTER FINAL SIGMA',
+                 'KEYCAP DIGIT ONE', 'HIRAGANA LETTER A', 'NOT A NAME', 'LATIN SMALL LETTER SHARP S'].freeze
+  CLASS_PROPS = %w[Alpha Lu Ll Greek Latin Hiragana ASCII Word Digit Space XDigit Punct Any Assigned Emoji RGI_Emoji
+                   Basic_Emoji Unknown_Property].freeze
+  POSIX_CLASSES = %w[alnum alpha blank cntrl digit graph lower print punct space upper xdigit ascii word].freeze
+
   # The class sets that the compiler makes (`ClassSet.new`), with their
   # results or their errors, while `record` runs.
   module Recorder
@@ -71,6 +85,42 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
   ClassSet.singleton_class.prepend(Recorder)
+
+  # The calls of the methods of `CharSets` that the compiler makes (not those
+  # in them), with their encodings and their results or their errors, while
+  # `record_char_sets` runs (in the singleton classes of the instances made
+  # then, as the checks of the Ruby define the methods of the class again).
+  module CharSetsRecorder
+    METHODS = %i[prop word named range of_node strings check_names check_complements ignore_case].freeze
+
+    METHODS.each do |name|
+      define_method(name) do |*args|
+        calls = Thread.current[:naraku_char_sets]
+        return super(*args) if calls.nil? || Thread.current[:naraku_in_char_sets]
+
+        begin
+          Thread.current[:naraku_in_char_sets] = true
+          calls << [@enc, name, args, super(*args)]
+          calls.last[3]
+        rescue Naraku::Compiler::PatternError => e
+          calls << [@enc, name, args, e]
+          raise
+        ensure
+          Thread.current[:naraku_in_char_sets] = nil
+        end
+      end
+    end
+  end
+
+  # The `CharSets` that the compiler makes while `record_char_sets` runs,
+  # which record their calls.
+  module CharSetsMaker
+    def new(...)
+      char_sets = super
+      Thread.current[:naraku_char_sets] ? char_sets.extend(CharSetsRecorder) : char_sets
+    end
+  end
+  CharSets.singleton_class.prepend(CharSetsMaker)
 
   # The trees whose `Nullable` the compiler makes, while `record_trees` runs.
   module TreeRecorder
@@ -212,6 +262,36 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
+  # The sets of characters of the patterns of the test cases of the
+  # specification, by the calls of `CharSets` that the compiler makes.
+  def test_char_sets_of_spec_cases
+    calls = record_char_sets { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
+    methods = calls.map { it[1] }.uniq
+    assert_empty CharSetsRecorder::METHODS - methods - %i[named]
+    check_char_sets(calls)
+  end
+
+  # The sets of characters of random classes under random options (and the
+  # errors of their ranges, their names and their complements), in several
+  # encodings.
+  def test_char_sets_of_random_classes
+    random = Random.new(20_261_206)
+    encodings = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::ASCII_8BIT,
+                 Naraku::Encoding::UTF_16LE, Naraku::Encoding::ISO_8859_1]
+    calls = record_char_sets do
+      Array.new(600) do |i|
+        enc = encodings[i % encodings.size]
+        source = random.rand(5).zero? ? "\\#{%w[p P].sample(random:)}{#{CLASS_PROPS.sample(random:)}}" : random_class(random, 3)
+        Naraku::Regexp.new(source.encode(enc.name).b, enc, **random_class_options(random))
+      rescue Naraku::ParseError, NotImplementedError
+        nil
+      end
+    end
+    assert(calls.any? { it[3].is_a?(Naraku::Compiler::PatternError) })
+    assert(calls.any? { it[1] == :ignore_case && !it[3][1].empty? })
+    check_char_sets(calls)
+  end
+
   # The trees of the patterns of the test cases of the specification: the
   # nodes of their groups, and whether each node may match the empty string.
   def test_nullable_of_spec_cases
@@ -220,7 +300,7 @@ class TranslatedCompilerTest < Minitest::Test
     trees.each do |tree|
       nullable = Nullable.new(tree)
       ruby = [tree.groups, Array.new(tree.nodes.size) { nullable.nullable?(it) }]
-      assert_equal ruby, C.nullable(tree.nodes), tree.nodes.inspect
+      assert_equal ruby, C.nullable(tree), tree.nodes.inspect
     end
   end
 
@@ -262,7 +342,7 @@ class TranslatedCompilerTest < Minitest::Test
     assert_includes found, nil
     assert(found.any?)
     trees.zip(found).each do |tree, call|
-      actual = C.recursion_at_same_position(tree.nodes)
+      actual = C.recursion_at_same_position(tree)
       message = tree.nodes.inspect[0, 2000]
       if call
         assert_equal call, actual, message
@@ -298,7 +378,7 @@ class TranslatedCompilerTest < Minitest::Test
     refute_empty trees
     trees.each do |tree|
       found = RecursionAtSamePosition.new(tree, Nullable.new(tree)).find
-      assert_equal found.inspect, C.recursion_at_same_position(tree.nodes).inspect, tree.nodes.inspect
+      assert_equal found.inspect, C.recursion_at_same_position(tree).inspect, tree.nodes.inspect
     end
     maxes = irs.flat_map do |calls|
       c = C.ir(calls)
@@ -563,6 +643,70 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
+  # Compares the calls of `CharSets` (each once) with those of the C.
+  def check_char_sets(calls)
+    refute_empty calls
+    empty = Tree.new([], [])
+    calls.uniq { |enc, name, args, _| [enc.name, name, *args.map { it.is_a?(Tree) ? [it.nodes, it.exprs] : it }] }
+         .each do |enc, name, args, ruby|
+      tree, *rest = args.first.is_a?(Tree) ? args : [empty, *args]
+      message = [enc.name, name, rest, tree.nodes, tree.exprs].inspect[0, 2000]
+      if ruby.is_a?(Naraku::Compiler::PatternError)
+        error = assert_raises(Naraku::Compiler::PatternError, message) { C.char_sets(enc, tree, name, rest) }
+        assert_equal [ruby.code, ruby.offset, ruby.length], [error.code, error.offset, error.length], message
+      elsif ruby.nil?
+        assert_nil C.char_sets(enc, tree, name, rest), message
+      else
+        assert_equal ruby, C.char_sets(enc, tree, name, rest), message
+      end
+    end
+  end
+
+  # The calls of `CharSets` that the compiler makes while the block runs.
+  def record_char_sets
+    Thread.current[:naraku_char_sets] = []
+    yield
+    Thread.current[:naraku_char_sets]
+  ensure
+    Thread.current[:naraku_char_sets] = nil
+  end
+
+  # A random class: codes, ranges (of codes and names, in either order),
+  # character types, POSIX brackets, properties, names, strings, nested
+  # classes and complements, and the set operations.
+  def random_class(random, depth) = "[#{'^' if random.rand(3).zero?}#{random_class_body(random, depth)}]"
+
+  def random_class_body(random, depth) = Array.new(random.rand(1..3)) { random_class_item(random, depth) }.join
+
+  def random_class_item(random, depth)
+    code = -> { CLASS_CODES.sample(random:) }
+    name = -> { "\\N{#{CLASS_NAMES.sample(random:)}}" }
+    case random.rand(depth.positive? ? 12 : 9)
+    when 0, 1 then code.call
+    when 2 then "#{random.rand(4).zero? ? name.call : code.call}-#{code.call}"
+    when 3 then %w[\w \W \d \D \s \S \h \H].sample(random:)
+    when 4 then "[:#{'^' if random.rand(2).zero?}#{POSIX_CLASSES.sample(random:)}:]"
+    when 5 then "\\#{%w[p P].sample(random:)}{#{'^' if random.rand(4).zero?}#{CLASS_PROPS.sample(random:)}}"
+    when 6 then name.call
+    when 7
+      strings = Array.new(random.rand(1..3)) { Array.new(random.rand(4)) { random.rand(5).zero? ? name.call : code.call }.join }
+      "\\q{#{strings.join('|')}}"
+    when 8 then "\\u{#{Array.new(random.rand(1..3)) { format('%X', [0x61, 0x62, 0xDF, 0x73, 0x3C3].sample(random:)) }.join(' ')}}"
+    when 9 then random_class(random, depth - 1)
+    when 10 then "#{random_class_body(random, depth - 1)}&&#{random_class_body(random, depth - 1)}"
+    else "#{random_class_body(random, depth - 1)}#{%w[-- ~~].sample(random:)}#{random_class_body(random, depth - 1)}"
+    end
+  end
+
+  # Random options of the parser for the random classes.
+  def random_class_options(random)
+    mode, locale = Naraku::CaseFold::MODES.keys.product(Naraku::CaseFold::LOCALES.keys).sample(random:)
+    { is_ignore_case: random.rand(2).zero?, case_fold: Naraku::CaseFold.new(mode:, locale:),
+      class_sets: random.rand(3).zero?, string_escapes: random.rand(3) != 0, character_names: random.rand(4) != 0,
+      unicode_consistent: random.rand(2).zero?, char_type_is_ascii_only: random.rand(2).zero?,
+      posix_char_class_is_ascii_only: random.rand(2).zero? }
+  end
+
   # The sequences of codes to unfold in an encoding: the case foldings of two
   # codes or more, some of one code, a code that no other code folds to, and
   # a sequence longer than any case folding.
@@ -808,7 +952,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def check_inlined_calls(tree)
-    assert_equal InlinedCalls.new(tree).find, C.inlined_calls(tree.nodes), tree.nodes.inspect[0, 2000]
+    assert_equal InlinedCalls.new(tree).find, C.inlined_calls(tree), tree.nodes.inspect[0, 2000]
   end
 
   # A random pattern of the groups `a` to `d` and the calls of them.

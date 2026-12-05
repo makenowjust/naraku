@@ -557,7 +557,7 @@ module Kikyo
         raise error(node, 'loop takes no arguments') if node.receiver || node.arguments
 
         IR::Loop.new(in_block(block) { |_| body(block.body) }, node)
-      when :each, :each_with_index then each_loop(node, block)
+      when :each, :each_with_index, :each_value then each_loop(node, block)
       when :times
         count = value(node.receiver, Types::USIZE)
         in_block(block) do |params|
@@ -572,6 +572,7 @@ module Kikyo
 
     def each_loop(node, block)
       array = expression(node.receiver)
+      return each_entry(node, block, array) if array.type.is_a?(Types::Map) && node.name != :each_with_index
       raise error(node, "each of #{array.type}") unless array.type.is_a?(Types::Array)
 
       in_block(block) do |params|
@@ -579,6 +580,20 @@ module Kikyo
         locals = element_locals(node, params, array.type.elem)
         index = index_param && declare_param(index_param, Types::USIZE)
         IR::Each.new(array, locals, index, body(block.body), node)
+      end
+    end
+
+    # `hash.each { |key, value| }`, `hash.each_value { |value| }`: the entries
+    # of a Hash, in the order in which they were added (as Ruby iterates
+    # them).
+    def each_entry(node, block, map)
+      in_block(block) do |params|
+        params = params.first if params.size == 1 && params.first.is_a?(::Array)
+        params = [nil, *params] if node.name == :each_value && params.size <= 1
+        raise error(node, 'the block of each of a Hash takes the key and the value: |key, value|') unless params.size == 2
+
+        locals = params.zip([map.type.key, map.type.value]).map { |name, type| name && declare_param(name, type) }
+        IR::Each.new(map, locals, nil, body(block.body), node)
       end
     end
 

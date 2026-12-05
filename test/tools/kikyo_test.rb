@@ -273,6 +273,69 @@ class KikyoTest < Minitest::Test
     C
   end
 
+  # The loops on the entries and on the values of a Hash, in their order,
+  # `include?` of an array of arrays, which compares them by their contents,
+  # and the first fields of a tuple assigned to locals.
+  def test_loops_on_a_hash_and_include_of_arrays
+    header, c = translate(<<~RUBY)
+      #: (Hash[u32, Array[u32]] folds, Array[Array[u32]] seen) -> Array[u32]
+      def unseen_codes(folds, seen)
+        result = [] #: Array[u32]
+        folds.each do |code, codes|
+          result << code unless seen.include?(codes)
+        end
+        folds.each_value { result << it.size }
+        result
+      end
+
+      #: (Array[code_range] ranges) -> u32
+      def first_of(ranges)
+        first, = ranges[0]
+        first
+      end
+    RUBY
+    assert_includes c, <<~C
+      for (size_t i = 0; i < folds->len; i++) {
+          uint32_t code = folds->entries[i].key;
+          ink_u32_array_t* codes = folds->entries[i].value;
+          if (!ink_u32_array_array_include(seen, codes)) {
+    C
+    assert_includes c, <<~C
+      for (size_t i = 0; i < folds->len; i++) {
+          ink_u32_array_t* item = folds->entries[i].value;
+    C
+    assert_includes header, <<~C
+      static inline bool ink_u32_array_array_include(const ink_u32_array_array_t* array, ink_u32_array_t* item) {
+        for (size_t i = 0; i < array->len; i++) {
+          if (ink_u32_array_equal(array->items[i], item)) {
+    C
+    assert_includes c, "ink_code_range_t code_range = ranges->items[0];\n  uint32_t first = code_range.first;\n  return first;"
+  end
+
+  # A call of a method that may fail whose value is not used writes it to a
+  # temporary.
+  def test_the_value_of_a_call_not_used
+    _, c = translate(<<~RUBY)
+      #: (u32 code) -> Array[u32]
+      def single(code) = [code]
+
+      #: (u32 code) -> void
+      def check(code)
+        single(code)
+        single(code)
+      end
+    RUBY
+    assert_includes c, <<~C
+      ink_u32_array_t* single;
+        err = ink_sample_single(compiler, code, &single);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        ink_u32_array_t* single_2;
+        return ink_sample_single(compiler, code, &single_2);
+    C
+  end
+
   def test_types_and_functions_of_the_prelude
     header, c = translate(<<~RUBY)
       #: (Encoding enc, CaseFold case_fold, Array[u32] codes) -> Array[u32]

@@ -3,9 +3,15 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler.h>
 
-nk_error_t ink_tree_init(ink_compiler_t* compiler, ink_tree_t* self, ink_tree_node_array_t* nodes) {
+nk_error_t ink_tree_init(
+  ink_compiler_t* compiler,
+  ink_tree_t* self,
+  ink_tree_node_array_t* nodes,
+  ink_tree_class_expr_array_t* exprs
+) {
   nk_error_t err;
   self->nodes = nodes;
+  self->exprs = exprs;
   size_t num_groups = 1;
   for (size_t j = 0; j < nodes->len; j++) {
     ink_tree_node_t item = nodes->items[j];

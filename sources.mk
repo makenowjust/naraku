@@ -147,6 +147,7 @@ NARAKU_COMPILER_SOURCES = \
 	src/compiler/generated/alphabet.c \
 	src/compiler/generated/automaton.c \
 	src/compiler/generated/case_folds.c \
+	src/compiler/generated/char_sets.c \
 	src/compiler/generated/class_set.c \
 	src/compiler/generated/code_ranges.c \
 	src/compiler/generated/first_bytes.c \

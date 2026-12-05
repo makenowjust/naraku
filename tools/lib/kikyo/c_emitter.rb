@@ -487,14 +487,16 @@ module Kikyo
       @loop_indices.push(index)
       @out.line("for (size_t #{index} = 0; #{index} < #{array}->len; #{index}++) {")
       @out.indented do
-        elem = "#{array}->items[#{index}]"
+        # The entries of a Hash, of their keys and their values.
+        map = ir.array.type.is_a?(Types::Map)
+        elem = "#{array}->#{map ? 'entries' : 'items'}[#{index}]"
         if ir.params.size == 1
           local = ir.params[0]
           @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{elem};") if local
         else
-          tuple = ir.array.type.elem
+          fields = map ? %i[key value] : ir.array.type.elem.fields
           ir.params.each_with_index do |local, i|
-            @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{elem}.#{tuple.fields[i]};") if local
+            @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{elem}.#{fields[i]};") if local
           end
         end
         block(ir.body, @placement.id_of(ir.body))

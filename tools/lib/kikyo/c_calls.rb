@@ -14,11 +14,19 @@ module Kikyo
 
     private
 
+    # A call whose value is not used. A function that may fail and gives a
+    # value writes it to a temporary, named after the method.
     def perform(call, tail: false)
       if call.callee.fallible
-        return @out.statement('return ', fallible_call(call, nil), ';') if tail
+        result = nil
+        unless call.type == Types::VOID
+          name = temp_name(temp_base(call))
+          @out.line("#{Types.c_value(call.type)} #{name};")
+          result = text("&#{name}")
+        end
+        return @out.statement('return ', fallible_call(call, result), ';') if tail
 
-        call_checked(fallible_call(call, nil))
+        call_checked(fallible_call(call, result))
       else
         @out.statement('', value(call), ';')
       end

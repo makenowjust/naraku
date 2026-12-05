@@ -46,7 +46,7 @@ module Naraku
         @optimize = optimize
         @names = Names.new(enc)
         @folds = CaseFolds.new(enc)
-        @char_sets = CharSets.new(enc, @names, @folds, errors)
+        @char_sets = CharSets.new(enc, @names, @folds)
         @ir = IR.new
         @region = nil
         @dir = :forward
@@ -139,6 +139,9 @@ module Naraku
       # Whether a node of the tree may match the empty string.
       def nullable?(node) = @nullable.nullable?(@node_indices.fetch(node))
 
+      # The index of a node of the tree of the parser in the flattened tree.
+      def index_of(node) = @node_indices.fetch(node)
+
       def raise_at(code, node) = @errors.raise_at(code, node[:span_offset], node[:span_length])
 
       # The names of the properties and of the characters, and the ranges of
@@ -154,21 +157,10 @@ module Naraku
           @names.prop(node[:name], node[:name_offset], node[:name_length], mode, node[:class_sets], node[:string_escapes])
         when :char_name
           @names.char_name(node[:name], node[:name_offset], node[:name_length], mode, node[:string_escapes])
-        when :char_class then check_item_names(node[:expr], mode, node[:class_sets], node[:string_escapes])
+        when :char_class then @char_sets.check_names(@tree, index_of(node), node[:class_sets])
         end
         %i[child yes_child no_child].each { check_names(node[it]) }
         node[:children]&.each { check_names(it) }
-      end
-
-      def check_item_names(expr, mode, class_sets, string_escapes)
-        case expr[:type]
-        when :char_prop then @names.prop(expr[:name], expr[:name_offset], expr[:name_length], mode, class_sets, string_escapes)
-        when :char_name then @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], mode, string_escapes)
-        when :range then @char_sets.range(expr, mode, string_escapes)
-        when :complement then check_item_names(expr[:child], mode, class_sets, string_escapes)
-        when :string, :union, :intersection, :difference, :symmetric_difference
-          expr[:children].each { check_item_names(it, mode, class_sets, string_escapes) }
-        end
       end
 
       # The sets under `(*class_sets)`, made in the order of the pattern, and
@@ -178,12 +170,12 @@ module Naraku
         return if node.nil?
 
         @class_sets[node] = class_set(node) if node[:class_sets] && CLASS_SET_NODES.include?(node[:type])
-        @char_sets.check_complements(node) unless node[:class_sets]
+        @char_sets.check_complements(@tree, index_of(node)) unless node[:class_sets]
         %i[child yes_child no_child].each { collect_class_sets(node[it]) }
         node[:children]&.each { collect_class_sets(it) }
       end
 
-      def class_set(node) = ClassSet.of_node(node, @enc, @names, @char_sets, @folds, @errors)
+      def class_set(node) = ClassSet.of_node(@tree, index_of(node), @enc, @names, @char_sets, @folds, @errors)
 
       def build(node, block)
         return block if node.nil?
@@ -191,7 +183,7 @@ module Naraku
         case node[:type]
         when :literal then build_literal(node, block)
         when :char_name then build_literal(literal_of(node), block)
-        when :char_type then read_set(block, @char_sets.of_node(node))
+        when :char_type then read_set(block, @char_sets.of_node(@tree, index_of(node)))
         when :char_prop, :char_class then build_char_set(node, block)
         when :dot then node[:allows_newline] ? read_any(block) : read(block, IR::AnyButNewline, IR::AnyButNewlineBack)
         when :grapheme_cluster then read(block, IR::GraphemeCluster, IR::GraphemeClusterBack, mode: mode_of(node))
@@ -285,8 +277,9 @@ module Naraku
       def build_char_set(node, block)
         return build_class_set(node, block) if node[:class_sets]
 
+        i = index_of(node)
         ranges, sequences =
-          node[:is_ignore_case] ? @char_sets.ignore_case(node) : [@char_sets.of_node(node), @char_sets.strings(node)]
+          node[:is_ignore_case] ? @char_sets.ignore_case(@tree, i) : [@char_sets.of_node(@tree, i), @char_sets.strings(@tree, i)]
         return read_set(block, ranges) if sequences.empty?
 
         read_sequences(node, block, ranges, sequences, shorter_first: true)

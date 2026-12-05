@@ -39,11 +39,11 @@ module Naraku
           status, len, code = @enc.next_char(node[:buf])
           status == :valid && len == node[:buf].bytesize ? [[code, code]] : nil
         when :dot then node[:allows_newline] ? [[0, MAX_CODE]] : [[0, NEWLINE - 1], [NEWLINE + 1, MAX_CODE]]
-        when :char_type then @char_sets.of_node(node)
+        when :char_type then @char_sets.of_node(@tree, index_of(node))
         when :char_prop, :char_class
-          return nil if node[:class_sets] || node[:is_ignore_case] || !@char_sets.strings(node).empty?
+          return nil if node[:class_sets] || node[:is_ignore_case] || !@char_sets.strings(@tree, index_of(node)).empty?
 
-          @char_sets.of_node(node)
+          @char_sets.of_node(@tree, index_of(node))
         end
       end
 

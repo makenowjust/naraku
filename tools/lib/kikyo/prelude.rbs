@@ -47,6 +47,25 @@ module Naraku
                       | :grapheme_boundary | :non_grapheme_boundary | :positive_lookahead | :negative_lookahead
                       | :positive_lookbehind | :negative_lookbehind
 
+  # The type of an expression of a character class of the parser
+  # (`nk_class_expr_type_t`), as the parser gives it in Ruby (`:type`).
+  %a{c: nk_class_expr_type_t}
+  %a{prefix: NK_CLASS_EXPR}
+  type class_expr_type = :code | :range | :char_type | :posix_class | :char_prop | :char_name | :string | :union
+                       | :intersection | :difference | :symmetric_difference | :complement
+
+  # A character type of the parser (`nk_char_type_t`): `\w`, `\d`, `\s` and
+  # `\h`.
+  %a{c: nk_char_type_t}
+  %a{prefix: NK_CHAR_TYPE}
+  type char_type = :word | :digit | :space | :hex_digit
+
+  # A POSIX bracket of the parser (`nk_posix_char_class_t`): `[:alnum:]`, ...
+  %a{c: nk_posix_char_class_t}
+  %a{prefix: NK_POSIX_CHAR_CLASS}
+  type posix_class = :alnum | :alpha | :blank | :cntrl | :digit | :graph | :lower | :print | :punct | :space | :upper
+                   | :xdigit | :ascii | :word
+
   # The kind of a state of an NFA (`ink_nfa_op_t` of naraku/internal/engine.h).
   %a{c: ink_nfa_op_t}
   %a{prefix: INK_NFA}
@@ -80,6 +99,37 @@ module Naraku
     # The most codes that a code folds to.
     %a{c: NK_MAX_FOLD_LEN}
     MAX_FOLD_LEN: 3
+
+    # The properties of characters (`nk_char_prop_t` of naraku/prop_names.h)
+    # of the character types and of the POSIX brackets.
+    %a{c: NK_CHAR_PROP_ALPHA}
+    CHAR_PROP_ALPHA: 1
+    %a{c: NK_CHAR_PROP_BLANK}
+    CHAR_PROP_BLANK: 2
+    %a{c: NK_CHAR_PROP_CNTRL}
+    CHAR_PROP_CNTRL: 3
+    %a{c: NK_CHAR_PROP_DIGIT}
+    CHAR_PROP_DIGIT: 4
+    %a{c: NK_CHAR_PROP_GRAPH}
+    CHAR_PROP_GRAPH: 5
+    %a{c: NK_CHAR_PROP_LOWER}
+    CHAR_PROP_LOWER: 6
+    %a{c: NK_CHAR_PROP_PRINT}
+    CHAR_PROP_PRINT: 7
+    %a{c: NK_CHAR_PROP_XPOSIXPUNCT}
+    CHAR_PROP_XPOSIXPUNCT: 8
+    %a{c: NK_CHAR_PROP_SPACE}
+    CHAR_PROP_SPACE: 9
+    %a{c: NK_CHAR_PROP_UPPER}
+    CHAR_PROP_UPPER: 10
+    %a{c: NK_CHAR_PROP_XDIGIT}
+    CHAR_PROP_XDIGIT: 11
+    %a{c: NK_CHAR_PROP_WORD}
+    CHAR_PROP_WORD: 12
+    %a{c: NK_CHAR_PROP_ALNUM}
+    CHAR_PROP_ALNUM: 13
+    %a{c: NK_CHAR_PROP_ASCII}
+    CHAR_PROP_ASCII: 14
 
     # A code that folds to the first `folded_len` codes of a sequence.
     %a{fields: folded_len code}
@@ -153,6 +203,11 @@ module Naraku
     # (`nk_encoding_fold_classes`).
     %a{fallible}
     def fold_classes: (CaseFold case_fold, mode: charset_mode) -> Array[fold_class]
+
+    # The codes of the property of characters `prop` in the charset of `mode`
+    # (`nk_encoding_prop_ranges_cached`), as code ranges.
+    %a{fallible}
+    def prop_ranges: (u32 prop, mode: charset_mode) -> Array[Compiler::code_range]
 
     # What a name of `\p{...}` names (`nk_prop_name_kind_t`).
     %a{c: nk_prop_name_kind_t}
