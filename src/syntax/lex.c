@@ -182,13 +182,9 @@ static nk_error_t lex_bounded_quantifier(
 
   bool has_explicit_min = false;
   if ('0' <= code && code <= '9') {
-    nk_error_t err = lex_decimal_number(
-      parser,
-      out_min,
-      parser->limits.range_quantifier_max_repetition,
-      NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER
-    );
-    err = recover_from_too_large_number(parser, err, parser->limits.range_quantifier_max_repetition, out_min);
+    nk_error_t err =
+      lex_decimal_number(parser, out_min, parser->limits.max_interval_bound, NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER);
+    err = recover_from_too_large_number(parser, err, parser->limits.max_interval_bound, out_min);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -221,13 +217,9 @@ static nk_error_t lex_bounded_quantifier(
     }
 
     if ('0' <= code && code <= '9') {
-      nk_error_t err = lex_decimal_number(
-        parser,
-        out_max,
-        parser->limits.range_quantifier_max_repetition,
-        NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER
-      );
-      err = recover_from_too_large_number(parser, err, parser->limits.range_quantifier_max_repetition, out_max);
+      nk_error_t err =
+        lex_decimal_number(parser, out_max, parser->limits.max_interval_bound, NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER);
+      err = recover_from_too_large_number(parser, err, parser->limits.max_interval_bound, out_max);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -2302,7 +2294,7 @@ typedef struct {
 } setting_switch_t;
 
 static const setting_switch_t SETTING_SWITCHES[] = {
-  {"range_quantifier_max_repetition", NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION, false, SETTING_VALUE_COUNT},
+  {"max_interval_bound", NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND, false, SETTING_VALUE_COUNT},
   {"max_parse_depth", NK_EXECUTION_SETTING_MAX_PARSE_DEPTH, false, SETTING_VALUE_COUNT},
   {"timeout", NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS, false, SETTING_VALUE_SECONDS},
   {"max_parse_arena_size", NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE, true, SETTING_VALUE_SIZE},

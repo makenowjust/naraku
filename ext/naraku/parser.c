@@ -112,7 +112,7 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
     .character_names = RTEST(OPT(11)),
     .possessive_intervals = RTEST(OPT(12)),
     .limits = {
-      .range_quantifier_max_repetition = NUM2UINT(OPT(13)),
+      .max_interval_bound = NUM2UINT(OPT(13)),
       .max_parse_depth = NUM2UINT(OPT(14)),
       .max_parse_arena_size = NUM2SIZET(OPT(15)),
       .max_parse_stack_size = NIL_P(OPT(16)) ? SIZE_MAX : NUM2SIZET(OPT(16)),
@@ -158,11 +158,7 @@ static VALUE execution_settings_to_h(const nk_parser_t* parser) {
   if ((settings->written & (uint32_t)(bit)) != 0) {      \
     rb_hash_aset(h, ID2SYM(rb_intern(#field)), (value)); \
   }
-  WRITTEN(
-    NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION,
-    range_quantifier_max_repetition,
-    UINT2NUM(pattern->range_quantifier_max_repetition)
-  )
+  WRITTEN(NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND, max_interval_bound, UINT2NUM(pattern->max_interval_bound))
   WRITTEN(NK_EXECUTION_SETTING_MAX_PARSE_DEPTH, max_parse_depth, UINT2NUM(pattern->max_parse_depth))
   WRITTEN(NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE, max_parse_arena_size, SIZET2NUM(pattern->max_parse_arena_size))
   WRITTEN(NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE, max_parse_stack_size, SIZET2NUM(pattern->max_parse_stack_size))
@@ -896,11 +892,7 @@ void Init_naraku_parser(void) {
   rb_define_method(naraku_cParser, "parse", parser_parse, 0);
   rb_define_method(naraku_cParser, "parse_light", parser_parse_light, -1);
 
-  rb_define_const(
-    naraku_cParser,
-    "DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION",
-    UINT2NUM(NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION)
-  );
+  rb_define_const(naraku_cParser, "DEFAULT_MAX_INTERVAL_BOUND", UINT2NUM(NK_DEFAULT_MAX_INTERVAL_BOUND));
   rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_DEPTH", UINT2NUM(NK_DEFAULT_MAX_PARSE_DEPTH));
   rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_ARENA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_PARSE_ARENA_SIZE));
   rb_define_const(naraku_cParser, "DEFAULT_MAX_NFA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_NFA_SIZE));

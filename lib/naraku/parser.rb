@@ -20,8 +20,8 @@ module Naraku
       strict_assertion_quantifiers = options.include?(:strict_assertion_quantifiers) ? options[:strict_assertion_quantifiers] : false
       character_names = options.include?(:character_names) ? options[:character_names] : false
       possessive_intervals = options.include?(:possessive_intervals) ? options[:possessive_intervals] : false
-      range_quantifier_max_repetition_limit =
-        options.include?(:range_quantifier_max_repetition_limit) ? options[:range_quantifier_max_repetition_limit] : DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION
+      max_interval_bound_limit =
+        options.include?(:max_interval_bound_limit) ? options[:max_interval_bound_limit] : DEFAULT_MAX_INTERVAL_BOUND
       max_parse_depth_limit = options.include?(:max_parse_depth_limit) ? options[:max_parse_depth_limit] : DEFAULT_MAX_PARSE_DEPTH
       max_parse_arena_size_limit =
         options.include?(:max_parse_arena_size_limit) ? options[:max_parse_arena_size_limit] : DEFAULT_MAX_PARSE_ARENA_SIZE
@@ -47,7 +47,7 @@ module Naraku
           strict_assertion_quantifiers,
           character_names,
           possessive_intervals,
-          range_quantifier_max_repetition_limit,
+          max_interval_bound_limit,
           max_parse_depth_limit,
           max_parse_arena_size_limit,
           max_parse_stack_size_limit,

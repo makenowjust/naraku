@@ -146,9 +146,9 @@ void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t settin
   nk_pattern_limits_t* limits = &parser->limits;
   settings->written |= (uint32_t)setting;
   switch (setting) {
-    case NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION:
-      written->range_quantifier_max_repetition = (uint32_t)value;
-      lower_uint32(&limits->range_quantifier_max_repetition, (uint32_t)value);
+    case NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND:
+      written->max_interval_bound = (uint32_t)value;
+      lower_uint32(&limits->max_interval_bound, (uint32_t)value);
       break;
     case NK_EXECUTION_SETTING_MAX_PARSE_DEPTH:
       written->max_parse_depth = (uint32_t)value;

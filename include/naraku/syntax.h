@@ -602,8 +602,8 @@ typedef struct {
  * one of `(*timeout=...)`, which is seconds with up to 9 digits after `.`.
  */
 typedef enum {
-  /** `(*range_quantifier_max_repetition=...)`. */
-  NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION = 1 << 0,
+  /** `(*max_interval_bound=...)`. */
+  NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND = 1 << 0,
   /** `(*max_parse_depth=...)`. */
   NK_EXECUTION_SETTING_MAX_PARSE_DEPTH = 1 << 1,
   /** `(*timeout=...)`, in seconds (e.g., `(*timeout=0.5)`), as `match_timeout_ns`. */

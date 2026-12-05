@@ -310,7 +310,7 @@ typedef enum nk_error {
   //
   // ============================================================================
 
-  /** A number of a range quantifier is larger than `range_quantifier_max_repetition` (e.g., `a{99999999999}`). */
+  /** A number of a range quantifier is larger than `max_interval_bound` (e.g., `a{99999999999}`). */
   NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER = 700,
   /** More than 65535 capture groups. */
   NK_ERR_TOO_MANY_CAPTURE_GROUPS = 701,

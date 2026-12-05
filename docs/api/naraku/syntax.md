@@ -904,7 +904,7 @@ the pattern (in bytes).
 
 ```c
 typedef enum {
-  NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION = 1 << 0,
+  NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND = 1 << 0,
   NK_EXECUTION_SETTING_MAX_PARSE_DEPTH = 1 << 1,
   NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS = 1 << 2,
   NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE = 1 << 3,
@@ -934,7 +934,7 @@ A name written in the other form is `NK_ERR_WRONG_SWITCH_FORM`.
 The value of a limit is decimal digits, in the unit of its field, but the
 one of `(*timeout=...)`, which is seconds with up to 9 digits after `.`.
 
-- `NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION` = 1: `(*range_quantifier_max_repetition=...)`.
+- `NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND` = 1: `(*max_interval_bound=...)`.
 - `NK_EXECUTION_SETTING_MAX_PARSE_DEPTH` = 2: `(*max_parse_depth=...)`.
 - `NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS` = 4: `(*timeout=...)`, in seconds (e.g., `(*timeout=0.5)`), as `match_timeout_ns`.
 - `NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE` = 8: `(**max_parse_arena_size=...)`, a setting of the implementation.

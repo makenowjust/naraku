@@ -227,7 +227,7 @@ the pattern.
 - `NK_ERR_INVALID_CHAR_NAME_IN_PATTERN` = 452: No character has the name (cf. `NK_ERR_INVALID_CHAR_NAME` of an input).
 - `NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN` = 453: A character of the name has no code in the charset (cf. `NK_ERR_CHAR_NAME_NOT_IN_ENCODING` of an input).
 - `NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN` = 454: The charset has no names of characters (the compat charset of a non-Unicode encoding).
-- `NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER` = 700: A number of a range quantifier is larger than `range_quantifier_max_repetition` (e.g., `a{99999999999}`).
+- `NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER` = 700: A number of a range quantifier is larger than `max_interval_bound` (e.g., `a{99999999999}`).
 - `NK_ERR_TOO_MANY_CAPTURE_GROUPS` = 701: More than 65535 capture groups.
 - `NK_ERR_TOO_LARGE_CAPTURE_NUMBER` = 702: A number of a reference is larger than 65535, the most capture groups (e.g., `\k<65536>`).
 - `NK_ERR_TOO_LARGE_CAPTURE_DEPTH` = 703: The level of a back reference does not fit `int32_t`: larger than

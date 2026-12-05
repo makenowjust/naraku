@@ -129,7 +129,7 @@ static const char* const FRAGMENTS[] = {
   "(*strict_assertion_quantifiers)",
   "(*character_names)",
   "(*possessive_intervals)",
-  "(*range_quantifier_max_repetition=1)",
+  "(*max_interval_bound=1)",
   "(*max_parse_depth=1)",
   "(*timeout=0.5)",
   "(**max_memo_table_size=1)",
@@ -216,7 +216,7 @@ nk_parser_options_t test_parser_options(uint32_t bits) {
   // Small limits sometimes, to reach the errors of the limits.
   if ((bits & 128) != 0) {
     options.limits.max_parse_depth = 2;
-    options.limits.range_quantifier_max_repetition = 5;
+    options.limits.max_interval_bound = 5;
     // One chunk of the arena: a large tree fails in the middle of parsing.
     options.limits.max_parse_arena_size = 4096;
   }

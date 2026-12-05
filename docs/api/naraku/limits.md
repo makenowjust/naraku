@@ -7,7 +7,7 @@
 9 macros without a description.
 
 ```c
-#define NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION 100000u
+#define NK_DEFAULT_MAX_INTERVAL_BOUND 100000u
 #define NK_DEFAULT_MAX_PARSE_DEPTH 1000u
 #define NK_DEFAULT_MAX_PARSE_ARENA_SIZE ((size_t)1 << 30)
 #define NK_DEFAULT_MAX_PARSE_STACK_SIZE SIZE_MAX
@@ -22,7 +22,7 @@
 
 ```c
 typedef struct {
-  uint32_t range_quantifier_max_repetition;
+  uint32_t max_interval_bound;
   uint32_t max_parse_depth;
   size_t max_parse_arena_size;
   size_t max_parse_stack_size;
@@ -40,8 +40,8 @@ of the pattern (see `nk_execution_settings_t`).
 Exceeding a limit is an error of its own kind, apart from the errors of the
 pattern, because the limits can be changed.
 
-- `range_quantifier_max_repetition`: The largest number in a range quantifier (e.g., `a{n,m}`). Switch:
-  `(*range_quantifier_max_repetition=...)`.
+- `max_interval_bound`: The largest number in a range quantifier (e.g., `a{n,m}`). Switch:
+  `(*max_interval_bound=...)`.
 - `max_parse_depth`: The deepest nesting of groups and character classes (e.g., 3 for
   `((a))[[b]]` with `[[b]]` as 2, `(a(?i)b)` as 2: an option without a
   group, `(?i)`, nests the rest of its group). The stack of the parser is
