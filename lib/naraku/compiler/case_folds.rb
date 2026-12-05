@@ -18,17 +18,17 @@ module Naraku
       # folding (with the locale of `case_fold`): arrays of two codes or more.
       def simple_classes(case_fold, mode)
         table(:simple_classes, case_fold, mode) do
-          @enc.fold_classes(case_fold.with(mode: :simple), mode:).map { |folded, codes| [folded[0], *codes].freeze }
+          fold_classes(case_fold.with(mode: :simple), mode).map { |folded, codes| [folded[0], *codes].freeze }
         end
       end
 
-      # The codes whose case folding is two codes or more: `{code => folded}`
-      # (none by the simple case folding).
+      # The codes whose case folding is two codes or more, in the order of the
+      # codes: `{code => folded}` (none by the simple case folding).
       def multi_folds(case_fold, mode)
         table(:multi_folds, case_fold, mode) do
-          folds = {}
-          each_fold(case_fold, mode) { |code, folded| folds[code] = folded.freeze if folded.size >= 2 }
-          folds
+          fold_classes(case_fold, mode).select { |folded, _| folded.size >= 2 }
+                                       .flat_map { |folded, codes| codes.map { [it, folded] } }
+                                       .sort_by(&:first).to_h
         end
       end
 
@@ -38,7 +38,7 @@ module Naraku
       def folded_from_others(case_fold, mode)
         table(:folded_from_others, case_fold, mode) do
           codes = Set.new
-          each_fold(case_fold, mode) { |_, folded| codes.merge(folded) }
+          fold_classes(case_fold, mode).each { |folded, others| codes.merge(folded) unless others.empty? }
           codes
         end
       end
@@ -48,11 +48,9 @@ module Naraku
       # and is not the case folding of another code is in none).
       def classes(case_fold, mode)
         table(:classes, case_fold, mode) do
-          by_folded = Hash.new { |h, k| h[k] = [] }
-          each_fold(case_fold, mode) { |code, folded| by_folded[folded] << code }
-          by_folded.map do |folded, codes|
+          fold_classes(case_fold, mode).filter_map do |folded, codes|
             own = folded.size == 1 && fold(folded[0], case_fold, mode) == folded ? [folded[0]] : []
-            (own + codes).uniq.freeze
+            (own + codes).freeze if own.size + codes.size >= 2
           end
         end
       end
@@ -72,11 +70,11 @@ module Naraku
         @tables[[name, case_fold, mode]] ||= yield.freeze
       end
 
-      # Yields `code, folded` for every code whose case folding `folded` is not
-      # itself, in the order of the codes (by the classes of case folding of the
-      # encoding).
-      def each_fold(case_fold, mode, &)
-        @enc.fold_classes(case_fold, mode:).flat_map { |folded, codes| codes.map { [it, folded] } }.sort_by(&:first).each(&)
+      # The classes of case folding of the encoding: `[[folded, codes], ...]`,
+      # where `codes` are the codes whose case folding is `folded` (without
+      # `folded[0]` when `folded` is one code).
+      def fold_classes(case_fold, mode)
+        table(:fold_classes, case_fold, mode) { @enc.fold_classes(case_fold, mode:).each { it.each(&:freeze) } }
       end
     end
   end
