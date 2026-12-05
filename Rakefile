@@ -9,6 +9,7 @@ require 'shellwords'
 
 require_relative 'tools/download_mappings'
 require_relative 'tools/generated_files'
+require_relative 'tools/memory_watchdog'
 require_relative 'tools/unicode/version'
 
 # The version of Unicode and the older versions that the Unicode charset
@@ -313,22 +314,51 @@ def run_cruby_tests(ext_dir, env = {}, dir: 'test', libs: [])
   command = [RbConfig.ruby, "-I#{ext_dir}", '-Ilib', *libs.map { "-I#{it}" }, '-Itest', '-e', test_loader(dir), '--',
              *Shellwords.split(ENV.fetch('TESTOPTS', ''))]
   count = Integer(ENV.fetch('JOBS', Etc.nprocessors))
-  return sh(env, *command) if count <= 1
+  with_memory_watchdog do |watchdog|
+    next run_watched(watchdog, env, *command, label: "the tests of #{dir}") if count <= 1
 
-  log_dir = 'build/test-cruby'
-  mkdir_p log_dir
-  started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-  pids = Array.new(count) do |i|
-    log = File.join(log_dir, "part-#{i}.log")
-    [Process.spawn(env.merge('NARAKU_TEST_SHARD' => "#{i}/#{count}"), *command, out: log, err: %i[child out]), log]
+    log_dir = 'build/test-cruby'
+    mkdir_p log_dir
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    logs = Array.new(count) do |i|
+      log = File.join(log_dir, "part-#{i}.log")
+      shard_env = env.merge('NARAKU_TEST_SHARD' => "#{i}/#{count}")
+      watchdog.spawn(shard_env, *command, out: log, err: %i[child out], label: "the tests of #{dir} (#{log})")
+      log
+    end
+    failed = logs.zip(watchdog.wait).count do |log, status|
+      puts "---- #{log}", File.read(log)
+      !status&.success?
+    end
+    puts format('%d processes, %.1fs', count, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
+    # The outputs before the failure, also into a file.
+    $stdout.flush
+    abort watchdog.report if watchdog.killed?
+    abort "#{failed} of the #{count} processes of the tests failed." if failed.positive?
   end
-  failed = pids.count do |pid, log|
-    _, status = Process.wait2(pid)
-    puts "---- #{log}", File.read(log)
-    !status.success?
-  end
-  puts format('%d processes, %.1fs', count, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
-  abort "#{failed} of the #{count} processes of the tests failed." if failed.positive?
+end
+
+# The processes of the tests run under a watchdog of their memory
+# (tools/memory_watchdog.rb): when a process of the tests takes more than
+# MEMORY_LIMIT, the watchdog kills the tests, and the task fails with its
+# report. The block spawns the processes with `watchdog.spawn` and waits for
+# them; then the peak of their memory is printed.
+def with_memory_watchdog
+  watchdog = MemoryWatchdog.new
+  yield watchdog
+  report = watchdog.report
+  puts report if report
+end
+
+# Runs a command of the tests as `sh` does (not through /bin/sh), under the
+# watchdog of the memory.
+def run_watched(watchdog, env, *command, **)
+  rake_output_message Shellwords.join(command)
+  watchdog.spawn(env, *command, **)
+  status = watchdog.wait.first
+  # On a line of its own, after a line of progress of the tests.
+  abort "\n#{watchdog.report}" if watchdog.killed?
+  raise "Command failed with status (#{status&.exitstatus}): [#{Shellwords.join(command)}]" unless status&.success?
 end
 
 # Builds libnaraku.a and the CRuby extension with ASan, and runs the CRuby tests.
@@ -370,12 +400,20 @@ ensure
 end
 
 # Builds and runs the tests in C (test/c), which call the core directly,
-# without Ruby. TESTOPTS is passed to the runner (`--full`, `--exhaustive`,
-# `-j N`, `--all-failures`, `--list`, or patterns of the names of the tests).
+# without Ruby: the runner and the check of the public headers of `make
+# test-c`, and the runner under the watchdog of the memory, in JOBS worker
+# processes (by default, one per processor). TESTOPTS is passed to the runner
+# (`--full`, `--exhaustive`, `-j N`, `--all-failures`, `--list`, or patterns of
+# the names of the tests).
 def run_c_tests(config, cc)
-  args = ['make', 'test-c', "TEST_C_CONFIG=#{config}", "TEST_C_ARGS=#{ENV.fetch('TESTOPTS', '')}"]
+  runner = "build/test-c/#{config}/naraku_test"
+  args = ['make', runner, 'check-public-headers', "TEST_C_CONFIG=#{config}"]
   args << "CC=#{cc}" if cc
   sh(*args)
+  jobs = ENV.key?('JOBS') ? ['-j', ENV.fetch('JOBS')] : []
+  with_memory_watchdog do |watchdog|
+    run_watched(watchdog, {}, runner, *jobs, *Shellwords.split(ENV.fetch('TESTOPTS', '')))
+  end
 end
 
 # Runs the proofs of the scheme API with CBMC and the check that no proof holds
@@ -400,6 +438,18 @@ end
 
 def fuzz_make(*)
   sh('make', '-C', FUZZ_DIR, "-j#{ENV.fetch('JOBS', Etc.nprocessors)}", "TARGETS=#{fuzz_targets.join(' ')}", *)
+end
+
+# Runs each target on its corpus without libFuzzer, as `make replay` (built
+# with CC), under the watchdog of the memory.
+def replay_fuzz_corpus
+  fuzz_make(*fuzz_targets.map { "../../#{FUZZ_BUILD}/replay/bin/#{it}" })
+  with_memory_watchdog do |watchdog|
+    fuzz_targets.each do |target|
+      corpus = "#{FUZZ_DIR}/corpus/#{target}"
+      run_watched(watchdog, {}, "#{FUZZ_BUILD}/replay/bin/#{target}", corpus) if File.directory?(corpus)
+    end
+  end
 end
 
 # The environment of libFuzzer: its temporary files in the build.
@@ -588,7 +638,7 @@ namespace :verify do
     task(:merge) { merge_fuzz_corpus }
 
     desc 'Run the fuzz targets on their corpus without libFuzzer (TARGETS=, CC=)'
-    task(:replay) { fuzz_make('replay') }
+    task(:replay) { replay_fuzz_corpus }
 
     desc 'Write the seeds of the fuzz targets from test/cases into build/fuzz/seeds'
     task(:seed) { fuzz_make('seeds') }

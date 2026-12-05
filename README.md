@@ -78,6 +78,13 @@ bundle exec rake test         # test:c, test:ruby and test:kagura
 
 `TESTOPTS` is passed to the runner of the tests, and `JOBS` is the number of the processes.
 
+The processes of the tests (and of `rake verify:fuzz:replay`) run under a
+watchdog of their memory (`tools/memory_watchdog.rb`): when a process takes
+more than `MEMORY_LIMIT` (by default `8G`; also `500M`, or a number in MB),
+the watchdog kills the tests, and the task fails with the test that the
+process was running. The memory of a process counts what the system has
+compressed or swapped out, which `ps` does not show on macOS.
+
 ## Lint and format
 
 ```sh

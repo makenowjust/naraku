@@ -255,6 +255,8 @@ $(TEST_C_DIR)/test/%.o: test/c/%.c Makefile $(HEADERS) $(TEST_C_HEADERS)
 	$(Q) $(MAKEDIRS) $(@D)
 	$(Q) $(CC) $(CPPFLAGS) $(CFLAGS) $(TEST_C_FLAGS) -c -o $@ $<
 
+# `rake test:c` makes the prerequisites of test-c, and runs the runner itself,
+# under the watchdog of the memory of the tests (tools/memory_watchdog.rb).
 .PHONY: test-c
 test-c: $(TEST_C_DIR)/naraku_test check-public-headers
 	$(TEST_C_DIR)/naraku_test $(TEST_C_ARGS)

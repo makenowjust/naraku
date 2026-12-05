@@ -26,7 +26,7 @@
  * case files.
  */
 
-// For clock_gettime, fork, pipe, poll, pread and ftruncate.
+// For clock_gettime, fork, pipe, poll, pread, pwrite and ftruncate.
 #define _POSIX_C_SOURCE 200809L
 // For _SC_NPROCESSORS_ONLN on macOS.
 #define _DARWIN_C_SOURCE
@@ -163,12 +163,45 @@ static void print_results_in_order(void) {
   }
 }
 
+// The test that the process runs, for the watchdog of the memory of the tests
+// (`rake test:c`, tools/memory_watchdog.rb): with NARAKU_TEST_RUNNING_DIR, its
+// name is the first line of the file of the process there, which the watchdog
+// names when it kills the tests.
+static void note_running(const char* name) {
+  static pid_t owner = 0;
+  static int fd = -1;
+  pid_t pid = getpid();
+  if (pid != owner) {
+    // A worker writes to a file of its own, not to the one of the runner.
+    if (fd >= 0) {
+      close(fd);
+      fd = -1;
+    }
+    owner = pid;
+    const char* dir = getenv("NARAKU_TEST_RUNNING_DIR");
+    char path[4096];
+    int n = dir != NULL ? snprintf(path, sizeof(path), "%s/%ld", dir, (long)pid) : -1;
+    if (n > 0 && (size_t)n < sizeof(path)) {
+      fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    }
+  }
+  if (fd >= 0) {
+    // Over the name before: the newline ends the name.
+    size_t len = strlen(name);
+    if (pwrite(fd, name, len, 0) == (ssize_t)len) {
+      ssize_t ignored = pwrite(fd, "\n", 1, (off_t)len);
+      (void)ignored;
+    }
+  }
+}
+
 static result_record_t run_one(size_t index) {
   size_t claims0;
   size_t checks0;
   case_counts(&claims0, &checks0);
   test_reset_failures();
   const test_case_t* c = &cases[selected_cases[index]];
+  note_running(c->name);
   double t0 = now_seconds();
   c->fn(c->arg);
   result_record_t record;

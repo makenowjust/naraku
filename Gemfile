@@ -1,5 +1,7 @@
 source 'https://rubygems.org'
 
+# Fiddle reads the memory of the processes of the tests on macOS (tools/memory_watchdog.rb).
+gem 'fiddle', require: false
 gem 'minitest', require: false
 gem 'rake', require: false
 gem 'rubocop', require: false
