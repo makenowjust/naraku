@@ -378,11 +378,6 @@ struct nk_back_ref_node {
 };
 
 /**
- * A special value indicating that the back reference depth is not specified.
- */
-#define NK_BACK_REF_DEPTH_NOT_SPECIFIED INT32_MAX
-
-/**
  * Structure representing a call node in the regex AST (e.g., `\g<name>`).
  */
 typedef enum {

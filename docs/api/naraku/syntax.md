@@ -625,14 +625,6 @@ struct nk_back_ref_node {
 Structure representing a back reference node in the regex AST (e.g., `\1`,
 `\k<name>`).
 
-## `NK_BACK_REF_DEPTH_NOT_SPECIFIED`
-
-```c
-#define NK_BACK_REF_DEPTH_NOT_SPECIFIED INT32_MAX
-```
-
-A special value indicating that the back reference depth is not specified.
-
 ## `nk_call_target_kind_t`
 
 ```c
