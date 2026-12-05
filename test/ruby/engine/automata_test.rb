@@ -41,8 +41,9 @@ class EngineAutomataTest < Minitest::Test
   # The threads of the Pike VM share their groups until one records a
   # position: nested groups, the groups of a loop that its iterations set
   # again (or leave as an earlier iteration set them), many threads at once
-  # (each a way to split the string among the groups), `\K`, and groups that
-  # the NFA does not record.
+  # (each a way to split the string among the groups), `\K`, groups that the
+  # NFA does not record, and the paths that record a group before or after
+  # they split.
   CAPTURES = [
     [UTF_8, '((a)(b(c)?)+)+d', %w[abcbd ababcd abcabcd abd]],
     [UTF_8, '(?:(a)|(b))+c', %w[abac bac abc ab]],
@@ -58,6 +59,8 @@ class EngineAutomataTest < Minitest::Test
     [UTF_8, '(a)?(?:b\K(c)?)+d', %w[abcbd bd abcbcd]],
     [UTF_8, '(é+)(ü*)|(あ)', %w[éüé xééüü あé]],
     [UTF_8, '(a){0}b(c){0}', %w[ab b abc]],
+    [UTF_8, '(?:x(a)|x(b)|x)+y', %w[xaxbxy xxbxay xay xy]],
+    [UTF_8, '(a|b)(?:(c)|c(d))(e)?', %w[acde ace bcd bc]],
   ].freeze
 
   # The Pike VM reads the characters by the classes of the alphabet: ASCII

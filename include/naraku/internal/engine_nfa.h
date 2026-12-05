@@ -22,6 +22,8 @@ typedef size_t ink_pike_cap_t;
 typedef struct {
   /** The state, or `UINT32_MAX` to set the slots of the path back to `cap`. */
   uint32_t state;
+  /** Whether the path holds a reference to `cap`. */
+  bool owned;
   ink_pike_cap_t cap;
 } ink_pike_frame_t;
 

@@ -19,10 +19,13 @@
 // next of them at once, without reading the characters before it.
 //
 // The threads share their slots (an array of the pool of the buffers, with
-// the number of the threads and the paths that refer to it): a path copies
+// the number of the threads and the paths that refer to it): a path touches
 // the slots only where it records a position, so that the threads that
-// only read characters copy nothing. Without groups to record, a thread
-// keeps only the position it was tried from, and no slots.
+// only read characters copy nothing. It records the position in the slots
+// themselves if nothing else refers to them and no other path is left to
+// take (a thread gives its reference to the paths after its character),
+// and otherwise in a copy. Without groups to record, a thread keeps only
+// the position it was tried from, and no slots.
 //
 // A thread reads a character by the table of the classes of the alphabet of
 // the program, if it has one: the bits of the states that read the
@@ -324,11 +327,14 @@ static bool holds(const pike_t* p, const ink_nfa_state_t* st, size_t pos) {
 }
 
 // Adds the threads of the paths from the state `at` at `pos`, with the slots
-// `cap` (which the caller keeps), to the list `l` after its threads: in the
-// order of the priority of the paths, those whose states are not in the
-// list yet. A path that records a position copies its slots (unless the
-// slot has the position already), and sets them back after it.
-static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t cap) {
+// `cap` (a reference to which the caller gives if `owned`, and keeps
+// otherwise), to the list `l` after its threads: in the order of the
+// priority of the paths, those whose states are not in the list yet.
+//
+// A path records a position (unless the slot has it already) in its slots
+// if it alone refers to them and no other path is left to take, and
+// otherwise in a copy, which it sets back after it if another path is left.
+static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t cap, bool owned) {
   ink_pike_buffers_t* b = p->buf;
   uint32_t* marks = b->marks[l];
   uint32_t stamp = p->stamp[l];
@@ -336,16 +342,12 @@ static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t 
   size_t count = p->count[l];
   size_t num_slots = p->num_slots;
   size_t top = 0;
+  // The paths left to take, on the stack.
+  size_t alts = 0;
   nk_error_t err = NK_SUCCESS;
-  b->stack[top++] = (ink_pike_frame_t){.state = at, .cap = 0};
-  while (top > 0 && err == NK_SUCCESS) {
-    ink_pike_frame_t f = b->stack[--top];
-    if (f.state == UINT32_MAX) {
-      release(p, cap);
-      cap = f.cap;
-      continue;
-    }
-    uint32_t s = f.state;
+  uint32_t s = at;
+  bool more = true;
+  while (more && err == NK_SUCCESS) {
     bool goes_on = true;
     while (goes_on && marks[s] != stamp) {
       marks[s] = stamp;
@@ -366,22 +368,29 @@ static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t 
           goes_on = false;
           break;
         case INK_NFA_SPLIT:
-          b->stack[top++] = (ink_pike_frame_t){.state = st->alt, .cap = 0};
+          b->stack[top++] = (ink_pike_frame_t){.state = st->alt, .owned = false, .cap = 0};
+          alts++;
           s = st->next;
           break;
         case INK_NFA_SAVE:
           if (p->cow && b->pool[cap * num_slots + st->arg] != pos) {
-            ink_pike_cap_t copy = new_array(p);
-            if (copy == SIZE_MAX) {
-              err = NK_ERR_MATCH_STACK_LIMIT_EXCEEDED;
-              goes_on = false;
-              break;
+            if (alts > 0 || !owned || b->refs[cap] != 1) {
+              ink_pike_cap_t copy = new_array(p);
+              if (copy == SIZE_MAX) {
+                err = NK_ERR_MATCH_STACK_LIMIT_EXCEEDED;
+                goes_on = false;
+                break;
+              }
+              memcpy(b->pool + copy * num_slots, b->pool + cap * num_slots, num_slots * sizeof(size_t));
+              if (alts > 0) {
+                b->stack[top++] = (ink_pike_frame_t){.state = UINT32_MAX, .owned = owned, .cap = cap};
+              } else if (owned) {
+                release(p, cap);
+              }
+              cap = copy;
+              owned = true;
             }
-            size_t* slots = b->pool + copy * num_slots;
-            memcpy(slots, b->pool + cap * num_slots, num_slots * sizeof(size_t));
-            slots[st->arg] = pos;
-            b->stack[top++] = (ink_pike_frame_t){.state = UINT32_MAX, .cap = cap};
-            cap = copy;
+            b->pool[cap * num_slots + st->arg] = pos;
           }
           s = st->next;
           break;
@@ -391,6 +400,25 @@ static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t 
           break;
       }
     }
+    // The path ended: the next path left, with the slots set back.
+    more = false;
+    while (top > 0 && !more) {
+      ink_pike_frame_t f = b->stack[--top];
+      if (f.state == UINT32_MAX) {
+        if (owned) {
+          release(p, cap);
+        }
+        cap = f.cap;
+        owned = f.owned;
+      } else {
+        alts--;
+        s = f.state;
+        more = true;
+      }
+    }
+  }
+  if (owned) {
+    release(p, cap);
   }
   p->count[l] = count;
   return err;
@@ -452,9 +480,7 @@ static nk_error_t try_from(pike_t* p, int l, size_t pos) {
     slots[0] = pos;
     slots[p->num_slots - 1] = pos;
   }
-  nk_error_t err = add(p, l, p->prog->nfa.start, pos, cap);
-  release(p, cap);
-  return err;
+  return add(p, l, p->prog->nfa.start, pos, cap, true);
 }
 
 nk_error_t ink_pike_search(
@@ -588,8 +614,12 @@ nk_error_t ink_pike_search(
         } else {
           reads = st->op == INK_NFA_CODE ? valid && code == st->arg : ink_set_has(&prog->sets[st->arg], code);
         }
-        if (reads && (err = add(&p, next, st->next, pos + clen, t.cap)) != NK_SUCCESS) {
-          return err;
+        // The thread gives its reference to the slots to its paths.
+        if (reads) {
+          if ((err = add(&p, next, st->next, pos + clen, t.cap, true)) != NK_SUCCESS) {
+            return err;
+          }
+          continue;
         }
       }
       release(&p, t.cap);
