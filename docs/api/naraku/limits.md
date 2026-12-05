@@ -17,7 +17,7 @@
 #define NK_DEFAULT_MAX_STACK_SIZE SIZE_MAX
 ```
 
-## `nk_resource_limits_t`
+## `nk_pattern_limits_t`
 
 ```c
 typedef struct {
@@ -29,12 +29,12 @@ typedef struct {
   uint32_t max_parse_depth;
   size_t max_parse_arena_size;
   size_t max_stack_size;
-} nk_resource_limits_t;
+} nk_pattern_limits_t;
 ```
 
-Structure representing the limits of the resources, shared by parsing,
-compiling and matching. Each stage looks only at the limits of its own, so
-that the host decides all the limits in one place.
+Structure representing the limits of reading a pattern into a program:
+parsing, and compiling when the compiler is in C. The limits of matchings
+are separate from these.
 
 Exceeding a limit is an error of its own kind, apart from the errors of the
 pattern, because the limits can be changed.
@@ -53,10 +53,10 @@ pattern, because the limits can be changed.
   the options (`nk_parser_options_t`), checked at each nesting (see
   `max_parse_depth`). `SIZE_MAX` (the default) does not check it.
 
-## `nk_resource_limits_default`
+## `nk_pattern_limits_default`
 
 ```c
-static inline nk_resource_limits_t nk_resource_limits_default(void);
+static inline nk_pattern_limits_t nk_pattern_limits_default(void);
 ```
 
 Returns the default limits.

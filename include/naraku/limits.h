@@ -24,9 +24,9 @@ extern "C" {
 #define NK_DEFAULT_MAX_STACK_SIZE SIZE_MAX
 
 /**
- * Structure representing the limits of the resources, shared by parsing,
- * compiling and matching. Each stage looks only at the limits of its own, so
- * that the host decides all the limits in one place.
+ * Structure representing the limits of reading a pattern into a program:
+ * parsing, and compiling when the compiler is in C. The limits of matchings
+ * are separate from these.
  *
  * Exceeding a limit is an error of its own kind, apart from the errors of the
  * pattern, because the limits can be changed.
@@ -59,14 +59,14 @@ typedef struct {
    */
   size_t max_stack_size;
 
-  // Compiling and matching: to be added with the engine.
-} nk_resource_limits_t;
+  // Compiling: to be added with the compiler in C.
+} nk_pattern_limits_t;
 
 /**
  * Returns the default limits.
  */
-static inline nk_resource_limits_t nk_resource_limits_default(void) {
-  return (nk_resource_limits_t){
+static inline nk_pattern_limits_t nk_pattern_limits_default(void) {
+  return (nk_pattern_limits_t){
     .range_quantifier_max_repetition = NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION,
     .bare_back_ref_max_num = NK_DEFAULT_BARE_BACK_REF_MAX_NUM,
     .max_capture_num = NK_DEFAULT_MAX_CAPTURE_NUM,

@@ -955,7 +955,7 @@ struct nk_parser {
   bool character_names;
   bool possessive_intervals;
   nk_case_fold_t case_fold;
-  nk_resource_limits_t limits;
+  nk_pattern_limits_t limits;
   uintptr_t stack_base;
   nk_arena_t arena;
   const uint8_t* code_escape_brace_bytes;
@@ -1003,7 +1003,7 @@ typedef struct {
   bool character_names;
   bool possessive_intervals;
   nk_case_fold_t case_fold;
-  nk_resource_limits_t limits;
+  nk_pattern_limits_t limits;
   uintptr_t stack_base;
 } nk_parser_options_t;
 ```
