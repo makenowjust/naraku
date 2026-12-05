@@ -705,6 +705,10 @@ ink_memo_result_t ink_memo_visit(
         size_t n = dep->index;
         vals[nvals++] = caps[2 * n];
         vals[nvals++] = caps[2 * n] == INK_UNSET ? starts[n] : caps[2 * n + 1];
+      } else if (dep->kind == INK_MEMO_DEP_GROUP_ENTERED) {
+        // A pair as for a group: where it was entered at the depth.
+        vals[nvals++] = starts[dep->index];
+        vals[nvals++] = INK_UNSET;
       }
     }
     slot = memo_find(state, key, pos, vals, nvals);

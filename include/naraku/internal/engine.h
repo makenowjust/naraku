@@ -170,9 +170,21 @@ typedef enum {
    * condition without a level reads of it.
    */
   INK_MEMO_DEP_GROUP_SET,
+  /**
+   * Where the group `index` was entered at the depth of the calls of the
+   * location, which is in it (a value of the key, as those of a group, with
+   * `INK_MEMO_DEP_GROUP` of the group): a call in the group may have set it
+   * at a deeper depth, and then its value does not tell where it begins at
+   * its end.
+   */
+  INK_MEMO_DEP_GROUP_ENTERED,
 } ink_memo_dep_kind_t;
 
-/** The most groups that the keys of a memo location depend on. */
+/**
+ * The most groups that the keys of a memo location depend on by their values
+ * (`INK_MEMO_DEP_GROUP` and `INK_MEMO_DEP_GROUP_ENTERED`, each a pair of
+ * values of the key).
+ */
 #define INK_MEMO_MAX_GROUPS 16
 
 /** A dependency of a memo location. */
@@ -566,7 +578,10 @@ typedef struct ink_program {
    * numbers from the lower bound, after the keys of the numbers under it.
    */
   uint32_t* memo_value_bits;
-  /** The number of the groups that each memo location depends on (`INK_MEMO_DEP_GROUP`). */
+  /**
+   * The number of the groups that each memo location depends on by their
+   * values (`INK_MEMO_DEP_GROUP` and `INK_MEMO_DEP_GROUP_ENTERED`).
+   */
   uint32_t* memo_location_groups;
   /**
    * The key of each memo location without dependencies, out of the atomic

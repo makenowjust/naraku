@@ -117,6 +117,21 @@ module Naraku
     #   which may have set it ahead of the position, or in a subroutine), as
     #   on that of a group that a back reference reads.
     #
+    # The value of a group that the matching has entered at the depth of the
+    # calls of the location, and not left, is that of the group not set (where
+    # it was entered), unless a call in the group set it at a deeper depth
+    # (the group is in a subroutine): then its value is the one that the call
+    # gave it, and the matching from the location reads that, and at the end
+    # of the group, where it was entered at the depth of the location, which
+    # the value does not tell. So the keys of a location in a group in a
+    # subroutine (entered at the depth of the location, whose end the
+    # matching from the location may reach, in its lookaround, if any) whose
+    # value they depend on also depend on where it was entered
+    # (`GROUP_ENTERED`). The registers of the deeper depths are set by the
+    # calls from the location before they are read: a call enters each group
+    # that it leaves, and begins each repetition, atomic group and lookaround
+    # that it ends.
+    #
     # In an atomic group or a lookaround, the matching from a location may go
     # to the end of the atomic group, or of the lookaround, and the record
     # tells which (`ink_memo_location_t`): the records also depend on the
@@ -139,8 +154,9 @@ module Naraku
     # calls are set before they are read and their groups are recorded as
     # those that the lookaround set; nor in a pattern that reads the groups
     # at a depth of the calls (a back reference or a condition with a level),
-    # which the keys do not tell; nor if it depends on more than
-    # `MAX_GROUPS_OF_LOCATION` groups.
+    # which the keys do not tell; nor if its keys depend on the values of more
+    # than `MAX_GROUPS_OF_LOCATION` groups (where a group was entered counts
+    # as one more).
     class MemoLocations # :nodoc:
       # The kinds of the dependencies (`ink_memo_dep_kind_t`).
       COUNT = 0
@@ -151,6 +167,7 @@ module Naraku
       REMAINING = 5
       GROUP_EMPTY = 6
       GROUP_SET = 7
+      GROUP_ENTERED = 8
 
       # The kinds of the dependencies that make the keys of a location `radix`
       # times as many: the number of the iterations, and the bits (`radix` 2).
@@ -167,8 +184,9 @@ module Naraku
       # is not memoized.
       MAX_KEYS_OF_LOCATION = 1 << 20
 
-      # The most groups that the keys of a location depend on
-      # (`INK_MEMO_MAX_GROUPS`).
+      # The most groups that the keys of a location depend on by their values
+      # (`INK_MEMO_MAX_GROUPS`), with one more for each where a group was
+      # entered.
       MAX_GROUPS_OF_LOCATION = 16
 
       # The back references, by the kinds of their operations.
@@ -240,6 +258,7 @@ module Naraku
         tested = groups_tested
         compared = groups_compared
         forward = groups_set_forward
+        called = groups_set_in_subroutines
         places.each_key.with_object({}) do |i, result|
           term = @ir.blocks[i].term
           head = term[0] == :repeat ? term[1] : nil
@@ -248,7 +267,8 @@ module Naraku
 
           values = reads[i] | (compared[i] & ~forward)
           groups = numbers_of(values)
-          next if groups.size > MAX_GROUPS_OF_LOCATION
+          entered = numbers_of(values & called & groups_open(i))
+          next if groups.size + entered.size > MAX_GROUPS_OF_LOCATION
 
           deps = location[0]
           deps.concat(numbers_of(compared[i] & forward & ~values).map { [GROUP_EMPTY, it, 2] })
@@ -257,6 +277,7 @@ module Naraku
           next unless MemoLocations.keys(deps, location[1], @ir.repeats) <= MAX_KEYS_OF_LOCATION
 
           deps.concat(groups.map { [GROUP, it, 0] })
+          deps.concat(entered.map { [GROUP_ENTERED, it, 0] })
           result[i] = location
         end
       end
@@ -414,6 +435,35 @@ module Naraku
           outer = @ir.regions[outer].parent while outer && !%i[lookaround subroutine].include?(@ir.regions[outer].kind)
           outer ? bits & ~(1 << region.data) : bits
         end
+      end
+
+      # The groups that a call may set, as the bits of an integer: those in
+      # the subroutines.
+      def groups_set_in_subroutines
+        @ir.regions.reduce(0) do |bits, region|
+          next bits unless region.kind == :capture
+
+          outer = region.parent
+          outer = @ir.regions[outer].parent while outer && @ir.regions[outer].kind != :subroutine
+          outer ? bits | (1 << region.data) : bits
+        end
+      end
+
+      # The groups entered and not left at the beginning of the block `i`, at
+      # the depth of the calls where the matching is there, whose ends the
+      # matching from it may reach (in its lookaround, if any), as the bits of
+      # an integer: those around the block, but those that it enters, and
+      # those that it leaves.
+      def groups_open(i)
+        bits = 0
+        region = start_region(i)
+        while region && !%i[lookaround subroutine].include?(@ir.regions[region].kind)
+          bits |= 1 << @ir.regions[region].data if @ir.regions[region].kind == :capture
+          region = @ir.regions[region].parent
+        end
+        first = {}
+        @ir.blocks[i].ops.each { first[it[1]] ||= it[0] if CAPTURES.include?(it[0]) }
+        first.reduce(bits) { |acc, (n, kind)| kind == :capture_begin ? acc & ~(1 << n) : acc | (1 << n) }
       end
 
       # The groups that the matching from each block may read, as the bits of

@@ -557,7 +557,7 @@ static bool memo_locations_valid(ink_program_t* prog) {
         atomics++;
         continue;
       }
-      if (dep->kind == INK_MEMO_DEP_GROUP) {
+      if (dep->kind == INK_MEMO_DEP_GROUP || dep->kind == INK_MEMO_DEP_GROUP_ENTERED) {
         if (dep->index > prog->num_captures || groups == INK_MEMO_MAX_GROUPS) {
           return false;
         }

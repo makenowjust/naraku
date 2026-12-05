@@ -498,6 +498,58 @@ class EngineMemoTest < Minitest::Test
     end
   end
 
+  # A call in a group may set the group, at a deeper depth, while the
+  # matching is in it at the depth of a location: the value of the group at
+  # the location is the one that the call gave it, and at the end of the
+  # group, the matching reads where the group was entered at that depth. In
+  # `\A(?:a|ab?)(b+\g<1>?c|d)\1` on "abbdcbdc", the matching reaches the
+  # "c" after the call at 4 with the group 1 that the call set, (3, 4), once
+  # with the group entered at 1, and fails ("bbdc" is not repeated), and once
+  # entered at 2, and matches. On the longer string, `:auto` uses the memo
+  # table after the backtracks of the first way. The same in a lookaround at
+  # the top level, and in one in a subroutine.
+  RECURSIVE_GROUPS = [
+    '\A(?:a|ab?)(b+\g<1>?c|d)\1',
+    '\A(?:a|ab?)(b+(\g<1>)?c|d)\1',
+    '\A(?:a|ab?)((b+\g<1>?c|d))\2',
+    '\A(?:a|ab?)(b+\g<1>?c|d)(?=\1)',
+    '\A(?:a|ab?)(?!(b+\g<1>?c|d)\1)bd',
+    '\A(?<x>(?!(?<y>b+\g<y>?c|d)\k<y>)bd|z\g<x>){0}(?:a|ab?)\g<x>',
+  ].freeze
+
+  def test_groups_set_by_the_calls_in_them
+    long = "#{'b' * 6}d#{'c' * 6}"
+    RECURSIVE_GROUPS.each do |source|
+      VARIANTS.each_value do |optimize|
+        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        ['abbdcbdc', 'abbdcbbdc', "abb#{long}cb#{long}c"].each do |string|
+          expected = search(regexp, string, :never)
+          assert_equal expected, search(regexp, string, :always), "#{source} on #{string.inspect}, always"
+          assert_equal expected, search(regexp, string, :auto), "#{source} on #{string.inspect}, auto"
+        end
+      end
+    end
+    regexp = Naraku::Regexp.new(RECURSIVE_GROUPS[0].b, ENC)
+    assert_equal [[0, 32], [nil, [2, 17]]], search(regexp, "abb#{long}cb#{long}c", :auto)
+  end
+
+  # The keys of the locations in a group that a call in it may set depend on
+  # where the group was entered, if they depend on its value: not in a group
+  # that no call sets, nor without a back reference.
+  def test_dependencies_on_where_the_groups_were_entered
+    entered = Naraku::Compiler::MemoLocations::GROUP_ENTERED
+    {
+      '\A(?:a|ab?)(b+\g<1>?c|d)\1' => [3, 5], '\A(?:a|ab?)((b+\g<1>?c|d))\2' => [3, 5],
+      '\A(?:a|ab?)((b+\g<2>?c|d))\1' => [0, 0], '\A(?:a|ab?)(b+\g<1>?c|d)' => [0, 0],
+      '\A(?:a|ab?)(b+c|d)\1' => [0, 0]
+    }.each do |source, expected|
+      VARIANTS.each_value.zip(expected) do |optimize, count|
+        deps = memo_deps(source, optimize).select { it[0] == entered }
+        assert_equal count, deps.size, "#{source} (optimize: #{optimize})"
+      end
+    end
+  end
+
   # A pattern with an absence operator has no memo locations, even outside
   # the operator: the pattern with something else in its place has some.
   def test_no_memo_locations_with_absence
