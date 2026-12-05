@@ -38,6 +38,28 @@ class EngineAutomataTest < Minitest::Test
     [UTF_16LE, "b\x00c\x00", ["#{"a\x00" * 10}b\x00c\x00", "\x00b\x00c" * 5, "#{"b\x00" * 10}c\x00"]],
   ].freeze
 
+  # The threads of the Pike VM share their groups until one records a
+  # position: nested groups, the groups of a loop that its iterations set
+  # again (or leave as an earlier iteration set them), many threads at once
+  # (each a way to split the string among the groups), `\K`, and groups that
+  # the NFA does not record.
+  CAPTURES = [
+    [UTF_8, '((a)(b(c)?)+)+d', %w[abcbd ababcd abcabcd abd]],
+    [UTF_8, '(?:(a)|(b))+c', %w[abac bac abc ab]],
+    [UTF_8, '(?:(a)|b)*(c)', %w[abbc bac c]],
+    [UTF_8, '((a)|b)*?c', %w[abac bac abc ab]],
+    [UTF_8, '(a+?)(a*)b', %w[aaab ab aac]],
+    [UTF_8, '((a+)|(b+))+c', ["#{'ab' * 10}c", 'aabbc', 'bbaa']],
+    [UTF_8, '(?:x(\d+)y)*z', %w[x1yx22yz z x1yx2z]],
+    [UTF_8, '(a|ab)(c|bcd)(d*)', %w[abcd abcbcd acd]],
+    [UTF_8, '(a*)(a*)(a*)(a*)b', ["#{'a' * 12}b", 'a' * 12, "#{'a' * 6}xab"]],
+    [UTF_8, '(\w*)(\w*)\s(\w+)', ['ab cd ef', 'a  b', "#{'x' * 15} y"]],
+    [UTF_8, '(?:(a)|(a)|(a))*b', ["#{'a' * 10}b", 'aab', 'b']],
+    [UTF_8, '(a)?(?:b\K(c)?)+d', %w[abcbd bd abcbcd]],
+    [UTF_8, '(é+)(ü*)|(あ)', %w[éüé xééüü あé]],
+    [UTF_8, '(a){0}b(c){0}', %w[ab b abc]],
+  ].freeze
+
   CASES = [
     *EnginePrefilterTest::CASES,
     [UTF_8, '\bfoo\b', ['foo', 'éfoo', 'foo é', "a\xFFfoo", 'foofoo foo']],
@@ -79,7 +101,7 @@ class EngineAutomataTest < Minitest::Test
   ENGINES = %i[pike dfa].freeze
 
   def test_by_the_automata
-    [*CASES, *JUMPS].each do |enc, pattern, strings|
+    [*CASES, *JUMPS, *CAPTURES].each do |enc, pattern, strings|
       vm = Naraku::Regexp.new(pattern.b, enc)
       vm.engine = :backtrack
       ENGINES.each do |engine|

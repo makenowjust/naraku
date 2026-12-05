@@ -11,29 +11,43 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/** An entry of the stack of the Pike VM: a state to go to, or a slot to set back. */
+/**
+ * The slots of a thread of the Pike VM: an array of the slots in the pool of
+ * the buffers, or, for a program without groups to record, the position the
+ * thread was tried from.
+ */
+typedef size_t ink_pike_cap_t;
+
+/** An entry of the stack of the Pike VM: a state to go to, or the slots of the path to set back. */
 typedef struct {
-  /** The state, or `UINT32_MAX` to set the slot back. */
+  /** The state, or `UINT32_MAX` to set the slots of the path back to `cap`. */
   uint32_t state;
-  uint32_t slot;
-  size_t value;
+  ink_pike_cap_t cap;
 } ink_pike_frame_t;
+
+/** A thread of the Pike VM: its state and its slots. */
+typedef struct {
+  uint32_t state;
+  ink_pike_cap_t cap;
+} ink_pike_thread_t;
 
 /**
  * The buffers of the Pike VM, kept by a matching state for its matchings: of
  * each of the two lists of the threads (those at the position, and those
  * after its character), by the states of the NFA, the stamp of the list when
- * the matching reached the state, the states of the threads in the order of
- * their priority, and the slots of the thread at each state; the stack, and
- * the slots of the path and of the match. In one block of `bytes` bytes
- * (none with 0), for `cap_states` states and `cap_slots` slots.
+ * the matching reached the state, and the threads in the order of their
+ * priority; the stack; the pool of the arrays of the slots that the threads
+ * share (`cap_slots` slots each), with the number of the references to each,
+ * and the free ones; and the slots of the match. In one block of `bytes`
+ * bytes (none with 0), for `cap_states` states and `cap_slots` slots.
  */
 typedef struct {
   uint32_t* marks[2];
-  uint32_t* order[2];
-  size_t* slots[2];
+  ink_pike_thread_t* threads[2];
   ink_pike_frame_t* stack;
-  size_t* path;
+  size_t* pool;
+  uint32_t* refs;
+  uint32_t* free_list;
   size_t* best;
   size_t cap_states;
   size_t cap_slots;

@@ -17,6 +17,12 @@
 // after a try from a pattern that begins with `.*`, the next line or none
 // (`INK_SEARCH_NEXT_SKIP`). Where the list has no thread, it goes on to the
 // next of them at once, without reading the characters before it.
+//
+// The threads share their slots (an array of the pool of the buffers, with
+// the number of the threads and the paths that refer to it): a path copies
+// the slots only where it records a position, so that the threads that
+// only read characters copy nothing. Without groups to record, a thread
+// keeps only the position it was tried from, and no slots.
 
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine.h>
@@ -46,8 +52,17 @@ static bool take(size_t* offset, size_t count, size_t size, size_t align, size_t
   return true;
 }
 
-// Makes the buffers large enough for `states` states and `slots` slots (in
-// at most `limit` bytes).
+// The number of the arrays of the slots of the pool for `states` states,
+// more than a search refers to at once: two for each state (a thread of
+// each of the two lists at a state that reads a character or matches, or a
+// copy of the path at a state that records a position), and the slots of a
+// try.
+static size_t pool_arrays(size_t states) {
+  return 2 * states + 2;
+}
+
+// Makes the buffers large enough for `states` states and arrays of `slots`
+// slots (in at most `limit` bytes).
 static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, size_t limit) {
   if (states <= buf->cap_states && slots <= buf->cap_slots) {
     return NK_SUCCESS;
@@ -55,15 +70,18 @@ static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, 
   states = states > buf->cap_states ? states : buf->cap_states;
   slots = slots > buf->cap_slots ? slots : buf->cap_slots;
   size_t size = 0;
-  size_t marks_at[2], order_at[2], slots_at[2], stack_at, path_at, best_at;
-  bool fits = states < SIZE_MAX && (slots == 0 || states <= SIZE_MAX / slots);
+  size_t marks_at[2], threads_at[2], stack_at, pool_at, refs_at, free_at, best_at;
+  bool fits = states < (SIZE_MAX - 2) / 2 && states < UINT32_MAX;
+  size_t arrays = fits ? pool_arrays(states) : 0;
+  fits = fits && (slots == 0 || arrays <= SIZE_MAX / slots);
   for (int l = 0; l < 2 && fits; l++) {
     fits = take(&size, states, sizeof(uint32_t), 8, &marks_at[l]) &&
-           take(&size, states, sizeof(uint32_t), 8, &order_at[l]) &&
-           take(&size, states * slots, sizeof(size_t), 8, &slots_at[l]);
+           take(&size, states, sizeof(ink_pike_thread_t), 8, &threads_at[l]);
   }
   fits = fits && take(&size, states + 1, sizeof(ink_pike_frame_t), 8, &stack_at) &&
-         take(&size, slots, sizeof(size_t), 8, &path_at) && take(&size, slots, sizeof(size_t), 8, &best_at);
+         take(&size, arrays * slots, sizeof(size_t), 8, &pool_at) &&
+         take(&size, arrays, sizeof(uint32_t), 8, &refs_at) && take(&size, arrays, sizeof(uint32_t), 8, &free_at) &&
+         take(&size, slots, sizeof(size_t), 8, &best_at);
   if (!fits || size > limit) {
     return NK_ERR_MATCH_STACK_LIMIT_EXCEEDED;
   }
@@ -74,12 +92,13 @@ static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, 
   ink_pike_buffers_free(buf);
   for (int l = 0; l < 2; l++) {
     buf->marks[l] = (uint32_t*)(void*)(block + marks_at[l]);
-    buf->order[l] = (uint32_t*)(void*)(block + order_at[l]);
-    buf->slots[l] = (size_t*)(void*)(block + slots_at[l]);
+    buf->threads[l] = (ink_pike_thread_t*)(void*)(block + threads_at[l]);
     memset(buf->marks[l], 0, states * sizeof(uint32_t));
   }
   buf->stack = (ink_pike_frame_t*)(void*)(block + stack_at);
-  buf->path = (size_t*)(void*)(block + path_at);
+  buf->pool = (size_t*)(void*)(block + pool_at);
+  buf->refs = (uint32_t*)(void*)(block + refs_at);
+  buf->free_list = (uint32_t*)(void*)(block + free_at);
   buf->best = (size_t*)(void*)(block + best_at);
   buf->cap_states = states;
   buf->cap_slots = slots;
@@ -88,10 +107,12 @@ static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, 
   return NK_SUCCESS;
 }
 
-// A matching: its program, string and buffers, the number of the slots of a
-// thread (those of the groups, then where it was tried from), the steps it
-// took and their limit, of each list of the threads, its stamp and the
-// number of its threads, and where the search is in the prefilter.
+// A matching: its program, string and buffers, whether the threads share
+// slots (`cow`) and the number of the slots of an array of the pool (those
+// of the groups, then where it was tried from), the arrays of the pool not
+// used yet (from `fresh`) and the free ones (`num_free`), the steps it took
+// and their limit, of each list of the threads, its stamp and the number of
+// its threads, and where the search is in the prefilter.
 typedef struct {
   const ink_program_t* prog;
   const ink_nfa_state_t* states;
@@ -101,7 +122,11 @@ typedef struct {
   size_t begin_of_matching;
   nk_scheme_t s;
   bool ascii;
+  bool cow;
   size_t num_slots;
+  size_t fresh;
+  size_t num_arrays;
+  size_t num_free;
   size_t steps;
   size_t step_limit;
   uint32_t stamp[2];
@@ -120,6 +145,37 @@ static void clear_list(pike_t* p, int l) {
   }
   p->stamp[l] = b->stamp;
   p->count[l] = 0;
+}
+
+// An array of the pool, referred to once, or `SIZE_MAX` if none is left
+// (which the bound of the pool rules out).
+static inline ink_pike_cap_t new_array(pike_t* p) {
+  ink_pike_buffers_t* b = p->buf;
+  ink_pike_cap_t a;
+  if (p->num_free > 0) {
+    a = b->free_list[--p->num_free];
+  } else if (p->fresh < p->num_arrays) {
+    a = p->fresh++;
+  } else {
+    return SIZE_MAX;
+  }
+  b->refs[a] = 1;
+  return a;
+}
+
+// One more reference to the slots `cap` of a thread.
+static inline void retain(pike_t* p, ink_pike_cap_t cap) {
+  if (p->cow) {
+    p->buf->refs[cap]++;
+  }
+}
+
+// One reference less to the slots `cap` of a thread: the array is free
+// without one.
+static inline void release(pike_t* p, ink_pike_cap_t cap) {
+  if (p->cow && --p->buf->refs[cap] == 0) {
+    p->buf->free_list[p->num_free++] = (uint32_t)cap;
+  }
 }
 
 // Whether the assertion of the state `st` holds at `pos`.
@@ -153,19 +209,25 @@ static bool holds(const pike_t* p, const ink_nfa_state_t* st, size_t pos) {
 }
 
 // Adds the threads of the paths from the state `at` at `pos`, with the slots
-// of the path (`path` of the buffers), to the list `l` after its threads: in
-// the order of the priority of the paths, those whose states are not in the
-// list yet.
-static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos) {
+// `cap` (which the caller keeps), to the list `l` after its threads: in the
+// order of the priority of the paths, those whose states are not in the
+// list yet. A path that records a position copies its slots (unless the
+// slot has the position already), and sets them back after it.
+static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t cap) {
   ink_pike_buffers_t* b = p->buf;
   uint32_t* marks = b->marks[l];
   uint32_t stamp = p->stamp[l];
+  ink_pike_thread_t* threads = b->threads[l];
+  size_t count = p->count[l];
+  size_t num_slots = p->num_slots;
   size_t top = 0;
-  b->stack[top++] = (ink_pike_frame_t){.state = at, .slot = 0, .value = 0};
-  while (top > 0) {
+  nk_error_t err = NK_SUCCESS;
+  b->stack[top++] = (ink_pike_frame_t){.state = at, .cap = 0};
+  while (top > 0 && err == NK_SUCCESS) {
     ink_pike_frame_t f = b->stack[--top];
     if (f.state == UINT32_MAX) {
-      b->path[f.slot] = f.value;
+      release(p, cap);
+      cap = f.cap;
       continue;
     }
     uint32_t s = f.state;
@@ -173,27 +235,39 @@ static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos) {
     while (goes_on && marks[s] != stamp) {
       marks[s] = stamp;
       if (++p->steps > p->step_limit) {
-        return NK_ERR_MATCH_STEP_LIMIT_EXCEEDED;
+        err = NK_ERR_MATCH_STEP_LIMIT_EXCEEDED;
+        break;
       }
       const ink_nfa_state_t* st = &p->states[s];
       switch ((ink_nfa_op_t)st->op) {
         case INK_NFA_CODE:
         case INK_NFA_SET:
         case INK_NFA_MATCH:
-          b->order[l][p->count[l]++] = s;
-          memcpy(b->slots[l] + (size_t)s * p->num_slots, b->path, p->num_slots * sizeof(size_t));
+          threads[count++] = (ink_pike_thread_t){.state = s, .cap = cap};
+          retain(p, cap);
           goes_on = false;
           break;
         case INK_NFA_FAIL:
           goes_on = false;
           break;
         case INK_NFA_SPLIT:
-          b->stack[top++] = (ink_pike_frame_t){.state = st->alt, .slot = 0, .value = 0};
+          b->stack[top++] = (ink_pike_frame_t){.state = st->alt, .cap = 0};
           s = st->next;
           break;
         case INK_NFA_SAVE:
-          b->stack[top++] = (ink_pike_frame_t){.state = UINT32_MAX, .slot = st->arg, .value = b->path[st->arg]};
-          b->path[st->arg] = pos;
+          if (p->cow && b->pool[cap * num_slots + st->arg] != pos) {
+            ink_pike_cap_t copy = new_array(p);
+            if (copy == SIZE_MAX) {
+              err = NK_ERR_MATCH_STACK_LIMIT_EXCEEDED;
+              goes_on = false;
+              break;
+            }
+            size_t* slots = b->pool + copy * num_slots;
+            memcpy(slots, b->pool + cap * num_slots, num_slots * sizeof(size_t));
+            slots[st->arg] = pos;
+            b->stack[top++] = (ink_pike_frame_t){.state = UINT32_MAX, .cap = cap};
+            cap = copy;
+          }
           s = st->next;
           break;
         default:
@@ -203,7 +277,8 @@ static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos) {
       }
     }
   }
-  return NK_SUCCESS;
+  p->count[l] = count;
+  return err;
 }
 
 // Reads the character at `pos` (before `len`), as `ink_read_char`, and
@@ -247,6 +322,26 @@ static size_t try_after(pike_t* p, size_t pos) {
   return line == SIZE_MAX ? SIZE_MAX : next_try(p, line);
 }
 
+// Adds the thread tried from `pos` to the list `l`, after its threads.
+static nk_error_t try_from(pike_t* p, int l, size_t pos) {
+  ink_pike_cap_t cap = pos;
+  if (p->cow) {
+    cap = new_array(p);
+    if (cap == SIZE_MAX) {
+      return NK_ERR_MATCH_STACK_LIMIT_EXCEEDED;
+    }
+    size_t* slots = p->buf->pool + cap * p->num_slots;
+    for (size_t i = 0; i < p->num_slots; i++) {
+      slots[i] = INK_UNSET;
+    }
+    slots[0] = pos;
+    slots[p->num_slots - 1] = pos;
+  }
+  nk_error_t err = add(p, l, p->prog->nfa.start, pos, cap);
+  release(p, cap);
+  return err;
+}
+
 nk_error_t ink_pike_search(
   const ink_program_t* prog,
   ink_pike_buffers_t* buf,
@@ -263,7 +358,11 @@ nk_error_t ink_pike_search(
   *matched = false;
   const ink_nfa_t* nfa = &prog->nfa;
   size_t num_groups = 2 * (prog->num_captures + 1);
-  nk_error_t err = reserve(buf, nfa->num_states, num_groups + 1, stack_limit);
+  // Without groups to record, a thread keeps where it was tried from in
+  // place of its slots.
+  bool cow = prog->nfa_saves;
+  size_t num_slots = cow ? num_groups + 1 : 0;
+  nk_error_t err = reserve(buf, nfa->num_states, num_slots, stack_limit);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -277,7 +376,11 @@ nk_error_t ink_pike_search(
     .begin_of_matching = begin_of_matching,
     .s = s,
     .ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
-    .num_slots = num_groups + 1,
+    .cow = cow,
+    .num_slots = num_slots,
+    .fresh = 0,
+    .num_arrays = cow ? pool_arrays(nfa->num_states) : 0,
+    .num_free = 0,
     .steps = 0,
     .step_limit = step_limit,
     .stamp = {0, 0},
@@ -296,6 +399,10 @@ nk_error_t ink_pike_search(
       return NK_SUCCESS;
     }
   }
+  // The thread of the match (its slots in `best` of the buffers, or where it
+  // was tried from), and where the match ends.
+  ink_pike_cap_t best_cap = 0;
+  size_t best_end = 0;
   int cur = 0;
   clear_list(&p, cur);
   size_t pos = want;
@@ -306,12 +413,7 @@ nk_error_t ink_pike_search(
         want = next_try(&p, pos);
       }
       if (want == pos) {
-        for (size_t i = 0; i < p.num_slots; i++) {
-          buf->path[i] = INK_UNSET;
-        }
-        buf->path[0] = pos;
-        buf->path[num_groups] = pos;
-        if ((err = add(&p, cur, nfa->start, pos)) != NK_SUCCESS) {
+        if ((err = try_from(&p, cur, pos)) != NK_SUCCESS) {
           return err;
         }
         want = anchored ? SIZE_MAX : try_after(&p, pos);
@@ -331,26 +433,31 @@ nk_error_t ink_pike_search(
     uint32_t code = pos < len ? read_valid(&p, pos, &clen, &valid) : 0;
     int next = 1 - cur;
     clear_list(&p, next);
-    for (size_t i = 0; i < p.count[cur]; i++) {
-      uint32_t at = buf->order[cur][i];
-      const ink_nfa_state_t* st = &p.states[at];
-      const size_t* slots = buf->slots[cur] + (size_t)at * p.num_slots;
+    const ink_pike_thread_t* threads = buf->threads[cur];
+    size_t count = p.count[cur];
+    for (size_t i = 0; i < count; i++) {
+      ink_pike_thread_t t = threads[i];
+      const ink_nfa_state_t* st = &p.states[t.state];
       if (st->op == INK_NFA_MATCH) {
-        memcpy(buf->best, slots, p.num_slots * sizeof(size_t));
-        buf->best[1] = pos;
+        if (cow) {
+          memcpy(buf->best, buf->pool + t.cap * num_slots, num_slots * sizeof(size_t));
+        }
+        best_cap = t.cap;
+        best_end = pos;
         *matched = true;
+        // The threads after it are dropped.
+        for (size_t j = i; j < count; j++) {
+          release(&p, threads[j].cap);
+        }
         break;
       }
-      if (pos >= len) {
-        continue;
-      }
-      bool reads = st->op == INK_NFA_CODE ? valid && code == st->arg : ink_set_has(&prog->sets[st->arg], code);
-      if (reads) {
-        memcpy(buf->path, slots, p.num_slots * sizeof(size_t));
-        if ((err = add(&p, next, st->next, pos + clen)) != NK_SUCCESS) {
+      if (pos < len) {
+        bool reads = st->op == INK_NFA_CODE ? valid && code == st->arg : ink_set_has(&prog->sets[st->arg], code);
+        if (reads && (err = add(&p, next, st->next, pos + clen, t.cap)) != NK_SUCCESS) {
           return err;
         }
       }
+      release(&p, t.cap);
     }
     if (pos >= len) {
       break;
@@ -359,8 +466,18 @@ nk_error_t ink_pike_search(
     pos += clen;
   }
   if (*matched) {
-    memcpy(match->captures, buf->best, num_groups * sizeof(size_t));
-    match->tried_at = buf->best[num_groups];
+    if (cow) {
+      memcpy(match->captures, buf->best, num_groups * sizeof(size_t));
+      match->tried_at = buf->best[num_groups];
+    } else {
+      // The groups that the NFA does not record (as in `x{0}`) are not set.
+      match->captures[0] = best_cap;
+      for (size_t i = 2; i < num_groups; i++) {
+        match->captures[i] = INK_UNSET;
+      }
+      match->tried_at = best_cap;
+    }
+    match->captures[1] = best_end;
   }
   return NK_SUCCESS;
 }
