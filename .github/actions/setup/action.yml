@@ -12,7 +12,7 @@ runs:
     # The UCD and the mapping tables are downloaded from the sites of their
     # sources: they are kept in the cache, and downloaded again only when the
     # versions or the lists of the files change.
-    - uses: actions/cache@v4
+    - uses: actions/cache@v6
       with:
         path: data
         key: data-${{ hashFiles('tools/unicode/version.rb', 'tools/download_ucd.rb', 'tools/download_mappings.rb') }}
