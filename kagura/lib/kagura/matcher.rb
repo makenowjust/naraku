@@ -5,8 +5,7 @@ module Kagura
   # assumes a valid string; a string that is not (given through an API that does
   # not check it) is an error when the matching reads the broken part.
   class InvalidByteSequence < Naraku::Error
-    # `NK_ERR_INVALID_BYTE_SEQUENCE`.
-    ERROR_CODE = 800
+    ERROR_CODE = Naraku::ErrorCode::INVALID_BYTE_SEQUENCE
 
     def initialize(pos)
       super("#{Naraku.error_message(ERROR_CODE)} at #{pos}")

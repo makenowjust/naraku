@@ -19,9 +19,6 @@ module Kagura
   # A complement of a set that may have a sequence of characters is an error
   # of the pattern, at the span of the complement.
   class ClassSet
-    # `NK_ERR_COMPLEMENT_OF_STRINGS`.
-    ERR_COMPLEMENT_OF_STRINGS = 426
-
     def initialize(node, sets)
       @sets = sets
       @mode = node[:charset_mode]
@@ -105,7 +102,7 @@ module Kagura
       case expr[:type]
       when :complement
         if sequence_candidates.any? { member?(expr[:child], it, single: false) }
-          raise PatternError.new(ERR_COMPLEMENT_OF_STRINGS, expr[:span_offset], expr[:span_length])
+          raise PatternError.new(Naraku::ErrorCode::COMPLEMENT_OF_STRINGS, expr[:span_offset], expr[:span_length])
         end
 
         check_complements(expr[:child])

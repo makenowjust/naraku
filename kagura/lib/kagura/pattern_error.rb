@@ -2,7 +2,7 @@
 
 module Kagura
   # An error of a pattern found when it is compiled, at a span of it, with
-  # the error code of the pattern (`NK_ERR_*` of `naraku/error.h`). It becomes
+  # the error code of the pattern (`Naraku::ErrorCode`). It becomes
   # a `Naraku::ParseError`.
   class PatternError < StandardError
     attr_reader :error_code, :offset, :length
