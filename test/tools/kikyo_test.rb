@@ -61,6 +61,33 @@ class KikyoTest < Minitest::Test
     assert_includes c, "for (size_t i = 0; i < 3; i++) {\n    if (i % 2 == 0) {"
   end
 
+  def test_a_stack_of_pop
+    _, c = translate(<<~RUBY)
+      #: (Array[u32] stack) -> u64
+      def drain(stack)
+        sum = 0 #: u64
+        until stack.empty?
+          sum += stack.pop
+          stack.pop if sum.odd?
+        end
+        sum
+      end
+    RUBY
+    assert_includes c, <<~C
+      while (stack->len != 0) {
+          INK_ASSERT(stack->len > 0);
+          uint32_t last = stack->items[stack->len - 1];
+          stack->len--;
+          INK_ASSERT(sum <= UINT64_MAX - last);
+          sum += last;
+          if (sum % 2 != 0) {
+            INK_ASSERT(stack->len > 0);
+            stack->len--;
+          }
+        }
+    C
+  end
+
   def test_assertions_of_the_values_out_of_their_types
     _, c = translate(<<~RUBY)
       #: (usize i, i64 x) -> u32

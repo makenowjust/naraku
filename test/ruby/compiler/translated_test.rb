@@ -10,9 +10,9 @@ require_relative '../../../rakelib/translated_files'
 # the code ranges on random sets, the class sets of random expressions and of
 # the patterns of the test cases of the specification, the tables of the case
 # folding of the encodings, the names of `\p{...}` and `\N{...}` in them, the
-# nodes of the trees of the patterns that may match the empty string, the IRs
-# of the patterns (by the calls of their methods that the compiler makes),
-# and the alphabets of their automata.
+# nodes of the trees of the patterns that may match the empty string, the
+# calls in them to expand, the IRs of the patterns (by the calls of their
+# methods that the compiler makes), and the alphabets of their automata.
 #
 # The C checks its assertions (the extension of the tests is built with them),
 # and the Ruby checks the same and more (tools/lib/kikyo/ruby_checks.rb) while
@@ -29,6 +29,7 @@ class TranslatedCompilerTest < Minitest::Test
   CaseFolds = Naraku::Compiler::CaseFolds
   Names = Naraku::Compiler::Names
   Nullable = Naraku::Compiler::Nullable
+  InlinedCalls = Naraku::Compiler::InlinedCalls
   IR = Naraku::Compiler::IR
   Alphabet = Naraku::Compiler::Alphabet
   C = Naraku::CompilerC
@@ -181,6 +182,30 @@ class TranslatedCompilerTest < Minitest::Test
       ruby = [tree.groups, Array.new(tree.nodes.size) { nullable.nullable?(it) }]
       assert_equal ruby, C.nullable(tree.nodes), tree.nodes.inspect
     end
+  end
+
+  # The calls to expand in the trees of the patterns of the test cases of the
+  # specification.
+  def test_inlined_calls_of_spec_cases
+    trees = record_trees { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
+    assert(trees.any? { |tree| InlinedCalls.new(tree).find.include?(true) })
+    trees.each { check_inlined_calls(it) }
+  end
+
+  # The calls to expand in random patterns of groups that call each other,
+  # with and without recursions and levels, and in patterns whose expansion
+  # grows twice as large for each group, around `MAX_ADDED_NODES`.
+  def test_inlined_calls_of_patterns_of_calls
+    random = Random.new(20_261_207)
+    sources = Array.new(300) { random_calls(random, 5) }
+    (10..16).each do |n|
+      sources << (1..n).reduce(+'(?<g0>x)') { |source, i| source << "(?<g#{i}>\\g<g#{i - 1}>\\g<g#{i - 1}>)" }
+    end
+    trees = record_trees { sources.each { compile_source(it) } }
+    found = trees.map { InlinedCalls.new(it).find.include?(true) }
+    assert_includes found, true
+    assert_includes found, false
+    trees.each { check_inlined_calls(it) }
   end
 
   # The IRs of the patterns of the test cases of the specification: the calls
@@ -444,6 +469,34 @@ class TranslatedCompilerTest < Minitest::Test
     return assert_nil(C.alphabet(sets, strs, states), message) if expected.nil?
 
     assert_equal expected, C.alphabet(sets, strs, states), message
+  end
+
+  def check_inlined_calls(tree)
+    assert_equal InlinedCalls.new(tree).find, C.inlined_calls(tree.nodes), tree.nodes.inspect[0, 2000]
+  end
+
+  # A random pattern of the groups `a` to `d` and the calls of them.
+  def random_calls(random, depth)
+    leaves = %w[x \g<a> \g<b> \g<c> \g<0> \k<a+0> (?(<b+0>)x|y)]
+    return leaves.sample(random:) if depth.zero? || random.rand(4).zero?
+
+    part = -> { random_calls(random, depth - 1) }
+    name = %w[a b c d].sample(random:)
+    case random.rand(7)
+    when 0 then "(?<#{name}>#{part.call})"
+    when 1 then "#{part.call}#{part.call}"
+    when 2 then "(?:#{part.call}|#{part.call})"
+    when 3 then "(?:#{part.call})#{%w[* + ? {2} {0}].sample(random:)}"
+    when 4 then "(?#{%w[= ! <=].sample(random:)}#{part.call})"
+    when 5 then "\\g<#{name}>"
+    else "(?<#{name}>#{part.call}\\g<#{%w[a b c d].sample(random:)}>)"
+    end
+  end
+
+  def compile_source(source)
+    Naraku::Regexp.new(source.b, Naraku::Encoding::UTF_8)
+  rescue Naraku::ParseError, NotImplementedError
+    nil
   end
 
   def record_trees

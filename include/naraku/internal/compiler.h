@@ -17,6 +17,8 @@
  */
 #define INK_CODE_RANGES_MAX_CODE UINT32_C(0xFFFFFFFF)
 
+#define INK_INLINED_CALLS_MAX_ADDED_NODES ((size_t)16384)
+
 /**
  * The most classes of an alphabet (`INK_MAX_CLASSES`): the transitions
  * of a state of the DFA are an array by the classes.
@@ -331,6 +333,9 @@ typedef struct {
   // Whether the set of a character class has the empty string (`\q{}`
   // under `(*string_escapes)`).
   bool has_empty_string;
+  // Whether a back reference or a condition reads the groups at a depth
+  // of the calls (with a level).
+  bool has_depth;
 } ink_tree_node_t;
 
 /**
@@ -1365,6 +1370,26 @@ typedef struct {
 } ink_nullable_t;
 
 /**
+ * The calls that the builder expands in place: those that do not recurse
+ * (the group they call never reaches them again by calls). The expansion
+ * of a call reads the group where the call is, in its direction, as its
+ * subroutine would: its captures stay after it, and its options are those
+ * where the group is written. So the memo locations in it have the
+ * dependencies on the structures around the call, and the automaton
+ * reads it as the rest of the pattern.
+ *
+ * The calls are expanded only where the depth of the calls does not
+ * matter: in a pattern without the back references and the conditions
+ * with a level, which read the groups at a depth. They are not expanded
+ * either if the expansion would add more than `MAX_ADDED_NODES` nodes.
+ *
+ * It is translated to C (tools/lib/kikyo/README.md).
+ */
+typedef struct {
+  ink_tree_t* tree;
+} ink_inlined_calls_t;
+
+/**
  * The intermediate representation of a pattern compiled for an encoding:
  * blocks of operations, which keep the concatenations, joined by their
  * terminators. A block runs its operations in order (each may fail),
@@ -1432,6 +1457,13 @@ static inline uint32_t ink_max_u32(uint32_t a, uint32_t b) {
  * The smaller of `a` and `b` (`[a, b].min`).
  */
 static inline uint32_t ink_min_u32(uint32_t a, uint32_t b) {
+  return a < b ? a : b;
+}
+
+/**
+ * The smaller of `a` and `b` (`[a, b].min`).
+ */
+static inline size_t ink_min_usize(size_t a, size_t b) {
   return a < b ? a : b;
 }
 
@@ -1963,6 +1995,18 @@ ink_bool_array_new_filled(ink_compiler_t* compiler, size_t len, bool item, ink_b
   }
   (*out_array)->len = len;
   return NK_SUCCESS;
+}
+
+/**
+ * Whether `array` has `item` (`array.include?(item)`).
+ */
+static inline bool ink_bool_array_include(const ink_bool_array_t* array, bool item) {
+  for (size_t i = 0; i < array->len; i++) {
+    if (array->items[i] == item) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -3975,6 +4019,13 @@ nk_error_t ink_nullable_init(ink_compiler_t* compiler, ink_nullable_t* self, ink
  * Whether the node at `index` may match the empty string.
  */
 bool ink_nullable_nullable(ink_nullable_t* self, size_t index);
+
+void ink_inlined_calls_init(ink_inlined_calls_t* self, ink_tree_t* tree);
+
+/**
+ * Whether each node (by its index) is a call to expand.
+ */
+nk_error_t ink_inlined_calls_find(ink_compiler_t* compiler, ink_inlined_calls_t* self, ink_bool_array_t** out_result);
 
 nk_error_t ink_ir_init(ink_compiler_t* compiler, ink_ir_t* self);
 

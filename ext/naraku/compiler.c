@@ -493,6 +493,7 @@ static void tree_from_ruby(ink_compiler_t* compiler, VALUE nodes_ary, ink_tree_t
       .capture_num = code_from_ruby(member(node, "capture_num")),
       .capture_nums = codes_from_ruby(compiler, member(node, "capture_nums")),
       .has_empty_string = RTEST(member(node, "has_empty_string")),
+      .has_depth = RTEST(member(node, "has_depth")),
     };
     check(compiler, ink_tree_node_array_push(compiler, nodes, item));
   }
@@ -503,6 +504,14 @@ static VALUE sizes_to_ruby(const ink_usize_array_t* sizes) {
   VALUE ary = rb_ary_new_capa((long)sizes->len);
   for (size_t i = 0; i < sizes->len; i++) {
     rb_ary_push(ary, SIZET2NUM(sizes->items[i]));
+  }
+  return ary;
+}
+
+static VALUE bools_to_ruby(const ink_bool_array_t* bools) {
+  VALUE ary = rb_ary_new_capa((long)bools->len);
+  for (size_t i = 0; i < bools->len; i++) {
+    rb_ary_push(ary, NK_RBOOL(bools->items[i]));
   }
   return ary;
 }
@@ -527,6 +536,25 @@ static VALUE nullable_body(VALUE arg) {
 static VALUE compiler_c_s_nullable(VALUE self, VALUE nodes) {
   call_t call = {.args = {nodes}};
   return with_compiler(nullable_body, &call);
+}
+
+static VALUE inlined_calls_body(VALUE arg) {
+  call_t* call = (call_t*)arg;
+  ink_compiler_t* compiler = &call->compiler;
+  ink_tree_t tree;
+  tree_from_ruby(compiler, call->args[0], &tree);
+  ink_inlined_calls_t inlined_calls;
+  ink_inlined_calls_init(&inlined_calls, &tree);
+  ink_bool_array_t* inlined;
+  check(compiler, ink_inlined_calls_find(compiler, &inlined_calls, &inlined));
+  return bools_to_ruby(inlined);
+}
+
+// Whether each node of the tree of `nodes` (`Tree::Node`) is a call to
+// expand (`InlinedCalls#find`).
+static VALUE compiler_c_s_inlined_calls(VALUE self, VALUE nodes) {
+  call_t call = {.args = {nodes}};
+  return with_compiler(inlined_calls_body, &call);
 }
 
 // `IR` and `Alphabet`.
@@ -846,14 +874,6 @@ static VALUE bytes_to_ruby(const ink_u8_array_t* bytes) {
   return rb_str_new((const char*)bytes->items, (long)bytes->len);
 }
 
-static VALUE bools_to_ruby(const ink_bool_array_t* bools) {
-  VALUE ary = rb_ary_new_capa((long)bools->len);
-  for (size_t i = 0; i < bools->len; i++) {
-    rb_ary_push(ary, NK_RBOOL(bools->items[i]));
-  }
-  return ary;
-}
-
 // The parts of the IR as the test reads them in Ruby (`IRReplay#state` of
 // test/ruby/compiler/translated_test.rb).
 static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_ir_t* ir) {
@@ -1152,6 +1172,7 @@ void Init_naraku_compiler(void) {
   rb_define_singleton_method(module, "case_folds", compiler_c_s_case_folds, 3);
   rb_define_singleton_method(module, "names", compiler_c_s_names, 3);
   rb_define_singleton_method(module, "nullable", compiler_c_s_nullable, 1);
+  rb_define_singleton_method(module, "inlined_calls", compiler_c_s_inlined_calls, 1);
   rb_define_singleton_method(module, "ir", compiler_c_s_ir, 1);
   rb_define_singleton_method(module, "alphabet", compiler_c_s_alphabet, 3);
 }

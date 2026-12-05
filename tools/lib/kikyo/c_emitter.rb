@@ -160,6 +160,9 @@ module Kikyo
         array = value(ir.array)
         item = value(ir.value)
         call_checked(Call.new(array_fn(ir.array.type, :push), [text('compiler'), array, item]))
+      when IR::Drop
+        array = nonempty(ir.array).flat
+        @out.line("#{array}->len--;")
       when IR::MapPut
         map = value(ir.map)
         key = value(ir.key)

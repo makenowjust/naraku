@@ -65,7 +65,7 @@ module Naraku
         @nullable = Nullable.new(@tree)
         check_keeps(tree)
         check_recursions
-        @inlined = @optimize ? InlinedCalls.new(tree, @captures).find : {}.compare_by_identity
+        @inlined = @optimize ? InlinedCalls.new(@tree).find : Array.new(@tree.nodes.size, false)
         check_names(tree)
         @class_sets = {}.compare_by_identity
         collect_class_sets(tree)
@@ -598,7 +598,7 @@ module Naraku
       # `InlinedCalls`), otherwise by the subroutine of the group in the
       # direction, built once.
       def build_call(node, block)
-        return build_capture(@captures.fetch(node[:resolved_capture_num]), block) if @inlined.key?(node)
+        return build_capture(@captures.fetch(node[:resolved_capture_num]), block) if @inlined[@node_indices.fetch(node)]
 
         key = [node[:resolved_capture_num], @dir]
         target = @subroutines[key] ||= begin

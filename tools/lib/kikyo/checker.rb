@@ -561,6 +561,7 @@ module Kikyo
       end
 
       call = expression(node)
+      return [IR::Drop.new(call.array, node)] if call.is_a?(IR::Pop)
       raise error(node, 'a value whose value is not used') unless call.is_a?(IR::Call)
 
       [IR::Perform.new(call, node)]

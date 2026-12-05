@@ -26,7 +26,10 @@ module Naraku
         :capture_nums, #: Array[u32]
         # Whether the set of a character class has the empty string (`\q{}`
         # under `(*string_escapes)`).
-        :has_empty_string #: bool
+        :has_empty_string, #: bool
+        # Whether a back reference or a condition reads the groups at a depth
+        # of the calls (with a level).
+        :has_depth #: bool
       )
 
       # The nodes, in pre-order: the root is the first.
@@ -81,7 +84,7 @@ module Naraku
           end
         Node.new(node[:type], 0, node[:type] == :literal ? node[:buf].bytesize : 0, node[:min] || 0, capture_num,
                  node[:type] == :back_ref ? node[:resolved_capture_nums] : [],
-                 node[:type] == :char_class && empty_string_in?(node[:expr]))
+                 node[:type] == :char_class && empty_string_in?(node[:expr]), node[:has_depth] || false)
       end
 
       # Whether the set of the expression of a class has the empty string,

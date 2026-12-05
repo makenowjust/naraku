@@ -14,94 +14,139 @@ module Naraku
     # matter: in a pattern without the back references and the conditions
     # with a level, which read the groups at a depth. They are not expanded
     # either if the expansion would add more than `MAX_ADDED_NODES` nodes.
+    #
+    # It is translated to C (tools/lib/kikyo/README.md).
     class InlinedCalls # :nodoc:
-      MAX_ADDED_NODES = 1 << 14
+      MAX_ADDED_NODES = 16_384 #: usize
 
-      # `captures`: the groups of the tree by their numbers.
-      def initialize(root, captures)
-        @root = root
-        @captures = captures
+      # @rbs @tree: Tree
+
+      #: (Tree tree) -> void
+      def initialize(tree)
+        @tree = tree
       end
 
-      # The calls to expand, as the keys of a hash by identity.
+      # Whether each node (by its index) is a call to expand.
+      #
+      #: () -> Array[bool]
       def find
-        inlined = {}.compare_by_identity
-        return inlined if reads_levels?(@root)
+        nodes = @tree.nodes
+        inlined = Array.new(nodes.size, false)
+        return inlined if nodes.any? { (it.type == :back_ref || it.type == :conditional) && it.has_depth } # rubocop:disable Style/MultipleComparison
 
-        calls = []
-        collect_calls(@root, calls)
-        return inlined if calls.empty?
+        recursive = recursive_calls
+        nodes.each_with_index { |node, i| inlined[i] = true if node.type == :call && !recursive[i] }
+        return inlined unless inlined.include?(true)
 
-        index = calls.each_with_index.to_h.compare_by_identity
-        recursive = recursive_calls(calls, index)
-        calls.each { inlined[it] = true unless recursive[index[it]] }
-        return inlined if inlined.empty?
+        # The nodes that the expansion adds to the pattern, and to each group
+        # that a call not expanded calls (once each).
+        sizes = Array.new(nodes.size, 0) #: Array[usize]
+        added = expanded_size(0, inlined, sizes) - nodes[0].subtree_end
+        counted = Array.new(@tree.groups.size, false)
+        nodes.each_with_index do |node, i|
+          next if node.type != :call || inlined[i] || counted[node.capture_num]
 
-        sizes = {}.compare_by_identity
-        targets = calls.reject { inlined.key?(it) }.map { target(it) }.uniq(&:object_id)
-        added = ([@root] + targets).sum { expanded_size(it, inlined, sizes) - tree_size(it) }
-        added > MAX_ADDED_NODES ? {}.compare_by_identity : inlined
+          counted[node.capture_num] = true
+          group = @tree.groups[node.capture_num]
+          added += expanded_size(group, inlined, sizes) - (nodes[group].subtree_end - group)
+        end
+        added > MAX_ADDED_NODES ? Array.new(nodes.size, false) : inlined
       end
 
       private
 
-      def target(call)
-        num = call[:resolved_capture_num]
-        num.zero? ? @root : @captures.fetch(num)
-      end
+      # Whether each call (by the index of its node) recurses: the matching
+      # of the group that it calls may reach it, by the calls in the group
+      # and in the groups that they call.
+      #
+      #: () -> Array[bool]
+      def recursive_calls
+        nodes = @tree.nodes
+        recursive = Array.new(nodes.size, false)
+        searched = Array.new(@tree.groups.size, false)
+        nodes.each do |node|
+          next if node.type != :call || searched[node.capture_num]
 
-      def children(node) = [node[:child], node[:yes_child], node[:no_child], *node[:children]].compact
-
-      def reads_levels?(node)
-        return true if %i[back_ref conditional].include?(node[:type]) && node[:has_depth]
-
-        children(node).any? { reads_levels?(it) }
-      end
-
-      def collect_calls(node, calls)
-        calls << node if node[:type] == :call
-        children(node).each { collect_calls(it, calls) }
-      end
-
-      # The calls of the subtree of `node`, as the bits of an integer.
-      def calls_in(node, index)
-        own = node[:type] == :call ? 1 << index[node] : 0
-        children(node).reduce(own) { |bits, child| bits | calls_in(child, index) }
-      end
-
-      # Whether each call recurses: the matching of the group it calls may
-      # reach it, by the calls in the group and in the groups they call (the
-      # least fixed point).
-      def recursive_calls(calls, index)
-        groups = calls.map { target(it) }.uniq(&:object_id)
-        lexical = groups.to_h { [it, calls_in(it, index)] }.compare_by_identity
-        reach = lexical.dup
-        loop do
-          changed = false
-          groups.each do |group|
-            bits = (0...calls.size).select { reach[group][it] == 1 }
-                                   .reduce(reach[group]) { |acc, i| acc | reach[target(calls[i])] }
-            next if bits == reach[group]
-
-            reach[group] = bits
-            changed = true
+          searched[node.capture_num] = true
+          reached = reached_from(node.capture_num)
+          nodes.each_with_index do |other, i|
+            recursive[i] = true if other.type == :call && other.capture_num == node.capture_num && reached[i]
           end
-          break unless changed
         end
-        calls.map { reach[target(it)][index[it]] == 1 }
+        recursive
       end
 
-      def tree_size(node) = 1 + children(node).sum { tree_size(it) }
-
-      # The number of the nodes of the tree with the calls of `inlined`
-      # replaced by the groups they call, expanded too.
-      def expanded_size(node, inlined, sizes)
-        sizes[node] ||=
-          if inlined.key?(node)
-            expanded_size(target(node), inlined, sizes)
-          else
-            1 + children(node).sum { expanded_size(it, inlined, sizes) }
+      # Whether the matching of the group `num` may reach each node: those of
+      # the group, and those of the groups that their calls call.
+      #
+      #: (u32 num) -> Array[bool]
+      def reached_from(num)
+        nodes = @tree.nodes
+        reached = Array.new(nodes.size, false)
+        pending = [num] #: Array[u32]
+        until pending.empty?
+          group = @tree.groups[pending.pop]
+          i = group
+          while i < nodes[group].subtree_end
+            # A node reached before is so with all its descendants.
+            if reached[i]
+              i = nodes[i].subtree_end
+              next
+            end
+            reached[i] = true
+            pending << nodes[i].capture_num if nodes[i].type == :call
+            i += 1
           end
+        end
+        reached
+      end
+
+      # The number of the nodes of the subtree of the node at `index`, with
+      # the calls of `inlined` replaced by the groups that they call,
+      # expanded too; or a number larger than any that adds at most
+      # `MAX_ADDED_NODES` nodes, if it is larger. `sizes` has those of the
+      # nodes known (0 for the others).
+      #
+      #: (usize index, Array[bool] inlined, Array[usize] sizes) -> usize
+      def expanded_size(index, inlined, sizes)
+        nodes = @tree.nodes
+        limit = nodes.size + MAX_ADDED_NODES + 1
+        stack = [index] #: Array[usize]
+        until stack.empty?
+          i = stack.last
+          if sizes[i] != 0
+            stack.pop
+            next
+          end
+          if inlined[i]
+            group = @tree.groups[nodes[i].capture_num]
+            if sizes[group].zero?
+              stack << group
+              next
+            end
+            sizes[i] = sizes[group]
+            stack.pop
+            next
+          end
+          # The children, or the size from theirs.
+          size = 1 #: usize
+          unknown = false
+          child = i + 1
+          while child < nodes[i].subtree_end
+            if sizes[child].zero?
+              stack << child
+              unknown = true
+            else
+              size = [size + sizes[child], limit].min
+            end
+            child = nodes[child].subtree_end
+          end
+          next if unknown
+
+          sizes[i] = size
+          stack.pop
+        end
+        sizes[index]
       end
     end
   end

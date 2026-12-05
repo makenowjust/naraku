@@ -478,6 +478,9 @@ module Kikyo
         no_args.call
         IR::SortedCopy.new(array, sort_block(node, elem), node)
       when :sort_by! then raise error(node, 'sort_by! is a statement (its value is not used)')
+      when :pop
+        no_args.call
+        IR::Pop.new(array, node)
       when :<<, :push
         raise error(node, "#{name} of the subset adds one value") unless args.size == 1
 

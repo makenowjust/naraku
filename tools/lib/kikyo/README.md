@@ -407,6 +407,7 @@ parameters of a method are positional and required, and it takes no block.
 | `next`, `break` (in a loop) | `continue;`, `break;` |
 | `return v`, the last expression of a method | `return v;` (or `*out_result = v; return NK_SUCCESS;`) |
 | `a << v`, `a.push(v)` | `ink_T_array_push` |
+| `a.pop` (its value not used) | `a->len--;` (the array asserted not to be empty) |
 | `h[k] = v`, `h[k] \|\|= v` (a Hash) | `ink_K_to_V_map_put`, and its index before (above) |
 | `s << v`, `s.add(v)`, `s.merge(a)` (a Set) | `ink_T_set_add`, of each element of `a` for `merge` |
 | `a.sort_by! { \|x\| key }`, `a.sort_by!(&:name)` | `ink_T_array_sort` (`ink_compiler_sort`), with the function of the block (below) |
@@ -435,6 +436,7 @@ parameters of a method are positional and required, and it takes no block.
 | `r.with(name: v)` (a struct of the prelude), `enc.fold(c, f, mode: m)` | see [The prelude](#the-prelude) |
 | `[a, b].max`, `[a, b].min` | `ink_max_u32(a, b)` |
 | `a.size`, `a.length`, `a.empty?`, `a[i]`, `a.first`, `a.last` | `a->len`, `a->len == 0`, `a->items[i]`, ... |
+| `a.pop` | the last item, in a temporary variable before `a->len--;` |
 | `(a << v).size` (`a << v` as a value) | `ink_T_array_push`, then `a->len` |
 | `a.uniq`, `a.sort` (integers), `a.max` (integers), `a.flatten` (tuples of integers of one type) | `ink_T_array_uniq`, `ink_T_array_dup` and `ink_T_array_sort`, `ink_T_array_max`, `ink_T_array_flatten` |
 | `a.include?(v)` (integers, enums, bools) | `ink_T_array_include` |
@@ -499,7 +501,7 @@ have yet, and the modules and the C it depends on.
 | `case_folds.rb` | translated | the encoding (prelude) |
 | `ir.rb` | translated (but `dump`) | — |
 | `tree.rb`, `nullable.rb` | translated | the tree of the parser, flattened (`Tree.of`, in Ruby only for now) |
-| `inlined_calls.rb` (108) | Hashes by identity; sets of bits as Integers wider than 64 bits (`1 << index`); a recursion; `map`, `sum`, `reduce`, `uniq` | the tree |
+| `inlined_calls.rb` | translated | the tree |
 | `recursion_at_same_position.rb` (199) | Data (`Reading`, `Edge`); a recursion with blocks; `group_by`, `min_by`; Hashes of `[num, dir]` | Nullable, the tree |
 | `names.rb` | translated | the encoding (prelude) |
 | `char_sets.rb` (178) | a recursion (`of_expr`); a Hash as a cache | the tree, Names, CaseFolds, CodeRanges, the encoding (`prop_ranges` gives Ranges) |
@@ -533,12 +535,13 @@ The order, from the leaves, with what Kikyo needs for each batch:
    `prop_ranges` as code ranges) come with the modules that call them.
 4. The modules of the tree, walked as a flattened array (below): `Tree`
    and Nullable (done: the types of the nodes of the parser in the prelude,
-   and the instances of the translated classes), then InlinedCalls,
-   RecursionAtSamePosition, CharSets and `ClassSet::Reader`. They need sets of
-   bits wider than 64 (`Array[u64]`, or a type of the prelude), Data as
-   Structs, Hashes by the index of a node, and the class expressions of the
-   tree flattened as well. `Tree.of` flattens the tree of the parser in Ruby;
-   the C of the compiler will flatten that of the parser with a stack.
+   and the instances of the translated classes), InlinedCalls (done: the
+   calls that recurse found by a search from each group that a call calls,
+   on the nodes, and `pop`), then RecursionAtSamePosition, CharSets and
+   `ClassSet::Reader`. They need Data as Structs, and the class expressions
+   of the tree flattened as well. `Tree.of` flattens the tree of the parser
+   in Ruby; the C of the compiler will flatten that of the parser with a
+   stack.
 5. FirstBytes, Lengths and Automaton: sets of 256 bits, and the exception
    `Unsupported` (below).
 6. Prefilter: floats (`f64`, `Math.log2`).

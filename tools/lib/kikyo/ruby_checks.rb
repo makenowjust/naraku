@@ -19,7 +19,7 @@ module Kikyo
   # - an element read or written by an index (`array[i]`): the index is in
   #   the array (Ruby gives nil, or extends the array);
   # - `array.first` and `array.last` (whose C reads the first and the last
-  #   item), and `array.max`: the array is not empty;
+  #   item), `array.max` and `array.pop`: the array is not empty;
   # - a byte of a String (`string.getbyte(i)`): the index is in the String;
   # - an integer of `T?` (`u32?`): it is not the largest of `T`, which is `nil`
   #   in C.
@@ -133,7 +133,7 @@ module Kikyo
           when IR::Convert then int(ir.node, ir.type) if ir.check
           when IR::Element, IR::ElementTarget then element(ir)
           when IR::GetByte then edit(ir.node.arguments.arguments[0], [:index, ir.node.receiver, where(ir.node)])
-          when IR::ArrayMax then edit(ir.node.receiver, [:nonempty, where(ir.node)])
+          when IR::ArrayMax, IR::Pop, IR::Drop then edit(ir.node.receiver, [:nonempty, where(ir.node)])
           when IR::Some then int(ir.value.node, ir.type.inner, ir.type.inner.max - 1) if ir.check
           end
         end

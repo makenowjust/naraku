@@ -74,10 +74,8 @@ module Kikyo
       when IR::ByteSize then text("#{operand(value(ir.string), PRIMARY)}->len")
       when IR::GetByte then text("#{operand(value(ir.string), PRIMARY)}->items[#{value(ir.index).flat}]")
       when IR::PushValue then push_value(ir)
-      when IR::ArrayMax
-        array = stable(value(ir.array), ir.array.type, 'array')
-        assert_line("#{operand(array, PRIMARY)}->len > 0")
-        Call.new(array_fn(ir.array.type, :max), [array])
+      when IR::ArrayMax then Call.new(array_fn(ir.array.type, :max), [nonempty(ir.array)])
+      when IR::Pop then pop(ir)
       when IR::NilLit then text(Types.c_nil(ir.type))
       when IR::Some then some(ir)
       when IR::Present then present(ir.value, true)
@@ -110,6 +108,24 @@ module Kikyo
       array = stable(value(ir.array), ir.array.type, 'array')
       call_checked(Call.new(array_fn(ir.array.type, :push), [text('compiler'), array, value(ir.value)]))
       array
+    end
+
+    # An array to be read more than once, asserted not to be empty: its C as
+    # an operand of `->`.
+    def nonempty(array_ir)
+      array = stable(value(array_ir), array_ir.type, 'array')
+      assert_line("#{operand(array, PRIMARY)}->len > 0")
+      text(operand(array, PRIMARY))
+    end
+
+    # `array.pop`: the last item, kept in a temporary variable, and the array
+    # made shorter.
+    def pop(ir)
+      array = nonempty(ir.array).flat
+      name = temp_name('last')
+      @out.line("#{Types.c_value(ir.type)} #{name} = #{array}->items[#{array}->len - 1];")
+      @out.line("#{array}->len--;")
+      text(name)
     end
 
     # A value of `T` as one of `T?`: in a struct with `present` for a tuple or

@@ -174,6 +174,11 @@ module Kikyo
       def type = array.type.elem
       def range = type.range
     end
+    # `array.pop`: the last element, taken out of the array (that is not
+    # empty).
+    Pop = Data.define(:array, :node) do
+      def type = array.type.elem
+    end
     # `array.flatten` of tuples of integers of the same type: a new array of
     # their fields.
     Flatten = Data.define(:array, :type, :node)
@@ -247,6 +252,8 @@ module Kikyo
     # `a, b = x, y`: the values are taken before the targets are written.
     MultiAssign = Data.define(:targets, :values, :node)
     Push = Data.define(:array, :value, :node)
+    # `array.pop` whose value is not used: the last element is taken out.
+    Drop = Data.define(:array, :node)
     # `map[key] = value`.
     MapPut = Data.define(:map, :key, :value, :node)
     # `set << item`, `set.add(item)`.
