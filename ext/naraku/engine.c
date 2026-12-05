@@ -14,8 +14,9 @@ static VALUE naraku_cProgram;
 // A program with its matching state, and for the tests: the limits of the
 // matchings of the state if it has its own (`has_limits`), a fake clock (the
 // time `clock_now`, which goes on by `clock_step` at each of the
-// `clock_calls`), and an interrupt check that stops the matchings after
-// `interrupt_after` of the `interrupt_calls`.
+// `clock_calls`), an interrupt check that stops the matchings after
+// `interrupt_after` of the `interrupt_calls`, and whether the last matching
+// said that it matched and set its match, even if it failed with an error.
 typedef struct {
   ink_program_t* prog;
   ink_matching_state_t* state;
@@ -27,6 +28,8 @@ typedef struct {
   size_t clock_calls;
   size_t interrupt_after;
   size_t interrupt_calls;
+  bool last_matched;
+  bool last_match_set;
 } program_t;
 
 static void program_mark(void* ptr) {
@@ -517,6 +520,9 @@ typedef nk_error_t (*matching_fn)(
   bool*
 );
 
+// A value of the match that no matching sets, to tell whether it set it.
+#define NOT_SET (SIZE_MAX - 1)
+
 // The match as `[[begin, end, begin, end or nil, ...], tried_at]`, or nil.
 static VALUE run_matching(VALUE self, matching_fn fn, VALUE string, VALUE pos, VALUE begin_of_matching) {
   program_t* data = program_get(self);
@@ -524,7 +530,10 @@ static VALUE run_matching(VALUE self, matching_fn fn, VALUE string, VALUE pos, V
   size_t n = 2 * (ink_program_num_captures(data->prog) + 1);
   VALUE buf_v;
   size_t* captures = ALLOCV_N(size_t, buf_v, n);
-  ink_match_t match = {.captures = captures, .tried_at = 0};
+  for (size_t i = 0; i < n; i++) {
+    captures[i] = NOT_SET;
+  }
+  ink_match_t match = {.captures = captures, .tried_at = NOT_SET};
   bool matched;
   nk_error_t err = fn(
     data->prog,
@@ -537,6 +546,11 @@ static VALUE run_matching(VALUE self, matching_fn fn, VALUE string, VALUE pos, V
     &matched
   );
   RB_GC_GUARD(string);
+  data->last_matched = matched;
+  data->last_match_set = match.tried_at != NOT_SET;
+  for (size_t i = 0; i < n; i++) {
+    data->last_match_set = data->last_match_set || captures[i] != NOT_SET;
+  }
   if (err != NK_SUCCESS) {
     ALLOCV_END(buf_v);
     naraku_raise_error(err);
@@ -589,6 +603,21 @@ static VALUE program_search_again(VALUE self, VALUE string, VALUE start, VALUE b
  */
 static VALUE program_match_at(VALUE self, VALUE string, VALUE pos, VALUE begin_of_matching) {
   return run_matching(self, ink_match_at, string, pos, begin_of_matching);
+}
+
+// `Naraku::Program#last_matched?`: whether the last matching by the program
+// said that it matched, even if it failed with an error (for the tests).
+/* :nodoc: */
+static VALUE program_last_matched_p(VALUE self) {
+  return program_get(self)->last_matched ? Qtrue : Qfalse;
+}
+
+// `Naraku::Program#last_match_set?`: whether the last matching by the program
+// set any value of its match, even if it failed with an error (for the
+// tests).
+/* :nodoc: */
+static VALUE program_last_match_set_p(VALUE self) {
+  return program_get(self)->last_match_set ? Qtrue : Qfalse;
 }
 
 // `Naraku::Program#memo_mode = mode`: when the matchings use the memo table,
@@ -827,6 +856,8 @@ void Init_naraku_engine(void) {
   rb_define_method(naraku_cProgram, "search", program_search, 3);
   rb_define_method(naraku_cProgram, "search_again", program_search_again, 3);
   rb_define_method(naraku_cProgram, "match_at", program_match_at, 3);
+  rb_define_method(naraku_cProgram, "last_matched?", program_last_matched_p, 0);
+  rb_define_method(naraku_cProgram, "last_match_set?", program_last_match_set_p, 0);
   rb_define_method(naraku_cProgram, "engine=", program_set_engine, 1);
   rb_define_method(naraku_cProgram, "dfa_cache_size=", program_set_dfa_cache_size, 1);
   rb_define_method(naraku_cProgram, "match_limits=", program_set_match_limits, 1);

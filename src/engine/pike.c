@@ -545,8 +545,10 @@ nk_error_t ink_pike_search(
   if ((err = prepare_classes(buf, prog, stack_limit, &p.by_classes)) != NK_SUCCESS) {
     return err;
   }
-  // The thread of the match (its slots in `best` of the buffers, or where it
-  // was tried from), and where the match ends.
+  // Whether a thread reached a match, the thread of the match (its slots in
+  // `best` of the buffers, or where it was tried from), and where the match
+  // ends. The search reports the match only when it ends without an error.
+  bool found = false;
   ink_pike_cap_t best_cap = 0;
   size_t best_end = 0;
   int cur = 0;
@@ -562,7 +564,7 @@ nk_error_t ink_pike_search(
       p.work = 0;
     }
     // The thread tried from the position, after the others.
-    if (!*matched) {
+    if (!found) {
       if (want < pos) {
         want = next_try(&p, pos);
       }
@@ -579,7 +581,7 @@ nk_error_t ink_pike_search(
     }
     // Without threads, the search goes on to the next try at once.
     if (p.count[cur] == 0) {
-      if (*matched || pos >= len || want == SIZE_MAX) {
+      if (found || pos >= len || want == SIZE_MAX) {
         break;
       }
       pos = want == pos ? ink_char_end(s, p.ascii, str, len, pos) : want;
@@ -613,7 +615,7 @@ nk_error_t ink_pike_search(
         }
         best_cap = t.cap;
         best_end = pos;
-        *matched = true;
+        found = true;
         // The threads after it are dropped.
         for (size_t j = i; j < count; j++) {
           release(&p, threads[j].cap);
@@ -643,7 +645,7 @@ nk_error_t ink_pike_search(
     cur = next;
     pos += clen;
   }
-  if (*matched) {
+  if (found) {
     if (cow) {
       memcpy(match->captures, buf->best, num_groups * sizeof(size_t));
       match->tried_at = buf->best[num_groups];
@@ -656,6 +658,7 @@ nk_error_t ink_pike_search(
       match->tried_at = best_cap;
     }
     match->captures[1] = best_end;
+    *matched = true;
   }
   return NK_SUCCESS;
 }

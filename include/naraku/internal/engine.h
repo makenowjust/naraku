@@ -795,7 +795,9 @@ typedef struct {
  * from `start`: tries the boundaries of the characters from `start` to the
  * end of the string (but those that the prefilter of the program rules out),
  * and fills `match` with the first match. `\G` matches at
- * `begin_of_matching`. Sets `*matched`.
+ * `begin_of_matching`. Sets `*matched`: on an error (as at a timeout or an
+ * interrupt), false, with `match` not set, even if the search found a match
+ * before it stopped.
  */
 nk_error_t ink_search(
   const ink_program_t* prog,
