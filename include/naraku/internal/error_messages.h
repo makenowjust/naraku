@@ -82,6 +82,7 @@
   X(NK_ERR_MIXED_CHAR_CLASS_OPERATORS, "mixed operators in character class")                                 \
   X(NK_ERR_COMPLEMENT_OF_STRINGS, "negated character class may contain strings")                             \
   X(NK_ERR_CLASS_SETS_REQUIRED, "strings without (*class_sets)")                                             \
+  X(NK_ERR_STRING_ESCAPES_REQUIRED, "strings without (*string_escapes)")                                     \
   X(NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME, "empty POSIX character class name")                                  \
   X(NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME, "invalid POSIX character class name")                              \
   X(NK_ERR_UNSUPPORTED_POSIX_BRACKET, "unsupported POSIX bracket expression")                                \

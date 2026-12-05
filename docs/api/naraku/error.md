@@ -64,6 +64,7 @@ enum nk_error {
   NK_ERR_MIXED_CHAR_CLASS_OPERATORS = 425,
   NK_ERR_COMPLEMENT_OF_STRINGS = 426,
   NK_ERR_CLASS_SETS_REQUIRED = 427,
+  NK_ERR_STRING_ESCAPES_REQUIRED = 428,
   NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME = 430,
   NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME = 431,
   NK_ERR_UNSUPPORTED_POSIX_BRACKET = 432,
@@ -188,9 +189,11 @@ the pattern.
 - `NK_ERR_COMPLEMENT_OF_STRINGS` = 426: A negated set that may have strings (e.g., `[^\p{RGI_Emoji}]`,
   `\P{RGI_Emoji}` under `(*class_sets)`). It is decided by the meaning of
   the matching (with the case folding), not by the parser.
-- `NK_ERR_CLASS_SETS_REQUIRED` = 427: Strings without `(*class_sets)`: a property of strings (e.g.,
-  `\p{RGI_Emoji}`), or a named character sequence (e.g.,
-  `\N{KEYCAP DIGIT ONE}`).
+- `NK_ERR_CLASS_SETS_REQUIRED` = 427: A property of strings (e.g., `\p{RGI_Emoji}`) under `(*string_escapes)`
+  without `(*class_sets)`.
+- `NK_ERR_STRING_ESCAPES_REQUIRED` = 428: Strings without `(*string_escapes)`: a named character sequence (e.g.,
+  `\N{KEYCAP DIGIT ONE}`), or a property of strings (e.g., `\p{RGI_Emoji}`,
+  which needs `(*class_sets)` too).
 - `NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME` = 430: No name between the colons (e.g., `[[::]]`, `[[:^:]]`).
 - `NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME` = 431: No POSIX character class has the name (e.g., `[[:foo:]]`, `[[:Alpha:]]`).
 - `NK_ERR_UNSUPPORTED_POSIX_BRACKET` = 432: A collating element or an equivalence class (e.g., `[[.a.]]`, `[[=a=]]`).
@@ -311,6 +314,7 @@ typedef enum nk_error {
   NK_ERR_MIXED_CHAR_CLASS_OPERATORS = 425,
   NK_ERR_COMPLEMENT_OF_STRINGS = 426,
   NK_ERR_CLASS_SETS_REQUIRED = 427,
+  NK_ERR_STRING_ESCAPES_REQUIRED = 428,
   NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME = 430,
   NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME = 431,
   NK_ERR_UNSUPPORTED_POSIX_BRACKET = 432,

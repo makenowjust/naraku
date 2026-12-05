@@ -112,7 +112,7 @@ class CharsetTest < Minitest::Test
   # Whether `\p{NAME}` may name a property in a pattern in the encoding (an
   # ASCII-compatible one).
   def char_prop_name_allowed?(enc, name)
-    Naraku::Parser._lookup_prop_name(enc, name, false, false) >= 0
+    Naraku::Parser._lookup_prop_name(enc, name, false, false, false) >= 0
   end
 
   COMPAT.each do |name, encodings|

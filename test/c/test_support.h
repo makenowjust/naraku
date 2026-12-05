@@ -381,7 +381,7 @@ void test_free_normalization_tables(void);
 // ============================================================================
 
 /** The number of the bits of the options of `test_parser_options`. */
-#define TEST_PARSER_OPTION_BITS 14
+#define TEST_PARSER_OPTION_BITS 15
 
 /**
  * The options of the parser from `bits` (the low `TEST_PARSER_OPTION_BITS`

@@ -493,6 +493,7 @@ struct nk_char_class_node {
   nk_node_base_t base;
   nk_char_settings_t char_settings;
   bool class_sets;
+  bool string_escapes;
   nk_class_expr_t* expr;
 };
 ```
@@ -521,6 +522,7 @@ struct nk_char_prop_node {
   nk_node_base_t base;
   nk_char_settings_t char_settings;
   bool class_sets;
+  bool string_escapes;
   bool is_positive;
   nk_pbuf_t name_buf;
   size_t name_offset;
@@ -530,8 +532,8 @@ struct nk_char_prop_node {
 
 Structure representing a property node in the regex AST (e.g., `\p{Lu}`,
 `\P{Lu}`, `\p{^Lu}`), with its name as it is written. The name may be of a
-property of strings (e.g., `\p{RGI_Emoji}`), which is only under
-`(*class_sets)`.
+property of strings (e.g., `\p{RGI_Emoji}`), which is only under both
+`(*string_escapes)` and `(*class_sets)`.
 
 ## `struct nk_char_name_node`
 
@@ -539,7 +541,7 @@ property of strings (e.g., `\p{RGI_Emoji}`), which is only under
 struct nk_char_name_node {
   nk_node_base_t base;
   nk_char_settings_t char_settings;
-  bool class_sets;
+  bool string_escapes;
   nk_char_name_ref_t name;
 };
 ```
@@ -547,7 +549,8 @@ struct nk_char_name_node {
 Structure representing a name of a character in the regex AST (e.g.,
 `\N{LATIN SMALL LETTER A}` under `(*character_names)`), with the name as it
 is written. The name may be of a named character sequence, which is only
-under `(*class_sets)`.
+under `(*string_escapes)`: a string, which a quantifier repeats as a whole
+(e.g., `\N{KEYCAP DIGIT ONE}+`).
 
 ## `struct nk_dot_node`
 
@@ -1025,6 +1028,7 @@ struct nk_parser {
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
   bool class_sets;
+  bool string_escapes;
   bool unicode_consistent;
   bool strict_escapes;
   bool grapheme_cluster_boundaries;
@@ -1074,6 +1078,7 @@ typedef struct {
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
   bool class_sets;
+  bool string_escapes;
   bool unicode_consistent;
   bool strict_escapes;
   bool grapheme_cluster_boundaries;

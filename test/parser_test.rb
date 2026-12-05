@@ -782,13 +782,16 @@ class ParserTest < Minitest::Test
   def test_char_prop_names_are_not_looked_up
     assert_equal 'Foo', parse('\p{Foo}')[:name]
     assert_equal 'Newline', parse('\p{Newline}')[:name]
-    # The properties of strings, also without `(*class_sets)` and negated.
+    # The properties of strings, also without `(*string_escapes)` and
+    # `(*class_sets)`, and negated.
     result = parse('\p{RGI_Emoji}')
-    assert_equal [:char_prop, 'RGI_Emoji', true, false],
-                 [result[:type], result[:name], result[:is_positive], result[:class_sets]]
-    result = parse('(*class_sets)\P{RGI_Emoji}')
-    assert_equal [:char_prop, 'RGI_Emoji', false, true],
-                 [result[:type], result[:name], result[:is_positive], result[:class_sets]]
+    assert_equal [:char_prop, 'RGI_Emoji', true, false, false],
+                 [result[:type], result[:name], result[:is_positive], result[:string_escapes], result[:class_sets]]
+    result = parse('(*string_escapes)(*class_sets)\P{RGI_Emoji}')
+    assert_equal [:char_prop, 'RGI_Emoji', false, true, true],
+                 [result[:type], result[:name], result[:is_positive], result[:string_escapes], result[:class_sets]]
+    result = parse('(*class_sets)\p{RGI_Emoji}')
+    assert_equal [false, true], [result[:string_escapes], result[:class_sets]]
     assert_equal [:char_prop, 'RGI_Emoji', true], class_sexp(parse('[\p{RGI_Emoji}a]'))[1]
     assert_equal [:complement, [:char_prop, 'RGI_Emoji', true]], class_sexp(parse('[^\p{RGI_Emoji}]', class_sets: true))
     # In an encoding whose compat charset does not have the property.
@@ -798,7 +801,7 @@ class ParserTest < Minitest::Test
   # `\N{...}` writes a character by its name, left as it is written.
   def test_char_name
     result = parse('\N{LATIN SMALL LETTER A}', character_names: true)
-    assert_equal [:char_name, 'LATIN SMALL LETTER A', false], [result[:type], result[:name], result[:class_sets]]
+    assert_equal [:char_name, 'LATIN SMALL LETTER A', false], [result[:type], result[:name], result[:string_escapes]]
     assert_equal [0, 24], [result[:span_offset], result[:span_length]]
     # A name of hexadecimal digits is a name.
     assert_equal 'BED', parse('\N{BED}', character_names: true)[:name]
@@ -816,8 +819,10 @@ class ParserTest < Minitest::Test
   def test_char_names_are_not_looked_up
     assert_equal 'NO SUCH NAME', parse('\N{NO SUCH NAME}', character_names: true)[:name]
     assert_equal '41', parse('\N{41}', character_names: true)[:name]
-    # A named character sequence, also without `(*class_sets)`.
+    # A named character sequence, also without `(*string_escapes)`.
     assert_equal 'KEYCAP DIGIT ONE', parse('\N{KEYCAP DIGIT ONE}', character_names: true)[:name]
+    result = parse('(*string_escapes)\N{KEYCAP DIGIT ONE}', character_names: true)
+    assert_equal ['KEYCAP DIGIT ONE', true], [result[:name], result[:string_escapes]]
     assert_equal [:char_name, 'KEYCAP DIGIT ONE'], class_sexp(parse('[\N{KEYCAP DIGIT ONE}]', character_names: true))
     # In an encoding without the mapping to Unicode.
     assert_equal 'LATIN SMALL LETTER A', parse('\N{LATIN SMALL LETTER A}', encoding: Naraku::Encoding::SHIFT_JIS, character_names: true)[:name]
@@ -1644,7 +1649,7 @@ class ParserTest < Minitest::Test
       node = parse(pattern, encoding: sjis, **options)
       node = node[:children].last if node[:type] == :concat
       node = node[:child] if node[:type] == :group
-      Naraku::Parser._lookup_prop_name(sjis, node[:name], node[:charset_mode] == :consistent, false) >= 0
+      Naraku::Parser._lookup_prop_name(sjis, node[:name], node[:charset_mode] == :consistent, false, false) >= 0
     end
     assert allowed.call('(*unicode_consistent)\\p{Lu}')
     assert allowed.call('(?:(*unicode_consistent)\\p{Hiragana})')
@@ -1672,6 +1677,24 @@ class ParserTest < Minitest::Test
     assert_equal false, parse('[a]')[:class_sets]
     assert_equal true, parse('[a]', class_sets: true)[:class_sets]
     assert_equal false, parse('(*class_sets=off)[a]', class_sets: true)[:class_sets]
+  end
+
+  # `(*string_escapes)` is a switch as `(*class_sets)`, of the character
+  # classes, the properties and the names of characters, at the head of the
+  # pattern or of a group, and an option.
+  def test_switch_string_escapes
+    assert_equal [false, false], parse('[a]').values_at(:string_escapes, :class_sets)
+    assert_equal [true, false], parse('(*string_escapes)[a]').values_at(:string_escapes, :class_sets)
+    assert_equal true, parse('[a]', string_escapes: true)[:string_escapes]
+    assert_equal false, parse('(*string_escapes=off)[a]', string_escapes: true)[:string_escapes]
+    assert_equal true, parse('(*string_escapes)\p{L}')[:string_escapes]
+    assert_equal true, parse('(*character_names)(*string_escapes)\N{LATIN SMALL LETTER A}')[:string_escapes]
+    result = parse('(*string_escapes)(?:(*string_escapes=off)[a])[b]')
+    assert_equal([false, true], result[:children].map { (it[:child] || it)[:string_escapes] })
+    assert_parse_error('a(*string_escapes)', MISPLACED_SWITCH, offset: 1, length: 17)
+    assert_parse_error('(*string_escapes=on)', 'invalid switch value', offset: 17, length: 2)
+    assert_parse_error('(**string_escapes)', 'switch in the wrong form: `(*name)` for the specification, ' \
+                                             '`(**name)` for the implementation', offset: 3, length: 14)
   end
 
   def test_switches_in_a_row

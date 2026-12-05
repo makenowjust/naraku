@@ -473,7 +473,7 @@ static void op_prop_name_in_pattern(case_call_t* call) {
   }
   nk_pbuf_t name_buf = {.type = NK_PBUF_VIEW, .bytes = bytes, .bytes_end = bytes + len};
   nk_prop_name_t prop;
-  nk_error_t err = ink_lookup_prop_name(enc, m, false, &name_buf, &prop);
+  nk_error_t err = ink_lookup_prop_name(enc, m, false, false, &name_buf, &prop);
   case_result_word(call, NULL, err == NK_SUCCESS ? "ok" : error_name(err));
 }
 

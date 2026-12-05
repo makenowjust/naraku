@@ -123,6 +123,7 @@ static const char* const FRAGMENTS[] = {
   "\\E",
   "\\y",
   "(*class_sets)",
+  "(*string_escapes)",
   "(*unicode_consistent)",
   "(*strict_escapes=off)",
   "(*grapheme_cluster_boundaries)",
@@ -210,6 +211,7 @@ nk_parser_options_t test_parser_options(uint32_t bits) {
   options.strict_assertion_quantifiers = (bits & 2048) != 0;
   options.character_names = (bits & 4096) != 0;
   options.possessive_intervals = (bits & 8192) != 0;
+  options.string_escapes = (bits & 16384) != 0;
   options.char_type_is_ascii_only = (bits & 16) != 0;
   options.posix_char_class_is_ascii_only = (bits & 32) != 0;
   options.case_fold.mode = (bits & 64) != 0 ? NK_CASE_FOLD_MODE_FULL : NK_CASE_FOLD_MODE_SIMPLE;
@@ -573,6 +575,7 @@ parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consist
           enc,
           node->char_prop.char_settings.charset_mode,
           node->char_prop.class_sets,
+          node->char_prop.string_escapes,
           &node->char_prop.name_buf,
           &prop
         );

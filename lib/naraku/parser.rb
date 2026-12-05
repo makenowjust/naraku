@@ -14,6 +14,7 @@ module Naraku
       posix_char_class_is_ascii_only = options.include?(:posix_char_class_is_ascii_only) ? options[:posix_char_class_is_ascii_only] : false
       case_fold = options.include?(:case_fold) ? options[:case_fold] : CaseFold::DEFAULT
       class_sets = options.include?(:class_sets) ? options[:class_sets] : false
+      string_escapes = options.include?(:string_escapes) ? options[:string_escapes] : false
       unicode_consistent = options.include?(:unicode_consistent) ? options[:unicode_consistent] : false
       strict_escapes = options.include?(:strict_escapes) ? options[:strict_escapes] : false
       grapheme_cluster_boundaries = options.include?(:grapheme_cluster_boundaries) ? options[:grapheme_cluster_boundaries] : false
@@ -41,6 +42,7 @@ module Naraku
           posix_char_class_is_ascii_only,
           case_fold.to_ext,
           class_sets,
+          string_escapes,
           unicode_consistent,
           strict_escapes,
           grapheme_cluster_boundaries,

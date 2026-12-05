@@ -434,6 +434,7 @@ typedef struct {
   bool posix_char_class_is_ascii_only;
   nk_case_fold_t case_fold;
   bool class_sets;
+  bool string_escapes;
   bool unicode_consistent;
   bool strict_escapes;
   bool grapheme_cluster_boundaries;
@@ -447,6 +448,7 @@ static inline void parser_state_save(const nk_parser_t* parser, parser_state_t* 
   out_state->is_ignore_case = parser->is_ignore_case;
   out_state->dot_allows_newline = parser->dot_allows_newline;
   out_state->class_sets = parser->class_sets;
+  out_state->string_escapes = parser->string_escapes;
   out_state->unicode_consistent = parser->unicode_consistent;
   out_state->strict_escapes = parser->strict_escapes;
   out_state->grapheme_cluster_boundaries = parser->grapheme_cluster_boundaries;
@@ -471,6 +473,7 @@ static inline void parser_state_restore(nk_parser_t* parser, const parser_state_
   parser->is_ignore_case = state->is_ignore_case;
   parser->dot_allows_newline = state->dot_allows_newline;
   parser->class_sets = state->class_sets;
+  parser->string_escapes = state->string_escapes;
   parser->unicode_consistent = state->unicode_consistent;
   parser->strict_escapes = state->strict_escapes;
   parser->grapheme_cluster_boundaries = state->grapheme_cluster_boundaries;
@@ -499,6 +502,9 @@ static nk_error_t light_parse_switches(nk_parser_t* parser, token_t* tok, bool a
       }
       case SWITCH_CLASS_SETS:
         parser->class_sets = is_on;
+        break;
+      case SWITCH_STRING_ESCAPES:
+        parser->string_escapes = is_on;
         break;
       case SWITCH_UNICODE_CONSISTENT:
         parser->unicode_consistent = is_on;

@@ -2504,6 +2504,8 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
     kind = SWITCH_SETTING;
   } else if (ascii_word_equals(name, name_len, name_fits, "class_sets")) {
     kind = SWITCH_CLASS_SETS;
+  } else if (ascii_word_equals(name, name_len, name_fits, "string_escapes")) {
+    kind = SWITCH_STRING_ESCAPES;
   } else if (ascii_word_equals(name, name_len, name_fits, "unicode_consistent")) {
     kind = SWITCH_UNICODE_CONSISTENT;
   } else if (ascii_word_equals(name, name_len, name_fits, "strict_escapes")) {

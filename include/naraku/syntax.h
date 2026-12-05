@@ -278,6 +278,7 @@ struct nk_char_class_node {
   nk_node_base_t base;
   nk_char_settings_t char_settings;
   bool class_sets;        // under `(*class_sets)`
+  bool string_escapes;    // under `(*string_escapes)`
   nk_class_expr_t* expr;  // `[^...]` is a `COMPLEMENT` at the root
 };
 
@@ -296,13 +297,14 @@ struct nk_char_type_node {
 /**
  * Structure representing a property node in the regex AST (e.g., `\p{Lu}`,
  * `\P{Lu}`, `\p{^Lu}`), with its name as it is written. The name may be of a
- * property of strings (e.g., `\p{RGI_Emoji}`), which is only under
- * `(*class_sets)`.
+ * property of strings (e.g., `\p{RGI_Emoji}`), which is only under both
+ * `(*string_escapes)` and `(*class_sets)`.
  */
 struct nk_char_prop_node {
   nk_node_base_t base;
   nk_char_settings_t char_settings;
-  bool class_sets;  // under `(*class_sets)`
+  bool class_sets;      // under `(*class_sets)`
+  bool string_escapes;  // under `(*string_escapes)`
   bool is_positive;
   nk_pbuf_t name_buf;  // the name in the braces (without `^`)
   size_t name_offset;  // the span of the name in the pattern
@@ -313,12 +315,13 @@ struct nk_char_prop_node {
  * Structure representing a name of a character in the regex AST (e.g.,
  * `\N{LATIN SMALL LETTER A}` under `(*character_names)`), with the name as it
  * is written. The name may be of a named character sequence, which is only
- * under `(*class_sets)`.
+ * under `(*string_escapes)`: a string, which a quantifier repeats as a whole
+ * (e.g., `\N{KEYCAP DIGIT ONE}+`).
  */
 struct nk_char_name_node {
   nk_node_base_t base;
   nk_char_settings_t char_settings;
-  bool class_sets;  // under `(*class_sets)`
+  bool string_escapes;  // under `(*string_escapes)`
   nk_char_name_ref_t name;
 };
 
@@ -704,6 +707,7 @@ struct nk_parser {
 
   // Switches:
   bool class_sets;
+  bool string_escapes;
   bool unicode_consistent;
   bool strict_escapes;
   bool grapheme_cluster_boundaries;
@@ -780,6 +784,7 @@ typedef struct {
   // The switches, as if the pattern began with them (e.g., from a magic
   // comment of the host). A switch in the pattern overrides them.
   bool class_sets;                    // corresponds to `(*class_sets)`
+  bool string_escapes;                // corresponds to `(*string_escapes)`
   bool unicode_consistent;            // corresponds to `(*unicode_consistent)`
   bool strict_escapes;                // corresponds to `(*strict_escapes)`
   bool grapheme_cluster_boundaries;   // corresponds to `(*grapheme_cluster_boundaries)`
@@ -810,6 +815,7 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
     .char_type_is_ascii_only = true,
     .posix_char_class_is_ascii_only = false,
     .class_sets = false,
+    .string_escapes = false,
     .unicode_consistent = false,
     .strict_escapes = false,
     .grapheme_cluster_boundaries = false,

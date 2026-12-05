@@ -229,11 +229,16 @@ typedef enum nk_error {
    */
   NK_ERR_COMPLEMENT_OF_STRINGS = 426,
   /**
-   * Strings without `(*class_sets)`: a property of strings (e.g.,
-   * `\p{RGI_Emoji}`), or a named character sequence (e.g.,
-   * `\N{KEYCAP DIGIT ONE}`).
+   * A property of strings (e.g., `\p{RGI_Emoji}`) under `(*string_escapes)`
+   * without `(*class_sets)`.
    */
   NK_ERR_CLASS_SETS_REQUIRED = 427,
+  /**
+   * Strings without `(*string_escapes)`: a named character sequence (e.g.,
+   * `\N{KEYCAP DIGIT ONE}`), or a property of strings (e.g., `\p{RGI_Emoji}`,
+   * which needs `(*class_sets)` too).
+   */
+  NK_ERR_STRING_ESCAPES_REQUIRED = 428,
 
   // Errors related to POSIX character classes (e.g., `[[:digit:]]`):
   /** No name between the colons (e.g., `[[::]]`, `[[:^:]]`). */
