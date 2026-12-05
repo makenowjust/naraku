@@ -262,13 +262,14 @@ class EngineMemoTest < Minitest::Test
   # compare it.
   def test_dependencies_on_the_groups_tested
     kinds = Naraku::Compiler::MemoLocations
+    group_kinds = [kinds::GROUP, kinds::GROUP_EMPTY, kinds::GROUP_SET]
     {
       '\A(a)?(?:b|bc)(?(1)d|e)' => [[kinds::GROUP_SET, 1, 2]],
       '\A(a)?(?:b|bc)(?(1)\1|e)' => [[kinds::GROUP, 1, 0]],
       '\A(?:()|b)*(?(1)c|d)' => [[kinds::GROUP_EMPTY, 1, 2], [kinds::GROUP_SET, 1, 2]],
     }.each do |source, expected|
       VARIANTS.each_value do |optimize|
-        deps = memo_deps(source, optimize).select { [kinds::GROUP, kinds::GROUP_EMPTY, kinds::GROUP_SET].include?(it[0]) }
+        deps = memo_deps(source, optimize).select { group_kinds.include?(it[0]) }
         assert_equal expected.sort, deps.uniq.sort, "#{source} (optimize: #{optimize})"
       end
     end
@@ -282,6 +283,24 @@ class EngineMemoTest < Minitest::Test
       program = Naraku::Regexp.new("\\A(?:#{'(a?)' * n})*b".b, ENC).program
       assert_equal keys, program.memo_all_keys, "#{n} groups"
       assert_equal expected, program.linear_time?, "#{n} groups"
+    end
+  end
+
+  # The bits of the groups (compared, or tested by the conditions) are not
+  # among the groups whose values the keys of a location depend on, at most
+  # `MAX_GROUPS_OF_LOCATION`: a location with more bits than that is memoized,
+  # within the most keys of a location.
+  def test_bits_of_more_groups_than_by_their_values
+    kinds = Naraku::Compiler::MemoLocations
+    n = kinds::MAX_GROUPS_OF_LOCATION + 1
+    conditions = (1..n).map { "(?(#{it})d)" }.join
+    ["\\A(?:#{'(a?)' * n})*b", "\\A#{'(a)?' * n}(?:b|bc)#{conditions}e"].each do |source|
+      parser = Naraku::Parser.new(ENC, source.b)
+      locations = kinds.new(Naraku::Compiler.new(parser, ENC).build(parser.parse))
+      assert_equal locations.places.size, locations.locations.size, source
+      bit_kinds = [kinds::GROUP_EMPTY, kinds::GROUP_SET]
+      bits = locations.locations.each_value.map { |deps, _, _| deps.count { bit_kinds.include?(it[0]) } }
+      assert_equal n, bits.max, source
     end
   end
 
