@@ -8,7 +8,7 @@ require_relative '../../../kagura/lib/kagura'
 # on random patterns of the constructions the compiler has, and random
 # strings: the search from each position, and the successive matches, with
 # the program compiled with the optimizations and without them, and by the
-# NFA of the program (the Pike VM) if it has one.
+# NFA (the Pike VM) and by the DFA of the program if it has them.
 #
 # `NARAKU_DIFF_COUNT` is the number of the patterns (by default 300), and
 # `NARAKU_DIFF_SEED` the seed of the random numbers.
@@ -166,10 +166,12 @@ class EngineKaguraDiffTest < Minitest::Test
 
     narakus.each { it.memo_mode = memo_mode }
     runs = narakus.zip(%w[optimized unoptimized])
-    by_nfa = Naraku::Regexp.new(source.b, UTF_8)
-    if by_nfa.program.nfa?
-      by_nfa.engine = :pike
-      runs << [by_nfa, 'by the NFA']
+    { pike: 'by the NFA', dfa: 'by the DFA' }.each do |engine, kind|
+      regexp = Naraku::Regexp.new(source.b, UTF_8)
+      next unless regexp.program.public_send(engine == :pike ? :nfa? : :dfa?)
+
+      regexp.engine = engine
+      runs << [regexp, kind]
     end
     strings.zip(expected).each { |string, results| compare_on(source, runs, string, results, memo_mode) }
   end

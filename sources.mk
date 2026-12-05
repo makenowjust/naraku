@@ -132,6 +132,7 @@ NARAKU_PRISM_SOURCES = \
 	src/prism/regexp.c
 
 NARAKU_ENGINE_SOURCES = \
+	src/engine/dfa.c \
 	src/engine/pike.c \
 	src/engine/program.c \
 	src/engine/vm.c

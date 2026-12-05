@@ -102,6 +102,13 @@ typedef struct {
    * does not check it.
    */
   size_t max_memo_table_size;
+  /**
+   * The most memory of the states of the DFA that a search builds as it
+   * reads the string (for each direction), in bytes. A search whose states
+   * would exceed it drops them and builds them again; one that drops them
+   * too often runs without the DFA.
+   */
+  size_t max_dfa_cache_size;
 } nk_pattern_limits_t;
 
 /**
@@ -117,6 +124,7 @@ static inline nk_pattern_limits_t nk_pattern_limits_default(void) {
     .max_match_steps = NK_DEFAULT_MAX_MATCH_STEPS,
     .max_match_stack_size = NK_DEFAULT_MAX_MATCH_STACK_SIZE,
     .max_memo_table_size = NK_DEFAULT_MAX_MEMO_TABLE_SIZE,
+    .max_dfa_cache_size = NK_DEFAULT_MAX_DFA_CACHE_SIZE,
   };
 }
 

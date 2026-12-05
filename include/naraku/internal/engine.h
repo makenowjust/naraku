@@ -353,6 +353,32 @@ typedef struct {
   uint32_t search_start;
 } ink_nfa_t;
 
+/** The most classes of an alphabet (`ink_alphabet_t`). */
+#define INK_MAX_CLASSES 1024
+
+/**
+ * The alphabet of the DFA of a program: the classes of the characters that
+ * the states of its NFA do not tell apart, by which the DFA moves. A class
+ * has either codes (those of its ranges), or an invalid character, or the
+ * end of the string (each a class of its own), or the newline that ends the
+ * string (for `\Z`; the class of the newline if the NFA does not tell them
+ * apart).
+ */
+typedef struct {
+  /** The number of the classes (0 for none: the program has no DFA). */
+  uint32_t num_classes;
+  uint32_t invalid;
+  uint32_t end;
+  uint32_t final_newline;
+  /**
+   * The ranges of the codes of the classes, from 0 to `UINT32_MAX` in turn
+   * (each after the one before it): the first and the last codes and the
+   * class of each, in a row.
+   */
+  const uint32_t* ranges;
+  size_t num_ranges;
+} ink_alphabet_t;
+
 /**
  * The parts of a program, in the arrays of the caller. The sets are given by
  * their ranges, and the case foldings by their modes (their `ascii` is not
@@ -395,9 +421,10 @@ typedef struct {
    */
   bool memo_backward;
   ink_prefilter_t prefilter;
-  /** The NFA and the reverse NFA (none with no states). */
+  /** The NFA and the reverse NFA (none with no states), and the alphabet of their DFAs. */
   ink_nfa_t nfa;
   ink_nfa_t reverse_nfa;
+  ink_alphabet_t alphabet;
 } ink_program_desc_t;
 
 /** The value of `memo_of_pc` of a program for an instruction that is not a memo point. */
@@ -469,6 +496,8 @@ typedef struct ink_program {
   bool has_levels;
   /** Whether an instruction reads where the matching began (`\G`). */
   bool reads_begin;
+  /** Whether the NFA records positions in the slots of the groups (it has groups, or `\K`). */
+  bool nfa_saves;
   /** See `ink_program_desc_t`. */
   bool memo_backward;
   ink_prefilter_t prefilter;
@@ -499,6 +528,15 @@ typedef struct ink_program {
   uint8_t search_next;
   ink_nfa_t nfa;
   ink_nfa_t reverse_nfa;
+  ink_alphabet_t alphabet;
+  /** The class of each code below 0x80, and a code of each class (that of the newline, and 0 for an invalid character). */
+  uint16_t ascii_classes[0x80];
+  uint32_t* class_codes;
+  /**
+   * A hash of the parts of the program that its automata read, which tells
+   * it from another program made at its address after it was freed.
+   */
+  uint64_t fingerprint;
   /** The size of the block of the program (with its arrays). */
   size_t size;
 } ink_program_t;
@@ -545,16 +583,18 @@ void ink_matching_state_free(ink_matching_state_t* state);
 
 /**
  * Sets the limits of the matchings by the state: `max_match_steps`,
- * `max_match_stack_size` and `max_memo_table_size` of `limits` (by default,
- * those of `nk_pattern_limits_default`). A matching that exceeds one of the
- * first two returns `NK_ERR_MATCH_STEP_LIMIT_EXCEEDED` or
- * `NK_ERR_MATCH_STACK_LIMIT_EXCEEDED`. A memo table that would exceed its
- * limit drops its records of the first positions, or, if the program keeps
- * it, makes the matching return `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED`.
- * Every loop of a program goes through a move to a label or a backtrack,
- * which are steps, and the other instructions take a time bounded by the
- * program and the string (or count the steps they take), so that a search by
- * any program ends under a limit of the steps.
+ * `max_match_stack_size`, `max_memo_table_size` and `max_dfa_cache_size` of
+ * `limits` (by default, those of `nk_pattern_limits_default`). A matching
+ * that exceeds one of the first two returns
+ * `NK_ERR_MATCH_STEP_LIMIT_EXCEEDED` or `NK_ERR_MATCH_STACK_LIMIT_EXCEEDED`.
+ * A memo table that would exceed its limit drops its records of the first
+ * positions, or, if the program keeps it, makes the matching return
+ * `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED`. Every loop of a program goes through a
+ * move to a label or a backtrack, which are steps, and the other
+ * instructions take a time bounded by the program and the string (or count
+ * the steps they take), so that a search by any program ends under a limit
+ * of the steps. The matchings by the automata count the states of the NFA
+ * that they reach as steps.
  */
 void ink_matching_state_set_limits(ink_matching_state_t* state, const nk_pattern_limits_t* limits);
 
@@ -590,6 +630,13 @@ typedef enum {
    * priority. A program without an NFA is run by the virtual machine.
    */
   INK_ENGINE_PIKE,
+  /**
+   * By the DFA of the program (for the tests): the end of the match by the
+   * DFA, its beginning by the reverse DFA, then the groups by the virtual
+   * machine from it. A program without a DFA, or a search that the DFA gives
+   * up, is run by the virtual machine.
+   */
+  INK_ENGINE_DFA,
 } ink_engine_t;
 
 /** Sets how the matchings by the state run (`INK_ENGINE_AUTO` by default). */
@@ -597,6 +644,9 @@ void ink_matching_state_set_engine(ink_matching_state_t* state, ink_engine_t eng
 
 /** Whether the program has an NFA. */
 bool ink_program_has_nfa(const ink_program_t* prog);
+
+/** Whether the program has a DFA (an alphabet for its NFA). */
+bool ink_program_has_dfa(const ink_program_t* prog);
 
 /** The name of the kind `op` of the states of an NFA (`"code"`, ...), or NULL. */
 const char* ink_nfa_op_name(size_t op);

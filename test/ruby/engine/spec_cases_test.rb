@@ -6,13 +6,14 @@ require_relative '../spec_cases'
 # Runs the test cases of the specification on the matching of Naraku (the
 # compiler and the virtual machine), again with the memo table from the
 # beginning of each search, again with the programs compiled without the
-# optimizations, and again by the NFA of the program (the Pike VM) if it has
-# one. A construction that the compiler does not have yet skips the case.
+# optimizations, and again by the NFA (the Pike VM) and by the DFA of the
+# program if it has them. A construction that the compiler does not have yet
+# skips the case.
 class EngineSpecCasesTest < Minitest::Test
   Inputs = SpecCases::Inputs
 
-  # What `search_by` returns for a program without an NFA, to run by it.
-  NO_NFA = Object.new.freeze
+  # What `search_by` returns for a program without the automaton to run by.
+  NO_AUTOMATON = Object.new.freeze
 
   SpecCases.all.each do |spec_case|
     define_method("test_#{spec_case.name}") do
@@ -28,16 +29,20 @@ class EngineSpecCasesTest < Minitest::Test
       checked = spec_case.asserts.map { check(it, :auto, engine: :pike) }
       skip 'no NFA' unless checked.any?
     end
+    define_method("test_#{spec_case.name}_by_dfa") do
+      checked = spec_case.asserts.map { check(it, :auto, engine: :dfa) }
+      skip 'no DFA' unless checked.any?
+    end
   end
 
   private
 
-  # Checks the result of a test case: returns false if it is to be run by the
-  # NFA of the program, which has none.
+  # Checks the result of a test case: returns false if it is to be run by an
+  # automaton of the program, which has none.
   def check(assert, memo_mode, optimize: true, engine: :auto)
     kind, expected = assert.result
     match = search_by(assert, memo_mode, optimize, engine)
-    return false if match.equal?(NO_NFA)
+    return false if match.equal?(NO_AUTOMATON)
 
     case kind
     when :error then flunk "#{assert.line}: expected the error #{expected}"
@@ -67,7 +72,7 @@ class EngineSpecCasesTest < Minitest::Test
                                                                  **pattern.options)
     regexp.memo_mode = memo_mode
     regexp.engine = engine
-    return NO_NFA unless engine == :auto || regexp.program.nfa?
+    return NO_AUTOMATON unless engine == :auto || regexp.program.public_send(engine == :pike ? :nfa? : :dfa?)
 
     return regexp.matches(string, enc, assert.pos).map(&:to_a) if assert.all
 

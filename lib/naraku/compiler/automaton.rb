@@ -41,17 +41,19 @@ module Naraku
         @enc = enc
       end
 
-      # `[states, start, search_start, reverse_states, reverse_start]` (the
-      # argument of `Naraku::Program.new`), or nil if the pattern has a
-      # construction that the NFA does not have. The reverse NFA has no states
-      # if the pattern has `\G`.
+      # `[states, start, search_start, reverse_states, reverse_start,
+      # alphabet]` (the argument of `Naraku::Program.new`), or nil if the
+      # pattern has a construction that the NFA does not have. The reverse NFA
+      # has no states if the pattern has `\G`; the alphabet is nil if it
+      # would have too many classes.
       def to_a
         states, start = unfold_loops(*forward)
         reverse_states, reverse_start = reverse_of(states, start)
         search_start = states.size
         any = @ir.set([[0, MAX_CODE]])
         states += [[:split, 0, start, search_start + 1], [:set, any, search_start, 0]]
-        [encode(states), start, search_start, encode(reverse_states || []), reverse_start || 0]
+        alphabet = Alphabet.new(@ir, states).to_a
+        [encode(states), start, search_start, encode(reverse_states || []), reverse_start || 0, alphabet]
       rescue Unsupported
         nil
       end

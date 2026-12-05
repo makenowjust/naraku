@@ -63,4 +63,98 @@ nk_error_t ink_pike_search(
   bool* matched
 );
 
+/** The most sets of the word boundaries, and tables of PEEK, that a DFA tells apart. */
+#define INK_DFA_MAX_LOOKS 8
+
+/** A state of a DFA: the threads of the NFA (`len` states from `at` in its pool), and the context. */
+typedef struct {
+  uint32_t at;
+  uint32_t len;
+  uint32_t ctx;
+} ink_dfa_state_t;
+
+/**
+ * The DFA of a program in one direction, built as the searches read the
+ * strings (see src/engine/dfa.c), kept by a matching state for its
+ * searches: for the program `prog` (none if NULL) whose fingerprint is
+ * `fingerprint` (the program at the address may be another one), and the
+ * limit `limit` of its memory; whether the program has too many sets of the
+ * word boundaries or tables of PEEK for it, the number of the classes, and
+ * the most states of its NFAs. Its states and their transitions by the classes of the
+ * alphabet, the threads of the states, and the table of the states by their
+ * threads and contexts (`table_cap` entries, each the state plus 1, or 0);
+ * the bits of the context of each class, the sets of the word boundaries and
+ * the tables of PEEK by the bits of the context, and the bits that the
+ * states keep; the buffers of a transition (of the NFA states).
+ */
+typedef struct {
+  const ink_program_t* prog;
+  uint64_t fingerprint;
+  bool reverse;
+  size_t limit;
+  bool usable;
+  uint32_t num_classes;
+  size_t num_nfa_states;
+  ink_dfa_state_t* states;
+  size_t num_states;
+  size_t cap_states;
+  uint32_t* trans;
+  uint32_t* pool;
+  size_t pool_len;
+  size_t pool_cap;
+  uint32_t* table;
+  size_t table_cap;
+  uint32_t* class_bits;
+  uint32_t word_sets[INK_DFA_MAX_LOOKS];
+  uint32_t num_word_sets;
+  uint32_t peek_tables[INK_DFA_MAX_LOOKS];
+  uint32_t num_peek_tables;
+  uint32_t key_mask;
+  uint32_t* marks;
+  uint32_t* list;
+  uint32_t* next;
+  uint32_t* saved;
+  uint32_t* stack;
+  uint32_t stamp;
+  /** The bytes of the arrays (but those of the states, the transitions, the threads and the table). */
+  size_t fixed_bytes;
+  /** Where the search was when it last dropped the states, and how many times it did so too soon. */
+  size_t cleared_at;
+  size_t early_clears;
+} ink_dfa_t;
+
+void ink_dfa_free(ink_dfa_t* dfa);
+
+/** How a search by the DFA ended. */
+typedef enum {
+  INK_DFA_NO_MATCH,
+  INK_DFA_MATCH,
+  /** The search cannot run by the DFA, or dropped its states too often. */
+  INK_DFA_GAVE_UP,
+} ink_dfa_result_t;
+
+/**
+ * Searches the string by the DFAs of `prog` (`forward` and `reverse`, the
+ * caches of a matching state), from `start` (only there if `anchored`), as
+ * `ink_search` does: the end of the match by the DFA, then its beginning by
+ * the reverse DFA (`*begin` and `*end`; the beginning of the first try that
+ * matched, before `\K`). Takes at most `step_limit` steps (each state of the
+ * NFA that a transition reaches is one) and DFAs of `cache_limit` bytes.
+ */
+nk_error_t ink_dfa_search(
+  const ink_program_t* prog,
+  ink_dfa_t* forward,
+  ink_dfa_t* reverse,
+  size_t step_limit,
+  size_t cache_limit,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t begin_of_matching,
+  bool anchored,
+  size_t* begin,
+  size_t* end,
+  ink_dfa_result_t* result
+);
+
 #endif

@@ -45,6 +45,16 @@ Defined in `ext/naraku/engine.c` (`program_initialize`) (`initialize`).
 
 ## Instance methods
 
+### `#dfa?`
+
+```ruby
+dfa?
+```
+
+Whether the program has a DFA of its NFA (an alphabet for it).
+
+Defined in `ext/naraku/engine.c` (`program_dfa_p`).
+
 ### `#encoding`
 
 ```ruby
@@ -54,16 +64,6 @@ encoding
 (No description.)
 
 Defined in `ext/naraku/engine.c` (`program_encoding`).
-
-### `#engine=`
-
-```ruby
-engine=(engine)
-```
-
-(No description.)
-
-Defined in `ext/naraku/engine.c` (`program_set_engine`).
 
 ### `#linear_time?`
 
@@ -102,7 +102,7 @@ Defined in `ext/naraku/engine.c` (`program_nfa_p`).
 num_captures
 ```
 
-(No description.)
+The number of the capture groups of the program.
 
 Defined in `ext/naraku/engine.c` (`program_num_captures`).
 
@@ -139,8 +139,6 @@ Defined in `ext/naraku/engine.c` (`program_search_again`).
 - `PREFILTER_NO_BOUND`
 - `.new`
 - `#encoding`
-- `#engine=`
 - `#linear_time?`
 - `#nfa?`
-- `#num_captures`
 

@@ -216,9 +216,12 @@ struct ink_matching_state {
   // The end of the match of the last search, where keys of the matching
   // that was not over may be recorded (`SIZE_MAX` for no match).
   size_t memo_open_pos;
-  // How the matchings run, and the buffers of the Pike VM.
+  // How the matchings run, the buffers of the Pike VM, and the DFAs
+  // (forward and reverse) with the limit of each.
   ink_engine_t engine;
   ink_pike_buffers_t pike;
+  ink_dfa_t dfas[2];
+  size_t dfa_limit;
 };
 
 #define INITIAL_CAP 64
@@ -240,6 +243,7 @@ void ink_matching_state_set_limits(ink_matching_state_t* state, const nk_pattern
   state->step_limit = limits->max_match_steps;
   state->stack_limit = limits->max_match_stack_size;
   state->memo_limit = limits->max_memo_table_size;
+  state->dfa_limit = limits->max_dfa_cache_size;
 }
 
 void ink_matching_state_set_memo_mode(ink_matching_state_t* state, ink_memo_mode_t mode) {
@@ -269,6 +273,8 @@ void ink_matching_state_free(ink_matching_state_t* state) {
     NARAKU_XFREE_SIZED(state->grapheme_bits[m], state->grapheme_bits_cap[m] * sizeof(uint64_t));
   }
   ink_pike_buffers_free(&state->pike);
+  ink_dfa_free(&state->dfas[0]);
+  ink_dfa_free(&state->dfas[1]);
   NARAKU_XFREE_SIZED(state, sizeof(*state));
 }
 
@@ -3006,6 +3012,73 @@ static bool by_pike(const ink_program_t* prog, const ink_matching_state_t* state
   return state->engine == INK_ENGINE_PIKE && prog->nfa.num_states > 0;
 }
 
+// Whether the matchings by the state run by the DFA.
+static bool by_dfa(const ink_program_t* prog, const ink_matching_state_t* state) {
+  return state->engine == INK_ENGINE_DFA && prog->alphabet.num_classes > 0;
+}
+
+static nk_error_t vm_match_at(
+  const ink_program_t* prog,
+  ink_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t begin_of_matching,
+  ink_match_t* match,
+  bool* matched
+);
+
+// Searches by the DFA (from `start` only, if `anchored`): the range of the
+// match, then its groups by the virtual machine from its beginning if the
+// program records them. `*done` is false if the search gave up.
+static nk_error_t dfa_search(
+  const ink_program_t* prog,
+  ink_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t begin_of_matching,
+  bool anchored,
+  ink_match_t* match,
+  bool* matched,
+  bool* done
+) {
+  size_t begin;
+  size_t end;
+  ink_dfa_result_t result;
+  nk_error_t err = ink_dfa_search(
+    prog,
+    &state->dfas[0],
+    &state->dfas[1],
+    state->step_limit,
+    state->dfa_limit,
+    str,
+    len,
+    start,
+    begin_of_matching,
+    anchored,
+    &begin,
+    &end,
+    &result
+  );
+  *done = err != NK_SUCCESS || result != INK_DFA_GAVE_UP;
+  if (err != NK_SUCCESS || result != INK_DFA_MATCH) {
+    return err;
+  }
+  if (prog->nfa_saves) {
+    return vm_match_at(prog, state, str, len, begin, begin_of_matching, match, matched);
+  }
+  // The groups that the NFA does not record (as in `x{0}`) are not set.
+  match->captures[0] = begin;
+  match->captures[1] = end;
+  for (size_t i = 2; i < 2 * (prog->num_captures + 1); i++) {
+    match->captures[i] = INK_UNSET;
+  }
+  match->tried_at = begin;
+  *matched = true;
+  return NK_SUCCESS;
+}
+
 nk_error_t ink_match_at(
   const ink_program_t* prog,
   ink_matching_state_t* state,
@@ -3025,6 +3098,27 @@ nk_error_t ink_match_at(
       prog, &state->pike, state->step_limit, state->stack_limit, str, len, pos, begin_of_matching, true, match, matched
     );
   }
+  if (by_dfa(prog, state)) {
+    bool done;
+    nk_error_t err = dfa_search(prog, state, str, len, pos, begin_of_matching, true, match, matched, &done);
+    if (done) {
+      return err;
+    }
+  }
+  return vm_match_at(prog, state, str, len, pos, begin_of_matching, match, matched);
+}
+
+// Runs the program by the virtual machine from `pos` only.
+static nk_error_t vm_match_at(
+  const ink_program_t* prog,
+  ink_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t begin_of_matching,
+  ink_match_t* match,
+  bool* matched
+) {
   reg_layout_t layout;
   nk_error_t err = prepare(prog, state, &layout);
   if (err != NK_SUCCESS) {
@@ -3059,6 +3153,13 @@ static nk_error_t search(
     return ink_pike_search(
       prog, &state->pike, state->step_limit, state->stack_limit, str, len, start, begin_of_matching, false, match, matched
     );
+  }
+  if (by_dfa(prog, state)) {
+    bool done;
+    nk_error_t err = dfa_search(prog, state, str, len, start, begin_of_matching, false, match, matched, &done);
+    if (done) {
+      return err;
+    }
   }
   reg_layout_t layout;
   nk_error_t err = prepare(prog, state, &layout);

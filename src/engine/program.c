@@ -202,6 +202,103 @@ static bool nfa_valid(const ink_program_t* prog, const ink_nfa_t* nfa) {
   return true;
 }
 
+// The ranges of an alphabet cover the codes from 0 in turn, each of a class
+// of codes; the classes of an invalid character and of the end of the string
+// are others, and so is that of the newline that ends the string, if it is
+// not the class of the newline.
+static bool alphabet_valid(const ink_program_t* prog) {
+  const ink_alphabet_t* a = &prog->alphabet;
+  uint32_t n = a->num_classes;
+  if (n == 0) {
+    return a->num_ranges == 0;
+  }
+  if (
+    prog->nfa.num_states == 0 || n > INK_MAX_CLASSES || a->invalid >= n || a->end >= n || a->final_newline >= n ||
+    a->invalid == a->end || a->num_ranges == 0 || a->ranges[0] != 0 || a->ranges[3 * (a->num_ranges - 1) + 1] != UINT32_MAX
+  ) {
+    return false;
+  }
+  uint32_t newline = n;
+  for (size_t i = 0; i < a->num_ranges; i++) {
+    uint32_t first = a->ranges[3 * i];
+    uint32_t last = a->ranges[3 * i + 1];
+    uint32_t c = a->ranges[3 * i + 2];
+    if (
+      first > last || (i > 0 && first != a->ranges[3 * (i - 1) + 1] + 1) || (i + 1 < a->num_ranges && last == UINT32_MAX) ||
+      c >= n || c == a->invalid || c == a->end
+    ) {
+      return false;
+    }
+    if (first <= 0x0A && 0x0A <= last) {
+      newline = c;
+    }
+  }
+  if (a->final_newline != newline) {
+    for (size_t i = 0; i < a->num_ranges; i++) {
+      if (a->ranges[3 * i + 2] == a->final_newline) {
+        return false;
+      }
+    }
+    return a->final_newline != a->invalid && a->final_newline != a->end;
+  }
+  return true;
+}
+
+// The classes of the codes below 0x80 and a code of each class (that of the
+// newline for the newline that ends the string, 0 for the others without
+// codes).
+static void set_classes(ink_program_t* prog) {
+  const ink_alphabet_t* a = &prog->alphabet;
+  for (uint32_t c = 0; c < a->num_classes; c++) {
+    prog->class_codes[c] = 0;
+  }
+  for (size_t i = a->num_ranges; i > 0; i--) {
+    const uint32_t* r = &a->ranges[3 * (i - 1)];
+    prog->class_codes[r[2]] = r[0];
+    for (uint32_t code = r[0]; code <= r[1] && code < 0x80; code++) {
+      prog->ascii_classes[code] = (uint16_t)r[2];
+    }
+  }
+  if (a->num_classes > 0) {
+    prog->class_codes[a->final_newline] = 0x0A;
+    prog->class_codes[a->invalid] = 0;
+    prog->class_codes[a->end] = 0;
+  }
+}
+
+// A hash (FNV-1a) of the bytes, after `h`.
+static uint64_t hash_bytes(uint64_t h, const void* bytes, size_t n) {
+  const uint8_t* p = bytes;
+  for (size_t i = 0; i < n; i++) {
+    h = (h ^ p[i]) * UINT64_C(0x100000001B3);
+  }
+  return h;
+}
+
+// The hash of the parts of the program that the automata read: the NFAs, the
+// alphabet, the sets and the strings.
+static uint64_t fingerprint(const ink_program_t* prog) {
+  uint64_t h = UINT64_C(0xCBF29CE484222325);
+  h = hash_bytes(h, prog->nfa.states, prog->nfa.num_states * sizeof(ink_nfa_state_t));
+  h = hash_bytes(h, &prog->nfa.start, sizeof(prog->nfa.start));
+  h = hash_bytes(h, &prog->nfa.search_start, sizeof(prog->nfa.search_start));
+  h = hash_bytes(h, prog->reverse_nfa.states, prog->reverse_nfa.num_states * sizeof(ink_nfa_state_t));
+  h = hash_bytes(h, &prog->reverse_nfa.start, sizeof(prog->reverse_nfa.start));
+  h = hash_bytes(h, prog->alphabet.ranges, prog->alphabet.num_ranges * 3 * sizeof(uint32_t));
+  uint32_t specials[] = {prog->alphabet.num_classes, prog->alphabet.invalid, prog->alphabet.end, prog->alphabet.final_newline};
+  h = hash_bytes(h, specials, sizeof(specials));
+  for (size_t i = 0; i < prog->num_sets; i++) {
+    h = hash_bytes(h, prog->sets[i].ranges, prog->sets[i].num_ranges * 2 * sizeof(uint32_t));
+    h = hash_bytes(h, &prog->sets[i].num_ranges, sizeof(size_t));
+  }
+  for (size_t i = 0; i < prog->num_strs; i++) {
+    h = hash_bytes(h, prog->strs[i].bytes, prog->strs[i].len);
+    h = hash_bytes(h, &prog->strs[i].len, sizeof(size_t));
+  }
+  h = hash_bytes(h, &prog->enc, sizeof(prog->enc));
+  return h;
+}
+
 // The prefilter refers to the strings of the program: a literal (not empty)
 // and a byte in it, or sets of the bytes, at a distance; and a table of the
 // bytes for `INK_PREFILTER_HEAD`.
@@ -532,7 +629,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   size_t size = sizeof(ink_program_t);
   size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, group_lists_at, repeats_at, bytes_at, codes_at, nums_at,
     ranges_at, memo_points_at, memo_ctxs_at, memo_of_pc_at, memo_bases_at, memo_value_bits_at, memo_point_groups_at,
-    memo_plain_keys_at, memo_strides_at, nfa_at, reverse_nfa_at;
+    memo_plain_keys_at, memo_strides_at, nfa_at, reverse_nfa_at, alphabet_at, class_codes_at;
   size_t total_bytes = 0;
   size_t total_codes = 0;
   size_t total_nums = 0;
@@ -580,6 +677,9 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     !reserve(&size, desc->num_memo_ctxs, sizeof(size_t), ALIGN, &memo_strides_at) ||
     !reserve(&size, desc->nfa.num_states, sizeof(ink_nfa_state_t), ALIGN, &nfa_at) ||
     !reserve(&size, desc->reverse_nfa.num_states, sizeof(ink_nfa_state_t), ALIGN, &reverse_nfa_at) ||
+    desc->alphabet.num_ranges > SIZE_MAX / 3 ||
+    !reserve(&size, 3 * desc->alphabet.num_ranges, sizeof(uint32_t), ALIGN, &alphabet_at) ||
+    !reserve(&size, desc->alphabet.num_classes, sizeof(uint32_t), ALIGN, &class_codes_at) ||
     !reserve(&size, total_codes, sizeof(uint32_t), ALIGN, &codes_at) ||
     !reserve(&size, total_nums, sizeof(uint32_t), ALIGN, &nums_at) ||
     !reserve(&size, 2 * total_ranges, sizeof(uint32_t), ALIGN, &ranges_at) ||
@@ -702,20 +802,33 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->nfa.states = nfa_states;
   prog->reverse_nfa = desc->reverse_nfa;
   prog->reverse_nfa.states = reverse_nfa_states;
+  uint32_t* alphabet_ranges = (uint32_t*)(void*)(block + alphabet_at);
+  if (desc->alphabet.num_ranges > 0) {
+    memcpy(alphabet_ranges, desc->alphabet.ranges, 3 * desc->alphabet.num_ranges * sizeof(uint32_t));
+  }
+  prog->alphabet = desc->alphabet;
+  prog->alphabet.ranges = alphabet_ranges;
+  prog->class_codes = (uint32_t*)(void*)(block + class_codes_at);
 
   if (
     !program_valid(prog) || !memo_points_valid(prog) || !prefilter_valid(prog) || !nfa_valid(prog, &prog->nfa) ||
-    !nfa_valid(prog, &prog->reverse_nfa)
+    !nfa_valid(prog, &prog->reverse_nfa) || !alphabet_valid(prog)
   ) {
     NARAKU_XFREE_SIZED(prog, size);
     return NK_ERR_INVALID_PROGRAM;
   }
   set_prefilter_tables(prog);
+  set_classes(prog);
   for (size_t i = 0; i < prog->num_sets; i++) {
     set_ascii_bitmap(&prog->sets[i]);
   }
   for (size_t i = 0; i < prog->num_folds; i++) {
     set_ascii_folds(enc, &prog->folds[i]);
+  }
+  prog->fingerprint = fingerprint(prog);
+  prog->nfa_saves = false;
+  for (size_t i = 0; i < prog->nfa.num_states; i++) {
+    prog->nfa_saves = prog->nfa_saves || prog->nfa.states[i].op == INK_NFA_SAVE;
   }
   prog->has_levels = false;
   prog->reads_begin = false;
@@ -755,4 +868,8 @@ bool ink_program_linear_time(const ink_program_t* prog) {
 
 bool ink_program_has_nfa(const ink_program_t* prog) {
   return prog->nfa.num_states > 0;
+}
+
+bool ink_program_has_dfa(const ink_program_t* prog) {
+  return prog->alphabet.num_classes > 0;
 }

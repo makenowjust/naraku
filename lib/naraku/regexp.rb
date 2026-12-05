@@ -93,10 +93,17 @@ module Naraku
     end
 
     # How the matchings run (`Program#engine=`): `:auto` by default, `:pike`
-    # for the tests.
+    # and `:dfa` for the tests.
     def engine=(engine) # :nodoc:
       @engine = engine
       @programs.each_value { it.engine = engine }
+    end
+
+    # The limit of the memory of each DFA (`Program#dfa_cache_size=`, for the
+    # tests).
+    def dfa_cache_size=(bytes) # :nodoc:
+      @dfa_cache_size = bytes
+      @programs.each_value { it.dfa_cache_size = bytes }
     end
 
     # The program for `enc` (for the tests).
@@ -186,6 +193,7 @@ module Naraku
       prog = Compiler.compile(@parser, @tree, enc, optimize: @optimize)
       prog.memo_mode = @memo_mode if @memo_mode
       prog.engine = @engine if @engine
+      prog.dfa_cache_size = @dfa_cache_size if @dfa_cache_size
       prog
     end
 
