@@ -315,7 +315,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     memo_points[i].look_captures = fuzz_below(&in, 3);
     for (size_t j = 0; j < memo_points[i].num_ctxs; j++) {
       ink_memo_ctx_t* ctx = &memo_ctxs[num_memo_ctxs++];
-      ctx->kind = fuzz_below(&in, INK_MEMO_GROUP + 2);
+      ctx->kind = fuzz_below(&in, INK_MEMO_REMAINING + 2);
       ctx->index = fuzz_below(&in, 4);
       ctx->radix = fuzz_byte(&in);
     }

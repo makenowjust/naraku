@@ -21,7 +21,8 @@ module Naraku
       # The default of the most keys of the memo points for each position of a
       # program that takes a linear time (a limit of compiling, to be in
       # `nk_pattern_limits_t` with the compiler in C): 32 bytes of the memo
-      # table for each byte of the string.
+      # table for each byte of the string. A key is a bit for each position
+      # (see `MemoPoints.keys`).
       DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR = 256
 
       # The instructions that push a choice for the matching from the
@@ -93,6 +94,14 @@ module Naraku
       # a key of the head of the repetition (after an iteration that was not
       # empty) a number of times bounded by the pattern: the empty iterations
       # in a row are.
+      #
+      # The limit is of the memory: the keys are the bits of a position in
+      # the memo table. A part of the iterations left of a point takes the
+      # bits of the most iterations left, not a key for each number of the
+      # iterations; but the matching may still reach such a key with more
+      # left than its record once for each number, and go on from it. So the
+      # time for each position is bounded by the numbers of the iterations of
+      # the repetitions, as if they were written out, and not by the limit.
       def memo
         points = []
         parts = []
@@ -100,7 +109,7 @@ module Naraku
         linear = linear_constructs?
         @memo.each do |pc, block|
           block_parts, look, captures = @memo_parts[block]
-          n = MemoPoints.keys(block_parts, look)
+          n = MemoPoints.keys(block_parts, look, @ir.repeats)
           if n > MAX_MEMO_KEYS - keys
             linear = false
             next

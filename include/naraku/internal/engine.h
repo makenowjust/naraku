@@ -136,6 +136,22 @@ typedef enum {
    * in a table by them, not in the bits of the memo table.
    */
   INK_MEMO_GROUP,
+  /**
+   * The number of the iterations of the repetition `index`, which has an
+   * upper bound above its lower bound, as the number of the iterations left
+   * (at most one part of a point, whose records are only failures: out of
+   * the atomic groups and the lookarounds, without groups). Each number
+   * below `radix - 1` (the lower bound, or 0) is a key, whose record is a
+   * bit. The numbers from the lower bound are one key, after them, whose
+   * record is the most iterations left with which the matching from the
+   * point failed, in the bits of the upper bound minus the lower bound:
+   * with fewer left, the matching fails too, as the ways it may go are
+   * among those with more. A number under the lower bound without a key
+   * (not in the programs of the compiler, where only the heads of the
+   * repetitions have none, and are never reached under it) is not
+   * memoized.
+   */
+  INK_MEMO_REMAINING,
 } ink_memo_kind_t;
 
 /** The most groups of the key of a memo point. */
@@ -147,7 +163,10 @@ typedef struct {
   uint32_t kind;
   /** The repetition, or the atomic group. */
   uint32_t index;
-  /** The number of the values of the part (`INK_MEMO_COUNT`, at least 1). */
+  /**
+   * The number of the values of the part (`INK_MEMO_COUNT`, at least 1), or
+   * of its keys of a number each (`INK_MEMO_REMAINING`, plus 1).
+   */
   uint32_t radix;
 } ink_memo_ctx_t;
 
@@ -495,7 +514,9 @@ typedef struct ink_program {
   size_t* memo_bases;
   /**
    * The keys of each value of each memo point: the bits of its records (the
-   * keys of the point are those of its parts times these).
+   * keys of the point are those of its parts times these). With a part of
+   * the iterations left, the bits of the record of the numbers from the
+   * lower bound, after the keys of the numbers under it.
    */
   uint32_t* memo_value_bits;
   /** The number of the groups of each memo point (`INK_MEMO_GROUP`). */

@@ -125,6 +125,18 @@ class EngineKaguraDiffTest < Minitest::Test
     '(?>(?:a+)+)b', '(?:a+){2,}b', '(?:(?:a|b)+)*\\z', '(?:a+|b)+$'
   ].freeze
 
+  # Counted repetitions, whose memo points out of the atomic groups and the
+  # lookarounds record the most iterations left with which they failed: from
+  # 0 and from a lower bound, without an upper bound, reluctant, whose
+  # iterations may be empty, one in another, in atomic groups and
+  # lookarounds, and before a back reference.
+  COUNTED_REPETITIONS = [
+    '\\A(?:a|ab){0,3}c', '\\A(?:a|ab|b){2,4}c', '\\A(?:a|ab){2,}c', '\\A(?:a?|b){2,5}c', '(?:a|ab){0,3}?c',
+    '\\A(?:a|ab|b){2,4}?b', '\\A(?:a|b|bb){0,3}c', '\\A(?:(?:a|ab){0,2}b){1,3}c', '\\A(?:(?:a|ab){1,3}b?){2,4}?c',
+    '(?:(?:a|b){1,2}|c){0,4}d', '(?>(?:a|ab){0,3})bc', '(?:(?>a|ab){1,3}b)*c', '(?=(?:a|ab){1,3}c)\\w',
+    '(?<=(?:a|ab){0,3})c', '(?<!(?:a|b){2,3})c', '(?:(a)|ab){0,3}c', '(?:(a)|b){0,3}\\1'
+  ].freeze
+
   def setup
     @slow_patterns = []
   end
@@ -132,6 +144,12 @@ class EngineKaguraDiffTest < Minitest::Test
   def test_nested_repetitions
     strings = ['', 'a', 'aa', 'aab', 'abab', 'aba', 'baab', 'abba']
     NESTED_REPETITIONS.each { |source| %i[always auto].each { compare(source, strings, it) } }
+    tell_slow_patterns
+  end
+
+  def test_counted_repetitions
+    strings = ['', 'a', 'ab', 'abc', 'aabc', 'ababc', 'abbc', 'bcd', 'aabbd', 'aba', 'bbaac']
+    COUNTED_REPETITIONS.each { |source| %i[always auto].each { compare(source, strings, it) } }
     tell_slow_patterns
   end
 

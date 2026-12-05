@@ -13,12 +13,29 @@
 // - `d + 1`: the matching failed at the point;
 // - `d + 2`: the matching went to the end of the lookaround.
 //
+// A point with a part of the iterations left of a repetition
+// (`INK_MEMO_REMAINING`; its records are only failures) has a key for each
+// number of the iterations under the lower bound that it keeps, whose value
+// is a bit (failed), then one for the numbers from the lower bound, whose
+// value is the most iterations left with which the matching from the point
+// failed (0 for none): with fewer left, it fails too.
+//
 // The keys of the points with groups are in the slots of the memo table
 // instead, by their values (`ink_memo_slot_t`).
 //
 // Out of the atomic groups and the lookarounds, a matching that reaches a
 // key without groups again has failed from it the first time (it would have
-// ended otherwise), and records it when it reaches it. The other keys are
+// ended otherwise), and records it when it reaches it. A key with a part of
+// the iterations left reached with no more left than its record fails the
+// same way; otherwise its record is raised to them. The matching from the
+// point at the position does not reach the key again with as many left or
+// fewer before it fails: from the lower bound on, an iteration of the
+// repetition that ends where it began ends it (if it set groups, the point
+// is not memoized while the iteration began at the position), and an
+// iteration that begins at the position after one that did not is another
+// key, by the part of the repetitions whose iteration began at the position
+// (a repetition without it has no empty iteration). So does the repetition
+// begun again in an iteration of one around it. The other keys are
 // recorded when how the matching went from them is known: the key waits on
 // the stack of the memo table (`stack`). The matching from it failed
 // when the matching backtracks below its height, the height of the atomic
@@ -174,6 +191,14 @@ static uint32_t memo_read(const uint64_t* words, size_t key, uint32_t bits, size
     value |= (uint32_t)((words[key + j] >> (pos & 63)) & 1) << j;
   }
   return value;
+}
+
+// Sets the value of `bits` bits of the keys from `key` at `pos` in `words`.
+static void memo_store(uint64_t* words, size_t key, uint32_t bits, size_t pos, uint32_t value) {
+  uint64_t b = UINT64_C(1) << (pos & 63);
+  for (uint32_t j = 0; j < bits; j++) {
+    words[key + j] = ((value >> j) & 1) != 0 ? words[key + j] | b : words[key + j] & ~b;
+  }
 }
 
 // Records the value of a key of the point `m` (the first of its bits) at
@@ -611,11 +636,30 @@ ink_memo_result_t ink_memo_visit(
 ) {
   const ink_memo_point_t* point = &prog->memo_points[m];
   size_t x = 0;
+  // With a part of the iterations left: the key of the number among those
+  // for a value of the other parts, and the iterations left from the lower
+  // bound on (0 under it).
+  const ink_memo_ctx_t* remaining = NULL;
+  size_t offset = 0;
+  size_t left = 0;
   for (size_t i = point->ctx_begin; i < point->ctx_begin + point->num_ctxs; i++) {
     const ink_memo_ctx_t* ctx = &prog->memo_ctxs[i];
     if (ctx->kind == INK_MEMO_COUNT) {
       size_t n = counts[ctx->index];
       x += (n < ctx->radix ? n : ctx->radix - 1) * prog->memo_strides[i];
+    } else if (ctx->kind == INK_MEMO_REMAINING) {
+      const ink_repeat_t* rep = &prog->repeats[ctx->index];
+      size_t n = counts[ctx->index];
+      remaining = ctx;
+      if (n >= rep->min && n < rep->max) {
+        offset = ctx->radix - 1;
+        left = rep->max - n;
+      } else if (n < (size_t)ctx->radix - 1) {
+        offset = n;
+      } else {
+        // Not in the programs of the compiler.
+        return INK_MEMO_SKIP;
+      }
     } else if (ctx->kind == INK_MEMO_EMPTY && loop_pos[ctx->index] == pos) {
       x += prog->memo_strides[i];
     } else if (ctx->kind == INK_MEMO_EMPTY_SKIP && loop_pos[ctx->index] == pos) {
@@ -623,7 +667,8 @@ ink_memo_result_t ink_memo_visit(
     }
   }
   uint32_t bits = prog->memo_value_bits[m];
-  size_t key = prog->memo_bases[m] + x * bits;
+  size_t key = remaining == NULL ? prog->memo_bases[m] + x * bits
+                                 : prog->memo_bases[m] + x * ((size_t)remaining->radix - 1 + bits) + offset;
   // The slot of a key with groups, and its values.
   size_t slot = SIZE_MAX;
   size_t vals_at = 0;
@@ -632,6 +677,20 @@ ink_memo_result_t ink_memo_visit(
     ink_memo_result_t got = memo_chunk(state, prog, pos, &words, err);
     if (got != INK_MEMO_NEW) {
       return got;
+    }
+    if (remaining != NULL) {
+      // The matching failed (at the point) from the key with as many
+      // iterations left or more (a number under the lower bound is a bit,
+      // as with 1 left); otherwise it is recorded with these, as it fails
+      // with them when the key is reached again.
+      uint32_t width = left == 0 ? 1 : bits;
+      uint32_t need = left == 0 ? 1 : (uint32_t)left;
+      if (memo_read(words, key, width, pos) >= need) {
+        *value = 1;
+        return INK_MEMO_HIT;
+      }
+      memo_store(words, key, width, pos, need);
+      return INK_MEMO_NEW;
     }
     *value = memo_read(words, key, bits, pos);
     if (*value == 0 && bits == 1) {

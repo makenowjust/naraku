@@ -16,8 +16,22 @@ reaches: those around it (in its lookaround, if any), and the one it is
 the head of.
 
 - The number of the iterations, if the repetition has a lower or an
-  upper bound: up to the upper bound, or up to the lower one without an
-  upper bound (more iterations are as many as it).
+  upper bound: below the upper bound (the matching is in an iteration,
+  or at the head before one), or up to the lower one without an upper
+  bound (more iterations are as many as it; at the head, there are
+  always as many, and the number is not a part).
+
+  At a point whose records are only failures (out of the atomic groups
+  and the lookarounds, without groups), the number of one repetition
+  with an upper bound, the one that saves the most keys, is the number
+  of the iterations left (`REMAINING`). Under the lower bound, each
+  number stays a key. From the lower bound on, the matching from the
+  point fails with fewer iterations left if it fails with more: the ways
+  it may go with fewer are among those with more, as the repetition may
+  end after each iteration from there. So these numbers are one key,
+  whose record is the most iterations left with which the matching
+  failed (in the bits of the upper bound minus the lower bound). At the
+  head of the repetition, the number is never under the lower bound.
 - If the repetition checks its iterations for emptiness: whether the
   current iteration began at the position (the check reads it), around
   the point. If the contents may set a group, the check also reads the
@@ -127,6 +141,16 @@ memoized.
 
 Defined in `lib/naraku/compiler/memo_points.rb`.
 
+### `REMAINING`
+
+```ruby
+REMAINING = 5
+```
+
+(No description.)
+
+Defined in `lib/naraku/compiler/memo_points.rb`.
+
 ### `UNMEMOIZED`
 
 ```ruby
@@ -142,13 +166,17 @@ Defined in `lib/naraku/compiler/memo_points.rb`.
 ### `.keys`
 
 ```ruby
-keys(parts, look)
+keys(parts, look, repeats)
 ```
 
 The number of the keys of a point of the parts `parts` in the
-lookaround `look` (or `nil`), for each position: those of the parts,
-times the bits of the values (the atomic groups, the point, and the
-end of the lookaround), for each value of its groups.
+lookaround `look` (or `nil`), with the repetitions `repeats` (of the
+IR), for each position: the bits that the point takes in the memo
+table for each value of its groups (`ink_memo_point_t`). Those are the
+keys of the parts times the bits of a value (the atomic groups, the
+point, and the end of the lookaround). A part of the iterations left
+takes a bit for each number under the lower bound that it keeps, and
+the bits of the most iterations left.
 
 Defined in `lib/naraku/compiler/memo_points.rb`.
 
@@ -193,5 +221,6 @@ Defined in `lib/naraku/compiler/memo_points.rb`.
 - `EMPTY`
 - `EMPTY_SKIP`
 - `GROUP`
+- `REMAINING`
 - `.new`
 

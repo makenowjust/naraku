@@ -480,14 +480,17 @@ static bool program_valid(const ink_program_t* prog) {
 // Whether the memo points of `prog` are valid: each is an instruction that
 // pushes a choice, at most one point for each, its parts are in the parts
 // of the program, of the repetitions of the program (those that check their
-// iterations for the parts on emptiness), of its atomic groups and of its
-// groups (at most `INK_MEMO_MAX_GROUPS`), its end of a lookaround is
-// LOOK_END or NEG_LOOK_END (LOOK_END if the groups set are recorded), and
-// the number of the keys of all the points is at most `INK_MEMO_MAX_KEYS`.
-// Sets `memo_of_pc`, the first key, the bits of the values and the number
-// of the groups of each point, the strides of the parts and the number of
-// the keys in the bits (the keys of the points with groups come after
-// them).
+// iterations for the parts on emptiness; at most one part of the iterations
+// left, of a repetition whose upper bound is above its lower bound, with
+// the keys of the numbers under the lower bound or none, at a point out of
+// the atomic groups and the lookarounds, without groups), of its atomic
+// groups and of its groups (at most `INK_MEMO_MAX_GROUPS`), its end of a
+// lookaround is LOOK_END or NEG_LOOK_END (LOOK_END if the groups set are
+// recorded), and the number of the keys of all the points is at most
+// `INK_MEMO_MAX_KEYS`. Sets `memo_of_pc`, the first key, the bits of the
+// values and the number of the groups of each point, the strides of the
+// parts and the number of the keys in the bits (the keys of the points with
+// groups come after them).
 static bool memo_points_valid(ink_program_t* prog) {
   for (size_t pc = 0; pc < prog->num_insns; pc++) {
     prog->memo_of_pc[pc] = INK_NO_MEMO;
@@ -528,20 +531,27 @@ static bool memo_points_valid(ink_program_t* prog) {
     }
     prog->memo_of_pc[point->pc] = (uint32_t)m;
     // The parts of the number of the iterations first, then the part of the
-    // repetitions whose iteration began at the position.
+    // repetitions whose iteration began at the position, then the keys of a
+    // value (with a part of the iterations left, the keys of the numbers
+    // under the lower bound, then those of the record of the numbers from
+    // it).
     size_t stride = 1;
     size_t empty = 0;
     // The largest value: below the atomic groups, at the point, at the end
-    // of the lookaround.
+    // of the lookaround; or the most iterations left.
     size_t largest = 1 + (point->look_end != INK_NO_MEMO);
     uint32_t groups = 0;
+    uint32_t atomics = 0;
+    const ink_memo_ctx_t* remaining = NULL;
     for (size_t i = point->ctx_begin; i < point->ctx_begin + point->num_ctxs; i++) {
       const ink_memo_ctx_t* ctx = &prog->memo_ctxs[i];
+      prog->memo_strides[i] = 0;
       if (ctx->kind == INK_MEMO_ATOMIC) {
         if (ctx->index >= prog->num_atomics) {
           return false;
         }
         largest++;
+        atomics++;
         continue;
       }
       if (ctx->kind == INK_MEMO_GROUP) {
@@ -554,6 +564,7 @@ static bool memo_points_valid(ink_program_t* prog) {
       if (ctx->index >= prog->num_repeats) {
         return false;
       }
+      const ink_repeat_t* rep = &prog->repeats[ctx->index];
       switch (ctx->kind) {
         case INK_MEMO_COUNT:
           if (ctx->radix == 0 || stride > INK_MEMO_MAX_KEYS / ctx->radix) {
@@ -564,14 +575,30 @@ static bool memo_points_valid(ink_program_t* prog) {
           break;
         case INK_MEMO_EMPTY:
         case INK_MEMO_EMPTY_SKIP:
-          if (!prog->repeats[ctx->index].checks_empty) {
+          if (!rep->checks_empty) {
             return false;
           }
           empty += ctx->kind == INK_MEMO_EMPTY;
           break;
+        case INK_MEMO_REMAINING:
+          if (
+            remaining != NULL || rep->max == INK_REPEAT_INFINITE || rep->max <= rep->min ||
+            (ctx->radix != 1 && ctx->radix != (size_t)rep->min + 1)
+          ) {
+            return false;
+          }
+          remaining = ctx;
+          break;
         default:
           return false;
       }
+    }
+    if (remaining != NULL) {
+      if (point->look_end != INK_NO_MEMO || atomics > 0 || groups > 0) {
+        return false;
+      }
+      const ink_repeat_t* rep = &prog->repeats[remaining->index];
+      largest = (size_t)(rep->max - rep->min);
     }
     uint32_t bits = 0;
     while ((largest >> bits) != 0) {
@@ -579,16 +606,22 @@ static bool memo_points_valid(ink_program_t* prog) {
     }
     prog->memo_value_bits[m] = bits;
     prog->memo_point_groups[m] = groups;
+    // The keys for each value of the other parts: with a part of the
+    // iterations left, those of the numbers under the lower bound too.
+    if (remaining != NULL && remaining->radix - 1 > INK_MEMO_MAX_KEYS - bits) {
+      return false;
+    }
+    size_t words = remaining != NULL ? (size_t)(remaining->radix - 1) + bits : bits;
     for (size_t i = point->ctx_begin; i < point->ctx_begin + point->num_ctxs; i++) {
-      if (prog->memo_ctxs[i].kind != INK_MEMO_COUNT) {
-        prog->memo_strides[i] = prog->memo_ctxs[i].kind == INK_MEMO_EMPTY ? stride : 0;
+      if (prog->memo_ctxs[i].kind == INK_MEMO_EMPTY) {
+        prog->memo_strides[i] = stride;
       }
     }
     // `empty` is at most the parts of the program, below `SIZE_MAX`.
-    if (stride > INK_MEMO_MAX_KEYS / (empty + 1) || stride * (empty + 1) > INK_MEMO_MAX_KEYS / bits) {
+    if (stride > INK_MEMO_MAX_KEYS / (empty + 1) || stride * (empty + 1) > INK_MEMO_MAX_KEYS / words) {
       return false;
     }
-    stride *= (empty + 1) * bits;
+    stride *= (empty + 1) * words;
     if (stride > INK_MEMO_MAX_KEYS - keys) {
       return false;
     }

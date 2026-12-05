@@ -9,6 +9,37 @@ require_relative '../test_helper'
 class EngineMemoTest < Minitest::Test
   ENC = Naraku::Encoding::UTF_8
 
+  # Counted repetitions, whose points out of the atomic groups and the
+  # lookarounds record the most iterations left with which the matching
+  # failed: from 0 and from a lower bound, without an upper bound, reluctant,
+  # whose iterations may be empty, with alternations, one in another, in
+  # atomic groups and lookarounds (whose points keep a key for each number),
+  # and before a back reference (whose points have groups).
+  COUNTED = [
+    '\A(?:a|ab){0,3}c',
+    '\A(?:a|ab|b){2,4}c',
+    '\A(?:a|ab){2,}c',
+    '\A(?:a|ab|b){1,}?c',
+    '\A(?:a?|b){2,5}c',
+    '\A(?:a|ab){0,3}?c',
+    '\A(?:a|ab|b){2,4}?b',
+    '\A(?:a|b|bb){0,3}c',
+    '\A(?:(?:a|b)?c?){1,4}d',
+    '\A(?:(?:a|ab){0,2}b){1,3}c',
+    '\A(?:(?:a|ab){1,3}b?){2,4}?c',
+    '\A(?:(?:a|b){1,2}|c){0,4}d',
+    '\A(?:(?:a|ab){2,3}|b){0,5}c',
+    '(?>(?:a|ab){0,3})bc',
+    '\A(?:(?>a|ab){1,3}b)*c',
+    '\A(?:a|ab){1,3}(?>b|bc){0,2}c',
+    '(?=(?:a|ab){1,3}c)\w',
+    '(?<=(?:a|ab){0,3})c',
+    '(?<!(?:a|b){2,3})c',
+    '\A(?:(?!(?:a|b){2,3}c)\w){0,4}c',
+    '\A(?:(a)|ab){0,3}c',
+    '\A(?:(a)|b){0,3}\1',
+  ].freeze
+
   # Patterns whose memo points are in atomic groups and lookarounds, read
   # back references and conditions, and whose repetitions may be empty.
   PATTERNS = [
@@ -61,11 +92,12 @@ class EngineMemoTest < Minitest::Test
     '\A(?:\g<x>|a)*c(?<x>a|ab){0}',
     '\A(?=(?:\g<x>)*b)(?<x>a|a){0}',
     '(?<x>a|b)(?:c|d)*\g<x>\k<x>',
+    *COUNTED,
   ].freeze
 
   STRINGS = ['', 'a', 'ab', 'aa', 'abc', 'abcd', 'aab', 'aaab', 'aaaa', 'aaaac', 'aaaaab', 'xxxxz', 'xxyxz', 'abcabcd',
              'aaaaaaaaaaaab', 'abcbcd', 'abcbcbcd', 'aaabaaac', 'ababababd', 'abba', 'aabaabc', 'acdce', 'bdbde',
-             'aAbB', 'adcd', 'abac'].freeze
+             'aAbB', 'adcd', 'abac', 'bbaac', 'ababc', 'abababc', 'aabbc', 'cccd', 'abcabcabcd'].freeze
 
   # The programs with the optimizations, and those without them, whose
   # memo points the optimizations may take away (`(?:a|a)` is `[a]`).
@@ -116,6 +148,9 @@ class EngineMemoTest < Minitest::Test
     '\A(?:(a|a)*)*\1b',
     '\A(?:(a)|a)*(?(1)b|c)',
     '\A(?:(a?)|(a?)|a)*c',
+    '\A(?:a|a){0,1000}b',
+    '\A(?:a|a){2,1000}b',
+    '\A(?:(?:a|a){1,3}){0,100}b',
   ].freeze
 
   EXPONENTIAL.each_with_index do |source, i|
@@ -132,7 +167,7 @@ class EngineMemoTest < Minitest::Test
       'a' => true, 'a*b' => true, '(a|b)*c' => true, '(?:a|a)*b' => true, '\A(?:(a)|b)*c' => true,
       '(?>a|ab)*c' => true, '(?=a|b)' => true, '(?=((?:a|a)*)b)' => true, '(?<=(a|b)c)d' => true,
       '(a|)*' => true, 'a{1,100}' => true, '(a)\1' => false, '(a)?(?(1)b|c)' => false, '(?<x>a|b\g<x>c)' => false,
-      '(?~abc)' => false, '(?:a{0,30}){0,30}' => false
+      '(?~abc)' => false, '(?:a{0,30}){0,30}' => false, '(?:a|a){0,1000}' => true, '(?:a|ab){2,1000}c' => true
     }.each do |source, expected|
       VARIANTS.each_value { assert_equal expected, Naraku::Regexp.new(source.b, ENC, optimize: it).linear_time?, source }
     end
@@ -149,6 +184,44 @@ class EngineMemoTest < Minitest::Test
   def test_exponential_with_calls
     regexp = Naraku::Regexp.new('\A(?:\g<x>)*b(?<x>a|a){0}'.b, ENC)
     assert_equal :no_match, search(regexp, 'a' * 200, :auto)
+  end
+
+  # The number of the iterations of a repetition with a large upper bound is
+  # the iterations left, recorded as the most of them with which the
+  # matching failed: the keys of a position are few, and the program keeps
+  # the memo table.
+  def test_iterations_left
+    VARIANTS.each_value do |optimize|
+      regexp = Naraku::Regexp.new('\A(?:a|a){0,100000}b'.b, ENC, optimize:)
+      assert_predicate regexp, :linear_time?
+      assert_equal :no_match, search(regexp, 'a' * 20_000, :auto)
+    end
+  end
+
+  # The keys of a position of a part of the iterations left: one for each
+  # number under the lower bound, and the bits of the most iterations left.
+  # `{2,1000}` takes 2 + 10 keys in its iteration and 10 at its head (with
+  # the optimizations, the first two iterations take a key each, and the
+  # rest is `{0,998}`).
+  def test_keys_of_the_iterations_left
+    VARIANTS.each_value do |optimize|
+      { 22 => true, 21 => false }.each do |max, expected|
+        parser = Naraku::Parser.new(ENC, '\A(?:a|ab){2,1000}c'.b)
+        program = Naraku::Compiler.compile(parser, parser.parse, ENC, optimize:, max_linear_memo_keys_per_char: max)
+        assert_equal expected, program.linear_time?, "at most #{max} keys"
+      end
+    end
+  end
+
+  # Counted repetitions one after another, whose points took a key for each
+  # number of the iterations: 492 keys of a position, now 72.
+  def test_linear_time_with_counted_repetitions
+    source = "#{'(?:a|ab){0,40}(?:b|ba){0,40}' * 3}c"
+    VARIANTS.each_value do |optimize|
+      regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+      assert_predicate regexp, :linear_time?
+      assert_equal :no_match, search(regexp, 'ab' * 100, :auto)
+    end
   end
 
   def test_linear_time_by_the_keys_of_a_position
@@ -179,14 +252,18 @@ class EngineMemoTest < Minitest::Test
     Naraku::Compiler::Lowering.new(ir, optimize:).lower(ENC)[-3][0]
   end
 
-  # The ranges and the captures of the successive matches of `string`.
+  # The ranges and the captures of the successive matches of `string`, by
+  # the virtual machine (the NFA and the DFA have no memo table).
   def matches(regexp, string, memo_mode)
+    regexp.engine = :backtrack
     regexp.memo_mode = memo_mode
     regexp.matches(string, ENC).map { [it.range, it.captures] }
   end
 
-  # The match of `string` (its range and its captures), or `:no_match`.
+  # The match of `string` (its range and its captures), or `:no_match`, by
+  # the virtual machine.
   def search(regexp, string, memo_mode)
+    regexp.engine = :backtrack
     regexp.memo_mode = memo_mode
     match = regexp.search(string, ENC)
     match ? [match.range, match.captures] : :no_match

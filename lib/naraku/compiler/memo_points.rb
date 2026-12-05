@@ -14,8 +14,22 @@ module Naraku
     # the head of.
     #
     # - The number of the iterations, if the repetition has a lower or an
-    #   upper bound: up to the upper bound, or up to the lower one without an
-    #   upper bound (more iterations are as many as it).
+    #   upper bound: below the upper bound (the matching is in an iteration,
+    #   or at the head before one), or up to the lower one without an upper
+    #   bound (more iterations are as many as it; at the head, there are
+    #   always as many, and the number is not a part).
+    #
+    #   At a point whose records are only failures (out of the atomic groups
+    #   and the lookarounds, without groups), the number of one repetition
+    #   with an upper bound, the one that saves the most keys, is the number
+    #   of the iterations left (`REMAINING`). Under the lower bound, each
+    #   number stays a key. From the lower bound on, the matching from the
+    #   point fails with fewer iterations left if it fails with more: the ways
+    #   it may go with fewer are among those with more, as the repetition may
+    #   end after each iteration from there. So these numbers are one key,
+    #   whose record is the most iterations left with which the matching
+    #   failed (in the bits of the upper bound minus the lower bound). At the
+    #   head of the repetition, the number is never under the lower bound.
     # - If the repetition checks its iterations for emptiness: whether the
     #   current iteration began at the position (the check reads it), around
     #   the point. If the contents may set a group, the check also reads the
@@ -48,6 +62,7 @@ module Naraku
       EMPTY_SKIP = 2
       ATOMIC = 3
       GROUP = 4
+      REMAINING = 5
 
       # The regions in which no point is memoized.
       UNMEMOIZED = %i[subroutine].freeze
@@ -63,13 +78,22 @@ module Naraku
       BACK_REFS = %i[back_ref back_ref_back back_ref_fold back_ref_fold_back].freeze
 
       # The number of the keys of a point of the parts `parts` in the
-      # lookaround `look` (or `nil`), for each position: those of the parts,
-      # times the bits of the values (the atomic groups, the point, and the
-      # end of the lookaround), for each value of its groups.
-      def self.keys(parts, look)
+      # lookaround `look` (or `nil`), with the repetitions `repeats` (of the
+      # IR), for each position: the bits that the point takes in the memo
+      # table for each value of its groups (`ink_memo_point_t`). Those are the
+      # keys of the parts times the bits of a value (the atomic groups, the
+      # point, and the end of the lookaround). A part of the iterations left
+      # takes a bit for each number under the lower bound that it keeps, and
+      # the bits of the most iterations left.
+      def self.keys(parts, look, repeats)
         empty = parts.count { it[0] == EMPTY }
         values = parts.count { it[0] == ATOMIC } + 1 + (look ? 1 : 0)
-        parts.select { it[0] == COUNT }.reduce((empty + 1) * values.bit_length) { |n, part| n * part[2] }
+        words = values.bit_length
+        if (remaining = parts.find { it[0] == REMAINING })
+          min, max, = repeats[remaining[1]]
+          words = remaining[2] - 1 + (max - min).bit_length
+        end
+        parts.select { it[0] == COUNT }.reduce((empty + 1) * words) { |n, part| n * part[2] }
       end
 
       def initialize(ir)
@@ -88,13 +112,18 @@ module Naraku
           term = block.term
           next unless choice?(term)
 
-          point = point_of(block.region, term[0] == :repeat ? term[1] : nil)
-          next unless point && MemoPoints.keys(point[0], point[1]) <= MAX_KEYS_OF_POINT
+          head = term[0] == :repeat ? term[1] : nil
+          point = point_of(block.region, head)
+          next unless point
 
           groups = numbers_of(@ir.successors(term).map { reads[it] }.reduce(0, :|))
           next if groups.size > MAX_GROUPS_OF_POINT
 
-          point[0].concat(groups.map { [GROUP, it, 0] })
+          parts = point[0]
+          count_left(parts, head) if point[1].nil? && groups.empty? && parts.none? { it[0] == ATOMIC }
+          next unless MemoPoints.keys(parts, point[1], @ir.repeats) <= MAX_KEYS_OF_POINT
+
+          parts.concat(groups.map { [GROUP, it, 0] })
           result[i] = point
         end
         result
@@ -159,7 +188,7 @@ module Naraku
         parts = []
         atomics = []
         if head
-          parts << count_part(head)
+          parts << count_part(head, head: true)
           parts << [EMPTY_SKIP, head, 1] if @ir.repeats[head][2] && @ir.repeat_sets_groups[head]
         end
         while region
@@ -187,13 +216,42 @@ module Naraku
         (0...bits.bit_length).select { bits[it] == 1 }
       end
 
-      # The part of the number of the iterations of the repetition `k`, or
-      # `nil` without bounds.
-      def count_part(k)
-        min, max, = @ir.repeats[k]
-        return nil if min.zero? && max.nil?
+      # Makes one part of the number of the iterations of a repetition with an
+      # upper bound the iterations left (`REMAINING`), at a point whose
+      # records are only failures, the head of the repetition `head` (or
+      # `nil`): the one that saves the most keys, if any does. The part keeps
+      # the numbers under the lower bound (`radix - 1` of them), but at the
+      # head, where there are none.
+      def count_left(parts, head)
+        best = nil
+        parts.each_with_index do |part, i|
+          next unless part[0] == COUNT
 
-        [COUNT, k, (max || min) + 1]
+          min, max, = @ir.repeats[part[1]]
+          next unless max && max > min
+
+          kept = part[1] == head ? 0 : min
+          keys = kept + (max - min).bit_length
+          next unless keys < part[2] && (best.nil? || part[2] * best[2] > parts[best[0]][2] * keys)
+
+          best = [i, kept, keys]
+        end
+        return unless best
+
+        parts[best[0]] = [REMAINING, parts[best[0]][1], best[1] + 1]
+      end
+
+      # The part of the number of the iterations of the repetition `k` (at its
+      # head if `head`), or `nil` if the key does not depend on it. In an
+      # iteration, or at the head before one, the number is below the upper
+      # bound. Without an upper bound, the numbers from the lower bound are
+      # one: at the head, the number is always one of them.
+      def count_part(k, head: false)
+        min, max, = @ir.repeats[k]
+        return [COUNT, k, [max, 1].max] if max
+        return nil if min.zero? || head
+
+        [COUNT, k, min + 1]
       end
     end
   end
