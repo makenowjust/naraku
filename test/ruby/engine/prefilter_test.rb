@@ -30,6 +30,7 @@ class EnginePrefilterTest < Minitest::Test
     'a[bc]d' => 'sets 0 min=3',
     'need[lL]e' => 'literal 0 min=6',
     '(?i)fork' => 'sets 0 min=4',
+    '(?i)é' => 'literal 0 min=2',
     '(?i)straße' => 'none head min=7',
     '(a|bc)foo' => 'literal 1..2 head min=4',
     '\w+@example\.com' => 'literal 1.. head min=13',
@@ -69,6 +70,9 @@ class EnginePrefilterTest < Minitest::Test
     [UTF_8, '(?i)ss', %w[ß ẞ ſs aSſ]],
     # `K` (U+212A) folds to `k`, in three bytes.
     [UTF_8, '(?i)fork', ['FORK', "for\u212A", 'a forK']],
+    # The characters that fold to the same code share their first byte.
+    [UTF_8, "(?i)\u00E9", ["\u00C9 \u00E9", "\xC3"]],
+    [UTF_8, "(?i)\u043B\u043E\u043A", ["\u041B\u041E\u041A \u043B\u043E\u043A", "\u041B\u043E\u043A"]],
     [UTF_8, '[Nn]eedle', ['a Needle', 'nNeedle']],
     [UTF_8, 'a[bc]d', ['abd acd', 'aad']],
     [UTF_8, 'need[lL]e', %w[needLe needle]],

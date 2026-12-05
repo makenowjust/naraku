@@ -428,7 +428,7 @@ module Naraku
           encoded = fold_variants(fold_str, fold, i)
           return [sets, false] unless encoded
 
-          encoded[0].bytesize.times { |j| sets << encoded.sum { 1 << it.getbyte(j) } }
+          encoded[0].bytesize.times { |j| sets << encoded.map { 1 << it.getbyte(j) }.reduce(:|) }
         end
         [sets, true]
       end
