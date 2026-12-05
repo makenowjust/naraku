@@ -19,29 +19,6 @@ A pattern whose encoding is not fixed is of no encoding of its own: its
 encoding (`enc`) is US-ASCII, and it is compiled for the encoding of each
 ASCII compatible string it is matched to.
 
-## Constants
-
-### `ERRS_OF_NON_ASCII_ESCAPES`
-
-```ruby
-ERRS_OF_NON_ASCII_ESCAPES = [320, 321, 335, 336].freeze
-```
-
-The error codes that an escape of bytes or of a code out of ASCII gives
-in US-ASCII.
-
-Defined in `lib/naraku/regexp.rb`.
-
-### `ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
-
-```ruby
-ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING = 334
-```
-
-[`NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`](../../c/naraku/error.md#enum-nk_error).
-
-Defined in `lib/naraku/regexp.rb`.
-
 ## Class methods
 
 ### `.new`

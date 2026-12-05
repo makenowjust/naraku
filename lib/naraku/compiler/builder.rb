@@ -25,12 +25,6 @@ module Naraku
         positive_lookbehind: [:backward, true], negative_lookbehind: [:backward, false]
       }.freeze
 
-      # The error code of `\K` in a lookaround (`NK_ERR_KEEP_IN_LOOKAROUND`).
-      ERR_KEEP_IN_LOOKAROUND = 410
-      # The error code of a recursion at the same position
-      # (`NK_ERR_RECURSION_AT_SAME_POSITION`).
-      ERR_RECURSION_AT_SAME_POSITION = 383
-
       # The most nodes of the contents of a repetition, times its lower bound,
       # whose mandatory iterations are read before its loop; times its upper
       # bound, whose optional iterations are choices one in another.
@@ -100,15 +94,17 @@ module Naraku
 
       # `\K` in a lookaround, or in a group that a call in a lookaround
       # reaches, is an error of the pattern, so that the beginning of a match
-      # does not move after its end, or before where the search began.
+      # does not move after its end, or before where the search began. The
+      # parser finds the ones written in a lookaround; the check also finds
+      # them, so that it states the whole rule.
       def check_keeps(node, in_lookaround: false)
         return if node.nil?
 
         case node[:type]
         when :keep
-          raise_at(ERR_KEEP_IN_LOOKAROUND, node) if in_lookaround
+          raise_at(ErrorCode::KEEP_IN_LOOKAROUND, node) if in_lookaround
         when :call
-          raise_at(ERR_KEEP_IN_LOOKAROUND, node) if in_lookaround && keep_reachable?(call_target(node), {}.compare_by_identity)
+          raise_at(ErrorCode::KEEP_IN_LOOKAROUND, node) if in_lookaround && keep_reachable?(call_target(node), {}.compare_by_identity)
         when :assertion
           in_lookaround ||= LOOKAROUNDS.key?(node[:assertion_type])
         end
@@ -132,7 +128,7 @@ module Naraku
       # first call (see `RecursionAtSamePosition`).
       def check_recursions
         call = RecursionAtSamePosition.new(@root, @captures, @nullable).find
-        raise_at(ERR_RECURSION_AT_SAME_POSITION, call) if call
+        raise_at(ErrorCode::RECURSION_AT_SAME_POSITION, call) if call
       end
 
       def raise_at(code, node) = @errors.raise_at(code, node[:span_offset], node[:span_length])

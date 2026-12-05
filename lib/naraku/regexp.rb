@@ -52,12 +52,14 @@ module Naraku
   # encoding (`enc`) is US-ASCII, and it is compiled for the encoding of each
   # ASCII compatible string it is matched to.
   class Regexp
-    # `NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`.
-    ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING = 334
-
     # The error codes that an escape of bytes or of a code out of ASCII gives
     # in US-ASCII.
-    ERRS_OF_NON_ASCII_ESCAPES = [320, 321, 335, 336].freeze
+    ERRS_OF_NON_ASCII_ESCAPES = [ # :nodoc:
+      ErrorCode::INVALID_ESCAPED_BYTE_SEQUENCE,
+      ErrorCode::INCOMPLETE_ESCAPED_BYTE_SEQUENCE,
+      ErrorCode::INVALID_CODE_POINT,
+      ErrorCode::CODE_POINT_OUT_OF_RANGE,
+    ].freeze
 
     # The encoding of the pattern (US-ASCII for a pattern whose encoding is
     # not fixed), the number of its capture groups, and the numbers of the
@@ -169,7 +171,7 @@ module Naraku
       @tree = @parser.parse
       [enc, fixed_encoding]
     rescue ParseError => e
-      raise unless e.error_code == ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING && !fixed_encoding && !no_encoding &&
+      raise unless e.error_code == ErrorCode::UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING && !fixed_encoding && !no_encoding &&
                    non_ascii_only_by_unicode_escapes?(pattern, parser_options)
 
       @parser = Parser.new(Encoding::UTF_8, pattern, **parser_options)

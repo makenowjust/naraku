@@ -18,9 +18,6 @@ module Naraku
     # may have a sequence is an error of the pattern, at the span of the
     # complement.
     class ClassSet # :nodoc:
-      # `NK_ERR_COMPLEMENT_OF_STRINGS`.
-      ERR_COMPLEMENT_OF_STRINGS = 426
-
       NEGATABLE_ITEMS = %i[char_type posix_class char_prop].freeze
 
       # The characters the set reads, as code ranges.
@@ -121,7 +118,7 @@ module Naraku
         case expr[:type]
         when :complement
           has_sequence = @candidates.any? { member?(expr[:child], it) }
-          @errors.raise_at(ERR_COMPLEMENT_OF_STRINGS, expr[:span_offset], expr[:span_length]) if has_sequence
+          @errors.raise_at(ErrorCode::COMPLEMENT_OF_STRINGS, expr[:span_offset], expr[:span_length]) if has_sequence
           check_complements(expr[:child])
         when :union, :intersection, :difference, :symmetric_difference
           expr[:children].each { check_complements(it) }

@@ -44,7 +44,7 @@ module Naraku
       def range(expr, mode, string_escapes)
         first = expr[:begin_name] ? @names.range_end(expr, :begin, mode, string_escapes) : expr[:begin_code]
         last = expr[:end_name] ? @names.range_end(expr, :end, mode, string_escapes) : expr[:end_code]
-        @errors.raise_at(Names::ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER, expr[:span_offset], expr[:span_length]) if first > last
+        @errors.raise_at(ErrorCode::CHAR_CLASS_RANGE_OUT_OF_ORDER, expr[:span_offset], expr[:span_length]) if first > last
         [[first, last]]
       end
 

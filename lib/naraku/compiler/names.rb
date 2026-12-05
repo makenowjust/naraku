@@ -7,17 +7,6 @@ module Naraku
     # the compiler resolves them by the charset of the place, in the encoding
     # it compiles for.
     class Names # :nodoc:
-      # The error codes of the names (`NK_ERR_*` of `naraku/error.h`).
-      ERR_INVALID_CHAR_PROP_NAME = 342
-      ERR_UNSUPPORTED_CHAR_PROPERTY = 343
-      ERR_CLASS_SETS_REQUIRED = 427
-      ERR_STRING_ESCAPES_REQUIRED = 428
-      ERR_INVALID_CHAR_NAME = 452
-      ERR_CHAR_NAME_NOT_IN_ENCODING = 453
-      ERR_UNSUPPORTED_CHAR_NAME = 454
-      ERR_INVALID_CHAR_CLASS_RANGE = 421
-      ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER = 422
-
       # The properties of the POSIX brackets, which the compat charsets of the
       # encodings that are not of Unicode may name: from Alpha to Punct, but
       # XPosixPunct (the property of `[[:punct:]]`, internal).
@@ -36,9 +25,12 @@ module Naraku
       # The errors of `Naraku::Encoding#char_name_lookup`, by their messages,
       # and the errors of the pattern for them.
       LOOKUP_ERRORS = {
-        820 => ERR_INVALID_CHAR_NAME, # an unknown name
-        821 => ERR_CHAR_NAME_NOT_IN_ENCODING, # a character without a code in the charset
-        801 => ERR_UNSUPPORTED_CHAR_NAME, # a compat charset of an encoding not of Unicode
+        # an unknown name
+        ErrorCode::INVALID_CHAR_NAME => ErrorCode::INVALID_CHAR_NAME_IN_PATTERN,
+        # a character without a code in the charset
+        ErrorCode::CHAR_NAME_NOT_IN_ENCODING => ErrorCode::CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN,
+        # a compat charset of an encoding not of Unicode
+        ErrorCode::UNSUPPORTED_ENCODING => ErrorCode::UNSUPPORTED_CHAR_NAME_IN_PATTERN,
       }.transform_keys { |code| Naraku.error_message(code) }.freeze
 
       def initialize(enc, errors)
@@ -51,19 +43,19 @@ module Naraku
       # `(*string_escapes)` and `(*class_sets)`).
       def prop(written, mode, class_sets, string_escapes)
         span = [written[:name_offset], written[:name_length]]
-        ascii = ascii_name(written[:name]) or @errors.raise_at(ERR_INVALID_CHAR_PROP_NAME, *span)
+        ascii = ascii_name(written[:name]) or @errors.raise_at(ErrorCode::INVALID_CHAR_PROP_NAME_IN_PATTERN, *span)
         kind, number =
           begin
             Encoding.prop_name_lookup(ascii)
           rescue Naraku::Error
-            @errors.raise_at(ERR_INVALID_CHAR_PROP_NAME, *span)
+            @errors.raise_at(ErrorCode::INVALID_CHAR_PROP_NAME_IN_PATTERN, *span)
           end
         if kind == :char
-          @errors.raise_at(ERR_UNSUPPORTED_CHAR_PROPERTY, *span) unless char_prop_allowed?(mode, number)
+          @errors.raise_at(ErrorCode::UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN, *span) unless char_prop_allowed?(mode, number)
         else
-          @errors.raise_at(ERR_STRING_ESCAPES_REQUIRED, *span) unless string_escapes
-          @errors.raise_at(ERR_CLASS_SETS_REQUIRED, *span) unless class_sets
-          @errors.raise_at(ERR_UNSUPPORTED_CHAR_PROPERTY, *span) unless string_prop_available?(mode, number)
+          @errors.raise_at(ErrorCode::STRING_ESCAPES_REQUIRED, *span) unless string_escapes
+          @errors.raise_at(ErrorCode::CLASS_SETS_REQUIRED, *span) unless class_sets
+          @errors.raise_at(ErrorCode::UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN, *span) unless string_prop_available?(mode, number)
         end
         [kind, number]
       end
@@ -80,21 +72,21 @@ module Naraku
         name = range[:"#{which}_name"]
         span = [range[:"#{which}_name_offset"], range[:"#{which}_name_length"]]
         kind, codes = char_name_at(name, span, mode, string_escapes)
-        @errors.raise_at(ERR_INVALID_CHAR_CLASS_RANGE, *span) unless kind == :char
+        @errors.raise_at(ErrorCode::INVALID_CHAR_CLASS_RANGE, *span) unless kind == :char
         codes[0]
       end
 
       private
 
       def char_name_at(name, span, mode, string_escapes)
-        ascii = ascii_name(name) or @errors.raise_at(ERR_INVALID_CHAR_NAME, *span)
+        ascii = ascii_name(name) or @errors.raise_at(ErrorCode::INVALID_CHAR_NAME_IN_PATTERN, *span)
         kind, codes =
           begin
             @enc.char_name_lookup(ascii, mode:)
           rescue Naraku::Error => e
             @errors.raise_at(LOOKUP_ERRORS.fetch(e.message), *span)
           end
-        @errors.raise_at(ERR_STRING_ESCAPES_REQUIRED, *span) if kind == :sequence && !string_escapes
+        @errors.raise_at(ErrorCode::STRING_ESCAPES_REQUIRED, *span) if kind == :sequence && !string_escapes
         [kind, codes]
       end
 
