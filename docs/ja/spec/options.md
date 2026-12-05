@@ -1,7 +1,7 @@
 # オプション
 
 このファイルはマッチングの設定を切り替える構文を説明します。
-フラグ、インラインのフラグ、スイッチ `(*名前)`、`x` フラグの空白とコメントです。
+フラグ、インラインのフラグ、スイッチ `(*名前)`、資源の制限のスイッチ、実装の設定 `(**名前)`、`x` フラグの空白とコメントです。
 
 ## フラグ
 
@@ -75,6 +75,7 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 | `(*case_fold_locale=値)` | `i` のcase foldingのロケールを選ぶ。`none` (デフォルト)、`tr`、`az`、`lt`、`ascii` のどれか ([大文字・小文字を区別しないマッチ](./case-folding.md#case-folding)) |
 
 スイッチはパターンの先頭とグループの先頭にだけ書けます。
+ただし、資源の制限のスイッチと実装の設定 `(**名前)` は、パターン全体の先頭にだけ書けます ([資源の制限のスイッチ](#資源の制限のスイッチ)、[実装の設定](#実装の設定))。
 スイッチが効く範囲は、そのパターンかグループの全体です。
 スイッチは続けて並べられます (`(*class_sets)(*strict_escapes)`)。
 選択の枝の先頭、グループの途中、インラインのフラグ `(?i)` の後ろに書くと、エラー `MISPLACED_SWITCH` です。
@@ -105,6 +106,146 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 > * `/(?:(*class_sets)a)|[\p{RGI_Emoji}]/ =~ "a"` => ERROR `CLASS_SETS_REQUIRED`
 >
 > 2つ目はスイッチがグループの中にだけ効くので、外の文字列のプロパティはエラーです。
+
+## 資源の制限のスイッチ
+
+`(*名前=値)` の形で、資源の制限を下げるスイッチもあります。
+名前は制限の名前です。
+どのエンジンもこのスイッチに従います。
+
+| スイッチ | 制限 |
+|---|---|
+| `(*range_quantifier_max_repetition=値)` | 区間の数の上限 ([繰り返し](./quantifiers.md#区間の書き方)) |
+| `(*max_parse_depth=値)` | グループと文字クラスの入れ子の深さの上限 |
+| `(*timeout=値)` | マッチングの時間の上限 (秒) |
+
+値はASCIIの10進数の数字だけで書きます。
+符号、単位、区切りは書けません。
+`(*timeout=値)` の値だけは `Regexp.timeout` と同じく小数でも書けます。
+小数点のあとには9桁まで書けます (`(*timeout=0.5)`、`(*timeout=0.000000001)`)。
+小数点の前とあとには、どちらも数字が要ります。
+
+パターンを読むときとマッチングするときは、ホスト (Rubyなど) の制限とスイッチの値の小さいほうが制限になります。
+スイッチの値がホストの制限より大きくても、エラーにも警告にもならず、制限はホストの制限のままです。
+パターンが制限を緩めることはありません。
+`(*timeout=値)` のほかのスイッチでは0も正しい値です (`(*max_parse_depth=0)` のパターンにはグループを書けません)。
+
+資源の制限のスイッチはパターン全体の先頭のスイッチの並びにだけ書けます。
+その並びでは機能のスイッチや実装の設定 ([実装の設定](#実装の設定)) とどの順にも混ぜられます。
+グループの先頭 (機能のスイッチは書ける位置) や、インラインのフラグ `(?i)` の後ろに書くと、エラー `MISPLACED_SWITCH` です。
+同じ制限のスイッチを2回書くと、エラー `DUPLICATE_EXECUTION_SETTING` です。
+
+値がないとき、数字でない文字を含むとき、制限の取れる値より大きいときは、エラー `INVALID_SWITCH_VALUE` です。
+数の制限は4294967295まで、`(*timeout=値)` は18446744073.709551615秒までの値を取れます。
+`(*timeout=値)` では、小数点のあとが10桁以上のときと、値が0のとき (`0`、`0.0` など) もエラーです。
+
+> **テストケース**: `limit_switch_lowers`
+>
+> * `/(*range_quantifier_max_repetition=10)a{10}/ =~ "aaaaaaaaaa"` => MATCH `[(0, 10)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*range_quantifier_max_repetition=10)a{11}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
+> * `/(*range_quantifier_max_repetition=0)a{0}b/ =~ "b"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*range_quantifier_max_repetition=0)a{1}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
+> * `/(*max_parse_depth=1)a(b)/ =~ "ab"` => MATCH `[(0, 2), (1, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*max_parse_depth=1)a(b(c))/ =~ "abc"` => ERROR `PARSE_DEPTH_LIMIT_EXCEEDED`
+> * `/(*max_parse_depth=0)ab*/ =~ "abb"` => MATCH `[(0, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*max_parse_depth=0)(a)/ =~ "a"` => ERROR `PARSE_DEPTH_LIMIT_EXCEEDED`
+>
+> 資源の制限のスイッチはNarakuの拡張です ([`limit_switches`](./naraku_extensions/limit_switches.md))。
+
+> **テストケース**: `limit_switch_host_limit`
+>
+> * `/(*range_quantifier_max_repetition=200000)a{100001}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
+> * `/(*max_parse_depth=4294967295)a(b)/ =~ "ab"` => MATCH `[(0, 2), (1, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+>
+> ホストの制限より大きい値は、エラーにならず、制限を緩めもしません。
+> 区間の数の上限は、デフォルトの100000のままです。
+
+> **テストケース**: `limit_switch_timeout`
+>
+> * `/(*timeout=1)a/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*timeout=0.5)a/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*timeout=30.000000001)a/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+
+> **テストケース**: `limit_switch_position`
+>
+> * `/(*class_sets)(*max_parse_depth=2)(?i)[a]/ =~ "A"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*max_parse_depth=1)(*class_sets)(*timeout=1)[a]/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/a(*max_parse_depth=1)/ =~ "a"` => ERROR `MISPLACED_SWITCH`
+> * `/(?:(*max_parse_depth=1)a)/ =~ "a"` => ERROR `MISPLACED_SWITCH`
+> * `/(?i)(*max_parse_depth=1)a/ =~ "a"` => ERROR `MISPLACED_SWITCH`
+> * `/x(?-mix:(*max_parse_depth=1)a)/ =~ "xa"` => ERROR `MISPLACED_SWITCH`
+> * `/(*max_parse_depth=1)(*max_parse_depth=1)a/ =~ "a"` => ERROR `DUPLICATE_EXECUTION_SETTING`
+> * `/(*timeout=1)(*class_sets)(*timeout=2)a/ =~ "a"` => ERROR `DUPLICATE_EXECUTION_SETTING`
+>
+> 6つ目は、Rubyが `/x#{re}/` で埋め込んだパターンの形です。
+> 埋め込んだパターンの先頭の資源の制限のスイッチは、グループの先頭なのでエラーです。
+
+> **テストケース**: `limit_switch_value`
+>
+> * `/(*max_parse_depth=4294967295)a/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*max_parse_depth=4294967296)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*max_parse_depth)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*max_parse_depth=)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*max_parse_depth=off)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*max_parse_depth=-1)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*max_parse_depth=1_000)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*max_parse_depth=1.0)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*max_parse_depth=１)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*max_parse_depth= 1)a/x =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+
+> **テストケース**: `limit_switch_timeout_value`
+>
+> * `/(*timeout=0)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*timeout=0.0)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*timeout=0.000000000)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*timeout=0.0000000001)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*timeout=.5)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*timeout=5.)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*timeout=1.2.3)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*timeout=1e3)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*timeout=18446744073.709551616)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(*match_timeout_ns=1000000000)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH`
+>
+> 時間の上限には0を書けません。
+> 小数点のあとの10桁目からは、ナノ秒より細かいので書けません。
+
+## 実装の設定
+
+`(**名前)` と `(**名前=値)` は実装の設定です。
+エンジンごとの設定で、名前と値の意味はエンジンが決めます。
+エンジンは知らない名前の実装の設定を、警告を出して無視します。
+知らない名前の値は `)` までのどんな文字でもかまいません。
+
+実装の設定もパターン全体の先頭のスイッチの並びにだけ書けます。
+その並びでは機能のスイッチや資源の制限のスイッチとどの順にも混ぜられます。
+ほかの位置に書くと、知らない名前でもエラー `MISPLACED_SWITCH` です。
+エンジンが知っている実装の設定を2回書くと、エラー `DUPLICATE_EXECUTION_SETTING` です。
+
+仕様のスイッチ (機能のスイッチと資源の制限のスイッチ) の名前を `(**名前)` と書くと、エラー `WRONG_SWITCH_FORM` です。
+仕様のスイッチが知らない実装の設定として無視されることはありません。
+エンジンが実装の設定として知っている名前を `(*名前)` と書いたときも、エラー `WRONG_SWITCH_FORM` です。
+
+> **テストケース**: `implementation_setting`
+>
+> * `/(**foo)a/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(**foo=bar baz)a/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(**foo)(**foo)a/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(**foo)(*class_sets)(*max_parse_depth=1)[a]/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/a(**foo)/ =~ "a"` => ERROR `MISPLACED_SWITCH`
+> * `/(?:(**foo)a)/ =~ "a"` => ERROR `MISPLACED_SWITCH`
+> * `/(**foo/ =~ "a"` => ERROR `UNTERMINATED_SWITCH`
+>
+> 知らない名前の実装の設定は、2回書いても無視するだけです。
+> 実装の設定はNarakuの拡張です ([`limit_switches`](./naraku_extensions/limit_switches.md))。
+
+> **テストケース**: `implementation_setting_wrong_form`
+>
+> * `/(**max_parse_depth=1)a/ =~ "a"` => ERROR `WRONG_SWITCH_FORM`
+> * `/(**timeout=1)a/ =~ "a"` => ERROR `WRONG_SWITCH_FORM`
+> * `/(**class_sets)a/ =~ "a"` => ERROR `WRONG_SWITCH_FORM`
+> * `/(**case_fold=simple)a/ =~ "a"` => ERROR `WRONG_SWITCH_FORM`
+>
+> 仕様のスイッチの名前は、実装の設定の形で書けません。
 
 ## 空白とコメント
 
