@@ -915,6 +915,7 @@ typedef enum {
   NK_EXECUTION_SETTING_NO_BACKTRACK = 1 << 8,
   NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE = 1 << 9,
   NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY = 1 << 10,
+  NK_EXECUTION_SETTING_MAX_NFA_SIZE = 1 << 11,
 } nk_execution_setting_t;
 ```
 
@@ -950,6 +951,7 @@ one of `(*timeout=...)`, which is seconds with up to 9 digits after `.`.
   `NK_ERR_CONFLICTING_EXECUTION_SETTINGS`.
 - `NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY` = 1024: `(**memo_table_strategy=...)`, a setting of the implementation: `auto`,
   `keep_all`, `evict` or `none` (`nk_memo_table_strategy_t`).
+- `NK_EXECUTION_SETTING_MAX_NFA_SIZE` = 2048: `(**max_nfa_size=...)`, a setting of the implementation, which the compiler reads.
 
 ## `nk_execution_settings_t`
 
@@ -971,7 +973,9 @@ setting without a value is only its bit.
 
 A limit written there can only lower the limit of the host. The parser
 parses the rest of the pattern with the smaller of each limit of parsing
-and the one of its options. The limits of the matchings are only recorded:
+and the one of its options, and keeps the smaller of the limit of compiling
+(`max_nfa_size`) and the one of its options for the compiler, in the
+limits of the parser. The limits of the matchings are only recorded:
 the compiler takes the smaller of each and the host's (`match_timeout_ns` 0
 of the host is no timeout), and a limit that the host gives to a matching
 takes precedence over both.

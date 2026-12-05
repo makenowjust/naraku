@@ -636,6 +636,8 @@ typedef enum {
    * `keep_all`, `evict` or `none` (`nk_memo_table_strategy_t`).
    */
   NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY = 1 << 10,
+  /** `(**max_nfa_size=...)`, a setting of the implementation, which the compiler reads. */
+  NK_EXECUTION_SETTING_MAX_NFA_SIZE = 1 << 11,
 } nk_execution_setting_t;
 
 /**
@@ -648,7 +650,9 @@ typedef enum {
  *
  * A limit written there can only lower the limit of the host. The parser
  * parses the rest of the pattern with the smaller of each limit of parsing
- * and the one of its options. The limits of the matchings are only recorded:
+ * and the one of its options, and keeps the smaller of the limit of compiling
+ * (`max_nfa_size`) and the one of its options for the compiler, in the
+ * limits of the parser. The limits of the matchings are only recorded:
  * the compiler takes the smaller of each and the host's (`match_timeout_ns` 0
  * of the host is no timeout), and a limit that the host gives to a matching
  * takes precedence over both.
@@ -708,8 +712,8 @@ struct nk_parser {
   bool possessive_intervals;
   nk_case_fold_t case_fold;
 
-  // The limits of parsing: those of the options, lowered by the head of the
-  // pattern.
+  // The limits of reading the pattern (of parsing, and of compiling for the
+  // compiler): those of the options, lowered by the head of the pattern.
   nk_pattern_limits_t limits;
   uintptr_t stack_base;  // 0 until parsing begins, without the one of the options
   // The execution settings written at the head of the pattern.
@@ -786,7 +790,8 @@ typedef struct {
   // (the locale)
   nk_case_fold_t case_fold;
 
-  // Only the limits of parsing are used. The switches at the head of the
+  // The parser uses the limits of parsing, and keeps the one of compiling
+  // (`max_nfa_size`) for the compiler. The switches at the head of the
   // pattern may lower them (`nk_execution_settings_t`), but not raise them.
   nk_pattern_limits_t limits;
 

@@ -1,9 +1,11 @@
 /**
- * The limits (`include/naraku/limits.h`): `nk_match_limits_default` gives the
- * default of each limit of a matching; the switches at the head of a pattern
- * write the execution settings (`nk_parser_execution_settings`) and lower the
- * limits of parsing, but not below those of the options, and an unknown
- * setting of the implementation is ignored.
+ * The limits (`include/naraku/limits.h`): `nk_pattern_limits_default` and
+ * `nk_match_limits_default` give the default of each limit; the switches at
+ * the head of a pattern write the execution settings
+ * (`nk_parser_execution_settings`) and lower the limits of reading the
+ * pattern (of parsing, and of compiling kept for the compiler), but not below
+ * those of the options, and an unknown setting of the implementation is
+ * ignored.
  */
 
 #include "test_support.h"
@@ -12,7 +14,18 @@
 #include <naraku/limits.h>
 #include <naraku/syntax.h>
 
+#include <stdint.h>
 #include <string.h>
+
+static void test_pattern_limits_default(const void* arg) {
+  (void)arg;
+  nk_pattern_limits_t limits = nk_pattern_limits_default();
+  CHECK_EQ(limits.range_quantifier_max_repetition, 100000u, "range_quantifier_max_repetition");
+  CHECK_EQ(limits.max_parse_depth, 1000u, "max_parse_depth");
+  CHECK_EQ(limits.max_parse_arena_size, 1024u * 1024 * 1024, "max_parse_arena_size");
+  CHECK_EQ(limits.max_stack_size, SIZE_MAX, "max_stack_size");
+  CHECK_EQ(limits.max_nfa_size, 1024u * 1024, "max_nfa_size");
+}
 
 static void test_match_limits_default(const void* arg) {
   (void)arg;
@@ -62,12 +75,14 @@ static void test_execution_settings(const void* arg) {
   CHECK_EQ(settings->match_options.memo_table_strategy, NK_MEMO_TABLE_STRATEGY_EVICT, "memo_table_strategy");
   // The fields not written are 0.
   CHECK_EQ(settings->pattern_limits.max_parse_arena_size, 0u, "max_parse_arena_size");
+  CHECK_EQ(settings->pattern_limits.max_nfa_size, 0u, "max_nfa_size");
   CHECK_EQ(settings->match_limits.max_dfa_cache_size, 0u, "max_dfa_cache_size");
 
   // The limits of parsing are the smaller of the pattern's and the options'.
   CHECK_EQ(parser.limits.max_parse_depth, 5u, "the limit of max_parse_depth");
   CHECK_EQ(parser.limits.range_quantifier_max_repetition, 1u, "the limit of range_quantifier_max_repetition");
   CHECK_EQ(parser.limits.max_parse_arena_size, NK_DEFAULT_MAX_PARSE_ARENA_SIZE, "the limit of max_parse_arena_size");
+  CHECK_EQ(parser.limits.max_nfa_size, NK_DEFAULT_MAX_NFA_SIZE, "the limit of max_nfa_size");
 
   // The unknown setting of the implementation is ignored with a warning.
   size_t warnings_len = 0;
@@ -79,7 +94,45 @@ static void test_execution_settings(const void* arg) {
   nk_parser_free(&parser);
 }
 
+// `(**max_nfa_size=...)` of `pattern` is recorded, and the parser keeps the
+// smaller of it and `host_limit` for the compiler.
+static void check_max_nfa_size_setting(const char* pattern, size_t host_limit, size_t written, size_t limit) {
+  nk_parser_options_t options = nk_parser_options_default();
+  options.limits.max_nfa_size = host_limit;
+  nk_parser_t parser;
+  nk_error_t err = nk_parser_init(
+    &nk_encoding_utf_8,
+    (const uint8_t*)pattern,
+    (const uint8_t*)pattern + strlen(pattern),
+    options,
+    &parser
+  );
+  if (!CHECK(err == NK_SUCCESS, "init of %s: %d", pattern, (int)err)) {
+    return;
+  }
+  nk_node_t* node = NULL;
+  err = nk_parser_parse(&parser, &node);
+  CHECK(err == NK_SUCCESS, "parse of %s: %d", pattern, (int)err);
+  const nk_execution_settings_t* settings = nk_parser_execution_settings(&parser);
+  CHECK_EQ(settings->written, NK_EXECUTION_SETTING_MAX_NFA_SIZE, "written by %s", pattern);
+  CHECK_EQ(settings->pattern_limits.max_nfa_size, written, "max_nfa_size of %s", pattern);
+  CHECK_EQ(parser.limits.max_nfa_size, limit, "the limit of max_nfa_size of %s", pattern);
+  nk_parser_free(&parser);
+}
+
+static void test_max_nfa_size_setting(const void* arg) {
+  (void)arg;
+  // Lowers the limit of the host.
+  check_max_nfa_size_setting("(**max_nfa_size=4096)a", NK_DEFAULT_MAX_NFA_SIZE, 4096, 4096);
+  check_max_nfa_size_setting("(**max_nfa_size=0)a", NK_DEFAULT_MAX_NFA_SIZE, 0, 0);
+  // Does not raise it.
+  check_max_nfa_size_setting("(**max_nfa_size=4096)a", 100, 4096, 100);
+  check_max_nfa_size_setting("(**max_nfa_size=2097152)a", NK_DEFAULT_MAX_NFA_SIZE, 2097152, NK_DEFAULT_MAX_NFA_SIZE);
+}
+
 void limits_register(test_add_fn_t add) {
+  add("limits/pattern_limits_default", test_pattern_limits_default, NULL);
   add("limits/match_limits_default", test_match_limits_default, NULL);
   add("limits/execution_settings", test_execution_settings, NULL);
+  add("limits/max_nfa_size_setting", test_max_nfa_size_setting, NULL);
 }

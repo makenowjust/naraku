@@ -83,7 +83,7 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
   const nk_encoding_t* enc = naraku_encoding_get(enc_obj);
   StringValue(pattern);
   Check_Type(opts, T_ARRAY);
-  if (RARRAY_LEN(opts) != 17) {
+  if (RARRAY_LEN(opts) != 18) {
     rb_raise(rb_eArgError, "wrong number of parser options");
   }
 
@@ -116,6 +116,7 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
       .max_parse_depth = NUM2UINT(OPT(14)),
       .max_parse_arena_size = NUM2SIZET(OPT(15)),
       .max_stack_size = NIL_P(OPT(16)) ? SIZE_MAX : NUM2SIZET(OPT(16)),
+      .max_nfa_size = NUM2SIZET(OPT(17)),
     },
   };
 #undef OPT
@@ -165,6 +166,7 @@ static VALUE execution_settings_to_h(const nk_parser_t* parser) {
   WRITTEN(NK_EXECUTION_SETTING_MAX_PARSE_DEPTH, max_parse_depth, UINT2NUM(pattern->max_parse_depth))
   WRITTEN(NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE, max_parse_arena_size, SIZET2NUM(pattern->max_parse_arena_size))
   WRITTEN(NK_EXECUTION_SETTING_MAX_STACK_SIZE, max_stack_size, SIZET2NUM(pattern->max_stack_size))
+  WRITTEN(NK_EXECUTION_SETTING_MAX_NFA_SIZE, max_nfa_size, SIZET2NUM(pattern->max_nfa_size))
   WRITTEN(NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE, max_match_stack_size, SIZET2NUM(match->max_match_stack_size))
   WRITTEN(NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE, max_memo_table_size, SIZET2NUM(match->max_memo_table_size))
   WRITTEN(NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE, max_dfa_cache_size, SIZET2NUM(match->max_dfa_cache_size))
@@ -901,4 +903,5 @@ void Init_naraku_parser(void) {
   );
   rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_DEPTH", UINT2NUM(NK_DEFAULT_MAX_PARSE_DEPTH));
   rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_ARENA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_PARSE_ARENA_SIZE));
+  rb_define_const(naraku_cParser, "DEFAULT_MAX_NFA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_NFA_SIZE));
 }

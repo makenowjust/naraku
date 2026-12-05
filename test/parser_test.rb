@@ -130,6 +130,7 @@ class ParserTest < Minitest::Test
   def test_parser_default_limit_constants
     assert_equal 100_000, Naraku::Parser::DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION
     assert_equal 1_000, Naraku::Parser::DEFAULT_MAX_PARSE_DEPTH
+    assert_equal 1 << 20, Naraku::Parser::DEFAULT_MAX_NFA_SIZE
   end
 
   # ========================================================================
@@ -1741,7 +1742,7 @@ class ParserTest < Minitest::Test
   # implementation, `(**name=...)`; and the settings of the implementation
   # without a value.
   UINT32_LIMITS = %i[range_quantifier_max_repetition max_parse_depth].freeze
-  SIZE_LIMITS = %i[max_parse_arena_size max_stack_size max_match_stack_size max_memo_table_size
+  SIZE_LIMITS = %i[max_parse_arena_size max_stack_size max_nfa_size max_match_stack_size max_memo_table_size
                    max_dfa_cache_size].freeze
   IMPLEMENTATION_FLAGS = %i[no_backtrack enforce_memoizable].freeze
   UINT32_MAX = (1 << 32) - 1
@@ -1852,6 +1853,13 @@ class ParserTest < Minitest::Test
 
     prefix = "(*range_quantifier_max_repetition=#{UINT32_MAX})"
     assert_parse_error("#{prefix}a{100001}", 'number in quantifier is too large', offset: prefix.size + 2, length: 6)
+
+    # The limit of compiling, which the parser only keeps, is recorded as
+    # written, whether the host's is smaller or larger.
+    [100, 1 << 30].each do |limit|
+      settings = execution_settings_of('(**max_nfa_size=4096)a', max_nfa_size_limit: limit)
+      assert_equal({ max_nfa_size: 4096 }, settings, limit)
+    end
   end
 
   # In the switches at the head of the pattern, the switches of the execution
@@ -1873,7 +1881,8 @@ class ParserTest < Minitest::Test
   # that Ruby makes of an embedded pattern, `x(?-mix:...)`). So is a setting
   # of the implementation of an unknown name.
   def test_error_misplaced_setting_switch
-    ['(*max_parse_depth=10)', '(*timeout=1)', '(**max_memo_table_size=1)', '(**no_backtrack)', '(**foo=1)'].each do |switch|
+    ['(*max_parse_depth=10)', '(*timeout=1)', '(**max_memo_table_size=1)', '(**max_nfa_size=1)', '(**no_backtrack)',
+     '(**foo=1)'].each do |switch|
       {
         "a#{switch}" => 1,
         "a|#{switch}b" => 2,
@@ -1899,6 +1908,7 @@ class ParserTest < Minitest::Test
     assert_parse_error("#{first}(*class_sets)(*max_parse_depth=2)a", message, offset: 33, length: 20)
     assert_parse_error('(*timeout=1)(*timeout=0.5)a', message, offset: 12, length: 14)
     assert_parse_error('(**max_memo_table_size=1)(**max_memo_table_size=1)a', message, offset: 25, length: 25)
+    assert_parse_error('(**max_nfa_size=1)(**max_nfa_size=2)a', message, offset: 18, length: 18)
     assert_parse_error('(**no_backtrack)(*class_sets)(**no_backtrack)a', message, offset: 29, length: 16)
     # Each setting once.
     settings = { max_parse_depth: 1, range_quantifier_max_repetition: 1 }
@@ -1933,13 +1943,15 @@ class ParserTest < Minitest::Test
     # Without a value, the span is the name.
     assert_parse_error('(*max_parse_depth)a', 'invalid switch value', offset: 2, length: 15)
     assert_parse_error('(**max_memo_table_size)a', 'invalid switch value', offset: 3, length: 19)
+    assert_parse_error('(**max_nfa_size)a', 'invalid switch value', offset: 3, length: 12)
     head = '(*max_parse_depth='
     ['', 'off', 'abc', '-1', '+1', ' 1', '1 ', '1_000', '1,000', '1e3', '0x10', '1.0', '1.', '.5', '１'].each do |value|
       assert_parse_error("#{head}#{value})a", 'invalid switch value', offset: head.size, length: value.bytesize)
     end
-    head = '(**max_memo_table_size='
-    ['', 'off', '-1', '1.0', '1MB'].each do |value|
-      assert_parse_error("#{head}#{value})a", 'invalid switch value', offset: head.size, length: value.bytesize)
+    %w[(**max_memo_table_size= (**max_nfa_size=].each do |head|
+      ['', 'off', '-1', '1.0', '1MB'].each do |value|
+        assert_parse_error("#{head}#{value})a", 'invalid switch value', offset: head.size, length: value.bytesize)
+      end
     end
   end
 
@@ -2020,6 +2032,7 @@ class ParserTest < Minitest::Test
       '(**case_fold=simple)' => [3, 9],
       '(*max_memo_table_size=1)' => [2, 19],
       '(*max_stack_size=1)' => [2, 14],
+      '(*max_nfa_size=1)' => [2, 12],
       '(*no_backtrack)' => [2, 12],
       '(*enforce_memoizable)' => [2, 18],
     }.each do |switch, (offset, length)|
