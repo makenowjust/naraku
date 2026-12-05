@@ -8,7 +8,8 @@
  *   errors of the resources, the internal errors, the errors of the pattern
  *   and the exceeded limits).
  * - `INK_NON_PARSER_ERROR_MESSAGES(X)`: the errors that only the other
- *   functions return (the misuses of the API and the errors of the input).
+ *   functions return (the misuses of the API, the errors of the matchings
+ *   and the errors of the input).
  * - `INK_WARNING_MESSAGES(X)`: the warnings.
  *
  * Each calls `X(code, message)` for each of them. `nk_error_message` and
@@ -114,6 +115,11 @@
   X(NK_ERR_INVALID_CASE_MAP_LOCALE, "invalid locale for this case mapping")                                  \
   X(NK_ERR_INVALID_CASE_FOLD, "invalid mode or locale of case folding")                                      \
   X(NK_ERR_INVALID_NORMALIZATION_FORM, "invalid normalization form")                                         \
+  /* The matching: */                                                                                        \
+  X(NK_ERR_MATCH_STACK_LIMIT_EXCEEDED, "the matching used more stack than its limit")                        \
+  X(NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED, "the matching used more memo table than its limit")                    \
+  X(NK_ERR_MATCH_TIMEOUT, "the matching ran longer than its timeout")                                        \
+  X(NK_ERR_MATCH_INTERRUPTED, "the matching was interrupted")                                                \
   /* The input: */                                                                                           \
   X(NK_ERR_INVALID_BYTE_SEQUENCE, "invalid byte sequence")                                                   \
   X(NK_ERR_UNSUPPORTED_ENCODING, "the operation is not available for the encoding")                          \

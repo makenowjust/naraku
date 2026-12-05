@@ -21,7 +21,7 @@ extern "C" {
  *
  * | Range   | Category                 | Whose error                                     |
  * |---------|--------------------------|-------------------------------------------------|
- * | 1..99   | `NK_ERROR_CATEGORY_RESOURCE` | no memory, or data not available            |
+ * | 1..99   | `NK_ERROR_CATEGORY_RESOURCE` | no memory, data not available, or the host stopped the operation |
  * | 100..199| `NK_ERROR_CATEGORY_INTERNAL` | a bug of Naraku                             |
  * | 200..299| `NK_ERROR_CATEGORY_API_MISUSE` | the caller (a bad argument)               |
  * | 300..699| `NK_ERROR_CATEGORY_PATTERN` | the pattern                                  |
@@ -48,6 +48,8 @@ typedef enum nk_error {
 
   /** Memory cannot be allocated: the allocator fails, or the size overflows `size_t`. */
   NK_ERR_MEMORY_ALLOCATION_FAILED = 1,
+  /** The interrupt check of the host stopped a matching. */
+  NK_ERR_MATCH_INTERRUPTED = 2,
 
   // ============================================================================
   //
@@ -325,6 +327,15 @@ typedef enum nk_error {
   NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED = 705,
   /** Parsing would use more stack than `max_stack_size` of the limits. */
   NK_ERR_STACK_LIMIT_EXCEEDED = 706,
+  /** A matching would make its stacks larger than `max_match_stack_size` of the limits. */
+  NK_ERR_MATCH_STACK_LIMIT_EXCEEDED = 707,
+  /**
+   * A matching that keeps its memo table to take a linear time would make
+   * it larger than `max_memo_table_size` of the limits.
+   */
+  NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED = 708,
+  /** A matching ran longer than `match_timeout_ns` of the limits, by the clock of the host. */
+  NK_ERR_MATCH_TIMEOUT = 709,
 
   // ============================================================================
   //
@@ -363,7 +374,7 @@ typedef enum nk_error {
 typedef enum {
   /** `NK_SUCCESS` (0). */
   NK_ERROR_CATEGORY_SUCCESS = 0,
-  /** 1..99: no memory, or data not available. */
+  /** 1..99: no memory, data not available, or the host stopped the operation. */
   NK_ERROR_CATEGORY_RESOURCE,
   /** 100..199: a bug of Naraku. */
   NK_ERROR_CATEGORY_INTERNAL,
