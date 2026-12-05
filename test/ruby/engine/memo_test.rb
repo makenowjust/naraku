@@ -189,12 +189,14 @@ class EngineMemoTest < Minitest::Test
   # The number of the iterations of a repetition with a large upper bound is
   # the iterations left, recorded as the most of them with which the
   # matching failed: the keys of a position are few, and the program keeps
-  # the memo table.
+  # the memo table. (With `:auto`, the matching without it may take the
+  # steps up to their limit first: the countdown counts a key for each
+  # number of the iterations.)
   def test_iterations_left
     VARIANTS.each_value do |optimize|
       regexp = Naraku::Regexp.new('\A(?:a|a){0,100000}b'.b, ENC, optimize:)
       assert_predicate regexp, :linear_time?
-      assert_equal :no_match, search(regexp, 'a' * 20_000, :auto)
+      assert_equal :no_match, search(regexp, 'a' * 20_000, :always)
     end
   end
 
@@ -221,6 +223,25 @@ class EngineMemoTest < Minitest::Test
       regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
       assert_predicate regexp, :linear_time?
       assert_equal :no_match, search(regexp, 'ab' * 100, :auto)
+    end
+  end
+
+  # The countdown before the matching of `:auto` uses the memo table counts a
+  # part of the iterations left as a key for each number of the iterations
+  # below the upper bound, as a part of the number of the iterations is: the
+  # table takes fewer bits for them, but the matching without it may reach a
+  # key with each. `{0,1000}` has a point at its head, and one in its
+  # iteration without the optimizations (which make `a|a` a set); with them,
+  # the first two iterations of `{2,1000}` are points without parts, and the
+  # rest is `{0,998}`. Each `{0,40}` takes 40 keys at its two points.
+  def test_keys_of_the_countdown
+    {
+      '\A(?:a|a){0,1000}b' => [1000, 2000], '\A(?:a|ab){2,1000}c' => [1998, 2000],
+      "#{'(?:a|ab){0,40}(?:b|ba){0,40}' * 3}c" => [480, 480]
+    }.each do |source, keys|
+      VARIANTS.each_value.zip(keys) do |optimize, expected|
+        assert_equal expected, Naraku::Regexp.new(source.b, ENC, optimize:).program.memo_countdown_keys, source
+      end
     end
   end
 

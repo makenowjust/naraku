@@ -555,6 +555,14 @@ static VALUE program_linear_time_p(VALUE self) {
   return ink_program_linear_time(program_get(self)->prog) ? Qtrue : Qfalse;
 }
 
+// `Naraku::Program#memo_countdown_keys`: the keys of each position that the
+// countdown of `:auto` counts before the matchings use the memo table (for
+// the tests).
+/* :nodoc: */
+static VALUE program_memo_countdown_keys(VALUE self) {
+  return SIZET2NUM(program_get(self)->prog->memo_countdown_keys);
+}
+
 static VALUE program_encoding(VALUE self) {
   return program_get(self)->enc;
 }
@@ -603,6 +611,7 @@ void Init_naraku_engine(void) {
   rb_define_method(naraku_cProgram, "dfa?", program_dfa_p, 0);
   rb_define_method(naraku_cProgram, "num_captures", program_num_captures, 0);
   rb_define_method(naraku_cProgram, "linear_time?", program_linear_time_p, 0);
+  rb_define_method(naraku_cProgram, "memo_countdown_keys", program_memo_countdown_keys, 0);
   rb_define_method(naraku_cProgram, "encoding", program_encoding, 0);
   rb_define_const(naraku_cProgram, "INSNS", insns_table());
   /* :nodoc: */

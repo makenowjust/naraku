@@ -540,6 +540,15 @@ typedef struct ink_program {
    * each value of their groups.
    */
   size_t memo_all_keys;
+  /**
+   * The number of the keys that the countdown of `INK_MEMO_AUTO` counts for
+   * each position (up to `SIZE_MAX`): those of `memo_all_keys`, with a part
+   * of the iterations left as a key for each number of the iterations below
+   * the upper bound, as a part of the number of the iterations
+   * (`INK_MEMO_COUNT`) is. The matching without the memo table may reach a
+   * key with each of them, and the table takes fewer bits for them.
+   */
+  size_t memo_countdown_keys;
   /** Whether an instruction reads the groups set at a depth of the calls. */
   bool has_levels;
   /** Whether an instruction reads where the matching began (`\G`). */
@@ -673,7 +682,7 @@ typedef enum {
    * After a search (or a matching from one position, with the searches again
    * after it) reached the instructions that may be memo points (where it
    * pushes choices) more times than the keys of the memo points for the
-   * positions of the string: the
+   * positions of the string (`memo_countdown_keys` of the program): the
    * memo table is for the matchings that the backtracks make slower than
    * linear, and takes time.
    */

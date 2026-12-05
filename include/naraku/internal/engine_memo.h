@@ -100,7 +100,7 @@ static inline void ink_memo_begin_search(
     }
   } else {
     ink_memo_clear(state);
-    size_t keys = prog->memo_all_keys;
+    size_t keys = prog->memo_countdown_keys;
     state->memo.countdown = keys == 0 || len >= SIZE_MAX / keys ? SIZE_MAX : (len + 1) * keys;
   }
   state->memo.prog = prog;

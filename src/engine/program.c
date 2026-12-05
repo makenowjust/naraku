@@ -488,15 +488,17 @@ static bool program_valid(const ink_program_t* prog) {
 // recorded), and the number of the keys of all the points is at most
 // `INK_MEMO_MAX_KEYS`. Sets `memo_of_pc`, the first key, the bits of the
 // values and the number of the groups of each point, the strides of the
-// parts and the number of the keys in the bits (the keys of the points with
-// groups come after them).
+// parts, the number of the keys in the bits (the keys of the points with
+// groups come after them), and that of the countdown.
 static bool memo_points_valid(ink_program_t* prog) {
   for (size_t pc = 0; pc < prog->num_insns; pc++) {
     prog->memo_of_pc[pc] = INK_NO_MEMO;
   }
-  // The keys of all the points, and of those in the bits.
+  // The keys of all the points, and of those in the bits, and those of the
+  // countdown (up to `SIZE_MAX`).
   size_t keys = 0;
   size_t bits_keys = 0;
+  size_t countdown_keys = 0;
   for (size_t m = 0; m < prog->num_memo_points; m++) {
     const ink_memo_point_t* point = &prog->memo_points[m];
     if (point->pc >= prog->num_insns || prog->memo_of_pc[point->pc] != INK_NO_MEMO) {
@@ -620,6 +622,13 @@ static bool memo_points_valid(ink_program_t* prog) {
     if (stride > INK_MEMO_MAX_KEYS / (empty + 1) || stride * (empty + 1) > INK_MEMO_MAX_KEYS / words) {
       return false;
     }
+    // For the countdown, a part of the iterations left is a key for each
+    // number below the upper bound, as a part of the number of the
+    // iterations is.
+    size_t counted = remaining != NULL ? (size_t)prog->repeats[remaining->index].max : words;
+    size_t point_keys = stride * (empty + 1);
+    point_keys = point_keys > SIZE_MAX / counted ? SIZE_MAX : point_keys * counted;
+    countdown_keys = point_keys > SIZE_MAX - countdown_keys ? SIZE_MAX : countdown_keys + point_keys;
     stride *= (empty + 1) * words;
     if (stride > INK_MEMO_MAX_KEYS - keys) {
       return false;
@@ -641,6 +650,7 @@ static bool memo_points_valid(ink_program_t* prog) {
   }
   prog->memo_keys = bits_keys;
   prog->memo_all_keys = keys;
+  prog->memo_countdown_keys = countdown_keys;
   return true;
 }
 
@@ -791,6 +801,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->memo_strides = (size_t*)(void*)(block + memo_strides_at);
   prog->memo_keys = 0;
   prog->memo_all_keys = 0;
+  prog->memo_countdown_keys = 0;
   prog->size = size;
 
   if (desc->num_insns > 0) {
