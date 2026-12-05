@@ -40,7 +40,7 @@ of the pattern (see `nk_execution_settings_t`).
 Exceeding a limit is an error of its own kind, apart from the errors of the
 pattern, because the limits can be changed.
 
-- `max_interval_bound`: The largest number in a range quantifier (e.g., `a{n,m}`). Switch:
+- `max_interval_bound`: The largest number in an interval (e.g., `a{n,m}`). Switch:
   `(*max_interval_bound=...)`.
 - `max_parse_depth`: The deepest nesting of groups and character classes (e.g., 3 for
   `((a))[[b]]` with `[[b]]` as 2, `(a(?i)b)` as 2: an option without a

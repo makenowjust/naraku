@@ -38,7 +38,7 @@ extern "C" {
 typedef struct {
   // Parsing:
   /**
-   * The largest number in a range quantifier (e.g., `a{n,m}`). Switch:
+   * The largest number in an interval (e.g., `a{n,m}`). Switch:
    * `(*max_interval_bound=...)`.
    */
   uint32_t max_interval_bound;

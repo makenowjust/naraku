@@ -1038,9 +1038,9 @@ class ParserTest < Minitest::Test
     assert_equal :possessive, result[:quantifier_type]
   end
 
-  # Range quantifiers:
+  # Intervals:
 
-  def test_quantifier_range_exact
+  def test_quantifier_interval_exact
     result = parse('a{3}')
     assert_equal :quantifier, result[:type]
     assert_equal 3, result[:min]
@@ -1049,7 +1049,7 @@ class ParserTest < Minitest::Test
     assert_equal :greedy, result[:quantifier_type]
   end
 
-  def test_quantifier_range_min_max
+  def test_quantifier_interval_min_max
     result = parse('a{2,5}')
     assert_equal :quantifier, result[:type]
     assert_equal 2, result[:min]
@@ -1058,7 +1058,7 @@ class ParserTest < Minitest::Test
     assert_equal :greedy, result[:quantifier_type]
   end
 
-  def test_quantifier_range_min_only
+  def test_quantifier_interval_min_only
     result = parse('a{2,}')
     assert_equal :quantifier, result[:type]
     assert_equal 2, result[:min]
@@ -1067,7 +1067,7 @@ class ParserTest < Minitest::Test
     assert_equal :greedy, result[:quantifier_type]
   end
 
-  def test_quantifier_range_max_only
+  def test_quantifier_interval_max_only
     result = parse('a{,5}')
     assert_equal :quantifier, result[:type]
     assert_equal 0, result[:min]
@@ -1076,7 +1076,7 @@ class ParserTest < Minitest::Test
     assert_equal :greedy, result[:quantifier_type]
   end
 
-  def test_quantifier_range_reluctant
+  def test_quantifier_interval_reluctant
     result = parse('a{2,5}?')
     assert_equal :quantifier, result[:type]
     assert_equal 2, result[:min]
@@ -1087,7 +1087,7 @@ class ParserTest < Minitest::Test
 
   # A `+` after an interval repeats the interval again, as in Ruby: it is a
   # possessive mark only under `(*possessive_intervals)`.
-  def test_quantifier_range_plus_repeats
+  def test_quantifier_interval_plus_repeats
     result = parse('a{2,5}+')
     assert_equal :quantifier, result[:type]
     assert_equal 1, result[:min]
@@ -1105,7 +1105,7 @@ class ParserTest < Minitest::Test
     assert_equal :greedy, parse('a{2}++')[:child][:quantifier_type]
   end
 
-  def test_quantifier_range_possessive
+  def test_quantifier_interval_possessive
     [
       parse('a{2,5}+', possessive_intervals: true),
       parse('(*possessive_intervals)a{2,5}+'),
@@ -1125,7 +1125,7 @@ class ParserTest < Minitest::Test
     assert_equal :greedy, parse('(?:(*possessive_intervals)a)a{2,5}+')[:children][1][:quantifier_type]
   end
 
-  def test_quantifier_range_exact_not_reluctant
+  def test_quantifier_interval_exact_not_reluctant
     # `{n}` does not allow reluctant modifier, so `?` becomes a separate quantifier.
     result = parse('a{3}?')
     assert_equal :quantifier, result[:type]
@@ -1139,27 +1139,27 @@ class ParserTest < Minitest::Test
     assert_equal 3, child[:max]
   end
 
-  # Incomplete range quantifiers (treated as literals):
+  # Incomplete intervals (treated as literals):
 
-  def test_incomplete_range_quantifier_brace_only
+  def test_incomplete_interval_brace_only
     result = parse('a{')
     assert_equal :literal, result[:type]
     assert_equal 'a{', result[:buf]
   end
 
-  def test_incomplete_range_quantifier_no_closing_brace
+  def test_incomplete_interval_no_closing_brace
     result = parse('a{3')
     assert_equal :literal, result[:type]
     assert_equal 'a{3', result[:buf]
   end
 
-  def test_incomplete_range_quantifier_comma_no_close
+  def test_incomplete_interval_comma_no_close
     result = parse('a{2,5')
     assert_equal :literal, result[:type]
     assert_equal 'a{2,5', result[:buf]
   end
 
-  def test_incomplete_range_quantifier_with_numbers_out_of_order
+  def test_incomplete_interval_with_numbers_out_of_order
     # Without the closing brace, it is not a quantifier, so the order of the
     # numbers does not matter.
     result = parse('a{2,1x')

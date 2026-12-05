@@ -152,7 +152,7 @@ typedef enum nk_error {
   NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN = 343,
 
   // Errors related to quantifiers (e.g., `*`, `{m,n}`):
-  /** The lower number of a range quantifier is larger than the upper one (e.g., `a{2,1}`). */
+  /** The lower number of an interval is larger than the upper one (e.g., `a{2,1}`). */
   NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER = 350,
   /** A quantifier without an atom before it (e.g., `*a`, `a|*b`, `(?:*a)`). */
   NK_ERR_NOTHING_TO_REPEAT = 351,
@@ -310,7 +310,7 @@ typedef enum nk_error {
   //
   // ============================================================================
 
-  /** A number of a range quantifier is larger than `max_interval_bound` (e.g., `a{99999999999}`). */
+  /** A number of an interval is larger than `max_interval_bound` (e.g., `a{99999999999}`). */
   NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER = 700,
   /** More than 65535 capture groups. */
   NK_ERR_TOO_MANY_CAPTURE_GROUPS = 701,

@@ -157,7 +157,7 @@ the pattern.
 - `NK_ERR_EMPTY_CHAR_PROP_NAME` = 341: No name in the braces (e.g., `\p{}`, `\p{^}`).
 - `NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN` = 342: No property has the name (cf. `NK_ERR_INVALID_CHAR_PROP_NAME` of an input).
 - `NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` = 343: The property cannot be used here (cf. `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` of an input).
-- `NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER` = 350: The lower number of a range quantifier is larger than the upper one (e.g., `a{2,1}`).
+- `NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER` = 350: The lower number of an interval is larger than the upper one (e.g., `a{2,1}`).
 - `NK_ERR_NOTHING_TO_REPEAT` = 351: A quantifier without an atom before it (e.g., `*a`, `a|*b`, `(?:*a)`).
 - `NK_ERR_QUANTIFIED_ASSERTION` = 352: A quantifier on an anchor or a lookaround under `(*strict_assertion_quantifiers)` (e.g., `^*`, `(?=a)*`).
 - `NK_ERR_UNMATCHED_CLOSE_PARENTHESIS` = 360: `)` without a group to close (e.g., `a)`).
@@ -227,7 +227,7 @@ the pattern.
 - `NK_ERR_INVALID_CHAR_NAME_IN_PATTERN` = 452: No character has the name (cf. `NK_ERR_INVALID_CHAR_NAME` of an input).
 - `NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN` = 453: A character of the name has no code in the charset (cf. `NK_ERR_CHAR_NAME_NOT_IN_ENCODING` of an input).
 - `NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN` = 454: The charset has no names of characters (the compat charset of a non-Unicode encoding).
-- `NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER` = 700: A number of a range quantifier is larger than `max_interval_bound` (e.g., `a{99999999999}`).
+- `NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER` = 700: A number of an interval is larger than `max_interval_bound` (e.g., `a{99999999999}`).
 - `NK_ERR_TOO_MANY_CAPTURE_GROUPS` = 701: More than 65535 capture groups.
 - `NK_ERR_TOO_LARGE_CAPTURE_NUMBER` = 702: A number of a reference is larger than 65535, the most capture groups (e.g., `\k<65536>`).
 - `NK_ERR_TOO_LARGE_CAPTURE_DEPTH` = 703: The level of a back reference does not fit `int32_t`: larger than
