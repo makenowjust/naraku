@@ -518,6 +518,7 @@ int main(int argc, char** argv) {
   grapheme_invariants_register(add_case);
   normalization_invariants_register(add_case);
   error_messages_register(add_case);
+  limits_register(add_case);
   case_files_register(add_case);
   case_set_emit(emit);
 

@@ -110,6 +110,7 @@ void string_props_invariants_register(test_add_fn_t add);
 void grapheme_invariants_register(test_add_fn_t add);
 void normalization_invariants_register(test_add_fn_t add);
 void error_messages_register(test_add_fn_t add);
+void limits_register(test_add_fn_t add);
 
 /**
  * Checks that the functions of the grapheme clusters agree on `p[0..n)`

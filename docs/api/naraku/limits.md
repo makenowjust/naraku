@@ -4,7 +4,7 @@
 
 ## `NK_DEFAULT_*`
 
-7 macros without a description.
+11 macros without a description.
 
 ```c
 #define NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION 100000u
@@ -14,6 +14,10 @@
 #define NK_DEFAULT_MAX_PARSE_DEPTH 1000u
 #define NK_DEFAULT_MAX_PARSE_ARENA_SIZE ((size_t)1 << 30)
 #define NK_DEFAULT_MAX_STACK_SIZE SIZE_MAX
+#define NK_DEFAULT_MAX_MATCH_STACK_SIZE ((size_t)64 << 20)
+#define NK_DEFAULT_MAX_MEMO_TABLE_SIZE ((size_t)64 << 20)
+#define NK_DEFAULT_MAX_DFA_CACHE_SIZE ((size_t)2 << 20)
+#define NK_DEFAULT_MATCH_TIMEOUT_NS 0u
 ```
 
 ## `nk_pattern_limits_t`
@@ -31,8 +35,8 @@ typedef struct {
 ```
 
 Structure representing the limits of reading a pattern into a program:
-parsing, and compiling when the compiler is in C. The limits of matchings
-are separate from these.
+parsing, and compiling when the compiler is in C. The limits of the
+matchings are separate from these (`nk_match_limits_t`).
 
 Exceeding a limit is an error of its own kind, apart from the errors of the
 pattern, because the limits can be changed.
@@ -56,9 +60,51 @@ pattern, because the limits can be changed.
 static inline nk_pattern_limits_t nk_pattern_limits_default(void);
 ```
 
-Returns the default limits.
+Returns the default limits of reading a pattern.
+
+## `nk_match_limits_t`
+
+```c
+typedef struct {
+  size_t max_match_stack_size;
+  size_t max_memo_table_size;
+  size_t max_dfa_cache_size;
+  uint64_t match_timeout_ns;
+} nk_match_limits_t;
+```
+
+Structure representing the limits of a matching (a search, or a matching
+from one position).
+
+Exceeding a limit is an error of its own kind (`NK_ERROR_CATEGORY_LIMIT`),
+apart from the errors of the pattern and of the input, because the limits
+can be changed; but a matching that can go on within a limit (see
+`max_memo_table_size` and `max_dfa_cache_size`) does so instead.
+
+- `max_match_stack_size`: The most memory of the stacks of a matching (of the choices to come back
+  to, of the changes to undo, and of the registers), in bytes. A matching
+  that would exceed it stops with an error. `SIZE_MAX` does not check it.
+- `max_memo_table_size`: The most memory of the memo table of a matching (the records of the
+  matchings from the points where it backtracks that failed), in bytes.
+  A matching that must keep its memo table to take a linear time stops
+  with an error if it would exceed this limit; another drops its oldest
+  records. `SIZE_MAX` does not check it.
+- `max_dfa_cache_size`: The most memory of the states of each DFA that a matching builds as it
+  reads the string, in bytes. A matching whose states would exceed it
+  drops them and builds them again, which is not an error.
+- `match_timeout_ns`: The longest time of a matching, in nanoseconds of a monotonic clock that
+  the host gives (Naraku reads no clock of its own): a matching that runs
+  longer stops with an error. 0 (the default) for no timeout.
+
+## `nk_match_limits_default`
+
+```c
+static inline nk_match_limits_t nk_match_limits_default(void);
+```
+
+Returns the default limits of a matching.
 
 ## Declarations without a description
 
-- `NK_DEFAULT_*` (7 macros)
+- `NK_DEFAULT_*` (11 macros)
 
