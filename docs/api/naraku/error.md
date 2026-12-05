@@ -8,6 +8,7 @@
 enum nk_error {
   NK_SUCCESS = 0,
   NK_ERR_MEMORY_ALLOCATION_FAILED = 1,
+  NK_ERR_MATCH_INTERRUPTED = 2,
   NK_ERR_INTERNAL_ERROR = 100,
   NK_ERR_PARSER_BUG = 101,
   NK_ERR_INVALID_CASE_MAP_LOCALE = 200,
@@ -85,6 +86,9 @@ enum nk_error {
   NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED = 704,
   NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED = 705,
   NK_ERR_STACK_LIMIT_EXCEEDED = 706,
+  NK_ERR_MATCH_STACK_LIMIT_EXCEEDED = 707,
+  NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED = 708,
+  NK_ERR_MATCH_TIMEOUT = 709,
   NK_ERR_INVALID_BYTE_SEQUENCE = 800,
   NK_ERR_UNSUPPORTED_ENCODING = 801,
   NK_ERR_INVALID_CHAR_PROP_NAME = 810,
@@ -101,7 +105,7 @@ its category (`nk_error_category`):
 
 | Range   | Category                 | Whose error                                     |
 |---------|--------------------------|-------------------------------------------------|
-| 1..99   | `NK_ERROR_CATEGORY_RESOURCE` | no memory, or data not available            |
+| 1..99   | `NK_ERROR_CATEGORY_RESOURCE` | no memory, data not available, or the host stopped the operation |
 | 100..199| `NK_ERROR_CATEGORY_INTERNAL` | a bug of Naraku                             |
 | 200..299| `NK_ERROR_CATEGORY_API_MISUSE` | the caller (a bad argument)               |
 | 300..699| `NK_ERROR_CATEGORY_PATTERN` | the pattern                                  |
@@ -118,6 +122,7 @@ the pattern.
 
 - `NK_SUCCESS` = 0: No error.
 - `NK_ERR_MEMORY_ALLOCATION_FAILED` = 1: Memory cannot be allocated: the allocator fails, or the size overflows `size_t`.
+- `NK_ERR_MATCH_INTERRUPTED` = 2: The interrupt check of the host stopped a matching.
 - `NK_ERR_INTERNAL_ERROR` = 100: A state that Naraku does not expect (a bug of Naraku).
 - `NK_ERR_PARSER_BUG` = 101: A state that the parser does not expect (a bug of the parser).
 - `NK_ERR_INVALID_CASE_MAP_LOCALE` = 200: The locale of a case mapping is not a value of `nk_case_map_locale_t`.
@@ -230,6 +235,10 @@ the pattern.
 - `NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED` = 704: Groups and character classes are nested deeper than `max_parse_depth`.
 - `NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` = 705: An arena would exceed its size limit (e.g., the parser's arena for a huge pattern).
 - `NK_ERR_STACK_LIMIT_EXCEEDED` = 706: Parsing would use more stack than `max_stack_size` of the limits.
+- `NK_ERR_MATCH_STACK_LIMIT_EXCEEDED` = 707: A matching would make its stacks larger than `max_match_stack_size` of the limits.
+- `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED` = 708: A matching that keeps its memo table to take a linear time would make
+  it larger than `max_memo_table_size` of the limits.
+- `NK_ERR_MATCH_TIMEOUT` = 709: A matching ran longer than `match_timeout_ns` of the limits, by the clock of the host.
 - `NK_ERR_INVALID_BYTE_SEQUENCE` = 800: An invalid byte sequence in a string given to an encoding function.
 - `NK_ERR_UNSUPPORTED_ENCODING` = 801: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
 - `NK_ERR_INVALID_CHAR_PROP_NAME` = 810: No property of the kind looked up has the name (e.g., `nk_prop_lookup` for
@@ -246,6 +255,7 @@ the pattern.
 typedef enum nk_error {
   NK_SUCCESS = 0,
   NK_ERR_MEMORY_ALLOCATION_FAILED = 1,
+  NK_ERR_MATCH_INTERRUPTED = 2,
   NK_ERR_INTERNAL_ERROR = 100,
   NK_ERR_PARSER_BUG = 101,
   NK_ERR_INVALID_CASE_MAP_LOCALE = 200,
@@ -323,6 +333,9 @@ typedef enum nk_error {
   NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED = 704,
   NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED = 705,
   NK_ERR_STACK_LIMIT_EXCEEDED = 706,
+  NK_ERR_MATCH_STACK_LIMIT_EXCEEDED = 707,
+  NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED = 708,
+  NK_ERR_MATCH_TIMEOUT = 709,
   NK_ERR_INVALID_BYTE_SEQUENCE = 800,
   NK_ERR_UNSUPPORTED_ENCODING = 801,
   NK_ERR_INVALID_CHAR_PROP_NAME = 810,
@@ -339,7 +352,7 @@ its category (`nk_error_category`):
 
 | Range   | Category                 | Whose error                                     |
 |---------|--------------------------|-------------------------------------------------|
-| 1..99   | `NK_ERROR_CATEGORY_RESOURCE` | no memory, or data not available            |
+| 1..99   | `NK_ERROR_CATEGORY_RESOURCE` | no memory, data not available, or the host stopped the operation |
 | 100..199| `NK_ERROR_CATEGORY_INTERNAL` | a bug of Naraku                             |
 | 200..299| `NK_ERROR_CATEGORY_API_MISUSE` | the caller (a bad argument)               |
 | 300..699| `NK_ERROR_CATEGORY_PATTERN` | the pattern                                  |
@@ -371,7 +384,7 @@ typedef enum {
 Enumeration of the categories of the errors (see `nk_error_t`).
 
 - `NK_ERROR_CATEGORY_SUCCESS` = 0: `NK_SUCCESS` (0).
-- `NK_ERROR_CATEGORY_RESOURCE` = 1: 1..99: no memory, or data not available.
+- `NK_ERROR_CATEGORY_RESOURCE` = 1: 1..99: no memory, data not available, or the host stopped the operation.
 - `NK_ERROR_CATEGORY_INTERNAL` = 2: 100..199: a bug of Naraku.
 - `NK_ERROR_CATEGORY_API_MISUSE` = 3: 200..299: a misuse of the API by the caller (a bad argument).
 - `NK_ERROR_CATEGORY_PATTERN` = 4: 300..699: an error of the pattern.
