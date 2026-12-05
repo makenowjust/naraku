@@ -911,6 +911,16 @@ class ParserTest < Minitest::Test
     assert_equal 'Lu', parse('\p{\u004c\u0075}')[:name]
     assert_equal 'Lu', parse('\p{\u{4c 75}}')[:name]
     assert_equal 'Lu', parse('\p{\u{4c}u}')[:name]
+
+    # The span of the name as written in the braces (after `^`).
+    result = parse('\p{Lu}')
+    assert_equal [3, 2], [result[:name_offset], result[:name_length]]
+    result = parse('\p{^Lu}')
+    assert_equal [4, 2], [result[:name_offset], result[:name_length]]
+    result = parse('\p{\x4c\x75}')
+    assert_equal ['Lu', 3, 8], [result[:name], result[:name_offset], result[:name_length]]
+    expr = parse('[a\p{Lu}]')[:expr][:children][1]
+    assert_equal [:char_prop, 5, 2], [expr[:type], expr[:name_offset], expr[:name_length]]
   end
 
   # What a name names (or whether it names anything) is not decided by the

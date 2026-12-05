@@ -509,6 +509,8 @@ static VALUE class_expr_to_h(const nk_class_expr_t* expr) {
     case NK_CLASS_EXPR_CHAR_PROP:
       SET(h, "is_positive", NK_RBOOL(expr->data.char_prop.is_positive));
       SET(h, "name", pbuf_to_str(&expr->data.char_prop.name_buf));
+      SET(h, "name_offset", SIZET2NUM(expr->data.char_prop.name_offset));
+      SET(h, "name_length", SIZET2NUM(expr->data.char_prop.name_length));
       break;
     case NK_CLASS_EXPR_CHAR_NAME:
       SET(h, "name", pbuf_to_str(&expr->data.char_name.name_buf));
@@ -588,6 +590,8 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
       SET(h, "string_escapes", NK_RBOOL(node->char_prop.string_escapes));
       SET(h, "is_positive", NK_RBOOL(node->char_prop.is_positive));
       SET(h, "name", pbuf_to_str(&node->char_prop.name_buf));
+      SET(h, "name_offset", SIZET2NUM(node->char_prop.name_offset));
+      SET(h, "name_length", SIZET2NUM(node->char_prop.name_length));
       break;
     case NK_NODE_TYPE_CHAR_NAME:
       set_char_settings(h, &node->char_name.char_settings);
