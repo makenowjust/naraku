@@ -414,6 +414,23 @@ static bool program_valid(const ink_program_t* prog) {
     if ((insn->op == INK_OP_ABSENCE_STEP || insn->op == INK_OP_ABSENCE_STEP_BACK) && pc + 2 >= prog->num_insns) {
       return false;
     }
+    // The cached entry of an absence goes on as the step after it, of the
+    // same absence and X, does (with the step, at the second instruction
+    // after the step).
+    if (insn->op == INK_OP_ABSENCE_BEGIN_CACHED) {
+      if (pc + 3 >= prog->num_insns) {
+        return false;
+      }
+      const ink_insn_t* step = &prog->insns[pc + 1];
+      if (
+        step->op != INK_OP_ABSENCE_STEP ||
+        step->args[INK_ARG_ABSENCE_STEP_ABSENCE] != insn->args[INK_ARG_ABSENCE_BEGIN_CACHED_ABSENCE] ||
+        step->args[INK_ARG_ABSENCE_STEP_BODY] != insn->args[INK_ARG_ABSENCE_BEGIN_CACHED_BODY] ||
+        prog->insns[pc + 2].op != INK_OP_ABSENCE_SHORTER
+      ) {
+        return false;
+      }
+    }
   }
   for (size_t i = 0; i < prog->num_sets; i++) {
     if (!set_valid(&prog->sets[i])) {

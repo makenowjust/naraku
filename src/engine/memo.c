@@ -59,8 +59,10 @@ void ink_memo_clear(ink_matching_state_t* state) {
   }
   state->memo.values_len = 0;
   state->memo.active = false;
+  ink_absence_clear(state);
   state->memo.bytes = state->memo.chunks_cap * sizeof(uint64_t*) + state->memo.slots_cap * sizeof(ink_memo_slot_t) +
-                      state->memo.values_cap * sizeof(size_t) + state->memo.scratch_cap * sizeof(size_t);
+                      state->memo.values_cap * sizeof(size_t) + state->memo.scratch_cap * sizeof(size_t) +
+                      ink_absence_bytes(state);
   state->memo.top = 0;
 }
 
@@ -71,6 +73,7 @@ void ink_memo_free(ink_matching_state_t* state) {
   NARAKU_XFREE_SIZED(state->memo.slots, state->memo.slots_cap * sizeof(ink_memo_slot_t));
   NARAKU_XFREE_SIZED(state->memo.values, state->memo.values_cap * sizeof(size_t));
   NARAKU_XFREE_SIZED(state->memo.scratch, state->memo.scratch_cap * sizeof(size_t));
+  ink_absence_free(state);
 }
 
 nk_error_t ink_memo_start(ink_matching_state_t* state, const ink_program_t* prog, size_t len, bool* on) {

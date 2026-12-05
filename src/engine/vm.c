@@ -109,6 +109,9 @@ enum {
   ABSENCE_NEAREST,
   // The height of the stack of the choices when it was entered.
   ABSENCE_HEIGHT,
+  // Whether the nearest end is found by the earliest ends of the matches of
+  // X kept for the search (`ABSENCE_BEGIN_CACHED`).
+  ABSENCE_CACHED,
   ABSENCE_REGS
 };
 
@@ -1091,9 +1094,22 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     a[ABSENCE_PREV] = pos;
     a[ABSENCE_NEAREST] = INK_UNSET;
     a[ABSENCE_HEIGHT] = ctop;
+    a[ABSENCE_CACHED] = 0;
     PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
     pc = insns + ARG(ABSENCE_BEGIN, BODY);
     DISPATCH();
+  }
+
+  // The same, by the earliest ends of the matches of X kept for the search
+  // if the matchings use the memo table (at `absence_cached`, with the
+  // step).
+  INSN(ABSENCE_BEGIN_CACHED) {
+    size_t* a = &FRAME(absences)[ABSENCE_REGS * ARG(ABSENCE_BEGIN_CACHED, ABSENCE)];
+    PUSH_TRAIL(INK_TRAIL_ABSENCE, ARG(ABSENCE_BEGIN_CACHED, ABSENCE), a[ABSENCE_ENTERED], 0, 0);
+    a[ABSENCE_ENTERED] = pos;
+    a[ABSENCE_CACHED] = st->memo.mode != INK_MEMO_NEVER;
+    pc++;
+    goto absence_cached;
   }
 
   // X matched. A match that ends where X began is the nearest from there:
@@ -1118,12 +1134,13 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   // if a match from it may end nearer. Otherwise, the ranges that contain no
   // match end before the nearest end (`end` the longest one): it fails if
   // the nearest end is where the operator was entered.
-#define ABSENCE_STEP_INSN(NAME, MORE, NEXT_POS, NEARER)              \
+#define ABSENCE_STEP_INSN(NAME, MORE, NEXT_POS, NEARER, CACHED)      \
   INSN(NAME) {                                                       \
     STEP();                                                          \
     size_t* a = &FRAME(absences)[ABSENCE_REGS * ARG(NAME, ABSENCE)]; \
     size_t from = a[ABSENCE_FROM];                                   \
     size_t nearest = a[ABSENCE_NEAREST];                             \
+    CACHED                                                           \
     if (nearest != from && (MORE)) {                                 \
       size_t next = (NEXT_POS);                                      \
       if (nearest == INK_UNSET || (NEARER)) {                        \
@@ -1150,14 +1167,72 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     DISPATCH();                                                      \
   }
 
-  ABSENCE_STEP_INSN(ABSENCE_STEP, from < len, ink_char_end(s, ascii, str, len, from), next < nearest)
+  // With the cache, the earliest end from the position is recorded, and
+  // the step goes on at `absence_cached`.
+  ABSENCE_STEP_INSN(
+    ABSENCE_STEP,
+    from < len,
+    ink_char_end(s, ascii, str, len, from),
+    next < nearest,
+    if (a[ABSENCE_CACHED]) {
+      size_t after = from < len ? ink_char_end(s, ascii, str, len, from) : len + 1;
+      if ((err = ink_absence_record(st, prog, ARG(ABSENCE_STEP, ABSENCE), from, nearest, after)) != NK_SUCCESS) {
+        goto error;
+      }
+      goto absence_cached;
+    }
+  )
   ABSENCE_STEP_INSN(
     ABSENCE_STEP_BACK,
     from > 0 && from <= len,
     nk_scheme_char_head_inline(s, str, len, from - 1),
-    next > nearest
+    next > nearest,
   )
 #undef ABSENCE_STEP_INSN
+
+  // The absence operator of the step at `pc`, entered at `ABSENCE_ENTERED`:
+  // reads X from where the cache says (or from the position where it was
+  // entered, without the cache), with a choice of the step; or goes on as
+  // the step does with the nearest end from the cache.
+absence_cached:
+  {
+    uint32_t k = ARG(ABSENCE_STEP, ABSENCE);
+    size_t* a = &FRAME(absences)[ABSENCE_REGS * k];
+    size_t entered = a[ABSENCE_ENTERED];
+    size_t at = entered;
+    size_t nearest = INK_UNSET;
+    ink_absence_result_t found = INK_ABSENCE_OFF;
+    if (a[ABSENCE_CACHED]) {
+      found = ink_absence_resolve(st, prog, k, len, entered, &at, &nearest, &err);
+      if (found == INK_ABSENCE_OFF) {
+        if (err != NK_SUCCESS) {
+          goto error;
+        }
+        a[ABSENCE_CACHED] = 0;
+        at = entered;
+      }
+    }
+    if (found != INK_ABSENCE_END) {
+      a[ABSENCE_FROM] = at;
+      a[ABSENCE_PREV] = at;
+      a[ABSENCE_NEAREST] = INK_UNSET;
+      a[ABSENCE_HEIGHT] = ctop;
+      PUSH_CHOICE((uint32_t)(pc - insns), pos);
+      pos = at;
+      pc = insns + ARG(ABSENCE_STEP, BODY);
+      DISPATCH();
+    }
+    if (nearest == entered) {
+      goto fail;
+    }
+    size_t end = nearest == INK_UNSET ? len : ink_absence_last_before(st, k, entered, nearest);
+    if (end != entered) {
+      PUSH_CHOICE((uint32_t)(pc - insns) + 1, end);
+    }
+    pos = end;
+    pc += 2;
+    DISPATCH();
+  }
 
   INSN(ABSENCE_SHORTER) {
     size_t entered = FRAME(absences)[ABSENCE_REGS * ARG(ABSENCE_SHORTER, ABSENCE) + ABSENCE_ENTERED];

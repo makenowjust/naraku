@@ -216,9 +216,20 @@ module EngineInsns
     #
     # X is read from each position in turn, every way it may match (each
     # match of X fails, to try the next way), to find the nearest end.
+    #
+    # With the memo table, ABSENCE_BEGIN_CACHED takes the nearest end from
+    # the earliest ends of the matches of X from the positions, which the
+    # matching keeps for the search (see src/engine/absence.c): the step
+    # reads X from a position only where it is not known. Its X reads no
+    # group set out of it, makes no call, and is not in a subroutine, so that
+    # the earliest end from a position depends on nothing else.
     insn(:absence_begin, { absence: :absence, body: :label },
          'Enters an absence operator: records the position, pushes a choice of the next instruction (the step), ' \
          'and reads X from the position at `body`.'),
+    insn(:absence_begin_cached, { absence: :absence, body: :label },
+         'Enters an absence operator as ABSENCE_BEGIN does, or by the earliest ends of the matches of X kept for ' \
+         'the search, with the memo table: reads X at `body` from the positions where they are not known (with ' \
+         'a choice of the step), then goes on as the step does.'),
     insn(:absence_matched, { absence: :absence },
          'X matched: records the end if it is the nearest, and fails. If it is where X began, X is not read ' \
          'from there any more.'),

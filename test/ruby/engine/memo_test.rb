@@ -61,6 +61,19 @@ class EngineMemoTest < Minitest::Test
     '\A(?:\g<x>|a)*c(?<x>a|ab){0}',
     '\A(?=(?:\g<x>)*b)(?<x>a|a){0}',
     '(?<x>a|b)(?:c|d)*\g<x>\k<x>',
+    # Absence operators, whose nearest ends are by the cache with the memo
+    # table: entered at later and at earlier positions.
+    '(?~ab)c',
+    '\A(?:a|b)*(?~ab)c',
+    '\A(?:a|b)*?(?~ba)d',
+    '(?~ab)b|(?~ba)c',
+    'x?(?~ab|a)b',
+    '(?:(?~ab)b)*c',
+    '(?~(?:a|b)c)d',
+    '(?~a(?~b)c)d',
+    '(?<=(?~ab))c',
+    '(?~)',
+    '(?~a*)b',
   ].freeze
 
   STRINGS = ['', 'a', 'ab', 'aa', 'abc', 'abcd', 'aab', 'aaab', 'aaaa', 'aaaac', 'aaaaab', 'xxxxz', 'xxyxz', 'abcabcd',
@@ -149,6 +162,14 @@ class EngineMemoTest < Minitest::Test
   def test_exponential_with_calls
     regexp = Naraku::Regexp.new('\A(?:\g<x>)*b(?<x>a|a){0}'.b, ENC)
     assert_equal :no_match, search(regexp, 'a' * 200, :auto)
+  end
+
+  # Without the memo table, each try reads X from each position to the end
+  # (the atomic group takes the longest range only), beyond the limit of the
+  # steps.
+  def test_absence_by_the_cache
+    regexp = Naraku::Regexp.new('(?>(?~abc))[ax]'.b, ENC)
+    assert_equal :no_match, search(regexp, 'a' * 20_000, :auto)
   end
 
   def test_linear_time_by_the_keys_of_a_position

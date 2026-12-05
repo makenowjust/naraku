@@ -243,48 +243,54 @@ typedef enum {
   // operator: records the position, pushes a choice of the next instruction
   // (the step), and reads X from the position at `body`.
   INK_OP_ABSENCE_BEGIN = 55,
+  // ABSENCE_BEGIN_CACHED absence (absence), body (label): Enters an absence
+  // operator as ABSENCE_BEGIN does, or by the earliest ends of the matches
+  // of X kept for the search, with the memo table: reads X at `body` from
+  // the positions where they are not known (with a choice of the step), then
+  // goes on as the step does.
+  INK_OP_ABSENCE_BEGIN_CACHED = 56,
   // ABSENCE_MATCHED absence (absence): X matched: records the end if it is
   // the nearest, and fails. If it is where X began, X is not read from there
   // any more.
-  INK_OP_ABSENCE_MATCHED = 56,
+  INK_OP_ABSENCE_MATCHED = 57,
   // ABSENCE_MATCHED_BACK absence (absence): The same as ABSENCE_MATCHED, X
   // read backward.
-  INK_OP_ABSENCE_MATCHED_BACK = 57,
+  INK_OP_ABSENCE_MATCHED_BACK = 58,
   // ABSENCE_STEP absence (absence), body (label): X was read every way from
   // a position: reads it from the next position at `body` (with a choice of
   // this instruction) if a match from there may end nearer. Otherwise, moves
   // to the end of the longest range that contains no match, pushes a choice
   // of the next instruction for the shorter ones, and goes on at the second
   // instruction after; fails if there is none.
-  INK_OP_ABSENCE_STEP = 58,
+  INK_OP_ABSENCE_STEP = 59,
   // ABSENCE_STEP_BACK absence (absence), body (label): The same as
   // ABSENCE_STEP, X read backward.
-  INK_OP_ABSENCE_STEP_BACK = 59,
+  INK_OP_ABSENCE_STEP_BACK = 60,
   // ABSENCE_SHORTER absence (absence): Moves to the end of the range one
   // character shorter, with a choice of this instruction for the next one,
   // if any.
-  INK_OP_ABSENCE_SHORTER = 60,
+  INK_OP_ABSENCE_SHORTER = 61,
   // ABSENCE_SHORTER_BACK absence (absence): The same as ABSENCE_SHORTER, the
   // range read backward.
-  INK_OP_ABSENCE_SHORTER_BACK = 61,
+  INK_OP_ABSENCE_SHORTER_BACK = 62,
   // CALL target (label): Calls the subexpression at `target`: enters the
   // depth one deeper, to return to the next instruction.
-  INK_OP_CALL = 62,
+  INK_OP_CALL = 63,
   // RETURN: Returns from a call: leaves the depth, to the instruction after
   // the call. At the depth 0, fails.
-  INK_OP_RETURN = 63,
+  INK_OP_RETURN = 64,
   // SEARCH_NEXT: The bottom choice of a search: no match from the position;
   // the search goes on from the next character, or ends without a match at
   // the end of the string.
-  INK_OP_SEARCH_NEXT = 64,
+  INK_OP_SEARCH_NEXT = 65,
   // NO_MATCH: The bottom choice of a matching from one position: it ends
   // without a match.
-  INK_OP_NO_MATCH = 65,
+  INK_OP_NO_MATCH = 66,
   // The number of the opcodes of the instructions that a program has (those
   // before).
-  INK_OP_COUNT = 64,
+  INK_OP_COUNT = 65,
   // The number of all the opcodes, with the internal instructions.
-  INK_OP_ALL_COUNT = 66,
+  INK_OP_ALL_COUNT = 67,
 } ink_opcode_t;
 
 // The index of each operand of an instruction, by its name.
@@ -353,6 +359,8 @@ typedef enum {
 #define INK_ARG_NEG_LOOK_END_LOOK 0
 #define INK_ARG_ABSENCE_BEGIN_ABSENCE 0
 #define INK_ARG_ABSENCE_BEGIN_BODY 1
+#define INK_ARG_ABSENCE_BEGIN_CACHED_ABSENCE 0
+#define INK_ARG_ABSENCE_BEGIN_CACHED_BODY 1
 #define INK_ARG_ABSENCE_MATCHED_ABSENCE 0
 #define INK_ARG_ABSENCE_MATCHED_BACK_ABSENCE 0
 #define INK_ARG_ABSENCE_STEP_ABSENCE 0
@@ -421,6 +429,7 @@ typedef enum {
   X(NEG_LOOK_BEGIN, neg_look_begin, 2, INK_OPERAND_LOOK, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
   X(NEG_LOOK_END, neg_look_end, 1, INK_OPERAND_LOOK, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(ABSENCE_BEGIN, absence_begin, 2, INK_OPERAND_ABSENCE, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
+  X(ABSENCE_BEGIN_CACHED, absence_begin_cached, 2, INK_OPERAND_ABSENCE, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
   X(ABSENCE_MATCHED, absence_matched, 1, INK_OPERAND_ABSENCE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(ABSENCE_MATCHED_BACK, absence_matched_back, 1, INK_OPERAND_ABSENCE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(ABSENCE_STEP, absence_step, 2, INK_OPERAND_ABSENCE, INK_OPERAND_LABEL, INK_OPERAND_NONE) \

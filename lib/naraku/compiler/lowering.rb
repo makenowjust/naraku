@@ -41,6 +41,7 @@ module Naraku
         memo_points = MemoPoints.new(ir)
         @memo_parts = memo_points.points
         @memo_backward = memo_points.backward?(@memo_parts)
+        @cached_absences = cached_absences
         # The memo points: `[index of the instruction, block]`.
         @memo = []
         # The instruction at the end of each lookaround.
@@ -88,11 +89,13 @@ module Naraku
       # `linear_time?`) if each instruction that pushes a choice is a memo
       # point, whose keys have no groups, the keys of all the points are at
       # most `max_linear_memo_keys_per_char`, and the pattern has no call,
-      # absence operator, back reference nor condition. A point skipped while
-      # the iteration of a repetition began at the position is reached from
-      # a key of the head of the repetition (after an iteration that was not
-      # empty) a number of times bounded by the pattern: the empty iterations
-      # in a row are.
+      # absence operator, back reference nor condition. (With the cache of an
+      # absence operator, the nearest ends take a linear time in all, but
+      # the ranges from the longest are each tried at each entry.) A point
+      # skipped while the iteration of a repetition began at the position is
+      # reached from a key of the head of the repetition (after an iteration
+      # that was not empty) a number of times bounded by the pattern: the
+      # empty iterations in a row are.
       def memo
         points = []
         parts = []
@@ -123,6 +126,38 @@ module Naraku
         @ir.blocks.none? do |block|
           %i[call absence if_set if_set_level].include?(block.term[0]) ||
             block.ops.any? { it[0].start_with?('back_ref') }
+        end
+      end
+
+      # The absence operators whose nearest ends are found by the earliest
+      # ends of the matches of X from the positions, kept for the search
+      # (`ABSENCE_BEGIN_CACHED`), as the keys of a hash: those read forward,
+      # not in a subroutine, whose X reads no group (by a back reference or a
+      # condition) and makes no call, so that the earliest end from a
+      # position depends on nothing else.
+      def cached_absences
+        forward = {}
+        uncached = {}
+        @ir.blocks.each do |block|
+          term = block.term
+          forward[term[1]] = block.region if term[0] == :absence && !term[2]
+          next unless %i[call if_set if_set_level].include?(term[0]) || block.ops.any? { it[0].start_with?('back_ref') }
+
+          enclosing(block.region) { uncached[it.data] = true if it.kind == :absence }
+        end
+        forward.each_with_object({}) do |(index, region), cached|
+          subroutine = false
+          enclosing(region) { subroutine ||= it.kind == :subroutine }
+          cached[index] = true unless uncached[index] || subroutine
+        end
+      end
+
+      # Yields the region `region` and those that enclose it.
+      def enclosing(region)
+        while region
+          r = @ir.regions[region]
+          yield r
+          region = r.parent
         end
       end
 
@@ -248,7 +283,7 @@ module Naraku
         when :return then emit(:return)
         when :absence
           _, index, backward, body, after = term
-          emit(:absence_begin, index, label(body))
+          emit(@cached_absences.key?(index) ? :absence_begin_cached : :absence_begin, index, label(body))
           emit(backward ? :absence_step_back : :absence_step, index, label(body))
           emit(backward ? :absence_shorter_back : :absence_shorter, index)
           jump(after, block)
