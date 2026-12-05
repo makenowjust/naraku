@@ -34,6 +34,7 @@
 #define MAX_PARSER_PATTERNS 2000
 #define SPEC_DIR "docs/ja/spec"
 #define MAX_SPEC_PATTERN 1024
+#define MAX_SPEC_PARENS 100000
 
 typedef struct {
   uint32_t codes[MAX_CODES];
@@ -466,9 +467,33 @@ static bool append_spec_text(
 }
 
 /**
+ * The width of a placeholder `<PARENS*N>` at `text[i]`, with `N` in
+ * `out_count`; 0 if there is none (or `N` is above `MAX_SPEC_PARENS`).
+ */
+static size_t parens_placeholder_width(const char* text, size_t len, size_t i, size_t* out_count) {
+  static const char prefix[] = "<PARENS*";
+  size_t k = i + sizeof(prefix) - 1;
+  if (k > len || strncmp(text + i, prefix, sizeof(prefix) - 1) != 0) {
+    return 0;
+  }
+  size_t count = 0;
+  size_t digits_begin = k;
+  while (k < len && text[k] >= '0' && text[k] <= '9' && count <= MAX_SPEC_PARENS) {
+    count = count * 10 + (size_t)(text[k] - '0');
+    k++;
+  }
+  if (k == digits_begin || k >= len || text[k] != '>' || count > MAX_SPEC_PARENS) {
+    return 0;
+  }
+  *out_count = count;
+  return k + 1 - i;
+}
+
+/**
  * The bytes of a pattern of a test case, in its encoding: the placeholders
- * `<TAB>`, `<LF>`, `<VT>`, `<FF>` and `<CR>` are those characters, and
- * `<xHH>` is the byte itself. False if a character has no code in the encoding.
+ * `<TAB>`, `<LF>`, `<VT>`, `<FF>` and `<CR>` are those characters, `<xHH>` is
+ * the byte itself, and `<PARENS*N>` is `()` repeated `N` times. False if a
+ * character has no code in the encoding.
  */
 static bool encode_spec_pattern(
   const spec_pattern_t* pattern,
@@ -488,6 +513,8 @@ static bool encode_spec_pattern(
     size_t width = 0;
     char c = 0;
     bool is_byte = false;
+    bool is_parens = false;
+    size_t parens_count = 0;
     if (text[i] == '<') {
       if (
         i + 5 <= pattern->len && text[i + 1] == 'x' && hex_value(text[i + 2]) >= 0 && hex_value(text[i + 3]) >= 0 &&
@@ -504,6 +531,10 @@ static bool encode_spec_pattern(
           c = placeholders[k].c;
         }
       }
+      if (width == 0) {
+        width = parens_placeholder_width(text, pattern->len, i, &parens_count);
+        is_parens = width > 0;
+      }
     }
     if (width == 0) {
       i++;
@@ -514,6 +545,12 @@ static bool encode_spec_pattern(
     }
     if (is_byte) {
       test_buf_append(out, (const uint8_t*)&c, 1);
+    } else if (is_parens) {
+      for (size_t k = 0; k < parens_count; k++) {
+        if (!append_spec_text(enc, script, (const uint8_t*)"()", 2, out)) {
+          return false;
+        }
+      }
     } else if (!append_spec_text(enc, script, (const uint8_t*)&c, 1, out)) {
       return false;
     }

@@ -98,11 +98,13 @@ class SpecCasesTest < Minitest::Test
   end
 
   # The placeholders (`<TAB>`, `<xHH>`, ...) are replaced after the encoding:
-  # `<xHH>` is the byte itself.
+  # `<xHH>` is the byte itself, and `<PARENS*N>` is `()` repeated `N` times.
   def encode_pattern(pattern, script, encoding)
-    pattern.split(/(<(?:TAB|LF|VT|FF|CR|x\h\h)>)/).map do |part|
+    pattern.split(/(<(?:TAB|LF|VT|FF|CR|x\h\h|PARENS\*\d+)>)/).map do |part|
       if (m = part.match(/\A<x(\h\h)>\z/))
         m[1].to_i(16).chr.b
+      elsif (m = part.match(/\A<PARENS\*(\d+)>\z/))
+        transcode('()' * m[1].to_i, script, encoding)
       elsif (m = part.match(/\A<(\w+)>\z/)) && PLACEHOLDERS.key?(m[1])
         transcode(PLACEHOLDERS.fetch(m[1]), script, encoding)
       else
