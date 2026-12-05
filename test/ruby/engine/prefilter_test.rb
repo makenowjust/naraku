@@ -22,6 +22,11 @@ class EnginePrefilterTest < Minitest::Test
     '(?:ab)+c' => 'literal 0 min=3',
     '[ぁ-ん]+' => 'literal 0 min=1',
     'apple|banana|cherry' => 'literals 0 min=5',
+    # Literals of one byte each are searched by the table of the first bytes
+    # if it has at most 3 bytes.
+    '[ab]...' => 'none head min=4',
+    'a|b|c' => 'none head min=1',
+    '[abcd]...' => 'literals 0 min=4',
     '(?i)cat|dog' => 'literals 0 min=3',
     'あい|うえ' => 'literals 0 min=6',
     '^(?:foo|bar)' => 'literals 0 line_head min=3',
@@ -143,6 +148,11 @@ class EnginePrefilterTest < Minitest::Test
     [UTF_8, 'ab|abc|de', ['abc', 'xabde', 'd', "#{'a' * 20}bc"]],
     [UTF_8, '(?:fo|ba)?zz', ['fozz bazz zz', "#{'f' * 20}ozz"]],
     [Naraku::Encoding::SHIFT_JIS, 'ab|cd', ["\x82ab", "\x82\x63d cd", "#{"\x82a" * 10}b ab"]],
+    # Literals of one byte each, by the table of the first bytes or by
+    # Teddy.
+    [UTF_8, '[ab]...', ["#{'-' * 20}b-c-a", "xxab\x80a..", 'ab', "\xE3\x81a..."]],
+    [UTF_8, 'a|b|c', ["#{'-' * 20}c", "\x80b", '']],
+    [UTF_8, '[abcd]...', ["#{'-' * 20}d-c-a", "xxab\x80a..", 'abc']],
     # A loop of characters of one byte right before the needle: a search
     # moves on to the run of the bytes of the loop before the needle that it
     # finds. Several runs and needles, a needle of bytes of the loop, and in
@@ -166,7 +176,7 @@ class EnginePrefilterTest < Minitest::Test
   # byte where it is rare and by the pair where it is common: the first byte
   # rare, common (with pairs that are not the literal in `ld`), common after
   # rare, rare after common, farther than they go by the pair at once, and
-  # at the ends of the string.
+  # at the ends of the string. And literals of one byte each.
   LONG_CASES = [
     [UTF_8, 'needle', [
       "#{"#{'x' * 999}l" * 20}needle",
@@ -175,6 +185,8 @@ class EnginePrefilterTest < Minitest::Test
       "#{'ld' * 300}#{'-' * 20_000}needle#{'x' * 30}needle",
       "needle#{'l' * 20_000}needle",
     ]],
+    [UTF_8, '[ab]...', ["#{'-' * 20_000}a---", 'ab-' * 5000]],
+    [UTF_8, '[abcd]...', ["#{'-' * 20_000}d---", 'cd-' * 5000]],
   ].freeze
 
   def test_prefilters

@@ -20,7 +20,9 @@ module Naraku
     # - if each path reads some known bytes first, only from a position where
     #   one of them begins (a set of literals, `prefix_literals`), if they
     #   rule out more positions than the needle, which is not where the
-    #   matching begins nor at no bounded distance;
+    #   matching begins nor at no bounded distance, and are not literals of
+    #   one byte each that a search finds faster by the table of the first
+    #   bytes below (`few_first_bytes?`);
     # - unless the needle is where the matching begins, only from a position
     #   whose byte (or the end of the string) is in the set of the first bytes
     #   of the pattern (`FirstBytes`), if it is not all of them; and if every
@@ -71,6 +73,10 @@ module Naraku
 
       # The most places on the paths where the literals are looked for.
       MAX_LITERAL_STATES = 4096
+
+      # The most bytes of the table of the first bytes that a search finds by
+      # `memchr` or by SIMD instead of the table.
+      MAX_SEARCHED_BYTES = 3
 
       def initialize(ir, enc, first_bytes)
         @ir = ir
@@ -491,14 +497,26 @@ module Naraku
       # more positions than the needle `best`, or there is none; nil if
       # `best` is where the matching begins, or at no bounded distance (a
       # search finds it first, and tries no position where it is not after).
+      # Nil too for literals of one byte each when the table of the first
+      # bytes has few bytes: a search finds them by the bytes, faster than
+      # Teddy, which takes longer for each literal that it finds.
       def literals_needle(best)
         return nil if best && (best[3].nil? || best[3].zero?)
 
         literals = prefix_literals
         return nil unless literals && literals.size > 1
         return nil if best && literals_value(literals) <= score(best)
+        return nil if literals.all? { it.bytesize == 1 } && few_first_bytes?
 
         [:literals, literals, 0, 0]
+      end
+
+      # Whether the table of the first bytes of the pattern lets at most
+      # `MAX_SEARCHED_BYTES` bytes through, which a search finds by `memchr`
+      # or by SIMD (`prefilter_bytes` of the program).
+      def few_first_bytes?
+        table = head_table
+        !table.nil? && 256.times.count { table.getbyte(it) != 0 } <= MAX_SEARCHED_BYTES
       end
 
       # How many positions a set of literals at the position rules out (a

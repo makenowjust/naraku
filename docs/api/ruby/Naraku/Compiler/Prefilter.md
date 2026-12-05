@@ -22,7 +22,9 @@ to a match (`Lengths`):
 - if each path reads some known bytes first, only from a position where
   one of them begins (a set of literals, `prefix_literals`), if they
   rule out more positions than the needle, which is not where the
-  matching begins nor at no bounded distance;
+  matching begins nor at no bounded distance, and are not literals of
+  one byte each that a search finds faster by the table of the first
+  bytes below (`few_first_bytes?`);
 - unless the needle is where the matching begins, only from a position
   whose byte (or the end of the string) is in the set of the first bytes
   of the pattern (`FirstBytes`), if it is not all of them; and if every
@@ -83,6 +85,17 @@ MAX_LITERAL_STATES = 4096
 ```
 
 The most places on the paths where the literals are looked for.
+
+Defined in `lib/naraku/compiler/prefilter.rb`.
+
+### `MAX_SEARCHED_BYTES`
+
+```ruby
+MAX_SEARCHED_BYTES = 3
+```
+
+The most bytes of the table of the first bytes that a search finds by
+`memchr` or by SIMD instead of the table.
 
 Defined in `lib/naraku/compiler/prefilter.rb`.
 
