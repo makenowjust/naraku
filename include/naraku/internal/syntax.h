@@ -32,9 +32,13 @@ static inline uintptr_t ink_stack_address(void) {
 #endif
 }
 
-/** Sets the stack base of `parser` to here, at the beginning of parsing, unless it has one. */
+/**
+ * Sets the stack base of `parser` to here, at the beginning of parsing, unless
+ * it has one: also without a limit of the stack, which the head of the pattern
+ * may write.
+ */
 static inline void ink_stack_base_init(nk_parser_t* parser) {
-  if (parser->stack_base == 0 && parser->limits.max_stack_size != SIZE_MAX) {
+  if (parser->stack_base == 0) {
     parser->stack_base = ink_stack_address();
   }
 }
@@ -92,6 +96,14 @@ nk_error_t ink_parser_add_warning(nk_parser_t* parser, nk_warning_t warning, siz
  * Appends an error to the errors of `parser` (when it recovers from them).
  */
 nk_error_t ink_parser_add_error(nk_parser_t* parser, nk_error_t error, size_t offset, size_t length);
+
+/**
+ * Writes the setting `setting` into the execution settings of `parser`: a
+ * limit of `value` (within the type of its field), which lowers the limit of
+ * parsing of `parser` (with the size limit of the arena) to `value` if it is
+ * one and is smaller, or a setting without a value (`value` is not read).
+ */
+void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t setting, uint64_t value);
 
 // ==========================================================================
 //

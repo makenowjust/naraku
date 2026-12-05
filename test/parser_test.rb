@@ -129,9 +129,6 @@ class ParserTest < Minitest::Test
 
   def test_parser_default_limit_constants
     assert_equal 100_000, Naraku::Parser::DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION
-    assert_equal 10_000_000, Naraku::Parser::DEFAULT_MAX_CAPTURE_NUM
-    assert_equal 10_000_000, Naraku::Parser::DEFAULT_BACK_REF_MAX_NUM
-    assert_equal 1_000, Naraku::Parser::DEFAULT_MAX_CAPTURE_DEPTH
     assert_equal 1_000, Naraku::Parser::DEFAULT_MAX_PARSE_DEPTH
   end
 
@@ -1698,12 +1695,15 @@ class ParserTest < Minitest::Test
     assert_equal true, parse('(?x: (?#c) (*class_sets) [a])')[:child][:class_sets]
   end
 
+  MISPLACED_SWITCH = 'misplaced switch: a feature switch goes at the head of the pattern or a group; ' \
+                     'a limit or a `(**name)` setting only at the head of the whole pattern'
+
   def test_error_misplaced_switch
-    assert_parse_error('a(*class_sets)', 'switch not at the head of the pattern or a group', offset: 1, length: 13)
-    assert_parse_error('(?:b|(*class_sets)c)', 'switch not at the head of the pattern or a group', offset: 5, length: 13)
-    assert_parse_error('b|(*class_sets)c', 'switch not at the head of the pattern or a group', offset: 2, length: 13)
-    assert_parse_error('(?i)(*class_sets)a', 'switch not at the head of the pattern or a group', offset: 4, length: 13)
-    assert_parse_error('(x)(?(1)a|(*class_sets)b)', 'switch not at the head of the pattern or a group', offset: 10, length: 13)
+    assert_parse_error('a(*class_sets)', MISPLACED_SWITCH, offset: 1, length: 13)
+    assert_parse_error('(?:b|(*class_sets)c)', MISPLACED_SWITCH, offset: 5, length: 13)
+    assert_parse_error('b|(*class_sets)c', MISPLACED_SWITCH, offset: 2, length: 13)
+    assert_parse_error('(?i)(*class_sets)a', MISPLACED_SWITCH, offset: 4, length: 13)
+    assert_parse_error('(x)(?(1)a|(*class_sets)b)', MISPLACED_SWITCH, offset: 10, length: 13)
   end
 
   def test_space_inside_switch_open_is_not_a_switch
@@ -1727,6 +1727,340 @@ class ParserTest < Minitest::Test
   def test_error_unterminated_switch
     assert_parse_error('(*class_sets', 'unterminated switch', offset: 0, length: 2)
     assert_parse_error('(*', 'unterminated switch', offset: 0, length: 2)
+  end
+
+  # ========================================================================
+  #
+  # Execution settings:
+  #
+  # ========================================================================
+
+  # The limits of reading a pattern and of the matchings, whose switches have
+  # the names of their fields (but `(*timeout=...)` of `match_timeout_ns`):
+  # the switches of the specification, `(*name=...)`, and the settings of the
+  # implementation, `(**name=...)`; and the settings of the implementation
+  # without a value.
+  UINT32_LIMITS = %i[range_quantifier_max_repetition max_parse_depth].freeze
+  SIZE_LIMITS = %i[max_parse_arena_size max_stack_size max_match_stack_size max_memo_table_size
+                   max_dfa_cache_size].freeze
+  IMPLEMENTATION_FLAGS = %i[no_backtrack enforce_memoizable].freeze
+  UINT32_MAX = (1 << 32) - 1
+  SIZE_MAX = (1 << (8 * [0].pack('J').bytesize)) - 1
+
+  # The switch of the limit `field` of `value`.
+  def limit_switch(field, value)
+    SIZE_LIMITS.include?(field) ? "(**#{field}=#{value})" : "(*#{field}=#{value})"
+  end
+
+  # The execution settings written at the head of `pattern` (by the names of
+  # the fields). Also checks that the light parser decides the same.
+  def execution_settings_of(pattern, **)
+    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern, **)
+    parser.parse
+    assert_light_parser_agrees(pattern, **)
+    parser.execution_settings
+  end
+
+  def test_setting_switches_are_recorded
+    assert_equal({}, execution_settings_of('a'))
+    assert_equal({}, execution_settings_of('(*class_sets)a'))
+    (UINT32_LIMITS + SIZE_LIMITS).each do |field|
+      assert_equal({ field => 123_456 }, execution_settings_of("#{limit_switch(field, 123_456)}a"), field)
+    end
+    assert_equal({ match_timeout_ns: 2_000_000_000 }, execution_settings_of('(*timeout=2)a'))
+    IMPLEMENTATION_FLAGS.each do |name|
+      assert_equal({ name => true }, execution_settings_of("(**#{name})a"), name)
+
+      # All the settings, with one of the flags (they cannot be used together).
+      all = (UINT32_LIMITS + SIZE_LIMITS).to_h { [it, 1_000_000] }.merge(match_timeout_ns: 1_000_000_000)
+      all.merge!(name => true, memo_table_strategy: :keep_all)
+      head = (UINT32_LIMITS + SIZE_LIMITS).map { limit_switch(it, 1_000_000) }.join
+      head += "(**#{name})(**memo_table_strategy=keep_all)"
+      assert_equal all, execution_settings_of("#{head}(*timeout=1)a"), name
+    end
+  end
+
+  # The value is decimal digits; 0 is a limit too (but not for the timeout).
+  def test_limit_switch_values
+    assert_equal({ max_parse_depth: 7 }, execution_settings_of('(*max_parse_depth=007)a'))
+    assert_equal({ max_parse_depth: 0 }, execution_settings_of('(*max_parse_depth=0)ab*'))
+    prefix = '(*max_parse_depth=0)'
+    assert_parse_error("#{prefix}(a)", 'parse depth limit exceeded', offset: prefix.size, length: 1)
+    prefix = '(*range_quantifier_max_repetition=0)'
+    assert_equal({ range_quantifier_max_repetition: 0 }, execution_settings_of("#{prefix}a{0}"))
+    assert_parse_error("#{prefix}a{1}", 'number in quantifier is too large', offset: prefix.size + 2, length: 1)
+    assert_equal({ max_memo_table_size: 0 }, execution_settings_of('(**max_memo_table_size=0)a'))
+  end
+
+  # The values up to the largest of the type of the field.
+  def test_limit_switch_values_within_types
+    UINT32_LIMITS.each do |field|
+      head = "(*#{field}="
+      assert_equal({ field => UINT32_MAX }, execution_settings_of("#{head}#{UINT32_MAX})a"), field)
+      assert_parse_error("#{head}#{UINT32_MAX + 1})a", 'invalid switch value', offset: head.size, length: 10)
+    end
+    SIZE_LIMITS.each do |field|
+      head = "(**#{field}="
+      assert_equal({ field => SIZE_MAX }, execution_settings_of("#{head}#{SIZE_MAX})a"), field)
+      value = (SIZE_MAX + 1).to_s
+      assert_parse_error("#{head}#{value})a", 'invalid switch value', offset: head.size, length: value.size)
+    end
+    # Any number of digits.
+    head = '(*max_parse_depth='
+    assert_parse_error("#{head}#{'9' * 100})a", 'invalid switch value', offset: head.size, length: 100)
+  end
+
+  def test_limit_switches_lower_limits_of_parsing
+    prefix = '(*range_quantifier_max_repetition=10)'
+    assert_equal 10, parse("#{prefix}a{10}")[:min]
+    assert_parse_error("#{prefix}a{11}", 'number in quantifier is too large', offset: prefix.size + 2, length: 2)
+    prefix = '(*max_parse_depth=1)'
+    assert_equal :concat, parse("#{prefix}a(b)")[:type]
+    assert_parse_error("#{prefix}a(b(c))", 'parse depth limit exceeded', offset: prefix.size + 3, length: 1)
+  end
+
+  # The stack counts from where parsing begins, also without a limit of the
+  # host. The light parser makes no tree, which the arena limits.
+  def test_limit_switches_lower_limits_of_stack_and_arena
+    nested = ('(' * 100) + (')' * 100)
+    pattern = "(**max_stack_size=1000)#{nested}"
+    %i[parse parse_light].each do |method|
+      parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern)
+      error = assert_raises(Naraku::ParseError) { parser.public_send(method) }
+      assert_match(/\Astack limit exceeded/, error.message, method)
+      assert_equal '(', pattern.byteslice(error.offset, error.length), method
+    end
+    assert_equal :capture, parse("(**max_stack_size=1000000)#{nested}")[:type]
+
+    alts = "#{'a|' * 1000}a"
+    error = assert_raises(Naraku::ParseError) do
+      Naraku::Parser.new(Naraku::Encoding::UTF_8, "(**max_parse_arena_size=4096)#{alts}").parse
+    end
+    assert_match(/\Amemory limit exceeded/, error.message)
+    assert_equal :alt, parse("(**max_parse_arena_size=1000000)#{alts}")[:type]
+  end
+
+  # A limit switch only lowers the limit of the host: a value larger than the
+  # host's is not an error, and the host's stays.
+  def test_limit_switches_do_not_raise_limits_of_host
+    message = 'parse depth limit exceeded'
+    prefix = '(*max_parse_depth=1)'
+    assert_parse_error("#{prefix}a(b(c))", message, offset: prefix.size + 3, length: 1, max_parse_depth_limit: 5)
+    prefix = '(*max_parse_depth=100)'
+    assert_equal({ max_parse_depth: 100 }, execution_settings_of("#{prefix}a(b)", max_parse_depth_limit: 1))
+    assert_parse_error("#{prefix}a(b(c))", message, offset: prefix.size + 3, length: 1, max_parse_depth_limit: 1)
+
+    prefix = "(*range_quantifier_max_repetition=#{UINT32_MAX})"
+    assert_parse_error("#{prefix}a{100001}", 'number in quantifier is too large', offset: prefix.size + 2, length: 6)
+  end
+
+  # In the switches at the head of the pattern, the switches of the execution
+  # settings and the feature switches are in any order.
+  def test_setting_switches_mixed_with_feature_switches
+    ['(*class_sets)(*max_parse_depth=3)(**no_backtrack)', '(*max_parse_depth=3)(*class_sets)(**no_backtrack)',
+     '(**no_backtrack)(*max_parse_depth=3)(**foo)(*class_sets)'].each do |head|
+      pattern = "#{head}[a]"
+      assert_equal true, parse(pattern)[:class_sets], pattern
+      assert_equal({ max_parse_depth: 3, no_backtrack: true }, execution_settings_of(pattern), pattern)
+    end
+    pattern = "\n  (*max_parse_depth=3)  # comment\n  (**no_backtrack) (*class_sets) [a]\n"
+    settings = { max_parse_depth: 3, no_backtrack: true }
+    assert_equal settings, execution_settings_of(pattern, is_extended_mode: true)
+  end
+
+  # A switch of an execution setting is only at the head of the pattern: not
+  # at the head of a group, where a feature switch can be (also of the group
+  # that Ruby makes of an embedded pattern, `x(?-mix:...)`). So is a setting
+  # of the implementation of an unknown name.
+  def test_error_misplaced_setting_switch
+    ['(*max_parse_depth=10)', '(*timeout=1)', '(**max_memo_table_size=1)', '(**no_backtrack)', '(**foo=1)'].each do |switch|
+      {
+        "a#{switch}" => 1,
+        "a|#{switch}b" => 2,
+        "(?i)#{switch}a" => 4,
+        "(*range_quantifier_max_repetition=10)(?i)#{switch}a" => 41,
+        "(#{switch}a)" => 1,
+        "(?:#{switch}a)" => 3,
+        "(?i:#{switch}a)" => 4,
+        "(?:(*class_sets)#{switch}a)" => 16,
+        "(x)(?(1)#{switch}a)" => 8,
+        "x(?-mix:#{switch}a)" => 8,
+      }.each do |pattern, offset|
+        assert_parse_error(pattern, MISPLACED_SWITCH, offset:, length: switch.size)
+      end
+    end
+  end
+
+  def test_error_duplicate_execution_setting
+    message = 'duplicate execution setting'
+    first = '(*max_parse_depth=1)'
+    assert_parse_error("#{first}(*max_parse_depth=1)a", message, offset: 20, length: 20)
+    assert_parse_error("#{first}(*max_parse_depth=2)a", message, offset: 20, length: 20)
+    assert_parse_error("#{first}(*class_sets)(*max_parse_depth=2)a", message, offset: 33, length: 20)
+    assert_parse_error('(*timeout=1)(*timeout=0.5)a', message, offset: 12, length: 14)
+    assert_parse_error('(**max_memo_table_size=1)(**max_memo_table_size=1)a', message, offset: 25, length: 25)
+    assert_parse_error('(**no_backtrack)(*class_sets)(**no_backtrack)a', message, offset: 29, length: 16)
+    # Each setting once.
+    settings = { max_parse_depth: 1, range_quantifier_max_repetition: 1 }
+    assert_equal settings, execution_settings_of("#{first}(*range_quantifier_max_repetition=1)a")
+    settings = { no_backtrack: true, memo_table_strategy: :none }
+    assert_equal settings, execution_settings_of('(**no_backtrack)(**memo_table_strategy=none)a')
+  end
+
+  # `(**no_backtrack)` and `(**enforce_memoizable)` cannot be used together
+  # (the span is the second one), but each can with the other settings.
+  def test_error_conflicting_execution_settings
+    message = '(**no_backtrack) and (**enforce_memoizable) cannot be used together'
+    assert_parse_error('(**no_backtrack)(**enforce_memoizable)a', message, offset: 16, length: 22)
+    assert_parse_error('(**enforce_memoizable)(**no_backtrack)a', message, offset: 22, length: 16)
+    assert_parse_error('(**no_backtrack)(*class_sets)(**foo)(**enforce_memoizable)[a]', message, offset: 36, length: 22)
+    # Before the errors after it.
+    assert_parse_error('(**no_backtrack)(**enforce_memoizable)(*max_parse_depth=x)a', message, offset: 16, length: 22)
+    assert_parse_error('(**no_backtrack)(**enforce_memoizable)(', message, offset: 16, length: 22)
+    # After the errors before it.
+    message = 'duplicate execution setting'
+    assert_parse_error('(**no_backtrack)(**no_backtrack)(**enforce_memoizable)a', message, offset: 16, length: 16)
+    pattern = '(**no_backtrack)(?:(**enforce_memoizable)a)'
+    assert_parse_error(pattern, MISPLACED_SWITCH, offset: 19, length: 22)
+
+    settings = { enforce_memoizable: true, memo_table_strategy: :none }
+    assert_equal settings, execution_settings_of('(**enforce_memoizable)(**memo_table_strategy=none)a')
+    settings = { enforce_memoizable: true, max_memo_table_size: 0 }
+    assert_equal settings, execution_settings_of('(**max_memo_table_size=0)(**enforce_memoizable)a')
+  end
+
+  def test_error_invalid_limit_switch_value
+    # Without a value, the span is the name.
+    assert_parse_error('(*max_parse_depth)a', 'invalid switch value', offset: 2, length: 15)
+    assert_parse_error('(**max_memo_table_size)a', 'invalid switch value', offset: 3, length: 19)
+    head = '(*max_parse_depth='
+    ['', 'off', 'abc', '-1', '+1', ' 1', '1 ', '1_000', '1,000', '1e3', '0x10', '1.0', '1.', '.5', '１'].each do |value|
+      assert_parse_error("#{head}#{value})a", 'invalid switch value', offset: head.size, length: value.bytesize)
+    end
+    head = '(**max_memo_table_size='
+    ['', 'off', '-1', '1.0', '1MB'].each do |value|
+      assert_parse_error("#{head}#{value})a", 'invalid switch value', offset: head.size, length: value.bytesize)
+    end
+  end
+
+  # A setting of the implementation without a value takes none.
+  def test_error_value_of_implementation_flag
+    IMPLEMENTATION_FLAGS.each do |name|
+      head = "(**#{name}="
+      ['1', '0', 'on', 'off', ''].each do |value|
+        assert_parse_error("#{head}#{value})a", 'invalid switch value', offset: head.size, length: value.bytesize)
+      end
+    end
+  end
+
+  # `(**memo_table_strategy=...)` takes the name of a strategy.
+  def test_memo_table_strategy_setting
+    %i[auto keep_all evict none].each do |strategy|
+      settings = execution_settings_of("(**memo_table_strategy=#{strategy})a")
+      assert_equal({ memo_table_strategy: strategy }, settings, strategy)
+    end
+    assert_parse_error('(**memo_table_strategy)a', 'invalid switch value', offset: 3, length: 19)
+    head = '(**memo_table_strategy='
+    ['', 'off', 'Auto', 'keep-all', 'keep_alll', 'keep_al', 'evict ', '0', 'fast'].each do |value|
+      assert_parse_error("#{head}#{value})a", 'invalid switch value', offset: head.size, length: value.bytesize)
+    end
+    message = 'duplicate execution setting'
+    pattern = '(**memo_table_strategy=none)(**memo_table_strategy=none)a'
+    assert_parse_error(pattern, message, offset: 28, length: 28)
+    message = 'switch in the wrong form: `(*name)` for the specification, `(**name)` for the implementation'
+    assert_parse_error('(*memo_table_strategy=auto)a', message, offset: 2, length: 19)
+    pattern = '(?:(**memo_table_strategy=auto)a)'
+    assert_parse_error(pattern, MISPLACED_SWITCH, offset: 3, length: 28)
+  end
+
+  # `(*timeout=...)` takes seconds, with up to 9 digits after `.`, and writes
+  # them as nanoseconds.
+  def test_timeout_switch_takes_seconds
+    {
+      '1' => 1_000_000_000,
+      '30' => 30_000_000_000,
+      '0.5' => 500_000_000,
+      '1.25' => 1_250_000_000,
+      '00.5' => 500_000_000,
+      '0.000000001' => 1,
+      '0.123456789' => 123_456_789,
+      '1.000000000' => 1_000_000_000,
+      '18446744073.709551615' => (1 << 64) - 1,
+    }.each do |value, nanoseconds|
+      assert_equal({ match_timeout_ns: nanoseconds }, execution_settings_of("(*timeout=#{value})a"), value)
+    end
+  end
+
+  def test_error_invalid_timeout_switch_value
+    assert_parse_error('(*timeout)a', 'invalid switch value', offset: 2, length: 7)
+    head = '(*timeout='
+    # Zero; more than 9 digits after `.`; not a number of digits with one `.`
+    # between digits; more nanoseconds than 64 bits.
+    ['0', '00', '0.0', '0.000000000',
+     '0.0000000001', '1.0000000000', '0.1234567891',
+     '', '.5', '5.', '1.2.3', '-1', '+1', '1e9', '1s', '0x10', ' 1', '1,5', '１',
+     '18446744073.709551616', '18446744074', '9' * 100].each do |value|
+      assert_parse_error("#{head}#{value})a", 'invalid switch value', offset: head.size, length: value.bytesize)
+    end
+    # The name of the field is not a switch.
+    assert_parse_error('(*match_timeout_ns=1)a', 'undefined switch', offset: 2, length: 16)
+  end
+
+  # A name of a switch of the specification written as a setting of the
+  # implementation, or the other way, is an error (the span is the name), so
+  # that a switch of the specification is never ignored.
+  def test_error_wrong_switch_form
+    message = 'switch in the wrong form: `(*name)` for the specification, `(**name)` for the implementation'
+    {
+      '(**max_parse_depth=1)' => [3, 15],
+      '(**max_parse_depth=x)' => [3, 15],
+      '(**range_quantifier_max_repetition=1)' => [3, 31],
+      '(**timeout=1)' => [3, 7],
+      '(**class_sets)' => [3, 10],
+      '(**case_fold=simple)' => [3, 9],
+      '(*max_memo_table_size=1)' => [2, 19],
+      '(*max_stack_size=1)' => [2, 14],
+      '(*no_backtrack)' => [2, 12],
+      '(*enforce_memoizable)' => [2, 18],
+    }.each do |switch, (offset, length)|
+      assert_parse_error("#{switch}a", message, offset:, length:)
+      # The form is checked before the place.
+      assert_parse_error("(?:#{switch}a)", message, offset: offset + 3, length:)
+    end
+  end
+
+  # A setting of the implementation of an unknown name, with any value until
+  # `)`, is ignored with a warning (the span is the switch).
+  def test_warning_for_unknown_implementation_setting
+    ['(**foo)', '(**foo=1)', '(**foo=bar baz)', '(**foo=)', '(**foo==(*)', '(**foo=日本語)', '(**FOO_2)', '(**_)',
+     '(**9)', '(**max_parse_depthx=1)', '(**Max_parse_depth=1)', '(**max_capture_num=1)'].each do |switch|
+      warnings = collect_parse_warnings("#{switch}a")
+      assert_equal [{ message: 'unknown implementation setting ignored', offset: 0, length: switch.bytesize }],
+                   warnings.map { it.slice(:message, :offset, :length) }, switch
+      assert_equal({}, execution_settings_of("#{switch}a"), switch)
+      assert_equal :literal, parse("#{switch}a")[:type], switch
+    end
+    # Each one, also written again.
+    assert_equal 2, collect_parse_warnings('(**foo)(*class_sets)(**foo)a').length
+    assert_equal({ no_backtrack: true }, execution_settings_of('(**foo)(**no_backtrack)(**bar=1)a'))
+    # A switch of the specification of an unknown name is still an error.
+    assert_parse_error('(*foo)a', 'undefined switch', offset: 2, length: 3)
+    assert_parse_error('(*max_capture_num=1)a', 'undefined switch', offset: 2, length: 15)
+    assert_parse_error('(**foo', 'unterminated switch', offset: 0, length: 3)
+    assert_parse_error('(**', 'unterminated switch', offset: 0, length: 3)
+  end
+
+  # The name of a setting of the implementation is ASCII letters, digits and
+  # `_`, at least one. One that is not a name is an error, the same as after
+  # `(*` (the span is the name).
+  def test_error_implementation_setting_without_name
+    ['', '=1', '*foo', '*', 'foo bar', 'fo-o', 'foo.bar=1', '日本語=値', 'ｆｏｏ'].each do |name|
+      length = name[/\A[^=]*/].bytesize
+      assert_parse_error("(*#{name})a", 'undefined switch', offset: 2, length:) unless name.start_with?('*')
+      assert_parse_error("(**#{name})a", 'undefined switch', offset: 3, length:)
+      # Not at the head of the pattern, also an error of the name.
+      assert_parse_error("(?:(**#{name})a)", 'undefined switch', offset: 6, length:)
+    end
   end
 
   def test_undefined_group_option
@@ -2346,26 +2680,45 @@ class ParserTest < Minitest::Test
     assert_parse_error('\k<name-1', 'unterminated group name', offset: 0, length: 3)
   end
 
-  def test_error_capture_depth_too_large
-    assert_parse_error('\k<name+1001>', 'capture depth is too large', offset: 8, length: 4)
-    assert_parse_error('\k<name+3>', 'capture depth is too large', offset: 8, length: 1, max_capture_depth_limit: 2)
-    assert_parse_error('\k<name+99999>', 'capture depth is too large', offset: 8, length: 5)
+  # A level has no bound but its type, `int32_t`.
+  def test_capture_depth_within_its_type
+    {
+      '(?<n>a)\k<n+1001>' => 1001,
+      '(?<n>a)\k<n+2147483647>' => 2_147_483_647,
+      '(?<n>a)\k<n-2147483648>' => -2_147_483_648,
+      '(?<n>a)\k<n+0002147483647>' => 2_147_483_647,
+    }.each do |pattern, depth|
+      assert_equal depth, parse(pattern)[:children][1][:depth], pattern
+    end
+    assert_equal 2_147_483_647, parse('(?<n>a)(?(<n+2147483647>)b)')[:children][1][:depth]
   end
 
+  def test_error_capture_depth_too_large
+    assert_parse_error('\k<name+2147483648>', 'capture depth is too large', offset: 8, length: 10)
+    assert_parse_error('\k<name-2147483649>', 'capture depth is too large', offset: 8, length: 10)
+    assert_parse_error('\k<name+99999999999>', 'capture depth is too large', offset: 8, length: 11)
+    assert_parse_error('(?(<name+2147483648>)a)', 'capture depth is too large', offset: 9, length: 10)
+  end
+
+  # A number in a reference is up to the most capture groups, 65535.
   def test_error_capture_number_too_large
-    assert_parse_error('\k<10000001>', 'capture number is too large', offset: 3, length: 8)
-    assert_parse_error('\g<10000001>', 'capture number is too large', offset: 3, length: 8)
-    assert_parse_error('\k<11>', 'capture number is too large', offset: 3, length: 2, back_ref_max_num_limit: 10)
+    assert_parse_error('\k<65536>', 'capture number is too large', offset: 3, length: 5)
+    assert_parse_error('\g<65536>', 'capture number is too large', offset: 3, length: 5)
     assert_parse_error('\k<99999999999>', 'capture number is too large', offset: 3, length: 11)
+    assert_parse_error('(?(65536)a)', 'capture number is too large', offset: 3, length: 5)
     assert_parse_error('(?(99999999999)a)', 'capture number is too large', offset: 3, length: 11)
+    assert_parse_error('(a)\g<+65535>', 'capture number is too large', offset: 6, length: 6)
   end
 
   def test_error_back_ref_to_group_zero
     assert_parse_error('\k<0>', 'invalid group number', offset: 3, length: 1)
   end
 
-  def test_error_too_many_capture_groups_with_custom_limit
-    assert_parse_error('(a)(b)', 'too many capture groups', offset: 3, length: 1, max_capture_num_limit: 1)
+  # At most 65535 capture groups.
+  def test_error_too_many_capture_groups
+    assert_equal 65_535, parse('()' * 65_535)[:children].length
+    assert_parse_error('()' * 65_536, 'too many capture groups', offset: 2 * 65_535, length: 1)
+    assert_parse_error("#{'(?<n>)' * 65_535}(?<n>)", 'too many capture groups', offset: 6 * 65_535, length: 5)
   end
 
   # The stack is checked at each nesting; where it is exceeded depends on the

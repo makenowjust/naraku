@@ -83,7 +83,7 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
   const nk_encoding_t* enc = naraku_encoding_get(enc_obj);
   StringValue(pattern);
   Check_Type(opts, T_ARRAY);
-  if (RARRAY_LEN(opts) != 20) {
+  if (RARRAY_LEN(opts) != 17) {
     rb_raise(rb_eArgError, "wrong number of parser options");
   }
 
@@ -113,12 +113,9 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
     .possessive_intervals = RTEST(OPT(12)),
     .limits = {
       .range_quantifier_max_repetition = NUM2UINT(OPT(13)),
-      .max_capture_num = NUM2UINT(OPT(14)),
-      .back_ref_max_num = NUM2UINT(OPT(15)),
-      .max_capture_depth = NUM2UINT(OPT(16)),
-      .max_parse_depth = NUM2UINT(OPT(17)),
-      .max_parse_arena_size = NUM2SIZET(OPT(18)),
-      .max_stack_size = NIL_P(OPT(19)) ? SIZE_MAX : NUM2SIZET(OPT(19)),
+      .max_parse_depth = NUM2UINT(OPT(14)),
+      .max_parse_arena_size = NUM2SIZET(OPT(15)),
+      .max_stack_size = NIL_P(OPT(16)) ? SIZE_MAX : NUM2SIZET(OPT(16)),
     },
   };
 #undef OPT
@@ -129,6 +126,58 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
   }
   data->initialized = true;
   return obj;
+}
+
+// The value of `(**memo_table_strategy=...)` as its name (e.g., `:evict`).
+static VALUE memo_table_strategy_to_sym(nk_memo_table_strategy_t strategy) {
+  switch (strategy) {
+    case NK_MEMO_TABLE_STRATEGY_AUTO:
+      return ID2SYM(rb_intern("auto"));
+    case NK_MEMO_TABLE_STRATEGY_KEEP_ALL:
+      return ID2SYM(rb_intern("keep_all"));
+    case NK_MEMO_TABLE_STRATEGY_EVICT:
+      return ID2SYM(rb_intern("evict"));
+    case NK_MEMO_TABLE_STRATEGY_NONE:
+      return ID2SYM(rb_intern("none"));
+  }
+  return Qnil;
+}
+
+// Returns the execution settings written at the head of the pattern, as
+// `{name => value}` of the written ones only, keyed by the names of their
+// fields, `true` for a setting without a value, and the name of the value of
+// `memo_table_strategy` (e.g., `{max_parse_depth: 10, match_timeout_ns:
+// 500000000, no_backtrack: true, memo_table_strategy: :evict}`).
+static VALUE execution_settings_to_h(const nk_parser_t* parser) {
+  const nk_execution_settings_t* settings = nk_parser_execution_settings(parser);
+  const nk_pattern_limits_t* pattern = &settings->pattern_limits;
+  const nk_match_limits_t* match = &settings->match_limits;
+  VALUE h = rb_hash_new();
+#define WRITTEN(bit, field, value)                       \
+  if ((settings->written & (uint32_t)(bit)) != 0) {      \
+    rb_hash_aset(h, ID2SYM(rb_intern(#field)), (value)); \
+  }
+  WRITTEN(
+    NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION,
+    range_quantifier_max_repetition,
+    UINT2NUM(pattern->range_quantifier_max_repetition)
+  )
+  WRITTEN(NK_EXECUTION_SETTING_MAX_PARSE_DEPTH, max_parse_depth, UINT2NUM(pattern->max_parse_depth))
+  WRITTEN(NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE, max_parse_arena_size, SIZET2NUM(pattern->max_parse_arena_size))
+  WRITTEN(NK_EXECUTION_SETTING_MAX_STACK_SIZE, max_stack_size, SIZET2NUM(pattern->max_stack_size))
+  WRITTEN(NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE, max_match_stack_size, SIZET2NUM(match->max_match_stack_size))
+  WRITTEN(NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE, max_memo_table_size, SIZET2NUM(match->max_memo_table_size))
+  WRITTEN(NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE, max_dfa_cache_size, SIZET2NUM(match->max_dfa_cache_size))
+  WRITTEN(NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS, match_timeout_ns, ULL2NUM(match->match_timeout_ns))
+  WRITTEN(NK_EXECUTION_SETTING_NO_BACKTRACK, no_backtrack, Qtrue)
+  WRITTEN(NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE, enforce_memoizable, Qtrue)
+  WRITTEN(
+    NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY,
+    memo_table_strategy,
+    memo_table_strategy_to_sym(settings->match_options.memo_table_strategy)
+  )
+#undef WRITTEN
+  return h;
 }
 
 // Returns `[{warning:, offset:, length:}, ...]`, in the order they are found.
@@ -627,10 +676,11 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
 
 // Parses the pattern and resolves the names and the references in it (once).
 // Returns the tree as Hashes (`nil` without a tree), and sets
-// `@warnings`, and the information of the captures (`@num_capture_groups`,
-// `@has_named_captures`, `@capture_entries`, `@capture_names_map`). Raises
-// `Naraku::ParseError` on an error of either step, with the warnings found
-// until it.
+// `@warnings`, the execution settings written at the head of the pattern
+// (`@execution_settings`), and the information of the captures
+// (`@num_capture_groups`, `@has_named_captures`, `@capture_entries`,
+// `@capture_names_map`). Raises `Naraku::ParseError` on an error of either
+// step, with the warnings found until it.
 static VALUE parser_parse(VALUE self) {
   parser_data_t* data = parser_get(self);
   if (!data->initialized) {
@@ -651,6 +701,7 @@ static VALUE parser_parse(VALUE self) {
     rb_exc_raise(error);
   }
 
+  rb_ivar_set(self, rb_intern("@execution_settings"), execution_settings_to_h(parser));
   rb_ivar_set(self, rb_intern("@num_capture_groups"), UINT2NUM(parser->num_capture_groups));
   rb_ivar_set(self, rb_intern("@has_named_captures"), NK_RBOOL(parser->has_named_captures));
   rb_ivar_set(self, rb_intern("@capture_entries"), capture_entries_to_a(data));
@@ -848,9 +899,6 @@ void Init_naraku_parser(void) {
     "DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION",
     UINT2NUM(NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION)
   );
-  rb_define_const(naraku_cParser, "DEFAULT_MAX_CAPTURE_NUM", UINT2NUM(NK_DEFAULT_MAX_CAPTURE_NUM));
-  rb_define_const(naraku_cParser, "DEFAULT_BACK_REF_MAX_NUM", UINT2NUM(NK_DEFAULT_BACK_REF_MAX_NUM));
-  rb_define_const(naraku_cParser, "DEFAULT_MAX_CAPTURE_DEPTH", UINT2NUM(NK_DEFAULT_MAX_CAPTURE_DEPTH));
   rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_DEPTH", UINT2NUM(NK_DEFAULT_MAX_PARSE_DEPTH));
   rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_ARENA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_PARSE_ARENA_SIZE));
 }

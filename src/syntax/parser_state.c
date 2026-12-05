@@ -1,6 +1,7 @@
 // The state of a parser (`nk_parser_t`), shared by the parser
 // (`nk_parser_parse`) and the light parser (`nk_prism_parse_regexp`): its
-// initialization, its warnings, and its release.
+// initialization, its warnings, the execution settings written at the head of
+// the pattern, and its release.
 
 #include <naraku/syntax.h>
 #include <naraku/internal/arena.h>
@@ -27,6 +28,7 @@ nk_error_t ink_parser_init(
 
   out_parser->limits = options.limits;
   out_parser->stack_base = options.stack_base;
+  out_parser->execution_settings = (nk_execution_settings_t){0};
   ink_arena_init(&out_parser->arena, options.limits.max_parse_arena_size);
 
   out_parser->pattern_bytes = pattern_bytes;
@@ -126,9 +128,71 @@ nk_error_t ink_parser_add_error(nk_parser_t* parser, nk_error_t error, size_t of
   return NK_SUCCESS;
 }
 
+static inline void lower_uint32(uint32_t* limit, uint32_t value) {
+  if (value < *limit) {
+    *limit = value;
+  }
+}
+
+static inline void lower_size(size_t* limit, size_t value) {
+  if (value < *limit) {
+    *limit = value;
+  }
+}
+
+void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t setting, uint64_t value) {
+  nk_execution_settings_t* settings = &parser->execution_settings;
+  nk_pattern_limits_t* written = &settings->pattern_limits;
+  nk_pattern_limits_t* limits = &parser->limits;
+  settings->written |= (uint32_t)setting;
+  switch (setting) {
+    case NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION:
+      written->range_quantifier_max_repetition = (uint32_t)value;
+      lower_uint32(&limits->range_quantifier_max_repetition, (uint32_t)value);
+      break;
+    case NK_EXECUTION_SETTING_MAX_PARSE_DEPTH:
+      written->max_parse_depth = (uint32_t)value;
+      lower_uint32(&limits->max_parse_depth, (uint32_t)value);
+      break;
+    case NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE:
+      written->max_parse_arena_size = (size_t)value;
+      lower_size(&limits->max_parse_arena_size, (size_t)value);
+      lower_size(&parser->arena.size_limit, (size_t)value);
+      break;
+    case NK_EXECUTION_SETTING_MAX_STACK_SIZE:
+      written->max_stack_size = (size_t)value;
+      lower_size(&limits->max_stack_size, (size_t)value);
+      break;
+    // The limits of the matchings are only recorded.
+    case NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE:
+      settings->match_limits.max_match_stack_size = (size_t)value;
+      break;
+    case NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE:
+      settings->match_limits.max_memo_table_size = (size_t)value;
+      break;
+    case NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE:
+      settings->match_limits.max_dfa_cache_size = (size_t)value;
+      break;
+    case NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS:
+      settings->match_limits.match_timeout_ns = value;
+      break;
+    case NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY:
+      settings->match_options.memo_table_strategy = (nk_memo_table_strategy_t)value;
+      break;
+    // The settings without a value are only their bits.
+    case NK_EXECUTION_SETTING_NO_BACKTRACK:
+    case NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE:
+      break;
+  }
+}
+
 const nk_parser_warning_t* nk_parser_warnings(const nk_parser_t* parser, size_t* out_len) {
   *out_len = parser->warnings_len;
   return parser->warnings;
+}
+
+const nk_execution_settings_t* nk_parser_execution_settings(const nk_parser_t* parser) {
+  return &parser->execution_settings;
 }
 
 void nk_parser_free(nk_parser_t* parser) {

@@ -9,7 +9,8 @@
  * - The light parser (`nk_prism_parse_regexp`, with the encoding for prism of
  *   the same name) decides as the parser and the resolution of the references
  *   do: the same error at the same place, the same warnings, and the same
- *   table of the captures (but the limit of the size of the tree).
+ *   table of the captures (but the limits of the size of the tree and of the
+ *   stack).
  *
  * Each pattern is in its own allocation of its exact size, so that a read
  * beyond the end is caught by a checker of memory safety.
@@ -128,6 +129,15 @@ static const char* const FRAGMENTS[] = {
   "(*strict_assertion_quantifiers)",
   "(*character_names)",
   "(*possessive_intervals)",
+  "(*range_quantifier_max_repetition=1)",
+  "(*max_parse_depth=1)",
+  "(*timeout=0.5)",
+  "(**max_memo_table_size=1)",
+  "(**no_backtrack)",
+  "(**enforce_memoizable)",
+  "(**memo_table_strategy=none)",
+  "(**foo=1)",
+  "(**",
   "--",
   "~~",
   "\\N{LATIN SMALL LETTER A}",
@@ -206,7 +216,6 @@ nk_parser_options_t test_parser_options(uint32_t bits) {
   // Small limits sometimes, to reach the errors of the limits.
   if ((bits & 128) != 0) {
     options.limits.max_parse_depth = 2;
-    options.limits.max_capture_depth = 3;
     options.limits.range_quantifier_max_repetition = 5;
     // One chunk of the arena: a large tree fails in the middle of parsing.
     options.limits.max_parse_arena_size = 4096;
@@ -361,6 +370,9 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
   bool compared = false;
   if (full_err == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED || light_err == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED) {
     // The tree is not made by the light parser.
+  } else if (full_err == NK_ERR_STACK_LIMIT_EXCEEDED || light_err == NK_ERR_STACK_LIMIT_EXCEEDED) {
+    // The frames of the two parsers are not of the same size (e.g., under a
+    // limit of the stack written at the head of the pattern).
   } else {
     // The warnings are of the lexer, which reads the same tokens; but the
     // parser may have no room for one in the arena with the tree, and stop at

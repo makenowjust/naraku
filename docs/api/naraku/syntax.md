@@ -625,14 +625,6 @@ struct nk_back_ref_node {
 Structure representing a back reference node in the regex AST (e.g., `\1`,
 `\k<name>`).
 
-## `NK_BACK_REF_DEPTH_NOT_SPECIFIED`
-
-```c
-#define NK_BACK_REF_DEPTH_NOT_SPECIFIED INT32_MAX
-```
-
-A special value indicating that the back reference depth is not specified.
-
 ## `nk_call_target_kind_t`
 
 ```c
@@ -908,6 +900,87 @@ typedef struct {
 Structure representing an error of the parser: its code and its place in
 the pattern (in bytes).
 
+## `nk_execution_setting_t`
+
+```c
+typedef enum {
+  NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION = 1 << 0,
+  NK_EXECUTION_SETTING_MAX_PARSE_DEPTH = 1 << 1,
+  NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS = 1 << 2,
+  NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE = 1 << 3,
+  NK_EXECUTION_SETTING_MAX_STACK_SIZE = 1 << 4,
+  NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE = 1 << 5,
+  NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE = 1 << 6,
+  NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE = 1 << 7,
+  NK_EXECUTION_SETTING_NO_BACKTRACK = 1 << 8,
+  NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE = 1 << 9,
+  NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY = 1 << 10,
+} nk_execution_setting_t;
+```
+
+Enumeration of the execution settings that the switches at the head of a
+pattern write, one bit for each (the bits of `nk_execution_settings_t`'s
+`written`), with the switch that writes it.
+
+A switch of the specification, `(*name=value)`, is one that every engine
+follows. A setting of the implementation, `(**name)` or `(**name=value)`,
+is one of Naraku's engine, which another engine may ignore; Naraku ignores
+one of a name it does not know, with `NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING`.
+The name is ASCII letters, digits and `_`, at least one; without such a name
+(e.g., `(**)`, `(***foo)`), it is `NK_ERR_UNDEFINED_SWITCH`, as after `(*`.
+A name written in the other form is `NK_ERR_WRONG_SWITCH_FORM`.
+
+The value of a limit is decimal digits, in the unit of its field, but the
+one of `(*timeout=...)`, which is seconds with up to 9 digits after `.`.
+
+- `NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION` = 1: `(*range_quantifier_max_repetition=...)`.
+- `NK_EXECUTION_SETTING_MAX_PARSE_DEPTH` = 2: `(*max_parse_depth=...)`.
+- `NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS` = 4: `(*timeout=...)`, in seconds (e.g., `(*timeout=0.5)`), as `match_timeout_ns`.
+- `NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE` = 8: `(**max_parse_arena_size=...)`, a setting of the implementation.
+- `NK_EXECUTION_SETTING_MAX_STACK_SIZE` = 16: `(**max_stack_size=...)`, a setting of the implementation.
+- `NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE` = 32: `(**max_match_stack_size=...)`, a setting of the implementation.
+- `NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE` = 64: `(**max_memo_table_size=...)`, a setting of the implementation.
+- `NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE` = 128: `(**max_dfa_cache_size=...)`, a setting of the implementation.
+- `NK_EXECUTION_SETTING_NO_BACKTRACK` = 256: `(**no_backtrack)`, a setting of the implementation without a value,
+  which the compiler reads.
+- `NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE` = 512: `(**enforce_memoizable)`, a setting of the implementation without a
+  value: the compiler must make the matching linear in time
+  (`Regexp.linear_time?` true) by memoization, or compiling the pattern is
+  an error. Written with `(**no_backtrack)`, it is an error of parsing,
+  `NK_ERR_CONFLICTING_EXECUTION_SETTINGS`.
+- `NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY` = 1024: `(**memo_table_strategy=...)`, a setting of the implementation: `auto`,
+  `keep_all`, `evict` or `none` (`nk_memo_table_strategy_t`).
+
+## `nk_execution_settings_t`
+
+```c
+typedef struct {
+  uint32_t written;
+  nk_pattern_limits_t pattern_limits;
+  nk_match_limits_t match_limits;
+  nk_match_options_t match_options;
+} nk_execution_settings_t;
+```
+
+Structure representing the execution settings written at the head of a
+pattern, by the switches before anything else (e.g.,
+`(*max_parse_depth=10)(*timeout=0.5)(**no_backtrack)`), in any order with
+the other switches there (see `nk_execution_setting_t`). A setting is
+written only if its bit is in `written`; the fields of the others are 0. A
+setting without a value is only its bit.
+
+A limit written there can only lower the limit of the host. The parser
+parses the rest of the pattern with the smaller of each limit of parsing
+and the one of its options. The limits of the matchings are only recorded:
+the compiler takes the smaller of each and the host's (`match_timeout_ns` 0
+of the host is no timeout), and a limit that the host gives to a matching
+takes precedence over both.
+
+- `written`: The settings written, as the bits of `nk_execution_setting_t`.
+- `pattern_limits`: The limits of reading the pattern written (e.g., `(*max_parse_depth=100)`).
+- `match_limits`: The limits of the matchings written (e.g., `(**max_memo_table_size=1048576)`, `(*timeout=0.5)`).
+- `match_options`: The options of the matchings written (e.g., `(**memo_table_strategy=evict)`).
+
 ## `nk_capture_entry_t`
 
 ```c
@@ -957,6 +1030,7 @@ struct nk_parser {
   nk_case_fold_t case_fold;
   nk_pattern_limits_t limits;
   uintptr_t stack_base;
+  nk_execution_settings_t execution_settings;
   nk_arena_t arena;
   const uint8_t* code_escape_brace_bytes;
   const uint8_t* code_escape_brace_bytes_end;
@@ -1074,6 +1148,15 @@ const nk_parser_warning_t* nk_parser_warnings(const nk_parser_t* parser, size_t*
 Returns the warnings found by `nk_parser_parse` and
 `nk_parser_postprocess`, in the order they are found, and stores their
 number in `*out_len`. They live until the parser is freed.
+
+## `nk_parser_execution_settings`
+
+```c
+const nk_execution_settings_t* nk_parser_execution_settings(const nk_parser_t* parser);
+```
+
+Returns the execution settings written at the head of the pattern, read by
+`nk_parser_parse` (none before it). They live until the parser is freed.
 
 ## `nk_parser_free`
 

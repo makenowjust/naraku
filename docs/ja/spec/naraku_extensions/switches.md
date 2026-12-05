@@ -25,6 +25,13 @@ Regexp.new('(*class_sets)a')   # => RegexpError (target of repeat operator is no
 
 - `(*case_fold=値)`、`(*case_fold_locale=値)`: case foldingの種類とロケールを選びます ([`case_fold_switches`](./case_fold_switches.md))。
 
+資源の制限を下げるスイッチも `(*名前=値)` と書きます。
+エンジンごとの設定は、実装の設定 `(**名前)` と書きます。
+どちらもパターン全体の先頭にだけ書けます。
+
+- `(*max_parse_depth=値)`、`(*timeout=値)` など: 資源の制限を下げます ([`execution_settings`](./execution_settings.md))。
+- `(**名前)`、`(**名前=値)`: 実装の設定です。エンジンは知らない名前を、警告を出して無視します ([`execution_settings`](./execution_settings.md))。
+
 ## 理由
 
 いまのRubyと違う挙動のうち、デフォルトで変えられないものを機能ごとに選べるようにするためです。

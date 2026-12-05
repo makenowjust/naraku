@@ -52,7 +52,9 @@ that are not limits (the limits are `nk_match_limits_t`). They are given
 when the pattern is compiled, and kept with it; a matching may be given
 options of its own, which it then uses instead.
 
-- `memo_table_strategy`: The strategy of the memo table of a matching.
+- `memo_table_strategy`: The strategy of the memo table of a matching. Setting of the
+  implementation: `(**memo_table_strategy=...)`, with `auto`, `keep_all`,
+  `evict` or `none`.
 
 ## `nk_match_options_default`
 

@@ -244,19 +244,51 @@ typedef enum nk_error {
   // Errors related to switches (e.g., `(*class_sets)`):
   /** A switch is not closed (e.g., `(*class_sets`). */
   NK_ERR_UNTERMINATED_SWITCH = 440,
-  /** No switch has the name (e.g., `(*foo)`). */
+  /**
+   * No switch has the name (e.g., `(*foo)`, `(*)`), or the name of a setting
+   * of the implementation is not ASCII letters, digits and `_` (e.g., `(**)`,
+   * `(***foo)`, `(**foo-bar)`).
+   */
   NK_ERR_UNDEFINED_SWITCH = 441,
   /**
    * The value of a switch is not one of its values: a boolean switch takes no
-   * value or `off` (e.g., `(*class_sets=on)`), and a switch of the case
-   * folding takes one of its values (e.g., `(*case_fold)`, `(*case_fold=off)`).
+   * value or `off` (e.g., `(*class_sets=on)`), a switch of the case folding
+   * takes one of its values (e.g., `(*case_fold)`, `(*case_fold=off)`), a
+   * limit switch takes decimal digits whose number its limit can hold (e.g.,
+   * `(*max_parse_depth=-1)`, `(*max_parse_depth=4294967296)`),
+   * `(*timeout=...)` takes seconds above 0, with up to 9 digits after `.`
+   * (e.g., `(*timeout=0)`, `(*timeout=0.0000000001)`), a setting of the
+   * implementation without a value takes none (e.g., `(**no_backtrack=1)`),
+   * and `(**memo_table_strategy=...)` takes one of its values (e.g.,
+   * `(**memo_table_strategy=fast)`).
    */
   NK_ERR_INVALID_SWITCH_VALUE = 442,
   /**
    * A switch is not at the head of the pattern or a group (e.g., `a(*class_sets)`,
-   * `a|(*class_sets)b`, `(?i)(*class_sets)a`).
+   * `a|(*class_sets)b`, `(?i)(*class_sets)a`), or a switch of an execution
+   * setting is not at the head of the pattern (e.g., `(?:(*max_parse_depth=1)a)`,
+   * `(?:(**no_backtrack)a)`, also of an unknown name, `(?:(**foo)a)`).
    */
   NK_ERR_MISPLACED_SWITCH = 443,
+  /**
+   * An execution setting is written twice at the head of the pattern (e.g.,
+   * `(*max_parse_depth=1)(*max_parse_depth=2)`, `(**no_backtrack)(**no_backtrack)`).
+   */
+  NK_ERR_DUPLICATE_EXECUTION_SETTING = 444,
+  /**
+   * A switch is written in the form of the other kind: a switch of the
+   * specification as a setting of the implementation (e.g.,
+   * `(**max_parse_depth=1)`, `(**class_sets)`), or a setting of the
+   * implementation as a switch of the specification (e.g.,
+   * `(*max_memo_table_size=1)`, `(*no_backtrack)`).
+   */
+  NK_ERR_WRONG_SWITCH_FORM = 445,
+  /**
+   * Settings that cannot be used together are written at the head of the
+   * pattern: `(**no_backtrack)` and `(**enforce_memoizable)`, as no
+   * backtracking leaves nothing to memoize. The span is the second one.
+   */
+  NK_ERR_CONFLICTING_EXECUTION_SETTINGS = 446,
 
   // Errors related to the names of characters (`\N{...}` under `(*character_names)`):
   /** `\N{...}` is not closed (e.g., `\N{LATIN`). */
@@ -278,11 +310,14 @@ typedef enum nk_error {
 
   /** A number of a range quantifier is larger than `range_quantifier_max_repetition` (e.g., `a{99999999999}`). */
   NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER = 700,
-  /** More capture groups than `max_capture_num`. */
+  /** More than 65535 capture groups. */
   NK_ERR_TOO_MANY_CAPTURE_GROUPS = 701,
-  /** A number of a reference is larger than `back_ref_max_num` (e.g., `\k<99999999999>`). */
+  /** A number of a reference is larger than 65535, the most capture groups (e.g., `\k<65536>`). */
   NK_ERR_TOO_LARGE_CAPTURE_NUMBER = 702,
-  /** The level of a back reference is larger than `max_capture_depth` (e.g., `\k<1+99999999999>`). */
+  /**
+   * The level of a back reference does not fit `int32_t`: larger than
+   * 2147483647 after `+`, or than 2147483648 after `-` (e.g., `\k<1+2147483648>`).
+   */
   NK_ERR_TOO_LARGE_CAPTURE_DEPTH = 703,
   /** Groups and character classes are nested deeper than `max_parse_depth`. */
   NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED = 704,
@@ -394,6 +429,11 @@ typedef enum nk_warning {
    * redundant (e.g., `a?*`, `(?:a?)*` as `a*`, `(?:a+)?` as `a*`).
    */
   NK_WARN_REDUNDANT_NESTED_QUANTIFIER,
+  /**
+   * A setting of the implementation at the head of the pattern that Naraku
+   * does not know, ignored (e.g., `(**foo)`, `(**foo=1)`).
+   */
+  NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING,
 } nk_warning_t;
 
 // ==========================================================================

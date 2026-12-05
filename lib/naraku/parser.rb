@@ -22,9 +22,6 @@ module Naraku
       possessive_intervals = options.include?(:possessive_intervals) ? options[:possessive_intervals] : false
       range_quantifier_max_repetition_limit =
         options.include?(:range_quantifier_max_repetition_limit) ? options[:range_quantifier_max_repetition_limit] : DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION
-      max_capture_num_limit = options.include?(:max_capture_num_limit) ? options[:max_capture_num_limit] : DEFAULT_MAX_CAPTURE_NUM
-      back_ref_max_num_limit = options.include?(:back_ref_max_num_limit) ? options[:back_ref_max_num_limit] : DEFAULT_BACK_REF_MAX_NUM
-      max_capture_depth_limit = options.include?(:max_capture_depth_limit) ? options[:max_capture_depth_limit] : DEFAULT_MAX_CAPTURE_DEPTH
       max_parse_depth_limit = options.include?(:max_parse_depth_limit) ? options[:max_parse_depth_limit] : DEFAULT_MAX_PARSE_DEPTH
       max_parse_arena_size_limit =
         options.include?(:max_parse_arena_size_limit) ? options[:max_parse_arena_size_limit] : DEFAULT_MAX_PARSE_ARENA_SIZE
@@ -49,9 +46,6 @@ module Naraku
           character_names,
           possessive_intervals,
           range_quantifier_max_repetition_limit,
-          max_capture_num_limit,
-          back_ref_max_num_limit,
-          max_capture_depth_limit,
           max_parse_depth_limit,
           max_parse_arena_size_limit,
           max_stack_size_limit,
@@ -67,6 +61,14 @@ module Naraku
     # of the captures, set by `#parse`.
     attr_reader :warnings, :num_capture_groups, :has_named_captures, :capture_entries, :capture_names_map
 
+    # The execution settings written at the head of the pattern, set by
+    # `#parse`: the written ones only, by the names of their fields, `true` for
+    # a setting without a value, and the name of the value of
+    # `memo_table_strategy` (e.g., `{max_parse_depth: 10, match_timeout_ns:
+    # 500_000_000, no_backtrack: true, memo_table_strategy: :evict}`).
+    # `#parse_light` leaves it empty.
+    attr_reader :execution_settings
+
     # The errors (`[{error:, offset:, length:}, ...]`), set by
     # `#parse_light(true)`, which reads on after the errors that keep the
     # structure of the pattern.
@@ -77,6 +79,7 @@ module Naraku
       @pattern = pattern
       @warnings = []
       @errors = []
+      @execution_settings = {}
       @num_capture_groups = 0
       @has_named_captures = false
       @capture_entries = []

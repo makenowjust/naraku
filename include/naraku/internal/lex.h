@@ -11,6 +11,12 @@
 #include <naraku/syntax.h>
 #include <naraku/internal/syntax.h>
 
+/**
+ * The largest number of capture groups, which is also the largest number in
+ * a reference (e.g., `\k<n>`, `\g<n>`, `(?(n)...)`).
+ */
+#define INK_MAX_CAPTURE_NUM 65535u
+
 // The tokens of the lexer.
 typedef enum {
   TK_END,
@@ -62,6 +68,14 @@ typedef enum {
   SWITCH_POSSESSIVE_INTERVALS,
   SWITCH_CASE_FOLD,         // `(*case_fold=full)`, `(*case_fold=simple)`
   SWITCH_CASE_FOLD_LOCALE,  // `(*case_fold_locale=none)`, `tr`, `az`, `lt`, `ascii`
+  // An execution setting, only at the head of the pattern: a limit (e.g.,
+  // `(*max_parse_depth=10)`, `(*timeout=0.5)`, `(**max_memo_table_size=0)`)
+  // or a setting of the implementation without a value (`(**no_backtrack)`).
+  SWITCH_SETTING,
+  // A setting of the implementation of an unknown name (e.g., `(**foo=1)`; the
+  // name is ASCII letters, digits and `_`), only at the head of the pattern,
+  // ignored with a warning.
+  SWITCH_UNKNOWN_SETTING,
   // A switch given up after an error, when the parser recovers from errors.
   SWITCH_UNDEFINED,
 } switch_kind_t;
@@ -126,6 +140,8 @@ typedef struct {
       bool is_on;                              // false for `(*name=off)`
       nk_case_fold_mode_t case_fold_mode;      // the value of `(*case_fold=...)`
       nk_case_fold_locale_t case_fold_locale;  // the value of `(*case_fold_locale=...)`
+      nk_execution_setting_t setting;          // the setting of `SWITCH_SETTING`
+      uint64_t setting_value;                  // the value of a limit (in nanoseconds for `(*timeout=...)`)
     } switch_;
     struct {
       nk_pbuf_t name_buf;
@@ -220,6 +236,40 @@ static inline nk_error_t recover_from_error(nk_parser_t* parser, nk_error_t err)
   parser->error_bytes = NULL;
   parser->error_bytes_end = NULL;
   return ink_parser_add_error(parser, err, (size_t)(bytes - parser->pattern_bytes_begin), (size_t)(bytes_end - bytes));
+}
+
+// The settings that cannot be written together: memoization needs
+// backtracking, which `(**no_backtrack)` takes away.
+#define CONFLICTING_SETTINGS \
+  ((uint32_t)NK_EXECUTION_SETTING_NO_BACKTRACK | (uint32_t)NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE)
+
+// Reads the setting switch `tok` (`SWITCH_SETTING` or `SWITCH_UNKNOWN_SETTING`)
+// in the switches at the head of the pattern (`at_pattern_head`) or of a
+// group: writes the setting into the execution settings, which lowers the
+// limit of parsing, or warns that an unknown setting of the implementation is
+// ignored. A setting switch at the head of a group is misplaced, a setting
+// written again is a duplicate, and a setting that cannot be used with one
+// written before it is a conflict, found at the second of the two; when the
+// parser recovers from the errors, it goes on without the setting.
+static inline nk_error_t read_setting_switch(nk_parser_t* parser, const token_t* tok, bool at_pattern_head) {
+  nk_error_t err;
+  uint32_t setting = (uint32_t)tok->data.switch_.setting;
+  uint32_t written = parser->execution_settings.written;
+  if (!at_pattern_head) {
+    err = NK_ERR_MISPLACED_SWITCH;
+  } else if (tok->data.switch_.kind == SWITCH_UNKNOWN_SETTING) {
+    report_warning(parser, NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING, tok->span_bytes, tok->span_bytes_end);
+    return NK_SUCCESS;
+  } else if ((written & setting) != 0) {
+    err = NK_ERR_DUPLICATE_EXECUTION_SETTING;
+  } else if ((setting & CONFLICTING_SETTINGS) != 0 && (written & CONFLICTING_SETTINGS) != 0) {
+    err = NK_ERR_CONFLICTING_EXECUTION_SETTINGS;
+  } else {
+    ink_parser_write_setting(parser, tok->data.switch_.setting, tok->data.switch_.setting_value);
+    return NK_SUCCESS;
+  }
+  set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
+  return recover_from_error(parser, err);
 }
 
 // The quantifiers that nest redundantly (e.g., `(?:a?)*`): `?`, `*`, `+`,

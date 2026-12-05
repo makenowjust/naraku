@@ -87,7 +87,14 @@
   X(NK_ERR_UNTERMINATED_SWITCH, "unterminated switch")                                                       \
   X(NK_ERR_UNDEFINED_SWITCH, "undefined switch")                                                             \
   X(NK_ERR_INVALID_SWITCH_VALUE, "invalid switch value")                                                     \
-  X(NK_ERR_MISPLACED_SWITCH, "switch not at the head of the pattern or a group")                             \
+  X(NK_ERR_MISPLACED_SWITCH,                                                                                 \
+    "misplaced switch: a feature switch goes at the head of the pattern or a group; "                        \
+    "a limit or a `(**name)` setting only at the head of the whole pattern")                                 \
+  X(NK_ERR_DUPLICATE_EXECUTION_SETTING, "duplicate execution setting")                                       \
+  X(NK_ERR_WRONG_SWITCH_FORM,                                                                                \
+    "switch in the wrong form: `(*name)` for the specification, `(**name)` for the implementation")          \
+  X(NK_ERR_CONFLICTING_EXECUTION_SETTINGS,                                                                   \
+    "(**no_backtrack) and (**enforce_memoizable) cannot be used together")                                   \
   X(NK_ERR_UNTERMINATED_CHAR_NAME, "unterminated character name")                                            \
   X(NK_ERR_EMPTY_CHAR_NAME, "empty character name")                                                          \
   X(NK_ERR_INVALID_CHAR_NAME_IN_PATTERN, "invalid character name")                                           \
@@ -123,7 +130,8 @@
   X(NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS, "literal `-` at beginning of character class")        \
   X(NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS, "literal `-` at end of character class")                    \
   X(NK_WARN_REDUNDANT_GROUP_OPTION_MINUS, "redundant '-' in group options")                                  \
-  X(NK_WARN_REDUNDANT_NESTED_QUANTIFIER, "redundant nested repeat operator")
+  X(NK_WARN_REDUNDANT_NESTED_QUANTIFIER, "redundant nested repeat operator")                                 \
+  X(NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING, "unknown implementation setting ignored")
 // clang-format on
 
 #endif  // NARAKU_INTERNAL_ERROR_MESSAGES_H
