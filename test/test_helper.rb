@@ -40,6 +40,22 @@ module NarakuTestShard
 end
 Minitest::Test.singleton_class.prepend(NarakuTestShard) if ENV.key?('NARAKU_TEST_SHARD')
 
+# The test that the process runs, for the watchdog of the memory of the tests
+# (`rake test:ruby`, tools/memory_watchdog.rb): with NARAKU_TEST_RUNNING_DIR,
+# its name is the first line of the file of the process there, which the
+# watchdog names when it kills the tests.
+module NarakuTestRunning
+  def self.file = @file ||= File.open(File.join(ENV.fetch('NARAKU_TEST_RUNNING_DIR'), Process.pid.to_s), 'w')
+
+  def before_setup
+    path, line = method(name).source_location
+    where = path && " (#{path.delete_prefix("#{Dir.pwd}/")}:#{line})"
+    NarakuTestRunning.file.pwrite("#{self.class}##{name}#{where}\n", 0)
+    super
+  end
+end
+Minitest::Test.prepend(NarakuTestRunning) if ENV.key?('NARAKU_TEST_RUNNING_DIR')
+
 # The light parser (`Naraku::Parser#parse_light`) decides as the parser
 # (`Naraku::Parser#parse`): the same error at the same place, the same
 # warnings, and the same table of the captures (only with the names). It is

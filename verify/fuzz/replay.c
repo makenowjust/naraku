@@ -9,21 +9,49 @@
  * aborts with the name of the input.
  */
 
-// For opendir, readdir and stat.
+// For opendir, readdir, stat and pwrite.
 #define _POSIX_C_SOURCE 200809L
 
 #include "fuzz_support.h"
 
 #include <dirent.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <unistd.h>
 
 static size_t run_count;
 static const char* current_path;
+
+// The input that the target runs, for the watchdog of the memory of the tests
+// (`rake verify:fuzz:replay`, tools/memory_watchdog.rb): with
+// NARAKU_TEST_RUNNING_DIR, its path is the first line of the file of the
+// process there, which the watchdog names when it kills the replay.
+static int running_fd = -1;
+
+static void open_running_file(void) {
+  const char* dir = getenv("NARAKU_TEST_RUNNING_DIR");
+  char path[4096];
+  int n = dir != NULL ? snprintf(path, sizeof(path), "%s/%ld", dir, (long)getpid()) : -1;
+  if (n > 0 && (size_t)n < sizeof(path)) {
+    running_fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  }
+}
+
+static void note_running(const char* path) {
+  if (running_fd >= 0) {
+    // Over the path before: the newline ends the path.
+    size_t len = strlen(path);
+    if (pwrite(running_fd, path, len, 0) == (ssize_t)len) {
+      ssize_t ignored = pwrite(running_fd, "\n", 1, (off_t)len);
+      (void)ignored;
+    }
+  }
+}
 
 // A crash out of the checks (e.g. a segmentation fault) names the input too.
 static void on_signal(int sig) {
@@ -61,6 +89,7 @@ static void run_file(const char* path) {
   memcpy(exact, bytes, size);
   free(bytes);
   current_path = path;
+  note_running(path);
   fuzz_set_input_name(path);
   LLVMFuzzerTestOneInput(exact, size);
   free(exact);
@@ -121,6 +150,7 @@ int main(int argc, char** argv) {
   signal(SIGBUS, on_signal);
   signal(SIGILL, on_signal);
   signal(SIGFPE, on_signal);
+  open_running_file();
   for (int i = 1; i < argc; i++) {
     run_path(argv[i]);
   }

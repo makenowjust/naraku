@@ -9,10 +9,12 @@ are mostly those of the tests in C (`test/c`), which report with `CHECK`.
 
 The corpus of each target (`corpus/<target>/`) is in the repository,
 minimized: `rake verify:fuzz:replay` runs every target on it without
-libFuzzer, as a check of regressions, with any C compiler. It is not a part
-of `rake test`: it builds Naraku and the tests in C once more, and takes some
-seconds (most of it in the tables of the valid codes of the schemes that the
-oracles make), where the tests in C already check the same functions.
+libFuzzer, as a check of regressions, with any C compiler, under the watchdog
+of the memory of the tests (`MEMORY_LIMIT`, in the README of the
+repository). It is not a part of `rake test`: it builds Naraku and the tests
+in C once more, and takes some seconds (most of it in the tables of the valid
+codes of the schemes that the oracles make), where the tests in C already
+check the same functions.
 
 Like the proofs with CBMC (`verify/cbmc`), the fuzzing is not run on CI: run
 it by hand, and again after a change of the code a target checks.
