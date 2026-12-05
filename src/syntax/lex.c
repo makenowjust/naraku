@@ -2419,8 +2419,8 @@ setting_switch_value(const setting_switch_t* sw, bool has_value, const switch_nu
  * Lexes a switch after `(*` beginning at `switch_begin`: a boolean one,
  * `(*name)` or `(*name=off)`, or one with a value, `(*name=value)`; or a
  * setting of the implementation after `(**`, `(**name)` or `(**name=value)`,
- * whose value of an unknown name is any text until `)`. Only `(` followed by
- * `*` is a switch, also under `x`.
+ * whose value of an unknown name (ASCII letters, digits and `_`) is any text
+ * until `)`. Only `(` followed by `*` is a switch, also under `x`.
  */
 static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, token_t* out_token) {
   char name[32];
@@ -2432,6 +2432,8 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
   bool value_fits = true;
   switch_number_t value_number = {0};
   bool has_value = false;
+  // Whether the name is a name: ASCII letters, digits and `_`, at least one.
+  bool is_name = true;
 
   bool is_implementation = false;
   if (parser->pattern_bytes < parser->pattern_bytes_end) {
@@ -2476,11 +2478,13 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
       switch_number_append(&value_number, code);
     } else {
       append_ascii_word(name, sizeof(name), &name_len, &name_fits, code);
+      is_name = is_name && (is_ascii_alnum(code) || code == '_');
     }
   }
   if (!has_value) {
     name_bytes_end = close_bytes;
   }
+  is_name = is_name && name_bytes_end > name_bytes;
 
   // The values of the switches of the case folding, in the order of their
   // enumerations (`tr` and `az` are both the Turkic locale).
@@ -2528,11 +2532,12 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
   }
 
   // A setting of the implementation of an unknown name is ignored (with a
-  // warning by the parser). A known name in the other form is an error, so
-  // that a switch of the specification is never ignored.
+  // warning by the parser), but not one that is no name (e.g., `(**)`,
+  // `(***foo)`), which is an error as after `(*`. A known name in the other
+  // form is an error, so that a switch of the specification is never ignored.
   bool is_known = kind != SWITCH_UNDEFINED;
   bool is_implementation_name = setting_switch != NULL && setting_switch->is_implementation;
-  if (!is_known && is_implementation) {
+  if (!is_known && is_implementation && is_name) {
     kind = SWITCH_UNKNOWN_SETTING;
   } else if (!is_known || is_implementation_name != is_implementation) {
     set_error_span(parser, name_bytes, name_bytes_end);

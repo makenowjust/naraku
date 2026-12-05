@@ -218,6 +218,8 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 エンジンごとの設定で、名前と値の意味はエンジンが決めます。
 エンジンは知らない名前の実装の設定を、警告を出して無視します。
 知らない名前の値は `)` までのどんな文字でもかまいません。
+名前はASCIIの英字、数字、`_` を1文字以上並べて書きます。
+名前のないもの (`(**)`、`(**=1)`) と、名前にほかの文字を含むもの (`(***foo)`、`(**foo-bar)`) は、`(*名前)` のない名前と同じくエラー `UNDEFINED_SWITCH` です。
 
 実装の設定もパターン全体の先頭のスイッチの並びにだけ書けます。
 その並びでは機能のスイッチや資源の制限のスイッチとどの順にも混ぜられます。
@@ -240,6 +242,17 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 >
 > 知らない名前の実装の設定は、2回書いても無視するだけです。
 > 実装の設定はNarakuの拡張です ([`limit_switches`](./naraku_extensions/limit_switches.md))。
+
+> **テストケース**: `implementation_setting_name`
+>
+> * `/(**Foo_2)a/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(**)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH`
+> * `/(**=1)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH`
+> * `/(***foo)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH`
+> * `/(**foo-bar)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH`
+> * `/(**foo bar=1)a/ =~ "a"` => ERROR `UNDEFINED_SWITCH`
+>
+> 名前にほかの文字を含むと、知らない名前として無視されずにエラーになります。
 
 > **テストケース**: `implementation_setting_wrong_form`
 >

@@ -244,7 +244,11 @@ typedef enum nk_error {
   // Errors related to switches (e.g., `(*class_sets)`):
   /** A switch is not closed (e.g., `(*class_sets`). */
   NK_ERR_UNTERMINATED_SWITCH = 440,
-  /** No switch has the name (e.g., `(*foo)`). */
+  /**
+   * No switch has the name (e.g., `(*foo)`, `(*)`), or the name of a setting
+   * of the implementation is not ASCII letters, digits and `_` (e.g., `(**)`,
+   * `(***foo)`, `(**foo-bar)`).
+   */
   NK_ERR_UNDEFINED_SWITCH = 441,
   /**
    * The value of a switch is not one of its values: a boolean switch takes no

@@ -2032,8 +2032,8 @@ class ParserTest < Minitest::Test
   # A setting of the implementation of an unknown name, with any value until
   # `)`, is ignored with a warning (the span is the switch).
   def test_warning_for_unknown_implementation_setting
-    ['(**foo)', '(**foo=1)', '(**foo=bar baz)', '(**foo=)', '(**foo==(*)', '(**)', '(**=1)', '(***foo)',
-     '(**max_parse_depthx=1)', '(**Max_parse_depth=1)', '(**max_capture_num=1)', '(**日本語=値)'].each do |switch|
+    ['(**foo)', '(**foo=1)', '(**foo=bar baz)', '(**foo=)', '(**foo==(*)', '(**foo=日本語)', '(**FOO_2)', '(**_)',
+     '(**9)', '(**max_parse_depthx=1)', '(**Max_parse_depth=1)', '(**max_capture_num=1)'].each do |switch|
       warnings = collect_parse_warnings("#{switch}a")
       assert_equal [{ message: 'unknown implementation setting ignored', offset: 0, length: switch.bytesize }],
                    warnings.map { it.slice(:message, :offset, :length) }, switch
@@ -2048,6 +2048,19 @@ class ParserTest < Minitest::Test
     assert_parse_error('(*max_capture_num=1)a', 'undefined switch', offset: 2, length: 15)
     assert_parse_error('(**foo', 'unterminated switch', offset: 0, length: 3)
     assert_parse_error('(**', 'unterminated switch', offset: 0, length: 3)
+  end
+
+  # The name of a setting of the implementation is ASCII letters, digits and
+  # `_`, at least one. One that is not a name is an error, the same as after
+  # `(*` (the span is the name).
+  def test_error_implementation_setting_without_name
+    ['', '=1', '*foo', '*', 'foo bar', 'fo-o', 'foo.bar=1', '日本語=値', 'ｆｏｏ'].each do |name|
+      length = name[/\A[^=]*/].bytesize
+      assert_parse_error("(*#{name})a", 'undefined switch', offset: 2, length:) unless name.start_with?('*')
+      assert_parse_error("(**#{name})a", 'undefined switch', offset: 3, length:)
+      # Not at the head of the pattern, also an error of the name.
+      assert_parse_error("(?:(**#{name})a)", 'undefined switch', offset: 6, length:)
+    end
   end
 
   def test_undefined_group_option

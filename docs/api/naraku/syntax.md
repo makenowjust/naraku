@@ -934,6 +934,8 @@ A switch of the specification, `(*name=value)`, is one that every engine
 follows. A setting of the implementation, `(**name)` or `(**name=value)`,
 is one of Naraku's engine, which another engine may ignore; Naraku ignores
 one of a name it does not know, with `NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING`.
+The name is ASCII letters, digits and `_`, at least one; without such a name
+(e.g., `(**)`, `(***foo)`), it is `NK_ERR_UNDEFINED_SWITCH`, as after `(*`.
 A name written in the other form is `NK_ERR_WRONG_SWITCH_FORM`.
 
 The value of a limit is decimal digits, in the unit of its field, but the

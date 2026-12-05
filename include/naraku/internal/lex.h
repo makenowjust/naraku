@@ -72,8 +72,9 @@ typedef enum {
   // `(*max_parse_depth=10)`, `(*timeout=0.5)`, `(**max_memo_table_size=0)`)
   // or a setting of the implementation without a value (`(**no_backtrack)`).
   SWITCH_SETTING,
-  // A setting of the implementation of an unknown name (e.g., `(**foo=1)`),
-  // only at the head of the pattern, ignored with a warning.
+  // A setting of the implementation of an unknown name (e.g., `(**foo=1)`; the
+  // name is ASCII letters, digits and `_`), only at the head of the pattern,
+  // ignored with a warning.
   SWITCH_UNKNOWN_SETTING,
   // A switch given up after an error, when the parser recovers from errors.
   SWITCH_UNDEFINED,

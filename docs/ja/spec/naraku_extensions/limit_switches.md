@@ -32,8 +32,10 @@ Regexp.new('(**foo)a')        # => RegexpError (target of repeat operator is not
 `(*timeout=0)` もエラーです。
 ほかの制限の0は正しい値です (例: `(*max_parse_depth=0)` のパターンにはグループを書けません)。
 
-エンジンは知らない名前の実装の設定を、警告を出して無視します (テストケース `implementation_setting`、`implementation_setting_wrong_form`)。
+エンジンは知らない名前の実装の設定を、警告を出して無視します (テストケース `implementation_setting`、`implementation_setting_name`、`implementation_setting_wrong_form`)。
 知らない名前の値は `)` までのどんな文字でもかまいません。
+名前はASCIIの英字、数字、`_` を1文字以上並べて書きます。
+名前のない `(**)` や、名前にほかの文字を含む `(***foo)` は、`(*名前)` のない名前と同じくエラー `UNDEFINED_SWITCH` です。
 仕様のスイッチの名前を `(**名前)` と書くと、エラー `WRONG_SWITCH_FORM` です。
 エンジンが実装の設定として知っている名前を `(*名前)` と書いたときも、同じエラーです。
 

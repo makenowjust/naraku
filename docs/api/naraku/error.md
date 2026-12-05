@@ -190,7 +190,9 @@ the pattern.
 - `NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME` = 431: No POSIX character class has the name (e.g., `[[:foo:]]`, `[[:Alpha:]]`).
 - `NK_ERR_UNSUPPORTED_POSIX_BRACKET` = 432: A collating element or an equivalence class (e.g., `[[.a.]]`, `[[=a=]]`).
 - `NK_ERR_UNTERMINATED_SWITCH` = 440: A switch is not closed (e.g., `(*class_sets`).
-- `NK_ERR_UNDEFINED_SWITCH` = 441: No switch has the name (e.g., `(*foo)`).
+- `NK_ERR_UNDEFINED_SWITCH` = 441: No switch has the name (e.g., `(*foo)`, `(*)`), or the name of a setting
+  of the implementation is not ASCII letters, digits and `_` (e.g., `(**)`,
+  `(***foo)`, `(**foo-bar)`).
 - `NK_ERR_INVALID_SWITCH_VALUE` = 442: The value of a switch is not one of its values: a boolean switch takes no
   value or `off` (e.g., `(*class_sets=on)`), a switch of the case folding
   takes one of its values (e.g., `(*case_fold)`, `(*case_fold=off)`), a
