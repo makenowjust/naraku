@@ -112,8 +112,8 @@
 
 区間の数には上限があり、上限を超える数はエラー `TOO_LARGE_NUMBER_IN_QUANTIFIER` です。
 上限は資源の制限の1つで、ホスト (Rubyなど) が決めます。
-デフォルトは1000000です。
-この検査は数字を読んだときに行うので、区間が閉じていない (`a{1000001`) ときもエラーです。
+デフォルトは100000です。
+この検査は数字を読んだときに行うので、区間が閉じていない (`a{100001`) ときもエラーです。
 
 > **テストケース**: `quant_interval_syntax`
 >
@@ -124,8 +124,9 @@
 > * `/{/ =~ "{"` => MATCH `[(0, 1)]`
 > * `/a{１}/ =~ "a{１}"` => MATCH `[(0, 6)]` (onigmo=NO MATCH)
 > * `/a{2,1}/ =~ "a"` => ERROR `NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER`
-> * `/a{1000001}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
-> * `/a{1000001/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
+> * `/a{100000}/ =~ "a"` => NO MATCH
+> * `/a{100001}/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
+> * `/a{100001/ =~ "a"` => ERROR `TOO_LARGE_NUMBER_IN_QUANTIFIER`
 >
 > 全角の数字は区間の数字ではありません。
 > Onigmoでは、`a{１}` が `a` の65249回の繰り返しになっていました ([`fullwidth_digits_in_interval`](./onigmo_bugs/fullwidth_digits_in_interval.md))。

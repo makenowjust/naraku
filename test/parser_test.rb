@@ -128,7 +128,7 @@ class ParserTest < Minitest::Test
   end
 
   def test_parser_default_limit_constants
-    assert_equal 1_000_000, Naraku::Parser::DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION
+    assert_equal 100_000, Naraku::Parser::DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION
     assert_equal 10_000, Naraku::Parser::DEFAULT_BARE_BACK_REF_MAX_NUM
     assert_equal 10_000_000, Naraku::Parser::DEFAULT_MAX_CAPTURE_NUM
     assert_equal 10_000_000, Naraku::Parser::DEFAULT_BACK_REF_MAX_NUM
@@ -1271,7 +1271,12 @@ class ParserTest < Minitest::Test
   end
 
   def test_quantifier_error_too_large_number
-    assert_parse_error('a{1000001}', 'number in quantifier is too large', offset: 2, length: 7)
+    # The limit itself is accepted, as in Onigmo.
+    result = parse('a{100000}')
+    assert_equal :quantifier, result[:type]
+    assert_equal 100_000, result[:min]
+    assert_equal 100_000, result[:max]
+    assert_parse_error('a{100001}', 'number in quantifier is too large', offset: 2, length: 6)
     # The span is all the digits, also after the place where the number overflows.
     assert_parse_error('a{99999999999}', 'number in quantifier is too large', offset: 2, length: 11)
     assert_parse_error('a{1,99999999999}', 'number in quantifier is too large', offset: 4, length: 11)
