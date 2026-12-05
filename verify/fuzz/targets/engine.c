@@ -90,6 +90,17 @@ static bool prefilter_allows(
       return len - pos >= s->len && memcmp(str + pos, s->bytes, s->len) == 0;
     case INK_PREFILTER_BYTES:
       return s->bytes[pos < len ? str[pos] : INK_PEEK_SIZE - 1] != 0;
+    case INK_PREFILTER_SETS:
+      if (len - pos < s->len / 32) {
+        return false;
+      }
+      for (size_t i = 0; i < s->len / 32; i++) {
+        uint8_t b = str[pos + i];
+        if (((s->bytes[32 * i + b / 8] >> (b % 8)) & 1) == 0) {
+          return false;
+        }
+      }
+      return true;
   }
   return false;
 }

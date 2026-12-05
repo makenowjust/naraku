@@ -136,19 +136,38 @@ static bool prefilter_valid(const ink_program_t* prog) {
       return pf->str < prog->num_strs && pf->offset < prog->strs[pf->str].len;
     case INK_PREFILTER_BYTES:
       return pf->str < prog->num_strs && prog->strs[pf->str].len == INK_PEEK_SIZE && pf->offset == 0;
+    case INK_PREFILTER_SETS:
+      return pf->str < prog->num_strs && prog->strs[pf->str].len > 0 && prog->strs[pf->str].len % 32 == 0 &&
+             prog->strs[pf->str].len / 32 <= INK_PREFILTER_MAX_SETS && pf->offset == 0;
   }
   return false;
 }
 
 // The entries of the bytes of the prefilter (`prefilter_table` and
 // `prefilter_head`): whether a byte that it lets through begins a character
-// wherever it is (the reading of an invalid sequence stops before it).
+// wherever it is (the reading of an invalid sequence stops before it); and
+// the shifts of the quick search of the sets (`prefilter_shift`).
 static void set_prefilter_tables(ink_program_t* prog) {
   nk_scheme_t s = prog->enc->scheme;
   const ink_prefilter_t* pf = &prog->prefilter;
   memset(prog->prefilter_table, 0, sizeof(prog->prefilter_table));
+  memset(prog->prefilter_shift, 0, sizeof(prog->prefilter_shift));
   prog->prefilter_head = false;
-  if (pf->kind == INK_PREFILTER_BYTES) {
+  if (pf->kind == INK_PREFILTER_SETS) {
+    const uint8_t* sets = prog->strs[pf->str].bytes;
+    size_t n = prog->strs[pf->str].len / 32;
+    for (size_t b = 0; b < 256; b++) {
+      if ((sets[b >> 3] >> (b & 7)) & 1) {
+        prog->prefilter_table[b] = nk_scheme_can_be_non_first_byte(s, (uint8_t)b) ? 2 : 1;
+      }
+      prog->prefilter_shift[b] = (uint16_t)(n + 1);
+      for (size_t i = 0; i < n; i++) {
+        if ((sets[32 * i + (b >> 3)] >> (b & 7)) & 1) {
+          prog->prefilter_shift[b] = (uint16_t)(n - i);
+        }
+      }
+    }
+  } else if (pf->kind == INK_PREFILTER_BYTES) {
     const uint8_t* table = prog->strs[pf->str].bytes;
     for (size_t b = 0; b < 256; b++) {
       if (table[b] != 0) {

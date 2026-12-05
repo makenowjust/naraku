@@ -199,7 +199,17 @@ typedef enum {
    * the string).
    */
   INK_PREFILTER_BYTES,
+  /**
+   * Only from a position where the bytes in a row are in the sets of the
+   * string `str` of the program, in turn: each set is 32 bytes, the bit
+   * `b % 8` of its byte `b / 8` for the byte `b` (at most
+   * `INK_PREFILTER_MAX_SETS` sets).
+   */
+  INK_PREFILTER_SETS,
 } ink_prefilter_kind_t;
+
+/** The most sets of a prefilter of `INK_PREFILTER_SETS`. */
+#define INK_PREFILTER_MAX_SETS 255
 
 /**
  * The prefilter of a program: a condition at the positions from which the
@@ -210,7 +220,7 @@ typedef enum {
  */
 typedef struct {
   ink_prefilter_kind_t kind;
-  /** The string of the program, for `INK_PREFILTER_LITERAL` and `INK_PREFILTER_BYTES` (otherwise 0). */
+  /** The string of the program, for `INK_PREFILTER_LITERAL`, `INK_PREFILTER_BYTES` and `INK_PREFILTER_SETS` (otherwise 0). */
   uint32_t str;
   /**
    * For `INK_PREFILTER_LITERAL`, the offset in the string of the byte that a
@@ -336,12 +346,20 @@ typedef struct ink_program {
   bool memo_backward;
   ink_prefilter_t prefilter;
   /**
-   * For `INK_PREFILTER_BYTES`, the entry of each byte (and of the end of the
-   * string, the last one): 0 if the prefilter rules the position out, 1 if
-   * not and the byte begins a character wherever it is (and for the end),
-   * 2 if not and the byte may be one after the first of a character.
+   * For `INK_PREFILTER_BYTES` (and the first set of `INK_PREFILTER_SETS`),
+   * the entry of each byte (and of the end of the string, the last one): 0
+   * if the prefilter rules the position out, 1 if not and the byte begins a
+   * character wherever it is (and for the end), 2 if not and the byte may be
+   * one after the first of a character.
    */
   uint8_t prefilter_table[INK_PEEK_SIZE];
+  /**
+   * For `INK_PREFILTER_SETS`, how far the search moves on from a position
+   * that it ruled out, by the byte after its sets (the quick search of
+   * Sunday): one more than the number of the sets, or the distance from the
+   * last set that has the byte to the end of the sets.
+   */
+  uint16_t prefilter_shift[256];
   /**
    * For `INK_PREFILTER_LITERAL`, whether the first byte of the literal begins
    * a character wherever it is.

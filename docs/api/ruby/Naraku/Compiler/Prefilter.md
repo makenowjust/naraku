@@ -8,20 +8,26 @@ The prefilter of a program (`ink_prefilter_t`): a condition at the
 positions from which the matching may succeed, which a search checks
 before it tries a position. It is made from the operations that every
 matching from the beginning of the pattern runs first, before it
-branches or reads something other than a string (the prefix):
+branches or reads a character of a length that the pattern does not
+tell (the prefix):
 
 - if the prefix has `\A` or `\G` before it reads anything, the matching
   may succeed only from that position;
-- if it reads strings (whose bytes are then at the position, in a row),
-  only from a position where they begin;
+- if it reads characters of known bytes (strings, and characters of
+  sets of one character), only from a position where their bytes begin;
+- if it reads characters of known lengths (also of sets of characters
+  of one byte, and strings under `i` whose characters fold from
+  characters of the same length alone), only from a position where the
+  bytes in a row are in the sets of the bytes that they may read (the
+  bytes that it reads first, if they are two or more);
 - otherwise, only from a position whose byte (or the end of the string)
   is in the set of the first bytes of the pattern (`FirstBytes`), if it
   is not all of them.
 
 The operations that read nothing (the assertions, the boundaries, the
 captures, `\K`, and the lookarounds) are skipped in the prefix: they do
-not move the position, and the matching after them reads the strings
-after them there.
+not move the position, and the matching after them reads the
+characters after them there.
 
 ## Constants
 
@@ -34,6 +40,17 @@ COMMON = ' etaoinshrdlcumwfgypbvkjxqz'.b.freeze
 The bytes from the most common in the strings to the less common: the
 space and the letters of English text by their frequency. The other
 bytes are ranked by `rank`.
+
+Defined in `lib/naraku/compiler/prefilter.rb`.
+
+### `MAX_SETS`
+
+```ruby
+MAX_SETS = 32
+```
+
+The most sets of the bytes of a prefilter (the first ones of the
+prefix are a condition too).
 
 Defined in `lib/naraku/compiler/prefilter.rb`.
 

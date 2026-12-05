@@ -1253,6 +1253,24 @@ static size_t prefilter_candidate(const ink_program_t* prog, const uint8_t* str,
     }
     return len + 1;
   }
+  if (pf->kind == INK_PREFILTER_SETS) {
+    size_t n = s->len / 32;
+    const uint8_t* sets = s->bytes;
+    while (at <= len && len - at >= n) {
+      size_t i = 0;
+      while (i < n && ((sets[32 * i + (str[at + i] >> 3)] >> (str[at + i] & 7)) & 1) != 0) {
+        i++;
+      }
+      if (i == n) {
+        return at;
+      }
+      if (len - at == n) {
+        break;
+      }
+      at += prog->prefilter_shift[str[at + n]];
+    }
+    return len + 1;
+  }
   // INK_PREFILTER_BYTES
   const uint8_t* table = prog->prefilter_table;
   while (at < len && table[str[at]] == 0) {
@@ -1283,6 +1301,7 @@ static size_t prefilter_next(
       return pos <= begin ? pos : SIZE_MAX;
     case INK_PREFILTER_LITERAL:
     case INK_PREFILTER_BYTES:
+    case INK_PREFILTER_SETS:
       break;
   }
   size_t at = pos;
@@ -1296,7 +1315,7 @@ static size_t prefilter_next(
     // walked from `pos`, up to `at` or past it.
     if (
       at == len ||
-      (prog->prefilter.kind == INK_PREFILTER_BYTES ? prog->prefilter_table[str[at]] == 1 : prog->prefilter_head)
+      (prog->prefilter.kind == INK_PREFILTER_LITERAL ? prog->prefilter_head : prog->prefilter_table[str[at]] == 1)
     ) {
       return at;
     }

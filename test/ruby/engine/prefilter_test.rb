@@ -23,7 +23,12 @@ class EnginePrefilterTest < Minitest::Test
     '(?:a|.)b' => :bytes,
     '\Aab' => :begin_string,
     '(?=a)\Gab' => :begin_matching,
-    '(?i)needle' => :bytes,
+    '(?i)needle' => :sets,
+    '[Nn]eedle' => :sets,
+    'a[bc]d' => :sets,
+    'need[lL]e' => :literal,
+    '(?i)fork' => :sets,
+    '(?i)straße' => :bytes,
   }.freeze
 
   # The encodings, the patterns and the strings (bytes).
@@ -45,7 +50,15 @@ class EnginePrefilterTest < Minitest::Test
     # of the string: `ſ` (to `s`), `ﬆ` (to `st`), `ß` and `ẞ` (to `ss`).
     [UTF_8, '(?i)needle', ['a NeEdLe', 'needl NEEDLE']],
     [UTF_8, '(?i)straße', ['STRASSE', 'ﬆrasse', 'ſtraße', 'a STRAẞE']],
-    [UTF_8, '(?i)ss', ['ß', 'ẞ', 'ſs', 'aSſ']],
+    [UTF_8, '(?i)ss', %w[ß ẞ ſs aSſ]],
+    # `K` (U+212A) folds to `k`, in three bytes.
+    [UTF_8, '(?i)fork', ['FORK', "for\u212A", 'a forK']],
+    [UTF_8, '[Nn]eedle', ['a Needle', 'nNeedle']],
+    [UTF_8, 'a[bc]d', ['abd acd', 'aad']],
+    [UTF_8, 'need[lL]e', %w[needLe needle]],
+    # An invalid byte sequence is read as the code 0.
+    [UTF_8, '[\0]a', ["\x80a", "\0a", 'a']],
+    [Naraku::Encoding::SHIFT_JIS, '(?i)ab', ["\x82\x61b", "\x82AB", 'xAb']],
     # In Shift_JIS, the second byte of a character may be a letter or `\`.
     [Naraku::Encoding::SHIFT_JIS, 'a', ["\x82\x61", "\x82\x61a", "\x82"]],
     [Naraku::Encoding::SHIFT_JIS, 'ab', ["\x82ab", "\x82\x61b ab"]],

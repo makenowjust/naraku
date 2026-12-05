@@ -464,5 +464,7 @@ void Init_naraku_engine(void) {
   rb_define_const(naraku_cProgram, "PREFILTER_BEGIN_MATCHING", UINT2NUM(INK_PREFILTER_BEGIN_MATCHING));
   /* :nodoc: */
   rb_define_const(naraku_cProgram, "PREFILTER_LITERAL", UINT2NUM(INK_PREFILTER_LITERAL));
+  /* :nodoc: */
   rb_define_const(naraku_cProgram, "PREFILTER_BYTES", UINT2NUM(INK_PREFILTER_BYTES));
+  rb_define_const(naraku_cProgram, "PREFILTER_SETS", UINT2NUM(INK_PREFILTER_SETS));
 }
