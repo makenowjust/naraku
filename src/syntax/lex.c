@@ -275,7 +275,16 @@ static nk_error_t lex_bounded_quantifier(
   return NK_SUCCESS;
 }
 
-static nk_error_t lex_quantifier_type(nk_parser_t* parser, nk_quantifier_type_t* out_type, bool allows_reluctant) {
+// The kind of a quantifier from the mark after it: `?` (reluctant, if
+// `allows_reluctant`) or `+` (possessive, if `allows_possessive`). A mark that
+// is not allowed is left for the next token (`a{2}?` is `(?:a{2})?`, and
+// `a{1,2}+` is `(?:a{1,2})+` without `(*possessive_intervals)`).
+static nk_error_t lex_quantifier_type(
+  nk_parser_t* parser,
+  nk_quantifier_type_t* out_type,
+  bool allows_reluctant,
+  bool allows_possessive
+) {
   *out_type = NK_QUANTIFIER_TYPE_GREEDY;
 
   if (parser->pattern_bytes >= parser->pattern_bytes_end) {
@@ -291,7 +300,7 @@ static nk_error_t lex_quantifier_type(nk_parser_t* parser, nk_quantifier_type_t*
   if (allows_reluctant && code == '?') {
     *out_type = NK_QUANTIFIER_TYPE_RELUCTANT;
     parser->pattern_bytes += width;
-  } else if (code == '+') {
+  } else if (allows_possessive && code == '+') {
     *out_type = NK_QUANTIFIER_TYPE_POSSESSIVE;
     parser->pattern_bytes += width;
   }
@@ -2337,6 +2346,8 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
     kind = SWITCH_STRICT_ASSERTION_QUANTIFIERS;
   } else if (ascii_word_equals(name, name_len, name_fits, "character_names")) {
     kind = SWITCH_CHARACTER_NAMES;
+  } else if (ascii_word_equals(name, name_len, name_fits, "possessive_intervals")) {
+    kind = SWITCH_POSSESSIVE_INTERVALS;
   } else if (ascii_word_equals(name, name_len, name_fits, "case_fold")) {
     kind = SWITCH_CASE_FOLD;
   } else if (ascii_word_equals(name, name_len, name_fits, "case_fold_locale")) {
@@ -2498,7 +2509,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
         out_token->data.quantifier.min = 0;
         out_token->data.quantifier.has_max = false;
         out_token->data.quantifier.max = 0;
-        nk_error_t err = lex_quantifier_type(parser, &out_token->data.quantifier.type, true);
+        nk_error_t err = lex_quantifier_type(parser, &out_token->data.quantifier.type, true, true);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -2511,7 +2522,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
         out_token->data.quantifier.min = 1;
         out_token->data.quantifier.has_max = false;
         out_token->data.quantifier.max = 0;
-        nk_error_t err = lex_quantifier_type(parser, &out_token->data.quantifier.type, true);
+        nk_error_t err = lex_quantifier_type(parser, &out_token->data.quantifier.type, true, true);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -2524,7 +2535,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
         out_token->data.quantifier.min = 0;
         out_token->data.quantifier.has_max = true;
         out_token->data.quantifier.max = 1;
-        nk_error_t err = lex_quantifier_type(parser, &out_token->data.quantifier.type, true);
+        nk_error_t err = lex_quantifier_type(parser, &out_token->data.quantifier.type, true, true);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -2557,7 +2568,12 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
           break;
         }
 
-        err = lex_quantifier_type(parser, &out_token->data.quantifier.type, allows_reluctant);
+        err = lex_quantifier_type(
+          parser,
+          &out_token->data.quantifier.type,
+          allows_reluctant,
+          parser->possessive_intervals
+        );
         if (err != NK_SUCCESS) {
           return err;
         }

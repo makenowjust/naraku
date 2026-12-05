@@ -29,8 +29,11 @@
   あとで続きが失敗しても、回数も各ループの本体の読み方も、ほかの候補に戻りません。
   `a*+` はアトミックなグループ `(?>a*)` と同じです ([グループ](./groups.md))。
 
-区間 (`{n,m}` の形) のあとの `+` も同じく所有的です。
-ただし、`{n}?` は非貪欲ではなく `{n}` の繰り返し全体が省略できることを表します (`(?:a{n})?` と同じ)。
+区間 (`{n,m}` の形) のあとの `+` は、所有的の印ではなく、区間の繰り返しをさらに1回以上繰り返す量指定子です (`a{1,2}+` は `(?:a{1,2})+` と同じ)。
+`(*possessive_intervals)` のもとでは、区間のあとの `+` も、ほかの量指定子のあとと同じく所有的の印です (`a{1,2}+` は `(?>a{1,2})` と同じ)。
+効くのは、区間を書いたところのスイッチです ([スイッチ](./options.md#スイッチ))。
+
+`{n}?` は非貪欲ではなく、`{n}` の繰り返し全体が省略できることを表します (`(?:a{n})?` と同じ)。
 回数が決まっている繰り返しには非貪欲の意味がないためです。
 
 > **テストケース**: `quant_simple`
@@ -55,22 +58,44 @@
 > * `/a*+a/ =~ "aaa"` => NO MATCH
 > * `/\A(ab|a|b)+\z/ =~ "ab"` => MATCH `[(0, 2), (0, 2)]`
 > * `/\A(?:ab|a){2}b\z/ =~ "aab"` => MATCH `[(0, 3)]`
-> * `/\A(?:ab|a){2}+b\z/ =~ "aab"` => NO MATCH (onigmo=MATCH `[(0, 3)]`)
-> * `/a{1,2}+/ =~ "aaaa"` => MATCH `[(0, 2)]` (onigmo=MATCH `[(0, 4)]`)
-> * `/a{1,2}+a/ =~ "aa"` => NO MATCH (onigmo=MATCH `[(0, 2)]`)
-> * `/a{,2}+/ =~ "aaa"` => MATCH `[(0, 2)]` (onigmo=MATCH `[(0, 3)]`)
 > * `/a{2}?/ =~ "aaa"` => MATCH `[(0, 2)]`
 > * `/a{2}?/ =~ "b"` => MATCH `[(0, 0)]`
 >
 > `(ab|a|b)+` は、1回目のループで本体の最初の候補 `ab` を読みます。
 > もう1回はループできないので、そこで止めて成功します。
 > 回数を優先して `a` と `b` の2回のループを先に試すのではないので、グループ1は `(0, 2)` です。
-> 回数が決まっている `{2}+` でも、繰り返す本体に分岐があれば、所有的かどうかで結果が変わります。
-> 区間のあとの `+` は、Onigmoでは所有的でなく、繰り返しの繰り返しでした ([`possessive_interval`](./onigmo_quirks/possessive_interval.md))。
 > `{n}?` が省略を表すことは、Onigmoと同じです ([`optional_exact_interval`](./onigmo_quirks/optional_exact_interval.md))。
+
+> **テストケース**: `quant_interval_plus`
+>
+> * `/a{1,2}+/ =~ "aaaa"` => MATCH `[(0, 4)]`
+> * `/a{1,2}+a/ =~ "aa"` => MATCH `[(0, 2)]`
+> * `/a{,2}+/ =~ "aaa"` => MATCH `[(0, 3)]`
+> * `/\Aa{1}+\z/ =~ "aa"` => MATCH `[(0, 2)]`
+> * `/\Aa{3,4}+\z/ =~ "aaaaa"` => NO MATCH
+> * `/\A\h{2}+\z/ =~ "abcd"` => MATCH `[(0, 4)]`
+> * `/a{1,2}+?/ =~ "aaaa"` => MATCH `[(0, 2)]`
+> * `/a{2}++a/ =~ "aaaaa"` => MATCH `[(0, 5)]`
+>
+> `a{3,4}+` は区間の繰り返しをさらに繰り返すので、5回を除く3回以上です。
+> 区間のあとの `+` に続く `?` と `+` は、その `+` の種類の印です (`a{1,2}+?` は `(?:a{1,2})+?`)。
+> 区間のあとの `+` の読み方は、Onigmoと同じです ([`possessive_interval`](./onigmo_quirks/possessive_interval.md))。
+
+> **テストケース**: `quant_interval_possessive`
+>
+> * `/(*possessive_intervals)a{1,2}+/ =~ "aaaa"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*possessive_intervals)a{1,2}+a/ =~ "aa"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*possessive_intervals)a{,2}+/ =~ "aaa"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*possessive_intervals)\A(?:ab|a){2}+b\z/ =~ "aab"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(?:(*possessive_intervals)x)a{1,2}+a/ =~ "xaa"` => MATCH `[(0, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+>
+> 回数が決まっている `{2}+` でも、繰り返す本体に分岐があれば、所有的かどうかで結果が変わります。
+> 5つ目の区間は、スイッチの効くグループの外にあります。
+> スイッチ `(*名前)` は、Narakuの拡張です ([`switches`](./naraku_extensions/switches.md))。
 
 量指定子を続けて書くと、繰り返しの繰り返しになります (`a**` は `(?:a*)*` と同じ)。
 `?` と `+` は直前の量指定子の種類を表すので、続けた量指定子にはなりません (`a*?` は非貪欲、`a*+` は所有的)。
+ただし、区間のあとの `+` は、`(*possessive_intervals)` のもとでなければ続けた量指定子です ([量指定子](#量指定子))。
 その種類の印のあとの量指定子は繰り返しの繰り返しです (`a*?+` は `(?:a*?)+`)。
 
 > **テストケース**: `quant_nested`

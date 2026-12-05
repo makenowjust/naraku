@@ -19,6 +19,7 @@ Regexp.new('(*class_sets)a')   # => RegexpError (target of repeat operator is no
 - `(*grapheme_cluster_boundaries)`: `\y` と `\Y` を書記素クラスタの境界のアサーションにします ([`grapheme_boundary_escapes`](./grapheme_boundary_escapes.md))。
 - `(*strict_assertion_quantifiers)`: アンカーと先読み・後読みに付けた量指定子をエラーにします ([`quantified_assertion`](../onigmo_quirks/quantified_assertion.md))。
 - `(*character_names)`: `\N{名前}` を文字の名前にします ([`character_names`](./character_names.md))。
+- `(*possessive_intervals)`: 区間 (`{n,m}` の形) のあとの `+` を所有的の印にします ([`possessive_interval`](../onigmo_quirks/possessive_interval.md))。
 
 値を選ぶスイッチは `(*名前=値)` と書きます。
 

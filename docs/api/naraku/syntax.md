@@ -953,6 +953,7 @@ struct nk_parser {
   bool grapheme_cluster_boundaries;
   bool strict_assertion_quantifiers;
   bool character_names;
+  bool possessive_intervals;
   nk_case_fold_t case_fold;
   nk_resource_limits_t limits;
   uintptr_t stack_base;
@@ -1000,6 +1001,7 @@ typedef struct {
   bool grapheme_cluster_boundaries;
   bool strict_assertion_quantifiers;
   bool character_names;
+  bool possessive_intervals;
   nk_case_fold_t case_fold;
   nk_resource_limits_t limits;
   uintptr_t stack_base;

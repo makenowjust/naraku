@@ -43,6 +43,7 @@ nk_error_t ink_parser_init(
   out_parser->grapheme_cluster_boundaries = options.grapheme_cluster_boundaries;
   out_parser->strict_assertion_quantifiers = options.strict_assertion_quantifiers;
   out_parser->character_names = options.character_names;
+  out_parser->possessive_intervals = options.possessive_intervals;
 
   out_parser->code_escape_brace_bytes = NULL;
   out_parser->code_escape_brace_bytes_end = NULL;

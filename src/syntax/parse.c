@@ -583,6 +583,7 @@ typedef struct {
   bool grapheme_cluster_boundaries;
   bool strict_assertion_quantifiers;
   bool character_names;
+  bool possessive_intervals;
 } parser_state_t;
 
 static inline void parser_state_save(nk_parser_t* parser, parser_state_t* out_state) {
@@ -595,6 +596,7 @@ static inline void parser_state_save(nk_parser_t* parser, parser_state_t* out_st
   out_state->grapheme_cluster_boundaries = parser->grapheme_cluster_boundaries;
   out_state->strict_assertion_quantifiers = parser->strict_assertion_quantifiers;
   out_state->character_names = parser->character_names;
+  out_state->possessive_intervals = parser->possessive_intervals;
   out_state->char_type_is_ascii_only = parser->char_type_is_ascii_only;
   out_state->posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
   out_state->case_fold = parser->case_fold;
@@ -618,6 +620,7 @@ static inline void parser_state_restore(nk_parser_t* parser, const parser_state_
   parser->grapheme_cluster_boundaries = state->grapheme_cluster_boundaries;
   parser->strict_assertion_quantifiers = state->strict_assertion_quantifiers;
   parser->character_names = state->character_names;
+  parser->possessive_intervals = state->possessive_intervals;
   parser->char_type_is_ascii_only = state->char_type_is_ascii_only;
   parser->posix_char_class_is_ascii_only = state->posix_char_class_is_ascii_only;
   parser->case_fold = state->case_fold;
@@ -647,6 +650,9 @@ static nk_error_t parse_switches(nk_parser_t* parser, token_t* tok) {
         break;
       case SWITCH_CHARACTER_NAMES:
         parser->character_names = is_on;
+        break;
+      case SWITCH_POSSESSIVE_INTERVALS:
+        parser->possessive_intervals = is_on;
         break;
       case SWITCH_CASE_FOLD:
         parser->case_fold.mode = tok->data.switch_.case_fold_mode;

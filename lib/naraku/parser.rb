@@ -19,6 +19,7 @@ module Naraku
       grapheme_cluster_boundaries = options.include?(:grapheme_cluster_boundaries) ? options[:grapheme_cluster_boundaries] : false
       strict_assertion_quantifiers = options.include?(:strict_assertion_quantifiers) ? options[:strict_assertion_quantifiers] : false
       character_names = options.include?(:character_names) ? options[:character_names] : false
+      possessive_intervals = options.include?(:possessive_intervals) ? options[:possessive_intervals] : false
       range_quantifier_max_repetition_limit =
         options.include?(:range_quantifier_max_repetition_limit) ? options[:range_quantifier_max_repetition_limit] : DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION
       bare_back_ref_max_num_limit = options.include?(:bare_back_ref_max_num_limit) ? options[:bare_back_ref_max_num_limit] : DEFAULT_BARE_BACK_REF_MAX_NUM
@@ -47,6 +48,7 @@ module Naraku
           grapheme_cluster_boundaries,
           strict_assertion_quantifiers,
           character_names,
+          possessive_intervals,
           range_quantifier_max_repetition_limit,
           bare_back_ref_max_num_limit,
           max_capture_num_limit,

@@ -1088,13 +1088,44 @@ class ParserTest < Minitest::Test
     assert_equal :reluctant, result[:quantifier_type]
   end
 
-  def test_quantifier_range_possessive
+  # A `+` after an interval repeats the interval again, as in Ruby: it is a
+  # possessive mark only under `(*possessive_intervals)`.
+  def test_quantifier_range_plus_repeats
     result = parse('a{2,5}+')
     assert_equal :quantifier, result[:type]
-    assert_equal 2, result[:min]
-    assert_equal true, result[:has_max]
-    assert_equal 5, result[:max]
-    assert_equal :possessive, result[:quantifier_type]
+    assert_equal 1, result[:min]
+    assert_equal false, result[:has_max]
+    assert_equal :greedy, result[:quantifier_type]
+    child = result[:child]
+    assert_equal :quantifier, child[:type]
+    assert_equal 2, child[:min]
+    assert_equal 5, child[:max]
+    assert_equal :greedy, child[:quantifier_type]
+
+    # The `?` and `+` after that `+` are the marks of its kind.
+    assert_equal :reluctant, parse('a{2,5}+?')[:quantifier_type]
+    assert_equal :possessive, parse('a{2}++')[:quantifier_type]
+    assert_equal :greedy, parse('a{2}++')[:child][:quantifier_type]
+  end
+
+  def test_quantifier_range_possessive
+    [
+      parse('a{2,5}+', possessive_intervals: true),
+      parse('(*possessive_intervals)a{2,5}+'),
+    ].each do |result|
+      assert_equal :quantifier, result[:type]
+      assert_equal 2, result[:min]
+      assert_equal true, result[:has_max]
+      assert_equal 5, result[:max]
+      assert_equal :possessive, result[:quantifier_type]
+    end
+    %w[a{2}+ a{2,}+ a{,5}+].each do |pattern|
+      assert_equal :possessive, parse(pattern, possessive_intervals: true)[:quantifier_type], pattern
+    end
+
+    # The switch where the interval is written decides.
+    assert_equal :greedy, parse('(*possessive_intervals=off)a{2,5}+', possessive_intervals: true)[:quantifier_type]
+    assert_equal :greedy, parse('(?:(*possessive_intervals)a)a{2,5}+')[:children][1][:quantifier_type]
   end
 
   def test_quantifier_range_exact_not_reluctant

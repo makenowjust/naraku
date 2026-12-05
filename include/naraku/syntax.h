@@ -630,6 +630,7 @@ struct nk_parser {
   bool grapheme_cluster_boundaries;
   bool strict_assertion_quantifiers;
   bool character_names;
+  bool possessive_intervals;
   nk_case_fold_t case_fold;
 
   nk_resource_limits_t limits;
@@ -701,6 +702,7 @@ typedef struct {
   bool grapheme_cluster_boundaries;   // corresponds to `(*grapheme_cluster_boundaries)`
   bool strict_assertion_quantifiers;  // corresponds to `(*strict_assertion_quantifiers)`
   bool character_names;               // corresponds to `(*character_names)`
+  bool possessive_intervals;          // corresponds to `(*possessive_intervals)`
   // corresponds to `(*case_fold=...)` (the mode) and `(*case_fold_locale=...)`
   // (the locale)
   nk_case_fold_t case_fold;
@@ -727,6 +729,7 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
     .grapheme_cluster_boundaries = false,
     .strict_assertion_quantifiers = false,
     .character_names = false,
+    .possessive_intervals = false,
     .case_fold = {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_NONE},
     .limits = nk_resource_limits_default(),
     .stack_base = 0,
