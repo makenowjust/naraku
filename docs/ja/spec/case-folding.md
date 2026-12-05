@@ -20,7 +20,7 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 | `none` | ロケールなし (デフォルト) |
 | `tr`、`az` | トルコ語とアゼルバイジャン語の対応 (`I` と `ı`、`İ` と `i`) |
 | `lt` | リトアニア語の対応 (Unicodeのcase foldingにはリトアニア語のものがないので、`none` と同じ) |
-| `ascii` | ASCIIの文字とASCIIの外の文字を、互いに写さない (`k` と `K` (U+212A KELVIN SIGN)、`s` と `ſ`、`ss` と `ß` など) |
+| `ascii` | `A-Z` と `a-z` だけを対応させる |
 
 > **テストケース**: `fold_simple`
 >
@@ -39,6 +39,8 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 > * `/(*case_fold=full)ß/i =~ "ss"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*case_fold_locale=ascii)k/i =~ "\u{212A}"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*case_fold_locale=ascii)ss/i =~ "ß"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*case_fold_locale=ascii)σ/i =~ "Σ"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*case_fold_locale=ascii)a/i =~ "A"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*case_fold_locale=tr)i/i =~ "İ"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*case_fold_locale=az)I/i =~ "ı"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*case_fold_locale=tr)I/i =~ "i"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
