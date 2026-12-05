@@ -241,7 +241,7 @@ static inline nk_error_t recover_from_error(nk_parser_t* parser, nk_error_t err)
 // The settings that cannot be written together: memoization needs
 // backtracking, which `(**no_backtrack)` takes away.
 #define CONFLICTING_SETTINGS \
-  ((uint32_t)NK_EXECUTION_SETTING_NO_BACKTRACK | (uint32_t)NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE)
+  ((uint32_t)NK_EXECUTION_SETTING_NO_BACKTRACK | (uint32_t)NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE)
 
 // Reads the setting switch `tok` (`SWITCH_SETTING` or `SWITCH_UNKNOWN_SETTING`)
 // in the switches at the head of the pattern (`at_pattern_head`) or of a

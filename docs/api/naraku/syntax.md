@@ -913,7 +913,7 @@ typedef enum {
   NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE = 1 << 6,
   NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE = 1 << 7,
   NK_EXECUTION_SETTING_NO_BACKTRACK = 1 << 8,
-  NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE = 1 << 9,
+  NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE = 1 << 9,
   NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY = 1 << 10,
   NK_EXECUTION_SETTING_MAX_NFA_SIZE = 1 << 11,
 } nk_execution_setting_t;
@@ -944,7 +944,7 @@ one of `(*timeout=...)`, which is seconds with up to 9 digits after `.`.
 - `NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE` = 128: `(**max_dfa_cache_size=...)`, a setting of the implementation.
 - `NK_EXECUTION_SETTING_NO_BACKTRACK` = 256: `(**no_backtrack)`, a setting of the implementation without a value,
   which the compiler reads.
-- `NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE` = 512: `(**enforce_memoizable)`, a setting of the implementation without a
+- `NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE` = 512: `(**must_be_memoizable)`, a setting of the implementation without a
   value: the compiler must memoize the pattern so that
   `Regexp.linear_time?` is true, or compiling the pattern is an error.
   Written with `(**no_backtrack)`, it is an error of parsing,

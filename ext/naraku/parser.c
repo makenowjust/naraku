@@ -172,7 +172,7 @@ static VALUE execution_settings_to_h(const nk_parser_t* parser) {
   WRITTEN(NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE, max_dfa_cache_size, SIZET2NUM(match->max_dfa_cache_size))
   WRITTEN(NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS, match_timeout_ns, ULL2NUM(match->match_timeout_ns))
   WRITTEN(NK_EXECUTION_SETTING_NO_BACKTRACK, no_backtrack, Qtrue)
-  WRITTEN(NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE, enforce_memoizable, Qtrue)
+  WRITTEN(NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE, must_be_memoizable, Qtrue)
   WRITTEN(
     NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY,
     memo_table_strategy,
