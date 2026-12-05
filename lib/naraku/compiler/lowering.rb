@@ -59,7 +59,7 @@ module Naraku
       # The prefilter that rules nothing out (see `Prefilter#to_a`).
       def no_prefilter
         no_bound = Program::PREFILTER_NO_BOUND
-        [Program::PREFILTER_NONE, 0, 0, 0, 0, 0, 0, 0, no_bound]
+        [Program::PREFILTER_NONE, 0, 0, 0, 0, 0, 0, 0, 0, no_bound]
       end
 
       # The arguments of `Naraku::Program.new` for `enc`.

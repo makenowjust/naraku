@@ -110,6 +110,14 @@ class EnginePrefilterTest < Minitest::Test
     [Naraku::Encoding::EUC_JP, "\xA2\xA3", ["\xA5\xA2\xA3\xC2", "\xA5\xA2\xA2\xA3"]],
     # In UTF-16, any byte may be in the middle of a code unit.
     [Naraku::Encoding::UTF_16LE, "b\x00", ["\x3D\xD8\x00\xDEb\x00", "b\x01b\x00", "\x00b\x00"]],
+    # Strings longer than the blocks of the searches of the bytes (16 bytes):
+    # the two rare bytes of a literal, and the first bytes of a pattern when
+    # they are two or three.
+    [UTF_8, 'needle', ["#{'x' * 40}needle", "#{'needl' * 8}e needle", "#{'n' * 17}eedle#{'e' * 20}needle"]],
+    [UTF_8, 'example', ["#{'e' * 30}xample example", 'ex' * 20]],
+    [UTF_8, '[ab]\w*foo', ["#{'-' * 33}a#{'x' * 20}foo", "#{'-' * 40}b-foo afoo", '.' * 50]],
+    [UTF_8, '[abc]\w*foo', ["#{'-' * 33}c#{'x' * 20}foo", "#{'-' * 40}b-foo afoo"]],
+    [Naraku::Encoding::SHIFT_JIS, '[ab]\w*foo', ["#{"\x82a" * 20}afoo", "#{"\x82b" * 10}foo"]],
   ].freeze
 
   def test_prefilters
@@ -140,7 +148,7 @@ class EnginePrefilterTest < Minitest::Test
     parser = Naraku::Parser.new(enc, pattern.b)
     tree = parser.parse
     compiler = Naraku::Compiler.new(parser, enc, optimize:)
-    kind, _, _, min, max, flags, _, min_len, max_to_end = Naraku::Compiler::Lowering.new(
+    kind, _, _, _, min, max, flags, _, min_len, max_to_end = Naraku::Compiler::Lowering.new(
       compiler.build(tree), optimize:
     ).lower(enc)[-2]
     words = [constant_name(kind) { !FLAGS.include?(it.to_s.delete_prefix('PREFILTER_').downcase.to_sym) }]

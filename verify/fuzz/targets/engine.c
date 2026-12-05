@@ -25,10 +25,10 @@
  * - byte 3: bits 0..1, the number of the atomic groups (0..3); bits 2..3, the
  *   number of the lookarounds (0..3); bits 4..5, the number of the absence
  *   operators (0..3); bits 6..7, the prefilter: none, the first string (and
- *   its byte at the last byte modulo its length), the table of SPLIT_PEEK
- *   (its nonzero entries) alone, or `\A` (`\G` if bit 0 of the seed of the
- *   table is 1); the other fields of the prefilter are from the bits of the
- *   seed (`fuzz_prefilter`);
+ *   its bytes at its last byte and at its first byte modulo its length), the
+ *   table of SPLIT_PEEK (its nonzero entries) alone, or `\A` (`\G` if bit 0
+ *   of the seed of the table is 1); the other fields of the prefilter are
+ *   from the bits of the seed (`fuzz_prefilter`);
  * - byte 4: the number of the instructions (1..64);
  * - then each instruction: the opcode (modulo the number of the opcodes,
  *   one more for an invalid one), and its three operands, a byte each;
@@ -222,6 +222,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   if (prefilter_kind == 1) {
     prefilter.kind = INK_PREFILTER_LITERAL;
     prefilter.offset = strs[0].len == 0 ? 0 : str_bytes[0][strs[0].len - 1] % strs[0].len;
+    prefilter.offset2 = strs[0].len == 0 ? 0 : str_bytes[0][0] % strs[0].len;
   } else if (prefilter_kind == 2) {
     prefilter.flags = INK_PREFILTER_HEAD;
     prefilter.head = 2;

@@ -124,8 +124,9 @@ Defined in `lib/naraku/compiler/prefilter.rb` (`initialize`).
 to_a
 ```
 
-The prefilter: `[kind, str, offset, min_distance, max_distance, flags,
-head, min_len, max_to_end]` (see `ink_prefilter_t`).
+The prefilter: `[kind, str, offset, offset2, min_distance,
+max_distance, flags, head, min_len, max_to_end]` (see
+`ink_prefilter_t`).
 
 Defined in `lib/naraku/compiler/prefilter.rb`.
 

@@ -6,6 +6,7 @@
 // matching may succeed.
 
 #include <naraku/internal/engine.h>
+#include <naraku/internal/engine_bytes.h>
 #include <naraku/internal/engine_read.h>
 #include <naraku/scheme.h>
 
@@ -38,14 +39,28 @@ static inline size_t ink_needle_find(const ink_program_t* prog, const uint8_t* s
   size_t at = from;
   if (pf->kind == INK_PREFILTER_LITERAL) {
     size_t n = s->len;
-    size_t k = pf->offset;
-    uint8_t rare = s->bytes[k];
-    while (at <= len && len - at >= n) {
-      const uint8_t* found = memchr(str + at + k, rare, len - n - at + 1);
-      if (found == NULL) {
-        break;
+    if (at > len || len - at < n) {
+      return SIZE_MAX;
+    }
+    // The positions from which the literal fits in the string.
+    size_t end = len - n + 1;
+    size_t k1 = pf->offset;
+    size_t k2 = pf->offset2;
+    uint8_t b1 = s->bytes[k1];
+    uint8_t b2 = s->bytes[k2];
+    while (at < end) {
+      if (k1 == k2) {
+        const uint8_t* found = memchr(str + at + k1, b1, end - at);
+        if (found == NULL) {
+          break;
+        }
+        at = (size_t)(found - str) - k1;
+      } else {
+        at = ink_find_pair(str, at, end, k1, b1, k2, b2);
+        if (at == end) {
+          break;
+        }
       }
-      at = (size_t)(found - str) - k;
       if (memcmp(str + at, s->bytes, n) == 0) {
         return at;
       }
@@ -88,9 +103,30 @@ ink_needle_after(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const u
 // character wherever it is, to find the boundaries from there.
 #define INK_BOUNDARY_LOOKBACK 64
 
-// The first position at or after `at` (at most `len`) whose byte `table`
-// lets through, or `len`.
-static inline size_t ink_table_skip(const uint8_t* table, const uint8_t* str, size_t len, size_t at) {
+// The first position at or after `at` (at most `len`) whose byte the table
+// of the prefilter of `prog` lets through, or `len`: by a search of the
+// bytes if the table lets through at most 3.
+static inline size_t ink_table_skip(const ink_program_t* prog, const uint8_t* str, size_t len, size_t at) {
+  if (at >= len) {
+    return at;
+  }
+  const uint8_t* bytes = prog->prefilter_bytes;
+  switch (prog->prefilter_num_bytes) {
+    case 0:
+      return len;
+    case 1:
+    {
+      const uint8_t* found = memchr(str + at, bytes[0], len - at);
+      return found == NULL ? len : (size_t)(found - str);
+    }
+    case 2:
+      return ink_find_byte2(str, len, at, bytes[0], bytes[1]);
+    case 3:
+      return ink_find_byte3(str, len, at, bytes[0], bytes[1], bytes[2]);
+    default:
+      break;
+  }
+  const uint8_t* table = prog->prefilter_table;
   while (at < len && table[str[at]] == 0) {
     at++;
   }
@@ -182,7 +218,7 @@ static inline size_t ink_prefilter_next_table(
   size_t known = pos;
   size_t at = pos < cur->low ? cur->low : pos;
   for (;;) {
-    at = ink_table_skip(table, str, len, at);
+    at = ink_table_skip(prog, str, len, at);
     if (at > cur->last) {
       return SIZE_MAX;
     }
@@ -267,7 +303,7 @@ static inline size_t ink_prefilter_next(
       }
     }
     if (prog->prefilter_table[at < len ? str[at] : INK_PEEK_SIZE - 1] == 0) {
-      at = ink_table_skip(prog->prefilter_table, str, len, at + 1);
+      at = ink_table_skip(prog, str, len, at + 1);
       if (at == len && prog->prefilter_table[INK_PEEK_SIZE - 1] == 0) {
         return SIZE_MAX;
       }

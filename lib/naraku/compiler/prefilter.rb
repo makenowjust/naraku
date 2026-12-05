@@ -64,12 +64,13 @@ module Naraku
         @lengths = Lengths.new(ir, enc)
       end
 
-      # The prefilter: `[kind, str, offset, min_distance, max_distance, flags,
-      # head, min_len, max_to_end]` (see `ink_prefilter_t`).
+      # The prefilter: `[kind, str, offset, offset2, min_distance,
+      # max_distance, flags, head, min_len, max_to_end]` (see
+      # `ink_prefilter_t`).
       def to_a
         lengths = [bound(@lengths.min, NO_BOUND - 1), max_to_end]
-        return [Program::PREFILTER_BEGIN_STRING, 0, 0, 0, 0, 0, 0, *lengths] if starts_with?(:begin_string)
-        return [Program::PREFILTER_BEGIN_MATCHING, 0, 0, 0, 0, 0, 0, *lengths] if starts_with?(:begin_matching)
+        return [Program::PREFILTER_BEGIN_STRING, 0, 0, 0, 0, 0, 0, 0, *lengths] if starts_with?(:begin_string)
+        return [Program::PREFILTER_BEGIN_MATCHING, 0, 0, 0, 0, 0, 0, 0, *lengths] if starts_with?(:begin_matching)
 
         flags = 0
         flags |= Program::PREFILTER_LINE_HEAD if starts_with?(:begin_line)
@@ -388,16 +389,19 @@ module Naraku
         [6.0 - Math.log2(count), 0.0].max
       end
 
+      # The fields of the needle: `[kind, str, offset, offset2, min_distance,
+      # max_distance]`. A search for a literal looks for its rarest byte and
+      # the next rarest at another offset together (`offset` and `offset2`).
       def needle_fields(needle)
-        return [Program::PREFILTER_NONE, 0, 0, 0, 0] unless needle
+        return [Program::PREFILTER_NONE, 0, 0, 0, 0, 0] unless needle
 
         kind, sets, min, max = needle
         fields = [bound(min, NO_BOUND - 1), bound(max, NO_BOUND - 1)]
-        return [Program::PREFILTER_SETS, @ir.str(pack_sets(sets)), 0, *fields] if kind == :sets
+        return [Program::PREFILTER_SETS, @ir.str(pack_sets(sets)), 0, 0, *fields] if kind == :sets
 
         bytes = sets.map { it.bit_length - 1 }.pack('C*')
-        offset = (0...bytes.bytesize).min_by { [rank(bytes.getbyte(it)), it] }
-        [Program::PREFILTER_LITERAL, @ir.str(bytes), offset, *fields]
+        offset, offset2 = (0...bytes.bytesize).sort_by { [rank(bytes.getbyte(it)), it] }
+        [Program::PREFILTER_LITERAL, @ir.str(bytes), offset, offset2 || offset, *fields]
       end
 
       # The sets of the bytes of a character of the set `set`, or nil: the

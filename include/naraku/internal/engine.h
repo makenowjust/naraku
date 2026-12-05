@@ -258,10 +258,13 @@ typedef struct {
   /** The string of the program, for `INK_PREFILTER_LITERAL` and `INK_PREFILTER_SETS` (otherwise 0). */
   uint32_t str;
   /**
-   * For `INK_PREFILTER_LITERAL`, the offset in the string of the byte that a
-   * search looks for first: one that is rare in the strings (otherwise 0).
+   * For `INK_PREFILTER_LITERAL`, the offsets in the string of the two bytes
+   * that a search looks for first, together: the rarest in the strings, and
+   * the next rarest at another offset (the same offset for a literal of one
+   * byte); otherwise 0.
    */
   uint32_t offset;
+  uint32_t offset2;
   /**
    * For `INK_PREFILTER_LITERAL` and `INK_PREFILTER_SETS`, the least and the
    * most bytes from the position to where the string (or the bytes of the
@@ -515,6 +518,14 @@ typedef struct ink_program {
    * (and for the end), 2 if it may be one after the first of a character.
    */
   uint8_t prefilter_table[INK_PEEK_SIZE];
+  /**
+   * The number of the bytes that `prefilter_table` lets through (the end of
+   * the string not counted), and the first 3 of them: a search finds the
+   * next of at most 3 bytes by `memchr`, `ink_find_byte2` or `ink_find_byte3`
+   * instead of the table.
+   */
+  uint16_t prefilter_num_bytes;
+  uint8_t prefilter_bytes[3];
   /**
    * For `INK_PREFILTER_SETS`, how far the search moves on from a position
    * that it ruled out, by the byte after its sets (the quick search of

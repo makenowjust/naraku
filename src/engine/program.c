@@ -302,8 +302,8 @@ static uint64_t fingerprint(const ink_program_t* prog) {
 }
 
 // The prefilter refers to the strings of the program: a literal (not empty)
-// and a byte in it, or sets of the bytes, at a distance; and a table of the
-// bytes for `INK_PREFILTER_HEAD`.
+// and two bytes in it, or sets of the bytes, at a distance; and a table of
+// the bytes for `INK_PREFILTER_HEAD`.
 static bool prefilter_valid(const ink_program_t* prog) {
   const ink_prefilter_t* pf = &prog->prefilter;
   const uint32_t flags = INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD | INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE;
@@ -320,7 +320,7 @@ static bool prefilter_valid(const ink_program_t* prog) {
     case INK_PREFILTER_NONE:
     case INK_PREFILTER_BEGIN_STRING:
     case INK_PREFILTER_BEGIN_MATCHING:
-      return pf->str == 0 && pf->offset == 0 && pf->min_distance == 0 && pf->max_distance == 0;
+      return pf->str == 0 && pf->offset == 0 && pf->offset2 == 0 && pf->min_distance == 0 && pf->max_distance == 0;
     case INK_PREFILTER_LITERAL:
     case INK_PREFILTER_SETS:
       break;
@@ -330,16 +330,18 @@ static bool prefilter_valid(const ink_program_t* prog) {
   }
   const ink_bytes_t* str = &prog->strs[pf->str];
   if (pf->kind == INK_PREFILTER_LITERAL) {
-    return pf->offset < str->len;
+    return pf->offset < str->len && pf->offset2 < str->len;
   }
-  return str->len > 0 && str->len % 32 == 0 && str->len / 32 <= INK_PREFILTER_MAX_SETS && pf->offset == 0;
+  return str->len > 0 && str->len % 32 == 0 && str->len / 32 <= INK_PREFILTER_MAX_SETS && pf->offset == 0 &&
+         pf->offset2 == 0;
 }
 
 // The tables of the prefilter: the entries of the bytes of the table `head`
 // (`prefilter_table`), with whether a byte that it lets through begins a
 // character wherever it is (the reading of an invalid sequence stops before
-// it); the shifts of the quick search of the sets (`prefilter_shift`); and the
-// bytes that begin characters wherever they are (`heads`).
+// it), and the bytes it lets through if they are few (`prefilter_bytes`); the
+// shifts of the quick search of the sets (`prefilter_shift`); and the bytes
+// that begin characters wherever they are (`heads`).
 static void set_prefilter_tables(ink_program_t* prog) {
   nk_scheme_t s = prog->enc->scheme;
   const ink_prefilter_t* pf = &prog->prefilter;
@@ -349,6 +351,16 @@ static void set_prefilter_tables(ink_program_t* prog) {
     prog->prefilter_table[b] = head != NULL && head[b] == 0 ? 0 : prog->heads[b] ? 1 : 2;
   }
   prog->prefilter_table[INK_PEEK_SIZE - 1] = head != NULL && head[INK_PEEK_SIZE - 1] == 0 ? 0 : 1;
+  prog->prefilter_num_bytes = 0;
+  memset(prog->prefilter_bytes, 0, sizeof(prog->prefilter_bytes));
+  for (size_t b = 0; b < 256; b++) {
+    if (prog->prefilter_table[b] != 0) {
+      if (prog->prefilter_num_bytes < 3) {
+        prog->prefilter_bytes[prog->prefilter_num_bytes] = (uint8_t)b;
+      }
+      prog->prefilter_num_bytes++;
+    }
+  }
   prog->newline_byte = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && prog->heads['\n'];
   bool only_head = (pf->flags & ~(uint32_t)INK_PREFILTER_HEAD) == 0;
   bool needle = pf->kind == INK_PREFILTER_LITERAL || pf->kind == INK_PREFILTER_SETS;

@@ -109,7 +109,7 @@ static void nfa_states_of(VALUE values, ink_nfa_state_t* states, size_t n) {
 // recorded of each point in a row, the kind, the index and the radix of
 // each part in a row, whether the memo table is kept, and whether a point is
 // in a lookbehind, and `prefilter` the fields of the prefilter
-// (`ink_prefilter_t`) in turn: `[kind, str, offset, min_distance,
+// (`ink_prefilter_t`) in turn: `[kind, str, offset, offset2, min_distance,
 // max_distance, flags, head, min_len, max_to_end]`, and `nfa` the NFA, the
 // reverse NFA and their alphabet, or `nil` for none: `[states, start,
 // search_start, reverse_states, reverse_start, alphabet]`, each state the
@@ -178,9 +178,10 @@ static VALUE program_initialize(
       }
     }
   }
-  if (RARRAY_LEN(prefilter) != 9) {
+  if (RARRAY_LEN(prefilter) != 10) {
     rb_raise(
-      rb_eArgError, "the prefilter is [kind, str, offset, min_distance, max_distance, flags, head, min_len, max_to_end]"
+      rb_eArgError,
+      "the prefilter is [kind, str, offset, offset2, min_distance, max_distance, flags, head, min_len, max_to_end]"
     );
   }
   if (RARRAY_LEN(memo) != 4) {
@@ -333,12 +334,13 @@ static VALUE program_initialize(
         .kind = (ink_prefilter_kind_t)to_u32(RARRAY_AREF(prefilter, 0)),
         .str = to_u32(RARRAY_AREF(prefilter, 1)),
         .offset = to_u32(RARRAY_AREF(prefilter, 2)),
-        .min_distance = to_u32(RARRAY_AREF(prefilter, 3)),
-        .max_distance = to_u32(RARRAY_AREF(prefilter, 4)),
-        .flags = to_u32(RARRAY_AREF(prefilter, 5)),
-        .head = to_u32(RARRAY_AREF(prefilter, 6)),
-        .min_len = to_u32(RARRAY_AREF(prefilter, 7)),
-        .max_to_end = to_u32(RARRAY_AREF(prefilter, 8)),
+        .offset2 = to_u32(RARRAY_AREF(prefilter, 3)),
+        .min_distance = to_u32(RARRAY_AREF(prefilter, 4)),
+        .max_distance = to_u32(RARRAY_AREF(prefilter, 5)),
+        .flags = to_u32(RARRAY_AREF(prefilter, 6)),
+        .head = to_u32(RARRAY_AREF(prefilter, 7)),
+        .min_len = to_u32(RARRAY_AREF(prefilter, 8)),
+        .max_to_end = to_u32(RARRAY_AREF(prefilter, 9)),
       },
     .nfa =
       {
