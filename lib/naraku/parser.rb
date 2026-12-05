@@ -27,6 +27,8 @@ module Naraku
         options.include?(:max_parse_arena_size_limit) ? options[:max_parse_arena_size_limit] : DEFAULT_MAX_PARSE_ARENA_SIZE
       # The stack that parsing may use, in bytes (`nil`, the default, does not check it).
       max_stack_size_limit = options[:max_stack_size_limit]
+      # The memory of the NFA, in bytes, which the parser keeps for the compiler.
+      max_nfa_size_limit = options.include?(:max_nfa_size_limit) ? options[:max_nfa_size_limit] : DEFAULT_MAX_NFA_SIZE
 
       parser = _new(
         enc,
@@ -49,6 +51,7 @@ module Naraku
           max_parse_depth_limit,
           max_parse_arena_size_limit,
           max_stack_size_limit,
+          max_nfa_size_limit,
         ]
       )
       parser.set_pattern(enc, pattern)
