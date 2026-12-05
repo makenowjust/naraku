@@ -127,12 +127,20 @@ module Naraku
     #
     # A pattern with an absence operator (anywhere: in a lookaround, in a
     # subroutine, read forward or backward) has no memo locations. In the
-    # other patterns, a location is not memoized (for now) in a positive
-    # lookaround whose contents may make a call or in a subroutine (of a call
-    # that recurses: the others are expanded, see `InlinedCalls`), where the
-    # matching from it depends on more, nor in a pattern that reads the
-    # groups at a depth of the calls (a back reference or a condition with a
-    # level), nor if it depends on more than `MAX_GROUPS_OF_LOCATION` groups.
+    # other patterns, a location is not memoized in a subroutine (of a call
+    # that recurses: the others are expanded, see `InlinedCalls`) out of the
+    # lookarounds in it: the matching from it returns to the caller, whose
+    # frame and place the keys do not tell. In a lookaround in a subroutine,
+    # the matching from a location ends at the end of the lookaround, before
+    # the subroutine returns, and reads the registers of the frame of the
+    # call as the matching at the top level reads its own: the location is
+    # memoized there. A location is not memoized (for now) in a positive
+    # lookaround whose contents may make a call, though the frames of the
+    # calls are set before they are read and their groups are recorded as
+    # those that the lookaround set; nor in a pattern that reads the groups
+    # at a depth of the calls (a back reference or a condition with a level),
+    # which the keys do not tell; nor if it depends on more than
+    # `MAX_GROUPS_OF_LOCATION` groups.
     class MemoLocations # :nodoc:
       # The kinds of the dependencies (`ink_memo_dep_kind_t`).
       COUNT = 0
@@ -151,7 +159,8 @@ module Naraku
       # The operations that set a group.
       CAPTURES = %i[capture_begin capture_end capture_end_back].freeze
 
-      # The regions in which no location is memoized.
+      # The regions in which no location is memoized, but those in the
+      # lookarounds in them.
       UNMEMOIZED = %i[subroutine].freeze
 
       # The most keys of a location for each position: a location with more

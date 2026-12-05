@@ -461,6 +461,24 @@ class EngineMemoTest < Minitest::Test
     assert Naraku::Compiler.compile(parser, tree, ENC, max_linear_memo_keys_per_char: 1 << 20).linear_time?
   end
 
+  # The locations in a subroutine (of a call that recurses) are not memoized,
+  # but those in its lookarounds: the matching from them ends at the end of
+  # the lookaround, before the subroutine returns. The block after the call
+  # is a location at the top level.
+  def test_memo_locations_in_subroutines
+    {
+      '\A\g<x>(?<x>a(?:b|bc)\g<x>?){0}' => 1, '\A\g<x>(?<x>a(?!b|bc)\g<x>?){0}' => 2,
+      '\A\g<x>(?<x>a(?=b|bc)\g<x>?){0}' => 2
+    }.each do |source, expected|
+      assert_equal expected, memo_locations(source, true).size / 5, source
+      regexp = Naraku::Regexp.new(source.b, ENC)
+      %w[a ab abc aab aac abcab abaab].each do |string|
+        expected_match = search(regexp, string, :never)
+        assert_equal expected_match, search(regexp, string, :always), "#{source} on #{string.inspect}"
+      end
+    end
+  end
+
   # A pattern with an absence operator has no memo locations, even outside
   # the operator: the pattern with something else in its place has some.
   def test_no_memo_locations_with_absence
