@@ -13,6 +13,8 @@ module Naraku
     # in a lookbehind, where a node reads the string that ends at the current
     # position, and a concatenation reads its last part first.
     class Builder
+      include TreeRewrites
+
       NEWLINE_CODES = [0x0A, 0x0B, 0x0C, 0x0D].freeze
       UNICODE_NEWLINE_CODES = [0x85, 0x2028, 0x2029].freeze
 
@@ -33,10 +35,6 @@ module Naraku
       # whose mandatory iterations are read before its loop; times its upper
       # bound, whose optional iterations are choices one in another.
       UNROLL_LIMIT = 16
-
-      # The length of a table of the bytes (`INK_PEEK_SIZE`): an entry for each
-      # byte, and one for the end of the string.
-      INK_PEEK_SIZE = 257
 
       # The nodes that are sets under `(*class_sets)`.
       CLASS_SET_NODES = %i[char_class char_prop].freeze
@@ -413,34 +411,6 @@ module Naraku
         after
       end
 
-      # A lookahead of one character of a set of ASCII without NUL, in an
-      # encoding compatible with ASCII, is a look at the byte at the position
-      # (PEEK): a byte out of ASCII begins a character out of the set, or an
-      # invalid one, read as NUL. The table of the bytes, or `nil`.
-      def byte_peek(child, dir, positive)
-        return nil unless @optimize && dir == :forward && @enc.ascii_compatible?
-
-        ranges = one_char_set(child)
-        return nil unless ranges&.all? { |first, last| first >= 1 && last <= 0x7F }
-
-        table = Array.new(INK_PEEK_SIZE, positive ? 0 : 1)
-        ranges.each { |first, last| (first..last).each { table[it] = positive ? 1 : 0 } }
-        table.pack('C*')
-      end
-
-      # The set of the characters that a node reads, if it reads one
-      # character of a set as it is (not a sequence), or `nil`.
-      def one_char_set(node)
-        node = node[:child] while node && node[:type] == :group
-        case node&.dig(:type)
-        when :literal
-          codes = node[:is_ignore_case] ? [] : codes_of(node[:buf])
-          codes.size == 1 ? [[codes[0], codes[0]]] : nil
-        when :char_type then @char_sets.of_node(node)
-        when :char_prop, :char_class then node[:class_sets] || node[:is_ignore_case] ? nil : @char_sets.of_node(node)
-        end
-      end
-
       def reading(dir)
         outer = @dir
         @dir = dir
@@ -458,8 +428,19 @@ module Naraku
         children.reduce(block) { |b, child| build(child, b) }
       end
 
+      # With the optimizations, the branches next to each other that read one
+      # character each are one branch that reads a character of their sets:
+      # those that read the character end at the same position, and set no
+      # group, so the later ones fail where the first one failed.
       def build_alt(children, block)
-        alt(block, children.map { |child| ->(b) { build(child, b) } })
+        runs = @optimize ? children.chunk_while { |a, b| one_char_set(a) && one_char_set(b) } : children.map { [it] }
+        branches = runs.map do |run|
+          next ->(b) { build(run[0], b) } if run.size == 1
+
+          ranges = run.map { one_char_set(it) }.reduce { |acc, r| CodeRanges.union(acc, r) }
+          ->(b) { read_set(b, ranges) }
+        end
+        branches.size == 1 ? branches[0].call(block) : alt(block, branches)
       end
 
       # The branches (each a lambda that builds from its block and returns
@@ -591,30 +572,6 @@ module Naraku
         return atomic(block) { repeat(node, it, true) } if node[:quantifier_type] == :possessive
 
         repeat(node, block, node[:quantifier_type] == :greedy)
-      end
-
-      # The repetitions (`+`, `*` or `?`) of `x+` of the same kind (greedy or
-      # reluctant), where `x` cannot match the empty string, sets no group and
-      # has no `\K`: `(?:x+)+` is `x+`, and `(?:x+)*` and `(?:x+)?` are `x*`.
-      # Both ways to read another `x` (in the inner repetition, or in another
-      # iteration of the outer one) reach the same positions in the same
-      # order, with the same groups: the matching after the second way fails
-      # where it failed after the first one.
-      def reduce_nested(node)
-        loop do
-          outer = [node[:min], node[:max]]
-          return node unless node[:quantifier_type] != :possessive && [[1, nil], [0, nil], [0, 1]].include?(outer)
-
-          inner = node[:child]
-          inner = inner[:child] while inner[:type] == :group
-          return node unless inner[:type] == :quantifier && inner[:quantifier_type] == node[:quantifier_type] &&
-                             inner[:min] == 1 && inner[:max].nil?
-
-          x = inner[:child]
-          return node if @nullable.nullable?(x) || sets_groups?(x) || keep_reachable?(x, {}.compare_by_identity)
-
-          node = inner.merge(min: outer == [1, nil] ? 1 : 0)
-        end
       end
 
       def repeat(node, block, greedy)

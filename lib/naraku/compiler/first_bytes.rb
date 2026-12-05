@@ -45,8 +45,6 @@ module Naraku
       UTF_8_LENGTHS = [[0, 0x7F, 0, 0], [0x80, 0x7FF, 0xC0, 6], [0x800, 0xFFFF, 0xE0, 12],
                        [0x10000, 0x10FFFF, 0xF0, 18]].freeze
 
-      NEWLINE = 0x0A
-
       def initialize(ir, enc)
         @ir = ir
         @enc = enc

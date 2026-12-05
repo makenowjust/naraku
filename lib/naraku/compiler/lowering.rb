@@ -29,11 +29,6 @@ module Naraku
       # an absence operator).
       CHOICES = %i[push split_peek loop_peek loop_set repeat_greedy repeat_lazy].map { OPCODES.fetch(it)[0] }.freeze
 
-      # The largest code of the sets of all the characters.
-      MAX_CODE = 0xFFFF_FFFF
-
-      NEWLINE = 0x0A
-
       # The table of a choice where each branch may succeed from each byte.
       ALL_WAYS = ([3] * 257).pack('C*').freeze
 

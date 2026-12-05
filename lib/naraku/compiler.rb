@@ -10,6 +10,11 @@ module Naraku
   # arrays referred to by indices, and takes the computations of the
   # encodings from `Naraku::Encoding`.
   class Compiler
+    # The largest code of the sets of all the characters.
+    MAX_CODE = 0xFFFF_FFFF # :nodoc:
+
+    NEWLINE = 0x0A # :nodoc:
+
     # Compiles the tree `tree` of `parser` for `enc`. An error of the pattern
     # is a `Naraku::ParseError`; a construction that the compiler does not
     # have yet is a `NotImplementedError`. With `optimize: false`, the
@@ -51,5 +56,6 @@ require_relative 'compiler/char_sets'
 require_relative 'compiler/class_set'
 require_relative 'compiler/ir'
 require_relative 'compiler/first_bytes'
+require_relative 'compiler/tree_rewrites'
 require_relative 'compiler/builder'
 require_relative 'compiler/lowering'
