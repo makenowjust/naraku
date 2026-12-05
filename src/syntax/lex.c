@@ -2280,7 +2280,7 @@ typedef enum {
   SETTING_VALUE_COUNT,                // decimal digits of a `uint32_t` (e.g., `(*max_parse_depth=10)`)
   SETTING_VALUE_SIZE,                 // decimal digits of a `size_t` (e.g., `(**max_memo_table_size=1048576)`)
   SETTING_VALUE_SECONDS,              // seconds above 0, as nanoseconds of a `uint64_t` (e.g., `(*timeout=0.5)`)
-  SETTING_VALUE_MEMO_TABLE_STRATEGY,  // a strategy of the memo table (e.g., `(**memo_table_strategy=evict)`)
+  SETTING_VALUE_MEMO_TABLE_STRATEGY,  // a strategy of the memo table (e.g., `(**memo_table=evict)`)
 } setting_value_kind_t;
 
 // The switches of the execution settings: the name, the setting, whether it
@@ -2305,10 +2305,10 @@ static const setting_switch_t SETTING_SWITCHES[] = {
   {"max_dfa_cache_size", NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE, true, SETTING_VALUE_SIZE},
   {"no_backtrack", NK_EXECUTION_SETTING_NO_BACKTRACK, true, SETTING_VALUE_NONE},
   {"must_be_memoizable", NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE, true, SETTING_VALUE_NONE},
-  {"memo_table_strategy", NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY, true, SETTING_VALUE_MEMO_TABLE_STRATEGY},
+  {"memo_table", NK_EXECUTION_SETTING_MEMO_TABLE, true, SETTING_VALUE_MEMO_TABLE_STRATEGY},
 };
 
-// The values of `(**memo_table_strategy=...)`, and their strategies.
+// The values of `(**memo_table=...)`, and their strategies.
 static const char* const MEMO_TABLE_STRATEGY_NAMES[] = {"auto", "keep_all", "evict", "none"};
 static const nk_memo_table_strategy_t MEMO_TABLE_STRATEGY_VALUES[] = {
   NK_MEMO_TABLE_STRATEGY_AUTO,
@@ -2360,7 +2360,7 @@ static void switch_number_append(switch_number_t* num, uint32_t code) {
 // digits that the type of the field holds for a limit; or for seconds, digits
 // with up to 9 digits after `.` (with digits on both sides), as nanoseconds
 // above 0. Returns whether it is right. The caller reads a value that is a
-// name (of `(**memo_table_strategy=...)`).
+// name (of `(**memo_table=...)`).
 static bool
 setting_switch_value(const setting_switch_t* sw, bool has_value, const switch_number_t* num, uint64_t* out_value) {
   if (sw->value_kind == SETTING_VALUE_NONE) {

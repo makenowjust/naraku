@@ -181,8 +181,8 @@ void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t settin
     case NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS:
       settings->match_limits.match_timeout_ns = value;
       break;
-    case NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY:
-      settings->match_options.memo_table_strategy = (nk_memo_table_strategy_t)value;
+    case NK_EXECUTION_SETTING_MEMO_TABLE:
+      settings->match_options.memo_table = (nk_memo_table_strategy_t)value;
       break;
     // The settings without a value are only their bits.
     case NK_EXECUTION_SETTING_NO_BACKTRACK:

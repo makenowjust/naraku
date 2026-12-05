@@ -129,7 +129,7 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
   return obj;
 }
 
-// The value of `(**memo_table_strategy=...)` as its name (e.g., `:evict`).
+// The value of `(**memo_table=...)` as its name (e.g., `:evict`).
 static VALUE memo_table_strategy_to_sym(nk_memo_table_strategy_t strategy) {
   switch (strategy) {
     case NK_MEMO_TABLE_STRATEGY_AUTO:
@@ -147,8 +147,8 @@ static VALUE memo_table_strategy_to_sym(nk_memo_table_strategy_t strategy) {
 // Returns the execution settings written at the head of the pattern, as
 // `{name => value}` of the written ones only, keyed by the names of their
 // fields, `true` for a setting without a value, and the name of the value of
-// `memo_table_strategy` (e.g., `{max_parse_depth: 10, match_timeout_ns:
-// 500000000, no_backtrack: true, memo_table_strategy: :evict}`).
+// `memo_table` (e.g., `{max_parse_depth: 10, match_timeout_ns: 500000000,
+// no_backtrack: true, memo_table: :evict}`).
 static VALUE execution_settings_to_h(const nk_parser_t* parser) {
   const nk_execution_settings_t* settings = nk_parser_execution_settings(parser);
   const nk_pattern_limits_t* pattern = &settings->pattern_limits;
@@ -169,11 +169,7 @@ static VALUE execution_settings_to_h(const nk_parser_t* parser) {
   WRITTEN(NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS, match_timeout_ns, ULL2NUM(match->match_timeout_ns))
   WRITTEN(NK_EXECUTION_SETTING_NO_BACKTRACK, no_backtrack, Qtrue)
   WRITTEN(NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE, must_be_memoizable, Qtrue)
-  WRITTEN(
-    NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY,
-    memo_table_strategy,
-    memo_table_strategy_to_sym(settings->match_options.memo_table_strategy)
-  )
+  WRITTEN(NK_EXECUTION_SETTING_MEMO_TABLE, memo_table, memo_table_strategy_to_sym(settings->match_options.memo_table))
 #undef WRITTEN
   return h;
 }

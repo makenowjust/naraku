@@ -135,7 +135,7 @@ static const char* const FRAGMENTS[] = {
   "(**max_memo_table_size=1)",
   "(**no_backtrack)",
   "(**must_be_memoizable)",
-  "(**memo_table_strategy=none)",
+  "(**memo_table=none)",
   "(**foo=1)",
   "(**",
   "--",

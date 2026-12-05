@@ -632,10 +632,10 @@ typedef enum {
    */
   NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE = 1 << 9,
   /**
-   * `(**memo_table_strategy=...)`, a setting of the implementation: `auto`,
+   * `(**memo_table=...)`, a setting of the implementation: `auto`,
    * `keep_all`, `evict` or `none` (`nk_memo_table_strategy_t`).
    */
-  NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY = 1 << 10,
+  NK_EXECUTION_SETTING_MEMO_TABLE = 1 << 10,
   /** `(**max_nfa_size=...)`, a setting of the implementation, which the compiler reads. */
   NK_EXECUTION_SETTING_MAX_NFA_SIZE = 1 << 11,
 } nk_execution_setting_t;
@@ -664,7 +664,7 @@ typedef struct {
   nk_pattern_limits_t pattern_limits;
   /** The limits of the matchings written (e.g., `(**max_memo_table_size=1048576)`, `(*timeout=0.5)`). */
   nk_match_limits_t match_limits;
-  /** The options of the matchings written (e.g., `(**memo_table_strategy=evict)`). */
+  /** The options of the matchings written (e.g., `(**memo_table=evict)`). */
   nk_match_options_t match_options;
 } nk_execution_settings_t;
 

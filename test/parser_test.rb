@@ -1774,9 +1774,9 @@ class ParserTest < Minitest::Test
 
       # All the settings, with one of the flags (they cannot be used together).
       all = (UINT32_LIMITS + SIZE_LIMITS).to_h { [it, 1_000_000] }.merge(match_timeout_ns: 1_000_000_000)
-      all.merge!(name => true, memo_table_strategy: :keep_all)
+      all.merge!(name => true, memo_table: :keep_all)
       head = (UINT32_LIMITS + SIZE_LIMITS).map { limit_switch(it, 1_000_000) }.join
-      head += "(**#{name})(**memo_table_strategy=keep_all)"
+      head += "(**#{name})(**memo_table=keep_all)"
       assert_equal all, execution_settings_of("#{head}(*timeout=1)a"), name
     end
   end
@@ -1913,8 +1913,8 @@ class ParserTest < Minitest::Test
     # Each setting once.
     settings = { max_parse_depth: 1, max_interval_bound: 1 }
     assert_equal settings, execution_settings_of("#{first}(*max_interval_bound=1)a")
-    settings = { no_backtrack: true, memo_table_strategy: :none }
-    assert_equal settings, execution_settings_of('(**no_backtrack)(**memo_table_strategy=none)a')
+    settings = { no_backtrack: true, memo_table: :none }
+    assert_equal settings, execution_settings_of('(**no_backtrack)(**memo_table=none)a')
   end
 
   # `(**no_backtrack)` and `(**must_be_memoizable)` cannot be used together
@@ -1933,8 +1933,8 @@ class ParserTest < Minitest::Test
     pattern = '(**no_backtrack)(?:(**must_be_memoizable)a)'
     assert_parse_error(pattern, MISPLACED_SWITCH, offset: 19, length: 22)
 
-    settings = { must_be_memoizable: true, memo_table_strategy: :none }
-    assert_equal settings, execution_settings_of('(**must_be_memoizable)(**memo_table_strategy=none)a')
+    settings = { must_be_memoizable: true, memo_table: :none }
+    assert_equal settings, execution_settings_of('(**must_be_memoizable)(**memo_table=none)a')
     settings = { must_be_memoizable: true, max_memo_table_size: 0 }
     assert_equal settings, execution_settings_of('(**max_memo_table_size=0)(**must_be_memoizable)a')
   end
@@ -1965,24 +1965,24 @@ class ParserTest < Minitest::Test
     end
   end
 
-  # `(**memo_table_strategy=...)` takes the name of a strategy.
-  def test_memo_table_strategy_setting
+  # `(**memo_table=...)` takes the name of a strategy.
+  def test_memo_table_setting
     %i[auto keep_all evict none].each do |strategy|
-      settings = execution_settings_of("(**memo_table_strategy=#{strategy})a")
-      assert_equal({ memo_table_strategy: strategy }, settings, strategy)
+      settings = execution_settings_of("(**memo_table=#{strategy})a")
+      assert_equal({ memo_table: strategy }, settings, strategy)
     end
-    assert_parse_error('(**memo_table_strategy)a', 'invalid switch value', offset: 3, length: 19)
-    head = '(**memo_table_strategy='
+    assert_parse_error('(**memo_table)a', 'invalid switch value', offset: 3, length: 10)
+    head = '(**memo_table='
     ['', 'off', 'Auto', 'keep-all', 'keep_alll', 'keep_al', 'evict ', '0', 'fast'].each do |value|
       assert_parse_error("#{head}#{value})a", 'invalid switch value', offset: head.size, length: value.bytesize)
     end
     message = 'duplicate execution setting'
-    pattern = '(**memo_table_strategy=none)(**memo_table_strategy=none)a'
-    assert_parse_error(pattern, message, offset: 28, length: 28)
+    pattern = '(**memo_table=none)(**memo_table=none)a'
+    assert_parse_error(pattern, message, offset: 19, length: 19)
     message = 'switch in the wrong form: `(*name)` for the specification, `(**name)` for the implementation'
-    assert_parse_error('(*memo_table_strategy=auto)a', message, offset: 2, length: 19)
-    pattern = '(?:(**memo_table_strategy=auto)a)'
-    assert_parse_error(pattern, MISPLACED_SWITCH, offset: 3, length: 28)
+    assert_parse_error('(*memo_table=auto)a', message, offset: 2, length: 10)
+    pattern = '(?:(**memo_table=auto)a)'
+    assert_parse_error(pattern, MISPLACED_SWITCH, offset: 3, length: 19)
   end
 
   # `(*timeout=...)` takes seconds, with up to 9 digits after `.`, and writes
@@ -2056,10 +2056,12 @@ class ParserTest < Minitest::Test
     # Each one, also written again.
     assert_equal 2, collect_parse_warnings('(**foo)(*class_sets)(**foo)a').length
     assert_equal({ no_backtrack: true }, execution_settings_of('(**foo)(**no_backtrack)(**bar=1)a'))
-    # The former names of `(**must_be_memoizable)` and
-    # `(**max_parse_stack_size=...)` are unknown names, too.
+    # The former names of `(**must_be_memoizable)`,
+    # `(**max_parse_stack_size=...)` and `(**memo_table=...)` are unknown
+    # names, too.
     assert_equal(['unknown implementation setting ignored'], collect_parse_warnings('(**enforce_memoizable)a').map { it[:message] })
     assert_equal(['unknown implementation setting ignored'], collect_parse_warnings('(**max_stack_size=1)a').map { it[:message] })
+    assert_equal(['unknown implementation setting ignored'], collect_parse_warnings('(**memo_table_strategy=none)a').map { it[:message] })
     # A switch of the specification of an unknown name is still an error.
     assert_parse_error('(*foo)a', 'undefined switch', offset: 2, length: 3)
     assert_parse_error('(*max_capture_num=1)a', 'undefined switch', offset: 2, length: 15)

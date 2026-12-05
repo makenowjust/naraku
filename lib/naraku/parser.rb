@@ -66,9 +66,9 @@ module Naraku
 
     # The execution settings written at the head of the pattern, set by
     # `#parse`: the written ones only, by the names of their fields, `true` for
-    # a setting without a value, and the name of the value of
-    # `memo_table_strategy` (e.g., `{max_parse_depth: 10, match_timeout_ns:
-    # 500_000_000, no_backtrack: true, memo_table_strategy: :evict}`).
+    # a setting without a value, and the name of the value of `memo_table`
+    # (e.g., `{max_parse_depth: 10, match_timeout_ns: 500_000_000,
+    # no_backtrack: true, memo_table: :evict}`).
     # `#parse_light` leaves it empty.
     attr_reader :execution_settings
 

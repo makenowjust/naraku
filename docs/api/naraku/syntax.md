@@ -914,7 +914,7 @@ typedef enum {
   NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE = 1 << 7,
   NK_EXECUTION_SETTING_NO_BACKTRACK = 1 << 8,
   NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE = 1 << 9,
-  NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY = 1 << 10,
+  NK_EXECUTION_SETTING_MEMO_TABLE = 1 << 10,
   NK_EXECUTION_SETTING_MAX_NFA_SIZE = 1 << 11,
 } nk_execution_setting_t;
 ```
@@ -949,7 +949,7 @@ one of `(*timeout=...)`, which is seconds with up to 9 digits after `.`.
   `Regexp.linear_time?` is true, or compiling the pattern is an error.
   Written with `(**no_backtrack)`, it is an error of parsing,
   `NK_ERR_CONFLICTING_EXECUTION_SETTINGS`.
-- `NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY` = 1024: `(**memo_table_strategy=...)`, a setting of the implementation: `auto`,
+- `NK_EXECUTION_SETTING_MEMO_TABLE` = 1024: `(**memo_table=...)`, a setting of the implementation: `auto`,
   `keep_all`, `evict` or `none` (`nk_memo_table_strategy_t`).
 - `NK_EXECUTION_SETTING_MAX_NFA_SIZE` = 2048: `(**max_nfa_size=...)`, a setting of the implementation, which the compiler reads.
 
@@ -983,7 +983,7 @@ takes precedence over both.
 - `written`: The settings written, as the bits of `nk_execution_setting_t`.
 - `pattern_limits`: The limits of reading the pattern written (e.g., `(*max_parse_depth=100)`).
 - `match_limits`: The limits of the matchings written (e.g., `(**max_memo_table_size=1048576)`, `(*timeout=0.5)`).
-- `match_options`: The options of the matchings written (e.g., `(**memo_table_strategy=evict)`).
+- `match_options`: The options of the matchings written (e.g., `(**memo_table=evict)`).
 
 ## `nk_capture_entry_t`
 

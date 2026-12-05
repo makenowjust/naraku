@@ -206,8 +206,8 @@ the pattern.
   `(*timeout=...)` takes seconds above 0, with up to 9 digits after `.`
   (e.g., `(*timeout=0)`, `(*timeout=0.0000000001)`), a setting of the
   implementation without a value takes none (e.g., `(**no_backtrack=1)`),
-  and `(**memo_table_strategy=...)` takes one of its values (e.g.,
-  `(**memo_table_strategy=fast)`).
+  and `(**memo_table=...)` takes one of its values (e.g.,
+  `(**memo_table=fast)`).
 - `NK_ERR_MISPLACED_SWITCH` = 443: A switch is not at the head of the pattern or a group (e.g., `a(*class_sets)`,
   `a|(*class_sets)b`, `(?i)(*class_sets)a`), or a switch of an execution
   setting is not at the head of the pattern (e.g., `(?:(*max_parse_depth=1)a)`,

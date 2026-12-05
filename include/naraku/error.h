@@ -261,8 +261,8 @@ typedef enum nk_error {
    * `(*timeout=...)` takes seconds above 0, with up to 9 digits after `.`
    * (e.g., `(*timeout=0)`, `(*timeout=0.0000000001)`), a setting of the
    * implementation without a value takes none (e.g., `(**no_backtrack=1)`),
-   * and `(**memo_table_strategy=...)` takes one of its values (e.g.,
-   * `(**memo_table_strategy=fast)`).
+   * and `(**memo_table=...)` takes one of its values (e.g.,
+   * `(**memo_table=fast)`).
    */
   NK_ERR_INVALID_SWITCH_VALUE = 442,
   /**

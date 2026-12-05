@@ -40,7 +40,7 @@ static void test_execution_settings(const void* arg) {
   (void)arg;
   const char* pattern =
     "(*max_parse_depth=5)(*class_sets)(*max_interval_bound=2)(*timeout=0.25)"
-    "(**max_memo_table_size=0)(**foo)(**no_backtrack)(**memo_table_strategy=evict)a";
+    "(**max_memo_table_size=0)(**foo)(**no_backtrack)(**memo_table=evict)a";
   nk_parser_options_t options = nk_parser_options_default();
   options.limits.max_interval_bound = 1;
   nk_parser_t parser;
@@ -65,14 +65,14 @@ static void test_execution_settings(const void* arg) {
     settings->written,
     NK_EXECUTION_SETTING_MAX_PARSE_DEPTH | NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND |
       NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS | NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE |
-      NK_EXECUTION_SETTING_NO_BACKTRACK | NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY,
+      NK_EXECUTION_SETTING_NO_BACKTRACK | NK_EXECUTION_SETTING_MEMO_TABLE,
     "written"
   );
   CHECK_EQ(settings->pattern_limits.max_parse_depth, 5u, "max_parse_depth");
   CHECK_EQ(settings->pattern_limits.max_interval_bound, 2u, "max_interval_bound");
   CHECK_EQ(settings->match_limits.match_timeout_ns, 250000000u, "match_timeout_ns");
   CHECK_EQ(settings->match_limits.max_memo_table_size, 0u, "max_memo_table_size");
-  CHECK_EQ(settings->match_options.memo_table_strategy, NK_MEMO_TABLE_STRATEGY_EVICT, "memo_table_strategy");
+  CHECK_EQ(settings->match_options.memo_table, NK_MEMO_TABLE_STRATEGY_EVICT, "memo_table");
   // The fields not written are 0.
   CHECK_EQ(settings->pattern_limits.max_parse_arena_size, 0u, "max_parse_arena_size");
   CHECK_EQ(settings->pattern_limits.max_nfa_size, 0u, "max_nfa_size");

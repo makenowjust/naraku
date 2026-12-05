@@ -54,10 +54,10 @@ typedef enum {
 typedef struct {
   /**
    * The strategy of the memo table of a matching. Setting of the
-   * implementation: `(**memo_table_strategy=...)`, with `auto`, `keep_all`,
-   * `evict` or `none`.
+   * implementation: `(**memo_table=...)`, with `auto`, `keep_all`, `evict`
+   * or `none`.
    */
-  nk_memo_table_strategy_t memo_table_strategy;
+  nk_memo_table_strategy_t memo_table;
 } nk_match_options_t;
 
 /**
@@ -65,7 +65,7 @@ typedef struct {
  */
 static inline nk_match_options_t nk_match_options_default(void) {
   return (nk_match_options_t){
-    .memo_table_strategy = NK_DEFAULT_MEMO_TABLE_STRATEGY,
+    .memo_table = NK_DEFAULT_MEMO_TABLE_STRATEGY,
   };
 }
 
