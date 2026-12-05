@@ -587,9 +587,34 @@ module Naraku
       # A greedy or a reluctant repetition, or a possessive one (atomic, as
       # the greedy one).
       def build_quantifier(node, block)
+        node = reduce_nested(node) if @optimize
         return atomic(block) { repeat(node, it, true) } if node[:quantifier_type] == :possessive
 
         repeat(node, block, node[:quantifier_type] == :greedy)
+      end
+
+      # The repetitions (`+`, `*` or `?`) of `x+` of the same kind (greedy or
+      # reluctant), where `x` cannot match the empty string, sets no group and
+      # has no `\K`: `(?:x+)+` is `x+`, and `(?:x+)*` and `(?:x+)?` are `x*`.
+      # Both ways to read another `x` (in the inner repetition, or in another
+      # iteration of the outer one) reach the same positions in the same
+      # order, with the same groups: the matching after the second way fails
+      # where it failed after the first one.
+      def reduce_nested(node)
+        loop do
+          outer = [node[:min], node[:max]]
+          return node unless node[:quantifier_type] != :possessive && [[1, nil], [0, nil], [0, 1]].include?(outer)
+
+          inner = node[:child]
+          inner = inner[:child] while inner[:type] == :group
+          return node unless inner[:type] == :quantifier && inner[:quantifier_type] == node[:quantifier_type] &&
+                             inner[:min] == 1 && inner[:max].nil?
+
+          x = inner[:child]
+          return node if @nullable.nullable?(x) || sets_groups?(x) || keep_reachable?(x, {}.compare_by_identity)
+
+          node = inner.merge(min: outer == [1, nil] ? 1 : 0)
+        end
       end
 
       def repeat(node, block, greedy)

@@ -108,6 +108,19 @@ class EngineKaguraDiffTest < Minitest::Test
     end
   end
 
+  # Repetitions of repetitions, some of which the compiler makes one
+  # repetition.
+  NESTED_REPETITIONS = [
+    '\\A(?:a+)+b', '(?:a+)+', '(?:a+)*b', '(?:a+)?a', '(?:a+?)+?b', '(?:a+?)*?b', '(?:a+?)??b', '(?:(?:ab|a)+)+b',
+    '(?:(?:a|ab)+)+$', '(?:(?:a+)+)+b', '(?:(a)+)+', '(?:a+)+?b', '(?:a+?)+b', '(?:a*)+b', '(?:\\Ka+)+', '(?:a+)++a',
+    '(?>(?:a+)+)b', '(?:a+){2,}b', '(?:(?:a|b)+)*\\z', '(?:a+|b)+$'
+  ].freeze
+
+  def test_nested_repetitions
+    strings = ['', 'a', 'aa', 'aab', 'abab', 'aba', 'baab', 'abba']
+    NESTED_REPETITIONS.each { |source| %i[always auto].each { compare(source, strings, it) } }
+  end
+
   # Half of the patterns record and read the memo table from the beginning
   # of each search (by another random, so that the patterns of a seed stay).
   def test_random_patterns
