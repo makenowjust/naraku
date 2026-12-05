@@ -1,12 +1,21 @@
 /**
  * @file naraku/internal/error_messages.h
  *
- * The messages of the errors that the parsers return: the errors of the
- * resources, the internal errors, the errors of the pattern and the exceeded
- * limits. `nk_error_message` and `nk_prism_error_message` share them, so that
- * prism compiles the messages of these errors only, and they are written once.
+ * The messages of the errors and of the warnings, one for each code, and so
+ * the list of the codes:
  *
- * `INK_PARSER_ERROR_MESSAGES(X)` calls `X(code, message)` for each of them.
+ * - `INK_PARSER_ERROR_MESSAGES(X)`: the errors that the parsers return (the
+ *   errors of the resources, the internal errors, the errors of the pattern
+ *   and the exceeded limits).
+ * - `INK_NON_PARSER_ERROR_MESSAGES(X)`: the errors that only the other
+ *   functions return (the misuses of the API and the errors of the input).
+ * - `INK_WARNING_MESSAGES(X)`: the warnings.
+ *
+ * Each calls `X(code, message)` for each of them. `nk_error_message` and
+ * `nk_warning_message` switch on all of them, so that the compiler checks
+ * that every code has one; `nk_prism_error_message` on the errors of the
+ * parsers only, so that prism compiles the messages of these errors only. The
+ * Ruby extension names the codes of the errors by them (`Naraku::ErrorCode`).
  */
 
 #ifndef NARAKU_INTERNAL_ERROR_MESSAGES_H
@@ -92,6 +101,29 @@
   X(NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED, "parse depth limit exceeded")                                         \
   X(NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED, "memory limit exceeded")                                               \
   X(NK_ERR_STACK_LIMIT_EXCEEDED, "stack limit exceeded")
+
+#define INK_NON_PARSER_ERROR_MESSAGES(X)                                                                     \
+  /* Misuses of the API: */                                                                                  \
+  X(NK_ERR_INVALID_CASE_MAP_LOCALE, "invalid locale for this case mapping")                                  \
+  X(NK_ERR_INVALID_CASE_FOLD, "invalid mode or locale of case folding")                                      \
+  X(NK_ERR_INVALID_NORMALIZATION_FORM, "invalid normalization form")                                         \
+  /* The input: */                                                                                           \
+  X(NK_ERR_INVALID_BYTE_SEQUENCE, "invalid byte sequence")                                                   \
+  X(NK_ERR_UNSUPPORTED_ENCODING, "the operation is not available for the encoding")                          \
+  X(NK_ERR_INVALID_CHAR_PROP_NAME, "invalid character property name")                                        \
+  X(NK_ERR_UNSUPPORTED_CHAR_PROPERTY, "unsupported character property")                                      \
+  X(NK_ERR_INVALID_CHAR_NAME, "invalid character name")                                                      \
+  X(NK_ERR_CHAR_NAME_NOT_IN_ENCODING, "the character of the name is not in the encoding")
+
+#define INK_WARNING_MESSAGES(X)                                                                              \
+  X(NK_WARN_UNKNOWN_ESCAPE, "unknown escape sequence")                                                       \
+  X(NK_WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS, "literal `]` outside character class")                 \
+  X(NK_WARN_LITERAL_HYPHEN_IN_CHAR_CLASS, "literal `-` in character class")                                  \
+  X(NK_WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS, "literal `]` in character class")                           \
+  X(NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS, "literal `-` at beginning of character class")        \
+  X(NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS, "literal `-` at end of character class")                    \
+  X(NK_WARN_REDUNDANT_GROUP_OPTION_MINUS, "redundant '-' in group options")                                  \
+  X(NK_WARN_REDUNDANT_NESTED_QUANTIFIER, "redundant nested repeat operator")
 // clang-format on
 
 #endif  // NARAKU_INTERNAL_ERROR_MESSAGES_H

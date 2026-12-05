@@ -5,14 +5,6 @@ module Kagura
   # characters of `\N{...}`. The parser leaves them as they are written; they
   # are resolved when the pattern is compiled, by the charset of the place.
   module Names
-    # The error codes of the names (`NK_ERR_*` of `naraku/error.h`).
-    ERR_INVALID_CHAR_PROP_NAME = 342
-    ERR_UNSUPPORTED_CHAR_PROPERTY = 343
-    ERR_CLASS_SETS_REQUIRED = 427
-    ERR_INVALID_CHAR_NAME = 452
-    ERR_CHAR_NAME_NOT_IN_ENCODING = 453
-    ERR_UNSUPPORTED_CHAR_NAME = 454
-
     # A name that cannot be resolved, with the error code of the pattern.
     class Unresolved < StandardError
       attr_reader :error_code
@@ -44,19 +36,19 @@ module Kagura
     # `[:char, char_prop]`, or `[:string, string_prop]` (only under
     # `(*class_sets)`). `name` is in the encoding of the pattern.
     def prop(enc, mode, class_sets, name)
-      ascii = ascii_name(enc, name) or raise Unresolved, ERR_INVALID_CHAR_PROP_NAME
+      ascii = ascii_name(enc, name) or raise Unresolved, Naraku::ErrorCode::INVALID_CHAR_PROP_NAME_IN_PATTERN
       kind, number =
         begin
           Naraku::Encoding.prop_name_lookup(ascii)
         rescue Naraku::Error
-          raise Unresolved, ERR_INVALID_CHAR_PROP_NAME
+          raise Unresolved, Naraku::ErrorCode::INVALID_CHAR_PROP_NAME_IN_PATTERN
         end
 
       if kind == :char
-        raise Unresolved, ERR_UNSUPPORTED_CHAR_PROPERTY unless char_prop_allowed?(enc, mode, number)
+        raise Unresolved, Naraku::ErrorCode::UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN unless char_prop_allowed?(enc, mode, number)
       else
-        raise Unresolved, ERR_CLASS_SETS_REQUIRED unless class_sets
-        raise Unresolved, ERR_UNSUPPORTED_CHAR_PROPERTY unless string_prop_available?(enc, mode, number)
+        raise Unresolved, Naraku::ErrorCode::CLASS_SETS_REQUIRED unless class_sets
+        raise Unresolved, Naraku::ErrorCode::UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN unless string_prop_available?(enc, mode, number)
       end
       [kind, number]
     end
@@ -89,9 +81,9 @@ module Kagura
     # `[:char, [code]]`, or `[:sequence, codes]` (a named character sequence,
     # only under `(*class_sets)`). `name` is in the encoding of the pattern.
     def char_name(enc, mode, class_sets, name)
-      ascii = ascii_name(enc, name) or raise Unresolved, ERR_INVALID_CHAR_NAME
+      ascii = ascii_name(enc, name) or raise Unresolved, Naraku::ErrorCode::INVALID_CHAR_NAME_IN_PATTERN
       kind, codes = char_name_lookup(enc, mode, ascii)
-      raise Unresolved, ERR_CLASS_SETS_REQUIRED if kind == :sequence && !class_sets
+      raise Unresolved, Naraku::ErrorCode::CLASS_SETS_REQUIRED if kind == :sequence && !class_sets
 
       [kind, codes]
     end
@@ -99,9 +91,12 @@ module Kagura
     # The errors of the lookup of `Naraku::Encoding#char_name_lookup`, by their
     # messages, and the errors of the pattern for them.
     LOOKUP_ERRORS = {
-      820 => ERR_INVALID_CHAR_NAME, # an unknown name
-      821 => ERR_CHAR_NAME_NOT_IN_ENCODING, # a character without a code in the charset
-      801 => ERR_UNSUPPORTED_CHAR_NAME, # a compat charset of an encoding not of Unicode
+      # an unknown name
+      Naraku::ErrorCode::INVALID_CHAR_NAME => Naraku::ErrorCode::INVALID_CHAR_NAME_IN_PATTERN,
+      # a character without a code in the charset
+      Naraku::ErrorCode::CHAR_NAME_NOT_IN_ENCODING => Naraku::ErrorCode::CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN,
+      # a compat charset of an encoding not of Unicode
+      Naraku::ErrorCode::UNSUPPORTED_ENCODING => Naraku::ErrorCode::UNSUPPORTED_CHAR_NAME_IN_PATTERN,
     }.transform_keys { |code| Naraku.error_message(code) }.freeze
 
     def char_name_lookup(enc, mode, ascii)

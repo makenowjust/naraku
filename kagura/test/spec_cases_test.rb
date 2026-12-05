@@ -31,9 +31,8 @@ class SpecCasesTest < Minitest::Test
     'n' => ['ASCII-8BIT', false, true],
   }.freeze
 
-  # The names of the error codes (`NK_ERR_` taken off) by the codes.
-  ERROR_NAMES = File.read(File.expand_path('../../include/naraku/error.h', __dir__))
-                    .scan(/\bNK_ERR_([A-Z0-9_]+) = (\d+)/).to_h { |name, code| [code.to_i, name] }.freeze
+  # The names of the error codes by the codes.
+  ERROR_NAMES = Naraku::ErrorCode.constants.to_h { [Naraku::ErrorCode.const_get(it), it.to_s] }.freeze
 
   # A string that cannot be matched to the pattern in its encoding; Naraku
   # has no code for it.

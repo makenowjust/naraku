@@ -13,10 +13,6 @@ module Kagura
   # - An end of a range given by `\N{...}` must be one character, and the
   #   ends must be in order.
   class NameResolver
-    # The error codes of the ranges (`NK_ERR_*` of `naraku/error.h`).
-    ERR_INVALID_CHAR_CLASS_RANGE = 421
-    ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER = 422
-
     def initialize(enc)
       @enc = enc
       # The length of `}` (and of `\`, `x`, `{`) in the encoding.
@@ -74,7 +70,7 @@ module Kagura
     def resolve_range(expr, mode, class_sets)
       begin_code = expr[:begin_name] ? range_end(expr[:begin_name], begin_name_span(expr), mode, class_sets) : expr[:begin_code]
       end_code = expr[:end_name] ? range_end(expr[:end_name], end_name_span(expr), mode, class_sets) : expr[:end_code]
-      raise PatternError.new(ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER, expr[:span_offset], expr[:span_length]) if begin_code > end_code
+      raise PatternError.new(Naraku::ErrorCode::CHAR_CLASS_RANGE_OUT_OF_ORDER, expr[:span_offset], expr[:span_length]) if begin_code > end_code
 
       expr.merge(begin_code:, end_code:)
     end
@@ -82,7 +78,7 @@ module Kagura
     # An end of a range given by a name: one character.
     def range_end(name, span, mode, class_sets)
       kind, codes = names_at(span) { Names.char_name(@enc, mode, class_sets, name) }
-      raise PatternError.new(ERR_INVALID_CHAR_CLASS_RANGE, *span) unless kind == :char
+      raise PatternError.new(Naraku::ErrorCode::INVALID_CHAR_CLASS_RANGE, *span) unless kind == :char
 
       codes[0]
     end

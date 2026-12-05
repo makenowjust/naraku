@@ -76,24 +76,14 @@ module Kagura
   # to, errors of the pattern included. One whose encoding is fixed is
   # compiled for its own encoding when it is made.
   class Regexp
-    # The error code of `\K` in a lookaround (`NK_ERR_KEEP_IN_LOOKBEHIND`,
-    # which the parser gives for a lookbehind).
-    ERR_KEEP_IN_LOOKAROUND = 410
-
-    # The error code of a recursion at the same position
-    # (`NK_ERR_RECURSION_AT_SAME_POSITION`).
-    ERR_RECURSION_AT_SAME_POSITION = 383
-
-    # The error code of a Unicode escape of a character out of ASCII in an
-    # encoding without the codes of Unicode
-    # (`NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`).
-    ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING = 334
-
     # The error codes that an escape of bytes or of a code out of ASCII gives
-    # in US-ASCII (`NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE`,
-    # `NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE`, `NK_ERR_INVALID_CODE_POINT`,
-    # `NK_ERR_CODE_POINT_OUT_OF_RANGE`).
-    ERRS_OF_NON_ASCII_ESCAPES = [320, 321, 335, 336].freeze
+    # in US-ASCII.
+    ERRS_OF_NON_ASCII_ESCAPES = [
+      Naraku::ErrorCode::INVALID_ESCAPED_BYTE_SEQUENCE,
+      Naraku::ErrorCode::INCOMPLETE_ESCAPED_BYTE_SEQUENCE,
+      Naraku::ErrorCode::INVALID_CODE_POINT,
+      Naraku::ErrorCode::CODE_POINT_OUT_OF_RANGE,
+    ].freeze
 
     LOOKAROUNDS = %i[positive_lookahead negative_lookahead positive_lookbehind negative_lookbehind].freeze
 
@@ -181,7 +171,7 @@ module Kagura
       @parsed = @parser.parse
       [enc, fixed_encoding]
     rescue Naraku::ParseError => e
-      raise unless e.error_code == ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING && !fixed_encoding && !no_encoding &&
+      raise unless e.error_code == Naraku::ErrorCode::UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING && !fixed_encoding && !no_encoding &&
                    non_ascii_only_by_unicode_escapes?(pattern, parser_options)
 
       @parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern, **parser_options)
@@ -280,11 +270,12 @@ module Kagura
     # first call (see `RecursionAtSamePosition`).
     def check_recursion_positions
       call = RecursionAtSamePosition.new(@parsed).find
-      raise PatternError.new(ERR_RECURSION_AT_SAME_POSITION, call[:span_offset], call[:span_length]) if call
+      raise PatternError.new(Naraku::ErrorCode::RECURSION_AT_SAME_POSITION, call[:span_offset], call[:span_length]) if call
     end
 
+    # `\K` in a lookaround is the error that the parser gives for a lookbehind.
     def raise_keep_error(node)
-      raise PatternError.new(ERR_KEEP_IN_LOOKAROUND, node[:span_offset], node[:span_length])
+      raise PatternError.new(Naraku::ErrorCode::KEEP_IN_LOOKBEHIND, node[:span_offset], node[:span_length])
     end
 
     # Whether `\K` is in `node`, or in a group that a call in it reaches.
