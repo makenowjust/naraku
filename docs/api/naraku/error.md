@@ -220,7 +220,7 @@ the pattern.
   implementation as a switch of the specification (e.g.,
   `(*max_memo_table_size=1)`, `(*no_backtrack)`).
 - `NK_ERR_CONFLICTING_EXECUTION_SETTINGS` = 446: Settings that cannot be used together are written at the head of the
-  pattern: `(**no_backtrack)` and `(**enforce_memoizable)`, as no
+  pattern: `(**no_backtrack)` and `(**must_be_memoizable)`, as no
   backtracking leaves nothing to memoize. The span is the second one.
 - `NK_ERR_UNTERMINATED_CHAR_NAME` = 450: `\N{...}` is not closed (e.g., `\N{LATIN`).
 - `NK_ERR_EMPTY_CHAR_NAME` = 451: No name in the braces (`\N{}`).

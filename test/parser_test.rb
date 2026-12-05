@@ -1744,7 +1744,7 @@ class ParserTest < Minitest::Test
   UINT32_LIMITS = %i[range_quantifier_max_repetition max_parse_depth].freeze
   SIZE_LIMITS = %i[max_parse_arena_size max_stack_size max_nfa_size max_match_stack_size max_memo_table_size
                    max_dfa_cache_size].freeze
-  IMPLEMENTATION_FLAGS = %i[no_backtrack enforce_memoizable].freeze
+  IMPLEMENTATION_FLAGS = %i[no_backtrack must_be_memoizable].freeze
   UINT32_MAX = (1 << 32) - 1
   SIZE_MAX = (1 << (8 * [0].pack('J').bytesize)) - 1
 
@@ -1917,26 +1917,26 @@ class ParserTest < Minitest::Test
     assert_equal settings, execution_settings_of('(**no_backtrack)(**memo_table_strategy=none)a')
   end
 
-  # `(**no_backtrack)` and `(**enforce_memoizable)` cannot be used together
+  # `(**no_backtrack)` and `(**must_be_memoizable)` cannot be used together
   # (the span is the second one), but each can with the other settings.
   def test_error_conflicting_execution_settings
-    message = '(**no_backtrack) and (**enforce_memoizable) cannot be used together'
-    assert_parse_error('(**no_backtrack)(**enforce_memoizable)a', message, offset: 16, length: 22)
-    assert_parse_error('(**enforce_memoizable)(**no_backtrack)a', message, offset: 22, length: 16)
-    assert_parse_error('(**no_backtrack)(*class_sets)(**foo)(**enforce_memoizable)[a]', message, offset: 36, length: 22)
+    message = '(**no_backtrack) and (**must_be_memoizable) cannot be used together'
+    assert_parse_error('(**no_backtrack)(**must_be_memoizable)a', message, offset: 16, length: 22)
+    assert_parse_error('(**must_be_memoizable)(**no_backtrack)a', message, offset: 22, length: 16)
+    assert_parse_error('(**no_backtrack)(*class_sets)(**foo)(**must_be_memoizable)[a]', message, offset: 36, length: 22)
     # Before the errors after it.
-    assert_parse_error('(**no_backtrack)(**enforce_memoizable)(*max_parse_depth=x)a', message, offset: 16, length: 22)
-    assert_parse_error('(**no_backtrack)(**enforce_memoizable)(', message, offset: 16, length: 22)
+    assert_parse_error('(**no_backtrack)(**must_be_memoizable)(*max_parse_depth=x)a', message, offset: 16, length: 22)
+    assert_parse_error('(**no_backtrack)(**must_be_memoizable)(', message, offset: 16, length: 22)
     # After the errors before it.
     message = 'duplicate execution setting'
-    assert_parse_error('(**no_backtrack)(**no_backtrack)(**enforce_memoizable)a', message, offset: 16, length: 16)
-    pattern = '(**no_backtrack)(?:(**enforce_memoizable)a)'
+    assert_parse_error('(**no_backtrack)(**no_backtrack)(**must_be_memoizable)a', message, offset: 16, length: 16)
+    pattern = '(**no_backtrack)(?:(**must_be_memoizable)a)'
     assert_parse_error(pattern, MISPLACED_SWITCH, offset: 19, length: 22)
 
-    settings = { enforce_memoizable: true, memo_table_strategy: :none }
-    assert_equal settings, execution_settings_of('(**enforce_memoizable)(**memo_table_strategy=none)a')
-    settings = { enforce_memoizable: true, max_memo_table_size: 0 }
-    assert_equal settings, execution_settings_of('(**max_memo_table_size=0)(**enforce_memoizable)a')
+    settings = { must_be_memoizable: true, memo_table_strategy: :none }
+    assert_equal settings, execution_settings_of('(**must_be_memoizable)(**memo_table_strategy=none)a')
+    settings = { must_be_memoizable: true, max_memo_table_size: 0 }
+    assert_equal settings, execution_settings_of('(**max_memo_table_size=0)(**must_be_memoizable)a')
   end
 
   def test_error_invalid_limit_switch_value
@@ -2034,7 +2034,7 @@ class ParserTest < Minitest::Test
       '(*max_stack_size=1)' => [2, 14],
       '(*max_nfa_size=1)' => [2, 12],
       '(*no_backtrack)' => [2, 12],
-      '(*enforce_memoizable)' => [2, 18],
+      '(*must_be_memoizable)' => [2, 18],
     }.each do |switch, (offset, length)|
       assert_parse_error("#{switch}a", message, offset:, length:)
       # The form is checked before the place.
@@ -2056,6 +2056,8 @@ class ParserTest < Minitest::Test
     # Each one, also written again.
     assert_equal 2, collect_parse_warnings('(**foo)(*class_sets)(**foo)a').length
     assert_equal({ no_backtrack: true }, execution_settings_of('(**foo)(**no_backtrack)(**bar=1)a'))
+    # The former name of `(**must_be_memoizable)` is an unknown name, too.
+    assert_equal(['unknown implementation setting ignored'], collect_parse_warnings('(**enforce_memoizable)a').map { it[:message] })
     # A switch of the specification of an unknown name is still an error.
     assert_parse_error('(*foo)a', 'undefined switch', offset: 2, length: 3)
     assert_parse_error('(*max_capture_num=1)a', 'undefined switch', offset: 2, length: 15)

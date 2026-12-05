@@ -186,7 +186,7 @@ void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t settin
       break;
     // The settings without a value are only their bits.
     case NK_EXECUTION_SETTING_NO_BACKTRACK:
-    case NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE:
+    case NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE:
       break;
   }
 }
