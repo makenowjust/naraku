@@ -172,7 +172,7 @@ module Naraku
         node[:children]&.each { collect_class_sets(it) }
       end
 
-      def class_set(node) = ClassSet.new(node, @enc, @names, @char_sets, @folds, @errors)
+      def class_set(node) = ClassSet.of_node(node, @enc, @names, @char_sets, @folds, @errors)
 
       def build(node, block)
         return block if node.nil?

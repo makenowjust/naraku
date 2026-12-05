@@ -46,6 +46,21 @@ module Naraku
     def raise_at(error_code, offset, length) # :nodoc:
       raise ParseError.new(@parser, error_code, offset, length)
     end
+
+    # An error of the pattern that a part of the compiler translated to C
+    # raises (in C, the error code returned with the span in the context of
+    # the compiler): the code (`Naraku::ErrorCode`) and the span, which the
+    # caller in Ruby makes a `ParseError` by `raise_at`.
+    class PatternError < StandardError # :nodoc:
+      attr_reader :code, :offset, :length
+
+      def initialize(code, offset, length)
+        super("the error #{code} of the pattern at #{offset}")
+        @code = code
+        @offset = offset
+        @length = length
+      end
+    end
   end
 end
 

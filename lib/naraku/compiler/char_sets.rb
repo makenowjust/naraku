@@ -91,7 +91,7 @@ module Naraku
 
         sequences = sequences(written, case_fold, mode)
         singles = sequences.flat_map { @folds.folding_to(it, case_fold, mode) }
-        [CodeRanges.union(widened, singles.map { [it, it] }), sequences]
+        [CodeRanges.union(widened, CodeRanges.normalize(singles.map { [it, it] })), sequences]
       end
 
       private
@@ -126,7 +126,7 @@ module Naraku
             added << [code, code] if widens
           end
         end
-        CodeRanges.union(written, added)
+        CodeRanges.union(written, CodeRanges.normalize(added))
       end
 
       # The case foldings of two codes or more of the characters of `written`,

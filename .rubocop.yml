@@ -25,6 +25,11 @@ Layout/FirstHashElementIndentation:
 Layout/LineLength:
   Max: 160
 
+# The type annotations of RBS (`#: TYPE`) of the parts of the compiler
+# translated to C (tools/lib/translator/README.md).
+Layout/LeadingCommentSpace:
+  AllowRBSInlineAnnotation: true
+
 # The class of a `Data.define` may have only the comments of its members
 # (docs/api/ruby/README.md).
 Lint/EmptyClass:

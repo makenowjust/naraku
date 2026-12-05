@@ -17,168 +17,363 @@ module Naraku
     # characters whose key is one of `sequences`. A complement of a set that
     # may have a sequence is an error of the pattern, at the span of the
     # complement.
+    #
+    # The set is made from the parts of its expression (`Reader` reads them
+    # from the tree of the parser); the set operations on them are translated
+    # to C (tools/lib/translator/README.md).
     class ClassSet # :nodoc:
-      NEGATABLE_ITEMS = %i[char_type posix_class char_prop].freeze
+      # @rbs!
+      #   # The kinds of the nodes of an expression: the items made sets
+      #   # (`:ranges`, the codes as written, and `:strings`, the keys of the
+      #   # strings) and the operations on their children.
+      #   type kind = :ranges | :strings | :union | :intersection | :difference | :symmetric_difference | :complement
+
+      # A node of the expression of a set. The nodes are in pre-order: the
+      # children of a node follow it, each after the descendants of the one
+      # before, up to `subtree_end`. A complement has a child; the others
+      # operations have two or more, and `:difference` takes the others from
+      # the first.
+      Node = Struct.new(
+        :kind, #: kind
+        # The index after the last of its descendants.
+        :subtree_end, #: usize
+        # The codes of `:ranges`, as code ranges.
+        :ranges, #: Array[code_range]
+        # The indices of the keys of `:strings`.
+        :keys, #: Array[usize]
+        # The span of a complement in the pattern.
+        :span_offset, #: usize
+        :span_length #: usize
+      )
+
+      # A key (the case folding of a character or a sequence under `i`, or
+      # the character or the sequence itself), with the characters whose key
+      # it is.
+      Key = Struct.new(
+        :codes, #: Array[u32]
+        :chars #: Array[u32]
+      )
+
+      # @rbs @nodes: Array[Node]
+      # @rbs @keys: Array[Key]
+      # @rbs @fold_classes: Array[Array[u32]]
+      # @rbs @ignore_case: bool
 
       # The characters the set reads, as code ranges.
-      attr_reader :singles
+      attr_reader :singles #: Array[code_range]
 
       # The keys of two codes or more of the sequences the set reads, the
       # longer first.
-      attr_reader :sequences
+      attr_reader :sequences #: Array[Array[u32]]
 
-      def initialize(node, enc, names, char_sets, folds, errors)
-        @enc = enc
-        @names = names
-        @char_sets = char_sets
-        @folds = folds
-        @errors = errors
-        @mode = node[:charset_mode]
-        @case_fold = node[:case_fold]
-        @string_escapes = node[:string_escapes]
-        @ignore_case = node[:is_ignore_case]
-        @expr = expression(node)
-        @candidates = candidates(@expr)
-        check_complements(@expr)
-        @singles = singles_of(@expr)
-        @sequences = @candidates.select { member?(@expr, it) }.each_with_index.sort_by { |k, i| [-k.size, i] }.map(&:first)
+      # The set of a node (a character class, or a property out of a class).
+      #
+      # @rbs skip
+      def self.of_node(node, enc, names, char_sets, folds, errors)
+        reader = Reader.new(node, enc, names, char_sets, folds)
+        new(reader.nodes, reader.keys, reader.fold_classes, reader.ignore_case)
+      rescue PatternError => e
+        errors.raise_at(e.code, e.offset, e.length)
+      end
+
+      # The set of the expression `nodes` (with the keys of its strings, and of
+      # the sequences under the full case folding, `keys`), under `i` if
+      # `ignore_case`, where `fold_classes` are the classes of the case
+      # folding (`CaseFolds#classes`).
+      #
+      #: (Array[Node] nodes, Array[Key] keys, Array[Array[u32]] fold_classes, bool ignore_case) -> void
+      def initialize(nodes, keys, fold_classes, ignore_case)
+        @nodes = nodes
+        @keys = keys
+        @fold_classes = fold_classes
+        @ignore_case = ignore_case
+        @sequences = []
+        evaluate
       end
 
       private
 
-      # The expression of the set, with the items made sets: `:ranges` (the
-      # codes as written) or `:strings` (arrays of codes), and the negated
-      # items made complements of the positive ones.
-      def expression(node)
-        case node[:type]
-        when :char_class then item(node[:expr])
-        when :char_prop then item(node)
-        else raise ArgumentError, "not a set: #{node[:type]}"
-        end
-      end
-
-      def item(expr)
-        negated = NEGATABLE_ITEMS.include?(expr[:type]) && expr[:is_positive] == false
-        return complement_of(item(expr.merge(is_positive: true)), expr) if negated
-
-        case expr[:type]
-        when :code then ranges([[expr[:code], expr[:code]]])
-        when :range then ranges(@char_sets.range(expr, @mode, @string_escapes))
-        when :char_type then ranges(@char_sets.named(expr[:char_type], expr[:is_ascii_only], true, @mode))
-        when :posix_class then ranges(@char_sets.named(expr[:posix_class], expr[:is_ascii_only], true, @mode))
-        when :char_prop
-          kind, number = @names.prop(expr, @mode, true, @string_escapes)
-          kind == :char ? ranges(@char_sets.prop(number, @mode)) : strings(@enc.string_prop_strings(number, mode: @mode))
-        when :char_name
-          kind, codes = @names.char_name(expr, @mode, @string_escapes)
-          kind == :char ? ranges([[codes[0], codes[0]]]) : strings([codes])
-        when :complement then complement_of(item(expr[:child]), expr)
-        when :union, :intersection, :difference, :symmetric_difference
-          { type: expr[:type], children: expr[:children].map { item(it) } }
-        else raise NotImplementedError, "class item #{expr[:type]}"
-        end
-      end
-
-      def ranges(codes) = { type: :ranges, ranges: codes }
-      def strings(list) = { type: :strings, strings: list, keys: list.to_set { key(it) } }
-
-      def complement_of(child, written)
-        { type: :complement, span_offset: written[:span_offset], span_length: written[:span_length], child: }
-      end
-
-      # The key of a character or a sequence of characters (`codes`).
-      def key(codes)
-        @ignore_case ? codes.flat_map { @folds.fold(it, @case_fold, @mode) } : codes
-      end
-
-      # The keys of two codes or more that a sequence of characters may have
-      # and the set may have: those of the strings written in the set, and,
-      # under the full case folding, those of the characters whose case
-      # folding is two or more codes.
-      def candidates(expr)
-        list = strings_in(expr).map { key(it) }
-        list.concat(@folds.multi_folds(@case_fold, @mode).values) if @ignore_case && !@case_fold.simple?
-        list.select { it.size >= 2 }.uniq
-      end
-
-      def strings_in(expr)
-        case expr[:type]
-        when :strings then expr[:strings]
-        when :complement then strings_in(expr[:child])
-        when :ranges then []
-        else expr[:children].flat_map { strings_in(it) }
-        end
-      end
-
+      # Checks the complements, and makes the characters and the sequences of
+      # the set. The keys of two codes or more are the keys that a sequence
+      # may have and the set may have: those of the strings written in the
+      # set, and, under the full case folding, those of the characters whose
+      # case folding is two codes or more.
+      #
       # A complement of a set that has a sequence of characters (a string
       # written in it, or, under `i`, a sequence whose case folding is the
       # case folding of a character of it, as `ss` of `ß`) is an error of the
-      # pattern.
-      def check_complements(expr)
-        case expr[:type]
-        when :complement
-          has_sequence = @candidates.any? { member?(expr[:child], it) }
-          @errors.raise_at(ErrorCode::COMPLEMENT_OF_STRINGS, expr[:span_offset], expr[:span_length]) if has_sequence
-          check_complements(expr[:child])
-        when :union, :intersection, :difference, :symmetric_difference
-          expr[:children].each { check_complements(it) }
+      # pattern, at the first such complement.
+      #
+      #: () -> void
+      def evaluate
+        members = Array.new(@nodes.size, false)
+        found = [] #: Array[usize]
+        error_at = @nodes.size
+        @keys.each_with_index do |key, k|
+          next if key.codes.size < 2
+
+          mark_members(k, members)
+          found << k if members[0]
+          i = 0 #: usize
+          while i < error_at
+            error_at = i if @nodes[i].kind == :complement && members[i + 1]
+            i += 1
+          end
         end
+        if error_at < @nodes.size
+          node = @nodes[error_at]
+          raise PatternError.new(ErrorCode::COMPLEMENT_OF_STRINGS, node.span_offset, node.span_length)
+        end
+
+        @singles = singles_of_nodes
+        add_longer_first(found)
       end
 
-      # Whether the key `k` of a sequence is in the expression. A complement
+      # Marks the nodes that have the sequence of the key `k`. A complement
       # does not read a sequence.
-      def member?(expr, k)
-        case expr[:type]
-        when :ranges then chars_of(k).any? { CodeRanges.include?(expr[:ranges], it) }
-        when :strings then expr[:keys].include?(k)
-        when :union then expr[:children].any? { member?(it, k) }
-        when :intersection then expr[:children].all? { member?(it, k) }
-        when :difference
-          first, *rest = expr[:children]
-          member?(first, k) && rest.none? { member?(it, k) }
-        when :symmetric_difference then expr[:children].count { member?(it, k) }.odd?
-        when :complement then false
+      #
+      #: (usize k, Array[bool] members) -> void
+      def mark_members(k, members)
+        i = @nodes.size
+        while i.positive?
+          i -= 1
+          node = @nodes[i]
+          count = count_members(i, members)
+          members[i] =
+            case node.kind
+            when :ranges then chars_in?(@keys[k].chars, node.ranges)
+            when :strings then node.keys.include?(k)
+            when :union then count.positive?
+            when :intersection then count == count_children(i)
+            when :difference then members[i + 1] && count == 1
+            when :symmetric_difference then count.odd?
+            when :complement then false
+            end
         end
       end
 
-      # The characters whose key is `k`.
-      def chars_of(k)
-        return k.size == 1 ? [k[0]] : [] unless @ignore_case
+      # Whether one of the characters `chars` is in `ranges`.
+      #
+      #: (Array[u32] chars, Array[code_range] ranges) -> bool
+      def chars_in?(chars, ranges) = chars.any? { CodeRanges.include?(ranges, it) }
 
-        @folds.folding_to(k, @case_fold, @mode)
+      # The number of the children of the node `i` that are members.
+      #
+      #: (usize i, Array[bool] members) -> usize
+      def count_members(i, members)
+        count = 0 #: usize
+        child = i + 1
+        while child < @nodes[i].subtree_end
+          count += 1 if members[child]
+          child = @nodes[child].subtree_end
+        end
+        count
+      end
+
+      #: (usize i) -> usize
+      def count_children(i)
+        count = 0 #: usize
+        child = i + 1
+        while child < @nodes[i].subtree_end
+          count += 1
+          child = @nodes[child].subtree_end
+        end
+        count
       end
 
       # The characters of the expression: the characters whose key is in it.
       # Under `i`, each item has the characters whose keys are those of its
-      # members (it is closed), and so has each set made from them.
-      def singles_of(expr)
-        case expr[:type]
-        when :ranges then @ignore_case ? close(expr[:ranges]) : expr[:ranges]
-        when :strings
-          codes = expr[:keys].flat_map { chars_of(it) }
-          CodeRanges.normalize(codes.map { [it, it] })
-        when :union then expr[:children].map { singles_of(it) }.reduce { |a, b| CodeRanges.union(a, b) }
-        when :intersection then expr[:children].map { singles_of(it) }.reduce { |a, b| CodeRanges.intersection(a, b) }
-        when :difference
-          first, *rest = expr[:children].map { singles_of(it) }
-          rest.reduce(first) { |a, b| CodeRanges.difference(a, b) }
-        when :symmetric_difference
-          expr[:children].map { singles_of(it) }.reduce do |a, b|
-            CodeRanges.union(CodeRanges.difference(a, b), CodeRanges.difference(b, a))
-          end
-        when :complement then CodeRanges.complement(singles_of(expr[:child]))
+      # members (it is closed), and so has each set made from them. The nodes
+      # are made from the last, after their children.
+      #
+      #: () -> Array[code_range]
+      def singles_of_nodes
+        results = [] #: Array[Array[code_range]]
+        @nodes.size.times { results << [] }
+        i = @nodes.size
+        while i.positive?
+          i -= 1
+          node = @nodes[i]
+          results[i] =
+            case node.kind
+            when :ranges then @ignore_case ? close(node.ranges) : node.ranges
+            when :strings then chars_of_keys(node.keys)
+            when :complement then CodeRanges.complement(results[i + 1])
+            else combine(i, results)
+            end
         end
+        results[0]
+      end
+
+      # The characters of the operation of the node `i` on the characters of
+      # its children.
+      #
+      #: (usize i, Array[Array[code_range]] results) -> Array[code_range]
+      def combine(i, results)
+        kind = @nodes[i].kind
+        result = results[i + 1]
+        child = @nodes[i + 1].subtree_end
+        while child < @nodes[i].subtree_end
+          other = results[child]
+          result =
+            case kind
+            when :union then CodeRanges.union(result, other)
+            when :intersection then CodeRanges.intersection(result, other)
+            when :difference then CodeRanges.difference(result, other)
+            else CodeRanges.union(CodeRanges.difference(result, other), CodeRanges.difference(other, result))
+            end
+          child = @nodes[child].subtree_end
+        end
+        result
+      end
+
+      # The characters whose keys are `keys`.
+      #
+      #: (Array[usize] keys) -> Array[code_range]
+      def chars_of_keys(keys)
+        ranges = [] #: Array[code_range]
+        keys.each do |k|
+          @keys[k].chars.each { ranges << [it, it] }
+        end
+        CodeRanges.normalize(ranges)
       end
 
       # The characters whose key is that of a character of `ranges`.
+      #
+      #: (Array[code_range] ranges) -> Array[code_range]
       def close(ranges)
-        added = []
-        @folds.classes(@case_fold, @mode).each do |codes|
-          next unless codes.any? { CodeRanges.include?(ranges, it) }
+        added = [] #: Array[code_range]
+        @fold_classes.each do |codes|
+          next unless chars_in?(codes, ranges)
 
-          added.concat(codes.map { [it, it] })
+          codes.each { added << [it, it] }
         end
-        CodeRanges.union(ranges, added)
+        CodeRanges.union(ranges, CodeRanges.normalize(added))
+      end
+
+      # Adds the codes of the keys `found` to the sequences, the longer first
+      # (in the order of `found` for the same length).
+      #
+      #: (Array[usize] found) -> void
+      def add_longer_first(found)
+        longest = 0 #: usize
+        found.each { longest = [longest, @keys[it].codes.size].max }
+        size = longest
+        while size >= 2
+          found.each { @sequences << @keys[it].codes if @keys[it].codes.size == size }
+          size -= 1
+        end
+      end
+
+      # The parts of a set as the parser writes it: the expression (in
+      # pre-order), the keys and the case folding. It reads the tree of the
+      # parser, and takes the names and the case foldings from the encoding,
+      # in Ruby only for now.
+      #
+      # @rbs skip
+      class Reader
+        NEGATABLE_ITEMS = %i[char_type posix_class char_prop].freeze
+
+        attr_reader :nodes, :keys, :fold_classes, :ignore_case
+
+        def initialize(node, enc, names, char_sets, folds)
+          @enc = enc
+          @names = names
+          @char_sets = char_sets
+          @folds = folds
+          @mode = node[:charset_mode]
+          @string_escapes = node[:string_escapes]
+          @case_fold = node[:case_fold]
+          @ignore_case = node[:is_ignore_case]
+          @nodes = []
+          @keys = []
+          @key_indices = {}
+          expression(node)
+          add_multi_folds
+          @fold_classes = @ignore_case ? @folds.classes(@case_fold, @mode) : []
+        end
+
+        private
+
+        def expression(node)
+          case node[:type]
+          when :char_class then item(node[:expr])
+          when :char_prop then item(node)
+          else raise ArgumentError, "not a set: #{node[:type]}"
+          end
+        end
+
+        # Adds the nodes of an item, with the items made sets: `:ranges` (the
+        # codes as written) or `:strings` (the keys of arrays of codes), and
+        # the negated items made complements of the positive ones.
+        def item(expr)
+          negated = NEGATABLE_ITEMS.include?(expr[:type]) && expr[:is_positive] == false
+          return complement_of(expr) { item(expr.merge(is_positive: true)) } if negated
+
+          case expr[:type]
+          when :code then ranges([[expr[:code], expr[:code]]])
+          when :range then ranges(@char_sets.range(expr, @mode, @string_escapes))
+          when :char_type then ranges(@char_sets.named(expr[:char_type], expr[:is_ascii_only], true, @mode))
+          when :posix_class then ranges(@char_sets.named(expr[:posix_class], expr[:is_ascii_only], true, @mode))
+          when :char_prop
+            kind, number = @names.prop(expr, @mode, true, @string_escapes)
+            kind == :char ? ranges(@char_sets.prop(number, @mode)) : strings(@enc.string_prop_strings(number, mode: @mode))
+          when :char_name
+            kind, codes = @names.char_name(expr, @mode, @string_escapes)
+            kind == :char ? ranges([[codes[0], codes[0]]]) : strings([codes])
+          when :complement then complement_of(expr) { item(expr[:child]) }
+          when :union, :intersection, :difference, :symmetric_difference
+            operation(expr[:type], 0, 0) { expr[:children].each { item(it) } }
+          else raise NotImplementedError, "class item #{expr[:type]}"
+          end
+        end
+
+        def ranges(codes) = add_node(:ranges, codes, [], 0, 0)
+        def strings(list) = add_node(:strings, [], list.map { key_index(key(it)) }.uniq, 0, 0)
+
+        def complement_of(written, &)
+          operation(:complement, written[:span_offset], written[:span_length], &)
+        end
+
+        # Adds a node of an operation, whose children the block adds.
+        def operation(kind, span_offset, span_length)
+          i = add_node(kind, [], [], span_offset, span_length)
+          yield
+          @nodes[i].subtree_end = @nodes.size
+        end
+
+        def add_node(kind, ranges, keys, span_offset, span_length)
+          @nodes << Node.new(kind, @nodes.size + 1, ranges, keys, span_offset, span_length)
+          @nodes.size - 1
+        end
+
+        # Under the full case folding, the keys of the characters whose case
+        # folding is two codes or more.
+        def add_multi_folds
+          return unless @ignore_case && !@case_fold.simple?
+
+          @folds.multi_folds(@case_fold, @mode).each_value { key_index(it) }
+        end
+
+        # The index of the key `codes`, added with its characters.
+        def key_index(codes)
+          @key_indices[codes] ||= begin
+            @keys << Key.new(codes, chars_of(codes))
+            @keys.size - 1
+          end
+        end
+
+        # The key of a character or a sequence of characters (`codes`).
+        def key(codes)
+          @ignore_case ? codes.flat_map { @folds.fold(it, @case_fold, @mode) } : codes
+        end
+
+        # The characters whose key is `k`.
+        def chars_of(k)
+          return k.size == 1 ? [k[0]] : [] unless @ignore_case
+
+          @folds.folding_to(k, @case_fold, @mode)
+        end
       end
     end
   end
