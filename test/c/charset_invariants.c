@@ -8,15 +8,16 @@
  *   derived property has only valid codes; `\p{...}` names only a property
  *   that the charset has.
  * - Case folding: the folded codes are valid and fold to themselves; `unfold`,
- *   `unfold_exact`, `each_fold` and `each_fold_class` agree with `fold`; the
- *   ASCII-only folding changes only ASCII letters; invalid case_fold are refused.
+ *   `unfold_exact` and `fold_classes` agree with `fold`; the ASCII-only
+ *   folding changes only ASCII letters; invalid case_fold are refused.
  * - Case mapping of one code: the codes are valid, the ASCII locale
  *   changes only ASCII letters, and mapping the text of the code alone gives
  *   the same codes within the bound.
  * - Constant names: the sets made at build time agree with the properties
  *   and the case folding, and the encodings for prism with the encodings.
  * - The mapped charsets of the code points as themselves: over every code
- *   point, the case folding, the unfolding, `each_fold` and the constant names
+ *   point, the case folding, the unfolding, the internal `each_fold` (under
+ *   `nk_encoding_fold_classes`) and the constant names
  *   agree with the case folding of Unicode and the table of the charset,
  *   expanded independently of the tables of the case folding.
  */
@@ -545,46 +546,85 @@ typedef struct {
   size_t class_code_cap;
 } fold_collect_t;
 
-static nk_error_t collect_fold(uint32_t code, const uint32_t* folded, size_t folded_len, void* user_data) {
-  fold_collect_t* c = user_data;
+static void add_fold_entry(fold_collect_t* c, uint32_t code, const fold_class_t* k) {
   if (c->entry_count == c->entry_cap) {
     c->entry_cap = c->entry_cap == 0 ? 256 : c->entry_cap * 2;
     c->entries = test_xrealloc(c->entries, c->entry_cap * sizeof(fold_entry_t));
   }
   fold_entry_t* e = &c->entries[c->entry_count++];
   e->code = code;
-  e->folded_len = folded_len;
-  CHECK(folded_len >= 1 && folded_len <= NK_MAX_FOLD_LEN, "%s: each_fold: length %zu", c->unit->name, folded_len);
-  for (size_t i = 0; i < NK_MAX_FOLD_LEN; i++) {
-    e->folded[i] = i < folded_len ? folded[i] : 0;
-  }
-  return NK_SUCCESS;
+  e->folded_len = k->folded_len;
+  memcpy(e->folded, k->folded, sizeof(e->folded));
 }
 
-static nk_error_t
-collect_class(const uint32_t* folded, size_t folded_len, const uint32_t* codes, size_t count, void* user_data) {
-  fold_collect_t* c = user_data;
-  if (c->class_count == c->class_cap) {
-    c->class_cap = c->class_cap == 0 ? 256 : c->class_cap * 2;
-    c->classes = test_xrealloc(c->classes, c->class_cap * sizeof(fold_class_t));
-  }
-  CHECK(folded_len >= 1 && folded_len <= NK_MAX_FOLD_LEN, "%s: each_fold_class: length %zu", c->unit->name, folded_len);
-  fold_class_t* k = &c->classes[c->class_count++];
-  k->folded_len = folded_len;
-  for (size_t i = 0; i < NK_MAX_FOLD_LEN; i++) {
-    k->folded[i] = i < folded_len ? folded[i] : 0;
-  }
-  k->first = c->class_code_count;
-  k->count = count;
-  while (c->class_code_count + count > c->class_code_cap) {
-    c->class_code_cap = c->class_code_cap == 0 ? 1024 : c->class_code_cap * 2;
-    c->class_codes = test_xrealloc(c->class_codes, c->class_code_cap * sizeof(uint32_t));
-  }
-  if (count > 0) {
+// Collects the classes of `nk_encoding_fold_classes` into `c`, and an entry
+// for every code of every class (the codes whose case folding is not
+// themselves). The call with the capacity of the whole size, and with half of
+// it, must write the same elements as far as they fit. Returns false if the
+// classes are malformed.
+static bool collect_classes(fold_collect_t* c) {
+  const charset_unit_t* unit = c->unit;
+  const nk_encoding_t* enc = unit->encoding;
+  const char* name = unit->name;
+  size_t size = nk_encoding_fold_classes(enc, unit->mode, c->case_fold, NULL, 0);
+  uint32_t* data = test_xmalloc((size + 1) * sizeof(uint32_t));
+  bool ok = CHECK_EQ(
+    nk_encoding_fold_classes(enc, unit->mode, c->case_fold, data, size),
+    size,
+    "%s: fold_classes(%u): the size",
+    name,
+    case_fold_id(c->case_fold)
+  );
+  uint32_t* half = test_xmalloc((size / 2 + 1) * sizeof(uint32_t));
+  size_t half_size = nk_encoding_fold_classes(enc, unit->mode, c->case_fold, half, size / 2);
+  ok = CHECK(
+         half_size == size && (size / 2 == 0 || memcmp(half, data, size / 2 * sizeof(uint32_t)) == 0),
+         "%s: fold_classes(%u) with the capacity %zu",
+         name,
+         case_fold_id(c->case_fold),
+         size / 2
+       ) &&
+       ok;
+  free(half);
+
+  for (size_t i = 0; ok && i < size;) {
+    size_t folded_len = data[i];
+    size_t count = i + 1 + folded_len < size ? data[i + 1 + folded_len] : 0;
+    ok = CHECK(
+      folded_len >= 1 && folded_len <= NK_MAX_FOLD_LEN && count >= 1 && i + 2 + folded_len + count <= size,
+      "%s: fold_classes(%u): a malformed class at %zu",
+      name,
+      case_fold_id(c->case_fold),
+      i
+    );
+    if (!ok) {
+      break;
+    }
+    if (c->class_count == c->class_cap) {
+      c->class_cap = c->class_cap == 0 ? 256 : c->class_cap * 2;
+      c->classes = test_xrealloc(c->classes, c->class_cap * sizeof(fold_class_t));
+    }
+    fold_class_t* k = &c->classes[c->class_count++];
+    k->folded_len = folded_len;
+    for (size_t j = 0; j < NK_MAX_FOLD_LEN; j++) {
+      k->folded[j] = j < folded_len ? data[i + 1 + j] : 0;
+    }
+    k->first = c->class_code_count;
+    k->count = count;
+    while (c->class_code_count + count > c->class_code_cap) {
+      c->class_code_cap = c->class_code_cap == 0 ? 1024 : c->class_code_cap * 2;
+      c->class_codes = test_xrealloc(c->class_codes, c->class_code_cap * sizeof(uint32_t));
+    }
+    const uint32_t* codes = &data[i + 2 + folded_len];
     memcpy(c->class_codes + c->class_code_count, codes, count * sizeof(uint32_t));
+    c->class_code_count += count;
+    for (size_t j = 0; j < count; j++) {
+      add_fold_entry(c, codes[j], k);
+    }
+    i += 2 + folded_len + count;
   }
-  c->class_code_count += count;
-  return NK_SUCCESS;
+  free(data);
+  return ok;
 }
 
 static int compare_entries(const void* a, const void* b) {
@@ -728,74 +768,34 @@ static void check_case_fold(const charset_unit_t* unit, nk_case_fold_t case_fold
     changed += test_check_fold_code(unit, case_fold, codes->codes[i]);
   }
 
-  // `each_fold` gives exactly the codes that fold to others.
+  // `fold_classes`: each class once, its codes sorted, valid and folding to
+  // it; every code whose case folding is not itself in exactly one class.
   fold_collect_t c;
   memset(&c, 0, sizeof(c));
   c.unit = unit;
   c.case_fold = case_fold;
-  CHECK(
-    nk_encoding_each_fold(enc, m, case_fold, collect_fold, &c) == NK_SUCCESS,
-    "%s: each_fold(%u)",
-    name,
-    case_fold_id(case_fold)
-  );
-  qsort(c.entries, c.entry_count, sizeof(fold_entry_t), compare_entries);
-  for (size_t i = 0; i < c.entry_count; i++) {
-    fold_entry_t* e = &c.entries[i];
-    CHECK(
-      i == 0 || c.entries[i - 1].code < e->code,
-      "%s: each_fold(%u) gives %X twice",
-      name,
-      case_fold_id(case_fold),
-      e->code
-    );
-    CHECK(
-      test_codes_contain(valid, e->code),
-      "%s: each_fold(%u) gives an invalid code %X",
-      name,
-      case_fold_id(case_fold),
-      e->code
-    );
-    uint32_t out[NK_MAX_FOLD_LEN];
-    size_t n = nk_encoding_fold(enc, m, case_fold, e->code, out);
-    CHECK(
-      same_codes(out, n, e->folded, e->folded_len) && !(n == 1 && out[0] == e->code),
-      "%s: each_fold(%u) and fold(%X) disagree",
-      name,
-      case_fold_id(case_fold),
-      e->code
-    );
-  }
-  if (exhaustive) {
-    CHECK_EQ(c.entry_count, changed, "%s: each_fold(%u) and fold disagree on the count", name, case_fold_id(case_fold));
-  }
-
-  // `each_fold_class`: the classes partition the codes of `each_fold`.
-  CHECK(
-    nk_encoding_each_fold_class(enc, m, case_fold, collect_class, &c) == NK_SUCCESS,
-    "%s: each_fold_class(%u)",
-    name,
-    case_fold_id(case_fold)
-  );
+  collect_classes(&c);
   for (size_t i = 0; i < c.class_count; i++) {
     const fold_class_t* k = &c.classes[i];
     const uint32_t* members = c.class_codes + k->first;
     CHECK(
       find_class(&c, k->folded, k->folded_len) == k,
-      "%s: each_fold_class(%u): a class twice",
+      "%s: fold_classes(%u): a class twice",
       name,
       case_fold_id(case_fold)
     );
     for (size_t j = 0; j < k->count; j++) {
-      CHECK(
-        j == 0 || members[j - 1] < members[j],
-        "%s: each_fold_class(%u): not sorted",
-        name,
-        case_fold_id(case_fold)
-      );
+      CHECK(j == 0 || members[j - 1] < members[j], "%s: fold_classes(%u): not sorted", name, case_fold_id(case_fold));
       CHECK(
         !(k->folded_len == 1 && members[j] == k->folded[0]),
-        "%s: each_fold_class(%u): %X in its own class",
+        "%s: fold_classes(%u): %X in its own class",
+        name,
+        case_fold_id(case_fold),
+        members[j]
+      );
+      CHECK(
+        test_codes_contain(valid, members[j]),
+        "%s: fold_classes(%u) has an invalid code %X",
         name,
         case_fold_id(case_fold),
         members[j]
@@ -804,31 +804,49 @@ static void check_case_fold(const charset_unit_t* unit, nk_case_fold_t case_fold
       size_t n = nk_encoding_fold(enc, m, case_fold, members[j], out);
       CHECK(
         same_codes(out, n, k->folded, k->folded_len),
-        "%s: each_fold_class(%u): %X does not fold to its class",
+        "%s: fold_classes(%u): %X does not fold to its class",
         name,
         case_fold_id(case_fold),
         members[j]
       );
     }
   }
-  uint32_t* all_members = test_xmalloc((c.class_code_count + 1) * sizeof(uint32_t));
-  if (c.class_code_count > 0) {
-    memcpy(all_members, c.class_codes, c.class_code_count * sizeof(uint32_t));
+  qsort(c.entries, c.entry_count, sizeof(fold_entry_t), compare_entries);
+  for (size_t i = 1; i < c.entry_count; i++) {
+    CHECK(
+      c.entries[i - 1].code < c.entries[i].code,
+      "%s: fold_classes(%u) has %X in two classes",
+      name,
+      case_fold_id(case_fold),
+      c.entries[i].code
+    );
   }
-  qsort(all_members, c.class_code_count, sizeof(uint32_t), compare_u32);
-  bool same = c.class_code_count == c.entry_count;
-  for (size_t i = 0; same && i < c.class_code_count; i++) {
-    same = all_members[i] == c.entries[i].code;
+  // The codes of the sample whose case folding is not themselves are those in
+  // the classes (all of them when the sample is every code).
+  for (size_t i = 0; i < codes->count; i++) {
+    uint32_t code = codes->codes[i];
+    uint32_t out[NK_MAX_FOLD_LEN];
+    size_t n = nk_encoding_fold(enc, m, case_fold, code, out);
+    fold_entry_t key = {.code = code};
+    bool in_class =
+      c.entry_count > 0 && bsearch(&key, c.entries, c.entry_count, sizeof(fold_entry_t), compare_entries) != NULL;
+    CHECK(
+      in_class == !(n == 1 && out[0] == code),
+      "%s: fold_classes(%u) and fold(%X) disagree",
+      name,
+      case_fold_id(case_fold),
+      code
+    );
   }
-  CHECK(
-    same,
-    "%s: each_fold_class(%u) and each_fold disagree (%zu and %zu codes)",
-    name,
-    case_fold_id(case_fold),
-    c.class_code_count,
-    c.entry_count
-  );
-  free(all_members);
+  if (exhaustive) {
+    CHECK_EQ(
+      c.entry_count,
+      changed,
+      "%s: fold_classes(%u) and fold disagree on the count",
+      name,
+      case_fold_id(case_fold)
+    );
+  }
 
   // `unfold` of each class: the items of each prefix are the class of the
   // prefix, and `unfold_exact` is the items of the whole sequence.
@@ -893,24 +911,6 @@ static void check_case_fold(const charset_unit_t* unit, nk_case_fold_t case_fold
   free(c.class_codes);
 }
 
-static nk_error_t never_called(uint32_t code, const uint32_t* folded, size_t folded_len, void* user_data) {
-  (void)code;
-  (void)folded;
-  (void)folded_len;
-  (void)user_data;
-  return NK_ERR_INTERNAL_ERROR;
-}
-
-static nk_error_t
-never_called_class(const uint32_t* folded, size_t folded_len, const uint32_t* codes, size_t count, void* user_data) {
-  (void)folded;
-  (void)folded_len;
-  (void)codes;
-  (void)count;
-  (void)user_data;
-  return NK_ERR_INTERNAL_ERROR;
-}
-
 static void test_fold(const void* arg) {
   const charset_unit_t* unit = arg;
   const test_codes_t* valid = test_valid_codes(unit->encoding->scheme);
@@ -954,15 +954,10 @@ static void test_fold(const void* arg) {
       unit->name,
       case_fold_id(case_fold)
     );
+    uint32_t data[8] = {0};
     CHECK(
-      nk_encoding_each_fold(enc, unit->mode, case_fold, never_called, NULL) == NK_ERR_INVALID_CASE_FOLD,
-      "%s: each_fold with case_fold %u",
-      unit->name,
-      case_fold_id(case_fold)
-    );
-    CHECK(
-      nk_encoding_each_fold_class(enc, unit->mode, case_fold, never_called_class, NULL) == NK_ERR_INVALID_CASE_FOLD,
-      "%s: each_fold_class with case_fold %u",
+      nk_encoding_fold_classes(enc, unit->mode, case_fold, data, 8) == 0 && data[0] == 0,
+      "%s: fold_classes with case_fold %u",
       unit->name,
       case_fold_id(case_fold)
     );
@@ -1461,7 +1456,7 @@ static void test_unicode_form(const void* arg) {
 
     // each_fold visits the codes that fold to others, in order.
     each_fold_check_t check = {.expected = &folds, .next = 0, .ok = ok, .name = unit->name};
-    nk_encoding_each_fold(unit->encoding, unit->mode, case_fold, check_each_fold_visit, &check);
+    ink_charset_unicode_form_each_fold(cs, case_fold, check_each_fold_visit, &check);
     if (check.ok) {
       CHECK_EQ(check.next, folds.count, "%s: the codes of each_fold", unit->name);
     }

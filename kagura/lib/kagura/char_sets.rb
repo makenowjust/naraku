@@ -70,11 +70,12 @@ module Kagura
     end
 
     # The codes whose full case folding is two or more codes, with their
-    # foldings: `{code => [folded codes]}`.
+    # foldings, in the order of the codes: `{code => [folded codes]}`.
     def multi_folds(case_fold, mode)
-      @multi_folds[[case_fold, mode]] ||= @enc.each_fold(case_fold, mode:).with_object({}) do |(code, folded), h|
-        h[code] = folded if folded.size >= 2
-      end
+      @multi_folds[[case_fold, mode]] ||= @enc.fold_classes(case_fold, mode:)
+                                              .select { |folded, _| folded.size >= 2 }
+                                              .flat_map { |folded, codes| codes.map { [it, folded] } }
+                                              .sort_by(&:first).to_h
     end
   end
 end

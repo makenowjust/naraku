@@ -748,7 +748,7 @@ typedef struct {
   nk_case_fold_t case_fold;
   /** The next entry of `folds` to visit. */
   size_t next;
-  nk_fold_callback_t callback;
+  ink_fold_visit_t callback;
   void* user_data;
 } unicode_form_each_fold_t;
 
@@ -781,7 +781,7 @@ static nk_error_t unicode_form_each_fold_visit(uint32_t code, const uint32_t* fo
 nk_error_t ink_charset_unicode_form_each_fold(
   const ink_charset_t* cs,
   nk_case_fold_t case_fold,
-  nk_fold_callback_t callback,
+  ink_fold_visit_t callback,
   void* user_data
 ) {
   // The codes of Unicode and of the table in the order of the codes (Unicode

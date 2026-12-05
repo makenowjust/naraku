@@ -470,16 +470,15 @@ size_t nk_encoding_unfold_exact(
   return unfold(enc, m, case_fold, codes, len, out_items, cap, true);
 }
 
-nk_error_t nk_encoding_each_fold(
+// Visits every code of the charset of mode `m` whose case folding is not
+// itself, with its folding (`case_fold` is valid).
+static nk_error_t each_fold(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_case_fold_t case_fold,
-  nk_fold_callback_t callback,
+  ink_fold_visit_t callback,
   void* user_data
 ) {
-  if (!nk_case_fold_valid(case_fold)) {
-    return NK_ERR_INVALID_CASE_FOLD;
-  }
   if (case_fold.locale == NK_CASE_FOLD_LOCALE_ASCII) {
     return ink_charset_table_each_fold(&ink_charset_ascii, case_fold, callback, user_data);
   }
@@ -621,8 +620,7 @@ static size_t mapped_case_map(
     return count;
   }
 
-  nk_case_map_locale_t plain =
-    locale == NK_CASE_MAP_LOCALE_ASCII ? NK_CASE_MAP_LOCALE_ASCII : NK_CASE_MAP_LOCALE_NONE;
+  nk_case_map_locale_t plain = locale == NK_CASE_MAP_LOCALE_ASCII ? NK_CASE_MAP_LOCALE_ASCII : NK_CASE_MAP_LOCALE_NONE;
   count = map_code(&ink_charset_unicode, NULL, op, plain, u, INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_NONE), codes);
   if (count == 1 && codes[0] == u) {
     return SIZE_MAX;
@@ -634,9 +632,9 @@ static size_t mapped_case_map(
   if (plain == NK_CASE_MAP_LOCALE_ASCII && u >= 0x80) {
     return SIZE_MAX;
   }
-  nk_case_map_op_t simple_op = op == NK_CASE_MAP_CAPITALIZE && u >= GEORGIAN_MTAVRULI_FIRST && u <= GEORGIAN_MTAVRULI_LAST
-                                ? NK_CASE_MAP_DOWNCASE
-                                : op;
+  nk_case_map_op_t simple_op =
+    op == NK_CASE_MAP_CAPITALIZE && u >= GEORGIAN_MTAVRULI_FIRST && u <= GEORGIAN_MTAVRULI_LAST ? NK_CASE_MAP_DOWNCASE
+                                                                                                : op;
   count = ink_charset_unicode_case_map_simple(simple_op, u, codes);
   if (count == 1 && codes[0] == u) {
     return SIZE_MAX;
@@ -1404,10 +1402,9 @@ static nk_case_map_t case_map_any(
   bool contexts = unicode && op != NK_CASE_MAP_FOLD && locale != NK_CASE_MAP_LOCALE_ASCII;
   // ASCII characters map without the charset, unless the Unicode charset has
   // the rules of a language for them.
-  bool ascii_fast =
-    (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 &&
-    (mapped == NULL || mapped->ascii_identity) && limit >= 0x7F &&
-    (!unicode || locale == NK_CASE_MAP_LOCALE_NONE || locale == NK_CASE_MAP_LOCALE_ASCII);
+  bool ascii_fast = (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 &&
+                    (mapped == NULL || mapped->ascii_identity) && limit >= 0x7F &&
+                    (!unicode || locale == NK_CASE_MAP_LOCALE_NONE || locale == NK_CASE_MAP_LOCALE_ASCII);
   bool unit_ascii_fast = unicode && mapped == NULL &&
                          (enc->scheme == NK_SCHEME_UTF_16LE || enc->scheme == NK_SCHEME_UTF_16BE ||
                           enc->scheme == NK_SCHEME_UTF_32LE || enc->scheme == NK_SCHEME_UTF_32BE) &&
@@ -1493,33 +1490,37 @@ size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_case_map_op_t op,
 //
 // ============================================================================
 
-// The largest class: the codes folding to one sequence (e.g. s, S and U+017F
-// to "s"; or ß and U+1E9E to "ss"). With the prefix items of
-// `nk_encoding_unfold`, the items are a few more.
-#define FOLD_CLASS_CAP 32
-
 typedef struct {
   const nk_encoding_t* enc;
   nk_charset_mode_t mode;
   nk_case_fold_t case_fold;
-  nk_fold_class_callback_t callback;
-  void* user_data;
-} fold_class_context_t;
+  uint32_t* out;
+  size_t cap;
+  /** The number of the elements of the classes so far (also those beyond `cap`). */
+  size_t size;
+} fold_classes_t;
+
+static void fold_classes_put(fold_classes_t* c, uint32_t value) {
+  if (c->size < c->cap) {
+    c->out[c->size] = value;
+  }
+  c->size++;
+}
 
 static nk_error_t fold_class_visit(uint32_t code, const uint32_t* folded, size_t folded_len, void* user_data) {
-  fold_class_context_t* ctx = (fold_class_context_t*)user_data;
-  nk_unfold_item_t items[FOLD_CLASS_CAP];
-  size_t total = nk_encoding_unfold(ctx->enc, ctx->mode, ctx->case_fold, folded, folded_len, items, FOLD_CLASS_CAP);
-  if (total > FOLD_CLASS_CAP) {
-    return NK_ERR_INTERNAL_ERROR;
+  fold_classes_t* c = (fold_classes_t*)user_data;
+  // The codes of a class are items of `nk_encoding_unfold`, which
+  // NK_MAX_UNFOLD_ITEMS bounds for every charset.
+  nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
+  size_t total =
+    nk_encoding_unfold_exact(c->enc, c->mode, c->case_fold, folded, folded_len, items, NK_MAX_UNFOLD_ITEMS);
+  if (total > NK_MAX_UNFOLD_ITEMS) {
+    total = NK_MAX_UNFOLD_ITEMS;
   }
 
-  uint32_t codes[FOLD_CLASS_CAP];
+  uint32_t codes[NK_MAX_UNFOLD_ITEMS];
   size_t count = 0;
   for (size_t i = 0; i < total; i++) {
-    if (items[i].folded_len != folded_len) {
-      continue;
-    }
     // Insertion sort (the classes are small).
     size_t j = count++;
     while (j > 0 && codes[j - 1] > items[i].code) {
@@ -1529,21 +1530,32 @@ static nk_error_t fold_class_visit(uint32_t code, const uint32_t* folded, size_t
     codes[j] = items[i].code;
   }
 
-  // Visit each class once: from its smallest code.
+  // Write each class once: at its smallest code.
   if (count == 0 || codes[0] != code) {
     return NK_SUCCESS;
   }
-  return ctx->callback(folded, folded_len, codes, count, ctx->user_data);
+  fold_classes_put(c, (uint32_t)folded_len);
+  for (size_t i = 0; i < folded_len; i++) {
+    fold_classes_put(c, folded[i]);
+  }
+  fold_classes_put(c, (uint32_t)count);
+  for (size_t i = 0; i < count; i++) {
+    fold_classes_put(c, codes[i]);
+  }
+  return NK_SUCCESS;
 }
 
-nk_error_t nk_encoding_each_fold_class(
+size_t nk_encoding_fold_classes(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_case_fold_t case_fold,
-  nk_fold_class_callback_t callback,
-  void* user_data
+  uint32_t* out,
+  size_t cap
 ) {
-  fold_class_context_t ctx =
-    {.enc = enc, .mode = m, .case_fold = case_fold, .callback = callback, .user_data = user_data};
-  return nk_encoding_each_fold(enc, m, case_fold, fold_class_visit, &ctx);
+  if (!nk_case_fold_valid(case_fold)) {
+    return 0;
+  }
+  fold_classes_t c = {.enc = enc, .mode = m, .case_fold = case_fold, .out = out, .cap = cap, .size = 0};
+  each_fold(enc, m, case_fold, fold_class_visit, &c);
+  return c.size;
 }

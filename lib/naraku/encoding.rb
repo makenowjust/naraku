@@ -135,9 +135,11 @@ module Naraku
       _unfold(codes, case_fold.to_ext, MODES.fetch(mode), exact)
     end
 
-    # Yields `code, folded` for every code whose case folding is not itself.
-    def each_fold(case_fold = CaseFold::DEFAULT, mode: :compat, &)
-      _fold_entries(case_fold.to_ext, MODES.fetch(mode)).each(&)
+    # Returns `[[folded, codes], ...]`, one per class of case folding
+    # (`nk_encoding_fold_classes`): `codes` fold to `folded`, other than
+    # `folded[0]` itself when `folded` is one code.
+    def fold_classes(case_fold = CaseFold::DEFAULT, mode: :compat)
+      _fold_classes(case_fold.to_ext, MODES.fetch(mode))
     end
 
     CASE_MAP_OPS = { upcase: 0, downcase: 1, capitalize: 2, swapcase: 3, fold: 4 }.freeze
@@ -163,16 +165,11 @@ module Naraku
       _case_map_code(CASE_MAP_OPS.fetch(op), Encoding.case_map_locale(options), code, MODES.fetch(mode))
     end
 
-    # Returns `[[folded, codes], ...]`, one per class of case folding.
-    def fold_classes(case_fold = CaseFold::DEFAULT, mode: :compat)
-      _fold_classes(case_fold.to_ext, MODES.fetch(mode))
-    end
-
     def inspect
       "#<Naraku::Encoding #{name}>"
     end
 
     private :_scheme, :_next_char, :_scan, :_encode, :_prop_kind, :_has?,
-            :_prop_ranges, :_fold, :_unfold, :_fold_entries, :_fold_classes, :_case_map, :_case_map_code, :_case_map_bound
+            :_prop_ranges, :_fold, :_unfold, :_fold_classes, :_case_map, :_case_map_code, :_case_map_bound
   end
 end
