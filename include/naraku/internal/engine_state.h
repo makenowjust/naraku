@@ -120,51 +120,6 @@ typedef struct {
   uint32_t value;
 } ink_memo_slot_t;
 
-/** The earliest end of the matches of X of an absence operator from a position (see absence.c). */
-typedef struct {
-  size_t pos;
-  /** `INK_UNSET` if X does not match from the position. */
-  size_t end;
-} ink_absence_entry_t;
-
-/**
- * The earliest ends of the matches of X of an absence operator from the
- * positions of a range, kept for the searches on a string with the memo
- * table (see absence.c).
- */
-typedef struct {
-  /** Whether it is for the current string, and whether it is not used for it any more. */
-  bool active;
-  bool off;
-  /**
-   * The range: the positions from `from`, before `to`, the next position
-   * to read X from (past the length of the string after its end).
-   */
-  size_t from;
-  size_t to;
-  /**
-   * The positions of the range whose earliest ends are less than those of
-   * all the positions after them, from `head` in `entries` (`count` of
-   * them): their positions and their ends grow.
-   */
-  ink_absence_entry_t* entries;
-  size_t entries_cap;
-  size_t head;
-  size_t count;
-  /** The positions of the range, as the bits of the words (of `bits_cap`). */
-  uint64_t* bits;
-  size_t bits_cap;
-  /**
-   * The positions before the range read so far (`left_count`, in their
-   * order) and the next one, while the range grows to an earlier position.
-   */
-  ink_absence_entry_t* left;
-  size_t left_cap;
-  size_t left_count;
-  size_t left_next;
-  bool growing_left;
-} ink_absence_cache_t;
-
 /** The memo table of a matching state (see memo.c). */
 typedef struct {
   /**
@@ -211,9 +166,6 @@ typedef struct {
   size_t stamp;
   size_t replay;
   size_t replay_count;
-  /** The earliest ends of the matches of X of the absence operators (`absences_cap` of them). */
-  ink_absence_cache_t* absences;
-  size_t absences_cap;
   /**
    * Whether the memo table is ready for the matchings (`ink_memo_start`),
    * and the program, the string and where the matching began of the last

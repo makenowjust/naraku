@@ -33,13 +33,14 @@ module Naraku
     # that the matching from the point set (in a positive lookaround whose
     # contents may set a group).
     #
-    # A point is not memoized (for now) in a positive lookaround whose
-    # contents may make a call, the X of an absence operator or a subroutine
-    # (of a call that recurses: the others are expanded, see `InlinedCalls`),
-    # where the matching from it depends on more, nor in a pattern that
-    # reads the groups at a depth of the calls (a back reference or a
-    # condition with a level), nor if it reads more than
-    # `MAX_GROUPS_OF_POINT` groups.
+    # A pattern with an absence operator (anywhere: in a lookaround, in a
+    # subroutine, read forward or backward) has no memo points. In the other
+    # patterns, a point is not memoized (for now) in a positive lookaround
+    # whose contents may make a call or in a subroutine (of a call that
+    # recurses: the others are expanded, see `InlinedCalls`), where the
+    # matching from it depends on more, nor in a pattern that reads the
+    # groups at a depth of the calls (a back reference or a condition with a
+    # level), nor if it reads more than `MAX_GROUPS_OF_POINT` groups.
     class MemoPoints
       # The kinds of the parts (`ink_memo_kind_t`).
       COUNT = 0
@@ -49,7 +50,7 @@ module Naraku
       GROUP = 4
 
       # The regions in which no point is memoized.
-      UNMEMOIZED = %i[absence subroutine].freeze
+      UNMEMOIZED = %i[subroutine].freeze
 
       # The most keys of a point for each position: a point with more is not
       # memoized.
@@ -77,9 +78,9 @@ module Naraku
 
       # The parts of the key of each memo point (`[kind, index, radix]`), its
       # lookaround (or `nil`), and whether its record has the groups set, by
-      # its block.
+      # its block: none in a pattern with an absence operator.
       def points
-        return {} if reads_levels?
+        return {} if @ir.num_absences.positive? || reads_levels?
 
         reads = groups_read
         result = {}

@@ -132,7 +132,6 @@ NARAKU_PRISM_SOURCES = \
 	src/prism/regexp.c
 
 NARAKU_ENGINE_SOURCES = \
-	src/engine/absence.c \
 	src/engine/bytes.c \
 	src/engine/dfa.c \
 	src/engine/matching.c \

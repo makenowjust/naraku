@@ -61,19 +61,6 @@ class EngineMemoTest < Minitest::Test
     '\A(?:\g<x>|a)*c(?<x>a|ab){0}',
     '\A(?=(?:\g<x>)*b)(?<x>a|a){0}',
     '(?<x>a|b)(?:c|d)*\g<x>\k<x>',
-    # Absence operators, whose nearest ends are by the cache with the memo
-    # table: entered at later and at earlier positions.
-    '(?~ab)c',
-    '\A(?:a|b)*(?~ab)c',
-    '\A(?:a|b)*?(?~ba)d',
-    '(?~ab)b|(?~ba)c',
-    'x?(?~ab|a)b',
-    '(?:(?~ab)b)*c',
-    '(?~(?:a|b)c)d',
-    '(?~a(?~b)c)d',
-    '(?<=(?~ab))c',
-    '(?~)',
-    '(?~a*)b',
   ].freeze
 
   STRINGS = ['', 'a', 'ab', 'aa', 'abc', 'abcd', 'aab', 'aaab', 'aaaa', 'aaaac', 'aaaaab', 'xxxxz', 'xxyxz', 'abcabcd',
@@ -164,21 +151,33 @@ class EngineMemoTest < Minitest::Test
     assert_equal :no_match, search(regexp, 'a' * 200, :auto)
   end
 
-  # Without the memo table, each try reads X from each position to the end
-  # (the atomic group takes the longest range only), beyond the limit of the
-  # steps.
-  def test_absence_by_the_cache
-    regexp = Naraku::Regexp.new('(?>(?~abc))[ax]'.b, ENC)
-    assert_equal :no_match, search(regexp, 'a' * 20_000, :auto)
-  end
-
   def test_linear_time_by_the_keys_of_a_position
     parser = Naraku::Parser.new(ENC, '(?:a{0,30}){0,30}'.b)
     tree = parser.parse
     assert Naraku::Compiler.compile(parser, tree, ENC, max_linear_memo_keys_per_char: 1 << 20).linear_time?
   end
 
+  # A pattern with an absence operator has no memo points, even outside the
+  # operator: the pattern with something else in its place has some.
+  def test_no_memo_points_with_absence
+    { '(?:a|b)*(?~ab)c' => '(?:a|b)*c', '(?:a|b)*(?<=(?~ab))c' => '(?:a|b)*(?<=b)c' }.each do |source, without|
+      VARIANTS.each_value do |optimize|
+        assert_empty memo_points(source, optimize), source
+        refute_empty memo_points(without, optimize), without
+        refute_predicate Naraku::Regexp.new(source.b, ENC, optimize:), :linear_time?, source
+      end
+    end
+  end
+
   private
+
+  # The memo points of the program of `source` (see `Lowering#memo`).
+  def memo_points(source, optimize)
+    parser = Naraku::Parser.new(ENC, source.b)
+    tree = parser.parse
+    ir = Naraku::Compiler.new(parser, ENC, optimize:).build(tree)
+    Naraku::Compiler::Lowering.new(ir, optimize:).lower(ENC)[-3][0]
+  end
 
   # The ranges and the captures of the successive matches of `string`.
   def matches(regexp, string, memo_mode)
