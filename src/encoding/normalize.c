@@ -675,9 +675,8 @@ static bool ordered_next(const stream_t* s, order_t* o, element_t* e) {
     }
     // The next class of the run.
     unsigned next = 256;
-    for (dpos_t p = o->run_start; !dpos_equal(p, o->run_end);) {
-      element_t x;
-      decomposed_next(s, &p, &x);
+    element_t x;
+    for (dpos_t p = o->run_start; !dpos_equal(p, o->run_end) && decomposed_next(s, &p, &x);) {
       if (x.ccc > o->ccc && x.ccc < next) {
         next = x.ccc;
       }
