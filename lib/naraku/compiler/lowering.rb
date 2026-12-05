@@ -32,7 +32,7 @@ module Naraku
       # heads of the loops are before their bodies. `max_nfa_size` is the
       # limit of the size of the NFA (`max_nfa_size` of `nk_pattern_limits_t`).
       def initialize(ir, max_linear_memo_keys_per_char: DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
-                     max_nfa_size: Program::DEFAULT_MAX_NFA_SIZE, optimize: true)
+                     max_nfa_size: Parser::DEFAULT_MAX_NFA_SIZE, optimize: true)
         @ir = ir
         @optimize = optimize
         @max_linear_keys = max_linear_memo_keys_per_char

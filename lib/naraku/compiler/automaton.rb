@@ -42,7 +42,7 @@ module Naraku
       # The NFA would be larger than its limit.
       class TooLarge < Unsupported; end
 
-      def initialize(ir, enc, max_nfa_size: Program::DEFAULT_MAX_NFA_SIZE)
+      def initialize(ir, enc, max_nfa_size: Parser::DEFAULT_MAX_NFA_SIZE)
         @ir = ir
         @enc = enc
         @max_states = max_nfa_size / Program::NFA_STATE_SIZE

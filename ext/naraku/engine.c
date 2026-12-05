@@ -1002,13 +1002,11 @@ void Init_naraku_engine(void) {
   rb_define_method(naraku_cProgram, "memo_visits", program_memo_visits, 0);
   rb_define_method(naraku_cProgram, "encoding", program_encoding, 0);
   // The limits of the matchings by a program by default (in the tests, with
-  // the timeout `TEST_TIMEOUT_NS`), as a Hash; and the limit of the size of
-  // the NFA by default, and the bytes of each of its states.
+  // the timeout `TEST_TIMEOUT_NS`), as a Hash; and the bytes of each state
+  // of the NFA (the limit of its size is the parser's, `max_nfa_size_limit`).
   nk_match_limits_t default_limits = test_match_limits_default();
   /* :nodoc: */
   rb_define_const(naraku_cProgram, "DEFAULT_MATCH_LIMITS", rb_hash_freeze(match_limits_hash(&default_limits)));
-  /* :nodoc: */
-  rb_define_const(naraku_cProgram, "DEFAULT_MAX_NFA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_NFA_SIZE));
   /* :nodoc: */
   rb_define_const(naraku_cProgram, "NFA_STATE_SIZE", SIZET2NUM(sizeof(ink_nfa_state_t)));
   /* :nodoc: */

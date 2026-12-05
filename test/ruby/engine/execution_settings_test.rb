@@ -19,7 +19,9 @@ require_relative '../test_helper'
 # - `(**no_backtrack)`: the matchings never run by the virtual machine, a
 #   pattern without an NFA is an error (of a construction that needs
 #   backtracking, or of the limit of the size of the NFA, which the host
-#   and the pattern give as the other limits), and `linear_time?` is true;
+#   gives to the parser and the pattern lowers, as the limits of parsing,
+#   and which the compiler takes from the parser), and `linear_time?` is
+#   true;
 # - `(**must_be_memoizable)`: a pattern that the compiler cannot memoize so
 #   that `linear_time?` is true is an error.
 class EngineExecutionSettingsTest < Minitest::Test
@@ -236,25 +238,30 @@ class EngineExecutionSettingsTest < Minitest::Test
 
   # The limit of the size of the NFA: a pattern whose NFA would be larger
   # has none, and an error with `(**no_backtrack)` (unless it needs
-  # backtracking anyway). The host gives it to the compiler, and the pattern
+  # backtracking anyway). The host gives it to the parser
+  # (`max_nfa_size_limit`), which keeps it for the compiler, and the pattern
   # lowers it. `a{100}` takes more than 100 states and fewer than 1000, of
   # 16 bytes each; `(?:a{1000}){100}` takes more than the default.
   def test_max_nfa_size
-    assert_equal 65_536 * 16, Naraku::Program::DEFAULT_MAX_NFA_SIZE
+    assert_equal 65_536 * 16, Naraku::Parser::DEFAULT_MAX_NFA_SIZE
     assert_equal 16, Naraku::Program::NFA_STATE_SIZE
     { 100 * 16 => false, 1_000 * 16 => true }.each do |size, nfa|
-      assert_equal nfa, compile('a{100}', pattern_limits: { max_nfa_size: size }).nfa?, size
+      assert_equal nfa, compile('a{100}', max_nfa_size_limit: size).nfa?, size
       if nfa
-        assert_predicate compile('(**no_backtrack)a{100}', pattern_limits: { max_nfa_size: size }), :nfa?
+        assert_predicate compile('(**no_backtrack)a{100}', max_nfa_size_limit: size), :nfa?
       else
-        assert_too_large('(**no_backtrack)a{100}', pattern_limits: { max_nfa_size: size })
+        assert_too_large('(**no_backtrack)a{100}', max_nfa_size_limit: size)
       end
+      # Through `Naraku::Regexp`, as an option of the parser.
+      assert_equal nfa, Naraku::Regexp.new('a{100}'.b, ENC, max_nfa_size_limit: size).program(ENC).nfa?, size
     end
     refute_predicate compile('(?:a{1000}){100}'), :nfa?
     assert_too_large('(**no_backtrack)(?:a{1000}){100}')
     error = assert_raises(Naraku::ParseError) { compile('(**no_backtrack)(?:a{1000}){100}(?=ab)') }
     assert_equal Naraku::ErrorCode::BACKTRACKING_REQUIRED, error.error_code, 'a construction needing backtracking first'
-    assert_raises(ArgumentError) { compile('a', pattern_limits: { max_parse_depth: 1 }) }
+    source = '(**no_backtrack)a{100}'
+    error = assert_raises(Naraku::ParseError) { Naraku::Regexp.new(source.b, ENC, max_nfa_size_limit: 1_600) }
+    assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.error_code
   end
 
   # The limit written at the head of the pattern (`(**max_nfa_size=...)`)
@@ -263,13 +270,13 @@ class EngineExecutionSettingsTest < Minitest::Test
   def test_max_nfa_size_lowered_by_the_pattern
     { [1_000 * 16, 100 * 16] => false, [100 * 16, 1_000 * 16] => false, [1_000 * 16, 2_000 * 16] => true,
       [nil, 100 * 16] => false, [nil, 1_000 * 16] => true, [nil, 0] => false }.each do |(host, written), nfa|
-      pattern_limits = host && { max_nfa_size: host }
+      limit = { max_nfa_size_limit: host }.compact
       source = "(**max_nfa_size=#{written})a{100}"
-      assert_equal nfa, compile(source, pattern_limits:).nfa?, "#{host} and #{written}"
+      assert_equal nfa, compile(source, **limit).nfa?, "#{host} and #{written}"
       if nfa
-        assert_predicate compile("(**no_backtrack)#{source}", pattern_limits:), :nfa?, "#{host} and #{written}"
+        assert_predicate compile("(**no_backtrack)#{source}", **limit), :nfa?, "#{host} and #{written}"
       else
-        assert_too_large("(**no_backtrack)#{source}", pattern_limits:)
+        assert_too_large("(**no_backtrack)#{source}", **limit)
       end
     end
     # The matchings of a pattern without an NFA by the limit written there
@@ -316,8 +323,10 @@ class EngineExecutionSettingsTest < Minitest::Test
 
   private
 
-  def compile(source, **)
-    parser = Naraku::Parser.new(ENC, source.b)
+  # The program of `source` for `ENC`: `max_nfa_size_limit` is the option of
+  # the parser, and the others are those of the compiler.
+  def compile(source, max_nfa_size_limit: Naraku::Parser::DEFAULT_MAX_NFA_SIZE, **)
+    parser = Naraku::Parser.new(ENC, source.b, max_nfa_size_limit:)
     Naraku::Compiler.compile(parser, parser.parse, ENC, **)
   end
 

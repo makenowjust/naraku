@@ -24,8 +24,8 @@ ASCII compatible string it is matched to.
 ### `.new`
 
 ```ruby
-new(pattern, enc, fixed_encoding: false, no_encoding: false, optimize: true, pattern_limits: nil,
-                   match_limits: nil, match_options: nil, **parser_options)
+new(pattern, enc, fixed_encoding: false, no_encoding: false, optimize: true, match_limits: nil,
+                   match_options: nil, **parser_options)
 ```
 
 The pattern `pattern` (a String of its bytes) in the encoding `enc` (a
@@ -34,10 +34,11 @@ for an error of the pattern.
 
 `optimize: false` compiles the programs without the optimizations (for
 the tests that compare the matchings with and without them).
-`pattern_limits`, `match_limits` and `match_options` are the limits of
-compiling, and the limits and the options of the matchings, that the
-host gives to the compiler (see `Naraku::Compiler.compile`); the other
-options are those of the parser.
+`match_limits` and `match_options` are the limits and the options of the
+matchings that the host gives to the compiler (see
+`Naraku::Compiler.compile`); the other options are those of the parser,
+with the limits of reading the pattern, of parsing and of compiling
+(e.g., `max_nfa_size_limit`), which the parser keeps for the compiler.
 
 Defined in `lib/naraku/regexp.rb` (`initialize`).
 

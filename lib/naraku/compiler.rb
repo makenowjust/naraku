@@ -15,33 +15,25 @@ module Naraku
 
     NEWLINE = 0x0A # :nodoc:
 
-    # The limits of compiling (of `nk_pattern_limits_t`; the others are the
-    # limits of parsing, which the parser takes).
-    COMPILE_LIMITS = %i[max_nfa_size].freeze
-
     # Compiles the tree `tree` of `parser` for `enc`. An error of the pattern
     # is a `Naraku::ParseError`; a construction that the compiler does not
     # have yet is a `NotImplementedError`. With `optimize: false`, the
     # program is made without the optimizations (for the tests that compare
-    # the matchings with and without them). The host gives the limits of
-    # compiling (`pattern_limits`, a Hash by the names of the fields of
-    # `nk_pattern_limits_t` in `COMPILE_LIMITS`), and the limits and the
-    # options of the matchings that the program keeps (`match_limits` and
-    # `match_options`, Hashes by the names of the fields of
-    # `nk_match_limits_t` and of `nk_match_options_t`), each `nil` for the
-    # defaults: the execution settings written at the head of the pattern
-    # lower the limits and set the options (see `program_settings`). The
-    # other options are those of `Lowering.new`.
+    # the matchings with and without them). The limits of compiling are those
+    # that the parser keeps (`Naraku::Parser#limits`: the host gives them to
+    # the parser, as `max_nfa_size_limit`, and the head of the pattern lowers
+    # them). The host gives the limits and the options of the matchings that
+    # the program keeps (`match_limits` and `match_options`, Hashes by the
+    # names of the fields of `nk_match_limits_t` and of `nk_match_options_t`),
+    # each `nil` for the defaults: the execution settings written at the head
+    # of the pattern lower the limits and set the options (see
+    # `program_settings`). The other options are those of `Lowering.new`.
     def self.compile(parser, tree, enc, **) = new(parser, enc, **).compile(tree)
 
-    def initialize(parser, enc, optimize: true, pattern_limits: nil, match_limits: nil, match_options: nil, **options)
-      unknown = (pattern_limits || {}).keys - COMPILE_LIMITS
-      raise ArgumentError, "unknown limits of compiling: #{unknown.join(', ')}" unless unknown.empty?
-
+    def initialize(parser, enc, optimize: true, match_limits: nil, match_options: nil, **options)
       @parser = parser
       @enc = enc
       @optimize = optimize
-      @pattern_limits = pattern_limits || {}
       @match_limits = match_limits || {}
       @match_options = match_options || {}
       @options = options
@@ -49,7 +41,8 @@ module Naraku
 
     def compile(tree) # :nodoc:
       settings = @parser.execution_settings
-      lowering = Lowering.new(build(tree), optimize: @optimize, max_nfa_size: max_nfa_size(settings), **@options)
+      max_nfa_size = @parser.limits.fetch(:max_nfa_size)
+      lowering = Lowering.new(build(tree), optimize: @optimize, max_nfa_size:, **@options)
       args = lowering.lower(@enc)
       check_execution_settings(settings, lowering, args.last, args[-3][2])
       Program.new(*args, program_settings(settings))
@@ -66,13 +59,6 @@ module Naraku
     end
 
     private
-
-    # The limit of the size of the NFA: the host's, or the one written at the
-    # head of the pattern if it is smaller.
-    def max_nfa_size(settings)
-      host = @pattern_limits.fetch(:max_nfa_size, Program::DEFAULT_MAX_NFA_SIZE)
-      settings[:max_nfa_size] ? [host, settings[:max_nfa_size]].min : host
-    end
 
     # The settings of the program (see `Naraku::Program.new`): the limits of
     # its matchings, those of the host (over `Program::DEFAULT_MATCH_LIMITS`)
