@@ -908,7 +908,7 @@ typedef enum {
   NK_EXECUTION_SETTING_MAX_PARSE_DEPTH = 1 << 1,
   NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS = 1 << 2,
   NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE = 1 << 3,
-  NK_EXECUTION_SETTING_MAX_STACK_SIZE = 1 << 4,
+  NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE = 1 << 4,
   NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE = 1 << 5,
   NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE = 1 << 6,
   NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE = 1 << 7,
@@ -938,7 +938,7 @@ one of `(*timeout=...)`, which is seconds with up to 9 digits after `.`.
 - `NK_EXECUTION_SETTING_MAX_PARSE_DEPTH` = 2: `(*max_parse_depth=...)`.
 - `NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS` = 4: `(*timeout=...)`, in seconds (e.g., `(*timeout=0.5)`), as `match_timeout_ns`.
 - `NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE` = 8: `(**max_parse_arena_size=...)`, a setting of the implementation.
-- `NK_EXECUTION_SETTING_MAX_STACK_SIZE` = 16: `(**max_stack_size=...)`, a setting of the implementation.
+- `NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE` = 16: `(**max_parse_stack_size=...)`, a setting of the implementation.
 - `NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE` = 32: `(**max_match_stack_size=...)`, a setting of the implementation.
 - `NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE` = 64: `(**max_memo_table_size=...)`, a setting of the implementation.
 - `NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE` = 128: `(**max_dfa_cache_size=...)`, a setting of the implementation.

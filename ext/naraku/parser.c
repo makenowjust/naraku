@@ -115,7 +115,7 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
       .range_quantifier_max_repetition = NUM2UINT(OPT(13)),
       .max_parse_depth = NUM2UINT(OPT(14)),
       .max_parse_arena_size = NUM2SIZET(OPT(15)),
-      .max_stack_size = NIL_P(OPT(16)) ? SIZE_MAX : NUM2SIZET(OPT(16)),
+      .max_parse_stack_size = NIL_P(OPT(16)) ? SIZE_MAX : NUM2SIZET(OPT(16)),
       .max_nfa_size = NUM2SIZET(OPT(17)),
     },
   };
@@ -165,7 +165,7 @@ static VALUE execution_settings_to_h(const nk_parser_t* parser) {
   )
   WRITTEN(NK_EXECUTION_SETTING_MAX_PARSE_DEPTH, max_parse_depth, UINT2NUM(pattern->max_parse_depth))
   WRITTEN(NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE, max_parse_arena_size, SIZET2NUM(pattern->max_parse_arena_size))
-  WRITTEN(NK_EXECUTION_SETTING_MAX_STACK_SIZE, max_stack_size, SIZET2NUM(pattern->max_stack_size))
+  WRITTEN(NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE, max_parse_stack_size, SIZET2NUM(pattern->max_parse_stack_size))
   WRITTEN(NK_EXECUTION_SETTING_MAX_NFA_SIZE, max_nfa_size, SIZET2NUM(pattern->max_nfa_size))
   WRITTEN(NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE, max_match_stack_size, SIZET2NUM(match->max_match_stack_size))
   WRITTEN(NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE, max_memo_table_size, SIZET2NUM(match->max_memo_table_size))

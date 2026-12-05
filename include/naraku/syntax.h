@@ -610,8 +610,8 @@ typedef enum {
   NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS = 1 << 2,
   /** `(**max_parse_arena_size=...)`, a setting of the implementation. */
   NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE = 1 << 3,
-  /** `(**max_stack_size=...)`, a setting of the implementation. */
-  NK_EXECUTION_SETTING_MAX_STACK_SIZE = 1 << 4,
+  /** `(**max_parse_stack_size=...)`, a setting of the implementation. */
+  NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE = 1 << 4,
   /** `(**max_match_stack_size=...)`, a setting of the implementation. */
   NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE = 1 << 5,
   /** `(**max_memo_table_size=...)`, a setting of the implementation. */
@@ -795,10 +795,10 @@ typedef struct {
   // pattern may lower them (`nk_execution_settings_t`), but not raise them.
   nk_pattern_limits_t limits;
 
-  // The address in the stack from which `limits.max_stack_size` counts (e.g.,
-  // where the host began, so that the host and Naraku share one budget), in
-  // either direction of the growth of the stack; 0 (the default) for where
-  // parsing begins.
+  // The address in the stack from which `limits.max_parse_stack_size` counts
+  // (e.g., where the host began, so that the host and Naraku share one
+  // budget), in either direction of the growth of the stack; 0 (the default)
+  // for where parsing begins.
   uintptr_t stack_base;
 } nk_parser_options_t;
 

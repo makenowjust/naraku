@@ -23,7 +23,7 @@ static void test_pattern_limits_default(const void* arg) {
   CHECK_EQ(limits.range_quantifier_max_repetition, 100000u, "range_quantifier_max_repetition");
   CHECK_EQ(limits.max_parse_depth, 1000u, "max_parse_depth");
   CHECK_EQ(limits.max_parse_arena_size, 1024u * 1024 * 1024, "max_parse_arena_size");
-  CHECK_EQ(limits.max_stack_size, SIZE_MAX, "max_stack_size");
+  CHECK_EQ(limits.max_parse_stack_size, SIZE_MAX, "max_parse_stack_size");
   CHECK_EQ(limits.max_nfa_size, 1024u * 1024, "max_nfa_size");
 }
 

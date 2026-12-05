@@ -10,7 +10,7 @@
 #define NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION 100000u
 #define NK_DEFAULT_MAX_PARSE_DEPTH 1000u
 #define NK_DEFAULT_MAX_PARSE_ARENA_SIZE ((size_t)1 << 30)
-#define NK_DEFAULT_MAX_STACK_SIZE SIZE_MAX
+#define NK_DEFAULT_MAX_PARSE_STACK_SIZE SIZE_MAX
 #define NK_DEFAULT_MAX_NFA_SIZE ((size_t)1 << 20)
 #define NK_DEFAULT_MAX_MATCH_STACK_SIZE ((size_t)64 << 20)
 #define NK_DEFAULT_MAX_MEMO_TABLE_SIZE ((size_t)64 << 20)
@@ -25,7 +25,7 @@ typedef struct {
   uint32_t range_quantifier_max_repetition;
   uint32_t max_parse_depth;
   size_t max_parse_arena_size;
-  size_t max_stack_size;
+  size_t max_parse_stack_size;
   size_t max_nfa_size;
 } nk_pattern_limits_t;
 ```
@@ -48,10 +48,10 @@ pattern, because the limits can be changed.
   at most about 600 bytes per nesting. Switch: `(*max_parse_depth=...)`.
 - `max_parse_arena_size`: The largest memory for the tree (the arena of the parser), in bytes.
   Setting of the implementation: `(**max_parse_arena_size=...)`.
-- `max_stack_size`: The most stack, in bytes, that parsing may use from the stack base of
+- `max_parse_stack_size`: The most stack, in bytes, that parsing may use from the stack base of
   the options (`nk_parser_options_t`), checked at each nesting (see
   `max_parse_depth`). `SIZE_MAX` (the default) does not check it. Setting
-  of the implementation: `(**max_stack_size=...)`.
+  of the implementation: `(**max_parse_stack_size=...)`.
 - `max_nfa_size`: The most memory of the NFA of the pattern, by which the matchings run
   without backtracking (by the Pike VM, or by the DFA), in bytes: 16 for
   each state that the compiler makes for it, with the counted repetitions

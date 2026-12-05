@@ -159,9 +159,9 @@ void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t settin
       lower_size(&limits->max_parse_arena_size, (size_t)value);
       lower_size(&parser->arena.size_limit, (size_t)value);
       break;
-    case NK_EXECUTION_SETTING_MAX_STACK_SIZE:
-      written->max_stack_size = (size_t)value;
-      lower_size(&limits->max_stack_size, (size_t)value);
+    case NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE:
+      written->max_parse_stack_size = (size_t)value;
+      lower_size(&limits->max_parse_stack_size, (size_t)value);
       break;
     // The limit of compiling is kept for the compiler.
     case NK_EXECUTION_SETTING_MAX_NFA_SIZE:

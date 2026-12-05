@@ -1742,7 +1742,7 @@ class ParserTest < Minitest::Test
   # implementation, `(**name=...)`; and the settings of the implementation
   # without a value.
   UINT32_LIMITS = %i[range_quantifier_max_repetition max_parse_depth].freeze
-  SIZE_LIMITS = %i[max_parse_arena_size max_stack_size max_nfa_size max_match_stack_size max_memo_table_size
+  SIZE_LIMITS = %i[max_parse_arena_size max_parse_stack_size max_nfa_size max_match_stack_size max_memo_table_size
                    max_dfa_cache_size].freeze
   IMPLEMENTATION_FLAGS = %i[no_backtrack must_be_memoizable].freeze
   UINT32_MAX = (1 << 32) - 1
@@ -1824,14 +1824,14 @@ class ParserTest < Minitest::Test
   # host. The light parser makes no tree, which the arena limits.
   def test_limit_switches_lower_limits_of_stack_and_arena
     nested = ('(' * 100) + (')' * 100)
-    pattern = "(**max_stack_size=1000)#{nested}"
+    pattern = "(**max_parse_stack_size=1000)#{nested}"
     %i[parse parse_light].each do |method|
       parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern)
       error = assert_raises(Naraku::ParseError) { parser.public_send(method) }
       assert_match(/\Astack limit exceeded/, error.message, method)
       assert_equal '(', pattern.byteslice(error.offset, error.length), method
     end
-    assert_equal :capture, parse("(**max_stack_size=1000000)#{nested}")[:type]
+    assert_equal :capture, parse("(**max_parse_stack_size=1000000)#{nested}")[:type]
 
     alts = "#{'a|' * 1000}a"
     error = assert_raises(Naraku::ParseError) do
@@ -2031,7 +2031,7 @@ class ParserTest < Minitest::Test
       '(**class_sets)' => [3, 10],
       '(**case_fold=simple)' => [3, 9],
       '(*max_memo_table_size=1)' => [2, 19],
-      '(*max_stack_size=1)' => [2, 14],
+      '(*max_parse_stack_size=1)' => [2, 20],
       '(*max_nfa_size=1)' => [2, 12],
       '(*no_backtrack)' => [2, 12],
       '(*must_be_memoizable)' => [2, 18],
@@ -2056,8 +2056,10 @@ class ParserTest < Minitest::Test
     # Each one, also written again.
     assert_equal 2, collect_parse_warnings('(**foo)(*class_sets)(**foo)a').length
     assert_equal({ no_backtrack: true }, execution_settings_of('(**foo)(**no_backtrack)(**bar=1)a'))
-    # The former name of `(**must_be_memoizable)` is an unknown name, too.
+    # The former names of `(**must_be_memoizable)` and
+    # `(**max_parse_stack_size=...)` are unknown names, too.
     assert_equal(['unknown implementation setting ignored'], collect_parse_warnings('(**enforce_memoizable)a').map { it[:message] })
+    assert_equal(['unknown implementation setting ignored'], collect_parse_warnings('(**max_stack_size=1)a').map { it[:message] })
     # A switch of the specification of an unknown name is still an error.
     assert_parse_error('(*foo)a', 'undefined switch', offset: 2, length: 3)
     assert_parse_error('(*max_capture_num=1)a', 'undefined switch', offset: 2, length: 15)
@@ -2741,14 +2743,14 @@ class ParserTest < Minitest::Test
   def test_error_stack_limit_exceeded
     pattern = ('(' * 100) + (')' * 100)
     %i[parse parse_light].each do |method|
-      parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern, max_stack_size_limit: 1000)
+      parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern, max_parse_stack_size_limit: 1000)
       error = assert_raises(Naraku::ParseError) { parser.public_send(method) }
       assert_match(/\Astack limit exceeded/, error.message, method)
       assert_equal '(', pattern.byteslice(error.offset, error.length), method
     end
 
     # Within the limit, and without it (the default).
-    assert_equal :capture, parse(pattern, max_stack_size_limit: 1_000_000)[:type]
+    assert_equal :capture, parse(pattern, max_parse_stack_size_limit: 1_000_000)[:type]
     assert_equal :capture, parse(pattern)[:type]
   end
 

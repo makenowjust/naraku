@@ -17,7 +17,7 @@ extern "C" {
 #define NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION 100000u
 #define NK_DEFAULT_MAX_PARSE_DEPTH 1000u
 #define NK_DEFAULT_MAX_PARSE_ARENA_SIZE ((size_t)1 << 30)
-#define NK_DEFAULT_MAX_STACK_SIZE SIZE_MAX
+#define NK_DEFAULT_MAX_PARSE_STACK_SIZE SIZE_MAX
 #define NK_DEFAULT_MAX_NFA_SIZE ((size_t)1 << 20)
 #define NK_DEFAULT_MAX_MATCH_STACK_SIZE ((size_t)64 << 20)
 #define NK_DEFAULT_MAX_MEMO_TABLE_SIZE ((size_t)64 << 20)
@@ -58,9 +58,9 @@ typedef struct {
    * The most stack, in bytes, that parsing may use from the stack base of
    * the options (`nk_parser_options_t`), checked at each nesting (see
    * `max_parse_depth`). `SIZE_MAX` (the default) does not check it. Setting
-   * of the implementation: `(**max_stack_size=...)`.
+   * of the implementation: `(**max_parse_stack_size=...)`.
    */
-  size_t max_stack_size;
+  size_t max_parse_stack_size;
 
   // Compiling:
   /**
@@ -85,7 +85,7 @@ static inline nk_pattern_limits_t nk_pattern_limits_default(void) {
     .range_quantifier_max_repetition = NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION,
     .max_parse_depth = NK_DEFAULT_MAX_PARSE_DEPTH,
     .max_parse_arena_size = NK_DEFAULT_MAX_PARSE_ARENA_SIZE,
-    .max_stack_size = NK_DEFAULT_MAX_STACK_SIZE,
+    .max_parse_stack_size = NK_DEFAULT_MAX_PARSE_STACK_SIZE,
     .max_nfa_size = NK_DEFAULT_MAX_NFA_SIZE,
   };
 }

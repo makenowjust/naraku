@@ -234,7 +234,7 @@ the pattern.
   2147483647 after `+`, or than 2147483648 after `-` (e.g., `\k<1+2147483648>`).
 - `NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED` = 704: Groups and character classes are nested deeper than `max_parse_depth`.
 - `NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` = 705: An arena would exceed its size limit (e.g., the parser's arena for a huge pattern).
-- `NK_ERR_STACK_LIMIT_EXCEEDED` = 706: Parsing would use more stack than `max_stack_size` of the limits.
+- `NK_ERR_STACK_LIMIT_EXCEEDED` = 706: Parsing would use more stack than `max_parse_stack_size` of the limits.
 - `NK_ERR_MATCH_STACK_LIMIT_EXCEEDED` = 707: A matching would make its stacks larger than `max_match_stack_size` of the limits.
 - `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED` = 708: A matching that keeps its memo table to take a linear time would make
   it larger than `max_memo_table_size` of the limits.
