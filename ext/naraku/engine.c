@@ -173,15 +173,15 @@ static void nfa_states_of(VALUE values, ink_nfa_state_t* states, size_t n) {
 // last, ...]`), `group_lists` the numbers of the groups of each list
 // (Arrays), `repeats` the lower and the upper bounds of each repetition and
 // whether its iterations are checked for emptiness, in a row (`nil` for no
-// upper bound), `memo` the memo locations: `[locations, deps, keeps,
+// upper bound), `memo` the memo locations: `[locations, deps, linear,
 // backward]`, the instruction, the first dependency, the number of the
 // dependencies, the end of the lookaround (`nil` for none) and whether the
 // groups set are recorded of each location in a row, the kind, the index
-// and the radix of each dependency in a row, whether the memo table is
-// kept, and whether a location is in a lookbehind, and `prefilter` the
-// fields of the prefilter (`ink_prefilter_t`) in turn: `[kind, str, offset,
-// offset2, min_distance, max_distance, flags, head, min_len, max_to_end]`,
-// and `nfa` the NFA, the
+// and the radix of each dependency in a row, whether the memo table makes
+// the matchings take a linear time, and whether a location is in a
+// lookbehind, and `prefilter` the fields of the prefilter (`ink_prefilter_t`)
+// in turn: `[kind, str, offset, offset2, min_distance, max_distance, flags,
+// head, min_len, max_to_end]`, and `nfa` the NFA, the
 // reverse NFA and their alphabet, or `nil` for none: `[states, start,
 // search_start, reverse_states, reverse_start, alphabet]`, each state the
 // kind, the argument, the next state and the other one in a row (no reverse
@@ -260,7 +260,7 @@ static VALUE program_init(
     );
   }
   if (RARRAY_LEN(memo) != 4) {
-    rb_raise(rb_eArgError, "the memo locations are [locations, deps, keeps, backward]");
+    rb_raise(rb_eArgError, "the memo locations are [locations, deps, linear, backward]");
   }
   VALUE memo_locations = RARRAY_AREF(memo, 0);
   VALUE memo_deps = RARRAY_AREF(memo, 1);
@@ -402,7 +402,7 @@ static VALUE program_init(
     .num_memo_locations = num_memo_locations,
     .memo_deps = memo_dep_buf,
     .num_memo_deps = num_memo_deps,
-    .memo_keeps = RTEST(RARRAY_AREF(memo, 2)),
+    .memo_linear = RTEST(RARRAY_AREF(memo, 2)),
     .memo_backward = RTEST(RARRAY_AREF(memo, 3)),
     .prefilter =
       {

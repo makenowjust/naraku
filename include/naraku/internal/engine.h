@@ -25,6 +25,7 @@
 #include <naraku/error.h>
 #include <naraku/internal/engine_bytes.h>
 #include <naraku/limits.h>
+#include <naraku/match_options.h>
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -459,17 +460,23 @@ typedef struct {
   const ink_memo_dep_t* memo_deps;
   size_t num_memo_deps;
   /**
-   * Whether the memo table must be kept, for the matching to take a time
-   * linear in the length of the string: a matching that would make it
-   * larger than its limit returns an error instead of dropping records.
+   * Whether the memo table makes the matchings take a time linear in the
+   * length of the string, if it keeps all its records: then
+   * `NK_MEMO_TABLE_STRATEGY_AUTO` keeps them (see `nk_memo_table_strategy_t`).
    */
-  bool memo_keeps;
+  bool memo_linear;
   /**
    * Whether a memo location is in a lookbehind, where the matching may reach
    * it before the position where it began: otherwise, the records before the
    * position of a try are not read again.
    */
   bool memo_backward;
+  /**
+   * Whether the matchings never backtrack: they run by the DFA and the NFA
+   * (the Pike VM), not by the virtual machine (see `ink_engine_t`). A
+   * program that does not backtrack has an NFA.
+   */
+  bool no_backtrack;
   ink_prefilter_t prefilter;
   /** The NFA and the reverse NFA (none with no states), and the alphabet of their DFAs. */
   ink_nfa_t nfa;
@@ -480,6 +487,11 @@ typedef struct {
    * state may replace with its own: NULL for `nk_match_limits_default()`.
    */
   const nk_match_limits_t* match_limits;
+  /**
+   * The options of the matchings by the program (copied), which a matching
+   * state may replace with its own: NULL for `nk_match_options_default()`.
+   */
+  const nk_match_options_t* match_options;
 } ink_program_desc_t;
 
 /** The value of `memo_of_pc` of a program for an instruction that is not a memo location. */
@@ -518,7 +530,9 @@ typedef struct ink_program {
   size_t num_memo_locations;
   ink_memo_dep_t* memo_deps;
   size_t num_memo_deps;
-  bool memo_keeps;
+  /** See `ink_program_desc_t`. */
+  bool memo_linear;
+  bool no_backtrack;
   /** The memo location of each instruction of the program, or `INK_NO_MEMO`. */
   uint32_t* memo_of_pc;
   /** The first key of each memo location. */
@@ -622,8 +636,9 @@ typedef struct ink_program {
    */
   uint16_t ascii_classes[0x80];
   uint32_t* class_codes;
-  /** The limits of the matchings by the program (see `ink_program_desc_t`). */
+  /** The limits and the options of the matchings by the program (see `ink_program_desc_t`). */
   nk_match_limits_t match_limits;
+  nk_match_options_t match_options;
   /**
    * A hash of the parts of the program that its automata read, which tells
    * it from another program made at its address after it was freed.
@@ -635,7 +650,9 @@ typedef struct ink_program {
 
 /**
  * Makes a program for `enc` from `desc` (copied), and checks it. Returns
- * `NK_ERR_INVALID_PROGRAM` if the verifier rejects it.
+ * `NK_ERR_INVALID_PROGRAM` if the verifier rejects it (also a program that
+ * does not backtrack without an NFA, and a strategy of the memo table that
+ * is not one of `nk_memo_table_strategy_t`).
  */
 nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_t** out);
 
@@ -646,12 +663,16 @@ size_t ink_program_num_captures(const ink_program_t* prog);
 
 /**
  * Whether a matching by the program takes a time linear in the length of
- * the string: it keeps its memo table (`memo_keeps`).
+ * the string (`Regexp.linear_time?`): the memo table makes it so
+ * (`memo_linear`), or the program does not backtrack (`no_backtrack`).
  */
 bool ink_program_linear_time(const ink_program_t* prog);
 
 /** The limits of the matchings by the program, those it was made with. */
 const nk_match_limits_t* ink_program_match_limits(const ink_program_t* prog);
+
+/** The options of the matchings by the program, those it was made with. */
+const nk_match_options_t* ink_program_match_options(const ink_program_t* prog);
 
 /** The number of the opcodes. */
 size_t ink_insn_count(void);
@@ -681,14 +702,26 @@ void ink_matching_state_free(ink_matching_state_t* state);
  * NULL (by default), those of the program of each matching. A matching that
  * exceeds `max_match_stack_size` returns `NK_ERR_MATCH_STACK_LIMIT_EXCEEDED`.
  * A memo table that would exceed its limit drops its records of the first
- * positions, or, if the program keeps it, makes the matching return
- * `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED`. A matching that runs longer than
+ * positions, or, if the strategy of the memo table of the matching keeps
+ * them (see `ink_matching_state_set_match_options`), makes the matching
+ * return `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED`. A matching that runs longer than
  * `match_timeout_ns` by the clock of the state returns
  * `NK_ERR_MATCH_TIMEOUT`: every loop of a program, and every scan of the
  * string, reaches the check points where it reads the clock (see
  * `ink_matching_state_set_clock`).
  */
 void ink_matching_state_set_match_limits(ink_matching_state_t* state, const nk_match_limits_t* limits);
+
+/**
+ * Sets the options of the matchings by the state: `options` (copied), or, if
+ * NULL (by default), those of the program of each matching. The strategy of
+ * the memo table (`nk_memo_table_strategy_t`) is for the matchings by the
+ * virtual machine of a program with memo locations; `NK_MEMO_TABLE_STRATEGY_AUTO`
+ * keeps the records if the memo table makes the matchings by the program
+ * take a linear time (`memo_linear`), and drops them otherwise. A strategy
+ * that is not one of the enumeration is taken as `NK_MEMO_TABLE_STRATEGY_AUTO`.
+ */
+void ink_matching_state_set_match_options(ink_matching_state_t* state, const nk_match_options_t* options);
 
 /**
  * Sets the clock of the host for the timeouts of the matchings by the state
@@ -727,7 +760,11 @@ typedef enum {
   INK_MEMO_NEVER,
 } ink_memo_mode_t;
 
-/** Sets when the matchings by the state use the memo table (`INK_MEMO_AUTO` by default). */
+/**
+ * Sets when the matchings by the state use the memo table (`INK_MEMO_AUTO` by
+ * default). A matching whose strategy of the memo table is
+ * `NK_MEMO_TABLE_STRATEGY_NONE` never uses it.
+ */
 void ink_matching_state_set_memo_mode(ink_matching_state_t* state, ink_memo_mode_t mode);
 
 /**
@@ -738,7 +775,11 @@ void ink_matching_state_set_memo_mode(ink_matching_state_t* state, ink_memo_mode
  */
 size_t ink_matching_state_memo_visits(const ink_matching_state_t* state);
 
-/** How the matchings by a state run. */
+/**
+ * How the matchings by a state run. Where the virtual machine would run a
+ * matching of a program that does not backtrack (`no_backtrack`) with
+ * `INK_ENGINE_AUTO` or `INK_ENGINE_DFA`, the Pike VM runs it instead.
+ */
 typedef enum {
   /**
    * As the program is best run: by the DFA where it has one (see
@@ -746,7 +787,7 @@ typedef enum {
    * otherwise by the virtual machine.
    */
   INK_ENGINE_AUTO,
-  /** By the virtual machine. */
+  /** By the virtual machine (for the tests, even a program that does not backtrack). */
   INK_ENGINE_BACKTRACK,
   /**
    * By the NFA of the program, as the Pike VM (for the tests): with the
@@ -765,6 +806,14 @@ typedef enum {
 
 /** Sets how the matchings by the state run (`INK_ENGINE_AUTO` by default). */
 void ink_matching_state_set_engine(ink_matching_state_t* state, ink_engine_t engine);
+
+/**
+ * The engines that ran the last matching by the state (for the tests): the
+ * bit `1 << engine` for each of `INK_ENGINE_BACKTRACK` (the virtual
+ * machine), `INK_ENGINE_PIKE` and `INK_ENGINE_DFA` (the DFA and the reverse
+ * DFA) that ran a part of it.
+ */
+uint32_t ink_matching_state_engines_used(const ink_matching_state_t* state);
 
 /** Whether the program has an NFA. */
 bool ink_program_has_nfa(const ink_program_t* prog);

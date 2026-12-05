@@ -113,6 +113,7 @@ void limits_register(test_add_fn_t add);
 void match_options_register(test_add_fn_t add);
 void engine_bytes_register(test_add_fn_t add);
 void engine_checks_register(test_add_fn_t add);
+void engine_settings_register(test_add_fn_t add);
 void compiler_sets_register(test_add_fn_t add);
 
 /**

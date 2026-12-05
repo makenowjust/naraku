@@ -138,6 +138,13 @@ typedef struct {
   size_t bytes;
   size_t limit;
   ink_memo_mode_t mode;
+  /**
+   * Of the current matching, by the strategy of its memo table: whether it
+   * keeps all the records (and stops with an error at the limit instead of
+   * dropping them), and whether it does not use the memo table.
+   */
+  bool keeps;
+  bool off;
   /** The keys whose matching is not known yet, in the order they were reached. */
   ink_memo_entry_t* stack;
   size_t stack_cap;
@@ -211,6 +218,12 @@ struct ink_matching_state {
   nk_match_limits_t limits;
   bool has_limits;
   /**
+   * The options of the matchings by the state, if it has its own
+   * (`has_options`; otherwise those of the program of each matching).
+   */
+  nk_match_options_t options;
+  bool has_options;
+  /**
    * Of the current matching, by its limits: the limit of the bytes of the
    * stacks (`SIZE_MAX` for none).
    */
@@ -241,6 +254,8 @@ struct ink_matching_state {
   ink_pike_buffers_t pike;
   ink_dfa_t dfas[2];
   size_t dfa_limit;
+  /** The engines that ran the current matching (`ink_matching_state_engines_used`). */
+  uint32_t engines_used;
 };
 
 /**

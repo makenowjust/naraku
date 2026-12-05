@@ -515,11 +515,12 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   // that may be memo locations count `memo_countdown` down: with
   // `INK_MEMO_AUTO`, the memo locations are memoized after the visits of the
   // countdown of the state (`ink_matching_state_t`); and while they are, it
-  // is 0, so that each visit looks up the memo table.
+  // is 0, so that each visit looks up the memo table. A matching whose
+  // strategy of the memo table is `NK_MEMO_TABLE_STRATEGY_NONE` does not.
   bool memo_on = false;
   bool memo_counting = false;
   size_t memo_countdown = SIZE_MAX;
-  if (prog->memo_all_keys > 0) {
+  if (prog->memo_all_keys > 0 && !st->memo.off) {
     // A search again goes on with the memo table of the last one, if it was
     // used.
     if (st->memo.mode == INK_MEMO_ALWAYS || (st->memo.mode == INK_MEMO_AUTO && st->memo.active)) {

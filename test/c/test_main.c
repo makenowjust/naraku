@@ -555,6 +555,7 @@ int main(int argc, char** argv) {
   match_options_register(add_case);
   engine_bytes_register(add_case);
   engine_checks_register(add_case);
+  engine_settings_register(add_case);
   compiler_sets_register(add_case);
   case_files_register(add_case);
   case_set_emit(emit);

@@ -655,6 +655,23 @@ static bool memo_locations_valid(ink_program_t* prog) {
   return true;
 }
 
+// Whether the options of the matchings are valid: a program that does not
+// backtrack has an NFA to run by, and the strategy of the memo table is one
+// of the enumeration.
+static bool options_valid(const ink_program_t* prog) {
+  if (prog->no_backtrack && prog->nfa.num_states == 0) {
+    return false;
+  }
+  switch (prog->match_options.memo_table) {
+    case NK_MEMO_TABLE_STRATEGY_AUTO:
+    case NK_MEMO_TABLE_STRATEGY_KEEP_ALL:
+    case NK_MEMO_TABLE_STRATEGY_EVICT:
+    case NK_MEMO_TABLE_STRATEGY_NONE:
+      return true;
+  }
+  return false;
+}
+
 // ============================================================================
 //
 // Making a program
@@ -791,10 +808,12 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->num_memo_locations = desc->num_memo_locations;
   prog->memo_deps = (ink_memo_dep_t*)(void*)(block + memo_deps_at);
   prog->num_memo_deps = desc->num_memo_deps;
-  prog->memo_keeps = desc->memo_keeps;
+  prog->memo_linear = desc->memo_linear;
+  prog->no_backtrack = desc->no_backtrack;
   prog->memo_backward = desc->memo_backward;
   prog->prefilter = desc->prefilter;
   prog->match_limits = desc->match_limits != NULL ? *desc->match_limits : nk_match_limits_default();
+  prog->match_options = desc->match_options != NULL ? *desc->match_options : nk_match_options_default();
   prog->memo_of_pc = (uint32_t*)(void*)(block + memo_of_pc_at);
   prog->memo_bases = (size_t*)(void*)(block + memo_bases_at);
   prog->memo_value_bits = (uint32_t*)(void*)(block + memo_value_bits_at);
@@ -891,7 +910,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
 
   if (
     !program_valid(prog) || !memo_locations_valid(prog) || !prefilter_valid(prog) || !nfa_valid(prog, &prog->nfa) ||
-    !nfa_valid(prog, &prog->reverse_nfa) || !alphabet_valid(prog)
+    !nfa_valid(prog, &prog->reverse_nfa) || !alphabet_valid(prog) || !options_valid(prog)
   ) {
     NARAKU_XFREE_SIZED(prog, size);
     return NK_ERR_INVALID_PROGRAM;
@@ -949,11 +968,15 @@ size_t ink_program_num_captures(const ink_program_t* prog) {
 }
 
 bool ink_program_linear_time(const ink_program_t* prog) {
-  return prog->memo_keeps;
+  return prog->memo_linear || prog->no_backtrack;
 }
 
 const nk_match_limits_t* ink_program_match_limits(const ink_program_t* prog) {
   return &prog->match_limits;
+}
+
+const nk_match_options_t* ink_program_match_options(const ink_program_t* prog) {
+  return &prog->match_options;
 }
 
 bool ink_program_has_nfa(const ink_program_t* prog) {

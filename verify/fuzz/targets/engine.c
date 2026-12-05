@@ -47,7 +47,8 @@
  *   for emptiness);
  * - byte: bits 0..1, the number of the memo locations (0..3); bits 2..3,
  *   when the memo table is used (`ink_memo_mode_t`, 3 as `INK_MEMO_NEVER`);
- *   bit 4, whether the program keeps it; bits 5..6, its limit (the default,
+ *   bit 4, whether it makes the matchings linear (so that they keep it, by
+ *   the default strategy of the memo table); bits 5..6, its limit (the default,
  *   0, 64 or 4096 bytes); bit 7, whether a location is in a lookbehind;
  * - then each memo location: its instruction, its number of dependencies
  *   (0..3), its end of a lookaround (255 for none) and whether the groups
@@ -361,7 +362,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     .num_memo_locations = num_memo_locations,
     .memo_deps = memo_deps,
     .num_memo_deps = num_memo_deps,
-    .memo_keeps = (memo_byte & 0x10) != 0,
+    .memo_linear = (memo_byte & 0x10) != 0,
     .memo_backward = (memo_byte & 0x80) != 0,
     .prefilter = prefilter,
   };
