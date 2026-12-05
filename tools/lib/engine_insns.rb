@@ -59,6 +59,10 @@ module EngineInsns
          'whether the matching from the next instruction may succeed from there, its bit 1 whether the one from ' \
          '`target` may. Goes on at the one that may; if both may, pushes a choice of `target` first. Fails if ' \
          'neither may.'),
+    insn(:loop_peek, { peek: :peek, target: :label },
+         'The head of a loop placed after its body: as SPLIT_PEEK, but the first branch (bit 0) is at ' \
+         '`target`, and the rest (bit 1) at the next instruction. If both may, pushes a choice of the next ' \
+         'instruction first.'),
 
     # Characters
     insn(:str, { str: :str }, 'Reads the bytes of `str` (not empty).'),

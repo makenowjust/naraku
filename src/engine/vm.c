@@ -1761,6 +1761,24 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     DISPATCH();
   }
 
+  // As SPLIT_PEEK: the head of a loop, after its body.
+  INSN(LOOP_PEEK) {
+    MEMO_VISIT();
+    const uint8_t* table = prog->strs[ARG(LOOP_PEEK, PEEK)].bytes;
+    uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
+    if (ways == 3) {
+      PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
+    } else if (ways == 2) {
+      NEXT();
+    } else if (ways == 0) {
+      goto fail;
+    } else {
+      STEP();
+    }
+    pc = insns + ARG(LOOP_PEEK, TARGET);
+    DISPATCH();
+  }
+
   INSN(STR) {
     // Not empty (the verifier says so): the first byte before the call.
     const ink_bytes_t* bytes = &prog->strs[ARG(STR, STR)];

@@ -27,14 +27,18 @@ module Naraku
       # The instructions that push a choice for the matching from the
       # instruction they go to (the others push a choice for a lookaround or
       # an absence operator).
-      CHOICES = %i[push split_peek loop_set repeat_greedy repeat_lazy].map { OPCODES.fetch(it)[0] }.freeze
+      CHOICES = %i[push split_peek loop_peek loop_set repeat_greedy repeat_lazy].map { OPCODES.fetch(it)[0] }.freeze
 
       # The largest code of the sets of all the characters.
       MAX_CODE = 0xFFFF_FFFF
 
       NEWLINE = 0x0A
 
-      # With `optimize: false`, each choice is pushed (no SPLIT_PEEK).
+      # The table of a choice where each branch may succeed from each byte.
+      ALL_WAYS = ([3] * 257).pack('C*').freeze
+
+      # With `optimize: false`, each choice is pushed (no SPLIT_PEEK), and the
+      # heads of the loops are before their bodies.
       def initialize(ir, max_linear_memo_keys_per_char: DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR, optimize: true)
         @ir = ir
         @optimize = optimize
@@ -61,6 +65,7 @@ module Naraku
         @enc = enc
         @first_bytes = FirstBytes.new(@ir, enc) if @optimize
         @char_loops = @first_bytes ? char_loops : {}
+        @rotated = @optimize ? rotated_loops : {}
         @layout = layout
         @position = @layout.each_with_index.to_h
         @layout.each { emit_block(it) }
@@ -119,14 +124,24 @@ module Naraku
 
       # The order of the blocks: each one is followed, if it can be, by the
       # block it goes to first (the first branch, the body of a repetition,
-      # which must follow its head).
+      # which must follow its head). The head of a loop of `@rotated` waits
+      # for the block that goes back to it, so that each iteration goes on to
+      # the head with no jump; the matching enters the loop with a jump to it.
       def layout
         order = []
         placed = {}
+        waiting = {}
         pending = [0]
         until pending.empty?
           block = pending.pop
           while block && !placed[block]
+            if (body = @rotated[block]) && !waiting[block]
+              waiting[block] = true
+              pending << block
+              block = body
+              next
+            end
+
             placed[block] = true
             order << block
             # A loop of a character is its head: its iteration is not placed.
@@ -173,7 +188,7 @@ module Naraku
         if (loop = @char_loops[block])
           set, exit = loop
           memo_point(block)
-          emit(:loop_set, set, @ir.str(peek_table(term[1][0], [exit]) || ([3] * 257).pack('C*')))
+          emit(:loop_set, set, @ir.str(peek_table(term[1][0], [exit]) || ALL_WAYS))
           return jump(exit, block)
         end
 
@@ -225,22 +240,42 @@ module Naraku
         end
       end
 
-      # Moves to `target`, by nothing if it is the next block.
+      # Moves to `target`, by nothing if it is the next block (or the block
+      # where the matching from it goes on, `through`).
       def jump(target, block)
-        emit(:jump, label(target)) unless placed_next?(block, target)
+        to = through(target)
+        emit(:jump, label(to)) unless placed_next?(block, target) || placed_next?(block, to)
+      end
+
+      # The block where the matching from `block` goes on first: past the
+      # blocks that only go to another.
+      def through(block)
+        seen = {}
+        while @ir.blocks[block].ops.empty? && @ir.blocks[block].term[0] == :goto && !seen[block]
+          seen[block] = true
+          block = @ir.blocks[block].term[1]
+        end
+        block
       end
 
       # The branches in the order of the priority: pushes a choice of the next
       # branches and goes to the first one. A choice of more than one branch
-      # is a stub at the end, which pushes the rest in turn.
+      # is a stub at the end, which pushes the rest in turn. Two branches
+      # whose second one is the next block (the head of a loop after its
+      # body) are LOOP_PEEK.
       def split(targets, block)
         case targets.size
         when 0 then emit(:fail)
         when 1 then jump(targets[0], block)
         else
           memo_point(block)
-          choose(targets[0], targets.drop(1), block)
-          jump(targets[0], block)
+          first, *rest = targets
+          if @optimize && rest.size == 1 && !placed_next?(block, first) && placed_next?(block, rest[0])
+            emit(:loop_peek, @ir.str(table(block, first, rest) || ALL_WAYS), label(through(first)))
+          else
+            choose(first, rest, block)
+            jump(first, block)
+          end
         end
       end
 
@@ -249,9 +284,15 @@ module Naraku
       # first bytes of the branches tell more than that both may succeed
       # (not where the matching moves backward).
       def choose(first, rest, block)
-        target = rest.size == 1 ? label(rest[0]) : stub(rest, block)
-        table = @first_bytes && !FirstBytes.backward?(@ir, block) && peek_table(first, rest)
+        target = rest.size == 1 ? label(through(rest[0])) : stub(rest, block)
+        table = table(block, first, rest)
         table ? emit(:split_peek, @ir.str(table), target) : emit(:push, target)
+      end
+
+      # The table of the choice of the terminator of `block`, if it tells more
+      # than that both may succeed (not where the matching moves backward).
+      def table(block, first, rest)
+        @first_bytes && !FirstBytes.backward?(@ir, block) && peek_table(first, rest)
       end
 
       # The table of SPLIT_PEEK (`INK_PEEK_SIZE` bytes) of the branches `first`
@@ -262,6 +303,27 @@ module Naraku
         return nil if (a & b) == FirstBytes::ANYTHING
 
         (0..256).map { |i| a[i] | (b[i] << 1) }.pack('C*')
+      end
+
+      # The heads of the loops (but those of LOOP_SET) that are laid out after
+      # their bodies: `{head => the first block of the body}`. The body is
+      # the branch of the head whose blocks are in the loop.
+      def rotated_loops
+        @ir.regions.each_with_index.with_object({}) do |(region, index), loops|
+          head = region.entry
+          next unless region.kind == :loop && !@char_loops.key?(head) && @ir.blocks[head].ops.empty?
+
+          term = @ir.blocks[head].term
+          next unless term[0] == :split && term[1].size == 2
+
+          body = term[1].find { in_region?(@ir.blocks[it].region, index) }
+          loops[head] = body if body
+        end
+      end
+
+      def in_region?(region, outer)
+        region = @ir.regions[region].parent while region && region != outer
+        region == outer
       end
 
       # The heads of the greedy loops whose iteration reads one character of a

@@ -215,7 +215,8 @@ static bool memo_points_valid(ink_program_t* prog) {
     }
     uint32_t op = prog->insns[point->pc].op;
     if (
-      op != INK_OP_PUSH && op != INK_OP_SPLIT_PEEK && op != INK_OP_LOOP_SET && op != INK_OP_REPEAT_GREEDY &&
+      op != INK_OP_PUSH && op != INK_OP_SPLIT_PEEK && op != INK_OP_LOOP_PEEK && op != INK_OP_LOOP_SET &&
+      op != INK_OP_REPEAT_GREEDY &&
       op != INK_OP_REPEAT_LAZY
     ) {
       return false;
