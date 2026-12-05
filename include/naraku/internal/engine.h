@@ -483,7 +483,8 @@ typedef struct ink_program {
   const nk_encoding_t* enc;
   /**
    * The instructions: those of the program (`num_insns`), then the bottom
-   * choices of the tries, SEARCH_NEXT and NO_MATCH.
+   * choices of the tries, SEARCH_NEXT and NO_MATCH, and the choice of a run
+   * of a loop of a character, RUN_BACK.
    */
   ink_insn_t* insns;
   size_t num_insns;

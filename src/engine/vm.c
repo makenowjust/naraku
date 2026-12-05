@@ -14,7 +14,9 @@
 //   whole match first, whose beginning is set by `\K` (unset for where the
 //   matching was tried from);
 // - of each group, a mark and a value, for the check of an empty iteration
-//   (not undone by the trail).
+//   (not undone by the trail);
+// - the run of a loop of a character whose characters the choices of
+//   RUN_BACK give back: where it began, and its loop.
 //
 // The registers of each depth of the calls of subexpressions, in a frame (one
 // after another from the depth 0, as deep as the calls have gone):
@@ -77,6 +79,8 @@ typedef struct {
   size_t marks;
   // Two for each group: a value of the group.
   size_t virt;
+  // Two: where the run began, and its loop.
+  size_t run;
   // The frame of the depth 0.
   size_t frames;
   // In a frame:
@@ -123,7 +127,8 @@ static bool reg_layout(const ink_program_t* prog, reg_layout_t* layout) {
   layout->caps = 0;
   layout->marks = 2 * groups;
   layout->virt = layout->marks + groups;
-  layout->frames = layout->virt + 2 * groups;
+  layout->run = layout->virt + 2 * groups;
+  layout->frames = layout->run + 2;
   layout->ret = 0;
   layout->starts = 1;
   layout->counts = layout->starts + groups;
@@ -367,6 +372,15 @@ typedef enum {
   RUN_NO_MATCH,
 } run_result_t;
 
+// Whether the records of the memo point `m` are only failures: out of the
+// atomic groups and the lookarounds, without groups. Its keys are recorded
+// when the matching reaches them, and wait for no choice.
+static bool memo_failure_only(const ink_program_t* prog, uint32_t m) {
+  uint32_t atomics;
+  ink_memo_atomics(prog, m, 0, &atomics);
+  return atomics == 0 && prog->memo_points[m].look_end == INK_NO_MEMO && prog->memo_point_groups[m] == 0;
+}
+
 #define ARG(NAME, OPERAND) (pc->args[INK_ARG_##NAME##_##OPERAND])
 
 // Runs the program from `start`, and, with `cursor` (a search, where it is
@@ -414,9 +428,17 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   // whole characters begin at a boundary too (not so where a byte of a
   // character can be the last byte of another, as in Shift_JIS).
   bool back_bytes_aligned = (scheme_flags & (NK_SCHEME_FLAG_SELF_SYNC | NK_SCHEME_FLAG_FIXED_WIDTH)) != 0;
+  // Whether finding the head of a character may go back to the start of the
+  // string: the heads of the characters of a run that RUN_BACK gives back
+  // are then cached, in `heads`, from where the run began (`heads_from`;
+  // `SIZE_MAX` for none yet).
+  bool back_linear = (scheme_flags & NK_SCHEME_FLAG_BACK_LINEAR) != 0;
+  nk_head_cache_t heads = {.bits = NULL, .bits_cap = 0, .filled_to = 0};
+  size_t heads_from = SIZE_MAX;
   const ink_insn_t* insns = prog->insns;
   const ink_insn_t* pc = insns;
   const uint32_t bottom = (uint32_t)prog->num_insns + (cursor != NULL ? 0 : 1);
+  const uint32_t run_back = (uint32_t)prog->num_insns + 2;
   size_t pos = start;
   // The registers, and those of the current frame: the frame of the depth
   // `depth` at `frame`. The frames up to the depth `frames_ready` (not
@@ -490,6 +512,8 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   for (size_t i = 0; i <= prog->num_captures; i++) {
     REGS(marks)[i] = 0;
   }
+  REGS(run)[0] = 0;
+  REGS(run)[1] = 0;
   init_frame(prog, layout, regs + frame);
 
 #define UNLIKELY(cond) (!NARAKU_LIKELY(!(cond)))
@@ -537,6 +561,16 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     trail[ttop].b = (vb);                                                                                          \
     trail[ttop].c = (vc);                                                                                          \
     ttop++;                                                                                                        \
+  } while (0)
+
+// The choice of a run of the loop of the current instruction, from `from`
+// to `at` (RUN_BACK). Its characters were steps.
+#define PUSH_RUN(from, at)                                       \
+  do {                                                           \
+    PUSH_TRAIL(INK_TRAIL_RUN, 0, REGS(run)[0], REGS(run)[1], 0); \
+    REGS(run)[0] = (from);                                       \
+    REGS(run)[1] = (size_t)(pc - insns);                         \
+    PUSH_BOTTOM(run_back, (at));                                 \
   } while (0)
 
 #if VM_THREADED
@@ -632,15 +666,105 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     NEXT();
   }
 
-  // Visits the memo table at each iteration, as the head of the loop.
+  // Reads a run of the characters of the set with one choice (PUSH_RUN), or
+  // one character with a choice of the exit before it: an invalid one, a
+  // valid one not followed by another, and each one while the memo table is
+  // used and the instruction is a memo point whose records are not only
+  // failures. Visits the memo table at each position, as the head of the
+  // loop: a run visits the positions it reads over (a key recorded as failed
+  // ends it before the position, and the matching fails there), and ends at
+  // one where the countdown is over, which the instruction visits from.
   INSN(LOOP_SET) {
     MEMO_VISIT();
     const uint8_t* table = prog->strs[ARG(LOOP_SET, PEEK)].bytes;
     uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
     if ((ways & 1) != 0 && pos < len) {
+      const ink_code_set_t* set = &prog->sets[ARG(LOOP_SET, SET)];
       size_t clen;
-      uint32_t c = ink_read_char(s, ascii, str, len, pos, &clen);
-      if (ink_set_has(&prog->sets[ARG(LOOP_SET, SET)], c)) {
+      bool valid;
+      if (ink_set_has(set, ink_read_char_valid(s, ascii, str, len, pos, &clen, &valid))) {
+        uint32_t m = UNLIKELY(memo_on) ? prog->memo_of_pc[pc - insns] : INK_NO_MEMO;
+        if (valid && (m == INK_NO_MEMO || memo_failure_only(prog, m))) {
+          if (steps_left == 0) {
+            goto step_limit;
+          }
+          // The end of the run and its characters, and whether the matching
+          // failed from the key at the end before.
+          size_t end = pos + clen;
+          size_t n = 1;
+          bool failed = false;
+          while (end < len && (table[str[end]] & 1) != 0) {
+            size_t next_len;
+            bool next_valid;
+            uint32_t c = ink_read_char_valid(s, ascii, str, len, end, &next_len, &next_valid);
+            if (!next_valid || !ink_set_has(set, c)) {
+              break;
+            }
+            if (UNLIKELY(memo_on)) {
+              if (m != INK_NO_MEMO) {
+                // As at `memo_visit`, for a key that waits for no choice.
+                uint64_t* w = ink_memo_plain_words(st, prog, m, end);
+                ink_memo_result_t visited;
+                if (w != NULL) {
+                  uint64_t b = UINT64_C(1) << (end & 63);
+                  size_t k = prog->memo_plain_keys[m];
+                  visited = (w[k] & b) != 0 ? INK_MEMO_HIT : INK_MEMO_NEW;
+                  w[k] |= b;
+                } else {
+                  uint32_t value;
+                  visited = ink_memo_visit(
+                    st,
+                    prog,
+                    m,
+                    FRAME(counts),
+                    FRAME(loop_pos),
+                    caps,
+                    FRAME(starts),
+                    end,
+                    ctop,
+                    ttop,
+                    &value,
+                    &err
+                  );
+                }
+                if (visited == INK_MEMO_HIT) {
+                  failed = true;
+                  break;
+                }
+                if (visited == INK_MEMO_OFF) {
+                  if (err != NK_SUCCESS) {
+                    goto error;
+                  }
+                  memo_on = false;
+                  memo_countdown = SIZE_MAX;
+                  st->memo.top = 0;
+                }
+              }
+            } else if (memo_countdown == 0) {
+              break;
+            } else {
+              memo_countdown--;
+            }
+            if (n == steps_left) {
+              goto step_limit;
+            }
+            end += next_len;
+            n++;
+          }
+          if (n > 1 || failed) {
+            steps_left -= n;
+            if (n > 1) {
+              PUSH_RUN(pos, end);
+            } else if (ways == 3) {
+              PUSH_BOTTOM((uint32_t)(pc - insns) + 1, pos);
+            }
+            pos = end;
+            if (failed) {
+              goto fail;
+            }
+            DISPATCH();
+          }
+        }
         if (ways == 3) {
           PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
         } else {
@@ -1130,6 +1254,58 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     }
     NEXT();
   }
+
+  // As LOOP_SET, without the memo table: a run of the characters that end
+  // nearer than the nearest end, or one character.
+  INSN(LOOP_BEFORE_SHORTEST_MATCH) {
+    size_t* a = SHORTEST_REGS_OF(LOOP_BEFORE_SHORTEST_MATCH);
+    const uint8_t* table = prog->strs[ARG(LOOP_BEFORE_SHORTEST_MATCH, PEEK)].bytes;
+    uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
+    if ((ways & 1) != 0 && pos < len) {
+      size_t clen;
+      bool valid;
+      ink_read_char_valid(s, ascii, str, len, pos, &clen, &valid);
+      if (SHORTEST_NEARER(a, pos + clen)) {
+        if (valid) {
+          if (steps_left == 0) {
+            goto step_limit;
+          }
+          size_t end = pos + clen;
+          size_t n = 1;
+          while (end < len && (table[str[end]] & 1) != 0) {
+            size_t next_len;
+            bool next_valid;
+            ink_read_char_valid(s, ascii, str, len, end, &next_len, &next_valid);
+            if (!next_valid || !SHORTEST_NEARER(a, end + next_len)) {
+              break;
+            }
+            if (n == steps_left) {
+              goto step_limit;
+            }
+            end += next_len;
+            n++;
+          }
+          if (n > 1) {
+            steps_left -= n;
+            PUSH_RUN(pos, end);
+            pos = end;
+            DISPATCH();
+          }
+        }
+        if (ways == 3) {
+          PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
+        } else {
+          STEP();
+        }
+        pos += clen;
+        DISPATCH();
+      }
+    }
+    if ((ways & 2) != 0) {
+      NEXT();
+    }
+    goto fail;
+  }
 #undef SHORTEST_NEARER
 #undef SHORTEST_DISTANCE
 #undef SHORTEST_REGS_OF
@@ -1411,6 +1587,49 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     return NK_SUCCESS;
   }
 
+  // The characters of a run were read forward from where it began, and are
+  // valid: the head of each, found in the bytes from there (as a string that
+  // begins there, for a run that began in the middle of a character of the
+  // string, as a search may), agrees with the reading. In a scheme where the
+  // head of a character may be found from the start of the string, the
+  // heads are cached from where the run began.
+  INSN(RUN_BACK) {
+    size_t from = REGS(run)[0];
+    const ink_insn_t* loop = insns + REGS(run)[1];
+    size_t peek = loop->op == INK_OP_LOOP_SET ? INK_ARG_LOOP_SET_PEEK : INK_ARG_LOOP_BEFORE_SHORTEST_MATCH_PEEK;
+    const uint8_t* table = prog->strs[loop->args[peek]].bytes;
+    while (pos > from) {
+      if (back_linear) {
+        if (heads_from != from || pos - 1 - from >= heads.bits_cap * 64) {
+          size_t words = (pos - 1 - from) / 64 + 1;
+          if (st->head_bits_cap < words) {
+            uint64_t* bits =
+              NARAKU_XREALLOC_SIZED(st->head_bits, words * sizeof(uint64_t), st->head_bits_cap * sizeof(uint64_t));
+            if (bits == NULL) {
+              err = NK_ERR_MEMORY_ALLOCATION_FAILED;
+              goto error;
+            }
+            st->head_bits = bits;
+            st->head_bits_cap = words;
+          }
+          nk_head_cache_init(&heads, st->head_bits, words);
+          heads_from = from;
+        }
+        pos = from + nk_scheme_char_head_cached(s, str + from, len - from, pos - 1 - from, &heads);
+      } else {
+        pos = from + nk_scheme_char_head_inline(s, str + from, len - from, pos - 1 - from);
+      }
+      if ((table[str[pos]] & 2) != 0) {
+        if (pos > from) {
+          PUSH_BOTTOM(run_back, pos);
+        }
+        pc = loop + 1;
+        DISPATCH();
+      }
+    }
+    goto fail;
+  }
+
   VM_END
 
   // The end of a search, after the last position that it may try.
@@ -1558,6 +1777,10 @@ fail:
           depth++;
           LOAD_FRAME();
           break;
+        case INK_TRAIL_RUN:
+          REGS(run)[0] = e->a;
+          REGS(run)[1] = e->b;
+          break;
       }
     }
     pos = c->pos;
@@ -1579,6 +1802,7 @@ error:
 #undef PUSH_CHOICE
 #undef PUSH_BOTTOM
 #undef PUSH_TRAIL
+#undef PUSH_RUN
 #undef INSN
 #undef DISPATCH
 #undef VM_BEGIN

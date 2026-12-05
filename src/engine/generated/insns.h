@@ -72,12 +72,11 @@ typedef enum {
   INK_OP_PUSH = 3,
   // LOOP_SET set (set), peek (peek): The head of a greedy loop whose
   // iteration reads a character of `set`, and whose exit is the next
-  // instruction: looks up the byte at the current position in `peek` as
-  // SPLIT_PEEK does (bit 0 for the iteration, bit 1 for the exit). If the
-  // iteration may and the character at the position is of `set`, reads it,
-  // and runs again; if the exit may too, pushes a choice of the next
-  // instruction first. Otherwise, moves to the next instruction if the exit
-  // may, or fails.
+  // instruction: looks up the byte at each position in `peek` as SPLIT_PEEK
+  // does (bit 0 for the iteration, bit 1 for the exit). Reads the characters
+  // of `set` while the iteration may, then moves to the next instruction if
+  // the exit may, or fails; the choices of the exit at the positions before
+  // them where it may too are a run (RUN_BACK), or a choice for each.
   INK_OP_LOOP_SET = 4,
   // SPLIT_PEEK peek (peek), target (label): Looks up the byte at the current
   // position (256 at the end of the string) in `peek`: its bit 0 tells
@@ -258,24 +257,37 @@ typedef enum {
   // current position is nearer than the nearest end that the shortest match
   // found (any position is if it found none).
   INK_OP_BEFORE_SHORTEST_MATCH = 58,
+  // LOOP_BEFORE_SHORTEST_MATCH shortest_match (shortest_match), peek (peek):
+  // The head of the greedy loop of the ranges, whose iteration reads a
+  // character to a position nearer than the nearest end that the shortest
+  // match found, and whose exit is the next instruction: as LOOP_SET, with
+  // any character for those of the set, and without the memo table.
+  INK_OP_LOOP_BEFORE_SHORTEST_MATCH = 59,
   // CALL target (label): Calls the subexpression at `target`: enters the
   // depth one deeper, to return to the next instruction.
-  INK_OP_CALL = 59,
+  INK_OP_CALL = 60,
   // RETURN: Returns from a call: leaves the depth, to the instruction after
   // the call. At the depth 0, fails.
-  INK_OP_RETURN = 60,
+  INK_OP_RETURN = 61,
   // SEARCH_NEXT: The bottom choice of a search: no match from the position;
   // the search goes on from the next character, or ends without a match at
   // the end of the string.
-  INK_OP_SEARCH_NEXT = 61,
+  INK_OP_SEARCH_NEXT = 62,
   // NO_MATCH: The bottom choice of a matching from one position: it ends
   // without a match.
-  INK_OP_NO_MATCH = 62,
+  INK_OP_NO_MATCH = 63,
+  // RUN_BACK: Gives back the characters of the run before the position one
+  // at a time, down to where the run began, and moves to the exit of the
+  // loop (the instruction after it) at the first position where the exit may
+  // (by the bit 1 of the table of the loop), with the choice pushed again
+  // there if the run has a character before it. Fails if there is no such
+  // position.
+  INK_OP_RUN_BACK = 64,
   // The number of the opcodes of the instructions that a program has (those
   // before).
-  INK_OP_COUNT = 61,
+  INK_OP_COUNT = 62,
   // The number of all the opcodes, with the internal instructions.
-  INK_OP_ALL_COUNT = 63,
+  INK_OP_ALL_COUNT = 65,
 } ink_opcode_t;
 
 // The index of each operand of an instruction, by its name.
@@ -347,6 +359,8 @@ typedef enum {
 #define INK_ARG_SHORTEST_MATCH_FROM_SHORTEST_MATCH 0
 #define INK_ARG_SHORTEST_MATCH_END_SHORTEST_MATCH 0
 #define INK_ARG_BEFORE_SHORTEST_MATCH_SHORTEST_MATCH 0
+#define INK_ARG_LOOP_BEFORE_SHORTEST_MATCH_SHORTEST_MATCH 0
+#define INK_ARG_LOOP_BEFORE_SHORTEST_MATCH_PEEK 1
 #define INK_ARG_CALL_TARGET 0
 
 // The instructions: X(NAME, name, number of the operands, kinds of the three operands).
@@ -410,9 +424,11 @@ typedef enum {
   X(SHORTEST_MATCH_FROM, shortest_match_from, 1, INK_OPERAND_SHORTEST_MATCH, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(SHORTEST_MATCH_END, shortest_match_end, 1, INK_OPERAND_SHORTEST_MATCH, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(BEFORE_SHORTEST_MATCH, before_shortest_match, 1, INK_OPERAND_SHORTEST_MATCH, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(LOOP_BEFORE_SHORTEST_MATCH, loop_before_shortest_match, 2, INK_OPERAND_SHORTEST_MATCH, INK_OPERAND_PEEK, INK_OPERAND_NONE) \
   X(CALL, call, 1, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(RETURN, return, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
   X(SEARCH_NEXT, search_next, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(NO_MATCH, no_match, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE)
+  X(NO_MATCH, no_match, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
+  X(RUN_BACK, run_back, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE)
 
 #endif  // NARAKU_ENGINE_GENERATED_INSNS_H

@@ -28,6 +28,22 @@ ink_read_char(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t 
   return c.code;
 }
 
+// Reads the character at `pos` as `ink_read_char` does, and tells whether it
+// is valid (`*valid`).
+static inline uint32_t
+ink_read_char_valid(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t pos, size_t* clen, bool* valid) {
+  if (ascii && str[pos] < 0x80) {
+    *clen = 1;
+    *valid = true;
+    return str[pos];
+  }
+  nk_char_t c =
+    s == NK_SCHEME_UTF_8 ? nk_scheme_utf_8_next_inline(str + pos, len - pos) : nk_scheme_next(s, str + pos, len - pos);
+  *clen = c.len;
+  *valid = c.status == NK_CHAR_VALID;
+  return c.code;
+}
+
 // The position after the character at `pos` (before `len`).
 static inline size_t ink_char_end(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t pos) {
   size_t clen;

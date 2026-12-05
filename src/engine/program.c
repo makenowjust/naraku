@@ -73,6 +73,9 @@ const char* ink_nfa_op_name(size_t op) {
 //
 // ============================================================================
 
+// The instructions after a program: SEARCH_NEXT and NO_MATCH, and RUN_BACK.
+#define NUM_BOTTOM_INSNS 3
+
 // The instructions after which the next one runs: all but those that always
 // move elsewhere or end.
 static bool falls_through(uint32_t op) {
@@ -409,7 +412,8 @@ static void set_prefilter_tables(ink_program_t* prog) {
 }
 
 static bool program_valid(const ink_program_t* prog) {
-  if (prog->num_insns == 0 || prog->num_insns > UINT32_MAX) {
+  // The indices of the instructions after the program are 32-bit too.
+  if (prog->num_insns == 0 || prog->num_insns > UINT32_MAX - (NUM_BOTTOM_INSNS - 1)) {
     return false;
   }
   for (size_t pc = 0; pc < prog->num_insns; pc++) {
@@ -663,9 +667,6 @@ static bool reserve(size_t* offset, size_t count, size_t size, size_t align, siz
 // (32-bit integers, sizes and pointers).
 #define ALIGN 8
 
-// The instructions after a program: SEARCH_NEXT and NO_MATCH.
-#define NUM_BOTTOM_INSNS 2
-
 // The foldings of the codes below 0x80, for the instructions that fold the
 // characters they read.
 static void set_ascii_folds(const nk_encoding_t* enc, ink_fold_t* fold) {
@@ -795,11 +796,13 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   if (desc->num_insns > 0) {
     memcpy(prog->insns, desc->insns, desc->num_insns * sizeof(ink_insn_t));
   }
-  // The bottom choices of the tries, after the program (`ink_program_t`).
+  // The bottom choices of the tries, and the choice of a run of a loop of a
+  // character, after the program (`ink_program_t`).
   ink_insn_t* bottom = prog->insns + desc->num_insns;
   memset(bottom, 0, NUM_BOTTOM_INSNS * sizeof(ink_insn_t));
   bottom[0].op = INK_OP_SEARCH_NEXT;
   bottom[1].op = INK_OP_NO_MATCH;
+  bottom[2].op = INK_OP_RUN_BACK;
   uint8_t* bytes = block + bytes_at;
   for (size_t i = 0; i < desc->num_strs; i++) {
     size_t len = desc->strs[i].len;

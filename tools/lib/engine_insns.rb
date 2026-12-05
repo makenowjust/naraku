@@ -48,12 +48,32 @@ module EngineInsns
     insn(:jump, { target: :label }, 'Moves to `target`.'),
     insn(:push, { target: :label },
          'Pushes a choice to come back to: `target`, at the current position.'),
+    # The greedy loops of a character: LOOP_SET, of a loop whose iteration
+    # reads a character of a set (as `.*`, `[^"]*`, and `\w+` after its first
+    # iteration), and LOOP_BEFORE_SHORTEST_MATCH, of the ranges of an absence
+    # operator. Not the loops with another operation in the iteration (a
+    # group, an assertion), the lazy ones, those of a counted repetition, the
+    # optional iterations of a small upper bound (choices one in another), nor
+    # those where the matching moves backward.
+    #
+    # Each reads the valid characters in a row at once, as a run, and pushes
+    # one choice for it at its end, RUN_BACK, which gives them back one at a
+    # time: the choice is a step for each character, as a choice for each
+    # was. An invalid character is read alone, with a choice of its own, so
+    # that the heads of the characters that a run gives back agree with its
+    # reading forward. In a run, LOOP_SET visits the memo table at each
+    # position as at its own choice there (a key recorded as failed ends the
+    # run, and the matching fails there): the keys of a memo point out of the
+    # atomic groups and the lookarounds, without groups, are recorded when
+    # they are reached, as their records are only failures. Those of the
+    # other memo points wait for their choices: while the memo table is used,
+    # such a LOOP_SET reads a character at a time.
     insn(:loop_set, { set: :set, peek: :peek },
          'The head of a greedy loop whose iteration reads a character of `set`, and whose exit is the next ' \
-         'instruction: looks up the byte at the current position in `peek` as SPLIT_PEEK does (bit 0 for the ' \
-         'iteration, bit 1 for the exit). If the iteration may and the character at the position is of `set`, ' \
-         'reads it, and runs again; if the exit may too, pushes a choice of the next instruction first. ' \
-         'Otherwise, moves to the next instruction if the exit may, or fails.'),
+         'instruction: looks up the byte at each position in `peek` as SPLIT_PEEK does (bit 0 for the ' \
+         'iteration, bit 1 for the exit). Reads the characters of `set` while the iteration may, then moves to ' \
+         'the next instruction if the exit may, or fails; the choices of the exit at the positions before them ' \
+         'where it may too are a run (RUN_BACK), or a choice for each.'),
     insn(:split_peek, { peek: :peek, target: :label },
          'Looks up the byte at the current position (256 at the end of the string) in `peek`: its bit 0 tells ' \
          'whether the matching from the next instruction may succeed from there, its bit 1 whether the one from ' \
@@ -217,10 +237,11 @@ module EngineInsns
     #   next:  ANY
     #          JUMP head
     #   after: BEFORE_SHORTEST_MATCH shortest_match
-    #          ... (the ranges: a greedy loop of ANY, then
-    #               BEFORE_SHORTEST_MATCH shortest_match)
+    #          LOOP_BEFORE_SHORTEST_MATCH shortest_match, peek (the ranges)
     #
-    # (ANY_BACK in a lookbehind). The shortest match reads X from each
+    # (in a lookbehind, ANY_BACK, and the ranges a greedy loop of ANY_BACK,
+    # then BEFORE_SHORTEST_MATCH shortest_match, as they are of ANY without
+    # the optimizations). The shortest match reads X from each
     # position in turn, every way; each match of X records its end if it is
     # the nearest so far, and fails, and when all the ways have failed, the
     # matching goes on at `after`. The ends are compared by their distances
@@ -241,6 +262,10 @@ module EngineInsns
     insn(:before_shortest_match, { shortest_match: :shortest_match },
          'Fails unless the current position is nearer than the nearest end that the shortest match found (any ' \
          'position is if it found none).'),
+    insn(:loop_before_shortest_match, { shortest_match: :shortest_match, peek: :peek },
+         'The head of the greedy loop of the ranges, whose iteration reads a character to a position nearer than ' \
+         'the nearest end that the shortest match found, and whose exit is the next instruction: as LOOP_SET, ' \
+         'with any character for those of the set, and without the memo table.'),
 
     # Calls of subexpressions. A call enters the depth one deeper, whose
     # registers (but the captures) are its own: those of a depth entered for
@@ -259,6 +284,14 @@ module EngineInsns
          'or ends without a match at the end of the string.',
          internal: true),
     insn(:no_match, {}, 'The bottom choice of a matching from one position: it ends without a match.', internal: true),
+
+    # The choice of a run of a loop of a character (see LOOP_SET).
+    insn(:run_back, {},
+         'Gives back the characters of the run before the position one at a time, down to where the run began, ' \
+         'and moves to the exit of the loop (the instruction after it) at the first position where the exit may ' \
+         '(by the bit 1 of the table of the loop), with the choice pushed again there if the run has a character ' \
+         'before it. Fails if there is no such position.',
+         internal: true),
   ].freeze
 
   # The instructions that a program has.

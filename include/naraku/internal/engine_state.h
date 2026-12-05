@@ -59,6 +59,11 @@ typedef enum {
   INK_TRAIL_CALL,
   /** A return: `a` the frame returned from. */
   INK_TRAIL_RETURN,
+  /**
+   * The run of a loop of a character whose characters the choices of
+   * RUN_BACK give back changed: `a` where the one before began, `b` its loop.
+   */
+  INK_TRAIL_RUN,
 } ink_trail_kind_t;
 
 /** An entry of the trail: a change of the registers (`ink_trail_kind_t`). */
@@ -202,6 +207,14 @@ struct ink_matching_state {
   nk_grapheme_cache_t graphemes[2];
   uint64_t* grapheme_bits[2];
   size_t grapheme_bits_cap[2];
+  /**
+   * The storage of the cache of the heads of the characters of a run of a
+   * loop that the virtual machine gives back, in a scheme where finding the
+   * head of a character may go back to the start
+   * (`NK_SCHEME_FLAG_BACK_LINEAR`).
+   */
+  uint64_t* head_bits;
+  size_t head_bits_cap;
   ink_memo_table_t memo;
   /**
    * How the matchings run, the buffers of the Pike VM, and the DFAs (forward

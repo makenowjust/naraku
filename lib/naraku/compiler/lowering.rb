@@ -28,7 +28,9 @@ module Naraku
       # The instructions that push a choice for the matching from the
       # instruction they go to (the others push a choice for a lookaround or
       # a shortest match).
-      CHOICES = %i[push split_peek loop_peek loop_set repeat_greedy repeat_lazy].map { OPCODES.fetch(it)[0] }.freeze
+      CHOICES = %i[
+        push split_peek loop_peek loop_set loop_before_shortest_match repeat_greedy repeat_lazy
+      ].map { OPCODES.fetch(it)[0] }.freeze
 
       # The table of a choice where each branch may succeed from each byte.
       ALL_WAYS = ([3] * 257).pack('C*').freeze
@@ -158,7 +160,7 @@ module Naraku
             placed[block] = true
             order << block
             # A loop of a character is its head: its iteration is not placed.
-            successors = @char_loops.key?(block) ? [@char_loops[block][1]] : @ir.successors(@ir.blocks[block].term)
+            successors = @char_loops.key?(block) ? [@char_loops[block][2]] : @ir.successors(@ir.blocks[block].term)
             pending.concat(successors.drop(1).reverse)
             block = successors.first
           end
@@ -216,9 +218,9 @@ module Naraku
 
       def emit_term(term, block)
         if (loop = @char_loops[block])
-          set, exit = loop
+          name, operand, exit = loop
           memo_point(block)
-          emit(:loop_set, set, @ir.str(peek_table(term[1][0], [exit]) || ALL_WAYS))
+          emit(name, operand, @ir.str(peek_table(term[1][0], [exit]) || ALL_WAYS))
           return jump(exit, block)
         end
 
@@ -331,9 +333,9 @@ module Naraku
         (0..256).map { |i| a[i] | (b[i] << 1) }.pack('C*')
       end
 
-      # The heads of the loops (but those of LOOP_SET) that are laid out after
-      # their bodies: `{head => the first block of the body}`. The body is
-      # the branch of the head whose blocks are in the loop.
+      # The heads of the loops (but the loops of a character) that are laid
+      # out after their bodies: `{head => the first block of the body}`. The
+      # body is the branch of the head whose blocks are in the loop.
       def rotated_loops
         @ir.regions.each_with_index.with_object({}) do |(region, index), loops|
           head = region.entry
@@ -352,21 +354,38 @@ module Naraku
         region == outer
       end
 
-      # The heads of the greedy loops whose iteration reads one character of a
-      # set (LOOP_SET), not where the matching moves backward: `{head => [set,
-      # exit]}`. LOOP_SET runs again from itself, so the head has no
-      # operations.
+      # The heads of the greedy loops of a character, not where the matching
+      # moves backward: `{head => [instruction, operand, exit]}`. A loop whose
+      # iteration reads one character of a set is LOOP_SET of the set; the
+      # loop of the ranges of an absence operator, whose iteration reads a
+      # character before the end of the shortest match, is
+      # LOOP_BEFORE_SHORTEST_MATCH of the shortest match. Each runs again from
+      # itself, so the head has no operations.
+      #
+      # The other loops of a character are not: the lazy ones, those whose
+      # iteration has another operation (a capture, an assertion), the
+      # counted repetitions, and the optional iterations of a small upper
+      # bound, which are choices one in another.
       def char_loops
         @ir.blocks.each_index.with_object({}) do |head, loops|
           term = @ir.blocks[head].term
           next unless term[0] == :split && term[1].size == 2 && @ir.blocks[head].ops.empty?
 
           body, exit = term[1]
-          ops = @ir.blocks[body].ops
-          next unless ops.size == 1 && @ir.blocks[body].term == [:goto, head] && !FirstBytes.backward?(@ir, head)
+          next unless @ir.blocks[body].term == [:goto, head] && !FirstBytes.backward?(@ir, head)
 
-          set = char_set_of(ops[0])
-          loops[head] = [set, exit] if set
+          loop = char_loop(@ir.blocks[body].ops)
+          loops[head] = [*loop, exit] if loop
+        end
+      end
+
+      # The instruction of a loop whose iteration has the operations `ops`,
+      # and its operand, or `nil`.
+      def char_loop(ops)
+        case ops
+        in [op] then (set = char_set_of(op)) && [:loop_set, set]
+        in [[:any], [:before_shortest_match, index]] then [:loop_before_shortest_match, index]
+        else nil
         end
       end
 

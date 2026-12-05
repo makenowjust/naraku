@@ -58,6 +58,7 @@ void ink_matching_state_free(ink_matching_state_t* state) {
   for (size_t m = 0; m < 2; m++) {
     NARAKU_XFREE_SIZED(state->grapheme_bits[m], state->grapheme_bits_cap[m] * sizeof(uint64_t));
   }
+  NARAKU_XFREE_SIZED(state->head_bits, state->head_bits_cap * sizeof(uint64_t));
   ink_pike_buffers_free(&state->pike);
   ink_dfa_free(&state->dfas[0]);
   ink_dfa_free(&state->dfas[1]);
