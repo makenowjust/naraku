@@ -222,6 +222,82 @@ static inline nk_error_t recover_from_error(nk_parser_t* parser, nk_error_t err)
   return ink_parser_add_error(parser, err, (size_t)(bytes - parser->pattern_bytes_begin), (size_t)(bytes_end - bytes));
 }
 
+// The quantifiers that nest redundantly (e.g., `(?:a?)*`): `?`, `*`, `+`,
+// `??`, `*?` and `+?`, or none of them (e.g., `{2}`, `{1,3}`).
+typedef enum {
+  SIMPLE_QUANTIFIER_NONE,
+  SIMPLE_QUANTIFIER_OPTIONAL,            // `?`
+  SIMPLE_QUANTIFIER_STAR,                // `*`
+  SIMPLE_QUANTIFIER_PLUS,                // `+`
+  SIMPLE_QUANTIFIER_RELUCTANT_OPTIONAL,  // `??`
+  SIMPLE_QUANTIFIER_RELUCTANT_STAR,      // `*?`
+  SIMPLE_QUANTIFIER_RELUCTANT_PLUS,      // `+?`
+} simple_quantifier_t;
+
+// The simple quantifier that a quantifier of `min`, `max` (if `has_max`) and
+// `type` is; an interval of the same counts is one too (`{0,1}` is `?`). A
+// possessive quantifier is none: it is an atomic group around the greedy one
+// (`a?+` is `(?>a?)`).
+static inline simple_quantifier_t simple_quantifier_of(
+  uint32_t min, bool has_max, uint32_t max, nk_quantifier_type_t type) {
+  simple_quantifier_t greedy;
+  if (min == 0 && has_max && max == 1) {
+    greedy = SIMPLE_QUANTIFIER_OPTIONAL;
+  } else if (min == 0 && !has_max) {
+    greedy = SIMPLE_QUANTIFIER_STAR;
+  } else if (min == 1 && !has_max) {
+    greedy = SIMPLE_QUANTIFIER_PLUS;
+  } else {
+    return SIMPLE_QUANTIFIER_NONE;
+  }
+
+  switch (type) {
+    case NK_QUANTIFIER_TYPE_GREEDY:
+      return greedy;
+    case NK_QUANTIFIER_TYPE_RELUCTANT:
+      return greedy + (SIMPLE_QUANTIFIER_RELUCTANT_OPTIONAL - SIMPLE_QUANTIFIER_OPTIONAL);
+    case NK_QUANTIFIER_TYPE_POSSESSIVE:
+      break;
+  }
+  return SIMPLE_QUANTIFIER_NONE;
+}
+
+// Warns of the quantifier `tok` on the simple quantifier `inner` (maybe in
+// non-capturing groups, e.g., `a?*`, `(?:a?)*`) if the two nest redundantly:
+// most pairs are one quantifier (`(?:a?)*` is `a*`, and `(?:a*)?` is `a*`).
+// They are not redundant in the five pairs that try the matches in an order
+// that no quantifier does: the inner `?` under `+?`, the inner `+` under
+// `??`, and the inner `+?` under `?`, `*` and `+` (e.g., `(?:a+)??` tries the
+// empty string first, and then the most `a`s). A possessive `tok` is the
+// greedy one in an atomic group (`(?:a?)*+` is `(?>(?:a?)*)`).
+static inline void warn_nested_quantifier(nk_parser_t* parser, simple_quantifier_t inner, const token_t* tok) {
+  if (inner == SIMPLE_QUANTIFIER_NONE) {
+    return;
+  }
+  nk_quantifier_type_t type = tok->data.quantifier.type;
+  simple_quantifier_t outer = simple_quantifier_of(
+    tok->data.quantifier.min,
+    tok->data.quantifier.has_max,
+    tok->data.quantifier.max,
+    type == NK_QUANTIFIER_TYPE_POSSESSIVE ? NK_QUANTIFIER_TYPE_GREEDY : type
+  );
+  if (outer == SIMPLE_QUANTIFIER_NONE) {
+    return;
+  }
+
+  // For each inner quantifier, the outer ones that are not redundant (bits).
+  static const uint8_t NOT_REDUNDANT[] = {
+    [SIMPLE_QUANTIFIER_OPTIONAL] = 1u << SIMPLE_QUANTIFIER_RELUCTANT_PLUS,
+    [SIMPLE_QUANTIFIER_PLUS] = 1u << SIMPLE_QUANTIFIER_RELUCTANT_OPTIONAL,
+    [SIMPLE_QUANTIFIER_RELUCTANT_PLUS] =
+      (1u << SIMPLE_QUANTIFIER_OPTIONAL) | (1u << SIMPLE_QUANTIFIER_STAR) | (1u << SIMPLE_QUANTIFIER_PLUS),
+  };
+  if ((NOT_REDUNDANT[inner] >> outer) & 1u) {
+    return;
+  }
+  report_warning(parser, NK_WARN_REDUNDANT_NESTED_QUANTIFIER, tok->span_bytes, tok->span_bytes_end);
+}
+
 /**
  * Lexes the next token outside a character class into `out_token`. On an
  * error, the place of the error is set (the current position if no other).

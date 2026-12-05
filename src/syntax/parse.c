@@ -1264,9 +1264,10 @@ static nk_error_t parse_quantifier(nk_parser_t* parser, token_t* tok, nk_node_t*
   }
 
   while (tok->type == TK_QUANTIFIER) {
-    // Under `(*strict_assertion_quantifiers)` (where the quantifier is), an
-    // anchor or a lookaround cannot be repeated, even in a non-capturing
-    // group (e.g., `^*`, `(?=a)*`, `(?:^)*`).
+    // What the quantifier repeats, in non-capturing groups or not. Under
+    // `(*strict_assertion_quantifiers)` (where the quantifier is), an anchor
+    // or a lookaround cannot be repeated (e.g., `^*`, `(?=a)*`, `(?:^)*`). A
+    // quantifier on a quantifier may be redundant (e.g., `a?*`, `(?:a?)*`).
     const nk_node_t* target = *out_node_ptr;
     while (target->base.type == NK_NODE_TYPE_GROUP) {
       target = target->group.child;
@@ -1275,6 +1276,14 @@ static nk_error_t parse_quantifier(nk_parser_t* parser, token_t* tok, nk_node_t*
       *out_node_ptr = NULL;
       set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
       return NK_ERR_QUANTIFIED_ASSERTION;
+    }
+    if (target->base.type == NK_NODE_TYPE_QUANTIFIER) {
+      const nk_quantifier_node_t* inner = &target->quantifier;
+      warn_nested_quantifier(
+        parser,
+        simple_quantifier_of(inner->min, inner->has_max, inner->max, inner->type),
+        tok
+      );
     }
 
     nk_node_t* quantifier_node = NULL;

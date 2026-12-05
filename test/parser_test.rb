@@ -1231,6 +1231,45 @@ class ParserTest < Minitest::Test
     assert_parse_error('(?:(*strict_assertion_quantifiers)^*)', msg, offset: 35, length: 1)
   end
 
+  def test_warning_for_redundant_nested_quantifiers
+    # The quantifier on the quantifier (`offset` and `length`), in non-capturing
+    # groups or not.
+    {
+      'a?*' => [2, 1],
+      '(?:a?)?' => [6, 1],
+      '(?:a+)?' => [6, 1],
+      '(?:a*)*' => [6, 1],
+      '(?:a?)*' => [6, 1],
+      '(?:a??)*' => [7, 1],
+      '(?:a*?)*' => [7, 1],
+      '(?:a+?)+?' => [7, 2],
+      '(?:a*)??' => [6, 2],
+      '(?:(?:a?))*' => [10, 1],
+      '(?i:a?)*' => [7, 1],
+      '(?:(*strict_escapes)a?)*' => [23, 1],
+      'a{0,1}+' => [6, 1],
+      'a{,1}{1,}' => [5, 4],
+      '(?:a{0,1}){0,1}' => [10, 5],
+      '(?:a?)++' => [6, 2],
+      '(?:a?)*+' => [6, 2],
+    }.each do |pattern, (offset, length)|
+      warnings = collect_parse_warnings(pattern)
+      assert_equal [{ message: 'redundant nested repeat operator', offset:, length: }],
+                   warnings.map { it.slice(:message, :offset, :length) }, pattern
+    end
+    assert_equal 2, collect_parse_warnings('a?**').length
+
+    # The five pairs that try the matches in an order no quantifier does.
+    %w[(?:a?)+? (?:a+)?? (?:a+?)? (?:a+?)* (?:a+?)+].each do |pattern|
+      assert_equal [], collect_parse_warnings(pattern), pattern
+    end
+    # The other quantifiers, the groups between, and more than a quantifier.
+    ['(?:a?){2}', '(?:a{2})*', '(?:a*){2,3}', '(a?)?', '(?<n>a?)*', '(?>a?)?', '(?=a?)*',
+     '(?:a?+)*', 'a?+*', '(?:a?|b)*', '(?:a?b)*', '(?:a?)', '(*possessive_intervals)a{0,1}+'].each do |pattern|
+      assert_equal [], collect_parse_warnings(pattern), pattern
+    end
+  end
+
   def test_quantifier_error_too_large_number
     assert_parse_error('a{1000001}', 'number in quantifier is too large', offset: 2, length: 7)
     # The span is all the digits, also after the place where the number overflows.

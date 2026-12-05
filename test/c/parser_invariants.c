@@ -69,6 +69,8 @@ static const char* const FRAGMENTS[] = {
   "+",
   "?",
   "*?",
+  "??",
+  "+?",
   "++",
   "{",
   "{2}",

@@ -389,6 +389,11 @@ typedef enum nk_warning {
   NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS,
   /** `-` again after `-` in the options of a group (e.g., `(?i--m)`). */
   NK_WARN_REDUNDANT_GROUP_OPTION_MINUS,
+  /**
+   * A quantifier on a quantifier, maybe in non-capturing groups, that is
+   * redundant (e.g., `a?*`, `(?:a?)*` as `a*`, `(?:a+)?` as `a*`).
+   */
+  NK_WARN_REDUNDANT_NESTED_QUANTIFIER,
 } nk_warning_t;
 
 // ==========================================================================
