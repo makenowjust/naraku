@@ -1,6 +1,9 @@
-# The types of the integers of C, for the parts of the compiler of Naraku
-# translated to C (tools/lib/translator/README.md). In Ruby they are Integer: the
-# translator gives them their C types, and checks them by their ranges.
+# The declarations of C for the parts of the compiler of Naraku translated to
+# C (tools/lib/translator/README.md): the types of the integers, and the types and
+# the functions of C that the translated methods use, as Ruby has them.
+
+# The types of the integers of C. In Ruby they are Integer: the translator
+# gives them their C types, and checks them by their ranges.
 
 # Unsigned integers of 8, 16, 32 and 64 bits (`uint8_t`, ..., `uint64_t`).
 type u8 = Integer
@@ -18,3 +21,62 @@ type usize = Integer
 
 # An error code (`nk_error_t`): a constant of `Naraku::ErrorCode`.
 type error_code = Integer
+
+# The types of C that Ruby has as its own values, and the functions of C on
+# them (written by hand in src/compiler) that Ruby has as their methods.
+module Naraku
+  # The charset of an encoding to use (`nk_charset_mode_t`).
+  %a{c: nk_charset_mode_t}
+  %a{prefix: NK_CHARSET}
+  type charset_mode = :compat | :consistent
+
+  # A case folding (`nk_case_fold_t`).
+  %a{c: nk_case_fold_t}
+  class CaseFold
+    # The case folding of Unicode, full or simple (`nk_case_fold_mode_t`).
+    %a{c: nk_case_fold_mode_t}
+    %a{prefix: NK_CASE_FOLD_MODE}
+    type mode = :full | :simple
+
+    # The rules of a language (`nk_case_fold_locale_t`).
+    %a{c: nk_case_fold_locale_t}
+    %a{prefix: NK_CASE_FOLD_LOCALE}
+    type locale = :none | :turkic | :lithuanian | :ascii
+
+    attr_reader mode: mode
+    attr_reader locale: locale
+  end
+
+  # An encoding (`const nk_encoding_t*`), with the functions of
+  # src/compiler/encoding.c on it.
+  %a{c: const nk_encoding_t*}
+  class Encoding
+    # The most codes that a code folds to.
+    %a{c: NK_MAX_FOLD_LEN}
+    MAX_FOLD_LEN: 3
+
+    # A code that folds to the first `folded_len` codes of a sequence.
+    %a{fields: folded_len code}
+    type unfold_item = [usize, u32]
+
+    # The codes that fold to `folded` (but `folded[0]` when `folded` is one
+    # code).
+    %a{fields: folded codes}
+    type fold_class = [Array[u32], Array[u32]]
+
+    # The case folding of `code` (`nk_encoding_fold`).
+    %a{fallible}
+    def fold: (u32 code, CaseFold case_fold, mode: charset_mode) -> Array[u32]
+
+    # The codes, but `codes[0]`, that fold to a part of `codes` from its
+    # beginning (`nk_encoding_unfold`), or to all of them if `exact`
+    # (`nk_encoding_unfold_exact`).
+    %a{fallible}
+    def unfold: (Array[u32] codes, CaseFold case_fold, mode: charset_mode, exact: bool) -> Array[unfold_item]
+
+    # The classes of the codes by their case foldings
+    # (`nk_encoding_fold_classes`).
+    %a{fallible}
+    def fold_classes: (CaseFold case_fold, mode: charset_mode) -> Array[fold_class]
+  end
+end

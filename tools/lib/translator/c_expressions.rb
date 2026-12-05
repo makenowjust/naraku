@@ -65,9 +65,71 @@ module Translator
         args << (ir.receiver ? value(ir.receiver) : text('self')) if ir.callee.instance? && ir.callee.uses_self
         args.concat(ir.args.map { value(it) })
         Call.new(ir.callee.c_name, args)
-      when IR::NewArray, IR::FilledArray, IR::DupArray, IR::CaseValue, IR::Quantified, IR::Concat, IR::SortedCopy
+      when IR::NewArray, IR::FilledArray, IR::DupArray, IR::CaseValue, IR::Quantified, IR::Concat, IR::SortedCopy,
+           IR::ArrayLiteral, IR::NewMap, IR::MapCache
         hoist(ir)
+      when IR::MapHas then Call.new(array_fn(ir.map.type, :include), [value(ir.map), value(ir.key)])
+      when IR::With then with(ir)
       else raise "unknown expression #{ir.class}"
+      end
+    end
+
+    # `record.with(name: value)`: a struct of the values of the names, and of
+    # the others of the record, which is read again for each (kept in a
+    # temporary variable first if it is not a variable).
+    def with(ir)
+      base = stable(value(ir.base), ir.base.type, 'base')
+      values = ir.values.to_h
+      fields = ir.type.fields.map do |field|
+        ".#{field} = #{values.key?(field) ? value(values[field]).flat : "#{operand(base, PRIMARY)}.#{field}"}"
+      end
+      text("(#{ir.type.c}){#{fields.join(', ')}}")
+    end
+
+    # An expression to be read more than once: itself if it is a variable or
+    # a member of one, else kept in a temporary variable first.
+    def stable(expr, type, base)
+      return expr if expr.flat.match?(/\A[a-z_][a-z0-9_]*(?:(?:->|\.)[a-z_][a-z0-9_]*)*\z/)
+
+      name = temp_name(base)
+      @out.statement("#{Types.c_value(type)} #{name} = ", expr, ';')
+      text(name)
+    end
+
+    # `map[key] ||= value` into `lvalue` (nil for none): the value of the key
+    # if the map has it, otherwise the value, set for the key.
+    def cache_into(lvalue, ir)
+      map = stable(value(ir.map), ir.map.type, 'map')
+      key = stable(value(ir.key), ir.key.type, 'key')
+      index = temp_name('index')
+      @out.statement("size_t #{index} = ", Call.new(array_fn(ir.map.type, :index), [map, key]), ';')
+      len = "#{operand(map, PRIMARY)}->len"
+      if lvalue
+        @out.line("if (#{index} < #{len}) {")
+        @out.indented { @out.line("#{lvalue} = #{operand(map, PRIMARY)}->entries[#{index}].value;") }
+        @out.line('} else {')
+      else
+        @out.line("if (#{index} == #{len}) {")
+      end
+      @out.indented do
+        if lvalue
+          into(lvalue, ir.value)
+          result = text(lvalue)
+        else
+          result = value(ir.value)
+        end
+        call_checked(Call.new(array_fn(ir.map.type, :put), [text('compiler'), map, key, result]))
+      end
+      @out.line('}')
+    end
+
+    # An array literal of values into `lvalue`: a new array, with each value
+    # pushed to it.
+    def array_literal_into(lvalue, ir)
+      call_checked(Call.new(array_fn(ir.type, :new), [text('compiler'), text(address_of(lvalue))]))
+      ir.elements.each do |item|
+        item_c = value(item)
+        call_checked(Call.new(array_fn(ir.type, :push), [text('compiler'), text(lvalue), item_c]))
       end
     end
 
@@ -241,6 +303,10 @@ module Translator
       prec = %i[== !=].include?(ir.op) ? EQUALITY : RELATIONAL
       left = value(ir.left)
       right = value(ir.right)
+      if ir.left.type.is_a?(Types::Array)
+        equal = Call.new(array_fn(ir.left.type, :equal), [left, right])
+        return ir.op == :== ? equal : text("!#{equal.flat}", UNARY)
+      end
       left, right = compare_casts(ir.left, ir.right, left, right) if ir.left.type.is_a?(Types::Int)
       text("#{operand(left, prec)} #{ir.op} #{operand(right, prec + 1)}", prec)
     end
@@ -348,6 +414,12 @@ module Translator
       when IR::SortedCopy
         @out.line("#{Types.c_value(type)} #{name};")
         sorted_copy_into(name, ir)
+      when IR::MapCache
+        @out.line("#{Types.c_value(type)} #{name};")
+        cache_into(name, ir)
+      when IR::ArrayLiteral
+        @out.line("#{Types.c_value(type)} #{name};")
+        array_literal_into(name, ir)
       else
         @out.line("#{Types.c_value(type)} #{name};")
         call_checked(fallible_call(ir, text("&#{name}")))
@@ -358,7 +430,9 @@ module Translator
     def temp_base(ir)
       case ir
       when IR::Call then Translator.snake(ir.callee.name.to_s.delete_suffix('?').delete_suffix('!'))
-      when IR::NewArray then 'array'
+      when IR::NewArray, IR::ArrayLiteral then 'array'
+      when IR::NewMap then ir.type.is_a?(Types::Set) ? 'set' : 'map'
+      when IR::MapCache then 'cached'
       when IR::DupArray then 'copy'
       when IR::SortedCopy then 'sorted'
       when IR::Concat then 'joined'

@@ -9,14 +9,18 @@ lists them, for the rules of their C (`rakelib/generate.rake`) and for the
 tests. Their C is
 
 - `include/naraku/internal/compiler.h` (generated): the types, the constants,
-  the functions of the arrays and the prototypes;
+  the functions of the arrays, the Hashes and the Sets, and the prototypes;
 - `src/compiler/generated/NAME.c` (generated): the functions of
   `lib/naraku/compiler/NAME.rb`;
 - `include/naraku/internal/compiler_runtime.h` and `src/compiler/runtime.c`
   (written by hand): the context of the compiler (`ink_compiler_t`), its arena
   and its errors, and the library that the translated methods call: a stable
   sort (`ink_compiler_sort`) and a binary search (`ink_compiler_bsearch_index`)
-  of the items of any size, with a function and a context;
+  of the items of any size, with a function and a context, and the hash tables
+  of the Hashes and the Sets (`ink_compiler_table_find`,
+  `ink_compiler_table_add`);
+- `src/compiler/encoding.c` (written by hand): the functions of the prelude on
+  the encoding (see [The prelude](#the-prelude));
 - `include/naraku/internal/assertions.h` (written by hand): `INK_ASSERT` (see
   [Integers](#integers)).
 
@@ -38,13 +42,14 @@ A construction out of the subset is an error at its line
 | `checker.rb`, `expressions.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
 | `call_graph.rb` | Marks the methods that may fail and those that use `self`, and rejects a recursion. |
 | `ir.rb`, `types.rb` | The typed representation, and the types with their C. |
-| `c_header.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_blocks.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`). |
+| `c_header.rb`, `c_tables.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_blocks.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`). |
 | `ruby_checks.rb` | The checks in Ruby of the values that the C asserts, and of what it takes for granted, for the tests. |
-| `prelude.rbs` | The types of the integers of C. |
+| `prelude.rbs` | The types of the integers of C, and the types and the functions of C that the translated methods use. |
 
 The tests are `test/tools/translator_test.rb` (the C of the constructions, and the errors),
 `test/ruby/compiler/translated_test.rb` (the C against the Ruby, through
-`Naraku::CompilerC` of `ext/naraku/compiler.c`) and `test/c/compiler_sets.c`.
+`Naraku::CompilerC` of `ext/naraku/compiler.c`), `test/c/compiler_sets.c` and
+`test/c/compiler_maps.c`.
 
 ## Annotations
 
@@ -55,7 +60,7 @@ Array.
 | Where | Annotation |
 |-------|------------|
 | A method | `#: (u32 code, Array[code_range] ranges) -> bool` on the line before `def` (the names of the parameters are those of the `def`); `def name #: T` for a method without parameters. |
-| A local variable | `x = 0 #: usize` at its first assignment, when its value does not give its type (an integer literal, `[]`). |
+| A local variable | `x = 0 #: usize` at its first assignment, when its value does not give its type (an integer literal, `[]`, `{}`, `Set.new`). |
 | A constant | `MAX_CODE = 0xFFFF_FFFF #: u32` (an integer). |
 | A Struct | `Node = Struct.new(:kind, #: kind` and so on, a type after each member; the comments before a member are those of its field. |
 | An instance variable | `# @rbs @nodes: Array[Node]` in the body of the class, or `attr_reader :singles #: Array[code_range]`. |
@@ -77,10 +82,12 @@ is found from the modules in it, as a constant.
 | a tuple | Array of its fields | a struct, by value (`ink_code_range_t`) |
 | a Struct | Struct | a struct, by value (`ink_class_set_node_t`) |
 | `Array[T]` | Array | a pointer to `{T* items; size_t len; size_t cap;}` in the arena (`ink_u32_array_t*`) |
+| `Hash[K, V]`, `Set[T]` | Hash, Set | a pointer to their entries and their hash table in the arena (`ink_u32_to_u32_array_map_t*`, `ink_u32_set_t*`; see [Hashes and Sets](#hashes-and-sets)) |
 | a class | its instance | a struct of its instance variables, which `self` points to (`ink_class_set_t`) |
+| a type of the prelude | its value | the type of C (`nk_case_fold_t`, `const nk_encoding_t*`; see [The prelude](#the-prelude)) |
 
-An Array is shared as Ruby shares it: two variables of the same Array are
-two pointers to the same array.
+An Array, a Hash and a Set are shared as Ruby shares them: two variables of
+the same Array are two pointers to the same array.
 
 ## Names
 
@@ -95,14 +102,19 @@ The names of C begin with `ink_` and the names of the modules below
   `Compiler` is `ink_code_range_t`, and the symbol `:ranges` of `kind` is
   `INK_CLASS_SET_KIND_RANGES`;
 - `Array[u32]` is `ink_u32_array_t`, with `ink_u32_array_new`,
-  `ink_u32_array_push`, and so on;
+  `ink_u32_array_push`, and so on; `Hash[u32, Array[u32]]` is
+  `ink_u32_to_u32_array_map_t`, and `Set[u32]` is `ink_u32_set_t`;
+- the classes of the prelude take the names below `Naraku`:
+  `Naraku::Encoding#fold` is `ink_encoding_fold`, and its type `fold_class`
+  is `ink_encoding_fold_class_t`;
 - a local keeps its name (a keyword of C, or `compiler`, `self`, `err`,
   `out_result`, takes `_` after it); `it` is `item`.
 
 ## Functions, errors and memory
 
-A method that may fail (it makes an Array, adds to one, raises, or calls a
-method that may fail) is a function that returns `nk_error_t`, takes the
+A method that may fail (it makes an Array, a Hash or a Set, adds to one,
+raises, or calls a method that may fail) is a function that returns
+`nk_error_t`, takes the
 compiler first and gives its value through its last parameter:
 
 ```c
@@ -137,6 +149,69 @@ when it is full.
 
 A method that calls itself, directly or through others, is out of the subset:
 the C has no recursion whose depth grows with the input.
+
+## Hashes and Sets
+
+A Hash and a Set of the translated methods are of keys that C compares by
+their contents, as Ruby does: integers, enums, bools, tuples and Structs of
+them, the structs of the prelude, and Arrays of them (a key of another type is
+an error at the line of its type). Their C keeps the entries in an array, in
+the order in which they were added, as Ruby iterates them, and a hash table of
+their indices (`ink_compiler_slots_t`), at most half full, which grows twice as
+large in the arena (`ink_compiler_table_add`). The functions of a Hash
+(`ink_u32_to_u32_array_map_new`, `_index`, `_put`, `_include`) and of a Set
+(`ink_u32_set_new`, `_index`, `_add`, `_include`) hash and compare the keys by
+functions generated for their types (`ink_case_folds_table_key_hash`,
+`_equal`, and those of the keys at pointers, `_key_hash` and `_key_equal`).
+
+A Hash is written with `h[k] = v` and read with `h[k] ||= v` (the value of the
+key, or else `v`, which is set for it): `h[k]` alone would give `nil` for a
+key that it does not have. `||=` tells a value from none, not a false one, so
+the values of such a Hash are not `bool`. The C of `h[k] ||= v` is the index
+of the key, and the value at it or `v` put for the key:
+
+```c
+size_t index = ink_u32_to_u32_array_map_index(map, key);
+if (index < map->len) {
+  value = map->entries[index].value;
+} else {
+  ... // value = v
+  err = ink_u32_to_u32_array_map_put(compiler, map, key, value);
+  ...
+}
+```
+
+`==` and `!=` of two Arrays compare their elements as the keys
+(`ink_u32_array_equal`).
+
+## The prelude
+
+`prelude.rbs` declares, besides the types of the integers, the types and the
+functions of C (written by hand) that the translated methods use as Ruby has
+them, in `module Naraku`:
+
+| RBS | C |
+|-----|---|
+| `%a{c: nk_charset_mode_t} %a{prefix: NK_CHARSET} type charset_mode = :compat \| :consistent` | an enum of C (`:compat` is `NK_CHARSET_COMPAT`) |
+| `%a{c: nk_case_fold_t} class CaseFold` with `attr_reader mode: mode` | a struct of C of the attributes (a Data of Ruby), by value |
+| `%a{c: const nk_encoding_t*} class Encoding` | a pointer of C, which the translated methods only pass on |
+| `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it) |
+| `%a{fallible} def fold: (u32 code, CaseFold case_fold, mode: charset_mode) -> Array[u32]` | `nk_error_t ink_encoding_fold(ink_compiler_t* compiler, const nk_encoding_t* self, uint32_t code, nk_case_fold_t case_fold, nk_charset_mode_t mode, ink_u32_array_t** out_result)` |
+
+A method of a class of the prelude is a function of C that takes the value of
+the class as `self`, its positional parameters and then its keywords. Its
+parameters are required, and a call gives the keywords in the order of the
+declaration (that of the parameters of C):
+`@enc.fold(code, case_fold, mode:)` is
+`ink_encoding_fold(compiler, self->enc, code, case_fold, mode, &result)`. It
+may fail if it is `%a{fallible}`. The type aliases of a class (`%a{fields:
+...}` tuples) are types of the translator (`ink_encoding_fold_class_t`).
+`case_fold.with(mode: :simple)` of a struct of the prelude is a copy with the
+fields given: `(nk_case_fold_t){.mode = NK_CASE_FOLD_MODE_SIMPLE, .locale =
+case_fold.locale}`.
+
+The functions of `Naraku::Encoding` are in `src/compiler/encoding.c`; they
+give the values that the methods of the Ruby (`lib/naraku/encoding.rb`) give.
 
 ## Integers
 
@@ -226,6 +301,8 @@ parameters of a method are positional and required, and it takes no block.
 | `next`, `break` (in a loop) | `continue;`, `break;` |
 | `return v`, the last expression of a method | `return v;` (or `*out_result = v; return NK_SUCCESS;`) |
 | `a << v`, `a.push(v)` | `ink_T_array_push` |
+| `h[k] = v`, `h[k] \|\|= v` (a Hash) | `ink_K_to_V_map_put`, and its index before (above) |
+| `s << v`, `s.add(v)`, `s.merge(a)` (a Set) | `ink_T_set_add`, of each element of `a` for `merge` |
 | `a.sort_by! { \|x\| key }`, `a.sort_by!(&:name)` | `ink_T_array_sort` (`ink_compiler_sort`), with the function of the block (below) |
 | `raise PatternError.new(code, offset, length)` | `return ink_compiler_error(...)` |
 | a call of a translated method | the call, with its error returned if it may fail |
@@ -239,8 +316,13 @@ parameters of a method are positional and required, and it takes no block.
 | `CONST`, `Mod::CONST`, `ErrorCode::NAME` | the macro, `NK_ERR_NAME` |
 | `+ - * / %`, `< <= > >= == !=`, `&&`, `\|\|`, `!`, `-x` | the same, with the casts of the integers above (`-x` in `int64_t`) |
 | `c ? a : b`, `if` and `case` as values | `c ? a : b`, or an `if` or a `switch` that assigns the value |
-| `[]` (of a type given by its place), `Array.new(n, v)`, `a.dup`, `a + b` | `ink_T_array_new`, `ink_T_array_new_filled`, `ink_T_array_dup`, `ink_T_array_concat` |
+| `[]`, `[a, b]` (of a type given by its place, also the left of `+`), `Array.new(n, v)`, `a.dup`, `a + b` | `ink_T_array_new` (and `ink_T_array_push` of each element), `ink_T_array_new_filled`, `ink_T_array_dup`, `ink_T_array_concat` |
+| `{}`, `Set.new` (of a type given by its place) | `ink_K_to_V_map_new`, `ink_T_set_new` |
 | `[a, b]` (a tuple), `Name.new(a, b)` (a Struct) | `(ink_code_range_t){.first = a, .last = b}` |
+| `h[k] \|\|= v`, `h.key?(k)`, `s.include?(v)`, `h.size`, `h.empty?` | the value of the key (above), `ink_K_to_V_map_include`, `ink_T_set_include`, `h->len`, ... |
+| `a == b`, `a != b` (Arrays) | `ink_T_array_equal(a, b)`, `!ink_T_array_equal(a, b)` |
+| `x.freeze` | `x`: C has nothing that `freeze` keeps from a change |
+| `r.with(name: v)` (a struct of the prelude), `enc.fold(c, f, mode: m)` | see [The prelude](#the-prelude) |
 | `[a, b].max`, `[a, b].min` | `ink_max_u32(a, b)` |
 | `a.size`, `a.length`, `a.empty?`, `a[i]`, `a.first`, `a.last` | `a->len`, `a->len == 0`, `a->items[i]`, ... |
 | `a.include?(v)` (integers, enums, bools) | `ink_T_array_include` |
@@ -284,8 +366,9 @@ for the next sorts.
 Anything else is an error at its line, among them: the methods that make a
 new array each time they are called with a block (`map`, `select`,
 `flat_map`, ...) and the blocks of other calls (write the loop with `each`
-and an array of the results), `bsearch_index` without `||`, Hashes, Strings,
-`nil`, Ranges, `rescue` and `ensure`, `&.`, splats, optional and keyword
-parameters, the numbered parameters (`_1`; `it` is in the subset),
-`begin ... end while`, an array literal with elements (push them to `[]`),
-and a recursion.
+and an array of the results), `bsearch_index` without `||`, `h[k]` of a Hash
+without `||=`, the loops on a Hash or a Set, a Hash literal with entries,
+Strings, `nil`, Ranges, `rescue` and `ensure`, `&.`, splats, optional
+parameters, and keywords but those of the functions of the prelude, the
+numbered parameters (`_1`; `it` is in the subset), `begin ... end while`, and
+a recursion.

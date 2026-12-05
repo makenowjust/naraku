@@ -1,8 +1,8 @@
 #include <naraku/internal/arena.h>
 #include <naraku/internal/compiler_runtime.h>
 
-#include <stdint.h>  // for SIZE_MAX
-#include <string.h>  // for memcpy, memmove
+#include <stdint.h>  // for SIZE_MAX, UINT64_C
+#include <string.h>  // for memcpy, memmove, memset
 
 void ink_compiler_init(ink_compiler_t* compiler, size_t size_limit) {
   ink_arena_init(&compiler->arena, size_limit);
@@ -191,4 +191,87 @@ size_t ink_compiler_bsearch_index(
     }
   }
   return low;
+}
+
+// The slot of the hash table of `mask + 1` slots where the search for a key of
+// `hash` starts: the hash is mixed (by the finalizer of SplitMix64) so that
+// its low bits depend on all of its bits.
+static size_t first_slot(uint64_t hash, size_t mask) {
+  hash ^= hash >> 30;
+  hash *= UINT64_C(0xbf58476d1ce4e5b9);
+  hash ^= hash >> 27;
+  hash *= UINT64_C(0x94d049bb133111eb);
+  hash ^= hash >> 31;
+  return (size_t)hash & mask;
+}
+
+size_t ink_compiler_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  const void* key,
+  ink_compiler_hash_t hash,
+  ink_compiler_equal_t equal
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+
+  // The slots of the keys of the same first slot are after it (the next of the
+  // last is the first); one is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = first_slot(hash(key), mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    if (equal(data + (slot - 1) * entry_size, key)) {
+      return slot - 1;
+    }
+  }
+}
+
+// Puts the index `index` of an entry of `hash` in the first free slot from its
+// first one.
+static void put_slot(size_t* items, size_t mask, uint64_t hash, size_t index) {
+  size_t i = first_slot(hash, mask);
+  while (items[i] != 0) {
+    i = (i + 1) & mask;
+  }
+  items[i] = index + 1;
+}
+
+nk_error_t ink_compiler_table_add(
+  ink_compiler_t* compiler,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_compiler_hash_t hash
+) {
+  const unsigned char* data = entries;
+  if (len > slots->len / 2) {
+    size_t new_len = slots->len == 0 ? 8 : slots->len;
+    while (len > new_len / 2) {
+      if (new_len > SIZE_MAX / sizeof(size_t) / 2) {
+        return NK_ERR_MEMORY_ALLOCATION_FAILED;
+      }
+      new_len *= 2;
+    }
+    void* items;
+    nk_error_t err = ink_compiler_alloc(compiler, new_len * sizeof(size_t), &items);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    memset(items, 0, new_len * sizeof(size_t));
+    for (size_t i = 0; i + 1 < len; i++) {
+      put_slot(items, new_len - 1, hash(data + i * entry_size), i);
+    }
+    slots->items = items;
+    slots->len = new_len;
+  }
+  put_slot(slots->items, slots->len - 1, hash(data + (len - 1) * entry_size), len - 1);
+  return NK_SUCCESS;
 }

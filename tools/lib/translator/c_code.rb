@@ -51,10 +51,24 @@ module Translator
       RESERVED.include?(name) ? "#{name}_" : name
     end
 
-    # The names of the functions of an array of `type` (`ink_u32_array_push`)
-    # and of `[a, b].max` of `type` (`ink_max_u32`).
+    # The names of the functions of an array, a Hash or a Set of `type`
+    # (`ink_u32_array_push`) and of `[a, b].max` of `type` (`ink_max_u32`).
     def array_fn(type, name) = "#{type.c.delete_suffix('_t')}_#{name}"
     def min_max_fn(op, type) = "ink_#{op}_#{type.name}"
+
+    # Writes the statement of a call of `name` with the arguments `args` (the
+    # texts of C), after `prefix`, broken over lines if it does not fit.
+    def call_line(out, prefix, name, args, suffix = ';') = out.statement(prefix, Call.new(name, args.map { text(it) }), suffix)
+
+    # The words of `text` in lines of at most `width` columns (for a comment).
+    def wrap(text, width = 80)
+      text.split.each_with_object([+'']) do |word, lines|
+        if lines.last.empty? then lines.last << word
+        elsif lines.last.size + 1 + word.size <= width then lines.last << ' ' << word
+        else lines << word.dup
+        end
+      end
+    end
 
     def return_on_error(out)
       out.line('if (err != NK_SUCCESS) {')
@@ -68,7 +82,9 @@ module Translator
     def signature(method)
       params = []
       params << 'ink_compiler_t* compiler' if method.fallible
-      params << "#{method.namespace.c_struct}* self" if method.instance? && method.uses_self
+      if method.instance? && method.uses_self
+        params << (method.extern? ? "#{Types.c_value(method.namespace.extern_type)} self" : "#{method.namespace.c_struct}* self")
+      end
       method.params.each { |name, type| params << "#{Types.c_value(type)} #{CCode.local_name(name)}" }
       result = method.return_type
       if method.fallible
@@ -104,10 +120,16 @@ module Translator
       end
 
       # Writes `prefix`, `expr` and `suffix` on one line, or, if it does not
-      # fit, with the arguments of the call `expr` one per line.
+      # fit, the call `expr` of an assignment on the next line if it fits
+      # there, or else with the arguments of the call one per line.
       def statement(prefix, expr, suffix)
         flat = "#{prefix}#{expr.flat}#{suffix}"
         return line(flat) if fits?(flat) || !expr.is_a?(Call)
+
+        if prefix.end_with?(' = ') && fits?("  #{expr.flat}#{suffix}")
+          line(prefix.rstrip)
+          return indented { line("#{expr.flat}#{suffix}") }
+        end
 
         line("#{prefix}#{expr.name}(")
         indented do

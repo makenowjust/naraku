@@ -1,13 +1,16 @@
 # frozen_string_literal: true
 
 require_relative 'c_code'
+require_relative 'c_tables'
 require_relative 'ir'
 
 module Translator
   # Writes the header of the translated files (include/naraku/internal/
   # compiler.h): the constants, the types (the enums, the tuples, the Structs,
-  # the arrays, and the instance variables of the classes), the functions of
-  # the arrays, and the prototypes of the functions that are not private.
+  # the arrays, the Hashes and the Sets, and the instance variables of the
+  # classes), the functions of the arrays, the Hashes and the Sets, and the
+  # prototypes of the functions of the prelude and of the translated functions
+  # that are not private.
   class CHeader
     include CCode
 
@@ -36,8 +39,10 @@ module Translator
       out.line('#include <stdint.h>')
       out.line('#include <string.h>  // for memcpy')
       constants(out)
+      extern_constants(out)
       types(out)
       array_functions(out)
+      CTables.new(all_types, @functions).write(out)
       prototypes(out)
       out.line
       out.line("#endif  // #{GUARD}")
@@ -67,13 +72,16 @@ module Translator
 
     # All the types of the program, each after the types it refers to.
     def all_types
+      return @all_types if @all_types
+
       found = []
       visit = lambda do |type|
         return if found.include?(type) || !type.is_a?(Data)
 
         case type
         when Types::Tuple, Types::Record then type.types.each { visit.call(it) }
-        when Types::Array then visit.call(type.elem)
+        when Types::Array, Types::Set then visit.call(type.elem)
+        when Types::Map then [type.key, type.value].each { visit.call(it) }
         when Types::Enum then nil
         else return
         end
@@ -84,16 +92,34 @@ module Translator
         ns.aliases.each_value { |decl| visit.call(@program.resolve_type(RBS::Types::Alias.new(name: decl[2].name, args: [], location: nil), ns, decl[1], decl[3])) }
         ns.fields.each_value { visit.call(it.type) }
       end
-      @functions.each do |function|
-        function.decl.params.each { visit.call(it[1]) }
-        visit.call(function.decl.return_type)
-        function.locals.each { visit.call(it.type) }
+      [*@functions.map(&:decl), *@program.extern_methods].each do |method|
+        method.params.each { visit.call(it[1]) }
+        visit.call(method.return_type)
       end
-      found
+      @functions.each { |function| function.locals.each { visit.call(it.type) } }
+      @all_types = found
+    end
+
+    # Whether the type is one of C of the prelude (declared by its header).
+    def extern?(type) = (type.is_a?(Types::Enum) || type.is_a?(Types::Record)) && type.extern
+
+    # The checks that the macros of C of the prelude have the values that the
+    # translator takes (C99 has no static assertion: an array of a negative
+    # size does not compile).
+    def extern_constants(out)
+      @program.each_namespace do |ns|
+        ns.constants.each_value do |const|
+          next unless const.is_a?(ExternConstant)
+
+          out.line
+          out.comment(["#{const.c} is #{const.value} (tools/lib/translator/prelude.rbs)."])
+          out.line("typedef char #{ns.c_prefix}_#{const.name.downcase}_check_t[#{const.c} == #{const.value} ? 1 : -1];")
+        end
+      end
     end
 
     def types(out)
-      all_types.each do |type|
+      all_types.reject { extern?(it) }.each do |type|
         out.line
         case type
         when Types::Enum
@@ -110,6 +136,7 @@ module Translator
         when Types::Array
           out.doc(["An array of `#{Types.c_value(type.elem)}` (an Array of Ruby), in the arena of the compiler."])
           struct(out, type.c, [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]], type.elem)
+        when Types::Map, Types::Set then table_types(out, type)
         end
       end
       @program.each_namespace do |ns|
@@ -121,16 +148,40 @@ module Translator
       end
     end
 
+    # A field is `[name, type, doc]`: the type is a type of the translator,
+    # `:pointer` to an array of `elem`, or the text of a type of C.
     def struct(out, name, fields, elem = nil)
       out.line('typedef struct {')
       out.indented do
         fields.each do |field, type, doc|
           out.comment(doc)
-          c = type == :pointer ? "#{Types.c_value(elem)}*" : Types.c_value(type)
+          c =
+            case type
+            when :pointer then "#{Types.c_value(elem)}*"
+            when String then type
+            else Types.c_value(type)
+            end
           out.line("#{c} #{field};")
         end
       end
       out.line("} #{name};")
+    end
+
+    # A Hash or a Set of Ruby: its entries (of a key and its value for a
+    # Hash, of a key for a Set) in an array, and a hash table of them.
+    def table_types(out, type)
+      if type.is_a?(Types::Map)
+        out.doc(wrap("An entry of `#{type.c}`."))
+        struct(out, type.entry_c, [[:key, type.key, []], [:value, type.value, []]])
+        out.line
+        what = "A Hash of Ruby from `#{Types.c_value(type.key)}` to `#{Types.c_value(type.value)}`"
+      else
+        what = "A Set of Ruby of `#{Types.c_value(type.elem)}`"
+      end
+      out.doc(wrap("#{what}, in the arena of the compiler: its entries in the order in which they were added (as " \
+                   'Ruby iterates them), and their hash table (`ink_compiler_table_find`).'))
+      struct(out, type.c, [[:entries, "#{type.entry_c}*", []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []],
+                           [:slots, 'ink_compiler_slots_t', []]])
     end
 
     # The functions of the arrays: `new` and `push` of every array, and the
@@ -172,7 +223,7 @@ module Translator
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :new), params), ' {')
       out.indented do
         out.line('void* array;')
-        out.line("nk_error_t err = ink_compiler_alloc(compiler, sizeof(#{type.c}), &array);")
+        call_line(out, 'nk_error_t err = ', 'ink_compiler_alloc', ['compiler', "sizeof(#{type.c})", '&array'])
         return_on_error(out)
         out.line("*out_array = (#{type.c}*)array;")
         out.line("**out_array = (#{type.c}){NULL, 0, 0};")
@@ -191,7 +242,7 @@ module Translator
         out.line('if (array->len == array->cap) {')
         out.indented do
           out.line('void* items = array->items;')
-          out.line("nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(#{elem}));")
+          call_line(out, 'nk_error_t err = ', 'ink_compiler_grow', ['compiler', '&items', '&array->cap', 'array->len + 1', "sizeof(#{elem})"])
           return_on_error(out)
           out.line("array->items = (#{elem}*)items;")
         end
@@ -213,10 +264,10 @@ module Translator
         out.line('if (array->len > 0) {')
         out.indented do
           out.line('void* items = NULL;')
-          out.line("err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, array->len, sizeof(#{Types.c_value(type.elem)}));")
+          call_line(out, 'err = ', 'ink_compiler_grow', ['compiler', '&items', '&(*out_array)->cap', 'array->len', "sizeof(#{Types.c_value(type.elem)})"])
           return_on_error(out)
           out.line("(*out_array)->items = (#{Types.c_value(type.elem)}*)items;")
-          out.line("memcpy(items, array->items, array->len * sizeof(#{Types.c_value(type.elem)}));")
+          call_line(out, '', 'memcpy', ['items', 'array->items', "array->len * sizeof(#{Types.c_value(type.elem)})"])
           out.line('(*out_array)->len = array->len;')
         end
         out.line('}')
@@ -242,14 +293,14 @@ module Translator
         out.line('if (len > 0) {')
         out.indented do
           out.line('void* items = NULL;')
-          out.line("err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(#{elem}));")
+          call_line(out, 'err = ', 'ink_compiler_grow', ['compiler', '&items', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
           return_on_error(out)
           out.line("(*out_array)->items = (#{elem}*)items;")
           out.line('if (left->len > 0) {')
-          out.indented { out.line("memcpy((*out_array)->items, left->items, left->len * sizeof(#{elem}));") }
+          out.indented { call_line(out, '', 'memcpy', ['(*out_array)->items', 'left->items', "left->len * sizeof(#{elem})"]) }
           out.line('}')
           out.line('if (right->len > 0) {')
-          out.indented { out.line("memcpy((*out_array)->items + left->len, right->items, right->len * sizeof(#{elem}));") }
+          out.indented { call_line(out, '', 'memcpy', ['(*out_array)->items + left->len', 'right->items', "right->len * sizeof(#{elem})"]) }
           out.line('}')
         end
         out.line('}')
@@ -299,7 +350,7 @@ module Translator
         out.line('if (len > 0) {')
         out.indented do
           out.line('void* items = NULL;')
-          out.line("err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(#{elem}));")
+          call_line(out, 'err = ', 'ink_compiler_grow', ['compiler', '&items', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
           return_on_error(out)
           out.line("(*out_array)->items = (#{elem}*)items;")
         end
@@ -339,11 +390,10 @@ module Translator
       out.line('}')
     end
 
+    # The prototypes of the functions of the prelude (src/compiler), and of
+    # the translated functions that are not private.
     def prototypes(out)
-      @functions.each do |function|
-        method = function.decl
-        next if method.private
-
+      [*@program.extern_methods, *@functions.map(&:decl).reject(&:private)].each do |method|
         out.line
         out.doc(method.doc)
         out.function_head(*signature(method), ';')

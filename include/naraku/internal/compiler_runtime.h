@@ -3,19 +3,22 @@
  *
  * The context of the parts of the compiler translated to C from the Ruby of
  * lib/naraku/compiler (naraku/internal/compiler.h): the arena of their objects
- * and the span of an error of the pattern; and the methods of the arrays of
- * Ruby that take a block (`sort_by`, `bsearch_index`), which the translated
- * functions call with the block made a function of its own.
+ * and the span of an error of the pattern; the methods of the arrays of Ruby
+ * that take a block (`sort_by`, `bsearch_index`), which the translated
+ * functions call with the block made a function of its own; and the hash
+ * tables of the Hashes and the Sets of Ruby.
  */
 
 #ifndef NARAKU_INTERNAL_COMPILER_RUNTIME_H
 #define NARAKU_INTERNAL_COMPILER_RUNTIME_H
 
 #include <naraku/arena.h>
+#include <naraku/encoding.h>
 #include <naraku/error.h>
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 // ==========================================================================
 //
@@ -110,6 +113,66 @@ size_t ink_compiler_bsearch_index(
   size_t item_size,
   ink_compiler_predicate_t predicate,
   void* context
+);
+
+/**
+ * The hash table of the entries of a Hash or a Set of the Ruby. The entries
+ * are in an array of their own, in the order in which they were added (as
+ * Ruby iterates them), and each begins with its key; the table has `len`
+ * slots (0, or a power of two), each the index of an entry plus 1, or 0 for
+ * none. It is at most half full.
+ */
+typedef struct {
+  size_t* items;
+  size_t len;
+} ink_compiler_slots_t;
+
+/**
+ * The hash of the key at `key`, by its contents.
+ */
+typedef uint64_t (*ink_compiler_hash_t)(const void* key);
+
+/**
+ * Whether the keys at `left` and `right` are equal, by their contents.
+ */
+typedef bool (*ink_compiler_equal_t)(const void* left, const void* right);
+
+/**
+ * Mixes `value` into `hash`, the hash of the values before it.
+ */
+static inline uint64_t ink_compiler_hash_mix(uint64_t hash, uint64_t value) {
+  hash = (hash ^ value) * UINT64_C(0x9e3779b97f4a7c15);
+  return hash ^ (hash >> 32);
+}
+
+/**
+ * The index of the entry whose key is equal to the key at `key`, of the `len`
+ * entries of `entry_size` bytes at `entries` whose hash table is `slots`, or
+ * `len` if none is.
+ */
+size_t ink_compiler_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  const void* key,
+  ink_compiler_hash_t hash,
+  ink_compiler_equal_t equal
+);
+
+/**
+ * Adds the last of the `len` entries (1 or more) of `entry_size` bytes at
+ * `entries` to their hash table `slots`, which has the others. The table grows
+ * to keep it at most half full (with the entries added again), in the arena of
+ * `compiler`.
+ */
+nk_error_t ink_compiler_table_add(
+  ink_compiler_t* compiler,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_compiler_hash_t hash
 );
 
 #endif  // NARAKU_INTERNAL_COMPILER_RUNTIME_H

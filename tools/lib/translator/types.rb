@@ -48,23 +48,34 @@ module Translator
 
     # An enumeration of symbols (`type kind = :a | :b`): a C enum whose
     # constants are `prefix` and the names of the symbols in capitals.
-    Enum = Data.define(:name, :c, :prefix, :symbols, :doc) do
+    # `stem` begins the C names of the types made of it (its arrays); an enum
+    # of C (`extern`, of the prelude) is not declared again.
+    Enum = Data.define(:name, :c, :stem, :prefix, :symbols, :doc, :extern) do
       def to_s = name.to_s
       def constant(symbol) = "#{prefix}_#{symbol.to_s.upcase}"
     end
 
     # A tuple (`type range = [u32, u32]`), an Array in Ruby: a C struct whose
     # fields are named by the annotation `%a{fields: ...}`.
-    Tuple = Data.define(:name, :c, :fields, :types, :doc) do
+    Tuple = Data.define(:name, :c, :stem, :fields, :types, :doc) do
       def to_s = name.to_s
       def field_type(name) = types[fields.index(name)]
     end
 
     # A Struct of Ruby (`Struct.new(:a, :b)` with the types of its members):
-    # a C struct. `docs` are the comments of the members.
-    Record = Data.define(:name, :c, :fields, :types, :docs, :doc) do
+    # a C struct. `docs` are the comments of the members. A struct of C
+    # (`extern`, of the prelude) is a Data of Ruby, whose fields are not
+    # written (`with` makes another).
+    Record = Data.define(:name, :c, :stem, :fields, :types, :docs, :doc, :extern) do
       def to_s = name.to_s
       def field_type(name) = types[fields.index(name)]
+    end
+
+    # An object of C that a translated method only passes and calls the
+    # functions of the prelude on (an encoding): `c` is the C type of its
+    # values, a pointer.
+    Opaque = Data.define(:name, :c, :stem) do
+      def to_s = name.to_s
     end
 
     # An Array of Ruby: an array of the arena of the compiler in C, which a
@@ -73,6 +84,26 @@ module Translator
       def to_s = "Array[#{elem}]"
       def c = "#{Types.c_stem(elem)}_array_t"
       def c_value = "#{c}*"
+    end
+
+    # A Hash of Ruby (`Hash[K, V]`): a hash table of the arena in C, whose
+    # entries are in the order they were added, as those of a Hash, and which
+    # a value of the type points to.
+    Map = Data.define(:key, :value) do
+      def to_s = "Hash[#{key}, #{value}]"
+      def c = "#{Types.c_stem(key)}_to_#{Types.c_stem(value).delete_prefix('ink_')}_map_t"
+      def c_value = "#{c}*"
+      def entry_c = c.sub(/_map_t\z/, '_map_entry_t')
+    end
+
+    # A Set of Ruby (`Set[T]`): a hash table of the arena whose entries are
+    # its members, in the order they were added.
+    Set = Data.define(:elem) do
+      def to_s = "Set[#{elem}]"
+      def key = elem
+      def c = "#{Types.c_stem(elem)}_set_t"
+      def c_value = "#{c}*"
+      def entry_c = Types.c_value(elem)
     end
 
     # An instance of a translated class: a C struct of its instance
@@ -88,14 +119,15 @@ module Translator
       case type
       when Int, Simple then "ink_#{type.name}"
       when Array then "#{c_stem(type.elem)}_array"
-      else type.c.delete_suffix('_t')
+      when Map, Set then type.c.delete_suffix('_t')
+      else type.stem
       end
     end
 
     # The C type of a value of `type` (a variable, a parameter, a field).
     def self.c_value(type)
       case type
-      when Array then type.c_value
+      when Array, Map, Set then type.c_value
       when Instance then "#{type.c}*"
       else type.c
       end
@@ -103,7 +135,7 @@ module Translator
 
     # Whether a value of `type` is a C pointer to an object of the arena
     # (shared as the Ruby object is), not a value that is copied.
-    def self.reference?(type) = type.is_a?(Array) || type.is_a?(Instance)
+    def self.reference?(type) = [Array, Map, Set, Instance].any? { type.is_a?(it) }
 
     # The zero value of `type` in C, for a variable declared before its
     # first assignment.
@@ -112,9 +144,26 @@ module Translator
       when Int then '0'
       when Simple then type == BOOL ? 'false' : '0'
       when Enum then type.constant(type.symbols.first)
-      when Array, Instance then 'NULL'
+      when Array, Map, Set, Instance, Opaque then 'NULL'
       else "(#{type.c}){0}"
       end
     end
+
+    # Whether the values of `type` are compared and hashed as the keys of a
+    # Hash or the members of a Set are, by their contents: integers, `bool`,
+    # enums, and the tuples, the Structs and the arrays of them.
+    def self.hashable?(type)
+      case type
+      when Int, Enum then true
+      when Simple then type == BOOL
+      when Tuple, Record then type.types.all? { hashable?(it) }
+      when Array then hashable?(type.elem)
+      else false
+      end
+    end
+
+    # Whether the values of `type` are compared by `==` of C (not by a
+    # function of their contents).
+    def self.scalar?(type) = type.is_a?(Int) || type.is_a?(Enum) || type == BOOL
   end
 end

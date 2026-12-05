@@ -1,0 +1,148 @@
+// The functions of the encoding that the translated parts of the compiler call
+// (`Naraku::Encoding` of tools/lib/translator/prelude.rbs): the case folding of
+// naraku/encoding.h, with the results in arrays in the arena of the compiler,
+// as the methods of the Ruby give them.
+
+#include <naraku/internal/compiler.h>
+#include <naraku/unfold_limit.h>
+
+#include <stdint.h>  // for SIZE_MAX
+#include <string.h>  // for memcpy
+
+// Makes an array of the `len` codes at `codes`.
+static nk_error_t
+codes_array(ink_compiler_t* compiler, const uint32_t* codes, size_t len, ink_u32_array_t** out_array) {
+  nk_error_t err = ink_u32_array_new(compiler, out_array);
+  if (err != NK_SUCCESS || len == 0) {
+    return err;
+  }
+  void* items = NULL;
+  err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(uint32_t));
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  memcpy(items, codes, len * sizeof(uint32_t));
+  (*out_array)->items = items;
+  (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+nk_error_t ink_encoding_fold(
+  ink_compiler_t* compiler,
+  const nk_encoding_t* self,
+  uint32_t code,
+  nk_case_fold_t case_fold,
+  nk_charset_mode_t mode,
+  ink_u32_array_t** out_result
+) {
+  // No codes for an invalid case folding, as `nk_encoding_fold` gives.
+  uint32_t folded[NK_MAX_FOLD_LEN];
+  size_t len = nk_encoding_fold(self, mode, case_fold, code, folded);
+  return codes_array(compiler, folded, len, out_result);
+}
+
+nk_error_t ink_encoding_unfold(
+  ink_compiler_t* compiler,
+  const nk_encoding_t* self,
+  ink_u32_array_t* codes,
+  nk_case_fold_t case_fold,
+  nk_charset_mode_t mode,
+  bool exact,
+  ink_encoding_unfold_item_array_t** out_result
+) {
+  if (codes->len < 1 || codes->len > NK_MAX_FOLD_LEN) {
+    return NK_ERR_INTERNAL_ERROR;
+  }
+
+  // The items fit in NK_MAX_UNFOLD_ITEMS; with more (another charset), the
+  // total that unfold returns gives the room to ask again, in the arena.
+  size_t (*unfold)(
+    const nk_encoding_t*,
+    nk_charset_mode_t,
+    nk_case_fold_t,
+    const uint32_t*,
+    size_t,
+    nk_unfold_item_t*,
+    size_t
+  ) = exact ? nk_encoding_unfold_exact : nk_encoding_unfold;
+  nk_unfold_item_t buf[NK_MAX_UNFOLD_ITEMS];
+  nk_unfold_item_t* items = buf;
+  size_t count = unfold(self, mode, case_fold, codes->items, codes->len, items, NK_MAX_UNFOLD_ITEMS);
+  if (count > NK_MAX_UNFOLD_ITEMS) {
+    if (count > SIZE_MAX / sizeof(nk_unfold_item_t)) {
+      return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    }
+    void* room;
+    nk_error_t err = ink_compiler_alloc(compiler, count * sizeof(nk_unfold_item_t), &room);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    items = room;
+    count = unfold(self, mode, case_fold, codes->items, codes->len, items, count);
+  }
+
+  nk_error_t err = ink_encoding_unfold_item_array_new(compiler, out_result);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  for (size_t i = 0; i < count; i++) {
+    ink_encoding_unfold_item_t item = {.folded_len = items[i].folded_len, .code = items[i].code};
+    err = ink_encoding_unfold_item_array_push(compiler, *out_result, item);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  return NK_SUCCESS;
+}
+
+nk_error_t ink_encoding_fold_classes(
+  ink_compiler_t* compiler,
+  const nk_encoding_t* self,
+  nk_case_fold_t case_fold,
+  nk_charset_mode_t mode,
+  ink_encoding_fold_class_array_t** out_result
+) {
+  if (!nk_case_fold_valid(case_fold)) {
+    return NK_ERR_INVALID_CASE_FOLD;
+  }
+
+  // The classes are written to a room in the arena (as large as the arrays
+  // made of them), and read from it.
+  size_t size = nk_encoding_fold_classes(self, mode, case_fold, NULL, 0);
+  if (size > SIZE_MAX / sizeof(uint32_t)) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  void* room = NULL;
+  nk_error_t err = NK_SUCCESS;
+  if (size > 0) {
+    err = ink_compiler_alloc(compiler, size * sizeof(uint32_t), &room);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    nk_encoding_fold_classes(self, mode, case_fold, room, size);
+  }
+
+  err = ink_encoding_fold_class_array_new(compiler, out_result);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  const uint32_t* data = room;
+  for (size_t i = 0; i < size;) {
+    ink_encoding_fold_class_t fold_class;
+    err = codes_array(compiler, &data[i + 1], data[i], &fold_class.folded);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    i += 1 + (size_t)data[i];
+    err = codes_array(compiler, &data[i + 1], data[i], &fold_class.codes);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    i += 1 + (size_t)data[i];
+    err = ink_encoding_fold_class_array_push(compiler, *out_result, fold_class);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  return NK_SUCCESS;
+}

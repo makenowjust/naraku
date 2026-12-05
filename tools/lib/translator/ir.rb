@@ -82,8 +82,10 @@ module Translator
     # `case subject when a then x ... else y end` as a value: `arms` are
     # `[values, expression]`.
     CaseValue = Data.define(:subject, :arms, :else_value, :type, :node)
-    # A call of a translated method (`callee`); `receiver` is `self` of an instance
-    # method (nil for `self` of the caller).
+    # A call of a translated method or of a function of the prelude
+    # (`callee`); `receiver` is `self` of an instance method (nil for `self`
+    # of the caller). The arguments of a function of the prelude are the
+    # positional ones and then the keywords.
     Call = Data.define(:callee, :receiver, :args, :node) do
       def type = callee.return_type
       def range = type.range
@@ -124,6 +126,24 @@ module Translator
     BsearchIndex = Data.define(:array, :block, :fallback, :range, :node) do
       def type = Types::USIZE
     end
+    # `[a, b]` of an Array: a new array of the values.
+    ArrayLiteral = Data.define(:type, :elements, :node)
+    # `{}` of a Hash, `Set.new` of a Set (`type`).
+    NewMap = Data.define(:type, :node)
+    # `map.key?(key)`, `set.include?(key)`.
+    MapHas = Data.define(:map, :key, :node) do
+      def type = Types::BOOL
+    end
+    # `map[key] ||= value`: the value of `key` in the map, or else `value`,
+    # which is set for it.
+    MapCache = Data.define(:map, :key, :value, :node) do
+      def type = map.type.value
+    end
+    # `record.with(name: value, ...)` of a Data: `values` are `[name,
+    # value]`.
+    With = Data.define(:base, :values, :node) do
+      def type = base.type
+    end
 
     # A block that is a C function of its own, which a function of the
     # runtime calls on the elements of an array (`compiler_runtime.h`):
@@ -159,6 +179,12 @@ module Translator
     # `a, b = x, y`: the values are taken before the targets are written.
     MultiAssign = Data.define(:targets, :values, :node)
     Push = Data.define(:array, :value, :node)
+    # `map[key] = value`.
+    MapPut = Data.define(:map, :key, :value, :node)
+    # `set << item`, `set.add(item)`.
+    SetAdd = Data.define(:set, :item, :node)
+    # `set.merge(array)`: each element of the array added.
+    SetMerge = Data.define(:set, :array, :node)
     # `array.sort_by! { |x| key }`.
     SortInPlace = Data.define(:array, :block, :node)
     # A call whose value is not used.

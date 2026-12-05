@@ -180,6 +180,114 @@ class TranslatorTest < Minitest::Test
     C
   end
 
+  def test_hashes_and_sets
+    header, c = translate(<<~RUBY)
+      #: (Array[code_range] ranges) -> Hash[u32, Array[u32]]
+      def lasts_by_first(ranges)
+        result = {} #: Hash[u32, Array[u32]]
+        seen = Set.new #: Set[u32]
+        ranges.each do |first, last|
+          next if seen.include?(last)
+
+          seen << last
+          lasts = result[first] ||= []
+          lasts << last
+        end
+        seen.merge(result.key?(0) ? [1, 2] : [])
+        result
+      end
+
+      #: (Hash[code_range, u32] counts, u32 code) -> void
+      def count_once(counts, code)
+        counts[[code, code]] ||= 1
+      end
+    RUBY
+    assert_includes header, <<~C
+      typedef struct {
+        ink_u32_to_u32_array_map_entry_t* entries;
+        size_t len;
+        size_t cap;
+        ink_compiler_slots_t slots;
+      } ink_u32_to_u32_array_map_t;
+    C
+    assert_includes header, "static inline uint64_t ink_u32_key_hash(const void* key) {\n  " \
+                            "return ink_compiler_hash_mix(0, (uint64_t)*(uint32_t const*)key);\n}"
+    assert_includes header, 'static inline nk_error_t ink_u32_set_add(ink_compiler_t* compiler, ink_u32_set_t* set, uint32_t item) {'
+    assert_includes c, "if (ink_u32_set_include(seen, last)) {\n      continue;\n    }"
+    assert_includes c, <<~C
+      size_t index = ink_u32_to_u32_array_map_index(result, first);
+          if (index < result->len) {
+            lasts = result->entries[index].value;
+          } else {
+            err = ink_u32_array_new(compiler, &lasts);
+            if (err != NK_SUCCESS) {
+              return err;
+            }
+            err = ink_u32_to_u32_array_map_put(compiler, result, first, lasts);
+    C
+    assert_includes c, "for (size_t i = 0; i < value->len; i++) {\n    err = ink_u32_set_add(compiler, seen, value->items[i]);"
+    # A key of a tuple, compared by its fields; `||=` as a statement.
+    assert_includes header, <<~C
+      static inline bool ink_code_range_equal(ink_code_range_t left, ink_code_range_t right) {
+        return left.first == right.first && left.last == right.last;
+      }
+    C
+    assert_includes c, <<~C
+      ink_code_range_t key = (ink_code_range_t){.first = code, .last = code};
+        size_t index = ink_code_range_to_u32_map_index(counts, key);
+        if (index == counts->len) {
+          err = ink_code_range_to_u32_map_put(compiler, counts, key, 1);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
+        }
+        return NK_SUCCESS;
+    C
+  end
+
+  def test_types_and_functions_of_the_prelude
+    header, c = translate(<<~RUBY)
+      #: (Encoding enc, CaseFold case_fold, Array[u32] codes) -> Array[u32]
+      def simple_fold(enc, case_fold, codes)
+        return codes.freeze if codes.size > Encoding::MAX_FOLD_LEN
+
+        folded = enc.fold(codes[0], case_fold.with(mode: :simple), mode: :compat)
+        folded == codes ? [codes[0], codes[0]] : folded
+      end
+    RUBY
+    assert_includes header, 'typedef char ink_encoding_max_fold_len_check_t[NK_MAX_FOLD_LEN == 3 ? 1 : -1];'
+    assert_includes header, <<~C
+      nk_error_t ink_encoding_fold(
+        ink_compiler_t* compiler,
+        const nk_encoding_t* self,
+        uint32_t code,
+        nk_case_fold_t case_fold,
+        nk_charset_mode_t mode,
+        ink_u32_array_t** out_result
+      );
+    C
+    refute_includes header, '} nk_case_fold_t;'
+    assert_includes c, "if (codes->len > NK_MAX_FOLD_LEN) {\n    *out_result = codes;"
+    assert_includes c, <<~C
+      err = ink_encoding_fold(
+          compiler,
+          enc,
+          codes->items[0],
+          (nk_case_fold_t){.mode = NK_CASE_FOLD_MODE_SIMPLE, .locale = case_fold.locale},
+          NK_CHARSET_COMPAT,
+          &folded
+        );
+    C
+    assert_includes c, <<~C
+      if (ink_u32_array_equal(folded, codes)) {
+          err = ink_u32_array_new(compiler, out_result);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
+          err = ink_u32_array_push(compiler, *out_result, codes->items[0]);
+    C
+  end
+
   def test_raise_of_a_pattern_error
     _, c = translate(<<~RUBY)
       #: (usize offset) -> void
@@ -245,13 +353,19 @@ class TranslatorTest < Minitest::Test
       "def f(a) = a\n" => [1, 'the method f needs its type'],
       "#: (Array[u32] a) -> void\ndef f(a)\n  x = 0\nend\n" => [3, 'the type of x is not known'],
       "#: (string s) -> void\ndef f(s) = nil\n" => [2, 'unknown type: string'],
-      "#: () -> Array[u32]\ndef f = [1, 2]\n" => [2, 'an array literal of the subset is empty'],
+      "#: (Array[u32] a) -> Array[u32]\ndef f(a) = [1, *a]\n" => [2, 'a splat is out of the subset'],
+      "#: () -> Hash[u32, u32]\ndef f = { 1 => 2 }\n" => [2, 'a hash literal of the subset is empty'],
+      "#: (Hash[u32, bool] h) -> bool\ndef f(h) = h[1] ||= true\n" => [2, '||= of a Hash of bool'],
+      "#: (Hash[Set[u32], u32] h) -> void\ndef f(h)\nend\n" => [2, 'the keys of Hash[Set[u32], u32] are not compared'],
+      "#: (Encoding enc, CaseFold case_fold) -> void\ndef f(enc, case_fold)\n  " \
+      "enc.unfold([0x61], case_fold, exact: true, mode: :compat)\nend\n" =>
+        [3, 'takes the keywords mode:, exact: in this order'],
       "#: () -> u32\ndef f = nil\n" => [2, 'an expression out of the subset: nil_node'],
       "#: (i64 x, usize y) -> bool\ndef f(x, y) = x < y\n" => [2, 'i64 that may be negative is compared with usize'],
       "#: (i64 x) -> i64\ndef f(x) = x / 2\n" => [2, '/ of the subset is of a value that is not negative'],
       "#: (u32 x) -> u8\ndef f(x) = 300\n" => [2, '300 is out of u8'],
       "#: (Array[u32] a) -> void\ndef f(a)\n  a.sort!\nend\n" => [3, 'a method of an array out of the subset: sort!'],
-      "#: () -> void\ndef f\n  x = {} #: u32\nend\n" => [3, 'an expression out of the subset: hash_node'],
+      "#: () -> void\ndef f\n  x = {} #: u32\nend\n" => [3, 'a hash literal needs its type from where it goes (u32)'],
       "#: (u32 x) -> u32\ndef f(x) = x.zero? ? 0 : g(x - 1)\n#: (u32 x) -> u32\ndef g(x) = f(x)\n" =>
         [4, 'a recursion: Naraku::Compiler::Sample.g calls Naraku::Compiler::Sample.f'],
       "#: (Array[u32] a) -> usize\ndef f(a)\n  a.bsearch_index { it > 1 }\nend\n" => [3, 'bsearch_index gives nil'],

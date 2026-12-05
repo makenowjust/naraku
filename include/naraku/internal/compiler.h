@@ -17,6 +17,35 @@
  */
 #define INK_CODE_RANGES_MAX_CODE UINT32_C(0xFFFFFFFF)
 
+// NK_MAX_FOLD_LEN is 3 (tools/lib/translator/prelude.rbs).
+typedef char ink_encoding_max_fold_len_check_t[NK_MAX_FOLD_LEN == 3 ? 1 : -1];
+
+/**
+ * A code that folds to the first `folded_len` codes of a sequence.
+ */
+typedef struct {
+  size_t folded_len;
+  uint32_t code;
+} ink_encoding_unfold_item_t;
+
+/**
+ * An array of `uint32_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  uint32_t* items;
+  size_t len;
+  size_t cap;
+} ink_u32_array_t;
+
+/**
+ * The codes that fold to `folded` (but `folded[0]` when `folded` is one
+ * code).
+ */
+typedef struct {
+  ink_u32_array_t* folded;
+  ink_u32_array_t* codes;
+} ink_encoding_fold_class_t;
+
 /**
  * A range of codes, from the first code to the last.
  */
@@ -79,15 +108,6 @@ typedef struct {
 } ink_class_set_node_t;
 
 /**
- * An array of `uint32_t` (an Array of Ruby), in the arena of the compiler.
- */
-typedef struct {
-  uint32_t* items;
-  size_t len;
-  size_t cap;
-} ink_u32_array_t;
-
-/**
  * A key (the case folding of a character or a sequence under `i`, or
  * the character or the sequence itself), with the characters whose key
  * it is.
@@ -143,6 +163,24 @@ typedef struct {
 } ink_code_range_array_array_t;
 
 /**
+ * An array of `ink_encoding_unfold_item_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_encoding_unfold_item_t* items;
+  size_t len;
+  size_t cap;
+} ink_encoding_unfold_item_array_t;
+
+/**
+ * An array of `ink_encoding_fold_class_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_encoding_fold_class_t* items;
+  size_t len;
+  size_t cap;
+} ink_encoding_fold_class_array_t;
+
+/**
  * A set of characters and sequences of characters under `(*class_sets)`:
  * a character class, or a property (`\p{...}`, `\P{...}`, also of
  * strings, as `\p{RGI_Emoji}`) out of a class.
@@ -187,6 +225,36 @@ static inline uint32_t ink_max_u32(uint32_t a, uint32_t b) {
  */
 static inline uint32_t ink_min_u32(uint32_t a, uint32_t b) {
   return a < b ? a : b;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_u32_array_new(ink_compiler_t* compiler, ink_u32_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u32_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_u32_array_t*)array;
+  **out_array = (ink_u32_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_u32_array_push(ink_compiler_t* compiler, ink_u32_array_t* array, uint32_t item) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(uint32_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (uint32_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
 }
 
 /**
@@ -359,36 +427,6 @@ static inline nk_error_t ink_usize_array_sort(
   void* context
 ) {
   return ink_compiler_sort(compiler, array->items, array->len, sizeof(size_t), compare, context);
-}
-
-/**
- * Makes an empty array (`[]`).
- */
-static inline nk_error_t ink_u32_array_new(ink_compiler_t* compiler, ink_u32_array_t** out_array) {
-  void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u32_array_t), &array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_array = (ink_u32_array_t*)array;
-  **out_array = (ink_u32_array_t){NULL, 0, 0};
-  return NK_SUCCESS;
-}
-
-/**
- * Adds `item` at the end of `array` (`array << item`).
- */
-static inline nk_error_t ink_u32_array_push(ink_compiler_t* compiler, ink_u32_array_t* array, uint32_t item) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(uint32_t));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    array->items = (uint32_t*)items;
-  }
-  array->items[array->len++] = item;
-  return NK_SUCCESS;
 }
 
 /**
@@ -601,6 +639,117 @@ static inline nk_error_t ink_code_range_array_array_new_filled(
   (*out_array)->len = len;
   return NK_SUCCESS;
 }
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_encoding_unfold_item_array_new(ink_compiler_t* compiler, ink_encoding_unfold_item_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_encoding_unfold_item_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_encoding_unfold_item_array_t*)array;
+  **out_array = (ink_encoding_unfold_item_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_encoding_unfold_item_array_push(
+  ink_compiler_t* compiler,
+  ink_encoding_unfold_item_array_t* array,
+  ink_encoding_unfold_item_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_encoding_unfold_item_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_encoding_unfold_item_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_encoding_fold_class_array_new(ink_compiler_t* compiler, ink_encoding_fold_class_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_encoding_fold_class_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_encoding_fold_class_array_t*)array;
+  **out_array = (ink_encoding_fold_class_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_encoding_fold_class_array_push(
+  ink_compiler_t* compiler,
+  ink_encoding_fold_class_array_t* array,
+  ink_encoding_fold_class_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_encoding_fold_class_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_encoding_fold_class_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * The case folding of `code` (`nk_encoding_fold`).
+ */
+nk_error_t ink_encoding_fold(
+  ink_compiler_t* compiler,
+  const nk_encoding_t* self,
+  uint32_t code,
+  nk_case_fold_t case_fold,
+  nk_charset_mode_t mode,
+  ink_u32_array_t** out_result
+);
+
+/**
+ * The codes, but `codes[0]`, that fold to a part of `codes` from its
+ * beginning (`nk_encoding_unfold`), or to all of them if `exact`
+ * (`nk_encoding_unfold_exact`).
+ */
+nk_error_t ink_encoding_unfold(
+  ink_compiler_t* compiler,
+  const nk_encoding_t* self,
+  ink_u32_array_t* codes,
+  nk_case_fold_t case_fold,
+  nk_charset_mode_t mode,
+  bool exact,
+  ink_encoding_unfold_item_array_t** out_result
+);
+
+/**
+ * The classes of the codes by their case foldings
+ * (`nk_encoding_fold_classes`).
+ */
+nk_error_t ink_encoding_fold_classes(
+  ink_compiler_t* compiler,
+  const nk_encoding_t* self,
+  nk_case_fold_t case_fold,
+  nk_charset_mode_t mode,
+  ink_encoding_fold_class_array_t** out_result
+);
 
 /**
  * Sorts and merges any ranges.

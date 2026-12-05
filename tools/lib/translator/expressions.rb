@@ -78,9 +78,32 @@ module Translator
       when Prism::IfNode then choice(node, expected)
       when Prism::CaseNode then case_value(node, expected)
       when Prism::ArrayNode then array_literal(node, expected)
+      when Prism::HashNode
+        raise error(node, "a hash literal needs its type from where it goes (#{expected || 'unknown'})") unless expected.is_a?(Types::Map)
+        raise error(node, 'a hash literal of the subset is empty ({}); set the values') unless node.elements.empty?
+
+        IR::NewMap.new(expected, node)
+      when Prism::IndexOrWriteNode then map_cache(node)
+      # The value of `name:` (a keyword of the same name as a local).
+      when Prism::ImplicitNode then expression(node.value, expected)
       when Prism::CallNode then call(node, expected)
       else raise error(node, "an expression out of the subset: #{node.type}")
       end
+    end
+
+    # `map[key] ||= value`: the value of a Hash that it has or else sets. It
+    # tells a value from none, not a false one: the values are not `bool`.
+    def map_cache(node)
+      raise error(node, '&. is out of the subset') if node.safe_navigation?
+
+      map = expression(node.receiver)
+      raise error(node, "||= of an index is of a Hash, not #{map.type}") unless map.type.is_a?(Types::Map)
+      raise error(node, "||= of a Hash of #{map.type.value} (false is a value)") if map.type.value == Types::BOOL
+
+      args = node.arguments&.arguments || []
+      raise error(node, 'an index of the subset is one value') unless args.size == 1
+
+      IR::MapCache.new(map, value(args[0], map.type.key), value(node.value, map.type.value), node)
     end
 
     def symbol(node, expected)
@@ -143,9 +166,10 @@ module Translator
     def array_literal(node, expected)
       case expected
       when Types::Array
-        raise error(node, 'an array literal of the subset is empty ([]); push the elements') unless node.elements.empty?
+        return IR::NewArray.new(expected, node) if node.elements.empty?
+        raise error(node, 'a splat is out of the subset') if node.elements.any?(Prism::SplatNode)
 
-        IR::NewArray.new(expected, node)
+        IR::ArrayLiteral.new(expected, node.elements.map { value(it, expected.elem) }, node)
       when Types::Tuple
         raise error(node, "a tuple #{expected} has #{expected.fields.size} values") unless node.elements.size == expected.fields.size
 
@@ -169,7 +193,17 @@ module Translator
       return min_max(node, args, expected) if %i[max min].include?(name) && node.receiver.is_a?(Prism::ArrayNode)
       return constant_call(node, args, expected) if node.receiver.is_a?(Prism::ConstantReadNode) || node.receiver.is_a?(Prism::ConstantPathNode)
 
-      receiver = expression(node.receiver)
+      # `freeze` keeps the Ruby from changing a value that it shares; C does
+      # not, and the value is the same.
+      if name == :freeze
+        raise error(node, 'freeze takes no arguments') unless args.empty?
+
+        return expression(node.receiver, expected)
+      end
+
+      # The left of `+` of arrays is of the type of the sum (an array literal
+      # takes it).
+      receiver = expression(node.receiver, name == :+ && expected.is_a?(Types::Array) ? expected : nil)
       return negate(receiver, node) if name == :-@
 
       if name == :+ && receiver.type.is_a?(Types::Array)
@@ -195,6 +229,14 @@ module Translator
     def receiver_call(receiver, name, args, node)
       case receiver.type
       when Types::Array then array_call(receiver, name, args, node)
+      when Types::Map, Types::Set then map_call(receiver, name, args, node)
+      when Types::Opaque then extern_call(receiver, name, args, node)
+      when Types::Record
+        return record_with(receiver, args, node) if name == :with && receiver.type.extern
+
+        raise error(node, "#{receiver.type} has no member #{name}") unless args.empty? && receiver.type.fields.include?(name)
+
+        IR::Member.new(receiver, name, node)
       when Types::Tuple
         # `first` and `last` of a tuple are its first and last values, as of
         # an Array.
@@ -204,10 +246,6 @@ module Translator
         raise error(node, "a tuple is read by a literal index: #{name}") unless name == :[] && args.size == 1
 
         IR::Member.new(receiver, tuple_field(receiver.type, args[0]), node)
-      when Types::Record
-        raise error(node, "#{receiver.type} has no member #{name}") unless args.empty? && receiver.type.fields.include?(name)
-
-        IR::Member.new(receiver, name, node)
       when Types::Int, Types::Literal
         test = INT_TESTS[name] or raise error(node, "a method of an integer out of the subset: #{name}")
         raise error(node, "#{name} takes no arguments") unless args.empty?
@@ -215,6 +253,68 @@ module Translator
         IR::IntTest.new(test, coerce_int(receiver, node), node)
       else raise error(node, "a method of #{receiver.type} out of the subset: #{name}")
       end
+    end
+
+    # The methods of a Hash or a Set that read it.
+    def map_call(map, name, args, node)
+      no_args = -> { raise error(node, "#{name} takes no arguments") unless args.empty? }
+      case [name, map.type]
+      in [:size | :length, _]
+        no_args.call
+        IR::ArraySize.new(map, node)
+      in [:empty?, _]
+        no_args.call
+        IR::ArrayEmpty.new(map, node)
+      in [:key?, Types::Map] | [:include?, Types::Set]
+        raise error(node, "#{name} takes a value") unless args.size == 1
+
+        IR::MapHas.new(map, value(args[0], map.type.key), node)
+      else raise error(node, "a method of #{map.type} out of the subset: #{name}")
+      end
+    end
+
+    # The positional arguments and the keywords (by their names) of a call.
+    def split_keywords(args, node)
+      return [args, {}] unless args.last.is_a?(Prism::KeywordHashNode)
+
+      keywords = args.last.elements.to_h do |assoc|
+        raise error(node, 'a keyword of the subset is name: value') unless assoc.is_a?(Prism::AssocNode) && assoc.key.is_a?(Prism::SymbolNode)
+
+        [assoc.key.unescaped.to_sym, assoc.value]
+      end
+      [args[...-1], keywords]
+    end
+
+    # A call of a function of the prelude on a value of C. The keywords are
+    # given in the order of the declaration (that of the parameters of C), so
+    # that the arguments of C are in the order of the Ruby.
+    def extern_call(receiver, name, args, node)
+      ns = @program.namespaces.fetch(receiver.type.name)
+      method = ns.methods[name] or raise error(node, "unknown method #{ns.name}##{name} (of the prelude)")
+
+      positional, keywords = split_keywords(args, node)
+      count = method.params.size - method.keywords.size
+      raise error(node, "#{ns.name}##{name} takes #{count} arguments, not #{positional.size}") unless positional.size == count
+      unless keywords.keys == method.keywords
+        raise error(node, "#{ns.name}##{name} takes the keywords #{method.keywords.map { "#{it}:" }.join(', ')} in this order")
+      end
+
+      values = [*positional, *keywords.values].zip(method.params).map { |arg, (_, type)| value(arg, type) }
+      IR::Call.new(method, receiver, values, node)
+    end
+
+    # `record.with(name: value, ...)` of a Data: another one, with the values
+    # of the names.
+    def record_with(record, args, node)
+      positional, keywords = split_keywords(args, node)
+      raise error(node, 'with takes the fields as keywords') unless positional.empty? && !keywords.empty?
+
+      values = keywords.map do |field, arg|
+        raise error(node, "#{record.type} has no member #{field}") unless record.type.fields.include?(field)
+
+        [field, value(arg, record.type.field_type(field))]
+      end
+      IR::With.new(record, values, node)
     end
 
     # The type that a symbol operand takes from the other operand.
@@ -259,6 +359,12 @@ module Translator
         raise error(node, 'the elements of Array.new need their type') if fill.type.is_a?(Types::Literal) && !expected
 
         return IR::FilledArray.new(type, value(args[0], Types::USIZE), coerce(fill, type.elem, node), node)
+      end
+      if names == %w[Set] && node.name == :new
+        raise error(node, "Set.new needs its type from where it goes (#{expected || 'unknown'})") unless expected.is_a?(Types::Set)
+        raise error(node, 'Set.new of the subset takes no arguments; add the members') unless args.empty?
+
+        return IR::NewMap.new(expected, node)
       end
       if node.name == :new && (record = @program.lookup(names, @ns, :records))
         raise error(node, "#{record} takes #{record.fields.size} values") unless args.size == record.fields.size
@@ -522,7 +628,10 @@ module Translator
 
         comparable!(left, right, node)
       elsif %i[== !=].include?(op)
-        raise error(node, "#{op} of #{lt} and #{rt}") unless lt == rt && (lt.is_a?(Types::Enum) || lt == Types::BOOL)
+        # Two arrays are equal if their elements are, as the keys of a Hash
+        # are compared.
+        comparable = lt.is_a?(Types::Enum) || lt == Types::BOOL || (lt.is_a?(Types::Array) && Types.hashable?(lt))
+        raise error(node, "#{op} of #{lt} and #{rt}") unless lt == rt && comparable
       else
         raise error(node, "#{op} of #{lt} and #{rt}")
       end

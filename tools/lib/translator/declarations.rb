@@ -104,12 +104,20 @@ module Translator
       @doc = []
     end
 
+    # The type of the values of a class of the prelude (`Types::Opaque` or an
+    # extern `Types::Record`), or nil for a translated module or class.
+    attr_accessor :extern_type
+
     def name = names.join('::')
     def class? = kind == :class
 
     # The part of the C names of its declarations (`ink_class_set`): `ink`
-    # and the names below `Naraku::Compiler`, in snake case.
-    def c_prefix = ['ink', *names.drop(Program::ROOT.size).map { Translator.snake(it) }].join('_')
+    # and the names below `Naraku::Compiler` (or below `Naraku`, for the
+    # classes of the prelude), in snake case.
+    def c_prefix
+      below = names.first(Program::ROOT.size) == Program::ROOT ? names.drop(Program::ROOT.size) : names.drop(1)
+      ['ink', *below.map { Translator.snake(it) }].join('_')
+    end
 
     # The C struct of the instance variables of a class.
     def c_struct = "#{c_prefix}_t"
@@ -132,20 +140,29 @@ module Translator
     def c = "#{namespace.c_prefix.upcase}_#{name}"
   end
 
+  # A constant of the prelude: a macro of C (`c`) of the integer `value`
+  # (its type in the RBS), whose type is the narrowest that has it.
+  ExternConstant = Data.define(:name, :namespace, :type, :value, :c, :doc)
+
   # An instance variable of a translated class (a field of its C struct).
   Field = Data.define(:name, :type, :doc, :line)
 
   # A method of a translated module or class: `kind` is `:module` (of
   # `module_function`), `:singleton` (`def self.x`) or `:instance`.
+  #
+  # A method of a class of the prelude (`extern`) is a function of C written
+  # by hand, which takes the receiver as `self`: its parameters are the
+  # positional ones and then the keywords (`keywords`, their names), and it
+  # may fail if it is declared `%a{fallible}`.
   class MethodDecl
-    attr_reader :name, :namespace, :kind, :params, :return_type, :node, :file, :doc
+    attr_reader :name, :namespace, :kind, :params, :return_type, :node, :file, :doc, :keywords
     # `fallible`: whether it may fail (`Checker#mark_calls`); `uses_self`:
     # whether an instance method reads or writes its instance variables,
     # also by the methods it calls (otherwise its C function takes no
     # `self`).
     attr_accessor :private, :fallible, :uses_self
 
-    def initialize(name:, namespace:, kind:, params:, return_type:, node:, file:, doc:, private:)
+    def initialize(name:, namespace:, kind:, params:, return_type:, node:, file:, doc:, private:, keywords: nil)
       @name = name
       @namespace = namespace
       @kind = kind
@@ -155,12 +172,14 @@ module Translator
       @file = file
       @doc = doc
       @private = private
+      @keywords = keywords
       @fallible = false
       @uses_self = false
     end
 
     def instance? = kind == :instance
     def initializer? = instance? && name == :initialize
+    def extern? = !keywords.nil?
 
     def c_name
       base = initializer? ? 'init' : Translator.snake(name.to_s.delete_suffix('?').delete_suffix('!'))
@@ -173,6 +192,9 @@ module Translator
   # A declaration that the translator skips (`@rbs skip`): Ruby only.
   Skipped = Data.define(:name, :namespace, :node)
 
+  # The prelude, as the file of the errors in it.
+  PreludeFile = Data.define(:path)
+
   def self.snake(name) = name.gsub(/([a-z\d])([A-Z])/, '\1_\2').gsub(/([A-Z]+)([A-Z][a-z])/, '\1_\2').downcase
 
   # The declarations of the translated files: the namespaces, with their
@@ -183,6 +205,7 @@ module Translator
     ROOT = %w[Naraku Compiler].freeze
 
     PRELUDE = File.expand_path('prelude.rbs', __dir__)
+    PRELUDE_FILE = PreludeFile.new(path: 'tools/lib/translator/prelude.rbs')
 
     # Whether `module_function` and `private` are in effect in the body of a
     # module or a class.
@@ -196,12 +219,15 @@ module Translator
       @top = Namespace.new([], nil)
       @top.kind = :module
       @namespaces = {}
-      @prelude = read_prelude
       @alias_types = {}
-      @files = paths.map { SourceFile.new(it, sources.fetch(it) { File.read(it) }) }
       # The types are resolved after all the files are read, as a type may
       # be declared after its use, or in another file.
       @pending = []
+      # The Hash and Set types, whose keys are checked when all the types are
+      # resolved: `[type, file, line]`.
+      @hashed = []
+      @prelude = read_prelude
+      @files = paths.map { SourceFile.new(it, sources.fetch(it) { File.read(it) }) }
       @files.each { read_file(it) }
       resolve_pending
     end
@@ -209,7 +235,9 @@ module Translator
     # The namespaces that have methods or declarations of their own.
     def each_namespace(&) = @namespaces.each_value(&)
 
-    def methods = @namespaces.values.flat_map { it.methods.values.grep(MethodDecl) }
+    # The translated methods, and the functions of the prelude.
+    def methods = all_methods.reject(&:extern?)
+    def extern_methods = all_methods.select(&:extern?)
 
     # The type of an RBS type written in `ns`.
     def resolve_type(type, ns, file, line)
@@ -217,14 +245,7 @@ module Translator
       when RBS::Types::Bases::Bool then Types::BOOL
       when RBS::Types::Bases::Void then Types::VOID
       when RBS::Types::Alias then resolve_alias(type.name, ns, file, line)
-      when RBS::Types::ClassInstance
-        if type.name.to_s == 'Array' && type.args.size == 1
-          Types::Array.new(resolve_type(type.args[0], ns, file, line))
-        elsif type.args.empty? && (record = lookup(type.name, ns, :records))
-          record
-        else
-          raise Error.new(file.path, line, "unknown type: #{type}")
-        end
+      when RBS::Types::ClassInstance then resolve_class(type, ns, file, line)
       else raise Error.new(file.path, line, "a type out of the subset: #{type}")
       end
     end
@@ -254,9 +275,129 @@ module Translator
 
     private
 
+    def all_methods = @namespaces.values.flat_map { it.methods.values.grep(MethodDecl) }
+
+    # An Array, a Hash or a Set, a Struct, or a class of the prelude.
+    def resolve_class(type, ns, file, line)
+      args = type.args.map { resolve_type(it, ns, file, line) }
+      case [type.name.to_s, args.size]
+      in ['Array', 1] then Types::Array.new(args[0])
+      in ['Hash', 2] then Types::Map.new(*args).tap { @hashed << [it, file, line] }
+      in ['Set', 1] then Types::Set.new(args[0]).tap { @hashed << [it, file, line] }
+      in [_, 0]
+        names = [*type.name.namespace.path.map(&:to_s), type.name.name.to_s]
+        lookup(type.name, ns, :records) || lookup_namespace(names, ns)&.extern_type or
+          raise Error.new(file.path, line, "unknown type: #{type}")
+      else raise Error.new(file.path, line, "unknown type: #{type}")
+      end
+    end
+
+    # The value of the annotation `%a{KEY: VALUE}` of an RBS declaration, or
+    # nil.
+    def annotation(decl, key)
+      decl.annotations.map(&:string).find { it.start_with?("#{key}:") }&.delete_prefix("#{key}:")&.strip
+    end
+
+    def rbs_doc(decl) = decl.comment&.string.to_s.lines(chomp: true)
+
+    # The prelude: the integer types of C at its top (returned by their
+    # names), and the declarations of the C that the translated methods use
+    # in `module Naraku`: the types of C (enums, structs, the encoding), and
+    # the functions written by hand on them (`src/compiler`).
     def read_prelude
       _, _, decls = RBS::Parser.parse_signature(File.read(PRELUDE))
-      decls.to_h { [it.name.name, it] }
+      ints = {}
+      decls.each do |decl|
+        case decl
+        when RBS::AST::Declarations::TypeAlias then ints[decl.name.name] = decl
+        else read_extern(decl, @top)
+        end
+      end
+      ints
+    end
+
+    # A module or a class of the prelude. A class is a type of C (`%a{c:
+    # TYPE}`): a pointer to an object (`Types::Opaque`), or a struct whose
+    # fields are its attributes (a Data of Ruby).
+    def read_extern(decl, parent)
+      file = PRELUDE_FILE
+      line = decl.location.start_line
+      unless decl.is_a?(RBS::AST::Declarations::Module) || decl.is_a?(RBS::AST::Declarations::Class)
+        raise Error.new(file.path, line, 'a declaration of the prelude is a type, a module or a class')
+      end
+
+      name = decl.name.name.to_s
+      ns = namespace([*parent.names, name], parent == @top ? nil : parent)
+      ns.kind = decl.is_a?(RBS::AST::Declarations::Class) ? :class : :module
+      extern_type(decl, ns, parent) if ns.class?
+      decl.members.each do |member|
+        case member
+        when RBS::AST::Declarations::TypeAlias then ns.aliases[member.name.name] = [ns, file, member, member.location.start_line]
+        when RBS::AST::Declarations::Constant then read_extern_constant(member, ns)
+        when RBS::AST::Members::MethodDefinition then read_extern_method(member, ns)
+        when RBS::AST::Members::AttrReader then nil
+        else read_extern(member, ns)
+        end
+      end
+    end
+
+    def extern_type(decl, ns, parent)
+      line = decl.location.start_line
+      c = annotation(decl, 'c') or raise Error.new(PRELUDE_FILE.path, line, "the class #{ns.name} needs its C type: %a{c: TYPE}")
+      return ns.extern_type = Types::Opaque.new(name: ns.name, c:, stem: ns.c_prefix) if c.end_with?('*')
+
+      readers = decl.members.grep(RBS::AST::Members::AttrReader)
+      record = Types::Record.new(name: ns.name, c:, stem: ns.c_prefix, fields: readers.map(&:name), types: [],
+                                 docs: readers.map { rbs_doc(it) }, doc: rbs_doc(decl), extern: true)
+      @pending << -> { readers.each { record.types << resolve_type(it.type, ns, PRELUDE_FILE, it.location.start_line) } }
+      parent.records[decl.name.name.to_s] = ns.extern_type = record
+    end
+
+    # A constant of the prelude: a macro of C of an integer, whose RBS type
+    # is its value (`MAX_FOLD_LEN: 3`).
+    def read_extern_constant(decl, ns)
+      line = decl.location.start_line
+      c = annotation(decl, 'c')
+      value = decl.type.is_a?(RBS::Types::Literal) && decl.type.literal
+      unless c && value.is_a?(Integer)
+        raise Error.new(PRELUDE_FILE.path, line, 'a constant of the prelude is a macro of an integer (%a{c: NAME}) ' \
+                                                 'whose type is its value')
+      end
+
+      name = decl.name.name.to_s
+      ns.constants[name] = ExternConstant.new(name:, namespace: ns, type: Types.int_for(value..value), value:, c:,
+                                              doc: rbs_doc(decl))
+    end
+
+    # A function of the prelude: an instance method of a class, whose
+    # parameters are positional and required, and then keywords, required.
+    def read_extern_method(decl, ns)
+      file = PRELUDE_FILE
+      line = decl.location.start_line
+      raise Error.new(file.path, line, "#{decl.name} of the prelude is of an instance of a class") unless ns.class? && decl.kind == :instance
+      raise Error.new(file.path, line, "#{decl.name} of the prelude has one type (no overloads)") unless decl.overloads.size == 1
+
+      function = decl.overloads[0].method_type.type
+      unless function.optional_positionals.empty? && function.rest_positionals.nil? && function.trailing_positionals.empty? &&
+             function.optional_keywords.empty? && function.rest_keywords.nil? && !decl.overloads[0].method_type.block
+        raise Error.new(file.path, line, "the parameters of #{decl.name} of the prelude are required, positional and keywords")
+      end
+
+      ns.methods[decl.name] = nil
+      @pending << lambda do
+        positionals = function.required_positionals.map do |param|
+          raise Error.new(file.path, line, "a parameter of #{decl.name} of the prelude needs its name") unless param.name
+
+          [param.name, resolve_type(param.type, ns, file, line)]
+        end
+        keywords = function.required_keywords.map { |key, param| [key, resolve_type(param.type, ns, file, line)] }
+        method = MethodDecl.new(name: decl.name, namespace: ns, kind: :instance, params: positionals + keywords,
+                                return_type: resolve_type(function.return_type, ns, file, line), node: nil, file:,
+                                doc: rbs_doc(decl), private: false, keywords: keywords.map(&:first))
+        method.fallible = decl.annotations.any? { it.string == 'fallible' }
+        method.uses_self = true
+        ns.methods[decl.name] = method
+      end
     end
 
     def resolve_alias(type_name, ns, file, line)
@@ -284,13 +425,20 @@ module Translator
 
           member.literal
         end
-        Types::Enum.new(name:, c: "#{c_base}_t", prefix: c_base.upcase, symbols:, doc:)
+        # An enum of C (of the prelude) has its type and the prefix of its
+        # constants.
+        if (c = annotation(rbs, 'c'))
+          prefix = annotation(rbs, 'prefix') or raise Error.new(file.path, line, "the enum #{name} of C needs the prefix of its constants: %a{prefix: NAME}")
+
+          return Types::Enum.new(name:, c:, stem: c_base, prefix:, symbols:, doc:, extern: true)
+        end
+        Types::Enum.new(name:, c: "#{c_base}_t", stem: c_base, prefix: c_base.upcase, symbols:, doc:, extern: false)
       when RBS::Types::Tuple
-        fields = rbs.annotations.map(&:string).grep(/\Afields:/).first&.delete_prefix('fields:')&.split
+        fields = annotation(rbs, 'fields')&.split
         raise Error.new(file.path, line, "a tuple needs the names of its fields: %a{fields: NAME...} (#{name})") unless fields&.size == type.types.size
 
         types = type.types.map { resolve_type(it, ns, file, line) }
-        Types::Tuple.new(name:, c: "#{c_base}_t", fields: fields.map(&:to_sym), types:, doc:)
+        Types::Tuple.new(name:, c: "#{c_base}_t", stem: c_base, fields: fields.map(&:to_sym), types:, doc:)
       else resolve_type(type, ns, file, line)
       end
     end
@@ -314,6 +462,9 @@ module Translator
           rbs, file = field.type
           field.with(type: resolve_type(rbs, ns, file, field.line))
         end
+      end
+      @hashed.each do |type, file, line|
+        raise Error.new(file.path, line, "the keys of #{type} are not compared by their contents in C") unless Types.hashable?(type.key)
       end
     end
 
@@ -401,8 +552,9 @@ module Translator
         types << rbs
         docs << (file.leading_block(member)&.then { file.doc_lines(it) } || [])
       end
-      record = Types::Record.new(name: "#{ns.name}::#{name}", c: "#{ns.c_prefix}_#{Translator.snake(name)}_t",
-                                 fields:, types: [], docs:, doc:)
+      stem = "#{ns.c_prefix}_#{Translator.snake(name)}"
+      record = Types::Record.new(name: "#{ns.name}::#{name}", c: "#{stem}_t", stem:, fields:, types: [], docs:, doc:,
+                                 extern: false)
       @pending << -> { types.each { record.types << resolve_type(it, ns, file, node.location.start_line) } }
       record
     end

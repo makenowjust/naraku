@@ -143,6 +143,7 @@ NARAKU_ENGINE_SOURCES = \
 	src/engine/vm.c
 
 NARAKU_COMPILER_SOURCES = \
+	src/compiler/encoding.c \
 	src/compiler/generated/class_set.c \
 	src/compiler/generated/code_ranges.c \
 	src/compiler/runtime.c

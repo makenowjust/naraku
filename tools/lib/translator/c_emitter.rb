@@ -81,19 +81,16 @@ module Translator
       ret, call = signature(method)
       out.function_head(method.private ? "static #{ret}" : ret, call, ' {')
       out.indented do
-        out.line('nk_error_t err;') if uses_err?(function)
-        block(function.body, @placement.root)
-        finish(function)
+        body = out.capture do
+          block(function.body, @placement.root)
+          finish(function)
+        end
+        # `err` is declared if a call that may fail keeps its error in it (not
+        # if it is returned at once).
+        out.line('nk_error_t err;') if body.any? { it.match?(/\berr (?:=|!=) /) }
+        out.add(body)
       end
       out.line('}')
-    end
-
-    def uses_err?(function)
-      found = false
-      IR.walk(function.body) do |ir|
-        found = true if fallible_ir?(ir)
-      end
-      found
     end
 
     # Whether the node calls a function that may fail (its error is kept in
@@ -101,7 +98,9 @@ module Translator
     def fallible_ir?(ir)
       case ir
       when IR::Call then ir.callee.fallible
-      when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Concat, IR::SortedCopy, IR::SortInPlace then true
+      when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Concat, IR::SortedCopy, IR::SortInPlace,
+           IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge
+        true
       else false
       end
     end
@@ -156,6 +155,15 @@ module Translator
         array = value(ir.array)
         item = value(ir.value)
         call_checked(Call.new(array_fn(ir.array.type, :push), [text('compiler'), array, item]))
+      when IR::MapPut
+        map = value(ir.map)
+        key = value(ir.key)
+        call_checked(Call.new(array_fn(ir.map.type, :put), [text('compiler'), map, key, value(ir.value)]))
+      when IR::SetAdd
+        set = value(ir.set)
+        call_checked(Call.new(array_fn(ir.set.type, :add), [text('compiler'), set, value(ir.item)]))
+      when IR::SetMerge then merge_into_set(ir)
+      when IR::MapCache then cache_into(nil, ir)
       when IR::Perform then perform(ir.call, tail: ir.equal?(@tail))
       when IR::SortInPlace
         array = value(ir.array)
@@ -255,7 +263,12 @@ module Translator
     # which may move).
     def into(lvalue, ir, declare: nil, direct: true)
       case ir
-      when IR::Call, IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy
+      when IR::MapCache, IR::ArrayLiteral
+        if declare || direct
+          @out.line("#{Types.c_value(declare)} #{lvalue};") if declare
+          return ir.is_a?(IR::MapCache) ? cache_into(lvalue, ir) : array_literal_into(lvalue, ir)
+        end
+      when IR::Call, IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy, IR::NewMap
         if fallible_ir?(ir)
           if !direct && !declare
             temp = hoist(ir)
@@ -325,7 +338,7 @@ module Translator
         args.concat(ir.args.map { value(it) })
         args << result if result
         Call.new(ir.callee.c_name, args)
-      when IR::NewArray then Call.new(array_fn(ir.type, :new), [text('compiler'), result])
+      when IR::NewArray, IR::NewMap then Call.new(array_fn(ir.type, :new), [text('compiler'), result])
       when IR::FilledArray then Call.new(array_fn(ir.type, :new_filled), [text('compiler'), value(ir.size), value(ir.value), result])
       when IR::DupArray then Call.new(array_fn(ir.type, :dup), [text('compiler'), value(ir.array), result])
       when IR::Concat then Call.new(array_fn(ir.type, :concat), [text('compiler'), value(ir.left), value(ir.right), result])
@@ -505,6 +518,16 @@ module Translator
       name
     end
 
+    # `set.merge(array)`: each element added in turn.
+    def merge_into_set(ir)
+      set = value(ir.set)
+      array = loop_array(ir.array)
+      index = fresh_index
+      @out.line("for (size_t #{index} = 0; #{index} < #{array}->len; #{index}++) {")
+      @out.indented { call_checked(Call.new(array_fn(ir.set.type, :add), [text('compiler'), set, text("#{array}->items[#{index}]")])) }
+      @out.line('}')
+    end
+
     def times_loop(ir)
       index = ir.index&.c_name || fresh_index
       @loop_indices.push(index)
@@ -544,7 +567,8 @@ module Translator
 
         return @out.statement('return ', value(ir.value), ';')
       end
-      if ir.value && fallible_ir?(ir.value) && !ir.value.is_a?(IR::SortedCopy)
+      if ir.value && fallible_ir?(ir.value) && !ir.value.is_a?(IR::SortedCopy) && !ir.value.is_a?(IR::MapCache) &&
+         !ir.value.is_a?(IR::ArrayLiteral)
         # The value of a call that may fail is the result of the function.
         return @out.statement('return ', fallible_call(ir.value, text('out_result')), ';')
       end

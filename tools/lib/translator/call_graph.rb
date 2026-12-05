@@ -10,7 +10,8 @@ module Translator
     module_function
 
     # Marks the methods that may fail (`fallible`: those that allocate, also
-    # to sort, raise, or call one that may fail), and the instance methods
+    # to sort or to add to a Hash or a Set, raise, or call one that may fail),
+    # and the instance methods
     # that use `self` (`uses_self`: those that read or write an instance
     # variable, or call one that uses it on `self`).
     def mark(functions)
@@ -22,7 +23,8 @@ module Translator
         IR.walk(function.body) do |ir|
           case ir
           when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::RaisePattern, IR::RaiseInternal,
-               IR::Concat, IR::SortedCopy, IR::SortInPlace
+               IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut,
+               IR::SetAdd, IR::SetMerge
             method.fallible = true
           when IR::FieldRef, IR::FieldTarget then method.uses_self = true
           when IR::Call then calls[method] << ir

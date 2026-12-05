@@ -54,7 +54,9 @@ module Translator
           fails =
             case inner
             when IR::Call then inner.callee.fallible
-            when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy then true
+            when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy, IR::ArrayLiteral, IR::NewMap,
+                 IR::MapCache
+              true
             else false
             end
           next unless fails
@@ -168,6 +170,7 @@ module Translator
       when Prism::IndexOperatorWriteNode
         target = index_target(node.receiver, node.arguments&.arguments || [], node)
         [IR::Assign.new(target, operator_value(element_of_target(target, node), node), node)]
+      when Prism::IndexOrWriteNode then [map_cache(node)]
       when Prism::MultiWriteNode then [multi_write(node)]
       when Prism::IfNode then [if_statement(node)]
       when Prism::UnlessNode
@@ -376,9 +379,15 @@ module Translator
         args = node.arguments.arguments
         raise error(node, 'an index of the subset is one value') unless args.size == 2
 
+        map = expression(node.receiver)
+        return [IR::MapPut.new(map, value(args[0], map.type.key), value(args[1], map.type.value), node)] if map.type.is_a?(Types::Map)
+
         target = index_target(node.receiver, args[0...1], node)
         return [IR::Assign.new(target, value(args[1], target.type), node)]
       end
+      set_op = operation_of_set(node)
+      return [set_op] if set_op
+
       if node.attribute_write? && node.receiver
         base = expression(node.receiver)
         raise error(node, "an attribute is written to a Struct, not #{base.type}") unless base.type.is_a?(Types::Record)
@@ -403,6 +412,21 @@ module Translator
       raise error(node, 'a value whose value is not used') unless call.is_a?(IR::Call)
 
       [IR::Perform.new(call, node)]
+    end
+
+    # `set << item`, `set.add(item)`, `set.merge(array)`, or nil if the node
+    # is not one.
+    def operation_of_set(node)
+      return nil unless %i[<< add merge].include?(node.name) && node.receiver && !node.block
+
+      set = expression(node.receiver)
+      return nil unless set.type.is_a?(Types::Set)
+
+      args = node.arguments&.arguments || []
+      raise error(node, "#{node.name} of a set takes one value") unless args.size == 1
+      return IR::SetMerge.new(set, value(args[0], Types::Array.new(set.type.elem)), node) if node.name == :merge
+
+      IR::SetAdd.new(set, value(args[0], set.type.elem), node)
     end
 
     # `array.sort_by! { |x| key }`.
