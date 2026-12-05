@@ -67,8 +67,9 @@ module Naraku
         emit_stubs
         @fixups.each { |at, i, target| @insns[at][i] = @labels.fetch(target) }
         repeats = @ir.repeats.flatten
+        prefilter = @first_bytes ? Prefilter.new(@ir, enc, @first_bytes).to_a : [Program::PREFILTER_NONE, 0, 0]
         [enc, @insns.flatten, @ir.strs, @ir.fold_strs, @ir.folds, @ir.sets.map(&:flatten), @ir.group_lists, repeats,
-         @ir.num_atomics, @ir.num_looks, @ir.num_absences, @ir.num_captures, memo]
+         @ir.num_atomics, @ir.num_looks, @ir.num_absences, @ir.num_captures, memo, prefilter]
       end
 
       # The memo points: `[points, parts, keeps, backward]` (see

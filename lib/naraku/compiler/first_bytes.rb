@@ -16,7 +16,9 @@ module Naraku
     # does a lookaround.
     #
     # An operation that reads a character forward makes the set the first
-    # bytes of the characters it may read. One that reads backward, a back
+    # bytes of the characters it may read (for a string under `i`, those of
+    # the characters whose case foldings begin its case folding). One that
+    # reads backward, a back
     # reference, and the ends of the structures where the matching succeeds
     # (`match`, the end of an atomic group, of a positive lookaround, of a
     # subroutine, of the contents of a negative lookaround and of X of an
@@ -49,6 +51,8 @@ module Naraku
         @ir = ir
         @enc = enc
         @sets = {}
+        @fold_strs = {}
+        @case_folds = CaseFolds.new(enc)
         @entries = Array.new(ir.blocks.size, 0)
         # The set after the end of each positive lookaround.
         @after_looks = Array.new(ir.num_looks, 0)
@@ -129,7 +133,8 @@ module Naraku
         case op[0]
         when :str then 1 << @ir.strs[op[1]].getbyte(0)
         when :set then @sets[op[1]] ||= first_bytes(@ir.sets[op[1]])
-        when :any, :grapheme_cluster, :str_fold then ALL_BYTES
+        when :str_fold then @fold_strs[op[1, 2]] ||= fold_first_bytes(op[1], op[2])
+        when :any, :grapheme_cluster then ALL_BYTES
         when :any_but_newline then @enc.ascii_compatible? ? ALL_BYTES & ~(1 << NEWLINE) : ALL_BYTES
         when *BACK_REFS, *BACKWARD_READS, :atomic_end then ANYTHING
         when :look_end then end_look(op[1], value)
@@ -148,6 +153,20 @@ module Naraku
           @changed = true
         end
         ANYTHING
+      end
+
+      # The first bytes of the characters that the string after the case
+      # folding `fold_str` by the case folding `fold` (of the IR) may begin
+      # with: those whose case foldings are a part of it from its beginning.
+      def fold_first_bytes(fold_str, fold)
+        codes = @ir.fold_strs[fold_str]
+        mode, *case_fold = @ir.folds[fold]
+        case_fold = CaseFold.from_ext(*case_fold)
+        mode = Encoding::MODES.key(mode)
+        chars = (1..[codes.size, Encoding::MAX_FOLD_LEN].min).flat_map do |n|
+          @case_folds.folding_to(codes[0, n], case_fold, mode)
+        end
+        first_bytes(CodeRanges.normalize(chars.uniq.map { [it, it] }))
       end
 
       # The first bytes of the characters of the set of the code ranges

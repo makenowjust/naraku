@@ -84,20 +84,22 @@ static const uint32_t* codes_of(VALUE arys, VALUE keep) {
 }
 
 // `Naraku::Program.new(enc, insns, strs, fold_strs, folds, sets, group_lists,
-// repeats, num_atomics, num_looks, num_absences, num_captures, memo)`: `insns` is the opcodes and
-// the three operands of each instruction in a row, `strs` the strings
+// repeats, num_atomics, num_looks, num_absences, num_captures, memo,
+// prefilter)`: `insns` is the opcodes and the three operands of each
+// instruction in a row, `strs` the strings
 // (Strings), `fold_strs` the codes of the strings after the case folding
 // (Arrays), `folds` the case foldings (`[charset mode, mode, locale]`, as the
 // values of the C API), `sets` the ranges of each set (`[first, last, first,
 // last, ...]`), `group_lists` the numbers of the groups of each list
 // (Arrays), `repeats` the lower and the upper bounds of each repetition and
 // whether its iterations are checked for emptiness, in a row (`nil` for no
-// upper bound), and `memo` the memo points: `[points, parts, keeps,
+// upper bound), `memo` the memo points: `[points, parts, keeps,
 // backward]`, the instruction, the first part, the number of the parts, the
 // end of the lookaround (`nil` for none) and whether the groups set are
 // recorded of each point in a row, the kind, the index and the radix of
 // each part in a row, whether the memo table is kept, and whether a point is
-// in a lookbehind.
+// in a lookbehind, and `prefilter` the kind, the string and the offset of
+// the prefilter (`ink_prefilter_t`).
 static VALUE program_initialize(
   VALUE self,
   VALUE enc,
@@ -112,7 +114,8 @@ static VALUE program_initialize(
   VALUE num_looks,
   VALUE num_absences,
   VALUE num_captures,
-  VALUE memo
+  VALUE memo,
+  VALUE prefilter
 ) {
   program_t* data = (program_t*)rb_check_typeddata(self, &program_type);
   if (data->prog != NULL) {
@@ -127,6 +130,10 @@ static VALUE program_initialize(
   Check_Type(group_lists, T_ARRAY);
   Check_Type(repeats, T_ARRAY);
   Check_Type(memo, T_ARRAY);
+  Check_Type(prefilter, T_ARRAY);
+  if (RARRAY_LEN(prefilter) != 3) {
+    rb_raise(rb_eArgError, "the prefilter is [kind, str, offset]");
+  }
   if (RARRAY_LEN(memo) != 4) {
     rb_raise(rb_eArgError, "the memo points are [points, parts, keeps, backward]");
   }
@@ -260,6 +267,12 @@ static VALUE program_initialize(
     .num_memo_ctxs = num_memo_ctxs,
     .memo_keeps = RTEST(RARRAY_AREF(memo, 2)),
     .memo_backward = RTEST(RARRAY_AREF(memo, 3)),
+    .prefilter =
+      {
+        .kind = (ink_prefilter_kind_t)to_u32(RARRAY_AREF(prefilter, 0)),
+        .str = to_u32(RARRAY_AREF(prefilter, 1)),
+        .offset = to_u32(RARRAY_AREF(prefilter, 2)),
+      },
   };
   ink_program_t* prog;
   nk_error_t err = ink_program_new(encoding, &desc, &prog);
@@ -433,7 +446,7 @@ void Init_naraku_engine(void) {
    */
   naraku_cProgram = rb_define_class_under(rb_mNaraku, "Program", rb_cObject);
   rb_define_alloc_func(naraku_cProgram, program_alloc);
-  rb_define_method(naraku_cProgram, "initialize", program_initialize, 13);
+  rb_define_method(naraku_cProgram, "initialize", program_initialize, 14);
   rb_define_method(naraku_cProgram, "memo_mode=", program_set_memo_mode, 1);
   rb_define_method(naraku_cProgram, "search", program_search, 3);
   rb_define_method(naraku_cProgram, "search_again", program_search_again, 3);
@@ -442,4 +455,14 @@ void Init_naraku_engine(void) {
   rb_define_method(naraku_cProgram, "linear_time?", program_linear_time_p, 0);
   rb_define_method(naraku_cProgram, "encoding", program_encoding, 0);
   rb_define_const(naraku_cProgram, "INSNS", insns_table());
+  // The kinds of the prefilters (`ink_prefilter_kind_t`).
+  /* :nodoc: */
+  rb_define_const(naraku_cProgram, "PREFILTER_NONE", UINT2NUM(INK_PREFILTER_NONE));
+  /* :nodoc: */
+  rb_define_const(naraku_cProgram, "PREFILTER_BEGIN_STRING", UINT2NUM(INK_PREFILTER_BEGIN_STRING));
+  /* :nodoc: */
+  rb_define_const(naraku_cProgram, "PREFILTER_BEGIN_MATCHING", UINT2NUM(INK_PREFILTER_BEGIN_MATCHING));
+  /* :nodoc: */
+  rb_define_const(naraku_cProgram, "PREFILTER_LITERAL", UINT2NUM(INK_PREFILTER_LITERAL));
+  rb_define_const(naraku_cProgram, "PREFILTER_BYTES", UINT2NUM(INK_PREFILTER_BYTES));
 }

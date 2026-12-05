@@ -1229,6 +1229,84 @@ static inline uint32_t char_before(nk_scheme_t s, bool ascii, const uint8_t* str
   return char_before_at(s, ascii, str, len, pos, &head);
 }
 
+// The first position at or after `at` (at or after `pos`, a boundary of the
+// characters) of the string of `len` bytes that the prefilter of `prog` does
+// not rule out, or `len + 1` for none (by the bytes alone: it may not be a
+// boundary).
+static size_t prefilter_candidate(const ink_program_t* prog, const uint8_t* str, size_t len, size_t at) {
+  const ink_prefilter_t* pf = &prog->prefilter;
+  const ink_bytes_t* s = &prog->strs[pf->str];
+  if (pf->kind == INK_PREFILTER_LITERAL) {
+    size_t n = s->len;
+    size_t k = pf->offset;
+    uint8_t rare = s->bytes[k];
+    while (at <= len && len - at >= n) {
+      const uint8_t* found = memchr(str + at + k, rare, len - n - at + 1);
+      if (found == NULL) {
+        break;
+      }
+      at = (size_t)(found - str) - k;
+      if (memcmp(str + at, s->bytes, n) == 0) {
+        return at;
+      }
+      at++;
+    }
+    return len + 1;
+  }
+  // INK_PREFILTER_BYTES
+  const uint8_t* table = s->bytes;
+  while (at < len && table[str[at]] == 0) {
+    at++;
+  }
+  return at < len || table[INK_PEEK_SIZE - 1] != 0 ? at : len + 1;
+}
+
+// The first boundary of the characters at or after `pos` (a boundary) of the
+// string of `len` bytes from which the matching by `prog` may succeed by its
+// prefilter, or `SIZE_MAX` for none. `\G` matches at `begin`.
+static size_t prefilter_next(
+  const ink_program_t* prog,
+  nk_scheme_t s,
+  bool ascii,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t begin
+) {
+  switch (prog->prefilter.kind) {
+    case INK_PREFILTER_NONE:
+      return pos;
+    case INK_PREFILTER_BEGIN_STRING:
+      return pos == 0 ? pos : SIZE_MAX;
+    case INK_PREFILTER_BEGIN_MATCHING:
+      // A search from after `begin` fails; one from before it is not cut.
+      return pos <= begin ? pos : SIZE_MAX;
+    case INK_PREFILTER_LITERAL:
+    case INK_PREFILTER_BYTES:
+      break;
+  }
+  size_t at = pos;
+  for (;;) {
+    at = prefilter_candidate(prog, str, len, at);
+    if (at > len) {
+      return SIZE_MAX;
+    }
+    // A byte that cannot be one after the first of a character begins one:
+    // the reading of an invalid sequence stops before it. Otherwise the
+    // boundaries are walked from `pos`, up to `at` or past it.
+    if (at == len || !nk_scheme_can_be_non_first_byte(s, str[at])) {
+      return at;
+    }
+    while (pos < at) {
+      pos = char_end(s, ascii, str, len, pos);
+    }
+    if (pos == at) {
+      return at;
+    }
+    at = pos;
+  }
+}
+
 // Writes the case folding of `c` by `fold` to `out` (`NK_MAX_FOLD_LEN`
 // codes), and returns the number of its codes.
 static inline size_t fold_code(const nk_encoding_t* enc, const ink_fold_t* fold, uint32_t c, uint32_t* out) {
@@ -1461,7 +1539,8 @@ typedef enum {
 #define ARG(NAME, OPERAND) (pc->args[INK_ARG_##NAME##_##OPERAND])
 
 // Runs the program from `start`, and, with `search`, from each boundary of
-// the characters after it, until a match. On a match, the registers of the
+// the characters after it that the prefilter of the program does not rule
+// out (`prefilter_next`), until a match. On a match, the registers of the
 // groups hold the match, and `*matched_at` is the position it was tried
 // from.
 //
@@ -2513,6 +2592,14 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     size_t clen;
     read_char(s, ascii, str, len, pos, &clen);
     pos += clen;
+    if (prog->prefilter.kind != INK_PREFILTER_NONE) {
+      pos = prefilter_next(prog, s, ascii, str, len, pos, begin_of_matching);
+      if (pos == SIZE_MAX) {
+        *result = RUN_NO_MATCH;
+        SAVE_COUNTDOWN();
+        return NK_SUCCESS;
+      }
+    }
     start = pos;
     if (memo_on && !prog->memo_backward) {
       memo_release_below(st, start);
@@ -2778,9 +2865,14 @@ static nk_error_t search(
     return err;
   }
   memo_begin_search(state, prog, str, len, start, begin_of_matching, again);
-  run_result_t result;
+  nk_scheme_t s = prog->enc->scheme;
+  bool ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+  size_t first = prefilter_next(prog, s, ascii, str, len, start, begin_of_matching);
+  run_result_t result = RUN_NO_MATCH;
   size_t at;
-  err = run(prog, state, &layout, str, len, start, begin_of_matching, true, &at, &result);
+  if (first != SIZE_MAX) {
+    err = run(prog, state, &layout, str, len, first, begin_of_matching, true, &at, &result);
+  }
   if (err == NK_SUCCESS && result == RUN_MATCH) {
     fill_match(prog, state, at, match);
     *matched = true;

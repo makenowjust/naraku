@@ -183,6 +183,42 @@ typedef struct {
   uint32_t look_captures;
 } ink_memo_point_t;
 
+/** The kinds of the prefilters (`ink_prefilter_t`). */
+typedef enum {
+  /** None: a search tries each boundary of the characters. */
+  INK_PREFILTER_NONE,
+  /** The matching may succeed only from the beginning of the string (`\A`). */
+  INK_PREFILTER_BEGIN_STRING,
+  /** Only from where the matching began (`\G`). */
+  INK_PREFILTER_BEGIN_MATCHING,
+  /** Only from a position where the string `str` of the program begins. */
+  INK_PREFILTER_LITERAL,
+  /**
+   * Only from a position whose byte has a nonzero entry in the table `str`
+   * of the program (of `INK_PEEK_SIZE` bytes, the last one for the end of
+   * the string).
+   */
+  INK_PREFILTER_BYTES,
+} ink_prefilter_kind_t;
+
+/**
+ * The prefilter of a program: a condition at the positions from which the
+ * matching by the program may succeed, which a search checks before it tries
+ * a position, to skip those that do not meet it. The compiler makes it from
+ * the pattern; a prefilter that the matchings do not meet makes a search
+ * miss their matches, and nothing else.
+ */
+typedef struct {
+  ink_prefilter_kind_t kind;
+  /** The string of the program, for `INK_PREFILTER_LITERAL` and `INK_PREFILTER_BYTES` (otherwise 0). */
+  uint32_t str;
+  /**
+   * For `INK_PREFILTER_LITERAL`, the offset in the string of the byte that a
+   * search looks for first: one that is rare in the strings (otherwise 0).
+   */
+  uint32_t offset;
+} ink_prefilter_t;
+
 /**
  * The parts of a program, in the arrays of the caller. The sets are given by
  * their ranges, and the case foldings by their modes (their `ascii` is not
@@ -224,6 +260,7 @@ typedef struct {
    * position of a try are not read again.
    */
   bool memo_backward;
+  ink_prefilter_t prefilter;
 } ink_program_desc_t;
 
 /** The value of `memo_of_pc` of a program for an instruction that is not a memo point. */
@@ -297,6 +334,7 @@ typedef struct ink_program {
   bool reads_begin;
   /** See `ink_program_desc_t`. */
   bool memo_backward;
+  ink_prefilter_t prefilter;
   /** The size of the block of the program (with its arrays). */
   size_t size;
 } ink_program_t;
@@ -394,7 +432,8 @@ typedef struct {
 /**
  * Searches the string `str` of `len` bytes (in the encoding of the program)
  * from `start`: tries the boundaries of the characters from `start` to the
- * end of the string, and fills `match` with the first match. `\G` matches at
+ * end of the string (but those that the prefilter of the program rules out),
+ * and fills `match` with the first match. `\G` matches at
  * `begin_of_matching`. Sets `*matched`.
  */
 nk_error_t ink_search(

@@ -122,6 +122,23 @@ static bool set_valid(const ink_code_set_t* set) {
   return true;
 }
 
+// The prefilter refers to a string of the program: a literal (not empty) and
+// a byte in it, or a table of the bytes.
+static bool prefilter_valid(const ink_program_t* prog) {
+  const ink_prefilter_t* pf = &prog->prefilter;
+  switch (pf->kind) {
+    case INK_PREFILTER_NONE:
+    case INK_PREFILTER_BEGIN_STRING:
+    case INK_PREFILTER_BEGIN_MATCHING:
+      return pf->str == 0 && pf->offset == 0;
+    case INK_PREFILTER_LITERAL:
+      return pf->str < prog->num_strs && pf->offset < prog->strs[pf->str].len;
+    case INK_PREFILTER_BYTES:
+      return pf->str < prog->num_strs && prog->strs[pf->str].len == INK_PEEK_SIZE && pf->offset == 0;
+  }
+  return false;
+}
+
 static bool program_valid(const ink_program_t* prog) {
   if (prog->num_insns == 0 || prog->num_insns > UINT32_MAX) {
     return false;
@@ -461,6 +478,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->num_memo_ctxs = desc->num_memo_ctxs;
   prog->memo_keeps = desc->memo_keeps;
   prog->memo_backward = desc->memo_backward;
+  prog->prefilter = desc->prefilter;
   prog->memo_of_pc = (uint32_t*)(void*)(block + memo_of_pc_at);
   prog->memo_bases = (size_t*)(void*)(block + memo_bases_at);
   prog->memo_value_bits = (uint32_t*)(void*)(block + memo_value_bits_at);
@@ -533,7 +551,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     memcpy(prog->memo_ctxs, desc->memo_ctxs, desc->num_memo_ctxs * sizeof(ink_memo_ctx_t));
   }
 
-  if (!program_valid(prog) || !memo_points_valid(prog)) {
+  if (!program_valid(prog) || !memo_points_valid(prog) || !prefilter_valid(prog)) {
     NARAKU_XFREE_SIZED(prog, size);
     return NK_ERR_INVALID_PROGRAM;
   }

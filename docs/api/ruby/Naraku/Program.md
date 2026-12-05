@@ -21,12 +21,22 @@ rb_define_const(naraku_cProgram, "INSNS", insns_table());
 
 Defined in `ext/naraku/engine.c`.
 
+### `PREFILTER_BYTES`
+
+```c
+rb_define_const(naraku_cProgram, "PREFILTER_BYTES", UINT2NUM(INK_PREFILTER_BYTES));
+```
+
+(No description.)
+
+Defined in `ext/naraku/engine.c`.
+
 ## Class methods
 
 ### `.new`
 
 ```ruby
-new(enc, insns, strs, fold_strs, folds, sets, group_lists, repeats, num_atomics, num_looks, num_absences, num_captures, memo)
+new(enc, insns, strs, fold_strs, folds, sets, group_lists, repeats, num_atomics, num_looks, num_absences, num_captures, memo, prefilter)
 ```
 
 (No description.)
@@ -106,6 +116,7 @@ Defined in `ext/naraku/engine.c` (`program_search_again`).
 ## Without a description
 
 - `INSNS`
+- `PREFILTER_BYTES`
 - `.new`
 - `#encoding`
 - `#linear_time?`

@@ -13,7 +13,9 @@
  * it, the matching from a memo point must depend only on its key, as the
  * compiler makes it, not in any program). A search again on the same
  * string (`ink_search_again`, from the same position and from the next) is
- * the same as the search, if the memo table is not used.
+ * the same as the search, if the memo table is not used. A program may
+ * have a prefilter: the search then tries only the boundaries that it lets
+ * through, by its definition (`ink_prefilter_t`).
  *
  * The input:
  *
@@ -22,7 +24,10 @@
  * - byte 2: the number of the repetitions (0..3);
  * - byte 3: bits 0..1, the number of the atomic groups (0..3); bits 2..3, the
  *   number of the lookarounds (0..3); bits 4..5, the number of the absence
- *   operators (0..3);
+ *   operators (0..3); bits 6..7, the prefilter: none, the first string (and
+ *   its byte at the last byte modulo its length), the table of SPLIT_PEEK
+ *   (its nonzero entries), or `\A` (`\G` if bit 0 of the seed of the table
+ *   is 1);
  * - byte 4: the number of the instructions (1..64);
  * - then each instruction: the opcode (modulo the number of the opcodes,
  *   one more for an invalid one), and its three operands, a byte each;
@@ -63,6 +68,32 @@
 #define STEP_LIMIT 10000
 #define STACK_LIMIT ((size_t)1 << 20)
 
+// Whether the prefilter `pf` lets a search try `pos`, by its definition:
+// `\G` matches at `begin`.
+static bool prefilter_allows(
+  const ink_prefilter_t* pf,
+  const ink_bytes_t* strs,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t begin
+) {
+  const ink_bytes_t* s = &strs[pf->str];
+  switch (pf->kind) {
+    case INK_PREFILTER_NONE:
+      return true;
+    case INK_PREFILTER_BEGIN_STRING:
+      return pos == 0;
+    case INK_PREFILTER_BEGIN_MATCHING:
+      return pos == begin;
+    case INK_PREFILTER_LITERAL:
+      return len - pos >= s->len && memcmp(str + pos, s->bytes, s->len) == 0;
+    case INK_PREFILTER_BYTES:
+      return s->bytes[pos < len ? str[pos] : INK_PEEK_SIZE - 1] != 0;
+  }
+  return false;
+}
+
 static void check_match(const ink_match_t* match, size_t num_captures, size_t len, size_t start) {
   size_t* caps = match->captures;
   CHECK(match->tried_at >= start && match->tried_at <= len, "tried at %zu (from %zu)", match->tried_at, start);
@@ -88,6 +119,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   size_t num_atomics = registers & 3;
   size_t num_looks = (registers >> 2) & 3;
   size_t num_absences = (registers >> 4) & 3;
+  uint32_t prefilter_kind = (uint32_t)(registers >> 6);
   size_t num_insns = 1 + fuzz_below(&in, MAX_INSNS);
 
   ink_insn_t insns[MAX_INSNS];
@@ -114,12 +146,23 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   for (size_t j = 0; j < 4; j++) {
     seed = seed << 8 | fuzz_byte(&in);
   }
+  uint32_t seed0 = seed;
   for (size_t j = 0; j < INK_PEEK_SIZE; j++) {
     seed = seed * 1103515245u + 12345u;
     peek[j] = (uint8_t)((seed >> 16) & 3);
   }
   strs[2].bytes = peek;
   strs[2].len = INK_PEEK_SIZE;
+  ink_prefilter_t prefilter = {.kind = INK_PREFILTER_NONE, .str = 0, .offset = 0};
+  if (prefilter_kind == 1) {
+    prefilter.kind = INK_PREFILTER_LITERAL;
+    prefilter.offset = strs[0].len == 0 ? 0 : str_bytes[0][strs[0].len - 1] % strs[0].len;
+  } else if (prefilter_kind == 2) {
+    prefilter.kind = INK_PREFILTER_BYTES;
+    prefilter.str = 2;
+  } else if (prefilter_kind == 3) {
+    prefilter.kind = (seed0 & 1) != 0 ? INK_PREFILTER_BEGIN_MATCHING : INK_PREFILTER_BEGIN_STRING;
+  }
 
   uint32_t fold_codes[2][3];
   ink_codes_t fold_strs[2];
@@ -228,6 +271,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     .num_memo_ctxs = num_memo_ctxs,
     .memo_keeps = (memo_byte & 0x10) != 0,
     .memo_backward = (memo_byte & 0x80) != 0,
+    .prefilter = prefilter,
   };
 
   fuzz_begin();
@@ -273,6 +317,13 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     size_t pos = start;
     bool found = false;
     for (;;) {
+      if (!prefilter_allows(&prefilter, strs, str, len, pos, start)) {
+        if (pos >= len) {
+          break;
+        }
+        pos += nk_scheme_next(s, str + pos, len - pos).len;
+        continue;
+      }
       bool at_matched;
       nk_error_t at_err = ink_match_at(prog, state, str, len, pos, start, &at_match, &at_matched);
       if (at_err != NK_SUCCESS) {
