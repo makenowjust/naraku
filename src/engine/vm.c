@@ -1254,7 +1254,7 @@ static size_t prefilter_candidate(const ink_program_t* prog, const uint8_t* str,
     return len + 1;
   }
   // INK_PREFILTER_BYTES
-  const uint8_t* table = s->bytes;
+  const uint8_t* table = prog->prefilter_table;
   while (at < len && table[str[at]] == 0) {
     at++;
   }
@@ -1291,10 +1291,13 @@ static size_t prefilter_next(
     if (at > len) {
       return SIZE_MAX;
     }
-    // A byte that cannot be one after the first of a character begins one:
-    // the reading of an invalid sequence stops before it. Otherwise the
-    // boundaries are walked from `pos`, up to `at` or past it.
-    if (at == len || !nk_scheme_can_be_non_first_byte(s, str[at])) {
+    // A byte that cannot be one after the first of a character begins one
+    // (`prefilter_table`, `prefilter_head`). Otherwise the boundaries are
+    // walked from `pos`, up to `at` or past it.
+    if (
+      at == len ||
+      (prog->prefilter.kind == INK_PREFILTER_BYTES ? prog->prefilter_table[str[at]] == 1 : prog->prefilter_head)
+    ) {
       return at;
     }
     while (pos < at) {
@@ -2592,7 +2595,13 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     size_t clen;
     read_char(s, ascii, str, len, pos, &clen);
     pos += clen;
-    if (prog->prefilter.kind != INK_PREFILTER_NONE) {
+    // The next position, unless the prefilter is of the bytes and lets it
+    // through as a boundary.
+    if (
+      prog->prefilter.kind != INK_PREFILTER_NONE &&
+      (prog->prefilter.kind != INK_PREFILTER_BYTES ||
+       prog->prefilter_table[pos < len ? str[pos] : INK_PEEK_SIZE - 1] != 1)
+    ) {
       pos = prefilter_next(prog, s, ascii, str, len, pos, begin_of_matching);
       if (pos == SIZE_MAX) {
         *result = RUN_NO_MATCH;

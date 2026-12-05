@@ -1,5 +1,6 @@
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine.h>
+#include <naraku/scheme.h>
 
 #include "generated/insns.h"
 
@@ -137,6 +138,27 @@ static bool prefilter_valid(const ink_program_t* prog) {
       return pf->str < prog->num_strs && prog->strs[pf->str].len == INK_PEEK_SIZE && pf->offset == 0;
   }
   return false;
+}
+
+// The entries of the bytes of the prefilter (`prefilter_table` and
+// `prefilter_head`): whether a byte that it lets through begins a character
+// wherever it is (the reading of an invalid sequence stops before it).
+static void set_prefilter_tables(ink_program_t* prog) {
+  nk_scheme_t s = prog->enc->scheme;
+  const ink_prefilter_t* pf = &prog->prefilter;
+  memset(prog->prefilter_table, 0, sizeof(prog->prefilter_table));
+  prog->prefilter_head = false;
+  if (pf->kind == INK_PREFILTER_BYTES) {
+    const uint8_t* table = prog->strs[pf->str].bytes;
+    for (size_t b = 0; b < 256; b++) {
+      if (table[b] != 0) {
+        prog->prefilter_table[b] = nk_scheme_can_be_non_first_byte(s, (uint8_t)b) ? 2 : 1;
+      }
+    }
+    prog->prefilter_table[INK_PEEK_SIZE - 1] = table[INK_PEEK_SIZE - 1] != 0 ? 1 : 0;
+  } else if (pf->kind == INK_PREFILTER_LITERAL) {
+    prog->prefilter_head = !nk_scheme_can_be_non_first_byte(s, prog->strs[pf->str].bytes[0]);
+  }
 }
 
 static bool program_valid(const ink_program_t* prog) {
@@ -555,6 +577,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     NARAKU_XFREE_SIZED(prog, size);
     return NK_ERR_INVALID_PROGRAM;
   }
+  set_prefilter_tables(prog);
   for (size_t i = 0; i < prog->num_sets; i++) {
     set_ascii_bitmap(&prog->sets[i]);
   }

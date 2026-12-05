@@ -335,6 +335,18 @@ typedef struct ink_program {
   /** See `ink_program_desc_t`. */
   bool memo_backward;
   ink_prefilter_t prefilter;
+  /**
+   * For `INK_PREFILTER_BYTES`, the entry of each byte (and of the end of the
+   * string, the last one): 0 if the prefilter rules the position out, 1 if
+   * not and the byte begins a character wherever it is (and for the end),
+   * 2 if not and the byte may be one after the first of a character.
+   */
+  uint8_t prefilter_table[INK_PEEK_SIZE];
+  /**
+   * For `INK_PREFILTER_LITERAL`, whether the first byte of the literal begins
+   * a character wherever it is.
+   */
+  bool prefilter_head;
   /** The size of the block of the program (with its arrays). */
   size_t size;
 } ink_program_t;
