@@ -4,13 +4,10 @@
 
 ## `NK_DEFAULT_*`
 
-11 macros without a description.
+8 macros without a description.
 
 ```c
 #define NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION 100000u
-#define NK_DEFAULT_MAX_CAPTURE_NUM 10000000u
-#define NK_DEFAULT_BACK_REF_MAX_NUM 10000000u
-#define NK_DEFAULT_MAX_CAPTURE_DEPTH 1000u
 #define NK_DEFAULT_MAX_PARSE_DEPTH 1000u
 #define NK_DEFAULT_MAX_PARSE_ARENA_SIZE ((size_t)1 << 30)
 #define NK_DEFAULT_MAX_STACK_SIZE SIZE_MAX
@@ -25,9 +22,6 @@
 ```c
 typedef struct {
   uint32_t range_quantifier_max_repetition;
-  uint32_t max_capture_num;
-  uint32_t back_ref_max_num;
-  uint32_t max_capture_depth;
   uint32_t max_parse_depth;
   size_t max_parse_arena_size;
   size_t max_stack_size;
@@ -46,9 +40,6 @@ pattern, because the limits can be changed.
 
 - `range_quantifier_max_repetition`: The largest number in a range quantifier (e.g., `a{n,m}`). Switch:
   `(*range_quantifier_max_repetition=...)`.
-- `max_capture_num`: The largest number of capture groups.
-- `back_ref_max_num`: The largest number in a reference (e.g., `\k<n>`, `\g<n>`).
-- `max_capture_depth`: The largest depth (level) of a back reference (e.g., `\k<n+3>`).
 - `max_parse_depth`: The deepest nesting of groups and character classes (e.g., 3 for
   `((a))[[b]]` with `[[b]]` as 2, `(a(?i)b)` as 2: an option without a
   group, `(?i)`, nests the rest of its group). The stack of the parser is
@@ -119,5 +110,5 @@ Returns the default limits of a matching.
 
 ## Declarations without a description
 
-- `NK_DEFAULT_*` (11 macros)
+- `NK_DEFAULT_*` (8 macros)
 

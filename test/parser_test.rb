@@ -129,9 +129,6 @@ class ParserTest < Minitest::Test
 
   def test_parser_default_limit_constants
     assert_equal 100_000, Naraku::Parser::DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION
-    assert_equal 10_000_000, Naraku::Parser::DEFAULT_MAX_CAPTURE_NUM
-    assert_equal 10_000_000, Naraku::Parser::DEFAULT_BACK_REF_MAX_NUM
-    assert_equal 1_000, Naraku::Parser::DEFAULT_MAX_CAPTURE_DEPTH
     assert_equal 1_000, Naraku::Parser::DEFAULT_MAX_PARSE_DEPTH
   end
 
@@ -2624,26 +2621,45 @@ class ParserTest < Minitest::Test
     assert_parse_error('\k<name-1', 'unterminated group name', offset: 0, length: 3)
   end
 
-  def test_error_capture_depth_too_large
-    assert_parse_error('\k<name+1001>', 'capture depth is too large', offset: 8, length: 4)
-    assert_parse_error('\k<name+3>', 'capture depth is too large', offset: 8, length: 1, max_capture_depth_limit: 2)
-    assert_parse_error('\k<name+99999>', 'capture depth is too large', offset: 8, length: 5)
+  # A level has no bound but its type, `int32_t`.
+  def test_capture_depth_within_its_type
+    {
+      '(?<n>a)\k<n+1001>' => 1001,
+      '(?<n>a)\k<n+2147483647>' => 2_147_483_647,
+      '(?<n>a)\k<n-2147483648>' => -2_147_483_648,
+      '(?<n>a)\k<n+0002147483647>' => 2_147_483_647,
+    }.each do |pattern, depth|
+      assert_equal depth, parse(pattern)[:children][1][:depth], pattern
+    end
+    assert_equal 2_147_483_647, parse('(?<n>a)(?(<n+2147483647>)b)')[:children][1][:depth]
   end
 
+  def test_error_capture_depth_too_large
+    assert_parse_error('\k<name+2147483648>', 'capture depth is too large', offset: 8, length: 10)
+    assert_parse_error('\k<name-2147483649>', 'capture depth is too large', offset: 8, length: 10)
+    assert_parse_error('\k<name+99999999999>', 'capture depth is too large', offset: 8, length: 11)
+    assert_parse_error('(?(<name+2147483648>)a)', 'capture depth is too large', offset: 9, length: 10)
+  end
+
+  # A number in a reference is up to the most capture groups, 65535.
   def test_error_capture_number_too_large
-    assert_parse_error('\k<10000001>', 'capture number is too large', offset: 3, length: 8)
-    assert_parse_error('\g<10000001>', 'capture number is too large', offset: 3, length: 8)
-    assert_parse_error('\k<11>', 'capture number is too large', offset: 3, length: 2, back_ref_max_num_limit: 10)
+    assert_parse_error('\k<65536>', 'capture number is too large', offset: 3, length: 5)
+    assert_parse_error('\g<65536>', 'capture number is too large', offset: 3, length: 5)
     assert_parse_error('\k<99999999999>', 'capture number is too large', offset: 3, length: 11)
+    assert_parse_error('(?(65536)a)', 'capture number is too large', offset: 3, length: 5)
     assert_parse_error('(?(99999999999)a)', 'capture number is too large', offset: 3, length: 11)
+    assert_parse_error('(a)\g<+65535>', 'capture number is too large', offset: 6, length: 6)
   end
 
   def test_error_back_ref_to_group_zero
     assert_parse_error('\k<0>', 'invalid group number', offset: 3, length: 1)
   end
 
-  def test_error_too_many_capture_groups_with_custom_limit
-    assert_parse_error('(a)(b)', 'too many capture groups', offset: 3, length: 1, max_capture_num_limit: 1)
+  # At most 65535 capture groups.
+  def test_error_too_many_capture_groups
+    assert_equal 65_535, parse('()' * 65_535)[:children].length
+    assert_parse_error('()' * 65_536, 'too many capture groups', offset: 2 * 65_535, length: 1)
+    assert_parse_error("#{'(?<n>)' * 65_535}(?<n>)", 'too many capture groups', offset: 6 * 65_535, length: 5)
   end
 
   # The stack is checked at each nesting; where it is exceeded depends on the

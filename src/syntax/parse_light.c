@@ -658,7 +658,7 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
     case TK_GROUP_OPEN:
     {
       parser->num_capture_groups++;
-      if (parser->num_capture_groups > parser->limits.max_capture_num) {
+      if (parser->num_capture_groups > INK_MAX_CAPTURE_NUM) {
         return NK_ERR_TOO_MANY_CAPTURE_GROUPS;
       }
       light_shape_t shape = LIGHT_SHAPE_OTHER;
@@ -672,7 +672,7 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
     {
       parser->has_named_captures = true;
       parser->num_capture_groups++;
-      if (parser->num_capture_groups > parser->limits.max_capture_num) {
+      if (parser->num_capture_groups > INK_MAX_CAPTURE_NUM) {
         return NK_ERR_TOO_MANY_CAPTURE_GROUPS;
       }
       nk_error_t err = add_group_name(light, tok);

@@ -1692,7 +1692,7 @@ static nk_error_t lex_capture_num_or_name(
   }
 
   uint32_t num;
-  err = lex_decimal_number(parser, &num, parser->limits.back_ref_max_num, NK_ERR_TOO_LARGE_CAPTURE_NUMBER);
+  err = lex_decimal_number(parser, &num, INK_MAX_CAPTURE_NUM, NK_ERR_TOO_LARGE_CAPTURE_NUMBER);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -1706,7 +1706,7 @@ static nk_error_t lex_capture_num_or_name(
   if (is_forward_relative) {
     // The `num`-th group opened after this position. Whether the group
     // exists is checked when the references are resolved.
-    if ((uint64_t)parser->num_capture_groups + num > parser->limits.back_ref_max_num) {
+    if ((uint64_t)parser->num_capture_groups + num > INK_MAX_CAPTURE_NUM) {
       set_error_span_to_current(parser, num_begin);
       return NK_ERR_TOO_LARGE_CAPTURE_NUMBER;
     }
@@ -1825,16 +1825,25 @@ static nk_error_t lex_capture_num_or_name_with_depth(
   if (err != NK_SUCCESS) {
     return err;
   }
-  int sign = code == '+' ? 1 : -1;
+  bool is_negative = code == '-';
 
+  // The level has no bound but its type, `int32_t`: up to 2147483647 after
+  // `+`, and 2147483648 after `-`.
   uint32_t depth;
-  err = lex_decimal_number(parser, &depth, parser->limits.max_capture_depth, NK_ERR_TOO_LARGE_CAPTURE_DEPTH);
+  uint32_t max_depth = is_negative ? (uint32_t)INT32_MAX + 1u : (uint32_t)INT32_MAX;
+  err = lex_decimal_number(parser, &depth, max_depth, NK_ERR_TOO_LARGE_CAPTURE_DEPTH);
   if (err != NK_SUCCESS) {
     return err;
   }
 
   *out_has_depth = true;
-  *out_depth = sign * (int32_t)depth;
+  if (!is_negative) {
+    *out_depth = (int32_t)depth;
+  } else if (depth > (uint32_t)INT32_MAX) {
+    *out_depth = INT32_MIN;
+  } else {
+    *out_depth = -(int32_t)depth;
+  }
   return NK_SUCCESS;
 }
 

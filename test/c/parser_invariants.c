@@ -214,7 +214,6 @@ nk_parser_options_t test_parser_options(uint32_t bits) {
   // Small limits sometimes, to reach the errors of the limits.
   if ((bits & 128) != 0) {
     options.limits.max_parse_depth = 2;
-    options.limits.max_capture_depth = 3;
     options.limits.range_quantifier_max_repetition = 5;
     // One chunk of the arena: a large tree fails in the middle of parsing.
     options.limits.max_parse_arena_size = 4096;

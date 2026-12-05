@@ -298,11 +298,14 @@ typedef enum nk_error {
 
   /** A number of a range quantifier is larger than `range_quantifier_max_repetition` (e.g., `a{99999999999}`). */
   NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER = 700,
-  /** More capture groups than `max_capture_num`. */
+  /** More than 65535 capture groups. */
   NK_ERR_TOO_MANY_CAPTURE_GROUPS = 701,
-  /** A number of a reference is larger than `back_ref_max_num` (e.g., `\k<99999999999>`). */
+  /** A number of a reference is larger than 65535, the most capture groups (e.g., `\k<65536>`). */
   NK_ERR_TOO_LARGE_CAPTURE_NUMBER = 702,
-  /** The level of a back reference is larger than `max_capture_depth` (e.g., `\k<1+99999999999>`). */
+  /**
+   * The level of a back reference does not fit `int32_t`: larger than
+   * 2147483647 after `+`, or than 2147483648 after `-` (e.g., `\k<1+2147483648>`).
+   */
   NK_ERR_TOO_LARGE_CAPTURE_DEPTH = 703,
   /** Groups and character classes are nested deeper than `max_parse_depth`. */
   NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED = 704,

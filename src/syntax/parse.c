@@ -958,7 +958,7 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
     case TK_GROUP_OPEN:
     {
       parser->num_capture_groups++;
-      if (parser->num_capture_groups > parser->limits.max_capture_num) {
+      if (parser->num_capture_groups > INK_MAX_CAPTURE_NUM) {
         return NK_ERR_TOO_MANY_CAPTURE_GROUPS;
       }
 
@@ -987,7 +987,7 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
     {
       parser->has_named_captures = true;
       parser->num_capture_groups++;
-      if (parser->num_capture_groups > parser->limits.max_capture_num) {
+      if (parser->num_capture_groups > INK_MAX_CAPTURE_NUM) {
         return NK_ERR_TOO_MANY_CAPTURE_GROUPS;
       }
 

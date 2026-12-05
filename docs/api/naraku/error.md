@@ -215,9 +215,10 @@ the pattern.
 - `NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN` = 453: A character of the name has no code in the charset (cf. `NK_ERR_CHAR_NAME_NOT_IN_ENCODING` of an input).
 - `NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN` = 454: The charset has no names of characters (the compat charset of a non-Unicode encoding).
 - `NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER` = 700: A number of a range quantifier is larger than `range_quantifier_max_repetition` (e.g., `a{99999999999}`).
-- `NK_ERR_TOO_MANY_CAPTURE_GROUPS` = 701: More capture groups than `max_capture_num`.
-- `NK_ERR_TOO_LARGE_CAPTURE_NUMBER` = 702: A number of a reference is larger than `back_ref_max_num` (e.g., `\k<99999999999>`).
-- `NK_ERR_TOO_LARGE_CAPTURE_DEPTH` = 703: The level of a back reference is larger than `max_capture_depth` (e.g., `\k<1+99999999999>`).
+- `NK_ERR_TOO_MANY_CAPTURE_GROUPS` = 701: More than 65535 capture groups.
+- `NK_ERR_TOO_LARGE_CAPTURE_NUMBER` = 702: A number of a reference is larger than 65535, the most capture groups (e.g., `\k<65536>`).
+- `NK_ERR_TOO_LARGE_CAPTURE_DEPTH` = 703: The level of a back reference does not fit `int32_t`: larger than
+  2147483647 after `+`, or than 2147483648 after `-` (e.g., `\k<1+2147483648>`).
 - `NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED` = 704: Groups and character classes are nested deeper than `max_parse_depth`.
 - `NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` = 705: An arena would exceed its size limit (e.g., the parser's arena for a huge pattern).
 - `NK_ERR_STACK_LIMIT_EXCEEDED` = 706: Parsing would use more stack than `max_stack_size` of the limits.

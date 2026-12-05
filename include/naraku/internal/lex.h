@@ -11,6 +11,12 @@
 #include <naraku/syntax.h>
 #include <naraku/internal/syntax.h>
 
+/**
+ * The largest number of capture groups, which is also the largest number in
+ * a reference (e.g., `\k<n>`, `\g<n>`, `(?(n)...)`).
+ */
+#define INK_MAX_CAPTURE_NUM 65535u
+
 // The tokens of the lexer.
 typedef enum {
   TK_END,
