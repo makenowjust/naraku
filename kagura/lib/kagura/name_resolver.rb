@@ -21,8 +21,6 @@ module Kagura
   class NameResolver
     def initialize(enc)
       @enc = enc
-      # The length of `}` (and of `\`, `x`, `{`) in the encoding.
-      @unit = enc.encode(0x7D).bytesize
     end
 
     def resolve(node)
@@ -134,15 +132,9 @@ module Kagura
       raise PatternError.new(e.error_code, *span)
     end
 
-    # The span of the name of `\N{...}` or `\p{...}`: the one the parser gives
-    # for `\N{...}` (the name as written, also in `\q{...}`), and for
-    # `\p{...}` the name before the closing brace of the escape.
-    def name_span(written)
-      return [written[:name_offset], written[:name_length]] if written.key?(:name_offset)
-
-      length = written[:name].bytesize
-      [written[:span_offset] + written[:span_length] - @unit - length, length]
-    end
+    # The span of the name of `\N{...}` or `\p{...}`, as written, as the
+    # parser gives it (also for a name alone in `\q{...}`).
+    def name_span(written) = [written[:name_offset], written[:name_length]]
 
     def begin_name_span(range) = [range[:begin_name_offset], range[:begin_name_length]]
 
