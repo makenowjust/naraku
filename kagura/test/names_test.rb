@@ -130,6 +130,14 @@ class KaguraNamesTest < Minitest::Test
     assert_compile_error 'invalid character name (at span 24...31)', '(*string_escapes)[\q{\N{NO SUCH}a}]'
   end
 
+  # A name with an escape spans the name as written.
+  def test_escaped_name_span
+    assert_compile_error 'invalid character name (at span 3...13)', '\N{NO\x20SUCH}'
+    assert_compile_error 'invalid character name (at span 24...34)', '(*string_escapes)[\q{\N{NO\x20SUCH}}]'
+    assert_compile_error 'invalid character name (at span 4...14)', '[\N{NO\x20SUCH}-z]'
+    assert_compile_error 'invalid character name (at span 6...16)', '[a-\N{NO\x20SUCH}]'
+  end
+
   def test_unknown_char_name
     assert_compile_error 'invalid character name (at span 3...15)', '\N{NO SUCH NAME}'
   end

@@ -134,25 +134,18 @@ module Kagura
       raise PatternError.new(e.error_code, *span)
     end
 
-    # The span of the name of `\p{...}` or `\N{...}`: the name ends before the
-    # closing brace of the escape. A name alone in `\q{...}` spans
-    # `\q{\N{name}}` (four units more than `\N{name}`), and its name ends
-    # before the two closing braces.
+    # The span of the name of `\N{...}` or `\p{...}`: the one the parser gives
+    # for `\N{...}` (the name as written, also in `\q{...}`), and for
+    # `\p{...}` the name before the closing brace of the escape.
     def name_span(written)
+      return [written[:name_offset], written[:name_length]] if written.key?(:name_offset)
+
       length = written[:name].bytesize
-      braces = written[:span_length] - length == 8 * @unit ? 2 : 1
-      name_end = written[:span_offset] + written[:span_length] - (braces * @unit)
-      [name_end - length, length]
+      [written[:span_offset] + written[:span_length] - @unit - length, length]
     end
 
-    # The name of the beginning of a range starts after `\N{`.
-    def begin_name_span(range)
-      [range[:span_offset] + (3 * @unit), range[:begin_name].bytesize]
-    end
+    def begin_name_span(range) = [range[:begin_name_offset], range[:begin_name_length]]
 
-    def end_name_span(range)
-      length = range[:end_name].bytesize
-      [range[:span_offset] + range[:span_length] - @unit - length, length]
-    end
+    def end_name_span(range) = [range[:end_name_offset], range[:end_name_length]]
   end
 end
