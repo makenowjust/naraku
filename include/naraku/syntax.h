@@ -590,6 +590,73 @@ typedef struct {
 } nk_parser_error_t;
 
 /**
+ * Enumeration of the execution settings that the switches at the head of a
+ * pattern write, one bit for each (the bits of `nk_execution_settings_t`'s
+ * `written`), with the switch that writes it.
+ *
+ * A switch of the specification, `(*name=value)`, is one that every engine
+ * follows. A setting of the implementation, `(**name)` or `(**name=value)`,
+ * is one of Naraku's engine, which another engine may ignore; Naraku ignores
+ * one of a name it does not know, with `NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING`.
+ * A name written in the other form is `NK_ERR_WRONG_SWITCH_FORM`.
+ *
+ * The value of a limit is decimal digits, in the unit of its field, but the
+ * one of `(*timeout=...)`, which is seconds with up to 9 digits after `.`.
+ */
+typedef enum {
+  /** `(*range_quantifier_max_repetition=...)`. */
+  NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION = 1 << 0,
+  /** `(*max_parse_depth=...)`. */
+  NK_EXECUTION_SETTING_MAX_PARSE_DEPTH = 1 << 1,
+  /** `(*timeout=...)`, in seconds (e.g., `(*timeout=0.5)`), as `match_timeout_ns`. */
+  NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS = 1 << 2,
+  /** `(**max_parse_arena_size=...)`, a setting of the implementation. */
+  NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE = 1 << 3,
+  /** `(**max_stack_size=...)`, a setting of the implementation. */
+  NK_EXECUTION_SETTING_MAX_STACK_SIZE = 1 << 4,
+  /** `(**max_match_stack_size=...)`, a setting of the implementation. */
+  NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE = 1 << 5,
+  /** `(**max_memo_table_size=...)`, a setting of the implementation. */
+  NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE = 1 << 6,
+  /** `(**max_dfa_cache_size=...)`, a setting of the implementation. */
+  NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE = 1 << 7,
+  /**
+   * `(**no_backtrack)`, a setting of the implementation without a value,
+   * which the compiler reads.
+   */
+  NK_EXECUTION_SETTING_NO_BACKTRACK = 1 << 8,
+  /**
+   * `(**enforce_memoizable)`, a setting of the implementation without a
+   * value, which the compiler reads.
+   */
+  NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE = 1 << 9,
+} nk_execution_setting_t;
+
+/**
+ * Structure representing the execution settings written at the head of a
+ * pattern, by the switches before anything else (e.g.,
+ * `(*max_parse_depth=10)(*timeout=0.5)(**no_backtrack)`), in any order with
+ * the other switches there (see `nk_execution_setting_t`). A setting is
+ * written only if its bit is in `written`; the fields of the others are 0. A
+ * setting without a value is only its bit.
+ *
+ * A limit written there can only lower the limit of the host. The parser
+ * parses the rest of the pattern with the smaller of each limit of parsing
+ * and the one of its options. The limits of the matchings are only recorded:
+ * the compiler takes the smaller of each and the host's (`match_timeout_ns` 0
+ * of the host is no timeout), and a limit that the host gives to a matching
+ * takes precedence over both.
+ */
+typedef struct {
+  /** The settings written, as the bits of `nk_execution_setting_t`. */
+  uint32_t written;
+  /** The limits of reading the pattern written (e.g., `(*max_parse_depth=100)`). */
+  nk_pattern_limits_t pattern_limits;
+  /** The limits of the matchings written (e.g., `(**max_memo_table_size=1048576)`, `(*timeout=0.5)`). */
+  nk_match_limits_t match_limits;
+} nk_execution_settings_t;
+
+/**
  * An entry of the table of the captures: the numbers of the groups of a name
  * (in the order of the groups), or the number of a group without the names.
  */
@@ -633,8 +700,12 @@ struct nk_parser {
   bool possessive_intervals;
   nk_case_fold_t case_fold;
 
+  // The limits of parsing: those of the options, lowered by the head of the
+  // pattern.
   nk_pattern_limits_t limits;
   uintptr_t stack_base;  // 0 until parsing begins, without the one of the options
+  // The execution settings written at the head of the pattern.
+  nk_execution_settings_t execution_settings;
 
   // The arena from which the nodes and the buffers of the tree are allocated.
   // The tree lives until the parser is freed.
@@ -707,7 +778,9 @@ typedef struct {
   // (the locale)
   nk_case_fold_t case_fold;
 
-  nk_pattern_limits_t limits;  // only the limits of parsing are used
+  // Only the limits of parsing are used. The switches at the head of the
+  // pattern may lower them (`nk_execution_settings_t`), but not raise them.
+  nk_pattern_limits_t limits;
 
   // The address in the stack from which `limits.max_stack_size` counts (e.g.,
   // where the host began, so that the host and Naraku share one budget), in
@@ -782,6 +855,13 @@ nk_node_get_resolved_capture_nums(const nk_parser_t* parser, const nk_node_t* no
  */
 NARAKU_EXPORTED_FUNCTION
 const nk_parser_warning_t* nk_parser_warnings(const nk_parser_t* parser, size_t* out_len);
+
+/**
+ * Returns the execution settings written at the head of the pattern, read by
+ * `nk_parser_parse` (none before it). They live until the parser is freed.
+ */
+NARAKU_EXPORTED_FUNCTION
+const nk_execution_settings_t* nk_parser_execution_settings(const nk_parser_t* parser);
 
 /**
  * Releases the memory allocated for the regex parser, including the tree.

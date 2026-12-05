@@ -62,6 +62,13 @@ typedef enum {
   SWITCH_POSSESSIVE_INTERVALS,
   SWITCH_CASE_FOLD,         // `(*case_fold=full)`, `(*case_fold=simple)`
   SWITCH_CASE_FOLD_LOCALE,  // `(*case_fold_locale=none)`, `tr`, `az`, `lt`, `ascii`
+  // An execution setting, only at the head of the pattern: a limit (e.g.,
+  // `(*max_parse_depth=10)`, `(*timeout=0.5)`, `(**max_memo_table_size=0)`)
+  // or a setting of the implementation without a value (`(**no_backtrack)`).
+  SWITCH_SETTING,
+  // A setting of the implementation of an unknown name (e.g., `(**foo=1)`),
+  // only at the head of the pattern, ignored with a warning.
+  SWITCH_UNKNOWN_SETTING,
   // A switch given up after an error, when the parser recovers from errors.
   SWITCH_UNDEFINED,
 } switch_kind_t;
@@ -126,6 +133,8 @@ typedef struct {
       bool is_on;                              // false for `(*name=off)`
       nk_case_fold_mode_t case_fold_mode;      // the value of `(*case_fold=...)`
       nk_case_fold_locale_t case_fold_locale;  // the value of `(*case_fold_locale=...)`
+      nk_execution_setting_t setting;          // the setting of `SWITCH_SETTING`
+      uint64_t setting_value;                  // the value of a limit (in nanoseconds for `(*timeout=...)`)
     } switch_;
     struct {
       nk_pbuf_t name_buf;
@@ -220,6 +229,30 @@ static inline nk_error_t recover_from_error(nk_parser_t* parser, nk_error_t err)
   parser->error_bytes = NULL;
   parser->error_bytes_end = NULL;
   return ink_parser_add_error(parser, err, (size_t)(bytes - parser->pattern_bytes_begin), (size_t)(bytes_end - bytes));
+}
+
+// Reads the setting switch `tok` (`SWITCH_SETTING` or `SWITCH_UNKNOWN_SETTING`)
+// in the switches at the head of the pattern (`at_pattern_head`) or of a
+// group: writes the setting into the execution settings, which lowers the
+// limit of parsing, or warns that an unknown setting of the implementation is
+// ignored. A setting switch at the head of a group is misplaced, and a setting
+// written again is a duplicate; when the parser recovers from the errors, it
+// goes on without them.
+static inline nk_error_t read_setting_switch(nk_parser_t* parser, const token_t* tok, bool at_pattern_head) {
+  nk_error_t err;
+  if (!at_pattern_head) {
+    err = NK_ERR_MISPLACED_SWITCH;
+  } else if (tok->data.switch_.kind == SWITCH_UNKNOWN_SETTING) {
+    report_warning(parser, NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING, tok->span_bytes, tok->span_bytes_end);
+    return NK_SUCCESS;
+  } else if ((parser->execution_settings.written & (uint32_t)tok->data.switch_.setting) != 0) {
+    err = NK_ERR_DUPLICATE_EXECUTION_SETTING;
+  } else {
+    ink_parser_write_setting(parser, tok->data.switch_.setting, tok->data.switch_.setting_value);
+    return NK_SUCCESS;
+  }
+  set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
+  return recover_from_error(parser, err);
 }
 
 // The quantifiers that nest redundantly (e.g., `(?:a?)*`): `?`, `*`, `+`,

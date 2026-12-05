@@ -38,21 +38,27 @@ Structure representing the limits of reading a pattern into a program:
 parsing, and compiling when the compiler is in C. The limits of the
 matchings are separate from these (`nk_match_limits_t`).
 
+A pattern may lower a limit by its switch, as written below, at the head
+of the pattern (see `nk_execution_settings_t`).
+
 Exceeding a limit is an error of its own kind, apart from the errors of the
 pattern, because the limits can be changed.
 
-- `range_quantifier_max_repetition`: The largest number in a range quantifier (e.g., `a{n,m}`).
+- `range_quantifier_max_repetition`: The largest number in a range quantifier (e.g., `a{n,m}`). Switch:
+  `(*range_quantifier_max_repetition=...)`.
 - `max_capture_num`: The largest number of capture groups.
 - `back_ref_max_num`: The largest number in a reference (e.g., `\k<n>`, `\g<n>`).
 - `max_capture_depth`: The largest depth (level) of a back reference (e.g., `\k<n+3>`).
 - `max_parse_depth`: The deepest nesting of groups and character classes (e.g., 3 for
   `((a))[[b]]` with `[[b]]` as 2, `(a(?i)b)` as 2: an option without a
   group, `(?i)`, nests the rest of its group). The stack of the parser is
-  at most about 600 bytes per nesting.
+  at most about 600 bytes per nesting. Switch: `(*max_parse_depth=...)`.
 - `max_parse_arena_size`: The largest memory for the tree (the arena of the parser), in bytes.
+  Setting of the implementation: `(**max_parse_arena_size=...)`.
 - `max_stack_size`: The most stack, in bytes, that parsing may use from the stack base of
   the options (`nk_parser_options_t`), checked at each nesting (see
-  `max_parse_depth`). `SIZE_MAX` (the default) does not check it.
+  `max_parse_depth`). `SIZE_MAX` (the default) does not check it. Setting
+  of the implementation: `(**max_stack_size=...)`.
 
 ## `nk_pattern_limits_default`
 
@@ -81,20 +87,27 @@ apart from the errors of the pattern and of the input, because the limits
 can be changed; but a matching that can go on within a limit (see
 `max_memo_table_size` and `max_dfa_cache_size`) does so instead.
 
+A pattern may lower a limit by its switch, as written below, at the head
+of the pattern (see `nk_execution_settings_t`).
+
 - `max_match_stack_size`: The most memory of the stacks of a matching (of the choices to come back
   to, of the changes to undo, and of the registers), in bytes. A matching
   that would exceed it stops with an error. `SIZE_MAX` does not check it.
+  Setting of the implementation: `(**max_match_stack_size=...)`.
 - `max_memo_table_size`: The most memory of the memo table of a matching (the records of the
   matchings from the points where it backtracks that failed), in bytes.
   A matching whose memo table would exceed it stops with an error or drops
   its oldest records, by the strategy of its memo table
-  (`nk_memo_table_strategy_t`). `SIZE_MAX` does not check it.
+  (`nk_memo_table_strategy_t`). `SIZE_MAX` does not check it. Setting of
+  the implementation: `(**max_memo_table_size=...)`.
 - `max_dfa_cache_size`: The most memory of the states of each DFA that a matching builds as it
   reads the string, in bytes. A matching whose states would exceed it
-  drops them and builds them again, which is not an error.
+  drops them and builds them again, which is not an error. Setting of the
+  implementation: `(**max_dfa_cache_size=...)`.
 - `match_timeout_ns`: The longest time of a matching, in nanoseconds of a monotonic clock that
   the host gives (Naraku reads no clock of its own): a matching that runs
-  longer stops with an error. 0 (the default) for no timeout.
+  longer stops with an error. 0 (the default) for no timeout. Switch:
+  `(*timeout=...)`, in seconds (e.g., `(*timeout=0.5)`).
 
 ## `nk_match_limits_default`
 

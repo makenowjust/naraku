@@ -131,6 +131,37 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
   return obj;
 }
 
+// Returns the execution settings written at the head of the pattern, as
+// `{name => value}` of the written ones only, keyed by the names of their
+// fields, and `true` for a setting without a value (e.g.,
+// `{max_parse_depth: 10, match_timeout_ns: 500000000, no_backtrack: true}`).
+static VALUE execution_settings_to_h(const nk_parser_t* parser) {
+  const nk_execution_settings_t* settings = nk_parser_execution_settings(parser);
+  const nk_pattern_limits_t* pattern = &settings->pattern_limits;
+  const nk_match_limits_t* match = &settings->match_limits;
+  VALUE h = rb_hash_new();
+#define WRITTEN(bit, field, value)                       \
+  if ((settings->written & (uint32_t)(bit)) != 0) {      \
+    rb_hash_aset(h, ID2SYM(rb_intern(#field)), (value)); \
+  }
+  WRITTEN(
+    NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION,
+    range_quantifier_max_repetition,
+    UINT2NUM(pattern->range_quantifier_max_repetition)
+  )
+  WRITTEN(NK_EXECUTION_SETTING_MAX_PARSE_DEPTH, max_parse_depth, UINT2NUM(pattern->max_parse_depth))
+  WRITTEN(NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE, max_parse_arena_size, SIZET2NUM(pattern->max_parse_arena_size))
+  WRITTEN(NK_EXECUTION_SETTING_MAX_STACK_SIZE, max_stack_size, SIZET2NUM(pattern->max_stack_size))
+  WRITTEN(NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE, max_match_stack_size, SIZET2NUM(match->max_match_stack_size))
+  WRITTEN(NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE, max_memo_table_size, SIZET2NUM(match->max_memo_table_size))
+  WRITTEN(NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE, max_dfa_cache_size, SIZET2NUM(match->max_dfa_cache_size))
+  WRITTEN(NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS, match_timeout_ns, ULL2NUM(match->match_timeout_ns))
+  WRITTEN(NK_EXECUTION_SETTING_NO_BACKTRACK, no_backtrack, Qtrue)
+  WRITTEN(NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE, enforce_memoizable, Qtrue)
+#undef WRITTEN
+  return h;
+}
+
 // Returns `[{warning:, offset:, length:}, ...]`, in the order they are found.
 static VALUE warnings_to_a(const nk_parser_t* parser) {
   size_t len;
@@ -627,10 +658,11 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
 
 // Parses the pattern and resolves the names and the references in it (once).
 // Returns the tree as Hashes (`nil` without a tree), and sets
-// `@warnings`, and the information of the captures (`@num_capture_groups`,
-// `@has_named_captures`, `@capture_entries`, `@capture_names_map`). Raises
-// `Naraku::ParseError` on an error of either step, with the warnings found
-// until it.
+// `@warnings`, the execution settings written at the head of the pattern
+// (`@execution_settings`), and the information of the captures
+// (`@num_capture_groups`, `@has_named_captures`, `@capture_entries`,
+// `@capture_names_map`). Raises `Naraku::ParseError` on an error of either
+// step, with the warnings found until it.
 static VALUE parser_parse(VALUE self) {
   parser_data_t* data = parser_get(self);
   if (!data->initialized) {
@@ -651,6 +683,7 @@ static VALUE parser_parse(VALUE self) {
     rb_exc_raise(error);
   }
 
+  rb_ivar_set(self, rb_intern("@execution_settings"), execution_settings_to_h(parser));
   rb_ivar_set(self, rb_intern("@num_capture_groups"), UINT2NUM(parser->num_capture_groups));
   rb_ivar_set(self, rb_intern("@has_named_captures"), NK_RBOOL(parser->has_named_captures));
   rb_ivar_set(self, rb_intern("@capture_entries"), capture_entries_to_a(data));

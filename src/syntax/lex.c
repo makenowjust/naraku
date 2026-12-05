@@ -2273,19 +2273,157 @@ static int switch_value_index(const char* value, size_t len, bool fits, const ch
   return -1;
 }
 
+// The kinds of the values of the setting switches.
+typedef enum {
+  SETTING_VALUE_NONE,     // no value (e.g., `(**no_backtrack)`)
+  SETTING_VALUE_COUNT,    // decimal digits of a `uint32_t` (e.g., `(*max_parse_depth=10)`)
+  SETTING_VALUE_SIZE,     // decimal digits of a `size_t` (e.g., `(**max_memo_table_size=1048576)`)
+  SETTING_VALUE_SECONDS,  // seconds above 0, as nanoseconds of a `uint64_t` (e.g., `(*timeout=0.5)`)
+} setting_value_kind_t;
+
+// The switches of the execution settings: the name, the setting, whether it
+// is a setting of the implementation (`(**name)`) or a switch of the
+// specification (`(*name)`), and the kind of its value.
+typedef struct {
+  const char* name;
+  nk_execution_setting_t setting;
+  bool is_implementation;
+  setting_value_kind_t value_kind;
+} setting_switch_t;
+
+static const setting_switch_t SETTING_SWITCHES[] = {
+  {"range_quantifier_max_repetition", NK_EXECUTION_SETTING_RANGE_QUANTIFIER_MAX_REPETITION, false, SETTING_VALUE_COUNT},
+  {"max_parse_depth", NK_EXECUTION_SETTING_MAX_PARSE_DEPTH, false, SETTING_VALUE_COUNT},
+  {"timeout", NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS, false, SETTING_VALUE_SECONDS},
+  {"max_parse_arena_size", NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE, true, SETTING_VALUE_SIZE},
+  {"max_stack_size", NK_EXECUTION_SETTING_MAX_STACK_SIZE, true, SETTING_VALUE_SIZE},
+  {"max_match_stack_size", NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE, true, SETTING_VALUE_SIZE},
+  {"max_memo_table_size", NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE, true, SETTING_VALUE_SIZE},
+  {"max_dfa_cache_size", NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE, true, SETTING_VALUE_SIZE},
+  {"no_backtrack", NK_EXECUTION_SETTING_NO_BACKTRACK, true, SETTING_VALUE_NONE},
+  {"enforce_memoizable", NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE, true, SETTING_VALUE_NONE},
+};
+
+#define SETTING_SWITCH_COUNT (sizeof(SETTING_SWITCHES) / sizeof(SETTING_SWITCHES[0]))
+
+#define NANOSECONDS_PER_SECOND 1000000000u
+#define SECONDS_FRACTION_MAX_DIGITS 9
+
+// The value of a switch read as a number, a character at a time: decimal
+// digits, and a fraction after `.`. The value may be of any length.
+typedef struct {
+  uint64_t integer;  // the digits before `.`
+  size_t integer_digits;
+  bool integer_overflows;  // the digits before `.` do not fit `uint64_t`
+  bool has_point;
+  uint32_t fraction;  // the first `SECONDS_FRACTION_MAX_DIGITS` digits after `.`
+  size_t fraction_digits;
+  bool is_malformed;  // a character other than the digits and one `.`
+} switch_number_t;
+
+static void switch_number_append(switch_number_t* num, uint32_t code) {
+  if (code == '.' && !num->has_point) {
+    num->has_point = true;
+  } else if (!is_decimal_digit(code)) {
+    num->is_malformed = true;
+  } else if (num->has_point) {
+    if (num->fraction_digits < SECONDS_FRACTION_MAX_DIGITS) {
+      num->fraction = num->fraction * 10 + (code - '0');
+    }
+    num->fraction_digits++;
+  } else {
+    uint32_t digit = code - '0';
+    if (num->integer > (UINT64_MAX - digit) / 10) {
+      num->integer_overflows = true;
+    } else {
+      num->integer = num->integer * 10 + digit;
+    }
+    num->integer_digits++;
+  }
+}
+
+// The value of the setting switch `sw` read as `num` (`has_value` is whether
+// it has one), into `*out_value`: none for a setting without a value; decimal
+// digits that the type of the field holds for a limit; or for seconds, digits
+// with up to 9 digits after `.` (with digits on both sides), as nanoseconds
+// above 0. Returns whether it is right.
+static bool
+setting_switch_value(const setting_switch_t* sw, bool has_value, const switch_number_t* num, uint64_t* out_value) {
+  if (sw->value_kind == SETTING_VALUE_NONE) {
+    return !has_value;
+  }
+  if (!has_value || num->is_malformed || num->integer_digits == 0 || num->integer_overflows) {
+    return false;
+  }
+  uint64_t value = num->integer;
+  uint64_t max_value = UINT64_MAX;
+  switch (sw->value_kind) {
+    case SETTING_VALUE_SECONDS:
+    {
+      if (num->has_point && (num->fraction_digits == 0 || num->fraction_digits > SECONDS_FRACTION_MAX_DIGITS)) {
+        return false;
+      }
+      uint32_t fraction = num->fraction;
+      for (size_t i = num->fraction_digits; i < SECONDS_FRACTION_MAX_DIGITS; i++) {
+        fraction *= 10;
+      }
+      if (value > (UINT64_MAX - fraction) / NANOSECONDS_PER_SECOND) {
+        return false;
+      }
+      value = value * NANOSECONDS_PER_SECOND + fraction;
+      if (value == 0) {
+        return false;
+      }
+      *out_value = value;
+      return true;
+    }
+    case SETTING_VALUE_COUNT:
+      max_value = UINT32_MAX;
+      break;
+    case SETTING_VALUE_SIZE:
+      max_value = SIZE_MAX;
+      break;
+    case SETTING_VALUE_NONE:
+      break;
+  }
+  if (num->has_point || value > max_value) {
+    return false;
+  }
+  *out_value = value;
+  return true;
+}
+
 /**
  * Lexes a switch after `(*` beginning at `switch_begin`: a boolean one,
- * `(*name)` or `(*name=off)`, or one with a value, `(*name=value)`. Only `(`
- * followed by `*` is a switch, also under `x`.
+ * `(*name)` or `(*name=off)`, or one with a value, `(*name=value)`; or a
+ * setting of the implementation after `(**`, `(**name)` or `(**name=value)`,
+ * whose value of an unknown name is any text until `)`. Only `(` followed by
+ * `*` is a switch, also under `x`.
  */
 static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, token_t* out_token) {
   char name[32];
   size_t name_len = 0;
   bool name_fits = true;
+  // The value as a word (only the first characters), and as a number.
   char value[8];
   size_t value_len = 0;
   bool value_fits = true;
+  switch_number_t value_number = {0};
   bool has_value = false;
+
+  bool is_implementation = false;
+  if (parser->pattern_bytes < parser->pattern_bytes_end) {
+    int8_t width;
+    uint32_t code;
+    nk_error_t err = peek(parser, &width, &code);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    if (code == '*') {
+      parser->pattern_bytes += width;  // consume the second `*`
+      is_implementation = true;
+    }
+  }
 
   const uint8_t* name_bytes = parser->pattern_bytes;
   const uint8_t* name_bytes_end = NULL;
@@ -2294,7 +2432,7 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
 
   while (close_bytes == NULL) {
     if (parser->pattern_bytes >= parser->pattern_bytes_end) {
-      set_error_span(parser, switch_begin, name_bytes);  // `(*`
+      set_error_span(parser, switch_begin, name_bytes);  // `(*` or `(**`
       return NK_ERR_UNTERMINATED_SWITCH;
     }
 
@@ -2313,6 +2451,7 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
       value_bytes = parser->pattern_bytes;
     } else if (has_value) {
       append_ascii_word(value, sizeof(value), &value_len, &value_fits, code);
+      switch_number_append(&value_number, code);
     } else {
       append_ascii_word(name, sizeof(name), &name_len, &name_fits, code);
     }
@@ -2333,8 +2472,18 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
     NK_CASE_FOLD_LOCALE_ASCII,
   };
 
+  const setting_switch_t* setting_switch = NULL;
+  for (size_t i = 0; i < SETTING_SWITCH_COUNT; i++) {
+    if (ascii_word_equals(name, name_len, name_fits, SETTING_SWITCHES[i].name)) {
+      setting_switch = &SETTING_SWITCHES[i];
+      break;
+    }
+  }
+
   switch_kind_t kind;
-  if (ascii_word_equals(name, name_len, name_fits, "class_sets")) {
+  if (setting_switch != NULL) {
+    kind = SWITCH_SETTING;
+  } else if (ascii_word_equals(name, name_len, name_fits, "class_sets")) {
     kind = SWITCH_CLASS_SETS;
   } else if (ascii_word_equals(name, name_len, name_fits, "unicode_consistent")) {
     kind = SWITCH_UNICODE_CONSISTENT;
@@ -2353,8 +2502,19 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
   } else if (ascii_word_equals(name, name_len, name_fits, "case_fold_locale")) {
     kind = SWITCH_CASE_FOLD_LOCALE;
   } else {
+    kind = SWITCH_UNDEFINED;
+  }
+
+  // A setting of the implementation of an unknown name is ignored (with a
+  // warning by the parser). A known name in the other form is an error, so
+  // that a switch of the specification is never ignored.
+  bool is_known = kind != SWITCH_UNDEFINED;
+  bool is_implementation_name = setting_switch != NULL && setting_switch->is_implementation;
+  if (!is_known && is_implementation) {
+    kind = SWITCH_UNKNOWN_SETTING;
+  } else if (!is_known || is_implementation_name != is_implementation) {
     set_error_span(parser, name_bytes, name_bytes_end);
-    nk_error_t err = recover_from_error(parser, NK_ERR_UNDEFINED_SWITCH);
+    nk_error_t err = recover_from_error(parser, is_known ? NK_ERR_WRONG_SWITCH_FORM : NK_ERR_UNDEFINED_SWITCH);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -2362,10 +2522,14 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
   }
 
   // A boolean switch takes no value or `off`; a switch of the case folding
-  // takes one of its values.
+  // takes one of its values; a setting switch takes a number, or no value.
   bool is_valid_value;
   int index = -1;
+  uint64_t setting_value = 0;
   switch (kind) {
+    case SWITCH_SETTING:
+      is_valid_value = setting_switch_value(setting_switch, has_value, &value_number, &setting_value);
+      break;
     case SWITCH_CASE_FOLD:
       index = switch_value_index(
         value,
@@ -2386,6 +2550,7 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
       );
       is_valid_value = has_value && index >= 0;
       break;
+    case SWITCH_UNKNOWN_SETTING:
     case SWITCH_UNDEFINED:
       is_valid_value = true;
       break;
@@ -2414,6 +2579,8 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
     kind == SWITCH_CASE_FOLD ? (nk_case_fold_mode_t)index : NK_CASE_FOLD_MODE_FULL;
   out_token->data.switch_.case_fold_locale =
     kind == SWITCH_CASE_FOLD_LOCALE ? case_fold_locale_values[index] : NK_CASE_FOLD_LOCALE_NONE;
+  out_token->data.switch_.setting = kind == SWITCH_SETTING ? setting_switch->setting : (nk_execution_setting_t)0;
+  out_token->data.switch_.setting_value = setting_value;
   return NK_SUCCESS;
 }
 

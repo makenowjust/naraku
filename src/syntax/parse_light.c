@@ -482,10 +482,21 @@ static inline void parser_state_restore(nk_parser_t* parser, const parser_state_
   parser->case_fold = state->case_fold;
 }
 
-static nk_error_t light_parse_switches(nk_parser_t* parser, token_t* tok) {
+// The switches at the head of the pattern (`at_pattern_head`) or a group, as
+// src/syntax/parse.c.
+static nk_error_t light_parse_switches(nk_parser_t* parser, token_t* tok, bool at_pattern_head) {
   while (tok->type == TK_SWITCH) {
     bool is_on = tok->data.switch_.is_on;
     switch (tok->data.switch_.kind) {
+      case SWITCH_SETTING:
+      case SWITCH_UNKNOWN_SETTING:
+      {
+        nk_error_t err = read_setting_switch(parser, tok, at_pattern_head);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        break;
+      }
       case SWITCH_CLASS_SETS:
         parser->class_sets = is_on;
         break;
@@ -534,7 +545,7 @@ static nk_error_t light_parse_group_alt_body_impl(light_parser_t* light, token_t
 
   nk_error_t err = ink_lex(parser, tok);
   if (err == NK_SUCCESS) {
-    err = light_parse_switches(parser, tok);
+    err = light_parse_switches(parser, tok, false);
   }
   if (err == NK_SUCCESS) {
     err = light_parse_alt(light, tok, out_shape);
@@ -769,7 +780,7 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
 
       err = ink_lex(parser, tok);
       if (err == NK_SUCCESS) {
-        err = light_parse_switches(parser, tok);
+        err = light_parse_switches(parser, tok, false);
       }
       light_shape_t shape = LIGHT_SHAPE_OTHER;
       if (err == NK_SUCCESS) {
@@ -1054,7 +1065,7 @@ static nk_error_t parse_light(light_parser_t* light) {
   }
 
   light_shape_t shape = LIGHT_SHAPE_OTHER;
-  err = light_parse_switches(parser, &tok);
+  err = light_parse_switches(parser, &tok, true);
   if (err == NK_SUCCESS) {
     err = light_parse_alt(light, &tok, &shape);
   }

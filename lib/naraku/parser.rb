@@ -67,6 +67,13 @@ module Naraku
     # of the captures, set by `#parse`.
     attr_reader :warnings, :num_capture_groups, :has_named_captures, :capture_entries, :capture_names_map
 
+    # The execution settings written at the head of the pattern, set by
+    # `#parse`: the written ones only, by the names of their fields, and `true`
+    # for a setting without a value (e.g., `{max_parse_depth: 10,
+    # match_timeout_ns: 500_000_000, no_backtrack: true}`). `#parse_light`
+    # leaves it empty.
+    attr_reader :execution_settings
+
     # The errors (`[{error:, offset:, length:}, ...]`), set by
     # `#parse_light(true)`, which reads on after the errors that keep the
     # structure of the pattern.
@@ -77,6 +84,7 @@ module Naraku
       @pattern = pattern
       @warnings = []
       @errors = []
+      @execution_settings = {}
       @num_capture_groups = 0
       @has_named_captures = false
       @capture_entries = []

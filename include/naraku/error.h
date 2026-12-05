@@ -248,15 +248,35 @@ typedef enum nk_error {
   NK_ERR_UNDEFINED_SWITCH = 441,
   /**
    * The value of a switch is not one of its values: a boolean switch takes no
-   * value or `off` (e.g., `(*class_sets=on)`), and a switch of the case
-   * folding takes one of its values (e.g., `(*case_fold)`, `(*case_fold=off)`).
+   * value or `off` (e.g., `(*class_sets=on)`), a switch of the case folding
+   * takes one of its values (e.g., `(*case_fold)`, `(*case_fold=off)`), a
+   * limit switch takes decimal digits whose number its limit can hold (e.g.,
+   * `(*max_parse_depth=-1)`, `(*max_parse_depth=4294967296)`),
+   * `(*timeout=...)` takes seconds above 0, with up to 9 digits after `.`
+   * (e.g., `(*timeout=0)`, `(*timeout=0.0000000001)`), and a setting of the
+   * implementation without a value takes none (e.g., `(**no_backtrack=1)`).
    */
   NK_ERR_INVALID_SWITCH_VALUE = 442,
   /**
    * A switch is not at the head of the pattern or a group (e.g., `a(*class_sets)`,
-   * `a|(*class_sets)b`, `(?i)(*class_sets)a`).
+   * `a|(*class_sets)b`, `(?i)(*class_sets)a`), or a switch of an execution
+   * setting is not at the head of the pattern (e.g., `(?:(*max_parse_depth=1)a)`,
+   * `(?:(**no_backtrack)a)`, also of an unknown name, `(?:(**foo)a)`).
    */
   NK_ERR_MISPLACED_SWITCH = 443,
+  /**
+   * An execution setting is written twice at the head of the pattern (e.g.,
+   * `(*max_parse_depth=1)(*max_parse_depth=2)`, `(**no_backtrack)(**no_backtrack)`).
+   */
+  NK_ERR_DUPLICATE_EXECUTION_SETTING = 444,
+  /**
+   * A switch is written in the form of the other kind: a switch of the
+   * specification as a setting of the implementation (e.g.,
+   * `(**max_parse_depth=1)`, `(**class_sets)`), or a setting of the
+   * implementation as a switch of the specification (e.g.,
+   * `(*max_memo_table_size=1)`, `(*no_backtrack)`).
+   */
+  NK_ERR_WRONG_SWITCH_FORM = 445,
 
   // Errors related to the names of characters (`\N{...}` under `(*character_names)`):
   /** `\N{...}` is not closed (e.g., `\N{LATIN`). */
@@ -394,6 +414,11 @@ typedef enum nk_warning {
    * redundant (e.g., `a?*`, `(?:a?)*` as `a*`, `(?:a+)?` as `a*`).
    */
   NK_WARN_REDUNDANT_NESTED_QUANTIFIER,
+  /**
+   * A setting of the implementation at the head of the pattern that Naraku
+   * does not know, ignored (e.g., `(**foo)`, `(**foo=1)`).
+   */
+  NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING,
 } nk_warning_t;
 
 // ==========================================================================

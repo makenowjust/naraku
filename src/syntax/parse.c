@@ -626,13 +626,24 @@ static inline void parser_state_restore(nk_parser_t* parser, const parser_state_
   parser->case_fold = state->case_fold;
 }
 
-// Applies the switches at the head of the pattern or a group (e.g.,
-// `(*class_sets)(*strict_escapes=off)`) to the parser, until the end of it
-// (the caller restores the state). A switch elsewhere is an error of the atom.
-static nk_error_t parse_switches(nk_parser_t* parser, token_t* tok) {
+// Applies the switches at the head of the pattern (`at_pattern_head`) or a
+// group (e.g., `(*class_sets)(*strict_escapes=off)`) to the parser, until the
+// end of it (the caller restores the state); the switches of the execution
+// settings, only at the head of the pattern, for the rest of the pattern. A
+// switch elsewhere is an error of the atom.
+static nk_error_t parse_switches(nk_parser_t* parser, token_t* tok, bool at_pattern_head) {
   while (tok->type == TK_SWITCH) {
     bool is_on = tok->data.switch_.is_on;
     switch (tok->data.switch_.kind) {
+      case SWITCH_SETTING:
+      case SWITCH_UNKNOWN_SETTING:
+      {
+        nk_error_t err = read_setting_switch(parser, tok, at_pattern_head);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        break;
+      }
       case SWITCH_CLASS_SETS:
         parser->class_sets = is_on;
         break;
@@ -682,7 +693,7 @@ static nk_error_t parse_group_alt_body_impl(nk_parser_t* parser, token_t* tok, n
 
   nk_error_t err = ink_lex(parser, tok);
   if (err == NK_SUCCESS) {
-    err = parse_switches(parser, tok);
+    err = parse_switches(parser, tok, false);
   }
 
   nk_node_t* child_node = NULL;
@@ -1179,7 +1190,7 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
 
       err = ink_lex(parser, tok);
       if (err == NK_SUCCESS) {
-        err = parse_switches(parser, tok);
+        err = parse_switches(parser, tok, false);
       }
 
       nk_node_t* yes_node = NULL;
@@ -1514,7 +1525,7 @@ nk_error_t nk_parser_parse(nk_parser_t* parser, nk_node_t** out_node_ptr) {
     return err;
   }
 
-  err = parse_switches(parser, &tok);
+  err = parse_switches(parser, &tok, true);
   if (err == NK_SUCCESS) {
     err = parse_alt(parser, &tok, out_node_ptr);
   }

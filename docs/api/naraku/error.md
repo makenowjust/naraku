@@ -70,6 +70,8 @@ enum nk_error {
   NK_ERR_UNDEFINED_SWITCH = 441,
   NK_ERR_INVALID_SWITCH_VALUE = 442,
   NK_ERR_MISPLACED_SWITCH = 443,
+  NK_ERR_DUPLICATE_EXECUTION_SETTING = 444,
+  NK_ERR_WRONG_SWITCH_FORM = 445,
   NK_ERR_UNTERMINATED_CHAR_NAME = 450,
   NK_ERR_EMPTY_CHAR_NAME = 451,
   NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,
@@ -189,10 +191,24 @@ the pattern.
 - `NK_ERR_UNTERMINATED_SWITCH` = 440: A switch is not closed (e.g., `(*class_sets`).
 - `NK_ERR_UNDEFINED_SWITCH` = 441: No switch has the name (e.g., `(*foo)`).
 - `NK_ERR_INVALID_SWITCH_VALUE` = 442: The value of a switch is not one of its values: a boolean switch takes no
-  value or `off` (e.g., `(*class_sets=on)`), and a switch of the case
-  folding takes one of its values (e.g., `(*case_fold)`, `(*case_fold=off)`).
+  value or `off` (e.g., `(*class_sets=on)`), a switch of the case folding
+  takes one of its values (e.g., `(*case_fold)`, `(*case_fold=off)`), a
+  limit switch takes decimal digits whose number its limit can hold (e.g.,
+  `(*max_parse_depth=-1)`, `(*max_parse_depth=4294967296)`),
+  `(*timeout=...)` takes seconds above 0, with up to 9 digits after `.`
+  (e.g., `(*timeout=0)`, `(*timeout=0.0000000001)`), and a setting of the
+  implementation without a value takes none (e.g., `(**no_backtrack=1)`).
 - `NK_ERR_MISPLACED_SWITCH` = 443: A switch is not at the head of the pattern or a group (e.g., `a(*class_sets)`,
-  `a|(*class_sets)b`, `(?i)(*class_sets)a`).
+  `a|(*class_sets)b`, `(?i)(*class_sets)a`), or a switch of an execution
+  setting is not at the head of the pattern (e.g., `(?:(*max_parse_depth=1)a)`,
+  `(?:(**no_backtrack)a)`, also of an unknown name, `(?:(**foo)a)`).
+- `NK_ERR_DUPLICATE_EXECUTION_SETTING` = 444: An execution setting is written twice at the head of the pattern (e.g.,
+  `(*max_parse_depth=1)(*max_parse_depth=2)`, `(**no_backtrack)(**no_backtrack)`).
+- `NK_ERR_WRONG_SWITCH_FORM` = 445: A switch is written in the form of the other kind: a switch of the
+  specification as a setting of the implementation (e.g.,
+  `(**max_parse_depth=1)`, `(**class_sets)`), or a setting of the
+  implementation as a switch of the specification (e.g.,
+  `(*max_memo_table_size=1)`, `(*no_backtrack)`).
 - `NK_ERR_UNTERMINATED_CHAR_NAME` = 450: `\N{...}` is not closed (e.g., `\N{LATIN`).
 - `NK_ERR_EMPTY_CHAR_NAME` = 451: No name in the braces (`\N{}`).
 - `NK_ERR_INVALID_CHAR_NAME_IN_PATTERN` = 452: No character has the name (cf. `NK_ERR_INVALID_CHAR_NAME` of an input).
@@ -283,6 +299,8 @@ typedef enum nk_error {
   NK_ERR_UNDEFINED_SWITCH = 441,
   NK_ERR_INVALID_SWITCH_VALUE = 442,
   NK_ERR_MISPLACED_SWITCH = 443,
+  NK_ERR_DUPLICATE_EXECUTION_SETTING = 444,
+  NK_ERR_WRONG_SWITCH_FORM = 445,
   NK_ERR_UNTERMINATED_CHAR_NAME = 450,
   NK_ERR_EMPTY_CHAR_NAME = 451,
   NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,
@@ -370,6 +388,7 @@ enum nk_warning {
   NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS,
   NK_WARN_REDUNDANT_GROUP_OPTION_MINUS,
   NK_WARN_REDUNDANT_NESTED_QUANTIFIER,
+  NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING,
 };
 ```
 
@@ -385,6 +404,8 @@ Type representing a warning code.
 - `NK_WARN_REDUNDANT_GROUP_OPTION_MINUS` = 6: `-` again after `-` in the options of a group (e.g., `(?i--m)`).
 - `NK_WARN_REDUNDANT_NESTED_QUANTIFIER` = 7: A quantifier on a quantifier, maybe in non-capturing groups, that is
   redundant (e.g., `a?*`, `(?:a?)*` as `a*`, `(?:a+)?` as `a*`).
+- `NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING` = 8: A setting of the implementation at the head of the pattern that Naraku
+  does not know, ignored (e.g., `(**foo)`, `(**foo=1)`).
 
 ## `nk_warning_t`
 
@@ -398,6 +419,7 @@ typedef enum nk_warning {
   NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS,
   NK_WARN_REDUNDANT_GROUP_OPTION_MINUS,
   NK_WARN_REDUNDANT_NESTED_QUANTIFIER,
+  NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING,
 } nk_warning_t;
 ```
 
