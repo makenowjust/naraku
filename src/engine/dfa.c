@@ -34,16 +34,24 @@
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine.h>
 #include <naraku/internal/engine_nfa.h>
+#include <naraku/internal/engine_prefilter.h>
 #include <naraku/internal/engine_read.h>
 #include <naraku/scheme.h>
 
 #include <stdlib.h>
 #include <string.h>
 
-// A transition not made yet.
+// A transition is the row of the next state (its index shifted by `shift`
+// of the DFA, which leaves the two low bits 0), with the bits: whether it
+// went through a match, and whether the next state stops the loop over the
+// bytes (the state without threads, or the state of the search alone from
+// which the search skips by the prefilter); or a transition not made yet.
+#define T_MATCHED 1U
+#define T_SPECIAL 2U
+#define T_FLAGS 3U
 #define UNKNOWN UINT32_MAX
 
-// The state without threads.
+// The state without threads (row 0).
 #define DEAD 0
 
 // The bits of the context of a position that the assertions read from the
@@ -68,6 +76,12 @@
 // The fewest states of a DFA.
 #define MIN_STATES 16
 
+// After so many skips of the prefilter, a DFA stops skipping if they skipped
+// fewer bytes than so many each, on average: the loop over the bytes reads
+// them faster than it stops to skip.
+#define SKIPS_CHECKED 64
+#define MIN_SKIPPED 16
+
 // ============================================================================
 //
 // The cache
@@ -75,9 +89,8 @@
 // ============================================================================
 
 static void free_states(ink_dfa_t* d) {
-  size_t num_classes = d->num_classes;
   NARAKU_XFREE_SIZED(d->states, d->cap_states * sizeof(ink_dfa_state_t));
-  NARAKU_XFREE_SIZED(d->trans, d->cap_states * num_classes * sizeof(uint32_t));
+  NARAKU_XFREE_SIZED(d->trans, (d->cap_states << d->shift) * sizeof(uint32_t));
   NARAKU_XFREE_SIZED(d->table, d->table_cap * sizeof(uint32_t));
   NARAKU_XFREE_SIZED(d->pool, d->pool_cap * sizeof(uint32_t));
   d->states = NULL;
@@ -182,14 +195,28 @@ static nk_error_t prepare(ink_dfa_t* d, const ink_program_t* prog, bool reverse,
   d->limit = limit;
   d->usable = true;
   d->num_classes = num_classes;
+  // A row of a power of 2 of the entries, at least 4.
+  d->shift = 2;
+  while ((UINT32_C(1) << d->shift) < num_classes) {
+    d->shift++;
+  }
   d->num_nfa_states = n;
+  // The prefilter skips from the state of the search alone if it rules out
+  // positions by more than the boundaries of the characters (not after a
+  // try that fails, as for `.*`).
+  const ink_prefilter_t* pf = &prog->prefilter;
+  d->skips = !reverse && prog->search_next != INK_SEARCH_NEXT_SKIP &&
+             (pf->kind != INK_PREFILTER_NONE || (pf->flags & (INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD)) != 0);
   d->class_bits = NARAKU_XMALLOC(num_classes * sizeof(uint32_t));
   d->marks = NARAKU_XMALLOC(n * sizeof(uint32_t));
   d->list = NARAKU_XMALLOC(n * sizeof(uint32_t));
   d->next = NARAKU_XMALLOC(n * sizeof(uint32_t));
   d->saved = NARAKU_XMALLOC(n * sizeof(uint32_t));
   d->stack = NARAKU_XMALLOC((2 * n + 1) * sizeof(uint32_t));
-  if (d->class_bits == NULL || d->marks == NULL || d->list == NULL || d->next == NULL || d->saved == NULL || d->stack == NULL) {
+  if (
+    d->class_bits == NULL || d->marks == NULL || d->list == NULL || d->next == NULL || d->saved == NULL ||
+    d->stack == NULL
+  ) {
     ink_dfa_free(d);
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -255,10 +282,11 @@ static size_t hash_of(uint32_t ctx, const uint32_t* list, size_t n) {
   return h ^ (h >> 16);
 }
 
-// The bytes of the states, the transitions and the table for `cap` states,
-// and of the threads for `pool` of them, or `SIZE_MAX` on an overflow.
-static size_t states_bytes(size_t cap, size_t num_classes, size_t pool) {
-  size_t per_state = sizeof(ink_dfa_state_t) + num_classes * sizeof(uint32_t) + 2 * sizeof(uint32_t);
+// The bytes of the states, the transitions (rows of `row` entries) and the
+// table for `cap` states, and of the threads for `pool` of them, or
+// `SIZE_MAX` on an overflow.
+static size_t states_bytes(size_t cap, size_t row, size_t pool) {
+  size_t per_state = sizeof(ink_dfa_state_t) + row * sizeof(uint32_t) + 2 * sizeof(uint32_t);
   if (
     cap > SIZE_MAX / per_state || pool > SIZE_MAX / sizeof(uint32_t) ||
     cap * per_state > SIZE_MAX - pool * sizeof(uint32_t)
@@ -271,8 +299,8 @@ static size_t states_bytes(size_t cap, size_t num_classes, size_t pool) {
 // Grows the states (with their transitions and the table) to `cap` states,
 // and the threads to `pool_cap`: false if they would exceed the limit.
 static nk_error_t grow(ink_dfa_t* d, size_t cap, size_t pool_cap, bool* fits) {
-  size_t num_classes = d->num_classes;
-  size_t bytes = states_bytes(cap, num_classes, pool_cap);
+  size_t row = (size_t)1 << d->shift;
+  size_t bytes = states_bytes(cap, row, pool_cap);
   *fits = bytes != SIZE_MAX && d->fixed_bytes <= d->limit && bytes <= d->limit - d->fixed_bytes;
   if (!*fits) {
     return NK_SUCCESS;
@@ -284,9 +312,8 @@ static nk_error_t grow(ink_dfa_t* d, size_t cap, size_t pool_cap, bool* fits) {
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     d->states = states;
-    uint32_t* trans = NARAKU_XREALLOC_SIZED(
-      d->trans, cap * num_classes * sizeof(uint32_t), d->cap_states * num_classes * sizeof(uint32_t)
-    );
+    uint32_t* trans =
+      NARAKU_XREALLOC_SIZED(d->trans, cap * row * sizeof(uint32_t), d->cap_states * row * sizeof(uint32_t));
     if (trans == NULL) {
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
@@ -328,11 +355,11 @@ static void clear(ink_dfa_t* d) {
   d->num_states = 1;
   d->pool_len = 0;
   d->states[DEAD] = (ink_dfa_state_t){.at = 0, .len = 0, .ctx = 0};
-  size_t num_classes = d->prog->alphabet.num_classes;
-  for (size_t c = 0; c < num_classes; c++) {
-    d->trans[c] = DEAD << 1;
+  for (size_t c = 0; c < d->num_classes; c++) {
+    d->trans[c] = DEAD | T_SPECIAL;
   }
   memset(d->table, 0, d->table_cap * sizeof(uint32_t));
+  d->start_row = UNKNOWN;
 }
 
 // The state of the threads `list` (`n`, not 0) and the context `ctx`, added
@@ -370,9 +397,9 @@ static nk_error_t find_or_add(ink_dfa_t* d, uint32_t ctx, const uint32_t* list, 
   d->states[index] = (ink_dfa_state_t){.at = (uint32_t)d->pool_len, .len = (uint32_t)n, .ctx = ctx};
   memcpy(d->pool + d->pool_len, list, n * sizeof(uint32_t));
   d->pool_len += n;
-  size_t num_classes = d->prog->alphabet.num_classes;
-  for (size_t c = 0; c < num_classes; c++) {
-    d->trans[(size_t)index * num_classes + c] = UNKNOWN;
+  uint32_t* row = d->trans + ((size_t)index << d->shift);
+  for (size_t c = 0; c < d->num_classes; c++) {
+    row[c] = UNKNOWN;
   }
   d->table[at] = index + 1;
   *out = index;
@@ -491,7 +518,8 @@ static int compare_states(const void* a, const void* b) {
   return x < y ? -1 : x > y;
 }
 
-// A search: its string, and the steps it took and their limit.
+// A search: its string, the steps it took and their limit, and where it is
+// in the prefilter.
 typedef struct {
   const uint8_t* str;
   size_t len;
@@ -501,16 +529,22 @@ typedef struct {
   bool sync;
   size_t steps;
   size_t step_limit;
+  size_t begin_of_matching;
+  ink_prefilter_cursor_t cursor;
+  // The range of the alphabet where the last code out of ASCII was.
+  size_t range;
 } search_t;
 
-// Makes the transition of the state `*cur` by the class `c` (the next state
-// times 2, plus 1 if it went through a match): returns it in `*out`. The
-// search has read `read` bytes. If the DFA drops its states, `*cur` is the
-// state again. False in `*fits` if the search gives up.
-static nk_error_t transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, uint32_t* out, bool* fits) {
+// Makes the transition of the state of the row `*cur` by the class `c`:
+// returns it in `*out`. The search has read `read` bytes. If the DFA drops
+// its states, `*cur` is the row of the state again. False in `*fits` if the
+// search gives up.
+static nk_error_t
+transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, uint32_t* out, bool* fits) {
   const ink_program_t* prog = d->prog;
-  const ink_nfa_state_t* states = nfa_of(d)->states;
-  ink_dfa_state_t st = d->states[*cur];
+  const ink_nfa_t* nfa = nfa_of(d);
+  const ink_nfa_state_t* states = nfa->states;
+  ink_dfa_state_t st = d->states[*cur >> d->shift];
   uint32_t bits = d->class_bits[c];
   uint32_t before = d->reverse ? bits : st.ctx;
   uint32_t after = d->reverse ? st.ctx : bits;
@@ -585,25 +619,30 @@ static nk_error_t transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* c
     err = find_or_add(d, ctx, d->next, m, &index, fits);
     if (err == NK_SUCCESS && !*fits) {
       memcpy(d->saved, d->pool + st.at, st.len * sizeof(uint32_t));
-      err = drop_and_add(d, read, st.ctx, d->saved, st.len, cur, ctx, d->next, m, &index, fits);
+      uint32_t again = DEAD;
+      err = drop_and_add(d, read, st.ctx, d->saved, st.len, &again, ctx, d->next, m, &index, fits);
+      *cur = again << d->shift;
     }
   }
   if (err != NK_SUCCESS || !*fits) {
     return err;
   }
-  *out = index << 1 | (matched ? 1 : 0);
-  d->trans[(size_t)*cur * prog->alphabet.num_classes + c] = *out;
+  bool special = index == DEAD || (d->skips && m == 1 && d->next[0] == nfa->search_start);
+  *out = index << d->shift | (special ? T_SPECIAL : 0) | (matched ? T_MATCHED : 0);
+  d->trans[*cur + c] = *out;
   return NK_SUCCESS;
 }
 
-// The state of the thread `root` and the context `ctx` (`DEAD` if `*fits` is
-// false: the search gives up).
+// The row of the state of the thread `root` and the context `ctx` (false in
+// `*fits` if the search gives up).
 static nk_error_t initial(ink_dfa_t* d, size_t read, uint32_t ctx, uint32_t root, uint32_t* out, bool* fits) {
-  nk_error_t err = find_or_add(d, ctx, &root, 1, out, fits);
+  uint32_t index = DEAD;
+  nk_error_t err = find_or_add(d, ctx, &root, 1, &index, fits);
   if (err == NK_SUCCESS && !*fits) {
     uint32_t unused;
-    err = drop_and_add(d, read, ctx, &root, 1, out, 0, NULL, 0, &unused, fits);
+    err = drop_and_add(d, read, ctx, &root, 1, &index, 0, NULL, 0, &unused, fits);
   }
+  *out = index << d->shift;
   return err;
 }
 
@@ -613,12 +652,17 @@ static nk_error_t initial(ink_dfa_t* d, size_t read, uint32_t ctx, uint32_t root
 //
 // ============================================================================
 
-// The class of the code `code`.
-static inline uint32_t class_of_code(const ink_program_t* prog, uint32_t code) {
+// The class of the code `code`: in the range of the last one out of ASCII,
+// or found by a binary search.
+static inline uint32_t class_of_code(const ink_program_t* prog, search_t* x, uint32_t code) {
   if (code < 0x80) {
     return prog->ascii_classes[code];
   }
   const uint32_t* ranges = prog->alphabet.ranges;
+  const uint32_t* r = &ranges[3 * x->range];
+  if (r[0] <= code && code <= r[1]) {
+    return r[2];
+  }
   size_t lo = 0;
   size_t hi = prog->alphabet.num_ranges;
   while (hi - lo > 1) {
@@ -629,12 +673,13 @@ static inline uint32_t class_of_code(const ink_program_t* prog, uint32_t code) {
       lo = mid;
     }
   }
+  x->range = lo;
   return ranges[3 * lo + 2];
 }
 
 // The class of the character at `pos` (before the end), and its length in
 // `*clen`.
-static inline uint32_t class_at(const ink_program_t* prog, const search_t* x, size_t pos, size_t* clen) {
+static inline uint32_t class_at(const ink_program_t* prog, search_t* x, size_t pos, size_t* clen) {
   uint32_t c;
   if (x->ascii && x->str[pos] < 0x80) {
     *clen = 1;
@@ -643,12 +688,20 @@ static inline uint32_t class_at(const ink_program_t* prog, const search_t* x, si
     nk_char_t ch = x->s == NK_SCHEME_UTF_8 ? nk_scheme_utf_8_next_inline(x->str + pos, x->len - pos)
                                            : nk_scheme_next(x->s, x->str + pos, x->len - pos);
     *clen = ch.len;
-    c = ch.status == NK_CHAR_VALID ? class_of_code(prog, ch.code) : prog->alphabet.invalid;
+    c = ch.status == NK_CHAR_VALID ? class_of_code(prog, x, ch.code) : prog->alphabet.invalid;
   }
   if (pos + *clen == x->len && c == prog->ascii_classes[INK_NEWLINE] && c != prog->alphabet.invalid) {
     c = prog->alphabet.final_newline;
   }
   return c;
+}
+
+// The bits of the context of the character before `pos` (after 0), as the
+// assertions read it: from the head of its last byte.
+static uint32_t bits_before(const ink_dfa_t* d, search_t* x, size_t pos) {
+  size_t head = nk_scheme_char_head_inline(x->s, x->str, x->len, pos - 1);
+  size_t clen;
+  return d->class_bits[class_at(d->prog, x, head, &clen)];
 }
 
 // Whether the assertions read the character of the class `c` at `pos` (of
@@ -657,24 +710,52 @@ static inline uint32_t class_at(const ink_program_t* prog, const search_t* x, si
 // another one in the middle of a character or in an invalid sequence, so
 // that the bits `bits` of the two must agree. An ASCII character and a valid
 // one in UTF-8 are their own heads.
-static bool reads_as_before(const ink_dfa_t* d, const search_t* x, size_t pos, size_t clen, uint32_t c, uint32_t bits) {
+static bool reads_as_before(const ink_dfa_t* d, search_t* x, size_t pos, size_t clen, uint32_t c, uint32_t bits) {
   if ((x->ascii && x->str[pos] < 0x80) || (x->s == NK_SCHEME_UTF_8 && c != d->prog->alphabet.invalid)) {
     return true;
   }
   size_t head = nk_scheme_char_head_inline(x->s, x->str, x->len, pos + clen - 1);
-  if (head == pos) {
-    return true;
+  return head == pos || ((bits_before(d, x, pos + clen) ^ d->class_bits[c]) & bits) == 0;
+}
+
+// Stops skipping by the prefilter: the transitions to the state of the
+// search alone no longer stop the loop over the bytes.
+static void stop_skipping(ink_dfa_t* d) {
+  d->skips = false;
+  for (size_t i = 0; i < d->num_states; i++) {
+    uint32_t* row = d->trans + (i << d->shift);
+    for (size_t c = 0; c < d->num_classes; c++) {
+      if (row[c] != UNKNOWN && (row[c] & ~T_FLAGS) != DEAD) {
+        row[c] &= ~T_SPECIAL;
+      }
+    }
   }
-  size_t hlen;
-  return ((d->class_bits[class_at(d->prog, x, head, &hlen)] ^ d->class_bits[c]) & bits) == 0;
+}
+
+// The position at or after `pos` (from which the search alone goes on, with
+// no thread) where the prefilter lets the next try begin, as the virtual
+// machine goes on after a try that fails, or `SIZE_MAX` for none.
+static size_t skip(const ink_program_t* prog, search_t* x, size_t pos) {
+  uint8_t next = prog->search_next;
+  ink_prefilter_cursor_t* cursor = &x->cursor;
+  if (
+    next == INK_SEARCH_NEXT_PREFILTER || prog->prefilter_table[pos < x->len ? x->str[pos] : INK_PEEK_SIZE - 1] == 0 ||
+    pos > cursor->needle_limit
+  ) {
+    return next == INK_SEARCH_NEXT_PREFILTER
+             ? ink_prefilter_next(prog, x->s, x->ascii, x->str, x->len, pos, x->begin_of_matching, cursor)
+             : ink_prefilter_next_table(prog, x->s, x->ascii, x->str, x->len, pos, cursor);
+  }
+  return pos > cursor->last ? SIZE_MAX : pos;
 }
 
 // The end of the first match from `start` by the forward DFA, in `*end`
 // (`SIZE_MAX` for none).
-static nk_error_t
-forward(ink_dfa_t* d, search_t* x, size_t start, size_t begin_of_matching, bool anchored, size_t* end, bool* fits) {
+static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, bool anchored, size_t* end, bool* fits) {
   const ink_program_t* prog = d->prog;
+  const uint8_t* str = x->str;
   size_t len = x->len;
+  *end = SIZE_MAX;
   // The bits that the states keep of the character before a position: the
   // heads of the characters must be found near them.
   uint32_t before_bits = d->key_mask & ~(CTX_END | CTX_BEGIN_MATCHING);
@@ -682,46 +763,89 @@ forward(ink_dfa_t* d, search_t* x, size_t start, size_t begin_of_matching, bool 
     *fits = false;
     return NK_SUCCESS;
   }
-  uint32_t ctx = d->class_bits[prog->alphabet.end];
-  if (start > 0) {
-    size_t head = nk_scheme_char_head_inline(x->s, x->str, len, start - 1);
-    size_t clen;
-    ctx = d->class_bits[class_at(prog, x, head, &clen)];
-  }
-  ctx &= d->key_mask;
-  if (start == begin_of_matching) {
+  uint32_t ctx = (start == 0 ? d->class_bits[prog->alphabet.end] : bits_before(d, x, start)) & d->key_mask;
+  if (start == x->begin_of_matching) {
     ctx |= CTX_BEGIN_MATCHING & d->key_mask;
   }
+  uint32_t root = anchored ? prog->nfa.start : prog->nfa.search_start;
   uint32_t cur;
-  nk_error_t err = initial(d, 0, ctx, anchored ? prog->nfa.start : prog->nfa.search_start, &cur, fits);
+  nk_error_t err = initial(d, 0, ctx, root, &cur, fits);
   if (err != NK_SUCCESS || !*fits) {
     return err;
   }
-  uint32_t num_classes = prog->alphabet.num_classes;
+  const uint32_t* trans = d->trans;
+  const uint16_t* ascii_classes = prog->ascii_classes;
   uint32_t end_class = prog->alphabet.end;
+  // The bytes before the last one are read by the loop over the ASCII bytes
+  // (the last one may be the newline that ends the string).
+  size_t fast_end = x->ascii && len > 0 ? len - 1 : 0;
   size_t pos = start;
-  *end = SIZE_MAX;
   for (;;) {
+    // A transition not made yet has the bits of the special ones.
+    while (pos < fast_end && str[pos] < 0x80) {
+      uint32_t t = trans[cur + ascii_classes[str[pos]]];
+      if ((t & T_SPECIAL) != 0) {
+        break;
+      }
+      if ((t & T_MATCHED) != 0) {
+        *end = pos;
+      }
+      cur = t & ~T_MATCHED;
+      pos++;
+    }
     size_t clen = 0;
     uint32_t c = pos == len ? end_class : class_at(prog, x, pos, &clen);
     if (before_bits != 0 && pos < len && !reads_as_before(d, x, pos, clen, c, before_bits)) {
       *fits = false;
       return NK_SUCCESS;
     }
-    uint32_t t = d->trans[(size_t)cur * num_classes + c];
+    uint32_t t = trans[cur + c];
     if (t == UNKNOWN) {
       if ((err = transition(d, x, pos - start, &cur, c, &t, fits)) != NK_SUCCESS || !*fits) {
         return err;
       }
+      trans = d->trans;
     }
-    if ((t & 1) != 0) {
+    if ((t & T_MATCHED) != 0) {
       *end = pos;
     }
-    cur = t >> 1;
-    if (cur == DEAD || pos == len) {
+    cur = t & ~T_FLAGS;
+    if (pos == len) {
       return NK_SUCCESS;
     }
     pos += clen;
+    if ((t & T_SPECIAL) != 0) {
+      if (cur == DEAD) {
+        return NK_SUCCESS;
+      }
+      // The search alone: from the next position that the prefilter lets
+      // through, with the context of the character before it.
+      size_t next = skip(prog, x, pos);
+      if (next == SIZE_MAX) {
+        return NK_SUCCESS;
+      }
+      d->skipped += next - pos;
+      if (++d->skip_count == SKIPS_CHECKED) {
+        if (d->skipped < (size_t)SKIPS_CHECKED * MIN_SKIPPED) {
+          stop_skipping(d);
+        }
+        d->skip_count = 0;
+        d->skipped = 0;
+      }
+      if (next != pos) {
+        pos = next;
+        ctx = before_bits == 0 ? 0 : bits_before(d, x, pos) & d->key_mask;
+        if (d->start_row == UNKNOWN || d->start_ctx != ctx) {
+          if ((err = initial(d, pos - start, ctx, root, &cur, fits)) != NK_SUCCESS || !*fits) {
+            return err;
+          }
+          trans = d->trans;
+          d->start_ctx = ctx;
+          d->start_row = cur;
+        }
+        cur = d->start_row;
+      }
+    }
   }
 }
 
@@ -729,6 +853,7 @@ forward(ink_dfa_t* d, search_t* x, size_t start, size_t begin_of_matching, bool 
 // reverse DFA, in `*begin` (`SIZE_MAX` for none).
 static nk_error_t backward(ink_dfa_t* d, search_t* x, size_t start, size_t end, size_t* begin, bool* fits) {
   const ink_program_t* prog = d->prog;
+  const uint8_t* str = x->str;
   size_t len = x->len;
   size_t clen;
   uint32_t ctx = d->class_bits[end == len ? prog->alphabet.end : class_at(prog, x, end, &clen)] & d->key_mask;
@@ -737,32 +862,51 @@ static nk_error_t backward(ink_dfa_t* d, search_t* x, size_t start, size_t end, 
   if (err != NK_SUCCESS || !*fits) {
     return err;
   }
-  uint32_t num_classes = prog->alphabet.num_classes;
+  const uint32_t* trans = d->trans;
+  const uint16_t* ascii_classes = prog->ascii_classes;
   size_t pos = end;
   *begin = SIZE_MAX;
   for (;;) {
+    // An ASCII byte is a character of its own (the scheme is
+    // self-synchronizing), but the last one may be the newline that ends the
+    // string.
+    if (x->ascii) {
+      while (pos > start && pos < len && str[pos - 1] < 0x80) {
+        uint32_t t = trans[cur + ascii_classes[str[pos - 1]]];
+        if ((t & T_SPECIAL) != 0) {
+          break;
+        }
+        if ((t & T_MATCHED) != 0) {
+          *begin = pos;
+        }
+        cur = t & ~T_MATCHED;
+        pos--;
+      }
+    }
     uint32_t c = prog->alphabet.end;
     size_t head = 0;
     if (pos > 0) {
-      head = nk_scheme_char_head_inline(x->s, x->str, len, pos - 1);
+      head = nk_scheme_char_head_inline(x->s, str, len, pos - 1);
       c = class_at(prog, x, head, &clen);
       // The characters read backward are not those read forward from the
-      // start (in an invalid sequence, or across the start).
-      if (head + clen != pos || head < start) {
+      // start (in an invalid sequence, or across the start). The one before
+      // the start is read only for the assertions there.
+      if (pos > start && (head + clen != pos || head < start)) {
         *fits = false;
         return NK_SUCCESS;
       }
     }
-    uint32_t t = d->trans[(size_t)cur * num_classes + c];
+    uint32_t t = trans[cur + c];
     if (t == UNKNOWN) {
       if ((err = transition(d, x, end - pos, &cur, c, &t, fits)) != NK_SUCCESS || !*fits) {
         return err;
       }
+      trans = d->trans;
     }
-    if ((t & 1) != 0) {
+    if ((t & T_MATCHED) != 0) {
       *begin = pos;
     }
-    cur = t >> 1;
+    cur = t & ~T_FLAGS;
     if (cur == DEAD || pos == start) {
       return NK_SUCCESS;
     }
@@ -789,12 +933,16 @@ nk_error_t ink_dfa_search(
   nk_scheme_t s = prog->enc->scheme;
   uint32_t flags = nk_scheme_info(s)->flags;
   // `\G` after where the search begins; reading backward in a scheme where
-  // the head of a character is not decided by the bytes near it.
+  // the head of a character is not found from the bytes near it.
   if (
     prog->alphabet.num_classes == 0 || (prog->reads_begin && begin_of_matching > start) ||
     (!anchored && (prog->reverse_nfa.num_states == 0 || (flags & NK_SCHEME_FLAG_SELF_SYNC) == 0))
   ) {
     return NK_SUCCESS;
+  }
+  // The rows of the transitions are counted in 32 bits.
+  if (cache_limit > UINT32_MAX) {
+    cache_limit = UINT32_MAX;
   }
   search_t x = {
     .str = str,
@@ -804,14 +952,29 @@ nk_error_t ink_dfa_search(
     .sync = (flags & NK_SCHEME_FLAG_SELF_SYNC) != 0,
     .steps = 0,
     .step_limit = step_limit,
+    .begin_of_matching = begin_of_matching,
+    .range = 0,
   };
+  // The first position that the prefilter lets through (a match begins at
+  // or after it).
+  if (!anchored) {
+    size_t first = SIZE_MAX;
+    if (ink_prefilter_begin(prog, len, &x.cursor)) {
+      first = ink_prefilter_next(prog, s, x.ascii, str, len, start, begin_of_matching, &x.cursor);
+    }
+    if (first == SIZE_MAX) {
+      *result = INK_DFA_NO_MATCH;
+      return NK_SUCCESS;
+    }
+    start = first;
+  }
   bool usable;
   nk_error_t err = begin_search(fwd, prog, false, cache_limit, &usable);
   if (err != NK_SUCCESS || !usable) {
     return err;
   }
   bool fits;
-  if ((err = forward(fwd, &x, start, begin_of_matching, anchored, end, &fits)) != NK_SUCCESS || !fits) {
+  if ((err = forward(fwd, &x, start, anchored, end, &fits)) != NK_SUCCESS || !fits) {
     return err;
   }
   if (*end == SIZE_MAX) {

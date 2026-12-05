@@ -80,12 +80,15 @@ typedef struct {
  * `fingerprint` (the program at the address may be another one), and the
  * limit `limit` of its memory; whether the program has too many sets of the
  * word boundaries or tables of PEEK for it, the number of the classes, and
- * the most states of its NFAs. Its states and their transitions by the classes of the
- * alphabet, the threads of the states, and the table of the states by their
- * threads and contexts (`table_cap` entries, each the state plus 1, or 0);
- * the bits of the context of each class, the sets of the word boundaries and
- * the tables of PEEK by the bits of the context, and the bits that the
- * states keep; the buffers of a transition (of the NFA states).
+ * the most states of its NFAs. Its states and their transitions by the
+ * classes of the alphabet (a row of `1 << shift` entries for each state),
+ * the threads of the states, and the table of the states by their threads
+ * and contexts (`table_cap` entries, each the state plus 1, or 0); the bits
+ * of the context of each class, the sets of the word boundaries and the
+ * tables of PEEK by the bits of the context, and the bits that the states
+ * keep; whether a search skips by the prefilter from the state of the search
+ * alone, and that state for the context `start_ctx` (`start_row`, or
+ * `UINT32_MAX` for none); the buffers of a transition (of the NFA states).
  */
 typedef struct {
   const ink_program_t* prog;
@@ -94,6 +97,7 @@ typedef struct {
   size_t limit;
   bool usable;
   uint32_t num_classes;
+  uint32_t shift;
   size_t num_nfa_states;
   ink_dfa_state_t* states;
   size_t num_states;
@@ -110,6 +114,12 @@ typedef struct {
   uint32_t peek_tables[INK_DFA_MAX_LOOKS];
   uint32_t num_peek_tables;
   uint32_t key_mask;
+  bool skips;
+  /** The skips of the prefilter, and the bytes they skipped, since it was last checked whether they pay. */
+  uint32_t skip_count;
+  size_t skipped;
+  uint32_t start_ctx;
+  uint32_t start_row;
   uint32_t* marks;
   uint32_t* list;
   uint32_t* next;
