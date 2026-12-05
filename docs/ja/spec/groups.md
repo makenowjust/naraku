@@ -122,6 +122,7 @@
 
 `(?~X)` はいまの位置から始まる範囲のうち、`X` のマッチを含まないものを読みます。
 範囲が `X` のマッチを含むとは、範囲の中の位置 (範囲の両端を含む) から `X` を読み始め、範囲の終わりかその手前で読み終えられることです。
+`X` の読み方はどれでもよく、選択肢の順や、量指定子が貪欲か非貪欲かによりません。
 空の範囲も、その位置で `X` が空の文字列にマッチすれば、`X` のマッチを含みます。
 いちばん長い範囲を先に試し、続きが失敗すれば、1文字ずつ短い範囲を試します。
 
@@ -147,6 +148,18 @@
 > 3つ目はいちばん長い `aa` のあとに `b` が読めるので、そのまま成功します。
 > 4つ目は位置0と1からは、`c` の手前までの範囲が `ab` を含むので失敗し、位置2から `b` を読みます。
 
+> **テストケース**: `absence_any_reading`
+>
+> * `/\A(?~ab|a)/ =~ "ab"` => MATCH `[(0, 0)]` (onigmo=MATCH `[(0, 1)]`)
+> * `/\A(?~a|ab)/ =~ "ab"` => MATCH `[(0, 0)]`
+> * `/\A(?~a+)/ =~ "aab"` => MATCH `[(0, 0)]` (onigmo=MATCH `[(0, 1)]`)
+> * `/\A(?~a+?)/ =~ "aab"` => MATCH `[(0, 0)]`
+> * `/(?~abc|ab)/ =~ "abc"` => MATCH `[(0, 1)]` (onigmo=MATCH `[(0, 2)]`)
+>
+> 1つ目は、`a` の範囲も、`X` の2つ目の選択肢で読める `a` を含むので、空の範囲を読みます。
+> 選択肢の順を入れ替えた2つ目と、量指定子を非貪欲にした4つ目も、同じ範囲を読みます。
+> Onigmoでは、選択肢の順や量指定子によって、`X` のマッチを含む範囲を読んでいました ([`absence_range_contains_x`](./onigmo_bugs/absence_range_contains_x.md))。
+
 > **テストケース**: `absence_empty`
 >
 > * `/(?~)/ =~ "abc"` => NO MATCH (onigmo=MATCH `[(3, 3)]`)
@@ -154,8 +167,10 @@
 > * `/a(?~)/ =~ "a"` => NO MATCH (onigmo=MATCH `[(0, 1)]`)
 > * `/a(?~)b/ =~ "ab"` => NO MATCH
 > * `/(?~a*)/ =~ "bb"` => NO MATCH (onigmo=MATCH `[(2, 2)]`)
+> * `/(?~.*)/ =~ "abcdef"` => NO MATCH (onigmo=MATCH `[(0, 3)]`)
 >
 > Onigmoでは、文字列の終わりでだけ、`X` を確かめずにマッチしていました ([`empty_absence_matches_at_end`](./onigmo_bugs/empty_absence_matches_at_end.md))。
+> `(?~.*)` は、文字列の終わりの手前でも、`X` のマッチを含む範囲を読んでいました ([`absence_range_contains_x`](./onigmo_bugs/absence_range_contains_x.md))。
 
 > **テストケース**: `absence_anchors`
 >
