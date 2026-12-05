@@ -8,13 +8,20 @@
 //   alone.
 //
 // A search reads the string in blocks of 16 bytes while 16 positions are
-// left in its range, and the rest byte by byte: it reads no byte past the
-// range that the caller gives. Of a block, it compares each byte with the
+// left in its range (the search for a pair of bytes four blocks at a time
+// first), and the rest byte by byte: it reads no byte past the range that
+// the caller gives. Of a block, it compares each byte with the
 // bytes it looks for, and takes the first position found from the mask of
 // the comparisons, by the lowest bit set: one bit for each byte with SSE2
 // (`_mm_movemask_epi8`), and four with NEON, which has no such instruction
 // (the comparisons, 0 or 0xFF for each byte, narrowed to four bits each by
 // `vshrn_n_u16(..., 4)`).
+//
+// Where the first byte of a pair is rare, `memchr` of the C library finds it
+// faster than the search for the pair finds the pair: it reads more bytes at
+// a time (32 at once by AVX2 in glibc on the processors that have it). The
+// adaptive search for a pair goes by it there, and by the pair where the
+// first byte is common.
 //
 // The search for a set of literals by Teddy (`ink_teddy_t`) looks up the
 // masks of the nibbles of 16 bytes at once, by a shuffle of the bytes of a
@@ -194,17 +201,64 @@ size_t ink_find_byte3(const uint8_t* str, size_t len, size_t from, uint8_t b1, u
   return ink_find_byte3_scalar(str, len, at, b1, b2, b3);
 }
 
-size_t ink_find_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2) {
+#if defined(SIMD_SSE2)
+// The comparisons of the block of the positions from `p` (0xFF for each
+// position whose bytes at the offsets `k1` and `k2` are those of `v1` and
+// `v2`).
+static inline __m128i sse2_pair_block(const uint8_t* p, size_t k1, __m128i v1, size_t k2, __m128i v2) {
+  __m128i x1 = _mm_loadu_si128((const __m128i*)(const void*)(p + k1));
+  __m128i x2 = _mm_loadu_si128((const __m128i*)(const void*)(p + k2));
+  return _mm_and_si128(_mm_cmpeq_epi8(x1, v1), _mm_cmpeq_epi8(x2, v2));
+}
+#elif defined(SIMD_NEON)
+// The same as `sse2_pair_block`.
+static inline uint8x16_t neon_pair_block(const uint8_t* p, size_t k1, uint8x16_t v1, size_t k2, uint8x16_t v2) {
+  return vandq_u8(vceqq_u8(vld1q_u8(p + k1), v1), vceqq_u8(vld1q_u8(p + k2), v2));
+}
+#endif
+
+// The search for a pair (`ink_find_pair`), inline in the adaptive search.
+static inline size_t
+find_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2) {
+  if (from >= end) {
+    return end;
+  }
   size_t at = from;
   // A block of the positions from `at` reads the bytes up to `at + 15 + k1`
-  // and `at + 15 + k2`, those of the position `at + 15`, below `end`.
+  // and `at + 15 + k2`, those of the position `at + 15`, below `end`. The
+  // blocks of the first 256 positions go one at a time, for a pair near
+  // `from` (a loop of four blocks at a time would read more blocks past it,
+  // and leave more loops by a jump that the processor did not foresee); then
+  // four blocks at a time while 64 positions are left, with one test of their
+  // comparisons together; then one at a time.
+  size_t near = end - at > 256 ? at + 256 : end;
 #if defined(SIMD_SSE2)
   const __m128i v1 = _mm_set1_epi8((char)b1);
   const __m128i v2 = _mm_set1_epi8((char)b2);
-  while (at < end && end - at >= 16) {
-    __m128i x1 = _mm_loadu_si128((const __m128i*)(const void*)(str + at + k1));
-    __m128i x2 = _mm_loadu_si128((const __m128i*)(const void*)(str + at + k2));
-    uint32_t mask = (uint32_t)_mm_movemask_epi8(_mm_and_si128(_mm_cmpeq_epi8(x1, v1), _mm_cmpeq_epi8(x2, v2)));
+  while (near - at >= 16) {
+    uint32_t mask = (uint32_t)_mm_movemask_epi8(sse2_pair_block(str + at, k1, v1, k2, v2));
+    if (mask != 0) {
+      return at + ctz32(mask);
+    }
+    at += 16;
+  }
+  while (end - at >= 64) {
+    __m128i e0 = sse2_pair_block(str + at, k1, v1, k2, v2);
+    __m128i e1 = sse2_pair_block(str + at + 16, k1, v1, k2, v2);
+    __m128i e2 = sse2_pair_block(str + at + 32, k1, v1, k2, v2);
+    __m128i e3 = sse2_pair_block(str + at + 48, k1, v1, k2, v2);
+    if (_mm_movemask_epi8(_mm_or_si128(_mm_or_si128(e0, e1), _mm_or_si128(e2, e3))) != 0) {
+      uint32_t mask = (uint32_t)_mm_movemask_epi8(e0) | ((uint32_t)_mm_movemask_epi8(e1) << 16);
+      if (mask != 0) {
+        return at + ctz32(mask);
+      }
+      mask = (uint32_t)_mm_movemask_epi8(e2) | ((uint32_t)_mm_movemask_epi8(e3) << 16);
+      return at + 32 + ctz32(mask);
+    }
+    at += 64;
+  }
+  while (end - at >= 16) {
+    uint32_t mask = (uint32_t)_mm_movemask_epi8(sse2_pair_block(str + at, k1, v1, k2, v2));
     if (mask != 0) {
       return at + ctz32(mask);
     }
@@ -213,17 +267,117 @@ size_t ink_find_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uin
 #elif defined(SIMD_NEON)
   const uint8x16_t v1 = vdupq_n_u8(b1);
   const uint8x16_t v2 = vdupq_n_u8(b2);
-  while (at < end && end - at >= 16) {
-    uint8x16_t x1 = vld1q_u8(str + at + k1);
-    uint8x16_t x2 = vld1q_u8(str + at + k2);
-    uint64_t mask = neon_mask(vandq_u8(vceqq_u8(x1, v1), vceqq_u8(x2, v2)));
+  while (near - at >= 16) {
+    uint64_t mask = neon_mask(neon_pair_block(str + at, k1, v1, k2, v2));
     if (mask != 0) {
       return at + (ctz64(mask) >> 2);
     }
     at += 16;
   }
+  while (end - at >= 64) {
+    uint8x16_t e[4];
+    for (size_t j = 0; j < 4; j++) {
+      e[j] = neon_pair_block(str + at + 16 * j, k1, v1, k2, v2);
+    }
+    if (neon_mask(vorrq_u8(vorrq_u8(e[0], e[1]), vorrq_u8(e[2], e[3]))) != 0) {
+      for (size_t j = 0; j < 3; j++) {
+        uint64_t mask = neon_mask(e[j]);
+        if (mask != 0) {
+          return at + 16 * j + (ctz64(mask) >> 2);
+        }
+      }
+      return at + 48 + (ctz64(neon_mask(e[3])) >> 2);
+    }
+    at += 64;
+  }
+  while (end - at >= 16) {
+    uint64_t mask = neon_mask(neon_pair_block(str + at, k1, v1, k2, v2));
+    if (mask != 0) {
+      return at + (ctz64(mask) >> 2);
+    }
+    at += 16;
+  }
+#else
+  (void)near;
 #endif
   return ink_find_pair_scalar(str, at, end, k1, b1, k2, b2);
+}
+
+size_t ink_find_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2) {
+  return find_pair(str, from, end, k1, b1, k2, b2);
+}
+
+// The adaptive searches of a pair (`ink_find_pair_adaptive`). A position
+// that `memchr` finds takes as long as the search by the pair takes to read
+// `PAIR_COST` bytes more than `memchr` (the call of `memchr` again after it,
+// and the comparison of the second byte). The bytes read by the first byte
+// pay for the positions found, at most `PAIR_MAX_CREDIT` bytes read before
+// them, so that a part of the string where the first byte is common goes by
+// the pair soon after the parts before it.
+//
+// The searches begin by the pair, for `INK_PAIR_START_SPAN` bytes: where
+// the first byte is common, a literal or a pair is often found in them, and
+// `memchr` is not called at all. By the first byte after them, a position
+// found in less than `PAIR_COST` bytes sends them back to the pair. The
+// spans by the pair after a position found by the first byte are from
+// `PAIR_FIRST_SPAN` bytes, twice as long each time, up to `PAIR_MAX_SPAN`:
+// as the searches go by the first byte again after a span, they find out
+// whether it is still common at the cost of a position found, less and less
+// often where it is. A span ends at a whole number of blocks from where the
+// search by the pair begins (`ink_pair_span_end`).
+#define PAIR_COST 256
+#define PAIR_MAX_CREDIT (16 * PAIR_COST)
+#define PAIR_FIRST_SPAN 2048
+#define PAIR_MAX_SPAN ((size_t)1 << 20)
+
+size_t ink_find_pair_adaptive_rest(
+  ink_pair_scan_t* scan,
+  const uint8_t* str,
+  size_t from,
+  size_t end,
+  size_t k1,
+  uint8_t b1,
+  size_t k2,
+  uint8_t b2
+) {
+  size_t at = from;
+  while (at < end) {
+    if (scan->by_pair) {
+      if (at < scan->pair_until) {
+        size_t until = ink_pair_span_end(at, scan->pair_until, end);
+        at = find_pair(str, at, until, k1, b1, k2, b2);
+        if (at < until || at == end) {
+          return at;
+        }
+      }
+      // The span ends: by the first byte again, with the credit left.
+      scan->by_pair = false;
+      continue;
+    }
+    // The positions `i` in `[at, end)` have their bytes `i + k1` in the string.
+    const uint8_t* found = memchr(str + at + k1, b1, end - at);
+    if (found == NULL) {
+      return end;
+    }
+    size_t i = (size_t)(found - str) - k1;
+    size_t read = i - at;
+    size_t credit = read < PAIR_MAX_CREDIT - scan->credit ? scan->credit + read : PAIR_MAX_CREDIT;
+    if (credit >= PAIR_COST) {
+      scan->credit = credit - PAIR_COST;
+    } else {
+      // The first byte is common here: by the pair for a span after `i`.
+      size_t span = scan->span != 0 ? scan->span : PAIR_FIRST_SPAN;
+      scan->by_pair = true;
+      scan->credit = credit;
+      scan->pair_until = span < SIZE_MAX - i - 1 ? i + 1 + span : SIZE_MAX;
+      scan->span = span < PAIR_MAX_SPAN ? 2 * span : PAIR_MAX_SPAN;
+    }
+    if (str[i + k2] == b2) {
+      return i;
+    }
+    at = i + 1;
+  }
+  return end;
 }
 
 // ============================================================================

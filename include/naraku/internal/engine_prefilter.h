@@ -49,6 +49,10 @@ static inline size_t ink_needle_find(const ink_program_t* prog, const uint8_t* s
     size_t k2 = pf->offset2;
     uint8_t b1 = s->bytes[k1];
     uint8_t b2 = s->bytes[k2];
+    // The searches for the pair, by the first byte where it is rare, go on
+    // with one state past the positions of the pair that the literal is not
+    // at.
+    ink_pair_scan_t scan = ink_pair_scan_begin(at);
     while (at < end) {
       if (k1 == k2) {
         const uint8_t* found = memchr(str + at + k1, b1, end - at);
@@ -57,7 +61,7 @@ static inline size_t ink_needle_find(const ink_program_t* prog, const uint8_t* s
         }
         at = (size_t)(found - str) - k1;
       } else {
-        at = ink_find_pair(str, at, end, k1, b1, k2, b2);
+        at = ink_find_pair_adaptive(&scan, str, at, end, k1, b1, k2, b2);
         if (at == end) {
           break;
         }

@@ -3,10 +3,12 @@
  * the searches by SIMD find the same positions as their scalar versions and
  * as a plain loop, on strings of the lengths up to `MAX_LEN`, from each
  * position: with the bytes found in the blocks of 16 bytes and in the bytes
- * after them, only at the last position, and nowhere. The same for the
- * search for a set of literals by Teddy, on random sets of literals. Each
- * string is in a block of its own length, so that AddressSanitizer catches
- * a read past it.
+ * after them, only at the last position, and nowhere. The adaptive search
+ * for a pair also on long strings, where it goes by the first byte or by
+ * the pair as the first byte is rare or common. The same for the search for
+ * a set of literals by Teddy, on random sets of literals. Each string is in
+ * a block of its own length, so that AddressSanitizer catches a read past
+ * it.
  */
 
 #include "test_support.h"
@@ -116,13 +118,31 @@ static const size_t PAIR_OFFSETS[] = {0, 1, 2, 7, 15, 16, 17, 33};
 #define NUM_PAIR_OFFSETS (sizeof(PAIR_OFFSETS) / sizeof(PAIR_OFFSETS[0]))
 
 static void check_pair(const uint8_t* str, size_t len, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2) {
+  const char* fmt = "pair %02X at %zu, %02X at %zu in %s from %zu to %zu: %zu, not %zu";
   for (size_t from = 0; from <= end; from++) {
     size_t expected = plain_pair(str, from, end, k1, b1, k2, b2);
     size_t found = ink_find_pair(str, from, end, k1, b1, k2, b2);
     size_t scalar = ink_find_pair_scalar(str, from, end, k1, b1, k2, b2);
-    const char* fmt = "pair %02X at %zu, %02X at %zu in %s from %zu to %zu: %zu, not %zu";
     CHECK(found == expected, fmt, b1, k1, b2, k2, test_hex(str, len), from, end, found, expected);
     CHECK(scalar == expected, fmt, b1, k1, b2, k2, test_hex(str, len), from, end, scalar, expected);
+    // The adaptive search as it begins (by the pair), and by the first byte
+    // (all zero) with nothing to spend.
+    ink_pair_scan_t scans[2] = {ink_pair_scan_begin(from), {0}};
+    for (size_t j = 0; j < 2; j++) {
+      size_t adaptive = ink_find_pair_adaptive(&scans[j], str, from, end, k1, b1, k2, b2);
+      CHECK(adaptive == expected, fmt, b1, k1, b2, k2, test_hex(str, len), from, end, adaptive, expected);
+    }
+  }
+  // The adaptive searches again from after each position found, with one
+  // state each.
+  ink_pair_scan_t scans[2] = {ink_pair_scan_begin(0), {0}};
+  for (size_t j = 0; j < 2; j++) {
+    for (size_t from = 0; from < end;) {
+      size_t expected = plain_pair(str, from, end, k1, b1, k2, b2);
+      size_t adaptive = ink_find_pair_adaptive(&scans[j], str, from, end, k1, b1, k2, b2);
+      CHECK(adaptive == expected, fmt, b1, k1, b2, k2, test_hex(str, len), from, end, adaptive, expected);
+      from = expected + 1;
+    }
   }
 }
 
@@ -164,6 +184,146 @@ static void test_find_pair(const void* arg) {
     }
     free(str);
   }
+}
+
+// The adaptive search for a pair on long strings, from after each position
+// found with one state as a search for a literal goes: the positions as
+// `plain_pair` finds them, and whether it goes by the first byte where it
+// is rare and by the pair where it is common.
+
+// The length of the strings, longer than some spans by the pair.
+#define ADAPTIVE_LEN 65536
+#define ADAPTIVE_HALF (ADAPTIVE_LEN / 2)
+
+// The bytes of the pairs, and the other bytes of the strings.
+#define ADAPTIVE_B1 0x78
+#define ADAPTIVE_B2 0x79
+#define ADAPTIVE_OTHER 0x2D
+
+// Whether the searches went by the pair after each position found, from
+// `[0, end)` (`ADAPTIVE_LEN` of them at most), and after the last search.
+typedef struct {
+  size_t found[ADAPTIVE_LEN];
+  bool by_pair[ADAPTIVE_LEN];
+  size_t count;
+  bool last_by_pair;
+} pair_trace_t;
+
+static void trace_pairs(pair_trace_t* t, const uint8_t* str, size_t end, size_t k1, size_t k2) {
+  ink_pair_scan_t scan = ink_pair_scan_begin(0);
+  t->count = 0;
+  for (size_t from = 0; from <= end;) {
+    size_t expected = plain_pair(str, from, end, k1, ADAPTIVE_B1, k2, ADAPTIVE_B2);
+    size_t found = ink_find_pair_adaptive(&scan, str, from, end, k1, ADAPTIVE_B1, k2, ADAPTIVE_B2);
+    CHECK(found == expected, "pair at %zu and %zu to %zu from %zu: %zu, not %zu", k1, k2, end, from, found, expected);
+    if (expected == end) {
+      break;
+    }
+    t->found[t->count] = expected;
+    t->by_pair[t->count] = scan.by_pair;
+    t->count++;
+    from = expected + 1;
+  }
+  t->last_by_pair = scan.by_pair;
+}
+
+// Whether the searches went by the pair after each position found in
+// `[lo, hi)`.
+static void check_by_pair(const pair_trace_t* t, size_t lo, size_t hi, bool by_pair, const char* what) {
+  size_t seen = 0;
+  for (size_t i = 0; i < t->count; i++) {
+    if (t->found[i] >= lo && t->found[i] < hi) {
+      CHECK(t->by_pair[i] == by_pair, "%s: by the pair after %zu: %d", what, t->found[i], t->by_pair[i]);
+      seen++;
+    }
+  }
+  CHECK(seen > 0, "%s: no position found in [%zu, %zu)", what, lo, hi);
+}
+
+// Puts the first byte of the pair at the positions of `[lo, hi)` every
+// `step`, then the pair every `pair_step` (at the multiples of them).
+static void put_pairs(uint8_t* str, size_t lo, size_t hi, size_t step, size_t pair_step, size_t k1, size_t k2) {
+  for (size_t i = lo; i < hi; i++) {
+    if (i % step == 0) {
+      str[i + k1] = ADAPTIVE_B1;
+    }
+  }
+  for (size_t i = lo; i < hi; i++) {
+    if (i % pair_step == 0) {
+      str[i + k1] = ADAPTIVE_B1;
+      str[i + k2] = ADAPTIVE_B2;
+    }
+  }
+}
+
+// Offsets of the pairs: the first byte after the second, before it, and far
+// from it.
+static const size_t ADAPTIVE_OFFSETS[][2] = {{0, 1}, {3, 0}, {1, 17}, {33, 2}};
+
+static void test_find_pair_adaptive(const void* arg) {
+  (void)arg;
+  // Past the end of each string, as far as the farthest offset.
+  size_t len = ADAPTIVE_LEN + 64;
+  uint8_t* str = test_xmalloc(len);
+  pair_trace_t* t = test_xmalloc(sizeof(pair_trace_t));
+  for (size_t o = 0; o < sizeof(ADAPTIVE_OFFSETS) / sizeof(ADAPTIVE_OFFSETS[0]); o++) {
+    size_t k1 = ADAPTIVE_OFFSETS[o][0];
+    size_t k2 = ADAPTIVE_OFFSETS[o][1];
+    size_t end = len - (k1 > k2 ? k1 : k2);
+
+    // A rare first byte: by the first byte all along.
+    memset(str, ADAPTIVE_OTHER, len);
+    put_pairs(str, 1, ADAPTIVE_LEN, 1000, 3000, k1, k2);
+    trace_pairs(t, str, end, k1, k2);
+    check_by_pair(t, 0, end, false, "rare");
+    CHECK(!t->last_by_pair, "rare: by the pair at the end");
+
+    // A common first byte, at every other position: by the pair all along.
+    memset(str, ADAPTIVE_OTHER, len);
+    put_pairs(str, 1, ADAPTIVE_LEN, 2, 500, k1, k2);
+    trace_pairs(t, str, end, k1, k2);
+    check_by_pair(t, 0, end, true, "common");
+    CHECK(t->last_by_pair, "common: by the first byte at the end");
+
+    // Rare in the first half and common in the other: by the pair from a
+    // little after the middle on.
+    memset(str, ADAPTIVE_OTHER, len);
+    put_pairs(str, 1, ADAPTIVE_HALF, 1000, 3000, k1, k2);
+    put_pairs(str, ADAPTIVE_HALF, ADAPTIVE_LEN, 2, 500, k1, k2);
+    trace_pairs(t, str, end, k1, k2);
+    check_by_pair(t, 0, ADAPTIVE_HALF, false, "rare, then common");
+    check_by_pair(t, ADAPTIVE_HALF + 1000, end, true, "rare, then common");
+
+    // Common at first and rare after it: by the first byte again after a
+    // span by the pair.
+    memset(str, ADAPTIVE_OTHER, len);
+    put_pairs(str, 1, 600, 2, 100, k1, k2);
+    put_pairs(str, 600, ADAPTIVE_LEN, 1000, 3000, k1, k2);
+    trace_pairs(t, str, end, k1, k2);
+    check_by_pair(t, 100, 600, true, "common, then rare");
+    check_by_pair(t, ADAPTIVE_HALF, end, false, "common, then rare");
+
+    // A pair at the last position of the range, after a common first byte
+    // (and no pair) and after none; and the same pair right after a shorter
+    // range, which it is not in.
+    memset(str, ADAPTIVE_OTHER, len);
+    put_pairs(str, 1, ADAPTIVE_LEN, 2, ADAPTIVE_LEN, k1, k2);
+    str[end - 1 + k1] = ADAPTIVE_B1;
+    str[end - 1 + k2] = ADAPTIVE_B2;
+    trace_pairs(t, str, end, k1, k2);
+    CHECK(t->count == 1 && t->found[0] == end - 1, "common, a pair at the end: %zu found", t->count);
+    trace_pairs(t, str, end - 1, k1, k2);
+    CHECK(t->count == 0, "common, a pair after the range: %zu found", t->count);
+    memset(str, ADAPTIVE_OTHER, len);
+    str[end - 1 + k1] = ADAPTIVE_B1;
+    str[end - 1 + k2] = ADAPTIVE_B2;
+    trace_pairs(t, str, end, k1, k2);
+    CHECK(t->count == 1 && t->found[0] == end - 1, "none, a pair at the end: %zu found", t->count);
+    trace_pairs(t, str, end - 1, k1, k2);
+    CHECK(t->count == 0, "none, a pair after the range: %zu found", t->count);
+  }
+  free(t);
+  free(str);
 }
 
 // A random set of literals for Teddy, in its string (`lits`, at most
@@ -299,6 +459,7 @@ static void test_teddy_valid(const void* arg) {
 void engine_bytes_register(test_add_fn_t add) {
   add("engine_bytes/find_bytes", test_find_bytes, NULL);
   add("engine_bytes/find_pair", test_find_pair, NULL);
+  add("engine_bytes/find_pair_adaptive", test_find_pair_adaptive, NULL);
   add("engine_bytes/teddy", test_teddy, NULL);
   add("engine_bytes/teddy_valid", test_teddy_valid, NULL);
 }

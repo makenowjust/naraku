@@ -161,6 +161,22 @@ class EnginePrefilterTest < Minitest::Test
     [Naraku::Encoding::SHIFT_JIS, '\w+@example\.com', ["\x82a@example.com", "\x82ab@example.com x@example.com"]],
   ].freeze
 
+  # Long strings, for the searches of a literal by the pair of its two
+  # rarest bytes (`needle`: `l` and `d` before it), which go by the first
+  # byte where it is rare and by the pair where it is common: the first byte
+  # rare, common (with pairs that are not the literal in `ld`), common after
+  # rare, rare after common, farther than they go by the pair at once, and
+  # at the ends of the string.
+  LONG_CASES = [
+    [UTF_8, 'needle', [
+      "#{"#{'x' * 999}l" * 20}needle",
+      "#{'l-' * 10_000}needle#{'ld' * 5000}needle",
+      "#{"#{'x' * 999}l" * 20}#{'ld-l' * 5000}needle",
+      "#{'ld' * 300}#{'-' * 20_000}needle#{'x' * 30}needle",
+      "needle#{'l' * 20_000}needle",
+    ]],
+  ].freeze
+
   def test_prefilters
     PREFILTERS.each do |pattern, prefilter|
       assert_equal prefilter, describe(pattern, UTF_8), "the prefilter of /#{pattern}/"
@@ -179,6 +195,22 @@ class EnginePrefilterTest < Minitest::Test
         end
         expected, actual = regexps.map { it.matches(bytes, enc).map(&:to_a) }
         assert_equal expected, actual, "the matches of /#{pattern}/ in #{bytes.inspect} (#{enc.name})"
+      end
+    end
+  end
+
+  def test_long_searches
+    LONG_CASES.each do |enc, pattern, strings|
+      regexps = [true, false].map { Naraku::Regexp.new(pattern.b, enc, optimize: it) }
+      strings.each do |string|
+        bytes = string.b
+        n = bytes.bytesize
+        [0, 1, 2, n / 2, n - 7, n - 6, n - 5, n].each do |start|
+          expected, actual = regexps.map { it.search(bytes, enc, start)&.to_a }
+          assert_equal [expected], [actual], "/#{pattern}/ at #{start} of #{n} bytes"
+        end
+        expected, actual = regexps.map { it.matches(bytes, enc).map(&:to_a) }
+        assert_equal expected, actual, "the matches of /#{pattern}/ in #{n} bytes"
       end
     end
   end

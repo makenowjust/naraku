@@ -34,6 +34,98 @@ size_t ink_find_byte2_scalar(const uint8_t* str, size_t len, size_t from, uint8_
 size_t ink_find_byte3_scalar(const uint8_t* str, size_t len, size_t from, uint8_t b1, uint8_t b2, uint8_t b3);
 size_t ink_find_pair_scalar(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2);
 
+/**
+ * The state of the searches of `ink_find_pair_adaptive` for one pair of
+ * bytes in one string, from each search to the next one
+ * (`ink_pair_scan_begin` at first).
+ */
+typedef struct {
+  /** Whether the searches go by the pair (otherwise by the first byte). */
+  bool by_pair;
+  /**
+   * By the first byte, the bytes that they read by it and have not spent on
+   * the positions that it found (each as many as the pair would read in the
+   * time that it takes).
+   */
+  size_t credit;
+  /** By the pair, the position up to which they go by it. */
+  size_t pair_until;
+  /** How many bytes they go by the pair the next time (0 at first). */
+  size_t span;
+} ink_pair_scan_t;
+
+/** How many positions the adaptive searches go by the pair at first. */
+#define INK_PAIR_START_SPAN 512
+
+/** The state of the adaptive searches of a pair from `from` on. */
+static inline ink_pair_scan_t ink_pair_scan_begin(size_t from) {
+  ink_pair_scan_t scan;
+  scan.by_pair = true;
+  scan.credit = 0;
+  scan.pair_until = from < SIZE_MAX - INK_PAIR_START_SPAN ? from + INK_PAIR_START_SPAN : SIZE_MAX;
+  scan.span = 0;
+  return scan;
+}
+
+/**
+ * The end of a span by the pair that ends at `until`, for a search from
+ * `from` (below `until`) to `end`: a whole number of blocks of 16 positions
+ * from `from` (the positions past `until` in the last block cost nothing
+ * more to search, and no position is left to search byte by byte), and at
+ * most `end`.
+ */
+static inline size_t ink_pair_span_end(size_t from, size_t until, size_t end) {
+  if (until >= end) {
+    return end;
+  }
+  until += (from - until) & 15;
+  return until < end ? until : end;
+}
+
+/** `ink_find_pair_adaptive` out of a span by the pair. */
+size_t ink_find_pair_adaptive_rest(
+  ink_pair_scan_t* scan,
+  const uint8_t* str,
+  size_t from,
+  size_t end,
+  size_t k1,
+  uint8_t b1,
+  size_t k2,
+  uint8_t b2
+);
+
+/**
+ * The same as `ink_find_pair`, faster where the first byte is rare: by the
+ * first byte alone (`memchr` of the C library, which reads more bytes at a
+ * time), with the second byte compared at each position found, while the
+ * first byte is rare enough for the bytes read to pay for the positions
+ * found; and by the pair for a span of the string when it is common, then
+ * by the first byte again, with a longer span the next time. They begin by
+ * the pair for a short span. `scan` keeps the state from a search to the
+ * next one, from after the position found. The search within a span by the
+ * pair is inline, as fast as `ink_find_pair`.
+ */
+static inline size_t ink_find_pair_adaptive(
+  ink_pair_scan_t* scan,
+  const uint8_t* str,
+  size_t from,
+  size_t end,
+  size_t k1,
+  uint8_t b1,
+  size_t k2,
+  uint8_t b2
+) {
+  if (scan->by_pair && from < scan->pair_until) {
+    size_t until = ink_pair_span_end(from, scan->pair_until, end);
+    size_t found = ink_find_pair(str, from, until, k1, b1, k2, b2);
+    if (found < until || until == end) {
+      return found;
+    }
+    from = until;
+  }
+  return ink_find_pair_adaptive_rest(scan, str, from, end, k1, b1, k2, b2);
+}
+
 /** The least and the most literals of a set of literals (`ink_teddy_t`). */
 #define INK_TEDDY_MIN_LITERALS 2
 #define INK_TEDDY_MAX_LITERALS 64
