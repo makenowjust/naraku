@@ -151,6 +151,7 @@ NARAKU_COMPILER_SOURCES = \
 	src/compiler/generated/first_bytes.c \
 	src/compiler/generated/inlined_calls.c \
 	src/compiler/generated/ir.c \
+	src/compiler/generated/lengths.c \
 	src/compiler/generated/names.c \
 	src/compiler/generated/nullable.c \
 	src/compiler/generated/recursion_at_same_position.c \

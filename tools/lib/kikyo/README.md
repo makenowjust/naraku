@@ -40,7 +40,7 @@ A construction out of the subset is an error at its line
 | File | What it does |
 |------|--------------|
 | `declarations.rb` | Reads the modules, the classes, the constants, the Structs, the methods and their annotations (`Program`). |
-| `checker.rb`, `expressions.rb`, `operators.rb`, `narrowings.rb`, `library_blocks.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
+| `checker.rb`, `expressions.rb`, `operators.rb`, `narrowings.rb`, `library_blocks.rb`, `multiple_assignments.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
 | `call_graph.rb` | Marks the methods that may fail and those that use `self`, and rejects a recursion. |
 | `ir.rb`, `types.rb` | The typed representation, and the types with their C. |
 | `c_header.rb`, `c_tables.rb`, `c_bits.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_blocks.rb`, `c_calls.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`). |
@@ -115,7 +115,8 @@ The names of C begin with `ink_` and the names of the modules below
   `Compiler` is `ink_code_range_t`, and the symbol `:ranges` of `kind` is
   `INK_CLASS_SET_KIND_RANGES`;
 - `Array[u32]` is `ink_u32_array_t`, with `ink_u32_array_new`,
-  `ink_u32_array_push`, and so on; `Hash[u32, Array[u32]]` is
+  `ink_u32_array_push`, and so on (`Array[usize?]` is
+  `ink_usize_optional_array_t`); `Hash[u32, Array[u32]]` is
   `ink_u32_to_u32_array_map_t`, and `Set[u32]` is `ink_u32_set_t`;
 - the classes of the prelude take the names below `Naraku`:
   `Naraku::Encoding#fold` is `ink_encoding_fold`, and its type `fold_class`
@@ -329,12 +330,15 @@ them, in `module Naraku`:
 | `%a{c: const nk_encoding_t*} class Encoding` | a pointer of C, which the translated methods only pass on |
 | `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it) |
 | `%a{fallible} def fold: (u32 code, CaseFold case_fold, mode: charset_mode) -> Array[u32]` | `nk_error_t ink_encoding_fold(ink_compiler_t* compiler, const nk_encoding_t* self, uint32_t code, nk_case_fold_t case_fold, nk_charset_mode_t mode, ink_u32_array_t** out_result)` |
+| `%a{fallible} def encode_with_status: (u32 code) -> encoded` (`encoded` a tuple of `encode_status`, an enum of `nk_encode_status_t`, and a String) | `nk_error_t ink_encoding_encode_with_status(..., uint32_t code, ink_encoding_encoded_t* out_result)`: the status and the bytes of `nk_scheme_encode` (none where the code is not encoded, in Ruby too) |
 | `%a{raises: INVALID_CHAR_PROP_NAME_IN_PATTERN ...} def lookup_prop_name: (String name, mode: charset_mode, class_sets: bool, string_escapes: bool) -> prop_name` | `nk_error_t ink_encoding_lookup_prop_name(..., ink_u8_array_t* name, nk_charset_mode_t mode, bool class_sets, bool string_escapes, ink_encoding_prop_name_t* out_result)`, which returns the codes as its errors (see [Naraku::Error](#narakuerror)) |
 
 A method of a class of the prelude is a function of C that takes the value of
 the class as `self`, its positional parameters and then its keywords. Its
-parameters are required, and a call gives the keywords in the order of the
-declaration (that of the parameters of C):
+parameters are required (an optional parameter of the Ruby that the
+translated methods do not give is not declared: `encode_with_status(code, cap
+= MAX_CHAR_LEN)` is `encode_with_status: (u32 code)`), and a call gives the
+keywords in the order of the declaration (that of the parameters of C):
 `@enc.fold(code, case_fold, mode:)` is
 `ink_encoding_fold(compiler, self->enc, code, case_fold, mode, &result)`. It
 may fail if it is `%a{fallible}` or `%a{raises: ...}`. The type aliases of a class (`%a{fields:
@@ -430,7 +434,7 @@ parameters of a method are positional and required, and it takes no block.
 | `x += v` (`+ - * / %`), also of `@x`, `a[i]` | `x += v;` or `x = x + v;` by the types |
 | `a[i] = v`, `t[0] = v`, `s.name = v` | `a->items[i] = v;`, `t.first = v;`, `s.name = v;` (a tuple or a Struct in an array or an instance variable, not a copy in a local) |
 | `a, b = b, a` | a swap through a temporary |
-| `x, y = t` (a tuple; `_` for a field that is not read) | `ink_T_t t = ...;` (named after the type), then `x = t.first;`, ... |
+| `x, y = t` (a tuple; `_` for a field that is not read), `@x, @y = t` | `ink_T_t t = ...;` (named after the type), then `x = t.first;` (`self->x = t.first;`), ... |
 | `if`, `elsif`, `else`, `unless`, the modifiers | `if`, `else if`, `else` |
 | `case x when :a then ... else ... end` (an enum or an integer), `case x when Goto, Split then ...` (a union) | `switch` (on the tag of a union), or `if` and `else if` when an arm has a `break` of a loop |
 | `while`, `until`, `loop do ... end` | `while`, `for (;;)` |
@@ -480,7 +484,7 @@ parameters of a method are positional and required, and it takes no block.
 | `a.bsearch_index { \|x\| c } \|\| v` | `ink_T_array_bsearch_index` (`ink_compiler_bsearch_index`), with `v` when it gives `a->len` |
 | `t[0]`, `t.first`, `t.last` (a tuple), `s.name` (a Struct) | `t.first`, `t.last`, `s.name` |
 | `x.odd?`, `x.even?`, `x.zero?`, `x.positive?` | `x % 2 != 0`, ... |
-| `s.bytesize`, `s.getbyte(i)`, `s.b` (a String), `e.error_code` (`e` of a rescue) | `s->len`, `s->items[i]`, `ink_u8_array_dup`, `e` |
+| `''` (where a String goes), `s.bytesize`, `s.empty?`, `s.getbyte(i)`, `s.b` (a String), `e.error_code` (`e` of a rescue) | `ink_u8_array_new`, `s->len`, `s->len == 0`, `s->items[i]`, `ink_u8_array_dup`, `e` |
 | `tree.nodes` (an attribute of an instance), `counter.above?(x)` (a method), `first_bytes[i]` (its method `[]`) | `tree->nodes`, `ink_sample_counter_above(counter, x)`, `ink_first_bytes_at(first_bytes, i)` |
 
 ### The blocks of the library
@@ -543,7 +547,7 @@ have yet, and the modules and the C it depends on.
 | `class_set.rb` (`Reader`) | a recursion on the tree | the tree, Names, CharSets, CaseFolds |
 | `alphabet.rb` | translated (a module, `Alphabet.of`: the class `Alphabet` would be `ink_alphabet_t`, a type of the engine) | IR, the states of the automaton (the operations of the NFA of the engine in the prelude) |
 | `first_bytes.rb` | translated | IR, CaseFolds, the encoding (`scheme`, `ascii_compatible?`) |
-| `lengths.rb` (449) | integers or `nil`; a heap of Arrays compared by `<=>`; many methods with blocks | IR, the encoding (`min_len`, `max_len`, `unfold`, `fold`, `encode_with_status`) |
+| `lengths.rb` | translated | IR, the encoding (`min_len`, `max_len`, `unfold`, `fold`, `encode_with_status`) |
 | `automaton.rb` (369) | the exception `Unsupported` raised and rescued; lambdas; Hashes of tuples | IR, Alphabet, the encoding |
 | `prefilter.rb` (756) | floats (`Math.log2`); sets of 256 bits; Strings, `pack` | Lengths, FirstBytes |
 | `memo_locations.rb` (384) | sets of bits of the groups as Integers; Hashes | IR |
@@ -582,8 +586,12 @@ The order, from the leaves, with what Kikyo needs for each batch:
    of them computed by Kikyo; `| & ^ >>` of integers; `a[start, length]`;
    `Klass.new` of a translated class; the singleton methods of the prelude;
    the case folding of the IR read as the charset and `CaseFold`
-   (`IR#case_fold_of`)), Lengths and Automaton (the exception `Unsupported`,
-   below).
+   (`IR#case_fold_of`)), Lengths (done: the integers that may be `nil` in
+   arrays, `Array[usize?]`; the queues as arrays read by an index, and the
+   heap of tuples compared by their fields; the loops in place of the
+   methods with blocks; the fields of a tuple assigned to instance variables;
+   `''` and `empty?` of a String; and `encode_with_status` of the encoding)
+   and Automaton (the exception `Unsupported`, below).
 6. Prefilter: floats (`f64`, `Math.log2`).
 7. MemoLocations and the memo of Lowering, last (after the work on them that
    runs now): the sets of bits of the groups, and the bound of

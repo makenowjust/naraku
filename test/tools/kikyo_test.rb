@@ -646,6 +646,50 @@ class KikyoTest < Minitest::Test
                        's.as.leaf.code % 2 != 0;'
   end
 
+  def test_arrays_of_values_or_nil_strings_of_no_bytes_and_tuples_into_instance_variables
+    header, c = translate(<<~RUBY, prelude: "# @rbs!\n#   %a{fields: low high}\n#   type span = [usize, usize?]\n")
+      class Bounds
+        attr_reader :low #: usize
+        attr_reader :high #: usize?
+
+        #: (span s) -> void
+        def initialize(s)
+          @low, @high = s
+        end
+      end
+
+      #: (Encoding enc, u32 code) -> String
+      def bytes_of(enc, code)
+        status, bytes = enc.encode_with_status(code)
+        status == :ok && !bytes.empty? ? bytes : ''
+      end
+
+      #: (Array[usize?] dists) -> usize
+      def reached(dists)
+        count = 0 #: usize
+        dists.each { count += 1 if it }
+        count
+      end
+    RUBY
+    assert_includes header, "typedef struct {\n  size_t* items;\n  size_t len;\n  size_t cap;\n} ink_usize_optional_array_t;"
+    assert_includes c, "  ink_sample_span_t span = s;\n  self->low = span.low;\n  self->high = span.high;\n"
+    assert_includes c, "  if (status == NK_ENCODE_OK && bytes->len != 0) {\n    *out_result = bytes;\n  } else {\n    " \
+                       "err = ink_u8_array_new(compiler, out_result);\n"
+    assert_includes c, 'size_t ink_sample_reached(ink_usize_optional_array_t* dists) {'
+  end
+
+  def test_a_compound_literal_too_long_for_its_line_as_an_argument
+    _, c = translate(<<~RUBY, prelude: "# @rbs!\n#   %a{fields: low high}\n#   type span = [usize, usize?]\n")
+      #: (Array[span] spans, usize lowest_code_of_the_span_that_is_read_first, usize? highest_code_of_the_span_that_is_read_last) -> void
+      def add(spans, lowest_code_of_the_span_that_is_read_first, highest_code_of_the_span_that_is_read_last)
+        spans << [lowest_code_of_the_span_that_is_read_first, highest_code_of_the_span_that_is_read_last]
+      end
+    RUBY
+    # clang-format puts the type of the compound literal on a line of its own.
+    assert_includes c, "    spans,\n    (\n      ink_sample_span_t\n    ){.low = lowest_code_of_the_span_that_is_read_first, " \
+                       ".high = highest_code_of_the_span_that_is_read_last}\n  );\n"
+  end
+
   def test_errors_of_unions
     {
       "#: (shape s) -> u32\ndef f(s) = s.code\n" => [2, 'code of a value of Naraku::Compiler::Sample::shape: its class is told first'],
@@ -732,6 +776,7 @@ class KikyoTest < Minitest::Test
         [3, 'or a tuple of as many fields (not Naraku::Encoding::prop_name)'],
       "#: (i64 x) -> i64\ndef f(x) = x * x\n" => [2, '* of i64 that may overflow is out of the subset'],
       "#: (Integer x) -> void\ndef f(x) = nil\n" => [2, 'unknown type: Integer'],
+      "#: () -> String\ndef f = 'a'\n" => [2, "a string literal of the subset is '', a String of no bytes"],
     }.each do |body, (line, message)|
       error = assert_raises(Kikyo::Error, body) { translate(body) }
       assert error.message.start_with?("#{PATH}:#{FIRST_LINE + line - 1}: "), "#{body}: #{error.message}"

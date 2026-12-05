@@ -1271,6 +1271,98 @@ static VALUE compiler_c_s_first_bytes(VALUE self, VALUE calls, VALUE enc) {
   return with_compiler(first_bytes_body, &call);
 }
 
+// `[min, max]` of the least and the most bytes (`max` nil for no bound).
+static VALUE length_to_ruby(ink_lengths_length_t length) {
+  return rb_assoc_new(SIZET2NUM(length.min), optional_size_to_ruby(length.max));
+}
+
+static VALUE end_anchor_to_ruby(ink_lengths_end_anchor_t end_anchor) {
+  switch (end_anchor) {
+    case INK_LENGTHS_END_ANCHOR_END_STRING_LOOSE:
+      return ID2SYM(rb_intern("end_string_loose"));
+    case INK_LENGTHS_END_ANCHOR_END_STRING:
+      return ID2SYM(rb_intern("end_string"));
+    default:
+      return ID2SYM(rb_intern("none"));
+  }
+}
+
+// The ways to read each code of the string after the case folding `fold_str`
+// by `fold` (each `[n, bytes]`).
+static VALUE fold_options_to_ruby(ink_compiler_t* compiler, ink_lengths_t* lengths, size_t fold_str, size_t fold) {
+  size_t len = lengths->ir->fold_strs->items[fold_str]->len;
+  VALUE codes = rb_ary_new_capa((long)len);
+  for (size_t i = 0; i < len; i++) {
+    ink_lengths_fold_option_array_t* options;
+    check(compiler, ink_lengths_fold_options(compiler, lengths, fold_str, fold, i, &options));
+    VALUE ary = rb_ary_new_capa((long)options->len);
+    for (size_t j = 0; j < options->len; j++) {
+      rb_ary_push(ary, rb_assoc_new(SIZET2NUM(options->items[j].len), bytes_to_ruby(options->items[j].bytes)));
+    }
+    rb_ary_push(codes, ary);
+  }
+  return codes;
+}
+
+static VALUE lengths_body(VALUE arg) {
+  call_t* call = (call_t*)arg;
+  ink_compiler_t* compiler = &call->compiler;
+  ink_ir_t ir;
+  replay_ir(compiler, call->args[0], &ir);
+  ink_lengths_t lengths = {0};
+  check(compiler, ink_lengths_init(compiler, &lengths, &ir, naraku_encoding_get(call->args[1])));
+  VALUE depths = rb_ary_new_capa((long)ir.blocks->len);
+  VALUE distances = rb_ary_new_capa((long)ir.blocks->len);
+  VALUE op_lengths = rb_ary_new_capa((long)ir.blocks->len);
+  VALUE fold_options = rb_ary_new_capa((long)ir.blocks->len);
+  for (size_t i = 0; i < ir.blocks->len; i++) {
+    rb_ary_push(depths, optional_size_to_ruby(ink_lengths_depth(&lengths, i)));
+    ink_lengths_block_distance_t distance = ink_lengths_distance(&lengths, i);
+    rb_ary_push(distances, rb_assoc_new(optional_size_to_ruby(distance.min), optional_size_to_ruby(distance.max)));
+    ink_ir_op_array_t* ops = ir.blocks->items[i].ops;
+    VALUE block_lengths = rb_ary_new_capa((long)ops->len);
+    VALUE block_options = rb_ary_new_capa((long)ops->len);
+    for (size_t j = 0; j < ops->len; j++) {
+      ink_ir_op_t op = ops->items[j];
+      ink_lengths_length_t length;
+      check(compiler, ink_lengths_op_length(compiler, &lengths, op, &length));
+      rb_ary_push(block_lengths, length_to_ruby(length));
+      VALUE options = Qnil;
+      if (op.tag == INK_IR_OP_STR_FOLD) {
+        options = fold_options_to_ruby(compiler, &lengths, op.as.str_fold.fold_str, op.as.str_fold.fold);
+      } else if (op.tag == INK_IR_OP_STR_FOLD_BACK) {
+        options = fold_options_to_ruby(compiler, &lengths, op.as.str_fold_back.fold_str, op.as.str_fold_back.fold);
+      }
+      rb_ary_push(block_options, options);
+    }
+    rb_ary_push(op_lengths, block_lengths);
+    rb_ary_push(fold_options, block_options);
+  }
+  VALUE values[] = {
+    SIZET2NUM(lengths.min),
+    optional_size_to_ruby(lengths.max),
+    end_anchor_to_ruby(lengths.end_anchor),
+    sizes_to_ruby(lengths.required_blocks),
+    depths,
+    distances,
+    op_lengths,
+    fold_options,
+  };
+  return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
+}
+
+// `[min, max, end_anchor, required_blocks, depths, distances, op_lengths,
+// fold_options]` of `Lengths` of the IR of the calls `calls` (as `C.ir` takes
+// them) in the encoding `enc`: the least and the most bytes to a match, the
+// end that every match ends at, the blocks that every path to a match goes
+// through, the depth and the distance of each block, the bytes of each
+// operation of each block, and the ways to read each code of the string of
+// each operation of a string under `i` (nil for the other operations).
+static VALUE compiler_c_s_lengths(VALUE self, VALUE calls, VALUE enc) {
+  call_t call = {.args = {calls, enc}};
+  return with_compiler(lengths_body, &call);
+}
+
 void Init_naraku_compiler(void) {
   /* :nodoc: */
   VALUE module = rb_define_module_under(rb_mNaraku, "CompilerC");
@@ -1289,4 +1381,5 @@ void Init_naraku_compiler(void) {
   rb_define_singleton_method(module, "ir", compiler_c_s_ir, 1);
   rb_define_singleton_method(module, "alphabet", compiler_c_s_alphabet, 3);
   rb_define_singleton_method(module, "first_bytes", compiler_c_s_first_bytes, 2);
+  rb_define_singleton_method(module, "lengths", compiler_c_s_lengths, 2);
 }

@@ -13,7 +13,8 @@ require_relative '../../../rakelib/translated_files'
 # nodes of the trees of the patterns that may match the empty string, the
 # calls in them to expand and the first of a recursion at the same position,
 # the IRs of the patterns (by the calls of their
-# methods that the compiler makes), and the alphabets of their automata.
+# methods that the compiler makes), the alphabets of their automata, the first
+# bytes of their blocks, and the lengths of their paths.
 #
 # The C checks its assertions (the extension of the tests is built with them),
 # and the Ruby checks the same and more (tools/lib/kikyo/ruby_checks.rb) while
@@ -35,6 +36,7 @@ class TranslatedCompilerTest < Minitest::Test
   IR = Naraku::Compiler::IR
   Alphabet = Naraku::Compiler::Alphabet
   FirstBytes = Naraku::Compiler::FirstBytes
+  Lengths = Naraku::Compiler::Lengths
   C = Naraku::CompilerC
   MAX_CODE = CodeRanges::MAX_CODE
   # The kinds of the operations of two sets or more.
@@ -119,6 +121,16 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
   FirstBytes.singleton_class.prepend(FirstBytesRecorder)
+
+  # The IRs (by their calls) and the encodings of the `Lengths` that the
+  # compiler makes, while `record_lengths` runs.
+  module LengthsRecorder
+    def new(ir, enc)
+      Thread.current[:naraku_lengths]&.<<([Marshal.load(Marshal.dump(ir.recorded_calls || [])), enc])
+      super
+    end
+  end
+  Lengths.singleton_class.prepend(LengthsRecorder)
 
   # The methods of an IR that return nothing (whose values in Ruby are those
   # of their last expressions).
@@ -316,6 +328,54 @@ class TranslatedCompilerTest < Minitest::Test
     assert_includes seen, Naraku::Encoding::UTF_16LE
     assert_includes seen, Naraku::Encoding::ASCII_8BIT
     calls.each { |ir_calls, enc| check_first_bytes(ir_calls, enc) }
+  end
+
+  # The lengths of the paths of the IRs of the patterns of the test cases of
+  # the specification, in their encodings, and of random patterns of groups
+  # that call each other.
+  def test_lengths
+    random = Random.new(20_261_210)
+    sources = Array.new(300) { random_calls(random, 5) }
+    calls = record_lengths do
+      SpecCases.all.flat_map(&:asserts).each { compile(it) }
+      sources.each { compile_source(it) }
+    end
+    refute_empty calls
+    assert(calls.any? { |_, enc| enc != Naraku::Encoding::UTF_8 })
+    calls.each { |ir_calls, enc| check_lengths(ir_calls, enc) }
+  end
+
+  # The lengths of strings under `i`, sets, repetitions, calls, lookarounds
+  # and the ends of the string, in encodings of each kind.
+  def test_lengths_in_encodings
+    sources = ['(?i)ss', '(?i)\x{DF}k', '(?i)fi+', '[\x{80}-\x{7FF}]\X', 'a.b\z', '(?:ab|c)\Z', '(?:a|bc)*d$', 'x{2,5}y\z',
+               '(?<a>a\g<a>?)b', '(?=ab)a\z', '(?<=a)b(?!c)\Z', '(?~abc)', '(a)\1\z', '(?>a+)b', '(?=a\z)a', '\Aab|c\z']
+    encodings = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::WINDOWS_31J,
+                 Naraku::Encoding::UTF_16LE, Naraku::Encoding::ASCII_8BIT]
+    calls = record_lengths do
+      sources.product(encodings).each do |source, enc|
+        Naraku::Regexp.new(source.encode(enc.name).b, enc).program(enc)
+      rescue Naraku::ParseError, Naraku::Compiler::PatternError, NotImplementedError
+        nil
+      end
+    end
+    assert_equal encodings, encodings & calls.map(&:last)
+    results = calls.map { |ir_calls, enc| check_lengths(ir_calls, enc) }
+    assert_equal %i[end_string end_string_loose none], results.map { it[2] }.uniq.sort
+    assert(results.any? { it[1].nil? })
+    assert(results.any? { |result| result[7].flatten(1).compact.any? })
+  end
+
+  # The bytes of the ways to read the codes of a string under `i` that the
+  # encoding has no character of are none.
+  def test_lengths_of_codes_without_characters
+    [[Naraku::Encoding::UTF_8, [0x61, 0xD800]], [Naraku::Encoding::UTF_8, [0x110000]],
+     [Naraku::Encoding::UTF_16LE, [0xDC00, 0x62]], [Naraku::Encoding::ASCII_8BIT, [0x100]]].each do |enc, codes|
+      calls = [[:new_block], [:new_block], [:fold_str, codes], [:fold, [0, 0, 0]], [:add_op, 0, IR::StrFold.new(0, 0)],
+               [:terminate, 0, IR::Goto.new(1)], [:terminate, 1, IR::Match.new]]
+      options = check_lengths(calls, enc)[7][0][0]
+      assert(options.flatten(1).any? { |_, bytes| bytes.empty? }, [enc.name, codes, options].inspect)
+    end
   end
 
   # A terminator is set once.
@@ -591,6 +651,40 @@ class TranslatedCompilerTest < Minitest::Test
   ensure
     Thread.current[:naraku_irs] = nil
     Thread.current[:naraku_first_bytes] = nil
+  end
+
+  # Compares `Lengths` of the IR of the calls in the encoding with that of the
+  # C (`C.lengths`), and returns it.
+  def check_lengths(calls, enc)
+    ir = IR.new
+    calls.each { |name, *args| ir.public_send(name, *args) }
+    lengths = Lengths.new(ir, enc)
+    blocks = ir.blocks.size
+    op_lengths = ir.blocks.map { |block| block.ops.map { lengths.op_length(it) } }
+    fold_options = ir.blocks.map do |block|
+      block.ops.map do |op|
+        next unless op.is_a?(IR::StrFold) || op.is_a?(IR::StrFoldBack)
+
+        Array.new(ir.fold_strs[op.fold_str].size) { lengths.fold_options(op.fold_str, op.fold, it) }
+      end
+    end
+    expected = [lengths.min, lengths.max, lengths.end_anchor, lengths.required_blocks, Array.new(blocks) { lengths.depth(it) },
+                Array.new(blocks) { lengths.distance(it) }, op_lengths, fold_options]
+    actual = C.lengths(calls, enc)
+    assert_equal expected, actual, [enc.name, calls].inspect[0, 2000]
+    actual
+  end
+
+  # The calls of the IRs of the `Lengths` that the compiler makes while the
+  # block runs, and their encodings.
+  def record_lengths
+    Thread.current[:naraku_irs] = []
+    Thread.current[:naraku_lengths] = []
+    yield
+    Thread.current[:naraku_lengths]
+  ensure
+    Thread.current[:naraku_irs] = nil
+    Thread.current[:naraku_lengths] = nil
   end
 
   def check_inlined_calls(tree)

@@ -134,7 +134,7 @@ module Kikyo
       # Writes `prefix`, `expr` and `suffix` on one line, or, if it does not
       # fit, the call `expr` of an assignment on the next line if it fits
       # there, or else with the arguments of the call one per line (and so a
-      # compound literal, with its fields).
+      # compound literal, with its fields, or its type alone).
       def statement(prefix, expr, suffix)
         flat = "#{prefix}#{expr.flat}#{suffix}"
         return line(flat) if fits?(flat) || !(expr.is_a?(Call) || expr.is_a?(Braced))
@@ -146,9 +146,10 @@ module Kikyo
 
         if expr.is_a?(Braced)
           # clang-format puts the type of a compound literal after `return`
-          # on a line of its own where the rest then fits.
+          # or as an argument of a call on a line of its own where the rest
+          # then fits.
           contents = expr.flat.delete_prefix("(#{expr.type})")
-          if prefix == 'return ' && fits?(")#{contents}#{suffix}")
+          if (prefix == 'return ' || prefix.empty?) && fits?(")#{contents}#{suffix}")
             line("#{prefix}(")
             indented { line(expr.type) }
             return line(")#{contents}#{suffix}")

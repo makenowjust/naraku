@@ -108,6 +108,10 @@ module Kikyo
 
         IR::NewMap.new(expected, node)
       when Prism::IndexOrWriteNode then map_cache(node)
+      when Prism::StringNode
+        raise error(node, "a string literal of the subset is '', a String of no bytes") unless node.unescaped.empty? && expected == Types::STRING
+
+        IR::NewArray.new(Types::STRING, node)
       # The value of `name:` (a keyword of the same name as a local).
       when Prism::ImplicitNode then expression(node.value, expected)
       when Prism::CallNode then call(node, expected)
@@ -315,11 +319,12 @@ module Kikyo
       end
     end
 
-    # The methods of a String of bytes: `bytesize`, `getbyte` of a byte that is
-    # there, and `b` (of a String of bytes, a copy).
+    # The methods of a String of bytes: `bytesize`, `empty?`, `getbyte` of a
+    # byte that is there, and `b` (of a String of bytes, a copy).
     def string_call(string, name, args, node)
       case [name, args.size]
       in [:bytesize, 0] then IR::ByteSize.new(string, node)
+      in [:empty?, 0] then IR::ArrayEmpty.new(string, node)
       in [:b, 0] then IR::DupArray.new(string, node)
       in [:getbyte, 1] then IR::GetByte.new(string, value(args[0], Types::USIZE), node)
       else raise error(node, "a method of a String out of the subset: #{name}")

@@ -189,12 +189,13 @@ module Kikyo
     end
 
     # The stem of the C names of the arrays of `type` (`ink_u32`,
-    # `ink_code_range`, `ink_u32_array`).
+    # `ink_code_range`, `ink_u32_array`, `ink_usize_optional`).
     def self.c_stem(type)
       case type
       when Int, Simple then "ink_#{type.name}"
       when Array then "#{c_stem(type.elem)}_array"
-      when Map, Set, Optional then type.c.delete_suffix('_t')
+      when Optional then "#{c_stem(type.inner)}_optional"
+      when Map, Set then type.c.delete_suffix('_t')
       else type.stem
       end
     end

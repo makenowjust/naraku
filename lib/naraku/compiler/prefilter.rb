@@ -121,7 +121,7 @@ module Naraku
       # If every match ends at the end of the string, the most bytes from where
       # it is tried to the end (with those of a newline before it for `\Z`).
       def max_to_end
-        return NO_BOUND unless @lengths.end_anchor && @lengths.max
+        return NO_BOUND unless @lengths.end_anchor != :none && @lengths.max
 
         newline = @lengths.end_anchor == :end_string_loose ? (encode(0x0A)&.bytesize || @enc.max_len) : 0
         bound(@lengths.max + newline, NO_BOUND - 1)
@@ -479,7 +479,7 @@ module Naraku
         return nil if @ir.fold_strs[fold_str][i].zero?
 
         options = @lengths.fold_options(fold_str, fold, i)
-        return nil if options.empty? || options.any? { |n, bytes| n > 1 || bytes.nil? }
+        return nil if options.empty? || options.any? { |n, bytes| n > 1 || bytes.empty? }
 
         encoded = options.map { it[1] }
         encoded.map(&:bytesize).uniq.size == 1 ? encoded : nil

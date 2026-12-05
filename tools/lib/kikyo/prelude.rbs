@@ -111,6 +111,20 @@ module Naraku
     def min_len: () -> usize
     def max_len: () -> usize
 
+    # Whether a code is encoded (`nk_encode_status_t`).
+    %a{c: nk_encode_status_t}
+    %a{prefix: NK_ENCODE}
+    type encode_status = :ok | :invalid_code | :out_of_range | :no_room
+
+    # The status of the encoding of a code, and its bytes (none if it is not
+    # encoded).
+    %a{fields: status bytes}
+    type encoded = [encode_status, String]
+
+    # The bytes of `code` in the encoding (`nk_scheme_encode`).
+    %a{fallible}
+    def encode_with_status: (u32 code) -> encoded
+
     # The case folding of `code` (`nk_encoding_fold`).
     %a{fallible}
     def fold: (u32 code, CaseFold case_fold, mode: charset_mode) -> Array[u32]

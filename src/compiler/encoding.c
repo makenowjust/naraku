@@ -1,7 +1,7 @@
 // The functions of the encoding that the translated parts of the compiler call
 // (`Naraku::Encoding` and `Naraku::CaseFold` of tools/lib/kikyo/prelude.rbs): the
-// values of the C API as the enums, the scheme, the case folding of
-// naraku/encoding.h, and the lookups of the names of a pattern of
+// values of the C API as the enums, the scheme, the bytes of a code, the case
+// folding of naraku/encoding.h, and the lookups of the names of a pattern of
 // naraku/internal/syntax.h, with the results in arrays in the arena of the
 // compiler, as the methods of the Ruby give them.
 
@@ -52,6 +52,29 @@ size_t ink_encoding_min_len(const nk_encoding_t* self) {
 
 size_t ink_encoding_max_len(const nk_encoding_t* self) {
   return nk_scheme_info(self->scheme)->max_len;
+}
+
+nk_error_t ink_encoding_encode_with_status(
+  ink_compiler_t* compiler,
+  const nk_encoding_t* self,
+  uint32_t code,
+  ink_encoding_encoded_t* out_result
+) {
+  // No bytes where the code is not encoded, as `nk_scheme_encode` writes.
+  uint8_t buf[NK_SCHEME_MAX_CHAR_LEN];
+  nk_encode_t encoded = nk_scheme_encode(self->scheme, code, buf, sizeof(buf));
+  out_result->status = (nk_encode_status_t)encoded.status;
+  nk_error_t err = ink_u8_array_new(compiler, &out_result->bytes);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  for (size_t i = 0; i < encoded.len; i++) {
+    err = ink_u8_array_push(compiler, out_result->bytes, buf[i]);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  return NK_SUCCESS;
 }
 
 nk_error_t ink_encoding_fold(
