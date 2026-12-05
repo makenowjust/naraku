@@ -461,6 +461,73 @@ static VALUE compiler_c_s_names(VALUE self, VALUE enc, VALUE method, VALUE query
   return with_compiler(names_body, &call);
 }
 
+// `Tree` and `Nullable`.
+
+static nk_node_type_t node_type_from_ruby(VALUE symbol) {
+  // The types from `NK_NODE_TYPE_LITERAL`, in their order.
+  static const char* const names[] = {
+    "literal", "char_class",  "char_type", "char_prop", "char_name",  "dot",     "newline", "grapheme_cluster",
+    "keep",    "back_ref",    "call",      "assertion", "quantifier", "capture", "group",   "atomic",
+    "absence", "conditional", "concat",    "alt",
+  };
+  Check_Type(symbol, T_SYMBOL);
+  for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+    if (SYM2ID(symbol) == rb_intern(names[i])) {
+      return (nk_node_type_t)(NK_NODE_TYPE_LITERAL + i);
+    }
+  }
+  rb_raise(rb_eArgError, "an unknown type of a node of the tree");
+}
+
+static void tree_from_ruby(ink_compiler_t* compiler, VALUE nodes_ary, ink_tree_t* tree) {
+  Check_Type(nodes_ary, T_ARRAY);
+  ink_tree_node_array_t* nodes;
+  check(compiler, ink_tree_node_array_new(compiler, &nodes));
+  for (long i = 0; i < RARRAY_LEN(nodes_ary); i++) {
+    VALUE node = rb_ary_entry(nodes_ary, i);
+    ink_tree_node_t item = {
+      .type = node_type_from_ruby(member(node, "type")),
+      .subtree_end = size_from_ruby(member(node, "subtree_end")),
+      .buf_length = size_from_ruby(member(node, "buf_length")),
+      .lower_bound = code_from_ruby(member(node, "lower_bound")),
+      .capture_num = code_from_ruby(member(node, "capture_num")),
+      .capture_nums = codes_from_ruby(compiler, member(node, "capture_nums")),
+    };
+    check(compiler, ink_tree_node_array_push(compiler, nodes, item));
+  }
+  check(compiler, ink_tree_init(compiler, tree, nodes));
+}
+
+static VALUE sizes_to_ruby(const ink_usize_array_t* sizes) {
+  VALUE ary = rb_ary_new_capa((long)sizes->len);
+  for (size_t i = 0; i < sizes->len; i++) {
+    rb_ary_push(ary, SIZET2NUM(sizes->items[i]));
+  }
+  return ary;
+}
+
+static VALUE nullable_body(VALUE arg) {
+  call_t* call = (call_t*)arg;
+  ink_compiler_t* compiler = &call->compiler;
+  ink_tree_t tree;
+  tree_from_ruby(compiler, call->args[0], &tree);
+  ink_nullable_t nullable;
+  check(compiler, ink_nullable_init(compiler, &nullable, &tree));
+  VALUE nodes = rb_ary_new_capa((long)tree.nodes->len);
+  for (size_t i = 0; i < tree.nodes->len; i++) {
+    rb_ary_push(nodes, ink_nullable_nullable(&nullable, i) ? Qtrue : Qfalse);
+  }
+  return rb_assoc_new(sizes_to_ruby(tree.groups), nodes);
+}
+
+// `[groups, nullable]` of the tree of `nodes` (`Tree::Node`): the indices of
+// the groups (`Tree#groups`), and whether each node may match the empty
+// string (`Nullable#nullable?`).
+static VALUE compiler_c_s_nullable(VALUE self, VALUE nodes) {
+  call_t call = {.args = {nodes}};
+  return with_compiler(nullable_body, &call);
+}
+
 void Init_naraku_compiler(void) {
   /* :nodoc: */
   VALUE module = rb_define_module_under(rb_mNaraku, "CompilerC");
@@ -473,4 +540,5 @@ void Init_naraku_compiler(void) {
   rb_define_singleton_method(module, "class_set", compiler_c_s_class_set, 4);
   rb_define_singleton_method(module, "case_folds", compiler_c_s_case_folds, 3);
   rb_define_singleton_method(module, "names", compiler_c_s_names, 3);
+  rb_define_singleton_method(module, "nullable", compiler_c_s_nullable, 1);
 }

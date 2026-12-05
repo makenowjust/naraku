@@ -9,7 +9,8 @@ require_relative '../../../rakelib/translated_files'
 # C of include/naraku/internal/compiler.h) with their Ruby: the operations of
 # the code ranges on random sets, the class sets of random expressions and of
 # the patterns of the test cases of the specification, the tables of the case
-# folding of the encodings, and the names of `\p{...}` and `\N{...}` in them.
+# folding of the encodings, the names of `\p{...}` and `\N{...}` in them, and
+# the nodes of the trees of the patterns that may match the empty string.
 #
 # The C checks its assertions (the extension of the tests is built with them),
 # and the Ruby checks the same and more (tools/lib/kikyo/ruby_checks.rb) while
@@ -25,6 +26,7 @@ class TranslatedCompilerTest < Minitest::Test
   ClassSet = Naraku::Compiler::ClassSet
   CaseFolds = Naraku::Compiler::CaseFolds
   Names = Naraku::Compiler::Names
+  Nullable = Naraku::Compiler::Nullable
   C = Naraku::CompilerC
   MAX_CODE = CodeRanges::MAX_CODE
   # The kinds of the operations of two sets or more.
@@ -58,6 +60,15 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
   ClassSet.singleton_class.prepend(Recorder)
+
+  # The trees whose `Nullable` the compiler makes, while `record_trees` runs.
+  module TreeRecorder
+    def new(tree)
+      Thread.current[:naraku_trees]&.<<(tree)
+      super
+    end
+  end
+  Nullable.singleton_class.prepend(TreeRecorder)
 
   # The Ruby runs with its checks in these tests: a complement without its
   # child reads after the end of the array of the results of the nodes.
@@ -117,6 +128,18 @@ class TranslatedCompilerTest < Minitest::Test
     refute_empty calls
     calls.each do |args, ruby|
       check_class_set(*args, ruby:)
+    end
+  end
+
+  # The trees of the patterns of the test cases of the specification: the
+  # nodes of their groups, and whether each node may match the empty string.
+  def test_nullable_of_spec_cases
+    trees = record_trees { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
+    refute_empty trees
+    trees.each do |tree|
+      nullable = Nullable.new(tree)
+      ruby = [tree.groups, Array.new(tree.nodes.size) { nullable.nullable?(it) }]
+      assert_equal ruby, C.nullable(tree.nodes), tree.nodes.inspect
     end
   end
 
@@ -282,6 +305,14 @@ class TranslatedCompilerTest < Minitest::Test
     Thread.current[:naraku_class_sets]
   ensure
     Thread.current[:naraku_class_sets] = nil
+  end
+
+  def record_trees
+    Thread.current[:naraku_trees] = []
+    yield
+    Thread.current[:naraku_trees]
+  ensure
+    Thread.current[:naraku_trees] = nil
   end
 
   def compile(assert)

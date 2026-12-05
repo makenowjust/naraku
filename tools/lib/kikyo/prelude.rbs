@@ -30,6 +30,14 @@ module Naraku
   %a{prefix: NK_CHARSET}
   type charset_mode = :compat | :consistent
 
+  # The type of a node of the tree of the parser (`nk_node_type_t`), as the
+  # parser gives it in Ruby (`:type`).
+  %a{c: nk_node_type_t}
+  %a{prefix: NK_NODE_TYPE}
+  type node_type = :literal | :char_class | :char_type | :char_prop | :char_name | :dot | :newline
+                 | :grapheme_cluster | :keep | :back_ref | :call | :assertion | :quantifier | :capture | :group
+                 | :atomic | :absence | :conditional | :concat | :alt
+
   # A case folding (`nk_case_fold_t`).
   %a{c: nk_case_fold_t}
   class CaseFold

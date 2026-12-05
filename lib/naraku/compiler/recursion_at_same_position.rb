@@ -55,8 +55,8 @@ module Naraku
         positive_lookbehind: :backward, negative_lookbehind: :backward
       }.freeze
 
-      # `captures`: the groups of the tree by their numbers; `nullable`: a
-      # `Nullable` of the tree.
+      # `captures`: the groups of the tree by their numbers; `nullable`:
+      # whether a node may match the empty string.
       def initialize(root, captures, nullable)
         @root = root
         @captures = captures
@@ -87,7 +87,7 @@ module Naraku
 
       def target(edge) = [edge.call[:resolved_capture_num], edge.dir]
 
-      def nullable?(node) = @nullable.nullable?(node)
+      def nullable?(node) = @nullable.call(node)
 
       # Whether `node` may read a character (a call and a back reference are
       # taken to may).

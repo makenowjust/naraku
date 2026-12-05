@@ -61,7 +61,7 @@ module Naraku
                              inner[:min] == 1 && inner[:max].nil?
 
           x = inner[:child]
-          return node if @nullable.nullable?(x) || sets_groups?(x) || keep_reachable?(x, {}.compare_by_identity)
+          return node if nullable?(x) || sets_groups?(x) || keep_reachable?(x, {}.compare_by_identity)
 
           node = inner.merge(min: outer == [1, nil] ? 1 : 0)
         end

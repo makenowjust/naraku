@@ -144,8 +144,10 @@ module Kikyo
   # (its type in the RBS), whose type is the narrowest that has it.
   ExternConstant = Data.define(:name, :namespace, :type, :value, :c, :doc)
 
-  # An instance variable of a translated class (a field of its C struct).
-  Field = Data.define(:name, :type, :doc, :line)
+  # An instance variable of a translated class (a field of its C struct);
+  # `reader`: whether `attr_reader` declares it, which the other translated
+  # methods read.
+  Field = Data.define(:name, :type, :doc, :line, :reader)
 
   # A method of a translated module or class: `kind` is `:module` (of
   # `module_function`), `:singleton` (`def self.x`) or `:instance`.
@@ -281,8 +283,8 @@ module Kikyo
 
     def all_methods = @namespaces.values.flat_map { it.methods.values.grep(MethodDecl) }
 
-    # An Array, a Hash or a Set, a String, a Struct, or a class of the
-    # prelude.
+    # An Array, a Hash or a Set, a String, a Struct, a class of the prelude,
+    # or a translated class (its instance).
     def resolve_class(type, ns, file, line)
       args = type.args.map { resolve_type(it, ns, file, line) }
       case [type.name.to_s, args.size]
@@ -292,7 +294,9 @@ module Kikyo
       in ['Set', 1] then Types::Set.new(args[0]).tap { @hashed << [it, file, line] }
       in [_, 0]
         names = [*type.name.namespace.path.map(&:to_s), type.name.name.to_s]
-        lookup(type.name, ns, :records) || lookup_namespace(names, ns)&.extern_type or
+        klass = lookup_namespace(names, ns)
+        lookup(type.name, ns, :records) || klass&.extern_type ||
+          (Types::Instance.new(klass) if klass&.class? && !klass.skipped) or
           raise Error.new(file.path, line, "unknown type: #{type}")
       else raise Error.new(file.path, line, "unknown type: #{type}")
       end
@@ -653,18 +657,18 @@ module Kikyo
           raise Error.at(file.path, arg, 'an attribute is named by a symbol') unless arg.is_a?(Prism::SymbolNode)
           raise Error.at(file.path, node, "the attribute #{arg.unescaped} needs its type: #: TYPE") unless rbs
 
-          add_field(file, ns, arg.unescaped.to_sym, rbs, doc, node.location.start_line)
+          add_field(file, ns, arg.unescaped.to_sym, rbs, doc, node.location.start_line, reader: true)
         end
         return
       end
       raise Error.at(file.path, node, "a call out of the subset in a module or a class: #{node.name}")
     end
 
-    def add_field(file, ns, name, rbs, doc, line)
+    def add_field(file, ns, name, rbs, doc, line, reader: false)
       raise Error.new(file.path, line, "instance variables are of a class: @#{name}") unless ns.class?
       raise Error.new(file.path, line, "@#{name} is declared twice") if ns.fields.key?(name)
 
-      ns.fields[name] = Field.new(name:, type: [rbs, file], doc:, line:)
+      ns.fields[name] = Field.new(name:, type: [rbs, file], doc:, line:, reader:)
     end
 
     # The blocks of comments that are not of a node: `@rbs!` (types) and

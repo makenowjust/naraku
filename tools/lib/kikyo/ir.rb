@@ -54,6 +54,10 @@ module Kikyo
     ArrayEmpty = Data.define(:array, :node) do
       def type = Types::BOOL
     end
+    # An attribute (`attr_reader`) of an instance of a translated class.
+    InstanceField = Data.define(:instance, :field, :node) do
+      def type = field.type
+    end
     # A field of a tuple (`value[0]`) or of a Struct (`value.name`).
     Member = Data.define(:base, :field, :node) do
       def type = base.type.field_type(field)

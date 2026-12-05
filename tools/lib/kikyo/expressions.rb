@@ -231,6 +231,7 @@ module Kikyo
       when Types::Array then array_call(receiver, name, args, node)
       when Types::Map, Types::Set then map_call(receiver, name, args, node)
       when Types::Opaque then extern_call(receiver, name, args, node)
+      when Types::Instance then instance_call(receiver, name, args, node)
       when Types::Record
         return record_with(receiver, args, node) if name == :with && receiver.type.extern
 
@@ -309,6 +310,23 @@ module Kikyo
 
       values = [*positional, *keywords.values].zip(method.params).map { |arg, (_, type)| value(arg, type) }
       IR::Call.new(method, receiver, values, node)
+    end
+
+    # A method of an instance of a translated class: an attribute that it
+    # reads (`attr_reader`), or one of its public methods.
+    def instance_call(receiver, name, args, node)
+      klass = receiver.type.klass
+      field = klass.fields[name]
+      if field&.reader
+        raise error(node, "#{klass.name}##{name} takes no arguments") unless args.empty?
+
+        return IR::InstanceField.new(receiver, field, node)
+      end
+      method = klass.methods[name]
+      raise error(node, "unknown method #{klass.name}##{name}") unless method&.instance? && !method.private
+      raise error(node, "#{klass.name}##{name} takes #{method.params.size} arguments") unless args.size == method.params.size
+
+      IR::Call.new(method, receiver, args.zip(method.params).map { |arg, (_, type)| value(arg, type) }, node)
     end
 
     # `record.with(name: value, ...)` of a Data: another one, with the values

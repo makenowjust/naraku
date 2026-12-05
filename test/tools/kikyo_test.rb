@@ -389,6 +389,31 @@ class KikyoTest < Minitest::Test
     C
   end
 
+  def test_instances_of_the_translated_classes
+    header, c = translate(<<~RUBY)
+      class Counter
+        attr_reader :count #: u32
+
+        # @rbs @step: u32
+
+        #: (u32 count) -> void
+        def initialize(count)
+          @count = count
+          @step = 1
+        end
+
+        #: (u32 x) -> bool
+        def above?(x) = @count > x + @step
+      end
+
+      #: (Counter counter, node_type type) -> bool
+      def check(counter, type) = type == :literal && counter.above?(counter.count)
+    RUBY
+    assert_includes header, "typedef struct {\n  uint32_t count;\n  uint32_t step;\n} ink_sample_counter_t;"
+    assert_includes c, "bool ink_sample_check(ink_sample_counter_t* counter, nk_node_type_t type) {\n  " \
+                       'return type == NK_NODE_TYPE_LITERAL && ink_sample_counter_above(counter, counter->count);'
+  end
+
   def test_enums_and_structs
     header, c = translate(<<~RUBY, prelude: <<~TYPES)
       Item = Struct.new(

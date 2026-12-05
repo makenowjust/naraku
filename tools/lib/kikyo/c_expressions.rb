@@ -40,6 +40,7 @@ module Kikyo
       when IR::ArraySize then text("#{operand(value(ir.array), PRIMARY)}->len")
       when IR::ArrayEmpty then text("#{operand(value(ir.array), PRIMARY)}->len == 0", EQUALITY)
       when IR::Member then text("#{operand(value(ir.base), PRIMARY)}.#{ir.field}")
+      when IR::InstanceField then text("#{operand(value(ir.instance), PRIMARY)}->#{ir.field.name}")
       when IR::Arith then arith(ir)
       when IR::Compare then compare(ir)
       when IR::Logic then logic(ir)

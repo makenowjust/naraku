@@ -302,6 +302,33 @@ typedef struct {
 } ink_case_folds_table_key_to_u32_set_map_t;
 
 /**
+ * A node of the tree.
+ */
+typedef struct {
+  nk_node_type_t type;
+  // The index after the last of its descendants.
+  size_t subtree_end;
+  // The length of the string of a literal, in bytes.
+  size_t buf_length;
+  // The lower bound of a quantifier (`min`).
+  uint32_t lower_bound;
+  // The number of a capture, or of the group that a call reads (0 for
+  // the whole pattern).
+  uint32_t capture_num;
+  // The groups that a back reference reads.
+  ink_u32_array_t* capture_nums;
+} ink_tree_node_t;
+
+/**
+ * An array of `ink_tree_node_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_tree_node_t* items;
+  size_t len;
+  size_t cap;
+} ink_tree_node_array_t;
+
+/**
  * An array of `bool` (an Array of Ruby), in the arena of the compiler.
  */
 typedef struct {
@@ -404,6 +431,35 @@ typedef struct {
 typedef struct {
   const nk_encoding_t* enc;
 } ink_names_t;
+
+/**
+ * The tree of the parser (`Naraku::Parser#parse`), flattened for the parts
+ * of the compiler translated to C (tools/lib/kikyo/README.md): its nodes in
+ * pre-order, walked by their indices. The children of a node follow it,
+ * each after the descendants of the one before, up to `subtree_end`: the
+ * child of a quantifier, a group or a lookaround, the two branches of a
+ * conditional (the second one if it is written), and the children of a
+ * concatenation and of an alternation.
+ */
+typedef struct {
+  // The nodes, in pre-order: the root is the first.
+  ink_tree_node_array_t* nodes;
+  // The index of the node of each group by its number: the root for 0,
+  // and the captures (`nodes.size` for a number of no capture).
+  ink_usize_array_t* groups;
+} ink_tree_t;
+
+/**
+ * Whether a node may match the empty string, taking every way the
+ * matching may go (an assertion, `\K` and `(?~X)` may; a back reference
+ * and a call may if the group may). It is translated to C
+ * (tools/lib/kikyo/README.md).
+ */
+typedef struct {
+  ink_tree_t* tree;
+  ink_bool_array_t* groups;
+  ink_bool_array_t* nodes;
+} ink_nullable_t;
 
 /**
  * The larger of `a` and `b` (`[a, b].max`).
@@ -632,6 +688,30 @@ static inline nk_error_t ink_usize_array_push(ink_compiler_t* compiler, ink_usiz
 }
 
 /**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline nk_error_t
+ink_usize_array_new_filled(ink_compiler_t* compiler, size_t len, size_t item, ink_usize_array_t** out_array) {
+  nk_error_t err = ink_usize_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(size_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (size_t*)items;
+  }
+  for (size_t i = 0; i < len; i++) {
+    (*out_array)->items[i] = item;
+  }
+  (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+/**
  * Whether `array` has `item` (`array.include?(item)`).
  */
 static inline bool ink_usize_array_include(const ink_usize_array_t* array, size_t item) {
@@ -781,6 +861,37 @@ static inline nk_error_t ink_encoding_fold_class_array_push(
       return err;
     }
     array->items = (ink_encoding_fold_class_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_tree_node_array_new(ink_compiler_t* compiler, ink_tree_node_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_tree_node_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_tree_node_array_t*)array;
+  **out_array = (ink_tree_node_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t
+ink_tree_node_array_push(ink_compiler_t* compiler, ink_tree_node_array_t* array, ink_tree_node_t item) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_tree_node_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_tree_node_t*)items;
   }
   array->items[array->len++] = item;
   return NK_SUCCESS;
@@ -1753,5 +1864,14 @@ nk_error_t ink_names_range_end(
   bool string_escapes,
   uint32_t* out_result
 );
+
+nk_error_t ink_tree_init(ink_compiler_t* compiler, ink_tree_t* self, ink_tree_node_array_t* nodes);
+
+nk_error_t ink_nullable_init(ink_compiler_t* compiler, ink_nullable_t* self, ink_tree_t* tree);
+
+/**
+ * Whether the node at `index` may match the empty string.
+ */
+bool ink_nullable_nullable(ink_nullable_t* self, size_t index);
 
 #endif  // NARAKU_INTERNAL_COMPILER_H

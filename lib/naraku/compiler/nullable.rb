@@ -4,59 +4,110 @@ module Naraku
   class Compiler
     # Whether a node may match the empty string, taking every way the
     # matching may go (an assertion, `\K` and `(?~X)` may; a back reference
-    # and a call may if the group may).
+    # and a call may if the group may). It is translated to C
+    # (tools/lib/kikyo/README.md).
     class Nullable # :nodoc:
-      # `captures`: the groups of the tree by their numbers.
-      def initialize(root, captures)
-        @root = root
-        @captures = captures
-        @groups = nullable_groups
+      # @rbs @tree: Tree
+      # @rbs @groups: Array[bool]
+      # @rbs @nodes: Array[bool]
+
+      #: (Tree tree) -> void
+      def initialize(tree)
+        @tree = tree
+        # The groups (by their numbers, 0 for the whole pattern) that may
+        # match the empty string: the least fixed point, from none.
+        @groups = Array.new(tree.groups.size, false)
+        @nodes = nodes_nullable
+        @nodes = nodes_nullable while add_groups
       end
 
-      def nullable?(node) = node_nullable?(node, @groups)
-
-      # Whether the group `num` (0 for the whole pattern) may match the empty
-      # string.
-      def group?(num) = @groups.key?(num)
+      # Whether the node at `index` may match the empty string.
+      #
+      #: (usize index) -> bool
+      def nullable?(index) = @nodes[index]
 
       private
 
-      def body(num) = num.zero? ? @root : @captures.fetch(num)
+      # Adds the groups whose nodes may match the empty string to `@groups`;
+      # whether it added one.
+      #
+      #: () -> bool
+      def add_groups
+        added = false
+        @tree.groups.each_with_index do |index, num|
+          next if @groups[num] || index == @tree.nodes.size || !@nodes[index]
 
-      # The numbers of the groups that may match the empty string: the least
-      # fixed point, from none.
-      def nullable_groups
-        nullable = {}
-        loop do
-          changed = false
-          [0, *@captures.keys].each do |num|
-            next if nullable[num] || !node_nullable?(body(num), nullable)
-
-            nullable[num] = true
-            changed = true
-          end
-          return nullable unless changed
+          @groups[num] = true
+          added = true
         end
+        added
       end
 
-      # Whether `node` may match the empty string, the groups of `groups`
-      # being the ones that may.
-      def node_nullable?(node, groups)
-        return true if node.nil?
-
-        case node[:type]
-        when :literal then node[:buf].empty?
-        when :char_type, :char_prop, :char_class, :string_prop, :char_name, :dot, :newline, :grapheme_cluster then false
-        when :keep, :assertion, :absence then true
-        when :back_ref then node[:resolved_capture_nums].any? { groups[it] }
-        when :call then groups.key?(node[:resolved_capture_num])
-        when :quantifier then node[:min].zero? || node_nullable?(node[:child], groups)
-        when :capture, :group, :atomic then node_nullable?(node[:child], groups)
-        when :conditional then node_nullable?(node[:yes_child], groups) || node_nullable?(node[:no_child], groups)
-        when :concat then node[:children].all? { node_nullable?(it, groups) }
-        when :alt then node[:children].any? { node_nullable?(it, groups) }
-        else raise NotImplementedError, "node #{node[:type]}"
+      # Whether each node may match the empty string, the groups of `@groups`
+      # being the ones that may: from the last node, so that the children of
+      # a node come before it.
+      #
+      #: () -> Array[bool]
+      def nodes_nullable
+        nodes = @tree.nodes
+        nullable = Array.new(nodes.size, false)
+        nodes.size.times do |k|
+          i = nodes.size - 1 - k
+          node = nodes[i]
+          nullable[i] =
+            case node.type
+            when :literal then node.buf_length.zero?
+            when :keep, :assertion, :absence then true
+            when :back_ref then node.capture_nums.any? { @groups[it] }
+            when :call then @groups[node.capture_num]
+            when :quantifier then node.lower_bound.zero? || all_children?(nullable, i)
+            when :capture, :group, :atomic, :concat then all_children?(nullable, i)
+            # A branch that is not written matches the empty string.
+            when :conditional then num_children(i) < 2 || any_child?(nullable, i)
+            when :alt then any_child?(nullable, i)
+            else false
+            end
         end
+        nullable
+      end
+
+      # Whether all the children of the node at `index` may match the empty
+      # string, by `nullable` (as a child that is not written does).
+      #
+      #: (Array[bool] nullable, usize index) -> bool
+      def all_children?(nullable, index)
+        child = index + 1
+        while child < @tree.nodes[index].subtree_end
+          return false unless nullable[child]
+
+          child = @tree.nodes[child].subtree_end
+        end
+        true
+      end
+
+      # Whether a child of the node at `index` may match the empty string, by
+      # `nullable`.
+      #
+      #: (Array[bool] nullable, usize index) -> bool
+      def any_child?(nullable, index)
+        child = index + 1
+        while child < @tree.nodes[index].subtree_end
+          return true if nullable[child]
+
+          child = @tree.nodes[child].subtree_end
+        end
+        false
+      end
+
+      #: (usize index) -> usize
+      def num_children(index)
+        count = 0 #: usize
+        child = index + 1
+        while child < @tree.nodes[index].subtree_end
+          count += 1
+          child = @tree.nodes[child].subtree_end
+        end
+        count
       end
     end
   end

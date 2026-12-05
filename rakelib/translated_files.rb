@@ -11,6 +11,8 @@ module CompilerTranslation
     lib/naraku/compiler/class_set.rb
     lib/naraku/compiler/case_folds.rb
     lib/naraku/compiler/names.rb
+    lib/naraku/compiler/tree.rb
+    lib/naraku/compiler/nullable.rb
   ].freeze
 
   # The header of their C; the source of each is in src/compiler/generated.

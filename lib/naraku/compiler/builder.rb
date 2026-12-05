@@ -61,7 +61,8 @@ module Naraku
         @root = tree
         @captures = {}
         collect_captures(tree)
-        @nullable = Nullable.new(tree, @captures)
+        @tree, @node_indices = Tree.of(tree)
+        @nullable = Nullable.new(@tree)
         check_keeps(tree)
         check_recursions
         @inlined = @optimize ? InlinedCalls.new(tree, @captures).find : {}.compare_by_identity
@@ -131,9 +132,12 @@ module Naraku
       # A recursion at the same position is an error of the pattern, at its
       # first call (see `RecursionAtSamePosition`).
       def check_recursions
-        call = RecursionAtSamePosition.new(@root, @captures, @nullable).find
+        call = RecursionAtSamePosition.new(@root, @captures, method(:nullable?)).find
         raise_at(ErrorCode::RECURSION_AT_SAME_POSITION, call) if call
       end
+
+      # Whether a node of the tree may match the empty string.
+      def nullable?(node) = @nullable.nullable?(@node_indices.fetch(node))
 
       def raise_at(code, node) = @errors.raise_at(code, node[:span_offset], node[:span_length])
 
@@ -614,7 +618,7 @@ module Naraku
         max = node[:max]
         # An iteration that cannot match the empty string cannot end where it
         # began: the repetition does not check its iterations for emptiness.
-        checks_empty = @nullable.nullable?(node[:child])
+        checks_empty = nullable?(node[:child])
         size = tree_size(node[:child])
         if @optimize && !checks_empty
           # Then the mandatory iterations of small contents are read before

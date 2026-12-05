@@ -90,7 +90,9 @@ is found from the modules in it, as a constant.
 | (`e` of `rescue Naraku::Error => e`) | `Naraku::Error` | its code, `nk_error_t` (see [Naraku::Error](#narakuerror)) |
 
 An Array, a Hash and a Set are shared as Ruby shares them: two variables of
-the same Array are two pointers to the same array.
+the same Array are two pointers to the same array. So is an instance of a
+translated class, whose attributes (`attr_reader`) and public methods the
+other translated methods read and call.
 
 A String is a name written in a pattern, as its bytes in the encoding of the
 pattern: the translated methods read its `bytesize` and pass it to the
@@ -247,6 +249,7 @@ them, in `module Naraku`:
 | RBS | C |
 |-----|---|
 | `%a{c: nk_charset_mode_t} %a{prefix: NK_CHARSET} type charset_mode = :compat \| :consistent` | an enum of C (`:compat` is `NK_CHARSET_COMPAT`) |
+| `%a{c: nk_node_type_t} %a{prefix: NK_NODE_TYPE} type node_type = :literal \| ...` | the types of the nodes of the parser (`:literal` is `NK_NODE_TYPE_LITERAL`) |
 | `%a{c: nk_case_fold_t} class CaseFold` with `attr_reader mode: mode` | a struct of C of the attributes (a Data of Ruby), by value |
 | `%a{c: const nk_encoding_t*} class Encoding` | a pointer of C, which the translated methods only pass on |
 | `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it) |
@@ -392,6 +395,7 @@ parameters of a method are positional and required, and it takes no block.
 | `t[0]`, `t.first`, `t.last` (a tuple), `s.name` (a Struct) | `t.first`, `t.last`, `s.name` |
 | `x.odd?`, `x.even?`, `x.zero?`, `x.positive?` | `x % 2 != 0`, ... |
 | `s.bytesize` (a String), `e.error_code` (`e` of a rescue) | `s->len`, `e` |
+| `tree.nodes` (an attribute of an instance), `counter.above?(x)` (a method) | `tree->nodes`, `ink_sample_counter_above(counter, x)` |
 
 ### The blocks of the library
 
@@ -444,7 +448,7 @@ have yet, and the modules and the C it depends on.
 |----------------|-------------------|------------|
 | `case_folds.rb` | translated | the encoding (prelude) |
 | `ir.rb` (246) | the operations and the terms as Arrays of a Symbol and its operands; `Block` and `Region` with a `data` of several types; interning by contents (Hashes of Strings and of codes); `nil` terms; `dump` (Strings) | — |
-| `nullable.rb` (63) | a recursion on the tree; a Hash as a set | the tree of the parser |
+| `tree.rb`, `nullable.rb` | translated | the tree of the parser, flattened (`Tree.of`, in Ruby only for now) |
 | `inlined_calls.rb` (108) | Hashes by identity; sets of bits as Integers wider than 64 bits (`1 << index`); a recursion; `map`, `sum`, `reduce`, `uniq` | the tree |
 | `recursion_at_same_position.rb` (199) | Data (`Reading`, `Edge`); a recursion with blocks; `group_by`, `min_by`; Hashes of `[num, dir]` | Nullable, the tree |
 | `names.rb` | translated | the encoding (prelude) |
@@ -475,11 +479,14 @@ The order, from the leaves, with what Kikyo needs for each batch:
    `lookup_char_name` of the encoding. The other functions of the encoding
    that the rest calls (`min_len`, `max_len`, `scheme`, `encode_with_status`,
    `prop_ranges` as code ranges) come with the modules that call them.
-4. The modules of the tree, walked as a flattened array (below): Nullable,
-   InlinedCalls, RecursionAtSamePosition, CharSets and `ClassSet::Reader`.
-   They need the tree of the parser in the prelude, sets
-   of bits wider than 64 (`Array[u64]`, or a type of the prelude), Data as
-   Structs, and Hashes by identity (by the index of a node).
+4. The modules of the tree, walked as a flattened array (below): `Tree`
+   and Nullable (done: the types of the nodes of the parser in the prelude,
+   and the instances of the translated classes), then InlinedCalls,
+   RecursionAtSamePosition, CharSets and `ClassSet::Reader`. They need sets of
+   bits wider than 64 (`Array[u64]`, or a type of the prelude), Data as
+   Structs, Hashes by the index of a node, and the class expressions of the
+   tree flattened as well. `Tree.of` flattens the tree of the parser in Ruby;
+   the C of the compiler will flatten that of the parser with a stack.
 5. FirstBytes, Lengths and Automaton: optional values (`T?`, narrowed by
    `nil?` and `if x`), sets of 256 bits, and the exception `Unsupported`
    (below).
