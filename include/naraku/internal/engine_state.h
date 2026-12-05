@@ -175,8 +175,9 @@ typedef struct {
    * its start is where it was entered then, plus 2 if it was set reading
    * backward, when its end is; the start; the end). Then the stamps of the
    * groups, of those entered at the depth of the keys, and a list of them by
-   * how each was set last, to collect them; and the groups of the key that
-   * `ink_memo_visit` found.
+   * how each was set last, to collect them, in the scratch laid out for
+   * `scratch_groups` groups (those of the last program that used it, or 0);
+   * and the groups of the key that `ink_memo_visit` found.
    */
   ink_memo_slot_t* slots;
   size_t slots_cap;
@@ -186,6 +187,7 @@ typedef struct {
   size_t values_len;
   size_t* scratch;
   size_t scratch_cap;
+  size_t scratch_groups;
   size_t stamp;
   size_t replay;
   size_t replay_count;

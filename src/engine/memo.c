@@ -522,16 +522,18 @@ ink_memo_result_t ink_memo_settle(
       ink_memo_atomics(prog, entry->location, 0, &count);
       value = loc->look_end == INK_NO_MEMO ? 0 : count + 2;
       if (value != 0 && loc->look_captures) {
-        if (state->memo.scratch_cap / 3 < groups) {
-          size_t old_cap = state->memo.scratch_cap;
+        if (state->memo.scratch_groups != groups) {
+          // Laid out for another number of the groups (by another program
+          // of the state), the scratch may have the values of its list where
+          // the stamps are now, one of which may be the stamp: the stamps
+          // are cleared (none is 0).
           ink_memo_result_t reserved =
             memo_reserve_values(state, &state->memo.scratch, &state->memo.scratch_cap, 3 * groups, err);
           if (reserved != INK_MEMO_NEW) {
             return reserved == INK_MEMO_SKIP ? INK_MEMO_OFF : reserved;
           }
-          for (size_t i = old_cap; i < state->memo.scratch_cap; i++) {
-            state->memo.scratch[i] = 0;
-          }
+          memset(state->memo.scratch, 0, 2 * groups * sizeof(size_t));
+          state->memo.scratch_groups = groups;
         }
         size_t* stamps = state->memo.scratch;
         size_t* entered = state->memo.scratch + groups;
