@@ -14,7 +14,8 @@ module Kagura
   # - the contents of a quantifier are read unless its upper bound is 0;
   # - an element may read nothing if it can match the empty string: an
   #   assertion, `\K`, `(?~X)`, a quantifier of the lower bound 0, a back
-  #   reference to a group that may read nothing, a call of such a group;
+  #   reference to a group that may read nothing, a call of such a group, a
+  #   class whose set has the empty string (`[a\q{}]`);
   # - the contents of a lookahead are read forward, and those of a lookbehind
   #   backward, from the current position; the contents of `(?~X)` are read
   #   in the direction of the absence, from the current position or after it;
@@ -106,7 +107,8 @@ module Kagura
 
       case node[:type]
       when :literal then node[:buf].empty?
-      when :char_type, :char_prop, :char_class, :string_prop, :char_name, :dot, :newline, :grapheme_cluster then false
+      when :char_class then empty_string_in?(node[:expr])
+      when :char_type, :char_prop, :string_prop, :char_name, :dot, :newline, :grapheme_cluster then false
       when :keep, :assertion, :absence then true
       when :back_ref then node[:resolved_capture_nums].any? { nullable[it] }
       when :call then nullable.key?(node[:resolved_capture_num])
@@ -116,6 +118,22 @@ module Kagura
       when :concat then node[:children].all? { nullable?(it, nullable) }
       when :alt then node[:children].any? { nullable?(it, nullable) }
       else raise NotImplementedError, "node #{node[:type]}"
+      end
+    end
+
+    # Whether the set of a class has the empty string (`\q{}` under
+    # `(*string_escapes)`), after the set operations. A complement has
+    # characters only.
+    def empty_string_in?(expr)
+      case expr[:type]
+      when :string then expr[:children].empty?
+      when :union then expr[:children].any? { empty_string_in?(it) }
+      when :intersection then expr[:children].all? { empty_string_in?(it) }
+      when :difference
+        first, *rest = expr[:children]
+        empty_string_in?(first) && rest.none? { empty_string_in?(it) }
+      when :symmetric_difference then expr[:children].count { empty_string_in?(it) }.odd?
+      else false
       end
     end
 

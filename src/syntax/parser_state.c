@@ -40,6 +40,7 @@ nk_error_t ink_parser_init(
   out_parser->posix_char_class_is_ascii_only = options.posix_char_class_is_ascii_only;
   out_parser->case_fold = options.case_fold;
   out_parser->class_sets = options.class_sets;
+  out_parser->string_escapes = options.string_escapes;
   out_parser->unicode_consistent = options.unicode_consistent;
   out_parser->strict_escapes = options.strict_escapes;
   out_parser->grapheme_cluster_boundaries = options.grapheme_cluster_boundaries;

@@ -105,6 +105,9 @@ static const char* const FRAGMENTS[] = {
   "\\u",
   "\\u3042",
   "\\u{1F600}",
+  "\\u{61 62}",
+  "\\q{",
+  "\\q",
   "\\0",
   "\\07",
   "\\c",
@@ -123,6 +126,7 @@ static const char* const FRAGMENTS[] = {
   "\\E",
   "\\y",
   "(*class_sets)",
+  "(*string_escapes)",
   "(*unicode_consistent)",
   "(*strict_escapes=off)",
   "(*grapheme_cluster_boundaries)",
@@ -210,6 +214,7 @@ nk_parser_options_t test_parser_options(uint32_t bits) {
   options.strict_assertion_quantifiers = (bits & 2048) != 0;
   options.character_names = (bits & 4096) != 0;
   options.possessive_intervals = (bits & 8192) != 0;
+  options.string_escapes = (bits & 16384) != 0;
   options.char_type_is_ascii_only = (bits & 16) != 0;
   options.posix_char_class_is_ascii_only = (bits & 32) != 0;
   options.case_fold.mode = (bits & 64) != 0 ? NK_CASE_FOLD_MODE_FULL : NK_CASE_FOLD_MODE_SIMPLE;
@@ -573,6 +578,7 @@ parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consist
           enc,
           node->char_prop.char_settings.charset_mode,
           node->char_prop.class_sets,
+          node->char_prop.string_escapes,
           &node->char_prop.name_buf,
           &prop
         );
@@ -650,8 +656,80 @@ static void test_strict_char_prop_ascii(const void* arg) {
   nk_prop_cache_free(cache);
 }
 
+// Parses `pattern` (of UTF-8), whose last item is `\p{...}` or `\N{...}`, and
+// looks up its name at its place with the switches of the node, as the stage
+// after parsing does. Returns the error.
+static nk_error_t parse_and_look_up_name(const char* pattern) {
+  nk_parser_options_t options = nk_parser_options_default();
+  options.character_names = true;
+  const nk_encoding_t* enc = &nk_encoding_utf_8;
+  nk_parser_t parser;
+  nk_error_t err =
+    nk_parser_init(enc, (const uint8_t*)pattern, (const uint8_t*)pattern + strlen(pattern), options, &parser);
+  if (err == NK_SUCCESS) {
+    nk_node_t* node = NULL;
+    err = nk_parser_parse(&parser, &node);
+    if (err == NK_SUCCESS && node != NULL && node->base.type == NK_NODE_TYPE_CONCAT) {
+      node = node->concat.children[node->concat.children_len - 1];
+    }
+    while (err == NK_SUCCESS && node != NULL && node->base.type == NK_NODE_TYPE_GROUP) {
+      node = node->group.child;
+    }
+    if (err == NK_SUCCESS && node != NULL && node->base.type == NK_NODE_TYPE_CHAR_PROP) {
+      nk_prop_name_t prop;
+      err = ink_lookup_prop_name(
+        enc,
+        node->char_prop.char_settings.charset_mode,
+        node->char_prop.class_sets,
+        node->char_prop.string_escapes,
+        &node->char_prop.name_buf,
+        &prop
+      );
+    } else if (err == NK_SUCCESS && node != NULL && node->base.type == NK_NODE_TYPE_CHAR_NAME) {
+      nk_char_name_t char_name;
+      err = ink_lookup_char_name(
+        enc,
+        node->char_name.char_settings.charset_mode,
+        node->char_name.string_escapes,
+        &node->char_name.name.name_buf,
+        &char_name
+      );
+    } else if (err == NK_SUCCESS) {
+      err = NK_ERR_PARSER_BUG;
+    }
+  }
+  nk_parser_free(&parser);
+  return err;
+}
+
+// A named character sequence needs `(*string_escapes)`, and a property of
+// strings both `(*string_escapes)` and `(*class_sets)`, where the node is.
+static void test_names_of_strings_need_switches(const void* arg) {
+  (void)arg;
+  static const struct {
+    const char* pattern;
+    nk_error_t error;
+  } CASES[] = {
+    {"\\N{KEYCAP DIGIT ONE}", NK_ERR_STRING_ESCAPES_REQUIRED},
+    {"(*class_sets)\\N{KEYCAP DIGIT ONE}", NK_ERR_STRING_ESCAPES_REQUIRED},
+    {"(*string_escapes)\\N{KEYCAP DIGIT ONE}", NK_SUCCESS},
+    {"(*string_escapes)(?:(*string_escapes=off)\\N{KEYCAP DIGIT ONE})", NK_ERR_STRING_ESCAPES_REQUIRED},
+    {"\\N{LATIN SMALL LETTER A}", NK_SUCCESS},
+    {"\\p{RGI_Emoji}", NK_ERR_STRING_ESCAPES_REQUIRED},
+    {"(*class_sets)\\p{RGI_Emoji}", NK_ERR_STRING_ESCAPES_REQUIRED},
+    {"(*string_escapes)\\p{RGI_Emoji}", NK_ERR_CLASS_SETS_REQUIRED},
+    {"(*string_escapes)(*class_sets)\\p{RGI_Emoji}", NK_SUCCESS},
+    {"\\p{Lu}", NK_SUCCESS},
+  };
+  for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++) {
+    nk_error_t err = parse_and_look_up_name(CASES[i].pattern);
+    CHECK(err == CASES[i].error, "%s: %d (expected %d)", CASES[i].pattern, (int)err, (int)CASES[i].error);
+  }
+}
+
 void parser_invariants_register(test_add_fn_t add) {
   add("parser/random_patterns", test_random_patterns, NULL);
   add("parser/light_parser", test_light_parser, NULL);
   add("parser/strict_char_prop_ascii", test_strict_char_prop_ascii, NULL);
+  add("parser/names_of_strings_need_switches", test_names_of_strings_need_switches, NULL);
 }

@@ -56,10 +56,19 @@ typedef enum {
   TK_CHAR_CLASS_DIFFERENCE,            // `--` under `(*class_sets)`
   TK_CHAR_CLASS_SYMMETRIC_DIFFERENCE,  // `~~` under `(*class_sets)`
   TK_POSIX_CHAR_CLASS,                 // e.g., `[:alnum:]`
+  TK_STRING_DISJUNCTION_OPEN,          // `\q{` under `(*string_escapes)`
+
+  // Only available in a string disjunction (`\q{...}`), besides
+  // `TK_CHAR_CLASS_LITERAL_CODE`, `TK_CODE` and `TK_CHAR_NAME` for the
+  // characters, and the escapes of the sets (`TK_CHAR_TYPE`, `TK_CHAR_PROP`
+  // and `TK_STRING_DISJUNCTION_OPEN`), which are errors:
+  TK_STRING_DISJUNCTION_ALT,    // `|`
+  TK_STRING_DISJUNCTION_CLOSE,  // `}`
 } token_type_t;
 
 typedef enum {
   SWITCH_CLASS_SETS,
+  SWITCH_STRING_ESCAPES,
   SWITCH_UNICODE_CONSISTENT,
   SWITCH_STRICT_ESCAPES,
   SWITCH_GRAPHEME_CLUSTER_BOUNDARIES,
@@ -358,5 +367,19 @@ nk_error_t ink_lex(nk_parser_t* parser, token_t* out_token);
  * Lexes the next token in a character class, in the state `state`.
  */
 nk_error_t ink_lex_in_char_class(nk_parser_t* parser, token_t* out_token, lex_cc_state_t state);
+
+/**
+ * Lexes the next token in a string disjunction (`\q{...}`), after `\q{`:
+ * `TK_END` at the end of the pattern (it is not closed).
+ */
+nk_error_t ink_lex_in_string_disjunction(nk_parser_t* parser, token_t* out_token);
+
+/**
+ * Lexes the next code (`TK_CODE`) of the braces of `\u{...}` or `\x{...}`
+ * whose codes are not all read (`parser->code_escape_brace_bytes` is not
+ * `NULL` after a `TK_CODE`), anywhere: under `(*string_escapes)`, the parser
+ * reads all the codes of the braces as one string.
+ */
+nk_error_t ink_lex_code_in_brace(nk_parser_t* parser, token_t* out_token);
 
 #endif  // NARAKU_INTERNAL_LEX_H

@@ -223,17 +223,26 @@ typedef enum nk_error {
   /** Different operators of a character class without brackets (e.g., `[a--b&&c]` under `(*class_sets)`). */
   NK_ERR_MIXED_CHAR_CLASS_OPERATORS = 425,
   /**
-   * A negated set that may have strings (e.g., `[^\p{RGI_Emoji}]`,
-   * `\P{RGI_Emoji}` under `(*class_sets)`). It is decided by the meaning of
-   * the matching (with the case folding), not by the parser.
+   * A negated set that has strings. Under `(*class_sets)`, the set closed by
+   * the case folding has them (e.g., `[^\p{RGI_Emoji}]`, `\P{RGI_Emoji}`,
+   * `[^ß]` under `i`); without it, the set of the characters and the strings
+   * written (`(*string_escapes)`), by the operations, has them, what the case
+   * folding adds not counted (e.g., `[^\u{61 62}]`, `[^\q{}]`, but not
+   * `[^\q{ab|c}&&c]`, nor `[^ß]` under `i`). It is decided by the meaning of
+   * the matching (with the names looked up), not by the parser.
    */
   NK_ERR_COMPLEMENT_OF_STRINGS = 426,
   /**
-   * Strings without `(*class_sets)`: a property of strings (e.g.,
-   * `\p{RGI_Emoji}`), or a named character sequence (e.g.,
-   * `\N{KEYCAP DIGIT ONE}`).
+   * A property of strings (e.g., `\p{RGI_Emoji}`) under `(*string_escapes)`
+   * without `(*class_sets)`.
    */
   NK_ERR_CLASS_SETS_REQUIRED = 427,
+  /**
+   * Strings without `(*string_escapes)`: a named character sequence (e.g.,
+   * `\N{KEYCAP DIGIT ONE}`), or a property of strings (e.g., `\p{RGI_Emoji}`,
+   * which needs `(*class_sets)` too).
+   */
+  NK_ERR_STRING_ESCAPES_REQUIRED = 428,
 
   // Errors related to POSIX character classes (e.g., `[[:digit:]]`):
   /** No name between the colons (e.g., `[[::]]`, `[[:^:]]`). */
@@ -303,6 +312,16 @@ typedef enum nk_error {
   NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN = 453,
   /** The charset has no names of characters (the compat charset of a non-Unicode encoding). */
   NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN = 454,
+
+  // Errors related to string disjunctions (`\q{...}` in a character class
+  // under `(*string_escapes)`):
+  /** `\q{` is not closed (e.g., `[\q{ab]`, whose `]` is a character of it). */
+  NK_ERR_UNTERMINATED_STRING_DISJUNCTION = 460,
+  /**
+   * An escape of a set in `\q{...}`: a character type, a property, or
+   * another `\q{` (e.g., `[\q{a\d}]`, `[\q{\p{L}}]`, `[\q{a\q{b}}]`).
+   */
+  NK_ERR_SET_IN_STRING_DISJUNCTION = 461,
 
   // ============================================================================
   //

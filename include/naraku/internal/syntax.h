@@ -157,33 +157,37 @@ nk_error_t ink_parse_light(nk_parser_t* parser);
 /**
  * Looks up the name of `\p{...}` (`name_buf`, in the scheme of `enc`) at a
  * place whose charset is of `mode`: a property of characters that the charset
- * may name (as Ruby does), or, under `class_sets`, a property of strings that
- * the charset has. `NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN`,
- * `NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN` or
- * `NK_ERR_CLASS_SETS_REQUIRED` otherwise. The parser does not look up the
- * names; this is for the stage after it.
+ * may name (as Ruby does), or, under both `string_escapes` and `class_sets`, a
+ * property of strings that the charset has.
+ * `NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN`,
+ * `NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`,
+ * `NK_ERR_STRING_ESCAPES_REQUIRED` (a property of strings without
+ * `string_escapes`) or `NK_ERR_CLASS_SETS_REQUIRED` (one with `string_escapes`
+ * but without `class_sets`) otherwise. The parser does not look up the names;
+ * this is for the stage after it.
  */
 nk_error_t ink_lookup_prop_name(
   const nk_encoding_t* enc,
   nk_charset_mode_t mode,
   bool class_sets,
+  bool string_escapes,
   const nk_pbuf_t* name_buf,
   nk_prop_name_t* out_prop
 );
 
 /**
  * Looks up the name of `\N{...}` (`name_buf`, in the scheme of `enc`) at a
- * place whose charset is of `mode`: a character, or, under `class_sets`, a
- * named character sequence. `NK_ERR_INVALID_CHAR_NAME_IN_PATTERN`,
+ * place whose charset is of `mode`: a character, or, under `string_escapes`,
+ * a named character sequence. `NK_ERR_INVALID_CHAR_NAME_IN_PATTERN`,
  * `NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`,
- * `NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN` or `NK_ERR_CLASS_SETS_REQUIRED`
- * otherwise. The parser does not look up the names; this is for the stage
- * after it.
+ * `NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN` or
+ * `NK_ERR_STRING_ESCAPES_REQUIRED` otherwise. The parser does not look up the
+ * names; this is for the stage after it.
  */
 nk_error_t ink_lookup_char_name(
   const nk_encoding_t* enc,
   nk_charset_mode_t mode,
-  bool class_sets,
+  bool string_escapes,
   const nk_pbuf_t* name_buf,
   nk_char_name_t* out_char_name
 );

@@ -38,7 +38,7 @@ module Kagura
     def initialize(pattern, deadline = nil)
       @root = pattern.tree
       @sets = pattern.sets
-      @class_sets = pattern.class_sets
+      @node_sets = pattern.node_sets
       @enc = pattern.enc
       @deadline = deadline
       @capture_nodes = {}
@@ -220,10 +220,12 @@ module Kagura
 
     # A node that reads a character of a set: a character type, a property, a
     # property of strings or a character class. It may also read a sequence of
-    # characters: under `i` (see `CharClass`), the candidates are tried one
-    # character first, then the shorter sequences first; under
-    # `(*class_sets)` (see `ClassSet`), the longer ones first (in characters).
-    # A position is tried once.
+    # characters (under `i`, or a string of a class under `(*string_escapes)`)
+    # or the empty string (`\q{}`). Without `(*class_sets)` (see `CharClass`),
+    # the candidates are tried one character first, then the shorter
+    # sequences first, the empty string first of them; under `(*class_sets)`
+    # (see `ClassSet`), the longer sequences first (in characters), then one
+    # character, then the empty string. A position is tried once.
     def each_char_set(node, state, dir)
       ends =
         if node[:class_sets] || node[:type] == :string_prop
@@ -236,27 +238,34 @@ module Kagura
 
     def char_class_ends(node, state, dir)
       pos = state.pos
-      char_class = (@char_classes ||= {}.compare_by_identity)[node] ||= CharClass.new(node, @sets)
+      char_class = @node_sets.fetch(node)
       ends = []
       char = char_at(state, pos, dir)
       ends << char[1] if char && char_class.single?(char[0])
-      sequence_ends = char_class.strings.filter_map do |target|
-        read_folded(state, target, pos, dir, node[:case_fold], mode(node))
-      end
+      sequence_ends = char_class.strings.filter_map { read_sequence(node, state, it, pos, dir) }
       ends + sequence_ends.sort_by { (it - pos).abs }
     end
 
     def class_set_ends(node, state, dir)
       pos = state.pos
-      class_set = @class_sets.fetch(node)
+      class_set = @node_sets.fetch(node)
       ends = class_set.sequence_keys.filter_map do |k|
-        to = node[:is_ignore_case] ? read_folded(state, k, pos, dir, node[:case_fold], mode(node)) : read_codes(state, k, pos, dir)
+        to = read_sequence(node, state, k, pos, dir)
         [to, state.char_codes(*[pos, to].minmax).size] if to
       end
-      ends = ends.select { it[1] >= 2 }.sort_by { -it[1] }.map(&:first)
+      longer = ends.select { it[1] >= 2 }.sort_by { -it[1] }.map(&:first)
       char = char_at(state, pos, dir)
-      ends << char[1] if char && class_set.single?(char[0])
-      ends
+      longer << char[1] if char && class_set.single?(char[0])
+      longer + ends.select { it[1].zero? }.map(&:first)
+    end
+
+    # Reads from `pos` a sequence of the set of `node`: under `i`, the
+    # characters whose case foldings, joined, are `target`; otherwise the
+    # characters `target`. The position after it, or `nil`.
+    def read_sequence(node, state, target, pos, dir)
+      return read_codes(state, target, pos, dir) unless node[:is_ignore_case]
+
+      read_folded(state, target, pos, dir, node[:case_fold], mode(node))
     end
 
     # ----------------------------------------------------------------------

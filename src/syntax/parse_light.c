@@ -160,25 +160,111 @@ static inline bool is_char_class_range_end_token(token_type_t type) {
          type == TK_CHAR_NAME;
 }
 
-// An item of a class, as far as a range looks at it: its span, and its code
-// (of a character other than a name).
+// Checks the code of `tok` (`TK_CODE`) as the parser encodes it
+// (`*out_is_valid`): a code given up after an error is not checked.
+static nk_error_t light_check_code(nk_parser_t* parser, const token_t* tok, bool* out_is_valid) {
+  *out_is_valid = false;
+  if (tok->data.code.is_given_up) {
+    return NK_SUCCESS;
+  }
+  nk_error_t err = ink_encode_code_check(parser->scheme, tok->data.code.value);
+  if (err != NK_SUCCESS) {
+    set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
+    // After recovering, the code is not an end of a range to check.
+    return recover_from_error(parser, err);
+  }
+  *out_is_valid = true;
+  return NK_SUCCESS;
+}
+
+// Checks the code of `tok` (`TK_CODE`), and under `(*string_escapes)` the
+// codes after it in the braces of the same `\u{...}` or `\x{...}`, which are
+// one string with it (`*out_is_string`): `tok` is left at the token of the
+// last one. `*out_is_valid` is of the first code.
+static nk_error_t light_parse_codes(nk_parser_t* parser, token_t* tok, bool* out_is_valid, bool* out_is_string) {
+  *out_is_string = false;
+  nk_error_t err = light_check_code(parser, tok, out_is_valid);
+  while (err == NK_SUCCESS && parser->string_escapes && parser->code_escape_brace_bytes != NULL) {
+    *out_is_string = true;
+    err = ink_lex_code_in_brace(parser, tok);
+    if (err == NK_SUCCESS) {
+      bool is_valid;
+      err = light_check_code(parser, tok, &is_valid);
+    }
+  }
+  return err;
+}
+
+// An item of a class, as far as a range looks at it: its span, its code (of a
+// character other than a name), and whether it is a string (which is not an
+// end of a range).
 typedef struct {
   const uint8_t* span_bytes;
   const uint8_t* span_bytes_end;
   bool has_code;
   uint32_t code;
+  bool is_string;
 } class_item_t;
 
-static nk_error_t light_parse_char_class_item(light_parser_t* light, const token_t* tok, class_item_t* out_item);
+// Whether the item `item`, whose first token is of `first_tok_type`, can be an
+// end of a range, as src/syntax/parse.c.
+static inline bool is_char_class_range_end(token_type_t first_tok_type, const class_item_t* item) {
+  return is_char_class_range_end_token(first_tok_type) && !item->is_string;
+}
+
+// Parses a string disjunction after `\q{` (`open_tok`) through `}`, as
+// src/syntax/parse.c. An escape of a set in it is given up.
+static nk_error_t light_parse_string_disjunction(nk_parser_t* parser, const token_t* open_tok) {
+  token_t tok;
+  while (true) {
+    nk_error_t err = ink_lex_in_string_disjunction(parser, &tok);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+
+    switch (tok.type) {
+      case TK_END:
+        set_error_span(parser, open_tok->span_bytes, open_tok->span_bytes_end);  // `\q{`
+        return NK_ERR_UNTERMINATED_STRING_DISJUNCTION;
+      case TK_CHAR_TYPE:
+      case TK_CHAR_PROP:
+      case TK_STRING_DISJUNCTION_OPEN:
+        set_error_span(parser, tok.span_bytes, tok.span_bytes_end);
+        err = recover_from_error(parser, NK_ERR_SET_IN_STRING_DISJUNCTION);
+        break;
+      case TK_CODE:
+      {
+        bool is_valid;
+        bool is_string;
+        err = light_parse_codes(parser, &tok, &is_valid, &is_string);
+        break;
+      }
+      case TK_CHAR_CLASS_LITERAL_CODE:
+      case TK_CHAR_NAME:
+      case TK_STRING_DISJUNCTION_ALT:
+        break;
+      case TK_STRING_DISJUNCTION_CLOSE:
+        return NK_SUCCESS;
+      default:
+        return NK_ERR_PARSER_BUG;
+    }
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+}
+
+static nk_error_t light_parse_char_class_item(light_parser_t* light, token_t* tok, class_item_t* out_item);
 static nk_error_t light_parse_char_class_operand(light_parser_t* light, token_t* tok, bool* out_is_empty);
 static nk_error_t light_parse_char_class_body(light_parser_t* light, const uint8_t* char_class_open_span_bytes);
 
-static nk_error_t light_parse_char_class_item(light_parser_t* light, const token_t* tok, class_item_t* out_item) {
+static nk_error_t light_parse_char_class_item(light_parser_t* light, token_t* tok, class_item_t* out_item) {
   nk_parser_t* parser = light->parser;
   out_item->span_bytes = tok->span_bytes;
   out_item->span_bytes_end = tok->span_bytes_end;
   out_item->has_code = false;
   out_item->code = 0;
+  out_item->is_string = false;
 
   switch (tok->type) {
     case TK_CHAR_CLASS_OPEN:
@@ -192,17 +278,26 @@ static nk_error_t light_parse_char_class_item(light_parser_t* light, const token
     }
     case TK_CODE:
     {
-      if (tok->data.code.is_given_up) {
-        return NK_SUCCESS;  // not an end of a range to check
-      }
-      nk_error_t err = ink_encode_code_check(parser->scheme, tok->data.code.value);
+      uint32_t code = tok->data.code.value;
+      bool is_valid;
+      nk_error_t err = light_parse_codes(parser, tok, &is_valid, &out_item->is_string);
       if (err != NK_SUCCESS) {
-        set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
-        // After recovering, the code is not an end of a range to check.
-        return recover_from_error(parser, err);
+        return err;
       }
-      out_item->has_code = true;
-      out_item->code = tok->data.code.value;
+      out_item->span_bytes_end = tok->span_bytes_end;
+      // A code given up, or of an error, is not an end of a range to check.
+      out_item->has_code = is_valid && !out_item->is_string;
+      out_item->code = code;
+      return NK_SUCCESS;
+    }
+    case TK_STRING_DISJUNCTION_OPEN:
+    {
+      nk_error_t err = light_parse_string_disjunction(parser, tok);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      out_item->span_bytes_end = parser->pattern_bytes;
+      out_item->is_string = true;
       return NK_SUCCESS;
     }
     case TK_CHAR_CLASS_LITERAL_CODE:
@@ -259,7 +354,7 @@ static nk_error_t light_parse_char_class_operand(light_parser_t* light, token_t*
         report_warning(parser, NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS, tok->span_bytes, tok->span_bytes_end);
       }
 
-      if (!is_char_class_range_end_token(begin_tok.type)) {
+      if (!is_char_class_range_end(begin_tok.type, &item)) {
         set_error_span(parser, item.span_bytes, item.span_bytes_end);
         err = recover_from_error(parser, NK_ERR_INVALID_CHAR_CLASS_RANGE);
         if (err != NK_SUCCESS) {
@@ -276,7 +371,7 @@ static nk_error_t light_parse_char_class_operand(light_parser_t* light, token_t*
 
       // One error for a range: an end is not checked after the beginning is
       // wrong (e.g., `[\w-\d]`).
-      if (is_char_class_range_end_token(begin_tok.type) && !is_char_class_range_end_token(end_tok_type)) {
+      if (is_char_class_range_end(begin_tok.type, &item) && !is_char_class_range_end(end_tok_type, &end_item)) {
         set_error_span(parser, end_item.span_bytes, end_item.span_bytes_end);
         err = recover_from_error(parser, NK_ERR_INVALID_CHAR_CLASS_RANGE);
         if (err != NK_SUCCESS) {
@@ -434,6 +529,7 @@ typedef struct {
   bool posix_char_class_is_ascii_only;
   nk_case_fold_t case_fold;
   bool class_sets;
+  bool string_escapes;
   bool unicode_consistent;
   bool strict_escapes;
   bool grapheme_cluster_boundaries;
@@ -447,6 +543,7 @@ static inline void parser_state_save(const nk_parser_t* parser, parser_state_t* 
   out_state->is_ignore_case = parser->is_ignore_case;
   out_state->dot_allows_newline = parser->dot_allows_newline;
   out_state->class_sets = parser->class_sets;
+  out_state->string_escapes = parser->string_escapes;
   out_state->unicode_consistent = parser->unicode_consistent;
   out_state->strict_escapes = parser->strict_escapes;
   out_state->grapheme_cluster_boundaries = parser->grapheme_cluster_boundaries;
@@ -471,6 +568,7 @@ static inline void parser_state_restore(nk_parser_t* parser, const parser_state_
   parser->is_ignore_case = state->is_ignore_case;
   parser->dot_allows_newline = state->dot_allows_newline;
   parser->class_sets = state->class_sets;
+  parser->string_escapes = state->string_escapes;
   parser->unicode_consistent = state->unicode_consistent;
   parser->strict_escapes = state->strict_escapes;
   parser->grapheme_cluster_boundaries = state->grapheme_cluster_boundaries;
@@ -499,6 +597,9 @@ static nk_error_t light_parse_switches(nk_parser_t* parser, token_t* tok, bool a
       }
       case SWITCH_CLASS_SETS:
         parser->class_sets = is_on;
+        break;
+      case SWITCH_STRING_ESCAPES:
+        parser->string_escapes = is_on;
         break;
       case SWITCH_UNICODE_CONSISTENT:
         parser->unicode_consistent = is_on;
@@ -580,16 +681,13 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
       break;
     case TK_CODE:
     {
-      if (tok->data.code.is_given_up) {
-        break;
-      }
-      nk_error_t err = ink_encode_code_check(parser->scheme, tok->data.code.value);
+      // Under `(*string_escapes)`, the codes of one `\u{...}` or `\x{...}`
+      // are one string (one atom).
+      bool is_valid;
+      bool is_string;
+      nk_error_t err = light_parse_codes(parser, tok, &is_valid, &is_string);
       if (err != NK_SUCCESS) {
-        set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
-        err = recover_from_error(parser, err);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        return err;
       }
       break;
     }

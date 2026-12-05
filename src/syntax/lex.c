@@ -2504,6 +2504,8 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
     kind = SWITCH_SETTING;
   } else if (ascii_word_equals(name, name_len, name_fits, "class_sets")) {
     kind = SWITCH_CLASS_SETS;
+  } else if (ascii_word_equals(name, name_len, name_fits, "string_escapes")) {
+    kind = SWITCH_STRING_ESCAPES;
   } else if (ascii_word_equals(name, name_len, name_fits, "unicode_consistent")) {
     kind = SWITCH_UNICODE_CONSISTENT;
   } else if (ascii_word_equals(name, name_len, name_fits, "strict_escapes")) {
@@ -3823,6 +3825,28 @@ static const uint8_t* skip_line_continuations(const nk_parser_t* parser, const u
   return bytes;
 }
 
+/**
+ * Lexes `\q{` after `\` and `code` in a character class under
+ * `(*string_escapes)`: the opening of a string disjunction
+ * (`*out_is_string_disjunction`). Otherwise, also `\q` without `{`, nothing is
+ * consumed, and `\q` is an unknown escape.
+ */
+static nk_error_t
+lex_string_disjunction_open(nk_parser_t* parser, uint32_t code, token_t* out_token, bool* out_is_string_disjunction) {
+  *out_is_string_disjunction = false;
+  if (code != 'q' || !parser->string_escapes) {
+    return NK_SUCCESS;
+  }
+  nk_error_t err = consume_escape_brace(parser, out_is_string_disjunction);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (*out_is_string_disjunction) {
+    out_token->type = TK_STRING_DISJUNCTION_OPEN;
+  }
+  return NK_SUCCESS;
+}
+
 static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token, lex_cc_state_t state) {
   out_token->span_bytes = parser->pattern_bytes;
   out_token->span_bytes_end = NULL;
@@ -4097,6 +4121,12 @@ static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token
           return err;
         }
 
+        bool is_string_disjunction = false;
+        err = lex_string_disjunction_open(parser, code, out_token, &is_string_disjunction);
+        if (err != NK_SUCCESS || is_string_disjunction) {
+          return err;
+        }
+
         err = lex_escaped_token_common(parser, escape_bytes, width, code, &retry, out_token);
         if (err != NK_SUCCESS) {
           return err;
@@ -4119,16 +4149,132 @@ static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token
   return NK_ERR_PARSER_BUG;  // unreachable
 }
 
+// Sets the place of an error of the lexer to the current position if no other
+// is set.
+static inline void set_default_error_span(nk_parser_t* parser) {
+  if (parser->error_bytes == NULL) {
+    parser->error_bytes = parser->pattern_bytes;
+    parser->error_bytes_end = parser->pattern_bytes;
+  }
+}
+
 nk_error_t ink_lex_in_char_class(nk_parser_t* parser, token_t* out_token, lex_cc_state_t state) {
   nk_error_t err = lex_in_char_class_impl(parser, out_token, state);
   if (err != NK_SUCCESS) {
     // If an error location is not set yet, we set it to the current position for better error
     // reporting.
-    if (parser->error_bytes == NULL) {
-      parser->error_bytes = parser->pattern_bytes;
-      parser->error_bytes_end = parser->pattern_bytes;
+    set_default_error_span(parser);
+    return err;
+  }
+
+  out_token->span_bytes_end = parser->pattern_bytes;
+  return NK_SUCCESS;
+}
+
+// The contents of a string disjunction (`\q{...}`): the characters but `\`,
+// `|` and `}` are themselves (also `[`, `]`, `-` and spaces), and the escapes
+// are those of a class (`\|`, `\}` and `\\` are the characters).
+static nk_error_t lex_in_string_disjunction_impl(nk_parser_t* parser, token_t* out_token) {
+  out_token->span_bytes = parser->pattern_bytes;
+  out_token->span_bytes_end = NULL;
+
+  bool has_pending_code = false;
+  nk_error_t err = lex_pending_code_escape_in_brace(parser, out_token, &has_pending_code);
+  if (err != NK_SUCCESS || has_pending_code) {
+    return err;
+  }
+
+  bool retry = true;
+  while (retry) {
+    retry = false;
+    out_token->span_bytes = parser->pattern_bytes;
+
+    if (parser->pattern_bytes >= parser->pattern_bytes_end) {
+      out_token->type = TK_END;
+      return NK_SUCCESS;
     }
 
+    int8_t width;
+    uint32_t code;
+    err = consume(parser, &width, &code);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+
+    switch (code) {
+      case '|':
+        out_token->type = TK_STRING_DISJUNCTION_ALT;
+        return NK_SUCCESS;
+      case '}':
+        out_token->type = TK_STRING_DISJUNCTION_CLOSE;
+        return NK_SUCCESS;
+      case '\\':
+      {
+        const uint8_t* escape_bytes = parser->pattern_bytes - width;
+        if (parser->pattern_bytes >= parser->pattern_bytes_end) {
+          set_error_span_to_current(parser, escape_bytes);
+          return NK_ERR_INCOMPLETE_ESCAPE;
+        }
+
+        int8_t width;
+        uint32_t code;
+        err = consume(parser, &width, &code);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+
+        // `\q{` in it is a set (of strings), which the parser does not take.
+        bool is_string_disjunction = false;
+        err = lex_string_disjunction_open(parser, code, out_token, &is_string_disjunction);
+        if (err != NK_SUCCESS || is_string_disjunction) {
+          return err;
+        }
+
+        err = lex_escaped_token_common(parser, escape_bytes, width, code, &retry, out_token);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        if (retry) {
+          continue;
+        }
+        return NK_SUCCESS;
+      }
+      default:
+        break;
+    }
+
+    out_token->type = TK_CHAR_CLASS_LITERAL_CODE;
+    out_token->data.code.value = code;
+    out_token->data.code.code_bytes = out_token->span_bytes;
+    out_token->data.code.code_bytes_end = parser->pattern_bytes;
+    return NK_SUCCESS;
+  }
+
+  return NK_ERR_PARSER_BUG;  // unreachable
+}
+
+nk_error_t ink_lex_in_string_disjunction(nk_parser_t* parser, token_t* out_token) {
+  nk_error_t err = lex_in_string_disjunction_impl(parser, out_token);
+  if (err != NK_SUCCESS) {
+    set_default_error_span(parser);
+    return err;
+  }
+
+  out_token->span_bytes_end = parser->pattern_bytes;
+  return NK_SUCCESS;
+}
+
+nk_error_t ink_lex_code_in_brace(nk_parser_t* parser, token_t* out_token) {
+  out_token->span_bytes = parser->pattern_bytes;
+  out_token->span_bytes_end = NULL;
+
+  bool is_handled = false;
+  nk_error_t err = lex_pending_code_escape_in_brace(parser, out_token, &is_handled);
+  if (err == NK_SUCCESS && !is_handled) {
+    err = NK_ERR_PARSER_BUG;  // no code is pending
+  }
+  if (err != NK_SUCCESS) {
+    set_default_error_span(parser);
     return err;
   }
 

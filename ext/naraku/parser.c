@@ -76,14 +76,14 @@ static void release_parser(parser_data_t* data) {
 // `_new(enc, pattern, options_array)`; `options_array` is
 // `[is_extended_mode, is_ignore_case, dot_allows_newline,
 // char_type_is_ascii_only, posix_char_class_is_ascii_only, case_fold,
-// class_sets, unicode_consistent, strict_escapes, grapheme_cluster_boundaries,
-// strict_assertion_quantifiers, character_names, possessive_intervals,
-// limits...]`.
+// class_sets, string_escapes, unicode_consistent, strict_escapes,
+// grapheme_cluster_boundaries, strict_assertion_quantifiers, character_names,
+// possessive_intervals, limits...]`.
 static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts) {
   const nk_encoding_t* enc = naraku_encoding_get(enc_obj);
   StringValue(pattern);
   Check_Type(opts, T_ARRAY);
-  if (RARRAY_LEN(opts) != 18) {
+  if (RARRAY_LEN(opts) != 19) {
     rb_raise(rb_eArgError, "wrong number of parser options");
   }
 
@@ -105,18 +105,19 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
     .posix_char_class_is_ascii_only = RTEST(OPT(4)),
     .case_fold = naraku_case_fold_get(OPT(5)),
     .class_sets = RTEST(OPT(6)),
-    .unicode_consistent = RTEST(OPT(7)),
-    .strict_escapes = RTEST(OPT(8)),
-    .grapheme_cluster_boundaries = RTEST(OPT(9)),
-    .strict_assertion_quantifiers = RTEST(OPT(10)),
-    .character_names = RTEST(OPT(11)),
-    .possessive_intervals = RTEST(OPT(12)),
+    .string_escapes = RTEST(OPT(7)),
+    .unicode_consistent = RTEST(OPT(8)),
+    .strict_escapes = RTEST(OPT(9)),
+    .grapheme_cluster_boundaries = RTEST(OPT(10)),
+    .strict_assertion_quantifiers = RTEST(OPT(11)),
+    .character_names = RTEST(OPT(12)),
+    .possessive_intervals = RTEST(OPT(13)),
     .limits = {
-      .max_interval_bound = NUM2UINT(OPT(13)),
-      .max_parse_depth = NUM2UINT(OPT(14)),
-      .max_parse_arena_size = NUM2SIZET(OPT(15)),
-      .max_parse_stack_size = NIL_P(OPT(16)) ? SIZE_MAX : NUM2SIZET(OPT(16)),
-      .max_nfa_size = NUM2SIZET(OPT(17)),
+      .max_interval_bound = NUM2UINT(OPT(14)),
+      .max_parse_depth = NUM2UINT(OPT(15)),
+      .max_parse_arena_size = NUM2SIZET(OPT(16)),
+      .max_parse_stack_size = NIL_P(OPT(17)) ? SIZE_MAX : NUM2SIZET(OPT(17)),
+      .max_nfa_size = NUM2SIZET(OPT(18)),
     },
   };
 #undef OPT
@@ -453,6 +454,8 @@ static const char* class_expr_type_name(nk_class_expr_type_t type) {
       return "char_prop";
     case NK_CLASS_EXPR_CHAR_NAME:
       return "char_name";
+    case NK_CLASS_EXPR_STRING:
+      return "string";
     case NK_CLASS_EXPR_UNION:
       return "union";
     case NK_CLASS_EXPR_INTERSECTION:
@@ -506,6 +509,7 @@ static VALUE class_expr_to_h(const nk_class_expr_t* expr) {
     case NK_CLASS_EXPR_CHAR_NAME:
       SET(h, "name", pbuf_to_str(&expr->data.char_name.name_buf));
       break;
+    case NK_CLASS_EXPR_STRING:
     case NK_CLASS_EXPR_UNION:
     case NK_CLASS_EXPR_INTERSECTION:
     case NK_CLASS_EXPR_DIFFERENCE:
@@ -561,6 +565,7 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
     case NK_NODE_TYPE_CHAR_CLASS:
     {
       SET(h, "class_sets", NK_RBOOL(node->char_class.class_sets));
+      SET(h, "string_escapes", NK_RBOOL(node->char_class.string_escapes));
       set_char_settings(h, &node->char_class.char_settings);
       SET(h, "expr", class_expr_to_h(node->char_class.expr));
       break;
@@ -574,12 +579,13 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
     case NK_NODE_TYPE_CHAR_PROP:
       set_char_settings(h, &node->char_prop.char_settings);
       SET(h, "class_sets", NK_RBOOL(node->char_prop.class_sets));
+      SET(h, "string_escapes", NK_RBOOL(node->char_prop.string_escapes));
       SET(h, "is_positive", NK_RBOOL(node->char_prop.is_positive));
       SET(h, "name", pbuf_to_str(&node->char_prop.name_buf));
       break;
     case NK_NODE_TYPE_CHAR_NAME:
       set_char_settings(h, &node->char_name.char_settings);
-      SET(h, "class_sets", NK_RBOOL(node->char_name.class_sets));
+      SET(h, "string_escapes", NK_RBOOL(node->char_name.string_escapes));
       SET(h, "name", pbuf_to_str(&node->char_name.name.name_buf));
       break;
     case NK_NODE_TYPE_DOT:
@@ -822,6 +828,7 @@ static VALUE parser_parse_light(int argc, VALUE* argv, VALUE self) {
     .posix_char_class_is_ascii_only = full->posix_char_class_is_ascii_only,
     .case_fold = full->case_fold,
     .class_sets = full->class_sets,
+    .string_escapes = full->string_escapes,
     .unicode_consistent = full->unicode_consistent,
     .strict_escapes = full->strict_escapes,
     .grapheme_cluster_boundaries = full->grapheme_cluster_boundaries,
@@ -874,10 +881,17 @@ static VALUE parser_parse_light(int argc, VALUE* argv, VALUE self) {
 // `Naraku::Parser._lookup_prop_name`
 // ----------------------------------------------------------------------------
 
-// `_lookup_prop_name(enc, name, unicode_consistent, class_sets)`: the property
-// that the name of `\p{...}` (in the encoding) names in a pattern, or the
-// error code (a negative number).
-static VALUE parser_s_lookup_prop_name(VALUE klass, VALUE enc_obj, VALUE name, VALUE consistent, VALUE class_sets) {
+// `_lookup_prop_name(enc, name, unicode_consistent, class_sets,
+// string_escapes)`: the property that the name of `\p{...}` (in the encoding)
+// names in a pattern, or the error code (a negative number).
+static VALUE parser_s_lookup_prop_name(
+  VALUE klass,
+  VALUE enc_obj,
+  VALUE name,
+  VALUE consistent,
+  VALUE class_sets,
+  VALUE string_escapes
+) {
   (void)klass;
   const nk_encoding_t* enc = naraku_encoding_get(enc_obj);
   StringValue(name);
@@ -891,6 +905,7 @@ static VALUE parser_s_lookup_prop_name(VALUE klass, VALUE enc_obj, VALUE name, V
     enc,
     RTEST(consistent) ? NK_CHARSET_CONSISTENT : NK_CHARSET_COMPAT,
     RTEST(class_sets),
+    RTEST(string_escapes),
     &name_buf,
     &prop
   );
@@ -905,7 +920,7 @@ void Init_naraku_parser(void) {
   naraku_cParser = rb_define_class_under(rb_mNaraku, "Parser", rb_cObject);
   rb_undef_alloc_func(naraku_cParser);
   rb_define_singleton_method(naraku_cParser, "_new", parser_s_new, 3);
-  rb_define_singleton_method(naraku_cParser, "_lookup_prop_name", parser_s_lookup_prop_name, 4);
+  rb_define_singleton_method(naraku_cParser, "_lookup_prop_name", parser_s_lookup_prop_name, 5);
   rb_define_method(naraku_cParser, "parse", parser_parse, 0);
   rb_define_method(naraku_cParser, "parse_light", parser_parse_light, -1);
 

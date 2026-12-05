@@ -199,10 +199,30 @@ ASCIIの外の文字も同じです。
   区切りに使えるのは、空白 (0x20)、`\t`、`\v`、`\f`、`\r` です。
   改行 (`\n`) は使えません。
 
-複数の文字を並べた `\u{...}` は、それぞれの文字を1文字のエスケープで続けて書いたのと同じです。
+デフォルトでは、複数の文字を並べた `\u{...}` は、それぞれの文字を1文字のエスケープで続けて書いたのと同じです。
 量指定子は最後の文字だけに付きます (`\u{61 62}+` は `a` と `b+`)。
 文字クラスの中では、それぞれの文字が1つのitemで、範囲の端になるのは `-` に隣り合う文字だけです (`[\u{61 62}-z]` は `a` と `b-z`)。
 `\x{...}` も同じです。
+
+`(*string_escapes)` のもとでは、複数の文字を並べた `\u{...}` と `\x{...}` は、その文字を並べた文字列を表します ([オプション](./options.md#スイッチ))。
+文字クラスの外では、量指定子は文字列の全体に付きます (`\u{61 62}+` は `(?:ab)+`)。
+文字クラスの中では文字列の1つのitemです ([文字クラス](./classes.md#文字列のitem-string_escapes))。
+括弧の中の文字が1つなら、スイッチのもとでも1つの文字です (`\u{ 61 }` は `a`)。
+
+> **テストケース**: `string_escapes_unicode`
+>
+> * `/(*string_escapes)\A\u{61 62}+\z/ =~ "abab"` => MATCH `[(0, 4)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)\A\u{61 62}+\z/ =~ "abb"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)\A\u{3042 3044}?\z/ =~ "あ"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)\A\x{61 62}{2}\z/ =~ "abab"` => MATCH `[(0, 4)]` (onigmo=ERROR `"invalid hex escape"`)
+> * `/(*string_escapes)\A\u{ 61 }+\z/ =~ "aa"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)\A(?:(*string_escapes=off)\u{61 62}+)\z/ =~ "abb"` => MATCH `[(0, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/[^\u{61 62}]/ =~ "abc"` => MATCH `[(2, 3)]`
+> * `/[\u{00ad 034f}\u{180b}-\u{180d}]/ =~ "\u{180c}"` => MATCH `[(0, 3)]`
+>
+> 3つ目は、デフォルトなら `あい?` で、`あ` にマッチします。
+> 最後の2つは、スイッチのないところで、文字クラスに文字を並べる書き方です。
+> スイッチ `(*string_escapes)` はNarakuの拡張です ([`string_escapes`](./naraku_extensions/string_escapes.md))。
 
 サロゲート (U+D800〜U+DFFF) はエラー `INVALID_CODE_POINT`、U+10FFFFより大きい値はエラー `CODE_POINT_OUT_OF_RANGE` です。
 `\u{...}` の括弧の中が空ならエラー `EMPTY_CODE_ESCAPE_BRACE`、16進数の数字と区切り以外の文字はエラー `INVALID_CODE_ESCAPE`、閉じていなければエラー `UNTERMINATED_CODE_ESCAPE` です。
@@ -268,9 +288,9 @@ UTF-8では符号位置、US-ASCIIとASCII-8BITではバイトの値です。
 スイッチのもとでも、`{` の続かない `\N` は[未知のエスケープ](#未知のエスケープ)です。
 
 複数の文字は `\N{...}` を並べて書きます。
-名前の付いた文字の列 (`NamedSequences.txt` の名前) は、複数の文字の列を表します。
-名前の付いた文字の列は `(*class_sets)` のもとでだけ使えます。
-ほかではエラー `CLASS_SETS_REQUIRED` です。
+名前の付いた文字の列 (`NamedSequences.txt` の名前) は、`(*string_escapes)` のもとでだけ使えます。
+ほかではエラー `STRING_ESCAPES_REQUIRED` です。
+`(*string_escapes)` のもとでは、複数の文字を並べた `\u{...}` と同じく、その列の文字列を表します ([Unicodeのエスケープ](#unicodeのエスケープ))。
 
 名前は、マッチングするエンコーディング ([エンコーディング](./encoding.md#マッチングのエンコーディング)) で解決します。
 どの文字の名前でもない名前はエラー `INVALID_CHAR_NAME_IN_PATTERN` です。
@@ -285,13 +305,26 @@ US-ASCIIとASCII-8BITでは、文字の名前を使えず、エラー `UNSUPPORT
 > * `/(*character_names)\N{BED}/ =~ "\u{1F6CF}"` => MATCH `[(0, 4)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*character_names)\N{NO SUCH NAME}/ =~ "a"` => ERROR `INVALID_CHAR_NAME_IN_PATTERN`
 > * `/(*character_names)\N{LATIN SMALL LETTER A}/ =~ "a"` (enc=US-ASCII) => ERROR `UNSUPPORTED_CHAR_NAME_IN_PATTERN`
-> * `/(*character_names)\N{KEYCAP NUMBER SIGN}/ =~ "#\u{FE0F}\u{20E3}"` => ERROR `CLASS_SETS_REQUIRED`
-> * `/(*class_sets)(*character_names)\N{KEYCAP NUMBER SIGN}/ =~ "#\u{FE0F}\u{20E3}"` => MATCH `[(0, 7)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*character_names)\N{KEYCAP NUMBER SIGN}/ =~ "#\u{FE0F}\u{20E3}"` => ERROR `STRING_ESCAPES_REQUIRED`
+> * `/(*class_sets)(*character_names)\N{KEYCAP NUMBER SIGN}/ =~ "#\u{FE0F}\u{20E3}"` => ERROR `STRING_ESCAPES_REQUIRED`
+> * `/(*character_names)(*string_escapes)\N{KEYCAP NUMBER SIGN}/ =~ "#\u{FE0F}\u{20E3}"` => MATCH `[(0, 7)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*character_names)\N{}/ =~ "a"` => ERROR `EMPTY_CHAR_NAME`
 > * `/(*character_names)\N/ =~ "N"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > `\N{BED}` のように、16進数の数字だけでできた名前もあります。
 > `\N{名前}` とスイッチ `(*名前)` は、Narakuの拡張です ([`character_names`](./naraku_extensions/character_names.md)、[`switches`](./naraku_extensions/switches.md))。
+
+> **テストケース**: `string_escapes_named_sequences`
+>
+> * `/(*character_names)(*string_escapes)\A\N{KEYCAP NUMBER SIGN}+\z/ =~ "#\u{FE0F}\u{20E3}#\u{FE0F}\u{20E3}"` => MATCH `[(0, 14)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*character_names)(*string_escapes)[a\N{KEYCAP NUMBER SIGN}]/ =~ "#\u{FE0F}\u{20E3}"` => MATCH `[(0, 7)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*character_names)(*string_escapes)\A[\N{KEYCAP NUMBER SIGN}#]\z/ =~ "#\u{FE0F}\u{20E3}"` => MATCH `[(0, 7)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*character_names)(*string_escapes)[\q{\N{KEYCAP NUMBER SIGN}!}]/ =~ "#\u{FE0F}\u{20E3}!"` => MATCH `[(0, 8)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*character_names)(*string_escapes)[\N{KEYCAP NUMBER SIGN}-z]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+>
+> 名前の付いた文字の列は、`(*class_sets)` がなくても文字クラスに書けます。
+> 3つ目は、1文字の `#` を先に読み、`\z` が失敗するので、文字列に戻ります ([文字クラス](./classes.md#文字列のitem-string_escapes))。
+> スイッチ `(*string_escapes)` はNarakuの拡張です ([`string_escapes`](./naraku_extensions/string_escapes.md))。
 
 `(*character_names)` のないところでは、`{` が続いても `\N` は未知のエスケープで、`{...}` はそのあとの文字の並びとして読みます。
 文字クラスの中でも同じです。

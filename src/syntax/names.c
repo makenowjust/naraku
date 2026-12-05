@@ -58,6 +58,7 @@ nk_error_t ink_lookup_prop_name(
   const nk_encoding_t* enc,
   nk_charset_mode_t mode,
   bool class_sets,
+  bool string_escapes,
   const nk_pbuf_t* name_buf,
   nk_prop_name_t* out_prop
 ) {
@@ -82,8 +83,12 @@ nk_error_t ink_lookup_prop_name(
     return NK_SUCCESS;
   }
 
-  // A property of strings, only under `(*class_sets)`, where the charset has
-  // its strings (static or built into a cache: they are not needed here).
+  // A property of strings, only under both `(*string_escapes)` and
+  // `(*class_sets)`, where the charset has its strings (static or built into a
+  // cache: they are not needed here).
+  if (!string_escapes) {
+    return NK_ERR_STRING_ESCAPES_REQUIRED;
+  }
   if (!class_sets) {
     return NK_ERR_CLASS_SETS_REQUIRED;
   }
@@ -96,7 +101,7 @@ nk_error_t ink_lookup_prop_name(
 nk_error_t ink_lookup_char_name(
   const nk_encoding_t* enc,
   nk_charset_mode_t mode,
-  bool class_sets,
+  bool string_escapes,
   const nk_pbuf_t* name_buf,
   nk_char_name_t* out_char_name
 ) {
@@ -121,9 +126,9 @@ nk_error_t ink_lookup_char_name(
       return err;
   }
 
-  // A named character sequence (two or more characters), only under `(*class_sets)`.
-  if (out_char_name->kind == NK_CHAR_NAME_SEQUENCE && !class_sets) {
-    return NK_ERR_CLASS_SETS_REQUIRED;
+  // A named character sequence (two or more characters), only under `(*string_escapes)`.
+  if (out_char_name->kind == NK_CHAR_NAME_SEQUENCE && !string_escapes) {
+    return NK_ERR_STRING_ESCAPES_REQUIRED;
   }
   return NK_SUCCESS;
 }

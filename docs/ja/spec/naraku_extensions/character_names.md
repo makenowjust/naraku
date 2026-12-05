@@ -16,7 +16,7 @@ Regexp.new('\N{LATIN SMALL LETTER A}') =~ "N{LATIN SMALL LETTER A}"  # => 0
 
 - 名前はUAX #44 のUAX44-LM2の規則で比べます。
 - 複数の文字は `\N{...}` を並べて書きます。
-- 名前の付いた文字の列は `(*class_sets)` のもとでだけ使えます。
+- 名前の付いた文字の列は `(*string_escapes)` のもとでだけ使えます ([`string_escapes`](./string_escapes.md))。
 - `{` の続かない `\N` はいまと同じく未知のエスケープです。
 
 スイッチのないところでは、`\N` はいまのRubyと同じく未知のエスケープで、`{...}` はそのあとの文字の並びです (テストケース `esc_char_name_without_switch`)。

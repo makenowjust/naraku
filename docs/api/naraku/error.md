@@ -64,6 +64,7 @@ enum nk_error {
   NK_ERR_MIXED_CHAR_CLASS_OPERATORS = 425,
   NK_ERR_COMPLEMENT_OF_STRINGS = 426,
   NK_ERR_CLASS_SETS_REQUIRED = 427,
+  NK_ERR_STRING_ESCAPES_REQUIRED = 428,
   NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME = 430,
   NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME = 431,
   NK_ERR_UNSUPPORTED_POSIX_BRACKET = 432,
@@ -79,6 +80,8 @@ enum nk_error {
   NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,
   NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN = 453,
   NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN = 454,
+  NK_ERR_UNTERMINATED_STRING_DISJUNCTION = 460,
+  NK_ERR_SET_IN_STRING_DISJUNCTION = 461,
   NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER = 700,
   NK_ERR_TOO_MANY_CAPTURE_GROUPS = 701,
   NK_ERR_TOO_LARGE_CAPTURE_NUMBER = 702,
@@ -185,12 +188,18 @@ the pattern.
   pattern (elsewhere, `]` just after `[` or `[^` is a literal `]`).
 - `NK_ERR_EMPTY_CHAR_CLASS_OPERAND` = 424: An operand of a character class operator is empty (e.g., `[a&&]`).
 - `NK_ERR_MIXED_CHAR_CLASS_OPERATORS` = 425: Different operators of a character class without brackets (e.g., `[a--b&&c]` under `(*class_sets)`).
-- `NK_ERR_COMPLEMENT_OF_STRINGS` = 426: A negated set that may have strings (e.g., `[^\p{RGI_Emoji}]`,
-  `\P{RGI_Emoji}` under `(*class_sets)`). It is decided by the meaning of
-  the matching (with the case folding), not by the parser.
-- `NK_ERR_CLASS_SETS_REQUIRED` = 427: Strings without `(*class_sets)`: a property of strings (e.g.,
-  `\p{RGI_Emoji}`), or a named character sequence (e.g.,
-  `\N{KEYCAP DIGIT ONE}`).
+- `NK_ERR_COMPLEMENT_OF_STRINGS` = 426: A negated set that has strings. Under `(*class_sets)`, the set closed by
+  the case folding has them (e.g., `[^\p{RGI_Emoji}]`, `\P{RGI_Emoji}`,
+  `[^ß]` under `i`); without it, the set of the characters and the strings
+  written (`(*string_escapes)`), by the operations, has them, what the case
+  folding adds not counted (e.g., `[^\u{61 62}]`, `[^\q{}]`, but not
+  `[^\q{ab|c}&&c]`, nor `[^ß]` under `i`). It is decided by the meaning of
+  the matching (with the names looked up), not by the parser.
+- `NK_ERR_CLASS_SETS_REQUIRED` = 427: A property of strings (e.g., `\p{RGI_Emoji}`) under `(*string_escapes)`
+  without `(*class_sets)`.
+- `NK_ERR_STRING_ESCAPES_REQUIRED` = 428: Strings without `(*string_escapes)`: a named character sequence (e.g.,
+  `\N{KEYCAP DIGIT ONE}`), or a property of strings (e.g., `\p{RGI_Emoji}`,
+  which needs `(*class_sets)` too).
 - `NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME` = 430: No name between the colons (e.g., `[[::]]`, `[[:^:]]`).
 - `NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME` = 431: No POSIX character class has the name (e.g., `[[:foo:]]`, `[[:Alpha:]]`).
 - `NK_ERR_UNSUPPORTED_POSIX_BRACKET` = 432: A collating element or an equivalence class (e.g., `[[.a.]]`, `[[=a=]]`).
@@ -227,6 +236,9 @@ the pattern.
 - `NK_ERR_INVALID_CHAR_NAME_IN_PATTERN` = 452: No character has the name (cf. `NK_ERR_INVALID_CHAR_NAME` of an input).
 - `NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN` = 453: A character of the name has no code in the charset (cf. `NK_ERR_CHAR_NAME_NOT_IN_ENCODING` of an input).
 - `NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN` = 454: The charset has no names of characters (the compat charset of a non-Unicode encoding).
+- `NK_ERR_UNTERMINATED_STRING_DISJUNCTION` = 460: `\q{` is not closed (e.g., `[\q{ab]`, whose `]` is a character of it).
+- `NK_ERR_SET_IN_STRING_DISJUNCTION` = 461: An escape of a set in `\q{...}`: a character type, a property, or
+  another `\q{` (e.g., `[\q{a\d}]`, `[\q{\p{L}}]`, `[\q{a\q{b}}]`).
 - `NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER` = 700: A number of an interval is larger than `max_interval_bound` (e.g., `a{99999999999}`).
 - `NK_ERR_TOO_MANY_CAPTURE_GROUPS` = 701: More than 65535 capture groups.
 - `NK_ERR_TOO_LARGE_CAPTURE_NUMBER` = 702: A number of a reference is larger than 65535, the most capture groups (e.g., `\k<65536>`).
@@ -311,6 +323,7 @@ typedef enum nk_error {
   NK_ERR_MIXED_CHAR_CLASS_OPERATORS = 425,
   NK_ERR_COMPLEMENT_OF_STRINGS = 426,
   NK_ERR_CLASS_SETS_REQUIRED = 427,
+  NK_ERR_STRING_ESCAPES_REQUIRED = 428,
   NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME = 430,
   NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME = 431,
   NK_ERR_UNSUPPORTED_POSIX_BRACKET = 432,
@@ -326,6 +339,8 @@ typedef enum nk_error {
   NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,
   NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN = 453,
   NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN = 454,
+  NK_ERR_UNTERMINATED_STRING_DISJUNCTION = 460,
+  NK_ERR_SET_IN_STRING_DISJUNCTION = 461,
   NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER = 700,
   NK_ERR_TOO_MANY_CAPTURE_GROUPS = 701,
   NK_ERR_TOO_LARGE_CAPTURE_NUMBER = 702,
