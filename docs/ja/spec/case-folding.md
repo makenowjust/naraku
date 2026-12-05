@@ -104,6 +104,7 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
   入れ子のクラスの否定 (`[^...]`) と、クラスの中に書いた否定 (`\P{...}`、`\p{^...}`、`[:^alpha:]` など) は、書かれた文字の上の補集合です。
   この補集合は、ほかのitemと同じく、いちばん外側のクラスで広げます。
 - ASCIIとして定義されたitem (デフォルトの `\w`、`[:ascii:]`、`\p{ASCII}`、`a` フラグのもとのPOSIXブラケット) は、ASCIIの文字とASCIIの外の文字の間では広げません。
+  集合演算と組み合わせたときは、これらのitemを空の集合として同じ集合演算をした結果にも入る文字だけを、ASCIIの文字とASCIIの外の文字の間で広げます。
 - 集合の文字の完全なcase foldingが複数の文字のとき (`ß` の `ss`)、その集合は、case foldingした結果が等しい文字の列 (`ss`、`SS` など) も読みます。
   否定の集合は列を読みません。
   範囲、プロパティ、POSIXブラケットに含まれる文字も同じです。
@@ -128,6 +129,8 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 > * `/\w/i =~ "\u{212A}"` => NO MATCH
 > * `/[\p{L}]/i =~ "ss"` => MATCH `[(0, 1)]`
 > * `/\A[[:alpha:]]+s\z/i =~ "class"` => MATCH `[(0, 5)]`
+> * `/[kl&&\w]/i =~ "\u{212A}"` => NO MATCH
+> * `/[kl&&[^\W]]/i =~ "\u{212A}"` => MATCH `[(0, 3)]`
 > * `/[k&&\w]/i =~ "\u{212A}"` => NO MATCH (onigmo=MATCH `[(0, 3)]`)
 > * `/[s]s/i =~ "ß"` => NO MATCH (onigmo=MATCH `[(0, 2)]`)
 >
@@ -137,7 +140,11 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 > 外側の否定はその補集合なので、何も読みません。
 > `[[:^lower:]]` も同じく、書かれた文字の上の補集合に `A` があるので、広げると `a` が加わります。
 > `[\p{L}]` は1文字の `s` を先に試します。
-> 最後は、Onigmoでは `[s]` が文字 `s` になり、続く `s` と並びになっていました ([`single_char_class_becomes_string`](./onigmo_bugs/single_char_class_becomes_string.md))。
+> `[kl&&\w]` は、`\w` を空の集合として同じ集合演算をすると空になるので、`k` をU+212Aに広げません。
+> `[kl&&[^\W]]` は、`\W` を空の集合とすると `[^\W]` がすべての文字になり、`k` と `l` が残るので、`k` をU+212Aに広げます。
+> `[k&&\w]` は1文字だけですが、クラスのままなので、`[kl&&\w]` と同じく広げません。
+> 最後の2つは、Onigmoでは1文字だけのクラスが文字になっていました ([`single_char_class_becomes_string`](./onigmo_bugs/single_char_class_becomes_string.md))。
+> `[k&&\w]` は文字 `k` になってU+212Aを読み、`[s]` は文字 `s` になって続く `s` と並びになっていました。
 
 ### `(*class_sets)` のもと
 
