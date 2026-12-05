@@ -160,6 +160,41 @@ static inline bool is_char_class_range_end_token(token_type_t type) {
          type == TK_CHAR_NAME;
 }
 
+// Checks the code of `tok` (`TK_CODE`) as the parser encodes it
+// (`*out_is_valid`): a code given up after an error is not checked.
+static nk_error_t light_check_code(nk_parser_t* parser, const token_t* tok, bool* out_is_valid) {
+  *out_is_valid = false;
+  if (tok->data.code.is_given_up) {
+    return NK_SUCCESS;
+  }
+  nk_error_t err = ink_encode_code_check(parser->scheme, tok->data.code.value);
+  if (err != NK_SUCCESS) {
+    set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
+    // After recovering, the code is not an end of a range to check.
+    return recover_from_error(parser, err);
+  }
+  *out_is_valid = true;
+  return NK_SUCCESS;
+}
+
+// Checks the code of `tok` (`TK_CODE`), and under `(*string_escapes)` the
+// codes after it in the braces of the same `\u{...}` or `\x{...}`, which are
+// one string with it (`*out_is_string`): `tok` is left at the token of the
+// last one. `*out_is_valid` is of the first code.
+static nk_error_t light_parse_codes(nk_parser_t* parser, token_t* tok, bool* out_is_valid, bool* out_is_string) {
+  *out_is_string = false;
+  nk_error_t err = light_check_code(parser, tok, out_is_valid);
+  while (err == NK_SUCCESS && parser->string_escapes && parser->code_escape_brace_bytes != NULL) {
+    *out_is_string = true;
+    err = ink_lex_code_in_brace(parser, tok);
+    if (err == NK_SUCCESS) {
+      bool is_valid;
+      err = light_check_code(parser, tok, &is_valid);
+    }
+  }
+  return err;
+}
+
 // An item of a class, as far as a range looks at it: its span, and its code
 // (of a character other than a name).
 typedef struct {
@@ -586,16 +621,13 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
       break;
     case TK_CODE:
     {
-      if (tok->data.code.is_given_up) {
-        break;
-      }
-      nk_error_t err = ink_encode_code_check(parser->scheme, tok->data.code.value);
+      // Under `(*string_escapes)`, the codes of one `\u{...}` or `\x{...}`
+      // are one string (one atom).
+      bool is_valid;
+      bool is_string;
+      nk_error_t err = light_parse_codes(parser, tok, &is_valid, &is_string);
       if (err != NK_SUCCESS) {
-        set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
-        err = recover_from_error(parser, err);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        return err;
       }
       break;
     }

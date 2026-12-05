@@ -311,7 +311,12 @@ struct nk_literal_node {
 };
 ```
 
-Structure representing a literal node in the regex AST.
+Structure representing a literal node in the regex AST: the characters
+written in a row, without a quantifier, are one literal. Under
+`(*string_escapes)`, the codes of one `\u{...}` or `\x{...}` (e.g.,
+`\u{61 62}`) are one literal, which a quantifier repeats as a whole
+(`\u{61 62}+` is a quantifier of the literal `ab`); without a quantifier, it
+joins the literals next to it as the other characters.
 
 ## `nk_char_type_t`
 

@@ -4121,16 +4121,39 @@ static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token
   return NK_ERR_PARSER_BUG;  // unreachable
 }
 
+// Sets the place of an error of the lexer to the current position if no other
+// is set.
+static inline void set_default_error_span(nk_parser_t* parser) {
+  if (parser->error_bytes == NULL) {
+    parser->error_bytes = parser->pattern_bytes;
+    parser->error_bytes_end = parser->pattern_bytes;
+  }
+}
+
 nk_error_t ink_lex_in_char_class(nk_parser_t* parser, token_t* out_token, lex_cc_state_t state) {
   nk_error_t err = lex_in_char_class_impl(parser, out_token, state);
   if (err != NK_SUCCESS) {
     // If an error location is not set yet, we set it to the current position for better error
     // reporting.
-    if (parser->error_bytes == NULL) {
-      parser->error_bytes = parser->pattern_bytes;
-      parser->error_bytes_end = parser->pattern_bytes;
-    }
+    set_default_error_span(parser);
+    return err;
+  }
 
+  out_token->span_bytes_end = parser->pattern_bytes;
+  return NK_SUCCESS;
+}
+
+nk_error_t ink_lex_code_in_brace(nk_parser_t* parser, token_t* out_token) {
+  out_token->span_bytes = parser->pattern_bytes;
+  out_token->span_bytes_end = NULL;
+
+  bool is_handled = false;
+  nk_error_t err = lex_pending_code_escape_in_brace(parser, out_token, &is_handled);
+  if (err == NK_SUCCESS && !is_handled) {
+    err = NK_ERR_PARSER_BUG;  // no code is pending
+  }
+  if (err != NK_SUCCESS) {
+    set_default_error_span(parser);
     return err;
   }
 

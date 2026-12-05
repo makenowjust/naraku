@@ -128,6 +128,12 @@ static inline nk_char_name_ref_t char_name_ref_from_token(nk_parser_t* parser, c
   };
 }
 
+// Whether more codes of the braces of the code of `tok` (`\u{...}` or
+// `\x{...}`) follow, which are one string with it under `(*string_escapes)`.
+static inline bool has_more_codes_of_string(const nk_parser_t* parser, const token_t* tok) {
+  return tok->type == TK_CODE && parser->string_escapes && parser->code_escape_brace_bytes != NULL;
+}
+
 // The name of an end of a range (`NULL` for a code), copied out of the item,
 // whose data becomes the range.
 static nk_error_t
@@ -720,6 +726,20 @@ static nk_error_t parse_group_alt_body_impl(nk_parser_t* parser, token_t* tok, n
   return NK_SUCCESS;
 }
 
+// Appends the code of `tok` (`TK_CODE`) to the bytes of a literal, `buf`
+// (owned by the arena when it is not empty).
+static nk_error_t append_code_to_literal(nk_parser_t* parser, const token_t* tok, nk_pbuf_t* buf) {
+  uint8_t bytes[NK_SCHEME_MAX_CHAR_LEN];
+  size_t width;
+  nk_error_t err = ink_encode_code(parser->scheme, tok->data.code.value, bytes, sizeof(bytes), &width);
+  if (err != NK_SUCCESS) {
+    set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
+    return err;
+  }
+  nk_pbuf_t code_buf = {.type = NK_PBUF_VIEW, .bytes = bytes, .bytes_end = bytes + width};
+  return ink_pbuf_append(&parser->arena, buf, &code_buf);
+}
+
 static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_node_ptr) {
   const uint8_t* atom_span_bytes = tok->span_bytes;
 
@@ -739,33 +759,27 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
     }
     case TK_CODE:
     {
+      // A literal of the code; under `(*string_escapes)`, of all the codes of
+      // one `\u{...}` or `\x{...}`, a string that a quantifier repeats as a
+      // whole (e.g., `\u{61 62}+` is `(?:ab)+`).
+      nk_pbuf_t buf = {.type = NK_PBUF_VIEW, .bytes = NULL, .bytes_end = NULL};
+      nk_error_t err = append_code_to_literal(parser, tok, &buf);
+      while (err == NK_SUCCESS && has_more_codes_of_string(parser, tok)) {
+        err = ink_lex_code_in_brace(parser, tok);
+        if (err == NK_SUCCESS) {
+          err = append_code_to_literal(parser, tok, &buf);
+        }
+      }
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+
       nk_node_t* literal_node = NULL;
-      nk_error_t err = alloc_node_from_token(parser, NK_NODE_TYPE_LITERAL, tok, &literal_node);
+      err = alloc_node_from_bytes(parser, NK_NODE_TYPE_LITERAL, atom_span_bytes, tok->span_bytes_end, &literal_node);
       if (err != NK_SUCCESS) {
         return err;
       }
-
-      uint32_t code = tok->data.code.value;
-      uint8_t buf[NK_SCHEME_MAX_CHAR_LEN];
-      size_t width;
-      err = ink_encode_code(parser->scheme, code, buf, sizeof(buf), &width);
-      if (err != NK_SUCCESS) {
-        set_error_span(parser, tok->data.code.code_bytes, tok->data.code.code_bytes_end);
-        return err;
-      }
-
-      void* bytes = NULL;
-      err = ink_arena_dup(&parser->arena, buf, width, &bytes);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-
-      literal_node->literal.buf = (nk_pbuf_t){
-        .type = NK_PBUF_OWNED,
-        .cap = width,
-        .bytes = (const uint8_t*)bytes,
-        .bytes_end = (const uint8_t*)bytes + width
-      };
+      literal_node->literal.buf = buf;
       literal_node->literal.char_settings = current_char_settings(parser);
 
       *out_node_ptr = literal_node;

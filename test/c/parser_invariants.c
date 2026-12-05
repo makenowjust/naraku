@@ -105,6 +105,7 @@ static const char* const FRAGMENTS[] = {
   "\\u",
   "\\u3042",
   "\\u{1F600}",
+  "\\u{61 62}",
   "\\0",
   "\\07",
   "\\c",

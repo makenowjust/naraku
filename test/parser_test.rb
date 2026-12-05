@@ -512,6 +512,40 @@ class ParserTest < Minitest::Test
 
   # ========================================================================
   #
+  # Strings under `(*string_escapes)`:
+  #
+  # ========================================================================
+
+  # The codes of one `\u{...}` or `\x{...}` are one literal, which a quantifier
+  # repeats as a whole.
+  def test_string_escape_is_one_literal
+    result = parse('(*string_escapes)\u{61 62}+')
+    assert_equal [:quantifier, 1, nil], result.values_at(:type, :min, :max)
+    assert_equal [:literal, 'ab', 17, 9], result[:child].values_at(:type, :buf, :span_offset, :span_length)
+    assert_equal 'ab', parse('(*string_escapes)\x{61 62}{2}')[:child][:buf]
+    assert_equal 'ab', parse('\u{61 62}+', string_escapes: true)[:child][:buf]
+    assert_equal 'あい', parse('(*string_escapes)\u{3042 3044}?')[:child][:buf]
+    # Without a quantifier, it joins the literals next to it.
+    result = parse('(*string_escapes)s\u{73 73}t')
+    assert_equal [:literal, 'ssst', 17, 11], result.values_at(:type, :buf, :span_offset, :span_length)
+    # One code is a character.
+    result = parse('(*string_escapes)a\u{ 62 }+')
+    assert_equal %w[a b], [result[:children][0][:buf], result[:children][1][:child][:buf]]
+    # Without the switch, a quantifier repeats the last code.
+    children = parse('(*string_escapes)(?:(*string_escapes=off)\u{61 62}+)')[:child][:children]
+    assert_equal([[:literal, 'a'], [:quantifier, 'b']], children.map { [it[:type], it[:buf] || it[:child][:buf]] })
+  end
+
+  def test_string_escape_errors
+    # The error of a code is at the code.
+    assert_parse_error('(*string_escapes)\u{61 D800}+', 'invalid code point', offset: 23, length: 4)
+    assert_parse_error('(*string_escapes)\x{61 110000}+', 'code point is out of range', offset: 23, length: 6)
+    assert_parse_error('(*string_escapes)\u{61 62', 'unterminated escape sequence of codes', offset: 17, length: 3)
+    assert_parse_error('(*string_escapes)\u{61 G}', 'invalid hexadecimal digit in escape sequence', offset: 23, length: 1)
+  end
+
+  # ========================================================================
+  #
   # Escape sequences:
   #
   # ========================================================================

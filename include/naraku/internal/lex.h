@@ -360,4 +360,12 @@ nk_error_t ink_lex(nk_parser_t* parser, token_t* out_token);
  */
 nk_error_t ink_lex_in_char_class(nk_parser_t* parser, token_t* out_token, lex_cc_state_t state);
 
+/**
+ * Lexes the next code (`TK_CODE`) of the braces of `\u{...}` or `\x{...}`
+ * whose codes are not all read (`parser->code_escape_brace_bytes` is not
+ * `NULL` after a `TK_CODE`), anywhere: under `(*string_escapes)`, the parser
+ * reads all the codes of the braces as one string.
+ */
+nk_error_t ink_lex_code_in_brace(nk_parser_t* parser, token_t* out_token);
+
 #endif  // NARAKU_INTERNAL_LEX_H
