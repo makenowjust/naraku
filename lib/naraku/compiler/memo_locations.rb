@@ -47,10 +47,10 @@ module Naraku
     # iteration around it began at the position, whether one did before it or
     # not (`EMPTY`), and the reads of a grapheme cluster (`\X`) from two
     # positions in it end at the same one, as those of a back reference may
-    # (with which the pattern does not take a linear time). Such a block is
-    # not a location: the matching reaches each key of the location before it
-    # once, and from each, goes through the block at most once, so it reaches
-    # the block at most as many times as that location has keys.
+    # (with which `linear_time?` is false). Such a block is not a location:
+    # the matching reaches each key of the location before it once, and from
+    # each, goes through the block at most once, so it reaches the block at
+    # most as many times as that location has keys.
     #
     # The dependencies of a location are those where its block begins (it
     # may begin in an atomic group or a lookaround that its operations
@@ -86,6 +86,29 @@ module Naraku
     #   after the location read (where a group is entered, when it is not
     #   set: the value it gets at its end).
     #
+    # The keys also depend on the groups that the checks of the empty
+    # iterations after the location may compare: those that an iteration may
+    # set, of each repetition that checks its iterations for emptiness and may
+    # set a group, whose end the matching from the location may reach (around
+    # the location or after it). An iteration that ends where it began goes on
+    # to the next one if it changed a group from its value when the iterations
+    # at the position, one after another, began; and the first of them may
+    # begin after the location with the values of the groups at the location:
+    # the first iteration of a repetition after it, or the next iteration of
+    # one around it.
+    #
+    # - A group set only out of the lookarounds and the subroutines, where the
+    #   matching moves forward in the frame of the depth 0, ends at the
+    #   position or before it if it is set, and begins there or before it if
+    #   it is entered (its value at its end), while an empty iteration after
+    #   the location sets it to the empty range where the iteration is, at
+    #   the position or after it. So the values are the same only where the
+    #   iteration is at the position, and the group is empty there: the keys
+    #   depend on whether it is (`GROUP_EMPTY`).
+    # - The keys depend on the value of another group (set in a lookaround,
+    #   which may have set it ahead of the position, or in a subroutine), as
+    #   on that of a group that a back reference reads.
+    #
     # In an atomic group or a lookaround, the matching from a location may go
     # to the end of the atomic group, or of the lookaround, and the record
     # tells which (`ink_memo_location_t`): the records also depend on the
@@ -110,6 +133,14 @@ module Naraku
       ATOMIC = 3
       GROUP = 4
       REMAINING = 5
+      GROUP_EMPTY = 6
+
+      # The kinds of the dependencies that make the keys of a location `radix`
+      # times as many: the number of the iterations, and the bits (`radix` 2).
+      RADIX_KINDS = [COUNT, GROUP_EMPTY].freeze
+
+      # The operations that set a group.
+      CAPTURES = %i[capture_begin capture_end capture_end_back].freeze
 
       # The regions in which no location is memoized.
       UNMEMOIZED = %i[subroutine].freeze
@@ -134,8 +165,10 @@ module Naraku
       # lookaround `look` (or `nil`), with the repetitions `repeats` (of the
       # IR), for each position: the bits that the location takes in the memo
       # table for each value of its groups (`ink_memo_location_t`). Those are
-      # the keys of the dependencies times the bits of a value (the atomic
-      # groups, the location, and the end of the lookaround). A dependency on
+      # the keys of the dependencies (each value of a number of the iterations
+      # and of a bit, and each number of the repetitions whose iteration began
+      # at the position) times the bits of a value (the atomic groups, the
+      # location, and the end of the lookaround). A dependency on
       # the iterations left takes a bit for each number under the lower bound
       # that it keeps, and the bits of the most iterations left.
       def self.keys(deps, look, repeats)
@@ -146,7 +179,7 @@ module Naraku
           min, max, = repeats[remaining[1]]
           words = remaining[2] - 1 + (max - min).bit_length
         end
-        deps.select { it[0] == COUNT }.reduce((empty + 1) * words) { |n, dep| n * dep[2] }
+        deps.select { RADIX_KINDS.include?(it[0]) }.reduce((empty + 1) * words) { |n, dep| n * dep[2] }
       end
 
       def initialize(ir)
@@ -186,16 +219,20 @@ module Naraku
         return {} if @ir.num_shortest_matches.positive? || reads_levels?
 
         reads = groups_read
+        compared = groups_compared
+        forward = groups_set_forward
         places.each_key.with_object({}) do |i, result|
           term = @ir.blocks[i].term
           head = term[0] == :repeat ? term[1] : nil
           location = location_of(start_region(i), head)
           next unless location
 
-          groups = numbers_of(reads[i])
+          values = reads[i] | (compared[i] & ~forward)
+          groups = numbers_of(values)
           next if groups.size > MAX_GROUPS_OF_LOCATION
 
           deps = location[0]
+          deps.concat(numbers_of(compared[i] & forward & ~values).map { [GROUP_EMPTY, it, 2] })
           count_left(deps, head) if location[1].nil? && groups.empty? && deps.none? { it[0] == ATOMIC }
           next unless MemoLocations.keys(deps, location[1], @ir.repeats) <= MAX_KEYS_OF_LOCATION
 
@@ -284,14 +321,79 @@ module Naraku
 
       # The groups that the matching from each block may read, as the bits of
       # an integer: those of the back references and the conditions of the
-      # blocks it may go to (the least fixed point).
+      # blocks it may go to.
       def groups_read
-        own = @ir.blocks.map do |block|
+        reach(@ir.blocks.map do |block|
           bits = block.ops.reduce(0) do |acc, op|
             BACK_REFS.include?(op[0]) ? @ir.group_lists[op[1]].reduce(acc) { |a, n| a | (1 << n) } : acc
           end
           block.term[0] == :if_set ? bits | (1 << block.term[1]) : bits
+        end)
+      end
+
+      # The groups that the checks of the empty iterations after each block may
+      # compare, as the bits of an integer: those that an iteration may set, of
+      # each repetition that checks its iterations for emptiness and may set a
+      # group, whose end the matching from the block may reach.
+      def groups_compared
+        sets = {}
+        @ir.blocks.each do |block|
+          kind, k, _, body = block.term
+          next unless kind == :repeat && checks_with_groups?(k)
+
+          sets[k] = groups_set_from(body, k)
         end
+        reach(@ir.blocks.map { it.term[0] == :repeat_end ? sets.fetch(it.term[1], 0) : 0 })
+      end
+
+      # Whether the check of an empty iteration of the repetition `k` may
+      # compare groups: it checks its iterations for emptiness, may set a
+      # group, and has an upper bound above the lower one (with the same
+      # bounds, each iteration ends under the lower bound, unchecked).
+      def checks_with_groups?(k)
+        min, max, checks_empty = @ir.repeats[k]
+        checks_empty && @ir.repeat_sets_groups[k] && min != max
+      end
+
+      # The groups that the matching from the block `body` may set before the
+      # end of an iteration of the repetition `k` (in the subroutines that it
+      # calls too), as the bits of an integer: not in the negative
+      # lookarounds, after which the groups are as before them.
+      def groups_set_from(body, k)
+        seen = { body => true }
+        pending = [body]
+        bits = 0
+        until pending.empty?
+          block = @ir.blocks[pending.pop]
+          block.ops.each { bits |= 1 << it[1] if CAPTURES.include?(it[0]) }
+          next if block.term[0] == :repeat_end && block.term[1] == k
+
+          successors = block.term[0] == :neg_look ? [block.term[3]] : @ir.successors(block.term)
+          successors.each do |s|
+            pending << s unless seen[s]
+            seen[s] = true
+          end
+        end
+        bits
+      end
+
+      # The groups set only out of the lookarounds and the subroutines, as the
+      # bits of an integer: where the matching moves forward, in the frame of
+      # the depth 0.
+      def groups_set_forward
+        @ir.regions.reduce((1 << (@ir.num_captures + 1)) - 1) do |bits, region|
+          next bits unless region.kind == :capture
+
+          outer = region.parent
+          outer = @ir.regions[outer].parent while outer && !%i[lookaround subroutine].include?(@ir.regions[outer].kind)
+          outer ? bits & ~(1 << region.data) : bits
+        end
+      end
+
+      # The groups that the matching from each block may read, as the bits of
+      # an integer, by those that the blocks read themselves (`own`): those of
+      # the blocks it may go to (the least fixed point).
+      def reach(own)
         reads = own.dup
         loop do
           changed = false

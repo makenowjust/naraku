@@ -485,9 +485,10 @@ static bool program_valid(const ink_program_t* prog) {
 // above its lower bound, with the keys of the numbers under the lower bound
 // or none, at a location out of the atomic groups and the lookarounds,
 // without groups), on its atomic groups and on its groups (at most
-// `INK_MEMO_MAX_GROUPS`), its end of a lookaround is LOOK_END or
-// NEG_LOOK_END (LOOK_END if the groups set are recorded), and the number of
-// the keys of all the locations is at most `INK_MEMO_MAX_KEYS`. Sets
+// `INK_MEMO_MAX_GROUPS` by their values, and any number by a bit each), its
+// end of a lookaround is LOOK_END or NEG_LOOK_END (LOOK_END if the groups set
+// are recorded), and the number of the keys of all the locations is at most
+// `INK_MEMO_MAX_KEYS`. Sets
 // `memo_of_pc`, the first key, the bits of the values and the number of the
 // groups of each location, the strides of the dependencies, the number of
 // the keys in the bits (the keys of the locations with groups come after
@@ -532,11 +533,11 @@ static bool memo_locations_valid(ink_program_t* prog) {
       return false;
     }
     prog->memo_of_pc[loc->pc] = (uint32_t)m;
-    // The dependencies on the number of the iterations first, then the one
-    // on the repetitions whose iteration began at the position, then the
-    // keys of a value (with a dependency on the iterations left, the keys of
-    // the numbers under the lower bound, then those of the record of the
-    // numbers from it).
+    // The dependencies on the number of the iterations and the bits first,
+    // then the one on the repetitions whose iteration began at the position,
+    // then the keys of a value (with a dependency on the iterations left, the
+    // keys of the numbers under the lower bound, then those of the record of
+    // the numbers from it).
     size_t stride = 1;
     size_t empty = 0;
     // The largest value: below the atomic groups, at the location, at the end
@@ -561,6 +562,14 @@ static bool memo_locations_valid(ink_program_t* prog) {
           return false;
         }
         groups++;
+        continue;
+      }
+      if (dep->kind == INK_MEMO_DEP_GROUP_EMPTY) {
+        if (dep->index > prog->num_captures || dep->radix != 2 || stride > INK_MEMO_MAX_KEYS / 2) {
+          return false;
+        }
+        prog->memo_strides[i] = stride;
+        stride *= 2;
         continue;
       }
       if (dep->index >= prog->num_repeats) {

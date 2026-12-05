@@ -653,6 +653,12 @@ ink_memo_result_t ink_memo_visit(
       x += prog->memo_strides[i];
     } else if (dep->kind == INK_MEMO_DEP_EMPTY_SKIP && loop_pos[dep->index] == pos) {
       return INK_MEMO_SKIP;
+    } else if (dep->kind == INK_MEMO_DEP_GROUP_EMPTY) {
+      // A group not entered has no beginning (`INK_UNSET`).
+      const size_t* cap = &caps[2 * dep->index];
+      if (cap[0] == INK_UNSET ? starts[dep->index] == pos : cap[0] == pos && cap[1] == pos) {
+        x += prog->memo_strides[i];
+      }
     }
   }
   uint32_t bits = prog->memo_value_bits[m];

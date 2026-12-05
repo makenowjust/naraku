@@ -155,6 +155,16 @@ typedef enum {
    * memoized.
    */
   INK_MEMO_DEP_REMAINING,
+  /**
+   * Whether the group `index` is empty at the position (a bit, `radix` 2):
+   * its value is the empty range at the position, or it is not set and was
+   * entered at the position. The check of an iteration that ends where it
+   * began compares the groups that it set, empty there, with their values
+   * when the iterations began: for a group set only where the matching moves
+   * forward, a value of the key is the same only if the group is empty at
+   * the position, and the iteration is there.
+   */
+  INK_MEMO_DEP_GROUP_EMPTY,
 } ink_memo_dep_kind_t;
 
 /** The most groups that the keys of a memo location depend on. */
@@ -168,8 +178,8 @@ typedef struct {
   uint32_t index;
   /**
    * The number of the values of the dependency (`INK_MEMO_DEP_COUNT`, at
-   * least 1), or of its keys of a number each (`INK_MEMO_DEP_REMAINING`,
-   * plus 1).
+   * least 1; 2 for a bit), or of its keys of a number each
+   * (`INK_MEMO_DEP_REMAINING`, plus 1).
    */
   uint32_t radix;
 } ink_memo_dep_t;
@@ -463,7 +473,9 @@ typedef struct {
    * Whether the compiler has memoized the program so that
    * `Regexp.linear_time?` is true: the memo table is used at every memo
    * location of the program, with the keys of all the locations for each
-   * position within a limit of compiling, and the program has no
+   * position within a limit of compiling, no key depends on the value of a
+   * group (as on that of a group set in a lookaround, which the check of an
+   * empty iteration compares, e.g., `(?=(a))*`), and the program has no
    * construction that the memoization does not cover (a back reference, a
    * call, an absence operator, a condition). Then
    * `NK_MEMO_TABLE_STRATEGY_AUTO` keeps all the records of the memo table

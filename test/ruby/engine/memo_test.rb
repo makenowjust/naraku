@@ -160,6 +160,77 @@ class EngineMemoTest < Minitest::Test
     '\A(?:(?:a|a){1,3}){0,100}b',
   ].freeze
 
+  # The checks of the empty iterations compare the groups that the iterations
+  # set with their values when the iterations at the position began, which
+  # may be those at a memo location: the first iteration of a repetition
+  # after it, or the next one of a repetition around it. In a lookaround, a
+  # group may have been set ahead of the position (behind it, in a
+  # lookbehind) by the matching before; an iteration of `(?:()|b){0,2}` from
+  # where the group is that empty range ends the repetition, and then the
+  # record of the lookaround had the groups of another value. Out of the
+  # lookarounds, the same shapes and those whose groups are empty at a
+  # location, or entered there.
+  COMPARED_GROUPS = {
+    '\A(?:(?=(?:()|b){0,2}(?<=b))c?){0,2}' => %w[b bb bc],
+    '\A(?:(?:(?=(?:()|b){0,2}(?<=b))c?){0,2}d?){0,2}' => %w[b bd],
+    '\A(?:(?=(?:()|b){0,2}(?<=b))(c)?){0,2}' => %w[b bc],
+    '\A(?:(?=(?:(?=(?:()|b){0,2}(?<=b))c?){0,2}(\w)?)d?){0,2}' => %w[b bd],
+    '\A(?:(?=(?:()|b)*(?<=b))c?){0,2}' => %w[b bb],
+    '\Ab(?:(?<=(?=b)(?:()|b){0,2})c?){0,2}' => %w[b bc],
+    'b(?:(?<=(?=b)(?:()|b){0,2})c?){0,2}' => %w[b ab bc],
+    '\A(?:(?:()|b){0,2}c?){0,2}\z' => %w[b bc bcb cc],
+    '\A(?:()|)(?:()|b){0,2}c?' => %w[b bb c],
+    '\A(?:(?:(?:()|b){0,2}){0,2}c?){0,2}' => %w[b bcb],
+    '\A(?:(a*)b?)*c' => %w[c abc aabbc],
+    '\A(?>(?:()|b){0,2})c?' => %w[b c],
+    '\A(?:|\g<x>)(?:\g<x>|b){0,3}\z(?<x>){0}' => %w[b bbb bbbb],
+    '\A(?:\g<x>|)(?:\g<x>|b){0,3}\z(?<x>){0}' => %w[b bbb bbbb],
+  }.freeze
+
+  def test_groups_compared_by_the_checks_of_empty_iterations
+    COMPARED_GROUPS.each do |source, strings|
+      VARIANTS.each_value do |optimize|
+        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        strings.each do |string|
+          expected = search(regexp, string, :never)
+          assert_equal expected, search(regexp, string, :always), "#{source} on #{string.inspect}, always"
+          assert_equal expected, search(regexp, string, :auto), "#{source} on #{string.inspect}, auto"
+        end
+      end
+    end
+    regexp = Naraku::Regexp.new('\A(?:(?=(?:()|b){0,2}(?<=b))c?){0,2}'.b, ENC)
+    assert_equal [[0, 0], [nil, [1, 1]]], search(regexp, 'b', :always)
+  end
+
+  # The keys of a location depend on whether each group that the checks of
+  # the empty iterations after it may compare is empty at the position, if
+  # the group is set only out of the lookarounds, or on its value; not on the
+  # groups set in a negative lookaround, after which they are as before.
+  def test_dependencies_on_the_groups_compared
+    group_empty = Naraku::Compiler::MemoLocations::GROUP_EMPTY
+    group = Naraku::Compiler::MemoLocations::GROUP
+    {
+      '\A(?:()|b)*c' => [[group_empty, 1, 2]], '(a*)*b' => [[group_empty, 1, 2]],
+      '\A(?:(?=())|b?)*c' => [[group, 1, 0]], '(?:(?!(a))b?)*c' => [], '\A(?:a|b?)*c' => []
+    }.each do |source, expected|
+      VARIANTS.each_value do |optimize|
+        deps = memo_deps(source, optimize).select { [group, group_empty].include?(it[0]) }
+        assert_equal expected, deps.uniq, "#{source} (optimize: #{optimize})"
+      end
+    end
+  end
+
+  # A bit of a group compared doubles the keys of each location that depends
+  # on it: those of a position count against the limit within which the
+  # compiler memoizes a program so that `linear_time?` is true.
+  def test_linear_time_by_the_bits_of_the_groups_compared
+    { 6 => [449, true], 7 => [1025, false] }.each do |n, (keys, expected)|
+      program = Naraku::Regexp.new("\\A(?:#{'(a?)' * n})*b".b, ENC).program
+      assert_equal keys, program.memo_all_keys, "#{n} groups"
+      assert_equal expected, program.linear_time?, "#{n} groups"
+    end
+  end
+
   EXPONENTIAL.each_with_index do |source, i|
     VARIANTS.each do |suffix, optimize|
       define_method("test_exponential_#{i}#{suffix}") do
@@ -175,7 +246,11 @@ class EngineMemoTest < Minitest::Test
       '(?>a|ab)*c' => true, '(?=a|b)' => true, '(?=((?:a|a)*)b)' => true, '(?<=(a|b)c)d' => true,
       '(a|)*' => true, 'a{1,100}' => true, '(a)\1' => false, '(a)?(?(1)b|c)' => false, '(?<x>a|b\g<x>c)' => false,
       '(?~abc)' => false, '(?:a{0,30}){0,30}' => true, '(?:a{0,45}){0,45}' => false, '(?:a|a){0,1000}' => true,
-      '(?:a|ab){2,1000}c' => true
+      '(?:a|ab){2,1000}c' => true,
+      # The groups that the checks of the empty iterations compare: by a bit
+      # out of the lookarounds, by their values in them.
+      '(a*)*b' => true, '(?:(a)|b?)*c' => true, '(?:(?!(a))b?)*c' => true, '(?=(a))*' => false,
+      '\A(?:(?=(?:()|b){0,2}(?<=b))c?){0,2}' => false
     }.each do |source, expected|
       VARIANTS.each_value { assert_equal expected, Naraku::Regexp.new(source.b, ENC, optimize: it).linear_time?, source }
     end
@@ -294,7 +369,8 @@ class EngineMemoTest < Minitest::Test
   # the visits beyond those of the half.
   LINEAR_VISITS = [
     '\A(?:a|a)*b', '\A(?:a|aa)*b', '\A(?:a*)*b', '\A(?:(?:a|a)*)*b', '\A(?:a|a){0,1000}b', '\A(?:a|a){2,1000}b',
-    '\A(?:(?>a|a)(?:a|a))*b', '\A(?=(?:a|a)*b)', '\A(?:a|a)*[ab]*c', '\A(?:aa|a)*[ab]*c'
+    '\A(?:(?>a|a)(?:a|a))*b', '\A(?=(?:a|a)*b)', '\A(?:a|a)*[ab]*c', '\A(?:aa|a)*[ab]*c', '\A(a*)*b',
+    '\A(?:(a?)|a)*b'
   ].freeze
 
   def test_linear_visits
@@ -361,6 +437,10 @@ class EngineMemoTest < Minitest::Test
 
   # The memo locations of the program of `source` (see `Lowering#memo`).
   def memo_locations(source, optimize) = lower(source, optimize)[-3][0]
+
+  # The dependencies of the memo locations of the program of `source`, each
+  # `[kind, index, radix]`, in their order.
+  def memo_deps(source, optimize) = lower(source, optimize)[-3][1].each_slice(3).to_a
 
   # The names of the instructions of the memo locations of the program of
   # `source`, in their order.

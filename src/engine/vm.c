@@ -144,10 +144,15 @@ static bool reg_layout(const ink_program_t* prog, reg_layout_t* layout) {
 }
 
 // The registers of a frame before its depth is entered: the groups unset at
-// the depth, and the heights above the bottom choice (an atomic group or a
-// lookaround of any program never takes it away).
+// the depth, not entered (their beginnings unset, which the keys of the memo
+// table tell from those entered at a position), and the heights above the
+// bottom choice (an atomic group or a lookaround of any program never takes
+// it away).
 static void init_frame(const ink_program_t* prog, const reg_layout_t* layout, size_t* frame) {
   memset(frame, 0, layout->frame_size * sizeof(size_t));
+  for (size_t i = 0; i <= prog->num_captures; i++) {
+    frame[layout->starts + i] = INK_UNSET;
+  }
   for (size_t i = 0; i < prog->num_repeats; i++) {
     frame[layout->loop_pos + i] = INK_UNSET;
   }
