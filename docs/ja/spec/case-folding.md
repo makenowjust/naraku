@@ -59,6 +59,7 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 `ss` は `ß` を、`ß` は `ss` を読みます。
 文字を表すエスケープには、バイトのエスケープ、`\uHHHH`、`\u{...}`、`\x{...}` などがあり、どの書き方でも並びに入ります。
 `\u{73 73}` のように1つのエスケープで複数の文字を書いたときは、その文字がそれぞれ並びに入ります。
+`(*string_escapes)` のもとでも、量指定子が付かなければ同じです ([文字](./characters.md#unicodeのエスケープ))。
 
 量指定子、グループ、オプションの切り替わりは並びを切ります。
 `s{2}` や `(?:s)s` は `ß` を読みません。
@@ -82,6 +83,14 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 > 後読みの中の並びも、後読みの外と同じ規則で読みます。
 > Onigmoの後読みは、case foldingしたあとの文字数 (`ß` では `ss` の2文字) だけ戻ってから前向きに読んでいたので、`ß` を読めず、続きの位置もずれていました ([`lookbehind_not_atomic`](./onigmo_bugs/lookbehind_not_atomic.md))。
 > `(?<=ß)x` は `x` を読まずに空でマッチし、`(?<!ß)x` は `ß` を見逃していました。
+
+> **テストケース**: `string_escapes_fold_runs`
+>
+> * `/(*string_escapes)s\u{73 73}/i =~ "sß"` => MATCH `[(0, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)\A\u{73 73}+\z/i =~ "ßSS"` => MATCH `[(0, 4)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+>
+> 1つ目は、`s` と `\u{73 73}` の文字が1つの並び `sss` になります。
+> 2つ目は、量指定子が文字列 `ss` の全体に付き、繰り返しのそれぞれが `ß` と `SS` を読みます。
 
 ## 後方参照
 
@@ -116,6 +125,7 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 - 集合の文字の完全なcase foldingが複数の文字のとき (`ß` の `ss`)、その集合は、case foldingした結果が等しい文字の列 (`ss`、`SS` など) も読みます。
   否定の集合は列を読みません。
   範囲、プロパティ、POSIXブラケットに含まれる文字も同じです。
+- 集合が文字列のitemの文字列を含むとき ([文字クラス](./classes.md#文字列のitem-string_escapes))、広げた集合は、case foldingした結果がその文字列をcase foldingした結果と等しい文字と列も含みます (`[\q{ss}]` は `ß` と `SS` を読みます)。
 - 1文字だけのクラスも文字の並びにならず、クラスのままです。
 - 1文字を先に試し、そのあと、短い列から試します。
 
@@ -154,6 +164,16 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 > 最後の2つは、Onigmoでは1文字だけのクラスが文字になっていました ([`single_char_class_becomes_string`](./onigmo_bugs/single_char_class_becomes_string.md))。
 > `[k&&\w]` は文字 `k` になってU+212Aを読み、`[s]` は文字 `s` になって続く `s` と並びになっていました。
 
+> **テストケース**: `string_escapes_fold_class`
+>
+> * `/(*string_escapes)[\q{ss}]/i =~ "ß"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\u{73 73}]/i =~ "sS"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)[\q{ss}]/i =~ "ẞ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[^\q{ss}]/i =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
+>
+> 文字列のitemの `ss` は、case foldingした結果が `ss` の1文字 `ß` と `ẞ` も読みます。
+> 最後は、書かれた集合が文字列を含むので、補集合はエラーです。
+
 ### `(*class_sets)` のもと
 
 `(*class_sets)` のもとでは、itemごとにcase foldingで閉じてから、集合演算をします ([文字クラス](./classes.md#文字の列を含む集合-class_sets))。
@@ -162,7 +182,7 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 - ASCIIとして定義されたitemも、例外なくほかのitemと同じに閉じます。
 - 否定は閉じた集合の補集合です。
   閉じた集合が文字の列を含むときは、エラー `COMPLEMENT_OF_STRINGS` です。
-- 長い列から試し、最後に1文字を試します。
+- 長い列から試し、そのあと1文字を試します ([文字クラス](./classes.md#文字の列を含む集合-class_sets))。
 
 > **テストケース**: `fold_class_sets`
 >

@@ -2,7 +2,7 @@
 
 このファイルは文字の集合の1文字を読む構文を説明します。
 文字クラス (`[...]`)、文字タイプ (`\w` など)、POSIXブラケット (`[:alpha:]` など)、プロパティ (`\p{...}`) です。
-`(*class_sets)` のもとで、文字クラスを文字の列を含む集合として扱う規則も、ここで説明します。
+`(*string_escapes)` のもとの文字列のitemと、`(*class_sets)` のもとで文字クラスを文字の列を含む集合として扱う規則も、ここで説明します。
 
 `i` フラグのもとで、集合がどの文字や列にマッチするかは、[大文字・小文字を区別しないマッチ](./case-folding.md)で説明します。
 このファイルの説明は、`i` フラグがないときのものです。
@@ -19,7 +19,8 @@
 itemには次のものを書けます。
 
 - 文字: 文字リテラルと、文字を表すエスケープ ([文字](./characters.md))。
-  `\u{61 62}` のように複数の文字を書いたエスケープは、その文字がそれぞれ1つのitemです ([文字](./characters.md#unicodeのエスケープ))。
+  デフォルトでは、`\u{61 62}` のように複数の文字を書いたエスケープは、その文字がそれぞれ1つのitemです ([文字](./characters.md#unicodeのエスケープ))。
+- 文字列: `(*string_escapes)` のもとで、複数の文字を書いたエスケープ、名前の付いた文字の列、`\q{...}` (下の[文字列のitem](#文字列のitem-string_escapes))。
 - 範囲: `a-z` のように、2つの文字を `-` でつないだもの。両端を含むコードの範囲です。
 - 文字タイプ、POSIXブラケット、プロパティ。
 - 入れ子の文字クラス: `[a[b-d]]` など。
@@ -212,13 +213,137 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 > * `/\p{IsL}/ =~ "a"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN`
 > * `/\p{NoSuchName}/ =~ "a"` => ERROR `INVALID_CHAR_PROP_NAME_IN_PATTERN`
 
+## 文字列のitem (`(*string_escapes)`)
+
+`(*string_escapes)` のもとでは、文字クラスに文字列のitemを書けます ([オプション](./options.md#スイッチ))。
+`(*class_sets)` がなくても書けます。
+文字列のitemは次のものです。
+
+- 複数の文字を書いた `\u{...}` と `\x{...}` ([文字](./characters.md#unicodeのエスケープ))。
+- 名前の付いた文字の列 ([文字](./characters.md#文字の名前))。
+- `\q{...}` に書いた文字列 (下の[文字列の選択](#文字列の選択-q))。
+
+文字列のitemを含む文字クラスは、いまの位置から、集合の文字か文字列のどれかを読みます。
+`(*class_sets)` のないところでは、1文字を先に試し、そのあと短い文字列から試します。
+`i` フラグのもとのデフォルトの規則と同じ順です ([大文字・小文字を区別しないマッチ](./case-folding.md#デフォルト))。
+`(*class_sets)` のもとでは、長い文字列から試します ([文字の列を含む集合](#文字の列を含む集合-class_sets))。
+どちらもアトミックではないので、続きが失敗すれば、ほかの長さに戻ります。
+
+> **テストケース**: `string_escapes_class`
+>
+> * `/(*string_escapes)[a\u{61 62}]/ =~ "ab"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)[a\u{61 62}]/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)\A[a\u{61 62}]\z/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)\A[a\u{61 62}]b\z/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)\A[\u{61 62}]\z/ =~ "a"` => NO MATCH (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\u{61 62}x]+/ =~ "abxab"` => MATCH `[(0, 5)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\x{61 62 63}\u{61 62}]/ =~ "abc"` => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
+> * `/(*string_escapes)(*class_sets)[\x{61 62 63}\u{61 62}]/ =~ "abc"` => MATCH `[(0, 3)]` (onigmo=ERROR `"invalid hex escape"`)
+>
+> 3つ目は1文字の `a` を先に読み、`\z` が失敗するので、文字列の `ab` に戻ります。
+> 4つ目は文字列の `ab` を先に読み、`b` が失敗するので、1文字の `a` に戻ります。
+> スイッチ `(*string_escapes)` と `(*class_sets)` はNarakuの拡張です ([`string_escapes`](./naraku_extensions/string_escapes.md)、[`switches`](./naraku_extensions/switches.md))。
+
+### 文字列の選択 (`\q`)
+
+`(*string_escapes)` のもとでは、文字クラスの中の `\q{...}` は、括弧の中を `|` で区切った文字列の選択です (`\q{ab|c}` は文字列 `ab` と文字 `c`)。
+1文字だけの文字列は文字です。
+空の文字列も書けます (`\q{}`、`\q{a|}`)。
+空の文字列はいちばん短い文字列です。
+そのため、`(*class_sets)` のないところでは1文字のすぐあとに試し、`(*class_sets)` のもとでは1文字のあとの最後に試します。
+
+括弧の中では、`\`、`|`、`}` のほかの文字はその文字自身です (`[`、`]`、`-`、空白も)。
+文字クラスの中で文字を表すエスケープも書けます。
+`\|`、`\}`、`\\` はその文字です。
+複数の文字を書いた `\u{...}` と `\x{...}`、名前の付いた文字の列は、その文字を文字列に加えます。
+文字タイプやプロパティのように集合を表すエスケープは、エラー `SET_IN_STRING_DISJUNCTION` です。
+閉じていない `\q{` はエラー `UNTERMINATED_STRING_DISJUNCTION` です。
+
+`\q{...}` が文字列の選択になるのは、`(*string_escapes)` のもとの文字クラスの中だけです。
+ほかのところでは、`\q` はほかの英字と同じく[未知のエスケープ](./characters.md#未知のエスケープ)で、`{...}` はそのあとの文字の並びです。
+つまり、次の `\q` は未知のエスケープです。
+
+- 文字クラスの外の `\q` (`(*string_escapes)` のありなしによらない)。
+  `(*string_escapes)` のもとの `\q{ab}` も `q{ab}` という文字の並びです。
+- `(*string_escapes)` のないところの、文字クラスの中の `\q` (`[\q{ab}]` は `q`、`{`、`a`、`b`、`}` の和集合)。
+- `(*string_escapes)` のもとの文字クラスの中で、`{` の続かない `\q`。
+
+> **テストケース**: `string_escapes_disjunction`
+>
+> * `/(*string_escapes)[\q{ab|c}]+/ =~ "abcab"` => MATCH `[(0, 5)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\q{abc|ab}]/ =~ "abc"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)[\q{abc|ab}]/ =~ "abc"` => MATCH `[(0, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\q{|ab}]/ =~ "ab"` => MATCH `[(0, 0)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)[\q{|ab}]/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)[a\q{}]/ =~ "ab"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)[a\q{}]/ =~ "b"` => MATCH `[(0, 0)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\q{a\|b|\}}]+/ =~ "a|b}"` => MATCH `[(0, 4)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\q{[a-]}]/ =~ "[a-]"` => MATCH `[(0, 4)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\q{\u{61 62}c|\x41}]/ =~ "abc"` => MATCH `[(0, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[^\q{a|b}]/ =~ "abc"` => MATCH `[(2, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_escapes)(*string_escapes)[\q{ab}]/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+>
+> `[\q{|ab}]` は、`(*class_sets)` のないところでは、1文字のどれにもマッチしないので、次に短い空の文字列にマッチします。
+> `[\q{[a-]}]` の `[`、`]`、`-` は文字です。
+> `[^\q{a|b}]` は1文字の文字列だけを含むので、`[^ab]` と同じです。
+
+> **テストケース**: `string_escapes_unknown_q`
+>
+> * `/(*string_escapes)\q{ab}/ =~ "q{ab}"` => MATCH `[(0, 5)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)\q{2}/ =~ "qq"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/\q{ab}/ =~ "q{ab}"` => MATCH `[(0, 5)]`
+> * `/[\q{ab}]+/ =~ "q{ab}"` => MATCH `[(0, 5)]`
+> * `/(*string_escapes)[\q]/ =~ "q"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[\qa]+/ =~ "qa"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*strict_escapes)(*string_escapes)\q{ab}/ =~ "q{ab}"` => ERROR `UNKNOWN_ESCAPE`
+> * `/(*strict_escapes)[\q{ab}]/ =~ "ab"` => ERROR `UNKNOWN_ESCAPE`
+> * `/(*strict_escapes)(*string_escapes)[\q]/ =~ "q"` => ERROR `UNKNOWN_ESCAPE`
+>
+> 2つ目は、文字クラスの外の `\q` が未知のエスケープなので、`{2}` は `q` の2回の繰り返しです。
+
+### 範囲、否定、集合演算
+
+文字列のitemは範囲の端になりません。
+範囲の端に書くと、`[a-\w]` と同じくエラー `INVALID_CHAR_CLASS_RANGE` です (`[\u{61 62}-z]`、`[a-\u{61 62}]`)。
+`\q{...}` は、1文字だけを書いたもの (`\q{a}`) も範囲の端になりません。
+
+否定する集合が文字列を含むときは、`(*class_sets)` のありなしによらず、エラー `COMPLEMENT_OF_STRINGS` です (`[^\u{61 62}]`、`[^\q{ab|c}]`、入れ子の `[a[^\u{61 62}]]`)。
+空の文字列も文字列です (`[^\q{}]`)。
+`(*class_sets)` のないところでは、書かれた文字と文字列の上で集合演算をした集合が、文字列を含むかで決めます。
+`i` フラグのもとでcase foldingで広げた列 ([大文字・小文字を区別しないマッチ](./case-folding.md#デフォルト)) は数えません。
+
+集合演算 (`&&` と、`(*class_sets)` のもとの `--` と `~~`) は、文字列も集合の要素として扱います (`[\q{ab|c}&&\q{ab}]` は `ab`)。
+`i` フラグのもとでは、文字列のitemもほかの列と同じ規則で広げます ([大文字・小文字を区別しないマッチ](./case-folding.md#文字クラス))。
+
+> **テストケース**: `string_escapes_operators`
+>
+> * `/(*string_escapes)[\q{ab|c}&&\q{ab|d}]/ =~ "cab"` => MATCH `[(1, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)[\q{ab|cd|e}--\q{cd}]/ =~ "cde"` => MATCH `[(2, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[^\q{ab|c}&&c]/ =~ "ab"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+>
+> 3つ目は、積集合が文字の `c` だけなので、補集合を取れます。
+
+> **テストケース**: `string_escapes_errors`
+>
+> * `/(*string_escapes)[\u{61 62}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/(*string_escapes)[a-\u{61 62}]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/(*string_escapes)[\q{ab}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/(*string_escapes)[\q{a}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE`
+> * `/(*string_escapes)[^\u{61 62}]/ =~ "c"` => ERROR `COMPLEMENT_OF_STRINGS`
+> * `/(*string_escapes)[a[^\u{61 62}]]/ =~ "c"` => ERROR `COMPLEMENT_OF_STRINGS`
+> * `/(*string_escapes)(*class_sets)[^\q{ab|c}]/ =~ "d"` => ERROR `COMPLEMENT_OF_STRINGS`
+> * `/(*string_escapes)[^\q{}]/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
+> * `/(*string_escapes)[\q{ab]/ =~ "ab"` => ERROR `UNTERMINATED_STRING_DISJUNCTION`
+> * `/(*string_escapes)[\q{a\d}]/ =~ "a1"` => ERROR `SET_IN_STRING_DISJUNCTION`
+>
+> `[\q{ab]` の `]` は `\q{...}` の中の文字なので、`\q{` が閉じていません。
+
 ## 文字の列を含む集合 (`(*class_sets)`)
 
 `(*class_sets)` のもとでは、文字クラスを文字と文字の列の集合として扱います ([オプション](./options.md))。
 
-- 文字列のプロパティ (`\p{RGI_Emoji}` など) を書けます。
+- `(*string_escapes)` のもとで、文字列のプロパティ (`\p{RGI_Emoji}` など) を書けます。
   文字クラスの外にも書けます。
-- 名前の付いた文字の列 ([文字](./characters.md#文字の名前)) を、文字クラスの中に書けます。
 - 差集合 `--` と対称差 `~~` を書けます。`&&` と同じく、ほかのitemより弱く結びつきます。
   同じ括弧の中では、1種類の演算子しか使えません。
   違う演算子を混ぜる (`[a--b&&c]`) とエラー `MIXED_CHAR_CLASS_OPERATORS` で、入れ子の文字クラスで区切ります (`[a&&[b--c]]`)。
@@ -227,23 +352,29 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 - 文字の列を含む集合の補集合 (`[^...]`、`\P{...}`) は、エラー `COMPLEMENT_OF_STRINGS` です。
 
 文字の列を含む集合は、いまの位置から集合の列のどれかを読みます。
-長い列 (文字の数) を先に試し、最後に1文字を試します。
+長い列 (文字の数) を先に試し、そのあと1文字を試します。
+空の文字列 ([文字列の選択](#文字列の選択-q)) は最後に試します。
 アトミックではないので、続きが失敗すれば、短い列に戻ります。
 
-`(*class_sets)` のないところでは、文字列のプロパティはエラー `CLASS_SETS_REQUIRED` です。
+文字列のプロパティには、文字クラスの中でも外でも、`(*string_escapes)` と `(*class_sets)` の両方が要ります。
+`(*string_escapes)` のないところではエラー `STRING_ESCAPES_REQUIRED` です。
+`(*string_escapes)` のもとで `(*class_sets)` のないところではエラー `CLASS_SETS_REQUIRED` です。
 `--` と `~~` は、デフォルトではいまのRubyと同じく、文字の和集合として読みます。
 
 > **テストケース**: `class_sets_strings`
 >
-> * `/(*class_sets)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => MATCH `[(0, 18)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*class_sets)[\p{RGI_Emoji}a]/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*class_sets)\A[\p{RGI_Emoji}]\u{200D}/ =~ "👨‍👩‍👧"` => MATCH `[(0, 7)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `CLASS_SETS_REQUIRED`
-> * `/(*class_sets)[^\p{RGI_Emoji}]/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
-> * `/(*class_sets)\P{RGI_Emoji}/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
+> * `/(*string_escapes)(*class_sets)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => MATCH `[(0, 18)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)[\p{RGI_Emoji}a]/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(*class_sets)\A[\p{RGI_Emoji}]\u{200D}/ =~ "👨‍👩‍👧"` => MATCH `[(0, 7)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `STRING_ESCAPES_REQUIRED`
+> * `/(*class_sets)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `STRING_ESCAPES_REQUIRED`
+> * `/(*string_escapes)\p{RGI_Emoji}/ =~ "👨‍👩‍👧"` => ERROR `CLASS_SETS_REQUIRED`
+> * `/(*string_escapes)[\p{RGI_Emoji}]/ =~ "👨‍👩‍👧"` => ERROR `CLASS_SETS_REQUIRED`
+> * `/(*string_escapes)(*class_sets)[^\p{RGI_Emoji}]/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
+> * `/(*string_escapes)(*class_sets)\P{RGI_Emoji}/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
 >
 > 3つ目は、家族の絵文字の全体を読んだあと `\u{200D}` が読めないので、短い列に戻り、先頭の `👨` を読みます。
-> `(*class_sets)` はNarakuの拡張です ([`switches`](./naraku_extensions/switches.md))。
+> `(*string_escapes)` と `(*class_sets)` はNarakuの拡張です ([`string_escapes`](./naraku_extensions/string_escapes.md)、[`switches`](./naraku_extensions/switches.md))。
 
 > **テストケース**: `class_sets_operators`
 >

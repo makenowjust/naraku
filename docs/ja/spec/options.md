@@ -65,6 +65,7 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 | スイッチ | 機能 |
 |---|---|
 | `(*class_sets)` | 文字クラスを文字と文字の列の集合として扱う ([文字クラス](./classes.md#文字の列を含む集合-class_sets)) |
+| `(*string_escapes)` | 複数の文字を書いたエスケープを文字列として読み、文字クラスに文字列のitemを書けるようにする ([文字](./characters.md#unicodeのエスケープ)、[文字クラス](./classes.md#文字列のitem-string_escapes)) |
 | `(*unicode_consistent)` | Unicodeでないエンコーディングで、Unicodeへの対応から作ったcharsetを使う ([エンコーディング](./encoding.md)) |
 | `(*strict_escapes)` | 英数字の未知のエスケープをエラーにする ([文字](./characters.md#未知のエスケープ)) |
 | `(*grapheme_cluster_boundaries)` | `\y` を書記素クラスタの境界に、`\Y` を境界でない位置にマッチさせる ([アサーション](./assertions.md#書記素クラスタの境界)) |
@@ -102,10 +103,11 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 
 > **テストケース**: `switch_scope`
 >
-> * `/(?:(*class_sets)[\p{RGI_Emoji}])|[a]/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(?:(*class_sets)a)|[\p{RGI_Emoji}]/ =~ "a"` => ERROR `CLASS_SETS_REQUIRED`
+> * `/(*string_escapes)(?:(*class_sets)[\p{RGI_Emoji}])|[a]/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)(?:(*class_sets)a)|[\p{RGI_Emoji}]/ =~ "a"` => ERROR `CLASS_SETS_REQUIRED`
 >
-> 2つ目はスイッチがグループの中にだけ効くので、外の文字列のプロパティはエラーです。
+> 2つ目は `(*class_sets)` がグループの中にだけ効くので、外の文字列のプロパティはエラーです。
+> 先頭の `(*string_escapes)` はパターンの全体に効きます。
 
 ## 資源の制限のスイッチ
 

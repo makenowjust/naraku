@@ -14,6 +14,7 @@ Regexp.new('(*class_sets)a')   # => RegexpError (target of repeat operator is no
 デフォルトに戻すのは `(*名前=off)` です。
 
 - `(*class_sets)`: 文字クラスを文字と文字列の集合として扱います ([文字クラス](../classes.md))。
+- `(*string_escapes)`: 複数の文字を書いたエスケープを文字列にし、文字クラスに文字列のitemを書けるようにします ([`string_escapes`](./string_escapes.md))。
 - `(*unicode_consistent)`: Unicodeでないエンコーディングで、一貫したcharsetを使います ([エンコーディング](../encoding.md))。
 - `(*strict_escapes)`: 英数字の未知のエスケープをエラーにします ([文字](../characters.md#未知のエスケープ))。
 - `(*grapheme_cluster_boundaries)`: `\y` と `\Y` を書記素クラスタの境界のアサーションにします ([`grapheme_boundary_escapes`](./grapheme_boundary_escapes.md))。
