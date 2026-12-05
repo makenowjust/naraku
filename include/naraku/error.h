@@ -302,6 +302,21 @@ typedef enum nk_error {
    * backtracking leaves nothing to memoize. The span is the second one.
    */
   NK_ERR_CONFLICTING_EXECUTION_SETTINGS = 446,
+  /**
+   * `(**no_backtrack)` on a pattern with a construction that needs
+   * backtracking, which the NFA does not have (e.g., `(**no_backtrack)(?=ab)c`,
+   * `(**no_backtrack)(?>a*)`, `(**no_backtrack)(a)\1`). An error of
+   * compiling; the span is the whole pattern.
+   */
+  NK_ERR_BACKTRACKING_REQUIRED = 447,
+  /**
+   * `(**must_be_memoizable)` on a pattern whose matchings the memo table does
+   * not make take a time linear in the length of the string (its
+   * `Regexp.linear_time?` is false; e.g., `(**must_be_memoizable)(a)\1`,
+   * `(**must_be_memoizable)(?~ab)`). An error of compiling; the span is the
+   * whole pattern.
+   */
+  NK_ERR_NOT_MEMOIZABLE = 448,
 
   // Errors related to the names of characters (`\N{...}` under `(*character_names)`):
   /** `\N{...}` is not closed (e.g., `\N{LATIN`). */
@@ -357,6 +372,12 @@ typedef enum nk_error {
   NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED = 708,
   /** A matching ran longer than `match_timeout_ns` of the limits, by the clock of the host. */
   NK_ERR_MATCH_TIMEOUT = 709,
+  /**
+   * The NFA of a pattern with `(**no_backtrack)` would be larger than
+   * `max_nfa_size` of the limits (e.g., `(**no_backtrack)(?:a{1000}){100}`).
+   * An error of compiling; the span is the whole pattern.
+   */
+  NK_ERR_NFA_SIZE_LIMIT_EXCEEDED = 710,
 
   // ============================================================================
   //

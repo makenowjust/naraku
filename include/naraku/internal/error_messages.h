@@ -98,6 +98,9 @@
     "switch in the wrong form: `(*name)` for the specification, `(**name)` for the implementation")          \
   X(NK_ERR_CONFLICTING_EXECUTION_SETTINGS,                                                                   \
     "(**no_backtrack) and (**must_be_memoizable) cannot be used together")                                   \
+  X(NK_ERR_BACKTRACKING_REQUIRED, "the pattern needs backtracking, which (**no_backtrack) forbids")          \
+  X(NK_ERR_NOT_MEMOIZABLE,                                                                                   \
+    "the memo table does not make the matching linear in time, as (**must_be_memoizable) requires")          \
   X(NK_ERR_UNTERMINATED_CHAR_NAME, "unterminated character name")                                            \
   X(NK_ERR_EMPTY_CHAR_NAME, "empty character name")                                                          \
   X(NK_ERR_INVALID_CHAR_NAME_IN_PATTERN, "invalid character name")                                           \
@@ -112,7 +115,8 @@
   X(NK_ERR_TOO_LARGE_CAPTURE_DEPTH, "capture depth is too large")                                            \
   X(NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED, "parse depth limit exceeded")                                         \
   X(NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED, "memory limit exceeded")                                               \
-  X(NK_ERR_STACK_LIMIT_EXCEEDED, "stack limit exceeded")
+  X(NK_ERR_STACK_LIMIT_EXCEEDED, "stack limit exceeded")                                                     \
+  X(NK_ERR_NFA_SIZE_LIMIT_EXCEEDED, "NFA size limit exceeded under (**no_backtrack)")
 
 #define INK_NON_PARSER_ERROR_MESSAGES(X)                                                                     \
   /* Misuses of the API: */                                                                                  \

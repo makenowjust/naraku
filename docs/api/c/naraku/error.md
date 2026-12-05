@@ -76,6 +76,8 @@ enum nk_error {
   NK_ERR_DUPLICATE_EXECUTION_SETTING = 444,
   NK_ERR_WRONG_SWITCH_FORM = 445,
   NK_ERR_CONFLICTING_EXECUTION_SETTINGS = 446,
+  NK_ERR_BACKTRACKING_REQUIRED = 447,
+  NK_ERR_NOT_MEMOIZABLE = 448,
   NK_ERR_UNTERMINATED_CHAR_NAME = 450,
   NK_ERR_EMPTY_CHAR_NAME = 451,
   NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,
@@ -93,6 +95,7 @@ enum nk_error {
   NK_ERR_MATCH_STACK_LIMIT_EXCEEDED = 707,
   NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED = 708,
   NK_ERR_MATCH_TIMEOUT = 709,
+  NK_ERR_NFA_SIZE_LIMIT_EXCEEDED = 710,
   NK_ERR_INVALID_BYTE_SEQUENCE = 800,
   NK_ERR_UNSUPPORTED_ENCODING = 801,
   NK_ERR_INVALID_CHAR_PROP_NAME = 810,
@@ -233,6 +236,15 @@ the pattern.
 - `NK_ERR_CONFLICTING_EXECUTION_SETTINGS` = 446: Settings that cannot be used together are written at the head of the
   pattern: `(**no_backtrack)` and `(**must_be_memoizable)`, as no
   backtracking leaves nothing to memoize. The span is the second one.
+- `NK_ERR_BACKTRACKING_REQUIRED` = 447: `(**no_backtrack)` on a pattern with a construction that needs
+  backtracking, which the NFA does not have (e.g., `(**no_backtrack)(?=ab)c`,
+  `(**no_backtrack)(?>a*)`, `(**no_backtrack)(a)\1`). An error of
+  compiling; the span is the whole pattern.
+- `NK_ERR_NOT_MEMOIZABLE` = 448: `(**must_be_memoizable)` on a pattern whose matchings the memo table does
+  not make take a time linear in the length of the string (its
+  `Regexp.linear_time?` is false; e.g., `(**must_be_memoizable)(a)\1`,
+  `(**must_be_memoizable)(?~ab)`). An error of compiling; the span is the
+  whole pattern.
 - `NK_ERR_UNTERMINATED_CHAR_NAME` = 450: `\N{...}` is not closed (e.g., `\N{LATIN`).
 - `NK_ERR_EMPTY_CHAR_NAME` = 451: No name in the braces (`\N{}`).
 - `NK_ERR_INVALID_CHAR_NAME_IN_PATTERN` = 452: No character has the name (cf. `NK_ERR_INVALID_CHAR_NAME` of an input).
@@ -253,6 +265,9 @@ the pattern.
 - `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED` = 708: A matching that keeps its memo table to take a linear time would make
   it larger than `max_memo_table_size` of the limits.
 - `NK_ERR_MATCH_TIMEOUT` = 709: A matching ran longer than `match_timeout_ns` of the limits, by the clock of the host.
+- `NK_ERR_NFA_SIZE_LIMIT_EXCEEDED` = 710: The NFA of a pattern with `(**no_backtrack)` would be larger than
+  `max_nfa_size` of the limits (e.g., `(**no_backtrack)(?:a{1000}){100}`).
+  An error of compiling; the span is the whole pattern.
 - `NK_ERR_INVALID_BYTE_SEQUENCE` = 800: An invalid byte sequence in a string given to an encoding function.
 - `NK_ERR_UNSUPPORTED_ENCODING` = 801: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
 - `NK_ERR_INVALID_CHAR_PROP_NAME` = 810: No property of the kind looked up has the name (e.g., `nk_prop_lookup` for
@@ -337,6 +352,8 @@ typedef enum nk_error {
   NK_ERR_DUPLICATE_EXECUTION_SETTING = 444,
   NK_ERR_WRONG_SWITCH_FORM = 445,
   NK_ERR_CONFLICTING_EXECUTION_SETTINGS = 446,
+  NK_ERR_BACKTRACKING_REQUIRED = 447,
+  NK_ERR_NOT_MEMOIZABLE = 448,
   NK_ERR_UNTERMINATED_CHAR_NAME = 450,
   NK_ERR_EMPTY_CHAR_NAME = 451,
   NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,
@@ -354,6 +371,7 @@ typedef enum nk_error {
   NK_ERR_MATCH_STACK_LIMIT_EXCEEDED = 707,
   NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED = 708,
   NK_ERR_MATCH_TIMEOUT = 709,
+  NK_ERR_NFA_SIZE_LIMIT_EXCEEDED = 710,
   NK_ERR_INVALID_BYTE_SEQUENCE = 800,
   NK_ERR_UNSUPPORTED_ENCODING = 801,
   NK_ERR_INVALID_CHAR_PROP_NAME = 810,
