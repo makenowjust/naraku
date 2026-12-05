@@ -461,8 +461,10 @@ teddy_verify(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, 
       continue;
     }
     for (size_t i = teddy->begins[b]; i < teddy->begins[b + 1]; i++) {
+      // The first byte before the call of `memcmp` for the rest.
       size_t n = teddy->lens[i];
-      if (n <= len - at && memcmp(str + at, lits + teddy->offsets[i], n) == 0) {
+      const uint8_t* lit = lits + teddy->offsets[i];
+      if (n <= len - at && str[at] == lit[0] && (n == 1 || memcmp(str + at + 1, lit + 1, n - 1) == 0)) {
         return true;
       }
     }
