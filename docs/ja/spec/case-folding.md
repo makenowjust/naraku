@@ -72,9 +72,14 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 > * `/\x73s/i =~ "ß"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
 > * `/\u{73 73}/i =~ "ß"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
 > * `/(?<=ß)/i =~ "ß"` => MATCH `[(2, 2)]` (onigmo=NO MATCH)
+> * `/(?<=ß)x/i =~ "ßxx"` => MATCH `[(2, 3)]` (onigmo=MATCH `[(3, 3)]`)
+> * `/(?<!ß)x/i =~ "ßx"` => NO MATCH (onigmo=MATCH `[(2, 3)]`)
 >
 > Onigmoでは、`s{2}` が文字の並び `ss` に展開されて、`ß` を読んでいました ([`fold_across_quantifier`](./onigmo_bugs/fold_across_quantifier.md))。
 > また、バイトのエスケープや `\u{...}` で書いた文字は、並びを切っていました ([`escapes_break_fold_runs`](./onigmo_bugs/escapes_break_fold_runs.md))。
+> 後読みの中の並びも、後読みの外と同じ規則で読みます。
+> Onigmoの後読みは、case foldingしたあとの文字数 (`ß` では `ss` の2文字) だけ戻ってから前向きに読んでいたので、`ß` を読めず、続きの位置もずれていました ([`lookbehind_not_atomic`](./onigmo_bugs/lookbehind_not_atomic.md))。
+> `(?<=ß)x` は `x` を読まずに空でマッチし、`(?<!ß)x` は `ß` を見逃していました。
 
 ## 後方参照
 
