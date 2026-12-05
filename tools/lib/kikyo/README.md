@@ -225,7 +225,8 @@ to its classes
 
 - in an arm of a `case` on the classes (`when Goto then term.block`), a
   `switch` on the tag of the value in C;
-- where `x.is_a?(Goto)` is true: in the `if` of it, in the right of `&&`,
+- where `x.is_a?(Goto)` is true: in the `if` of it, in the right of `&&`
+  (and in that of `||` where it is false),
   in a branch of `? :`, in the body of a `while`, and in the statements after
   a guard, a statement that leaves them when it is false (`break unless
   x.is_a?(Goto)`, `next`, `return`, `raise`).
@@ -293,7 +294,7 @@ them, in `module Naraku`:
 | RBS | C |
 |-----|---|
 | `%a{c: nk_charset_mode_t} %a{prefix: NK_CHARSET} type charset_mode = :compat \| :consistent` | an enum of C (`:compat` is `NK_CHARSET_COMPAT`) |
-| `%a{c: nk_node_type_t} %a{prefix: NK_NODE_TYPE} type node_type = :literal \| ...` | the types of the nodes of the parser (`:literal` is `NK_NODE_TYPE_LITERAL`) |
+| `%a{c: nk_node_type_t} %a{prefix: NK_NODE_TYPE} type node_type = :literal \| ...` | the types of the nodes of the parser (`:literal` is `NK_NODE_TYPE_LITERAL`), and so the types of the assertions (`assertion_type`) |
 | `%a{c: nk_case_fold_t} class CaseFold` with `attr_reader mode: mode` | a struct of C of the attributes (a Data of Ruby), by value |
 | `%a{c: const nk_encoding_t*} class Encoding` | a pointer of C, which the translated methods only pass on |
 | `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it) |
@@ -354,9 +355,9 @@ err = ink_code_ranges_add(compiler, result, (uint32_t)next_code, ...);
 
 The assertion reads the operands again: an operand that calls a method is kept
 in a temporary variable first, and an operation that runs only on a condition
-(the right of `&&`, a branch of `?:`, the condition of a loop) is asserted in
-an `if` of its own condition. An overflow is asserted on the operands
-(`INK_ASSERT(i <= SIZE_MAX - 1); i += 1;`), before C computes it.
+(the right of `&&` and of `||`, a branch of `?:`, the condition of a loop) is
+asserted in an `if` of its own condition. An overflow is asserted on the
+operands (`INK_ASSERT(i <= SIZE_MAX - 1); i += 1;`), before C computes it.
 
 `INK_ASSERT` (`include/naraku/internal/assertions.h`) checks its condition, and
 aborts with its line when it is false, only when `NARAKU_ASSERTIONS` is
@@ -502,7 +503,7 @@ have yet, and the modules and the C it depends on.
 | `ir.rb` | translated (but `dump`) | — |
 | `tree.rb`, `nullable.rb` | translated | the tree of the parser, flattened (`Tree.of`, in Ruby only for now) |
 | `inlined_calls.rb` | translated | the tree |
-| `recursion_at_same_position.rb` (199) | Data (`Reading`, `Edge`); a recursion with blocks; `group_by`, `min_by`; Hashes of `[num, dir]` | Nullable, the tree |
+| `recursion_at_same_position.rb` | translated | Nullable, the tree |
 | `names.rb` | translated | the encoding (prelude) |
 | `char_sets.rb` (178) | a recursion (`of_expr`); a Hash as a cache | the tree, Names, CaseFolds, CodeRanges, the encoding (`prop_ranges` gives Ranges) |
 | `class_set.rb` (`Reader`) | a recursion on the tree | the tree, Names, CharSets, CaseFolds |
@@ -537,11 +538,12 @@ The order, from the leaves, with what Kikyo needs for each batch:
    and Nullable (done: the types of the nodes of the parser in the prelude,
    and the instances of the translated classes), InlinedCalls (done: the
    calls that recurse found by a search from each group that a call calls,
-   on the nodes, and `pop`), then RecursionAtSamePosition, CharSets and
-   `ClassSet::Reader`. They need Data as Structs, and the class expressions
-   of the tree flattened as well. `Tree.of` flattens the tree of the parser
-   in Ruby; the C of the compiler will flatten that of the parser with a
-   stack.
+   on the nodes, and `pop`), RecursionAtSamePosition (done: the groups and
+   the directions by integer keys, the ways back by the strongly connected
+   components of their calls, and the readings as Data), then CharSets and
+   `ClassSet::Reader`. They need the class expressions of the tree
+   flattened as well. `Tree.of` flattens the tree of the parser in Ruby; the
+   C of the compiler will flatten that of the parser with a stack.
 5. FirstBytes, Lengths and Automaton: sets of 256 bits, and the exception
    `Unsupported` (below).
 6. Prefilter: floats (`f64`, `Math.log2`).

@@ -84,8 +84,13 @@ module Kikyo
       when Prism::OrNode
         return bsearch_index(node.left, node.right, node) if node.left.is_a?(Prism::CallNode) && node.left.name == :bsearch_index
 
-        IR::Logic.new(:or, condition(node.left), condition(node.right), node)
-      when Prism::AndNode then IR::Logic.new(:and, condition(node.left), condition(node.right), node)
+        # The right is read where the left is false.
+        left = condition(node.left)
+        IR::Logic.new(:or, left, narrowed(false_facts_of(left)) { condition(node.right) }, node)
+      when Prism::AndNode
+        # The right is read where the left is true.
+        left = condition(node.left)
+        IR::Logic.new(:and, left, narrowed(facts_of(left)) { condition(node.right) }, node)
       when Prism::ParenthesesNode
         stmts = statements_of(node.body)
         raise error(node, 'parentheses of the subset have an expression') unless stmts.size == 1

@@ -545,7 +545,7 @@ class KikyoTest < Minitest::Test
   end
 
   def test_values_or_nil
-    header, c = translate(<<~RUBY, prelude: "# @rbs!\n#   %a{fields: low high}\n#   type span = [u32, u32]\n")
+    header, c = translate(<<~RUBY, prelude: "#{SHAPES}\n# @rbs!\n#   %a{fields: low high}\n#   type span = [u32, u32]\n")
       #: (u32? limit, Array[u32] codes) -> span?
       def span_below(limit, codes)
         return nil if limit.nil? || codes.empty?
@@ -558,6 +558,9 @@ class KikyoTest < Minitest::Test
 
       #: (usize? index) -> usize
       def or_zero(index) = index ? index : 0
+
+      #: (u32? upper, shape s) -> bool
+      def open?(upper, s) = (upper.nil? || upper.positive?) && s.is_a?(Leaf) && s.code.odd?
     RUBY
     assert_includes header, "typedef struct {\n  bool present;\n  ink_sample_span_t value;\n} ink_sample_span_optional_t;"
     assert_includes c, "ink_sample_span_optional_t ink_sample_span_below(uint32_t limit, ink_u32_array_t* codes) {\n  " \
@@ -567,6 +570,7 @@ class KikyoTest < Minitest::Test
                        ".value = (ink_sample_span_t){.low = codes->items[0], .high = limit}\n  };\n"
     assert_includes c, "uint32_t ink_sample_some(uint32_t code) {\n  INK_ASSERT(code != UINT32_MAX);\n  return code;\n}"
     assert_includes c, 'return index != SIZE_MAX ? index : 0;'
+    assert_includes c, 'return (upper == UINT32_MAX || upper > 0) && s.tag == INK_SAMPLE_SHAPE_LEAF && s.as.leaf.code % 2 != 0;'
   end
 
   def test_errors_of_unions

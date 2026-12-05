@@ -479,6 +479,33 @@ static nk_node_type_t node_type_from_ruby(VALUE symbol) {
   rb_raise(rb_eArgError, "an unknown type of a node of the tree");
 }
 
+static nk_assertion_type_t assertion_type_from_ruby(VALUE symbol) {
+  // The types from `NK_ASSERTION_TYPE_BEGIN_OF_LINE`, in their order.
+  static const char* const names[] = {
+    "begin_of_line",
+    "end_of_line",
+    "begin_of_string",
+    "end_of_string_strict",
+    "end_of_string_loose",
+    "begin_of_matching",
+    "word_boundary",
+    "non_word_boundary",
+    "grapheme_boundary",
+    "non_grapheme_boundary",
+    "positive_lookahead",
+    "negative_lookahead",
+    "positive_lookbehind",
+    "negative_lookbehind",
+  };
+  Check_Type(symbol, T_SYMBOL);
+  for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+    if (SYM2ID(symbol) == rb_intern(names[i])) {
+      return (nk_assertion_type_t)(NK_ASSERTION_TYPE_BEGIN_OF_LINE + i);
+    }
+  }
+  rb_raise(rb_eArgError, "an unknown type of an assertion");
+}
+
 static void tree_from_ruby(ink_compiler_t* compiler, VALUE nodes_ary, ink_tree_t* tree) {
   Check_Type(nodes_ary, T_ARRAY);
   ink_tree_node_array_t* nodes;
@@ -494,6 +521,8 @@ static void tree_from_ruby(ink_compiler_t* compiler, VALUE nodes_ary, ink_tree_t
       .capture_nums = codes_from_ruby(compiler, member(node, "capture_nums")),
       .has_empty_string = RTEST(member(node, "has_empty_string")),
       .has_depth = RTEST(member(node, "has_depth")),
+      .upper_bound = NIL_P(member(node, "upper_bound")) ? UINT32_MAX : code_from_ruby(member(node, "upper_bound")),
+      .assertion_type = assertion_type_from_ruby(member(node, "assertion_type")),
     };
     check(compiler, ink_tree_node_array_push(compiler, nodes, item));
   }
@@ -548,6 +577,27 @@ static VALUE inlined_calls_body(VALUE arg) {
   ink_bool_array_t* inlined;
   check(compiler, ink_inlined_calls_find(compiler, &inlined_calls, &inlined));
   return bools_to_ruby(inlined);
+}
+
+static VALUE recursion_body(VALUE arg) {
+  call_t* call = (call_t*)arg;
+  ink_compiler_t* compiler = &call->compiler;
+  ink_tree_t tree;
+  tree_from_ruby(compiler, call->args[0], &tree);
+  ink_nullable_t nullable;
+  check(compiler, ink_nullable_init(compiler, &nullable, &tree));
+  ink_recursion_at_same_position_t recursion;
+  check(compiler, ink_recursion_at_same_position_init(compiler, &recursion, &tree, &nullable));
+  size_t found;
+  check(compiler, ink_recursion_at_same_position_find(compiler, &recursion, &found));
+  return found == SIZE_MAX ? Qnil : SIZET2NUM(found);
+}
+
+// The index of the first call of a recursion at the same position in the
+// tree of `nodes` (`Tree::Node`), or nil (`RecursionAtSamePosition#find`).
+static VALUE compiler_c_s_recursion_at_same_position(VALUE self, VALUE nodes) {
+  call_t call = {.args = {nodes}};
+  return with_compiler(recursion_body, &call);
 }
 
 // Whether each node of the tree of `nodes` (`Tree::Node`) is a call to
@@ -1173,6 +1223,7 @@ void Init_naraku_compiler(void) {
   rb_define_singleton_method(module, "names", compiler_c_s_names, 3);
   rb_define_singleton_method(module, "nullable", compiler_c_s_nullable, 1);
   rb_define_singleton_method(module, "inlined_calls", compiler_c_s_inlined_calls, 1);
+  rb_define_singleton_method(module, "recursion_at_same_position", compiler_c_s_recursion_at_same_position, 1);
   rb_define_singleton_method(module, "ir", compiler_c_s_ir, 1);
   rb_define_singleton_method(module, "alphabet", compiler_c_s_alphabet, 3);
 }

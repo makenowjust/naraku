@@ -132,8 +132,8 @@ module Naraku
       # A recursion at the same position is an error of the pattern, at its
       # first call (see `RecursionAtSamePosition`).
       def check_recursions
-        call = RecursionAtSamePosition.new(@root, @captures, method(:nullable?)).find
-        raise_at(ErrorCode::RECURSION_AT_SAME_POSITION, call) if call
+        call = RecursionAtSamePosition.new(@tree, @nullable).find
+        raise_at(ErrorCode::RECURSION_AT_SAME_POSITION, @node_indices.key(call)) if call
       end
 
       # Whether a node of the tree may match the empty string.

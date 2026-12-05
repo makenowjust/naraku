@@ -38,6 +38,15 @@ module Naraku
                  | :grapheme_cluster | :keep | :back_ref | :call | :assertion | :quantifier | :capture | :group
                  | :atomic | :absence | :conditional | :concat | :alt
 
+  # The type of an assertion of the parser (`nk_assertion_type_t`), as the
+  # parser gives it in Ruby (`:assertion_type`).
+  %a{c: nk_assertion_type_t}
+  %a{prefix: NK_ASSERTION_TYPE}
+  type assertion_type = :begin_of_line | :end_of_line | :begin_of_string | :end_of_string_strict
+                      | :end_of_string_loose | :begin_of_matching | :word_boundary | :non_word_boundary
+                      | :grapheme_boundary | :non_grapheme_boundary | :positive_lookahead | :negative_lookahead
+                      | :positive_lookbehind | :negative_lookbehind
+
   # The kind of a state of an NFA (`ink_nfa_op_t` of naraku/internal/engine.h).
   %a{c: ink_nfa_op_t}
   %a{prefix: INK_NFA}

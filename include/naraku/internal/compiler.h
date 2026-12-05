@@ -85,6 +85,14 @@ typedef struct {
 } ink_code_range_t;
 
 /**
+ * A direction of reading.
+ */
+typedef enum {
+  INK_DIRECTION_FORWARD,
+  INK_DIRECTION_BACKWARD,
+} ink_direction_t;
+
+/**
  * The kinds of the nodes of an expression: the items made sets
  * (`:ranges`, the codes as written, and `:strings`, the keys of the
  * strings) and the operations on their children.
@@ -336,6 +344,10 @@ typedef struct {
   // Whether a back reference or a condition reads the groups at a depth
   // of the calls (with a level).
   bool has_depth;
+  // The upper bound of a quantifier (`max`), `nil` if it has none.
+  uint32_t upper_bound;
+  // The type of an assertion (`:begin_of_line` for the other nodes).
+  nk_assertion_type_t assertion_type;
 } ink_tree_node_t;
 
 /**
@@ -355,6 +367,46 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_bool_array_t;
+
+/**
+ * The reading on a way of the matching: whether it may read nothing
+ * (`none`), whether it may read forward (`forward`) and backward
+ * (`backward`), each by some way.
+ */
+typedef struct {
+  bool none;
+  bool forward;
+  bool backward;
+} ink_recursion_at_same_position_reading_t;
+
+/**
+ * A call (the index of its node) that the matching may reach in a group
+ * and a direction (`from`, a key), reading in the direction `dir`
+ * there, and the reading on the way.
+ */
+typedef struct {
+  size_t from;
+  size_t call;
+  ink_direction_t dir;
+  ink_recursion_at_same_position_reading_t reading;
+} ink_recursion_at_same_position_edge_t;
+
+/**
+ * A node to read, in a direction, after a reading.
+ */
+typedef struct {
+  size_t index;
+  ink_direction_t dir;
+  ink_recursion_at_same_position_reading_t reading;
+} ink_recursion_at_same_position_visit_t;
+
+/**
+ * A key whose edges are searched, and the next of them.
+ */
+typedef struct {
+  size_t key;
+  size_t next;
+} ink_recursion_at_same_position_cursor_t;
 
 /**
  * Reads the bytes of the string `str`.
@@ -1195,6 +1247,24 @@ typedef struct {
 } ink_alphabet_class_key_t;
 
 /**
+ * An array of `ink_recursion_at_same_position_edge_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_recursion_at_same_position_edge_t* items;
+  size_t len;
+  size_t cap;
+} ink_recursion_at_same_position_edge_array_t;
+
+/**
+ * An array of `ink_recursion_at_same_position_visit_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_recursion_at_same_position_visit_t* items;
+  size_t len;
+  size_t cap;
+} ink_recursion_at_same_position_visit_array_t;
+
+/**
  * An array of `ink_alphabet_nfa_state_t` (an Array of Ruby), in the arena of the compiler.
  */
 typedef struct {
@@ -1237,6 +1307,24 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_case_folds_multi_fold_array_t;
+
+/**
+ * An array of `ink_usize_array_t*` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_usize_array_t** items;
+  size_t len;
+  size_t cap;
+} ink_usize_array_array_t;
+
+/**
+ * An array of `ink_recursion_at_same_position_cursor_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_recursion_at_same_position_cursor_t* items;
+  size_t len;
+  size_t cap;
+} ink_recursion_at_same_position_cursor_array_t;
 
 /**
  * A Set of Ruby of `size_t`, in the arena of the compiler: its entries in the
@@ -1388,6 +1476,43 @@ typedef struct {
 typedef struct {
   ink_tree_t* tree;
 } ink_inlined_calls_t;
+
+/**
+ * Finds a recursion at the same position: the matching may enter a group
+ * (or the whole pattern) again, at the same position and in the same
+ * direction, by following calls. The matching would never end. Such a
+ * pattern is an error, at a call of the recursion.
+ *
+ * It is judged on the tree, not on a string, taking every way the
+ * matching may go:
+ *
+ * - each branch of an alternation and of a conditional may be taken, and
+ *   every assertion may hold;
+ * - the contents of a quantifier are read unless its upper bound is 0;
+ * - an element may read nothing if it can match the empty string: an
+ *   assertion, `\K`, `(?~X)`, a quantifier of the lower bound 0, a back
+ *   reference to a group that may read nothing, a call of such a group;
+ * - the contents of a lookahead are read forward, and those of a
+ *   lookbehind backward, from the current position; the contents of
+ *   `(?~X)` are read in the direction of the absence, from the current
+ *   position or after it;
+ * - reading backward, the elements of a sequence are read from the last;
+ * - after a lookaround, the position is back where it was.
+ *
+ * A way of calls back to a group and a direction (the ones the matching
+ * may enter) comes back to the same position if it may read nothing. It
+ * may also if it may read both forward and backward, as how many
+ * characters it reads is not estimated. Reading in one direction only,
+ * the recursion goes on only while characters are read, and ends.
+ *
+ * The groups and the directions are told by their keys (`key_of`). It is
+ * translated to C (tools/lib/kikyo/README.md).
+ */
+typedef struct {
+  ink_tree_t* tree;
+  ink_nullable_t* nullable;
+  ink_bool_array_t* may_read;
+} ink_recursion_at_same_position_t;
 
 /**
  * The intermediate representation of a pattern compiled for an encoding:
@@ -2379,6 +2504,82 @@ static inline nk_error_t ink_ir_shortest_match_contents_array_push(
 /**
  * Makes an empty array (`[]`).
  */
+static inline nk_error_t ink_recursion_at_same_position_edge_array_new(
+  ink_compiler_t* compiler,
+  ink_recursion_at_same_position_edge_array_t** out_array
+) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_recursion_at_same_position_edge_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_recursion_at_same_position_edge_array_t*)array;
+  **out_array = (ink_recursion_at_same_position_edge_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_recursion_at_same_position_edge_array_push(
+  ink_compiler_t* compiler,
+  ink_recursion_at_same_position_edge_array_t* array,
+  ink_recursion_at_same_position_edge_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_recursion_at_same_position_edge_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_recursion_at_same_position_edge_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_recursion_at_same_position_visit_array_new(
+  ink_compiler_t* compiler,
+  ink_recursion_at_same_position_visit_array_t** out_array
+) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_recursion_at_same_position_visit_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_recursion_at_same_position_visit_array_t*)array;
+  **out_array = (ink_recursion_at_same_position_visit_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_recursion_at_same_position_visit_array_push(
+  ink_compiler_t* compiler,
+  ink_recursion_at_same_position_visit_array_t* array,
+  ink_recursion_at_same_position_visit_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_recursion_at_same_position_visit_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_recursion_at_same_position_visit_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
 static inline nk_error_t
 ink_alphabet_nfa_state_array_new(ink_compiler_t* compiler, ink_alphabet_nfa_state_array_t** out_array) {
   void* array;
@@ -2530,6 +2731,75 @@ static inline nk_error_t ink_case_folds_multi_fold_array_sort(
   void* context
 ) {
   return ink_compiler_sort(compiler, array->items, array->len, sizeof(ink_case_folds_multi_fold_t), compare, context);
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_usize_array_array_new(ink_compiler_t* compiler, ink_usize_array_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_array_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_usize_array_array_t*)array;
+  **out_array = (ink_usize_array_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t
+ink_usize_array_array_push(ink_compiler_t* compiler, ink_usize_array_array_t* array, ink_usize_array_t* item) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_usize_array_t*));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_usize_array_t**)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_recursion_at_same_position_cursor_array_new(
+  ink_compiler_t* compiler,
+  ink_recursion_at_same_position_cursor_array_t** out_array
+) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_recursion_at_same_position_cursor_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_recursion_at_same_position_cursor_array_t*)array;
+  **out_array = (ink_recursion_at_same_position_cursor_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_recursion_at_same_position_cursor_array_push(
+  ink_compiler_t* compiler,
+  ink_recursion_at_same_position_cursor_array_t* array,
+  ink_recursion_at_same_position_cursor_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_recursion_at_same_position_cursor_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_recursion_at_same_position_cursor_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
 }
 
 /**
@@ -4026,6 +4296,23 @@ void ink_inlined_calls_init(ink_inlined_calls_t* self, ink_tree_t* tree);
  * Whether each node (by its index) is a call to expand.
  */
 nk_error_t ink_inlined_calls_find(ink_compiler_t* compiler, ink_inlined_calls_t* self, ink_bool_array_t** out_result);
+
+nk_error_t ink_recursion_at_same_position_init(
+  ink_compiler_t* compiler,
+  ink_recursion_at_same_position_t* self,
+  ink_tree_t* tree,
+  ink_nullable_t* nullable
+);
+
+/**
+ * The first call (in the pattern, whose order the nodes are in) of a
+ * recursion at the same position: the index of its node, or `nil`.
+ */
+nk_error_t ink_recursion_at_same_position_find(
+  ink_compiler_t* compiler,
+  ink_recursion_at_same_position_t* self,
+  size_t* out_result
+);
 
 nk_error_t ink_ir_init(ink_compiler_t* compiler, ink_ir_t* self);
 

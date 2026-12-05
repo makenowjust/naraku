@@ -11,7 +11,8 @@ require_relative '../../../rakelib/translated_files'
 # the patterns of the test cases of the specification, the tables of the case
 # folding of the encodings, the names of `\p{...}` and `\N{...}` in them, the
 # nodes of the trees of the patterns that may match the empty string, the
-# calls in them to expand, the IRs of the patterns (by the calls of their
+# calls in them to expand and the first of a recursion at the same position,
+# the IRs of the patterns (by the calls of their
 # methods that the compiler makes), and the alphabets of their automata.
 #
 # The C checks its assertions (the extension of the tests is built with them),
@@ -30,6 +31,7 @@ class TranslatedCompilerTest < Minitest::Test
   Names = Naraku::Compiler::Names
   Nullable = Naraku::Compiler::Nullable
   InlinedCalls = Naraku::Compiler::InlinedCalls
+  RecursionAtSamePosition = Naraku::Compiler::RecursionAtSamePosition
   IR = Naraku::Compiler::IR
   Alphabet = Naraku::Compiler::Alphabet
   C = Naraku::CompilerC
@@ -206,6 +208,30 @@ class TranslatedCompilerTest < Minitest::Test
     assert_includes found, true
     assert_includes found, false
     trees.each { check_inlined_calls(it) }
+  end
+
+  # The first calls of the recursions at the same position in the trees of
+  # the patterns of the test cases of the specification, and of random
+  # patterns of groups that call each other.
+  def test_recursions_at_same_position
+    random = Random.new(20_261_208)
+    sources = Array.new(300) { random_calls(random, 5) }
+    trees = record_trees do
+      SpecCases.all.flat_map(&:asserts).each { compile(it) }
+      sources.each { compile_source(it) }
+    end
+    found = trees.map { RecursionAtSamePosition.new(it, Nullable.new(it)).find }
+    assert_includes found, nil
+    assert(found.any?)
+    trees.zip(found).each do |tree, call|
+      actual = C.recursion_at_same_position(tree.nodes)
+      message = tree.nodes.inspect[0, 2000]
+      if call
+        assert_equal call, actual, message
+      else
+        assert_nil actual, message
+      end
+    end
   end
 
   # The IRs of the patterns of the test cases of the specification: the calls
@@ -482,13 +508,14 @@ class TranslatedCompilerTest < Minitest::Test
 
     part = -> { random_calls(random, depth - 1) }
     name = %w[a b c d].sample(random:)
-    case random.rand(7)
+    case random.rand(8)
     when 0 then "(?<#{name}>#{part.call})"
     when 1 then "#{part.call}#{part.call}"
     when 2 then "(?:#{part.call}|#{part.call})"
     when 3 then "(?:#{part.call})#{%w[* + ? {2} {0}].sample(random:)}"
-    when 4 then "(?#{%w[= ! <=].sample(random:)}#{part.call})"
+    when 4 then "(?#{%w[= ! <= <!].sample(random:)}#{part.call})"
     when 5 then "\\g<#{name}>"
+    when 6 then "(?~#{part.call})"
     else "(?<#{name}>#{part.call}\\g<#{%w[a b c d].sample(random:)}>)"
     end
   end
