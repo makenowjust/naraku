@@ -102,6 +102,7 @@ static inline void ink_memo_begin_search(
     ink_memo_clear(state);
     size_t keys = prog->memo_countdown_keys;
     state->memo.countdown = keys == 0 || len >= SIZE_MAX / keys ? SIZE_MAX : (len + 1) * keys;
+    state->memo.visits = 0;
   }
   state->memo.prog = prog;
   state->memo.str = str;
@@ -180,11 +181,11 @@ void ink_memo_commit(ink_matching_state_t* state, size_t height, uint32_t atomic
 
 /**
  * Reaches the key of the memo location `m` at `pos` (by the registers of the
- * repetitions and the groups of the current frame), whose choice is pushed
- * at `height` of the stack of the choices, and the trail at `trail`: finds
- * its value (`*value`; and its groups, from `replay` in the values of the
- * memo table), or records it or makes it wait. Sets `*err` if it returns
- * `INK_MEMO_OFF` for an error.
+ * repetitions and the groups of the current frame), where the stack of the
+ * choices is at `height` (the choices of the matching from the key are
+ * pushed above it), and the trail at `trail`: finds its value (`*value`; and
+ * its groups, from `replay` in the values of the memo table), or records it
+ * or makes it wait. Sets `*err` if it returns `INK_MEMO_OFF` for an error.
  */
 ink_memo_result_t ink_memo_visit(
   ink_matching_state_t* state,

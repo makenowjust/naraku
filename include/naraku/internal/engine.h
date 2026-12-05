@@ -174,11 +174,13 @@ typedef struct {
 } ink_memo_dep_t;
 
 /**
- * A memo location: an instruction that pushes a choice (PUSH, REPEAT_GREEDY
- * or REPEAT_LAZY), from which the matching goes as it did the first time
- * from the same key (the location, the position, and the values of the
- * dependencies `num_deps` from `dep_begin` in the dependencies of the
- * program): the matching from the location depends on nothing else.
+ * A memo location: an instruction where the ways of the matching meet (MEMO,
+ * or the head of a loop that visits the memo table itself: LOOP_SET,
+ * LOOP_PEEK, REPEAT_GREEDY or REPEAT_LAZY), from which the matching goes as
+ * it did the first time from the same key (the location, the position, and
+ * the values of the dependencies `num_deps` from `dep_begin` in the
+ * dependencies of the program): the matching from the location depends on
+ * nothing else.
  *
  * The memo table records how the matching from a key went, when it is
  * known: it failed there, it failed below the beginning of the `i`-th
@@ -685,8 +687,8 @@ void ink_matching_state_set_limits(ink_matching_state_t* state, const nk_pattern
 typedef enum {
   /**
    * After a search (or a matching from one position, with the searches again
-   * after it) reached the instructions that may be memo locations (where it
-   * pushes choices) more times than the keys of the memo locations for the
+   * after it) reached the instructions that may be memo locations (where its
+   * ways meet) more times than the keys of the memo locations for the
    * positions of the string (`memo_countdown_keys` of the program): the
    * memo table is for the matchings that the backtracks make slower than
    * linear, and takes time.
@@ -700,6 +702,14 @@ typedef enum {
 
 /** Sets when the matchings by the state use the memo table (`INK_MEMO_AUTO` by default). */
 void ink_matching_state_set_memo_mode(ink_matching_state_t* state, ink_memo_mode_t mode);
+
+/**
+ * The visits of the memo locations by the last search of the state while it
+ * used the memo table, with those of the searches again after it (for the
+ * tests: a matching that takes a linear time visits them as many times as
+ * the length of the string, up to a factor).
+ */
+size_t ink_matching_state_memo_visits(const ink_matching_state_t* state);
 
 /** How the matchings by a state run. */
 typedef enum {

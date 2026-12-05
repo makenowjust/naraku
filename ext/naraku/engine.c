@@ -564,6 +564,28 @@ static VALUE program_memo_countdown_keys(VALUE self) {
   return SIZET2NUM(program_get(self)->prog->memo_countdown_keys);
 }
 
+// `Naraku::Program#memo_keys`: the keys of each position of the memo
+// locations without groups, in the bits of the memo table (for the tests).
+/* :nodoc: */
+static VALUE program_memo_keys(VALUE self) {
+  return SIZET2NUM(program_get(self)->prog->memo_keys);
+}
+
+// `Naraku::Program#memo_all_keys`: the keys of each position of all the
+// memo locations (for the tests).
+/* :nodoc: */
+static VALUE program_memo_all_keys(VALUE self) {
+  return SIZET2NUM(program_get(self)->prog->memo_all_keys);
+}
+
+// `Naraku::Program#memo_visits`: the visits of the memo locations by the
+// last search while it used the memo table, with those of the searches
+// again after it (for the tests).
+/* :nodoc: */
+static VALUE program_memo_visits(VALUE self) {
+  return SIZET2NUM(ink_matching_state_memo_visits(program_get(self)->state));
+}
+
 static VALUE program_encoding(VALUE self) {
   return program_get(self)->enc;
 }
@@ -613,6 +635,9 @@ void Init_naraku_engine(void) {
   rb_define_method(naraku_cProgram, "num_captures", program_num_captures, 0);
   rb_define_method(naraku_cProgram, "linear_time?", program_linear_time_p, 0);
   rb_define_method(naraku_cProgram, "memo_countdown_keys", program_memo_countdown_keys, 0);
+  rb_define_method(naraku_cProgram, "memo_keys", program_memo_keys, 0);
+  rb_define_method(naraku_cProgram, "memo_all_keys", program_memo_all_keys, 0);
+  rb_define_method(naraku_cProgram, "memo_visits", program_memo_visits, 0);
   rb_define_method(naraku_cProgram, "encoding", program_encoding, 0);
   rb_define_const(naraku_cProgram, "INSNS", insns_table());
   /* :nodoc: */

@@ -43,6 +43,10 @@ void ink_matching_state_set_memo_mode(ink_matching_state_t* state, ink_memo_mode
   state->memo.mode = mode;
 }
 
+size_t ink_matching_state_memo_visits(const ink_matching_state_t* state) {
+  return state->memo.visits;
+}
+
 void ink_matching_state_set_engine(ink_matching_state_t* state, ink_engine_t engine) {
   state->engine = engine;
 }

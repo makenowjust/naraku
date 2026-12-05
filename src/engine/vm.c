@@ -622,9 +622,9 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     pc++;       \
     DISPATCH(); \
   } while (0)
-// At an instruction that may be a memo location, before its choice: when the
-// countdown is over or the memo table is used (`memo_countdown` is 0), the
-// visit is done at `memo_visit`.
+// At an instruction that may be a memo location (MEMO, or the head of a loop
+// before its choice): when the countdown is over or the memo table is used
+// (`memo_countdown` is 0), the visit is done at `memo_visit`.
 #define MEMO_VISIT()                       \
   do {                                     \
     if (UNLIKELY(memo_countdown-- == 0)) { \
@@ -672,7 +672,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   }
 
   INSN(PUSH) {
-    MEMO_VISIT();
     PUSH_CHOICE(ARG(PUSH, TARGET), pos);
     NEXT();
   }
@@ -724,6 +723,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
             if (UNLIKELY(memo_on)) {
               if (m != INK_NO_MEMO) {
                 // As at `memo_visit`, for a key that waits for no choice.
+                st->memo.visits++;
                 uint64_t* w = ink_memo_plain_words(st, prog, m, end);
                 ink_memo_result_t visited;
                 if (w != NULL) {
@@ -801,10 +801,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     goto fail;
   }
 
-  // Visits the memo table whichever way it goes on: a loop whose head goes
-  // on one way is still reached at each position once.
   INSN(SPLIT_PEEK) {
-    MEMO_VISIT();
     const uint8_t* table = prog->strs[ARG(SPLIT_PEEK, PEEK)].bytes;
     uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
     if (ways == 3) {
@@ -822,7 +819,9 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     DISPATCH();
   }
 
-  // As SPLIT_PEEK: the head of a loop, after its body.
+  // As SPLIT_PEEK: the head of a loop, after its body. Visits the memo table
+  // whichever way it goes on: a loop whose head goes on one way is still
+  // reached at each position once.
   INSN(LOOP_PEEK) {
     MEMO_VISIT();
     const uint8_t* table = prog->strs[ARG(LOOP_PEEK, PEEK)].bytes;
@@ -838,6 +837,11 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     }
     pc = insns + ARG(LOOP_PEEK, TARGET);
     DISPATCH();
+  }
+
+  INSN(MEMO) {
+    MEMO_VISIT();
+    NEXT();
   }
 
   INSN(STR) {
@@ -1699,6 +1703,7 @@ memo_visit:
     if (m == INK_NO_MEMO) {
       DISPATCH();
     }
+    st->memo.visits++;
     uint64_t* w = ink_memo_plain_words(st, prog, m, pos);
     if (w != NULL) {
       // A key of a bit, in a chunk made: failed if it is recorded.

@@ -178,6 +178,12 @@ typedef struct {
    * goes on counting.
    */
   size_t countdown;
+  /**
+   * The visits of the memo locations while the matchings use the memo
+   * table, from the last search that did not go on with its records
+   * (`ink_matching_state_memo_visits`).
+   */
+  size_t visits;
   const ink_program_t* prog;
   const uint8_t* str;
   size_t len;

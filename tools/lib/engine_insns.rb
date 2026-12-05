@@ -65,13 +65,13 @@ module EngineInsns
     # choice or a move for each was. An invalid character is read alone, with
     # a choice of its own, so that the heads of the characters that a run
     # gives back agree with its reading forward. In a run, LOOP_SET visits the
-    # memo table at each position as at its own choice there (a key recorded
-    # as failed ends the run, and the matching fails there): the keys of a
-    # memo location out of the atomic groups and the lookarounds, without
-    # groups, are recorded when they are reached, as their records are only
-    # failures. Those of the other memo locations wait for their choices:
-    # while the memo table is used, such a LOOP_SET reads a character at a
-    # time.
+    # memo table at each position as at its memo location there (a key
+    # recorded as failed ends the run, and the matching fails there): the
+    # keys of a memo location out of the atomic groups and the lookarounds,
+    # without groups, are recorded when they are reached, as their records
+    # are only failures. Those of the other memo locations wait for their
+    # choices: while the memo table is used, such a LOOP_SET reads a character
+    # at a time.
     insn(:loop_set, { set: :set, peek: :peek },
          'The head of a greedy loop whose iteration reads a character of `set`, and whose exit is the next ' \
          'instruction: looks up the byte at each position in `peek` as SPLIT_PEEK does (bit 0 for the ' \
@@ -87,6 +87,16 @@ module EngineInsns
          'The head of a loop placed after its body: as SPLIT_PEEK, but the first branch (bit 0) is at ' \
          '`target`, and the rest (bit 1) at the next instruction. If both may, pushes a choice of the next ' \
          'instruction first.'),
+    # The memo locations (`ink_memo_location_t`) are where the ways of the
+    # matching meet: at the beginning of a block that more than one block
+    # goes to. MEMO is one; the heads of the loops (LOOP_SET, LOOP_PEEK,
+    # REPEAT_GREEDY and REPEAT_LAZY) visit the memo table themselves, as MEMO
+    # does, where they begin such a block (REPEAT_GREEDY and REPEAT_LAZY from
+    # the lower bound, below the upper one).
+    insn(:memo, {},
+         'Visits the memo table at the memo location of the instruction, if the matching uses it: a matching that ' \
+         'reached its key (the position, and the values of the dependencies of the location) before does as it ' \
+         'did from there; otherwise it goes on at the next instruction.'),
 
     # Characters
     insn(:str, { str: :str }, 'Reads the bytes of `str` (not empty).'),

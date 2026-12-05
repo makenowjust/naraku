@@ -39,9 +39,14 @@ class EngineCharLoopTest < Minitest::Test
   # number of the iterations before it, so that a run reaches some recorded
   # before (and fails there), in a loop, and in atomic groups, lookarounds
   # and before back references, whose loops read a character at a time.
+  # Then the loops whose heads are also the memo locations of the joins of
+  # the alternations before them, and the loops in counted repetitions,
+  # whose exits are memo locations too.
   MEMO_PATTERNS = [
     '\A(?:a|a)*[ab]*c', '\A(?:aa|a)*[ab]*c', '\A(?:a|ba)*[ab]*c', '\A(?:[ab]*c|a)*d', '\A(?:(?:a|a)[ab]*)*c',
-    '\A(?:a|ab){0,3}[ab]*c', '\A(?:a|ab){0,30}[ab]*c', '(?>[ab]*c|a)*d', '\A(?:(?=[ab]*c)a)*b', '(a|b)[cd]*\1'
+    '\A(?:a|ab){0,3}[ab]*c', '\A(?:a|ab){0,30}[ab]*c', '(?>[ab]*c|a)*d', '\A(?:(?=[ab]*c)a)*b', '(a|b)[cd]*\1',
+    '\A(?:ab|a)[ab]*c', '\A(?:a|ab)(?:a|ab)[ab]*c', '\A(?:a|b)[ab]*(?:c|bc)d', '\A(?:a[ab]*){0,5}c',
+    '\A(?:(?:a|ab)[ab]*){2,4}c'
   ].freeze
 
   MEMO_STRINGS = [

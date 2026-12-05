@@ -25,13 +25,6 @@ module Naraku
       # (see `MemoLocations.keys`).
       DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR = 256
 
-      # The instructions that push a choice for the matching from the
-      # instruction they go to (the others push a choice for a lookaround or
-      # a shortest match).
-      CHOICES = %i[
-        push split_peek loop_peek loop_set loop_before_shortest_match repeat_greedy repeat_lazy
-      ].map { OPCODES.fetch(it)[0] }.freeze
-
       # The table of a choice where each branch may succeed from each byte.
       ALL_WAYS = ([3] * 257).pack('C*').freeze
 
@@ -42,10 +35,16 @@ module Naraku
         @optimize = optimize
         @max_linear_keys = max_linear_memo_keys_per_char
         memo_locations = MemoLocations.new(ir)
+        @memo_places = memo_locations.places
         @memo_deps = memo_locations.locations
         @memo_backward = memo_locations.backward?(@memo_deps)
-        # The memo locations: `[index of the instruction, block]`.
+        # The memo locations memoized: `[index of the instruction, block]`;
+        # the number of the memo locations laid out, memoized or not; and the
+        # block laid out while its memo location is not placed (at the
+        # instruction of the head of a loop that begins it).
         @memo = []
+        @places = 0
+        @location = nil
         # The instruction at the end of each lookaround.
         @look_ends = {}
         @insns = []
@@ -88,8 +87,8 @@ module Naraku
       # program are not memoized.
       #
       # The program keeps the memo table (it takes a linear time, its
-      # `linear_time?`) if each instruction that pushes a choice is a memo
-      # location, whose keys depend on no groups, the keys of all the
+      # `linear_time?`) if each memo location (see `MemoLocations`) is
+      # memoized, and its keys depend on no groups, the keys of all the
       # locations are at most `max_linear_memo_keys_per_char`, and the pattern
       # has no call, absence operator, back reference nor condition. A
       # location skipped while the iteration of a repetition began at the
@@ -122,7 +121,7 @@ module Naraku
           locations.push(pc, deps.size / 3, block_deps.size, look && @look_ends.fetch(look), captures)
           deps.concat(block_deps.flatten)
         end
-        linear &&= locations.size / 5 == @insns.count { CHOICES.include?(it[0]) } && keys <= @max_linear_keys
+        linear &&= locations.size / 5 == @places && keys <= @max_linear_keys
         [locations, deps, linear, @memo_backward]
       end
 
@@ -168,9 +167,20 @@ module Naraku
         order
       end
 
+      # A block with a memo location begins with it: the instruction of the
+      # head of a loop that visits the memo table (LOOP_SET, LOOP_PEEK,
+      # REPEAT_GREEDY or REPEAT_LAZY) if the block begins with one, MEMO
+      # otherwise (if the location is memoized).
       def emit_block(block)
         @labels[label(block)] = @insns.size
-        simplify(block).each { emit_op(it) }
+        ops = simplify(block)
+        @location = @memo_places.key?(block) ? block : nil
+        if @location
+          @places += 1
+          in_head = ops.empty? && loop_head?(block)
+          emit(:memo) if !in_head && memo_location
+        end
+        ops.each { emit_op(it) }
         emit_term(@ir.blocks[block].term, block)
       end
 
@@ -199,7 +209,6 @@ module Naraku
         while i < @stubs.size
           block, (first, *rest) = @stubs[i]
           @labels[[:stub, i]] = @insns.size
-          memo_location(block)
           choose(first, rest, block)
           emit(:jump, label(first))
           i += 1
@@ -219,7 +228,7 @@ module Naraku
       def emit_term(term, block)
         if (loop = @char_loops[block])
           name, operand, exit = loop
-          memo_location(block)
+          memo_location
           emit(name, operand, @ir.str(peek_table(term[1][0], [exit]) || ALL_WAYS))
           return jump(exit, block)
         end
@@ -229,7 +238,7 @@ module Naraku
         when :split then split(term[1], block)
         when :repeat
           _, index, greedy, body, exit = term
-          memo_location(block)
+          memo_location
           emit(greedy ? :repeat_greedy : :repeat_lazy, index, label(exit))
           emit(:loop_enter, index)
           raise 'the body of a repetition is not after its head' unless placed_next?(block, body)
@@ -269,37 +278,26 @@ module Naraku
       end
 
       # Moves to `target`, by nothing if it is the next block (or the block
-      # where the matching from it goes on, `through`).
+      # where the matching from it goes on, `IR#through`).
       def jump(target, block)
-        to = through(target)
+        to = @ir.through(target)
         emit(:jump, label(to)) unless placed_next?(block, target) || placed_next?(block, to)
-      end
-
-      # The block where the matching from `block` goes on first: past the
-      # blocks that only go to another.
-      def through(block)
-        seen = {}
-        while @ir.blocks[block].ops.empty? && @ir.blocks[block].term[0] == :goto && !seen[block]
-          seen[block] = true
-          block = @ir.blocks[block].term[1]
-        end
-        block
       end
 
       # The branches in the order of the priority: pushes a choice of the next
       # branches and goes to the first one. A choice of more than one branch
       # is a stub at the end, which pushes the rest in turn. Two branches
       # whose second one is the next block (the head of a loop after its
-      # body) are LOOP_PEEK.
+      # body) are LOOP_PEEK, at the memo location of `block`.
       def split(targets, block)
         case targets.size
         when 0 then emit(:fail)
         when 1 then jump(targets[0], block)
         else
-          memo_location(block)
           first, *rest = targets
-          if @optimize && rest.size == 1 && !placed_next?(block, first) && placed_next?(block, rest[0])
-            emit(:loop_peek, @ir.str(table(block, first, rest) || ALL_WAYS), label(through(first)))
+          if @location == block && loop_peek?(block, targets)
+            memo_location
+            emit(:loop_peek, @ir.str(table(block, first, rest) || ALL_WAYS), label(@ir.through(first)))
           else
             choose(first, rest, block)
             jump(first, block)
@@ -312,7 +310,7 @@ module Naraku
       # first bytes of the branches tell more than that both may succeed
       # (not where the matching moves backward).
       def choose(first, rest, block)
-        target = rest.size == 1 ? label(through(rest[0])) : stub(rest, block)
+        target = rest.size == 1 ? label(@ir.through(rest[0])) : stub(rest, block)
         table = table(block, first, rest)
         table ? emit(:split_peek, @ir.str(table), target) : emit(:push, target)
       end
@@ -409,10 +407,27 @@ module Naraku
         [:stub, @stubs.size - 1]
       end
 
-      # The next instruction is a memo location if the choice of the
-      # terminator of `block` is.
-      def memo_location(block)
-        @memo << [@insns.size, block] if @memo_deps.key?(block)
+      # Whether the first instruction of the terminator of `block` is that of
+      # the head of a loop, which visits the memo table: LOOP_SET,
+      # REPEAT_GREEDY, REPEAT_LAZY or LOOP_PEEK.
+      def loop_head?(block)
+        term = @ir.blocks[block].term
+        @char_loops.key?(block) || term[0] == :repeat || (term[0] == :split && loop_peek?(block, term[1]))
+      end
+
+      # Whether the choice of `targets` of the terminator of `block` may be
+      # LOOP_PEEK: two branches, whose second one is the next block.
+      def loop_peek?(block, targets)
+        @optimize && targets.size == 2 && !placed_next?(block, targets[0]) && placed_next?(block, targets[1])
+      end
+
+      # The next instruction is the memo location of the block laid out, if
+      # it has one not placed yet, and it is memoized (whether it is).
+      def memo_location
+        memoized = @location && @memo_deps.key?(@location)
+        @memo << [@insns.size, @location] if memoized
+        @location = nil
+        memoized
       end
 
       # Whether `target` comes right after `block` in the layout.

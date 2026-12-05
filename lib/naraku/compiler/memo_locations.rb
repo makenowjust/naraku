@@ -2,17 +2,61 @@
 
 module Naraku
   class Compiler
-    # The memo locations of the IR: the blocks whose terminator pushes a
-    # choice (a split of two branches or more, the head of a repetition),
-    # with their dependencies (`ink_memo_dep_t`): the information that the
-    # keys of a location, besides the location and the position, or their
-    # records, depend on. The matching from a location depends on nothing
-    # else, so that a matching that reaches a key again fails there, as it
-    # did the first time.
+    # The memo locations of the IR: the places where the ways of the
+    # matching meet, with their dependencies (`ink_memo_dep_t`): the
+    # information that the keys of a location, besides the location and the
+    # position, or their records, depend on. The matching from a location
+    # depends on nothing else, so that a matching that reaches a key again
+    # fails there, as it did the first time.
     #
-    # The keys depend on the repetitions whose ends the matching from the
-    # location reaches: those around it (in its lookaround, if any), and the
-    # one it is the head of.
+    # A location is at the beginning of a block that the matching may reach
+    # in more than one way (a merge): the join of an alternation or of a
+    # condition, the head of a loop (entered, and gone back to after each
+    # iteration), the block after a call (where each return goes). Two ways
+    # of the matching that reach a block at the same position meet there,
+    # with the same key if their dependencies have the same values. Any
+    # other block has one way in: the matching from a key goes through it at
+    # most once before it reaches the next locations, and every loop passes
+    # through its head. So a matching that does not go on from a key it
+    # reached before takes a time bounded by the keys of the positions times
+    # the blocks.
+    #
+    # The exit of a counted repetition is a merge if the end of an iteration
+    # goes to it (an iteration that ends where it began ends a repetition
+    # that checks its iterations for emptiness), or if the head goes to it
+    # with more than one number of the iterations (up to an upper bound above
+    # the lower one), which the keys after it do not depend on. Otherwise the
+    # head goes to it from each of its own keys once: without an upper bound,
+    # those do not depend on the number. The number taken as `radix - 1` from
+    # there grows at the end of an iteration, which goes to the head, a
+    # merge. The head is a location between the lower and the upper bound
+    # (the instruction of the head visits the memo table then): below the
+    # lower bound, the matching reaches it from the end of the iteration
+    # before (or from the beginning) alone, with one more iteration each
+    # time, and at the upper bound it goes to the exit. So the head of a
+    # repetition whose bounds are the same is not a location.
+    #
+    # A merge from which the matching cannot fail (its operations never
+    # fail, and it goes to the match without a choice) is not a location:
+    # the matching reaches it once. A merge that only goes to another block
+    # has its location at the beginning of the block where the matching goes
+    # on (`IR#through`), with nothing in between.
+    #
+    # The matching may also reach a block that is not a merge with the same
+    # key from two keys of the location before it: after a read, no
+    # iteration around it began at the position, whether one did before it or
+    # not (`EMPTY`), and the reads of a grapheme cluster (`\X`) from two
+    # positions in it end at the same one, as those of a back reference may
+    # (with which the pattern does not take a linear time). Such a block is
+    # not a location: the matching reaches each key of the location before it
+    # once, and from each, goes through the block at most once, so it reaches
+    # the block at most as many times as that location has keys.
+    #
+    # The dependencies of a location are those where its block begins (it
+    # may begin in an atomic group or a lookaround that its operations
+    # leave). The keys depend on the repetitions whose ends the matching from
+    # the location reaches: those around it (in its lookaround, if any), and
+    # the one it is the head of.
     #
     # - The number of the iterations, if the repetition has a lower or an
     #   upper bound: below the upper bound (the matching is in an iteration,
@@ -81,6 +125,11 @@ module Naraku
       # The back references, by the kinds of their operations.
       BACK_REFS = %i[back_ref back_ref_back back_ref_fold back_ref_fold_back].freeze
 
+      # The kinds of the operations that never fail.
+      SURE_OPS = %i[
+        capture_begin capture_end capture_end_back keep atomic_begin atomic_end repeat_init look_begin look_end
+      ].freeze
+
       # The number of the keys of a location of the dependencies `deps` in the
       # lookaround `look` (or `nil`), with the repetitions `repeats` (of the
       # IR), for each position: the bits that the location takes in the memo
@@ -102,25 +151,48 @@ module Naraku
 
       def initialize(ir)
         @ir = ir
+        # The regions of the atomic groups and of the lookarounds, by their
+        # indices.
+        @atomic_regions = {}
+        @look_regions = {}
+        ir.regions.each_with_index do |region, i|
+          @atomic_regions[region.data] = i if region.kind == :atomic
+          @look_regions[region.data] = i if region.kind == :lookaround
+        end
+      end
+
+      # The blocks at whose beginnings the memo locations are, as the keys of
+      # a hash, whether they are memoized or not: the merges, but those from
+      # which the matching cannot fail and the heads of the repetitions whose
+      # bounds are the same, each at the block where the matching from it
+      # goes on first.
+      def places
+        @places ||= begin
+          incoming = Array.new(@ir.blocks.size, 0)
+          @ir.blocks.each { |block| ways_out(block.term).each { incoming[it] += 1 } }
+          sure = {}
+          @ir.blocks.each_index.with_object({}) do |i, places|
+            next unless incoming[i] >= 2 && !sure_to_match?(i, sure) && !fixed_head?(@ir.blocks[i].term)
+
+            places[@ir.through(i)] = true
+          end
+        end
       end
 
       # The dependencies of each memo location (`[kind, index, radix]`), its
       # lookaround (or `nil`), and whether its record has the groups set, by
-      # its block: none in a pattern with an absence operator.
+      # its block (of `places`): none in a pattern with an absence operator.
       def locations
         return {} if @ir.num_shortest_matches.positive? || reads_levels?
 
         reads = groups_read
-        result = {}
-        @ir.blocks.each_with_index do |block, i|
-          term = block.term
-          next unless choice?(term)
-
+        places.each_key.with_object({}) do |i, result|
+          term = @ir.blocks[i].term
           head = term[0] == :repeat ? term[1] : nil
-          location = location_of(block.region, head)
+          location = location_of(start_region(i), head)
           next unless location
 
-          groups = numbers_of(@ir.successors(term).map { reads[it] }.reduce(0, :|))
+          groups = numbers_of(reads[i])
           next if groups.size > MAX_GROUPS_OF_LOCATION
 
           deps = location[0]
@@ -130,14 +202,13 @@ module Naraku
           deps.concat(groups.map { [GROUP, it, 0] })
           result[i] = location
         end
-        result
       end
 
       # Whether a memo location of `locations` is in a lookbehind, where the
       # matching may reach it before the position where it began.
       def backward?(locations)
         locations.each_key.any? do |i|
-          region = @ir.blocks[i].region
+          region = start_region(i)
           found = false
           while region && !found
             r = @ir.regions[region]
@@ -150,7 +221,58 @@ module Naraku
 
       private
 
-      def choice?(term) = (term[0] == :split && term[1].size >= 2) || term[0] == :repeat
+      # The blocks that the matching goes to from a terminator, each once for
+      # each way it may take there that the keys of the block do not tell
+      # apart: the block after a call also from the return, the exit of a
+      # repetition twice from its head if it has an upper bound above its
+      # lower one (the head goes to it with each number between them), and
+      # from the end of an iteration only if the repetition checks its
+      # iterations for emptiness.
+      def ways_out(term)
+        case term[0]
+        when :repeat
+          min, max, = @ir.repeats[term[1]]
+          max && max > min ? [term[3], term[4], term[4]] : [term[3], term[4]]
+        when :repeat_end then @ir.repeats[term[1]][2] ? [term[2], term[3]] : [term[2]]
+        when :call then [*@ir.successors(term), term[2]]
+        else @ir.successors(term)
+        end
+      end
+
+      # Whether a terminator is the head of a repetition whose bounds are the
+      # same, which never visits the memo table.
+      def fixed_head?(term) = term[0] == :repeat && @ir.repeats[term[1]][0] == @ir.repeats[term[1]][1]
+
+      # Whether the matching from the block `i` cannot fail: its operations
+      # never fail, and it goes to the match without a choice (`sure` holds
+      # the blocks known).
+      def sure_to_match?(i, sure)
+        return sure[i] if sure.key?(i)
+
+        # A loop of the blocks that only go to another does not match.
+        sure[i] = false
+        block = @ir.blocks[i]
+        term = block.term
+        sure[i] = block.ops.all? { SURE_OPS.include?(it[0]) } &&
+                  (term[0] == :match || (term[0] == :goto && sure_to_match?(term[1], sure)))
+      end
+
+      # The region where the block `i` begins: that of its terminator, before
+      # the operations that leave or enter an atomic group or a positive
+      # lookaround (a group adds no dependencies, and its region is not
+      # followed).
+      def start_region(i)
+        block = @ir.blocks[i]
+        block.ops.reverse_each.reduce(block.region) do |region, op|
+          case op[0]
+          when :atomic_end then @atomic_regions.fetch(op[1])
+          when :look_end then @look_regions.fetch(op[1])
+          when :atomic_begin then @ir.regions[@atomic_regions.fetch(op[1])].parent
+          when :look_begin then @ir.regions[@look_regions.fetch(op[1])].parent
+          else region
+          end
+        end
+      end
 
       # Whether the matching reads the groups at a depth of the calls: a back
       # reference or a condition with a level.

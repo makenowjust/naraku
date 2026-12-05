@@ -4,8 +4,8 @@ require_relative '../test_helper'
 
 # Checks the memo table of the matching: the matching with it from the
 # beginning of each search is the same as without it, the backtracks that
-# grow exponentially without it do not, and which programs keep it (take a
-# linear time).
+# grow exponentially without it do not, where its locations are, and which
+# programs keep it (take a linear time).
 class EngineMemoTest < Minitest::Test
   ENC = Naraku::Encoding::UTF_8
 
@@ -93,7 +93,13 @@ class EngineMemoTest < Minitest::Test
     '\A(?:\g<x>|a)*c(?<x>a|ab){0}',
     '\A(?=(?:\g<x>)*b)(?<x>a|a){0}',
     '(?<x>a|b)(?:c|d)*\g<x>\k<x>',
-    *COUNTED,
+    # Merges whose blocks begin in atomic groups and lookarounds that they
+    # leave (the joins of alternations, the exits of counted repetitions),
+    # and merges before back references.
+    '(?>a|ab)(?:c|bc)d', '\A(?:(?>a|ab)c|a)*d', '(?>(?:a|ab){0,3})(?:b|c)', '(?=a|ab)(?:a|ab)c',
+    '(?=(?:a|ab){1,3})\w', '\A(?:(?=(a|ab))\w)*c', '(?<=a|ab)(?:b|c)', '\A(?:(?!a|ab)\w)*c', '(a|ab)(?:c|bc)\1',
+    '\A(?:(a)|b)(?:c|d)*\1', '\A(?:a|ab){1,3}(?=b|c)', '\A(?:(?:a|ab)(?=c|bc))*\w*d',
+    *COUNTED
   ].freeze
 
   STRINGS = ['', 'a', 'ab', 'aa', 'abc', 'abcd', 'aab', 'aaab', 'aaaa', 'aaaac', 'aaaaab', 'xxxxz', 'xxyxz', 'abcabcd',
@@ -203,12 +209,12 @@ class EngineMemoTest < Minitest::Test
 
   # The keys of a position of a dependency on the iterations left: one for each
   # number under the lower bound, and the bits of the most iterations left.
-  # `{2,1000}` takes 2 + 10 keys in its iteration and 10 at its head (with
-  # the optimizations, the first two iterations take a key each, and the
-  # rest is `{0,998}`).
+  # `{2,1000}` takes 2 + 10 keys at the join of its iteration, 10 at its
+  # head and one at its exit (with the optimizations, the joins of the first
+  # two iterations take a key each, and the rest is `{0,998}`).
   def test_keys_of_the_iterations_left
     VARIANTS.each_value do |optimize|
-      { 22 => true, 21 => false }.each do |max, expected|
+      { 23 => true, 22 => false }.each do |max, expected|
         parser = Naraku::Parser.new(ENC, '\A(?:a|ab){2,1000}c'.b)
         program = Naraku::Compiler.compile(parser, parser.parse, ENC, optimize:, max_linear_memo_keys_per_char: max)
         assert_equal expected, program.linear_time?, "at most #{max} keys"
@@ -217,7 +223,7 @@ class EngineMemoTest < Minitest::Test
   end
 
   # Counted repetitions one after another, whose locations took a key for each
-  # number of the iterations: 492 keys of a position, now 72.
+  # number of the iterations: 492 keys of a position, now 78.
   def test_linear_time_with_counted_repetitions
     source = "#{'(?:a|ab){0,40}(?:b|ba){0,40}' * 3}c"
     VARIANTS.each_value do |optimize|
@@ -232,17 +238,75 @@ class EngineMemoTest < Minitest::Test
   # iterations below the upper bound, as a dependency on the number of the
   # iterations is: the table takes fewer bits for them, but the matching
   # without it may reach a key with each. `{0,1000}` has a location at its
-  # head, and one in its iteration without the optimizations (which make
-  # `a|a` a set); with them, the first two iterations of `{2,1000}` are
-  # locations without dependencies, and the rest is `{0,998}`. Each `{0,40}`
-  # takes 40 keys at its two locations.
+  # head and one at its exit, and one at the join of its iteration without
+  # the optimizations (which make `a|a` a set); with them, the joins of the
+  # first two iterations of `{2,1000}` are locations without dependencies,
+  # and the rest is `{0,998}`. Each `{0,40}` takes 40 keys at its head and
+  # at its join, and one at its exit.
   def test_keys_of_the_countdown
     {
-      '\A(?:a|a){0,1000}b' => [1000, 2000], '\A(?:a|ab){2,1000}c' => [1998, 2000],
-      "#{'(?:a|ab){0,40}(?:b|ba){0,40}' * 3}c" => [480, 480]
+      '\A(?:a|a){0,1000}b' => [1001, 2001], '\A(?:a|ab){2,1000}c' => [1999, 2001],
+      "#{'(?:a|ab){0,40}(?:b|ba){0,40}' * 3}c" => [486, 486]
     }.each do |source, keys|
       VARIANTS.each_value.zip(keys) do |optimize, expected|
         assert_equal expected, Naraku::Regexp.new(source.b, ENC, optimize:).program.memo_countdown_keys, source
+      end
+    end
+  end
+
+  # The memo locations are where the ways of the matching meet, by the
+  # instructions there (with the optimizations, and without them): the joins
+  # of the alternations, but those from which the matching cannot fail; the
+  # heads of the loops, at their instructions, with the joins that only go to
+  # them; and the exits of the counted repetitions with an upper bound above
+  # the lower one, or whose iterations may be empty. Not the choices of the
+  # alternations, nor the heads of the repetitions with the same bounds.
+  MERGES = {
+    '\A(?:ab|cd)e' => [%i[memo], %i[memo]],
+    '\A(?:ab|cd)' => [[], []],
+    'ab|cd' => [[], []],
+    '\A(?:ab|cd)(?:ef|gh)i' => [%i[memo memo], %i[memo memo]],
+    '(?>ab|a)c' => [%i[memo], %i[memo]],
+    '(?=ab|a)c' => [%i[memo], %i[memo]],
+    '(?!ab|a)c' => [%i[memo], %i[memo]],
+    '\A(?:ab|cd)*e' => [%i[loop_peek], %i[repeat_greedy memo]],
+    '\A(?:ab|cd)*?e' => [%i[memo], %i[repeat_lazy memo]],
+    '\A(?:ab|cd)+e' => [%i[loop_peek], %i[repeat_greedy memo]],
+    '\A(?:ab|cd)[a-z]*e' => [%i[loop_set], %i[repeat_greedy]],
+    '\A(?:a|ab)?b' => [%i[memo], %i[repeat_greedy memo memo]],
+    '\A(?:ab|cd){0,7}e' => [%i[repeat_greedy memo memo], %i[repeat_greedy memo memo]],
+    '\A(?:ab|cd){3}e' => [%i[memo memo memo], %i[memo]],
+    '\A(?:(?:ab|cd)?)*e' => [%i[repeat_greedy memo memo], %i[repeat_greedy repeat_greedy memo memo memo]],
+  }.freeze
+
+  def test_memo_locations_at_merges
+    MERGES.each do |source, expected|
+      VARIANTS.each_value.zip(expected) do |optimize, names|
+        assert_equal names, location_insns(source, optimize), "#{source} (optimize: #{optimize})"
+      end
+    end
+  end
+
+  # With the memo table, the matchings of the patterns whose backtracks grow
+  # exponentially without it visit the memo locations as many times as the
+  # length of the string, up to a factor: on twice the length, at most twice
+  # the visits beyond those of the half.
+  LINEAR_VISITS = [
+    '\A(?:a|a)*b', '\A(?:a|aa)*b', '\A(?:a*)*b', '\A(?:(?:a|a)*)*b', '\A(?:a|a){0,1000}b', '\A(?:a|a){2,1000}b',
+    '\A(?:(?>a|a)(?:a|a))*b', '\A(?=(?:a|a)*b)', '\A(?:a|a)*[ab]*c', '\A(?:aa|a)*[ab]*c'
+  ].freeze
+
+  def test_linear_visits
+    LINEAR_VISITS.each do |source|
+      VARIANTS.each_value do |optimize|
+        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        assert_predicate regexp, :linear_time?, source
+        visits = [20, 40, 80].map do |n|
+          assert_equal :no_match, search(regexp, 'a' * n, :always), source
+          regexp.program(ENC).memo_visits
+        end
+        assert_predicate visits[0], :positive?, source
+        assert_operator visits[2] - visits[1], :<=, 2 * (visits[1] - visits[0]), "#{source}: #{visits}"
       end
     end
   end
@@ -281,11 +345,22 @@ class EngineMemoTest < Minitest::Test
   private
 
   # The memo locations of the program of `source` (see `Lowering#memo`).
-  def memo_locations(source, optimize)
+  def memo_locations(source, optimize) = lower(source, optimize)[-3][0]
+
+  # The names of the instructions of the memo locations of the program of
+  # `source`, in their order.
+  def location_insns(source, optimize)
+    args = lower(source, optimize)
+    insns = args[1].each_slice(4).to_a
+    args[-3][0].each_slice(5).map { Naraku::Program::INSNS[insns[it[0]][0]][0].to_sym }
+  end
+
+  # The arguments of `Naraku::Program.new` for `source`.
+  def lower(source, optimize)
     parser = Naraku::Parser.new(ENC, source.b)
     tree = parser.parse
     ir = Naraku::Compiler.new(parser, ENC, optimize:).build(tree)
-    Naraku::Compiler::Lowering.new(ir, optimize:).lower(ENC)[-3][0]
+    Naraku::Compiler::Lowering.new(ir, optimize:).lower(ENC)
   end
 
   # The ranges and the captures of the successive matches of `string`, by

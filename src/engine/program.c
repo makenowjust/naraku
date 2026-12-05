@@ -476,15 +476,16 @@ static bool program_valid(const ink_program_t* prog) {
   return true;
 }
 
-// Whether the memo locations of `prog` are valid: each is an instruction
-// that pushes a choice, at most one location for each, its dependencies are
-// in the dependencies of the program, on the repetitions of the program
-// (those that check their iterations for the dependencies on emptiness; at
-// most one dependency on the iterations left, of a repetition whose upper
-// bound is above its lower bound, with the keys of the numbers under the
-// lower bound or none, at a location out of the atomic groups and the
-// lookarounds, without groups), on its atomic groups and on its groups (at
-// most `INK_MEMO_MAX_GROUPS`), its end of a lookaround is LOOK_END or
+// Whether the memo locations of `prog` are valid: each is MEMO or the head of
+// a loop that visits the memo table (LOOP_SET, LOOP_PEEK, REPEAT_GREEDY or
+// REPEAT_LAZY), at most one location for each, its dependencies are in the
+// dependencies of the program, on the repetitions of the program (those that
+// check their iterations for the dependencies on emptiness; at most one
+// dependency on the iterations left, of a repetition whose upper bound is
+// above its lower bound, with the keys of the numbers under the lower bound
+// or none, at a location out of the atomic groups and the lookarounds,
+// without groups), on its atomic groups and on its groups (at most
+// `INK_MEMO_MAX_GROUPS`), its end of a lookaround is LOOK_END or
 // NEG_LOOK_END (LOOK_END if the groups set are recorded), and the number of
 // the keys of all the locations is at most `INK_MEMO_MAX_KEYS`. Sets
 // `memo_of_pc`, the first key, the bits of the values and the number of the
@@ -507,8 +508,7 @@ static bool memo_locations_valid(ink_program_t* prog) {
     }
     uint32_t op = prog->insns[loc->pc].op;
     if (
-      op != INK_OP_PUSH && op != INK_OP_SPLIT_PEEK && op != INK_OP_LOOP_PEEK && op != INK_OP_LOOP_SET &&
-      op != INK_OP_REPEAT_GREEDY &&
+      op != INK_OP_MEMO && op != INK_OP_LOOP_PEEK && op != INK_OP_LOOP_SET && op != INK_OP_REPEAT_GREEDY &&
       op != INK_OP_REPEAT_LAZY
     ) {
       return false;

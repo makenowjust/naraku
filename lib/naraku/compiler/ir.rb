@@ -138,6 +138,17 @@ module Naraku
         end
       end
 
+      # The block where the matching from `block` goes on first: past the
+      # blocks that only go to another.
+      def through(block)
+        seen = {}
+        while @blocks[block].ops.empty? && @blocks[block].term[0] == :goto && !seen[block]
+          seen[block] = true
+          block = @blocks[block].term[1]
+        end
+        block
+      end
+
       def terminate(block, term)
         raise ArgumentError, "the block #{block} is terminated" if @blocks[block].term
 
