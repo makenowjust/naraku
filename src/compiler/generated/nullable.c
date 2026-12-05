@@ -77,6 +77,9 @@ ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_nullable_t* self, ink_
       case NK_NODE_TYPE_LITERAL:
         nullable->items[i] = node.buf_length == 0;
         break;
+      case NK_NODE_TYPE_CHAR_CLASS:
+        nullable->items[i] = node.has_empty_string;
+        break;
       case NK_NODE_TYPE_KEEP:
       case NK_NODE_TYPE_ASSERTION:
       case NK_NODE_TYPE_ABSENCE:

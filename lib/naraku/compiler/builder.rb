@@ -166,17 +166,19 @@ module Naraku
         when :char_name then @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], mode, string_escapes)
         when :range then @char_sets.range(expr, mode, string_escapes)
         when :complement then check_item_names(expr[:child], mode, class_sets, string_escapes)
-        when :union, :intersection, :difference, :symmetric_difference
+        when :string, :union, :intersection, :difference, :symmetric_difference
           expr[:children].each { check_item_names(it, mode, class_sets, string_escapes) }
         end
       end
 
-      # The sets under `(*class_sets)`, made in the order of the pattern (a
-      # complement of a set that may have a sequence is an error).
+      # The sets under `(*class_sets)`, made in the order of the pattern, and
+      # the complements of the other classes checked (a complement of a set
+      # that may have a sequence or a string is an error).
       def collect_class_sets(node)
         return if node.nil?
 
         @class_sets[node] = class_set(node) if node[:class_sets] && CLASS_SET_NODES.include?(node[:type])
+        @char_sets.check_complements(node) unless node[:class_sets]
         %i[child yes_child no_child].each { collect_class_sets(node[it]) }
         node[:children]&.each { collect_class_sets(it) }
       end
@@ -276,16 +278,18 @@ module Naraku
         node.merge(type: :literal, buf: codes.map { @enc.encode(it) }.join.b)
       end
 
+      # A set without `(*class_sets)` reads one character, then the sequences
+      # of characters it also reads, the shorter first (the empty string
+      # first): under `i`, those of the case foldings, and the strings of a
+      # class under `(*string_escapes)`. It is not atomic.
       def build_char_set(node, block)
         return build_class_set(node, block) if node[:class_sets]
-        return read_set(block, @char_sets.of_node(node)) unless node[:is_ignore_case]
 
-        ranges, sequences = @char_sets.ignore_case(node)
+        ranges, sequences =
+          node[:is_ignore_case] ? @char_sets.ignore_case(node) : [@char_sets.of_node(node), @char_sets.strings(node)]
         return read_set(block, ranges) if sequences.empty?
 
-        branches = [->(b) { read_set(b, ranges) }]
-        sequences.each { branches.concat(sequence_branches(node, it)) }
-        alt(block, branches)
+        read_sequences(node, block, ranges, sequences, shorter_first: true)
       end
 
       # The ways to read two characters or more whose case foldings, joined,
@@ -307,19 +311,30 @@ module Naraku
       end
 
       # A set under `(*class_sets)` reads a sequence of characters of the set,
-      # the longer first, then a character. It is not atomic.
+      # the longer first, then a character, then the empty string. It is not
+      # atomic.
       def build_class_set(node, block)
         set = @class_sets.fetch(node)
         return read_set(block, set.singles) if set.sequences.empty?
 
-        branches =
-          if node[:is_ignore_case]
-            set.sequences.flat_map { sequence_branches(node, it) }
-          else
-            trie_branches(trie(set.sequences))
-          end
-        branches << ->(b) { read_set(b, set.singles) }
-        alt(block, branches)
+        read_sequences(node, block, set.singles, set.sequences, shorter_first: false)
+      end
+
+      # Reads one of the characters `ranges`, or one of `sequences` (in their
+      # order, the empty string among them): with `shorter_first`, the
+      # character first, then the shorter sequences first, the empty string
+      # first of them; otherwise the longer sequences first, then the
+      # character, then the empty string. Without `i`, the sequences are read
+      # as they are, by a trie; under `i`, by their case foldings.
+      def read_sequences(node, block, ranges, sequences, shorter_first:)
+        nonempty = sequences.reject(&:empty?)
+        others = node[:is_ignore_case] ? nonempty.flat_map { sequence_branches(node, it) } : trie_branches(trie(nonempty), shorter_first:)
+        set = ranges.empty? ? [] : [->(b) { read_set(b, ranges) }]
+        empty = nonempty.size < sequences.size ? [->(b) { b }] : []
+        branches = shorter_first ? set + empty + others : others + set + empty
+        return read_set(block, CodeRanges::EMPTY) if branches.empty?
+
+        branches.size == 1 ? branches[0].call(block) : alt(block, branches)
       end
 
       # The sequences (arrays of codes) as a trie of what is read: their
@@ -337,9 +352,10 @@ module Naraku
 
       # The ways on from a node of a trie: each reads the units to the next
       # node where the trie branches or a sequence ends, then goes on from it,
-      # and the sequence that ends there last (the longer first). The ways
-      # from a node read different units, so at most one of them can match.
-      def trie_branches(node)
+      # and the sequence that ends there last (the longer first), or first
+      # with `shorter_first`. The ways from a node read different units, so
+      # at most one of them can match.
+      def trie_branches(node, shorter_first: false)
         node[:children].map do |unit, child|
           path = [unit]
           while child[:children].size == 1 && !child[:terminal]
@@ -349,8 +365,8 @@ module Naraku
           bytes = @dir == :forward ? path.pack('C*') : path.reverse.join
           lambda do |b|
             read_str(b, bytes)
-            rest = trie_branches(child)
-            rest << ->(x) { x } if child[:terminal]
+            rest = trie_branches(child, shorter_first:)
+            rest.insert(shorter_first ? 0 : rest.size, ->(x) { x }) if child[:terminal]
             rest.size == 1 ? rest[0].call(b) : alt(b, rest)
           end
         end

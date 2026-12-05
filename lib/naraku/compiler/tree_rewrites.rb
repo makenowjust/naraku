@@ -28,7 +28,8 @@ module Naraku
       end
 
       # The set of the characters that a node reads, if it reads one
-      # character of a set as it is (not a sequence), or `nil`.
+      # character of a set as it is (not a sequence, nor a string of a class),
+      # or `nil`.
       def one_char_set(node)
         node = node[:child] while node && node[:type] == :group
         case node&.dig(:type)
@@ -39,7 +40,10 @@ module Naraku
           status == :valid && len == node[:buf].bytesize ? [[code, code]] : nil
         when :dot then node[:allows_newline] ? [[0, MAX_CODE]] : [[0, NEWLINE - 1], [NEWLINE + 1, MAX_CODE]]
         when :char_type then @char_sets.of_node(node)
-        when :char_prop, :char_class then node[:class_sets] || node[:is_ignore_case] ? nil : @char_sets.of_node(node)
+        when :char_prop, :char_class
+          return nil if node[:class_sets] || node[:is_ignore_case] || !@char_sets.strings(node).empty?
+
+          @char_sets.of_node(node)
         end
       end
 

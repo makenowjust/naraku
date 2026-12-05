@@ -492,6 +492,7 @@ static void tree_from_ruby(ink_compiler_t* compiler, VALUE nodes_ary, ink_tree_t
       .lower_bound = code_from_ruby(member(node, "lower_bound")),
       .capture_num = code_from_ruby(member(node, "capture_num")),
       .capture_nums = codes_from_ruby(compiler, member(node, "capture_nums")),
+      .has_empty_string = RTEST(member(node, "has_empty_string")),
     };
     check(compiler, ink_tree_node_array_push(compiler, nodes, item));
   }

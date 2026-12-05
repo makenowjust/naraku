@@ -328,6 +328,9 @@ typedef struct {
   uint32_t capture_num;
   // The groups that a back reference reads.
   ink_u32_array_t* capture_nums;
+  // Whether the set of a character class has the empty string (`\q{}`
+  // under `(*string_escapes)`).
+  bool has_empty_string;
 } ink_tree_node_t;
 
 /**
@@ -1283,10 +1286,11 @@ typedef struct {
  * keys), and the operations work on the keys. Without `i`, the key of a
  * character or a sequence is itself.
  *
- * The set reads a character (`singles`), or a sequence of two or more
- * characters whose key is one of `sequences`. A complement of a set that
- * may have a sequence is an error of the pattern, at the span of the
- * complement.
+ * The set reads a character (`singles`), a sequence of two or more
+ * characters, or the empty string (`\q{}` under `(*string_escapes)`),
+ * whose key is one of `sequences`. A complement of a set that may have a
+ * sequence, or the empty string, is an error of the pattern, at the span
+ * of the complement.
  *
  * The set is made from the parts of its expression (`Reader` reads them
  * from the tree of the parser); the set operations on them are translated
@@ -1296,7 +1300,8 @@ typedef struct {
   // The characters the set reads, as code ranges.
   ink_code_range_array_t* singles;
   // The keys of two codes or more of the sequences the set reads, the
-  // longer first.
+  // longer first, then the key of the empty string (no codes) if the set
+  // has it.
   ink_u32_array_array_t* sequences;
   ink_class_set_node_array_t* nodes;
   ink_class_set_key_array_t* keys;
@@ -1349,9 +1354,9 @@ typedef struct {
 
 /**
  * Whether a node may match the empty string, taking every way the
- * matching may go (an assertion, `\K` and `(?~X)` may; a back reference
- * and a call may if the group may). It is translated to C
- * (tools/lib/kikyo/README.md).
+ * matching may go (an assertion, `\K` and `(?~X)` may, and a class whose
+ * set has the empty string; a back reference and a call may if the group
+ * may). It is translated to C (tools/lib/kikyo/README.md).
  */
 typedef struct {
   ink_tree_t* tree;

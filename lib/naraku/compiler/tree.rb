@@ -23,7 +23,10 @@ module Naraku
         # the whole pattern).
         :capture_num, #: u32
         # The groups that a back reference reads.
-        :capture_nums #: Array[u32]
+        :capture_nums, #: Array[u32]
+        # Whether the set of a character class has the empty string (`\q{}`
+        # under `(*string_escapes)`).
+        :has_empty_string #: bool
       )
 
       # The nodes, in pre-order: the root is the first.
@@ -77,7 +80,25 @@ module Naraku
           else 0
           end
         Node.new(node[:type], 0, node[:type] == :literal ? node[:buf].bytesize : 0, node[:min] || 0, capture_num,
-                 node[:type] == :back_ref ? node[:resolved_capture_nums] : [])
+                 node[:type] == :back_ref ? node[:resolved_capture_nums] : [],
+                 node[:type] == :char_class && empty_string_in?(node[:expr]))
+      end
+
+      # Whether the set of the expression of a class has the empty string,
+      # after the set operations. A complement has characters only.
+      #
+      # @rbs skip
+      def self.empty_string_in?(expr)
+        case expr[:type]
+        when :string then expr[:children].empty?
+        when :union then expr[:children].any? { empty_string_in?(it) }
+        when :intersection then expr[:children].all? { empty_string_in?(it) }
+        when :difference
+          first, *rest = expr[:children]
+          empty_string_in?(first) && rest.none? { empty_string_in?(it) }
+        when :symmetric_difference then expr[:children].count { empty_string_in?(it) }.odd?
+        else false
+        end
       end
     end
   end

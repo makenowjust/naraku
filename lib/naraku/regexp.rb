@@ -217,10 +217,13 @@ module Naraku
 
     # Whether the pattern compiles for US-ASCII, reading ASCII only: the
     # characters, the ranges and the strings it writes, and the characters of
-    # its names.
+    # its names. It is compiled only if it reads ASCII only (a string of a
+    # class out of ASCII does not encode in US-ASCII).
     def compiles_for_ascii?
+      return false unless ascii_only?(@tree)
+
       compile(Encoding::US_ASCII)
-      ascii_only?(@tree)
+      true
     rescue ParseError, Compiler::PatternError
       false
     end

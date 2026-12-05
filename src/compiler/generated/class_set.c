@@ -79,15 +79,16 @@ static int ink_class_set_evaluate_block(const void* left, const void* right, voi
 
 /**
  * Checks the complements, and makes the characters and the sequences of
- * the set. The keys of two codes or more are the keys that a sequence
- * may have and the set may have: those of the strings written in the
- * set, and, under the full case folding, those of the characters whose
- * case folding is two codes or more.
+ * the set. The keys of two codes or more, and the key of the empty
+ * string, are the keys that a sequence may have and the set may have:
+ * those of the strings written in the set, and, under the full case
+ * folding, those of the characters whose case folding is two codes or
+ * more. A key of one code is of a character.
  *
  * A complement of a set that has a sequence of characters (a string
  * written in it, or, under `i`, a sequence whose case folding is the
- * case folding of a character of it, as `ss` of `ß`) is an error of the
- * pattern, at the first such complement.
+ * case folding of a character of it, as `ss` of `ß`), or the empty
+ * string, is an error of the pattern, at the first such complement.
  */
 static nk_error_t ink_class_set_evaluate(ink_compiler_t* compiler, ink_class_set_t* self) {
   nk_error_t err;
@@ -104,7 +105,7 @@ static nk_error_t ink_class_set_evaluate(ink_compiler_t* compiler, ink_class_set
   size_t error_at = self->nodes->len;
   for (size_t k = 0; k < self->keys->len; k++) {
     ink_class_set_key_t key = self->keys->items[k];
-    if (key.codes->len < 2) {
+    if (key.codes->len == 1) {
       continue;
     }
     ink_class_set_mark_members(self, k, members);
@@ -136,7 +137,8 @@ static nk_error_t ink_class_set_evaluate(ink_compiler_t* compiler, ink_class_set
   if (err != NK_SUCCESS) {
     return err;
   }
-  // The longer first, and in their order for the same length.
+  // The longer first, and in their order for the same length (the empty
+  // string last).
   ink_class_set_evaluate_block_context_t context = {.self = self};
   err = ink_usize_array_sort(compiler, found, ink_class_set_evaluate_block, &context);
   if (err != NK_SUCCESS) {

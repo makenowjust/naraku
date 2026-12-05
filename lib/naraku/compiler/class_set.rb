@@ -13,10 +13,11 @@ module Naraku
     # keys), and the operations work on the keys. Without `i`, the key of a
     # character or a sequence is itself.
     #
-    # The set reads a character (`singles`), or a sequence of two or more
-    # characters whose key is one of `sequences`. A complement of a set that
-    # may have a sequence is an error of the pattern, at the span of the
-    # complement.
+    # The set reads a character (`singles`), a sequence of two or more
+    # characters, or the empty string (`\q{}` under `(*string_escapes)`),
+    # whose key is one of `sequences`. A complement of a set that may have a
+    # sequence, or the empty string, is an error of the pattern, at the span
+    # of the complement.
     #
     # The set is made from the parts of its expression (`Reader` reads them
     # from the tree of the parser); the set operations on them are translated
@@ -63,7 +64,8 @@ module Naraku
       attr_reader :singles #: Array[code_range]
 
       # The keys of two codes or more of the sequences the set reads, the
-      # longer first.
+      # longer first, then the key of the empty string (no codes) if the set
+      # has it.
       attr_reader :sequences #: Array[Array[u32]]
 
       # The set of a node (a character class, or a property out of a class).
@@ -94,15 +96,16 @@ module Naraku
       private
 
       # Checks the complements, and makes the characters and the sequences of
-      # the set. The keys of two codes or more are the keys that a sequence
-      # may have and the set may have: those of the strings written in the
-      # set, and, under the full case folding, those of the characters whose
-      # case folding is two codes or more.
+      # the set. The keys of two codes or more, and the key of the empty
+      # string, are the keys that a sequence may have and the set may have:
+      # those of the strings written in the set, and, under the full case
+      # folding, those of the characters whose case folding is two codes or
+      # more. A key of one code is of a character.
       #
       # A complement of a set that has a sequence of characters (a string
       # written in it, or, under `i`, a sequence whose case folding is the
-      # case folding of a character of it, as `ss` of `ß`) is an error of the
-      # pattern, at the first such complement.
+      # case folding of a character of it, as `ss` of `ß`), or the empty
+      # string, is an error of the pattern, at the first such complement.
       #
       #: () -> void
       def evaluate
@@ -110,7 +113,7 @@ module Naraku
         found = [] #: Array[usize]
         error_at = @nodes.size
         @keys.each_with_index do |key, k|
-          next if key.codes.size < 2
+          next if key.codes.size == 1
 
           mark_members(k, members)
           found << k if members[0]
@@ -126,7 +129,8 @@ module Naraku
         end
 
         @singles = singles_of_nodes
-        # The longer first, and in their order for the same length.
+        # The longer first, and in their order for the same length (the empty
+        # string last).
         found.sort_by! { |k| [-@keys[k].codes.size, k] }
         found.each { @sequences << @keys[it].codes }
       end
@@ -308,10 +312,21 @@ module Naraku
           when :char_name
             kind, codes = @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], @mode, @string_escapes)
             kind == :char ? ranges([[codes[0], codes[0]]]) : strings([codes])
+          when :string then strings([string_codes(expr)])
           when :complement then complement_of(expr) { item(expr[:child]) }
           when :union, :intersection, :difference, :symmetric_difference
             operation(expr[:type], 0, 0) { expr[:children].each { item(it) } }
           else raise NotImplementedError, "class item #{expr[:type]}"
+          end
+        end
+
+        # The codes of a string item, a name in it giving all the characters it
+        # names.
+        def string_codes(expr)
+          expr[:children].flat_map do |child|
+            next [child[:code]] if child[:type] == :code
+
+            @names.char_name(child[:name], child[:name_offset], child[:name_length], @mode, @string_escapes)[1]
           end
         end
 
@@ -355,8 +370,9 @@ module Naraku
           @ignore_case ? codes.flat_map { @folds.fold(it, @case_fold, @mode) } : codes
         end
 
-        # The characters whose key is `k`.
+        # The characters whose key is `k` (none for the empty string).
         def chars_of(k)
+          return [] if k.empty?
           return k.size == 1 ? [k[0]] : [] unless @ignore_case
 
           @folds.folding_to(k, @case_fold, @mode)

@@ -3,9 +3,9 @@
 module Naraku
   class Compiler
     # Whether a node may match the empty string, taking every way the
-    # matching may go (an assertion, `\K` and `(?~X)` may; a back reference
-    # and a call may if the group may). It is translated to C
-    # (tools/lib/kikyo/README.md).
+    # matching may go (an assertion, `\K` and `(?~X)` may, and a class whose
+    # set has the empty string; a back reference and a call may if the group
+    # may). It is translated to C (tools/lib/kikyo/README.md).
     class Nullable # :nodoc:
       # @rbs @tree: Tree
       # @rbs @groups: Array[bool]
@@ -57,6 +57,7 @@ module Naraku
           nullable[i] =
             case node.type
             when :literal then node.buf_length.zero?
+            when :char_class then node.has_empty_string
             when :keep, :assertion, :absence then true
             when :back_ref then node.capture_nums.any? { @groups[it] }
             when :call then @groups[node.capture_num]

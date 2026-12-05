@@ -341,7 +341,7 @@ class TranslatedCompilerTest < Minitest::Test
 
   def random_keys(random)
     Array.new(random.rand(5)) do
-      codes = Array.new(random.rand(1..3)) { random.rand(0x60) }
+      codes = Array.new(random.rand(0..3)) { random.rand(0x60) }
       Naraku::Compiler::ClassSet::Key.new(codes, Array.new(random.rand(3)) { random.rand(0x60) }.uniq.sort)
     end
   end

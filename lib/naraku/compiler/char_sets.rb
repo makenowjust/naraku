@@ -56,7 +56,8 @@ module Naraku
       end
 
       # The set of a node that reads one character, without `i` (or a
-      # character type, which does not fold) and `(*class_sets)`.
+      # character type, which does not fold) and `(*class_sets)`: the
+      # characters it reads (a class also reads its strings, `strings`).
       def of_node(node)
         mode = node[:charset_mode]
         case node[:type]
@@ -70,10 +71,29 @@ module Naraku
         end
       end
 
+      # The strings of a character class without `(*class_sets)`, as arrays of
+      # codes, the shorter first: those written in it (under
+      # `(*string_escapes)`) that the set operations leave, none in a
+      # complement. The set operations take a string as an element, as a
+      # character (`[\q{ab|c}&&\q{ab}]` has `ab`).
+      def strings(node) = by_length(written_strings(node))
+
+      # Checks the complements of a class without `(*class_sets)`: a
+      # complement of a set that has a string is an error of the pattern, at
+      # the span of the complement (the first, from the outermost). It is
+      # decided on the characters and the strings as written, after the set
+      # operations, before the case folding widens the set (`[^ß]` under `i`
+      # has no string).
+      def check_complements(node)
+        return unless node[:type] == :char_class && node[:string_escapes]
+
+        check_complements_in(node[:expr], node[:charset_mode])
+      end
+
       # The set of a node that reads one character under `i` (a property or a
       # character class, without `(*class_sets)`): the characters it reads,
-      # and the case foldings of the sequences of two characters or more it
-      # also reads, the shortest first.
+      # and the case foldings of the sequences it also reads (of two
+      # characters or more, or the empty string), the shortest first.
       #
       # - The set operations work on the characters as written, and the case
       #   folding widens the result once, at the outermost class. A complement
@@ -88,6 +108,9 @@ module Naraku
       #   (`ß` to `ss`) makes the set read the sequences of the same case
       #   folding (`ss`, `SS`, ...), out of a complement. A character whose
       #   case folding is that of a sequence is read as one character.
+      # - A string of the set (under `(*string_escapes)`) makes it read the
+      #   characters and the sequences of the same case folding (`\q{ss}`
+      #   reads `ß`, `ẞ` and `SS`).
       def ignore_case(node)
         mode = node[:charset_mode]
         case_fold = node[:case_fold]
@@ -96,8 +119,9 @@ module Naraku
         widened = widen(written, of_expr(expr, mode, node[:string_escapes], ascii_items: false), case_fold, mode)
         return [CodeRanges.complement(widened), []] if complement
 
-        sequences = sequences(written, case_fold, mode)
-        singles = sequences.flat_map { @folds.folding_to(it, case_fold, mode) }
+        folded_strings = written_strings(node).map { |codes| codes.flat_map { @folds.fold(it, case_fold, mode) } }
+        sequences = by_length(folded_strings + sequences(written, case_fold, mode))
+        singles = sequences.flat_map { it.empty? ? [] : @folds.folding_to(it, case_fold, mode) }
         [CodeRanges.union(widened, singles.map { [it, it] }), sequences]
       end
 
@@ -136,15 +160,67 @@ module Naraku
         CodeRanges.union(written, added)
       end
 
-      # The case foldings of two codes or more of the characters of `written`,
-      # the shortest first.
+      # The case foldings of two codes or more of the characters of `written`.
       def sequences(written, case_fold, mode)
         return [] if case_fold.simple?
 
-        folded = @folds.multi_folds(case_fold, mode).filter_map do |code, codes|
+        @folds.multi_folds(case_fold, mode).filter_map do |code, codes|
           codes if CodeRanges.include?(written, code)
         end
-        folded.uniq.each_with_index.sort_by { |codes, i| [codes.size, i] }.map(&:first)
+      end
+
+      # The sequences (arrays of codes) without the repeated ones, the shorter
+      # first, and in their order for the same length.
+      def by_length(sequences) = sequences.uniq.each_with_index.sort_by { |codes, i| [codes.size, i] }.map(&:first)
+
+      # The strings of a class without `(*class_sets)` that the set operations
+      # leave, as arrays of codes, in the order they are written.
+      def written_strings(node)
+        return [] unless node[:type] == :char_class && node[:string_escapes]
+
+        complement, expr = outermost(node)
+        complement ? [] : strings_of(expr, node[:charset_mode])
+      end
+
+      # The strings of an expression of a class (under `(*string_escapes)`),
+      # after the set operations: a string item, or a named character
+      # sequence. A complement has characters only.
+      def strings_of(expr, mode)
+        case expr[:type]
+        when :string, :char_name
+          codes = string_codes(expr, mode)
+          codes ? [codes] : []
+        when :union then expr[:children].flat_map { strings_of(it, mode) }.uniq
+        when :intersection
+          first, *rest = expr[:children].map { strings_of(it, mode) }
+          first.select { |codes| rest.all? { it.include?(codes) } }
+        else []
+        end
+      end
+
+      # The codes of a string item, or of `\N{...}` that names a named
+      # character sequence (`nil` for a character).
+      def string_codes(expr, mode)
+        if expr[:type] == :char_name
+          kind, codes = @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], mode, true)
+          return kind == :sequence ? codes : nil
+        end
+
+        expr[:children].flat_map do |child|
+          next [child[:code]] if child[:type] == :code
+
+          @names.char_name(child[:name], child[:name_offset], child[:name_length], mode, true)[1]
+        end
+      end
+
+      def check_complements_in(expr, mode)
+        case expr[:type]
+        when :complement
+          strings = strings_of(expr[:child], mode)
+          @errors.raise_at(ErrorCode::COMPLEMENT_OF_STRINGS, expr[:span_offset], expr[:span_length]) unless strings.empty?
+          check_complements_in(expr[:child], mode)
+        when :union, :intersection then expr[:children].each { check_complements_in(it, mode) }
+        end
       end
 
       # The characters of the expression of a class (`string_escapes` of the
@@ -168,10 +244,10 @@ module Naraku
           ranges = prop(number, mode)
           expr[:is_positive] ? ranges : CodeRanges.complement(ranges)
         when :char_name
+          # A named character sequence is a string.
           kind, codes = @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], mode, string_escapes)
-          raise NotImplementedError, 'named character sequences in a class' if kind == :sequence
-
-          [[codes[0], codes[0]]]
+          kind == :char ? [[codes[0], codes[0]]] : CodeRanges::EMPTY
+        when :string then CodeRanges::EMPTY
         when :union
           expr[:children].map { of_expr(it, mode, string_escapes, ascii_items:) }
                          .reduce(CodeRanges::EMPTY) { |a, b| CodeRanges.union(a, b) }
