@@ -57,6 +57,7 @@ bundle exec rake generate
 ## Test
 
 ```sh
+bundle exec rake data         # once, before the tests
 bundle exec rake test         # test:c and test:ruby
 ```
 
