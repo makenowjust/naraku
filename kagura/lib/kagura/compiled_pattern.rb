@@ -3,32 +3,37 @@
 module Kagura
   # A pattern compiled for an encoding: the tree of the parser with its names
   # resolved in the encoding (see `NameResolver`), and the sets of characters
-  # of the encoding (`CharSets`, and the `ClassSet` of each node under
-  # `(*class_sets)`).
+  # of the encoding (`CharSets`, and the set of each node that reads one, in
+  # `node_sets`: a `ClassSet` under `(*class_sets)` and for a property of
+  # strings, a `CharClass` otherwise).
   #
   # A pattern whose encoding is not fixed is compiled again for the encoding of
   # each string it is matched to.
-  CompiledPattern = Data.define(:enc, :tree, :sets, :class_sets) do
+  CompiledPattern = Data.define(:enc, :tree, :sets, :node_sets) do
     # Compiles the tree of the parser `parsed` for `enc`. An error of the
     # pattern in the encoding is a `PatternError`.
     def self.compile(parsed, enc)
       tree = NameResolver.new(enc).resolve(parsed)
       sets = CharSets.new(enc)
-      class_sets = {}.compare_by_identity
-      build_class_sets(tree, sets, class_sets)
-      new(enc:, tree:, sets:, class_sets: class_sets.freeze)
+      node_sets = {}.compare_by_identity
+      build_node_sets(tree, sets, node_sets)
+      new(enc:, tree:, sets:, node_sets: node_sets.freeze)
     end
 
-    # The sets under `(*class_sets)`, made before a matching: a complement of
-    # a set that may have strings is an error of the pattern.
-    def self.build_class_sets(node, sets, class_sets)
+    # The sets of the nodes, made before a matching: a complement of a set
+    # that may have strings is an error of the pattern.
+    def self.build_node_sets(node, sets, node_sets)
       return if node.nil?
 
-      class_sets[node] = ClassSet.new(node, sets) if node[:class_sets] || node[:type] == :string_prop
-      %i[child yes_child no_child].each { build_class_sets(node[it], sets, class_sets) }
-      node[:children]&.each { build_class_sets(it, sets, class_sets) }
+      if node[:class_sets] || node[:type] == :string_prop
+        node_sets[node] = ClassSet.new(node, sets)
+      elsif %i[char_type char_prop char_class].include?(node[:type])
+        node_sets[node] = CharClass.new(node, sets)
+      end
+      %i[child yes_child no_child].each { build_node_sets(node[it], sets, node_sets) }
+      node[:children]&.each { build_node_sets(it, sets, node_sets) }
     end
-    private_class_method :build_class_sets
+    private_class_method :build_node_sets
 
     # Whether the characters the pattern reads as they are written are all of
     # ASCII: the literals, and the characters, the ranges and the strings of

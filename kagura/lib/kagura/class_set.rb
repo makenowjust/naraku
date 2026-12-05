@@ -13,11 +13,12 @@ module Kagura
   # work on the keys. Without `i`, the key of a character or a sequence is
   # itself.
   #
-  # The set reads a character, or a sequence of two or more characters whose
-  # key is in the set. The longer ones are tried first (in characters).
+  # The set reads a character, a sequence of two or more characters, or the
+  # empty string (`\q{}`), whose key is in the set. The longer sequences are
+  # tried first (in characters), then a character, then the empty string.
   #
-  # A complement of a set that may have a sequence of characters is an error
-  # of the pattern, at the span of the complement.
+  # A complement of a set that may have a sequence of characters, or the
+  # empty string, is an error of the pattern, at the span of the complement.
   class ClassSet
     def initialize(node, sets)
       @sets = sets
@@ -40,7 +41,8 @@ module Kagura
       !code.nil? && member?(@expr, key([code]), single: true)
     end
 
-    # The keys of the sequences of two or more characters the set reads.
+    # The keys of the sequences of two or more characters, and of the empty
+    # string, the set reads.
     attr_reader :sequence_keys
 
     private
@@ -58,13 +60,14 @@ module Kagura
     end
 
     # The keys of two or more codes that a sequence of characters may have
-    # and the set may have: those of the strings written in the class, and,
-    # under the full case folding, those of the characters whose case
-    # folding is two or more codes.
+    # and the set may have, and the key of the empty string (no codes):
+    # those of the strings written in the class, and, under the full case
+    # folding, those of the characters whose case folding is two or more
+    # codes. A key of one code is of a character.
     def sequence_candidates
       candidates = strings_in(@expr).map { key(it) }
       candidates.concat(@sets.multi_folds(@case_fold, @mode).values) if @ignore_case && !@case_fold.simple?
-      candidates.select { it.size >= 2 }
+      candidates.reject { it.size == 1 }
     end
 
     def strings_in(expr)
@@ -94,8 +97,8 @@ module Kagura
 
     # A complement of a set that has a sequence of characters (a string
     # written in it, or, under `i`, a sequence whose case folding is the
-    # case folding of a character of it, as `ss` of `ß`) is an error of the
-    # pattern.
+    # case folding of a character of it, as `ss` of `ß`), or the empty
+    # string, is an error of the pattern.
     def check_complements(expr)
       return check_complements(complement_of(expr.merge(is_positive: true), expr)) if negated_item?(expr)
 
@@ -111,8 +114,9 @@ module Kagura
       end
     end
 
-    # The characters whose key is `k`.
+    # The characters whose key is `k` (none for the empty string).
     def chars_of(k)
+      return [] if k.empty?
       return k.size == 1 ? [k[0]] : [] unless @ignore_case
 
       chars = @sets.unfold_exact(k, @case_fold, @mode)

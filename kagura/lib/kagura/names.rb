@@ -33,9 +33,10 @@ module Kagura
     module_function
 
     # The property of `\p{name}` at a place of the charset of `mode`:
-    # `[:char, char_prop]`, or `[:string, string_prop]` (only under
-    # `(*class_sets)`). `name` is in the encoding of the pattern.
-    def prop(enc, mode, class_sets, name)
+    # `[:char, char_prop]`, or `[:string, string_prop]` (only under both
+    # `(*string_escapes)` and `(*class_sets)`, the switches of the place).
+    # `name` is in the encoding of the pattern.
+    def prop(enc, mode, name, string_escapes:, class_sets:)
       ascii = ascii_name(enc, name) or raise Unresolved, Naraku::ErrorCode::INVALID_CHAR_PROP_NAME_IN_PATTERN
       kind, number =
         begin
@@ -47,6 +48,7 @@ module Kagura
       if kind == :char
         raise Unresolved, Naraku::ErrorCode::UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN unless char_prop_allowed?(enc, mode, number)
       else
+        raise Unresolved, Naraku::ErrorCode::STRING_ESCAPES_REQUIRED unless string_escapes
         raise Unresolved, Naraku::ErrorCode::CLASS_SETS_REQUIRED unless class_sets
         raise Unresolved, Naraku::ErrorCode::UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN unless string_prop_available?(enc, mode, number)
       end
@@ -79,11 +81,12 @@ module Kagura
 
     # The characters of `\N{name}` at a place of the charset of `mode`:
     # `[:char, [code]]`, or `[:sequence, codes]` (a named character sequence,
-    # only under `(*class_sets)`). `name` is in the encoding of the pattern.
-    def char_name(enc, mode, class_sets, name)
+    # only under `(*string_escapes)`, the switch of the place). `name` is in
+    # the encoding of the pattern.
+    def char_name(enc, mode, name, string_escapes:)
       ascii = ascii_name(enc, name) or raise Unresolved, Naraku::ErrorCode::INVALID_CHAR_NAME_IN_PATTERN
       kind, codes = char_name_lookup(enc, mode, ascii)
-      raise Unresolved, Naraku::ErrorCode::CLASS_SETS_REQUIRED if kind == :sequence && !class_sets
+      raise Unresolved, Naraku::ErrorCode::STRING_ESCAPES_REQUIRED if kind == :sequence && !string_escapes
 
       [kind, codes]
     end

@@ -38,7 +38,7 @@ class KaguraNamesTest < Minitest::Test
     assert_search [[1, 3]], '\p{Lu}+', 'aBCd'
     assert_search [[2, 4]], '\P{Lu}+', 'ABcdE'
     assert_search [[2, 4]], '[\p{^Lu}]+', 'ABcdE'
-    assert_search [[1, 9]], '(*class_sets)\p{RGI_Emoji}', "a\u{1F1EF}\u{1F1F5}"
+    assert_search [[1, 9]], '(*string_escapes)(*class_sets)\p{RGI_Emoji}', "a\u{1F1EF}\u{1F1F5}"
   end
 
   def test_unknown_prop
@@ -47,13 +47,18 @@ class KaguraNamesTest < Minitest::Test
     assert_compile_error 'invalid character property name (at span 3...7)', '\p{Ｌu}'
   end
 
-  def test_string_prop_needs_class_sets
-    assert_compile_error 'strings without (*class_sets) (at span 3...12)', '\p{RGI_Emoji}'
+  # A property of strings needs `(*string_escapes)` first, then
+  # `(*class_sets)`.
+  def test_string_prop_needs_switches
+    assert_compile_error 'strings without (*string_escapes) (at span 3...12)', '\p{RGI_Emoji}'
+    assert_compile_error 'strings without (*string_escapes) (at span 16...25)', '(*class_sets)\p{RGI_Emoji}'
+    assert_compile_error 'strings without (*class_sets) (at span 20...29)', '(*string_escapes)\p{RGI_Emoji}'
+    assert_compile_error 'strings without (*class_sets) (at span 21...30)', '(*string_escapes)[\p{RGI_Emoji}]'
   end
 
   def test_complement_of_string_prop
-    assert_compile_error 'negated character class may contain strings (at span 13...26)', '(*class_sets)\P{RGI_Emoji}'
-    assert_compile_error 'negated character class may contain strings (at span 14...28)', '(*class_sets)[\p{^RGI_Emoji}]'
+    assert_compile_error 'negated character class may contain strings (at span 30...43)', '(*string_escapes)(*class_sets)\P{RGI_Emoji}'
+    assert_compile_error 'negated character class may contain strings (at span 31...45)', '(*string_escapes)(*class_sets)[\p{^RGI_Emoji}]'
   end
 
   # The compat charsets of the encodings that are not of Unicode name the
@@ -69,7 +74,7 @@ class KaguraNamesTest < Minitest::Test
   end
 
   def test_string_prop_by_charset
-    assert_compile_error 'unsupported character property (at span 16...25)', '(*class_sets)\p{RGI_Emoji}', SHIFT_JIS
+    assert_compile_error 'unsupported character property (at span 33...42)', '(*string_escapes)(*class_sets)\p{RGI_Emoji}', SHIFT_JIS
   end
 
   # ----------------------------------------------------------------------
@@ -93,11 +98,36 @@ class KaguraNamesTest < Minitest::Test
     assert_search nil, '(?i:s)\N{LATIN SMALL LETTER S}', 'ß'
   end
 
+  # A named character sequence needs `(*string_escapes)` (not
+  # `(*class_sets)`).
   def test_named_sequence
-    assert_search [[1, 8]], '(*class_sets)\N{KEYCAP DIGIT ONE}', "x1\u{FE0F}\u{20E3}"
-    assert_search [[1, 8]], '(*class_sets)[\N{KEYCAP DIGIT ONE}]', "x1\u{FE0F}\u{20E3}"
-    assert_compile_error 'strings without (*class_sets) (at span 3...19)', '\N{KEYCAP DIGIT ONE}'
-    assert_compile_error 'strings without (*class_sets) (at span 4...20)', '[\N{KEYCAP DIGIT ONE}]'
+    assert_search [[1, 8]], '(*string_escapes)\N{KEYCAP DIGIT ONE}', "x1\u{FE0F}\u{20E3}"
+    assert_search [[1, 8]], '(*string_escapes)[\N{KEYCAP DIGIT ONE}]', "x1\u{FE0F}\u{20E3}"
+    assert_compile_error 'strings without (*string_escapes) (at span 3...19)', '\N{KEYCAP DIGIT ONE}'
+    assert_compile_error 'strings without (*string_escapes) (at span 4...20)', '[\N{KEYCAP DIGIT ONE}]'
+    assert_compile_error 'strings without (*string_escapes) (at span 16...32)', '(*class_sets)\N{KEYCAP DIGIT ONE}'
+  end
+
+  # Out of a class, a named character sequence is one string: a quantifier
+  # repeats all of it, and without one it joins the literals next to it (one
+  # run under `i`).
+  def test_named_sequence_out_of_class
+    assert_search [[0, 14]], '(*string_escapes)\A\N{KEYCAP DIGIT ONE}+\z', "1\u{FE0F}\u{20E3}" * 2
+    assert_search nil, '(*string_escapes)\A\N{KEYCAP DIGIT ONE}+\z', "1\u{FE0F}\u{20E3}\u{20E3}"
+    assert_search [[0, 9]], '(*string_escapes)a\N{KEYCAP DIGIT ONE}b', "a1\u{FE0F}\u{20E3}b"
+  end
+
+  # In a class, a named character sequence is a string, also in `\q{...}`,
+  # where it adds all of its characters.
+  def test_named_sequence_in_string_disjunction
+    assert_search [[0, 8]], '(*string_escapes)[\q{\N{KEYCAP DIGIT ONE}!|a}]', "1\u{FE0F}\u{20E3}!"
+    assert_search [[0, 7]], '(*string_escapes)\A[\q{\N{KEYCAP DIGIT ONE}}]\z', "1\u{FE0F}\u{20E3}"
+  end
+
+  # The span of a name alone in `\q{...}` is that of the name.
+  def test_name_in_string_disjunction_span
+    assert_compile_error 'invalid character name (at span 24...31)', '(*string_escapes)[\q{\N{NO SUCH}}]'
+    assert_compile_error 'invalid character name (at span 24...31)', '(*string_escapes)[\q{\N{NO SUCH}a}]'
   end
 
   def test_unknown_char_name
@@ -114,8 +144,9 @@ class KaguraNamesTest < Minitest::Test
   def test_ranges_of_char_names
     assert_search [[1, 4]], '[\N{LATIN SMALL LETTER A}-\N{LATIN SMALL LETTER C}]+', 'xabcd'
     assert_compile_error 'character class range out of order (at span 1...27)', '[\N{LATIN SMALL LETTER C}-a]'
-    assert_compile_error 'invalid character class range (at span 17...33)', '(*class_sets)[\N{KEYCAP DIGIT ONE}-z]'
-    assert_compile_error 'strings without (*class_sets) (at span 6...22)', '[a-\N{KEYCAP DIGIT ONE}]'
+    assert_compile_error 'invalid character class range (at span 21...37)', '(*string_escapes)[\N{KEYCAP DIGIT ONE}-z]'
+    assert_compile_error 'invalid character class range (at span 23...39)', '(*string_escapes)[a-\N{KEYCAP DIGIT ONE}]'
+    assert_compile_error 'strings without (*string_escapes) (at span 6...22)', '[a-\N{KEYCAP DIGIT ONE}]'
   end
 
   # The spans of the names are in the bytes of the encoding.
