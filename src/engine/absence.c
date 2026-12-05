@@ -1,19 +1,23 @@
 // The earliest ends of the matches of X of the absence operators
 // (`ink_absence_cache_t`), kept for the searches on a string with the memo
-// table. `(?~X)` entered at a position p reads the ranges from p before the
-// nearest end E(p) of a match of X from p or after it. Let F(i) be the
-// earliest end of the matches of X from the position i (none if X does not
-// match from it): E(p) is the least F(i) of the positions i from p on.
+// table. The earliest end from a position i is the least of the ends of the
+// matches of X from i (there is none if X does not match from i). `(?~X)`
+// entered at a position p reads the ranges from p before the nearest end
+// from p: the nearest end of a match of X from p or after it, that is, the
+// least of the earliest ends from the positions from p on.
 //
 // The cache has the positions of a range, each read once (`ABSENCE_STEP`
-// reads X from it every way), and keeps those whose F(i) is less than those
-// of all the positions after them in the range: their positions and their
-// F(i) grow. So E(p) for p in the range is the F(i) of the first of them from
-// p, if it is at most the end of the range (a match from a position after
-// the range ends after it); otherwise the range grows to the next position.
-// An earlier p makes the range grow to it, the positions from p read in
-// their order, then joined before the range from the last: one joins if its
-// F(i) is less than that of the first of them.
+// reads X from it every way), and keeps those whose earliest ends are less
+// than those of all the positions after them in the range: their positions
+// and their earliest ends grow. So the nearest end from a position p in the
+// range is the earliest end from the first kept position at p or after it,
+// if that end is at most the end of the range (a match from a position
+// after the range ends after it); otherwise the range grows to the next
+// position. Entering the operator at a position p before the range makes
+// the range grow to it: the positions from p up to the range are read in
+// their order, then joined before the range from the last one, and each is
+// kept if its earliest end is less than that of the first of the kept
+// positions.
 //
 // The range grows, and each position is read once in a search (and in the
 // searches again on the string), so that the time is linear in the length
