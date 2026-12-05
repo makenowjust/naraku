@@ -13,7 +13,7 @@
 
 ## Narakuの挙動
 
-先読み・後読みの中の `\K` は、部分式の呼び出しで届くものも含めて、エラー `KEEP_IN_LOOKBEHIND` です ([アサーション](../assertions.md#先読みと後読み)、テストケース `lookaround_keep`)。
+先読み・後読みの中の `\K` は、部分式の呼び出しで届くものも含めて、エラー `KEEP_IN_LOOKAROUND` です ([アサーション](../assertions.md#先読みと後読み)、テストケース `lookaround_keep`)。
 
 ## 理由
 

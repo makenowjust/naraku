@@ -146,14 +146,14 @@
 > Onigmoでは、固定長の後読みはその長さだけ戻ってから前向きに読んでいました ([`lookbehind_not_atomic`](./onigmo_bugs/lookbehind_not_atomic.md))。
 > 長さに制限のない後読み、後読みの中の先読みと `\z` は、Narakuの拡張です ([`unrestricted_lookbehind`](./naraku_extensions/unrestricted_lookbehind.md))。
 
-先読み・後読みの中の `\K` はエラー `KEEP_IN_LOOKBEHIND` です。
+先読み・後読みの中の `\K` はエラー `KEEP_IN_LOOKAROUND` です。
 部分式の呼び出しで、先読み・後読みの中から `\K` に届くときも同じです。
 マッチの開始がマッチの終わりの後ろや検索の開始位置の前に動くのを防ぐためです。
 
 > **テストケース**: `lookaround_keep`
 >
-> * `/(?<=\Ka)b/ =~ "ab"` => ERROR `KEEP_IN_LOOKBEHIND` (onigmo=MATCH `[(0, 2)]`)
-> * `/(?=a\K)a/ =~ "a"` => ERROR `KEEP_IN_LOOKBEHIND` (onigmo=MATCH `[(1, 1)]`)
-> * `/(?<x>\K){0}(?=\g<x>)a/ =~ "a"` => ERROR `KEEP_IN_LOOKBEHIND` (onigmo=MATCH `[(0, 1), (0, 0)]`)
+> * `/(?<=\Ka)b/ =~ "ab"` => ERROR `KEEP_IN_LOOKAROUND` (onigmo=MATCH `[(0, 2)]`)
+> * `/(?=a\K)a/ =~ "a"` => ERROR `KEEP_IN_LOOKAROUND` (onigmo=MATCH `[(1, 1)]`)
+> * `/(?<x>\K){0}(?=\g<x>)a/ =~ "a"` => ERROR `KEEP_IN_LOOKAROUND` (onigmo=MATCH `[(0, 1), (0, 0)]`)
 >
 > Onigmoでは、先読み・後読みの中の `\K` がマッチの開始を動かしていました ([`keep_in_lookaround`](./onigmo_bugs/keep_in_lookaround.md))。
