@@ -36,6 +36,8 @@ module Kikyo
       when IR::FilledArray then Call.new(array_fn(ir.type, :new_filled), [text('compiler'), value(ir.size), value(ir.value), result])
       when IR::DupArray then Call.new(array_fn(ir.type, :dup), [text('compiler'), value(ir.array), result])
       when IR::Concat then Call.new(array_fn(ir.type, :concat), [text('compiler'), value(ir.left), value(ir.right), result])
+      when IR::Uniq then Call.new(array_fn(ir.type, :uniq), [text('compiler'), value(ir.array), result])
+      when IR::Flatten then Call.new(array_fn(ir.array.type, :flatten), [text('compiler'), value(ir.array), result])
       end
     end
 

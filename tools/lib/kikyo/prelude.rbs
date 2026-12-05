@@ -38,6 +38,12 @@ module Naraku
                  | :grapheme_cluster | :keep | :back_ref | :call | :assertion | :quantifier | :capture | :group
                  | :atomic | :absence | :conditional | :concat | :alt
 
+  # The kind of a state of an NFA (`ink_nfa_op_t` of naraku/internal/engine.h).
+  %a{c: ink_nfa_op_t}
+  %a{prefix: INK_NFA}
+  type nfa_op = :code | :set | :split | :begin_line | :end_line | :begin_string | :end_string | :end_string_loose
+              | :begin_matching | :word_boundary | :not_word_boundary | :peek | :save | :match | :fail
+
   # A case folding (`nk_case_fold_t`).
   %a{c: nk_case_fold_t}
   class CaseFold

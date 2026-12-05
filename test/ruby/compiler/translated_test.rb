@@ -9,8 +9,10 @@ require_relative '../../../rakelib/translated_files'
 # C of include/naraku/internal/compiler.h) with their Ruby: the operations of
 # the code ranges on random sets, the class sets of random expressions and of
 # the patterns of the test cases of the specification, the tables of the case
-# folding of the encodings, the names of `\p{...}` and `\N{...}` in them, and
-# the nodes of the trees of the patterns that may match the empty string.
+# folding of the encodings, the names of `\p{...}` and `\N{...}` in them, the
+# nodes of the trees of the patterns that may match the empty string, the IRs
+# of the patterns (by the calls of their methods that the compiler makes),
+# and the alphabets of their automata.
 #
 # The C checks its assertions (the extension of the tests is built with them),
 # and the Ruby checks the same and more (tools/lib/kikyo/ruby_checks.rb) while
@@ -27,6 +29,8 @@ class TranslatedCompilerTest < Minitest::Test
   CaseFolds = Naraku::Compiler::CaseFolds
   Names = Naraku::Compiler::Names
   Nullable = Naraku::Compiler::Nullable
+  IR = Naraku::Compiler::IR
+  Alphabet = Naraku::Compiler::Alphabet
   C = Naraku::CompilerC
   MAX_CODE = CodeRanges::MAX_CODE
   # The kinds of the operations of two sets or more.
@@ -69,6 +73,42 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
   Nullable.singleton_class.prepend(TreeRecorder)
+
+  # The methods of an IR, and the writers of its attributes, that the
+  # compiler calls: those of an IR made while `record_ir_calls` runs keep
+  # their calls (`[name, *args]`, the arguments copied), in its singleton
+  # class (the methods of the class are those that the checks of the Ruby
+  # define again).
+  module IRRecorder
+    METHODS = %i[new_block add_op terminate new_region str fold_str fold set group_list new_repeat new_atomic new_look
+                 new_shortest_match successors through num_atomics= num_looks= num_shortest_matches= num_captures=
+                 current_region=].freeze
+
+    attr_reader :recorded_calls
+
+    METHODS.each do |name|
+      define_method(name) do |*args|
+        (@recorded_calls ||= []) << [name, *Marshal.load(Marshal.dump(args))]
+        super(*args)
+      end
+    end
+  end
+
+  # The IRs that the compiler makes, while `record_ir_calls` runs.
+  module IRMaker
+    def new(...)
+      ir = super
+      irs = Thread.current[:naraku_irs]
+      irs&.<<(ir.extend(IRRecorder))
+      ir
+    end
+  end
+  IR.singleton_class.prepend(IRMaker)
+
+  # The methods of an IR that return nothing (whose values in Ruby are those
+  # of their last expressions).
+  IR_VOID_METHODS = %i[add_op terminate num_atomics= num_looks= num_shortest_matches= num_captures=
+                       current_region=].freeze
 
   # The Ruby runs with its checks in these tests: a complement without its
   # child reads after the end of the array of the results of the nodes.
@@ -141,6 +181,51 @@ class TranslatedCompilerTest < Minitest::Test
       ruby = [tree.groups, Array.new(tree.nodes.size) { nullable.nullable?(it) }]
       assert_equal ruby, C.nullable(tree.nodes), tree.nodes.inspect
     end
+  end
+
+  # The IRs of the patterns of the test cases of the specification: the calls
+  # of the methods that the compiler makes, on a new IR in C and in Ruby,
+  # give the same values and the same IRs, whose blocks have the same
+  # successors and go through to the same blocks.
+  def test_ir_of_spec_cases
+    irs = record_ir_calls { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
+    refute_empty irs
+    irs.each do |calls|
+      assert_equal replay_ir(calls), C.ir(calls), calls.inspect[0, 2000]
+    end
+  end
+
+  # A terminator is set once.
+  def test_ir_terminates_a_block_once
+    calls = [[:new_block], [:terminate, 0, IR::Match.new], [:terminate, 0, IR::Fail.new]]
+    assert_raises(ArgumentError) { replay_ir(calls) }
+    error = assert_raises(Naraku::Error) { C.ir(calls) }
+    assert_equal Naraku::ErrorCode::INTERNAL_ERROR, error.error_code
+  end
+
+  # The alphabets of the automata of the patterns of the test cases of the
+  # specification.
+  def test_alphabets_of_spec_cases
+    calls = record_alphabets { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
+    refute_empty calls
+    assert(calls.any? { |_, _, states| states.any? { it[0] == :peek } })
+    assert(calls.any? { |_, _, states| states.any? { it[0] == :end_string_loose } })
+    calls.each { check_alphabet(*it) }
+  end
+
+  # The alphabets of states that read many codes (too many classes for the
+  # last), of the bytes of a table of PEEK, of the newline at `\Z`, and of
+  # the largest code.
+  def test_alphabets_at_the_limits
+    codes = ->(count) { Array.new(count) { [:code, 0x100 + it, 0, 0] } }
+    too_many = (1..Alphabet::MAX_CLASSES).bsearch { Alphabet.of(IR.new, codes.call(it)).nil? }
+    refute_nil too_many
+    check_alphabet([], [], codes.call(too_many - 1))
+    check_alphabet([], [], codes.call(too_many))
+    table = (0..256).map { [0x41, 0x42, 0x61, 0x7F, 256].include?(it) ? 1 : 0 }.pack('C*')
+    check_alphabet([], [table], [[:peek, 0, 0, 0], [:end_string_loose, 0, 0, 0]])
+    check_alphabet([[[0, MAX_CODE]], [[MAX_CODE, MAX_CODE]]], [], [[:set, 0, 0, 0], [:set, 1, 0, 0], [:code, MAX_CODE, 0, 0]])
+    check_alphabet([[[0x0A, 0x0A], [0x20, 0x7E]]], [], [[:word_boundary, 0, 0, 0], [:begin_line, 0, 0, 0]])
   end
 
   # The tables of the case folding of each encoding, by each case folding and
@@ -305,6 +390,60 @@ class TranslatedCompilerTest < Minitest::Test
     Thread.current[:naraku_class_sets]
   ensure
     Thread.current[:naraku_class_sets] = nil
+  end
+
+  # The calls of the methods of the IRs that the compiler makes while the
+  # block runs, of each IR.
+  def record_ir_calls
+    Thread.current[:naraku_irs] = []
+    yield
+    Thread.current[:naraku_irs].map { it.recorded_calls || [] }
+  ensure
+    Thread.current[:naraku_irs] = nil
+  end
+
+  # The calls of `Alphabet.of` while the block runs: `[sets, strs, states]`
+  # (the sets and the strings of the IR, and the states).
+  def record_alphabets(&)
+    calls = []
+    trace = TracePoint.new(:call) do |tp|
+      ir = tp.binding.local_variable_get(:ir)
+      states = tp.binding.local_variable_get(:states)
+      calls << Marshal.load(Marshal.dump([ir.sets, ir.strs, states]))
+    end
+    trace.enable(target: Alphabet.method(:of), &)
+    calls
+  end
+
+  # The values of the calls on a new IR in Ruby, and the IR after them, as
+  # `C.ir` gives them.
+  def replay_ir(calls)
+    ir = IR.new
+    results = calls.map do |name, *args|
+      value = ir.public_send(name, *args)
+      IR_VOID_METHODS.include?(name) ? nil : value
+    end
+    blocks = ir.blocks.each_with_index.map do |block, i|
+      [block.ops, block.term, block.region, ir.successors(block.term), ir.through(i)]
+    end
+    regions = ir.regions.map { [it.kind, it.parent, it.entry] }
+    state = [blocks, regions, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats,
+             ir.repeat_sets_groups, ir.looks, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures,
+             ir.current_region]
+    [results, state]
+  end
+
+  # Compares the alphabet of the states of an IR of the sets and the strings
+  # with that of the C.
+  def check_alphabet(sets, strs, states)
+    ir = IR.new
+    ir.sets.concat(sets)
+    ir.strs.concat(strs)
+    expected = Alphabet.of(ir, states)
+    message = [sets, strs, states].inspect[0, 2000]
+    return assert_nil(C.alphabet(sets, strs, states), message) if expected.nil?
+
+    assert_equal expected, C.alphabet(sets, strs, states), message
   end
 
   def record_trees

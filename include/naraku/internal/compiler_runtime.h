@@ -15,7 +15,8 @@
 #include <naraku/arena.h>
 #include <naraku/encoding.h>
 #include <naraku/error.h>
-#include <naraku/syntax.h>  // for the types of the parser that the translated parts read
+#include <naraku/internal/engine.h>  // for the kinds of the states of an NFA (ink_nfa_op_t)
+#include <naraku/syntax.h>           // for the types of the parser that the translated parts read
 
 #include <stdbool.h>
 #include <stddef.h>

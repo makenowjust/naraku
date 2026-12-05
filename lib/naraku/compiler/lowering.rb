@@ -347,7 +347,7 @@ module Naraku
       def rotated_loops
         @ir.regions.each_with_index.with_object({}) do |(region, index), loops|
           head = region.entry
-          next unless region.kind == :loop && !@char_loops.key?(head) && @ir.blocks[head].ops.empty?
+          next unless region.kind.is_a?(IR::LoopRegion) && !@char_loops.key?(head) && @ir.blocks[head].ops.empty?
 
           term = @ir.blocks[head].term
           next unless term.is_a?(IR::Split) && term.blocks.size == 2

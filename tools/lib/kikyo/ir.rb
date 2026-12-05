@@ -156,6 +156,62 @@ module Kikyo
     ByteSize = Data.define(:string, :node) do
       def type = Types::USIZE
     end
+    # `string.getbyte(index)`: a byte that must be there.
+    GetByte = Data.define(:string, :index, :node) do
+      def type = Types::INTS.fetch(:u8)
+    end
+    # `array << value` as a value: the array, after the value is added.
+    PushValue = Data.define(:array, :value, :node) do
+      def type = array.type
+    end
+    # `array.uniq`: a new array of the elements but those equal to one before.
+    Uniq = Data.define(:array, :node) do
+      def type = array.type
+    end
+    # `array.max` of integers: the largest element (of an array that is not
+    # empty).
+    ArrayMax = Data.define(:array, :node) do
+      def type = array.type.elem
+      def range = type.range
+    end
+    # `array.flatten` of tuples of integers of the same type: a new array of
+    # their fields.
+    Flatten = Data.define(:array, :type, :node)
+
+    # `nil` of `type` (a `T?`).
+    NilLit = Data.define(:type, :node)
+    # A value of `T` as one of `T?` (`type`); `check`: whether an integer may be
+    # the largest of its type, which is `nil` in C (asserted not to be).
+    Some = Data.define(:value, :type, :check, :node)
+    # Whether a value of `T?` is not `nil` (as a condition, or `!x.nil?`).
+    Present = Data.define(:value, :node) do
+      def type = Types::BOOL
+    end
+    # The value of a `T?` that is known not to be `nil` (narrowed), as a `T`.
+    Unwrap = Data.define(:value, :node) do
+      def type = value.type.inner
+      def range = type.min..(type.max - 1)
+    end
+    # A value of a union whose class is known to be one of `records`
+    # (narrowed by `case` or `is_a?`): a value of the union, whose fields are
+    # read by `Variant` when it is one class.
+    Narrowed = Data.define(:value, :records, :node) do
+      def type = value.type
+    end
+    # The value of the class `record` of a value of a union (`value.as.x`).
+    Variant = Data.define(:value, :record, :node) do
+      def type = record
+    end
+    # `value.is_a?(record)` of a value of a union (or of `T?` of one).
+    IsA = Data.define(:value, :record, :node) do
+      def type = Types::BOOL
+    end
+    # The tag of a value of a union (or of `T?` of one), the subject of a
+    # `case` on its classes.
+    Tag = Data.define(:value, :node) do
+      def union = value.type.is_a?(Types::Optional) ? value.type.inner : value.type
+      def type = union.tag
+    end
 
     # A block that is a C function of its own, which a function of the
     # runtime calls on the elements of an array (`compiler_runtime.h`):
@@ -226,6 +282,27 @@ module Kikyo
     # `Naraku::ErrorCode`) runs `handler`, the statements of the rescue,
     # which end the method; another error passes up.
     Rescue = Data.define(:target, :call, :codes, :exception, :handler, :node)
+
+    # Whether the arms of a `case` on `subject` (`[values, ...]`) have all its
+    # values: all the symbols of an enum, or all the classes of a union that is
+    # not `nil`.
+    def self.exhaustive?(subject, arms)
+      count = arms.sum { it[0].size }
+      if subject.is_a?(Tag)
+        subject.value.type.is_a?(Types::Union) && count == subject.union.variants.size
+      else
+        subject.type.is_a?(Types::Enum) && count == subject.type.symbols.size
+      end
+    end
+
+    # The local of a value that is a local, as it is, narrowed or not
+    # (`nil` for another value).
+    def self.root_local(ir)
+      case ir
+      when LocalRef then ir.local
+      when Unwrap, Narrowed then root_local(ir.value)
+      end
+    end
 
     # Visits the nodes under `node` (statements and expressions), the outer
     # ones first.

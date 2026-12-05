@@ -250,6 +250,11 @@ module Kikyo
       case type
       when RBS::Types::Bases::Bool then Types::BOOL
       when RBS::Types::Bases::Void then Types::VOID
+      when RBS::Types::Optional
+        inner = resolve_type(type.type, ns, file, line)
+        raise Error.new(file.path, line, "a type out of the subset: #{type} (nil of #{inner})") unless Types.optional_of?(inner)
+
+        Types::Optional.new(inner)
       when RBS::Types::Alias then resolve_alias(type.name, ns, file, line)
       when RBS::Types::ClassInstance then resolve_class(type, ns, file, line)
       else raise Error.new(file.path, line, "a type out of the subset: #{type}")
@@ -361,7 +366,7 @@ module Kikyo
 
       readers = decl.members.grep(RBS::AST::Members::AttrReader)
       record = Types::Record.new(name: ns.name, c:, stem: ns.c_prefix, fields: readers.map(&:name), types: [],
-                                 docs: readers.map { rbs_doc(it) }, doc: rbs_doc(decl), extern: true)
+                                 docs: readers.map { rbs_doc(it) }, doc: rbs_doc(decl), extern: true, data: false)
       @pending << -> { readers.each { record.types << resolve_type(it.type, ns, PRELUDE_FILE, it.location.start_line) } }
       parent.records[decl.name.name.to_s] = ns.extern_type = record
     end
@@ -435,6 +440,8 @@ module Kikyo
       doc = rbs.comment&.string.to_s.lines(chomp: true)
       case type
       when RBS::Types::Union
+        return union_type(type, ns, file, line, name, c_base, doc) if type.types.all?(RBS::Types::ClassInstance)
+
         symbols = type.types.map do |member|
           unless member.is_a?(RBS::Types::Literal) && member.literal.is_a?(Symbol)
             raise Error.new(file.path, line, "a union of the subset is of symbols (an enum): #{type}")
@@ -458,6 +465,24 @@ module Kikyo
         Types::Tuple.new(name:, c: "#{c_base}_t", stem: c_base, fields: fields.map(&:to_sym), types:, doc:)
       else resolve_type(type, ns, file, line)
       end
+    end
+
+    # A union of the classes of Data: their values, tagged by their classes.
+    def union_type(type, ns, file, line, name, c_base, doc)
+      variants = type.types.map do |member|
+        record = resolve_type(member, ns, file, line)
+        raise Error.new(file.path, line, "a union of the subset is of the classes of Data, not #{member}") unless record.is_a?(Types::Record) && record.data
+
+        record
+      end
+      symbols = variants.map { Kikyo.snake(it.short_name).to_sym }
+      raise Error.new(file.path, line, "the classes of the union #{name} have the same names") unless symbols.uniq.size == symbols.size
+      raise Error.new(file.path, line, "a class of the union #{name} is named None (the tag of nil)") if symbols.include?(:none)
+
+      tag_doc = ["The classes of the values of `#{c_base}_t` (`:none` for `nil`)."]
+      tag = Types::Enum.new(name: "#{name} tag", c: "#{c_base}_tag_t", stem: "#{c_base}_tag", prefix: c_base.upcase,
+                            symbols: [:none, *symbols], doc: tag_doc, extern: false)
+      Types::Union.new(name:, c: "#{c_base}_t", stem: c_base, variants:, tag:, doc:)
     end
 
     def namespace(names, parent)
@@ -536,7 +561,9 @@ module Kikyo
 
       value = node.value
       if struct_new?(value)
-        ns.records[name] = read_record(file, ns, name, value, doc)
+        ns.records[name] = read_record(file, ns, name, value, doc, data: false)
+      elsif data_define?(file, value)
+        ns.records[name] = read_record(file, ns, name, value, doc, data: true)
       elsif value.is_a?(Prism::IntegerNode)
         rbs = file.trailing_type(node) or raise Error.at(file.path, node, "the constant #{name} needs its type: #: TYPE")
         @pending << lambda do
@@ -555,8 +582,26 @@ module Kikyo
         node.receiver.name == :Struct && node.block.nil?
     end
 
-    # A Struct whose members have the types of their trailing annotations.
-    def read_record(file, ns, name, node, doc)
+    # `Data.define(...)`, with a block of methods, which are Ruby only (as
+    # `kind` of the operations of the IR).
+    def data_define?(file, node)
+      return false unless node.is_a?(Prism::CallNode) && node.name == :define && node.receiver.is_a?(Prism::ConstantReadNode) &&
+                          node.receiver.name == :Data
+
+      block = node.block
+      return true if block.nil?
+
+      body = statements(block.is_a?(Prism::BlockNode) ? block.body : nil)
+      unless block.is_a?(Prism::BlockNode) && body.all?(Prism::DefNode)
+        raise Error.at(file.path, node, 'the block of a Data of the subset has methods (which are Ruby only)')
+      end
+
+      true
+    end
+
+    # A Struct (or a Data, `data`) whose members have the types of their
+    # trailing annotations.
+    def read_record(file, ns, name, node, doc, data:)
       members = node.arguments&.arguments || []
       fields = []
       types = []
@@ -571,7 +616,7 @@ module Kikyo
       end
       stem = "#{ns.c_prefix}_#{Kikyo.snake(name)}"
       record = Types::Record.new(name: "#{ns.name}::#{name}", c: "#{stem}_t", stem:, fields:, types: [], docs:, doc:,
-                                 extern: false)
+                                 extern: false, data:)
       @pending << -> { types.each { record.types << resolve_type(it, ns, file, node.location.start_line) } }
       record
     end
@@ -651,7 +696,9 @@ module Kikyo
         when :private then return state.private = true
         end
       end
-      if node.receiver.nil? && node.name == :attr_reader && node.block.nil?
+      # An attribute that the other translated methods read: of
+      # `attr_accessor` as well (whose writer the methods do not call yet).
+      if node.receiver.nil? && %i[attr_reader attr_accessor].include?(node.name) && node.block.nil?
         rbs = file.trailing_type(node)
         node.arguments.arguments.each do |arg|
           raise Error.at(file.path, arg, 'an attribute is named by a symbol') unless arg.is_a?(Prism::SymbolNode)

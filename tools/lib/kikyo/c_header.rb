@@ -16,9 +16,11 @@ module Kikyo
 
     GUARD = 'NARAKU_INTERNAL_COMPILER_H'
 
-    def initialize(program, functions)
+    # `path` is the path of the header, which the errors in it name.
+    def initialize(program, functions, path:)
       @program = program
       @functions = functions
+      @path = path
     end
 
     # The text of the header.
@@ -82,6 +84,10 @@ module Kikyo
         when Types::Tuple, Types::Record then type.types.each { visit.call(it) }
         when Types::Array, Types::Set then visit.call(type.elem)
         when Types::Map then [type.key, type.value].each { visit.call(it) }
+        when Types::Union then [type.tag, *type.variants].each { visit.call(it) }
+        when Types::Optional
+          visit.call(type.inner)
+          return unless type.boxed?
         when Types::Enum then nil
         else return
         end
@@ -119,7 +125,13 @@ module Kikyo
     end
 
     def types(out)
-      all_types.reject { extern?(it) }.each do |type|
+      # A class of a union without fields has no struct (C has no empty
+      # struct).
+      declared = all_types.reject { extern?(it) || (it.is_a?(Types::Record) && it.fields.empty?) }
+      declared.group_by(&:c).each do |c, same|
+        raise Error.new(@path, 1, "#{same.join(' and ')} are #{c} in C: rename one") if same.size > 1
+      end
+      declared.each do |type|
         out.line
         case type
         when Types::Enum
@@ -133,6 +145,10 @@ module Kikyo
         when Types::Record
           out.doc(type.doc)
           struct(out, type.c, type.fields.zip(type.types, type.docs))
+        when Types::Union then union_type(out, type)
+        when Types::Optional
+          out.doc(["`#{Types.c_value(type.inner)}` or none (`nil` of Ruby): its value if `present`."])
+          struct(out, type.c, [[:present, Types::BOOL, []], [:value, type.inner, []]])
         when Types::Array
           out.doc(["An array of `#{Types.c_value(type.elem)}` (an Array of Ruby), in the arena of the compiler."])
           struct(out, type.c, [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]], type.elem)
@@ -146,6 +162,23 @@ module Kikyo
         out.doc(ns.doc)
         struct(out, ns.c_struct, ns.fields.values.map { [it.name, it.type, it.doc] })
       end
+    end
+
+    # A union of the classes of Data: the tag of the class of a value, and the
+    # struct of the class (`as`, by the name of the class in snake case).
+    def union_type(out, type)
+      out.doc(type.doc)
+      out.line('typedef struct {')
+      out.indented do
+        out.line("#{type.tag.c} tag;")
+        variants = type.variants.reject { it.fields.empty? }
+        unless variants.empty?
+          out.line('union {')
+          out.indented { variants.each { out.line("#{it.c} #{type.member_of(it)};") } }
+          out.line('} as;')
+        end
+      end
+      out.line("} #{type.c};")
     end
 
     # A field is `[name, type, doc]`: the type is a type of Kikyo,
@@ -189,10 +222,11 @@ module Kikyo
     def array_functions(out)
       used = Hash.new { |h, k| h[k] = [] }
       min_max = []
+      flattened = []
       @functions.each do |function|
         IR.walk(function.body) do |ir|
           case ir
-          when IR::DupArray then used[ir.type] << :dup
+          when IR::DupArray then used[Types.storage(ir.type)] << :dup
           when IR::FilledArray then used[ir.type] << :new_filled
           when IR::Contains then used[ir.array.type] << :include
           when IR::MinMax then min_max << [ir.op, ir.type]
@@ -200,6 +234,8 @@ module Kikyo
           when IR::SortedCopy then used[ir.type].push(:dup, :sort)
           when IR::SortInPlace then used[ir.array.type] << :sort
           when IR::BsearchIndex then used[ir.array.type] << :bsearch_index
+          when IR::ArrayMax then used[ir.array.type] << :max
+          when IR::Flatten then flattened << ir.array.type
           end
         end
       end
@@ -213,7 +249,52 @@ module Kikyo
         array_include(out, type) if used[type].include?(:include)
         array_sort(out, type) if used[type].include?(:sort)
         array_bsearch_index(out, type) if used[type].include?(:bsearch_index)
+        array_max(out, type) if used[type].include?(:max)
       end
+      flattened.uniq.each { array_flatten(out, it) }
+    end
+
+    def array_max(out, type)
+      elem = Types.c_value(type.elem)
+      out.line
+      out.doc(['The largest item of `array`, which is not empty (`array.max`).'])
+      out.line("static inline #{elem} #{array_fn(type, :max)}(const #{type.c}* array) {")
+      out.indented do
+        out.line("#{elem} max = array->items[0];")
+        out.line('for (size_t i = 1; i < array->len; i++) {')
+        out.indented do
+          out.line('if (array->items[i] > max) {')
+          out.indented { out.line('max = array->items[i];') }
+          out.line('}')
+        end
+        out.line('}')
+        out.line('return max;')
+      end
+      out.line('}')
+    end
+
+    # `array.flatten` of tuples of integers of one type: a new array of their
+    # fields.
+    def array_flatten(out, type)
+      flat = Types::Array.new(type.elem.types[0])
+      out.line
+      out.doc(['Makes an array of the fields of the items of `array`, in their order (`array.flatten`).'])
+      params = [text('ink_compiler_t* compiler'), text("const #{type.c}* array"), text("#{flat.c}** out_array")]
+      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :flatten), params), ' {')
+      out.indented do
+        out.line("nk_error_t err = #{array_fn(flat, :new)}(compiler, out_array);")
+        return_on_error(out)
+        out.line('for (size_t i = 0; i < array->len; i++) {')
+        out.indented do
+          type.elem.fields.each do |field|
+            call_line(out, 'err = ', array_fn(flat, :push), ['compiler', '*out_array', "array->items[i].#{field}"])
+            return_on_error(out)
+          end
+        end
+        out.line('}')
+        out.line('return NK_SUCCESS;')
+      end
+      out.line('}')
     end
 
     def array_new(out, type)

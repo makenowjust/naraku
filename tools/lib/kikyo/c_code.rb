@@ -32,6 +32,13 @@ module Kikyo
       def flat = "#{name}(#{args.map(&:flat).join(', ')})"
     end
 
+    # A compound literal of a struct (`(type){.field = value, ...}`), which
+    # may be broken over lines as a call is.
+    Braced = Data.define(:type, :fields) do
+      def prec = PRIMARY
+      def flat = "(#{type}){#{fields.map { |field, value| ".#{field} = #{value.flat}" }.join(', ')}}"
+    end
+
     def text(text, prec = PRIMARY) = Text.new(text, prec)
 
     # The text of `expr` where an operand of the precedence `prec` is
@@ -121,14 +128,23 @@ module Kikyo
 
       # Writes `prefix`, `expr` and `suffix` on one line, or, if it does not
       # fit, the call `expr` of an assignment on the next line if it fits
-      # there, or else with the arguments of the call one per line.
+      # there, or else with the arguments of the call one per line (and so a
+      # compound literal, with its fields).
       def statement(prefix, expr, suffix)
         flat = "#{prefix}#{expr.flat}#{suffix}"
-        return line(flat) if fits?(flat) || !expr.is_a?(Call)
+        return line(flat) if fits?(flat) || !(expr.is_a?(Call) || expr.is_a?(Braced))
 
-        if prefix.end_with?(' = ') && fits?("  #{expr.flat}#{suffix}")
+        if prefix.end_with?(' = ') && !prefix.start_with?('.') && fits?("  #{expr.flat}#{suffix}")
           line(prefix.rstrip)
           return indented { line("#{expr.flat}#{suffix}") }
+        end
+
+        if expr.is_a?(Braced)
+          line("#{prefix}(#{expr.type}){")
+          indented do
+            expr.fields.each_with_index { |(field, value), i| statement(".#{field} = ", value, i == expr.fields.size - 1 ? '' : ',') }
+          end
+          return line("}#{suffix}")
         end
 
         line("#{prefix}#{expr.name}(")

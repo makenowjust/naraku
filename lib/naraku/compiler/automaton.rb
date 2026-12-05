@@ -80,7 +80,7 @@ module Naraku
         search_start = states.size
         any = @ir.set([[0, MAX_CODE]])
         states += [[:split, 0, start, search_start + 1], [:set, any, search_start, 0]]
-        alphabet = Alphabet.new(@ir, states).to_a
+        alphabet = Alphabet.of(@ir, states)
         [encode(states), start, search_start, encode(reverse_states || []), reverse_start || 0, alphabet]
       rescue TooLarge
         @too_large = true
@@ -118,7 +118,7 @@ module Naraku
           along, against = backward ? [backward_states, forward_states] : [forward_states, backward_states]
           [flags | ABSENCE_DFA, append(along, *automata[0]), append(against, *automata[1])]
         end
-        alphabet = forward_states.empty? ? nil : Alphabet.new(@ir, forward_states + backward_states).to_a
+        alphabet = forward_states.empty? ? nil : Alphabet.of(@ir, forward_states + backward_states)
         unless alphabet
           absences = absences.each_slice(3).flat_map { |flags, _, _| [flags & ~ABSENCE_DFA, 0, 0] }
           forward_states = backward_states = []
@@ -250,7 +250,7 @@ module Naraku
         @head_states = {}
         @work = []
         @repeat_regions = {}
-        @ir.regions.each_with_index { |region, i| @repeat_regions[region.data] = i if region.kind == :repeat }
+        @ir.regions.each_with_index { |region, i| @repeat_regions[region.kind.repeat] = i if region.kind.is_a?(IR::RepeatRegion) }
         start = block_state(entry, [])
         until @work.empty?
           at, block, ctx = @work.shift

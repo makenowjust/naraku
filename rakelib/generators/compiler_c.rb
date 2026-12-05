@@ -11,8 +11,9 @@ module Generators
   module CompilerC
     module_function
 
-    def header(out, files)
-      out.puts Kikyo::CHeader.new(*translate(files))
+    # The header `path`.
+    def header(out, files, path)
+      out.puts Kikyo::CHeader.new(*translate(files), path:)
     end
 
     # The source of the translated file `path`, which includes `header`. With

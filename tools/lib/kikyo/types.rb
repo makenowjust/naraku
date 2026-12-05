@@ -69,10 +69,35 @@ module Kikyo
     # A Struct of Ruby (`Struct.new(:a, :b)` with the types of its members):
     # a C struct. `docs` are the comments of the members. A struct of C
     # (`extern`, of the prelude) is a Data of Ruby, whose fields are not
-    # written (`with` makes another).
-    Record = Data.define(:name, :c, :stem, :fields, :types, :docs, :doc, :extern) do
+    # written (`with` makes another), and so is a Data of the translated Ruby
+    # (`data`, `Data.define(:a, :b)`).
+    Record = Data.define(:name, :c, :stem, :fields, :types, :docs, :doc, :extern, :data) do
       def to_s = name.to_s
       def field_type(name) = types[fields.index(name)]
+      def short_name = name.split('::').last
+      def immutable? = extern || data
+    end
+
+    # A union of the classes of Data (`type op = Str | CharSet`): a C struct of
+    # a tag, which tells the class of the value, and a C union of the fields
+    # of the classes (`as`, by the names of the classes in snake case). `tag`
+    # is the enum of the tags (an `Enum`), whose first symbol, `:none`, is that
+    # of `nil` (of `T?`), and the others those of `variants` in their order.
+    Union = Data.define(:name, :c, :stem, :variants, :tag, :doc) do
+      def to_s = name.to_s
+      def symbol_of(record) = Kikyo.snake(record.short_name).to_sym
+      def member_of(record) = CCode.local_name(symbol_of(record))
+      def variant_named(symbol) = variants.find { symbol_of(it) == symbol }
+    end
+
+    # A value or `nil` (`T?`). In C, `nil` of an integer is its largest value
+    # (`SIZE_MAX` of `usize?`: a value of the type is asserted to be another),
+    # `nil` of a union has the tag `:none`, and a tuple or a Struct is in a
+    # struct with whether it is there (`present` and `value`).
+    Optional = Data.define(:inner) do
+      def to_s = "#{inner}?"
+      def boxed? = inner.is_a?(Tuple) || inner.is_a?(Record)
+      def c = boxed? ? "#{Types.c_stem(inner)}_optional_t" : Types.c_value(inner)
     end
 
     # An object of C that a translated method only passes and calls the
@@ -145,7 +170,7 @@ module Kikyo
       case type
       when Int, Simple then "ink_#{type.name}"
       when Array then "#{c_stem(type.elem)}_array"
-      when Map, Set then type.c.delete_suffix('_t')
+      when Map, Set, Optional then type.c.delete_suffix('_t')
       else type.stem
       end
     end
@@ -159,6 +184,9 @@ module Kikyo
       end
     end
 
+    # The types of `T?`: the integers, the unions, the tuples and the Structs.
+    def self.optional_of?(type) = [Int, Union, Tuple, Record].any? { type.is_a?(it) }
+
     # Whether a value of `type` is a C pointer to an object of the arena
     # (shared as the Ruby object is), not a value that is copied.
     def self.reference?(type) = [Array, Map, Set, Instance, Str].any? { type.is_a?(it) }
@@ -171,25 +199,39 @@ module Kikyo
       when Simple then type == BOOL ? 'false' : '0'
       when Enum then type.constant(type.symbols.first)
       when Array, Map, Set, Instance, Opaque, Str then 'NULL'
+      when Optional then c_nil(type)
       else "(#{type.c}){0}"
+      end
+    end
+
+    # The C of `nil` of `type` (a `T?`).
+    def self.c_nil(type)
+      inner = type.inner
+      case inner
+      when Int then CExpressions::BOUNDS.fetch(inner.c)[1]
+      when Union then "(#{inner.c}){.tag = #{inner.tag.constant(:none)}}"
+      else "(#{type.c}){.present = false}"
       end
     end
 
     # Whether the values of `type` are compared and hashed as the keys of a
     # Hash or the members of a Set are, by their contents: integers, `bool`,
-    # enums, and the tuples, the Structs and the arrays of them.
+    # enums, Strings, and the tuples, the Structs and the arrays of them.
     def self.hashable?(type)
       case type
-      when Int, Enum then true
+      when Int, Enum, Str then true
       when Simple then type == BOOL
       when Tuple, Record then type.types.all? { hashable?(it) }
       when Array then hashable?(type.elem)
+      when Optional then type.inner.is_a?(Int)
       else false
       end
     end
 
     # Whether the values of `type` are compared by `==` of C (not by a
     # function of their contents).
-    def self.scalar?(type) = type.is_a?(Int) || type.is_a?(Enum) || type == BOOL
+    def self.scalar?(type)
+      type.is_a?(Int) || type.is_a?(Enum) || type == BOOL || (type.is_a?(Optional) && type.inner.is_a?(Int))
+    end
   end
 end

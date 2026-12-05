@@ -71,7 +71,7 @@ module Naraku
         collect_class_sets(tree)
         @ir.num_captures = num_captures
         entry = @ir.new_block
-        @region = @ir.current_region = @ir.new_region(:pattern, nil, entry)
+        @region = @ir.current_region = @ir.new_region(IR::PatternRegion.new, nil, entry)
         last = build(tree, entry)
         @ir.terminate(last, IR::Match.new)
         build_subroutines
@@ -406,7 +406,7 @@ module Naraku
         index = @ir.new_look(positive, sets_groups?(node[:child]), dir == :backward)
         if positive
           @ir.add_op(block, IR::LookBegin.new(look: index))
-          last = within(:lookaround, block, index) { reading(dir) { build(node[:child], block) } }
+          last = within(IR::LookaroundRegion.new(look: index), block) { reading(dir) { build(node[:child], block) } }
           @ir.add_op(last, IR::LookEnd.new(look: index))
           return last
         end
@@ -414,7 +414,7 @@ module Naraku
         body = @ir.new_block
         after = @ir.new_block
         @ir.terminate(block, IR::NegLook.new(look: index, body:, after:))
-        within(:lookaround, block, index) do
+        within(IR::LookaroundRegion.new(look: index), block) do
           last = reading(dir) { build(node[:child], body) }
           @ir.terminate(last, IR::NegLookEnd.new(look: index))
         end
@@ -469,7 +469,7 @@ module Naraku
       def atomic(block)
         index = @ir.new_atomic
         @ir.add_op(block, IR::AtomicBegin.new(atomic: index))
-        last = within(:atomic, block, index) { yield block }
+        last = within(IR::AtomicRegion.new(atomic: index), block) { yield block }
         @ir.add_op(last, IR::AtomicEnd.new(atomic: index))
         last
       end
@@ -489,7 +489,7 @@ module Naraku
         head = @ir.new_block
         after = @ir.new_block
         @ir.terminate(block, IR::ShortestMatch.new(shortest_match: index, body: head, after:))
-        within(:shortest_match, block, index) do
+        within(IR::ShortestMatchRegion.new(shortest_match: index), block) do
           x = @ir.new_block
           step = @ir.new_block
           @ir.shortest_match_contents[index] = [x, @dir == :backward]
@@ -510,7 +510,7 @@ module Naraku
         @ir.terminate(block, IR::Goto.new(block: head))
         body = @ir.new_block
         exit = @ir.new_block
-        within(:loop, head, shortest_match) do
+        within(IR::LoopRegion.new(shortest_match:), head) do
           read_any(body)
           @ir.add_op(body, IR::BeforeShortestMatch.new(shortest_match:))
           @ir.terminate(body, IR::Goto.new(block: head))
@@ -524,7 +524,7 @@ module Naraku
         return build(node[:child], block) unless num.positive?
 
         @ir.add_op(block, IR::CaptureBegin.new(group: num))
-        last = within(:capture, block, num) { build(node[:child], block) }
+        last = within(IR::CaptureRegion.new(group: num), block) { build(node[:child], block) }
         @ir.add_op(last, (@dir == :forward ? IR::CaptureEnd : IR::CaptureEndBack).new(group: num))
         last
       end
@@ -601,7 +601,7 @@ module Naraku
           num, dir = key
           entry = @subroutines.fetch(key)
           @region = @ir.current_region = nil
-          within(:subroutine, entry, key) do
+          within(IR::SubroutineRegion.new(group: num, backward: dir == :backward), entry) do
             last = reading(dir) { num.zero? ? build(@root, entry) : build_capture(@captures.fetch(num), entry) }
             @ir.terminate(last, IR::Return.new)
           end
@@ -655,7 +655,7 @@ module Naraku
         @ir.terminate(block, IR::Goto.new(block: head))
         body = @ir.new_block
         exit = @ir.new_block
-        within(:repeat, head, index) do
+        within(IR::RepeatRegion.new(repeat: index), head) do
           last = build(node[:child], body)
           @ir.terminate(last, IR::RepeatEnd.new(repeat: index, head:, exit:))
         end
@@ -671,7 +671,7 @@ module Naraku
         @ir.terminate(block, IR::Goto.new(block: head))
         body = @ir.new_block
         exit = @ir.new_block
-        within(:loop, head, nil) do
+        within(IR::LoopRegion.new(shortest_match: nil), head) do
           last = build(node[:child], body)
           @ir.terminate(last, IR::Goto.new(block: head))
         end
@@ -711,9 +711,9 @@ module Naraku
         size
       end
 
-      def within(kind, entry, data)
+      def within(kind, entry)
         parent = @region
-        @region = @ir.current_region = @ir.new_region(kind, parent, entry, data)
+        @region = @ir.current_region = @ir.new_region(kind, parent, entry)
         yield
       ensure
         @region = @ir.current_region = parent

@@ -24,7 +24,7 @@ module Kikyo
           case ir
           when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::RaisePattern, IR::RaiseInternal,
                IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut,
-               IR::SetAdd, IR::SetMerge
+               IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten
             method.fallible = true
           when IR::FieldRef, IR::FieldTarget then method.uses_self = true
           when IR::Call then calls[method] << ir

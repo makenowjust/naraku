@@ -84,8 +84,8 @@ module Naraku
         region = ir.blocks[block].region
         while region
           r = ir.regions[region]
-          return true if r.kind == :lookaround && ir.looks[r.data][2]
-          return true if r.kind == :subroutine && r.data[1] == :backward
+          return true if r.kind.is_a?(IR::LookaroundRegion) && ir.looks[r.kind.look][2]
+          return true if r.kind.is_a?(IR::SubroutineRegion) && r.kind.backward
 
           region = r.parent
         end

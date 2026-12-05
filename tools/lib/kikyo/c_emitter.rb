@@ -89,6 +89,9 @@ module Kikyo
         # `err` is declared if a call that may fail keeps its error in it (not
         # if it is returned at once).
         out.line('nk_error_t err;') if body.any? { it.match?(/\berr (?:=|!=) /) }
+        # A function that may fail only by raising has the compiler, but does
+        # not use it.
+        out.line('(void)compiler;') if method.fallible && body.none? { it.match?(/\bcompiler\b/) }
         out.add(body)
       end
       out.line('}')
@@ -100,7 +103,8 @@ module Kikyo
       case ir
       when IR::Call then ir.callee.fallible
       when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Concat, IR::SortedCopy, IR::SortInPlace,
-           IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge
+           IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq,
+           IR::Flatten
         true
       else false
       end
@@ -270,7 +274,8 @@ module Kikyo
           @out.line("#{Types.c_value(declare)} #{lvalue};") if declare
           return ir.is_a?(IR::MapCache) ? cache_into(lvalue, ir) : array_literal_into(lvalue, ir)
         end
-      when IR::Call, IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy, IR::NewMap
+      when IR::Call, IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy, IR::NewMap, IR::Uniq,
+           IR::Flatten
         if fallible_ir?(ir)
           if !direct && !declare
             temp = hoist(ir)
@@ -352,8 +357,8 @@ module Kikyo
     def case_statement(ir)
       arms = ir.arms.map { |values, body| [values, -> { block(body, @placement.id_of(body)) }, body] }
       else_arm = ir.else_body.empty? ? nil : -> { block(ir.else_body, @placement.id_of(ir.else_body)) }
-      exhaustive = ir.subject.type.is_a?(Types::Enum) && arms.sum { it[0].size } == ir.subject.type.symbols.size
-      switch(ir.subject, arms, else_arm, exhaustive:, bodies: [*ir.arms.map(&:last), ir.else_body])
+      switch(ir.subject, arms, else_arm, exhaustive: IR.exhaustive?(ir.subject, ir.arms),
+                                         bodies: [*ir.arms.map(&:last), ir.else_body])
     end
 
     # A switch on the subject: `arms` are `[values, writer]`. With a `break`
@@ -379,6 +384,8 @@ module Kikyo
       # has no other value.
       returns = !else_arm && exhaustive && bodies.size == arms.size + 1 &&
                 bodies[...-1].all? { returns?(it) }
+      # The tag of a union has also that of `nil`, which no arm has.
+      complete = exhaustive && !subject.is_a?(IR::Tag)
       @out.line("switch (#{subject_c.flat}) {")
       @out.indented do
         arms.each_with_index do |(values, writer, body), i|
@@ -386,9 +393,13 @@ module Kikyo
           @out.line('default:') if returns && i == arms.size - 1
           arm(writer, body)
         end
-        if else_arm || (!exhaustive && !returns)
+        if else_arm || (!complete && !returns)
           @out.line('default:')
-          else_arm ? arm(else_arm, nil) : @out.indented { @out.line('break;') }
+          if else_arm
+            arm(else_arm, bodies.size == arms.size + 1 ? bodies.last : nil)
+          else
+            @out.indented { @out.line('break;') }
+          end
         end
       end
       @out.line('}')

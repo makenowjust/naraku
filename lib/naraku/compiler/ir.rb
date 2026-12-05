@@ -20,15 +20,39 @@ module Naraku
     # `shortest_match` are the indices of their registers. `mode` is a charset
     # mode as the value of the C API, and `group` the number of a group.
     #
-    # Regions: the nesting of the structures of the pattern (`kind`, the
-    # region that encloses it, and the blocks where it begins and where it
-    # goes on after it), for the analyses. The terminator of a block is in
-    # the region of the block (`region`): the region where it was set.
+    # Regions: the nesting of the structures of the pattern (`kind`, a value
+    # of a class for each kind of structure with its data, the region that
+    # encloses it, and the block where it begins), for the analyses. The
+    # terminator of a block is in the region of the block (`region`): the
+    # region where it was set.
+    #
+    # It is translated to C (tools/lib/kikyo/README.md), but `dump`.
     class IR # :nodoc:
       # @rbs!
       #   # The assertions of the position (`Assert`).
       #   type assertion = :begin_line | :end_line | :begin_string | :end_string | :end_string_loose | :begin_matching
+      #
+      #   # A repetition from `min` to `max` (`nil` for no upper bound), whose
+      #   # iterations are checked for emptiness if `checks_empty`.
+      #   %a{fields: min max checks_empty}
+      #   type repetition = [u32, u32?, bool]
+      #
+      #   # A lookaround: whether it is positive, whether its contents may set a
+      #   # group, and whether it reads backward.
+      #   %a{fields: positive sets_groups backward}
+      #   type look = [bool, bool, bool]
+      #
+      #   # A case folding: the charset mode, the mode and the locale, as the
+      #   # values of the C API.
+      #   %a{fields: charset_mode mode locale}
+      #   type fold = [u32, u32, u32]
+      #
+      #   # The contents X of a shortest match: the block where X begins, and
+      #   # whether it is read backward (in a lookbehind).
+      #   %a{fields: entry backward}
+      #   type shortest_match_contents = [usize, bool]
 
+      # @rbs skip
       ASSERTIONS = %i[begin_line end_line begin_string end_string end_string_loose begin_matching].freeze
 
       # ----------------------------------------------------------------------
@@ -302,7 +326,18 @@ module Naraku
         def kind = :before_shortest_match
       end
 
+      # @rbs!
+      #   # An operation.
+      #   type op = Str | CharSet | Any | AnyButNewline | GraphemeCluster | StrFold | StrBack | CharSetBack | AnyBack
+      #           | AnyButNewlineBack | StrFoldBack | GraphemeClusterBack | Assert | Peek | WordBoundary
+      #           | NotWordBoundary | GraphemeBoundary | NotGraphemeBoundary | CaptureBegin | CaptureEnd
+      #           | CaptureEndBack | BackRef | BackRefBack | BackRefFold | BackRefFoldBack | BackRefLevel
+      #           | BackRefLevelBack | BackRefLevelFold | BackRefLevelFoldBack | Keep | RepeatInit | AtomicBegin
+      #           | AtomicEnd | LookBegin | LookEnd | ShortestMatchFrom | BeforeShortestMatch
+
       # The back references, of all the kinds.
+      #
+      # @rbs skip
       BACK_REFS = [
         BackRef, BackRefBack, BackRefFold, BackRefFoldBack,
         BackRefLevel, BackRefLevelBack, BackRefLevelFold, BackRefLevelFoldBack
@@ -428,13 +463,108 @@ module Naraku
         def kind = :fail
       end
 
-      Block = Struct.new(:ops, :term, :region)
-      Region = Struct.new(:kind, :parent, :entry, :exit, :data)
+      # @rbs!
+      #   # A terminator.
+      #   type term = Goto | Split | Repeat | RepeatEnd | NegLook | NegLookEnd | IfSet | IfSetLevel | ShortestMatch
+      #             | ShortestMatchEnd | Call | Return | Match | Fail
 
-      attr_reader :blocks, :regions, :strs, :fold_strs, :folds, :sets, :group_lists, :repeats, :repeat_sets_groups,
-                  :looks, :shortest_match_contents
-      attr_accessor :num_atomics, :num_looks, :num_shortest_matches, :num_captures, :current_region
+      # ----------------------------------------------------------------------
+      # Regions
+      # ----------------------------------------------------------------------
 
+      # The whole pattern.
+      PatternRegion = Data.define
+
+      # The contents of the lookaround `look`.
+      LookaroundRegion = Data.define(
+        :look #: usize
+      )
+
+      # The contents of the atomic group `atomic`.
+      AtomicRegion = Data.define(
+        :atomic #: usize
+      )
+
+      # The shortest match `shortest_match` of an absence operator: `.*?X`.
+      ShortestMatchRegion = Data.define(
+        :shortest_match #: usize
+      )
+
+      # The body of a loop that counts nothing: of a repetition, or of the
+      # ranges of the absence operator whose shortest match is
+      # `shortest_match` (`nil` for a repetition).
+      LoopRegion = Data.define(
+        :shortest_match #: usize?
+      )
+
+      # The contents of the group `group`.
+      CaptureRegion = Data.define(
+        :group #: u32
+      )
+
+      # A subroutine: the group `group` (0 for the whole pattern), read
+      # backward if `backward`.
+      SubroutineRegion = Data.define(
+        :group, #: u32
+        :backward #: bool
+      )
+
+      # The body of the counted repetition `repeat`.
+      RepeatRegion = Data.define(
+        :repeat #: usize
+      )
+
+      # @rbs!
+      #   # The kind of a region, with its data.
+      #   type region_kind = PatternRegion | LookaroundRegion | AtomicRegion | ShortestMatchRegion | LoopRegion
+      #                    | CaptureRegion | SubroutineRegion | RepeatRegion
+
+      # A block: its operations, its terminator (`nil` until it is set), and
+      # the region where it was set (`nil` until then).
+      Block = Struct.new(
+        :ops, #: Array[op]
+        :term, #: term?
+        :region #: usize?
+      )
+
+      # A region: its kind, the region that encloses it (`nil` for the
+      # pattern and the subroutines), and the block where it begins.
+      Region = Struct.new(
+        :kind, #: region_kind
+        :parent, #: usize?
+        :entry #: usize
+      )
+
+      attr_reader :blocks #: Array[Block]
+      attr_reader :regions #: Array[Region]
+      # The strings, of bytes (the same strings are one).
+      attr_reader :strs #: Array[String]
+      # The strings of the codes after the case folding.
+      attr_reader :fold_strs #: Array[Array[u32]]
+      attr_reader :folds #: Array[fold]
+      # The sets, of code ranges.
+      attr_reader :sets #: Array[Array[code_range]]
+      # The lists of the numbers of groups (of the back references).
+      attr_reader :group_lists #: Array[Array[u32]]
+      attr_reader :repeats #: Array[repetition]
+      # Whether the contents of each repetition may set a group.
+      attr_reader :repeat_sets_groups #: Array[bool]
+      attr_reader :looks #: Array[look]
+      attr_reader :shortest_match_contents #: Array[shortest_match_contents]
+      attr_accessor :num_atomics #: usize
+      attr_accessor :num_looks #: usize
+      attr_accessor :num_shortest_matches #: usize
+      attr_accessor :num_captures #: u32
+      # The region where the terminators are set (`nil` out of the regions).
+      attr_accessor :current_region #: usize?
+
+      # @rbs @str_index: Hash[String, usize]
+      # @rbs @fold_str_index: Hash[Array[u32], usize]
+      # @rbs @fold_index: Hash[fold, usize]
+      # @rbs @set_index: Hash[Array[code_range], usize]
+      # @rbs @group_list_index: Hash[Array[u32], usize]
+
+      #: () -> void
       def initialize
         @blocks = []
         @regions = []
@@ -451,23 +581,26 @@ module Naraku
         @repeats = []
         @repeat_sets_groups = []
         @looks = []
-        # The contents X of each shortest match: the block where X begins, and
-        # whether it is read backward (in a lookbehind).
         @shortest_match_contents = []
         @num_atomics = 0
         @num_looks = 0
         @num_shortest_matches = 0
         @num_captures = 0
+        @current_region = nil
       end
 
+      #: () -> usize
       def new_block
         @blocks << Block.new([], nil, nil)
         @blocks.size - 1
       end
 
+      #: (usize block, op op) -> void
       def add_op(block, op) = @blocks[block].ops << op
 
       # The blocks a terminator goes to, in the order they are laid out.
+      #
+      #: (term? term) -> Array[usize]
       def successors(term)
         case term
         when Goto then [term.block]
@@ -486,15 +619,21 @@ module Naraku
 
       # The block where the matching from `block` goes on first: past the
       # blocks that only go to another.
+      #
+      #: (usize block) -> usize
       def through(block)
-        seen = {}
-        while @blocks[block].ops.empty? && @blocks[block].term.is_a?(Goto) && !seen[block]
-          seen[block] = true
-          block = @blocks[block].term.block
+        seen = Set.new #: Set[usize]
+        while @blocks[block].ops.empty? && !seen.include?(block)
+          term = @blocks[block].term
+          break unless term.is_a?(Goto)
+
+          seen << block
+          block = term.block
         end
         block
       end
 
+      #: (usize block, term term) -> void
       def terminate(block, term)
         raise ArgumentError, "the block #{block} is terminated" if @blocks[block].term
 
@@ -502,37 +641,48 @@ module Naraku
         @blocks[block].region = @current_region
       end
 
-      def new_region(kind, parent, entry, data = nil)
-        @regions << Region.new(kind, parent, entry, nil, data)
+      #: (region_kind kind, usize? parent, usize entry) -> usize
+      def new_region(kind, parent, entry)
+        @regions << Region.new(kind, parent, entry)
         @regions.size - 1
       end
 
       # The index of the string `bytes` (the same strings are one).
+      #
+      #: (String bytes) -> usize
       def str(bytes)
         bytes = bytes.b.freeze
         @str_index[bytes] ||= (@strs << bytes).size - 1
       end
 
       # The index of the string of the codes `codes`, after the case folding.
+      #
+      #: (Array[u32] codes) -> usize
       def fold_str(codes)
         key = codes.dup.freeze
         @fold_str_index[key] ||= (@fold_strs << key).size - 1
       end
 
-      # The index of the case folding `fold`: `[charset mode, mode, locale]`,
-      # as the values of the C API.
+      # The index of the case folding `fold`.
+      #
+      #: (fold fold) -> usize
       def fold(fold)
         key = fold.dup.freeze
         @fold_index[key] ||= (@folds << key).size - 1
       end
 
       # The index of the set of the code ranges `ranges`.
+      #
+      #: (Array[code_range] ranges) -> usize
       def set(ranges)
-        key = ranges.map { it.dup.freeze }.freeze
-        @set_index[key] ||= (@sets << key).size - 1
+        key = [] #: Array[code_range]
+        ranges.each { key << it.dup.freeze } # rubocop:disable Style/MapIntoArray
+        @set_index[key.freeze] ||= (@sets << key).size - 1
       end
 
       # The index of the list of the numbers of groups `nums`.
+      #
+      #: (Array[u32] nums) -> usize
       def group_list(nums)
         key = nums.dup.freeze
         @group_list_index[key] ||= (@group_lists << key).size - 1
@@ -541,12 +691,15 @@ module Naraku
       # A repetition from `min` to `max` (`nil` for no upper bound), whose
       # iterations are checked for emptiness if `checks_empty`, and whose
       # contents may set a group if `sets_groups`.
+      #
+      #: (u32 min, u32? max, bool checks_empty, bool sets_groups) -> usize
       def new_repeat(min, max, checks_empty, sets_groups)
         @repeats << [min, max, checks_empty]
         @repeat_sets_groups << sets_groups
         @repeats.size - 1
       end
 
+      #: () -> usize
       def new_atomic
         @num_atomics += 1
         @num_atomics - 1
@@ -554,18 +707,23 @@ module Naraku
 
       # A lookaround: whether it is positive, whether its contents may set a
       # group, and whether it reads backward.
+      #
+      #: (bool positive, bool sets_groups, bool backward) -> usize
       def new_look(positive, sets_groups, backward)
         @looks << [positive, sets_groups, backward]
         @num_looks += 1
         @num_looks - 1
       end
 
+      #: () -> usize
       def new_shortest_match
         @num_shortest_matches += 1
         @num_shortest_matches - 1
       end
 
       # A text of the blocks, for the tests and the debugging.
+      #
+      # @rbs skip
       def dump
         @blocks.each_with_index.map do |block, i|
           ops = block.ops.map { dump_values(it) }
@@ -575,6 +733,7 @@ module Naraku
 
       private
 
+      # @rbs skip
       def dump_term(term)
         case term
         when Goto then "goto B#{term.block}"
@@ -590,6 +749,8 @@ module Naraku
       end
 
       # The kind of an operation or a terminator, and its fields in their order.
+      #
+      # @rbs skip
       def dump_values(part) = [part.kind, *part.to_h.values].join(' ')
     end
   end

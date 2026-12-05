@@ -40,7 +40,7 @@ A construction out of the subset is an error at its line
 | File | What it does |
 |------|--------------|
 | `declarations.rb` | Reads the modules, the classes, the constants, the Structs, the methods and their annotations (`Program`). |
-| `checker.rb`, `expressions.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
+| `checker.rb`, `expressions.rb`, `narrowings.rb`, `library_blocks.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
 | `call_graph.rb` | Marks the methods that may fail and those that use `self`, and rejects a recursion. |
 | `ir.rb`, `types.rb` | The typed representation, and the types with their C. |
 | `c_header.rb`, `c_tables.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_blocks.rb`, `c_calls.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`). |
@@ -56,7 +56,7 @@ The tests are `test/tools/kikyo_test.rb` (the C of the constructions, and the er
 
 The annotations are those of RBS inline (comments), so the Ruby runs as it
 is: a Struct is a Struct, a value of an enum is a Symbol, a tuple is an
-Array.
+Array, `nil` is `nil`.
 
 | Where | Annotation |
 |-------|------------|
@@ -64,8 +64,9 @@ Array.
 | A local variable | `x = 0 #: usize` at its first assignment, when its value does not give its type (an integer literal, `[]`, `{}`, `Set.new`). |
 | A constant | `MAX_CODE = 0xFFFF_FFFF #: u32` (an integer). |
 | A Struct | `Node = Struct.new(:kind, #: kind` and so on, a type after each member; the comments before a member are those of its field. |
-| An instance variable | `# @rbs @nodes: Array[Node]` in the body of the class, or `attr_reader :singles #: Array[code_range]`. |
-| Types | A block `# @rbs!` of `type NAME = TYPE`: a union of symbols is an enum (`type kind = :ranges \| :strings`), and a tuple names its fields with `%a{fields: first last}` (`type code_range = [u32, u32]`). |
+| A Data | `Goto = Data.define(:block #: usize) do ... end`, as a Struct; the methods of its block are Ruby only (`kind`). A Data without members is a class of a union (below), and has no struct. |
+| An instance variable | `# @rbs @nodes: Array[Node]` in the body of the class, or `attr_reader :singles #: Array[code_range]` (or `attr_accessor`, whose writer the Ruby around calls). |
+| Types | A block `# @rbs!` of `type NAME = TYPE`: a union of symbols is an enum (`type kind = :ranges \| :strings`), a union of classes of Data is a union (`type term = Goto \| Split \| Match`), and a tuple names its fields with `%a{fields: first last}` (`type code_range = [u32, u32]`). `T?` is a value of `T` or `nil`. |
 | Ruby only | `# @rbs skip` before a method, a constant or a class: it is not translated (and not callable from the translated methods). |
 
 A type of a block `@rbs!` belongs to the module or the class around it, and
@@ -82,7 +83,9 @@ is found from the modules in it, as a constant.
 | `String` | String (its bytes) | a pointer to the array of its bytes, `Array[u8]` (`ink_u8_array_t*`) |
 | an enum | Symbol | an enum (`INK_CLASS_SET_KIND_RANGES`) |
 | a tuple | Array of its fields | a struct, by value (`ink_code_range_t`) |
-| a Struct | Struct | a struct, by value (`ink_class_set_node_t`) |
+| a Struct, a Data | Struct, Data | a struct, by value (`ink_class_set_node_t`; the fields of a Data are not written) |
+| a union of classes of Data | a value of one of them | a struct of the tag of its class and a union of their structs, by value (`ink_ir_term_t`; see [Unions and nil](#unions-and-nil)) |
+| `T?` (`T` an integer, a union, a tuple or a Struct) | a value or `nil` | `T`, `nil` being its largest value (`SIZE_MAX`) or the tag `NONE`; a struct of `present` and `value` for a tuple or a Struct (`ink_code_range_optional_t`) |
 | `Array[T]` | Array | a pointer to `{T* items; size_t len; size_t cap;}` in the arena (`ink_u32_array_t*`) |
 | `Hash[K, V]`, `Set[T]` | Hash, Set | a pointer to their entries and their hash table in the arena (`ink_u32_to_u32_array_map_t*`, `ink_u32_set_t*`; see [Hashes and Sets](#hashes-and-sets)) |
 | a class | its instance | a struct of its instance variables, which `self` points to (`ink_class_set_t`) |
@@ -117,7 +120,14 @@ The names of C begin with `ink_` and the names of the modules below
   `Naraku::Encoding#fold` is `ink_encoding_fold`, and its type `fold_class`
   is `ink_encoding_fold_class_t`;
 - a local keeps its name (a keyword of C, or `compiler`, `self`, `err`,
-  `out_result`, takes `_` after it); `it` is `item`.
+  `out_result`, takes `_` after it); `it` is `item`;
+- the union `term` of `IR` is `ink_ir_term_t`, the enum of its tags
+  `ink_ir_term_tag_t`, the tag of its class `Goto` `INK_IR_TERM_GOTO` (and
+  that of `nil`, `INK_IR_TERM_NONE`), and the struct of `Goto` in it
+  `as.goto_` (as a local).
+
+Two types of the same name in C (a Data `Repeat` and a tuple `repeat` of
+`IR`, both `ink_ir_repeat_t`) are an error: one is renamed.
 
 ## Functions, errors and memory
 
@@ -206,12 +216,45 @@ the codes of the call: the body calls nothing else that raises it in Ruby (the
 functions of the prelude raise no other error for the values that the
 compiler gives them).
 
+## Unions and nil
+
+A value of a union is of one of its classes, as the class tells it: a field
+is read where the class of the value is known, which is where it is told
+of a local of the union (or of `T?` of it). That is, the value is narrowed
+to its classes
+
+- in an arm of a `case` on the classes (`when Goto then term.block`), a
+  `switch` on the tag of the value in C;
+- where `x.is_a?(Goto)` is true: in the `if` of it, in the right of `&&`,
+  in a branch of `? :`, in the body of a `while`, and in the statements after
+  a guard, a statement that leaves them when it is false (`break unless
+  x.is_a?(Goto)`, `next`, `return`, `raise`).
+
+An arm of two classes or more (`when IfSet, IfSetLevel then [term.no,
+term.yes]`) that reads a field is checked, and written in C, as an arm for
+each class: the fields of each class are in its own struct. A `case`
+whose arms have all the classes of a union (not `nil`) has no `else`.
+
+So is a value of `T?` known not to be `nil`, a value of `T` in C: where `x`
+(as a condition), `!x.nil?` or `x.is_a?(C)` is true (`return if x.nil?`
+tells it in the statements after it). A value of `T` is one of `T?` where
+it goes to one; `nil` and `T?` are not values of `T`. In C, `nil` of an
+integer is the largest value of its type (`SIZE_MAX`, which a value of the
+type is asserted not to be), `nil` of a union has the tag `NONE`, and `T?`
+of a tuple or a Struct is a struct of whether it is there (`present`) and
+the value (`value`).
+
+An assignment of a local ends what is known of it; an assignment in a loop
+of a local narrowed out of the loop is an error (the next turn of the loop
+would read it as narrowed).
+
 ## Hashes and Sets
 
 A Hash and a Set of the translated methods are of keys that C compares by
-their contents, as Ruby does: integers, enums, bools, tuples and Structs of
-them, the structs of the prelude, and Arrays of them (a key of another type is
-an error at the line of its type). Their C keeps the entries in an array, in
+their contents, as Ruby does: integers, enums, bools, Strings (by their
+bytes), tuples and Structs of them, the structs of the prelude, and Arrays of
+them (a key of another type is an error at the line of its type). Their C
+keeps the entries in an array, in
 the order in which they were added, as Ruby iterates them, and a hash table of
 their indices (`ink_compiler_slots_t`), at most half full, which grows twice as
 large in the arena (`ink_compiler_table_add`). The functions of a Hash
@@ -238,7 +281,8 @@ if (index < map->len) {
 ```
 
 `==` and `!=` of two Arrays compare their elements as the keys
-(`ink_u32_array_equal`).
+(`ink_u32_array_equal`), and so does `a.uniq` (`ink_u32_array_uniq`, of a
+new array and a hash table of its items).
 
 ## The prelude
 
@@ -344,7 +388,7 @@ compiler without the checks.
 
 The translated files define modules and classes under `Naraku::Compiler`
 (a class has no superclass), with `module_function`, `private`, methods
-(`def name`, `def self.name`), constants, Structs and `attr_reader`. The
+(`def name`, `def self.name`), constants, Structs, Data and `attr_reader`. The
 parameters of a method are positional and required, and it takes no block.
 
 ### Statements
@@ -357,7 +401,7 @@ parameters of a method are positional and required, and it takes no block.
 | `a, b = b, a` | a swap through a temporary |
 | `x, y = t` (a tuple; `_` for a field that is not read) | `ink_T_t t = ...;` (named after the type), then `x = t.first;`, ... |
 | `if`, `elsif`, `else`, `unless`, the modifiers | `if`, `else if`, `else` |
-| `case x when :a then ... else ... end` (an enum or an integer) | `switch`, or `if` and `else if` when an arm has a `break` of a loop |
+| `case x when :a then ... else ... end` (an enum or an integer), `case x when Goto, Split then ...` (a union) | `switch` (on the tag of a union), or `if` and `else if` when an arm has a `break` of a loop |
 | `while`, `until`, `loop do ... end` | `while`, `for (;;)` |
 | `a.each { \|x\| }`, `a.each { \|first, last\| }` (a tuple), `a.each_with_index { \|x, i\| }`, `n.times { \|i\| }` | `for (size_t i = 0; i < a->len; i++)` with the element in a local |
 | `next`, `break` (in a loop) | `continue;`, `break;` |
@@ -375,26 +419,31 @@ parameters of a method are positional and required, and it takes no block.
 | Ruby | C |
 |------|---|
 | an integer literal | the literal, of the type of the place it goes to |
-| `true`, `false`, `:symbol` (of the enum of its place) | `true`, `false`, the constant of the enum |
+| `true`, `false`, `:symbol` (of the enum of its place), `nil` (of a `T?`) | `true`, `false`, the constant of the enum, `nil` of the type (above) |
+| `x.nil?`, `x` as a condition (a `T?`), `x.is_a?(Goto)` (a union) | `x == SIZE_MAX`, `x != SIZE_MAX`, `x.tag == INK_IR_TERM_GOTO`, ... |
+| `term.block` (a union narrowed to `Goto`) | `term.as.goto_.block` |
 | `CONST`, `Mod::CONST`, `ErrorCode::NAME` | the macro, `NK_ERR_NAME` |
 | `+ - * / %`, `< <= > >= == !=`, `&&`, `\|\|`, `!`, `-x` | the same, with the casts of the integers above (`-x` in `int64_t`) |
 | `c ? a : b`, `if` and `case` as values | `c ? a : b`, or an `if` or a `switch` that assigns the value |
 | `[]`, `[a, b]` (of a type given by its place, also the left of `+`), `Array.new(n, v)`, `a.dup`, `a + b` | `ink_T_array_new` (and `ink_T_array_push` of each element), `ink_T_array_new_filled`, `ink_T_array_dup`, `ink_T_array_concat` |
 | `{}`, `Set.new` (of a type given by its place) | `ink_K_to_V_map_new`, `ink_T_set_new` |
-| `[a, b]` (a tuple), `Name.new(a, b)` (a Struct) | `(ink_code_range_t){.first = a, .last = b}` |
+| `[a, b]` (a tuple), `Name.new(a, b)` (a Struct or a Data) | `(ink_code_range_t){.first = a, .last = b}` |
+| `t.dup` (a tuple, a Struct) | `t` (a value of C is a copy) |
 | `h[k] \|\|= v`, `h.key?(k)`, `s.include?(v)`, `h.size`, `h.empty?` | the value of the key (above), `ink_K_to_V_map_include`, `ink_T_set_include`, `h->len`, ... |
 | `a == b`, `a != b` (Arrays) | `ink_T_array_equal(a, b)`, `!ink_T_array_equal(a, b)` |
 | `x.freeze` | `x`: C has nothing that `freeze` keeps from a change |
 | `r.with(name: v)` (a struct of the prelude), `enc.fold(c, f, mode: m)` | see [The prelude](#the-prelude) |
 | `[a, b].max`, `[a, b].min` | `ink_max_u32(a, b)` |
 | `a.size`, `a.length`, `a.empty?`, `a[i]`, `a.first`, `a.last` | `a->len`, `a->len == 0`, `a->items[i]`, ... |
+| `(a << v).size` (`a << v` as a value) | `ink_T_array_push`, then `a->len` |
+| `a.uniq`, `a.sort` (integers), `a.max` (integers), `a.flatten` (tuples of integers of one type) | `ink_T_array_uniq`, `ink_T_array_dup` and `ink_T_array_sort`, `ink_T_array_max`, `ink_T_array_flatten` |
 | `a.include?(v)` (integers, enums, bools) | `ink_T_array_include` |
 | `a.any?`, `a.any? { \|x\| c }`, `all?`, `none?` | `a->len != 0`, a loop that stops at the first answer |
 | `a.sort_by { \|x\| key }`, `a.sort_by(&:name)` | `ink_T_array_dup`, then `ink_T_array_sort` |
 | `a.bsearch_index { \|x\| c } \|\| v` | `ink_T_array_bsearch_index` (`ink_compiler_bsearch_index`), with `v` when it gives `a->len` |
 | `t[0]`, `t.first`, `t.last` (a tuple), `s.name` (a Struct) | `t.first`, `t.last`, `s.name` |
 | `x.odd?`, `x.even?`, `x.zero?`, `x.positive?` | `x % 2 != 0`, ... |
-| `s.bytesize` (a String), `e.error_code` (`e` of a rescue) | `s->len`, `e` |
+| `s.bytesize`, `s.getbyte(i)`, `s.b` (a String), `e.error_code` (`e` of a rescue) | `s->len`, `s->items[i]`, `ink_u8_array_dup`, `e` |
 | `tree.nodes` (an attribute of an instance), `counter.above?(x)` (a method) | `tree->nodes`, `ink_sample_counter_above(counter, x)` |
 
 ### The blocks of the library
@@ -433,7 +482,8 @@ new array each time they are called with a block (`map`, `select`,
 `flat_map`, ...) and the blocks of other calls (write the loop with `each`
 and an array of the results), `bsearch_index` without `||`, `h[k]` of a Hash
 without `||=`, the loops on a Hash or a Set, a Hash literal with entries,
-the methods of a String but `bytesize`, `nil`, Ranges, `rescue` but that of
+the methods of a String but those above, `nil` but that of `T?`, `T?` of an
+Array, a field of a union not narrowed to its class, Ranges, `rescue` but that of
 `Naraku::Error` above, `ensure`, `&.`, splats, optional parameters, and
 keywords but those of the functions of the prelude, the
 numbered parameters (`_1`; `it` is in the subset), `begin ... end while`, and
@@ -447,14 +497,14 @@ have yet, and the modules and the C it depends on.
 | Module (lines) | Out of the subset | Depends on |
 |----------------|-------------------|------------|
 | `case_folds.rb` | translated | the encoding (prelude) |
-| `ir.rb` (596) | the operations and the terminators as Data of their kinds (done), which Kikyo does not read yet; `Block` and `Region` with a `data` of several types; interning by contents (Hashes of Strings and of codes); `nil` terms; `dump` (Strings) | — |
+| `ir.rb` | translated (but `dump`) | — |
 | `tree.rb`, `nullable.rb` | translated | the tree of the parser, flattened (`Tree.of`, in Ruby only for now) |
 | `inlined_calls.rb` (108) | Hashes by identity; sets of bits as Integers wider than 64 bits (`1 << index`); a recursion; `map`, `sum`, `reduce`, `uniq` | the tree |
 | `recursion_at_same_position.rb` (199) | Data (`Reading`, `Edge`); a recursion with blocks; `group_by`, `min_by`; Hashes of `[num, dir]` | Nullable, the tree |
 | `names.rb` | translated | the encoding (prelude) |
 | `char_sets.rb` (178) | a recursion (`of_expr`); a Hash as a cache | the tree, Names, CaseFolds, CodeRanges, the encoding (`prop_ranges` gives Ranges) |
 | `class_set.rb` (`Reader`) | a recursion on the tree | the tree, Names, CharSets, CaseFolds |
-| `alphabet.rb` (114) | Hashes of Arrays; `uniq`, `slice_when`, `flatten`; `nil` returned; `getbyte` | IR (`sets`, `strs`), the states of the automaton (`[op, arg, nxt, alt]`, the operations of the NFA of the engine) |
+| `alphabet.rb` | translated (a module, `Alphabet.of`: the class `Alphabet` would be `ink_alphabet_t`, a type of the engine) | IR, the states of the automaton (the operations of the NFA of the engine in the prelude) |
 | `first_bytes.rb` (204) | sets of 257 bits as Integers; Hashes as caches | IR, CaseFolds, the encoding (`scheme`, `ascii_compatible?`) |
 | `lengths.rb` (449) | integers or `nil`; a heap of Arrays compared by `<=>`; many methods with blocks | IR, FirstBytes, the encoding (`min_len`, `max_len`, `unfold`, `fold`, `encode_with_status`) |
 | `automaton.rb` (369) | the exception `Unsupported` raised and rescued; lambdas; Hashes of tuples | IR, Alphabet, the encoding |
@@ -469,15 +519,12 @@ The order, from the leaves, with what Kikyo needs for each batch:
 1. CaseFolds (done): the prelude (the encoding, `CaseFold`, the charset),
    Hashes and Sets of keys by contents, `h[k] ||= v`, array literals, `==` of
    Arrays, `with`, `freeze`.
-2. The IR as typed values. The operations and the terminators are a Data of
-   each kind (done, below). For `ir.rb`, Kikyo still needs: `Data.define`,
-   read as a Struct (`kind` and `dump` stay in Ruby); a union of the classes
-   of the operations, and one of the terminators, which is a struct with a
-   tag in C, and a `case` on the classes, which is a `switch` on the tag; the
-   terminator of a block, `nil` until it is set; the `data` of a region, of a
-   type for each kind of region; and the interning by contents. Then
-   Alphabet, with the operations of the NFA as an enum of the engine in the
-   prelude.
+2. The IR and Alphabet (done): `Data.define`, read as a Struct (`kind` and
+   `dump` stay in Ruby); the unions of the classes of Data (the operations,
+   the terminators, and the kinds of the regions, each a Data with its
+   data), and their narrowing; `T?` (the terminator of a block, `nil`
+   until it is set); Hashes of Strings; and the operations of the NFA as
+   an enum of the engine in the prelude.
 3. Names (done): Strings as bytes (`String`, `bytesize`), tuples assigned to
    locals (`x, y = t`), the rescue of `Naraku::Error` of the functions of the
    prelude that raise it (`%a{raises: ...}`), and `lookup_prop_name` and
@@ -492,9 +539,8 @@ The order, from the leaves, with what Kikyo needs for each batch:
    Structs, Hashes by the index of a node, and the class expressions of the
    tree flattened as well. `Tree.of` flattens the tree of the parser in Ruby;
    the C of the compiler will flatten that of the parser with a stack.
-5. FirstBytes, Lengths and Automaton: optional values (`T?`, narrowed by
-   `nil?` and `if x`), sets of 256 bits, and the exception `Unsupported`
-   (below).
+5. FirstBytes, Lengths and Automaton: sets of 256 bits, and the exception
+   `Unsupported` (below).
 6. Prefilter: floats (`f64`, `Math.log2`).
 7. MemoLocations and the memo of Lowering, last (after the work on them that
    runs now): the sets of bits of the groups, and the bound of

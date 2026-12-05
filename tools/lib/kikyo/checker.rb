@@ -4,7 +4,9 @@ require_relative 'c_code'
 require_relative 'call_graph'
 require_relative 'declarations'
 require_relative 'expressions'
+require_relative 'narrowings'
 require_relative 'ir'
+require_relative 'library_blocks'
 
 module Kikyo
   # Checks the bodies of the methods of a `Program` against the subset and
@@ -12,6 +14,11 @@ module Kikyo
   # out of the subset is an `Error` at its line.
   class Checker
     include Expressions
+    include Narrowings
+    include LibraryBlocks
+
+    # The statements that leave the statements after them.
+    JUMPS = [IR::Break, IR::Next, IR::Return, IR::RaisePattern, IR::RaiseInternal].freeze
 
     def initialize(program)
       @program = program
@@ -33,6 +40,7 @@ module Kikyo
       @scopes = [{}]
       @locals = []
       @loops = 0
+      @narrowings = []
       @local_names = local_names(method.node)
       @it_name = @local_names.include?(:item) ? 'item_' : 'item'
       params = method.params.map { |name, type| declare(name, type) }
@@ -158,11 +166,25 @@ module Kikyo
 
     def method_body(node, return_type)
       stmts = statements_of(node)
-      return stmts.flat_map { statement(it) } if return_type == Types::VOID
+      return statement_list(stmts) { |stmt, _| statement(stmt) } if return_type == Types::VOID
 
       raise error(@method.node, "#{@method.name} ends without its value") if stmts.empty?
 
-      [*stmts[...-1].flat_map { statement(it) }, *returning(stmts.last, return_type)]
+      statement_list(stmts) { |stmt, last| last ? returning(stmt, return_type) : statement(stmt) }
+    end
+
+    # The statements `stmts`, each checked by the block (with whether it is
+    # the last one), where what a guard (`break unless x.is_a?(C)`, `return
+    # if x.nil?`) tells is known in the statements after it.
+    def statement_list(stmts, &check)
+      return [] if stmts.empty?
+
+      first, *rest = stmts
+      checked = check.call(first, rest.empty?)
+      guard = checked.size == 1 && checked[0].is_a?(IR::If) && checked[0].else_body.empty? &&
+              !checked[0].then_body.empty? && JUMPS.any? { checked[0].then_body.last.is_a?(it) }
+      facts = guard ? false_facts_of(checked[0].cond) : []
+      checked + narrowed(facts) { statement_list(rest, &check) }
     end
 
     def statements_of(node)
@@ -177,7 +199,7 @@ module Kikyo
       end
     end
 
-    def body(node) = statements_of(node).flat_map { statement(it) }
+    def body(node) = statement_list(statements_of(node)) { |stmt, _| statement(stmt) }
 
     # The statements that return the value of the last statement `node` of a
     # method.
@@ -188,8 +210,8 @@ module Kikyo
         return [IR::Return.new(value(node, type), node)] if ternary?(node)
 
         cond = condition(node.predicate)
-        else_body = node.subsequent ? returning_else(node.subsequent, type) : missing_value(node)
-        [IR::If.new(cond, returning_body(node.statements, type, node), else_body, node)]
+        else_body = node.subsequent ? narrowed(false_facts_of(cond)) { returning_else(node.subsequent, type) } : missing_value(node)
+        [IR::If.new(cond, narrowed(facts_of(cond)) { returning_body(node.statements, type, node) }, else_body, node)]
       when Prism::CaseNode
         subject, arms = case_arms(node) { returning_body(it, type, node) }
         else_body =
@@ -215,7 +237,7 @@ module Kikyo
       stmts = statements_of(node)
       raise error(owner, 'a branch without the value of the method') if stmts.empty?
 
-      [*stmts[...-1].flat_map { statement(it) }, *returning(stmts.last, type)]
+      statement_list(stmts) { |stmt, last| last ? returning(stmt, type) : statement(stmt) }
     end
 
     def missing_value(node) = raise(error(node, 'a branch without else has no value (nil is out of the subset)'))
@@ -227,7 +249,9 @@ module Kikyo
       when Prism::LocalVariableWriteNode then local_writes(node)
       when Prism::LocalVariableOperatorWriteNode
         local = lookup_local(node.name, node.depth, node)
-        [IR::Assign.new(IR::LocalTarget.new(local, node), operator_value(IR::LocalRef.new(local, node), node), node)]
+        rhs = operator_value(IR::LocalRef.new(local, node), node)
+        assigned(local, node)
+        [IR::Assign.new(IR::LocalTarget.new(local, node), rhs, node)]
       when Prism::InstanceVariableWriteNode
         field = field_of(node.name, node)
         [IR::Assign.new(IR::FieldTarget.new(field, node), value(node.value, field.type), node)]
@@ -243,7 +267,8 @@ module Kikyo
       when Prism::UnlessNode
         raise error(node, 'unless with else is out of the subset') if node.else_clause
 
-        [IR::If.new(IR::Not.new(condition(node.predicate), node), body(node.statements), [], node)]
+        cond = condition(node.predicate)
+        [IR::If.new(IR::Not.new(cond, node), narrowed(false_facts_of(cond)) { body(node.statements) }, [], node)]
       when Prism::CaseNode then [case_statement(node)]
       when Prism::WhileNode, Prism::UntilNode then [while_statement(node)]
       when Prism::BreakNode, Prism::NextNode
@@ -275,6 +300,7 @@ module Kikyo
         raise error(node, "the type of #{node.name} is given where it is first written") if annotated
 
         rhs = assigned ? coerce(assigned, existing.type, node.value) : value(node.value, existing.type)
+        assigned(existing, node)
         return IR::Assign.new(IR::LocalTarget.new(existing, node), rhs, node)
       end
 
@@ -326,7 +352,9 @@ module Kikyo
         else raise error(left, "a target of a multiple assignment out of the subset: #{left.type}")
         end
       end
-      IR::MultiAssign.new(targets, values.elements.zip(targets).map { |v, t| value(v, t.type) }, node)
+      checked = values.elements.zip(targets).map { |v, t| value(v, t.type) }
+      targets.each { assigned(it.local, node) if it.is_a?(IR::LocalTarget) }
+      IR::MultiAssign.new(targets, checked, node)
     end
 
     # `a, b = tuple`: the tuple in a hidden local, and each of its fields
@@ -360,6 +388,8 @@ module Kikyo
       if (local = scope[left.name])
         converted = coerce(member, local.type, left)
         raise error(left, "#{left.name} is not of #{member.type} (a field of a tuple)") if converted.is_a?(IR::Convert) && converted.check
+
+        assigned(local, left)
       else
         converted = member
         local = declare(left.name, member.type, scope)
@@ -415,12 +445,14 @@ module Kikyo
 
     def if_statement(node)
       cond = condition(node.predicate)
-      then_body = body(node.statements)
+      then_body = narrowed(facts_of(cond)) { body(node.statements) }
       else_body =
-        case node.subsequent
-        when nil then []
-        when Prism::ElseNode then body(node.subsequent.statements)
-        else [if_statement(node.subsequent)]
+        narrowed(false_facts_of(cond)) do
+          case node.subsequent
+          when nil then []
+          when Prism::ElseNode then body(node.subsequent.statements)
+          else [if_statement(node.subsequent)]
+          end
         end
       IR::If.new(cond, then_body, else_body, node)
     end
@@ -438,8 +470,9 @@ module Kikyo
       raise error(node, 'a case of the subset has a subject') unless node.predicate
 
       subject = expression(node.predicate)
+      return class_arms(node, subject) { yield it } if union_of(subject.type)
       unless subject.type.is_a?(Types::Enum) || subject.type.is_a?(Types::Int)
-        raise error(node, "a case of the subset is of an enum or an integer: #{subject.type}")
+        raise error(node, "a case of the subset is of an enum, an integer or a union: #{subject.type}")
       end
 
       seen = []
@@ -458,16 +491,15 @@ module Kikyo
       [subject, arms]
     end
 
-    # Whether the arms of a case have all the symbols of the enum of its
-    # subject.
-    def exhaustive?(subject, arms) = subject.type.is_a?(Types::Enum) && arms.sum { it[0].size } == subject.type.symbols.size
+    # Whether the arms of a case have all the values of its subject.
+    def exhaustive?(subject, arms) = IR.exhaustive?(subject, arms)
 
     def while_statement(node)
       raise error(node, 'begin ... end while is out of the subset') if node.begin_modifier?
 
       cond = condition(node.predicate)
       cond = IR::Not.new(cond, node) if node.is_a?(Prism::UntilNode)
-      IR::While.new(cond, in_loop { body(node.statements) }, node)
+      IR::While.new(cond, in_loop { narrowed(facts_of(cond)) { body(node.statements) } }, node)
     end
 
     def in_loop
@@ -510,6 +542,7 @@ module Kikyo
       if node.attribute_write? && node.receiver
         base = expression(node.receiver)
         raise error(node, "an attribute is written to a Struct, not #{base.type}") unless base.type.is_a?(Types::Record)
+        raise error(node, "#{base.type} is a Data, whose fields are not written") if base.type.immutable?
 
         field = node.name.to_s.delete_suffix('=').to_sym
         raise error(node, "#{base.type} has no member #{field}") unless base.type.fields.include?(field)

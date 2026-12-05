@@ -445,6 +445,126 @@ class KikyoTest < Minitest::Test
     C
   end
 
+  # The classes of Data of a union, and a union of them.
+  SHAPES = <<~RUBY
+    Leaf = Data.define(
+      :code #: u32
+    ) do
+      def kind = :leaf
+    end
+
+    Mark = Data.define(
+      :code #: u32
+    )
+
+    Pair = Data.define(
+      :left, #: u32
+      :right #: u32
+    )
+
+    Empty = Data.define
+
+    # @rbs!
+    #   # A shape.
+    #   type shape = Leaf | Mark | Pair | Empty
+  RUBY
+
+  def test_unions_of_the_classes_of_data
+    header, c = translate(<<~RUBY, prelude: SHAPES)
+      #: (shape s) -> u32
+      def first(s)
+        case s
+        when Leaf, Mark then s.code
+        when Pair then s.left
+        when Empty then 0
+        end
+      end
+
+      #: (Array[shape?] shapes) -> u64
+      def lefts(shapes)
+        sum = 0 #: u64
+        shapes.each do |s|
+          next unless s.is_a?(Pair)
+
+          sum += s.left
+        end
+        sum
+      end
+    RUBY
+    assert_includes header, "typedef struct {\n  uint32_t left;\n  uint32_t right;\n} ink_sample_pair_t;"
+    refute_includes header, 'ink_sample_empty_t'
+    assert_includes header, "typedef enum {\n  INK_SAMPLE_SHAPE_NONE,\n  INK_SAMPLE_SHAPE_LEAF,\n  " \
+                            "INK_SAMPLE_SHAPE_MARK,\n  INK_SAMPLE_SHAPE_PAIR,\n  INK_SAMPLE_SHAPE_EMPTY,\n} " \
+                            'ink_sample_shape_tag_t;'
+    assert_includes header, "/**\n * A shape.\n */\ntypedef struct {\n  ink_sample_shape_tag_t tag;\n  union {\n    " \
+                            "ink_sample_leaf_t leaf;\n    ink_sample_mark_t mark;\n    ink_sample_pair_t pair;\n  " \
+                            "} as;\n} ink_sample_shape_t;"
+    # An arm of two classes that reads a field is an arm for each.
+    assert_includes c, <<~C
+      switch (s.tag) {
+          case INK_SAMPLE_SHAPE_LEAF:
+            return s.as.leaf.code;
+          case INK_SAMPLE_SHAPE_MARK:
+            return s.as.mark.code;
+          case INK_SAMPLE_SHAPE_PAIR:
+            return s.as.pair.left;
+          case INK_SAMPLE_SHAPE_EMPTY:
+          default:
+            return 0;
+        }
+    C
+    assert_includes c, "if (s.tag != INK_SAMPLE_SHAPE_PAIR) {\n      continue;\n    }\n"
+    assert_includes c, 'sum += s.as.pair.left;'
+  end
+
+  def test_values_or_nil
+    header, c = translate(<<~RUBY, prelude: "# @rbs!\n#   %a{fields: low high}\n#   type span = [u32, u32]\n")
+      #: (u32? limit, Array[u32] codes) -> span?
+      def span_below(limit, codes)
+        return nil if limit.nil? || codes.empty?
+
+        [codes.first, limit]
+      end
+
+      #: (u32 code) -> u32?
+      def some(code) = code
+
+      #: (usize? index) -> usize
+      def or_zero(index) = index ? index : 0
+    RUBY
+    assert_includes header, "typedef struct {\n  bool present;\n  ink_sample_span_t value;\n} ink_sample_span_optional_t;"
+    assert_includes c, "ink_sample_span_optional_t ink_sample_span_below(uint32_t limit, ink_u32_array_t* codes) {\n  " \
+                       "if (limit == UINT32_MAX || codes->len == 0) {\n    " \
+                       "return (ink_sample_span_optional_t){.present = false};\n  }\n"
+    assert_includes c, "  return (ink_sample_span_optional_t){\n    .present = true,\n    " \
+                       ".value = (ink_sample_span_t){.low = codes->items[0], .high = limit}\n  };\n"
+    assert_includes c, "uint32_t ink_sample_some(uint32_t code) {\n  INK_ASSERT(code != UINT32_MAX);\n  return code;\n}"
+    assert_includes c, 'return index != SIZE_MAX ? index : 0;'
+  end
+
+  def test_errors_of_unions
+    {
+      "#: (shape s) -> u32\ndef f(s) = s.code\n" => [2, 'code of a value of Naraku::Compiler::Sample::shape: its class is told first'],
+      "#: (shape s, Array[shape] all) -> u32\ndef f(s, all)\n  return 0 unless s.is_a?(Leaf)\n\n  " \
+      "all.each { s = it }\n  s.code\nend\n" => [5, 's is assigned in a loop where it is narrowed from out of the loop'],
+      "#: (Leaf l) -> void\ndef f(l)\n  l.code = 1\nend\n" => [3, 'Naraku::Compiler::Sample::Leaf is a Data'],
+      "#: (shape s) -> bool\ndef f(s) = s.is_a?(Array)\n" => [2, 'Array is not a class of Naraku::Compiler::Sample::shape'],
+      "#: (shape s) -> u32\ndef f(s)\n  case s\n  when Leaf, Leaf then 0\n  else 1\n  end\nend\n" =>
+        [4, 'Naraku::Compiler::Sample::Leaf is in two arms'],
+    }.each do |body, (line, message)|
+      error = assert_raises(Kikyo::Error, body) { translate(body, prelude: SHAPES) }
+      # The declarations (and a blank line) are before the method.
+      assert error.message.start_with?("#{PATH}:#{FIRST_LINE + SHAPES.lines.size + line}: "), "#{body}: #{error.message}"
+      assert_includes error.message, message, body
+    end
+  end
+
+  def test_two_types_of_a_name_in_c
+    prelude = "Range = Data.define(\n  :first #: u32\n)\n\n# @rbs!\n#   %a{fields: first last}\n#   type range = [u32, u32]\n"
+    error = assert_raises(Kikyo::Error) { translate("#: (Range a, range b) -> u32\ndef f(a, b) = a.first + b[0]\n", prelude:) }
+    assert_includes error.message, 'are ink_sample_range_t in C'
+  end
+
   def test_a_break_of_a_loop_in_a_case_is_an_if_chain
     _, c = translate(<<~RUBY, prelude: "# @rbs!\n#   type kind = :small | :large\n")
       #: (Array[kind] kinds) -> usize
@@ -476,7 +596,8 @@ class KikyoTest < Minitest::Test
       "#: (Encoding enc, CaseFold case_fold) -> void\ndef f(enc, case_fold)\n  " \
       "enc.unfold([0x61], case_fold, exact: true, mode: :compat)\nend\n" =>
         [3, 'takes the keywords mode:, exact: in this order'],
-      "#: () -> u32\ndef f = nil\n" => [2, 'an expression out of the subset: nil_node'],
+      "#: () -> u32\ndef f = nil\n" => [2, 'nil is of T? (not u32)'],
+      "#: () -> Array[u32]?\ndef f = nil\n" => [2, 'a type out of the subset: Array[u32]?'],
       "#: (i64 x, usize y) -> bool\ndef f(x, y) = x < y\n" => [2, 'i64 that may be negative is compared with usize'],
       "#: (i64 x) -> i64\ndef f(x) = x / 2\n" => [2, '/ of the subset is of a value that is not negative'],
       "#: (u32 x) -> u8\ndef f(x) = 300\n" => [2, '300 is out of u8'],
@@ -556,7 +677,7 @@ class KikyoTest < Minitest::Test
   def translate(body, prelude: '')
     source = module_source(body, prelude:)
     program, functions = Kikyo.translate([PATH], sources: { PATH => source })
-    header = Kikyo::CHeader.new(program, functions).to_s
+    header = Kikyo::CHeader.new(program, functions, path: 'include/naraku/internal/compiler.h').to_s
     [header, Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler.h').source(PATH)]
   end
 end

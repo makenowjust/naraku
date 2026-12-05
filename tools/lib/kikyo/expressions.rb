@@ -14,15 +14,26 @@ module Kikyo
     # The methods of the arrays whose blocks are C functions of their own,
     # which the functions of the runtime call (`Block`).
     BLOCK_FUNCTIONS = %i[sort_by sort_by! bsearch_index].freeze
+    # The nodes that take `T?` from where they go (rather than `T`).
+    OPTIONAL_NODES = [Prism::NilNode, Prism::IfNode, Prism::CaseNode, Prism::ParenthesesNode].freeze
 
     private
 
     # An expression whose type is `type` (converted if it is an integer).
     def value(node, type)
-      coerce(expression(node, type), type, node)
+      # A value of `T?` but `nil` (or a branch that may be `nil`) is one of
+      # `T`, which takes its type from `T`.
+      expected = type.is_a?(Types::Optional) && OPTIONAL_NODES.none? { node.is_a?(it) } ? type.inner : type
+      coerce(expression(node, expected), type, node)
     end
 
-    def condition(node) = value(node, Types::BOOL)
+    # A condition: a `bool`, or a `T?`, true if it is not `nil`.
+    def condition(node)
+      ir = expression(node, Types::BOOL)
+      return IR::Present.new(ir, node) if ir.type.is_a?(Types::Optional)
+
+      coerce(ir, Types::BOOL, node)
+    end
 
     def coerce(ir, type, node)
       from = ir.type
@@ -38,6 +49,7 @@ module Kikyo
         range = [range_of(ir).begin, type.min].max..[range_of(ir).end, type.max].min
         return IR::Convert.new(ir, type, range, cast, check, node)
       end
+      return optional(ir, type, node) if type.is_a?(Types::Optional) && from != type
       raise error(node, "#{from} for #{type}") unless from == type
 
       ir
@@ -61,8 +73,12 @@ module Kikyo
         expected.is_a?(Types::Int) ? int_literal(node.value, expected, node) : IR::IntLit.new(node.value, Types::Literal.new(node.value), node)
       when Prism::TrueNode, Prism::FalseNode then IR::BoolLit.new(node.is_a?(Prism::TrueNode), node)
       when Prism::SymbolNode then symbol(node, expected)
-      when Prism::LocalVariableReadNode then IR::LocalRef.new(lookup_local(node.name, node.depth, node), node)
-      when Prism::ItLocalVariableReadNode then IR::LocalRef.new(lookup_local(:it, 0, node), node)
+      when Prism::LocalVariableReadNode then local_read(lookup_local(node.name, node.depth, node), node)
+      when Prism::ItLocalVariableReadNode then local_read(lookup_local(:it, 0, node), node)
+      when Prism::NilNode
+        raise error(node, "nil is of T? (not #{expected || 'unknown'})") unless expected.is_a?(Types::Optional)
+
+        IR::NilLit.new(expected, node)
       when Prism::InstanceVariableReadNode then IR::FieldRef.new(field_of(node.name, node), node)
       when Prism::ConstantReadNode, Prism::ConstantPathNode then constant(node)
       when Prism::OrNode
@@ -140,8 +156,8 @@ module Kikyo
       raise error(node, 'an if of a value has else (and no elsif)') unless node.subsequent.is_a?(Prism::ElseNode)
 
       cond = condition(node.predicate)
-      then_value = single_value(node.statements, expected, node)
-      else_value = single_value(node.subsequent.statements, expected || then_value.type, node)
+      then_value = narrowed(facts_of(cond)) { single_value(node.statements, expected, node) }
+      else_value = narrowed(false_facts_of(cond)) { single_value(node.subsequent.statements, expected || then_value.type, node) }
       type = expected || then_value.type
       IR::Choice.new(cond, coerce(then_value, type, node), coerce(else_value, type, node), type, node)
     end
@@ -227,6 +243,19 @@ module Kikyo
 
     # A method of a value (not of `self`, a constant or a class).
     def receiver_call(receiver, name, args, node)
+      if name == :nil? && receiver.type.is_a?(Types::Optional)
+        raise error(node, 'nil? takes no arguments') unless args.empty?
+
+        return IR::Not.new(IR::Present.new(receiver, node), node)
+      end
+      if name == :is_a? && (union = union_of(receiver.type))
+        raise error(node, 'is_a? takes a class') unless args.size == 1
+
+        return IR::IsA.new(receiver, class_of(args[0], union), node)
+      end
+      # `dup` of a value that C copies (a tuple, or a Struct of values).
+      return receiver if name == :dup && args.empty? && (receiver.type.is_a?(Types::Tuple) || receiver.type.is_a?(Types::Record))
+
       case receiver.type
       when Types::Array then array_call(receiver, name, args, node)
       when Types::Map, Types::Set then map_call(receiver, name, args, node)
@@ -252,15 +281,24 @@ module Kikyo
         raise error(node, "#{name} takes no arguments") unless args.empty?
 
         IR::IntTest.new(test, coerce_int(receiver, node), node)
-      when Types::Str
-        raise error(node, "a method of a String out of the subset: #{name}") unless name == :bytesize && args.empty?
-
-        IR::ByteSize.new(receiver, node)
+      when Types::Str then string_call(receiver, name, args, node)
+      when Types::Union then variant_field(receiver, name, args, node)
       when Types::EXCEPTION
         raise error(node, "a method of Naraku::Error out of the subset: #{name}") unless name == :error_code && args.empty?
 
         IR::ExceptionCode.new(receiver, node)
       else raise error(node, "a method of #{receiver.type} out of the subset: #{name}")
+      end
+    end
+
+    # The methods of a String of bytes: `bytesize`, `getbyte` of a byte that is
+    # there, and `b` (of a String of bytes, a copy).
+    def string_call(string, name, args, node)
+      case [name, args.size]
+      in [:bytesize, 0] then IR::ByteSize.new(string, node)
+      in [:b, 0] then IR::DupArray.new(string, node)
+      in [:getbyte, 1] then IR::GetByte.new(string, value(args[0], Types::USIZE), node)
+      else raise error(node, "a method of a String out of the subset: #{name}")
       end
     end
 
@@ -440,97 +478,37 @@ module Kikyo
         no_args.call
         IR::SortedCopy.new(array, sort_block(node, elem), node)
       when :sort_by! then raise error(node, 'sort_by! is a statement (its value is not used)')
+      when :<<, :push
+        raise error(node, "#{name} of the subset adds one value") unless args.size == 1
+
+        IR::PushValue.new(array, value(args[0], elem), node)
+      when :uniq
+        no_args.call
+        raise error(node, "uniq of an array of #{elem} (whose elements are not compared by their contents)") unless Types.hashable?(elem)
+
+        IR::Uniq.new(array, node)
+      when :sort
+        no_args.call
+        raise error(node, "sort of an array of #{elem} (use sort_by)") unless elem.is_a?(Types::Int)
+
+        IR::SortedCopy.new(array, identity_key(elem, node), node)
+      when :max
+        no_args.call
+        raise error(node, "max of an array of #{elem}") unless elem.is_a?(Types::Int)
+
+        IR::ArrayMax.new(array, node)
+      when :flatten
+        no_args.call
+        unless elem.is_a?(Types::Tuple) && elem.types.uniq.size == 1 && elem.types[0].is_a?(Types::Int)
+          raise error(node, "flatten of an array of #{elem} (of the subset, of tuples of integers of one type)")
+        end
+
+        IR::Flatten.new(array, Types::Array.new(elem.types[0]), node)
       when :bsearch_index
         raise error(node, 'bsearch_index gives nil if no element is found (nil is out of the subset): ' \
                           'write array.bsearch_index { ... } || default')
       else raise error(node, "a method of an array out of the subset: #{name}")
       end
-    end
-
-    # The block of `sort_by` or `sort_by!` on the elements `elem`.
-    def sort_block(node, elem)
-      function_block(node, elem) do |stmt, ir|
-        values = stmt.is_a?(Prism::ArrayNode) ? stmt.elements.map { sort_key_value(expression(it), it) } : [sort_key_value(ir || expression(stmt), node)]
-        IR::SortKey.new(values, node)
-      end
-    end
-
-    # A value of the key of `sort_by`: an integer, which Ruby compares as C
-    # does (a key that is an array literal of integers compares them in
-    # order, as Ruby compares arrays).
-    def sort_key_value(ir, node)
-      ir = coerce_int(ir, node)
-      raise error(node, "a key of sort_by is an integer or an array literal of integers, not #{ir.type}") unless ir.type.is_a?(Types::Int)
-
-      ir
-    end
-
-    # `array.bsearch_index { |x| cond } || fallback`: the index of the first
-    # element for which `cond` is true (the elements for which it is false
-    # being all before), or `fallback` if there is none.
-    def bsearch_index(call_node, fallback_node, node)
-      raise error(call_node, 'bsearch_index is of an array') unless call_node.receiver
-      raise error(call_node, 'bsearch_index takes no arguments') if call_node.arguments
-      raise error(call_node, '&. is out of the subset') if call_node.safe_navigation?
-
-      array = expression(call_node.receiver)
-      raise error(call_node, "bsearch_index of #{array.type}") unless array.type.is_a?(Types::Array)
-
-      block = function_block(call_node, array.type.elem) { |stmt, ir| coerce(ir || expression(stmt, Types::BOOL), Types::BOOL, call_node) }
-      IR::BsearchIndex.new(array, block, value(fallback_node, Types::USIZE), Types::USIZE.range, node)
-    end
-
-    # The block of a method of `BLOCK_FUNCTIONS` on the elements `elem`,
-    # which is a C function of its own: a literal block of one expression, or
-    # `&:name` (`{ it.name }`). The block gives its value from the statement
-    # of the literal block (with `nil`), or from `nil` and the value of
-    # `&:name`. The locals of the method that it reads are its captures.
-    def function_block(node, elem)
-      block = node.block
-      start = @locals.size
-      @scopes.push({})
-      case block
-      when Prism::BlockArgumentNode
-        raise error(node, "the block of #{node.name} is a literal block or &:name") unless block.expression.is_a?(Prism::SymbolNode)
-
-        param = declare_param(:it, elem)
-        params = [param]
-        body = yield nil, receiver_call(IR::LocalRef.new(param, block), block.expression.unescaped.to_sym, [], block)
-      when Prism::BlockNode
-        params = element_locals(node, block_params(block), elem)
-        stmts = statements_of(block.body)
-        raise error(node, "the block of #{node.name} is one expression") unless stmts.size == 1
-
-        body = yield stmts[0], nil
-      else raise error(node, "#{node.name} takes a block")
-      end
-      IR::Block.new(params, elem, body, captures(body, @locals[start..]), block)
-    ensure
-      @scopes.pop
-    end
-
-    # The locals that `body` reads but those of `internal` (declared in it).
-    def captures(body, internal)
-      found = []
-      IR.walk(body) do |ir|
-        next unless ir.is_a?(IR::LocalRef)
-        next if internal.any? { it.equal?(ir.local) } || found.any? { it.equal?(ir.local) }
-
-        found << ir.local
-      end
-      found
-    end
-
-    # The locals of the element `elem` of a block with the parameters
-    # `params` (`block_params`): one, or one per value of a tuple (`nil` for
-    # `_`).
-    def element_locals(node, params, elem)
-      params = params.first if params.size == 1 && params.first.is_a?(::Array)
-      return [params.first && declare_param(params.first, elem)] unless params.size > 1
-
-      raise error(node, "the element #{elem} is not a tuple of #{params.size}") unless elem.is_a?(Types::Tuple) && elem.fields.size == params.size
-
-      params.zip(elem.types).map { |name, type| name && declare_param(name, type) }
     end
 
     # `-value` of an integer, in `i64`.

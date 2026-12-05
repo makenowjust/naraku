@@ -202,7 +202,7 @@ module Naraku
 
       # The regions in which no location is memoized, but those in the
       # lookarounds in them.
-      UNMEMOIZED = %i[subroutine].freeze
+      UNMEMOIZED = [IR::SubroutineRegion].freeze
 
       # The most keys of a location for each position: a location with more
       # is not memoized.
@@ -257,9 +257,11 @@ module Naraku
         # their shortest matches.
         @range_heads = {}
         ir.regions.each_with_index do |region, i|
-          @atomic_regions[region.data] = i if region.kind == :atomic
-          @look_regions[region.data] = i if region.kind == :lookaround
-          @range_heads[region.entry] = region.data if region.kind == :loop && region.data
+          case (kind = region.kind)
+          when IR::AtomicRegion then @atomic_regions[kind.atomic] = i
+          when IR::LookaroundRegion then @look_regions[kind.look] = i
+          when IR::LoopRegion then @range_heads[region.entry] = kind.shortest_match if kind.shortest_match
+          end
         end
       end
 
@@ -328,7 +330,7 @@ module Naraku
           found = false
           while region && !found
             r = @ir.regions[region]
-            found = r.kind == :lookaround && @ir.looks[r.data][2]
+            found = r.kind.is_a?(IR::LookaroundRegion) && @ir.looks[r.kind.look][2]
             region = r.parent
           end
           found
@@ -380,7 +382,7 @@ module Naraku
       # or in a lookaround or another structure in it.
       def in_shortest_match?(i)
         region = start_region(i)
-        region = @ir.regions[region].parent while region && @ir.regions[region].kind != :shortest_match
+        region = @ir.regions[region].parent while region && !@ir.regions[region].kind.is_a?(IR::ShortestMatchRegion)
         !region.nil?
       end
 
@@ -479,11 +481,11 @@ module Naraku
       # the depth 0.
       def groups_set_forward
         @ir.regions.reduce((1 << (@ir.num_captures + 1)) - 1) do |bits, region|
-          next bits unless region.kind == :capture
+          next bits unless region.kind.is_a?(IR::CaptureRegion)
 
           outer = region.parent
-          outer = @ir.regions[outer].parent while outer && !%i[lookaround subroutine].include?(@ir.regions[outer].kind)
-          outer ? bits & ~(1 << region.data) : bits
+          outer = @ir.regions[outer].parent while outer && ![IR::LookaroundRegion, IR::SubroutineRegion].include?(@ir.regions[outer].kind.class)
+          outer ? bits & ~(1 << region.kind.group) : bits
         end
       end
 
@@ -491,11 +493,11 @@ module Naraku
       # the subroutines.
       def groups_set_in_subroutines
         @ir.regions.reduce(0) do |bits, region|
-          next bits unless region.kind == :capture
+          next bits unless region.kind.is_a?(IR::CaptureRegion)
 
           outer = region.parent
-          outer = @ir.regions[outer].parent while outer && @ir.regions[outer].kind != :subroutine
-          outer ? bits | (1 << region.data) : bits
+          outer = @ir.regions[outer].parent while outer && !@ir.regions[outer].kind.is_a?(IR::SubroutineRegion)
+          outer ? bits | (1 << region.kind.group) : bits
         end
       end
 
@@ -507,8 +509,9 @@ module Naraku
       def groups_open(i)
         bits = 0
         region = start_region(i)
-        while region && !%i[lookaround subroutine].include?(@ir.regions[region].kind)
-          bits |= 1 << @ir.regions[region].data if @ir.regions[region].kind == :capture
+        while region && ![IR::LookaroundRegion, IR::SubroutineRegion].include?(@ir.regions[region].kind.class)
+          kind = @ir.regions[region].kind
+          bits |= 1 << kind.group if kind.is_a?(IR::CaptureRegion)
           region = @ir.regions[region].parent
         end
         first = {}
@@ -547,14 +550,14 @@ module Naraku
         end
         while region
           r = @ir.regions[region]
-          case r.kind
+          case (kind = r.kind)
           when *UNMEMOIZED then return nil
-          when :lookaround
-            positive, sets_groups, = @ir.looks[r.data]
-            return [deps.compact + atomics, r.data, positive && sets_groups]
-          when :atomic then atomics.unshift([ATOMIC, r.data, 0])
-          when :repeat
-            k = r.data
+          when IR::LookaroundRegion
+            positive, sets_groups, = @ir.looks[kind.look]
+            return [deps.compact + atomics, kind.look, positive && sets_groups]
+          when IR::AtomicRegion then atomics.unshift([ATOMIC, kind.atomic, 0])
+          when IR::RepeatRegion
+            k = kind.repeat
             deps << count_dep(k)
             deps << [@ir.repeat_sets_groups[k] ? EMPTY_SKIP : EMPTY, k, 1] if @ir.repeats[k][2]
           end

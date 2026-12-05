@@ -67,11 +67,27 @@ module Kikyo
         args.concat(ir.args.map { value(it) })
         Call.new(ir.callee.c_name, args)
       when IR::NewArray, IR::FilledArray, IR::DupArray, IR::CaseValue, IR::Quantified, IR::Concat, IR::SortedCopy,
-           IR::ArrayLiteral, IR::NewMap, IR::MapCache
+           IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::Uniq, IR::Flatten
         hoist(ir)
       when IR::MapHas then Call.new(array_fn(ir.map.type, :include), [value(ir.map), value(ir.key)])
       when IR::With then with(ir)
       when IR::ByteSize then text("#{operand(value(ir.string), PRIMARY)}->len")
+      when IR::GetByte then text("#{operand(value(ir.string), PRIMARY)}->items[#{value(ir.index).flat}]")
+      when IR::PushValue then push_value(ir)
+      when IR::ArrayMax
+        array = stable(value(ir.array), ir.array.type, 'array')
+        assert_line("#{operand(array, PRIMARY)}->len > 0")
+        Call.new(array_fn(ir.array.type, :max), [array])
+      when IR::NilLit then text(Types.c_nil(ir.type))
+      when IR::Some then some(ir)
+      when IR::Present then present(ir.value, true)
+      when IR::Unwrap
+        inner = value(ir.value)
+        ir.value.type.boxed? ? text("#{operand(inner, PRIMARY)}.value") : inner
+      when IR::Narrowed then value(ir.value)
+      when IR::Variant then text("#{operand(value(ir.value), PRIMARY)}.as.#{ir.value.type.member_of(ir.record)}")
+      when IR::IsA then tag_test(ir, '==')
+      when IR::Tag then text("#{operand(value(ir.value), PRIMARY)}.tag")
       when IR::ExceptionCode then value(ir.exception)
       else raise "unknown expression #{ir.class}"
       end
@@ -84,9 +100,48 @@ module Kikyo
       base = stable(value(ir.base), ir.base.type, 'base')
       values = ir.values.to_h
       fields = ir.type.fields.map do |field|
-        ".#{field} = #{values.key?(field) ? value(values[field]).flat : "#{operand(base, PRIMARY)}.#{field}"}"
+        [field, values.key?(field) ? value(values[field]) : text("#{operand(base, PRIMARY)}.#{field}")]
       end
-      text("(#{ir.type.c}){#{fields.join(', ')}}")
+      Braced.new(ir.type.c, fields)
+    end
+
+    # `array << value` as a value: the array, after the value is pushed.
+    def push_value(ir)
+      array = stable(value(ir.array), ir.array.type, 'array')
+      call_checked(Call.new(array_fn(ir.array.type, :push), [text('compiler'), array, value(ir.value)]))
+      array
+    end
+
+    # A value of `T` as one of `T?`: in a struct with `present` for a tuple or
+    # a Struct, and otherwise as it is (an integer asserted not to be the
+    # largest of its type, which is `nil`).
+    def some(ir)
+      inner = value(ir.value)
+      return Braced.new(ir.type.c, [[:present, text('true')], [:value, inner]]) if ir.type.boxed?
+
+      if ir.check
+        inner = reusable(ir.value, inner)
+        assert_line("#{operand(inner, EQUALITY + 1)} != #{Types.c_nil(ir.type)}")
+      end
+      inner
+    end
+
+    # Whether a value of a union is of the class (`==`), or is not (`!=`).
+    def tag_test(ir, op)
+      union = ir.value.type.is_a?(Types::Optional) ? ir.value.type.inner : ir.value.type
+      text("#{operand(value(ir.value), PRIMARY)}.tag #{op} #{union.tag.constant(union.symbol_of(ir.record))}", EQUALITY)
+    end
+
+    # Whether a value of `T?` is not `nil` (`present`), or is (not `present`).
+    def present(ir, present)
+      c = operand(value(ir), PRIMARY)
+      type = ir.type
+      op = present ? '!=' : '=='
+      case type.inner
+      when Types::Int then text("#{operand(value(ir), EQUALITY)} #{op} #{Types.c_nil(type)}", EQUALITY)
+      when Types::Union then text("#{c}.tag #{op} #{type.inner.tag.constant(:none)}", EQUALITY)
+      else present ? text("#{c}.present") : text("!#{c}.present", UNARY)
+      end
     end
 
     # An expression to be read more than once: itself if it is a variable or
@@ -361,6 +416,8 @@ module Kikyo
         opposite = { :< => :>=, :<= => :>, :> => :<=, :>= => :<, :== => :!=, :!= => :== }.fetch(ir.op)
         value(ir.with(op: opposite))
       when IR::ArrayEmpty then text("#{operand(value(ir.array), PRIMARY)}->len != 0", EQUALITY)
+      when IR::Present then present(ir.value, false)
+      when IR::IsA then tag_test(ir, '!=')
       else text("!#{operand(value(ir), UNARY)}", UNARY)
       end
     end
@@ -401,8 +458,7 @@ module Kikyo
     end
 
     def compose(ir)
-      fields = ir.type.fields.zip(ir.values).map { |f, v| ".#{f} = #{value(v).flat}" }
-      text("(#{ir.type.c}){#{fields.join(', ')}}")
+      Braced.new(ir.type.c, ir.type.fields.zip(ir.values).map { |field, v| [field, value(v)] })
     end
 
     # Makes the value of `ir` into a new temporary variable, and returns it.
@@ -438,6 +494,8 @@ module Kikyo
       when IR::MapCache then 'cached'
       when IR::DupArray then 'copy'
       when IR::SortedCopy then 'sorted'
+      when IR::Uniq then 'unique'
+      when IR::Flatten then 'flat'
       when IR::Concat then 'joined'
       when IR::Quantified then { any: 'found', all: 'all', none: 'none' }.fetch(ir.kind)
       else 'value'

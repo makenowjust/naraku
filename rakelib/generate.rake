@@ -131,7 +131,7 @@ module GeneratedRules
       # The parts of the compiler translated from Ruby to C by Kikyo (tools/lib/kikyo.rb):
       # the header, and a source for each translated file.
       CompilerTranslation::HEADER => {
-        generator: g::CompilerC.method(:header), args: [translated], inputs: [*kikyo, *translated], group: 'compiler'
+        generator: g::CompilerC.method(:header), args: [translated, CompilerTranslation::HEADER], inputs: [*kikyo, *translated], group: 'compiler'
       },
       **translated.to_h do |path|
         [generated_source('src/compiler', "#{File.basename(path, '.rb')}.c"),

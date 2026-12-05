@@ -19,7 +19,10 @@ module Kikyo
   # - an element read or written by an index (`array[i]`): the index is in
   #   the array (Ruby gives nil, or extends the array);
   # - `array.first` and `array.last` (whose C reads the first and the last
-  #   item): the array is not empty.
+  #   item), and `array.max`: the array is not empty;
+  # - a byte of a String (`string.getbyte(i)`): the index is in the String;
+  # - an integer of `T?` (`u32?`): it is not the largest of `T`, which is `nil`
+  #   in C.
   #
   # The checks make the methods slower; `with` has them only while its block
   # runs, as for the tests that compare the C with the Ruby.
@@ -129,11 +132,14 @@ module Kikyo
           when IR::Arith, IR::Negate then int(ir.node, ir.type) if ir.overflow
           when IR::Convert then int(ir.node, ir.type) if ir.check
           when IR::Element, IR::ElementTarget then element(ir)
+          when IR::GetByte then edit(ir.node.arguments.arguments[0], [:index, ir.node.receiver, where(ir.node)])
+          when IR::ArrayMax then edit(ir.node.receiver, [:nonempty, where(ir.node)])
+          when IR::Some then int(ir.value.node, ir.type.inner, ir.type.inner.max - 1) if ir.check
           end
         end
       end
 
-      def int(node, type) = edit(node, [:int, type.min, type.max, where(node)])
+      def int(node, type, max = type.max) = edit(node, [:int, type.min, max, where(node)])
 
       def edit(node, edit) = (@edits[node] ||= []) << edit
 

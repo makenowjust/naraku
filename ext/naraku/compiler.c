@@ -528,6 +528,616 @@ static VALUE compiler_c_s_nullable(VALUE self, VALUE nodes) {
   return with_compiler(nullable_body, &call);
 }
 
+// `IR` and `Alphabet`.
+
+// The kinds of the fields of the classes of the operations, the terminators
+// and the kinds of the regions of the IR.
+typedef enum {
+  IR_USIZE,
+  IR_OPTIONAL_USIZE,
+  IR_U32,
+  IR_BOOL,
+  IR_ASSERTION,
+  IR_BLOCKS,
+} ir_field_kind_t;
+
+// A field of a class of a union of the IR (`name` is NULL for a class
+// without fields): the class of Ruby, its tag in C, and where the field is in
+// the C struct of the union.
+typedef struct {
+  const char* klass;
+  int tag;
+  const char* name;
+  size_t offset;
+  ir_field_kind_t kind;
+} ir_field_t;
+
+#define IR_FIELD(type, prefix, klass, tag, member, field, kind) \
+  {klass, prefix##tag, #field, offsetof(type, as.member.field), kind}
+#define IR_EMPTY(prefix, klass, tag) {klass, prefix##tag, NULL, 0, IR_USIZE}
+
+#define OP(klass, tag, member, field, kind) IR_FIELD(ink_ir_op_t, INK_IR_OP_, klass, tag, member, field, kind)
+#define OP0(klass, tag) IR_EMPTY(INK_IR_OP_, klass, tag)
+
+static const ir_field_t op_fields[] = {
+  OP("Str", STR, str, str, IR_USIZE),
+  OP("CharSet", CHAR_SET, char_set, set, IR_USIZE),
+  OP0("Any", ANY),
+  OP0("AnyButNewline", ANY_BUT_NEWLINE),
+  OP("GraphemeCluster", GRAPHEME_CLUSTER, grapheme_cluster, mode, IR_U32),
+  OP("StrFold", STR_FOLD, str_fold, fold_str, IR_USIZE),
+  OP("StrFold", STR_FOLD, str_fold, fold, IR_USIZE),
+  OP("StrBack", STR_BACK, str_back, str, IR_USIZE),
+  OP("CharSetBack", CHAR_SET_BACK, char_set_back, set, IR_USIZE),
+  OP0("AnyBack", ANY_BACK),
+  OP0("AnyButNewlineBack", ANY_BUT_NEWLINE_BACK),
+  OP("StrFoldBack", STR_FOLD_BACK, str_fold_back, fold_str, IR_USIZE),
+  OP("StrFoldBack", STR_FOLD_BACK, str_fold_back, fold, IR_USIZE),
+  OP("GraphemeClusterBack", GRAPHEME_CLUSTER_BACK, grapheme_cluster_back, mode, IR_U32),
+  OP("Assert", ASSERT, assert, assertion, IR_ASSERTION),
+  OP("Peek", PEEK, peek, table, IR_USIZE),
+  OP("WordBoundary", WORD_BOUNDARY, word_boundary, set, IR_USIZE),
+  OP("NotWordBoundary", NOT_WORD_BOUNDARY, not_word_boundary, set, IR_USIZE),
+  OP("GraphemeBoundary", GRAPHEME_BOUNDARY, grapheme_boundary, mode, IR_U32),
+  OP("NotGraphemeBoundary", NOT_GRAPHEME_BOUNDARY, not_grapheme_boundary, mode, IR_U32),
+  OP("CaptureBegin", CAPTURE_BEGIN, capture_begin, group, IR_U32),
+  OP("CaptureEnd", CAPTURE_END, capture_end, group, IR_U32),
+  OP("CaptureEndBack", CAPTURE_END_BACK, capture_end_back, group, IR_U32),
+  OP("BackRef", BACK_REF, back_ref, groups, IR_USIZE),
+  OP("BackRefBack", BACK_REF_BACK, back_ref_back, groups, IR_USIZE),
+  OP("BackRefFold", BACK_REF_FOLD, back_ref_fold, groups, IR_USIZE),
+  OP("BackRefFold", BACK_REF_FOLD, back_ref_fold, fold, IR_USIZE),
+  OP("BackRefFoldBack", BACK_REF_FOLD_BACK, back_ref_fold_back, groups, IR_USIZE),
+  OP("BackRefFoldBack", BACK_REF_FOLD_BACK, back_ref_fold_back, fold, IR_USIZE),
+  OP("BackRefLevel", BACK_REF_LEVEL, back_ref_level, groups, IR_USIZE),
+  OP("BackRefLevel", BACK_REF_LEVEL, back_ref_level, level, IR_U32),
+  OP("BackRefLevelBack", BACK_REF_LEVEL_BACK, back_ref_level_back, groups, IR_USIZE),
+  OP("BackRefLevelBack", BACK_REF_LEVEL_BACK, back_ref_level_back, level, IR_U32),
+  OP("BackRefLevelFold", BACK_REF_LEVEL_FOLD, back_ref_level_fold, groups, IR_USIZE),
+  OP("BackRefLevelFold", BACK_REF_LEVEL_FOLD, back_ref_level_fold, fold, IR_USIZE),
+  OP("BackRefLevelFold", BACK_REF_LEVEL_FOLD, back_ref_level_fold, level, IR_U32),
+  OP("BackRefLevelFoldBack", BACK_REF_LEVEL_FOLD_BACK, back_ref_level_fold_back, groups, IR_USIZE),
+  OP("BackRefLevelFoldBack", BACK_REF_LEVEL_FOLD_BACK, back_ref_level_fold_back, fold, IR_USIZE),
+  OP("BackRefLevelFoldBack", BACK_REF_LEVEL_FOLD_BACK, back_ref_level_fold_back, level, IR_U32),
+  OP0("Keep", KEEP),
+  OP("RepeatInit", REPEAT_INIT, repeat_init, repeat, IR_USIZE),
+  OP("AtomicBegin", ATOMIC_BEGIN, atomic_begin, atomic, IR_USIZE),
+  OP("AtomicEnd", ATOMIC_END, atomic_end, atomic, IR_USIZE),
+  OP("LookBegin", LOOK_BEGIN, look_begin, look, IR_USIZE),
+  OP("LookEnd", LOOK_END, look_end, look, IR_USIZE),
+  OP("ShortestMatchFrom", SHORTEST_MATCH_FROM, shortest_match_from, shortest_match, IR_USIZE),
+  OP("BeforeShortestMatch", BEFORE_SHORTEST_MATCH, before_shortest_match, shortest_match, IR_USIZE),
+};
+
+#define TERM(klass, tag, member, field, kind) IR_FIELD(ink_ir_term_t, INK_IR_TERM_, klass, tag, member, field, kind)
+#define TERM0(klass, tag) IR_EMPTY(INK_IR_TERM_, klass, tag)
+
+static const ir_field_t term_fields[] = {
+  TERM("Goto", GOTO, goto_, block, IR_USIZE),
+  TERM("Split", SPLIT, split, blocks, IR_BLOCKS),
+  TERM("Repeat", REPEAT, repeat, repeat, IR_USIZE),
+  TERM("Repeat", REPEAT, repeat, greedy, IR_BOOL),
+  TERM("Repeat", REPEAT, repeat, body, IR_USIZE),
+  TERM("Repeat", REPEAT, repeat, exit, IR_USIZE),
+  TERM("RepeatEnd", REPEAT_END, repeat_end, repeat, IR_USIZE),
+  TERM("RepeatEnd", REPEAT_END, repeat_end, head, IR_USIZE),
+  TERM("RepeatEnd", REPEAT_END, repeat_end, exit, IR_USIZE),
+  TERM("NegLook", NEG_LOOK, neg_look, look, IR_USIZE),
+  TERM("NegLook", NEG_LOOK, neg_look, body, IR_USIZE),
+  TERM("NegLook", NEG_LOOK, neg_look, after, IR_USIZE),
+  TERM("NegLookEnd", NEG_LOOK_END, neg_look_end, look, IR_USIZE),
+  TERM("IfSet", IF_SET, if_set, group, IR_U32),
+  TERM("IfSet", IF_SET, if_set, yes, IR_USIZE),
+  TERM("IfSet", IF_SET, if_set, no, IR_USIZE),
+  TERM("IfSetLevel", IF_SET_LEVEL, if_set_level, group, IR_U32),
+  TERM("IfSetLevel", IF_SET_LEVEL, if_set_level, level, IR_U32),
+  TERM("IfSetLevel", IF_SET_LEVEL, if_set_level, yes, IR_USIZE),
+  TERM("IfSetLevel", IF_SET_LEVEL, if_set_level, no, IR_USIZE),
+  TERM("ShortestMatch", SHORTEST_MATCH, shortest_match, shortest_match, IR_USIZE),
+  TERM("ShortestMatch", SHORTEST_MATCH, shortest_match, body, IR_USIZE),
+  TERM("ShortestMatch", SHORTEST_MATCH, shortest_match, after, IR_USIZE),
+  TERM("ShortestMatchEnd", SHORTEST_MATCH_END, shortest_match_end, shortest_match, IR_USIZE),
+  TERM("Call", CALL, call, target, IR_USIZE),
+  TERM("Call", CALL, call, after, IR_USIZE),
+  TERM0("Return", RETURN),
+  TERM0("Match", MATCH),
+  TERM0("Fail", FAIL),
+};
+
+#define REGION(klass, tag, member, field, kind) \
+  IR_FIELD(ink_ir_region_kind_t, INK_IR_REGION_KIND_, klass, tag, member, field, kind)
+
+static const ir_field_t region_fields[] = {
+  IR_EMPTY(INK_IR_REGION_KIND_, "PatternRegion", PATTERN_REGION),
+  REGION("LookaroundRegion", LOOKAROUND_REGION, lookaround_region, look, IR_USIZE),
+  REGION("AtomicRegion", ATOMIC_REGION, atomic_region, atomic, IR_USIZE),
+  REGION("ShortestMatchRegion", SHORTEST_MATCH_REGION, shortest_match_region, shortest_match, IR_USIZE),
+  REGION("LoopRegion", LOOP_REGION, loop_region, shortest_match, IR_OPTIONAL_USIZE),
+  REGION("CaptureRegion", CAPTURE_REGION, capture_region, group, IR_U32),
+  REGION("SubroutineRegion", SUBROUTINE_REGION, subroutine_region, group, IR_U32),
+  REGION("SubroutineRegion", SUBROUTINE_REGION, subroutine_region, backward, IR_BOOL),
+  REGION("RepeatRegion", REPEAT_REGION, repeat_region, repeat, IR_USIZE),
+};
+
+static const struct {
+  const char* name;
+  ink_ir_assertion_t assertion;
+} ir_assertions[] = {
+  {"begin_line", INK_IR_ASSERTION_BEGIN_LINE},
+  {"end_line", INK_IR_ASSERTION_END_LINE},
+  {"begin_string", INK_IR_ASSERTION_BEGIN_STRING},
+  {"end_string", INK_IR_ASSERTION_END_STRING},
+  {"end_string_loose", INK_IR_ASSERTION_END_STRING_LOOSE},
+  {"begin_matching", INK_IR_ASSERTION_BEGIN_MATCHING},
+};
+
+#define IR_LEN(array) (sizeof(array) / sizeof((array)[0]))
+
+static VALUE ir_class(void) {
+  VALUE compiler_class = rb_const_get(rb_mNaraku, rb_intern("Compiler"));
+  return rb_const_get(compiler_class, rb_intern("IR"));
+}
+
+static ink_usize_array_t* sizes_from_ruby(ink_compiler_t* compiler, VALUE ary) {
+  Check_Type(ary, T_ARRAY);
+  ink_usize_array_t* sizes;
+  check(compiler, ink_usize_array_new(compiler, &sizes));
+  for (long i = 0; i < RARRAY_LEN(ary); i++) {
+    check(compiler, ink_usize_array_push(compiler, sizes, size_from_ruby(rb_ary_entry(ary, i))));
+  }
+  return sizes;
+}
+
+static VALUE optional_size_to_ruby(size_t size) {
+  return size == SIZE_MAX ? Qnil : SIZET2NUM(size);
+}
+
+static size_t optional_size_from_ruby(VALUE value) {
+  return NIL_P(value) ? SIZE_MAX : size_from_ruby(value);
+}
+
+// The tag of the class of `obj` in a union of `fields`, whose fields it
+// writes into `base` (the struct of the union).
+static int union_from_ruby(ink_compiler_t* compiler, VALUE obj, const ir_field_t* fields, size_t len, char* base) {
+  VALUE name = rb_class_name(CLASS_OF(obj));
+  const char* klass = StringValueCStr(name);
+  const char* last = strrchr(klass, ':');
+  klass = last ? last + 1 : klass;
+  int tag = -1;
+  for (size_t i = 0; i < len; i++) {
+    if (strcmp(fields[i].klass, klass) != 0) {
+      continue;
+    }
+    tag = fields[i].tag;
+    if (fields[i].name == NULL) {
+      continue;
+    }
+    VALUE value = rb_funcall(obj, rb_intern(fields[i].name), 0);
+    char* field = base + fields[i].offset;
+    switch (fields[i].kind) {
+      case IR_USIZE:
+        *(size_t*)field = size_from_ruby(value);
+        break;
+      case IR_OPTIONAL_USIZE:
+        *(size_t*)field = optional_size_from_ruby(value);
+        break;
+      case IR_U32:
+        *(uint32_t*)field = code_from_ruby(value);
+        break;
+      case IR_BOOL:
+        *(bool*)field = RTEST(value);
+        break;
+      case IR_ASSERTION:
+      {
+        Check_Type(value, T_SYMBOL);
+        size_t a = 0;
+        while (a < IR_LEN(ir_assertions) && SYM2ID(value) != rb_intern(ir_assertions[a].name)) {
+          a++;
+        }
+        if (a == IR_LEN(ir_assertions)) {
+          rb_raise(rb_eArgError, "an unknown assertion");
+        }
+        *(ink_ir_assertion_t*)field = ir_assertions[a].assertion;
+        break;
+      }
+      case IR_BLOCKS:
+        *(ink_usize_array_t**)field = sizes_from_ruby(compiler, value);
+        break;
+    }
+  }
+  if (tag < 0) {
+    rb_raise(rb_eArgError, "an unknown class of the IR: %s", klass);
+  }
+  return tag;
+}
+
+// The value of Ruby of the class of `tag` in a union of `fields`, of the
+// fields in `base`.
+static VALUE union_to_ruby(int tag, const ir_field_t* fields, size_t len, const char* base) {
+  const char* klass = NULL;
+  VALUE args[4];
+  int count = 0;
+  for (size_t i = 0; i < len; i++) {
+    if (fields[i].tag != tag) {
+      continue;
+    }
+    klass = fields[i].klass;
+    if (fields[i].name == NULL) {
+      continue;
+    }
+    const char* field = base + fields[i].offset;
+    VALUE value = Qnil;
+    switch (fields[i].kind) {
+      case IR_USIZE:
+        value = SIZET2NUM(*(const size_t*)field);
+        break;
+      case IR_OPTIONAL_USIZE:
+        value = optional_size_to_ruby(*(const size_t*)field);
+        break;
+      case IR_U32:
+        value = UINT2NUM(*(const uint32_t*)field);
+        break;
+      case IR_BOOL:
+        value = NK_RBOOL(*(const bool*)field);
+        break;
+      case IR_ASSERTION:
+      {
+        ink_ir_assertion_t assertion = *(const ink_ir_assertion_t*)field;
+        for (size_t a = 0; a < IR_LEN(ir_assertions); a++) {
+          if (ir_assertions[a].assertion == assertion) {
+            value = ID2SYM(rb_intern(ir_assertions[a].name));
+          }
+        }
+        break;
+      }
+      case IR_BLOCKS:
+        value = sizes_to_ruby(*(ink_usize_array_t* const*)field);
+        break;
+    }
+    args[count++] = value;
+  }
+  if (klass == NULL) {
+    rb_raise(rb_eArgError, "an unknown tag of the IR: %d", tag);
+  }
+  // `new` of a Data takes the values of its members in their order (its
+  // `initialize` takes them by their names).
+  return rb_funcallv(rb_const_get(ir_class(), rb_intern(klass)), rb_intern("new"), count, args);
+}
+
+static ink_ir_op_t op_from_ruby(ink_compiler_t* compiler, VALUE obj) {
+  ink_ir_op_t op = {.tag = INK_IR_OP_NONE};
+  op.tag = (ink_ir_op_tag_t)union_from_ruby(compiler, obj, op_fields, IR_LEN(op_fields), (char*)&op);
+  return op;
+}
+
+static VALUE op_to_ruby(const ink_ir_op_t* op) {
+  return union_to_ruby((int)op->tag, op_fields, IR_LEN(op_fields), (const char*)op);
+}
+
+// A terminator, or `nil` (of the tag of none).
+static ink_ir_term_t term_from_ruby(ink_compiler_t* compiler, VALUE obj) {
+  ink_ir_term_t term = {.tag = INK_IR_TERM_NONE};
+  if (!NIL_P(obj)) {
+    term.tag = (ink_ir_term_tag_t)union_from_ruby(compiler, obj, term_fields, IR_LEN(term_fields), (char*)&term);
+  }
+  return term;
+}
+
+static VALUE term_to_ruby(const ink_ir_term_t* term) {
+  if (term->tag == INK_IR_TERM_NONE) {
+    return Qnil;
+  }
+  return union_to_ruby((int)term->tag, term_fields, IR_LEN(term_fields), (const char*)term);
+}
+
+static ink_ir_region_kind_t region_kind_from_ruby(ink_compiler_t* compiler, VALUE obj) {
+  ink_ir_region_kind_t kind = {.tag = INK_IR_REGION_KIND_NONE};
+  kind.tag =
+    (ink_ir_region_kind_tag_t)union_from_ruby(compiler, obj, region_fields, IR_LEN(region_fields), (char*)&kind);
+  return kind;
+}
+
+static VALUE region_kind_to_ruby(const ink_ir_region_kind_t* kind) {
+  return union_to_ruby((int)kind->tag, region_fields, IR_LEN(region_fields), (const char*)kind);
+}
+
+static VALUE bytes_to_ruby(const ink_u8_array_t* bytes) {
+  return rb_str_new((const char*)bytes->items, (long)bytes->len);
+}
+
+static VALUE bools_to_ruby(const ink_bool_array_t* bools) {
+  VALUE ary = rb_ary_new_capa((long)bools->len);
+  for (size_t i = 0; i < bools->len; i++) {
+    rb_ary_push(ary, NK_RBOOL(bools->items[i]));
+  }
+  return ary;
+}
+
+// The parts of the IR as the test reads them in Ruby (`IRReplay#state` of
+// test/ruby/compiler/translated_test.rb).
+static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_ir_t* ir) {
+  VALUE blocks = rb_ary_new_capa((long)ir->blocks->len);
+  for (size_t i = 0; i < ir->blocks->len; i++) {
+    const ink_ir_block_t* block = &ir->blocks->items[i];
+    VALUE ops = rb_ary_new_capa((long)block->ops->len);
+    for (size_t j = 0; j < block->ops->len; j++) {
+      rb_ary_push(ops, op_to_ruby(&block->ops->items[j]));
+    }
+    ink_usize_array_t* successors;
+    check(compiler, ink_ir_successors(compiler, block->term, &successors));
+    size_t through;
+    check(compiler, ink_ir_through(compiler, ir, i, &through));
+    VALUE values[] = {
+      ops,
+      term_to_ruby(&block->term),
+      optional_size_to_ruby(block->region),
+      sizes_to_ruby(successors),
+      SIZET2NUM(through),
+    };
+    rb_ary_push(blocks, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
+  }
+  VALUE regions = rb_ary_new_capa((long)ir->regions->len);
+  for (size_t i = 0; i < ir->regions->len; i++) {
+    const ink_ir_region_t* region = &ir->regions->items[i];
+    VALUE values[] = {
+      region_kind_to_ruby(&region->kind),
+      optional_size_to_ruby(region->parent),
+      SIZET2NUM(region->entry),
+    };
+    rb_ary_push(regions, rb_ary_new_from_values(3, values));
+  }
+  VALUE strs = rb_ary_new_capa((long)ir->strs->len);
+  for (size_t i = 0; i < ir->strs->len; i++) {
+    rb_ary_push(strs, bytes_to_ruby(ir->strs->items[i]));
+  }
+  VALUE folds = rb_ary_new_capa((long)ir->folds->len);
+  for (size_t i = 0; i < ir->folds->len; i++) {
+    const ink_ir_fold_t* fold = &ir->folds->items[i];
+    VALUE values[] = {UINT2NUM(fold->charset_mode), UINT2NUM(fold->mode), UINT2NUM(fold->locale)};
+    rb_ary_push(folds, rb_ary_new_from_values(3, values));
+  }
+  VALUE sets = rb_ary_new_capa((long)ir->sets->len);
+  for (size_t i = 0; i < ir->sets->len; i++) {
+    rb_ary_push(sets, ranges_to_ruby(ir->sets->items[i]));
+  }
+  VALUE repeats = rb_ary_new_capa((long)ir->repeats->len);
+  for (size_t i = 0; i < ir->repeats->len; i++) {
+    const ink_ir_repetition_t* repeat = &ir->repeats->items[i];
+    VALUE max = repeat->max == UINT32_MAX ? Qnil : UINT2NUM(repeat->max);
+    VALUE values[] = {UINT2NUM(repeat->min), max, NK_RBOOL(repeat->checks_empty)};
+    rb_ary_push(repeats, rb_ary_new_from_values(3, values));
+  }
+  VALUE looks = rb_ary_new_capa((long)ir->looks->len);
+  for (size_t i = 0; i < ir->looks->len; i++) {
+    const ink_ir_look_t* look = &ir->looks->items[i];
+    VALUE values[] = {NK_RBOOL(look->positive), NK_RBOOL(look->sets_groups), NK_RBOOL(look->backward)};
+    rb_ary_push(looks, rb_ary_new_from_values(3, values));
+  }
+  VALUE fold_strs = rb_ary_new_capa((long)ir->fold_strs->len);
+  for (size_t i = 0; i < ir->fold_strs->len; i++) {
+    rb_ary_push(fold_strs, codes_to_ruby(ir->fold_strs->items[i]));
+  }
+  VALUE group_lists = rb_ary_new_capa((long)ir->group_lists->len);
+  for (size_t i = 0; i < ir->group_lists->len; i++) {
+    rb_ary_push(group_lists, codes_to_ruby(ir->group_lists->items[i]));
+  }
+  VALUE values[] = {
+    blocks,
+    regions,
+    strs,
+    fold_strs,
+    folds,
+    sets,
+    group_lists,
+    repeats,
+    bools_to_ruby(ir->repeat_sets_groups),
+    looks,
+    SIZET2NUM(ir->num_atomics),
+    SIZET2NUM(ir->num_looks),
+    SIZET2NUM(ir->num_shortest_matches),
+    UINT2NUM(ir->num_captures),
+    optional_size_to_ruby(ir->current_region),
+  };
+  return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
+}
+
+static VALUE ir_body(VALUE arg) {
+  call_t* call = (call_t*)arg;
+  ink_compiler_t* compiler = &call->compiler;
+  VALUE calls = call->args[0];
+  Check_Type(calls, T_ARRAY);
+  ink_ir_t ir;
+  check(compiler, ink_ir_init(compiler, &ir));
+  VALUE results = rb_ary_new_capa(RARRAY_LEN(calls));
+  for (long i = 0; i < RARRAY_LEN(calls); i++) {
+    VALUE entry = rb_ary_entry(calls, i);
+    Check_Type(entry, T_ARRAY);
+    ID name = SYM2ID(rb_ary_entry(entry, 0));
+    VALUE a = rb_ary_entry(entry, 1);
+    VALUE b = rb_ary_entry(entry, 2);
+    VALUE result = Qnil;
+    size_t index = 0;
+    if (name == rb_intern("new_block")) {
+      check(compiler, ink_ir_new_block(compiler, &ir, &index));
+      result = SIZET2NUM(index);
+    } else if (name == rb_intern("add_op")) {
+      check(compiler, ink_ir_add_op(compiler, &ir, size_from_ruby(a), op_from_ruby(compiler, b)));
+    } else if (name == rb_intern("terminate")) {
+      check(compiler, ink_ir_terminate(compiler, &ir, size_from_ruby(a), term_from_ruby(compiler, b)));
+    } else if (name == rb_intern("new_region")) {
+      ink_ir_region_kind_t kind = region_kind_from_ruby(compiler, a);
+      size_t entry_block = size_from_ruby(rb_ary_entry(entry, 3));
+      check(compiler, ink_ir_new_region(compiler, &ir, kind, optional_size_from_ruby(b), entry_block, &index));
+      result = SIZET2NUM(index);
+    } else if (name == rb_intern("str")) {
+      check(compiler, ink_ir_str(compiler, &ir, bytes_from_ruby(compiler, a), &index));
+      result = SIZET2NUM(index);
+    } else if (name == rb_intern("fold_str")) {
+      check(compiler, ink_ir_fold_str(compiler, &ir, codes_from_ruby(compiler, a), &index));
+      result = SIZET2NUM(index);
+    } else if (name == rb_intern("fold")) {
+      Check_Type(a, T_ARRAY);
+      ink_ir_fold_t fold = {
+        .charset_mode = code_from_ruby(rb_ary_entry(a, 0)),
+        .mode = code_from_ruby(rb_ary_entry(a, 1)),
+        .locale = code_from_ruby(rb_ary_entry(a, 2)),
+      };
+      check(compiler, ink_ir_fold(compiler, &ir, fold, &index));
+      result = SIZET2NUM(index);
+    } else if (name == rb_intern("set")) {
+      check(compiler, ink_ir_set(compiler, &ir, ranges_from_ruby(compiler, a), &index));
+      result = SIZET2NUM(index);
+    } else if (name == rb_intern("group_list")) {
+      check(compiler, ink_ir_group_list(compiler, &ir, codes_from_ruby(compiler, a), &index));
+      result = SIZET2NUM(index);
+    } else if (name == rb_intern("new_repeat")) {
+      uint32_t max = NIL_P(b) ? UINT32_MAX : code_from_ruby(b);
+      bool checks_empty = RTEST(rb_ary_entry(entry, 3));
+      bool sets_groups = RTEST(rb_ary_entry(entry, 4));
+      check(compiler, ink_ir_new_repeat(compiler, &ir, code_from_ruby(a), max, checks_empty, sets_groups, &index));
+      result = SIZET2NUM(index);
+    } else if (name == rb_intern("new_atomic")) {
+      result = SIZET2NUM(ink_ir_new_atomic(&ir));
+    } else if (name == rb_intern("new_look")) {
+      check(compiler, ink_ir_new_look(compiler, &ir, RTEST(a), RTEST(b), RTEST(rb_ary_entry(entry, 3)), &index));
+      result = SIZET2NUM(index);
+    } else if (name == rb_intern("new_shortest_match")) {
+      result = SIZET2NUM(ink_ir_new_shortest_match(&ir));
+    } else if (name == rb_intern("successors")) {
+      ink_usize_array_t* successors;
+      check(compiler, ink_ir_successors(compiler, term_from_ruby(compiler, a), &successors));
+      result = sizes_to_ruby(successors);
+    } else if (name == rb_intern("through")) {
+      check(compiler, ink_ir_through(compiler, &ir, size_from_ruby(a), &index));
+      result = SIZET2NUM(index);
+    } else if (name == rb_intern("num_atomics=")) {
+      ir.num_atomics = size_from_ruby(a);
+    } else if (name == rb_intern("num_looks=")) {
+      ir.num_looks = size_from_ruby(a);
+    } else if (name == rb_intern("num_shortest_matches=")) {
+      ir.num_shortest_matches = size_from_ruby(a);
+    } else if (name == rb_intern("num_captures=")) {
+      ir.num_captures = code_from_ruby(a);
+    } else if (name == rb_intern("current_region=")) {
+      ir.current_region = optional_size_from_ruby(a);
+    } else {
+      rb_raise(rb_eArgError, "an unknown method of the IR: %" PRIsVALUE, rb_ary_entry(entry, 0));
+    }
+    rb_ary_push(results, result);
+  }
+  return rb_assoc_new(results, ir_to_ruby(compiler, &ir));
+}
+
+// `[results, state]` of the calls of the methods of `IR` (each `[name,
+// *args]`, with the writers of its attributes) on a new one: the result of
+// each, and the parts of the IR after them, as `IRReplay#state` of
+// test/ruby/compiler/translated_test.rb has them.
+static VALUE compiler_c_s_ir(VALUE self, VALUE calls) {
+  call_t call = {.args = {calls}};
+  return with_compiler(ir_body, &call);
+}
+
+static ink_nfa_op_t nfa_op_from_ruby(VALUE symbol) {
+  // The kinds of the states in the order of `ink_nfa_op_t`.
+  static const char* const names[] = {
+    "code",
+    "set",
+    "split",
+    "begin_line",
+    "end_line",
+    "begin_string",
+    "end_string",
+    "end_string_loose",
+    "begin_matching",
+    "word_boundary",
+    "not_word_boundary",
+    "peek",
+    "save",
+    "match",
+    "fail",
+  };
+  static const ink_nfa_op_t ops[] = {
+    INK_NFA_CODE,
+    INK_NFA_SET,
+    INK_NFA_SPLIT,
+    INK_NFA_BEGIN_LINE,
+    INK_NFA_END_LINE,
+    INK_NFA_BEGIN_STRING,
+    INK_NFA_END_STRING,
+    INK_NFA_END_STRING_LOOSE,
+    INK_NFA_BEGIN_MATCHING,
+    INK_NFA_WORD_BOUNDARY,
+    INK_NFA_NOT_WORD_BOUNDARY,
+    INK_NFA_PEEK,
+    INK_NFA_SAVE,
+    INK_NFA_MATCH,
+    INK_NFA_FAIL,
+  };
+  Check_Type(symbol, T_SYMBOL);
+  for (size_t i = 0; i < IR_LEN(names); i++) {
+    if (SYM2ID(symbol) == rb_intern(names[i])) {
+      return ops[i];
+    }
+  }
+  rb_raise(rb_eArgError, "an unknown kind of a state of an NFA");
+}
+
+static VALUE alphabet_body(VALUE arg) {
+  call_t* call = (call_t*)arg;
+  ink_compiler_t* compiler = &call->compiler;
+  VALUE sets = call->args[0];
+  VALUE strs = call->args[1];
+  VALUE states_ary = call->args[2];
+  Check_Type(sets, T_ARRAY);
+  Check_Type(strs, T_ARRAY);
+  Check_Type(states_ary, T_ARRAY);
+  // The sets and the strings of the IR are in it as they are.
+  ink_ir_t ir;
+  check(compiler, ink_ir_init(compiler, &ir));
+  for (long i = 0; i < RARRAY_LEN(sets); i++) {
+    check(
+      compiler,
+      ink_code_range_array_array_push(compiler, ir.sets, ranges_from_ruby(compiler, rb_ary_entry(sets, i)))
+    );
+  }
+  for (long i = 0; i < RARRAY_LEN(strs); i++) {
+    check(compiler, ink_u8_array_array_push(compiler, ir.strs, bytes_from_ruby(compiler, rb_ary_entry(strs, i))));
+  }
+  ink_alphabet_nfa_state_array_t* states;
+  check(compiler, ink_alphabet_nfa_state_array_new(compiler, &states));
+  for (long i = 0; i < RARRAY_LEN(states_ary); i++) {
+    VALUE state = rb_ary_entry(states_ary, i);
+    Check_Type(state, T_ARRAY);
+    ink_alphabet_nfa_state_t item = {
+      .op = nfa_op_from_ruby(rb_ary_entry(state, 0)),
+      .arg = code_from_ruby(rb_ary_entry(state, 1)),
+      .next = code_from_ruby(rb_ary_entry(state, 2)),
+      .alt = code_from_ruby(rb_ary_entry(state, 3)),
+    };
+    check(compiler, ink_alphabet_nfa_state_array_push(compiler, states, item));
+  }
+  ink_alphabet_classes_optional_t classes;
+  check(compiler, ink_alphabet_of(compiler, &ir, states, &classes));
+  if (!classes.present) {
+    return Qnil;
+  }
+  VALUE values[] = {
+    UINT2NUM(classes.value.num_classes),
+    UINT2NUM(classes.value.invalid),
+    UINT2NUM(classes.value.end),
+    UINT2NUM(classes.value.final_newline),
+    codes_to_ruby(classes.value.ranges),
+  };
+  return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
+}
+
+// `Alphabet.of` of the states `states` (each `[op, arg, next, alt]`) of an
+// IR whose sets and strings are `sets` and `strs`.
+static VALUE compiler_c_s_alphabet(VALUE self, VALUE sets, VALUE strs, VALUE states) {
+  call_t call = {.args = {sets, strs, states}};
+  return with_compiler(alphabet_body, &call);
+}
+
 void Init_naraku_compiler(void) {
   /* :nodoc: */
   VALUE module = rb_define_module_under(rb_mNaraku, "CompilerC");
@@ -541,4 +1151,6 @@ void Init_naraku_compiler(void) {
   rb_define_singleton_method(module, "case_folds", compiler_c_s_case_folds, 3);
   rb_define_singleton_method(module, "names", compiler_c_s_names, 3);
   rb_define_singleton_method(module, "nullable", compiler_c_s_nullable, 1);
+  rb_define_singleton_method(module, "ir", compiler_c_s_ir, 1);
+  rb_define_singleton_method(module, "alphabet", compiler_c_s_alphabet, 3);
 }
