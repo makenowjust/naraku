@@ -1695,12 +1695,15 @@ class ParserTest < Minitest::Test
     assert_equal true, parse('(?x: (?#c) (*class_sets) [a])')[:child][:class_sets]
   end
 
+  MISPLACED_SWITCH = 'misplaced switch: a feature switch goes at the head of the pattern or a group; ' \
+                     'a limit or a `(**name)` setting only at the head of the whole pattern'
+
   def test_error_misplaced_switch
-    assert_parse_error('a(*class_sets)', 'switch not at the head of the pattern or a group', offset: 1, length: 13)
-    assert_parse_error('(?:b|(*class_sets)c)', 'switch not at the head of the pattern or a group', offset: 5, length: 13)
-    assert_parse_error('b|(*class_sets)c', 'switch not at the head of the pattern or a group', offset: 2, length: 13)
-    assert_parse_error('(?i)(*class_sets)a', 'switch not at the head of the pattern or a group', offset: 4, length: 13)
-    assert_parse_error('(x)(?(1)a|(*class_sets)b)', 'switch not at the head of the pattern or a group', offset: 10, length: 13)
+    assert_parse_error('a(*class_sets)', MISPLACED_SWITCH, offset: 1, length: 13)
+    assert_parse_error('(?:b|(*class_sets)c)', MISPLACED_SWITCH, offset: 5, length: 13)
+    assert_parse_error('b|(*class_sets)c', MISPLACED_SWITCH, offset: 2, length: 13)
+    assert_parse_error('(?i)(*class_sets)a', MISPLACED_SWITCH, offset: 4, length: 13)
+    assert_parse_error('(x)(?(1)a|(*class_sets)b)', MISPLACED_SWITCH, offset: 10, length: 13)
   end
 
   def test_space_inside_switch_open_is_not_a_switch
@@ -1883,7 +1886,7 @@ class ParserTest < Minitest::Test
         "(x)(?(1)#{switch}a)" => 8,
         "x(?-mix:#{switch}a)" => 8,
       }.each do |pattern, offset|
-        assert_parse_error(pattern, 'switch not at the head of the pattern or a group', offset:, length: switch.size)
+        assert_parse_error(pattern, MISPLACED_SWITCH, offset:, length: switch.size)
       end
     end
   end
@@ -1918,7 +1921,7 @@ class ParserTest < Minitest::Test
     message = 'duplicate execution setting'
     assert_parse_error('(**no_backtrack)(**no_backtrack)(**enforce_memoizable)a', message, offset: 16, length: 16)
     pattern = '(**no_backtrack)(?:(**enforce_memoizable)a)'
-    assert_parse_error(pattern, 'switch not at the head of the pattern or a group', offset: 19, length: 22)
+    assert_parse_error(pattern, MISPLACED_SWITCH, offset: 19, length: 22)
 
     settings = { enforce_memoizable: true, memo_table_strategy: :none }
     assert_equal settings, execution_settings_of('(**enforce_memoizable)(**memo_table_strategy=none)a')
@@ -1967,7 +1970,7 @@ class ParserTest < Minitest::Test
     message = 'switch in the wrong form: `(*name)` for the specification, `(**name)` for the implementation'
     assert_parse_error('(*memo_table_strategy=auto)a', message, offset: 2, length: 19)
     pattern = '(?:(**memo_table_strategy=auto)a)'
-    assert_parse_error(pattern, 'switch not at the head of the pattern or a group', offset: 3, length: 28)
+    assert_parse_error(pattern, MISPLACED_SWITCH, offset: 3, length: 28)
   end
 
   # `(*timeout=...)` takes seconds, with up to 9 digits after `.`, and writes
