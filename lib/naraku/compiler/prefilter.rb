@@ -482,14 +482,19 @@ module Naraku
       # How common a byte is in the strings (a guess): the common ones of
       # English text, the other lowercase letters, the bytes out of ASCII, the
       # uppercase letters, the digits, the newline and the common punctuation,
-      # the other printable ones, then the control characters.
+      # the other printable ones, then the control characters. In UTF-8, a
+      # byte that begins a character is in all the characters of a script
+      # (D0 and D1 in those of Cyrillic, E4 to E9 in the CJK ideographs), as
+      # common as a lowercase letter, and the bytes after it are spread over
+      # 64.
       def rank(byte)
         common = COMMON.index(byte.chr)
         return 255 - common if common
 
         case byte
         when 0x61..0x7A then 200
-        when 0x80..0xFF then 150
+        when 0xC0..0xFF then @enc.scheme == :utf_8 ? 190 : 150 # rubocop:disable Naming/VariableNumber
+        when 0x80..0xBF then @enc.scheme == :utf_8 ? 130 : 150 # rubocop:disable Naming/VariableNumber
         when 0x41..0x5A, 0x30..0x39, 0x0A, 0x2C, 0x2E then 100
         when 0x21..0x7E then 50
         else 0
