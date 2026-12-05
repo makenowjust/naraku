@@ -1770,9 +1770,10 @@ class ParserTest < Minitest::Test
     end
 
     all = (UINT32_LIMITS + SIZE_LIMITS).to_h { [it, 1_000_000] }.merge(match_timeout_ns: 1_000_000_000)
-    all.merge!(IMPLEMENTATION_FLAGS.to_h { [it, true] })
+    all.merge!(IMPLEMENTATION_FLAGS.to_h { [it, true] }, memo_table_strategy: :keep_all)
     head = (UINT32_LIMITS + SIZE_LIMITS).map { limit_switch(it, 1_000_000) }.join
     head += IMPLEMENTATION_FLAGS.map { "(**#{it})" }.join
+    head += '(**memo_table_strategy=keep_all)'
     assert_equal all, execution_settings_of("#{head}(*timeout=1)a")
   end
 
@@ -1925,6 +1926,26 @@ class ParserTest < Minitest::Test
         assert_parse_error("#{head}#{value})a", 'invalid switch value', offset: head.size, length: value.bytesize)
       end
     end
+  end
+
+  # `(**memo_table_strategy=...)` takes the name of a strategy.
+  def test_memo_table_strategy_setting
+    %i[auto keep_all evict none].each do |strategy|
+      settings = execution_settings_of("(**memo_table_strategy=#{strategy})a")
+      assert_equal({ memo_table_strategy: strategy }, settings, strategy)
+    end
+    assert_parse_error('(**memo_table_strategy)a', 'invalid switch value', offset: 3, length: 19)
+    head = '(**memo_table_strategy='
+    ['', 'off', 'Auto', 'keep-all', 'keep_alll', 'keep_al', 'evict ', '0', 'fast'].each do |value|
+      assert_parse_error("#{head}#{value})a", 'invalid switch value', offset: head.size, length: value.bytesize)
+    end
+    message = 'duplicate execution setting'
+    pattern = '(**memo_table_strategy=none)(**memo_table_strategy=none)a'
+    assert_parse_error(pattern, message, offset: 28, length: 28)
+    message = 'switch in the wrong form: `(*name)` for the specification, `(**name)` for the implementation'
+    assert_parse_error('(*memo_table_strategy=auto)a', message, offset: 2, length: 19)
+    pattern = '(?:(**memo_table_strategy=auto)a)'
+    assert_parse_error(pattern, 'switch not at the head of the pattern or a group', offset: 3, length: 28)
   end
 
   # `(*timeout=...)` takes seconds, with up to 9 digits after `.`, and writes

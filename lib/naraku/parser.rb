@@ -62,10 +62,11 @@ module Naraku
     attr_reader :warnings, :num_capture_groups, :has_named_captures, :capture_entries, :capture_names_map
 
     # The execution settings written at the head of the pattern, set by
-    # `#parse`: the written ones only, by the names of their fields, and `true`
-    # for a setting without a value (e.g., `{max_parse_depth: 10,
-    # match_timeout_ns: 500_000_000, no_backtrack: true}`). `#parse_light`
-    # leaves it empty.
+    # `#parse`: the written ones only, by the names of their fields, `true` for
+    # a setting without a value, and the name of the value of
+    # `memo_table_strategy` (e.g., `{max_parse_depth: 10, match_timeout_ns:
+    # 500_000_000, no_backtrack: true, memo_table_strategy: :evict}`).
+    # `#parse_light` leaves it empty.
     attr_reader :execution_settings
 
     # The errors (`[{error:, offset:, length:}, ...]`), set by

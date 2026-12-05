@@ -2284,10 +2284,11 @@ static int switch_value_index(const char* value, size_t len, bool fits, const ch
 
 // The kinds of the values of the setting switches.
 typedef enum {
-  SETTING_VALUE_NONE,     // no value (e.g., `(**no_backtrack)`)
-  SETTING_VALUE_COUNT,    // decimal digits of a `uint32_t` (e.g., `(*max_parse_depth=10)`)
-  SETTING_VALUE_SIZE,     // decimal digits of a `size_t` (e.g., `(**max_memo_table_size=1048576)`)
-  SETTING_VALUE_SECONDS,  // seconds above 0, as nanoseconds of a `uint64_t` (e.g., `(*timeout=0.5)`)
+  SETTING_VALUE_NONE,                 // no value (e.g., `(**no_backtrack)`)
+  SETTING_VALUE_COUNT,                // decimal digits of a `uint32_t` (e.g., `(*max_parse_depth=10)`)
+  SETTING_VALUE_SIZE,                 // decimal digits of a `size_t` (e.g., `(**max_memo_table_size=1048576)`)
+  SETTING_VALUE_SECONDS,              // seconds above 0, as nanoseconds of a `uint64_t` (e.g., `(*timeout=0.5)`)
+  SETTING_VALUE_MEMO_TABLE_STRATEGY,  // a strategy of the memo table (e.g., `(**memo_table_strategy=evict)`)
 } setting_value_kind_t;
 
 // The switches of the execution settings: the name, the setting, whether it
@@ -2311,6 +2312,16 @@ static const setting_switch_t SETTING_SWITCHES[] = {
   {"max_dfa_cache_size", NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE, true, SETTING_VALUE_SIZE},
   {"no_backtrack", NK_EXECUTION_SETTING_NO_BACKTRACK, true, SETTING_VALUE_NONE},
   {"enforce_memoizable", NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE, true, SETTING_VALUE_NONE},
+  {"memo_table_strategy", NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY, true, SETTING_VALUE_MEMO_TABLE_STRATEGY},
+};
+
+// The values of `(**memo_table_strategy=...)`, and their strategies.
+static const char* const MEMO_TABLE_STRATEGY_NAMES[] = {"auto", "keep_all", "evict", "none"};
+static const nk_memo_table_strategy_t MEMO_TABLE_STRATEGY_VALUES[] = {
+  NK_MEMO_TABLE_STRATEGY_AUTO,
+  NK_MEMO_TABLE_STRATEGY_KEEP_ALL,
+  NK_MEMO_TABLE_STRATEGY_EVICT,
+  NK_MEMO_TABLE_STRATEGY_NONE,
 };
 
 #define SETTING_SWITCH_COUNT (sizeof(SETTING_SWITCHES) / sizeof(SETTING_SWITCHES[0]))
@@ -2355,7 +2366,8 @@ static void switch_number_append(switch_number_t* num, uint32_t code) {
 // it has one), into `*out_value`: none for a setting without a value; decimal
 // digits that the type of the field holds for a limit; or for seconds, digits
 // with up to 9 digits after `.` (with digits on both sides), as nanoseconds
-// above 0. Returns whether it is right.
+// above 0. Returns whether it is right. The caller reads a value that is a
+// name (of `(**memo_table_strategy=...)`).
 static bool
 setting_switch_value(const setting_switch_t* sw, bool has_value, const switch_number_t* num, uint64_t* out_value) {
   if (sw->value_kind == SETTING_VALUE_NONE) {
@@ -2393,7 +2405,8 @@ setting_switch_value(const setting_switch_t* sw, bool has_value, const switch_nu
       max_value = SIZE_MAX;
       break;
     case SETTING_VALUE_NONE:
-      break;
+    case SETTING_VALUE_MEMO_TABLE_STRATEGY:
+      return false;
   }
   if (num->has_point || value > max_value) {
     return false;
@@ -2537,7 +2550,21 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
   uint64_t setting_value = 0;
   switch (kind) {
     case SWITCH_SETTING:
-      is_valid_value = setting_switch_value(setting_switch, has_value, &value_number, &setting_value);
+      if (setting_switch->value_kind == SETTING_VALUE_MEMO_TABLE_STRATEGY) {
+        index = switch_value_index(
+          value,
+          value_len,
+          value_fits,
+          MEMO_TABLE_STRATEGY_NAMES,
+          sizeof(MEMO_TABLE_STRATEGY_NAMES) / sizeof(MEMO_TABLE_STRATEGY_NAMES[0])
+        );
+        is_valid_value = has_value && index >= 0;
+        if (is_valid_value) {
+          setting_value = (uint64_t)MEMO_TABLE_STRATEGY_VALUES[index];
+        }
+      } else {
+        is_valid_value = setting_switch_value(setting_switch, has_value, &value_number, &setting_value);
+      }
       break;
     case SWITCH_CASE_FOLD:
       index = switch_value_index(

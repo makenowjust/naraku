@@ -52,7 +52,11 @@ typedef enum {
  * options of its own, which it then uses instead.
  */
 typedef struct {
-  /** The strategy of the memo table of a matching. */
+  /**
+   * The strategy of the memo table of a matching. Setting of the
+   * implementation: `(**memo_table_strategy=...)`, with `auto`, `keep_all`,
+   * `evict` or `none`.
+   */
   nk_memo_table_strategy_t memo_table_strategy;
 } nk_match_options_t;
 

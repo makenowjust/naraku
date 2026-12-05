@@ -922,6 +922,7 @@ typedef enum {
   NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE = 1 << 7,
   NK_EXECUTION_SETTING_NO_BACKTRACK = 1 << 8,
   NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE = 1 << 9,
+  NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY = 1 << 10,
 } nk_execution_setting_t;
 ```
 
@@ -950,6 +951,8 @@ one of `(*timeout=...)`, which is seconds with up to 9 digits after `.`.
   which the compiler reads.
 - `NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE` = 512: `(**enforce_memoizable)`, a setting of the implementation without a
   value, which the compiler reads.
+- `NK_EXECUTION_SETTING_MEMO_TABLE_STRATEGY` = 1024: `(**memo_table_strategy=...)`, a setting of the implementation: `auto`,
+  `keep_all`, `evict` or `none` (`nk_memo_table_strategy_t`).
 
 ## `nk_execution_settings_t`
 
@@ -958,6 +961,7 @@ typedef struct {
   uint32_t written;
   nk_pattern_limits_t pattern_limits;
   nk_match_limits_t match_limits;
+  nk_match_options_t match_options;
 } nk_execution_settings_t;
 ```
 
@@ -978,6 +982,7 @@ takes precedence over both.
 - `written`: The settings written, as the bits of `nk_execution_setting_t`.
 - `pattern_limits`: The limits of reading the pattern written (e.g., `(*max_parse_depth=100)`).
 - `match_limits`: The limits of the matchings written (e.g., `(**max_memo_table_size=1048576)`, `(*timeout=0.5)`).
+- `match_options`: The options of the matchings written (e.g., `(**memo_table_strategy=evict)`).
 
 ## `nk_capture_entry_t`
 
