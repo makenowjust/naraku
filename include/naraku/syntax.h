@@ -628,7 +628,10 @@ typedef enum {
   NK_EXECUTION_SETTING_NO_BACKTRACK = 1 << 8,
   /**
    * `(**enforce_memoizable)`, a setting of the implementation without a
-   * value, which the compiler reads.
+   * value: the compiler must make the matching linear in time
+   * (`Regexp.linear_time?` true) by memoization, or compiling the pattern is
+   * an error. Written with `(**no_backtrack)`, it is an error of parsing,
+   * `NK_ERR_CONFLICTING_EXECUTION_SETTINGS`.
    */
   NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE = 1 << 9,
   /**

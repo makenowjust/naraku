@@ -72,6 +72,7 @@ enum nk_error {
   NK_ERR_MISPLACED_SWITCH = 443,
   NK_ERR_DUPLICATE_EXECUTION_SETTING = 444,
   NK_ERR_WRONG_SWITCH_FORM = 445,
+  NK_ERR_CONFLICTING_EXECUTION_SETTINGS = 446,
   NK_ERR_UNTERMINATED_CHAR_NAME = 450,
   NK_ERR_EMPTY_CHAR_NAME = 451,
   NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,
@@ -211,6 +212,9 @@ the pattern.
   `(**max_parse_depth=1)`, `(**class_sets)`), or a setting of the
   implementation as a switch of the specification (e.g.,
   `(*max_memo_table_size=1)`, `(*no_backtrack)`).
+- `NK_ERR_CONFLICTING_EXECUTION_SETTINGS` = 446: Settings that cannot be used together are written at the head of the
+  pattern: `(**no_backtrack)` and `(**enforce_memoizable)`, as no
+  backtracking leaves nothing to memoize. The span is the second one.
 - `NK_ERR_UNTERMINATED_CHAR_NAME` = 450: `\N{...}` is not closed (e.g., `\N{LATIN`).
 - `NK_ERR_EMPTY_CHAR_NAME` = 451: No name in the braces (`\N{}`).
 - `NK_ERR_INVALID_CHAR_NAME_IN_PATTERN` = 452: No character has the name (cf. `NK_ERR_INVALID_CHAR_NAME` of an input).
@@ -304,6 +308,7 @@ typedef enum nk_error {
   NK_ERR_MISPLACED_SWITCH = 443,
   NK_ERR_DUPLICATE_EXECUTION_SETTING = 444,
   NK_ERR_WRONG_SWITCH_FORM = 445,
+  NK_ERR_CONFLICTING_EXECUTION_SETTINGS = 446,
   NK_ERR_UNTERMINATED_CHAR_NAME = 450,
   NK_ERR_EMPTY_CHAR_NAME = 451,
   NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,

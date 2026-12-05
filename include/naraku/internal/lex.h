@@ -237,22 +237,32 @@ static inline nk_error_t recover_from_error(nk_parser_t* parser, nk_error_t err)
   return ink_parser_add_error(parser, err, (size_t)(bytes - parser->pattern_bytes_begin), (size_t)(bytes_end - bytes));
 }
 
+// The settings that cannot be written together: memoization needs
+// backtracking, which `(**no_backtrack)` takes away.
+#define CONFLICTING_SETTINGS \
+  ((uint32_t)NK_EXECUTION_SETTING_NO_BACKTRACK | (uint32_t)NK_EXECUTION_SETTING_ENFORCE_MEMOIZABLE)
+
 // Reads the setting switch `tok` (`SWITCH_SETTING` or `SWITCH_UNKNOWN_SETTING`)
 // in the switches at the head of the pattern (`at_pattern_head`) or of a
 // group: writes the setting into the execution settings, which lowers the
 // limit of parsing, or warns that an unknown setting of the implementation is
-// ignored. A setting switch at the head of a group is misplaced, and a setting
-// written again is a duplicate; when the parser recovers from the errors, it
-// goes on without them.
+// ignored. A setting switch at the head of a group is misplaced, a setting
+// written again is a duplicate, and a setting that cannot be used with one
+// written before it is a conflict, found at the second of the two; when the
+// parser recovers from the errors, it goes on without the setting.
 static inline nk_error_t read_setting_switch(nk_parser_t* parser, const token_t* tok, bool at_pattern_head) {
   nk_error_t err;
+  uint32_t setting = (uint32_t)tok->data.switch_.setting;
+  uint32_t written = parser->execution_settings.written;
   if (!at_pattern_head) {
     err = NK_ERR_MISPLACED_SWITCH;
   } else if (tok->data.switch_.kind == SWITCH_UNKNOWN_SETTING) {
     report_warning(parser, NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING, tok->span_bytes, tok->span_bytes_end);
     return NK_SUCCESS;
-  } else if ((parser->execution_settings.written & (uint32_t)tok->data.switch_.setting) != 0) {
+  } else if ((written & setting) != 0) {
     err = NK_ERR_DUPLICATE_EXECUTION_SETTING;
+  } else if ((setting & CONFLICTING_SETTINGS) != 0 && (written & CONFLICTING_SETTINGS) != 0) {
+    err = NK_ERR_CONFLICTING_EXECUTION_SETTINGS;
   } else {
     ink_parser_write_setting(parser, tok->data.switch_.setting, tok->data.switch_.setting_value);
     return NK_SUCCESS;

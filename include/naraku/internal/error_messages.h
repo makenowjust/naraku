@@ -91,6 +91,8 @@
   X(NK_ERR_DUPLICATE_EXECUTION_SETTING, "duplicate execution setting")                                       \
   X(NK_ERR_WRONG_SWITCH_FORM,                                                                                \
     "switch in the wrong form: `(*name)` for the specification, `(**name)` for the implementation")          \
+  X(NK_ERR_CONFLICTING_EXECUTION_SETTINGS,                                                                   \
+    "(**no_backtrack) and (**enforce_memoizable) cannot be used together")                                   \
   X(NK_ERR_UNTERMINATED_CHAR_NAME, "unterminated character name")                                            \
   X(NK_ERR_EMPTY_CHAR_NAME, "empty character name")                                                          \
   X(NK_ERR_INVALID_CHAR_NAME_IN_PATTERN, "invalid character name")                                           \

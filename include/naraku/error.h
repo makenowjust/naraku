@@ -279,6 +279,12 @@ typedef enum nk_error {
    * `(*max_memo_table_size=1)`, `(*no_backtrack)`).
    */
   NK_ERR_WRONG_SWITCH_FORM = 445,
+  /**
+   * Settings that cannot be used together are written at the head of the
+   * pattern: `(**no_backtrack)` and `(**enforce_memoizable)`, as no
+   * backtracking leaves nothing to memoize. The span is the second one.
+   */
+  NK_ERR_CONFLICTING_EXECUTION_SETTINGS = 446,
 
   // Errors related to the names of characters (`\N{...}` under `(*character_names)`):
   /** `\N{...}` is not closed (e.g., `\N{LATIN`). */

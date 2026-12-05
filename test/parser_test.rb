@@ -1767,14 +1767,14 @@ class ParserTest < Minitest::Test
     assert_equal({ match_timeout_ns: 2_000_000_000 }, execution_settings_of('(*timeout=2)a'))
     IMPLEMENTATION_FLAGS.each do |name|
       assert_equal({ name => true }, execution_settings_of("(**#{name})a"), name)
-    end
 
-    all = (UINT32_LIMITS + SIZE_LIMITS).to_h { [it, 1_000_000] }.merge(match_timeout_ns: 1_000_000_000)
-    all.merge!(IMPLEMENTATION_FLAGS.to_h { [it, true] }, memo_table_strategy: :keep_all)
-    head = (UINT32_LIMITS + SIZE_LIMITS).map { limit_switch(it, 1_000_000) }.join
-    head += IMPLEMENTATION_FLAGS.map { "(**#{it})" }.join
-    head += '(**memo_table_strategy=keep_all)'
-    assert_equal all, execution_settings_of("#{head}(*timeout=1)a")
+      # All the settings, with one of the flags (they cannot be used together).
+      all = (UINT32_LIMITS + SIZE_LIMITS).to_h { [it, 1_000_000] }.merge(match_timeout_ns: 1_000_000_000)
+      all.merge!(name => true, memo_table_strategy: :keep_all)
+      head = (UINT32_LIMITS + SIZE_LIMITS).map { limit_switch(it, 1_000_000) }.join
+      head += "(**#{name})(**memo_table_strategy=keep_all)"
+      assert_equal all, execution_settings_of("#{head}(*timeout=1)a"), name
+    end
   end
 
   # The value is decimal digits; 0 is a limit too (but not for the timeout).
@@ -1900,8 +1900,30 @@ class ParserTest < Minitest::Test
     # Each setting once.
     settings = { max_parse_depth: 1, range_quantifier_max_repetition: 1 }
     assert_equal settings, execution_settings_of("#{first}(*range_quantifier_max_repetition=1)a")
-    settings = { no_backtrack: true, enforce_memoizable: true }
-    assert_equal settings, execution_settings_of('(**no_backtrack)(**enforce_memoizable)a')
+    settings = { no_backtrack: true, memo_table_strategy: :none }
+    assert_equal settings, execution_settings_of('(**no_backtrack)(**memo_table_strategy=none)a')
+  end
+
+  # `(**no_backtrack)` and `(**enforce_memoizable)` cannot be used together
+  # (the span is the second one), but each can with the other settings.
+  def test_error_conflicting_execution_settings
+    message = '(**no_backtrack) and (**enforce_memoizable) cannot be used together'
+    assert_parse_error('(**no_backtrack)(**enforce_memoizable)a', message, offset: 16, length: 22)
+    assert_parse_error('(**enforce_memoizable)(**no_backtrack)a', message, offset: 22, length: 16)
+    assert_parse_error('(**no_backtrack)(*class_sets)(**foo)(**enforce_memoizable)[a]', message, offset: 36, length: 22)
+    # Before the errors after it.
+    assert_parse_error('(**no_backtrack)(**enforce_memoizable)(*max_parse_depth=x)a', message, offset: 16, length: 22)
+    assert_parse_error('(**no_backtrack)(**enforce_memoizable)(', message, offset: 16, length: 22)
+    # After the errors before it.
+    message = 'duplicate execution setting'
+    assert_parse_error('(**no_backtrack)(**no_backtrack)(**enforce_memoizable)a', message, offset: 16, length: 16)
+    pattern = '(**no_backtrack)(?:(**enforce_memoizable)a)'
+    assert_parse_error(pattern, 'switch not at the head of the pattern or a group', offset: 19, length: 22)
+
+    settings = { enforce_memoizable: true, memo_table_strategy: :none }
+    assert_equal settings, execution_settings_of('(**enforce_memoizable)(**memo_table_strategy=none)a')
+    settings = { enforce_memoizable: true, max_memo_table_size: 0 }
+    assert_equal settings, execution_settings_of('(**max_memo_table_size=0)(**enforce_memoizable)a')
   end
 
   def test_error_invalid_limit_switch_value
