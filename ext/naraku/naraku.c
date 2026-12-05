@@ -155,4 +155,5 @@ RUBY_FUNC_EXPORTED void Init_naraku(void) {
   Init_naraku_prism();
   Init_naraku_internal();
   Init_naraku_engine();
+  Init_naraku_compiler();
 }

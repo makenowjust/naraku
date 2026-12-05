@@ -8,6 +8,13 @@
 require 'naraku'
 require 'minitest/autorun'
 
+# The parts of the compiler translated to C check, as they run, what their C
+# takes for granted: the values in their C types and the indices in their
+# arrays (tools/lib/translator/ruby_checks.rb).
+require_relative '../../tools/lib/translator/ruby_checks'
+require_relative '../../rakelib/translated_files'
+Translator::RubyChecks.install(CompilerTranslation::FILES)
+
 # The codes of a charset that a test of every code takes: by default, the
 # first 0x3100 codes and every 97th code; all of them with
 # `NARAKU_TEST_FULL=1`.

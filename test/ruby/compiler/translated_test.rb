@@ -1,0 +1,174 @@
+# frozen_string_literal: true
+
+require_relative '../test_helper'
+require_relative '../spec_cases'
+
+# Compares the parts of the compiler translated to C (`Naraku::CompilerC`, the
+# C of include/naraku/internal/compiler.h) with their Ruby: the operations of
+# the code ranges on random sets, and the class sets of random expressions and
+# of the patterns of the test cases of the specification.
+class TranslatedCompilerTest < Minitest::Test
+  CodeRanges = Naraku::Compiler::CodeRanges
+  ClassSet = Naraku::Compiler::ClassSet
+  C = Naraku::CompilerC
+  MAX_CODE = CodeRanges::MAX_CODE
+  # The kinds of the operations of two sets or more.
+  KINDS = %i[union intersection difference symmetric_difference].freeze
+
+  # The class sets that the compiler makes (`ClassSet.new`), with their
+  # results or their errors, while `record` runs.
+  module Recorder
+    def new(*args)
+      return super unless (calls = Thread.current[:naraku_class_sets])
+
+      calls << [args, super]
+      calls.last[1]
+    rescue Naraku::Compiler::PatternError => e
+      Thread.current[:naraku_class_sets]&.<<([args, e])
+      raise
+    end
+  end
+  ClassSet.singleton_class.prepend(Recorder)
+
+  def test_complement_up_to_the_largest_code
+    assert_equal [[6, 9]], C.complement([[0, 5], [10, MAX_CODE]])
+    assert_equal [], C.complement([[0, MAX_CODE]])
+    assert_equal [[0, MAX_CODE - 1]], C.complement([[MAX_CODE, MAX_CODE]])
+    assert_equal [[0, MAX_CODE]], C.complement([])
+    [[[0, 5], [10, MAX_CODE]], [[0, MAX_CODE]], [[MAX_CODE, MAX_CODE]], []].each do |set|
+      assert_equal CodeRanges.complement(set), C.complement(set)
+    end
+  end
+
+  def test_ranges_at_the_ends
+    sets = [[[0, 0]], [[MAX_CODE, MAX_CODE]], [[0, MAX_CODE]], [[0, 0], [MAX_CODE, MAX_CODE]], []]
+    sets.product(sets).each { |a, b| check_binary(a, b) }
+  end
+
+  def test_random_code_ranges
+    random = Random.new(20_261_205)
+    500.times do
+      a = random_ranges(random)
+      b = random_ranges(random)
+      assert_equal CodeRanges.normalize(a), C.normalize(a), a.inspect
+      a = CodeRanges.normalize(a)
+      b = CodeRanges.normalize(b)
+      check_binary(a, b)
+      assert_equal CodeRanges.complement(a), C.complement(a), a.inspect
+      [*a.flatten, *a.flatten.map { it + 1 }, random_code(random)].each do |code|
+        code = [code, MAX_CODE].min
+        assert_equal CodeRanges.include?(a, code), C.include?(a, code), [a, code].inspect
+      end
+    end
+  end
+
+  def test_random_class_sets
+    random = Random.new(20_261_206)
+    1000.times do
+      keys = random_keys(random)
+      nodes = []
+      random_node(random, nodes, keys.size, 0)
+      fold_classes = Array.new(random.rand(4)) { Array.new(random.rand(1..3)) { random.rand(0x60) }.uniq.sort }
+      check_class_set(nodes, keys, fold_classes, random.rand(2).zero?)
+    end
+  end
+
+  # The class sets of the patterns of the test cases of the specification.
+  def test_class_sets_of_spec_cases
+    calls = record_class_sets do
+      SpecCases.all.flat_map(&:asserts).each { compile(it) }
+    end
+    refute_empty calls
+    calls.each do |args, ruby|
+      check_class_set(*args, ruby:)
+    end
+  end
+
+  private
+
+  def check_binary(a, b)
+    message = [a, b].inspect
+    assert_equal CodeRanges.union(a, b), C.union(a, b), message
+    assert_equal CodeRanges.intersection(a, b), C.intersection(a, b), message
+    assert_equal CodeRanges.difference(a, b), C.difference(a, b), message
+  end
+
+  # Codes near the ends and near the boundaries of the ranges, more than
+  # spread over all the codes.
+  def random_code(random)
+    case random.rand(4)
+    when 0 then random.rand(0x40)
+    when 1 then MAX_CODE - random.rand(0x40)
+    when 2 then random.rand(0x200)
+    else random.rand(MAX_CODE + 1)
+    end
+  end
+
+  def random_ranges(random)
+    Array.new(random.rand(6)) do
+      first = random_code(random)
+      [first, [first + random.rand(0x30), MAX_CODE].min]
+    end
+  end
+
+  def random_keys(random)
+    Array.new(random.rand(5)) do
+      codes = Array.new(random.rand(1..3)) { random.rand(0x60) }
+      Naraku::Compiler::ClassSet::Key.new(codes, Array.new(random.rand(3)) { random.rand(0x60) }.uniq.sort)
+    end
+  end
+
+  # Adds the nodes of a random expression in pre-order.
+  def random_node(random, nodes, key_count, depth)
+    index = nodes.size
+    leaf = depth >= 3 || random.rand(3).zero?
+    kind =
+      if leaf then key_count.positive? && random.rand(3).zero? ? :strings : :ranges
+      else random.rand(5).zero? ? :complement : KINDS.sample(random:)
+      end
+    ranges = kind == :ranges ? CodeRanges.normalize(Array.new(random.rand(3)) { random_small_range(random) }) : []
+    keys = kind == :strings ? Array.new(random.rand(1..2)) { random.rand(key_count) }.uniq : []
+    nodes << ClassSet::Node.new(kind, index + 1, ranges, keys, random.rand(100), random.rand(1..9))
+    (kind == :complement ? 1 : random.rand(2..3)).times { random_node(random, nodes, key_count, depth + 1) } unless leaf
+    nodes[index].subtree_end = nodes.size
+  end
+
+  def random_small_range(random)
+    first = random.rand(0x60)
+    [first, first + random.rand(4)]
+  end
+
+  # Compares the class set of the Ruby (or its result `ruby`, a `ClassSet` or
+  # a `PatternError`) with the class set of the C.
+  def check_class_set(nodes, keys, fold_classes, ignore_case, ruby: nil)
+    ruby ||= begin
+      ClassSet.new(nodes, keys, fold_classes, ignore_case)
+    rescue Naraku::Compiler::PatternError => e
+      e
+    end
+    message = [nodes, keys, fold_classes, ignore_case].inspect
+    case ruby
+    when Naraku::Compiler::PatternError
+      error = assert_raises(Naraku::Compiler::PatternError, message) { C.class_set(nodes, keys, fold_classes, ignore_case) }
+      assert_equal [ruby.code, ruby.offset, ruby.length], [error.code, error.offset, error.length], message
+    else
+      assert_equal [ruby.singles, ruby.sequences], C.class_set(nodes, keys, fold_classes, ignore_case), message
+    end
+  end
+
+  def record_class_sets
+    Thread.current[:naraku_class_sets] = []
+    yield
+    Thread.current[:naraku_class_sets]
+  ensure
+    Thread.current[:naraku_class_sets] = nil
+  end
+
+  def compile(assert)
+    pattern = SpecCases::Inputs.pattern_of(assert) { return }
+    Naraku::Regexp.new(pattern.bytes, pattern.encoding, fixed_encoding: pattern.fixed_encoding,
+                                                        no_encoding: pattern.no_encoding, **pattern.options)
+  rescue Naraku::ParseError, Naraku::IncompatibleEncoding, NotImplementedError
+    nil
+  end
+end
