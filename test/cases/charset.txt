@@ -110,13 +110,14 @@ fold_class UTF-8 3C9 => 3A9 2126
 fold_class UTF-8 77 => 57
 fold_class UTF-8 2C,3042 => -
 
-# The classes of `nk_encoding_each_fold_class`.
+# The classes of `nk_encoding_fold_classes`.
 fold_class_codes UTF-8 6B case_fold=simple => 4B 212A
 fold_class_codes UTF-8 73 case_fold=simple => 53 17F
 fold_class_codes UTF-8 DF case_fold=simple => 1E9E 1DF95
 fold_class_codes UTF-8 73+73 => DF 1E9E 1DF95
 fold_class_codes ISO-8859-1 73+73 => DF
 fold_class_codes UTF-8 131 case_fold=simple case_fold_locale=turkic => 49
+fold_classes US-ASCII => 26
 
 # Full case folding: ß folds to "ss"; `S` folds to a prefix (`s`) of "ss".
 fold ISO-8859-1 DF case_fold=simple => DF
@@ -148,13 +149,11 @@ group invalid_case_fold_locales = 0x4 0x100
 fold @seven 41 case_fold=@invalid_case_fold_modes => -
 unfold @seven 61 case_fold=@invalid_case_fold_modes => -
 unfold @seven 61 case_fold=@invalid_case_fold_modes exact=true => -
-each_fold @seven case_fold=@invalid_case_fold_modes => invalid_case_fold
-each_fold_class @seven case_fold=@invalid_case_fold_modes => invalid_case_fold
+fold_classes @seven case_fold=@invalid_case_fold_modes => -
 fold @seven 41 case_fold_locale=@invalid_case_fold_locales => -
 unfold @seven 61 case_fold_locale=@invalid_case_fold_locales => -
 unfold @seven 61 case_fold_locale=@invalid_case_fold_locales exact=true => -
-each_fold @seven case_fold_locale=@invalid_case_fold_locales => invalid_case_fold
-each_fold_class @seven case_fold_locale=@invalid_case_fold_locales => invalid_case_fold
+fold_classes @seven case_fold_locale=@invalid_case_fold_locales => -
 
 # ---------------------------------------------------------------------------
 # The Unicode charset
@@ -295,6 +294,7 @@ prop_id InvalidProperty => invalid_char_prop_name
 prop_id 'Alphá' => invalid_char_prop_name
 
 # A code with a simple folding and a full one (ᾈ U+1F88 folds to ᾀ U+1F80,
-# and fully to ἀι): each flag gives its own, and `each_fold` gives the code once.
+# and fully to ἀι): each flag gives its own, and the code is in one class of
+# `nk_encoding_fold_classes`.
 fold GB18030 81369736 case_fold=simple mode=consistent => 81369638
 fold GB18030 81369736 mode=consistent => 81368A30 A6C9

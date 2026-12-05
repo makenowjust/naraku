@@ -604,7 +604,15 @@ size_t ink_charset_unicode_case_map_info(
   uint32_t satisfied,
   uint32_t* out_codes
 );
-nk_error_t ink_charset_unicode_each_fold(nk_case_fold_t case_fold, nk_fold_callback_t callback, void* user_data);
+/**
+ * A visitor of the case folding of the codes of a charset (the `each_fold`
+ * functions, each code once): `code` folds to
+ * `folded[0..folded_len)`, which is not `code` itself. A value other than
+ * `NK_SUCCESS` stops the visits and is returned.
+ */
+typedef nk_error_t (*ink_fold_visit_t)(uint32_t code, const uint32_t* folded, size_t folded_len, void* user_data);
+
+nk_error_t ink_charset_unicode_each_fold(nk_case_fold_t case_fold, ink_fold_visit_t callback, void* user_data);
 
 #define INK_CHARSET_UNMAPPED UINT32_MAX
 /** The Unicode character of `code` in a mapped charset, or `INK_CHARSET_UNMAPPED`. */
@@ -689,7 +697,7 @@ size_t ink_charset_unicode_form_unfold(
 nk_error_t ink_charset_unicode_form_each_fold(
   const ink_charset_t* cs,
   nk_case_fold_t case_fold,
-  nk_fold_callback_t callback,
+  ink_fold_visit_t callback,
   void* user_data
 );
 /**
@@ -800,7 +808,7 @@ bool ink_constant_start_set_contains(const ink_constant_start_set_t* set, uint32
 nk_error_t ink_charset_table_each_fold(
   const ink_charset_t* cs,
   nk_case_fold_t case_fold,
-  nk_fold_callback_t callback,
+  ink_fold_visit_t callback,
   void* user_data
 );
 

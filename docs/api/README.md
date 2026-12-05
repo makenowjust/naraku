@@ -12,7 +12,7 @@ as the compiler reads them and their documentation comments
 | [naraku_prism.h](naraku_prism.md) | 6 | 0 |
 | [naraku/arena.h](naraku/arena.md) | 2 | 1 |
 | [naraku/common.h](naraku/common.md) | 8 | 8 |
-| [naraku/encoding.h](naraku/encoding.md) | 168 | 99 |
+| [naraku/encoding.h](naraku/encoding.md) | 165 | 99 |
 | [naraku/error.h](naraku/error.md) | 8 | 0 |
 | [naraku/limits.h](naraku/limits.md) | 10 | 8 |
 | [naraku/prism_encodings.h](naraku/prism_encodings.md) | 92 | 90 |

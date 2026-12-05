@@ -694,12 +694,11 @@ The case folding: its mode and its locale. A value with a mode or a locale
 out of their enumerations is invalid, and every function taking it reports
 it in the same way:
 
-- `nk_encoding_fold`, `nk_encoding_unfold` and `nk_encoding_unfold_exact`
-  return 0 (a valid call of `nk_encoding_fold` returns at least 1; for the
-  unfolds, check the value with `nk_case_fold_valid` to tell no items from
-  an invalid value).
-- `nk_encoding_each_fold`, `nk_encoding_each_fold_class` and
-  `nk_parser_init` return `NK_ERR_INVALID_CASE_FOLD`.
+- `nk_encoding_fold`, `nk_encoding_unfold`, `nk_encoding_unfold_exact` and
+  `nk_encoding_fold_classes` return 0 (a valid call of `nk_encoding_fold`
+  returns at least 1; for the others, check the value with
+  `nk_case_fold_valid` to tell no items from an invalid value).
+- `nk_parser_init` returns `NK_ERR_INVALID_CASE_FOLD`.
 
 ## `nk_case_fold_default`
 
@@ -795,63 +794,40 @@ size_t nk_encoding_unfold_exact(
 to a shorter prefix): the items with `folded_len == len`. For an engine that
 looks up the sequences of each length separately (as Onigmo's engine does).
 
-## `nk_fold_callback_t`
+## `nk_encoding_fold_classes`
 
 ```c
-typedef nk_error_t (*nk_fold_callback_t)(uint32_t code, const uint32_t* folded, size_t folded_len, void* user_data);
-```
-
-Callback for `nk_encoding_each_fold`. A value other than `NK_SUCCESS` stops
-the iteration and is returned from `nk_encoding_each_fold`.
-
-## `nk_encoding_each_fold`
-
-```c
-nk_error_t nk_encoding_each_fold(
+size_t nk_encoding_fold_classes(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_case_fold_t case_fold,
-  nk_fold_callback_t callback,
-  void* user_data
+  uint32_t* out,
+  size_t cap
 );
 ```
 
-Calls `callback` for every code whose case folding is not itself (for the
-engine).
+Writes the classes of case folding of the charset of mode `m` to `out`: one
+class for every folded sequence that other codes fold to. In the full mode,
+the classes of the folds to several codes are included. Every code whose
+case folding is not itself is in exactly one class, so the classes give all
+the case folding of the charset (e.g. the codes that fold to several codes
+are those of the classes of a longer sequence).
 
-## `nk_fold_class_callback_t`
+A class is two lists of codes, each its length and then its codes: the
+folded sequence (1..`NK_MAX_FOLD_LEN` codes), and the codes that fold to it
+(at least 1, sorted), other than the code of the sequence itself when it is
+one code. The classes are one after another, and are walked as:
 
-```c
-typedef nk_error_t (*nk_fold_class_callback_t)(
-  const uint32_t* folded,
-  size_t folded_len,
-  const uint32_t* codes,
-  size_t count,
-  void* user_data
-);
-```
+    for (size_t i = 0; i < size;) {
+      const uint32_t* folded = &out[i + 1];  // out[i] codes
+      i += 1 + out[i];
+      const uint32_t* codes = &out[i + 1];  // out[i] codes
+      i += 1 + out[i];
+    }
 
-Callback for `nk_encoding_each_fold_class`: `folded[0..folded_len)` is the
-folded sequence of a class of case folding, and `codes[0..count)` are the
-codes (sorted) that fold to it, other than `folded[0]` itself when
-`folded_len` is 1. A value other than `NK_SUCCESS` stops the iteration and
-is returned from `nk_encoding_each_fold_class`.
-
-## `nk_encoding_each_fold_class`
-
-```c
-nk_error_t nk_encoding_each_fold_class(
-  const nk_encoding_t* enc,
-  nk_charset_mode_t m,
-  nk_case_fold_t case_fold,
-  nk_fold_class_callback_t callback,
-  void* user_data
-);
-```
-
-Calls `callback` once for every class of case folding (for the engine, e.g.
-Onigmo's `apply_all_case_fold`). In the full mode, the classes of the folds
-to several codes are included.
+Writes at most `cap` elements (the first ones), and returns the number of
+the elements of all the classes (which may be larger than `cap`: a call with
+that capacity writes them all), or 0 for an invalid `case_fold`.
 
 ## `nk_case_map_op_t`
 

@@ -344,7 +344,7 @@ static size_t unicode_unfold_all(
   return unfold_items_len;
 }
 
-nk_error_t ink_charset_unicode_each_fold(nk_case_fold_t case_fold, nk_fold_callback_t callback, void* user_data) {
+nk_error_t ink_charset_unicode_each_fold(nk_case_fold_t case_fold, ink_fold_visit_t callback, void* user_data) {
   uint32_t type_flags = 0;
   if (case_fold.mode == NK_CASE_FOLD_MODE_SIMPLE) {
     type_flags |= FOLD;

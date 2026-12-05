@@ -988,83 +988,80 @@ static void op_fold_class(case_call_t* call) {
   case_expect_by_default(call, "fold_to_it", "true");
 }
 
-typedef struct {
-  uint32_t folded[NK_MAX_FOLD_LEN];
-  size_t folded_len;
-  uint32_t codes[UNFOLD_CAP];
-  size_t count;
-  bool found;
-} class_search_t;
-
-static nk_error_t
-find_class(const uint32_t* folded, size_t folded_len, const uint32_t* codes, size_t count, void* data) {
-  class_search_t* s = data;
-  if (folded_len == s->folded_len && memcmp(folded, s->folded, folded_len * sizeof(uint32_t)) == 0) {
-    s->found = true;
-    s->count = count < UNFOLD_CAP ? count : UNFOLD_CAP;
-    memcpy(s->codes, codes, s->count * sizeof(uint32_t));
+// The classes of `nk_encoding_fold_classes` (allocated, `*out_size`
+// elements; NULL when it returns 0).
+static uint32_t*
+fold_classes(const nk_encoding_t* enc, nk_charset_mode_t m, nk_case_fold_t case_fold, size_t* out_size) {
+  size_t size = nk_encoding_fold_classes(enc, m, case_fold, NULL, 0);
+  *out_size = size;
+  if (size == 0) {
+    return NULL;
   }
-  return NK_SUCCESS;
+  uint32_t* data = test_xmalloc(size * sizeof(uint32_t));
+  nk_encoding_fold_classes(enc, m, case_fold, data, size);
+  return data;
 }
 
 // fold_class_codes ENCODING FOLDED_CODES [case_fold=] [case_fold_locale=] [mode=] => CODE ... (the
-// codes of the class of `nk_encoding_each_fold_class` that folds to the codes;
+// codes of the class of `nk_encoding_fold_classes` that folds to the codes;
 // `none` without the class)
 static void op_fold_class_codes(case_call_t* call) {
   ENC(0);
-  class_search_t s;
-  memset(&s, 0, sizeof(s));
+  uint32_t folded[NK_MAX_FOLD_LEN];
+  size_t folded_len;
   nk_case_fold_t case_fold;
   nk_charset_mode_t m;
   if (
-    !case_codes(call, call->args[1], s.folded, NK_MAX_FOLD_LEN, &s.folded_len) || !get_case_fold(call, &case_fold) ||
+    !case_codes(call, call->args[1], folded, NK_MAX_FOLD_LEN, &folded_len) || !get_case_fold(call, &case_fold) ||
     !get_mode(call, "mode", &m)
   ) {
     return;
   }
-  nk_error_t err = nk_encoding_each_fold_class(enc, m, case_fold, find_class, &s);
-  if (err != NK_SUCCESS) {
-    case_result_word(call, NULL, error_name(err));
-    return;
+  size_t size;
+  uint32_t* data = fold_classes(enc, m, case_fold, &size);
+  bool found = false;
+  for (size_t i = 0; i < size && !found;) {
+    const uint32_t* class_folded = &data[i + 1];
+    size_t class_folded_len = data[i];
+    i += 1 + data[i];
+    const uint32_t* codes = &data[i + 1];
+    size_t count = data[i];
+    i += 1 + data[i];
+    if (class_folded_len == folded_len && memcmp(class_folded, folded, folded_len * sizeof(uint32_t)) == 0) {
+      found = true;
+      for (size_t k = 0; k < count; k++) {
+        case_result_code(call, NULL, codes[k]);
+      }
+    }
   }
-  if (!s.found) {
+  if (!found) {
     case_result_word(call, NULL, "none");
   }
-  for (size_t i = 0; i < s.count; i++) {
-    case_result_code(call, NULL, s.codes[i]);
-  }
+  free(data);
 }
 
-static nk_error_t count_fold(uint32_t code, const uint32_t* folded, size_t folded_len, void* data) {
-  (void)code;
-  (void)folded;
-  (void)folded_len;
-  (*(size_t*)data)++;
-  return NK_SUCCESS;
-}
-
-static nk_error_t
-count_class(const uint32_t* folded, size_t folded_len, const uint32_t* codes, size_t count, void* data) {
-  (void)folded;
-  (void)folded_len;
-  (void)codes;
-  (void)count;
-  (*(size_t*)data)++;
-  return NK_SUCCESS;
-}
-
-// each_fold / each_fold_class ENCODING [case_fold=] [case_fold_locale=] [mode=] => ERROR (`success` or the error)
-static void op_each_fold(case_call_t* call) {
+// fold_classes ENCODING [case_fold=] [case_fold_locale=] [mode=] => N (the
+// number of the classes of `nk_encoding_fold_classes`; `-` when it returns 0)
+static void op_fold_classes(case_call_t* call) {
   ENC(0);
   nk_case_fold_t case_fold;
   nk_charset_mode_t m;
-  if (get_case_fold(call, &case_fold) && get_mode(call, "mode", &m)) {
-    size_t calls = 0;
-    nk_error_t err = strcmp(call->op, "each_fold") == 0
-                       ? nk_encoding_each_fold(enc, m, case_fold, count_fold, &calls)
-                       : nk_encoding_each_fold_class(enc, m, case_fold, count_class, &calls);
-    case_result_word(call, NULL, error_name(err));
+  if (!get_case_fold(call, &case_fold) || !get_mode(call, "mode", &m)) {
+    return;
   }
+  size_t size;
+  uint32_t* data = fold_classes(enc, m, case_fold, &size);
+  if (size == 0) {
+    case_result_none(call);
+    return;
+  }
+  size_t count = 0;
+  for (size_t i = 0; i < size; count++) {
+    i += 1 + data[i];
+    i += 1 + data[i];
+  }
+  case_result_int(call, NULL, count);
+  free(data);
 }
 
 // ============================================================================
@@ -1769,8 +1766,7 @@ const case_op_t case_encoding_ops[] = {
   {"unfold_has", 3, 3, op_unfold_has, "case_fold case_fold_locale mode exact"},
   {"fold_class", 2, 2, op_fold_class, "mode"},
   {"fold_class_codes", 2, 2, op_fold_class_codes, "case_fold case_fold_locale mode"},
-  {"each_fold", 1, 1, op_each_fold, "case_fold case_fold_locale mode"},
-  {"each_fold_class", 1, 1, op_each_fold, "case_fold case_fold_locale mode"},
+  {"fold_classes", 1, 1, op_fold_classes, "case_fold case_fold_locale mode"},
   {"case_map", 3, 3, op_case_map, "locale mode cap"},
   {"case_map_pieces", 3, 3, op_case_map_pieces, "locale mode cap"},
   {"case_map_code", 3, 3, op_case_map_code, "locale mode"},

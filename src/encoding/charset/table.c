@@ -147,7 +147,7 @@ size_t ink_charset_table_unfold(
 nk_error_t ink_charset_table_each_fold(
   const ink_charset_t* cs,
   nk_case_fold_t case_fold,
-  nk_fold_callback_t callback,
+  ink_fold_visit_t callback,
   void* user_data
 ) {
   for (size_t i = 0; i < cs->fold_count; i++) {

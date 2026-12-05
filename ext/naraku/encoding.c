@@ -365,54 +365,28 @@ static VALUE encoding_unfold(VALUE self, VALUE codes_ary, VALUE case_fold_pair, 
   return ary;
 }
 
-static nk_error_t each_fold_callback(uint32_t code, const uint32_t* folded, size_t folded_len, void* user_data) {
-  VALUE ary = (VALUE)user_data;
-  rb_ary_push(ary, rb_ary_new_from_args(2, UINT2NUM(code), codes_to_array(folded, folded_len)));
-  return NK_SUCCESS;
-}
-
-static nk_error_t each_fold_class_callback(
-  const uint32_t* folded,
-  size_t folded_len,
-  const uint32_t* codes,
-  size_t count,
-  void* user_data
-) {
-  VALUE ary = (VALUE)user_data;
-  rb_ary_push(ary, rb_ary_new_from_args(2, codes_to_array(folded, folded_len), codes_to_array(codes, count)));
-  return NK_SUCCESS;
-}
-
-// Returns `[[folded, codes], ...]`.
-static VALUE encoding_fold_classes(VALUE self, VALUE case_fold, VALUE mode) {
-  VALUE ary = rb_ary_new();
-  nk_error_t err = nk_encoding_each_fold_class(
-    naraku_encoding_get(self),
-    get_mode(mode),
-    naraku_case_fold_get(case_fold),
-    each_fold_class_callback,
-    (void*)ary
-  );
-  if (err != NK_SUCCESS) {
-    naraku_raise_error(err);
+// Returns `[[folded, codes], ...]` (`nk_encoding_fold_classes`).
+static VALUE encoding_fold_classes(VALUE self, VALUE case_fold_pair, VALUE mode) {
+  const nk_encoding_t* enc = naraku_encoding_get(self);
+  nk_charset_mode_t m = get_mode(mode);
+  nk_case_fold_t case_fold = naraku_case_fold_get(case_fold_pair);
+  if (!nk_case_fold_valid(case_fold)) {
+    naraku_raise_error(NK_ERR_INVALID_CASE_FOLD);
   }
-  return ary;
-}
+  size_t size = nk_encoding_fold_classes(enc, m, case_fold, NULL, 0);
+  VALUE heap = 0;
+  uint32_t* data = ALLOCV_N(uint32_t, heap, size + 1);
+  nk_encoding_fold_classes(enc, m, case_fold, data, size);
 
-// Returns `[[code, folded], ...]` (collected first, so that no Ruby code runs
-// inside Naraku).
-static VALUE encoding_fold_entries(VALUE self, VALUE case_fold, VALUE mode) {
   VALUE ary = rb_ary_new();
-  nk_error_t err = nk_encoding_each_fold(
-    naraku_encoding_get(self),
-    get_mode(mode),
-    naraku_case_fold_get(case_fold),
-    each_fold_callback,
-    (void*)ary
-  );
-  if (err != NK_SUCCESS) {
-    naraku_raise_error(err);
+  for (size_t i = 0; i < size;) {
+    VALUE folded = codes_to_array(&data[i + 1], data[i]);
+    i += 1 + data[i];
+    VALUE codes = codes_to_array(&data[i + 1], data[i]);
+    i += 1 + data[i];
+    rb_ary_push(ary, rb_ary_new_from_args(2, folded, codes));
   }
+  ALLOCV_END(heap);
   return ary;
 }
 
@@ -550,7 +524,6 @@ void Init_naraku_encoding(void) {
   rb_define_method(naraku_cEncoding, "_prop_ranges", encoding_prop_ranges, 2);
   rb_define_method(naraku_cEncoding, "_fold", encoding_fold, 3);
   rb_define_method(naraku_cEncoding, "_unfold", encoding_unfold, 4);
-  rb_define_method(naraku_cEncoding, "_fold_entries", encoding_fold_entries, 2);
   rb_define_method(naraku_cEncoding, "_fold_classes", encoding_fold_classes, 2);
   rb_define_method(naraku_cEncoding, "_grapheme_boundaries", encoding_grapheme_boundaries, 2);
   rb_define_method(naraku_cEncoding, "_string_prop_strings", encoding_string_prop_strings, 2);
