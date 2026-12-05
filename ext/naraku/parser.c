@@ -174,6 +174,25 @@ static VALUE execution_settings_to_h(const nk_parser_t* parser) {
   return h;
 }
 
+// Returns the limits of reading the pattern that the parser keeps (those of
+// its options, lowered by the head of the pattern; the one of compiling,
+// `max_nfa_size`, for the compiler), keyed by the names of their fields, with
+// `nil` for no limit of `max_parse_stack_size` (`SIZE_MAX`), as in the
+// options.
+static VALUE limits_to_h(const nk_parser_t* parser) {
+  const nk_pattern_limits_t* limits = &parser->limits;
+  VALUE h = rb_hash_new();
+#define LIMIT(field, value) rb_hash_aset(h, ID2SYM(rb_intern(#field)), (value))
+  LIMIT(max_interval_bound, UINT2NUM(limits->max_interval_bound));
+  LIMIT(max_parse_depth, UINT2NUM(limits->max_parse_depth));
+  LIMIT(max_parse_arena_size, SIZET2NUM(limits->max_parse_arena_size));
+  size_t stack_size = limits->max_parse_stack_size;
+  LIMIT(max_parse_stack_size, stack_size == SIZE_MAX ? Qnil : SIZET2NUM(stack_size));
+  LIMIT(max_nfa_size, SIZET2NUM(limits->max_nfa_size));
+#undef LIMIT
+  return h;
+}
+
 // Returns `[{warning:, offset:, length:}, ...]`, in the order they are found.
 static VALUE warnings_to_a(const nk_parser_t* parser) {
   size_t len;
@@ -671,7 +690,8 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
 // Parses the pattern and resolves the names and the references in it (once).
 // Returns the tree as Hashes (`nil` without a tree), and sets
 // `@warnings`, the execution settings written at the head of the pattern
-// (`@execution_settings`), and the information of the captures
+// (`@execution_settings`), the limits that the parser keeps (`@limits`), and
+// the information of the captures
 // (`@num_capture_groups`, `@has_named_captures`, `@capture_entries`,
 // `@capture_names_map`). Raises `Naraku::ParseError` on an error of either
 // step, with the warnings found until it.
@@ -696,6 +716,7 @@ static VALUE parser_parse(VALUE self) {
   }
 
   rb_ivar_set(self, rb_intern("@execution_settings"), execution_settings_to_h(parser));
+  rb_ivar_set(self, rb_intern("@limits"), limits_to_h(parser));
   rb_ivar_set(self, rb_intern("@num_capture_groups"), UINT2NUM(parser->num_capture_groups));
   rb_ivar_set(self, rb_intern("@has_named_captures"), NK_RBOOL(parser->has_named_captures));
   rb_ivar_set(self, rb_intern("@capture_entries"), capture_entries_to_a(data));
