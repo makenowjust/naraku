@@ -22,7 +22,6 @@ module Naraku
       possessive_intervals = options.include?(:possessive_intervals) ? options[:possessive_intervals] : false
       range_quantifier_max_repetition_limit =
         options.include?(:range_quantifier_max_repetition_limit) ? options[:range_quantifier_max_repetition_limit] : DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION
-      bare_back_ref_max_num_limit = options.include?(:bare_back_ref_max_num_limit) ? options[:bare_back_ref_max_num_limit] : DEFAULT_BARE_BACK_REF_MAX_NUM
       max_capture_num_limit = options.include?(:max_capture_num_limit) ? options[:max_capture_num_limit] : DEFAULT_MAX_CAPTURE_NUM
       back_ref_max_num_limit = options.include?(:back_ref_max_num_limit) ? options[:back_ref_max_num_limit] : DEFAULT_BACK_REF_MAX_NUM
       max_capture_depth_limit = options.include?(:max_capture_depth_limit) ? options[:max_capture_depth_limit] : DEFAULT_MAX_CAPTURE_DEPTH
@@ -50,7 +49,6 @@ module Naraku
           character_names,
           possessive_intervals,
           range_quantifier_max_repetition_limit,
-          bare_back_ref_max_num_limit,
           max_capture_num_limit,
           back_ref_max_num_limit,
           max_capture_depth_limit,

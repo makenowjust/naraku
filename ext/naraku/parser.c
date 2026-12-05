@@ -83,7 +83,7 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
   const nk_encoding_t* enc = naraku_encoding_get(enc_obj);
   StringValue(pattern);
   Check_Type(opts, T_ARRAY);
-  if (RARRAY_LEN(opts) != 21) {
+  if (RARRAY_LEN(opts) != 20) {
     rb_raise(rb_eArgError, "wrong number of parser options");
   }
 
@@ -113,13 +113,12 @@ static VALUE parser_s_new(VALUE klass, VALUE enc_obj, VALUE pattern, VALUE opts)
     .possessive_intervals = RTEST(OPT(12)),
     .limits = {
       .range_quantifier_max_repetition = NUM2UINT(OPT(13)),
-      .bare_back_ref_max_num = NUM2UINT(OPT(14)),
-      .max_capture_num = NUM2UINT(OPT(15)),
-      .back_ref_max_num = NUM2UINT(OPT(16)),
-      .max_capture_depth = NUM2UINT(OPT(17)),
-      .max_parse_depth = NUM2UINT(OPT(18)),
-      .max_parse_arena_size = NUM2SIZET(OPT(19)),
-      .max_stack_size = NIL_P(OPT(20)) ? SIZE_MAX : NUM2SIZET(OPT(20)),
+      .max_capture_num = NUM2UINT(OPT(14)),
+      .back_ref_max_num = NUM2UINT(OPT(15)),
+      .max_capture_depth = NUM2UINT(OPT(16)),
+      .max_parse_depth = NUM2UINT(OPT(17)),
+      .max_parse_arena_size = NUM2SIZET(OPT(18)),
+      .max_stack_size = NIL_P(OPT(19)) ? SIZE_MAX : NUM2SIZET(OPT(19)),
     },
   };
 #undef OPT
@@ -849,7 +848,6 @@ void Init_naraku_parser(void) {
     "DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION",
     UINT2NUM(NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION)
   );
-  rb_define_const(naraku_cParser, "DEFAULT_BARE_BACK_REF_MAX_NUM", UINT2NUM(NK_DEFAULT_BARE_BACK_REF_MAX_NUM));
   rb_define_const(naraku_cParser, "DEFAULT_MAX_CAPTURE_NUM", UINT2NUM(NK_DEFAULT_MAX_CAPTURE_NUM));
   rb_define_const(naraku_cParser, "DEFAULT_BACK_REF_MAX_NUM", UINT2NUM(NK_DEFAULT_BACK_REF_MAX_NUM));
   rb_define_const(naraku_cParser, "DEFAULT_MAX_CAPTURE_DEPTH", UINT2NUM(NK_DEFAULT_MAX_CAPTURE_DEPTH));
