@@ -26,8 +26,9 @@
  *   number of the lookarounds (0..3); bits 4..5, the number of the absence
  *   operators (0..3); bits 6..7, the prefilter: none, the first string (and
  *   its byte at the last byte modulo its length), the table of SPLIT_PEEK
- *   (its nonzero entries), or `\A` (`\G` if bit 0 of the seed of the table
- *   is 1);
+ *   (its nonzero entries) alone, or `\A` (`\G` if bit 0 of the seed of the
+ *   table is 1); the other fields of the prefilter are from the bits of the
+ *   seed (`fuzz_prefilter`);
  * - byte 4: the number of the instructions (1..64);
  * - then each instruction: the opcode (modulo the number of the opcodes,
  *   one more for an invalid one), and its three operands, a byte each;
@@ -68,17 +69,77 @@
 #define STEP_LIMIT 10000
 #define STACK_LIMIT ((size_t)1 << 20)
 
+// The fields of a prefilter from the bits of `seed`: bits 1..2, the least
+// distance of the needle (0..3); bits 3..4, the most distance over it (0..3),
+// or none if bit 5; bits 6..9, the flags (`INK_PREFILTER_HEAD` with the table
+// of SPLIT_PEEK, the string 2); bits 10..11, the least length (0..3); bits
+// 13..16, the most bytes to the end (0..15), if bit 12.
+static void fuzz_prefilter(ink_prefilter_t* pf, uint32_t seed) {
+  if (pf->kind == INK_PREFILTER_LITERAL || pf->kind == INK_PREFILTER_SETS) {
+    pf->min_distance = (seed >> 1) & 3;
+    pf->max_distance = (seed & (1U << 5)) != 0 ? INK_PREFILTER_NO_BOUND : pf->min_distance + ((seed >> 3) & 3);
+  }
+  pf->flags |= (seed >> 6) & 15;
+  if ((pf->flags & INK_PREFILTER_HEAD) != 0) {
+    pf->head = 2;
+  }
+  pf->min_len = (seed >> 10) & 3;
+  pf->max_to_end = (seed & (1U << 12)) != 0 ? (seed >> 13) & 15 : INK_PREFILTER_NO_BOUND;
+}
+
+// Whether the needle of the prefilter `pf` is at `at`.
+static bool needle_at(const ink_prefilter_t* pf, const ink_bytes_t* strs, const uint8_t* str, size_t len, size_t at) {
+  const ink_bytes_t* s = &strs[pf->str];
+  if (pf->kind == INK_PREFILTER_LITERAL) {
+    return len - at >= s->len && memcmp(str + at, s->bytes, s->len) == 0;
+  }
+  if (len - at < s->len / 32) {
+    return false;
+  }
+  for (size_t i = 0; i < s->len / 32; i++) {
+    uint8_t b = str[at + i];
+    if (((s->bytes[32 * i + b / 8] >> (b % 8)) & 1) == 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Whether a line begins at `pos` (a boundary), as `^`.
+static bool line_head(nk_scheme_t s, const uint8_t* str, size_t len, size_t pos) {
+  if (pos == 0) {
+    return true;
+  }
+  if (pos == len) {
+    return false;
+  }
+  size_t head = nk_scheme_char_head(s, str, len, pos - 1);
+  return nk_scheme_next(s, str + head, len - head).code == 0x0A;
+}
+
 // Whether the prefilter `pf` lets a search try `pos`, by its definition:
 // `\G` matches at `begin`.
 static bool prefilter_allows(
   const ink_prefilter_t* pf,
   const ink_bytes_t* strs,
+  nk_scheme_t s,
   const uint8_t* str,
   size_t len,
   size_t pos,
   size_t begin
 ) {
-  const ink_bytes_t* s = &strs[pf->str];
+  if (len < pf->min_len || pos > len - pf->min_len) {
+    return false;
+  }
+  if (pf->max_to_end != INK_PREFILTER_NO_BOUND && len - pos > pf->max_to_end) {
+    return false;
+  }
+  if ((pf->flags & INK_PREFILTER_HEAD) != 0 && strs[pf->head].bytes[pos < len ? str[pos] : INK_PEEK_SIZE - 1] == 0) {
+    return false;
+  }
+  if ((pf->flags & INK_PREFILTER_LINE_HEAD) != 0 && !line_head(s, str, len, pos)) {
+    return false;
+  }
   switch (pf->kind) {
     case INK_PREFILTER_NONE:
       return true;
@@ -87,20 +148,13 @@ static bool prefilter_allows(
     case INK_PREFILTER_BEGIN_MATCHING:
       return pos == begin;
     case INK_PREFILTER_LITERAL:
-      return len - pos >= s->len && memcmp(str + pos, s->bytes, s->len) == 0;
-    case INK_PREFILTER_BYTES:
-      return s->bytes[pos < len ? str[pos] : INK_PEEK_SIZE - 1] != 0;
     case INK_PREFILTER_SETS:
-      if (len - pos < s->len / 32) {
-        return false;
-      }
-      for (size_t i = 0; i < s->len / 32; i++) {
-        uint8_t b = str[pos + i];
-        if (((s->bytes[32 * i + b / 8] >> (b % 8)) & 1) == 0) {
-          return false;
+      for (size_t d = pf->min_distance; d <= pf->max_distance && d <= len - pos; d++) {
+        if (needle_at(pf, strs, str, len, pos + d)) {
+          return true;
         }
       }
-      return true;
+      return false;
   }
   return false;
 }
@@ -164,15 +218,18 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   }
   strs[2].bytes = peek;
   strs[2].len = INK_PEEK_SIZE;
-  ink_prefilter_t prefilter = {.kind = INK_PREFILTER_NONE, .str = 0, .offset = 0};
+  ink_prefilter_t prefilter = {.kind = INK_PREFILTER_NONE, .max_to_end = INK_PREFILTER_NO_BOUND};
   if (prefilter_kind == 1) {
     prefilter.kind = INK_PREFILTER_LITERAL;
     prefilter.offset = strs[0].len == 0 ? 0 : str_bytes[0][strs[0].len - 1] % strs[0].len;
   } else if (prefilter_kind == 2) {
-    prefilter.kind = INK_PREFILTER_BYTES;
-    prefilter.str = 2;
+    prefilter.flags = INK_PREFILTER_HEAD;
+    prefilter.head = 2;
   } else if (prefilter_kind == 3) {
     prefilter.kind = (seed0 & 1) != 0 ? INK_PREFILTER_BEGIN_MATCHING : INK_PREFILTER_BEGIN_STRING;
+  }
+  if (prefilter_kind != 3) {
+    fuzz_prefilter(&prefilter, seed0);
   }
 
   uint32_t fold_codes[2][3];
@@ -328,7 +385,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     size_t pos = start;
     bool found = false;
     for (;;) {
-      if (!prefilter_allows(&prefilter, strs, str, len, pos, start)) {
+      if (!prefilter_allows(&prefilter, strs, s, str, len, pos, start)) {
         if (pos >= len) {
           break;
         }
@@ -360,8 +417,21 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         found = true;
         break;
       }
-      if (pos >= len) {
+      // After a try that fails, a search tries once more, or from after the
+      // next newline.
+      if (pos >= len || (prefilter.flags & INK_PREFILTER_ONCE) != 0) {
         break;
+      }
+      if ((prefilter.flags & INK_PREFILTER_NEXT_LINE) != 0) {
+        nk_char_t c;
+        do {
+          c = nk_scheme_next(s, str + pos, len - pos);
+          pos += c.len;
+        } while (c.code != 0x0A && pos < len);
+        if (c.code != 0x0A) {
+          break;
+        }
+        continue;
       }
       pos += nk_scheme_next(s, str + pos, len - pos).len;
     }

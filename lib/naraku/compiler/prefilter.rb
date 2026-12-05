@@ -2,30 +2,35 @@
 
 module Naraku
   class Compiler
-    # The prefilter of a program (`ink_prefilter_t`): a condition at the
+    # The prefilter of a program (`ink_prefilter_t`): conditions at the
     # positions from which the matching may succeed, which a search checks
-    # before it tries a position. It is made from the operations that every
-    # matching from the beginning of the pattern runs first, before it
-    # branches or reads a character of a length that the pattern does not
-    # tell (the prefix):
+    # before it tries a position. They are made from the paths of the pattern
+    # to a match (`Lengths`):
     #
-    # - if the prefix has `\A` or `\G` before it reads anything, the matching
-    #   may succeed only from that position;
-    # - if it reads characters of known bytes (strings, and characters of
-    #   sets of one character), only from a position where their bytes begin;
-    # - if it reads characters of known lengths (also of sets of characters
+    # - if every path has `\A` or `\G` before it reads anything, the matching
+    #   may succeed only from that position; with `^`, only from the
+    #   beginning of a line;
+    # - if every path reads some characters of known bytes (strings,
+    #   characters of sets of one character, characters of sets of characters
     #   of one byte, and strings under `i` whose characters fold from
-    #   characters of the same length alone), only from a position where the
-    #   bytes in a row are in the sets of the bytes that they may read (the
-    #   bytes that it reads first, if they are two or more);
-    # - otherwise, only from a position whose byte (or the end of the string)
-    #   is in the set of the first bytes of the pattern (`FirstBytes`), if it
-    #   is not all of them.
+    #   characters of the same length alone), only from a position from
+    #   which, at a distance, the bytes in a row are in the sets of the bytes
+    #   that they may read (the needle): the one of the rows that it rules out
+    #   the most positions by (`score`);
+    # - unless the needle is where the matching begins, only from a position
+    #   whose byte (or the end of the string) is in the set of the first bytes
+    #   of the pattern (`FirstBytes`), if it is not all of them;
+    # - only from where the least bytes of a match are left, and, if every
+    #   match ends at the end of the string (`\z` or `\Z`), from where the most
+    #   bytes of a match reach it;
+    # - if every path begins with `.*`, a search goes on after a failed try
+    #   from after the next newline, or stops if `.` reads it.
     #
     # The operations that read nothing (the assertions, the boundaries, the
-    # captures, `\K`, and the lookarounds) are skipped in the prefix: they do
-    # not move the position, and the matching after them reads the
-    # characters after them there.
+    # captures, `\K`, and the lookarounds) are skipped in the rows: they do
+    # not move the position, and the matching after them reads the characters
+    # after them there. The contents of a lookahead are rows from its
+    # position.
     class Prefilter
       # The operations that read nothing and move nowhere.
       ZERO_WIDTH = %i[
@@ -33,80 +38,303 @@ module Naraku
         capture_begin capture_end keep repeat_init atomic_begin atomic_end
       ].freeze
 
-      # The most sets of the bytes of a prefilter (the first ones of the
-      # prefix are a condition too).
+      # The most sets of the bytes of a needle of sets (those at its
+      # beginning are a condition too).
       MAX_SETS = 32
+
+      # The least value (`value`) of a needle at no bounded distance: a search
+      # finds it only to know that it is still there after a position.
+      MIN_UNBOUNDED_VALUE = 8.0
+
+      # The least value of a needle of sets: a search for sets of many bytes
+      # each is slower than one for the first bytes alone.
+      MIN_SETS_VALUE = 4.0
 
       # The bytes from the most common in the strings to the less common: the
       # space and the letters of English text by their frequency. The other
       # bytes are ranked by `rank`.
       COMMON = ' etaoinshrdlcumwfgypbvkjxqz'.b.freeze
 
+      NO_BOUND = Program::PREFILTER_NO_BOUND
+
       def initialize(ir, enc, first_bytes)
         @ir = ir
         @enc = enc
         @first_bytes = first_bytes
+        @lengths = Lengths.new(ir, enc)
       end
 
-      # The prefilter: `[kind, str, offset]` (see `ink_prefilter_t`).
+      # The prefilter: `[kind, str, offset, min_distance, max_distance, flags,
+      # head, min_len, max_to_end]` (see `ink_prefilter_t`).
       def to_a
-        sets, anchor = prefix
-        case anchor
-        when :begin_string then return [Program::PREFILTER_BEGIN_STRING, 0, 0]
-        when :begin_matching then return [Program::PREFILTER_BEGIN_MATCHING, 0, 0]
-        end
-        bytes = sets.take_while { single?(it) }.map { it.bit_length - 1 }.pack('C*')
-        return literal(bytes) if bytes.bytesize >= 2 || (!bytes.empty? && bytes.bytesize == sets.size)
-        return [Program::PREFILTER_SETS, @ir.str(pack_sets(sets.take(MAX_SETS))), 0] if sets.size >= 2
+        lengths = [bound(@lengths.min, NO_BOUND - 1), max_to_end]
+        return [Program::PREFILTER_BEGIN_STRING, 0, 0, 0, 0, 0, 0, *lengths] if starts_with?(:begin_string)
+        return [Program::PREFILTER_BEGIN_MATCHING, 0, 0, 0, 0, 0, 0, *lengths] if starts_with?(:begin_matching)
 
-        first_bytes
+        flags = 0
+        flags |= Program::PREFILTER_LINE_HEAD if starts_with?(:begin_line)
+        case dot_star
+        when :once then flags |= Program::PREFILTER_ONCE
+        when :next_line then flags |= Program::PREFILTER_NEXT_LINE
+        end
+        needle = best_needle
+        head = 0
+        unless needle && needle[2].zero? && needle[3]&.zero?
+          table = head_table
+          needle ||= single_byte(table)
+          if table && !(needle && needle[2].zero? && needle[3]&.zero?)
+            flags |= Program::PREFILTER_HEAD
+            head = @ir.str(table)
+          end
+        end
+        [*needle_fields(needle), flags, head, *lengths]
       end
 
       private
 
-      # The sets of the bytes (as the bits of integers) that the prefix reads
-      # at the positions from where it begins, in turn, and the anchor (`\A`
-      # or `\G`) that it has before it reads anything, or nil.
-      def prefix
-        sets = []
-        anchor = nil
-        block = 0
-        visited = {}
-        until visited[block]
-          visited[block] = true
-          ops = @ir.blocks[block].ops
-          i = 0
-          while i < ops.size
-            op = ops[i]
-            case op[0]
-            when :str then @ir.strs[op[1]].each_byte { sets << (1 << it) }
-            when :set
-              read = sets_of_set(op[1])
-              return [sets, anchor] unless read
+      def bound(value, limit) = value && value <= limit ? value : NO_BOUND
 
-              sets.concat(read)
-            when :str_fold
-              read, all = fold_sets(op[1], op[2])
-              sets.concat(read)
-              return [sets, anchor] unless all
-            when :assert
-              anchor ||= op[1] if sets.empty? && %i[begin_string begin_matching].include?(op[1])
-            when *ZERO_WIDTH then nil
-            when :look_begin
-              i = ((i + 1)...ops.size).find { ops[it] == [:look_end, op[1]] }
-              return [sets, anchor] unless i
-            else return [sets, anchor]
-            end
-            i += 1
-          end
-          block = next_block(@ir.blocks[block].term)
-          break unless block
-        end
-        [sets, anchor]
+      # If every match ends at the end of the string, the most bytes from where
+      # it is tried to the end (with those of a newline before it for `\Z`).
+      def max_to_end
+        return NO_BOUND unless @lengths.end_anchor && @lengths.max
+
+        newline = @lengths.end_anchor == :end_string_loose ? (encode(0x0A)&.bytesize || @enc.max_len) : 0
+        bound(@lengths.max + newline, NO_BOUND - 1)
       end
 
-      # The block where the prefix goes on after a terminator, or nil: after
-      # a move, the first iteration of a repetition that has one, or after a
+      # ----------------------------------------------------------------------
+      # The beginnings of the paths
+      # ----------------------------------------------------------------------
+
+      # Whether every path from the beginning of the pattern meets the
+      # assertion `kind` before it reads anything.
+      def starts_with?(kind)
+        seen = {}
+        queue = [0]
+        until queue.empty?
+          block = queue.pop
+          next if seen[block]
+
+          seen[block] = true
+          met = meets_first(@ir.blocks[block].ops, kind)
+          return false if met.nil?
+          next if met
+
+          nexts = next_blocks(@ir.blocks[block].term)
+          return false unless nexts
+
+          queue.concat(nexts)
+        end
+        true
+      end
+
+      # Whether the operations meet the assertion `kind` before they read
+      # anything (nil if they read first).
+      def meets_first(ops, kind)
+        i = 0
+        while i < ops.size
+          op = ops[i]
+          case op[0]
+          when :assert then return true if op[1] == kind
+          when *ZERO_WIDTH then nil
+          when :look_begin
+            i = look_end_index(ops, i)
+            return nil unless i
+          else return nil
+          end
+          i += 1
+        end
+        false
+      end
+
+      # The blocks where the matching may go on after a terminator before it
+      # reads anything, or nil if it may read or go elsewhere.
+      def next_blocks(term)
+        case term[0]
+        when :goto then [term[1]]
+        when :split then term[1]
+        when :repeat then @ir.repeats[term[1]][0].positive? ? [term[3]] : [term[3], term[4]]
+        when :repeat_end, :if_set then [term[2], term[3]]
+        when :if_set_level then [term[3], term[4]]
+        when :neg_look then [term[3]]
+        end
+      end
+
+      def look_end_index(ops, i) = ((i + 1)...ops.size).find { ops[it] == [:look_end, ops[i][1]] }
+
+      # How every path begins with `.*` (`dot_star_kind`): `:once` if each
+      # `.` reads newlines and has nothing before it, `:next_line` if not;
+      # nil if a path does not begin with one (after captures that are not
+      # referred to, `\K` and `^`).
+      #
+      # If the matching fails from a position, `.*` there reads up to the next
+      # newline (or to the end, if it reads newlines) in every way that it
+      # does from a position after it: the matching fails from those too. The
+      # captures around it begin at the position, and must not be referred
+      # to. Before `.*` that reads newlines, `^` lets the matching fail from a
+      # position but succeed from a later beginning of a line, which is after
+      # the next newline.
+      def dot_star
+        referenced = referenced_groups
+        kinds = []
+        seen = {}
+        queue = [[0, false]]
+        until queue.empty?
+          block, line = queue.pop
+          next if seen[[block, line]]
+
+          seen[[block, line]] = true
+          kind = dot_star_kind(block)
+          if kind
+            kinds << (kind == :any && !line ? :once : :next_line)
+            next
+          end
+          @ir.blocks[block].ops.each do |op|
+            case op[0]
+            when :capture_begin then return nil if referenced[op[1]]
+            when :keep then nil
+            when :assert
+              return nil unless op[1] == :begin_line
+
+              line = true
+            else return nil
+            end
+          end
+          term = @ir.blocks[block].term
+          nexts = { goto: [term[1]], split: term[1] }[term[0]]
+          return nil unless nexts
+
+          nexts.each { queue << [it, line] }
+        end
+        return nil if kinds.empty?
+
+        kinds.all?(:once) ? :once : :next_line
+      end
+
+      # The kind of `.` of a loop of `.*` (greedy or not) that begins at the
+      # block, or nil if it is not one.
+      def dot_star_kind(block)
+        head = @ir.blocks[block]
+        return nil unless head.ops.empty? && head.term[0] == :split && head.term[1].size == 2
+
+        head.term[1].each do |body|
+          b = @ir.blocks[body]
+          next unless b.term == [:goto, block] && b.ops.size == 1 && %i[any any_but_newline].include?(b.ops[0][0])
+          # Entered from one block, and from its body.
+          next unless predecessors_of(block).size == 2 && predecessors_of(body) == [block]
+
+          return b.ops[0][0]
+        end
+        nil
+      end
+
+      def predecessors_of(block)
+        @predecessors ||= @ir.blocks.each_index.with_object(Hash.new { |h, k| h[k] = [] }) do |b, preds|
+          @ir.successors(@ir.blocks[b].term).each { preds[it] << b }
+        end
+        @predecessors[block]
+      end
+
+      # The groups that a back reference or a condition refers to.
+      def referenced_groups
+        groups = {}
+        @ir.blocks.each do |b|
+          b.ops.each do |op|
+            @ir.group_lists[op[1]].each { groups[it] = true } if op[0].start_with?('back_ref')
+          end
+          groups[b.term[1]] = true if %i[if_set if_set_level].include?(b.term[0])
+        end
+        groups
+      end
+
+      # ----------------------------------------------------------------------
+      # The needles
+      # ----------------------------------------------------------------------
+
+      # The needle that rules out the most positions: `[kind, sets, min, max]`
+      # (`kind` `:literal` or `:sets`, `sets` the sets of the bytes, and the
+      # least and the most bytes from the position to it, max nil for no
+      # bound), or nil.
+      def best_needle
+        needles = @lengths.required_blocks.flat_map { block_rows(it) }.flat_map { needles_of(*it) }
+        needles.reject! { |kind, sets, min, max| kind == :sets && sets.size == 1 && min.zero? && max&.zero? }
+        needles.reject! { |kind, sets, _, max| max.nil? && value(kind, sets) < MIN_UNBOUNDED_VALUE }
+        needles.reject! { |kind, sets, _, _| kind == :sets && value(kind, sets) < MIN_SETS_VALUE }
+        needles.max_by { |needle| [score(needle), -needle[2], needle[1].size] }
+      end
+
+      # The rows of the bytes that every path reads from the beginning of the
+      # block (if it is out of the lookarounds), and on: `[sets, [min, max]]`.
+      def block_rows(block)
+        rows = []
+        return rows unless @lengths.depth(block)&.zero?
+
+        pos = @lengths.distance(block)
+        return rows unless pos[0]
+
+        row = [[], pos]
+        seen = {}
+        while block && !seen[block] && pos
+          seen[block] = true
+          pos = scan(@ir.blocks[block].ops, pos, row, rows)
+          block = next_block(@ir.blocks[block].term)
+        end
+        flush(row, rows)
+        rows
+      end
+
+      # Scans the operations from the position `pos` (`[min, max]`), adding
+      # the bytes that they read to the row `row` (`[sets, its position]`) and
+      # the rows that end to `rows`; returns the position after them, or nil
+      # if they leave the position unknown (in a lookaround that goes on in
+      # another block).
+      def scan(ops, pos, row, rows)
+        i = 0
+        while i < ops.size
+          op = ops[i]
+          case op[0]
+          when :look_begin
+            j = look_end_index(ops, i)
+            return nil unless j
+
+            unless @ir.looks[op[1]][3]
+              inner = [[], pos]
+              scan(ops[(i + 1)...j], pos, inner, rows)
+              flush(inner, rows)
+            end
+            i = j
+          when *ZERO_WIDTH then nil
+          else pos = scan_op(op, pos, row, rows)
+          end
+          i += 1
+        end
+        pos
+      end
+
+      def scan_op(op, pos, row, rows)
+        sets, all = known_sets(op)
+        if sets && !sets.empty?
+          row[1] = pos if row[0].empty?
+          row[0].concat(sets)
+        end
+        return add(pos, [sets.size, sets.size]) if all
+
+        flush(row, rows)
+        pos = add(pos, @lengths.op_length(op))
+        row[1] = pos
+        pos
+      end
+
+      def add(pos, len) = [pos[0] + len[0], pos[1] && len[1] && (pos[1] + len[1])]
+
+      def flush(row, rows)
+        rows << [row[0], row[1]] unless row[0].empty?
+        row[0] = []
+      end
+
+      # The block where the row goes on after a terminator, or nil: after a
+      # move, the first iteration of a repetition that has one, or after a
       # negative lookaround (where the matching goes on at the position).
       def next_block(term)
         case term[0]
@@ -114,6 +342,62 @@ module Naraku
         when :repeat then @ir.repeats[term[1]][0].positive? ? term[3] : nil
         when :neg_look then term[3]
         end
+      end
+
+      # The sets of the bytes that the operation reads, and whether they are
+      # all that it reads (nil if it reads none of known bytes).
+      def known_sets(op)
+        case op[0]
+        when :str then [@ir.strs[op[1]].bytes.map { 1 << it }, true]
+        when :set
+          sets = sets_of_set(op[1])
+          sets && [sets, true]
+        when :str_fold then fold_sets(op[1], op[2])
+        end
+      end
+
+      # The needles of a row: the row (its first `MAX_SETS` sets, if they are
+      # not all of one byte), and its rows of single bytes.
+      def needles_of(sets, (min, max))
+        return [[:literal, sets, min, max]] if sets.all? { single?(it) }
+
+        needles = [[:sets, sets.take(MAX_SETS), min, max]]
+        i = 0
+        while i < sets.size
+          j = i
+          j += 1 while j < sets.size && single?(sets[j])
+          needles << [:literal, sets[i...j], min + i, max && (max + i)] if j > i
+          i = j + 1
+        end
+        needles
+      end
+
+      # How many positions a needle rules out (a guess): its value, divided by
+      # the number of the distances from the position to it (by 20 if they
+      # are not bounded).
+      def score((kind, sets, min, max)) = value(kind, sets) * (max ? 1.0 / (max - min + 1) : 0.05)
+
+      # How rare the bytes of a needle are in the strings (a guess), more for a
+      # literal, which a search finds faster.
+      def value(kind, sets) = sets.sum { value_of_set(it) } * (kind == :literal ? 2.0 : 1.0)
+
+      def value_of_set(set)
+        count = set.to_s(2).count('1')
+        return 4.0 + ((255 - rank(set.bit_length - 1)) / 64.0) if count == 1
+
+        [6.0 - Math.log2(count), 0.0].max
+      end
+
+      def needle_fields(needle)
+        return [Program::PREFILTER_NONE, 0, 0, 0, 0] unless needle
+
+        kind, sets, min, max = needle
+        fields = [bound(min, NO_BOUND - 1), bound(max, NO_BOUND - 1)]
+        return [Program::PREFILTER_SETS, @ir.str(pack_sets(sets)), 0, *fields] if kind == :sets
+
+        bytes = sets.map { it.bit_length - 1 }.pack('C*')
+        offset = (0...bytes.bytesize).min_by { [rank(bytes.getbyte(it)), it] }
+        [Program::PREFILTER_LITERAL, @ir.str(bytes), offset, *fields]
       end
 
       # The sets of the bytes of a character of the set `set`, or nil: the
@@ -140,12 +424,8 @@ module Naraku
       # are those of all the codes.
       def fold_sets(fold_str, fold)
         sets = []
-        codes = @ir.fold_strs[fold_str]
-        mode, *case_fold = @ir.folds[fold]
-        case_fold = CaseFold.from_ext(*case_fold)
-        mode = Encoding::MODES.key(mode)
-        codes.each_index do |i|
-          encoded = fold_variants(codes, i, case_fold, mode)
+        @ir.fold_strs[fold_str].each_index do |i|
+          encoded = fold_variants(fold_str, fold, i)
           return [sets, false] unless encoded
 
           encoded[0].bytesize.times { |j| sets << encoded.sum { 1 << it.getbyte(j) } }
@@ -153,20 +433,17 @@ module Naraku
         [sets, true]
       end
 
-      # The bytes of the characters that fold to the code `i` of `codes`, if
+      # The bytes of the characters that fold to the code `i` of the string, if
       # they are of the same length and none folds to its codes from it on,
       # more than one; otherwise nil.
-      def fold_variants(codes, i, case_fold, mode)
-        code = codes[i]
-        return nil if code.zero?
+      def fold_variants(fold_str, fold, i)
+        return nil if @ir.fold_strs[fold_str][i].zero?
 
-        others = @enc.unfold(codes[i, Encoding::MAX_FOLD_LEN], case_fold, mode:)
-        return nil if others.any? { |n, _| n > 1 }
+        options = @lengths.fold_options(fold_str, fold, i)
+        return nil if options.empty? || options.any? { |n, bytes| n > 1 || bytes.nil? }
 
-        chars = others.map { it[1] }
-        chars << code if @enc.fold(code, case_fold, mode:) == [code]
-        encoded = chars.map { encode(it) }
-        encoded.empty? || encoded.any?(nil) || encoded.map(&:bytesize).uniq.size != 1 ? nil : encoded
+        encoded = options.map { it[1] }
+        encoded.map(&:bytesize).uniq.size == 1 ? encoded : nil
       end
 
       def encode(code)
@@ -180,23 +457,26 @@ module Naraku
       # 8` for the byte `b`.
       def pack_sets(sets) = sets.flat_map { |set| Array.new(32) { (set >> (8 * it)) & 0xFF } }.pack('C*')
 
-      # The prefilter by the first bytes of the pattern.
-      def first_bytes
+      # ----------------------------------------------------------------------
+      # The first bytes
+      # ----------------------------------------------------------------------
+
+      # The table of the first bytes of the pattern (see `INK_PREFILTER_HEAD`),
+      # or nil if it has all of them.
+      def head_table
         first = @first_bytes[0]
-        return [Program::PREFILTER_NONE, 0, 0] if first & FirstBytes::ALL_BYTES == FirstBytes::ALL_BYTES
+        return nil if first & FirstBytes::ALL_BYTES == FirstBytes::ALL_BYTES
 
-        only = 256.times.select { first[it] == 1 }
-        return literal(only[0].chr.b) if only.size == 1 && first[256].zero?
-
-        table = Array.new(TreeRewrites::INK_PEEK_SIZE) { first[it] }.pack('C*')
-        [Program::PREFILTER_BYTES, @ir.str(table), 0]
+        Array.new(TreeRewrites::INK_PEEK_SIZE) { first[it] }.pack('C*')
       end
 
-      # A literal prefilter, which looks for the least common byte of `bytes`
-      # first.
-      def literal(bytes)
-        offset = (0...bytes.bytesize).min_by { [rank(bytes.getbyte(it)), it] }
-        [Program::PREFILTER_LITERAL, @ir.str(bytes), offset]
+      # A needle of the byte of the table of the first bytes, if it has one
+      # and not the end of the string.
+      def single_byte(table)
+        return nil unless table&.getbyte(256)&.zero?
+
+        only = 256.times.select { table.getbyte(it) == 1 }
+        only.size == 1 ? [:literal, [1 << only[0]], 0, 0] : nil
       end
 
       # How common a byte is in the strings (a guess): the common ones of

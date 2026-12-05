@@ -9,27 +9,43 @@ require_relative '../test_helper'
 class EnginePrefilterTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
 
-  # The patterns and the kinds of their prefilters in UTF-8.
-  KINDS = {
-    'needle' => :literal,
-    '\bneedle\b' => :literal,
-    '^needle$' => :literal,
-    '(?<=foo)bar' => :literal,
-    'need(?!le )le' => :literal,
-    'foo\Kbar' => :literal,
-    '(?:ab)+c' => :literal,
-    '[ぁ-ん]+' => :literal,
-    'apple|banana|cherry' => :bytes,
-    '(?:a|.)b' => :bytes,
-    '\Aab' => :begin_string,
-    '(?=a)\Gab' => :begin_matching,
-    '(?i)needle' => :sets,
-    '[Nn]eedle' => :sets,
-    'a[bc]d' => :sets,
-    'need[lL]e' => :literal,
-    '(?i)fork' => :sets,
-    '(?i)straße' => :bytes,
+  # The patterns and their prefilters in UTF-8: the kind, the distances of
+  # the needle, the flags, the least length of a match (`min`), and the most
+  # bytes to the end of the string (`end`).
+  PREFILTERS = {
+    'needle' => 'literal 0 min=6',
+    '\bneedle\b' => 'literal 0 min=6',
+    '^needle$' => 'literal 0 line_head min=6',
+    '(?<=foo)bar' => 'literal 0 min=3',
+    'need(?!le )le' => 'literal 0 min=6',
+    'foo\Kbar' => 'literal 0 min=6',
+    '(?:ab)+c' => 'literal 0 min=3',
+    '[ぁ-ん]+' => 'literal 0 min=1',
+    'apple|banana|cherry' => 'none head min=5',
+    '(?:a|.)b' => 'literal 1..4 head min=2',
+    '\Aab' => 'begin_string min=2',
+    '(?=a)\Gab' => 'begin_matching min=2',
+    '(?i)needle' => 'sets 0 min=6',
+    '[Nn]eedle' => 'literal 1 head min=6',
+    'a[bc]d' => 'sets 0 min=3',
+    'need[lL]e' => 'literal 0 min=6',
+    '(?i)fork' => 'sets 0 min=4',
+    '(?i)straße' => 'none head min=7',
+    '(a|bc)foo' => 'literal 1..2 head min=4',
+    '\w+@example\.com' => 'literal 1.. head min=13',
+    '(?=abcd)..' => 'literal 0 min=2',
+    '.*foo' => 'literal 0.. head next_line min=3',
+    '.*?foo' => 'literal 0.. head next_line min=3',
+    '(?m).*foo' => 'literal 0.. once min=3',
+    '(?m)^.*foo' => 'literal 0.. line_head next_line min=3',
+    '(.*)x\1' => 'literal 0.. head min=1',
+    '\b.*foo' => 'literal 0.. head min=3',
+    'abc\z' => 'literal 0 min=3 end=3',
+    'a(?:b|cd)\Z' => 'literal 0 min=2 end=4',
+    '\d+\z' => 'none head min=1',
   }.freeze
+  # The flags of the prefilters, as `describe` names them.
+  FLAGS = %i[head line_head next_line once].freeze
 
   # The encodings, the patterns and the strings (bytes).
   CASES = [
@@ -59,6 +75,29 @@ class EnginePrefilterTest < Minitest::Test
     # An invalid byte sequence is read as the code 0.
     [UTF_8, '[\0]a', ["\x80a", "\0a", 'a']],
     [Naraku::Encoding::SHIFT_JIS, '(?i)ab', ["\x82\x61b", "\x82AB", 'xAb']],
+    [UTF_8, '(a|bc)foo', ['afoo bcfoo', 'xfoo', 'bcfo afoo', "\xE3foo"]],
+    [UTF_8, '\w+@example\.com', ['a@example.com', '@example.com x@example.co', "\x80@example.com"]],
+    [UTF_8, '(?=abcd)..', %w[xabcd abc]],
+    [UTF_8, '\d+(?=px)', ['12px', '1 2px 3p']],
+    [UTF_8, '[a-z]{3}\d', ['abc1', 'ab1 abcd2']],
+    [UTF_8, '.*foo', ["a\nbfoo\nfoo", "fo\nfoo", "\x80foo", "foo\n"]],
+    [UTF_8, '.*?foo', %W[a\nbfoo\nfoo xfofoo]],
+    [UTF_8, '(?m).*foo', %W[a\nbfoo fo]],
+    [UTF_8, '^.*foo', %W[afoo\nbfoo x\nfoo]],
+    [UTF_8, '(?m)^.*foo', %W[ab\nfoo foo\nfoo]],
+    [UTF_8, '(.*)x\1', %W[abxab ab\nbxb axbx]],
+    [UTF_8, '.*a|.*b', %W[xa\nb \nb]],
+    [UTF_8, '\b.*foo', ['a foo', '!foo']],
+    [UTF_8, 'abc\z', %W[abcabc abc abc\n ab]],
+    [UTF_8, 'abc\Z', %W[abc\n abc abcabc\n abc\n\n]],
+    [UTF_8, 'a(?:b|cd)\Z', %W[acd\n ab xab\n acdab]],
+    [UTF_8, 'あ\Z', ["あ\n", "\xE3\x81\x82", "\x82\n"]],
+    [UTF_8, '^foo', %W[foo\nfoo afoo\n a\nfoo foo\n]],
+    [UTF_8, '^', ["a\n", "\n\n", '']],
+    [Naraku::Encoding::SHIFT_JIS, '^a', ["\x82\na", "\x82a\na"]],
+    [Naraku::Encoding::UTF_16LE, "^\x00b\x00", ["\n\x00b\x00", "b\x00\n\x00b\x00", "\n\nb\x00"]],
+    [Naraku::Encoding::UTF_16LE, "b\x00\\\x00Z\x00", ["b\x00\n\x00", "b\x00", "\x00b\x00\n\x00"]],
+    [Naraku::Encoding::UTF_16LE, ".\x00*\x00b\x00", ["a\x00\n\x00b\x00", "\n\x00a\x00"]],
     # In Shift_JIS, the second byte of a character may be a letter or `\`.
     [Naraku::Encoding::SHIFT_JIS, 'a', ["\x82\x61", "\x82\x61a", "\x82"]],
     [Naraku::Encoding::SHIFT_JIS, 'ab', ["\x82ab", "\x82\x61b ab"]],
@@ -69,11 +108,11 @@ class EnginePrefilterTest < Minitest::Test
     [Naraku::Encoding::UTF_16LE, "b\x00", ["\x3D\xD8\x00\xDEb\x00", "b\x01b\x00", "\x00b\x00"]],
   ].freeze
 
-  def test_kinds
-    KINDS.each do |pattern, kind|
-      assert_equal kind, prefilter_kind(pattern, UTF_8), "the prefilter of /#{pattern}/"
+  def test_prefilters
+    PREFILTERS.each do |pattern, prefilter|
+      assert_equal prefilter, describe(pattern, UTF_8), "the prefilter of /#{pattern}/"
     end
-    assert_equal :none, prefilter_kind('needle', UTF_8, optimize: false)
+    assert_equal 'none', describe('needle', UTF_8, optimize: false)
   end
 
   def test_searches
@@ -93,12 +132,32 @@ class EnginePrefilterTest < Minitest::Test
 
   private
 
-  def prefilter_kind(pattern, enc, optimize: true)
+  def describe(pattern, enc, optimize: true)
     parser = Naraku::Parser.new(enc, pattern.b)
     tree = parser.parse
     compiler = Naraku::Compiler.new(parser, enc, optimize:)
-    kind, = Naraku::Compiler::Lowering.new(compiler.build(tree), optimize:).lower(enc).last
-    name = Naraku::Program.constants.find { it.start_with?('PREFILTER_') && Naraku::Program.const_get(it) == kind }
-    name.to_s.delete_prefix('PREFILTER_').downcase.to_sym
+    kind, _, _, min, max, flags, _, min_len, max_to_end = Naraku::Compiler::Lowering.new(
+      compiler.build(tree), optimize:
+    ).lower(enc).last
+    words = [constant_name(kind) { !FLAGS.include?(it.to_s.delete_prefix('PREFILTER_').downcase.to_sym) }]
+    words << distances(min, max) if %w[literal sets].include?(words[0])
+    words.concat(FLAGS.select { flags.anybits?(Naraku::Program.const_get("PREFILTER_#{it.upcase}")) })
+    words << "min=#{min_len}" if min_len.positive?
+    words << "end=#{max_to_end}" unless max_to_end == Naraku::Program::PREFILTER_NO_BOUND
+    words.join(' ')
+  end
+
+  def constant_name(value)
+    name = Naraku::Program.constants.find do |c|
+      c.start_with?('PREFILTER_') && c != :PREFILTER_NO_BOUND && Naraku::Program.const_get(c) == value && yield(c)
+    end
+    name.to_s.delete_prefix('PREFILTER_').downcase
+  end
+
+  def distances(min, max)
+    return min.to_s if min == max
+    return "#{min}.." if max == Naraku::Program::PREFILTER_NO_BOUND
+
+    "#{min}..#{max}"
   end
 end

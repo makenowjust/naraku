@@ -21,10 +21,10 @@ rb_define_const(naraku_cProgram, "INSNS", insns_table());
 
 Defined in `ext/naraku/engine.c`.
 
-### `PREFILTER_SETS`
+### `PREFILTER_NO_BOUND`
 
 ```c
-rb_define_const(naraku_cProgram, "PREFILTER_SETS", UINT2NUM(INK_PREFILTER_SETS));
+rb_define_const(naraku_cProgram, "PREFILTER_NO_BOUND", UINT2NUM(INK_PREFILTER_NO_BOUND));
 ```
 
 (No description.)
@@ -116,7 +116,7 @@ Defined in `ext/naraku/engine.c` (`program_search_again`).
 ## Without a description
 
 - `INSNS`
-- `PREFILTER_SETS`
+- `PREFILTER_NO_BOUND`
 - `.new`
 - `#encoding`
 - `#linear_time?`

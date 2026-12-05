@@ -4,30 +4,35 @@
 
 A class, defined in `lib/naraku/compiler/prefilter.rb`.
 
-The prefilter of a program (`ink_prefilter_t`): a condition at the
+The prefilter of a program (`ink_prefilter_t`): conditions at the
 positions from which the matching may succeed, which a search checks
-before it tries a position. It is made from the operations that every
-matching from the beginning of the pattern runs first, before it
-branches or reads a character of a length that the pattern does not
-tell (the prefix):
+before it tries a position. They are made from the paths of the pattern
+to a match (`Lengths`):
 
-- if the prefix has `\A` or `\G` before it reads anything, the matching
-  may succeed only from that position;
-- if it reads characters of known bytes (strings, and characters of
-  sets of one character), only from a position where their bytes begin;
-- if it reads characters of known lengths (also of sets of characters
+- if every path has `\A` or `\G` before it reads anything, the matching
+  may succeed only from that position; with `^`, only from the
+  beginning of a line;
+- if every path reads some characters of known bytes (strings,
+  characters of sets of one character, characters of sets of characters
   of one byte, and strings under `i` whose characters fold from
-  characters of the same length alone), only from a position where the
-  bytes in a row are in the sets of the bytes that they may read (the
-  bytes that it reads first, if they are two or more);
-- otherwise, only from a position whose byte (or the end of the string)
-  is in the set of the first bytes of the pattern (`FirstBytes`), if it
-  is not all of them.
+  characters of the same length alone), only from a position from
+  which, at a distance, the bytes in a row are in the sets of the bytes
+  that they may read (the needle): the one of the rows that it rules out
+  the most positions by (`score`);
+- unless the needle is where the matching begins, only from a position
+  whose byte (or the end of the string) is in the set of the first bytes
+  of the pattern (`FirstBytes`), if it is not all of them;
+- only from where the least bytes of a match are left, and, if every
+  match ends at the end of the string (`\z` or `\Z`), from where the most
+  bytes of a match reach it;
+- if every path begins with `.*`, a search goes on after a failed try
+  from after the next newline, or stops if `.` reads it.
 
 The operations that read nothing (the assertions, the boundaries, the
-captures, `\K`, and the lookarounds) are skipped in the prefix: they do
-not move the position, and the matching after them reads the
-characters after them there.
+captures, `\K`, and the lookarounds) are skipped in the rows: they do
+not move the position, and the matching after them reads the characters
+after them there. The contents of a lookahead are rows from its
+position.
 
 ## Constants
 
@@ -49,8 +54,40 @@ Defined in `lib/naraku/compiler/prefilter.rb`.
 MAX_SETS = 32
 ```
 
-The most sets of the bytes of a prefilter (the first ones of the
-prefix are a condition too).
+The most sets of the bytes of a needle of sets (those at its
+beginning are a condition too).
+
+Defined in `lib/naraku/compiler/prefilter.rb`.
+
+### `MIN_SETS_VALUE`
+
+```ruby
+MIN_SETS_VALUE = 4.0
+```
+
+The least value of a needle of sets: a search for sets of many bytes
+each is slower than one for the first bytes alone.
+
+Defined in `lib/naraku/compiler/prefilter.rb`.
+
+### `MIN_UNBOUNDED_VALUE`
+
+```ruby
+MIN_UNBOUNDED_VALUE = 8.0
+```
+
+The least value (`value`) of a needle at no bounded distance: a search
+finds it only to know that it is still there after a position.
+
+Defined in `lib/naraku/compiler/prefilter.rb`.
+
+### `NO_BOUND`
+
+```ruby
+NO_BOUND = Program::PREFILTER_NO_BOUND
+```
+
+(No description.)
 
 Defined in `lib/naraku/compiler/prefilter.rb`.
 
@@ -87,11 +124,13 @@ Defined in `lib/naraku/compiler/prefilter.rb` (`initialize`).
 to_a
 ```
 
-The prefilter: `[kind, str, offset]` (see `ink_prefilter_t`).
+The prefilter: `[kind, str, offset, min_distance, max_distance, flags,
+head, min_len, max_to_end]` (see `ink_prefilter_t`).
 
 Defined in `lib/naraku/compiler/prefilter.rb`.
 
 ## Without a description
 
+- `NO_BOUND`
 - `.new`
 

@@ -185,24 +185,21 @@ typedef struct {
 
 /** The kinds of the prefilters (`ink_prefilter_t`). */
 typedef enum {
-  /** None: a search tries each boundary of the characters. */
+  /** Nothing at a distance: a search tries each boundary of the characters. */
   INK_PREFILTER_NONE,
   /** The matching may succeed only from the beginning of the string (`\A`). */
   INK_PREFILTER_BEGIN_STRING,
   /** Only from where the matching began (`\G`). */
   INK_PREFILTER_BEGIN_MATCHING,
-  /** Only from a position where the string `str` of the program begins. */
+  /**
+   * Only from a position from which the string `str` of the program begins
+   * at a distance (of `min_distance` to `max_distance` bytes).
+   */
   INK_PREFILTER_LITERAL,
   /**
-   * Only from a position whose byte has a nonzero entry in the table `str`
-   * of the program (of `INK_PEEK_SIZE` bytes, the last one for the end of
-   * the string).
-   */
-  INK_PREFILTER_BYTES,
-  /**
-   * Only from a position where the bytes in a row are in the sets of the
-   * string `str` of the program, in turn: each set is 32 bytes, the bit
-   * `b % 8` of its byte `b / 8` for the byte `b` (at most
+   * Only from a position from which, at a distance, the bytes in a row are
+   * in the sets of the string `str` of the program, in turn: each set is 32
+   * bytes, the bit `b % 8` of its byte `b / 8` for the byte `b` (at most
    * `INK_PREFILTER_MAX_SETS` sets).
    */
   INK_PREFILTER_SETS,
@@ -211,22 +208,79 @@ typedef enum {
 /** The most sets of a prefilter of `INK_PREFILTER_SETS`. */
 #define INK_PREFILTER_MAX_SETS 255
 
+/** No bound, for `max_distance` and `max_to_end` of `ink_prefilter_t`. */
+#define INK_PREFILTER_NO_BOUND UINT32_MAX
+
+/** The flags of a prefilter (`ink_prefilter_t`). */
+typedef enum {
+  /**
+   * The matching may succeed only from a position whose byte (or the end of
+   * the string) has a nonzero entry in the table `head` of the program (the
+   * string of `INK_PEEK_SIZE` bytes, the last one for the end).
+   */
+  INK_PREFILTER_HEAD = 1U << 0,
+  /** Only from the beginning of a line (as `^`). */
+  INK_PREFILTER_LINE_HEAD = 1U << 1,
+  /**
+   * If the matching fails from a position, it fails from each one after it
+   * up to the next newline: a search tries next after it (the pattern
+   * begins with `.*`).
+   */
+  INK_PREFILTER_NEXT_LINE = 1U << 2,
+  /**
+   * If the matching fails from a position, it fails from each one after it:
+   * a search tries once (the pattern begins with `.*` that reads newlines).
+   */
+  INK_PREFILTER_ONCE = 1U << 3,
+} ink_prefilter_flag_t;
+
+/** How a search goes on after a try that fails (`search_next` of `ink_program_t`). */
+typedef enum {
+  /** To the next boundary if the table lets it through. */
+  INK_SEARCH_NEXT_TABLE,
+  /** The same, if the needle (at no bounded distance) is still after it. */
+  INK_SEARCH_NEXT_NEEDLE,
+  /** By the prefilter. */
+  INK_SEARCH_NEXT_PREFILTER,
+  /** After the next newline (`INK_PREFILTER_NEXT_LINE`), or nowhere (`INK_PREFILTER_ONCE`). */
+  INK_SEARCH_NEXT_SKIP,
+} ink_search_next_t;
+
 /**
- * The prefilter of a program: a condition at the positions from which the
+ * The prefilter of a program: conditions at the positions from which the
  * matching by the program may succeed, which a search checks before it tries
- * a position, to skip those that do not meet it. The compiler makes it from
- * the pattern; a prefilter that the matchings do not meet makes a search
+ * a position, to skip those that do not meet them. The compiler makes them
+ * from the pattern; a prefilter that the matchings do not meet makes a search
  * miss their matches, and nothing else.
  */
 typedef struct {
   ink_prefilter_kind_t kind;
-  /** The string of the program, for `INK_PREFILTER_LITERAL`, `INK_PREFILTER_BYTES` and `INK_PREFILTER_SETS` (otherwise 0). */
+  /** The string of the program, for `INK_PREFILTER_LITERAL` and `INK_PREFILTER_SETS` (otherwise 0). */
   uint32_t str;
   /**
    * For `INK_PREFILTER_LITERAL`, the offset in the string of the byte that a
    * search looks for first: one that is rare in the strings (otherwise 0).
    */
   uint32_t offset;
+  /**
+   * For `INK_PREFILTER_LITERAL` and `INK_PREFILTER_SETS`, the least and the
+   * most bytes from the position to where the string (or the bytes of the
+   * sets) begins, `INK_PREFILTER_NO_BOUND` for no most (otherwise 0).
+   */
+  uint32_t min_distance;
+  uint32_t max_distance;
+  /** `ink_prefilter_flag_t`. */
+  uint32_t flags;
+  /** The string of the program, for `INK_PREFILTER_HEAD` (otherwise 0). */
+  uint32_t head;
+  /** The least bytes that the matching reads from the position to a match. */
+  uint32_t min_len;
+  /**
+   * If every match ends at the end of the string, or before a newline at it,
+   * the most bytes from the position to the end of the string (with those of
+   * the newline); otherwise `INK_PREFILTER_NO_BOUND`.
+   */
+  uint32_t max_to_end;
 } ink_prefilter_t;
 
 /**
@@ -346,11 +400,10 @@ typedef struct ink_program {
   bool memo_backward;
   ink_prefilter_t prefilter;
   /**
-   * For `INK_PREFILTER_BYTES` (and the first set of `INK_PREFILTER_SETS`),
-   * the entry of each byte (and of the end of the string, the last one): 0
-   * if the prefilter rules the position out, 1 if not and the byte begins a
-   * character wherever it is (and for the end), 2 if not and the byte may be
-   * one after the first of a character.
+   * The entry of each byte (and of the end of the string, the last one) by
+   * the table `head` (none 0 without `INK_PREFILTER_HEAD`): 0 if it rules the
+   * position out; otherwise 1 if the byte begins a character wherever it is
+   * (and for the end), 2 if it may be one after the first of a character.
    */
   uint8_t prefilter_table[INK_PEEK_SIZE];
   /**
@@ -360,11 +413,17 @@ typedef struct ink_program {
    * last set that has the byte to the end of the sets.
    */
   uint16_t prefilter_shift[256];
+  /** Whether each byte begins a character wherever it is. */
+  bool heads[256];
+  /** Whether the newline is its byte, which is no other byte of a character. */
+  bool newline_byte;
   /**
-   * For `INK_PREFILTER_LITERAL`, whether the first byte of the literal begins
-   * a character wherever it is.
+   * How a search goes on after a try that fails (`ink_search_next_t`): to the
+   * next boundary if `prefilter_table` lets it through, and the needle that
+   * it found last is still after it with `INK_SEARCH_NEXT_NEEDLE`; otherwise
+   * by the prefilter.
    */
-  bool prefilter_head;
+  uint8_t search_next;
   /** The size of the block of the program (with its arrays). */
   size_t size;
 } ink_program_t;

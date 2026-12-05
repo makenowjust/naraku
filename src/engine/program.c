@@ -123,43 +123,71 @@ static bool set_valid(const ink_code_set_t* set) {
   return true;
 }
 
-// The prefilter refers to a string of the program: a literal (not empty) and
-// a byte in it, or a table of the bytes.
+// The prefilter refers to the strings of the program: a literal (not empty)
+// and a byte in it, or sets of the bytes, at a distance; and a table of the
+// bytes for `INK_PREFILTER_HEAD`.
 static bool prefilter_valid(const ink_program_t* prog) {
   const ink_prefilter_t* pf = &prog->prefilter;
+  const uint32_t flags = INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD | INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE;
+  if ((pf->flags & ~flags) != 0) {
+    return false;
+  }
+  if (
+    (pf->flags & INK_PREFILTER_HEAD) != 0 ? pf->head >= prog->num_strs || prog->strs[pf->head].len != INK_PEEK_SIZE
+                                          : pf->head != 0
+  ) {
+    return false;
+  }
   switch (pf->kind) {
     case INK_PREFILTER_NONE:
     case INK_PREFILTER_BEGIN_STRING:
     case INK_PREFILTER_BEGIN_MATCHING:
-      return pf->str == 0 && pf->offset == 0;
+      return pf->str == 0 && pf->offset == 0 && pf->min_distance == 0 && pf->max_distance == 0;
     case INK_PREFILTER_LITERAL:
-      return pf->str < prog->num_strs && pf->offset < prog->strs[pf->str].len;
-    case INK_PREFILTER_BYTES:
-      return pf->str < prog->num_strs && prog->strs[pf->str].len == INK_PEEK_SIZE && pf->offset == 0;
     case INK_PREFILTER_SETS:
-      return pf->str < prog->num_strs && prog->strs[pf->str].len > 0 && prog->strs[pf->str].len % 32 == 0 &&
-             prog->strs[pf->str].len / 32 <= INK_PREFILTER_MAX_SETS && pf->offset == 0;
+      break;
   }
-  return false;
+  if (pf->str >= prog->num_strs || pf->min_distance > pf->max_distance) {
+    return false;
+  }
+  const ink_bytes_t* str = &prog->strs[pf->str];
+  if (pf->kind == INK_PREFILTER_LITERAL) {
+    return pf->offset < str->len;
+  }
+  return str->len > 0 && str->len % 32 == 0 && str->len / 32 <= INK_PREFILTER_MAX_SETS && pf->offset == 0;
 }
 
-// The entries of the bytes of the prefilter (`prefilter_table` and
-// `prefilter_head`): whether a byte that it lets through begins a character
-// wherever it is (the reading of an invalid sequence stops before it); and
-// the shifts of the quick search of the sets (`prefilter_shift`).
+// The tables of the prefilter: the entries of the bytes of the table `head`
+// (`prefilter_table`), with whether a byte that it lets through begins a
+// character wherever it is (the reading of an invalid sequence stops before
+// it); the shifts of the quick search of the sets (`prefilter_shift`); and the
+// bytes that begin characters wherever they are (`heads`).
 static void set_prefilter_tables(ink_program_t* prog) {
   nk_scheme_t s = prog->enc->scheme;
   const ink_prefilter_t* pf = &prog->prefilter;
-  memset(prog->prefilter_table, 0, sizeof(prog->prefilter_table));
+  const uint8_t* head = (pf->flags & INK_PREFILTER_HEAD) != 0 ? prog->strs[pf->head].bytes : NULL;
+  for (size_t b = 0; b < 256; b++) {
+    prog->heads[b] = !nk_scheme_can_be_non_first_byte(s, (uint8_t)b);
+    prog->prefilter_table[b] = head != NULL && head[b] == 0 ? 0 : prog->heads[b] ? 1 : 2;
+  }
+  prog->prefilter_table[INK_PEEK_SIZE - 1] = head != NULL && head[INK_PEEK_SIZE - 1] == 0 ? 0 : 1;
+  prog->newline_byte = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && prog->heads['\n'];
+  bool only_head = (pf->flags & ~(uint32_t)INK_PREFILTER_HEAD) == 0;
+  bool needle = pf->kind == INK_PREFILTER_LITERAL || pf->kind == INK_PREFILTER_SETS;
+  if ((pf->flags & (INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE)) != 0) {
+    prog->search_next = INK_SEARCH_NEXT_SKIP;
+  } else if (pf->kind == INK_PREFILTER_NONE && only_head) {
+    prog->search_next = INK_SEARCH_NEXT_TABLE;
+  } else if (only_head && needle && pf->max_distance == INK_PREFILTER_NO_BOUND) {
+    prog->search_next = INK_SEARCH_NEXT_NEEDLE;
+  } else {
+    prog->search_next = INK_SEARCH_NEXT_PREFILTER;
+  }
   memset(prog->prefilter_shift, 0, sizeof(prog->prefilter_shift));
-  prog->prefilter_head = false;
   if (pf->kind == INK_PREFILTER_SETS) {
     const uint8_t* sets = prog->strs[pf->str].bytes;
     size_t n = prog->strs[pf->str].len / 32;
     for (size_t b = 0; b < 256; b++) {
-      if ((sets[b >> 3] >> (b & 7)) & 1) {
-        prog->prefilter_table[b] = nk_scheme_can_be_non_first_byte(s, (uint8_t)b) ? 2 : 1;
-      }
       prog->prefilter_shift[b] = (uint16_t)(n + 1);
       for (size_t i = 0; i < n; i++) {
         if ((sets[32 * i + (b >> 3)] >> (b & 7)) & 1) {
@@ -167,16 +195,6 @@ static void set_prefilter_tables(ink_program_t* prog) {
         }
       }
     }
-  } else if (pf->kind == INK_PREFILTER_BYTES) {
-    const uint8_t* table = prog->strs[pf->str].bytes;
-    for (size_t b = 0; b < 256; b++) {
-      if (table[b] != 0) {
-        prog->prefilter_table[b] = nk_scheme_can_be_non_first_byte(s, (uint8_t)b) ? 2 : 1;
-      }
-    }
-    prog->prefilter_table[INK_PEEK_SIZE - 1] = table[INK_PEEK_SIZE - 1] != 0 ? 1 : 0;
-  } else if (pf->kind == INK_PREFILTER_LITERAL) {
-    prog->prefilter_head = !nk_scheme_can_be_non_first_byte(s, prog->strs[pf->str].bytes[0]);
   }
 }
 

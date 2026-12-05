@@ -98,8 +98,9 @@ static const uint32_t* codes_of(VALUE arys, VALUE keep) {
 // end of the lookaround (`nil` for none) and whether the groups set are
 // recorded of each point in a row, the kind, the index and the radix of
 // each part in a row, whether the memo table is kept, and whether a point is
-// in a lookbehind, and `prefilter` the kind, the string and the offset of
-// the prefilter (`ink_prefilter_t`).
+// in a lookbehind, and `prefilter` the fields of the prefilter
+// (`ink_prefilter_t`) in turn: `[kind, str, offset, min_distance,
+// max_distance, flags, head, min_len, max_to_end]`.
 static VALUE program_initialize(
   VALUE self,
   VALUE enc,
@@ -131,8 +132,10 @@ static VALUE program_initialize(
   Check_Type(repeats, T_ARRAY);
   Check_Type(memo, T_ARRAY);
   Check_Type(prefilter, T_ARRAY);
-  if (RARRAY_LEN(prefilter) != 3) {
-    rb_raise(rb_eArgError, "the prefilter is [kind, str, offset]");
+  if (RARRAY_LEN(prefilter) != 9) {
+    rb_raise(
+      rb_eArgError, "the prefilter is [kind, str, offset, min_distance, max_distance, flags, head, min_len, max_to_end]"
+    );
   }
   if (RARRAY_LEN(memo) != 4) {
     rb_raise(rb_eArgError, "the memo points are [points, parts, keeps, backward]");
@@ -272,6 +275,12 @@ static VALUE program_initialize(
         .kind = (ink_prefilter_kind_t)to_u32(RARRAY_AREF(prefilter, 0)),
         .str = to_u32(RARRAY_AREF(prefilter, 1)),
         .offset = to_u32(RARRAY_AREF(prefilter, 2)),
+        .min_distance = to_u32(RARRAY_AREF(prefilter, 3)),
+        .max_distance = to_u32(RARRAY_AREF(prefilter, 4)),
+        .flags = to_u32(RARRAY_AREF(prefilter, 5)),
+        .head = to_u32(RARRAY_AREF(prefilter, 6)),
+        .min_len = to_u32(RARRAY_AREF(prefilter, 7)),
+        .max_to_end = to_u32(RARRAY_AREF(prefilter, 8)),
       },
   };
   ink_program_t* prog;
@@ -465,6 +474,15 @@ void Init_naraku_engine(void) {
   /* :nodoc: */
   rb_define_const(naraku_cProgram, "PREFILTER_LITERAL", UINT2NUM(INK_PREFILTER_LITERAL));
   /* :nodoc: */
-  rb_define_const(naraku_cProgram, "PREFILTER_BYTES", UINT2NUM(INK_PREFILTER_BYTES));
   rb_define_const(naraku_cProgram, "PREFILTER_SETS", UINT2NUM(INK_PREFILTER_SETS));
+  // The flags of the prefilters (`ink_prefilter_flag_t`), and no bound.
+  /* :nodoc: */
+  rb_define_const(naraku_cProgram, "PREFILTER_HEAD", UINT2NUM(INK_PREFILTER_HEAD));
+  /* :nodoc: */
+  rb_define_const(naraku_cProgram, "PREFILTER_LINE_HEAD", UINT2NUM(INK_PREFILTER_LINE_HEAD));
+  /* :nodoc: */
+  rb_define_const(naraku_cProgram, "PREFILTER_NEXT_LINE", UINT2NUM(INK_PREFILTER_NEXT_LINE));
+  /* :nodoc: */
+  rb_define_const(naraku_cProgram, "PREFILTER_ONCE", UINT2NUM(INK_PREFILTER_ONCE));
+  rb_define_const(naraku_cProgram, "PREFILTER_NO_BOUND", UINT2NUM(INK_PREFILTER_NO_BOUND));
 }
