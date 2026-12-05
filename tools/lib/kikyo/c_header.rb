@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'c_code'
+require_relative 'c_bits'
 require_relative 'c_tables'
 require_relative 'ir'
 
@@ -33,6 +34,7 @@ module Kikyo
       out.line("#ifndef #{GUARD}")
       out.line("#define #{GUARD}")
       out.line
+      out.line('#include <naraku/internal/assertions.h>')
       out.line('#include <naraku/internal/compiler_runtime.h>')
       out.line
       out.line('#include <stdbool.h>')
@@ -65,6 +67,8 @@ module Kikyo
     end
 
     def const_value(const)
+      return "(#{CExpressions.bits_literal(const.type, const.value)})" if const.type.is_a?(Types::Bits)
+
       text = const.node.value.slice.delete('_')
       macro = { 'uint8_t' => 'UINT8_C', 'uint16_t' => 'UINT16_C', 'uint32_t' => 'UINT32_C', 'uint64_t' => 'UINT64_C',
                 'int32_t' => 'INT32_C', 'int64_t' => 'INT64_C' }[const.type.c]
@@ -88,7 +92,7 @@ module Kikyo
         when Types::Optional
           visit.call(type.inner)
           return unless type.boxed?
-        when Types::Enum then nil
+        when Types::Enum, Types::Bits then nil
         else return
         end
         found << type
@@ -146,6 +150,7 @@ module Kikyo
           out.doc(type.doc)
           struct(out, type.c, type.fields.zip(type.types, type.docs))
         when Types::Union then union_type(out, type)
+        when Types::Bits then CBits.new(type).write(out)
         when Types::Optional
           out.doc(["`#{Types.c_value(type.inner)}` or none (`nil` of Ruby): its value if `present`."])
           struct(out, type.c, [[:present, Types::BOOL, []], [:value, type.inner, []]])
@@ -231,6 +236,7 @@ module Kikyo
           when IR::Contains then used[ir.array.type] << :include
           when IR::MinMax then min_max << [ir.op, ir.type]
           when IR::Concat then used[ir.type] << :concat
+          when IR::Slice then used[ir.type] << :slice
           when IR::SortedCopy then used[ir.type].push(:dup, :sort)
           when IR::SortInPlace then used[ir.array.type] << :sort
           when IR::BsearchIndex then used[ir.array.type] << :bsearch_index
@@ -245,6 +251,7 @@ module Kikyo
         array_push(out, type)
         array_dup(out, type) if used[type].include?(:dup)
         array_concat(out, type) if used[type].include?(:concat)
+        array_slice(out, type) if used[type].include?(:slice)
         array_new_filled(out, type) if used[type].include?(:new_filled)
         array_include(out, type) if used[type].include?(:include)
         array_sort(out, type) if used[type].include?(:sort)
@@ -350,6 +357,34 @@ module Kikyo
           out.line("(*out_array)->items = (#{Types.c_value(type.elem)}*)items;")
           call_line(out, '', 'memcpy', ['items', 'array->items', "array->len * sizeof(#{Types.c_value(type.elem)})"])
           out.line('(*out_array)->len = array->len;')
+        end
+        out.line('}')
+        out.line('return NK_SUCCESS;')
+      end
+      out.line('}')
+    end
+
+    def array_slice(out, type)
+      elem = Types.c_value(type.elem)
+      out.line
+      out.doc(['Makes a new array of the items of `array` from `start` (at most its length), at most `length` of them',
+               '(`array[start, length]`).'])
+      params = [text('ink_compiler_t* compiler'), text("const #{type.c}* array"), text('size_t start'), text('size_t length'),
+                text("#{type.c}** out_array")]
+      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :slice), params), ' {')
+      out.indented do
+        out.line('INK_ASSERT(start <= array->len);')
+        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, out_array);")
+        return_on_error(out)
+        out.line('size_t len = array->len - start < length ? array->len - start : length;')
+        out.line('if (len > 0) {')
+        out.indented do
+          out.line('void* items = NULL;')
+          call_line(out, 'err = ', 'ink_compiler_grow', ['compiler', '&items', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
+          return_on_error(out)
+          out.line("(*out_array)->items = (#{elem}*)items;")
+          call_line(out, '', 'memcpy', ['items', 'array->items + start', "len * sizeof(#{elem})"])
+          out.line('(*out_array)->len = len;')
         end
         out.line('}')
         out.line('return NK_SUCCESS;')

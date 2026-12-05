@@ -22,7 +22,11 @@ module Kikyo
   #   item), `array.max` and `array.pop`: the array is not empty;
   # - a byte of a String (`string.getbyte(i)`): the index is in the String;
   # - a value of `usize?`: it is not the largest of `usize`, which is `nil` in
-  #   C.
+  #   C;
+  # - a bit of a set of bits (`1 << index`) is in it, a set is shifted by at
+  #   most its width, and an integer by fewer bits than those of its type;
+  # - the start of a part of an array (`array[start, length]`) is at most its
+  #   size.
   #
   # The checks make the methods slower; `with` has them only while its block
   # runs, as for the tests that compare the C with the Ruby.
@@ -108,6 +112,14 @@ module Kikyo
       index
     end
 
+    # The start of a part of an array (`array[start, length]`): at most its
+    # size (Ruby gives nil after it).
+    def start(array, start, where)
+      raise CheckError, "#{where}: the start #{start} is out of the array of #{array.size}" unless start.between?(0, array.size)
+
+      start
+    end
+
     def nonempty(array, where)
       raise CheckError, "#{where}: the array is empty" if array.empty?
 
@@ -135,6 +147,10 @@ module Kikyo
           when IR::GetByte then edit(ir.node.arguments.arguments[0], [:index, ir.node.receiver, where(ir.node)])
           when IR::ArrayMax, IR::Pop, IR::Drop then edit(ir.node.receiver, [:nonempty, where(ir.node)])
           when IR::Some then int(ir.value.node, ir.type.inner, ir.type.inner.max - 1) if ir.check
+          when IR::BitsBit then edit(ir.index.node, [:int, 0, ir.type.width - 1, where(ir.node)])
+          when IR::BitsOp then edit(ir.right.node, [:int, 0, ir.left.type.width, where(ir.node)]) if ir.op == :>>
+          when IR::Bitwise then edit(ir.right.node, [:int, 0, ir.type.max.bit_length - 1, where(ir.node)]) if ir.check
+          when IR::Slice then edit(ir.start.node, [:start, ir.node.receiver, where(ir.node)])
           end
         end
       end
@@ -178,6 +194,7 @@ module Kikyo
         case edit
         in [:int, min, max, where] then "#{CHECKS}.int((#{text}), #{min}, #{max}, #{where.dump})"
         in [:index, receiver, where] then "#{CHECKS}.index((#{rewrite(receiver)}), (#{text}), #{where.dump})"
+        in [:start, receiver, where] then "#{CHECKS}.start((#{rewrite(receiver)}), (#{text}), #{where.dump})"
         in [:nonempty, where] then "#{CHECKS}.nonempty((#{text}), #{where.dump})"
         end
       end

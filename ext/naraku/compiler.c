@@ -1012,10 +1012,10 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_ir_t* ir) {
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
 }
 
-static VALUE ir_body(VALUE arg) {
-  call_t* call = (call_t*)arg;
-  ink_compiler_t* compiler = &call->compiler;
-  VALUE calls = call->args[0];
+// Makes the IR of the calls of the methods of `IR` (each `[name, *args]`,
+// with the writers of its attributes) on a new one, and returns the result
+// of each.
+static VALUE replay_ir(ink_compiler_t* compiler, VALUE calls, ink_ir_t* out_ir) {
   Check_Type(calls, T_ARRAY);
   ink_ir_t ir;
   check(compiler, ink_ir_init(compiler, &ir));
@@ -1096,6 +1096,15 @@ static VALUE ir_body(VALUE arg) {
     }
     rb_ary_push(results, result);
   }
+  *out_ir = ir;
+  return results;
+}
+
+static VALUE ir_body(VALUE arg) {
+  call_t* call = (call_t*)arg;
+  ink_compiler_t* compiler = &call->compiler;
+  ink_ir_t ir;
+  VALUE results = replay_ir(compiler, call->args[0], &ir);
   return rb_assoc_new(results, ir_to_ruby(compiler, &ir));
 }
 
@@ -1209,6 +1218,59 @@ static VALUE compiler_c_s_alphabet(VALUE self, VALUE sets, VALUE strs, VALUE sta
   return with_compiler(alphabet_body, &call);
 }
 
+// A set of the bytes and of the end of the string as an Integer.
+static VALUE byte_set_to_ruby(ink_first_bytes_byte_set_t bits) {
+  size_t words = sizeof(bits.words) / sizeof(bits.words[0]);
+  return rb_integer_unpack(
+    bits.words,
+    words,
+    sizeof(uint64_t),
+    0,
+    INTEGER_PACK_LSWORD_FIRST | INTEGER_PACK_NATIVE_BYTE_ORDER
+  );
+}
+
+static VALUE first_bytes_body(VALUE arg) {
+  call_t* call = (call_t*)arg;
+  ink_compiler_t* compiler = &call->compiler;
+  ink_ir_t ir;
+  replay_ir(compiler, call->args[0], &ir);
+  ink_first_bytes_t first_bytes;
+  check(compiler, ink_first_bytes_init(compiler, &first_bytes, &ir, naraku_encoding_get(call->args[1])));
+  VALUE entries = rb_ary_new_capa((long)ir.blocks->len);
+  VALUE after_ops = rb_ary_new_capa((long)ir.blocks->len);
+  VALUE backward = rb_ary_new_capa((long)ir.blocks->len);
+  for (size_t i = 0; i < ir.blocks->len; i++) {
+    rb_ary_push(entries, byte_set_to_ruby(ink_first_bytes_at(&first_bytes, i)));
+    ink_first_bytes_byte_set_array_t* values;
+    check(compiler, ink_first_bytes_after_ops(compiler, &first_bytes, i, &values));
+    VALUE ary = rb_ary_new_capa((long)values->len);
+    for (size_t j = 0; j < values->len; j++) {
+      rb_ary_push(ary, byte_set_to_ruby(values->items[j]));
+    }
+    rb_ary_push(after_ops, ary);
+    rb_ary_push(backward, NK_RBOOL(ink_first_bytes_backward(&ir, i)));
+  }
+  VALUE peeks = rb_ary_new_capa((long)ir.strs->len);
+  for (size_t i = 0; i < ir.strs->len; i++) {
+    ink_first_bytes_byte_set_t bits;
+    check(compiler, ink_first_bytes_peek_bits(compiler, &first_bytes, i, &bits));
+    rb_ary_push(peeks, byte_set_to_ruby(bits));
+  }
+  VALUE values[] = {entries, after_ops, peeks, backward};
+  return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
+}
+
+// `[entries, after_ops, peek_bits, backward]` of `FirstBytes` of the IR of
+// the calls `calls` (as `C.ir` takes them) in the encoding `enc`: the set of
+// the entry of each block and those after each of its operations, the bits
+// of each string as a table of PEEK, and whether each block is read
+// backward.
+static VALUE compiler_c_s_first_bytes(VALUE self, VALUE calls, VALUE enc) {
+  call_t call = {.args = {calls, enc}};
+  return with_compiler(first_bytes_body, &call);
+}
+
 void Init_naraku_compiler(void) {
   /* :nodoc: */
   VALUE module = rb_define_module_under(rb_mNaraku, "CompilerC");
@@ -1226,4 +1288,5 @@ void Init_naraku_compiler(void) {
   rb_define_singleton_method(module, "recursion_at_same_position", compiler_c_s_recursion_at_same_position, 1);
   rb_define_singleton_method(module, "ir", compiler_c_s_ir, 1);
   rb_define_singleton_method(module, "alphabet", compiler_c_s_alphabet, 3);
+  rb_define_singleton_method(module, "first_bytes", compiler_c_s_first_bytes, 2);
 }

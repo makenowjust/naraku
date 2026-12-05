@@ -132,6 +132,31 @@ module Kikyo
     end
     # `[a, b]` of an Array: a new array of the values.
     ArrayLiteral = Data.define(:type, :elements, :node)
+    # `array[start, length]`: a new array of the items from `start` (at most
+    # the size of the array), at most `length` of them.
+    Slice = Data.define(:array, :start, :length, :node) do
+      def type = array.type
+    end
+    # `Name.new(args)` of a translated class: a new instance, initialized by
+    # its `initialize` (`init`, or nil if it has none).
+    NewInstance = Data.define(:type, :init, :args, :node)
+    # `|`, `&`, `^` and `>>` of integers that are not negative (in `type`,
+    # which has the values of `range`). A shift is of fewer bits than those
+    # of the type (`check`: asserted in C, and checked in Ruby).
+    Bitwise = Data.define(:op, :left, :right, :type, :range, :check, :node)
+    # A set of bits of an integer literal (`0`).
+    BitsLit = Data.define(:value, :type, :node)
+    # `1 << index` of a set of bits: the set of the bit `index`.
+    BitsBit = Data.define(:index, :type, :node)
+    # `|`, `&`, `^` of two sets of bits, and `>>` of a set by a number of bits.
+    BitsOp = Data.define(:op, :left, :right, :node) do
+      def type = left.type
+    end
+    # `allbits?`, `anybits?`, `nobits?` of two sets of bits, and `zero?`
+    # (`right` nil).
+    BitsTest = Data.define(:test, :left, :right, :node) do
+      def type = Types::BOOL
+    end
     # `{}` of a Hash, `Set.new` of a Set (`type`).
     NewMap = Data.define(:type, :node)
     # `map.key?(key)`, `set.include?(key)`.

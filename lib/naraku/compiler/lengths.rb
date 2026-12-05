@@ -207,7 +207,14 @@ module Naraku
         [@enc.min_len, @enc.max_len]
       end
 
-      def utf_8_length(code) = (FirstBytes::UTF_8_LENGTHS.index { |_, hi, _, _| code <= hi } || 3) + 1
+      # The length of the code in UTF-8.
+      def utf_8_length(code)
+        if code <= 0x7F then 1
+        elsif code <= 0x7FF then 2
+        elsif code <= 0xFFFF then 3
+        else 4
+        end
+      end
 
       def match?(block) = @ir.blocks[block].term.is_a?(IR::Match)
 

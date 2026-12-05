@@ -38,6 +38,8 @@ module Kikyo
       when IR::Concat then Call.new(array_fn(ir.type, :concat), [text('compiler'), value(ir.left), value(ir.right), result])
       when IR::Uniq then Call.new(array_fn(ir.type, :uniq), [text('compiler'), value(ir.array), result])
       when IR::Flatten then Call.new(array_fn(ir.array.type, :flatten), [text('compiler'), value(ir.array), result])
+      when IR::Slice
+        Call.new(array_fn(ir.type, :slice), [text('compiler'), value(ir.array), value(ir.start), value(ir.length), result])
       end
     end
 

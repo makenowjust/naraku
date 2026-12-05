@@ -28,66 +28,92 @@ module Naraku
     # after it. The sets are not those of the position in the contents of a
     # lookbehind, nor in a subroutine read backward, where the matching moves
     # backward.
+    #
+    # It is translated to C (tools/lib/kikyo/README.md).
     class FirstBytes # :nodoc:
-      ALL_BYTES = (1 << 256) - 1
-      END_OF_STRING = 1 << 256
-      ANYTHING = ALL_BYTES | END_OF_STRING
+      # @rbs!
+      #   # A set of the bytes and of the end of the string: the bit of each
+      #   # byte, and the bit 256 for the end.
+      #   %a{bits: 257}
+      #   type byte_set = Integer
+      #
+      #   # A string after the case folding by a case folding of the IR: the
+      #   # indices of both.
+      #   %a{fields: fold_str fold}
+      #   type folded_str = [usize, usize]
 
-      BACKWARD_READS = [
-        IR::StrBack, IR::CharSetBack, IR::AnyBack, IR::AnyButNewlineBack, IR::GraphemeClusterBack, IR::StrFoldBack,
-        IR::BackRefBack, IR::BackRefFoldBack, IR::BackRefLevelBack, IR::BackRefLevelFoldBack
-      ].freeze
+      ALL_BYTES = (1 << 256) - 1 #: byte_set
+      END_OF_STRING = 1 << 256 #: byte_set
+      ANYTHING = ALL_BYTES | END_OF_STRING #: byte_set
 
-      BACK_REFS = [IR::BackRef, IR::BackRefFold, IR::BackRefLevel, IR::BackRefLevelFold].freeze
+      # The newline, which `.` does not read.
+      NEWLINE = 0x0A #: u32
 
-      # The codes of UTF-8 by the length of their sequences: the first and the
-      # last code, the bits of the first byte, and the shift of the code to
-      # its first byte.
-      UTF_8_LENGTHS = [[0, 0x7F, 0, 0], [0x80, 0x7FF, 0xC0, 6], [0x800, 0xFFFF, 0xE0, 12],
-                       [0x10000, 0x10FFFF, 0xF0, 18]].freeze
+      # @rbs @ir: IR
+      # @rbs @enc: Encoding
+      # @rbs @sets: Hash[usize, byte_set]
+      # @rbs @fold_strs: Hash[folded_str, byte_set]
+      # @rbs @peeks: Hash[usize, byte_set]
+      # @rbs @case_folds: CaseFolds
+      # @rbs @entries: Array[byte_set]
+      # @rbs @after_looks: Array[byte_set]
+      # @rbs @changed: bool
 
+      #: (IR ir, Encoding enc) -> void
       def initialize(ir, enc)
         @ir = ir
         @enc = enc
         @sets = {}
         @fold_strs = {}
+        @peeks = {}
         @case_folds = CaseFolds.new(enc)
         @entries = Array.new(ir.blocks.size, 0)
         # The set after the end of each positive lookaround.
         @after_looks = Array.new(ir.num_looks, 0)
+        @changed = false
         solve
       end
 
       # The set of the entry of the block `block`.
+      #
+      #: (usize block) -> byte_set
       def [](block) = @entries[block]
 
       # The sets after each operation of the block `block`.
+      #
+      #: (usize block) -> Array[byte_set]
       def after_ops(block)
-        b = @ir.blocks[block]
-        value = after_term(b.term)
-        (b.ops.size - 1).downto(0).with_object(Array.new(b.ops.size)) do |i, values|
+        ops = @ir.blocks[block].ops
+        values = Array.new(ops.size, 0) #: Array[byte_set]
+        value = after_term(@ir.blocks[block].term)
+        ops.size.times do |k|
+          i = ops.size - 1 - k
           values[i] = value
-          value = before_op(b.ops[i], value)
+          value = before_op(ops[i], value)
         end
+        values
       end
 
       # The bytes (and the end) whose entries of the table of PEEK `str` have
       # the bit 0.
+      #
+      #: (usize str) -> byte_set
       def peek_bits(str)
-        @peeks ||= {}
-        @peeks[str] ||= @ir.strs[str].bytes.each_with_index.sum { |entry, i| (entry & 1) << i }
+        @peeks[str] ||= table_bits(@ir.strs[str])
       end
 
       # Whether the matching at the terminator of `block` moves backward: in a
       # lookbehind, or in a subroutine read backward.
+      #
+      #: (IR ir, usize block) -> bool
       def self.backward?(ir, block)
         region = ir.blocks[block].region
         while region
-          r = ir.regions[region]
-          return true if r.kind.is_a?(IR::LookaroundRegion) && ir.looks[r.kind.look][2]
-          return true if r.kind.is_a?(IR::SubroutineRegion) && r.kind.backward
+          kind = ir.regions[region].kind
+          return true if kind.is_a?(IR::LookaroundRegion) && ir.looks[kind.look][2]
+          return true if kind.is_a?(IR::SubroutineRegion) && kind.backward
 
-          region = r.parent
+          region = ir.regions[region].parent
         end
         false
       end
@@ -96,11 +122,15 @@ module Naraku
 
       # The blocks in turn from the last (most go to the blocks after them),
       # until no set grows.
+      #
+      #: () -> void
       def solve
         loop do
           @changed = false
-          (@ir.blocks.size - 1).downto(0) do |i|
-            value = transfer(@ir.blocks[i])
+          n = @ir.blocks.size
+          n.times do |k|
+            i = n - 1 - k
+            value = transfer(i)
             next if value == @entries[i]
 
             @entries[i] = value
@@ -110,17 +140,20 @@ module Naraku
         end
       end
 
+      #: (usize block) -> byte_set
       def transfer(block)
-        value = after_term(block.term)
-        block.ops.reverse_each { value = before_op(it, value) }
+        ops = @ir.blocks[block].ops
+        value = after_term(@ir.blocks[block].term)
+        ops.size.times { |k| value = before_op(ops[ops.size - 1 - k], value) }
         value
       end
 
+      #: (IR::term? term) -> byte_set
       def after_term(term)
         case term
         when IR::Goto then @entries[term.block]
         when IR::Call then @entries[term.target]
-        when IR::Split then term.blocks.reduce(0) { |acc, b| acc | @entries[b] }
+        when IR::Split then entries_of(term.blocks)
         when IR::Repeat then @entries[term.body] | @entries[term.exit]
         when IR::RepeatEnd then @entries[term.head] | @entries[term.exit]
         when IR::IfSet, IR::IfSetLevel then @entries[term.yes] | @entries[term.no]
@@ -130,23 +163,35 @@ module Naraku
         end
       end
 
+      # The union of the sets of the entries of the blocks.
+      #
+      #: (Array[usize] blocks) -> byte_set
+      def entries_of(blocks)
+        value = 0 #: byte_set
+        blocks.each { value |= @entries[it] }
+        value
+      end
+
+      #: (IR::op op, byte_set value) -> byte_set
       def before_op(op, value)
         case op
         when IR::Str then 1 << @ir.strs[op.str].getbyte(0)
         when IR::CharSet then @sets[op.set] ||= first_bytes(@ir.sets[op.set])
         when IR::StrFold then @fold_strs[[op.fold_str, op.fold]] ||= fold_first_bytes(op.fold_str, op.fold)
         when IR::Any, IR::GraphemeCluster then ALL_BYTES
-        when IR::AnyButNewline then @enc.ascii_compatible? ? ALL_BYTES & ~(1 << NEWLINE) : ALL_BYTES
-        when *BACK_REFS, *BACKWARD_READS, IR::AtomicEnd then ANYTHING
+        when IR::AnyButNewline then @enc.ascii_compatible? ? ALL_BYTES ^ (1 << NEWLINE) : ALL_BYTES
+        when IR::BackRef, IR::BackRefBack, IR::BackRefFold, IR::BackRefFoldBack, IR::BackRefLevel, IR::BackRefLevelBack,
+             IR::BackRefLevelFold, IR::BackRefLevelFoldBack, IR::StrBack, IR::CharSetBack, IR::AnyBack,
+             IR::AnyButNewlineBack, IR::GraphemeClusterBack, IR::StrFoldBack, IR::AtomicEnd
+          ANYTHING
         when IR::LookEnd then end_look(op.look, value)
         when IR::Peek then value & peek_bits(op.table)
-        when IR::LookBegin
-          after = @after_looks[op.look]
-          @ir.looks[op.look][2] ? after : value & after
+        when IR::LookBegin then @ir.looks[op.look][2] ? @after_looks[op.look] : value & @after_looks[op.look]
         else value
         end
       end
 
+      #: (usize look, byte_set value) -> byte_set
       def end_look(look, value)
         after = @after_looks[look] | value
         if after != @after_looks[look]
@@ -156,51 +201,85 @@ module Naraku
         ANYTHING
       end
 
+      # The bytes (and the end) whose entries of a table of PEEK have the bit
+      # 0.
+      #
+      #: (String table) -> byte_set
+      def table_bits(table)
+        bits = 0 #: byte_set
+        table.bytesize.times { |i| bits |= 1 << i if table.getbyte(i).odd? }
+        bits
+      end
+
       # The first bytes of the characters that the string after the case
       # folding `fold_str` by the case folding `fold` (of the IR) may begin
       # with: those whose case foldings are a part of it from its beginning.
+      #
+      #: (usize fold_str, usize fold) -> byte_set
       def fold_first_bytes(fold_str, fold)
         codes = @ir.fold_strs[fold_str]
-        mode, *case_fold = @ir.folds[fold]
-        case_fold = CaseFold.from_ext(*case_fold)
-        mode = Encoding::MODES.key(mode)
-        chars = (1..[codes.size, Encoding::MAX_FOLD_LEN].min).flat_map do |n|
-          @case_folds.folding_to(codes[0, n], case_fold, mode)
+        charset_mode, case_fold = @ir.case_fold_of(fold)
+        chars = [] #: Array[u32]
+        [codes.size, Encoding::MAX_FOLD_LEN].min.times do |i|
+          @case_folds.folding_to(codes[0, i + 1], case_fold, charset_mode).each { chars << it }
         end
-        first_bytes(CodeRanges.normalize(chars.uniq.map { [it, it] }))
+        ranges = [] #: Array[code_range]
+        chars.uniq.each { ranges << [it, it] } # rubocop:disable Style/MapIntoArray
+        first_bytes(CodeRanges.normalize(ranges))
       end
 
       # The first bytes of the characters of the set of the code ranges
-      # `ranges`. An invalid byte sequence is read as the code 0.
+      # `ranges`. An invalid byte sequence is read as the code 0. Nothing is
+      # known of the bytes of the encodings incompatible with ASCII.
+      #
+      #: (Array[code_range] ranges) -> byte_set
       def first_bytes(ranges)
-        bytes = @enc.scheme == :utf_8 ? utf_8_first_bytes(ranges) : ascii_first_bytes(ranges) # rubocop:disable Naming/VariableNumber
-        return ALL_BYTES unless bytes
+        utf_8 = @enc.scheme == :utf_8 # rubocop:disable Naming/VariableNumber
+        return ALL_BYTES unless utf_8 || @enc.ascii_compatible?
 
-        invalid = ranges.any? { |first, _| first.zero? }
+        bytes = utf_8 ? utf_8_first_bytes(ranges) : ascii_first_bytes(ranges)
+        invalid = ranges.any? { it[0].zero? }
         invalid ? bytes | byte_range(0x80, 0xFF) : bytes
       end
 
+      #: (Array[code_range] ranges) -> byte_set
       def utf_8_first_bytes(ranges)
-        ranges.reduce(0) do |acc, (first, last)|
-          UTF_8_LENGTHS.reduce(acc) do |bits, (lo, hi, lead, shift)|
-            a = [first, lo].max
-            b = [last, hi].min
-            a > b ? bits : bits | byte_range(lead | (a >> shift), lead | (b >> shift))
-          end
+        bits = 0 #: byte_set
+        ranges.each do |first, last|
+          bits |= lead_bytes(first, last, 0, 0x7F, 0, 0)
+          bits |= lead_bytes(first, last, 0x80, 0x7FF, 0xC0, 6)
+          bits |= lead_bytes(first, last, 0x800, 0xFFFF, 0xE0, 12)
+          bits |= lead_bytes(first, last, 0x10000, 0x10FFFF, 0xF0, 18)
         end
+        bits
+      end
+
+      # The first bytes in UTF-8 of the codes from `first` to `last` whose
+      # sequences are of the length of those from `lo` to `hi`: `lead` with
+      # the bits of the code from `shift` up.
+      #
+      #: (u32 first, u32 last, u32 lo, u32 hi, u32 lead, u32 shift) -> byte_set
+      def lead_bytes(first, last, lo, hi, lead, shift)
+        a = [first, lo].max
+        b = [last, hi].min
+        a > b ? 0 : byte_range(lead | (a >> shift), lead | (b >> shift))
       end
 
       # In an encoding compatible with ASCII, a byte of ASCII is its
-      # character; any other character begins with a byte out of it. Nothing
-      # is known of the bytes of the other encodings (`nil`).
+      # character; any other character begins with a byte out of it.
+      #
+      #: (Array[code_range] ranges) -> byte_set
       def ascii_first_bytes(ranges)
-        return nil unless @enc.ascii_compatible?
-
-        bytes = ranges.reduce(0) { |acc, (first, last)| first > 0x7F ? acc : acc | byte_range(first, [last, 0x7F].min) }
-        ranges.any? { |_, last| last > 0x7F } ? bytes | byte_range(0x80, 0xFF) : bytes
+        bits = 0 #: byte_set
+        ranges.each { |first, last| bits |= byte_range(first, [last, 0x7F].min) if first <= 0x7F }
+        ranges.any? { it[1] > 0x7F } ? bits | byte_range(0x80, 0xFF) : bits
       end
 
-      def byte_range(first, last) = ((1 << (last - first + 1)) - 1) << first
+      # The bytes from `first` to `last`: those up to `last` but those below
+      # `first`.
+      #
+      #: (u32 first, u32 last) -> byte_set
+      def byte_range(first, last) = (ALL_BYTES >> (255 - last)) ^ (ALL_BYTES >> (256 - first))
     end
   end
 end

@@ -68,6 +68,9 @@ module Naraku
 
     attr_reader mode: mode
     attr_reader locale: locale
+
+    # The case folding of the values of the C API (`ink_case_fold_from_ext`).
+    def self.from_ext: (u32 mode, u32 locale) -> CaseFold
   end
 
   # An encoding (`const nk_encoding_t*`), with the functions of
@@ -86,6 +89,27 @@ module Naraku
     # code).
     %a{fields: folded codes}
     type fold_class = [Array[u32], Array[u32]]
+
+    # The scheme of the bytes of an encoding (`nk_scheme_t`).
+    %a{c: nk_scheme_t}
+    %a{prefix: NK_SCHEME}
+    type scheme = :single_byte | :us_ascii | :utf_8 | :wtf_8 | :cesu_8 | :utf_16le | :utf_16be | :wtf_16le
+                | :wtf_16be | :utf_32le | :utf_32be | :shift_jis | :euc_jp | :euc_kr | :euc_tw | :big5 | :big5_hkscs
+                | :big5_uao | :gbk | :cp949 | :gb18030 | :emacs_mule
+
+    # The charset mode of the value of the C API.
+    def self.charset_mode: (u32 value) -> charset_mode
+
+    # The scheme of the encoding.
+    def scheme: () -> scheme
+
+    # Whether the bytes below 0x80 are the characters of ASCII
+    # (`NK_SCHEME_FLAG_ASCII_COMPATIBLE`).
+    def ascii_compatible?: () -> bool
+
+    # The least and the most bytes of a character.
+    def min_len: () -> usize
+    def max_len: () -> usize
 
     # The case folding of `code` (`nk_encoding_fold`).
     %a{fallible}

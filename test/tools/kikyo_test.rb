@@ -441,6 +441,70 @@ class KikyoTest < Minitest::Test
                        'return type == NK_NODE_TYPE_LITERAL && ink_sample_counter_above(counter, counter->count);'
   end
 
+  def test_sets_of_bits
+    header, c = translate(<<~RUBY, prelude: <<~TYPES)
+      LOW = (1 << 64) - 1 #: bits
+      HIGH = LOW << 64 #: bits
+
+      #: (bits set, u32 code) -> bool
+      def check(set, code)
+        bits = 0 #: bits
+        bits |= 1 << code
+        bits = (bits ^ HIGH) >> 3
+        !(set & bits).zero? && set.anybits?(LOW)
+      end
+    RUBY
+      # @rbs!
+      #   %a{bits: 130}
+      #   type bits = Integer
+    TYPES
+    assert_includes header, "typedef struct {\n  uint64_t words[3];\n} ink_sample_bits_t;"
+    assert_includes header, '#define INK_SAMPLE_HIGH ((ink_sample_bits_t){{0, UINT64_MAX, 0}})'
+    assert_includes header, "static inline ink_sample_bits_t ink_sample_bits_bit(size_t index) {\n  INK_ASSERT(index < 130);"
+    assert_includes c, <<~C
+      bool ink_sample_check(ink_sample_bits_t set, uint32_t code) {
+        ink_sample_bits_t bits = (ink_sample_bits_t){{0}};
+        bits = ink_sample_bits_or(bits, ink_sample_bits_bit(code));
+        bits = ink_sample_bits_shift_right(ink_sample_bits_xor(bits, INK_SAMPLE_HIGH), 3);
+        return !ink_sample_bits_zero_bits(ink_sample_bits_and(set, bits)) && ink_sample_bits_any_bits(set, INK_SAMPLE_LOW);
+      }
+    C
+  end
+
+  def test_bitwise_operations_of_integers_parts_of_arrays_and_new_instances
+    _, c = translate(<<~RUBY)
+      class Counter
+        attr_reader :count #: u32
+
+        #: (u32 count) -> void
+        def initialize(count)
+          @count = count
+        end
+      end
+
+      #: (Array[u32] a, u32 x, u32 shift) -> u32
+      def mix(a, x, shift)
+        part = a[1, 2]
+        counter = Counter.new(part.size)
+        (x | 0x80) ^ ((counter.count & 0xFF) >> shift)
+      end
+    RUBY
+    assert_includes c, 'err = ink_u32_array_slice(compiler, a, 1, 2, &part);'
+    assert_includes c, <<~C
+      void* allocated = NULL;
+        err = ink_compiler_alloc(compiler, sizeof(ink_sample_counter_t), &allocated);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        ink_sample_counter_t* counter = (ink_sample_counter_t*)allocated;
+        *counter = (ink_sample_counter_t){0};
+        INK_ASSERT(part->len <= UINT32_MAX);
+        ink_sample_counter_init(counter, (uint32_t)part->len);
+        INK_ASSERT(shift < 32);
+        *out_result = (x | 0x80) ^ ((counter->count & 0xFF) >> shift);
+    C
+  end
+
   def test_enums_and_structs
     header, c = translate(<<~RUBY, prelude: <<~TYPES)
       Item = Struct.new(
@@ -572,8 +636,9 @@ class KikyoTest < Minitest::Test
     assert_includes c, "ink_sample_span_optional_t ink_sample_span_below(uint64_t limit, ink_u32_array_t* codes) {\n  " \
                        "if (limit == UINT64_MAX || codes->len == 0) {\n    " \
                        "return (ink_sample_span_optional_t){.present = false};\n  }\n"
-    assert_includes c, "  return (ink_sample_span_optional_t){\n    .present = true,\n    " \
-                       ".value = (ink_sample_span_t){.low = codes->items[0], .high = (uint32_t)limit}\n  };\n"
+    # clang-format puts the type of the compound literal on a line of its own.
+    assert_includes c, "  return (\n    ink_sample_span_optional_t\n  ){.present = true, " \
+                       ".value = (ink_sample_span_t){.low = codes->items[0], .high = (uint32_t)limit}};\n"
     assert_includes c, "uint64_t ink_sample_some(uint32_t code) {\n  return code;\n}"
     assert_includes c, 'return index != SIZE_MAX ? index : 0;'
     assert_includes c, "size_t ink_sample_some_index(size_t index) {\n  INK_ASSERT(index != SIZE_MAX);\n  return index;\n}"
@@ -666,6 +731,7 @@ class KikyoTest < Minitest::Test
       "class_sets: false, string_escapes: false)\n  b\nrescue Naraku::Error\n  0\nend\n" =>
         [3, 'or a tuple of as many fields (not Naraku::Encoding::prop_name)'],
       "#: (i64 x) -> i64\ndef f(x) = x * x\n" => [2, '* of i64 that may overflow is out of the subset'],
+      "#: (Integer x) -> void\ndef f(x) = nil\n" => [2, 'unknown type: Integer'],
     }.each do |body, (line, message)|
       error = assert_raises(Kikyo::Error, body) { translate(body) }
       assert error.message.start_with?("#{PATH}:#{FIRST_LINE + line - 1}: "), "#{body}: #{error.message}"

@@ -15,8 +15,12 @@ module Kikyo
     UNARY = 15
     MULTIPLICATIVE = 13
     ADDITIVE = 12
+    SHIFT = 11
     RELATIONAL = 10
     EQUALITY = 9
+    BIT_AND = 8
+    BIT_XOR = 7
+    BIT_OR = 6
     AND = 5
     OR = 4
     CONDITIONAL = 3
@@ -61,6 +65,7 @@ module Kikyo
     # The names of the functions of an array, a Hash or a Set of `type`
     # (`ink_u32_array_push`) and of `[a, b].max` of `type` (`ink_max_u32`).
     def array_fn(type, name) = "#{type.c.delete_suffix('_t')}_#{name}"
+    def bits_fn(type, name) = "#{type.stem}_#{name}"
     def min_max_fn(op, type) = "ink_#{op}_#{type.name}"
 
     # Writes the statement of a call of `name` with the arguments `args` (the
@@ -140,6 +145,15 @@ module Kikyo
         end
 
         if expr.is_a?(Braced)
+          # clang-format puts the type of a compound literal after `return`
+          # on a line of its own where the rest then fits.
+          contents = expr.flat.delete_prefix("(#{expr.type})")
+          if prefix == 'return ' && fits?(")#{contents}#{suffix}")
+            line("#{prefix}(")
+            indented { line(expr.type) }
+            return line(")#{contents}#{suffix}")
+          end
+
           line("#{prefix}(#{expr.type}){")
           indented do
             expr.fields.each_with_index { |(field, value), i| statement(".#{field} = ", value, i == expr.fields.size - 1 ? '' : ',') }

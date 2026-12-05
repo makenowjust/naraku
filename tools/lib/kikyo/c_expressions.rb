@@ -23,7 +23,59 @@ module Kikyo
       'size_t' => %w[0 SIZE_MAX]
     }.freeze
 
+    # The columns that a conditional expression leaves on its line for the
+    # assignment of its value.
+    CHOICE_ROOM = 20
+
+    # The functions of the operations of the sets of bits.
+    BITS_FUNCTIONS = { :| => :or, :& => :and, :^ => :xor, :>> => :shift_right }.freeze
+
+    # The C operators of the operations of the bits of integers, and their
+    # precedences.
+    BITWISE = { :| => BIT_OR, :& => BIT_AND, :^ => BIT_XOR, :>> => SHIFT }.freeze
+
+    # The C of a set of bits: a struct of its words, from the bit 0.
+    def self.bits_literal(type, value)
+      return "(#{type.c}){{0}}" if value.zero?
+
+      words = Array.new(type.words) do |i|
+        word = (value >> (64 * i)) & ((1 << 64) - 1)
+        if word.zero? then '0'
+        elsif word == (1 << 64) - 1 then 'UINT64_MAX'
+        elsif word <= 0xFFFF_FFFF then format('0x%X', word)
+        else format('UINT64_C(0x%X)', word)
+        end
+      end
+      "(#{type.c}){{#{words.join(', ')}}}"
+    end
+
     private
+
+    # An operation of the bits of integers, or of a set of bits: a call of
+    # its function of the header (`CBits`).
+    def bits_value(ir)
+      case ir
+      when IR::Bitwise then bitwise(ir)
+      when IR::BitsLit then text(CExpressions.bits_literal(ir.type, ir.value))
+      when IR::BitsBit then Call.new(bits_fn(ir.type, :bit), [value(ir.index)])
+      when IR::BitsOp then Call.new(bits_fn(ir.type, BITS_FUNCTIONS.fetch(ir.op)), [value(ir.left), value(ir.right)])
+      when IR::BitsTest
+        Call.new(bits_fn(ir.left.type, :"#{ir.test}_bits"), [value(ir.left), *(ir.right ? [value(ir.right)] : [])])
+      end
+    end
+
+    # `|`, `&`, `^` and `>>` of integers: a shift by fewer bits than those of
+    # the type is asserted (if it may be by more). The operands that are
+    # operations are in parentheses (as clang wants them).
+    def bitwise(ir)
+      left = value(ir.left)
+      right = value(ir.right)
+      if ir.check
+        right = reusable(ir.right, right)
+        assert_line("#{operand(right, RELATIONAL + 1)} < #{ir.type.max.bit_length}")
+      end
+      text("#{operand(left, UNARY)} #{ir.op} #{operand(right, UNARY)}", BITWISE.fetch(ir.op))
+    end
 
     # The C of an expression. A call that may fail (or an expression that
     # needs a loop) is made before the statement, into a temporary variable.
@@ -67,8 +119,9 @@ module Kikyo
         args.concat(ir.args.map { value(it) })
         Call.new(ir.callee.c_name, args)
       when IR::NewArray, IR::FilledArray, IR::DupArray, IR::CaseValue, IR::Quantified, IR::Concat, IR::SortedCopy,
-           IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::Uniq, IR::Flatten
+           IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::Uniq, IR::Flatten, IR::Slice, IR::NewInstance
         hoist(ir)
+      when IR::Bitwise, IR::BitsLit, IR::BitsBit, IR::BitsOp, IR::BitsTest then bits_value(ir)
       when IR::MapHas then Call.new(array_fn(ir.map.type, :include), [value(ir.map), value(ir.key)])
       when IR::With then with(ir)
       when IR::ByteSize then text("#{operand(value(ir.string), PRIMARY)}->len")
@@ -386,8 +439,9 @@ module Kikyo
       prec = %i[== !=].include?(ir.op) ? EQUALITY : RELATIONAL
       left = value(ir.left)
       right = value(ir.right)
-      if ir.left.type.is_a?(Types::Array)
-        equal = Call.new(array_fn(ir.left.type, :equal), [left, right])
+      if ir.left.type.is_a?(Types::Array) || ir.left.type.is_a?(Types::Bits)
+        fn = ir.left.type.is_a?(Types::Bits) ? bits_fn(ir.left.type, :equal) : array_fn(ir.left.type, :equal)
+        equal = Call.new(fn, [left, right])
         return ir.op == :== ? equal : text("!#{equal.flat}", UNARY)
       end
       left, right = compare_casts(ir.left, ir.right, left, right) if ir.left.type.is_a?(Types::Int)
@@ -455,7 +509,9 @@ module Kikyo
         @then = value(ir.then_value)
         @else = value(ir.else_value)
       end
-      return text("#{operand(@cond, CONDITIONAL + 1)} ? #{operand(@then, CONDITIONAL + 1)} : #{operand(@else, CONDITIONAL)}", CONDITIONAL) unless lines
+      flat = "#{operand(@cond, CONDITIONAL + 1)} ? #{operand(@then, CONDITIONAL + 1)} : #{operand(@else, CONDITIONAL)}"
+      # One too long for a line (with an assignment before it) is an if.
+      return text(flat, CONDITIONAL) unless lines || @out.indent_text.size + flat.size + CHOICE_ROOM > COLUMNS
 
       hoist(ir)
     end
@@ -501,6 +557,7 @@ module Kikyo
       when IR::MapCache
         @out.line("#{Types.c_value(type)} #{name};")
         cache_into(name, ir)
+      when IR::NewInstance then new_instance_into(name, ir)
       when IR::ArrayLiteral
         @out.line("#{Types.c_value(type)} #{name};")
         array_literal_into(name, ir)
@@ -515,6 +572,8 @@ module Kikyo
       case ir
       when IR::Call then Kikyo.snake(ir.callee.name.to_s.delete_suffix('?').delete_suffix('!'))
       when IR::NewArray, IR::ArrayLiteral then 'array'
+      when IR::NewInstance then Kikyo.snake(ir.type.klass.names.last)
+      when IR::Slice then 'part'
       when IR::NewMap then ir.type.is_a?(Types::Set) ? 'set' : 'map'
       when IR::MapCache then 'cached'
       when IR::DupArray then 'copy'
@@ -525,6 +584,22 @@ module Kikyo
       when IR::Quantified then { any: 'found', all: 'all', none: 'none' }.fetch(ir.kind)
       else 'value'
       end
+    end
+
+    # A new instance of a translated class into `lvalue` (declared): its
+    # struct in the arena, zero, and then initialized.
+    def new_instance_into(lvalue, ir)
+      type = ir.type
+      allocated = temp_name('allocated')
+      @out.line("void* #{allocated} = NULL;")
+      call_checked(Call.new('ink_compiler_alloc', [text('compiler'), text("sizeof(#{type.c})"), text("&#{allocated}")]))
+      @out.line("#{Types.c_value(type)} #{lvalue} = (#{Types.c_value(type)})#{allocated};")
+      @out.line("*#{lvalue} = (#{type.c}){0};")
+      return unless ir.init
+
+      args = [*(ir.init.fallible ? [text('compiler')] : []), text(lvalue), *ir.args.map { value(it) }]
+      call = Call.new(ir.init.c_name, args)
+      ir.init.fallible ? call_checked(call) : @out.statement('', call, ';')
     end
 
     # A sorted copy of an array into `lvalue`: the copy, sorted in place.

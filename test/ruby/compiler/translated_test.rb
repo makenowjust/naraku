@@ -34,6 +34,7 @@ class TranslatedCompilerTest < Minitest::Test
   RecursionAtSamePosition = Naraku::Compiler::RecursionAtSamePosition
   IR = Naraku::Compiler::IR
   Alphabet = Naraku::Compiler::Alphabet
+  FirstBytes = Naraku::Compiler::FirstBytes
   C = Naraku::CompilerC
   MAX_CODE = CodeRanges::MAX_CODE
   # The kinds of the operations of two sets or more.
@@ -107,6 +108,17 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
   IR.singleton_class.prepend(IRMaker)
+
+  # The IRs (by their calls, as `IRRecorder` keeps them) and the encodings
+  # of the `FirstBytes` that the compiler makes, while `record_first_bytes`
+  # runs.
+  module FirstBytesRecorder
+    def new(ir, enc)
+      Thread.current[:naraku_first_bytes]&.<<([Marshal.load(Marshal.dump(ir.recorded_calls || [])), enc])
+      super
+    end
+  end
+  FirstBytes.singleton_class.prepend(FirstBytesRecorder)
 
   # The methods of an IR that return nothing (whose values in Ruby are those
   # of their last expressions).
@@ -269,6 +281,41 @@ class TranslatedCompilerTest < Minitest::Test
     end
     assert_includes maxes, largest
     assert_includes maxes, nil
+  end
+
+  # The first bytes of the blocks of the IRs of the patterns of the test
+  # cases of the specification, in their encodings, and of random patterns
+  # of groups that call each other.
+  def test_first_bytes
+    random = Random.new(20_261_209)
+    sources = Array.new(300) { random_calls(random, 5) }
+    calls = record_first_bytes do
+      SpecCases.all.flat_map(&:asserts).each { compile(it) }
+      sources.each { compile_source(it) }
+    end
+    refute_empty calls
+    assert(calls.any? { |_, enc| enc != Naraku::Encoding::UTF_8 })
+    calls.each { |ir_calls, enc| check_first_bytes(ir_calls, enc) }
+  end
+
+  # The first bytes of the sets of characters at the limits of the lengths
+  # of UTF-8, of the invalid characters, and of strings under `i`, in
+  # encodings of each kind.
+  def test_first_bytes_of_sets
+    sources = ['[\x{0}-\x{7F}]', '[\x{80}-\x{7FF}]', '[\x{7FF}-\x{800}]', '[\x{FFFF}-\x{10000}]', '[\x{10FFFF}]',
+               '[^a]', '\x{0}', '(?i)ss', '(?i)\x{DF}', '(?i)fi', 'a.b', '(?=ab)a', '(?<=a)b', '[a-z]+\d']
+    encodings = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::UTF_16LE, Naraku::Encoding::ASCII_8BIT]
+    calls = record_first_bytes do
+      sources.product(encodings).each do |source, enc|
+        Naraku::Regexp.new(source.b, enc)
+      rescue Naraku::ParseError, Naraku::Compiler::PatternError, NotImplementedError
+        nil
+      end
+    end
+    seen = calls.map(&:last).uniq
+    assert_includes seen, Naraku::Encoding::UTF_16LE
+    assert_includes seen, Naraku::Encoding::ASCII_8BIT
+    calls.each { |ir_calls, enc| check_first_bytes(ir_calls, enc) }
   end
 
   # A terminator is set once.
@@ -520,6 +567,30 @@ class TranslatedCompilerTest < Minitest::Test
     return assert_nil(C.alphabet(sets, strs, states), message) if expected.nil?
 
     assert_equal expected, C.alphabet(sets, strs, states), message
+  end
+
+  # Compares `FirstBytes` of the IR of the calls in the encoding with that of
+  # the C.
+  def check_first_bytes(calls, enc)
+    ir = IR.new
+    calls.each { |name, *args| ir.public_send(name, *args) }
+    first_bytes = FirstBytes.new(ir, enc)
+    blocks = ir.blocks.size
+    expected = [Array.new(blocks) { first_bytes[it] }, Array.new(blocks) { first_bytes.after_ops(it) },
+                Array.new(ir.strs.size) { first_bytes.peek_bits(it) }, Array.new(blocks) { FirstBytes.backward?(ir, it) }]
+    assert_equal expected, C.first_bytes(calls, enc), [enc.name, calls].inspect[0, 2000]
+  end
+
+  # The calls of the IRs of the `FirstBytes` that the compiler makes while the
+  # block runs, and their encodings.
+  def record_first_bytes
+    Thread.current[:naraku_irs] = []
+    Thread.current[:naraku_first_bytes] = []
+    yield
+    Thread.current[:naraku_first_bytes]
+  ensure
+    Thread.current[:naraku_irs] = nil
+    Thread.current[:naraku_first_bytes] = nil
   end
 
   def check_inlined_calls(tree)

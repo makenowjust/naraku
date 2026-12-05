@@ -317,13 +317,6 @@ module Kikyo
     end
 
     # The value of `x op= value`.
-    def operator_value(current, node)
-      op = node.binary_operator
-      raise error(node, "the operator #{op}= is out of the subset") unless ARITH_OPS.include?(op)
-
-      coerce(arith(op, current, expression(node.value, current.type), node), current.type, node)
-    end
-
     def element_of_target(target, node)
       case target
       when IR::ElementTarget then IR::Element.new(target.array, target.index, :index, node)

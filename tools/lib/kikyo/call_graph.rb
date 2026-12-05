@@ -24,8 +24,12 @@ module Kikyo
           case ir
           when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::RaisePattern, IR::RaiseInternal,
                IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut,
-               IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten
+               IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice
             method.fallible = true
+          when IR::NewInstance
+            method.fallible = true
+            # A call of `initialize` on the new instance (not on `self`).
+            calls[method] << IR::Call.new(ir.init, ir, ir.args, ir.node) if ir.init
           when IR::FieldRef, IR::FieldTarget then method.uses_self = true
           when IR::Call then calls[method] << ir
           end

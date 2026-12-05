@@ -1,14 +1,15 @@
 # frozen_string_literal: true
 
 require_relative 'ir'
+require_relative 'operators'
 require_relative 'types'
 
 module Kikyo
   # The checks of the expressions of the subset for `Checker`: their types,
   # the ranges of the values of the integers, and the calls.
   module Expressions
-    ARITH_OPS = %i[+ - * / %].freeze
-    COMPARE_OPS = %i[< <= > >= == !=].freeze
+    include Operators
+
     INT_TESTS = { odd?: :odd, even?: :even, zero?: :zero, positive?: :positive }.freeze
     QUANTIFIERS = { any?: :any, all?: :all, none?: :none }.freeze
     # The methods of the arrays whose blocks are C functions of their own,
@@ -70,6 +71,8 @@ module Kikyo
     def expression(node, expected = nil)
       case node
       when Prism::IntegerNode
+        return bits_literal(node, expected) if expected.is_a?(Types::Bits)
+
         expected.is_a?(Types::Int) ? int_literal(node.value, expected, node) : IR::IntLit.new(node.value, Types::Literal.new(node.value), node)
       when Prism::TrueNode, Prism::FalseNode then IR::BoolLit.new(node.is_a?(Prism::TrueNode), node)
       when Prism::SymbolNode then symbol(node, expected)
@@ -212,7 +215,8 @@ module Kikyo
       return self_call(node, args) if node.receiver.nil?
       return unary_not(node) if name == :!
       return min_max(node, args, expected) if %i[max min].include?(name) && node.receiver.is_a?(Prism::ArrayNode)
-      return constant_call(node, args, expected) if node.receiver.is_a?(Prism::ConstantReadNode) || node.receiver.is_a?(Prism::ConstantPathNode)
+      return bits_bit(node, args, expected) if name == :<< && expected.is_a?(Types::Bits)
+      return constant_call(node, args, expected) if constant_receiver?(node.receiver)
 
       # `freeze` keeps the Ruby from changing a value that it shares; C does
       # not, and the value is the same.
@@ -232,10 +236,17 @@ module Kikyo
 
         return IR::Concat.new(receiver, value(args[0], receiver.type), node)
       end
+      return bits_call(receiver, name, args, node) if receiver.type.is_a?(Types::Bits)
+
       if ARITH_OPS.include?(name)
         raise error(node, "#{name} takes one value") unless args.size == 1
 
         return arith(name, receiver, expression(args[0], operand_type(receiver)), node)
+      end
+      if BITWISE_OPS.include?(name)
+        raise error(node, "#{name} takes one value") unless args.size == 1
+
+        return bitwise(name, receiver, expression(args[0]), node)
       end
       if COMPARE_OPS.include?(name)
         raise error(node, "#{name} takes one value") unless args.size == 1
@@ -244,6 +255,14 @@ module Kikyo
       end
 
       receiver_call(receiver, name, args, node)
+    end
+
+    # Whether the receiver of a call is a module or a class (not the value
+    # of a constant).
+    def constant_receiver?(receiver)
+      return false unless receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+
+      !@program.lookup(constant_name(receiver), @ns, :constants)
     end
 
     # A method of a value (not of `self`, a constant or a class).
@@ -442,6 +461,8 @@ module Kikyo
       end
 
       target = @program.lookup_namespace(names, @ns) or raise error(node, "unknown module #{names.join('::')}")
+      return new_instance(target, args, node) if node.name == :new && target.class? && !target.skipped && !target.extern_type
+
       method = target.methods[node.name]
       raise error(node, "unknown method #{target.name}.#{node.name}") unless method
       raise error(node, "#{target.name}.#{node.name} is Ruby only (@rbs skip)") if method.is_a?(Skipped)
@@ -464,7 +485,8 @@ module Kikyo
         no_args.call
         IR::Element.new(array, nil, name, node)
       when :[]
-        raise error(node, '[] of an array takes an index') unless args.size == 1
+        return slice(array, args, node) if args.size == 2
+        raise error(node, '[] of an array takes an index (or a start and a length)') unless args.size == 1
 
         IR::Element.new(array, value(args[0], Types::USIZE), :index, node)
       when :dup
@@ -563,102 +585,20 @@ module Kikyo
       IR::MinMax.new(node.name, coerce(left, type, node), coerce(right, type, node), type, range, node)
     end
 
-    # Arithmetic. The operands are of a type that has both; the result is of
-    # that type if it has all the values the result may take, of `i64` if
-    # the operands are of 32 bits or less (where the result is exact),
-    # and otherwise of that type, `overflow` (asserted in C, and checked in
-    # Ruby).
-    def arith(op, left, right, node)
-      left = expression_literal(left, right)
-      right = expression_literal(right, left)
-      [left, right].each do |operand|
-        raise error(node, "#{op} of #{operand.type}") unless operand.type.is_a?(Types::Int) || operand.type.is_a?(Types::Literal)
-      end
-      if left.type.is_a?(Types::Literal) && right.type.is_a?(Types::Literal)
-        value = left.value.public_send(op, right.value)
-        return IR::IntLit.new(value, Types::Literal.new(value), node)
-      end
+    # `Name.new(args)` of a translated class: its instance, made by its
+    # `initialize`.
+    def new_instance(klass, args, node)
+      init = klass.methods[:initialize]
+      init = nil unless init.is_a?(MethodDecl)
+      params = init ? init.params : []
+      raise error(node, "#{klass.name}.new takes #{params.size} arguments") unless args.size == params.size
 
-      lr = range_of(left)
-      rr = range_of(right)
-      if %i[/ %].include?(op) && (lr.begin.negative? || rr.begin <= 0)
-        raise error(node, "#{op} of the subset is of a value that is not negative by one that is positive")
-      end
-
-      range =
-        case op
-        when :+ then (lr.begin + rr.begin)..(lr.end + rr.end)
-        when :- then (lr.begin - rr.end)..(lr.end - rr.begin)
-        when :* then [lr.begin * rr.begin, lr.begin * rr.end, lr.end * rr.begin, lr.end * rr.end].minmax.then { it[0]..it[1] }
-        when :/ then (lr.begin / rr.end)..(lr.end / rr.begin)
-        when :% then 0..(rr.end - 1)
-        end
-      type = common_type(left, right, node)
-      if type.include?(range)
-        IR::Arith.new(op, left, right, type, range, false, node)
-      elsif !type.wide? && Types::I64.include?(range)
-        IR::Arith.new(op, left, right, Types::I64, range, false, node)
-      else
-        # The C asserts that the operands do not overflow, which is simple
-        # but of a product of signed integers.
-        raise error(node, "* of #{type} that may overflow is out of the subset") if op == :* && type.signed?
-
-        clamped = [range.begin, type.min].max..[range.end, type.max].min
-        IR::Arith.new(op, left, right, type, clamped, true, node)
-      end
+      IR::NewInstance.new(Types::Instance.new(klass), init, args.zip(params).map { |arg, (_, type)| value(arg, type) }, node)
     end
 
-    # A literal operand takes the type of the other operand.
-    def expression_literal(ir, other)
-      return ir unless ir.type.is_a?(Types::Literal) && other.type.is_a?(Types::Int)
-
-      IR::IntLit.new(ir.value, other.type, ir.node)
-    end
-
-    # The type of two integer operands: one that has the values of both.
-    def common_type(left, right, node)
-      types = [left.type, right.type].grep(Types::Int)
-      return types[0] if types.size == 1
-      return left.type if types.empty? # both literal (a constant)
-      return left.type if left.type == right.type
-
-      a, b = types
-      return a if a.include?(b.range)
-      return b if b.include?(a.range)
-      return Types::I64 if !a.wide? && !b.wide?
-
-      raise error(node, "#{a} and #{b} have no common type")
-    end
-
-    def compare(op, left, right, node)
-      left = expression_literal(left, right)
-      right = expression_literal(right, left)
-      lt = left.type
-      rt = right.type
-      if lt.is_a?(Types::Int) || rt.is_a?(Types::Int)
-        raise error(node, "#{op} of #{lt} and #{rt}") unless [lt, rt].all?(Types::Int)
-
-        comparable!(left, right, node)
-      elsif %i[== !=].include?(op)
-        # Two arrays are equal if their elements are, as the keys of a Hash
-        # are compared.
-        comparable = lt.is_a?(Types::Enum) || lt == Types::BOOL || (lt.is_a?(Types::Array) && Types.hashable?(lt))
-        raise error(node, "#{op} of #{lt} and #{rt}") unless lt == rt && comparable
-      else
-        raise error(node, "#{op} of #{lt} and #{rt}")
-      end
-      IR::Compare.new(op, left, right, node)
-    end
-
-    # Two integers are compared in C as they are, or with the casts that
-    # `CEmitter#compare_casts` makes; a signed value that may be negative is
-    # not compared with an unsigned one of 64 bits.
-    def comparable!(left, right, node)
-      signed, unsigned = [left, right].partition { it.type.signed? }
-      return if signed.empty? || unsigned.empty?
-      return unless range_of(signed[0]).begin.negative? && unsigned[0].type.wide?
-
-      raise error(node, "#{signed[0].type} that may be negative is compared with #{unsigned[0].type}")
+    # `array[start, length]`: a copy of a part of the array.
+    def slice(array, args, node)
+      IR::Slice.new(array, value(args[0], Types::USIZE), value(args[1], Types::USIZE), node)
     end
   end
 end

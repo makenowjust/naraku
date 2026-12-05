@@ -188,7 +188,11 @@ module Kikyo
     def extern? = !keywords.nil?
 
     def c_name
-      base = initializer? ? 'init' : Kikyo.snake(name.to_s.delete_suffix('?').delete_suffix('!'))
+      base =
+        if initializer? then 'init'
+        elsif name == :[] then 'at'
+        else Kikyo.snake(name.to_s.delete_suffix('?').delete_suffix('!'))
+        end
       "#{namespace.c_prefix}_#{base}"
     end
 
@@ -394,7 +398,7 @@ module Kikyo
     def read_extern_method(decl, ns)
       file = PRELUDE_FILE
       line = decl.location.start_line
-      raise Error.new(file.path, line, "#{decl.name} of the prelude is of an instance of a class") unless ns.class? && decl.kind == :instance
+      raise Error.new(file.path, line, "#{decl.name} of the prelude is of a class") unless ns.class?
       raise Error.new(file.path, line, "#{decl.name} of the prelude has one type (no overloads)") unless decl.overloads.size == 1
 
       function = decl.overloads[0].method_type.type
@@ -412,12 +416,13 @@ module Kikyo
         end
         keywords = function.required_keywords.map { |key, param| [key, resolve_type(param.type, ns, file, line)] }
         raises = annotations(decl, 'raises').flat_map(&:split)
-        method = MethodDecl.new(name: decl.name, namespace: ns, kind: :instance, params: positionals + keywords,
+        kind = decl.kind == :singleton ? :singleton : :instance
+        method = MethodDecl.new(name: decl.name, namespace: ns, kind:, params: positionals + keywords,
                                 return_type: resolve_type(function.return_type, ns, file, line), node: nil, file:,
                                 doc: rbs_doc(decl), private: false, keywords: keywords.map(&:first))
         method.raises = raises
         method.fallible = !raises.empty? || decl.annotations.any? { it.string == 'fallible' }
-        method.uses_self = true
+        method.uses_self = kind == :instance
         ns.methods[decl.name] = method
       end
     end
@@ -457,6 +462,12 @@ module Kikyo
           return Types::Enum.new(name:, c:, stem: c_base, prefix:, symbols:, doc:, extern: true)
         end
         Types::Enum.new(name:, c: "#{c_base}_t", stem: c_base, prefix: c_base.upcase, symbols:, doc:, extern: false)
+      when RBS::Types::ClassInstance
+        width = annotation(rbs, 'bits') or return resolve_type(type, ns, file, line)
+        raise Error.new(file.path, line, "a set of bits is an Integer (#{name})") unless type.name.to_s == 'Integer' && type.args.empty?
+        raise Error.new(file.path, line, "the bits of #{name} are a positive number: %a{bits: N}") unless width.match?(/\A[1-9]\d*\z/)
+
+        Types::Bits.new(name:, c: "#{c_base}_t", stem: c_base, width: Integer(width), doc:)
       when RBS::Types::Tuple
         fields = annotation(rbs, 'fields')&.split
         raise Error.new(file.path, line, "a tuple needs the names of its fields: %a{fields: NAME...} (#{name})") unless fields&.size == type.types.size
@@ -564,16 +575,51 @@ module Kikyo
         ns.records[name] = read_record(file, ns, name, value, doc, data: false)
       elsif data_define?(file, value)
         ns.records[name] = read_record(file, ns, name, value, doc, data: true)
-      elsif value.is_a?(Prism::IntegerNode)
-        rbs = file.trailing_type(node) or raise Error.at(file.path, node, "the constant #{name} needs its type: #: TYPE")
+      elsif (rbs = file.trailing_type(node))
         @pending << lambda do
           type = resolve_type(rbs, ns, file, node.location.start_line)
-          raise Error.at(file.path, node, "the value of #{name} is not of #{type}") unless type.is_a?(Types::Int) && type.include?(value.value..value.value)
+          if type.is_a?(Types::Int)
+            raise Error.at(file.path, node, "the value of #{name} is an integer literal") unless value.is_a?(Prism::IntegerNode)
+            raise Error.at(file.path, node, "the value of #{name} is not of #{type}") unless type.include?(value.value..value.value)
 
-          ns.constants[name] = Constant.new(name:, namespace: ns, type:, value: value.value, doc:, node:)
+            ns.constants[name] = Constant.new(name:, namespace: ns, type:, value: value.value, doc:, node:)
+          elsif type.is_a?(Types::Bits)
+            bits = constant_bits(file, ns, value)
+            raise Error.at(file.path, node, "the value of #{name} is not of #{type}") unless bits.between?(0, type.max)
+
+            ns.constants[name] = Constant.new(name:, namespace: ns, type:, value: bits, doc:, node:)
+          else
+            raise Error.at(file.path, node, "a constant of the subset is an integer, a set of bits or a Struct: #{name}")
+          end
         end
       else
-        raise Error.at(file.path, node, "a constant of the subset is an integer or a Struct (or @rbs skip): #{name}")
+        raise Error.at(file.path, node, "the constant #{name} needs its type: #: TYPE (or @rbs skip)")
+      end
+    end
+
+    # The value of a constant of a set of bits: an expression of integer
+    # literals, the constants before it in the module, and `<< >> | & ^ + -`.
+    def constant_bits(file, ns, node)
+      case node
+      when Prism::IntegerNode then node.value
+      when Prism::ParenthesesNode
+        body = node.body
+        raise Error.at(file.path, node, 'parentheses of a constant have an expression') unless body.is_a?(Prism::StatementsNode) && body.body.size == 1
+
+        constant_bits(file, ns, body.body[0])
+      when Prism::ConstantReadNode
+        const = ns.constants[node.name.to_s]
+        raise Error.at(file.path, node, "#{node.name} is not a constant before it of the module") unless const.is_a?(Constant)
+
+        const.value
+      when Prism::CallNode
+        args = node.arguments&.arguments || []
+        unless %i[<< >> | & ^ + -].include?(node.name) && node.receiver && args.size == 1 && !node.block
+          raise Error.at(file.path, node, "an operation out of a constant: #{node.name}")
+        end
+
+        constant_bits(file, ns, node.receiver).public_send(node.name, constant_bits(file, ns, args[0]))
+      else raise Error.at(file.path, node, "an expression out of a constant: #{node.type}")
       end
     end
 

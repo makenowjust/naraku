@@ -17,6 +17,7 @@ module CompilerTranslation
     lib/naraku/compiler/recursion_at_same_position.rb
     lib/naraku/compiler/ir.rb
     lib/naraku/compiler/alphabet.rb
+    lib/naraku/compiler/first_bytes.rb
   ].freeze
 
   # The header of their C; the source of each is in src/compiler/generated.

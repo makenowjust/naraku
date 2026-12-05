@@ -104,7 +104,7 @@ module Kikyo
       when IR::Call then ir.callee.fallible
       when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Concat, IR::SortedCopy, IR::SortInPlace,
            IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq,
-           IR::Flatten
+           IR::Flatten, IR::Slice, IR::NewInstance
         true
       else false
       end
@@ -278,7 +278,7 @@ module Kikyo
           return ir.is_a?(IR::MapCache) ? cache_into(lvalue, ir) : array_literal_into(lvalue, ir)
         end
       when IR::Call, IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy, IR::NewMap, IR::Uniq,
-           IR::Flatten
+           IR::Flatten, IR::Slice
         if fallible_ir?(ir)
           if !direct && !declare
             temp = hoist(ir)
@@ -291,6 +291,10 @@ module Kikyo
           call_checked(fallible_call(ir, text(address_of(lvalue))))
           return
         end
+      when IR::NewInstance
+        # A new local of the instance is the pointer that the allocation
+        # gives.
+        return new_instance_into(lvalue, ir) if declare
       when IR::CaseValue, IR::Choice
         if declare || hoists?(ir)
           @out.line("#{Types.c_value(declare)} #{lvalue};") if declare

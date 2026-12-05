@@ -40,10 +40,10 @@ A construction out of the subset is an error at its line
 | File | What it does |
 |------|--------------|
 | `declarations.rb` | Reads the modules, the classes, the constants, the Structs, the methods and their annotations (`Program`). |
-| `checker.rb`, `expressions.rb`, `narrowings.rb`, `library_blocks.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
+| `checker.rb`, `expressions.rb`, `operators.rb`, `narrowings.rb`, `library_blocks.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
 | `call_graph.rb` | Marks the methods that may fail and those that use `self`, and rejects a recursion. |
 | `ir.rb`, `types.rb` | The typed representation, and the types with their C. |
-| `c_header.rb`, `c_tables.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_blocks.rb`, `c_calls.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`). |
+| `c_header.rb`, `c_tables.rb`, `c_bits.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_blocks.rb`, `c_calls.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`). |
 | `ruby_checks.rb` | The checks in Ruby of the values that the C asserts, and of what it takes for granted, for the tests. |
 | `prelude.rbs` | The types of the integers of C, and the types and the functions of C that the translated methods use. |
 
@@ -62,11 +62,11 @@ Array, `nil` is `nil`.
 |-------|------------|
 | A method | `#: (u32 code, Array[code_range] ranges) -> bool` on the line before `def` (the names of the parameters are those of the `def`); `def name #: T` for a method without parameters. |
 | A local variable | `x = 0 #: usize` at its first assignment, when its value does not give its type (an integer literal, `[]`, `{}`, `Set.new`). |
-| A constant | `MAX_CODE = 0xFFFF_FFFF #: u32` (an integer). |
+| A constant | `MAX_CODE = 0xFFFF_FFFF #: u32` (an integer literal), or `ANYTHING = ALL_BYTES \| END_OF_STRING #: byte_set` (a set of bits, whose value Kikyo computes from integer literals, the constants before it, `<< >> \| & ^ + -` and parentheses). |
 | A Struct | `Node = Struct.new(:kind, #: kind` and so on, a type after each member; the comments before a member are those of its field. |
 | A Data | `Goto = Data.define(:block #: usize) do ... end`, as a Struct; the methods of its block are Ruby only (`kind`). A Data without members is a class of a union (below), and has no struct. |
 | An instance variable | `# @rbs @nodes: Array[Node]` in the body of the class, or `attr_reader :singles #: Array[code_range]` (or `attr_accessor`, whose writer the Ruby around calls). |
-| Types | A block `# @rbs!` of `type NAME = TYPE`: a union of symbols is an enum (`type kind = :ranges \| :strings`), a union of classes of Data is a union (`type term = Goto \| Split \| Match`), and a tuple names its fields with `%a{fields: first last}` (`type code_range = [u32, u32]`). `T?` is a value of `T` or `nil`. |
+| Types | A block `# @rbs!` of `type NAME = TYPE`: a union of symbols is an enum (`type kind = :ranges \| :strings`), a union of classes of Data is a union (`type term = Goto \| Split \| Match`), a tuple names its fields with `%a{fields: first last}` (`type code_range = [u32, u32]`), and `%a{bits: 257} type byte_set = Integer` is a set of 257 bits. `T?` is a value of `T` or `nil`. |
 | Ruby only | `# @rbs skip` before a method, a constant or a class: it is not translated (and not callable from the translated methods). |
 
 A type of a block `@rbs!` belongs to the module or the class around it, and
@@ -84,6 +84,7 @@ is found from the modules in it, as a constant.
 | an enum | Symbol | an enum (`INK_CLASS_SET_KIND_RANGES`) |
 | a tuple | Array of its fields | a struct, by value (`ink_code_range_t`) |
 | a Struct, a Data | Struct, Data | a struct, by value (`ink_class_set_node_t`; the fields of a Data are not written) |
+| a set of bits (`%a{bits: N} type T = Integer`) | an Integer from 0 below `1 << N` | a struct of the words of its bits, by value (`ink_first_bytes_byte_set_t`; see [Sets of bits](#sets-of-bits)) |
 | a union of classes of Data | a value of one of them | a struct of the tag of its class and a union of their structs, by value (`ink_ir_term_t`; see [Unions and nil](#unions-and-nil)) |
 | `T?` (`T` an integer of 32 bits or less, `usize`, a union, a tuple or a Struct) | a value or `nil` | an integer of 64 bits for an integer of 32 bits or less (`uint64_t` of `u32?`), `nil` being its largest value; `size_t` for `usize?`, `nil` being `SIZE_MAX`; `T` for a union, `nil` being the tag `NONE`; a struct of `present` and `value` for a tuple or a Struct (`ink_code_range_optional_t`) |
 | `Array[T]` | Array | a pointer to `{T* items; size_t len; size_t cap;}` in the arena (`ink_u32_array_t*`) |
@@ -256,6 +257,26 @@ An assignment of a local ends what is known of it; an assignment in a loop
 of a local narrowed out of the loop is an error (the next turn of the loop
 would read it as narrowed).
 
+## Sets of bits
+
+A set of bits of a fixed width, `%a{bits: N} type T = Integer`, is an
+Integer in Ruby, and in C a struct of `(N + 63) / 64` words of 64 bits (the
+bit `i` is the bit `i % 64` of `words[i / 64]`), by value. The header has a
+static inline function of each operation, which the C calls:
+
+| Ruby | C |
+|------|---|
+| `0` (where a `T` goes), a constant of `T` | `(T){{0}}`, the macro of its words (`(T){{UINT64_MAX, ..., 0x1}}`) |
+| `1 << i` (where a `T` goes) | `T_bit(i)` (`i` asserted to be below `N`) |
+| `a \| b`, `a & b`, `a ^ b`, `a >> n` (and `\|=`, `&=`, `^=`) | `T_or`, `T_and`, `T_xor`, `T_shift_right` (`n` asserted to be at most `N`) |
+| `a == b`, `a != b` | `T_equal` |
+| `a.allbits?(b)`, `a.anybits?(b)`, `a.nobits?(b)`, `a.zero?` | `T_all_bits`, `T_any_bits`, `T_none_bits`, `T_zero_bits` |
+
+The operations keep a set within its `N` bits: there is no `<<` of a set,
+nor `~`, nor arithmetic (`ALL_BYTES ^ x` complements within the set
+`ALL_BYTES`). A set is a key or a value of a Hash and an element of an
+Array, as a tuple is.
+
 ## Hashes and Sets
 
 A Hash and a Set of the translated methods are of keys that C compares by
@@ -303,6 +324,8 @@ them, in `module Naraku`:
 | `%a{c: nk_charset_mode_t} %a{prefix: NK_CHARSET} type charset_mode = :compat \| :consistent` | an enum of C (`:compat` is `NK_CHARSET_COMPAT`) |
 | `%a{c: nk_node_type_t} %a{prefix: NK_NODE_TYPE} type node_type = :literal \| ...` | the types of the nodes of the parser (`:literal` is `NK_NODE_TYPE_LITERAL`), and so the types of the assertions (`assertion_type`) |
 | `%a{c: nk_case_fold_t} class CaseFold` with `attr_reader mode: mode` | a struct of C of the attributes (a Data of Ruby), by value |
+| `%a{c: nk_scheme_t} %a{prefix: NK_SCHEME} type scheme = :single_byte \| ...` | the schemes of the encodings (`@enc.scheme == :utf_8` is `ink_encoding_scheme(self->enc) == NK_SCHEME_UTF_8`) |
+| `def self.from_ext: (u32 mode, u32 locale) -> CaseFold` (a singleton method) | `nk_case_fold_t ink_case_fold_from_ext(uint32_t mode, uint32_t locale)`, without `self` |
 | `%a{c: const nk_encoding_t*} class Encoding` | a pointer of C, which the translated methods only pass on |
 | `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it) |
 | `%a{fallible} def fold: (u32 code, CaseFold case_fold, mode: charset_mode) -> Array[u32]` | `nk_error_t ink_encoding_fold(ink_compiler_t* compiler, const nk_encoding_t* self, uint32_t code, nk_case_fold_t case_fold, nk_charset_mode_t mode, ink_u32_array_t** out_result)` |
@@ -433,8 +456,12 @@ parameters of a method are positional and required, and it takes no block.
 | `term.block` (a union narrowed to `Goto`) | `term.as.goto_.block` |
 | `CONST`, `Mod::CONST`, `ErrorCode::NAME` | the macro, `NK_ERR_NAME` |
 | `+ - * / %`, `< <= > >= == !=`, `&&`, `\|\|`, `!`, `-x` | the same, with the casts of the integers above (`-x` in `int64_t`) |
+| `a \| b`, `a & b`, `a ^ b`, `a >> n` (integers that are not negative) | the same, in a type of both (that of `a` for `>>`; `n` asserted to be below its bits) |
+| the operations of a set of bits | see [Sets of bits](#sets-of-bits) |
 | `c ? a : b`, `if` and `case` as values | `c ? a : b`, or an `if` or a `switch` that assigns the value |
 | `[]`, `[a, b]` (of a type given by its place, also the left of `+`), `Array.new(n, v)`, `a.dup`, `a + b` | `ink_T_array_new` (and `ink_T_array_push` of each element), `ink_T_array_new_filled`, `ink_T_array_dup`, `ink_T_array_concat` |
+| `a[start, length]` | `ink_T_array_slice`, a new array (`start` asserted to be at most the size, where Ruby gives `nil`) |
+| `Klass.new(a, b)` (a translated class) | its struct allocated in the arena and zeroed, then its `initialize` (`ink_K_init(self, a, b)`) on it: a pointer, as the instance is shared |
 | `{}`, `Set.new` (of a type given by its place) | `ink_K_to_V_map_new`, `ink_T_set_new` |
 | `[a, b]` (a tuple), `Name.new(a, b)` (a Struct or a Data) | `(ink_code_range_t){.first = a, .last = b}` |
 | `t.dup` (a tuple, a Struct) | `t` (a value of C is a copy) |
@@ -454,7 +481,7 @@ parameters of a method are positional and required, and it takes no block.
 | `t[0]`, `t.first`, `t.last` (a tuple), `s.name` (a Struct) | `t.first`, `t.last`, `s.name` |
 | `x.odd?`, `x.even?`, `x.zero?`, `x.positive?` | `x % 2 != 0`, ... |
 | `s.bytesize`, `s.getbyte(i)`, `s.b` (a String), `e.error_code` (`e` of a rescue) | `s->len`, `s->items[i]`, `ink_u8_array_dup`, `e` |
-| `tree.nodes` (an attribute of an instance), `counter.above?(x)` (a method) | `tree->nodes`, `ink_sample_counter_above(counter, x)` |
+| `tree.nodes` (an attribute of an instance), `counter.above?(x)` (a method), `first_bytes[i]` (its method `[]`) | `tree->nodes`, `ink_sample_counter_above(counter, x)`, `ink_first_bytes_at(first_bytes, i)` |
 
 ### The blocks of the library
 
@@ -515,8 +542,8 @@ have yet, and the modules and the C it depends on.
 | `char_sets.rb` (178) | a recursion (`of_expr`); a Hash as a cache | the tree, Names, CaseFolds, CodeRanges, the encoding (`prop_ranges` gives Ranges) |
 | `class_set.rb` (`Reader`) | a recursion on the tree | the tree, Names, CharSets, CaseFolds |
 | `alphabet.rb` | translated (a module, `Alphabet.of`: the class `Alphabet` would be `ink_alphabet_t`, a type of the engine) | IR, the states of the automaton (the operations of the NFA of the engine in the prelude) |
-| `first_bytes.rb` (204) | sets of 257 bits as Integers; Hashes as caches | IR, CaseFolds, the encoding (`scheme`, `ascii_compatible?`) |
-| `lengths.rb` (449) | integers or `nil`; a heap of Arrays compared by `<=>`; many methods with blocks | IR, FirstBytes, the encoding (`min_len`, `max_len`, `unfold`, `fold`, `encode_with_status`) |
+| `first_bytes.rb` | translated | IR, CaseFolds, the encoding (`scheme`, `ascii_compatible?`) |
+| `lengths.rb` (449) | integers or `nil`; a heap of Arrays compared by `<=>`; many methods with blocks | IR, the encoding (`min_len`, `max_len`, `unfold`, `fold`, `encode_with_status`) |
 | `automaton.rb` (369) | the exception `Unsupported` raised and rescued; lambdas; Hashes of tuples | IR, Alphabet, the encoding |
 | `prefilter.rb` (756) | floats (`Math.log2`); sets of 256 bits; Strings, `pack` | Lengths, FirstBytes |
 | `memo_locations.rb` (384) | sets of bits of the groups as Integers; Hashes | IR |
@@ -551,8 +578,12 @@ The order, from the leaves, with what Kikyo needs for each batch:
    `ClassSet::Reader`. They need the class expressions of the tree
    flattened as well. `Tree.of` flattens the tree of the parser in Ruby; the
    C of the compiler will flatten that of the parser with a stack.
-5. FirstBytes, Lengths and Automaton: sets of 256 bits, and the exception
-   `Unsupported` (below).
+5. FirstBytes (done: the sets of bits of a fixed width, with the constants
+   of them computed by Kikyo; `| & ^ >>` of integers; `a[start, length]`;
+   `Klass.new` of a translated class; the singleton methods of the prelude;
+   the case folding of the IR read as the charset and `CaseFold`
+   (`IR#case_fold_of`)), Lengths and Automaton (the exception `Unsupported`,
+   below).
 6. Prefilter: floats (`f64`, `Math.log2`).
 7. MemoLocations and the memo of Lowering, last (after the work on them that
    runs now): the sets of bits of the groups, and the bound of

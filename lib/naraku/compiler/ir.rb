@@ -47,6 +47,10 @@ module Naraku
       #   %a{fields: charset_mode mode locale}
       #   type fold = [u32, u32, u32]
       #
+      #   # A case folding and its charset mode, as the encoding takes them.
+      #   %a{fields: charset_mode case_fold}
+      #   type case_folding = [charset_mode, CaseFold]
+      #
       #   # The contents X of a shortest match: the block where X begins, and
       #   # whether it is read backward (in a lookbehind).
       #   %a{fields: entry backward}
@@ -669,6 +673,14 @@ module Naraku
       def fold(fold)
         key = fold.dup.freeze
         @fold_index[key] ||= (@folds << key).size - 1
+      end
+
+      # The charset mode and the case folding of the case folding `fold`.
+      #
+      #: (usize fold) -> case_folding
+      def case_fold_of(fold)
+        charset_mode, mode, locale = @folds[fold]
+        [Encoding.charset_mode(charset_mode), CaseFold.from_ext(mode, locale)]
       end
 
       # The index of the set of the code ranges `ranges`.

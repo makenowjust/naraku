@@ -5,6 +5,7 @@
 #ifndef NARAKU_INTERNAL_COMPILER_H
 #define NARAKU_INTERNAL_COMPILER_H
 
+#include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler_runtime.h>
 
 #include <stdbool.h>
@@ -29,6 +30,17 @@
  * The newline that the assertions of the lines read.
  */
 #define INK_ALPHABET_NEWLINE UINT32_C(0x0A)
+
+#define INK_FIRST_BYTES_ALL_BYTES ((ink_first_bytes_byte_set_t){{UINT64_MAX, UINT64_MAX, UINT64_MAX, UINT64_MAX, 0}})
+
+#define INK_FIRST_BYTES_END_OF_STRING ((ink_first_bytes_byte_set_t){{0, 0, 0, 0, 0x1}})
+
+#define INK_FIRST_BYTES_ANYTHING ((ink_first_bytes_byte_set_t){{UINT64_MAX, UINT64_MAX, UINT64_MAX, UINT64_MAX, 0x1}})
+
+/**
+ * The newline, which `.` does not read.
+ */
+#define INK_FIRST_BYTES_NEWLINE UINT32_C(0x0A)
 
 // NK_MAX_FOLD_LEN is 3 (tools/lib/kikyo/prelude.rbs).
 typedef char ink_encoding_max_fold_len_check_t[NK_MAX_FOLD_LEN == 3 ? 1 : -1];
@@ -1033,6 +1045,14 @@ typedef struct {
 } ink_ir_fold_t;
 
 /**
+ * A case folding and its charset mode, as the encoding takes them.
+ */
+typedef struct {
+  nk_charset_mode_t charset_mode;
+  nk_case_fold_t case_fold;
+} ink_ir_case_folding_t;
+
+/**
  * The contents X of a shortest match: the block where X begins, and
  * whether it is read backward (in a lookbehind).
  */
@@ -1245,6 +1265,199 @@ typedef struct {
   ink_bool_array_t* in_sets;
   size_t code;
 } ink_alphabet_class_key_t;
+
+/**
+ * A set of the bytes and of the end of the string: the bit of each
+ * byte, and the bit 256 for the end.
+ *
+ * A set of 257 bits: the bit `i` is the bit `i % 64` of `words[i / 64]`.
+ */
+typedef struct {
+  uint64_t words[5];
+} ink_first_bytes_byte_set_t;
+
+/**
+ * The set of the bit `index` (`1 << index`).
+ */
+static inline ink_first_bytes_byte_set_t ink_first_bytes_byte_set_bit(size_t index) {
+  INK_ASSERT(index < 257);
+  ink_first_bytes_byte_set_t bits = {{0}};
+  bits.words[index / 64] = (uint64_t)1 << (index % 64);
+  return bits;
+}
+
+/**
+ * The bits of `left` or of `right` (`left | right`).
+ */
+static inline ink_first_bytes_byte_set_t
+ink_first_bytes_byte_set_or(ink_first_bytes_byte_set_t left, ink_first_bytes_byte_set_t right) {
+  for (size_t i = 0; i < 5; i++) {
+    left.words[i] |= right.words[i];
+  }
+  return left;
+}
+
+/**
+ * The bits of `left` and of `right` (`left & right`).
+ */
+static inline ink_first_bytes_byte_set_t
+ink_first_bytes_byte_set_and(ink_first_bytes_byte_set_t left, ink_first_bytes_byte_set_t right) {
+  for (size_t i = 0; i < 5; i++) {
+    left.words[i] &= right.words[i];
+  }
+  return left;
+}
+
+/**
+ * The bits of one of `left` and `right` (`left ^ right`).
+ */
+static inline ink_first_bytes_byte_set_t
+ink_first_bytes_byte_set_xor(ink_first_bytes_byte_set_t left, ink_first_bytes_byte_set_t right) {
+  for (size_t i = 0; i < 5; i++) {
+    left.words[i] ^= right.words[i];
+  }
+  return left;
+}
+
+/**
+ * The bits of `bits` moved down by `count` bits (`bits >> count`).
+ */
+static inline ink_first_bytes_byte_set_t
+ink_first_bytes_byte_set_shift_right(ink_first_bytes_byte_set_t bits, size_t count) {
+  INK_ASSERT(count <= 257);
+  ink_first_bytes_byte_set_t result = {{0}};
+  size_t words = count / 64;
+  size_t shift = count % 64;
+  for (size_t i = 0; i + words < 5; i++) {
+    result.words[i] = bits.words[i + words] >> shift;
+    if (shift > 0 && i + words + 1 < 5) {
+      result.words[i] |= bits.words[i + words + 1] << (64 - shift);
+    }
+  }
+  return result;
+}
+
+/**
+ * Whether `left` and `right` have the same bits (`left == right`).
+ */
+static inline bool ink_first_bytes_byte_set_equal(ink_first_bytes_byte_set_t left, ink_first_bytes_byte_set_t right) {
+  for (size_t i = 0; i < 5; i++) {
+    if (left.words[i] != right.words[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Whether `left` has all the bits of `right` (`left.allbits?(right)`).
+ */
+static inline bool
+ink_first_bytes_byte_set_all_bits(ink_first_bytes_byte_set_t left, ink_first_bytes_byte_set_t right) {
+  for (size_t i = 0; i < 5; i++) {
+    if ((left.words[i] & right.words[i]) != right.words[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Whether `left` has a bit of `right` (`left.anybits?(right)`).
+ */
+static inline bool
+ink_first_bytes_byte_set_any_bits(ink_first_bytes_byte_set_t left, ink_first_bytes_byte_set_t right) {
+  for (size_t i = 0; i < 5; i++) {
+    if ((left.words[i] & right.words[i]) != 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether `left` has no bit of `right` (`left.nobits?(right)`).
+ */
+static inline bool
+ink_first_bytes_byte_set_none_bits(ink_first_bytes_byte_set_t left, ink_first_bytes_byte_set_t right) {
+  for (size_t i = 0; i < 5; i++) {
+    if ((left.words[i] & right.words[i]) != 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Whether `bits` has no bit (`bits.zero?`).
+ */
+static inline bool ink_first_bytes_byte_set_zero_bits(ink_first_bytes_byte_set_t bits) {
+  for (size_t i = 0; i < 5; i++) {
+    if (bits.words[i] != 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * A string after the case folding by a case folding of the IR: the
+ * indices of both.
+ */
+typedef struct {
+  size_t fold_str;
+  size_t fold;
+} ink_first_bytes_folded_str_t;
+
+/**
+ * An entry of `ink_usize_to_first_bytes_byte_set_map_t`.
+ */
+typedef struct {
+  size_t key;
+  ink_first_bytes_byte_set_t value;
+} ink_usize_to_first_bytes_byte_set_map_entry_t;
+
+/**
+ * A Hash of Ruby from `size_t` to `ink_first_bytes_byte_set_t`, in the arena of
+ * the compiler: its entries in the order in which they were added (as Ruby
+ * iterates them), and their hash table (`ink_compiler_table_find`).
+ */
+typedef struct {
+  ink_usize_to_first_bytes_byte_set_map_entry_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_usize_to_first_bytes_byte_set_map_t;
+
+/**
+ * An entry of `ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t`.
+ */
+typedef struct {
+  ink_first_bytes_folded_str_t key;
+  ink_first_bytes_byte_set_t value;
+} ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t;
+
+/**
+ * A Hash of Ruby from `ink_first_bytes_folded_str_t` to
+ * `ink_first_bytes_byte_set_t`, in the arena of the compiler: its entries in the
+ * order in which they were added (as Ruby iterates them), and their hash table
+ * (`ink_compiler_table_find`).
+ */
+typedef struct {
+  ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t;
+
+/**
+ * An array of `ink_first_bytes_byte_set_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_first_bytes_byte_set_t* items;
+  size_t len;
+  size_t cap;
+} ink_first_bytes_byte_set_array_t;
 
 /**
  * An array of `ink_recursion_at_same_position_edge_t` (an Array of Ruby), in the arena of the compiler.
@@ -1572,6 +1785,48 @@ typedef struct {
 } ink_ir_t;
 
 /**
+ * The bytes from which the matching from each block may succeed: for each
+ * block, the bytes at the position where the matching enters it from which
+ * it may succeed, and whether it may at the end of the string, as the bits
+ * of an integer (bit 256 for the end of the string). It is a backward
+ * analysis of the flow of the blocks, to the least fixed point. The sets
+ * are larger than the true ones: from a byte out of the set of a block, the
+ * matching from it fails.
+ *
+ * The matching from a block in an atomic group or a lookaround succeeds
+ * where it reaches its end: the atomic group takes the first way its
+ * contents reach the end, whatever the matching after it does, and so
+ * does a lookaround.
+ *
+ * An operation that reads a character forward makes the set the first
+ * bytes of the characters it may read (for a string under `i`, those of
+ * the characters whose case foldings begin its case folding). One that
+ * reads backward, a back reference, and the ends of the structures where
+ * the matching succeeds (`match`, the end of an atomic group, of a
+ * positive lookaround, of a subroutine, of the contents of a negative
+ * lookaround and of a shortest match) make it all the bytes and the end;
+ * the other operations let the set after them through. Before a positive
+ * lookahead, the set is those of its contents and of the matching after
+ * it, both (it moves back to the position); before a lookbehind, the set
+ * after it. The sets are not those of the position in the contents of a
+ * lookbehind, nor in a subroutine read backward, where the matching moves
+ * backward.
+ *
+ * It is translated to C (tools/lib/kikyo/README.md).
+ */
+typedef struct {
+  ink_ir_t* ir;
+  const nk_encoding_t* enc;
+  ink_usize_to_first_bytes_byte_set_map_t* sets;
+  ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t* fold_strs;
+  ink_usize_to_first_bytes_byte_set_map_t* peeks;
+  ink_case_folds_t* case_folds;
+  ink_first_bytes_byte_set_array_t* entries;
+  ink_first_bytes_byte_set_array_t* after_looks;
+  bool changed;
+} ink_first_bytes_t;
+
+/**
  * The larger of `a` and `b` (`[a, b].max`).
  */
 static inline uint32_t ink_max_u32(uint32_t a, uint32_t b) {
@@ -1676,6 +1931,36 @@ static inline nk_error_t ink_u32_array_concat(
     }
   }
   (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes a new array of the items of `array` from `start` (at most its length), at most `length` of them
+ * (`array[start, length]`).
+ */
+static inline nk_error_t ink_u32_array_slice(
+  ink_compiler_t* compiler,
+  const ink_u32_array_t* array,
+  size_t start,
+  size_t length,
+  ink_u32_array_t** out_array
+) {
+  INK_ASSERT(start <= array->len);
+  nk_error_t err = ink_u32_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  size_t len = array->len - start < length ? array->len - start : length;
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(uint32_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (uint32_t*)items;
+    memcpy(items, array->items + start, len * sizeof(uint32_t));
+    (*out_array)->len = len;
+  }
   return NK_SUCCESS;
 }
 
@@ -2504,6 +2789,70 @@ static inline nk_error_t ink_ir_shortest_match_contents_array_push(
 /**
  * Makes an empty array (`[]`).
  */
+static inline nk_error_t
+ink_first_bytes_byte_set_array_new(ink_compiler_t* compiler, ink_first_bytes_byte_set_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_first_bytes_byte_set_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_first_bytes_byte_set_array_t*)array;
+  **out_array = (ink_first_bytes_byte_set_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_first_bytes_byte_set_array_push(
+  ink_compiler_t* compiler,
+  ink_first_bytes_byte_set_array_t* array,
+  ink_first_bytes_byte_set_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_first_bytes_byte_set_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_first_bytes_byte_set_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline nk_error_t ink_first_bytes_byte_set_array_new_filled(
+  ink_compiler_t* compiler,
+  size_t len,
+  ink_first_bytes_byte_set_t item,
+  ink_first_bytes_byte_set_array_t** out_array
+) {
+  nk_error_t err = ink_first_bytes_byte_set_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_first_bytes_byte_set_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_first_bytes_byte_set_t*)items;
+  }
+  for (size_t i = 0; i < len; i++) {
+    (*out_array)->items[i] = item;
+  }
+  (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
 static inline nk_error_t ink_recursion_at_same_position_edge_array_new(
   ink_compiler_t* compiler,
   ink_recursion_at_same_position_edge_array_t** out_array
@@ -3048,6 +3397,23 @@ static inline bool ink_alphabet_class_key_equal(ink_alphabet_class_key_t left, i
 }
 
 /**
+ * Mixes `value` into `hash`, by its contents.
+ */
+static inline uint64_t ink_first_bytes_folded_str_hash(uint64_t hash, ink_first_bytes_folded_str_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.fold_str);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.fold);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool
+ink_first_bytes_folded_str_equal(ink_first_bytes_folded_str_t left, ink_first_bytes_folded_str_t right) {
+  return left.fold_str == right.fold_str && left.fold == right.fold;
+}
+
+/**
  * The hash of the key at `key` (`ink_compiler_hash_t`).
  */
 static inline uint64_t ink_case_folds_table_key_key_hash(const void* key) {
@@ -3146,6 +3512,23 @@ static inline uint64_t ink_usize_key_hash(const void* key) {
  */
 static inline bool ink_usize_key_equal(const void* left, const void* right) {
   return *(size_t const*)left == *(size_t const*)right;
+}
+
+/**
+ * The hash of the key at `key` (`ink_compiler_hash_t`).
+ */
+static inline uint64_t ink_first_bytes_folded_str_key_hash(const void* key) {
+  return ink_first_bytes_folded_str_hash(0, *(ink_first_bytes_folded_str_t const*)key);
+}
+
+/**
+ * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ */
+static inline bool ink_first_bytes_folded_str_key_equal(const void* left, const void* right) {
+  return ink_first_bytes_folded_str_equal(
+    *(ink_first_bytes_folded_str_t const*)left,
+    *(ink_first_bytes_folded_str_t const*)right
+  );
 }
 
 /**
@@ -3829,6 +4212,153 @@ static inline nk_error_t ink_code_range_array_to_usize_map_put(
 }
 
 /**
+ * Makes an empty Hash (`{}`).
+ */
+static inline nk_error_t ink_usize_to_first_bytes_byte_set_map_new(
+  ink_compiler_t* compiler,
+  ink_usize_to_first_bytes_byte_set_map_t** out_table
+) {
+  void* table;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_to_first_bytes_byte_set_map_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_usize_to_first_bytes_byte_set_map_t*)table;
+  **out_table = (ink_usize_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t
+ink_usize_to_first_bytes_byte_set_map_index(const ink_usize_to_first_bytes_byte_set_map_t* table, size_t key) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_usize_to_first_bytes_byte_set_map_entry_t),
+    &key,
+    ink_usize_key_hash,
+    ink_usize_key_equal
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline nk_error_t ink_usize_to_first_bytes_byte_set_map_put(
+  ink_compiler_t* compiler,
+  ink_usize_to_first_bytes_byte_set_map_t* map,
+  size_t key,
+  ink_first_bytes_byte_set_t value
+) {
+  size_t index = ink_usize_to_first_bytes_byte_set_map_index(map, key);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return NK_SUCCESS;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_usize_to_first_bytes_byte_set_map_entry_t)
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_usize_to_first_bytes_byte_set_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_usize_to_first_bytes_byte_set_map_entry_t){key, value};
+  return ink_compiler_table_add(
+    compiler,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_usize_to_first_bytes_byte_set_map_entry_t),
+    ink_usize_key_hash
+  );
+}
+
+/**
+ * Makes an empty Hash (`{}`).
+ */
+static inline nk_error_t ink_first_bytes_folded_str_to_first_bytes_byte_set_map_new(
+  ink_compiler_t* compiler,
+  ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t** out_table
+) {
+  void* table;
+  nk_error_t err =
+    ink_compiler_alloc(compiler, sizeof(ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t*)table;
+  **out_table = (ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_first_bytes_folded_str_to_first_bytes_byte_set_map_index(
+  const ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t* table,
+  ink_first_bytes_folded_str_t key
+) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t),
+    &key,
+    ink_first_bytes_folded_str_key_hash,
+    ink_first_bytes_folded_str_key_equal
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline nk_error_t ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put(
+  ink_compiler_t* compiler,
+  ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t* map,
+  ink_first_bytes_folded_str_t key,
+  ink_first_bytes_byte_set_t value
+) {
+  size_t index = ink_first_bytes_folded_str_to_first_bytes_byte_set_map_index(map, key);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return NK_SUCCESS;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t)
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t){key, value};
+  return ink_compiler_table_add(
+    compiler,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t),
+    ink_first_bytes_folded_str_key_hash
+  );
+}
+
+/**
  * Makes an empty Set (`Set.new`).
  */
 static inline nk_error_t ink_usize_set_new(ink_compiler_t* compiler, ink_usize_set_t** out_table) {
@@ -4031,6 +4561,34 @@ ink_u32_array_uniq(ink_compiler_t* compiler, const ink_u32_array_t* array, ink_u
   }
   return NK_SUCCESS;
 }
+
+/**
+ * The case folding of the values of the C API (`ink_case_fold_from_ext`).
+ */
+nk_case_fold_t ink_case_fold_from_ext(uint32_t mode, uint32_t locale);
+
+/**
+ * The charset mode of the value of the C API.
+ */
+nk_charset_mode_t ink_encoding_charset_mode(uint32_t value);
+
+/**
+ * The scheme of the encoding.
+ */
+nk_scheme_t ink_encoding_scheme(const nk_encoding_t* self);
+
+/**
+ * Whether the bytes below 0x80 are the characters of ASCII
+ * (`NK_SCHEME_FLAG_ASCII_COMPATIBLE`).
+ */
+bool ink_encoding_ascii_compatible(const nk_encoding_t* self);
+
+/**
+ * The least and the most bytes of a character.
+ */
+size_t ink_encoding_min_len(const nk_encoding_t* self);
+
+size_t ink_encoding_max_len(const nk_encoding_t* self);
 
 /**
  * The case folding of `code` (`nk_encoding_fold`).
@@ -4358,6 +4916,11 @@ nk_error_t ink_ir_fold_str(ink_compiler_t* compiler, ink_ir_t* self, ink_u32_arr
 nk_error_t ink_ir_fold(ink_compiler_t* compiler, ink_ir_t* self, ink_ir_fold_t fold, size_t* out_result);
 
 /**
+ * The charset mode and the case folding of the case folding `fold`.
+ */
+ink_ir_case_folding_t ink_ir_case_fold_of(ink_ir_t* self, size_t fold);
+
+/**
  * The index of the set of the code ranges `ranges`.
  */
 nk_error_t ink_ir_set(ink_compiler_t* compiler, ink_ir_t* self, ink_code_range_array_t* ranges, size_t* out_result);
@@ -4460,5 +5023,40 @@ nk_error_t ink_alphabet_merge(
   ink_u32_array_t* classes,
   ink_alphabet_class_range_array_t** out_result
 );
+
+nk_error_t
+ink_first_bytes_init(ink_compiler_t* compiler, ink_first_bytes_t* self, ink_ir_t* ir, const nk_encoding_t* enc);
+
+/**
+ * The set of the entry of the block `block`.
+ */
+ink_first_bytes_byte_set_t ink_first_bytes_at(ink_first_bytes_t* self, size_t block);
+
+/**
+ * The sets after each operation of the block `block`.
+ */
+nk_error_t ink_first_bytes_after_ops(
+  ink_compiler_t* compiler,
+  ink_first_bytes_t* self,
+  size_t block,
+  ink_first_bytes_byte_set_array_t** out_result
+);
+
+/**
+ * The bytes (and the end) whose entries of the table of PEEK `str` have
+ * the bit 0.
+ */
+nk_error_t ink_first_bytes_peek_bits(
+  ink_compiler_t* compiler,
+  ink_first_bytes_t* self,
+  size_t str,
+  ink_first_bytes_byte_set_t* out_result
+);
+
+/**
+ * Whether the matching at the terminator of `block` moves backward: in a
+ * lookbehind, or in a subroutine read backward.
+ */
+bool ink_first_bytes_backward(ink_ir_t* ir, size_t block);
 
 #endif  // NARAKU_INTERNAL_COMPILER_H

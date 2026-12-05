@@ -1,5 +1,6 @@
 // The functions of the encoding that the translated parts of the compiler call
-// (`Naraku::Encoding` of tools/lib/kikyo/prelude.rbs): the case folding of
+// (`Naraku::Encoding` and `Naraku::CaseFold` of tools/lib/kikyo/prelude.rbs): the
+// values of the C API as the enums, the scheme, the case folding of
 // naraku/encoding.h, and the lookups of the names of a pattern of
 // naraku/internal/syntax.h, with the results in arrays in the arena of the
 // compiler, as the methods of the Ruby give them.
@@ -27,6 +28,30 @@ codes_array(ink_compiler_t* compiler, const uint32_t* codes, size_t len, ink_u32
   (*out_array)->items = items;
   (*out_array)->len = len;
   return NK_SUCCESS;
+}
+
+nk_case_fold_t ink_case_fold_from_ext(uint32_t mode, uint32_t locale) {
+  return (nk_case_fold_t){.mode = (nk_case_fold_mode_t)mode, .locale = (nk_case_fold_locale_t)locale};
+}
+
+nk_charset_mode_t ink_encoding_charset_mode(uint32_t value) {
+  return (nk_charset_mode_t)value;
+}
+
+nk_scheme_t ink_encoding_scheme(const nk_encoding_t* self) {
+  return self->scheme;
+}
+
+bool ink_encoding_ascii_compatible(const nk_encoding_t* self) {
+  return (nk_scheme_info(self->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+}
+
+size_t ink_encoding_min_len(const nk_encoding_t* self) {
+  return nk_scheme_info(self->scheme)->min_len;
+}
+
+size_t ink_encoding_max_len(const nk_encoding_t* self) {
+  return nk_scheme_info(self->scheme)->max_len;
 }
 
 nk_error_t ink_encoding_fold(

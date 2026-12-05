@@ -447,6 +447,9 @@ module Naraku
     PRISM_ENCODINGS = C::PrismEncoding.constants.to_h { [const_get(it), C::PrismEncoding.const_get(it)] }.freeze
     private_constant :PRISM_ENCODINGS
 
+    # The charset mode of the value of the C API (`MODES`).
+    def self.charset_mode(value) = MODES.key(value)
+
     # The number of the property of characters (`nk_char_prop_t`) that the name
     # `name` (as in `\p{...}`) names (`nk_prop_lookup`): an Integer. The name is
     # matched ignoring ASCII case, `_`, `-` and white space. Raises

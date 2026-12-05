@@ -90,6 +90,16 @@ module Kikyo
       def variant_named(symbol) = variants.find { symbol_of(it) == symbol }
     end
 
+    # A set of `width` bits, an Integer of Ruby from 0 below `2 ** width`
+    # (`%a{bits: 257} type byte_set = Integer`): a C struct of the words of
+    # 64 bits of its bits (`words`, from the bit 0), by value, with the
+    # functions of the operations of the bits in the header.
+    Bits = Data.define(:name, :c, :stem, :width, :doc) do
+      def to_s = name.to_s
+      def words = (width + 63) / 64
+      def max = (1 << width) - 1
+    end
+
     # A value or `nil` (`T?`). In C, an integer of 32 bits or less is held
     # in one of 64 bits (`u32?` in `uint64_t`), whose largest value, out of
     # those of `T`, is `nil`; `nil` of `usize?` is `SIZE_MAX`, which a size or
