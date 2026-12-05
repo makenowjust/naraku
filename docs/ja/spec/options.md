@@ -153,7 +153,7 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 > * `/(*max_parse_depth=0)ab*/ =~ "abb"` => MATCH `[(0, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*max_parse_depth=0)(a)/ =~ "a"` => ERROR `PARSE_DEPTH_LIMIT_EXCEEDED`
 >
-> 資源の制限のスイッチはNarakuの拡張です ([`limit_switches`](./naraku_extensions/limit_switches.md))。
+> 資源の制限のスイッチはNarakuの拡張です ([`execution_settings`](./naraku_extensions/execution_settings.md))。
 
 > **テストケース**: `limit_switch_host_limit`
 >
@@ -241,7 +241,7 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 > * `/(**foo/ =~ "a"` => ERROR `UNTERMINATED_SWITCH`
 >
 > 知らない名前の実装の設定は、2回書いても無視するだけです。
-> 実装の設定はNarakuの拡張です ([`limit_switches`](./naraku_extensions/limit_switches.md))。
+> 実装の設定はNarakuの拡張です ([`execution_settings`](./naraku_extensions/execution_settings.md))。
 
 > **テストケース**: `implementation_setting_name`
 >
