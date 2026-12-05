@@ -15,6 +15,7 @@ AllCops:
     - 'build/**/*'
     - 'vendor/**/*'
     - '.ruby-lsp/**/*'
+    - 'tools/**/*.{md,rbs}'
     - 'test/c/**/*'
     - 'test/cases/**/*'
     - 'test/builds/*/**/*'

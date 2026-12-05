@@ -1,0 +1,20 @@
+# The types of the integers of C, for the parts of the compiler of Naraku
+# translated to C (tools/lib/translator/README.md). In Ruby they are Integer: the
+# translator gives them their C types, and checks them by their ranges.
+
+# Unsigned integers of 8, 16, 32 and 64 bits (`uint8_t`, ..., `uint64_t`).
+type u8 = Integer
+type u16 = Integer
+type u32 = Integer
+type u64 = Integer
+
+# Signed integers of 32 and 64 bits (`int32_t`, `int64_t`).
+type i32 = Integer
+type i64 = Integer
+
+# A size or an index (`size_t`), whose values the translator takes as those
+# of 64 bits.
+type usize = Integer
+
+# An error code (`nk_error_t`): a constant of `Naraku::ErrorCode`.
+type error_code = Integer

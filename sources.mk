@@ -27,6 +27,8 @@
 #   of the compat charsets (no source of an encoding).
 # - NARAKU_ENGINE_SOURCES: the matching (naraku/internal/engine.h), on the
 #   common sources.
+# - NARAKU_COMPILER_SOURCES: the compiler (naraku/internal/compiler.h), on
+#   the common sources.
 # - NARAKU_INIT_ENCODINGS: the encodings that point to the data of the common
 #   sources (the Unicode charsets, and the compat charset of ASCII and its
 #   case mapping of strings), which may be in another library: under
@@ -139,6 +141,11 @@ NARAKU_ENGINE_SOURCES = \
 	src/engine/pike.c \
 	src/engine/program.c \
 	src/engine/vm.c
+
+NARAKU_COMPILER_SOURCES = \
+	src/compiler/generated/class_set.c \
+	src/compiler/generated/code_ranges.c \
+	src/compiler/runtime.c
 
 NARAKU_INIT_ENCODINGS = \
 	ascii_8bit \

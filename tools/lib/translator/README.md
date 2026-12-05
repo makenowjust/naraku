@@ -1,0 +1,220 @@
+# The translator of the compiler from Ruby to C
+
+The compiler of Naraku (`lib/naraku/compiler`) is written in Ruby. Parts of it
+are translated to C by `tools/lib/translator.rb`, and the Ruby stays the source:
+the C is generated from it and committed, as the other generated files.
+
+The translator translates the files it is given: `rakelib/translated_files.rb`
+lists them, for the rules of their C (`rakelib/generate.rake`) and for the
+tests. Their C is
+
+- `include/naraku/internal/compiler.h` (generated): the types, the constants,
+  the functions of the arrays and the prototypes;
+- `src/compiler/generated/NAME.c` (generated): the functions of
+  `lib/naraku/compiler/NAME.rb`;
+- `include/naraku/internal/compiler_runtime.h` and `src/compiler/runtime.c`
+  (written by hand): the context of the compiler (`ink_compiler_t`), its arena
+  and its errors.
+
+After a change to a translated file or to the translator, `rake generate`
+writes the C again, and `rake lint:generated` checks that it is up to date.
+`LINE_DIRECTIVES=1 rake generate` writes the sources with `#line` directives
+back to the Ruby, for a debugger, and `rake generate` writes them again
+without (the files of the repository have none).
+
+The translation is not ad hoc: the Ruby is read with Prism and the type
+annotations with the rbs gem, the methods are checked against the subset
+below and the types, and the C is written from the checked representation.
+A construction out of the subset is an error at its line
+(`lib/naraku/compiler/x.rb:12: ...`), never translated otherwise.
+
+| File | What it does |
+|------|--------------|
+| `declarations.rb` | Reads the modules, the classes, the constants, the Structs, the methods and their annotations (`Program`). |
+| `checker.rb`, `expressions.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
+| `call_graph.rb` | Marks the methods that may fail and those that use `self`, and rejects a recursion. |
+| `ir.rb`, `types.rb` | The typed representation, and the types with their C. |
+| `c_header.rb`, `c_emitter.rb`, `c_expressions.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`). |
+| `ruby_checks.rb` | The checks in Ruby of what the C takes for granted, for the tests. |
+| `prelude.rbs` | The types of the integers of C. |
+
+The tests are `test/tools/translator_test.rb` (the C of the constructions, and the errors),
+`test/ruby/compiler/translated_test.rb` (the C against the Ruby, through
+`Naraku::CompilerC` of `ext/naraku/compiler.c`) and `test/c/compiler_sets.c`.
+
+## Annotations
+
+The annotations are those of RBS inline (comments), so the Ruby runs as it
+is: a Struct is a Struct, a value of an enum is a Symbol, a tuple is an
+Array.
+
+| Where | Annotation |
+|-------|------------|
+| A method | `#: (u32 code, Array[code_range] ranges) -> bool` on the line before `def` (the names of the parameters are those of the `def`); `def name #: T` for a method without parameters. |
+| A local variable | `x = 0 #: usize` at its first assignment, when its value does not give its type (an integer literal, `[]`). |
+| A constant | `MAX_CODE = 0xFFFF_FFFF #: u32` (an integer). |
+| A Struct | `Node = Struct.new(:kind, #: kind` and so on, a type after each member; the comments before a member are those of its field. |
+| An instance variable | `# @rbs @nodes: Array[Node]` in the body of the class, or `attr_reader :singles #: Array[code_range]`. |
+| Types | A block `# @rbs!` of `type NAME = TYPE`: a union of symbols is an enum (`type kind = :ranges \| :strings`), and a tuple names its fields with `%a{fields: first last}` (`type code_range = [u32, u32]`). |
+| Ruby only | `# @rbs skip` before a method, a constant or a class: it is not translated (and not callable from the translated methods). |
+
+A type of a block `@rbs!` belongs to the module or the class around it, and
+is found from the modules in it, as a constant.
+
+## Types
+
+| RBS | Ruby | C |
+|-----|------|---|
+| `u8`, `u16`, `u32`, `u64`, `i32`, `i64` | Integer | `uint8_t`, ..., `int64_t` |
+| `usize` | Integer | `size_t` (its values taken as those of 64 bits) |
+| `bool` | `true`, `false` | `bool` |
+| `error_code` | `ErrorCode::NAME` | `nk_error_t` (`NK_ERR_NAME`) |
+| an enum | Symbol | an enum (`INK_CLASS_SET_KIND_RANGES`) |
+| a tuple | Array of its fields | a struct, by value (`ink_code_range_t`) |
+| a Struct | Struct | a struct, by value (`ink_class_set_node_t`) |
+| `Array[T]` | Array | a pointer to `{T* items; size_t len; size_t cap;}` in the arena (`ink_u32_array_t*`) |
+| a class | its instance | a struct of its instance variables, which `self` points to (`ink_class_set_t`) |
+
+An Array is shared as Ruby shares it: two variables of the same Array are
+two pointers to the same array.
+
+## Names
+
+The names of C begin with `ink_` and the names of the modules below
+`Naraku::Compiler`, in snake case:
+
+- `CodeRanges.normalize` is `ink_code_ranges_normalize`; `?` and `!` are
+  dropped (`include?` is `ink_code_ranges_include`), and `initialize` is
+  `init` (`ink_class_set_init`);
+- `CodeRanges::MAX_CODE` is `INK_CODE_RANGES_MAX_CODE`;
+- `ClassSet::Node` is `ink_class_set_node_t`, the type `code_range` of
+  `Compiler` is `ink_code_range_t`, and the symbol `:ranges` of `kind` is
+  `INK_CLASS_SET_KIND_RANGES`;
+- `Array[u32]` is `ink_u32_array_t`, with `ink_u32_array_new`,
+  `ink_u32_array_push`, and so on;
+- a local keeps its name (a keyword of C, or `compiler`, `self`, `err`,
+  `out_result`, takes `_` after it); `it` is `item`.
+
+## Functions, errors and memory
+
+A method that may fail (it makes an Array, adds to one, raises, or calls a
+method that may fail) is a function that returns `nk_error_t`, takes the
+compiler first and gives its value through its last parameter:
+
+```c
+nk_error_t ink_code_ranges_complement(ink_compiler_t* compiler, ink_code_range_array_t* a, ink_code_range_array_t** out_result);
+```
+
+Each call of one returns its error:
+
+```c
+err = ink_code_ranges_add(compiler, result, first, last);
+if (err != NK_SUCCESS) {
+  return err;
+}
+```
+
+and a call whose value is the value of the method is returned
+(`return ink_code_ranges_intersection(compiler, a, complement, out_result);`).
+A method that cannot fail returns its value. An instance method takes `self`
+after the compiler if it uses its instance variables (also through the methods
+it calls).
+
+`raise PatternError.new(ErrorCode::NAME, offset, length)` is
+`return ink_compiler_error(compiler, NK_ERR_NAME, offset, length);`, which
+keeps the span in the compiler; any other `raise` is a bug of Naraku, and
+returns `NK_ERR_INTERNAL_ERROR`.
+
+The arrays are allocated from the arena of the compiler
+(`ink_compiler_init(compiler, size_limit)`): its limit is checked
+(`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED`), as the sizes against an overflow, and
+`ink_compiler_free` releases them all at once. An array grows twice as large
+when it is full.
+
+A method that calls itself, directly or through others, is out of the subset:
+the C has no recursion whose depth grows with the input.
+
+## Integers
+
+The translator knows the range of the values of each integer expression from
+the types of its operands, and does not let a value out of its type pass
+silently:
+
+- an operation on integers of 32 bits or less whose result may be out of their
+  type is computed exactly in `int64_t`: `next_code = last + 1` (`last` a
+  `u32`, `next_code` an `i64`) is `next_code = (int64_t)last + 1;`, so that
+  `last` of `0xFFFFFFFF` gives `0x100000000`, after the largest code;
+- an operation of 64 bits whose result may be out of its type, and a value
+  converted to a type that may not have it (at an assignment, an argument, a
+  return, a field), are checked in Ruby by the tests (below); the conversion
+  has a cast in C where C needs one (`(uint32_t)next_code`);
+- `/` and `%` are of a value that is not negative by one that is positive (C
+  and Ruby round other quotients differently);
+- the comparisons compare the values: a cast is added where the conversions
+  of C would make a signed value unsigned, and a signed value that may be
+  negative is not compared with an unsigned one of 64 bits;
+- `x += y` is `x += y;` in C when C computes it in the type of `x` (32 bits or
+  more), whose result the tests check.
+
+### The checks in Ruby
+
+`Translator::RubyChecks.install` (in `test/ruby/test_helper.rb`) defines the
+translated methods again with the checks of what their C takes for granted,
+at the same lines: the values of the operations and the conversions above are
+in their types, an index is in its array (Ruby gives `nil`, or extends the
+array, where C reads or writes out of it), and an array of `first` or `last`
+is not empty. A check that fails raises `Translator::RubyChecks::CheckError`.
+The C has no such checks.
+
+## The subset
+
+The translated files define modules and classes under `Naraku::Compiler`
+(a class has no superclass), with `module_function`, `private`, methods
+(`def name`, `def self.name`), constants, Structs and `attr_reader`. The
+parameters of a method are positional and required, and it takes no block.
+
+### Statements
+
+| Ruby | C |
+|------|---|
+| `x = v`, `@x = v` | `x = v;`, `self->x = v;` (a local is declared in the innermost block of its uses) |
+| `x += v` (`+ - * / %`), also of `@x`, `a[i]` | `x += v;` or `x = x + v;` by the types |
+| `a[i] = v`, `t[0] = v`, `s.name = v` | `a->items[i] = v;`, `t.first = v;`, `s.name = v;` (a tuple or a Struct in an array or an instance variable, not a copy in a local) |
+| `a, b = b, a` | a swap through a temporary |
+| `if`, `elsif`, `else`, `unless`, the modifiers | `if`, `else if`, `else` |
+| `case x when :a then ... else ... end` (an enum or an integer) | `switch`, or `if` and `else if` when an arm has a `break` of a loop |
+| `while`, `until`, `loop do ... end` | `while`, `for (;;)` |
+| `a.each { \|x\| }`, `a.each { \|first, last\| }` (a tuple), `a.each_with_index { \|x, i\| }`, `n.times { \|i\| }` | `for (size_t i = 0; i < a->len; i++)` with the element in a local |
+| `next`, `break` (in a loop) | `continue;`, `break;` |
+| `return v`, the last expression of a method | `return v;` (or `*out_result = v; return NK_SUCCESS;`) |
+| `a << v`, `a.push(v)` | `ink_T_array_push` |
+| `raise PatternError.new(code, offset, length)` | `return ink_compiler_error(...)` |
+| a call of a translated method | the call, with its error returned if it may fail |
+
+### Expressions
+
+| Ruby | C |
+|------|---|
+| an integer literal | the literal, of the type of the place it goes to |
+| `true`, `false`, `:symbol` (of the enum of its place) | `true`, `false`, the constant of the enum |
+| `CONST`, `Mod::CONST`, `ErrorCode::NAME` | the macro, `NK_ERR_NAME` |
+| `+ - * / %`, `< <= > >= == !=`, `&&`, `\|\|`, `!` | the same, with the casts of the integers above |
+| `c ? a : b`, `if` and `case` as values | `c ? a : b`, or an `if` or a `switch` that assigns the value |
+| `[]` (of a type given by its place), `Array.new(n, v)`, `a.dup` | `ink_T_array_new`, `ink_T_array_new_filled`, `ink_T_array_dup` |
+| `[a, b]` (a tuple), `Name.new(a, b)` (a Struct) | `(ink_code_range_t){.first = a, .last = b}` |
+| `[a, b].max`, `[a, b].min` | `ink_max_u32(a, b)` |
+| `a.size`, `a.length`, `a.empty?`, `a[i]`, `a.first`, `a.last` | `a->len`, `a->len == 0`, `a->items[i]`, ... |
+| `a.include?(v)` (integers, enums, bools) | `ink_T_array_include` |
+| `a.any?`, `a.any? { \|x\| c }`, `all?`, `none?` | `a->len != 0`, a loop that stops at the first answer |
+| `t[0]` (a tuple, by a literal), `s.name` (a Struct) | `t.first`, `s.name` |
+| `x.odd?`, `x.even?`, `x.zero?`, `x.positive?` | `x % 2 != 0`, ... |
+
+### Out of the subset
+
+Anything else is an error at its line, among them: the methods that make a
+new array each time they are called with a block (`map`, `select`,
+`flat_map`, ...) and the blocks of other calls (write the loop with `each`
+and an array of the results), Hashes, Strings, `nil`, Ranges, `rescue` and
+`ensure`, `&.`, splats, optional and keyword parameters, the numbered
+parameters (`_1`; `it` is in the subset), `begin ... end while`, an array
+literal with elements (push them to `[]`), and a recursion.

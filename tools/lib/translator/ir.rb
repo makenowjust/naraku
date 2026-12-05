@@ -1,0 +1,170 @@
+# frozen_string_literal: true
+
+require_relative 'types'
+
+module Translator
+  # The typed representation of the bodies of the methods, which `Checker`
+  # makes from the trees of Prism and `CEmitter` writes as C. Every node
+  # keeps the node of Prism it is made from (`node`), for the lines and for
+  # the checks of the Ruby in the tests (`RubyChecks`).
+  #
+  # An expression has a `type` (`Types`); an integer one also has `range`,
+  # the values it may take (by the types of its operands).
+  module IR
+    # A local variable of a method (a parameter, a variable, the parameter
+    # of a block). `c_name` is its name in C.
+    Local = Struct.new(:name, :type, :c_name)
+
+    # A function: a translated method (`decl`, a `MethodDecl`) with its
+    # parameters and its body.
+    Function = Data.define(:decl, :params, :body, :locals)
+
+    # Expressions.
+
+    IntLit = Data.define(:value, :type, :node) do
+      def range = value..value
+    end
+    BoolLit = Data.define(:value, :node) do
+      def type = Types::BOOL
+    end
+    EnumLit = Data.define(:type, :symbol, :node)
+    ConstRef = Data.define(:const, :node) do
+      def type = const.type
+      def range = const.value..const.value
+    end
+    ErrorCodeRef = Data.define(:name, :node) do
+      def type = Types::ERROR_CODE
+    end
+    LocalRef = Data.define(:local, :node) do
+      def type = local.type
+    end
+    # An instance variable of `self`.
+    FieldRef = Data.define(:field, :node) do
+      def type = field.type
+    end
+    # `array[index]`, `array.first`, `array.last` (`index` nil): an element
+    # that must be there.
+    Element = Data.define(:array, :index, :which, :node) do
+      def type = array.type.elem
+    end
+    # `array.size`, `array.empty?`.
+    ArraySize = Data.define(:array, :node) do
+      def type = Types::USIZE
+    end
+    ArrayEmpty = Data.define(:array, :node) do
+      def type = Types::BOOL
+    end
+    # A field of a tuple (`value[0]`) or of a Struct (`value.name`).
+    Member = Data.define(:base, :field, :node) do
+      def type = base.type.field_type(field)
+    end
+    # `+`, `-`, `*`, `/`, `%`. `overflow` is whether the result may be out
+    # of `type` (checked in Ruby by the tests).
+    Arith = Data.define(:op, :left, :right, :type, :range, :overflow, :node)
+    Compare = Data.define(:op, :left, :right, :node) do
+      def type = Types::BOOL
+    end
+    # `&&` (`:and`), `||` (`:or`).
+    Logic = Data.define(:op, :left, :right, :node) do
+      def type = Types::BOOL
+    end
+    Not = Data.define(:operand, :node) do
+      def type = Types::BOOL
+    end
+    # The value of an integer of another type: `cast` if C needs a cast,
+    # `check` if the value may be out of the type (checked in Ruby).
+    Convert = Data.define(:value, :type, :range, :cast, :check, :node)
+    # `cond ? a : b`, `if cond then a else b end`.
+    Choice = Data.define(:cond, :then_value, :else_value, :type, :node) do
+      def range = [then_value, else_value].map(&:range).then { it.map(&:begin).min..it.map(&:end).max }
+    end
+    # `case subject when a then x ... else y end` as a value: `arms` are
+    # `[values, expression]`.
+    CaseValue = Data.define(:subject, :arms, :else_value, :type, :node)
+    # A call of a translated method (`callee`); `receiver` is `self` of an instance
+    # method (nil for `self` of the caller).
+    Call = Data.define(:callee, :receiver, :args, :node) do
+      def type = callee.return_type
+      def range = type.range
+    end
+    NewArray = Data.define(:type, :node)
+    # `Array.new(size, value)`.
+    FilledArray = Data.define(:type, :size, :value, :node)
+    DupArray = Data.define(:array, :node) do
+      def type = array.type
+    end
+    # A tuple (`[a, b]`) or a Struct (`Name.new(a, b)`).
+    Compose = Data.define(:type, :values, :node)
+    # `[a, b].max`, `[a, b].min`.
+    MinMax = Data.define(:op, :left, :right, :type, :range, :node)
+    # `odd?`, `even?`, `zero?`, `positive?` of an integer.
+    IntTest = Data.define(:test, :operand, :node) do
+      def type = Types::BOOL
+    end
+    # `array.include?(value)`.
+    Contains = Data.define(:array, :value, :node) do
+      def type = Types::BOOL
+    end
+    # `array.any? { |x| cond }` (`kind` `:any`, `:all` or `:none`).
+    Quantified = Data.define(:kind, :array, :param, :cond, :node) do
+      def type = Types::BOOL
+    end
+
+    # Places that an assignment writes.
+
+    LocalTarget = Data.define(:local, :node) do
+      def type = local.type
+    end
+    FieldTarget = Data.define(:field, :node) do
+      def type = field.type
+    end
+    # `array[index] = value`.
+    ElementTarget = Data.define(:array, :index, :node) do
+      def type = array.type.elem
+    end
+    # A field of a tuple or a Struct in an array or an instance variable.
+    MemberTarget = Data.define(:base, :field, :node) do
+      def type = base.type.field_type(field)
+    end
+
+    # Statements.
+
+    Assign = Data.define(:target, :value, :node)
+    # `a, b = x, y`: the values are taken before the targets are written.
+    MultiAssign = Data.define(:targets, :values, :node)
+    Push = Data.define(:array, :value, :node)
+    # A call whose value is not used.
+    Perform = Data.define(:call, :node)
+    If = Data.define(:cond, :then_body, :else_body, :node)
+    # `arms` are `[values, body]`.
+    Case = Data.define(:subject, :arms, :else_body, :node)
+    While = Data.define(:cond, :body, :node)
+    Loop = Data.define(:body, :node)
+    # `array.each { |x| }`, `each_with_index { |x, i| }`: `params` are the
+    # locals of the element (one, or one per field of a tuple, nil for `_`),
+    # `index` the local of the index (nil for a hidden one).
+    Each = Data.define(:array, :params, :index, :body, :node)
+    # `count.times { |i| }`.
+    Times = Data.define(:count, :index, :body, :node)
+    Break = Data.define(:node)
+    Next = Data.define(:node)
+    Return = Data.define(:value, :node)
+    # `raise PatternError.new(code, offset, length)`.
+    RaisePattern = Data.define(:code, :offset, :length, :node)
+    # Any other `raise`: a bug of Naraku.
+    RaiseInternal = Data.define(:node)
+
+    # Visits the nodes under `node` (statements and expressions), the outer
+    # ones first.
+    def self.walk(node, &)
+      case node
+      when ::Array then node.each { walk(it, &) }
+      when Data
+        return unless node.class.name.start_with?('Translator::IR::')
+
+        yield node
+        node.to_h.each_value { walk(it, &) }
+      end
+    end
+  end
+end

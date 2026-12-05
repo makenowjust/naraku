@@ -1,0 +1,165 @@
+# frozen_string_literal: true
+
+require_relative 'types'
+
+module Translator
+  # The C that `CEmitter` writes: expressions that know their precedence and
+  # how to break a call over lines, and the lines of a file, as clang-format
+  # lays them out with the style of Naraku (.clang-format: 2 spaces, 120
+  # columns, the arguments of a call that does not fit one per line).
+  module CCode
+    COLUMNS = 120
+
+    # The precedences of C (the higher binds tighter).
+    PRIMARY = 16
+    UNARY = 15
+    MULTIPLICATIVE = 13
+    ADDITIVE = 12
+    RELATIONAL = 10
+    EQUALITY = 9
+    AND = 5
+    OR = 4
+    CONDITIONAL = 3
+
+    # An expression as text.
+    Text = Data.define(:text, :prec) do
+      def flat = text
+    end
+
+    # A call (`name(args)`), which may be broken over lines.
+    Call = Data.define(:name, :args) do
+      def prec = PRIMARY
+      def flat = "#{name}(#{args.map(&:flat).join(', ')})"
+    end
+
+    def text(text, prec = PRIMARY) = Text.new(text, prec)
+
+    # The text of `expr` where an operand of the precedence `prec` is
+    # (parenthesized if it binds less tightly).
+    def operand(expr, prec) = expr.prec < prec ? "(#{expr.flat})" : expr.flat
+
+    # The name in C of a local of Ruby: a keyword of C, or a name of the
+    # translated C, takes `_` after it.
+    RESERVED = %w[
+      auto break case char const continue default do double else enum extern float for goto if inline int long
+      register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while
+      bool true false compiler self err out_result
+    ].freeze
+
+    def self.local_name(name)
+      name = name.to_s
+      RESERVED.include?(name) ? "#{name}_" : name
+    end
+
+    # The names of the functions of an array of `type` (`ink_u32_array_push`)
+    # and of `[a, b].max` of `type` (`ink_max_u32`).
+    def array_fn(type, name) = "#{type.c.delete_suffix('_t')}_#{name}"
+    def min_max_fn(op, type) = "ink_#{op}_#{type.name}"
+
+    def return_on_error(out)
+      out.line('if (err != NK_SUCCESS) {')
+      out.indented { out.line('return err;') }
+      out.line('}')
+    end
+
+    # The signature of the function of `method`: its return type, and its
+    # name and parameters as a call (to be broken over lines as clang-format
+    # breaks a long one).
+    def signature(method)
+      params = []
+      params << 'ink_compiler_t* compiler' if method.fallible
+      params << "#{method.namespace.c_struct}* self" if method.instance? && method.uses_self
+      method.params.each { |name, type| params << "#{Types.c_value(type)} #{CCode.local_name(name)}" }
+      result = method.return_type
+      if method.fallible
+        params << "#{Types.c_value(result)}* out_result" unless result == Types::VOID
+        ret = 'nk_error_t'
+      else
+        ret = result == Types::VOID ? 'void' : Types.c_value(result)
+      end
+      params << 'void' if params.empty?
+      [ret, Call.new(method.c_name, params.map { text(it) })]
+    end
+
+    # The lines of a file, indented.
+    class Lines
+      attr_reader :lines
+
+      def initialize
+        @lines = []
+        @indent = 0
+      end
+
+      def indent_text = '  ' * @indent
+
+      def line(text = '')
+        @lines << (text.empty? ? '' : "#{indent_text}#{text}")
+      end
+
+      def indented
+        @indent += 1
+        yield
+      ensure
+        @indent -= 1
+      end
+
+      # Writes `prefix`, `expr` and `suffix` on one line, or, if it does not
+      # fit, with the arguments of the call `expr` one per line.
+      def statement(prefix, expr, suffix)
+        flat = "#{prefix}#{expr.flat}#{suffix}"
+        return line(flat) if fits?(flat) || !expr.is_a?(Call)
+
+        line("#{prefix}#{expr.name}(")
+        indented do
+          expr.args.each_with_index { |arg, i| statement('', arg, i == expr.args.size - 1 ? '' : ',') }
+        end
+        line(")#{suffix}")
+      end
+
+      # The declaration of a function or the head of its definition (`type`
+      # with its qualifiers, the call of its name with its parameters, and
+      # `;` or ` {`): on one line if it fits, else with the type on a line
+      # of its own if the rest then fits, else with the parameters one per
+      # line.
+      def function_head(type, call, suffix)
+        flat = "#{call.flat}#{suffix}"
+        return line("#{type} #{flat}") if fits?("#{type} #{flat}")
+        return statement("#{type} ", call, suffix) unless fits?(flat)
+
+        line(type)
+        line(flat)
+      end
+
+      def fits?(text) = indent_text.size + text.size <= COLUMNS
+
+      # The lines that the block writes, taken out of these lines.
+      def capture
+        start = @lines.size
+        yield
+        @lines.slice!(start..)
+      end
+
+      # Adds lines taken by `capture`, one level deeper.
+      def add_indented(lines)
+        lines.each { @lines << (it.empty? ? it : "  #{it}") }
+      end
+
+      def add(lines) = @lines.concat(lines)
+
+      def comment(lines)
+        lines.each { line(it.empty? ? '//' : "// #{it}") }
+      end
+
+      # A comment of documentation (`/** ... */`).
+      def doc(lines)
+        return if lines.empty?
+
+        line('/**')
+        lines.each { line(it.empty? ? ' *' : " * #{it}") }
+        line(' */')
+      end
+
+      def to_s = "#{@lines.join("\n")}\n"
+    end
+  end
+end

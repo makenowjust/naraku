@@ -4,6 +4,7 @@ require 'etc'
 require 'fileutils'
 
 require_relative 'generated_files'
+require_relative 'translated_files'
 
 # The generated files are in the repository, so that building Naraku needs
 # neither Ruby nor the UCD: `rake build` does not generate them. After a change
@@ -45,6 +46,11 @@ module GeneratedRules
 
   def api_doc_headers = api_doc_inputs.map { it.delete_prefix('include/') }
 
+  # Whether the generated sources of the compiler have `#line` directives back
+  # to the Ruby, for a debugger (`LINE_DIRECTIVES=1 rake generate`; the files of
+  # the repository have none).
+  def line_directives? = ENV['LINE_DIRECTIVES'] == '1'
+
   def build
     load_generators
     unicode_sources = ruby_files('tools/lib/unicode/*.rb')
@@ -58,6 +64,9 @@ module GeneratedRules
       *Downloads::Mappings::FILES.keys.map { Downloads::Mappings.path(it) }, *unicode
     ]
     encodings = ['tools/lib/encodings.rb']
+    # The translator, and the files that it translates (rakelib/translated_files.rb).
+    translator = ruby_files('tools/lib/translator.rb', 'tools/lib/translator/*.{rb,rbs}')
+    translated = CompilerTranslation::FILES
     charsets = 'rakelib/generators/charsets.rb'
     g = Generators
 
@@ -119,6 +128,16 @@ module GeneratedRules
       generated_source('src/engine', 'insns.h') => {
         generator: g::EngineInsnsHeader.method(:generate), args: [], inputs: ['tools/lib/engine_insns.rb']
       },
+      # The parts of the compiler translated from Ruby to C (tools/lib/translator.rb):
+      # the header, and a source for each translated file.
+      CompilerTranslation::HEADER => {
+        generator: g::CompilerC.method(:header), args: [translated], inputs: [*translator, *translated], group: 'compiler'
+      },
+      **translated.to_h do |path|
+        [generated_source('src/compiler', "#{File.basename(path, '.rb')}.c"),
+         { generator: g::CompilerC.method(:source), args: [translated, CompilerTranslation::HEADER, path, line_directives?],
+           inputs: [*translator, *translated], group: 'compiler' }]
+      end,
       'include/naraku/prism_encodings.h' => {
         generator: g::Encodings.method(:prism_header), args: [], inputs: encodings
       },

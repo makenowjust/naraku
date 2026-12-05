@@ -17,6 +17,8 @@ module Generators
     PRISM_SOURCE_GLOBS = %w[src/prism/**/*.c].freeze
     # The sources of the matching (naraku/internal/engine.h).
     ENGINE_SOURCE_GLOBS = %w[src/engine/**/*.c].freeze
+    # The sources of the compiler (naraku/internal/compiler.h).
+    COMPILER_SOURCE_GLOBS = %w[src/compiler/**/*.c].freeze
 
     module_function
 
@@ -117,7 +119,8 @@ module Generators
       syntax = Dir.glob(SYNTAX_SOURCE_GLOBS)
       prism = Dir.glob(PRISM_SOURCE_GLOBS)
       engine = Dir.glob(ENGINE_SOURCE_GLOBS)
-      common = Dir.glob('src/**/*.c') - encodings_by_source.keys - syntax - prism - engine
+      compiler = Dir.glob(COMPILER_SOURCE_GLOBS)
+      common = Dir.glob('src/**/*.c') - encodings_by_source.keys - syntax - prism - engine - compiler
       missing = encodings_by_source.keys.reject { File.exist?(it) }
       raise "missing sources: #{missing.join(' ')}" unless missing.empty?
 
@@ -159,6 +162,8 @@ module Generators
           of the compat charsets (no source of an encoding).
         - NARAKU_ENGINE_SOURCES: the matching (naraku/internal/engine.h), on the
           common sources.
+        - NARAKU_COMPILER_SOURCES: the compiler (naraku/internal/compiler.h), on
+          the common sources.
         - NARAKU_INIT_ENCODINGS: the encodings that point to the data of the common
           sources (the Unicode charsets, and the compat charset of ASCII and its
           case mapping of strings), which may be in another library: under
@@ -191,6 +196,8 @@ module Generators
       make_variable(out, 'NARAKU_PRISM_SOURCES', prism)
       out.puts
       make_variable(out, 'NARAKU_ENGINE_SOURCES', engine)
+      out.puts
+      make_variable(out, 'NARAKU_COMPILER_SOURCES', compiler)
       out.puts
       make_variable(out, 'NARAKU_INIT_ENCODINGS', init_encodings)
       out.puts

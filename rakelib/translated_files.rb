@@ -1,0 +1,16 @@
+# frozen_string_literal: true
+
+# The parts of the compiler (lib/naraku/compiler) translated from Ruby to C by
+# the translator (tools/lib/translator/README.md), which translates the files
+# it is given: the rules of their C (rakelib/generate.rake) give it these
+# files, and the tests that compare the C with the Ruby check them.
+module CompilerTranslation
+  # The translated files.
+  FILES = %w[
+    lib/naraku/compiler/code_ranges.rb
+    lib/naraku/compiler/class_set.rb
+  ].freeze
+
+  # The header of their C; the source of each is in src/compiler/generated.
+  HEADER = 'include/naraku/internal/compiler.h'
+end

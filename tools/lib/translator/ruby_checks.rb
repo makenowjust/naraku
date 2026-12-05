@@ -1,0 +1,141 @@
+# frozen_string_literal: true
+
+require_relative '../translator'
+
+module Translator
+  # The checks in Ruby of what the C of the translated methods takes for
+  # granted, for the tests: the Ruby runs as the C, unless a value is out of
+  # its C type or an index is out of its array, which the checks raise
+  # (`CheckError`) where the C would wrap around or read out of the array.
+  #
+  # `install` defines the translated methods again from their source with
+  # the checks put in (by the offsets of the nodes of Prism), at the same
+  # lines:
+  #
+  # - an operation that `Checker` cannot prove in its type (`IR::Arith`
+  #   with `overflow`) and a conversion to a type that may not have the
+  #   value (`IR::Convert` with `check`): the value is in the type;
+  # - an element read or written by an index (`array[i]`): the index is in
+  #   the array (Ruby gives nil, or extends the array);
+  # - `array.first` and `array.last` (whose C reads the first and the last
+  #   item): the array is not empty.
+  module RubyChecks
+    # A value out of its C type, or an index out of its array.
+    class CheckError < StandardError; end
+
+    module_function
+
+    # Defines the translated methods of `paths` again with the checks.
+    def install(paths)
+      root = File.expand_path('../../..', __dir__)
+      program, functions = Dir.chdir(root) { Translator.translate(paths) }
+      functions.group_by { it.decl.file }.each do |file, list|
+        rewriter = Rewriter.new(file.source)
+        list.each do |function|
+          rewriter.add(function)
+          define(function.decl, rewriter, File.join(root, file.path))
+        end
+      end
+      program
+    end
+
+    def define(method, rewriter, path)
+      node = method.node
+      names = method.namespace.names
+      kinds = method.namespace.nesting.reverse.map { it.class? ? 'class' : 'module' }
+      opening = names.zip(kinds).map { |name, kind| "#{kind} #{name}; " }.join
+      visibility =
+        if method.kind == :module then "; module_function :#{method.name}"
+        elsif method.private then "; private :#{method.name}"
+        end
+      text = "#{opening}#{rewriter.rewrite(node)}#{visibility}#{'; end' * names.size}"
+      TOPLEVEL_BINDING.eval(text, path, node.location.start_line)
+    end
+
+    # The checks that the rewritten methods call.
+
+    def int(value, min, max, where)
+      raise CheckError, "#{where}: #{value.inspect} is out of #{min}..#{max}" unless value.is_a?(Integer) && value.between?(min, max)
+
+      value
+    end
+
+    def index(array, index, where)
+      raise CheckError, "#{where}: the index #{index} is out of the array of #{array.size}" unless index.between?(0, array.size - 1)
+
+      index
+    end
+
+    def nonempty(array, where)
+      raise CheckError, "#{where}: the array is empty" if array.empty?
+
+      array
+    end
+
+    # The source of the methods with the checks put in.
+    class Rewriter
+      CHECKS = '::Translator::RubyChecks'
+
+      def initialize(source)
+        @source = source
+        @edits = {}.compare_by_identity
+        @path = nil
+      end
+
+      # Adds the checks of the function.
+      def add(function)
+        @path = function.decl.file.path
+        IR.walk(function.body) do |ir|
+          case ir
+          when IR::Arith then int(ir.node, ir.type) if ir.overflow
+          when IR::Convert then int(ir.node, ir.type) if ir.check
+          when IR::Element, IR::ElementTarget then element(ir)
+          end
+        end
+      end
+
+      def int(node, type) = edit(node, [:int, type.min, type.max, where(node)])
+
+      def edit(node, edit) = (@edits[node] ||= []) << edit
+
+      # An element by an index: the index is in the array; the first or the
+      # last: the array is not empty.
+      def element(ir)
+        node = ir.node
+        receiver = node.receiver
+        if ir.is_a?(IR::Element) && ir.which != :index
+          edit(receiver, [:nonempty, where(node)])
+        else
+          index = node.arguments.arguments[0]
+          edit(index, [:index, receiver, where(node)])
+        end
+      end
+
+      def where(node) = "#{@path}:#{node.location.start_line}"
+
+      # The source of `node` with the checks of it and of the nodes in it.
+      def rewrite(node)
+        text = +''
+        pos = node.location.start_offset
+        node.compact_child_nodes.sort_by { it.location.start_offset }.each do |child|
+          location = child.location
+          next if location.start_offset < pos
+
+          text << @source.byteslice(pos, location.start_offset - pos)
+          text << rewrite(child)
+          pos = location.end_offset
+        end
+        text << @source.byteslice(pos, node.location.end_offset - pos)
+        @edits.fetch(node, []).reduce(text) { |inner, edit| check(inner, edit) }
+      end
+
+      def check(text, edit)
+        case edit
+        in [:int, min, max, where] then "#{CHECKS}.int((#{text}), #{min}, #{max}, #{where.dump})"
+        in [:index, receiver, where] then "#{CHECKS}.index((#{rewrite(receiver)}), (#{text}), #{where.dump})"
+        in [:nonempty, where] then "#{CHECKS}.nonempty((#{text}), #{where.dump})"
+        end
+      end
+    end
+  end
+end
