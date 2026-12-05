@@ -42,9 +42,9 @@ module Naraku
     # position.
     class Prefilter
       # The operations that read nothing and move nowhere.
-      ZERO_WIDTH = %i[
-        assert peek word_boundary not_word_boundary grapheme_boundary not_grapheme_boundary
-        capture_begin capture_end keep repeat_init atomic_begin atomic_end
+      ZERO_WIDTH = [
+        IR::Assert, IR::Peek, IR::WordBoundary, IR::NotWordBoundary, IR::GraphemeBoundary, IR::NotGraphemeBoundary,
+        IR::CaptureBegin, IR::CaptureEnd, IR::Keep, IR::RepeatInit, IR::AtomicBegin, IR::AtomicEnd
       ].freeze
 
       # The most sets of the bytes of a needle of sets (those at its
@@ -159,10 +159,10 @@ module Naraku
         i = 0
         while i < ops.size
           op = ops[i]
-          case op[0]
-          when :assert then return true if op[1] == kind
+          case op
+          when IR::Assert then return true if op.assertion == kind
           when *ZERO_WIDTH then nil
-          when :look_begin
+          when IR::LookBegin
             i = look_end_index(ops, i)
             return nil unless i
           else return nil
@@ -175,19 +175,24 @@ module Naraku
       # The blocks where the matching may go on after a terminator before it
       # reads anything, or nil if it may read or go elsewhere.
       def next_blocks(term)
-        case term[0]
-        when :goto then [term[1]]
-        when :split then term[1]
-        when :repeat then @ir.repeats[term[1]][0].positive? ? [term[3]] : [term[3], term[4]]
-        when :repeat_end, :if_set then [term[2], term[3]]
-        when :if_set_level then [term[3], term[4]]
-        when :neg_look then [term[3]]
+        case term
+        when IR::Goto then [term.block]
+        when IR::Split then term.blocks
+        when IR::Repeat then @ir.repeats[term.repeat][0].positive? ? [term.body] : [term.body, term.exit]
+        when IR::RepeatEnd then [term.head, term.exit]
+        when IR::IfSet, IR::IfSetLevel then [term.yes, term.no]
+        when IR::NegLook then [term.after]
         end
       end
 
-      def look_end_index(ops, i) = ((i + 1)...ops.size).find { ops[it] == [:look_end, ops[i][1]] }
+      # The index of the end of the positive lookaround that the operation `i`
+      # of `ops` begins, if it is in them.
+      def look_end_index(ops, i)
+        look = ops[i].look
+        ((i + 1)...ops.size).find { ops[it].is_a?(IR::LookEnd) && ops[it].look == look }
+      end
 
-      # How every path begins with `.*` (`dot_star_kind`): `:once` if each
+      # How every path begins with `.*` (`dot_star_dot`): `:once` if each
       # `.` reads newlines and has nothing before it, `:next_line` if not;
       # nil if a path does not begin with one (after captures that are not
       # referred to, `\K` and `^`).
@@ -209,24 +214,28 @@ module Naraku
           next if seen[[block, line]]
 
           seen[[block, line]] = true
-          kind = dot_star_kind(block)
-          if kind
-            kinds << (kind == :any && !line ? :once : :next_line)
+          dot = dot_star_dot(block)
+          if dot
+            kinds << (dot == IR::Any && !line ? :once : :next_line)
             next
           end
           @ir.blocks[block].ops.each do |op|
-            case op[0]
-            when :capture_begin then return nil if referenced[op[1]]
-            when :keep then nil
-            when :assert
-              return nil unless op[1] == :begin_line
+            case op
+            when IR::CaptureBegin then return nil if referenced[op.group]
+            when IR::Keep then nil
+            when IR::Assert
+              return nil unless op.assertion == :begin_line
 
               line = true
             else return nil
             end
           end
           term = @ir.blocks[block].term
-          nexts = { goto: [term[1]], split: term[1] }[term[0]]
+          nexts =
+            case term
+            when IR::Goto then [term.block]
+            when IR::Split then term.blocks
+            end
           return nil unless nexts
 
           nexts.each { queue << [it, line] }
@@ -236,19 +245,21 @@ module Naraku
         kinds.all?(:once) ? :once : :next_line
       end
 
-      # The kind of `.` of a loop of `.*` (greedy or not) that begins at the
-      # block, or nil if it is not one.
-      def dot_star_kind(block)
+      # The class of the operation of `.` (`IR::Any` or `IR::AnyButNewline`)
+      # of a loop of `.*` (greedy or not) that begins at the block, or nil if
+      # it is not one.
+      def dot_star_dot(block)
         head = @ir.blocks[block]
-        return nil unless head.ops.empty? && head.term[0] == :split && head.term[1].size == 2
+        return nil unless head.ops.empty? && head.term.is_a?(IR::Split) && head.term.blocks.size == 2
 
-        head.term[1].each do |body|
+        head.term.blocks.each do |body|
           b = @ir.blocks[body]
-          next unless b.term == [:goto, block] && b.ops.size == 1 && %i[any any_but_newline].include?(b.ops[0][0])
+          next unless b.term.is_a?(IR::Goto) && b.term.block == block && b.ops.size == 1 &&
+                      [IR::Any, IR::AnyButNewline].include?(b.ops[0].class)
           # Entered from one block, and from its body.
           next unless predecessors_of(block).size == 2 && predecessors_of(body) == [block]
 
-          return b.ops[0][0]
+          return b.ops[0].class
         end
         nil
       end
@@ -265,9 +276,9 @@ module Naraku
         groups = {}
         @ir.blocks.each do |b|
           b.ops.each do |op|
-            @ir.group_lists[op[1]].each { groups[it] = true } if op[0].start_with?('back_ref')
+            @ir.group_lists[op.groups].each { groups[it] = true } if IR::BACK_REFS.include?(op.class)
           end
-          groups[b.term[1]] = true if %i[if_set if_set_level].include?(b.term[0])
+          groups[b.term.group] = true if [IR::IfSet, IR::IfSetLevel].include?(b.term.class)
         end
         groups
       end
@@ -317,12 +328,12 @@ module Naraku
         i = 0
         while i < ops.size
           op = ops[i]
-          case op[0]
-          when :look_begin
+          case op
+          when IR::LookBegin
             j = look_end_index(ops, i)
             return nil unless j
 
-            unless @ir.looks[op[1]][2]
+            unless @ir.looks[op.look][2]
               inner = [[], pos]
               scan(ops[(i + 1)...j], pos, inner, rows)
               flush(inner, rows)
@@ -361,22 +372,22 @@ module Naraku
       # move, the first iteration of a repetition that has one, or after a
       # negative lookaround (where the matching goes on at the position).
       def next_block(term)
-        case term[0]
-        when :goto then term[1]
-        when :repeat then @ir.repeats[term[1]][0].positive? ? term[3] : nil
-        when :neg_look then term[3]
+        case term
+        when IR::Goto then term.block
+        when IR::Repeat then @ir.repeats[term.repeat][0].positive? ? term.body : nil
+        when IR::NegLook then term.after
         end
       end
 
       # The sets of the bytes that the operation reads, and whether they are
       # all that it reads (nil if it reads none of known bytes).
       def known_sets(op)
-        case op[0]
-        when :str then [@ir.strs[op[1]].bytes.map { 1 << it }, true]
-        when :set
-          sets = sets_of_set(op[1])
+        case op
+        when IR::Str then [@ir.strs[op.str].bytes.map { 1 << it }, true]
+        when IR::CharSet
+          sets = sets_of_set(op.set)
           sets && [sets, true]
-        when :str_fold then fold_sets(op[1], op[2])
+        when IR::StrFold then fold_sets(op.fold_str, op.fold)
         end
       end
 
@@ -567,9 +578,9 @@ module Naraku
         ops = @ir.blocks[block].ops
         while i < ops.size
           op = ops[i]
-          case op[0]
+          case op
           when *ZERO_WIDTH then i += 1
-          when :look_begin
+          when IR::LookBegin
             j = look_end_index(ops, i)
             return [prefix] unless j
 
@@ -591,12 +602,12 @@ module Naraku
 
       # The paths after the terminator `term` (see `literal_paths`).
       def literal_term(term, prefix, budget)
-        case term[0]
-        when :goto then [[term[1], 0, prefix]]
-        when :split then term[1].size <= budget ? term[1].map { [it, 0, prefix] } : [prefix]
-        when :repeat then @ir.repeats[term[1]][0].positive? ? [[term[3], 0, prefix]] : [prefix]
-        when :neg_look then [[term[3], 0, prefix]]
-        when :fail then []
+        case term
+        when IR::Goto then [[term.block, 0, prefix]]
+        when IR::Split then term.blocks.size <= budget ? term.blocks.map { [it, 0, prefix] } : [prefix]
+        when IR::Repeat then @ir.repeats[term.repeat][0].positive? ? [[term.body, 0, prefix]] : [prefix]
+        when IR::NegLook then [[term.after, 0, prefix]]
+        when IR::Fail then []
         else [prefix]
         end
       end
@@ -646,11 +657,11 @@ module Naraku
           return nil unless @ir.blocks[block].ops.all? { loop_op?(it, bytes) }
 
           term = @ir.blocks[block].term
-          case term[0]
-          when :goto then block = term[1]
-          when :split
-            body = term[1].find { loop_body?(it, block, bytes) }
-            return term[1].size == 2 && body ? term[1].find { it != body } : nil
+          case term
+          when IR::Goto then block = term.block
+          when IR::Split
+            body = term.blocks.find { loop_body?(it, block, bytes) }
+            return term.blocks.size == 2 && body ? term.blocks.find { it != body } : nil
           else return nil
           end
         end
@@ -661,17 +672,18 @@ module Naraku
       # goes back to the block `head`.
       def loop_body?(body, head, bytes)
         ops = @ir.blocks[body].ops
-        @ir.blocks[body].term == [:goto, head] && ops.all? { loop_op?(it, bytes) } &&
-          ops.one? { !ZERO_WIDTH.include?(it[0]) }
+        back = @ir.blocks[body].term
+        back.is_a?(IR::Goto) && back.block == head && ops.all? { loop_op?(it, bytes) } &&
+          ops.one? { !ZERO_WIDTH.include?(it.class) }
       end
 
       # Whether the operation reads nothing, or a character of a set of
       # characters of one byte, each of `bytes`.
       def loop_op?(op, bytes)
-        return true if ZERO_WIDTH.include?(op[0])
-        return false unless op[0] == :set
+        return true if ZERO_WIDTH.include?(op.class)
+        return false unless op.is_a?(IR::CharSet)
 
-        sets = sets_of_set(op[1])
+        sets = sets_of_set(op.set)
         sets&.size == 1 && sets[0].nobits?(~bytes)
       end
 
@@ -686,9 +698,9 @@ module Naraku
           ops = @ir.blocks[block].ops
           i = 0
           while i < ops.size
-            case ops[i][0]
+            case ops[i]
             when *ZERO_WIDTH then nil
-            when :look_begin
+            when IR::LookBegin
               i = look_end_index(ops, i)
               return false unless i
             else

@@ -145,8 +145,8 @@ module Naraku
       # condition with a level.
       def linear_constructs?
         @ir.blocks.none? do |block|
-          %i[call shortest_match if_set_level].include?(block.term[0]) ||
-            block.ops.any? { it[0].start_with?('back_ref') }
+          [IR::Call, IR::ShortestMatch, IR::IfSetLevel].include?(block.term.class) ||
+            block.ops.any? { IR::BACK_REFS.include?(it.class) }
         end
       end
 
@@ -208,10 +208,12 @@ module Naraku
 
         unless FirstBytes.backward?(@ir, block)
           after = @first_bytes.after_ops(block)
-          ops = ops.reject.with_index { |op, i| op[0] == :peek && @first_bytes.peek_bits(op[1]).allbits?(after[i]) }
+          ops = ops.reject.with_index do |op, i|
+            op.is_a?(IR::Peek) && @first_bytes.peek_bits(op.table).allbits?(after[i])
+          end
         end
-        ops.chunk_while { |a, b| a[0] == :str && b[0] == :str }.map do |run|
-          run.size == 1 ? run[0] : [:str, @ir.str(run.map { @ir.strs[it[1]] }.join)]
+        ops.chunk_while { |a, b| a.is_a?(IR::Str) && b.is_a?(IR::Str) }.map do |run|
+          run.size == 1 ? run[0] : IR::Str.new(str: @ir.str(run.map { @ir.strs[it.str] }.join))
         end
       end
 
@@ -229,13 +231,15 @@ module Naraku
         end
       end
 
-      # An operation is an instruction of its name, but an assertion.
+      # An operation is the instruction of its kind with its fields, but an
+      # assertion, which is the instruction of the assertion.
       def emit_op(op)
-        if op[0] == :assert
-          emit(ASSERTION_INSNS.fetch(op[1]))
-        else
-          @look_ends[op[1]] = @insns.size if op[0] == :look_end
-          emit(*op)
+        case op
+        when IR::Assert then emit(ASSERTION_INSNS.fetch(op.assertion))
+        when IR::LookEnd
+          @look_ends[op.look] = @insns.size
+          emit(:look_end, op.look)
+        else emit(op.kind, *op.to_h.values)
         end
       end
 
@@ -243,51 +247,43 @@ module Naraku
         if (loop = @char_loops[block])
           name, operand, exit = loop
           memo_location
-          emit(name, operand, @ir.str(peek_table(term[1][0], [exit]) || ALL_WAYS))
+          emit(name, operand, @ir.str(peek_table(term.blocks[0], [exit]) || ALL_WAYS))
           return jump(exit, block)
         end
 
-        case term[0]
-        when :goto then jump(term[1], block)
-        when :split then split(term[1], block)
-        when :repeat
-          _, index, greedy, body, exit = term
+        case term
+        when IR::Goto then jump(term.block, block)
+        when IR::Split then split(term.blocks, block)
+        when IR::Repeat
           memo_location
-          emit(greedy ? :repeat_greedy : :repeat_lazy, index, label(exit))
-          emit(:loop_enter, index)
-          raise 'the body of a repetition is not after its head' unless placed_next?(block, body)
-        when :repeat_end
-          _, index, head, exit = term
-          emit(:repeat_end, index, label(head), label(exit))
-        when :neg_look
-          _, index, body, after = term
-          emit(:neg_look_begin, index, label(after))
-          jump(body, block)
-        when :neg_look_end
-          @look_ends[term[1]] = @insns.size
-          emit(:neg_look_end, term[1])
-        when :if_set
-          _, group, yes, no = term
-          emit(:jump_if_set, group, label(yes))
-          jump(no, block)
-        when :if_set_level
-          _, group, level, yes, no = term
-          emit(:jump_if_set_level, group, level, label(yes))
-          jump(no, block)
-        when :call
-          _, target, after = term
+          emit(term.greedy ? :repeat_greedy : :repeat_lazy, term.repeat, label(term.exit))
+          emit(:loop_enter, term.repeat)
+          raise 'the body of a repetition is not after its head' unless placed_next?(block, term.body)
+        when IR::RepeatEnd then emit(:repeat_end, term.repeat, label(term.head), label(term.exit))
+        when IR::NegLook
+          emit(:neg_look_begin, term.look, label(term.after))
+          jump(term.body, block)
+        when IR::NegLookEnd
+          @look_ends[term.look] = @insns.size
+          emit(:neg_look_end, term.look)
+        when IR::IfSet
+          emit(:jump_if_set, term.group, label(term.yes))
+          jump(term.no, block)
+        when IR::IfSetLevel
+          emit(:jump_if_set_level, term.group, term.level, label(term.yes))
+          jump(term.no, block)
+        when IR::Call
           # The call returns to the next instruction.
-          emit(:call, label(target))
-          jump(after, block)
-        when :return then emit(:return)
-        when :shortest_match
-          _, index, body, after = term
-          emit(:shortest_match_begin, index, label(after))
-          jump(body, block)
-        when :shortest_match_end then emit(:shortest_match_end, term[1])
-        when :match then emit(:match)
-        when :fail then emit(:fail)
-        else raise ArgumentError, "unknown terminator: #{term[0]}"
+          emit(:call, label(term.target))
+          jump(term.after, block)
+        when IR::Return then emit(:return)
+        when IR::ShortestMatch
+          emit(:shortest_match_begin, term.shortest_match, label(term.after))
+          jump(term.body, block)
+        when IR::ShortestMatchEnd then emit(:shortest_match_end, term.shortest_match)
+        when IR::Match then emit(:match)
+        when IR::Fail then emit(:fail)
+        else raise ArgumentError, "unknown terminator: #{term.kind}"
         end
       end
 
@@ -354,9 +350,9 @@ module Naraku
           next unless region.kind == :loop && !@char_loops.key?(head) && @ir.blocks[head].ops.empty?
 
           term = @ir.blocks[head].term
-          next unless term[0] == :split && term[1].size == 2
+          next unless term.is_a?(IR::Split) && term.blocks.size == 2
 
-          body = term[1].find { in_region?(@ir.blocks[it].region, index) }
+          body = term.blocks.find { in_region?(@ir.blocks[it].region, index) }
           loops[head] = body if body
         end
       end
@@ -381,10 +377,11 @@ module Naraku
       def char_loops
         @ir.blocks.each_index.with_object({}) do |head, loops|
           term = @ir.blocks[head].term
-          next unless term[0] == :split && term[1].size == 2 && @ir.blocks[head].ops.empty?
+          next unless term.is_a?(IR::Split) && term.blocks.size == 2 && @ir.blocks[head].ops.empty?
 
-          body, exit = term[1]
-          next unless @ir.blocks[body].term == [:goto, head] && !FirstBytes.backward?(@ir, head)
+          body, exit = term.blocks
+          back = @ir.blocks[body].term
+          next unless back.is_a?(IR::Goto) && back.block == head && !FirstBytes.backward?(@ir, head)
 
           loop = char_loop(@ir.blocks[body].ops)
           loops[head] = [*loop, exit] if loop
@@ -394,22 +391,23 @@ module Naraku
       # The instruction of a loop whose iteration has the operations `ops`,
       # and its operand, or `nil`.
       def char_loop(ops)
-        case ops
-        in [op] then (set = char_set_of(op)) && [:loop_set, set]
-        in [[:any], [:before_shortest_match, index]] then [:loop_before_shortest_match, index]
-        else nil
+        if ops.size == 1
+          set = char_set_of(ops[0])
+          set && [:loop_set, set]
+        elsif ops.size == 2 && ops[0].is_a?(IR::Any) && ops[1].is_a?(IR::BeforeShortestMatch)
+          [:loop_before_shortest_match, ops[1].shortest_match]
         end
       end
 
       # The set of the characters that an operation reads, if it reads one
       # character, or `nil`.
       def char_set_of(op)
-        case op[0]
-        when :set then op[1]
-        when :any then @ir.set([[0, MAX_CODE]])
-        when :any_but_newline then @ir.set([[0, NEWLINE - 1], [NEWLINE + 1, MAX_CODE]])
-        when :str
-          bytes = @ir.strs[op[1]]
+        case op
+        when IR::CharSet then op.set
+        when IR::Any then @ir.set([[0, MAX_CODE]])
+        when IR::AnyButNewline then @ir.set([[0, NEWLINE - 1], [NEWLINE + 1, MAX_CODE]])
+        when IR::Str
+          bytes = @ir.strs[op.str]
           status, len, code = @enc.next_char(bytes)
           @ir.set([[code, code]]) if status == :valid && len == bytes.bytesize
         end
@@ -426,7 +424,7 @@ module Naraku
       # REPEAT_GREEDY, REPEAT_LAZY or LOOP_PEEK.
       def loop_head?(block)
         term = @ir.blocks[block].term
-        @char_loops.key?(block) || term[0] == :repeat || (term[0] == :split && loop_peek?(block, term[1]))
+        @char_loops.key?(block) || term.is_a?(IR::Repeat) || (term.is_a?(IR::Split) && loop_peek?(block, term.blocks))
       end
 
       # Whether the choice of `targets` of the terminator of `block` may be

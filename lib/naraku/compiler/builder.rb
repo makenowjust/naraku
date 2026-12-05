@@ -73,7 +73,7 @@ module Naraku
         entry = @ir.new_block
         @region = @ir.current_region = @ir.new_region(:pattern, nil, entry)
         last = build(tree, entry)
-        @ir.terminate(last, [:match])
+        @ir.terminate(last, IR::Match.new)
         build_subroutines
         @ir
       rescue PatternError => e
@@ -191,8 +191,8 @@ module Naraku
         when :char_name then build_literal(literal_of(node), block)
         when :char_type then read_set(block, @char_sets.of_node(node))
         when :char_prop, :char_class then build_char_set(node, block)
-        when :dot then read(block, node[:allows_newline] ? :any : :any_but_newline)
-        when :grapheme_cluster then read(block, :grapheme_cluster, mode_of(node))
+        when :dot then node[:allows_newline] ? read_any(block) : read(block, IR::AnyButNewline, IR::AnyButNewlineBack)
+        when :grapheme_cluster then read(block, IR::GraphemeCluster, IR::GraphemeClusterBack, mode: mode_of(node))
         when :newline then build_newline(block)
         when :assertion then build_assertion(node, block)
         when :quantifier then build_quantifier(node, block)
@@ -203,7 +203,7 @@ module Naraku
         when :call then build_call(node, block)
         when :absence then build_absence(node, block)
         when :keep
-          @ir.add_op(block, [:keep])
+          @ir.add_op(block, IR::Keep.new)
           block
         when :conditional then build_conditional(node, block)
         when :concat then build_concat(node[:children], block)
@@ -231,7 +231,7 @@ module Naraku
         parts.reverse! if @dir == :backward
         parts.each do |part|
           if others.include?(part[0])
-            read(block, :str_fold, @ir.fold_str(part), fold_of(node))
+            read(block, IR::StrFold, IR::StrFoldBack, fold_str: @ir.fold_str(part), fold: fold_of(node))
           else
             read_str(block, part.map { @enc.encode(it) }.join)
           end
@@ -256,13 +256,16 @@ module Naraku
       # The charset mode of the node, as the value of the C API.
       def mode_of(node) = Encoding::MODES.fetch(node[:charset_mode])
 
-      # Reads the bytes `bytes`, a set of characters, or one of the other
-      # characters (`kind`: `:any`, `:any_but_newline`), in the direction.
-      def read_str(block, bytes) = read(block, :str, @ir.str(bytes))
-      def read_set(block, ranges) = read(block, :set, @ir.set(ranges))
+      # Reads the bytes `bytes`, a set of characters, or any character, in
+      # the direction.
+      def read_str(block, bytes) = read(block, IR::Str, IR::StrBack, str: @ir.str(bytes))
+      def read_set(block, ranges) = read(block, IR::CharSet, IR::CharSetBack, set: @ir.set(ranges))
+      def read_any(block) = read(block, IR::Any, IR::AnyBack)
 
-      def read(block, kind, *operands)
-        @ir.add_op(block, [@dir == :forward ? kind : :"#{kind}_back", *operands])
+      # Adds the operation of the fields `fields` that reads in the direction:
+      # of the class `forward`, or of `backward` (in a lookbehind).
+      def read(block, forward, backward, **fields)
+        @ir.add_op(block, (@dir == :forward ? forward : backward).new(**fields))
         block
       end
 
@@ -298,7 +301,7 @@ module Naraku
 
           lambda { |b|
             read_set(b, CodeRanges.normalize(chars.map { [it, it] }))
-            read(b, :str_fold, @ir.fold_str(rest), fold_of(node))
+            read(b, IR::StrFold, IR::StrFoldBack, fold_str: @ir.fold_str(rest), fold: fold_of(node))
           }
         end
       end
@@ -378,13 +381,13 @@ module Naraku
 
       def build_position_assertion(node, block, type)
         if (kind = ASSERTION_OPS[type])
-          @ir.add_op(block, [:assert, kind])
+          @ir.add_op(block, IR::Assert.new(assertion: kind))
         elsif %i[word_boundary non_word_boundary].include?(type)
           word = @ir.set(@char_sets.word(node[:charset_mode], node[:is_ascii_only]))
-          @ir.add_op(block, [type == :word_boundary ? :word_boundary : :not_word_boundary, word])
+          @ir.add_op(block, (type == :word_boundary ? IR::WordBoundary : IR::NotWordBoundary).new(set: word))
         elsif %i[grapheme_boundary non_grapheme_boundary].include?(type)
-          op = type == :grapheme_boundary ? :grapheme_boundary : :not_grapheme_boundary
-          @ir.add_op(block, [op, mode_of(node)])
+          op = type == :grapheme_boundary ? IR::GraphemeBoundary : IR::NotGraphemeBoundary
+          @ir.add_op(block, op.new(mode: mode_of(node)))
         else
           raise NotImplementedError, "assertion #{type}"
         end
@@ -396,24 +399,24 @@ module Naraku
       # position; after a negative one, nothing is changed.
       def build_lookaround(node, block, dir, positive)
         if (table = byte_peek(node[:child], dir, positive))
-          @ir.add_op(block, [:peek, @ir.str(table)])
+          @ir.add_op(block, IR::Peek.new(table: @ir.str(table)))
           return block
         end
 
         index = @ir.new_look(positive, sets_groups?(node[:child]), dir == :backward)
         if positive
-          @ir.add_op(block, [:look_begin, index])
+          @ir.add_op(block, IR::LookBegin.new(look: index))
           last = within(:lookaround, block, index) { reading(dir) { build(node[:child], block) } }
-          @ir.add_op(last, [:look_end, index])
+          @ir.add_op(last, IR::LookEnd.new(look: index))
           return last
         end
 
         body = @ir.new_block
         after = @ir.new_block
-        @ir.terminate(block, [:neg_look, index, body, after])
+        @ir.terminate(block, IR::NegLook.new(look: index, body:, after:))
         within(:lookaround, block, index) do
           last = reading(dir) { build(node[:child], body) }
-          @ir.terminate(last, [:neg_look_end, index])
+          @ir.terminate(last, IR::NegLookEnd.new(look: index))
         end
         after
       end
@@ -456,18 +459,18 @@ module Naraku
         join = @ir.new_block
         entries = branches.map do |branch|
           entry = @ir.new_block
-          @ir.terminate(branch.call(entry), [:goto, join])
+          @ir.terminate(branch.call(entry), IR::Goto.new(block: join))
           entry
         end
-        @ir.terminate(block, [:split, entries])
+        @ir.terminate(block, IR::Split.new(blocks: entries))
         join
       end
 
       def atomic(block)
         index = @ir.new_atomic
-        @ir.add_op(block, [:atomic_begin, index])
+        @ir.add_op(block, IR::AtomicBegin.new(atomic: index))
         last = within(:atomic, block, index) { yield block }
-        @ir.add_op(last, [:atomic_end, index])
+        @ir.add_op(last, IR::AtomicEnd.new(atomic: index))
         last
       end
 
@@ -485,17 +488,17 @@ module Naraku
         index = @ir.new_shortest_match
         head = @ir.new_block
         after = @ir.new_block
-        @ir.terminate(block, [:shortest_match, index, head, after])
+        @ir.terminate(block, IR::ShortestMatch.new(shortest_match: index, body: head, after:))
         within(:shortest_match, block, index) do
           x = @ir.new_block
           step = @ir.new_block
           @ir.shortest_match_contents[index] = [x, @dir == :backward]
-          @ir.add_op(head, [:shortest_match_from, index])
-          @ir.terminate(head, [:split, [x, step]])
-          @ir.terminate(read(step, :any), [:goto, head])
-          @ir.terminate(build(node[:child], x), [:shortest_match_end, index])
+          @ir.add_op(head, IR::ShortestMatchFrom.new(shortest_match: index))
+          @ir.terminate(head, IR::Split.new(blocks: [x, step]))
+          @ir.terminate(read_any(step), IR::Goto.new(block: head))
+          @ir.terminate(build(node[:child], x), IR::ShortestMatchEnd.new(shortest_match: index))
         end
-        @ir.add_op(after, [:before_shortest_match, index])
+        @ir.add_op(after, IR::BeforeShortestMatch.new(shortest_match: index))
         absence_ranges(after, index)
       end
 
@@ -504,15 +507,15 @@ module Naraku
       # `shortest_match` (the data of the region of the loop).
       def absence_ranges(block, shortest_match)
         head = @ir.new_block
-        @ir.terminate(block, [:goto, head])
+        @ir.terminate(block, IR::Goto.new(block: head))
         body = @ir.new_block
         exit = @ir.new_block
         within(:loop, head, shortest_match) do
-          read(body, :any)
-          @ir.add_op(body, [:before_shortest_match, shortest_match])
-          @ir.terminate(body, [:goto, head])
+          read_any(body)
+          @ir.add_op(body, IR::BeforeShortestMatch.new(shortest_match:))
+          @ir.terminate(body, IR::Goto.new(block: head))
         end
-        @ir.terminate(head, [:split, [body, exit]])
+        @ir.terminate(head, IR::Split.new(blocks: [body, exit]))
         exit
       end
 
@@ -520,9 +523,9 @@ module Naraku
         num = node[:capture_num]
         return build(node[:child], block) unless num.positive?
 
-        @ir.add_op(block, [:capture_begin, num])
+        @ir.add_op(block, IR::CaptureBegin.new(group: num))
         last = within(:capture, block, num) { build(node[:child], block) }
-        @ir.add_op(last, [@dir == :forward ? :capture_end : :capture_end_back, num])
+        @ir.add_op(last, (@dir == :forward ? IR::CaptureEnd : IR::CaptureEndBack).new(group: num))
         last
       end
 
@@ -539,14 +542,18 @@ module Naraku
       # the level from the current one.
       def build_back_ref(node, block)
         groups = @ir.group_list(node[:resolved_capture_nums].sort.reverse)
-        kind = node[:has_depth] ? 'back_ref_level' : 'back_ref'
-        operands = [groups]
-        if node[:is_ignore_case]
-          kind = "#{kind}_fold"
-          operands << fold_of(node)
+        if node[:has_depth]
+          level = level_of(node)
+          if node[:is_ignore_case]
+            read(block, IR::BackRefLevelFold, IR::BackRefLevelFoldBack, groups:, fold: fold_of(node), level:)
+          else
+            read(block, IR::BackRefLevel, IR::BackRefLevelBack, groups:, level:)
+          end
+        elsif node[:is_ignore_case]
+          read(block, IR::BackRefFold, IR::BackRefFoldBack, groups:, fold: fold_of(node))
+        else
+          read(block, IR::BackRef, IR::BackRefBack, groups:)
         end
-        operands << level_of(node) if node[:has_depth]
-        read(block, kind.to_sym, *operands)
       end
 
       # The level of a reference, as an operand (in two's complement).
@@ -559,13 +566,14 @@ module Naraku
         check = block
         node[:resolved_capture_nums].sort.reverse_each do |num|
           following = @ir.new_block
-          test = node[:has_depth] ? [:if_set_level, num, level_of(node), yes, following] : [:if_set, num, yes, following]
+          fields = { group: num, yes:, no: following }
+          test = node[:has_depth] ? IR::IfSetLevel.new(**fields, level: level_of(node)) : IR::IfSet.new(**fields)
           @ir.terminate(check, test)
           check = following
         end
         join = @ir.new_block
-        @ir.terminate(build(node[:yes_child], yes), [:goto, join])
-        @ir.terminate(build(node[:no_child], check), [:goto, join])
+        @ir.terminate(build(node[:yes_child], yes), IR::Goto.new(block: join))
+        @ir.terminate(build(node[:no_child], check), IR::Goto.new(block: join))
         join
       end
 
@@ -582,7 +590,7 @@ module Naraku
           @ir.new_block
         end
         after = @ir.new_block
-        @ir.terminate(block, [:call, target, after])
+        @ir.terminate(block, IR::Call.new(target:, after:))
         after
       end
 
@@ -595,7 +603,7 @@ module Naraku
           @region = @ir.current_region = nil
           within(:subroutine, entry, key) do
             last = reading(dir) { num.zero? ? build(@root, entry) : build_capture(@captures.fetch(num), entry) }
-            @ir.terminate(last, [:return])
+            @ir.terminate(last, IR::Return.new)
           end
         end
       end
@@ -642,16 +650,16 @@ module Naraku
         index = @ir.new_repeat(min, max, checks_empty, sets_groups?(node[:child]))
         # A repetition from 0 without an upper bound that does not check its
         # iterations has nothing to begin.
-        @ir.add_op(block, [:repeat_init, index]) if checks_empty || !min.zero? || !max.nil?
+        @ir.add_op(block, IR::RepeatInit.new(repeat: index)) if checks_empty || !min.zero? || !max.nil?
         head = @ir.new_block
-        @ir.terminate(block, [:goto, head])
+        @ir.terminate(block, IR::Goto.new(block: head))
         body = @ir.new_block
         exit = @ir.new_block
         within(:repeat, head, index) do
           last = build(node[:child], body)
-          @ir.terminate(last, [:repeat_end, index, head, exit])
+          @ir.terminate(last, IR::RepeatEnd.new(repeat: index, head:, exit:))
         end
-        @ir.terminate(head, [:repeat, index, greedy, body, exit])
+        @ir.terminate(head, IR::Repeat.new(repeat: index, greedy:, body:, exit:))
         exit
       end
 
@@ -660,14 +668,14 @@ module Naraku
       # goes back to it, and the exit (the exit first if it is reluctant).
       def uncounted_loop(node, block, greedy)
         head = @ir.new_block
-        @ir.terminate(block, [:goto, head])
+        @ir.terminate(block, IR::Goto.new(block: head))
         body = @ir.new_block
         exit = @ir.new_block
         within(:loop, head, nil) do
           last = build(node[:child], body)
-          @ir.terminate(last, [:goto, head])
+          @ir.terminate(last, IR::Goto.new(block: head))
         end
-        @ir.terminate(head, [:split, greedy ? [body, exit] : [exit, body]])
+        @ir.terminate(head, IR::Split.new(blocks: greedy ? [body, exit] : [exit, body]))
         exit
       end
 
@@ -677,10 +685,10 @@ module Naraku
         exit = @ir.new_block
         max.times do
           body = @ir.new_block
-          @ir.terminate(block, [:split, greedy ? [body, exit] : [exit, body]])
+          @ir.terminate(block, IR::Split.new(blocks: greedy ? [body, exit] : [exit, body]))
           block = build(node[:child], body)
         end
-        @ir.terminate(block, [:goto, exit])
+        @ir.terminate(block, IR::Goto.new(block: exit))
         exit
       end
 

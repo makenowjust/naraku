@@ -33,13 +33,17 @@ module Naraku
                   not_word_boundary peek].freeze
 
       # The operations of the IR that the NFA has.
-      IR_OPS = %i[str set any any_but_newline str_fold assert peek word_boundary not_word_boundary capture_begin
-                  capture_end keep repeat_init].freeze
+      IR_OPS = [
+        IR::Str, IR::CharSet, IR::Any, IR::AnyButNewline, IR::StrFold, IR::Assert, IR::Peek, IR::WordBoundary,
+        IR::NotWordBoundary, IR::CaptureBegin, IR::CaptureEnd, IR::Keep, IR::RepeatInit
+      ].freeze
 
       # Those of the contents of an absence operator read backward (in a
       # lookbehind), whose automaton reads the string backward.
-      BACKWARD_OPS = %i[str_back set_back any_back any_but_newline_back assert peek word_boundary not_word_boundary
-                        capture_begin capture_end_back keep repeat_init].freeze
+      BACKWARD_OPS = [
+        IR::StrBack, IR::CharSetBack, IR::AnyBack, IR::AnyButNewlineBack, IR::Assert, IR::Peek, IR::WordBoundary,
+        IR::NotWordBoundary, IR::CaptureBegin, IR::CaptureEndBack, IR::Keep, IR::RepeatInit
+      ].freeze
 
       # The flags of the automata of an absence operator (`ink_absence_flag_t`).
       ABSENCE_BACKWARD = 1
@@ -133,11 +137,14 @@ module Naraku
         pending = [entry]
         until pending.empty?
           block = @ir.blocks[pending.pop]
-          return false if block.ops.any? { it[0].start_with?('back_ref') || it == %i[assert begin_matching] }
-          return false if %i[if_set if_set_level call].include?(block.term[0])
-          next if block.term == [:shortest_match_end, index]
+          reads = block.ops.any? do |op|
+            IR::BACK_REFS.include?(op.class) || (op.is_a?(IR::Assert) && op.assertion == :begin_matching)
+          end
+          term = block.term
+          return false if reads || [IR::IfSet, IR::IfSetLevel, IR::Call].include?(term.class)
+          next if term.is_a?(IR::ShortestMatchEnd) && term.shortest_match == index
 
-          @ir.successors(block.term).each do |s|
+          @ir.successors(term).each do |s|
             pending << s unless seen[s]
             seen[s] = true
           end
@@ -198,21 +205,21 @@ module Naraku
           next if seen[block]
 
           seen[block] = true
-          @ir.blocks[block].ops.each { raise Unsupported, it[0].to_s unless ops.include?(it[0]) }
+          @ir.blocks[block].ops.each { raise Unsupported, it.kind.to_s unless ops.include?(it.class) }
           term = @ir.blocks[block].term
           next if absence_end?(term)
 
-          case term[0]
-          when :goto then queue << term[1]
-          when :split then queue.concat(term[1])
-          when :repeat
-            checks_empty = @ir.repeats[term[1]][2]
-            raise Unsupported, 'a repetition that sets a group' if checks_empty && @ir.repeat_sets_groups[term[1]]
+          case term
+          when IR::Goto then queue << term.block
+          when IR::Split then queue.concat(term.blocks)
+          when IR::Repeat
+            checks_empty = @ir.repeats[term.repeat][2]
+            raise Unsupported, 'a repetition that sets a group' if checks_empty && @ir.repeat_sets_groups[term.repeat]
 
-            queue.push(term[3], term[4])
-          when :repeat_end then queue.push(term[2], term[3])
-          when :match, :fail then nil
-          else raise Unsupported, term[0].to_s
+            queue.push(term.body, term.exit)
+          when IR::RepeatEnd then queue.push(term.head, term.exit)
+          when IR::Match, IR::Fail then nil
+          else raise Unsupported, term.kind.to_s
           end
         end
       end
@@ -231,7 +238,7 @@ module Naraku
 
       # Whether a terminator is the end of the contents of the absence
       # operator that the automaton is of, its match.
-      def absence_end?(term) = @absence && term == [:shortest_match_end, @absence]
+      def absence_end?(term) = @absence && term.is_a?(IR::ShortestMatchEnd) && term.shortest_match == @absence
 
       # The states of the NFA from the block `entry` (each `[op, arg, next,
       # alt]`, with GOTO, LOOP_ENTER and LOOP_END), and the start. The
@@ -291,21 +298,24 @@ module Naraku
       end
 
       def emit_op(op, nxt)
-        case op[0]
-        when :str then decode(@ir.strs[op[1]]).reverse_each.inject(nxt) { |rest, code| new_state(:code, code, rest) }
-        when :str_back then decode(@ir.strs[op[1]]).inject(nxt) { |rest, code| new_state(:code, code, rest) }
-        when :set, :set_back then new_state(:set, op[1], nxt)
-        when :any, :any_back then new_state(:set, @ir.set([[0, MAX_CODE]]), nxt)
-        when :any_but_newline, :any_but_newline_back
+        case op
+        when IR::Str
+          decode(@ir.strs[op.str]).reverse_each.inject(nxt) { |rest, code| new_state(:code, code, rest) }
+        when IR::StrBack then decode(@ir.strs[op.str]).inject(nxt) { |rest, code| new_state(:code, code, rest) }
+        when IR::CharSet, IR::CharSetBack then new_state(:set, op.set, nxt)
+        when IR::Any, IR::AnyBack then new_state(:set, @ir.set([[0, MAX_CODE]]), nxt)
+        when IR::AnyButNewline, IR::AnyButNewlineBack
           new_state(:set, @ir.set([[0, NEWLINE - 1], [NEWLINE + 1, MAX_CODE]]), nxt)
-        when :str_fold then emit_fold(op[1], op[2], nxt)
-        when :assert then new_state(op[1], 0, nxt)
-        when :peek, :word_boundary, :not_word_boundary then new_state(op[0], op[1], nxt)
-        when :capture_begin then new_state(:save, 2 * op[1], nxt)
-        when :capture_end, :capture_end_back then new_state(:save, (2 * op[1]) + 1, nxt)
-        when :keep then new_state(:save, 0, nxt)
-        when :repeat_init then nxt
-        else raise Unsupported, op[0].to_s
+        when IR::StrFold then emit_fold(op.fold_str, op.fold, nxt)
+        when IR::Assert then new_state(op.assertion, 0, nxt)
+        when IR::Peek then new_state(:peek, op.table, nxt)
+        when IR::WordBoundary then new_state(:word_boundary, op.set, nxt)
+        when IR::NotWordBoundary then new_state(:not_word_boundary, op.set, nxt)
+        when IR::CaptureBegin then new_state(:save, 2 * op.group, nxt)
+        when IR::CaptureEnd, IR::CaptureEndBack then new_state(:save, (2 * op.group) + 1, nxt)
+        when IR::Keep then new_state(:save, 0, nxt)
+        when IR::RepeatInit then nxt
+        else raise Unsupported, op.kind.to_s
         end
       end
 
@@ -354,14 +364,14 @@ module Naraku
       def emit_term(term, ctx)
         return new_state(:match) if absence_end?(term)
 
-        case term[0]
-        when :goto then goto(term[1], ctx)
-        when :split then choices(term[1].map { goto(it, ctx) })
-        when :repeat then head_state(term, ctx, 0)
-        when :repeat_end then repeat_end(term, ctx)
-        when :match then new_state(:match)
-        when :fail then new_state(:fail)
-        else raise Unsupported, term[0].to_s
+        case term
+        when IR::Goto then goto(term.block, ctx)
+        when IR::Split then choices(term.blocks.map { goto(it, ctx) })
+        when IR::Repeat then head_state(term, ctx, 0)
+        when IR::RepeatEnd then repeat_end(term, ctx)
+        when IR::Match then new_state(:match)
+        when IR::Fail then new_state(:fail)
+        else raise Unsupported, term.kind.to_s
         end
       end
 
@@ -369,7 +379,7 @@ module Naraku
       # repetition is entered with no iteration yet.
       def goto(block, ctx)
         term = @ir.blocks[block].term
-        return block_state(block, ctx) unless term[0] == :repeat && @ir.blocks[block].ops.empty?
+        return block_state(block, ctx) unless term.is_a?(IR::Repeat) && @ir.blocks[block].ops.empty?
 
         head_state(term, within(ctx, block), 0)
       end
@@ -383,24 +393,24 @@ module Naraku
       # of an iteration (entered by LOOP_ENTER if it checks it) and the exit.
       # Without an upper bound, those after the lower bound are one copy.
       def head_state(term, ctx, k)
-        _, repeat, greedy, body, exit = term
+        repeat = term.repeat
         min, max, checks_empty = @ir.repeats[repeat]
         k = min if max.nil? && k > min
         @head_states[[repeat, ctx, k]] ||= begin
           raise Unsupported, 'a repetition that sets a group' if checks_empty && @ir.repeat_sets_groups[repeat]
 
           at = new_state(:goto)
-          exit_state = block_state(exit, ctx)
+          exit_state = block_state(term.exit, ctx)
           @states[at][2] =
             if max && k >= max
               exit_state
             else
-              entry = block_state(body, ctx + [[repeat, k]])
+              entry = block_state(term.body, ctx + [[repeat, k]])
               if k < min
                 entry
               else
                 entry = new_state(:loop_enter, depth(ctx), entry) if checks_empty
-                choices(greedy ? [entry, exit_state] : [exit_state, entry])
+                choices(term.greedy ? [entry, exit_state] : [exit_state, entry])
               end
             end
           at
@@ -410,16 +420,16 @@ module Naraku
       # The end of an iteration: to the head after one more (by LOOP_END for
       # an optional iteration of a repetition that checks them).
       def repeat_end(term, ctx)
-        _, repeat, head, exit = term
+        repeat = term.repeat
         raise Unsupported, 'the end of an iteration out of it' unless ctx.last&.first == repeat
 
         min, _, checks_empty = @ir.repeats[repeat]
         k = ctx.last[1]
         outer = ctx[0...-1]
-        nxt = head_state(@ir.blocks[head].term, outer, k + 1)
+        nxt = head_state(@ir.blocks[term.head].term, outer, k + 1)
         return nxt unless checks_empty && k >= min
 
-        new_state(:loop_end, depth(outer), nxt, block_state(exit, outer))
+        new_state(:loop_end, depth(outer), nxt, block_state(term.exit, outer))
       end
 
       # The depth of the repetitions that check their iterations in `ctx`.

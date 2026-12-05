@@ -145,9 +145,9 @@ Defined in `lib/naraku/compiler/prefilter.rb`.
 ### `ZERO_WIDTH`
 
 ```ruby
-ZERO_WIDTH = %i[
-  assert peek word_boundary not_word_boundary grapheme_boundary not_grapheme_boundary
-  capture_begin capture_end keep repeat_init atomic_begin atomic_end
+ZERO_WIDTH = [
+  IR::Assert, IR::Peek, IR::WordBoundary, IR::NotWordBoundary, IR::GraphemeBoundary, IR::NotGraphemeBoundary,
+  IR::CaptureBegin, IR::CaptureEnd, IR::Keep, IR::RepeatInit, IR::AtomicBegin, IR::AtomicEnd
 ].freeze
 ```
 

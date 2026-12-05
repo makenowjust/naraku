@@ -33,12 +33,12 @@ module Naraku
       END_OF_STRING = 1 << 256
       ANYTHING = ALL_BYTES | END_OF_STRING
 
-      BACKWARD_READS = %i[
-        str_back set_back any_back any_but_newline_back grapheme_cluster_back str_fold_back
-        back_ref_back back_ref_fold_back back_ref_level_back back_ref_level_fold_back
+      BACKWARD_READS = [
+        IR::StrBack, IR::CharSetBack, IR::AnyBack, IR::AnyButNewlineBack, IR::GraphemeClusterBack, IR::StrFoldBack,
+        IR::BackRefBack, IR::BackRefFoldBack, IR::BackRefLevelBack, IR::BackRefLevelFoldBack
       ].freeze
 
-      BACK_REFS = %i[back_ref back_ref_fold back_ref_level back_ref_level_fold].freeze
+      BACK_REFS = [IR::BackRef, IR::BackRefFold, IR::BackRefLevel, IR::BackRefLevelFold].freeze
 
       # The codes of UTF-8 by the length of their sequences: the first and the
       # last code, the bits of the first byte, and the shift of the code to
@@ -117,30 +117,32 @@ module Naraku
       end
 
       def after_term(term)
-        case term[0]
-        when :goto, :call then @entries[term[1]]
-        when :split then term[1].reduce(0) { |acc, b| acc | @entries[b] }
-        when :repeat, :if_set_level then @entries[term[3]] | @entries[term[4]]
-        when :repeat_end, :if_set then @entries[term[2]] | @entries[term[3]]
-        when :neg_look, :shortest_match then @entries[term[3]]
-        when :fail then 0
+        case term
+        when IR::Goto then @entries[term.block]
+        when IR::Call then @entries[term.target]
+        when IR::Split then term.blocks.reduce(0) { |acc, b| acc | @entries[b] }
+        when IR::Repeat then @entries[term.body] | @entries[term.exit]
+        when IR::RepeatEnd then @entries[term.head] | @entries[term.exit]
+        when IR::IfSet, IR::IfSetLevel then @entries[term.yes] | @entries[term.no]
+        when IR::NegLook, IR::ShortestMatch then @entries[term.after]
+        when IR::Fail then 0
         else ANYTHING
         end
       end
 
       def before_op(op, value)
-        case op[0]
-        when :str then 1 << @ir.strs[op[1]].getbyte(0)
-        when :set then @sets[op[1]] ||= first_bytes(@ir.sets[op[1]])
-        when :str_fold then @fold_strs[op[1, 2]] ||= fold_first_bytes(op[1], op[2])
-        when :any, :grapheme_cluster then ALL_BYTES
-        when :any_but_newline then @enc.ascii_compatible? ? ALL_BYTES & ~(1 << NEWLINE) : ALL_BYTES
-        when *BACK_REFS, *BACKWARD_READS, :atomic_end then ANYTHING
-        when :look_end then end_look(op[1], value)
-        when :peek then value & peek_bits(op[1])
-        when :look_begin
-          after = @after_looks[op[1]]
-          @ir.looks[op[1]][2] ? after : value & after
+        case op
+        when IR::Str then 1 << @ir.strs[op.str].getbyte(0)
+        when IR::CharSet then @sets[op.set] ||= first_bytes(@ir.sets[op.set])
+        when IR::StrFold then @fold_strs[[op.fold_str, op.fold]] ||= fold_first_bytes(op.fold_str, op.fold)
+        when IR::Any, IR::GraphemeCluster then ALL_BYTES
+        when IR::AnyButNewline then @enc.ascii_compatible? ? ALL_BYTES & ~(1 << NEWLINE) : ALL_BYTES
+        when *BACK_REFS, *BACKWARD_READS, IR::AtomicEnd then ANYTHING
+        when IR::LookEnd then end_look(op.look, value)
+        when IR::Peek then value & peek_bits(op.table)
+        when IR::LookBegin
+          after = @after_looks[op.look]
+          @ir.looks[op.look][2] ? after : value & after
         else value
         end
       end

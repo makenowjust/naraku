@@ -25,10 +25,10 @@ module Naraku
       END_ANCHORS = [nil, :end_string_loose, :end_string].freeze
 
       # The operations that read nothing.
-      ZERO_WIDTH = %i[
-        assert peek word_boundary not_word_boundary grapheme_boundary not_grapheme_boundary
-        capture_begin capture_end capture_end_back keep repeat_init atomic_begin atomic_end look_begin look_end
-        shortest_match_from before_shortest_match
+      ZERO_WIDTH = [
+        IR::Assert, IR::Peek, IR::WordBoundary, IR::NotWordBoundary, IR::GraphemeBoundary, IR::NotGraphemeBoundary,
+        IR::CaptureBegin, IR::CaptureEnd, IR::CaptureEndBack, IR::Keep, IR::RepeatInit, IR::AtomicBegin,
+        IR::AtomicEnd, IR::LookBegin, IR::LookEnd, IR::ShortestMatchFrom, IR::BeforeShortestMatch
       ].freeze
 
       attr_reader :min, :max, :end_anchor, :required_blocks
@@ -60,12 +60,12 @@ module Naraku
       # The bytes that an operation reads forward: `[min, max]` (max nil for
       # no bound).
       def op_length(op)
-        case op[0]
-        when :str then [@ir.strs[op[1]].bytesize] * 2
-        when :set then char_length_of_set(@ir.sets[op[1]])
-        when :any, :any_but_newline then [@enc.min_len, @enc.max_len]
-        when :grapheme_cluster then [@enc.min_len, nil]
-        when :str_fold then @fold_lengths[op[1, 2]] ||= fold_length(op[1], op[2])
+        case op
+        when IR::Str then [@ir.strs[op.str].bytesize] * 2
+        when IR::CharSet then char_length_of_set(@ir.sets[op.set])
+        when IR::Any, IR::AnyButNewline then [@enc.min_len, @enc.max_len]
+        when IR::GraphemeCluster then [@enc.min_len, nil]
+        when IR::StrFold then @fold_lengths[[op.fold_str, op.fold]] ||= fold_length(op.fold_str, op.fold)
         when *ZERO_WIDTH then [0, 0]
         else [0, nil]
         end
@@ -123,13 +123,14 @@ module Naraku
       # the contents of the negative lookarounds and the shortest matches of
       # the absence operators are left out.
       def successors(term)
-        case term[0]
-        when :goto then [[term[1], [0, 0]]]
-        when :split then term[1].map { [it, [0, 0]] }
-        when :repeat, :if_set_level then [[term[3], [0, 0]], [term[4], [0, 0]]]
-        when :repeat_end, :if_set then [[term[2], [0, 0]], [term[3], [0, 0]]]
-        when :neg_look, :shortest_match then [[term[3], [0, 0]]]
-        when :call then [[term[2], [0, nil]]]
+        case term
+        when IR::Goto then [[term.block, [0, 0]]]
+        when IR::Split then term.blocks.map { [it, [0, 0]] }
+        when IR::Repeat then [[term.body, [0, 0]], [term.exit, [0, 0]]]
+        when IR::RepeatEnd then [[term.head, [0, 0]], [term.exit, [0, 0]]]
+        when IR::IfSet, IR::IfSetLevel then [[term.yes, [0, 0]], [term.no, [0, 0]]]
+        when IR::NegLook, IR::ShortestMatch then [[term.after, [0, 0]]]
+        when IR::Call then [[term.after, [0, nil]]]
         else []
         end
       end
@@ -159,9 +160,9 @@ module Naraku
       def sources(block) = @preds[block].map(&:first)
 
       def look_step(op)
-        case op[0]
-        when :look_begin then 1
-        when :look_end then -1
+        case op
+        when IR::LookBegin then 1
+        when IR::LookEnd then -1
         else 0
         end
       end
@@ -208,7 +209,7 @@ module Naraku
 
       def utf_8_length(code) = (FirstBytes::UTF_8_LENGTHS.index { |_, hi, _, _| code <= hi } || 3) + 1
 
-      def match?(block) = @ir.blocks[block].term[0] == :match
+      def match?(block) = @ir.blocks[block].term.is_a?(IR::Match)
 
       # The blocks reached from the beginning that reach a match.
       def reaching_match
@@ -353,9 +354,9 @@ module Naraku
         depth = @depths[block] + b.ops.sum { look_step(it) }
         b.ops.reverse_each do |op|
           depth -= look_step(op)
-          next unless depth.zero? && op[0] == :assert
+          next unless depth.zero? && op.is_a?(IR::Assert)
 
-          index = END_ANCHORS.index(op[1])
+          index = END_ANCHORS.index(op.assertion)
           rank = [rank, index].max if index
         end
         rank

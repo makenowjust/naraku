@@ -198,7 +198,7 @@ module Naraku
       RADIX_KINDS = [COUNT, GROUP_EMPTY, GROUP_SET].freeze
 
       # The operations that set a group.
-      CAPTURES = %i[capture_begin capture_end capture_end_back].freeze
+      CAPTURES = [IR::CaptureBegin, IR::CaptureEnd, IR::CaptureEndBack].freeze
 
       # The regions in which no location is memoized, but those in the
       # lookarounds in them.
@@ -213,12 +213,17 @@ module Naraku
       # entered, and for the nearest end of a shortest match.
       MAX_GROUPS_OF_LOCATION = 16
 
-      # The back references, by the kinds of their operations.
-      BACK_REFS = %i[back_ref back_ref_back back_ref_fold back_ref_fold_back].freeze
+      # The back references without a level, by the classes of their
+      # operations.
+      BACK_REFS = [IR::BackRef, IR::BackRefBack, IR::BackRefFold, IR::BackRefFoldBack].freeze
 
-      # The kinds of the operations that never fail.
-      SURE_OPS = %i[
-        capture_begin capture_end capture_end_back keep atomic_begin atomic_end repeat_init look_begin look_end
+      # The back references with a level.
+      LEVEL_BACK_REFS = [IR::BackRefLevel, IR::BackRefLevelBack, IR::BackRefLevelFold, IR::BackRefLevelFoldBack].freeze
+
+      # The operations that never fail.
+      SURE_OPS = [
+        IR::CaptureBegin, IR::CaptureEnd, IR::CaptureEndBack, IR::Keep, IR::AtomicBegin, IR::AtomicEnd,
+        IR::RepeatInit, IR::LookBegin, IR::LookEnd
       ].freeze
 
       # The number of the keys of a location of the dependencies `deps` in the
@@ -291,7 +296,7 @@ module Naraku
           next if in_shortest_match?(i)
 
           term = @ir.blocks[i].term
-          head = term[0] == :repeat ? term[1] : nil
+          head = term.is_a?(IR::Repeat) ? term.repeat : nil
           location = location_of(start_region(i), head)
           next unless location
 
@@ -340,19 +345,21 @@ module Naraku
       # from the end of an iteration only if the repetition checks its
       # iterations for emptiness.
       def ways_out(term)
-        case term[0]
-        when :repeat
-          min, max, = @ir.repeats[term[1]]
-          max && max > min ? [term[3], term[4], term[4]] : [term[3], term[4]]
-        when :repeat_end then @ir.repeats[term[1]][2] ? [term[2], term[3]] : [term[2]]
-        when :call then [*@ir.successors(term), term[2]]
+        case term
+        when IR::Repeat
+          min, max, = @ir.repeats[term.repeat]
+          max && max > min ? [term.body, term.exit, term.exit] : [term.body, term.exit]
+        when IR::RepeatEnd then @ir.repeats[term.repeat][2] ? [term.head, term.exit] : [term.head]
+        when IR::Call then [*@ir.successors(term), term.after]
         else @ir.successors(term)
         end
       end
 
       # Whether a terminator is the head of a repetition whose bounds are the
       # same, which never visits the memo table.
-      def fixed_head?(term) = term[0] == :repeat && @ir.repeats[term[1]][0] == @ir.repeats[term[1]][1]
+      def fixed_head?(term)
+        term.is_a?(IR::Repeat) && @ir.repeats[term.repeat][0] == @ir.repeats[term.repeat][1]
+      end
 
       # Whether the matching from the block `i` cannot fail: its operations
       # never fail, and it goes to the match without a choice (`sure` holds
@@ -364,8 +371,8 @@ module Naraku
         sure[i] = false
         block = @ir.blocks[i]
         term = block.term
-        sure[i] = block.ops.all? { SURE_OPS.include?(it[0]) } &&
-                  (term[0] == :match || (term[0] == :goto && sure_to_match?(term[1], sure)))
+        sure[i] = block.ops.all? { SURE_OPS.include?(it.class) } &&
+                  (term.is_a?(IR::Match) || (term.is_a?(IR::Goto) && sure_to_match?(term.block, sure)))
       end
 
       # Whether the block `i` is in the shortest match of an absence operator
@@ -384,11 +391,11 @@ module Naraku
       def start_region(i)
         block = @ir.blocks[i]
         block.ops.reverse_each.reduce(block.region) do |region, op|
-          case op[0]
-          when :atomic_end then @atomic_regions.fetch(op[1])
-          when :look_end then @look_regions.fetch(op[1])
-          when :atomic_begin then @ir.regions[@atomic_regions.fetch(op[1])].parent
-          when :look_begin then @ir.regions[@look_regions.fetch(op[1])].parent
+          case op
+          when IR::AtomicEnd then @atomic_regions.fetch(op.atomic)
+          when IR::LookEnd then @look_regions.fetch(op.look)
+          when IR::AtomicBegin then @ir.regions[@atomic_regions.fetch(op.atomic)].parent
+          when IR::LookBegin then @ir.regions[@look_regions.fetch(op.look)].parent
           else region
           end
         end
@@ -398,7 +405,7 @@ module Naraku
       # reference or a condition with a level.
       def reads_levels?
         @ir.blocks.any? do |block|
-          block.ops.any? { it[0].start_with?('back_ref_level') } || block.term[0] == :if_set_level
+          block.ops.any? { LEVEL_BACK_REFS.include?(it.class) } || block.term.is_a?(IR::IfSetLevel)
         end
       end
 
@@ -408,7 +415,7 @@ module Naraku
       def groups_read
         reach(@ir.blocks.map do |block|
           block.ops.reduce(0) do |acc, op|
-            BACK_REFS.include?(op[0]) ? @ir.group_lists[op[1]].reduce(acc) { |a, n| a | (1 << n) } : acc
+            BACK_REFS.include?(op.class) ? @ir.group_lists[op.groups].reduce(acc) { |a, n| a | (1 << n) } : acc
           end
         end)
       end
@@ -417,7 +424,7 @@ module Naraku
       # set, as the bits of an integer: those of the conditions (without a
       # level) of the blocks it may go to.
       def groups_tested
-        reach(@ir.blocks.map { it.term[0] == :if_set ? 1 << it.term[1] : 0 })
+        reach(@ir.blocks.map { it.term.is_a?(IR::IfSet) ? 1 << it.term.group : 0 })
       end
 
       # The groups that the checks of the empty iterations after each block may
@@ -427,12 +434,12 @@ module Naraku
       def groups_compared
         sets = {}
         @ir.blocks.each do |block|
-          kind, k, _, body = block.term
-          next unless kind == :repeat && checks_with_groups?(k)
+          term = block.term
+          next unless term.is_a?(IR::Repeat) && checks_with_groups?(term.repeat)
 
-          sets[k] = groups_set_from(body, k)
+          sets[term.repeat] = groups_set_from(term.body, term.repeat)
         end
-        reach(@ir.blocks.map { it.term[0] == :repeat_end ? sets.fetch(it.term[1], 0) : 0 })
+        reach(@ir.blocks.map { it.term.is_a?(IR::RepeatEnd) ? sets.fetch(it.term.repeat, 0) : 0 })
       end
 
       # Whether the check of an empty iteration of the repetition `k` may
@@ -454,10 +461,11 @@ module Naraku
         bits = 0
         until pending.empty?
           block = @ir.blocks[pending.pop]
-          block.ops.each { bits |= 1 << it[1] if CAPTURES.include?(it[0]) }
-          next if block.term[0] == :repeat_end && block.term[1] == k
+          block.ops.each { bits |= 1 << it.group if CAPTURES.include?(it.class) }
+          term = block.term
+          next if term.is_a?(IR::RepeatEnd) && term.repeat == k
 
-          successors = block.term[0] == :neg_look ? [block.term[3]] : @ir.successors(block.term)
+          successors = term.is_a?(IR::NegLook) ? [term.after] : @ir.successors(term)
           successors.each do |s|
             pending << s unless seen[s]
             seen[s] = true
@@ -504,8 +512,8 @@ module Naraku
           region = @ir.regions[region].parent
         end
         first = {}
-        @ir.blocks[i].ops.each { first[it[1]] ||= it[0] if CAPTURES.include?(it[0]) }
-        first.reduce(bits) { |acc, (n, kind)| kind == :capture_begin ? acc & ~(1 << n) : acc | (1 << n) }
+        @ir.blocks[i].ops.each { first[it.group] ||= it if CAPTURES.include?(it.class) }
+        first.reduce(bits) { |acc, (n, op)| op.is_a?(IR::CaptureBegin) ? acc & ~(1 << n) : acc | (1 << n) }
       end
 
       # The groups that the matching from each block may read, as the bits of

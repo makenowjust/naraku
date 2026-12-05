@@ -447,7 +447,7 @@ have yet, and the modules and the C it depends on.
 | Module (lines) | Out of the subset | Depends on |
 |----------------|-------------------|------------|
 | `case_folds.rb` | translated | the encoding (prelude) |
-| `ir.rb` (246) | the operations and the terms as Arrays of a Symbol and its operands; `Block` and `Region` with a `data` of several types; interning by contents (Hashes of Strings and of codes); `nil` terms; `dump` (Strings) | — |
+| `ir.rb` (596) | the operations and the terminators as Data of their kinds (done), which Kikyo does not read yet; `Block` and `Region` with a `data` of several types; interning by contents (Hashes of Strings and of codes); `nil` terms; `dump` (Strings) | — |
 | `tree.rb`, `nullable.rb` | translated | the tree of the parser, flattened (`Tree.of`, in Ruby only for now) |
 | `inlined_calls.rb` (108) | Hashes by identity; sets of bits as Integers wider than 64 bits (`1 << index`); a recursion; `map`, `sum`, `reduce`, `uniq` | the tree |
 | `recursion_at_same_position.rb` (199) | Data (`Reading`, `Edge`); a recursion with blocks; `group_by`, `min_by`; Hashes of `[num, dir]` | Nullable, the tree |
@@ -460,7 +460,7 @@ have yet, and the modules and the C it depends on.
 | `automaton.rb` (369) | the exception `Unsupported` raised and rescued; lambdas; Hashes of tuples | IR, Alphabet, the encoding |
 | `prefilter.rb` (756) | floats (`Math.log2`); sets of 256 bits; Strings, `pack` | Lengths, FirstBytes |
 | `memo_locations.rb` (384) | sets of bits of the groups as Integers; Hashes | IR |
-| `lowering.rb` (454) | `emit(*op)`; `pack` | MemoLocations, FirstBytes, Prefilter, Automaton |
+| `lowering.rb` (466) | `emit` of an operation with the values of its fields as the operands (`to_h.values`); `pack` | MemoLocations, FirstBytes, Prefilter, Automaton |
 | `tree_rewrites.rb` (71) | `pack`, `merge`, `dig`, `nil` | Builder |
 | `builder.rb` (712) | most: lambdas, the tree, Strings | all |
 
@@ -469,10 +469,15 @@ The order, from the leaves, with what Kikyo needs for each batch:
 1. CaseFolds (done): the prelude (the encoding, `CaseFold`, the charset),
    Hashes and Sets of keys by contents, `h[k] ||= v`, array literals, `==` of
    Arrays, `with`, `freeze`.
-2. The IR as typed values, once the work on `lowering.rb` and
-   `memo_locations.rb` that runs now is merged (this rewrites them): a Data of
-   each kind of operation (below). Then Alphabet, with the operations of the
-   NFA as an enum of the engine in the prelude.
+2. The IR as typed values. The operations and the terminators are a Data of
+   each kind (done, below). For `ir.rb`, Kikyo still needs: `Data.define`,
+   read as a Struct (`kind` and `dump` stay in Ruby); a union of the classes
+   of the operations, and one of the terminators, which is a struct with a
+   tag in C, and a `case` on the classes, which is a `switch` on the tag; the
+   terminator of a block, `nil` until it is set; the `data` of a region, of a
+   type for each kind of region; and the interning by contents. Then
+   Alphabet, with the operations of the NFA as an enum of the engine in the
+   prelude.
 3. Names (done): Strings as bytes (`String`, `bytesize`), tuples assigned to
    locals (`x, y = t`), the rescue of `Naraku::Error` of the functions of the
    prelude that raise it (`%a{raises: ...}`), and `lookup_prop_name` and
@@ -506,10 +511,12 @@ the locations within it.
 
 The decisions for the next batches:
 
-- The operations of the IR are a Data (a Struct) of each kind of operation,
-  with named fields, clearer in Ruby and in C than the Arrays of a Symbol and
-  its operands. It rewrites all the modules of the IR at once, as one batch
-  after the work on `lowering.rb` and `memo_locations.rb` is merged.
+- The operations and the terminators of the IR are a Data (a Struct) of each
+  kind, with named fields, clearer in Ruby and in C than the Arrays of a
+  Symbol and its operands (done: `IR::Str`, `IR::StrFoldBack`, `IR::Repeat`,
+  ..., the types of their fields annotated as those of the members of a
+  Struct). The modules read them by their classes (`case op when IR::Str`)
+  and their fields (`op.str`).
 - The tree of the parser is flattened into an array in pre-order, as
   `ClassSet::Node` is, and walked by indices: no recursion in C, and the Ruby
   stays iterative.
