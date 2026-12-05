@@ -655,26 +655,7 @@ static nk_error_t initial(ink_dfa_t* d, size_t read, uint32_t ctx, uint32_t root
 // The class of the code `code`: in the range of the last one out of ASCII,
 // or found by a binary search.
 static inline uint32_t class_of_code(const ink_program_t* prog, search_t* x, uint32_t code) {
-  if (code < 0x80) {
-    return prog->ascii_classes[code];
-  }
-  const uint32_t* ranges = prog->alphabet.ranges;
-  const uint32_t* r = &ranges[3 * x->range];
-  if (r[0] <= code && code <= r[1]) {
-    return r[2];
-  }
-  size_t lo = 0;
-  size_t hi = prog->alphabet.num_ranges;
-  while (hi - lo > 1) {
-    size_t mid = lo + (hi - lo) / 2;
-    if (code < ranges[3 * mid]) {
-      hi = mid;
-    } else {
-      lo = mid;
-    }
-  }
-  x->range = lo;
-  return ranges[3 * lo + 2];
+  return ink_class_of_code(prog, code, &x->range);
 }
 
 // The class of the character at `pos` (before the end), and its length in

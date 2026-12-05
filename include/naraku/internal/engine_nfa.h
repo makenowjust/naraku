@@ -53,9 +53,54 @@ typedef struct {
   size_t cap_slots;
   size_t bytes;
   uint32_t stamp;
+  /**
+   * The table of the classes of the alphabet of the program `classes_prog`
+   * (none if NULL), whose fingerprint is `classes_fingerprint`, for its
+   * `classes_states` states of the NFA and `classes_count` classes: for each
+   * class, a row of `classes_words` words of the bits of the states that
+   * read its characters, made when a search first reads one
+   * (`classes_ready`). In one block of `classes_bytes` bytes.
+   */
+  const ink_program_t* classes_prog;
+  uint64_t classes_fingerprint;
+  size_t classes_states;
+  uint32_t classes_count;
+  uint64_t* classes;
+  uint8_t* classes_ready;
+  size_t classes_words;
+  size_t classes_bytes;
 } ink_pike_buffers_t;
 
 void ink_pike_buffers_free(ink_pike_buffers_t* buf);
+
+/**
+ * The class of the code `code` (of a valid character) in the alphabet of
+ * `prog` (which has one): in the range `*range` of the alphabet, where the
+ * last code out of ASCII was, or found by a binary search (and kept in
+ * `*range`).
+ */
+static inline uint32_t ink_class_of_code(const ink_program_t* prog, uint32_t code, size_t* range) {
+  if (code < 0x80) {
+    return prog->ascii_classes[code];
+  }
+  const uint32_t* ranges = prog->alphabet.ranges;
+  const uint32_t* r = &ranges[3 * *range];
+  if (r[0] <= code && code <= r[1]) {
+    return r[2];
+  }
+  size_t lo = 0;
+  size_t hi = prog->alphabet.num_ranges;
+  while (hi - lo > 1) {
+    size_t mid = lo + (hi - lo) / 2;
+    if (code < ranges[3 * mid]) {
+      hi = mid;
+    } else {
+      lo = mid;
+    }
+  }
+  *range = lo;
+  return ranges[3 * lo + 2];
+}
 
 /**
  * Searches the string by the NFA of `prog` as the Pike VM, from `start` (only

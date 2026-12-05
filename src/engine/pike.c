@@ -23,6 +23,12 @@
 // the slots only where it records a position, so that the threads that
 // only read characters copy nothing. Without groups to record, a thread
 // keeps only the position it was tried from, and no slots.
+//
+// A thread reads a character by the table of the classes of the alphabet of
+// the program, if it has one: the bits of the states that read the
+// characters of each class, made when a search first reads one. The class
+// of an ASCII byte is in a table of the program, and that of another code
+// is found in the ranges of the alphabet (from the range of the last one).
 
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine.h>
@@ -33,10 +39,25 @@
 
 #include <string.h>
 
-void ink_pike_buffers_free(ink_pike_buffers_t* buf) {
+static void free_block(ink_pike_buffers_t* buf) {
   if (buf->bytes != 0) {
     NARAKU_XFREE_SIZED(buf->marks[0], buf->bytes);
   }
+}
+
+static void free_classes(ink_pike_buffers_t* buf) {
+  if (buf->classes_bytes != 0) {
+    NARAKU_XFREE_SIZED(buf->classes, buf->classes_bytes);
+  }
+  buf->classes_prog = NULL;
+  buf->classes = NULL;
+  buf->classes_ready = NULL;
+  buf->classes_bytes = 0;
+}
+
+void ink_pike_buffers_free(ink_pike_buffers_t* buf) {
+  free_block(buf);
+  free_classes(buf);
   memset(buf, 0, sizeof(*buf));
 }
 
@@ -89,7 +110,7 @@ static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, 
   if (block == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  ink_pike_buffers_free(buf);
+  free_block(buf);
   for (int l = 0; l < 2; l++) {
     buf->marks[l] = (uint32_t*)(void*)(block + marks_at[l]);
     buf->threads[l] = (ink_pike_thread_t*)(void*)(block + threads_at[l]);
@@ -107,12 +128,58 @@ static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, 
   return NK_SUCCESS;
 }
 
+// Makes the table of the classes for the program (see `ink_pike_buffers_t`),
+// if it has an alphabet and the table fits with the buffers in `limit`
+// bytes: whether a search reads the characters by it.
+static nk_error_t prepare_classes(ink_pike_buffers_t* buf, const ink_program_t* prog, size_t limit, bool* usable) {
+  size_t states = prog->nfa.num_states;
+  uint32_t count = prog->alphabet.num_classes;
+  *usable = false;
+  if (count == 0) {
+    return NK_SUCCESS;
+  }
+  if (
+    buf->classes_prog == prog && buf->classes_fingerprint == prog->fingerprint && buf->classes_states == states &&
+    buf->classes_count == count
+  ) {
+    *usable = true;
+    return NK_SUCCESS;
+  }
+  free_classes(buf);
+  size_t words = states / 64 + 1;
+  if (words > (SIZE_MAX - count) / sizeof(uint64_t) / count) {
+    return NK_SUCCESS;
+  }
+  size_t rows = count * words * sizeof(uint64_t);
+  size_t bytes = rows + count;
+  if (buf->bytes > limit || bytes > limit - buf->bytes) {
+    return NK_SUCCESS;
+  }
+  uint8_t* block = NARAKU_XMALLOC(bytes);
+  if (block == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  buf->classes_prog = prog;
+  buf->classes_fingerprint = prog->fingerprint;
+  buf->classes_states = states;
+  buf->classes_count = count;
+  buf->classes = (uint64_t*)(void*)block;
+  buf->classes_ready = block + rows;
+  buf->classes_words = words;
+  buf->classes_bytes = bytes;
+  memset(buf->classes_ready, 0, count);
+  *usable = true;
+  return NK_SUCCESS;
+}
+
 // A matching: its program, string and buffers, whether the threads share
 // slots (`cow`) and the number of the slots of an array of the pool (those
 // of the groups, then where it was tried from), the arrays of the pool not
 // used yet (from `fresh`) and the free ones (`num_free`), the steps it took
 // and their limit, of each list of the threads, its stamp and the number of
-// its threads, and where the search is in the prefilter.
+// its threads, where the search is in the prefilter, and whether it reads
+// the characters by the table of the classes (`by_classes`), with the range
+// of the alphabet where the last code out of ASCII was.
 typedef struct {
   const ink_program_t* prog;
   const ink_nfa_state_t* states;
@@ -132,7 +199,55 @@ typedef struct {
   uint32_t stamp[2];
   size_t count[2];
   ink_prefilter_cursor_t cursor;
+  bool by_classes;
+  size_t range;
 } pike_t;
+
+// Makes the row of the class `c` in the table of the classes: the states of
+// the NFA that read the code of the class (an invalid character as the code
+// 0, by a set only).
+static void make_row(pike_t* p, uint32_t c, uint64_t* row) {
+  ink_pike_buffers_t* b = p->buf;
+  const ink_program_t* prog = p->prog;
+  bool valid = c != prog->alphabet.invalid;
+  uint32_t code = prog->class_codes[c];
+  memset(row, 0, b->classes_words * sizeof(uint64_t));
+  for (size_t s = 0; s < b->classes_states; s++) {
+    const ink_nfa_state_t* st = &p->states[s];
+    bool reads = st->op == INK_NFA_CODE ? valid && code == st->arg
+                                        : st->op == INK_NFA_SET && ink_set_has(&prog->sets[st->arg], code);
+    row[s / 64] |= (uint64_t)reads << (s % 64);
+  }
+  b->classes_ready[c] = 1;
+}
+
+// The row of the class `c` in the table of the classes, made if it is not
+// yet.
+static inline const uint64_t* class_row(pike_t* p, uint32_t c) {
+  ink_pike_buffers_t* b = p->buf;
+  uint64_t* row = b->classes + (size_t)c * b->classes_words;
+  if (!b->classes_ready[c]) {
+    make_row(p, c, row);
+  }
+  return row;
+}
+
+// The row of the table of the classes of the character at `pos` (before
+// `len`), and its length in `*clen`.
+static inline const uint64_t* row_at(pike_t* p, size_t pos, size_t* clen) {
+  const ink_program_t* prog = p->prog;
+  uint32_t c;
+  if (p->ascii && p->str[pos] < 0x80) {
+    *clen = 1;
+    c = prog->ascii_classes[p->str[pos]];
+  } else {
+    nk_char_t ch = p->s == NK_SCHEME_UTF_8 ? nk_scheme_utf_8_next_inline(p->str + pos, p->len - pos)
+                                           : nk_scheme_next(p->s, p->str + pos, p->len - pos);
+    *clen = ch.len;
+    c = ch.status == NK_CHAR_VALID ? ink_class_of_code(prog, ch.code, &p->range) : prog->alphabet.invalid;
+  }
+  return class_row(p, c);
+}
 
 // Empties the list `l`, with a new stamp.
 static void clear_list(pike_t* p, int l) {
@@ -385,6 +500,8 @@ nk_error_t ink_pike_search(
     .step_limit = step_limit,
     .stamp = {0, 0},
     .count = {0, 0},
+    .by_classes = false,
+    .range = 0,
   };
   // The position of the next try (`SIZE_MAX` for none). A position before
   // the current one was tried last: the next try is then the first position
@@ -398,6 +515,9 @@ nk_error_t ink_pike_search(
     if (want == SIZE_MAX) {
       return NK_SUCCESS;
     }
+  }
+  if ((err = prepare_classes(buf, prog, stack_limit, &p.by_classes)) != NK_SUCCESS) {
+    return err;
   }
   // The thread of the match (its slots in `best` of the buffers, or where it
   // was tried from), and where the match ends.
@@ -428,9 +548,19 @@ nk_error_t ink_pike_search(
       clear_list(&p, cur);
       continue;
     }
+    // The character at the position, by its row of the table of the classes,
+    // or by its code.
     size_t clen = 0;
     bool valid = false;
-    uint32_t code = pos < len ? read_valid(&p, pos, &clen, &valid) : 0;
+    uint32_t code = 0;
+    const uint64_t* row = NULL;
+    if (pos < len) {
+      if (p.by_classes) {
+        row = row_at(&p, pos, &clen);
+      } else {
+        code = read_valid(&p, pos, &clen, &valid);
+      }
+    }
     int next = 1 - cur;
     clear_list(&p, next);
     const ink_pike_thread_t* threads = buf->threads[cur];
@@ -452,7 +582,12 @@ nk_error_t ink_pike_search(
         break;
       }
       if (pos < len) {
-        bool reads = st->op == INK_NFA_CODE ? valid && code == st->arg : ink_set_has(&prog->sets[st->arg], code);
+        bool reads;
+        if (row != NULL) {
+          reads = ((row[t.state / 64] >> (t.state % 64)) & 1) != 0;
+        } else {
+          reads = st->op == INK_NFA_CODE ? valid && code == st->arg : ink_set_has(&prog->sets[st->arg], code);
+        }
         if (reads && (err = add(&p, next, st->next, pos + clen, t.cap)) != NK_SUCCESS) {
           return err;
         }

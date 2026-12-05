@@ -60,6 +60,27 @@ class EngineAutomataTest < Minitest::Test
     [UTF_8, '(a){0}b(c){0}', %w[ab b abc]],
   ].freeze
 
+  # The Pike VM reads the characters by the classes of the alphabet: ASCII
+  # bytes, other characters (in a row in a range of the alphabet, and from
+  # one range to another), sets under `i`, invalid characters, and the
+  # encodings of several bytes.
+  CLASSES = [
+    [UTF_8, '[a-f]+[^a-f\s]+\d', ['abcxyz1 fedq9', 'ab1', "a\xFFb1", 'éa1']],
+    [UTF_8, '[α-ω]+[а-я]*[ぁ-ん]', ['αβγабвあ', 'ωя', "α\xCEあ", 'ααааかあ']],
+    [UTF_8, '(?i)[ǅσ]+ſ', %w[ǄǆΣςſ ǅS σſ σs]],
+    # `K` (U+212A) folds to `k`.
+    [UTF_8, '(?i)[k-mä]+x', %W[KkLäx \u212Ax Äx x]],
+    [UTF_8, '\p{Han}+\p{Hiragana}', %w[漢字かな 字カ 𠀀あ]],
+    [UTF_8, '[^\x00-\x7F]+', ["aé\xFFü", 'abc', '😀x']],
+    *{ SHIFT_JIS => "\x82\x20", EUC_JP => "\xA4\x20", UTF_16LE => "\x00\xD8" }.flat_map do |enc, invalid|
+      [['[ぁ-ん]+漢', %w[あいう漢 漢 かな字漢 あ]], ['(?i)[a-zα]+β', %w[ABαβ Β aΑβ]], ['[^a-z]+\d', %w[あ1 a1 漢字9]]]
+        .map do |pattern, strings|
+          strings = strings.map { it.encode(enc.name).b }
+          [enc, pattern.encode(enc.name).b, [*strings, strings.first + invalid.b + strings.first]]
+        end
+    end,
+  ].freeze
+
   CASES = [
     *EnginePrefilterTest::CASES,
     [UTF_8, '\bfoo\b', ['foo', 'éfoo', 'foo é', "a\xFFfoo", 'foofoo foo']],
@@ -101,7 +122,7 @@ class EngineAutomataTest < Minitest::Test
   ENGINES = %i[pike dfa].freeze
 
   def test_by_the_automata
-    [*CASES, *JUMPS, *CAPTURES].each do |enc, pattern, strings|
+    [*CASES, *JUMPS, *CAPTURES, *CLASSES].each do |enc, pattern, strings|
       vm = Naraku::Regexp.new(pattern.b, enc)
       vm.engine = :backtrack
       ENGINES.each do |engine|
