@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'timeout'
 require_relative '../test_helper'
 require_relative '../../../kagura/lib/kagura'
 
@@ -16,8 +15,9 @@ require_relative '../../../kagura/lib/kagura'
 #
 # Kagura backtracks without a memo table, and may take an exponential time on
 # a random pattern. The matchings of Kagura for a pattern are stopped after
-# `NARAKU_DIFF_KAGURA_SECONDS` seconds (by default 5); the pattern is then not
-# compared, and the test tells the number of such patterns.
+# `NARAKU_DIFF_KAGURA_SECONDS` seconds (by default 5), by the timeouts of its
+# searches; the pattern is then not compared, and the test tells the number of
+# such patterns.
 class EngineKaguraDiffTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
 
@@ -199,18 +199,29 @@ class EngineKaguraDiffTest < Minitest::Test
   end
 
   # The results of Kagura on each string (the searches from each boundary,
-  # then the matches), or nil if they take more than `KAGURA_SECONDS`.
+  # then the matches), or nil if they take more than `KAGURA_SECONDS` in all:
+  # each search of Kagura has the time left as its timeout.
   def expected_of(kagura, strings)
-    Timeout.timeout(KAGURA_SECONDS) do
-      strings.map do |string|
-        bytes = string.b
-        searches = boundaries(bytes).map { [it, kagura.search(bytes, UTF_8, it)&.to_a] }
-        [searches, kagura.matches(bytes, UTF_8).map(&:to_a)]
-      end
+    deadline = now + KAGURA_SECONDS
+    strings.map do |string|
+      bytes = string.b
+      searches = boundaries(bytes).map { [it, kagura.search(bytes, UTF_8, it, timeout: time_left(deadline))&.to_a] }
+      [searches, kagura.matches(bytes, UTF_8, timeout: time_left(deadline)).map(&:to_a)]
     end
-  rescue Timeout::Error
+  rescue Kagura::MatchTimeout
     nil
   end
+
+  # The seconds left until `deadline`, or `Kagura::MatchTimeout` if none are
+  # left.
+  def time_left(deadline)
+    left = deadline - now
+    raise Kagura::MatchTimeout unless left.positive?
+
+    left
+  end
+
+  def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
   # Compares the searches and the matches of each of `runs` (`[regexp,
   # kind]`) with the results of Kagura.
