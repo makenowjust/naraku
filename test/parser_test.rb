@@ -129,7 +129,6 @@ class ParserTest < Minitest::Test
 
   def test_parser_default_limit_constants
     assert_equal 100_000, Naraku::Parser::DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION
-    assert_equal 10_000, Naraku::Parser::DEFAULT_BARE_BACK_REF_MAX_NUM
     assert_equal 10_000_000, Naraku::Parser::DEFAULT_MAX_CAPTURE_NUM
     assert_equal 10_000_000, Naraku::Parser::DEFAULT_BACK_REF_MAX_NUM
     assert_equal 1_000, Naraku::Parser::DEFAULT_MAX_CAPTURE_DEPTH
@@ -2306,10 +2305,19 @@ class ParserTest < Minitest::Test
     assert_equal 'ka', result[:buf]
   end
 
-  def test_bare_back_ref_with_custom_limit
-    result = parse('\9', bare_back_ref_max_num_limit: 8)
+  # A bare back reference takes a number up to 1000. A larger number is not a
+  # back reference even when its group exists: it is read as an escape.
+  def test_bare_back_ref_largest_number
+    result = parse("#{'(a)' * 1000}\\1000")[:children].last
+    assert_equal :back_ref, result[:type]
+    assert_equal :capture_num, result[:target_kind]
+    assert_equal 1000, result[:capture_num]
+    assert_equal [1000], result[:resolved_capture_nums]
+
+    # The octal escape `\100` (`@`), then the literal `1`.
+    result = parse("#{'(a)' * 1001}\\1001")[:children].last
     assert_equal :literal, result[:type]
-    assert_equal '9', result[:buf]
+    assert_equal '@1', result[:buf]
   end
 
   def test_error_relative_number_before_the_first_group

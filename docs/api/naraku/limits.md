@@ -4,11 +4,10 @@
 
 ## `NK_DEFAULT_*`
 
-8 macros without a description.
+7 macros without a description.
 
 ```c
 #define NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION 100000u
-#define NK_DEFAULT_BARE_BACK_REF_MAX_NUM 10000u
 #define NK_DEFAULT_MAX_CAPTURE_NUM 10000000u
 #define NK_DEFAULT_BACK_REF_MAX_NUM 10000000u
 #define NK_DEFAULT_MAX_CAPTURE_DEPTH 1000u
@@ -22,7 +21,6 @@
 ```c
 typedef struct {
   uint32_t range_quantifier_max_repetition;
-  uint32_t bare_back_ref_max_num;
   uint32_t max_capture_num;
   uint32_t back_ref_max_num;
   uint32_t max_capture_depth;
@@ -40,7 +38,6 @@ Exceeding a limit is an error of its own kind, apart from the errors of the
 pattern, because the limits can be changed.
 
 - `range_quantifier_max_repetition`: The largest number in a range quantifier (e.g., `a{n,m}`).
-- `bare_back_ref_max_num`: The largest number of a bare back reference (e.g., `\1`); a larger one is an octal escape or a literal.
 - `max_capture_num`: The largest number of capture groups.
 - `back_ref_max_num`: The largest number in a reference (e.g., `\k<n>`, `\g<n>`).
 - `max_capture_depth`: The largest depth (level) of a back reference (e.g., `\k<n+3>`).
@@ -63,5 +60,5 @@ Returns the default limits.
 
 ## Declarations without a description
 
-- `NK_DEFAULT_*` (8 macros)
+- `NK_DEFAULT_*` (7 macros)
 

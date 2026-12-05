@@ -2417,6 +2417,13 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
   return NK_SUCCESS;
 }
 
+/**
+ * The largest number of a bare back reference (e.g., `\1`). A larger number
+ * is not a back reference even when its group exists, so it is read as an
+ * escape (an octal escape or a literal).
+ */
+#define BARE_BACK_REF_MAX_NUM 1000u
+
 static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
   out_token->span_bytes = parser->pattern_bytes;
   out_token->span_bytes_end = NULL;
@@ -3234,8 +3241,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
             parser->pattern_bytes -= width;  // put back the digit for lexing the back-reference number
 
             uint32_t num;
-            nk_error_t err =
-              lex_decimal_number(parser, &num, parser->limits.bare_back_ref_max_num, NK_ERR_INTERNAL_ERROR);
+            nk_error_t err = lex_decimal_number(parser, &num, BARE_BACK_REF_MAX_NUM, NK_ERR_INTERNAL_ERROR);
             if (err != NK_SUCCESS && err != NK_ERR_INTERNAL_ERROR) {
               return err;
             }

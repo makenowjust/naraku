@@ -15,7 +15,6 @@ extern "C" {
 #endif
 
 #define NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION 100000u
-#define NK_DEFAULT_BARE_BACK_REF_MAX_NUM 10000u
 #define NK_DEFAULT_MAX_CAPTURE_NUM 10000000u
 #define NK_DEFAULT_BACK_REF_MAX_NUM 10000000u
 #define NK_DEFAULT_MAX_CAPTURE_DEPTH 1000u
@@ -35,8 +34,6 @@ typedef struct {
   // Parsing:
   /** The largest number in a range quantifier (e.g., `a{n,m}`). */
   uint32_t range_quantifier_max_repetition;
-  /** The largest number of a bare back reference (e.g., `\1`); a larger one is an octal escape or a literal. */
-  uint32_t bare_back_ref_max_num;
   /** The largest number of capture groups. */
   uint32_t max_capture_num;
   /** The largest number in a reference (e.g., `\k<n>`, `\g<n>`). */
@@ -68,7 +65,6 @@ typedef struct {
 static inline nk_pattern_limits_t nk_pattern_limits_default(void) {
   return (nk_pattern_limits_t){
     .range_quantifier_max_repetition = NK_DEFAULT_RANGE_QUANTIFIER_MAX_REPETITION,
-    .bare_back_ref_max_num = NK_DEFAULT_BARE_BACK_REF_MAX_NUM,
     .max_capture_num = NK_DEFAULT_MAX_CAPTURE_NUM,
     .back_ref_max_num = NK_DEFAULT_BACK_REF_MAX_NUM,
     .max_capture_depth = NK_DEFAULT_MAX_CAPTURE_DEPTH,
