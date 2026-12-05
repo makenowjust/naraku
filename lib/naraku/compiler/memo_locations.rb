@@ -138,7 +138,14 @@ module Naraku
     # atomic groups around the location, in its lookaround, if any (from the
     # outermost), and the location has the lookaround, and whether the record
     # also has the groups that the matching from the location set (in a
-    # positive lookaround whose contents may set a group).
+    # positive lookaround whose contents may set a group): their ranges at the
+    # end of the lookaround, but for a group set last at its end at the depth
+    # of the location, entered there before the location, where it was
+    # entered at the location instead of its start (its end, backward), even
+    # if a call set the group in between (see `ink_memo_settle`). The other
+    # registers that the matching from the location sets, at its depth in the
+    # lookaround and deeper, are set again before the matching after the
+    # lookaround reads them.
     #
     # A pattern with an absence operator (anywhere: in a lookaround, in a
     # subroutine, read forward or backward) has no memo locations. In the
@@ -149,14 +156,12 @@ module Naraku
     # the matching from a location ends at the end of the lookaround, before
     # the subroutine returns, and reads the registers of the frame of the
     # call as the matching at the top level reads its own: the location is
-    # memoized there. A location is not memoized (for now) in a positive
-    # lookaround whose contents may make a call, though the frames of the
-    # calls are set before they are read and their groups are recorded as
-    # those that the lookaround set; nor in a pattern that reads the groups
-    # at a depth of the calls (a back reference or a condition with a level),
-    # which the keys do not tell; nor if its keys depend on the values of more
-    # than `MAX_GROUPS_OF_LOCATION` groups (where a group was entered counts
-    # as one more).
+    # memoized there, as in a lookaround whose contents make calls. A location
+    # is not memoized in a pattern that reads the groups at a depth of the
+    # calls (a back reference or a condition with a level), which the keys do
+    # not tell; nor if its keys depend on the values of more than
+    # `MAX_GROUPS_OF_LOCATION` groups (where a group was entered counts as
+    # one more).
     class MemoLocations # :nodoc:
       # The kinds of the dependencies (`ink_memo_dep_kind_t`).
       COUNT = 0
@@ -290,7 +295,7 @@ module Naraku
           found = false
           while region && !found
             r = @ir.regions[region]
-            found = r.kind == :lookaround && @ir.looks[r.data][3]
+            found = r.kind == :lookaround && @ir.looks[r.data][2]
             region = r.parent
           end
           found
@@ -500,9 +505,7 @@ module Naraku
           case r.kind
           when *UNMEMOIZED then return nil
           when :lookaround
-            positive, sets_groups, calls = @ir.looks[r.data]
-            return nil if positive && calls
-
+            positive, sets_groups, = @ir.looks[r.data]
             return [deps.compact + atomics, r.data, positive && sets_groups]
           when :atomic then atomics.unshift([ATOMIC, r.data, 0])
           when :repeat

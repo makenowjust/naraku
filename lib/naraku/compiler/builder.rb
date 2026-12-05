@@ -390,7 +390,7 @@ module Naraku
           return block
         end
 
-        index = @ir.new_look(positive, sets_groups?(node[:child]), calls?(node[:child]), dir == :backward)
+        index = @ir.new_look(positive, sets_groups?(node[:child]), dir == :backward)
         if positive
           @ir.add_op(block, [:look_begin, index])
           last = within(:lookaround, block, index) { reading(dir) { build(node[:child], block) } }
@@ -680,15 +680,6 @@ module Naraku
         return true if node[:type] == :call || (node[:type] == :capture && node[:capture_num].positive?)
 
         %i[child yes_child no_child].any? { sets_groups?(node[it]) } || (node[:children] || []).any? { sets_groups?(it) }
-      end
-
-      # Whether the matching of a node may make a call: it has one that is
-      # not expanded, or one that is expanded into such a group.
-      def calls?(node)
-        return false if node.nil?
-        return @inlined.key?(node) ? calls?(@captures.fetch(node[:resolved_capture_num])) : true if node[:type] == :call
-
-        %i[child yes_child no_child].any? { calls?(node[it]) } || (node[:children] || []).any? { calls?(it) }
       end
 
       # The number of the nodes of a tree.

@@ -534,19 +534,97 @@ class EngineMemoTest < Minitest::Test
   end
 
   # The keys of the locations in a group that a call in it may set depend on
-  # where the group was entered, if they depend on its value: not in a group
-  # that no call sets, nor without a back reference.
+  # where the group was entered, if they depend on its value: in a lookahead
+  # too, but not in a group that no call sets, nor without a back reference
+  # (a record of a lookahead has where the group ends, and the matching that
+  # reaches the key again takes where it was entered from its registers).
   def test_dependencies_on_where_the_groups_were_entered
     entered = Naraku::Compiler::MemoLocations::GROUP_ENTERED
     {
       '\A(?:a|ab?)(b+\g<1>?c|d)\1' => [3, 5], '\A(?:a|ab?)((b+\g<1>?c|d))\2' => [3, 5],
-      '\A(?:a|ab?)((b+\g<2>?c|d))\1' => [0, 0], '\A(?:a|ab?)(b+\g<1>?c|d)' => [0, 0],
-      '\A(?:a|ab?)(b+c|d)\1' => [0, 0]
+      '\A(?:a|ab?)(?=(b+\g<1>?c|d)\1)' => [3, 5], '\A(?:a|ab?)((b+\g<2>?c|d))\1' => [0, 0],
+      '\A(?:a|ab?)(b+\g<1>?c|d)' => [0, 0], '\A(?:a|ab?)(b+c|d)\1' => [0, 0],
+      '\A(?:|a)(?=(?<n>a?(?:b\g<n>)?c))[ab]c' => [0, 0]
     }.each do |source, expected|
       VARIANTS.each_value.zip(expected) do |optimize, count|
         deps = memo_deps(source, optimize).select { it[0] == entered }
         assert_equal count, deps.size, "#{source} (optimize: #{optimize})"
       end
+    end
+  end
+
+  # The locations in a positive lookaround whose contents make a call that
+  # recurses are memoized, and their records have the groups set, as in one
+  # whose call is expanded: read forward or backward, at the top level or in
+  # a subroutine. Not in a negative one, whose records have no groups.
+  def test_memo_locations_in_lookarounds_with_calls
+    {
+      '(?=(?:a|ab)\g<x>)c(?<x>d|e\g<x>){0}' => [2, 2], '(?<=\g<x>(?:a|ab))c(?<x>d|\g<x>e){0}' => [2, 2],
+      '\A\g<x>(?<x>a(?=(?:b|bc)\g<x>)|d){0}' => [3, 4], '(?=(?:a|ab)\g<x>)c(?<x>d|e){0}' => [1, 2],
+      '(?!(?:a|ab)\g<x>)c(?<x>d|e\g<x>){0}' => [0, 0]
+    }.each do |source, expected|
+      VARIANTS.each_value.zip(expected) do |optimize, count|
+        recorded = memo_locations(source, optimize).each_slice(5).count { it[4] }
+        assert_equal count, recorded, "#{source} (optimize: #{optimize})"
+      end
+    end
+  end
+
+  # In a positive lookaround whose contents make calls, a group entered at
+  # the depth of a location before it, which a call sets deeper, and which
+  # then ends at that depth, begins where it was entered at the location: the
+  # record of the location has its end, as for a group that no call sets. In
+  # `\A(?:|a)(?=(?<n>a?(?:b\g<n>)?c))[ab]c` on "abcc", the lookahead from 0
+  # reaches the join after `a?` at 1 with the group entered at 0, which the
+  # call sets to (2, 3) and the lookahead to (0, 4); then the lookahead from
+  # 1 reaches the join at 1 with the group entered at 1, and sets it to
+  # (1, 4). The same backward. In a lookahead in the lookahead, whose record
+  # has the range that its call gave the group: the range replayed is not
+  # entered at the depth of the location, and the lookahead from 2 on
+  # "aabc" sets the group to (2, 3), not (1, 3) as from 1, where the record
+  # of the join after the first `a?` at 2 was made. With the back references
+  # of the groups that the calls set in them (the shapes of
+  # `RECURSIVE_GROUPS`), in a repetition, and one in another. On the longer
+  # strings, a lookahead before them makes `:auto` use the memo table first.
+  CALLING_LOOKAROUNDS = {
+    '\A(?:|a)(?=(?<n>a?(?:b\g<n>)?c))[ab]c' => %w[abcc abacc abcbcc],
+    '\A\w{3}(?:a|)(?<=(?<n>c(?:\g<n>b)?a?))a' => %w[ccba ccbaa cbcba],
+    '\A(?:|a|aa)(?=(?<n>a?(?=a?(?:b\g<n>|c))\w))[ab]c' => %w[aabc abc aabcc],
+    '\A(?:a|ab?)(?=(b+\g<1>?c|d)\1)' => %w[abbdcbdc abbdcbbdc],
+    '\A(?:a|ab?)(?=(b+\g<1>?c|d))\1' => %w[abbdcbdc abbdcbbdc],
+    '\A(?:a|ab)(?=(?<x>(?:a|b)\g<x>?c?))\k<x>' => %w[abac abbcbc aabcab],
+    '\A(?:(?=(?<x>a|b\g<x>c))\w)*\k<x>' => %w[aa babcab abcbab],
+    '\A(?=(?<y>(?<x>a|b\g<y>)c?))\w+\k<x>' => %w[bacbac abca bbacb],
+  }.freeze
+
+  # Makes `:auto` use the memo table before the pattern after it, on 20 "x"
+  # after the string.
+  BEFORE_CALLING_LOOKAROUNDS = '\A(?=(?:\w*?(?:x|xx|x){0,5}y)?)'
+
+  def test_groups_set_by_the_calls_in_lookarounds
+    long = "#{'b' * 6}d#{'c' * 6}"
+    CALLING_LOOKAROUNDS.each do |source, strings|
+      VARIANTS.each_value do |optimize|
+        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        [*strings, "abb#{long}cb#{long}c"].each do |string|
+          expected = search(regexp, string, :never)
+          assert_equal expected, search(regexp, string, :always), "#{source} on #{string.inspect}, always"
+          assert_equal expected, search(regexp, string, :auto), "#{source} on #{string.inspect}, auto"
+        end
+        before = Naraku::Regexp.new("#{BEFORE_CALLING_LOOKAROUNDS}#{source.delete_prefix('\A')}".b, ENC, optimize:)
+        strings.each do |string|
+          string = "#{string}#{'x' * 20}"
+          assert_equal search(before, string, :never), search(before, string, :auto), "#{source} on #{string.inspect}"
+          assert_predicate before.program(ENC).memo_visits, :positive?, "#{source} on #{string.inspect}"
+        end
+      end
+    end
+    {
+      '\A(?:|a)(?=(?<n>a?(?:b\g<n>)?c))[ab]c' => ['abcc', [[0, 3], [nil, [1, 4]]]],
+      '\A\w{3}(?:a|)(?<=(?<n>c(?:\g<n>b)?a?))a' => ['ccba', [[0, 4], [nil, [0, 3]]]],
+      '\A(?:|a|aa)(?=(?<n>a?(?=a?(?:b\g<n>|c))\w))[ab]c' => ['aabc', [[0, 4], [nil, [2, 3]]]],
+    }.each do |source, (string, expected)|
+      assert_equal expected, search(Naraku::Regexp.new(source.b, ENC), string, :always), source
     end
   end
 

@@ -84,7 +84,7 @@ module Naraku
         region = ir.blocks[block].region
         while region
           r = ir.regions[region]
-          return true if r.kind == :lookaround && ir.looks[r.data][3]
+          return true if r.kind == :lookaround && ir.looks[r.data][2]
           return true if r.kind == :subroutine && r.data[1] == :backward
 
           region = r.parent
@@ -140,7 +140,7 @@ module Naraku
         when :peek then value & peek_bits(op[1])
         when :look_begin
           after = @after_looks[op[1]]
-          @ir.looks[op[1]][3] ? after : value & after
+          @ir.looks[op[1]][2] ? after : value & after
         else value
         end
       end

@@ -229,9 +229,10 @@ typedef struct {
   uint32_t look_end;
   /**
    * Whether the matching from the location to the end of its lookaround (a
-   * positive one) may set groups, by captures and not by calls: the record
-   * of a key that went to the end also has the values of the groups that
-   * the matching from it set, which a matching that reaches it again sets.
+   * positive one) may set groups, by its captures or by its calls: the
+   * record of a key that went to the end also has the values of the groups
+   * that the matching from it set, which a matching that reaches it again
+   * sets.
    */
   uint32_t look_captures;
 } ink_memo_location_t;

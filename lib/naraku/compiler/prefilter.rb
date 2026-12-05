@@ -322,7 +322,7 @@ module Naraku
             j = look_end_index(ops, i)
             return nil unless j
 
-            unless @ir.looks[op[1]][3]
+            unless @ir.looks[op[1]][2]
               inner = [[], pos]
               scan(ops[(i + 1)...j], pos, inner, rows)
               flush(inner, rows)
