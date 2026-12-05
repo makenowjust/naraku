@@ -113,11 +113,14 @@ typedef struct {
   size_t max_match_stack_size;
   /**
    * The most memory of the memo table of a matching (the records of the
-   * matchings from the points where it backtracks that failed), in bytes.
-   * A matching whose memo table would exceed it stops with an error or drops
-   * its oldest records, by the strategy of its memo table
-   * (`nk_memo_table_strategy_t`). `SIZE_MAX` does not check it. Setting of
-   * the implementation: `(**max_memo_table_size=...)`.
+   * matchings from the points where it backtracks that failed), in bytes,
+   * with the tables of the nearest ends of the shortest matches of the
+   * absence operators that the matching keeps beside it. A matching whose
+   * memo table would exceed it stops with an error or drops its oldest
+   * records, by the strategy of its memo table (`nk_memo_table_strategy_t`);
+   * one that cannot make such a table within what is left of it searches
+   * for the nearest ends without the table. `SIZE_MAX` does not check it.
+   * Setting of the implementation: `(**max_memo_table_size=...)`.
    */
   size_t max_memo_table_size;
   /**

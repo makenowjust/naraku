@@ -97,11 +97,14 @@ of the pattern (see `nk_execution_settings_t`).
   that would exceed it stops with an error. `SIZE_MAX` does not check it.
   Setting of the implementation: `(**max_match_stack_size=...)`.
 - `max_memo_table_size`: The most memory of the memo table of a matching (the records of the
-  matchings from the points where it backtracks that failed), in bytes.
-  A matching whose memo table would exceed it stops with an error or drops
-  its oldest records, by the strategy of its memo table
-  (`nk_memo_table_strategy_t`). `SIZE_MAX` does not check it. Setting of
-  the implementation: `(**max_memo_table_size=...)`.
+  matchings from the points where it backtracks that failed), in bytes,
+  with the tables of the nearest ends of the shortest matches of the
+  absence operators that the matching keeps beside it. A matching whose
+  memo table would exceed it stops with an error or drops its oldest
+  records, by the strategy of its memo table (`nk_memo_table_strategy_t`);
+  one that cannot make such a table within what is left of it searches
+  for the nearest ends without the table. `SIZE_MAX` does not check it.
+  Setting of the implementation: `(**max_memo_table_size=...)`.
 - `max_dfa_cache_size`: The most memory of the states of each DFA that a matching builds as it
   reads the string, in bytes. A matching whose states would exceed it
   drops them and builds them again, which is not an error. Setting of the

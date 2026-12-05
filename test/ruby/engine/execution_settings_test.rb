@@ -176,6 +176,32 @@ class EngineExecutionSettingsTest < Minitest::Test
     end
   end
 
+  # The tables of the nearest ends of the absence operators share the limit
+  # of the memo table. On 101 characters, the table of `(?~a.*b)` takes 816
+  # bytes: within 816, the memo table leaves less, and the matching searches
+  # for the nearest ends without the table (its DFAs read nothing, with the
+  # memo table from the beginning); within 4096 (with the memo table dropping
+  # its records) and by default, with it. The matches are the same.
+  def test_absence_tables_within_the_limit_of_the_memo_table
+    strings = ["#{'a' * 100}c", "#{'a' * 50}b#{'a' * 49}c", 'a' * 101]
+    { 816 => false, 4096 => true, nil => true }.each do |limit, dfa|
+      limits = limit ? { match_limits: { max_memo_table_size: limit } } : {}
+      prog = compile('\A.*(?~a.*b)c', **limits)
+      prog.engine = :backtrack
+      strings.each do |string|
+        prog.memo_mode = :never
+        expected = [prog.search(string, 0, 0)]
+        %i[always auto].each do |mode|
+          prog.memo_mode = mode
+          assert_equal expected, [prog.search(string, 0, 0)], "#{string} within #{limit}, #{mode}"
+          next unless mode == :always
+
+          assert_equal dfa, prog.absence_reads.positive?, "#{string} within #{limit}"
+        end
+      end
+    end
+  end
+
   # Patterns with an NFA, and strings: a search of each by `:auto` without
   # `(**no_backtrack)` takes the virtual machine (for the groups after the
   # DFA, a pattern that begins with `.*`, or one without a DFA).

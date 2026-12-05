@@ -78,8 +78,11 @@ void ink_memo_clear(ink_matching_state_t* state) {
   }
   state->memo.values_len = 0;
   state->memo.active = false;
+  // With the tables of the nearest ends of the absence operators, which share
+  // its limit.
   state->memo.bytes = state->memo.chunks_cap * sizeof(uint64_t*) + state->memo.slots_cap * sizeof(ink_memo_slot_t) +
-                      state->memo.values_cap * sizeof(size_t) + state->memo.scratch_cap * sizeof(size_t);
+                      state->memo.values_cap * sizeof(size_t) + state->memo.scratch_cap * sizeof(size_t) +
+                      state->absences.bytes;
   state->memo.top = 0;
 }
 
@@ -796,6 +799,7 @@ static void absences_clear(ink_matching_state_t* state) {
     }
     a->tables[k] = (ink_absence_table_t){.ends = NULL};
   }
+  state->memo.bytes -= a->bytes;
   a->bytes = 0;
   a->reads = 0;
 }
@@ -829,8 +833,8 @@ void ink_absences_begin_search(
 }
 
 // The table of the absence operator `k` of `prog` (made with no value known),
-// or NULL if it cannot be made within the limit of the memo table (or on an
-// error, in `*err`).
+// or NULL if it cannot be made within what the memo table and the other
+// tables leave of their limit (or on an error, in `*err`).
 static ink_absence_table_t*
 absence_table(ink_matching_state_t* state, const ink_program_t* prog, uint32_t k, nk_error_t* err) {
   ink_absences_t* a = &state->absences;
@@ -854,7 +858,7 @@ absence_table(ink_matching_state_t* state, const ink_program_t* prog, uint32_t k
       return NULL;
     }
     size_t bytes = (a->len + 1) * sizeof(size_t);
-    if (bytes > state->memo.limit || a->bytes > state->memo.limit - bytes) {
+    if (bytes > state->memo.limit || state->memo.bytes > state->memo.limit - bytes) {
       return NULL;
     }
     size_t* ends = NARAKU_XMALLOC(bytes);
@@ -863,6 +867,7 @@ absence_table(ink_matching_state_t* state, const ink_program_t* prog, uint32_t k
       return NULL;
     }
     a->bytes += bytes;
+    state->memo.bytes += bytes;
     *t = (ink_absence_table_t){.ends = ends, .set_lo = a->start, .set_hi = a->start, .lo = a->start, .hi = a->start};
   }
   return t;

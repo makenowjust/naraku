@@ -457,7 +457,7 @@ typedef enum {
  * operator `(?~X)` from a position (`.*?X`, see SHORTEST_MATCH_BEGIN) while it
  * uses the memo table: the keys of the loop of its ranges depend on it
  * (`INK_MEMO_DEP_NEAREST_END`), and it is kept for the positions in a table of
- * the matching state, separate from the memo table.
+ * the matching state, separate from the memo table but within its limit.
  *
  * With the automata of X (`INK_ABSENCE_DFA`), in those of the program of the
  * absence operators (`absences_program` of `ink_program_t`), the DFAs find the

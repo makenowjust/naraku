@@ -141,8 +141,9 @@ typedef struct {
    * Its chunks by their indices, the number of the entries, the range of the
    * indices of the chunks that may be made (from `lo`, below `hi`), the
    * words of each chunk (the keys of the program it is for), the bytes of
-   * the chunks and the entries, the limit of those, and when the matchings
-   * use the table.
+   * the chunks and the entries (and of the tables of the absence operators,
+   * `ink_absences_t`), the limit of those, and when the matchings use the
+   * table.
    */
   uint64_t** chunks;
   size_t chunks_cap;
@@ -256,7 +257,10 @@ typedef struct {
   size_t len;
   /** Where the search began: the DFAs fill a table from there first. */
   size_t start;
-  /** The bytes of the tables made. */
+  /**
+   * The bytes of the tables made, counted in those of the memo table too
+   * (`bytes` of `ink_memo_table_t`), whose limit they share.
+   */
   size_t bytes;
   /** The DFAs of the program of the automata of the absence operators (forward and reverse). */
   ink_dfa_t dfas[2];
