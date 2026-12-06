@@ -14,6 +14,12 @@ void naraku_raise_error(nk_error_t err) {
   rb_exc_raise(error);
 }
 
+/*
+ * call-seq:
+ *   error_message(err) -> string or nil
+ *
+ * The message of the error of the code `err` (`nk_error_message`).
+ */
 static VALUE naraku_s_error_message(VALUE self, VALUE err) {
   const uint8_t* msg = nk_error_message((nk_error_t)NUM2INT(err));
   return msg != NULL ? rb_str_new_cstr((const char*)msg) : Qnil;
@@ -44,6 +50,12 @@ static VALUE naraku_s_error_category(VALUE self, VALUE err) {
   return Qnil;
 }
 
+/*
+ * call-seq:
+ *   warning_message(warning) -> string or nil
+ *
+ * The message of the warning of the code `warning` (`nk_warning_message`).
+ */
 static VALUE naraku_s_warning_message(VALUE self, VALUE warning) {
   const uint8_t* msg = nk_warning_message((nk_warning_t)NUM2INT(warning));
   return msg != NULL ? rb_str_new_cstr((const char*)msg) : Qnil;
@@ -66,12 +78,14 @@ VALUE naraku_case_fold_new(nk_case_fold_t case_fold) {
   return rb_funcall(klass, rb_intern("from_ext"), 2, INT2FIX(case_fold.mode), INT2FIX(case_fold.locale));
 }
 
-// Defines the error code `code` in `module`, by its name without `NK_ERR_`
-// (e.g., `Naraku::ErrorCode::KEEP_IN_LOOKAROUND`).
+/*
+ * Defines the error code `code` in `module`, by its name without `NK_ERR_`
+ * (e.g., `Naraku::ErrorCode::KEEP_IN_LOOKAROUND`).
+ */
 #define DEFINE_ERROR_CODE(code, message) rb_define_const(module, &(#code)[sizeof("NK_ERR_") - 1], INT2FIX(code));
 
-// The codes of the errors (`nk_error_t`) by their names, in `Naraku::ErrorCode`.
 static void define_error_codes(void) {
+  /* The codes of the errors (`nk_error_t`) by their names, in `Naraku::ErrorCode`. */
   VALUE module = rb_define_module_under(rb_mNaraku, "ErrorCode");
   INK_PARSER_ERROR_MESSAGES(DEFINE_ERROR_CODE)
   INK_NON_PARSER_ERROR_MESSAGES(DEFINE_ERROR_CODE)

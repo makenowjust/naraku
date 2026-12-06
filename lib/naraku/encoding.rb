@@ -18,6 +18,7 @@ module Naraku
     PROP_KINDS = %i[unsupported static derived].freeze
     MODES = { compat: 0, consistent: 1 }.freeze
 
+    # The name of the encoding (e.g., `"UTF-8"`).
     attr_reader :name
 
     # Returns `[min_len, max_len, single_byte_below, flags]` of a scheme.

@@ -277,7 +277,7 @@ define_encoding("MAC_UKRAINE", "macUkraine", &nk_encoding_mac_ukraine);
 define_encoding("GB1988", "GB1988", &nk_encoding_gb1988);
 ```
 
-(No description.)
+Defines the encoding `enc` as the constant `const_name` of `Naraku::Encoding`, with `name` as its name.
 
 Defined in `ext/naraku/encoding.c` (`define_encoding`).
 
@@ -320,7 +320,8 @@ Defined in `ext/naraku/encoding.c` (`encoding_s_prop_lookup`). Calls [`nk_prop_l
 prop_name_lookup(name)
 ```
 
-(No description.)
+Returns `[:char, char_prop]` for a property of characters, or
+`[:string, string_prop]` for a property of strings ([`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup)).
 
 Defined in `ext/naraku/encoding.c` (`encoding_s_prop_name_lookup`). Calls [`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup).
 
@@ -639,7 +640,7 @@ Defined in `lib/naraku/encoding.rb`.
 name
 ```
 
-(No description.)
+The name of the encoding (e.g., `"UTF-8"`).
 
 An attribute, defined in `lib/naraku/encoding.rb`.
 
@@ -659,7 +660,7 @@ Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_next`](../../c/naraku/sch
 next_valid(bytes)
 ```
 
-(No description.)
+Returns `[code, len]`.
 
 Defined in `ext/naraku/encoding.c` (`encoding_next_valid`). Calls [`nk_scheme_next_valid`](../../c/naraku/scheme.md#nk_scheme_next_valid).
 
@@ -878,10 +879,8 @@ Defined in `lib/naraku/encoding.rb`.
 - `SCHEME_COUNT`
 - `UNICODE_OLDEST_VERSION`
 - `UNICODE_VERSION`
-- the constants of `define_encoding` (98 constants)
 - `.char_prop`
 - `.prop_lookup`
-- `.prop_name_lookup`
 - `#ascii_compatible?`
 - `#back_linear?`
 - `#can_be_non_first_byte?`
@@ -899,8 +898,6 @@ Defined in `lib/naraku/encoding.rb`.
 - `#invalid_span`
 - `#max_len`
 - `#min_len`
-- `#name`
-- `#next_valid`
 - `#offset_of`
 - `#offset_of_valid`
 - `#prop_kind`

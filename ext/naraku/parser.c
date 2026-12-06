@@ -708,15 +708,20 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
 // `Naraku::Parser#parse`
 // ----------------------------------------------------------------------------
 
-// Parses the pattern and resolves the names and the references in it (once).
-// Returns the tree as Hashes (`nil` without a tree), and sets
-// `@warnings`, the execution settings written at the head of the pattern
-// (`@execution_settings`), the limits that the parser keeps (`@limits`), and
-// the information of the captures
-// (`@num_capture_groups`, `@has_named_captures`, `@capture_entries`,
-// `@capture_names_map`). Raises `Naraku::ParseError` on an error of either
-// step, with the warnings, the execution settings and the limits read until
-// it.
+/*
+ * call-seq:
+ *   parse -> hash or nil
+ *
+ * Parses the pattern and resolves the names and the references in it (once).
+ * Returns the tree as Hashes (`nil` without a tree), and sets
+ * `@warnings`, the execution settings written at the head of the pattern
+ * (`@execution_settings`), the limits that the parser keeps (`@limits`), and
+ * the information of the captures
+ * (`@num_capture_groups`, `@has_named_captures`, `@capture_entries`,
+ * `@capture_names_map`). Raises `Naraku::ParseError` on an error of either
+ * step, with the warnings, the execution settings and the limits read until
+ * it.
+ */
 static VALUE parser_parse(VALUE self) {
   parser_data_t* data = parser_get(self);
   if (!data->initialized) {
@@ -816,14 +821,19 @@ static void light_named_capture(
   rb_ary_push(r->capture_entries, h);
 }
 
-// Parses the pattern by the light parser (`nk_prism_parse_regexp`), with the encoding
-// for prism of the same name, in place of `parse` (once): returns `nil`, and
-// sets the warnings and the information of the captures as `parse` does
-// (without the names, no entries of the captures). Raises
-// `Naraku::ParseError` on an error (the first), and `ArgumentError` if the
-// encoding has no encoding for prism. With `recovers_errors` true, it reads
-// on after the errors that keep the structure, and sets all the errors
-// (`[{error:, offset:, length:}, ...]`, also when it raises).
+/*
+ * call-seq:
+ *   parse_light(recovers_errors = false) -> nil
+ *
+ * Parses the pattern by the light parser (`nk_prism_parse_regexp`), with the encoding
+ * for prism of the same name, in place of `parse` (once): returns `nil`, and
+ * sets the warnings and the information of the captures as `parse` does
+ * (without the names, no entries of the captures). Raises
+ * `Naraku::ParseError` on an error (the first), and `ArgumentError` if the
+ * encoding has no encoding for prism. With `recovers_errors` true, it reads
+ * on after the errors that keep the structure, and sets all the errors
+ * (`[{error:, offset:, length:}, ...]`, also when it raises).
+ */
 static VALUE parser_parse_light(int argc, VALUE* argv, VALUE self) {
   VALUE recovers_errors = Qfalse;
   rb_scan_args(argc, argv, "01", &recovers_errors);

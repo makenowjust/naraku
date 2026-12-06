@@ -4,7 +4,7 @@
 
 A module, defined in `ext/naraku/naraku.c`.
 
-(No description.)
+The codes of the errors ([`nk_error_t`](../../c/naraku/error.md#nk_error_t)) by their names, in `Naraku::ErrorCode`.
 
 ## Constants
 
@@ -15,7 +15,8 @@ INK_PARSER_ERROR_MESSAGES(DEFINE_ERROR_CODE)
 INK_NON_PARSER_ERROR_MESSAGES(DEFINE_ERROR_CODE)
 ```
 
-(No description.)
+Defines the error code `code` in `module`, by its name without `NK_ERR_`
+(e.g., `Naraku::ErrorCode::KEEP_IN_LOOKAROUND`).
 
 `AMBIGUOUS_SUBEXP_CALL`,
 `ARENA_SIZE_LIMIT_EXCEEDED`,
@@ -110,9 +111,4 @@ INK_NON_PARSER_ERROR_MESSAGES(DEFINE_ERROR_CODE)
 `WRONG_SWITCH_FORM`
 
 Defined in `ext/naraku/naraku.c` (`DEFINE_ERROR_CODE`).
-
-## Without a description
-
-- the module itself
-- the constants of `DEFINE_ERROR_CODE` (91 constants)
 

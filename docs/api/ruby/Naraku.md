@@ -48,20 +48,20 @@ Defined in `ext/naraku/naraku.c` (`naraku_s_error_category`). Calls [`nk_error_c
 ### `.error_message`
 
 ```ruby
-error_message(err)
+error_message(err) -> string or nil
 ```
 
-(No description.)
+The message of the error of the code `err` ([`nk_error_message`](../c/naraku/error.md#nk_error_message)).
 
 Defined in `ext/naraku/naraku.c` (`naraku_s_error_message`). Calls [`nk_error_message`](../c/naraku/error.md#nk_error_message).
 
 ### `.warning_message`
 
 ```ruby
-warning_message(warning)
+warning_message(warning) -> string or nil
 ```
 
-(No description.)
+The message of the warning of the code `warning` ([`nk_warning_message`](../c/naraku/error.md#nk_warning_message)).
 
 Defined in `ext/naraku/naraku.c` (`naraku_s_warning_message`). Calls [`nk_warning_message`](../c/naraku/error.md#nk_warning_message).
 
@@ -70,6 +70,4 @@ Defined in `ext/naraku/naraku.c` (`naraku_s_warning_message`). Calls [`nk_warnin
 - the module itself
 - `CASE_FOLD_*` (6 constants)
 - `.error_category`
-- `.error_message`
-- `.warning_message`
 

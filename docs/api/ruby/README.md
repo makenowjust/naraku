@@ -10,26 +10,25 @@ with `_`, the private ones, and the ones with `:nodoc:`.
 
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
-| [Naraku](Naraku.md) | 6 | 3 | 0 | 10 |
-| [Naraku::CaseFold](Naraku/CaseFold.md) | 3 | 2 | 4 | 7 |
-| [Naraku::Encoding](Naraku/Encoding.md) | 120 | 6 | 46 | 150 |
+| [Naraku](Naraku.md) | 6 | 3 | 0 | 8 |
+| [Naraku::CaseFold](Naraku/CaseFold.md) | 3 | 2 | 4 | 6 |
+| [Naraku::Encoding](Naraku/Encoding.md) | 120 | 6 | 46 | 49 |
 | [Naraku::Encoding::HeadCache](Naraku/Encoding/HeadCache.md) | 0 | 1 | 1 | 3 |
 | [Naraku::Error](Naraku/Error.md) | 0 | 0 | 1 | 1 |
-| [Naraku::ErrorCode](Naraku/ErrorCode.md) | 91 | 0 | 0 | 92 |
+| [Naraku::ErrorCode](Naraku/ErrorCode.md) | 91 | 0 | 0 | 0 |
 | [Naraku::ParseError](Naraku/ParseError.md) | 0 | 1 | 3 | 5 |
-| [Naraku::Parser](Naraku/Parser.md) | 4 | 1 | 13 | 11 |
+| [Naraku::Parser](Naraku/Parser.md) | 4 | 1 | 13 | 9 |
 | [Naraku::WarningCode](Naraku/WarningCode.md) | 9 | 0 | 0 | 10 |
 
 ## Without a description
 
-- [Naraku](Naraku.md): the module itself, `CASE_FOLD_*` (6 constants), `.error_category`, `.error_message`, `.warning_message`
-- [Naraku::CaseFold](Naraku/CaseFold.md): `DEFAULT`, `LOCALES`, `MODES`, `.new`, `#locale`, `#mode`, `#simple?`
-- [Naraku::Encoding](Naraku/Encoding.md): `CASE_MAP_LOCALES`, `CASE_MAP_OPS`, `CHAR_STATUSES`, `ENCODE_STATUSES`, `FLAG_*` (8 constants), `MAX_CHAR_LEN`, `MAX_FOLD_LEN`, `MODES`, `PROP_KINDS`, `RANGE_KINDS`, `SCHEMES`, `SCHEME_COUNT`, `UNICODE_OLDEST_VERSION`, `UNICODE_VERSION`, the constants of `define_encoding` (98 constants), `.char_prop`, `.prop_lookup`, `.prop_name_lookup`, `#ascii_compatible?`, `#back_linear?`, `#can_be_non_first_byte?`, `#case_map_code`, `#char_head`, `#char_head_cached`, `#count`, `#count_valid`, `#encode`, `#fixed_width?`, `#flags`, `#fold`, `#has?`, `#inspect`, `#invalid_span`, `#max_len`, `#min_len`, `#name`, `#next_valid`, `#offset_of`, `#offset_of_valid`, `#prop_kind`, `#prop_ranges`, `#scheme`, `#self_sync?`, `#single_byte_below`, `#single_byte_char?`, `#unicode?`
+- [Naraku](Naraku.md): the module itself, `CASE_FOLD_*` (6 constants), `.error_category`
+- [Naraku::CaseFold](Naraku/CaseFold.md): `DEFAULT`, `LOCALES`, `MODES`, `.new`, `#locale`, `#mode`
+- [Naraku::Encoding](Naraku/Encoding.md): `CASE_MAP_LOCALES`, `CASE_MAP_OPS`, `CHAR_STATUSES`, `ENCODE_STATUSES`, `FLAG_*` (8 constants), `MAX_CHAR_LEN`, `MAX_FOLD_LEN`, `MODES`, `PROP_KINDS`, `RANGE_KINDS`, `SCHEMES`, `SCHEME_COUNT`, `UNICODE_OLDEST_VERSION`, `UNICODE_VERSION`, `.char_prop`, `.prop_lookup`, `#ascii_compatible?`, `#back_linear?`, `#can_be_non_first_byte?`, `#case_map_code`, `#char_head`, `#char_head_cached`, `#count`, `#count_valid`, `#encode`, `#fixed_width?`, `#flags`, `#fold`, `#has?`, `#inspect`, `#invalid_span`, `#max_len`, `#min_len`, `#offset_of`, `#offset_of_valid`, `#prop_kind`, `#prop_ranges`, `#scheme`, `#self_sync?`, `#single_byte_below`, `#single_byte_char?`, `#unicode?`
 - [Naraku::Encoding::HeadCache](Naraku/Encoding/HeadCache.md): the class itself, `.new`, `#filled_to`
 - [Naraku::Error](Naraku/Error.md): the class itself
-- [Naraku::ErrorCode](Naraku/ErrorCode.md): the module itself, the constants of `DEFINE_ERROR_CODE` (91 constants)
 - [Naraku::ParseError](Naraku/ParseError.md): the class itself, `.new`, `#length`, `#offset`, `#parser`
-- [Naraku::Parser](Naraku/Parser.md): the class itself, `DEFAULT_MAX_INTERVAL_BOUND`, `DEFAULT_MAX_NFA_SIZE`, `DEFAULT_MAX_PARSE_ARENA_SIZE`, `DEFAULT_MAX_PARSE_DEPTH`, `.new`, `#enc`, `#parse`, `#parse_light`, `#pattern`, `#set_pattern`
+- [Naraku::Parser](Naraku/Parser.md): the class itself, `DEFAULT_MAX_INTERVAL_BOUND`, `DEFAULT_MAX_NFA_SIZE`, `DEFAULT_MAX_PARSE_ARENA_SIZE`, `DEFAULT_MAX_PARSE_DEPTH`, `.new`, `#enc`, `#pattern`, `#set_pattern`
 - [Naraku::WarningCode](Naraku/WarningCode.md): the module itself, the constants of `DEFINE_WARNING_CODE` (9 constants)
 
 ## Writing the descriptions
@@ -38,7 +37,8 @@ The descriptions are the comments of the sources, in the form that RDoc
 reads, so that the tools of RDoc read the same comments:
 
 - In Ruby (`lib/`): the comment just before a `def`, an `attr_reader`
-  (for all its names), a constant, a `class` or a `module`.
+  (for all its names), a constant, a `class` or a `module`, with no
+  empty line between them.
 - In C (`ext/naraku/`): the `/* ... */` comment just before the function
   of a method (the one given to `rb_define_method`), before an
   `rb_define_const`, and before the `rb_define_class_under` or the

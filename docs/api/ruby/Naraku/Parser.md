@@ -165,20 +165,35 @@ An attribute, defined in `lib/naraku/parser.rb`.
 ### `#parse`
 
 ```ruby
-parse
+parse -> hash or nil
 ```
 
-(No description.)
+Parses the pattern and resolves the names and the references in it (once).
+Returns the tree as Hashes (`nil` without a tree), and sets
+`@warnings`, the execution settings written at the head of the pattern
+(`@execution_settings`), the limits that the parser keeps (`@limits`), and
+the information of the captures
+(`@num_capture_groups`, `@has_named_captures`, `@capture_entries`,
+`@capture_names_map`). Raises [`Naraku::ParseError`](ParseError.md) on an error of either
+step, with the warnings, the execution settings and the limits read until
+it.
 
 Defined in `ext/naraku/parser.c` (`parser_parse`). Calls [`nk_parser_parse`](../../c/naraku/syntax.md#nk_parser_parse), [`nk_parser_postprocess`](../../c/naraku/syntax.md#nk_parser_postprocess).
 
 ### `#parse_light`
 
 ```ruby
-parse_light(recovers_errors = nil)
+parse_light(recovers_errors = false) -> nil
 ```
 
-(No description.)
+Parses the pattern by the light parser ([`nk_prism_parse_regexp`](../../c/naraku_prism.md#nk_prism_parse_regexp)), with the encoding
+for prism of the same name, in place of `parse` (once): returns `nil`, and
+sets the warnings and the information of the captures as `parse` does
+(without the names, no entries of the captures). Raises
+[`Naraku::ParseError`](ParseError.md) on an error (the first), and `ArgumentError` if the
+encoding has no encoding for prism. With `recovers_errors` true, it reads
+on after the errors that keep the structure, and sets all the errors
+(`[{error:, offset:, length:}, ...]`, also when it raises).
 
 Defined in `ext/naraku/parser.c` (`parser_parse_light`). Calls [`nk_prism_parse_regexp`](../../c/naraku_prism.md#nk_prism_parse_regexp).
 
@@ -222,8 +237,6 @@ An attribute, defined in `lib/naraku/parser.rb`.
 - `DEFAULT_MAX_PARSE_DEPTH`
 - `.new`
 - `#enc`
-- `#parse`
-- `#parse_light`
 - `#pattern`
 - `#set_pattern`
 

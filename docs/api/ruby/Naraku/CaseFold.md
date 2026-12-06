@@ -93,7 +93,7 @@ A member, defined in `lib/naraku.rb`.
 simple?
 ```
 
-(No description.)
+Whether the mode is `:simple`.
 
 Defined in `lib/naraku.rb`.
 
@@ -115,5 +115,4 @@ Defined in `lib/naraku.rb`.
 - `.new`
 - `#locale`
 - `#mode`
-- `#simple?`
 

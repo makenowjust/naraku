@@ -55,7 +55,8 @@ module Generators
       reads, so that the tools of RDoc read the same comments:
 
       - In Ruby (`lib/`): the comment just before a `def`, an `attr_reader`
-        (for all its names), a constant, a `class` or a `module`.
+        (for all its names), a constant, a `class` or a `module`, with no
+        empty line between them.
       - In C (`ext/naraku/`): the `/* ... */` comment just before the function
         of a method (the one given to `rb_define_method`), before an
         `rb_define_const`, and before the `rb_define_class_under` or the
