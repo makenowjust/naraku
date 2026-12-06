@@ -25,7 +25,7 @@ module Naraku
     # that are made, at most `max_states`: `max_nfa_size` of
     # `nk_pattern_limits_t` by the size of a state).
     #
-    # It is translated to C (tools/lib/kikyo/README.md).
+    # It is translated to C (kikyo/README.md).
     class Automaton # :nodoc:
       # @rbs!
       #   # The kind of a state while the automaton is made: those of the NFA

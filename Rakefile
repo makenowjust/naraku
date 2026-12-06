@@ -291,8 +291,8 @@ task :clean do
   sh 'make clean'
 end
 
-desc 'Run the tests in C, the tests in Ruby, the tests of Kagura, the tests of the tools and the tests of the builds'
-task test: %w[test:c test:ruby test:kagura test:tools test:builds]
+desc 'Run the tests in C, the tests in Ruby, the tests of Kagura, the tests of Kikyo, the tests of the tools and the tests of the builds'
+task test: %w[test:c test:ruby test:kagura test:kikyo test:tools test:builds]
 
 namespace :test do
   desc 'Run the tests in C (test/c) built with cc, without Ruby'
@@ -324,6 +324,13 @@ namespace :test do
   desc 'Run the tests of Kagura, the reference implementation (kagura/test), with the CRuby extension'
   task kagura: 'build:ext' do
     run_cruby_tests('build/ext', dir: 'kagura/test', libs: ['kagura/lib'])
+  end
+
+  # Kikyo (kikyo/) translates the compiler from Ruby to C: its tests check the
+  # C of the constructions, and compare the translated compiler with its Ruby.
+  desc 'Run the tests of Kikyo, the translator of the compiler to C (kikyo/test), with the CRuby extension'
+  task kikyo: 'build:ext' do
+    run_cruby_tests('build/ext', dir: 'kikyo/test', libs: ['kikyo/lib'])
   end
 
   desc 'Run the tests of the libraries of the Rake tasks and of the generators (test/tools), without the CRuby extension'

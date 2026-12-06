@@ -29,7 +29,7 @@ module Naraku
     # lookbehind, nor in a subroutine read backward, where the matching moves
     # backward.
     #
-    # It is translated to C (tools/lib/kikyo/README.md).
+    # It is translated to C (kikyo/README.md).
     class FirstBytes # :nodoc:
       # @rbs!
       #   # A set of the bytes and of the end of the string: the bit of each

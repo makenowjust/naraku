@@ -15,7 +15,7 @@ module Naraku
     # with a level, which read the groups at a depth. They are not expanded
     # either if the expansion would add more than `MAX_ADDED_NODES` nodes.
     #
-    # It is translated to C (tools/lib/kikyo/README.md).
+    # It is translated to C (kikyo/README.md).
     class InlinedCalls # :nodoc:
       MAX_ADDED_NODES = 16_384 #: usize
 

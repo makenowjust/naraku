@@ -34,7 +34,7 @@ module Naraku
     # the recursion goes on only while characters are read, and ends.
     #
     # The groups and the directions are told by their keys (`key_of`). It is
-    # translated to C (tools/lib/kikyo/README.md).
+    # translated to C (kikyo/README.md).
     class RecursionAtSamePosition # :nodoc:
       # The reading on a way of the matching: whether it may read nothing
       # (`none`), whether it may read forward (`forward`) and backward

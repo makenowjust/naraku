@@ -5,7 +5,7 @@ module Naraku
     # The rewrites of the tree (`Tree`) that the builder (`Builder`) makes
     # with the optimizations: the nodes that read one character as sets, the
     # lookaheads of a byte, and the repetitions of repetitions. It is
-    # translated to C (tools/lib/kikyo/README.md).
+    # translated to C (kikyo/README.md).
     class TreeRewrites # :nodoc:
       # @rbs!
       #   # A repetition that the builder builds for another: its node, whose

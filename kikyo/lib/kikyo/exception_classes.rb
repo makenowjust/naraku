@@ -6,7 +6,7 @@ require_relative 'types'
 
 module Kikyo
   # The exception classes of the translated files for `Checker` (see
-  # "Exception classes" of tools/lib/kikyo/README.md): `raise Unsupported`, and a
+  # "Exception classes" of kikyo/README.md): `raise Unsupported`, and a
   # method that ends with `rescue Unsupported`.
   module ExceptionClasses
     private

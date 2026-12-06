@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
-require_relative '../test_helper'
-require_relative '../spec_cases'
-require_relative '../../../tools/lib/kikyo/ruby_checks'
-require_relative '../../../rakelib/translated_files'
+require_relative '../../test/ruby/test_helper'
+require_relative '../../test/ruby/spec_cases'
+require_relative '../../test/ruby/pattern_generator'
+require_relative '../../rakelib/translated_files'
+require_relative '../lib/kikyo/ruby_checks'
 
 # Compares the parts of the compiler translated to C (`Naraku::CompilerC`, the
 # C of include/naraku/internal/compiler.h) with their Ruby: the operations of
@@ -21,7 +22,7 @@ require_relative '../../../rakelib/translated_files'
 # locations, and the programs lowered of them.
 #
 # The C checks its assertions (the extension of the tests is built with them),
-# and the Ruby checks the same and more (tools/lib/kikyo/ruby_checks.rb) while
+# and the Ruby checks the same and more (kikyo/lib/kikyo/ruby_checks.rb) while
 # the tests of this class run.
 class TranslatedCompilerTest < Minitest::Test
   def self.run_suite(reporter, options = {})
@@ -474,9 +475,7 @@ class TranslatedCompilerTest < Minitest::Test
       pattern = SpecCases::Inputs.pattern_of(assert) { nil }
       pattern && [pattern.bytes, pattern.encoding, pattern.options]
     end
-    require_relative '../engine/kagura_diff_test'
-    [EngineKaguraDiffTest::PatternGenerator.new(Random.new(3)),
-     EngineKaguraDiffTest::PatternGenerator.new(Random.new(4), strings: true)].each do |generator|
+    [PatternGenerator.new(Random.new(3)), PatternGenerator.new(Random.new(4), strings: true)].each do |generator|
       500.times { patterns << [generator.pattern.b, Naraku::Encoding::UTF_8, {}] }
     end
     random = Random.new(20_261_206)

@@ -70,7 +70,7 @@ mapping tables that the repository does not contain into
 
 ```sh
 bundle exec rake data         # once, before the tests
-bundle exec rake test         # test:c, test:ruby, test:kagura, test:tools and test:builds
+bundle exec rake test         # test:c, test:ruby, test:kagura, test:kikyo, test:tools and test:builds
 ```
 
 - `rake test:c`: the tests in C (`test/c`, with the expected values in
@@ -87,6 +87,9 @@ bundle exec rake test         # test:c, test:ruby, test:kagura, test:tools and t
   plain implementation of the matching in Ruby on the tree of the parser,
   which defines the results of a matching. Its tests run the test cases
   written in the specification (`docs/ja/spec`).
+- `rake test:kikyo`: the tests of Kikyo (`kikyo/`), which translates the
+  compiler from Ruby to C (`kikyo/README.md`): the C of its constructions, and
+  the translated compiler compared with its Ruby, with the CRuby extension.
 - `rake test:tools`: the tests of the libraries of the Rake tasks (`rakelib`, as
   the watchdog of the memory below) and of the generators (`tools/lib`), in
   `test/tools`. They do not load Naraku; some read the UCD in `data/unicode`.

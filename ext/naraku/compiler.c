@@ -1305,7 +1305,7 @@ static VALUE region_kind_to_ruby(const ink_ir_region_kind_t* kind) {
 }
 
 // The parts of the IR as the test reads them in Ruby (`IRReplay#state` of
-// test/ruby/compiler/translated_test.rb).
+// kikyo/test/translated_test.rb).
 static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_ir_t* ir) {
   VALUE blocks = rb_ary_new_capa((long)ir->blocks->len);
   for (size_t i = 0; i < ir->blocks->len; i++) {
@@ -1529,7 +1529,7 @@ static VALUE ir_body(VALUE arg) {
 // `[results, state]` of the calls of the methods of `IR` (each `[name,
 // *args]`, with the writers of its attributes) on a new one: the result of
 // each, and the parts of the IR after them, as `IRReplay#state` of
-// test/ruby/compiler/translated_test.rb has them.
+// kikyo/test/translated_test.rb has them.
 static VALUE compiler_c_s_ir(VALUE self, VALUE calls) {
   call_t call = {.args = {calls}};
   return with_compiler(ir_body, &call);

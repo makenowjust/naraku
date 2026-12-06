@@ -1,5 +1,5 @@
 # The declarations of C for the parts of the compiler of Naraku translated to
-# C (tools/lib/kikyo/README.md): the types of the integers, and the types and
+# C (kikyo/README.md): the types of the integers, and the types and
 # the functions of C that the translated methods use, as Ruby has them.
 
 # The types of the integers of C. In Ruby they are Integer: Kikyo gives them

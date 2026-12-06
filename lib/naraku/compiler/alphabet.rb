@@ -12,7 +12,7 @@ module Naraku
     # the end of the string and, for `\Z`, the newline that ends the string
     # are classes of their own.
     #
-    # It is translated to C (tools/lib/kikyo/README.md).
+    # It is translated to C (kikyo/README.md).
     module Alphabet # :nodoc:
       # @rbs!
       #   # A state of an NFA (`ink_nfa_state_t`): its kind, and the argument

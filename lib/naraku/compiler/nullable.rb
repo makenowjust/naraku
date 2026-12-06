@@ -5,7 +5,7 @@ module Naraku
     # Whether a node may match the empty string, taking every way the
     # matching may go (an assertion, `\K` and `(?~X)` may, and a class whose
     # set has the empty string; a back reference and a call may if the group
-    # may). It is translated to C (tools/lib/kikyo/README.md).
+    # may). It is translated to C (kikyo/README.md).
     class Nullable # :nodoc:
       # @rbs @tree: Tree
       # @rbs @groups: Array[bool]

@@ -21,7 +21,7 @@ module Naraku
     # every path has (the matching after `\z` reads nothing: if it reads, it
     # fails).
     #
-    # It is translated to C (tools/lib/kikyo/README.md).
+    # It is translated to C (kikyo/README.md).
     class Lengths # :nodoc:
       # @rbs!
       #   # The least and the most bytes that a part of a path reads (the most

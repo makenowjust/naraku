@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
-require_relative '../../tools/lib/kikyo/ruby_checks'
+require_relative '../lib/kikyo/ruby_checks'
 
 # The tests of Kikyo, which translates the compiler from Ruby to C
-# (tools/lib/kikyo.rb): the C of each construction of the subset, the errors at the
+# (kikyo/lib/kikyo.rb): the C of each construction of the subset, the errors at the
 # lines of the Ruby out of it, and the checks in Ruby of what the C takes for
 # granted.
 class KikyoTest < Minitest::Test

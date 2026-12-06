@@ -5,7 +5,7 @@ module Naraku
     # Lowers the IR to a program of the virtual machine: lays out the blocks,
     # and assembles their operations and terminators into instructions.
     #
-    # It is translated to C (tools/lib/kikyo/README.md), but the arguments of
+    # It is translated to C (kikyo/README.md), but the arguments of
     # `Naraku::Program.new` that `lower` and `memo` make of its parts, which
     # the C makes the program of (`ink_program_of`).
     class Lowering # :nodoc:

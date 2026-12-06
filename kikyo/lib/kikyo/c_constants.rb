@@ -36,7 +36,7 @@ module Kikyo
           next unless const.is_a?(ExternConstant)
 
           out.line
-          out.comment(["#{const.c} is #{const.value} (tools/lib/kikyo/prelude.rbs)."])
+          out.comment(["#{const.c} is #{const.value} (kikyo/lib/kikyo/prelude.rbs)."])
           out.line("typedef char #{ns.c_prefix}_#{const.name.downcase}_check_t[#{const.c} == #{const.value} ? 1 : -1];")
         end
       end

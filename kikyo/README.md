@@ -1,9 +1,9 @@
 # Kikyo
 
-Kikyo (`tools/lib/kikyo.rb`) translates the compiler of Naraku from Ruby to C. The
-compiler (`lib/naraku/compiler`) is written in Ruby; Kikyo translates parts of
-it to C, and the Ruby stays the source: the C is generated from it and
-committed, as the other generated files.
+Kikyo (`kikyo/lib/kikyo.rb`) translates the compiler of Naraku from Ruby to C.
+The compiler (`lib/naraku/compiler`) is written in Ruby; Kikyo translates
+parts of it to C, and the Ruby stays the source: the C is generated from it
+and committed, as the other generated files.
 
 Kikyo translates the files it is given: `rakelib/translated_files.rb` lists
 them, for the rules of their C (`rakelib/generate.rake`) and for the tests.
@@ -41,6 +41,8 @@ below and the types, and the C is written from the checked representation.
 A construction out of the subset is an error at its line
 (`lib/naraku/compiler/x.rb:12: ...`), never translated otherwise.
 
+The files of Kikyo are in `kikyo/lib/kikyo`:
+
 | File | What it does |
 |------|--------------|
 | `declarations.rb` | Reads the modules, the classes, the constants, the Structs, the methods and their annotations (`Program`). |
@@ -51,10 +53,10 @@ A construction out of the subset is an error at its line
 | `ruby_checks.rb` | The checks in Ruby of the values that the C asserts, and of what it takes for granted, for the tests. |
 | `prelude.rbs` | The types of the integers of C, and the types and the functions of C that the translated methods use. |
 
-The tests are `test/tools/kikyo_test.rb` (the C of the constructions, and the errors),
-`test/ruby/compiler/translated_test.rb` (the C against the Ruby, through
-`Naraku::CompilerC` of `ext/naraku/compiler.c`), `test/c/compiler_sets.c` and
-`test/c/compiler_maps.c`.
+The tests are `kikyo/test/kikyo_test.rb` (the C of the constructions, and the
+errors) and `kikyo/test/translated_test.rb` (the C against the Ruby, through
+`Naraku::CompilerC` of `ext/naraku/compiler.c`), which `rake test:kikyo` runs,
+and `test/c/compiler_sets.c` and `test/c/compiler_maps.c`.
 
 ## Annotations
 

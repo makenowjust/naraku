@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Kikyo translates parts of the compiler (lib/naraku/compiler) from Ruby to
-# C (tools/lib/kikyo/README.md): it reads the Ruby with Prism and the type
+# C (kikyo/README.md): it reads the Ruby with Prism and the type
 # annotations with the rbs gem, checks the methods against the subset and the
 # types, and writes the C.
 

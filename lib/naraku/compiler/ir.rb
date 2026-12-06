@@ -26,7 +26,7 @@ module Naraku
     # terminator of a block is in the region of the block (`region`): the
     # region where it was set.
     #
-    # It is translated to C (tools/lib/kikyo/README.md), but `dump`.
+    # It is translated to C (kikyo/README.md), but `dump`.
     class IR # :nodoc:
       # @rbs!
       #   # The assertions of the position (`Assert`).

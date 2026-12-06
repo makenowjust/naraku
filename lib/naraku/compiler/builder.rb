@@ -4,7 +4,7 @@ module Naraku
   class Compiler
     # Makes the IR of a tree (`Tree`) for an encoding: the settings of each
     # node applied, the names resolved, and the nodes that read one character
-    # made sets of characters. It is translated to C (tools/lib/kikyo/README.md).
+    # made sets of characters. It is translated to C (kikyo/README.md).
     #
     # The build takes the tasks on a stack (`@tasks`) in turn: a task builds
     # a node, or does a step before or after the nodes in it, so that the

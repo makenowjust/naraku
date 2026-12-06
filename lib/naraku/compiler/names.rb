@@ -7,7 +7,7 @@ module Naraku
     # the compiler resolves them by the charset of the place, in the encoding
     # it compiles for (`Naraku::Encoding#lookup_prop_name` and
     # `#lookup_char_name`), and gives their errors at the names. It is
-    # translated to C (tools/lib/kikyo/README.md).
+    # translated to C (kikyo/README.md).
     class Names # :nodoc:
       # @rbs @enc: Encoding
 

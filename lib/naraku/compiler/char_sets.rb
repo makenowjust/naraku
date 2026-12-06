@@ -6,7 +6,7 @@ module Naraku
     # types, properties, character classes), as code ranges
     # (`CodeRanges`) in the encoding the pattern is compiled for. It reads
     # the nodes and the expressions of the classes of the tree (`Tree`), and
-    # is translated to C (tools/lib/kikyo/README.md).
+    # is translated to C (kikyo/README.md).
     class CharSets # :nodoc:
       # @rbs!
       #   # A property of characters and the charset of a mode: the key of

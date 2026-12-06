@@ -268,7 +268,7 @@ static nk_error_t ink_case_folds_simple_classes_of(
   if (err != NK_SUCCESS) {
     return err;
   }
-  // The C has no `map` (tools/lib/kikyo/README.md).
+  // The C has no `map` (kikyo/README.md).
   ink_encoding_fold_class_array_t* fold_classes;
   err = ink_case_folds_fold_classes(
     compiler,

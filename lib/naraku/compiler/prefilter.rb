@@ -47,7 +47,7 @@ module Naraku
     # which are truncated. The values and their ratios are compared exactly,
     # so that the Ruby and the C choose the same prefilter.
     #
-    # It is translated to C (tools/lib/kikyo/README.md). The class that reads the
+    # It is translated to C (kikyo/README.md). The class that reads the
     # paths is `Reader`: a class `Prefilter` would have the names of C of the
     # prefilter of the engine (`ink_prefilter_t`).
     module Prefilter # :nodoc:

@@ -65,7 +65,7 @@ module GeneratedRules
     ]
     encodings = ['tools/lib/encodings.rb']
     # Kikyo, and the files that it translates (rakelib/translated_files.rb).
-    kikyo = ruby_files('tools/lib/kikyo.rb', 'tools/lib/kikyo/*.{rb,rbs}')
+    kikyo = ruby_files('kikyo/lib/kikyo.rb', 'kikyo/lib/kikyo/*.{rb,rbs}')
     translated = CompilerTranslation::FILES
     charsets = 'rakelib/generators/charsets.rb'
     g = Generators
@@ -128,7 +128,7 @@ module GeneratedRules
       generated_source('src/engine', 'insns.h') => {
         generator: g::EngineInsnsHeader.method(:generate), args: [], inputs: ['tools/lib/engine_insns.rb']
       },
-      # The parts of the compiler translated from Ruby to C by Kikyo (tools/lib/kikyo.rb):
+      # The parts of the compiler translated from Ruby to C by Kikyo (kikyo/lib/kikyo.rb):
       # the header, and a source for each translated file.
       CompilerTranslation::HEADER => {
         generator: g::CompilerC.method(:header), args: [translated, CompilerTranslation::HEADER], inputs: [*kikyo, *translated], group: 'compiler'

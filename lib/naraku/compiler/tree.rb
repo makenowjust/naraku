@@ -3,7 +3,7 @@
 module Naraku
   class Compiler
     # The tree of the parser (`Naraku::Parser#parse`), flattened for the parts
-    # of the compiler translated to C (tools/lib/kikyo/README.md): its nodes in
+    # of the compiler translated to C (kikyo/README.md): its nodes in
     # pre-order, walked by their indices. The children of a node follow it,
     # each after the descendants of the one before, up to `subtree_end`: the
     # child of a quantifier, a group or a lookaround, the two branches of a

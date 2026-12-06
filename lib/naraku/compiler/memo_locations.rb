@@ -181,7 +181,7 @@ module Naraku
     # groups (where a group was entered counts as one more, and so does the
     # nearest end of a shortest match).
     #
-    # It is translated to C (tools/lib/kikyo/README.md).
+    # It is translated to C (kikyo/README.md).
     class MemoLocations # :nodoc:
       # @rbs!
       #   # A dependency (`ink_memo_dep_t`): its kind, the index of its

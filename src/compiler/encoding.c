@@ -1,6 +1,6 @@
 // The functions of the encoding that the translated parts of the compiler call
-// (`Naraku::Encoding` and `Naraku::CaseFold` of tools/lib/kikyo/prelude.rbs): the
-// values of the C API as the enums, the scheme, the characters of bytes and
+// (`Naraku::Encoding` and `Naraku::CaseFold` of kikyo/lib/kikyo/prelude.rbs):
+// the values of the C API as the enums, the scheme, the characters of bytes and
 // the bytes of a code, the case folding of naraku/encoding.h, and the lookups
 // of the names of a pattern of naraku/internal/syntax.h, with the results in
 // arrays in the arena of the compiler, as the methods of the Ruby give them.

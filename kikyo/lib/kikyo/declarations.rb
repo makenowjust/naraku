@@ -237,7 +237,7 @@ module Kikyo
     ROOT = %w[Naraku Compiler].freeze
 
     PRELUDE = File.expand_path('prelude.rbs', __dir__)
-    PRELUDE_FILE = PreludeFile.new(path: 'tools/lib/kikyo/prelude.rbs')
+    PRELUDE_FILE = PreludeFile.new(path: 'kikyo/lib/kikyo/prelude.rbs')
 
     # Whether `module_function` and `private` are in effect in the body of a
     # module or a class.

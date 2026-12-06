@@ -20,7 +20,7 @@ module Naraku
     # of the complement.
     #
     # The set is made from the parts of its expression, which `Reader` reads
-    # from the tree; both are translated to C (tools/lib/kikyo/README.md).
+    # from the tree; both are translated to C (kikyo/README.md).
     class ClassSet # :nodoc:
       # @rbs!
       #   # The kinds of the nodes of an expression: the items made sets
