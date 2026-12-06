@@ -893,6 +893,164 @@ class ParserTest < Minitest::Test
 
   # ========================================================================
   #
+  # Line continuations:
+  #
+  # ========================================================================
+
+  # `\` followed by a newline (`\n` or `\r\n`) is dropped, as if it were not
+  # written.
+  def test_line_continuation_is_dropped
+    assert_equal 'ab', parse("a\\\nb")[:buf]
+    assert_equal 'ab', parse("a\\\r\nb")[:buf]
+    assert_equal 'ab', parse("a\\\n\\\r\n\\\nb")[:buf]
+    # At the end of the pattern.
+    result = parse("a\\\n")
+    assert_equal [:literal, 'a', 0, 1], result.values_at(:type, :buf, :span_offset, :span_length)
+    assert_equal [:concat, []], parse("\\\r\n").values_at(:type, :children)
+    # A line continuation after `\\`.
+    assert_equal 'a\\b', parse("a\\\\\\\nb")[:buf]
+  end
+
+  # The second `\` of `\\` begins no line continuation: the newline stays.
+  def test_escaped_backslash_followed_by_newline_is_not_a_line_continuation
+    assert_equal "a\\\nb", parse("a\\\\\nb")[:buf]
+    assert_equal [:union, '\\', "\n"], class_sexp(parse("[\\\\\n]"))
+    assert_equal 'ab', parse("a#c\\\\\nb", is_extended_mode: true)[:buf]
+    assert_equal 'ab', parse("a(?#c\\\\\n)b")[:buf]
+  end
+
+  # `\` followed by `\r` alone is `\r`, as before.
+  def test_backslash_followed_by_lone_carriage_return
+    assert_equal "a\rb", parse("a\\\rb")[:buf]
+    assert_equal "\r", parse("\\\r")[:buf]
+    assert_equal "\r", class_sexp(parse("[\\\r]"))
+  end
+
+  # A line continuation in a name is dropped; the span of the name is the name
+  # as written, with it.
+  def test_line_continuation_in_names
+    result = parse("(?<a\\\nb>x)")
+    assert_equal ['ab', 3, 4], result.values_at(:name, :name_offset, :name_length)
+    result = parse("(?'a\\\r\nb'x)")
+    assert_equal ['ab', 3, 5], result.values_at(:name, :name_offset, :name_length)
+    _, back_ref = parse("(?<ab>x)\\k<a\\\nb>")[:children]
+    assert_equal [:back_ref, 'ab', [1]], back_ref.values_at(:type, :name, :resolved_capture_nums)
+    _, back_ref = parse("(?<ab>x)\\k'a\\\nb'")[:children]
+    assert_equal [:back_ref, 'ab', [1]], back_ref.values_at(:type, :name, :resolved_capture_nums)
+    _, back_ref = parse("(x)\\k<\\\n1>")[:children]
+    assert_equal [:back_ref, 1], back_ref.values_at(:type, :capture_num)
+    _, back_ref = parse("(?<ab>x)\\k<ab+\\\n0>")[:children]
+    assert_equal [:back_ref, 'ab', true, 0], back_ref.values_at(:type, :name, :has_depth, :depth)
+    _, back_ref = parse("(?<ab>x)\\k<a\\\nb-1>")[:children]
+    assert_equal [:back_ref, 'ab', true, -1], back_ref.values_at(:type, :name, :has_depth, :depth)
+    _, call = parse("(?<n>x)\\g<\\\nn>")[:children]
+    assert_equal [:call, 'n', 1], call.values_at(:type, :name, :resolved_capture_num)
+    call, = parse("\\g<+\\\n1>(x)")[:children]
+    assert_equal [:call, 1], call.values_at(:type, :capture_num)
+    _, conditional = parse("(?<ab>x)(?(<a\\\nb>)y|z)")[:children]
+    assert_equal [:conditional, 'ab', [1]], conditional.values_at(:type, :name, :resolved_capture_nums)
+    _, conditional = parse("(?<ab>x)(?('a\\\nb')y|z)")[:children]
+    assert_equal [:conditional, 'ab', [1]], conditional.values_at(:type, :name, :resolved_capture_nums)
+    _, conditional = parse("(x)(?(\\\n1)y|z)")[:children]
+    assert_equal [:conditional, 1], conditional.values_at(:type, :capture_num)
+    result = parse("\\p{L\\\nu}")
+    assert_equal ['Lu', true, 3, 4], result.values_at(:name, :is_positive, :name_offset, :name_length)
+    result = parse("\\p{\\\n^Lu}")
+    assert_equal ['Lu', false, 6, 2], result.values_at(:name, :is_positive, :name_offset, :name_length)
+    result = parse("\\N{LATIN SMALL\\\n LETTER A}", character_names: true)
+    assert_equal ['LATIN SMALL LETTER A', 3, 22], result.values_at(:name, :name_offset, :name_length)
+    expr = parse("[\\N{LATIN SMALL LETTER A}-\\N{LATIN SMALL\\\n LETTER Z}]", character_names: true)[:expr]
+    assert_equal [:range, 'LATIN SMALL LETTER Z', 29, 22], expr.values_at(:type, :end_name, :end_name_offset, :end_name_length)
+    assert_equal [:posix_class, :alpha, true], class_sexp(parse("[[:al\\\npha:]]"))
+    # A number after a line continuation is not a name of a group.
+    assert_parse_error("(?<\\\n1>x)", 'invalid group name', offset: 3, length: 3)
+  end
+
+  # A line continuation in the middle of a quantifier, a group's head, a
+  # switch or an escape is dropped.
+  def test_line_continuation_in_constructs
+    result = parse("a{2,\\\n3}")
+    assert_equal [:quantifier, 2, 3, 0, 8], result.values_at(:type, :min, :max, :span_offset, :span_length)
+    assert_equal [:quantifier, 0, 3], parse("a{\\\n,3}").values_at(:type, :min, :max)
+    assert_equal %i[quantifier reluctant], parse("a*\\\n?").values_at(:type, :quantifier_type)
+    result = parse("(?i\\\nm:a)")
+    assert_equal [:group, true], [result[:type], result[:child][:is_ignore_case]]
+    assert_equal :group, parse("(?\\\n:a)")[:type]
+    assert_equal :group, parse("(\\\n?:a)")[:type]
+    assert_equal :positive_lookbehind, parse("(?<\\\n=a)")[:assertion_type]
+    assert_equal 'ab', parse("a(?\\\n#c)b")[:buf]
+    assert_equal Naraku::CaseFold.new(mode: :simple), case_fold_of("(*case_fold\\\n=simple)a")
+    assert_parse_error("(*strict\\\n_escapes)\\i", 'unknown escape sequence', offset: 19, length: 2)
+    assert_parse_error("(\\\n*strict_escapes)\\i", 'unknown escape sequence', offset: 19, length: 2)
+    assert_equal 'a', parse("\\u{61\\\n}")[:buf]
+    assert_equal 'ab', parse("\\u{61 \\\n62}")[:buf]
+    assert_equal 'a', parse("\\u00\\\n61")[:buf]
+    assert_equal 'A', parse("\\x{4\\\n1}")[:buf]
+    assert_equal 'A', parse("\\x4\\\n1")[:buf]
+    assert_equal "\n", parse("\\0\\\n12")[:buf]
+    assert_equal [:char_prop, 'Lu'], parse("\\p\\\n{Lu}").values_at(:type, :name)
+    _, back_ref = parse("(?<ab>x)\\k\\\n<ab>")[:children]
+    assert_equal [:back_ref, 'ab'], back_ref.values_at(:type, :name)
+    # Also right after the letter of an escape, which is read as if the line
+    # continuation were not there.
+    assert_equal 'A', parse("\\x\\\n41")[:buf]
+    assert_equal "\x01", parse("\\c\\\nA")[:buf]
+    assert_equal 'aA', parse("(?<a\\x\\\n41>x)")[:name]
+  end
+
+  def test_line_continuation_in_char_classes
+    assert_equal [:range, 'a', 'c'], class_sexp(parse("[a\\\n-c]"))
+    assert_equal [:intersection, 'a', 'b'], class_sexp(parse("[a&\\\n&b]"))
+    assert_equal [:complement, 'a'], class_sexp(parse("[\\\n^a]"))
+    assert_equal 'a', class_sexp(parse("[a\\\r\n]"))
+    assert_equal [:string, 'a', 'b'], class_sexp(parse("(*string_escapes)[\\q\\\n{ab}]"))
+    assert_equal [:string, 'a', 'b'], class_sexp(parse("(*string_escapes)[\\q{a\\\r\nb}]"))
+  end
+
+  # A comment goes on after a line continuation (`(?#...)`, and `#` under `x`
+  # up to a newline, which takes in what follows).
+  def test_line_continuation_in_comments
+    assert_equal 'ab', parse("a(?#c\\\n)b")[:buf]
+    assert_equal 'a', parse("a#c\\\nb", is_extended_mode: true)[:buf]
+    assert_equal 'ab', parse("a#c\\\nd\nb", is_extended_mode: true)[:buf]
+    assert_equal 'a', parse("a#c\\\r\nb", is_extended_mode: true)[:buf]
+  end
+
+  # A token does not take in a line continuation after it, also where it looks
+  # ahead (e.g., for `?` after `*`).
+  def test_line_continuation_spans
+    quantifier, literal = parse("a*\\\nb")[:children]
+    assert_equal [[0, 2], [4, 1]], spans_of(quantifier, literal)
+    quantifier, = parse("a{2}\\\nb")[:children]
+    assert_equal [0, 4], quantifier.values_at(:span_offset, :span_length)
+    back_ref, = parse("\\1\\\na(x)")[:children]
+    assert_equal [0, 2], back_ref.values_at(:span_offset, :span_length)
+    warnings = collect_parse_warnings("\\k\\\na").map { it.slice(:message, :offset, :length) }
+    assert_equal [{ message: 'unknown escape sequence', offset: 0, length: 2 }], warnings
+    assert_parse_error("*\\\n", 'nothing to repeat', offset: 0, length: 1)
+    assert_parse_error("(?i\\\nz)", 'undefined group option', offset: 5, length: 1)
+  end
+
+  # In Shift_JIS, a byte 0x5C after the first byte of a character is not `\`:
+  # the newline after it stays.
+  def test_line_continuation_in_shift_jis
+    sjis = Naraku::Encoding::SHIFT_JIS
+    so = 'ソ'.encode('Shift_JIS').b
+    assert_equal "\x83\x5C".b, so
+    assert_equal "#{so}\nb".b, parse("#{so}\nb".b, encoding: sjis)[:buf].b
+    assert_equal "#{so}b".b, parse("#{so}\\\nb".b, encoding: sjis)[:buf].b
+    assert_equal "#{so}\n".b, parse("(?<#{so}\n>x)".b, encoding: sjis)[:name].b
+  end
+
+  def test_line_continuation_in_utf16le
+    utf16 = Naraku::Encoding::UTF_16LE
+    ab = 'ab'.encode('UTF-16LE').b
+    assert_equal ab, parse("a\\\nb".encode('UTF-16LE').b, encoding: utf16)[:buf].b
+    assert_equal ab, parse("(?<a\\\r\nb>x)".encode('UTF-16LE').b, encoding: utf16)[:name].b
+  end
+
+  # ========================================================================
+  #
   # Unicode properties:
   #
   # ========================================================================

@@ -52,6 +52,7 @@ nk_error_t ink_parser_init(
   out_parser->code_escape_brace_bytes_end = NULL;
   out_parser->code_escape_max_digits = 0;
   out_parser->code_escape_is_unicode = false;
+  out_parser->line_continuations_bytes = NULL;
   out_parser->num_capture_groups = 0;
   out_parser->parse_depth = 0;
   out_parser->lookaround_depth = 0;
