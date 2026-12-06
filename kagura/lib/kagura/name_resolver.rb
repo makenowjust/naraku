@@ -45,7 +45,7 @@ module Kagura
     # string_prop]`.
     def prop(written, place)
       names(written) do
-        Names.prop(@enc, place.charset_mode, written.name, string_escapes: place.string_escapes, class_sets: place.class_sets)
+        Names.prop(@enc, place.charset_mode, written.name, string_escapes: place.string_escapes?, class_sets: place.class_sets?)
       end
     end
 
@@ -53,11 +53,11 @@ module Kagura
     def resolve_prop(node)
       kind, number = prop(node, node)
       fields = {
-        span_offset: node.span_offset, span_length: node.span_length, ignore_case: node.ignore_case,
-        case_fold: node.case_fold, charset_mode: node.charset_mode, is_positive: node.is_positive
+        span_offset: node.span_offset, span_length: node.span_length, ignore_case?: node.ignore_case?,
+        case_fold: node.case_fold, charset_mode: node.charset_mode, positive?: node.positive?
       }
       if kind == :char
-        Resolved::CharProp.new(**fields, class_sets: node.class_sets, char_prop: number)
+        Resolved::CharProp.new(**fields, class_sets?: node.class_sets?, char_prop: number)
       else
         Resolved::StringProp.new(**fields, string_prop: number)
       end
@@ -66,7 +66,7 @@ module Kagura
     # An item of `\p{...}` of the class `place`.
     def resolve_prop_item(expr, place)
       kind, number = prop(expr, place)
-      fields = { span_offset: expr.span_offset, span_length: expr.span_length, is_positive: expr.is_positive }
+      fields = { span_offset: expr.span_offset, span_length: expr.span_length, positive?: expr.positive? }
       kind == :char ? Resolved::CharPropItem.new(**fields, char_prop: number) : Resolved::StringPropItem.new(**fields, string_prop: number)
     end
 
@@ -74,14 +74,14 @@ module Kagura
       _, codes = char_name(node, node)
       Naraku::Node::Literal.new(
         span_offset: node.span_offset, span_length: node.span_length, buf: codes.map { @enc.encode(it) }.join.b,
-        ignore_case: node.ignore_case, case_fold: node.case_fold, charset_mode: node.charset_mode
+        ignore_case?: node.ignore_case?, case_fold: node.case_fold, charset_mode: node.charset_mode
       )
     end
 
     # The characters of `\N{...}` (`written`) at the place `place`: `[:char,
     # [code]]` or `[:sequence, codes]`.
     def char_name(written, place)
-      names(written) { Names.char_name(@enc, place.charset_mode, written.name, string_escapes: place.string_escapes) }
+      names(written) { Names.char_name(@enc, place.charset_mode, written.name, string_escapes: place.string_escapes?) }
     end
 
     # An expression of the class `place`.
@@ -114,7 +114,7 @@ module Kagura
     # An end of a range given by a name: one character (a named character
     # sequence is a string, which is not an end of a range).
     def range_end(name, span, place)
-      kind, codes = names_at(span) { Names.char_name(@enc, place.charset_mode, name, string_escapes: place.string_escapes) }
+      kind, codes = names_at(span) { Names.char_name(@enc, place.charset_mode, name, string_escapes: place.string_escapes?) }
       raise PatternError.new(Naraku::ErrorCode::INVALID_CHAR_CLASS_RANGE, *span) unless kind == :char
 
       codes[0]
@@ -135,7 +135,7 @@ module Kagura
     end
 
     def same_settings?(a, b)
-      a.ignore_case == b.ignore_case && a.case_fold == b.case_fold && a.charset_mode == b.charset_mode
+      a.ignore_case? == b.ignore_case? && a.case_fold == b.case_fold && a.charset_mode == b.charset_mode
     end
 
     # Runs a lookup of `Names` for the escape `written`, with the span of its

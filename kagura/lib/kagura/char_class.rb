@@ -37,7 +37,7 @@ module Kagura
       @sets = sets
       @mode = node.charset_mode
       @case_fold = node.case_fold
-      @ignore_case = node.ignore_case && node.type != :char_type
+      @ignore_case = node.ignore_case? && node.type != :char_type
       @complement, @expr = outermost(node)
       check_complements(node.expr) if node.type == :char_class
     end
@@ -64,7 +64,7 @@ module Kagura
         # The node is read as the item of a class of its type.
         [false, node]
       when :char_prop
-        [!node.is_positive, node.with(is_positive: true)]
+        [!node.positive?, node.with(positive?: true)]
       when :char_class
         expr = node.expr
         expr.type == :complement ? [true, expr.child] : [false, expr]
@@ -118,17 +118,17 @@ module Kagura
       when :code then code == expr.code
       when :range then code.between?(expr.begin_code, expr.end_code)
       when :char_type
-        return false if !ascii_items && expr.is_ascii_only
+        return false if !ascii_items && expr.ascii_only?
 
-        @sets.char_type?(code, expr.char_type, expr.is_ascii_only, expr.is_positive, @mode)
+        @sets.char_type?(code, expr.char_type, expr.ascii_only?, expr.positive?, @mode)
       when :posix_class
-        return false if !ascii_items && (expr.is_ascii_only || expr.posix_class == :ascii)
+        return false if !ascii_items && (expr.ascii_only? || expr.posix_class == :ascii)
 
-        @sets.posix_class?(code, expr.posix_class, expr.is_ascii_only, expr.is_positive, @mode)
+        @sets.posix_class?(code, expr.posix_class, expr.ascii_only?, expr.positive?, @mode)
       when :char_prop
         return false if !ascii_items && expr.char_prop == CharSets::ASCII
 
-        @sets.has?(code, expr.char_prop, @mode) == expr.is_positive
+        @sets.has?(code, expr.char_prop, @mode) == expr.positive?
       when :string then false
       when :union then expr.children.any? { member?(it, code, ascii_items:) }
       when :intersection then expr.children.all? { member?(it, code, ascii_items:) }

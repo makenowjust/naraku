@@ -27,7 +27,7 @@ module Kagura
 
       case node.type
       when :string_prop then node_sets[node] = ClassSet.new(node, sets)
-      when :char_prop, :char_class then node_sets[node] = (node.class_sets ? ClassSet : CharClass).new(node, sets)
+      when :char_prop, :char_class then node_sets[node] = (node.class_sets? ? ClassSet : CharClass).new(node, sets)
       when :char_type then node_sets[node] = CharClass.new(node, sets)
       end
       node.child_nodes.each { build_node_sets(it, sets, node_sets) }
@@ -39,7 +39,7 @@ module Kagura
     def self.class_set?(node)
       case node.type
       when :string_prop then true
-      when :char_prop, :char_class then node.class_sets
+      when :char_prop, :char_class then node.class_sets?
       else false
       end
     end

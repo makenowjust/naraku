@@ -24,7 +24,7 @@ module Kagura
       @sets = sets
       @mode = node.charset_mode
       @case_fold = node.case_fold
-      @ignore_case = node.ignore_case
+      @ignore_case = node.ignore_case?
       @expr = expression(node)
       @string_keys = {}
       check_complements(@expr)
@@ -52,8 +52,8 @@ module Kagura
       when :char_class then node.expr
       when :string_prop, :char_prop
         # The node is read as the item of a class of its type.
-        item = node.with(is_positive: true)
-        node.is_positive ? item : complement_of(item, node)
+        item = node.with(positive?: true)
+        node.positive? ? item : complement_of(item, node)
       end
     end
 
@@ -85,7 +85,7 @@ module Kagura
     # A negated item: `\W`, `[:^alpha:]`, `\P{...}` (also of a property of
     # strings).
     def negated_item?(expr)
-      %i[char_type posix_class char_prop string_prop].include?(expr.type) && !expr.is_positive
+      %i[char_type posix_class char_prop string_prop].include?(expr.type) && !expr.positive?
     end
 
     # The complement of `child`, written at the span of `written`.
@@ -98,7 +98,7 @@ module Kagura
     # case folding of a character of it, as `ss` of `ß`), or the empty
     # string, is an error of the pattern.
     def check_complements(expr)
-      return check_complements(complement_of(expr.with(is_positive: true), expr)) if negated_item?(expr)
+      return check_complements(complement_of(expr.with(positive?: true), expr)) if negated_item?(expr)
 
       case expr.type
       when :complement
@@ -129,20 +129,20 @@ module Kagura
     def member?(expr, k, single:)
       # A negated item (`\W`, `[:^alpha:]`, `\P{...}`) is the complement of
       # the positive one.
-      return member?(complement_of(expr.with(is_positive: true), expr), k, single:) if negated_item?(expr)
+      return member?(complement_of(expr.with(positive?: true), expr), k, single:) if negated_item?(expr)
 
       case expr.type
       when :code then k == key([expr.code])
       when :range then chars_of(k).any? { it.between?(expr.begin_code, expr.end_code) }
       when :char_type
         chars_of(k).any? do |c|
-          @sets.char_type?(c, expr.char_type, expr.is_ascii_only, expr.is_positive, @mode)
+          @sets.char_type?(c, expr.char_type, expr.ascii_only?, expr.positive?, @mode)
         end
       when :posix_class
         chars_of(k).any? do |c|
-          @sets.posix_class?(c, expr.posix_class, expr.is_ascii_only, expr.is_positive, @mode)
+          @sets.posix_class?(c, expr.posix_class, expr.ascii_only?, expr.positive?, @mode)
         end
-      when :char_prop then chars_of(k).any? { @sets.has?(it, expr.char_prop, @mode) == expr.is_positive }
+      when :char_prop then chars_of(k).any? { @sets.has?(it, expr.char_prop, @mode) == expr.positive? }
       when :string then k == key(expr.codes)
       when :string_prop
         (@string_keys[expr.string_prop] ||= prop_strings(expr.string_prop).to_h { [key(it), true] }).key?(k)

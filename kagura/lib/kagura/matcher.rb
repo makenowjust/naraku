@@ -116,7 +116,7 @@ module Kagura
     # literal. A match ends at a boundary of characters.
     def each_literal(node, state, dir)
       codes = pattern_codes(node.buf)
-      if node.ignore_case
+      if node.ignore_case?
         target = codes.flat_map { @sets.fold(it, node.case_fold, mode(node)) }
         pos = read_folded(state, target, state.pos, dir, node.case_fold, mode(node))
       else
@@ -174,7 +174,7 @@ module Kagura
     def each_dot(node, state, dir)
       char = char_at(state, state.pos, dir)
       return if char.nil?
-      return if char[0] == NEWLINE && !node.allows_newline
+      return if char[0] == NEWLINE && !node.allows_newline?
 
       yield state.with(pos: char[1])
     end
@@ -262,7 +262,7 @@ module Kagura
     # characters whose case foldings, joined, are `target`; otherwise the
     # characters `target`. The position after it, or `nil`.
     def read_sequence(node, state, target, pos, dir)
-      return read_codes(state, target, pos, dir) unless node.ignore_case
+      return read_codes(state, target, pos, dir) unless node.ignore_case?
 
       read_folded(state, target, pos, dir, node.case_fold, mode(node))
     end
@@ -288,7 +288,7 @@ module Kagura
     # any), from the largest number.
     def referred_values(node, state)
       values = node.resolved_capture_nums.sort.reverse.map do |num|
-        node.has_depth ? state.level_capture(state.depth + node.depth, num) : state.capture(num)
+        node.has_depth? ? state.level_capture(state.depth + node.depth, num) : state.capture(num)
       end
       values.compact
     end
@@ -306,7 +306,7 @@ module Kagura
       codes = state.char_codes(value[0], value[1])
       return if codes.any?(&:nil?)
 
-      if node.ignore_case
+      if node.ignore_case?
         target = codes.flat_map { @sets.fold(it, node.case_fold, mode(node)) }
         read_folded(state, target, state.pos, dir, node.case_fold, mode(node))
       else
@@ -422,12 +422,12 @@ module Kagura
 
     def word_after?(node, state, pos)
       code = code_at(state, pos, :forward)
-      @sets.char_type?(code, :word, node.is_ascii_only, true, mode(node))
+      @sets.char_type?(code, :word, node.ascii_only?, true, mode(node))
     end
 
     def word_before?(node, state, pos)
       code = code_at(state, pos, :backward)
-      @sets.char_type?(code, :word, node.is_ascii_only, true, mode(node))
+      @sets.char_type?(code, :word, node.ascii_only?, true, mode(node))
     end
 
     # A lookaround is atomic: it takes the first way its contents match. A

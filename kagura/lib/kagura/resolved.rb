@@ -10,7 +10,7 @@ module Kagura
     # `\p{...}` of a property of characters out of a class: the node of the
     # parser, with the number of the property (`char_prop`) in the place of
     # its name.
-    CharProp = Data.define(:span_offset, :span_length, :ignore_case, :case_fold, :charset_mode, :class_sets, :is_positive, :char_prop) do
+    CharProp = Data.define(:span_offset, :span_length, :ignore_case?, :case_fold, :charset_mode, :class_sets?, :positive?, :char_prop) do
       def type = :char_prop
 
       def child_nodes = []
@@ -18,7 +18,7 @@ module Kagura
 
     # `\p{...}` of a property of strings out of a class, with the number of
     # the property (`string_prop`).
-    StringProp = Data.define(:span_offset, :span_length, :ignore_case, :case_fold, :charset_mode, :is_positive, :string_prop) do
+    StringProp = Data.define(:span_offset, :span_length, :ignore_case?, :case_fold, :charset_mode, :positive?, :string_prop) do
       def type = :string_prop
 
       def child_nodes = []
@@ -26,13 +26,13 @@ module Kagura
 
     # `\p{...}` of a property of characters in a class, with the number of
     # the property.
-    CharPropItem = Data.define(:span_offset, :span_length, :is_positive, :char_prop) do
+    CharPropItem = Data.define(:span_offset, :span_length, :positive?, :char_prop) do
       def type = :char_prop
     end
 
     # `\p{...}` of a property of strings in a class, with the number of the
     # property.
-    StringPropItem = Data.define(:span_offset, :span_length, :is_positive, :string_prop) do
+    StringPropItem = Data.define(:span_offset, :span_length, :positive?, :string_prop) do
       def type = :string_prop
     end
 
