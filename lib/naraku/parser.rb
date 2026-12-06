@@ -56,7 +56,7 @@ module Naraku
           max_nfa_size_limit,
         ]
       )
-      parser.set_pattern(enc, pattern)
+      parser.send(:set_pattern, enc, pattern)
       parser
     end
 
@@ -91,6 +91,10 @@ module Naraku
     # structure of the pattern.
     attr_reader :errors
 
+    private
+
+    # Sets the encoding and the pattern, and empties the results of parsing
+    # (for `Parser.new`).
     def set_pattern(enc, pattern)
       @enc = enc
       @pattern = pattern

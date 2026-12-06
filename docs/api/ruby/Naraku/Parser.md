@@ -207,16 +207,6 @@ pattern
 
 An attribute, defined in `lib/naraku/parser.rb`.
 
-### `#set_pattern`
-
-```ruby
-set_pattern(enc, pattern)
-```
-
-(No description.)
-
-Defined in `lib/naraku/parser.rb`.
-
 ### `#warnings`
 
 ```ruby
@@ -238,5 +228,4 @@ An attribute, defined in `lib/naraku/parser.rb`.
 - `.new`
 - `#enc`
 - `#pattern`
-- `#set_pattern`
 

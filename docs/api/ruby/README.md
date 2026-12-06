@@ -17,7 +17,7 @@ with `_`, the private ones, and the ones with `:nodoc:`.
 | [Naraku::Error](Naraku/Error.md) | 0 | 0 | 1 | 1 |
 | [Naraku::ErrorCode](Naraku/ErrorCode.md) | 91 | 0 | 0 | 0 |
 | [Naraku::ParseError](Naraku/ParseError.md) | 0 | 1 | 3 | 5 |
-| [Naraku::Parser](Naraku/Parser.md) | 4 | 1 | 13 | 9 |
+| [Naraku::Parser](Naraku/Parser.md) | 4 | 1 | 12 | 8 |
 | [Naraku::WarningCode](Naraku/WarningCode.md) | 9 | 0 | 0 | 0 |
 
 ## Without a description
@@ -28,7 +28,7 @@ with `_`, the private ones, and the ones with `:nodoc:`.
 - [Naraku::Encoding::HeadCache](Naraku/Encoding/HeadCache.md): the class itself, `.new`, `#filled_to`
 - [Naraku::Error](Naraku/Error.md): the class itself
 - [Naraku::ParseError](Naraku/ParseError.md): the class itself, `.new`, `#length`, `#offset`, `#parser`
-- [Naraku::Parser](Naraku/Parser.md): the class itself, `DEFAULT_MAX_INTERVAL_BOUND`, `DEFAULT_MAX_NFA_SIZE`, `DEFAULT_MAX_PARSE_ARENA_SIZE`, `DEFAULT_MAX_PARSE_DEPTH`, `.new`, `#enc`, `#pattern`, `#set_pattern`
+- [Naraku::Parser](Naraku/Parser.md): the class itself, `DEFAULT_MAX_INTERVAL_BOUND`, `DEFAULT_MAX_NFA_SIZE`, `DEFAULT_MAX_PARSE_ARENA_SIZE`, `DEFAULT_MAX_PARSE_DEPTH`, `.new`, `#enc`, `#pattern`
 
 ## Writing the descriptions
 
