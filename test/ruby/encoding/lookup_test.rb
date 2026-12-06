@@ -4,7 +4,8 @@ require_relative '../test_helper'
 
 # The lookups of the names of the properties and of the characters, the kinds
 # and the strings of the properties of strings, the characters that begin a
-# constant name, and the grapheme clusters, as `Naraku::Encoding` gives them.
+# constant name, the grapheme clusters, and whether an encoding has an encoding
+# for prism, as `Naraku::Encoding` gives them.
 # For the methods that only bind a function of C (the start of a constant name,
 # the kinds of the properties of strings, the questions about the grapheme
 # clusters), the tests check that the arguments and the results pass through;
@@ -130,5 +131,26 @@ class EncodingLookupTest < Minitest::Test
     assert_raises(ArgumentError) { UTF_8.grapheme_boundary?(text, 8) }
     assert_raises(ArgumentError) { UTF_8.grapheme_boundary?(text, -1) }
     assert_raises(ArgumentError) { UTF_8.grapheme_prev_boundary(text, 8) }
+  end
+
+  # UTF-16 and UTF-32 have no encoding for prism.
+  def test_has_prism_encoding
+    assert UTF_8.has_prism_encoding?
+    assert SHIFT_JIS.has_prism_encoding?
+    refute Naraku::Encoding::UTF_16LE.has_prism_encoding?
+    refute Naraku::Encoding::UTF_32BE.has_prism_encoding?
+  end
+
+  # The encodings that have an encoding for prism are those whose
+  # `nk_prism_encoding_NAME` include/naraku/prism_encodings.h declares (NAME
+  # is the name of the constant in lowercase).
+  def test_prism_encodings_are_the_declared_ones
+    header = File.read(File.expand_path('../../../include/naraku/prism_encodings.h', __dir__))
+    declared = header.scan(/\bnk_prism_encoding_(\w+);/).flatten
+    names = Naraku::Encoding.constants.select do |name|
+      encoding = Naraku::Encoding.const_get(name)
+      encoding.is_a?(Naraku::Encoding) && encoding.has_prism_encoding?
+    end
+    assert_equal declared.sort, names.map { it.to_s.downcase }.sort
   end
 end
