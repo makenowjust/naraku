@@ -22,7 +22,7 @@
 #define UNICODE_SPECIAL_LENGTH(code) ((code) >> UNICODE_SPECIAL_LENGTH_SHIFT)
 #define UNICODE_SPECIAL_CODE(code) ((code) & UNICODE_SPECIAL_CODE_MASK)
 
-#include "generated/char_prop_range_unicode.gen.h"
+#include "generated/char_prop_range_unicode.h"
 
 struct unicode_fold_item {
   uint32_t from_code;
@@ -91,8 +91,8 @@ struct unicode_conditional_case_map {
   uint32_t upper[NK_MAX_CASE_MAP_LEN];
 };
 
-#include "../generated/case_info_unicode.gen.h"
-#include "generated/case_map_unicode.gen.h"
+#include "../generated/case_info_unicode.h"
+#include "generated/case_map_unicode.h"
 
 #undef F
 #undef FF

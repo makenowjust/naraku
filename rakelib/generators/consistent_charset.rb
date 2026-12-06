@@ -66,7 +66,7 @@ module Generators
     # not characters of the text.
     APPLE_TRANSCODING_HINTS = 0xF860..0xF87F
 
-    # The tables of the consistent charset NAME (`charset_NAME_consistent.gen.c`).
+    # The tables of the consistent charset NAME (`charset_NAME_consistent.c`).
     def self.generate(out, version, name, symbol, scheme) = new(version, name, symbol, scheme).write(out)
 
     # The code of the index `index` of the linear area (as `linear_code` of src/encoding/charset/mapped.c).

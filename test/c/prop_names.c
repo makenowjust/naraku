@@ -1,7 +1,7 @@
 /**
  * The lookup of the names of the properties (`nk_prop_lookup` and
  * `nk_prop_name_lookup`), against the table they use
- * (src/encoding/generated/name2prop.gen.h):
+ * (src/encoding/generated/name2prop.h):
  *
  * - Every name of the table is found, with its property, also written with
  *   other cases and with `_`, `-` and white space (U+0009..U+000D, U+0020)
@@ -23,7 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../src/encoding/generated/name2prop.gen.h"
+#include "../../src/encoding/generated/name2prop.h"
 
 typedef struct {
   const char* name;

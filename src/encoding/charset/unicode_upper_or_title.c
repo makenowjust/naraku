@@ -6,7 +6,7 @@
 
 #include <naraku/internal/charset.h>
 
-#include "generated/upper_or_title_unicode.gen.h"
+#include "generated/upper_or_title_unicode.h"
 
 #define UNICODE_OLDER_VERSION_COUNT (sizeof(UNICODE_OLDER_VERSIONS) / sizeof(UNICODE_OLDER_VERSIONS[0]))
 #define UNICODE_UPPER_OR_TITLE_DIFF_COUNT \

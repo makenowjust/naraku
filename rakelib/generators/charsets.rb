@@ -88,14 +88,14 @@ module Generators
 
     module_function
 
-    # The compat charset NAME (`charset_NAME.gen.c`).
+    # The compat charset NAME (`charset_NAME.c`).
     def compat_charset(out, version, name, symbol, scheme) = CompatTables.new(version, name, symbol, scheme).write_charset(out)
 
-    # The case mapping of strings of the compat charset NAME (`case_maps_NAME.gen.c`).
+    # The case mapping of strings of the compat charset NAME (`case_maps_NAME.c`).
     def compat_case_maps(out, version, name, symbol, scheme) = CompatTables.new(version, name, symbol, scheme).write_case_maps(out)
 
     # The copy for prism of the set of the codes that begin a constant name of
-    # the compat charset NAME (`constant_start_NAME.gen.c`).
+    # the compat charset NAME (`constant_start_NAME.c`).
     def prism_constant_start(out, version, name, symbol, scheme)
       CompatTables.new(version, name, symbol, scheme).write_prism_constant_start(out)
     end

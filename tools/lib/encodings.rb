@@ -3,7 +3,7 @@
 # The charsets and the encodings of Naraku: the tables that the generators
 # (rakelib/generate.rake) generate the sources from.
 #
-# Each encoding is a source of its own (`src/encoding/generated/encoding_NAME.gen.c`),
+# Each encoding is a source of its own (`src/encoding/generated/encoding_NAME.c`),
 # and so is each of its charsets and its case mapping of strings
 # (`src/encoding/charset/generated/`), so that a host can build each encoding
 # apart from the others (e.g. in a library loaded on demand) and a static link
@@ -325,8 +325,10 @@ ENCODINGS = {
 # The path of the generated file `file` (e.g. `charset_ascii.c`) of the
 # directory `dir` (e.g. `src/encoding/charset`), in its subdirectory
 # `generated`: every generated file of src/ is named by it (the rules of
-# rakelib/generate.rake, the sources below, and the lists of sources.mk).
-def generated_source(dir, file) = "#{dir}/generated/#{file.sub(/(?=\.[ch]\z)/, '.gen')}"
+# rakelib/generate.rake, the sources below, and the lists of sources.mk and
+# prism_sources.mk). The directory alone tells a generated source from a
+# written one (the Makefile does not format the files of `generated`).
+def generated_source(dir, file) = "#{dir}/generated/#{file}"
 
 # The source that defines a charset (`ink_charset_NAME`) or the case mapping of
 # strings of a compat charset (`ink_charset_NAME_case_maps`), or nil for the

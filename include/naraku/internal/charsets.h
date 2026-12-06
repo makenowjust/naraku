@@ -7,7 +7,7 @@
 #ifndef NARAKU_INTERNAL_CHARSETS_H
 #define NARAKU_INTERNAL_CHARSETS_H
 
-// The compat charsets (`charset_NAME.gen.c`).
+// The compat charsets (`charset_NAME.c`).
 NARAKU_SHARED_DATA const ink_charset_t ink_charset_ascii;
 NARAKU_SHARED_DATA const ink_charset_t ink_charset_iso_8859_1_compat;
 NARAKU_SHARED_DATA const ink_charset_t ink_charset_shift_jis_compat;
@@ -50,7 +50,7 @@ NARAKU_SHARED_DATA const ink_charset_t ink_charset_windows_1256_compat;
 NARAKU_SHARED_DATA const ink_charset_t ink_charset_windows_1257_compat;
 NARAKU_SHARED_DATA const ink_charset_t ink_charset_windows_874_compat;
 
-// The case mapping of strings of the compat charsets (`case_maps_NAME.gen.c`).
+// The case mapping of strings of the compat charsets (`case_maps_NAME.c`).
 NARAKU_SHARED_DATA const ink_case_map_table_t ink_charset_ascii_case_maps;
 NARAKU_SHARED_DATA const ink_case_map_table_t ink_charset_iso_8859_1_compat_case_maps;
 NARAKU_SHARED_DATA const ink_case_map_table_t ink_charset_shift_jis_compat_case_maps;
@@ -93,7 +93,7 @@ NARAKU_SHARED_DATA const ink_case_map_table_t ink_charset_windows_1256_compat_ca
 NARAKU_SHARED_DATA const ink_case_map_table_t ink_charset_windows_1257_compat_case_maps;
 NARAKU_SHARED_DATA const ink_case_map_table_t ink_charset_windows_874_compat_case_maps;
 
-// The consistent charsets (`charset_NAME_consistent.gen.c`).
+// The consistent charsets (`charset_NAME_consistent.c`).
 NARAKU_SHARED_DATA const ink_charset_t ink_charset_iso_8859_1_consistent;
 NARAKU_SHARED_DATA const ink_charset_t ink_charset_shift_jis_consistent;
 NARAKU_SHARED_DATA const ink_charset_t ink_charset_euc_jp_consistent;

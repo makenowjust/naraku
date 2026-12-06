@@ -21,47 +21,47 @@ NARAKU_PRISM_BUILD_SOURCES = \
 	src/encoding/charset/unicode_upper_or_title.c \
 	src/prism/prism.c \
 	src/prism/others.c \
-	src/prism/generated/constant_start_ascii.gen.c \
-	src/prism/generated/constant_start_iso_8859_1_compat.gen.c \
-	src/prism/generated/constant_start_shift_jis_compat.gen.c \
-	src/prism/generated/constant_start_euc_jp_compat.gen.c \
-	src/prism/generated/constant_start_windows_31j_compat.gen.c \
-	src/prism/generated/constant_start_euc_kr_compat.gen.c \
-	src/prism/generated/constant_start_cp949_compat.gen.c \
-	src/prism/generated/constant_start_gb2312_compat.gen.c \
-	src/prism/generated/constant_start_gb12345_compat.gen.c \
-	src/prism/generated/constant_start_gbk_compat.gen.c \
-	src/prism/generated/constant_start_gb18030_compat.gen.c \
-	src/prism/generated/constant_start_iso_8859_2_compat.gen.c \
-	src/prism/generated/constant_start_iso_8859_3_compat.gen.c \
-	src/prism/generated/constant_start_iso_8859_4_compat.gen.c \
-	src/prism/generated/constant_start_iso_8859_5_compat.gen.c \
-	src/prism/generated/constant_start_iso_8859_6_compat.gen.c \
-	src/prism/generated/constant_start_iso_8859_7_compat.gen.c \
-	src/prism/generated/constant_start_iso_8859_8_compat.gen.c \
-	src/prism/generated/constant_start_iso_8859_9_compat.gen.c \
-	src/prism/generated/constant_start_iso_8859_10_compat.gen.c \
-	src/prism/generated/constant_start_iso_8859_11_compat.gen.c \
-	src/prism/generated/constant_start_iso_8859_13_compat.gen.c \
-	src/prism/generated/constant_start_iso_8859_14_compat.gen.c \
-	src/prism/generated/constant_start_iso_8859_15_compat.gen.c \
-	src/prism/generated/constant_start_iso_8859_16_compat.gen.c \
-	src/prism/generated/constant_start_windows_1250_compat.gen.c \
-	src/prism/generated/constant_start_windows_1251_compat.gen.c \
-	src/prism/generated/constant_start_windows_1252_compat.gen.c \
-	src/prism/generated/constant_start_windows_1253_compat.gen.c \
-	src/prism/generated/constant_start_windows_1254_compat.gen.c \
-	src/prism/generated/constant_start_windows_1255_compat.gen.c \
-	src/prism/generated/constant_start_windows_1256_compat.gen.c \
-	src/prism/generated/constant_start_windows_1257_compat.gen.c \
-	src/prism/generated/constant_start_windows_874_compat.gen.c \
-	src/prism/generated/constant_start_koi8_r_compat.gen.c \
-	src/prism/generated/constant_start_koi8_u_compat.gen.c \
-	src/prism/generated/constant_start_emacs_mule_compat.gen.c \
-	src/prism/generated/constant_start_big5_compat.gen.c \
-	src/prism/generated/constant_start_big5_hkscs_compat.gen.c \
-	src/prism/generated/constant_start_big5_uao_compat.gen.c \
-	src/prism/generated/constant_start_euc_tw_compat.gen.c \
+	src/prism/generated/constant_start_ascii.c \
+	src/prism/generated/constant_start_iso_8859_1_compat.c \
+	src/prism/generated/constant_start_shift_jis_compat.c \
+	src/prism/generated/constant_start_euc_jp_compat.c \
+	src/prism/generated/constant_start_windows_31j_compat.c \
+	src/prism/generated/constant_start_euc_kr_compat.c \
+	src/prism/generated/constant_start_cp949_compat.c \
+	src/prism/generated/constant_start_gb2312_compat.c \
+	src/prism/generated/constant_start_gb12345_compat.c \
+	src/prism/generated/constant_start_gbk_compat.c \
+	src/prism/generated/constant_start_gb18030_compat.c \
+	src/prism/generated/constant_start_iso_8859_2_compat.c \
+	src/prism/generated/constant_start_iso_8859_3_compat.c \
+	src/prism/generated/constant_start_iso_8859_4_compat.c \
+	src/prism/generated/constant_start_iso_8859_5_compat.c \
+	src/prism/generated/constant_start_iso_8859_6_compat.c \
+	src/prism/generated/constant_start_iso_8859_7_compat.c \
+	src/prism/generated/constant_start_iso_8859_8_compat.c \
+	src/prism/generated/constant_start_iso_8859_9_compat.c \
+	src/prism/generated/constant_start_iso_8859_10_compat.c \
+	src/prism/generated/constant_start_iso_8859_11_compat.c \
+	src/prism/generated/constant_start_iso_8859_13_compat.c \
+	src/prism/generated/constant_start_iso_8859_14_compat.c \
+	src/prism/generated/constant_start_iso_8859_15_compat.c \
+	src/prism/generated/constant_start_iso_8859_16_compat.c \
+	src/prism/generated/constant_start_windows_1250_compat.c \
+	src/prism/generated/constant_start_windows_1251_compat.c \
+	src/prism/generated/constant_start_windows_1252_compat.c \
+	src/prism/generated/constant_start_windows_1253_compat.c \
+	src/prism/generated/constant_start_windows_1254_compat.c \
+	src/prism/generated/constant_start_windows_1255_compat.c \
+	src/prism/generated/constant_start_windows_1256_compat.c \
+	src/prism/generated/constant_start_windows_1257_compat.c \
+	src/prism/generated/constant_start_windows_874_compat.c \
+	src/prism/generated/constant_start_koi8_r_compat.c \
+	src/prism/generated/constant_start_koi8_u_compat.c \
+	src/prism/generated/constant_start_emacs_mule_compat.c \
+	src/prism/generated/constant_start_big5_compat.c \
+	src/prism/generated/constant_start_big5_hkscs_compat.c \
+	src/prism/generated/constant_start_big5_uao_compat.c \
+	src/prism/generated/constant_start_euc_tw_compat.c \
 	src/prism/regexp.c \
 	src/prism/error.c \
 	src/syntax/parse_light.c \
@@ -78,9 +78,9 @@ NARAKU_PRISM_MINIMAL_BUILD_SOURCES = \
 	src/encoding/charset/constant_start.c \
 	src/encoding/charset/unicode_upper_or_title.c \
 	src/prism/prism.c \
-	src/prism/generated/constant_start_ascii.gen.c \
-	src/prism/generated/constant_start_euc_jp_compat.gen.c \
-	src/prism/generated/constant_start_windows_31j_compat.gen.c \
+	src/prism/generated/constant_start_ascii.c \
+	src/prism/generated/constant_start_euc_jp_compat.c \
+	src/prism/generated/constant_start_windows_31j_compat.c \
 	src/prism/regexp.c \
 	src/prism/error.c \
 	src/syntax/parse_light.c \

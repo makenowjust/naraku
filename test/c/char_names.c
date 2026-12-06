@@ -1,6 +1,6 @@
 /**
  * The lookup of the names of the characters (`nk_encoding_char_name_lookup`),
- * against the table it uses (src/encoding/generated/char_names_unicode.gen.h;
+ * against the table it uses (src/encoding/generated/char_names_unicode.h;
  * every name of the UCD is checked by test/cases/char_names_ucd.txt):
  *
  * - Every name of the table, written loosely (other cases, `_` and white
@@ -28,7 +28,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../src/encoding/generated/char_names_unicode.gen.h"
+#include "../../src/encoding/generated/char_names_unicode.h"
 
 #define NAME_MAX 160
 

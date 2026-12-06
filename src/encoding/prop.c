@@ -4,7 +4,7 @@
 
 #include <string.h>  // for memcmp
 
-#include "generated/name2prop.gen.h"
+#include "generated/name2prop.h"
 
 // The name is looked up in the table of rakelib/generators/unicode_tables.rb
 // (the names of the properties of characters and of strings): it is

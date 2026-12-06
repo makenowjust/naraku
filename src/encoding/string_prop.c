@@ -3,7 +3,7 @@
 
 #include <string.h>  // for memcpy
 
-#include "generated/string_props_unicode.gen.h"
+#include "generated/string_props_unicode.h"
 
 // ============================================================================
 //

@@ -3,7 +3,7 @@
 #include <stdint.h>  // for SIZE_MAX
 #include <string.h>  // for memcpy, memcmp
 
-#include "generated/normalization_unicode.gen.h"
+#include "generated/normalization_unicode.h"
 
 // ============================================================================
 //

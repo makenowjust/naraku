@@ -19,7 +19,7 @@ module Generators
     module_function
 
     # The definition of `nk_encoding_NAME`, a source of its own
-    # (`encoding_NAME.gen.c`).
+    # (`encoding_NAME.c`).
     def encoding(out, name)
       ruby_name, scheme, = ENCODINGS.fetch(name)
       source = encoding_source(name)
@@ -205,7 +205,7 @@ module Generators
     # lists of their names (include/naraku/prism_encodings.h), and their
     # definitions, which point to the copies of the sets of the codes that begin
     # a constant name of their compat charsets
-    # (src/prism/generated/constant_start_*.gen.c): those of prism's minimal
+    # (src/prism/generated/constant_start_*.c): those of prism's minimal
     # build (compiled by src/prism/prism.c) and the others (compiled by
     # src/prism/others.c), and the lists of the sources that prism compiles.
 
@@ -257,7 +257,7 @@ module Generators
         end
 
       out.puts "// #{NOTICE}"
-      # The copies of the sets (src/prism/generated/constant_start_*.gen.c).
+      # The copies of the sets (src/prism/generated/constant_start_*.c).
       charsets = names.map { PRISM_ENCODINGS[it][1] }.uniq - ['ink_charset_unicode']
       out.puts
       charsets.each { out.puts "extern const ink_constant_start_set_t #{prism_constant_start(it)};" }

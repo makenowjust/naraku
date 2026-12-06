@@ -2,9 +2,9 @@
 // build (generated from tools/lib/encodings.rb by
 // rakelib/generators/encodings.rb), which point to the copies of the
 // sets of the codes that begin a constant name of their compat charsets
-// (src/prism/generated/constant_start_*.gen.c).
+// (src/prism/generated/constant_start_*.c).
 
 #include <naraku/internal/charset.h>
 #include <naraku_prism.h>
 
-#include "generated/prism_encodings_others.gen.h"
+#include "generated/prism_encodings_others.h"

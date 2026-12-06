@@ -5231,7 +5231,7 @@ const int32_t INK_UNICODE_CASE_SIMPLE_DELTAS[256] = {
 // the simple mapping (INK_UNICODE_CASE_SIMPLE_DELTAS), the third stage of a
 // three-stage table (INK_UNICODE_CASE_INFO_STAGE1 and
 // INK_UNICODE_CASE_INFO_STAGE2). Shared with src/encoding/encoding.c through
-// case_info_unicode.gen.h.
+// case_info_unicode.h.
 const struct ink_unicode_case_info INK_UNICODE_CASE_INFOS[] = {
   {0x0000, 8, 0},
   {0x0000, 8, 0},

@@ -6,7 +6,7 @@ require_relative '../../tools/lib/unicode/name_hash'
 
 module Generators
   # The generator of the table of the names of the characters
-  # (src/encoding/generated/char_names_unicode.gen.h) for the lookup of a
+  # (src/encoding/generated/char_names_unicode.h) for the lookup of a
   # character or a named character sequence by its name
   # (src/encoding/char_name.c).
   #

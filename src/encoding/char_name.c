@@ -3,7 +3,7 @@
 
 #include <string.h>  // for memcmp, memcpy, memset, strlen
 
-#include "generated/char_names_unicode.gen.h"
+#include "generated/char_names_unicode.h"
 
 // ============================================================================
 //

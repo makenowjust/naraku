@@ -3,7 +3,7 @@
 #include <stdint.h>  // for SIZE_MAX
 #include <string.h>  // for memchr
 
-#include "generated/grapheme_unicode.gen.h"
+#include "generated/grapheme_unicode.h"
 
 // ============================================================================
 //
