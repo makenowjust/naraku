@@ -801,7 +801,7 @@ module Naraku
     # (`NK_MAX_FOLD_LEN`), `[code]` for a code without case folding. A
     # folding to several codes is used only when all of them are in the
     # charset.
-    def fold(code, case_fold = CaseFold::DEFAULT, mode: :compat)
+    def fold(code, case_fold: CaseFold::DEFAULT, mode: :compat)
       case_fold = case_fold.to_ext
       C.encoding_fold(@c_encoding, MODES.fetch(mode), case_fold, code)
     end
@@ -812,7 +812,7 @@ module Naraku
     # a code and the number of the codes at the head of `codes` that it folds
     # to. With `exact: true`, only the codes that fold to all of `codes`
     # (`nk_encoding_unfold_exact`).
-    def unfold(codes, case_fold = CaseFold::DEFAULT, mode: :compat, exact: false)
+    def unfold(codes, case_fold: CaseFold::DEFAULT, mode: :compat, exact: false)
       case_fold = case_fold.to_ext
       mode = MODES.fetch(mode)
       # The items of any charset fit in `MAX_UNFOLD_ITEMS`.
@@ -828,7 +828,7 @@ module Naraku
     # charset of `mode` (`nk_encoding_fold_classes`): an Array of
     # `Naraku::Encoding::FoldClass`, each the codes that fold to the same
     # codes.
-    def fold_classes(case_fold = CaseFold::DEFAULT, mode: :compat)
+    def fold_classes(case_fold: CaseFold::DEFAULT, mode: :compat)
       case_fold = case_fold.to_ext
       mode = MODES.fetch(mode)
       raise Error.from_code(C::ERR_INVALID_CASE_FOLD) unless C.case_fold_valid(case_fold)

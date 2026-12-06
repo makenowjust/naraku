@@ -2039,10 +2039,10 @@ class ParserTest < Minitest::Test
     simple = Naraku::CaseFold.new(mode: :simple)
     simple_lithuanian = Naraku::CaseFold.new(mode: :simple, locale: :lithuanian)
     lithuanian = Naraku::CaseFold.new(locale: :lithuanian)
-    assert_equal utf8.fold(0x49, simple), utf8.fold(0x49, simple_lithuanian)
-    assert_equal utf8.unfold([0x69], simple), utf8.unfold([0x69], simple_lithuanian)
-    assert_equal utf8.fold(0x49), utf8.fold(0x49, lithuanian)
-    assert_equal utf8.unfold([0x69]), utf8.unfold([0x69], lithuanian)
+    assert_equal utf8.fold(0x49, case_fold: simple), utf8.fold(0x49, case_fold: simple_lithuanian)
+    assert_equal utf8.unfold([0x69], case_fold: simple), utf8.unfold([0x69], case_fold: simple_lithuanian)
+    assert_equal utf8.fold(0x49), utf8.fold(0x49, case_fold: lithuanian)
+    assert_equal utf8.unfold([0x69]), utf8.unfold([0x69], case_fold: lithuanian)
   end
 
   # A name of `\p{...}` is looked up (after parsing) by the charset of its

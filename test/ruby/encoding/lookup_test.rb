@@ -54,6 +54,35 @@ class EncodingLookupTest < Minitest::Test
     refute_predicate UTF_8, :compat_jis_script_names?
   end
 
+  # The case folding is `case_fold:`, the default one by default: the full
+  # folds of `fold`, the codes of `unfold` and the classes of `fold_classes`.
+  def test_case_fold_of_folds
+    simple = Naraku::CaseFold.new(mode: :simple)
+    turkic = Naraku::CaseFold.new(locale: :turkic)
+    assert_equal [0x73, 0x73], UTF_8.fold(0xDF)
+    assert_equal [0x73, 0x73], UTF_8.fold(0xDF, case_fold: Naraku::CaseFold::DEFAULT)
+    assert_equal [0xDF], UTF_8.fold(0xDF, case_fold: simple)
+    assert_equal [0x131], UTF_8.fold(0x49, case_fold: turkic)
+
+    item = Naraku::Encoding::UnfoldItem
+    assert_includes UTF_8.unfold([0x73, 0x73]), item.new(folded_len: 2, code: 0xDF)
+    refute_includes UTF_8.unfold([0x73, 0x73], case_fold: simple), item.new(folded_len: 2, code: 0xDF)
+    assert_equal [0xDF, 0x1E9E], UTF_8.unfold([0x73, 0x73], exact: true).map(&:code).first(2)
+    assert_empty UTF_8.unfold([0x73, 0x73], case_fold: simple, exact: true)
+
+    fold_class = Naraku::Encoding::FoldClass
+    ascii = Naraku::Encoding::US_ASCII
+    assert_equal fold_class.new(folded: [0x61], codes: [0x41]), ascii.fold_classes.first
+    assert_equal ascii.fold_classes, ascii.fold_classes(case_fold: simple)
+    assert_includes UTF_8.fold_classes.map(&:folded), [0x73, 0x73]
+    refute_includes UTF_8.fold_classes(case_fold: simple).map(&:folded), [0x73, 0x73]
+
+    # The case folding is not a positional argument.
+    assert_raises(ArgumentError) { UTF_8.fold(0xDF, simple) }
+    assert_raises(ArgumentError) { UTF_8.unfold([0x73], simple) }
+    assert_raises(ArgumentError) { UTF_8.fold_classes(simple) }
+  end
+
   def test_starts_constant
     assert UTF_8.starts_constant?(0x41)
     refute UTF_8.starts_constant?(0x61)

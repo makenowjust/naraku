@@ -414,7 +414,7 @@ Defined in `lib/naraku/encoding.rb`.
 ### `#fold`
 
 ```ruby
-fold(code, case_fold = CaseFold::DEFAULT, mode: :compat)
+fold(code, case_fold: CaseFold::DEFAULT, mode: :compat)
 ```
 
 The case folding of the code `code` by `case_fold` (a [`Naraku::CaseFold`](CaseFold.md))
@@ -428,7 +428,7 @@ Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_fold`](../../c/naraku/e
 ### `#fold_classes`
 
 ```ruby
-fold_classes(case_fold = CaseFold::DEFAULT, mode: :compat)
+fold_classes(case_fold: CaseFold::DEFAULT, mode: :compat)
 ```
 
 The classes of case folding by `case_fold` (a [`Naraku::CaseFold`](CaseFold.md)) in the
@@ -806,7 +806,7 @@ Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_string_prop_strings_cac
 ### `#unfold`
 
 ```ruby
-unfold(codes, case_fold = CaseFold::DEFAULT, mode: :compat, exact: false)
+unfold(codes, case_fold: CaseFold::DEFAULT, mode: :compat, exact: false)
 ```
 
 The codes that fold, by `case_fold` (a [`Naraku::CaseFold`](CaseFold.md)) in the charset
