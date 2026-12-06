@@ -841,6 +841,100 @@ class ParserTest < Minitest::Test
     assert_parse_error('\xED\xA0\x80', 'invalid escaped byte sequence', offset: 0, length: 12)
   end
 
+  WIDE_ENCODINGS = { Naraku::Encoding::UTF_16LE => 'UTF-16LE', Naraku::Encoding::UTF_32LE => 'UTF-32LE' }.freeze
+
+  # The escapes of the control characters and of the other characters (e.g.,
+  # `\\`) are characters, not bytes: in UTF-16LE, `\n` is U+000A (0A 00), not
+  # a byte 0x0A that needs one more.
+  def test_control_escapes_are_characters_in_wide_encodings
+    escapes = {
+      '\a' => "\a", '\t' => "\t", '\n' => "\n", '\v' => "\v", '\f' => "\f", '\r' => "\r", '\e' => "\e",
+      '\\\\' => '\\', '\.' => '.', '\-' => '-'
+    }
+    WIDE_ENCODINGS.each do |encoding, name|
+      escapes.each do |pattern, char|
+        result = parse(pattern.encode(name).b, encoding:)
+        assert_equal [:literal, char.encode(name).b], [result[:type], result[:buf].b], "#{pattern} in #{name}"
+      end
+
+      # In a class, also as the ends of a range, and in a string disjunction.
+      assert_equal "\n", class_sexp(parse('[\n]'.encode(name).b, encoding:))
+      assert_equal "\b", class_sexp(parse('[\b]'.encode(name).b, encoding:))
+      assert_equal [:range, "\t", "\r"], class_sexp(parse('[\t-\r]'.encode(name).b, encoding:))
+      assert_equal [:string, "\n", "\t"],
+                   class_sexp(parse('(*string_escapes)[\q{\n\t}]'.encode(name).b, encoding:))
+
+      # In a name.
+      result = parse('(?<a\tb>x)\k<a\tb>'.encode(name).b, encoding:)
+      assert_equal "a\tb".encode(name).b, result[:children][0][:name].b
+      assert_equal [1], result[:children][1][:resolved_capture_nums]
+      assert_equal 'a-b'.encode(name).b, parse('\p{a\-b}'.encode(name).b, encoding:)[:name].b
+    end
+  end
+
+  # As the `X` of `\cX`, `\C-X` and `\M-X`, the escapes of the control
+  # characters and of `\` are bytes, which begin a run of bytes.
+  def test_control_escapes_after_meta_and_control_are_bytes
+    { '\M-\n' => 0x8A, '\c\\\\' => 0x1C, '\C-\t' => 0x09, '\M-\C-\e' => 0x9B }.each do |pattern, byte|
+      result = parse(pattern, encoding: Naraku::Encoding::ASCII_8BIT)
+      assert_equal [:literal, [byte]], [result[:type], result[:buf].bytes], pattern
+    end
+
+    utf16 = Naraku::Encoding::UTF_16LE
+    assert_equal "\u008A\u001C".encode('UTF-16LE').b,
+                 parse('\M-\n\x00\c\\\\\x00'.encode('UTF-16LE').b, encoding: utf16)[:buf].b
+    assert_parse_error('\M-\n'.encode('UTF-16LE').b, 'incomplete escaped byte sequence',
+                       offset: 0, length: 10, encoding: utf16)
+  end
+
+  # A run of escapes of bytes ends at an escape of a character: an incomplete
+  # character before it is an error.
+  def test_control_escape_ends_run_of_byte_escapes
+    assert_equal "あ\n", parse('\xE3\x81\x82\n')[:buf]
+    assert_parse_error('\xE3\x81\n', 'incomplete escaped byte sequence', offset: 0, length: 8)
+    assert_parse_error('\xE3\\\\', 'incomplete escaped byte sequence', offset: 0, length: 4)
+    assert_parse_error('\xE3\x{81}', 'incomplete escaped byte sequence', offset: 0, length: 4)
+
+    utf16 = Naraku::Encoding::UTF_16LE
+    assert_equal "A\n".encode('UTF-16LE').b, parse('\x41\x00\n'.encode('UTF-16LE').b, encoding: utf16)[:buf].b
+    assert_parse_error('\x41\n'.encode('UTF-16LE').b, 'incomplete escaped byte sequence',
+                       offset: 0, length: 8, encoding: utf16)
+    assert_parse_error('[\x41\n]'.encode('UTF-16LE').b, 'incomplete escaped byte sequence',
+                       offset: 2, length: 8, encoding: utf16)
+  end
+
+  # `\\` is not a byte either: in Windows-31J, it is not the second byte 0x5C
+  # of `表` (0x95 0x5C).
+  def test_escaped_backslash_ends_run_of_byte_escapes
+    w31j = Naraku::Encoding::WINDOWS_31J
+    assert_equal '表'.encode('Windows-31J').b, parse('\x95\x5C'.b, encoding: w31j)[:buf].b
+    assert_parse_error('\x95\\\\'.b, 'incomplete escaped byte sequence', offset: 0, length: 4, encoding: w31j)
+  end
+
+  # Outside a class, the digits after `\` that are a back reference alone
+  # (`\1`..`\9`, and a larger number when as many groups are before it) are a
+  # back reference also after an escape of a byte, which ends the run there;
+  # the others are an octal escape.
+  def test_back_reference_ends_run_of_byte_escapes
+    utf16 = Naraku::Encoding::UTF_16LE
+    to_utf16 = ->(s) { s.encode('UTF-16LE').b }
+    assert_parse_error(to_utf16['(a)\x41\1'], 'incomplete escaped byte sequence',
+                       offset: 6, length: 8, encoding: utf16)
+    assert_parse_error(to_utf16['\x41\1'], 'incomplete escaped byte sequence', offset: 0, length: 8, encoding: utf16)
+    assert_parse_error(to_utf16["#{'(a)' * 12}\\x41\\12"], 'incomplete escaped byte sequence',
+                       offset: 72, length: 8, encoding: utf16)
+    assert_parse_error('(a)\xE3\1', 'incomplete escaped byte sequence', offset: 3, length: 4)
+    # Not a back reference: an octal escape (41 0A, 41 41).
+    assert_equal 0x0A41.chr(Encoding::UTF_16LE).b,
+                 parse(to_utf16["#{'(a)' * 11}\\x41\\12"], encoding: utf16)[:children].last[:buf].b
+    assert_equal 0x4141.chr(Encoding::UTF_16LE).b, parse(to_utf16['\x41\101'], encoding: utf16)[:buf].b
+
+    # In a class and in a name, the digits are an octal escape (41 01).
+    assert_equal 0x0141.chr(Encoding::UTF_8), class_sexp(parse(to_utf16['(a)[\x41\1]'], encoding: utf16)[:children][1])
+    assert_equal to_utf16['a'] + 0x0141.chr(Encoding::UTF_16LE).b,
+                 parse(to_utf16['(?<a\x41\1>x)'], encoding: utf16)[:name].b
+  end
+
   UNKNOWN_ESCAPES = {
     '\\p' => [0, 2], '\\pL' => [0, 2], '\\P' => [0, 2], '\\k' => [0, 2], '\\ka' => [0, 2], '\\g' => [0, 2],
     '\\ga' => [0, 2], '\\i' => [0, 2], '\\N' => [0, 2], '\\O' => [0, 2], '\\o{101}' => [0, 2], '\\Q' => [0, 2],
@@ -3343,6 +3437,9 @@ class ParserTest < Minitest::Test
                  light_errors('\\xZ\\c\\M-\\M-a\\400|*')
     assert_equal [['incomplete escaped byte sequence', '\\xE3\\x81'], ['nothing to repeat', '*']],
                  light_errors('\\xE3\\x81|*')
+    # The escape that ends a run is read after it.
+    assert_equal [['incomplete escaped byte sequence', '\\xE3'], ['code point is out of range', 'FFFFFFFF']],
+                 light_errors('\\xE3\\x{FFFFFFFF}')
     # Not an end of a range to check.
     assert_equal [['code point is out of range', '110000'], ['nothing to repeat', '*']], light_errors('[\\x{110000}-a]|*')
     # Any code of 32 bits is a code, checked.
