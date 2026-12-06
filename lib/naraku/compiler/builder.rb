@@ -519,7 +519,7 @@ module Naraku
       #
       #: (usize i) -> usize
       def fold_of(i)
-        mode, locale = @tree.nodes[i].case_fold.to_ext
+        mode, locale = @tree.nodes[i].case_fold.to_ext_values
         @ir.fold([mode_of(i), mode, locale])
       end
 

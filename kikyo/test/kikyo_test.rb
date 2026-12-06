@@ -894,11 +894,11 @@ class KikyoTest < Minitest::Test
     _, c = translate(<<~RUBY)
       #: (CaseFold case_fold, i32 depth) -> u32
       def mode_of(case_fold, depth)
-        mode, = case_fold.to_ext
+        mode, = case_fold.to_ext_values
         depth.negative? ? 0 : mode
       end
     RUBY
-    assert_includes c, "ink_case_fold_ext_t ext = ink_case_fold_to_ext(case_fold);\n"
+    assert_includes c, "ink_case_fold_ext_t ext = ink_case_fold_to_ext_values(case_fold);\n"
     assert_includes c, "return depth < 0 ? 0 : mode;\n"
   end
 

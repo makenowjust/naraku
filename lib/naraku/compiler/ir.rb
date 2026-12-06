@@ -680,7 +680,7 @@ module Naraku
       #: (usize fold) -> case_folding
       def case_fold_of(fold)
         charset_mode, mode, locale = @folds[fold]
-        [Encoding.charset_mode(charset_mode), CaseFold.from_ext(mode, locale)]
+        [Encoding.charset_mode(charset_mode), CaseFold.from_ext_values(mode, locale)]
       end
 
       # The index of the set of the code ranges `ranges`.

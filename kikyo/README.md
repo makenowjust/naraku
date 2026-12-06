@@ -434,8 +434,8 @@ them, in `module Naraku`:
 | `%a{c: nk_node_type_t} %a{prefix: NK_NODE_TYPE} type node_type = :literal \| ...` | the types of the nodes of the parser (`:literal` is `NK_NODE_TYPE_LITERAL`), and so the types of the assertions (`assertion_type`), of the expressions of the classes (`class_expr_type`), the character types (`char_type`) and the POSIX brackets (`posix_class`) |
 | `%a{c: nk_case_fold_t} class CaseFold` with `attr_reader mode: mode` | a struct of C of the attributes (a Data of Ruby), by value |
 | `%a{c: nk_scheme_t} %a{prefix: NK_SCHEME} type scheme = :single_byte \| ...` | the schemes of the encodings (`@enc.scheme == :utf_8` is `ink_encoding_scheme(self->enc) == NK_SCHEME_UTF_8`) |
-| `def self.from_ext: (u32 mode, u32 locale) -> CaseFold` (a singleton method) | `nk_case_fold_t ink_case_fold_from_ext(uint32_t mode, uint32_t locale)`, without `self` |
-| `def to_ext: () -> ext` (a method of a struct of the prelude) | `ink_case_fold_ext_t ink_case_fold_to_ext(nk_case_fold_t self)`, on the value |
+| `def self.from_ext_values: (u32 mode, u32 locale) -> CaseFold` (a singleton method) | `nk_case_fold_t ink_case_fold_from_ext_values(uint32_t mode, uint32_t locale)`, without `self` |
+| `def to_ext_values: () -> ext` (a method of a struct of the prelude) | `ink_case_fold_ext_t ink_case_fold_to_ext_values(nk_case_fold_t self)`, on the value |
 | `%a{c: const nk_encoding_t*} class Encoding` | a pointer of C, which the translated methods only pass on |
 | `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it); the properties of the character types and of the POSIX brackets (`%a{c: NK_CHAR_PROP_ALPHA} CHAR_PROP_ALPHA: 1`, ...) too, which the extension defines in Ruby, and the kinds, the flags and `PREFILTER_NO_BOUND` of the prefilters of `Naraku::Program` (`%a{c: const ink_program_t*} class Program`, `%a{c: INK_PREFILTER_HEAD} PREFILTER_HEAD: 1`, ...) and the size of a state of its NFA (`%a{c: sizeof(ink_nfa_state_t)} NFA_STATE_SIZE: 16`) |
 | `%a{fallible} def fold: (u32 code, CaseFold case_fold, mode: charset_mode) -> Array[u32]` | `nk_error_t ink_encoding_fold(ink_compiler_t* compiler, const nk_encoding_t* self, uint32_t code, nk_case_fold_t case_fold, nk_charset_mode_t mode, ink_u32_array_t** out_result)` |
@@ -769,7 +769,7 @@ The order, from the leaves, with what Kikyo needs for each batch:
    under `(*class_sets)` over the nodes in pre-order; the tries of the
    sequences of a set as arrays of their nodes; a value of a class of a
    union where one of the union goes; the writers of the attributes of an
-   instance; the methods of a struct of the prelude, `CaseFold#to_ext`;
+   instance; the methods of a struct of the prelude, `CaseFold#to_ext_values`;
    `negative?`) and Lowering (done: with its memo; the instructions as
    tuples of an opcode, an enum in the order of the instructions of the
    engine, which the C of the program checks, and three operands; the labels
