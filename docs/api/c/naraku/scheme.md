@@ -344,17 +344,6 @@ returns its result as it is, so a caller needs no stack frame on the paths
 that decide inline. `s` should be a constant at the call, so that the other
 schemes fold away.
 
-## `nk_scheme_next_valid`
-
-```c
-uint32_t nk_scheme_next_valid(nk_scheme_t s, const uint8_t* p, size_t n, size_t* out_len);
-```
-
-Reads the character at `p`, which must be a valid character.
-
-Writes its length to `*out_len` and returns its code. The behavior for an
-invalid character is unspecified (but never reads beyond `p + n`).
-
 ## `nk_range_kind_t`
 
 ```c
@@ -410,27 +399,6 @@ size_t nk_scheme_offset_of(nk_scheme_t s, const uint8_t* p, size_t n, size_t ind
 Returns the offset of the `index`-th character (0-origin) under the
 minimal-unit advance, or
 `n` if there are not more than `index` characters.
-
-## `nk_scheme_count_valid`
-
-```c
-size_t nk_scheme_count_valid(nk_scheme_t s, const uint8_t* p, size_t n);
-```
-
-The same as `nk_scheme_count`, for bytes that are all valid characters
-(a variant named for valid input: the caller knows the validity, e.g. Ruby's coderange VALID).
-The result for broken bytes is unspecified (but never reads beyond `p + n`).
-
-For UTF-8, this counts the lead bytes a word at a time.
-
-## `nk_scheme_offset_of_valid`
-
-```c
-size_t nk_scheme_offset_of_valid(nk_scheme_t s, const uint8_t* p, size_t n, size_t index);
-```
-
-The same as `nk_scheme_offset_of`, for bytes that are all valid characters.
-The result for broken bytes is unspecified (but is at most `n`).
 
 ## `nk_scheme_invalid_span`
 

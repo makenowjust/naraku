@@ -122,27 +122,4 @@ class SchemeTest < Minitest::Test
     assert_raises(ArgumentError) { Naraku::C.scheme_char_head_cached(Naraku::C::SCHEME_UTF_8, SHIFT_JIS_TEXT, 6, cache) }
     assert_equal SHIFT_JIS_HEADS, cached_heads(Naraku::Encoding::SHIFT_JIS, cache)
   end
-
-  # The versions of the functions for a valid text answer as the functions
-  # (`nk_scheme_count_valid`, `nk_scheme_offset_of_valid`,
-  # `nk_scheme_next_valid`): the API has the functions only.
-  def test_versions_for_a_valid_text
-    {
-      Naraku::Encoding::UTF_8 => "a\u00E9\u3042\u{1F600}".b, Naraku::Encoding::SHIFT_JIS => SHIFT_JIS_TEXT,
-      Naraku::Encoding::UTF_16LE => "a\u3042\u{1F600}".encode('UTF-16LE').b
-    }.each do |enc, text|
-      scheme = Naraku::C.encoding_t(enc.c_encoding)[:scheme]
-      assert_equal :valid, enc.scan(text).kind, enc.name
-      assert_equal enc.count(text), Naraku::C.scheme_count_valid(scheme, text), enc.name
-      (0..enc.count(text)).each do |index|
-        assert_equal enc.offset_of(text, index), Naraku::C.scheme_offset_of_valid(scheme, text, index), "#{enc.name} #{index}"
-      end
-      offset = 0
-      while offset < text.bytesize
-        char = enc.next_char(text.byteslice(offset..))
-        assert_equal [char.code, char.len], Naraku::C.scheme_next_valid(scheme, text.byteslice(offset..)), "#{enc.name} #{offset}"
-        offset += char.len
-      end
-    end
-  end
 end

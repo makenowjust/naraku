@@ -1,4 +1,4 @@
-// Reading one character of a scheme (nk_scheme_next, nk_scheme_next_valid),
+// Reading one character of a scheme (nk_scheme_next, nk_scheme_length),
 // with the tables of the bytes that the inline functions of naraku/scheme.h
 // read.
 
@@ -557,15 +557,4 @@ int nk_scheme_length(nk_scheme_t s, const uint8_t* p, size_t n) {
     return (int)r.len;
   }
   return r.status == NK_CHAR_INVALID ? 0 : -(int)r.missing;
-}
-
-uint32_t nk_scheme_next_valid(nk_scheme_t s, const uint8_t* p, size_t n, size_t* out_len) {
-  if (p[0] < 0x80 && s != NK_SCHEME_SINGLE_BYTE && scheme_is_ascii_compatible(s)) {
-    *out_len = 1;
-    return p[0];
-  }
-
-  nk_char_t r = nk_scheme_next(s, p, n);
-  *out_len = r.len;
-  return r.code;
 }

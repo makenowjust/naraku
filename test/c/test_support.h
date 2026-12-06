@@ -135,9 +135,8 @@ void test_check_grapheme_characters(
 /**
  * Checks the functions of the scheme on the bytes `b[0..n)` (scheme_invariants.c),
  * with CHECK: the steps of `nk_scheme_next` and the encoding of their codes,
- * the inline variants, `count`, `offset_of`, `scan`, the variants for valid
- * bytes, `invalid_span` at each step, and `char_head` (also cached and
- * inline) at every position.
+ * the inline variants, `count`, `offset_of`, `scan`, `invalid_span` at each
+ * step, and `char_head` (also cached and inline) at every position.
  */
 void test_check_scheme_sequence(nk_scheme_t s, const uint8_t* b, size_t n);
 

@@ -6,9 +6,8 @@
  *   as valid characters) encodes to its bytes and back, and no other code
  *   encodes.
  * - On all the sequences of 1 and 2 bytes and on random sequences: `next`,
- *   `count`, `offset_of` and `scan` agree, the variants for valid bytes,
- *   `length` and the inline ones (`next_inline`, `length_inline`) agree with
- *   them,
+ *   `count`, `offset_of` and `scan` agree, `length` and the inline ones
+ *   (`next_inline`, `length_inline`) agree with them,
  *   `invalid_span` at each step is 0 exactly at a valid character (and the
  *   rest of the bytes at an incomplete one), and `char_head` is the
  *   head of the containing sequence (by the definition of each scheme) and
@@ -323,9 +322,6 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
         r.code,
         test_hex(buf, len)
       );
-      size_t valid_len = 0;
-      uint32_t code = nk_scheme_next_valid(s, b + offset, n - offset, &valid_len);
-      CHECK(code == r.code && valid_len == r.len, "%s: %s at %zu: next_valid", name, hex, offset);
     } else {
       CHECK(r.code == 0, "%s: %s at %zu: code of a non-valid character", name, hex, offset);
       if (first_invalid == n) {
@@ -412,21 +408,6 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
                                   : all_ascii && (info->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) ? NK_RANGE_7BIT
                                                                                                  : NK_RANGE_VALID;
   CHECK_EQ(scan.kind, expected_kind, "%s: %s: scan kind", name, hex);
-
-  // The variants for valid bytes agree on valid bytes.
-  if (valid) {
-    CHECK_EQ(nk_scheme_count_valid(s, b, n), count, "%s: %s: count_valid", name, hex);
-    for (size_t i = 0; i <= count + 1; i++) {
-      CHECK_EQ(
-        nk_scheme_offset_of_valid(s, b, n, i),
-        nk_scheme_offset_of(s, b, n, i),
-        "%s: %s: offset_of_valid %zu",
-        name,
-        hex,
-        i
-      );
-    }
-  }
 
   // `char_head`: on valid bytes, the boundaries of the forward scan; on all
   // bytes, the head of the containing sequence by the definition of the scheme.

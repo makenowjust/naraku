@@ -25,7 +25,7 @@ results are in `build/cbmc/<harness>-<scheme>.{log,result}` (and
 `.cover.{log,result}`). All the proofs and the reachability check take about
 25 minutes with 7 jobs on an 8-core arm64 Mac; the longest ones are
 `char_head` and `char_head_cached` of EUC-JP, EUC-TW, GB18030 and Emacs-Mule
-(5 to 12 minutes each) and `offset_of_valid_words` (10 minutes).
+(5 to 12 minutes each).
 
 ### What a run checks
 
@@ -65,22 +65,19 @@ bounds a step. The bounds are in the `Makefile` (`BOUND_*`).
 | `next` | `nk_scheme_next` (and the decoders it calls) | any | `1 <= len <= n` and `len <= max_len`; the result depends only on the window; a valid character: no missing bytes, at least `min_len` (the fixed width in a fixed-width scheme), the same without the bytes after it, its proper prefixes are incomplete (except in WTF-16), a Unicode code is at most U+10FFFF and not a surrogate (except in WTF), another code is the bytes packed big endian, and encoding the code gives back the bytes; an invalid or incomplete character: code 0 and the minimal unit; an incomplete character: `1 <= missing` and `n + missing <= max_len`, and its proper prefixes are incomplete; ASCII bytes (in an ASCII-compatible scheme), the single-byte characters and the bytes below `single_byte_below` are characters by themselves |
 | `next_inline` | `nk_scheme_next_inline`, `nk_scheme_utf_8_next_inline`, `nk_scheme_utf_8_length_inline` (header) | any | the same result as `nk_scheme_next` |
 | `length_inline` | `nk_scheme_length_inline` (header), `nk_scheme_length` | any | the length of a valid character, 0 for an invalid unit, minus the missing bytes for an incomplete character, as `nk_scheme_next` |
-| `next_valid` | `nk_scheme_next_valid` | any | reads nothing beyond the window, also for invalid bytes; the code and the length of `nk_scheme_next` for a valid character |
 | `invalid_span` | `nk_scheme_invalid_span` | any | 0 for a valid character; otherwise at least the minimal unit and at most `min(n, max_len)`, `n` for an incomplete character, the minimal unit or the start of a character, and no longer prefix is the start of a character |
 | `encode` | `nk_scheme_encode` | every code, capacity 0..7 and no buffer | without a buffer, never `NK_ENCODE_NO_ROOM`; a success writes `min_len..max_len` bytes; in a Unicode scheme, a code can be encoded iff it is at most U+10FFFF and not a surrogate (allowed in WTF), and it is out of range iff it is above U+10FFFF; `NK_ENCODE_NO_ROOM` iff the length does not fit; the written bytes are one valid character of the code, and nothing after them is written; a failure writes nothing and has the length 0 |
 | `next_contract` | `nk_scheme_next` | any | satisfies its contract (`proof_next_contract` in `include/proof_next_contract.h`), which `scan`, `count` and `offset_of` assume |
 | `scan` | `nk_scheme_scan` | up to the bound, with the contract of `nk_scheme_next` | the first invalid offset and the kind of the forward scan with `nk_scheme_next` |
-| `count` | `nk_scheme_count` (and `nk_scheme_count_valid` outside UTF-8) | up to the bound, with the contract of `nk_scheme_next` | the number of the characters of the forward scan |
-| `offset_of` | `nk_scheme_offset_of` (and `nk_scheme_offset_of_valid` outside UTF-8) | up to the bound, any index, with the contract of `nk_scheme_next` | the offset of the character of the index in the forward scan, or `n` |
-| `valid_variants` | `nk_scheme_count_valid`, `nk_scheme_offset_of_valid` of UTF-8 | up to the bound, any index | on valid bytes, the count and the offsets of the forward scan; on broken bytes, at most `n` |
+| `count` | `nk_scheme_count` | up to the bound, with the contract of `nk_scheme_next` | the number of the characters of the forward scan |
+| `offset_of` | `nk_scheme_offset_of` | up to the bound, any index, with the contract of `nk_scheme_next` | the offset of the character of the index in the forward scan, or `n` |
 | `char_head` | `nk_scheme_char_head` (and the `*_char_head` and `*_declared_len` functions) | up to the bound, every position | the end is a head; `head <= pos` and `pos - head < max_len`; every position from the head to `pos` has the same head; a byte that cannot be a non-first byte is its own head; on valid bytes, the start of the character of the forward scan; on broken bytes, the head of the containing sequence by the definition of the scheme (`expected_head` in the harness) |
 | `char_head_inline` | `nk_scheme_char_head_inline` (header) | up to the bound, every position | the head of `nk_scheme_char_head` |
 | `char_head_local` | `nk_scheme_char_head` of UTF-8, WTF-8, CESU-8, Emacs-Mule, UTF-16, UTF-32 and WTF-16 | up to 2^40 bytes, every position | the properties of `char_head` that do not need the forward scan, and the definition of the head in UTF-8 and WTF-8 |
 | `char_head_cached` | `nk_head_cache_init`, `nk_scheme_char_head_cached` | up to the bound, two positions in any order | each answer is the head of `nk_scheme_char_head`, with one word of storage, no storage and no buffer; the cache starts empty |
-| `word_paths` | `ascii_prefix`, `utf_8_lead_bytes` (static), `nk_scheme_count_valid` of UTF-8 | up to 24 bytes (3 words) | the length of the longest ASCII prefix; the number of the bytes that are not continuation bytes (for any bytes) |
-| `offset_of_valid_words` | `nk_scheme_offset_of_valid` of UTF-8 | up to 24 bytes, any index | on bytes made of UTF-8 sequences by their first bytes, the offset of the first byte of the index, or `n` |
+| `word_paths` | `ascii_prefix` (static) | up to 24 bytes (3 words) | the length of the longest ASCII prefix |
 
-`word_paths` includes `sources/scheme.c` to call the static functions.
+`word_paths` includes `sources/scheme.c` to call the static function.
 
 ### The proofs with the contract of `nk_scheme_next`
 

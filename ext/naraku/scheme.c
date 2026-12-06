@@ -164,23 +164,6 @@ static VALUE c_scheme_next(VALUE self, VALUE s, VALUE bytes) {
   return h;
 }
 
-/*
- * call-seq:
- *   scheme_next_valid(s, bytes) -> [code, len]
- *
- * `nk_scheme_next_valid`: the code and the length (`out_len`) of the
- * character at the head of `bytes`, which is a valid character. `bytes` is
- * not empty.
- */
-static VALUE c_scheme_next_valid(VALUE self, VALUE s, VALUE bytes) {
-  nk_scheme_t scheme = naraku_c_scheme(s);
-  StringValue(bytes);
-  naraku_c_check_nonempty(bytes);
-  size_t len = 0;
-  uint32_t code = nk_scheme_next_valid(scheme, NARAKU_BYTES_PTR(bytes), NARAKU_BYTES_LEN(bytes), &len);
-  return rb_ary_new_from_args(2, UINT2NUM(code), SIZET2NUM(len));
-}
-
 // ----------------------------------------------------------------------------
 // Operations on a whole byte sequence
 // ----------------------------------------------------------------------------
@@ -227,33 +210,6 @@ static VALUE c_scheme_offset_of(VALUE self, VALUE s, VALUE bytes, VALUE index) {
   StringValue(bytes);
   size_t i = NUM2SIZET(index);
   return SIZET2NUM(nk_scheme_offset_of(scheme, NARAKU_BYTES_PTR(bytes), NARAKU_BYTES_LEN(bytes), i));
-}
-
-/*
- * call-seq:
- *   scheme_count_valid(s, bytes) -> integer
- *
- * `nk_scheme_count_valid`: `scheme_count` for `bytes` whose characters are
- * all valid.
- */
-static VALUE c_scheme_count_valid(VALUE self, VALUE s, VALUE bytes) {
-  nk_scheme_t scheme = naraku_c_scheme(s);
-  StringValue(bytes);
-  return SIZET2NUM(nk_scheme_count_valid(scheme, NARAKU_BYTES_PTR(bytes), NARAKU_BYTES_LEN(bytes)));
-}
-
-/*
- * call-seq:
- *   scheme_offset_of_valid(s, bytes, index) -> integer
- *
- * `nk_scheme_offset_of_valid`: `scheme_offset_of` for `bytes` whose
- * characters are all valid.
- */
-static VALUE c_scheme_offset_of_valid(VALUE self, VALUE s, VALUE bytes, VALUE index) {
-  nk_scheme_t scheme = naraku_c_scheme(s);
-  StringValue(bytes);
-  size_t i = NUM2SIZET(index);
-  return SIZET2NUM(nk_scheme_offset_of_valid(scheme, NARAKU_BYTES_PTR(bytes), NARAKU_BYTES_LEN(bytes), i));
 }
 
 /*
@@ -443,12 +399,9 @@ void Init_naraku_scheme(void) {
   rb_define_module_function(mC, "scheme_info", c_scheme_info, 1);
   rb_define_module_function(mC, "scheme_can_be_non_first_byte", c_scheme_can_be_non_first_byte, 2);
   rb_define_module_function(mC, "scheme_next", c_scheme_next, 2);
-  rb_define_module_function(mC, "scheme_next_valid", c_scheme_next_valid, 2);
   rb_define_module_function(mC, "scheme_scan", c_scheme_scan, 2);
   rb_define_module_function(mC, "scheme_count", c_scheme_count, 2);
   rb_define_module_function(mC, "scheme_offset_of", c_scheme_offset_of, 3);
-  rb_define_module_function(mC, "scheme_count_valid", c_scheme_count_valid, 2);
-  rb_define_module_function(mC, "scheme_offset_of_valid", c_scheme_offset_of_valid, 3);
   rb_define_module_function(mC, "scheme_invalid_span", c_scheme_invalid_span, 2);
   rb_define_module_function(mC, "scheme_char_head", c_scheme_char_head, 3);
   rb_define_module_function(mC, "head_cache_t", c_head_cache_t, 1);

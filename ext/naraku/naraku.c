@@ -59,12 +59,6 @@ VALUE naraku_c_buffer_new(VALUE cap, size_t* out_cap) {
   return rb_str_buf_new((long)(capacity > 0 ? capacity : 1));
 }
 
-void naraku_c_check_no_cache(VALUE cache) {
-  if (!NIL_P(cache)) {
-    rb_raise(rb_eTypeError, "a cache is not taken yet: only nil");
-  }
-}
-
 // ----------------------------------------------------------------------------
 // The structs
 // ----------------------------------------------------------------------------

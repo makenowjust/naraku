@@ -165,6 +165,29 @@ class EncodingLookupTest < Minitest::Test
     assert_raises(ArgumentError) { UTF_8.grapheme_prev_boundary(text, 8) }
   end
 
+  # The other arguments of a call of each method that takes `mode:`.
+  MODE_CALLS = {
+    prop_kind: ['Alpha'], has?: [0x61, 'Alpha'], starts_constant?: [0x41], prop_ranges: ['Alpha'],
+    char_name_lookup: ['DIGIT ZERO'], string_prop_kind: [0], string_prop_strings: [0], grapheme_boundaries: ['a'],
+    grapheme_count: ['a'], grapheme_boundary?: ['a', 0], grapheme_next_boundary: ['a', 0], grapheme_prev_boundary: ['a', 0],
+    fold: [0x41], unfold: [[0x61]], fold_classes: [], case_map: [:upcase, 'a'], case_map_code: [:upcase, 0x61],
+    normalize: [:nfc, 'a'], normalized?: [:nfc, 'a'], normalized_span: [:nfc, 'a']
+  }.freeze
+
+  # A charset is `:compat` or `:consistent`: another value of `mode:` is an
+  # `ArgumentError`, in every method that takes it.
+  def test_unknown_mode
+    takes_mode = Naraku::Encoding.public_instance_methods(false).select do |name|
+      Naraku::Encoding.instance_method(name).parameters.include?(%i[key mode])
+    end
+    assert_equal MODE_CALLS.keys.sort, takes_mode.sort
+    MODE_CALLS.each do |name, arguments|
+      error = assert_raises(ArgumentError, name) { UTF_8.public_send(name, *arguments, mode: :unicode) }
+      assert_equal 'invalid mode of the charset: :unicode', error.message, name
+      assert_raises(ArgumentError, name) { UTF_8.public_send(name, *arguments, mode: 'compat') }
+    end
+  end
+
   # UTF-16 and UTF-32 have no encoding for prism.
   def test_has_prism_encoding
     assert UTF_8.has_prism_encoding?

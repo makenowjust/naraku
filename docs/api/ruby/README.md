@@ -15,8 +15,9 @@ Ruby by the functions of `Naraku::C`.
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 0 | 2 | 0 | 0 |
-| [Naraku::C](Naraku/C.md) | 285 | 59 | 0 | 0 |
+| [Naraku::C](Naraku/C.md) | 285 | 58 | 0 | 0 |
 | [Naraku::C::Encoding](Naraku/C/Encoding.md) | 98 | 0 | 0 | 0 |
+| [Naraku::C::GraphemeCache](Naraku/C/GraphemeCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::HeadCache](Naraku/C/HeadCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Node](Naraku/C/Node.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Parser](Naraku/C/Parser.md) | 0 | 0 | 0 | 0 |

@@ -16,7 +16,8 @@ in a Unicode scheme, and the bytes of the character as a big-endian
 integer in the others (e.g. `0x82A0` for U+3042 in Shift_JIS). The methods
 of the charsets take the charset ([`nk_charset_mode_t`](../../c/naraku/encoding.md#nk_charset_mode_t)) as `mode:`:
 `:compat`, the compat charset (the default), or `:consistent`, the
-consistent charset (as under `(*unicode_consistent)`).
+consistent charset (as under `(*unicode_consistent)`); `ArgumentError`
+for another value.
 
 ## Modules and classes
 
@@ -290,7 +291,7 @@ the written bytes.
 ([`nk_case_map_locale_t`](../../c/naraku/encoding.md#nk_case_map_locale_t)) is `:none` (the default; no rules of a locale),
 `:turkic` (the Turkic and Azeri rules for dotted and dotless I),
 `:lithuanian` (the Lithuanian rules) or `:ascii` (only the ASCII
-characters are changed); `ArgumentError` for another value.
+characters are changed). `ArgumentError` for another value of either.
 
 `cap` is the capacity of the output; `nil` (the default) takes the bound
 of [`nk_encoding_case_map_bound`](../../c/naraku/encoding.md#nk_encoding_case_map_bound) for the input, which is enough for the
@@ -604,8 +605,9 @@ normalize(form, bytes, cap: nil, mode: :compat)
 ```
 
 Normalizes the text `bytes` to the normalization form `form`
-([`nk_normalization_form_t`](../../c/naraku/encoding.md#nk_normalization_form_t): `:nfc`, `:nfd`, `:nfkc` or `:nfkd`) with the
-charset of `mode`, by one call of [`nk_encoding_normalize`](../../c/naraku/encoding.md#nk_encoding_normalize): a
+([`nk_normalization_form_t`](../../c/naraku/encoding.md#nk_normalization_form_t): `:nfc`, `:nfd`, `:nfkc` or `:nfkd`;
+`ArgumentError` for another value) with the charset of `mode`, by one
+call of [`nk_encoding_normalize`](../../c/naraku/encoding.md#nk_encoding_normalize): a
 [`Naraku::Encoding::NormalizeResult`](Encoding/NormalizeResult.md), with the number of the read bytes
 and the written bytes.
 

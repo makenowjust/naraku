@@ -18,9 +18,15 @@ class CModuleTest < Minitest::Test
   # reason. A function of the C API is in `Naraku::C` or here: a new function
   # is bound, or listed with its reason.
   UNBOUND_FUNCTIONS = {
-    'an inline version of a function for the hot loops of a host in C, which answers as the function' => %w[
+    'an inline version for callers in C, which means nothing in Ruby (its answers are those of the function that it ' \
+    'inlines, checked by the tests in C)' => %w[
       nk_scheme_utf_8_next_inline nk_scheme_utf_8_length_inline nk_scheme_next_inline nk_scheme_length_inline
-      nk_scheme_char_head_inline nk_encoding_grapheme_next_simple nk_encoding_grapheme_next_inline
+      nk_scheme_char_head_inline nk_encoding_grapheme_next_inline
+    ],
+    'a part of an inline version for callers in C: the function that `nk_scheme_length_inline` calls for the characters ' \
+    'that it does not decide, and the inline part of `nk_encoding_grapheme_next_inline` (their answers are those of ' \
+    '`nk_scheme_next` and `nk_encoding_grapheme_next`, checked by the tests in C)' => %w[
+      nk_scheme_length nk_encoding_grapheme_next_simple
     ],
     'a default value, which the API in Ruby gives by its own default arguments' => %w[
       nk_case_fold_default nk_parser_options_default nk_pattern_limits_default nk_match_limits_default
@@ -33,7 +39,7 @@ class CModuleTest < Minitest::Test
       nk_node_get_resolved_capture_nums
     ],
     'not bound yet: the API in Ruby does not use it' => %w[
-      nk_scheme_length nk_grapheme_cache_init nk_prism_encoding_starts_constant nk_prism_error_message
+      nk_prism_encoding_starts_constant nk_prism_error_message
     ],
   }.freeze
 
@@ -95,7 +101,7 @@ class CModuleTest < Minitest::Test
   end
 
   def test_readers_are_types_of_the_c_api
-    assert_equal %w[encoding_t head_cache_t node_t parser_t], readers
+    assert_equal %w[encoding_t grapheme_cache_t head_cache_t node_t parser_t], readers
     types = declarations[:type].map { it.delete_prefix('struct ').delete_prefix('union ') }
     assert_empty(readers.reject { types.include?("nk_#{it}") })
   end

@@ -28,9 +28,9 @@ class CTest < Minitest::Test
 
   # The functions that take a scheme first, each with the other arguments of a call.
   SCHEME_CALLS = {
-    scheme_info: [], scheme_can_be_non_first_byte: [0x80], scheme_next: ['a'], scheme_next_valid: ['a'],
-    scheme_scan: ['a'], scheme_count: ['a'], scheme_offset_of: ['a', 0], scheme_count_valid: ['a'],
-    scheme_offset_of_valid: ['a', 0], scheme_invalid_span: ['a'], scheme_char_head: ['a', 0], scheme_encode: [0x61, 6]
+    scheme_info: [], scheme_can_be_non_first_byte: [0x80], scheme_next: ['a'], scheme_scan: ['a'],
+    scheme_count: ['a'], scheme_offset_of: ['a', 0], scheme_invalid_span: ['a'], scheme_char_head: ['a', 0],
+    scheme_encode: [0x61, 6]
   }.freeze
 
   # The functions that take an encoding and a charset mode first, each with
@@ -72,10 +72,10 @@ class CTest < Minitest::Test
   end
 
   def test_bytes
-    %i[scheme_next scheme_next_valid scheme_invalid_span].each do |name|
+    %i[scheme_next scheme_invalid_span].each do |name|
       assert_raises(ArgumentError, name) { C.public_send(name, C::SCHEME_UTF_8, '') }
     end
-    %i[scheme_next scheme_next_valid scheme_scan scheme_count scheme_count_valid scheme_invalid_span].each do |name|
+    %i[scheme_next scheme_scan scheme_count scheme_invalid_span].each do |name|
       assert_raises(TypeError, name) { C.public_send(name, C::SCHEME_UTF_8, nil) }
       assert_raises(TypeError, name) { C.public_send(name, C::SCHEME_UTF_8, 0x61) }
     end
@@ -117,7 +117,6 @@ class CTest < Minitest::Test
     # A position beyond the bytes is one of `nk_encoding_grapheme_next_boundary`.
     assert_equal 3, C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, 'abc', 1 << 62, nil)
     assert_equal 3, C.scheme_offset_of(C::SCHEME_UTF_8, 'abc', 1 << 62)
-    assert_equal 3, C.scheme_offset_of_valid(C::SCHEME_UTF_8, 'abc', 1 << 62)
   end
 
   def test_capacity_of_scheme_encode
@@ -147,8 +146,6 @@ class CTest < Minitest::Test
     long = -> { +('abc' * 2000) }
     bytes = long.call
     assert_equal 1, C.scheme_offset_of(C::SCHEME_UTF_8, bytes, changing(bytes, 5))
-    bytes = long.call
-    assert_equal 1, C.scheme_offset_of_valid(C::SCHEME_UTF_8, bytes, changing(bytes, 5))
     bytes = long.call
     assert_equal 1, C.scheme_char_head(C::SCHEME_UTF_8, bytes, changing(bytes, 1))
     bytes = long.call
@@ -467,12 +464,119 @@ class CTest < Minitest::Test
     assert_equal 3, C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, { value: 0xFFFF_FFFF }, text).first
     assert_raises(ArgumentError) { C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, {}, text) }
     assert_raises(TypeError) { C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, 0, text) }
-    # A cache of the boundaries is not taken yet.
+    # A cache is `nil` or a `Naraku::C::GraphemeCache`.
     [0, {}, C::HeadCache.allocate].each do |cache|
       assert_raises(TypeError) { C.encoding_grapheme_is_boundary(UTF_8, C::CHARSET_COMPAT, text, 0, cache) }
       assert_raises(TypeError) { C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, text, 0, cache) }
       assert_raises(TypeError) { C.encoding_grapheme_prev_boundary(UTF_8, C::CHARSET_COMPAT, text, 0, cache) }
     end
+  end
+
+  # ---- Caches of the boundaries of the grapheme clusters
+
+  GRAPHEME_TEXT = "e\u0301\u{1F1EF}\u{1F1F5}a\r\n".b * 20
+  SIZE_MAX = [-1].pack('j').unpack1('J')
+
+  # The answers of the functions of the boundaries about every position of
+  # `GRAPHEME_TEXT` in UTF-8 with `cache`, in the order of `order`.
+  def grapheme_answers(cache, order: :forward, mode: C::CHARSET_COMPAT)
+    positions = (0..GRAPHEME_TEXT.bytesize).to_a
+    positions.reverse! if order == :backward
+    positions.map do |pos|
+      %i[encoding_grapheme_is_boundary encoding_grapheme_next_boundary encoding_grapheme_prev_boundary].map do |name|
+        C.public_send(name, UTF_8, mode, GRAPHEME_TEXT, pos, cache)
+      end
+    end
+  end
+
+  def grapheme_cache(words)
+    cache = C::GraphemeCache.allocate
+    C.grapheme_cache_init(cache, words)
+    cache
+  end
+
+  # A cache gives the answers without it, with any storage and in any order.
+  def test_grapheme_cache_answers
+    %i[forward backward].each do |order|
+      expected = grapheme_answers(nil, order:)
+      [0, 1, 4].each do |words|
+        assert_equal expected, grapheme_answers(grapheme_cache(words), order:), "#{words} words #{order}"
+      end
+    end
+    assert_equal grapheme_answers(nil, mode: C::CHARSET_CONSISTENT), grapheme_answers(grapheme_cache(1), mode: C::CHARSET_CONSISTENT)
+    # A position beyond the text is one of `nk_encoding_grapheme_next_boundary`.
+    cache = grapheme_cache(1)
+    assert_equal GRAPHEME_TEXT.bytesize, C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, GRAPHEME_TEXT, 1 << 62, cache)
+  end
+
+  def test_grapheme_cache
+    text = "e\u0301a".b
+    cache = C::GraphemeCache.allocate
+    assert_equal({ bits_cap: 0, origin: SIZE_MAX, scanned_to: 0, state: { value: 0 } }, C.grapheme_cache_t(cache))
+    assert_raises(ArgumentError) { C.encoding_grapheme_is_boundary(UTF_8, C::CHARSET_COMPAT, text, 1, cache) }
+    assert_nil C.grapheme_cache_init(cache, 1)
+    assert_equal({ bits_cap: 1, origin: SIZE_MAX, scanned_to: 0, state: { value: 0 } }, C.grapheme_cache_t(cache))
+    refute C.encoding_grapheme_is_boundary(UTF_8, C::CHARSET_COMPAT, text, 1, cache)
+    assert_equal 0, C.grapheme_cache_t(cache)[:origin]
+    # The cache is of its encoding, its mode and its bytes (also when they are changed).
+    assert_raises(ArgumentError) { C.encoding_grapheme_is_boundary(C::Encoding::WTF_8, C::CHARSET_COMPAT, text, 1, cache) }
+    assert_raises(ArgumentError) { C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_CONSISTENT, text, 1, cache) }
+    assert_raises(ArgumentError) { C.encoding_grapheme_prev_boundary(UTF_8, C::CHARSET_COMPAT, 'e', 1, cache) }
+    assert_raises(ArgumentError) { C.encoding_grapheme_prev_boundary(UTF_8, C::CHARSET_COMPAT, "e\u0301b".b, 1, cache) }
+    assert_equal 3, C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, text.dup, 1, cache)
+    changed = "e\u0301a".b
+    other = grapheme_cache(1)
+    assert_equal 3, C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, changed, 0, other)
+    changed.replace("e\u0301\u0301a".b)
+    assert_raises(ArgumentError) { C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, changed, 0, other) }
+    assert_equal 3, C.encoding_grapheme_prev_boundary(UTF_8, C::CHARSET_COMPAT, text, 4, other)
+    # A cache that is initialized again is a new one.
+    C.grapheme_cache_init(cache, 0)
+    assert_equal({ bits_cap: 0, origin: SIZE_MAX, scanned_to: 0, state: { value: 0 } }, C.grapheme_cache_t(cache))
+    assert C.encoding_grapheme_is_boundary(C::Encoding::US_ASCII, C::CHARSET_CONSISTENT, 'ab', 1, cache)
+  end
+
+  # A call that raises for its position does not take the encoding, the mode
+  # and the bytes.
+  def test_grapheme_cache_after_an_error
+    cache = grapheme_cache(1)
+    assert_raises(ArgumentError) { C.encoding_grapheme_is_boundary(C::Encoding::WTF_8, C::CHARSET_CONSISTENT, 'a', 2, cache) }
+    assert_raises(ArgumentError) { C.encoding_grapheme_prev_boundary(UTF_8, C::CHARSET_COMPAT, GRAPHEME_TEXT, -1, cache) }
+    assert_equal grapheme_answers(nil), grapheme_answers(cache)
+  end
+
+  # The cache is of its bytes also when a conversion changes them or the cache.
+  def test_number_that_changes_the_grapheme_cache
+    cache = grapheme_cache(1)
+    assert_equal 3, C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, GRAPHEME_TEXT, 0, cache)
+    # The bytes are other bytes after the conversion.
+    bytes = GRAPHEME_TEXT.dup
+    assert_raises(ArgumentError) { C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, bytes, changing(bytes, 0), cache) }
+    # The cache is a new one after the conversion (without a storage), and is
+    # of the bytes of the call.
+    reset = Object.new
+    reset.define_singleton_method(:to_int) do
+      C.grapheme_cache_init(cache, 0)
+      1
+    end
+    assert_equal 3, C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, "e\u0301a".b, reset, cache)
+    assert_equal 0, C.grapheme_cache_t(cache)[:bits_cap]
+    assert_raises(ArgumentError) { C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, GRAPHEME_TEXT, 1, cache) }
+  end
+
+  def test_grapheme_cache_that_is_not_one
+    cache = C::GraphemeCache.allocate
+    assert_raises(ArgumentError) { C.grapheme_cache_init(cache, -1) }
+    assert_raises(TypeError) { C.grapheme_cache_init(cache, nil) }
+    ['cache', UTF_8, C::Parser.allocate, C::HeadCache.allocate].each do |object|
+      assert_raises(TypeError) { C.grapheme_cache_init(object, 1) }
+      assert_raises(TypeError) { C.grapheme_cache_t(object) }
+      %i[encoding_grapheme_is_boundary encoding_grapheme_next_boundary encoding_grapheme_prev_boundary].each do |name|
+        assert_raises(TypeError, name) { C.public_send(name, UTF_8, C::CHARSET_COMPAT, 'a', 0, object) }
+      end
+    end
+    assert_raises(TypeError) { C.scheme_char_head_cached(C::SCHEME_UTF_8, 'a', 0, cache) }
+    assert_raises(TypeError) { C.head_cache_t(cache) }
   end
 
   # ---- Errors

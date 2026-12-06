@@ -32,30 +32,25 @@ SCHEMES ?= \
   EUC_JP EUC_KR EUC_TW BIG5 BIG5_HKSCS BIG5_UAO GBK CP949 GB18030 EMACS_MULE
 
 HARNESSES ?= \
-  scheme_info next next_contract next_inline length_inline next_valid invalid_span encode \
-  scan count offset_of valid_variants char_head char_head_inline char_head_local char_head_cached \
-  word_paths offset_of_valid_words
+  scheme_info next next_contract next_inline length_inline invalid_span encode \
+  scan count offset_of char_head char_head_inline char_head_local char_head_cached \
+  word_paths
 
 # The schemes of a harness, if not all: char_head_local is the proof for any
 # length, of the schemes whose head is decided near the position.
 SCHEMES_char_head_local := UTF_8 WTF_8 CESU_8 EMACS_MULE UTF_16LE UTF_16BE WTF_16LE WTF_16BE UTF_32LE UTF_32BE
-# The paths that read 8 bytes at a time, with 3 words: the same for all
-# schemes (word_paths), or only in UTF-8 (offset_of_valid_words).
-# valid_variants: the valid-only variants that differ from the general
-# functions (only in UTF-8).
-SCHEMES_valid_variants := UTF_8
+# The path that reads 8 bytes at a time (word_paths), with 3 words: the same
+# for all schemes, so only in UTF-8.
 SCHEMES_word_paths := UTF_8
-SCHEMES_offset_of_valid_words := UTF_8
 BOUND_word_paths_UTF_8 := 24
-BOUND_offset_of_valid_words_UTF_8 := 24
 schemes_of = $(if $(SCHEMES_$(1)),$(filter $(SCHEMES_$(1)),$(SCHEMES)),$(SCHEMES))
 
 # The maximum length of the bytes for the harnesses whose loops run over the
 # whole bytes (scan, count, offset_of and the char_head ones): more than
 # two characters of the maximum length, and more than the 8 bytes of the
-# word-at-a-time paths (ascii_prefix and utf_8_lead_bytes), so that every
-# path, a character after another one and a cut-off character at the end are
-# reached. The other harnesses take any length of the bytes.
+# word-at-a-time path (ascii_prefix), so that every path, a character after
+# another one and a cut-off character at the end are reached. The other
+# harnesses take any length of the bytes.
 BOUND_DEFAULT := 9
 BOUND_CESU_8 := 13
 # The bound of one harness for one scheme. scan, count and offset_of run with
@@ -67,7 +62,7 @@ BOUND_scan_CESU_8 := 9
 BOUND_count_CESU_8 := 9
 BOUND_offset_of_CESU_8 := 9
 
-BOUNDED_HARNESSES := scan count offset_of valid_variants char_head char_head_inline char_head_cached word_paths offset_of_valid_words
+BOUNDED_HARNESSES := scan count offset_of char_head char_head_inline char_head_cached word_paths
 
 bound = $(or $(BOUND_$(1)),$(BOUND_DEFAULT))
 harness_bound = $(or $(BOUND_$(1)_$(2)),$(call bound,$(2)))

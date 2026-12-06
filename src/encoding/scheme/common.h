@@ -12,15 +12,6 @@
 // The information of each scheme (info.c).
 extern const nk_scheme_info_t ink_scheme_info_table[NK_SCHEME_COUNT];
 
-// Whether the bytes 0x00..0x7F of the scheme are the ASCII characters (as
-// NK_SCHEME_FLAG_ASCII_COMPATIBLE of ink_scheme_info_table): all the schemes but
-// UTF-16, WTF-16 and UTF-32. Without the table, so that reading a character
-// does not need it.
-static inline bool scheme_is_ascii_compatible(nk_scheme_t s) {
-  return s != NK_SCHEME_UTF_16LE && s != NK_SCHEME_UTF_16BE && s != NK_SCHEME_WTF_16LE && s != NK_SCHEME_WTF_16BE &&
-         s != NK_SCHEME_UTF_32LE && s != NK_SCHEME_UTF_32BE;
-}
-
 // A trail byte of the EUC schemes (and a first byte of their double-byte characters).
 static inline bool is_euc_trail(uint8_t b) {
   return b >= 0xA1 && b <= 0xFE;
