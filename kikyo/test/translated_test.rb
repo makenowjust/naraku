@@ -327,6 +327,24 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
+  # The class sets of classes of many items: codes in no order, many
+  # strings, both in the operations, under `i`, and complements, of strings
+  # (an error) and not.
+  def test_class_sets_of_large_classes
+    codes = Array.new(2000) { format('\\x{%X}', 0x100 + (2 * ((7 * it) % 2000))) }
+    words = Array.new(1000) { format('w%04d', it) }
+    strings = "\\q{#{words.join('|')}}"
+    sources = ["[#{codes.join}]", "[#{strings}]", "(?i)[#{strings}ß#{codes.first(500).join}]",
+               "[[#{strings}a-z]--[\\q{#{words.first(500).join('|')}}]]",
+               "[[#{strings}]&&[\\q{#{words.last(500).join('|')}}x]]",
+               "[[#{strings}]~~[#{codes.first(500).join}\\q{w0001}]]", "[a[^#{codes.first(500).join}]]",
+               "[a[^\\q{#{words.first(10).join('|')}}]]"].map { "(*class_sets)(*string_escapes)#{it}" }
+    calls = record_class_sets { sources.each { compile_source(it) } }
+    assert_operator calls.size, :>=, sources.size
+    assert(calls.any? { it[1].is_a?(Naraku::Compiler::PatternError) })
+    calls.each { |args, ruby| check_class_set(*args, ruby:) }
+  end
+
   # The sets of characters of the patterns of the test cases of the
   # specification, by the calls of `CharSets` that the compiler makes.
   def test_char_sets_of_spec_cases

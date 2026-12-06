@@ -58,6 +58,10 @@ module Naraku
       # @rbs @keys: Array[Key]
       # @rbs @fold_classes: Array[Array[u32]]
       # @rbs @ignore_case: bool
+      # @rbs @parents: Array[usize]
+      # @rbs @num_children: Array[usize]
+      # @rbs @strings_of_keys: Array[Array[usize]]
+      # @rbs @ranges_nodes: Array[usize]
 
       # The characters the set reads, as code ranges.
       attr_reader :singles #: Array[code_range]
@@ -108,18 +112,23 @@ module Naraku
       #
       #: () -> void
       def evaluate
+        index_nodes
         members = Array.new(@nodes.size, false)
+        counts = Array.new(@nodes.size, 0) #: Array[usize]
+        visited = Array.new(@nodes.size, false)
         found = [] #: Array[usize]
         error_at = @nodes.size
         @keys.each_with_index do |key, k|
           next if key.codes.size == 1
 
-          mark_members(k, members)
+          marked = mark_members(k, members, counts, visited)
           found << k if members[0]
-          i = 0 #: usize
-          while i < error_at
-            error_at = i if @nodes[i].kind == :complement && members[i + 1]
-            i += 1
+          # The nodes marked are in their order: each is cleared after its
+          # parent reads it.
+          marked.each do |i|
+            error_at = i if i < error_at && @nodes[i].kind == :complement && members[i + 1]
+            members[i] = false
+            counts[i] = 0
           end
         end
         if error_at < @nodes.size
@@ -134,26 +143,79 @@ module Naraku
         found.each { @sequences << @keys[it].codes }
       end
 
-      # Marks the nodes that have the sequence of the key `k`. A complement
-      # does not read a sequence.
+      # The parent and the number of the children of each node, the nodes of
+      # the strings that have each key, and the nodes of the ranges.
       #
-      #: (usize k, Array[bool] members) -> void
-      def mark_members(k, members)
-        i = @nodes.size
-        while i.positive?
-          i -= 1
-          node = @nodes[i]
-          count = count_members(i, members)
+      #: () -> void
+      def index_nodes
+        @parents = Array.new(@nodes.size, 0)
+        @num_children = Array.new(@nodes.size, 0)
+        @strings_of_keys = []
+        @keys.size.times { @strings_of_keys << [] }
+        @ranges_nodes = []
+        @nodes.each_with_index do |node, i|
+          child = i + 1
+          while child < node.subtree_end
+            @parents[child] = i
+            @num_children[i] += 1
+            child = @nodes[child].subtree_end
+          end
+          @ranges_nodes << i if node.kind == :ranges
+          keys = node.keys
+          keys.each { @strings_of_keys[it] << i } if node.kind == :strings
+        end
+      end
+
+      # Marks the nodes that have the sequence of the key `k` (`members`, with
+      # the number of the children of each that do, `counts`), and gives the
+      # nodes marked: the items that have it, and the nodes above them, the
+      # only ones that may (an operation has a child or more). A complement
+      # does not read a sequence. `visited` is false for each node before and
+      # after.
+      #
+      #: (usize k, Array[bool] members, Array[usize] counts, Array[bool] visited) -> Array[usize]
+      def mark_members(k, members, counts, visited)
+        marked = [] #: Array[usize]
+        @strings_of_keys[k].each { mark_up(it, marked, visited) }
+        chars = @keys[k].chars
+        unless chars.empty?
+          @ranges_nodes.each { mark_up(it, marked, visited) if chars_in?(chars, @nodes[it].ranges) }
+        end
+        # In the order of the nodes; the children (after their parents) are
+        # marked first.
+        order = marked.sort
+        j = order.size
+        while j.positive?
+          j -= 1
+          i = order[j]
+          visited[i] = false
+          count = counts[i]
           members[i] =
-            case node.kind
-            when :ranges then chars_in?(@keys[k].chars, node.ranges)
-            when :strings then node.keys.include?(k)
+            case @nodes[i].kind
+            when :ranges, :strings then true
             when :union then count.positive?
-            when :intersection then count == count_children(i)
+            when :intersection then count == @num_children[i]
             when :difference then members[i + 1] && count == 1
             when :symmetric_difference then count.odd?
             when :complement then false
             end
+          member = members[i]
+          counts[@parents[i]] += 1 if member && i.positive?
+        end
+        order
+      end
+
+      # Adds the node `i` and those above it to `marked`, up to one visited.
+      #
+      #: (usize i, Array[usize] marked, Array[bool] visited) -> void
+      def mark_up(i, marked, visited)
+        node = i
+        until visited[node]
+          visited[node] = true
+          marked << node
+          break if node.zero?
+
+          node = @parents[node]
         end
       end
 
@@ -161,30 +223,6 @@ module Naraku
       #
       #: (Array[u32] chars, Array[code_range] ranges) -> bool
       def chars_in?(chars, ranges) = chars.any? { CodeRanges.include?(ranges, it) }
-
-      # The number of the children of the node `i` that are members.
-      #
-      #: (usize i, Array[bool] members) -> usize
-      def count_members(i, members)
-        count = 0 #: usize
-        child = i + 1
-        while child < @nodes[i].subtree_end
-          count += 1 if members[child]
-          child = @nodes[child].subtree_end
-        end
-        count
-      end
-
-      #: (usize i) -> usize
-      def count_children(i)
-        count = 0 #: usize
-        child = i + 1
-        while child < @nodes[i].subtree_end
-          count += 1
-          child = @nodes[child].subtree_end
-        end
-        count
-      end
 
       # The characters of the expression: the characters whose key is in it.
       # Under `i`, each item has the characters whose keys are those of its
@@ -210,25 +248,26 @@ module Naraku
       end
 
       # The characters of the operation of the node `i` on the characters of
-      # its children.
+      # its children. A union is of the ranges of all the children at once:
+      # one by one, each would copy those before it.
       #
       #: (usize i, Array[Array[code_range]] results) -> Array[code_range]
       def combine(i, results)
         kind = @nodes[i].kind
-        result = results[i + 1]
+        # Not the ranges of the first child, which the union adds to.
+        result = kind == :union ? results[i + 1].dup : results[i + 1]
         child = @nodes[i + 1].subtree_end
         while child < @nodes[i].subtree_end
           other = results[child]
-          result =
-            case kind
-            when :union then CodeRanges.union(result, other)
-            when :intersection then CodeRanges.intersection(result, other)
-            when :difference then CodeRanges.difference(result, other)
-            else CodeRanges.union(CodeRanges.difference(result, other), CodeRanges.difference(other, result))
-            end
+          case kind
+          when :union then other.each { result << it }
+          when :intersection then result = CodeRanges.intersection(result, other)
+          when :difference then result = CodeRanges.difference(result, other)
+          else result = CodeRanges.union(CodeRanges.difference(result, other), CodeRanges.difference(other, result))
+          end
           child = @nodes[child].subtree_end
         end
-        result
+        kind == :union ? CodeRanges.normalize(result) : result
       end
 
       # The characters whose keys are `keys`.

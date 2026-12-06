@@ -776,6 +776,15 @@ typedef struct {
 } ink_class_set_key_array_t;
 
 /**
+ * An array of `ink_usize_array_t*` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_usize_array_t** items;
+  size_t len;
+  size_t cap;
+} ink_usize_array_array_t;
+
+/**
  * An operation whose children are being added: the index after the
  * expression of the class that it is made from, and the index of
  * its node.
@@ -1881,15 +1890,6 @@ typedef struct {
   size_t cap;
   ink_compiler_slots_t slots;
 } ink_builder_subroutine_to_usize_map_t;
-
-/**
- * An array of `ink_usize_array_t*` (an Array of Ruby), in the arena of the compiler.
- */
-typedef struct {
-  ink_usize_array_t** items;
-  size_t len;
-  size_t cap;
-} ink_usize_array_array_t;
 
 /**
  * An entry of `ink_builder_trie_edge_to_usize_map_t`.
@@ -3617,6 +3617,10 @@ typedef struct {
   ink_class_set_key_array_t* keys;
   ink_u32_array_array_t* fold_classes;
   bool ignore_case;
+  ink_usize_array_t* parents;
+  ink_usize_array_t* num_children;
+  ink_usize_array_array_t* strings_of_keys;
+  ink_usize_array_t* ranges_nodes;
 } ink_class_set_t;
 
 /**
@@ -4785,6 +4789,28 @@ static inline nk_error_t ink_usize_array_push(ink_compiler_t* compiler, ink_usiz
 }
 
 /**
+ * Makes a copy of `array` (`array.dup`): a new array of the same items.
+ */
+static inline nk_error_t
+ink_usize_array_dup(ink_compiler_t* compiler, const ink_usize_array_t* array, ink_usize_array_t** out_array) {
+  nk_error_t err = ink_usize_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (array->len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, array->len, sizeof(size_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (size_t*)items;
+    memcpy(items, array->items, array->len * sizeof(size_t));
+    (*out_array)->len = array->len;
+  }
+  return NK_SUCCESS;
+}
+
+/**
  * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
  */
 static inline nk_error_t
@@ -4806,18 +4832,6 @@ ink_usize_array_new_filled(ink_compiler_t* compiler, size_t len, size_t item, in
   }
   (*out_array)->len = len;
   return NK_SUCCESS;
-}
-
-/**
- * Whether `array` has `item` (`array.include?(item)`).
- */
-static inline bool ink_usize_array_include(const ink_usize_array_t* array, size_t item) {
-  for (size_t i = 0; i < array->len; i++) {
-    if (array->items[i] == item) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /**
@@ -5008,6 +5022,37 @@ ink_class_set_key_array_push(ink_compiler_t* compiler, ink_class_set_key_array_t
       return err;
     }
     array->items = (ink_class_set_key_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_usize_array_array_new(ink_compiler_t* compiler, ink_usize_array_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_array_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_usize_array_array_t*)array;
+  **out_array = (ink_usize_array_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t
+ink_usize_array_array_push(ink_compiler_t* compiler, ink_usize_array_array_t* array, ink_usize_array_t* item) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_usize_array_t*));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_usize_array_t**)items;
   }
   array->items[array->len++] = item;
   return NK_SUCCESS;
@@ -5553,37 +5598,6 @@ static inline nk_error_t ink_builder_subroutine_array_push(
       return err;
     }
     array->items = (ink_builder_subroutine_t*)items;
-  }
-  array->items[array->len++] = item;
-  return NK_SUCCESS;
-}
-
-/**
- * Makes an empty array (`[]`).
- */
-static inline nk_error_t ink_usize_array_array_new(ink_compiler_t* compiler, ink_usize_array_array_t** out_array) {
-  void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_array_array_t), &array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_array = (ink_usize_array_array_t*)array;
-  **out_array = (ink_usize_array_array_t){NULL, 0, 0};
-  return NK_SUCCESS;
-}
-
-/**
- * Adds `item` at the end of `array` (`array << item`).
- */
-static inline nk_error_t
-ink_usize_array_array_push(ink_compiler_t* compiler, ink_usize_array_array_t* array, ink_usize_array_t* item) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_usize_array_t*));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    array->items = (ink_usize_array_t**)items;
   }
   array->items[array->len++] = item;
   return NK_SUCCESS;

@@ -4,10 +4,24 @@
 #include <naraku/internal/compiler.h>
 
 static nk_error_t ink_class_set_evaluate(ink_compiler_t* compiler, ink_class_set_t* self);
-static void ink_class_set_mark_members(ink_class_set_t* self, size_t k, ink_bool_array_t* members);
+static nk_error_t ink_class_set_index_nodes(ink_compiler_t* compiler, ink_class_set_t* self);
+static nk_error_t ink_class_set_mark_members(
+  ink_compiler_t* compiler,
+  ink_class_set_t* self,
+  size_t k,
+  ink_bool_array_t* members,
+  ink_usize_array_t* counts,
+  ink_bool_array_t* visited,
+  ink_usize_array_t** out_result
+);
+static nk_error_t ink_class_set_mark_up(
+  ink_compiler_t* compiler,
+  ink_class_set_t* self,
+  size_t i,
+  ink_usize_array_t* marked,
+  ink_bool_array_t* visited
+);
 static bool ink_class_set_chars_in(ink_u32_array_t* chars, ink_code_range_array_t* ranges);
-static size_t ink_class_set_count_members(ink_class_set_t* self, size_t i, ink_bool_array_t* members);
-static size_t ink_class_set_count_children(ink_class_set_t* self, size_t i);
 static nk_error_t
 ink_class_set_singles_of_nodes(ink_compiler_t* compiler, ink_class_set_t* self, ink_code_range_array_t** out_result);
 static nk_error_t ink_class_set_combine(
@@ -183,8 +197,22 @@ static int ink_class_set_evaluate_block(const void* left, const void* right, voi
  */
 static nk_error_t ink_class_set_evaluate(ink_compiler_t* compiler, ink_class_set_t* self) {
   nk_error_t err;
+  err = ink_class_set_index_nodes(compiler, self);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
   ink_bool_array_t* members;
   err = ink_bool_array_new_filled(compiler, self->nodes->len, false, &members);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_usize_array_t* counts;
+  err = ink_usize_array_new_filled(compiler, self->nodes->len, 0, &counts);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_bool_array_t* visited;
+  err = ink_bool_array_new_filled(compiler, self->nodes->len, false, &visited);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -199,16 +227,22 @@ static nk_error_t ink_class_set_evaluate(ink_compiler_t* compiler, ink_class_set
     if (key.codes->len == 1) {
       continue;
     }
-    ink_class_set_mark_members(self, k, members);
+    ink_usize_array_t* marked;
+    err = ink_class_set_mark_members(compiler, self, k, members, counts, visited, &marked);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
     if (members->items[0]) {
       err = ink_usize_array_push(compiler, found, k);
       if (err != NK_SUCCESS) {
         return err;
       }
     }
-    size_t i = 0;
-    while (i < error_at) {
-      bool both = self->nodes->items[i].kind == INK_CLASS_SET_KIND_COMPLEMENT;
+    // The nodes marked are in their order: each is cleared after its
+    // parent reads it.
+    for (size_t j = 0; j < marked->len; j++) {
+      size_t i = marked->items[j];
+      bool both = i < error_at && self->nodes->items[i].kind == INK_CLASS_SET_KIND_COMPLEMENT;
       if (both) {
         INK_ASSERT(i <= SIZE_MAX - 1);
         both = members->items[i + 1];
@@ -216,8 +250,8 @@ static nk_error_t ink_class_set_evaluate(ink_compiler_t* compiler, ink_class_set
       if (both) {
         error_at = i;
       }
-      INK_ASSERT(i <= SIZE_MAX - 1);
-      i += 1;
+      members->items[i] = false;
+      counts->items[i] = 0;
     }
   }
   if (error_at < self->nodes->len) {
@@ -246,28 +280,151 @@ static nk_error_t ink_class_set_evaluate(ink_compiler_t* compiler, ink_class_set
 }
 
 /**
- * Marks the nodes that have the sequence of the key `k`. A complement
- * does not read a sequence.
+ * The parent and the number of the children of each node, the nodes of
+ * the strings that have each key, and the nodes of the ranges.
  */
-static void ink_class_set_mark_members(ink_class_set_t* self, size_t k, ink_bool_array_t* members) {
-  size_t i = self->nodes->len;
-  while (i > 0) {
-    INK_ASSERT(i >= 1);
-    i -= 1;
+static nk_error_t ink_class_set_index_nodes(ink_compiler_t* compiler, ink_class_set_t* self) {
+  nk_error_t err;
+  err = ink_usize_array_new_filled(compiler, self->nodes->len, 0, &self->parents);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_usize_array_new_filled(compiler, self->nodes->len, 0, &self->num_children);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_usize_array_array_new(compiler, &self->strings_of_keys);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  for (size_t j = 0, count = self->keys->len; j < count; j++) {
+    ink_usize_array_t* array;
+    err = ink_usize_array_new(compiler, &array);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    err = ink_usize_array_array_push(compiler, self->strings_of_keys, array);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  err = ink_usize_array_new(compiler, &self->ranges_nodes);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  for (size_t i = 0; i < self->nodes->len; i++) {
     ink_class_set_node_t node = self->nodes->items[i];
-    size_t count = ink_class_set_count_members(self, i, members);
-    switch (node.kind) {
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    size_t child = i + 1;
+    while (child < node.subtree_end) {
+      self->parents->items[child] = i;
+      INK_ASSERT(self->num_children->items[i] <= SIZE_MAX - 1);
+      self->num_children->items[i] = self->num_children->items[i] + 1;
+      child = self->nodes->items[child].subtree_end;
+    }
+    if (node.kind == INK_CLASS_SET_KIND_RANGES) {
+      err = ink_usize_array_push(compiler, self->ranges_nodes, i);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+    }
+    ink_usize_array_t* keys = node.keys;
+    if (node.kind == INK_CLASS_SET_KIND_STRINGS) {
+      for (size_t j = 0; j < keys->len; j++) {
+        size_t item = keys->items[j];
+        err = ink_usize_array_push(compiler, self->strings_of_keys->items[item], i);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+      }
+    }
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Compares two items by the key of the block of `sort_by` in `mark_members`.
+ */
+static int ink_class_set_mark_members_block(const void* left, const void* right, void* context) {
+  (void)context;
+  size_t item_left = *(const size_t*)left;
+  size_t item_right = *(const size_t*)right;
+  size_t key_left = item_left;
+  size_t key_right = item_right;
+  return (key_left > key_right) - (key_left < key_right);
+}
+
+/**
+ * Marks the nodes that have the sequence of the key `k` (`members`, with
+ * the number of the children of each that do, `counts`), and gives the
+ * nodes marked: the items that have it, and the nodes above them, the
+ * only ones that may (an operation has a child or more). A complement
+ * does not read a sequence. `visited` is false for each node before and
+ * after.
+ */
+static nk_error_t ink_class_set_mark_members(
+  ink_compiler_t* compiler,
+  ink_class_set_t* self,
+  size_t k,
+  ink_bool_array_t* members,
+  ink_usize_array_t* counts,
+  ink_bool_array_t* visited,
+  ink_usize_array_t** out_result
+) {
+  nk_error_t err;
+  ink_usize_array_t* marked;
+  err = ink_usize_array_new(compiler, &marked);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_usize_array_t* array = self->strings_of_keys->items[k];
+  for (size_t m = 0; m < array->len; m++) {
+    size_t item = array->items[m];
+    err = ink_class_set_mark_up(compiler, self, item, marked, visited);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  ink_u32_array_t* chars = self->keys->items[k].chars;
+  if (chars->len != 0) {
+    for (size_t m = 0; m < self->ranges_nodes->len; m++) {
+      size_t item = self->ranges_nodes->items[m];
+      if (ink_class_set_chars_in(chars, self->nodes->items[item].ranges)) {
+        err = ink_class_set_mark_up(compiler, self, item, marked, visited);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+      }
+    }
+  }
+  // In the order of the nodes; the children (after their parents) are
+  // marked first.
+  ink_usize_array_t* order;
+  err = ink_usize_array_dup(compiler, marked, &order);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_usize_array_sort(compiler, order, ink_class_set_mark_members_block, NULL);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  size_t j = order->len;
+  while (j > 0) {
+    INK_ASSERT(j >= 1);
+    j -= 1;
+    size_t i = order->items[j];
+    visited->items[i] = false;
+    size_t count = counts->items[i];
+    switch (self->nodes->items[i].kind) {
       case INK_CLASS_SET_KIND_RANGES:
-        members->items[i] = ink_class_set_chars_in(self->keys->items[k].chars, node.ranges);
-        break;
       case INK_CLASS_SET_KIND_STRINGS:
-        members->items[i] = ink_usize_array_include(node.keys, k);
+        members->items[i] = true;
         break;
       case INK_CLASS_SET_KIND_UNION:
         members->items[i] = count > 0;
         break;
       case INK_CLASS_SET_KIND_INTERSECTION:
-        members->items[i] = count == ink_class_set_count_children(self, i);
+        members->items[i] = count == self->num_children->items[i];
         break;
       case INK_CLASS_SET_KIND_DIFFERENCE:
         INK_ASSERT(i <= SIZE_MAX - 1);
@@ -280,7 +437,40 @@ static void ink_class_set_mark_members(ink_class_set_t* self, size_t k, ink_bool
         members->items[i] = false;
         break;
     }
+    bool member = members->items[i];
+    if (member && i > 0) {
+      INK_ASSERT(counts->items[self->parents->items[i]] <= SIZE_MAX - 1);
+      counts->items[self->parents->items[i]] = counts->items[self->parents->items[i]] + 1;
+    }
   }
+  *out_result = order;
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds the node `i` and those above it to `marked`, up to one visited.
+ */
+static nk_error_t ink_class_set_mark_up(
+  ink_compiler_t* compiler,
+  ink_class_set_t* self,
+  size_t i,
+  ink_usize_array_t* marked,
+  ink_bool_array_t* visited
+) {
+  nk_error_t err;
+  size_t node = i;
+  while (!visited->items[node]) {
+    visited->items[node] = true;
+    err = ink_usize_array_push(compiler, marked, node);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    if (node == 0) {
+      break;
+    }
+    node = self->parents->items[node];
+  }
+  return NK_SUCCESS;
 }
 
 /**
@@ -296,35 +486,6 @@ static bool ink_class_set_chars_in(ink_u32_array_t* chars, ink_code_range_array_
     }
   }
   return found;
-}
-
-/**
- * The number of the children of the node `i` that are members.
- */
-static size_t ink_class_set_count_members(ink_class_set_t* self, size_t i, ink_bool_array_t* members) {
-  size_t count = 0;
-  INK_ASSERT(i <= SIZE_MAX - 1);
-  size_t child = i + 1;
-  while (child < self->nodes->items[i].subtree_end) {
-    if (members->items[child]) {
-      INK_ASSERT(count <= SIZE_MAX - 1);
-      count += 1;
-    }
-    child = self->nodes->items[child].subtree_end;
-  }
-  return count;
-}
-
-static size_t ink_class_set_count_children(ink_class_set_t* self, size_t i) {
-  size_t count = 0;
-  INK_ASSERT(i <= SIZE_MAX - 1);
-  size_t child = i + 1;
-  while (child < self->nodes->items[i].subtree_end) {
-    INK_ASSERT(count <= SIZE_MAX - 1);
-    count += 1;
-    child = self->nodes->items[child].subtree_end;
-  }
-  return count;
 }
 
 /**
@@ -405,7 +566,8 @@ ink_class_set_singles_of_nodes(ink_compiler_t* compiler, ink_class_set_t* self, 
 
 /**
  * The characters of the operation of the node `i` on the characters of
- * its children.
+ * its children. A union is of the ranges of all the children at once:
+ * one by one, each would copy those before it.
  */
 static nk_error_t ink_class_set_combine(
   ink_compiler_t* compiler,
@@ -416,19 +578,34 @@ static nk_error_t ink_class_set_combine(
 ) {
   nk_error_t err;
   ink_class_set_kind_t kind = self->nodes->items[i].kind;
-  INK_ASSERT(i <= SIZE_MAX - 1);
-  ink_code_range_array_t* result = results->items[i + 1];
+  // Not the ranges of the first child, which the union adds to.
+  ink_code_range_array_t* result;
+  if (kind == INK_CLASS_SET_KIND_UNION) {
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    err = ink_code_range_array_dup(compiler, results->items[i + 1], &result);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  } else {
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    result = results->items[i + 1];
+  }
   INK_ASSERT(i <= SIZE_MAX - 1);
   size_t child = self->nodes->items[i + 1].subtree_end;
   while (child < self->nodes->items[i].subtree_end) {
     ink_code_range_array_t* other = results->items[child];
     switch (kind) {
       case INK_CLASS_SET_KIND_UNION:
-        err = ink_code_ranges_union(compiler, result, other, &result);
-        if (err != NK_SUCCESS) {
-          return err;
+      {
+        for (size_t j = 0; j < other->len; j++) {
+          ink_code_range_t item = other->items[j];
+          err = ink_code_range_array_push(compiler, result, item);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
         }
         break;
+      }
       case INK_CLASS_SET_KIND_INTERSECTION:
         err = ink_code_ranges_intersection(compiler, result, other, &result);
         if (err != NK_SUCCESS) {
@@ -462,7 +639,14 @@ static nk_error_t ink_class_set_combine(
     }
     child = self->nodes->items[child].subtree_end;
   }
-  *out_result = result;
+  if (kind == INK_CLASS_SET_KIND_UNION) {
+    err = ink_code_ranges_normalize(compiler, result, out_result);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  } else {
+    *out_result = result;
+  }
   return NK_SUCCESS;
 }
 
