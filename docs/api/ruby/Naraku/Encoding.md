@@ -606,7 +606,8 @@ normalize(form, bytes, cap: nil, mode: :compat)
 
 Normalizes the text `bytes` to the normalization form `form`
 ([`nk_normalization_form_t`](../../c/naraku/encoding.md#nk_normalization_form_t): `:nfc`, `:nfd`, `:nfkc` or `:nfkd`;
-`ArgumentError` for another value) with the charset of `mode`, by one call of [`nk_encoding_normalize`](../../c/naraku/encoding.md#nk_encoding_normalize): a
+`ArgumentError` for another value) with the charset of `mode`, by one
+call of [`nk_encoding_normalize`](../../c/naraku/encoding.md#nk_encoding_normalize): a
 [`Naraku::Encoding::NormalizeResult`](Encoding/NormalizeResult.md), with the number of the read bytes
 and the written bytes.
 
