@@ -95,3 +95,17 @@ begins, or `nil` (the default) for no limit
 
 A member, defined in `lib/naraku/limits.rb`.
 
+### `#to_ext`
+
+```ruby
+to_ext
+```
+
+The limits as the C API takes them, an [`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t) of
+[`Naraku::C`](C.md): a Hash of its fields, where no limit of the stack
+(`max_parse_stack_size` of `nil`) is [`NK_DEFAULT_MAX_PARSE_STACK_SIZE`](../../c/naraku/limits.md#nk_default_).
+`Naraku.parse` and `Naraku.parse_light` call it on the object given as
+`limits:`.
+
+Defined in `lib/naraku/limits.rb`.
+

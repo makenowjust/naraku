@@ -24,7 +24,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::C::PrismEncoding](Naraku/C/PrismEncoding.md) | 90 | 0 | 0 | 0 |
 | [Naraku::C::PropCache](Naraku/C/PropCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::CaptureEntry](Naraku/CaptureEntry.md) | 0 | 0 | 4 | 0 |
-| [Naraku::CaseFold](Naraku/CaseFold.md) | 1 | 1 | 3 | 0 |
+| [Naraku::CaseFold](Naraku/CaseFold.md) | 1 | 1 | 4 | 0 |
 | [Naraku::ClassExpr](Naraku/ClassExpr.md) | 0 | 0 | 2 | 0 |
 | [Naraku::ClassExpr::CharName](Naraku/ClassExpr/CharName.md) | 0 | 0 | 5 | 0 |
 | [Naraku::ClassExpr::CharProp](Naraku/ClassExpr/CharProp.md) | 0 | 0 | 6 | 0 |
@@ -75,7 +75,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::Node::Unknown](Naraku/Node/Unknown.md) | 0 | 0 | 2 | 0 |
 | [Naraku::ParseError](Naraku/ParseError.md) | 0 | 1 | 8 | 0 |
 | [Naraku::ParseResult](Naraku/ParseResult.md) | 0 | 0 | 8 | 0 |
-| [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 1 | 5 | 0 |
+| [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 1 | 6 | 0 |
 | [Naraku::Warning](Naraku/Warning.md) | 0 | 0 | 4 | 0 |
 | [Naraku::WarningCode](Naraku/WarningCode.md) | 9 | 0 | 0 | 0 |
 
