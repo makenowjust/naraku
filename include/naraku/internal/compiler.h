@@ -10019,14 +10019,16 @@ static inline bool ink_u32_array_array_include(const ink_u32_array_array_t* arra
 }
 
 /**
- * The case folding of the values of the C API (`ink_case_fold_from_ext`).
+ * The case folding of the values of the C API
+ * (`ink_case_fold_from_ext_values`).
  */
-nk_case_fold_t ink_case_fold_from_ext(uint32_t mode, uint32_t locale);
+nk_case_fold_t ink_case_fold_from_ext_values(uint32_t mode, uint32_t locale);
 
 /**
- * The values of the C API of the case folding (`ink_case_fold_to_ext`).
+ * The values of the C API of the case folding
+ * (`ink_case_fold_to_ext_values`).
  */
-ink_case_fold_ext_t ink_case_fold_to_ext(nk_case_fold_t self);
+ink_case_fold_ext_t ink_case_fold_to_ext_values(nk_case_fold_t self);
 
 /**
  * The charset mode of the value of the C API.

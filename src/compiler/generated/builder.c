@@ -1203,7 +1203,7 @@ static nk_error_t ink_builder_encode_all(
  * The case folding of the node at `i`, for the instructions.
  */
 static nk_error_t ink_builder_fold_of(ink_compiler_t* compiler, ink_builder_t* self, size_t i, size_t* out_result) {
-  ink_case_fold_ext_t ext = ink_case_fold_to_ext(self->tree->nodes->items[i].case_fold);
+  ink_case_fold_ext_t ext = ink_case_fold_to_ext_values(self->tree->nodes->items[i].case_fold);
   uint32_t mode = ext.mode;
   uint32_t locale = ext.locale;
   return ink_ir_fold(

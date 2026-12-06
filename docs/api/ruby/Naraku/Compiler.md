@@ -13,7 +13,7 @@ of it, and lowered to the instructions of the virtual machine).
 The compiler has two implementations of the same stages, which make the
 same programs and raise the same errors: `:c`, the C translated from the
 Ruby by Kikyo (kikyo/README.md), on the tree of the parser of C, through
-the extension (`Naraku::CompilerC.compile`); and `:ruby`, the Ruby of
+the extension (`Naraku::Internal.program_of`); and `:ruby`, the Ruby of
 lib/naraku/compiler, on the tree of the parser as Hashes. The merging of
 the limits and the options of the matchings (`program_settings`) is in
 Ruby for both.

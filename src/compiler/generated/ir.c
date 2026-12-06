@@ -359,7 +359,7 @@ ink_ir_case_folding_t ink_ir_case_fold_of(ink_ir_t* self, size_t fold) {
   uint32_t locale = fold_2.locale;
   return (
     ink_ir_case_folding_t
-  ){.charset_mode = ink_encoding_charset_mode(charset_mode), .case_fold = ink_case_fold_from_ext(mode, locale)};
+  ){.charset_mode = ink_encoding_charset_mode(charset_mode), .case_fold = ink_case_fold_from_ext_values(mode, locale)};
 }
 
 nk_error_t ink_ir_set(ink_compiler_t* compiler, ink_ir_t* self, ink_code_range_array_t* ranges, size_t* out_result) {

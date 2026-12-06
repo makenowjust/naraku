@@ -2,12 +2,19 @@
 
 # Naraku::Program
 
-A class, defined in `ext/naraku/engine.c`.
+A class, defined in `ext/naraku/engine.c` and `lib/naraku/program.rb`.
 
 A program of the matching, which the compiler makes of a pattern for an
 encoding (`Naraku::Compiler.compile`). Its matchings run on the bytes of a
 string by the virtual machine, which backtracks, or, when the program has
 an NFA, by the Pike VM and the DFA of the NFA.
+
+A program has a matching state of its own, which runs its matchings. For
+the tests, the state reads a fake clock by default, whose time goes on by
+1 millisecond at each call, and the program has the timeout of 10 seconds
+(`DEFAULT_MATCH_LIMITS`): a matching that does not end (a bug, or a
+pattern whose loop never ends) stops after as many check points, whatever
+the speed.
 
 ## Instance methods
 
@@ -19,7 +26,7 @@ dfa?
 
 Whether the program has a DFA of its NFA (an alphabet for it).
 
-Defined in `ext/naraku/engine.c` (`program_dfa_p`).
+Defined in `lib/naraku/program.rb`.
 
 ### `#encoding`
 
@@ -29,7 +36,7 @@ encoding
 
 The encoding of the program (a [`Naraku::Encoding`](Encoding.md)).
 
-Defined in `ext/naraku/engine.c` (`program_encoding`).
+An attribute, defined in `lib/naraku/program.rb`.
 
 ### `#linear_time?`
 
@@ -38,9 +45,10 @@ linear_time?
 ```
 
 Whether the compiler has memoized the whole program, or the program does
-not backtrack (`(**no_backtrack)`), as `Naraku::Regexp#linear_time?` tells.
+not backtrack (`(**no_backtrack)`), as `Naraku::Regexp#linear_time?`
+tells.
 
-Defined in `ext/naraku/engine.c` (`program_linear_time_p`).
+Defined in `lib/naraku/program.rb`.
 
 ### `#match_at`
 
@@ -48,10 +56,10 @@ Defined in `ext/naraku/engine.c` (`program_linear_time_p`).
 match_at(string, pos, begin_of_matching) -> [ranges, tried_at] or nil
 ```
 
-The match of the bytes of `string` from the byte `pos` exactly, as `search`
-gives it, or `nil`.
+The match of the bytes of `string` from the byte `pos` exactly, as
+`search` gives it, or `nil`.
 
-Defined in `ext/naraku/engine.c` (`program_match_at`).
+Defined in `lib/naraku/program.rb`.
 
 ### `#match_limits`
 
@@ -59,10 +67,10 @@ Defined in `ext/naraku/engine.c` (`program_match_at`).
 match_limits -> hash
 ```
 
-The limits of the matchings that the program keeps, as a Hash by the names
-of the fields of [`nk_match_limits_t`](../../c/naraku/limits.md#nk_match_limits_t).
+The limits of the matchings that the program keeps, as a Hash by the
+names of the fields of [`nk_match_limits_t`](../../c/naraku/limits.md#nk_match_limits_t).
 
-Defined in `ext/naraku/engine.c` (`program_match_limits`).
+Defined in `lib/naraku/program.rb`.
 
 ### `#match_options`
 
@@ -70,11 +78,11 @@ Defined in `ext/naraku/engine.c` (`program_match_limits`).
 match_options -> hash
 ```
 
-The options of the matchings that the program keeps, as a Hash by the names
-of the fields of [`nk_match_options_t`](../../c/naraku/match_options.md#nk_match_options_t) (the strategy of the memo table by its
-name, `:auto`, `:keep_all`, `:evict` or `:none`).
+The options of the matchings that the program keeps, as a Hash by the
+names of the fields of [`nk_match_options_t`](../../c/naraku/match_options.md#nk_match_options_t) (the strategy of the memo
+table by its name, `:auto`, `:keep_all`, `:evict` or `:none`).
 
-Defined in `ext/naraku/engine.c` (`program_match_options`).
+Defined in `lib/naraku/program.rb`.
 
 ### `#nfa?`
 
@@ -84,7 +92,7 @@ nfa?
 
 Whether the program has an NFA, which the Pike VM and the DFA run.
 
-Defined in `ext/naraku/engine.c` (`program_nfa_p`).
+Defined in `lib/naraku/program.rb`.
 
 ### `#num_captures`
 
@@ -94,7 +102,7 @@ num_captures
 
 The number of the capture groups of the program.
 
-Defined in `ext/naraku/engine.c` (`program_num_captures`).
+Defined in `lib/naraku/program.rb`.
 
 ### `#search`
 
@@ -104,13 +112,13 @@ search(string, start, begin_of_matching) -> [ranges, tried_at] or nil
 
 Searches the bytes of `string` from the byte `start` to their end: the
 match from the first position that matches, as `[ranges, tried_at]`, or
-`nil`. `ranges` is `[begin, end, begin, end, ...]`, the range of the whole
-match and then of each group (`nil` and `nil` for a group not set), in
-bytes, and `tried_at` the position the matching was tried from. `\G`
-matches at `begin_of_matching`. Raises [`Naraku::Error`](Error.md) for an error of the
-matching (e.g., of its limits).
+`nil`. `ranges` is `[begin, end, begin, end, ...]`, the range of the
+whole match and then of each group (`nil` and `nil` for a group not
+set), in bytes, and `tried_at` the position the matching was tried
+from. `\G` matches at `begin_of_matching`. Raises [`Naraku::Error`](Error.md) for an
+error of the matching (e.g., of its limits).
 
-Defined in `ext/naraku/engine.c` (`program_search`).
+Defined in `lib/naraku/program.rb`.
 
 ### `#search_again`
 
@@ -118,8 +126,8 @@ Defined in `ext/naraku/engine.c` (`program_search`).
 search_again(string, start, begin_of_matching) -> [ranges, tried_at] or nil
 ```
 
-The same as `search`, on the same string (unchanged) as the last search by
-the program, keeping the records of its memo table.
+The same as `search`, on the same string (unchanged) as the last search
+by the program, keeping the records of its memo table.
 
-Defined in `ext/naraku/engine.c` (`program_search_again`).
+Defined in `lib/naraku/program.rb`.
 
