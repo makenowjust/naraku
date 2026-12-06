@@ -69,6 +69,12 @@ class CaseMapTest < Minitest::Test
 
   }.freeze
 
+  # A capacity that a String cannot have (also a negative one) is refused.
+  def test_case_map_capacity
+    assert_equal [3, 'ABC'.b, 0, true], US_ASCII.case_map(:upcase, 'abc', cap: 3).take(4)
+    assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'abc', cap: -1) }
+  end
+
   COMPAT.each do |name, enc|
     define_method(:"test_compat_case_maps_are_the_rules_#{name}") do
       _, table = CompatRules.build(name, Unicode::VERSION)

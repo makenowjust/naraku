@@ -305,9 +305,10 @@ static VALUE encoding_fold(VALUE self, VALUE code, VALUE case_fold, VALUE mode) 
 // Returns `[read, written_bytes, error, modified, state]` (`state` is the bits of `nk_case_map_state_t`).
 static VALUE encoding_case_map(VALUE self, VALUE op, VALUE locale, VALUE bytes, VALUE cap, VALUE mode, VALUE state) {
   StringValue(bytes);
-  size_t capacity =
+  size_t capacity = check_capacity(
     NIL_P(cap) ? nk_encoding_case_map_bound(naraku_encoding_get(self), (nk_case_map_op_t)NUM2INT(op), BYTES_LEN(bytes))
-               : NUM2SIZET(cap);
+               : NUM2SIZET(cap)
+  );
   VALUE out = rb_str_buf_new((long)(capacity > 0 ? capacity : 1));
   nk_case_map_state_t st = {.bits = NUM2UINT(state)};
   nk_case_map_t r = nk_encoding_case_map(
