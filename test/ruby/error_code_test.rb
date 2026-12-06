@@ -37,6 +37,26 @@ class ErrorCodeTest < Minitest::Test
     end
   end
 
+  def warning_codes = Naraku::WarningCode.constants.to_h { [it, Naraku::WarningCode.const_get(it)] }
+
+  def test_code_of_parser_warning
+    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, '\\i]')
+    parser.parse
+    warnings = parser.warnings.map { it[:warning] }
+    assert_equal [Naraku::WarningCode::UNKNOWN_ESCAPE, Naraku::WarningCode::LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS],
+                 warnings
+  end
+
+  # The names are of all the warnings (numbered from 0), each with its own
+  # code and message.
+  def test_codes_are_of_warnings
+    assert_equal (0...warning_codes.size).to_a, warning_codes.values.sort
+    warning_codes.each do |name, code|
+      refute_equal 'BUG: unknown warning', Naraku.warning_message(code), name
+    end
+    assert_equal 'BUG: unknown warning', Naraku.warning_message(warning_codes.size)
+  end
+
   def test_category_of_codes
     assert_equal :success, Naraku.error_category(0)
     assert_equal :resource, Naraku.error_category(Naraku::ErrorCode::MEMORY_ALLOCATION_FAILED)

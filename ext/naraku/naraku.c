@@ -1,6 +1,6 @@
 #include "naraku_ext.h"
 
-#include <naraku/internal/error_messages.h>  // for the names of the error codes
+#include <naraku/internal/error_messages.h>  // for the names of the error and warning codes
 
 VALUE rb_mNaraku;
 VALUE rb_eNarakuError;
@@ -77,6 +77,18 @@ static void define_error_codes(void) {
   INK_NON_PARSER_ERROR_MESSAGES(DEFINE_ERROR_CODE)
 }
 
+// Defines the warning code `code` in `module`, by its name without `NK_WARN_`
+// (e.g., `Naraku::WarningCode::UNKNOWN_ESCAPE`).
+#define DEFINE_WARNING_CODE(code, message) rb_define_const(module, &(#code)[sizeof("NK_WARN_") - 1], INT2FIX(code));
+
+// The codes of the warnings (`nk_warning_t`) by their names, in
+// `Naraku::WarningCode`: the values of `:warning` of `Naraku::Parser#warnings`,
+// whose messages `Naraku.warning_message` gives.
+static void define_warning_codes(void) {
+  VALUE module = rb_define_module_under(rb_mNaraku, "WarningCode");
+  INK_WARNING_MESSAGES(DEFINE_WARNING_CODE)
+}
+
 RUBY_FUNC_EXPORTED void Init_naraku(void) {
   rb_mNaraku = rb_define_module("Naraku");
   rb_eNarakuError = rb_define_class_under(rb_mNaraku, "Error", rb_eStandardError);
@@ -86,6 +98,7 @@ RUBY_FUNC_EXPORTED void Init_naraku(void) {
   rb_define_singleton_method(rb_mNaraku, "error_category", naraku_s_error_category, 1);
   rb_define_singleton_method(rb_mNaraku, "warning_message", naraku_s_warning_message, 1);
   define_error_codes();
+  define_warning_codes();
 
   rb_define_const(rb_mNaraku, "CASE_FOLD_MODE_FULL", INT2FIX(NK_CASE_FOLD_MODE_FULL));
   rb_define_const(rb_mNaraku, "CASE_FOLD_MODE_SIMPLE", INT2FIX(NK_CASE_FOLD_MODE_SIMPLE));

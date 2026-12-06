@@ -16,7 +16,8 @@
  * `nk_warning_message` switch on all of them, so that the compiler checks
  * that every code has one; `nk_prism_error_message` on the errors of the
  * parsers only, so that prism compiles the messages of these errors only. The
- * Ruby extension names the codes of the errors by them (`Naraku::ErrorCode`).
+ * Ruby extension names the codes of the errors and of the warnings by them
+ * (`Naraku::ErrorCode`, `Naraku::WarningCode`).
  */
 
 #ifndef NARAKU_INTERNAL_ERROR_MESSAGES_H
