@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-require_relative 'test_helper'
+require 'minitest/autorun'
+require 'rbconfig'
 require_relative '../../rakelib/memory_watchdog'
 
 # The watchdog of the memory of the tests (rakelib/memory_watchdog.rb), on a

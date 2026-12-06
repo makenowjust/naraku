@@ -70,7 +70,7 @@ mapping tables that the repository does not contain into
 
 ```sh
 bundle exec rake data         # once, before the tests
-bundle exec rake test         # test:c, test:ruby and test:kagura
+bundle exec rake test         # test:c, test:ruby, test:kagura and test:tools
 ```
 
 - `rake test:c`: the tests in C (`test/c`, with the expected values in
@@ -87,6 +87,8 @@ bundle exec rake test         # test:c, test:ruby and test:kagura
   plain implementation of the matching in Ruby on the tree of the parser,
   which defines the results of a matching. Its tests run the test cases
   written in the specification (`docs/ja/spec`).
+- `rake test:tools`: the tests of the libraries of the Rake tasks (`test/tools`),
+  as the watchdog of the memory below. They do not load Naraku.
 
 `TESTOPTS` is passed to the runner of the tests, and `JOBS` is the number of the processes.
 

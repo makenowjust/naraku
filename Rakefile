@@ -63,6 +63,13 @@ def run_cruby_tests(ext_dir, env = {}, dir: 'test/ruby', libs: [])
   end
 end
 
+# Runs the tests in `dir` that do not load Naraku, in one process, under the
+# watchdog of the memory.
+def run_ruby_tests(dir)
+  command = [RbConfig.ruby, '-e', test_loader(dir), '--', *Shellwords.split(ENV.fetch('TESTOPTS', ''))]
+  with_memory_watchdog { |watchdog| run_watched(watchdog, {}, *command, label: "the tests of #{dir}") }
+end
+
 # The processes of the tests run under a watchdog of their memory
 # (rakelib/memory_watchdog.rb): when a process of the tests takes more than
 # MEMORY_LIMIT, the watchdog kills the tests, and the task fails with its
@@ -246,8 +253,8 @@ task :clean do
   sh 'make clean'
 end
 
-desc 'Run the tests in C, the tests in Ruby and the tests of Kagura'
-task test: %w[test:c test:ruby test:kagura]
+desc 'Run the tests in C, the tests in Ruby, the tests of Kagura and the tests of the tools'
+task test: %w[test:c test:ruby test:kagura test:tools]
 
 namespace :test do
   desc 'Run the tests in C (test/c) built with cc, without Ruby'
@@ -280,6 +287,9 @@ namespace :test do
   task kagura: 'build:ext' do
     run_cruby_tests('build/ext', dir: 'kagura/test', libs: ['kagura/lib'])
   end
+
+  desc 'Run the tests of the libraries of the Rake tasks (test/tools), without the CRuby extension'
+  task(:tools) { run_ruby_tests('test/tools') }
 end
 
 desc 'Run all the lints (lint:ruby, lint:downloaded_mappings, lint:generated, lint:mappings, lint:prism_sources, ' \
