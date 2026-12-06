@@ -3,10 +3,11 @@
 require 'json'
 
 # Traditional Chinese: Big5 (and CP950), Big5-HKSCS (and CP951), Big5-UAO, EUC-TW.
-# The charsets, quirks and alignments of this family (see tools/compat_rules.rb
-# for define_charset, quirk, quirk_charsets and alignment).
+# The charsets, quirks and alignments of this family (see
+# tools/lib/compat_rules.rb for define_charset, quirk, quirk_charsets and
+# alignment).
 #
-# The tables of each Ruby encoding (also in tools/compat/mappings/README.md):
+# The tables of each Ruby encoding (also in data/mappings/README.md):
 #
 # - Big5: `CP950.TXT` (Ruby's Big5 converter is glibc's BIG5, which follows
 #   Microsoft's CP950), and the user-defined area 0xC6A1..0xC8FE mapped to the
@@ -125,7 +126,7 @@ module CompatRules
 
   # The code points of the characters of Unicode 3.0 (ISO/IEC 10646-1:2000), by DerivedAge.txt of the UCD.
   def unicode_3_0_code_points
-    path = File.join(__dir__, '..', '..', 'data', 'unicode', UNICODE_VERSION, 'ucd', 'DerivedAge.txt')
+    path = File.join(__dir__, '..', '..', '..', 'data', 'unicode', UNICODE_VERSION, 'ucd', 'DerivedAge.txt')
     File.foreach(path).each_with_object(Set.new) do |line, set|
       next unless line =~ /\A(\h+)(?:\.\.(\h+))?\s*;\s*(\d+)\.(\d+)/
       next unless ([Regexp.last_match(3).to_i, Regexp.last_match(4).to_i] <=> [3, 0]) <= 0

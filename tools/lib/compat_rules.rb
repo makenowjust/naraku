@@ -6,7 +6,7 @@
 # alone): correct data and the rules of the quirks kept for compatibility.
 #
 # - Correct data: the Unicode Character Database, and the mapping tables of
-#   the coded character sets in `tools/compat/mappings/` (taken from their
+#   the coded character sets in `data/mappings/` (taken from their
 #   original sources, not from Ruby). A code has the properties, the case
 #   folding and the case mapping of its Unicode character, restricted to the
 #   characters of the charset (a folding or a mapping is used only when all
@@ -23,9 +23,9 @@
 #   table lists) are fixed, so they are not listed as quirks.
 #
 # The charsets, quirks and alignments are defined per family of encodings in
-# `tools/compat/*.rb` (loaded at the end of this file), with `define_charset`,
-# `quirk`, `quirk_charsets` and `alignment`. This file has only the shared
-# machinery.
+# `tools/lib/compat/*.rb` (loaded at the end of this file), with
+# `define_charset`, `quirk`, `quirk_charsets` and `alignment`. This file has
+# only the shared machinery.
 #
 # Nothing here is extracted from Ruby's behavior. Used by
 # `tools/gen_compat_charset.rb` (the build) and by the tests.
@@ -37,7 +37,7 @@ require_relative 'compat_charset'
 require_relative 'download_mappings'
 
 module CompatRules
-  MAPPINGS_DIR = File.expand_path('compat/mappings', __dir__)
+  MAPPINGS_DIR = File.expand_path('../../data/mappings', __dir__)
   # The version of the UCD for EmojiSources.txt and the other files of the UCD
   # that the families read.
   UNICODE_VERSION = Unicode::VERSION
@@ -67,7 +67,7 @@ module CompatRules
   NOT_IN_RUBY_CONVERTER = 'character-not-in-ruby-converter'
   USER_DEFINED_CODE = 'user-defined-code'
 
-  # The registries, filled by `tools/compat/*.rb` (so not frozen).
+  # The registries, filled by `tools/lib/compat/*.rb` (so not frozen).
   # rubocop:disable Style/MutableConstant
   QUIRKS = []
   CONVERTER_ALIGNMENTS = []
@@ -147,9 +147,9 @@ module CompatRules
     end
   end
 
-  # The path of the mapping table `file`: in MAPPINGS_DIR, or in data/mappings/
-  # for the tables that the repository does not contain
-  # (tools/download_mappings.rb).
+  # The path of the mapping table `file`: in MAPPINGS_DIR, or in
+  # data/mappings/downloaded/ for the tables that the repository does not
+  # contain (tools/lib/download_mappings.rb).
   def mapping_path(file)
     return File.join(MAPPINGS_DIR, file) unless DownloadedMappings::FILES.key?(file)
 

@@ -523,7 +523,7 @@ module Unicode
 
     # Returns a path to the UCD file for the given version and file name.
     def path_for(version, type, file)
-      File.join(File.dirname(__FILE__), '../..', 'data/unicode', version, type.to_s, file)
+      File.join(File.dirname(__FILE__), '../../..', 'data/unicode', version, type.to_s, file)
     end
 
     # Loads the UCD or similar format file for the given version and file name,

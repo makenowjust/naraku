@@ -104,7 +104,7 @@ module Unicode
 
     private
 
-    def path(file) = File.join(__dir__, '..', '..', 'data', 'unicode', @version, 'ucd', file)
+    def path(file) = File.join(__dir__, '..', '..', '..', 'data', 'unicode', @version, 'ucd', file)
 
     def each_line(file)
       File.foreach(path(file)) do |line|

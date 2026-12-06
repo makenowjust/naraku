@@ -11,7 +11,7 @@
 #
 #   ruby tools/list_duplicate_codes.rb UNICODE_VERSION [NAME...]
 
-require_relative 'compat_rules'
+require_relative 'lib/compat_rules'
 
 version, *names = ARGV
 abort 'usage: list_duplicate_codes.rb UNICODE_VERSION [NAME...]' unless version

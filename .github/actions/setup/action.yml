@@ -1,5 +1,5 @@
 name: Set up
-description: Ruby, the gems and the data that are not in the repository (data/)
+description: Ruby, the gems and the data that are not in the repository (data/unicode, data/mappings/downloaded)
 
 runs:
   using: composite
@@ -9,13 +9,17 @@ runs:
         ruby-version: '4.0.10'
         bundler-cache: true
 
-    # The UCD and the mapping tables are downloaded from the sites of their
-    # sources: they are kept in the cache, and downloaded again only when the
-    # versions or the lists of the files change.
+    # The UCD and the mapping tables that are not in the repository are
+    # downloaded from the sites of their sources: they are kept in the cache,
+    # and downloaded again only when the versions or the lists of the files
+    # change. The cache has only the downloaded data: the mapping tables of
+    # data/mappings in the repository are not restored from it.
     - uses: actions/cache@v6
       with:
-        path: data
-        key: data-${{ hashFiles('tools/unicode/version.rb', 'tools/download_ucd.rb', 'tools/download_mappings.rb') }}
+        path: |
+          data/unicode
+          data/mappings/downloaded
+        key: data-${{ hashFiles('tools/lib/unicode/version.rb', 'tools/download_ucd.rb', 'tools/lib/download_mappings.rb') }}
 
     - name: Download the data that are missing
       shell: bash

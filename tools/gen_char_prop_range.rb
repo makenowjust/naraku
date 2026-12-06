@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require_relative 'unicode/char_prop_catalog'
-require_relative 'unicode/trie'
+require_relative 'lib/unicode/char_prop_catalog'
+require_relative 'lib/unicode/trie'
 
 # The properties of the POSIX bracket classes and the like (char_prop 0..15),
 # whose membership is a bit of a three-stage table (one lookup per code, as

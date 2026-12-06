@@ -94,25 +94,25 @@ SUCH DAMAGE.
 Third-party data
 ================
 
-The mapping tables in tools/compat/mappings/ are kept as their sources
-published them (tools/compat/mappings/README.md lists their URLs, the dates of
-retrieval and their SHA-256); only the files of cns11643/ are renamed. Some
-data are not in the repository: tools/download_ucd.rb downloads the Unicode
-Character Database into data/unicode/, and tools/download_mappings.rb
-downloads the mapping tables that are not redistributed (GB12345.TXT, the
-tables of eucJP-ms and the table of Big5-UAO, below) into data/mappings/. The
-files generated from these data are in the repository:
+The mapping tables in data/mappings/ are kept as their sources published
+them (data/mappings/README.md lists their URLs, the dates of retrieval and
+their SHA-256); only the files of cns11643/ are renamed. Some data are not in
+the repository: tools/download_ucd.rb downloads the Unicode Character
+Database into data/unicode/, and tools/download_mappings.rb downloads the
+mapping tables that are not redistributed (GB12345.TXT, the tables of
+eucJP-ms and the table of Big5-UAO, below) into data/mappings/downloaded/.
+The files generated from these data are in the repository:
 
 - the files of src/encoding/charset/generated/ and src/encoding/generated/
   (the header of each file names its charset, and
-  tools/compat/mappings/README.md lists the tables of each charset);
+  data/mappings/README.md lists the tables of each charset);
 - include/naraku/prop_names.h, include/naraku/unicode_versions.h and
   docs/api/naraku/prop_names.md;
 - test/cases/char_names_ucd.txt, test/cases/grapheme_break_test.txt,
   test/cases/normalization_test.txt and
   test/cases/normalization_test_unchanged.txt.
 
-The other documents cited in tools/compat/mappings/README.md (the lists of
+The other documents cited in data/mappings/README.md (the lists of
 the emoji of NTT docomo, KDDI and SoftBank, the sources of Emacs, the
 conversion tables of Ruby, and others) are not in the repository: only facts
 such as code positions and their ranges are taken from them.
@@ -127,7 +127,7 @@ Files:
   (https://www.unicode.org/Public/), © Unicode, Inc., and the files generated
   from them (above).
 - The mapping tables of https://www.unicode.org/Public/MAPPINGS/ in
-  tools/compat/mappings/:
+  data/mappings/:
   - © Unicode, Inc.: 8859-1.TXT, single_byte/8859-*.TXT, JIS0201.TXT,
     JIS0208.TXT, JIS0212.TXT, KSX1001.TXT, BIG5.TXT, single_byte/KOI8-R.TXT
     and single_byte/KOI8-U.TXT;
@@ -135,15 +135,15 @@ Files:
     CP949.TXT, CP950.TXT and single_byte/CP*.TXT;
   - the tables of Apple (VENDORS/APPLE), © 1994-2002, 2005 Apple Computer,
     Inc.: JAPANESE.TXT and single_byte/APPLE-*.TXT.
-- GB2312.TXT in tools/compat/mappings/, and GB12345.TXT (not in the
+- GB2312.TXT in data/mappings/, and GB12345.TXT (not in the
   repository: tools/download_mappings.rb downloads it; the generated files of
   the charsets of GB12345, *gb12345*, are derived from it): tables once in
   https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/GB/ (retrieved
   through the Internet Archive), © 1991-1999 and © 1991-1994 Unicode, Inc.
-- single_byte/ibm-720_P100-1997.ucm in tools/compat/mappings/: from ICU
+- single_byte/ibm-720_P100-1997.ucm in data/mappings/: from ICU
   (https://github.com/unicode-org/icu), © 2016 and later Unicode, Inc. and
   others; © 1995-2007 International Business Machines Corporation and others.
-- The 18 mappings of GB 18030-2022 in tools/compat/simplified_chinese.rb
+- The 18 mappings of GB 18030-2022 in tools/lib/compat/simplified_chinese.rb
   (GB18030_2022_CHANGES): from the data attached to L2/23-003R, "Industry
   Recommendations for GB 18030 Testing & Certification", Unicode Technical
   Committee, 2023-01-17
@@ -209,7 +209,7 @@ WHATWG Encoding Standard
 ------------------------
 
 Files: index-gb18030.txt, index-gb18030-ranges.txt and index-big5.txt in
-tools/compat/mappings/ (not modified), and the generated files of the
+data/mappings/ (not modified), and the generated files of the
 charsets of GB18030 (*gb18030*).
 
 The index files are part of the Encoding Standard
@@ -250,7 +250,7 @@ Project X0213
 -------------
 
 Files: euc-jis-2004-std.txt and sjis-0213-2004-std.txt in
-tools/compat/mappings/ (https://x0213.org/codetable/), and the generated
+data/mappings/ (https://x0213.org/codetable/), and the generated
 files of the charsets of EUC-JIS-2004, Shift_JIS-2004 and Emacs-Mule
 (*euc_jis_2004*, *shift_jis_2004*, *emacs_mule*).
 
@@ -263,7 +263,7 @@ files of the charsets of EUC-JIS-2004, Shift_JIS-2004 and Emacs-Mule
 Hong Kong Supplementary Character Set
 -------------------------------------
 
-Files: hkscs/HKSCS2016.json in tools/compat/mappings/, and the generated
+Files: hkscs/HKSCS2016.json in data/mappings/, and the generated
 files of the charsets of Big5-HKSCS and CP951 (*big5_hkscs*, *cp951*).
 
 Source: "Hong Kong Supplementary Character Set related information"
@@ -279,7 +279,7 @@ redistributed under the Terms and Conditions of DATA.GOV.HK
 CNS 11643 (全字庫)
 ------------------
 
-Files: the files of cns11643/ in tools/compat/mappings/ (renamed without
+Files: the files of cns11643/ in data/mappings/ (renamed without
 spaces), and the generated files of the charset of EUC-TW (*euc_tw*).
 
 Source: CNS11643中文標準交換碼全字庫 (the CNS 11643 full character set),
@@ -327,7 +327,7 @@ the site of MozTW is under CC BY-SA 3.0 TW unless otherwise noted.
 RFC 1456
 --------
 
-Files: rfc1456.txt in tools/compat/mappings/ (not modified), and the
+Files: rfc1456.txt in data/mappings/ (not modified), and the
 generated files of the charset of Emacs-Mule (*emacs_mule*).
 
 RFC 1456, "Conventions for Encoding the Vietnamese Language",

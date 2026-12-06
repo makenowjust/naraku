@@ -41,7 +41,7 @@ end
 Minitest::Test.singleton_class.prepend(NarakuTestShard) if ENV.key?('NARAKU_TEST_SHARD')
 
 # The test that the process runs, for the watchdog of the memory of the tests
-# (`rake test:ruby`, tools/memory_watchdog.rb): with NARAKU_TEST_RUNNING_DIR,
+# (`rake test:ruby`, rakelib/memory_watchdog.rb): with NARAKU_TEST_RUNNING_DIR,
 # its name is the first line of the file of the process there, which the
 # watchdog names when it kills the tests.
 module NarakuTestRunning

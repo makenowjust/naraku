@@ -66,7 +66,7 @@ module Unicode
       verify
     end
 
-    def path(file) = File.join(__dir__, '..', '..', 'data', 'unicode', @version, 'ucd', file)
+    def path(file) = File.join(__dir__, '..', '..', '..', 'data', 'unicode', @version, 'ucd', file)
 
     # The SHA-256 of each file read, for the record of the generated files.
     def digests = FILES.to_h { [it, Digest::SHA256.file(path(it)).hexdigest] }

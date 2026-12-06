@@ -102,13 +102,13 @@ typedef enum {
 //
 // ============================================================================
 
-// The encodings and their charsets are in tools/encodings.rb. Each encoding is
-// defined in a source of its own, apart from its charsets: a static link takes
-// only the encodings it refers to, and sources.mk lists the sources of each
-// encoding for a host that builds the encodings apart. An encoding with
-// NARAKU_CONST_UNLESS_IMPORTED points to the charsets of the common sources
-// (the Unicode charsets, or the compat charset of ASCII), which such a host
-// may build into another library (`NARAKU_SHARED_DATA_IMPORTED`,
+// The encodings and their charsets are in tools/lib/encodings.rb. Each
+// encoding is defined in a source of its own, apart from its charsets: a
+// static link takes only the encodings it refers to, and sources.mk lists the
+// sources of each encoding for a host that builds the encodings apart. An
+// encoding with NARAKU_CONST_UNLESS_IMPORTED points to the charsets of the
+// common sources (the Unicode charsets, or the compat charset of ASCII), which
+// such a host may build into another library (`NARAKU_SHARED_DATA_IMPORTED`,
 // naraku/internal/charset.h).
 
 NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ascii_8bit;

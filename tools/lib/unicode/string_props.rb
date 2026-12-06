@@ -39,7 +39,7 @@ module Unicode
     def self.load(version)
       strings = PARTS.keys.to_h { [it, []] }
       PARTS.values.uniq.each do |file|
-        path = File.join(__dir__, '..', '..', 'data', 'unicode', version, 'emoji', file)
+        path = File.join(__dir__, '..', '..', '..', 'data', 'unicode', version, 'emoji', file)
         File.foreach(path) do |line|
           fields = line.sub(/#.*/, '').split(';').map(&:strip)
           next if fields.empty? || fields.all?(&:empty?)

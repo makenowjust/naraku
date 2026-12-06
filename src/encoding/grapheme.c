@@ -10,7 +10,7 @@
 // Grapheme clusters
 //
 // The boundaries are found by an automaton made from the rules of UAX #29 at
-// build time (tools/unicode/grapheme_rules.rb): it reads the class of each
+// build time (tools/lib/unicode/grapheme_rules.rb): it reads the class of each
 // character, and a transition tells whether the position before the
 // character is a boundary and gives the state after it. The state is what
 // the rules need of the text before a position (the parity of a run of

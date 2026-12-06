@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 # Special: MacJapanese (from Apple's JAPANESE.TXT), Emacs-Mule (and its replicas).
-# The charsets, quirks and alignments of this family (see tools/compat_rules.rb
-# for define_charset, quirk, quirk_charsets and alignment).
+# The charsets, quirks and alignments of this family (see
+# tools/lib/compat_rules.rb for define_charset, quirk, quirk_charsets and
+# alignment).
 module CompatRules
   module_function
 
@@ -25,7 +26,7 @@ module CompatRules
 
   # MacJapanese (a replica of Shift_JIS in Ruby, without a converter): Apple's
   # JAPANESE.TXT (Mac OS Japanese, the standard variant). Its compat charset
-  # is the one of Shift_JIS (`tools/encodings.rb`).
+  # is the one of Shift_JIS (`tools/lib/encodings.rb`).
   # - 0x00..0x7F are ASCII (Ruby's encodings are ASCII-compatible), not the
   #   YEN SIGN of the table at 0x5C.
   # - The single bytes 0x80, 0xA0 and 0xFD..0xFF of the table are not
@@ -170,7 +171,7 @@ module CompatRules
   # decomposition (the marks in canonical order) => the character.
   def canonical_compositions
     @canonical_compositions ||= begin
-      path = File.join(__dir__, '..', '..', 'data', 'unicode', UNICODE_VERSION, 'ucd', 'UnicodeData.txt')
+      path = File.join(__dir__, '..', '..', '..', 'data', 'unicode', UNICODE_VERSION, 'ucd', 'UnicodeData.txt')
       decomposition = {}
       @ccc = Hash.new(0)
       File.foreach(path) do |line|
@@ -274,7 +275,7 @@ module CompatRules
   #
   # Returns `[unicode, sequences]` of the slots made from the charset
   # components of Naraku today. The other slots are connected when their
-  # components exist (the list in tools/compat/mappings/README.md); until
+  # components exist (the list in data/mappings/README.md); until
   # then their codes are valid characters without a mapping (Cn).
   def emacs_mule_slots
     unicode = (0x00..0x7F).to_h { [it, it] }
@@ -396,7 +397,7 @@ module CompatRules
   # the ones of SJIS-KDDI of the rows 1..94 in the JIS form after 0x92, where:
   # - the rows 85..91 (0x75..0x7B) are the emoji of
   #   KDDI, and not the NEC-selected IBM extensions. KDDI's "EZweb絵文字一覧
-  #   【タイプD】" (typeD.pdf; the URL is in tools/compat/mappings/README.md)
+  #   【タイプD】" (typeD.pdf; the URL is in data/mappings/README.md)
   #   gives the JIS code of each emoji for e-mail: the Shift_JIS rows 107..110
   #   of an emoji are the JIS rows 85..88, and 101..103 are 89..91, at the same
   #   cell. The emoji are the ones of SJIS-KDDI (EmojiSources.txt); a code of

@@ -17,8 +17,8 @@
 #
 #   ruby tools/gen_normalization.rb UNICODE_VERSION > src/encoding/generated/normalization_unicode.gen.h
 
-require_relative 'unicode/normalization'
-require_relative 'unicode/trie'
+require_relative 'lib/unicode/normalization'
+require_relative 'lib/unicode/trie'
 
 version = ARGV[0]
 abort 'usage: gen_normalization.rb UNICODE_VERSION' unless version

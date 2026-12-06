@@ -1,11 +1,12 @@
 # frozen_string_literal: true
 
 # The remaining single-byte encodings (ISO-8859-*, Windows-125*, KOI8-*, IBM*, mac*, TIS-620 and so on).
-# The charsets, quirks and alignments of this family (see tools/compat_rules.rb
-# for define_charset, quirk, quirk_charsets and alignment).
+# The charsets, quirks and alignments of this family (see
+# tools/lib/compat_rules.rb for define_charset, quirk, quirk_charsets and
+# alignment).
 #
 # - Each charset comes from its original table in
-#   `tools/compat/mappings/single_byte/` (unicode.org, and ICU's IBM table for
+#   `data/mappings/single_byte/` (unicode.org, and ICU's IBM table for
 #   IBM720; the README there has the sources). The codes 0x00..0x7F are ASCII
 #   in every charset (Ruby's encodings are ASCII-compatible); a table that
 #   says otherwise lists the codes in `ascii_overrides`.

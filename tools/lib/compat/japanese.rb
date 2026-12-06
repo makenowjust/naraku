@@ -3,7 +3,7 @@
 # The compat and consistent charsets of the Japanese encodings: Shift_JIS,
 # EUC-JP, Windows-31J and their replicas (eucJP-ms, CP51932, EUC-JIS-2004),
 # Shift_JIS-2004, and the Shift_JIS of the mobile carriers
-# (`tools/compat/japanese_carriers.rb`).
+# (`tools/lib/compat/japanese_carriers.rb`).
 module CompatRules
   module_function
 

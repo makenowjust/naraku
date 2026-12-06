@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# Generates the sources of the encodings from the tables of tools/encodings.rb:
+# Generates the sources of the encodings from the tables of
+# tools/lib/encodings.rb:
 #
 #   ruby tools/gen_encodings.rb --encoding NAME > src/encoding/generated/encoding_NAME.gen.c
 #   ruby tools/gen_encodings.rb --declarations > include/naraku/internal/charsets.h
@@ -14,7 +15,7 @@
 #   for prism, as a fragment of a Makefile (the sources of src/ as they are
 #   when it runs).
 
-require_relative 'encodings'
+require_relative 'lib/encodings'
 
 def usage = abort('usage: gen_encodings.rb --encoding NAME | --declarations | --sources')
 
@@ -25,7 +26,7 @@ def emit_encoding(name)
   source = encoding_source(name)
   imported = imported_pointers(source)
   puts "// #{generated_line("--encoding #{name}")}"
-  puts "// The encoding #{ruby_name} (tools/encodings.rb)."
+  puts "// The encoding #{ruby_name} (tools/lib/encodings.rb)."
   puts
   puts '#include <naraku/internal/charset.h>'
   puts
@@ -43,8 +44,8 @@ def init_encodings = ENCODINGS.keys.reject { imported_pointers(encoding_source(i
 def emit_declarations
   compat = COMPAT_CHARSETS.values.map(&:first)
   puts "// #{generated_line('--declarations')}"
-  puts '// The charsets of the encodings (tools/encodings.rb), each defined in a source'
-  puts '// of its own (src/encoding/charset/generated/), with NARAKU_SHARED_DATA'
+  puts '// The charsets of the encodings (tools/lib/encodings.rb), each defined in a'
+  puts '// source of its own (src/encoding/charset/generated/), with NARAKU_SHARED_DATA'
   puts '// (naraku/internal/charset.h): a host may build the sources of an encoding'
   puts '// apart from the common sources (sources.mk).'
   puts

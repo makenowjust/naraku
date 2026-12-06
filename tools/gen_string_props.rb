@@ -2,7 +2,8 @@
 
 # Generates the table of the properties of strings of emoji (`RGI_Emoji` and
 # its parts) in Unicode code points, from emoji-sequences.txt and
-# emoji-zwj-sequences.txt of the version (see tools/unicode/string_props.rb).
+# emoji-zwj-sequences.txt of the version (see
+# tools/lib/unicode/string_props.rb).
 # The consistent charsets of the non-Unicode encodings have their own tables,
 # in their codes (tools/gen_consistent_charset.rb).
 #
@@ -10,7 +11,7 @@
 #
 #   ruby tools/gen_string_props.rb UNICODE_VERSION > src/encoding/generated/string_props_unicode.gen.h
 
-require_relative 'string_props_table'
+require_relative 'lib/string_props_table'
 
 version = ARGV[0]
 abort 'usage: gen_string_props.rb UNICODE_VERSION' unless version

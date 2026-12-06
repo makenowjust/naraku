@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Checks the mappings "code -> Unicode" of the compat charsets (the original
-# tables with the alignments, `tools/compat_rules.rb`) against Ruby's
+# tables with the alignments, `tools/lib/compat_rules.rb`) against Ruby's
 # converters (`String#encode` to UTF-8).
 #
 # The converters stay in Ruby outside Naraku, so this is the only comparison
@@ -14,7 +14,7 @@
 #
 #   ruby tools/check_mappings.rb VERSION
 
-require_relative 'compat_rules'
+require_relative 'lib/compat_rules'
 
 version = ARGV[0] or abort 'usage: check_mappings.rb VERSION'
 abort "the mappings are checked against Ruby #{version} (this is #{RUBY_VERSION})" unless version == RUBY_VERSION
@@ -295,6 +295,6 @@ unless failures.empty?
     warn "#{encoding}:"
     differences.each { warn it }
   end
-  abort 'The mappings differ from Ruby\'s converters. Update CONVERTER_ALIGNMENTS in tools/compat_rules.rb ' \
+  abort 'The mappings differ from Ruby\'s converters. Update CONVERTER_ALIGNMENTS in tools/lib/compat_rules.rb ' \
         '(after checking that the converter is not wrong).'
 end

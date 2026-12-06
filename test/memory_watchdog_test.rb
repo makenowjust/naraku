@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
-require_relative '../tools/memory_watchdog'
+require_relative '../rakelib/memory_watchdog'
 
-# The watchdog of the memory of the tests (tools/memory_watchdog.rb), on a
+# The watchdog of the memory of the tests (rakelib/memory_watchdog.rb), on a
 # small limit.
 class MemoryWatchdogTest < Minitest::Test
   LIMIT = 100 * (1024**2)
@@ -31,7 +31,9 @@ class MemoryWatchdogTest < Minitest::Test
   def test_kills_the_group_over_the_limit
     skip_unless_watched
     watchdog = MemoryWatchdog.new(limit: LIMIT)
-    pid = watchdog.spawn({}, RbConfig.ruby, '-e', RUNAWAY, label: 'the runaway')
+    # Without Bundler and RubyGems, so that the parent stays far under the limit
+    # (with ASan it is close to it with them) and the forked process passes it.
+    pid = watchdog.spawn({ 'RUBYOPT' => nil }, RbConfig.ruby, '--disable-gems', '-e', RUNAWAY, label: 'the runaway')
     status = watchdog.wait.first
     assert_predicate watchdog, :killed?
     assert_equal Signal.list.fetch('KILL'), status.termsig
