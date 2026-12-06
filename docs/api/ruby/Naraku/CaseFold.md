@@ -16,7 +16,8 @@ or `:ascii`.
 DEFAULT = new
 ```
 
-(No description.)
+The default case folding: `:full`, without the rules of a locale
+(`:none`), as [`nk_case_fold_default`](../../c/naraku/encoding.md#nk_case_fold_default).
 
 Defined in `lib/naraku.rb`.
 
@@ -29,7 +30,12 @@ LOCALES = {
 }.freeze
 ```
 
-(No description.)
+The locales of case folding ([`nk_case_fold_locale_t`](../../c/naraku/encoding.md#nk_case_fold_locale_t)) by their names:
+`:none`, no rules of a locale; `:turkic`, the Turkic rules (`I` to
+U+0131, and U+0130 to `i`), only in the Unicode charset; `:lithuanian`,
+the same as `:none` (Unicode has the rules of a language only for the
+Turkic case folding); and `:ascii`, `A`-`Z` to `a`-`z` and no other
+folds, in both modes.
 
 Defined in `lib/naraku.rb`.
 
@@ -39,7 +45,10 @@ Defined in `lib/naraku.rb`.
 MODES = { full: CASE_FOLD_MODE_FULL, simple: CASE_FOLD_MODE_SIMPLE }.freeze
 ```
 
-(No description.)
+The modes of case folding ([`nk_case_fold_mode_t`](../../c/naraku/encoding.md#nk_case_fold_mode_t)) by their names:
+`:full`, the full case folding (with the folds to several codes, such as
+U+00DF to `ss`), and `:simple`, the simple case folding (one code to one
+code).
 
 Defined in `lib/naraku.rb`.
 
@@ -51,7 +60,8 @@ Defined in `lib/naraku.rb`.
 new(mode: :full, locale: :none)
 ```
 
-(No description.)
+A case folding of the mode `mode` (a key of `MODES`) and the locale
+`locale` (a key of `LOCALES`). Raises `ArgumentError` for another value.
 
 Defined in `lib/naraku.rb` (`initialize`).
 
@@ -89,10 +99,6 @@ Defined in `lib/naraku.rb`.
 
 ## Without a description
 
-- `DEFAULT`
-- `LOCALES`
-- `MODES`
-- `.new`
 - `#locale`
 - `#mode`
 
