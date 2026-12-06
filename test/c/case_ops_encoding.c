@@ -231,7 +231,6 @@ static void op_flag(case_call_t* call) {
 static const char* const STATUS_NAMES[] = {"valid", "invalid", "incomplete"};
 
 // next_char ENCODING BYTES => STATUS LEN CODE MISSING
-// (and, for a valid character, `nk_scheme_next_valid` gives the same)
 static void op_next_char(case_call_t* call) {
   SCHEME(0);
   size_t n;
@@ -247,12 +246,6 @@ static void op_next_char(case_call_t* call) {
   case_result_int(call, NULL, r.len);
   case_result_code(call, NULL, r.code);
   case_result_int(call, NULL, r.missing);
-  if (r.status == NK_CHAR_VALID) {
-    size_t len = 0;
-    uint32_t code = nk_scheme_next_valid(s, p, n, &len);
-    case_result_bool(call, "next_valid_agrees", code == r.code && len == r.len);
-    case_expect_by_default(call, "next_valid_agrees", "true");
-  }
 }
 
 // invalid_span ENCODING BYTES => N
@@ -367,30 +360,24 @@ static void op_encode(case_call_t* call) {
   free(buf);
 }
 
-// count / count_valid ENCODING BYTES => N
+// count ENCODING BYTES => N
 static void op_count(case_call_t* call) {
   SCHEME(0);
   size_t n;
   uint8_t* p = get_bytes(call, s, call->args[1], &n);
   if (p != NULL) {
-    bool valid = strcmp(call->op, "count_valid") == 0;
-    case_result_int(call, NULL, valid ? nk_scheme_count_valid(s, p, n) : nk_scheme_count(s, p, n));
+    case_result_int(call, NULL, nk_scheme_count(s, p, n));
   }
 }
 
-// offset_of / offset_of_valid ENCODING BYTES INDEX => OFFSET
+// offset_of ENCODING BYTES INDEX => OFFSET
 static void op_offset_of(case_call_t* call) {
   SCHEME(0);
   size_t n;
   uint64_t index;
   uint8_t* p = get_bytes(call, s, call->args[1], &n);
   if (p != NULL && case_int(call, call->args[2], &index)) {
-    bool valid = strcmp(call->op, "offset_of_valid") == 0;
-    case_result_int(
-      call,
-      NULL,
-      valid ? nk_scheme_offset_of_valid(s, p, n, (size_t)index) : nk_scheme_offset_of(s, p, n, (size_t)index)
-    );
+    case_result_int(call, NULL, nk_scheme_offset_of(s, p, n, (size_t)index));
   }
 }
 
@@ -1734,9 +1721,7 @@ const case_op_t case_encoding_ops[] = {
   {"scan", 2, 2, op_scan, ""},
   {"encode", 2, 2, op_encode, "cap"},
   {"count", 2, 2, op_count, ""},
-  {"count_valid", 2, 2, op_count, ""},
   {"offset_of", 3, 3, op_offset_of, ""},
-  {"offset_of_valid", 3, 3, op_offset_of, ""},
   {"single_byte_char", 2, 2, op_byte_predicate, ""},
   {"can_be_non_first_byte", 2, 2, op_byte_predicate, ""},
   {"has", 3, 3, op_has, "mode"},

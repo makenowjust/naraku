@@ -2,6 +2,9 @@
 
 #include <naraku/encoding.h>
 
+#include <stdint.h>
+#include <string.h>
+
 // ============================================================================
 //
 // `Naraku::C`: the charset and encoding API (`naraku/encoding.h`).
@@ -58,6 +61,59 @@ static nk_prop_cache_t* prop_cache_get(VALUE obj) {
     rb_raise(rb_eArgError, "the cache is freed");
   }
   return data->cache;
+}
+
+// ----------------------------------------------------------------------------
+// `Naraku::C::GraphemeCache`: an `nk_grapheme_cache_t` and its storage
+// ----------------------------------------------------------------------------
+
+// The mode of a `grapheme_cache_t` that is not used yet.
+#define GRAPHEME_CACHE_NO_MODE (-1)
+
+typedef struct {
+  nk_grapheme_cache_t cache;
+  bool initialized;
+  // A cache is valid only for one encoding, one mode and one text: the ones
+  // that it was first used with (`NULL`, `GRAPHEME_CACHE_NO_MODE` and `Qnil`
+  // before it), the text as a frozen String. The encodings are static.
+  const nk_encoding_t* encoding;
+  int mode;
+  VALUE text;
+} grapheme_cache_t;
+
+static void grapheme_cache_mark(void* ptr) {
+  rb_gc_mark(((grapheme_cache_t*)ptr)->text);
+}
+
+static void grapheme_cache_free(void* ptr) {
+  grapheme_cache_t* data = (grapheme_cache_t*)ptr;
+  xfree(data->cache.bits);
+  xfree(data);
+}
+
+static const rb_data_type_t grapheme_cache_type = {
+  .wrap_struct_name = "Naraku::C::GraphemeCache",
+  .function = {.dmark = grapheme_cache_mark, .dfree = grapheme_cache_free, .dsize = NULL},
+  .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
+static VALUE grapheme_cache_alloc(VALUE klass) {
+  grapheme_cache_t* data;
+  VALUE obj = TypedData_Make_Struct(klass, grapheme_cache_t, &grapheme_cache_type, data);
+  data->cache.bits = NULL;
+  data->cache.bits_cap = 0;
+  data->cache.origin = SIZE_MAX;
+  data->cache.scanned_to = 0;
+  data->cache.state.value = 0;
+  data->initialized = false;
+  data->encoding = NULL;
+  data->mode = GRAPHEME_CACHE_NO_MODE;
+  data->text = Qnil;
+  return obj;
+}
+
+static grapheme_cache_t* grapheme_cache_get(VALUE obj) {
+  return (grapheme_cache_t*)rb_check_typeddata(obj, &grapheme_cache_type);
 }
 
 // ----------------------------------------------------------------------------
@@ -719,22 +775,107 @@ static VALUE c_encoding_grapheme_count(VALUE self, VALUE enc, VALUE m, VALUE byt
 
 /*
  * call-seq:
+ *   grapheme_cache_t(cache) -> {bits_cap:, origin:, scanned_to:, state:}
+ *
+ * The fields of the `nk_grapheme_cache_t` of `cache` (a
+ * `Naraku::C::GraphemeCache`), without its storage (`bits`). `state` is an
+ * `nk_grapheme_state_t` (`{value:}`).
+ */
+static VALUE c_grapheme_cache_t(VALUE self, VALUE cache) {
+  grapheme_cache_t* data = grapheme_cache_get(cache);
+  VALUE h = rb_hash_new();
+  SET(h, "bits_cap", SIZET2NUM(data->cache.bits_cap));
+  SET(h, "origin", SIZET2NUM(data->cache.origin));
+  SET(h, "scanned_to", SIZET2NUM(data->cache.scanned_to));
+  SET(h, "state", grapheme_state_new(data->cache.state));
+  return h;
+}
+
+/*
+ * call-seq:
+ *   grapheme_cache_init(cache, bits_cap) -> nil
+ *
+ * `nk_grapheme_cache_init`: initializes `cache` (a
+ * `Naraku::C::GraphemeCache`, as `allocate` makes it) with a storage of
+ * `bits_cap` words. The cache owns the storage, so `bits` is not an argument.
+ * A cache that is initialized again is a new cache.
+ */
+static VALUE c_grapheme_cache_init(VALUE self, VALUE cache, VALUE bits_cap) {
+  grapheme_cache_t* data = grapheme_cache_get(cache);
+  long words = NUM2LONG(bits_cap);
+  if (words < 0) {
+    rb_raise(rb_eArgError, "negative capacity");
+  }
+  uint64_t* bits = words > 0 ? ALLOC_N(uint64_t, (size_t)words) : NULL;
+  xfree(data->cache.bits);
+  nk_grapheme_cache_init(&data->cache, bits, (size_t)words);
+  data->initialized = true;
+  data->encoding = NULL;
+  data->mode = GRAPHEME_CACHE_NO_MODE;
+  data->text = Qnil;
+  return Qnil;
+}
+
+// The cache of the argument `cache` of a question about `bytes` with
+// `encoding` and `mode`: `NULL` for `nil`, or the cache of a
+// `Naraku::C::GraphemeCache` that is initialized and that is not of another
+// encoding, another mode or other bytes. Called after the conversions of the
+// other arguments (which may run methods that change the cache or the bytes),
+// just before the question. A cache that is not used yet takes the encoding,
+// the mode and the bytes. `*text` is the bytes that the question reads:
+// `bytes` without a cache, and the bytes of the cache with one (the same as
+// `bytes`, and they do not change).
+static nk_grapheme_cache_t*
+grapheme_cache_of(VALUE cache, const nk_encoding_t* encoding, nk_charset_mode_t mode, VALUE bytes, VALUE* text) {
+  *text = bytes;
+  if (NIL_P(cache)) {
+    return NULL;
+  }
+  grapheme_cache_t* data = grapheme_cache_get(cache);
+  if (!data->initialized) {
+    rb_raise(rb_eArgError, "the cache is not initialized");
+  }
+  if (data->mode == GRAPHEME_CACHE_NO_MODE) {
+    data->text = rb_str_new_frozen(bytes);
+    data->encoding = encoding;
+    data->mode = (int)mode;
+  } else if (data->encoding != encoding) {
+    rb_raise(rb_eArgError, "the cache is of another encoding");
+  } else if (data->mode != (int)mode) {
+    rb_raise(rb_eArgError, "the cache is of another mode");
+  } else if (
+    data->text != bytes && (RSTRING_LEN(data->text) != RSTRING_LEN(bytes) ||
+                            memcmp(RSTRING_PTR(data->text), RSTRING_PTR(bytes), (size_t)RSTRING_LEN(bytes)) != 0)
+  ) {
+    rb_raise(rb_eArgError, "the cache is of other bytes");
+  }
+  *text = data->text;
+  return &data->cache;
+}
+
+/*
+ * call-seq:
  *   encoding_grapheme_is_boundary(enc, m, bytes, pos, cache) -> true or false
  *
  * `nk_encoding_grapheme_is_boundary`: whether the position `pos` (at most
  * the length of `bytes`) of the whole text `bytes` is a boundary of the
- * grapheme clusters. `cache` is `nil` (`NULL`): an `nk_grapheme_cache_t` is
- * not taken yet.
+ * grapheme clusters. `cache` is `nil` (`NULL`) or a
+ * `Naraku::C::GraphemeCache` that `grapheme_cache_init` initialized. A cache
+ * is valid only for the encoding, the mode and the bytes that it was first
+ * used with: `ArgumentError` with another encoding, another mode or other
+ * bytes.
  */
 static VALUE c_encoding_grapheme_is_boundary(VALUE self, VALUE enc, VALUE m, VALUE bytes, VALUE pos, VALUE cache) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
   StringValue(bytes);
   size_t p = naraku_c_position(bytes, pos);
-  naraku_c_check_no_cache(cache);
-  return NK_RBOOL(
-    nk_encoding_grapheme_is_boundary(encoding, mode, NARAKU_BYTES_PTR(bytes), NARAKU_BYTES_LEN(bytes), p, NULL)
-  );
+  VALUE text;
+  nk_grapheme_cache_t* c = grapheme_cache_of(cache, encoding, mode, bytes, &text);
+  bool boundary =
+    nk_encoding_grapheme_is_boundary(encoding, mode, NARAKU_BYTES_PTR(text), NARAKU_BYTES_LEN(text), p, c);
+  RB_GC_GUARD(text);
+  return NK_RBOOL(boundary);
 }
 
 /*
@@ -743,17 +884,20 @@ static VALUE c_encoding_grapheme_is_boundary(VALUE self, VALUE enc, VALUE m, VAL
  *
  * `nk_encoding_grapheme_next_boundary`: the first boundary of the grapheme
  * clusters of the whole text `bytes` after the position `pos` (the length of
- * `bytes` when `pos` is it or more). `cache` is `nil` (`NULL`).
+ * `bytes` when `pos` is it or more). `cache` is `nil` (`NULL`) or a
+ * `Naraku::C::GraphemeCache`, as for `encoding_grapheme_is_boundary`.
  */
 static VALUE c_encoding_grapheme_next_boundary(VALUE self, VALUE enc, VALUE m, VALUE bytes, VALUE pos, VALUE cache) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
   StringValue(bytes);
   size_t p = NUM2SIZET(pos);
-  naraku_c_check_no_cache(cache);
-  return SIZET2NUM(
-    nk_encoding_grapheme_next_boundary(encoding, mode, NARAKU_BYTES_PTR(bytes), NARAKU_BYTES_LEN(bytes), p, NULL)
-  );
+  VALUE text;
+  nk_grapheme_cache_t* c = grapheme_cache_of(cache, encoding, mode, bytes, &text);
+  size_t boundary =
+    nk_encoding_grapheme_next_boundary(encoding, mode, NARAKU_BYTES_PTR(text), NARAKU_BYTES_LEN(text), p, c);
+  RB_GC_GUARD(text);
+  return SIZET2NUM(boundary);
 }
 
 /*
@@ -762,17 +906,20 @@ static VALUE c_encoding_grapheme_next_boundary(VALUE self, VALUE enc, VALUE m, V
  *
  * `nk_encoding_grapheme_prev_boundary`: the last boundary of the grapheme
  * clusters of the whole text `bytes` before the position `pos` (at most the
- * length of `bytes`). `cache` is `nil` (`NULL`).
+ * length of `bytes`). `cache` is `nil` (`NULL`) or a
+ * `Naraku::C::GraphemeCache`, as for `encoding_grapheme_is_boundary`.
  */
 static VALUE c_encoding_grapheme_prev_boundary(VALUE self, VALUE enc, VALUE m, VALUE bytes, VALUE pos, VALUE cache) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
   StringValue(bytes);
   size_t p = naraku_c_position(bytes, pos);
-  naraku_c_check_no_cache(cache);
-  return SIZET2NUM(
-    nk_encoding_grapheme_prev_boundary(encoding, mode, NARAKU_BYTES_PTR(bytes), NARAKU_BYTES_LEN(bytes), p, NULL)
-  );
+  VALUE text;
+  nk_grapheme_cache_t* c = grapheme_cache_of(cache, encoding, mode, bytes, &text);
+  size_t boundary =
+    nk_encoding_grapheme_prev_boundary(encoding, mode, NARAKU_BYTES_PTR(text), NARAKU_BYTES_LEN(text), p, c);
+  RB_GC_GUARD(text);
+  return SIZET2NUM(boundary);
 }
 
 // ============================================================================
@@ -924,6 +1071,16 @@ void Init_naraku_encoding(void) {
   c_cPropCache = rb_define_class_under(mC, "PropCache", rb_cObject);
   rb_undef_alloc_func(c_cPropCache);
 
+  /*
+   * A cache of the boundaries of the grapheme clusters of a text (an
+   * `nk_grapheme_cache_t` and its storage), which the functions of the
+   * boundaries (`Naraku::C.encoding_grapheme_is_boundary` and the others)
+   * take: `allocate` makes one, and `Naraku::C.grapheme_cache_init`
+   * initializes it. `Naraku::C.grapheme_cache_t` reads its fields.
+   */
+  VALUE cGraphemeCache = rb_define_class_under(mC, "GraphemeCache", rb_cObject);
+  rb_define_alloc_func(cGraphemeCache, grapheme_cache_alloc);
+
   rb_define_module_function(mC, "encoding_t", c_encoding_t, 1);
   rb_define_module_function(mC, "prop_lookup", c_prop_lookup, 1);
   rb_define_module_function(mC, "prop_name_lookup", c_prop_name_lookup, 1);
@@ -952,6 +1109,8 @@ void Init_naraku_encoding(void) {
   rb_define_module_function(mC, "encoding_normalized_span", c_encoding_normalized_span, 4);
   rb_define_module_function(mC, "encoding_grapheme_next", c_encoding_grapheme_next, 4);
   rb_define_module_function(mC, "encoding_grapheme_count", c_encoding_grapheme_count, 3);
+  rb_define_module_function(mC, "grapheme_cache_t", c_grapheme_cache_t, 1);
+  rb_define_module_function(mC, "grapheme_cache_init", c_grapheme_cache_init, 2);
   rb_define_module_function(mC, "encoding_grapheme_is_boundary", c_encoding_grapheme_is_boundary, 5);
   rb_define_module_function(mC, "encoding_grapheme_next_boundary", c_encoding_grapheme_next_boundary, 5);
   rb_define_module_function(mC, "encoding_grapheme_prev_boundary", c_encoding_grapheme_prev_boundary, 5);

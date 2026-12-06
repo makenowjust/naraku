@@ -49,6 +49,7 @@ the data that a cache is used with), and raise `ArgumentError` or
 ## Modules and classes
 
 - [`Naraku::C::Encoding`](C/Encoding.md)
+- [`Naraku::C::GraphemeCache`](C/GraphemeCache.md)
 - [`Naraku::C::HeadCache`](C/HeadCache.md)
 - [`Naraku::C::Node`](C/Node.md)
 - [`Naraku::C::Parser`](C/Parser.md)
@@ -1120,8 +1121,11 @@ encoding_grapheme_is_boundary(enc, m, bytes, pos, cache) -> true or false
 
 [`nk_encoding_grapheme_is_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_is_boundary): whether the position `pos` (at most
 the length of `bytes`) of the whole text `bytes` is a boundary of the
-grapheme clusters. `cache` is `nil` (`NULL`): an [`nk_grapheme_cache_t`](../../c/naraku/encoding.md#nk_grapheme_cache_t) is
-not taken yet.
+grapheme clusters. `cache` is `nil` (`NULL`) or a
+[`Naraku::C::GraphemeCache`](C/GraphemeCache.md) that `grapheme_cache_init` initialized. A cache
+is valid only for the encoding, the mode and the bytes that it was first
+used with: `ArgumentError` with another encoding, another mode or other
+bytes.
 
 Defined in `ext/naraku/encoding.c` (`c_encoding_grapheme_is_boundary`). Calls [`nk_encoding_grapheme_is_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_is_boundary).
 
@@ -1147,7 +1151,8 @@ encoding_grapheme_next_boundary(enc, m, bytes, pos, cache) -> integer
 
 [`nk_encoding_grapheme_next_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_next_boundary): the first boundary of the grapheme
 clusters of the whole text `bytes` after the position `pos` (the length of
-`bytes` when `pos` is it or more). `cache` is `nil` (`NULL`).
+`bytes` when `pos` is it or more). `cache` is `nil` (`NULL`) or a
+[`Naraku::C::GraphemeCache`](C/GraphemeCache.md), as for `encoding_grapheme_is_boundary`.
 
 Defined in `ext/naraku/encoding.c` (`c_encoding_grapheme_next_boundary`). Calls [`nk_encoding_grapheme_next_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_next_boundary).
 
@@ -1159,7 +1164,8 @@ encoding_grapheme_prev_boundary(enc, m, bytes, pos, cache) -> integer
 
 [`nk_encoding_grapheme_prev_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_prev_boundary): the last boundary of the grapheme
 clusters of the whole text `bytes` before the position `pos` (at most the
-length of `bytes`). `cache` is `nil` (`NULL`).
+length of `bytes`). `cache` is `nil` (`NULL`) or a
+[`Naraku::C::GraphemeCache`](C/GraphemeCache.md), as for `encoding_grapheme_is_boundary`.
 
 Defined in `ext/naraku/encoding.c` (`c_encoding_grapheme_prev_boundary`). Calls [`nk_encoding_grapheme_prev_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_prev_boundary).
 
@@ -1339,6 +1345,31 @@ error_message(err) -> string or nil
 for `SUCCESS`.
 
 Defined in `ext/naraku/error.c` (`c_error_message`). Calls [`nk_error_message`](../../c/naraku/error.md#nk_error_message).
+
+### `.grapheme_cache_init`
+
+```ruby
+grapheme_cache_init(cache, bits_cap) -> nil
+```
+
+[`nk_grapheme_cache_init`](../../c/naraku/encoding.md#nk_grapheme_cache_init): initializes `cache` (a
+[`Naraku::C::GraphemeCache`](C/GraphemeCache.md), as `allocate` makes it) with a storage of
+`bits_cap` words. The cache owns the storage, so `bits` is not an argument.
+A cache that is initialized again is a new cache.
+
+Defined in `ext/naraku/encoding.c` (`c_grapheme_cache_init`). Calls [`nk_grapheme_cache_init`](../../c/naraku/encoding.md#nk_grapheme_cache_init).
+
+### `.grapheme_cache_t`
+
+```ruby
+grapheme_cache_t(cache) -> {bits_cap:, origin:, scanned_to:, state:}
+```
+
+The fields of the [`nk_grapheme_cache_t`](../../c/naraku/encoding.md#nk_grapheme_cache_t) of `cache` (a
+[`Naraku::C::GraphemeCache`](C/GraphemeCache.md)), without its storage (`bits`). `state` is an
+[`nk_grapheme_state_t`](../../c/naraku/encoding.md#nk_grapheme_state_t) (`{value:}`).
+
+Defined in `ext/naraku/encoding.c` (`c_grapheme_cache_t`).
 
 ### `.head_cache_init`
 
@@ -1628,17 +1659,6 @@ counted as one character.
 
 Defined in `ext/naraku/scheme.c` (`c_scheme_count`). Calls [`nk_scheme_count`](../../c/naraku/scheme.md#nk_scheme_count-1).
 
-### `.scheme_count_valid`
-
-```ruby
-scheme_count_valid(s, bytes) -> integer
-```
-
-[`nk_scheme_count_valid`](../../c/naraku/scheme.md#nk_scheme_count_valid): `scheme_count` for `bytes` whose characters are
-all valid.
-
-Defined in `ext/naraku/scheme.c` (`c_scheme_count_valid`). Calls [`nk_scheme_count_valid`](../../c/naraku/scheme.md#nk_scheme_count_valid).
-
 ### `.scheme_encode`
 
 ```ruby
@@ -1699,18 +1719,6 @@ as an [`nk_char_t`](../../c/naraku/scheme.md#nk_char_t) (`status` is a `CHAR_*`)
 
 Defined in `ext/naraku/scheme.c` (`c_scheme_next`). Calls [`nk_scheme_next`](../../c/naraku/scheme.md#nk_scheme_next).
 
-### `.scheme_next_valid`
-
-```ruby
-scheme_next_valid(s, bytes) -> [code, len]
-```
-
-[`nk_scheme_next_valid`](../../c/naraku/scheme.md#nk_scheme_next_valid): the code and the length (`out_len`) of the
-character at the head of `bytes`, which is a valid character. `bytes` is
-not empty.
-
-Defined in `ext/naraku/scheme.c` (`c_scheme_next_valid`). Calls [`nk_scheme_next_valid`](../../c/naraku/scheme.md#nk_scheme_next_valid).
-
 ### `.scheme_offset_of`
 
 ```ruby
@@ -1721,17 +1729,6 @@ scheme_offset_of(s, bytes, index) -> integer
 `bytes`, or the length of `bytes`.
 
 Defined in `ext/naraku/scheme.c` (`c_scheme_offset_of`). Calls [`nk_scheme_offset_of`](../../c/naraku/scheme.md#nk_scheme_offset_of).
-
-### `.scheme_offset_of_valid`
-
-```ruby
-scheme_offset_of_valid(s, bytes, index) -> integer
-```
-
-[`nk_scheme_offset_of_valid`](../../c/naraku/scheme.md#nk_scheme_offset_of_valid): `scheme_offset_of` for `bytes` whose
-characters are all valid.
-
-Defined in `ext/naraku/scheme.c` (`c_scheme_offset_of_valid`). Calls [`nk_scheme_offset_of_valid`](../../c/naraku/scheme.md#nk_scheme_offset_of_valid).
 
 ### `.scheme_scan`
 

@@ -57,9 +57,6 @@ size_t naraku_c_position(VALUE bytes, VALUE pos);
 // A new String of the capacity `cap` for an output of bytes (empty).
 VALUE naraku_c_buffer_new(VALUE cap, size_t* out_cap);
 
-// A cache of a text, which is not bound yet: only `nil` (`NULL`).
-void naraku_c_check_no_cache(VALUE cache);
-
 // ---- The structs (naraku.c): a struct is a Hash by the names of its fields.
 
 // The Hash of a struct of `fields` fields.
