@@ -9,7 +9,9 @@ require_relative '../test_helper'
 # without it, from each byte of the strings (in the middle of a character
 # too), on invalid characters, and in the encodings whose heads of the
 # characters are found otherwise than in UTF-8.
-class EngineCharLoopTest < Minitest::Test
+module EngineCharLoopTest
+  include NarakuImplementations
+
   UTF_8 = Naraku::Encoding::UTF_8
 
   # The loops of a character: empty runs, runs to the end of the string, two
@@ -135,7 +137,7 @@ class EngineCharLoopTest < Minitest::Test
   def compare(enc, pattern, string, starts: nil)
     bytes = string.b
     regexps = [[false, :never], [true, :never], [true, :always], [true, :auto]].map do |optimize, mode|
-      regexp = Naraku::Regexp.new(pattern.b, enc, optimize:)
+      regexp = new_regexp(pattern.b, enc, optimize:)
       regexp.engine = :backtrack
       regexp.memo_mode = mode
       [regexp, mode]
@@ -156,15 +158,16 @@ class EngineCharLoopTest < Minitest::Test
   end
 
   def search(enc, pattern, string)
-    regexp = Naraku::Regexp.new(pattern.encode(enc.name).b, enc)
+    regexp = new_regexp(pattern.encode(enc.name).b, enc)
     regexp.engine = :backtrack
     regexp.search(string.encode(enc.name).b, enc, 0)&.to_a
   end
 
   def insn_names(source, optimize:)
     parser = Naraku::Parser.new(UTF_8, source.b)
-    ir = Naraku::Compiler.new(parser, UTF_8, optimize:).build(parser.parse)
-    insns = Naraku::Compiler::Lowering.new(ir, optimize:).lower(UTF_8)[1].each_slice(4)
+    insns = lower_tree(parser, parser.parse, UTF_8, optimize:)[0].each_slice(4)
     insns.map { Naraku::Program::INSNS[it[0]][0].to_sym }.uniq
   end
 end
+
+NarakuImplementations.test_classes(EngineCharLoopTest)

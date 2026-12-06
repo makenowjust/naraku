@@ -347,7 +347,7 @@ class TranslatedCompilerTest < Minitest::Test
       Array.new(600) do |i|
         enc = encodings[i % encodings.size]
         source = random.rand(5).zero? ? "\\#{%w[p P].sample(random:)}{#{CLASS_PROPS.sample(random:)}}" : random_class(random, 3)
-        Naraku::Regexp.new(source.encode(enc.name).b, enc, **random_class_options(random))
+        ruby_regexp(source.encode(enc.name).b, enc, **random_class_options(random))
       rescue Naraku::ParseError, NotImplementedError
         nil
       end
@@ -378,7 +378,7 @@ class TranslatedCompilerTest < Minitest::Test
       options = random_class_options(random)
       options[:class_sets] = true
       found = record_trees do
-        Naraku::Regexp.new(source.encode(enc.name).b, enc, **options)
+        ruby_regexp(source.encode(enc.name).b, enc, **options)
       rescue Naraku::ParseError, NotImplementedError
         nil
       end
@@ -432,13 +432,13 @@ class TranslatedCompilerTest < Minitest::Test
     assert_operator builds[:error], :>, 200, builds.inspect
   end
 
-  # The arguments of `Naraku::Program.new` (but the encoding) of the
-  # Lowering in C of the IR of the Builder in C (with the program of them,
-  # which checks them) and of the Lowering in Ruby, with the optimizations
+  # The arguments of `Naraku::Program.new` (but the encoding) that the
+  # compiler in C (with the program of them, which checks them) and the
+  # compiler in Ruby lower (`Naraku::Compiler#lower`), with the optimizations
   # and without, of the trees of the patterns of `parser_patterns` that the
-  # builder takes; and the errors of the program in C (`ink_program_of`) and
-  # of the compiler in Ruby of some of them with the execution settings that
-  # the compiler reads.
+  # builder takes; and the errors of the compiler in C and in Ruby
+  # (`Naraku::Compiler.compile`) of some of them with the execution settings
+  # that the compiler reads.
   def test_lowerings_of_the_trees
     lowerings = Hash.new(0)
     patterns = parser_patterns
@@ -448,9 +448,8 @@ class TranslatedCompilerTest < Minitest::Test
     rescue Naraku::ParseError
       next
     else
-      tree, = Tree.of(root)
       [true, false].each do |optimize|
-        lowerings[check_lowering([bytes, enc, options], parser, tree, optimize)] += 1
+        lowerings[check_lowering([bytes, enc, options], parser, root, optimize)] += 1
       end
     end
     patterns.each_slice(25).map(&:first).product(SETTINGS_PREFIXES).each do |(source, enc, options), prefix|
@@ -551,7 +550,7 @@ class TranslatedCompilerTest < Minitest::Test
       SpecCases.all.flat_map(&:asserts).each { compile(it) }
       600.times do |i|
         enc = encodings[i % encodings.size]
-        Naraku::Regexp.new(random_rewrites(random, 4).encode(enc.name).b, enc)
+        ruby_regexp(random_rewrites(random, 4).encode(enc.name).b, enc)
       rescue Naraku::ParseError, Naraku::Compiler::PatternError, NotImplementedError, EncodingError
         nil
       end
@@ -585,7 +584,7 @@ class TranslatedCompilerTest < Minitest::Test
     trees = nil
     irs = record_ir_calls do
       trees = record_trees do
-        sources.each { Naraku::Regexp.new(it.b, Naraku::Encoding::UTF_8, max_interval_bound_limit: largest) }
+        sources.each { ruby_regexp(it.b, Naraku::Encoding::UTF_8, max_interval_bound_limit: largest) }
       end
     end
     refute_empty trees
@@ -626,7 +625,7 @@ class TranslatedCompilerTest < Minitest::Test
     encodings = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::UTF_16LE, Naraku::Encoding::ASCII_8BIT]
     calls = record_first_bytes do
       sources.product(encodings).each do |source, enc|
-        Naraku::Regexp.new(source.b, enc)
+        ruby_regexp(source.b, enc)
       rescue Naraku::ParseError, Naraku::Compiler::PatternError, NotImplementedError
         nil
       end
@@ -661,7 +660,7 @@ class TranslatedCompilerTest < Minitest::Test
                  Naraku::Encoding::UTF_16LE, Naraku::Encoding::ASCII_8BIT]
     calls = record_lengths do
       sources.product(encodings).each do |source, enc|
-        Naraku::Regexp.new(source.encode(enc.name).b, enc).program(enc)
+        ruby_regexp(source.encode(enc.name).b, enc).program(enc)
       rescue Naraku::ParseError, Naraku::Compiler::PatternError, NotImplementedError
         nil
       end
@@ -722,7 +721,7 @@ class TranslatedCompilerTest < Minitest::Test
                  Naraku::Encoding::UTF_16LE, Naraku::Encoding::ASCII_8BIT]
     calls = record_automata do
       sources.product(encodings).each do |source, enc|
-        Naraku::Regexp.new(source.encode(enc.name).b, enc).program(enc)
+        ruby_regexp(source.encode(enc.name).b, enc).program(enc)
       rescue Naraku::ParseError, Naraku::Compiler::PatternError, NotImplementedError
         nil
       end
@@ -1093,41 +1092,36 @@ class TranslatedCompilerTest < Minitest::Test
     :ir
   end
 
-  # Compares the arguments of `Naraku::Program.new` of the Lowering in C of a
-  # pattern with those of the Lowering in Ruby of its tree `tree` (of the
-  # parser `parser` of it), and returns `:program`, or `:error` for an error
-  # of the builder (which `check_build` compares).
-  def check_lowering(pattern, parser, tree, optimize)
-    bytes, enc, options = pattern
-    message = [bytes, enc.name, options, optimize].inspect
+  # Compares the arguments of `Naraku::Program.new` that the compiler in C
+  # lowers of a pattern (of the tree of C that the parser `parser` keeps) with
+  # those that the compiler in Ruby lowers of its tree `root`, and returns
+  # `:program`, or `:error` for an error of the builder (which `check_build`
+  # compares).
+  def check_lowering(pattern, parser, root, optimize)
+    _, enc, options = pattern
+    message = [pattern[0], enc.name, options, optimize].inspect
     begin
-      ir = Builder.new(tree, enc, optimize).build_pattern(parser.num_capture_groups)
-    rescue Naraku::Compiler::PatternError
+      args = Naraku::Compiler.new(parser, enc, implementation: :ruby, optimize:).lower(root)
+    rescue Naraku::ParseError
+      assert_raises(Naraku::ParseError, message) { Naraku::Compiler.new(parser, enc, optimize:).lower(root) }
       return :error
     end
-    max_nfa_size = parser.limits.fetch(:max_nfa_size)
-    args = Naraku::Compiler::Lowering.new(ir, optimize:, max_nfa_size:).lower(enc).drop(1)
-    assert_equal args, C.lower(Naraku::Parser.new(enc, bytes, **options), enc, optimize), message
+    assert_equal args, Naraku::Compiler.new(parser, enc, optimize:).lower(root), message
     :program
   end
 
-  # Compares the error of the program in C of a pattern (`C.program_of`) with
-  # that of the compiler in Ruby of its tree `root` (of the parser `parser`
-  # of it), or that there is none, and returns `:settings_error` or
+  # Compares the error of the compiler in C of a pattern (of the tree of C
+  # that the parser `parser` keeps) with that of the compiler in Ruby of its
+  # tree `root`, or that there is none, and returns `:settings_error` or
   # `:settings_met`.
   def check_settings(pattern, parser, root, optimize)
-    bytes, enc, options = pattern
-    message = [bytes, enc.name, options, optimize].inspect
-    begin
-      Naraku::Compiler.compile(parser, root, enc, optimize:)
-      error = nil
+    _, enc, options = pattern
+    message = [pattern[0], enc.name, options, optimize].inspect
+    error, c_error = %i[ruby c].map do |implementation|
+      Naraku::Compiler.compile(parser, root, enc, implementation:, optimize:)
+      nil
     rescue Naraku::ParseError => e
-      error = [e.error_code, e.offset, e.length]
-    end
-    begin
-      c_error = C.program_of(Naraku::Parser.new(enc, bytes, **options), enc, optimize)
-    rescue Naraku::Compiler::PatternError => e
-      c_error = [e.code, e.offset, e.length]
+      [e.error_code, e.offset, e.length]
     end
     if error.nil?
       assert_nil c_error, message
@@ -1454,8 +1448,12 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   # Compiles the pattern in the encoding, if it is one of it.
+  # A pattern compiled by the compiler in Ruby, whose calls the recorders
+  # record.
+  def ruby_regexp(pattern, enc, **) = Naraku::Regexp.new(pattern, enc, implementation: :ruby, **)
+
   def compile_in(source, enc)
-    Naraku::Regexp.new(source.encode(enc.name).b, enc)
+    ruby_regexp(source.encode(enc.name).b, enc)
   rescue EncodingError, Naraku::ParseError, Naraku::Compiler::PatternError, NotImplementedError
     nil
   end
@@ -1597,7 +1595,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def compile_source(source)
-    Naraku::Regexp.new(source.b, Naraku::Encoding::UTF_8)
+    ruby_regexp(source.b, Naraku::Encoding::UTF_8)
   rescue Naraku::ParseError, NotImplementedError
     nil
   end
@@ -1612,8 +1610,8 @@ class TranslatedCompilerTest < Minitest::Test
 
   def compile(assert)
     pattern = SpecCases::Inputs.pattern_of(assert) { return }
-    Naraku::Regexp.new(pattern.bytes, pattern.encoding, fixed_encoding: pattern.fixed_encoding,
-                                                        no_encoding: pattern.no_encoding, **pattern.options)
+    ruby_regexp(pattern.bytes, pattern.encoding, fixed_encoding: pattern.fixed_encoding,
+                                                 no_encoding: pattern.no_encoding, **pattern.options)
   rescue Naraku::ParseError, Naraku::IncompatibleEncoding, NotImplementedError
     nil
   end

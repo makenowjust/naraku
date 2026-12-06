@@ -8,7 +8,8 @@ and committed, as the other generated files.
 Kikyo translates the files it is given: `rakelib/translated_files.rb` lists
 them, for the rules of their C (`rakelib/generate.rake`) and for the tests.
 A file is listed after those whose classes it has in its instance variables
-(the header has the structs of the classes in that order). Their C is
+(the header has the structs of the classes in that order, and the types that
+have instances in them after the structs). Their C is
 
 - `include/naraku/internal/compiler.h` (generated): the types, the constants,
   the functions of the arrays, the Hashes and the Sets, and the prototypes;
@@ -25,9 +26,17 @@ A file is listed after those whose classes it has in its instance variables
   the encoding (see [The prelude](#the-prelude));
 - `include/naraku/internal/assertions.h` (written by hand): `INK_ASSERT` (see
   [Integers](#integers));
-- `include/naraku/internal/compile.h` and `src/compiler/tree_of.c` (written by
-  hand): the tree of the compiler made from the tree of the parser of C
-  (`ink_tree_of`, `Tree.of` of the Ruby), with a stack.
+- `include/naraku/internal/compile.h`, `src/compiler/tree_of.c` and
+  `src/compiler/program_of.c` (written by hand): the tree of the compiler made
+  from the tree of the parser of C (`ink_tree_of`, `Tree.of` of the Ruby),
+  with a stack, and the program made of the parts that the translated flow of
+  the compiler (`Pipeline` of `lib/naraku/compiler/pipeline.rb`) lowers of the
+  tree (`ink_program_of`; `Naraku::Program.new` of the Ruby).
+
+`lib/naraku/compiler.rb` is not translated: `Naraku::Compiler.compile` runs
+the flow in C (through the extension, on the tree of the parser of C) or in
+Ruby (`implementation: :c`, the default, or `:ruby`), which make the same
+programs and raise the same errors.
 
 After a change to a translated file or to Kikyo, `rake generate`
 writes the C again, and `rake lint:generated` checks that it is up to date.
@@ -55,8 +64,10 @@ The files of Kikyo are in `kikyo/lib/kikyo`:
 
 The tests are `kikyo/test/kikyo_test.rb` (the C of the constructions, and the
 errors) and `kikyo/test/translated_test.rb` (the C against the Ruby, through
-`Naraku::CompilerC` of `ext/naraku/compiler.c`), which `rake test:kikyo` runs,
-and `test/c/compiler_sets.c` and `test/c/compiler_maps.c`.
+`Naraku::CompilerC` of `ext/naraku/compiler.c` and the two implementations of
+`Naraku::Compiler`), which `rake test:kikyo` runs, and
+`test/c/compiler_sets.c` and `test/c/compiler_maps.c`. The tests that compile
+patterns (`test/ruby/engine`) run under both implementations.
 
 ## Annotations
 
@@ -664,7 +675,8 @@ have yet, and the modules and the C it depends on.
 | `automaton.rb` | translated | IR, Alphabet, the encoding (`next_char`, `fold`, `unfold`) |
 | `prefilter.rb` | translated (a module, `Prefilter.of`: the class `Prefilter` would have the names of the prefilter of the engine, `ink_prefilter_t`) | IR, Lengths, FirstBytes, the program (its constants of the prefilter in the prelude) |
 | `memo_locations.rb` | translated | IR |
-| `lowering.rb` | translated (but the arguments of `Naraku::Program.new` that `lower` and `memo` make of its parts, which the C makes a program of by hand, `ink_program_of`) | MemoLocations, FirstBytes, Prefilter, Automaton, the program (the size of a state of its NFA in the prelude) |
+| `lowering.rb` | translated (but the arguments of `Naraku::Program.new` that `program_args` makes of its parts, which the C makes a program of by hand, `ink_program_of`) | MemoLocations, FirstBytes, Prefilter, Automaton, the program (the size of a state of its NFA in the prelude) |
+| `pipeline.rb` | translated (the flow from the tree to the program lowered, with the checks of the execution settings; the tree is made before it, and the program after it, by `Naraku::Compiler` in Ruby and by `ink_program_of` in C) | Builder, Lowering, the error codes of the execution settings |
 | `tree_rewrites.rb` | translated | the tree, Nullable, CharSets, the encoding (`ascii_compatible?`, `next_char`) |
 | `builder.rb` | translated (a stack of tasks in place of the recursion and of the lambdas) | the tree, Nullable, TreeRewrites, InlinedCalls, RecursionAtSamePosition, Names, CharSets, ClassSet, CaseFolds, IR, the encoding (`unicode?`, `encode_with_status`, `next_char`) |
 
@@ -770,6 +782,13 @@ The order, from the leaves, with what Kikyo needs for each batch:
    in the prelude; and the arguments of `Naraku::Program.new` made in Ruby
    only, of the parts that the C makes the description of a program of,
    `ink_lower`).
+9. The flow of the compiler, `Pipeline` (done: a stage after another, each a
+   method, from the tree to the program lowered, and the checks of the
+   execution settings written at the head of the pattern, which were written
+   twice, in Ruby and in the C of the program; the settings of a compilation
+   as a Struct; and the types that have an instance in them, as the tuple of
+   the Lowering and its memo locations, after the structs of the classes in
+   the header).
 
 `MemoLocations.keys` multiplies the numbers of the iterations of the counted
 repetitions, which Ruby computed as bignums and C would overflow in 64 bits

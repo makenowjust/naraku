@@ -41,11 +41,13 @@ static VALUE with_compiler(VALUE (*body)(VALUE), call_t* call) {
 }
 
 // Raises the error of a translated function: `Naraku::Compiler::PatternError`
-// with the span for an error of the pattern, `Naraku::Error` for another.
+// with the span for an error of the pattern (of its category, or the one of
+// `ink_compiler_error`, as `NK_ERR_NFA_SIZE_LIMIT_EXCEEDED` of the checks of
+// the execution settings), `Naraku::Error` for another.
 NORETURN(static void raise_compiler_error(ink_compiler_t* compiler, nk_error_t err));
 
 static void raise_compiler_error(ink_compiler_t* compiler, nk_error_t err) {
-  if (nk_error_category(err) != NK_ERROR_CATEGORY_PATTERN) {
+  if (nk_error_category(err) != NK_ERROR_CATEGORY_PATTERN && err != compiler->error_code) {
     naraku_raise_error(err);
   }
   VALUE compiler_class = rb_const_get(rb_mNaraku, rb_intern("Compiler"));
@@ -727,8 +729,8 @@ static VALUE tree_of_parsed(const nk_parser_t* parser, const nk_node_t* root, VA
 }
 
 // `[nodes, exprs]` of the tree of the compiler (`Tree.of` in C,
-// `ink_tree_of`) of the pattern of `parser` (a `Naraku::Parser` not parsed
-// yet), which it parses in C: each node and each expression as an Array of
+// `ink_tree_of`) of the pattern of `parser` (a `Naraku::Parser`, see
+// `naraku_parser_with_c_tree`): each node and each expression as an Array of
 // its fields (see `tree_to_ruby`).
 static VALUE compiler_c_s_tree_of(VALUE self, VALUE parser) {
   return naraku_parser_with_c_tree(parser, tree_of_parsed, Qnil);
@@ -1392,20 +1394,19 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_ir_t* ir) {
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
 }
 
-// The IR of the Builder in C of the tree of the parser of C, for the
-// encoding (`call.args[0]`), with the optimizations or not
-// (`call.args[1]`): its parts (see `ir_to_ruby`), and the contents of its
-// shortest matches.
+// The IR of the Builder in C (by the flow, `ink_pipeline_build`) of the tree
+// of the parser of C, for the encoding (`call.args[0]`), with the
+// optimizations or not (`call.args[1]`): its parts (see `ir_to_ruby`), and
+// the contents of its shortest matches.
 static VALUE build_body(VALUE arg) {
   parsed_call_t* parsed = (parsed_call_t*)arg;
   ink_compiler_t* compiler = &parsed->call.compiler;
   ink_tree_t* tree;
   check(compiler, ink_tree_of(compiler, parsed->parser, parsed->root, &tree));
-  ink_builder_t builder;
   const nk_encoding_t* enc = naraku_encoding_get(parsed->call.args[0]);
-  check(compiler, ink_builder_init(compiler, &builder, tree, enc, RTEST(parsed->call.args[1])));
+  bool optimize = RTEST(parsed->call.args[1]);
   ink_ir_t* ir;
-  check(compiler, ink_builder_build_pattern(compiler, &builder, parsed->parser->num_capture_groups, &ir));
+  check(compiler, ink_pipeline_build(compiler, tree, enc, parsed->parser->num_capture_groups, optimize, &ir));
   VALUE contents = rb_ary_new_capa((long)ir->shortest_match_contents->len);
   for (size_t i = 0; i < ir->shortest_match_contents->len; i++) {
     const ink_ir_shortest_match_contents_t* x = &ir->shortest_match_contents->items[i];
@@ -1421,8 +1422,8 @@ static VALUE build_parsed(const nk_parser_t* parser, const nk_node_t* root, VALU
 }
 
 // `[parts, contents]` of the IR of the pattern of `parser` (a
-// `Naraku::Parser` not parsed yet), which it parses in C, by the Builder in
-// C for `enc`, with the optimizations if `optimize`: the parts of the IR as
+// `Naraku::Parser`, see `naraku_parser_with_c_tree`) by the Builder in C for
+// `enc`, with the optimizations if `optimize`: the parts of the IR as
 // `C.ir` gives them, and its contents of the shortest matches. Raises
 // `Naraku::Compiler::PatternError` for an error of the pattern.
 static VALUE compiler_c_s_build(VALUE self, VALUE parser, VALUE enc, VALUE optimize) {
@@ -2150,37 +2151,24 @@ static VALUE program_desc_to_ruby(const ink_program_desc_t* desc) {
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
 }
 
-// The IR of the Builder in C of the tree of the parser of C, for the
-// encoding (`call.args[0]`), with the optimizations or not
-// (`call.args[1]`), and the options of its lowering (with the limit of the
-// NFA of the parser).
-static ink_ir_t* lowered_ir(parsed_call_t* parsed, ink_lowering_options_t* out_options) {
-  ink_compiler_t* compiler = &parsed->call.compiler;
-  ink_tree_t* tree;
-  check(compiler, ink_tree_of(compiler, parsed->parser, parsed->root, &tree));
-  ink_builder_t builder;
-  const nk_encoding_t* enc = naraku_encoding_get(parsed->call.args[0]);
-  bool optimize = RTEST(parsed->call.args[1]);
-  check(compiler, ink_builder_init(compiler, &builder, tree, enc, optimize));
-  ink_ir_t* ir;
-  check(compiler, ink_builder_build_pattern(compiler, &builder, parsed->parser->num_capture_groups, &ir));
-  *out_options = (ink_lowering_options_t){
-    .optimize = optimize,
-    .max_nfa_size = parsed->parser->limits.max_nfa_size,
-    .max_linear_memo_keys_per_char = INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
+// The options of a compilation in C of the call: with the optimizations or
+// not (`call.args[1]`), and the most keys of the memo locations for each
+// position of a program memoized so that `linear_time?` is true
+// (`call.args[2]`).
+static ink_compile_options_t compile_options_of(const call_t* call) {
+  return (ink_compile_options_t){
+    .optimize = RTEST(call->args[1]),
+    .max_linear_memo_keys_per_char = NUM2ULL(call->args[2]),
   };
-  return ir;
 }
 
 static VALUE lower_body(VALUE arg) {
   parsed_call_t* parsed = (parsed_call_t*)arg;
   ink_compiler_t* compiler = &parsed->call.compiler;
-  ink_lowering_options_t options;
-  ink_ir_t* ir = lowered_ir(parsed, &options);
   const nk_encoding_t* enc = naraku_encoding_get(parsed->call.args[0]);
+  ink_compile_options_t options = compile_options_of(&parsed->call);
   ink_program_desc_t desc;
-  ink_lowering_t* lowering;
-  check(compiler, ink_lower(compiler, ir, enc, &options, &desc, &lowering));
+  check(compiler, ink_lower(compiler, parsed->parser, parsed->root, enc, &options, &desc));
   ink_program_t* prog;
   check(compiler, ink_program_new(enc, &desc, &prog));
   ink_program_free(prog);
@@ -2189,62 +2177,75 @@ static VALUE lower_body(VALUE arg) {
 
 static VALUE lower_parsed(const nk_parser_t* parser, const nk_node_t* root, VALUE arg) {
   const VALUE* args = (const VALUE*)arg;
-  parsed_call_t parsed = {.call = {.args = {args[0], args[1]}}, .parser = parser, .root = root};
+  parsed_call_t parsed = {.call = {.args = {args[0], args[1], args[2]}}, .parser = parser, .root = root};
   return with_compiler(lower_body, &parsed.call);
 }
 
 // The arguments of `Naraku::Program.new` after the encoding (as
-// `Lowering#lower` makes them) of the description of the program that the
-// Lowering in C makes (`ink_lower`) of the IR of the Builder in C, of the
-// pattern of `parser` (a `Naraku::Parser` not parsed yet), which it parses in
-// C, for `enc`, with the optimizations if `optimize`, and with the limit of
-// the NFA of the parser; the program of the description is made (and
-// freed), which checks it. Raises `Naraku::Compiler::PatternError` for an
-// error of the pattern.
-static VALUE compiler_c_s_lower(VALUE self, VALUE parser, VALUE enc, VALUE optimize) {
-  VALUE args[2] = {enc, optimize};
+// `Lowering#program_args` makes them) of the description of the program that
+// the compiler in C makes (`ink_lower`, without the checks of the execution
+// settings) of the pattern of `parser` (a `Naraku::Parser`, see
+// `naraku_parser_with_c_tree`), for `enc`, with the optimizations if
+// `optimize`, with `max_linear_memo_keys_per_char`, and with the limit of the
+// NFA of the parser; the program of the description is made (and freed),
+// which checks it. Raises `Naraku::Compiler::PatternError` for an error of the
+// pattern.
+static VALUE compiler_c_s_lower(VALUE self, VALUE parser, VALUE enc, VALUE optimize, VALUE max_keys) {
+  VALUE args[3] = {enc, optimize, max_keys};
   return naraku_parser_with_c_tree(parser, lower_parsed, (VALUE)args);
 }
 
-static VALUE program_of_body(VALUE arg) {
-  parsed_call_t* parsed = (parsed_call_t*)arg;
-  ink_compiler_t* compiler = &parsed->call.compiler;
-  ink_lowering_options_t options;
-  ink_ir_t* ir = lowered_ir(parsed, &options);
-  const nk_encoding_t* enc = naraku_encoding_get(parsed->call.args[0]);
-  uint32_t written = parsed->parser->execution_settings.written;
-  ink_program_settings_t settings = {
-    .no_backtrack = (written & NK_EXECUTION_SETTING_NO_BACKTRACK) != 0,
-    .must_be_memoizable = (written & NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE) != 0,
-    .pattern_length = (size_t)(parsed->parser->pattern_bytes_end - parsed->parser->pattern_bytes_begin),
-  };
+// A compilation in C: the call (the encoding, whether with the
+// optimizations, and the most keys of the memo locations for each position,
+// in its arguments) on the tree of the parser, the limits and the options of
+// the matchings of the program, and the `Naraku::Program` that it makes.
+typedef struct {
+  parsed_call_t parsed;
+  nk_match_limits_t limits;
+  nk_match_options_t options;
+  VALUE program;
+} compile_call_t;
+
+static VALUE compile_body(VALUE arg) {
+  compile_call_t* call = (compile_call_t*)arg;
+  ink_compiler_t* compiler = &call->parsed.call.compiler;
+  VALUE enc = call->parsed.call.args[0];
+  ink_compile_options_t options = compile_options_of(&call->parsed.call);
+  options.match_limits = &call->limits;
+  options.match_options = &call->options;
   ink_program_t* prog;
-  nk_error_t err = ink_program_of(compiler, ir, enc, &options, &settings, &prog);
-  if (err == NK_SUCCESS) {
-    ink_program_free(prog);
-    return Qnil;
-  }
-  if (nk_error_category(err) != NK_ERROR_CATEGORY_PATTERN && nk_error_category(err) != NK_ERROR_CATEGORY_LIMIT) {
-    raise_compiler_error(compiler, err);
-  }
-  return rb_ary_new_from_args(3, INT2FIX(err), SIZET2NUM(compiler->error_offset), SIZET2NUM(compiler->error_length));
+  check(
+    compiler,
+    ink_program_of(compiler, call->parsed.parser, call->parsed.root, naraku_encoding_get(enc), &options, &prog)
+  );
+  naraku_program_set(call->program, enc, prog);
+  return call->program;
 }
 
-static VALUE program_of_parsed(const nk_parser_t* parser, const nk_node_t* root, VALUE arg) {
-  const VALUE* args = (const VALUE*)arg;
-  parsed_call_t parsed = {.call = {.args = {args[0], args[1]}}, .parser = parser, .root = root};
-  return with_compiler(program_of_body, &parsed.call);
+static VALUE compile_parsed(const nk_parser_t* parser, const nk_node_t* root, VALUE arg) {
+  compile_call_t* call = (compile_call_t*)arg;
+  call->parsed.parser = parser;
+  call->parsed.root = root;
+  return with_compiler(compile_body, &call->parsed.call);
 }
 
-// The program in C (`ink_program_of`) of the IR of the Builder in C of the
-// pattern of `parser` (a `Naraku::Parser` not parsed yet), which it parses in
-// C, for `enc`, with the optimizations if `optimize`, with the execution
-// settings written at its head that the compiler reads: nil if it is made
-// (and freed), or `[error_code, offset, length]` of an error of the pattern
-// or of a limit.
-static VALUE compiler_c_s_program_of(VALUE self, VALUE parser, VALUE enc, VALUE optimize) {
-  VALUE args[2] = {enc, optimize};
-  return naraku_parser_with_c_tree(parser, program_of_parsed, (VALUE)args);
+// The program (a `Naraku::Program`) that the compiler in C makes
+// (`ink_program_of`) of the pattern of `parser` (a `Naraku::Parser`, see
+// `naraku_parser_with_c_tree`) for `enc`, with the optimizations if
+// `optimize`, with `max_linear_memo_keys_per_char`, with the limit of the NFA
+// of the parser, and with the checks of the execution settings written at the
+// head of the pattern. `settings` are the settings of the program, as
+// `Naraku::Program.new` takes them (its `no_backtrack` is that of the
+// pattern, which the compiler reads). Raises `Naraku::Compiler::PatternError`
+// for an error of the pattern, and for an execution setting that the program
+// does not meet.
+static VALUE compiler_c_s_compile(VALUE self, VALUE parser, VALUE enc, VALUE optimize, VALUE max_keys, VALUE settings) {
+  compile_call_t call = {.parsed = {.call = {.args = {enc, optimize, max_keys}}}};
+  naraku_program_settings_get(settings, &call.limits, &call.options);
+  call.program = rb_obj_alloc(rb_const_get(rb_mNaraku, rb_intern("Program")));
+  VALUE program = naraku_parser_with_c_tree(parser, compile_parsed, (VALUE)&call);
+  RB_GC_GUARD(call.program);
+  return program;
 }
 
 void Init_naraku_compiler(void) {
@@ -2275,6 +2276,6 @@ void Init_naraku_compiler(void) {
   rb_define_singleton_method(module, "memo_locations", compiler_c_s_memo_locations, 1);
   rb_define_singleton_method(module, "memo_keys", compiler_c_s_memo_keys, 3);
   rb_define_singleton_method(module, "prefilter", compiler_c_s_prefilter, 2);
-  rb_define_singleton_method(module, "lower", compiler_c_s_lower, 3);
-  rb_define_singleton_method(module, "program_of", compiler_c_s_program_of, 3);
+  rb_define_singleton_method(module, "lower", compiler_c_s_lower, 4);
+  rb_define_singleton_method(module, "compile", compiler_c_s_compile, 5);
 }

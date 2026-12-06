@@ -11,7 +11,9 @@ require_relative '../test_helper'
 # timeout of 1 nanosecond, the first check point sets the deadline, and the
 # second one is past it. A matching that ends before its first check point
 # reads no clock, and there is no timeout without a clock.
-class EngineTimeoutTest < Minitest::Test
+module EngineTimeoutTest
+  include NarakuImplementations
+
   ENC = Naraku::Encoding::UTF_8
 
   TIMEOUT = 'the matching ran longer than its timeout'
@@ -238,7 +240,7 @@ class EngineTimeoutTest < Minitest::Test
 
   def compile(source, **)
     parser = Naraku::Parser.new(ENC, source.b)
-    Naraku::Compiler.compile(parser, parser.parse, ENC, **)
+    compile_tree(parser, parser.parse, ENC, **)
   end
 
   def program(source, engine)
@@ -254,3 +256,5 @@ class EngineTimeoutTest < Minitest::Test
     assert_equal message, error.message, "#{engine} #{source}"
   end
 end
+
+NarakuImplementations.test_classes(EngineTimeoutTest)

@@ -197,6 +197,10 @@ bool ink_lowering_nfa_too_large(ink_lowering_t* self) {
   return self->nfa_too_large;
 }
 
+bool ink_lowering_nfa(ink_lowering_t* self) {
+  return self->nfa.present;
+}
+
 ink_prefilter_fields_t ink_lowering_no_prefilter(void) {
   return (ink_prefilter_fields_t){
     .kind = INK_PREFILTER_NONE,

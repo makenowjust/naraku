@@ -1,7 +1,9 @@
-// The program of the IR (`Lowering` of lib/naraku/compiler/lowering.rb): the
-// parts of the translated Lowering in the arrays of a description of a
-// program (`ink_program_desc_t`), as the extension makes them of the
-// arguments of `Naraku::Program.new`, and the program of them.
+// The program of a pattern by the compiler in C: the tree of the compiler made
+// of the tree of the parser (`ink_tree_of`), compiled by the translated flow
+// (`Pipeline` of lib/naraku/compiler/pipeline.rb), and the parts of the
+// translated Lowering in the arrays of a description of a program
+// (`ink_program_desc_t`), as the extension makes them of the arguments of
+// `Naraku::Program.new`, and the program of them.
 
 #include <naraku/internal/compile.h>
 
@@ -188,14 +190,14 @@ static nk_error_t parts_of(ink_compiler_t* compiler, const ink_lowering_t* lower
 
 // The memo locations, their dependencies, and whether the program is memoized
 // so that `linear_time?` is true (`Lowering#memoization`).
-static nk_error_t memo_of(ink_compiler_t* compiler, ink_lowering_t* lowering, ink_program_desc_t* desc) {
-  ink_lowering_memoization_t memo;
-  nk_error_t err = ink_lowering_memoization(compiler, lowering, &memo);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+static nk_error_t memo_of(
+  ink_compiler_t* compiler,
+  const ink_lowering_t* lowering,
+  ink_lowering_memoization_t memo,
+  ink_program_desc_t* desc
+) {
   void* items;
-  err = alloc_items(compiler, memo.locations->len, sizeof(ink_memo_location_t), &items);
+  nk_error_t err = alloc_items(compiler, memo.locations->len, sizeof(ink_memo_location_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -286,36 +288,11 @@ static nk_error_t automata_of(ink_compiler_t* compiler, const ink_lowering_t* lo
   return NK_SUCCESS;
 }
 
-nk_error_t ink_lower(
-  ink_compiler_t* compiler,
-  ink_ir_t* ir,
-  const nk_encoding_t* enc,
-  const ink_lowering_options_t* options,
-  ink_program_desc_t* out_desc,
-  ink_lowering_t** out_lowering
-) {
-  void* allocated;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lowering_t), &allocated);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_lowering_t* lowering = (ink_lowering_t*)allocated;
-  *lowering = (ink_lowering_t){0};
-  err = ink_lowering_init(
-    compiler,
-    lowering,
-    ir,
-    options->max_linear_memo_keys_per_char,
-    options->max_nfa_size,
-    options->optimize
-  );
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_lowering_lower_program(compiler, lowering, enc);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+// The description of the program lowered by the flow (`Pipeline.compile`):
+// the prefilter, the parts of the IR after the lowering (which adds strings
+// and sets), the memo locations and the automata.
+static nk_error_t desc_of(ink_compiler_t* compiler, ink_pipeline_lowered_t lowered, ink_program_desc_t* out_desc) {
+  const ink_lowering_t* lowering = lowered.lowering;
   ink_program_desc_t desc = {
     .prefilter = {
       .kind = (ink_prefilter_kind_t)lowering->prefilter.kind,
@@ -330,12 +307,11 @@ nk_error_t ink_lower(
       .max_to_end = lowering->prefilter.max_to_end,
     },
   };
-  // The parts of the IR after the lowering, which adds strings and sets.
-  err = parts_of(compiler, lowering, &desc);
+  nk_error_t err = parts_of(compiler, lowering, &desc);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = memo_of(compiler, lowering, &desc);
+  err = memo_of(compiler, lowering, lowered.memo, &desc);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -344,33 +320,76 @@ nk_error_t ink_lower(
     return err;
   }
   *out_desc = desc;
-  *out_lowering = lowering;
   return NK_SUCCESS;
+}
+
+// The settings of the flow (`Pipeline::Settings`) for the pattern of
+// `parser`: the limit of the NFA that the parser keeps, the length of the
+// pattern, and the execution settings written at its head that the flow
+// checks, if `checks`.
+static ink_pipeline_settings_t
+settings_of(const nk_parser_t* parser, const ink_compile_options_t* options, bool checks) {
+  uint32_t written = parser->execution_settings.written;
+  return (ink_pipeline_settings_t){
+    .optimize = options->optimize,
+    .max_nfa_size = parser->limits.max_nfa_size,
+    .max_linear_memo_keys_per_char = options->max_linear_memo_keys_per_char,
+    .no_backtrack = checks && (written & NK_EXECUTION_SETTING_NO_BACKTRACK) != 0,
+    .must_be_memoizable = checks && (written & NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE) != 0,
+    .pattern_length = (size_t)(parser->pattern_bytes_end - parser->pattern_bytes_begin),
+  };
+}
+
+// The description of the program of the tree `root` of `parser` for `enc`,
+// by the flow with `settings`.
+static nk_error_t lower(
+  ink_compiler_t* compiler,
+  const nk_parser_t* parser,
+  const nk_node_t* root,
+  const nk_encoding_t* enc,
+  ink_pipeline_settings_t settings,
+  ink_program_desc_t* out_desc
+) {
+  ink_tree_t* tree;
+  nk_error_t err = ink_tree_of(compiler, parser, root, &tree);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_pipeline_lowered_t lowered;
+  err = ink_pipeline_compile(compiler, tree, enc, parser->num_capture_groups, settings, &lowered);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  return desc_of(compiler, lowered, out_desc);
+}
+
+nk_error_t ink_lower(
+  ink_compiler_t* compiler,
+  const nk_parser_t* parser,
+  const nk_node_t* root,
+  const nk_encoding_t* enc,
+  const ink_compile_options_t* options,
+  ink_program_desc_t* out_desc
+) {
+  return lower(compiler, parser, root, enc, settings_of(parser, options, false), out_desc);
 }
 
 nk_error_t ink_program_of(
   ink_compiler_t* compiler,
-  ink_ir_t* ir,
+  const nk_parser_t* parser,
+  const nk_node_t* root,
   const nk_encoding_t* enc,
-  const ink_lowering_options_t* options,
-  const ink_program_settings_t* settings,
+  const ink_compile_options_t* options,
   ink_program_t** out_prog
 ) {
+  ink_pipeline_settings_t settings = settings_of(parser, options, true);
   ink_program_desc_t desc;
-  ink_lowering_t* lowering;
-  nk_error_t err = ink_lower(compiler, ir, enc, options, &desc, &lowering);
+  nk_error_t err = lower(compiler, parser, root, enc, settings, &desc);
   if (err != NK_SUCCESS) {
     return err;
   }
-  if (settings->no_backtrack && !lowering->nfa.present) {
-    err = lowering->nfa_too_large ? NK_ERR_NFA_SIZE_LIMIT_EXCEEDED : NK_ERR_BACKTRACKING_REQUIRED;
-    return ink_compiler_error(compiler, err, 0, settings->pattern_length);
-  }
-  if (settings->must_be_memoizable && !desc.memo_linear) {
-    return ink_compiler_error(compiler, NK_ERR_NOT_MEMOIZABLE, 0, settings->pattern_length);
-  }
-  desc.no_backtrack = settings->no_backtrack;
-  desc.match_limits = settings->match_limits;
-  desc.match_options = settings->match_options;
+  desc.no_backtrack = settings.no_backtrack;
+  desc.match_limits = options->match_limits;
+  desc.match_options = options->match_options;
   return ink_program_new(enc, &desc, out_prog);
 }

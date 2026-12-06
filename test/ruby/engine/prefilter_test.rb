@@ -6,7 +6,9 @@ require_relative '../test_helper'
 # with them finds the matches that it finds without them (without the
 # optimizations), from each byte of the string, also where the bytes that
 # they look for are in the middle of a character or in an invalid one.
-class EnginePrefilterTest < Minitest::Test
+module EnginePrefilterTest
+  include NarakuImplementations
+
   UTF_8 = Naraku::Encoding::UTF_8
 
   # The patterns and their prefilters in UTF-8: the kind, the distances of
@@ -198,7 +200,7 @@ class EnginePrefilterTest < Minitest::Test
 
   def test_searches
     CASES.each do |enc, pattern, strings|
-      regexps = [true, false].map { Naraku::Regexp.new(pattern.b, enc, optimize: it) }
+      regexps = [true, false].map { new_regexp(pattern.b, enc, optimize: it) }
       strings.each do |string|
         bytes = string.b
         (0..bytes.bytesize).each do |start|
@@ -213,7 +215,7 @@ class EnginePrefilterTest < Minitest::Test
 
   def test_long_searches
     LONG_CASES.each do |enc, pattern, strings|
-      regexps = [true, false].map { Naraku::Regexp.new(pattern.b, enc, optimize: it) }
+      regexps = [true, false].map { new_regexp(pattern.b, enc, optimize: it) }
       strings.each do |string|
         bytes = string.b
         n = bytes.bytesize
@@ -231,11 +233,7 @@ class EnginePrefilterTest < Minitest::Test
 
   def describe(pattern, enc, optimize: true)
     parser = Naraku::Parser.new(enc, pattern.b)
-    tree = parser.parse
-    compiler = Naraku::Compiler.new(parser, enc, optimize:)
-    kind, _, _, _, min, max, flags, _, min_len, max_to_end = Naraku::Compiler::Lowering.new(
-      compiler.build(tree), optimize:
-    ).lower(enc)[-2]
+    kind, _, _, _, min, max, flags, _, min_len, max_to_end = lower_tree(parser, parser.parse, enc, optimize:)[-2]
     words = [constant_name(kind) { !FLAGS.include?(it.to_s.delete_prefix('PREFILTER_').downcase.to_sym) }]
     words << distances(min, max) if %w[literal sets literals].include?(words[0])
     words.concat(FLAGS.select { flags.anybits?(Naraku::Program.const_get("PREFILTER_#{it.upcase}")) })
@@ -258,3 +256,5 @@ class EnginePrefilterTest < Minitest::Test
     "#{min}..#{max}"
   end
 end
+
+NarakuImplementations.test_classes(EnginePrefilterTest)

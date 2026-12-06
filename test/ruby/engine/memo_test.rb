@@ -6,7 +6,9 @@ require_relative '../test_helper'
 # beginning of each search is the same as without it, the backtracks that
 # grow exponentially without it do not, where its locations are, and which
 # programs keep it (those memoized so that `linear_time?` is true).
-class EngineMemoTest < Minitest::Test
+module EngineMemoTest
+  include NarakuImplementations
+
   ENC = Naraku::Encoding::UTF_8
 
   # Counted repetitions, whose locations out of the atomic groups and the
@@ -113,7 +115,7 @@ class EngineMemoTest < Minitest::Test
   PATTERNS.each_with_index do |source, i|
     VARIANTS.each do |suffix, optimize|
       define_method("test_same_with_memo_#{i}#{suffix}") do
-        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        regexp = new_regexp(source.b, ENC, optimize:)
         STRINGS.each do |string|
           expected = search(regexp, string, :never)
           assert_equal expected, search(regexp, string, :always), "#{source} on #{string.inspect}, always"
@@ -134,7 +136,7 @@ class EngineMemoTest < Minitest::Test
   SUCCESSIVE.each_with_index do |source, i|
     VARIANTS.each do |suffix, optimize|
       define_method("test_successive_matches_with_memo_#{i}#{suffix}") do
-        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        regexp = new_regexp(source.b, ENC, optimize:)
         STRINGS.each do |string|
           expected = matches(regexp, string, :never)
           assert_equal expected, matches(regexp, string, :always), "#{source} on #{string.inspect}, always"
@@ -190,7 +192,7 @@ class EngineMemoTest < Minitest::Test
   def test_groups_compared_by_the_checks_of_empty_iterations
     COMPARED_GROUPS.each do |source, strings|
       VARIANTS.each_value do |optimize|
-        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        regexp = new_regexp(source.b, ENC, optimize:)
         strings.each do |string|
           expected = search(regexp, string, :never)
           assert_equal expected, search(regexp, string, :always), "#{source} on #{string.inspect}, always"
@@ -198,7 +200,7 @@ class EngineMemoTest < Minitest::Test
         end
       end
     end
-    regexp = Naraku::Regexp.new('\A(?:(?=(?:()|b){0,2}(?<=b))c?){0,2}'.b, ENC)
+    regexp = new_regexp('\A(?:(?=(?:()|b){0,2}(?<=b))c?){0,2}'.b, ENC)
     assert_equal [[0, 0], [nil, [1, 1]]], search(regexp, 'b', :always)
   end
 
@@ -244,7 +246,7 @@ class EngineMemoTest < Minitest::Test
   def test_conditions
     CONDITIONS.each do |source, strings|
       VARIANTS.each_value do |optimize|
-        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        regexp = new_regexp(source.b, ENC, optimize:)
         strings.each do |string|
           expected = search(regexp, string, :never)
           assert_equal expected, search(regexp, string, :always), "#{source} on #{string.inspect}, always"
@@ -252,7 +254,7 @@ class EngineMemoTest < Minitest::Test
         end
       end
     end
-    regexp = Naraku::Regexp.new('\A(?:(?<n>c(?(<n>)x|y))|(?<n>cy)|(?<n>b))*\z'.b, ENC)
+    regexp = new_regexp('\A(?:(?<n>c(?(<n>)x|y))|(?<n>cy)|(?<n>b))*\z'.b, ENC)
     assert_equal [[0, 4], [nil, [2, 4], [0, 2], nil]], search(regexp, 'cycx', :always)
   end
 
@@ -280,34 +282,16 @@ class EngineMemoTest < Minitest::Test
   # compiler memoizes a program so that `linear_time?` is true.
   def test_linear_time_by_the_bits_of_the_groups_compared
     { 6 => [449, true], 7 => [1025, false] }.each do |n, (keys, expected)|
-      program = Naraku::Regexp.new("\\A(?:#{'(a?)' * n})*b".b, ENC).program
+      program = new_regexp("\\A(?:#{'(a?)' * n})*b".b, ENC).program
       assert_equal keys, program.memo_all_keys, "#{n} groups"
       assert_equal expected, program.linear_time?, "#{n} groups"
-    end
-  end
-
-  # The bits of the groups (compared, or tested by the conditions) are not
-  # among the groups whose values the keys of a location depend on, at most
-  # `MAX_GROUPS_OF_LOCATION`: a location with more bits than that is memoized,
-  # within the most keys of a location.
-  def test_bits_of_more_groups_than_by_their_values
-    kinds = Naraku::Compiler::MemoLocations
-    n = kinds::MAX_GROUPS_OF_LOCATION + 1
-    conditions = (1..n).map { "(?(#{it})d)" }.join
-    ["\\A(?:#{'(a?)' * n})*b", "\\A#{'(a)?' * n}(?:b|bc)#{conditions}e"].each do |source|
-      parser = Naraku::Parser.new(ENC, source.b)
-      locations = kinds.new(Naraku::Compiler.new(parser, ENC).build(parser.parse))
-      assert_equal locations.places.size, locations.locations.size, source
-      bit_kinds = [kinds::GROUP_EMPTY, kinds::GROUP_SET]
-      bits = locations.locations.each_value.map { |deps, _, _| deps.count { bit_kinds.include?(it[0]) } }
-      assert_equal n, bits.max, source
     end
   end
 
   EXPONENTIAL.each_with_index do |source, i|
     VARIANTS.each do |suffix, optimize|
       define_method("test_exponential_#{i}#{suffix}") do
-        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        regexp = new_regexp(source.b, ENC, optimize:)
         assert_equal :no_match, search(regexp, 'a' * 200, :auto), source
       end
     end
@@ -326,20 +310,20 @@ class EngineMemoTest < Minitest::Test
       '(a*)*b' => true, '(?:(a)|b?)*c' => true, '(?:(?!(a))b?)*c' => true, '(?=(a))*' => false,
       '\A(?:(?=(?:()|b){0,2}(?<=b))c?){0,2}' => false
     }.each do |source, expected|
-      VARIANTS.each_value { assert_equal expected, Naraku::Regexp.new(source.b, ENC, optimize: it).linear_time?, source }
+      VARIANTS.each_value { assert_equal expected, new_regexp(source.b, ENC, optimize: it).linear_time?, source }
     end
   end
 
   # The calls that do not recurse are expanded with the optimizations.
   def test_linear_time_with_calls
     { '(?<x>a|b)\g<x>' => true, '(?<x>(?:a|a)*){0}\g<x>b' => true, '(?<x>a)\g<x>\k<x+0>' => false }.each do |source, expected|
-      assert_equal expected, Naraku::Regexp.new(source.b, ENC).linear_time?, source
-      refute_predicate Naraku::Regexp.new(source.b, ENC, optimize: false), :linear_time?, source
+      assert_equal expected, new_regexp(source.b, ENC).linear_time?, source
+      refute_predicate new_regexp(source.b, ENC, optimize: false), :linear_time?, source
     end
   end
 
   def test_exponential_with_calls
-    regexp = Naraku::Regexp.new('\A(?:\g<x>)*b(?<x>a|a){0}'.b, ENC)
+    regexp = new_regexp('\A(?:\g<x>)*b(?<x>a|a){0}'.b, ENC)
     assert_equal :no_match, search(regexp, 'a' * 200, :auto)
   end
 
@@ -351,7 +335,7 @@ class EngineMemoTest < Minitest::Test
   # of the iterations.)
   def test_iterations_left
     VARIANTS.each_value do |optimize|
-      regexp = Naraku::Regexp.new('\A(?:a|a){0,100000}b'.b, ENC, optimize:)
+      regexp = new_regexp('\A(?:a|a){0,100000}b'.b, ENC, optimize:)
       assert_predicate regexp, :linear_time?
       assert_equal :no_match, search(regexp, 'a' * 20_000, :always)
     end
@@ -366,10 +350,10 @@ class EngineMemoTest < Minitest::Test
                 "a{#{largest},}" => [[largest, nil]] }
     VARIANTS.each_value do |optimize|
       repeats.each do |source, expected|
-        regexp = Naraku::Regexp.new(source.b, ENC, optimize:, max_interval_bound_limit: largest)
+        regexp = new_regexp(source.b, ENC, optimize:, max_interval_bound_limit: largest)
         assert_equal expected, regexp.program.repeats, source
       end
-      regexp = Naraku::Regexp.new("\\A(?:a|a){0,#{largest}}b".b, ENC, optimize:, max_interval_bound_limit: largest)
+      regexp = new_regexp("\\A(?:a|a){0,#{largest}}b".b, ENC, optimize:, max_interval_bound_limit: largest)
       assert_predicate regexp, :linear_time?
       assert_equal :no_match, search(regexp, 'a' * 2000, :always)
     end
@@ -384,7 +368,7 @@ class EngineMemoTest < Minitest::Test
     VARIANTS.each_value do |optimize|
       { 23 => true, 22 => false }.each do |max, expected|
         parser = Naraku::Parser.new(ENC, '\A(?:a|ab){2,1000}c'.b)
-        program = Naraku::Compiler.compile(parser, parser.parse, ENC, optimize:, max_linear_memo_keys_per_char: max)
+        program = compile_tree(parser, parser.parse, ENC, optimize:, max_linear_memo_keys_per_char: max)
         assert_equal expected, program.linear_time?, "at most #{max} keys"
       end
     end
@@ -395,7 +379,7 @@ class EngineMemoTest < Minitest::Test
   def test_linear_time_with_counted_repetitions
     source = "#{'(?:a|ab){0,40}(?:b|ba){0,40}' * 3}c"
     VARIANTS.each_value do |optimize|
-      regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+      regexp = new_regexp(source.b, ENC, optimize:)
       assert_predicate regexp, :linear_time?
       assert_equal :no_match, search(regexp, 'ab' * 100, :auto)
     end
@@ -417,7 +401,7 @@ class EngineMemoTest < Minitest::Test
       "#{'(?:a|ab){0,40}(?:b|ba){0,40}' * 3}c" => [486, 486]
     }.each do |source, keys|
       VARIANTS.each_value.zip(keys) do |optimize, expected|
-        assert_equal expected, Naraku::Regexp.new(source.b, ENC, optimize:).program.memo_countdown_keys, source
+        assert_equal expected, new_regexp(source.b, ENC, optimize:).program.memo_countdown_keys, source
       end
     end
   end
@@ -468,7 +452,7 @@ class EngineMemoTest < Minitest::Test
   def test_linear_visits
     LINEAR_VISITS.each do |source|
       VARIANTS.each_value do |optimize|
-        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        regexp = new_regexp(source.b, ENC, optimize:)
         assert_predicate regexp, :linear_time?, source
         visits = [20, 40, 80].map do |n|
           assert_equal :no_match, search(regexp, 'a' * n, :always), source
@@ -488,14 +472,14 @@ class EngineMemoTest < Minitest::Test
     { 512 => true, 513 => false }.each do |n, expected|
       source = "\\A#{'(?:ab|cd)' * n}e"
       VARIANTS.each_value do |optimize|
-        program = Naraku::Regexp.new(source.b, ENC, optimize:).program
+        program = new_regexp(source.b, ENC, optimize:).program
         assert_equal n, program.memo_all_keys, "#{n} joins (optimize: #{optimize})"
         assert_equal expected, program.linear_time?, "#{n} joins (optimize: #{optimize})"
       end
     end
     parser = Naraku::Parser.new(ENC, '(?:a{0,45}){0,45}'.b)
     tree = parser.parse
-    assert Naraku::Compiler.compile(parser, tree, ENC, max_linear_memo_keys_per_char: 1 << 20).linear_time?
+    assert compile_tree(parser, tree, ENC, max_linear_memo_keys_per_char: 1 << 20).linear_time?
   end
 
   # The locations in a subroutine (of a call that recurses) are not memoized,
@@ -508,7 +492,7 @@ class EngineMemoTest < Minitest::Test
       '\A\g<x>(?<x>a(?=b|bc)\g<x>?){0}' => 2
     }.each do |source, expected|
       assert_equal expected, memo_locations(source, true).size / 5, source
-      regexp = Naraku::Regexp.new(source.b, ENC)
+      regexp = new_regexp(source.b, ENC)
       %w[a ab abc aab aac abcab abaab].each do |string|
         expected_match = search(regexp, string, :never)
         assert_equal expected_match, search(regexp, string, :always), "#{source} on #{string.inspect}"
@@ -539,7 +523,7 @@ class EngineMemoTest < Minitest::Test
     long = "#{'b' * 6}d#{'c' * 6}"
     RECURSIVE_GROUPS.each do |source|
       VARIANTS.each_value do |optimize|
-        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        regexp = new_regexp(source.b, ENC, optimize:)
         ['abbdcbdc', 'abbdcbbdc', "abb#{long}cb#{long}c"].each do |string|
           expected = search(regexp, string, :never)
           assert_equal expected, search(regexp, string, :always), "#{source} on #{string.inspect}, always"
@@ -547,7 +531,7 @@ class EngineMemoTest < Minitest::Test
         end
       end
     end
-    regexp = Naraku::Regexp.new(RECURSIVE_GROUPS[0].b, ENC)
+    regexp = new_regexp(RECURSIVE_GROUPS[0].b, ENC)
     assert_equal [[0, 32], [nil, [2, 17]]], search(regexp, "abb#{long}cb#{long}c", :auto)
   end
 
@@ -623,13 +607,13 @@ class EngineMemoTest < Minitest::Test
     long = "#{'b' * 6}d#{'c' * 6}"
     CALLING_LOOKAROUNDS.each do |source, strings|
       VARIANTS.each_value do |optimize|
-        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        regexp = new_regexp(source.b, ENC, optimize:)
         [*strings, "abb#{long}cb#{long}c"].each do |string|
           expected = search(regexp, string, :never)
           assert_equal expected, search(regexp, string, :always), "#{source} on #{string.inspect}, always"
           assert_equal expected, search(regexp, string, :auto), "#{source} on #{string.inspect}, auto"
         end
-        before = Naraku::Regexp.new("#{BEFORE_CALLING_LOOKAROUNDS}#{source.delete_prefix('\A')}".b, ENC, optimize:)
+        before = new_regexp("#{BEFORE_CALLING_LOOKAROUNDS}#{source.delete_prefix('\A')}".b, ENC, optimize:)
         strings.each do |string|
           string = "#{string}#{'x' * 20}"
           assert_equal search(before, string, :never), search(before, string, :auto), "#{source} on #{string.inspect}"
@@ -642,7 +626,7 @@ class EngineMemoTest < Minitest::Test
       '\A\w{3}(?:a|)(?<=(?<n>c(?:\g<n>b)?a?))a' => ['ccba', [[0, 4], [nil, [0, 3]]]],
       '\A(?:|a|aa)(?=(?<n>a?(?=a?(?:b\g<n>|c))\w))[ab]c' => ['aabc', [[0, 4], [nil, [2, 3]]]],
     }.each do |source, (string, expected)|
-      assert_equal expected, search(Naraku::Regexp.new(source.b, ENC), string, :always), source
+      assert_equal expected, search(new_regexp(source.b, ENC), string, :always), source
     end
   end
 
@@ -663,7 +647,7 @@ class EngineMemoTest < Minitest::Test
       VARIANTS.each_value do |optimize|
         assert_equal [[nearest, 0, 0]], memo_deps(source, optimize).select { it[0] == nearest }, source
         assert_equal memo_locations(without, optimize).size + 5, memo_locations(source, optimize).size, source
-        refute_predicate Naraku::Regexp.new(source.b, ENC, optimize:), :linear_time?, source
+        refute_predicate new_regexp(source.b, ENC, optimize:), :linear_time?, source
       end
     end
   end
@@ -696,7 +680,7 @@ class EngineMemoTest < Minitest::Test
   ABSENCES.each_with_index do |source, i|
     VARIANTS.each do |suffix, optimize|
       define_method("test_same_with_memo_absence_#{i}#{suffix}") do
-        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        regexp = new_regexp(source.b, ENC, optimize:)
         ABSENCE_STRINGS.each do |string|
           expected = search(regexp, string, :never)
           assert_equal expected, search(regexp, string, :always), "#{source} on #{string.inspect}, always"
@@ -728,7 +712,7 @@ class EngineMemoTest < Minitest::Test
   def test_linear_absences
     LINEAR_ABSENCES.each do |source, (dfa, *strings)|
       VARIANTS.each_value do |optimize|
-        regexp = Naraku::Regexp.new(source.b, ENC, optimize:)
+        regexp = new_regexp(source.b, ENC, optimize:)
         strings.each do |string|
           work = [20, 40, 80].map do |n|
             assert_equal :no_match, search(regexp, string.call(n), :always), source
@@ -753,7 +737,7 @@ class EngineMemoTest < Minitest::Test
   # stop on them.
   def test_timeout_in_absence
     { '(?<=(?=\A(?~(?:a|aa)*b)))' => [0, 0], '(?<=\A(?~b(?:a|aa)*))\z' => [60, 60] }.each do |source, range|
-      regexp = Naraku::Regexp.new(source.b, ENC)
+      regexp = new_regexp(source.b, ENC)
       regexp.program.match_limits = { match_timeout_ns: 1 }
       error = assert_raises(Naraku::Error, source) { search(regexp, 'a' * 60, :never) }
       assert_equal 'the matching ran longer than its timeout', error.message, source
@@ -774,16 +758,14 @@ class EngineMemoTest < Minitest::Test
   # `source`, in their order.
   def location_insns(source, optimize)
     args = lower(source, optimize)
-    insns = args[1].each_slice(4).to_a
+    insns = args[0].each_slice(4).to_a
     args[-3][0].each_slice(5).map { Naraku::Program::INSNS[insns[it[0]][0]][0].to_sym }
   end
 
-  # The arguments of `Naraku::Program.new` for `source`.
+  # The arguments of `Naraku::Program.new` (but the encoding) for `source`.
   def lower(source, optimize)
     parser = Naraku::Parser.new(ENC, source.b)
-    tree = parser.parse
-    ir = Naraku::Compiler.new(parser, ENC, optimize:).build(tree)
-    Naraku::Compiler::Lowering.new(ir, optimize:).lower(ENC)
+    lower_tree(parser, parser.parse, ENC, optimize:)
   end
 
   # The ranges and the captures of the successive matches of `string`, by
@@ -801,5 +783,31 @@ class EngineMemoTest < Minitest::Test
     regexp.memo_mode = memo_mode
     match = regexp.search(string, ENC)
     match ? [match.range, match.captures] : :no_match
+  end
+end
+
+NarakuImplementations.test_classes(EngineMemoTest)
+
+# The memo locations of the IR in Ruby (`MemoLocations`), which the tests of
+# Kikyo compare with the C.
+class EngineMemoLocationsTest < Minitest::Test
+  ENC = Naraku::Encoding::UTF_8
+
+  # The bits of the groups (compared, or tested by the conditions) are not
+  # among the groups whose values the keys of a location depend on, at most
+  # `MAX_GROUPS_OF_LOCATION`: a location with more bits than that is memoized,
+  # within the most keys of a location.
+  def test_bits_of_more_groups_than_by_their_values
+    kinds = Naraku::Compiler::MemoLocations
+    n = kinds::MAX_GROUPS_OF_LOCATION + 1
+    conditions = (1..n).map { "(?(#{it})d)" }.join
+    ["\\A(?:#{'(a?)' * n})*b", "\\A#{'(a)?' * n}(?:b|bc)#{conditions}e"].each do |source|
+      parser = Naraku::Parser.new(ENC, source.b)
+      locations = kinds.new(Naraku::Compiler.new(parser, ENC).build(parser.parse))
+      assert_equal locations.places.size, locations.locations.size, source
+      bit_kinds = [kinds::GROUP_EMPTY, kinds::GROUP_SET]
+      bits = locations.locations.each_value.map { |deps, _, _| deps.count { bit_kinds.include?(it[0]) } }
+      assert_equal n, bits.max, source
+    end
   end
 end

@@ -4,6 +4,8 @@
 #include <ruby.h>
 
 #include <naraku/encoding.h>
+#include <naraku/limits.h>
+#include <naraku/match_options.h>
 #include <naraku_prism.h>
 #include <naraku/syntax.h>
 
@@ -23,15 +25,28 @@
 //
 // ============================================================================
 
-// Parses the pattern of `parser` (a `Naraku::Parser` not parsed yet) in C, as
-// `#parse` does without the Hashes, and returns `fn(parser, root, arg)` of its
-// tree, which lives until `fn` returns (or raises). Raises
+// Returns `fn(parser, root, arg)` of the tree of C of the pattern of `parser`
+// (a `Naraku::Parser`), which the parser keeps once it is parsed: by
+// `#parse`, or else here, in C, as `#parse` does without the Hashes. Raises
 // `Naraku::ParseError` on an error of parsing.
 VALUE naraku_parser_with_c_tree(
   VALUE parser,
   VALUE (*fn)(const nk_parser_t* parser, const nk_node_t* root, VALUE arg),
   VALUE arg
 );
+
+// The limits and the options of the matchings of a program with the settings
+// `settings` (a Hash, or `nil`, as `Naraku::Program.new` takes them): those of
+// the tests, with the settings merged.
+void naraku_program_settings_get(VALUE settings, nk_match_limits_t* out_limits, nk_match_options_t* out_options);
+
+// A program of the matching (`ink_program_t` of naraku/internal/engine.h).
+struct ink_program;
+
+// Makes `program`, a `Naraku::Program` not initialized yet (of
+// `rb_obj_alloc`), the program `prog` for `enc`, which it then owns (it frees
+// `prog` if it raises).
+void naraku_program_set(VALUE program, VALUE enc, struct ink_program* prog);
 
 void Init_naraku_encoding(void);
 void Init_naraku_error(void);

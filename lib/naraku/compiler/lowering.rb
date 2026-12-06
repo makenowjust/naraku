@@ -6,8 +6,8 @@ module Naraku
     # and assembles their operations and terminators into instructions.
     #
     # It is translated to C (kikyo/README.md), but the arguments of
-    # `Naraku::Program.new` that `lower` and `memo` make of its parts, which
-    # the C makes the program of (`ink_program_of`).
+    # `Naraku::Program.new` that `program_args` makes of its parts, which the
+    # C makes the program of (`ink_program_of`).
     class Lowering # :nodoc:
       # @rbs!
       #   # The opcodes of the instructions of a program, in the order of
@@ -121,16 +121,13 @@ module Naraku
       # @rbs @nfa: Automaton::nfa?
       # @rbs @absences: Automaton::absences?
 
-      # With `optimize: false`, each choice is pushed (no SPLIT_PEEK), and the
+      # With `optimize` false, each choice is pushed (no SPLIT_PEEK), and the
       # heads of the loops are before their bodies. `max_nfa_size` is the
-      # limit of the size of the NFA (`max_nfa_size` of `nk_pattern_limits_t`).
+      # limit of the size of the NFA (`max_nfa_size` of `nk_pattern_limits_t`),
+      # and `max_linear_keys` the most keys of the memo locations for each
+      # position of a program memoized so that `linear_time?` is true (see
+      # `memoization`).
       #
-      # @rbs skip
-      def self.new(ir, max_linear_memo_keys_per_char: DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
-                   max_nfa_size: Parser::DEFAULT_MAX_NFA_SIZE, optimize: true)
-        super(ir, max_linear_memo_keys_per_char, max_nfa_size, optimize)
-      end
-
       #: (IR ir, u64 max_linear_keys, usize max_nfa_size, bool optimize) -> void
       def initialize(ir, max_linear_keys, max_nfa_size, optimize)
         @ir = ir
@@ -164,11 +161,16 @@ module Naraku
         @nfa_too_large = false
       end
 
-      # Whether the program of the last `lower` has no NFA because it would be
-      # larger than its limit (see `Automaton#too_large?`).
+      # Whether the program of the last `lower_program` has no NFA because it
+      # would be larger than its limit (see `Automaton#too_large?`).
       #
       #: () -> bool
       def nfa_too_large? = @nfa_too_large
+
+      # Whether the program of the last `lower_program` has an NFA.
+      #
+      #: () -> bool
+      def nfa? = !@nfa.nil?
 
       # The prefilter that rules nothing out (see `Prefilter.of`).
       #
@@ -177,21 +179,22 @@ module Naraku
         [Program::PREFILTER_NONE, 0, 0, 0, 0, 0, 0, 0, 0, Program::PREFILTER_NO_BOUND]
       end
 
-      # The arguments of `Naraku::Program.new` for `enc`.
+      # The arguments of `Naraku::Program.new` after the encoding, of the
+      # program of the last `lower_program`, with its memo locations
+      # `memoization` (of `memoization`).
       #
       # @rbs skip
-      def lower(enc)
-        lower_program(enc)
+      def program_args(memoization)
         insns = @insns.flat_map { |op, a, b, c| [OPCODES.fetch(op), a, b, c] }
-        [enc, insns, @ir.strs, @ir.fold_strs, @ir.folds, @ir.sets.map(&:flatten), @ir.group_lists, @ir.repeats.flatten,
-         @ir.num_atomics, @ir.num_looks, @ir.num_shortest_matches, @ir.num_captures, memo, @prefilter,
+        [insns, @ir.strs, @ir.fold_strs, @ir.folds, @ir.sets.map(&:flatten), @ir.group_lists, @ir.repeats.flatten,
+         @ir.num_atomics, @ir.num_looks, @ir.num_shortest_matches, @ir.num_captures, memo(memoization), @prefilter,
          @nfa && encode_nfa(@nfa)]
       end
 
-      # Lowers the IR for `enc` (`lower` gives the parts as the arguments of
-      # `Naraku::Program.new`): lays out the blocks, emits their instructions
-      # and those of the stubs, fixes the labels, and makes the prefilter, the
-      # NFA, and the automata of the absence operators.
+      # Lowers the IR for `enc` (`program_args` gives the parts as the
+      # arguments of `Naraku::Program.new`): lays out the blocks, emits their
+      # instructions and those of the stubs, fixes the labels, and makes the
+      # prefilter, the NFA, and the automata of the absence operators.
       #
       #: (Encoding enc) -> void
       def lower_program(enc)
@@ -216,11 +219,12 @@ module Naraku
         @absences = automaton.absences if @ir.num_shortest_matches.positive?
       end
 
-      # The memo locations: `[locations, deps, linear, backward, absences]`
-      # (see `Naraku::Program.new`), with how the matching finds the nearest
-      # ends of the shortest matches of the absence operators while it uses
-      # the memo table (`Automaton#absences`, or nil for none). The locations
-      # beyond the most keys of a program are not memoized.
+      # The memo locations of `memoization` (of `memoization`) as
+      # `Naraku::Program.new` takes them: `[locations, deps, linear, backward,
+      # absences]`, with how the matching finds the nearest ends of the
+      # shortest matches of the absence operators while it uses the memo table
+      # (`Automaton#absences`, or nil for none). The locations beyond the most
+      # keys of a program are not memoized.
       #
       # The compiler memoizes the program so that `linear_time?` is true if each
       # memo location (see `MemoLocations`) is memoized, and its keys depend on
@@ -243,7 +247,7 @@ module Naraku
       # the repetitions, as if they were written out, and not by the limit.
       #
       # @rbs skip
-      def memo
+      def memo(memoization)
         locations, deps, linear = memoization
         [locations.flatten, deps.flatten, linear, @memo_backward, @absences && encode_absences(@absences)]
       end

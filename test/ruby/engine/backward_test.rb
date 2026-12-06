@@ -5,9 +5,11 @@ require_relative '../test_helper'
 # Reading backward (in a lookbehind) in the encodings where the bytes of a
 # character may end another one: the bytes of a literal that end at the
 # position are read only when they begin a character.
-class EngineBackwardTest < Minitest::Test
+module EngineBackwardTest
+  include NarakuImplementations
+
   def search(pattern, string, enc)
-    Naraku::Regexp.new(pattern.encode(enc.name).b, enc).search(string.encode(enc.name).b, enc, 0)&.to_a
+    new_regexp(pattern.encode(enc.name).b, enc).search(string.encode(enc.name).b, enc, 0)&.to_a
   end
 
   # In Shift_JIS, `ソ` is 0x83 0x5C: its second byte is `\`.
@@ -34,3 +36,5 @@ class EngineBackwardTest < Minitest::Test
     assert_nil search('(?<=..)b', '😀b', enc)
   end
 end
+
+NarakuImplementations.test_classes(EngineBackwardTest)

@@ -56,6 +56,39 @@ module NarakuTestRunning
 end
 Minitest::Test.prepend(NarakuTestRunning) if ENV.key?('NARAKU_TEST_RUNNING_DIR')
 
+# The tests that compile patterns run under each implementation of the
+# compiler (`implementation:` of `Naraku::Compiler.compile`): a file writes
+# them in a module that includes this one, and `test_classes` makes a test
+# class of the module for each implementation, `MODULE::C` and `MODULE::Ruby`
+# (the implementation is in the names of the tests). The tests compile by the
+# helpers below, which pass the implementation of their class on, so that a
+# new test runs under both.
+module NarakuImplementations
+  # The test classes by the implementations.
+  IMPLEMENTATIONS = { C: :c, Ruby: :ruby }.freeze
+
+  def self.test_classes(tests)
+    IMPLEMENTATIONS.each do |name, implementation|
+      tests.const_set(name, Class.new(Minitest::Test) do
+        include tests
+
+        define_method(:implementation) { implementation }
+      end)
+    end
+  end
+
+  # `Naraku::Regexp.new` by the implementation of the test class.
+  def new_regexp(pattern, enc, **) = Naraku::Regexp.new(pattern, enc, implementation:, **)
+
+  # `Naraku::Compiler.compile` by the implementation of the test class.
+  def compile_tree(parser, tree, enc, **) = Naraku::Compiler.compile(parser, tree, enc, implementation:, **)
+
+  # The arguments of `Naraku::Program.new` (but the encoding) of the program
+  # of `tree`, by the implementation of the test class
+  # (`Naraku::Compiler#lower`).
+  def lower_tree(parser, tree, enc, **) = Naraku::Compiler.new(parser, enc, implementation:, **).lower(tree)
+end
+
 # The light parser (`Naraku.parse_light`) decides as the parser
 # (`Naraku.parse`): the same error at the same place, the same warnings, and
 # the same table of the captures (only with the names). It is only for the

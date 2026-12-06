@@ -159,6 +159,7 @@ NARAKU_COMPILER_SOURCES = \
 	src/compiler/generated/memo_locations.c \
 	src/compiler/generated/names.c \
 	src/compiler/generated/nullable.c \
+	src/compiler/generated/pipeline.c \
 	src/compiler/generated/prefilter.c \
 	src/compiler/generated/recursion_at_same_position.c \
 	src/compiler/generated/tree.c \

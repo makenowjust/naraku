@@ -9,7 +9,9 @@ require_relative '../spec_cases'
 # programs compiled without the optimizations, and again by the NFA (the
 # Pike VM) and by the DFA of the program if it has them. A construction that
 # the compiler does not have yet skips the case.
-class EngineSpecCasesTest < Minitest::Test
+module EngineSpecCasesTest
+  include NarakuImplementations
+
   Inputs = SpecCases::Inputs
 
   # What `search_by` returns for a program without the automaton to run by.
@@ -70,9 +72,9 @@ class EngineSpecCasesTest < Minitest::Test
   def search_by(assert, memo_mode, optimize, engine)
     pattern = Inputs.pattern_of(assert) { |flag| skip "#{assert.line}: the flag #{flag}" }
     string, enc = Inputs.string_of(assert)
-    regexp = Naraku::Regexp.new(pattern.bytes, pattern.encoding, fixed_encoding: pattern.fixed_encoding,
-                                                                 no_encoding: pattern.no_encoding, optimize:,
-                                                                 **pattern.options)
+    regexp = new_regexp(pattern.bytes, pattern.encoding, fixed_encoding: pattern.fixed_encoding,
+                                                         no_encoding: pattern.no_encoding, optimize:,
+                                                         **pattern.options)
     regexp.memo_mode = memo_mode
     regexp.engine = engine
     return NO_AUTOMATON unless %i[auto backtrack].include?(engine) ||
@@ -90,3 +92,5 @@ class EngineSpecCasesTest < Minitest::Test
     end
   end
 end
+
+NarakuImplementations.test_classes(EngineSpecCasesTest)

@@ -3,7 +3,8 @@
  *
  * The compiler in C around its parts translated from the Ruby of
  * lib/naraku/compiler (naraku/internal/compiler.h): the tree of the compiler
- * made from the tree of the parser, and the program made of the IR.
+ * made from the tree of the parser, and the program made of the parts that
+ * the translated flow lowers.
  */
 
 #ifndef NARAKU_INTERNAL_COMPILE_H
@@ -37,70 +38,65 @@ ink_tree_of(ink_compiler_t* compiler, const nk_parser_t* parser, const nk_node_t
 //
 // ==========================================================================
 
-/** The options of the lowering of the IR (those of `Lowering.new` of lib/naraku/compiler/lowering.rb). */
+/**
+ * The options of a compilation that the host gives (those of
+ * `Naraku::Compiler.new` of lib/naraku/compiler.rb). The limits of compiling
+ * are those that the parser keeps, and the execution settings those written
+ * at the head of the pattern (see `Pipeline::Settings` of
+ * lib/naraku/compiler/pipeline.rb).
+ */
 typedef struct {
   /**
    * Whether the program is made with the optimizations (without them, each
    * choice is pushed, and the heads of the loops are before their bodies).
    */
   bool optimize;
-  /** The limit of the size of the NFA, in bytes (`max_nfa_size` of `nk_pattern_limits_t`). */
-  size_t max_nfa_size;
   /**
    * The most keys of the memo locations for each position of a program
    * memoized so that `linear_time?` is true
    * (`INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR` by default).
    */
   uint64_t max_linear_memo_keys_per_char;
-} ink_lowering_options_t;
-
-/**
- * The settings of a program that the compiler reads (see
- * `nk_execution_settings_t`): the limits and the options of its matchings
- * (each NULL for the defaults, see `ink_program_desc_t`), whether it does not
- * backtrack (`(**no_backtrack)`), whether it must be memoized so that
- * `linear_time?` is true (`(**must_be_memoizable)`), and the length of the
- * pattern in bytes, the span of an error of these.
- */
-typedef struct {
+  /**
+   * The limits and the options of the matchings by the program, with those
+   * written at the head of the pattern merged (each NULL for the defaults,
+   * see `ink_program_desc_t`).
+   */
   const nk_match_limits_t* match_limits;
   const nk_match_options_t* match_options;
-  bool no_backtrack;
-  bool must_be_memoizable;
-  size_t pattern_length;
-} ink_program_settings_t;
+} ink_compile_options_t;
 
 /**
- * Lowers the IR `ir` for `enc` (`Lowering#lower` of
- * lib/naraku/compiler/lowering.rb): the description of the program, in the
- * arena of `compiler` (with its `match_limits` and `match_options` NULL, and
- * `no_backtrack` false), and the Lowering, which tells whether the NFA was
- * larger than its limit. The lowering adds strings and sets to the IR.
+ * The description of the program of the tree `root` of `parser`, parsed and
+ * postprocessed, for `enc` (`Pipeline.compile` of
+ * lib/naraku/compiler/pipeline.rb on the tree of `ink_tree_of`), in the arena
+ * of `compiler`, without the checks of the execution settings written at the
+ * head of the pattern (for the tests): its `match_limits` and
+ * `match_options` NULL, and `no_backtrack` false.
  */
 nk_error_t ink_lower(
   ink_compiler_t* compiler,
-  ink_ir_t* ir,
+  const nk_parser_t* parser,
+  const nk_node_t* root,
   const nk_encoding_t* enc,
-  const ink_lowering_options_t* options,
-  ink_program_desc_t* out_desc,
-  ink_lowering_t** out_lowering
+  const ink_compile_options_t* options,
+  ink_program_desc_t* out_desc
 );
 
 /**
- * The program of the IR `ir` for `enc` (`ink_lower`), with the settings
- * `settings`. A setting that the program does not meet is an error of the
- * pattern, over the whole of it (`ink_compiler_error`):
- * `NK_ERR_BACKTRACKING_REQUIRED`, or `NK_ERR_NFA_SIZE_LIMIT_EXCEEDED` if the
- * NFA was larger than its limit, for `no_backtrack` without an NFA, and
- * `NK_ERR_NOT_MEMOIZABLE` for `must_be_memoizable` on a program not memoized
- * so. The caller frees the program with `ink_program_free`.
+ * The program of the tree `root` of `parser`, parsed and postprocessed, for
+ * `enc` (`ink_lower`), with the checks of the execution settings written at
+ * the head of the pattern (see `Pipeline.check_execution_settings`): a
+ * setting that the program does not meet is an error of the pattern, over
+ * the whole of it (`ink_compiler_error`). The caller frees the program with
+ * `ink_program_free`.
  */
 nk_error_t ink_program_of(
   ink_compiler_t* compiler,
-  ink_ir_t* ir,
+  const nk_parser_t* parser,
+  const nk_node_t* root,
   const nk_encoding_t* enc,
-  const ink_lowering_options_t* options,
-  const ink_program_settings_t* settings,
+  const ink_compile_options_t* options,
   ink_program_t** out_prog
 );
 

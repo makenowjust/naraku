@@ -114,6 +114,10 @@ module Kikyo
     # Whether the type is one of C of the prelude (declared by its header).
     def extern?(type) = (type.is_a?(Types::Enum) || type.is_a?(Types::Record)) && type.extern
 
+    # The types, and the structs of the classes. A type that has an instance
+    # of a class in it (a pointer to its struct, as a tuple of the results of
+    # the stages of the compiler) goes after the structs of the classes, which
+    # cannot have it in their instance variables.
     def types(out)
       # A class of a union without fields has no struct (C has no empty
       # struct).
@@ -121,37 +125,60 @@ module Kikyo
       declared.group_by(&:c).each do |c, same|
         raise Error.new(@path, 1, "#{same.join(' and ')} are #{c} in C: rename one") if same.size > 1
       end
-      declared.each do |type|
-        out.line
-        case type
-        when Types::Enum
-          out.doc(type.doc)
-          out.line('typedef enum {')
-          out.indented { type.symbols.each { out.line("#{type.constant(it)},") } }
-          out.line("} #{type.c};")
-        when Types::Tuple
-          out.doc(type.doc)
-          struct(out, type.c, type.fields.zip(type.types).map { |f, t| [f, t, []] })
-        when Types::Record
-          out.doc(type.doc)
-          struct(out, type.c, type.fields.zip(type.types, type.docs))
-        when Types::Union then union_type(out, type)
-        when Types::Bits then CBits.new(type).write(out)
-        when Types::Optional
-          out.doc(["`#{Types.c_value(type.inner)}` or none (`nil` of Ruby): its value if `present`."])
-          struct(out, type.c, [[:present, Types::BOOL, []], [:value, type.inner, []]])
-        when Types::Array
-          out.doc(["An array of `#{Types.c_value(type.elem)}` (an Array of Ruby), in the arena of the compiler."])
-          struct(out, type.c, [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]], type.elem)
-        when Types::Map, Types::Set then table_types(out, type)
-        end
-      end
+      with_instances, others = declared.partition { instance_in?(it) }
+      others.each { type(out, it) }
       @program.each_namespace do |ns|
         next unless ns.class? && !ns.skipped && !ns.fields.empty?
 
+        ns.fields.each_value do |field|
+          next unless with_instances.include?(Types.storage(field.type))
+
+          raise Error.new(@path, 1, "@#{field.name} of #{ns.name} is a #{field.type}, which has an instance in it")
+        end
         out.line
         out.doc(ns.doc)
         struct(out, ns.c_struct, ns.fields.values.map { [it.name, it.type, it.doc] })
+      end
+      with_instances.each { type(out, it) }
+    end
+
+    # Whether a value of `type` has an instance of a class in it.
+    def instance_in?(type)
+      type = Types.storage(type)
+      case type
+      when Types::Instance then true
+      when Types::Tuple, Types::Record then type.types.any? { instance_in?(it) }
+      when Types::Array, Types::Set then instance_in?(type.elem)
+      when Types::Map then instance_in?(type.key) || instance_in?(type.value)
+      when Types::Union then type.variants.any? { instance_in?(it) }
+      when Types::Optional then instance_in?(type.inner)
+      else false
+      end
+    end
+
+    def type(out, type)
+      out.line
+      case type
+      when Types::Enum
+        out.doc(type.doc)
+        out.line('typedef enum {')
+        out.indented { type.symbols.each { out.line("#{type.constant(it)},") } }
+        out.line("} #{type.c};")
+      when Types::Tuple
+        out.doc(type.doc)
+        struct(out, type.c, type.fields.zip(type.types).map { |f, t| [f, t, []] })
+      when Types::Record
+        out.doc(type.doc)
+        struct(out, type.c, type.fields.zip(type.types, type.docs))
+      when Types::Union then union_type(out, type)
+      when Types::Bits then CBits.new(type).write(out)
+      when Types::Optional
+        out.doc(["`#{Types.c_value(type.inner)}` or none (`nil` of Ruby): its value if `present`."])
+        struct(out, type.c, [[:present, Types::BOOL, []], [:value, type.inner, []]])
+      when Types::Array
+        out.doc(["An array of `#{Types.c_value(type.elem)}` (an Array of Ruby), in the arena of the compiler."])
+        struct(out, type.c, [[:items, :pointer, []], [:len, Types::USIZE, []], [:cap, Types::USIZE, []]], type.elem)
+      when Types::Map, Types::Set then table_types(out, type)
       end
     end
 

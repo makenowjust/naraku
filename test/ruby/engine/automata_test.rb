@@ -8,7 +8,9 @@ require_relative 'prefilter_test'
 # byte of the string, the matchings from each byte, and the successive
 # matches, also where a search begins in the middle of a character, on
 # invalid characters, and with a DFA whose states are dropped often.
-class EngineAutomataTest < Minitest::Test
+module EngineAutomataTest
+  include NarakuImplementations
+
   UTF_8 = Naraku::Encoding::UTF_8
   SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
   EUC_JP = Naraku::Encoding::EUC_JP
@@ -126,10 +128,10 @@ class EngineAutomataTest < Minitest::Test
 
   def test_by_the_automata
     [*CASES, *JUMPS, *CAPTURES, *CLASSES].each do |enc, pattern, strings|
-      vm = Naraku::Regexp.new(pattern.b, enc)
+      vm = new_regexp(pattern.b, enc)
       vm.engine = :backtrack
       ENGINES.each do |engine|
-        regexp = Naraku::Regexp.new(pattern.b, enc)
+        regexp = new_regexp(pattern.b, enc)
         regexp.engine = engine
         strings.each { compare(vm, regexp, enc, pattern, it.b, engine) }
       end
@@ -140,9 +142,9 @@ class EngineAutomataTest < Minitest::Test
   # give up (and run by the virtual machine).
   def test_by_a_small_dfa
     CASES.each do |enc, pattern, strings|
-      vm = Naraku::Regexp.new(pattern.b, enc)
+      vm = new_regexp(pattern.b, enc)
       vm.engine = :backtrack
-      regexp = Naraku::Regexp.new(pattern.b, enc)
+      regexp = new_regexp(pattern.b, enc)
       regexp.engine = :dfa
       regexp.dfa_cache_size = 3072
       strings.each { compare(vm, regexp, enc, pattern, (it * 20).b, :dfa) }
@@ -151,12 +153,12 @@ class EngineAutomataTest < Minitest::Test
 
   def test_has_automata
     %w[a+b (a|b)*c \bfoo$ (?i)straße a\Kb (?<x>a|b)\g<x>].each do |pattern|
-      program = Naraku::Regexp.new(pattern.b, UTF_8).program
+      program = new_regexp(pattern.b, UTF_8).program
       assert_predicate program, :nfa?, pattern
       assert_predicate program, :dfa?, pattern
     end
     %w[(?=ab)a (a)\1 (?>a) (a*)* \X (?~a) (?<x>a\g<x>?b)].each do |pattern|
-      refute_predicate Naraku::Regexp.new(pattern.b, UTF_8).program, :nfa?, pattern
+      refute_predicate new_regexp(pattern.b, UTF_8).program, :nfa?, pattern
     end
   end
 
@@ -172,3 +174,5 @@ class EngineAutomataTest < Minitest::Test
                  "the matches of /#{pattern}/ in #{bytes.inspect} (#{enc.name}, #{engine})"
   end
 end
+
+NarakuImplementations.test_classes(EngineAutomataTest)

@@ -36,8 +36,9 @@
  */
 typedef struct {
   nk_arena_t arena;
-  // The span of the last error of the pattern (`ink_compiler_error`) in the
-  // pattern, in bytes.
+  // The code of the last error of the pattern (`ink_compiler_error`),
+  // `NK_SUCCESS` before it, and its span in the pattern, in bytes.
+  nk_error_t error_code;
   size_t error_offset;
   size_t error_length;
   // The room of `ink_compiler_sort` in the arena (`NULL` before the first
@@ -70,8 +71,9 @@ void ink_compiler_init(ink_compiler_t* compiler, size_t size_limit);
 void ink_compiler_free(ink_compiler_t* compiler);
 
 /**
- * Keeps the span of an error of the pattern in `compiler`, and returns the
- * error `code` (`raise PatternError.new(code, offset, length)` of the Ruby).
+ * Keeps the code and the span of an error of the pattern in `compiler`, and
+ * returns the error `code` (`raise PatternError.new(code, offset, length)` of
+ * the Ruby).
  */
 nk_error_t ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t offset, size_t length);
 

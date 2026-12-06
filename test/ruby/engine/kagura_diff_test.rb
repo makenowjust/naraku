@@ -19,7 +19,9 @@ require_relative '../../../kagura/lib/kagura'
 # `NARAKU_DIFF_KAGURA_SECONDS` seconds (by default 5), by the timeouts of its
 # searches; the pattern is then not compared, and the test tells the number of
 # such patterns.
-class EngineKaguraDiffTest < Minitest::Test
+module EngineKaguraDiffTest
+  include NarakuImplementations
+
   UTF_8 = Naraku::Encoding::UTF_8
 
   COUNT = Integer(ENV.fetch('NARAKU_DIFF_COUNT', '300'))
@@ -117,7 +119,7 @@ class EngineKaguraDiffTest < Minitest::Test
 
   def compare(source, strings, memo_mode)
     kagura = regexp_or_error { Kagura::Regexp.new(source.b, UTF_8) }
-    narakus = [true, false].map { |optimize| regexp_or_error { Naraku::Regexp.new(source.b, UTF_8, optimize:) } }
+    narakus = [true, false].map { |optimize| regexp_or_error { new_regexp(source.b, UTF_8, optimize:) } }
     if kagura.is_a?(Naraku::ParseError) || narakus.any?(Naraku::ParseError)
       narakus.each { assert_equal error_of(kagura), error_of(it), "the error of /#{source}/" }
       return
@@ -135,7 +137,7 @@ class EngineKaguraDiffTest < Minitest::Test
     end
     runs = narakus.zip(%w[optimized unoptimized])
     { auto: 'by the engine chosen', pike: 'by the NFA', dfa: 'by the DFA' }.each do |engine, kind|
-      regexp = Naraku::Regexp.new(source.b, UTF_8)
+      regexp = new_regexp(source.b, UTF_8)
       next unless engine == :auto || regexp.program.public_send(engine == :pike ? :nfa? : :dfa?)
 
       regexp.engine = engine
@@ -213,3 +215,5 @@ class EngineKaguraDiffTest < Minitest::Test
     positions
   end
 end
+
+NarakuImplementations.test_classes(EngineKaguraDiffTest)

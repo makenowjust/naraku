@@ -3223,6 +3223,32 @@ typedef struct {
 } ink_automaton_absences_optional_t;
 
 /**
+ * The settings of a compilation.
+ */
+typedef struct {
+  // Whether the program is made with the optimizations (without them,
+  // each choice is pushed, and the heads of the loops are before their
+  // bodies).
+  bool optimize;
+  // The limit of the size of the NFA, in bytes (`max_nfa_size` of
+  // `nk_pattern_limits_t`, which the parser keeps).
+  size_t max_nfa_size;
+  // The most keys of the memo locations for each position of a program
+  // memoized so that `linear_time?` is true
+  // (`Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR` by default).
+  uint64_t max_linear_memo_keys_per_char;
+  // Whether the pattern is `(**no_backtrack)`: the program must have an
+  // NFA.
+  bool no_backtrack;
+  // Whether the pattern is `(**must_be_memoizable)`: the program must be
+  // memoized so that `linear_time?` is true.
+  bool must_be_memoizable;
+  // The length of the pattern in bytes, the span of an error of the
+  // execution settings.
+  size_t pattern_length;
+} ink_pipeline_settings_t;
+
+/**
  * An array of `ink_class_set_reader_operation_t` (an Array of Ruby), in the arena of the compiler.
  */
 typedef struct {
@@ -4176,8 +4202,8 @@ typedef struct {
  * and assembles their operations and terminators into instructions.
  *
  * It is translated to C (kikyo/README.md), but the arguments of
- * `Naraku::Program.new` that `lower` and `memo` make of its parts, which
- * the C makes the program of (`ink_program_of`).
+ * `Naraku::Program.new` that `program_args` makes of its parts, which the
+ * C makes the program of (`ink_program_of`).
  */
 typedef struct {
   ink_ir_t* ir;
@@ -4207,6 +4233,15 @@ typedef struct {
   ink_automaton_nfa_optional_t nfa;
   ink_automaton_absences_optional_t absences;
 } ink_lowering_t;
+
+/**
+ * The program lowered: the Lowering, with the parts of the program,
+ * and the memo locations of the program (`Lowering#memoization`).
+ */
+typedef struct {
+  ink_lowering_t* lowering;
+  ink_lowering_memoization_t memo;
+} ink_pipeline_lowered_t;
 
 /**
  * The larger of `a` and `b` (`[a, b].max`).
@@ -11042,6 +11077,14 @@ nk_error_t ink_memo_locations_locations(
  */
 bool ink_memo_locations_backward(ink_memo_locations_t* self, ink_usize_to_memo_locations_location_map_t* locations);
 
+/**
+ * With `optimize` false, each choice is pushed (no SPLIT_PEEK), and the
+ * heads of the loops are before their bodies. `max_nfa_size` is the
+ * limit of the size of the NFA (`max_nfa_size` of `nk_pattern_limits_t`),
+ * and `max_linear_keys` the most keys of the memo locations for each
+ * position of a program memoized so that `linear_time?` is true (see
+ * `memoization`).
+ */
 nk_error_t ink_lowering_init(
   ink_compiler_t* compiler,
   ink_lowering_t* self,
@@ -11052,10 +11095,15 @@ nk_error_t ink_lowering_init(
 );
 
 /**
- * Whether the program of the last `lower` has no NFA because it would be
- * larger than its limit (see `Automaton#too_large?`).
+ * Whether the program of the last `lower_program` has no NFA because it
+ * would be larger than its limit (see `Automaton#too_large?`).
  */
 bool ink_lowering_nfa_too_large(ink_lowering_t* self);
+
+/**
+ * Whether the program of the last `lower_program` has an NFA.
+ */
+bool ink_lowering_nfa(ink_lowering_t* self);
 
 /**
  * The prefilter that rules nothing out (see `Prefilter.of`).
@@ -11063,10 +11111,10 @@ bool ink_lowering_nfa_too_large(ink_lowering_t* self);
 ink_prefilter_fields_t ink_lowering_no_prefilter(void);
 
 /**
- * Lowers the IR for `enc` (`lower` gives the parts as the arguments of
- * `Naraku::Program.new`): lays out the blocks, emits their instructions
- * and those of the stubs, fixes the labels, and makes the prefilter, the
- * NFA, and the automata of the absence operators.
+ * Lowers the IR for `enc` (`program_args` gives the parts as the
+ * arguments of `Naraku::Program.new`): lays out the blocks, emits their
+ * instructions and those of the stubs, fixes the labels, and makes the
+ * prefilter, the NFA, and the automata of the absence operators.
  */
 nk_error_t ink_lowering_lower_program(ink_compiler_t* compiler, ink_lowering_t* self, const nk_encoding_t* enc);
 
@@ -11076,5 +11124,60 @@ nk_error_t ink_lowering_lower_program(ink_compiler_t* compiler, ink_lowering_t* 
  */
 nk_error_t
 ink_lowering_memoization(ink_compiler_t* compiler, ink_lowering_t* self, ink_lowering_memoization_t* out_result);
+
+/**
+ * The program of the tree `tree` of a pattern of `num_captures` groups
+ * for `enc`, lowered with `settings`. An error of the pattern is a
+ * `PatternError`.
+ */
+nk_error_t ink_pipeline_compile(
+  ink_compiler_t* compiler,
+  ink_tree_t* tree,
+  const nk_encoding_t* enc,
+  uint32_t num_captures,
+  ink_pipeline_settings_t settings,
+  ink_pipeline_lowered_t* out_result
+);
+
+/**
+ * The IR of the tree `tree` of a pattern of `num_captures` groups for
+ * `enc`, with the optimizations if `optimize`.
+ */
+nk_error_t ink_pipeline_build(
+  ink_compiler_t* compiler,
+  ink_tree_t* tree,
+  const nk_encoding_t* enc,
+  uint32_t num_captures,
+  bool optimize,
+  ink_ir_t** out_result
+);
+
+/**
+ * The IR `ir` lowered for `enc` with `settings`: the Lowering, with the
+ * parts of the program. The lowering adds strings and sets to the IR.
+ */
+nk_error_t ink_pipeline_lower(
+  ink_compiler_t* compiler,
+  ink_ir_t* ir,
+  const nk_encoding_t* enc,
+  ink_pipeline_settings_t settings,
+  ink_lowering_t** out_result
+);
+
+/**
+ * Raises an error of the pattern for an execution setting written at
+ * its head that the program does not meet: `(**no_backtrack)` without
+ * an NFA (`NFA_SIZE_LIMIT_EXCEEDED` if the NFA would be larger than its
+ * limit, `BACKTRACKING_REQUIRED` for a construction that needs
+ * backtracking), and `(**must_be_memoizable)` on a program not memoized
+ * so that `linear_time?` is true (`NOT_MEMOIZABLE`). The span is the
+ * whole pattern.
+ */
+nk_error_t ink_pipeline_check_execution_settings(
+  ink_compiler_t* compiler,
+  ink_lowering_t* lowering,
+  ink_lowering_memoization_t memo,
+  ink_pipeline_settings_t settings
+);
 
 #endif  // NARAKU_INTERNAL_COMPILER_H

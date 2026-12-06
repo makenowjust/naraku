@@ -6,6 +6,7 @@
 
 void ink_compiler_init(ink_compiler_t* compiler, size_t size_limit) {
   ink_arena_init(&compiler->arena, size_limit);
+  compiler->error_code = NK_SUCCESS;
   compiler->error_offset = 0;
   compiler->error_length = 0;
   compiler->scratch = NULL;
@@ -19,6 +20,7 @@ void ink_compiler_free(ink_compiler_t* compiler) {
 }
 
 nk_error_t ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t offset, size_t length) {
+  compiler->error_code = code;
   compiler->error_offset = offset;
   compiler->error_length = length;
   return code;

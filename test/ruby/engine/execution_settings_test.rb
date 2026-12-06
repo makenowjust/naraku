@@ -24,7 +24,9 @@ require_relative '../test_helper'
 #   true;
 # - `(**must_be_memoizable)`: a pattern that the compiler cannot memoize so
 #   that `linear_time?` is true is an error.
-class EngineExecutionSettingsTest < Minitest::Test
+module EngineExecutionSettingsTest
+  include NarakuImplementations
+
   ENC = Naraku::Encoding::UTF_8
 
   DEFAULTS = Naraku::Program::DEFAULT_MATCH_LIMITS
@@ -62,7 +64,7 @@ class EngineExecutionSettingsTest < Minitest::Test
     prog = compile('(*timeout=2.5)a', match_limits: { match_timeout_ns: 0 })
     assert_equal 2_500_000_000, prog.match_limits[:match_timeout_ns]
     assert_equal 0, compile('a', match_limits: { match_timeout_ns: 0 }).match_limits[:match_timeout_ns]
-    assert_equal 2_500_000_000, Naraku::Regexp.new('(*timeout=2.5)a'.b, ENC).program.match_limits[:match_timeout_ns]
+    assert_equal 2_500_000_000, new_regexp('(*timeout=2.5)a'.b, ENC).program.match_limits[:match_timeout_ns]
   end
 
   # The limits of a matching replace those of the program, even above those
@@ -137,7 +139,7 @@ class EngineExecutionSettingsTest < Minitest::Test
   # `linear_time?` is true (of a back reference), as `:evict` does.
   def test_memo_table_auto
     source = '\A(?:a|aa)*(a)\1b'
-    refute_predicate Naraku::Regexp.new(source.b, ENC), :linear_time?
+    refute_predicate new_regexp(source.b, ENC), :linear_time?
     { auto: 0, keep_all: MEMO_LIMIT, evict: 0 }.each do |strategy, result|
       prog = compile(source, match_limits: { max_memo_table_size: 0 }, match_options: { memo_table: strategy })
       assert_equal result, visits_or_error(prog, 'a' * 16), strategy
@@ -216,23 +218,23 @@ class EngineExecutionSettingsTest < Minitest::Test
   # position.
   def test_no_backtrack
     NFA_PATTERNS.each do |source, string|
-      regexp = Naraku::Regexp.new(source.b, ENC)
+      regexp = new_regexp(source.b, ENC)
       assert_includes engines_of(regexp, string), :backtrack, source
-      regexp = Naraku::Regexp.new("(**no_backtrack)#{source}".b, ENC)
+      regexp = new_regexp("(**no_backtrack)#{source}".b, ENC)
       assert_predicate regexp.program(ENC), :nfa?, source
       refute_includes engines_of(regexp, string), :backtrack, source
-      expected = Naraku::Regexp.new(source.b, ENC).matches(string, ENC).map(&:to_a)
+      expected = new_regexp(source.b, ENC).matches(string, ENC).map(&:to_a)
       assert_equal expected, regexp.matches(string, ENC).map(&:to_a), source
       regexp.dfa_cache_size = 1
       refute_includes engines_of(regexp, string), :backtrack, "#{source} with a small DFA cache"
       assert_equal expected, regexp.matches(string, ENC).map(&:to_a), "#{source} with a small DFA cache"
     end
     # Without groups, the DFA gives the match, unless it gives up.
-    regexp = Naraku::Regexp.new('[ab]*c'.b, ENC)
+    regexp = new_regexp('[ab]*c'.b, ENC)
     regexp.dfa_cache_size = 1
     assert_equal [0, 2001], regexp.search("#{'ab' * 1000}c", ENC)&.range
     assert_equal %i[backtrack dfa], regexp.program(ENC).engines_used, 'after the DFA gave up'
-    regexp = Naraku::Regexp.new('(**no_backtrack)[ab]*c'.b, ENC)
+    regexp = new_regexp('(**no_backtrack)[ab]*c'.b, ENC)
     assert_equal [0, 2001], regexp.search("#{'ab' * 1000}c", ENC)&.range
     assert_equal %i[dfa], regexp.program(ENC).engines_used
     regexp.dfa_cache_size = 1
@@ -247,9 +249,9 @@ class EngineExecutionSettingsTest < Minitest::Test
 
   def test_no_backtrack_errors
     NEEDS_BACKTRACKING.each do |source|
-      refute_predicate Naraku::Regexp.new(source.b, ENC).program, :nfa?, source
+      refute_predicate new_regexp(source.b, ENC).program, :nfa?, source
       pattern = "(**no_backtrack)#{source}"
-      error = assert_raises(Naraku::ParseError, source) { Naraku::Regexp.new(pattern.b, ENC) }
+      error = assert_raises(Naraku::ParseError, source) { new_regexp(pattern.b, ENC) }
       assert_equal Naraku::ErrorCode::BACKTRACKING_REQUIRED, error.error_code, source
       assert_equal [0, pattern.bytesize], [error.offset, error.length], source
     end
@@ -258,9 +260,9 @@ class EngineExecutionSettingsTest < Minitest::Test
   # `linear_time?` is true with `(**no_backtrack)`, also where the memo
   # table does not make it so (of too many keys of a position).
   def test_no_backtrack_linear_time
-    refute_predicate Naraku::Regexp.new('(?:a{0,45}){0,45}'.b, ENC), :linear_time?
-    assert_predicate Naraku::Regexp.new('(**no_backtrack)(?:a{0,45}){0,45}'.b, ENC), :linear_time?
-    assert_predicate Naraku::Regexp.new('(**no_backtrack)a'.b, ENC), :linear_time?
+    refute_predicate new_regexp('(?:a{0,45}){0,45}'.b, ENC), :linear_time?
+    assert_predicate new_regexp('(**no_backtrack)(?:a{0,45}){0,45}'.b, ENC), :linear_time?
+    assert_predicate new_regexp('(**no_backtrack)a'.b, ENC), :linear_time?
   end
 
   # The limit of the size of the NFA: a pattern whose NFA would be larger
@@ -280,14 +282,14 @@ class EngineExecutionSettingsTest < Minitest::Test
         assert_too_large('(**no_backtrack)a{100}', max_nfa_size_limit: size)
       end
       # Through `Naraku::Regexp`, as an option of the parser.
-      assert_equal nfa, Naraku::Regexp.new('a{100}'.b, ENC, max_nfa_size_limit: size).program(ENC).nfa?, size
+      assert_equal nfa, new_regexp('a{100}'.b, ENC, max_nfa_size_limit: size).program(ENC).nfa?, size
     end
     refute_predicate compile('(?:a{1000}){100}'), :nfa?
     assert_too_large('(**no_backtrack)(?:a{1000}){100}')
     error = assert_raises(Naraku::ParseError) { compile('(**no_backtrack)(?:a{1000}){100}(?=ab)') }
     assert_equal Naraku::ErrorCode::BACKTRACKING_REQUIRED, error.error_code, 'a construction needing backtracking first'
     source = '(**no_backtrack)a{100}'
-    error = assert_raises(Naraku::ParseError) { Naraku::Regexp.new(source.b, ENC, max_nfa_size_limit: 1_600) }
+    error = assert_raises(Naraku::ParseError) { new_regexp(source.b, ENC, max_nfa_size_limit: 1_600) }
     assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.error_code
   end
 
@@ -310,12 +312,12 @@ class EngineExecutionSettingsTest < Minitest::Test
     # backtrack; those of one with an NFA run by the DFA.
     string = "x#{'ab' * 50}y"
     { 100 * 16 => %i[backtrack], 1_000 * 16 => %i[dfa] }.each do |written, engines|
-      regexp = Naraku::Regexp.new("(**max_nfa_size=#{written})[ab]{100}".b, ENC)
+      regexp = new_regexp("(**max_nfa_size=#{written})[ab]{100}".b, ENC)
       assert_equal [1, 101], regexp.search(string, ENC)&.range, written
       assert_equal engines, regexp.program(ENC).engines_used, written
     end
     source = '(**max_nfa_size=1600)(**no_backtrack)[ab]{100}'
-    error = assert_raises(Naraku::ParseError) { Naraku::Regexp.new(source.b, ENC) }
+    error = assert_raises(Naraku::ParseError) { new_regexp(source.b, ENC) }
     assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.error_code
   end
 
@@ -324,15 +326,15 @@ class EngineExecutionSettingsTest < Minitest::Test
   # whatever its strategy.
   def test_must_be_memoizable
     ['(a)\1', '(?~ab)', '(?<x>a|b\g<x>c)', "\\A#{'(?:ab|cd)' * 513}e"].each do |source|
-      refute_predicate Naraku::Regexp.new(source.b, ENC), :linear_time?, source
+      refute_predicate new_regexp(source.b, ENC), :linear_time?, source
       pattern = "(**must_be_memoizable)#{source}"
-      error = assert_raises(Naraku::ParseError, source) { Naraku::Regexp.new(pattern.b, ENC) }
+      error = assert_raises(Naraku::ParseError, source) { new_regexp(pattern.b, ENC) }
       assert_equal Naraku::ErrorCode::NOT_MEMOIZABLE, error.error_code, source
       assert_equal [0, pattern.bytesize], [error.offset, error.length], source
     end
     [EXPONENTIAL, 'a', "\\A#{'(?:ab|cd)' * 512}e"].each do |source|
       %w[auto keep_all evict none].each do |strategy|
-        regexp = Naraku::Regexp.new("(**must_be_memoizable)(**memo_table=#{strategy})#{source}".b, ENC)
+        regexp = new_regexp("(**must_be_memoizable)(**memo_table=#{strategy})#{source}".b, ENC)
         assert_predicate regexp, :linear_time?, source
       end
     end
@@ -354,7 +356,7 @@ class EngineExecutionSettingsTest < Minitest::Test
   # the parser, and the others are those of the compiler.
   def compile(source, max_nfa_size_limit: Naraku::Parser::DEFAULT_MAX_NFA_SIZE, **)
     parser = Naraku::Parser.new(ENC, source.b, max_nfa_size_limit:)
-    Naraku::Compiler.compile(parser, parser.parse, ENC, **)
+    compile_tree(parser, parser.parse, ENC, **)
   end
 
   # The visits of the memo locations by a search of `string` by the virtual
@@ -392,3 +394,5 @@ class EngineExecutionSettingsTest < Minitest::Test
     assert_equal message, error.message
   end
 end
+
+NarakuImplementations.test_classes(EngineExecutionSettingsTest)

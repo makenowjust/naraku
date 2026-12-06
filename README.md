@@ -80,7 +80,10 @@ bundle exec rake test         # test:c, test:ruby, test:kagura, test:kikyo, test
 - `rake test:ruby`: the tests in Ruby (`test/ruby`), which load Naraku
   as a CRuby extension (`ext/naraku`, with `lib/naraku`). Some of them make
   their expected values with the libraries of the generators (`tools/lib`), so
-  they need the UCD in `data/unicode` (`rake data`).
+  they need the UCD in `data/unicode` (`rake data`). The tests that compile
+  patterns run under both implementations of the compiler, in C and in Ruby
+  (`implementation:` of `Naraku::Compiler.compile`), in a class for each
+  (`EngineMemoTest::C` and `EngineMemoTest::Ruby`).
   - `rake test:ruby:asan`: with the library and the extension built with ASan.
 - `rake test:kagura`: the tests of Kagura (`kagura/`), the reference
   implementation, with the CRuby extension. Kagura is not a part of Naraku: a

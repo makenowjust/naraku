@@ -66,6 +66,10 @@ Metrics/MethodLength:
 
 Metrics/ModuleLength:
   Max: 500
+  Exclude:
+    - 'test/**/*'
+    - 'kagura/test/**/*'
+    - 'kikyo/test/**/*'
 
 Metrics/ParameterLists:
   Max: 10

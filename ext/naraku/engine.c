@@ -5,7 +5,9 @@
 // ============================================================================
 //
 // `Naraku::Program`: a program of the matching (naraku/internal/engine.h),
-// which the compiler in Ruby (`lib/naraku/compiler.rb`) assembles.
+// which the compiler (`lib/naraku/compiler.rb`) makes: in Ruby, of the
+// arguments of `Naraku::Program.new`, and in C (`Naraku::CompilerC.compile`,
+// by `naraku_program_set`).
 //
 // ============================================================================
 
@@ -178,6 +180,51 @@ static nk_match_limits_t test_match_limits_default(void) {
   nk_match_limits_t limits = nk_match_limits_default();
   limits.match_timeout_ns = TEST_TIMEOUT_NS;
   return limits;
+}
+
+void naraku_program_settings_get(VALUE settings, nk_match_limits_t* out_limits, nk_match_options_t* out_options) {
+  // A matching that does not end (a bug, or a pattern whose loop never ends)
+  // stops with an error: the stacks have their limit by default, and the
+  // matchings their timeout by the fake clock.
+  *out_limits = test_match_limits_default();
+  *out_options = nk_match_options_default();
+  if (NIL_P(settings)) {
+    return;
+  }
+  Check_Type(settings, T_HASH);
+  VALUE match_limits = rb_hash_lookup(settings, ID2SYM(rb_intern("match_limits")));
+  VALUE match_options = rb_hash_lookup(settings, ID2SYM(rb_intern("match_options")));
+  if (!NIL_P(match_limits)) {
+    merge_match_limits(out_limits, match_limits);
+  }
+  if (!NIL_P(match_options)) {
+    merge_match_options(out_options, match_options);
+  }
+}
+
+// Makes `self` the program `prog` for `enc` with a matching state of its own,
+// which reads the fake clock (freeing `prog` if it raises).
+static void program_set(VALUE self, program_t* data, VALUE enc, ink_program_t* prog) {
+  ink_matching_state_t* state;
+  nk_error_t err = ink_matching_state_new(&state);
+  if (err != NK_SUCCESS) {
+    ink_program_free(prog);
+    naraku_raise_error(err);
+  }
+  data->prog = prog;
+  data->state = state;
+  data->clock_step = TEST_CLOCK_STEP_NS;
+  ink_matching_state_set_clock(state, fake_clock, data);
+  RB_OBJ_WRITE(self, &data->enc, enc);
+}
+
+void naraku_program_set(VALUE program, VALUE enc, struct ink_program* prog) {
+  program_t* data = (program_t*)rb_check_typeddata(program, &program_type);
+  if (data->prog != NULL) {
+    ink_program_free(prog);
+    rb_raise(rb_eNarakuError, "already initialized");
+  }
+  program_set(program, data, enc, prog);
 }
 
 static uint32_t to_u32(VALUE v) {
@@ -361,24 +408,10 @@ static VALUE program_init(
       }
     }
   }
-  // A matching that does not end (a bug, or a pattern whose loop never ends)
-  // stops with an error: the stacks have their limit by default, and the
-  // matchings their timeout by the fake clock.
-  nk_match_limits_t limits = test_match_limits_default();
-  nk_match_options_t options = nk_match_options_default();
-  bool no_backtrack = false;
-  if (!NIL_P(settings)) {
-    Check_Type(settings, T_HASH);
-    VALUE match_limits = rb_hash_lookup(settings, ID2SYM(rb_intern("match_limits")));
-    VALUE match_options = rb_hash_lookup(settings, ID2SYM(rb_intern("match_options")));
-    if (!NIL_P(match_limits)) {
-      merge_match_limits(&limits, match_limits);
-    }
-    if (!NIL_P(match_options)) {
-      merge_match_options(&options, match_options);
-    }
-    no_backtrack = RTEST(rb_hash_lookup(settings, ID2SYM(rb_intern("no_backtrack"))));
-  }
+  nk_match_limits_t limits;
+  nk_match_options_t options;
+  naraku_program_settings_get(settings, &limits, &options);
+  bool no_backtrack = !NIL_P(settings) && RTEST(rb_hash_lookup(settings, ID2SYM(rb_intern("no_backtrack"))));
   VALUE memo_locations = RARRAY_AREF(memo, 0);
   VALUE memo_deps = RARRAY_AREF(memo, 1);
   Check_Type(memo_locations, T_ARRAY);
@@ -616,17 +649,7 @@ static VALUE program_init(
   if (err != NK_SUCCESS) {
     naraku_raise_error(err);
   }
-  ink_matching_state_t* state;
-  err = ink_matching_state_new(&state);
-  if (err != NK_SUCCESS) {
-    ink_program_free(prog);
-    naraku_raise_error(err);
-  }
-  data->prog = prog;
-  data->state = state;
-  data->clock_step = TEST_CLOCK_STEP_NS;
-  ink_matching_state_set_clock(state, fake_clock, data);
-  RB_OBJ_WRITE(self, &data->enc, enc);
+  program_set(self, data, enc, prog);
   return self;
 }
 
