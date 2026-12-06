@@ -12,7 +12,7 @@ with `_`, the private ones, and the ones with `:nodoc:`.
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 6 | 3 | 0 | 7 |
 | [Naraku::CaseFold](Naraku/CaseFold.md) | 3 | 2 | 4 | 6 |
-| [Naraku::Encoding](Naraku/Encoding.md) | 120 | 6 | 46 | 49 |
+| [Naraku::Encoding](Naraku/Encoding.md) | 120 | 6 | 47 | 49 |
 | [Naraku::Encoding::HeadCache](Naraku/Encoding/HeadCache.md) | 0 | 1 | 1 | 3 |
 | [Naraku::Error](Naraku/Error.md) | 0 | 0 | 1 | 1 |
 | [Naraku::ErrorCode](Naraku/ErrorCode.md) | 91 | 0 | 0 | 0 |

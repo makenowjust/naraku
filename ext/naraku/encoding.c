@@ -602,10 +602,12 @@ const nk_prism_encoding_t* naraku_prism_encoding_of(const nk_encoding_t* enc) {
   return NULL;
 }
 
-// `has_prism_encoding?`: whether the encoding has an encoding for prism of the
-// same name, that is, whether `nk_prism_encoding_NAME` (`naraku_prism.h`,
-// `naraku/prism_encodings.h`) exists for it: `true` or `false`. The light
-// parser (`Naraku::Parser#parse_light`) takes only these encodings.
+/*
+ * Whether the encoding has an encoding for prism of the same name, that is,
+ * whether `nk_prism_encoding_NAME` (`naraku_prism.h`,
+ * `naraku/prism_encodings.h`) exists for it: `true` or `false`. The light
+ * parser (`Naraku::Parser#parse_light`) takes only these encodings.
+ */
 static VALUE encoding_has_prism_encoding_p(VALUE self) {
   return NK_RBOOL(naraku_prism_encoding_of(naraku_encoding_get(self)) != NULL);
 }
