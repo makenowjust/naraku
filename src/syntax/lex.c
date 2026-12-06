@@ -931,6 +931,22 @@ lex_octal_number(nk_parser_t* parser, uint32_t* out_code, int max_digits, nk_err
   return NK_SUCCESS;
 }
 
+/**
+ * Whether the escaped character `code` (right after `\`) begins an escape of
+ * a byte: `\xH`, `\xHH`, the octal ones, `\cX`, `\C-X` and `\M-X`. (`\x{...}`
+ * is an escape of a code, not of a byte: the caller tells it apart.) The other
+ * escapes (e.g., `\n`, `\\`, `\-`) are characters, not bytes.
+ */
+static inline bool is_byte_escape_letter(uint32_t code) {
+  return is_octal_digit(code) || code == 'x' || code == 'c' || code == 'C' || code == 'M';
+}
+
+/**
+ * Lexes one escape from `escape_bytes` (the character after `\` is not
+ * consumed yet) as a byte: an escape of a byte, or, as the `X` of `\cX`,
+ * `\C-X` and `\M-X` (and alone), an escape of an ASCII character (e.g., `\n`,
+ * `\\`), which is its byte.
+ */
 static nk_error_t lex_escape_single_byte(nk_parser_t* parser, const uint8_t* escape_bytes, uint8_t* out_byte) {
   bool retry = true;
   bool control_prefix = false;
@@ -1158,21 +1174,51 @@ static nk_error_t lex_escape_single_byte(nk_parser_t* parser, const uint8_t* esc
   return NK_SUCCESS;
 }
 
-static nk_error_t lex_escape_bytes_impl(nk_parser_t* parser, const uint8_t* escape_bytes, uint32_t* out_code);
+static nk_error_t lex_char_escape_impl(nk_parser_t* parser, const uint8_t* escape_bytes, uint32_t* out_code);
+static nk_error_t lex_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, uint32_t* out_code);
 static nk_error_t
 lex_continued_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, uint8_t* bytes, size_t len, int count);
 
 /**
- * Lexes an escape of bytes from `escape_bytes` (e.g., `\n`, `\xE3\x81\x82`,
- * `\C-a`) into the code of their character. When the parser recovers from
- * errors, an escape in error is given up (`give_up_code`).
+ * Lexes an escape of a character from `escape_bytes` (`\`, followed by a
+ * printable ASCII character, not consumed yet) into its code: an escape of a
+ * byte begins a run of them, of which the first character is read (e.g.,
+ * `\xE3\x81\x82`, `\C-a`); another escape (e.g., `\n`, `\\`, `\-`) is its
+ * ASCII character, of the same code in every encoding (`\n` is U+000A also
+ * in UTF-16LE, not a byte 0x0A). When the parser recovers from errors, an
+ * escape in error is given up (`give_up_code`).
  */
-static nk_error_t lex_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, uint32_t* out_code) {
-  nk_error_t err = lex_escape_bytes_impl(parser, escape_bytes, out_code);
+static nk_error_t lex_char_escape(nk_parser_t* parser, const uint8_t* escape_bytes, uint32_t* out_code) {
+  nk_error_t err = lex_char_escape_impl(parser, escape_bytes, out_code);
   return recover_from_escape_error(parser, err, out_code);
 }
 
-static nk_error_t lex_escape_bytes_impl(nk_parser_t* parser, const uint8_t* escape_bytes, uint32_t* out_code) {
+static nk_error_t lex_char_escape_impl(nk_parser_t* parser, const uint8_t* escape_bytes, uint32_t* out_code) {
+  int8_t width;
+  uint32_t code;
+  nk_error_t err = peek_raw(parser, &width, &code);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (is_byte_escape_letter(code)) {
+    return lex_escape_bytes(parser, escape_bytes, out_code);
+  }
+
+  uint8_t byte;
+  err = lex_escape_single_byte(parser, escape_bytes, &byte);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_code = byte;
+  return NK_SUCCESS;
+}
+
+/**
+ * Lexes a run of escapes of bytes from `escape_bytes` (e.g., `\xE3\x81\x82`)
+ * into the code of its first character: the bytes are read up to the end of
+ * the character.
+ */
+static nk_error_t lex_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, uint32_t* out_code) {
   uint8_t first_byte;
   nk_error_t err = lex_escape_single_byte(parser, escape_bytes, &first_byte);
   if (err != NK_SUCCESS) {
@@ -1210,8 +1256,37 @@ static nk_error_t lex_escape_bytes_impl(nk_parser_t* parser, const uint8_t* esca
 }
 
 /**
+ * Whether the escape at the current position, right after its `\`, is an
+ * escape of a byte (`is_byte_escape_letter`, but not `\x{...}`). Nothing is
+ * consumed.
+ */
+static nk_error_t peek_byte_escape(nk_parser_t* parser, bool* out_is_byte_escape) {
+  *out_is_byte_escape = false;
+  const uint8_t* letter_bytes = parser->pattern_bytes;
+  int8_t width;
+  uint32_t code;
+  nk_error_t err = peek_raw(parser, &width, &code);
+  if (err != NK_SUCCESS || !is_byte_escape_letter(code)) {
+    return err;
+  }
+  if (code == 'x') {
+    parser->pattern_bytes += width;  // consume `x`
+    bool has_brace = false;
+    err = consume_escape_brace(parser, &has_brace);
+    parser->pattern_bytes = letter_bytes;
+    if (err != NK_SUCCESS || has_brace) {
+      return err;
+    }
+  }
+  *out_is_byte_escape = true;
+  return NK_SUCCESS;
+}
+
+/**
  * Lexes `count` more escapes of single bytes into `bytes[len...]`, after the
- * escapes from `escape_bytes`: each must be an escape, of a byte.
+ * escapes from `escape_bytes`: each must be an escape of a byte. The run of
+ * them ends at anything else, also at another escape (e.g., `\n`, `\\`,
+ * `\x{...}`), which is a character, not a byte.
  */
 static nk_error_t
 lex_continued_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, uint8_t* bytes, size_t len, int count) {
@@ -1235,15 +1310,17 @@ lex_continued_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, uin
     const uint8_t* continued_escape_bytes = parser->pattern_bytes;
     parser->pattern_bytes += backslash_width;  // consume `\`
 
-    // A character that is not printable ASCII is not a byte (e.g., `\xE3\あ`).
+    // E.g., `\xE3\n`, `\xE3\あ` (`\` at the end is an incomplete escape).
+    // The escape after the run is left to be read again (when the parser
+    // recovers from the error).
     if (parser->pattern_bytes < parser->pattern_bytes_end) {
-      int8_t next_width;
-      uint32_t next_code;
-      err = peek_raw(parser, &next_width, &next_code);
+      bool is_byte_escape;
+      err = peek_byte_escape(parser, &is_byte_escape);
       if (err != NK_SUCCESS) {
         return err;
       }
-      if (!is_ascii_printable(next_code)) {
+      if (!is_byte_escape) {
+        parser->pattern_bytes = continued_escape_bytes;
         set_error_span(parser, escape_bytes, continued_escape_bytes);
         return NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE;
       }
@@ -1432,7 +1509,7 @@ static nk_error_t lex_name(
         continue;
       }
 
-      err = lex_escape_bytes(parser, escape_bytes, &code);
+      err = lex_char_escape(parser, escape_bytes, &code);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -2237,6 +2314,7 @@ static nk_error_t lex_common_escape(
       return NK_SUCCESS;
     }
 
+    // The escapes of bytes, a run of which is read into characters:
     case '0':
     case '1':
     case '2':
@@ -2249,7 +2327,7 @@ static nk_error_t lex_common_escape(
     case 'c':
     case 'C':
     case 'M':
-    case '\\':
+    // The escapes of the control characters, which are characters, not bytes:
     case 'n':
     case 't':
     case 'r':
@@ -2262,7 +2340,7 @@ static nk_error_t lex_common_escape(
       parser->pattern_bytes -= width;
 
       uint32_t escaped_code;
-      nk_error_t err = lex_escape_bytes(parser, escape_bytes, &escaped_code);
+      nk_error_t err = lex_char_escape(parser, escape_bytes, &escaped_code);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -3780,7 +3858,7 @@ static nk_error_t lex_posix_char_class_name(
         continue;
       }
 
-      err = lex_escape_bytes(parser, escape_bytes, &code);
+      err = lex_char_escape(parser, escape_bytes, &code);
       if (err != NK_SUCCESS) {
         return err;
       }
