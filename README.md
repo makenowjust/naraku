@@ -70,7 +70,7 @@ mapping tables that the repository does not contain into
 
 ```sh
 bundle exec rake data         # once, before the tests
-bundle exec rake test         # test:c, test:ruby, test:kagura and test:tools
+bundle exec rake test         # test:c, test:ruby, test:kagura, test:tools and test:builds
 ```
 
 - `rake test:c`: the tests in C (`test/c`, with the expected values in
@@ -90,8 +90,31 @@ bundle exec rake test         # test:c, test:ruby, test:kagura and test:tools
 - `rake test:tools`: the tests of the libraries of the Rake tasks (`rakelib`, as
   the watchdog of the memory below) and of the generators (`tools/lib`), in
   `test/tools`. They do not load Naraku; some read the UCD in `data/unicode`.
+- `rake test:builds`: the tests of the builds that a host may make in its own
+  way (`test/builds`). Each directory there has a Makefile, which only builds
+  (`make -C test/builds/NAME`, into `build/builds/NAME`, with the objects of
+  the library when they are compiled alike), and the tests check what it
+  made:
+  - `prism_sources`: the sources of Naraku for prism link alone, with all the
+    encodings for prism and with only those of prism's minimal build
+    (`NARAKU_PRISM_BUILD_SOURCES` and `NARAKU_PRISM_MINIMAL_BUILD_SOURCES` of
+    `prism_sources.mk`), and the API for prism links on the common sources
+    and the parser with its own (`NARAKU_PRISM_SOURCES` of `sources.mk`).
+  - `encoding_sources`: `sources.mk` lists the sources of `src/`, each in one
+    list, and each encoding links with the common sources and its own alone,
+    without the data of the other encodings; the parser links on the common
+    sources with its own.
+  - `imported_data`: built with `NARAKU_SHARED_DATA_IMPORTED`, the data of the
+    sources of the encodings of a base point only to the data of their
+    library, and a few encodings answer the same after their functions run.
+  - `xallocator`: the sources built with `-DNARAKU_XALLOCATOR` allocate and
+    free only through the macros of the host, with the sizes of the blocks,
+    and free every block, also when an allocation fails.
+  - `public_headers`: the public headers compile without the internal ones,
+    and `naraku.h` includes them (but those for prism).
 
-`TESTOPTS` is passed to the runner of the tests, and `JOBS` is the number of the processes.
+`TESTOPTS` is passed to the runner of the tests, and `JOBS` is the number of the processes
+(of the makes in `rake test:builds`).
 
 The processes of the tests (and of `rake verify:fuzz:replay`) run under a
 watchdog of their memory (`rakelib/memory_watchdog.rb`): when a process takes
@@ -113,16 +136,6 @@ bundle exec rake format       # format:c (clang-format) and format:ruby (RuboCop
 - `rake lint:generated`: the generated files in the repository are the output of the generators.
 - `rake lint:mappings`: the mappings of the compat charsets against the converters of Ruby
   (`CONVERTER_RUBY` is the command of the Ruby to run).
-- `rake lint:prism_sources`: the sources of Naraku for prism build and link alone, with all the encodings for prism
-  and with only those of prism's minimal build (`NARAKU_PRISM_BUILD_SOURCES` and `NARAKU_PRISM_MINIMAL_BUILD_SOURCES`
-  of `prism_sources.mk`).
-- `rake lint:encoding_sources`: `sources.mk` lists the sources of `src/`, and each encoding links with the common
-  sources and its own alone, without the other encodings; the parser and the API for prism link on the common
-  sources with their own. Built with `NARAKU_SHARED_DATA_IMPORTED`, the data of the sources of the encodings of a
-  base point only to the data of their library, and a few encodings answer the same after their functions run.
-- `rake lint:headers`: the public headers compile without the internal ones.
-- `rake lint:xallocator`: the sources built with `-DNARAKU_XALLOCATOR` allocate and free only through the macros
-  of the host, with the sizes of the blocks, and free every block, also when an allocation fails (`test/xallocator`).
 
 `rake verify:cbmc` proves the scheme API with CBMC (`verify/cbmc`).
 

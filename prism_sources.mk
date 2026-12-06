@@ -11,7 +11,7 @@
 # of a character of the schemes, the sets of the codes that begin a constant
 # name, the definitions of the encodings for prism, and the parse of the
 # regexp literals (`nk_prism_parse_regexp`); not the charsets, nor
-# `nk_encoding_t` (`make check-prism-sources`).
+# `nk_encoding_t` (test/builds/prism_sources).
 
 NARAKU_PRISM_BUILD_SOURCES = \
 	src/encoding/scheme/next.c \

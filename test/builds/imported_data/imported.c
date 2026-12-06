@@ -1,9 +1,10 @@
 /**
- * The program of `make check-imported-sources`: it is linked with the objects
- * of the common sources and of the sources of a few encodings (sources.mk),
- * built with `NARAKU_SHARED_DATA_IMPORTED` (naraku/internal/charset.h) and
- * without it, and prints the answers of some operations through both charsets
- * of the encodings; the two outputs must be the same. With
+ * The program of the build with the imported data (the Makefile of this
+ * directory, `rake test:builds`): it is linked with the objects of the common
+ * sources and of the sources of a few encodings (sources.mk), built with
+ * `NARAKU_SHARED_DATA_IMPORTED` (naraku/internal/charset.h) and without it,
+ * and prints the answers of some operations through both charsets of the
+ * encodings; the two outputs must be the same. With
  * `NARAKU_SHARED_DATA_IMPORTED` it first checks that the pointers of the
  * encodings of `NARAKU_INIT_ENCODINGS` to the data of the common sources are
  * NULL and that the other encodings have no NULL pointer, calls the functions

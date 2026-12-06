@@ -17,9 +17,7 @@ AllCops:
     - '.ruby-lsp/**/*'
     - 'test/c/**/*'
     - 'test/cases/**/*'
-    - 'test/prism/**/*'
-    - 'test/sources/**/*'
-    - 'test/xallocator/**/*'
+    - 'test/builds/*/**/*'
 
 Layout/FirstHashElementIndentation:
   EnforcedStyle: consistent

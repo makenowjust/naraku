@@ -1,10 +1,10 @@
 /**
- * The program of `make check-prism-sources` for the sources for prism's
- * minimal build (`NARAKU_PRISM_MINIMAL_BUILD_SOURCES` of prism_sources.mk): it
- * is linked with their objects alone, so the link fails when one of them
- * refers to a symbol out of them (e.g. an encoding out of prism's minimal
- * build). It also checks a few answers through the encodings of the minimal
- * build.
+ * The program of the sources for prism's minimal build (the Makefile of this
+ * directory, `rake test:builds`; `NARAKU_PRISM_MINIMAL_BUILD_SOURCES` of
+ * prism_sources.mk): it is linked with their objects alone, so the link fails
+ * when one of them refers to a symbol out of them (e.g. an encoding out of
+ * prism's minimal build). It also checks a few answers through the encodings
+ * of the minimal build.
  */
 
 #include <naraku_prism.h>

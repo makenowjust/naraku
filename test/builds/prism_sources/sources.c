@@ -1,8 +1,11 @@
 /**
- * The program of `make check-prism-sources` for the sources for prism
- * (`NARAKU_PRISM_BUILD_SOURCES` of prism_sources.mk): it is linked with their
- * objects alone, so the link fails when one of them refers to a symbol out of
- * them. It also checks a few answers through the encodings for prism.
+ * The program of the sources for prism (the Makefile of this directory, `rake
+ * test:builds`): it is linked with the objects of the sources with all the
+ * encodings for prism (`NARAKU_PRISM_BUILD_SOURCES` of prism_sources.mk)
+ * alone, so the link fails when one of them refers to a symbol out of them;
+ * and with the objects of the common sources, of the sources of the parser and
+ * of the sources of the API for prism (`NARAKU_PRISM_SOURCES` of sources.mk)
+ * alone. It also checks a few answers through the encodings for prism.
  */
 
 #include <naraku_prism.h>
