@@ -2105,6 +2105,41 @@ class ParserTest < Minitest::Test
     parser.limits
   end
 
+  # The execution settings and the limits of `pattern` whose parse raises an
+  # error, with the message of the error.
+  def settings_and_limits_at_error(pattern)
+    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern)
+    error = assert_raises(Naraku::ParseError) { parser.parse }
+    [error.message.lines.first.chomp, parser.execution_settings, parser.limits]
+  end
+
+  # When `#parse` raises, it keeps the execution settings and the limits read
+  # up to the error, as C reads them after it.
+  def test_settings_and_limits_read_up_to_error
+    defaults = limits_of('a')
+
+    # An error in the body, or of resolving the references: the whole head.
+    message, settings, limits = settings_and_limits_at_error('(*max_parse_depth=20)(**no_backtrack)a)')
+    assert_equal 'unmatched close parenthesis (at span 38...39)', message
+    assert_equal({ max_parse_depth: 20, no_backtrack: true }, settings)
+    assert_equal defaults.merge(max_parse_depth: 20), limits
+    message, settings, limits = settings_and_limits_at_error('(*max_parse_depth=20)\\k<1>')
+    assert_equal 'undefined group (at span 21...26)', message
+    assert_equal({ max_parse_depth: 20 }, settings)
+    assert_equal defaults.merge(max_parse_depth: 20), limits
+
+    # An error in the head: the settings before it.
+    message, settings, limits = settings_and_limits_at_error('(*max_interval_bound=10)(*max_parse_depth=x)a')
+    assert_equal 'invalid switch value (at span 42...43)', message
+    assert_equal({ max_interval_bound: 10 }, settings)
+    assert_equal defaults.merge(max_interval_bound: 10), limits
+    message, settings, limits =
+      settings_and_limits_at_error('(*max_interval_bound=10)(*max_parse_depth=1)(*max_parse_depth=2)a')
+    assert_equal 'duplicate execution setting (at span 44...64)', message
+    assert_equal({ max_interval_bound: 10, max_parse_depth: 1 }, settings)
+    assert_equal defaults.merge(max_interval_bound: 10, max_parse_depth: 1), limits
+  end
+
   # In the switches at the head of the pattern, the switches of the execution
   # settings and the feature switches are in any order.
   def test_setting_switches_mixed_with_feature_switches
@@ -2357,6 +2392,16 @@ class ParserTest < Minitest::Test
     assert_equal true, result[:has_name]
     assert_equal 'name', result[:name]
     assert_equal 1, result[:capture_num]
+  end
+
+  # Each group has the span of its name as written in it (with the escapes),
+  # also a group of a name that an earlier group has.
+  def test_group_name_span
+    _, first, second = parse(%q(x(?'a\u0062'y)(?<ab>z)))[:children]
+    assert_equal ['ab', 4, 7], first.values_at(:name, :name_offset, :name_length)
+    assert_equal ['ab', 17, 2], second.values_at(:name, :name_offset, :name_length)
+
+    assert_equal [nil, nil, nil], parse('(a)').values_at(:name, :name_offset, :name_length)
   end
 
   def test_error_invalid_group_name

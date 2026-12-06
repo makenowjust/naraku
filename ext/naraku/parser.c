@@ -653,6 +653,9 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
     case NK_NODE_TYPE_CAPTURE:
       SET(h, "has_name", NK_RBOOL(node->capture.has_name));
       SET(h, "name", node->capture.has_name ? pbuf_to_str(&node->capture.name_buf) : Qnil);
+      // The span of the name as written in this group (`nil` without a name).
+      SET(h, "name_offset", node->capture.has_name ? SIZET2NUM(node->capture.name_offset) : Qnil);
+      SET(h, "name_length", node->capture.has_name ? SIZET2NUM(node->capture.name_length) : Qnil);
       SET(h, "capture_num", UINT2NUM(node->capture.capture_num));
       SET(h, "child", node_to_h_impl(parser, node->capture.child));
       break;
@@ -712,7 +715,8 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
 // the information of the captures
 // (`@num_capture_groups`, `@has_named_captures`, `@capture_entries`,
 // `@capture_names_map`). Raises `Naraku::ParseError` on an error of either
-// step, with the warnings found until it.
+// step, with the warnings, the execution settings and the limits read until
+// it.
 static VALUE parser_parse(VALUE self) {
   parser_data_t* data = parser_get(self);
   if (!data->initialized) {
@@ -726,15 +730,16 @@ static VALUE parser_parse(VALUE self) {
     err = nk_parser_postprocess(parser, node);
   }
 
+  // What was read up to an error, as C can read it after the error.
   rb_ivar_set(self, rb_intern("@warnings"), warnings_to_a(parser));
+  rb_ivar_set(self, rb_intern("@execution_settings"), execution_settings_to_h(parser));
+  rb_ivar_set(self, rb_intern("@limits"), limits_to_h(parser));
   if (err != NK_SUCCESS) {
     VALUE error = new_parse_error(self, data, err);
     release_parser(data);
     rb_exc_raise(error);
   }
 
-  rb_ivar_set(self, rb_intern("@execution_settings"), execution_settings_to_h(parser));
-  rb_ivar_set(self, rb_intern("@limits"), limits_to_h(parser));
   rb_ivar_set(self, rb_intern("@num_capture_groups"), UINT2NUM(parser->num_capture_groups));
   rb_ivar_set(self, rb_intern("@has_named_captures"), NK_RBOOL(parser->has_named_captures));
   rb_ivar_set(self, rb_intern("@capture_entries"), capture_entries_to_a(data));
