@@ -2,7 +2,7 @@
 
 require_relative 'types'
 
-module Translator
+module Kikyo
   # The C that `CEmitter` writes: expressions that know their precedence and
   # how to break a call over lines, and the lines of a file, as clang-format
   # lays them out with the style of Naraku (.clang-format: 2 spaces, 120

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module Translator
+module Kikyo
   # A construction out of the subset, or a type error: the message names the
   # file and the line (`path:line: message`).
   class Error < StandardError

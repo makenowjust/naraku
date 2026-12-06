@@ -2,7 +2,7 @@
 
 require_relative 'types'
 
-module Translator
+module Kikyo
   # The typed representation of the bodies of the methods, which `Checker`
   # makes from the trees of Prism and `CEmitter` writes as C. Every node
   # keeps the node of Prism it is made from (`node`), for the lines and for
@@ -214,7 +214,7 @@ module Translator
       case node
       when ::Array then node.each { walk(it, &) }
       when Data
-        return unless node.class.name.start_with?('Translator::IR::')
+        return unless node.class.name.start_with?('Kikyo::IR::')
 
         yield node
         node.to_h.each_value { walk(it, &) }

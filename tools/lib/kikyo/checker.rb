@@ -6,7 +6,7 @@ require_relative 'declarations'
 require_relative 'expressions'
 require_relative 'ir'
 
-module Translator
+module Kikyo
   # Checks the bodies of the methods of a `Program` against the subset and
   # the types, and makes their typed representation (`IR`). A construction
   # out of the subset is an `Error` at its line.

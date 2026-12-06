@@ -20,7 +20,7 @@ module Naraku
     #
     # The set is made from the parts of its expression (`Reader` reads them
     # from the tree of the parser); the set operations on them are translated
-    # to C (tools/lib/translator/README.md).
+    # to C (tools/lib/kikyo/README.md).
     class ClassSet # :nodoc:
       # @rbs!
       #   # The kinds of the nodes of an expression: the items made sets

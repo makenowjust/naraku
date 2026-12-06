@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module Translator
+module Kikyo
   # The types of the translated Ruby, each with its C type. Ruby keeps its
   # values as they are (an Integer, `true`, a Symbol, an Array, a Struct);
   # the types say what they are in C.

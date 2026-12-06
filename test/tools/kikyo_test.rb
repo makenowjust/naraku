@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
-require_relative '../../tools/lib/translator/ruby_checks'
+require_relative '../../tools/lib/kikyo/ruby_checks'
 
-# The translator of the compiler from Ruby to C (tools/lib/translator.rb): the C of
-# each construction of the subset, the errors at the lines of the Ruby out of
-# it, and the checks in Ruby of what the C takes for granted.
-class TranslatorTest < Minitest::Test
+# The tests of Kikyo, which translates the compiler from Ruby to C
+# (tools/lib/kikyo.rb): the C of each construction of the subset, the errors at the
+# lines of the Ruby out of it, and the checks in Ruby of what the C takes for
+# granted.
+class KikyoTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
 
   # The methods are on the lines from this one of the source of `module_source`.
@@ -377,7 +378,7 @@ class TranslatorTest < Minitest::Test
       "#: (Array[u32] a) -> Array[u32]\ndef f(a) = a.sort_by!(&:itself)\n" => [2, 'sort_by! is a statement'],
       "#: (i64 x) -> i64\ndef f(x) = x * x\n" => [2, '* of i64 that may overflow is out of the subset'],
     }.each do |body, (line, message)|
-      error = assert_raises(Translator::Error, body) { translate(body) }
+      error = assert_raises(Kikyo::Error, body) { translate(body) }
       assert error.message.start_with?("#{PATH}:#{FIRST_LINE + line - 1}: "), "#{body}: #{error.message}"
       assert_includes error.message, message, body
     end
@@ -388,15 +389,15 @@ class TranslatorTest < Minitest::Test
       #: (Array[u32] a, usize i) -> u32
       def pick(a, i) = a[i] - 1
     RUBY
-    _, functions = Translator.translate([PATH], sources: { PATH => source })
-    rewriter = Translator::RubyChecks::Rewriter.new(source)
+    _, functions = Kikyo.translate([PATH], sources: { PATH => source })
+    rewriter = Kikyo::RubyChecks::Rewriter.new(source)
     rewriter.add(functions[0])
     sample = Object.new
     sample.singleton_class.class_eval(rewriter.rewrite(functions[0].decl.node))
     assert_equal 4, sample.pick([5], 0)
-    error = assert_raises(Translator::RubyChecks::CheckError) { sample.pick([5], 1) }
+    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.pick([5], 1) }
     assert_equal "#{PATH}:#{FIRST_LINE + 1}: the index 1 is out of the array of 1", error.message
-    error = assert_raises(Translator::RubyChecks::CheckError) { sample.pick([0], 0) }
+    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.pick([0], 0) }
     assert_equal "#{PATH}:#{FIRST_LINE + 1}: -1 is out of 0..4294967295", error.message
   end
 
@@ -426,8 +427,8 @@ class TranslatorTest < Minitest::Test
 
   def translate(body, prelude: '')
     source = module_source(body, prelude:)
-    program, functions = Translator.translate([PATH], sources: { PATH => source })
-    header = Translator::CHeader.new(program, functions, generator: 'test').to_s
-    [header, Translator::CEmitter.new(program, functions, generator: 'test', header: 'naraku/internal/compiler.h').source(PATH)]
+    program, functions = Kikyo.translate([PATH], sources: { PATH => source })
+    header = Kikyo::CHeader.new(program, functions).to_s
+    [header, Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler.h').source(PATH)]
   end
 end

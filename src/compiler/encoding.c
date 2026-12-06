@@ -1,5 +1,5 @@
 // The functions of the encoding that the translated parts of the compiler call
-// (`Naraku::Encoding` of tools/lib/translator/prelude.rbs): the case folding of
+// (`Naraku::Encoding` of tools/lib/kikyo/prelude.rbs): the case folding of
 // naraku/encoding.h, with the results in arrays in the arena of the compiler,
 // as the methods of the Ruby give them.
 

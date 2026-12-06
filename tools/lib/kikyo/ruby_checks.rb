@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require_relative '../translator'
+require_relative '../kikyo'
 
-module Translator
+module Kikyo
   # The checks in Ruby of what the C of the translated methods takes for
   # granted, for the tests: the Ruby runs as the C, unless a value is out of
   # its C type or an index is out of its array, which the checks raise
@@ -32,7 +32,7 @@ module Translator
     # Defines the translated methods of `paths` again with the checks.
     def install(paths)
       root = File.expand_path('../../..', __dir__)
-      program, functions = Dir.chdir(root) { Translator.translate(paths) }
+      program, functions = Dir.chdir(root) { Kikyo.translate(paths) }
       functions.group_by { it.decl.file }.each do |file, list|
         rewriter = Rewriter.new(file.source)
         list.each do |function|
@@ -47,7 +47,7 @@ module Translator
     # defines them again as they were.
     def with(paths)
       root = File.expand_path('../../..', __dir__)
-      _, functions = Dir.chdir(root) { Translator.translate(paths) }
+      _, functions = Dir.chdir(root) { Kikyo.translate(paths) }
       saved = functions.flat_map { saved_methods(it.decl) }
       install(paths)
       yield
@@ -113,7 +113,7 @@ module Translator
 
     # The source of the methods with the checks put in.
     class Rewriter
-      CHECKS = '::Translator::RubyChecks'
+      CHECKS = '::Kikyo::RubyChecks'
 
       def initialize(source)
         @source = source

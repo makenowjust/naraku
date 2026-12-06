@@ -6,7 +6,7 @@ require 'rbs'
 require_relative 'error'
 require_relative 'types'
 
-module Translator
+module Kikyo
   # A Ruby file to translate: its source, the tree of Prism, and the blocks
   # of comments associated with the nodes (by the rbs gem, as for inline
   # RBS).
@@ -116,7 +116,7 @@ module Translator
     # classes of the prelude), in snake case.
     def c_prefix
       below = names.first(Program::ROOT.size) == Program::ROOT ? names.drop(Program::ROOT.size) : names.drop(1)
-      ['ink', *below.map { Translator.snake(it) }].join('_')
+      ['ink', *below.map { Kikyo.snake(it) }].join('_')
     end
 
     # The C struct of the instance variables of a class.
@@ -182,14 +182,14 @@ module Translator
     def extern? = !keywords.nil?
 
     def c_name
-      base = initializer? ? 'init' : Translator.snake(name.to_s.delete_suffix('?').delete_suffix('!'))
+      base = initializer? ? 'init' : Kikyo.snake(name.to_s.delete_suffix('?').delete_suffix('!'))
       "#{namespace.c_prefix}_#{base}"
     end
 
     def to_s = "#{namespace.name}#{instance? ? '#' : '.'}#{name}"
   end
 
-  # A declaration that the translator skips (`@rbs skip`): Ruby only.
+  # A declaration that Kikyo skips (`@rbs skip`): Ruby only.
   Skipped = Data.define(:name, :namespace, :node)
 
   # The prelude, as the file of the errors in it.
@@ -205,7 +205,7 @@ module Translator
     ROOT = %w[Naraku Compiler].freeze
 
     PRELUDE = File.expand_path('prelude.rbs', __dir__)
-    PRELUDE_FILE = PreludeFile.new(path: 'tools/lib/translator/prelude.rbs')
+    PRELUDE_FILE = PreludeFile.new(path: 'tools/lib/kikyo/prelude.rbs')
 
     # Whether `module_function` and `private` are in effect in the body of a
     # module or a class.
@@ -552,7 +552,7 @@ module Translator
         types << rbs
         docs << (file.leading_block(member)&.then { file.doc_lines(it) } || [])
       end
-      stem = "#{ns.c_prefix}_#{Translator.snake(name)}"
+      stem = "#{ns.c_prefix}_#{Kikyo.snake(name)}"
       record = Types::Record.new(name: "#{ns.name}::#{name}", c: "#{stem}_t", stem:, fields:, types: [], docs:, doc:,
                                  extern: false)
       @pending << -> { types.each { record.types << resolve_type(it, ns, file, node.location.start_line) } }

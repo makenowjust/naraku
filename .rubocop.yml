@@ -27,7 +27,7 @@ Layout/LineLength:
   Max: 160
 
 # The type annotations of RBS (`#: TYPE`) of the parts of the compiler
-# translated to C (tools/lib/translator/README.md).
+# translated to C (tools/lib/kikyo/README.md).
 Layout/LeadingCommentSpace:
   AllowRBSInlineAnnotation: true
 

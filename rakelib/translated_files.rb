@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 # The parts of the compiler (lib/naraku/compiler) translated from Ruby to C by
-# the translator (tools/lib/translator/README.md), which translates the files
-# it is given: the rules of their C (rakelib/generate.rake) give it these
-# files, and the tests that compare the C with the Ruby check them.
+# Kikyo (tools/lib/kikyo/README.md), which translates the files it is given:
+# the rules of their C (rakelib/generate.rake) give it these files, and the
+# tests that compare the C with the Ruby check them.
 module CompilerTranslation
   # The translated files.
   FILES = %w[

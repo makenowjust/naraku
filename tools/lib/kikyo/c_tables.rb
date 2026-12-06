@@ -3,7 +3,7 @@
 require_relative 'c_code'
 require_relative 'ir'
 
-module Translator
+module Kikyo
   # Writes the functions of the Hashes and the Sets of the header, and those
   # that compare and hash their keys by their contents, as Ruby does: an
   # integer, an enum or a bool by its value, a tuple or a Struct by its

@@ -2,7 +2,7 @@
 
 require_relative '../test_helper'
 require_relative '../spec_cases'
-require_relative '../../../tools/lib/translator/ruby_checks'
+require_relative '../../../tools/lib/kikyo/ruby_checks'
 require_relative '../../../rakelib/translated_files'
 
 # Compares the parts of the compiler translated to C (`Naraku::CompilerC`, the
@@ -12,13 +12,13 @@ require_relative '../../../rakelib/translated_files'
 # case folding of the encodings.
 #
 # The C checks its assertions (the extension of the tests is built with them),
-# and the Ruby checks the same and more (tools/lib/translator/ruby_checks.rb) while
+# and the Ruby checks the same and more (tools/lib/kikyo/ruby_checks.rb) while
 # the tests of this class run.
 class TranslatedCompilerTest < Minitest::Test
   def self.run_suite(reporter, options = {})
     return super if filter_runnable_methods(options).empty?
 
-    Translator::RubyChecks.with(CompilerTranslation::FILES) { super }
+    Kikyo::RubyChecks.with(CompilerTranslation::FILES) { super }
   end
 
   CodeRanges = Naraku::Compiler::CodeRanges
@@ -52,7 +52,7 @@ class TranslatedCompilerTest < Minitest::Test
   # child reads after the end of the array of the results of the nodes.
   def test_the_ruby_is_checked
     nodes = [ClassSet::Node.new(:complement, 1, [], [], 0, 1)]
-    assert_raises(Translator::RubyChecks::CheckError) { ClassSet.new(nodes, [], [], false) }
+    assert_raises(Kikyo::RubyChecks::CheckError) { ClassSet.new(nodes, [], [], false) }
   end
 
   def test_complement_up_to_the_largest_code

@@ -64,8 +64,8 @@ module GeneratedRules
       *Downloads::Mappings::FILES.keys.map { Downloads::Mappings.path(it) }, *unicode
     ]
     encodings = ['tools/lib/encodings.rb']
-    # The translator, and the files that it translates (rakelib/translated_files.rb).
-    translator = ruby_files('tools/lib/translator.rb', 'tools/lib/translator/*.{rb,rbs}')
+    # Kikyo, and the files that it translates (rakelib/translated_files.rb).
+    kikyo = ruby_files('tools/lib/kikyo.rb', 'tools/lib/kikyo/*.{rb,rbs}')
     translated = CompilerTranslation::FILES
     charsets = 'rakelib/generators/charsets.rb'
     g = Generators
@@ -128,15 +128,15 @@ module GeneratedRules
       generated_source('src/engine', 'insns.h') => {
         generator: g::EngineInsnsHeader.method(:generate), args: [], inputs: ['tools/lib/engine_insns.rb']
       },
-      # The parts of the compiler translated from Ruby to C (tools/lib/translator.rb):
+      # The parts of the compiler translated from Ruby to C by Kikyo (tools/lib/kikyo.rb):
       # the header, and a source for each translated file.
       CompilerTranslation::HEADER => {
-        generator: g::CompilerC.method(:header), args: [translated], inputs: [*translator, *translated], group: 'compiler'
+        generator: g::CompilerC.method(:header), args: [translated], inputs: [*kikyo, *translated], group: 'compiler'
       },
       **translated.to_h do |path|
         [generated_source('src/compiler', "#{File.basename(path, '.rb')}.c"),
          { generator: g::CompilerC.method(:source), args: [translated, CompilerTranslation::HEADER, path, line_directives?],
-           inputs: [*translator, *translated], group: 'compiler' }]
+           inputs: [*kikyo, *translated], group: 'compiler' }]
       end,
       'include/naraku/prism_encodings.h' => {
         generator: g::Encodings.method(:prism_header), args: [], inputs: encodings

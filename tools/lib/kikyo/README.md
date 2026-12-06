@@ -1,12 +1,13 @@
-# The translator of the compiler from Ruby to C
+# Kikyo
 
-The compiler of Naraku (`lib/naraku/compiler`) is written in Ruby. Parts of it
-are translated to C by `tools/lib/translator.rb`, and the Ruby stays the source:
-the C is generated from it and committed, as the other generated files.
+Kikyo (`tools/lib/kikyo.rb`) translates the compiler of Naraku from Ruby to C. The
+compiler (`lib/naraku/compiler`) is written in Ruby; Kikyo translates parts of
+it to C, and the Ruby stays the source: the C is generated from it and
+committed, as the other generated files.
 
-The translator translates the files it is given: `rakelib/translated_files.rb`
-lists them, for the rules of their C (`rakelib/generate.rake`) and for the
-tests. Their C is
+Kikyo translates the files it is given: `rakelib/translated_files.rb` lists
+them, for the rules of their C (`rakelib/generate.rake`) and for the tests.
+Their C is
 
 - `include/naraku/internal/compiler.h` (generated): the types, the constants,
   the functions of the arrays, the Hashes and the Sets, and the prototypes;
@@ -24,7 +25,7 @@ tests. Their C is
 - `include/naraku/internal/assertions.h` (written by hand): `INK_ASSERT` (see
   [Integers](#integers)).
 
-After a change to a translated file or to the translator, `rake generate`
+After a change to a translated file or to Kikyo, `rake generate`
 writes the C again, and `rake lint:generated` checks that it is up to date.
 `LINE_DIRECTIVES=1 rake generate` writes the sources with `#line` directives
 back to the Ruby, for a debugger, and `rake generate` writes them again
@@ -46,7 +47,7 @@ A construction out of the subset is an error at its line
 | `ruby_checks.rb` | The checks in Ruby of the values that the C asserts, and of what it takes for granted, for the tests. |
 | `prelude.rbs` | The types of the integers of C, and the types and the functions of C that the translated methods use. |
 
-The tests are `test/tools/translator_test.rb` (the C of the constructions, and the errors),
+The tests are `test/tools/kikyo_test.rb` (the C of the constructions, and the errors),
 `test/ruby/compiler/translated_test.rb` (the C against the Ruby, through
 `Naraku::CompilerC` of `ext/naraku/compiler.c`), `test/c/compiler_sets.c` and
 `test/c/compiler_maps.c`.
@@ -205,7 +206,7 @@ declaration (that of the parameters of C):
 `@enc.fold(code, case_fold, mode:)` is
 `ink_encoding_fold(compiler, self->enc, code, case_fold, mode, &result)`. It
 may fail if it is `%a{fallible}`. The type aliases of a class (`%a{fields:
-...}` tuples) are types of the translator (`ink_encoding_fold_class_t`).
+...}` tuples) are types of Kikyo (`ink_encoding_fold_class_t`).
 `case_fold.with(mode: :simple)` of a struct of the prelude is a copy with the
 fields given: `(nk_case_fold_t){.mode = NK_CASE_FOLD_MODE_SIMPLE, .locale =
 case_fold.locale}`.
@@ -215,7 +216,7 @@ give the values that the methods of the Ruby (`lib/naraku/encoding.rb`) give.
 
 ## Integers
 
-The translator knows the range of the values of each integer expression from
+Kikyo knows the range of the values of each integer expression from
 the types of its operands, and does not let a value out of its type pass
 silently:
 
@@ -238,7 +239,7 @@ silently:
 
 ### Assertions
 
-The values above that the translator cannot prove in their types are asserted
+The values above that Kikyo cannot prove in their types are asserted
 in C, on the lines before the statement, without a change to the functions:
 
 ```c
@@ -268,13 +269,13 @@ and abort Ruby, in its releases.
 
 ### The checks in Ruby
 
-`Translator::RubyChecks.with(paths) { ... }` defines the translated methods of
+`Kikyo::RubyChecks.with(paths) { ... }` defines the translated methods of
 `paths` again, while the block runs, with the checks of what their C asserts
 and takes for granted, at the same lines: the values of the operations and the
 conversions above are in their types, an index is in its array (Ruby gives
 `nil`, or extends the array, where C reads or writes out of it), and an array
 of `first` or `last` is not empty. A check that fails raises
-`Translator::RubyChecks::CheckError`. The tests of the translated methods
+`Kikyo::RubyChecks::CheckError`. The tests of the translated methods
 (`TranslatedCompilerTest`) run in it, so that the Ruby of the random inputs
 and of the patterns of the specification is checked; the other tests run the
 compiler without the checks.
@@ -398,7 +399,7 @@ have yet, and the modules and the C it depends on.
 | `tree_rewrites.rb` (71) | `pack`, `merge`, `dig`, `nil` | Builder |
 | `builder.rb` (712) | most: lambdas, the tree, Strings | all |
 
-The order, from the leaves, with what the translator needs for each batch:
+The order, from the leaves, with what Kikyo needs for each batch:
 
 1. CaseFolds (done): the prelude (the encoding, `CaseFold`, the charset),
    Hashes and Sets of keys by contents, `h[k] ||= v`, array literals, `==` of

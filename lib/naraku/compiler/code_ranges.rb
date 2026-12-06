@@ -9,7 +9,7 @@ module Naraku
 
     # Sets of codes as arrays of ranges `[first, last]`, sorted, that neither
     # overlap nor touch. The operations take time in proportion to the
-    # numbers of the ranges. It is translated to C (tools/lib/translator/README.md).
+    # numbers of the ranges. It is translated to C (tools/lib/kikyo/README.md).
     module CodeRanges # :nodoc:
       # The largest code (of any encoding).
       MAX_CODE = 0xFFFF_FFFF #: u32

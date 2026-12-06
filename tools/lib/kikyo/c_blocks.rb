@@ -3,7 +3,7 @@
 require_relative 'c_code'
 require_relative 'ir'
 
-module Translator
+module Kikyo
   # The C functions of the blocks of `sort_by`, `sort_by!` and
   # `bsearch_index` for `CEmitter`, and their contexts.
   #

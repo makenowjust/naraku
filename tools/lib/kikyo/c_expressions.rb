@@ -3,7 +3,7 @@
 require_relative 'c_code'
 require_relative 'ir'
 
-module Translator
+module Kikyo
   # The C of the expressions for `CEmitter`. An expression that needs
   # statements before it (a call that may fail, a loop of `any?`, a case) is
   # made into a temporary variable before the statement that uses it.
@@ -429,7 +429,7 @@ module Translator
 
     def temp_base(ir)
       case ir
-      when IR::Call then Translator.snake(ir.callee.name.to_s.delete_suffix('?').delete_suffix('!'))
+      when IR::Call then Kikyo.snake(ir.callee.name.to_s.delete_suffix('?').delete_suffix('!'))
       when IR::NewArray, IR::ArrayLiteral then 'array'
       when IR::NewMap then ir.type.is_a?(Types::Set) ? 'set' : 'map'
       when IR::MapCache then 'cached'

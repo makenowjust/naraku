@@ -2,7 +2,7 @@
 
 require_relative 'ir'
 
-module Translator
+module Kikyo
   # Where the locals of a function are declared: in the innermost block
   # that has all their uses, at their first assignment if it is in that
   # block (not in a branch or a loop of it), and otherwise at its top

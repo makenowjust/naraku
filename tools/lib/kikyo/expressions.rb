@@ -3,7 +3,7 @@
 require_relative 'ir'
 require_relative 'types'
 
-module Translator
+module Kikyo
   # The checks of the expressions of the subset for `Checker`: their types,
   # the ranges of the values of the integers, and the calls.
   module Expressions

@@ -3,7 +3,7 @@
 require_relative 'error'
 require_relative 'ir'
 
-module Translator
+module Kikyo
   # The calls between the checked methods: the flags of the methods that
   # depend on the methods they call, and no recursion.
   module CallGraph

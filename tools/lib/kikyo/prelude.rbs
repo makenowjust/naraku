@@ -1,9 +1,9 @@
 # The declarations of C for the parts of the compiler of Naraku translated to
-# C (tools/lib/translator/README.md): the types of the integers, and the types and
+# C (tools/lib/kikyo/README.md): the types of the integers, and the types and
 # the functions of C that the translated methods use, as Ruby has them.
 
-# The types of the integers of C. In Ruby they are Integer: the translator
-# gives them their C types, and checks them by their ranges.
+# The types of the integers of C. In Ruby they are Integer: Kikyo gives them
+# their C types, and checks them by their ranges.
 
 # Unsigned integers of 8, 16, 32 and 64 bits (`uint8_t`, ..., `uint64_t`).
 type u8 = Integer
@@ -15,8 +15,8 @@ type u64 = Integer
 type i32 = Integer
 type i64 = Integer
 
-# A size or an index (`size_t`), whose values the translator takes as those
-# of 64 bits.
+# A size or an index (`size_t`), whose values Kikyo takes as those of 64
+# bits.
 type usize = Integer
 
 # An error code (`nk_error_t`): a constant of `Naraku::ErrorCode`.
