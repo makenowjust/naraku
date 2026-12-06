@@ -78,6 +78,47 @@
 #define INK_AUTOMATON_MAX_STATES ((size_t)0x7FFFFFFF)
 
 /**
+ * The kinds of the dependencies (`ink_memo_dep_kind_t`).
+ */
+#define INK_MEMO_LOCATIONS_COUNT UINT32_C(0)
+
+#define INK_MEMO_LOCATIONS_EMPTY UINT32_C(1)
+
+#define INK_MEMO_LOCATIONS_EMPTY_SKIP UINT32_C(2)
+
+#define INK_MEMO_LOCATIONS_ATOMIC UINT32_C(3)
+
+#define INK_MEMO_LOCATIONS_GROUP UINT32_C(4)
+
+#define INK_MEMO_LOCATIONS_REMAINING UINT32_C(5)
+
+#define INK_MEMO_LOCATIONS_GROUP_EMPTY UINT32_C(6)
+
+#define INK_MEMO_LOCATIONS_GROUP_SET UINT32_C(7)
+
+#define INK_MEMO_LOCATIONS_GROUP_ENTERED UINT32_C(8)
+
+#define INK_MEMO_LOCATIONS_NEAREST_END UINT32_C(9)
+
+/**
+ * The most keys of a location for each position (`1 << 20`): a location
+ * with more is not memoized.
+ */
+#define INK_MEMO_LOCATIONS_MAX_KEYS_OF_LOCATION UINT64_C(0x100000)
+
+/**
+ * The most groups that the keys of a location depend on by their values
+ * (`INK_MEMO_MAX_GROUPS`), with one more for each where a group was
+ * entered, and for the nearest end of a shortest match.
+ */
+#define INK_MEMO_LOCATIONS_MAX_GROUPS_OF_LOCATION ((size_t)16)
+
+/**
+ * The bits of a word of a set of the groups.
+ */
+#define INK_MEMO_LOCATIONS_WORD_BITS ((size_t)64)
+
+/**
  * A construction that the NFA does not have.
  *
  * The error code of `raise Automaton::Unsupported`.
@@ -2108,6 +2149,219 @@ typedef struct {
 } ink_automaton_pending_copy_array_t;
 
 /**
+ * A dependency (`ink_memo_dep_t`): its kind, the index of its
+ * repetition, atomic group, group or shortest match, and its radix.
+ */
+typedef struct {
+  uint32_t kind;
+  size_t index;
+  uint64_t radix;
+} ink_memo_locations_dep_t;
+
+/**
+ * An array of `ink_memo_locations_dep_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_memo_locations_dep_t* items;
+  size_t len;
+  size_t cap;
+} ink_memo_locations_dep_array_t;
+
+/**
+ * A memo location: its dependencies, its lookaround (`nil` out of
+ * the lookarounds), and whether its record has the groups set.
+ */
+typedef struct {
+  ink_memo_locations_dep_array_t* deps;
+  size_t look;
+  bool captures;
+} ink_memo_locations_location_t;
+
+/**
+ * The dependency on the number of the iterations that saves the most
+ * keys as one on the iterations left: its index in the dependencies,
+ * the numbers under the lower bound that it keeps, and its keys.
+ */
+typedef struct {
+  size_t index;
+  uint64_t kept;
+  uint64_t keys;
+} ink_memo_locations_count_left_t;
+
+/**
+ * Whether the matching from a block cannot fail, as far as
+ * `sure_to_match?` knows.
+ */
+typedef enum {
+  INK_MEMO_LOCATIONS_SURENESS_UNKNOWN,
+  INK_MEMO_LOCATIONS_SURENESS_SURE,
+  INK_MEMO_LOCATIONS_SURENESS_UNSURE,
+} ink_memo_locations_sureness_t;
+
+/**
+ * A word of a set of the groups (see `add_group`).
+ *
+ * A set of 64 bits: the bit `i` is the bit `i % 64` of `words[i / 64]`.
+ */
+typedef struct {
+  uint64_t words[1];
+} ink_memo_locations_group_word_t;
+
+/**
+ * The set of the bit `index` (`1 << index`).
+ */
+static inline ink_memo_locations_group_word_t ink_memo_locations_group_word_bit(size_t index) {
+  INK_ASSERT(index < 64);
+  ink_memo_locations_group_word_t bits = {{0}};
+  bits.words[index / 64] = (uint64_t)1 << (index % 64);
+  return bits;
+}
+
+/**
+ * The bits of `left` or of `right` (`left | right`).
+ */
+static inline ink_memo_locations_group_word_t
+ink_memo_locations_group_word_or(ink_memo_locations_group_word_t left, ink_memo_locations_group_word_t right) {
+  for (size_t i = 0; i < 1; i++) {
+    left.words[i] |= right.words[i];
+  }
+  return left;
+}
+
+/**
+ * The bits of `left` and of `right` (`left & right`).
+ */
+static inline ink_memo_locations_group_word_t
+ink_memo_locations_group_word_and(ink_memo_locations_group_word_t left, ink_memo_locations_group_word_t right) {
+  for (size_t i = 0; i < 1; i++) {
+    left.words[i] &= right.words[i];
+  }
+  return left;
+}
+
+/**
+ * The bits of one of `left` and `right` (`left ^ right`).
+ */
+static inline ink_memo_locations_group_word_t
+ink_memo_locations_group_word_xor(ink_memo_locations_group_word_t left, ink_memo_locations_group_word_t right) {
+  for (size_t i = 0; i < 1; i++) {
+    left.words[i] ^= right.words[i];
+  }
+  return left;
+}
+
+/**
+ * The bits of `bits` moved down by `count` bits (`bits >> count`).
+ */
+static inline ink_memo_locations_group_word_t
+ink_memo_locations_group_word_shift_right(ink_memo_locations_group_word_t bits, size_t count) {
+  INK_ASSERT(count <= 64);
+  ink_memo_locations_group_word_t result = {{0}};
+  size_t words = count / 64;
+  size_t shift = count % 64;
+  for (size_t i = 0; i + words < 1; i++) {
+    result.words[i] = bits.words[i + words] >> shift;
+    if (shift > 0 && i + words + 1 < 1) {
+      result.words[i] |= bits.words[i + words + 1] << (64 - shift);
+    }
+  }
+  return result;
+}
+
+/**
+ * Whether `left` and `right` have the same bits (`left == right`).
+ */
+static inline bool
+ink_memo_locations_group_word_equal(ink_memo_locations_group_word_t left, ink_memo_locations_group_word_t right) {
+  for (size_t i = 0; i < 1; i++) {
+    if (left.words[i] != right.words[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Whether `left` has all the bits of `right` (`left.allbits?(right)`).
+ */
+static inline bool
+ink_memo_locations_group_word_all_bits(ink_memo_locations_group_word_t left, ink_memo_locations_group_word_t right) {
+  for (size_t i = 0; i < 1; i++) {
+    if ((left.words[i] & right.words[i]) != right.words[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Whether `left` has a bit of `right` (`left.anybits?(right)`).
+ */
+static inline bool
+ink_memo_locations_group_word_any_bits(ink_memo_locations_group_word_t left, ink_memo_locations_group_word_t right) {
+  for (size_t i = 0; i < 1; i++) {
+    if ((left.words[i] & right.words[i]) != 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether `left` has no bit of `right` (`left.nobits?(right)`).
+ */
+static inline bool
+ink_memo_locations_group_word_none_bits(ink_memo_locations_group_word_t left, ink_memo_locations_group_word_t right) {
+  for (size_t i = 0; i < 1; i++) {
+    if ((left.words[i] & right.words[i]) != 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Whether `bits` has no bit (`bits.zero?`).
+ */
+static inline bool ink_memo_locations_group_word_zero_bits(ink_memo_locations_group_word_t bits) {
+  for (size_t i = 0; i < 1; i++) {
+    if (bits.words[i] != 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * An entry of `ink_usize_to_bool_map_t`.
+ */
+typedef struct {
+  size_t key;
+  bool value;
+} ink_usize_to_bool_map_entry_t;
+
+/**
+ * A Hash of Ruby from `size_t` to `bool`, in the arena of the compiler: its
+ * entries in the order in which they were added (as Ruby iterates them), and their
+ * hash table (`ink_compiler_table_find`).
+ */
+typedef struct {
+  ink_usize_to_bool_map_entry_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_usize_to_bool_map_t;
+
+/**
+ * An array of `ink_usize_array_t*` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_usize_array_t** items;
+  size_t len;
+  size_t cap;
+} ink_usize_array_array_t;
+
+/**
  * An array of `ink_u32_array_array_t*` (an Array of Ruby), in the arena of the compiler.
  */
 typedef struct {
@@ -2180,15 +2434,6 @@ typedef struct {
 } ink_lengths_heap_item_array_t;
 
 /**
- * An array of `ink_usize_array_t*` (an Array of Ruby), in the arena of the compiler.
- */
-typedef struct {
-  ink_usize_array_t** items;
-  size_t len;
-  size_t cap;
-} ink_usize_array_array_t;
-
-/**
  * `ink_automaton_nfa_t` or none (`nil` of Ruby): its value if `present`.
  */
 typedef struct {
@@ -2203,6 +2448,61 @@ typedef struct {
   bool present;
   ink_automaton_absence_automata_t value;
 } ink_automaton_absence_automata_optional_t;
+
+/**
+ * An entry of `ink_usize_to_memo_locations_location_map_t`.
+ */
+typedef struct {
+  size_t key;
+  ink_memo_locations_location_t value;
+} ink_usize_to_memo_locations_location_map_entry_t;
+
+/**
+ * A Hash of Ruby from `size_t` to `ink_memo_locations_location_t`, in the arena of
+ * the compiler: its entries in the order in which they were added (as Ruby
+ * iterates them), and their hash table (`ink_compiler_table_find`).
+ */
+typedef struct {
+  ink_usize_to_memo_locations_location_map_entry_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_usize_to_memo_locations_location_map_t;
+
+/**
+ * An array of `ink_memo_locations_sureness_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_memo_locations_sureness_t* items;
+  size_t len;
+  size_t cap;
+} ink_memo_locations_sureness_array_t;
+
+/**
+ * An array of `ink_memo_locations_group_word_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_memo_locations_group_word_t* items;
+  size_t len;
+  size_t cap;
+} ink_memo_locations_group_word_array_t;
+
+/**
+ * An array of `ink_memo_locations_group_word_array_t*` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_memo_locations_group_word_array_t** items;
+  size_t len;
+  size_t cap;
+} ink_memo_locations_group_word_array_array_t;
+
+/**
+ * `ink_memo_locations_location_t` or none (`nil` of Ruby): its value if `present`.
+ */
+typedef struct {
+  bool present;
+  ink_memo_locations_location_t value;
+} ink_memo_locations_location_optional_t;
 
 /**
  * An array of `ink_encoding_unfold_item_t` (an Array of Ruby), in the arena of the compiler.
@@ -2280,6 +2580,14 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_lengths_frame_array_t;
+
+/**
+ * `ink_memo_locations_count_left_t` or none (`nil` of Ruby): its value if `present`.
+ */
+typedef struct {
+  bool present;
+  ink_memo_locations_count_left_t value;
+} ink_memo_locations_count_left_optional_t;
 
 /**
  * The case folding of the encoding a pattern is compiled for, by a case
@@ -2674,6 +2982,202 @@ typedef struct {
 } ink_automaton_t;
 
 /**
+ * The memo locations of the IR: the places where the ways of the
+ * matching meet, with their dependencies (`ink_memo_dep_t`): the
+ * information that the keys of a location, besides the location and the
+ * position, or their records, depend on. The matching from a location
+ * depends on nothing else, so that a matching that reaches a key again
+ * fails there, as it did the first time.
+ *
+ * A location is at the beginning of a block that the matching may reach
+ * in more than one way (a merge): the join of an alternation or of a
+ * condition, the head of a loop (entered, and gone back to after each
+ * iteration), the block after a call (where each return goes). Two ways
+ * of the matching that reach a block at the same position meet there,
+ * with the same key if their dependencies have the same values. Any
+ * other block has one way in: the matching from a key goes through it at
+ * most once before it reaches the next locations, and every loop passes
+ * through its head. So a matching that does not go on from a key it
+ * reached before takes a time bounded by the keys of the positions times
+ * the blocks.
+ *
+ * The exit of a counted repetition is a merge if the end of an iteration
+ * goes to it (an iteration that ends where it began ends a repetition
+ * that checks its iterations for emptiness), or if the head goes to it
+ * with more than one number of the iterations (up to an upper bound above
+ * the lower one), which the keys after it do not depend on. Otherwise the
+ * head goes to it from each of its own keys once: without an upper bound,
+ * those do not depend on the number. The number taken as `radix - 1` from
+ * there grows at the end of an iteration, which goes to the head, a
+ * merge. The head is a location between the lower and the upper bound
+ * (the instruction of the head visits the memo table then): below the
+ * lower bound, the matching reaches it from the end of the iteration
+ * before (or from the beginning) alone, with one more iteration each
+ * time, and at the upper bound it goes to the exit. So the head of a
+ * repetition whose bounds are the same is not a location.
+ *
+ * A merge from which the matching cannot fail (its operations never
+ * fail, and it goes to the match without a choice) is not a location:
+ * the matching reaches it once. A merge that only goes to another block
+ * has its location at the beginning of the block where the matching goes
+ * on (`IR#through`), with nothing in between.
+ *
+ * The matching may also reach a block that is not a merge with the same
+ * key from two keys of the location before it: after a read, no
+ * iteration around it began at the position, whether one did before it or
+ * not (`EMPTY`), and the reads of a grapheme cluster (`\X`) from two
+ * positions in it end at the same one, as those of a back reference may
+ * (with which `linear_time?` is false). Such a block is not a location:
+ * the matching reaches each key of the location before it once, and from
+ * each, goes through the block at most once, so it reaches the block at
+ * most as many times as that location has keys.
+ *
+ * The dependencies of a location are those where its block begins (it
+ * may begin in an atomic group or a lookaround that its operations
+ * leave). The keys depend on the repetitions whose ends the matching from
+ * the location reaches: those around it (in its lookaround, if any), and
+ * the one it is the head of.
+ *
+ * - The number of the iterations, if the repetition has a lower or an
+ *   upper bound: below the upper bound (the matching is in an iteration,
+ *   or at the head before one), or up to the lower one without an upper
+ *   bound (more iterations are as many as it; at the head, there are
+ *   always as many, and the keys do not depend on the number).
+ *
+ *   At a location whose records are only failures (out of the atomic
+ *   groups and the lookarounds, without groups), the dependency on the
+ *   number of one repetition with an upper bound, the one that saves the
+ *   most keys, is on the number of the iterations left (`REMAINING`).
+ *   Under the lower bound, each number stays a key. From the lower bound
+ *   on, the matching from the location fails with fewer iterations left if
+ *   it fails with more: the ways it may go with fewer are among those with
+ *   more, as the repetition may end after each iteration from there. So
+ *   these numbers are one key, whose record is the most iterations left
+ *   with which the matching failed (in the bits of the upper bound minus
+ *   the lower bound). At the head of the repetition, the number is never
+ *   under the lower bound.
+ * - If the repetition checks its iterations for emptiness: whether the
+ *   current iteration began at the position (the check reads it), around
+ *   the location. If the contents may set a group, the check also reads
+ *   the groups when the iterations began: the location is not memoized
+ *   while the iteration (or, at its head, the previous one) began at the
+ *   position.
+ * - The values of the groups that the back references after the location
+ *   read (where a group is entered, when it is not set: the value it gets
+ *   at its end).
+ * - Whether each group that the conditions (without a level) after the
+ *   location test is set (`GROUP_SET`), if the keys do not depend on its
+ *   value: a condition reads only that, and a group is set at a condition
+ *   as it was at the location unless the matching from the location
+ *   entered it, which then tells whether it is. A bit for each group, not
+ *   one for the groups of a name that a condition tests together: in one
+ *   of them, entered (not set), the condition tests whether the others
+ *   are, which a bit of all of them does not tell.
+ *
+ * The keys also depend on the groups that the checks of the empty
+ * iterations after the location may compare: those that an iteration may
+ * set, of each repetition that checks its iterations for emptiness and may
+ * set a group, whose end the matching from the location may reach (around
+ * the location or after it). An iteration that ends where it began goes on
+ * to the next one if it changed a group from its value when the iterations
+ * at the position, one after another, began; and the first of them may
+ * begin after the location with the values of the groups at the location:
+ * the first iteration of a repetition after it, or the next iteration of
+ * one around it.
+ *
+ * - A group set only out of the lookarounds and the subroutines, where the
+ *   matching moves forward in the frame of the depth 0, ends at the
+ *   position or before it if it is set, and begins there or before it if
+ *   it is entered (its value at its end), while an empty iteration after
+ *   the location sets it to the empty range where the iteration is, at
+ *   the position or after it. So the values are the same only where the
+ *   iteration is at the position, and the group is empty there: the keys
+ *   depend on whether it is (`GROUP_EMPTY`).
+ * - The keys depend on the value of another group (set in a lookaround,
+ *   which may have set it ahead of the position, or in a subroutine), as
+ *   on that of a group that a back reference reads.
+ *
+ * The value of a group that the matching has entered at the depth of the
+ * calls of the location, and not left, is that of the group not set (where
+ * it was entered), unless a call in the group set it at a deeper depth
+ * (the group is in a subroutine): then its value is the one that the call
+ * gave it, and the matching from the location reads that, and at the end
+ * of the group, where it was entered at the depth of the location, which
+ * the value does not tell. So the keys of a location in a group in a
+ * subroutine (entered at the depth of the location, whose end the
+ * matching from the location may reach, in its lookaround, if any) whose
+ * value they depend on also depend on where it was entered
+ * (`GROUP_ENTERED`). The registers of the deeper depths are set by the
+ * calls from the location before they are read: a call enters each group
+ * that it leaves, and begins each repetition, atomic group and lookaround
+ * that it ends.
+ *
+ * In an atomic group or a lookaround, the matching from a location may go
+ * to the end of the atomic group, or of the lookaround, and the record
+ * tells which (`ink_memo_location_t`): the records also depend on the
+ * atomic groups around the location, in its lookaround, if any (from the
+ * outermost), and the location has the lookaround, and whether the record
+ * also has the groups that the matching from the location set (in a
+ * positive lookaround whose contents may set a group): their ranges at the
+ * end of the lookaround, but for a group set last at its end at the depth
+ * of the location, entered there before the location, where it was
+ * entered at the location instead of its start (its end, backward), even
+ * if a call set the group in between (see `ink_memo_settle`). The other
+ * registers that the matching from the location sets, at its depth in the
+ * lookaround and deeper, are set again before the matching after the
+ * lookaround reads them.
+ *
+ * No location is memoized in the shortest match of an absence operator
+ * `(?~X)` (in X, or in the loop that reads X from each position in turn,
+ * also in a lookaround or another structure there): the matching there
+ * records the nearest end of a match of X in the registers of the shortest
+ * match, which are not in the trail, and cuts the choices of the shortest
+ * match where X matches the empty string. The matching from a location
+ * before the shortest match goes through it all, and fails back to the
+ * ranges with the registers as at its beginning, but those of the shortest
+ * match: the nearest end, which depends on the position and the groups
+ * that X reads (as those of a back reference, the keys of the location
+ * depend on their values), and the others, which it sets before they are
+ * read. The ranges are a loop of a character whose iterations stay nearer
+ * than the nearest end (by the distances from where the shortest match
+ * began, on the side of the matching: nearer is before it, or after it
+ * backward), the only register of the shortest match that the matching
+ * from the head of the loop reads before it begins the shortest match
+ * again: the keys of the head also depend on the nearest end
+ * (`NEAREST_END`, a value of the key, as those of a group). Where the
+ * matching finds the nearest end does not change it, nor these keys.
+ *
+ * A location is not memoized in a subroutine (of a call that recurses: the
+ * others are expanded, see `InlinedCalls`) out of the lookarounds in it:
+ * the matching from it returns to the caller, whose frame and place the
+ * keys do not tell. In a lookaround in a subroutine, the matching from a
+ * location ends at the end of the lookaround, before the subroutine
+ * returns, and reads the registers of the frame of the call as the
+ * matching at the top level reads its own: the location is memoized there,
+ * as in a lookaround whose contents make calls. A location is not memoized
+ * in a pattern that reads the groups at a depth of the calls (a back
+ * reference or a condition with a level), which the keys do not tell; nor
+ * if its keys depend on the values of more than `MAX_GROUPS_OF_LOCATION`
+ * groups (where a group was entered counts as one more, and so does the
+ * nearest end of a shortest match).
+ *
+ * It is translated to C (tools/lib/kikyo/README.md).
+ */
+typedef struct {
+  // The blocks at whose beginnings the memo locations are, as the keys of
+  // a hash, whether they are memoized or not: the merges, but those from
+  // which the matching cannot fail and the heads of the repetitions whose
+  // bounds are the same, each at the block where the matching from it
+  // goes on first.
+  ink_usize_to_bool_map_t* places;
+  ink_ir_t* ir;
+  ink_usize_array_t* atomic_regions;
+  ink_usize_array_t* look_regions;
+  ink_usize_optional_array_t* range_heads;
+  ink_usize_array_array_t* successors;
+} ink_memo_locations_t;
+
+/**
  * The larger of `a` and `b` (`[a, b].max`).
  */
 static inline uint32_t ink_max_u32(uint32_t a, uint32_t b) {
@@ -2713,6 +3217,18 @@ static inline size_t ink_max_usize(size_t a, size_t b) {
  */
 static inline size_t ink_min_usize(size_t a, size_t b) {
   return a < b ? a : b;
+}
+
+/**
+ * The bits of `x` but its leading zeros (`x.bit_length`).
+ */
+static inline uint64_t ink_bit_length_u64(uint64_t x) {
+  uint64_t n = 0;
+  while (x != 0) {
+    n++;
+    x >>= 1;
+  }
+  return n;
 }
 
 /**
@@ -4288,6 +4804,72 @@ static inline nk_error_t ink_automaton_pending_copy_array_push(
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
+ink_memo_locations_dep_array_new(ink_compiler_t* compiler, ink_memo_locations_dep_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_memo_locations_dep_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_memo_locations_dep_array_t*)array;
+  **out_array = (ink_memo_locations_dep_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_memo_locations_dep_array_push(
+  ink_compiler_t* compiler,
+  ink_memo_locations_dep_array_t* array,
+  ink_memo_locations_dep_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_memo_locations_dep_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_memo_locations_dep_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_usize_array_array_new(ink_compiler_t* compiler, ink_usize_array_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_array_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_usize_array_array_t*)array;
+  **out_array = (ink_usize_array_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t
+ink_usize_array_array_push(ink_compiler_t* compiler, ink_usize_array_array_t* array, ink_usize_array_t* item) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_usize_array_t*));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_usize_array_t**)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
 ink_u32_array_array_array_new(ink_compiler_t* compiler, ink_u32_array_array_array_t** out_array) {
   void* array;
   nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u32_array_array_array_t), &array);
@@ -4604,29 +5186,161 @@ static inline nk_error_t ink_lengths_heap_item_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_usize_array_array_new(ink_compiler_t* compiler, ink_usize_array_array_t** out_array) {
+static inline nk_error_t
+ink_memo_locations_sureness_array_new(ink_compiler_t* compiler, ink_memo_locations_sureness_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_array_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_memo_locations_sureness_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
-  *out_array = (ink_usize_array_array_t*)array;
-  **out_array = (ink_usize_array_array_t){NULL, 0, 0};
+  *out_array = (ink_memo_locations_sureness_array_t*)array;
+  **out_array = (ink_memo_locations_sureness_array_t){NULL, 0, 0};
   return NK_SUCCESS;
 }
 
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_usize_array_array_push(ink_compiler_t* compiler, ink_usize_array_array_t* array, ink_usize_array_t* item) {
+static inline nk_error_t ink_memo_locations_sureness_array_push(
+  ink_compiler_t* compiler,
+  ink_memo_locations_sureness_array_t* array,
+  ink_memo_locations_sureness_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_usize_array_t*));
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_memo_locations_sureness_t));
     if (err != NK_SUCCESS) {
       return err;
     }
-    array->items = (ink_usize_array_t**)items;
+    array->items = (ink_memo_locations_sureness_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline nk_error_t ink_memo_locations_sureness_array_new_filled(
+  ink_compiler_t* compiler,
+  size_t len,
+  ink_memo_locations_sureness_t item,
+  ink_memo_locations_sureness_array_t** out_array
+) {
+  nk_error_t err = ink_memo_locations_sureness_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_memo_locations_sureness_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_memo_locations_sureness_t*)items;
+  }
+  for (size_t i = 0; i < len; i++) {
+    (*out_array)->items[i] = item;
+  }
+  (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_memo_locations_group_word_array_new(ink_compiler_t* compiler, ink_memo_locations_group_word_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_memo_locations_group_word_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_memo_locations_group_word_array_t*)array;
+  **out_array = (ink_memo_locations_group_word_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_memo_locations_group_word_array_push(
+  ink_compiler_t* compiler,
+  ink_memo_locations_group_word_array_t* array,
+  ink_memo_locations_group_word_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_memo_locations_group_word_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_memo_locations_group_word_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes a copy of `array` (`array.dup`): a new array of the same items.
+ */
+static inline nk_error_t ink_memo_locations_group_word_array_dup(
+  ink_compiler_t* compiler,
+  const ink_memo_locations_group_word_array_t* array,
+  ink_memo_locations_group_word_array_t** out_array
+) {
+  nk_error_t err = ink_memo_locations_group_word_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (array->len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, array->len, sizeof(ink_memo_locations_group_word_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_memo_locations_group_word_t*)items;
+    memcpy(items, array->items, array->len * sizeof(ink_memo_locations_group_word_t));
+    (*out_array)->len = array->len;
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_memo_locations_group_word_array_array_new(
+  ink_compiler_t* compiler,
+  ink_memo_locations_group_word_array_array_t** out_array
+) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_memo_locations_group_word_array_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_memo_locations_group_word_array_array_t*)array;
+  **out_array = (ink_memo_locations_group_word_array_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_memo_locations_group_word_array_array_push(
+  ink_compiler_t* compiler,
+  ink_memo_locations_group_word_array_array_t* array,
+  ink_memo_locations_group_word_array_t* item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_memo_locations_group_word_array_t*));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_memo_locations_group_word_array_t**)items;
   }
   array->items[array->len++] = item;
   return NK_SUCCESS;
@@ -6591,6 +7305,137 @@ static inline nk_error_t ink_automaton_copy_key_to_usize_map_put(
 }
 
 /**
+ * Makes an empty Hash (`{}`).
+ */
+static inline nk_error_t ink_usize_to_bool_map_new(ink_compiler_t* compiler, ink_usize_to_bool_map_t** out_table) {
+  void* table;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_to_bool_map_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_usize_to_bool_map_t*)table;
+  **out_table = (ink_usize_to_bool_map_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_usize_to_bool_map_index(const ink_usize_to_bool_map_t* table, size_t key) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_usize_to_bool_map_entry_t),
+    &key,
+    ink_usize_key_hash,
+    ink_usize_key_equal
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline nk_error_t
+ink_usize_to_bool_map_put(ink_compiler_t* compiler, ink_usize_to_bool_map_t* map, size_t key, bool value) {
+  size_t index = ink_usize_to_bool_map_index(map, key);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return NK_SUCCESS;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &entries, &map->cap, map->len + 1, sizeof(ink_usize_to_bool_map_entry_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_usize_to_bool_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_usize_to_bool_map_entry_t){key, value};
+  return ink_compiler_table_add(
+    compiler,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_usize_to_bool_map_entry_t),
+    ink_usize_key_hash
+  );
+}
+
+/**
+ * Makes an empty Hash (`{}`).
+ */
+static inline nk_error_t ink_usize_to_memo_locations_location_map_new(
+  ink_compiler_t* compiler,
+  ink_usize_to_memo_locations_location_map_t** out_table
+) {
+  void* table;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_to_memo_locations_location_map_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_usize_to_memo_locations_location_map_t*)table;
+  **out_table = (ink_usize_to_memo_locations_location_map_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t
+ink_usize_to_memo_locations_location_map_index(const ink_usize_to_memo_locations_location_map_t* table, size_t key) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_usize_to_memo_locations_location_map_entry_t),
+    &key,
+    ink_usize_key_hash,
+    ink_usize_key_equal
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline nk_error_t ink_usize_to_memo_locations_location_map_put(
+  ink_compiler_t* compiler,
+  ink_usize_to_memo_locations_location_map_t* map,
+  size_t key,
+  ink_memo_locations_location_t value
+) {
+  size_t index = ink_usize_to_memo_locations_location_map_index(map, key);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return NK_SUCCESS;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_usize_to_memo_locations_location_map_entry_t)
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_usize_to_memo_locations_location_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_usize_to_memo_locations_location_map_entry_t){key, value};
+  return ink_compiler_table_add(
+    compiler,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_usize_to_memo_locations_location_map_entry_t),
+    ink_usize_key_hash
+  );
+}
+
+/**
  * Makes an empty Set (`Set.new`).
  */
 static inline nk_error_t ink_usize_set_new(ink_compiler_t* compiler, ink_usize_set_t** out_table) {
@@ -7769,5 +8614,40 @@ bool ink_automaton_too_large(ink_automaton_t* self);
  */
 nk_error_t
 ink_automaton_absences(ink_compiler_t* compiler, ink_automaton_t* self, ink_automaton_absences_t* out_result);
+
+/**
+ * The number of the keys of a location of the dependencies `deps` in the
+ * lookaround `look` (or `nil`), with the repetitions `repeats` (of the
+ * IR), for each position: the bits that the location takes in the memo
+ * table for each value of its groups (`ink_memo_location_t`). Those are
+ * the keys of the dependencies (each value of a number of the iterations
+ * and of a bit, and each number of the repetitions whose iteration began
+ * at the position) times the bits of a value (the atomic groups, the
+ * location, and the end of the lookaround). A dependency on
+ * the iterations left takes a bit for each number under the lower bound
+ * that it keeps, and the bits of the most iterations left. The product
+ * stops once it is above `MAX_KEYS_OF_LOCATION`, as a location with more
+ * keys is not memoized: the number is then above it, but not exact.
+ */
+uint64_t ink_memo_locations_keys(ink_memo_locations_dep_array_t* deps, size_t look, ink_ir_repetition_array_t* repeats);
+
+nk_error_t ink_memo_locations_init(ink_compiler_t* compiler, ink_memo_locations_t* self, ink_ir_t* ir);
+
+/**
+ * The dependencies of each memo location, its lookaround (or `nil`),
+ * and whether its record has the groups set, by its block (of
+ * `places`).
+ */
+nk_error_t ink_memo_locations_locations(
+  ink_compiler_t* compiler,
+  ink_memo_locations_t* self,
+  ink_usize_to_memo_locations_location_map_t** out_result
+);
+
+/**
+ * Whether a memo location of `locations` is in a lookbehind, where the
+ * matching may reach it before the position where it began.
+ */
+bool ink_memo_locations_backward(ink_memo_locations_t* self, ink_usize_to_memo_locations_location_map_t* locations);
 
 #endif  // NARAKU_INTERNAL_COMPILER_H

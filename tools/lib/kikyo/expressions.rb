@@ -307,6 +307,8 @@ module Kikyo
 
         IR::Member.new(receiver, tuple_field(receiver.type, args[0]), node)
       when Types::Int, Types::Literal
+        return bit_length(coerce_int(receiver, node), args, node) if name == :bit_length
+
         test = INT_TESTS[name] or raise error(node, "a method of an integer out of the subset: #{name}")
         raise error(node, "#{name} takes no arguments") unless args.empty?
 
@@ -584,6 +586,15 @@ module Kikyo
       IR::Quantified.new(QUANTIFIERS.fetch(name), array, locals, condition(stmts[0]), node)
     ensure
       @scopes.pop if block.is_a?(Prism::BlockNode)
+    end
+
+    # `x.bit_length` of an integer that is not negative, of its type: one
+    # that may be (a difference) is asserted not to be, as a `u64`.
+    def bit_length(operand, args, node)
+      raise error(node, 'bit_length takes no arguments') unless args.empty?
+
+      operand = coerce(operand, Types::INTS.fetch(:u64), node) if range_of(operand).begin.negative?
+      IR::BitLength.new(operand, operand.type, 0..range_of(operand).end.bit_length, node)
     end
 
     def min_max(node, args, expected)

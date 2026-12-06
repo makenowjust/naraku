@@ -1717,6 +1717,95 @@ static VALUE compiler_c_s_automaton(VALUE self, VALUE calls, VALUE contents, VAL
   return with_compiler(automaton_body, &call);
 }
 
+// The dependencies of a memo location, each `[kind, index, radix]`.
+static VALUE memo_deps_to_ruby(const ink_memo_locations_dep_array_t* deps) {
+  VALUE ary = rb_ary_new_capa((long)deps->len);
+  for (size_t i = 0; i < deps->len; i++) {
+    ink_memo_locations_dep_t dep = deps->items[i];
+    rb_ary_push(ary, rb_ary_new_from_args(3, UINT2NUM(dep.kind), SIZET2NUM(dep.index), ULL2NUM(dep.radix)));
+  }
+  return ary;
+}
+
+static VALUE memo_locations_body(VALUE arg) {
+  call_t* call = (call_t*)arg;
+  ink_compiler_t* compiler = &call->compiler;
+  ink_ir_t ir;
+  replay_ir(compiler, call->args[0], &ir);
+  ink_memo_locations_t memo;
+  check(compiler, ink_memo_locations_init(compiler, &memo, &ir));
+  VALUE places = rb_ary_new_capa((long)memo.places->len);
+  for (size_t i = 0; i < memo.places->len; i++) {
+    rb_ary_push(places, SIZET2NUM(memo.places->entries[i].key));
+  }
+  ink_usize_to_memo_locations_location_map_t* locations;
+  check(compiler, ink_memo_locations_locations(compiler, &memo, &locations));
+  VALUE result = rb_ary_new_capa((long)locations->len);
+  for (size_t i = 0; i < locations->len; i++) {
+    ink_memo_locations_location_t location = locations->entries[i].value;
+    VALUE values[] = {
+      SIZET2NUM(locations->entries[i].key),
+      memo_deps_to_ruby(location.deps),
+      optional_size_to_ruby(location.look),
+      NK_RBOOL(location.captures),
+      ULL2NUM(ink_memo_locations_keys(location.deps, location.look, ir.repeats)),
+    };
+    rb_ary_push(result, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
+  }
+  VALUE values[] = {places, result, NK_RBOOL(ink_memo_locations_backward(&memo, locations))};
+  return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
+}
+
+// `[places, locations, backward]` of `MemoLocations` of the IR of the calls
+// `calls` (as `C.ir` takes them): the blocks of the places in their order,
+// each location as `[block, deps, look, captures, keys]` in its order (with
+// `MemoLocations.keys` of it), and `backward?` of the locations.
+static VALUE compiler_c_s_memo_locations(VALUE self, VALUE calls) {
+  call_t call = {.args = {calls}};
+  return with_compiler(memo_locations_body, &call);
+}
+
+static VALUE memo_keys_body(VALUE arg) {
+  call_t* call = (call_t*)arg;
+  ink_compiler_t* compiler = &call->compiler;
+  VALUE deps_ary = call->args[0];
+  VALUE repeats_ary = call->args[2];
+  Check_Type(deps_ary, T_ARRAY);
+  Check_Type(repeats_ary, T_ARRAY);
+  ink_memo_locations_dep_array_t* deps;
+  check(compiler, ink_memo_locations_dep_array_new(compiler, &deps));
+  for (long i = 0; i < RARRAY_LEN(deps_ary); i++) {
+    VALUE dep = rb_ary_entry(deps_ary, i);
+    ink_memo_locations_dep_t value = {
+      .kind = code_from_ruby(rb_ary_entry(dep, 0)),
+      .index = size_from_ruby(rb_ary_entry(dep, 1)),
+      .radix = NUM2ULL(rb_ary_entry(dep, 2)),
+    };
+    check(compiler, ink_memo_locations_dep_array_push(compiler, deps, value));
+  }
+  ink_ir_repetition_array_t* repeats;
+  check(compiler, ink_ir_repetition_array_new(compiler, &repeats));
+  for (long i = 0; i < RARRAY_LEN(repeats_ary); i++) {
+    VALUE repeat = rb_ary_entry(repeats_ary, i);
+    VALUE max = rb_ary_entry(repeat, 1);
+    ink_ir_repetition_t value = {
+      .min = code_from_ruby(rb_ary_entry(repeat, 0)),
+      .max = NIL_P(max) ? UINT64_MAX : code_from_ruby(max),
+      .checks_empty = RTEST(rb_ary_entry(repeat, 2)),
+    };
+    check(compiler, ink_ir_repetition_array_push(compiler, repeats, value));
+  }
+  return ULL2NUM(ink_memo_locations_keys(deps, optional_size_from_ruby(call->args[1]), repeats));
+}
+
+// `MemoLocations.keys(deps, look, repeats)`: the keys of a location of the
+// dependencies `deps` (each `[kind, index, radix]`) in the lookaround `look`
+// (or nil), with the repetitions `repeats` (each `[min, max, checks_empty]`).
+static VALUE compiler_c_s_memo_keys(VALUE self, VALUE deps, VALUE look, VALUE repeats) {
+  call_t call = {.args = {deps, look, repeats}};
+  return with_compiler(memo_keys_body, &call);
+}
+
 void Init_naraku_compiler(void) {
   /* :nodoc: */
   VALUE module = rb_define_module_under(rb_mNaraku, "CompilerC");
@@ -1740,4 +1829,6 @@ void Init_naraku_compiler(void) {
   rb_define_singleton_method(module, "first_bytes", compiler_c_s_first_bytes, 2);
   rb_define_singleton_method(module, "lengths", compiler_c_s_lengths, 2);
   rb_define_singleton_method(module, "automaton", compiler_c_s_automaton, 4);
+  rb_define_singleton_method(module, "memo_locations", compiler_c_s_memo_locations, 1);
+  rb_define_singleton_method(module, "memo_keys", compiler_c_s_memo_keys, 3);
 }

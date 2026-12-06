@@ -180,51 +180,70 @@ module Naraku
     # if its keys depend on the values of more than `MAX_GROUPS_OF_LOCATION`
     # groups (where a group was entered counts as one more, and so does the
     # nearest end of a shortest match).
+    #
+    # It is translated to C (tools/lib/kikyo/README.md).
     class MemoLocations # :nodoc:
+      # @rbs!
+      #   # A dependency (`ink_memo_dep_t`): its kind, the index of its
+      #   # repetition, atomic group, group or shortest match, and its radix.
+      #   %a{fields: kind index radix}
+      #   type dep = [u32, usize, u64]
+      #
+      #   # A memo location: its dependencies, its lookaround (`nil` out of
+      #   # the lookarounds), and whether its record has the groups set.
+      #   %a{fields: deps look captures}
+      #   type location = [Array[dep], usize?, bool]
+      #
+      #   # The dependency on the number of the iterations that saves the most
+      #   # keys as one on the iterations left: its index in the dependencies,
+      #   # the numbers under the lower bound that it keeps, and its keys.
+      #   %a{fields: index kept keys}
+      #   type count_left = [usize, u64, u64]
+      #
+      #   # Whether the matching from a block cannot fail, as far as
+      #   # `sure_to_match?` knows.
+      #   type sureness = :unknown | :sure | :unsure
+      #
+      #   # A word of a set of the groups (see `add_group`).
+      #   %a{bits: 64}
+      #   type group_word = Integer
+
       # The kinds of the dependencies (`ink_memo_dep_kind_t`).
-      COUNT = 0
-      EMPTY = 1
-      EMPTY_SKIP = 2
-      ATOMIC = 3
-      GROUP = 4
-      REMAINING = 5
-      GROUP_EMPTY = 6
-      GROUP_SET = 7
-      GROUP_ENTERED = 8
-      NEAREST_END = 9
+      COUNT = 0 #: u32
+      EMPTY = 1 #: u32
+      EMPTY_SKIP = 2 #: u32
+      ATOMIC = 3 #: u32
+      GROUP = 4 #: u32
+      REMAINING = 5 #: u32
+      GROUP_EMPTY = 6 #: u32
+      GROUP_SET = 7 #: u32
+      GROUP_ENTERED = 8 #: u32
+      NEAREST_END = 9 #: u32
 
-      # The kinds of the dependencies that make the keys of a location `radix`
-      # times as many: the number of the iterations, and the bits (`radix` 2).
-      RADIX_KINDS = [COUNT, GROUP_EMPTY, GROUP_SET].freeze
-
-      # The operations that set a group.
-      CAPTURES = [IR::CaptureBegin, IR::CaptureEnd, IR::CaptureEndBack].freeze
-
-      # The regions in which no location is memoized, but those in the
-      # lookarounds in them.
-      UNMEMOIZED = [IR::SubroutineRegion].freeze
-
-      # The most keys of a location for each position: a location with more
-      # is not memoized.
-      MAX_KEYS_OF_LOCATION = 1 << 20
+      # The most keys of a location for each position (`1 << 20`): a location
+      # with more is not memoized.
+      MAX_KEYS_OF_LOCATION = 0x10_0000 #: u64
 
       # The most groups that the keys of a location depend on by their values
       # (`INK_MEMO_MAX_GROUPS`), with one more for each where a group was
       # entered, and for the nearest end of a shortest match.
-      MAX_GROUPS_OF_LOCATION = 16
+      MAX_GROUPS_OF_LOCATION = 16 #: usize
 
-      # The back references without a level, by the classes of their
-      # operations.
-      BACK_REFS = [IR::BackRef, IR::BackRefBack, IR::BackRefFold, IR::BackRefFoldBack].freeze
+      # The bits of a word of a set of the groups.
+      WORD_BITS = 64 #: usize
 
-      # The back references with a level.
-      LEVEL_BACK_REFS = [IR::BackRefLevel, IR::BackRefLevelBack, IR::BackRefLevelFold, IR::BackRefLevelFoldBack].freeze
+      # @rbs @ir: IR
+      # @rbs @atomic_regions: Array[usize]
+      # @rbs @look_regions: Array[usize]
+      # @rbs @range_heads: Array[usize?]
+      # @rbs @successors: Array[Array[usize]]
 
-      # The operations that never fail.
-      SURE_OPS = [
-        IR::CaptureBegin, IR::CaptureEnd, IR::CaptureEndBack, IR::Keep, IR::AtomicBegin, IR::AtomicEnd,
-        IR::RepeatInit, IR::LookBegin, IR::LookEnd
-      ].freeze
+      # The blocks at whose beginnings the memo locations are, as the keys of
+      # a hash, whether they are memoized or not: the merges, but those from
+      # which the matching cannot fail and the heads of the repetitions whose
+      # bounds are the same, each at the block where the matching from it
+      # goes on first.
+      attr_reader :places #: Hash[usize, bool]
 
       # The number of the keys of a location of the dependencies `deps` in the
       # lookaround `look` (or `nil`), with the repetitions `repeats` (of the
@@ -235,303 +254,449 @@ module Naraku
       # at the position) times the bits of a value (the atomic groups, the
       # location, and the end of the lookaround). A dependency on
       # the iterations left takes a bit for each number under the lower bound
-      # that it keeps, and the bits of the most iterations left.
+      # that it keeps, and the bits of the most iterations left. The product
+      # stops once it is above `MAX_KEYS_OF_LOCATION`, as a location with more
+      # keys is not memoized: the number is then above it, but not exact.
+      #
+      #: (Array[dep] deps, usize? look, Array[IR::repetition] repeats) -> u64
       def self.keys(deps, look, repeats)
-        empty = deps.count { it[0] == EMPTY }
-        values = deps.count { it[0] == ATOMIC } + 1 + (look ? 1 : 0)
-        words = values.bit_length
-        if (remaining = deps.find { it[0] == REMAINING })
-          min, max, = repeats[remaining[1]]
-          words = remaining[2] - 1 + (max - min).bit_length
+        empty = 0 #: u64
+        values = look.nil? ? 1 : 2 #: u64
+        deps.each do |kind, _, _|
+          empty += 1 if kind == EMPTY
+          values += 1 if kind == ATOMIC
         end
-        deps.select { RADIX_KINDS.include?(it[0]) }.reduce((empty + 1) * words) { |n, dep| n * dep[2] }
+        words = values.bit_length
+        deps.each do |kind, k, radix|
+          next unless kind == REMAINING
+
+          # The repetition has an upper bound.
+          min, max, = repeats[k]
+          words = max.nil? ? radix - 1 : radix - 1 + (max - min).bit_length
+          break
+        end
+        keys = (empty + 1) * words
+        deps.each do |kind, _, radix|
+          break if keys > MAX_KEYS_OF_LOCATION
+
+          case kind
+          # The numbers of the iterations, and the bits (`radix` 2), make the
+          # keys `radix` times as many.
+          when COUNT, GROUP_EMPTY, GROUP_SET then keys *= radix
+          end
+        end
+        keys
       end
 
+      #: (IR ir) -> void
       def initialize(ir)
         @ir = ir
         # The regions of the atomic groups and of the lookarounds, by their
         # indices.
-        @atomic_regions = {}
-        @look_regions = {}
-        # The heads of the loops of the ranges of the absence operators, and
-        # their shortest matches.
-        @range_heads = {}
+        @atomic_regions = Array.new(ir.num_atomics, 0)
+        @look_regions = Array.new(ir.looks.size, 0)
+        # The shortest matches of the absence operators of the heads of the
+        # loops of their ranges, by the blocks.
+        @range_heads = Array.new(ir.blocks.size, nil)
         ir.regions.each_with_index do |region, i|
-          case (kind = region.kind)
+          kind = region.kind
+          case kind
           when IR::AtomicRegion then @atomic_regions[kind.atomic] = i
           when IR::LookaroundRegion then @look_regions[kind.look] = i
-          when IR::LoopRegion then @range_heads[region.entry] = kind.shortest_match if kind.shortest_match
+          when IR::LoopRegion
+            @range_heads[region.entry] = kind.shortest_match unless kind.shortest_match.nil?
           end
         end
+        # The blocks that each block goes to.
+        @successors = []
+        ir.blocks.each { @successors << ir.successors(it.term) }
+        @places = find_places
       end
 
-      # The blocks at whose beginnings the memo locations are, as the keys of
-      # a hash, whether they are memoized or not: the merges, but those from
-      # which the matching cannot fail and the heads of the repetitions whose
-      # bounds are the same, each at the block where the matching from it
-      # goes on first.
-      def places
-        @places ||= begin
-          incoming = Array.new(@ir.blocks.size, 0)
-          @ir.blocks.each { |block| ways_out(block.term).each { incoming[it] += 1 } }
-          sure = {}
-          @ir.blocks.each_index.with_object({}) do |i, places|
-            next unless incoming[i] >= 2 && !sure_to_match?(i, sure) && !fixed_head?(@ir.blocks[i].term)
-
-            places[@ir.through(i)] = true
-          end
-        end
-      end
-
-      # The dependencies of each memo location (`[kind, index, radix]`), its
-      # lookaround (or `nil`), and whether its record has the groups set, by
-      # its block (of `places`).
+      # The dependencies of each memo location, its lookaround (or `nil`),
+      # and whether its record has the groups set, by its block (of
+      # `places`).
+      #
+      #: () -> Hash[usize, location]
       def locations
-        return {} if reads_levels?
+        result = {} #: Hash[usize, location]
+        return result if reads_levels?
 
         reads = groups_read
         tested = groups_tested
         compared = groups_compared
         forward = groups_set_forward
         called = groups_set_in_subroutines
-        places.each_key.with_object({}) do |i, result|
+        @places.each_key do |i|
           next if in_shortest_match?(i)
 
           term = @ir.blocks[i].term
-          head = term.is_a?(IR::Repeat) ? term.repeat : nil
+          head = term.is_a?(IR::Repeat) ? term.repeat : nil #: usize?
           location = location_of(start_region(i), head)
-          next unless location
+          next if location.nil?
 
-          values = reads[i] | (compared[i] & ~forward)
+          deps, look, = location
+          values = union(reads[i], minus(compared[i], forward))
           groups = numbers_of(values)
-          entered = numbers_of(values & called & groups_open(i))
-          nearest = @range_heads.key?(i) ? [[NEAREST_END, @range_heads[i], 0]] : []
-          next if groups.size + entered.size + nearest.size > MAX_GROUPS_OF_LOCATION
+          nearest = @range_heads[i]
+          # The values that the keys depend on: of the groups, and the nearest
+          # end of a shortest match.
+          num_values = nearest.nil? ? groups.size : groups.size + 1
+          next if num_values > MAX_GROUPS_OF_LOCATION
 
-          deps = location[0]
-          deps.concat(numbers_of(compared[i] & forward & ~values).map { [GROUP_EMPTY, it, 2] })
-          deps.concat(numbers_of(tested[i] & ~values).map { [GROUP_SET, it, 2] })
-          by_values = !groups.empty? || !nearest.empty?
-          count_left(deps, head) if location[1].nil? && !by_values && deps.none? { it[0] == ATOMIC }
-          next unless MemoLocations.keys(deps, location[1], @ir.repeats) <= MAX_KEYS_OF_LOCATION
+          entered = [] #: Array[usize]
+          numbers_of(intersection(values, called)).each { entered << it if open?(i, it) }
+          next if num_values + entered.size > MAX_GROUPS_OF_LOCATION
 
-          deps.concat(groups.map { [GROUP, it, 0] })
-          deps.concat(entered.map { [GROUP_ENTERED, it, 0] })
-          deps.concat(nearest)
+          numbers_of(minus(intersection(compared[i], forward), values)).each { deps << [GROUP_EMPTY, it, 2] }
+          numbers_of(minus(tested[i], values)).each { deps << [GROUP_SET, it, 2] }
+          count_left(deps, head) if look.nil? && num_values.zero? && deps.none? { |kind, _, _| kind == ATOMIC }
+          next unless MemoLocations.keys(deps, look, @ir.repeats) <= MAX_KEYS_OF_LOCATION
+
+          groups.each { deps << [GROUP, it, 0] }
+          entered.each { deps << [GROUP_ENTERED, it, 0] }
+          deps << [NEAREST_END, nearest, 0] unless nearest.nil?
           result[i] = location
         end
+        result
       end
 
       # Whether a memo location of `locations` is in a lookbehind, where the
       # matching may reach it before the position where it began.
+      #
+      #: (Hash[usize, location] locations) -> bool
       def backward?(locations)
-        locations.each_key.any? do |i|
+        locations.each_key do |i|
           region = start_region(i)
-          found = false
-          while region && !found
-            r = @ir.regions[region]
-            found = r.kind.is_a?(IR::LookaroundRegion) && @ir.looks[r.kind.look][2]
-            region = r.parent
+          while region
+            kind = @ir.regions[region].kind
+            return true if kind.is_a?(IR::LookaroundRegion) && @ir.looks[kind.look][2]
+
+            region = @ir.regions[region].parent
           end
-          found
         end
+        false
       end
 
       private
 
-      # The blocks that the matching goes to from a terminator, each once for
-      # each way it may take there that the keys of the block do not tell
+      # The blocks of `places` (see there).
+      #
+      #: () -> Hash[usize, bool]
+      def find_places
+        incoming = Array.new(@ir.blocks.size, 0) #: Array[usize]
+        @ir.blocks.each_with_index { |block, i| add_ways_out(block.term, @successors[i], incoming) }
+        sure = Array.new(@ir.blocks.size, :unknown) #: Array[sureness]
+        places = {} #: Hash[usize, bool]
+        @ir.blocks.each_with_index do |block, i|
+          next unless incoming[i] >= 2 && !sure_to_match?(i, sure) && !fixed_head?(block.term)
+
+          places[@ir.through(i)] = true
+        end
+        places
+      end
+
+      # Counts the ways to the blocks that the matching goes to from a
+      # terminator (whose blocks are `successors`) in `incoming`, each once
+      # for each way it may take there that the keys of the block do not tell
       # apart: the block after a call also from the return, the exit of a
       # repetition twice from its head if it has an upper bound above its
       # lower one (the head goes to it with each number between them), and
       # from the end of an iteration only if the repetition checks its
       # iterations for emptiness.
-      def ways_out(term)
+      #
+      #: (IR::term? term, Array[usize] successors, Array[usize] incoming) -> void
+      def add_ways_out(term, successors, incoming)
         case term
         when IR::Repeat
           min, max, = @ir.repeats[term.repeat]
-          max && max > min ? [term.body, term.exit, term.exit] : [term.body, term.exit]
-        when IR::RepeatEnd then @ir.repeats[term.repeat][2] ? [term.head, term.exit] : [term.head]
-        when IR::Call then [*@ir.successors(term), term.after]
-        else @ir.successors(term)
+          incoming[term.body] += 1
+          incoming[term.exit] += 1
+          incoming[term.exit] += 1 if !max.nil? && max > min
+        when IR::RepeatEnd
+          incoming[term.head] += 1
+          incoming[term.exit] += 1 if @ir.repeats[term.repeat][2]
+        else
+          successors.each { incoming[it] += 1 }
+          incoming[term.after] += 1 if term.is_a?(IR::Call)
         end
       end
 
       # Whether a terminator is the head of a repetition whose bounds are the
       # same, which never visits the memo table.
+      #
+      #: (IR::term? term) -> bool
       def fixed_head?(term)
-        term.is_a?(IR::Repeat) && @ir.repeats[term.repeat][0] == @ir.repeats[term.repeat][1]
+        return false unless term.is_a?(IR::Repeat)
+
+        min, max, = @ir.repeats[term.repeat]
+        !max.nil? && max == min
       end
 
       # Whether the matching from the block `i` cannot fail: its operations
       # never fail, and it goes to the match without a choice (`sure` holds
-      # the blocks known).
+      # the blocks known). The blocks that only go to another on the way
+      # there, up to the match or a block known, are known with it.
+      #
+      #: (usize i, Array[sureness] sure) -> bool
       def sure_to_match?(i, sure)
-        return sure[i] if sure.key?(i)
+        path = [] #: Array[usize]
+        block = i
+        while sure[block] == :unknown
+          # A loop of the blocks that only go to another does not match.
+          sure[block] = :unsure
+          path << block
+          break unless @ir.blocks[block].ops.all? { sure_op?(it) }
 
-        # A loop of the blocks that only go to another does not match.
-        sure[i] = false
-        block = @ir.blocks[i]
-        term = block.term
-        sure[i] = block.ops.all? { SURE_OPS.include?(it.class) } &&
-                  (term.is_a?(IR::Match) || (term.is_a?(IR::Goto) && sure_to_match?(term.block, sure)))
+          term = @ir.blocks[block].term
+          sure[block] = :sure if term.is_a?(IR::Match)
+          break unless term.is_a?(IR::Goto)
+
+          block = term.block
+        end
+        found = sure[block] == :sure
+        path.each { sure[it] = found ? :sure : :unsure }
+        found
+      end
+
+      # Whether an operation never fails.
+      #
+      #: (IR::op op) -> bool
+      def sure_op?(op)
+        case op
+        when IR::CaptureBegin, IR::CaptureEnd, IR::CaptureEndBack, IR::Keep, IR::AtomicBegin, IR::AtomicEnd,
+             IR::RepeatInit, IR::LookBegin, IR::LookEnd
+          true
+        else false
+        end
       end
 
       # Whether the block `i` is in the shortest match of an absence operator
       # (in X, or the loop that reads X from each position in turn), around it
       # or in a lookaround or another structure in it.
+      #
+      #: (usize i) -> bool
       def in_shortest_match?(i)
         region = start_region(i)
-        region = @ir.regions[region].parent while region && !@ir.regions[region].kind.is_a?(IR::ShortestMatchRegion)
-        !region.nil?
+        while region
+          return true if @ir.regions[region].kind.is_a?(IR::ShortestMatchRegion)
+
+          region = @ir.regions[region].parent
+        end
+        false
       end
 
       # The region where the block `i` begins: that of its terminator, before
       # the operations that leave or enter an atomic group or a positive
       # lookaround (a group adds no dependencies, and its region is not
       # followed).
+      #
+      #: (usize i) -> usize?
       def start_region(i)
-        block = @ir.blocks[i]
-        block.ops.reverse_each.reduce(block.region) do |region, op|
+        ops = @ir.blocks[i].ops
+        region = @ir.blocks[i].region
+        ops.size.times do |k|
+          op = ops[ops.size - 1 - k]
           case op
-          when IR::AtomicEnd then @atomic_regions.fetch(op.atomic)
-          when IR::LookEnd then @look_regions.fetch(op.look)
-          when IR::AtomicBegin then @ir.regions[@atomic_regions.fetch(op.atomic)].parent
-          when IR::LookBegin then @ir.regions[@look_regions.fetch(op.look)].parent
-          else region
+          when IR::AtomicEnd then region = @atomic_regions[op.atomic]
+          when IR::LookEnd then region = @look_regions[op.look]
+          when IR::AtomicBegin then region = @ir.regions[@atomic_regions[op.atomic]].parent
+          when IR::LookBegin then region = @ir.regions[@look_regions[op.look]].parent
           end
         end
+        region
       end
 
       # Whether the matching reads the groups at a depth of the calls: a back
       # reference or a condition with a level.
+      #
+      #: () -> bool
       def reads_levels?
-        @ir.blocks.any? do |block|
-          block.ops.any? { LEVEL_BACK_REFS.include?(it.class) } || block.term.is_a?(IR::IfSetLevel)
+        @ir.blocks.each do |block|
+          return true if block.term.is_a?(IR::IfSetLevel)
+
+          block.ops.each do |op|
+            case op
+            when IR::BackRefLevel, IR::BackRefLevelBack, IR::BackRefLevelFold, IR::BackRefLevelFoldBack then return true
+            end
+          end
         end
+        false
       end
 
-      # The groups whose values the matching from each block may read, as the
-      # bits of an integer: those of the back references of the blocks it may
-      # go to.
+      # The groups whose values the matching from each block may read: those
+      # of the back references of the blocks it may go to.
+      #
+      #: () -> Array[Array[group_word]]
       def groups_read
-        reach(@ir.blocks.map do |block|
-          block.ops.reduce(0) do |acc, op|
-            BACK_REFS.include?(op.class) ? @ir.group_lists[op.groups].reduce(acc) { |a, n| a | (1 << n) } : acc
+        own = [] #: Array[Array[group_word]]
+        @ir.blocks.each do |block|
+          groups = no_groups
+          block.ops.each do |op|
+            case op
+            when IR::BackRef, IR::BackRefBack, IR::BackRefFold, IR::BackRefFoldBack
+              @ir.group_lists[op.groups].each { add_group(groups, it) }
+            end
           end
-        end)
+          own << groups
+        end
+        reach(own)
       end
 
       # The groups that the matching from each block may test whether they are
-      # set, as the bits of an integer: those of the conditions (without a
-      # level) of the blocks it may go to.
+      # set: those of the conditions (without a level) of the blocks it may go
+      # to.
+      #
+      #: () -> Array[Array[group_word]]
       def groups_tested
-        reach(@ir.blocks.map { it.term.is_a?(IR::IfSet) ? 1 << it.term.group : 0 })
+        own = [] #: Array[Array[group_word]]
+        @ir.blocks.each do |block|
+          groups = no_groups
+          term = block.term
+          add_group(groups, term.group) if term.is_a?(IR::IfSet)
+          own << groups
+        end
+        reach(own)
       end
 
       # The groups that the checks of the empty iterations after each block may
-      # compare, as the bits of an integer: those that an iteration may set, of
-      # each repetition that checks its iterations for emptiness and may set a
-      # group, whose end the matching from the block may reach.
+      # compare: those that an iteration may set, of each repetition that
+      # checks its iterations for emptiness and may set a group, whose end the
+      # matching from the block may reach.
+      #
+      #: () -> Array[Array[group_word]]
       def groups_compared
-        sets = {}
+        sets = [] #: Array[Array[group_word]]
+        @ir.repeats.size.times { sets << no_groups }
         @ir.blocks.each do |block|
           term = block.term
           next unless term.is_a?(IR::Repeat) && checks_with_groups?(term.repeat)
 
           sets[term.repeat] = groups_set_from(term.body, term.repeat)
         end
-        reach(@ir.blocks.map { it.term.is_a?(IR::RepeatEnd) ? sets.fetch(it.term.repeat, 0) : 0 })
+        own = [] #: Array[Array[group_word]]
+        @ir.blocks.each do |block|
+          term = block.term
+          own << (term.is_a?(IR::RepeatEnd) ? sets[term.repeat] : no_groups)
+        end
+        reach(own)
       end
 
       # Whether the check of an empty iteration of the repetition `k` may
       # compare groups: it checks its iterations for emptiness, may set a
       # group, and has an upper bound above the lower one (with the same
       # bounds, each iteration ends under the lower bound, unchecked).
+      #
+      #: (usize k) -> bool
       def checks_with_groups?(k)
         min, max, checks_empty = @ir.repeats[k]
-        checks_empty && @ir.repeat_sets_groups[k] && min != max
+        checks_empty && @ir.repeat_sets_groups[k] && (max.nil? || max != min)
       end
 
       # The groups that the matching from the block `body` may set before the
       # end of an iteration of the repetition `k` (in the subroutines that it
-      # calls too), as the bits of an integer: not in the negative
-      # lookarounds, after which the groups are as before them.
+      # calls too): not in the negative lookarounds, after which the groups
+      # are as before them.
+      #
+      #: (usize body, usize k) -> Array[group_word]
       def groups_set_from(body, k)
-        seen = { body => true }
-        pending = [body]
-        bits = 0
+        seen = Set.new #: Set[usize]
+        seen << body
+        pending = [body] #: Array[usize]
+        groups = no_groups
         until pending.empty?
-          block = @ir.blocks[pending.pop]
-          block.ops.each { bits |= 1 << it.group if CAPTURES.include?(it.class) }
-          term = block.term
+          i = pending.pop
+          @ir.blocks[i].ops.each do |op|
+            case op
+            when IR::CaptureBegin, IR::CaptureEnd, IR::CaptureEndBack then add_group(groups, op.group)
+            end
+          end
+          term = @ir.blocks[i].term
           next if term.is_a?(IR::RepeatEnd) && term.repeat == k
 
-          successors = term.is_a?(IR::NegLook) ? [term.after] : @ir.successors(term)
+          successors = term.is_a?(IR::NegLook) ? [term.after] : @successors[i] #: Array[usize]
           successors.each do |s|
-            pending << s unless seen[s]
-            seen[s] = true
+            pending << s unless seen.include?(s)
+            seen << s
           end
         end
-        bits
+        groups
       end
 
-      # The groups set only out of the lookarounds and the subroutines, as the
-      # bits of an integer: where the matching moves forward, in the frame of
-      # the depth 0.
+      # The groups set only out of the lookarounds and the subroutines: where
+      # the matching moves forward, in the frame of the depth 0.
+      #
+      #: () -> Array[group_word]
       def groups_set_forward
-        @ir.regions.reduce((1 << (@ir.num_captures + 1)) - 1) do |bits, region|
-          next bits unless region.kind.is_a?(IR::CaptureRegion)
+        groups = no_groups
+        (@ir.num_captures + 1).times { add_group(groups, it) }
+        @ir.regions.each do |region|
+          kind = region.kind
+          next unless kind.is_a?(IR::CaptureRegion)
 
           outer = region.parent
-          outer = @ir.regions[outer].parent while outer && ![IR::LookaroundRegion, IR::SubroutineRegion].include?(@ir.regions[outer].kind.class)
-          outer ? bits & ~(1 << region.kind.group) : bits
+          outer = @ir.regions[outer].parent while outer && !look_or_subroutine?(@ir.regions[outer].kind)
+          delete_group(groups, kind.group) if outer
         end
+        groups
       end
 
-      # The groups that a call may set, as the bits of an integer: those in
-      # the subroutines.
+      # The groups that a call may set: those in the subroutines.
+      #
+      #: () -> Array[group_word]
       def groups_set_in_subroutines
-        @ir.regions.reduce(0) do |bits, region|
-          next bits unless region.kind.is_a?(IR::CaptureRegion)
+        groups = no_groups
+        @ir.regions.each do |region|
+          kind = region.kind
+          next unless kind.is_a?(IR::CaptureRegion)
 
           outer = region.parent
           outer = @ir.regions[outer].parent while outer && !@ir.regions[outer].kind.is_a?(IR::SubroutineRegion)
-          outer ? bits | (1 << region.kind.group) : bits
+          add_group(groups, kind.group) if outer
         end
+        groups
       end
 
-      # The groups entered and not left at the beginning of the block `i`, at
-      # the depth of the calls where the matching is there, whose ends the
-      # matching from it may reach (in its lookaround, if any), as the bits of
-      # an integer: those around the block, but those that it enters, and
-      # those that it leaves.
-      def groups_open(i)
-        bits = 0
+      #: (IR::region_kind kind) -> bool
+      def look_or_subroutine?(kind) = kind.is_a?(IR::LookaroundRegion) || kind.is_a?(IR::SubroutineRegion)
+
+      # Whether the group `n` is entered and not left at the beginning of the
+      # block `i`, at the depth of the calls where the matching is there, and
+      # the matching from it may reach its end (in its lookaround, if any):
+      # it is around the block, but the block enters it, or it leaves it (by
+      # the first operation of the group in the block).
+      #
+      #: (usize i, usize n) -> bool
+      def open?(i, n)
+        @ir.blocks[i].ops.each do |op|
+          case op
+          when IR::CaptureBegin then return false if op.group == n
+          when IR::CaptureEnd, IR::CaptureEndBack then return true if op.group == n
+          end
+        end
         region = start_region(i)
-        while region && ![IR::LookaroundRegion, IR::SubroutineRegion].include?(@ir.regions[region].kind.class)
+        while region && !look_or_subroutine?(@ir.regions[region].kind)
           kind = @ir.regions[region].kind
-          bits |= 1 << kind.group if kind.is_a?(IR::CaptureRegion)
+          return true if kind.is_a?(IR::CaptureRegion) && kind.group == n
+
           region = @ir.regions[region].parent
         end
-        first = {}
-        @ir.blocks[i].ops.each { first[it.group] ||= it if CAPTURES.include?(it.class) }
-        first.reduce(bits) { |acc, (n, op)| op.is_a?(IR::CaptureBegin) ? acc & ~(1 << n) : acc | (1 << n) }
+        false
       end
 
-      # The groups that the matching from each block may read, as the bits of
-      # an integer, by those that the blocks read themselves (`own`): those of
-      # the blocks it may go to (the least fixed point).
+      # The groups that the matching from each block may read, by those that
+      # the blocks read themselves (`own`): those of the blocks it may go to
+      # (the least fixed point).
+      #
+      #: (Array[Array[group_word]] own) -> Array[Array[group_word]]
       def reach(own)
-        reads = own.dup
+        reads = [] #: Array[Array[group_word]]
+        own.each { reads << it.dup } # rubocop:disable Style/MapIntoArray
         loop do
           changed = false
-          @ir.blocks.each_with_index.reverse_each do |block, i|
-            bits = @ir.successors(block.term).reduce(own[i]) { |acc, s| acc | reads[s] }
-            next if bits == reads[i]
-
-            reads[i] = bits
-            changed = true
+          @ir.blocks.size.times do |k|
+            i = @ir.blocks.size - 1 - k
+            @successors[i].each { changed = true if merge_groups(reads[i], reads[it]) }
           end
           break unless changed
         end
@@ -541,34 +706,42 @@ module Naraku
       # The dependencies of a location in `region`, the head of the
       # repetition `head` (or `nil`), its lookaround and whether its record
       # has the groups set, or `nil` if it is not memoized.
+      #
+      #: (usize? region, usize? head) -> location?
       def location_of(region, head)
-        deps = []
-        atomics = []
+        deps = [] #: Array[dep]
+        # The atomic groups around the location, from the innermost.
+        atomics = [] #: Array[usize]
         if head
-          deps << count_dep(head, head: true)
+          add_count_dep(deps, head, true)
           deps << [EMPTY_SKIP, head, 1] if @ir.repeats[head][2] && @ir.repeat_sets_groups[head]
         end
         while region
-          r = @ir.regions[region]
-          case (kind = r.kind)
-          when *UNMEMOIZED then return nil
+          kind = @ir.regions[region].kind
+          case kind
+          when IR::SubroutineRegion then return nil
           when IR::LookaroundRegion
             positive, sets_groups, = @ir.looks[kind.look]
-            return [deps.compact + atomics, kind.look, positive && sets_groups]
-          when IR::AtomicRegion then atomics.unshift([ATOMIC, kind.atomic, 0])
+            add_atomic_deps(deps, atomics)
+            return [deps, kind.look, positive && sets_groups]
+          when IR::AtomicRegion then atomics << kind.atomic
           when IR::RepeatRegion
             k = kind.repeat
-            deps << count_dep(k)
+            add_count_dep(deps, k, false)
             deps << [@ir.repeat_sets_groups[k] ? EMPTY_SKIP : EMPTY, k, 1] if @ir.repeats[k][2]
           end
-          region = r.parent
+          region = @ir.regions[region].parent
         end
-        [deps.compact + atomics, nil, false]
+        add_atomic_deps(deps, atomics)
+        [deps, nil, false]
       end
 
-      # The numbers of the bits of `bits`.
-      def numbers_of(bits)
-        (0...bits.bit_length).select { bits[it] == 1 }
+      # Adds the dependencies on the atomic groups `atomics` (from the
+      # innermost) to `deps`, from the outermost.
+      #
+      #: (Array[dep] deps, Array[usize] atomics) -> void
+      def add_atomic_deps(deps, atomics)
+        atomics.size.times { deps << [ATOMIC, atomics[atomics.size - 1 - it], 0] }
       end
 
       # Makes one dependency on the number of the iterations of a repetition
@@ -577,36 +750,119 @@ module Naraku
       # repetition `head` (or `nil`): the one that saves the most keys, if
       # any does. The dependency keeps the numbers under the lower bound
       # (`radix - 1` of them), but at the head, where there are none.
+      #
+      #: (Array[dep] deps, usize? head) -> void
       def count_left(deps, head)
-        best = nil
+        best = nil #: count_left?
         deps.each_with_index do |dep, i|
-          next unless dep[0] == COUNT
+          kind, k, radix = dep
+          next unless kind == COUNT
 
-          min, max, = @ir.repeats[dep[1]]
-          next unless max && max > min
+          min, max, = @ir.repeats[k]
+          next unless !max.nil? && max > min
 
-          kept = dep[1] == head ? 0 : min
+          kept = !head.nil? && k == head ? 0 : min #: u64
           keys = kept + (max - min).bit_length
-          next unless keys < dep[2] && (best.nil? || dep[2] * best[2] > deps[best[0]][2] * keys)
+          next unless keys < radix && (best.nil? || radix * best[2] > deps[best[0]][2] * keys)
 
           best = [i, kept, keys]
         end
-        return unless best
+        return if best.nil?
 
-        deps[best[0]] = [REMAINING, deps[best[0]][1], best[1] + 1]
+        index, kept, = best
+        deps[index] = [REMAINING, deps[index][1], kept + 1]
       end
 
-      # The dependency on the number of the iterations of the repetition `k`
-      # (at its head if `head`), or `nil` if the keys do not depend on it. In
-      # an iteration, or at the head before one, the number is below the
-      # upper bound. Without an upper bound, the numbers from the lower bound
-      # are one: at the head, the number is always one of them.
-      def count_dep(k, head: false)
+      # Adds the dependency on the number of the iterations of the repetition
+      # `k` (at its head if `head`) to `deps`, if the keys depend on it. In an
+      # iteration, or at the head before one, the number is below the upper
+      # bound. Without an upper bound, the numbers from the lower bound are
+      # one: at the head, the number is always one of them.
+      #
+      #: (Array[dep] deps, usize k, bool head) -> void
+      def add_count_dep(deps, k, head)
         min, max, = @ir.repeats[k]
-        return [COUNT, k, [max, 1].max] if max
-        return nil if min.zero? || head
+        if max
+          deps << [COUNT, k, [max, 1].max]
+        elsif !min.zero? && !head
+          deps << [COUNT, k, min + 1]
+        end
+      end
 
-        [COUNT, k, min + 1]
+      # ----------------------------------------------------------------------
+      # The sets of the groups: the group `n` is the bit `n % 64` of the word
+      # `n / 64`, of as many words as the largest group in the set needs (or
+      # more), as an Integer of Ruby has.
+      # ----------------------------------------------------------------------
+
+      # A set of no groups.
+      #
+      #: () -> Array[group_word]
+      def no_groups = []
+
+      #: (Array[group_word] groups, usize n) -> void
+      def add_group(groups, n)
+        groups << 0 while groups.size <= n / WORD_BITS
+        groups[n / WORD_BITS] |= 1 << (n % WORD_BITS)
+      end
+
+      #: (Array[group_word] groups, usize n) -> void
+      def delete_group(groups, n)
+        return if groups.size <= n / WORD_BITS
+
+        word = groups[n / WORD_BITS]
+        groups[n / WORD_BITS] = word ^ (word & (1 << (n % WORD_BITS)))
+      end
+
+      # Adds the groups of `other` to `groups`; whether it added one.
+      #
+      #: (Array[group_word] groups, Array[group_word] other) -> bool
+      def merge_groups(groups, other)
+        added = false
+        other.each_with_index do |word, k|
+          groups << 0 if k == groups.size
+          next if groups[k].allbits?(word)
+
+          groups[k] |= word
+          added = true
+        end
+        added
+      end
+
+      #: (Array[group_word] a, Array[group_word] b) -> Array[group_word]
+      def union(a, b)
+        groups = a.dup
+        merge_groups(groups, b)
+        groups
+      end
+
+      #: (Array[group_word] a, Array[group_word] b) -> Array[group_word]
+      def intersection(a, b)
+        groups = no_groups
+        [a.size, b.size].min.times { groups << (a[it] & b[it]) }
+        groups
+      end
+
+      # The groups of `a` not in `b`.
+      #
+      #: (Array[group_word] a, Array[group_word] b) -> Array[group_word]
+      def minus(a, b)
+        groups = a.dup
+        [a.size, b.size].min.times { groups[it] ^= a[it] & b[it] }
+        groups
+      end
+
+      # The numbers of the groups, from the least.
+      #
+      #: (Array[group_word] groups) -> Array[usize]
+      def numbers_of(groups)
+        numbers = [] #: Array[usize]
+        groups.each_with_index do |word, k|
+          next if word.zero?
+
+          WORD_BITS.times { numbers << ((k * WORD_BITS) + it) if word.anybits?(1 << it) }
+        end
+        numbers
       end
     end
   end

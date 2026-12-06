@@ -246,6 +246,7 @@ module Kikyo
     def array_functions(out)
       used = Hash.new { |h, k| h[k] = [] }
       min_max = []
+      bit_lengths = []
       flattened = []
       @functions.each do |function|
         IR.walk(function.body) do |ir|
@@ -256,6 +257,7 @@ module Kikyo
           # is with the functions of the keys (`CTables`), after it.
           when IR::Contains then used[ir.array.type] << :include if Types.scalar?(ir.array.type.elem)
           when IR::MinMax then min_max << [ir.op, ir.type]
+          when IR::BitLength then bit_lengths << ir.type
           when IR::Concat then used[ir.type] << :concat
           when IR::Slice then used[ir.type] << :slice
           when IR::SortedCopy then used[ir.type].push(:dup, :sort)
@@ -267,6 +269,7 @@ module Kikyo
         end
       end
       min_max.uniq.sort_by { |op, type| [type.name, op] }.each { |op, type| min_max_function(out, op, type) }
+      bit_lengths.uniq.sort_by(&:name).each { bit_length_function(out, it) }
       all_types.grep(Types::Array).each do |type|
         array_new(out, type)
         array_push(out, type)
@@ -515,6 +518,23 @@ module Kikyo
         end
         out.line('}')
         out.line('return false;')
+      end
+      out.line('}')
+    end
+
+    def bit_length_function(out, type)
+      out.line
+      out.doc(['The bits of `x` but its leading zeros (`x.bit_length`).'])
+      out.line("static inline #{type.c} #{bit_length_fn(type)}(#{type.c} x) {")
+      out.indented do
+        out.line("#{type.c} n = 0;")
+        out.line('while (x != 0) {')
+        out.indented do
+          out.line('n++;')
+          out.line('x >>= 1;')
+        end
+        out.line('}')
+        out.line('return n;')
       end
       out.line('}')
     end

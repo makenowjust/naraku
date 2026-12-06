@@ -107,7 +107,7 @@ module Kikyo
       when IR::Negate then negate_int(ir)
       when IR::BsearchIndex then bsearch_index(ir)
       when IR::Choice then choice(ir)
-      when IR::MinMax then Call.new(min_max_fn(ir.op, ir.type), [value(ir.left), value(ir.right)])
+      when IR::MinMax, IR::BitLength then int_function(ir)
       when IR::IntTest then int_test(ir)
       when IR::Contains then Call.new(array_fn(ir.array.type, :include), [value(ir.array), value(ir.value)])
       when IR::Compose then compose(ir)
@@ -529,6 +529,13 @@ module Kikyo
 
       @temps = temps
       lines
+    end
+
+    # `[a, b].max` (and `min`) and `x.bit_length`: the functions of the header.
+    def int_function(ir)
+      return Call.new(bit_length_fn(ir.type), [value(ir.operand)]) if ir.is_a?(IR::BitLength)
+
+      Call.new(min_max_fn(ir.op, ir.type), [value(ir.left), value(ir.right)])
     end
 
     def int_test(ir)

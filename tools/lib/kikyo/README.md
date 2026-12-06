@@ -524,10 +524,10 @@ takes no block.
 | `a, b = b, a` | a swap through a temporary |
 | `x, y = t` (a tuple; `_` for a field that is not read; `x, y, = t` for its first fields), `@x, @y = t` | `ink_T_t t = ...;` (named after the type), then `x = t.first;` (`self->x = t.first;`), ... |
 | `if`, `elsif`, `else`, `unless`, the modifiers | `if`, `else if`, `else` |
-| `case x when :a then ... else ... end` (an enum or an integer), `case x when Goto, Split then ...` (a union) | `switch` (on the tag of a union), or `if` and `else if` when an arm has a `break` of a loop |
+| `case x when :a then ... else ... end` (an enum, or an integer of literals and constants), `case x when Goto, Split then ...` (a union) | `switch` (on the tag of a union), or `if` and `else if` when an arm has a `break` of a loop |
 | `while`, `until`, `loop do ... end` | `while`, `for (;;)` |
 | `a.each { \|x\| }`, `a.each { \|first, last\| }` (a tuple), `a.each_with_index { \|x, i\| }`, `n.times { \|i\| }` | `for (size_t i = 0; i < a->len; i++)` with the element in a local |
-| `h.each { \|key, value\| }` (a Hash; `_` for one that is not read), `h.each_value { \|value\| }` | `for (size_t i = 0; i < h->len; i++)` with `h->entries[i].key` and `.value` in locals, in the order the entries were added |
+| `h.each { \|key, value\| }` (a Hash; `_` for one that is not read), `h.each_key { \|key\| }`, `h.each_value { \|value\| }` | `for (size_t i = 0; i < h->len; i++)` with `h->entries[i].key` and `.value` in locals, in the order the entries were added |
 | `next`, `break` (in a loop) | `continue;`, `break;` |
 | `return v`, the last expression of a method | `return v;` (or `*out_result = v; return NK_SUCCESS;`), and `nil` where an `if` or a `case` without `else` that ends a method of `T?` takes no branch |
 | `a << v`, `a.push(v)` | `ink_T_array_push` |
@@ -576,6 +576,7 @@ takes no block.
 | `a.bsearch_index { \|x\| c } \|\| v` | `ink_T_array_bsearch_index` (`ink_compiler_bsearch_index`), with `v` when it gives `a->len` |
 | `t[0]`, `t.first`, `t.last` (a tuple), `s.name` (a Struct) | `t.first`, `t.last`, `s.name` |
 | `x.odd?`, `x.even?`, `x.zero?`, `x.positive?` | `x % 2 != 0`, ... |
+| `x.bit_length` (an integer that is not negative, a difference asserted to be) | `ink_bit_length_u32(x)`, of the type of `x` (`u64` for a difference), a function of the header for each type |
 | `''` (where a String goes), `s.bytesize`, `s.empty?`, `s.getbyte(i)`, `s.b` (a String), `e.error_code` (`e` of a rescue) | `ink_u8_array_new`, `s->len`, `s->len == 0`, `s->items[i]`, `ink_u8_array_dup`, `e` |
 | `tree.nodes` (an attribute of an instance), `counter.above?(x)` (a method), `first_bytes[i]` (its method `[]`) | `tree->nodes`, `ink_sample_counter_above(counter, x)`, `ink_first_bytes_at(first_bytes, i)` |
 
@@ -644,7 +645,7 @@ have yet, and the modules and the C it depends on.
 | `lengths.rb` | translated | IR, the encoding (`min_len`, `max_len`, `unfold`, `fold`, `encode_with_status`) |
 | `automaton.rb` | translated | IR, Alphabet, the encoding (`next_char`, `fold`, `unfold`) |
 | `prefilter.rb` (756) | floats (`Math.log2`); sets of 256 bits; Strings, `pack` | Lengths, FirstBytes |
-| `memo_locations.rb` (384) | sets of bits of the groups as Integers; Hashes | IR |
+| `memo_locations.rb` | translated | IR |
 | `lowering.rb` (466) | `emit` of an operation with the values of its fields as the operands (`to_h.values`); `pack` | MemoLocations, FirstBytes, Prefilter, Automaton |
 | `tree_rewrites.rb` | translated | the tree, Nullable, CharSets, the encoding (`ascii_compatible?`, `next_char`) |
 | `builder.rb` (712) | most: lambdas, the tree, Strings | all |
@@ -709,18 +710,22 @@ The order, from the leaves, with what Kikyo needs for each batch:
    `flat_map` and `map`; `next_char` of the encoding, at an offset; and the
    chains of `&&` and `||` broken over lines, as clang-format breaks them).
 6. Prefilter: floats (`f64`, `Math.log2`).
-7. MemoLocations and the memo of Lowering, last (after the work on them that
-   runs now): the sets of bits of the groups, and the bound of
-   `MemoLocations.keys` below.
-8. Builder and the rest of Lowering: lambdas made methods.
+7. MemoLocations (done: the sets of the groups as arrays of words of 64
+   bits, a set of bits of a fixed width, of as many words as the largest
+   group in them needs, as the Integers of Ruby were; the blocks that each
+   block goes to computed once; whether a group was entered at a location
+   read for each group whose value its keys depend on, not as a set of all
+   the groups; `bit_length` of an integer, `each_key` of a Hash, and the
+   constants of the integers as the values of a `case`; and the bound of
+   `MemoLocations.keys` below).
+8. Builder and Lowering (with its memo): lambdas made methods.
 
 `MemoLocations.keys` multiplies the numbers of the iterations of the counted
-repetitions, which Ruby computes as bignums and C would overflow in 64 bits
-(an assertion is not enough: a pattern reaches it). When it is translated, the
-Ruby stops multiplying once the product passes `MAX_KEYS_OF_LOCATION` (it
-returns a number above it), as a location with more keys is not memoized:
-`memo_locations.rb` compares it with that limit, and `lowering.rb` sees only
-the locations within it.
+repetitions, which Ruby computed as bignums and C would overflow in 64 bits
+(an assertion is not enough: a pattern reaches it). It stops multiplying once
+the product passes `MAX_KEYS_OF_LOCATION` (it returns a number above it), as
+a location with more keys is not memoized: `memo_locations.rb` compares it
+with that limit, and `lowering.rb` sees only the locations within it.
 
 The decisions for the next batches:
 

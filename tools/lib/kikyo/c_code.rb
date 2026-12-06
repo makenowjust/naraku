@@ -74,6 +74,7 @@ module Kikyo
     def array_fn(type, name) = "#{type.c.delete_suffix('_t')}_#{name}"
     def bits_fn(type, name) = "#{type.stem}_#{name}"
     def min_max_fn(op, type) = "ink_#{op}_#{type.name}"
+    def bit_length_fn(type) = "ink_bit_length_#{type.name}"
 
     # Writes the statement of a call of `name` with the arguments `args` (the
     # texts of C), after `prefix`, broken over lines if it does not fit.

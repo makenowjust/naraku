@@ -107,6 +107,8 @@ module Kikyo
     Compose = Data.define(:type, :values, :node)
     # `[a, b].max`, `[a, b].min`.
     MinMax = Data.define(:op, :left, :right, :type, :range, :node)
+    # `x.bit_length` of an integer that is not negative, of its type.
+    BitLength = Data.define(:operand, :type, :range, :node)
     # `odd?`, `even?`, `zero?`, `positive?` of an integer.
     IntTest = Data.define(:test, :operand, :node) do
       def type = Types::BOOL

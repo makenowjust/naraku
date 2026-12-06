@@ -942,6 +942,30 @@ class KikyoTest < Minitest::Test
     assert_includes c, "    default:\n      *out_result = NULL;\n      return NK_SUCCESS;\n"
   end
 
+  def test_bit_lengths_keys_of_hashes_and_constants_of_a_case
+    header, c = translate(<<~RUBY, prelude: "LOW = 1 #: u32\nHIGH = 2 #: u32\n")
+      #: (Hash[u32, u32] counts, u32 min, u32 max) -> u64
+      def bits(counts, min, max)
+        total = (max - min).bit_length #: u64
+        counts.each_key do |kind|
+          case kind
+          when LOW, HIGH then total += kind.bit_length
+          end
+        end
+        total
+      end
+    RUBY
+    # The bits of a difference, asserted not to be negative, are those of a
+    # u64; those of a u32 are a u32.
+    assert_includes c, "  INK_ASSERT((int64_t)max - min >= 0);\n  " \
+                       "uint64_t total = ink_bit_length_u64((uint64_t)((int64_t)max - min));\n"
+    assert_includes header, "static inline uint32_t ink_bit_length_u32(uint32_t x) {\n"
+    # each_key reads the keys of the entries.
+    assert_includes c, "  for (size_t i = 0; i < counts->len; i++) {\n    uint32_t kind = counts->entries[i].key;\n"
+    # The constants of an integer are the values of the arms of a case.
+    assert_includes c, "      case INK_SAMPLE_LOW:\n      case INK_SAMPLE_HIGH:\n"
+  end
+
   def test_a_condition_too_long_for_its_line
     _, c = translate(<<~RUBY)
       #: (Array[code_range] ranges_of_the_first_set, Array[code_range] ranges_of_the_second_set) -> u32

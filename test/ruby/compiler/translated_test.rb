@@ -14,10 +14,10 @@ require_relative '../../../rakelib/translated_files'
 # the calls that the compiler makes), the parts of their class sets, the
 # nodes of the trees of the patterns that may match the empty string, the
 # calls in them to expand and the first of a recursion at the same position,
-# their rewrites,
-# the IRs of the patterns (by the calls of their
-# methods that the compiler makes), the alphabets of their automata, the first
-# bytes of their blocks, the lengths of their paths, and their automata.
+# their rewrites, the IRs of the patterns (by the calls of their methods that
+# the compiler makes), the alphabets of their automata, the first bytes of
+# their blocks, the lengths of their paths, their automata, and their memo
+# locations.
 #
 # The C checks its assertions (the extension of the tests is built with them),
 # and the Ruby checks the same and more (tools/lib/kikyo/ruby_checks.rb) while
@@ -44,6 +44,7 @@ class TranslatedCompilerTest < Minitest::Test
   FirstBytes = Naraku::Compiler::FirstBytes
   Lengths = Naraku::Compiler::Lengths
   Automaton = Naraku::Compiler::Automaton
+  MemoLocations = Naraku::Compiler::MemoLocations
   C = Naraku::CompilerC
   MAX_CODE = CodeRanges::MAX_CODE
   # The kinds of the operations of two sets or more.
@@ -224,6 +225,16 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
   Automaton.singleton_class.prepend(AutomatonRecorder)
+
+  # The IRs (by their calls) of the `MemoLocations` that the compiler makes,
+  # while `record_memo_locations` runs.
+  module MemoLocationsRecorder
+    def new(ir)
+      Thread.current[:naraku_memo_locations]&.<<(Marshal.load(Marshal.dump(ir.recorded_calls || [])))
+      super
+    end
+  end
+  MemoLocations.singleton_class.prepend(MemoLocationsRecorder)
 
   # The methods of an IR that return nothing (whose values in Ruby are those
   # of their last expressions).
@@ -620,6 +631,69 @@ class TranslatedCompilerTest < Minitest::Test
                [:terminate, 1, IR::Match.new]]
       assert_equal [nil, false, nil], check_automaton(calls, [], enc, 100)[0, 3]
     end
+  end
+
+  # The atoms and the quantifiers of the random patterns of the memo
+  # locations.
+  MEMO_ATOMS = ['a', 'b', '.', '(?:)', '\K', '$'].freeze
+  MEMO_QUANTIFIERS = ['*', '+', '?', '{2}', '{1,3}', '{0,2}', '{2,}', '*?', '{1,3}?', '*+', '{0,1000}'].freeze
+
+  # The memo locations of the IRs of the patterns of the test cases of the
+  # specification, and of random patterns of the constructions that they
+  # read (alternations, repetitions, back references, conditions,
+  # lookarounds, atomic groups, absence operators and calls), half of them
+  # after more than 64 groups.
+  def test_memo_locations
+    random = Random.new(20_261_214)
+    # Groups in a subroutine whose values the keys depend on, and where they
+    # were entered, also after 70 groups; and a group that a condition tests
+    # after 69.
+    fixed = ['\\A(?:a|ab?)(b+\\g<1>?c|d)\\1', '\\A(?:a|ab?)(?=(b+\\g<1>?c|d)\\1)',
+             "#{'()' * 70}\\A(?:a|ab?)(b+\\g<71>?c|d)\\71", "#{'()' * 69}\\A(a)?(?:b|bc)(?(70)d|e)"]
+    sources = fixed + Array.new(400) { random_memo_pattern(random) }
+    calls = record_memo_locations do
+      SpecCases.all.flat_map(&:asserts).each { compile(it) }
+      sources.each { compile_source(it) }
+    end
+    refute_empty calls
+    results = calls.map { check_memo_locations(it) }
+    locations = results.flat_map { it[1] }
+    assert(results.any? { it[2] })
+    assert(locations.any? { |_, _, look, _, _| look })
+    assert(locations.any? { |_, _, _, captures, _| captures })
+    deps = locations.flat_map { it[1] }
+    assert_equal (0..9).to_a, deps.map(&:first).uniq.sort
+    assert(deps.any? { |kind, index, _| kind == MemoLocations::GROUP && index >= 64 })
+    assert(deps.any? { |kind, index, _| kind == MemoLocations::GROUP_SET && index >= 64 })
+    assert(deps.any? { |kind, index, _| kind == MemoLocations::GROUP_ENTERED && index >= 64 })
+  end
+
+  # The keys of random locations, of the dependencies of each kind, with
+  # large radices: up to the most keys of a location, the product of their
+  # keys; above it, a number above it, where the product stops (such a
+  # location is not memoized).
+  def test_memo_keys
+    random = Random.new(20_261_215)
+    max_keys = MemoLocations::MAX_KEYS_OF_LOCATION
+    within = Hash.new(0)
+    2000.times do
+      repeats = Array.new(random.rand(1..4)) do
+        min = random.rand(0..5)
+        [min, random.rand(3).zero? ? nil : min + random.rand(1..70_000), random.rand(2).zero?]
+      end
+      deps = Array.new(random.rand(0..8)) { random_memo_dep(random, repeats) }
+      remaining = deps.index { it[0] == MemoLocations::REMAINING }
+      deps = deps.each_with_index.reject { |dep, i| dep[0] == MemoLocations::REMAINING && i != remaining }.map(&:first)
+      look = random.rand(2).zero? ? nil : random.rand(0..3)
+      keys = MemoLocations.keys(deps, look, repeats)
+      message = [deps, look, repeats].inspect
+      assert_equal keys, C.memo_keys(deps, look, repeats), message
+      exact = exact_memo_keys(deps, look, repeats)
+      exact <= max_keys ? assert_equal(exact, keys, message) : assert_operator(keys, :>, max_keys, message)
+      within[exact <= max_keys] += 1
+    end
+    assert_operator within[true], :>, 100
+    assert_operator within[false], :>, 100
   end
 
   # A terminator is set once.
@@ -1071,6 +1145,90 @@ class TranslatedCompilerTest < Minitest::Test
 
   # The calls of the IRs of the `Automaton` that the compiler makes while the
   # block runs, their encodings and their limits.
+  # Compares `MemoLocations` of the IR of the calls with that of the C
+  # (`C.memo_locations`), and returns it.
+  def check_memo_locations(calls)
+    ir = IR.new
+    calls.each { |name, *args| ir.public_send(name, *args) }
+    memo = MemoLocations.new(ir)
+    locations = memo.locations
+    expected = [memo.places.keys,
+                locations.map do |block, (deps, look, captures)|
+                  [block, deps, look, captures, MemoLocations.keys(deps, look, ir.repeats)]
+                end,
+                memo.backward?(locations)]
+    assert_equal expected, C.memo_locations(calls), calls.inspect[0, 2000]
+    expected
+  end
+
+  # The calls of the IRs of the `MemoLocations` that the compiler makes while
+  # the block runs.
+  def record_memo_locations
+    Thread.current[:naraku_irs] = []
+    Thread.current[:naraku_memo_locations] = []
+    yield
+    Thread.current[:naraku_memo_locations]
+  ensure
+    Thread.current[:naraku_irs] = nil
+    Thread.current[:naraku_memo_locations] = nil
+  end
+
+  # A random pattern of the constructions that `MemoLocations` reads, after
+  # more than 64 groups or none.
+  def random_memo_pattern(random)
+    before = random.rand(2).zero? ? random.rand(64..80) : 0
+    ('()' * before) + random_memo_part(random, 4, before + 3)
+  end
+
+  def random_memo_part(random, depth, groups)
+    if depth.zero? || random.rand(4).zero?
+      return random.rand(6).zero? ? "\\#{random.rand(1..groups)}" : MEMO_ATOMS.sample(random:)
+    end
+
+    part = -> { random_memo_part(random, depth - 1, groups) }
+    case random.rand(12)
+    when 0, 1 then "#{part.call}|#{part.call}"
+    when 2 then "(#{part.call})"
+    when 3 then "(?#{%w[= ! <= <!].sample(random:)}#{part.call})"
+    when 4 then "(?>#{part.call})"
+    when 5 then "(?~#{part.call})"
+    when 6 then "(?(#{random.rand(1..groups)})#{part.call}|#{part.call})"
+    when 7 then "(?<r#{depth}>#{part.call}\\g<r#{depth}>?)"
+    when 8, 9 then "(?:#{part.call})#{MEMO_QUANTIFIERS.sample(random:)}"
+    when 10 then "(#{part.call})#{MEMO_QUANTIFIERS.sample(random:)}"
+    else "#{part.call}#{part.call}"
+    end
+  end
+
+  # A random dependency on one of the repetitions `repeats` (each with a
+  # lower bound, and an upper one or none), of any kind: those of the
+  # iterations left are on a repetition with an upper bound.
+  def random_memo_dep(random, repeats)
+    k = random.rand(repeats.size)
+    case (kind = random.rand(0..9))
+    when MemoLocations::COUNT then [kind, k, random.rand(2).zero? ? random.rand(1..9) : random.rand(1..0xFFFF_FFFF)]
+    when MemoLocations::GROUP_EMPTY, MemoLocations::GROUP_SET then [kind, random.rand(0..200), 2]
+    when MemoLocations::REMAINING
+      return [MemoLocations::EMPTY, k, 1] if repeats[k][1].nil?
+
+      [kind, k, random.rand(2).zero? ? 1 : repeats[k][0] + 1]
+    when MemoLocations::EMPTY, MemoLocations::EMPTY_SKIP then [kind, k, 1]
+    else [kind, random.rand(0..200), 0]
+    end
+  end
+
+  # The product of the keys of the dependencies of a location, exact.
+  def exact_memo_keys(deps, look, repeats)
+    empty = deps.count { it[0] == MemoLocations::EMPTY }
+    words = (deps.count { it[0] == MemoLocations::ATOMIC } + (look ? 2 : 1)).bit_length
+    if (remaining = deps.find { it[0] == MemoLocations::REMAINING })
+      min, max, = repeats[remaining[1]]
+      words = remaining[2] - 1 + (max - min).bit_length
+    end
+    radix_kinds = [MemoLocations::COUNT, MemoLocations::GROUP_EMPTY, MemoLocations::GROUP_SET]
+    deps.select { radix_kinds.include?(it[0]) }.reduce((empty + 1) * words) { |n, (_, _, radix)| n * radix }
+  end
+
   def record_automata
     Thread.current[:naraku_irs] = []
     Thread.current[:naraku_automata] = []

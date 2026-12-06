@@ -428,7 +428,10 @@ module Kikyo
 
         values = when_node.conditions.map { value(it, subject.type) }
         values.each do |v|
-          key = v.respond_to?(:symbol) ? v.symbol : v.value
+          key = if v.respond_to?(:symbol) then v.symbol
+                elsif v.is_a?(IR::ConstRef) then v.const.value
+                else v.value
+                end
           raise error(when_node, "#{key} is in two arms") if seen.include?(key)
 
           seen << key
@@ -563,7 +566,7 @@ module Kikyo
         raise error(node, 'loop takes no arguments') if node.receiver || node.arguments
 
         IR::Loop.new(in_block(block) { |_| body(block.body) }, node)
-      when :each, :each_with_index, :each_value then each_loop(node, block)
+      when :each, :each_with_index, :each_key, :each_value then each_loop(node, block)
       when :times
         count = value(node.receiver, Types::USIZE)
         in_block(block) do |params|
@@ -579,7 +582,7 @@ module Kikyo
     def each_loop(node, block)
       array = expression(node.receiver)
       return each_entry(node, block, array) if array.type.is_a?(Types::Map) && node.name != :each_with_index
-      raise error(node, "each of #{array.type}") unless array.type.is_a?(Types::Array)
+      raise error(node, "#{node.name} of #{array.type}") unless array.type.is_a?(Types::Array) && node.name != :each_key
 
       in_block(block) do |params|
         index_param = node.name == :each_with_index ? params.pop : nil
@@ -589,12 +592,13 @@ module Kikyo
       end
     end
 
-    # `hash.each { |key, value| }`, `hash.each_value { |value| }`: the entries
-    # of a Hash, in the order in which they were added (as Ruby iterates
-    # them).
+    # `hash.each { |key, value| }`, `hash.each_key { |key| }`,
+    # `hash.each_value { |value| }`: the entries of a Hash, in the order in
+    # which they were added (as Ruby iterates them).
     def each_entry(node, block, map)
       in_block(block) do |params|
         params = params.first if params.size == 1 && params.first.is_a?(::Array)
+        params = [*params, nil] if node.name == :each_key && params.size <= 1
         params = [nil, *params] if node.name == :each_value && params.size <= 1
         raise error(node, 'the block of each of a Hash takes the key and the value: |key, value|') unless params.size == 2
 
