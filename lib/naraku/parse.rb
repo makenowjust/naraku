@@ -35,7 +35,7 @@ module Naraku
   # What `Naraku.parse` reads of a pattern: its tree, its warnings, the
   # information of its captures, and the execution settings and the limits
   # that it writes at its head.
-  ParseResult = Data.define(:tree, :warnings, :num_capture_groups, :has_named_captures, :capture_entries, :capture_names_map,
+  ParseResult = Data.define(:tree, :warnings, :num_capture_groups, :has_named_captures?, :capture_entries, :capture_names_map,
                             :execution_settings, :limits)
 
   class ParseResult
@@ -58,7 +58,7 @@ module Naraku
     # the groups without a name do not capture, and are not counted.
 
     ##
-    # :attr_reader: has_named_captures
+    # :attr_reader: has_named_captures?
     #
     # Whether the pattern has a named group (`has_named_captures` of
     # `nk_parser_t`): `true` or `false`.
@@ -97,7 +97,7 @@ module Naraku
   # What `Naraku.parse_light` reads of a pattern: its warnings, and the
   # information of its captures. The light parser makes no tree, and gives no
   # execution settings and no limits.
-  LightParseResult = Data.define(:warnings, :num_capture_groups, :has_named_captures, :capture_entries, :capture_names_map)
+  LightParseResult = Data.define(:warnings, :num_capture_groups, :has_named_captures?, :capture_entries, :capture_names_map)
 
   class LightParseResult
     ##
@@ -113,7 +113,7 @@ module Naraku
     # `Naraku::ParseResult#num_capture_groups`.
 
     ##
-    # :attr_reader: has_named_captures
+    # :attr_reader: has_named_captures?
     #
     # Whether the pattern has a named group (`has_named_captures` of
     # `nk_prism_regexp_result_t`): `true` or `false`.
@@ -299,12 +299,12 @@ module Naraku
 
     # The fields of a node or of an expression of a class, with the objects
     # of the Hashes in it (`objects`), and the values of the enumerations by
-    # their names.
+    # their names: by the names of the members of the classes (`Members`).
     def self.fields_of(fields, objects)
       %i[child yes_child no_child].each { fields[it] &&= objects.fetch(fields[it]) }
       fields[:children] = fields[:children].map { objects.fetch(it) }.freeze if fields.key?(:children)
       ENUMERATIONS.each { |name, names| fields[name] = names.fetch(fields[name]) if fields.key?(name) }
-      fields
+      Members.of(fields)
     end
   end
   private_constant :Parsing
@@ -388,9 +388,8 @@ module Naraku
       raise ParseError.new(err, *Parsing.error_place(fields), pattern:, enc:, warnings:, execution_settings:, limits:) unless err == C::SUCCESS
 
       ParseResult.new(
-        tree: node && Parsing.tree(C.node_t(node)), warnings:, num_capture_groups: fields[:num_capture_groups],
-        has_named_captures: fields[:has_named_captures], capture_entries: fields[:capture_entries].map { CaptureEntry.new(**it) },
-        capture_names_map: fields[:capture_names_map], execution_settings:, limits:
+        tree: node && Parsing.tree(C.node_t(node)), warnings:, capture_entries: fields[:capture_entries].map { CaptureEntry.new(**it) },
+        **Members.of(fields.slice(:num_capture_groups, :has_named_captures, :capture_names_map)), execution_settings:, limits:
       )
     ensure
       C.parser_free(parser)
@@ -435,8 +434,7 @@ module Naraku
     raise ParseError.new(*error, pattern:, enc:, warnings:, errors:) unless result[:error] == C::SUCCESS
 
     LightParseResult.new(
-      warnings:, num_capture_groups: result[:num_capture_groups], has_named_captures: result[:has_named_captures],
-      capture_entries:, capture_names_map:
+      warnings:, **Members.of(result.slice(:num_capture_groups, :has_named_captures)), capture_entries:, capture_names_map:
     )
   end
 end

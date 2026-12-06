@@ -11,8 +11,10 @@ module Naraku
   # of the node itself; a pattern buffer is a String (`buf`, and `name` for a
   # `name_buf`); the `type` of an assertion is `assertion_type`, and the one
   # of a quantifier `quantifier_type`; the values of the enumerations are
-  # Symbols; and a field that another field makes void is `nil` (e.g., `max`
-  # without `has_max`).
+  # Symbols; a field that another field makes void is `nil` (e.g., `max`
+  # without `has_max?`); and a field of true or false is named as a question
+  # (`positive?` for `is_positive`, and `has_max?` and `ignore_case?` for
+  # `has_max` and `ignore_case`).
   module Node
     # The type of the node (`nk_node_type_t`), as a Symbol: `:unknown`,
     # `:literal`, `:char_class`, `:char_type`, `:char_prop`, `:char_name`,
@@ -55,7 +57,7 @@ module Naraku
 
     # A literal (`nk_literal_node_t`): the characters written in a row,
     # without a quantifier, are one literal.
-    Literal = Data.define(:span_offset, :span_length, :buf, :ignore_case, :case_fold, :charset_mode)
+    Literal = Data.define(:span_offset, :span_length, :buf, :ignore_case?, :case_fold, :charset_mode)
 
     class Literal
       include Node
@@ -77,7 +79,7 @@ module Naraku
       # pattern (the escapes are the characters that they write).
 
       ##
-      # :attr_reader: ignore_case
+      # :attr_reader: ignore_case?
       #
       # Whether the case is ignored there (as under `i`).
 
@@ -95,7 +97,7 @@ module Naraku
     end
 
     # A character class (`nk_char_class_node_t`; e.g., `[a-z]`).
-    CharClass = Data.define(:span_offset, :span_length, :class_sets, :string_escapes, :ignore_case, :case_fold, :charset_mode,
+    CharClass = Data.define(:span_offset, :span_length, :class_sets?, :string_escapes?, :ignore_case?, :case_fold, :charset_mode,
                             :expr)
 
     class CharClass
@@ -112,17 +114,17 @@ module Naraku
       # The length of the node in the pattern, in bytes.
 
       ##
-      # :attr_reader: class_sets
+      # :attr_reader: class_sets?
       #
       # Whether `(*class_sets)` is on there.
 
       ##
-      # :attr_reader: string_escapes
+      # :attr_reader: string_escapes?
       #
       # Whether `(*string_escapes)` is on there.
 
       ##
-      # :attr_reader: ignore_case
+      # :attr_reader: ignore_case?
       #
       # Whether the case is ignored there (as under `i`).
 
@@ -146,7 +148,7 @@ module Naraku
     end
 
     # A character type (`nk_char_type_node_t`; e.g., `\w`, `\d`, `\s`, `\h`).
-    CharType = Data.define(:span_offset, :span_length, :ignore_case, :case_fold, :charset_mode, :is_positive, :is_ascii_only,
+    CharType = Data.define(:span_offset, :span_length, :ignore_case?, :case_fold, :charset_mode, :positive?, :ascii_only?,
                            :char_type)
 
     class CharType
@@ -163,7 +165,7 @@ module Naraku
       # The length of the node in the pattern, in bytes.
 
       ##
-      # :attr_reader: ignore_case
+      # :attr_reader: ignore_case?
       #
       # Whether the case is ignored there (as under `i`).
 
@@ -180,12 +182,12 @@ module Naraku
       # under `(*unicode_consistent)`.
 
       ##
-      # :attr_reader: is_positive
+      # :attr_reader: positive?
       #
       # Whether it is not negated (`\w`, not `\W`).
 
       ##
-      # :attr_reader: is_ascii_only
+      # :attr_reader: ascii_only?
       #
       # Whether it is of ASCII only (as under `d` and `a`).
 
@@ -199,8 +201,8 @@ module Naraku
     # A property (`nk_char_prop_node_t`; e.g., `\p{Lu}`, `\P{Lu}`, `\p{^Lu}`),
     # with its name as it is written: the parser does not look it up. The name
     # may be of a property of strings (e.g., `\p{RGI_Emoji}`).
-    CharProp = Data.define(:span_offset, :span_length, :ignore_case, :case_fold, :charset_mode, :class_sets, :string_escapes,
-                           :is_positive, :name, :name_offset, :name_length)
+    CharProp = Data.define(:span_offset, :span_length, :ignore_case?, :case_fold, :charset_mode, :class_sets?, :string_escapes?,
+                           :positive?, :name, :name_offset, :name_length)
 
     class CharProp
       include Node
@@ -216,7 +218,7 @@ module Naraku
       # The length of the node in the pattern, in bytes.
 
       ##
-      # :attr_reader: ignore_case
+      # :attr_reader: ignore_case?
       #
       # Whether the case is ignored there (as under `i`).
 
@@ -233,17 +235,17 @@ module Naraku
       # under `(*unicode_consistent)`.
 
       ##
-      # :attr_reader: class_sets
+      # :attr_reader: class_sets?
       #
       # Whether `(*class_sets)` is on there.
 
       ##
-      # :attr_reader: string_escapes
+      # :attr_reader: string_escapes?
       #
       # Whether `(*string_escapes)` is on there.
 
       ##
-      # :attr_reader: is_positive
+      # :attr_reader: positive?
       #
       # Whether it is not negated (`\p{...}`, not `\P{...}` or `\p{^...}`).
 
@@ -268,7 +270,7 @@ module Naraku
     # LETTER A}` under `(*character_names)`), with the name as it is written:
     # the parser does not look it up. The name may be of a named character
     # sequence.
-    CharName = Data.define(:span_offset, :span_length, :ignore_case, :case_fold, :charset_mode, :string_escapes, :name,
+    CharName = Data.define(:span_offset, :span_length, :ignore_case?, :case_fold, :charset_mode, :string_escapes?, :name,
                            :name_offset, :name_length)
 
     class CharName
@@ -285,7 +287,7 @@ module Naraku
       # The length of the node in the pattern, in bytes.
 
       ##
-      # :attr_reader: ignore_case
+      # :attr_reader: ignore_case?
       #
       # Whether the case is ignored there (as under `i`).
 
@@ -302,7 +304,7 @@ module Naraku
       # under `(*unicode_consistent)`.
 
       ##
-      # :attr_reader: string_escapes
+      # :attr_reader: string_escapes?
       #
       # Whether `(*string_escapes)` is on there.
 
@@ -323,7 +325,7 @@ module Naraku
     end
 
     # A dot (`nk_dot_node_t`; `.`).
-    Dot = Data.define(:span_offset, :span_length, :allows_newline)
+    Dot = Data.define(:span_offset, :span_length, :allows_newline?)
 
     class Dot
       include Node
@@ -339,7 +341,7 @@ module Naraku
       # The length of the node in the pattern, in bytes.
 
       ##
-      # :attr_reader: allows_newline
+      # :attr_reader: allows_newline?
       #
       # Whether it matches a newline too (as under `m`).
     end
@@ -403,8 +405,8 @@ module Naraku
     end
 
     # A back reference (`nk_back_ref_node_t`; e.g., `\1`, `\k<name>`).
-    BackRef = Data.define(:span_offset, :span_length, :target_kind, :ignore_case, :case_fold, :charset_mode, :has_name, :name,
-                          :capture_num, :resolved_capture_nums, :has_depth, :depth)
+    BackRef = Data.define(:span_offset, :span_length, :target_kind, :ignore_case?, :case_fold, :charset_mode, :has_name?, :name,
+                          :capture_num, :resolved_capture_nums, :has_depth?, :depth)
 
     class BackRef
       include Node
@@ -426,7 +428,7 @@ module Naraku
       # `:name`.
 
       ##
-      # :attr_reader: ignore_case
+      # :attr_reader: ignore_case?
       #
       # Whether the case is ignored there (as under `i`).
 
@@ -443,7 +445,7 @@ module Naraku
       # under `(*unicode_consistent)`.
 
       ##
-      # :attr_reader: has_name
+      # :attr_reader: has_name?
       #
       # Whether it names its group by a name (`target_kind` is `:name`).
 
@@ -466,7 +468,7 @@ module Naraku
       # groups of the name for a name.
 
       ##
-      # :attr_reader: has_depth
+      # :attr_reader: has_depth?
       #
       # Whether it has a recursion level (e.g., `\k<name+1>`).
 
@@ -479,7 +481,7 @@ module Naraku
 
     # A call of a group (`nk_call_node_t`; e.g., `\g<name>`, `\g<1>`,
     # `\g<0>`).
-    Call = Data.define(:span_offset, :span_length, :target_kind, :has_name, :name, :capture_num, :resolved_capture_num)
+    Call = Data.define(:span_offset, :span_length, :target_kind, :has_name?, :name, :capture_num, :resolved_capture_num)
 
     class Call
       include Node
@@ -501,7 +503,7 @@ module Naraku
       # `:capture_num` or `:name`.
 
       ##
-      # :attr_reader: has_name
+      # :attr_reader: has_name?
       #
       # Whether it names its group by a name (`target_kind` is `:name`).
 
@@ -526,7 +528,7 @@ module Naraku
 
     # An assertion (`nk_assertion_node_t`; e.g., `^`, `$`, `\b`, `(?=...)`,
     # `(?<!...)`).
-    Assertion = Data.define(:span_offset, :span_length, :assertion_type, :charset_mode, :is_ascii_only, :child)
+    Assertion = Data.define(:span_offset, :span_length, :assertion_type, :charset_mode, :ascii_only?, :child)
 
     class Assertion
       include Node
@@ -561,7 +563,7 @@ module Naraku
       # `:consistent` under `(*unicode_consistent)`.
 
       ##
-      # :attr_reader: is_ascii_only
+      # :attr_reader: ascii_only?
       #
       # For `\b` and `\B`, whether the word characters are of ASCII only (as
       # under `a`).
@@ -574,7 +576,7 @@ module Naraku
     end
 
     # A quantifier (`nk_quantifier_node_t`; e.g., `a*`, `a+`, `a?`, `a{2,3}`).
-    Quantifier = Data.define(:span_offset, :span_length, :min, :has_max, :max, :quantifier_type, :child)
+    Quantifier = Data.define(:span_offset, :span_length, :min, :has_max?, :max, :quantifier_type, :child)
 
     class Quantifier
       include Node
@@ -595,7 +597,7 @@ module Naraku
       # The least number of the repetitions.
 
       ##
-      # :attr_reader: has_max
+      # :attr_reader: has_max?
       #
       # Whether the number of the repetitions has an upper bound.
 
@@ -617,7 +619,7 @@ module Naraku
     end
 
     # A capturing group (`nk_capture_node_t`; e.g., `(abc)`, `(?<name>abc)`).
-    Capture = Data.define(:span_offset, :span_length, :has_name, :name, :name_offset, :name_length, :capture_num, :child)
+    Capture = Data.define(:span_offset, :span_length, :has_name?, :name, :name_offset, :name_length, :capture_num, :child)
 
     class Capture
       include Node
@@ -633,7 +635,7 @@ module Naraku
       # The length of the node in the pattern, in bytes.
 
       ##
-      # :attr_reader: has_name
+      # :attr_reader: has_name?
       #
       # Whether the group has a name.
 
@@ -735,8 +737,8 @@ module Naraku
 
     # A conditional (`nk_conditional_node_t`; e.g., `(?(1)yes|no)`,
     # `(?(<name>)yes|no)`).
-    Conditional = Data.define(:span_offset, :span_length, :target_kind, :has_name, :name, :capture_num, :resolved_capture_nums,
-                              :has_depth, :depth, :yes_child, :no_child)
+    Conditional = Data.define(:span_offset, :span_length, :target_kind, :has_name?, :name, :capture_num, :resolved_capture_nums,
+                              :has_depth?, :depth, :yes_child, :no_child)
 
     class Conditional
       include Node
@@ -758,7 +760,7 @@ module Naraku
       # `:name`.
 
       ##
-      # :attr_reader: has_name
+      # :attr_reader: has_name?
       #
       # Whether it names its group by a name (`target_kind` is `:name`).
 
@@ -781,7 +783,7 @@ module Naraku
       # groups of the name for a name.
 
       ##
-      # :attr_reader: has_depth
+      # :attr_reader: has_depth?
       #
       # Whether it has a recursion level (e.g., `\k<name+1>`).
 
@@ -979,7 +981,7 @@ module Naraku
     end
 
     # A character type (`NK_CLASS_EXPR_CHAR_TYPE`; e.g., `\w`, `\D`).
-    CharType = Data.define(:span_offset, :span_length, :is_positive, :is_ascii_only, :char_type)
+    CharType = Data.define(:span_offset, :span_length, :positive?, :ascii_only?, :char_type)
 
     class CharType
       include ClassExpr
@@ -995,12 +997,12 @@ module Naraku
       # The length of the expression in the pattern, in bytes.
 
       ##
-      # :attr_reader: is_positive
+      # :attr_reader: positive?
       #
       # Whether it is not negated (`\w`, not `\W`).
 
       ##
-      # :attr_reader: is_ascii_only
+      # :attr_reader: ascii_only?
       #
       # Whether it is of ASCII only (as under `d` and `a`).
 
@@ -1013,7 +1015,7 @@ module Naraku
 
     # A POSIX bracket (`NK_CLASS_EXPR_POSIX_CLASS`; e.g., `[:alpha:]`,
     # `[:^alpha:]`).
-    PosixClass = Data.define(:span_offset, :span_length, :is_positive, :is_ascii_only, :posix_class)
+    PosixClass = Data.define(:span_offset, :span_length, :positive?, :ascii_only?, :posix_class)
 
     class PosixClass
       include ClassExpr
@@ -1029,12 +1031,12 @@ module Naraku
       # The length of the expression in the pattern, in bytes.
 
       ##
-      # :attr_reader: is_positive
+      # :attr_reader: positive?
       #
       # Whether it is not negated (`[:alpha:]`, not `[:^alpha:]`).
 
       ##
-      # :attr_reader: is_ascii_only
+      # :attr_reader: ascii_only?
       #
       # Whether it is of ASCII only (as under `a`).
 
@@ -1049,7 +1051,7 @@ module Naraku
     # A property (`NK_CLASS_EXPR_CHAR_PROP`; e.g., `\p{Lu}`, `\P{Lu}`), with
     # its name as it is written. The name may be of a property of strings
     # (e.g., `\p{RGI_Emoji}`).
-    CharProp = Data.define(:span_offset, :span_length, :is_positive, :name, :name_offset, :name_length)
+    CharProp = Data.define(:span_offset, :span_length, :positive?, :name, :name_offset, :name_length)
 
     class CharProp
       include ClassExpr
@@ -1065,7 +1067,7 @@ module Naraku
       # The length of the expression in the pattern, in bytes.
 
       ##
-      # :attr_reader: is_positive
+      # :attr_reader: positive?
       #
       # Whether it is not negated (`\p{...}`, not `\P{...}` or `\p{^...}`).
 

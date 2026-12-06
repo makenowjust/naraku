@@ -6,6 +6,7 @@
 
 require 'naraku/naraku'
 
+require_relative 'naraku/members'
 require_relative 'naraku/case_fold'
 require_relative 'naraku/error'
 require_relative 'naraku/limits'
