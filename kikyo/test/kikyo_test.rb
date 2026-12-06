@@ -396,7 +396,7 @@ class KikyoTest < Minitest::Test
         _, codes = enc.lookup_char_name(name, mode: :compat, string_escapes: true)
         codes[0]
       rescue Naraku::Error => e
-        raise PatternError.new(e.error_code, offset, name.bytesize)
+        raise PatternError.new(e.code, offset, name.bytesize)
       end
     RUBY
     assert_includes header, "typedef struct {\n  nk_char_name_kind_t kind;\n  ink_u32_array_t* codes;\n} " \

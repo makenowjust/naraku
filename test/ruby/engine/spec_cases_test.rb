@@ -87,7 +87,7 @@ module EngineSpecCasesTest
 
   def error_name(error)
     case error
-    when Naraku::ParseError then Inputs::ERROR_NAMES.fetch(error.error_code)
+    when Naraku::ParseError then Inputs::ERROR_NAMES.fetch(error.code)
     else Inputs::INCOMPATIBLE_ENCODING
     end
   end

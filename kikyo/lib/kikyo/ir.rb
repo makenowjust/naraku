@@ -190,7 +190,7 @@ module Kikyo
     With = Data.define(:base, :values, :node) do
       def type = base.type
     end
-    # `e.error_code` of the error that `rescue Naraku::Error => e` rescues.
+    # `e.code` of the error that `rescue Naraku::Error => e` rescues.
     ExceptionCode = Data.define(:exception, :node) do
       def type = Types::ERROR_CODE
     end

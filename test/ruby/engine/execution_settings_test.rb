@@ -252,7 +252,7 @@ module EngineExecutionSettingsTest
       refute_predicate new_regexp(source.b, ENC).program, :nfa?, source
       pattern = "(**no_backtrack)#{source}"
       error = assert_raises(Naraku::ParseError, source) { new_regexp(pattern.b, ENC) }
-      assert_equal Naraku::ErrorCode::BACKTRACKING_REQUIRED, error.error_code, source
+      assert_equal Naraku::ErrorCode::BACKTRACKING_REQUIRED, error.code, source
       assert_equal [0, pattern.bytesize], [error.offset, error.length], source
     end
   end
@@ -287,10 +287,10 @@ module EngineExecutionSettingsTest
     refute_predicate compile('(?:a{1000}){100}'), :nfa?
     assert_too_large('(**no_backtrack)(?:a{1000}){100}')
     error = assert_raises(Naraku::ParseError) { compile('(**no_backtrack)(?:a{1000}){100}(?=ab)') }
-    assert_equal Naraku::ErrorCode::BACKTRACKING_REQUIRED, error.error_code, 'a construction needing backtracking first'
+    assert_equal Naraku::ErrorCode::BACKTRACKING_REQUIRED, error.code, 'a construction needing backtracking first'
     source = '(**no_backtrack)a{100}'
     error = assert_raises(Naraku::ParseError) { new_regexp(source.b, ENC, max_nfa_size_limit: 1_600) }
-    assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.error_code
+    assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.code
   end
 
   # The limit written at the head of the pattern (`(**max_nfa_size=...)`)
@@ -318,7 +318,7 @@ module EngineExecutionSettingsTest
     end
     source = '(**max_nfa_size=1600)(**no_backtrack)[ab]{100}'
     error = assert_raises(Naraku::ParseError) { new_regexp(source.b, ENC) }
-    assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.error_code
+    assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.code
   end
 
   # `(**must_be_memoizable)`: an error for a pattern that the compiler
@@ -329,7 +329,7 @@ module EngineExecutionSettingsTest
       refute_predicate new_regexp(source.b, ENC), :linear_time?, source
       pattern = "(**must_be_memoizable)#{source}"
       error = assert_raises(Naraku::ParseError, source) { new_regexp(pattern.b, ENC) }
-      assert_equal Naraku::ErrorCode::NOT_MEMOIZABLE, error.error_code, source
+      assert_equal Naraku::ErrorCode::NOT_MEMOIZABLE, error.code, source
       assert_equal [0, pattern.bytesize], [error.offset, error.length], source
     end
     [EXPONENTIAL, 'a', "\\A#{'(?:ab|cd)' * 512}e"].each do |source|
@@ -386,7 +386,7 @@ module EngineExecutionSettingsTest
 
   def assert_too_large(source, **)
     error = assert_raises(Naraku::ParseError, source) { compile(source, **) }
-    assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.error_code, source
+    assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.code, source
   end
 
   def assert_stops(message, &)

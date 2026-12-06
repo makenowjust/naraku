@@ -47,7 +47,7 @@ module Kikyo
     VOID = Simple.new(:void, 'void')
     ERROR_CODE = Simple.new(:error_code, 'nk_error_t')
     # The error that `rescue Naraku::Error => e` rescues (`e`): its code in C,
-    # which `e.error_code` reads.
+    # which `e.code` reads.
     EXCEPTION = Simple.new(:exception, 'nk_error_t')
 
     # An enumeration of symbols (`type kind = :a | :b`): a C enum whose

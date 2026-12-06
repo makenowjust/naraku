@@ -202,7 +202,7 @@ module EngineKaguraDiffTest
     e
   end
 
-  def error_of(value) = value.is_a?(Naraku::ParseError) ? [value.error_code, value.offset, value.length] : :compiled
+  def error_of(value) = value.is_a?(Naraku::ParseError) ? [value.code, value.offset, value.length] : :compiled
 
   def boundaries(bytes)
     positions = [0]

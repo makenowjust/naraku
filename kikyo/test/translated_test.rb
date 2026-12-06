@@ -913,7 +913,7 @@ class TranslatedCompilerTest < Minitest::Test
     calls = [[:new_block], [:terminate, 0, IR::Match.new], [:terminate, 0, IR::Fail.new]]
     assert_raises(ArgumentError) { replay_ir(calls) }
     error = assert_raises(Naraku::Error) { C.ir_init(calls) }
-    assert_equal Naraku::ErrorCode::INTERNAL_ERROR, error.error_code
+    assert_equal Naraku::ErrorCode::INTERNAL_ERROR, error.code
   end
 
   # The alphabets of the automata of the patterns of the test cases of the
@@ -1156,7 +1156,7 @@ class TranslatedCompilerTest < Minitest::Test
       root = Naraku::Parser.new(enc, bytes, **options).parse
     rescue Naraku::ParseError => e
       error = assert_raises(Naraku::ParseError) { C.tree_of(c_root(Naraku::Parser.new(enc, bytes, **options))) }
-      assert_equal [e.error_code, e.offset, e.length], [error.error_code, error.offset, error.length]
+      assert_equal [e.code, e.offset, e.length], [error.code, error.offset, error.length]
       return false
     end
     tree, = Tree.of(root)
@@ -1223,7 +1223,7 @@ class TranslatedCompilerTest < Minitest::Test
       Naraku::Compiler.compile(parser, root, enc, implementation:, optimize:)
       nil
     rescue Naraku::ParseError => e
-      [e.error_code, e.offset, e.length]
+      [e.code, e.offset, e.length]
     end
     if error.nil?
       assert_nil c_error, message

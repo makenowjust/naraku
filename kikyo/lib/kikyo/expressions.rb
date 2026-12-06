@@ -324,7 +324,7 @@ module Kikyo
       when Types::Str then string_call(receiver, name, args, node)
       when Types::Union then variant_field(receiver, name, args, node)
       when Types::EXCEPTION
-        raise error(node, "a method of Naraku::Error out of the subset: #{name}") unless name == :error_code && args.empty?
+        raise error(node, "a method of Naraku::Error out of the subset: #{name}") unless name == :code && args.empty?
 
         IR::ExceptionCode.new(receiver, node)
       else raise error(node, "a method of #{receiver.type} out of the subset: #{name}")

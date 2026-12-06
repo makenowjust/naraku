@@ -25,7 +25,7 @@ module Naraku
       def prop(name, name_offset, name_length, mode, class_sets, string_escapes)
         @enc.lookup_prop_name(name, mode:, class_sets:, string_escapes:)
       rescue Naraku::Error => e
-        raise PatternError.new(e.error_code, name_offset, name_length)
+        raise PatternError.new(e.code, name_offset, name_length)
       end
 
       # The characters of `\N{...}` whose name is `name`, written at
@@ -37,7 +37,7 @@ module Naraku
       def char_name(name, name_offset, name_length, mode, string_escapes)
         @enc.lookup_char_name(name, mode:, string_escapes:)
       rescue Naraku::Error => e
-        raise PatternError.new(e.error_code, name_offset, name_length)
+        raise PatternError.new(e.code, name_offset, name_length)
       end
 
       # An end of a range of a class given by `\N{...}` whose name is `name`,

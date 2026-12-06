@@ -277,7 +277,7 @@ As the caller frees its arena with the stage, Kikyo checks that
 ### Naraku::Error
 
 A function of the prelude declared `%a{raises: CODE...}` raises
-`Naraku::Error` in Ruby, with its code (`Naraku::Error#error_code`), where its
+`Naraku::Error` in Ruby, with its code (`Naraku::Error#code`), where its
 C returns one of the codes `CODE...` (the names of `Naraku::ErrorCode`). It may
 fail, and the method that calls it rescues it:
 
@@ -285,7 +285,7 @@ fail, and the method that calls it rescues it:
 def prop(name, name_offset, name_length, mode, class_sets, string_escapes)
   @enc.lookup_prop_name(name, mode:, class_sets:, string_escapes:)
 rescue Naraku::Error => e
-  raise PatternError.new(e.error_code, name_offset, name_length)
+  raise PatternError.new(e.code, name_offset, name_length)
 end
 ```
 
@@ -293,7 +293,7 @@ The method ends with `rescue Naraku::Error` (or `=> e`), without `else` and
 `ensure`, and calls the function once, as a statement of its body: `x = call`,
 `x, y = call` (a tuple), or the value of the method. The C is a `switch` on the
 error of the call, whose arm of the codes runs the statements after `rescue`
-(the handler), with `e` the code (`e.error_code` is `e`):
+(the handler), with `e` the code (`e.code` is `e`):
 
 ```c
 err = ink_encoding_lookup_prop_name(compiler, self->enc, name, mode, class_sets, string_escapes, out_result);
@@ -683,7 +683,7 @@ takes no block.
 | `t[0]`, `t.first`, `t.last` (a tuple), `s.name` (a Struct) | `t.first`, `t.last`, `s.name` |
 | `x.odd?`, `x.even?`, `x.zero?`, `x.positive?`, `x.negative?` | `x % 2 != 0`, ... |
 | `x.bit_length` (an integer that is not negative, a difference asserted to be) | `ink_bit_length_u32(x)`, of the type of `x` (`u64` for a difference), a function of the header for each type |
-| `''` (where a String goes), `s.bytesize`, `s.empty?`, `s.getbyte(i)`, `s.b` (a String), `e.error_code` (`e` of a rescue) | `ink_u8_array_new`, `s->len`, `s->len == 0`, `s->items[i]`, `ink_u8_array_dup`, `e` |
+| `''` (where a String goes), `s.bytesize`, `s.empty?`, `s.getbyte(i)`, `s.b` (a String), `e.code` (`e` of a rescue) | `ink_u8_array_new`, `s->len`, `s->len == 0`, `s->items[i]`, `ink_u8_array_dup`, `e` |
 | `tree.nodes` (an attribute of an instance), `counter.above?(x)` (a method), `first_bytes[i]` (its method `[]`) | `tree->nodes`, `ink_sample_counter_above(counter, x)`, `ink_first_bytes_at(first_bytes, i)` |
 
 ### The blocks of the library
