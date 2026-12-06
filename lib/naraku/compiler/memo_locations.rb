@@ -229,6 +229,11 @@ module Naraku
       # entered, and for the nearest end of a shortest match.
       MAX_GROUPS_OF_LOCATION = 16 #: usize
 
+      # The most dependencies on the bits of the groups (`GROUP_EMPTY` and
+      # `GROUP_SET`) of a location with no more than `MAX_KEYS_OF_LOCATION`
+      # keys: each makes the keys twice as many.
+      MAX_GROUP_BITS_OF_LOCATION = 20 #: usize
+
       # The bits of a word of a set of the groups.
       WORD_BITS = 64 #: usize
 
@@ -337,7 +342,7 @@ module Naraku
 
           deps, look, = location
           values = union(reads[i], minus(compared[i], forward))
-          groups = numbers_of(values)
+          groups = numbers_up_to(values, MAX_GROUPS_OF_LOCATION)
           nearest = @range_heads[i]
           # The values that the keys depend on: of the groups, and the nearest
           # end of a shortest match.
@@ -348,8 +353,14 @@ module Naraku
           numbers_of(intersection(values, called)).each { entered << it if open?(i, it) }
           next if num_values + entered.size > MAX_GROUPS_OF_LOCATION
 
-          numbers_of(minus(intersection(compared[i], forward), values)).each { deps << [GROUP_EMPTY, it, 2] }
-          numbers_of(minus(tested[i], values)).each { deps << [GROUP_SET, it, 2] }
+          # With more bits of the groups, the location has too many keys.
+          bits = MAX_GROUP_BITS_OF_LOCATION
+          emptied = numbers_up_to(minus(intersection(compared[i], forward), values), bits)
+          set = numbers_up_to(minus(tested[i], values), bits)
+          next if emptied.size + set.size > bits
+
+          emptied.each { deps << [GROUP_EMPTY, it, 2] }
+          set.each { deps << [GROUP_SET, it, 2] }
           count_left(deps, head) if look.nil? && num_values.zero? && deps.none? { |kind, _, _| kind == ATOMIC }
           next unless MemoLocations.keys(deps, look, @ir.repeats) <= MAX_KEYS_OF_LOCATION
 
@@ -861,6 +872,25 @@ module Naraku
           next if word.zero?
 
           WORD_BITS.times { numbers << ((k * WORD_BITS) + it) if word.anybits?(1 << it) }
+        end
+        numbers
+      end
+
+      # The numbers of the groups, from the least, but no more than one
+      # above `limit`: as many tell only that there are more than `limit`.
+      #
+      #: (Array[group_word] groups, usize limit) -> Array[usize]
+      def numbers_up_to(groups, limit)
+        numbers = [] #: Array[usize]
+        groups.each_with_index do |word, k|
+          next if word.zero?
+
+          WORD_BITS.times do |bit|
+            next unless word.anybits?(1 << bit)
+
+            numbers << ((k * WORD_BITS) + bit)
+            return numbers if numbers.size > limit
+          end
         end
         numbers
       end

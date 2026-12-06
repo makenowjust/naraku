@@ -810,4 +810,21 @@ class EngineMemoLocationsTest < Minitest::Test
       assert_equal n, bits.max, source
     end
   end
+
+  # Each bit of a group (tested by a condition) makes the keys of a location
+  # twice as many: a location may have `MAX_GROUP_BITS_OF_LOCATION` of them
+  # within the most keys, but not one more.
+  def test_most_bits_of_the_groups_of_a_location
+    kinds = Naraku::Compiler::MemoLocations
+    max_bits = kinds::MAX_GROUP_BITS_OF_LOCATION
+    assert_equal kinds::MAX_KEYS_OF_LOCATION, 1 << max_bits
+    [max_bits, max_bits + 1].each do |n|
+      conditions = (1..n).map { "(?(#{it})d)" }.join
+      source = "\\A#{'(a)?' * n}(?:b|bc)#{conditions}e"
+      parser = Naraku::Parser.new(ENC, source.b)
+      locations = kinds.new(Naraku::Compiler.new(parser, ENC).build(parser.parse)).locations
+      bits = locations.each_value.map { |deps, _, _| deps.count { it[0] == kinds::GROUP_SET } }
+      assert_equal max_bits, bits.max, source
+    end
+  end
 end

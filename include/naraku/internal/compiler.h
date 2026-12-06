@@ -172,6 +172,13 @@
 #define INK_MEMO_LOCATIONS_MAX_GROUPS_OF_LOCATION ((size_t)16)
 
 /**
+ * The most dependencies on the bits of the groups (`GROUP_EMPTY` and
+ * `GROUP_SET`) of a location with no more than `MAX_KEYS_OF_LOCATION`
+ * keys: each makes the keys twice as many.
+ */
+#define INK_MEMO_LOCATIONS_MAX_GROUP_BITS_OF_LOCATION ((size_t)20)
+
+/**
  * The bits of a word of a set of the groups.
  */
 #define INK_MEMO_LOCATIONS_WORD_BITS ((size_t)64)

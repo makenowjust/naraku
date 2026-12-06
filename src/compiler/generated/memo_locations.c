@@ -122,6 +122,12 @@ static nk_error_t ink_memo_locations_numbers_of(
   ink_memo_locations_group_word_array_t* groups,
   ink_usize_array_t** out_result
 );
+static nk_error_t ink_memo_locations_numbers_up_to(
+  ink_compiler_t* compiler,
+  ink_memo_locations_group_word_array_t* groups,
+  size_t limit,
+  ink_usize_array_t** out_result
+);
 
 uint64_t
 ink_memo_locations_keys(ink_memo_locations_dep_array_t* deps, size_t look, ink_ir_repetition_array_t* repeats) {
@@ -332,7 +338,7 @@ nk_error_t ink_memo_locations_locations(
       return err;
     }
     ink_usize_array_t* groups;
-    err = ink_memo_locations_numbers_of(compiler, values, &groups);
+    err = ink_memo_locations_numbers_up_to(compiler, values, INK_MEMO_LOCATIONS_MAX_GROUPS_OF_LOCATION, &groups);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -377,7 +383,9 @@ nk_error_t ink_memo_locations_locations(
     if (num_values + entered->len > INK_MEMO_LOCATIONS_MAX_GROUPS_OF_LOCATION) {
       continue;
     }
-    ink_usize_array_t* numbers_of_2;
+    // With more bits of the groups, the location has too many keys.
+    size_t bits = INK_MEMO_LOCATIONS_MAX_GROUP_BITS_OF_LOCATION;
+    ink_usize_array_t* emptied;
     ink_memo_locations_group_word_array_t* minus_2;
     ink_memo_locations_group_word_array_t* intersection_2;
     err = ink_memo_locations_intersection(compiler, compared->items[i], forward, &intersection_2);
@@ -388,12 +396,26 @@ nk_error_t ink_memo_locations_locations(
     if (err != NK_SUCCESS) {
       return err;
     }
-    err = ink_memo_locations_numbers_of(compiler, minus_2, &numbers_of_2);
+    err = ink_memo_locations_numbers_up_to(compiler, minus_2, bits, &emptied);
     if (err != NK_SUCCESS) {
       return err;
     }
-    for (size_t k = 0; k < numbers_of_2->len; k++) {
-      size_t item = numbers_of_2->items[k];
+    ink_usize_array_t* set;
+    ink_memo_locations_group_word_array_t* minus_3;
+    err = ink_memo_locations_minus(compiler, tested->items[i], values, &minus_3);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    err = ink_memo_locations_numbers_up_to(compiler, minus_3, bits, &set);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    INK_ASSERT(emptied->len <= SIZE_MAX - set->len);
+    if (emptied->len + set->len > bits) {
+      continue;
+    }
+    for (size_t k = 0; k < emptied->len; k++) {
+      size_t item = emptied->items[k];
       err = ink_memo_locations_dep_array_push(
         compiler,
         deps,
@@ -403,18 +425,8 @@ nk_error_t ink_memo_locations_locations(
         return err;
       }
     }
-    ink_usize_array_t* numbers_of_3;
-    ink_memo_locations_group_word_array_t* minus_3;
-    err = ink_memo_locations_minus(compiler, tested->items[i], values, &minus_3);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    err = ink_memo_locations_numbers_of(compiler, minus_3, &numbers_of_3);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    for (size_t k = 0; k < numbers_of_3->len; k++) {
-      size_t item = numbers_of_3->items[k];
+    for (size_t k = 0; k < set->len; k++) {
+      size_t item = set->items[k];
       err = ink_memo_locations_dep_array_push(
         compiler,
         deps,
@@ -1690,6 +1702,47 @@ static nk_error_t ink_memo_locations_numbers_of(
         if (err != NK_SUCCESS) {
           return err;
         }
+      }
+    }
+  }
+  *out_result = numbers;
+  return NK_SUCCESS;
+}
+
+/**
+ * The numbers of the groups, from the least, but no more than one
+ * above `limit`: as many tell only that there are more than `limit`.
+ */
+static nk_error_t ink_memo_locations_numbers_up_to(
+  ink_compiler_t* compiler,
+  ink_memo_locations_group_word_array_t* groups,
+  size_t limit,
+  ink_usize_array_t** out_result
+) {
+  nk_error_t err;
+  ink_usize_array_t* numbers;
+  err = ink_usize_array_new(compiler, &numbers);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  for (size_t k = 0; k < groups->len; k++) {
+    ink_memo_locations_group_word_t word = groups->items[k];
+    if (ink_memo_locations_group_word_zero_bits(word)) {
+      continue;
+    }
+    for (size_t bit = 0, count = INK_MEMO_LOCATIONS_WORD_BITS; bit < count; bit++) {
+      if (!ink_memo_locations_group_word_any_bits(word, ink_memo_locations_group_word_bit(bit))) {
+        continue;
+      }
+      INK_ASSERT(INK_MEMO_LOCATIONS_WORD_BITS == 0 || k <= SIZE_MAX / INK_MEMO_LOCATIONS_WORD_BITS);
+      INK_ASSERT(k * INK_MEMO_LOCATIONS_WORD_BITS <= SIZE_MAX - bit);
+      err = ink_usize_array_push(compiler, numbers, k * INK_MEMO_LOCATIONS_WORD_BITS + bit);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      if (numbers->len > limit) {
+        *out_result = numbers;
+        return NK_SUCCESS;
       }
     }
   }

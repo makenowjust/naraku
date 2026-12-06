@@ -763,6 +763,11 @@ class TranslatedCompilerTest < Minitest::Test
     # after 69.
     fixed = ['\\A(?:a|ab?)(b+\\g<1>?c|d)\\1', '\\A(?:a|ab?)(?=(b+\\g<1>?c|d)\\1)',
              "#{'()' * 70}\\A(?:a|ab?)(b+\\g<71>?c|d)\\71", "#{'()' * 69}\\A(a)?(?:b|bc)(?(70)d|e)"]
+    # The most bits of the groups that the conditions test, and one more.
+    max_bits = MemoLocations::MAX_GROUP_BITS_OF_LOCATION
+    [max_bits, max_bits + 1].each do |n|
+      fixed << "\\A#{'(a)?' * n}(?:b|bc)#{(1..n).map { "(?(#{it})d)" }.join}e"
+    end
     sources = fixed + Array.new(400) { random_memo_pattern(random) }
     calls = record_memo_locations do
       SpecCases.all.flat_map(&:asserts).each { compile(it) }
