@@ -53,6 +53,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+      # The major version of clang-format that the C files are formatted with
+      # (CLANG_FORMAT_MAJOR_VERSION of the Rakefile).
+      - name: Install clang-format
+        run: pipx install clang-format==23.1.5
       - name: Lint
         run: bundle exec rake lint
 

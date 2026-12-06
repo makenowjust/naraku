@@ -25,6 +25,11 @@ UNICODE_OLDER_VERSIONS = Unicode::OLDER_VERSIONS
 # `CONVERTER_RUBY="mise exec ruby@4.0.10 -- ruby" rake lint:mappings`.
 CONVERTER_RUBY_VERSION = '4.0.10'
 
+# The major version of clang-format that the C files are formatted with
+# (`rake format:c`, `rake lint:c`): another major version formats some of them
+# in another way. The CI installs a release of it (.github/workflows/ci.yml).
+CLANG_FORMAT_MAJOR_VERSION = 23
+
 # The command to load the test files in `dir` (the tests run on the Ruby running
 # rake).
 def test_loader(dir) = "Dir.glob(#{"#{dir}/**/*_test.rb".inspect}).sort.each { require File.expand_path(it) }"
@@ -296,13 +301,31 @@ namespace :test do
   task(:builds) { run_ruby_tests('test/builds') }
 end
 
-desc 'Run all the lints (lint:ruby, lint:downloaded_mappings, lint:generated, lint:mappings)'
-task lint: %w[lint:ruby lint:downloaded_mappings lint:generated lint:mappings]
+desc 'Run all the lints (lint:ruby, lint:c, lint:downloaded_mappings, lint:generated, lint:mappings)'
+task lint: %w[lint:ruby lint:c lint:downloaded_mappings lint:generated lint:mappings]
 
 namespace :lint do
   desc 'Lint Ruby files with RuboCop'
   task :ruby do
     sh 'bundle exec rubocop'
+  end
+
+  desc "Check that the C files are formatted (with clang-format #{CLANG_FORMAT_MAJOR_VERSION})"
+  task c: :clang_format_version do
+    sh 'make check-format'
+  end
+
+  # clang-format is of the major version that the C files are formatted with.
+  task :clang_format_version do
+    version = begin
+      `clang-format --version`[/version (\d+)\./, 1]
+    rescue Errno::ENOENT
+      nil
+    end
+    unless version == CLANG_FORMAT_MAJOR_VERSION.to_s
+      abort "clang-format #{CLANG_FORMAT_MAJOR_VERSION} is needed to format the C files and to check their format " \
+            "(found #{version ? "clang-format #{version}" : 'none'})."
+    end
   end
 
   desc "Check the mappings of the compat charsets against Ruby #{CONVERTER_RUBY_VERSION}'s converters"
@@ -340,8 +363,8 @@ desc 'Format C and Ruby source files'
 task format: %w[format:c format:ruby]
 
 namespace :format do
-  desc 'Format C source files'
-  task :c do
+  desc "Format C source files (with clang-format #{CLANG_FORMAT_MAJOR_VERSION})"
+  task c: 'lint:clang_format_version' do
     sh 'make format'
   end
 
