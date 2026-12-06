@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
-require_relative '../../rakelib/generators/ruby_api_doc'
+require_relative 'documented_api'
 
 # The documentation of the API of the extension (docs/api/ruby, by
 # rakelib/generators/ruby_api_doc.rb) is of the public API that the extension
@@ -9,7 +9,7 @@ require_relative '../../rakelib/generators/ruby_api_doc'
 # Ruby.
 class ApiDocTest < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
-  MODEL = Generators::RubyApiDoc.read
+  MODEL = NarakuDocumentedApi::MODEL
 
   # The singleton methods that `Data.define` and `Struct.new` give to a class.
   GIVEN_SINGLETON_METHODS = {
@@ -17,16 +17,8 @@ class ApiDocTest < Minitest::Test
     Struct => Struct.new(:member).singleton_class.public_instance_methods(false),
   }.freeze
 
-  # The modules and the classes of `Naraku` that are its public constants.
-  def self.modules_in(mod)
-    inner = mod.constants(false).map { mod.const_get(it) }.select { it.is_a?(Module) && it.name.start_with?("#{mod.name}::") }
-    [mod, *inner.flat_map { modules_in(it) }]
-  end
-
-  # The documented ones: not the hidden ones (with `:nodoc:`, or in one with
-  # it). A class is in it once, also with another name (`Naraku::Error` of
-  # `Naraku::C::Error`).
-  MODULES = modules_in(Naraku).uniq.reject { MODEL.namespaces[it.name]&.hidden }.sort_by(&:name).freeze
+  # The documented modules and classes of `Naraku` (test/ruby/documented_api.rb).
+  MODULES = NarakuDocumentedApi::MODULES
 
   def documented(mod) = MODEL.namespaces.fetch(mod.name)
 
