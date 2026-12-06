@@ -751,8 +751,8 @@ static nk_error_t parse_quantifier(nk_parser_t* parser, token_t* tok, nk_node_t*
 static nk_error_t parse_group_alt_body_impl(nk_parser_t* parser, token_t* tok, nk_node_t** out_child_node_ptr);
 
 typedef struct {
-  bool is_extended_mode;
-  bool is_ignore_case;
+  bool extended_mode;
+  bool ignore_case;
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
@@ -768,8 +768,8 @@ typedef struct {
 } parser_state_t;
 
 static inline void parser_state_save(nk_parser_t* parser, parser_state_t* out_state) {
-  out_state->is_extended_mode = parser->is_extended_mode;
-  out_state->is_ignore_case = parser->is_ignore_case;
+  out_state->extended_mode = parser->extended_mode;
+  out_state->ignore_case = parser->ignore_case;
   out_state->dot_allows_newline = parser->dot_allows_newline;
   out_state->class_sets = parser->class_sets;
   out_state->string_escapes = parser->string_escapes;
@@ -785,16 +785,16 @@ static inline void parser_state_save(nk_parser_t* parser, parser_state_t* out_st
 }
 
 static inline void parser_state_apply_option(nk_parser_t* parser, const token_t* tok) {
-  parser->is_extended_mode = tok->data.option.is_extended_mode;
-  parser->is_ignore_case = tok->data.option.is_ignore_case;
+  parser->extended_mode = tok->data.option.extended_mode;
+  parser->ignore_case = tok->data.option.ignore_case;
   parser->dot_allows_newline = tok->data.option.dot_allows_newline;
   parser->char_type_is_ascii_only = tok->data.option.char_type_is_ascii_only;
   parser->posix_char_class_is_ascii_only = tok->data.option.posix_char_class_is_ascii_only;
 }
 
 static inline void parser_state_restore(nk_parser_t* parser, const parser_state_t* state) {
-  parser->is_extended_mode = state->is_extended_mode;
-  parser->is_ignore_case = state->is_ignore_case;
+  parser->extended_mode = state->extended_mode;
+  parser->ignore_case = state->ignore_case;
   parser->dot_allows_newline = state->dot_allows_newline;
   parser->class_sets = state->class_sets;
   parser->string_escapes = state->string_escapes;

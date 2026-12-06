@@ -13,7 +13,7 @@ class CTest < Minitest::Test
   SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
   CASE_FOLD = { mode: C::CASE_FOLD_MODE_FULL, locale: C::CASE_FOLD_LOCALE_NONE }.freeze
   OPTIONS = {
-    is_extended_mode: false, is_ignore_case: false, dot_allows_newline: false, char_type_is_ascii_only: true,
+    extended_mode: false, ignore_case: false, dot_allows_newline: false, char_type_is_ascii_only: true,
     posix_char_class_is_ascii_only: false, class_sets: false, string_escapes: false, unicode_consistent: false,
     strict_escapes: false, grapheme_cluster_boundaries: false, strict_assertion_quantifiers: false,
     character_names: false, possessive_intervals: false, case_fold: CASE_FOLD,
@@ -570,7 +570,7 @@ class CTest < Minitest::Test
     end
     assert_raises(RangeError) { C.parser_init(UTF_8, 'a', OPTIONS.merge(limits: OPTIONS[:limits].merge(max_parse_depth: 1 << 40)), Naraku::Parser.allocate) }
     # A flag is by the truth of its value.
-    assert_equal C::SUCCESS, C.parser_init(UTF_8, 'a', OPTIONS.merge(is_ignore_case: 1, class_sets: nil), Naraku::Parser.allocate)
+    assert_equal C::SUCCESS, C.parser_init(UTF_8, 'a', OPTIONS.merge(ignore_case: 1, class_sets: nil), Naraku::Parser.allocate)
   end
 
   # The tree and the fields are made while the objects are collected.

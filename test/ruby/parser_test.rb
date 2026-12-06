@@ -409,9 +409,9 @@ class ParserTest < Minitest::Test
   end
 
   def test_char_type_ignore_case_option
-    result = parse('\w', is_ignore_case: true)
+    result = parse('\w', ignore_case: true)
     assert_equal :char_type, result[:type]
-    assert_equal true, result[:is_ignore_case]
+    assert_equal true, result[:ignore_case]
   end
 
   # ========================================================================
@@ -584,7 +584,7 @@ class ParserTest < Minitest::Test
     assert_equal [:union, 'x', [:union, [:string], 'a']], class_sexp(parse('(*string_escapes)[x\q{|a}]'))
     # The characters but `\`, `|` and `}` are themselves.
     assert_equal [:string, '[', 'a', '-', ']', ' ', '&', '&'], class_sexp(parse('(*string_escapes)[\q{[a-] &&}]'))
-    assert_equal [:string, 'a', ' ', 'b'], class_sexp(parse('(*string_escapes)[\q{a b}]', is_extended_mode: true))
+    assert_equal [:string, 'a', ' ', 'b'], class_sexp(parse('(*string_escapes)[\q{a b}]', extended_mode: true))
     # The escapes of characters, also of `|`, `}` and `\`.
     assert_equal [:union, [:string, 'a', '|', 'b'], '}', '\\'], class_sexp(parse('(*string_escapes)[\q{a\|b|\}|\\\\}]'))
     assert_equal [:union, [:string, 'a', 'b', 'c'], 'A'], class_sexp(parse('(*string_escapes)[\q{\u{61 62}c|\x41}]'))
@@ -858,8 +858,8 @@ class ParserTest < Minitest::Test
   end
 
   def test_unknown_escape_is_the_letter_itself
-    assert_equal({ type: :literal, buf: 'pL', is_ignore_case: false, case_fold: Naraku::CaseFold::DEFAULT },
-                 parse('\\pL').slice(:type, :buf, :is_ignore_case, :case_fold))
+    assert_equal({ type: :literal, buf: 'pL', ignore_case: false, case_fold: Naraku::CaseFold::DEFAULT },
+                 parse('\\pL').slice(:type, :buf, :ignore_case, :case_fold))
     assert_equal 'i', parse('\\i')[:buf]
   end
 
@@ -1614,25 +1614,25 @@ class ParserTest < Minitest::Test
   # ========================================================================
 
   def test_extended_mode_ignores_spaces
-    result = parse('a b', is_extended_mode: true)
+    result = parse('a b', extended_mode: true)
     assert_equal :literal, result[:type]
     assert_equal 'ab', result[:buf]
   end
 
   def test_extended_mode_ignores_tabs
-    result = parse("a\tb", is_extended_mode: true)
+    result = parse("a\tb", extended_mode: true)
     assert_equal :literal, result[:type]
     assert_equal 'ab', result[:buf]
   end
 
   def test_extended_mode_ignores_newlines
-    result = parse("a\nb", is_extended_mode: true)
+    result = parse("a\nb", extended_mode: true)
     assert_equal :literal, result[:type]
     assert_equal 'ab', result[:buf]
   end
 
   def test_extended_mode_ignores_comments
-    result = parse("a# comment\nb", is_extended_mode: true)
+    result = parse("a# comment\nb", extended_mode: true)
     assert_equal :literal, result[:type]
     assert_equal 'ab', result[:buf]
   end
@@ -1656,15 +1656,15 @@ class ParserTest < Minitest::Test
   # ========================================================================
 
   def test_ignore_case_flag_on_literal
-    result = parse('a', is_ignore_case: true)
+    result = parse('a', ignore_case: true)
     assert_equal :literal, result[:type]
-    assert_equal true, result[:is_ignore_case]
+    assert_equal true, result[:ignore_case]
   end
 
   def test_ignore_case_flag_off_on_literal
     result = parse('a')
     assert_equal :literal, result[:type]
-    assert_equal false, result[:is_ignore_case]
+    assert_equal false, result[:ignore_case]
   end
 
   def test_dot_allows_newline_flag
@@ -1725,12 +1725,12 @@ class ParserTest < Minitest::Test
     group = result[:children][0]
     assert_equal :group, group[:type]
     assert_equal :literal, group[:child][:type]
-    assert_equal true, group[:child][:is_ignore_case]
+    assert_equal true, group[:child][:ignore_case]
 
     literal = result[:children][1]
     assert_equal :literal, literal[:type]
     assert_equal 'a', literal[:buf]
-    assert_equal false, literal[:is_ignore_case]
+    assert_equal false, literal[:ignore_case]
   end
 
   def test_group_inline_option_v_and_capital_i_are_removed
@@ -1897,11 +1897,11 @@ class ParserTest < Minitest::Test
   def test_switch_before_standalone_option
     result = parse('(*class_sets)(?i)[a]')
     assert_equal true, result[:child][:class_sets]
-    assert_equal true, result[:child][:is_ignore_case]
+    assert_equal true, result[:child][:ignore_case]
   end
 
   def test_switch_after_ignored_spaces_and_comments_under_x
-    result = parse("\n  (*class_sets)  # comment\n  [a]\n", is_extended_mode: true)
+    result = parse("\n  (*class_sets)  # comment\n  [a]\n", extended_mode: true)
     assert_equal true, result[:class_sets]
     assert_equal true, parse('(?x: (?#c) (*class_sets) [a])')[:child][:class_sets]
   end
@@ -1918,7 +1918,7 @@ class ParserTest < Minitest::Test
   end
 
   def test_space_inside_switch_open_is_not_a_switch
-    assert_parse_error('( *class_sets)', 'nothing to repeat', offset: 2, length: 1, is_extended_mode: true)
+    assert_parse_error('( *class_sets)', 'nothing to repeat', offset: 2, length: 1, extended_mode: true)
   end
 
   def test_error_undefined_switch
@@ -2153,7 +2153,7 @@ class ParserTest < Minitest::Test
     end
     pattern = "\n  (*max_parse_depth=3)  # comment\n  (**no_backtrack) (*class_sets) [a]\n"
     settings = { max_parse_depth: 3, no_backtrack: true }
-    assert_equal settings, execution_settings_of(pattern, is_extended_mode: true)
+    assert_equal settings, execution_settings_of(pattern, extended_mode: true)
   end
 
   # A switch of an execution setting is only at the head of the pattern: not

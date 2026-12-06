@@ -2665,7 +2665,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
       case '\r':
       case '\f':
         // These whitespace characters are ignored in extended mode.
-        if (parser->is_extended_mode) {
+        if (parser->extended_mode) {
           retry = true;
           continue;
         }
@@ -2673,7 +2673,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
 
       case '#':
         // In extended mode, `#` is the start of a comment.
-        if (parser->is_extended_mode) {
+        if (parser->extended_mode) {
           while (parser->pattern_bytes < parser->pattern_bytes_end) {
             int8_t width;
             uint32_t code;
@@ -3100,8 +3100,8 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
               case '-':
               case ':':
               {
-                out_token->data.option.is_extended_mode = parser->is_extended_mode;
-                out_token->data.option.is_ignore_case = parser->is_ignore_case;
+                out_token->data.option.extended_mode = parser->extended_mode;
+                out_token->data.option.ignore_case = parser->ignore_case;
                 out_token->data.option.dot_allows_newline = parser->dot_allows_newline;
                 out_token->data.option.char_type_is_ascii_only = parser->char_type_is_ascii_only;
                 out_token->data.option.posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
@@ -3119,7 +3119,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                   switch (code) {
                     case 'i':
                       parser->pattern_bytes += width;
-                      out_token->data.option.is_ignore_case = is_positive;
+                      out_token->data.option.ignore_case = is_positive;
                       break;
                     case 'm':
                       parser->pattern_bytes += width;
@@ -3127,7 +3127,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                       break;
                     case 'x':
                       parser->pattern_bytes += width;
-                      out_token->data.option.is_extended_mode = is_positive;
+                      out_token->data.option.extended_mode = is_positive;
                       break;
                     case 'd':
                       if (!is_positive) {
@@ -3519,7 +3519,7 @@ nk_error_t ink_lex(nk_parser_t* parser, token_t* out_token) {
   const uint8_t* bytes = parser->pattern_bytes;
   if (
     bytes < parser->pattern_bytes_end && *bytes < 0x80 && parser->ascii_compatible && !lex_special_ascii[*bytes] &&
-    parser->code_escape_brace_bytes == NULL && !(parser->is_extended_mode && is_extended_mode_special(*bytes))
+    parser->code_escape_brace_bytes == NULL && !(parser->extended_mode && is_extended_mode_special(*bytes))
   ) {
     parser->pattern_bytes = bytes + 1;
     out_token->type = TK_LITERAL;

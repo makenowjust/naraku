@@ -33,8 +33,8 @@ nk_error_t ink_parser_init(
 
   out_parser->pattern_bytes = pattern_bytes;
 
-  out_parser->is_extended_mode = options.is_extended_mode;
-  out_parser->is_ignore_case = options.is_ignore_case;
+  out_parser->extended_mode = options.extended_mode;
+  out_parser->ignore_case = options.ignore_case;
   out_parser->dot_allows_newline = options.dot_allows_newline;
   out_parser->char_type_is_ascii_only = options.char_type_is_ascii_only;
   out_parser->posix_char_class_is_ascii_only = options.posix_char_class_is_ascii_only;

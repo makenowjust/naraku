@@ -204,8 +204,8 @@ void test_random_parser_pattern(const nk_encoding_t* enc, test_rng_t* rng, test_
 
 nk_parser_options_t test_parser_options(uint32_t bits) {
   nk_parser_options_t options = nk_parser_options_default();
-  options.is_extended_mode = (bits & 1) != 0;
-  options.is_ignore_case = (bits & 2) != 0;
+  options.extended_mode = (bits & 1) != 0;
+  options.ignore_case = (bits & 2) != 0;
   options.dot_allows_newline = (bits & 4) != 0;
   options.class_sets = (bits & 8) != 0;
   options.unicode_consistent = (bits & 256) != 0;

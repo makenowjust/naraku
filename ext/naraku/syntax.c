@@ -121,8 +121,8 @@ static nk_node_t* node_get(VALUE obj, parser_data_t** out_parser) {
 nk_parser_options_t naraku_c_parser_options_get(VALUE value) {
   VALUE hash = naraku_c_struct(value, 16);
   nk_parser_options_t options = {
-    .is_extended_mode = RTEST(NARAKU_C_FIELD(hash, "is_extended_mode")),
-    .is_ignore_case = RTEST(NARAKU_C_FIELD(hash, "is_ignore_case")),
+    .extended_mode = RTEST(NARAKU_C_FIELD(hash, "extended_mode")),
+    .ignore_case = RTEST(NARAKU_C_FIELD(hash, "ignore_case")),
     .dot_allows_newline = RTEST(NARAKU_C_FIELD(hash, "dot_allows_newline")),
     .char_type_is_ascii_only = RTEST(NARAKU_C_FIELD(hash, "char_type_is_ascii_only")),
     .posix_char_class_is_ascii_only = RTEST(NARAKU_C_FIELD(hash, "posix_char_class_is_ascii_only")),
@@ -348,7 +348,7 @@ static VALUE pattern_offset(const nk_parser_t* parser, const uint8_t* bytes) {
  * - `scheme`, `ascii_compatible`;
  * - `pattern_bytes_begin`: the pattern (`pattern_bytes_begin` to
  *   `pattern_bytes_end`), a String;
- * - the options and the switches (`is_extended_mode`, `is_ignore_case`,
+ * - the options and the switches (`extended_mode`, `ignore_case`,
  *   `dot_allows_newline`, `char_type_is_ascii_only`,
  *   `posix_char_class_is_ascii_only`, `class_sets`, `string_escapes`,
  *   `unicode_consistent`, `strict_escapes`, `grapheme_cluster_boundaries`,
@@ -375,8 +375,8 @@ static VALUE c_parser_t(VALUE self, VALUE parser) {
   SET(h, "scheme", INT2FIX(p->scheme));
   SET(h, "ascii_compatible", NK_RBOOL(p->ascii_compatible));
   SET(h, "pattern_bytes_begin", pattern);
-  SET(h, "is_extended_mode", NK_RBOOL(p->is_extended_mode));
-  SET(h, "is_ignore_case", NK_RBOOL(p->is_ignore_case));
+  SET(h, "extended_mode", NK_RBOOL(p->extended_mode));
+  SET(h, "ignore_case", NK_RBOOL(p->ignore_case));
   SET(h, "dot_allows_newline", NK_RBOOL(p->dot_allows_newline));
   SET(h, "char_type_is_ascii_only", NK_RBOOL(p->char_type_is_ascii_only));
   SET(h, "posix_char_class_is_ascii_only", NK_RBOOL(p->posix_char_class_is_ascii_only));
@@ -407,7 +407,7 @@ static VALUE c_parser_t(VALUE self, VALUE parser) {
 
 // The settings of reading characters, as the keys of the node itself.
 static void set_char_settings(VALUE h, const nk_char_settings_t* settings) {
-  SET(h, "is_ignore_case", NK_RBOOL(settings->is_ignore_case));
+  SET(h, "ignore_case", NK_RBOOL(settings->ignore_case));
   SET(h, "case_fold", naraku_c_case_fold_new(settings->case_fold));
   SET(h, "charset_mode", INT2FIX(settings->charset_mode));
 }
@@ -648,7 +648,7 @@ static VALUE node_to_h(const parser_data_t* data, const nk_node_t* node) {
  * its type, with these differences from the fields of the structs.
  *
  * - The fields of an `nk_char_settings_t` are the keys of the node itself
- *   (`is_ignore_case`; `case_fold`, an `nk_case_fold_t`; `charset_mode`, a
+ *   (`ignore_case`; `case_fold`, an `nk_case_fold_t`; `charset_mode`, a
  *   `CHARSET_*`).
  * - A pattern buffer is a String: `buf`, and `name` for a `name_buf`
  *   (`nil` when the node has no name).

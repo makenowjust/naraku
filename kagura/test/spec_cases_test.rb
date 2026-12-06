@@ -13,9 +13,9 @@ class SpecCasesTest < Minitest::Test
   PLACEHOLDERS = { 'TAB' => "\t", 'LF' => "\n", 'VT' => "\v", 'FF' => "\f", 'CR' => "\r" }.freeze
 
   FLAG_OPTIONS = {
-    'i' => { is_ignore_case: true },
+    'i' => { ignore_case: true },
     'm' => { dot_allows_newline: true },
-    'x' => { is_extended_mode: true },
+    'x' => { extended_mode: true },
     'a' => { char_type_is_ascii_only: true, posix_char_class_is_ascii_only: true },
   }.freeze
 
