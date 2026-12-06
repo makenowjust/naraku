@@ -144,16 +144,31 @@ class CModuleTest < Minitest::Test
     assert_empty unbound - declarations[:variable], 'the listed variables that are not of the C API'
   end
 
+  def internal = MODEL.namespaces.fetch('Naraku::Internal')
+
+  # The functions of `Naraku::Internal`, as those of `Naraku::C`: the ones of
+  # the functions of the internal headers, and the ones named as a type, which
+  # read the fields of the data of the type.
+  def internal_names = internal.definitions.values.select { it.kind == :class_method }.map(&:name)
+
+  def internal_functions = internal_names.reject { it.end_with?('_t') }
+
+  def internal_readers = internal_names.select { it.end_with?('_t') }
+
   # `Naraku::Internal`, apart from `Naraku::C` and out of the documentation,
   # has the functions of the internal headers: `Naraku::Internal.NAME` is
   # `ink_NAME`, which is not a function of the public headers.
   def test_internal_functions_are_functions_of_the_internal_headers
-    internal = MODEL.namespaces.fetch('Naraku::Internal')
     assert internal.hidden
-    names = internal.definitions.values.select { it.kind == :class_method }.map(&:name)
-    refute_empty names
+    refute_empty internal_functions
     functions = CModuleTest.declarations('internal')[:function]
-    assert_empty(names.reject { functions.include?("ink_#{it}") })
-    assert_empty(names.select { declarations[:function].include?("ink_#{it}") })
+    assert_empty(internal_functions.reject { functions.include?("ink_#{it}") })
+    assert_empty(internal_functions.select { declarations[:function].include?("ink_#{it}") })
+  end
+
+  def test_internal_readers_are_types_of_the_internal_headers
+    assert_equal %w[program_t], internal_readers
+    types = CModuleTest.declarations('internal')[:type].map { it.delete_prefix('struct ').delete_prefix('union ') }
+    assert_empty(internal_readers.reject { types.include?("ink_#{it}") })
   end
 end
