@@ -6,17 +6,6 @@
 
 #include <string.h>
 
-// ============================================================================
-//
-// `Naraku::Parser`.
-//
-// `parse` parses the pattern, resolves the names and the references in it, and
-// returns the tree as Hashes. The tree lives in the arena of the C parser, so
-// the parser is freed as soon as the tree, the warnings, and the information of
-// the captures are converted (kept in the instance variables).
-//
-// ============================================================================
-
 static VALUE naraku_cParser;
 
 // ----------------------------------------------------------------------------
@@ -933,6 +922,22 @@ static VALUE parser_s_lookup_prop_name(
 }
 
 void Init_naraku_parser(void) {
+  /*
+   * A parser of a pattern (`nk_parser_t`). `Naraku::Parser.new` takes the
+   * pattern, its encoding and the options of parsing, and one of these parses
+   * it, once (again, `RuntimeError`):
+   *
+   * - `#parse` parses the pattern, resolves the names and the references in
+   *   it, and returns the tree as Hashes;
+   * - `#parse_light` parses it by the light parser (`nk_prism_parse_regexp`),
+   *   without the tree.
+   *
+   * The other attributes are the results of parsing (the warnings, the
+   * errors, the execution settings, the limits, and the information of the
+   * captures). The tree lives in the arena of the C parser, so the C parser
+   * is freed as soon as the tree and the results are converted (kept in the
+   * attributes).
+   */
   naraku_cParser = rb_define_class_under(rb_mNaraku, "Parser", rb_cObject);
   rb_undef_alloc_func(naraku_cParser);
   rb_define_singleton_method(naraku_cParser, "_new", parser_s_new, 3);
@@ -940,8 +945,28 @@ void Init_naraku_parser(void) {
   rb_define_method(naraku_cParser, "parse", parser_parse, 0);
   rb_define_method(naraku_cParser, "parse_light", parser_parse_light, -1);
 
+  /*
+   * The default limit of the largest number in an interval (e.g., `a{n,m}`)
+   * (`NK_DEFAULT_MAX_INTERVAL_BOUND`), the default of the option
+   * `max_interval_bound_limit` of `Naraku::Parser.new`.
+   */
   rb_define_const(naraku_cParser, "DEFAULT_MAX_INTERVAL_BOUND", UINT2NUM(NK_DEFAULT_MAX_INTERVAL_BOUND));
+  /*
+   * The default limit of the deepest nesting of groups and character classes
+   * (`NK_DEFAULT_MAX_PARSE_DEPTH`), the default of the option
+   * `max_parse_depth_limit` of `Naraku::Parser.new`.
+   */
   rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_DEPTH", UINT2NUM(NK_DEFAULT_MAX_PARSE_DEPTH));
+  /*
+   * The default limit of the memory for the tree, in bytes
+   * (`NK_DEFAULT_MAX_PARSE_ARENA_SIZE`), the default of the option
+   * `max_parse_arena_size_limit` of `Naraku::Parser.new`.
+   */
   rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_ARENA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_PARSE_ARENA_SIZE));
+  /*
+   * The default limit of the memory of the NFA of a pattern, in bytes
+   * (`NK_DEFAULT_MAX_NFA_SIZE`), the default of the option
+   * `max_nfa_size_limit` of `Naraku::Parser.new`.
+   */
   rb_define_const(naraku_cParser, "DEFAULT_MAX_NFA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_NFA_SIZE));
 }
