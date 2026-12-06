@@ -16,6 +16,18 @@ module Naraku
   CaseFold = Data.define(:mode, :locale)
 
   class CaseFold
+    ##
+    # :attr_reader: mode
+    #
+    # The mode of the case folding, a key of `MODES`: `:full` (the default)
+    # or `:simple`.
+
+    ##
+    # :attr_reader: locale
+    #
+    # The locale of the case folding, a key of `LOCALES`: `:none` (the
+    # default), `:turkic`, `:lithuanian` or `:ascii`.
+
     # The modes of case folding (`nk_case_fold_mode_t`) by their names:
     # `:full`, the full case folding (with the folds to several codes, such as
     # U+00DF to `ss`), and `:simple`, the simple case folding (one code to one

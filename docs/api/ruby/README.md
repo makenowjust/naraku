@@ -11,7 +11,7 @@ with `_`, the private ones, and the ones with `:nodoc:`.
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 6 | 3 | 0 | 0 |
-| [Naraku::CaseFold](Naraku/CaseFold.md) | 3 | 1 | 3 | 2 |
+| [Naraku::CaseFold](Naraku/CaseFold.md) | 3 | 1 | 3 | 0 |
 | [Naraku::Encoding](Naraku/Encoding.md) | 120 | 4 | 47 | 0 |
 | [Naraku::Encoding::HeadCache](Naraku/Encoding/HeadCache.md) | 0 | 1 | 1 | 0 |
 | [Naraku::Error](Naraku/Error.md) | 0 | 0 | 1 | 0 |
@@ -22,7 +22,6 @@ with `_`, the private ones, and the ones with `:nodoc:`.
 
 ## Without a description
 
-- [Naraku::CaseFold](Naraku/CaseFold.md): `#locale`, `#mode`
 
 ## Writing the descriptions
 
