@@ -87,8 +87,9 @@ bundle exec rake test         # test:c, test:ruby, test:kagura and test:tools
   plain implementation of the matching in Ruby on the tree of the parser,
   which defines the results of a matching. Its tests run the test cases
   written in the specification (`docs/ja/spec`).
-- `rake test:tools`: the tests of the libraries of the Rake tasks (`test/tools`),
-  as the watchdog of the memory below. They do not load Naraku.
+- `rake test:tools`: the tests of the libraries of the Rake tasks (`rakelib`, as
+  the watchdog of the memory below) and of the generators (`tools/lib`), in
+  `test/tools`. They do not load Naraku; some read the UCD in `data/unicode`.
 
 `TESTOPTS` is passed to the runner of the tests, and `JOBS` is the number of the processes.
 

@@ -288,8 +288,8 @@ namespace :test do
     run_cruby_tests('build/ext', dir: 'kagura/test', libs: ['kagura/lib'])
   end
 
-  desc 'Run the tests of the libraries of the Rake tasks (test/tools), without the CRuby extension'
-  task(:tools) { run_ruby_tests('test/tools') }
+  desc 'Run the tests of the libraries of the Rake tasks and of the generators (test/tools), without the CRuby extension'
+  task(tools: 'data:unicode') { run_ruby_tests('test/tools') }
 end
 
 desc 'Run all the lints (lint:ruby, lint:downloaded_mappings, lint:generated, lint:mappings, lint:prism_sources, ' \
