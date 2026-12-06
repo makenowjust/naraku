@@ -339,7 +339,9 @@ class RubyApiDocTest < Minitest::Test
         return nk_point_x(get(point));
       }
 
-      static VALUE low_point_raw(VALUE self, VALUE point, VALUE index) {
+      /* `nk_point_raw`. */
+      static VALUE
+      low_point_raw(VALUE self, VALUE point, VALUE index) {
         return nk_point_raw(get(point), index);
       }
 
@@ -413,6 +415,8 @@ class RubyApiDocTest < Minitest::Test
     assert_equal ['point_x(point) -> integer'], low.definitions.fetch([:class_method, 'point_x']).signature
     assert_equal ['point_raw(point, index)'], low.definitions.fetch([:class_method, 'point_raw']).signature
     assert_equal 2, low.definitions.fetch([:class_method, 'point_raw']).arity
+    # The type of the function is on the line before its name.
+    assert_equal '`nk_point_raw`.', low.definitions.fetch([:class_method, 'point_raw']).doc
     assert_includes module_page('Geometry::Low'), 'Defined in `ext/low.c` (`low_point_x`). Calls [`nk_point_x`](../../c/naraku/point.md#nk_point_x).'
     # The files of a module or a class are listed with commas.
     source = "void Init_%s(void) {\n  VALUE m = rb_define_module(\"M\");\n  rb_define_const(m, \"%s\", INT2FIX(0));\n}\n"
@@ -439,7 +443,7 @@ class RubyApiDocTest < Minitest::Test
     assert_includes text, "### `UNIT_*` (2 constants)\n\n```c\nDEFINE_CONSTANT(NK_UNIT_METER);\nDEFINE_CONSTANT(NK_UNIT_KILOMETER);\n```\n\n" \
                           "The units ([`NK_UNIT`](../../c/naraku/point.md#nk_unit_t)).\n\n`UNIT_KILOMETER`,\n`UNIT_METER`\n"
     assert_includes text, "### The constants of `DEFINE_CONSTANT` (1 constants)\n\n```c\nDEFINE_CONSTANT(NK_ZERO);\n```\n\n(No description.)\n"
-    assert_includes text, "## Without a description\n\n- the constants of `DEFINE_CONSTANT` (1 constants)\n- `.point_raw`\n"
+    assert_includes text, "## Without a description\n\n- the constants of `DEFINE_CONSTANT` (1 constants)\n"
   end
 
   def test_calls_of_the_functions_of_a_module

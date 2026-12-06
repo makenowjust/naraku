@@ -670,7 +670,8 @@ module Generators
       end
 
       def scan_functions(file, code)
-        code.scan(/^((?:[A-Za-z_]\w*[ \t*]+)+)(\w+)\(([^()]*)\)[ \t]*\{[ \t]*$/) do
+        # The type of a function may be on the line before its name.
+        code.scan(/^((?:[A-Za-z_]\w*(?:[ \t*]+|\n))+)(\w+)\(([^()]*)\)[ \t]*\{[ \t]*$/) do
           match = Regexp.last_match
           finish = code.index(/^\}/, match.end(0)) || code.size
           parameters = match[3].split(',').map { it.strip[/\w+\z/] }.reject { it == 'void' }
