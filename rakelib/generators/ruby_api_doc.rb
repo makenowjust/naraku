@@ -17,7 +17,8 @@ module Generators
   #   members), the comments of the attributes that the code does not define
   #   by an `attr_reader` (`##` and `:attr_reader: NAME`, e.g., of the
   #   members), the constants taken from another module
-  #   (`MODULE.constants.grep(/\APREFIX/).each { const_set(...) }`), and
+  #   (`MODULE.constants.grep(/\APREFIX/).each { const_set(...) }`, or
+  #   without `grep`), and
   #   `private` and the like. Other ways to define a method are not read.
   # - The sources in C are read as text: the calls of `rb_define_module`,
   #   `rb_define_class`, `rb_define_method`, `rb_define_module_function`,
@@ -89,8 +90,10 @@ module Generators
         comment: the constants of the calls from it to the next such call.
       - The constants that a module takes from another one, by
         `MODULE.constants.grep(/\\APREFIX/).each { const_set(...) }` (by their
-        names without the prefix), are described together, by the comment
-        before it (RDoc does not read these constants).
+        names without the prefix) or by
+        `MODULE.constants.each { const_set(...) }` (all of them, by their
+        names), are described together, by the comment before it (RDoc does
+        not read these constants).
       - A name of the C API in backticks (as `` `nk_encoding_fold` ``) becomes
         a link to its documentation.
     MARKDOWN
@@ -118,7 +121,8 @@ module Generators
     # A group of the calls of a definer with a description of its own is
     # titled by the prefix of its names (`by_prefix`). The constants taken
     # from another module (`source`, a path) are the ones of the names
-    # beginning with `prefix` there, without a definer.
+    # beginning with `prefix` there (all of them, with an empty `prefix`),
+    # without a definer.
     Family = Struct.new(:definer, :doc, :file, :uses, :names_in_uses, :language, :by_prefix, :source, :prefix, keyword_init: true)
 
     # A module or a class: its path (`Naraku::Encoding`), `kind` (:module or
@@ -564,21 +568,24 @@ module Generators
       # The constants taken from another module:
       # `MODULE.constants.grep(/\APREFIX/).each { const_set(...) }`, which
       # defines the constants of `MODULE` whose names begin with the prefix, by
-      # their names without it. Reads the statement if it is one, and returns
-      # whether it is.
+      # their names without it, or `MODULE.constants.each { const_set(...) }`,
+      # which defines all of them, by their names. Reads the statement if it
+      # is one, and returns whether it is.
       def takes_constants?(node, scope)
         return false unless scope.namespace && node.name == :each && node.block.is_a?(Prism::BlockNode)
+        return false unless node.block.slice.match?(/\bconst_set\b/)
 
-        grep = node.receiver
-        return false unless grep.is_a?(Prism::CallNode) && grep.name == :grep && grep.receiver.is_a?(Prism::CallNode)
-        return false unless grep.receiver.name == :constants && constant?(grep.receiver.receiver)
-
-        pattern = grep.arguments&.arguments&.first
-        prefix = pattern.is_a?(Prism::RegularExpressionNode) && pattern.unescaped[/\A\\A(\w+)\z/, 1]
-        return false unless prefix && node.block.slice.match?(/\bconst_set\b/)
+        constants = node.receiver
+        prefix = ''
+        if constants.is_a?(Prism::CallNode) && constants.name == :grep
+          pattern = constants.arguments&.arguments&.first
+          prefix = pattern.is_a?(Prism::RegularExpressionNode) && pattern.unescaped[/\A\\A(\w+)\z/, 1]
+          constants = constants.receiver
+        end
+        return false unless prefix && constants.is_a?(Prism::CallNode) && constants.name == :constants && constant?(constants.receiver)
 
         code = RubyApiDoc.dedent(@lines[(node.location.start_line - 1)..(node.location.end_line - 1)].map(&:chomp))
-        @model.take_constants(scope.namespace, grep.receiver.receiver.slice, prefix, doc: comment_of(node).text, file: @file, code:)
+        @model.take_constants(scope.namespace, constants.receiver.slice, prefix, doc: comment_of(node).text, file: @file, code:)
         true
       end
 
@@ -1094,11 +1101,15 @@ module Generators
 
         family = item.first.family
         return "`#{ApiDoc.prefix_of(item.map(&:name))}*` (#{item.size} constants)" unless family
-        return "The constants `#{family.prefix}*` of `#{family.source}` (#{item.size} constants)" if family.source
+        return "The constants #{Writer.taken(family)}`#{family.source}` (#{item.size} constants)" if family.source
         return "The constants of `#{family.definer}` (#{item.size} constants)" unless family.by_prefix
 
         item.size == 1 ? "`#{item.first.name}`" : "`#{ApiDoc.prefix_of(item.map(&:name))}*` (#{item.size} constants)"
       end
+
+      # The constants of a family that are taken from its source, up to the
+      # name of the source: the ones of a prefix, or all of them.
+      def self.taken(family) = family.prefix.empty? ? 'of ' : "`#{family.prefix}*` of "
 
       def write_constant(out, from, namespace, item)
         out.puts "### #{Writer.title_of(item)}"
@@ -1115,7 +1126,7 @@ module Generators
             out.puts
           end
           if family.source
-            out.puts "Defined in `#{family.file}`, from the constants `#{family.prefix}*` of #{link(from, family.source)}."
+            out.puts "Defined in `#{family.file}`, from the constants #{Writer.taken(family)}#{link(from, family.source)}."
           else
             out.puts "Defined in `#{family.file}` (`#{family.definer}`)."
           end

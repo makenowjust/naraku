@@ -391,7 +391,13 @@ class RubyApiDocTest < Minitest::Test
         # The units of `Geometry::Low`, by their names without `UNIT_`.
         Low.constants.grep(/\\AUNIT_/).each { const_set(it.to_s.delete_prefix('UNIT_'), Low.const_get(it)) }
 
-        Low.constants.each { const_set(it, 1) }
+        Low.constants.each { freeze }
+      end
+
+      # All that is low.
+      module All
+        # The constants of `Geometry::Low`, by their names.
+        Low.constants.each { const_set(it, Low.const_get(it)) }
       end
     end
   RUBY
@@ -469,6 +475,22 @@ class RubyApiDocTest < Minitest::Test
                           "Low.constants.grep(/\\AUNIT_/).each { const_set(it.to_s.delete_prefix('UNIT_'), Low.const_get(it)) }\n```\n\n" \
                           "The units of [`Geometry::Low`](Low.md), by their names without `UNIT_`.\n\n`KILOMETER`,\n`METER`\n\n" \
                           'Defined in `lib/geometry.rb`, from the constants `UNIT_*` of [`Geometry::Low`](Low.md).'
+    refute_includes text, 'Without a description'
+  end
+
+  # Without `grep`, all the constants of the module are taken, by their names.
+  def test_all_constants_taken_from_a_module
+    all = module_model.namespaces.fetch('Geometry::All')
+    assert_equal module_model.namespaces.fetch('Geometry::Low').constants.map(&:name), all.constants.map(&:name)
+    assert_includes all.constants.map(&:name), 'UNIT_METER'
+    family = all.constants.first.family
+    assert_equal 'Geometry::Low', family.source
+    assert_equal '', family.prefix
+    text = module_page('Geometry::All')
+    assert_includes text, "### The constants of `Geometry::Low` (#{all.constants.size} constants)\n\n```ruby\n" \
+                          "Low.constants.each { const_set(it, Low.const_get(it)) }\n```\n\n" \
+                          "The constants of [`Geometry::Low`](Low.md), by their names.\n\n"
+    assert_includes text, 'Defined in `lib/geometry.rb`, from the constants of [`Geometry::Low`](Low.md).'
     refute_includes text, 'Without a description'
   end
 
