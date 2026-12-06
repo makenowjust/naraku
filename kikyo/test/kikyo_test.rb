@@ -336,154 +336,246 @@ class KikyoTest < Minitest::Test
     C
   end
 
-  def test_types_and_functions_of_the_prelude
+  def test_constants_and_enums_of_the_c_api
     header, c = translate(<<~RUBY)
-      #: (Encoding enc, CaseFold case_fold, Array[u32] codes) -> Array[u32]
-      def simple_fold(enc, case_fold, codes)
-        return codes.freeze if codes.size > Encoding::MAX_FOLD_LEN
+      #: (C::char_status_t status, u32 len) -> u32
+      def weight(status, len)
+        return C::MAX_FOLD_LEN if len > C::MAX_FOLD_LEN
 
-        folded = enc.fold(codes[0], case_fold: case_fold.with(kind: :simple), mode: :compat)
-        folded == codes ? [codes[0], codes[0]] : folded
+        case status
+        when C::CHAR_VALID then 1
+        when C::CHAR_INVALID, C::CHAR_INCOMPLETE then Internal::NFA_STATE_SIZE
+        end
+      end
+
+      #: (C::case_fold_locale_t locale) -> bool
+      def turkic?(locale)
+        case locale
+        when C::CASE_FOLD_LOCALE_TURKIC then true
+        else false
+        end
+      end
+
+      #: (Internal::prefilter_flag_t flags) -> u8
+      def low(flags) = flags
+    RUBY
+    # The macros of the C API are those of its headers, which the header does
+    # not check.
+    refute_includes header, '_check_t[NK_'
+    assert_includes c, "if (len > NK_MAX_FOLD_LEN) {\n    return NK_MAX_FOLD_LEN;\n  }\n"
+    # A case on all the enumerators of an enum.
+    assert_includes c, <<~C
+      switch (status) {
+          case NK_CHAR_VALID:
+            return 1;
+          case NK_CHAR_INVALID:
+          case NK_CHAR_INCOMPLETE:
+          default:
+            return INK_NFA_STATE_SIZE;
+        }
+    C
+    assert_includes c, "bool ink_sample_turkic(nk_case_fold_locale_t locale) {\n  switch (locale) {\n    " \
+                       "case NK_CASE_FOLD_LOCALE_TURKIC:\n      return true;\n    default:\n      return false;\n"
+    # The flags are from 0 to all of them (31), in u8.
+    assert_includes c, "uint8_t ink_sample_low(ink_prefilter_flag_t flags) {\n  return flags;\n}"
+  end
+
+  def test_structs_of_the_c_api_as_hashes
+    header, c = translate(<<~RUBY)
+      #: (C::case_fold_t case_fold) -> C::case_fold_t
+      def simple(case_fold) = case_fold.merge(kind: C::CASE_FOLD_SIMPLE)
+
+      #: () -> C::case_fold_t
+      def full = { locale: C::CASE_FOLD_LOCALE_NONE, kind: C::CASE_FOLD_FULL }
+
+      #: (C::Encoding enc) -> bool
+      def ascii?(enc)
+        info = C.scheme_info(C.encoding_t(enc)[:scheme])
+        (info[:flags] & C::SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && C.scheme_info(C.encoding_t(enc)[:scheme])[:max_len] == 1
+      end
+
+      #: (C::Encoding enc) -> Array[u64]
+      def single_bytes(enc) = C.scheme_info(C.encoding_t(enc)[:scheme])[:single_byte_chars]
+    RUBY
+    refute_includes header, '} nk_case_fold_t;'
+    assert_includes c, "nk_case_fold_t ink_sample_simple(nk_case_fold_t case_fold) {\n  " \
+                       "return (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold.locale};\n}"
+    # A Hash literal of all the fields, in any order.
+    assert_includes c, 'return (nk_case_fold_t){.kind = NK_CASE_FOLD_FULL, .locale = NK_CASE_FOLD_LOCALE_NONE};'
+    # The struct of an object, and one that a function returns a pointer to,
+    # are read through the pointers.
+    assert_includes c, "nk_scheme_info_t info = *nk_scheme_info(enc->scheme);\n"
+    assert_includes c, '(info.flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && nk_scheme_info(enc->scheme)->max_len == 1'
+    # An array of a fixed length is copied into an Array.
+    assert_includes c, 'return ink_u64_array_from(compiler, nk_scheme_info(enc->scheme)->single_byte_chars, 4, out_result);'
+    assert_includes header, "static inline nk_error_t\nink_u64_array_from(ink_compiler_t* compiler, const uint64_t* items, " \
+                            'size_t len, ink_u64_array_t** out_array) {'
+  end
+
+  def test_calls_of_the_c_api_with_outputs
+    header, c = translate(<<~RUBY)
+      #: (C::Encoding enc, C::case_fold_t case_fold, u32 code) -> Array[u32]
+      def fold(enc, case_fold, code) = C.encoding_fold(enc, C::CHARSET_COMPAT, case_fold, code)
+
+      #: (C::Encoding enc, C::case_fold_t case_fold, Array[u32] codes) -> usize
+      def unfolded(enc, case_fold, codes)
+        total = 0 #: usize
+        C.encoding_unfold(enc, C::CHARSET_COMPAT, case_fold, codes).each { total += it[:folded_len] }
+        total
+      end
+
+      #: (C::Encoding enc, C::case_fold_t case_fold, usize cap) -> Array[u32]?
+      def classes(enc, case_fold, cap)
+        total, elements = C.encoding_fold_classes(enc, C::CHARSET_COMPAT, case_fold, cap)
+        total <= cap ? elements : nil
+      end
+
+      #: (C::scheme_t scheme, u32 code) -> String
+      def encode(scheme, code)
+        result, bytes = C.scheme_encode(scheme, code, 4)
+        result[:status] == C::ENCODE_OK ? bytes : ''
       end
     RUBY
-    assert_includes header, 'typedef char ink_encoding_max_fold_len_check_t[NK_MAX_FOLD_LEN == 3 ? 1 : -1];'
-    assert_includes header, <<~C
-      nk_error_t ink_encoding_fold(
-        ink_compiler_t* compiler,
-        const nk_encoding_t* self,
-        uint32_t code,
-        nk_case_fold_t case_fold,
-        nk_charset_mode_t mode,
-        ink_u32_array_t** out_result
-      );
-    C
-    refute_includes header, '} nk_case_fold_t;'
-    assert_includes c, "if (codes->len > NK_MAX_FOLD_LEN) {\n    *out_result = codes;"
+    # An output of a fixed array: an array of the most elements, of which
+    # the function returns the number.
     assert_includes c, <<~C
-      err = ink_encoding_fold(
-          compiler,
-          enc,
-          codes->items[0],
-          (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold.locale},
-          NK_CHARSET_COMPAT,
-          &folded
-        );
+      uint32_t codes[NK_MAX_FOLD_LEN];
+        size_t count = nk_encoding_fold(enc, NK_CHARSET_COMPAT, case_fold, code, codes);
+        INK_ASSERT(count <= NK_MAX_FOLD_LEN);
+        err = ink_u32_array_from(compiler, codes, count, out_result);
     C
+    # An Array as its items and their length.
     assert_includes c, <<~C
-      if (ink_u32_array_equal(folded, codes)) {
-          err = ink_u32_array_new(compiler, out_result);
+      nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
+        size_t count = nk_encoding_unfold(enc, NK_CHARSET_COMPAT, case_fold, codes->items, codes->len, items);
+    C
+    assert_includes header, "typedef struct {\n  nk_unfold_item_t* items;\n  size_t len;\n  size_t cap;\n} ink_unfold_item_array_t;"
+    # An output of a capacity: as many elements as the total, if not more.
+    assert_includes c, <<~C
+      ink_u32_array_t* elements = NULL;
+        err = ink_u32_array_new_capacity(compiler, cap, &elements);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        size_t total = nk_encoding_fold_classes(enc, NK_CHARSET_COMPAT, case_fold, elements->items, cap);
+        elements->len = total < cap ? total : cap;
+    C
+    # The total of a String is the written of the returned struct.
+    assert_includes c, <<~C
+      size_t cap = 4;
+        ink_u8_array_t* bytes = NULL;
+        err = ink_u8_array_new_capacity(compiler, cap, &bytes);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        nk_encode_t result = nk_scheme_encode(scheme, code, bytes->items, cap);
+        bytes->len = result.written < cap ? result.written : cap;
+    C
+  end
+
+  def test_errors_of_the_c_api_and_function_error
+    header, c = translate(<<~RUBY)
+      #: (C::Encoding enc, String name, usize offset) -> C::prop_name_t
+      def prop(enc, name, offset)
+        err, prop = Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, name)
+        raise PatternError.new(err, offset, name.bytesize) if err != C::SUCCESS
+
+        prop
+      end
+
+      #: (C::Encoding enc, C::PropCache cache, C::char_prop_t prop) -> Array[C::range]
+      def ranges(enc, cache, prop)
+        err, ranges = C.encoding_prop_ranges_cached(enc, C::CHARSET_COMPAT, prop, cache)
+        raise FunctionError.new(err) if err != C::SUCCESS
+
+        ranges.each { raise FunctionError.new(C::ERR_INTERNAL_ERROR) if it.first > it.last }
+        ranges
+      end
+
+      #: (C::Encoding enc, C::PropCache cache, C::string_prop_t prop) -> Array[Array[u32]]
+      def strings(enc, cache, prop)
+        _, strings = C.encoding_string_prop_strings_cached(enc, C::CHARSET_COMPAT, prop, cache)
+        strings
+      end
+
+      #: () -> C::PropCache
+      def new_cache
+        cache = C.prop_cache_new
+        raise FunctionError.new(C::ERR_MEMORY_ALLOCATION_FAILED) unless cache
+
+        cache
+      end
+    RUBY
+    # A String as a view nk_pbuf_t, and the outputs of a function that
+    # returns an error code.
+    assert_includes c, <<~C
+      nk_pbuf_t name_buf =
+          (nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = name->items, .bytes_end = ink_u8_array_at(name, name->len)};
+        nk_prop_name_t prop = (nk_prop_name_t){0};
+        nk_error_t err_ = ink_lookup_prop_name(enc, NK_CHARSET_COMPAT, true, false, &name_buf, &prop);
+        if (err_ != NK_SUCCESS) {
+          return ink_compiler_error(compiler, err_, offset, name->len);
+        }
+    C
+    # nk_ranges_t is converted on its success into an Array of ranges, which
+    # are Ranges of Ruby; raise FunctionError returns the code.
+    assert_includes header, "typedef struct {\n  uint32_t first;\n  uint32_t last;\n} ink_range_t;"
+    assert_includes c, <<~C
+      ink_range_array_t* ranges = NULL;
+        nk_ranges_t ranges_2 = {0};
+        nk_error_t err_ = nk_encoding_prop_ranges_cached(enc, NK_CHARSET_COMPAT, prop, cache, &ranges_2);
+        if (err_ == NK_SUCCESS) {
+          err = ink_range_array_of_ranges(compiler, ranges_2, &ranges);
           if (err != NK_SUCCESS) {
             return err;
           }
-          err = ink_u32_array_push(compiler, *out_result, codes->items[0]);
+        }
+        if (err_ != NK_SUCCESS) {
+          return err_;
+        }
     C
+    assert_includes c, "if (item.first > item.last) {\n      return NK_ERR_INTERNAL_ERROR;\n"
+    assert_includes c, 'err = ink_u32_array_array_of_strings(compiler, strings_2, &strings);'
+    assert_includes header, 'err = ink_u32_array_from(compiler, &strings.data[i + 1], strings.data[i], &string);'
+    # A pointer that may be NULL is an object or nil.
+    assert_includes c, "nk_prop_cache_t* cache = nk_prop_cache_new();\n  if (cache == NULL) {\n    " \
+                       "return NK_ERR_MEMORY_ALLOCATION_FAILED;\n  }\n"
+  end
+
+  def test_views_of_bytes_and_fixed_arrays_of_fields
+    _, c = translate(<<~RUBY)
+      #: (C::scheme_t scheme, String s, usize i, usize n) -> u8
+      def length(scheme, s, i, n) = C.scheme_next(scheme, s.byteslice(i, n))[:len]
+
+      #: (C::Encoding enc, String name) -> Array[u32]
+      def char_name(enc, name)
+        _, found = Internal.lookup_char_name(enc, C::CHARSET_COMPAT, true, name)
+        found[:string]
+      end
+    RUBY
+    assert_includes c, <<~C
+      INK_ASSERT(i <= s->len);
+        INK_ASSERT(n <= s->len - i);
+        return nk_scheme_next(scheme, ink_u8_array_at(s, i), n).len;
+    C
+    assert_includes c, 'return ink_u32_array_from(compiler, found.string, 5, out_result);'
   end
 
   def test_raise_of_a_pattern_error
     _, c = translate(<<~RUBY)
       #: (usize offset) -> void
       def fail_at(offset)
-        raise PatternError.new(ErrorCode::COMPLEMENT_OF_STRINGS, offset, 1)
+        raise PatternError.new(C::ERR_COMPLEMENT_OF_STRINGS, offset, 1)
       end
     RUBY
     assert_includes c, 'return ink_compiler_error(compiler, NK_ERR_COMPLEMENT_OF_STRINGS, offset, 1);'
-  end
-
-  def test_rescue_of_a_function_that_raises_with_a_tuple_and_a_string
-    header, c = translate(<<~RUBY)
-      #: (Encoding enc, String name, usize offset) -> u32
-      def first_code(enc, name, offset)
-        _, codes = enc.lookup_char_name(name, mode: :compat, string_escapes: true)
-        codes[0]
-      rescue Naraku::Error => e
-        raise PatternError.new(e.code, offset, name.bytesize)
-      end
-    RUBY
-    assert_includes header, "typedef struct {\n  nk_char_name_kind_t kind;\n  ink_u32_array_t* codes;\n} " \
-                            'ink_encoding_char_name_t;'
-    assert_includes c, <<~C
-      nk_error_t ink_sample_first_code(
-        ink_compiler_t* compiler,
-        const nk_encoding_t* enc,
-        ink_u8_array_t* name,
-        size_t offset,
-        uint32_t* out_result
-      ) {
-        nk_error_t err;
-        ink_encoding_char_name_t char_name;
-        err = ink_encoding_lookup_char_name(compiler, enc, name, NK_CHARSET_COMPAT, true, &char_name);
-        switch (err) {
-          case NK_ERR_INVALID_CHAR_NAME_IN_PATTERN:
-          case NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN:
-          case NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN:
-          case NK_ERR_STRING_ESCAPES_REQUIRED:
-          {
-            nk_error_t e = err;
-            return ink_compiler_error(compiler, e, offset, name->len);
-          }
-          default:
-            break;
-        }
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        ink_u32_array_t* codes = char_name.codes;
-    C
-  end
-
-  def test_rescue_of_the_value_of_a_method_and_a_handler_that_goes_on
-    _, c = translate(<<~RUBY)
-      #: (Encoding enc, String name) -> Encoding::prop_name
-      def prop_at(enc, name)
-        enc.lookup_prop_name(name, mode: :consistent, class_sets: false, string_escapes: false)
-      rescue Naraku::Error
-        raise PatternError.new(ErrorCode::COMPLEMENT_OF_STRINGS, 0, name.bytesize)
-      end
-
-      #: (Encoding enc, String name, Array[u32] found) -> void
-      def note(enc, name, found)
-        kind, _number = enc.lookup_prop_name(name, mode: :compat, class_sets: true, string_escapes: true)
-        found << 1 if kind == :string
-      rescue Naraku::Error
-        found << 0
-      end
-    RUBY
-    assert_includes c, <<~C
-      err = ink_encoding_lookup_prop_name(compiler, enc, name, NK_CHARSET_CONSISTENT, false, false, out_result);
-        switch (err) {
-          case NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN:
-          case NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN:
-          case NK_ERR_CLASS_SETS_REQUIRED:
-          case NK_ERR_STRING_ESCAPES_REQUIRED:
-            return ink_compiler_error(compiler, NK_ERR_COMPLEMENT_OF_STRINGS, 0, name->len);
-          default:
-            break;
-        }
-        return err;
-      }
-    C
-    assert_includes c, <<~C
-      case NK_ERR_STRING_ESCAPES_REQUIRED:
-            err = ink_u32_array_push(compiler, found, 0);
-            if (err != NK_SUCCESS) {
-              return err;
-            }
-            return NK_SUCCESS;
-          default:
-            break;
-        }
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        nk_prop_name_kind_t kind = prop_name.kind;
-    C
   end
 
   # The exception classes of the methods: `Failed`, and its subclass `Big`.
   EXCEPTIONS = "class Failed < StandardError; end\nclass Big < Failed; end\n"
 
   def test_exception_classes_raised_and_rescued
-    header, c = translate(<<~RUBY, prelude: EXCEPTIONS)
+    header, c = translate(<<~RUBY, declarations: EXCEPTIONS)
       #: (u32 x) -> u32
       def check(x)
         raise Big, 'too big' if x > 10
@@ -573,14 +665,14 @@ class KikyoTest < Minitest::Test
       "#{raises}#: (u32 x) -> u32\ndef f(x)\n  check(x)\nrescue Big => e\n  0\nend\n" =>
         [10, 'a rescue of exception classes names them, and takes no variable'],
       "#{raises}#: (u32 x) -> u32\ndef f(x)\n  check(x)\nrescue ArgumentError\n  0\nend\n" =>
-        [10, 'or rescue of the exception classes of the translated files (not ArgumentError)'],
+        [10, 'of the exception classes of the translated files (not ArgumentError)'],
       "#{raises}#: (u32 x) -> u32\ndef f(x)\n  check(x)\nrescue Big\n  0\nrescue Failed\n  1\nend\n" =>
         [12, 'f rescues Failed, but its statements before rescue raise none of it'],
       "#{raises}#: (u32 x) -> u32\ndef g(x)\n  check(x)\nrescue Failed\n  0\nend\n" \
       "#: (u32 x) -> u32\ndef f(x)\n  g(x)\nrescue Big\n  0\nend\n" =>
         [16, 'f rescues Big, but its statements before rescue raise none of it'],
     }.each do |body, (line, message)|
-      error = assert_raises(Kikyo::Error, body) { translate(body, prelude: EXCEPTIONS) }
+      error = assert_raises(Kikyo::Error, body) { translate(body, declarations: EXCEPTIONS) }
       assert error.message.start_with?("#{PATH}:#{FIRST_LINE + EXCEPTIONS.lines.size + line}: "),
              "#{body}: #{error.message}"
       assert_includes error.message, message, body
@@ -590,10 +682,10 @@ class KikyoTest < Minitest::Test
       "class Late < Later; end\nclass Later < StandardError; end\n" =>
         'of StandardError or of an exception class before it',
       "class Full < StandardError\n  X = 1\nend\n" => 'the exception class Naraku::Compiler::Sample::Full has no body',
-    }.each do |prelude, message|
-      error = assert_raises(Kikyo::Error, prelude) { translate("#: () -> u32\ndef f = 0\n", prelude:) }
-      assert error.message.start_with?("#{PATH}:#{FIRST_LINE - 1}: "), "#{prelude}: #{error.message}"
-      assert_includes error.message, message, prelude
+    }.each do |declarations, message|
+      error = assert_raises(Kikyo::Error, declarations) { translate("#: () -> u32\ndef f = 0\n", declarations:) }
+      assert error.message.start_with?("#{PATH}:#{FIRST_LINE - 1}: "), "#{declarations}: #{error.message}"
+      assert_includes error.message, message, declarations
     end
   end
 
@@ -659,8 +751,8 @@ class KikyoTest < Minitest::Test
         def above?(x) = @count > x + @step
       end
 
-      #: (Counter counter, node_type type) -> bool
-      def check(counter, type) = type == :literal && counter.above?(counter.count)
+      #: (Counter counter, C::node_type_t type) -> bool
+      def check(counter, type) = type == C::NODE_TYPE_LITERAL && counter.above?(counter.count)
     RUBY
     assert_includes header, "typedef struct {\n  uint32_t count;\n  uint32_t step;\n} ink_sample_counter_t;"
     assert_includes c, "bool ink_sample_check(ink_sample_counter_t* counter, nk_node_type_t type) {\n  " \
@@ -668,7 +760,7 @@ class KikyoTest < Minitest::Test
   end
 
   def test_sets_of_bits
-    header, c = translate(<<~RUBY, prelude: <<~TYPES)
+    header, c = translate(<<~RUBY, declarations: <<~TYPES)
       LOW = (1 << 64) - 1 #: bits
       HIGH = LOW << 64 #: bits
 
@@ -736,7 +828,7 @@ class KikyoTest < Minitest::Test
   # 0, and the sort of arrays of arrays, which are compared with an array
   # literal.
   def test_counts_of_bits_divisors_and_sorts_of_arrays
-    header, c = translate(<<~RUBY, prelude: <<~TYPES)
+    header, c = translate(<<~RUBY, declarations: <<~TYPES)
       #: (bits set, u64 a, u64 b) -> usize
       def weigh(set, a, b) = set.to_s(2).count('1') + set.bit_length + (a / b)
 
@@ -890,16 +982,16 @@ class KikyoTest < Minitest::Test
     assert_includes c, "      }\n    }\n  }\n  return NK_SUCCESS;\n"
   end
 
-  def test_a_method_of_a_struct_of_the_prelude_and_negative_integers
+  def test_a_field_of_a_struct_of_the_c_api_and_negative_integers
     _, c = translate(<<~RUBY)
-      #: (CaseFold case_fold, i32 depth) -> u32
-      def mode_of(case_fold, depth)
-        mode, = case_fold.to_ext_values
-        depth.negative? ? 0 : mode
+      #: (C::case_fold_t case_fold, i32 depth) -> u32
+      def locale_of(case_fold, depth)
+        locale = case_fold[:locale]
+        depth.negative? ? 0 : locale
       end
     RUBY
-    assert_includes c, "ink_case_fold_ext_t ext = ink_case_fold_to_ext_values(case_fold);\n"
-    assert_includes c, "return depth < 0 ? 0 : mode;\n"
+    assert_includes c, "nk_case_fold_locale_t locale = case_fold.locale;\n"
+    assert_includes c, "return depth < 0 ? 0 : locale;\n"
   end
 
   WRAPPINGS = <<~RUBY
@@ -912,7 +1004,7 @@ class KikyoTest < Minitest::Test
   RUBY
 
   def test_a_value_of_a_class_of_a_union
-    _, c = translate(<<~RUBY, prelude: "#{SHAPES}\n#{WRAPPINGS}")
+    _, c = translate(<<~RUBY, declarations: "#{SHAPES}\n#{WRAPPINGS}")
       #: (u32 code, bool pair) -> shape
       def shape_of(code, pair)
         return Pair.new(code, code) if pair
@@ -945,7 +1037,7 @@ class KikyoTest < Minitest::Test
   end
 
   def test_enums_and_structs
-    header, c = translate(<<~RUBY, prelude: <<~TYPES)
+    header, c = translate(<<~RUBY, declarations: <<~TYPES)
       Item = Struct.new(
         :kind, #: kind
         :size #: usize
@@ -1000,7 +1092,7 @@ class KikyoTest < Minitest::Test
   RUBY
 
   def test_unions_of_the_classes_of_data
-    header, c = translate(<<~RUBY, prelude: SHAPES)
+    header, c = translate(<<~RUBY, declarations: SHAPES)
       #: (shape s) -> u32
       def first(s)
         case s
@@ -1048,7 +1140,7 @@ class KikyoTest < Minitest::Test
   end
 
   def test_values_or_nil
-    header, c = translate(<<~RUBY, prelude: "#{SHAPES}\n# @rbs!\n#   %a{fields: low high}\n#   type span = [u32, u32]\n")
+    header, c = translate(<<~RUBY, declarations: "#{SHAPES}\n# @rbs!\n#   %a{fields: low high}\n#   type span = [u32, u32]\n")
       #: (u32? limit, Array[u32] codes) -> span?
       def span_below(limit, codes)
         return nil if limit.nil? || codes.empty?
@@ -1086,7 +1178,7 @@ class KikyoTest < Minitest::Test
   end
 
   def test_arrays_of_values_or_nil_strings_of_no_bytes_and_tuples_into_instance_variables
-    header, c = translate(<<~RUBY, prelude: "# @rbs!\n#   %a{fields: low high}\n#   type span = [usize, usize?]\n")
+    header, c = translate(<<~RUBY, declarations: "# @rbs!\n#   %a{fields: low high}\n#   type span = [usize, usize?]\n")
       class Bounds
         attr_reader :low #: usize
         attr_reader :high #: usize?
@@ -1097,12 +1189,11 @@ class KikyoTest < Minitest::Test
         end
       end
 
-      #: (Encoding enc, u32 code) -> String
+      #: (C::Encoding enc, u32 code) -> String
       def bytes_of(enc, code)
-        result = enc.encode_with_status(code)
-        status = result.status
-        bytes = result.bytes
-        status == :ok && !bytes.empty? ? bytes : ''
+        result, bytes = C.scheme_encode(C.encoding_t(enc)[:scheme], code, 4)
+        status = result[:status]
+        status == C::ENCODE_OK && !bytes.empty? ? bytes : ''
       end
 
       #: (Array[usize?] dists) -> usize
@@ -1194,7 +1285,7 @@ class KikyoTest < Minitest::Test
   end
 
   def test_bit_lengths_keys_of_hashes_and_constants_of_a_case
-    header, c = translate(<<~RUBY, prelude: "LOW = 1 #: u32\nHIGH = 2 #: u32\n")
+    header, c = translate(<<~RUBY, declarations: "LOW = 1 #: u32\nHIGH = 2 #: u32\n")
       #: (Hash[u32, u32] counts, u32 min, u32 max) -> u64
       def bits(counts, min, max)
         total = (max - min).bit_length #: u64
@@ -1235,7 +1326,7 @@ class KikyoTest < Minitest::Test
   end
 
   def test_a_compound_literal_too_long_for_its_line_as_an_argument
-    _, c = translate(<<~RUBY, prelude: "# @rbs!\n#   %a{fields: low high}\n#   type span = [usize, usize?]\n")
+    _, c = translate(<<~RUBY, declarations: "# @rbs!\n#   %a{fields: low high}\n#   type span = [usize, usize?]\n")
       #: (Array[span] spans, usize lowest_code_of_the_span_that_is_read_first, usize? highest_code_of_the_span_that_is_read_last) -> void
       def add(spans, lowest_code_of_the_span_that_is_read_first, highest_code_of_the_span_that_is_read_last)
         spans << [lowest_code_of_the_span_that_is_read_first, highest_code_of_the_span_that_is_read_last]
@@ -1256,7 +1347,7 @@ class KikyoTest < Minitest::Test
       "#: (shape s) -> u32\ndef f(s)\n  case s\n  when Leaf, Leaf then 0\n  else 1\n  end\nend\n" =>
         [4, 'Naraku::Compiler::Sample::Leaf is in two arms'],
     }.each do |body, (line, message)|
-      error = assert_raises(Kikyo::Error, body) { translate(body, prelude: SHAPES) }
+      error = assert_raises(Kikyo::Error, body) { translate(body, declarations: SHAPES) }
       # The declarations (and a blank line) are before the method.
       assert error.message.start_with?("#{PATH}:#{FIRST_LINE + SHAPES.lines.size + line}: "), "#{body}: #{error.message}"
       assert_includes error.message, message, body
@@ -1303,7 +1394,7 @@ class KikyoTest < Minitest::Test
   RUBY
 
   def test_stages_in_arenas_of_their_own
-    header, c = translate(<<~RUBY, prelude: STAGES)
+    header, c = translate(<<~RUBY, declarations: STAGES)
       #: (Array[u32] codes, u32 n) -> u32
       def compile(codes, n)
         table = build(codes)
@@ -1468,13 +1559,13 @@ class KikyoTest < Minitest::Test
   end
 
   def test_two_types_of_a_name_in_c
-    prelude = "Range = Data.define(\n  :first #: u32\n)\n\n# @rbs!\n#   %a{fields: first last}\n#   type range = [u32, u32]\n"
-    error = assert_raises(Kikyo::Error) { translate("#: (Range a, range b) -> u32\ndef f(a, b) = a.first + b[0]\n", prelude:) }
+    declarations = "Range = Data.define(\n  :first #: u32\n)\n\n# @rbs!\n#   %a{fields: first last}\n#   type range = [u32, u32]\n"
+    error = assert_raises(Kikyo::Error) { translate("#: (Range a, range b) -> u32\ndef f(a, b) = a.first + b[0]\n", declarations:) }
     assert_includes error.message, 'are ink_sample_range_t in C'
   end
 
   def test_a_break_of_a_loop_in_a_case_is_an_if_chain
-    _, c = translate(<<~RUBY, prelude: "# @rbs!\n#   type kind = :small | :large\n")
+    _, c = translate(<<~RUBY, declarations: "# @rbs!\n#   type kind = :small | :large\n")
       #: (Array[kind] kinds) -> usize
       def small_ones(kinds)
         count = 0 #: usize
@@ -1501,9 +1592,6 @@ class KikyoTest < Minitest::Test
       "#: () -> Hash[u32, u32]\ndef f = { 1 => 2 }\n" => [2, 'a hash literal of the subset is empty'],
       "#: (Hash[u32, bool] h) -> bool\ndef f(h) = h[1] ||= true\n" => [2, '||= of a Hash of bool'],
       "#: (Hash[Set[u32], u32] h) -> void\ndef f(h)\nend\n" => [2, 'the keys of Hash[Set[u32], u32] are not compared'],
-      "#: (Encoding enc, CaseFold case_fold) -> void\ndef f(enc, case_fold)\n  " \
-      "enc.unfold([0x61], case_fold:, exact: true, mode: :compat)\nend\n" =>
-        [3, 'takes the keywords case_fold:, mode:, exact: in this order'],
       "#: () -> u32\ndef f = nil\n" => [2, 'nil is of T? (not u32)'],
       "#: () -> bool?\ndef f = nil\n" => [2, 'a type out of the subset: bool? (nil of bool)'],
       "#: () -> u64?\ndef f = nil\n" => [2, 'a type out of the subset: u64? (nil of u64)'],
@@ -1518,22 +1606,33 @@ class KikyoTest < Minitest::Test
       "#: (Array[u32] a) -> Array[u32]\ndef f(a)\n  a.sort_by { it > 1 }\nend\n" =>
         [3, 'a key of sort_by is an integer or an array literal of integers, not bool'],
       "#: (Array[u32] a) -> Array[u32]\ndef f(a) = a.sort_by { g(it) }\n#: (u32 x) -> u32\n" \
-      "def g(x)\n  raise PatternError.new(ErrorCode::COMPLEMENT_OF_STRINGS, 0, 0) if x.zero?\n\n  x\nend\n" =>
+      "def g(x)\n  raise PatternError.new(C::ERR_COMPLEMENT_OF_STRINGS, 0, 0) if x.zero?\n\n  x\nend\n" =>
         [2, 'a block of sort_by or bsearch_index cannot fail'],
       "#: (Array[u32] a) -> Array[u32]\ndef f(a) = a.sort_by!(&:itself)\n" => [2, 'sort_by! is a statement'],
       "#: (String s) -> usize\ndef f(s) = s.size\n" => [2, 'a method of a String out of the subset: size'],
-      "#: (Encoding enc, String s) -> Encoding::prop_name\ndef f(enc, s)\n  " \
-      "enc.lookup_prop_name(s, mode: :compat, class_sets: false, string_escapes: false)\nend\n" =>
-        [3, 'raises Naraku::Error: it is called once in a method that ends with rescue Naraku::Error'],
-      "#: (Encoding enc, String s) -> Encoding::prop_name\ndef f(enc, s)\n  " \
-      "enc.lookup_prop_name(s, mode: :compat, class_sets: false, string_escapes: false)\nrescue StandardError\n  " \
-      "raise PatternError.new(ErrorCode::COMPLEMENT_OF_STRINGS, 0, 0)\nend\n" =>
-        [4, 'a rescue of the subset ends a method: rescue Naraku::Error'],
       "#: (u32 x) -> u32\ndef f(x)\n  x\nrescue Naraku::Error\n  0\nend\n" =>
-        [4, 'f rescues Naraku::Error, but calls no function that raises it'],
-      "#: (Encoding enc, String s) -> u32\ndef f(enc, s)\n  a, b, c = enc.lookup_prop_name(s, mode: :compat, " \
-      "class_sets: false, string_escapes: false)\n  b\nrescue Naraku::Error\n  0\nend\n" =>
-        [3, 'or a tuple of as many fields (not Naraku::Encoding::prop_name)'],
+        [4, 'a rescue of the subset ends a method, of the exception classes of the translated files (not Naraku::Error)'],
+      "#: (u32 x) -> u32\ndef f(x) = C.nothing(x)\n" =>
+        [2, 'unknown function C.nothing (nk_nothing is not a function of the headers)'],
+      "#: (u32 x) -> u32\ndef f(x) = C::NOTHING\n" => [2, 'unknown constant C::NOTHING'],
+      "#: (C::nothing_t x) -> void\ndef f(x) = nil\n" => [2, 'unknown type: C::nothing_t'],
+      "#: (C::scheme_t s) -> u8\ndef f(s) = C.scheme_info(s, 1)[:min_len]\n" => [2, 'C.scheme_info takes 1 argument, not 2'],
+      "#: (C::scheme_t s, u32 c) -> String\ndef f(s, c) = C.scheme_encode(s, c, 4)\n" =>
+        [2, 'C.scheme_encode gives 2 results: they are assigned to locals (a, b = C.scheme_encode(...))'],
+      "#: (C::scheme_t s, u32 c) -> void\ndef f(s, c)\n  a, b, d = C.scheme_encode(s, c, 4)\nend\n" =>
+        [3, 'C.scheme_encode gives 2 results, not 3'],
+      "#: (C::case_fold_t f) -> u32\ndef f(f) = f.kind\n" =>
+        [2, 'a struct of the C API (nk_case_fold_t) is a Hash: struct[:name] reads a field'],
+      "#: () -> C::case_fold_t\ndef f = { kind: C::CASE_FOLD_FULL }\n" =>
+        [2, 'a Hash of nk_case_fold_t has all its fields (not locale)'],
+      "#: (C::Encoding enc) -> void\ndef f(enc)\n  x = C.encoding_t(enc)[:compat_charset]\nend\n" =>
+        [3, 'the field compat_charset of nk_encoding_t is const struct ink_charset *, out of the values that Kikyo translates'],
+      "#: (String s) -> String\ndef f(s) = s.byteslice(0, 1)\n" =>
+        [2, 'byteslice of the subset is an argument of bytes of a function of the C API'],
+      "#: (C::Encoding enc) -> u32\ndef f(enc) = enc.scheme\n" => [2, 'an object of the C API (Naraku::C::Encoding) has no methods'],
+      "#: (Array[C::range] ranges) -> u32\ndef f(ranges)\n  ranges.each { |first, last| return first }\n  0\nend\n" =>
+        [3, 'a range of the C API is a Range of Ruby: its ends are read by first and last'],
+      "#: (u32 x) -> void\ndef f(x)\n  raise FunctionError.new(x, 1)\nend\n" => [3, 'FunctionError.new takes the error code'],
       "#: (i64 x) -> i64\ndef f(x) = x * x\n" => [2, '* of i64 that may overflow is out of the subset'],
       "#: (Integer x) -> void\ndef f(x) = nil\n" => [2, 'unknown type: Integer'],
       "#: () -> String\ndef f = 'a'\n" => [2, "a string literal of the subset is '', a String of no bytes"],
@@ -1578,14 +1677,32 @@ class KikyoTest < Minitest::Test
     assert_equal "#{PATH}:#{FIRST_LINE + 1}: 0 is out of 1..18446744073709551615", error.message
   end
 
+  # The bytes of a String given to a function of the C API are checked to be
+  # in it (Ruby would give fewer, and C would read out of it).
+  def test_ruby_checks_of_views_of_bytes
+    source = module_source(<<~RUBY)
+      #: (C::scheme_t scheme, String s, usize i, usize n) -> u8
+      def length(scheme, s, i, n) = C.scheme_next(scheme, s.byteslice(i, n))[:len]
+    RUBY
+    _, functions = Kikyo.translate([PATH], sources: { PATH => source })
+    rewriter = Kikyo::RubyChecks::Rewriter.new(source)
+    rewriter.add(functions[0])
+    sample = Object.new
+    sample.singleton_class.const_set(:C, Module.new { def self.scheme_next(_scheme, bytes) = { len: bytes.bytesize } })
+    sample.singleton_class.class_eval(rewriter.rewrite(functions[0].decl.node))
+    assert_equal 2, sample.length(0, 'abc', 1, 2)
+    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.length(0, 'abc', 2, 2) }
+    assert_equal "#{PATH}:#{FIRST_LINE + 1}: the bytes from 2, 2 of them, are out of the String of 3", error.message
+  end
+
   private
 
   # The source of the methods `body` in a module of the compiler, after the
-  # declarations `prelude` and the type of the code ranges.
-  def module_source(body, prelude: '')
+  # declarations `declarations` and the type of the code ranges.
+  def module_source(body, declarations: '')
     indent = ->(text) { text.gsub(/^(?=.)/, '      ') }
     # The type of the code ranges and the opening of the module take the
-    # lines before `FIRST_LINE` (with `prelude` on the line of the module).
+    # lines before `FIRST_LINE` (with `declarations` on the line of the module).
     <<~RUBY
       module Naraku
         class Compiler
@@ -1593,7 +1710,7 @@ class KikyoTest < Minitest::Test
           #   %a{fields: first last}
           #   type code_range = [u32, u32]
 
-          module Sample #{"\n#{indent.call(prelude)}" unless prelude.empty?}
+          module Sample #{"\n#{indent.call(declarations)}" unless declarations.empty?}
             module_function
       #{indent.call(body)}
           end
@@ -1602,8 +1719,8 @@ class KikyoTest < Minitest::Test
     RUBY
   end
 
-  def translate(body, prelude: '')
-    source = module_source(body, prelude:)
+  def translate(body, declarations: '')
+    source = module_source(body, declarations:)
     program, functions = Kikyo.translate([PATH], sources: { PATH => source })
     header = Kikyo::CHeader.new(program, functions, path: 'include/naraku/internal/compiler.h').to_s
     [header, Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler.h').source(PATH)]
