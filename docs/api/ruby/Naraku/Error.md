@@ -4,7 +4,10 @@
 
 A class, a subclass of `StandardError`, defined in `ext/naraku/naraku.c` and `lib/naraku/error.rb`.
 
-(No description.)
+An error that a function of the C API returns ([`nk_error_t`](../../c/naraku/error.md#nk_error_t)): its message
+is the one of the code ([`nk_error_message`](../../c/naraku/error.md#nk_error_message)), and `#error_code` is the
+code. An error raised without a code (e.g., by Ruby code) has `nil` as
+its `#error_code`. The superclass of [`Naraku::ParseError`](ParseError.md).
 
 ## Instance methods
 
@@ -20,8 +23,4 @@ Integer: a value of [`Naraku::ErrorCode`](ErrorCode.md)), as a C caller gets it,
 category is `Naraku.error_category(error_code)`.
 
 An attribute, defined in `lib/naraku/error.rb`.
-
-## Without a description
-
-- the class itself
 

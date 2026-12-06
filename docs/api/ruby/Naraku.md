@@ -4,7 +4,11 @@
 
 A module, defined in `ext/naraku/naraku.c`.
 
-(No description.)
+Naraku, the regular expression engine, as a CRuby extension (the entry
+point of the tests in Ruby): the parser of the patterns
+([`Naraku::Parser`](Naraku/Parser.md)), the encodings ([`Naraku::Encoding`](Naraku/Encoding.md)), and the codes and
+the messages of the errors and of the warnings of the C API
+([`Naraku::ErrorCode`](Naraku/ErrorCode.md), [`Naraku::WarningCode`](Naraku/WarningCode.md)).
 
 ## Modules and classes
 
@@ -18,20 +22,75 @@ A module, defined in `ext/naraku/naraku.c`.
 
 ## Constants
 
-### `CASE_FOLD_*` (6 constants)
+### `CASE_FOLD_LOCALE_ASCII`
 
 ```c
 rb_define_const(rb_mNaraku, "CASE_FOLD_LOCALE_ASCII", INT2FIX(NK_CASE_FOLD_LOCALE_ASCII));
+```
+
+The locale of the case folding of ASCII only
+([`NK_CASE_FOLD_LOCALE_ASCII`](../c/naraku/encoding.md#nk_case_fold_locale_t)), which `Naraku::CaseFold::LOCALES` names
+`:ascii`.
+
+Defined in `ext/naraku/naraku.c`, from [`NK_CASE_FOLD_LOCALE_ASCII`](../c/naraku/encoding.md#nk_case_fold_locale_t).
+
+### `CASE_FOLD_LOCALE_LITHUANIAN`
+
+```c
 rb_define_const(rb_mNaraku, "CASE_FOLD_LOCALE_LITHUANIAN", INT2FIX(NK_CASE_FOLD_LOCALE_LITHUANIAN));
+```
+
+The locale of the case folding by the Lithuanian rules
+([`NK_CASE_FOLD_LOCALE_LITHUANIAN`](../c/naraku/encoding.md#nk_case_fold_locale_t)), which `Naraku::CaseFold::LOCALES`
+names `:lithuanian`.
+
+Defined in `ext/naraku/naraku.c`, from [`NK_CASE_FOLD_LOCALE_LITHUANIAN`](../c/naraku/encoding.md#nk_case_fold_locale_t).
+
+### `CASE_FOLD_LOCALE_NONE`
+
+```c
 rb_define_const(rb_mNaraku, "CASE_FOLD_LOCALE_NONE", INT2FIX(NK_CASE_FOLD_LOCALE_NONE));
+```
+
+The locale of the case folding without the rules of a locale
+([`NK_CASE_FOLD_LOCALE_NONE`](../c/naraku/encoding.md#nk_case_fold_locale_t)), which `Naraku::CaseFold::LOCALES` names
+`:none`.
+
+Defined in `ext/naraku/naraku.c`, from [`NK_CASE_FOLD_LOCALE_NONE`](../c/naraku/encoding.md#nk_case_fold_locale_t).
+
+### `CASE_FOLD_LOCALE_TURKIC`
+
+```c
 rb_define_const(rb_mNaraku, "CASE_FOLD_LOCALE_TURKIC", INT2FIX(NK_CASE_FOLD_LOCALE_TURKIC));
+```
+
+The locale of the case folding by the Turkic rules
+([`NK_CASE_FOLD_LOCALE_TURKIC`](../c/naraku/encoding.md#nk_case_fold_locale_t)), which `Naraku::CaseFold::LOCALES` names
+`:turkic`.
+
+Defined in `ext/naraku/naraku.c`, from [`NK_CASE_FOLD_LOCALE_TURKIC`](../c/naraku/encoding.md#nk_case_fold_locale_t).
+
+### `CASE_FOLD_MODE_FULL`
+
+```c
 rb_define_const(rb_mNaraku, "CASE_FOLD_MODE_FULL", INT2FIX(NK_CASE_FOLD_MODE_FULL));
+```
+
+The mode of the full case folding ([`NK_CASE_FOLD_MODE_FULL`](../c/naraku/encoding.md#nk_case_fold_mode_t)), which
+`Naraku::CaseFold::MODES` names `:full`.
+
+Defined in `ext/naraku/naraku.c`, from [`NK_CASE_FOLD_MODE_FULL`](../c/naraku/encoding.md#nk_case_fold_mode_t).
+
+### `CASE_FOLD_MODE_SIMPLE`
+
+```c
 rb_define_const(rb_mNaraku, "CASE_FOLD_MODE_SIMPLE", INT2FIX(NK_CASE_FOLD_MODE_SIMPLE));
 ```
 
-6 constants without a description.
+The mode of the simple case folding ([`NK_CASE_FOLD_MODE_SIMPLE`](../c/naraku/encoding.md#nk_case_fold_mode_t)), which
+`Naraku::CaseFold::MODES` names `:simple`.
 
-Defined in `ext/naraku/naraku.c`, from [`NK_CASE_FOLD_LOCALE_ASCII`](../c/naraku/encoding.md#nk_case_fold_locale_t), [`NK_CASE_FOLD_LOCALE_LITHUANIAN`](../c/naraku/encoding.md#nk_case_fold_locale_t), [`NK_CASE_FOLD_LOCALE_NONE`](../c/naraku/encoding.md#nk_case_fold_locale_t), [`NK_CASE_FOLD_LOCALE_TURKIC`](../c/naraku/encoding.md#nk_case_fold_locale_t), [`NK_CASE_FOLD_MODE_FULL`](../c/naraku/encoding.md#nk_case_fold_mode_t), [`NK_CASE_FOLD_MODE_SIMPLE`](../c/naraku/encoding.md#nk_case_fold_mode_t).
+Defined in `ext/naraku/naraku.c`, from [`NK_CASE_FOLD_MODE_SIMPLE`](../c/naraku/encoding.md#nk_case_fold_mode_t).
 
 ## Class methods
 
@@ -68,9 +127,4 @@ warning_message(warning) -> string or nil
 The message of the warning of the code `warning` ([`nk_warning_message`](../c/naraku/error.md#nk_warning_message)).
 
 Defined in `ext/naraku/naraku.c` (`naraku_s_warning_message`). Calls [`nk_warning_message`](../c/naraku/error.md#nk_warning_message).
-
-## Without a description
-
-- the module itself
-- `CASE_FOLD_*` (6 constants)
 

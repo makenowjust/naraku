@@ -10,24 +10,21 @@ with `_`, the private ones, and the ones with `:nodoc:`.
 
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
-| [Naraku](Naraku.md) | 6 | 3 | 0 | 7 |
+| [Naraku](Naraku.md) | 6 | 3 | 0 | 0 |
 | [Naraku::CaseFold](Naraku/CaseFold.md) | 3 | 2 | 4 | 6 |
 | [Naraku::Encoding](Naraku/Encoding.md) | 120 | 6 | 47 | 49 |
 | [Naraku::Encoding::HeadCache](Naraku/Encoding/HeadCache.md) | 0 | 1 | 1 | 3 |
-| [Naraku::Error](Naraku/Error.md) | 0 | 0 | 1 | 1 |
+| [Naraku::Error](Naraku/Error.md) | 0 | 0 | 1 | 0 |
 | [Naraku::ErrorCode](Naraku/ErrorCode.md) | 91 | 0 | 0 | 0 |
-| [Naraku::ParseError](Naraku/ParseError.md) | 0 | 1 | 3 | 5 |
+| [Naraku::ParseError](Naraku/ParseError.md) | 0 | 1 | 3 | 0 |
 | [Naraku::Parser](Naraku/Parser.md) | 4 | 1 | 12 | 8 |
 | [Naraku::WarningCode](Naraku/WarningCode.md) | 9 | 0 | 0 | 0 |
 
 ## Without a description
 
-- [Naraku](Naraku.md): the module itself, `CASE_FOLD_*` (6 constants)
 - [Naraku::CaseFold](Naraku/CaseFold.md): `DEFAULT`, `LOCALES`, `MODES`, `.new`, `#locale`, `#mode`
 - [Naraku::Encoding](Naraku/Encoding.md): `CASE_MAP_LOCALES`, `CASE_MAP_OPS`, `CHAR_STATUSES`, `ENCODE_STATUSES`, `FLAG_*` (8 constants), `MAX_CHAR_LEN`, `MAX_FOLD_LEN`, `MODES`, `PROP_KINDS`, `RANGE_KINDS`, `SCHEMES`, `SCHEME_COUNT`, `UNICODE_OLDEST_VERSION`, `UNICODE_VERSION`, `.char_prop`, `.prop_lookup`, `#ascii_compatible?`, `#back_linear?`, `#can_be_non_first_byte?`, `#case_map_code`, `#char_head`, `#char_head_cached`, `#count`, `#count_valid`, `#encode`, `#fixed_width?`, `#flags`, `#fold`, `#has?`, `#inspect`, `#invalid_span`, `#max_len`, `#min_len`, `#offset_of`, `#offset_of_valid`, `#prop_kind`, `#prop_ranges`, `#scheme`, `#self_sync?`, `#single_byte_below`, `#single_byte_char?`, `#unicode?`
 - [Naraku::Encoding::HeadCache](Naraku/Encoding/HeadCache.md): the class itself, `.new`, `#filled_to`
-- [Naraku::Error](Naraku/Error.md): the class itself
-- [Naraku::ParseError](Naraku/ParseError.md): the class itself, `.new`, `#length`, `#offset`, `#parser`
 - [Naraku::Parser](Naraku/Parser.md): the class itself, `DEFAULT_MAX_INTERVAL_BOUND`, `DEFAULT_MAX_NFA_SIZE`, `DEFAULT_MAX_PARSE_ARENA_SIZE`, `DEFAULT_MAX_PARSE_DEPTH`, `.new`, `#enc`, `#pattern`
 
 ## Writing the descriptions

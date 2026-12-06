@@ -4,7 +4,16 @@
 
 A class, a subclass of [`Naraku::Error`](Error.md), defined in `ext/naraku/naraku.c` and `lib/naraku/error.rb`.
 
-(No description.)
+An error of parsing a pattern, which `Naraku::Parser#parse` and
+`Naraku::Parser#parse_light` raise: its code (`#error_code`), its place
+in the pattern (`#offset` and `#length`, in bytes), and the parser
+(`#parser`).
+
+Its message is the one of the code with the place, as
+`invalid group name (at span 3...5)`, or `(at offset 13)` for an empty
+place. For a pattern of the printable ASCII characters in an encoding
+whose characters are one byte at least, the message goes on with the
+pattern between `/`, and a line that marks the place under it.
 
 ## Class methods
 
@@ -14,7 +23,12 @@ A class, a subclass of [`Naraku::Error`](Error.md), defined in `ext/naraku/narak
 new(parser, error_code, offset, length)
 ```
 
-(No description.)
+The error of the code `error_code` (an Integer, a value of
+[`Naraku::ErrorCode`](ErrorCode.md)) at the place of `length` bytes from the byte
+`offset` of the pattern of `parser` (a [`Naraku::Parser`](Parser.md)), with its
+message (see the class). `Naraku::Parser#parse` and
+`Naraku::Parser#parse_light` make it from the error that the C API
+returns and its place.
 
 Defined in `lib/naraku/error.rb` (`initialize`).
 
@@ -26,7 +40,9 @@ Defined in `lib/naraku/error.rb` (`initialize`).
 length
 ```
 
-(No description.)
+The place of the error in the pattern, in bytes: the offset of its
+beginning, and its length (0 for an empty place, e.g., where a value is
+missing).
 
 An attribute, defined in `lib/naraku/error.rb`.
 
@@ -36,7 +52,9 @@ An attribute, defined in `lib/naraku/error.rb`.
 offset
 ```
 
-(No description.)
+The place of the error in the pattern, in bytes: the offset of its
+beginning, and its length (0 for an empty place, e.g., where a value is
+missing).
 
 An attribute, defined in `lib/naraku/error.rb`.
 
@@ -46,15 +64,8 @@ An attribute, defined in `lib/naraku/error.rb`.
 parser
 ```
 
-(No description.)
+The parser ([`Naraku::Parser`](Parser.md)) whose pattern (`Naraku::Parser#pattern`,
+in `Naraku::Parser#enc`) has the error.
 
 An attribute, defined in `lib/naraku/error.rb`.
-
-## Without a description
-
-- the class itself
-- `.new`
-- `#length`
-- `#offset`
-- `#parser`
 
