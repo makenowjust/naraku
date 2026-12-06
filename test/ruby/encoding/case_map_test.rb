@@ -95,8 +95,22 @@ class CaseMapTest < Minitest::Test
     assert_equal Naraku::ErrorCode::INVALID_BYTE_SEQUENCE, error.code
     assert_equal :input, error.category
     assert_raises(KeyError) { US_ASCII.case_map(:titlecase, 'a') }
-    assert_raises(KeyError) { US_ASCII.case_map(:upcase, 'a', :french) }
-    assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'a', :ascii, :turkic) }
+    assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'a', locale: :french) }
+    assert_raises(ArgumentError) { US_ASCII.case_map_code(:upcase, 0x61, locale: :french) }
+    # A locale is not a positional argument.
+    assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'a', :ascii) }
+    assert_raises(ArgumentError) { US_ASCII.case_map_code(:upcase, 0x61, :ascii) }
+  end
+
+  # The locale is `locale:`, `:none` by default.
+  def test_case_map_locale
+    utf8 = Naraku::Encoding::UTF_8
+    assert_equal 'I'.b, utf8.case_map(:upcase, 'i').bytes
+    assert_equal 'I'.b, utf8.case_map(:upcase, 'i', locale: :none).bytes
+    assert_equal "\u0130".b, utf8.case_map(:upcase, 'i', locale: :turkic).bytes
+    assert_equal "\u00E9".b, utf8.case_map(:upcase, "\u00E9", locale: :ascii).bytes
+    assert_equal [0x130], utf8.case_map_code(:upcase, 0x69, locale: :turkic)
+    assert_equal [0x49], utf8.case_map_code(:upcase, 0x69)
   end
 
   COMPAT.each do |name, enc|
@@ -106,9 +120,8 @@ class CaseMapTest < Minitest::Test
       NarakuTestCodes.sample(CompatRules.charset(name).codes).each do |code|
         CompatRules::CASE_MAP_OPS.each do |op|
           CompatRules::CASE_MAP_OPTIONS.each do |option|
-            options = option == 'none' ? [] : [option.to_sym]
             expected = maps.fetch([op, option, code], [code])
-            assert_equal expected, enc.case_map_code(op.to_sym, code, *options), "#{name} #{op} #{option} #{code.to_s(16)}"
+            assert_equal expected, enc.case_map_code(op.to_sym, code, locale: option.to_sym), "#{name} #{op} #{option} #{code.to_s(16)}"
           end
         end
       end

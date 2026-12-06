@@ -57,6 +57,23 @@ class SchemeTest < Minitest::Test
     end
   end
 
+  # The capacity of the output is `cap:`, the maximum length of a character
+  # by default; `nil` only tells the length.
+  def test_encode_with_status
+    utf8 = Naraku::Encoding::UTF_8
+    result = Naraku::Encoding::EncodeResult
+    assert_equal result.new(status: :ok, len: 3, bytes: "\u3042".b), utf8.encode_with_status(0x3042)
+    assert_equal result.new(status: :ok, len: 3, bytes: "\u3042".b), utf8.encode_with_status(0x3042, cap: 3)
+    assert_equal result.new(status: :no_room, len: 0, bytes: ''.b), utf8.encode_with_status(0x3042, cap: 2)
+    assert_equal result.new(status: :ok, len: 3, bytes: nil), utf8.encode_with_status(0x3042, cap: nil)
+    assert_equal :invalid_code, utf8.encode_with_status(0xD800).status
+    assert_equal :out_of_range, utf8.encode_with_status(0x110000).status
+    assert_equal "\u3042".b, utf8.encode(0x3042)
+    assert_raises(Naraku::Error) { utf8.encode(0xD800) }
+    # The capacity is not a positional argument.
+    assert_raises(ArgumentError) { utf8.encode_with_status(0x3042, 3) }
+  end
+
   SHIFT_JIS_TEXT = "\x82\xA0a\x82\xA0".b
   SHIFT_JIS_HEADS = [0, 0, 2, 3, 3, 5].freeze
 

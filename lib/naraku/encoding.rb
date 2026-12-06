@@ -61,7 +61,8 @@ module Naraku
 
     # The locales of case mapping (`nk_case_map_locale_t`) by their names.
     CASE_MAP_LOCALES = {
-      turkic: C::CASE_MAP_LOCALE_TURKIC, lithuanian: C::CASE_MAP_LOCALE_LITHUANIAN, ascii: C::CASE_MAP_LOCALE_ASCII
+      none: C::CASE_MAP_LOCALE_NONE, turkic: C::CASE_MAP_LOCALE_TURKIC, lithuanian: C::CASE_MAP_LOCALE_LITHUANIAN,
+      ascii: C::CASE_MAP_LOCALE_ASCII
     }.freeze
 
     # The normalization forms of Unicode (`nk_normalization_form_t`) by their
@@ -639,7 +640,7 @@ module Naraku
     # `Naraku::Encoding::EncodeResult`, with the status and the written bytes.
     # With `cap` `nil`, nothing is written: the result has the number of the
     # bytes that the code would take.
-    def encode_with_status(code, cap = C::SCHEME_MAX_CHAR_LEN)
+    def encode_with_status(code, cap: C::SCHEME_MAX_CHAR_LEN)
       result, bytes = C.scheme_encode(@c_scheme, code, cap)
       EncodeResult.new(status: ENCODE_STATUSES[result[:status]], len: result[:len], bytes:)
     end
@@ -856,11 +857,11 @@ module Naraku
     #
     # `op` (`nk_case_map_op_t`) is `:upcase`, `:downcase`, `:capitalize` or
     # `:swapcase` (as the methods of String of the same names), or `:fold`
-    # (the full case folding, as `String#downcase(:fold)`). `options` are
-    # none or one locale (`nk_case_map_locale_t`): `:turkic` (the Turkic and
-    # Azeri rules for dotted and dotless I), `:lithuanian` (the Lithuanian
-    # rules) or `:ascii` (only the ASCII characters are changed); without
-    # one, no rules of a locale.
+    # (the full case folding, as `String#downcase(:fold)`). `locale`
+    # (`nk_case_map_locale_t`) is `:none` (the default; no rules of a locale),
+    # `:turkic` (the Turkic and Azeri rules for dotted and dotless I),
+    # `:lithuanian` (the Lithuanian rules) or `:ascii` (only the ASCII
+    # characters are changed); `ArgumentError` for another value.
     #
     # `cap` is the capacity of the output; `nil` (the default) takes the bound
     # of `nk_encoding_case_map_bound` for the input, which is enough for the
@@ -871,9 +872,9 @@ module Naraku
     # Raises `Naraku::Error` for an error of the function (e.g.,
     # `Naraku::ErrorCode::INVALID_BYTE_SEQUENCE` for an invalid or incomplete
     # character of the input; what was read before it is not returned).
-    def case_map(op, bytes, *options, cap: nil, mode: :compat, state: 0)
+    def case_map(op, bytes, locale: :none, cap: nil, mode: :compat, state: 0)
       op = CASE_MAP_OPS.fetch(op)
-      locale = case_map_locale(options)
+      locale = case_map_locale(locale)
       bytes = bytes.b
       mode = MODES.fetch(mode)
       cap = C.encoding_case_map_bound(@c_encoding, op, bytes.bytesize) if cap.nil?
@@ -884,13 +885,13 @@ module Naraku
     end
 
     # Maps the case of the code `code` alone, as a text of the code, by the
-    # operation `op` with the locale of `options` (as `case_map` takes them)
-    # in the charset of `mode` (`nk_encoding_case_map_code`): an Array of 1 to
-    # 3 codes, `[code]` for a code without the mapping. `:capitalize` maps the
+    # operation `op` with the locale `locale` (as `case_map` takes them) in
+    # the charset of `mode` (`nk_encoding_case_map_code`): an Array of 1 to 3
+    # codes, `[code]` for a code without the mapping. `:capitalize` maps the
     # code as the first character of a text.
-    def case_map_code(op, code, *options, mode: :compat)
+    def case_map_code(op, code, locale: :none, mode: :compat)
       op = CASE_MAP_OPS.fetch(op)
-      locale = case_map_locale(options)
+      locale = case_map_locale(locale)
       C.encoding_case_map_code(@c_encoding, MODES.fetch(mode), op, locale, code)
     end
 
@@ -985,12 +986,10 @@ module Naraku
       prop.is_a?(String) ? Encoding.prop_lookup(prop) : prop
     end
 
-    # The locale (`nk_case_map_locale_t`) of the options: none or one of
-    # `:ascii`, `:turkic` and `:lithuanian`.
-    def case_map_locale(options)
-      raise ArgumentError, "one locale at most: #{options}" if options.size > 1
-
-      options.empty? ? C::CASE_MAP_LOCALE_NONE : CASE_MAP_LOCALES.fetch(options.first)
+    # The locale of case mapping (`nk_case_map_locale_t`) of its name:
+    # `:none`, `:turkic`, `:lithuanian` or `:ascii`.
+    def case_map_locale(locale)
+      CASE_MAP_LOCALES.fetch(locale) { raise ArgumentError, "invalid locale of case mapping: #{locale.inspect}" }
     end
 
     # Calls the block with a cache of the properties for the call

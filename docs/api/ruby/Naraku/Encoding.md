@@ -276,7 +276,7 @@ Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_can_be_non_first_byte`](.
 ### `#case_map`
 
 ```ruby
-case_map(op, bytes, *options, cap: nil, mode: :compat, state: 0)
+case_map(op, bytes, locale: :none, cap: nil, mode: :compat, state: 0)
 ```
 
 Maps the case of the text `bytes` by the operation `op` in the charset
@@ -286,11 +286,11 @@ the written bytes.
 
 `op` ([`nk_case_map_op_t`](../../c/naraku/encoding.md#nk_case_map_op_t)) is `:upcase`, `:downcase`, `:capitalize` or
 `:swapcase` (as the methods of String of the same names), or `:fold`
-(the full case folding, as `String#downcase(:fold)`). `options` are
-none or one locale ([`nk_case_map_locale_t`](../../c/naraku/encoding.md#nk_case_map_locale_t)): `:turkic` (the Turkic and
-Azeri rules for dotted and dotless I), `:lithuanian` (the Lithuanian
-rules) or `:ascii` (only the ASCII characters are changed); without
-one, no rules of a locale.
+(the full case folding, as `String#downcase(:fold)`). `locale`
+([`nk_case_map_locale_t`](../../c/naraku/encoding.md#nk_case_map_locale_t)) is `:none` (the default; no rules of a locale),
+`:turkic` (the Turkic and Azeri rules for dotted and dotless I),
+`:lithuanian` (the Lithuanian rules) or `:ascii` (only the ASCII
+characters are changed); `ArgumentError` for another value.
 
 `cap` is the capacity of the output; `nil` (the default) takes the bound
 of [`nk_encoding_case_map_bound`](../../c/naraku/encoding.md#nk_encoding_case_map_bound) for the input, which is enough for the
@@ -307,13 +307,13 @@ Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_case_map_bound`](../../
 ### `#case_map_code`
 
 ```ruby
-case_map_code(op, code, *options, mode: :compat)
+case_map_code(op, code, locale: :none, mode: :compat)
 ```
 
 Maps the case of the code `code` alone, as a text of the code, by the
-operation `op` with the locale of `options` (as `case_map` takes them)
-in the charset of `mode` ([`nk_encoding_case_map_code`](../../c/naraku/encoding.md#nk_encoding_case_map_code)): an Array of 1 to
-3 codes, `[code]` for a code without the mapping. `:capitalize` maps the
+operation `op` with the locale `locale` (as `case_map` takes them) in
+the charset of `mode` ([`nk_encoding_case_map_code`](../../c/naraku/encoding.md#nk_encoding_case_map_code)): an Array of 1 to 3
+codes, `[code]` for a code without the mapping. `:capitalize` maps the
 code as the first character of a text.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_case_map_code`](../../c/naraku/encoding.md#nk_encoding_case_map_code) (through [`Naraku::C.encoding_case_map_code`](C.md#encoding_case_map_code)).
@@ -388,7 +388,7 @@ Defined in `lib/naraku/encoding.rb`.
 ### `#encode_with_status`
 
 ```ruby
-encode_with_status(code, cap = C::SCHEME_MAX_CHAR_LEN)
+encode_with_status(code, cap: C::SCHEME_MAX_CHAR_LEN)
 ```
 
 Encodes the code `code` into a buffer of `cap` bytes, the maximum length
