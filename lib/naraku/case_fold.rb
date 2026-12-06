@@ -67,13 +67,5 @@ module Naraku
     def self.from_ext(case_fold) = FROM_EXT.fetch(case_fold[:kind]).fetch(case_fold[:locale])
 
     def to_ext = TO_EXT.fetch(kind).fetch(locale)
-
-    # From the values of the C API, the kind and the locale (for the compiler,
-    # which Kikyo translates to C).
-    def self.from_ext_values(kind, locale) = FROM_EXT.fetch(kind).fetch(locale) # :nodoc:
-
-    # As the values of the C API, `[kind, locale]` (for the compiler, which
-    # Kikyo translates to C).
-    def to_ext_values = TO_EXT.fetch(kind).fetch(locale).values_at(:kind, :locale) # :nodoc:
   end
 end

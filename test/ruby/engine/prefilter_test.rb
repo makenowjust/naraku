@@ -236,7 +236,7 @@ module EnginePrefilterTest
   def test_needle_of_a_long_literal
     max = Naraku::Compiler::Prefilter::Rows::MAX_ROW_LEN
     literal = Array.new(4 * max) { |i| (97 + ((i * 7) % 26)).chr }.join
-    assert_equal [Naraku::Program::PREFILTER_LITERAL, literal[0, max]], needle(literal)
+    assert_equal [Naraku::Internal::PREFILTER_LITERAL, literal[0, max]], needle(literal)
     regexps = [true, false].map { new_regexp(literal.b, UTF_8, optimize: it) }
     beginning = literal[0, max + 10]
     ["#{'-' * 1000}#{literal}", "#{beginning}-#{beginning}#{literal}x", "#{beginning * 3}#{literal[0..-2]}",
@@ -255,7 +255,7 @@ module EnginePrefilterTest
     max = Naraku::Compiler::Prefilter::Rows::MAX_ROW_LEN
     n = 2 * max
     pattern = '(?!ab)a' * n
-    assert_equal [Naraku::Program::PREFILTER_LITERAL, 'a' * max], needle(pattern)
+    assert_equal [Naraku::Internal::PREFILTER_LITERAL, 'a' * max], needle(pattern)
     regexp = new_regexp(pattern.b, UTF_8)
     assert_equal [[1, n + 1]], regexp.search("b#{'a' * (n + 1)}".b, UTF_8).to_a
     assert_nil regexp.search("#{'a' * n}b".b, UTF_8)
@@ -277,22 +277,22 @@ module EnginePrefilterTest
     kind, _, _, _, min, max, flags, _, min_len, max_to_end = lower_tree(pattern.b, Naraku.parse(pattern.b, enc), enc, optimize:)[-2]
     words = [constant_name(kind) { !FLAGS.include?(it.to_s.delete_prefix('PREFILTER_').downcase.to_sym) }]
     words << distances(min, max) if %w[literal sets literals].include?(words[0])
-    words.concat(FLAGS.select { flags.anybits?(Naraku::Program.const_get("PREFILTER_#{it.upcase}")) })
+    words.concat(FLAGS.select { flags.anybits?(Naraku::Internal.const_get("PREFILTER_#{it.upcase}")) })
     words << "min=#{min_len}" if min_len.positive?
-    words << "end=#{max_to_end}" unless max_to_end == Naraku::Program::PREFILTER_NO_BOUND
+    words << "end=#{max_to_end}" unless max_to_end == Naraku::Internal::PREFILTER_NO_BOUND
     words.join(' ')
   end
 
   def constant_name(value)
-    name = Naraku::Program.constants.find do |c|
-      c.start_with?('PREFILTER_') && c != :PREFILTER_NO_BOUND && Naraku::Program.const_get(c) == value && yield(c)
+    name = Naraku::Internal.constants.find do |c|
+      c.start_with?('PREFILTER_') && c != :PREFILTER_NO_BOUND && Naraku::Internal.const_get(c) == value && yield(c)
     end
     name.to_s.delete_prefix('PREFILTER_').downcase
   end
 
   def distances(min, max)
     return min.to_s if min == max
-    return "#{min}.." if max == Naraku::Program::PREFILTER_NO_BOUND
+    return "#{min}.." if max == Naraku::Internal::PREFILTER_NO_BOUND
 
     "#{min}..#{max}"
   end

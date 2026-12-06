@@ -273,7 +273,7 @@ module EngineExecutionSettingsTest
   # 16 bytes each; `(?:a{1000}){100}` takes more than the default.
   def test_max_nfa_size
     assert_equal 65_536 * 16, Naraku::PatternLimits::DEFAULT.max_nfa_size
-    assert_equal 16, Naraku::Program::NFA_STATE_SIZE
+    assert_equal 16, Naraku::Internal::NFA_STATE_SIZE
     { 100 * 16 => false, 1_000 * 16 => true }.each do |size, nfa|
       assert_equal nfa, compile('a{100}', max_nfa_size: size).nfa?, size
       if nfa

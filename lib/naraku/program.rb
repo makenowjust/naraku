@@ -30,36 +30,12 @@ module Naraku
       match_timeout_ns: TEST_TIMEOUT_NS,
     }.freeze
 
-    # The bytes of each state of the NFA (the limit of its size is the
-    # parser's, `max_nfa_size_limit`).
-    NFA_STATE_SIZE = Internal::NFA_STATE_SIZE # :nodoc:
-
     # The instructions of the virtual machine by their opcodes: the name of
     # each, and the kinds of its operands (`[[name, [kind, ...]], ...]`).
     INSNS = Array.new(Internal.insn_count) do |op| # :nodoc:
       kinds = Array.new(Internal.insn_num_operands(op)) { Internal.insn_operand_kind(op, it).to_sym }
       [Internal.insn_name(op).to_sym, kinds.freeze].freeze
     end.freeze
-
-    # The names of the kinds of the states of an NFA (`ink_nfa_op_t`).
-    NFA_OPS = Array.new(Internal::NFA_OP_COUNT) { Internal.nfa_op_name(it).to_sym }.freeze # :nodoc:
-
-    # The kinds of the prefilters (`ink_prefilter_kind_t`).
-    PREFILTER_NONE = Internal::PREFILTER_NONE # :nodoc:
-    PREFILTER_BEGIN_STRING = Internal::PREFILTER_BEGIN_STRING # :nodoc:
-    PREFILTER_BEGIN_MATCHING = Internal::PREFILTER_BEGIN_MATCHING # :nodoc:
-    PREFILTER_LITERAL = Internal::PREFILTER_LITERAL # :nodoc:
-    PREFILTER_SETS = Internal::PREFILTER_SETS # :nodoc:
-    PREFILTER_LITERALS = Internal::PREFILTER_LITERALS # :nodoc:
-
-    # The flags of the prefilters (`ink_prefilter_flag_t`), and no bound of
-    # their distances (`INK_PREFILTER_NO_BOUND`).
-    PREFILTER_HEAD = Internal::PREFILTER_HEAD # :nodoc:
-    PREFILTER_LINE_HEAD = Internal::PREFILTER_LINE_HEAD # :nodoc:
-    PREFILTER_NEXT_LINE = Internal::PREFILTER_NEXT_LINE # :nodoc:
-    PREFILTER_ONCE = Internal::PREFILTER_ONCE # :nodoc:
-    PREFILTER_LOOP_BEFORE_NEEDLE = Internal::PREFILTER_LOOP_BEFORE_NEEDLE # :nodoc:
-    PREFILTER_NO_BOUND = Internal::PREFILTER_NO_BOUND # :nodoc:
 
     # The fields of a prefilter (`ink_prefilter_t`), in the order of the
     # arguments of `new`.
