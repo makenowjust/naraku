@@ -2,12 +2,12 @@
  * The scheme API (`naraku/scheme.h`) on any bytes, longer than the bounds of
  * the proofs with CBMC (`verify/cbmc`), with the checks of
  * `test_check_scheme_sequence` (test/c/scheme_invariants.c): the steps of
- * `nk_scheme_next` against `count`, `offset_of`, `scan`, the variants for
- * valid bytes (the paths of 8 bytes at a time), the inline variants,
- * `invalid_span` at each step, the encoding of the codes of the valid
- * characters back to their bytes, and `char_head` (cached and inline) against
- * the head by the definition of the scheme; and `char_head_cached` with a
- * cache of little storage asked in a random order, and the encoding of a code.
+ * `nk_scheme_next` against `count`, `offset_of`, `scan` (the paths of 8 bytes
+ * at a time), the inline variants, `invalid_span` at each step, the encoding
+ * of the codes of the valid characters back to their bytes, and `char_head`
+ * (cached and inline) against the head by the definition of the scheme; and
+ * `char_head_cached` with a cache of little storage asked in a random order,
+ * and the encoding of a code.
  *
  * The input:
  *

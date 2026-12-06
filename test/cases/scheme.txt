@@ -178,12 +178,6 @@ scan UTF-8 'aaaaaaaaaaaaaaaaaあbbbbbbbbb'e381'z' => broken 29
 offset_of UTF-8 'aaaaaaaaaaaaaaaaaあbbbbbbbbb'e381'z' 17 => 17
 offset_of UTF-8 'aaaaaaaaaaaaaaaaaあbbbbbbbbb'e381'z' 18 => 20
 offset_of UTF-8 'aaaaaaaaaaaaaaaaaあbbbbbbbbb'e381'z' 29 => 31
-# 17 ASCII bytes, "あ" 5 times, and 9 ASCII bytes.
-count_valid UTF-8 'aaaaaaaaaaaaaaaaaあああああbbbbbbbbb' => 31
-offset_of_valid UTF-8 'aaaaaaaaaaaaaaaaaあああああbbbbbbbbb' 17 => 17
-offset_of_valid UTF-8 'aaaaaaaaaaaaaaaaaあああああbbbbbbbbb' 20 => 26
-offset_of_valid UTF-8 'aaaaaaaaaaaaaaaaaあああああbbbbbbbbb' 22 => 32
-offset_of_valid UTF-8 'aaaaaaaaaaaaaaaaaあああああbbbbbbbbb' 100 => 41
 
 # ---------------------------------------------------------------------------
 # Single-byte characters and non-first bytes

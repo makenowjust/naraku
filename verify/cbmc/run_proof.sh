@@ -112,7 +112,7 @@ seconds=$(perl -e "printf '%.2f', $finished - $started")
 # The failed properties that are not intended wraps (intended_wraps.txt).
 unexpected_failures() {
   patterns=$(grep -v -e '^#' -e '^$' "$here/intended_wraps.txt")
-  grep ': FAILURE$' "$log" | grep -v -E -e "$patterns"
+  grep ': FAILURE$' "$log" | grep -v -E -e "${patterns:-^$}"
 }
 
 # The assertions that no execution reaches and that are not expected to be

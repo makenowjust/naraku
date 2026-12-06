@@ -28,9 +28,9 @@ class CTest < Minitest::Test
 
   # The functions that take a scheme first, each with the other arguments of a call.
   SCHEME_CALLS = {
-    scheme_info: [], scheme_can_be_non_first_byte: [0x80], scheme_next: ['a'], scheme_next_valid: ['a'],
-    scheme_scan: ['a'], scheme_count: ['a'], scheme_offset_of: ['a', 0], scheme_count_valid: ['a'],
-    scheme_offset_of_valid: ['a', 0], scheme_invalid_span: ['a'], scheme_char_head: ['a', 0], scheme_encode: [0x61, 6]
+    scheme_info: [], scheme_can_be_non_first_byte: [0x80], scheme_next: ['a'], scheme_scan: ['a'],
+    scheme_count: ['a'], scheme_offset_of: ['a', 0], scheme_invalid_span: ['a'], scheme_char_head: ['a', 0],
+    scheme_encode: [0x61, 6]
   }.freeze
 
   # The functions that take an encoding and a charset mode first, each with
@@ -72,10 +72,10 @@ class CTest < Minitest::Test
   end
 
   def test_bytes
-    %i[scheme_next scheme_next_valid scheme_invalid_span].each do |name|
+    %i[scheme_next scheme_invalid_span].each do |name|
       assert_raises(ArgumentError, name) { C.public_send(name, C::SCHEME_UTF_8, '') }
     end
-    %i[scheme_next scheme_next_valid scheme_scan scheme_count scheme_count_valid scheme_invalid_span].each do |name|
+    %i[scheme_next scheme_scan scheme_count scheme_invalid_span].each do |name|
       assert_raises(TypeError, name) { C.public_send(name, C::SCHEME_UTF_8, nil) }
       assert_raises(TypeError, name) { C.public_send(name, C::SCHEME_UTF_8, 0x61) }
     end
@@ -117,7 +117,6 @@ class CTest < Minitest::Test
     # A position beyond the bytes is one of `nk_encoding_grapheme_next_boundary`.
     assert_equal 3, C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, 'abc', 1 << 62, nil)
     assert_equal 3, C.scheme_offset_of(C::SCHEME_UTF_8, 'abc', 1 << 62)
-    assert_equal 3, C.scheme_offset_of_valid(C::SCHEME_UTF_8, 'abc', 1 << 62)
   end
 
   def test_capacity_of_scheme_encode
@@ -147,8 +146,6 @@ class CTest < Minitest::Test
     long = -> { +('abc' * 2000) }
     bytes = long.call
     assert_equal 1, C.scheme_offset_of(C::SCHEME_UTF_8, bytes, changing(bytes, 5))
-    bytes = long.call
-    assert_equal 1, C.scheme_offset_of_valid(C::SCHEME_UTF_8, bytes, changing(bytes, 5))
     bytes = long.call
     assert_equal 1, C.scheme_char_head(C::SCHEME_UTF_8, bytes, changing(bytes, 1))
     bytes = long.call

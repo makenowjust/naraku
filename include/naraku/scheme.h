@@ -636,15 +636,6 @@ NARAKU_INLINE int nk_scheme_length_inline(nk_scheme_t s, const uint8_t* p, size_
   return nk_scheme_length(s, p, n);
 }
 
-/**
- * Reads the character at `p`, which must be a valid character.
- *
- * Writes its length to `*out_len` and returns its code. The behavior for an
- * invalid character is unspecified (but never reads beyond `p + n`).
- */
-NARAKU_EXPORTED_FUNCTION
-uint32_t nk_scheme_next_valid(nk_scheme_t s, const uint8_t* p, size_t n, size_t* out_len);
-
 // ============================================================================
 //
 // Operations on a whole byte sequence
@@ -686,23 +677,6 @@ size_t nk_scheme_count(nk_scheme_t s, const uint8_t* p, size_t n);
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_scheme_offset_of(nk_scheme_t s, const uint8_t* p, size_t n, size_t index);
-
-/**
- * The same as `nk_scheme_count`, for bytes that are all valid characters
- * (a variant named for valid input: the caller knows the validity, e.g. Ruby's coderange VALID).
- * The result for broken bytes is unspecified (but never reads beyond `p + n`).
- *
- * For UTF-8, this counts the lead bytes a word at a time.
- */
-NARAKU_EXPORTED_FUNCTION
-size_t nk_scheme_count_valid(nk_scheme_t s, const uint8_t* p, size_t n);
-
-/**
- * The same as `nk_scheme_offset_of`, for bytes that are all valid characters.
- * The result for broken bytes is unspecified (but is at most `n`).
- */
-NARAKU_EXPORTED_FUNCTION
-size_t nk_scheme_offset_of_valid(nk_scheme_t s, const uint8_t* p, size_t n, size_t index);
 
 /**
  * Returns the length of the maximal invalid subpart at `p` (used by
