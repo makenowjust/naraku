@@ -15,9 +15,11 @@
 //
 // A file is of a header of the C API (scheme.c of `naraku/scheme.h`), and
 // defines the functions and the constants of `Naraku::C` of the header, and
-// the classes of the data of C that the header declares. The classes of the
-// API (`Naraku::Encoding`, `Naraku::Parser` and the others) have no methods
-// here: they are defined in Ruby (`lib/`), by the functions of `Naraku::C`.
+// the classes of the data of C that the header declares, which are also in
+// `Naraku::C` (`Naraku::C::Encoding`, `Naraku::C::Parser` and the others).
+// The extension defines nothing out of `Naraku::C` and `Naraku::Internal`:
+// the API of `Naraku` is defined in Ruby (`lib/`), by the functions of
+// `Naraku::C`.
 //
 // ============================================================================
 
@@ -71,7 +73,7 @@ VALUE naraku_c_field(VALUE hash, VALUE key, const char* name);
 nk_case_fold_t naraku_c_case_fold_get(VALUE value);
 VALUE naraku_c_case_fold_new(nk_case_fold_t case_fold);
 
-// The `nk_encoding_t` of a `Naraku::Encoding` (encoding.c).
+// The `nk_encoding_t` of a `Naraku::C::Encoding` (encoding.c).
 const nk_encoding_t* naraku_encoding_get(VALUE obj);
 
 // `nk_prop_name_t` (encoding.c).

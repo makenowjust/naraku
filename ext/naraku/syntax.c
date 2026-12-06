@@ -16,7 +16,7 @@
 #define SET(h, key, value) rb_hash_aset((h), SYM(key), (value))
 
 // ----------------------------------------------------------------------------
-// `Naraku::Parser`: an `nk_parser_t` and the copy of its pattern
+// `Naraku::C::Parser`: an `nk_parser_t` and the copy of its pattern
 // ----------------------------------------------------------------------------
 
 typedef enum {
@@ -49,7 +49,7 @@ static void parser_data_free(void* ptr) {
 }
 
 static const rb_data_type_t parser_type = {
-  .wrap_struct_name = "Naraku::Parser",
+  .wrap_struct_name = "Naraku::C::Parser",
   .function = {.dmark = NULL, .dfree = parser_data_free, .dsize = NULL},
   .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
@@ -64,7 +64,7 @@ static VALUE parser_alloc(VALUE klass) {
   return obj;
 }
 
-// The parser of a `Naraku::Parser` that is initialized and not freed.
+// The parser of a `Naraku::C::Parser` that is initialized and not freed.
 static parser_data_t* parser_get(VALUE obj) {
   parser_data_t* data = (parser_data_t*)rb_check_typeddata(obj, &parser_type);
   if (data->state == PARSER_NEW) {
@@ -81,7 +81,7 @@ static parser_data_t* parser_get(VALUE obj) {
 // ----------------------------------------------------------------------------
 
 typedef struct {
-  // The `Naraku::Parser` whose arena has the node: the node lives until the
+  // The `Naraku::C::Parser` whose arena has the node: the node lives until the
   // parser is freed.
   VALUE parser;
   nk_node_t* node;
@@ -149,7 +149,7 @@ nk_parser_options_t naraku_c_parser_options_get(VALUE value) {
  * call-seq:
  *   parser_init(enc, pattern_bytes, options, parser) -> err
  *
- * `nk_parser_init`: initializes `parser` (`out_parser`: a `Naraku::Parser`,
+ * `nk_parser_init`: initializes `parser` (`out_parser`: a `Naraku::C::Parser`,
  * as `allocate` makes it) with the pattern `pattern_bytes` in the encoding
  * `enc` and `options` (an `nk_parser_options_t`, with `case_fold` as an
  * `nk_case_fold_t` and `limits` as an `nk_pattern_limits_t`), and returns the
@@ -342,7 +342,7 @@ static VALUE pattern_offset(const nk_parser_t* parser, const uint8_t* bytes) {
  * call-seq:
  *   parser_t(parser) -> hash
  *
- * The fields of the `nk_parser_t` of `parser` (a `Naraku::Parser`), by their
+ * The fields of the `nk_parser_t` of `parser` (a `Naraku::C::Parser`), by their
  * names, without the states of parsing:
  *
  * - `scheme`, `ascii_compatible`;
@@ -694,7 +694,13 @@ static VALUE c_node_t(VALUE self, VALUE node) {
 void Init_naraku_syntax(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   VALUE mC = rb_define_module_under(mNaraku, "C");
-  VALUE cParser = rb_define_class_under(mNaraku, "Parser", rb_cObject);
+  /*
+   * A parser of a pattern (an `nk_parser_t` and the copy of its pattern):
+   * `allocate` makes one, `Naraku::C.parser_init` initializes it, and
+   * `Naraku::C.parser_free` frees it (it is also freed with its object).
+   * `Naraku::C.parser_t` reads its fields.
+   */
+  VALUE cParser = rb_define_class_under(mC, "Parser", rb_cObject);
   rb_define_alloc_func(cParser, parser_alloc);
   /*
    * A node of the tree of a pattern (an `nk_node_t`) in the arena of its

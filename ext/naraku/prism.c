@@ -211,7 +211,7 @@ static VALUE c_prism_parse_regexp(VALUE self, VALUE enc, VALUE pattern_bytes, VA
 /*
  * Defines the encoding for prism `enc` (`nk_prism_encoding_NAME`) as the
  * constant `const_name` of `Naraku::C::PrismEncoding`, the name of the
- * constant of `Naraku::Encoding` of the encoding of the same name
+ * constant of `Naraku::C::Encoding` of the encoding of the same name
  * (`nk_encoding_NAME`).
  */
 static void define_prism_encoding(const char* const_name, const nk_prism_encoding_t* enc) {

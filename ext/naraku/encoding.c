@@ -11,11 +11,11 @@
 #define SET(h, key, value) rb_hash_aset((h), ID2SYM(rb_intern(key)), (value))
 
 // ----------------------------------------------------------------------------
-// `Naraku::Encoding`: an `nk_encoding_t`
+// `Naraku::C::Encoding`: an `nk_encoding_t`
 // ----------------------------------------------------------------------------
 
 static const rb_data_type_t encoding_type = {
-  .wrap_struct_name = "Naraku::Encoding",
+  .wrap_struct_name = "Naraku::C::Encoding",
   .function = {.dmark = NULL, .dfree = NULL, .dsize = NULL},
   .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
@@ -68,7 +68,7 @@ static nk_prop_cache_t* prop_cache_get(VALUE obj) {
  * call-seq:
  *   encoding_t(enc) -> {scheme:}
  *
- * The fields of the `nk_encoding_t` of `enc` (a `Naraku::Encoding`), without
+ * The fields of the `nk_encoding_t` of `enc` (a `Naraku::C::Encoding`), without
  * its charsets (which are opaque): its scheme, a `SCHEME_*`.
  */
 static VALUE c_encoding_t(VALUE self, VALUE enc) {
@@ -787,127 +787,134 @@ static VALUE c_encoding_grapheme_prev_boundary(VALUE self, VALUE enc, VALUE m, V
  */
 #define DEFINE_CONSTANT(name) rb_define_const(mC, &(#name)[sizeof("NK_") - 1], INT2FIX(name))
 
-/* Defines the encoding `enc` as the constant `const_name` of `Naraku::Encoding`, with `name` as its name. */
-static void define_encoding(const char* const_name, const char* name, const nk_encoding_t* enc) {
-  VALUE obj = TypedData_Wrap_Struct(c_cEncoding, &encoding_type, (void*)enc);
-  rb_ivar_set(obj, rb_intern("@name"), rb_obj_freeze(rb_str_new_cstr(name)));
-  rb_define_const(c_cEncoding, const_name, obj);
+/*
+ * Defines the encoding `enc` (`nk_encoding_NAME`) as the constant
+ * `const_name` of `Naraku::C::Encoding`.
+ */
+static void define_encoding(const char* const_name, const nk_encoding_t* enc) {
+  rb_define_const(c_cEncoding, const_name, TypedData_Wrap_Struct(c_cEncoding, &encoding_type, (void*)enc));
 }
 
 void Init_naraku_encoding(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   VALUE mC = rb_define_module_under(mNaraku, "C");
-  c_cEncoding = rb_define_class_under(mNaraku, "Encoding", rb_cObject);
+  /*
+   * An encoding (an `nk_encoding_t`), which the functions of the encodings
+   * take as `enc`: the ones of Naraku (`naraku/encoding.h`) are its
+   * constants, and it has no other objects. `Naraku::C.encoding_t` reads its
+   * fields.
+   */
+  c_cEncoding = rb_define_class_under(mC, "Encoding", rb_cObject);
   rb_undef_alloc_func(c_cEncoding);
 
-  define_encoding("ASCII_8BIT", "ASCII-8BIT", &nk_encoding_ascii_8bit);
-  define_encoding("US_ASCII", "US-ASCII", &nk_encoding_us_ascii);
-  define_encoding("UTF_8", "UTF-8", &nk_encoding_utf_8);
-  define_encoding("ISO_8859_1", "ISO-8859-1", &nk_encoding_iso_8859_1);
-  define_encoding("SHIFT_JIS", "Shift_JIS", &nk_encoding_shift_jis);
-  define_encoding("EUC_JP", "EUC-JP", &nk_encoding_euc_jp);
-  define_encoding("WINDOWS_31J", "Windows-31J", &nk_encoding_windows_31j);
-  define_encoding("SJIS_DOCOMO", "SJIS-DoCoMo", &nk_encoding_sjis_docomo);
-  define_encoding("SJIS_KDDI", "SJIS-KDDI", &nk_encoding_sjis_kddi);
-  define_encoding("SJIS_SOFTBANK", "SJIS-SoftBank", &nk_encoding_sjis_softbank);
-  define_encoding("CP51932", "CP51932", &nk_encoding_cp51932);
-  define_encoding("EUCJP_MS", "eucJP-ms", &nk_encoding_eucjp_ms);
-  define_encoding("EUC_JIS_2004", "EUC-JIS-2004", &nk_encoding_euc_jis_2004);
-  define_encoding("SHIFT_JIS_2004", "Shift_JIS-2004", &nk_encoding_shift_jis_2004);
-  define_encoding("UTF_16LE", "UTF-16LE", &nk_encoding_utf_16le);
-  define_encoding("UTF_16BE", "UTF-16BE", &nk_encoding_utf_16be);
-  define_encoding("UTF_32LE", "UTF-32LE", &nk_encoding_utf_32le);
-  define_encoding("UTF_32BE", "UTF-32BE", &nk_encoding_utf_32be);
-  define_encoding("CESU_8", "CESU-8", &nk_encoding_cesu_8);
-  define_encoding("WTF_8", "WTF-8", &nk_encoding_wtf_8);
-  define_encoding("WTF_16LE", "WTF-16LE", &nk_encoding_wtf_16le);
-  define_encoding("WTF_16BE", "WTF-16BE", &nk_encoding_wtf_16be);
-  define_encoding("UTF8_MAC", "UTF8-MAC", &nk_encoding_utf8_mac);
-  define_encoding("UTF8_DOCOMO", "UTF8-DoCoMo", &nk_encoding_utf8_docomo);
-  define_encoding("UTF8_KDDI", "UTF8-KDDI", &nk_encoding_utf8_kddi);
-  define_encoding("UTF8_SOFTBANK", "UTF8-SoftBank", &nk_encoding_utf8_softbank);
+  define_encoding("ASCII_8BIT", &nk_encoding_ascii_8bit);
+  define_encoding("US_ASCII", &nk_encoding_us_ascii);
+  define_encoding("UTF_8", &nk_encoding_utf_8);
+  define_encoding("ISO_8859_1", &nk_encoding_iso_8859_1);
+  define_encoding("SHIFT_JIS", &nk_encoding_shift_jis);
+  define_encoding("EUC_JP", &nk_encoding_euc_jp);
+  define_encoding("WINDOWS_31J", &nk_encoding_windows_31j);
+  define_encoding("SJIS_DOCOMO", &nk_encoding_sjis_docomo);
+  define_encoding("SJIS_KDDI", &nk_encoding_sjis_kddi);
+  define_encoding("SJIS_SOFTBANK", &nk_encoding_sjis_softbank);
+  define_encoding("CP51932", &nk_encoding_cp51932);
+  define_encoding("EUCJP_MS", &nk_encoding_eucjp_ms);
+  define_encoding("EUC_JIS_2004", &nk_encoding_euc_jis_2004);
+  define_encoding("SHIFT_JIS_2004", &nk_encoding_shift_jis_2004);
+  define_encoding("UTF_16LE", &nk_encoding_utf_16le);
+  define_encoding("UTF_16BE", &nk_encoding_utf_16be);
+  define_encoding("UTF_32LE", &nk_encoding_utf_32le);
+  define_encoding("UTF_32BE", &nk_encoding_utf_32be);
+  define_encoding("CESU_8", &nk_encoding_cesu_8);
+  define_encoding("WTF_8", &nk_encoding_wtf_8);
+  define_encoding("WTF_16LE", &nk_encoding_wtf_16le);
+  define_encoding("WTF_16BE", &nk_encoding_wtf_16be);
+  define_encoding("UTF8_MAC", &nk_encoding_utf8_mac);
+  define_encoding("UTF8_DOCOMO", &nk_encoding_utf8_docomo);
+  define_encoding("UTF8_KDDI", &nk_encoding_utf8_kddi);
+  define_encoding("UTF8_SOFTBANK", &nk_encoding_utf8_softbank);
 
   // ---- Korean (EUC-KR, CP949)
-  define_encoding("EUC_KR", "EUC-KR", &nk_encoding_euc_kr);
-  define_encoding("CP949", "CP949", &nk_encoding_cp949);
+  define_encoding("EUC_KR", &nk_encoding_euc_kr);
+  define_encoding("CP949", &nk_encoding_cp949);
 
   // ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
-  define_encoding("GB2312", "GB2312", &nk_encoding_gb2312);
-  define_encoding("GB12345", "GB12345", &nk_encoding_gb12345);
-  define_encoding("GBK", "GBK", &nk_encoding_gbk);
-  define_encoding("GB18030", "GB18030", &nk_encoding_gb18030);
+  define_encoding("GB2312", &nk_encoding_gb2312);
+  define_encoding("GB12345", &nk_encoding_gb12345);
+  define_encoding("GBK", &nk_encoding_gbk);
+  define_encoding("GB18030", &nk_encoding_gb18030);
 
   // ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
-  define_encoding("BIG5", "Big5", &nk_encoding_big5);
-  define_encoding("CP950", "CP950", &nk_encoding_cp950);
-  define_encoding("BIG5_HKSCS", "Big5-HKSCS", &nk_encoding_big5_hkscs);
-  define_encoding("CP951", "CP951", &nk_encoding_cp951);
-  define_encoding("BIG5_UAO", "Big5-UAO", &nk_encoding_big5_uao);
-  define_encoding("EUC_TW", "EUC-TW", &nk_encoding_euc_tw);
+  define_encoding("BIG5", &nk_encoding_big5);
+  define_encoding("CP950", &nk_encoding_cp950);
+  define_encoding("BIG5_HKSCS", &nk_encoding_big5_hkscs);
+  define_encoding("CP951", &nk_encoding_cp951);
+  define_encoding("BIG5_UAO", &nk_encoding_big5_uao);
+  define_encoding("EUC_TW", &nk_encoding_euc_tw);
 
   // ---- Special (MacJapanese, Emacs-Mule)
-  define_encoding("MAC_JAPANESE", "MacJapanese", &nk_encoding_mac_japanese);
-  define_encoding("EMACS_MULE", "Emacs-Mule", &nk_encoding_emacs_mule);
-  define_encoding("STATELESS_ISO_2022_JP", "stateless-ISO-2022-JP", &nk_encoding_stateless_iso_2022_jp);
-  define_encoding("STATELESS_ISO_2022_JP_KDDI", "stateless-ISO-2022-JP-KDDI", &nk_encoding_stateless_iso_2022_jp_kddi);
+  define_encoding("MAC_JAPANESE", &nk_encoding_mac_japanese);
+  define_encoding("EMACS_MULE", &nk_encoding_emacs_mule);
+  define_encoding("STATELESS_ISO_2022_JP", &nk_encoding_stateless_iso_2022_jp);
+  define_encoding("STATELESS_ISO_2022_JP_KDDI", &nk_encoding_stateless_iso_2022_jp_kddi);
 
   // ---- Single-byte (the remaining single-byte encodings)
-  define_encoding("ISO_8859_2", "ISO-8859-2", &nk_encoding_iso_8859_2);
-  define_encoding("ISO_8859_3", "ISO-8859-3", &nk_encoding_iso_8859_3);
-  define_encoding("ISO_8859_4", "ISO-8859-4", &nk_encoding_iso_8859_4);
-  define_encoding("ISO_8859_5", "ISO-8859-5", &nk_encoding_iso_8859_5);
-  define_encoding("ISO_8859_6", "ISO-8859-6", &nk_encoding_iso_8859_6);
-  define_encoding("ISO_8859_7", "ISO-8859-7", &nk_encoding_iso_8859_7);
-  define_encoding("ISO_8859_8", "ISO-8859-8", &nk_encoding_iso_8859_8);
-  define_encoding("ISO_8859_9", "ISO-8859-9", &nk_encoding_iso_8859_9);
-  define_encoding("ISO_8859_10", "ISO-8859-10", &nk_encoding_iso_8859_10);
-  define_encoding("ISO_8859_11", "ISO-8859-11", &nk_encoding_iso_8859_11);
-  define_encoding("ISO_8859_13", "ISO-8859-13", &nk_encoding_iso_8859_13);
-  define_encoding("ISO_8859_14", "ISO-8859-14", &nk_encoding_iso_8859_14);
-  define_encoding("ISO_8859_15", "ISO-8859-15", &nk_encoding_iso_8859_15);
-  define_encoding("ISO_8859_16", "ISO-8859-16", &nk_encoding_iso_8859_16);
-  define_encoding("WINDOWS_1250", "Windows-1250", &nk_encoding_windows_1250);
-  define_encoding("WINDOWS_1251", "Windows-1251", &nk_encoding_windows_1251);
-  define_encoding("WINDOWS_1252", "Windows-1252", &nk_encoding_windows_1252);
-  define_encoding("WINDOWS_1253", "Windows-1253", &nk_encoding_windows_1253);
-  define_encoding("WINDOWS_1254", "Windows-1254", &nk_encoding_windows_1254);
-  define_encoding("WINDOWS_1255", "Windows-1255", &nk_encoding_windows_1255);
-  define_encoding("WINDOWS_1256", "Windows-1256", &nk_encoding_windows_1256);
-  define_encoding("WINDOWS_1257", "Windows-1257", &nk_encoding_windows_1257);
-  define_encoding("WINDOWS_1258", "Windows-1258", &nk_encoding_windows_1258);
-  define_encoding("WINDOWS_874", "Windows-874", &nk_encoding_windows_874);
-  define_encoding("KOI8_R", "KOI8-R", &nk_encoding_koi8_r);
-  define_encoding("KOI8_U", "KOI8-U", &nk_encoding_koi8_u);
-  define_encoding("TIS_620", "TIS-620", &nk_encoding_tis_620);
-  define_encoding("IBM437", "IBM437", &nk_encoding_ibm437);
-  define_encoding("IBM720", "IBM720", &nk_encoding_ibm720);
-  define_encoding("IBM737", "IBM737", &nk_encoding_ibm737);
-  define_encoding("IBM775", "IBM775", &nk_encoding_ibm775);
-  define_encoding("CP850", "CP850", &nk_encoding_cp850);
-  define_encoding("IBM852", "IBM852", &nk_encoding_ibm852);
-  define_encoding("CP852", "CP852", &nk_encoding_cp852);
-  define_encoding("IBM855", "IBM855", &nk_encoding_ibm855);
-  define_encoding("CP855", "CP855", &nk_encoding_cp855);
-  define_encoding("IBM857", "IBM857", &nk_encoding_ibm857);
-  define_encoding("IBM860", "IBM860", &nk_encoding_ibm860);
-  define_encoding("IBM861", "IBM861", &nk_encoding_ibm861);
-  define_encoding("IBM862", "IBM862", &nk_encoding_ibm862);
-  define_encoding("IBM863", "IBM863", &nk_encoding_ibm863);
-  define_encoding("IBM864", "IBM864", &nk_encoding_ibm864);
-  define_encoding("IBM865", "IBM865", &nk_encoding_ibm865);
-  define_encoding("IBM866", "IBM866", &nk_encoding_ibm866);
-  define_encoding("IBM869", "IBM869", &nk_encoding_ibm869);
-  define_encoding("MAC_CENT_EURO", "macCentEuro", &nk_encoding_mac_cent_euro);
-  define_encoding("MAC_CROATIAN", "macCroatian", &nk_encoding_mac_croatian);
-  define_encoding("MAC_CYRILLIC", "macCyrillic", &nk_encoding_mac_cyrillic);
-  define_encoding("MAC_GREEK", "macGreek", &nk_encoding_mac_greek);
-  define_encoding("MAC_ICELAND", "macIceland", &nk_encoding_mac_iceland);
-  define_encoding("MAC_ROMAN", "macRoman", &nk_encoding_mac_roman);
-  define_encoding("MAC_ROMANIA", "macRomania", &nk_encoding_mac_romania);
-  define_encoding("MAC_THAI", "macThai", &nk_encoding_mac_thai);
-  define_encoding("MAC_TURKISH", "macTurkish", &nk_encoding_mac_turkish);
-  define_encoding("MAC_UKRAINE", "macUkraine", &nk_encoding_mac_ukraine);
-  define_encoding("GB1988", "GB1988", &nk_encoding_gb1988);
+  define_encoding("ISO_8859_2", &nk_encoding_iso_8859_2);
+  define_encoding("ISO_8859_3", &nk_encoding_iso_8859_3);
+  define_encoding("ISO_8859_4", &nk_encoding_iso_8859_4);
+  define_encoding("ISO_8859_5", &nk_encoding_iso_8859_5);
+  define_encoding("ISO_8859_6", &nk_encoding_iso_8859_6);
+  define_encoding("ISO_8859_7", &nk_encoding_iso_8859_7);
+  define_encoding("ISO_8859_8", &nk_encoding_iso_8859_8);
+  define_encoding("ISO_8859_9", &nk_encoding_iso_8859_9);
+  define_encoding("ISO_8859_10", &nk_encoding_iso_8859_10);
+  define_encoding("ISO_8859_11", &nk_encoding_iso_8859_11);
+  define_encoding("ISO_8859_13", &nk_encoding_iso_8859_13);
+  define_encoding("ISO_8859_14", &nk_encoding_iso_8859_14);
+  define_encoding("ISO_8859_15", &nk_encoding_iso_8859_15);
+  define_encoding("ISO_8859_16", &nk_encoding_iso_8859_16);
+  define_encoding("WINDOWS_1250", &nk_encoding_windows_1250);
+  define_encoding("WINDOWS_1251", &nk_encoding_windows_1251);
+  define_encoding("WINDOWS_1252", &nk_encoding_windows_1252);
+  define_encoding("WINDOWS_1253", &nk_encoding_windows_1253);
+  define_encoding("WINDOWS_1254", &nk_encoding_windows_1254);
+  define_encoding("WINDOWS_1255", &nk_encoding_windows_1255);
+  define_encoding("WINDOWS_1256", &nk_encoding_windows_1256);
+  define_encoding("WINDOWS_1257", &nk_encoding_windows_1257);
+  define_encoding("WINDOWS_1258", &nk_encoding_windows_1258);
+  define_encoding("WINDOWS_874", &nk_encoding_windows_874);
+  define_encoding("KOI8_R", &nk_encoding_koi8_r);
+  define_encoding("KOI8_U", &nk_encoding_koi8_u);
+  define_encoding("TIS_620", &nk_encoding_tis_620);
+  define_encoding("IBM437", &nk_encoding_ibm437);
+  define_encoding("IBM720", &nk_encoding_ibm720);
+  define_encoding("IBM737", &nk_encoding_ibm737);
+  define_encoding("IBM775", &nk_encoding_ibm775);
+  define_encoding("CP850", &nk_encoding_cp850);
+  define_encoding("IBM852", &nk_encoding_ibm852);
+  define_encoding("CP852", &nk_encoding_cp852);
+  define_encoding("IBM855", &nk_encoding_ibm855);
+  define_encoding("CP855", &nk_encoding_cp855);
+  define_encoding("IBM857", &nk_encoding_ibm857);
+  define_encoding("IBM860", &nk_encoding_ibm860);
+  define_encoding("IBM861", &nk_encoding_ibm861);
+  define_encoding("IBM862", &nk_encoding_ibm862);
+  define_encoding("IBM863", &nk_encoding_ibm863);
+  define_encoding("IBM864", &nk_encoding_ibm864);
+  define_encoding("IBM865", &nk_encoding_ibm865);
+  define_encoding("IBM866", &nk_encoding_ibm866);
+  define_encoding("IBM869", &nk_encoding_ibm869);
+  define_encoding("MAC_CENT_EURO", &nk_encoding_mac_cent_euro);
+  define_encoding("MAC_CROATIAN", &nk_encoding_mac_croatian);
+  define_encoding("MAC_CYRILLIC", &nk_encoding_mac_cyrillic);
+  define_encoding("MAC_GREEK", &nk_encoding_mac_greek);
+  define_encoding("MAC_ICELAND", &nk_encoding_mac_iceland);
+  define_encoding("MAC_ROMAN", &nk_encoding_mac_roman);
+  define_encoding("MAC_ROMANIA", &nk_encoding_mac_romania);
+  define_encoding("MAC_THAI", &nk_encoding_mac_thai);
+  define_encoding("MAC_TURKISH", &nk_encoding_mac_turkish);
+  define_encoding("MAC_UKRAINE", &nk_encoding_mac_ukraine);
+  define_encoding("GB1988", &nk_encoding_gb1988);
 
   /*
    * A cache of the derived ranges and strings of the properties (an
