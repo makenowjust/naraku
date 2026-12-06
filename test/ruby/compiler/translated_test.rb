@@ -14,6 +14,7 @@ require_relative '../../../rakelib/translated_files'
 # the calls that the compiler makes), the parts of their class sets, the
 # nodes of the trees of the patterns that may match the empty string, the
 # calls in them to expand and the first of a recursion at the same position,
+# their rewrites,
 # the IRs of the patterns (by the calls of their
 # methods that the compiler makes), the alphabets of their automata, the first
 # bytes of their blocks, the lengths of their paths, and their automata.
@@ -37,6 +38,7 @@ class TranslatedCompilerTest < Minitest::Test
   Nullable = Naraku::Compiler::Nullable
   InlinedCalls = Naraku::Compiler::InlinedCalls
   RecursionAtSamePosition = Naraku::Compiler::RecursionAtSamePosition
+  TreeRewrites = Naraku::Compiler::TreeRewrites
   IR = Naraku::Compiler::IR
   Alphabet = Naraku::Compiler::Alphabet
   FirstBytes = Naraku::Compiler::FirstBytes
@@ -147,6 +149,16 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
   Nullable.singleton_class.prepend(TreeRecorder)
+
+  # The trees and the encodings of the `TreeRewrites` that the compiler
+  # makes, while `record_tree_rewrites` runs.
+  module TreeRewritesRecorder
+    def new(tree, enc, *rest)
+      Thread.current[:naraku_tree_rewrites]&.<<([tree, enc])
+      super
+    end
+  end
+  TreeRewrites.singleton_class.prepend(TreeRewritesRecorder)
 
   # The methods of an IR, and the writers of its attributes, that the
   # compiler calls: those of an IR made while `record_ir_calls` runs keep
@@ -400,6 +412,34 @@ class TranslatedCompilerTest < Minitest::Test
         assert_nil actual, message
       end
     end
+  end
+
+  # The rewrites of the trees of the patterns of the test cases of the
+  # specification, in their encodings, and of random patterns of the
+  # constructions that they read in encodings of each kind: for each node,
+  # its set of one character, the table of the bytes of a lookahead, the
+  # repetition built for a repetition, and whether it may set a group and
+  # reach `\K`.
+  def test_tree_rewrites
+    random = Random.new(20_261_212)
+    encodings = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::UTF_16LE,
+                 Naraku::Encoding::ASCII_8BIT]
+    calls = record_tree_rewrites do
+      SpecCases.all.flat_map(&:asserts).each { compile(it) }
+      600.times do |i|
+        enc = encodings[i % encodings.size]
+        Naraku::Regexp.new(random_rewrites(random, 4).encode(enc.name).b, enc)
+      rescue Naraku::ParseError, Naraku::Compiler::PatternError, NotImplementedError, EncodingError
+        nil
+      end
+    end
+    assert_equal encodings, encodings & calls.map(&:last)
+    results = calls.map { |tree, enc| check_tree_rewrites(tree, enc) }
+    nodes = results.flatten(1)
+    [0, 1, 3, 4].each { |k| assert(nodes.any? { it[k] }, k) }
+    assert(nodes.any? { |set, _, _, _, _| set.nil? })
+    # A repetition built for another (`(?:x+)+` for `x+`).
+    assert(results.any? { |tree_nodes| tree_nodes.each_with_index.any? { |node, i| node[2] && node[2][0] != i } })
   end
 
   # The IRs of the patterns of the test cases of the specification: the calls
@@ -1039,6 +1079,53 @@ class TranslatedCompilerTest < Minitest::Test
   ensure
     Thread.current[:naraku_irs] = nil
     Thread.current[:naraku_automata] = nil
+  end
+
+  # The rewrites of the tree in the encoding (`C.tree_rewrites`), in C and in
+  # Ruby (or the same error of the pattern), and the results of the Ruby.
+  def check_tree_rewrites(tree, enc)
+    nullable = Nullable.new(tree)
+    rewrites = TreeRewrites.new(tree, enc, CharSets.new(enc, Names.new(enc), CaseFolds.new(enc)), nullable)
+    ruby = Array.new(tree.nodes.size) do |i|
+      type = tree.nodes[i].type
+      [rewrites.one_char_set(i), type == :assertion ? rewrites.byte_peek(i) : nil,
+       type == :quantifier ? rewrites.reduce_nested(i) : nil, tree.sets_groups?(i), tree.keep_reachable?(i)]
+    end
+    assert_equal ruby, C.tree_rewrites(enc, tree), "#{enc.name}: #{tree.nodes.inspect[0, 2000]}"
+    ruby
+  rescue Naraku::Compiler::PatternError => e
+    error = assert_raises(Naraku::Compiler::PatternError) { C.tree_rewrites(enc, tree) }
+    assert_equal [e.code, e.offset, e.length], [error.code, error.offset, error.length]
+    []
+  end
+
+  # A random pattern of what the rewrites read: the nodes of one character
+  # (and others), groups around them, alternations, lookarounds, and
+  # repetitions of repetitions.
+  def random_rewrites(random, depth)
+    atoms = ['a', '.', '(?m:.)', '\w', '\d', '[a-c]', '[^a]', '[\x{1}-\x{7F}]', '\p{Alpha}', '\x{3042}', '\x{80}',
+             '\x{0}', '(?i:a)', '(*string_escapes)[\q{ab}c]', '(*class_sets)[a]', 'ab', '\K', '$', '(?:)']
+    return atoms.sample(random:) if depth.zero? || random.rand(4).zero?
+
+    part = -> { random_rewrites(random, depth - 1) }
+    quantifier = -> { ['+', '*', '?', '{0,1}', '{1,}', '{2}', '+?', '*?', '??', '++'].sample(random:) }
+    case random.rand(7)
+    when 0 then "#{part.call}|#{part.call}"
+    when 1 then "(?:#{part.call})"
+    when 2 then "(#{part.call})"
+    when 3 then "(?#{%w[= ! <= <!].sample(random:)}#{part.call})"
+    when 4 then "(?:(?:#{part.call})#{quantifier.call})#{quantifier.call}"
+    when 5 then "(?<g>#{part.call})\\g<g>?"
+    else "#{part.call}#{quantifier.call}"
+    end
+  end
+
+  def record_tree_rewrites
+    Thread.current[:naraku_tree_rewrites] = []
+    yield
+    Thread.current[:naraku_tree_rewrites]
+  ensure
+    Thread.current[:naraku_tree_rewrites] = nil
   end
 
   def check_inlined_calls(tree)

@@ -100,9 +100,9 @@ module Kikyo
     NewArray = Data.define(:type, :node)
     # `Array.new(size, value)`.
     FilledArray = Data.define(:type, :size, :value, :node)
-    DupArray = Data.define(:array, :node) do
-      def type = array.type
-    end
+    # A copy of an array (`a.dup`, `s.b`), of the type `type`: that of the
+    # array, or a String of an array of `u8` (`a.pack('C*')`).
+    DupArray = Data.define(:array, :type, :node)
     # A tuple (`[a, b]`) or a Struct (`Name.new(a, b)`).
     Compose = Data.define(:type, :values, :node)
     # `[a, b].max`, `[a, b].min`.
@@ -116,7 +116,9 @@ module Kikyo
       def type = Types::BOOL
     end
     # `array.any? { |x| cond }` (`kind` `:any`, `:all` or `:none`).
-    Quantified = Data.define(:kind, :array, :param, :cond, :node) do
+    # `a.any? { |x| cond }` (`all?`, `none?`): `params` are the locals of the
+    # element, or of the fields of a tuple (`nil` for `_`), as of `Each`.
+    Quantified = Data.define(:kind, :array, :params, :cond, :node) do
       def type = Types::BOOL
     end
     # `-value` of an integer, in `type` (`overflow` as of `Arith`).

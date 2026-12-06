@@ -17,6 +17,7 @@ module CompilerTranslation
     lib/naraku/compiler/nullable.rb
     lib/naraku/compiler/inlined_calls.rb
     lib/naraku/compiler/recursion_at_same_position.rb
+    lib/naraku/compiler/tree_rewrites.rb
     lib/naraku/compiler/ir.rb
     lib/naraku/compiler/alphabet.rb
     lib/naraku/compiler/first_bytes.rb

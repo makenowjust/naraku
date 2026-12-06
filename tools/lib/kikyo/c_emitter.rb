@@ -317,8 +317,7 @@ module Kikyo
     def branch_into(lvalue, ir, direct)
       case ir
       when IR::Choice
-        cond = value(ir.cond)
-        @out.line("if (#{cond.flat}) {")
+        condition_line('if', value(ir.cond))
         @out.indented { into(lvalue, ir.then_value, direct:) }
         @out.line('} else {')
         @out.indented { into(lvalue, ir.else_value, direct:) }
@@ -353,7 +352,7 @@ module Kikyo
         return
       end
       @out.add(lines)
-      @out.line("#{else_if ? '} else if' : 'if'} (#{@cond.flat}) {")
+      condition_line(else_if ? '} else if' : 'if', @cond)
       @out.indented { block(ir.then_body, @placement.id_of(ir.then_body)) }
       if ir.else_body.size == 1 && ir.else_body[0].is_a?(IR::If) && @placement.top_of(@placement.id_of(ir.else_body)).empty?
         comments(ir.else_body[0])
@@ -462,17 +461,29 @@ module Kikyo
       end
     end
 
+    # The line of `if`, `} else if` or `while` (`keyword`) of the condition
+    # `cond`, or, if it does not fit, the condition on the lines between
+    # `keyword (` and `) {`, as clang-format puts it (`BlockIndent`): a chain
+    # of `&&` or `||` broken after its operators.
+    def condition_line(keyword, cond)
+      flat = "#{keyword} (#{cond.flat}) {"
+      return @out.line(flat) if @out.fits?(flat)
+
+      @out.line("#{keyword} (")
+      @out.indented { @out.statement('', cond, '') }
+      @out.line(') {')
+    end
+
     # A loop whose condition needs statements before it makes them in the
     # loop, before it breaks out if the condition is false.
     def while_statement(ir)
       if attempt { @cond = value(ir.cond) }.nil?
-        @out.line("while (#{@cond.flat}) {")
+        condition_line('while', @cond)
         @out.indented { block(ir.body, @placement.id_of(ir.body)) }
       else
         @out.line('for (;;) {')
         @out.indented do
-          exit_cond = negate(ir.cond)
-          @out.line("if (#{exit_cond.flat}) {")
+          condition_line('if', negate(ir.cond))
           @out.indented { @out.line('break;') }
           @out.line('}')
           block(ir.body, @placement.id_of(ir.body))
@@ -489,20 +500,26 @@ module Kikyo
       @out.indented do
         # The entries of a Hash, of their keys and their values.
         map = ir.array.type.is_a?(Types::Map)
-        elem = "#{array}->#{map ? 'entries' : 'items'}[#{index}]"
-        if ir.params.size == 1
-          local = ir.params[0]
-          @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{elem};") if local
-        else
-          fields = map ? %i[key value] : ir.array.type.elem.fields
-          ir.params.each_with_index do |local, i|
-            @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{elem}.#{fields[i]};") if local
-          end
-        end
+        element_lines(map ? nil : ir.array.type.elem, ir.params, "#{array}->#{map ? 'entries' : 'items'}[#{index}]")
         block(ir.body, @placement.id_of(ir.body))
       end
       @out.line('}')
       @loop_indices.pop
+    end
+
+    # The locals `params` of the element `elem` of a loop (the C of the item
+    # of the array, or of the entry of a Hash, whose `elem` is `nil`): the
+    # element, or the fields of a tuple (or the key and the value).
+    def element_lines(elem, params, item)
+      if params.size == 1
+        local = params[0]
+        @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{item};") if local
+        return
+      end
+      fields = elem ? elem.fields : %i[key value]
+      params.each_with_index do |local, i|
+        @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{item}.#{fields[i]};") if local
+      end
     end
 
     # The C of the array of a loop: a variable, or a variable that keeps it.

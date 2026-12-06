@@ -13,8 +13,6 @@ module Naraku
     # in a lookbehind, where a node reads the string that ends at the current
     # position, and a concatenation reads its last part first.
     class Builder
-      include TreeRewrites
-
       NEWLINE_CODES = [0x0A, 0x0B, 0x0C, 0x0D].freeze
       UNICODE_NEWLINE_CODES = [0x85, 0x2028, 0x2029].freeze
 
@@ -62,7 +60,10 @@ module Naraku
         @captures = {}
         collect_captures(tree)
         @tree, @node_indices = Tree.of(tree)
+        # The nodes of the parser by their indices in the flattened tree.
+        @parser_nodes = @node_indices.keys
         @nullable = Nullable.new(@tree)
+        @rewrites = TreeRewrites.new(@tree, @enc, @char_sets, @nullable)
         check_keeps(tree)
         check_recursions
         @inlined = @optimize ? InlinedCalls.new(@tree).find : Array.new(@tree.nodes.size, false)
@@ -109,24 +110,12 @@ module Naraku
         when :keep
           raise_at(ErrorCode::KEEP_IN_LOOKAROUND, node) if in_lookaround
         when :call
-          raise_at(ErrorCode::KEEP_IN_LOOKAROUND, node) if in_lookaround && keep_reachable?(call_target(node), {}.compare_by_identity)
+          raise_at(ErrorCode::KEEP_IN_LOOKAROUND, node) if in_lookaround && @tree.keep_reachable?(index_of(call_target(node)))
         when :assertion
           in_lookaround ||= LOOKAROUNDS.key?(node[:assertion_type])
         end
         %i[child yes_child no_child].each { check_keeps(node[it], in_lookaround:) }
         node[:children]&.each { check_keeps(it, in_lookaround:) }
-      end
-
-      # Whether `\K` is in `node`, or in a group that a call in it reaches.
-      def keep_reachable?(node, visited)
-        return false if node.nil? || visited.key?(node)
-
-        visited[node] = true
-        return true if node[:type] == :keep
-        return true if node[:type] == :call && keep_reachable?(call_target(node), visited)
-
-        %i[child yes_child no_child].any? { keep_reachable?(node[it], visited) } ||
-          (node[:children] || []).any? { keep_reachable?(it, visited) }
       end
 
       # A recursion at the same position is an error of the pattern, at its
@@ -407,7 +396,7 @@ module Naraku
       # positive one keeps the captures made in it, and goes back to the
       # position; after a negative one, nothing is changed.
       def build_lookaround(node, block, dir, positive)
-        if (table = byte_peek(node[:child], dir, positive))
+        if @optimize && (table = @rewrites.byte_peek(index_of(node)))
           @ir.add_op(block, IR::Peek.new(table: @ir.str(table)))
           return block
         end
@@ -461,6 +450,8 @@ module Naraku
         end
         branches.size == 1 ? branches[0].call(block) : alt(block, branches)
       end
+
+      def one_char_set(node) = @rewrites.one_char_set(index_of(node))
 
       # The branches (each a lambda that builds from its block and returns
       # where it goes on) in the order of the priority, joined after them.
@@ -624,7 +615,10 @@ module Naraku
       # A greedy or a reluctant repetition, or a possessive one (atomic, as
       # the greedy one).
       def build_quantifier(node, block)
-        node = reduce_nested(node) if @optimize
+        if @optimize
+          index, min = @rewrites.reduce_nested(index_of(node))
+          node = @parser_nodes[index].merge(min:)
+        end
         return atomic(block) { repeat(node, it, true) } if node[:quantifier_type] == :possessive
 
         repeat(node, block, node[:quantifier_type] == :greedy)
@@ -703,12 +697,7 @@ module Naraku
 
       # Whether the matching of a tree may set a group: it has a group, or a
       # call.
-      def sets_groups?(node)
-        return false if node.nil?
-        return true if node[:type] == :call || (node[:type] == :capture && node[:capture_num].positive?)
-
-        %i[child yes_child no_child].any? { sets_groups?(node[it]) } || (node[:children] || []).any? { sets_groups?(it) }
-      end
+      def sets_groups?(node) = !node.nil? && @tree.sets_groups?(index_of(node))
 
       # The number of the nodes of a tree.
       def tree_size(node)

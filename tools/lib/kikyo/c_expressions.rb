@@ -216,7 +216,7 @@ module Kikyo
       type = ir.type
       op = present ? '!=' : '=='
       case type.inner
-      when Types::Int then text("#{operand(value(ir), EQUALITY)} #{op} #{Types.c_nil(type)}", EQUALITY)
+      when Types::Int, *Types::POINTERS then text("#{operand(value(ir), EQUALITY)} #{op} #{Types.c_nil(type)}", EQUALITY)
       when Types::Union then text("#{c}.tag #{op} #{type.inner.tag.constant(:none)}", EQUALITY)
       else present ? text("#{c}.present") : text("!#{c}.present", UNARY)
       end
@@ -621,7 +621,7 @@ module Kikyo
       @loop_indices.push(index)
       @out.line("for (size_t #{index} = 0; #{index} < #{array}->len; #{index}++) {")
       @out.indented do
-        @out.line("#{Types.c_value(ir.param.type)} #{ir.param.c_name} = #{array}->items[#{index}];")
+        element_lines(ir.array.type.elem, ir.params, "#{array}->items[#{index}]")
         cond = ir.kind == :all ? negate(ir.cond) : value(ir.cond)
         @out.line("if (#{cond.flat}) {")
         @out.indented do

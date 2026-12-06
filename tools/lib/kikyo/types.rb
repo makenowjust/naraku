@@ -104,9 +104,10 @@ module Kikyo
     # in one of 64 bits (`u32?` in `uint64_t`), whose largest value, out of
     # those of `T`, is `nil`; `nil` of `usize?` is `SIZE_MAX`, which a size or
     # an index never is (a value of `usize` is asserted to be another); `nil`
-    # of a union has the tag `:none`; and a tuple or a Struct is in a struct
-    # with whether it is there (`present` and `value`). An integer of 64 bits
-    # but `usize` has no value left for `nil`, and no `T?`.
+    # of a union has the tag `:none`; a tuple or a Struct is in a struct
+    # with whether it is there (`present` and `value`); and `nil` of an Array,
+    # a String, a Hash or a Set is `NULL`, which their pointers never are. An
+    # integer of 64 bits but `usize` has no value left for `nil`, and no `T?`.
     Optional = Data.define(:inner) do
       def to_s = "#{inner}?"
       def boxed? = inner.is_a?(Tuple) || inner.is_a?(Record)
@@ -115,6 +116,8 @@ module Kikyo
       # Whether `nil` is a value of the C type of `T` (`SIZE_MAX`), which a
       # value of `T` is asserted not to be where it becomes one of `T?`.
       def sentinel? = inner == USIZE
+      # Whether `nil` is `NULL` (a pointer to an object of the arena).
+      def pointer? = POINTERS.any? { inner.is_a?(it) }
 
       def c
         if boxed? then "#{Types.c_stem(inner)}_optional_t"
@@ -209,12 +212,17 @@ module Kikyo
       end
     end
 
+    # The types whose `nil` is `NULL`: the Arrays, the Strings, the Hashes and
+    # the Sets.
+    POINTERS = [Array, Str, Map, Set].freeze
+
     # The types of `T?`: the integers (of 32 bits or less, and `usize`), the
-    # unions, the tuples and the Structs.
+    # unions, the tuples, the Structs, the Arrays, the Strings, the Hashes and
+    # the Sets.
     def self.optional_of?(type)
       return !type.wide? || type == USIZE if type.is_a?(Int)
 
-      [Union, Tuple, Record].any? { type.is_a?(it) }
+      [Union, Tuple, Record, *POINTERS].any? { type.is_a?(it) }
     end
 
     # Whether a value of `type` is a C pointer to an object of the arena
@@ -240,6 +248,7 @@ module Kikyo
       case inner
       when Int then CExpressions::BOUNDS.fetch(type.c)[1]
       when Union then "(#{inner.c}){.tag = #{inner.tag.constant(:none)}}"
+      when *POINTERS then 'NULL'
       else "(#{type.c}){.present = false}"
       end
     end

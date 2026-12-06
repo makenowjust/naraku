@@ -56,7 +56,7 @@ module Naraku
           node = nodes[i]
           nullable[i] =
             case node.type
-            when :literal then node.buf_length.zero?
+            when :literal then node.buf.empty?
             when :char_class then node.has_empty_string
             when :keep, :assertion, :absence then true
             when :back_ref then node.capture_nums.any? { @groups[it] }

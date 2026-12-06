@@ -32,3 +32,59 @@ nk_error_t ink_tree_init(
   }
   return NK_SUCCESS;
 }
+
+bool ink_tree_sets_groups(ink_tree_t* self, size_t index) {
+  size_t i = index;
+  while (i < self->nodes->items[index].subtree_end) {
+    ink_tree_node_t node = self->nodes->items[i];
+    if (node.type == NK_NODE_TYPE_CALL || (node.type == NK_NODE_TYPE_CAPTURE && node.capture_num > 0)) {
+      return true;
+    }
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    i += 1;
+  }
+  return false;
+}
+
+nk_error_t ink_tree_keep_reachable(ink_compiler_t* compiler, ink_tree_t* self, size_t index, bool* out_result) {
+  nk_error_t err;
+  ink_bool_array_t* called;
+  err = ink_bool_array_new_filled(compiler, self->groups->len, false, &called);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_usize_array_t* pending;
+  err = ink_usize_array_new(compiler, &pending);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_usize_array_push(compiler, pending, index);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  while (pending->len != 0) {
+    INK_ASSERT(pending->len > 0);
+    size_t last = pending->items[pending->len - 1];
+    pending->len--;
+    size_t root = last;
+    size_t i = root;
+    while (i < self->nodes->items[root].subtree_end) {
+      ink_tree_node_t node = self->nodes->items[i];
+      if (node.type == NK_NODE_TYPE_KEEP) {
+        *out_result = true;
+        return NK_SUCCESS;
+      }
+      if (node.type == NK_NODE_TYPE_CALL && !called->items[node.capture_num]) {
+        called->items[node.capture_num] = true;
+        err = ink_usize_array_push(compiler, pending, self->groups->items[node.capture_num]);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+      }
+      INK_ASSERT(i <= SIZE_MAX - 1);
+      i += 1;
+    }
+  }
+  *out_result = false;
+  return NK_SUCCESS;
+}

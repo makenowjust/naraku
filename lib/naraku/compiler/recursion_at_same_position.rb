@@ -141,7 +141,7 @@ module Naraku
           children = any_child?(may_read, i)
           may_read[i] =
             case node.type
-            when :literal then node.buf_length.positive?
+            when :literal then !node.buf.empty?
             when :keep, :assertion then false
             when :quantifier then repeats?(node) && children
             when :capture, :group, :atomic, :conditional, :concat, :alt then children

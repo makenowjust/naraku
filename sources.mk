@@ -158,6 +158,7 @@ NARAKU_COMPILER_SOURCES = \
 	src/compiler/generated/nullable.c \
 	src/compiler/generated/recursion_at_same_position.c \
 	src/compiler/generated/tree.c \
+	src/compiler/generated/tree_rewrites.c \
 	src/compiler/runtime.c
 
 NARAKU_INIT_ENCODINGS = \

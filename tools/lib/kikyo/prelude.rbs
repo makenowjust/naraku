@@ -38,6 +38,12 @@ module Naraku
                  | :grapheme_cluster | :keep | :back_ref | :call | :assertion | :quantifier | :capture | :group
                  | :atomic | :absence | :conditional | :concat | :alt
 
+  # The kind of a quantifier of the parser (`nk_quantifier_type_t`), as the
+  # parser gives it in Ruby (`:quantifier_type`).
+  %a{c: nk_quantifier_type_t}
+  %a{prefix: NK_QUANTIFIER_TYPE}
+  type quantifier_type = :greedy | :reluctant | :possessive
+
   # The type of an assertion of the parser (`nk_assertion_type_t`), as the
   # parser gives it in Ruby (`:assertion_type`).
   %a{c: nk_assertion_type_t}

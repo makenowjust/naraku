@@ -904,6 +904,61 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'size_t ink_sample_reached(ink_usize_optional_array_t* dists) {'
   end
 
+  def test_arrays_and_strings_or_nil
+    _, c = translate(<<~RUBY)
+      #: (Array[code_range] ranges, bool small) -> Array[code_range]?
+      def ascii_ranges(ranges, small)
+        return nil if ranges.empty? || ranges.any? { |first, last| first.zero? || last > 0x7F }
+
+        small ? ranges : nil
+      end
+
+      #: (Array[code_range]? ranges) -> String?
+      def table(ranges)
+        return nil if ranges.nil?
+
+        table = Array.new(4, 0) #: Array[u8]
+        ranges.each { |first, _| table[first % 4] = 1 }
+        table.pack('C*')
+      end
+
+      #: (u32 code) -> Array[u32]?
+      def odd(code)
+        case code % 3
+        when 0 then [code]
+        when 1 then nil
+        end
+      end
+    RUBY
+    # nil of an Array is NULL, and a block of any? takes the fields of a
+    # tuple, as one of each.
+    assert_includes c, "      uint32_t first = ranges->items[i].first;\n      uint32_t last = ranges->items[i].last;\n      " \
+                       "if (first == 0 || last > 0x7F) {\n"
+    assert_includes c, "  if (either) {\n    return NULL;\n  }\n  return small ? ranges : NULL;\n"
+    # A String of the bytes of an array of u8 is a copy of it.
+    assert_includes c, "  if (ranges == NULL) {\n    *out_result = NULL;\n"
+    assert_includes c, 'err = ink_u8_array_dup(compiler, table, &copy);'
+    # A case of T? without else is nil where no arm is taken.
+    assert_includes c, "    default:\n      *out_result = NULL;\n      return NK_SUCCESS;\n"
+  end
+
+  def test_a_condition_too_long_for_its_line
+    _, c = translate(<<~RUBY)
+      #: (Array[code_range] ranges_of_the_first_set, Array[code_range] ranges_of_the_second_set) -> u32
+      def compare(ranges_of_the_first_set, ranges_of_the_second_set)
+        return 0 if ranges_of_the_first_set.empty? || ranges_of_the_second_set.empty? || ranges_of_the_first_set.size > 10 ||
+                    ranges_of_the_second_set.size > 10
+        return 1 unless ranges_of_the_first_set.size == ranges_of_the_second_set.size
+
+        2
+      end
+    RUBY
+    # clang-format puts a condition that does not fit between `if (` and
+    # `) {`, broken after the operators.
+    assert_includes c, "  if (\n    ranges_of_the_first_set->len == 0 || ranges_of_the_second_set->len == 0 || " \
+                       "ranges_of_the_first_set->len > 10 ||\n    ranges_of_the_second_set->len > 10\n  ) {\n"
+  end
+
   def test_a_compound_literal_too_long_for_its_line_as_an_argument
     _, c = translate(<<~RUBY, prelude: "# @rbs!\n#   %a{fields: low high}\n#   type span = [usize, usize?]\n")
       #: (Array[span] spans, usize lowest_code_of_the_span_that_is_read_first, usize? highest_code_of_the_span_that_is_read_last) -> void
@@ -971,7 +1026,7 @@ class KikyoTest < Minitest::Test
       "enc.unfold([0x61], case_fold, exact: true, mode: :compat)\nend\n" =>
         [3, 'takes the keywords mode:, exact: in this order'],
       "#: () -> u32\ndef f = nil\n" => [2, 'nil is of T? (not u32)'],
-      "#: () -> Array[u32]?\ndef f = nil\n" => [2, 'a type out of the subset: Array[u32]?'],
+      "#: () -> bool?\ndef f = nil\n" => [2, 'a type out of the subset: bool? (nil of bool)'],
       "#: () -> u64?\ndef f = nil\n" => [2, 'a type out of the subset: u64? (nil of u64)'],
       "#: (i64 x, usize y) -> bool\ndef f(x, y) = x < y\n" => [2, 'i64 that may be negative is compared with usize'],
       "#: (i64 x) -> i64\ndef f(x) = x / 2\n" => [2, '/ of the subset is of a value that is not negative'],

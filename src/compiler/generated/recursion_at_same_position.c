@@ -219,7 +219,7 @@ static nk_error_t ink_recursion_at_same_position_may_read_nodes(
     bool children = ink_recursion_at_same_position_any_child(self, may_read, i);
     switch (node.type) {
       case NK_NODE_TYPE_LITERAL:
-        may_read->items[i] = node.buf_length > 0;
+        may_read->items[i] = node.buf->len != 0;
         break;
       case NK_NODE_TYPE_KEEP:
       case NK_NODE_TYPE_ASSERTION:

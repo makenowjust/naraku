@@ -21,6 +21,14 @@
 #define INK_INLINED_CALLS_MAX_ADDED_NODES ((size_t)16384)
 
 /**
+ * The length of a table of the bytes (`INK_PEEK_SIZE`): an entry for each
+ * byte, and one for the end of the string.
+ */
+#define INK_TREE_REWRITES_INK_PEEK_SIZE ((size_t)257)
+
+#define INK_TREE_REWRITES_NEWLINE UINT32_C(0x0A)
+
+/**
  * The most classes of an alphabet (`INK_MAX_CLASSES`): the transitions
  * of a state of the DFA are an array by the classes.
  */
@@ -375,8 +383,8 @@ typedef struct {
   nk_node_type_t type;
   // The index after the last of its descendants.
   size_t subtree_end;
-  // The length of the string of a literal, in bytes.
-  size_t buf_length;
+  // The string of a literal, as its bytes.
+  ink_u8_array_t* buf;
   // The lower bound of a quantifier (`min`).
   uint32_t lower_bound;
   // The number of a capture, or of the group that a call reads (0 for
@@ -404,6 +412,12 @@ typedef struct {
   nk_charset_mode_t charset_mode;
   // Whether a class or a property is under `(*string_escapes)`.
   bool string_escapes;
+  // Whether a class or a property is under `(*class_sets)`.
+  bool class_sets;
+  // Whether `.` reads a newline (under `m`).
+  bool allows_newline;
+  // The kind of a quantifier: greedy, reluctant or possessive.
+  nk_quantifier_type_t quantifier_type;
 } ink_tree_node_t;
 
 /**
@@ -660,6 +674,15 @@ typedef struct {
   size_t key;
   size_t next;
 } ink_recursion_at_same_position_cursor_t;
+
+/**
+ * A repetition that the builder builds for another: its node, whose
+ * contents, upper bound and kind it has, and its lower bound.
+ */
+typedef struct {
+  size_t node;
+  uint32_t min;
+} ink_tree_rewrites_repetition_t;
 
 /**
  * Reads the bytes of the string `str`.
@@ -2454,6 +2477,19 @@ typedef struct {
   ink_nullable_t* nullable;
   ink_bool_array_t* may_read;
 } ink_recursion_at_same_position_t;
+
+/**
+ * The rewrites of the tree (`Tree`) that the builder (`Builder`) makes
+ * with the optimizations: the nodes that read one character as sets, the
+ * lookaheads of a byte, and the repetitions of repetitions. It is
+ * translated to C (tools/lib/kikyo/README.md).
+ */
+typedef struct {
+  ink_tree_t* tree;
+  const nk_encoding_t* enc;
+  ink_char_sets_t* char_sets;
+  ink_nullable_t* nullable;
+} ink_tree_rewrites_t;
 
 /**
  * The intermediate representation of a pattern compiled for an encoding:
@@ -7207,6 +7243,18 @@ nk_error_t ink_tree_init(
   ink_tree_class_expr_array_t* exprs
 );
 
+/**
+ * Whether the matching of the node at `index` may set a group: it has a
+ * group, or a call.
+ */
+bool ink_tree_sets_groups(ink_tree_t* self, size_t index);
+
+/**
+ * Whether `\K` is in the node at `index`, or in a group that a call in
+ * it reaches.
+ */
+nk_error_t ink_tree_keep_reachable(ink_compiler_t* compiler, ink_tree_t* self, size_t index, bool* out_result);
+
 nk_error_t ink_char_sets_init(
   ink_compiler_t* compiler,
   ink_char_sets_t* self,
@@ -7405,6 +7453,58 @@ nk_error_t ink_recursion_at_same_position_find(
   ink_compiler_t* compiler,
   ink_recursion_at_same_position_t* self,
   size_t* out_result
+);
+
+void ink_tree_rewrites_init(
+  ink_tree_rewrites_t* self,
+  ink_tree_t* tree,
+  const nk_encoding_t* enc,
+  ink_char_sets_t* char_sets,
+  ink_nullable_t* nullable
+);
+
+/**
+ * A lookahead of one character of a set of ASCII without NUL, in an
+ * encoding compatible with ASCII, is a look at the byte at the position
+ * (PEEK): a byte out of ASCII begins a character out of the set, or an
+ * invalid one, read as NUL. The table of the bytes of the lookaround at
+ * `look`, or `nil`.
+ */
+nk_error_t ink_tree_rewrites_byte_peek(
+  ink_compiler_t* compiler,
+  ink_tree_rewrites_t* self,
+  size_t look,
+  ink_u8_array_t** out_result
+);
+
+/**
+ * The set of the characters that the node at `index` reads, if it reads
+ * one character of a set as it is (not a sequence, nor a string of a
+ * class), or `nil`.
+ */
+nk_error_t ink_tree_rewrites_one_char_set(
+  ink_compiler_t* compiler,
+  ink_tree_rewrites_t* self,
+  size_t index,
+  ink_code_range_array_t** out_result
+);
+
+/**
+ * The repetitions (`+`, `*` or `?`) of `x+` of the same kind (greedy or
+ * reluctant), where `x` cannot match the empty string, sets no group and
+ * has no `\K`: `(?:x+)+` is `x+`, and `(?:x+)*` and `(?:x+)?` are `x*`.
+ * Both ways to read another `x` (in the inner repetition, or in another
+ * iteration of the outer one) reach the same positions in the same
+ * order, with the same groups: the matching after the second way fails
+ * where it failed after the first one. The repetition that the builder
+ * builds for the repetition at `index`: itself and its lower bound, or
+ * the inner one and the lower bound of the outer one.
+ */
+nk_error_t ink_tree_rewrites_reduce_nested(
+  ink_compiler_t* compiler,
+  ink_tree_rewrites_t* self,
+  size_t index,
+  ink_tree_rewrites_repetition_t* out_result
 );
 
 nk_error_t ink_ir_init(ink_compiler_t* compiler, ink_ir_t* self);

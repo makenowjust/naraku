@@ -23,8 +23,8 @@ module Naraku
         :type, #: node_type
         # The index after the last of its descendants.
         :subtree_end, #: usize
-        # The length of the string of a literal, in bytes.
-        :buf_length, #: usize
+        # The string of a literal, as its bytes.
+        :buf, #: String
         # The lower bound of a quantifier (`min`).
         :lower_bound, #: u32
         # The number of a capture, or of the group that a call reads (0 for
@@ -51,7 +51,13 @@ module Naraku
         :case_fold, #: CaseFold
         :charset_mode, #: charset_mode
         # Whether a class or a property is under `(*string_escapes)`.
-        :string_escapes #: bool
+        :string_escapes, #: bool
+        # Whether a class or a property is under `(*class_sets)`.
+        :class_sets, #: bool
+        # Whether `.` reads a newline (under `m`).
+        :allows_newline, #: bool
+        # The kind of a quantifier: greedy, reluctant or possessive.
+        :quantifier_type #: quantifier_type
       )
 
       # An expression of a character class (`nk_class_expr_t`), or the item of
@@ -100,6 +106,45 @@ module Naraku
         nodes.each_with_index { |node, i| @groups[node.capture_num] = i if node.type == :capture }
       end
 
+      # Whether the matching of the node at `index` may set a group: it has a
+      # group, or a call.
+      #
+      #: (usize index) -> bool
+      def sets_groups?(index)
+        i = index
+        while i < @nodes[index].subtree_end
+          node = @nodes[i]
+          return true if node.type == :call || (node.type == :capture && node.capture_num.positive?)
+
+          i += 1
+        end
+        false
+      end
+
+      # Whether `\K` is in the node at `index`, or in a group that a call in
+      # it reaches.
+      #
+      #: (usize index) -> bool
+      def keep_reachable?(index)
+        called = Array.new(@groups.size, false)
+        pending = [index] #: Array[usize]
+        until pending.empty?
+          root = pending.pop
+          i = root
+          while i < @nodes[root].subtree_end
+            node = @nodes[i]
+            return true if node.type == :keep
+
+            if node.type == :call && !called[node.capture_num]
+              called[node.capture_num] = true
+              pending << @groups[node.capture_num]
+            end
+            i += 1
+          end
+        end
+        false
+      end
+
       # The tree of the root `root` of the parser, and the indices of its
       # nodes (by identity).
       #
@@ -140,11 +185,12 @@ module Naraku
           when :char_type, :char_prop then add_exprs(node, exprs)
           else 0
           end
-        Node.new(node[:type], 0, node[:type] == :literal ? node[:buf].bytesize : 0, node[:min] || 0, capture_num,
+        Node.new(node[:type], 0, node[:type] == :literal ? node[:buf] : ''.b, node[:min] || 0, capture_num,
                  node[:type] == :back_ref ? node[:resolved_capture_nums] : [],
                  node[:type] == :char_class && empty_string_in?(node[:expr]), node[:has_depth] || false,
                  node[:max], node[:assertion_type] || :begin_of_line, expr, node[:is_ignore_case] || false,
-                 node[:case_fold] || CaseFold::DEFAULT, node[:charset_mode] || :compat, node[:string_escapes] || false)
+                 node[:case_fold] || CaseFold::DEFAULT, node[:charset_mode] || :compat, node[:string_escapes] || false,
+                 node[:class_sets] || false, node[:allows_newline] || false, node[:quantifier_type] || :greedy)
       end
 
       # Adds the expression `root` of a class (or a character type or a

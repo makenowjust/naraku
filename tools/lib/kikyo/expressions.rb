@@ -178,6 +178,8 @@ module Kikyo
       stmts = statements_of(stmts_node)
       raise error(owner, 'a branch of a value is one expression') unless stmts.size == 1
 
+      # A branch of `T?` but `nil` (or another branch) is of `T`.
+      expected = expected.inner if expected.is_a?(Types::Optional) && OPTIONAL_NODES.none? { stmts[0].is_a?(it) }
       expression(stmts[0], expected)
     end
 
@@ -325,7 +327,7 @@ module Kikyo
       case [name, args.size]
       in [:bytesize, 0] then IR::ByteSize.new(string, node)
       in [:empty?, 0] then IR::ArrayEmpty.new(string, node)
-      in [:b, 0] then IR::DupArray.new(string, node)
+      in [:b, 0] then IR::DupArray.new(string, string.type, node)
       in [:getbyte, 1] then IR::GetByte.new(string, value(args[0], Types::USIZE), node)
       else raise error(node, "a method of a String out of the subset: #{name}")
       end
@@ -496,7 +498,14 @@ module Kikyo
         IR::Element.new(array, value(args[0], Types::USIZE), :index, node)
       when :dup
         no_args.call
-        IR::DupArray.new(array, node)
+        IR::DupArray.new(array, array.type, node)
+      when :pack
+        # The bytes of an array of `u8` as a String (its copy, in C).
+        unless elem == Types::INTS.fetch(:u8) && args.size == 1 && args[0].is_a?(Prism::StringNode) && args[0].unescaped == 'C*'
+          raise error(node, "pack of the subset is pack('C*') of an array of u8")
+        end
+
+        IR::DupArray.new(array, Types::STRING, node)
       when :include?
         raise error(node, 'include? takes a value') unless args.size == 1
         # The elements are compared as the keys of a Hash are, by their
@@ -567,13 +576,12 @@ module Kikyo
 
       @scopes.push({})
       params = block_params(block)
-      raise error(node, "the block of #{name} takes one parameter") unless params.size <= 1 && !params.first.is_a?(::Array)
-
-      param = declare_param(params.first || :it, array.type.elem)
+      params = [:it] if params.empty?
+      locals = element_locals(node, params, array.type.elem)
       stmts = statements_of(block.body)
       raise error(node, "the block of #{name} is one condition") unless stmts.size == 1
 
-      IR::Quantified.new(QUANTIFIERS.fetch(name), array, param, condition(stmts[0]), node)
+      IR::Quantified.new(QUANTIFIERS.fetch(name), array, locals, condition(stmts[0]), node)
     ensure
       @scopes.pop if block.is_a?(Prism::BlockNode)
     end

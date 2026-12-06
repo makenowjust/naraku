@@ -232,14 +232,14 @@ module Kikyo
         return [IR::Return.new(value(node, type), node)] if ternary?(node)
 
         cond = condition(node.predicate)
-        else_body = node.subsequent ? narrowed(false_facts_of(cond)) { returning_else(node.subsequent, type) } : missing_value(node)
+        else_body = node.subsequent ? narrowed(false_facts_of(cond)) { returning_else(node.subsequent, type) } : missing_value(node, type)
         [IR::If.new(cond, narrowed(facts_of(cond)) { returning_body(node.statements, type, node) }, else_body, node)]
       when Prism::CaseNode
         subject, arms = case_arms(node) { returning_body(it, type, node) }
         else_body =
           if node.else_clause then returning_body(node.else_clause.statements, type, node)
           elsif exhaustive?(subject, arms) then []
-          else missing_value(node)
+          else missing_value(node, type)
           end
         [IR::Case.new(subject, arms, else_body, node)]
       else
@@ -262,7 +262,13 @@ module Kikyo
       statement_list(stmts) { |stmt, last| last ? returning(stmt, type) : statement(stmt) }
     end
 
-    def missing_value(node) = raise(error(node, 'a branch without else has no value (nil is out of the subset)'))
+    # The value of a method of `T?` where an `if` or a `case` that it ends
+    # with has no `else`: `nil`, as in Ruby (no other type has it).
+    def missing_value(node, type)
+      raise error(node, "a branch without else has no value (nil is not of #{type})") unless type.is_a?(Types::Optional)
+
+      [IR::Return.new(IR::NilLit.new(type, node), node)]
+    end
 
     # Statements.
 

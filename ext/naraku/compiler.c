@@ -404,6 +404,10 @@ static ink_u8_array_t* bytes_from_ruby(ink_compiler_t* compiler, VALUE str) {
   return bytes;
 }
 
+static VALUE bytes_to_ruby(const ink_u8_array_t* bytes) {
+  return rb_str_new((const char*)bytes->items, (long)bytes->len);
+}
+
 static VALUE names_body(VALUE arg) {
   call_t* call = (call_t*)arg;
   ink_compiler_t* compiler = &call->compiler;
@@ -526,6 +530,11 @@ static nk_charset_mode_t charset_mode_from_symbol(VALUE symbol) {
   return (nk_charset_mode_t)symbol_index(symbol, names, sizeof(names) / sizeof(names[0]), "charset mode");
 }
 
+static nk_quantifier_type_t quantifier_type_from_ruby(VALUE symbol) {
+  static const char* const names[] = {"greedy", "reluctant", "possessive"};
+  return (nk_quantifier_type_t)symbol_index(symbol, names, sizeof(names) / sizeof(names[0]), "quantifier type");
+}
+
 static nk_class_expr_type_t class_expr_type_from_ruby(VALUE symbol) {
   // The types from `NK_CLASS_EXPR_CODE`, in their order.
   static const char* const names[] = {
@@ -584,7 +593,7 @@ static void tree_from_ruby(ink_compiler_t* compiler, VALUE tree_obj, ink_tree_t*
     ink_tree_node_t item = {
       .type = node_type_from_ruby(member(node, "type")),
       .subtree_end = size_from_ruby(member(node, "subtree_end")),
-      .buf_length = size_from_ruby(member(node, "buf_length")),
+      .buf = bytes_from_ruby(compiler, member(node, "buf")),
       .lower_bound = code_from_ruby(member(node, "lower_bound")),
       .capture_num = code_from_ruby(member(node, "capture_num")),
       .capture_nums = codes_from_ruby(compiler, member(node, "capture_nums")),
@@ -597,6 +606,9 @@ static void tree_from_ruby(ink_compiler_t* compiler, VALUE tree_obj, ink_tree_t*
       .case_fold = naraku_case_fold_get(member(member(node, "case_fold"), "to_ext")),
       .charset_mode = charset_mode_from_symbol(member(node, "charset_mode")),
       .string_escapes = RTEST(member(node, "string_escapes")),
+      .class_sets = RTEST(member(node, "class_sets")),
+      .allows_newline = RTEST(member(node, "allows_newline")),
+      .quantifier_type = quantifier_type_from_ruby(member(node, "quantifier_type")),
     };
     check(compiler, ink_tree_node_array_push(compiler, nodes, item));
   }
@@ -699,6 +711,59 @@ static VALUE compiler_c_s_recursion_at_same_position(VALUE self, VALUE tree) {
 static VALUE compiler_c_s_inlined_calls(VALUE self, VALUE tree) {
   call_t call = {.args = {tree}};
   return with_compiler(inlined_calls_body, &call);
+}
+
+// `TreeRewrites`.
+
+static VALUE tree_rewrites_body(VALUE arg) {
+  call_t* call = (call_t*)arg;
+  ink_compiler_t* compiler = &call->compiler;
+  const nk_encoding_t* enc = naraku_encoding_get(call->args[0]);
+  ink_tree_t tree;
+  tree_from_ruby(compiler, call->args[1], &tree);
+  ink_names_t names;
+  ink_names_init(&names, enc);
+  ink_case_folds_t folds;
+  check(compiler, ink_case_folds_init(compiler, &folds, enc));
+  ink_char_sets_t char_sets;
+  check(compiler, ink_char_sets_init(compiler, &char_sets, enc, &names, &folds));
+  ink_nullable_t nullable;
+  check(compiler, ink_nullable_init(compiler, &nullable, &tree));
+  ink_tree_rewrites_t rewrites;
+  ink_tree_rewrites_init(&rewrites, &tree, enc, &char_sets, &nullable);
+  VALUE result = rb_ary_new_capa((long)tree.nodes->len);
+  for (size_t i = 0; i < tree.nodes->len; i++) {
+    nk_node_type_t type = tree.nodes->items[i].type;
+    ink_code_range_array_t* set;
+    check(compiler, ink_tree_rewrites_one_char_set(compiler, &rewrites, i, &set));
+    VALUE peek = Qnil;
+    if (type == NK_NODE_TYPE_ASSERTION) {
+      ink_u8_array_t* table;
+      check(compiler, ink_tree_rewrites_byte_peek(compiler, &rewrites, i, &table));
+      peek = table ? bytes_to_ruby(table) : Qnil;
+    }
+    VALUE nested = Qnil;
+    if (type == NK_NODE_TYPE_QUANTIFIER) {
+      ink_tree_rewrites_repetition_t repetition;
+      check(compiler, ink_tree_rewrites_reduce_nested(compiler, &rewrites, i, &repetition));
+      nested = rb_assoc_new(SIZET2NUM(repetition.node), UINT2NUM(repetition.min));
+    }
+    bool keep;
+    check(compiler, ink_tree_keep_reachable(compiler, &tree, i, &keep));
+    VALUE sets_groups = NK_RBOOL(ink_tree_sets_groups(&tree, i));
+    VALUE values[] = {set ? ranges_to_ruby(set) : Qnil, peek, nested, sets_groups, NK_RBOOL(keep)};
+    rb_ary_push(result, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
+  }
+  return result;
+}
+
+// `[one_char_set, byte_peek, reduce_nested, sets_groups?, keep_reachable?]`
+// of each node of `tree` (`Tree`) in `enc`, by `TreeRewrites` and `Tree`:
+// `byte_peek` of an assertion and `reduce_nested` of a quantifier (nil for
+// the other nodes).
+static VALUE compiler_c_s_tree_rewrites(VALUE self, VALUE enc, VALUE tree) {
+  call_t call = {.args = {enc, tree}};
+  return with_compiler(tree_rewrites_body, &call);
 }
 
 // `CharSets`.
@@ -1138,10 +1203,6 @@ static ink_ir_region_kind_t region_kind_from_ruby(ink_compiler_t* compiler, VALU
 
 static VALUE region_kind_to_ruby(const ink_ir_region_kind_t* kind) {
   return union_to_ruby((int)kind->tag, region_fields, IR_LEN(region_fields), (const char*)kind);
-}
-
-static VALUE bytes_to_ruby(const ink_u8_array_t* bytes) {
-  return rb_str_new((const char*)bytes->items, (long)bytes->len);
 }
 
 // The parts of the IR as the test reads them in Ruby (`IRReplay#state` of
@@ -1672,6 +1733,7 @@ void Init_naraku_compiler(void) {
   rb_define_singleton_method(module, "inlined_calls", compiler_c_s_inlined_calls, 1);
   rb_define_singleton_method(module, "recursion_at_same_position", compiler_c_s_recursion_at_same_position, 1);
   rb_define_singleton_method(module, "char_sets", compiler_c_s_char_sets, 4);
+  rb_define_singleton_method(module, "tree_rewrites", compiler_c_s_tree_rewrites, 2);
   rb_define_singleton_method(module, "class_set_reader", compiler_c_s_class_set_reader, 3);
   rb_define_singleton_method(module, "ir", compiler_c_s_ir, 1);
   rb_define_singleton_method(module, "alphabet", compiler_c_s_alphabet, 3);

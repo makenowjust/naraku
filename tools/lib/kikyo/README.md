@@ -44,7 +44,7 @@ A construction out of the subset is an error at its line
 | `checker.rb`, `expressions.rb`, `operators.rb`, `narrowings.rb`, `library_blocks.rb`, `multiple_assignments.rb`, `exception_classes.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
 | `call_graph.rb` | Marks the methods that may fail and those that use `self`, and rejects a recursion. |
 | `ir.rb`, `types.rb` | The typed representation, and the types with their C. |
-| `c_header.rb`, `c_tables.rb`, `c_bits.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_blocks.rb`, `c_calls.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`): a call that does not fit its line with its arguments one per line, and a chain of `&&` or `\|\|` with its operands broken after the operators, aligned with the first. |
+| `c_header.rb`, `c_tables.rb`, `c_bits.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_blocks.rb`, `c_calls.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`): a call that does not fit its line with its arguments one per line, a chain of `&&` or `\|\|` with its operands broken after the operators, aligned with the first, and a condition of `if` or `while` that does not fit on the lines between `if (` and `) {`. |
 | `ruby_checks.rb` | The checks in Ruby of the values that the C asserts, and of what it takes for granted, for the tests. |
 | `prelude.rbs` | The types of the integers of C, and the types and the functions of C that the translated methods use. |
 
@@ -87,7 +87,7 @@ is found from the modules in it, as a constant.
 | a Struct, a Data | Struct, Data | a struct, by value (`ink_class_set_node_t`; the fields of a Data are not written) |
 | a set of bits (`%a{bits: N} type T = Integer`) | an Integer from 0 below `1 << N` | a struct of the words of its bits, by value (`ink_first_bytes_byte_set_t`; see [Sets of bits](#sets-of-bits)) |
 | a union of classes of Data | a value of one of them | a struct of the tag of its class and a union of their structs, by value (`ink_ir_term_t`; see [Unions and nil](#unions-and-nil)) |
-| `T?` (`T` an integer of 32 bits or less, `usize`, a union, a tuple or a Struct) | a value or `nil` | an integer of 64 bits for an integer of 32 bits or less (`uint64_t` of `u32?`), `nil` being its largest value; `size_t` for `usize?`, `nil` being `SIZE_MAX`; `T` for a union, `nil` being the tag `NONE`; a struct of `present` and `value` for a tuple or a Struct (`ink_code_range_optional_t`) |
+| `T?` (`T` an integer of 32 bits or less, `usize`, a union, a tuple, a Struct, an Array, a String, a Hash or a Set) | a value or `nil` | an integer of 64 bits for an integer of 32 bits or less (`uint64_t` of `u32?`), `nil` being its largest value; `size_t` for `usize?`, `nil` being `SIZE_MAX`; `T` for a union, `nil` being the tag `NONE`; a struct of `present` and `value` for a tuple or a Struct (`ink_code_range_optional_t`); the pointer of an Array, a String, a Hash or a Set, `nil` being `NULL` |
 | `Array[T]` | Array | a pointer to `{T* items; size_t len; size_t cap;}` in the arena (`ink_u32_array_t*`) |
 | `Hash[K, V]`, `Set[T]` | Hash, Set | a pointer to their entries and their hash table in the arena (`ink_u32_to_u32_array_map_t*`, `ink_u32_set_t*`; see [Hashes and Sets](#hashes-and-sets)) |
 | a class | its instance | a struct of its instance variables, which `self` points to (`ink_class_set_t`) |
@@ -329,9 +329,14 @@ that every value of `T` is one of `T?` (the upper bound of an interval, a
 back to `T` (`(uint32_t)upper`). `nil` of `usize?` is `SIZE_MAX`, which a size
 or an index never is: a value of `usize` is asserted not to be it where it
 becomes one of `usize?`. An integer of 64 bits but `usize` has no value left
-for `nil`, and no `T?`. `nil` of a union has the tag `NONE`, and `T?` of a
+for `nil`, and no `T?`. `nil` of a union has the tag `NONE`, `T?` of a
 tuple or a Struct is a struct of whether it is there (`present`) and the value
-(`value`).
+(`value`), and `nil` of an Array, a String, a Hash or a Set is `NULL`, which
+their pointers to the arena never are (`x.nil?` is `x == NULL`).
+
+A method of `T?` that ends with an `if` without `else`, or a `case` without
+`else` whose arms do not cover its subject, gives `nil` where no branch is
+taken, as Ruby does.
 
 An assignment of a local ends what is known of it; an assignment in a loop
 of a local narrowed out of the loop is an error (the next turn of the loop
@@ -524,7 +529,7 @@ takes no block.
 | `a.each { \|x\| }`, `a.each { \|first, last\| }` (a tuple), `a.each_with_index { \|x, i\| }`, `n.times { \|i\| }` | `for (size_t i = 0; i < a->len; i++)` with the element in a local |
 | `h.each { \|key, value\| }` (a Hash; `_` for one that is not read), `h.each_value { \|value\| }` | `for (size_t i = 0; i < h->len; i++)` with `h->entries[i].key` and `.value` in locals, in the order the entries were added |
 | `next`, `break` (in a loop) | `continue;`, `break;` |
-| `return v`, the last expression of a method | `return v;` (or `*out_result = v; return NK_SUCCESS;`) |
+| `return v`, the last expression of a method | `return v;` (or `*out_result = v; return NK_SUCCESS;`), and `nil` where an `if` or a `case` without `else` that ends a method of `T?` takes no branch |
 | `a << v`, `a.push(v)` | `ink_T_array_push` |
 | `a.pop` (its value not used) | `a->len--;` (the array asserted not to be empty) |
 | `h[k] = v`, `h[k] \|\|= v` (a Hash) | `ink_K_to_V_map_put`, and its index before (above) |
@@ -565,7 +570,8 @@ takes no block.
 | `(a << v).size` (`a << v` as a value) | `ink_T_array_push`, then `a->len` |
 | `a.uniq`, `a.sort` (integers), `a.max` (integers), `a.flatten` (tuples of integers of one type) | `ink_T_array_uniq`, `ink_T_array_dup` and `ink_T_array_sort`, `ink_T_array_max`, `ink_T_array_flatten` |
 | `a.include?(v)` (the elements that a Hash may have as its keys: integers, enums, bools, tuples, Structs, Arrays and Strings of them) | `ink_T_array_include`, which compares the elements by their contents (`==`; `ink_T_equal` but for the integers, the enums and the bools, with the functions of the keys) |
-| `a.any?`, `a.any? { \|x\| c }`, `all?`, `none?` | `a->len != 0`, a loop that stops at the first answer |
+| `a.any?`, `a.any? { \|x\| c }`, `a.any? { \|first, last\| c }` (a tuple), `all?`, `none?` | `a->len != 0`, a loop that stops at the first answer |
+| `a.pack('C*')` (an `Array[u8]`) | a String of its bytes: `ink_u8_array_dup` (the C type of a String is that of `Array[u8]`) |
 | `a.sort_by { \|x\| key }`, `a.sort_by(&:name)` | `ink_T_array_dup`, then `ink_T_array_sort` |
 | `a.bsearch_index { \|x\| c } \|\| v` | `ink_T_array_bsearch_index` (`ink_compiler_bsearch_index`), with `v` when it gives `a->len` |
 | `t[0]`, `t.first`, `t.last` (a tuple), `s.name` (a Struct) | `t.first`, `t.last`, `s.name` |
@@ -609,8 +615,8 @@ new array each time they are called with a block (`map`, `select`,
 `flat_map`, ...) and the blocks of other calls (write the loop with `each`
 and an array of the results), `bsearch_index` without `||`, `h[k]` of a Hash
 without `||=`, the loops on a Set, a Hash literal with entries,
-the methods of a String but those above, `nil` but that of `T?`, `T?` of an
-Array, a field of a union not narrowed to its class, Ranges, `rescue` but those
+the methods of a String but those above, `nil` but that of `T?`, a field of a
+union not narrowed to its class, Ranges, `rescue` but those
 of `Naraku::Error` and of the exception classes above, `ensure` (a method
 restores what it changed after it calls a method that rescues the
 exceptions), `&.`, splats, optional parameters, and
@@ -640,7 +646,7 @@ have yet, and the modules and the C it depends on.
 | `prefilter.rb` (756) | floats (`Math.log2`); sets of 256 bits; Strings, `pack` | Lengths, FirstBytes |
 | `memo_locations.rb` (384) | sets of bits of the groups as Integers; Hashes | IR |
 | `lowering.rb` (466) | `emit` of an operation with the values of its fields as the operands (`to_h.values`); `pack` | MemoLocations, FirstBytes, Prefilter, Automaton |
-| `tree_rewrites.rb` (71) | `pack`, `merge`, `dig`, `nil` | Builder |
+| `tree_rewrites.rb` | translated | the tree, Nullable, CharSets, the encoding (`ascii_compatible?`, `next_char`) |
 | `builder.rb` (712) | most: lambdas, the tree, Strings | all |
 
 The order, from the leaves, with what Kikyo needs for each batch:
@@ -674,9 +680,16 @@ The order, from the leaves, with what Kikyo needs for each batch:
    character types and of the POSIX brackets as constants of the prelude,
    and `prop_ranges` as code ranges; the names and the ranges of a class
    checked by CharSets, in place of the builder; the loops on a Hash; and
-   `include?` of the arrays of arrays), and `ClassSet::Reader` (done: the
+   `include?` of the arrays of arrays), `ClassSet::Reader` (done: the
    operations open on a stack of tuples, closed at the ends of their
-   expressions, and `string_prop_strings` of the encoding). `Tree.of`
+   expressions, and `string_prop_strings` of the encoding), and TreeRewrites
+   (done: the nodes read by their indices, with the bytes of a literal, `m`
+   of `.`, `(*class_sets)` and the kind of a quantifier in the nodes of the
+   tree, and whether a node may set a group or reach `\K` as methods of
+   `Tree`; the repetition built for a repetition as its index and its lower
+   bound, of which the builder makes the node; `T?` of an Array and of a
+   String, `NULL` for `nil`; `any?` of the fields of a tuple; and
+   `pack('C*')`). `Tree.of`
    flattens the tree of the parser in Ruby; the C of the compiler will
    flatten that of the parser with a stack.
 5. FirstBytes (done: the sets of bits of a fixed width, with the constants
@@ -699,7 +712,7 @@ The order, from the leaves, with what Kikyo needs for each batch:
 7. MemoLocations and the memo of Lowering, last (after the work on them that
    runs now): the sets of bits of the groups, and the bound of
    `MemoLocations.keys` below.
-8. Builder, TreeRewrites and the rest of Lowering: lambdas made methods.
+8. Builder and the rest of Lowering: lambdas made methods.
 
 `MemoLocations.keys` multiplies the numbers of the iterations of the counted
 repetitions, which Ruby computes as bignums and C would overflow in 64 bits
