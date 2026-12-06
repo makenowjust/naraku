@@ -1,8 +1,8 @@
 /**
  * The program of `make check-prism-sources` for the sources for prism
- * (`ruby tools/prism_encodings.rb --sources`): it is linked with their objects
- * alone, so the link fails when one of them refers to a symbol out of them. It
- * also checks a few answers through the encodings for prism.
+ * (`NARAKU_PRISM_BUILD_SOURCES` of prism_sources.mk): it is linked with their
+ * objects alone, so the link fails when one of them refers to a symbol out of
+ * them. It also checks a few answers through the encodings for prism.
  */
 
 #include <naraku_prism.h>

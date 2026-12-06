@@ -36,7 +36,7 @@ module CompatRules
   #   52 with Apple's transcoding hints (U+F860..U+F87F; e.g. 0x85AB "XIII" is
   #   U+F862 X I I I), and 3 with COMBINING ENCLOSING CIRCLE. The properties are those of the base
   #   character, and the case is the one of the sequence
-  #   (tools/gen_consistent_charset.rb).
+  #   (rakelib/generators/consistent_charset.rb).
   # - The user-defined area 0xF040..0xFCFC maps to U+E000..U+E98B in order, as
   #   the header of the table states (mac-japanese-user-defined-area-to-private-use).
   define_charset('mac_japanese') do |name|

@@ -37,8 +37,9 @@ module Unicode
     # characters and other control characters which should be treated by
     # programming languages as 'white space' for the purpose of parsing
     # elements"). A name is looked up as ASCII bytes, so the characters of
-    # White_Space out of ASCII never reach the lookup. `gen_prop_names.rb`
-    # checks this set against PropList.txt.
+    # White_Space out of ASCII never reach the lookup. The generator of the
+    # table (rakelib/generators/unicode_tables.rb) checks this set against
+    # PropList.txt.
     IGNORED_WHITE_SPACE = "\t\n\v\f\r ".freeze
 
     def self.normalize_name(name)

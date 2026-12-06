@@ -2,10 +2,10 @@
 #include <naraku/internal/charset.h>
 
 #include <string.h>  // for memcpy
-#include "generated/case_info_unicode.gen.h"
+#include "generated/case_info_unicode.h"
 
 // The encodings are defined each in a source of its own
-// (src/encoding/generated/encoding_*.gen.c, from tools/lib/encodings.rb), so
+// (src/encoding/generated/encoding_*.c, from tools/lib/encodings.rb), so
 // that a static link takes only the encodings it refers to.
 
 // ============================================================================

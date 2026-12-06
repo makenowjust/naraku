@@ -99,11 +99,12 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 The tables marked "downloaded into `data/mappings/downloaded/`" are not in the
 repository: the terms of `GB12345.TXT` exclude redistributing it, and the
 sources of `eucjp-ms/` and `uao250-b2u.txt` state no terms.
-`tools/download_mappings.rb` downloads them from the URLs above into
+`rake data:mappings` downloads them from the URLs above into
 `data/mappings/downloaded/` (not in the repository, as `data/unicode/`) and
 checks their SHA-256; `rake generate`, `rake lint` and `rake test:ruby` run it
-first when a table is missing (`rake data:mappings`). The tables generated
-from them are in the repository.
+first when a table is missing. The tables generated from them are in the
+repository, and `rake lint:downloaded_mappings` checks that the tables
+themselves are not.
 
 The copyright notices and the terms of these files, and of the files generated
 from them, are in `COPYRIGHT` at the top of the repository. The files of the
@@ -142,7 +143,7 @@ The names of the original tables do not match the names of Ruby's encodings
 | ISO-8859-1 | `iso_8859_1` | `8859-1.TXT` |
 | Windows-31J | `windows_31j` | `CP932.TXT` (its lines without a mapping, such as the lead bytes, are not entries), and the user-defined area 0xF040..0xF9FC mapped to U+E000..U+E757 in order (windows-31j-user-defined-area-to-private-use, as Ruby's converter and Microsoft's) |
 | EUC-JP | `euc_jp` | ASCII for 0x00..0x7F, the katakana part of `JIS0201.TXT` after 0x8E (SS2), `JIS0208.TXT` (its second column is the JIS code; the EUC code is it with 0x8080) for the double-byte characters, and `JIS0212.TXT` after 0x8F (SS3) for the triple-byte ones, with the alignments euc-jp-* |
-| SJIS-DoCoMo, SJIS-KDDI, SJIS-SoftBank | (consistent only) | the ones of Windows-31J, with the emoji of `EmojiSources.txt` of the UCD (`data/unicode/<version>/ucd/`, downloaded by `tools/download_ucd.rb`), and the rules sjis-softbank-* (`tools/lib/compat/japanese_carriers.rb`) |
+| SJIS-DoCoMo, SJIS-KDDI, SJIS-SoftBank | (consistent only) | the ones of Windows-31J, with the emoji of `EmojiSources.txt` of the UCD (`data/unicode/<version>/ucd/`, downloaded by `rake data:unicode`), and the rules sjis-softbank-* (`tools/lib/compat/japanese_carriers.rb`) |
 | UTF8-MAC | `unicode` (the same as UTF-8) | none (Ruby's converters differ from UTF-8's by NFD and NFC only) |
 | UTF8-DoCoMo, UTF8-KDDI, UTF8-SoftBank | `unicode` (the consistent charsets are `utf8_docomo`, `utf8_kddi`, `utf8_softbank`) | the code points as themselves, but the private use characters of the carrier's emoji, mapped as their Shift_JIS codes in SJIS-DoCoMo and so on (`EmojiSources.txt`), by the carriers' lists of their emoji (utf8-docomo-emoji-private-use, utf8-kddi-emoji-private-use, utf8-softbank-emoji-private-use: below) |
 | eucJP-ms | (consistent only) | ASCII for 0x00..0x7F, and the tables of eucJP-ms in the appendix: `eucJP-0201A.txt`, `eucJP-0208M.txt`, `eucJP-0212M.txt`, `eucJP-13th.txt`, `eucJP-udc.txt` and `eucJP-ibmext.txt` |
@@ -401,8 +402,7 @@ The emoji of a list without a character in `EmojiSources.txt` (8 of DoCoMo,
 
 The case mapping maps to a code in the slot of the original code, or else to
 the code that encoding chooses: the slots are in the order of
-Ruby's converter from UTF-8. `tools/list_duplicate_codes.rb` lists the
-characters of several codes of each charset.
+Ruby's converter from UTF-8.
 
 | Charset | Slots, in the order of encoding | Source of the order |
 |---|---|---|

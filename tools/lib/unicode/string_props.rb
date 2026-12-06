@@ -64,5 +64,64 @@ module Unicode
       end
     end
     private_class_method :parse
+
+    # The tables of the properties of strings (`ink_string_props_t` of
+    # `include/naraku/internal/charset.h`), of the Unicode charset and of the
+    # consistent charsets: the strings of each part (`PARTS`) one after
+    # another, each as its length and its codes; the union of the parts
+    # (`RGI_Emoji`) is all of them.
+
+    # The strings of each part in the codes of the consistent charset `cs` (a
+    # `CompatRules::Charset`), from the strings of Unicode `strings` (`load`):
+    #
+    # - a string all of whose characters have a code: every string of codes that
+    #   maps to it (a character may have several codes);
+    # - a code mapped to a string of the part (`cs.sequences`), as a string of
+    #   one code.
+    #
+    # `linear_code_of` gives the code of a character in the linear area, or nil.
+    # Each part is sorted (by the codes, a prefix first), without duplicates.
+    def self.charset_strings(cs, strings, linear_code_of: nil)
+      codes_of = Hash.new { |h, u| h[u] = [] }
+      cs.unicode.each { |code, u| codes_of[u] << code }
+      alternatives = lambda do |u|
+        codes = codes_of.fetch(u, [])
+        linear = linear_code_of&.call(u)
+        (linear ? [*codes, linear] : codes).uniq.sort
+      end
+      code_of_sequence = Hash.new { |h, seq| h[seq] = [] }
+      cs.sequences.each { |code, seq| code_of_sequence[seq] << code }
+      strings.transform_values do |part|
+        coded = part.flat_map do |string|
+          choices = string.map { alternatives.call(it) }
+          mapped = choices.any?(&:empty?) ? [] : choices[0].product(*choices[1..])
+          mapped + code_of_sequence.fetch(string, []).map { [it] }
+        end
+        coded.uniq.sort
+      end
+    end
+
+    # Writes to `out` the table `name` of the strings of each part (`{part
+    # name => [[code, ...], ...]}`, in the order of the parts).
+    def self.write_table(out, name, strings)
+      raise 'the parts are not in order' unless strings.keys == PARTS.keys
+
+      hex = ->(code) { format('0x%X', code) }
+      starts = [0]
+      out.puts "static const uint32_t #{name}_DATA[] = {"
+      strings.each do |part, list|
+        out.puts "  // #{part}: #{list.size} strings"
+        list.each { |string| out.puts "  #{string.size}, #{string.map { hex.call(it) }.join(', ')}," }
+        starts << (starts.last + list.sum { it.size + 1 })
+      end
+      out.puts '  0,' if starts.last.zero?
+      out.puts '};'
+      out.puts
+      out.puts "static const ink_string_props_t #{name} = {"
+      out.puts "  .starts = {#{starts.join(', ')}},"
+      out.puts "  .counts = {#{strings.values.map(&:size).join(', ')}},"
+      out.puts "  .data = #{name}_DATA,"
+      out.puts '};'
+    end
   end
 end

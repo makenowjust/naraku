@@ -3,7 +3,7 @@
 #include <stdint.h>  // for SIZE_MAX
 #include <string.h>  // for memchr
 
-#include "generated/grapheme_unicode.gen.h"
+#include "generated/grapheme_unicode.h"
 
 // ============================================================================
 //
@@ -68,7 +68,8 @@ static reader_t reader_of(const nk_encoding_t* enc, nk_charset_mode_t m) {
 // The class of a character of Unicode.
 static inline unsigned unicode_class(uint32_t u) {
   if (u < 0x80) {
-    // The table has the same classes (tools/gen_grapheme.rb checks them).
+    // The table has the same classes (rakelib/generators/unicode_tables.rb checks
+    // them).
     if (u >= 0x20 && u != 0x7F) {
       return GRAPHEME_CLASS_OTHER;
     }

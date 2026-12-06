@@ -97,8 +97,8 @@ Third-party data
 The mapping tables in data/mappings/ are kept as their sources published
 them (data/mappings/README.md lists their URLs, the dates of retrieval and
 their SHA-256); only the files of cns11643/ are renamed. Some data are not in
-the repository: tools/download_ucd.rb downloads the Unicode Character
-Database into data/unicode/, and tools/download_mappings.rb downloads the
+the repository: `rake data:unicode` downloads the Unicode Character
+Database into data/unicode/, and `rake data:mappings` downloads the
 mapping tables that are not redistributed (GB12345.TXT, the tables of
 eucJP-ms and the table of Big5-UAO, below) into data/mappings/downloaded/.
 The files generated from these data are in the repository:
@@ -136,7 +136,7 @@ Files:
   - the tables of Apple (VENDORS/APPLE), © 1994-2002, 2005 Apple Computer,
     Inc.: JAPANESE.TXT and single_byte/APPLE-*.TXT.
 - GB2312.TXT in data/mappings/, and GB12345.TXT (not in the
-  repository: tools/download_mappings.rb downloads it; the generated files of
+  repository: `rake data:mappings` downloads it; the generated files of
   the charsets of GB12345, *gb12345*, are derived from it): tables once in
   https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/GB/ (retrieved
   through the Internet Archive), © 1991-1999 and © 1991-1994 Unicode, Inc.
@@ -300,7 +300,7 @@ eucJP-ms
 --------
 
 Files: the generated files of the charset of eucJP-ms (*eucjp_ms*), derived
-from the tables of eucjp-ms/ (not in the repository: tools/download_mappings.rb
+from the tables of eucjp-ms/ (not in the repository: `rake data:mappings`
 downloads them).
 
 Source: the tables of the appendix (添付資料) of "Unicode とユーザ定義文字・
@@ -315,8 +315,8 @@ Big5-UAO
 --------
 
 Files: the generated files of the charset of Big5-UAO (*big5_uao*), derived
-from uao250-b2u.txt (not in the repository: tools/download_mappings.rb
-downloads it).
+from uao250-b2u.txt (not in the repository: `rake data:mappings` downloads
+it).
 
 Source: the table of Big5-UAO 2.50 of the Unicode 補完計畫 (Unicode-at-on),
 as published by MozTW at https://moztw.org/docs/big5/ ("感謝 UAO / witchfive

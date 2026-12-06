@@ -35,7 +35,7 @@
 
 #include <naraku/internal/charset.h>
 
-#include "../../src/encoding/generated/case_info_unicode.gen.h"
+#include "../../src/encoding/generated/case_info_unicode.h"
 
 #include <stdio.h>
 #include <stdlib.h>

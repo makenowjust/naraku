@@ -38,6 +38,11 @@ then the encodings of `NARAKU_INIT_ENCODINGS`, which point to the charsets of
 the common sources, take those addresses through a function that the host
 calls when it loads the library.
 
+A build of prism takes the sources of Naraku that prism compiles from
+`prism_sources.mk`, also generated: `NARAKU_PRISM_BUILD_SOURCES` with all the
+encodings for prism, and `NARAKU_PRISM_MINIMAL_BUILD_SOURCES` with only those of
+prism's minimal build.
+
 The same through Rake, the task runner of the development (`bundle install` first):
 
 ```sh
@@ -45,14 +50,21 @@ bundle exec rake        # the default task is `build`
 bundle exec rake -T     # the list of the tasks
 ```
 
-The generated headers are in the repository, so the build needs neither Ruby
-nor the Unicode Character Database. After a change to a generator (`tools/`)
-or to its inputs, generate them again:
+The generated files (the tables in `generated/` directories, the generated
+headers, `sources.mk` and `prism_sources.mk`, the documentation of the API in
+`docs/api` and some cases of the tests) are in the repository, so the build needs neither Ruby nor
+the Unicode Character Database. After a change to a generator
+(`rakelib/generators/`, with the libraries of `tools/lib/`) or to its inputs,
+generate them again (`rakelib/generate.rake`):
 
 ```sh
 bundle exec rake data       # once: the UCD and the mapping tables that are not in the repository, into data/
 bundle exec rake generate
 ```
+
+`rake data` (`rakelib/data.rake`) downloads the UCD into `data/unicode` and the
+mapping tables that the repository does not contain into
+`data/mappings/downloaded` (`data/mappings/README.md`).
 
 ## Test
 
@@ -67,8 +79,8 @@ bundle exec rake test         # test:c, test:ruby and test:kagura
   - `rake test:c:filc`: built with Fil-C (`FILC_CC`, Linux only).
 - `rake test:ruby`: the tests in Ruby (`test/**/*_test.rb`), which load Naraku
   as a CRuby extension (`ext/naraku`, with `lib/naraku`). Some of them make
-  their expected values with the generators, so they need the UCD in
-  `data/unicode` (`rake data`).
+  their expected values with the libraries of the generators (`tools/lib`), so
+  they need the UCD in `data/unicode` (`rake data`).
   - `rake test:ruby:asan`: with the library and the extension built with ASan.
 - `rake test:kagura`: the tests of Kagura (`kagura/`), the reference
   implementation, with the CRuby extension. Kagura is not a part of Naraku: a
@@ -93,11 +105,14 @@ bundle exec rake format       # format:c (clang-format) and format:ruby (RuboCop
 ```
 
 - `rake lint:ruby`: RuboCop.
-- `rake lint:generated`: the generated headers in the repository are the output of the generators.
+- `rake lint:downloaded_mappings`: the repository (with the staged files) has none of the mapping tables that
+  `rake data:mappings` downloads, which must not be redistributed.
+- `rake lint:generated`: the generated files in the repository are the output of the generators.
 - `rake lint:mappings`: the mappings of the compat charsets against the converters of Ruby
   (`CONVERTER_RUBY` is the command of the Ruby to run).
 - `rake lint:prism_sources`: the sources of Naraku for prism build and link alone, with all the encodings for prism
-  and with only those of prism's minimal build (`ruby tools/prism_encodings.rb --sources` and `--minimal-sources`).
+  and with only those of prism's minimal build (`NARAKU_PRISM_BUILD_SOURCES` and `NARAKU_PRISM_MINIMAL_BUILD_SOURCES`
+  of `prism_sources.mk`).
 - `rake lint:encoding_sources`: `sources.mk` lists the sources of `src/`, and each encoding links with the common
   sources and its own alone, without the other encodings; the parser and the API for prism link on the common
   sources with their own. Built with `NARAKU_SHARED_DATA_IMPORTED`, the data of the sources of the encodings of a

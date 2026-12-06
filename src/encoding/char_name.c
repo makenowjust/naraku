@@ -3,15 +3,15 @@
 
 #include <string.h>  // for memcmp, memcpy, memset, strlen
 
-#include "generated/char_names_unicode.gen.h"
+#include "generated/char_names_unicode.h"
 
 // ============================================================================
 //
 // The names of the characters: a name is normalized to its key by the loose
 // matching of UAX #44 for the names of characters (UAX44-LM2), and the key is
 // a name derived by rule (a Hangul syllable, or a prefix and a code) or the
-// key of a name of the table of tools/gen_char_names.rb (the names of
-// UnicodeData.txt, the aliases and the named sequences), which is found by
+// key of a name of the table of rakelib/generators/char_names.rb (the names
+// of UnicodeData.txt, the aliases and the named sequences), which is found by
 // the perfect hash and compared with the name of its slot.
 //
 // ============================================================================

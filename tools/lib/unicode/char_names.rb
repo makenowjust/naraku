@@ -2,8 +2,8 @@
 
 module Unicode
   # The names of the characters of the UCD, for the lookup of a character by
-  # its name (tools/gen_char_names.rb) and its tests
-  # (tools/gen_char_names_test.rb):
+  # its name (rakelib/generators/char_names.rb) and its tests
+  # (rakelib/generators/test_data.rb):
   #
   # - The names of UnicodeData.txt (the Name property), apart from the names
   #   derived by rule: the Hangul syllables (NR1 of the Unicode Standard,

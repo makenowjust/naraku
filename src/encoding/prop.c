@@ -4,12 +4,13 @@
 
 #include <string.h>  // for memcmp
 
-#include "generated/name2prop.gen.h"
+#include "generated/name2prop.h"
 
-// The name is looked up in the table of tools/gen_prop_names.rb (the names
-// of the properties of characters and of strings): it is normalized (a name
-// longer than the longest one stops there), and the slot of its hash
-// (`ink_name_hash_slot`) has the only name of the table that it may be.
+// The name is looked up in the table of rakelib/generators/unicode_tables.rb
+// (the names of the properties of characters and of strings): it is
+// normalized (a name longer than the longest one stops there), and the slot of
+// its hash (`ink_name_hash_slot`) has the only name of the table that it may
+// be.
 
 // Looks up the name in the table, and writes the property of its slot (a
 // property of strings from NK_MIN_STRING_PROP).
@@ -27,8 +28,8 @@ static nk_error_t lookup_name(const uint8_t* name, size_t n, uint16_t* out_value
     // the loose matching of UAX #44 for the names and the values of the
     // properties, UAX44-LM3). UAX #44 defines white space as the property
     // White_Space; its characters in ASCII are U+0009..U+000D and U+0020 (the
-    // others are out of ASCII, where no name is). tools/gen_prop_names.rb
-    // checks them.
+    // others are out of ASCII, where no name is).
+    // rakelib/generators/unicode_tables.rb checks them.
     if (c == '_' || c == '-' || c == ' ' || (c >= '\t' && c <= '\r')) {
       continue;
     }

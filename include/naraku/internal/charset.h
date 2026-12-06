@@ -2,9 +2,9 @@
  * @file naraku/internal/charset.h
  *
  * The private layout of charsets. A charset is data only, and the host loads
- * it with its encoding. Charsets are made only by Naraku's
- * generators (`tools/gen_compat_charset.rb` and the Unicode generators), and
- * their consistency is verified at build time, not at runtime.
+ * it with its encoding. Charsets are made only by Naraku's generators
+ * (`rakelib/generators/`), and their consistency is verified at build time,
+ * not at runtime.
  */
 
 #ifndef NARAKU_INTERNAL_CHARSET_H
@@ -507,7 +507,7 @@ uint8_t ink_charset_unicode_case_context_classes(uint32_t code);
  * `INK_UNICODE_CASE_INFO_CASE_MAP_ITEM | (j + 1)`), its classes
  * (`INK_CASE_CONTEXT_*`) and its simple mapping (`simple`: 0 for none; see
  * `ink_unicode_case_simple_map`). `ink_unicode_case_info(code)`
- * (src/encoding/generated/case_info_unicode.gen.h) is the information of
+ * (src/encoding/generated/case_info_unicode.h) is the information of
  * `code`, an entry of `INK_UNICODE_CASE_INFOS` (the third stage of its table).
  */
 struct ink_unicode_case_info {

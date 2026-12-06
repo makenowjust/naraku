@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-# The charsets and the encodings of Naraku: the tables that the Rakefile and
-# `tools/gen_encodings.rb` generate the sources from.
+# The charsets and the encodings of Naraku: the tables that the generators
+# (rakelib/generate.rake) generate the sources from.
 #
-# Each encoding is a source of its own (`src/encoding/generated/encoding_NAME.gen.c`),
+# Each encoding is a source of its own (`src/encoding/generated/encoding_NAME.c`),
 # and so is each of its charsets and its case mapping of strings
 # (`src/encoding/charset/generated/`), so that a host can build each encoding
 # apart from the others (e.g. in a library loaded on demand) and a static link
@@ -11,6 +11,10 @@
 # encoding and the common ones. A pointer of the data of a source to the data
 # of a source that may be in another library is passed at load time under
 # NARAKU_SHARED_DATA_IMPORTED (`imported_pointers`).
+#
+# The encodings for prism (`PRISM_ENCODINGS`, at the end) are apart from the
+# encodings: prism compiles the sources of `prism_sources` (listed in
+# prism_sources.mk), without the charsets.
 
 # Compat charsets (the default charsets of the non-Unicode encodings,
 # compatible with Onigmo): name => [C symbol, scheme]. They are made from the
@@ -318,21 +322,35 @@ ENCODINGS = {
   end,
 }.freeze
 
+# The path of the generated file `file` (e.g. `charset_ascii.c`) of the
+# directory `dir` (e.g. `src/encoding/charset`), in its subdirectory
+# `generated`: every generated file of src/ is named by it (the rules of
+# rakelib/generate.rake, the sources below, and the lists of sources.mk and
+# prism_sources.mk). The directory alone tells a generated source from a
+# written one (the Makefile does not format the files of `generated`).
+def generated_source(dir, file) = "#{dir}/generated/#{file}"
+
 # The source that defines a charset (`ink_charset_NAME`) or the case mapping of
 # strings of a compat charset (`ink_charset_NAME_case_maps`), or nil for the
 # Unicode charsets (`src/encoding/charset/unicode_ctype.c`, a common source).
 def charset_source(charset)
   return nil if charset.start_with?('unicode')
 
-  "src/encoding/charset/generated/charset_#{charset}.gen.c"
+  generated_source('src/encoding/charset', "charset_#{charset}.c")
 end
 
-def case_maps_source(charset) = "src/encoding/charset/generated/case_maps_#{charset}.gen.c"
+def case_maps_source(charset) = generated_source('src/encoding/charset', "case_maps_#{charset}.c")
 
 # Whether `charset` (a symbol without `ink_charset_`) is a compat charset.
 def compat_charset?(charset) = COMPAT_CHARSETS.any? { |_, (symbol, _)| symbol == "ink_charset_#{charset}" }
 
-def encoding_source(name) = "src/encoding/generated/encoding_#{name}.gen.c"
+def encoding_source(name) = generated_source('src/encoding', "encoding_#{name}.c")
+
+# The encoding whose definition is the source `source`, or nil.
+def source_encoding(source)
+  @source_encodings ||= ENCODINGS.keys.to_h { [encoding_source(it), it] }.freeze
+  @source_encodings[source]
+end
 
 # The sources of the encoding NAME besides the common ones: its definition,
 # its charsets, and its case mapping of strings (not the common ones). A
@@ -385,7 +403,7 @@ DataPointer = Data.define(:object, :type, :field, :target, :target_type, :target
 # strings. (A charset and a case mapping of strings point only to the tables
 # of their own source.)
 def data_pointers(source)
-  name = File.basename(source, '.gen.c')[/\Aencoding_(\w+)\z/, 1] or return []
+  name = source_encoding(source) or return []
   _, _, compat, consistent, case_maps = ENCODINGS.fetch(name)
   pointer = lambda do |field, charset, type, target_source|
     DataPointer.new("nk_encoding_#{name}", 'nk_encoding_t', field, "ink_charset_#{charset}", type, target_source)
@@ -414,9 +432,9 @@ def imported_pointers(source)
   end
 end
 
-# The function that passes the pointers of `imported_pointers(source)`
-# (`src/.../NAME.gen.c`: `ink_NAME_init`).
-def init_function(source) = "ink_#{File.basename(source, '.gen.c')}_init"
+# The function that passes the pointers of `imported_pointers(source)` (the
+# definition of the encoding NAME: `ink_encoding_NAME_init`).
+def init_function(source) = "ink_encoding_#{source_encoding(source)}_init"
 
 # The parameters of `init_function(source)`: a parameter per target of the
 # pointers, in the order of the fields, named as the target without
@@ -435,18 +453,153 @@ end
 # NARAKU_CONST_UNLESS_IMPORTED for an object with imported pointers.
 def object_qualifier(object, imported) = imported.any? { it.object == object } ? 'NARAKU_CONST_UNLESS_IMPORTED' : 'const'
 
-# Prints the function that passes the imported pointers `imported` of the
-# source `source`, under NARAKU_SHARED_DATA_IMPORTED.
-def emit_init_function(source, imported)
-  return if imported.empty?
+# The encodings for prism (`nk_prism_encoding_NAME`, include/naraku_prism.h):
+# NAME => [scheme, compat charset]. They are the encodings of Naraku that Ruby
+# can read a source in (ASCII-compatible ones), each with the scheme and the
+# compat charset of `nk_encoding_NAME` (the tests in C check that they agree).
+# Shift_JIS-2004 is not one of them: Ruby has no such encoding.
+PRISM_ENCODINGS = {
+  'ascii_8bit' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'us_ascii' => %w[NK_SCHEME_US_ASCII ink_charset_ascii],
+  'utf_8' => %w[NK_SCHEME_UTF_8 ink_charset_unicode],
+  'iso_8859_1' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_iso_8859_1_compat],
+  'shift_jis' => %w[NK_SCHEME_SHIFT_JIS ink_charset_shift_jis_compat],
+  'euc_jp' => %w[NK_SCHEME_EUC_JP ink_charset_euc_jp_compat],
+  'windows_31j' => %w[NK_SCHEME_SHIFT_JIS ink_charset_windows_31j_compat],
+  'sjis_docomo' => %w[NK_SCHEME_SHIFT_JIS ink_charset_windows_31j_compat],
+  'sjis_kddi' => %w[NK_SCHEME_SHIFT_JIS ink_charset_windows_31j_compat],
+  'sjis_softbank' => %w[NK_SCHEME_SHIFT_JIS ink_charset_windows_31j_compat],
+  'cp51932' => %w[NK_SCHEME_EUC_JP ink_charset_euc_jp_compat],
+  'eucjp_ms' => %w[NK_SCHEME_EUC_JP ink_charset_euc_jp_compat],
+  'euc_jis_2004' => %w[NK_SCHEME_EUC_JP ink_charset_euc_jp_compat],
+  'cesu_8' => %w[NK_SCHEME_CESU_8 ink_charset_unicode],
+  'utf8_mac' => %w[NK_SCHEME_UTF_8 ink_charset_unicode],
+  'utf8_docomo' => %w[NK_SCHEME_UTF_8 ink_charset_unicode],
+  'utf8_kddi' => %w[NK_SCHEME_UTF_8 ink_charset_unicode],
+  'utf8_softbank' => %w[NK_SCHEME_UTF_8 ink_charset_unicode],
+  'euc_kr' => %w[NK_SCHEME_EUC_KR ink_charset_euc_kr_compat],
+  'cp949' => %w[NK_SCHEME_CP949 ink_charset_cp949_compat],
+  'gb2312' => %w[NK_SCHEME_EUC_KR ink_charset_gb2312_compat],
+  'gb12345' => %w[NK_SCHEME_EUC_KR ink_charset_gb12345_compat],
+  'gbk' => %w[NK_SCHEME_GBK ink_charset_gbk_compat],
+  'gb18030' => %w[NK_SCHEME_GB18030 ink_charset_gb18030_compat],
+  'iso_8859_2' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_iso_8859_2_compat],
+  'iso_8859_3' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_iso_8859_3_compat],
+  'iso_8859_4' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_iso_8859_4_compat],
+  'iso_8859_5' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_iso_8859_5_compat],
+  'iso_8859_6' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_iso_8859_6_compat],
+  'iso_8859_7' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_iso_8859_7_compat],
+  'iso_8859_8' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_iso_8859_8_compat],
+  'iso_8859_9' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_iso_8859_9_compat],
+  'iso_8859_10' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_iso_8859_10_compat],
+  'iso_8859_11' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_iso_8859_11_compat],
+  'iso_8859_13' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_iso_8859_13_compat],
+  'iso_8859_14' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_iso_8859_14_compat],
+  'iso_8859_15' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_iso_8859_15_compat],
+  'iso_8859_16' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_iso_8859_16_compat],
+  'windows_1250' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_windows_1250_compat],
+  'windows_1251' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_windows_1251_compat],
+  'windows_1252' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_windows_1252_compat],
+  'windows_1253' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_windows_1253_compat],
+  'windows_1254' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_windows_1254_compat],
+  'windows_1255' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_windows_1255_compat],
+  'windows_1256' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_windows_1256_compat],
+  'windows_1257' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_windows_1257_compat],
+  'windows_1258' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'windows_874' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_windows_874_compat],
+  'koi8_r' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_koi8_r_compat],
+  'koi8_u' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_koi8_u_compat],
+  'tis_620' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_iso_8859_11_compat],
+  'ibm437' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'ibm720' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'ibm737' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'ibm775' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'cp850' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'ibm852' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'cp852' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'ibm855' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'cp855' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'ibm857' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'ibm860' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'ibm861' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'ibm862' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'ibm863' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'ibm864' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'ibm865' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'ibm866' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'ibm869' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'mac_cent_euro' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'mac_croatian' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'mac_cyrillic' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'mac_greek' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'mac_iceland' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'mac_roman' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'mac_romania' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'mac_thai' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'mac_turkish' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'mac_ukraine' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'gb1988' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
+  'mac_japanese' => %w[NK_SCHEME_SHIFT_JIS ink_charset_shift_jis_compat],
+  'emacs_mule' => %w[NK_SCHEME_EMACS_MULE ink_charset_emacs_mule_compat],
+  'stateless_iso_2022_jp' => %w[NK_SCHEME_EMACS_MULE ink_charset_emacs_mule_compat],
+  'stateless_iso_2022_jp_kddi' => %w[NK_SCHEME_EMACS_MULE ink_charset_emacs_mule_compat],
+  'big5' => %w[NK_SCHEME_BIG5 ink_charset_big5_compat],
+  'cp950' => %w[NK_SCHEME_BIG5 ink_charset_big5_compat],
+  'big5_hkscs' => %w[NK_SCHEME_BIG5_HKSCS ink_charset_big5_hkscs_compat],
+  'cp951' => %w[NK_SCHEME_BIG5_HKSCS ink_charset_big5_hkscs_compat],
+  'big5_uao' => %w[NK_SCHEME_BIG5_UAO ink_charset_big5_uao_compat],
+  'euc_tw' => %w[NK_SCHEME_EUC_TW ink_charset_euc_tw_compat],
+}.freeze
 
-  parameters = init_parameters(imported).map { |type, name, _| "const #{type}* #{name}" }
-  puts
-  puts '#if defined(NARAKU_SHARED_DATA_IMPORTED)'
-  puts '// The pointers to the data of the common sources, which may be in another'
-  puts '// library (naraku/internal/charset.h).'
-  puts "void #{init_function(source)}(#{parameters.join(', ')}) {"
-  imported.each { puts "  #{it.object}.#{it.field} = #{it.target.delete_prefix('ink_charset_')};" }
-  puts '}'
-  puts '#endif'
+# The encodings of prism's minimal build (PRISM_ENCODING_EXCLUDE_FULL: the
+# encodings to read Ruby code without an encoding comment), in
+# src/prism/prism.c; the others are in src/prism/others.c.
+PRISM_MINIMAL_ENCODINGS = %w[utf_8 us_ascii ascii_8bit euc_jp windows_31j].freeze
+
+# The source of the copy for the encodings for prism of the set of the codes
+# that begin a constant name of a compat charset (`ink_prism_NAME_constant_start`,
+# from the data of the charset): the charset has its own set, in its own source.
+def constant_start_source(charset)
+  generated_source('src/prism', "constant_start_#{charset.delete_prefix('ink_charset_')}.c")
+end
+
+# The symbol of the copy of the set of `charset` (`constant_start_source`).
+def prism_constant_start(charset) = "#{charset.sub('ink_charset_', 'ink_prism_')}_constant_start"
+
+# The sources that compile the given encodings for prism (listed in
+# prism_sources.mk for all the encodings for prism and for those of the minimal
+# build): reading a character of the schemes, the lookup of a set, the
+# uppercase and titlecase letters of Unicode (by the version of Unicode), the
+# definitions of the encodings, and the copies of the sets of the codes that
+# begin a constant name of their compat charsets;
+# and the parse of the regexp literals (`nk_prism_parse_regexp`): the light
+# parser, the lexer, the state of a parser, the table of the captures, the
+# buffers of the bytes, the arena, and the information and the encoding of the
+# schemes.
+#
+# Not in them: `nk_encoding_t` and its operations, the charsets (their
+# properties and case folding), the case mapping of strings, the other
+# operations of the schemes, the tables of the properties of Unicode, the
+# names of the properties and the characters, and the parser that builds the
+# tree.
+def prism_sources(names)
+  charsets = names.map { |name| PRISM_ENCODINGS.fetch(name)[1] }.uniq - ['ink_charset_unicode']
+  [
+    'src/encoding/scheme/next.c',
+    'src/encoding/scheme/info.c',
+    'src/encoding/scheme/encode.c',
+    'src/encoding/charset/constant_start.c',
+    'src/encoding/charset/unicode_upper_or_title.c',
+    'src/prism/prism.c',
+    *('src/prism/others.c' unless (names - PRISM_MINIMAL_ENCODINGS).empty?),
+    *charsets.map { |charset| constant_start_source(charset) },
+    'src/prism/regexp.c',
+    'src/prism/error.c',
+    'src/syntax/parse_light.c',
+    'src/syntax/lex.c',
+    'src/syntax/parser_state.c',
+    'src/syntax/captures.c',
+    'src/syntax/pbuf.c',
+    'src/arena.c',
+  ].freeze
 end
