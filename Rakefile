@@ -282,9 +282,10 @@ namespace :test do
   end
 end
 
-desc 'Run all the lints (lint:ruby, lint:generated, lint:mappings, lint:prism_sources, lint:encoding_sources, ' \
-     'lint:headers, lint:xallocator)'
-task lint: %w[lint:ruby lint:generated lint:mappings lint:prism_sources lint:encoding_sources lint:headers lint:xallocator]
+desc 'Run all the lints (lint:ruby, lint:downloaded_mappings, lint:generated, lint:mappings, lint:prism_sources, ' \
+     'lint:encoding_sources, lint:headers, lint:xallocator)'
+task lint: %w[lint:ruby lint:downloaded_mappings lint:generated lint:mappings lint:prism_sources lint:encoding_sources
+              lint:headers lint:xallocator]
 
 namespace :lint do
   desc 'Lint Ruby files with RuboCop'

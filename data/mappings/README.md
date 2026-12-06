@@ -103,7 +103,8 @@ sources of `eucjp-ms/` and `uao250-b2u.txt` state no terms.
 `data/mappings/downloaded/` (not in the repository, as `data/unicode/`) and
 checks their SHA-256; `rake generate`, `rake lint` and `rake test:ruby` run it
 first when a table is missing. The tables generated from them are in the
-repository.
+repository, and `rake lint:downloaded_mappings` checks that the tables
+themselves are not.
 
 The copyright notices and the terms of these files, and of the files generated
 from them, are in `COPYRIGHT` at the top of the repository. The files of the

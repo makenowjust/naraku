@@ -186,6 +186,17 @@ module Downloads
       missing.each { download(it, out:) }
     end
 
+    # The files of the repository (`git ls-files`, with the staged ones) that
+    # are downloaded tables: the files of DIR, and the files named as a table
+    # anywhere else (`rake lint:downloaded_mappings`).
+    def tracked_tables
+      files = IO.popen(%w[git ls-files -z], &:read)
+      raise Error, '`git ls-files` failed: the check needs the repository' unless Process.last_status.success?
+
+      names = FILES.keys.map { File.basename(it) }
+      files.split("\0").select { it.start_with?("#{DIR}/") || names.include?(File.basename(it)) }
+    end
+
     # Downloads the table `name`, and writes it only when it has its SHA-256.
     def download(name, out: $stdout)
       url, sha256 = FILES.fetch(name)
@@ -236,6 +247,25 @@ namespace :data do
   desc 'Download the mapping tables that are not in the repository into data/mappings/downloaded'
   task :mappings do
     Downloads::Mappings.download_missing
+  rescue Downloads::Mappings::Error => e
+    abort e.message
+  end
+end
+
+namespace :lint do
+  # The tables of Downloads::Mappings must not be in the repository: their
+  # terms do not allow redistributing them, or state no terms (COPYRIGHT).
+  desc 'Check that the repository does not contain the mapping tables that are downloaded (data:mappings)'
+  task :downloaded_mappings do
+    tables = Downloads::Mappings.tracked_tables
+    next puts 'The repository contains no downloaded mapping table.' if tables.empty?
+
+    abort <<~MESSAGE
+      The repository contains mapping tables that must not be redistributed (data/mappings/README.md,
+      COPYRIGHT): `rake data:mappings` downloads them into #{Downloads::Mappings::DIR}/ instead.
+      Remove them from the index (`git rm --cached PATH`):
+      #{tables.map { "  #{it}" }.join("\n")}
+    MESSAGE
   rescue Downloads::Mappings::Error => e
     abort e.message
   end
