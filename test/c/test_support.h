@@ -48,8 +48,7 @@ static inline bool test_check_value(bool passed) {
  * Checks `cond`; on failure, prints the expression and the message (a printf
  * format and its arguments) and continues. Evaluates to `cond`.
  */
-#define CHECK(cond, ...) \
-  test_check_value((cond) ? true : (test_fail(__FILE__, __LINE__, #cond, __VA_ARGS__), false))
+#define CHECK(cond, ...) test_check_value((cond) ? true : (test_fail(__FILE__, __LINE__, #cond, __VA_ARGS__), false))
 
 /** Checks that two unsigned integers are equal, printing both on failure. */
 #define CHECK_EQ(actual, expected, ...) \

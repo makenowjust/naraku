@@ -131,6 +131,8 @@ bundle exec rake format       # format:c (clang-format) and format:ruby (RuboCop
 ```
 
 - `rake lint:ruby`: RuboCop.
+- `rake lint:c`: the C files are formatted (`rake format:c`). Both need clang-format 23: another major version
+  formats some files in another way.
 - `rake lint:downloaded_mappings`: the repository (with the staged files) has none of the mapping tables that
   `rake data:mappings` downloads, which must not be redistributed.
 - `rake lint:generated`: the generated files in the repository are the output of the generators.

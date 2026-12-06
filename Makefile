@@ -86,6 +86,12 @@ format:
 	$(ECHO) "formatting C files"
 	$(Q) clang-format -i $(FORMAT_FILES)
 
+# The C files are formatted: clang-format would change none of them.
+.PHONY: check-format
+check-format:
+	$(ECHO) "checking the format of C files"
+	$(Q) clang-format --dry-run --Werror $(FORMAT_FILES)
+
 .PHONY: clean
 clean:
 	$(ECHO) "cleaning build artifacts"

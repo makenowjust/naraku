@@ -766,9 +766,11 @@ NARAKU_INLINE size_t nk_scheme_char_head_inline(nk_scheme_t s, const uint8_t* p,
   if ((s == NK_SCHEME_EUC_JP || s == NK_SCHEME_EUC_KR || s == NK_SCHEME_EUC_TW) && (b < 0xA1 || b == 0xFF)) {
     return pos;
   }
-  if ((s == NK_SCHEME_SHIFT_JIS || s == NK_SCHEME_BIG5 || s == NK_SCHEME_BIG5_HKSCS || s == NK_SCHEME_BIG5_UAO ||
-       s == NK_SCHEME_GBK || s == NK_SCHEME_CP949) &&
-      b < 0x40) {
+  if (
+    (s == NK_SCHEME_SHIFT_JIS || s == NK_SCHEME_BIG5 || s == NK_SCHEME_BIG5_HKSCS || s == NK_SCHEME_BIG5_UAO ||
+     s == NK_SCHEME_GBK || s == NK_SCHEME_CP949) &&
+    b < 0x40
+  ) {
     // No second byte of these schemes is below 0x40.
     return pos;
   }
@@ -796,7 +798,10 @@ NARAKU_INLINE size_t nk_scheme_char_head_inline(nk_scheme_t s, const uint8_t* p,
   }
   if (
     (s == NK_SCHEME_BIG5 || s == NK_SCHEME_BIG5_HKSCS || s == NK_SCHEME_BIG5_UAO) &&
-    (prev < (s == NK_SCHEME_BIG5 ? 0xA1 : s == NK_SCHEME_BIG5_HKSCS ? 0x87 : 0x81) || prev == 0xFF)
+    (prev < (s == NK_SCHEME_BIG5         ? 0xA1
+             : s == NK_SCHEME_BIG5_HKSCS ? 0x87
+                                         : 0x81) ||
+     prev == 0xFF)
   ) {
     return pos;
   }

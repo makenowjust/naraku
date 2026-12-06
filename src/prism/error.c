@@ -13,7 +13,7 @@ const uint8_t* nk_prism_error_message(nk_error_t err) {
   switch (err) {
     case NK_SUCCESS:
       return NULL;
-    INK_PARSER_ERROR_MESSAGES(MESSAGE_CASE)
+      INK_PARSER_ERROR_MESSAGES(MESSAGE_CASE)
     default:
       break;
   }
