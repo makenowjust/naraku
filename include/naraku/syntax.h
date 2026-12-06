@@ -770,6 +770,10 @@ struct nk_parser {
   // escape), which an encoding without the codes of Unicode takes only up to
   // 0x7F.
   bool code_escape_is_unicode;
+  // Where the line continuations (`\` followed by a newline) that the lexer
+  // passed over last begin, or NULL: a token whose look-ahead passed over
+  // them after it ends before them.
+  const uint8_t* line_continuations_bytes;
   uint32_t num_capture_groups;
   uint32_t parse_depth;
   uint32_t lookaround_depth;  // the number of the look-arounds enclosing the current position

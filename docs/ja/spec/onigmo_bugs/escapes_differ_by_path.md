@@ -11,12 +11,16 @@ Rubyの正規表現リテラルは、Rubyのパーサがエスケープの一部
 Regexp.new('\c?') =~ "\x7F"              # => nil (0x1F)
 /\xE3\C-\x81\M-\C-B/ =~ "あ"              # => 0
 Regexp.new('\xE3\C-\x81\M-\C-B')         # => RegexpError (invalid multibyte escape)
+/a\
+b/ =~ "ab"                               # => 0 (行の継続を取り除く)
+Regexp.new("a\\\nb") =~ "ab"             # => nil (改行の文字と読む)
 ```
 
 ## Narakuの挙動
 
 エスケープは、Narakuのパーサだけが1か所で解釈します。
 結果はどちらの経路でもRubyの正規表現リテラルと同じです ([文字](../characters.md#バイトのエスケープ)、テストケース `esc_bytes`、`esc_byte_sequences`)。
+行の継続 (`\` と改行) も、どちらの経路でも取り除きます ([文字](../characters.md#行の継続)、テストケース `esc_line_continuation`)。
 
 ## 理由
 

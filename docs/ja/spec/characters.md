@@ -83,6 +83,34 @@ ASCIIの外の文字も同じです。
 
 パターンの最後の `\` はエラー `INCOMPLETE_ESCAPE` です。
 
+### 行の継続
+
+`\` のすぐあとに改行 (LF、またはCRとLF) が続くとき、その `\` と改行を行の継続と呼びます。
+行の継続はパターンから取り除かれ、パターンは残りの文字だけで読みます。
+Rubyの文字列リテラルや正規表現リテラルの行の継続と同じものです。
+
+行の継続はパターンのどこにあっても取り除かれます。
+名前 (`(?<名前>...)`、`\k<名前>`、`\p{名前}` など) の中、繰り返しやグループの書き方の途中、コメントの中も同じです。
+`\\` の2つ目の `\` は行の継続の始まりになりません。
+`\` のあとにCRだけが続くもの (LFが続かないもの) は行の継続ではなく、CRにマッチします。
+
+> **テストケース**: `esc_line_continuation`
+>
+> * `/a\<LF>b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/a\<LF>b/ =~ "a\nb"` => NO MATCH (onigmo=MATCH `[(0, 3)]`)
+> * `/a\<CR><LF>b/ =~ "ab"` => MATCH `[(0, 2)]` (onigmo=NO MATCH)
+> * `/a\<LF>/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
+> * `/a{2,\<LF>3}/ =~ "aaa"` => MATCH `[(0, 3)]` (onigmo=NO MATCH)
+> * `/\x4\<LF>1/ =~ "A"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
+> * `/(?<a\<LF>b>x)\k<ab>/ =~ "xx"` => MATCH `[(0, 2), (0, 1)]` (onigmo=ERROR `"undefined name <ab> reference"`)
+> * `/a#c\<LF>b/x =~ "a"` => MATCH `[(0, 1)]` (onigmo=NO MATCH)
+> * `/\\<LF>/ =~ "\\\n"` => MATCH `[(0, 2)]`
+> * `/a\<CR>b/ =~ "a\rb"` => MATCH `[(0, 3)]`
+> * `/表<LF>/ =~ "表\n"` (enc=Windows-31J) => MATCH `[(0, 3)]`
+>
+> `Regexp.new` に渡したパターンでは、Onigmoは `\` と改行を改行の文字と読みます ([`escapes_differ_by_path`](./onigmo_bugs/escapes_differ_by_path.md))。
+> Windows-31Jの `表` は0x95 0x5Cで、2バイト目は `\` ではありません。
+
 ### 未知のエスケープ
 
 `\` のあとにASCIIの英字か数字が続き、エスケープとして意味が定義されていないものは、デフォルトではその文字自身にマッチします (パーサは警告を返します)。
@@ -171,6 +199,7 @@ ASCIIの外の文字も同じです。
 
 続けて書いたバイトのエスケープの連なりは、まずバイト列にまとめ、そのバイト列を先頭からパターンのエンコーディングで文字に区切ります。
 連なりは、バイトのエスケープでないものが現れたところで終わります。
+制御文字のエスケープ (`\n` など)、特別な意味を持つ文字のエスケープ (`\\` など)、後方参照になる `\1`〜`\9` もバイトのエスケープではないので、連なりはそこで終わります。
 複数バイトの文字は、エスケープしたバイトを並べて書けます。
 区切った文字はそのエンコーディングで正しい文字になっていなければなりません。
 正しくない文字はエラー `INVALID_ESCAPED_BYTE_SEQUENCE` です。
@@ -186,8 +215,14 @@ ASCIIの外の文字も同じです。
 > * `/\xED/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
 > * `/\xED\xA0\xBD/ =~ "a"` => ERROR `INVALID_ESCAPED_BYTE_SEQUENCE`
 > * `/\xE3\x81\x82+/ =~ "ああ"` => MATCH `[(0, 6)]`
+> * `/\xE3\x81\x82\n/ =~ "あ\n"` => MATCH `[(0, 4)]`
+> * `/\xE3\x81\n/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
+> * `/(a)\xE3\1/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
+> * `/\x95\x5C/ =~ "表"` (enc=Windows-31J) => MATCH `[(0, 2)]`
+> * `/\x95\\/ =~ "表"` (enc=Windows-31J) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=MATCH `[(0, 2)]`)
 >
 > `\xE3\C-\x81\M-\C-B` は `Regexp.new` ではエラーでした ([`escapes_differ_by_path`](./onigmo_bugs/escapes_differ_by_path.md))。
+> `\x95\\` は、Onigmoでは `\\` をバイト0x5Cとして読み、Windows-31Jの `表` でした ([`escaped_backslash_as_byte`](./onigmo_quirks/escaped_backslash_as_byte.md))。
 
 ### Unicodeのエスケープ
 
