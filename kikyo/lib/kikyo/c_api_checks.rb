@@ -43,7 +43,9 @@ module Kikyo
           raise error(node, e.message)
         end
       raise error(node, "unknown function #{called} (#{api.prefix}_#{name} is not a function of the headers)") unless function
-      raise error(node, "#{called} takes #{function.inputs.size} arguments, not #{args.size}") unless args.size == function.inputs.size
+
+      count = function.inputs.size
+      raise error(node, "#{called} takes #{count} argument#{'s' unless count == 1}, not #{args.size}") unless args.size == count
 
       values = args.zip(function.inputs).map { |arg, input| c_argument(arg, input) }
       call = IR::CCall.new(function, values, node)
