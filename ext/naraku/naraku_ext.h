@@ -104,8 +104,10 @@ VALUE naraku_c_case_fold_new(nk_case_fold_t case_fold);
 // The `nk_encoding_t` of a `Naraku::C::Encoding` (encoding.c).
 const nk_encoding_t* naraku_encoding_get(VALUE obj);
 
-// `nk_prop_name_t` (encoding.c).
+// `nk_prop_name_t`, and `nk_char_name_t` with `string` as an Array of its
+// `1 + NK_MAX_CHAR_NAME_CODES` elements (encoding.c).
 VALUE naraku_c_prop_name_new(const nk_prop_name_t* prop);
+VALUE naraku_c_char_name_new(const nk_char_name_t* char_name);
 
 // `nk_pattern_limits_t` and `nk_match_limits_t` (limits.c).
 nk_pattern_limits_t naraku_c_pattern_limits_get(VALUE value);

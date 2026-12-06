@@ -442,6 +442,23 @@ module Naraku
     # of each constant of `Naraku::C::Encoding`, which is the encoding of it.
     C::Encoding.constants.each { const_set(it, new(C::Encoding.const_get(it), NAMES.fetch(it).freeze)) }
 
+    # The properties of characters of the character types and of the POSIX
+    # brackets (`Naraku::C::CHAR_PROP_ALNUM`, ...), for the compiler.
+    CHAR_PROP_ALNUM = C::CHAR_PROP_ALNUM # :nodoc:
+    CHAR_PROP_ALPHA = C::CHAR_PROP_ALPHA # :nodoc:
+    CHAR_PROP_ASCII = C::CHAR_PROP_ASCII # :nodoc:
+    CHAR_PROP_BLANK = C::CHAR_PROP_BLANK # :nodoc:
+    CHAR_PROP_CNTRL = C::CHAR_PROP_CNTRL # :nodoc:
+    CHAR_PROP_DIGIT = C::CHAR_PROP_DIGIT # :nodoc:
+    CHAR_PROP_GRAPH = C::CHAR_PROP_GRAPH # :nodoc:
+    CHAR_PROP_LOWER = C::CHAR_PROP_LOWER # :nodoc:
+    CHAR_PROP_PRINT = C::CHAR_PROP_PRINT # :nodoc:
+    CHAR_PROP_SPACE = C::CHAR_PROP_SPACE # :nodoc:
+    CHAR_PROP_UPPER = C::CHAR_PROP_UPPER # :nodoc:
+    CHAR_PROP_WORD = C::CHAR_PROP_WORD # :nodoc:
+    CHAR_PROP_XDIGIT = C::CHAR_PROP_XDIGIT # :nodoc:
+    CHAR_PROP_XPOSIXPUNCT = C::CHAR_PROP_XPOSIXPUNCT # :nodoc:
+
     # The encodings for prism (`Naraku::C::PrismEncoding`) by the encodings of
     # the same names.
     PRISM_ENCODINGS = C::PrismEncoding.constants.to_h { [const_get(it), C::PrismEncoding.const_get(it)] }.freeze
@@ -723,7 +740,10 @@ module Naraku
     # string_prop]` for a property of strings that it has. Raises
     # `Naraku::Error` with the error of the pattern otherwise.
     def lookup_prop_name(name, mode: :compat, class_sets: false, string_escapes: false)
-      _lookup_prop_name(name, MODES.fetch(mode), class_sets, string_escapes)
+      err, prop = Internal.lookup_prop_name(self, MODES.fetch(mode), class_sets, string_escapes, name)
+      raise Error.from_code(err) unless err == C::SUCCESS
+
+      prop[:kind] == C::PROP_NAME_CHAR ? [:char, prop[:char_prop]] : [:string, prop[:string_prop]]
     end
 
     # The characters that the name of `\N{...}` (the bytes of the name in this
@@ -733,7 +753,11 @@ module Naraku
     # named character sequence. Raises `Naraku::Error` with the error of the
     # pattern otherwise.
     def lookup_char_name(name, mode: :compat, string_escapes: false)
-      _lookup_char_name(name, MODES.fetch(mode), string_escapes)
+      err, char_name = Internal.lookup_char_name(self, MODES.fetch(mode), string_escapes, name)
+      raise Error.from_code(err) unless err == C::SUCCESS
+
+      # The codes are the one string of `nk_char_name_strings`.
+      [char_name[:kind] == C::CHAR_NAME_CHAR ? :char : :sequence, C.char_name_strings(char_name).first]
     end
 
     # How the charset of `mode` has the property of strings `string_prop` (a
@@ -1030,7 +1054,5 @@ module Naraku
         C.encoding_cache_free(cache)
       end
     end
-
-    private :_lookup_prop_name, :_lookup_char_name
   end
 end
