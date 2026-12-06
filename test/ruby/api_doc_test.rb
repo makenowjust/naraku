@@ -23,9 +23,10 @@ class ApiDocTest < Minitest::Test
     [mod, *inner.flat_map { modules_in(it) }]
   end
 
-  # A class is in it once, also with another name (`Naraku::Error` of
+  # The documented ones: not the hidden ones (with `:nodoc:`, or in one with
+  # it). A class is in it once, also with another name (`Naraku::Error` of
   # `Naraku::C::Error`).
-  MODULES = modules_in(Naraku).uniq.reject { MODEL.namespaces[it.name]&.nodoc }.sort_by(&:name).freeze
+  MODULES = modules_in(Naraku).uniq.reject { MODEL.namespaces[it.name]&.hidden }.sort_by(&:name).freeze
 
   def documented(mod) = MODEL.namespaces.fetch(mod.name)
 
