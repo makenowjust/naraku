@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative '../../test/test_helper'
+require_relative '../../test/ruby/test_helper'
 require 'kagura'
 
 # A match looked up by the names of the groups (as `MatchData#[]` with a

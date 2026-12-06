@@ -1,9 +1,10 @@
 /**
- * The program of `make check-encoding-sources` for the sources of the parser
- * (`NARAKU_SYNTAX_SOURCES` of sources.mk): it is linked with the objects of
- * the common sources, of the sources of the parser and of the sources of
- * UTF-8 alone, so the link fails when a source of the parser refers to a
- * symbol out of them. It parses a pattern and asks the message of an error.
+ * The program of the sources of the parser (the Makefile of this directory,
+ * `rake test:builds`; `NARAKU_SYNTAX_SOURCES` of sources.mk): it is linked
+ * with the objects of the common sources, of the sources of the parser and of
+ * the sources of UTF-8 alone, so the link fails when a source of the parser
+ * refers to a symbol out of them. It parses a pattern and asks the message of
+ * an error.
  */
 
 #include <naraku.h>

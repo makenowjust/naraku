@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../test_helper'
-require_relative '../../tools/lib/compat_rules'
+require_relative '../../../tools/lib/compat_rules'
 
 # Tests of the data of the Simplified Chinese encodings (GB2312, GB12345, GBK,
 # GB18030) made by their specification

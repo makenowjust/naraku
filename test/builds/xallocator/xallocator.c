@@ -1,7 +1,8 @@
 /**
- * The program of `make check-xallocator`: Naraku compiled with
- * `-DNARAKU_XALLOCATOR` and the allocator of test/xallocator/naraku_xallocator.h
- * parses a pattern and derives the ranges of properties into a cache. The
+ * The program of the build with the allocator of the host (the Makefile of
+ * this directory, `rake test:builds`): Naraku compiled with
+ * `-DNARAKU_XALLOCATOR` and the allocator of naraku_xallocator.h parses a
+ * pattern and derives the ranges of properties into a cache. The
  * allocator keeps the blocks alive, so the program checks that Naraku
  * allocates through it, gives the sizes of the blocks it frees or reallocates
  * (always by the sized functions), and frees every block, also when an

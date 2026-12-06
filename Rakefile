@@ -31,12 +31,12 @@ def test_loader(dir) = "Dir.glob(#{"#{dir}/**/*_test.rb".inspect}).sort.each { r
 
 # Runs the CRuby tests in `dir` with the extension in `ext_dir`, in JOBS
 # processes (by default, one per processor) that take the tests in turn
-# (test/test_helper.rb); the output of each process is printed after all have
+# (test/ruby/test_helper.rb); the output of each process is printed after all have
 # ended. `libs` are more directories to load from. Not through /bin/sh: macOS
 # drops DYLD_* variables of `env` when running a protected binary such as
 # /bin/sh.
-def run_cruby_tests(ext_dir, env = {}, dir: 'test', libs: [])
-  command = [RbConfig.ruby, "-I#{ext_dir}", '-Ilib', *libs.map { "-I#{it}" }, '-Itest', '-e', test_loader(dir), '--',
+def run_cruby_tests(ext_dir, env = {}, dir: 'test/ruby', libs: [])
+  command = [RbConfig.ruby, "-I#{ext_dir}", '-Ilib', *libs.map { "-I#{it}" }, '-e', test_loader(dir), '--',
              *Shellwords.split(ENV.fetch('TESTOPTS', ''))]
   count = Integer(ENV.fetch('JOBS', Etc.nprocessors))
   with_memory_watchdog do |watchdog|
@@ -61,6 +61,14 @@ def run_cruby_tests(ext_dir, env = {}, dir: 'test', libs: [])
     abort watchdog.report if watchdog.killed?
     abort "#{failed} of the #{count} processes of the tests failed." if failed.positive?
   end
+end
+
+# Runs the tests in `dir` that do not load Naraku, in one process, under the
+# watchdog of the memory (with the processes that the tests run, as the makes
+# of the tests of the builds).
+def run_ruby_tests(dir)
+  command = [RbConfig.ruby, '-e', test_loader(dir), '--', *Shellwords.split(ENV.fetch('TESTOPTS', ''))]
+  with_memory_watchdog { |watchdog| run_watched(watchdog, {}, *command, label: "the tests of #{dir}") }
 end
 
 # The processes of the tests run under a watchdog of their memory
@@ -125,14 +133,13 @@ ensure
 end
 
 # Builds and runs the tests in C (test/c), which call the core directly,
-# without Ruby: the runner and the check of the public headers of `make
-# test-c`, and the runner under the watchdog of the memory, in JOBS worker
-# processes (by default, one per processor). TESTOPTS is passed to the runner
-# (`--full`, `--exhaustive`, `-j N`, `--all-failures`, `--list`, or patterns of
-# the names of the tests).
+# without Ruby: the runner of `make test-c`, under the watchdog of the memory,
+# in JOBS worker processes (by default, one per processor). TESTOPTS is passed
+# to the runner (`--full`, `--exhaustive`, `-j N`, `--all-failures`, `--list`,
+# or patterns of the names of the tests).
 def run_c_tests(config, cc)
   runner = "build/test-c/#{config}/naraku_test"
-  args = ['make', runner, 'check-public-headers', "TEST_C_CONFIG=#{config}"]
+  args = ['make', runner, "TEST_C_CONFIG=#{config}"]
   args << "CC=#{cc}" if cc
   sh(*args)
   jobs = ENV.key?('JOBS') ? ['-j', ENV.fetch('JOBS')] : []
@@ -246,8 +253,8 @@ task :clean do
   sh 'make clean'
 end
 
-desc 'Run the tests in C, the tests in Ruby and the tests of Kagura'
-task test: %w[test:c test:ruby test:kagura]
+desc 'Run the tests in C, the tests in Ruby, the tests of Kagura, the tests of the tools and the tests of the builds'
+task test: %w[test:c test:ruby test:kagura test:tools test:builds]
 
 namespace :test do
   desc 'Run the tests in C (test/c) built with cc, without Ruby'
@@ -261,7 +268,7 @@ namespace :test do
     task(:filc) { run_c_tests('filc', ENV.fetch('FILC_CC') { abort 'Set FILC_CC to the clang of Fil-C.' }) }
   end
 
-  desc 'Run the tests in Ruby (test/**/*_test.rb) with the CRuby extension'
+  desc 'Run the tests in Ruby (test/ruby) with the CRuby extension'
   task ruby: %w[build:ext data:mappings] do
     run_cruby_tests('build/ext')
   end
@@ -280,12 +287,17 @@ namespace :test do
   task kagura: 'build:ext' do
     run_cruby_tests('build/ext', dir: 'kagura/test', libs: ['kagura/lib'])
   end
+
+  desc 'Run the tests of the libraries of the Rake tasks and of the generators (test/tools), without the CRuby extension'
+  task(tools: 'data:unicode') { run_ruby_tests('test/tools') }
+
+  desc 'Run the tests of the builds (test/builds): the sources for prism and of each encoding alone, ' \
+       'the imported data, the allocator of the host and the public headers (JOBS= processes of make)'
+  task(:builds) { run_ruby_tests('test/builds') }
 end
 
-desc 'Run all the lints (lint:ruby, lint:downloaded_mappings, lint:generated, lint:mappings, lint:prism_sources, ' \
-     'lint:encoding_sources, lint:headers, lint:xallocator)'
-task lint: %w[lint:ruby lint:downloaded_mappings lint:generated lint:mappings lint:prism_sources lint:encoding_sources
-              lint:headers lint:xallocator]
+desc 'Run all the lints (lint:ruby, lint:downloaded_mappings, lint:generated, lint:mappings)'
+task lint: %w[lint:ruby lint:downloaded_mappings lint:generated lint:mappings]
 
 namespace :lint do
   desc 'Lint Ruby files with RuboCop'
@@ -300,18 +312,6 @@ namespace :lint do
       sh("#{ENV.fetch('CONVERTER_RUBY', 'ruby')} tools/check_mappings.rb #{CONVERTER_RUBY_VERSION}")
     end
   end
-
-  desc 'Check that the sources for prism (prism_sources.mk) build and link alone'
-  task(:prism_sources) { sh 'make', 'check-prism-sources' }
-
-  desc 'Check that the sources of each encoding, of the parser and for prism (sources.mk) link alone on the common sources'
-  task(:encoding_sources) { sh 'make', "-j#{ENV.fetch('JOBS', Etc.nprocessors)}", 'check-encoding-sources' }
-
-  desc 'Check that the public headers compile without the internal ones (include/naraku/internal; also run by test:c)'
-  task(:headers) { sh 'make', 'check-public-headers' }
-
-  desc 'Check that the sources built with NARAKU_XALLOCATOR allocate and free only through it, with the sizes'
-  task(:xallocator) { sh 'make', "-j#{ENV.fetch('JOBS', Etc.nprocessors)}", 'check-xallocator' }
 end
 
 namespace :verify do

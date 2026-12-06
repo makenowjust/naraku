@@ -1,10 +1,11 @@
 /**
  * @file naraku_xallocator.h
  *
- * The allocator of the host for `make check-xallocator`: the sources of Naraku
- * compiled with `-DNARAKU_XALLOCATOR` and this directory in the paths of the
- * includes allocate and free by the functions of test/xallocator/xallocator.c,
- * which keep the blocks alive and their sizes.
+ * The allocator of the host for the build with `-DNARAKU_XALLOCATOR` (the
+ * Makefile of this directory, `rake test:builds`): the sources of Naraku
+ * compiled with it and this directory in the paths of the includes allocate
+ * and free by the functions of xallocator.c, which keep the blocks alive and
+ * their sizes.
  */
 
 #ifndef NARAKU_XALLOCATOR_H
