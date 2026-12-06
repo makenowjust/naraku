@@ -25,11 +25,16 @@ static VALUE naraku_s_error_message(VALUE self, VALUE err) {
   return msg != NULL ? rb_str_new_cstr((const char*)msg) : Qnil;
 }
 
-// `Naraku.error_category(code)`: the category of the error `code` (an Integer,
-// e.g., a value of `Naraku::ErrorCode`), told by the range of the code, as a
-// Symbol: `:success` (0), `:resource`, `:internal`, `:api_misuse`, `:pattern`,
-// `:limit` or `:input` (`nk_error_category`, whose `nk_error_category_t` it
-// names without `NK_ERROR_CATEGORY_`).
+/*
+ * call-seq:
+ *   error_category(code)
+ *
+ * The category of the error `code` (an Integer,
+ * e.g., a value of `Naraku::ErrorCode`), told by the range of the code, as a
+ * Symbol: `:success` (0), `:resource`, `:internal`, `:api_misuse`, `:pattern`,
+ * `:limit` or `:input` (`nk_error_category`, whose `nk_error_category_t` it
+ * names without `NK_ERROR_CATEGORY_`).
+ */
 static VALUE naraku_s_error_category(VALUE self, VALUE err) {
   switch (nk_error_category((nk_error_t)NUM2INT(err))) {
     case NK_ERROR_CATEGORY_SUCCESS:
@@ -91,14 +96,18 @@ static void define_error_codes(void) {
   INK_NON_PARSER_ERROR_MESSAGES(DEFINE_ERROR_CODE)
 }
 
-// Defines the warning code `code` in `module`, by its name without `NK_WARN_`
-// (e.g., `Naraku::WarningCode::UNKNOWN_ESCAPE`).
+/*
+ * Defines the warning code `code` in `module`, by its name without `NK_WARN_`
+ * (e.g., `Naraku::WarningCode::UNKNOWN_ESCAPE`).
+ */
 #define DEFINE_WARNING_CODE(code, message) rb_define_const(module, &(#code)[sizeof("NK_WARN_") - 1], INT2FIX(code));
 
-// The codes of the warnings (`nk_warning_t`) by their names, in
-// `Naraku::WarningCode`: the values of `:warning` of `Naraku::Parser#warnings`,
-// whose messages `Naraku.warning_message` gives.
 static void define_warning_codes(void) {
+  /*
+   * The codes of the warnings (`nk_warning_t`) by their names, in
+   * `Naraku::WarningCode`: the values of `:warning` of `Naraku::Parser#warnings`,
+   * whose messages `Naraku.warning_message` gives.
+   */
   VALUE module = rb_define_module_under(rb_mNaraku, "WarningCode");
   INK_WARNING_MESSAGES(DEFINE_WARNING_CODE)
 }

@@ -38,10 +38,14 @@ Defined in `ext/naraku/naraku.c`, from [`NK_CASE_FOLD_LOCALE_ASCII`](../c/naraku
 ### `.error_category`
 
 ```ruby
-error_category(err)
+error_category(code)
 ```
 
-(No description.)
+The category of the error `code` (an Integer,
+e.g., a value of [`Naraku::ErrorCode`](Naraku/ErrorCode.md)), told by the range of the code, as a
+Symbol: `:success` (0), `:resource`, `:internal`, `:api_misuse`, `:pattern`,
+`:limit` or `:input` ([`nk_error_category`](../c/naraku/error.md#nk_error_category), whose [`nk_error_category_t`](../c/naraku/error.md#nk_error_category_t) it
+names without `NK_ERROR_CATEGORY_`).
 
 Defined in `ext/naraku/naraku.c` (`naraku_s_error_category`). Calls [`nk_error_category`](../c/naraku/error.md#nk_error_category).
 
@@ -69,5 +73,4 @@ Defined in `ext/naraku/naraku.c` (`naraku_s_warning_message`). Calls [`nk_warnin
 
 - the module itself
 - `CASE_FOLD_*` (6 constants)
-- `.error_category`
 

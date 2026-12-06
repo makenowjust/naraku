@@ -4,7 +4,9 @@
 
 A module, defined in `ext/naraku/naraku.c`.
 
-(No description.)
+The codes of the warnings ([`nk_warning_t`](../../c/naraku/error.md#nk_warning_t)) by their names, in
+`Naraku::WarningCode`: the values of `:warning` of `Naraku::Parser#warnings`,
+whose messages `Naraku.warning_message` gives.
 
 ## Constants
 
@@ -14,7 +16,8 @@ A module, defined in `ext/naraku/naraku.c`.
 INK_WARNING_MESSAGES(DEFINE_WARNING_CODE)
 ```
 
-(No description.)
+Defines the warning code `code` in `module`, by its name without `NK_WARN_`
+(e.g., `Naraku::WarningCode::UNKNOWN_ESCAPE`).
 
 `LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS`,
 `LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS`,
@@ -27,9 +30,4 @@ INK_WARNING_MESSAGES(DEFINE_WARNING_CODE)
 `UNKNOWN_IMPLEMENTATION_SETTING`
 
 Defined in `ext/naraku/naraku.c` (`DEFINE_WARNING_CODE`).
-
-## Without a description
-
-- the module itself
-- the constants of `DEFINE_WARNING_CODE` (9 constants)
 
