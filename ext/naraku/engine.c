@@ -1074,10 +1074,24 @@ void Init_naraku_engine(void) {
 
   /* The value of an end of a group that is not set (`INK_UNSET`). */
   rb_define_const(mInternal, "UNSET", SIZET2NUM(INK_UNSET));
-  /* The number of the kinds of the states of an NFA (`INK_NFA_OP_COUNT`). */
+  // The kinds of the states of an NFA (`ink_nfa_op_t`).
+  DEFINE_CONSTANT(INK_NFA_CODE);
+  DEFINE_CONSTANT(INK_NFA_SET);
+  DEFINE_CONSTANT(INK_NFA_SPLIT);
+  DEFINE_CONSTANT(INK_NFA_BEGIN_LINE);
+  DEFINE_CONSTANT(INK_NFA_END_LINE);
+  DEFINE_CONSTANT(INK_NFA_BEGIN_STRING);
+  DEFINE_CONSTANT(INK_NFA_END_STRING);
+  DEFINE_CONSTANT(INK_NFA_END_STRING_LOOSE);
+  DEFINE_CONSTANT(INK_NFA_BEGIN_MATCHING);
+  DEFINE_CONSTANT(INK_NFA_WORD_BOUNDARY);
+  DEFINE_CONSTANT(INK_NFA_NOT_WORD_BOUNDARY);
+  DEFINE_CONSTANT(INK_NFA_PEEK);
+  DEFINE_CONSTANT(INK_NFA_SAVE);
+  DEFINE_CONSTANT(INK_NFA_MATCH);
+  DEFINE_CONSTANT(INK_NFA_FAIL);
   DEFINE_CONSTANT(INK_NFA_OP_COUNT);
-  /* The bytes of a state of an NFA (`sizeof(ink_nfa_state_t)`). */
-  rb_define_const(mInternal, "NFA_STATE_SIZE", SIZET2NUM(sizeof(ink_nfa_state_t)));
+  DEFINE_CONSTANT(INK_NFA_STATE_SIZE);
 
   /* When the matchings use the memo table (`ink_memo_mode_t`). */
   DEFINE_CONSTANT(INK_MEMO_AUTO);

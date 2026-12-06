@@ -421,6 +421,10 @@ typedef struct {
   uint32_t alt;
 } ink_nfa_state_t;
 
+/** The bytes of a state of an NFA: `sizeof(ink_nfa_state_t)`, as a constant. */
+#define INK_NFA_STATE_SIZE 16
+typedef char ink_nfa_state_size_check_t[sizeof(ink_nfa_state_t) == INK_NFA_STATE_SIZE ? 1 : -1];
+
 /**
  * An NFA of a pattern, for the matchings that do not backtrack: the states,
  * where a matching begins (`start`), and where a search begins
