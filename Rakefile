@@ -7,20 +7,23 @@ require 'rake/file_utils'
 require 'rbconfig'
 require 'shellwords'
 
-require_relative 'tools/download_mappings'
-require_relative 'tools/generated_files'
-require_relative 'tools/memory_watchdog'
-require_relative 'tools/unicode/version'
+# The code that only the tasks use is in rakelib/ (required here: Rake loads
+# only the files *.rake there by itself), and the libraries that the tasks
+# share with the tools are in tools/lib/.
+require_relative 'rakelib/generated_files'
+require_relative 'rakelib/memory_watchdog'
+require_relative 'tools/lib/download_mappings'
+require_relative 'tools/lib/unicode/version'
 
 # The version of Unicode and the older versions that the Unicode charset
-# answers for (tools/unicode/version.rb).
+# answers for (tools/lib/unicode/version.rb).
 UNICODE_VERSION = Unicode::VERSION
 UNICODE_OLDER_VERSIONS = Unicode::OLDER_VERSIONS
-UNICODE_RUBY_SOURCES = FileList['tools/unicode/*.rb'].to_a.freeze
+UNICODE_RUBY_SOURCES = FileList['tools/lib/unicode/*.rb'].to_a.freeze
 
 # The charsets and the encodings (COMPAT_CHARSETS, CONSISTENT_CHARSETS,
 # ENCODINGS).
-require_relative 'tools/encodings'
+require_relative 'tools/lib/encodings'
 
 # The version of Ruby whose converters the mappings of the compat charsets are
 # checked against (`tools/check_mappings.rb`). Run with that Ruby, e.g.
@@ -37,10 +40,13 @@ def ucd_files(*versions) = versions.flat_map { Dir["data/unicode/#{it}/**/*"] }.
 
 UNICODE_INPUTS = [*UNICODE_RUBY_SOURCES, *ucd_files(UNICODE_VERSION)].freeze
 UNICODE_VERSIONS_INPUTS = [*UNICODE_RUBY_SOURCES, *ucd_files(UNICODE_VERSION, *UNICODE_OLDER_VERSIONS)].freeze
+# The mapping tables in the repository are the files of data/mappings, out of
+# the downloaded ones (DownloadedMappings::DIR).
 COMPAT_INPUTS = [
-  'tools/compat_charset.rb', 'tools/compat_rules.rb', 'tools/constant_start.rb', 'tools/string_props_table.rb',
-  *FileList['tools/compat/*.rb'],
-  *FileList['tools/compat/mappings/**/*'].select { File.file?(it) },
+  'tools/lib/compat_charset.rb', 'tools/lib/compat_rules.rb', 'tools/lib/constant_start.rb',
+  'tools/lib/string_props_table.rb',
+  *FileList['tools/lib/compat/*.rb'],
+  *FileList['data/mappings/**/*'].select { File.file?(it) && !it.start_with?("#{DownloadedMappings::DIR}/") },
   *DownloadedMappings::FILES.keys.map { DownloadedMappings.path(it) }, *UNICODE_INPUTS
 ].freeze
 
@@ -54,7 +60,7 @@ API_DOC_HEADERS = API_DOC_INPUTS.map { it.delete_prefix('include/') }.freeze
 # The generated headers: target => the generator (`ruby SCRIPT ARGS... > target`),
 # its inputs besides the script (`inputs`), and the group of the files
 # generated in one process (`group`; by default the file alone). See
-# tools/generated_files.rb.
+# rakelib/generated_files.rb.
 GENERATED_HEADER_RULES = {
   'include/naraku/prop_names.h' => {
     script: 'tools/gen_prop_names.rb', args: ['--header', UNICODE_VERSION], inputs: UNICODE_INPUTS
@@ -66,7 +72,7 @@ GENERATED_HEADER_RULES = {
     script: 'tools/gen_char_names.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
   },
   'src/encoding/generated/string_props_unicode.gen.h' => {
-    script: 'tools/gen_string_props.rb', args: [UNICODE_VERSION], inputs: ['tools/string_props_table.rb', *UNICODE_INPUTS]
+    script: 'tools/gen_string_props.rb', args: [UNICODE_VERSION], inputs: ['tools/lib/string_props_table.rb', *UNICODE_INPUTS]
   },
   'src/encoding/generated/grapheme_unicode.gen.h' => {
     script: 'tools/gen_grapheme.rb', args: [UNICODE_VERSION], inputs: UNICODE_INPUTS
@@ -110,12 +116,12 @@ GENERATED_HEADER_RULES = {
     inputs: UNICODE_VERSIONS_INPUTS
   },
   'include/naraku/prism_encodings.h' => {
-    script: 'tools/gen_prism_encodings.rb', args: ['--header'], inputs: ['tools/prism_encodings.rb']
+    script: 'tools/gen_prism_encodings.rb', args: ['--header'], inputs: ['tools/lib/prism_encodings.rb']
   },
   **%w[minimal others].to_h do |group|
     [
       "src/prism/generated/prism_encodings_#{group}.gen.h",
-      { script: 'tools/gen_prism_encodings.rb', args: ["--#{group}"], inputs: ['tools/prism_encodings.rb'] },
+      { script: 'tools/gen_prism_encodings.rb', args: ["--#{group}"], inputs: ['tools/lib/prism_encodings.rb'] },
     ]
   end,
   # A compat charset (with its set of the codes that begin a constant name), its
@@ -134,19 +140,19 @@ GENERATED_HEADER_RULES = {
   **CONSISTENT_CHARSETS.to_h do |name, (symbol, scheme)|
     [
       "src/encoding/charset/generated/#{symbol.delete_prefix('ink_')}.gen.c",
-      # It checks the case of the codes of the compat charsets of its encodings (tools/encodings.rb).
+      # It checks the case of the codes of the compat charsets of its encodings (tools/lib/encodings.rb).
       { script: 'tools/gen_consistent_charset.rb', args: [UNICODE_VERSION, name, symbol, scheme],
-        inputs: [*COMPAT_INPUTS, 'tools/encodings.rb'] },
+        inputs: [*COMPAT_INPUTS, 'tools/lib/encodings.rb'] },
     ]
   end,
   # The definition of each encoding in a source of its own, and the declarations
   # of the charsets.
   **ENCODINGS.keys.to_h do |name|
     ["src/encoding/generated/encoding_#{name}.gen.c",
-     { script: 'tools/gen_encodings.rb', args: ['--encoding', name], inputs: ['tools/encodings.rb'], group: 'encodings' }]
+     { script: 'tools/gen_encodings.rb', args: ['--encoding', name], inputs: ['tools/lib/encodings.rb'], group: 'encodings' }]
   end,
   'include/naraku/internal/charsets.h' => {
-    script: 'tools/gen_encodings.rb', args: ['--declarations'], inputs: ['tools/encodings.rb'], group: 'encodings'
+    script: 'tools/gen_encodings.rb', args: ['--declarations'], inputs: ['tools/lib/encodings.rb'], group: 'encodings'
   },
   # The documentation of the API (docs/api): a page per public header and the
   # index, from the declarations as clang reads them.
@@ -169,7 +175,7 @@ GENERATED_HEADER_RULES = {
       inputs: [*UNICODE_INPUTS, *charset_headers]
     },
     'sources.mk' => {
-      script: 'tools/gen_encodings.rb', args: ['--sources'], inputs: ['tools/encodings.rb', 'tools/prism_encodings.rb', *sources]
+      script: 'tools/gen_encodings.rb', args: ['--sources'], inputs: ['tools/lib/encodings.rb', 'tools/lib/prism_encodings.rb', *sources]
     }
   )
 end.freeze
@@ -198,8 +204,8 @@ end
 # Loads the data that most generators share, before the processes of the
 # generators fork.
 def preload_generator_data
-  require_relative 'tools/compat_rules'
-  require_relative 'tools/unicode/normalization'
+  require_relative 'tools/lib/compat_rules'
+  require_relative 'tools/lib/unicode/normalization'
   Unicode::CharPropCatalog.shared(UNICODE_VERSION)
   Unicode::CaseMap.shared(UNICODE_VERSION)
   Unicode::Normalization.shared(UNICODE_VERSION)
@@ -339,7 +345,7 @@ def run_cruby_tests(ext_dir, env = {}, dir: 'test', libs: [])
 end
 
 # The processes of the tests run under a watchdog of their memory
-# (tools/memory_watchdog.rb): when a process of the tests takes more than
+# (rakelib/memory_watchdog.rb): when a process of the tests takes more than
 # MEMORY_LIMIT, the watchdog kills the tests, and the task fails with its
 # report. The block spawns the processes with `watchdog.spawn` and waits for
 # them; then the peak of their memory is printed.
@@ -542,7 +548,7 @@ namespace :data do
 
   # The mapping tables that the repository does not contain (their terms do
   # not allow redistributing them, or state no terms; see COPYRIGHT).
-  desc 'Download the mapping tables that are not in the repository into data/mappings (tools/download_mappings.rb)'
+  desc 'Download the mapping tables that are not in the repository into data/mappings/downloaded (tools/download_mappings.rb)'
   task :mappings do
     DownloadedMappings.download_missing
   rescue DownloadedMappings::Error => e

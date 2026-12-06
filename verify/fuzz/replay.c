@@ -28,7 +28,7 @@ static size_t run_count;
 static const char* current_path;
 
 // The input that the target runs, for the watchdog of the memory of the tests
-// (`rake verify:fuzz:replay`, tools/memory_watchdog.rb): with
+// (`rake verify:fuzz:replay`, rakelib/memory_watchdog.rb): with
 // NARAKU_TEST_RUNNING_DIR, its path is the first line of the file of the
 // process there, which the watchdog names when it kills the replay.
 static int running_fd = -1;

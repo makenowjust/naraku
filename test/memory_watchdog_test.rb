@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
-require_relative '../tools/memory_watchdog'
+require_relative '../rakelib/memory_watchdog'
 
-# The watchdog of the memory of the tests (tools/memory_watchdog.rb), on a
+# The watchdog of the memory of the tests (rakelib/memory_watchdog.rb), on a
 # small limit.
 class MemoryWatchdogTest < Minitest::Test
   LIMIT = 100 * (1024**2)

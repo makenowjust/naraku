@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require_relative 'unicode/case_map'
-require_relative 'unicode/trie'
+require_relative 'lib/unicode/case_map'
+require_relative 'lib/unicode/trie'
 
 def gen_unicode(case_map)
   flags = {

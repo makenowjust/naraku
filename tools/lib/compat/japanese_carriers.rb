@@ -60,7 +60,7 @@ module CompatRules
   # The lines of EmojiSources.txt of the UCD: [Unicode, DoCoMo, KDDI, SoftBank]
   # (the codes of the carriers are their Shift_JIS codes).
   def emoji_sources
-    path = File.join(__dir__, '..', '..', 'data', 'unicode', UNICODE_VERSION, 'ucd', 'EmojiSources.txt')
+    path = File.join(__dir__, '..', '..', '..', 'data', 'unicode', UNICODE_VERSION, 'ucd', 'EmojiSources.txt')
     File.foreach(path).filter_map do |line|
       next if line.start_with?('#') || line.strip.empty?
 
@@ -106,7 +106,7 @@ module CompatRules
 
   # The UTF-8 of the carriers (UTF8-DoCoMo, UTF8-KDDI, UTF8-SoftBank): the
   # private use characters of each carrier's emoji, from its Shift_JIS codes,
-  # as each carrier's documents give them (tools/compat/mappings/README.md):
+  # as each carrier's documents give them (data/mappings/README.md):
   #
   # - utf8-docomo-emoji-private-use: the private use character of a Shift_JIS
   #   code in the order of the user-defined area of Windows-31J (0xF89F is

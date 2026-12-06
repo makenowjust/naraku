@@ -2,14 +2,15 @@
 
 # Generates the tables of the boundaries of the extended grapheme clusters of
 # Unicode (src/encoding/grapheme.c): the class of each code point, and the
-# automaton made from the rules of UAX #29 (see tools/unicode/grapheme_rules.rb).
+# automaton made from the rules of UAX #29 (see
+# tools/lib/unicode/grapheme_rules.rb).
 #
 # Usage:
 #
 #   ruby tools/gen_grapheme.rb UNICODE_VERSION > src/encoding/generated/grapheme_unicode.gen.h
 
-require_relative 'unicode/grapheme_rules'
-require_relative 'unicode/trie'
+require_relative 'lib/unicode/grapheme_rules'
+require_relative 'lib/unicode/trie'
 
 version = ARGV[0]
 abort 'usage: gen_grapheme.rb UNICODE_VERSION' unless version

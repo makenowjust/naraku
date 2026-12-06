@@ -14,34 +14,34 @@
 
 # Compat charsets (the default charsets of the non-Unicode encodings,
 # compatible with Onigmo): name => [C symbol, scheme]. They are made from the
-# correct data (the UCD and `tools/compat/mappings`) and the quirks of Onigmo
-# kept for compatibility (`tools/compat_rules.rb`).
+# correct data (the UCD and `data/mappings`) and the quirks of Onigmo
+# kept for compatibility (`tools/lib/compat_rules.rb`).
 COMPAT_CHARSETS = {
   'ascii' => %w[ink_charset_ascii NK_SCHEME_US_ASCII],
   'iso_8859_1' => %w[ink_charset_iso_8859_1_compat NK_SCHEME_SINGLE_BYTE],
   'shift_jis' => %w[ink_charset_shift_jis_compat NK_SCHEME_SHIFT_JIS],
   'euc_jp' => %w[ink_charset_euc_jp_compat NK_SCHEME_EUC_JP],
   'windows_31j' => %w[ink_charset_windows_31j_compat NK_SCHEME_SHIFT_JIS],
-  # ---- Korean (EUC-KR, CP949): tools/compat/korean.rb
+  # ---- Korean (EUC-KR, CP949): tools/lib/compat/korean.rb
   'euc_kr' => %w[ink_charset_euc_kr_compat NK_SCHEME_EUC_KR],
   'cp949' => %w[ink_charset_cp949_compat NK_SCHEME_CP949],
 
-  # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): tools/compat/simplified_chinese.rb
+  # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): tools/lib/compat/simplified_chinese.rb
   'gb2312' => %w[ink_charset_gb2312_compat NK_SCHEME_EUC_KR],
   'gb12345' => %w[ink_charset_gb12345_compat NK_SCHEME_EUC_KR],
   'gbk' => %w[ink_charset_gbk_compat NK_SCHEME_GBK],
   'gb18030' => %w[ink_charset_gb18030_compat NK_SCHEME_GB18030],
 
-  # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): tools/compat/traditional_chinese.rb
+  # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): tools/lib/compat/traditional_chinese.rb
   'big5' => %w[ink_charset_big5_compat NK_SCHEME_BIG5],
   'big5_hkscs' => %w[ink_charset_big5_hkscs_compat NK_SCHEME_BIG5_HKSCS],
   'big5_uao' => %w[ink_charset_big5_uao_compat NK_SCHEME_BIG5_UAO],
   'euc_tw' => %w[ink_charset_euc_tw_compat NK_SCHEME_EUC_TW],
 
-  # ---- Special (MacJapanese, Emacs-Mule): tools/compat/special.rb
+  # ---- Special (MacJapanese, Emacs-Mule): tools/lib/compat/special.rb
   'emacs_mule' => %w[ink_charset_emacs_mule_compat NK_SCHEME_EMACS_MULE],
 
-  # ---- Single-byte (the remaining single-byte encodings): tools/compat/single_byte.rb
+  # ---- Single-byte (the remaining single-byte encodings): tools/lib/compat/single_byte.rb
 
   'iso_8859_2' => %w[ink_charset_iso_8859_2_compat NK_SCHEME_SINGLE_BYTE],
   'iso_8859_3' => %w[ink_charset_iso_8859_3_compat NK_SCHEME_SINGLE_BYTE],
@@ -88,17 +88,17 @@ CONSISTENT_CHARSETS = {
   'eucjp_ms' => %w[ink_charset_eucjp_ms_consistent NK_SCHEME_EUC_JP],
   'euc_jis_2004' => %w[ink_charset_euc_jis_2004_consistent NK_SCHEME_EUC_JP],
   'shift_jis_2004' => %w[ink_charset_shift_jis_2004_consistent NK_SCHEME_SHIFT_JIS],
-  # ---- Korean (EUC-KR, CP949): tools/compat/korean.rb
+  # ---- Korean (EUC-KR, CP949): tools/lib/compat/korean.rb
   'euc_kr' => %w[ink_charset_euc_kr_consistent NK_SCHEME_EUC_KR],
   'cp949' => %w[ink_charset_cp949_consistent NK_SCHEME_CP949],
 
-  # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): tools/compat/simplified_chinese.rb
+  # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030): tools/lib/compat/simplified_chinese.rb
   'gb2312' => %w[ink_charset_gb2312_consistent NK_SCHEME_EUC_KR],
   'gb12345' => %w[ink_charset_gb12345_consistent NK_SCHEME_EUC_KR],
   'gbk' => %w[ink_charset_gbk_consistent NK_SCHEME_GBK],
   'gb18030_2022' => %w[ink_charset_gb18030_consistent NK_SCHEME_GB18030],
 
-  # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): tools/compat/traditional_chinese.rb
+  # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW): tools/lib/compat/traditional_chinese.rb
   'big5' => %w[ink_charset_big5_consistent NK_SCHEME_BIG5],
   'cp950' => %w[ink_charset_cp950_consistent NK_SCHEME_BIG5],
   'big5_hkscs' => %w[ink_charset_big5_hkscs_consistent NK_SCHEME_BIG5_HKSCS],
@@ -106,13 +106,13 @@ CONSISTENT_CHARSETS = {
   'big5_uao' => %w[ink_charset_big5_uao_consistent NK_SCHEME_BIG5_UAO],
   'euc_tw' => %w[ink_charset_euc_tw_consistent NK_SCHEME_EUC_TW],
 
-  # ---- Special (MacJapanese, Emacs-Mule): tools/compat/special.rb
+  # ---- Special (MacJapanese, Emacs-Mule): tools/lib/compat/special.rb
   'mac_japanese' => %w[ink_charset_mac_japanese_consistent NK_SCHEME_SHIFT_JIS],
   'emacs_mule' => %w[ink_charset_emacs_mule_consistent NK_SCHEME_EMACS_MULE],
   'stateless_iso_2022_jp' => %w[ink_charset_stateless_iso_2022_jp_consistent NK_SCHEME_EMACS_MULE],
   'stateless_iso_2022_jp_kddi' => %w[ink_charset_stateless_iso_2022_jp_kddi_consistent NK_SCHEME_EMACS_MULE],
 
-  # ---- Single-byte (the remaining single-byte encodings): tools/compat/single_byte.rb
+  # ---- Single-byte (the remaining single-byte encodings): tools/lib/compat/single_byte.rb
 
   'iso_8859_2' => %w[ink_charset_iso_8859_2_consistent NK_SCHEME_SINGLE_BYTE],
   'iso_8859_3' => %w[ink_charset_iso_8859_3_consistent NK_SCHEME_SINGLE_BYTE],
@@ -263,7 +263,7 @@ ENCODINGS = {
   # ---- Special (MacJapanese, Emacs-Mule)
   # MacJapanese (a replica of Shift_JIS in Ruby): its own consistent charset
   # from Apple's JAPANESE.TXT (MacJapanese has no converter in Ruby;
-  # tools/compat/special.rb).
+  # tools/lib/compat/special.rb).
   'mac_japanese' => %w[MacJapanese NK_SCHEME_SHIFT_JIS shift_jis_compat mac_japanese_consistent shift_jis_compat],
   # Emacs-Mule: the compat charset (emacs-mule-multibyte-word-graph-print-only),
   # and the consistent charset of the slots of its leading codes, filled with
@@ -284,11 +284,11 @@ ENCODINGS = {
 
   # ---- Single-byte (the remaining single-byte encodings)
   # - The encodings with Onigmo's own tables (ISO-8859-*, Windows-125*, KOI8-*)
-  #   have their compat charsets (tools/compat/single_byte.rb). Windows-1255,
-  #   Windows-1256 and Windows-874 have their own ones too (in Ruby they borrow
-  #   the tables of ISO-8859-8, ISO-8859-6 and ISO-8859-11, which disagree with
-  #   their characters), and TIS-620 has the one of ISO-8859-11 (a replica in
-  #   Ruby).
+  #   have their compat charsets (tools/lib/compat/single_byte.rb).
+  #   Windows-1255, Windows-1256 and Windows-874 have their own ones too (in
+  #   Ruby they borrow the tables of ISO-8859-8, ISO-8859-6 and ISO-8859-11,
+  #   which disagree with their characters), and TIS-620 has the one of
+  #   ISO-8859-11 (a replica in Ruby).
   # - The replicas of ASCII-8BIT in Ruby (IBM*, CP85*, mac*, Windows-1258,
   #   GB1988) have the compat charset of ASCII-8BIT (no property above 0x7F, as
   #   in Ruby).

@@ -22,8 +22,8 @@
 #   ruby tools/gen_unicode_versions.rb --header LATEST OLDER... > include/naraku/unicode_versions.h
 #   ruby tools/gen_unicode_versions.rb LATEST OLDER... > src/encoding/charset/generated/upper_or_title_unicode.gen.h
 
-require_relative 'unicode/trie'
-require_relative 'unicode/ucd'
+require_relative 'lib/unicode/trie'
+require_relative 'lib/unicode/ucd'
 
 # The versions as numbers: (major << 16) | (minor << 8) | update.
 def version_number(version)

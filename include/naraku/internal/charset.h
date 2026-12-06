@@ -457,7 +457,7 @@ NARAKU_SHARED_DATA const ink_charset_t ink_charset_unicode_ascii;
 
 // The compat charsets, their case mapping of strings and their sets of the
 // codes that begin a constant name, and the consistent charsets (generated
-// from tools/encodings.rb).
+// from tools/lib/encodings.rb).
 #include <naraku/internal/charsets.h>
 
 // ============================================================================

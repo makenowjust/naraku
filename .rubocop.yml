@@ -5,6 +5,7 @@ AllCops:
   Include:
     - 'Gemfile'
     - 'Rakefile'
+    - 'rakelib/**/*'
     - 'tools/**/*'
     - 'lib/**/*'
     - 'ext/**/*.rb'
@@ -14,7 +15,6 @@ AllCops:
     - 'build/**/*'
     - 'vendor/**/*'
     - '.ruby-lsp/**/*'
-    - 'tools/compat/mappings/**/*'
     - 'test/c/**/*'
     - 'test/cases/**/*'
     - 'test/prism/**/*'

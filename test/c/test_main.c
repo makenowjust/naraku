@@ -164,9 +164,9 @@ static void print_results_in_order(void) {
 }
 
 // The test that the process runs, for the watchdog of the memory of the tests
-// (`rake test:c`, tools/memory_watchdog.rb): with NARAKU_TEST_RUNNING_DIR, its
-// name is the first line of the file of the process there, which the watchdog
-// names when it kills the tests.
+// (`rake test:c`, rakelib/memory_watchdog.rb): with NARAKU_TEST_RUNNING_DIR,
+// its name is the first line of the file of the process there, which the
+// watchdog names when it kills the tests.
 static void note_running(const char* name) {
   static pid_t owner = 0;
   static int fd = -1;
