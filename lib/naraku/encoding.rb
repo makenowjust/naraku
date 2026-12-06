@@ -13,7 +13,8 @@ module Naraku
   # integer in the others (e.g. `0x82A0` for U+3042 in Shift_JIS). The methods
   # of the charsets take the charset (`nk_charset_mode_t`) as `mode:`:
   # `:compat`, the compat charset (the default), or `:consistent`, the
-  # consistent charset (as under `(*unicode_consistent)`).
+  # consistent charset (as under `(*unicode_consistent)`); `ArgumentError`
+  # for another value.
   class Encoding
     # The names of the schemes (`nk_scheme_t`) by their values.
     # rubocop:disable Naming/VariableNumber
@@ -665,7 +666,7 @@ module Naraku
     # `Naraku::Error` for an unknown name.
     def prop_kind(prop, mode: :compat)
       char_prop = char_prop(prop)
-      PROP_KINDS[C.encoding_prop_kind(@c_encoding, MODES.fetch(mode), char_prop)]
+      PROP_KINDS[C.encoding_prop_kind(@c_encoding, charset_mode(mode), char_prop)]
     end
 
     # Whether the code `code` has the property of characters `prop` (a name or
@@ -674,7 +675,7 @@ module Naraku
     # does not have the property.
     def has?(code, prop, mode: :compat)
       char_prop = char_prop(prop)
-      C.encoding_has(@c_encoding, MODES.fetch(mode), code, char_prop)
+      C.encoding_has(@c_encoding, charset_mode(mode), code, char_prop)
     end
 
     # Whether the code `code` begins a constant name of Ruby with the charset
@@ -683,7 +684,7 @@ module Naraku
     # `unicode_version` of Unicode (as `Encoding.unicode_upper_or_titlecase?`);
     # the other charsets do not use `unicode_version`.
     def starts_constant?(code, mode: :compat, unicode_version: UNICODE_VERSION)
-      C.encoding_starts_constant(@c_encoding, MODES.fetch(mode), code, unicode_version)
+      C.encoding_starts_constant(@c_encoding, charset_mode(mode), code, unicode_version)
     end
 
     # The codes that have the property of characters `prop` (a name or a
@@ -694,7 +695,7 @@ module Naraku
     # `Naraku::Error` for a property that the charset does not have.
     def prop_ranges(prop, mode: :compat)
       char_prop = char_prop(prop)
-      mode = MODES.fetch(mode)
+      mode = charset_mode(mode)
       with_prop_cache do |cache|
         err, ranges = C.encoding_prop_ranges_cached(@c_encoding, mode, char_prop, cache)
         raise Error.from_code(err) unless err == C::SUCCESS
@@ -710,7 +711,7 @@ module Naraku
     # an unknown name, for a character without a code in the charset, and for
     # a charset without the names.
     def char_name_lookup(name, mode: :compat)
-      err, char_name = C.encoding_char_name_lookup(@c_encoding, MODES.fetch(mode), name)
+      err, char_name = C.encoding_char_name_lookup(@c_encoding, charset_mode(mode), name)
       raise Error.from_code(err) unless err == C::SUCCESS
 
       # The codes are the one string of `nk_char_name_strings`.
@@ -724,7 +725,7 @@ module Naraku
     # have their strings (`string_prop_strings`); `:unsupported` also for a
     # number that is not a property of strings.
     def string_prop_kind(string_prop, mode: :compat)
-      PROP_KINDS[C.encoding_string_prop_kind(@c_encoding, MODES.fetch(mode), string_prop)]
+      PROP_KINDS[C.encoding_string_prop_kind(@c_encoding, charset_mode(mode), string_prop)]
     end
 
     # The strings of the property of strings `string_prop` (a number, as
@@ -733,7 +734,7 @@ module Naraku
     # for the call). Raises `Naraku::Error` for a property that the charset
     # does not have.
     def string_prop_strings(string_prop, mode: :compat)
-      mode = MODES.fetch(mode)
+      mode = charset_mode(mode)
       with_prop_cache do |cache|
         err, strings = C.encoding_string_prop_strings_cached(@c_encoding, mode, string_prop, cache)
         raise Error.from_code(err) unless err == C::SUCCESS
@@ -747,7 +748,7 @@ module Naraku
     # (`nk_encoding_grapheme_next`, from the start of the text): an Array of
     # offsets.
     def grapheme_boundaries(bytes, mode: :compat)
-      mode = MODES.fetch(mode)
+      mode = charset_mode(mode)
       bytes = bytes_of(bytes)
       # The clusters of the text, from its start.
       boundaries = [0]
@@ -763,7 +764,7 @@ module Naraku
     # charset of `mode` (`nk_encoding_grapheme_count`): an Integer, one less
     # than the size of `grapheme_boundaries`.
     def grapheme_count(bytes, mode: :compat)
-      C.encoding_grapheme_count(@c_encoding, MODES.fetch(mode), bytes)
+      C.encoding_grapheme_count(@c_encoding, charset_mode(mode), bytes)
     end
 
     # The methods below ask about a position `pos` (a byte offset) of the whole
@@ -776,7 +777,7 @@ module Naraku
     # (`nk_encoding_grapheme_is_boundary`): `true` or `false`. Raises
     # `ArgumentError` for a position out of the text.
     def grapheme_boundary?(bytes, pos, mode: :compat)
-      C.encoding_grapheme_is_boundary(@c_encoding, MODES.fetch(mode), bytes, pos, nil)
+      C.encoding_grapheme_is_boundary(@c_encoding, charset_mode(mode), bytes, pos, nil)
     end
 
     # The first boundary of the grapheme clusters of the text `bytes` after the
@@ -784,7 +785,7 @@ module Naraku
     # (`nk_encoding_grapheme_next_boundary`): the end of the cluster at `pos`
     # when `pos` is a boundary, and `bytes.bytesize` when `pos` is it or more.
     def grapheme_next_boundary(bytes, pos, mode: :compat)
-      C.encoding_grapheme_next_boundary(@c_encoding, MODES.fetch(mode), bytes, pos, nil)
+      C.encoding_grapheme_next_boundary(@c_encoding, charset_mode(mode), bytes, pos, nil)
     end
 
     # The last boundary of the grapheme clusters of the text `bytes` before the
@@ -793,7 +794,7 @@ module Naraku
     # the character before `pos`, and 0 when `pos` is 0. Raises
     # `ArgumentError` for a position out of the text.
     def grapheme_prev_boundary(bytes, pos, mode: :compat)
-      C.encoding_grapheme_prev_boundary(@c_encoding, MODES.fetch(mode), bytes, pos, nil)
+      C.encoding_grapheme_prev_boundary(@c_encoding, charset_mode(mode), bytes, pos, nil)
     end
 
     # The case folding of the code `code` by `case_fold` (a `Naraku::CaseFold`)
@@ -803,7 +804,7 @@ module Naraku
     # charset.
     def fold(code, case_fold: CaseFold::DEFAULT, mode: :compat)
       case_fold = case_fold.to_ext
-      C.encoding_fold(@c_encoding, MODES.fetch(mode), case_fold, code)
+      C.encoding_fold(@c_encoding, charset_mode(mode), case_fold, code)
     end
 
     # The codes that fold, by `case_fold` (a `Naraku::CaseFold`) in the charset
@@ -814,7 +815,7 @@ module Naraku
     # (`nk_encoding_unfold_exact`).
     def unfold(codes, case_fold: CaseFold::DEFAULT, mode: :compat, exact: false)
       case_fold = case_fold.to_ext
-      mode = MODES.fetch(mode)
+      mode = charset_mode(mode)
       # The items of any charset fit in `MAX_UNFOLD_ITEMS`.
       _, items = if exact
                    C.encoding_unfold_exact(@c_encoding, mode, case_fold, codes, C::MAX_UNFOLD_ITEMS)
@@ -830,7 +831,7 @@ module Naraku
     # codes.
     def fold_classes(case_fold: CaseFold::DEFAULT, mode: :compat)
       case_fold = case_fold.to_ext
-      mode = MODES.fetch(mode)
+      mode = charset_mode(mode)
       raise Error.from_code(C::ERR_INVALID_CASE_FOLD) unless C.case_fold_valid(case_fold)
 
       # The number of the elements of all the classes, and then the elements:
@@ -861,7 +862,7 @@ module Naraku
     # (`nk_case_map_locale_t`) is `:none` (the default; no rules of a locale),
     # `:turkic` (the Turkic and Azeri rules for dotted and dotless I),
     # `:lithuanian` (the Lithuanian rules) or `:ascii` (only the ASCII
-    # characters are changed); `ArgumentError` for another value.
+    # characters are changed). `ArgumentError` for another value of either.
     #
     # `cap` is the capacity of the output; `nil` (the default) takes the bound
     # of `nk_encoding_case_map_bound` for the input, which is enough for the
@@ -873,10 +874,10 @@ module Naraku
     # `Naraku::ErrorCode::INVALID_BYTE_SEQUENCE` for an invalid or incomplete
     # character of the input; what was read before it is not returned).
     def case_map(op, bytes, locale: :none, cap: nil, mode: :compat, state: 0)
-      op = CASE_MAP_OPS.fetch(op)
+      op = case_map_op(op)
       locale = case_map_locale(locale)
       bytes = bytes.b
-      mode = MODES.fetch(mode)
+      mode = charset_mode(mode)
       cap = C.encoding_case_map_bound(@c_encoding, op, bytes.bytesize) if cap.nil?
       result, state, written = C.encoding_case_map(@c_encoding, mode, op, locale, { bits: state }, bytes, cap)
       raise Error.from_code(result[:error]) unless result[:error] == C::SUCCESS
@@ -890,14 +891,14 @@ module Naraku
     # codes, `[code]` for a code without the mapping. `:capitalize` maps the
     # code as the first character of a text.
     def case_map_code(op, code, locale: :none, mode: :compat)
-      op = CASE_MAP_OPS.fetch(op)
+      op = case_map_op(op)
       locale = case_map_locale(locale)
-      C.encoding_case_map_code(@c_encoding, MODES.fetch(mode), op, locale, code)
+      C.encoding_case_map_code(@c_encoding, charset_mode(mode), op, locale, code)
     end
 
     # Normalizes the text `bytes` to the normalization form `form`
-    # (`nk_normalization_form_t`: `:nfc`, `:nfd`, `:nfkc` or `:nfkd`) with the
-    # charset of `mode`, by one call of `nk_encoding_normalize`: a
+    # (`nk_normalization_form_t`: `:nfc`, `:nfd`, `:nfkc` or `:nfkd`;
+    # `ArgumentError` for another value) with the charset of `mode`, by one call of `nk_encoding_normalize`: a
     # `Naraku::Encoding::NormalizeResult`, with the number of the read bytes
     # and the written bytes.
     #
@@ -912,8 +913,8 @@ module Naraku
     # an encoding without the normalization in the mode; what was read before
     # it is not returned).
     def normalize(form, bytes, cap: nil, mode: :compat)
-      form = NORMALIZATION_FORMS.fetch(form)
-      mode = MODES.fetch(mode)
+      form = normalization_form(form)
+      mode = charset_mode(mode)
       bytes = bytes_of(bytes)
       cap = C.encoding_normalize_bound(@c_encoding, form, bytes.bytesize) if cap.nil?
       result, written = C.encoding_normalize(@c_encoding, mode, form, bytes, cap)
@@ -928,8 +929,8 @@ module Naraku
     # Raises `Naraku::Error` for the errors of `normalize` (also for an invalid
     # character after a piece that is not normalized).
     def normalized?(form, bytes, mode: :compat)
-      form = NORMALIZATION_FORMS.fetch(form)
-      err, normalized = C.encoding_is_normalized(@c_encoding, MODES.fetch(mode), form, bytes)
+      form = normalization_form(form)
+      err, normalized = C.encoding_is_normalized(@c_encoding, charset_mode(mode), form, bytes)
       raise Error.from_code(err) unless err == C::SUCCESS
 
       normalized
@@ -942,8 +943,8 @@ module Naraku
     # the end of that piece. Raises `Naraku::Error` for the errors of
     # `normalize` there.
     def normalized_span(form, bytes, mode: :compat)
-      form = NORMALIZATION_FORMS.fetch(form)
-      err, span = C.encoding_normalized_span(@c_encoding, MODES.fetch(mode), form, bytes)
+      form = normalization_form(form)
+      err, span = C.encoding_normalized_span(@c_encoding, charset_mode(mode), form, bytes)
       raise Error.from_code(err) unless err == C::SUCCESS
 
       span
@@ -986,10 +987,28 @@ module Naraku
       prop.is_a?(String) ? Encoding.prop_lookup(prop) : prop
     end
 
+    # The charset (`nk_charset_mode_t`) of its name: `:compat` or
+    # `:consistent`.
+    def charset_mode(mode)
+      MODES.fetch(mode) { raise ArgumentError, "invalid charset mode: #{mode.inspect}" }
+    end
+
+    # The operation of case mapping (`nk_case_map_op_t`) of its name:
+    # `:upcase`, `:downcase`, `:capitalize`, `:swapcase` or `:fold`.
+    def case_map_op(op)
+      CASE_MAP_OPS.fetch(op) { raise ArgumentError, "invalid operation of case mapping: #{op.inspect}" }
+    end
+
     # The locale of case mapping (`nk_case_map_locale_t`) of its name:
     # `:none`, `:turkic`, `:lithuanian` or `:ascii`.
     def case_map_locale(locale)
       CASE_MAP_LOCALES.fetch(locale) { raise ArgumentError, "invalid locale of case mapping: #{locale.inspect}" }
+    end
+
+    # The normalization form (`nk_normalization_form_t`) of its name: `:nfc`,
+    # `:nfd`, `:nfkc` or `:nfkd`.
+    def normalization_form(form)
+      NORMALIZATION_FORMS.fetch(form) { raise ArgumentError, "invalid normalization form: #{form.inspect}" }
     end
 
     # Calls the block with a cache of the properties for the call
