@@ -26,16 +26,6 @@
 //
 // ============================================================================
 
-// Returns `fn(parser, root, arg)` of the tree of C of the pattern of `parser`
-// (a `Naraku::Parser`), which the parser keeps once it is parsed: by
-// `#parse`, or else here, in C, as `#parse` does without the Hashes. Raises
-// `Naraku::ParseError` on an error of parsing.
-VALUE naraku_parser_with_c_tree(
-  VALUE parser,
-  VALUE (*fn)(const nk_parser_t* parser, const nk_node_t* root, VALUE arg),
-  VALUE arg
-);
-
 void Init_naraku_encoding(void);
 void Init_naraku_error(void);
 void Init_naraku_limits(void);
@@ -112,6 +102,10 @@ nk_parser_options_t naraku_c_parser_options_get(VALUE value);
 
 // The codes as an Array.
 VALUE naraku_c_codes_new(const uint32_t* codes, size_t len);
+
+// The node of a `Naraku::C::Node`, whose parser (`*out_parser`) is not freed
+// (syntax.c).
+const nk_node_t* naraku_c_node_get(VALUE node, const nk_parser_t** out_parser);
 
 // ---- `Naraku::Internal`: what its files share.
 

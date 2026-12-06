@@ -6,8 +6,9 @@ require_relative '../../test/ruby/pattern_generator'
 require_relative '../../rakelib/translated_files'
 require_relative '../lib/kikyo/ruby_checks'
 
-# Compares the parts of the compiler translated to C (`Naraku::CompilerC`, the
-# C of include/naraku/internal/compiler.h) with their Ruby: the operations of
+# Compares the parts of the compiler translated to C (the functions of
+# `Naraku::Internal` of ext/naraku/compiler.c, on the C of
+# include/naraku/internal/compiler.h) with their Ruby: the operations of
 # the code ranges on random sets, the class sets of random expressions and of
 # the patterns of the test cases of the specification, the tables of the case
 # folding of the encodings, the names of `\p{...}` and `\N{...}` in them, the
@@ -49,7 +50,7 @@ class TranslatedCompilerTest < Minitest::Test
   Automaton = Naraku::Compiler::Automaton
   MemoLocations = Naraku::Compiler::MemoLocations
   Prefilter = Naraku::Compiler::Prefilter
-  C = Naraku::CompilerC
+  C = Naraku::Internal
   MAX_CODE = CodeRanges::MAX_CODE
   # The kinds of the operations of two sets or more.
   KINDS = %i[union intersection difference symmetric_difference].freeze
@@ -274,12 +275,12 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def test_complement_up_to_the_largest_code
-    assert_equal [[6, 9]], C.complement([[0, 5], [10, MAX_CODE]])
-    assert_equal [], C.complement([[0, MAX_CODE]])
-    assert_equal [[0, MAX_CODE - 1]], C.complement([[MAX_CODE, MAX_CODE]])
-    assert_equal [[0, MAX_CODE]], C.complement([])
+    assert_equal [[6, 9]], C.code_ranges_complement([[0, 5], [10, MAX_CODE]])
+    assert_equal [], C.code_ranges_complement([[0, MAX_CODE]])
+    assert_equal [[0, MAX_CODE - 1]], C.code_ranges_complement([[MAX_CODE, MAX_CODE]])
+    assert_equal [[0, MAX_CODE]], C.code_ranges_complement([])
     [[[0, 5], [10, MAX_CODE]], [[0, MAX_CODE]], [[MAX_CODE, MAX_CODE]], []].each do |set|
-      assert_equal CodeRanges.complement(set), C.complement(set)
+      assert_equal CodeRanges.complement(set), C.code_ranges_complement(set)
     end
   end
 
@@ -293,14 +294,14 @@ class TranslatedCompilerTest < Minitest::Test
     500.times do
       a = random_ranges(random)
       b = random_ranges(random)
-      assert_equal CodeRanges.normalize(a), C.normalize(a), a.inspect
+      assert_equal CodeRanges.normalize(a), C.code_ranges_normalize(a), a.inspect
       a = CodeRanges.normalize(a)
       b = CodeRanges.normalize(b)
       check_binary(a, b)
-      assert_equal CodeRanges.complement(a), C.complement(a), a.inspect
+      assert_equal CodeRanges.complement(a), C.code_ranges_complement(a), a.inspect
       [*a.flatten, *a.flatten.map { it + 1 }, random_code(random)].each do |code|
         code = [code, MAX_CODE].min
-        assert_equal CodeRanges.include?(a, code), C.include?(a, code), [a, code].inspect
+        assert_equal CodeRanges.include?(a, code), C.code_ranges_include(a, code), [a, code].inspect
       end
     end
   end
@@ -429,7 +430,7 @@ class TranslatedCompilerTest < Minitest::Test
     trees.each do |tree|
       nullable = Nullable.new(tree)
       ruby = [tree.groups, Array.new(tree.nodes.size) { nullable.nullable?(it) }]
-      assert_equal ruby, C.nullable(tree), tree.nodes.inspect
+      assert_equal ruby, C.nullable_nullable(tree), tree.nodes.inspect
     end
   end
 
@@ -597,7 +598,7 @@ class TranslatedCompilerTest < Minitest::Test
     assert_includes found, nil
     assert(found.any?)
     trees.zip(found).each do |tree, call|
-      actual = C.recursion_at_same_position(tree)
+      actual = C.recursion_at_same_position_find(tree)
       message = tree.nodes.inspect[0, 2000]
       if call
         assert_equal call, actual, message
@@ -643,7 +644,7 @@ class TranslatedCompilerTest < Minitest::Test
     irs = record_ir_calls { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
     refute_empty irs
     irs.each do |calls|
-      assert_equal replay_ir(calls), C.ir(calls), calls.inspect[0, 2000]
+      assert_equal replay_ir(calls), C.ir_init(calls), calls.inspect[0, 2000]
     end
   end
 
@@ -661,10 +662,10 @@ class TranslatedCompilerTest < Minitest::Test
     refute_empty trees
     trees.each do |tree|
       found = RecursionAtSamePosition.new(tree, Nullable.new(tree)).find
-      assert_equal found.inspect, C.recursion_at_same_position(tree).inspect, tree.nodes.inspect
+      assert_equal found.inspect, C.recursion_at_same_position_find(tree).inspect, tree.nodes.inspect
     end
     maxes = irs.flat_map do |calls|
-      c = C.ir(calls)
+      c = C.ir_init(calls)
       assert_equal replay_ir(calls), c, calls.inspect
       c[1][7].map { it[1] }
     end
@@ -895,7 +896,7 @@ class TranslatedCompilerTest < Minitest::Test
       look = random.rand(2).zero? ? nil : random.rand(0..3)
       keys = MemoLocations.keys(deps, look, repeats)
       message = [deps, look, repeats].inspect
-      assert_equal keys, C.memo_keys(deps, look, repeats), message
+      assert_equal keys, C.memo_locations_keys(deps, look, repeats), message
       exact = exact_memo_keys(deps, look, repeats)
       exact <= max_keys ? assert_equal(exact, keys, message) : assert_operator(keys, :>, max_keys, message)
       within[exact <= max_keys] += 1
@@ -908,7 +909,7 @@ class TranslatedCompilerTest < Minitest::Test
   def test_ir_terminates_a_block_once
     calls = [[:new_block], [:terminate, 0, IR::Match.new], [:terminate, 0, IR::Fail.new]]
     assert_raises(ArgumentError) { replay_ir(calls) }
-    error = assert_raises(Naraku::Error) { C.ir(calls) }
+    error = assert_raises(Naraku::Error) { C.ir_init(calls) }
     assert_equal Naraku::ErrorCode::INTERNAL_ERROR, error.error_code
   end
 
@@ -964,7 +965,7 @@ class TranslatedCompilerTest < Minitest::Test
          folds.folded_from_others(case_fold, charset).to_a, folds.classes(case_fold, charset),
          queries.map { folds.folding_to(it, case_fold, charset) }]
       end
-      assert_equal [expected, true], C.case_folds(enc, keys, queries), enc.name
+      assert_equal [expected, true], C.case_folds_init(enc, keys, queries), enc.name
     end
   end
 
@@ -1020,10 +1021,10 @@ class TranslatedCompilerTest < Minitest::Test
     c_query[3] = Naraku::Encoding::MODES.fetch(query[3])
     message = [enc.name, method, *query].inspect
     if ruby.is_a?(Naraku::Compiler::PatternError)
-      error = assert_raises(Naraku::Compiler::PatternError, message) { C.names(enc, method, c_query) }
+      error = assert_raises(Naraku::Compiler::PatternError, message) { C.public_send(:"names_#{method}", enc, c_query) }
       assert_equal [ruby.code, ruby.offset, ruby.length], [error.code, error.offset, error.length], message
     else
-      assert_equal ruby, C.names(enc, method, c_query), message
+      assert_equal ruby, C.public_send(:"names_#{method}", enc, c_query), message
     end
   end
 
@@ -1036,12 +1037,12 @@ class TranslatedCompilerTest < Minitest::Test
       tree, *rest = args.first.is_a?(Tree) ? args : [empty, *args]
       message = [enc.name, name, rest, tree.nodes, tree.exprs].inspect[0, 2000]
       if ruby.is_a?(Naraku::Compiler::PatternError)
-        error = assert_raises(Naraku::Compiler::PatternError, message) { C.char_sets(enc, tree, name, rest) }
+        error = assert_raises(Naraku::Compiler::PatternError, message) { C.public_send(:"char_sets_#{name}", enc, tree, rest) }
         assert_equal [ruby.code, ruby.offset, ruby.length], [error.code, error.offset, error.length], message
       elsif ruby.nil?
-        assert_nil C.char_sets(enc, tree, name, rest), message
+        assert_nil C.public_send(:"char_sets_#{name}", enc, tree, rest), message
       else
-        assert_equal ruby, C.char_sets(enc, tree, name, rest), message
+        assert_equal ruby, C.public_send(:"char_sets_#{name}", enc, tree, rest), message
       end
     end
   end
@@ -1052,10 +1053,10 @@ class TranslatedCompilerTest < Minitest::Test
     calls.uniq { |tree, i, enc, _| [enc.name, tree.nodes, tree.exprs, i] }.each do |tree, i, enc, ruby|
       message = [enc.name, i, tree.nodes, tree.exprs].inspect[0, 2000]
       if ruby.is_a?(Naraku::Compiler::PatternError)
-        error = assert_raises(Naraku::Compiler::PatternError, message) { C.class_set_reader(enc, tree, i) }
+        error = assert_raises(Naraku::Compiler::PatternError, message) { C.class_set_reader_init(enc, tree, i) }
         assert_equal [ruby.code, ruby.offset, ruby.length], [error.code, error.offset, error.length], message
       else
-        assert_equal ruby, C.class_set_reader(enc, tree, i), message
+        assert_equal ruby, C.class_set_reader_init(enc, tree, i), message
       end
     end
   end
@@ -1151,7 +1152,7 @@ class TranslatedCompilerTest < Minitest::Test
     begin
       root = Naraku::Parser.new(enc, bytes, **options).parse
     rescue Naraku::ParseError => e
-      error = assert_raises(Naraku::ParseError) { C.tree_of(Naraku::Parser.new(enc, bytes, **options)) }
+      error = assert_raises(Naraku::ParseError) { C.tree_of(c_root(Naraku::Parser.new(enc, bytes, **options))) }
       assert_equal [e.error_code, e.offset, e.length], [error.error_code, error.offset, error.length]
       return false
     end
@@ -1160,8 +1161,15 @@ class TranslatedCompilerTest < Minitest::Test
       node.to_a.map { it.is_a?(Naraku::CaseFold) ? it.to_ext : it }.tap { it[2] = it[2].b }
     end
     exprs = tree.exprs.map { it.to_a.tap { |fields| fields[7] = fields[7].b } }
-    assert_equal [nodes, exprs], C.tree_of(Naraku::Parser.new(enc, bytes, **options)), bytes.inspect
+    assert_equal [nodes, exprs], C.tree_of(c_root(Naraku::Parser.new(enc, bytes, **options))), bytes.inspect
     true
+  end
+
+  # The root of the tree of C of the pattern of `parser`
+  # (`Naraku::Parser#c_root`), which it parses.
+  def c_root(parser)
+    parser.parse
+    parser.c_root
   end
 
   # Compares the IR of the Builder in C of a pattern with that of the
@@ -1174,11 +1182,11 @@ class TranslatedCompilerTest < Minitest::Test
     begin
       ir = Builder.new(tree, enc, optimize).build_pattern(num_captures)
     rescue Naraku::Compiler::PatternError => e
-      error = assert_raises(Naraku::Compiler::PatternError, message) { C.build(parser, enc, optimize) }
+      error = assert_raises(Naraku::Compiler::PatternError, message) { C.pipeline_build(c_root(parser), enc, optimize) }
       assert_equal [e.code, e.offset, e.length], [error.code, error.offset, error.length], message
       return :error
     end
-    assert_equal [ir_state(ir), ir.shortest_match_contents], C.build(parser, enc, optimize), message
+    assert_equal [ir_state(ir), ir.shortest_match_contents], C.pipeline_build(c_root(parser), enc, optimize), message
     :ir
   end
 
@@ -1240,9 +1248,9 @@ class TranslatedCompilerTest < Minitest::Test
 
   def check_binary(a, b)
     message = [a, b].inspect
-    assert_equal CodeRanges.union(a, b), C.union(a, b), message
-    assert_equal CodeRanges.intersection(a, b), C.intersection(a, b), message
-    assert_equal CodeRanges.difference(a, b), C.difference(a, b), message
+    assert_equal CodeRanges.union(a, b), C.code_ranges_union(a, b), message
+    assert_equal CodeRanges.intersection(a, b), C.code_ranges_intersection(a, b), message
+    assert_equal CodeRanges.difference(a, b), C.code_ranges_difference(a, b), message
   end
 
   # Codes near the ends and near the boundaries of the ranges, more than
@@ -1301,10 +1309,10 @@ class TranslatedCompilerTest < Minitest::Test
     message = [nodes, keys, fold_classes, ignore_case].inspect
     case ruby
     when Naraku::Compiler::PatternError
-      error = assert_raises(Naraku::Compiler::PatternError, message) { C.class_set(nodes, keys, fold_classes, ignore_case) }
+      error = assert_raises(Naraku::Compiler::PatternError, message) { C.class_set_init(nodes, keys, fold_classes, ignore_case) }
       assert_equal [ruby.code, ruby.offset, ruby.length], [error.code, error.offset, error.length], message
     else
-      assert_equal [ruby.singles, ruby.sequences], C.class_set(nodes, keys, fold_classes, ignore_case), message
+      assert_equal [ruby.singles, ruby.sequences], C.class_set_init(nodes, keys, fold_classes, ignore_case), message
     end
   end
 
@@ -1340,7 +1348,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   # The values of the calls on a new IR in Ruby, and the IR after them, as
-  # `C.ir` gives them.
+  # `C.ir_init` gives them.
   def replay_ir(calls)
     ir = IR.new
     results = calls.map do |name, *args|
@@ -1350,7 +1358,7 @@ class TranslatedCompilerTest < Minitest::Test
     [results, ir_state(ir)]
   end
 
-  # The parts of an IR, as `C.ir` gives them.
+  # The parts of an IR, as `C.ir_init` gives them.
   def ir_state(ir)
     blocks = ir.blocks.each_with_index.map do |block, i|
       [block.ops, block.term, block.region, ir.successors(block.term), ir.through(i)]
@@ -1368,9 +1376,9 @@ class TranslatedCompilerTest < Minitest::Test
     ir.strs.concat(strs)
     expected = Alphabet.of(ir, states)
     message = [sets, strs, states].inspect[0, 2000]
-    return assert_nil(C.alphabet(sets, strs, states), message) if expected.nil?
+    return assert_nil(C.alphabet_of(sets, strs, states), message) if expected.nil?
 
-    assert_equal expected, C.alphabet(sets, strs, states), message
+    assert_equal expected, C.alphabet_of(sets, strs, states), message
   end
 
   # Compares `FirstBytes` of the IR of the calls in the encoding with that of
@@ -1382,7 +1390,7 @@ class TranslatedCompilerTest < Minitest::Test
     blocks = ir.blocks.size
     expected = [Array.new(blocks) { first_bytes[it] }, Array.new(blocks) { first_bytes.after_ops(it) },
                 Array.new(ir.strs.size) { first_bytes.peek_bits(it) }, Array.new(blocks) { FirstBytes.backward?(ir, it) }]
-    assert_equal expected, C.first_bytes(calls, enc), [enc.name, calls].inspect[0, 2000]
+    assert_equal expected, C.first_bytes_init(calls, enc), [enc.name, calls].inspect[0, 2000]
   end
 
   # The calls of the IRs of the `FirstBytes` that the compiler makes while the
@@ -1398,7 +1406,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   # Compares `Lengths` of the IR of the calls in the encoding with that of the
-  # C (`C.lengths`), and returns it.
+  # C (`C.lengths_init`), and returns it.
   def check_lengths(calls, enc)
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
@@ -1414,7 +1422,7 @@ class TranslatedCompilerTest < Minitest::Test
     end
     expected = [lengths.min, lengths.max, lengths.end_anchor, lengths.required_blocks, Array.new(blocks) { lengths.depth(it) },
                 Array.new(blocks) { lengths.distance(it) }, op_lengths, fold_options]
-    actual = C.lengths(calls, enc)
+    actual = C.lengths_init(calls, enc)
     assert_equal expected, actual, [enc.name, calls].inspect[0, 2000]
     actual
   end
@@ -1435,7 +1443,7 @@ class TranslatedCompilerTest < Minitest::Test
   # and of the contents of its shortest matches in the encoding, of at most
   # `max_states` states (`to_a`, `too_large?`, and `absences` of an IR with
   # a shortest match), and the IR after them, with those of the C
-  # (`C.automaton`), and returns them.
+  # (`C.automaton_init`), and returns them.
   def check_automaton(calls, contents, enc, max_states)
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
@@ -1445,7 +1453,7 @@ class TranslatedCompilerTest < Minitest::Test
     too_large = automaton.too_large?
     absences = ir.num_shortest_matches.positive? ? automaton.absences : nil
     expected = [nfa, too_large, absences, ir_state(ir)]
-    actual = C.automaton(calls, contents, enc, max_states)
+    actual = C.automaton_init(calls, contents, enc, max_states)
     assert_equal expected, actual, [enc.name, max_states, contents, calls].inspect[0, 2000]
     actual
   end
@@ -1465,7 +1473,7 @@ class TranslatedCompilerTest < Minitest::Test
   # The calls of the IRs of the `Automaton` that the compiler makes while the
   # block runs, their encodings and their limits.
   # Compares `MemoLocations` of the IR of the calls with that of the C
-  # (`C.memo_locations`), and returns it.
+  # (`C.memo_locations_init`), and returns it.
   def check_memo_locations(calls)
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
@@ -1476,7 +1484,7 @@ class TranslatedCompilerTest < Minitest::Test
                   [block, deps, look, captures, MemoLocations.keys(deps, look, ir.repeats)]
                 end,
                 memo.backward?(locations)]
-    assert_equal expected, C.memo_locations(calls), calls.inspect[0, 2000]
+    assert_equal expected, C.memo_locations_init(calls), calls.inspect[0, 2000]
     expected
   end
 
@@ -1494,12 +1502,12 @@ class TranslatedCompilerTest < Minitest::Test
 
   # Compares `Prefilter.of` the IR of the calls in the encoding (with its
   # `FirstBytes`), and the strings of the IR after it, with those of the C
-  # (`C.prefilter`), and returns the fields of the prefilter.
+  # (`C.prefilter_of`), and returns the fields of the prefilter.
   def check_prefilter(calls, enc)
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
     fields = Prefilter.of(ir, enc, FirstBytes.new(ir, enc))
-    assert_equal [fields, ir.strs], C.prefilter(calls, enc), [enc.name, calls].inspect[0, 2000]
+    assert_equal [fields, ir.strs], C.prefilter_of(calls, enc), [enc.name, calls].inspect[0, 2000]
     fields
   end
 
@@ -1614,7 +1622,7 @@ class TranslatedCompilerTest < Minitest::Test
     Thread.current[:naraku_automata] = nil
   end
 
-  # The rewrites of the tree in the encoding (`C.tree_rewrites`), in C and in
+  # The rewrites of the tree in the encoding (`C.tree_rewrites_init`), in C and in
   # Ruby (or the same error of the pattern), and the results of the Ruby.
   def check_tree_rewrites(tree, enc)
     nullable = Nullable.new(tree)
@@ -1624,10 +1632,10 @@ class TranslatedCompilerTest < Minitest::Test
       [rewrites.one_char_set(i), type == :assertion ? rewrites.byte_peek(i) : nil,
        type == :quantifier ? rewrites.reduce_nested(i) : nil, tree.sets_groups?(i), tree.keep_reachable?(i)]
     end
-    assert_equal ruby, C.tree_rewrites(enc, tree), "#{enc.name}: #{tree.nodes.inspect[0, 2000]}"
+    assert_equal ruby, C.tree_rewrites_init(enc, tree), "#{enc.name}: #{tree.nodes.inspect[0, 2000]}"
     ruby
   rescue Naraku::Compiler::PatternError => e
-    error = assert_raises(Naraku::Compiler::PatternError) { C.tree_rewrites(enc, tree) }
+    error = assert_raises(Naraku::Compiler::PatternError) { C.tree_rewrites_init(enc, tree) }
     assert_equal [e.code, e.offset, e.length], [error.code, error.offset, error.length]
     []
   end
@@ -1662,7 +1670,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def check_inlined_calls(tree)
-    assert_equal InlinedCalls.new(tree).find, C.inlined_calls(tree), tree.nodes.inspect[0, 2000]
+    assert_equal InlinedCalls.new(tree).find, C.inlined_calls_find(tree), tree.nodes.inspect[0, 2000]
   end
 
   # A random pattern of the groups `a` to `d` and the calls of them.

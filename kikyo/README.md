@@ -64,8 +64,8 @@ The files of Kikyo are in `kikyo/lib/kikyo`:
 
 The tests are `kikyo/test/kikyo_test.rb` (the C of the constructions, and the
 errors) and `kikyo/test/translated_test.rb` (the C against the Ruby, through
-`Naraku::CompilerC` of `ext/naraku/compiler.c` and the two implementations of
-`Naraku::Compiler`), which `rake test:kikyo` runs, and
+the functions of `Naraku::Internal` of `ext/naraku/compiler.c` and the two
+implementations of `Naraku::Compiler`), which `rake test:kikyo` runs, and
 `test/c/compiler_sets.c` and `test/c/compiler_maps.c`. The tests that compile
 patterns (`test/ruby/engine`) run under both implementations.
 

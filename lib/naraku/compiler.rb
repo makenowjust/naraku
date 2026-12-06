@@ -10,7 +10,7 @@ module Naraku
   # The compiler has two implementations of the same stages, which make the
   # same programs and raise the same errors: `:c`, the C translated from the
   # Ruby by Kikyo (kikyo/README.md), on the tree of the parser of C, through
-  # the extension (`Naraku::CompilerC.compile`); and `:ruby`, the Ruby of
+  # the extension (`Naraku::Internal.program_of`); and `:ruby`, the Ruby of
   # lib/naraku/compiler, on the tree of the parser as Hashes. The merging of
   # the limits and the options of the matchings (`program_settings`) is in
   # Ruby for both.
@@ -61,7 +61,10 @@ module Naraku
     # C that the parser keeps, of which `tree` was made, and the Ruby `tree`.
     def compile(tree) # :nodoc:
       settings = program_settings(@parser.execution_settings)
-      return CompilerC.compile(@parser, @enc, @optimize, @max_linear_memo_keys_per_char, settings) if @implementation == :c
+      if @implementation == :c
+        options = c_options(Program.settings_of(settings))
+        return Program.new(@enc) { Internal.program_of(@parser.c_root, @enc, options, it) }
+      end
 
       lowering, memo = Pipeline.compile(Tree.of(tree).first, @enc, @parser.num_capture_groups, pipeline_settings)
       Program.new(@enc, *lowering.program_args(memo), settings)
@@ -73,7 +76,7 @@ module Naraku
     # of the tree `tree` (as `compile` compiles it), without the checks of the
     # execution settings (for the tests).
     def lower(tree) # :nodoc:
-      return CompilerC.lower(@parser, @enc, @optimize, @max_linear_memo_keys_per_char) if @implementation == :c
+      return Program.args_of(Internal.lower(@parser.c_root, @enc, c_options({}))) if @implementation == :c
 
       settings = pipeline_settings(checks: false)
       lowering, memo = Pipeline.compile(Tree.of(tree).first, @enc, @parser.num_capture_groups, settings)
@@ -95,6 +98,16 @@ module Naraku
     end
 
     private
+
+    # The options of a compilation in C (`ink_compile_options_t`), with the
+    # limits and the options of the matchings of `settings` (as
+    # `Naraku::Program.settings_of` gives them).
+    def c_options(settings)
+      {
+        optimize: @optimize, max_linear_memo_keys_per_char: @max_linear_memo_keys_per_char,
+        match_limits: settings[:match_limits], match_options: settings[:match_options]
+      }
+    end
 
     # The settings of the stages (`Pipeline::Settings`) of the pattern of the
     # parser, with the execution settings written at its head that the
