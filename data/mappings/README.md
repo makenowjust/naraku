@@ -401,8 +401,7 @@ The emoji of a list without a character in `EmojiSources.txt` (8 of DoCoMo,
 
 The case mapping maps to a code in the slot of the original code, or else to
 the code that encoding chooses: the slots are in the order of
-Ruby's converter from UTF-8. `tools/list_duplicate_codes.rb` lists the
-characters of several codes of each charset.
+Ruby's converter from UTF-8.
 
 | Charset | Slots, in the order of encoding | Source of the order |
 |---|---|---|
