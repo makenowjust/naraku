@@ -680,9 +680,9 @@ IR), and the flow of the compiler that calls them.
 | `pass/ir/prefilter.rb` | translated (a module, `Prefilter.of`: the class `Prefilter` would have the names of the prefilter of the engine, `ink_prefilter_t`) | IR, Lengths, FirstBytes, the program (its constants of the prefilter in the prelude) |
 | `pass/ir/memo_locations.rb` | translated | IR |
 | `pass/lower.rb` (Lowering) | translated (but the arguments of `Naraku::Program.new` that `program_args` makes of its parts, which the C makes a program of by hand, `ink_program_of`) | MemoLocations, FirstBytes, Prefilter, Automaton, the program (the size of a state of its NFA in the prelude) |
-| `pipeline.rb` | translated (the flow from the tree to the program lowered, with the checks of the execution settings; the tree is made before it, and the program after it, by `Naraku::Compiler` in Ruby and by `ink_program_of` in C) | Builder, Lowering, the error codes of the execution settings |
+| `pipeline.rb` | translated (the flow from the tree to the program lowered, with the checks of the execution settings; the tree is made before it, and the program after it, by `Naraku::Compiler` in Ruby and by `ink_program_of` in C) | the passes, in their order (the passes of the tree, Builder, the passes of the IR and Lowering), Names, CaseFolds, CharSets, the error codes of the execution settings |
 | `pass/tree/tree_rewrites.rb` | translated | the tree, Nullable, CharSets, the encoding (`ascii_compatible?`, `next_char`) |
-| `pass/build.rb` (Builder) | translated (a stack of tasks in place of the recursion and of the lambdas) | the tree, Nullable, TreeRewrites, InlinedCalls, RecursionAtSamePosition, Names, CharSets, ClassSet, CaseFolds, IR, the encoding (`unicode?`, `encode_with_status`, `next_char`) |
+| `pass/build.rb` (Builder) | translated (a stack of tasks in place of the recursion and of the lambdas) | the tree, Nullable, TreeRewrites, the results of InlinedCalls and RecursionAtSamePosition (the passes of the tree that `Pipeline.build` gives it), Names, CharSets, ClassSet, CaseFolds, IR, the encoding (`unicode?`, `encode_with_status`, `next_char`) |
 
 The order, from the leaves, with what Kikyo needs for each batch:
 

@@ -38,7 +38,7 @@ class TranslatedCompilerTest < Minitest::Test
   Names = Naraku::Compiler::Names
   CharSets = Naraku::Compiler::CharSets
   Tree = Naraku::Compiler::Tree
-  Builder = Naraku::Compiler::Builder
+  Pipeline = Naraku::Compiler::Pipeline
   Nullable = Naraku::Compiler::Nullable
   InlinedCalls = Naraku::Compiler::InlinedCalls
   RecursionAtSamePosition = Naraku::Compiler::RecursionAtSamePosition
@@ -1172,15 +1172,16 @@ class TranslatedCompilerTest < Minitest::Test
     parser.c_root
   end
 
-  # Compares the IR of the Builder in C of a pattern with that of the
-  # Builder in Ruby of its tree `tree` (or the errors of the pattern), and
-  # returns `:ir` or `:error`.
+  # Compares the IR of the build in C of a pattern (with the passes of the
+  # tree before it, `Pipeline.build`) with that of the build in Ruby of its
+  # tree `tree` (or the errors of the pattern), and returns `:ir` or
+  # `:error`.
   def check_build(pattern, tree, num_captures, optimize)
     bytes, enc, options = pattern
     parser = Naraku::Parser.new(enc, bytes, **options)
     message = [bytes, enc.name, options, optimize].inspect
     begin
-      ir = Builder.new(tree, enc, optimize).build_pattern(num_captures)
+      ir = Pipeline.build(tree, enc, num_captures, optimize)
     rescue Naraku::Compiler::PatternError => e
       error = assert_raises(Naraku::Compiler::PatternError, message) { C.pipeline_build(c_root(parser), enc, optimize) }
       assert_equal [e.code, e.offset, e.length], [error.code, error.offset, error.length], message

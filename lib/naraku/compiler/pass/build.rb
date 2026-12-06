@@ -176,17 +176,24 @@ module Naraku
       # @rbs @trie_terminals: Array[bool]
       # @rbs @trie_indices: Hash[trie_edge, usize]
 
-      #: (Tree tree, Encoding enc, bool optimize) -> void
-      def initialize(tree, enc, optimize)
+      # The build reads the passes of the tree before it (see
+      # `Pipeline.build`): the nodes that may match the empty string
+      # (`nullable`), the rewrites (`rewrites`, made with `char_sets`), and the
+      # calls to expand (`inlined`, none without the optimizations). `names`,
+      # `folds` and `char_sets` are those of `enc`.
+      #
+      #: (Tree tree, Encoding enc, bool optimize, Names names, CaseFolds folds, CharSets char_sets, Nullable nullable,
+      #   TreeRewrites rewrites, Array[bool] inlined) -> void
+      def initialize(tree, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined)
         @tree = tree
         @enc = enc
         @optimize = optimize
-        @names = Names.new(enc)
-        @folds = CaseFolds.new(enc)
-        @char_sets = CharSets.new(enc, @names, @folds)
-        @nullable = Nullable.new(tree)
-        @rewrites = TreeRewrites.new(tree, enc, @char_sets, @nullable)
-        @inlined = Array.new(tree.nodes.size, false)
+        @names = names
+        @folds = folds
+        @char_sets = char_sets
+        @nullable = nullable
+        @rewrites = rewrites
+        @inlined = inlined
         # The groups that the calls not expanded call (`find_called_groups`),
         # and whether the build is in a subroutine (see `build_call`).
         @called = Array.new(tree.groups.size, false)
@@ -213,13 +220,14 @@ module Naraku
         @trie_indices = {}
       end
 
-      # The IR of the pattern of `num_captures` groups.
+      # The IR of the pattern of `num_captures` groups, whose first call of a
+      # recursion at the same position is `recursion` (`nil` for none; see
+      # `RecursionAtSamePosition#find`).
       #
-      #: (u32 num_captures) -> IR
-      def build_pattern(num_captures)
+      #: (u32 num_captures, usize? recursion) -> IR
+      def build_pattern(num_captures, recursion)
         check_keeps
-        check_recursions
-        @inlined = InlinedCalls.new(@tree).find if @optimize
+        check_recursion(recursion)
         find_called_groups
         check_names
         collect_class_sets
@@ -279,11 +287,10 @@ module Naraku
       end
 
       # A recursion at the same position is an error of the pattern, at its
-      # first call (see `RecursionAtSamePosition`).
+      # first call `call` (see `RecursionAtSamePosition`).
       #
-      #: () -> void
-      def check_recursions
-        call = RecursionAtSamePosition.new(@tree, @nullable).find
+      #: (usize? call) -> void
+      def check_recursion(call)
         return if call.nil?
 
         node = @tree.nodes[call]

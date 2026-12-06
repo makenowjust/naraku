@@ -5,7 +5,8 @@ module Naraku
     # The flow of the compiler, from the tree of the compiler (`Tree`) of a
     # pattern to its program lowered for an encoding, a stage after another:
     #
-    # 1. the IR of the tree (`build`, by `Builder`);
+    # 1. the IR of the tree (`build`: the passes that read the tree, and the
+    #    build of the IR by `Builder`);
     # 2. the instructions of the virtual machine of the IR, with the parts
     #    of the program and its memo locations (`lower`, by `Lowering`);
     # 3. the checks of the execution settings written at the head of the
@@ -63,12 +64,24 @@ module Naraku
       end
 
       # The IR of the tree `tree` of a pattern of `num_captures` groups for
-      # `enc`, with the optimizations if `optimize`.
+      # `enc`, with the optimizations if `optimize`: the passes that read the
+      # tree (pass/tree), and then the build of the IR (pass/build.rb), which
+      # reads their results. The build raises the error of the recursion at
+      # the same position that its pass finds, after its check of `\K` in the
+      # lookarounds (see `Builder#build_pattern`).
       #
       #: (Tree tree, Encoding enc, u32 num_captures, bool optimize) -> IR
       def build(tree, enc, num_captures, optimize)
-        builder = Builder.new(tree, enc, optimize)
-        builder.build_pattern(num_captures)
+        names = Names.new(enc)
+        folds = CaseFolds.new(enc)
+        char_sets = CharSets.new(enc, names, folds)
+        nullable = Nullable.new(tree)
+        recursion = RecursionAtSamePosition.new(tree, nullable).find
+        inlined = Array.new(tree.nodes.size, false)
+        inlined = InlinedCalls.new(tree).find if optimize
+        rewrites = TreeRewrites.new(tree, enc, char_sets, nullable)
+        builder = Builder.new(tree, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined)
+        builder.build_pattern(num_captures, recursion)
       end
 
       # The IR `ir` lowered for `enc` with `settings`: the Lowering, with the
