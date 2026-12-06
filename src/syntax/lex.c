@@ -1021,8 +1021,8 @@ static nk_error_t lex_escape_single_byte(nk_parser_t* parser, const uint8_t* esc
 }
 
 static nk_error_t lex_escape_bytes_impl(nk_parser_t* parser, const uint8_t* escape_bytes, uint32_t* out_code);
-static nk_error_t lex_continued_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, uint8_t* bytes,
-                                             size_t len, int count);
+static nk_error_t
+lex_continued_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, uint8_t* bytes, size_t len, int count);
 
 /**
  * Lexes an escape of bytes from `escape_bytes` (e.g., `\n`, `\xE3\x81\x82`,
@@ -1075,8 +1075,8 @@ static nk_error_t lex_escape_bytes_impl(nk_parser_t* parser, const uint8_t* esca
  * Lexes `count` more escapes of single bytes into `bytes[len...]`, after the
  * escapes from `escape_bytes`: each must be an escape, of a byte.
  */
-static nk_error_t lex_continued_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, uint8_t* bytes,
-                                             size_t len, int count) {
+static nk_error_t
+lex_continued_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, uint8_t* bytes, size_t len, int count) {
   for (size_t i = len; i < len + (size_t)count; i++) {
     if (parser->pattern_bytes >= parser->pattern_bytes_end) {
       set_error_span_to_current(parser, escape_bytes);
@@ -2778,12 +2778,8 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
           break;
         }
 
-        err = lex_quantifier_type(
-          parser,
-          &out_token->data.quantifier.type,
-          allows_reluctant,
-          parser->possessive_intervals
-        );
+        err =
+          lex_quantifier_type(parser, &out_token->data.quantifier.type, allows_reluctant, parser->possessive_intervals);
         if (err != NK_SUCCESS) {
           return err;
         }

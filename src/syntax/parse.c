@@ -1482,11 +1482,7 @@ static nk_error_t parse_quantifier(nk_parser_t* parser, token_t* tok, nk_node_t*
     }
     if (target->base.type == NK_NODE_TYPE_QUANTIFIER) {
       const nk_quantifier_node_t* inner = &target->quantifier;
-      warn_nested_quantifier(
-        parser,
-        simple_quantifier_of(inner->min, inner->has_max, inner->max, inner->type),
-        tok
-      );
+      warn_nested_quantifier(parser, simple_quantifier_of(inner->min, inner->has_max, inner->max, inner->type), tok);
     }
 
     nk_node_t* quantifier_node = NULL;

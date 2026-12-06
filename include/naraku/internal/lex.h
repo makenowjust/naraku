@@ -297,8 +297,8 @@ typedef enum {
 // `type` is; an interval of the same counts is one too (`{0,1}` is `?`). A
 // possessive quantifier is none: it is an atomic group around the greedy one
 // (`a?+` is `(?>a?)`).
-static inline simple_quantifier_t simple_quantifier_of(
-  uint32_t min, bool has_max, uint32_t max, nk_quantifier_type_t type) {
+static inline simple_quantifier_t
+simple_quantifier_of(uint32_t min, bool has_max, uint32_t max, nk_quantifier_type_t type) {
   simple_quantifier_t greedy;
   if (min == 0 && has_max && max == 1) {
     greedy = SIMPLE_QUANTIFIER_OPTIONAL;
