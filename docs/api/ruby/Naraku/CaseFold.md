@@ -45,16 +45,6 @@ Defined in `lib/naraku.rb`.
 
 ## Class methods
 
-### `.from_ext`
-
-```ruby
-from_ext(mode, locale)
-```
-
-From the values of the C API (for the extension).
-
-Defined in `lib/naraku.rb`.
-
 ### `.new`
 
 ```ruby
@@ -94,16 +84,6 @@ simple?
 ```
 
 Whether the mode is `:simple`.
-
-Defined in `lib/naraku.rb`.
-
-### `#to_ext`
-
-```ruby
-to_ext
-```
-
-As the values of the C API, `[mode, locale]` (for the extension).
 
 Defined in `lib/naraku.rb`.
 

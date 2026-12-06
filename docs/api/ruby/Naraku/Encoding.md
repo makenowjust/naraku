@@ -283,27 +283,6 @@ Defined in `ext/naraku/encoding.c` (`define_encoding`).
 
 ## Class methods
 
-### `.case_map_locale`
-
-```ruby
-case_map_locale(options)
-```
-
-The locale ([`nk_case_map_locale_t`](../../c/naraku/encoding.md#nk_case_map_locale_t)) of the options: none or one of
-`:ascii`, `:turkic` and `:lithuanian`.
-
-Defined in `lib/naraku/encoding.rb`.
-
-### `.char_prop`
-
-```ruby
-char_prop(prop)
-```
-
-(No description.)
-
-Defined in `lib/naraku/encoding.rb`.
-
 ### `.prop_lookup`
 
 ```ruby
@@ -390,10 +369,11 @@ case_map(op, bytes, *options, cap: nil, mode: :compat, state: 0)
 ```
 
 Returns `[read, written_bytes, error, modified, state]` of one call of
-[`nk_encoding_case_map`](../../c/naraku/encoding.md#nk_encoding_case_map). `cap` is the capacity of the output; `nil` (the
-default) takes the bound of [`nk_encoding_case_map_bound`](../../c/naraku/encoding.md#nk_encoding_case_map_bound) for the input,
-which is enough for the whole input. `state` (the bits of
-[`nk_case_map_state_t`](../../c/naraku/encoding.md#nk_case_map_state_t)) continues a mapping.
+[`nk_encoding_case_map`](../../c/naraku/encoding.md#nk_encoding_case_map). `op` is a key of `CASE_MAP_OPS`, and `options`
+are none or one key of `CASE_MAP_LOCALES` (the locale). `cap` is the
+capacity of the output; `nil` (the default) takes the bound of
+[`nk_encoding_case_map_bound`](../../c/naraku/encoding.md#nk_encoding_case_map_bound) for the input, which is enough for the whole
+input. `state` (the bits of [`nk_case_map_state_t`](../../c/naraku/encoding.md#nk_case_map_state_t)) continues a mapping.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_case_map_bound`](../../c/naraku/encoding.md#nk_encoding_case_map_bound), [`nk_encoding_case_map`](../../c/naraku/encoding.md#nk_encoding_case_map) (through `_case_map`).
 
@@ -892,7 +872,6 @@ Defined in `lib/naraku/encoding.rb`.
 - `SCHEME_COUNT`
 - `UNICODE_OLDEST_VERSION`
 - `UNICODE_VERSION`
-- `.char_prop`
 - `.prop_lookup`
 - `#ascii_compatible?`
 - `#back_linear?`

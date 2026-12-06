@@ -30,10 +30,10 @@ module Naraku
     end
 
     # From the values of the C API (for the extension).
-    def self.from_ext(mode, locale) = new(mode: MODES.key(mode), locale: LOCALES.key(locale))
+    def self.from_ext(mode, locale) = new(mode: MODES.key(mode), locale: LOCALES.key(locale)) # :nodoc:
 
     # As the values of the C API, `[mode, locale]` (for the extension).
-    def to_ext = [MODES.fetch(mode), LOCALES.fetch(locale)]
+    def to_ext = [MODES.fetch(mode), LOCALES.fetch(locale)] # :nodoc:
 
     # Whether the mode is `:simple`.
     def simple? = mode == :simple

@@ -26,10 +26,6 @@ module Naraku
       _scheme_info(SCHEMES.index(scheme) || raise(ArgumentError, "unknown scheme: #{scheme}"))
     end
 
-    def self.char_prop(prop)
-      prop.is_a?(String) ? prop_lookup(prop) : prop
-    end
-
     # Whether the code point `code` is uppercase or titlecase (it has the
     # Uppercase property, or the general category Lt) in the version
     # `unicode_version` of Unicode (`nk_unicode_is_upper_or_titlecase`):
@@ -109,11 +105,11 @@ module Naraku
     end
 
     def prop_kind(prop, mode: :compat)
-      PROP_KINDS[_prop_kind(Encoding.char_prop(prop), MODES.fetch(mode))]
+      PROP_KINDS[_prop_kind(char_prop(prop), MODES.fetch(mode))]
     end
 
     def has?(code, prop, mode: :compat)
-      _has?(code, Encoding.char_prop(prop), MODES.fetch(mode))
+      _has?(code, char_prop(prop), MODES.fetch(mode))
     end
 
     # Whether the code `code` begins a constant name of Ruby with the charset
@@ -126,7 +122,7 @@ module Naraku
     end
 
     def prop_ranges(prop, mode: :compat)
-      _prop_ranges(Encoding.char_prop(prop), MODES.fetch(mode))
+      _prop_ranges(char_prop(prop), MODES.fetch(mode))
     end
 
     # The characters a name (as in `\N{...}`) names, as codes of this encoding
@@ -214,25 +210,18 @@ module Naraku
     CASE_MAP_OPS = { upcase: 0, downcase: 1, capitalize: 2, swapcase: 3, fold: 4 }.freeze
     CASE_MAP_LOCALES = { turkic: 1, lithuanian: 2, ascii: 3 }.freeze
 
-    # The locale (`nk_case_map_locale_t`) of the options: none or one of
-    # `:ascii`, `:turkic` and `:lithuanian`.
-    def self.case_map_locale(options)
-      raise ArgumentError, "one locale at most: #{options}" if options.size > 1
-
-      options.empty? ? 0 : CASE_MAP_LOCALES.fetch(options.first)
-    end
-
     # Returns `[read, written_bytes, error, modified, state]` of one call of
-    # `nk_encoding_case_map`. `cap` is the capacity of the output; `nil` (the
-    # default) takes the bound of `nk_encoding_case_map_bound` for the input,
-    # which is enough for the whole input. `state` (the bits of
-    # `nk_case_map_state_t`) continues a mapping.
+    # `nk_encoding_case_map`. `op` is a key of `CASE_MAP_OPS`, and `options`
+    # are none or one key of `CASE_MAP_LOCALES` (the locale). `cap` is the
+    # capacity of the output; `nil` (the default) takes the bound of
+    # `nk_encoding_case_map_bound` for the input, which is enough for the whole
+    # input. `state` (the bits of `nk_case_map_state_t`) continues a mapping.
     def case_map(op, bytes, *options, cap: nil, mode: :compat, state: 0)
-      _case_map(CASE_MAP_OPS.fetch(op), Encoding.case_map_locale(options), bytes.b, cap, MODES.fetch(mode), state)
+      _case_map(CASE_MAP_OPS.fetch(op), case_map_locale(options), bytes.b, cap, MODES.fetch(mode), state)
     end
 
     def case_map_code(op, code, *options, mode: :compat)
-      _case_map_code(CASE_MAP_OPS.fetch(op), Encoding.case_map_locale(options), code, MODES.fetch(mode))
+      _case_map_code(CASE_MAP_OPS.fetch(op), case_map_locale(options), code, MODES.fetch(mode))
     end
 
     # The normalization forms of Unicode (`nk_normalization_form_t`).
@@ -280,5 +269,21 @@ module Naraku
             :_prop_ranges, :_fold, :_unfold, :_fold_classes, :_case_map, :_case_map_code,
             :_normalize, :_normalized?, :_normalized_span, :_char_name_lookup, :_string_prop_kind, :_string_prop_strings,
             :_grapheme_boundaries, :_grapheme_count, :_grapheme_boundary?, :_grapheme_next_boundary, :_grapheme_prev_boundary
+
+    private
+
+    # The number of the property of characters `prop`: of a name, by
+    # `Encoding.prop_lookup`; a number as it is.
+    def char_prop(prop)
+      prop.is_a?(String) ? Encoding.prop_lookup(prop) : prop
+    end
+
+    # The locale (`nk_case_map_locale_t`) of the options: none or one of
+    # `:ascii`, `:turkic` and `:lithuanian`.
+    def case_map_locale(options)
+      raise ArgumentError, "one locale at most: #{options}" if options.size > 1
+
+      options.empty? ? 0 : CASE_MAP_LOCALES.fetch(options.first)
+    end
   end
 end
