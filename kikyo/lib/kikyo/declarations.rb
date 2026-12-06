@@ -179,8 +179,10 @@ module Kikyo
     # whether an instance method reads or writes its instance variables,
     # also by the methods it calls (otherwise its C function takes no
     # `self`); `exceptions`: the exception classes that it may raise, also
-    # by the methods it calls, and does not rescue (`CallGraph.mark`).
-    attr_accessor :private, :raises, :fallible, :uses_self, :exceptions
+    # by the methods it calls, and does not rescue (`CallGraph.mark`);
+    # `stage`: whether it is a stage of the compilation (`%a{stage}`), which
+    # runs in an arena of its own, its result copied out of it (`Stages`).
+    attr_accessor :private, :raises, :fallible, :uses_self, :exceptions, :stage
 
     # The method whose statements before `rescue` of exception classes this
     # one has (a function of C of its own, `Checker#rescued_classes`), or
@@ -202,7 +204,17 @@ module Kikyo
       @fallible = false
       @uses_self = false
       @exceptions = []
+      @stage = false
       @body_of = nil
+    end
+
+    # Whether the type `type` (an annotation `#: (PARAMS) -> TYPE`) of the
+    # method `node` is of a stage (`%a{stage}`, the only annotation of it).
+    def self.stage?(file, node, type)
+      unknown = type.annotations.map(&:string) - ['stage']
+      raise Error.at(file.path, node, "an annotation out of the subset of a method: %a{#{unknown.first}}") unless unknown.empty?
+
+      !type.annotations.empty?
     end
 
     def instance? = kind == :instance
@@ -731,7 +743,7 @@ module Kikyo
         elsif ns.class? then :instance
         else raise Error.at(file.path, node, "a method of a module is a module_function: #{name}")
         end
-      method_type = method_type(file, node, annotations)
+      method_type, stage = method_type(file, node, annotations)
       private = state.private
       raise Error.at(file.path, node, "#{name} is defined twice") if ns.methods.key?(name)
 
@@ -741,10 +753,12 @@ module Kikyo
         return_type = resolve_type(method_type.type.return_type, ns, file, node.location.start_line)
         return_type = Types::VOID if kind == :instance && name == :initialize
         ns.methods[name] = MethodDecl.new(name:, namespace: ns, kind:, params:, return_type:, node:, file:, doc:,
-                                          private:)
+                                          private:).tap { it.stage = stage }
       end
     end
 
+    # The type of a method, and whether it is a stage of the compilation
+    # (`#: %a{stage} (PARAMS) -> TYPE`, the only annotation of a method type).
     def method_type(file, node, annotations)
       types = annotations.grep(RBS::AST::Ruby::Annotations::ColonMethodTypeAnnotation)
       others = annotations - types
@@ -754,11 +768,11 @@ module Kikyo
         rbs = file.trailing_type(node)
         raise Error.at(file.path, node, "the method #{node.name} needs its type: #: (PARAMS) -> TYPE") unless rbs && node.parameters.nil?
 
-        return RBS::MethodType.new(type_params: [], type: RBS::Types::Function.empty(rbs), block: nil, location: nil)
+        return [RBS::MethodType.new(type_params: [], type: RBS::Types::Function.empty(rbs), block: nil, location: nil), false]
       end
       raise Error.at(file.path, node, "the method #{node.name} has one type (no overloads)") if types.size > 1
 
-      types[0].method_type
+      [types[0].method_type, MethodDecl.stage?(file, node, types[0])]
     end
 
     def params(file, ns, node, method_type)

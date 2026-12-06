@@ -200,6 +200,7 @@ module Kikyo
       when Array then "#{c_stem(type.elem)}_array"
       when Optional then "#{c_stem(type.inner)}_optional"
       when Map, Set then type.c.delete_suffix('_t')
+      when Instance then type.klass.c_prefix
       else type.stem
       end
     end
@@ -229,6 +230,19 @@ module Kikyo
     # Whether a value of `type` is a C pointer to an object of the arena
     # (shared as the Ruby object is), not a value that is copied.
     def self.reference?(type) = [Array, Map, Set, Instance, Str].any? { type.is_a?(it) }
+
+    # Whether a value of `type` has objects of the arena in it: it is one (an
+    # Array, a String, a Hash, a Set or an instance), or a tuple, a Struct, a
+    # union or a `T?` of a type that has them.
+    def self.arena?(type)
+      case type
+      when *POINTERS then true
+      when Tuple, Record then type.types.any? { arena?(it) }
+      when Union then type.variants.any? { arena?(it) }
+      when Optional then arena?(type.inner)
+      else false
+      end
+    end
 
     # The zero value of `type` in C, for a variable declared before its
     # first assignment.

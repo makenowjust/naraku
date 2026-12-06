@@ -10,12 +10,12 @@ module Kikyo
     module_function
 
     # Marks the methods that may fail (`fallible`: those that allocate, also
-    # to sort or to add to a Hash or a Set, raise, or call one that may fail),
-    # and the instance methods
-    # that use `self` (`uses_self`: those that read or write an instance
-    # variable, or call one that uses it on `self`), and gives each method
-    # the exception classes that it may raise (`exceptions`: those of its
-    # `raise`, and those of the methods it calls that it does not rescue).
+    # to sort, to add to a Hash or a Set, or to copy the result of a stage,
+    # raise, or call one that may fail), and the instance methods that use
+    # `self` (`uses_self`: those that read or write an instance variable, or
+    # call one that uses it on `self`), and gives each method the exception
+    # classes that it may raise (`exceptions`: those of its `raise`, and those
+    # of the methods it calls that it does not rescue).
     def mark(functions)
       calls = {}
       # The classes that the clauses of `RescueClasses` rescue, by its call.
@@ -28,7 +28,7 @@ module Kikyo
           case ir
           when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::RaisePattern, IR::RaiseInternal,
                IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut,
-               IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice
+               IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice, IR::Stage
             method.fallible = true
           when IR::RaiseException
             method.fallible = true

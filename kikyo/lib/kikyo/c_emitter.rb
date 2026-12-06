@@ -202,6 +202,7 @@ module Kikyo
       when IR::RaiseInternal then @out.line('return NK_ERR_INTERNAL_ERROR;')
       when IR::RaiseException then @out.line("return #{ir.exception.c_code};")
       when IR::Rescue then rescue_statement(ir)
+      when IR::Stage then stage_statement(ir)
       when IR::RescueClasses then rescue_classes_statement(ir)
       else raise "unknown statement #{ir.class}"
       end

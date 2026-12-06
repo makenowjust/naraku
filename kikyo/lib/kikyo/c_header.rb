@@ -3,6 +3,7 @@
 require_relative 'c_code'
 require_relative 'c_bits'
 require_relative 'c_constants'
+require_relative 'c_copies'
 require_relative 'c_tables'
 require_relative 'ir'
 
@@ -50,6 +51,7 @@ module Kikyo
       array_functions(out)
       constants.write_strings(out)
       CTables.new(all_types, @functions).write(out)
+      CCopies.new(@functions).write(out)
       prototypes(out)
       out.line
       out.line("#endif  // #{GUARD}")

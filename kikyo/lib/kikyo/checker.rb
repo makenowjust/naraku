@@ -9,6 +9,7 @@ require_relative 'narrowings'
 require_relative 'ir'
 require_relative 'library_blocks'
 require_relative 'multiple_assignments'
+require_relative 'stages'
 
 module Kikyo
   # Checks the bodies of the methods of a `Program` against the subset and
@@ -20,6 +21,7 @@ module Kikyo
     include LibraryBlocks
     include MultipleAssignments
     include ExceptionClasses
+    include Stages
 
     # The statements that leave the statements after them.
     JUMPS = [IR::Break, IR::Next, IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException].freeze
@@ -37,6 +39,7 @@ module Kikyo
         blocks_cannot_fail(function)
         clauses_rescue_raised(function)
       end
+      stages_called_from_c(functions)
       functions
     end
 
@@ -57,6 +60,7 @@ module Kikyo
       params = method.params.map { |name, type| declare(name, type) }
       body = rescued?(node) ? rescued_body(node, method.return_type) : method_body(node, method.return_type)
       raising_calls_rescued(body)
+      body = stage_statements(body, params)
       IR::Function.new(decl: method, params:, body:, locals: @locals)
     end
 

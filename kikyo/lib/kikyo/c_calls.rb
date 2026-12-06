@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'c_code'
+require_relative 'c_copies'
 require_relative 'ir'
 require_relative 'types'
 
@@ -54,6 +55,46 @@ module Kikyo
 
     def call_checked(call)
       @out.statement('err = ', call, ';')
+      return_on_error(@out)
+    end
+
+    # The call of a stage (`IR::Stage`) in an arena of its own: its arguments
+    # in the arena of the caller, the stage in a new one (whose arena is freed
+    # if it fails), and its result copied into another (`CCopies`), which is
+    # then the arena of the caller, with the arena of the stage and that of
+    # the caller before it freed (naraku/internal/compiler_runtime.h).
+    def stage_statement(ir)
+      call = ir.call
+      local = ir.target&.local
+      result = nil
+      if local
+        @out.line("#{Types.c_value(local.type)} #{local.c_name};") unless @declared[local]
+        @declared[local] = true
+        result = text("&#{local.c_name}")
+      end
+      fallible = call.callee.fallible
+      expr = fallible ? fallible_call(call, result) : value(call)
+      @out.line('ink_compiler_begin_stage(compiler);')
+      if fallible
+        @out.statement('err = ', expr, ';')
+        @out.line('if (err != NK_SUCCESS) {')
+        @out.indented do
+          @out.line('ink_compiler_fail_stage(compiler);')
+          @out.line('return err;')
+        end
+        @out.line('}')
+      else
+        @out.statement(local ? "#{local.c_name} = " : '', expr, ';')
+      end
+      @out.line('ink_compiler_copy_stage(compiler);')
+      unless local && CCopies.copied(local.type)
+        @out.line('ink_compiler_end_stage(compiler);')
+        return
+      end
+
+      copy = Call.new(CCopies.function(local.type), [text('compiler'), text(local.c_name), text("&#{local.c_name}")])
+      @out.statement('err = ', copy, ';')
+      @out.line('ink_compiler_end_stage(compiler);')
       return_on_error(@out)
     end
 

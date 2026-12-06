@@ -1261,6 +1261,210 @@ class KikyoTest < Minitest::Test
     end
   end
 
+  # The classes and the types of the results of the stages, whose copies
+  # share the objects that they share (the keys of the Hash are the elements
+  # of the array).
+  STAGES = <<~RUBY
+    Leaf = Data.define(
+      :strs #: Array[String]
+    )
+
+    Mark = Data.define(
+      :code #: u32
+    )
+
+    # @rbs!
+    #   %a{fields: strs count}
+    #   type counted = [Array[String], u32]
+    #
+    #   type shape = Leaf | Mark
+
+    Made = Data.define(
+      :counted, #: counted?
+      :shape, #: shape
+      :count #: u32
+    )
+
+    class Table
+      attr_reader :strs #: Array[String]
+      attr_reader :index #: Hash[String, u32]
+
+      # @rbs @seen: Set[u32]
+
+      #: () -> void
+      def initialize
+        @strs = []
+        @index = {}
+        @seen = Set.new
+      end
+    end
+  RUBY
+
+  def test_stages_in_arenas_of_their_own
+    header, c = translate(<<~RUBY, prelude: STAGES)
+      #: (Array[u32] codes, u32 n) -> u32
+      def compile(codes, n)
+        table = build(codes)
+        made = made_of(table)
+        made.count + n
+      end
+
+      #: %a{stage} (Array[u32] codes) -> Table
+      def build(codes) = Table.new
+
+      #: %a{stage} (Table table) -> Made
+      def made_of(table) = Made.new([table.strs, 1], Leaf.new(table.strs), 0)
+    RUBY
+    assert_includes c, <<~C
+      nk_error_t ink_sample_compile(ink_compiler_t* compiler, ink_u32_array_t* codes, uint32_t n, uint32_t* out_result) {
+        nk_error_t err;
+        ink_sample_table_t* table;
+        ink_compiler_begin_stage(compiler);
+        err = ink_sample_build(compiler, codes, &table);
+        if (err != NK_SUCCESS) {
+          ink_compiler_fail_stage(compiler);
+          return err;
+        }
+        ink_compiler_copy_stage(compiler);
+        err = ink_sample_table_copy(compiler, table, &table);
+        ink_compiler_end_stage(compiler);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        ink_sample_made_t made;
+        ink_compiler_begin_stage(compiler);
+        made = ink_sample_made_of(table);
+        ink_compiler_copy_stage(compiler);
+        err = ink_sample_made_copy(compiler, made, &made);
+        ink_compiler_end_stage(compiler);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+    C
+    # An object is copied once, with its items as many as they are.
+    assert_includes header, <<~C
+      static inline nk_error_t
+      ink_u8_array_array_copy(ink_compiler_t* compiler, const ink_u8_array_array_t* value, ink_u8_array_array_t** out_value) {
+        void* copy;
+        bool fresh;
+        nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_u8_array_array_t), &copy, &fresh);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        *out_value = (ink_u8_array_array_t*)copy;
+        if (!fresh) {
+          return NK_SUCCESS;
+        }
+        ink_u8_array_array_t* array = *out_value;
+        *array = (ink_u8_array_array_t){NULL, 0, 0};
+        if (value->len == 0) {
+          return NK_SUCCESS;
+        }
+        void* items;
+        err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_u8_array_t*), &items);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        array->items = (ink_u8_array_t**)items;
+        array->len = value->len;
+        array->cap = value->len;
+        for (size_t i = 0; i < value->len; i++) {
+          err = ink_u8_array_copy(compiler, value->items[i], &array->items[i]);
+    C
+    # The keys of a Hash, and its hash table as it is.
+    assert_includes header, <<~C
+        for (size_t i = 0; i < map->len; i++) {
+          err = ink_u8_array_copy(compiler, value->entries[i].key, &map->entries[i].key);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
+        }
+        if (value->slots.len > 0) {
+          void* slots;
+          err = ink_compiler_dup(compiler, value->slots.items, value->slots.len * sizeof(size_t), &slots);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
+          map->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
+        }
+        return NK_SUCCESS;
+      }
+    C
+    assert_includes header, <<~C
+        ink_sample_table_t* instance = *out_value;
+        err = ink_u8_array_array_copy(compiler, value->strs, &instance->strs);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        err = ink_u8_array_to_u32_map_copy(compiler, value->index, &instance->index);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        return ink_u32_set_copy(compiler, value->seen, &instance->seen);
+      }
+    C
+    # A tuple or nil, a union, and a Struct of them.
+    assert_includes header, <<~C
+        *out_value = value;
+        if (!value.present) {
+          return NK_SUCCESS;
+        }
+        return ink_sample_counted_copy(compiler, value.value, &out_value->value);
+      }
+    C
+    assert_includes header, <<~C
+      ink_sample_shape_copy(ink_compiler_t* compiler, ink_sample_shape_t value, ink_sample_shape_t* out_value) {
+        *out_value = value;
+        switch (value.tag) {
+          case INK_SAMPLE_SHAPE_LEAF:
+            return ink_sample_leaf_copy(compiler, value.as.leaf, &out_value->as.leaf);
+          default:
+            return NK_SUCCESS;
+        }
+      }
+    C
+    assert_includes header, <<~C
+      ink_sample_made_copy(ink_compiler_t* compiler, ink_sample_made_t value, ink_sample_made_t* out_value) {
+        nk_error_t err;
+        *out_value = value;
+        err = ink_sample_counted_optional_copy(compiler, value.counted, &out_value->counted);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        return ink_sample_shape_copy(compiler, value.shape, &out_value->shape);
+      }
+    C
+    # The types without objects of the arena have no copies.
+    refute_includes header, 'ink_sample_mark_copy'
+  end
+
+  def test_errors_of_stages
+    stage = "\n#: %a{stage} (Array[u32] codes) -> Array[Array[u32]]\ndef double(codes) = [codes, codes]\n"
+    {
+      "#: (Array[u32] codes) -> usize\ndef f(codes)\n  doubled = double(codes)\n  codes.size + doubled.size\nend\n" =>
+        [4, 'codes is read after the stage double, which frees the arena of the variables of its caller'],
+      "#: (Array[u32] codes) -> usize\ndef f(codes) = double(codes).size\n" =>
+        [2, 'double is a stage: it is called as a statement of the body of its caller'],
+      "#: (Array[u32] codes) -> usize\ndef f(codes)\n  double(codes)\n  0\nend\n" =>
+        [3, 'the value of the stage double is assigned to a local'],
+      "#: (Array[u32] codes) -> usize\ndef g(codes) = f(codes)\n#: (Array[u32] codes) -> usize\ndef f(codes)\n  " \
+      "doubled = double(codes)\n  doubled.size\nend\n" =>
+        [2, 'Naraku::Compiler::Sample.f calls a stage, which frees the arena of its caller'],
+      "class Counter\n  #: (Array[u32] codes) -> usize\n  def f(codes)\n    doubled = Sample.double(codes)\n    " \
+      "doubled.size\n  end\nend\n" =>
+        [4, 'f calls a stage: it is a method of a module or a singleton method'],
+      "#: %a{fast} (Array[u32] codes) -> Array[Array[u32]]\ndef g(codes) = [codes, codes]\n" =>
+        [2, 'an annotation out of the subset of a method: %a{fast}'],
+      "class Node\n  attr_reader :next_node #: Node?\n\n  #: () -> void\n  def initialize\n    @next_node = nil\n  " \
+      "end\nend\n\n#: %a{stage} () -> Node\ndef make = Node.new\n" =>
+        [11, 'the result of the stage make has Naraku::Compiler::Sample::Node, which has itself in it'],
+    }.each do |body, (line, message)|
+      error = assert_raises(Kikyo::Error, body) { translate(body + stage) }
+      assert error.message.start_with?("#{PATH}:#{FIRST_LINE + line - 1}: "), "#{body}: #{error.message}"
+      assert_includes error.message, message, body
+    end
+  end
+
   def test_two_types_of_a_name_in_c
     prelude = "Range = Data.define(\n  :first #: u32\n)\n\n# @rbs!\n#   %a{fields: first last}\n#   type range = [u32, u32]\n"
     error = assert_raises(Kikyo::Error) { translate("#: (Range a, range b) -> u32\ndef f(a, b) = a.first + b[0]\n", prelude:) }

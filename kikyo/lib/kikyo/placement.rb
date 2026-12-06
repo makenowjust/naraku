@@ -90,11 +90,11 @@ module Kikyo
         common = paths.reduce { |a, b| a.take_while.with_index { |id, i| b[i] == id } }
         stmt, path = @first[local]
         # The value of the first assignment of the local (by a call that a
-        # `Rescue` rescues too).
+        # `Rescue` rescues too, or by the call of a stage).
         value =
           case stmt
           when IR::Assign then stmt.value
-          when IR::Rescue then stmt.call
+          when IR::Rescue, IR::Stage then stmt.call
           end
         direct = value && stmt.target.is_a?(IR::LocalTarget) && stmt.target.local.equal?(local) && path == common &&
                  !uses_in?(value, local)

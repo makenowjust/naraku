@@ -315,6 +315,12 @@ module Kikyo
     SortInPlace = Data.define(:array, :block, :node)
     # A call whose value is not used.
     Perform = Data.define(:call, :node)
+    # The call of a stage of the compilation (`call`, of a method of
+    # `%a{stage}`), as a statement of the body of its caller: `target =
+    # call` (`target` a `LocalTarget`), or the call alone of a stage of no
+    # value (`target` nil). The stage runs in an arena of its own, and its
+    # result is copied out of it (`Stages`).
+    Stage = Data.define(:target, :call, :node)
     If = Data.define(:cond, :then_body, :else_body, :node)
     # `arms` are `[values, body]`.
     Case = Data.define(:subject, :arms, :else_body, :node)
