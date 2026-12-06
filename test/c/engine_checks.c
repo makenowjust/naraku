@@ -8,14 +8,18 @@
  * check point (a matching that ends before it does not read the clock),
  * there is no timeout without a clock or with a timeout of 0, the limits of
  * the state replace those of the program, and the state can be used again
- * after a matching that stopped.
+ * after a matching that stopped. A matching that stops writes no match, by
+ * each engine, even where it found one before it stopped.
  */
 
 #include "test_support.h"
 
 #include <naraku/error.h>
+#include <naraku/internal/compile.h>
 #include <naraku/internal/engine.h>
+#include <naraku/syntax.h>
 
+#include <stdlib.h>
 #include <string.h>
 
 // A fake clock: the time goes on by `step` at each of the `calls`.
@@ -283,6 +287,150 @@ static void test_deadline_at_the_end_of_time(const void* arg) {
   ink_program_free(prog);
 }
 
+// The program of the pattern `source` in UTF-8, by the parser and the
+// compiler (with the optimizations), or NULL.
+static ink_program_t* compile(const char* source) {
+  const uint8_t* pattern = (const uint8_t*)source;
+  nk_parser_t parser;
+  nk_error_t err =
+    nk_parser_init(pattern, pattern + strlen(source), &nk_encoding_utf_8, nk_parser_options_default(), &parser);
+  if (!CHECK_EQ(err, NK_SUCCESS, "nk_parser_init of %s", source)) {
+    return NULL;
+  }
+  nk_node_t* root = NULL;
+  err = nk_parser_parse(&parser, &root);
+  if (err == NK_SUCCESS) {
+    err = nk_parser_postprocess(&parser, root);
+  }
+  ink_program_t* prog = NULL;
+  if (CHECK_EQ(err, NK_SUCCESS, "the parsing of %s", source)) {
+    ink_compiler_t compiler;
+    ink_compiler_init(&compiler, (size_t)1 << 30);
+    ink_compile_options_t options = {
+      .optimize = true,
+      .max_linear_memo_keys_per_char = INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
+    };
+    err = ink_program_of(&compiler, &parser, root, &nk_encoding_utf_8, &options, &prog);
+    CHECK_EQ(err, NK_SUCCESS, "the compiling of %s", source);
+    ink_compiler_free(&compiler);
+  }
+  nk_parser_free(&parser);
+  return prog;
+}
+
+// A value of the output that no matching writes.
+#define UNWRITTEN ((size_t)0x5a5a5a5a)
+
+// The stops of `test_no_match_at_a_stop`.
+typedef enum {
+  STOP_BY_TIMEOUT,
+  STOP_BY_INTERRUPT,
+  NO_STOP,
+} stop_t;
+
+// A matching that stops writes no match (not `*matched`, nor the groups and
+// the position tried from), even where its engine found one before it
+// stopped: after the match of `a`, the Pike VM and the DFA go on for one of
+// `[a-z]*\d`, which comes first, through the long string. Each engine, by a
+// search and a matching from a position, stops at its timeout and at an
+// interrupt (at its second check point), then matches `a` without them.
+static void test_no_match_at_a_stop(const void* arg) {
+  (void)arg;
+  ink_program_t* prog = compile("\\A(?:[a-z]*\\d|a)");
+  if (prog == NULL) {
+    return;
+  }
+  CHECK_EQ(ink_program_num_captures(prog), 0, "no groups");
+  CHECK(ink_program_has_nfa(prog), "an NFA, for the Pike VM");
+  CHECK(ink_program_has_dfa(prog), "a DFA");
+  size_t len = 1 + ((size_t)1 << 20);
+  uint8_t* str = (uint8_t*)malloc(len);
+  if (!CHECK(str != NULL, "the string")) {
+    ink_program_free(prog);
+    return;
+  }
+  str[0] = 'a';
+  memset(str + 1, 'b', len - 1);
+  static const ink_engine_t engines[] = {INK_ENGINE_BACKTRACK, INK_ENGINE_PIKE, INK_ENGINE_DFA};
+  nk_match_limits_t limits = limits_with_timeout(1);
+  ink_matching_state_t* state = new_state();
+  for (size_t e = 0; e < sizeof(engines) / sizeof(engines[0]); e++) {
+    ink_matching_state_set_engine(state, engines[e]);
+    for (int match_at = 0; match_at < 2; match_at++) {
+      for (int stop = STOP_BY_TIMEOUT; stop <= NO_STOP; stop++) {
+        fake_clock_t clock = {.now = 0, .step = 1000000, .calls = 0};
+        interrupt_t interrupt = {.after = 1, .calls = 0};
+        ink_matching_state_set_clock(state, stop == STOP_BY_TIMEOUT ? fake_clock : NULL, &clock);
+        ink_matching_state_set_interrupt_check(state, stop == STOP_BY_INTERRUPT ? interrupt_after : NULL, &interrupt);
+        ink_matching_state_set_match_limits(state, stop == NO_STOP ? NULL : &limits);
+        size_t captures[2] = {UNWRITTEN, UNWRITTEN};
+        ink_match_t match = {.captures = captures, .tried_at = UNWRITTEN};
+        bool matched = true;
+        nk_error_t err = match_at != 0 ? ink_match_at(prog, state, str, len, 0, 0, &match, &matched)
+                                       : ink_search(prog, state, str, len, 0, 0, &match, &matched);
+        const char* name = stop == STOP_BY_TIMEOUT ? "timeout" : stop == STOP_BY_INTERRUPT ? "interrupt" : "no stop";
+        CHECK_EQ(
+          ink_matching_state_engines_used(state),
+          UINT32_C(1) << engines[e],
+          "engine %d, match_at %d, %s: the engine that ran",
+          (int)engines[e],
+          match_at,
+          name
+        );
+        if (stop == NO_STOP) {
+          CHECK_EQ(err, NK_SUCCESS, "engine %d, match_at %d", (int)engines[e], match_at);
+          CHECK(matched, "engine %d, match_at %d: a match", (int)engines[e], match_at);
+          CHECK(
+            captures[0] == 0 && captures[1] == 1 && match.tried_at == 0,
+            "engine %d, match_at %d: the match of `a`",
+            (int)engines[e],
+            match_at
+          );
+          continue;
+        }
+        CHECK_EQ(
+          err,
+          stop == STOP_BY_TIMEOUT ? NK_ERR_MATCH_TIMEOUT : NK_ERR_MATCH_INTERRUPTED,
+          "engine %d, match_at %d, %s",
+          (int)engines[e],
+          match_at,
+          name
+        );
+        CHECK_EQ(
+          clock.calls,
+          stop == STOP_BY_TIMEOUT ? 2 : 0,
+          "engine %d, match_at %d, %s",
+          (int)engines[e],
+          match_at,
+          name
+        );
+        CHECK_EQ(
+          interrupt.calls,
+          stop == STOP_BY_INTERRUPT ? 2 : 0,
+          "engine %d, match_at %d, %s",
+          (int)engines[e],
+          match_at,
+          name
+        );
+        CHECK(!matched, "engine %d, match_at %d, %s: not a match", (int)engines[e], match_at, name);
+        CHECK(
+          captures[0] == UNWRITTEN && captures[1] == UNWRITTEN && match.tried_at == UNWRITTEN,
+          "engine %d, match_at %d, %s: the match is not written (%zu, %zu, tried at %zu)",
+          (int)engines[e],
+          match_at,
+          name,
+          captures[0],
+          captures[1],
+          match.tried_at
+        );
+      }
+    }
+  }
+  ink_matching_state_free(state);
+  free(str);
+  ink_program_free(prog);
+}
+
 // The errors of the stops: their kinds and their messages.
 static void test_errors(const void* arg) {
   (void)arg;
@@ -318,5 +466,6 @@ void engine_checks_register(test_add_fn_t add) {
   add("engine_checks/limits_of_the_state", test_limits_of_the_state, NULL);
   add("engine_checks/state_after_a_stop", test_state_after_a_stop, NULL);
   add("engine_checks/deadline_at_the_end_of_time", test_deadline_at_the_end_of_time, NULL);
+  add("engine_checks/no_match_at_a_stop", test_no_match_at_a_stop, NULL);
   add("engine_checks/errors", test_errors, NULL);
 }

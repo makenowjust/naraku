@@ -135,28 +135,6 @@ module EngineTimeoutTest
     end
   end
 
-  # A matching that stops raises its error and gives no match, even where its
-  # engine found one before it stopped: after the match of `a`,
-  # the Pike VM and the DFA go on for one of `[a-z]*\d`, which comes first.
-  def test_no_match_at_a_stop
-    string = "a#{'b' * (1 << 20)}"
-    %i[backtrack pike dfa].each do |engine|
-      prog = program('\A(?:[a-z]*\d|a)', engine)
-      %i[search match_at].each do |method|
-        prog.clock_step = CLOCK_STEP
-        prog.interrupt_after = nil
-        prog.match_limits = { match_timeout_ns: 1 }
-        assert_stops(TIMEOUT, engine, method) { prog.public_send(method, string, 0, 0) }
-        prog.clock_step = nil
-        prog.interrupt_after = 1
-        assert_stops(INTERRUPTED, engine, method) { prog.public_send(method, string, 0, 0) }
-        prog.interrupt_after = nil
-        prog.match_limits = nil
-        assert_equal [0, 1], range(prog.public_send(method, string, 0, 0)), "#{engine} #{method}"
-      end
-    end
-  end
-
   # A matching that ends before its first check point reads no clock and
   # calls no interrupt check.
   def test_quick_matching
