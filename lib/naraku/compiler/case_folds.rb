@@ -99,7 +99,7 @@ module Naraku
       def simple_classes_of(case_fold, mode)
         classes = [] #: Array[Array[u32]]
         # The C has no `map` (kikyo/README.md).
-        fold_classes(case_fold.with(mode: :simple), mode).each do |folded, codes| # rubocop:disable Style/MapIntoArray
+        fold_classes(case_fold.with(kind: :simple), mode).each do |folded, codes| # rubocop:disable Style/MapIntoArray
           classes << ([folded[0]] + codes).freeze
         end
         classes

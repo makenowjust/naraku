@@ -81,25 +81,25 @@ module Naraku
   # A case folding (`nk_case_fold_t`).
   %a{c: nk_case_fold_t}
   class CaseFold
-    # The case folding of Unicode, full or simple (`nk_case_fold_mode_t`).
-    %a{c: nk_case_fold_mode_t}
-    %a{prefix: NK_CASE_FOLD_MODE}
-    type mode = :full | :simple
+    # The case folding of Unicode, full or simple (`nk_case_fold_kind_t`).
+    %a{c: nk_case_fold_kind_t}
+    %a{prefix: NK_CASE_FOLD}
+    type kind = :full | :simple
 
     # The rules of a language (`nk_case_fold_locale_t`).
     %a{c: nk_case_fold_locale_t}
     %a{prefix: NK_CASE_FOLD_LOCALE}
     type locale = :none | :turkic | :lithuanian | :ascii
 
-    attr_reader mode: mode
+    attr_reader kind: kind
     attr_reader locale: locale
 
     # The case folding of the values of the C API
     # (`ink_case_fold_from_ext_values`).
-    def self.from_ext_values: (u32 mode, u32 locale) -> CaseFold
+    def self.from_ext_values: (u32 kind, u32 locale) -> CaseFold
 
     # The values of the C API of the case folding.
-    %a{fields: mode locale}
+    %a{fields: kind locale}
     type ext = [u32, u32]
 
     # The values of the C API of the case folding

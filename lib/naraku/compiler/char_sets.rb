@@ -288,7 +288,7 @@ module Naraku
       #: (Array[code_range] written, CaseFold case_fold, charset_mode mode) -> Array[Array[u32]]
       def sequences(written, case_fold, mode)
         result = [] #: Array[Array[u32]]
-        return result if case_fold.mode == :simple
+        return result if case_fold.kind == :simple
 
         @folds.multi_folds(case_fold, mode).each do |code, codes|
           result << codes if CodeRanges.include?(written, code)

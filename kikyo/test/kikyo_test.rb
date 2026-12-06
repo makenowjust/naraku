@@ -342,7 +342,7 @@ class KikyoTest < Minitest::Test
       def simple_fold(enc, case_fold, codes)
         return codes.freeze if codes.size > Encoding::MAX_FOLD_LEN
 
-        folded = enc.fold(codes[0], case_fold.with(mode: :simple), mode: :compat)
+        folded = enc.fold(codes[0], case_fold.with(kind: :simple), mode: :compat)
         folded == codes ? [codes[0], codes[0]] : folded
       end
     RUBY
@@ -364,7 +364,7 @@ class KikyoTest < Minitest::Test
           compiler,
           enc,
           codes->items[0],
-          (nk_case_fold_t){.mode = NK_CASE_FOLD_MODE_SIMPLE, .locale = case_fold.locale},
+          (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold.locale},
           NK_CHARSET_COMPAT,
           &folded
         );

@@ -507,9 +507,9 @@ them, in `module Naraku`:
 |-----|---|
 | `%a{c: nk_charset_mode_t} %a{prefix: NK_CHARSET} type charset_mode = :compat \| :consistent` | an enum of C (`:compat` is `NK_CHARSET_COMPAT`) |
 | `%a{c: nk_node_type_t} %a{prefix: NK_NODE_TYPE} type node_type = :literal \| ...` | the types of the nodes of the parser (`:literal` is `NK_NODE_TYPE_LITERAL`), and so the types of the assertions (`assertion_type`), of the expressions of the classes (`class_expr_type`), the character types (`char_type`) and the POSIX brackets (`posix_class`) |
-| `%a{c: nk_case_fold_t} class CaseFold` with `attr_reader mode: mode` | a struct of C of the attributes (a Data of Ruby), by value |
+| `%a{c: nk_case_fold_t} class CaseFold` with `attr_reader kind: kind` | a struct of C of the attributes (a Data of Ruby), by value |
 | `%a{c: nk_scheme_t} %a{prefix: NK_SCHEME} type scheme = :single_byte \| ...` | the schemes of the encodings (`@enc.scheme == :utf_8` is `ink_encoding_scheme(self->enc) == NK_SCHEME_UTF_8`) |
-| `def self.from_ext_values: (u32 mode, u32 locale) -> CaseFold` (a singleton method) | `nk_case_fold_t ink_case_fold_from_ext_values(uint32_t mode, uint32_t locale)`, without `self` |
+| `def self.from_ext_values: (u32 kind, u32 locale) -> CaseFold` (a singleton method) | `nk_case_fold_t ink_case_fold_from_ext_values(uint32_t kind, uint32_t locale)`, without `self` |
 | `def to_ext_values: () -> ext` (a method of a struct of the prelude) | `ink_case_fold_ext_t ink_case_fold_to_ext_values(nk_case_fold_t self)`, on the value |
 | `%a{c: const nk_encoding_t*} class Encoding` | a pointer of C, which the translated methods only pass on |
 | `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it); the properties of the character types and of the POSIX brackets (`%a{c: NK_CHAR_PROP_ALPHA} CHAR_PROP_ALPHA: 1`, ...) too, which the extension defines in Ruby, and the kinds, the flags and `PREFILTER_NO_BOUND` of the prefilters of `Naraku::Program` (`%a{c: const ink_program_t*} class Program`, `%a{c: INK_PREFILTER_HEAD} PREFILTER_HEAD: 1`, ...) and the size of a state of its NFA (`%a{c: sizeof(ink_nfa_state_t)} NFA_STATE_SIZE: 16`) |
@@ -530,8 +530,8 @@ keywords in the order of the declaration (that of the parameters of C):
 `ink_encoding_fold(compiler, self->enc, code, case_fold, mode, &result)`. It
 may fail if it is `%a{fallible}` or `%a{raises: ...}`. The type aliases of a class (`%a{fields:
 ...}` tuples) are types of Kikyo (`ink_encoding_fold_class_t`).
-`case_fold.with(mode: :simple)` of a struct of the prelude is a copy with the
-fields given: `(nk_case_fold_t){.mode = NK_CASE_FOLD_MODE_SIMPLE, .locale =
+`case_fold.with(kind: :simple)` of a struct of the prelude is a copy with the
+fields given: `(nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale =
 case_fold.locale}`.
 
 The functions of `Naraku::Encoding` are in `src/compiler/encoding.c`; they

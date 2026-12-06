@@ -118,7 +118,7 @@ module Naraku
     # after the encoding, without the settings: `insns` is the opcodes and the
     # three operands of each instruction in a row, `strs` the strings
     # (Strings), `fold_strs` the codes of the strings after the case folding
-    # (Arrays), `folds` the case foldings (`[charset mode, mode, locale]`, as
+    # (Arrays), `folds` the case foldings (`[charset mode, kind, locale]`, as
     # the values of the C API), `sets` the ranges of each set (`[first, last,
     # first, last, ...]`), `group_lists` the numbers of the groups of each
     # list (Arrays), `repeats` the lower and the upper bounds of each

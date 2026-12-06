@@ -42,9 +42,9 @@ module Naraku
       #   %a{fields: positive sets_groups backward}
       #   type look = [bool, bool, bool]
       #
-      #   # A case folding: the charset mode, the mode and the locale, as the
+      #   # A case folding: the charset mode, the kind and the locale, as the
       #   # values of the C API.
-      #   %a{fields: charset_mode mode locale}
+      #   %a{fields: charset_mode kind locale}
       #   type fold = [u32, u32, u32]
       #
       #   # A case folding and its charset mode, as the encoding takes them.
@@ -679,8 +679,8 @@ module Naraku
       #
       #: (usize fold) -> case_folding
       def case_fold_of(fold)
-        charset_mode, mode, locale = @folds[fold]
-        [Encoding.charset_mode(charset_mode), CaseFold.from_ext_values(mode, locale)]
+        charset_mode, kind, locale = @folds[fold]
+        [Encoding.charset_mode(charset_mode), CaseFold.from_ext_values(kind, locale)]
       end
 
       # The index of the set of the code ranges `ranges`.

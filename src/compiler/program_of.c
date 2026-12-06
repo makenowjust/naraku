@@ -121,7 +121,7 @@ static nk_error_t parts_of(ink_compiler_t* compiler, const ink_pipeline_lowered_
   for (size_t i = 0; i < lowered->folds->len; i++) {
     const ink_ir_fold_t* fold = &lowered->folds->items[i];
     folds[i].mode = (nk_charset_mode_t)fold->charset_mode;
-    folds[i].case_fold.mode = (nk_case_fold_mode_t)fold->mode;
+    folds[i].case_fold.kind = (nk_case_fold_kind_t)fold->kind;
     folds[i].case_fold.locale = (nk_case_fold_locale_t)fold->locale;
   }
   desc->folds = folds;

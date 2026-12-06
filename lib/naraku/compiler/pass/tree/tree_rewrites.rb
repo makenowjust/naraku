@@ -71,7 +71,7 @@ module Naraku
         node = nodes[i]
         case node.type
         when :literal
-          return nil if node.is_ignore_case
+          return nil if node.ignore_case
 
           status, len, code, = @enc.next_char(node.buf, 0)
           status == :valid && len == node.buf.bytesize ? [[code, code]] : nil
@@ -79,7 +79,7 @@ module Naraku
           node.allows_newline ? [[0, CodeRanges::MAX_CODE]] : [[0, NEWLINE - 1], [NEWLINE + 1, CodeRanges::MAX_CODE]]
         when :char_type then @char_sets.of_node(@tree, i)
         when :char_prop, :char_class
-          return nil if node.class_sets || node.is_ignore_case || !@char_sets.strings(@tree, i).empty?
+          return nil if node.class_sets || node.ignore_case || !@char_sets.strings(@tree, i).empty?
 
           @char_sets.of_node(@tree, i)
         end

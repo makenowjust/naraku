@@ -462,7 +462,7 @@ module Naraku
       #: (usize i, String buf) -> void
       def build_literal(i, buf)
         node = @tree.nodes[i]
-        unless node.is_ignore_case
+        unless node.ignore_case
           read_str(buf)
           return
         end
@@ -526,8 +526,8 @@ module Naraku
       #
       #: (usize i) -> usize
       def fold_of(i)
-        mode, locale = @tree.nodes[i].case_fold.to_ext_values
-        @ir.fold([mode_of(i), mode, locale])
+        kind, locale = @tree.nodes[i].case_fold.to_ext_values
+        @ir.fold([mode_of(i), kind, locale])
       end
 
       # The charset mode of the node at `i`, as the value of the C API.
@@ -593,7 +593,7 @@ module Naraku
         node = @tree.nodes[i]
         if node.class_sets
           read_sequences(i, @class_set_singles[i], @class_set_sequences[i], false)
-        elsif node.is_ignore_case
+        elsif node.ignore_case
           ranges, sequences = @char_sets.ignore_case(@tree, i)
           read_sequences(i, ranges, sequences, true)
         else
@@ -619,7 +619,7 @@ module Naraku
         nonempty = [] #: Array[Array[u32]]
         sequences.each { nonempty << it unless it.empty? }
         others = [] #: Array[task]
-        if @tree.nodes[i].is_ignore_case
+        if @tree.nodes[i].ignore_case
           nonempty.each { add_folded_ways(others, i, it) }
         else
           add_trie_ways(others, new_trie(nonempty), shorter_first)
@@ -982,13 +982,13 @@ module Naraku
         groups = @ir.group_list(descending(node.capture_nums))
         if node.has_depth
           level = level_of(i)
-          if node.is_ignore_case
+          if node.ignore_case
             fold = fold_of(i)
             add_read(@block, IR::BackRefLevelFold.new(groups, fold, level), IR::BackRefLevelFoldBack.new(groups, fold, level))
           else
             add_read(@block, IR::BackRefLevel.new(groups, level), IR::BackRefLevelBack.new(groups, level))
           end
-        elsif node.is_ignore_case
+        elsif node.ignore_case
           fold = fold_of(i)
           add_read(@block, IR::BackRefFold.new(groups, fold), IR::BackRefFoldBack.new(groups, fold))
         else

@@ -339,7 +339,7 @@ program_desc_get(VALUE value, VALUE keep, nk_match_limits_t* limits, nk_match_op
   ink_fold_t* fold_buf = room_of(desc.num_folds, sizeof(ink_fold_t), keep);
   for (size_t i = 0; i < desc.num_folds; i++) {
     fold_buf[i].mode = (nk_charset_mode_t)u32_of(RARRAY_AREF(folds, (long)(3 * i)));
-    fold_buf[i].case_fold.mode = (nk_case_fold_mode_t)u32_of(RARRAY_AREF(folds, (long)(3 * i + 1)));
+    fold_buf[i].case_fold.kind = (nk_case_fold_kind_t)u32_of(RARRAY_AREF(folds, (long)(3 * i + 1)));
     fold_buf[i].case_fold.locale = (nk_case_fold_locale_t)u32_of(RARRAY_AREF(folds, (long)(3 * i + 2)));
   }
   desc.folds = fold_buf;
@@ -461,7 +461,7 @@ VALUE naraku_internal_program_desc_new(const ink_program_desc_t* desc) {
   VALUE folds = rb_ary_new_capa((long)(3 * desc->num_folds));
   for (size_t i = 0; i < desc->num_folds; i++) {
     rb_ary_push(folds, INT2NUM(desc->folds[i].mode));
-    rb_ary_push(folds, INT2NUM(desc->folds[i].case_fold.mode));
+    rb_ary_push(folds, INT2NUM(desc->folds[i].case_fold.kind));
     rb_ary_push(folds, INT2NUM(desc->folds[i].case_fold.locale));
   }
   VALUE sets = rb_ary_new_capa((long)desc->num_sets);

@@ -55,9 +55,12 @@ class TranslatedCompilerTest < Minitest::Test
   # The kinds of the operations of two sets or more.
   KINDS = %i[union intersection difference symmetric_difference].freeze
   # Each case folding with each charset.
-  CASE_FOLD_KEYS = Naraku::CaseFold::MODES.keys.product(Naraku::CaseFold::LOCALES.keys, Naraku::Encoding::MODES.keys)
-                                          .map { |mode, locale, charset| [Naraku::CaseFold.new(mode:, locale:), charset] }
-                                          .freeze
+  CASE_FOLD_KINDS = %i[full simple].freeze
+  CASE_FOLD_LOCALES = %i[none turkic lithuanian ascii].freeze
+  CHARSET_MODES = %i[compat consistent].freeze
+  CASE_FOLD_KEYS = CASE_FOLD_KINDS.product(CASE_FOLD_LOCALES, CHARSET_MODES)
+                                  .map { |kind, locale, charset| [Naraku::CaseFold.new(kind:, locale:), charset] }
+                                  .freeze
   # The names that `Names` looks up, by its methods: of properties, of
   # characters and of named character sequences, unknown, out of ASCII (by
   # their codes), invalid, too long, and empty.
@@ -956,7 +959,7 @@ class TranslatedCompilerTest < Minitest::Test
   def test_case_folds_of_the_encodings
     encodings = Naraku::Encoding.constants.map { Naraku::Encoding.const_get(it) }.grep(Naraku::Encoding)
     refute_empty encodings
-    keys = CASE_FOLD_KEYS.map { |case_fold, charset| [case_fold.to_ext, Naraku::Encoding::MODES.fetch(charset)] }
+    keys = CASE_FOLD_KEYS.map { |case_fold, charset| [case_fold.to_ext, Naraku::Encoding.charset_mode_value(charset)] }
     encodings.each do |enc|
       folds = CaseFolds.new(enc)
       queries = folding_queries(enc)
@@ -980,7 +983,7 @@ class TranslatedCompilerTest < Minitest::Test
       names = Names.new(enc)
       NAME_QUERIES.each do |method, written|
         name = encoded_name(enc, written) or next
-        Naraku::Encoding::MODES.each_key do |mode|
+        CHARSET_MODES.each do |mode|
           # The span of the name in `\p{name}` or `\N{name}`.
           span = [5 + (3 * unit), name.bytesize]
           if method == :prop
@@ -1018,7 +1021,7 @@ class TranslatedCompilerTest < Minitest::Test
         e
       end
     c_query = query.dup
-    c_query[3] = Naraku::Encoding::MODES.fetch(query[3])
+    c_query[3] = Naraku::Encoding.charset_mode_value(query[3])
     message = [enc.name, method, *query].inspect
     if ruby.is_a?(Naraku::Compiler::PatternError)
       error = assert_raises(Naraku::Compiler::PatternError, message) { C.public_send(:"names_#{method}", enc, c_query) }
@@ -1232,8 +1235,8 @@ class TranslatedCompilerTest < Minitest::Test
 
   # Random options of the parser for the random classes.
   def random_class_options(random)
-    mode, locale = Naraku::CaseFold::MODES.keys.product(Naraku::CaseFold::LOCALES.keys).sample(random:)
-    { is_ignore_case: random.rand(2).zero?, case_fold: Naraku::CaseFold.new(mode:, locale:),
+    kind, locale = CASE_FOLD_KINDS.product(CASE_FOLD_LOCALES).sample(random:)
+    { ignore_case: random.rand(2).zero?, case_fold: Naraku::CaseFold.new(kind:, locale:),
       class_sets: random.rand(3).zero?, string_escapes: random.rand(3) != 0, character_names: random.rand(4) != 0,
       unicode_consistent: random.rand(2).zero?, char_type_is_ascii_only: random.rand(2).zero?,
       posix_char_class_is_ascii_only: random.rand(2).zero? }

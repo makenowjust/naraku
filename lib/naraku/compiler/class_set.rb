@@ -343,7 +343,7 @@ module Naraku
           @mode = node.charset_mode
           @case_fold = node.case_fold
           @string_escapes = node.string_escapes
-          @ignore_case = node.is_ignore_case
+          @ignore_case = node.ignore_case
           @nodes = []
           @keys = []
           @key_indices = {}
@@ -481,7 +481,7 @@ module Naraku
         #
         #: () -> void
         def add_multi_folds
-          return unless @ignore_case && @case_fold.mode != :simple
+          return unless @ignore_case && @case_fold.kind != :simple
 
           @folds.multi_folds(@case_fold, @mode).each_value { key_index(it) }
         end

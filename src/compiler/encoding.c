@@ -30,12 +30,12 @@ codes_array(ink_compiler_t* compiler, const uint32_t* codes, size_t len, ink_u32
   return NK_SUCCESS;
 }
 
-nk_case_fold_t ink_case_fold_from_ext_values(uint32_t mode, uint32_t locale) {
-  return (nk_case_fold_t){.mode = (nk_case_fold_mode_t)mode, .locale = (nk_case_fold_locale_t)locale};
+nk_case_fold_t ink_case_fold_from_ext_values(uint32_t kind, uint32_t locale) {
+  return (nk_case_fold_t){.kind = (nk_case_fold_kind_t)kind, .locale = (nk_case_fold_locale_t)locale};
 }
 
 ink_case_fold_ext_t ink_case_fold_to_ext_values(nk_case_fold_t self) {
-  return (ink_case_fold_ext_t){.mode = (uint32_t)self.mode, .locale = (uint32_t)self.locale};
+  return (ink_case_fold_ext_t){.kind = (uint32_t)self.kind, .locale = (uint32_t)self.locale};
 }
 
 nk_charset_mode_t ink_encoding_charset_mode(uint32_t value) {

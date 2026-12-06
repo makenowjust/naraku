@@ -273,7 +273,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   for (size_t i = 0; i < 2; i++) {
     uint8_t b = fuzz_byte(&in);
     folds[i].mode = (nk_charset_mode_t)(b & 1);
-    folds[i].case_fold.mode = (nk_case_fold_mode_t)((b >> 1) & 1);
+    folds[i].case_fold.kind = (nk_case_fold_kind_t)((b >> 1) & 1);
     folds[i].case_fold.locale = (nk_case_fold_locale_t)((b >> 2) & 7);
   }
 

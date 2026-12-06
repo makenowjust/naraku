@@ -52,7 +52,7 @@ module Naraku
         :expr, #: usize
         # How a node that reads characters reads them: under `i`, by a case
         # folding, in the charset of a mode.
-        :is_ignore_case, #: bool
+        :ignore_case, #: bool
         :case_fold, #: CaseFold
         :charset_mode, #: charset_mode
         # Whether a class or a property is under `(*string_escapes)`.

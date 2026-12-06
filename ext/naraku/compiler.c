@@ -672,7 +672,7 @@ static void tree_from_ruby(ink_compiler_t* compiler, VALUE tree_obj, ink_tree_t*
       .upper_bound = NIL_P(member(node, "upper_bound")) ? UINT64_MAX : code_from_ruby(member(node, "upper_bound")),
       .assertion_type = assertion_type_from_ruby(member(node, "assertion_type")),
       .expr = size_from_ruby(member(node, "expr")),
-      .is_ignore_case = RTEST(member(node, "is_ignore_case")),
+      .ignore_case = RTEST(member(node, "ignore_case")),
       .case_fold = naraku_c_case_fold_get(member(member(node, "case_fold"), "to_ext")),
       .charset_mode = charset_mode_from_symbol(member(node, "charset_mode")),
       .string_escapes = RTEST(member(node, "string_escapes")),
@@ -732,7 +732,7 @@ static VALUE tree_to_ruby(const ink_tree_t* tree) {
       optional_code_to_ruby(node->upper_bound),
       name_symbol(assertion_type_names, NAMES_LEN(assertion_type_names), (int)node->assertion_type),
       SIZET2NUM(node->expr),
-      NK_RBOOL(node->is_ignore_case),
+      NK_RBOOL(node->ignore_case),
       naraku_c_case_fold_new(node->case_fold),
       name_symbol(charset_mode_names, NAMES_LEN(charset_mode_names), (int)node->charset_mode),
       NK_RBOOL(node->string_escapes),
@@ -1448,7 +1448,7 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_ir_t* ir) {
   VALUE folds = rb_ary_new_capa((long)ir->folds->len);
   for (size_t i = 0; i < ir->folds->len; i++) {
     const ink_ir_fold_t* fold = &ir->folds->items[i];
-    VALUE values[] = {UINT2NUM(fold->charset_mode), UINT2NUM(fold->mode), UINT2NUM(fold->locale)};
+    VALUE values[] = {UINT2NUM(fold->charset_mode), UINT2NUM(fold->kind), UINT2NUM(fold->locale)};
     rb_ary_push(folds, rb_ary_new_from_values(3, values));
   }
   VALUE sets = rb_ary_new_capa((long)ir->sets->len);
@@ -1575,7 +1575,7 @@ static VALUE replay_ir(ink_compiler_t* compiler, VALUE calls, ink_ir_t* out_ir) 
       Check_Type(a, T_ARRAY);
       ink_ir_fold_t fold = {
         .charset_mode = code_from_ruby(rb_ary_entry(a, 0)),
-        .mode = code_from_ruby(rb_ary_entry(a, 1)),
+        .kind = code_from_ruby(rb_ary_entry(a, 1)),
         .locale = code_from_ruby(rb_ary_entry(a, 2)),
       };
       check(compiler, ink_ir_fold(compiler, &ir, fold, &index));

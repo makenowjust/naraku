@@ -120,7 +120,7 @@ static void test_case_folds(const void* arg) {
     return;
   }
   nk_case_fold_t full = nk_case_fold_default();
-  nk_case_fold_t simple = {.mode = NK_CASE_FOLD_MODE_SIMPLE, .locale = NK_CASE_FOLD_LOCALE_NONE};
+  nk_case_fold_t simple = {.kind = NK_CASE_FOLD_SIMPLE, .locale = NK_CASE_FOLD_LOCALE_NONE};
 
   // `ß` folds to `ss` by the full case folding, and to itself by the simple.
   ink_u32_to_u32_array_map_t* multi_folds = NULL;
@@ -165,7 +165,7 @@ static void test_case_folds(const void* arg) {
 
   // An invalid case folding is an error of the encoding.
   ink_u32_array_array_t* classes = NULL;
-  nk_case_fold_t invalid = {.mode = NK_CASE_FOLD_MODE_FULL, .locale = (nk_case_fold_locale_t)99};
+  nk_case_fold_t invalid = {.kind = NK_CASE_FOLD_FULL, .locale = (nk_case_fold_locale_t)99};
   nk_error_t err = ink_case_folds_classes(&compiler, &folds, invalid, NK_CHARSET_COMPAT, &classes);
   CHECK_EQ(err, NK_ERR_INVALID_CASE_FOLD, "the classes of an invalid case folding");
   ink_compiler_free(&compiler);

@@ -421,7 +421,7 @@ static nk_error_t node_of(
     .type = node->base.type,
     .upper_bound = UINT64_MAX,
     .assertion_type = NK_ASSERTION_TYPE_BEGIN_OF_LINE,
-    .case_fold = {.mode = NK_CASE_FOLD_MODE_FULL, .locale = NK_CASE_FOLD_LOCALE_NONE},
+    .case_fold = {.kind = NK_CASE_FOLD_FULL, .locale = NK_CASE_FOLD_LOCALE_NONE},
     .charset_mode = NK_CHARSET_COMPAT,
     .quantifier_type = NK_QUANTIFIER_TYPE_GREEDY,
     .span_offset = node->base.span_offset,
@@ -511,7 +511,7 @@ static nk_error_t node_of(
     return err;
   }
   if (settings != NULL) {
-    item.is_ignore_case = settings->is_ignore_case;
+    item.ignore_case = settings->ignore_case;
     item.case_fold = settings->case_fold;
     item.charset_mode = settings->charset_mode;
   }
