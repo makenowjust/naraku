@@ -24,8 +24,6 @@ have instances in them after the structs). Their C is
   the items of any size, with a function and a context, and the hash tables of
   the Hashes and the Sets (`ink_compiler_table_find`,
   `ink_compiler_table_add`);
-- `src/compiler/encoding.c` (written by hand): the functions of the prelude on
-  the encoding (see [The prelude](#the-prelude));
 - `include/naraku/internal/assertions.h` (written by hand): `INK_ASSERT` (see
   [Integers](#integers));
 - `include/naraku/internal/compile.h`, `src/compiler/tree_of.c` and
@@ -40,8 +38,8 @@ the flow in C (through the extension, on the tree of the parser of C) or in
 Ruby (`implementation: :c`, the default, or `:ruby`), which make the same
 programs and raise the same errors.
 
-After a change to a translated file or to Kikyo, `rake generate`
-writes the C again, and `rake lint:generated` checks that it is up to date.
+After a change to a translated file, to Kikyo or to a header of the C API
+(`include/naraku`), `rake generate` writes the C again, and `rake lint:generated` checks that it is up to date.
 `LINE_DIRECTIVES=1 rake generate` writes the sources with `#line` directives
 back to the Ruby, for a debugger, and `rake generate` writes them again
 without (the files of the repository have none).
@@ -57,12 +55,12 @@ The files of Kikyo are in `kikyo/lib/kikyo`:
 | File | What it does |
 |------|--------------|
 | `declarations.rb` | Reads the modules, the classes, the constants, the Structs, the methods and their annotations (`Program`). |
-| `checker.rb`, `expressions.rb`, `operators.rb`, `narrowings.rb`, `library_blocks.rb`, `multiple_assignments.rb`, `exception_classes.rb`, `stages.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
+| `headers.rb`, `c_api.rb` | Read the declarations of the headers with clang (`Headers`), and make the namespaces `Naraku::C` and `Naraku::Internal` of them, with the types and the calls of their functions (`CApi`; see [The C API](#the-c-api)). |
+| `checker.rb`, `expressions.rb`, `operators.rb`, `narrowings.rb`, `library_blocks.rb`, `multiple_assignments.rb`, `exception_classes.rb`, `stages.rb`, `c_api_checks.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
 | `call_graph.rb` | Marks the methods that may fail and those that use `self`, and rejects a recursion. |
 | `ir.rb`, `types.rb` | The typed representation, and the types with their C. |
-| `c_header.rb`, `c_constants.rb`, `c_tables.rb`, `c_copies.rb`, `c_bits.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_optionals.rb`, `c_blocks.rb`, `c_calls.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`): a call that does not fit its line with its arguments one per line, a chain of `&&` or `\|\|` with its operands broken after the operators, aligned with the first, and a condition of `if` or `while` that does not fit on the lines between `if (` and `) {`. |
+| `c_header.rb`, `c_constants.rb`, `c_tables.rb`, `c_copies.rb`, `c_bits.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_optionals.rb`, `c_blocks.rb`, `c_calls.rb`, `c_api_calls.rb`, `c_api_arrays.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`): a call that does not fit its line with its arguments one per line, a chain of `&&` or `\|\|` with its operands broken after the operators, aligned with the first, and a condition of `if` or `while` that does not fit on the lines between `if (` and `) {`. |
 | `ruby_checks.rb` | The checks in Ruby of the values that the C asserts, and of what it takes for granted, for the tests. |
-| `prelude.rbs` | The types of the integers of C, and the types and the functions of C that the translated methods use. |
 
 The tests are `kikyo/test/kikyo_test.rb` (the C of the constructions, and the
 errors) and `kikyo/test/translated_test.rb` (the C against the Ruby, through
@@ -99,7 +97,6 @@ is found from the modules in it, as a constant.
 | `u8`, `u16`, `u32`, `u64`, `i32`, `i64` | Integer | `uint8_t`, ..., `int64_t` |
 | `usize` | Integer | `size_t` (its values taken as those of 64 bits) |
 | `bool` | `true`, `false` | `bool` |
-| `error_code` | `ErrorCode::NAME` | `nk_error_t` (`NK_ERR_NAME`) |
 | `String` | String (its bytes) | a pointer to the array of its bytes, `Array[u8]` (`ink_u8_array_t*`) |
 | an enum | Symbol | an enum (`INK_CLASS_SET_KIND_RANGES`) |
 | a tuple | Array of its fields | a struct, by value (`ink_code_range_t`) |
@@ -110,8 +107,7 @@ is found from the modules in it, as a constant.
 | `Array[T]` | Array | a pointer to `{T* items; size_t len; size_t cap;}` in the arena (`ink_u32_array_t*`) |
 | `Hash[K, V]`, `Set[T]` | Hash, Set | a pointer to their entries and their hash table in the arena (`ink_u32_to_u32_array_map_t*`, `ink_u32_set_t*`; see [Hashes and Sets](#hashes-and-sets)) |
 | a class | its instance | a struct of its instance variables, which `self` points to (`ink_class_set_t`) |
-| a type of the prelude | its value | the type of C (`nk_case_fold_t`, `const nk_encoding_t*`; see [The prelude](#the-prelude)) |
-| (`e` of `rescue Naraku::Error => e`) | `Naraku::Error` | its code, `nk_error_t` (see [Naraku::Error](#narakuerror)) |
+| a type of the C API (`C::case_fold_t`, `C::error_t`, `Internal::nfa_op_t`), a class of it (`C::Encoding`) | Integer (an enum), Hash (a struct), its object | the type of C (`nk_case_fold_t`, `nk_error_t`, `const nk_encoding_t*`; see [The C API](#the-c-api)) |
 | an exception class (`class Unsupported < StandardError; end`) | its exception | an error code of the compiler, `INK_AUTOMATON_UNSUPPORTED` (see [Exception classes](#exception-classes)) |
 
 An Array, a Hash and a Set are shared as Ruby shares them: two variables of
@@ -121,7 +117,7 @@ other translated methods read and call.
 
 A String is a name written in a pattern, as its bytes in the encoding of the
 pattern: the translated methods read its `bytesize` and pass it to the
-functions of the prelude, which take it as an `Array[u8]`.
+functions of the C API, which take its bytes.
 
 A constant String (`COMMON = ' etaoin' #: String`) is a macro of the call of
 a static inline function of the header, which gives its bytes in a static
@@ -145,9 +141,10 @@ The names of C begin with `ink_` and the names of the modules below
   `ink_u32_array_push`, and so on (`Array[usize?]` is
   `ink_usize_optional_array_t`); `Hash[u32, Array[u32]]` is
   `ink_u32_to_u32_array_map_t`, and `Set[u32]` is `ink_u32_set_t`;
-- the classes of the prelude take the names below `Naraku`:
-  `Naraku::Encoding#fold` is `ink_encoding_fold`, and its type `prop_name`
-  is `ink_encoding_prop_name_t`;
+- the names of the C API are those of its headers (`C.encoding_fold` is
+  `nk_encoding_fold`, `C::MAX_FOLD_LEN` is `NK_MAX_FOLD_LEN`), and the arrays
+  of its types take their names without `nk_`, `ink_` and `_t`
+  (`Array[C::unfold_item_t]` is `ink_unfold_item_array_t`);
 - a local keeps its name (a keyword of C, or `compiler`, `self`, `err`,
   `out_result`, takes `_` after it), and so does a temporary of C named
   after the method whose value it keeps (`goto_` of `goto(block, ctx)`);
@@ -186,12 +183,13 @@ A method that cannot fail returns its value. An instance method takes `self`
 after the compiler if it uses its instance variables (also through the methods
 it calls).
 
-`raise PatternError.new(ErrorCode::NAME, offset, length)` is
+`raise PatternError.new(C::ERR_NAME, offset, length)` is
 `return ink_compiler_error(compiler, NK_ERR_NAME, offset, length);`, which
-keeps the span in the compiler; `raise Unsupported` of an exception class of
-the translated files returns its code (see [Exception
-classes](#exception-classes)); any other `raise` is a bug of Naraku, and
-returns `NK_ERR_INTERNAL_ERROR`.
+keeps the span in the compiler; `raise FunctionError.new(err)` returns the
+error code that a function of the C API returned (`return err;`); `raise
+Unsupported` of an exception class of the translated files returns its code
+(see [Exception classes](#exception-classes)); any other `raise` is a bug of
+Naraku, and returns `NK_ERR_INTERNAL_ERROR`.
 
 The arrays are allocated from the arena of the compiler
 (`ink_compiler_init(compiler, size_limit)`): its limit is checked
@@ -257,7 +255,7 @@ calls, as the functions of the keys of the Hashes and the Sets:
 - a tuple, a Struct, a union or a `T?` is copied as a value, with the copies
   of the objects in its fields (in the fields of its class, for a union);
 - a value without objects of the arena (an integer, an enum, a struct of the
-  prelude, a pointer of the prelude such as the encoding) is copied as it is.
+  C API, an object of the C API such as the encoding) is copied as it is.
 
 As the caller frees its arena with the stage, Kikyo checks that
 
@@ -266,60 +264,13 @@ As the caller frees its arena with the stage, Kikyo checks that
 - after the stage, the caller reads no variable of a type with objects of the
   arena that it had before it (its parameters and its locals, those that it
   gives to the stage among them), but the local of the result: integers,
-  enums and the structs of the prelude are read as they are;
+  enums and the structs of the C API are read as they are;
 - the caller is a method of a module or a singleton method (an instance is in
   the arena of the caller of the method), and no translated method calls it
   (the C does, as `ink_program_of` calls `Pipeline.compile`, and takes the
   arena of its result);
 - the result of a stage has no type that has itself in it (through the
   instance variables of a class), whose copy would be a recursion.
-
-### Naraku::Error
-
-A function of the prelude declared `%a{raises: CODE...}` raises
-`Naraku::Error` in Ruby, with its code (`Naraku::Error#code`), where its
-C returns one of the codes `CODE...` (the names of `Naraku::ErrorCode`). It may
-fail, and the method that calls it rescues it:
-
-```ruby
-def prop(name, name_offset, name_length, mode, class_sets, string_escapes)
-  @enc.lookup_prop_name(name, mode:, class_sets:, string_escapes:)
-rescue Naraku::Error => e
-  raise PatternError.new(e.code, name_offset, name_length)
-end
-```
-
-The method ends with `rescue Naraku::Error` (or `=> e`), without `else` and
-`ensure`, and calls the function once, as a statement of its body: `x = call`,
-`x, y = call` (a tuple), or the value of the method. The C is a `switch` on the
-error of the call, whose arm of the codes runs the statements after `rescue`
-(the handler), with `e` the code (`e.code` is `e`):
-
-```c
-err = ink_encoding_lookup_prop_name(compiler, self->enc, name, mode, class_sets, string_escapes, out_result);
-switch (err) {
-  case NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN:
-  case NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN:
-  case NK_ERR_CLASS_SETS_REQUIRED:
-  case NK_ERR_STRING_ESCAPES_REQUIRED:
-  {
-    nk_error_t e = err;
-    return ink_compiler_error(compiler, e, name_offset, name_length);
-  }
-  default:
-    break;
-}
-return err;
-```
-
-Another error of the call (of the arena) is returned as it is, and the body
-goes on after the call when it has none. A handler that does not end the
-method (by `return` or `raise`) returns from it, without a value.
-
-The Ruby rescues a `Naraku::Error` raised anywhere in the body, and the C only
-the codes of the call: the body calls nothing else that raises it in Ruby (the
-functions of the prelude raise no other error for the values that the
-compiler gives them).
 
 ### Exception classes
 
@@ -465,7 +416,7 @@ Array, as a tuple is.
 
 A Hash and a Set of the translated methods are of keys that C compares by
 their contents, as Ruby does: integers, enums, bools, Strings (by their
-bytes), tuples and Structs of them, the structs of the prelude, and Arrays of
+bytes), tuples and Structs of them, the structs of the C API, and Arrays of
 them (a key of another type is an error at the line of its type). Their C
 keeps the entries in an array, in
 the order in which they were added, as Ruby iterates them, and a hash table of
@@ -497,50 +448,87 @@ if (index < map->len) {
 (`ink_u32_array_equal`), and so does `a.uniq` (`ink_u32_array_uniq`, of a
 new array and a hash table of its items).
 
-## The prelude
+## The C API
 
-`prelude.rbs` declares, besides the types of the integers, the types and the
-functions of C (written by hand) that the translated methods use as Ruby has
-them, in `module Naraku`:
+The translated methods call the C API as the extension defines it in Ruby:
+`Naraku::C.NAME` calls `nk_NAME`, and `Naraku::C::NAME` is the macro or the
+enumerator `NK_NAME`; `Naraku::Internal` is the same for `ink_NAME` and
+`INK_NAME` (the rule is the comment of `Init_naraku` in `ext/naraku/naraku.c`).
+Kikyo reads their declarations from the headers, what
+`include/naraku/internal/compiler_runtime.h` includes, with clang
+(`Kikyo::Headers`): the functions, the structs, the enums and the typedefs
+from the syntax tree that clang dumps (`-Xclang -ast-dump=json`), and the
+macros, whose values clang evaluates (as enumerators of their own) for those
+that the translated files write. Nothing of the C API is declared again in
+Kikyo, and the C of the calls is checked by the compiler of C against the
+headers. `CLANG` is the command of clang (`clang` by default).
 
-| RBS | C |
-|-----|---|
-| `%a{c: nk_charset_mode_t} %a{prefix: NK_CHARSET} type charset_mode = :compat \| :consistent` | an enum of C (`:compat` is `NK_CHARSET_COMPAT`) |
-| `%a{c: nk_node_type_t} %a{prefix: NK_NODE_TYPE} type node_type = :literal \| ...` | the types of the nodes of the parser (`:literal` is `NK_NODE_TYPE_LITERAL`), and so the types of the assertions (`assertion_type`), of the expressions of the classes (`class_expr_type`), the character types (`char_type`) and the POSIX brackets (`posix_class`) |
-| `%a{c: nk_case_fold_t} class CaseFold` with `attr_reader kind: kind` | a struct of C of the attributes (a Data of Ruby), by value |
-| `%a{c: nk_scheme_t} %a{prefix: NK_SCHEME} type scheme = :single_byte \| ...` | the schemes of the encodings (`@enc.scheme == :utf_8` is `ink_encoding_scheme(self->enc) == NK_SCHEME_UTF_8`) |
-| `def self.from_ext_values: (u32 kind, u32 locale) -> CaseFold` (a singleton method) | `nk_case_fold_t ink_case_fold_from_ext_values(uint32_t kind, uint32_t locale)`, without `self` |
-| `def to_ext_values: () -> ext` (a method of a struct of the prelude) | `ink_case_fold_ext_t ink_case_fold_to_ext_values(nk_case_fold_t self)`, on the value |
-| `%a{c: const nk_encoding_t*} class Encoding` | a pointer of C, which the translated methods only pass on |
-| `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it); the properties of the character types and of the POSIX brackets (`%a{c: NK_CHAR_PROP_ALPHA} CHAR_PROP_ALPHA: 1`, ...) too, which the extension defines in Ruby, and the kinds, the flags and `PREFILTER_NO_BOUND` of the prefilters of `Naraku::Program` (`%a{c: const ink_program_t*} class Program`, `%a{c: INK_PREFILTER_HEAD} PREFILTER_HEAD: 1`, ...) and the size of a state of its NFA (`%a{c: sizeof(ink_nfa_state_t)} NFA_STATE_SIZE: 16`) |
-| `%a{fallible} def fold: (u32 code, case_fold: CaseFold, mode: charset_mode) -> Array[u32]` | `nk_error_t ink_encoding_fold(ink_compiler_t* compiler, const nk_encoding_t* self, uint32_t code, nk_case_fold_t case_fold, nk_charset_mode_t mode, ink_u32_array_t** out_result)` |
-| `%a{c: nk_char_t} class Char` (in `Encoding`) with `attr_reader status: char_status`, ... | a struct of C of the attributes (`Naraku::Encoding::Char`), by value, as `CaseFold`; so is `UnfoldItem` (`nk_unfold_item_t`) |
-| `%a{c: const ink_encoding_fold_class_t*} class FoldClass` (in `Encoding`) with `def folded: () -> Array[u32]`, ... | a pointer of C to a struct of src/compiler/encoding.c in the arena (`Naraku::Encoding::FoldClass`), whose methods are its functions (`ink_encoding_fold_class_folded(self)`); so is `EncodeResult` |
-| `%a{fallible} def encode_with_status: (u32 code) -> EncodeResult` | `nk_error_t ink_encoding_encode_with_status(..., uint32_t code, const ink_encoding_encode_result_t** out_result)`: the status and the bytes of `nk_scheme_encode` (none where the code is not encoded, in Ruby too) |
-| `def next_char: (String bytes, usize offset) -> Char` | `nk_char_t ink_encoding_next_char(const nk_encoding_t* self, ink_u8_array_t* bytes, size_t offset)`: the character of `nk_scheme_next` at the byte `offset` (before the end of the bytes) |
-| `%a{fallible} def prop_ranges: (u32 prop, mode: charset_mode) -> Array[Compiler::code_range]` | `nk_error_t ink_encoding_prop_ranges(..., uint32_t prop, nk_charset_mode_t mode, ink_code_range_array_t** out_result)`: the ranges of `nk_encoding_prop_ranges_cached` in a cache of the call (as the extension gives them to the Ruby), copied to the arena (a type of the compiler in the prelude, whose types are resolved after all the files are read) |
-| `%a{fallible} def string_prop_strings: (u32 prop, mode: charset_mode) -> Array[Array[u32]]` | `nk_error_t ink_encoding_string_prop_strings(..., uint32_t prop, nk_charset_mode_t mode, ink_u32_array_array_t** out_result)`: the strings of `nk_encoding_string_prop_strings_cached` in a cache of the call, copied to the arena |
-| `%a{raises: INVALID_CHAR_PROP_NAME_IN_PATTERN ...} def lookup_prop_name: (String name, mode: charset_mode, class_sets: bool, string_escapes: bool) -> prop_name` | `nk_error_t ink_encoding_lookup_prop_name(..., ink_u8_array_t* name, nk_charset_mode_t mode, bool class_sets, bool string_escapes, ink_encoding_prop_name_t* out_result)`, which returns the codes as its errors (see [Naraku::Error](#narakuerror)) |
+In a translated file (below `Naraku`), `C` and `Internal` are these
+namespaces:
 
-A method of a class of the prelude is a function of C that takes the value of
-the class as `self`, its positional parameters and then its keywords. Its
-parameters are required (an optional parameter of the Ruby that the
-translated methods do not give is not declared: `encode_with_status(code, cap
-= MAX_CHAR_LEN)` is `encode_with_status: (u32 code)`), and a call gives the
-keywords in the order of the declaration (that of the parameters of C):
-`@enc.fold(code, case_fold:, mode:)` is
-`ink_encoding_fold(compiler, self->enc, code, case_fold, mode, &result)`. It
-may fail if it is `%a{fallible}` or `%a{raises: ...}`. The type aliases of a class (`%a{fields:
-...}` tuples) are types of Kikyo (`ink_encoding_prop_name_t`).
-`case_fold.with(kind: :simple)` of a struct of the prelude is a copy with the
-fields given: `(nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale =
-case_fold.locale}`.
+| Ruby | C |
+|------|---|
+| `C::MAX_FOLD_LEN`, `C::NODE_TYPE_LITERAL`, `C::ERR_INTERNAL_ERROR`, `Internal::NFA_STATE_SIZE` | the macro or the enumerator (`NK_MAX_FOLD_LEN`): an enumerator is of the type of its enum, and a macro of the narrowest integer of its value |
+| `C::case_fold_t`, `C::error_t`, `Internal::nfa_op_t` (in a type) | the typedef `nk_case_fold_t`, ... |
+| `C::Encoding`, `C::PropCache` (in a type) | an object of the C API, a pointer to `nk_encoding_t` (`const nk_encoding_t*` when every parameter of the headers that points to it is `const`), `nk_prop_cache_t*` |
+| `C::range` (in a type) | a range of `nk_ranges_t`, a Range of Ruby (`ink_range_t`, of `first` and `last`) |
+| `C.encoding_fold(enc, mode, case_fold, code)` | a call of `nk_encoding_fold` (below) |
+| `C.encoding_t(enc)` | the struct that an object points to (`*enc`; `C.encoding_t(enc)[:scheme]` is `enc->scheme`) |
 
-The functions of `Naraku::Encoding` are in `src/compiler/encoding.c`; they
-give the values that the methods of the Ruby (`lib/naraku/encoding.rb`) give.
-The lookups of the names of `\p{...}` and `\N{...}` (`lookup_prop_name`,
-`lookup_char_name`) are those of the parser (`include/naraku/internal/syntax.h`),
-which the Ruby calls through the extension.
+The types of C are those of Kikyo:
+
+- `uint8_t`, ..., `int64_t`, `size_t` and `bool` are `u8`, ..., `i64`,
+  `usize` and `bool`, and a typedef of one is it (`C::char_prop_t` is `u32`);
+- an enum is an integer of its enumerators (`C::case_fold_kind_t`), from the
+  least to the largest, or from 0 to all of them when each is a bit of its
+  own (the flags `Internal::prefilter_flag_t`); a `case` on all its
+  enumerators has them all (as a `case` on the symbols of an enum);
+- a struct is a Hash of all its fields, by value: `h[:kind]` reads a field
+  (a fixed array of a field, `uint32_t string[5]`, is a new Array of all its
+  elements), `h.merge(kind: k)` is another with the fields given, and a Hash
+  literal of all the fields (in any order) is one where a struct goes. A
+  field of a type that Kikyo does not translate (a pointer) is not read;
+- a pointer to a struct that the headers do not define, or that a function
+  takes as not `const`, is an object (`C::PropCache`); one that may be
+  `NULL` (a returned pointer) is `T?`, `nil` for `NULL`;
+- `nk_ranges_t` is `Array[C::range]`, and `nk_strings_t` is
+  `Array[Array[u32]]`.
+
+A call gives the arguments in the order of the parameters, without the
+outputs (`out_*`):
+
+- a `const T*` without a length (a struct) is a Hash, or the object that
+  points to it; a `const uint8_t*` and its length, or two pointers (the bytes
+  and their end), and a `const nk_pbuf_t*` are a String: its bytes, or a view
+  of them (`(nk_pbuf_t){.type = NK_PBUF_VIEW, ...}`). `s.byteslice(start,
+  length)` as such an argument is a view of the bytes from `start`, not a
+  copy, and `start` and `length` are asserted to be in the String (as Ruby
+  checks them, below). Another `const T*` and its length are an Array;
+- a `size_t cap` right after an output is its capacity, an argument.
+
+Its results are the returned value (but `void`) and then the outputs: a call
+of one result is a value, and one of more is assigned to locals, `err, prop =
+Internal.lookup_prop_name(enc, mode, class_sets, string_escapes, name)` (`_`
+for a result that is not kept), each in C directly. An output is a variable
+of the call:
+
+- an output of a capacity is an Array (a String, of bytes) of it in the
+  arena, which has as many elements as the total, if not more: the returned
+  `size_t`, or the `written` of the returned struct (`nk_scheme_encode`);
+- the outputs of `nk_encoding_fold` (`out_codes`, at most
+  `NK_MAX_FOLD_LEN`) and of `nk_encoding_unfold` and
+  `nk_encoding_unfold_exact` (`out_items`, at most `NK_MAX_UNFOLD_ITEMS`)
+  have no capacity: they are arrays of C of the most elements, copied into an
+  Array of the number that the function returns, which is not a result (the
+  table of these functions is in `CApi::Mapping::FIXED_OUTPUTS`);
+- `nk_ranges_t` and `nk_strings_t` are converted into their Arrays; another
+  output is a value of C.
+
+The outputs of a function that returns `nk_error_t` are read only for
+`NK_SUCCESS` (in Ruby they are `nil` for another code, which the methods do
+not read). A call that makes an Array may fail, as a method that makes one.
+`raise FunctionError.new(err)` returns the error code `err` (`C::error_t`),
+which the function of the method returns as its error.
 
 ## Integers
 
@@ -603,7 +591,8 @@ and abort Ruby, in its releases.
 and takes for granted, at the same lines: the values of the operations and the
 conversions above are in their types, an index is in its array (Ruby gives
 `nil`, or extends the array, where C reads or writes out of it), and an array
-of `first` or `last` is not empty. A check that fails raises
+of `first` or `last` is not empty, and the bytes of a String given to a
+function of the C API (`s.byteslice(start, length)`) are in it. A check that fails raises
 `Kikyo::RubyChecks::CheckError`. The tests of the translated methods
 (`TranslatedCompilerTest`) run in it, so that the Ruby of the random inputs
 and of the patterns of the specification is checked; the other tests run the
@@ -639,7 +628,8 @@ takes no block.
 | `s << v`, `s.add(v)`, `s.merge(a)` (a Set) | `ink_T_set_add`, of each element of `a` for `merge` |
 | `a.sort_by! { \|x\| key }`, `a.sort_by!(&:name)` | `ink_T_array_sort` (`ink_compiler_sort`), with the function of the block (below) |
 | `raise PatternError.new(code, offset, length)` | `return ink_compiler_error(...)` |
-| `rescue Naraku::Error => e` at the end of a method | a `switch` on the error of the call that raises it (see [Naraku::Error](#narakuerror)) |
+| `raise FunctionError.new(err)` | `return err;` |
+| `a, b = C.f(...)` (the results of a call of the C API; `_` for one that is not kept) | the call, with the locals as its outputs (see [The C API](#the-c-api)) |
 | `raise Unsupported`, `raise Unsupported, 'message'` (an exception class) | `return INK_AUTOMATON_UNSUPPORTED;` (see [Exception classes](#exception-classes)) |
 | `rescue Unsupported` (exception classes) at the end of a method | a function of the statements before `rescue`, and an `if` on its error for each clause |
 | a call of a translated method | the call, with its error returned if it may fail (and its value, if it gives one that is not used, in a temporary) |
@@ -652,7 +642,7 @@ takes no block.
 | `true`, `false`, `:symbol` (of the enum of its place), `nil` (of a `T?`) | `true`, `false`, the constant of the enum, `nil` of the type (above) |
 | `x.nil?`, `x` as a condition (a `T?`), `x.is_a?(Goto)` (a union) | `x == SIZE_MAX`, `x != SIZE_MAX`, `x.tag == INK_IR_TERM_GOTO`, ... |
 | `term.block` (a union narrowed to `Goto`) | `term.as.goto_.block` |
-| `CONST`, `Mod::CONST`, `ErrorCode::NAME` | the macro, `NK_ERR_NAME` |
+| `CONST`, `Mod::CONST`, `C::NAME` | the macro, `NK_NAME` |
 | `+ - * / %`, `< <= > >= == !=`, `&&`, `\|\|`, `!`, `-x` | the same, with the casts of the integers above (`-x` in `int64_t`) |
 | `x.between?(a, b)` (`x` a variable) | `a <= x && x <= b` |
 | `a \| b`, `a & b`, `a ^ b`, `a >> n` (integers that are not negative) | the same, in a type of both (that of `a` for `>>`; `n` asserted to be below its bits) |
@@ -669,7 +659,7 @@ takes no block.
 | `h[k] \|\|= v`, `h.key?(k)`, `s.include?(v)`, `h.size`, `h.empty?` | the value of the key (above), `ink_K_to_V_map_include`, `ink_T_set_include`, `h->len`, ... |
 | `a == b`, `a != b` (Arrays; an array literal takes the type of the other) | `ink_T_array_equal(a, b)`, `!ink_T_array_equal(a, b)` |
 | `x.freeze` | `x`: C has nothing that `freeze` keeps from a change |
-| `r.with(name: v)` (a struct of the prelude), `enc.fold(c, case_fold: f, mode: m)` | see [The prelude](#the-prelude) |
+| `C.f(...)`, `C.NAME_t(object)`, `h[:name]`, `h.merge(name: v)`, `{name: v, ...}` (a struct of the C API) | see [The C API](#the-c-api) |
 | `[a, b].max`, `[a, b].min` | `ink_max_u32(a, b)` |
 | `a.size`, `a.length`, `a.empty?`, `a[i]`, `a.first`, `a.last` | `a->len`, `a->len == 0`, `a->items[i]`, ... |
 | `a.pop` | the last item, in a temporary variable before `a->len--;` |
@@ -683,7 +673,7 @@ takes no block.
 | `t[0]`, `t.first`, `t.last` (a tuple), `s.name` (a Struct) | `t.first`, `t.last`, `s.name` |
 | `x.odd?`, `x.even?`, `x.zero?`, `x.positive?`, `x.negative?` | `x % 2 != 0`, ... |
 | `x.bit_length` (an integer that is not negative, a difference asserted to be) | `ink_bit_length_u32(x)`, of the type of `x` (`u64` for a difference), a function of the header for each type |
-| `''` (where a String goes), `s.bytesize`, `s.empty?`, `s.getbyte(i)`, `s.b` (a String), `e.code` (`e` of a rescue) | `ink_u8_array_new`, `s->len`, `s->len == 0`, `s->items[i]`, `ink_u8_array_dup`, `e` |
+| `''` (where a String goes), `s.bytesize`, `s.empty?`, `s.getbyte(i)`, `s.b` (a String) | `ink_u8_array_new`, `s->len`, `s->len == 0`, `s->items[i]`, `ink_u8_array_dup` |
 | `tree.nodes` (an attribute of an instance), `counter.above?(x)` (a method), `first_bytes[i]` (its method `[]`) | `tree->nodes`, `ink_sample_counter_above(counter, x)`, `ink_first_bytes_at(first_bytes, i)` |
 
 ### The blocks of the library
@@ -723,11 +713,10 @@ new array each time they are called with a block (`map`, `select`,
 and an array of the results), `bsearch_index` without `||`, `h[k]` of a Hash
 without `||=`, the loops on a Set, a Hash literal with entries,
 the methods of a String but those above, `nil` but that of `T?`, a field of a
-union not narrowed to its class, Ranges, `rescue` but those
-of `Naraku::Error` and of the exception classes above, `ensure` (a method
-restores what it changed after it calls a method that rescues the
-exceptions), `&.`, splats, optional parameters, and
-keywords but those of the functions of the prelude, the
+union not narrowed to its class, Ranges but those of `nk_ranges_t`, `rescue`
+but that of the exception classes above, `ensure` (a method restores what it
+changed after it calls a method that rescues the exceptions), `&.`, splats,
+optional parameters, keywords, `byteslice` but as an argument of the C API, the
 numbered parameters (`_1`; `it` is in the subset), `begin ... end while`, and
 a recursion.
 
@@ -742,44 +731,45 @@ IR), and the flow of the compiler that calls them.
 
 | Module (lines) | Out of the subset | Depends on |
 |----------------|-------------------|------------|
-| `case_folds.rb` | translated | the encoding (prelude) |
+| `case_folds.rb` | translated | the encoding (the C API) |
 | `ir.rb` | translated (but `dump`) | — |
 | `tree.rb`, `pass/tree/nullable.rb` | translated (`Tree.of` of the tree of the parser in Ruby, `Naraku::Node`, and of the tree of the parser of C by hand, `ink_tree_of`) | the tree of the parser and the expressions of its classes, flattened |
 | `pass/tree/inlined_calls.rb` | translated | the tree |
 | `pass/tree/recursion_at_same_position.rb` | translated | Nullable, the tree |
-| `names.rb` | translated | the encoding (prelude) |
-| `char_sets.rb` | translated | the tree, Names, CaseFolds, CodeRanges, the encoding (`prop_ranges`) |
-| `class_set.rb` | translated | the tree, Names, CharSets, CaseFolds, the encoding (`string_prop_strings`) |
-| `pass/ir/alphabet.rb` | translated (a module, `Alphabet.of`: the class `Alphabet` would be `ink_alphabet_t`, a type of the engine) | IR, the states of the automaton (the operations of the NFA of the engine in the prelude) |
-| `pass/ir/first_bytes.rb` | translated | IR, CaseFolds, the encoding (`scheme`, `ascii_compatible?`) |
-| `pass/ir/lengths.rb` | translated | IR, the encoding (`min_len`, `max_len`, `unfold`, `fold`, `encode_with_status`) |
-| `pass/ir/automaton.rb` | translated | IR, Alphabet, the encoding (`next_char`, `fold`, `unfold`) |
-| `pass/ir/prefilter.rb` | translated (a module, `Prefilter.of`: the class `Prefilter` would have the names of the prefilter of the engine, `ink_prefilter_t`) | IR, Lengths, FirstBytes, the program (its constants of the prefilter in the prelude) |
+| `names.rb` | translated | the encoding (the C API) |
+| `char_sets.rb` | translated | the tree, Names, CaseFolds, CodeRanges, the encoding (`nk_encoding_prop_ranges_cached`) |
+| `class_set.rb` | translated | the tree, Names, CharSets, CaseFolds, the encoding (`nk_encoding_string_prop_strings_cached`) |
+| `pass/ir/alphabet.rb` | translated (a module, `Alphabet.of`: the class `Alphabet` would be `ink_alphabet_t`, a type of the engine) | IR, the states of the automaton (the operations of the NFA of the engine, `Internal::nfa_op_t`) |
+| `pass/ir/first_bytes.rb` | translated | IR, CaseFolds, the encoding (its scheme, and the flags of `nk_scheme_info`) |
+| `pass/ir/lengths.rb` | translated | IR, the encoding (`nk_scheme_info`, `nk_encoding_unfold`, `nk_encoding_fold`, `nk_scheme_encode`) |
+| `pass/ir/automaton.rb` | translated | IR, Alphabet, the encoding (`nk_scheme_next`, `nk_encoding_fold`, `nk_encoding_unfold`) |
+| `pass/ir/prefilter.rb` | translated (a module, `Prefilter.of`: the class `Prefilter` would have the names of the prefilter of the engine, `ink_prefilter_t`) | IR, Lengths, FirstBytes, the program (the constants of its prefilter, `Internal::PREFILTER_HEAD`, ...) |
 | `pass/ir/memo_locations.rb` | translated | IR |
 | `pass/lower.rb` (Lowering) | translated | the results of MemoLocations, FirstBytes (the passes of the IR that `Pipeline.lower` gives it), IR |
-| `pipeline.rb` | translated (the flow from the tree to the program lowered, with the checks of the execution settings, `build` and `lower` each a stage in an arena of its own; the tree is made before it, and the program after it, by `Naraku::Compiler` in Ruby and by `ink_program_of` in C) | the passes, in their order (the passes of the tree, Builder, MemoLocations, FirstBytes, Lowering, Prefilter and Automaton), Names, CaseFolds, CharSets, the program (the size of a state of its NFA in the prelude), the error codes of the execution settings |
-| `pass/tree/tree_rewrites.rb` | translated | the tree, Nullable, CharSets, the encoding (`ascii_compatible?`, `next_char`) |
-| `pass/build.rb` (Builder) | translated (a stack of tasks in place of the recursion and of the lambdas) | the tree, Nullable, TreeRewrites, the results of InlinedCalls and RecursionAtSamePosition (the passes of the tree that `Pipeline.build` gives it), Names, CharSets, ClassSet, CaseFolds, IR, the encoding (`unicode?`, `encode_with_status`, `next_char`) |
+| `pipeline.rb` | translated (the flow from the tree to the program lowered, with the checks of the execution settings, `build` and `lower` each a stage in an arena of its own; the tree is made before it, and the program after it, by `Naraku::Compiler` in Ruby and by `ink_program_of` in C) | the passes, in their order (the passes of the tree, Builder, MemoLocations, FirstBytes, Lowering, Prefilter and Automaton), Names, CaseFolds, CharSets, the program (the size of a state of its NFA, `Internal::NFA_STATE_SIZE`), the error codes of the execution settings |
+| `pass/tree/tree_rewrites.rb` | translated | the tree, Nullable, CharSets, the encoding (the flags of `nk_scheme_info`, `nk_scheme_next`) |
+| `pass/build.rb` (Builder) | translated (a stack of tasks in place of the recursion and of the lambdas) | the tree, Nullable, TreeRewrites, the results of InlinedCalls and RecursionAtSamePosition (the passes of the tree that `Pipeline.build` gives it), Names, CharSets, ClassSet, CaseFolds, IR, the encoding (the flags of `nk_scheme_info`, `nk_scheme_encode`, `nk_scheme_next`) |
 
 The order, from the leaves, with what Kikyo needs for each batch:
 
-1. CaseFolds (done): the prelude (the encoding, `CaseFold`, the charset),
+1. CaseFolds (done): the encoding, its case folding and its charset (the C
+   API),
    Hashes and Sets of keys by contents, `h[k] ||= v`, array literals, `==` of
-   Arrays, `with`, `freeze`.
+   Arrays, `merge` of a struct, `freeze`.
 2. The IR and Alphabet (done): `Data.define`, read as a Struct (`kind` and
    `dump` stay in Ruby); the unions of the classes of Data (the operations,
    the terminators, and the kinds of the regions, each a Data with its
    data), and their narrowing; `T?` (the terminator of a block, `nil`
    until it is set); Hashes of Strings; and the operations of the NFA as
-   an enum of the engine in the prelude.
+   an enum of the engine.
 3. Names (done): Strings as bytes (`String`, `bytesize`), tuples assigned to
-   locals (`x, y = t`), the rescue of `Naraku::Error` of the functions of the
-   prelude that raise it (`%a{raises: ...}`), and `lookup_prop_name` and
-   `lookup_char_name` of the encoding. The other functions of the encoding
-   that the rest calls (`min_len`, `max_len`, `scheme`, `encode_with_status`,
-   `prop_ranges` as code ranges) come with the modules that call them.
+   locals (`x, y = t`), and the lookups of the names of the properties and of
+   the characters (`ink_lookup_prop_name`, `ink_lookup_char_name`), whose
+   error codes are those of the pattern. The other functions of the encoding
+   that the rest calls (`nk_scheme_info`, `nk_scheme_encode`,
+   `nk_encoding_prop_ranges_cached`) come with the modules that call them.
 4. The modules of the tree, walked as a flattened array (below): `Tree`
-   and Nullable (done: the types of the nodes of the parser in the prelude,
+   and Nullable (done: the types of the nodes of the parser of the C API,
    and the instances of the translated classes), InlinedCalls (done: the
    calls that recurse found by a search from each group that a call calls,
    on the nodes, and `pop`), RecursionAtSamePosition (done: the groups and
@@ -789,12 +779,12 @@ The order, from the leaves, with what Kikyo needs for each batch:
    range with its two ends as its children and a string with its
    characters; the recursions made two passes, the items read in their
    order and then the operations from the last; the properties of the
-   character types and of the POSIX brackets as constants of the prelude,
-   and `prop_ranges` as code ranges; the names and the ranges of a class
+   character types and of the POSIX brackets as constants of the C API,
+   and the ranges of the properties as code ranges; the names and the ranges of a class
    checked by CharSets, in place of the builder; the loops on a Hash; and
    `include?` of the arrays of arrays), `ClassSet::Reader` (done: the
    operations open on a stack of tuples, closed at the ends of their
-   expressions, and `string_prop_strings` of the encoding), and TreeRewrites
+   expressions, and the strings of the properties of the encoding), and TreeRewrites
    (done: the nodes read by their indices, with the bytes of a literal, `m`
    of `.`, `(*class_sets)` and the kind of a quantifier in the nodes of the
    tree, and whether a node may set a group or reach `\K` as methods of
@@ -809,19 +799,19 @@ The order, from the leaves, with what Kikyo needs for each batch:
    and `ClassSet.of_node`, whose errors are those of the pattern).
 5. FirstBytes (done: the sets of bits of a fixed width, with the constants
    of them computed by Kikyo; `| & ^ >>` of integers; `a[start, length]`;
-   `Klass.new` of a translated class; the singleton methods of the prelude;
-   the case folding of the IR read as the charset and `CaseFold`
+   `Klass.new` of a translated class; the case folding of the IR read as the
+   charset and the case folding of the C API
    (`IR#case_fold_of`)), Lengths (done: the integers that may be `nil` in
    arrays, `Array[usize?]`; the queues as arrays read by an index, and the
    heap of tuples compared by their fields; the loops in place of the
    methods with blocks; the fields of a tuple assigned to instance variables;
-   `''` and `empty?` of a String; and `encode_with_status` of the encoding)
+   `''` and `empty?` of a String; and the bytes of a code, `nk_scheme_encode`)
    and Automaton (done: the exception classes, raised and rescued as error
    codes of the compiler; `ensure` written as the state restored after a
    method that rescues; the lambdas made methods; the kinds of the states an
-   enum of their own, made the operations of the NFA of the prelude at the
+   enum of their own, made the operations of the NFA of the engine at the
    end; the Hashes of tuples of arrays, and the loops in place of `count`,
-   `flat_map` and `map`; `next_char` of the encoding, at an offset; and the
+   `flat_map` and `map`; the characters of `nk_scheme_next`, at an offset; and the
    chains of `&&` and `||` broken over lines, as clang-format breaks them).
 6. Prefilter (done: the values of the needles in integers, as numbers of a
    fixed point of 30 bits of fraction, whose logarithms are truncated, and
@@ -831,8 +821,7 @@ The order, from the leaves, with what Kikyo needs for each batch:
    of the bits of a set; the bytes of a set packed bit by bit; the literals
    as `Array[u8]`, with `sort` of the arrays of arrays; a constant String,
    the constants of integers computed by Kikyo, a divisor asserted not to
-   be 0, `between?`; the constants of the prefilter of `Naraku::Program`
-   in the prelude; and the reader split into classes of the sets of the
+   be 0, `between?`; the constants of the prefilter of the engine; and the reader split into classes of the sets of the
    bytes that the operations read, of the rows of them, and of the literals
    at the beginning, with the functions that they share in the module).
 7. MemoLocations (done: the sets of the groups as arrays of words of 64
@@ -850,8 +839,7 @@ The order, from the leaves, with what Kikyo needs for each batch:
    under `(*class_sets)` over the nodes in pre-order; the tries of the
    sequences of a set as arrays of their nodes; a value of a class of a
    union where one of the union goes; the writers of the attributes of an
-   instance; the methods of a struct of the prelude, `CaseFold#to_ext_values`;
-   `negative?`) and Lowering (done: with its memo; the instructions as
+   instance; `negative?`) and Lowering (done: with its memo; the instructions as
    tuples of an opcode, an enum in the order of the instructions of the
    engine, which the C of the program checks, and three operands; the labels
    as tuples of the block or the stub and its index, and the operands that
@@ -859,8 +847,8 @@ The order, from the leaves, with what Kikyo needs for each batch:
    as stubs of the branches from an index, in place of the arrays of the
    rest; the arrays by the blocks in place of the Hashes; the operations
    emitted by a `case` on their classes, with their fields; `T?` of an
-   instance, `NULL` for `nil`; the size of a state of the NFA of the program
-   in the prelude; and the arguments of `Naraku::Program.new` made in Ruby
+   instance, `NULL` for `nil`; the size of a state of the NFA of the
+   program; and the arguments of `Naraku::Program.new` made in Ruby
    only (by `Naraku::Compiler`), of the parts that the C makes the
    description of a program of, `ink_lower`).
 9. The flow of the compiler, `Pipeline` (done: a stage after another, each a
