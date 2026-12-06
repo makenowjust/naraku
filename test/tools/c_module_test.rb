@@ -96,7 +96,6 @@ class CModuleTest < Minitest::Test
     # A function calls the function of its name.
     c.class_methods.reject { it.name.end_with?('_t') }.each do |entry|
       assert_includes entry.c_names, "nk_#{entry.name}", "Naraku::C.#{entry.name}"
-      assert_includes entry.doc.to_s, "`nk_#{entry.name}`", "the description of Naraku::C.#{entry.name}"
     end
   end
 

@@ -54,6 +54,9 @@ module Generators
     C_SOURCES = 'ext/naraku/*.c'
     RUBY_SOURCES = 'lib/**/*.rb'
     HEADERS = 'include/**/*.h'
+    # The module of the C API: it and the classes in it have no descriptions,
+    # and their pages link each item to the item of the C API of its name.
+    C_API = 'Naraku::C'
 
     # How to write the descriptions, written in the index.
     CONVENTIONS = <<~MARKDOWN
@@ -224,6 +227,13 @@ module Generators
       comment
     end
 
+    # The offset of the `/* ... */` comment just before `offset` of a source
+    # in C (with only spaces between them), or nil.
+    def c_comment_offset(source, offset)
+      before = source[0...offset].rstrip
+      before.end_with?('*/') ? before.rindex('/*') : nil
+    end
+
     # The `/* ... */` comment just before `offset` of a source in C (with only
     # spaces between them).
     def c_comment(source, offset)
@@ -242,9 +252,10 @@ module Generators
 
     # The modules and the classes read from the sources, by their paths.
     class Model
-      attr_reader :namespaces
+      attr_reader :namespaces, :c_api
 
-      def initialize
+      def initialize(c_api = nil)
+        @c_api = c_api
         @namespaces = {}
         @private_constants = {}
         @taken = []
@@ -345,6 +356,9 @@ module Generators
       end
 
       def public_namespaces = @namespaces.values.reject(&:hidden).sort_by(&:path)
+
+      # Whether `path` is the module of the C API, or a class in it.
+      def c_api?(path) = !@c_api.nil? && (path == @c_api || path.start_with?("#{@c_api}::"))
     end
 
     # ---- The sources in Ruby
@@ -676,6 +690,20 @@ module Generators
         raise NotImplementedError, "#{call.file}:#{line}: #{message}"
       end
 
+      # Nothing of the module of the C API has a description: a `/* ... */`
+      # comment just before `offset` of `file`, for what is in `path`, is an
+      # error.
+      def refuse_description(path, file, offset)
+        return unless @model.c_api?(path)
+
+        source = @sources.fetch(file)
+        comment = RubyApiDoc.c_comment_offset(source, offset)
+        return unless comment
+
+        line = source[0...comment].count("\n") + 1
+        raise NotImplementedError, "#{file}:#{line}: a description in `#{@model.c_api}` (remove the comment: the page links to the C API)"
+      end
+
       def scan_functions(file, code)
         # The type of a function may be on the line before its name.
         code.scan(/^((?:[A-Za-z_]\w*(?:[ \t*]+|\n))+)(\w+)\(([^()]*)\)[ \t]*\{[ \t]*$/) do
@@ -775,6 +803,7 @@ module Generators
             path = [outer && path_of(call.arguments[outer], call), literal].compact.join('::')
             superclass &&= class_of(call.arguments[superclass], call)
             namespace = @model.namespace(path, kind, call.file, superclass: superclass == 'Object' ? nil : superclass)
+            refuse_description(path, call.file, call.line_offset)
             comment = comment_of(call)
             namespace.doc ||= comment.text
             namespace.nodoc ||= comment.nodoc
@@ -808,6 +837,7 @@ module Generators
         function = @functions[call.arguments[2].scan(/\w+/).last] || fail_at(call, "the function `#{call.arguments[2]}` is not found")
         arity = Integer(call.arguments[3])
         source = @sources.fetch(function.file)
+        refuse_description(namespace_of(call).path, function.file, function.offset)
         comment = RubyApiDoc.c_comment(source, function.offset)
         body = @code.fetch(function.file)[function.body]
         entry = Entry.new(
@@ -857,6 +887,7 @@ module Generators
         name = string_of(call.arguments[1])
         return define_family(call) unless name
 
+        refuse_description(namespace_of(call).path, call.file, call.line_offset)
         comment = comment_of(call)
         entry = Entry.new(kind: :constant, name:, code: statement_of(call), language: :c, doc: comment.text, file: call.file,
                           origin: :c, visibility: :public, nodoc: comment.nodoc,
@@ -888,9 +919,11 @@ module Generators
         fail_at(call, "no calls of `#{definer.name}` are found") if uses.empty?
         doc = RubyApiDoc.c_comment(@sources.fetch(definer.file), definer.offset).text
         uses.group_by { |_, _, use| namespace_at(call.arguments[0], macro ? use : call) }.each do |namespace, group|
+          refuse_description(namespace.path, definer.file, definer.offset)
           family = nil
           last = nil
           group.each do |constant, code, use|
+            refuse_description(namespace.path, use.file, use.line_offset)
             # The items of a list are of one call.
             own = use.equal?(last) ? nil : comment_of(use).text
             last = use
@@ -946,9 +979,10 @@ module Generators
     def files(pattern) = Dir[File.join(ROOT, pattern)].to_h { [GeneratedFiles.source_path(it), File.read(it)] }.sort.to_h
 
     # The model of the sources: `c_sources`, `ruby_sources` and `headers` are
-    # the texts by their paths (by default, the ones of the repository).
-    def read(c_sources: files(C_SOURCES), ruby_sources: files(RUBY_SOURCES), headers: files(HEADERS))
-      model = Model.new
+    # the texts by their paths (by default, the ones of the repository), and
+    # `c_api` the path of the module of the C API (nil for none).
+    def read(c_sources: files(C_SOURCES), ruby_sources: files(RUBY_SOURCES), headers: files(HEADERS), c_api: C_API)
+      model = Model.new(c_api)
       CReader.new(model, c_sources, headers).read
       ruby_sources.each { |file, source| RubyReader.new(model, file, source).read }
       model.finish
@@ -1150,6 +1184,93 @@ module Generators
         out.puts
       end
 
+      # ---- The module of the C API: its items by the items of the C API
+
+      def snake_case(name) = name.gsub(/([a-z0-9])([A-Z])/, '\1_\2').downcase
+
+      # The type of the C API that a class in the module of the C API holds:
+      # `nk_NAME_t` (e.g., `nk_head_cache_t` for `HeadCache`).
+      def c_type_of(namespace) = "nk_#{snake_case(namespace.name)}_t"
+
+      # The name of the C API that an entry of the module of the C API, or of
+      # a class in it, is of: `nk_NAME` for the function `NAME` (a function, or
+      # a type for the function that reads its fields) and `NK_NAME` for the
+      # constant `NAME` of the module; the variable `nk_CLASS_NAME` for the
+      # constant `NAME` of a class (e.g., `nk_encoding_utf_8`).
+      def c_name_of(namespace, entry)
+        if namespace.path == @model.c_api
+          entry.kind == :constant ? "NK_#{entry.name}" : "nk_#{entry.name}"
+        elsif entry.kind == :constant
+          "#{c_type_of(namespace).delete_suffix('_t')}_#{entry.name.downcase}"
+        else
+          raise NotImplementedError, "#{entry.file}: no item of the C API for the method `#{entry.name}` of `#{namespace.path}`"
+        end
+      end
+
+      # The link to the name `name` of the C API, which is an error when the
+      # C API has no such name.
+      def c_link(from, name, of)
+        target = @c_index[name] || raise(NotImplementedError, "the C API has no `#{name}`, for `#{of}`")
+        "[`#{name}`](#{RubyApiDoc.relative(from, target)})"
+      end
+
+      def write_c_api_constants(out, from, namespace)
+        return if namespace.constants.empty?
+
+        out.puts '## Constants'
+        out.puts
+        name = ->(entry) { c_name_of(namespace, entry) }
+        line = ->(entry) { "- `#{entry.name}`: #{c_link(from, name.call(entry), "#{namespace.path}::#{entry.name}")}" }
+        # The constants of one place of the C API (e.g., the values of an
+        # enumeration) are together, in the runs of their names that share a
+        # prefix (as the declarations of the C API without a description).
+        entries = namespace.constants.map { it.dup.tap { |entry| entry.doc = nil } }
+        places = entries.group_by { @c_index[name.call(it)].to_s }.values
+        singles, groups = places.flat_map { ApiDoc.groups(it) }.partition { !it.is_a?(Array) }
+        singles.each { out.puts line.call(it) }
+        out.puts unless singles.empty?
+        groups.each do |group|
+          out.puts "### `#{ApiDoc.prefix_of(group.map(&:name))}*` (#{group.size} constants)"
+          out.puts
+          group.each { out.puts line.call(it) }
+          out.puts
+        end
+      end
+
+      # The page of the module of the C API, or of a class in it: no
+      # descriptions, and each item with the link to the item of the C API.
+      def write_c_api_page(out, from, namespace)
+        if namespace.path != @model.c_api
+          out.puts c_link(from, c_type_of(namespace), namespace.path)
+          out.puts
+        end
+        write_inner(out, from, namespace.path)
+        write_c_api_constants(out, from, namespace)
+        [['Class methods', namespace.class_methods, '.'], ['Instance methods', namespace.instance_methods, '#']].each do |title, entries, mark|
+          next if entries.empty?
+
+          out.puts "## #{title}"
+          out.puts
+          entries.each do |entry|
+            out.puts "### `#{mark}#{entry.name}`"
+            out.puts
+            write_code(out, 'ruby', entry.signature.join("\n"))
+            out.puts c_link(from, c_name_of(namespace, entry), "#{namespace.path}#{mark}#{entry.name}")
+            out.puts
+          end
+        end
+      end
+
+      def write_inner(out, from, path)
+        inner = @model.public_namespaces.select { it.path.start_with?("#{path}::") && !it.path.delete_prefix("#{path}::").include?('::') }
+        return if inner.empty?
+
+        out.puts '## Modules and classes'
+        out.puts
+        inner.each { out.puts "- #{link(from, it.path)}" }
+        out.puts
+      end
+
       def self.undocumented(namespace, constant_items)
         items = namespace.doc ? [] : ["the #{namespace.kind} itself"]
         items += constant_items.filter_map do |item|
@@ -1174,14 +1295,10 @@ module Generators
         files = namespace.files.map { "`#{it}`" }
         out.puts "A #{namespace.kind}#{superclass}, defined in #{[files[..-2].join(', '), files.last].reject(&:empty?).join(' and ')}."
         out.puts
+        return write_c_api_page(out, from, namespace) if @model.c_api?(path)
+
         write_description(out, from, namespace.doc)
-        inner = @model.public_namespaces.select { it.path.start_with?("#{path}::") && !it.path.delete_prefix("#{path}::").include?('::') }
-        unless inner.empty?
-          out.puts '## Modules and classes'
-          out.puts
-          inner.each { out.puts "- #{link(from, it.path)}" }
-          out.puts
-        end
+        write_inner(out, from, path)
         constants = constant_items(namespace)
         unless constants.empty?
           out.puts '## Constants'
@@ -1228,6 +1345,8 @@ module Generators
         namespaces.each do |namespace|
           entries = namespace.public_entries_of_all_kinds
           missing = entries.count { (it.family ? it.family.doc : it.doc).nil? } + (namespace.doc ? 0 : 1)
+          # The module of the C API and the classes in it have no descriptions.
+          missing = 0 if @model.c_api?(namespace.path)
           out.puts "| [#{namespace.path}](#{RubyApiDoc.relative(from, @pages.fetch(namespace.path))}) | " \
                    "#{namespace.constants.size} | #{namespace.class_methods.size} | #{namespace.instance_methods.size} | #{missing} |"
         end
@@ -1235,6 +1354,8 @@ module Generators
         out.puts '## Without a description'
         out.puts
         namespaces.each do |namespace|
+          next if @model.c_api?(namespace.path)
+
           items = Writer.undocumented(namespace, constant_items(namespace))
           next if items.empty?
 

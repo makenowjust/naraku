@@ -614,4 +614,182 @@ class RubyApiDocTest < Minitest::Test
     assert_includes out.string, '- [Geometry::Unit](Geometry/Unit.md): the module itself, the constants of `DEFINE_UNIT` (2 constants)'
     refute_includes out.string, 'Geometry::Internal'
   end
+
+  # ---- The module of the C API: no descriptions, and the links to the C API
+
+  C_API_SOURCE = <<~C
+    #define DEFINE_CONSTANT(name) rb_define_const(low, &(#name)[sizeof("NK_") - 1], INT2FIX(name))
+
+    static VALUE low_point_x(VALUE self, VALUE point) {
+      return nk_point_x(get(point));
+    }
+
+    static VALUE low_point_t(VALUE self, VALUE point) {
+      return fields(point);
+    }
+
+    static void define_point(const char* name, const nk_point_t* point) {
+      rb_define_const(cPoint, name, wrap(point));
+    }
+
+    void Init_low(void) {
+      VALUE geometry = rb_define_module("Geometry");
+      VALUE low = rb_define_module_under(geometry, "Low");
+      // Not a description.
+      cPoint = rb_define_class_under(low, "Point", rb_cObject);
+      rb_define_module_function(low, "point_x", low_point_x, 1);
+      rb_define_module_function(low, "point_t", low_point_t, 1);
+      rb_define_const(low, "AXES", INT2FIX(NK_AXES));
+      DEFINE_CONSTANT(NK_UNIT_METER);
+      DEFINE_CONSTANT(NK_UNIT_KILOMETER);
+      DEFINE_CONSTANT(NK_UNIT_MILE);
+      DEFINE_CONSTANT(NK_UNIT_FOOT);
+      DEFINE_CONSTANT(NK_UNIT_INCH);
+      define_point("ORIGIN", &nk_point_origin);
+    }
+  C
+
+  C_API_INDEX = C_INDEX.merge(
+    'nk_point_t' => Doc::Target.new(page: 'c/naraku/point.md', anchor: 'nk_point_t', callable: false),
+    'nk_point_origin' => Doc::Target.new(page: 'c/naraku/point.md', anchor: 'nk_point_', callable: false),
+    **%w[METER KILOMETER MILE FOOT INCH].to_h { ["NK_UNIT_#{it}", Doc::Target.new(page: 'c/naraku/point.md', anchor: 'nk_unit_t', callable: false)] }
+  ).freeze
+
+  def c_api_model(source = C_API_SOURCE, ruby = '')
+    Doc.read(c_sources: { 'ext/low.c' => source }, ruby_sources: { 'lib/geometry.rb' => ruby }, headers: {}, c_api: 'Geometry::Low')
+  end
+
+  def c_api_page(path, model = c_api_model, index = C_API_INDEX)
+    out = StringIO.new
+    Doc::Writer.new(model, index).write_page(out, path)
+    out.string
+  end
+
+  # The page of the module of the C API has each function with the function
+  # (or the type) of the C API of its name, and each constant with its
+  # constant, the ones of one place of the C API together.
+  def test_page_of_the_module_of_the_c_api
+    assert_equal <<~MARKDOWN, c_api_page('Geometry::Low')
+      <!-- #{Doc::NOTICE} -->
+
+      # Geometry::Low
+
+      A module, defined in `ext/low.c`.
+
+      ## Modules and classes
+
+      - [`Geometry::Low::Point`](Low/Point.md)
+
+      ## Constants
+
+      - `AXES`: [`NK_AXES`](../../c/naraku/point.md#nk_axes)
+
+      ### `UNIT_*` (5 constants)
+
+      - `UNIT_FOOT`: [`NK_UNIT_FOOT`](../../c/naraku/point.md#nk_unit_t)
+      - `UNIT_INCH`: [`NK_UNIT_INCH`](../../c/naraku/point.md#nk_unit_t)
+      - `UNIT_KILOMETER`: [`NK_UNIT_KILOMETER`](../../c/naraku/point.md#nk_unit_t)
+      - `UNIT_METER`: [`NK_UNIT_METER`](../../c/naraku/point.md#nk_unit_t)
+      - `UNIT_MILE`: [`NK_UNIT_MILE`](../../c/naraku/point.md#nk_unit_t)
+
+      ## Class methods
+
+      ### `.point_t`
+
+      ```ruby
+      point_t(point)
+      ```
+
+      [`nk_point_t`](../../c/naraku/point.md#nk_point_t)
+
+      ### `.point_x`
+
+      ```ruby
+      point_x(point)
+      ```
+
+      [`nk_point_x`](../../c/naraku/point.md#nk_point_x)
+
+    MARKDOWN
+  end
+
+  # A class in the module of the C API is of the type of its name, and its
+  # constants of the variables of the type.
+  def test_page_of_a_class_of_the_c_api
+    assert_equal <<~MARKDOWN, c_api_page('Geometry::Low::Point')
+      <!-- #{Doc::NOTICE} -->
+
+      # Geometry::Low::Point
+
+      A class, defined in `ext/low.c`.
+
+      [`nk_point_t`](../../../c/naraku/point.md#nk_point_t)
+
+      ## Constants
+
+      - `ORIGIN`: [`nk_point_origin`](../../../c/naraku/point.md#nk_point_)
+
+    MARKDOWN
+  end
+
+  # An item without its item of the C API is an error, not an item without a
+  # link.
+  def test_item_of_the_c_api_that_is_not_found
+    {
+      'nk_point_x' => 'Geometry::Low.point_x', 'nk_point_t' => 'Geometry::Low.point_t', 'NK_AXES' => 'Geometry::Low::AXES',
+      'NK_UNIT_MILE' => 'Geometry::Low::UNIT_MILE'
+    }.each do |name, item|
+      error = assert_raises(NotImplementedError) { c_api_page('Geometry::Low', c_api_model, C_API_INDEX.except(name)) }
+      assert_equal "the C API has no `#{name}`, for `#{item}`", error.message
+    end
+    error = assert_raises(NotImplementedError) { c_api_page('Geometry::Low::Point', c_api_model, C_API_INDEX.except('nk_point_t')) }
+    assert_equal 'the C API has no `nk_point_t`, for `Geometry::Low::Point`', error.message
+    error = assert_raises(NotImplementedError) { c_api_page('Geometry::Low::Point', c_api_model, C_API_INDEX.except('nk_point_origin')) }
+    assert_equal 'the C API has no `nk_point_origin`, for `Geometry::Low::Point::ORIGIN`', error.message
+    # A method of a class has no item of the C API.
+    source = C_API_SOURCE.sub('rb_define_module_function(low, "point_x", low_point_x, 1);', 'rb_define_method(cPoint, "x", low_point_x, 0);')
+                         .sub('low_point_x(VALUE self, VALUE point)', 'low_point_x(VALUE self)')
+    assert_raises(NotImplementedError) { c_api_page('Geometry::Low::Point', c_api_model(source)) }
+  end
+
+  # A description in the module of the C API is an error, at its comment: of
+  # the module, of a class, of a function, of a constant, of what defines
+  # constants, and of a call of it.
+  def test_description_in_the_module_of_the_c_api
+    [
+      '  VALUE low = rb_define_module_under(geometry, "Low");',
+      '  cPoint = rb_define_class_under(low, "Point", rb_cObject);',
+      'static VALUE low_point_x(VALUE self, VALUE point) {',
+      'static VALUE low_point_t(VALUE self, VALUE point) {',
+      '  rb_define_const(low, "AXES", INT2FIX(NK_AXES));',
+      '#define DEFINE_CONSTANT(name)',
+      'static void define_point(const char* name, const nk_point_t* point) {',
+      '  DEFINE_CONSTANT(NK_UNIT_MILE);',
+      '  define_point("ORIGIN", &nk_point_origin);',
+    ].each do |code|
+      # The comment is at the line where the code was.
+      line = C_API_SOURCE[0...C_API_SOURCE.index(code)].count("\n") + 1
+      source = C_API_SOURCE.sub(code) { "/* A description. */\n#{code}" }
+      error = assert_raises(NotImplementedError, code) { c_api_model(source) }
+      assert_equal "ext/low.c:#{line}: a description in `Geometry::Low` (remove the comment: the page links to the C API)", error.message, code
+      # Not in another module.
+      assert Doc.read(c_sources: { 'ext/low.c' => source }, ruby_sources: {}, headers: {}, c_api: 'Geometry::Other')
+    end
+    # A comment that only has a signature is a description too.
+    source = C_API_SOURCE.sub('static VALUE low_point_x') { "/*\n * call-seq:\n *   point_x(point) -> integer\n */\nstatic VALUE low_point_x" }
+    assert_raises(NotImplementedError) { c_api_model(source) }
+  end
+
+  # The module of the C API and the classes in it are not counted as without
+  # a description.
+  def test_index_with_the_module_of_the_c_api
+    ruby = "module Geometry\n  class Point\n    def x = 0\n  end\nend\n"
+    out = StringIO.new
+    Doc::Writer.new(c_api_model(C_API_SOURCE, ruby), {}).write_index(out)
+    assert_includes out.string, "| [Geometry::Low](Geometry/Low.md) | 6 | 2 | 0 | 0 |\n"
+    assert_includes out.string, "| [Geometry::Low::Point](Geometry/Low/Point.md) | 1 | 0 | 0 | 0 |\n"
+    assert_includes out.string, "| [Geometry::Point](Geometry/Point.md) | 0 | 0 | 1 | 2 |\n"
+    assert_includes out.string, "## Without a description\n\n- [Geometry](Geometry.md): the module itself\n" \
+                                "- [Geometry::Point](Geometry/Point.md): the class itself, `#x`\n\n"
+  end
 end
