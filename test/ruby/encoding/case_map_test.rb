@@ -72,21 +72,21 @@ class CaseMapTest < Minitest::Test
   # A capacity that a String cannot have (also a negative one) is refused.
   def test_case_map_capacity
     result = US_ASCII.case_map(:upcase, 'abc', cap: 3)
-    assert_equal Naraku::Encoding::CaseMapResult.new(read: 3, bytes: 'ABC'.b, modified: true, no_room: false, state: result.state), result
+    assert_equal Naraku::Encoding::CaseMapResult.new(read: 3, bytes: 'ABC'.b, modified?: true, no_room?: false, state: result.state), result
     assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'abc', cap: -1) }
   end
 
   # When the output is full, the rest is mapped by the next call, with the
   # state of the result; without room for the first character, nothing is
-  # read (`no_room`).
+  # read (`no_room?`).
   def test_case_map_continues
     utf8 = Naraku::Encoding::UTF_8
     first = utf8.case_map(:capitalize, 'abc', cap: 2)
-    assert_pattern { first => Naraku::Encoding::CaseMapResult[read: 2, bytes: 'Ab', modified: true, no_room: false] }
+    assert_pattern { first => Naraku::Encoding::CaseMapResult[read: 2, bytes: 'Ab', modified?: true, no_room?: false] }
     rest = utf8.case_map(:capitalize, 'c', cap: 2, state: first.state)
-    assert_pattern { rest => Naraku::Encoding::CaseMapResult[read: 1, bytes: 'c', modified: false, no_room: false] }
+    assert_pattern { rest => Naraku::Encoding::CaseMapResult[read: 1, bytes: 'c', modified?: false, no_room?: false] }
     assert_pattern { utf8.case_map(:capitalize, 'c') => { bytes: 'C' } }
-    assert_pattern { utf8.case_map(:upcase, "\u00DF", cap: 1) => Naraku::Encoding::CaseMapResult[read: 0, bytes: '', no_room: true] }
+    assert_pattern { utf8.case_map(:upcase, "\u00DF", cap: 1) => Naraku::Encoding::CaseMapResult[read: 0, bytes: '', no_room?: true] }
   end
 
   # An error of the function is raised, with its code.
