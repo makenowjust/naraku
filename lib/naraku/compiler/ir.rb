@@ -42,14 +42,13 @@ module Naraku
       #   %a{fields: positive sets_groups backward}
       #   type look = [bool, bool, bool]
       #
-      #   # A case folding: the charset mode, the kind and the locale, as the
-      #   # values of the C API.
+      #   # A case folding: the charset mode, the kind and the locale.
       #   %a{fields: charset_mode kind locale}
-      #   type fold = [u32, u32, u32]
+      #   type fold = [C::charset_mode_t, C::case_fold_kind_t, C::case_fold_locale_t]
       #
       #   # A case folding and its charset mode, as the encoding takes them.
       #   %a{fields: charset_mode case_fold}
-      #   type case_folding = [charset_mode, CaseFold]
+      #   type case_folding = [C::charset_mode_t, C::case_fold_t]
       #
       #   # The contents X of a shortest match: the block where X begins, and
       #   # whether it is read backward (in a lookbehind).
@@ -680,7 +679,7 @@ module Naraku
       #: (usize fold) -> case_folding
       def case_fold_of(fold)
         charset_mode, kind, locale = @folds[fold]
-        [Encoding.charset_mode(charset_mode), CaseFold.from_ext_values(kind, locale)]
+        [charset_mode, { kind:, locale: }]
       end
 
       # The index of the set of the code ranges `ranges`.

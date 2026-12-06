@@ -102,7 +102,7 @@ module Naraku
       # @rbs @block_starts: Array[usize?]
       # @rbs @stub_starts: Array[usize]
       # @rbs @stubs: Array[stub]
-      # @rbs @enc: Encoding
+      # @rbs @enc: C::Encoding
       # @rbs @first_bytes: FirstBytes?
       # @rbs @char_loops: Array[char_loop?]
       # @rbs @rotated: Array[usize?]
@@ -153,7 +153,7 @@ module Naraku
       # Lowers the IR for `enc`: lays out the blocks, emits their instructions
       # and those of the stubs, and fixes the labels.
       #
-      #: (Encoding enc) -> void
+      #: (C::Encoding enc) -> void
       def lower_program(enc)
         @enc = enc
         first_bytes = @first_bytes
@@ -733,8 +733,8 @@ module Naraku
         when IR::AnyButNewline then @ir.set([[0, NEWLINE - 1], [NEWLINE + 1, CodeRanges::MAX_CODE]])
         when IR::Str
           bytes = @ir.strs[op.str]
-          char = @enc.next_char(bytes, 0)
-          @ir.set([[char.code, char.code]]) if char.status == :valid && char.len == bytes.bytesize
+          char = C.scheme_next(C.encoding_t(@enc)[:scheme], bytes)
+          @ir.set([[char[:code], char[:code]]]) if char[:status] == C::CHAR_VALID && char[:len] == bytes.bytesize
         end
       end
 

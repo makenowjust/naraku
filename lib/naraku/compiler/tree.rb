@@ -26,7 +26,7 @@ module Naraku
     class Tree # :nodoc:
       # A node of the tree.
       Node = Struct.new(
-        :type, #: node_type
+        :type, #: C::node_type_t
         # The index after the last of its descendants.
         :subtree_end, #: usize
         # The string of a literal, as its bytes.
@@ -46,16 +46,17 @@ module Naraku
         :has_depth, #: bool
         # The upper bound of a quantifier (`max`), `nil` if it has none.
         :upper_bound, #: u32?
-        # The type of an assertion (`:begin_of_line` for the other nodes).
-        :assertion_type, #: assertion_type
+        # The type of an assertion (`C::ASSERTION_TYPE_BEGIN_OF_LINE` for the
+        # other nodes).
+        :assertion_type, #: C::assertion_type_t
         # The index of the expression of a character class, a character type,
         # a property or a name of a character (in `exprs`).
         :expr, #: usize
         # How a node that reads characters reads them: under `i`, by a case
         # folding, in the charset of a mode.
         :ignore_case, #: bool
-        :case_fold, #: CaseFold
-        :charset_mode, #: charset_mode
+        :case_fold, #: C::case_fold_t
+        :charset_mode, #: C::charset_mode_t
         # Whether a class or a property is under `(*string_escapes)`.
         :string_escapes, #: bool
         # Whether a class or a property is under `(*class_sets)`.
@@ -63,7 +64,7 @@ module Naraku
         # Whether `.` reads a newline (under `m`).
         :allows_newline, #: bool
         # The kind of a quantifier: greedy, reluctant or possessive.
-        :quantifier_type, #: quantifier_type
+        :quantifier_type, #: C::quantifier_type_t
         # Whether `\b` and `\B` (and a character type) read the word
         # characters of ASCII only (under `a`).
         :is_ascii_only, #: bool
@@ -78,18 +79,18 @@ module Naraku
       # An expression of a character class (`nk_class_expr_t`), or the item of
       # a character type or a property out of a class.
       ClassExpr = Struct.new(
-        :type, #: class_expr_type
+        :type, #: C::class_expr_type_t
         # The index after the last of its descendants.
         :subtree_end, #: usize
-        # The code of a character (`:code`).
+        # The code of a character (`C::CLASS_EXPR_CODE`).
         :code, #: u32
         # Whether a character type, a POSIX bracket or a property is not
         # negated (`\W`, `[:^alpha:]` and `\P{...}` are).
         :is_positive, #: bool
         # Whether a character type or a POSIX bracket is of ASCII only.
         :is_ascii_only, #: bool
-        :char_type, #: char_type
-        :posix_class, #: posix_class
+        :char_type, #: C::char_type_t
+        :posix_class, #: C::posix_char_class_t
         # The name of a property or of a character (`\p{...}`, `\N{...}`), as
         # it is written, and its span in the pattern.
         :name, #: String
@@ -115,10 +116,10 @@ module Naraku
         @nodes = nodes
         @exprs = exprs
         num_groups = 1 #: usize
-        nodes.each { num_groups = it.capture_num + 1 if it.type == :capture && it.capture_num >= num_groups }
+        nodes.each { num_groups = it.capture_num + 1 if it.type == C::NODE_TYPE_CAPTURE && it.capture_num >= num_groups }
         @groups = Array.new(num_groups, nodes.size)
         @groups[0] = 0
-        nodes.each_with_index { |node, i| @groups[node.capture_num] = i if node.type == :capture }
+        nodes.each_with_index { |node, i| @groups[node.capture_num] = i if node.type == C::NODE_TYPE_CAPTURE }
       end
 
       # Whether the matching of the node at `index` may set a group: it has a
@@ -129,7 +130,7 @@ module Naraku
         i = index
         while i < @nodes[index].subtree_end
           node = @nodes[i]
-          return true if node.type == :call || (node.type == :capture && node.capture_num.positive?)
+          return true if node.type == C::NODE_TYPE_CALL || (node.type == C::NODE_TYPE_CAPTURE && node.capture_num.positive?)
 
           i += 1
         end
@@ -141,7 +142,7 @@ module Naraku
       # with the number of the calls that the matching is in.
       #
       #: () -> bool
-      def reads_levels? = @nodes.any? { (it.type == :back_ref || it.type == :conditional) && it.has_depth } # rubocop:disable Style/MultipleComparison
+      def reads_levels? = @nodes.any? { (it.type == C::NODE_TYPE_BACK_REF || it.type == C::NODE_TYPE_CONDITIONAL) && it.has_depth } # rubocop:disable Style/MultipleComparison
 
       # Whether `\K` is in the node at `index`, or in a group that a call in
       # it reaches.
@@ -155,9 +156,9 @@ module Naraku
           i = root
           while i < @nodes[root].subtree_end
             node = @nodes[i]
-            return true if node.type == :keep
+            return true if node.type == C::NODE_TYPE_KEEP
 
-            if node.type == :call && !called[node.capture_num]
+            if node.type == C::NODE_TYPE_CALL && !called[node.capture_num]
               called[node.capture_num] = true
               pending << @groups[node.capture_num]
             end
@@ -168,7 +169,8 @@ module Naraku
       end
 
       # The tree of the root `root` of the parser (a `Naraku::Node`), and the
-      # indices of its nodes (by identity).
+      # indices of its nodes (by identity). The values of the enumerations of
+      # the parser (Symbols) are those of `Naraku::C` (Integers).
       #
       # @rbs skip
       def self.of(root)
@@ -196,6 +198,13 @@ module Naraku
       # @rbs skip
       def self.member(written, name) = written.class.members.include?(name) ? written.public_send(name) : nil
 
+      # The value of `Naraku::C` of the Symbol `symbol` of an enumeration of the
+      # parser whose constants begin with `prefix` (`:literal` of
+      # `NODE_TYPE` is `C::NODE_TYPE_LITERAL`).
+      #
+      # @rbs skip
+      def self.c_value(prefix, symbol) = C.const_get(:"#{prefix}_#{symbol.upcase}")
+
       # @rbs skip
       def self.node_of(node, exprs)
         type = node.type
@@ -211,14 +220,15 @@ module Naraku
           when :char_type, :char_prop, :char_name then add_exprs(node, exprs)
           else 0
           end
-        Node.new(type, 0, type == :literal ? node.buf : ''.b, member(node, :min) || 0, capture_num,
+        Node.new(c_value(:NODE_TYPE, type), 0, type == :literal ? node.buf : ''.b, member(node, :min) || 0, capture_num,
                  member(node, :resolved_capture_nums) || [], type == :char_class && empty_string_in?(node.expr),
-                 member(node, :has_depth) || false, member(node, :max), member(node, :assertion_type) || :begin_of_line,
-                 expr, member(node, :ignore_case) || false, member(node, :case_fold) || CaseFold::DEFAULT,
-                 member(node, :charset_mode) || :compat, member(node, :string_escapes) || false,
+                 member(node, :has_depth) || false, member(node, :max),
+                 c_value(:ASSERTION_TYPE, member(node, :assertion_type) || :begin_of_line), expr,
+                 member(node, :ignore_case) || false, (member(node, :case_fold) || CaseFold::DEFAULT).to_ext,
+                 c_value(:CHARSET, member(node, :charset_mode) || :compat), member(node, :string_escapes) || false,
                  member(node, :class_sets) || false, member(node, :allows_newline) || false,
-                 member(node, :quantifier_type) || :greedy, member(node, :is_ascii_only) || false,
-                 member(node, :depth) || 0, node.span_offset, node.span_length)
+                 c_value(:QUANTIFIER_TYPE, member(node, :quantifier_type) || :greedy),
+                 member(node, :is_ascii_only) || false, member(node, :depth) || 0, node.span_offset, node.span_length)
       end
 
       # Adds the expression `root` of a class (or a character type, a
@@ -233,9 +243,10 @@ module Naraku
         until stack.empty?
           expr = stack.pop
           children = expr_children_of(expr)
-          exprs << ClassExpr.new(expr.type, 0, member(expr, :code) || 0, member(expr, :is_positive) != false,
-                                 member(expr, :is_ascii_only) || false, member(expr, :char_type) || :word,
-                                 member(expr, :posix_class) || :alnum, member(expr, :name) || '',
+          exprs << ClassExpr.new(c_value(:CLASS_EXPR, expr.type), 0, member(expr, :code) || 0,
+                                 member(expr, :is_positive) != false, member(expr, :is_ascii_only) || false,
+                                 c_value(:CHAR_TYPE, member(expr, :char_type) || :word),
+                                 c_value(:POSIX_CHAR_CLASS, member(expr, :posix_class) || :alnum), member(expr, :name) || '',
                                  member(expr, :name_offset) || 0, member(expr, :name_length) || 0,
                                  expr.span_offset, expr.span_length)
           counts << children.size

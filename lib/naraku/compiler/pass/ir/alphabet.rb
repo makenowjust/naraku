@@ -18,7 +18,7 @@ module Naraku
       #   # A state of an NFA (`ink_nfa_state_t`): its kind, and the argument
       #   # and the states after it, as the kind takes them.
       #   %a{fields: op arg next alt}
-      #   type nfa_state = [nfa_op, u32, u32, u32]
+      #   type nfa_state = [Internal::nfa_op_t, u32, u32, u32]
       #
       #   # An alphabet: the number of its classes, the classes of an invalid
       #   # character, of the end of the string and of the newline that ends
@@ -56,11 +56,11 @@ module Naraku
         loose = false
         states.each do |op, arg, _, _|
           case op
-          when :code then codes << arg
-          when :set, :word_boundary, :not_word_boundary then sets << ir.sets[arg]
-          when :peek then sets << peek_set(ir.strs[arg])
-          when :begin_line, :end_line then lines = true
-          when :end_string_loose then lines = loose = true
+          when Internal::NFA_CODE then codes << arg
+          when Internal::NFA_SET, Internal::NFA_WORD_BOUNDARY, Internal::NFA_NOT_WORD_BOUNDARY then sets << ir.sets[arg]
+          when Internal::NFA_PEEK then sets << peek_set(ir.strs[arg])
+          when Internal::NFA_BEGIN_LINE, Internal::NFA_END_LINE then lines = true
+          when Internal::NFA_END_STRING_LOOSE then lines = loose = true
           end
         end
         sets << [[NEWLINE, NEWLINE]] if lines

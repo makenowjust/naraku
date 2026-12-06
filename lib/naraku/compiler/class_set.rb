@@ -75,9 +75,9 @@ module Naraku
       # the node `i` of `tree`). An error of the pattern in it is a
       # `PatternError`.
       #
-      #: (Tree tree, usize i, Encoding enc, Names names, CharSets char_sets, CaseFolds folds) -> ClassSet
-      def self.of_node(tree, i, enc, names, char_sets, folds)
-        reader = Reader.new(tree, i, enc, names, char_sets, folds)
+      #: (Tree tree, usize i, Names names, CharSets char_sets, CaseFolds folds) -> ClassSet
+      def self.of_node(tree, i, names, char_sets, folds)
+        reader = Reader.new(tree, i, names, char_sets, folds)
         ClassSet.new(reader.nodes, reader.keys, reader.fold_classes, reader.ignore_case)
       end
 
@@ -133,7 +133,7 @@ module Naraku
         end
         if error_at < @nodes.size
           node = @nodes[error_at]
-          raise PatternError.new(ErrorCode::COMPLEMENT_OF_STRINGS, node.span_offset, node.span_length)
+          raise PatternError.new(C::ERR_COMPLEMENT_OF_STRINGS, node.span_offset, node.span_length)
         end
 
         @singles = singles_of_nodes
@@ -307,12 +307,11 @@ module Naraku
         #   type operation = [usize, usize]
 
         # @rbs @tree: Tree
-        # @rbs @enc: Encoding
         # @rbs @names: Names
         # @rbs @char_sets: CharSets
         # @rbs @folds: CaseFolds
-        # @rbs @mode: charset_mode
-        # @rbs @case_fold: CaseFold
+        # @rbs @mode: C::charset_mode_t
+        # @rbs @case_fold: C::case_fold_t
         # @rbs @string_escapes: bool
         # @rbs @key_indices: Hash[Array[u32], usize]
 
@@ -332,11 +331,10 @@ module Naraku
         # The parts of the set of the node `i` of `tree` (a character class, or
         # a property out of a class).
         #
-        #: (Tree tree, usize i, Encoding enc, Names names, CharSets char_sets, CaseFolds folds) -> void
-        def initialize(tree, i, enc, names, char_sets, folds)
+        #: (Tree tree, usize i, Names names, CharSets char_sets, CaseFolds folds) -> void
+        def initialize(tree, i, names, char_sets, folds)
           node = tree.nodes[i]
           @tree = tree
-          @enc = enc
           @names = names
           @char_sets = char_sets
           @folds = folds
@@ -348,7 +346,7 @@ module Naraku
           @keys = []
           @key_indices = {}
           case node.type
-          when :char_class, :char_prop then expression(node.expr)
+          when C::NODE_TYPE_CHAR_CLASS, C::NODE_TYPE_CHAR_PROP then expression(node.expr)
           else raise ArgumentError, "not a set: #{node.type}"
           end
           add_multi_folds
@@ -372,10 +370,11 @@ module Naraku
             close_operations(operations, e)
             expr = exprs[e]
             case expr.type
-            when :complement, :union, :intersection, :difference, :symmetric_difference
+            when C::CLASS_EXPR_COMPLEMENT, C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION, C::CLASS_EXPR_DIFFERENCE,
+                 C::CLASS_EXPR_SYMMETRIC_DIFFERENCE
               operations << [expr.subtree_end, operation(expr)]
               e += 1
-            when :char_type, :posix_class, :char_prop
+            when C::CLASS_EXPR_CHAR_TYPE, C::CLASS_EXPR_POSIX_CLASS, C::CLASS_EXPR_CHAR_PROP
               # A negated item is the complement of the positive one.
               if expr.is_positive
                 item(e)
@@ -410,10 +409,10 @@ module Naraku
         #: (Tree::ClassExpr expr) -> usize
         def operation(expr)
           case expr.type
-          when :complement then add_node(:complement, [], [], expr.span_offset, expr.span_length)
-          when :union then add_node(:union, [], [], 0, 0)
-          when :intersection then add_node(:intersection, [], [], 0, 0)
-          when :difference then add_node(:difference, [], [], 0, 0)
+          when C::CLASS_EXPR_COMPLEMENT then add_node(:complement, [], [], expr.span_offset, expr.span_length)
+          when C::CLASS_EXPR_UNION then add_node(:union, [], [], 0, 0)
+          when C::CLASS_EXPR_INTERSECTION then add_node(:intersection, [], [], 0, 0)
+          when C::CLASS_EXPR_DIFFERENCE then add_node(:difference, [], [], 0, 0)
           else add_node(:symmetric_difference, [], [], 0, 0)
           end
         end
@@ -424,20 +423,21 @@ module Naraku
         def item(e)
           expr = @tree.exprs[e]
           case expr.type
-          when :code then add_node(:ranges, [[expr.code, expr.code]], [], 0, 0)
-          when :range then add_node(:ranges, @char_sets.range(@tree, e, @mode, @string_escapes), [], 0, 0)
-          when :char_type, :posix_class then add_node(:ranges, @char_sets.named(@tree, e, true, @mode), [], 0, 0)
-          when :char_prop
+          when C::CLASS_EXPR_CODE then add_node(:ranges, [[expr.code, expr.code]], [], 0, 0)
+          when C::CLASS_EXPR_RANGE then add_node(:ranges, @char_sets.range(@tree, e, @mode, @string_escapes), [], 0, 0)
+          when C::CLASS_EXPR_CHAR_TYPE, C::CLASS_EXPR_POSIX_CLASS
+            add_node(:ranges, @char_sets.named(@tree, e, true, @mode), [], 0, 0)
+          when C::CLASS_EXPR_CHAR_PROP
             prop_kind, number = @names.prop(expr.name, expr.name_offset, expr.name_length, @mode, true, @string_escapes)
-            if prop_kind == :char
+            if prop_kind == C::PROP_NAME_CHAR
               add_node(:ranges, @char_sets.prop(number, @mode), [], 0, 0)
             else
-              strings(@enc.string_prop_strings(number, mode: @mode))
+              strings(@char_sets.string_prop(number, @mode))
             end
-          when :char_name
+          when C::CLASS_EXPR_CHAR_NAME
             name_kind, codes = @names.char_name(expr.name, expr.name_offset, expr.name_length, @mode, @string_escapes)
-            name_kind == :char ? add_node(:ranges, [[codes[0], codes[0]]], [], 0, 0) : strings([codes])
-          when :string then strings([string_codes(e)])
+            name_kind == C::CHAR_NAME_CHAR ? add_node(:ranges, [[codes[0], codes[0]]], [], 0, 0) : strings([codes])
+          when C::CLASS_EXPR_STRING then strings([string_codes(e)])
           else raise NotImplementedError, "class item #{expr.type}"
           end
         end
@@ -451,7 +451,7 @@ module Naraku
           child = e + 1
           while child < @tree.exprs[e].subtree_end
             expr = @tree.exprs[child]
-            if expr.type == :code
+            if expr.type == C::CLASS_EXPR_CODE
               codes << expr.code
             else
               @names.char_name(expr.name, expr.name_offset, expr.name_length, @mode, @string_escapes)[1].each { codes << it }
@@ -481,7 +481,7 @@ module Naraku
         #
         #: () -> void
         def add_multi_folds
-          return unless @ignore_case && @case_fold.kind != :simple
+          return unless @ignore_case && @case_fold[:kind] != C::CASE_FOLD_SIMPLE
 
           @folds.multi_folds(@case_fold, @mode).each_value { key_index(it) }
         end

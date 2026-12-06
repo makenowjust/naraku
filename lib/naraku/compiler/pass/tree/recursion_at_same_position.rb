@@ -141,10 +141,10 @@ module Naraku
           children = any_child?(may_read, i)
           may_read[i] =
             case node.type
-            when :literal then !node.buf.empty?
-            when :keep, :assertion then false
-            when :quantifier then repeats?(node) && children
-            when :capture, :group, :atomic, :conditional, :concat, :alt then children
+            when C::NODE_TYPE_LITERAL then !node.buf.empty?
+            when C::NODE_TYPE_KEEP, C::NODE_TYPE_ASSERTION then false
+            when C::NODE_TYPE_QUANTIFIER then repeats?(node) && children
+            when C::NODE_TYPE_CAPTURE, C::NODE_TYPE_GROUP, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_CONDITIONAL, C::NODE_TYPE_CONCAT, C::NODE_TYPE_ALT then children
             else true
             end
         end
@@ -242,23 +242,23 @@ module Naraku
           index, dir, reading = pending.pop
           node = nodes[index]
           case node.type
-          when :call then edges << Edge.new(from, index, dir, reading)
-          when :assertion
+          when C::NODE_TYPE_CALL then edges << Edge.new(from, index, dir, reading)
+          when C::NODE_TYPE_ASSERTION
             case node.assertion_type
-            when :positive_lookahead, :negative_lookahead then push_children(pending, index, :forward, reading)
-            when :positive_lookbehind, :negative_lookbehind then push_children(pending, index, :backward, reading)
+            when C::ASSERTION_TYPE_POSITIVE_LOOKAHEAD, C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD then push_children(pending, index, :forward, reading)
+            when C::ASSERTION_TYPE_POSITIVE_LOOKBEHIND, C::ASSERTION_TYPE_NEGATIVE_LOOKBEHIND then push_children(pending, index, :backward, reading)
             end
-          when :quantifier
+          when C::NODE_TYPE_QUANTIFIER
             next unless repeats?(node)
 
             # The earlier iterations, if any.
             upper = node.upper_bound
             more = upper.nil? || upper > 1
             push_children(pending, index, dir, then_read(reading, dir, more && any_child?(@may_read, index), true))
-          when :absence
+          when C::NODE_TYPE_ABSENCE
             # X is read from the current position, or after it.
             push_children(pending, index, dir, then_read(reading, dir, true, true))
-          when :concat
+          when C::NODE_TYPE_CONCAT
             # Each child after the readings of those before it in the
             # direction.
             visits = [] #: Array[visit]

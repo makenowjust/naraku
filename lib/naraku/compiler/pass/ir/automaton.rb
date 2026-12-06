@@ -29,8 +29,8 @@ module Naraku
     class Automaton # :nodoc: # rubocop:disable Metrics/ClassLength
       # @rbs!
       #   # The kind of a state while the automaton is made: those of the NFA
-      #   # (`nfa_op`), GOTO, which only goes on to the state `next`, and
-      #   # LOOP_ENTER and LOOP_END (`unfold_loops`).
+      #   # (`Internal::nfa_op_t`), GOTO, which only goes on to the state
+      #   # `next`, and LOOP_ENTER and LOOP_END (`unfold_loops`).
       #   type op = :code | :set | :split | :begin_line | :end_line | :begin_string | :end_string | :end_string_loose
       #           | :begin_matching | :word_boundary | :not_word_boundary | :peek | :save | :match | :fail | :goto
       #           | :loop_enter | :loop_end
@@ -128,7 +128,7 @@ module Naraku
       class TooLarge < Unsupported; end
 
       # @rbs @ir: IR
-      # @rbs @enc: Encoding
+      # @rbs @enc: C::Encoding
       # @rbs @max_states: usize
       # @rbs @too_large: bool
       # @rbs @absence: usize?
@@ -146,7 +146,7 @@ module Naraku
       # The automata of the IR `ir` in `enc`, of at most `max_states` states
       # each.
       #
-      #: (IR ir, Encoding enc, usize max_states) -> void
+      #: (IR ir, C::Encoding enc, usize max_states) -> void
       def initialize(ir, enc, max_states)
         @ir = ir
         @enc = enc
@@ -408,24 +408,24 @@ module Naraku
         out
       end
 
-      #: (op op) -> nfa_op
+      #: (op op) -> Internal::nfa_op_t
       def nfa_op(op)
         case op
-        when :code then :code
-        when :set then :set
-        when :split then :split
-        when :begin_line then :begin_line
-        when :end_line then :end_line
-        when :begin_string then :begin_string
-        when :end_string then :end_string
-        when :end_string_loose then :end_string_loose
-        when :begin_matching then :begin_matching
-        when :word_boundary then :word_boundary
-        when :not_word_boundary then :not_word_boundary
-        when :peek then :peek
-        when :save then :save
-        when :match then :match
-        when :fail then :fail
+        when :code then Internal::NFA_CODE
+        when :set then Internal::NFA_SET
+        when :split then Internal::NFA_SPLIT
+        when :begin_line then Internal::NFA_BEGIN_LINE
+        when :end_line then Internal::NFA_END_LINE
+        when :begin_string then Internal::NFA_BEGIN_STRING
+        when :end_string then Internal::NFA_END_STRING
+        when :end_string_loose then Internal::NFA_END_STRING_LOOSE
+        when :begin_matching then Internal::NFA_BEGIN_MATCHING
+        when :word_boundary then Internal::NFA_WORD_BOUNDARY
+        when :not_word_boundary then Internal::NFA_NOT_WORD_BOUNDARY
+        when :peek then Internal::NFA_PEEK
+        when :save then Internal::NFA_SAVE
+        when :match then Internal::NFA_MATCH
+        when :fail then Internal::NFA_FAIL
         else raise 'a state that the NFA does not have'
         end
       end
@@ -590,11 +590,11 @@ module Naraku
         codes = [] #: Array[u32]
         offset = 0 #: usize
         while offset < bytes.bytesize
-          char = @enc.next_char(bytes, offset)
-          raise Unsupported, 'an invalid string' unless char.status == :valid
+          char = C.scheme_next(C.encoding_t(@enc)[:scheme], bytes.byteslice(offset, bytes.bytesize - offset))
+          raise Unsupported, 'an invalid string' unless char[:status] == C::CHAR_VALID
 
-          codes << char.code
-          offset += char.len
+          codes << char[:code]
+          offset += char[:len]
         end
         codes
       end
@@ -614,9 +614,9 @@ module Naraku
         codes.size.times do |k|
           i = codes.size - 1 - k
           ways = [] #: Array[fold_way]
-          unfolded = @enc.unfold(codes[i, Encoding::MAX_FOLD_LEN], case_fold:, mode: charset_mode, exact: false)
-          unfolded.each { ways << [it.folded_len, it.code] } # rubocop:disable Style/MapIntoArray
-          folded = @enc.fold(codes[i], case_fold:, mode: charset_mode)
+          unfolded = C.encoding_unfold(@enc, charset_mode, case_fold, codes[i, C::MAX_FOLD_LEN])
+          unfolded.each { ways << [it[:folded_len], it[:code]] } # rubocop:disable Style/MapIntoArray
+          folded = C.encoding_fold(@enc, charset_mode, case_fold, codes[i])
           ways << [1, codes[i]] if folded.size == 1 && folded[0] == codes[i]
           states = [] #: Array[usize]
           ways.uniq.each do |n, code|

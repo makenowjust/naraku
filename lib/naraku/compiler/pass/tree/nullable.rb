@@ -56,16 +56,16 @@ module Naraku
           node = nodes[i]
           nullable[i] =
             case node.type
-            when :literal then node.buf.empty?
-            when :char_class then node.has_empty_string
-            when :keep, :assertion, :absence then true
-            when :back_ref then node.capture_nums.any? { @groups[it] }
-            when :call then @groups[node.capture_num]
-            when :quantifier then node.lower_bound.zero? || all_children?(nullable, i)
-            when :capture, :group, :atomic, :concat then all_children?(nullable, i)
+            when C::NODE_TYPE_LITERAL then node.buf.empty?
+            when C::NODE_TYPE_CHAR_CLASS then node.has_empty_string
+            when C::NODE_TYPE_KEEP, C::NODE_TYPE_ASSERTION, C::NODE_TYPE_ABSENCE then true
+            when C::NODE_TYPE_BACK_REF then node.capture_nums.any? { @groups[it] }
+            when C::NODE_TYPE_CALL then @groups[node.capture_num]
+            when C::NODE_TYPE_QUANTIFIER then node.lower_bound.zero? || all_children?(nullable, i)
+            when C::NODE_TYPE_CAPTURE, C::NODE_TYPE_GROUP, C::NODE_TYPE_ATOMIC, C::NODE_TYPE_CONCAT then all_children?(nullable, i)
             # A branch that is not written matches the empty string.
-            when :conditional then num_children(i) < 2 || any_child?(nullable, i)
-            when :alt then any_child?(nullable, i)
+            when C::NODE_TYPE_CONDITIONAL then num_children(i) < 2 || any_child?(nullable, i)
+            when C::NODE_TYPE_ALT then any_child?(nullable, i)
             else false
             end
         end

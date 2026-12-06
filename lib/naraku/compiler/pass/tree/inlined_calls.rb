@@ -35,7 +35,7 @@ module Naraku
         return inlined if @tree.reads_levels?
 
         recursive = recursive_calls
-        nodes.each_with_index { |node, i| inlined[i] = true if node.type == :call && !recursive[i] }
+        nodes.each_with_index { |node, i| inlined[i] = true if node.type == C::NODE_TYPE_CALL && !recursive[i] }
         return inlined unless inlined.include?(true)
 
         # The nodes that the expansion adds to the pattern, and to each group
@@ -44,7 +44,7 @@ module Naraku
         added = expanded_size(0, inlined, sizes) - nodes[0].subtree_end
         counted = Array.new(@tree.groups.size, false)
         nodes.each_with_index do |node, i|
-          next if node.type != :call || inlined[i] || counted[node.capture_num]
+          next if node.type != C::NODE_TYPE_CALL || inlined[i] || counted[node.capture_num]
 
           counted[node.capture_num] = true
           group = @tree.groups[node.capture_num]
@@ -65,12 +65,12 @@ module Naraku
         recursive = Array.new(nodes.size, false)
         searched = Array.new(@tree.groups.size, false)
         nodes.each do |node|
-          next if node.type != :call || searched[node.capture_num]
+          next if node.type != C::NODE_TYPE_CALL || searched[node.capture_num]
 
           searched[node.capture_num] = true
           reached = reached_from(node.capture_num)
           nodes.each_with_index do |other, i|
-            recursive[i] = true if other.type == :call && other.capture_num == node.capture_num && reached[i]
+            recursive[i] = true if other.type == C::NODE_TYPE_CALL && other.capture_num == node.capture_num && reached[i]
           end
         end
         recursive
@@ -94,7 +94,7 @@ module Naraku
               next
             end
             reached[i] = true
-            pending << nodes[i].capture_num if nodes[i].type == :call
+            pending << nodes[i].capture_num if nodes[i].type == C::NODE_TYPE_CALL
             i += 1
           end
         end

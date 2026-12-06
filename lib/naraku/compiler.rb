@@ -27,9 +27,6 @@ module Naraku
     # The opcodes of the instructions, by their names (tools/lib/engine_insns.rb).
     OPCODES = Program::INSNS.each_with_index.to_h { |(name, _), op| [name, op] }.freeze # :nodoc:
 
-    # The kinds of the states of an NFA (`ink_nfa_op_t`), by their names.
-    NFA_OPS = Program::NFA_OPS.each_with_index.to_h.freeze # :nodoc:
-
     # :call-seq:
     #   compile(pattern, result, enc, implementation: :c, optimize: true, **options) -> Naraku::Program
     #
@@ -76,7 +73,7 @@ module Naraku
         return Program.new(@enc) { Internal.program_of(@result.c_root, @enc.c_encoding, options, it) }
       end
 
-      lowered = Pipeline.compile(Tree.of(@result.tree).first, @enc, @result.num_capture_groups, pipeline_settings)
+      lowered = with_prop_cache { Pipeline.compile(tree, @enc.c_encoding, it, @result.num_capture_groups, pipeline_settings) }
       Program.new(@enc, *program_args(lowered), settings)
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
@@ -89,14 +86,14 @@ module Naraku
       return Program.args_of(Internal.lower(@result.c_root, @enc.c_encoding, c_options({}))) if @implementation == :c
 
       settings = pipeline_settings(checks: false)
-      program_args(Pipeline.compile(Tree.of(@result.tree).first, @enc, @result.num_capture_groups, settings))
+      program_args(with_prop_cache { Pipeline.compile(tree, @enc.c_encoding, it, @result.num_capture_groups, settings) })
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
 
     # The IR of the tree of the result, by the Ruby (for the tests).
     def build # :nodoc:
-      Pipeline.build(Tree.of(@result.tree).first, @enc, @result.num_capture_groups, @optimize)
+      with_prop_cache { Pipeline.build(tree, @enc.c_encoding, it, @result.num_capture_groups, @optimize) }
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
@@ -109,6 +106,21 @@ module Naraku
     end
 
     private
+
+    # The tree of the compiler (`Tree`) of the tree of the result.
+    def tree = Tree.of(@result.tree).first
+
+    # The value of the block, given a cache of the ranges and the strings of
+    # the properties (`Naraku::C::PropCache`) for one compilation, which is
+    # freed after it.
+    def with_prop_cache
+      cache = C.prop_cache_new || raise(Error.from_code(C::ERR_MEMORY_ALLOCATION_FAILED))
+      begin
+        yield cache
+      ensure
+        C.prop_cache_free(cache)
+      end
+    end
 
     # The options of a compilation in C (`ink_compile_options_t`), with the
     # limits and the options of the matchings of `settings` (as
@@ -158,8 +170,8 @@ module Naraku
     end
 
     # The NFA of `Automaton#to_a` as `Naraku::Program.new` takes it: the
-    # states each `[op, arg, next, alt]` in a row, `op` the index of its kind
-    # in `Program::NFA_OPS`.
+    # states each `[op, arg, next, alt]` in a row, `op` a kind of
+    # `ink_nfa_op_t` (`Naraku::Internal::NFA_CODE`, ...).
     def nfa_args(nfa)
       states, start, search_start, reverse_states, reverse_start, alphabet = nfa
       [states_args(states), start, search_start, states_args(reverse_states), reverse_start, alphabet]
@@ -173,7 +185,7 @@ module Naraku
       [flags_and_starts.flatten, states_args(forward_states), states_args(backward_states), alphabet]
     end
 
-    def states_args(states) = states.flat_map { |op, arg, nxt, alt| [NFA_OPS.fetch(op), arg, nxt, alt] }
+    def states_args(states) = states.flat_map(&:itself)
 
     # The settings of the program (see `Naraku::Program.new`): the limits of
     # its matchings, those of the host (over `Program::DEFAULT_MATCH_LIMITS`)

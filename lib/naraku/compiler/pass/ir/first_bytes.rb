@@ -50,7 +50,7 @@ module Naraku
       NEWLINE = 0x0A #: u32
 
       # @rbs @ir: IR
-      # @rbs @enc: Encoding
+      # @rbs @enc: C::Encoding
       # @rbs @sets: Hash[usize, byte_set]
       # @rbs @fold_strs: Hash[folded_str, byte_set]
       # @rbs @peeks: Hash[usize, byte_set]
@@ -59,7 +59,7 @@ module Naraku
       # @rbs @after_looks: Array[byte_set]
       # @rbs @changed: bool
 
-      #: (IR ir, Encoding enc) -> void
+      #: (IR ir, C::Encoding enc) -> void
       def initialize(ir, enc)
         @ir = ir
         @enc = enc
@@ -179,7 +179,7 @@ module Naraku
         when IR::CharSet then @sets[op.set] ||= first_bytes(@ir.sets[op.set])
         when IR::StrFold then @fold_strs[[op.fold_str, op.fold]] ||= fold_first_bytes(op.fold_str, op.fold)
         when IR::Any, IR::GraphemeCluster then ALL_BYTES
-        when IR::AnyButNewline then @enc.ascii_compatible? ? ALL_BYTES ^ (1 << NEWLINE) : ALL_BYTES
+        when IR::AnyButNewline then ascii_compatible? ? ALL_BYTES ^ (1 << NEWLINE) : ALL_BYTES
         when IR::BackRef, IR::BackRefBack, IR::BackRefFold, IR::BackRefFoldBack, IR::BackRefLevel, IR::BackRefLevelBack,
              IR::BackRefLevelFold, IR::BackRefLevelFoldBack, IR::StrBack, IR::CharSetBack, IR::AnyBack,
              IR::AnyButNewlineBack, IR::GraphemeClusterBack, IR::StrFoldBack, IR::AtomicEnd
@@ -220,7 +220,7 @@ module Naraku
         codes = @ir.fold_strs[fold_str]
         charset_mode, case_fold = @ir.case_fold_of(fold)
         chars = [] #: Array[u32]
-        [codes.size, Encoding::MAX_FOLD_LEN].min.times do |i|
+        [codes.size, C::MAX_FOLD_LEN].min.times do |i|
           @case_folds.folding_to(codes[0, i + 1], case_fold, charset_mode).each { chars << it }
         end
         ranges = [] #: Array[code_range]
@@ -234,13 +234,18 @@ module Naraku
       #
       #: (Array[code_range] ranges) -> byte_set
       def first_bytes(ranges)
-        utf_8 = @enc.scheme == :utf_8 # rubocop:disable Naming/VariableNumber
-        return ALL_BYTES unless utf_8 || @enc.ascii_compatible?
+        utf_8 = C.encoding_t(@enc)[:scheme] == C::SCHEME_UTF_8 # rubocop:disable Naming/VariableNumber
+        return ALL_BYTES unless utf_8 || ascii_compatible?
 
         bytes = utf_8 ? utf_8_first_bytes(ranges) : ascii_first_bytes(ranges)
         invalid = ranges.any? { it[0].zero? }
         invalid ? bytes | byte_range(0x80, 0xFF) : bytes
       end
+
+      # Whether the encoding is compatible with ASCII.
+      #
+      #: () -> bool
+      def ascii_compatible? = C.scheme_info(C.encoding_t(@enc)[:scheme])[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE)
 
       #: (Array[code_range] ranges) -> byte_set
       def utf_8_first_bytes(ranges)

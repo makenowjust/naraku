@@ -99,14 +99,15 @@ module Naraku
       module_function
 
       # The program of the tree `tree` of a pattern of `num_captures` groups
-      # for `enc`, lowered with `settings`. An error of the pattern is a
-      # `PatternError`. In C, the C calls it with the tree in the arena of the
+      # for `enc`, lowered with `settings`, the ranges and the strings of the
+      # properties kept in `prop_cache` (of the compilation, which its caller
+      # makes and frees). An error of the pattern is a `PatternError`. In C, the C calls it with the tree in the arena of the
       # compiler, which `build` frees, and the result is in the arena of the
       # compiler after it.
       #
-      #: (Tree tree, Encoding enc, u32 num_captures, Settings settings) -> Lowered
-      def compile(tree, enc, num_captures, settings)
-        ir = build(tree, enc, num_captures, settings.optimize)
+      #: (Tree tree, C::Encoding enc, C::PropCache prop_cache, u32 num_captures, Settings settings) -> Lowered
+      def compile(tree, enc, prop_cache, num_captures, settings)
+        ir = build(tree, enc, prop_cache, num_captures, settings.optimize)
         lowered = lower(ir, enc, settings)
         check_execution_settings(lowered, settings)
         lowered
@@ -119,11 +120,11 @@ module Naraku
       # the same position that its pass finds, after its check of `\K` in the
       # lookarounds (see `Builder#build_pattern`).
       #
-      #: %a{stage} (Tree tree, Encoding enc, u32 num_captures, bool optimize) -> IR
-      def build(tree, enc, num_captures, optimize)
+      #: %a{stage} (Tree tree, C::Encoding enc, C::PropCache prop_cache, u32 num_captures, bool optimize) -> IR
+      def build(tree, enc, prop_cache, num_captures, optimize)
         names = Names.new(enc)
         folds = CaseFolds.new(enc)
-        char_sets = CharSets.new(enc, names, folds)
+        char_sets = CharSets.new(enc, prop_cache, names, folds)
         nullable = Nullable.new(tree)
         recursion = RecursionAtSamePosition.new(tree, nullable).find
         inlined = Array.new(tree.nodes.size, false)
@@ -142,7 +143,7 @@ module Naraku
       # prefilter and the automata add strings and sets to the IR, in this
       # order, which the program has.
       #
-      #: %a{stage} (IR ir, Encoding enc, Settings settings) -> Lowered
+      #: %a{stage} (IR ir, C::Encoding enc, Settings settings) -> Lowered
       def lower(ir, enc, settings)
         memo_locations = MemoLocations.new(ir)
         locations = memo_locations.locations
@@ -154,7 +155,7 @@ module Naraku
         lowering.lower_program(enc)
         memo = lowering.memoization
         prefilter = first_bytes.nil? ? Prefilter.none : Prefilter.of(ir, enc, first_bytes)
-        automaton = Automaton.new(ir, enc, settings.max_nfa_size / Program::NFA_STATE_SIZE)
+        automaton = Automaton.new(ir, enc, settings.max_nfa_size / Internal::NFA_STATE_SIZE)
         nfa = automaton.to_a
         absences = nil #: Automaton::absences?
         absences = automaton.absences if ir.num_shortest_matches.positive?
@@ -174,11 +175,11 @@ module Naraku
       #: (Lowered lowered, Settings settings) -> void
       def check_execution_settings(lowered, settings)
         if settings.no_backtrack && lowered.nfa.nil?
-          code = lowered.nfa_too_large ? ErrorCode::NFA_SIZE_LIMIT_EXCEEDED : ErrorCode::BACKTRACKING_REQUIRED
+          code = lowered.nfa_too_large ? C::ERR_NFA_SIZE_LIMIT_EXCEEDED : C::ERR_BACKTRACKING_REQUIRED
           raise PatternError.new(code, 0, settings.pattern_length)
         end
         _, _, linear = lowered.memo
-        raise PatternError.new(ErrorCode::NOT_MEMOIZABLE, 0, settings.pattern_length) if settings.must_be_memoizable && !linear
+        raise PatternError.new(C::ERR_NOT_MEMOIZABLE, 0, settings.pattern_length) if settings.must_be_memoizable && !linear
       end
     end
   end

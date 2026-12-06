@@ -67,14 +67,14 @@ module Naraku
       # The prefilter of the IR of a pattern, of the first bytes of its
       # blocks.
       #
-      #: (IR ir, Encoding enc, FirstBytes first_bytes) -> fields
+      #: (IR ir, C::Encoding enc, FirstBytes first_bytes) -> fields
       def self.of(ir, enc, first_bytes) = Reader.new(ir, enc, first_bytes).fields
 
       # The prefilter that rules nothing out (that of a program without the
       # optimizations).
       #
       #: () -> fields
-      def self.none = [Program::PREFILTER_NONE, 0, 0, 0, 0, 0, 0, 0, 0, Program::PREFILTER_NO_BOUND]
+      def self.none = [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0, 0, 0, 0, Internal::PREFILTER_NO_BOUND]
 
       # Whether the operation reads nothing and moves nowhere.
       #
@@ -124,10 +124,10 @@ module Naraku
       # are known.
       class ByteSets
         # @rbs @ir: IR
-        # @rbs @enc: Encoding
+        # @rbs @enc: C::Encoding
         # @rbs @lengths: Lengths
 
-        #: (IR ir, Encoding enc, Lengths lengths) -> void
+        #: (IR ir, C::Encoding enc, Lengths lengths) -> void
         def initialize(ir, enc, lengths)
           @ir = ir
           @enc = enc
@@ -168,7 +168,7 @@ module Naraku
             char = encode(ranges[0][0])
             return of_bytes(char, char.bytesize)
           end
-          return [] unless @enc.ascii_compatible? && ranges.last[1] <= 0x7F
+          return [] unless ascii_compatible? && ranges.last[1] <= 0x7F
 
           bytes = 0 #: byte_set
           ranges.each do |first, last|
@@ -186,11 +186,16 @@ module Naraku
         #
         #: (u32 code) -> String
         def encode(code)
-          result = @enc.encode_with_status(code)
-          result.status == :ok ? result.bytes : ''
+          result, bytes = C.scheme_encode(C.encoding_t(@enc)[:scheme], code, C::SCHEME_MAX_CHAR_LEN)
+          result[:status] == C::ENCODE_OK ? bytes : ''
         end
 
         private
+
+        # Whether the encoding is compatible with ASCII.
+        #
+        #: () -> bool
+        def ascii_compatible? = C.scheme_info(C.encoding_t(@enc)[:scheme])[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE)
 
         # The set of each byte of the first `max` bytes of the bytes at most.
         #
@@ -670,14 +675,14 @@ module Naraku
         MAX_SEARCHED_BYTES = 3 #: usize
 
         # @rbs @ir: IR
-        # @rbs @enc: Encoding
+        # @rbs @enc: C::Encoding
         # @rbs @first_bytes: FirstBytes
         # @rbs @lengths: Lengths
         # @rbs @byte_sets: ByteSets
         # @rbs @rows: Rows
         # @rbs @predecessors: Array[Array[usize]]
 
-        #: (IR ir, Encoding enc, FirstBytes first_bytes) -> void
+        #: (IR ir, C::Encoding enc, FirstBytes first_bytes) -> void
         def initialize(ir, enc, first_bytes)
           @ir = ir
           @enc = enc
@@ -695,26 +700,26 @@ module Naraku
         def fields
           min_len = bound(@lengths.min)
           to_end = max_to_end
-          return [Program::PREFILTER_BEGIN_STRING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end] if starts_with?(:begin_string)
-          return [Program::PREFILTER_BEGIN_MATCHING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end] if starts_with?(:begin_matching)
+          return [Internal::PREFILTER_BEGIN_STRING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end] if starts_with?(:begin_string)
+          return [Internal::PREFILTER_BEGIN_MATCHING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end] if starts_with?(:begin_matching)
 
           flags = 0 #: u32
-          flags |= Program::PREFILTER_LINE_HEAD if starts_with?(:begin_line)
+          flags |= Internal::PREFILTER_LINE_HEAD if starts_with?(:begin_line)
           case dot_star
-          when :once then flags |= Program::PREFILTER_ONCE
-          when :next_line then flags |= Program::PREFILTER_NEXT_LINE
+          when :once then flags |= Internal::PREFILTER_ONCE
+          when :next_line then flags |= Internal::PREFILTER_NEXT_LINE
           end
           needle = best_needle
           literals = literals_of(needle)
-          return [Program::PREFILTER_LITERALS, @ir.str(pack_literals(literals)), 0, 0, 0, 0, flags, 0, min_len, to_end] if literals
+          return [Internal::PREFILTER_LITERALS, @ir.str(pack_literals(literals)), 0, 0, 0, 0, flags, 0, min_len, to_end] if literals
 
           head = 0 #: usize
           unless at_position?(needle)
             table = head_table
             needle = single_byte(table) if needle.nil?
             if table && !at_position?(needle)
-              flags |= Program::PREFILTER_HEAD
-              flags |= Program::PREFILTER_LOOP_BEFORE_NEEDLE if loop_before_needle?(needle)
+              flags |= Internal::PREFILTER_HEAD
+              flags |= Internal::PREFILTER_LOOP_BEFORE_NEEDLE if loop_before_needle?(needle)
               head = @ir.str(table)
             end
           end
@@ -728,7 +733,7 @@ module Naraku
         # below it.
         #
         #: (usize? value) -> u32
-        def bound(value) = value && value < Program::PREFILTER_NO_BOUND ? value : Program::PREFILTER_NO_BOUND
+        def bound(value) = value && value < Internal::PREFILTER_NO_BOUND ? value : Internal::PREFILTER_NO_BOUND
 
         # If every match ends at the end of the string, the most bytes from
         # where it is tried to the end (with those of a newline before it for
@@ -737,12 +742,12 @@ module Naraku
         #: () -> u32
         def max_to_end
           max = @lengths.max
-          return Program::PREFILTER_NO_BOUND if @lengths.end_anchor == :none || max.nil?
+          return Internal::PREFILTER_NO_BOUND if @lengths.end_anchor == :none || max.nil?
 
           newline = 0 #: usize
           if @lengths.end_anchor == :end_string_loose
             bytes = @byte_sets.encode(0x0A)
-            newline = bytes.empty? ? @enc.max_len : bytes.bytesize
+            newline = bytes.empty? ? C.scheme_info(C.encoding_t(@enc)[:scheme])[:max_len] : bytes.bytesize
           end
           bound(max + newline)
         end
@@ -1092,11 +1097,11 @@ module Naraku
         #
         #: (Needle? needle) -> needle_fields
         def needle_fields(needle)
-          return [Program::PREFILTER_NONE, 0, 0, 0, 0, 0] if needle.nil?
+          return [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0] if needle.nil?
 
           min_distance = bound(needle.min)
           max_distance = bound(needle.max)
-          return [Program::PREFILTER_SETS, @ir.str(pack_sets(needle.sets)), 0, 0, min_distance, max_distance] if needle.kind == :sets
+          return [Internal::PREFILTER_SETS, @ir.str(pack_sets(needle.sets)), 0, 0, min_distance, max_distance] if needle.kind == :sets
 
           bytes = [] #: Array[u8]
           needle.sets.each { bytes << (it.bit_length - 1) } # rubocop:disable Style/MapIntoArray
@@ -1104,7 +1109,7 @@ module Naraku
           bytes.size.times { offsets << it }
           offsets.sort_by! { [rank(bytes[it]), it] }
           offset2 = offsets.size > 1 ? offsets[1] : offsets[0]
-          [Program::PREFILTER_LITERAL, @ir.str(bytes.pack('C*')), offsets[0], offset2, min_distance, max_distance]
+          [Internal::PREFILTER_LITERAL, @ir.str(bytes.pack('C*')), offsets[0], offset2, min_distance, max_distance]
         end
 
         # The sets as a string: 32 bytes each, the bit `b % 8` of the byte `b /
@@ -1361,7 +1366,7 @@ module Naraku
         def rank(byte)
           COMMON.bytesize.times { |i| return 255 - i if COMMON.getbyte(i) == byte }
 
-          utf8 = @enc.scheme == :utf_8 # rubocop:disable Naming/VariableNumber
+          utf8 = C.encoding_t(@enc)[:scheme] == C::SCHEME_UTF_8
           return utf8 ? 190 : 150 if byte >= 0xC0
           return utf8 ? 130 : 150 if byte >= 0x80
           return 200 if byte.between?(0x61, 0x7A)

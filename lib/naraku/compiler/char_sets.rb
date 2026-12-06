@@ -12,7 +12,7 @@ module Naraku
       #   # A property of characters and the charset of a mode: the key of
       #   # the table of the ranges of the properties.
       #   %a{fields: prop mode}
-      #   type prop_key = [u32, charset_mode]
+      #   type prop_key = [u32, C::charset_mode_t]
       #
       #   # The characters that a set reads, and the sequences of characters
       #   # (arrays of codes) that it also reads, the shorter first.
@@ -26,14 +26,19 @@ module Naraku
       #   %a{fields: complement expr positive}
       #   type outermost = [bool, usize, bool]
 
-      # @rbs @enc: Encoding
+      # @rbs @enc: C::Encoding
+      # @rbs @prop_cache: C::PropCache
       # @rbs @names: Names
       # @rbs @folds: CaseFolds
       # @rbs @props: Hash[prop_key, Array[code_range]]
 
-      #: (Encoding enc, Names names, CaseFolds folds) -> void
-      def initialize(enc, names, folds)
+      # The sets of `enc`, whose ranges and strings of the properties are kept
+      # in `prop_cache` (of the compilation).
+      #
+      #: (C::Encoding enc, C::PropCache prop_cache, Names names, CaseFolds folds) -> void
+      def initialize(enc, prop_cache, names, folds)
         @enc = enc
+        @prop_cache = prop_cache
         @names = names
         @folds = folds
         @props = {}
@@ -41,36 +46,42 @@ module Naraku
 
       # The codes of the property `prop` in the charset of `mode`.
       #
-      #: (u32 prop, charset_mode mode) -> Array[code_range]
+      #: (C::char_prop_t prop, C::charset_mode_t mode) -> Array[code_range]
       def prop(prop, mode)
-        @props[[prop, mode]] ||= CodeRanges.normalize(@enc.prop_ranges(prop, mode:)).freeze
+        @props[[prop, mode]] ||= CodeRanges.normalize(prop_ranges(prop, mode)).freeze
       end
+
+      # The strings of the property of strings `prop` in the charset of
+      # `mode`, as arrays of codes.
+      #
+      #: (C::string_prop_t prop, C::charset_mode_t mode) -> Array[Array[u32]]
+      def string_prop(prop, mode) = C.encoding_string_prop_strings_cached(@enc, mode, prop, @prop_cache)
 
       # The word characters, of ASCII only with `ascii_only` (`\b`, `\B`).
       #
-      #: (charset_mode mode, bool ascii_only) -> Array[code_range]
-      def word(mode, ascii_only) = of_prop(Encoding::CHAR_PROP_WORD, ascii_only, true, mode)
+      #: (C::charset_mode_t mode, bool ascii_only) -> Array[code_range]
+      def word(mode, ascii_only) = of_prop(C::CHAR_PROP_WORD, ascii_only, true, mode)
 
       # A character type or a POSIX bracket (the expression `e` of `tree`): the
       # codes of its property, of ASCII only if it is so, or the others unless
       # `positive`.
       #
-      #: (Tree tree, usize e, bool positive, charset_mode mode) -> Array[code_range]
+      #: (Tree tree, usize e, bool positive, C::charset_mode_t mode) -> Array[code_range]
       def named(tree, e, positive, mode)
         expr = tree.exprs[e]
-        number = expr.type == :char_type ? char_type_prop(expr.char_type) : posix_class_prop(expr.posix_class)
+        number = expr.type == C::CLASS_EXPR_CHAR_TYPE ? char_type_prop(expr.char_type) : posix_class_prop(expr.posix_class)
         of_prop(number, expr.is_ascii_only, positive, mode)
       end
 
       # The codes of a range of a class (the expression `e` of `tree`, whose
       # children are its ends; `string_escapes` of the class).
       #
-      #: (Tree tree, usize e, charset_mode mode, bool string_escapes) -> Array[code_range]
+      #: (Tree tree, usize e, C::charset_mode_t mode, bool string_escapes) -> Array[code_range]
       def range(tree, e, mode, string_escapes)
         first = range_end(tree, e + 1, mode, string_escapes)
         last = range_end(tree, tree.exprs[e + 1].subtree_end, mode, string_escapes)
         expr = tree.exprs[e]
-        raise PatternError.new(ErrorCode::CHAR_CLASS_RANGE_OUT_OF_ORDER, expr.span_offset, expr.span_length) if first > last
+        raise PatternError.new(C::ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER, expr.span_offset, expr.span_length) if first > last
 
         [[first, last]]
       end
@@ -84,7 +95,7 @@ module Naraku
       def of_node(tree, i)
         node = tree.nodes[i]
         case node.type
-        when :char_type, :char_prop, :char_class
+        when C::NODE_TYPE_CHAR_TYPE, C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS
           of_expr(tree, node.expr, node.charset_mode, node.string_escapes, true, false)
         else raise ArgumentError, "not a set: #{node.type}"
         end
@@ -113,11 +124,11 @@ module Naraku
         while e < tree.exprs[node.expr].subtree_end
           expr = tree.exprs[e]
           case expr.type
-          when :char_prop then @names.prop(expr.name, expr.name_offset, expr.name_length, mode, class_sets, string_escapes)
-          when :char_name then @names.char_name(expr.name, expr.name_offset, expr.name_length, mode, string_escapes)
-          when :range then range(tree, e, mode, string_escapes)
+          when C::CLASS_EXPR_CHAR_PROP then @names.prop(expr.name, expr.name_offset, expr.name_length, mode, class_sets, string_escapes)
+          when C::CLASS_EXPR_CHAR_NAME then @names.char_name(expr.name, expr.name_offset, expr.name_length, mode, string_escapes)
+          when C::CLASS_EXPR_RANGE then range(tree, e, mode, string_escapes)
           end
-          e = expr.type == :range ? expr.subtree_end : e + 1
+          e = expr.type == C::CLASS_EXPR_RANGE ? expr.subtree_end : e + 1
         end
       end
 
@@ -131,7 +142,7 @@ module Naraku
       #: (Tree tree, usize i) -> void
       def check_complements(tree, i)
         node = tree.nodes[i]
-        return unless node.type == :char_class && node.string_escapes
+        return unless node.type == C::NODE_TYPE_CHAR_CLASS && node.string_escapes
 
         check_complements_in(tree, node.expr, node.charset_mode)
       end
@@ -190,54 +201,64 @@ module Naraku
       # The codes of the property `prop`, of ASCII only with `ascii_only`, or
       # the others unless `positive`.
       #
-      #: (u32 prop, bool ascii_only, bool positive, charset_mode mode) -> Array[code_range]
+      #: (C::char_prop_t prop, bool ascii_only, bool positive, C::charset_mode_t mode) -> Array[code_range]
       def of_prop(prop, ascii_only, positive, mode)
         ranges = prop(prop, mode)
-        ranges = CodeRanges.intersection(ranges, prop(Encoding::CHAR_PROP_ASCII, mode)) if ascii_only
+        ranges = CodeRanges.intersection(ranges, prop(C::CHAR_PROP_ASCII, mode)) if ascii_only
         positive ? ranges : CodeRanges.complement(ranges)
+      end
+
+      # The ranges of the property `prop` in the charset of `mode`.
+      #
+      #: (C::char_prop_t prop, C::charset_mode_t mode) -> Array[code_range]
+      def prop_ranges(prop, mode)
+        ranges = [] #: Array[code_range]
+        # The C has no `map` (kikyo/README.md).
+        C.encoding_prop_ranges_cached(@enc, mode, prop, @prop_cache).each { ranges << [it.first, it.last] } # rubocop:disable Style/MapIntoArray
+        ranges
       end
 
       # The property of a character type.
       #
-      #: (char_type char_type) -> u32
+      #: (C::char_type_t char_type) -> C::char_prop_t
       def char_type_prop(char_type)
         case char_type
-        when :word then Encoding::CHAR_PROP_WORD
-        when :digit then Encoding::CHAR_PROP_DIGIT
-        when :space then Encoding::CHAR_PROP_SPACE
-        when :hex_digit then Encoding::CHAR_PROP_XDIGIT
+        when C::CHAR_TYPE_WORD then C::CHAR_PROP_WORD
+        when C::CHAR_TYPE_DIGIT then C::CHAR_PROP_DIGIT
+        when C::CHAR_TYPE_SPACE then C::CHAR_PROP_SPACE
+        when C::CHAR_TYPE_HEX_DIGIT then C::CHAR_PROP_XDIGIT
         end
       end
 
       # The property of a POSIX bracket.
       #
-      #: (posix_class posix_class) -> u32
+      #: (C::posix_char_class_t posix_class) -> C::char_prop_t
       def posix_class_prop(posix_class)
         case posix_class
-        when :alnum then Encoding::CHAR_PROP_ALNUM
-        when :alpha then Encoding::CHAR_PROP_ALPHA
-        when :blank then Encoding::CHAR_PROP_BLANK
-        when :cntrl then Encoding::CHAR_PROP_CNTRL
-        when :digit then Encoding::CHAR_PROP_DIGIT
-        when :graph then Encoding::CHAR_PROP_GRAPH
-        when :lower then Encoding::CHAR_PROP_LOWER
-        when :print then Encoding::CHAR_PROP_PRINT
-        when :punct then Encoding::CHAR_PROP_XPOSIXPUNCT
-        when :space then Encoding::CHAR_PROP_SPACE
-        when :upper then Encoding::CHAR_PROP_UPPER
-        when :xdigit then Encoding::CHAR_PROP_XDIGIT
-        when :ascii then Encoding::CHAR_PROP_ASCII
-        when :word then Encoding::CHAR_PROP_WORD
+        when C::POSIX_CHAR_CLASS_ALNUM then C::CHAR_PROP_ALNUM
+        when C::POSIX_CHAR_CLASS_ALPHA then C::CHAR_PROP_ALPHA
+        when C::POSIX_CHAR_CLASS_BLANK then C::CHAR_PROP_BLANK
+        when C::POSIX_CHAR_CLASS_CNTRL then C::CHAR_PROP_CNTRL
+        when C::POSIX_CHAR_CLASS_DIGIT then C::CHAR_PROP_DIGIT
+        when C::POSIX_CHAR_CLASS_GRAPH then C::CHAR_PROP_GRAPH
+        when C::POSIX_CHAR_CLASS_LOWER then C::CHAR_PROP_LOWER
+        when C::POSIX_CHAR_CLASS_PRINT then C::CHAR_PROP_PRINT
+        when C::POSIX_CHAR_CLASS_PUNCT then C::CHAR_PROP_XPOSIXPUNCT
+        when C::POSIX_CHAR_CLASS_SPACE then C::CHAR_PROP_SPACE
+        when C::POSIX_CHAR_CLASS_UPPER then C::CHAR_PROP_UPPER
+        when C::POSIX_CHAR_CLASS_XDIGIT then C::CHAR_PROP_XDIGIT
+        when C::POSIX_CHAR_CLASS_ASCII then C::CHAR_PROP_ASCII
+        when C::POSIX_CHAR_CLASS_WORD then C::CHAR_PROP_WORD
         end
       end
 
       # The character of an end of a range (the expression `e` of `tree`): a
       # code, or a name of `\N{...}`.
       #
-      #: (Tree tree, usize e, charset_mode mode, bool string_escapes) -> u32
+      #: (Tree tree, usize e, C::charset_mode_t mode, bool string_escapes) -> u32
       def range_end(tree, e, mode, string_escapes)
         expr = tree.exprs[e]
-        return expr.code unless expr.type == :char_name
+        return expr.code unless expr.type == C::CLASS_EXPR_CHAR_NAME
 
         @names.range_end(expr.name, expr.name_offset, expr.name_length, mode, string_escapes)
       end
@@ -250,8 +271,8 @@ module Naraku
         node = tree.nodes[i]
         expr = tree.exprs[node.expr]
         case node.type
-        when :char_prop then [!expr.is_positive, node.expr, true]
-        when :char_class then expr.type == :complement ? [true, node.expr + 1, false] : [false, node.expr, false]
+        when C::NODE_TYPE_CHAR_PROP then [!expr.is_positive, node.expr, true]
+        when C::NODE_TYPE_CHAR_CLASS then expr.type == C::CLASS_EXPR_COMPLEMENT ? [true, node.expr + 1, false] : [false, node.expr, false]
         else raise ArgumentError, "not a set that folds: #{node.type}"
         end
       end
@@ -260,9 +281,9 @@ module Naraku
       # that of one of them: across ASCII and the other characters, only by
       # one of `not_ascii_items` (the set without the items defined as ASCII).
       #
-      #: (Array[code_range] written, Array[code_range] not_ascii_items, CaseFold case_fold, charset_mode mode) -> Array[code_range]
+      #: (Array[code_range] written, Array[code_range] not_ascii_items, C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[code_range]
       def widen(written, not_ascii_items, case_fold, mode)
-        ascii = prop(Encoding::CHAR_PROP_ASCII, mode)
+        ascii = prop(C::CHAR_PROP_ASCII, mode)
         added = [] #: Array[code_range]
         @folds.simple_classes(case_fold, mode).each do |codes|
           members = [] #: Array[u32]
@@ -285,10 +306,10 @@ module Naraku
 
       # The case foldings of two codes or more of the characters of `written`.
       #
-      #: (Array[code_range] written, CaseFold case_fold, charset_mode mode) -> Array[Array[u32]]
+      #: (Array[code_range] written, C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[Array[u32]]
       def sequences(written, case_fold, mode)
         result = [] #: Array[Array[u32]]
-        return result if case_fold.kind == :simple
+        return result if case_fold[:kind] == C::CASE_FOLD_SIMPLE
 
         @folds.multi_folds(case_fold, mode).each do |code, codes|
           result << codes if CodeRanges.include?(written, code)
@@ -317,7 +338,7 @@ module Naraku
       #: (Tree tree, usize i) -> Array[Array[u32]]
       def written_strings(tree, i)
         node = tree.nodes[i]
-        return [] unless node.type == :char_class && node.string_escapes
+        return [] unless node.type == C::NODE_TYPE_CHAR_CLASS && node.string_escapes
 
         complement, e, = outermost(tree, i)
         complement ? [] : strings_of(tree, e, node.charset_mode)
@@ -329,7 +350,7 @@ module Naraku
       # are read in their order (their names looked up), and then the
       # operations from the last, after their children.
       #
-      #: (Tree tree, usize e, charset_mode mode) -> Array[Array[u32]]
+      #: (Tree tree, usize e, C::charset_mode_t mode) -> Array[Array[u32]]
       def strings_of(tree, e, mode)
         exprs = tree.exprs
         stop = exprs[e].subtree_end
@@ -339,7 +360,7 @@ module Naraku
         while i < stop
           expr = exprs[i]
           case expr.type
-          when :union, :intersection
+          when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION
             operations << i
             i += 1
           else
@@ -352,7 +373,7 @@ module Naraku
           k -= 1
           i = operations[k]
           results[i - e] =
-            if exprs[i].type == :union then union_of_strings(tree, i, e, results)
+            if exprs[i].type == C::CLASS_EXPR_UNION then union_of_strings(tree, i, e, results)
             else intersection_of_strings(tree, i, e, results)
             end
         end
@@ -395,19 +416,19 @@ module Naraku
       # character sequence (none for a character, or another item), as the
       # strings of the item (the expression `e` of `tree`).
       #
-      #: (Tree tree, usize e, charset_mode mode) -> Array[Array[u32]]
+      #: (Tree tree, usize e, C::charset_mode_t mode) -> Array[Array[u32]]
       def string_codes(tree, e, mode)
         expr = tree.exprs[e]
         case expr.type
-        when :char_name
+        when C::CLASS_EXPR_CHAR_NAME
           kind, codes = @names.char_name(expr.name, expr.name_offset, expr.name_length, mode, true)
-          kind == :sequence ? [codes] : []
-        when :string
+          kind == C::CHAR_NAME_SEQUENCE ? [codes] : []
+        when C::CLASS_EXPR_STRING
           string = [] #: Array[u32]
           child = e + 1
           while child < expr.subtree_end
             item = tree.exprs[child]
-            if item.type == :code
+            if item.type == C::CLASS_EXPR_CODE
               string << item.code
             else
               @names.char_name(item.name, item.name_offset, item.name_length, mode, true)[1].each { string << it }
@@ -419,17 +440,17 @@ module Naraku
         end
       end
 
-      #: (Tree tree, usize e, charset_mode mode) -> void
+      #: (Tree tree, usize e, C::charset_mode_t mode) -> void
       def check_complements_in(tree, e, mode)
         i = e
         while i < tree.exprs[e].subtree_end
           expr = tree.exprs[i]
           case expr.type
-          when :complement
-            raise PatternError.new(ErrorCode::COMPLEMENT_OF_STRINGS, expr.span_offset, expr.span_length) unless strings_of(tree, i + 1, mode).empty?
+          when C::CLASS_EXPR_COMPLEMENT
+            raise PatternError.new(C::ERR_COMPLEMENT_OF_STRINGS, expr.span_offset, expr.span_length) unless strings_of(tree, i + 1, mode).empty?
 
             i += 1
-          when :union, :intersection then i += 1
+          when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION then i += 1
           else i = expr.subtree_end
           end
         end
@@ -441,7 +462,7 @@ module Naraku
       # in their order (their names looked up), and then the operations from
       # the last, after their children.
       #
-      #: (Tree tree, usize e, charset_mode mode, bool string_escapes, bool ascii_items, bool positive) -> Array[code_range]
+      #: (Tree tree, usize e, C::charset_mode_t mode, bool string_escapes, bool ascii_items, bool positive) -> Array[code_range]
       def of_expr(tree, e, mode, string_escapes, ascii_items, positive)
         exprs = tree.exprs
         stop = exprs[e].subtree_end
@@ -451,7 +472,7 @@ module Naraku
         while i < stop
           expr = exprs[i]
           case expr.type
-          when :union, :intersection, :complement
+          when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION, C::CLASS_EXPR_COMPLEMENT
             operations << i
             i += 1
           else
@@ -464,7 +485,7 @@ module Naraku
           k -= 1
           i = operations[k]
           results[i - e] =
-            if exprs[i].type == :complement then CodeRanges.complement(results[i + 1 - e])
+            if exprs[i].type == C::CLASS_EXPR_COMPLEMENT then CodeRanges.complement(results[i + 1 - e])
             else combine(tree, i, e, results)
             end
         end
@@ -478,7 +499,7 @@ module Naraku
       #
       #: (Tree tree, usize i, usize e, Array[Array[code_range]] results) -> Array[code_range]
       def combine(tree, i, e, results)
-        union = tree.exprs[i].type == :union
+        union = tree.exprs[i].type == C::CLASS_EXPR_UNION
         result = union ? [] : [[0, CodeRanges::MAX_CODE]] #: Array[code_range]
         child = i + 1
         while child < tree.exprs[i].subtree_end
@@ -496,31 +517,31 @@ module Naraku
       # The characters of an item of a class (the expression `e` of `tree`;
       # read as positive if `positive`).
       #
-      #: (Tree tree, usize e, charset_mode mode, bool string_escapes, bool ascii_items, bool positive) -> Array[code_range]
+      #: (Tree tree, usize e, C::charset_mode_t mode, bool string_escapes, bool ascii_items, bool positive) -> Array[code_range]
       def of_item(tree, e, mode, string_escapes, ascii_items, positive)
         expr = tree.exprs[e]
         case expr.type
-        when :code then [[expr.code, expr.code]]
-        when :range then range(tree, e, mode, string_escapes)
-        when :char_type
+        when C::CLASS_EXPR_CODE then [[expr.code, expr.code]]
+        when C::CLASS_EXPR_RANGE then range(tree, e, mode, string_escapes)
+        when C::CLASS_EXPR_CHAR_TYPE
           return [] if !ascii_items && expr.is_ascii_only
 
           named(tree, e, positive || expr.is_positive, mode)
-        when :posix_class
-          return [] if !ascii_items && (expr.is_ascii_only || expr.posix_class == :ascii)
+        when C::CLASS_EXPR_POSIX_CLASS
+          return [] if !ascii_items && (expr.is_ascii_only || expr.posix_class == C::POSIX_CHAR_CLASS_ASCII)
 
           named(tree, e, positive || expr.is_positive, mode)
-        when :char_prop
+        when C::CLASS_EXPR_CHAR_PROP
           _, number = @names.prop(expr.name, expr.name_offset, expr.name_length, mode, false, string_escapes)
-          return [] if !ascii_items && number == Encoding::CHAR_PROP_ASCII
+          return [] if !ascii_items && number == C::CHAR_PROP_ASCII
 
           ranges = prop(number, mode)
           positive || expr.is_positive ? ranges : CodeRanges.complement(ranges)
-        when :char_name
+        when C::CLASS_EXPR_CHAR_NAME
           # A named character sequence is a string.
           kind, codes = @names.char_name(expr.name, expr.name_offset, expr.name_length, mode, string_escapes)
-          kind == :char ? [[codes[0], codes[0]]] : []
-        when :string then []
+          kind == C::CHAR_NAME_CHAR ? [[codes[0], codes[0]]] : []
+        when C::CLASS_EXPR_STRING then []
         else raise NotImplementedError, "class item #{expr.type}"
         end
       end

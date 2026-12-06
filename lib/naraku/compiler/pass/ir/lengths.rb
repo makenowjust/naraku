@@ -81,7 +81,7 @@ module Naraku
       attr_reader :required_blocks #: Array[usize]
 
       # @rbs @ir: IR
-      # @rbs @enc: Encoding
+      # @rbs @enc: C::Encoding
       # @rbs @fold_lengths: Hash[folded_str, length]
       # @rbs @edges: Array[Array[edge]]
       # @rbs @depths: Array[usize?]
@@ -92,7 +92,7 @@ module Naraku
       # @rbs @max_dists: Array[usize?]
       # @rbs @ranks: Array[u8]
 
-      #: (IR ir, Encoding enc) -> void
+      #: (IR ir, C::Encoding enc) -> void
       def initialize(ir, enc)
         @ir = ir
         @enc = enc
@@ -132,8 +132,8 @@ module Naraku
           size = @ir.strs[op.str].bytesize
           [size, size]
         when IR::CharSet then char_length_of_set(@ir.sets[op.set])
-        when IR::Any, IR::AnyButNewline then [@enc.min_len, @enc.max_len]
-        when IR::GraphemeCluster then [@enc.min_len, nil]
+        when IR::Any, IR::AnyButNewline then [min_len, max_len]
+        when IR::GraphemeCluster then [min_len, nil]
         when IR::StrFold then @fold_lengths[[op.fold_str, op.fold]] ||= fold_length(op.fold_str, op.fold)
         # The operations that read nothing.
         when IR::Assert, IR::Peek, IR::WordBoundary, IR::NotWordBoundary, IR::GraphemeBoundary, IR::NotGraphemeBoundary,
@@ -154,10 +154,10 @@ module Naraku
         codes = @ir.fold_strs[fold_str]
         charset_mode, case_fold = @ir.case_fold_of(fold)
         options = [] #: Array[fold_option]
-        @enc.unfold(codes[i, Encoding::MAX_FOLD_LEN], case_fold:, mode: charset_mode, exact: false).each do |item| # rubocop:disable Style/MapIntoArray
-          options << [item.folded_len, encode(item.code)]
+        C.encoding_unfold(@enc, charset_mode, case_fold, codes[i, C::MAX_FOLD_LEN]).each do |item| # rubocop:disable Style/MapIntoArray
+          options << [item[:folded_len], encode(item[:code])]
         end
-        folded = @enc.fold(codes[i], case_fold:, mode: charset_mode)
+        folded = C.encoding_fold(@enc, charset_mode, case_fold, codes[i])
         options << [1, encode(codes[i])] if folded.size == 1 && folded[0] == codes[i]
         options
       end
@@ -169,9 +169,22 @@ module Naraku
       #
       #: (u32 code) -> String
       def encode(code)
-        result = @enc.encode_with_status(code)
-        result.status == :ok ? result.bytes : ''
+        result, bytes = C.scheme_encode(scheme, code, C::SCHEME_MAX_CHAR_LEN)
+        result[:status] == C::ENCODE_OK ? bytes : ''
       end
+
+      # The scheme of the encoding.
+      #
+      #: () -> C::scheme_t
+      def scheme = C.encoding_t(@enc)[:scheme]
+
+      # The least and the most bytes of a character of the encoding.
+      #
+      #: () -> usize
+      def min_len = C.scheme_info(scheme)[:min_len]
+
+      #: () -> usize
+      def max_len = C.scheme_info(scheme)[:max_len]
 
       # The least and the most bytes of the characters that the string after
       # the case folding `fold_str` by `fold` reads: by the ways to read each
@@ -208,12 +221,12 @@ module Naraku
         first = mins[0]
         return [first, maxs[0]] if first
 
-        [((n + Encoding::MAX_FOLD_LEN - 1) / Encoding::MAX_FOLD_LEN) * @enc.min_len, n * @enc.max_len]
+        [((n + C::MAX_FOLD_LEN - 1) / C::MAX_FOLD_LEN) * min_len, n * max_len]
       end
 
       #: (usize fold_str, usize fold, usize i) -> Array[fold_way]
       def fold_ways(fold_str, fold, i)
-        return [[1, @enc.min_len, @enc.max_len]] if @ir.fold_strs[fold_str][i].zero?
+        return [[1, min_len, max_len]] if @ir.fold_strs[fold_str][i].zero?
 
         ways = [] #: Array[fold_way]
         fold_options(fold_str, fold, i).each do |len, bytes|
@@ -334,13 +347,13 @@ module Naraku
       #
       #: (Array[code_range] ranges) -> length
       def char_length_of_set(ranges)
-        return [@enc.min_len, @enc.max_len] if ranges.empty? || ranges[0][0].zero?
+        return [min_len, max_len] if ranges.empty? || ranges[0][0].zero?
 
         last = ranges.last[1]
-        return [1, 1] if @enc.ascii_compatible? && last <= 0x7F
-        return [1, utf_8_length(last)] if @enc.scheme == :utf_8 # rubocop:disable Naming/VariableNumber
+        return [1, 1] if C.scheme_info(scheme)[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE) && last <= 0x7F
+        return [1, utf_8_length(last)] if scheme == C::SCHEME_UTF_8
 
-        [@enc.min_len, @enc.max_len]
+        [min_len, max_len]
       end
 
       # The length of the code in UTF-8.

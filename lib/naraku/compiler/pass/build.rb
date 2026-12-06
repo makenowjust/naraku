@@ -151,7 +151,7 @@ module Naraku
       MAX_NESTED_GROUP_NODES = 16 #: usize
 
       # @rbs @tree: Tree
-      # @rbs @enc: Encoding
+      # @rbs @enc: C::Encoding
       # @rbs @optimize: bool
       # @rbs @names: Names
       # @rbs @folds: CaseFolds
@@ -182,7 +182,7 @@ module Naraku
       # calls to expand (`inlined`, none without the optimizations). `names`,
       # `folds` and `char_sets` are those of `enc`.
       #
-      #: (Tree tree, Encoding enc, bool optimize, Names names, CaseFolds folds, CharSets char_sets, Nullable nullable,
+      #: (Tree tree, C::Encoding enc, bool optimize, Names names, CaseFolds folds, CharSets char_sets, Nullable nullable,
       #   TreeRewrites rewrites, Array[bool] inlined) -> void
       def initialize(tree, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined)
         @tree = tree
@@ -262,8 +262,8 @@ module Naraku
         lookaround_end = 0 #: usize
         @tree.nodes.each_with_index do |node, i|
           if i < lookaround_end
-            raise PatternError.new(ErrorCode::KEEP_IN_LOOKAROUND, node.span_offset, node.span_length) if reaches_keep?(node)
-          elsif node.type == :assertion && lookaround?(node.assertion_type)
+            raise PatternError.new(C::ERR_KEEP_IN_LOOKAROUND, node.span_offset, node.span_length) if reaches_keep?(node)
+          elsif node.type == C::NODE_TYPE_ASSERTION && lookaround?(node.assertion_type)
             lookaround_end = node.subtree_end
           end
         end
@@ -273,15 +273,17 @@ module Naraku
       #
       #: (Tree::Node node) -> bool
       def reaches_keep?(node)
-        return true if node.type == :keep
+        return true if node.type == C::NODE_TYPE_KEEP
 
-        node.type == :call && @tree.keep_reachable?(call_target(node.capture_num))
+        node.type == C::NODE_TYPE_CALL && @tree.keep_reachable?(call_target(node.capture_num))
       end
 
-      #: (assertion_type type) -> bool
+      #: (C::assertion_type_t type) -> bool
       def lookaround?(type)
         case type
-        when :positive_lookahead, :negative_lookahead, :positive_lookbehind, :negative_lookbehind then true
+        when C::ASSERTION_TYPE_POSITIVE_LOOKAHEAD, C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD, C::ASSERTION_TYPE_POSITIVE_LOOKBEHIND,
+             C::ASSERTION_TYPE_NEGATIVE_LOOKBEHIND
+          true
         else false
         end
       end
@@ -294,7 +296,7 @@ module Naraku
         return if call.nil?
 
         node = @tree.nodes[call]
-        raise PatternError.new(ErrorCode::RECURSION_AT_SAME_POSITION, node.span_offset, node.span_length)
+        raise PatternError.new(C::ERR_RECURSION_AT_SAME_POSITION, node.span_offset, node.span_length)
       end
 
       # The groups that a call not expanded calls, which have subroutines:
@@ -306,7 +308,7 @@ module Naraku
       def find_called_groups
         return if @tree.reads_levels?
 
-        @tree.nodes.each_with_index { |node, i| @called[node.capture_num] = true if node.type == :call && !@inlined[i] }
+        @tree.nodes.each_with_index { |node, i| @called[node.capture_num] = true if node.type == C::NODE_TYPE_CALL && !@inlined[i] }
       end
 
       # The names of the properties and of the characters, and the ranges of
@@ -318,14 +320,14 @@ module Naraku
       def check_names
         @tree.nodes.each_with_index do |node, i|
           case node.type
-          when :char_prop
+          when C::NODE_TYPE_CHAR_PROP
             expr = @tree.exprs[node.expr]
             @names.prop(expr.name, expr.name_offset, expr.name_length, node.charset_mode, node.class_sets,
                         node.string_escapes)
-          when :char_name
+          when C::NODE_TYPE_CHAR_NAME
             expr = @tree.exprs[node.expr]
             @names.char_name(expr.name, expr.name_offset, expr.name_length, node.charset_mode, node.string_escapes)
-          when :char_class then @char_sets.check_names(@tree, i, node.class_sets)
+          when C::NODE_TYPE_CHAR_CLASS then @char_sets.check_names(@tree, i, node.class_sets)
           end
         end
       end
@@ -337,8 +339,8 @@ module Naraku
       #: () -> void
       def collect_class_sets
         @tree.nodes.each_with_index do |node, i|
-          if node.class_sets && (node.type == :char_class || node.type == :char_prop) # rubocop:disable Style/MultipleComparison
-            set = ClassSet.of_node(@tree, i, @enc, @names, @char_sets, @folds)
+          if node.class_sets && (node.type == C::NODE_TYPE_CHAR_CLASS || node.type == C::NODE_TYPE_CHAR_PROP) # rubocop:disable Style/MultipleComparison
+            set = ClassSet.of_node(@tree, i, @names, @char_sets, @folds)
             @class_set_singles[i] = set.singles
             @class_set_sequences[i] = set.sequences
           end
@@ -390,39 +392,39 @@ module Naraku
       def build(i)
         node = @tree.nodes[i]
         case node.type
-        when :literal then build_literal(i, node.buf)
-        when :char_name then build_literal(i, char_name_bytes(i))
-        when :char_type then read_set(@char_sets.of_node(@tree, i))
-        when :char_prop, :char_class then build_char_set(i)
-        when :dot
+        when C::NODE_TYPE_LITERAL then build_literal(i, node.buf)
+        when C::NODE_TYPE_CHAR_NAME then build_literal(i, char_name_bytes(i))
+        when C::NODE_TYPE_CHAR_TYPE then read_set(@char_sets.of_node(@tree, i))
+        when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS then build_char_set(i)
+        when C::NODE_TYPE_DOT
           if node.allows_newline
             read_any(@block)
           else
             add_read(@block, IR::AnyButNewline.new, IR::AnyButNewlineBack.new)
           end
-        when :grapheme_cluster
+        when C::NODE_TYPE_GRAPHEME_CLUSTER
           mode = mode_of(i)
           add_read(@block, IR::GraphemeCluster.new(mode), IR::GraphemeClusterBack.new(mode))
-        when :newline then build_newline
-        when :assertion then build_assertion(i)
-        when :quantifier then build_quantifier(i)
-        when :capture
+        when C::NODE_TYPE_NEWLINE then build_newline
+        when C::NODE_TYPE_ASSERTION then build_assertion(i)
+        when C::NODE_TYPE_QUANTIFIER then build_quantifier(i)
+        when C::NODE_TYPE_CAPTURE
           if nested_call?(i)
             call_subroutine(node.capture_num)
           else
             build_capture(i)
           end
-        when :group then build_child(i)
-        when :atomic
+        when C::NODE_TYPE_GROUP then build_child(i)
+        when C::NODE_TYPE_ATOMIC
           begin_atomic
           build_child(i)
-        when :back_ref then build_back_ref(i)
-        when :call then build_call(i)
-        when :absence then build_absence(i)
-        when :keep then @ir.add_op(@block, IR::Keep.new)
-        when :conditional then build_conditional(i)
-        when :concat then build_concat(i)
-        when :alt then build_alt(i)
+        when C::NODE_TYPE_BACK_REF then build_back_ref(i)
+        when C::NODE_TYPE_CALL then build_call(i)
+        when C::NODE_TYPE_ABSENCE then build_absence(i)
+        when C::NODE_TYPE_KEEP then @ir.add_op(@block, IR::Keep.new)
+        when C::NODE_TYPE_CONDITIONAL then build_conditional(i)
+        when C::NODE_TYPE_CONCAT then build_concat(i)
+        when C::NODE_TYPE_ALT then build_alt(i)
         else raise NotImplementedError, "node #{node.type}"
         end
       end
@@ -495,20 +497,20 @@ module Naraku
         codes = [] #: Array[u32]
         pos = 0 #: usize
         while pos < bytes.bytesize
-          char = @enc.next_char(bytes, pos)
-          codes << char.code
-          pos += char.len
+          char = C.scheme_next(scheme, bytes.byteslice(pos, bytes.bytesize - pos))
+          codes << char[:code]
+          pos += char[:len]
         end
         codes
       end
 
       #: (u32 code) -> String
       def encode(code)
-        result = @enc.encode_with_status(code)
-        status = result.status
-        raise Naraku::Error, "cannot encode #{code}: #{status}" unless status == :ok
+        result, bytes = C.scheme_encode(scheme, code, C::SCHEME_MAX_CHAR_LEN)
+        status = result[:status]
+        raise "cannot encode #{code}: #{status}" unless status == C::ENCODE_OK
 
-        result.bytes
+        bytes
       end
 
       # The bytes of the codes, one after another.
@@ -527,14 +529,19 @@ module Naraku
       #
       #: (usize i) -> usize
       def fold_of(i)
-        kind, locale = @tree.nodes[i].case_fold.to_ext_values
-        @ir.fold([mode_of(i), kind, locale])
+        node = @tree.nodes[i]
+        @ir.fold([node.charset_mode, node.case_fold[:kind], node.case_fold[:locale]])
       end
 
-      # The charset mode of the node at `i`, as the value of the C API.
+      # The charset mode of the node at `i`.
       #
-      #: (usize i) -> u32
-      def mode_of(i) = Encoding.charset_mode_value(@tree.nodes[i].charset_mode)
+      #: (usize i) -> C::charset_mode_t
+      def mode_of(i) = @tree.nodes[i].charset_mode
+
+      # The scheme of the encoding.
+      #
+      #: () -> C::scheme_t
+      def scheme = C.encoding_t(@enc)[:scheme]
 
       # Adds to the block `block` the operation that reads in the direction:
       # `forward`, or `backward` (in a lookbehind).
@@ -750,7 +757,7 @@ module Naraku
       def build_newline
         crlf = encode_all([0x0D, 0x0A])
         codes = [0x0A, 0x0B, 0x0C, 0x0D] #: Array[u32]
-        if @enc.unicode?
+        if C.scheme_info(scheme)[:flags].anybits?(C::SCHEME_FLAG_UNICODE_CODES)
           codes << 0x85
           codes << 0x2028
           codes << 0x2029
@@ -770,22 +777,22 @@ module Naraku
       def build_assertion(i)
         node = @tree.nodes[i]
         case node.assertion_type
-        when :begin_of_line then @ir.add_op(@block, IR::Assert.new(:begin_line))
-        when :end_of_line then @ir.add_op(@block, IR::Assert.new(:end_line))
-        when :begin_of_string then @ir.add_op(@block, IR::Assert.new(:begin_string))
-        when :end_of_string_strict then @ir.add_op(@block, IR::Assert.new(:end_string))
-        when :end_of_string_loose then @ir.add_op(@block, IR::Assert.new(:end_string_loose))
-        when :begin_of_matching then @ir.add_op(@block, IR::Assert.new(:begin_matching))
-        when :word_boundary, :non_word_boundary
+        when C::ASSERTION_TYPE_BEGIN_OF_LINE then @ir.add_op(@block, IR::Assert.new(:begin_line))
+        when C::ASSERTION_TYPE_END_OF_LINE then @ir.add_op(@block, IR::Assert.new(:end_line))
+        when C::ASSERTION_TYPE_BEGIN_OF_STRING then @ir.add_op(@block, IR::Assert.new(:begin_string))
+        when C::ASSERTION_TYPE_END_OF_STRING_STRICT then @ir.add_op(@block, IR::Assert.new(:end_string))
+        when C::ASSERTION_TYPE_END_OF_STRING_LOOSE then @ir.add_op(@block, IR::Assert.new(:end_string_loose))
+        when C::ASSERTION_TYPE_BEGIN_OF_MATCHING then @ir.add_op(@block, IR::Assert.new(:begin_matching))
+        when C::ASSERTION_TYPE_WORD_BOUNDARY, C::ASSERTION_TYPE_NON_WORD_BOUNDARY
           word = @ir.set(@char_sets.word(node.charset_mode, node.is_ascii_only))
-          op = node.assertion_type == :word_boundary ? IR::WordBoundary.new(word) : IR::NotWordBoundary.new(word) #: IR::op
+          op = node.assertion_type == C::ASSERTION_TYPE_WORD_BOUNDARY ? IR::WordBoundary.new(word) : IR::NotWordBoundary.new(word) #: IR::op
           @ir.add_op(@block, op)
-        when :grapheme_boundary then @ir.add_op(@block, IR::GraphemeBoundary.new(mode_of(i)))
-        when :non_grapheme_boundary then @ir.add_op(@block, IR::NotGraphemeBoundary.new(mode_of(i)))
-        when :positive_lookahead then build_lookaround(i, :forward, true)
-        when :negative_lookahead then build_lookaround(i, :forward, false)
-        when :positive_lookbehind then build_lookaround(i, :backward, true)
-        when :negative_lookbehind then build_lookaround(i, :backward, false)
+        when C::ASSERTION_TYPE_GRAPHEME_BOUNDARY then @ir.add_op(@block, IR::GraphemeBoundary.new(mode_of(i)))
+        when C::ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY then @ir.add_op(@block, IR::NotGraphemeBoundary.new(mode_of(i)))
+        when C::ASSERTION_TYPE_POSITIVE_LOOKAHEAD then build_lookaround(i, :forward, true)
+        when C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD then build_lookaround(i, :forward, false)
+        when C::ASSERTION_TYPE_POSITIVE_LOOKBEHIND then build_lookaround(i, :backward, true)
+        when C::ASSERTION_TYPE_NEGATIVE_LOOKBEHIND then build_lookaround(i, :backward, false)
         end
       end
 
@@ -1116,7 +1123,7 @@ module Naraku
           @tasks << Terminate.new(IR::Return.new)
           # Its group in place (the whole pattern may be one).
           root = call_target(num)
-          if @tree.nodes[root].type == :capture
+          if @tree.nodes[root].type == C::NODE_TYPE_CAPTURE
             build_capture(root)
           else
             @tasks << Build.new(root)
@@ -1147,8 +1154,8 @@ module Naraku
         index, min = @rewrites.reduce_nested(i) if @optimize
         node = @tree.nodes[index]
         max = node.upper_bound
-        greedy = node.quantifier_type != :reluctant
-        begin_atomic if node.quantifier_type == :possessive
+        greedy = node.quantifier_type != C::QUANTIFIER_TYPE_RELUCTANT
+        begin_atomic if node.quantifier_type == C::QUANTIFIER_TYPE_POSSESSIVE
         child = index + 1
         if @optimize && !@nullable.nullable?(child) && min.positive? && min * subtree_size(child) <= UNROLL_LIMIT
           @tasks << RepeatRest.new(index, 0, max.nil? ? nil : max - min, greedy, true)
