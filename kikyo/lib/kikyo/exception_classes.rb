@@ -93,8 +93,8 @@ module Kikyo
         names = constant_name(exception)
         ns = names && @program.lookup_namespace(names, @ns)
         unless ns&.exception?
-          raise error(exception, 'a rescue of the subset ends a method, of the exception classes of the translated files ' \
-                                 "(not #{exception.slice})")
+          raise error(exception, 'a rescue of the subset ends a method, of Naraku::C::Error or of the exception classes of ' \
+                                 "the translated files (not #{exception.slice})")
         end
 
         ns

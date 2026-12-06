@@ -11,7 +11,9 @@ module Kikyo
 
     # Marks the methods that may fail (`fallible`: those that allocate, also
     # to sort, to add to a Hash or a Set, to copy the result of a stage, or in
-    # a call of the C API, raise, or call one that may fail), and the instance methods that use
+    # a call of the C API, call a function of the C API that returns an error
+    # code, raise, or call one that may fail), those that may raise
+    # `Naraku::C::Error` (`c_errors`), and the instance methods that use
     # `self` (`uses_self`: those that read or write an instance variable, or
     # call one that uses it on `self`), and gives each method the exception
     # classes that it may raise (`exceptions`: those of its `raise`, and those
@@ -20,6 +22,9 @@ module Kikyo
       calls = {}
       # The classes that the clauses of `RescueClasses` rescue, by its call.
       rescued = {}.compare_by_identity
+      # The calls of the C API whose errors `RescueCall` rescues (each walked
+      # after its `RescueCall`).
+      rescued_c_calls = {}.compare_by_identity
       functions.each do |function|
         method = function.decl
         calls[method] = []
@@ -28,10 +33,12 @@ module Kikyo
           case ir
           when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::RaisePattern, IR::RaiseInternal,
                IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut,
-               IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice, IR::Stage, IR::CArrayField,
-               IR::RaiseFunction
+               IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice, IR::Stage, IR::CArrayField
             method.fallible = true
-          when IR::CCall then method.fallible = true if ir.fallible?
+          when IR::RescueCall then rescued_c_calls[ir.call] = true
+          when IR::CCall
+            method.fallible = true if ir.fallible?
+            method.c_errors = true if ir.function.error? && !rescued_c_calls.key?(ir)
           when IR::RaiseException
             method.fallible = true
             method.exceptions |= [ir.exception]
@@ -47,6 +54,7 @@ module Kikyo
       end
       no_recursion(calls)
       propagate(calls, :fallible) { true }
+      propagate(calls, :c_errors) { true }
       propagate(calls, :uses_self) { |call| call.callee.instance? && call.receiver.nil? }
       propagate_exceptions(calls, rescued)
     end

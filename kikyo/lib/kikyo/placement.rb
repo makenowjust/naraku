@@ -55,6 +55,10 @@ module Kikyo
           visit_expr(stmt.count, path, stmt)
           @own[stmt.index] = true if stmt.index
           visit_block(stmt.body, [*path, id_of(stmt.body)], true)
+        when IR::RescueCall
+          visit_block([stmt.stmt], path, in_loop)
+          @own[stmt.exception] = true if stmt.exception
+          visit_block(stmt.handler, [*path, id_of(stmt.handler)], in_loop)
         when IR::RescueClasses
           visit_expr(stmt.call, path, stmt)
           stmt.clauses.each { visit_block(it.handler, [*path, id_of(it.handler)], in_loop) }

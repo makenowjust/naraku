@@ -10,8 +10,8 @@ module Kikyo
   # results, assigned to locals; the structs, which are Hashes (read by
   # `h[:name]`, `h.merge(name: value)`, and Hash literals of all their
   # fields); the structs of its objects (`C.encoding_t(enc)`); the views of
-  # bytes (`s.byteslice(start, length)` as an argument); and `raise
-  # FunctionError.new(err)`.
+  # bytes (`s.byteslice(start, length)` as an argument); and `rescue
+  # Naraku::C::Error` of a call that returns an error code.
   module CApiChecks
     private
 
@@ -113,7 +113,8 @@ module Kikyo
       call = c_api_call(api, node.value, multiple: true)
       results = call.is_a?(IR::CCall) ? call.results : []
       unless results.size == node.lefts.size
-        raise error(node, "#{node.value.receiver.slice}.#{node.value.name} gives #{results.size} results, not #{node.lefts.size}")
+        called = "#{node.value.receiver.slice}.#{node.value.name}"
+        raise error(node, "#{called} gives #{results.size} result#{'s' unless results.size == 1}, not #{node.lefts.size}")
       end
 
       targets = node.lefts.zip(results).map do |left, type|
@@ -193,14 +194,81 @@ module Kikyo
       type
     end
 
-    # `raise FunctionError.new(code)`, or nil if the node raises another.
-    def raise_function_error(node, error_node)
-      return nil unless error_node.is_a?(Prism::CallNode) && error_node.name == :new && constant_name(error_node.receiver) == %w[FunctionError]
+    # Whether a class of a clause of `rescue` is `Naraku::C::Error` (as Ruby
+    # finds the constant: `C::Error` in a translated file, or `Naraku::C::Error`).
+    def c_error_class?(node)
+      names = constant_name(node)
+      return false unless names && names.last == 'Error' && names.size > 1
 
-      values = error_node.arguments&.arguments || []
-      raise error(node, 'FunctionError.new takes the error code') unless values.size == 1
+      ns = @program.lookup_namespace(names[...-1], @ns)
+      ns.is_a?(CApi) && ns.prefix == 'nk'
+    end
 
-      IR::RaiseFunction.new(value(values[0], @program.c_api.error_type), node)
+    # The body of a method that ends with `rescue Naraku::C::Error` (or `=>
+    # e`): its statement that calls a function of the C API that returns an
+    # error code made a `RescueCall`, whose handler is the statements of the
+    # rescue, which end the method.
+    def rescued_body(node, return_type)
+      clause = node.rescue_clause
+      unless node.else_clause.nil? && node.ensure_clause.nil? && clause.subsequent.nil? && clause.exceptions.size == 1 &&
+             c_error_class?(clause.exceptions[0]) &&
+             (clause.reference.nil? || clause.reference.is_a?(Prism::LocalVariableTargetNode))
+        raise error(clause, 'a rescue of Naraku::C::Error ends a method, of it alone and without else and ensure: ' \
+                            'rescue C::Error, or rescue C::Error => e')
+      end
+
+      body = method_body(node.statements, return_type)
+      exception = clause.reference && declare(clause.reference.name, Types::C_ERROR)
+      handler = method_body(clause.statements, return_type)
+      handler += [IR::Return.new(nil, clause)] if return_type == Types::VOID && !ends_method?(handler)
+      index = body.index { rescued_c_call(it) }
+      unless index
+        raise error(clause, "#{@method.name} rescues Naraku::C::Error, but no statement of its body calls a function of " \
+                            'the C API that returns an error code (x = C.f(...), a, b = C.f(...), C.f(...), or its value)')
+      end
+
+      stmt = body[index]
+      body[index] = IR::RescueCall.new(stmt, rescued_c_call(stmt), exception, handler, stmt.node)
+      body
+    end
+
+    # The call of the statement `stmt` if it calls a function of the C API
+    # that returns an error code: `x = call`, `a, b = call`, `call`, or the
+    # value of the method.
+    def rescued_c_call(stmt)
+      call =
+        case stmt
+        when IR::Assign then stmt.value if stmt.target.is_a?(IR::LocalTarget)
+        when IR::CResults, IR::Perform then stmt.call
+        when IR::Return then stmt.value
+        end
+      call if call.is_a?(IR::CCall) && call.function.error?
+    end
+
+    # The function of a call of the C API as the Ruby names it (`C.f`).
+    def c_called(call) = "#{call.node.receiver.slice}.#{call.node.name}"
+
+    # The statements before `rescue Naraku::C::Error` raise it only by the
+    # call that the rescue takes (`RescueCall`): in C, another error code of
+    # the C API would pass up, where the Ruby rescues it (by `CallGraph.mark`,
+    # also through the methods that they call).
+    def c_errors_rescued(function)
+      rescue_call = function.body.find { it.is_a?(IR::RescueCall) }
+      return unless rescue_call
+
+      # The statements before `rescue`, without the handler.
+      IR.walk(function.body.map { it.equal?(rescue_call) ? it.stmt : it }) do |ir|
+        other =
+          case ir
+          when IR::CCall then c_called(ir) if ir.function.error? && !ir.equal?(rescue_call.call)
+          when IR::Call then ir.callee.to_s if ir.callee.c_errors
+          end
+        next unless other
+
+        raise Error.at(function.decl.file.path, ir.node, "#{other} may raise Naraku::C::Error, which " \
+                                                         "#{function.decl.name} rescues only of its call of " \
+                                                         "#{c_called(rescue_call.call)}")
+      end
     end
 
     # A range of `nk_ranges_t` is a Range in Ruby, read by `first` and `last`

@@ -261,7 +261,10 @@ module Kikyo
     # How a function of the C API is called from the Ruby (the rule of
     # `Naraku::C`): its arguments are the inputs, those of the parameters but
     # the outputs (`out_*`), and its results are the returned value (unless
-    # `void`, or the number of a fixed output) and then the outputs.
+    # `void`, an error code, or the number of a fixed output) and then the
+    # outputs. A function that returns an error code raises
+    # `Naraku::C::Error` in Ruby for one but `NK_SUCCESS`, which its call
+    # returns in C, as the error of an allocation.
     #
     # `slots` are the C arguments in the order of the parameters: `[:input,
     # i, part]` (the part `part` of the input `i`; a String or an Array is a
@@ -270,17 +273,17 @@ module Kikyo
       # The types of the results.
       def results = [*(returned.result? ? [returned.type] : []), *outputs.map(&:type)]
 
-      # Whether the call allocates in the arena (an output that is an Array
-      # or a String, or a conversion of one), and so may fail.
-      def fallible? = outputs.any?(&:allocates?)
+      # Whether the call may fail: it returns an error code, or allocates in
+      # the arena (an output that is an Array or a String, or a conversion of
+      # one).
+      def fallible? = error? || outputs.any?(&:allocates?)
 
-      # Whether the call needs statements before and after it (the variables
-      # of its outputs).
-      def statements? = !outputs.empty?
+      # Whether the call needs statements before and after it (the check of
+      # its error, and the variables of its outputs).
+      def statements? = error? || !outputs.empty?
 
-      # Whether it returns an error code, after which (but for `NK_SUCCESS`)
-      # its outputs are not read.
-      def error? = returned.kind == :value && returned.type.is_a?(Types::Int) && returned.type.c == 'nk_error_t'
+      # Whether it returns an error code (`nk_error_t`).
+      def error? = returned.kind == :error
 
       def to_s = name
     end
@@ -309,7 +312,8 @@ module Kikyo
     # The value that a function returns: `:value` (of `type`), `:struct` (a
     # `const T*` of a struct, which is the struct `type`), `:object` (a pointer
     # to an object, `type` a `T?` as it may be `NULL`), `:count` (the number
-    # of the elements of a fixed output, not a result) or `:void`.
+    # of the elements of a fixed output, not a result), `:error` (an error
+    # code, not a result) or `:void`.
     Returned = Data.define(:kind, :type, :c) do
       def result? = %i[value struct object].include?(kind)
     end
@@ -431,6 +435,7 @@ module Kikyo
 
           return Returned.new(kind: :count, type: Types::USIZE, c: 'size_t')
         end
+        return Returned.new(kind: :error, type: mapping.error_type, c: 'nk_error_t') if type.name == 'nk_error_t' && !type.pointer?
         return Returned.new(kind: :value, type: mapping.value_type(type), c: type.text.strip) unless type.pointer?
 
         struct = type.pointers == 1 && mapping.headers.struct(type.name)

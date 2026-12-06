@@ -204,7 +204,7 @@ module Kikyo
         @out.statement('return ', Call.new('ink_compiler_error', args), ';')
       when IR::RaiseInternal then @out.line('return NK_ERR_INTERNAL_ERROR;')
       when IR::RaiseException then @out.line("return #{ir.exception.c_code};")
-      when IR::RaiseFunction then @out.statement('return ', value(ir.code), ';')
+      when IR::RescueCall then rescue_call_statement(ir)
       when IR::CResults then c_results_statement(ir)
       when IR::Stage then stage_statement(ir)
       when IR::RescueClasses then rescue_classes_statement(ir)

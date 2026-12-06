@@ -338,6 +338,10 @@ module Kikyo
         IR::IntTest.new(test, coerce_int(receiver, node), node)
       when Types::Str then string_call(receiver, name, args, node)
       when Types::Union then variant_field(receiver, name, args, node)
+      when Types::C_ERROR
+        raise error(node, "a method of Naraku::C::Error out of the subset: #{name}") unless name == :code && args.empty?
+
+        IR::ExceptionCode.new(receiver, @program.c_api.error_type, node)
       else raise error(node, "a method of #{receiver.type} out of the subset: #{name}")
       end
     end

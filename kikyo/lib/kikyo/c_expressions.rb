@@ -143,7 +143,7 @@ module Kikyo
       when IR::Some then some(ir)
       when IR::Present then present(ir.value, true)
       when IR::Unwrap then unwrap(ir)
-      when IR::Narrowed then value(ir.value)
+      when IR::Narrowed, IR::ExceptionCode then value(ir.value)
       when IR::Variant then text("#{operand(value(ir.value), PRIMARY)}.as.#{ir.value.type.member_of(ir.record)}")
       when IR::IsA then tag_test(ir, '==')
       when IR::Tag then text("#{operand(value(ir.value), PRIMARY)}.tag")

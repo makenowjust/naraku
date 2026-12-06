@@ -43,13 +43,16 @@ module Kikyo
       def to_s = "literal #{value}"
     end
 
-    # A simple type: `bool` or `void`.
+    # A simple type: `bool`, `void`, or the error of the C API.
     Simple = Data.define(:name, :c) do
       def to_s = name.to_s
     end
 
     BOOL = Simple.new(:bool, 'bool')
     VOID = Simple.new(:void, 'void')
+    # The error that `rescue Naraku::C::Error => e` rescues (`e`): the error
+    # code that the function of the C API returned, which `e.code` reads.
+    C_ERROR = Simple.new(:'Naraku::C::Error', 'nk_error_t')
 
     # An enumeration of symbols (`type kind = :a | :b`): a C enum whose
     # constants are `prefix` and the names of the symbols in capitals.

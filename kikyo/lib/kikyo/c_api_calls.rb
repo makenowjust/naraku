@@ -16,7 +16,8 @@ module Kikyo
   # has as many elements as the total, if not more; a fixed output is an
   # array of C of the most elements, copied into an Array of the number
   # returned; and `nk_ranges_t` and `nk_strings_t` are converted into their
-  # Arrays (only on `NK_SUCCESS` of a function that returns an error code).
+  # Arrays. The error code of a function that returns one is returned (as
+  # that of an allocation), or rescued, before the outputs are read.
   module CApiCalls
     include CCode
 
@@ -80,20 +81,22 @@ module Kikyo
       returned = function.returned
       return_target, *output_targets = returned.result? ? targets : [nil, *targets]
       inputs = c_inputs(ir)
-      # The statements after the call, of the returned value (`:always`), or
-      # on its success (`:on_success`).
+      # The statements after the call (and after the check of its error), of
+      # the returned value.
       after = []
       outputs = function.outputs.each_with_index.map { |output, j| c_output(output, output_targets[j], inputs, after) }
       call = Call.new(function.name, c_arguments(ir, inputs, outputs))
       call_value = returned.kind == :struct ? text("*#{call.flat}", UNARY) : call
-      always, on_success = after.partition { it[0] == :always }
-      needed = !always.empty? || (function.error? && !on_success.empty?)
       returned_value =
-        if return_target
+        if function.error?
+          @out.statement('err = ', call, ';')
+          c_error_check(ir)
+          nil
+        elsif return_target
           lvalue, declare = return_target
           @out.statement(declare ? "#{Types.c_value(declare)} #{lvalue} = " : "#{lvalue} = ", call_value, ';')
           lvalue_text(lvalue)
-        elsif needed
+        elsif !after.empty?
           name = temp_name(returned.kind == :count ? 'count' : c_base(function.name))
           @out.statement("#{returned.c} #{name} = ", call, ';')
           text(name)
@@ -101,13 +104,42 @@ module Kikyo
           @out.statement('', call, ';')
           nil
         end
-      always.each { it[1].call(returned_value) }
-      return if on_success.empty?
-      return on_success.each { it[1].call(returned_value) } unless function.error?
+      after.each { it.call(returned_value) }
+    end
 
-      @out.line("if (#{operand(returned_value, EQUALITY)} == NK_SUCCESS) {")
-      @out.indented { on_success.each { it[1].call(returned_value) } }
+    # The check of the error that a call of the C API returned (in `err`):
+    # returned, or, of the call that `rescue Naraku::C::Error` rescues
+    # (`@rescued`, a `RescueCall`), the statements of the rescue, with the
+    # local of the error if they read it.
+    def c_error_check(ir)
+      rescued = @rescued if @rescued&.call.equal?(ir)
+      return return_on_error(@out) unless rescued
+
+      @out.line('if (err != NK_SUCCESS) {')
+      @out.indented do
+        exception = rescued.exception
+        if exception && reads?(rescued.handler, exception)
+          @declared[exception] = true
+          @out.line("#{Types.c_value(exception.type)} #{exception.c_name} = err;")
+        end
+        block(rescued.handler, @placement.id_of(rescued.handler))
+      end
       @out.line('}')
+    end
+
+    # `rescue Naraku::C::Error`: the statement of its call, whose error runs
+    # the statements of the rescue.
+    def rescue_call_statement(ir)
+      @rescued = ir
+      statement(ir.stmt)
+    ensure
+      @rescued = nil
+    end
+
+    def reads?(stmts, local)
+      found = false
+      IR.walk(stmts) { found = true if it.is_a?(IR::LocalRef) && it.local.equal?(local) }
+      found
     end
 
     # The C of the inputs of a call: of each, its arguments.
@@ -183,28 +215,28 @@ module Kikyo
         cap = inputs[output.cap][0]
         array = operand(lvalue_text(lvalue), PRIMARY)
         call_checked(Call.new(array_fn(output.type, :new_capacity), [text('compiler'), cap, text(address_of(lvalue))]))
-        after << [:always, lambda do |total|
+        after << (lambda do |total|
           total = text("#{operand(total, PRIMARY)}.written") if output.total == :written
           @out.line("#{array}->len = #{operand(total, RELATIONAL + 1)} < #{operand(cap, RELATIONAL + 1)} ? " \
                     "#{operand(total, CONDITIONAL + 1)} : #{operand(cap, CONDITIONAL)};")
-        end]
+        end)
         text("#{array}->items")
       when :fixed
         items = temp_name(output.param.name.delete_prefix('out_'))
         @out.line("#{Types.c_value(output.elem)} #{items}[#{output.fixed}];")
-        after << [:always, lambda do |count|
+        after << (lambda do |count|
           assert_line("#{operand(count, RELATIONAL + 1)} <= #{output.fixed}")
           call_checked(Call.new(array_fn(output.type, :from), [text('compiler'), text(items), count, text(address_of(lvalue))]))
-        end]
+        end)
         text(items)
       when :ranges, :strings
         c = output.param.type.target.name
         converted = temp_name(output.param.name.delete_prefix('out_'))
         @out.line("#{c} #{converted} = {0};")
         conversion = array_fn(Types.storage(output.type), :"of_#{output.kind}")
-        after << [:on_success, lambda do |_|
+        after << (lambda do |_|
           call_checked(Call.new(conversion, [text('compiler'), text(converted), text(address_of(lvalue))]))
-        end]
+        end)
         text("&#{converted}", UNARY)
       else text(address_of(lvalue), UNARY)
       end

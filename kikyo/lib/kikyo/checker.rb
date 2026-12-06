@@ -24,9 +24,9 @@ module Kikyo
     include Stages
 
     # The statements that leave the statements after them.
-    JUMPS = [IR::Break, IR::Next, IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException, IR::RaiseFunction].freeze
+    JUMPS = [IR::Break, IR::Next, IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException].freeze
     # The statements that end a method.
-    ENDS = [IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException, IR::RaiseFunction].freeze
+    ENDS = [IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException].freeze
 
     def initialize(program)
       @program = program
@@ -40,6 +40,7 @@ module Kikyo
       functions.each do |function|
         blocks_cannot_fail(function)
         clauses_rescue_raised(function)
+        c_errors_rescued(function)
       end
       stages_called_from_c(functions)
       functions
@@ -49,7 +50,8 @@ module Kikyo
     # `rescue` if it ends with `rescue` of exception classes.
     def check(method)
       node = method.node.body
-      return rescued_classes(method, node) if rescued?(node)
+      @ns = method.namespace
+      return rescued_classes(method, node) if rescued?(node) && !rescues_c_error?(node.rescue_clause)
 
       [function_of(method, node)]
     end
@@ -60,7 +62,8 @@ module Kikyo
     def function_of(method, node)
       start(method)
       params = method.params.map { |name, type| declare(name, type) }
-      body = stage_statements(method_body(node, method.return_type), params)
+      body = rescued?(node) ? rescued_body(node, method.return_type) : method_body(node, method.return_type)
+      body = stage_statements(body, params)
       IR::Function.new(decl: method, params:, body:, locals: @locals)
     end
 
@@ -83,6 +86,10 @@ module Kikyo
     # Whether the body of a method ends with `rescue` (a `begin` without the
     # keyword).
     def rescued?(node) = node.is_a?(Prism::BeginNode) && node.begin_keyword_loc.nil? && !node.rescue_clause.nil?
+
+    # Whether a clause of `rescue` names `Naraku::C::Error` (with other
+    # classes or not, which `rescued_body` rejects).
+    def rescues_c_error?(clause) = clause.exceptions.any? { c_error_class?(it) }
 
     # Whether the statements end the method.
     def ends_method?(stmts) = ENDS.any? { stmts.last.is_a?(it) }
@@ -516,7 +523,7 @@ module Kikyo
         return IR::RaisePattern.new(value(values[0], @program.c_api.error_type), value(values[1], Types::USIZE),
                                     value(values[2], Types::USIZE), node)
       end
-      raise_function_error(node, error_node) || raise_exception_class(node, args) || IR::RaiseInternal.new(node)
+      raise_exception_class(node, args) || IR::RaiseInternal.new(node)
     end
 
     # The calls with a block: the loops.

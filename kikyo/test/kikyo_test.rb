@@ -473,73 +473,86 @@ class KikyoTest < Minitest::Test
     C
   end
 
-  def test_errors_of_the_c_api_and_function_error
+  def test_errors_of_the_c_api_and_their_rescue
     header, c = translate(<<~RUBY)
       #: (C::Encoding enc, String name, usize offset) -> C::prop_name_t
       def prop(enc, name, offset)
-        err, prop = Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, name)
-        raise PatternError.new(err, offset, name.bytesize) if err != C::SUCCESS
+        Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, name)
+      rescue C::Error => e
+        raise PatternError.new(e.code, offset, name.bytesize)
+      end
 
-        prop
+      #: (C::Encoding enc, String name, Array[u32] found) -> void
+      def note(enc, name, found)
+        prop = Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, true, name)
+        found << 1 if prop[:kind] == C::PROP_NAME_STRING
+      rescue Naraku::C::Error
+        found << 0
       end
 
       #: (C::Encoding enc, C::PropCache cache, C::char_prop_t prop) -> Array[C::range]
-      def ranges(enc, cache, prop)
-        err, ranges = C.encoding_prop_ranges_cached(enc, C::CHARSET_COMPAT, prop, cache)
-        raise FunctionError.new(err) if err != C::SUCCESS
-
-        ranges.each { raise FunctionError.new(C::ERR_INTERNAL_ERROR) if it.first > it.last }
-        ranges
-      end
+      def ranges(enc, cache, prop) = C.encoding_prop_ranges_cached(enc, C::CHARSET_COMPAT, prop, cache)
 
       #: (C::Encoding enc, C::PropCache cache, C::string_prop_t prop) -> Array[Array[u32]]
-      def strings(enc, cache, prop)
-        _, strings = C.encoding_string_prop_strings_cached(enc, C::CHARSET_COMPAT, prop, cache)
-        strings
-      end
+      def strings(enc, cache, prop) = C.encoding_string_prop_strings_cached(enc, C::CHARSET_COMPAT, prop, cache)
 
-      #: () -> C::PropCache
-      def new_cache
+      #: (C::Encoding enc, C::PropCache cache, C::char_prop_t prop) -> usize
+      def count(enc, cache, prop) = ranges(enc, cache, prop).size
+
+      #: () -> bool
+      def cache_made
         cache = C.prop_cache_new
-        raise FunctionError.new(C::ERR_MEMORY_ALLOCATION_FAILED) unless cache
+        return false unless cache
 
-        cache
+        C.prop_cache_free(cache)
+        true
       end
     RUBY
-    # A String as a view nk_pbuf_t, and the outputs of a function that
-    # returns an error code.
+    # The rescue takes the error that the function returned, as e.code.
     assert_includes c, <<~C
       nk_pbuf_t name_buf =
           (nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = name->items, .bytes_end = ink_u8_array_at(name, name->len)};
-        nk_prop_name_t prop = (nk_prop_name_t){0};
-        nk_error_t err_ = ink_lookup_prop_name(enc, NK_CHARSET_COMPAT, true, false, &name_buf, &prop);
-        if (err_ != NK_SUCCESS) {
-          return ink_compiler_error(compiler, err_, offset, name->len);
+        err = ink_lookup_prop_name(enc, NK_CHARSET_COMPAT, true, false, &name_buf, out_result);
+        if (err != NK_SUCCESS) {
+          nk_error_t e = err;
+          return ink_compiler_error(compiler, e, offset, name->len);
         }
+        return NK_SUCCESS;
     C
-    # nk_ranges_t is converted on its success into an Array of ranges, which
-    # are Ranges of Ruby; raise FunctionError returns the code.
-    assert_includes header, "typedef struct {\n  uint32_t first;\n  uint32_t last;\n} ink_range_t;"
+    # Without e, in a method of void, after which the rest of the body runs.
     assert_includes c, <<~C
-      ink_range_array_t* ranges = NULL;
-        nk_ranges_t ranges_2 = {0};
-        nk_error_t err_ = nk_encoding_prop_ranges_cached(enc, NK_CHARSET_COMPAT, prop, cache, &ranges_2);
-        if (err_ == NK_SUCCESS) {
-          err = ink_range_array_of_ranges(compiler, ranges_2, &ranges);
+      nk_prop_name_t prop = (nk_prop_name_t){0};
+        err = ink_lookup_prop_name(enc, NK_CHARSET_COMPAT, true, true, &name_buf, &prop);
+        if (err != NK_SUCCESS) {
+          err = ink_u32_array_push(compiler, found, 0);
           if (err != NK_SUCCESS) {
             return err;
           }
+          return NK_SUCCESS;
         }
-        if (err_ != NK_SUCCESS) {
-          return err_;
-        }
+        if (prop.kind == NK_PROP_NAME_STRING) {
     C
-    assert_includes c, "if (item.first > item.last) {\n      return NK_ERR_INTERNAL_ERROR;\n"
-    assert_includes c, 'err = ink_u32_array_array_of_strings(compiler, strings_2, &strings);'
+    # Otherwise the error is returned, as that of an allocation, before
+    # nk_ranges_t is converted into an Array of ranges, which are Ranges of
+    # Ruby.
+    assert_includes header, "typedef struct {\n  uint32_t first;\n  uint32_t last;\n} ink_range_t;"
+    assert_includes c, <<~C
+      nk_ranges_t ranges = {0};
+        err = nk_encoding_prop_ranges_cached(enc, NK_CHARSET_COMPAT, prop, cache, &ranges);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        err = ink_range_array_of_ranges(compiler, ranges, out_result);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        return NK_SUCCESS;
+    C
+    assert_includes c, 'err = ink_u32_array_array_of_strings(compiler, strings, out_result);'
     assert_includes header, 'err = ink_u32_array_from(compiler, &strings.data[i + 1], strings.data[i], &string);'
+    assert_includes c, "err = ink_sample_ranges(compiler, enc, cache, prop, &ranges);\n  if (err != NK_SUCCESS) {\n    return err;\n"
     # A pointer that may be NULL is an object or nil.
-    assert_includes c, "nk_prop_cache_t* cache = nk_prop_cache_new();\n  if (cache == NULL) {\n    " \
-                       "return NK_ERR_MEMORY_ALLOCATION_FAILED;\n  }\n"
+    assert_includes c, "nk_prop_cache_t* cache = nk_prop_cache_new();\n  if (cache == NULL) {\n    return false;\n"
   end
 
   def test_views_of_bytes_and_fixed_arrays_of_fields
@@ -549,8 +562,7 @@ class KikyoTest < Minitest::Test
 
       #: (C::Encoding enc, String name) -> Array[u32]
       def char_name(enc, name)
-        _, found = Internal.lookup_char_name(enc, C::CHARSET_COMPAT, true, name)
-        found[:string]
+        Internal.lookup_char_name(enc, C::CHARSET_COMPAT, true, name)[:string]
       end
     RUBY
     assert_includes c, <<~C
@@ -558,7 +570,7 @@ class KikyoTest < Minitest::Test
         INK_ASSERT(n <= s->len - i);
         return nk_scheme_next(scheme, ink_u8_array_at(s, i), n).len;
     C
-    assert_includes c, 'return ink_u32_array_from(compiler, found.string, 5, out_result);'
+    assert_includes c, 'return ink_u32_array_from(compiler, lookup_char_name.string, 5, out_result);'
   end
 
   def test_raise_of_a_pattern_error
@@ -1611,7 +1623,8 @@ class KikyoTest < Minitest::Test
       "#: (Array[u32] a) -> Array[u32]\ndef f(a) = a.sort_by!(&:itself)\n" => [2, 'sort_by! is a statement'],
       "#: (String s) -> usize\ndef f(s) = s.size\n" => [2, 'a method of a String out of the subset: size'],
       "#: (u32 x) -> u32\ndef f(x)\n  x\nrescue Naraku::Error\n  0\nend\n" =>
-        [4, 'a rescue of the subset ends a method, of the exception classes of the translated files (not Naraku::Error)'],
+        [4, 'a rescue of the subset ends a method, of Naraku::C::Error or of the exception classes of the translated files ' \
+            '(not Naraku::Error)'],
       "#: (u32 x) -> u32\ndef f(x) = C.nothing(x)\n" =>
         [2, 'unknown function C.nothing (nk_nothing is not a function of the headers)'],
       "#: (u32 x) -> u32\ndef f(x) = C::NOTHING\n" => [2, 'unknown constant C::NOTHING'],
@@ -1632,7 +1645,21 @@ class KikyoTest < Minitest::Test
       "#: (C::Encoding enc) -> u32\ndef f(enc) = enc.scheme\n" => [2, 'an object of the C API (Naraku::C::Encoding) has no methods'],
       "#: (Array[C::range] ranges) -> u32\ndef f(ranges)\n  ranges.each { |first, last| return first }\n  0\nend\n" =>
         [3, 'a range of the C API is a Range of Ruby: its ends are read by first and last'],
-      "#: (u32 x) -> void\ndef f(x)\n  raise FunctionError.new(x, 1)\nend\n" => [3, 'FunctionError.new takes the error code'],
+      "#: (u32 x) -> u32\ndef f(x)\n  x\nrescue C::Error\n  0\nend\n" =>
+        [4, 'f rescues Naraku::C::Error, but no statement of its body calls a function of the C API that returns an error code'],
+      "#: (u32 x) -> u32\ndef f(x)\n  x\nrescue C::Error, StandardError\n  0\nend\n" =>
+        [4, 'a rescue of Naraku::C::Error ends a method, of it alone and without else and ensure'],
+      "#: (C::Encoding enc, String a) -> u32\ndef f(enc, a)\n  Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\n  " \
+      "0\nrescue C::Error => e\n  e.message\nend\n" => [6, 'a method of Naraku::C::Error out of the subset: message'],
+      "#: (C::Encoding enc, String a, String b) -> void\ndef f(enc, a, b)\n  " \
+      "Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\n  " \
+      "Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, b)\nrescue C::Error\n  return\nend\n" =>
+        [4, 'Internal.lookup_prop_name may raise Naraku::C::Error, which f rescues only of its call of ' \
+            'Internal.lookup_prop_name'],
+      "#: (C::Encoding enc, String a) -> void\ndef f(enc, a)\n  g(enc, a)\n  " \
+      "Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\nrescue C::Error\n  return\nend\n" \
+      "#: (C::Encoding enc, String a) -> void\ndef g(enc, a)\n  Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\nend\n" =>
+        [3, 'Naraku::Compiler::Sample.g may raise Naraku::C::Error, which f rescues only of its call of'],
       "#: (i64 x) -> i64\ndef f(x) = x * x\n" => [2, '* of i64 that may overflow is out of the subset'],
       "#: (Integer x) -> void\ndef f(x) = nil\n" => [2, 'unknown type: Integer'],
       "#: () -> String\ndef f = 'a'\n" => [2, "a string literal of the subset is '', a String of no bytes"],

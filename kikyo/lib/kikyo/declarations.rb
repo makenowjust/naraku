@@ -166,8 +166,11 @@ module Kikyo
     # `self`); `exceptions`: the exception classes that it may raise, also
     # by the methods it calls, and does not rescue (`CallGraph.mark`);
     # `stage`: whether it is a stage of the compilation (`%a{stage}`), which
-    # runs in an arena of its own, its result copied out of it (`Stages`).
-    attr_accessor :private, :fallible, :uses_self, :exceptions, :stage
+    # runs in an arena of its own, its result copied out of it (`Stages`);
+    # `c_errors`: whether it may raise `Naraku::C::Error` (it calls a function
+    # of the C API that returns an error code, but that of `rescue
+    # Naraku::C::Error`, also through the methods it calls).
+    attr_accessor :private, :fallible, :uses_self, :exceptions, :stage, :c_errors
 
     # The method whose statements before `rescue` of exception classes this
     # one has (a function of C of its own, `Checker#rescued_classes`), or
@@ -304,9 +307,11 @@ module Kikyo
       nil
     end
 
-    # The namespace of the names `names` (a constant path) from `ns`.
+    # The namespace of the names `names` (a constant path) from `ns`, as Ruby
+    # finds it: from the modules around `ns`, and then from the top
+    # (`Naraku::C`).
     def lookup_namespace(names, ns)
-      ns.nesting.each do |start|
+      [*ns.nesting, @top].each do |start|
         found = names.reduce(start) { |n, part| n&.children&.[](part) }
         return found if found
       end

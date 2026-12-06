@@ -316,6 +316,9 @@ module Kikyo
     ByteView = Data.define(:string, :start, :length, :node) do
       def type = Types::STRING
     end
+    # `e.code` of the error that `rescue Naraku::C::Error => e` rescues
+    # (`value`, the local `e`), of the type `C::error_t`.
+    ExceptionCode = Data.define(:value, :type, :node)
 
     # Statements.
 
@@ -359,9 +362,13 @@ module Kikyo
     RaisePattern = Data.define(:code, :offset, :length, :node)
     # Any other `raise`: a bug of Naraku.
     RaiseInternal = Data.define(:node)
-    # `raise FunctionError.new(code)`: the error code that a function of the
-    # C API returned, returned.
-    RaiseFunction = Data.define(:code, :node)
+    # The statement of the body of a method that ends with `rescue
+    # Naraku::C::Error` (or `=> exception`) that calls a function of the C
+    # API that returns an error code (`call`, a `CCall`): `x = call`, `a, b =
+    # call`, the call alone, or the call as the value of the method. Its error
+    # (but `NK_SUCCESS`) runs `handler`, the statements of the rescue, which
+    # end the method.
+    RescueCall = Data.define(:stmt, :call, :exception, :handler, :node)
     # `a, b = C.f(...)`: the results of a call of a function of the C API
     # (`call`, a `CCall`) assigned to locals (`targets`, a `LocalTarget` of
     # each, or nil for one that is not kept).
