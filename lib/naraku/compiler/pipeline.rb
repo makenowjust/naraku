@@ -20,6 +20,12 @@ module Naraku
     # parts lowered after it (`Naraku::Program.new` in Ruby, `ink_program_of`
     # in C; see `Naraku::Compiler`). It is translated to C (kikyo/README.md),
     # so that the order of the stages and of the passes is written once.
+    #
+    # `build` and `lower` are stages of Kikyo (`%a{stage}`): in C, each runs
+    # in an arena of its own, and its result is copied into a new arena, with
+    # the arena of the stage and that of its input freed. So the objects that
+    # the program does not have (the tree, the IR, and the tables of the
+    # passes) are freed after the stage that reads them.
     module Pipeline # :nodoc:
       # The settings of a compilation.
       Settings = Struct.new(
@@ -47,7 +53,8 @@ module Naraku
 
       # The program lowered of the IR (`lower`): the parts of which the
       # program is made, and nothing else of the stage (the IR, the Lowering
-      # and the passes are not in it).
+      # and the passes are not in it, and are freed with the arena of the
+      # stage in C).
       Lowered = Struct.new(
         # The instructions of the program (`Lowering#insns`).
         :insns, #: Array[Lowering::insn]
@@ -93,7 +100,9 @@ module Naraku
 
       # The program of the tree `tree` of a pattern of `num_captures` groups
       # for `enc`, lowered with `settings`. An error of the pattern is a
-      # `PatternError`.
+      # `PatternError`. In C, the C calls it with the tree in the arena of the
+      # compiler, which `build` frees, and the result is in the arena of the
+      # compiler after it.
       #
       #: (Tree tree, Encoding enc, u32 num_captures, Settings settings) -> Lowered
       def compile(tree, enc, num_captures, settings)
@@ -110,7 +119,7 @@ module Naraku
       # the same position that its pass finds, after its check of `\K` in the
       # lookarounds (see `Builder#build_pattern`).
       #
-      #: (Tree tree, Encoding enc, u32 num_captures, bool optimize) -> IR
+      #: %a{stage} (Tree tree, Encoding enc, u32 num_captures, bool optimize) -> IR
       def build(tree, enc, num_captures, optimize)
         names = Names.new(enc)
         folds = CaseFolds.new(enc)
@@ -133,7 +142,7 @@ module Naraku
       # prefilter and the automata add strings and sets to the IR, in this
       # order, which the program has.
       #
-      #: (IR ir, Encoding enc, Settings settings) -> Lowered
+      #: %a{stage} (IR ir, Encoding enc, Settings settings) -> Lowered
       def lower(ir, enc, settings)
         memo_locations = MemoLocations.new(ir)
         locations = memo_locations.locations

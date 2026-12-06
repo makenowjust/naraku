@@ -73,6 +73,11 @@ typedef struct {
  * of `compiler`, without the checks of the execution settings written at the
  * head of the pattern (for the tests): its `match_limits` and
  * `match_options` NULL, and `no_backtrack` false.
+ *
+ * The stages of the flow run in arenas of their own: the objects of the arena
+ * of `compiler` before the call are freed with the tree, and the description
+ * is in the arena of `compiler` after it (see
+ * naraku/internal/compiler_runtime.h).
  */
 nk_error_t ink_lower(
   ink_compiler_t* compiler,
@@ -89,7 +94,8 @@ nk_error_t ink_lower(
  * the head of the pattern (see `Pipeline.check_execution_settings`): a
  * setting that the program does not meet is an error of the pattern, over
  * the whole of it (`ink_compiler_error`). The caller frees the program with
- * `ink_program_free`.
+ * `ink_program_free`, which is not in the arenas of `compiler` (whose objects
+ * before the call are freed, as `ink_lower` frees them).
  */
 nk_error_t ink_program_of(
   ink_compiler_t* compiler,

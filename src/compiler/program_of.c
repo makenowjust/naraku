@@ -340,7 +340,10 @@ settings_of(const nk_parser_t* parser, const ink_compile_options_t* options, boo
 }
 
 // The description of the program of the tree `root` of `parser` for `enc`,
-// by the flow with `settings`.
+// by the flow with `settings`. The tree is in the arena of the compiler, which
+// the first stage of the flow (`build`) frees with the objects before it; the
+// parts lowered, and the description of them, are in the arena of the compiler
+// after the last (`lower`).
 static nk_error_t lower(
   ink_compiler_t* compiler,
   const nk_parser_t* parser,

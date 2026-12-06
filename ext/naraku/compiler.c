@@ -17,7 +17,7 @@
 //
 // ============================================================================
 
-// The limit of the arena of a call.
+// The limit of the arenas of a call, in all.
 #define COMPILER_SIZE_LIMIT ((size_t)1 << 30)
 
 typedef nk_error_t (*unary_t)(ink_compiler_t*, ink_code_range_array_t*, ink_code_range_array_t**);
@@ -28,9 +28,10 @@ typedef nk_error_t (*binary_t)(
   ink_code_range_array_t**
 );
 
-// A call of a translated function: the compiler, whose arena has the objects
-// of the call (released by `with_compiler` also when the Ruby raises), the
-// function of `CodeRanges` with one or two sets, and the arguments.
+// A call of a translated function: the compiler, whose arenas have the objects
+// of the call (released by `with_compiler` also when the Ruby raises, in a
+// stage of the flow too), the function of `CodeRanges` with one or two sets,
+// and the arguments.
 typedef struct {
   ink_compiler_t compiler;
   unary_t unary;
