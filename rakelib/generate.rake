@@ -153,13 +153,13 @@ module GeneratedRules
       'include/naraku/internal/charsets.h' => {
         generator: g::Encodings.method(:declarations), args: [], inputs: encodings, group: 'encodings'
       },
-      # The documentation of the API (docs/api): a page per public header and the
+      # The documentation of the C API (docs/api/c): a page per public header and the
       # index, from the declarations as clang reads them.
       **api_doc_headers.to_h do |name|
-        ["docs/api/#{name.delete_suffix('.h')}.md",
+        ["docs/api/c/#{name.delete_suffix('.h')}.md",
          { generator: g::ApiDoc.method(:page), args: [name], inputs: api_doc_inputs, group: 'api doc' }]
       end,
-      'docs/api/README.md' => {
+      'docs/api/c/README.md' => {
         generator: g::ApiDoc.method(:index), args: [], inputs: api_doc_inputs, group: 'api doc'
       },
     }
@@ -284,7 +284,7 @@ def generate_api_doc
     puts 'The documentation of all the headers is in build/doc-internal/README.md.'
   else
     codegen(only: %r{\Adocs/api/})
-    puts 'The documentation of the API is in docs/api/README.md.'
+    puts 'The documentation of the API is in docs/api/c/README.md.'
   end
 end
 
