@@ -11,7 +11,7 @@
 #define SET(h, key, value) rb_hash_aset((h), ID2SYM(rb_intern(key)), (value))
 
 // ----------------------------------------------------------------------------
-// `Naraku::Program`: an `ink_program_t`
+// `Naraku::Internal::Program`: an `ink_program_t`
 // ----------------------------------------------------------------------------
 
 typedef struct {
@@ -26,7 +26,7 @@ static void program_data_free(void* ptr) {
 }
 
 static const rb_data_type_t program_type = {
-  .wrap_struct_name = "Naraku::Program",
+  .wrap_struct_name = "Naraku::Internal::Program",
   .function = {.dmark = NULL, .dfree = program_data_free, .dsize = NULL},
   .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
@@ -38,7 +38,7 @@ static VALUE program_alloc(VALUE klass) {
   return obj;
 }
 
-// The program of a `Naraku::Program` that is made.
+// The program of a `Naraku::Internal::Program` that is made.
 static const ink_program_t* program_get(VALUE obj) {
   program_data_t* data = (program_data_t*)rb_check_typeddata(obj, &program_type);
   if (data->prog == NULL) {
@@ -541,7 +541,7 @@ VALUE naraku_internal_program_desc_new(const ink_program_desc_t* desc) {
  * call-seq:
  *   program_new(enc, desc, program) -> err
  *
- * `ink_program_new`: makes `program` (`out`: a `Naraku::Program`, as
+ * `ink_program_new`: makes `program` (`out`: a `Naraku::Internal::Program`, as
  * `allocate` makes it) the program of `desc` for the encoding `enc`, and
  * returns the error code. `desc` is an `ink_program_desc_t`, a Hash by the
  * names of all its fields, whose arrays of structs are the values of their
@@ -1024,7 +1024,7 @@ void Init_naraku_engine(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
 
-  VALUE cProgram = rb_define_class_under(mNaraku, "Program", rb_cObject);
+  VALUE cProgram = rb_define_class_under(mInternal, "Program", rb_cObject);
   rb_define_alloc_func(cProgram, program_alloc);
 
   c_cMatchingState = rb_define_class_under(mInternal, "MatchingState", rb_cObject);

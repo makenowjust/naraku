@@ -2135,8 +2135,8 @@ static VALUE c_internal_prefilter_of(VALUE self, VALUE calls, VALUE enc) {
 
 // A compilation in C: the call (the encoding in its arguments) on the tree
 // of the parser, the options of the compilation with the limits and the
-// options of the matchings that they point to, and the `Naraku::Program`
-// that it makes.
+// options of the matchings that they point to, and the
+// `Naraku::Internal::Program` that it makes.
 typedef struct {
   parsed_call_t parsed;
   ink_compile_options_t options;
@@ -2226,8 +2226,8 @@ static VALUE program_of_parsed(const nk_parser_t* parser, const nk_node_t* root,
  * call-seq:
  *   program_of(root, enc, options, program) -> nil
  *
- * `ink_program_of`: makes `program` (`out_prog`: a `Naraku::Program`, as
- * `allocate` makes it) the program that the compiler in C makes of the tree
+ * `ink_program_of`: makes `program` (`out_prog`: a
+ * `Naraku::Internal::Program`, as `allocate` makes it) the program that the compiler in C makes of the tree
  * of the parser `root` (a `Naraku::C::Node`, see `tree_of`) for `enc`, with
  * the options of the compilation `options` (as `lower` takes them), and with
  * the checks of the execution settings written at the head of the pattern.

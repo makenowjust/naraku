@@ -4,7 +4,8 @@ module Naraku
   # A program of the matching, which the compiler makes of a pattern for an
   # encoding (`Naraku::Compiler.compile`). Its matchings run on the bytes of a
   # string by the virtual machine, which backtracks, or, when the program has
-  # an NFA, by the Pike VM and the DFA of the NFA.
+  # an NFA, by the Pike VM and the DFA of the NFA. It holds the program of C
+  # (`Naraku::Internal::Program`, an `ink_program_t`).
   #
   # A program has a matching state of its own, which runs its matchings. For
   # the tests, the state reads a fake clock by default, whose time goes on by
@@ -92,14 +93,16 @@ module Naraku
     # num_shortest_matches, num_captures, memo, prefilter, nfa` (as
     # `Naraku::Compiler#program_args` makes them; see `desc_of`) and the
     # settings `settings` (see `settings_of`), or, with a block, the one that
-    # the block makes of the object (by `Naraku::Internal.program_of`).
+    # the block makes of the program of C (a `Naraku::Internal::Program`, by
+    # `Naraku::Internal.program_of`).
     def initialize(enc, *args)
+      @program = Internal::Program.allocate
       if block_given?
-        yield self
+        yield @program
       else
         *parts, settings = args
         desc = Program.desc_of(*parts).merge(Program.settings_of(settings))
-        err = Internal.program_new(enc, desc, self)
+        err = Internal.program_new(enc, desc, @program)
         raise Error.from_code(err) unless err == C::SUCCESS
       end
       @encoding = enc
@@ -246,7 +249,7 @@ module Naraku
     # from. `\G` matches at `begin_of_matching`. Raises `Naraku::Error` for an
     # error of the matching (e.g., of its limits).
     def search(string, start, begin_of_matching)
-      run(Internal.search(self, @state, string, start, begin_of_matching))
+      run(Internal.search(@program, @state, string, start, begin_of_matching))
     end
 
     # :call-seq:
@@ -255,7 +258,7 @@ module Naraku
     # The same as `search`, on the same string (unchanged) as the last search
     # by the program, keeping the records of its memo table.
     def search_again(string, start, begin_of_matching)
-      run(Internal.search_again(self, @state, string, start, begin_of_matching))
+      run(Internal.search_again(@program, @state, string, start, begin_of_matching))
     end
 
     # :call-seq:
@@ -264,7 +267,7 @@ module Naraku
     # The match of the bytes of `string` from the byte `pos` exactly, as
     # `search` gives it, or `nil`.
     def match_at(string, pos, begin_of_matching)
-      run(Internal.match_at(self, @state, string, pos, begin_of_matching))
+      run(Internal.match_at(@program, @state, string, pos, begin_of_matching))
     end
 
     # Whether the last matching by the program said that it matched, and
@@ -308,13 +311,13 @@ module Naraku
     #
     # The limits of the matchings that the program keeps, as a Hash by the
     # names of the fields of `nk_match_limits_t`.
-    def match_limits = Internal.program_match_limits(self)
+    def match_limits = Internal.program_match_limits(@program)
 
     # The options of the matchings, those of the program with those of the
     # Hash `options` (as in `new`) in their place, or those of the program for
     # `nil` (for the tests).
     def match_options=(options) # :nodoc:
-      merged = options && Program.options_of(Internal.program_match_options(self), options)
+      merged = options && Program.options_of(Internal.program_match_options(@program), options)
       Internal.matching_state_set_match_options(@state, merged)
     end
 
@@ -325,7 +328,7 @@ module Naraku
     # names of the fields of `nk_match_options_t` (the strategy of the memo
     # table by its name, `:auto`, `:keep_all`, `:evict` or `:none`).
     def match_options
-      Internal.program_match_options(self).transform_values { MEMO_TABLE_STRATEGIES.key(it) }
+      Internal.program_match_options(@program).transform_values { MEMO_TABLE_STRATEGIES.key(it) }
     end
 
     # The engines that ran the last matching by the program, of `:backtrack`,
@@ -361,33 +364,33 @@ module Naraku
     attr_reader :interrupt_calls # :nodoc:
 
     # Whether the program has an NFA, which the Pike VM and the DFA run.
-    def nfa? = Internal.program_has_nfa(self)
+    def nfa? = Internal.program_has_nfa(@program)
 
     # Whether the program has a DFA of its NFA (an alphabet for it).
-    def dfa? = Internal.program_has_dfa(self)
+    def dfa? = Internal.program_has_dfa(@program)
 
     # The number of the capture groups of the program.
-    def num_captures = Internal.program_num_captures(self)
+    def num_captures = Internal.program_num_captures(@program)
 
     # Whether the compiler has memoized the whole program, or the program does
     # not backtrack (`(**no_backtrack)`), as `Naraku::Regexp#linear_time?`
     # tells.
-    def linear_time? = Internal.program_linear_time(self)
+    def linear_time? = Internal.program_linear_time(@program)
 
     # The bounds of the repetitions, `[min, max]` each (`max` nil for none),
     # as the program keeps them (for the tests).
-    def repeats = Internal.program_t(self)[:repeats] # :nodoc:
+    def repeats = Internal.program_t(@program)[:repeats] # :nodoc:
 
     # The keys of each position that the countdown of `:auto` counts before
     # the matchings use the memo table (for the tests).
-    def memo_countdown_keys = Internal.program_t(self)[:memo_countdown_keys] # :nodoc:
+    def memo_countdown_keys = Internal.program_t(@program)[:memo_countdown_keys] # :nodoc:
 
     # The keys of each position of the memo locations without groups, in the
     # bits of the memo table (for the tests).
-    def memo_keys = Internal.program_t(self)[:memo_keys] # :nodoc:
+    def memo_keys = Internal.program_t(@program)[:memo_keys] # :nodoc:
 
     # The keys of each position of all the memo locations (for the tests).
-    def memo_all_keys = Internal.program_t(self)[:memo_all_keys] # :nodoc:
+    def memo_all_keys = Internal.program_t(@program)[:memo_all_keys] # :nodoc:
 
     # The visits of the memo locations by the last search while it used the
     # memo table, with those of the searches again after it (for the tests).

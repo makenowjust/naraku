@@ -53,7 +53,8 @@ class ApiInRubyTest < Minitest::Test
 
   def test_modules_and_classes_of_the_api
     assert_equal %w[Naraku::C Naraku::C::Encoding Naraku::C::EncodingCache Naraku::C::Error Naraku::C::GraphemeCache Naraku::C::HeadCache
-                    Naraku::C::Node Naraku::C::Parser Naraku::C::PrismEncoding Naraku::Internal], IN_C.map(&:name)
+                    Naraku::C::Node Naraku::C::Parser Naraku::C::PrismEncoding Naraku::Internal Naraku::Internal::MatchingState
+                    Naraku::Internal::Program], IN_C.map(&:name)
     assert_includes API, Naraku
     assert_operator API.size, :>, 50
     # For example, an encoding, a node of a tree, an error, and a private module.
@@ -134,6 +135,7 @@ class ApiInRubyTest < Minitest::Test
     assert_instance_of Naraku::C::Parser, Naraku::C::Parser.allocate
     assert_instance_of Naraku::C::HeadCache, Naraku::C::HeadCache.allocate
     assert_instance_of Naraku::C::GraphemeCache, Naraku::C::GraphemeCache.allocate
+    assert_instance_of Naraku::Internal::Program, Naraku::Internal::Program.allocate
   end
 
   # The members of the `Data` of the API that are of true or false are named
