@@ -162,7 +162,8 @@ module Generators
     end
 
     # The lines of a `call-seq`: the rest of its line and the lines indented
-    # after it (taken out of `lines`).
+    # after it (taken out of `lines`), without the indentation of the first of
+    # them, so that the lines continuing a signature stay indented under it.
     def take_call_seq(param, lines, base_indent)
       first_indent = lines.first.to_s[/\A */].size
       values = []
@@ -170,7 +171,7 @@ module Generators
         values = lines.take_while { it.empty? || it[/\A */].size >= first_indent }
         lines.shift(values.size)
       end
-      values = [param, *values].map(&:strip).reject(&:empty?)
+      values = [param.strip, *values.map { it[first_indent..].to_s.rstrip }].reject(&:empty?)
       values.empty? ? nil : values
     end
 

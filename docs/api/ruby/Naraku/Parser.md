@@ -75,15 +75,15 @@ Defined in `ext/naraku/parser.c`, from [`NK_DEFAULT_MAX_PARSE_DEPTH`](../../c/na
 
 ```ruby
 new(enc, pattern,
-is_extended_mode: false, is_ignore_case: false, dot_allows_newline: false,
-char_type_is_ascii_only: true, posix_char_class_is_ascii_only: false,
-case_fold: Naraku::CaseFold::DEFAULT,
-class_sets: false, string_escapes: false, unicode_consistent: false, strict_escapes: false,
-grapheme_cluster_boundaries: false, strict_assertion_quantifiers: false,
-character_names: false, possessive_intervals: false,
-max_interval_bound_limit: DEFAULT_MAX_INTERVAL_BOUND, max_parse_depth_limit: DEFAULT_MAX_PARSE_DEPTH,
-max_parse_arena_size_limit: DEFAULT_MAX_PARSE_ARENA_SIZE, max_parse_stack_size_limit: nil,
-max_nfa_size_limit: DEFAULT_MAX_NFA_SIZE) -> parser
+    is_extended_mode: false, is_ignore_case: false, dot_allows_newline: false,
+    char_type_is_ascii_only: true, posix_char_class_is_ascii_only: false,
+    case_fold: Naraku::CaseFold::DEFAULT,
+    class_sets: false, string_escapes: false, unicode_consistent: false, strict_escapes: false,
+    grapheme_cluster_boundaries: false, strict_assertion_quantifiers: false,
+    character_names: false, possessive_intervals: false,
+    max_interval_bound_limit: DEFAULT_MAX_INTERVAL_BOUND, max_parse_depth_limit: DEFAULT_MAX_PARSE_DEPTH,
+    max_parse_arena_size_limit: DEFAULT_MAX_PARSE_ARENA_SIZE, max_parse_stack_size_limit: nil,
+    max_nfa_size_limit: DEFAULT_MAX_NFA_SIZE) -> parser
 ```
 
 A parser of the pattern `pattern` (a String) in the encoding `enc` (a
