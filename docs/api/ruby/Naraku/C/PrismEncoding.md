@@ -107,7 +107,7 @@ define_prism_encoding("EUC_TW", &nk_prism_encoding_euc_tw);
 
 Defines the encoding for prism `enc` (`nk_prism_encoding_NAME`) as the
 constant `const_name` of `Naraku::C::PrismEncoding`, the name of the
-constant of [`Naraku::Encoding`](../Encoding.md) of the encoding of the same name
+constant of [`Naraku::C::Encoding`](Encoding.md) of the encoding of the same name
 (`nk_encoding_NAME`).
 
 Defined in `ext/naraku/prism.c` (`define_prism_encoding`).

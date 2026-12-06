@@ -5,8 +5,7 @@
 A module, defined in `lib/naraku/error.rb`.
 
 The codes of the warnings ([`nk_warning_t`](../../c/naraku/error.md#nk_warning_t)) by their names, in
-`Naraku::WarningCode`: the values of `:warning` of `Naraku::Parser#warnings`,
-whose messages `Naraku.warning_message` gives.
+`Naraku::WarningCode`: the values of `Naraku::Warning#code`.
 
 ## Constants
 

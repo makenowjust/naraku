@@ -4,10 +4,11 @@
 
 A class, a subclass of [`Naraku::Error`](Error.md), defined in `lib/naraku/error.rb`.
 
-An error of parsing a pattern, which `Naraku::Parser#parse` and
-`Naraku::Parser#parse_light` raise: its code (`#error_code`), its place
-in the pattern (`#offset` and `#length`, in bytes), and the parser
-(`#parser`).
+An error of parsing a pattern, which `Naraku.parse` and
+`Naraku.parse_light` raise: its code (`#code`), its place in the
+pattern (`#offset` and `#length`, in bytes), the pattern and its encoding
+(`#pattern`, `#enc`), and what the parser read up to the error
+(`#warnings`, `#execution_settings`, `#limits`).
 
 Its message is the one of the code with the place, as
 `invalid group name (at span 3...5)`, or `(at offset 13)` for an empty
@@ -20,19 +21,59 @@ pattern between `/`, and a line that marks the place under it.
 ### `.new`
 
 ```ruby
-new(parser, error_code, offset, length)
+new(code, offset, length, pattern:, enc:, warnings: [], execution_settings: {}, limits: nil, errors: [])
 ```
 
-The error of the code `error_code` (an Integer, a value of
+The error of the code `code` (an Integer, a value of
 [`Naraku::ErrorCode`](ErrorCode.md)) at the place of `length` bytes from the byte
-`offset` of the pattern of `parser` (a [`Naraku::Parser`](Parser.md)), with its
-message (see the class). `Naraku::Parser#parse` and
-`Naraku::Parser#parse_light` make it from the error that the C API
-returns and its place.
+`offset` of the pattern `pattern` (a String) in the encoding `enc`
+(a [`Naraku::Encoding`](Encoding.md)), with its message (see the class), and with what
+the parser read up to the error (`warnings`, `execution_settings`,
+`limits` and `errors`, as the attributes of their names).
+`Naraku.parse` and `Naraku.parse_light` make it from the error that the
+C API returns and its place.
 
 Defined in `lib/naraku/error.rb` (`initialize`).
 
 ## Instance methods
+
+### `#enc`
+
+```ruby
+enc
+```
+
+The encoding of the pattern (a [`Naraku::Encoding`](Encoding.md)), as given to the
+parser.
+
+An attribute, defined in `lib/naraku/error.rb`.
+
+### `#errors`
+
+```ruby
+errors
+```
+
+All the errors that `Naraku.parse_light` found with `recovers_errors`,
+reading on after the errors that keep the structure of the pattern (an
+Array of `Naraku::ParseError`, in the order of their places; this error
+is the first one found, which is one of them). Empty without
+`recovers_errors`, and for an error of `Naraku.parse`.
+
+An attribute, defined in `lib/naraku/error.rb`.
+
+### `#execution_settings`
+
+```ruby
+execution_settings
+```
+
+The execution settings written at the head of the pattern that were
+read up to the error, as `Naraku::ParseResult#execution_settings` has
+them (as [`nk_parser_execution_settings`](../../c/naraku/syntax.md#nk_parser_execution_settings) gives them after an error).
+Empty for an error of `Naraku.parse_light`.
+
+An attribute, defined in `lib/naraku/error.rb`.
 
 ### `#length`
 
@@ -43,6 +84,20 @@ length
 The place of the error in the pattern, in bytes: the offset of its
 beginning, and its length (0 for an empty place, e.g., where a value is
 missing).
+
+An attribute, defined in `lib/naraku/error.rb`.
+
+### `#limits`
+
+```ruby
+limits
+```
+
+The limits of reading the pattern (a [`Naraku::PatternLimits`](PatternLimits.md)): the given
+ones, each lowered by the one written at the head of the pattern that
+was read up to the error, as `Naraku::ParseResult#limits` has them.
+`nil` for an error of `Naraku.parse_light`, and for an error made
+without them.
 
 An attribute, defined in `lib/naraku/error.rb`.
 
@@ -58,14 +113,24 @@ missing).
 
 An attribute, defined in `lib/naraku/error.rb`.
 
-### `#parser`
+### `#pattern`
 
 ```ruby
-parser
+pattern
 ```
 
-The parser ([`Naraku::Parser`](Parser.md)) whose pattern (`Naraku::Parser#pattern`,
-in `Naraku::Parser#enc`) has the error.
+The pattern that has the error (a String), as given to the parser.
+
+An attribute, defined in `lib/naraku/error.rb`.
+
+### `#warnings`
+
+```ruby
+warnings
+```
+
+The warnings found up to the error (an Array of [`Naraku::Warning`](Warning.md)), in
+the order they are found.
 
 An attribute, defined in `lib/naraku/error.rb`.
 
