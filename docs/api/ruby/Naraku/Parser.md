@@ -4,7 +4,20 @@
 
 A class, defined in `ext/naraku/parser.c` and `lib/naraku/parser.rb`.
 
-(No description.)
+A parser of a pattern ([`nk_parser_t`](../../c/naraku/syntax.md#nk_parser_t)). `Naraku::Parser.new` takes the
+pattern, its encoding and the options of parsing, and one of these parses
+it, once (again, `RuntimeError`):
+
+- `#parse` parses the pattern, resolves the names and the references in
+  it, and returns the tree as Hashes;
+- `#parse_light` parses it by the light parser ([`nk_prism_parse_regexp`](../../c/naraku_prism.md#nk_prism_parse_regexp)),
+  without the tree.
+
+The other attributes are the results of parsing (the warnings, the
+errors, the execution settings, the limits, and the information of the
+captures). The tree lives in the arena of the C parser, so the C parser
+is freed as soon as the tree and the results are converted (kept in the
+attributes).
 
 ## Constants
 
@@ -14,7 +27,9 @@ A class, defined in `ext/naraku/parser.c` and `lib/naraku/parser.rb`.
 rb_define_const(naraku_cParser, "DEFAULT_MAX_INTERVAL_BOUND", UINT2NUM(NK_DEFAULT_MAX_INTERVAL_BOUND));
 ```
 
-(No description.)
+The default limit of the largest number in an interval (e.g., `a{n,m}`)
+([`NK_DEFAULT_MAX_INTERVAL_BOUND`](../../c/naraku/limits.md#nk_default_)), the default of the option
+`max_interval_bound_limit` of `Naraku::Parser.new`.
 
 Defined in `ext/naraku/parser.c`, from [`NK_DEFAULT_MAX_INTERVAL_BOUND`](../../c/naraku/limits.md#nk_default_).
 
@@ -24,7 +39,9 @@ Defined in `ext/naraku/parser.c`, from [`NK_DEFAULT_MAX_INTERVAL_BOUND`](../../c
 rb_define_const(naraku_cParser, "DEFAULT_MAX_NFA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_NFA_SIZE));
 ```
 
-(No description.)
+The default limit of the memory of the NFA of a pattern, in bytes
+([`NK_DEFAULT_MAX_NFA_SIZE`](../../c/naraku/limits.md#nk_default_)), the default of the option
+`max_nfa_size_limit` of `Naraku::Parser.new`.
 
 Defined in `ext/naraku/parser.c`, from [`NK_DEFAULT_MAX_NFA_SIZE`](../../c/naraku/limits.md#nk_default_).
 
@@ -34,7 +51,9 @@ Defined in `ext/naraku/parser.c`, from [`NK_DEFAULT_MAX_NFA_SIZE`](../../c/narak
 rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_ARENA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_PARSE_ARENA_SIZE));
 ```
 
-(No description.)
+The default limit of the memory for the tree, in bytes
+([`NK_DEFAULT_MAX_PARSE_ARENA_SIZE`](../../c/naraku/limits.md#nk_default_)), the default of the option
+`max_parse_arena_size_limit` of `Naraku::Parser.new`.
 
 Defined in `ext/naraku/parser.c`, from [`NK_DEFAULT_MAX_PARSE_ARENA_SIZE`](../../c/naraku/limits.md#nk_default_).
 
@@ -44,7 +63,9 @@ Defined in `ext/naraku/parser.c`, from [`NK_DEFAULT_MAX_PARSE_ARENA_SIZE`](../..
 rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_DEPTH", UINT2NUM(NK_DEFAULT_MAX_PARSE_DEPTH));
 ```
 
-(No description.)
+The default limit of the deepest nesting of groups and character classes
+([`NK_DEFAULT_MAX_PARSE_DEPTH`](../../c/naraku/limits.md#nk_default_)), the default of the option
+`max_parse_depth_limit` of `Naraku::Parser.new`.
 
 Defined in `ext/naraku/parser.c`, from [`NK_DEFAULT_MAX_PARSE_DEPTH`](../../c/naraku/limits.md#nk_default_).
 
@@ -53,10 +74,71 @@ Defined in `ext/naraku/parser.c`, from [`NK_DEFAULT_MAX_PARSE_DEPTH`](../../c/na
 ### `.new`
 
 ```ruby
-new(enc, pattern, **options)
+new(enc, pattern,
+is_extended_mode: false, is_ignore_case: false, dot_allows_newline: false,
+char_type_is_ascii_only: true, posix_char_class_is_ascii_only: false,
+case_fold: Naraku::CaseFold::DEFAULT,
+class_sets: false, string_escapes: false, unicode_consistent: false, strict_escapes: false,
+grapheme_cluster_boundaries: false, strict_assertion_quantifiers: false,
+character_names: false, possessive_intervals: false,
+max_interval_bound_limit: DEFAULT_MAX_INTERVAL_BOUND, max_parse_depth_limit: DEFAULT_MAX_PARSE_DEPTH,
+max_parse_arena_size_limit: DEFAULT_MAX_PARSE_ARENA_SIZE, max_parse_stack_size_limit: nil,
+max_nfa_size_limit: DEFAULT_MAX_NFA_SIZE) -> parser
 ```
 
-(No description.)
+A parser of the pattern `pattern` (a String) in the encoding `enc` (a
+[`Naraku::Encoding`](Encoding.md)), with the options of parsing ([`nk_parser_init`](../../c/naraku/syntax.md#nk_parser_init),
+with an [`nk_parser_options_t`](../../c/naraku/syntax.md#nk_parser_options_t)), before parsing: `#parse` or
+`#parse_light` parses it. The parser reads a copy of the bytes of
+`pattern`, by `enc`; the strings that it makes (e.g., the names in the
+tree) have the encoding of `pattern`. Raises [`Naraku::Error`](Error.md) on an
+error of [`nk_parser_init`](../../c/naraku/syntax.md#nk_parser_init).
+
+The options set the fields of [`nk_parser_options_t`](../../c/naraku/syntax.md#nk_parser_options_t) of the same names.
+The flags of the pattern, which the options of a group change in the
+group:
+
+- `is_extended_mode` (`false`): the extended mode, as `x`.
+- `is_ignore_case` (`false`): ignoring the case, as `i`.
+- `dot_allows_newline` (`false`): `.` matches a newline too, as `m`.
+- `char_type_is_ascii_only` (`true`): `\w`, `\d`, `\s` and `\h` (and
+  `\W`, `\D`, `\S` and `\H`) are of ASCII only, as under `d` and `a`
+  (`false` as under `u`).
+- `posix_char_class_is_ascii_only` (`false`): the POSIX brackets (e.g.,
+  `[[:alpha:]]`) and the word characters of `\b` and `\B` are of ASCII
+  only, as under `a`.
+
+The switches, as if the pattern began with them (a switch in the
+pattern overrides them):
+
+- `case_fold` (`Naraku::CaseFold::DEFAULT`): the case folding, a
+  [`Naraku::CaseFold`](CaseFold.md), as `(*case_fold=...)` (its mode) and
+  `(*case_fold_locale=...)` (its locale).
+- `class_sets`, `string_escapes`, `unicode_consistent`,
+  `strict_escapes`, `grapheme_cluster_boundaries`,
+  `strict_assertion_quantifiers`, `character_names`,
+  `possessive_intervals` (each `false`): the switch of the same name
+  (e.g., `(*class_sets)`).
+
+The limits, which set the fields of the same names without `_limit` of
+[`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t) (the `limits` of [`nk_parser_options_t`](../../c/naraku/syntax.md#nk_parser_options_t)). The
+switches at the head of the pattern may lower them, but not raise them
+(`#limits` has the ones that the parser keeps); parsing that exceeds a
+limit raises a [`Naraku::ParseError`](ParseError.md) of a limit (e.g.,
+`Naraku::ErrorCode::PARSE_DEPTH_LIMIT_EXCEEDED`):
+
+- `max_interval_bound_limit` (`DEFAULT_MAX_INTERVAL_BOUND`): the largest
+  number in an interval (e.g., `a{n,m}`).
+- `max_parse_depth_limit` (`DEFAULT_MAX_PARSE_DEPTH`): the deepest
+  nesting of groups and character classes.
+- `max_parse_arena_size_limit` (`DEFAULT_MAX_PARSE_ARENA_SIZE`): the
+  most memory for the tree, in bytes.
+- `max_parse_stack_size_limit` (`nil`): the most stack that parsing may
+  use, in bytes, from where parsing begins (the `stack_base` of the
+  options is 0); `nil` (`SIZE_MAX`) does not check it.
+- `max_nfa_size_limit` (`DEFAULT_MAX_NFA_SIZE`): the most memory of the
+  NFA of the pattern, in bytes, which the parser only keeps for the
+  compiler.
 
 Defined in `lib/naraku/parser.rb`. Calls [`nk_parser_init`](../../c/naraku/syntax.md#nk_parser_init) (through `_new`).
 
@@ -90,7 +172,7 @@ An attribute, defined in `lib/naraku/parser.rb`.
 enc
 ```
 
-(No description.)
+The encoding of the pattern (a [`Naraku::Encoding`](Encoding.md)), as given to `.new`.
 
 An attribute, defined in `lib/naraku/parser.rb`.
 
@@ -203,19 +285,9 @@ Defined in `ext/naraku/parser.c` (`parser_parse_light`). Calls [`nk_prism_parse_
 pattern
 ```
 
-(No description.)
+The pattern (a String), as given to `.new`.
 
 An attribute, defined in `lib/naraku/parser.rb`.
-
-### `#set_pattern`
-
-```ruby
-set_pattern(enc, pattern)
-```
-
-(No description.)
-
-Defined in `lib/naraku/parser.rb`.
 
 ### `#warnings`
 
@@ -227,16 +299,4 @@ The warnings (`[{warning:, offset:, length:}, ...]`) and the information
 of the captures, set by `#parse`.
 
 An attribute, defined in `lib/naraku/parser.rb`.
-
-## Without a description
-
-- the class itself
-- `DEFAULT_MAX_INTERVAL_BOUND`
-- `DEFAULT_MAX_NFA_SIZE`
-- `DEFAULT_MAX_PARSE_ARENA_SIZE`
-- `DEFAULT_MAX_PARSE_DEPTH`
-- `.new`
-- `#enc`
-- `#pattern`
-- `#set_pattern`
 

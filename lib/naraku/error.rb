@@ -10,8 +10,21 @@ module Naraku
   end
 
   class ParseError < Error
-    attr_reader :parser, :offset, :length
+    # The parser (`Naraku::Parser`) whose pattern (`Naraku::Parser#pattern`,
+    # in `Naraku::Parser#enc`) has the error.
+    attr_reader :parser
 
+    # The place of the error in the pattern, in bytes: the offset of its
+    # beginning, and its length (0 for an empty place, e.g., where a value is
+    # missing).
+    attr_reader :offset, :length
+
+    # The error of the code `error_code` (an Integer, a value of
+    # `Naraku::ErrorCode`) at the place of `length` bytes from the byte
+    # `offset` of the pattern of `parser` (a `Naraku::Parser`), with its
+    # message (see the class). `Naraku::Parser#parse` and
+    # `Naraku::Parser#parse_light` make it from the error that the C API
+    # returns and its place.
     def initialize(parser, error_code, offset, length)
       @parser = parser
       @error_code = error_code
