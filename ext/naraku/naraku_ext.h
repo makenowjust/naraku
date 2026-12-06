@@ -4,6 +4,7 @@
 #include <ruby.h>
 
 #include <naraku/encoding.h>
+#include <naraku/internal/engine.h>
 #include <naraku/limits.h>
 #include <naraku/match_options.h>
 #include <naraku_prism.h>
@@ -34,19 +35,6 @@ VALUE naraku_parser_with_c_tree(
   VALUE (*fn)(const nk_parser_t* parser, const nk_node_t* root, VALUE arg),
   VALUE arg
 );
-
-// The limits and the options of the matchings of a program with the settings
-// `settings` (a Hash, or `nil`, as `Naraku::Program.new` takes them): those of
-// the tests, with the settings merged.
-void naraku_program_settings_get(VALUE settings, nk_match_limits_t* out_limits, nk_match_options_t* out_options);
-
-// A program of the matching (`ink_program_t` of naraku/internal/engine.h).
-struct ink_program;
-
-// Makes `program`, a `Naraku::Program` not initialized yet (of
-// `rb_obj_alloc`), the program `prog` for `enc`, which it then owns (it frees
-// `prog` if it raises).
-void naraku_program_set(VALUE program, VALUE enc, struct ink_program* prog);
 
 void Init_naraku_encoding(void);
 void Init_naraku_error(void);
@@ -112,9 +100,11 @@ VALUE naraku_c_char_name_new(const nk_char_name_t* char_name);
 // `nk_pattern_limits_t` and `nk_match_limits_t` (limits.c).
 nk_pattern_limits_t naraku_c_pattern_limits_get(VALUE value);
 VALUE naraku_c_pattern_limits_new(const nk_pattern_limits_t* limits);
+nk_match_limits_t naraku_c_match_limits_get(VALUE value);
 VALUE naraku_c_match_limits_new(const nk_match_limits_t* limits);
 
 // `nk_match_options_t` (match_options.c).
+nk_match_options_t naraku_c_match_options_get(VALUE value);
 VALUE naraku_c_match_options_new(const nk_match_options_t* options);
 
 // `nk_parser_options_t` (syntax.c).
@@ -122,5 +112,16 @@ nk_parser_options_t naraku_c_parser_options_get(VALUE value);
 
 // The codes as an Array.
 VALUE naraku_c_codes_new(const uint32_t* codes, size_t len);
+
+// ---- `Naraku::Internal`: what its files share.
+
+// Makes `program`, a `Naraku::Program` that is not made yet (as `allocate`
+// makes it), the program `prog`, which it then owns (it frees `prog` if it
+// raises) (engine.c).
+void naraku_internal_program_set(VALUE program, ink_program_t* prog);
+
+// `ink_program_desc_t`, as `Naraku::Internal.program_new` takes it
+// (engine.c).
+VALUE naraku_internal_program_desc_new(const ink_program_desc_t* desc);
 
 #endif  // NARAKU_EXT_H
