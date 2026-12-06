@@ -28,12 +28,11 @@ module Kikyo
       def type = Types::BOOL
     end
     EnumLit = Data.define(:type, :symbol, :node)
+    # A constant of a translated module, or of the C API (`C::SCHEME_UTF_8`,
+    # a `CApi::Constant`).
     ConstRef = Data.define(:const, :node) do
       def type = const.type
       def range = const.value..const.value
-    end
-    ErrorCodeRef = Data.define(:name, :node) do
-      def type = Types::ERROR_CODE
     end
     LocalRef = Data.define(:local, :node) do
       def type = local.type
@@ -92,10 +91,8 @@ module Kikyo
     # `case subject when a then x ... else y end` as a value: `arms` are
     # `[values, expression]`.
     CaseValue = Data.define(:subject, :arms, :else_value, :type, :node)
-    # A call of a translated method or of a function of the prelude
-    # (`callee`); `receiver` is `self` of an instance method (nil for `self`
-    # of the caller). The arguments of a function of the prelude are the
-    # positional ones and then the keywords.
+    # A call of a translated method (`callee`); `receiver` is `self` of an
+    # instance method (nil for `self` of the caller).
     Call = Data.define(:callee, :receiver, :args, :node) do
       def type = callee.return_type
       def range = type.range
@@ -185,14 +182,10 @@ module Kikyo
     MapCache = Data.define(:map, :key, :value, :node) do
       def type = map.type.value
     end
-    # `record.with(name: value, ...)` of a Data: `values` are `[name,
-    # value]`.
+    # `struct.merge(name: value, ...)` of a struct of the C API: `values` are
+    # `[name, value]`.
     With = Data.define(:base, :values, :node) do
       def type = base.type
-    end
-    # `e.code` of the error that `rescue Naraku::Error => e` rescues.
-    ExceptionCode = Data.define(:exception, :node) do
-      def type = Types::ERROR_CODE
     end
     # `string.bytesize`.
     ByteSize = Data.define(:string, :node) do
@@ -297,6 +290,33 @@ module Kikyo
       def type = base.type.field_type(field)
     end
 
+    # The C API.
+
+    # A call of a function of the C API (`C.f(...)`, `Internal.f(...)`):
+    # `function` is its `CApi::Signature`, `args` the values of its inputs, in
+    # their order. With one result, it is a value of its type; with more, the
+    # value of a multiple assignment (`CResults`).
+    CCall = Data.define(:function, :args, :node) do
+      def results = function.results
+      def type = results.size == 1 ? results[0] : Types::VOID
+      def range = type.range
+      def fallible? = function.fallible?
+    end
+    # The struct that an object of the C API points to (`C.encoding_t(enc)`):
+    # `type` is the struct.
+    CStruct = Data.define(:object, :type, :node)
+    # A field of a struct of the C API that is an array of a fixed length
+    # (`char_name[:string]`): a new Array of all its elements.
+    CArrayField = Data.define(:base, :field, :type, :node) do
+      def length = base.type.field_type(field).length
+    end
+    # `string.byteslice(start, length)` as an argument of a function of the C
+    # API: a view of the bytes of the String, not a copy (`start` and `length`
+    # asserted to be in it).
+    ByteView = Data.define(:string, :start, :length, :node) do
+      def type = Types::STRING
+    end
+
     # Statements.
 
     Assign = Data.define(:target, :value, :node)
@@ -339,13 +359,13 @@ module Kikyo
     RaisePattern = Data.define(:code, :offset, :length, :node)
     # Any other `raise`: a bug of Naraku.
     RaiseInternal = Data.define(:node)
-    # The call of a function of the prelude that raises `Naraku::Error` in a
-    # method that ends with `rescue Naraku::Error => exception`: `target =
-    # call`, the call alone (`target` nil), or the call as the value of the
-    # method (`target` `:result`). An error of one of `codes` (the names of
-    # `Naraku::ErrorCode`) runs `handler`, the statements of the rescue,
-    # which end the method; another error passes up.
-    Rescue = Data.define(:target, :call, :codes, :exception, :handler, :node)
+    # `raise FunctionError.new(code)`: the error code that a function of the
+    # C API returned, returned.
+    RaiseFunction = Data.define(:code, :node)
+    # `a, b = C.f(...)`: the results of a call of a function of the C API
+    # (`call`, a `CCall`) assigned to locals (`targets`, a `LocalTarget` of
+    # each, or nil for one that is not kept).
+    CResults = Data.define(:call, :targets, :node)
     # `raise Unsupported` (or `raise Unsupported, 'message'`, the message
     # Ruby only) of an exception class (`exception`, a `Namespace`): its
     # error code returned.
@@ -362,14 +382,19 @@ module Kikyo
     RescueClause = Data.define(:exceptions, :handler, :node)
 
     # Whether the arms of a `case` on `subject` (`[values, ...]`) have all its
-    # values: all the symbols of an enum, or all the classes of a union that is
-    # not `nil`.
+    # values: all the symbols of an enum, all the enumerators of an enum of
+    # the C API, or all the classes of a union that is not `nil`.
     def self.exhaustive?(subject, arms)
       count = arms.sum { it[0].size }
+      type = subject.type
       if subject.is_a?(Tag)
         subject.value.type.is_a?(Types::Union) && count == subject.union.variants.size
+      elsif type.is_a?(Types::Int)
+        enumerators = type.enumerators or return false
+        values = arms.flat_map { it[0] }.map { it.is_a?(ConstRef) ? it.const.value : it.value }
+        values.uniq.size == values.size && values.sort == enumerators.values.uniq.sort
       else
-        subject.type.is_a?(Types::Enum) && count == subject.type.symbols.size
+        type.is_a?(Types::Enum) && count == type.symbols.size
       end
     end
 

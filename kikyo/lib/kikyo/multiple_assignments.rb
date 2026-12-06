@@ -41,6 +41,7 @@ module Kikyo
 
       value = expression(node.value)
       type = value.type
+      range_by_first_and_last(type, node)
       unless type.is_a?(Types::Tuple) && (first_fields ? type.fields.size > node.lefts.size : type.fields.size == node.lefts.size)
         raise error(node, 'a multiple assignment of the subset assigns an array literal of as many values as its ' \
                           "targets, or a tuple of as many fields (not #{type})")

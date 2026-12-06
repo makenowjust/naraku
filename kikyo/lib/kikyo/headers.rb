@@ -150,11 +150,8 @@ module Kikyo
         when 'FunctionDecl' then read_function(decl)
         end
       end
-      decls.each do |decl|
-        next unless decl['kind'] == 'TypedefDecl' && decl['name'].match?(NAME)
-
-        read_typedef(decl, by_id, complete)
-      end
+      # The typedefs, after the enumerators of the enums that they name.
+      decls.select { it['kind'] == 'TypedefDecl' && it['name'].match?(NAME) }.each { read_typedef(it, by_id, complete) }
     end
 
     def read_enumerators(decl)

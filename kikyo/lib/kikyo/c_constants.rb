@@ -4,8 +4,8 @@ require_relative 'types'
 
 module Kikyo
   # Writes the constants of the header: a macro of each constant of the
-  # translated modules, the checks of the macros of C of the prelude, and the
-  # functions of the bytes of the constant Strings.
+  # translated modules, and the functions of the bytes of the constant
+  # Strings.
   class CConstants
     def initialize(program)
       @program = program
@@ -23,21 +23,6 @@ module Kikyo
           out.doc(const.doc)
           value = const.type.is_a?(Types::Str) ? "(#{string_function(const)}())" : value(const)
           out.line("#define #{const.c} #{value}")
-        end
-      end
-    end
-
-    # The checks that the macros of C of the prelude have the values that Kikyo
-    # takes (C99 has no static assertion: an array of a negative size does not
-    # compile).
-    def write_checks(out)
-      @program.each_namespace do |ns|
-        ns.constants.each_value do |const|
-          next unless const.is_a?(ExternConstant)
-
-          out.line
-          out.comment(["#{const.c} is #{const.value} (kikyo/lib/kikyo/prelude.rbs)."])
-          out.line("typedef char #{ns.c_prefix}_#{const.name.downcase}_check_t[#{const.c} == #{const.value} ? 1 : -1];")
         end
       end
     end

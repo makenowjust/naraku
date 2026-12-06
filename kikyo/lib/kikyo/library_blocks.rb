@@ -100,6 +100,7 @@ module Kikyo
       params = params.first if params.size == 1 && params.first.is_a?(::Array)
       return [params.first && declare_param(params.first, elem)] unless params.size > 1
 
+      range_by_first_and_last(elem, node)
       raise error(node, "the element #{elem} is not a tuple of #{params.size}") unless elem.is_a?(Types::Tuple) && elem.fields.size == params.size
 
       params.zip(elem.types).map { |name, type| name && declare_param(name, type) }

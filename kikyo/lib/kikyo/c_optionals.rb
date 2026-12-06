@@ -48,7 +48,7 @@ module Kikyo
       type = ir.type
       op = present ? '!=' : '=='
       case type.inner
-      when Types::Int, *Types::POINTERS then text("#{operand(value(ir), EQUALITY)} #{op} #{Types.c_nil(type)}", EQUALITY)
+      when Types::Int, Types::Opaque, *Types::POINTERS then text("#{operand(value(ir), EQUALITY)} #{op} #{Types.c_nil(type)}", EQUALITY)
       when Types::Union then text("#{c}.tag #{op} #{type.inner.tag.constant(:none)}", EQUALITY)
       else present ? text("#{c}.present") : text("!#{c}.present", UNARY)
       end

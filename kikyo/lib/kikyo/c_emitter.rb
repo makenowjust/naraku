@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'c_api_calls'
 require_relative 'c_blocks'
 require_relative 'c_calls'
 require_relative 'c_code'
@@ -23,6 +24,7 @@ module Kikyo
     include COptionals
     include CBlocks
     include CCalls
+    include CApiCalls
 
     # The names of the indices of the loops, the first one that is free.
     INDEX_NAMES = %w[i j k m n].freeze
@@ -107,9 +109,10 @@ module Kikyo
     def fallible_ir?(ir)
       case ir
       when IR::Call then ir.callee.fallible
+      when IR::CCall then ir.fallible?
       when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Concat, IR::SortedCopy, IR::SortInPlace,
            IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq,
-           IR::Flatten, IR::Slice, IR::NewInstance
+           IR::Flatten, IR::Slice, IR::NewInstance, IR::CArrayField
         true
       else false
       end
@@ -119,8 +122,8 @@ module Kikyo
       return unless function.decl.fallible && function.decl.return_type == Types::VOID
 
       last = function.body.last
-      return if [IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException, IR::RescueClasses].any? { last.is_a?(it) }
-      return if last.is_a?(IR::Perform) && last.call.callee.fallible
+      return if [*Checker::ENDS, IR::RescueClasses].any? { last.is_a?(it) }
+      return if last.is_a?(IR::Perform) && last.call.is_a?(IR::Call) && last.call.callee.fallible
       return if last.is_a?(IR::SortInPlace)
 
       @out.line('return NK_SUCCESS;')
@@ -201,7 +204,8 @@ module Kikyo
         @out.statement('return ', Call.new('ink_compiler_error', args), ';')
       when IR::RaiseInternal then @out.line('return NK_ERR_INTERNAL_ERROR;')
       when IR::RaiseException then @out.line("return #{ir.exception.c_code};")
-      when IR::Rescue then rescue_statement(ir)
+      when IR::RaiseFunction then @out.statement('return ', value(ir.code), ';')
+      when IR::CResults then c_results_statement(ir)
       when IR::Stage then stage_statement(ir)
       when IR::RescueClasses then rescue_classes_statement(ir)
       else raise "unknown statement #{ir.class}"
@@ -286,8 +290,10 @@ module Kikyo
           @out.line("#{Types.c_value(declare)} #{lvalue};") if declare
           return ir.is_a?(IR::MapCache) ? cache_into(lvalue, ir) : array_literal_into(lvalue, ir)
         end
+      when IR::CCall
+        return c_call_into(ir, [[lvalue, declare]]) if ir.function.statements? && (declare || direct)
       when IR::Call, IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy, IR::NewMap, IR::Uniq,
-           IR::Flatten, IR::Slice
+           IR::Flatten, IR::Slice, IR::CArrayField
         if fallible_ir?(ir)
           if !direct && !declare
             temp = hoist(ir)
@@ -336,7 +342,8 @@ module Kikyo
     def hoists?(ir)
       found = false
       IR.walk(ir) do |node|
-        found = true if fallible_ir?(node) || node.is_a?(IR::Quantified) || node.is_a?(IR::CaseValue) || node.is_a?(IR::BsearchIndex)
+        found = true if fallible_ir?(node) || node.is_a?(IR::Quantified) || node.is_a?(IR::CaseValue) || node.is_a?(IR::BsearchIndex) ||
+                        (node.is_a?(IR::CCall) && node.function.statements?)
       end
       found
     end
@@ -418,7 +425,7 @@ module Kikyo
       @out.line('}')
     end
 
-    def returns?(body) = !body.empty? && [IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException].include?(body.last.class)
+    def returns?(body) = !body.empty? && Checker::ENDS.include?(body.last.class)
 
     def arm(writer, body)
       lines = @out.capture { @out.indented { writer.call } }
@@ -585,7 +592,7 @@ module Kikyo
         return @out.statement('return ', value(ir.value), ';')
       end
       if ir.value && fallible_ir?(ir.value) && !ir.value.is_a?(IR::SortedCopy) && !ir.value.is_a?(IR::MapCache) &&
-         !ir.value.is_a?(IR::ArrayLiteral) && !ir.value.is_a?(IR::NewInstance)
+         !ir.value.is_a?(IR::ArrayLiteral) && !ir.value.is_a?(IR::NewInstance) && !ir.value.is_a?(IR::CCall)
         # The value of a call that may fail is the result of the function.
         return @out.statement('return ', fallible_call(ir.value, text('out_result')), ';')
       end

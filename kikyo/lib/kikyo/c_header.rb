@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'c_api_arrays'
 require_relative 'c_code'
 require_relative 'c_bits'
 require_relative 'c_constants'
@@ -12,10 +13,12 @@ module Kikyo
   # compiler.h): the constants, the types (the enums, the tuples, the Structs,
   # the arrays, the Hashes and the Sets, and the instance variables of the
   # classes), the functions of the arrays, the Hashes and the Sets, and the
-  # prototypes of the functions of the prelude and of the translated functions
-  # that are not private.
+  # prototypes of the translated functions that are not private. The types of
+  # the C API are those of its headers, which the header includes (through
+  # naraku/internal/compiler_runtime.h), but the arrays of them.
   class CHeader
     include CCode
+    include CApiArrays
 
     GUARD = 'NARAKU_INTERNAL_COMPILER_H'
 
@@ -46,7 +49,6 @@ module Kikyo
       constants = CConstants.new(@program)
       constants.write(out)
       exception_codes(out)
-      constants.write_checks(out)
       types(out)
       array_functions(out)
       constants.write_strings(out)
@@ -105,25 +107,25 @@ module Kikyo
         ns.aliases.each_value { |decl| visit.call(@program.resolve_type(RBS::Types::Alias.new(name: decl[2].name, args: [], location: nil), ns, decl[1], decl[3])) }
         ns.fields.each_value { visit.call(it.type) }
       end
-      [*@functions.map(&:decl), *@program.extern_methods].each do |method|
+      @functions.map(&:decl).each do |method|
         method.params.each { visit.call(it[1]) }
         visit.call(method.return_type)
       end
-      @functions.each { |function| function.locals.each { visit.call(it.type) } }
+      @functions.each do |function|
+        function.locals.each { visit.call(it.type) }
+        c_api_types(function).each { visit.call(it) }
+      end
       @all_types = found
     end
-
-    # Whether the type is one of C of the prelude (declared by its header).
-    def extern?(type) = (type.is_a?(Types::Enum) || type.is_a?(Types::Record)) && type.extern
 
     # The types, and the structs of the classes. A type that has an instance
     # of a class in it (a pointer to its struct, in an array, a tuple or a
     # Struct) goes after the structs of the classes, which cannot have it in
     # their instance variables.
     def types(out)
-      # A class of a union without fields has no struct (C has no empty
-      # struct).
-      declared = all_types.reject { extern?(it) || (it.is_a?(Types::Record) && it.fields.empty?) }
+      # A struct of the C API is declared by its headers, and a class of a
+      # union without fields has no struct (C has no empty struct).
+      declared = all_types.reject { it.is_a?(Types::Record) && (it.extern || it.fields.empty?) }
       declared.group_by(&:c).each do |c, same|
         raise Error.new(@path, 1, "#{same.join(' and ')} are #{c} in C: rename one") if same.size > 1
       end
@@ -262,6 +264,7 @@ module Kikyo
           when IR::BsearchIndex then used[ir.array.type] << :bsearch_index
           when IR::ArrayMax then used[ir.array.type] << :max
           when IR::Flatten then flattened << ir.array.type
+          when IR::CCall, IR::CArrayField then c_api_functions(ir, used)
           end
         end
       end
@@ -279,6 +282,7 @@ module Kikyo
         array_sort(out, type) if used[type].include?(:sort)
         array_bsearch_index(out, type) if used[type].include?(:bsearch_index)
         array_max(out, type) if used[type].include?(:max)
+        c_api_array_functions(out, type, used[type])
       end
       flattened.uniq.each { array_flatten(out, it) }
     end
@@ -567,10 +571,9 @@ module Kikyo
       out.line('}')
     end
 
-    # The prototypes of the functions of the prelude (src/compiler), and of
-    # the translated functions that are not private.
+    # The prototypes of the translated functions that are not private.
     def prototypes(out)
-      [*@program.extern_methods, *@functions.map(&:decl).reject(&:private)].each do |method|
+      @functions.map(&:decl).reject(&:private).each do |method|
         out.line
         out.doc(method.doc)
         out.function_head(*signature(method), ';')

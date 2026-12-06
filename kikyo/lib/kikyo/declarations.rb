@@ -3,7 +3,9 @@
 require 'prism'
 require 'rbs'
 
+require_relative 'c_api'
 require_relative 'error'
+require_relative 'headers'
 require_relative 'types'
 
 module Kikyo
@@ -104,10 +106,6 @@ module Kikyo
       @doc = []
     end
 
-    # The type of the values of a class of the prelude (`Types::Opaque` or an
-    # extern `Types::Record`), or nil for a translated module or class.
-    attr_accessor :extern_type
-
     # The exception class that an exception class inherits, nil for
     # `StandardError`.
     attr_accessor :superclass
@@ -126,8 +124,7 @@ module Kikyo
     def subclass_of?(other) = equal?(other) || (!superclass.nil? && superclass.subclass_of?(other))
 
     # The part of the C names of its declarations (`ink_class_set`): `ink`
-    # and the names below `Naraku::Compiler` (or below `Naraku`, for the
-    # classes of the prelude), in snake case.
+    # and the names below `Naraku::Compiler`, in snake case.
     def c_prefix
       below = names.first(Program::ROOT.size) == Program::ROOT ? names.drop(Program::ROOT.size) : names.drop(1)
       ['ink', *below.map { Kikyo.snake(it) }].join('_')
@@ -154,10 +151,6 @@ module Kikyo
     def c = "#{namespace.c_prefix.upcase}_#{name}"
   end
 
-  # A constant of the prelude: a macro of C (`c`) of the integer `value`
-  # (its type in the RBS), whose type is the narrowest that has it.
-  ExternConstant = Data.define(:name, :namespace, :type, :value, :c, :doc)
-
   # An instance variable of a translated class (a field of its C struct);
   # `reader`: whether `attr_reader` declares it, which the other translated
   # methods read.
@@ -165,16 +158,8 @@ module Kikyo
 
   # A method of a translated module or class: `kind` is `:module` (of
   # `module_function`), `:singleton` (`def self.x`) or `:instance`.
-  #
-  # A method of a class of the prelude (`extern`) is a function of C written
-  # by hand, which takes the receiver as `self`: its parameters are the
-  # positional ones and then the keywords (`keywords`, their names), and it
-  # may fail if it is declared `%a{fallible}`. The error codes that it
-  # returns as the errors that the Ruby raises as `Naraku::Error`, declared by
-  # `%a{raises: CODE...}`, are `raises` (the names of `Naraku::ErrorCode`).
   class MethodDecl
-    attr_reader :name, :namespace, :kind, :params, :return_type, :node, :file, :doc, :keywords
-    # `raises`: the codes of the errors of `Naraku::Error` (of an extern);
+    attr_reader :name, :namespace, :kind, :params, :return_type, :node, :file, :doc
     # `fallible`: whether it may fail (`Checker#mark_calls`); `uses_self`:
     # whether an instance method reads or writes its instance variables,
     # also by the methods it calls (otherwise its C function takes no
@@ -182,14 +167,14 @@ module Kikyo
     # by the methods it calls, and does not rescue (`CallGraph.mark`);
     # `stage`: whether it is a stage of the compilation (`%a{stage}`), which
     # runs in an arena of its own, its result copied out of it (`Stages`).
-    attr_accessor :private, :raises, :fallible, :uses_self, :exceptions, :stage
+    attr_accessor :private, :fallible, :uses_self, :exceptions, :stage
 
     # The method whose statements before `rescue` of exception classes this
     # one has (a function of C of its own, `Checker#rescued_classes`), or
     # nil.
     attr_accessor :body_of
 
-    def initialize(name:, namespace:, kind:, params:, return_type:, node:, file:, doc:, private:, keywords: nil)
+    def initialize(name:, namespace:, kind:, params:, return_type:, node:, file:, doc:, private:)
       @name = name
       @namespace = namespace
       @kind = kind
@@ -199,8 +184,6 @@ module Kikyo
       @file = file
       @doc = doc
       @private = private
-      @keywords = keywords
-      @raises = []
       @fallible = false
       @uses_self = false
       @exceptions = []
@@ -219,7 +202,6 @@ module Kikyo
 
     def instance? = kind == :instance
     def initializer? = instance? && name == :initialize
-    def extern? = !keywords.nil?
 
     def c_name
       base =
@@ -236,9 +218,6 @@ module Kikyo
   # A declaration that Kikyo skips (`@rbs skip`): Ruby only.
   Skipped = Data.define(:name, :namespace, :node)
 
-  # The prelude, as the file of the errors in it.
-  PreludeFile = Data.define(:path)
-
   def self.snake(name) = name.gsub(/([a-z\d])([A-Z])/, '\1_\2').gsub(/([A-Z]+)([A-Z][a-z])/, '\1_\2').downcase
 
   # The declarations of the translated files: the namespaces, with their
@@ -248,14 +227,18 @@ module Kikyo
     # The namespace of the compiler, under which the names of C begin.
     ROOT = %w[Naraku Compiler].freeze
 
-    PRELUDE = File.expand_path('prelude.rbs', __dir__)
-    PRELUDE_FILE = PreludeFile.new(path: 'kikyo/lib/kikyo/prelude.rbs')
+    # The namespaces of the C API in `Naraku` (`CApi`), and the prefixes of
+    # their C names.
+    C_API = { 'C' => 'nk', 'Internal' => 'ink' }.freeze
 
     # Whether `module_function` and `private` are in effect in the body of a
     # module or a class.
     State = Struct.new(:module_function, :private)
 
     attr_reader :files, :namespaces, :top
+
+    # The types of the C API (`CApi::Mapping`).
+    attr_reader :c_api
 
     # The exception classes of the translated files, in their order: the
     # error code of each is `INK_COMPILER_EXCEPTIONS` (of
@@ -276,8 +259,11 @@ module Kikyo
       # The Hash and Set types, whose keys are checked when all the types are
       # resolved: `[type, file, line]`.
       @hashed = []
-      @prelude = read_prelude
       @files = paths.map { SourceFile.new(it, sources.fetch(it) { File.read(it) }) }
+      @c_api = CApi::Mapping.new(Headers.default, referenced: @files.flat_map { c_api_names(it.prism.value) }.uniq)
+      naraku = namespace(%w[Naraku], nil)
+      naraku.kind = :module
+      C_API.each { |name, prefix| naraku.children[name] = CApi.new([*naraku.names, name], naraku, prefix, @c_api) }
       @files.each { read_file(it) }
       resolve_pending
     end
@@ -285,9 +271,8 @@ module Kikyo
     # The namespaces that have methods or declarations of their own.
     def each_namespace(&) = @namespaces.each_value(&)
 
-    # The translated methods, and the functions of the prelude.
-    def methods = all_methods.reject(&:extern?)
-    def extern_methods = all_methods.select(&:extern?)
+    # The translated methods.
+    def methods = @namespaces.values.flat_map { it.methods.values.grep(MethodDecl) }
 
     # The type of an RBS type written in `ns`.
     def resolve_type(type, ns, file, line)
@@ -330,9 +315,21 @@ module Kikyo
 
     private
 
-    def all_methods = @namespaces.values.flat_map { it.methods.values.grep(MethodDecl) }
+    # The C names of the constants of the C API that the Ruby of `node` writes
+    # (`NK_NAME` of `C::NAME`, `INK_NAME` of `Internal::NAME`).
+    def c_api_names(node)
+      found = []
+      visit = lambda do |n|
+        if n.is_a?(Prism::ConstantPathNode) && n.parent && (prefix = C_API[n.parent.slice.split('::').last])
+          found << "#{prefix.upcase}_#{n.name}"
+        end
+        n.compact_child_nodes.each { visit.call(it) }
+      end
+      visit.call(node)
+      found
+    end
 
-    # An Array, a Hash or a Set, a String, a Struct, a class of the prelude,
+    # An Array, a Hash or a Set, a String, a Struct, an object of the C API,
     # or a translated class (its instance).
     def resolve_class(type, ns, file, line)
       args = type.args.map { resolve_type(it, ns, file, line) }
@@ -344,8 +341,7 @@ module Kikyo
       in [_, 0]
         names = [*type.name.namespace.path.map(&:to_s), type.name.name.to_s]
         klass = lookup_namespace(names, ns)
-        lookup(type.name, ns, :records) || klass&.extern_type ||
-          (Types::Instance.new(klass) if klass&.class? && !klass.skipped) or
+        lookup(type.name, ns, :records) || (Types::Instance.new(klass) if klass&.class? && !klass.skipped) or
           raise Error.new(file.path, line, "unknown type: #{type}")
       else raise Error.new(file.path, line, "unknown type: #{type}")
       end
@@ -353,126 +349,21 @@ module Kikyo
 
     # The value of the annotation `%a{KEY: VALUE}` of an RBS declaration, or
     # nil.
-    def annotation(decl, key) = annotations(decl, key).first
+    def annotation(decl, key) = decl.annotations.map(&:string).find { it.start_with?("#{key}:") }&.delete_prefix("#{key}:")&.strip
 
-    # The values of the annotations `%a{KEY: VALUE}` of an RBS declaration.
-    def annotations(decl, key)
-      decl.annotations.map(&:string).select { it.start_with?("#{key}:") }.map { it.delete_prefix("#{key}:").strip }
-    end
-
-    def rbs_doc(decl) = decl.comment&.string.to_s.lines(chomp: true)
-
-    # The prelude: the integer types of C at its top (returned by their
-    # names), and the declarations of the C that the translated methods use
-    # in `module Naraku`: the types of C (enums, structs, the encoding), and
-    # the functions written by hand on them (`src/compiler`).
-    def read_prelude
-      _, _, decls = RBS::Parser.parse_signature(File.read(PRELUDE))
-      ints = {}
-      decls.each do |decl|
-        case decl
-        when RBS::AST::Declarations::TypeAlias then ints[decl.name.name] = decl
-        else read_extern(decl, @top)
-        end
-      end
-      ints
-    end
-
-    # A module or a class of the prelude. A class is a type of C (`%a{c:
-    # TYPE}`): a pointer to an object (`Types::Opaque`), or a struct whose
-    # fields are its attributes (a Data of Ruby).
-    def read_extern(decl, parent)
-      file = PRELUDE_FILE
-      line = decl.location.start_line
-      unless decl.is_a?(RBS::AST::Declarations::Module) || decl.is_a?(RBS::AST::Declarations::Class)
-        raise Error.new(file.path, line, 'a declaration of the prelude is a type, a module or a class')
-      end
-
-      name = decl.name.name.to_s
-      ns = namespace([*parent.names, name], parent == @top ? nil : parent)
-      ns.kind = decl.is_a?(RBS::AST::Declarations::Class) ? :class : :module
-      extern_type(decl, ns, parent) if ns.class?
-      decl.members.each do |member|
-        case member
-        when RBS::AST::Declarations::TypeAlias then ns.aliases[member.name.name] = [ns, file, member, member.location.start_line]
-        when RBS::AST::Declarations::Constant then read_extern_constant(member, ns)
-        when RBS::AST::Members::MethodDefinition then read_extern_method(member, ns)
-        when RBS::AST::Members::AttrReader then nil
-        else read_extern(member, ns)
-        end
-      end
-    end
-
-    def extern_type(decl, ns, parent)
-      line = decl.location.start_line
-      c = annotation(decl, 'c') or raise Error.new(PRELUDE_FILE.path, line, "the class #{ns.name} needs its C type: %a{c: TYPE}")
-      return ns.extern_type = Types::Opaque.new(name: ns.name, c:, stem: ns.c_prefix) if c.end_with?('*')
-
-      readers = decl.members.grep(RBS::AST::Members::AttrReader)
-      record = Types::Record.new(name: ns.name, c:, stem: ns.c_prefix, fields: readers.map(&:name), types: [],
-                                 docs: readers.map { rbs_doc(it) }, doc: rbs_doc(decl), extern: true, data: false)
-      @pending << -> { readers.each { record.types << resolve_type(it.type, ns, PRELUDE_FILE, it.location.start_line) } }
-      parent.records[decl.name.name.to_s] = ns.extern_type = record
-    end
-
-    # A constant of the prelude: a macro of C of an integer, whose RBS type
-    # is its value (`MAX_FOLD_LEN: 3`).
-    def read_extern_constant(decl, ns)
-      line = decl.location.start_line
-      c = annotation(decl, 'c')
-      value = decl.type.is_a?(RBS::Types::Literal) && decl.type.literal
-      unless c && value.is_a?(Integer)
-        raise Error.new(PRELUDE_FILE.path, line, 'a constant of the prelude is a macro of an integer (%a{c: NAME}) ' \
-                                                 'whose type is its value')
-      end
-
-      name = decl.name.name.to_s
-      ns.constants[name] = ExternConstant.new(name:, namespace: ns, type: Types.int_for(value..value), value:, c:,
-                                              doc: rbs_doc(decl))
-    end
-
-    # A function of the prelude: an instance method of a class, whose
-    # parameters are positional and required, and then keywords, required.
-    # One that raises `Naraku::Error` in Ruby (`%a{raises: CODE...}`) may
-    # fail, with those codes and others.
-    def read_extern_method(decl, ns)
-      file = PRELUDE_FILE
-      line = decl.location.start_line
-      raise Error.new(file.path, line, "#{decl.name} of the prelude is of a class") unless ns.class?
-      raise Error.new(file.path, line, "#{decl.name} of the prelude has one type (no overloads)") unless decl.overloads.size == 1
-
-      function = decl.overloads[0].method_type.type
-      unless function.optional_positionals.empty? && function.rest_positionals.nil? && function.trailing_positionals.empty? &&
-             function.optional_keywords.empty? && function.rest_keywords.nil? && !decl.overloads[0].method_type.block
-        raise Error.new(file.path, line, "the parameters of #{decl.name} of the prelude are required, positional and keywords")
-      end
-
-      ns.methods[decl.name] = nil
-      @pending << lambda do
-        positionals = function.required_positionals.map do |param|
-          raise Error.new(file.path, line, "a parameter of #{decl.name} of the prelude needs its name") unless param.name
-
-          [param.name, resolve_type(param.type, ns, file, line)]
-        end
-        keywords = function.required_keywords.map { |key, param| [key, resolve_type(param.type, ns, file, line)] }
-        raises = annotations(decl, 'raises').flat_map(&:split)
-        kind = decl.kind == :singleton ? :singleton : :instance
-        method = MethodDecl.new(name: decl.name, namespace: ns, kind:, params: positionals + keywords,
-                                return_type: resolve_type(function.return_type, ns, file, line), node: nil, file:,
-                                doc: rbs_doc(decl), private: false, keywords: keywords.map(&:first))
-        method.raises = raises
-        method.fallible = !raises.empty? || decl.annotations.any? { it.string == 'fallible' }
-        method.uses_self = kind == :instance
-        ns.methods[decl.name] = method
-      end
-    end
-
+    # The type of an alias: an integer of Kikyo (`u32`), a type of the C API
+    # (`C::case_fold_t`), or a type of the `@rbs!` blocks.
     def resolve_alias(type_name, ns, file, line)
-      if type_name.namespace.empty? && @prelude.key?(type_name.name)
-        name = type_name.name
-        return Types::INTS[name] || (name == :error_code ? Types::ERROR_CODE : raise(Error.new(file.path, line, "unknown type #{name}")))
+      return Types::INTS.fetch(type_name.name) if type_name.namespace.empty? && Types::INTS.key?(type_name.name)
+
+      begin
+        decl = lookup(type_name, ns, :aliases)
+      rescue CApi::Unsupported => e
+        raise Error.new(file.path, line, e.message)
       end
-      decl = lookup(type_name, ns, :aliases) or raise Error.new(file.path, line, "unknown type: #{type_name}")
+      raise Error.new(file.path, line, "unknown type: #{type_name}") unless decl
+      return decl unless decl.is_a?(::Array)
+
       @alias_types[decl] ||= alias_type(decl)
     end
 
@@ -494,14 +385,7 @@ module Kikyo
 
           member.literal
         end
-        # An enum of C (of the prelude) has its type and the prefix of its
-        # constants.
-        if (c = annotation(rbs, 'c'))
-          prefix = annotation(rbs, 'prefix') or raise Error.new(file.path, line, "the enum #{name} of C needs the prefix of its constants: %a{prefix: NAME}")
-
-          return Types::Enum.new(name:, c:, stem: c_base, prefix:, symbols:, doc:, extern: true)
-        end
-        Types::Enum.new(name:, c: "#{c_base}_t", stem: c_base, prefix: c_base.upcase, symbols:, doc:, extern: false)
+        Types::Enum.new(name:, c: "#{c_base}_t", stem: c_base, prefix: c_base.upcase, symbols:, doc:)
       when RBS::Types::ClassInstance
         width = annotation(rbs, 'bits') or return resolve_type(type, ns, file, line)
         raise Error.new(file.path, line, "a set of bits is an Integer (#{name})") unless type.name.to_s == 'Integer' && type.args.empty?
@@ -532,7 +416,7 @@ module Kikyo
 
       tag_doc = ["The classes of the values of `#{c_base}_t` (`:none` for `nil`)."]
       tag = Types::Enum.new(name: "#{name} tag", c: "#{c_base}_tag_t", stem: "#{c_base}_tag", prefix: c_base.upcase,
-                            symbols: [:none, *symbols], doc: tag_doc, extern: false)
+                            symbols: [:none, *symbols], doc: tag_doc)
       Types::Union.new(name:, c: "#{c_base}_t", stem: c_base, variants:, tag:, doc:)
     end
 

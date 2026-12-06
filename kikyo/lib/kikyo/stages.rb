@@ -70,7 +70,7 @@ module Kikyo
         IR::Stage.new(stmt.target, call, stmt.node)
       when IR::Perform
         call = stmt.call
-        return nil unless call.callee.stage
+        return nil unless call.is_a?(IR::Call) && call.callee.stage
         raise error(stmt.node, "the value of the stage #{call.callee.name} is assigned to a local") unless call.type == Types::VOID
 
         IR::Stage.new(nil, call, stmt.node)

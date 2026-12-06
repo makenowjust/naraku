@@ -10,8 +10,8 @@ module Kikyo
     module_function
 
     # Marks the methods that may fail (`fallible`: those that allocate, also
-    # to sort, to add to a Hash or a Set, or to copy the result of a stage,
-    # raise, or call one that may fail), and the instance methods that use
+    # to sort, to add to a Hash or a Set, to copy the result of a stage, or in
+    # a call of the C API, raise, or call one that may fail), and the instance methods that use
     # `self` (`uses_self`: those that read or write an instance variable, or
     # call one that uses it on `self`), and gives each method the exception
     # classes that it may raise (`exceptions`: those of its `raise`, and those
@@ -28,8 +28,10 @@ module Kikyo
           case ir
           when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::RaisePattern, IR::RaiseInternal,
                IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut,
-               IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice, IR::Stage
+               IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice, IR::Stage, IR::CArrayField,
+               IR::RaiseFunction
             method.fallible = true
+          when IR::CCall then method.fallible = true if ir.fallible?
           when IR::RaiseException
             method.fallible = true
             method.exceptions |= [ir.exception]

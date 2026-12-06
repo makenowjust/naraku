@@ -7,9 +7,8 @@ require_relative 'types'
 
 module Kikyo
   # The calls of the functions that may fail for `CEmitter`: a call whose
-  # error the function returns, a call that raises `Naraku::Error`, rescued
-  # by the method, and the call of the statements of a method before its
-  # `rescue` of exception classes.
+  # error the function returns, and the call of the statements of a method
+  # before its `rescue` of exception classes.
   module CCalls
     include CCode
 
@@ -18,6 +17,8 @@ module Kikyo
     # A call whose value is not used. A function that may fail and gives a
     # value writes it to a temporary, named after the method.
     def perform(call, tail: false)
+      return c_call_statement(call) if call.is_a?(IR::CCall)
+
       if call.callee.fallible
         result = nil
         unless call.type == Types::VOID
@@ -50,6 +51,10 @@ module Kikyo
       when IR::Flatten then Call.new(array_fn(ir.array.type, :flatten), [text('compiler'), value(ir.array), result])
       when IR::Slice
         Call.new(array_fn(ir.type, :slice), [text('compiler'), value(ir.array), value(ir.start), value(ir.length), result])
+      when IR::CArrayField
+        base = c_struct_pointer(ir.base)
+        items = base ? "#{operand(base, PRIMARY)}->#{ir.field}" : "#{operand(value(ir.base), PRIMARY)}.#{ir.field}"
+        Call.new(array_fn(ir.type, :from), [text('compiler'), text(items), text(ir.length.to_s), result])
       end
     end
 
@@ -98,38 +103,6 @@ module Kikyo
       return_on_error(@out)
     end
 
-    # The call of a function that raises `Naraku::Error`, rescued: a switch
-    # on its error, whose arm of the codes that it raises runs the handler
-    # (with the local of the error, if the handler reads it), and then the
-    # other errors returned.
-    def rescue_statement(ir)
-      result =
-        case ir.target
-        when nil then nil
-        when :result then text('out_result')
-        else
-          local = ir.target.local
-          @out.line("#{Types.c_value(local.type)} #{local.c_name};") unless @declared[local]
-          @declared[local] = true
-          text("&#{local.c_name}")
-        end
-      @out.statement('err = ', fallible_call(ir.call, result), ';')
-      handler = lambda do
-        if ir.exception && reads?(ir.handler, ir.exception)
-          @declared[ir.exception] = true
-          @out.line("#{Types.c_value(ir.exception.type)} #{ir.exception.c_name} = err;")
-        end
-        block(ir.handler, @placement.id_of(ir.handler))
-      end
-      err = IR::LocalRef.new(IR::Local.new(:err, Types::ERROR_CODE, 'err'), nil)
-      codes = ir.codes.map { IR::ErrorCodeRef.new(it, nil) }
-      switch(err, [[codes, handler, ir.handler]], nil, exhaustive: false, bodies: [ir.handler])
-      # The value of the method is that of the call, with its error.
-      return @out.line('return err;') if ir.target == :result
-
-      return_on_error(@out)
-    end
-
     # The call of the function of the statements of a method before its
     # `rescue` of exception classes: an `if` for each clause, on the codes of
     # its classes, which runs its statements, and then the error (or none)
@@ -144,12 +117,6 @@ module Kikyo
         @out.line('}')
       end
       @out.line('return err;')
-    end
-
-    def reads?(stmts, local)
-      found = false
-      IR.walk(stmts) { found = true if it.is_a?(IR::LocalRef) && it.local.equal?(local) }
-      found
     end
   end
 end

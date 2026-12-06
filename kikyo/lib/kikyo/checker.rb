@@ -24,7 +24,9 @@ module Kikyo
     include Stages
 
     # The statements that leave the statements after them.
-    JUMPS = [IR::Break, IR::Next, IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException].freeze
+    JUMPS = [IR::Break, IR::Next, IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException, IR::RaiseFunction].freeze
+    # The statements that end a method.
+    ENDS = [IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException, IR::RaiseFunction].freeze
 
     def initialize(program)
       @program = program
@@ -47,7 +49,7 @@ module Kikyo
     # `rescue` if it ends with `rescue` of exception classes.
     def check(method)
       node = method.node.body
-      return rescued_classes(method, node) if rescued?(node) && !rescues_naraku_error?(node.rescue_clause)
+      return rescued_classes(method, node) if rescued?(node)
 
       [function_of(method, node)]
     end
@@ -58,9 +60,7 @@ module Kikyo
     def function_of(method, node)
       start(method)
       params = method.params.map { |name, type| declare(name, type) }
-      body = rescued?(node) ? rescued_body(node, method.return_type) : method_body(node, method.return_type)
-      raising_calls_rescued(body)
-      body = stage_statements(body, params)
+      body = stage_statements(method_body(node, method.return_type), params)
       IR::Function.new(decl: method, params:, body:, locals: @locals)
     end
 
@@ -84,65 +84,8 @@ module Kikyo
     # keyword).
     def rescued?(node) = node.is_a?(Prism::BeginNode) && node.begin_keyword_loc.nil? && !node.rescue_clause.nil?
 
-    def rescues_naraku_error?(clause) = clause.exceptions.any? { constant_name(it) == %w[Naraku Error] }
-
-    # The body of a method that ends with `rescue Naraku::Error` (or `=> e`):
-    # its statement that calls a function of the prelude that raises it
-    # (`raises`) made a `Rescue`, whose handler is the statements of the
-    # rescue, which end the method.
-    def rescued_body(node, return_type)
-      clause = node.rescue_clause
-      unless node.else_clause.nil? && node.ensure_clause.nil? && clause.subsequent.nil? && clause.exceptions.size == 1 &&
-             constant_name(clause.exceptions[0]) == %w[Naraku Error] &&
-             (clause.reference.nil? || clause.reference.is_a?(Prism::LocalVariableTargetNode))
-        raise error(clause, 'a rescue of the subset ends a method: rescue Naraku::Error, or rescue Naraku::Error => e')
-      end
-
-      body = method_body(node.statements, return_type)
-      exception = clause.reference && declare(clause.reference.name, Types::EXCEPTION)
-      handler = method_body(clause.statements, return_type)
-      handler += [IR::Return.new(nil, clause)] if return_type == Types::VOID && !ends_method?(handler)
-      index = body.index { raising_call(it) }
-      raise error(clause, "#{@method.name} rescues Naraku::Error, but calls no function that raises it") unless index
-
-      stmt = body[index]
-      target =
-        case stmt
-        when IR::Assign then stmt.target
-        when IR::Return then :result
-        end
-      call = raising_call(stmt)
-      body[index] = IR::Rescue.new(target, call, call.callee.raises, exception, handler, stmt.node)
-      body
-    end
-
-    def ends_method?(stmts) = [IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException].any? { stmts.last.is_a?(it) }
-
-    # The call of the statement `stmt` if it is a call of a function that
-    # raises `Naraku::Error`: `x = call` (or `x, y = call` of a tuple), or the
-    # value of the method.
-    def raising_call(stmt)
-      call =
-        case stmt
-        when IR::Assign then stmt.value if stmt.target.is_a?(IR::LocalTarget)
-        when IR::Return then stmt.value
-        end
-      call if call.is_a?(IR::Call) && !call.callee.raises.empty?
-    end
-
-    # A function that raises `Naraku::Error` is called only where a `Rescue`
-    # rescues it: in C, the error that it returns would otherwise pass up as
-    # it is, where the Ruby raises `Naraku::Error`.
-    def raising_calls_rescued(body)
-      rescued = nil
-      IR.walk(body) do |ir|
-        rescued = ir.call if ir.is_a?(IR::Rescue)
-        next unless ir.is_a?(IR::Call) && !ir.callee.raises.empty? && !ir.equal?(rescued)
-
-        raise error(ir.node, "#{ir.callee} raises Naraku::Error: it is called once in a method that ends with " \
-                             'rescue Naraku::Error, as a statement of its body (x = call, or its value)')
-      end
-    end
+    # Whether the statements end the method.
+    def ends_method?(stmts) = ENDS.any? { stmts.last.is_a?(it) }
 
     # A block that is a C function of its own (`IR::Block`) returns its value
     # to the runtime, which has no error to return: it cannot fail (by the
@@ -155,8 +98,9 @@ module Kikyo
           fails =
             case inner
             when IR::Call then inner.callee.fallible
+            when IR::CCall then inner.fallible?
             when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy, IR::ArrayLiteral, IR::NewMap,
-                 IR::MapCache
+                 IR::MapCache, IR::CArrayField
               true
             else false
             end
@@ -294,7 +238,11 @@ module Kikyo
         target = index_target(node.receiver, node.arguments&.arguments || [], node)
         [IR::Assign.new(target, operator_value(element_of_target(target, node), node), node)]
       when Prism::IndexOrWriteNode then [map_cache(node)]
-      when Prism::MultiWriteNode then node.value.is_a?(Prism::ArrayNode) ? [multi_write(node)] : tuple_write(node)
+      when Prism::MultiWriteNode
+        return [multi_write(node)] if node.value.is_a?(Prism::ArrayNode)
+
+        api = node.value.is_a?(Prism::CallNode) && c_api_of(node.value.receiver)
+        api ? c_results(node, api) : tuple_write(node)
       when Prism::IfNode then [if_statement(node)]
       when Prism::UnlessNode
         raise error(node, 'unless with else is out of the subset') if node.else_clause
@@ -527,7 +475,7 @@ module Kikyo
 
       call = expression(node)
       return [IR::Drop.new(call.array, node)] if call.is_a?(IR::Pop)
-      raise error(node, 'a value whose value is not used') unless call.is_a?(IR::Call)
+      raise error(node, 'a value whose value is not used') unless call.is_a?(IR::Call) || call.is_a?(IR::CCall)
 
       [IR::Perform.new(call, node)]
     end
@@ -565,10 +513,10 @@ module Kikyo
         values = error_node.arguments&.arguments || []
         raise error(node, 'PatternError.new takes the code, the offset and the length') unless values.size == 3
 
-        return IR::RaisePattern.new(value(values[0], Types::ERROR_CODE), value(values[1], Types::USIZE),
+        return IR::RaisePattern.new(value(values[0], @program.c_api.error_type), value(values[1], Types::USIZE),
                                     value(values[2], Types::USIZE), node)
       end
-      raise_exception_class(node, args) || IR::RaiseInternal.new(node)
+      raise_function_error(node, error_node) || raise_exception_class(node, args) || IR::RaiseInternal.new(node)
     end
 
     # The calls with a block: the loops.

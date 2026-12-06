@@ -5,9 +5,15 @@ module Kikyo
   # values as they are (an Integer, `true`, a Symbol, an Array, a Struct);
   # the types say what they are in C.
   module Types
-    # An integer of C: `name` is its RBS alias (`u32`), `c` its C type, and
-    # `min`..`max` its values.
-    Int = Data.define(:name, :c, :min, :max) do
+    # An integer of C: `name` is its RBS alias (`u32`), `c` its C type,
+    # `min`..`max` its values, and `stem` the beginning of the C names of the
+    # types made of it (its arrays, `ink_u32`). An enum of the C API
+    # (`nk_node_type_t`) is an integer of its enumerators: `enumerators` are
+    # their C names and their values (nil for another integer, and for an enum
+    # of flags, whose values are their combinations).
+    Int = Data.define(:name, :c, :min, :max, :stem, :enumerators) do
+      def initialize(name:, c:, min:, max:, stem: "ink_#{name}", enumerators: nil) = super
+
       def to_s = name.to_s
       def signed? = min.negative?
       def include?(range) = min <= range.begin && range.end <= max
@@ -37,24 +43,18 @@ module Kikyo
       def to_s = "literal #{value}"
     end
 
-    # A simple type: `bool`, `void`, `error_code` (`nk_error_t`), or
-    # `exception`.
+    # A simple type: `bool` or `void`.
     Simple = Data.define(:name, :c) do
       def to_s = name.to_s
     end
 
     BOOL = Simple.new(:bool, 'bool')
     VOID = Simple.new(:void, 'void')
-    ERROR_CODE = Simple.new(:error_code, 'nk_error_t')
-    # The error that `rescue Naraku::Error => e` rescues (`e`): its code in C,
-    # which `e.code` reads.
-    EXCEPTION = Simple.new(:exception, 'nk_error_t')
 
     # An enumeration of symbols (`type kind = :a | :b`): a C enum whose
     # constants are `prefix` and the names of the symbols in capitals.
-    # `stem` begins the C names of the types made of it (its arrays); an enum
-    # of C (`extern`, of the prelude) is not declared again.
-    Enum = Data.define(:name, :c, :stem, :prefix, :symbols, :doc, :extern) do
+    # `stem` begins the C names of the types made of it (its arrays).
+    Enum = Data.define(:name, :c, :stem, :prefix, :symbols, :doc) do
       def to_s = name.to_s
       def constant(symbol) = "#{prefix}_#{symbol.to_s.upcase}"
     end
@@ -67,10 +67,10 @@ module Kikyo
     end
 
     # A Struct of Ruby (`Struct.new(:a, :b)` with the types of its members):
-    # a C struct. `docs` are the comments of the members. A struct of C
-    # (`extern`, of the prelude) is a Data of Ruby, whose fields are not
-    # written (`with` makes another), and so is a Data of the translated Ruby
-    # (`data`, `Data.define(:a, :b)`).
+    # a C struct. `docs` are the comments of the members. A struct of the C
+    # API (`extern`, `nk_case_fold_t`) is a Hash of Ruby, whose fields are
+    # not written (`merge` makes another), and a Data of the translated Ruby
+    # (`data`, `Data.define(:a, :b)`) is not either.
     Record = Data.define(:name, :c, :stem, :fields, :types, :docs, :doc, :extern, :data) do
       def to_s = name.to_s
       def field_type(name) = types[fields.index(name)]
@@ -117,8 +117,9 @@ module Kikyo
       # Whether `nil` is a value of the C type of `T` (`SIZE_MAX`), which a
       # value of `T` is asserted not to be where it becomes one of `T?`.
       def sentinel? = inner == USIZE
-      # Whether `nil` is `NULL` (a pointer to an object of the arena).
-      def pointer? = POINTERS.any? { inner.is_a?(it) }
+      # Whether `nil` is `NULL` (a pointer to an object of the arena, or to an
+      # object of the C API).
+      def pointer? = POINTERS.any? { inner.is_a?(it) } || inner.is_a?(Opaque)
 
       def c
         if boxed? then "#{Types.c_stem(inner)}_optional_t"
@@ -128,11 +129,23 @@ module Kikyo
       end
     end
 
-    # An object of C that a translated method only passes and calls the
-    # functions of the prelude on (an encoding): `c` is the C type of its
-    # values, a pointer.
+    # An object of the C API that a translated method only passes to its
+    # functions, and whose struct it reads (an encoding, `C::Encoding`): `c`
+    # is the C type of its values, a pointer.
     Opaque = Data.define(:name, :c, :stem) do
       def to_s = name.to_s
+    end
+
+    # A field of a struct of the C API that is an array of a fixed length
+    # (`uint32_t string[5]`), read as an Array of all its elements.
+    FixedArray = Data.define(:elem, :length) do
+      def to_s = "#{elem}[#{length}]"
+    end
+
+    # A type of the C API that Kikyo does not translate (`c`, a type of C),
+    # as that of a field that the translated methods do not read.
+    Unsupported = Data.define(:c) do
+      def to_s = c
     end
 
     # An Array of Ruby: an array of the arena of the compiler in C, which a
@@ -196,7 +209,7 @@ module Kikyo
     # `ink_code_range`, `ink_u32_array`, `ink_usize_optional`).
     def self.c_stem(type)
       case type
-      when Int, Simple then "ink_#{type.name}"
+      when Simple then "ink_#{type.name}"
       when Array then "#{c_stem(type.elem)}_array"
       when Optional then "#{c_stem(type.inner)}_optional"
       when Map, Set then type.c.delete_suffix('_t')
@@ -220,11 +233,11 @@ module Kikyo
 
     # The types of `T?`: the integers (of 32 bits or less, and `usize`), the
     # unions, the tuples, the Structs, the Arrays, the Strings, the Hashes, the
-    # Sets and the instances.
+    # Sets, the instances and the objects of the C API.
     def self.optional_of?(type)
       return !type.wide? || type == USIZE if type.is_a?(Int)
 
-      [Union, Tuple, Record, *POINTERS].any? { type.is_a?(it) }
+      [Union, Tuple, Record, Opaque, *POINTERS].any? { type.is_a?(it) }
     end
 
     # Whether a value of `type` is a C pointer to an object of the arena
@@ -263,7 +276,7 @@ module Kikyo
       case inner
       when Int then CExpressions::BOUNDS.fetch(type.c)[1]
       when Union then "(#{inner.c}){.tag = #{inner.tag.constant(:none)}}"
-      when *POINTERS then 'NULL'
+      when Opaque, *POINTERS then 'NULL'
       else "(#{type.c}){.present = false}"
       end
     end

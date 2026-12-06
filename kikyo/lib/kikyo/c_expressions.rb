@@ -97,13 +97,12 @@ module Kikyo
       when IR::BoolLit then text(ir.value.to_s)
       when IR::EnumLit then text(ir.type.constant(ir.symbol))
       when IR::ConstRef then text(ir.const.c)
-      when IR::ErrorCodeRef then text("NK_ERR_#{ir.name}")
       when IR::LocalRef then text(ir.local.c_name)
       when IR::FieldRef then text("self->#{ir.field.name}")
       when IR::Element then element(ir)
       when IR::ArraySize then text("#{operand(value(ir.array), PRIMARY)}->len")
       when IR::ArrayEmpty then text("#{operand(value(ir.array), PRIMARY)}->len == 0", EQUALITY)
-      when IR::Member then text("#{operand(value(ir.base), PRIMARY)}.#{ir.field}")
+      when IR::Member then member(ir)
       when IR::InstanceField then text("#{operand(value(ir.instance), PRIMARY)}->#{ir.field.name}")
       when IR::Arith then arith(ir)
       when IR::Compare then compare(ir)
@@ -130,7 +129,7 @@ module Kikyo
         args.concat(ir.args.map { value(it) })
         Call.new(ir.callee.c_name, args)
       when IR::NewArray, IR::FilledArray, IR::DupArray, IR::CaseValue, IR::Quantified, IR::Concat, IR::SortedCopy,
-           IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::Uniq, IR::Flatten, IR::Slice, IR::NewInstance
+           IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::Uniq, IR::Flatten, IR::Slice, IR::NewInstance, IR::CArrayField
         hoist(ir)
       when IR::Bitwise, IR::BitsLit, IR::BitsBit, IR::BitsOp, IR::BitsTest, IR::BitsSize then bits_value(ir)
       when IR::MapHas then Call.new(array_fn(ir.map.type, :include), [value(ir.map), value(ir.key)])
@@ -148,19 +147,27 @@ module Kikyo
       when IR::Variant then text("#{operand(value(ir.value), PRIMARY)}.as.#{ir.value.type.member_of(ir.record)}")
       when IR::IsA then tag_test(ir, '==')
       when IR::Tag then text("#{operand(value(ir.value), PRIMARY)}.tag")
-      when IR::ExceptionCode then value(ir.exception)
+      when IR::CCall then c_call_value(ir)
+      when IR::CStruct then text("*#{operand(value(ir.object), UNARY)}", UNARY)
       else raise "unknown expression #{ir.class}"
       end
     end
 
-    # `record.with(name: value)`: a struct of the values of the names, and of
-    # the others of the record, which is read again for each (kept in a
-    # temporary variable first if it is not a variable).
+    # `struct.merge(name: value)`: a struct of the values of the names, and of
+    # the others of the struct, which is read again for each (kept in a
+    # temporary variable first if it is not a variable, or read through the
+    # pointer to it).
     def with(ir)
-      base = stable(value(ir.base), ir.base.type, 'base')
+      pointer = c_struct_pointer(ir.base)
+      base =
+        if pointer
+          "#{operand(stable(pointer, Types::Opaque.new(name: nil, c: "const #{ir.type.c}*", stem: nil), 'base'), PRIMARY)}->"
+        else
+          "#{operand(stable(value(ir.base), ir.base.type, 'base'), PRIMARY)}."
+        end
       values = ir.values.to_h
       fields = ir.type.fields.map do |field|
-        [field, values.key?(field) ? value(values[field]) : text("#{operand(base, PRIMARY)}.#{field}")]
+        [field, values.key?(field) ? value(values[field]) : text("#{base}#{field}")]
       end
       Braced.new(ir.type.c, fields)
     end
@@ -280,8 +287,13 @@ module Kikyo
 
     def assert_line(cond) = @out.statement('', Call.new('INK_ASSERT', [text(cond)]), ';')
 
-    # The C of a bound of the C type of `type` (`:min` or `:max`).
-    def bound(type, which) = BOUNDS.fetch(type.c)[which == :min ? 0 : 1]
+    # The C of a bound of the C type of `type` (`:min` or `:max`): its macro,
+    # or, of an enum of the C API, the value.
+    def bound(type, which)
+      return BOUNDS[type.c][which == :min ? 0 : 1] if BOUNDS.key?(type.c)
+
+      (which == :min ? type.min : type.max).to_s
+    end
 
     # Asserts that the value `c` (whose values may be those of `range`) is in
     # `type`.
@@ -535,6 +547,7 @@ module Kikyo
       when IR::SortedCopy
         @out.line("#{Types.c_value(type)} #{name};")
         sorted_copy_into(name, ir)
+      when IR::CCall then c_call_into(ir, [[name, type]])
       when IR::MapCache
         @out.line("#{Types.c_value(type)} #{name};")
         cache_into(name, ir)
@@ -563,6 +576,8 @@ module Kikyo
       when IR::Flatten then 'flat'
       when IR::Concat then 'joined'
       when IR::Quantified then { any: 'found', all: 'all', none: 'none' }.fetch(ir.kind)
+      when IR::CCall then c_base(ir.function.name)
+      when IR::CArrayField then ir.field.to_s
       else 'value'
       end
     end

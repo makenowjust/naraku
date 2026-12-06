@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'c_api_checks'
 require_relative 'ir'
 require_relative 'operators'
 require_relative 'types'
@@ -9,6 +10,7 @@ module Kikyo
   # the ranges of the values of the integers, and the calls.
   module Expressions
     include Operators
+    include CApiChecks
 
     INT_TESTS = { odd?: :odd, even?: :even, zero?: :zero, positive?: :positive, negative?: :negative }.freeze
     QUANTIFIERS = { any?: :any, all?: :all, none?: :none }.freeze
@@ -103,7 +105,8 @@ module Kikyo
       when Prism::IfNode then choice(node, expected)
       when Prism::CaseNode then case_value(node, expected)
       when Prism::ArrayNode then array_literal(node, expected)
-      when Prism::HashNode
+      when Prism::HashNode, Prism::KeywordHashNode
+        return struct_literal(node, expected) if expected.is_a?(Types::Record) && expected.extern
         raise error(node, "a hash literal needs its type from where it goes (#{expected || 'unknown'})") unless expected.is_a?(Types::Map)
         raise error(node, 'a hash literal of the subset is empty ({}); set the values') unless node.elements.empty?
 
@@ -156,9 +159,12 @@ module Kikyo
 
     def constant(node)
       names = constant_name(node)
-      return IR::ErrorCodeRef.new(names[1], node) if names.size == 2 && names[0] == 'ErrorCode'
-
-      const = @program.lookup(names, @ns, :constants)
+      const =
+        begin
+          @program.lookup(names, @ns, :constants)
+        rescue CApi::Unsupported => e
+          raise error(node, e.message)
+        end
       raise error(node, "unknown constant #{names.join('::')}") unless const
       raise error(node, "#{names.join('::')} is Ruby only (@rbs skip)") if const.is_a?(Skipped)
 
@@ -228,6 +234,7 @@ module Kikyo
       return min_max(node, args, expected) if %i[max min].include?(name) && node.receiver.is_a?(Prism::ArrayNode)
       return bits_bit(node, args, expected) if name == :<< && expected.is_a?(Types::Bits)
       return bits_count(node) if name == :count && binary_digits?(node.receiver)
+      return c_api_call(c_api_of(node.receiver), node) if c_api_of(node.receiver)
       return constant_call(node, args, expected) if constant_receiver?(node.receiver)
 
       # `freeze` keeps the Ruby from changing a value that it shares; C does
@@ -296,12 +303,18 @@ module Kikyo
       case receiver.type
       when Types::Array then array_call(receiver, name, args, node)
       when Types::Map, Types::Set then map_call(receiver, name, args, node)
-      when Types::Opaque then extern_call(receiver, name, args, node)
+      when Types::Opaque
+        raise error(node, "an object of the C API (#{receiver.type}) has no methods: it is passed to the functions of the C " \
+                          'API, and C.NAME_t(object) reads its struct')
       when Types::Instance then instance_call(receiver, name, args, node)
       when Types::Record
-        return record_with(receiver, args, node) if name == :with && receiver.type.extern
-        return extern_call(receiver, name, args, node) if receiver.type.extern && prelude_method?(receiver.type, name)
+        if receiver.type.extern
+          return c_field(receiver, args, node) if name == :[]
+          return c_merge(receiver, args, node) if name == :merge
 
+          raise error(node, "a struct of the C API (#{receiver.type.c}) is a Hash: struct[:name] reads a field, and " \
+                            'struct.merge(name: value) makes another')
+        end
         raise error(node, "#{receiver.type} has no member #{name}") unless args.empty? && receiver.type.fields.include?(name)
 
         IR::Member.new(receiver, name, node)
@@ -311,6 +324,8 @@ module Kikyo
         if args.empty? && %i[first last].include?(name)
           return IR::Member.new(receiver, name == :first ? receiver.type.fields.first : receiver.type.fields.last, node)
         end
+
+        range_by_first_and_last(receiver.type, node)
         raise error(node, "a tuple is read by a literal index: #{name}") unless name == :[] && args.size == 1
 
         IR::Member.new(receiver, tuple_field(receiver.type, args[0]), node)
@@ -323,10 +338,6 @@ module Kikyo
         IR::IntTest.new(test, coerce_int(receiver, node), node)
       when Types::Str then string_call(receiver, name, args, node)
       when Types::Union then variant_field(receiver, name, args, node)
-      when Types::EXCEPTION
-        raise error(node, "a method of Naraku::Error out of the subset: #{name}") unless name == :code && args.empty?
-
-        IR::ExceptionCode.new(receiver, node)
       else raise error(node, "a method of #{receiver.type} out of the subset: #{name}")
       end
     end
@@ -339,6 +350,8 @@ module Kikyo
       in [:empty?, 0] then IR::ArrayEmpty.new(string, node)
       in [:b, 0] then IR::DupArray.new(string, string.type, node)
       in [:getbyte, 1] then IR::GetByte.new(string, value(args[0], Types::USIZE), node)
+      in [:byteslice, _]
+        raise error(node, 'byteslice of the subset is an argument of bytes of a function of the C API (a view of them)')
       else raise error(node, "a method of a String out of the subset: #{name}")
       end
     end
@@ -373,31 +386,6 @@ module Kikyo
       [args[...-1], keywords]
     end
 
-    # A call of a function of the prelude on a value of C. The keywords are
-    # given in the order of the declaration (that of the parameters of C), so
-    # that the arguments of C are in the order of the Ruby.
-    def extern_call(receiver, name, args, node)
-      ns = @program.namespaces.fetch(receiver.type.name)
-      method = ns.methods[name] or raise error(node, "unknown method #{ns.name}##{name} (of the prelude)")
-
-      positional, keywords = split_keywords(args, node)
-      count = method.params.size - method.keywords.size
-      raise error(node, "#{ns.name}##{name} takes #{count} arguments, not #{positional.size}") unless positional.size == count
-      unless keywords.keys == method.keywords
-        raise error(node, "#{ns.name}##{name} takes the keywords #{method.keywords.map { "#{it}:" }.join(', ')} in this order")
-      end
-
-      values = [*positional, *keywords.values].zip(method.params).map { |arg, (_, type)| value(arg, type) }
-      IR::Call.new(method, receiver, values, node)
-    end
-
-    # Whether the struct of the prelude `record` has the method `name` (a
-    # function of C on its value).
-    def prelude_method?(record, name)
-      method = @program.namespaces[record.name]&.methods&.[](name)
-      method.is_a?(MethodDecl) && method.instance?
-    end
-
     # A method of an instance of a translated class: an attribute that it
     # reads (`attr_reader`), or one of its public methods.
     def instance_call(receiver, name, args, node)
@@ -413,20 +401,6 @@ module Kikyo
       raise error(node, "#{klass.name}##{name} takes #{method.params.size} arguments") unless args.size == method.params.size
 
       IR::Call.new(method, receiver, args.zip(method.params).map { |arg, (_, type)| value(arg, type) }, node)
-    end
-
-    # `record.with(name: value, ...)` of a Data: another one, with the values
-    # of the names.
-    def record_with(record, args, node)
-      positional, keywords = split_keywords(args, node)
-      raise error(node, 'with takes the fields as keywords') unless positional.empty? && !keywords.empty?
-
-      values = keywords.map do |field, arg|
-        raise error(node, "#{record.type} has no member #{field}") unless record.type.fields.include?(field)
-
-        [field, value(arg, record.type.field_type(field))]
-      end
-      IR::With.new(record, values, node)
     end
 
     # The type that a symbol operand, or an array literal, takes from the
@@ -479,14 +453,14 @@ module Kikyo
 
         return IR::NewMap.new(expected, node)
       end
-      if node.name == :new && (record = @program.lookup(names, @ns, :records))
+      if node.name == :new && (record = @program.lookup(names, @ns, :records)).is_a?(Types::Record)
         raise error(node, "#{record} takes #{record.fields.size} values") unless args.size == record.fields.size
 
         return IR::Compose.new(record, args.zip(record.types).map { |v, t| value(v, t) }, node)
       end
 
       target = @program.lookup_namespace(names, @ns) or raise error(node, "unknown module #{names.join('::')}")
-      return new_instance(target, args, node) if node.name == :new && target.class? && !target.skipped && !target.extern_type
+      return new_instance(target, args, node) if node.name == :new && target.class? && !target.skipped
 
       method = target.methods[node.name]
       raise error(node, "unknown method #{target.name}.#{node.name}") unless method
@@ -568,7 +542,7 @@ module Kikyo
         IR::ArrayMax.new(array, node)
       when :flatten
         no_args.call
-        unless elem.is_a?(Types::Tuple) && elem.types.uniq.size == 1 && elem.types[0].is_a?(Types::Int)
+        unless elem.is_a?(Types::Tuple) && elem != CApi::Mapping::RANGE && elem.types.uniq.size == 1 && elem.types[0].is_a?(Types::Int)
           raise error(node, "flatten of an array of #{elem} (of the subset, of tuples of integers of one type)")
         end
 

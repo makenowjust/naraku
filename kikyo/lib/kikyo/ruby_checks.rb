@@ -26,7 +26,9 @@ module Kikyo
   # - a bit of a set of bits (`1 << index`) is in it, a set is shifted by at
   #   most its width, and an integer by fewer bits than those of its type;
   # - the start of a part of an array (`array[start, length]`) is at most its
-  #   size.
+  #   size;
+  # - the bytes of a String given to a function of the C API
+  #   (`string.byteslice(start, length)`, a view of them in C) are in it.
   #
   # The checks make the methods slower; `with` has them only while its block
   # runs, as for the tests that compare the C with the Ruby.
@@ -126,6 +128,17 @@ module Kikyo
       start
     end
 
+    # The bytes of a String from `start`, `length` of them (`byteslice` of
+    # the bytes given to a function of the C API): in the String (Ruby gives
+    # fewer, or nil).
+    def byteslice(string, start, length, where)
+      unless start.between?(0, string.bytesize) && length.between?(0, string.bytesize - start)
+        raise CheckError, "#{where}: the bytes from #{start}, #{length} of them, are out of the String of #{string.bytesize}"
+      end
+
+      string.byteslice(start, length)
+    end
+
     def nonempty(array, where)
       raise CheckError, "#{where}: the array is empty" if array.empty?
 
@@ -158,6 +171,7 @@ module Kikyo
           when IR::BitsOp then edit(ir.right.node, [:int, 0, ir.left.type.width, where(ir.node)]) if ir.op == :>>
           when IR::Bitwise then edit(ir.right.node, [:int, 0, ir.type.max.bit_length - 1, where(ir.node)]) if ir.check
           when IR::Slice then edit(ir.start.node, [:start, ir.node.receiver, where(ir.node)])
+          when IR::ByteView then edit(ir.node, [:byteslice, ir.node, where(ir.node)])
           end
         end
       end
@@ -203,6 +217,9 @@ module Kikyo
         in [:index, receiver, where] then "#{CHECKS}.index((#{rewrite(receiver)}), (#{text}), #{where.dump})"
         in [:start, receiver, where] then "#{CHECKS}.start((#{rewrite(receiver)}), (#{text}), #{where.dump})"
         in [:nonempty, where] then "#{CHECKS}.nonempty((#{text}), #{where.dump})"
+        in [:byteslice, node, where]
+          start, length = node.arguments.arguments.map { rewrite(it) }
+          "#{CHECKS}.byteslice((#{rewrite(node.receiver)}), (#{start}), (#{length}), #{where.dump})"
         end
       end
     end

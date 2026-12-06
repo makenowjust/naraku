@@ -64,8 +64,10 @@ module GeneratedRules
       *Downloads::Mappings::FILES.keys.map { Downloads::Mappings.path(it) }, *unicode
     ]
     encodings = ['tools/lib/encodings.rb']
-    # Kikyo, and the files that it translates (rakelib/translated_files.rb).
-    kikyo = ruby_files('kikyo/lib/kikyo.rb', 'kikyo/lib/kikyo/*.{rb,rbs}')
+    # Kikyo, the headers of the C API that it reads (but the header that it
+    # writes), and the files that it translates (rakelib/translated_files.rb).
+    kikyo = [*ruby_files('kikyo/lib/kikyo.rb', 'kikyo/lib/kikyo/*.rb'),
+             *(FileList['include/naraku/**/*.h'].sort - ['include/naraku/internal/compiler.h'])]
     translated = CompilerTranslation::FILES
     charsets = 'rakelib/generators/charsets.rb'
     g = Generators

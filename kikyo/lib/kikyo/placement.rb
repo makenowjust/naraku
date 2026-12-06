@@ -55,10 +55,6 @@ module Kikyo
           visit_expr(stmt.count, path, stmt)
           @own[stmt.index] = true if stmt.index
           visit_block(stmt.body, [*path, id_of(stmt.body)], true)
-        when IR::Rescue
-          visit_expr([stmt.target, stmt.call], path, stmt)
-          @own[stmt.exception] = true if stmt.exception
-          visit_block(stmt.handler, [*path, id_of(stmt.handler)], in_loop)
         when IR::RescueClasses
           visit_expr(stmt.call, path, stmt)
           stmt.clauses.each { visit_block(it.handler, [*path, id_of(it.handler)], in_loop) }
@@ -89,14 +85,14 @@ module Kikyo
 
         common = paths.reduce { |a, b| a.take_while.with_index { |id, i| b[i] == id } }
         stmt, path = @first[local]
-        # The value of the first assignment of the local (by a call that a
-        # `Rescue` rescues too, or by the call of a stage).
-        value =
+        # The value of the first assignment of the local (by the call of a
+        # stage, or a result of a call of the C API, too).
+        value, targets =
           case stmt
-          when IR::Assign then stmt.value
-          when IR::Rescue, IR::Stage then stmt.call
+          when IR::Assign, IR::Stage then [stmt.is_a?(IR::Assign) ? stmt.value : stmt.call, [stmt.target]]
+          when IR::CResults then [stmt.call, stmt.targets]
           end
-        direct = value && stmt.target.is_a?(IR::LocalTarget) && stmt.target.local.equal?(local) && path == common &&
+        direct = value && targets.any? { it.is_a?(IR::LocalTarget) && it.local.equal?(local) } && path == common &&
                  !uses_in?(value, local)
         next if direct
 

@@ -19,7 +19,7 @@ module Kikyo
   # the objects that they point to; an array is as large as its items. A
   # tuple, a Struct, a union or a `T?` is copied as a value, with the copies
   # of the objects in its fields. A value without objects of the arena is
-  # copied as it is (an encoding of the prelude, which is not in the arena,
+  # copied as it is (an object of the C API, which is not in the arena,
   # too).
   class CCopies
     include CCode

@@ -73,8 +73,8 @@ module Kikyo
     # (`ink_u32_array_push`) and of `[a, b].max` of `type` (`ink_max_u32`).
     def array_fn(type, name) = "#{type.c.delete_suffix('_t')}_#{name}"
     def bits_fn(type, name) = "#{type.stem}_#{name}"
-    def min_max_fn(op, type) = "ink_#{op}_#{type.name}"
-    def bit_length_fn(type) = "ink_bit_length_#{type.name}"
+    def min_max_fn(op, type) = "ink_#{op}_#{type.stem.delete_prefix('ink_')}"
+    def bit_length_fn(type) = "ink_bit_length_#{type.stem.delete_prefix('ink_')}"
 
     # Writes the statement of a call of `name` with the arguments `args` (the
     # texts of C), after `prefix`, broken over lines if it does not fit.
@@ -102,9 +102,7 @@ module Kikyo
     def signature(method)
       params = []
       params << 'ink_compiler_t* compiler' if method.fallible
-      if method.instance? && method.uses_self
-        params << (method.extern? ? "#{Types.c_value(method.namespace.extern_type)} self" : "#{method.namespace.c_struct}* self")
-      end
+      params << "#{method.namespace.c_struct}* self" if method.instance? && method.uses_self
       method.params.each { |name, type| params << "#{Types.c_value(type)} #{CCode.local_name(name)}" }
       result = method.return_type
       if method.fallible
