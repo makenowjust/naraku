@@ -15,6 +15,31 @@ static VALUE naraku_s_error_message(VALUE self, VALUE err) {
   return msg != NULL ? rb_str_new_cstr((const char*)msg) : Qnil;
 }
 
+// `Naraku.error_category(code)`: the category of the error `code` (an Integer,
+// e.g., a value of `Naraku::ErrorCode`), told by the range of the code, as a
+// Symbol: `:success` (0), `:resource`, `:internal`, `:api_misuse`, `:pattern`,
+// `:limit` or `:input` (`nk_error_category`, whose `nk_error_category_t` it
+// names without `NK_ERROR_CATEGORY_`).
+static VALUE naraku_s_error_category(VALUE self, VALUE err) {
+  switch (nk_error_category((nk_error_t)NUM2INT(err))) {
+    case NK_ERROR_CATEGORY_SUCCESS:
+      return ID2SYM(rb_intern("success"));
+    case NK_ERROR_CATEGORY_RESOURCE:
+      return ID2SYM(rb_intern("resource"));
+    case NK_ERROR_CATEGORY_INTERNAL:
+      return ID2SYM(rb_intern("internal"));
+    case NK_ERROR_CATEGORY_API_MISUSE:
+      return ID2SYM(rb_intern("api_misuse"));
+    case NK_ERROR_CATEGORY_PATTERN:
+      return ID2SYM(rb_intern("pattern"));
+    case NK_ERROR_CATEGORY_LIMIT:
+      return ID2SYM(rb_intern("limit"));
+    case NK_ERROR_CATEGORY_INPUT:
+      return ID2SYM(rb_intern("input"));
+  }
+  return Qnil;
+}
+
 static VALUE naraku_s_warning_message(VALUE self, VALUE warning) {
   const uint8_t* msg = nk_warning_message((nk_warning_t)NUM2INT(warning));
   return msg != NULL ? rb_str_new_cstr((const char*)msg) : Qnil;
@@ -54,6 +79,7 @@ RUBY_FUNC_EXPORTED void Init_naraku(void) {
   rb_eNarakuParseError = rb_define_class_under(rb_mNaraku, "ParseError", rb_eNarakuError);
 
   rb_define_singleton_method(rb_mNaraku, "error_message", naraku_s_error_message, 1);
+  rb_define_singleton_method(rb_mNaraku, "error_category", naraku_s_error_category, 1);
   rb_define_singleton_method(rb_mNaraku, "warning_message", naraku_s_warning_message, 1);
   define_error_codes();
 

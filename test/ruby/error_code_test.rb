@@ -23,4 +23,24 @@ class ErrorCodeTest < Minitest::Test
       refute_equal 'BUG: unknown error', Naraku.error_message(code), name
     end
   end
+
+  def test_category_of_codes
+    assert_equal :success, Naraku.error_category(0)
+    assert_equal :resource, Naraku.error_category(Naraku::ErrorCode::MEMORY_ALLOCATION_FAILED)
+    assert_equal :internal, Naraku.error_category(Naraku::ErrorCode::PARSER_BUG)
+    assert_equal :api_misuse, Naraku.error_category(Naraku::ErrorCode::INVALID_CASE_FOLD)
+    assert_equal :pattern, Naraku.error_category(Naraku::ErrorCode::KEEP_IN_LOOKAROUND)
+    assert_equal :limit, Naraku.error_category(Naraku::ErrorCode::MATCH_TIMEOUT)
+    assert_equal :input, Naraku.error_category(Naraku::ErrorCode::INVALID_BYTE_SEQUENCE)
+  end
+
+  # The category is told by the range of the code, at both ends of each.
+  def test_category_by_range_of_code
+    {
+      1 => :resource, 99 => :resource, 100 => :internal, 199 => :internal, 200 => :api_misuse, 299 => :api_misuse,
+      300 => :pattern, 699 => :pattern, 700 => :limit, 799 => :limit, 800 => :input, 899 => :input
+    }.each do |code, category|
+      assert_equal category, Naraku.error_category(code), code
+    end
+  end
 end
