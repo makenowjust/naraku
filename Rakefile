@@ -130,7 +130,11 @@ def run_cruby_tests_with_asan
   end
   # Ruby does not free all at exit, and it gives its threads alternate signal
   # stacks of its own, which ASan would unmap as its own when a thread ends.
-  options = { 'ASAN_OPTIONS' => 'detect_leaks=0:use_sigaltstack=0' }
+  # ASan must keep the local variables of the extension on the stack
+  # (`detect_stack_use_after_return=0`, on by default on Linux): it would put
+  # them in frames in the heap, where the GC of a Ruby built without ASan does
+  # not look, so an object held only by a local variable would be freed.
+  options = { 'ASAN_OPTIONS' => 'detect_leaks=0:use_sigaltstack=0:detect_stack_use_after_return=0' }
   run_cruby_tests('build/ext-asan', options.merge(asan_preload_env))
 ensure
   # Do not leave the ASan objects for the normal build.
