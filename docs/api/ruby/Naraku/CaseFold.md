@@ -73,7 +73,8 @@ Defined in `lib/naraku.rb` (`initialize`).
 locale
 ```
 
-(No description.)
+The locale of the case folding, a key of `LOCALES`: `:none` (the
+default), `:turkic`, `:lithuanian` or `:ascii`.
 
 A member, defined in `lib/naraku.rb`.
 
@@ -83,7 +84,8 @@ A member, defined in `lib/naraku.rb`.
 mode
 ```
 
-(No description.)
+The mode of the case folding, a key of `MODES`: `:full` (the default)
+or `:simple`.
 
 A member, defined in `lib/naraku.rb`.
 
@@ -96,9 +98,4 @@ simple?
 Whether the mode is `:simple`.
 
 Defined in `lib/naraku.rb`.
-
-## Without a description
-
-- `#locale`
-- `#mode`
 

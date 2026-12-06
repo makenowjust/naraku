@@ -2,7 +2,7 @@
 
 # Naraku::ParseError
 
-A class, a subclass of [`Naraku::Error`](Error.md), defined in `ext/naraku/naraku.c` and `lib/naraku/error.rb`.
+A class, a subclass of [`Naraku::Error`](Error.md), defined in `lib/naraku/error.rb`.
 
 An error of parsing a pattern, which `Naraku::Parser#parse` and
 `Naraku::Parser#parse_light` raise: its code (`#error_code`), its place

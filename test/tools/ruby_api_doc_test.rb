@@ -322,6 +322,217 @@ class RubyApiDocTest < Minitest::Test
     assert_includes entry('Geometry::Point', :constant, 'AXES').c_names, 'NK_AXES'
   end
 
+  # The functions of a module in C (`rb_define_module_function`), the groups
+  # of the calls of a definer, and a macro of the same name in each file.
+  MODULE_C_SOURCES = {
+    'ext/low.c' => <<~C,
+      #define DEFINE_CONSTANT(name) rb_define_const(low, &(#name)[sizeof("NK_") - 1], INT2FIX(name))
+      #define DEFINE_SCALE(code, scale) rb_define_const(low, &(#code)[sizeof("NK_UNIT_") - 1], INT2FIX(scale));
+
+      /*
+       * call-seq:
+       *   point_x(point) -> integer
+       *
+       * `nk_point_x`.
+       */
+      static VALUE low_point_x(VALUE self, VALUE point) {
+        return nk_point_x(get(point));
+      }
+
+      /* `nk_point_raw`. */
+      static VALUE
+      low_point_raw(VALUE self, VALUE point, VALUE index) {
+        return nk_point_raw(get(point), index);
+      }
+
+      void Init_low(void) {
+        VALUE geometry = rb_define_module("Geometry");
+        /* The functions of the C API. */
+        VALUE low = rb_define_module_under(geometry, "Low");
+        rb_define_module_function(low, "point_x", low_point_x, 1);
+        rb_define_module_function(low, "point_raw", low_point_raw, 2);
+
+        DEFINE_CONSTANT(NK_ZERO);
+        /* The units (`NK_UNIT`). */
+        DEFINE_CONSTANT(NK_UNIT_METER);
+        DEFINE_CONSTANT(NK_UNIT_KILOMETER);
+
+        /* The number of the axes. */
+        DEFINE_CONSTANT(NK_AXES);
+
+        /* The scales of the units. */
+        NK_UNITS(DEFINE_SCALE)
+        NK_MORE_UNITS(DEFINE_SCALE)
+      }
+    C
+    'ext/other.c' => <<~C,
+      #define DEFINE_CONSTANT(name) rb_define_const(other, #name, INT2FIX(name))
+
+      void Init_other(void) {
+        VALUE geometry = rb_define_module("Geometry");
+        VALUE other = rb_define_module_under(geometry, "Other");
+        DEFINE_CONSTANT(NK_AXES);
+      }
+    C
+  }.freeze
+
+  MODULE_RUBY_SOURCE = <<~RUBY
+    module Geometry
+      # A point.
+      class Point
+        # The value of the point at an index.
+        def raw(index) = Low.point_raw(self, index)
+
+        def size = [NAMES.size, Geometry::Low.point_x(self), Unknown.point_x(self)].max
+      end
+
+      # The units by their names.
+      module Unit
+        # The units of `Geometry::Low`, by their names without `UNIT_`.
+        Low.constants.grep(/\\AUNIT_/).each { const_set(it.to_s.delete_prefix('UNIT_'), Low.const_get(it)) }
+
+        Low.constants.each { const_set(it, 1) }
+      end
+    end
+  RUBY
+
+  def module_model
+    more = "#define NK_MORE_UNITS(X) X(NK_UNIT_MILE, 1609)\n"
+    @module_model ||= Doc.read(c_sources: MODULE_C_SOURCES, ruby_sources: { 'lib/geometry.rb' => MODULE_RUBY_SOURCE },
+                               headers: { 'include/units.h' => HEADER + more })
+  end
+
+  def module_page(path)
+    out = StringIO.new
+    Doc::Writer.new(module_model, C_INDEX).write_page(out, path)
+    out.string
+  end
+
+  def test_functions_of_a_module
+    low = module_model.namespaces.fetch('Geometry::Low')
+    assert_equal %w[point_raw point_x], low.class_methods.map(&:name)
+    assert_empty low.instance_methods
+    assert_equal ['point_x(point) -> integer'], low.definitions.fetch([:class_method, 'point_x']).signature
+    assert_equal ['point_raw(point, index)'], low.definitions.fetch([:class_method, 'point_raw']).signature
+    assert_equal 2, low.definitions.fetch([:class_method, 'point_raw']).arity
+    # The type of the function is on the line before its name.
+    assert_equal '`nk_point_raw`.', low.definitions.fetch([:class_method, 'point_raw']).doc
+    assert_includes module_page('Geometry::Low'), 'Defined in `ext/low.c` (`low_point_x`). Calls [`nk_point_x`](../../c/naraku/point.md#nk_point_x).'
+    # The files of a module or a class are listed with commas.
+    source = "void Init_%s(void) {\n  VALUE m = rb_define_module(\"M\");\n  rb_define_const(m, \"%s\", INT2FIX(0));\n}\n"
+    sources = %w[a b c].to_h { ["ext/#{it}.c", format(source, it, it.upcase)] }
+    out = StringIO.new
+    Doc::Writer.new(Doc.read(c_sources: sources, ruby_sources: {}, headers: {}), {}).write_page(out, 'M')
+    assert_includes out.string, "A module, defined in `ext/a.c`, `ext/b.c` and `ext/c.c`.\n"
+  end
+
+  def test_groups_of_the_calls_of_a_definer
+    low = module_model.namespaces.fetch('Geometry::Low')
+    assert_equal %w[AXES KILOMETER METER MILE UNIT_KILOMETER UNIT_METER ZERO], low.constants.map(&:name)
+    families = low.constants.group_by(&:family).transform_values { it.map(&:name) }
+    assert_equal [%w[AXES], %w[KILOMETER METER MILE], %w[UNIT_KILOMETER UNIT_METER], %w[ZERO]], families.values
+    assert_equal ['The number of the axes.', 'The scales of the units.', 'The units (`NK_UNIT`).', nil], families.keys.map(&:doc)
+    assert_equal [true, true, true, false], families.keys.map(&:by_prefix)
+    # The calls of the lists of a group are one group.
+    assert_equal ['NK_UNITS(DEFINE_SCALE)', 'NK_MORE_UNITS(DEFINE_SCALE)'], families.keys[1].uses
+    # A macro is of its file.
+    assert_equal %w[NK_AXES], module_model.namespaces.fetch('Geometry::Other').constants.map(&:name)
+
+    text = module_page('Geometry::Low')
+    assert_includes text, "### `AXES`\n\n```c\nDEFINE_CONSTANT(NK_AXES);\n```\n\nThe number of the axes.\n\n`AXES`\n"
+    assert_includes text, "### `UNIT_*` (2 constants)\n\n```c\nDEFINE_CONSTANT(NK_UNIT_METER);\nDEFINE_CONSTANT(NK_UNIT_KILOMETER);\n```\n\n" \
+                          "The units ([`NK_UNIT`](../../c/naraku/point.md#nk_unit_t)).\n\n`UNIT_KILOMETER`,\n`UNIT_METER`\n"
+    assert_includes text, "### The constants of `DEFINE_CONSTANT` (1 constants)\n\n```c\nDEFINE_CONSTANT(NK_ZERO);\n```\n\n(No description.)\n"
+    assert_includes text, "## Without a description\n\n- the constants of `DEFINE_CONSTANT` (1 constants)\n"
+  end
+
+  def test_calls_of_the_functions_of_a_module
+    point = module_model.namespaces.fetch('Geometry::Point')
+    assert_equal %w[Low.point_raw], point.definitions.fetch([:instance_method, 'raw']).calls
+    assert_equal %w[NAMES.size Geometry::Low.point_x Unknown.point_x], point.definitions.fetch([:instance_method, 'size']).calls
+    text = module_page('Geometry::Point')
+    assert_includes text, 'Defined in `lib/geometry.rb`. Calls [`nk_point_raw`](../../c/naraku/point.md#nk_point_raw) ' \
+                          '(through [`Geometry::Low.point_raw`](Low.md#point_raw)).'
+    assert_includes text, 'Defined in `lib/geometry.rb`. Calls [`nk_point_x`](../../c/naraku/point.md#nk_point_x) ' \
+                          '(through [`Geometry::Low.point_x`](Low.md#point_x)).'
+  end
+
+  def test_constants_taken_from_a_module
+    unit = module_model.namespaces.fetch('Geometry::Unit')
+    assert_equal %w[KILOMETER METER], unit.constants.map(&:name)
+    family = unit.constants.first.family
+    assert_equal 'Geometry::Low', family.source
+    assert_equal 'UNIT_', family.prefix
+    assert_equal 'The units of `Geometry::Low`, by their names without `UNIT_`.', family.doc
+    text = module_page('Geometry::Unit')
+    assert_includes text, "### The constants `UNIT_*` of `Geometry::Low` (2 constants)\n\n```ruby\n" \
+                          "Low.constants.grep(/\\AUNIT_/).each { const_set(it.to_s.delete_prefix('UNIT_'), Low.const_get(it)) }\n```\n\n" \
+                          "The units of [`Geometry::Low`](Low.md), by their names without `UNIT_`.\n\n`KILOMETER`,\n`METER`\n\n" \
+                          'Defined in `lib/geometry.rb`, from the constants `UNIT_*` of [`Geometry::Low`](Low.md).'
+    refute_includes text, 'Without a description'
+  end
+
+  # The members of a `Data.define` and of a `Struct.new` are described by the
+  # comments of their own (`##` and `:attr_reader: NAME`), as the attributes
+  # that the code does not define by an `attr_reader`.
+  def test_descriptions_of_members
+    source = <<~RUBY
+      module Geometry
+        # A pair of points.
+        Segment = Data.define(:from, :to, :tag)
+
+        class Segment
+          ##
+          # :attr_reader: from
+          #
+          # The point that it begins at,
+          # a `Geometry::Point`.
+
+          ##
+          # :attr_reader: to
+          # The point that it ends at.
+
+          ##
+          # The length.
+          def length = 1
+
+          ##
+          # :attr_reader: color
+          #
+          # The color, which `method_missing` answers.
+
+          def inner
+            ##
+            # :attr_reader: hidden
+            #
+            # Not a comment of the class.
+          end
+        end
+
+        # A box.
+        Box = Struct.new(:width) do
+          ##
+          # :attr_accessor: width
+          #
+          # The width.
+        end
+      end
+    RUBY
+    model = Doc.read(c_sources: {}, ruby_sources: { 'lib/geometry.rb' => source }, headers: {})
+    segment = model.namespaces.fetch('Geometry::Segment')
+    assert_equal %w[color from inner length tag to], segment.instance_methods.map(&:name)
+    assert_equal "The point that it begins at,\na `Geometry::Point`.", segment.definitions.fetch([:instance_method, 'from']).doc
+    assert_equal :member, segment.definitions.fetch([:instance_method, 'from']).origin
+    assert_equal 'The point that it ends at.', segment.definitions.fetch([:instance_method, 'to']).doc
+    assert_nil segment.definitions.fetch([:instance_method, 'tag']).doc
+    assert_equal 'The length.', segment.definitions.fetch([:instance_method, 'length']).doc
+    assert_equal 'The color, which `method_missing` answers.', segment.definitions.fetch([:instance_method, 'color']).doc
+    assert_equal :attr_reader, segment.definitions.fetch([:instance_method, 'color']).origin
+    box = model.namespaces.fetch('Geometry::Box')
+    assert_equal %w[width width=], box.instance_methods.map(&:name)
+    assert_equal ['The width.', 'The width.'], box.instance_methods.map(&:doc)
+  end
+
   def test_forms_that_are_not_read
     source = "void Init_x(void) {\n  VALUE m = rb_define_module(\"M\");\n  rb_define_alias(m, \"a\", \"b\");\n}\n"
     error = assert_raises(NotImplementedError) { Doc.read(c_sources: { 'ext/x.c' => source }, ruby_sources: {}, headers: {}) }

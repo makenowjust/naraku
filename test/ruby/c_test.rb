@@ -1,0 +1,677 @@
+# frozen_string_literal: true
+
+require_relative 'test_helper'
+
+# `Naraku::C`, the functions of the C API as they are: what they return (the
+# API in Ruby, `Naraku::Encoding` and the others, is tested through them), and
+# the arguments that they do not take. They check what the functions in C
+# require of their arguments, so that no argument breaks the memory: an
+# exception, not a crash.
+class CTest < Minitest::Test
+  C = Naraku::C
+  UTF_8 = Naraku::Encoding::UTF_8
+  SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
+  CASE_FOLD = { mode: C::CASE_FOLD_MODE_FULL, locale: C::CASE_FOLD_LOCALE_NONE }.freeze
+  OPTIONS = {
+    is_extended_mode: false, is_ignore_case: false, dot_allows_newline: false, char_type_is_ascii_only: true,
+    posix_char_class_is_ascii_only: false, class_sets: false, string_escapes: false, unicode_consistent: false,
+    strict_escapes: false, grapheme_cluster_boundaries: false, strict_assertion_quantifiers: false,
+    character_names: false, possessive_intervals: false, case_fold: CASE_FOLD,
+    limits: {
+      max_interval_bound: C::DEFAULT_MAX_INTERVAL_BOUND, max_parse_depth: C::DEFAULT_MAX_PARSE_DEPTH,
+      max_parse_arena_size: C::DEFAULT_MAX_PARSE_ARENA_SIZE, max_parse_stack_size: C::DEFAULT_MAX_PARSE_STACK_SIZE,
+      max_nfa_size: C::DEFAULT_MAX_NFA_SIZE
+    }.freeze,
+    stack_base: 0
+  }.freeze
+  NO_CALLBACKS = { data: nil, warning: nil, named_capture: nil, error: nil }.freeze
+
+  # The functions that take a scheme first, each with the other arguments of a call.
+  SCHEME_CALLS = {
+    scheme_info: [], scheme_can_be_non_first_byte: [0x80], scheme_next: ['a'], scheme_next_valid: ['a'],
+    scheme_scan: ['a'], scheme_count: ['a'], scheme_offset_of: ['a', 0], scheme_count_valid: ['a'],
+    scheme_offset_of_valid: ['a', 0], scheme_invalid_span: ['a'], scheme_char_head: ['a', 0], scheme_encode: [0x61, 6]
+  }.freeze
+
+  # The functions that take an encoding and a charset mode first, each with
+  # the other arguments of a call.
+  MODE_CALLS = {
+    encoding_prop_kind: [0], encoding_has: [0x61, 0], encoding_starts_constant: [0x41, C::UNICODE_VERSION],
+    encoding_string_prop_kind: [0], encoding_char_name_lookup: ['DIGIT ZERO'], encoding_fold: [CASE_FOLD, 0x41],
+    encoding_unfold: [CASE_FOLD, [0x61], 1], encoding_unfold_exact: [CASE_FOLD, [0x61], 1],
+    encoding_fold_classes: [CASE_FOLD, 0], encoding_case_map: [C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE, nil, 'a', 8],
+    encoding_case_map_code: [C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE, 0x61],
+    encoding_normalize: [C::NORMALIZATION_NFC, 'a', 8], encoding_is_normalized: [C::NORMALIZATION_NFC, 'a'],
+    encoding_normalized_span: [C::NORMALIZATION_NFC, 'a'], encoding_grapheme_next: [nil, 'a'],
+    encoding_grapheme_count: ['a'], encoding_grapheme_is_boundary: ['a', 0, nil],
+    encoding_grapheme_next_boundary: ['a', 0, nil], encoding_grapheme_prev_boundary: ['a', 1, nil]
+  }.freeze
+
+  def new_parser(pattern = 'a', encoding: UTF_8, options: OPTIONS)
+    parser = Naraku::Parser.allocate
+    assert_equal C::SUCCESS, C.parser_init(encoding, pattern, options, parser)
+    parser
+  end
+
+  # ---- Schemes
+
+  def test_scheme_calls
+    SCHEME_CALLS.each { |name, arguments| C.public_send(name, C::SCHEME_UTF_8, *arguments) }
+    assert_equal SCHEME_CALLS.keys.sort, (C.singleton_methods.grep(/\Ascheme_/) - %i[scheme_info_is_single_byte_char scheme_char_head_cached]).sort
+  end
+
+  def test_scheme_out_of_the_schemes
+    SCHEME_CALLS.each do |name, arguments|
+      [-1, C::SCHEME_COUNT, 1 << 20].each do |scheme|
+        assert_raises(ArgumentError, "#{name} of #{scheme}") { C.public_send(name, scheme, *arguments) }
+      end
+      assert_raises(RangeError, name) { C.public_send(name, 1 << 70, *arguments) }
+      assert_raises(TypeError, name) { C.public_send(name, :utf, *arguments) }
+      assert_raises(TypeError, name) { C.public_send(name, UTF_8, *arguments) }
+    end
+  end
+
+  def test_bytes
+    %i[scheme_next scheme_next_valid scheme_invalid_span].each do |name|
+      assert_raises(ArgumentError, name) { C.public_send(name, C::SCHEME_UTF_8, '') }
+    end
+    %i[scheme_next scheme_next_valid scheme_scan scheme_count scheme_count_valid scheme_invalid_span].each do |name|
+      assert_raises(TypeError, name) { C.public_send(name, C::SCHEME_UTF_8, nil) }
+      assert_raises(TypeError, name) { C.public_send(name, C::SCHEME_UTF_8, 0x61) }
+    end
+  end
+
+  def test_byte_out_of_range
+    info = C.scheme_info(C::SCHEME_SHIFT_JIS)
+    assert C.scheme_info_is_single_byte_char(info, 0xA1)
+    refute C.scheme_info_is_single_byte_char(info, 0x81)
+    [-1, 256, 1 << 70].each do |byte|
+      assert_raises(ArgumentError, byte.to_s) { C.scheme_info_is_single_byte_char(info, byte) }
+      assert_raises(ArgumentError, byte.to_s) { C.scheme_can_be_non_first_byte(C::SCHEME_UTF_8, byte) }
+    end
+    assert_raises(TypeError) { C.scheme_can_be_non_first_byte(C::SCHEME_UTF_8, 'a') }
+  end
+
+  def test_scheme_info_that_is_not_one
+    info = C.scheme_info(C::SCHEME_UTF_8)
+    assert_equal %i[min_len max_len single_byte_below flags single_byte_chars], info.keys
+    assert_raises(TypeError) { C.scheme_info_is_single_byte_char(nil, 0) }
+    assert_raises(TypeError) { C.scheme_info_is_single_byte_char(C::SCHEME_UTF_8, 0) }
+    assert_raises(ArgumentError) { C.scheme_info_is_single_byte_char({}, 0) }
+    assert_raises(ArgumentError) { C.scheme_info_is_single_byte_char(info.merge(more: 1), 0) }
+    assert_raises(ArgumentError) { C.scheme_info_is_single_byte_char(info.except(:flags).merge(flag: 1), 0) }
+    assert_raises(ArgumentError) { C.scheme_info_is_single_byte_char(info.merge(min_len: 256), 0) }
+    assert_raises(ArgumentError) { C.scheme_info_is_single_byte_char(info.merge(single_byte_chars: [0, 0, 0]), 0) }
+    assert_raises(ArgumentError) { C.scheme_info_is_single_byte_char(info.merge(single_byte_chars: [0] * 5), 0) }
+    assert_raises(TypeError) { C.scheme_info_is_single_byte_char(info.merge(single_byte_chars: 0), 0) }
+    assert_raises(RangeError) { C.scheme_info_is_single_byte_char(info.merge(single_byte_chars: [1 << 64, 0, 0, 0]), 0) }
+  end
+
+  def test_position_out_of_the_bytes
+    assert_equal 3, C.scheme_char_head(C::SCHEME_UTF_8, 'abc', 3)
+    [4, -1, 1 << 62].each do |pos|
+      assert_raises(ArgumentError, pos.to_s) { C.scheme_char_head(C::SCHEME_UTF_8, 'abc', pos) }
+      assert_raises(ArgumentError, pos.to_s) { C.encoding_grapheme_is_boundary(UTF_8, C::CHARSET_COMPAT, 'abc', pos, nil) }
+      assert_raises(ArgumentError, pos.to_s) { C.encoding_grapheme_prev_boundary(UTF_8, C::CHARSET_COMPAT, 'abc', pos, nil) }
+    end
+    # A position beyond the bytes is one of `nk_encoding_grapheme_next_boundary`.
+    assert_equal 3, C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, 'abc', 1 << 62, nil)
+    assert_equal 3, C.scheme_offset_of(C::SCHEME_UTF_8, 'abc', 1 << 62)
+    assert_equal 3, C.scheme_offset_of_valid(C::SCHEME_UTF_8, 'abc', 1 << 62)
+  end
+
+  def test_capacity_of_scheme_encode
+    assert_equal [{ len: 3, status: C::ENCODE_OK }, "\xE3\x81\x82".b], C.scheme_encode(C::SCHEME_UTF_8, 0x3042, 6)
+    assert_equal [{ len: 0, status: C::ENCODE_NO_ROOM }, ''.b], C.scheme_encode(C::SCHEME_UTF_8, 0x3042, 2)
+    assert_equal [{ len: 3, status: C::ENCODE_OK }, nil], C.scheme_encode(C::SCHEME_UTF_8, 0x3042, nil)
+    [-1, C::SCHEME_MAX_CHAR_LEN + 1, 1 << 40].each do |cap|
+      assert_raises(ArgumentError, cap.to_s) { C.scheme_encode(C::SCHEME_UTF_8, 0x3042, cap) }
+    end
+    assert_raises(TypeError) { C.scheme_encode(C::SCHEME_UTF_8, 0x3042, '6') }
+  end
+
+  # A number whose conversion runs a method, which changes the bytes of the
+  # call (so that their memory is freed): the function reads the bytes as
+  # they are after the conversions.
+  def changing(bytes, value)
+    Object.new.tap do |number|
+      number.define_singleton_method(:to_int) do
+        bytes.replace('a')
+        GC.start
+        value
+      end
+    end
+  end
+
+  def test_number_that_changes_the_bytes
+    long = -> { +('abc' * 2000) }
+    bytes = long.call
+    assert_equal 1, C.scheme_offset_of(C::SCHEME_UTF_8, bytes, changing(bytes, 5))
+    bytes = long.call
+    assert_equal 1, C.scheme_offset_of_valid(C::SCHEME_UTF_8, bytes, changing(bytes, 5))
+    bytes = long.call
+    assert_equal 1, C.scheme_char_head(C::SCHEME_UTF_8, bytes, changing(bytes, 1))
+    bytes = long.call
+    assert_raises(ArgumentError) { C.scheme_char_head(C::SCHEME_UTF_8, bytes, changing(bytes, 5)) }
+    %i[encoding_grapheme_is_boundary encoding_grapheme_prev_boundary].each do |name|
+      bytes = long.call
+      assert_raises(ArgumentError, name) { C.public_send(name, UTF_8, C::CHARSET_COMPAT, bytes, changing(bytes, 5), nil) }
+    end
+    bytes = long.call
+    assert_equal 1, C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, bytes, changing(bytes, 5), nil)
+    bytes = long.call
+    assert_equal 'A'.b, C.encoding_case_map(UTF_8, C::CHARSET_COMPAT, C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE, nil, bytes, changing(bytes, 8)).last
+    bytes = long.call
+    assert_equal 'a'.b, C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, bytes, changing(bytes, 8)).last
+    bytes = long.call
+    parser = Naraku::Parser.allocate
+    assert_equal C::SUCCESS, C.parser_init(UTF_8, bytes, OPTIONS.merge(stack_base: changing(bytes, 0)), parser)
+    assert_equal 'a', C.parser_t(parser)[:pattern_bytes_begin]
+    bytes = long.call
+    assert_equal C::SUCCESS, C.prism_parse_regexp(C::PrismEncoding::UTF_8, bytes, OPTIONS.merge(stack_base: changing(bytes, 0)), NO_CALLBACKS)[:error]
+  end
+
+  # The cache is of its bytes also when a conversion changes them or the cache.
+  def test_number_that_changes_the_cache
+    text = "\x82\xA0".b * 2000
+    cache = Naraku::Encoding::HeadCache.allocate
+    C.head_cache_init(cache, 100)
+    assert_equal 3998, C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, text, 3999, cache)
+    # The bytes are other bytes after the conversion.
+    bytes = text.dup
+    assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, bytes, changing(bytes, 3999), cache) }
+    # The cache is a new one after the conversion (without a storage), and
+    # is of the bytes of the call.
+    reset = Object.new
+    reset.define_singleton_method(:to_int) do
+      C.head_cache_init(cache, 0)
+      3999
+    end
+    assert_equal 3998, C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, text, reset, cache)
+    assert_equal 0, C.head_cache_t(cache)[:bits_cap]
+    assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, 'abc', 3, cache) }
+  end
+
+  # ---- Caches of the heads
+
+  def test_head_cache
+    text = "\x82\xA0\x82\xA2".b
+    cache = Naraku::Encoding::HeadCache.allocate
+    assert_equal({ bits_cap: 0, filled_to: 0 }, C.head_cache_t(cache))
+    assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, text, 3, cache) }
+    assert_nil C.head_cache_init(cache, 1)
+    assert_equal 2, C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, text, 3, cache)
+    assert_equal({ bits_cap: 1, filled_to: 4 }, C.head_cache_t(cache))
+    # The cache is of its scheme and its bytes (also when they are changed).
+    assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_EUC_JP, text, 3, cache) }
+    assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, 'a', 1, cache) }
+    assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, "\x82\xA0\x82\xA0".b, 3, cache) }
+    assert_equal 2, C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, text.dup, 3, cache)
+    changed = "\x82\xA0\x82\xA2".b
+    other = Naraku::Encoding::HeadCache.allocate
+    C.head_cache_init(other, 1)
+    assert_equal 0, C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, changed, 1, other)
+    changed.clear
+    assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, changed, 0, other) }
+    assert_equal 2, C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, text, 3, other)
+    assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, text, 5, cache) }
+    # A cache that is initialized again is a new one.
+    C.head_cache_init(cache, 0)
+    assert_equal({ bits_cap: 0, filled_to: 0 }, C.head_cache_t(cache))
+    assert_equal 0, C.scheme_char_head_cached(C::SCHEME_EUC_JP, 'a', 0, cache)
+  end
+
+  def test_head_cache_that_is_not_one
+    cache = Naraku::Encoding::HeadCache.allocate
+    assert_raises(ArgumentError) { C.head_cache_init(cache, -1) }
+    assert_raises(TypeError) { C.head_cache_init(cache, nil) }
+    [nil, 'cache', UTF_8, Naraku::Parser.allocate].each do |object|
+      assert_raises(TypeError) { C.head_cache_init(object, 1) }
+      assert_raises(TypeError) { C.head_cache_t(object) }
+      assert_raises(TypeError) { C.scheme_char_head_cached(C::SCHEME_UTF_8, 'a', 0, object) }
+    end
+  end
+
+  # ---- Encodings and charsets
+
+  def test_mode_calls
+    MODE_CALLS.each { |name, arguments| C.public_send(name, UTF_8, C::CHARSET_CONSISTENT, *arguments) }
+  end
+
+  def test_charset_mode_out_of_the_modes
+    MODE_CALLS.each do |name, arguments|
+      [-1, 2, 1 << 20].each do |mode|
+        assert_raises(ArgumentError, "#{name} of #{mode}") { C.public_send(name, UTF_8, mode, *arguments) }
+      end
+      assert_raises(TypeError, name) { C.public_send(name, UTF_8, :compat, *arguments) }
+    end
+    cache = C.prop_cache_new
+    assert_raises(ArgumentError) { C.encoding_prop_ranges_cached(UTF_8, 2, 0, cache) }
+    assert_raises(ArgumentError) { C.encoding_string_prop_strings_cached(UTF_8, 2, 0, cache) }
+  end
+
+  def test_encoding_that_is_not_one
+    [nil, 'UTF-8', Encoding::UTF_8, C::PrismEncoding::UTF_8, Naraku::Parser.allocate].each do |object|
+      MODE_CALLS.each do |name, arguments|
+        assert_raises(TypeError, name) { C.public_send(name, object, C::CHARSET_COMPAT, *arguments) }
+      end
+      assert_raises(TypeError) { C.encoding_t(object) }
+      assert_raises(TypeError) { C.encoding_case_map_bound(object, C::CASE_MAP_UPCASE, 1) }
+      assert_raises(TypeError) { C.encoding_normalize_bound(object, C::NORMALIZATION_NFC, 1) }
+      assert_raises(TypeError) { C.parser_init(object, 'a', OPTIONS, Naraku::Parser.allocate) }
+    end
+    assert_raises(TypeError) { Naraku::Encoding.allocate }
+  end
+
+  def test_properties
+    assert_equal [C::SUCCESS, 1], C.prop_lookup('Alpha')
+    assert_equal [C::ERR_INVALID_CHAR_PROP_NAME, nil], C.prop_lookup('Foo')
+    assert_equal [C::ERR_INVALID_CHAR_PROP_NAME, nil], C.prop_name_lookup('Foo')
+    assert_raises(TypeError) { C.prop_lookup(nil) }
+    assert_raises(TypeError) { C.prop_name_lookup(1) }
+    # A number that is not a property is a property that no charset has.
+    assert_equal C::PROP_UNSUPPORTED, C.encoding_prop_kind(UTF_8, C::CHARSET_COMPAT, 0xFFFF_FFFF)
+    refute C.encoding_has(UTF_8, C::CHARSET_COMPAT, 0x61, 0xFFFF_FFFF)
+    assert_raises(RangeError) { C.encoding_has(UTF_8, C::CHARSET_COMPAT, 1 << 40, 0) }
+  end
+
+  def test_prop_cache
+    cache = C.prop_cache_new
+    assert_instance_of C::PropCache, cache
+    hiragana = C.prop_lookup('Hiragana').last
+    err, ranges = C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, hiragana, cache)
+    assert_equal C::SUCCESS, err
+    assert_equal 0x3041..0x3096, ranges.first
+    assert_equal [C::ERR_UNSUPPORTED_CHAR_PROPERTY, nil], C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, 0xFFFF_FFFF, cache)
+    assert_equal [C::ERR_UNSUPPORTED_CHAR_PROPERTY, nil], C.encoding_string_prop_strings_cached(UTF_8, C::CHARSET_COMPAT, 0, cache)
+    assert_nil C.prop_cache_free(cache)
+    # A freed cache is not taken, and the ranges of it are copies.
+    assert_equal 0x3041..0x3096, ranges.first
+    assert_raises(ArgumentError) { C.prop_cache_free(cache) }
+    assert_raises(ArgumentError) { C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, hiragana, cache) }
+    assert_raises(ArgumentError) { C.encoding_string_prop_strings_cached(UTF_8, C::CHARSET_COMPAT, 0, cache) }
+    [nil, 'cache', UTF_8, Naraku::Encoding::HeadCache.allocate].each do |object|
+      assert_raises(TypeError) { C.prop_cache_free(object) }
+      assert_raises(TypeError) { C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, hiragana, object) }
+      assert_raises(TypeError) { C.encoding_string_prop_strings_cached(UTF_8, C::CHARSET_COMPAT, 0, object) }
+    end
+    assert_raises(TypeError) { C::PropCache.allocate }
+    assert_raises(TypeError) { C::PropCache.new }
+  end
+
+  def test_char_name
+    err, char_name = C.encoding_char_name_lookup(UTF_8, C::CHARSET_COMPAT, 'LATIN SMALL LETTER A')
+    assert_equal C::SUCCESS, err
+    assert_equal({ kind: C::CHAR_NAME_CHAR, string: [1, 0x61, 0, 0, 0] }, char_name)
+    assert_equal [[0x61]], C.char_name_strings(char_name)
+    assert_equal [C::ERR_INVALID_CHAR_NAME, nil], C.encoding_char_name_lookup(UTF_8, C::CHARSET_COMPAT, 'NO SUCH NAME')
+    assert_equal [[1, 2, 3, 4]], C.char_name_strings({ kind: C::CHAR_NAME_SEQUENCE, string: [4, 1, 2, 3, 4] })
+    # The number of the codes is at most the codes of the struct.
+    assert_raises(ArgumentError) { C.char_name_strings({ kind: C::CHAR_NAME_SEQUENCE, string: [5, 1, 2, 3, 4] }) }
+    assert_raises(ArgumentError) { C.char_name_strings({ kind: C::CHAR_NAME_CHAR, string: [1, 0x61] }) }
+    assert_raises(ArgumentError) { C.char_name_strings({ kind: C::CHAR_NAME_CHAR, string: [1, 0x61, 0, 0, 0, 0] }) }
+    assert_raises(ArgumentError) { C.char_name_strings({ string: [1, 0x61, 0, 0, 0] }) }
+    assert_raises(TypeError) { C.char_name_strings({ kind: C::CHAR_NAME_CHAR, string: 'a' }) }
+    assert_raises(TypeError) { C.char_name_strings([C::CHAR_NAME_CHAR, [1, 0x61, 0, 0, 0]]) }
+  end
+
+  def test_case_fold_that_is_not_one
+    assert C.case_fold_valid(CASE_FOLD)
+    # A value out of the enumerations is an invalid case folding of the C
+    # API, which its functions answer.
+    [{ mode: 2, locale: 0 }, { mode: 0, locale: 4 }, { mode: -1, locale: -1 }].each do |case_fold|
+      refute C.case_fold_valid(case_fold)
+      assert_empty C.encoding_fold(UTF_8, C::CHARSET_COMPAT, case_fold, 0x41)
+      assert_equal [0, []], C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61], 18)
+      assert_equal [0, []], C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61], 18)
+      assert_equal [0, []], C.encoding_fold_classes(UTF_8, C::CHARSET_COMPAT, case_fold, 100)
+      assert_equal C::ERR_INVALID_CASE_FOLD, C.parser_init(UTF_8, 'a', OPTIONS.merge(case_fold:), Naraku::Parser.allocate)
+    end
+    [nil, [0, 0], {}, { mode: 0 }, { mode: 0, locale: 0, more: 0 }, { mode: 0, local: 0 }].each do |case_fold|
+      error = case_fold.is_a?(Hash) ? ArgumentError : TypeError
+      assert_raises(error, case_fold.inspect) { C.case_fold_valid(case_fold) }
+      assert_raises(error, case_fold.inspect) { C.encoding_fold(UTF_8, C::CHARSET_COMPAT, case_fold, 0x41) }
+      assert_raises(error, case_fold.inspect) { C.encoding_fold_classes(UTF_8, C::CHARSET_COMPAT, case_fold, 0) }
+    end
+    assert_raises(TypeError) { C.case_fold_valid({ mode: :full, locale: :none }) }
+  end
+
+  def test_unfold
+    total, items = C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73], C::MAX_UNFOLD_ITEMS)
+    assert_equal 5, total
+    assert_includes items, { folded_len: 2, code: 0xDF }
+    assert_equal [5, items.first(2)], C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73], 2)
+    assert_equal [5, []], C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73], 0)
+    # A capacity larger than the items of any charset, also one that is not a size.
+    [C::MAX_UNFOLD_ITEMS + 1, 1 << 62, -1].each do |cap|
+      assert_equal [total, items], C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73], cap), cap.to_s
+    end
+    exact = C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73], C::MAX_UNFOLD_ITEMS)
+    assert_equal [items.count { it[:folded_len] == 2 }, items.select { it[:folded_len] == 2 }], exact
+    [[], [0x61] * (C::MAX_FOLD_LEN + 1)].each do |codes|
+      assert_raises(ArgumentError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, codes, 18) }
+      assert_raises(ArgumentError) { C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, codes, 18) }
+    end
+    assert_raises(TypeError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, 0x61, 18) }
+    assert_raises(TypeError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, ['a'], 18) }
+    assert_raises(TypeError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x61], nil) }
+  end
+
+  def test_fold_classes
+    ascii = Naraku::Encoding::US_ASCII
+    total, none = C.encoding_fold_classes(ascii, C::CHARSET_COMPAT, CASE_FOLD, 0)
+    assert_equal 26 * 4, total
+    assert_empty none
+    assert_equal [total, [1, 0x61, 1, 0x41, 1, 0x62]], C.encoding_fold_classes(ascii, C::CHARSET_COMPAT, CASE_FOLD, 6)
+    all = C.encoding_fold_classes(ascii, C::CHARSET_COMPAT, CASE_FOLD, total)
+    assert_equal total, all.last.size
+    # A capacity larger than the elements, also one that is not a size.
+    [total + 1, 1 << 62, -1].each do |cap|
+      assert_equal all, C.encoding_fold_classes(ascii, C::CHARSET_COMPAT, CASE_FOLD, cap), cap.to_s
+    end
+    assert_raises(TypeError) { C.encoding_fold_classes(ascii, C::CHARSET_COMPAT, CASE_FOLD, nil) }
+  end
+
+  def test_case_map
+    bound = C.encoding_case_map_bound(UTF_8, C::CASE_MAP_UPCASE, 7)
+    result, state, dst = C.encoding_case_map(UTF_8, C::CHARSET_COMPAT, C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE,
+                                             C::CASE_MAP_STATE_INIT, "stra\u00DFe", bound)
+    assert_equal({ read: 7, written: 7, error: C::SUCCESS, no_room: false, modified: true }, result)
+    assert_equal %i[bits], state.keys
+    assert_equal 'STRASSE'.b, dst
+    assert_equal Encoding::ASCII_8BIT, dst.encoding
+    # Without a state (`NULL`), and without room.
+    assert_equal [result, nil, dst], C.encoding_case_map(UTF_8, C::CHARSET_COMPAT, C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE, nil, "stra\u00DFe", bound)
+    result, = C.encoding_case_map(UTF_8, C::CHARSET_COMPAT, C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE, nil, "\u00DF", 1)
+    assert_equal({ read: 0, written: 0, error: C::SUCCESS, no_room: true, modified: false }, result)
+    assert_equal [0x53, 0x53], C.encoding_case_map_code(UTF_8, C::CHARSET_COMPAT, C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE, 0xDF)
+  end
+
+  def test_case_map_arguments_out_of_range
+    call = lambda do |op: C::CASE_MAP_UPCASE, locale: C::CASE_MAP_LOCALE_NONE, state: nil, src: 'a', cap: 8|
+      C.encoding_case_map(UTF_8, C::CHARSET_COMPAT, op, locale, state, src, cap)
+    end
+    [-1, C::CASE_MAP_FOLD + 1, 1 << 20].each do |op|
+      assert_raises(ArgumentError, op.to_s) { call.call(op:) }
+      assert_raises(ArgumentError, op.to_s) { C.encoding_case_map_bound(UTF_8, op, 1) }
+      assert_raises(ArgumentError, op.to_s) { C.encoding_case_map_code(UTF_8, C::CHARSET_COMPAT, op, C::CASE_MAP_LOCALE_NONE, 0x61) }
+    end
+    # A locale out of the locales is an error of the C API, which its functions answer.
+    [-1, C::CASE_MAP_LOCALE_ASCII + 1].each do |locale|
+      assert_equal C::ERR_INVALID_CASE_MAP_LOCALE, call.call(locale:).first[:error]
+      assert_empty C.encoding_case_map_code(UTF_8, C::CHARSET_COMPAT, C::CASE_MAP_UPCASE, locale, 0x61)
+    end
+    [-1, (1 << 63) - 1, 1 << 63].each { |cap| assert_raises(ArgumentError, cap.to_s) { call.call(cap:) } }
+    assert_raises(TypeError) { call.call(cap: nil) }
+    assert_raises(TypeError) { call.call(src: nil) }
+    assert_raises(TypeError) { call.call(state: 0) }
+    assert_raises(ArgumentError) { call.call(state: {}) }
+    assert_raises(ArgumentError) { call.call(state: { bits: 0, more: 0 }) }
+    assert_raises(TypeError) { call.call(state: { bits: nil }) }
+    # Any bits are a state.
+    assert_equal 'A'.b, call.call(state: { bits: 0xFFFF_FFFF }).last
+    assert_equal 0, C.encoding_case_map_bound(UTF_8, C::CASE_MAP_UPCASE, 0)
+    assert_kind_of Integer, C.encoding_case_map_bound(UTF_8, C::CASE_MAP_UPCASE, (1 << 64) - 1)
+  end
+
+  def test_normalize
+    e_acute = "\u00E9"
+    bound = C.encoding_normalize_bound(UTF_8, C::NORMALIZATION_NFD, e_acute.bytesize)
+    result, dst = C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFD, e_acute, bound)
+    assert_equal({ read: 2, written: 3, error: C::SUCCESS, no_room: false, modified: true }, result)
+    assert_equal "e\u0301".b, dst
+    assert_equal [C::SUCCESS, false], C.encoding_is_normalized(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFD, e_acute)
+    assert_equal [C::SUCCESS, 1], C.encoding_normalized_span(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFD, "a#{e_acute}")
+    assert_equal [C::ERR_UNSUPPORTED_ENCODING, nil], C.encoding_is_normalized(SHIFT_JIS, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, 'a')
+    assert_equal [C::ERR_INVALID_BYTE_SEQUENCE, nil], C.encoding_normalized_span(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, "\xFF".b)
+    # A form out of the forms is an error of the C API, which its functions answer.
+    [-1, C::NORMALIZATION_NFKD + 1].each do |form|
+      assert_equal C::ERR_INVALID_NORMALIZATION_FORM, C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, form, e_acute, 8).first[:error]
+      assert_equal [C::ERR_INVALID_NORMALIZATION_FORM, nil], C.encoding_is_normalized(UTF_8, C::CHARSET_COMPAT, form, e_acute)
+      assert_equal [C::ERR_INVALID_NORMALIZATION_FORM, nil], C.encoding_normalized_span(UTF_8, C::CHARSET_COMPAT, form, e_acute)
+      assert_kind_of Integer, C.encoding_normalize_bound(UTF_8, form, 2)
+    end
+    [-1, (1 << 63) - 1].each do |cap|
+      assert_raises(ArgumentError, cap.to_s) { C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFD, e_acute, cap) }
+    end
+    assert_raises(TypeError) { C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFD, e_acute, nil) }
+    assert_raises(TypeError) { C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, :nfd, e_acute, 8) }
+  end
+
+  def test_grapheme
+    text = "e\u0301a"
+    assert_equal [3, { value: 0 }], C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, C::GRAPHEME_STATE_INIT, text)
+    assert_equal [3, nil], C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, nil, text)
+    assert_equal [0, { value: 0 }], C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, C::GRAPHEME_STATE_INIT, '')
+    # Any value is a state (one out of the states is the one at the start).
+    assert_equal 3, C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, { value: 0xFFFF_FFFF }, text).first
+    assert_raises(ArgumentError) { C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, {}, text) }
+    assert_raises(TypeError) { C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, 0, text) }
+    # A cache of the boundaries is not taken yet.
+    [0, {}, Naraku::Encoding::HeadCache.allocate].each do |cache|
+      assert_raises(TypeError) { C.encoding_grapheme_is_boundary(UTF_8, C::CHARSET_COMPAT, text, 0, cache) }
+      assert_raises(TypeError) { C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, text, 0, cache) }
+      assert_raises(TypeError) { C.encoding_grapheme_prev_boundary(UTF_8, C::CHARSET_COMPAT, text, 0, cache) }
+    end
+  end
+
+  # ---- Errors
+
+  def test_errors
+    assert_equal C::ERROR_CATEGORY_SUCCESS, C.error_category(C::SUCCESS)
+    assert_equal C::ERROR_CATEGORY_PATTERN, C.error_category(C::ERR_INVALID_GROUP_NAME)
+    assert_nil C.error_message(C::SUCCESS)
+    assert_equal 'invalid group name', C.error_message(C::ERR_INVALID_GROUP_NAME)
+    assert_equal 'unknown escape sequence', C.warning_message(C::WARN_UNKNOWN_ESCAPE)
+    # A code that is not one.
+    [-1, 99_999].each do |code|
+      assert_kind_of Integer, C.error_category(code)
+      assert_equal 'BUG: unknown error', C.error_message(code)
+      assert_equal 'BUG: unknown warning', C.warning_message(code)
+    end
+    %i[error_category error_message warning_message].each do |name|
+      assert_raises(TypeError, name) { C.public_send(name, nil) }
+      assert_raises(TypeError, name) { C.public_send(name, :invalid_group_name) }
+      assert_raises(RangeError, name) { C.public_send(name, 1 << 70) }
+    end
+  end
+
+  # ---- The parser
+
+  def test_parser
+    parser = new_parser('(*max_parse_depth=10)(?<a>x)\k<a>\q')
+    assert_equal '(*max_parse_depth=10)(?<a>x)\k<a>\q', C.parser_t(parser)[:pattern_bytes_begin]
+    err, node = C.parser_parse(parser)
+    assert_equal C::SUCCESS, err
+    assert_instance_of C::Node, node
+    assert_equal C::SUCCESS, C.parser_postprocess(parser, node)
+    assert_equal [{ warning: C::WARN_UNKNOWN_ESCAPE, offset: 33, length: 2 }], C.parser_warnings(parser)
+    settings = C.parser_execution_settings(parser)
+    assert_equal C::EXECUTION_SETTING_MAX_PARSE_DEPTH, settings[:written]
+    assert_equal 10, settings[:pattern_limits][:max_parse_depth]
+    fields = C.parser_t(parser)
+    assert_equal 1, fields[:num_capture_groups]
+    assert_equal [{ name: 'a', name_offset: 24, name_length: 1, capture_nums: [1] }], fields[:capture_entries]
+    assert_equal({ 'a' => 0 }, fields[:capture_names_map])
+    assert_equal 10, fields[:limits][:max_parse_depth]
+    tree = C.node_t(node)
+    assert_equal C::NODE_TYPE_CONCAT, tree[:type]
+    assert_equal([C::NODE_TYPE_CAPTURE, C::NODE_TYPE_BACK_REF, C::NODE_TYPE_LITERAL], tree[:children].map { it[:type] })
+    assert_equal [1], tree[:children][1][:resolved_capture_nums]
+    assert_equal CASE_FOLD, tree[:children][1][:case_fold]
+    assert_nil C.parser_free(parser)
+  end
+
+  def test_parser_out_of_its_order
+    parser = Naraku::Parser.allocate
+    # Before `parser_init`.
+    %i[parser_parse parser_warnings parser_execution_settings parser_t parser_free].each do |name|
+      assert_raises(ArgumentError, name) { C.public_send(name, parser) }
+    end
+    assert_equal C::SUCCESS, C.parser_init(UTF_8, '(a)', OPTIONS, parser)
+    assert_raises(ArgumentError) { C.parser_init(UTF_8, '(a)', OPTIONS, parser) }
+    err, node = C.parser_parse(parser)
+    assert_equal C::SUCCESS, err
+    # A parser parses once, and the tree before `parser_postprocess` is a tree.
+    assert_raises(ArgumentError) { C.parser_parse(parser) }
+    assert_equal C::NODE_TYPE_CAPTURE, C.node_t(node)[:type]
+    # A node of another parser.
+    other = new_parser('(b)')
+    assert_raises(ArgumentError) { C.parser_postprocess(other, node) }
+    assert_equal C::SUCCESS, C.parser_postprocess(parser, node)
+    assert_equal C::SUCCESS, C.parser_postprocess(parser, node)
+    # After `parser_free`, the parser and its nodes are not taken.
+    C.parser_free(parser)
+    %i[parser_parse parser_warnings parser_execution_settings parser_t parser_free].each do |name|
+      assert_raises(ArgumentError, name) { C.public_send(name, parser) }
+    end
+    assert_raises(ArgumentError) { C.parser_init(UTF_8, '(a)', OPTIONS, parser) }
+    assert_raises(ArgumentError) { C.node_t(node) }
+    assert_raises(ArgumentError) { C.parser_postprocess(other, node) }
+  end
+
+  def test_parser_error
+    parser = new_parser('a(')
+    err, node = C.parser_parse(parser)
+    refute_equal C::SUCCESS, err
+    assert_nil node
+    assert_equal 1, C.parser_t(parser)[:error_bytes]
+    assert_raises(TypeError) { C.parser_postprocess(parser, node) }
+    # An error of initializing leaves a parser to initialize.
+    parser = Naraku::Parser.allocate
+    assert_equal C::ERR_INVALID_CASE_FOLD, C.parser_init(UTF_8, 'a', OPTIONS.merge(case_fold: { mode: 9, locale: 0 }), parser)
+    assert_raises(ArgumentError) { C.parser_parse(parser) }
+    assert_equal C::SUCCESS, C.parser_init(UTF_8, 'a', OPTIONS, parser)
+  end
+
+  def test_parser_arguments_that_are_not_ones
+    [nil, 'parser', UTF_8, Naraku::Encoding::HeadCache.allocate].each do |object|
+      %i[parser_parse parser_warnings parser_execution_settings parser_t parser_free].each do |name|
+        assert_raises(TypeError, name) { C.public_send(name, object) }
+      end
+      assert_raises(TypeError) { C.parser_init(UTF_8, 'a', OPTIONS, object) }
+      assert_raises(TypeError) { C.node_t(object) }
+      assert_raises(TypeError) { C.parser_postprocess(new_parser, object) }
+    end
+    assert_raises(TypeError) { C.parser_init(UTF_8, nil, OPTIONS, Naraku::Parser.allocate) }
+    assert_raises(TypeError) { C::Node.allocate }
+    [nil, [], OPTIONS.to_a].each { |options| assert_raises(TypeError) { C.parser_init(UTF_8, 'a', options, Naraku::Parser.allocate) } }
+    [
+      {}, OPTIONS.except(:stack_base), OPTIONS.merge(more: 1), OPTIONS.except(:class_sets).merge(class_set: true),
+      OPTIONS.merge(limits: {}), OPTIONS.merge(limits: OPTIONS[:limits].except(:max_nfa_size)), OPTIONS.merge(case_fold: {})
+    ].each do |options|
+      assert_raises(ArgumentError, options.inspect) { C.parser_init(UTF_8, 'a', options, Naraku::Parser.allocate) }
+    end
+    [
+      OPTIONS.merge(limits: nil), OPTIONS.merge(case_fold: [0, 0]), OPTIONS.merge(stack_base: nil),
+      OPTIONS.merge(limits: OPTIONS[:limits].merge(max_parse_depth: nil))
+    ].each do |options|
+      assert_raises(TypeError, options.inspect) { C.parser_init(UTF_8, 'a', options, Naraku::Parser.allocate) }
+    end
+    assert_raises(RangeError) { C.parser_init(UTF_8, 'a', OPTIONS.merge(limits: OPTIONS[:limits].merge(max_parse_depth: 1 << 40)), Naraku::Parser.allocate) }
+    # A flag is by the truth of its value.
+    assert_equal C::SUCCESS, C.parser_init(UTF_8, 'a', OPTIONS.merge(is_ignore_case: 1, class_sets: nil), Naraku::Parser.allocate)
+  end
+
+  # The tree and the fields are made while the objects are collected.
+  def test_parser_under_gc_stress
+    parser = new_parser('(?<a>[a-z\d])\k<a>|(?(<a>)b|c)')
+    _, node = C.parser_parse(parser)
+    C.parser_postprocess(parser, node)
+    GC.stress = true
+    tree = C.node_t(node)
+    fields = C.parser_t(parser)
+    GC.stress = false
+    assert_equal C::NODE_TYPE_ALT, tree[:type]
+    assert_equal 'a', fields[:capture_entries].first[:name]
+  ensure
+    GC.stress = false
+  end
+
+  # The node keeps its parser.
+  def test_node_keeps_its_parser
+    nodes = Array.new(20) do
+      parser = new_parser('(a)\1')
+      C.parser_parse(parser).last
+    end
+    GC.start
+    assert_equal [C::NODE_TYPE_CONCAT], nodes.map { C.node_t(it)[:type] }.uniq
+  end
+
+  # ---- The light parser
+
+  def test_prism_parse_regexp
+    events = []
+    callbacks = {
+      data: :data,
+      warning: ->(*arguments) { events << [:warning, *arguments] },
+      named_capture: ->(*arguments) { events << [:named_capture, *arguments] },
+      error: ->(*arguments) { events << [:error, *arguments] },
+    }
+    pattern = '(?<a>x)\q'.encode(Encoding::Shift_JIS)
+    result = C.prism_parse_regexp(C::PrismEncoding::SHIFT_JIS, pattern, OPTIONS, callbacks)
+    assert_equal({ error: C::SUCCESS, error_offset: 0, error_length: 0, num_capture_groups: 1, has_named_captures: true }, result)
+    assert_equal [[:warning, :data, C::WARN_UNKNOWN_ESCAPE, 7, 2], [:named_capture, :data, 'a'.encode(Encoding::Shift_JIS), 3, 1, [1]]], events
+    assert_equal Encoding::Shift_JIS, events.last[2].encoding
+    events.clear
+    result = C.prism_parse_regexp(C::PrismEncoding::UTF_8, '(?<>x))', OPTIONS, callbacks)
+    refute_equal C::SUCCESS, result[:error]
+    assert_equal %i[error error], events.map(&:first)
+    # Without the callback of the errors, it stops at the first error.
+    assert_equal result.except(:error_offset, :error_length), C.prism_parse_regexp(C::PrismEncoding::UTF_8, '(?<>x))', OPTIONS, NO_CALLBACKS)
+                                                               .except(:error_offset, :error_length)
+  end
+
+  def test_prism_callbacks
+    # An exception of a callback is raised after parsing, and the callbacks after it are not called.
+    calls = 0
+    callbacks = NO_CALLBACKS.merge(warning: ->(*) { raise IndexError, "warning #{calls += 1}" }, named_capture: ->(*) { calls += 1 })
+    error = assert_raises(IndexError) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, '\q\q(?<a>x)', OPTIONS, callbacks) }
+    assert_equal 'warning 1', error.message
+    assert_equal 1, calls
+    assert_equal :thrown, catch(:done) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, '\q', OPTIONS, NO_CALLBACKS.merge(warning: ->(*) { throw :done, :thrown })) }
+    # A callback that changes the pattern does not change what the parser reads.
+    pattern = +'\q(?<name>x)\q'
+    names = []
+    callbacks = NO_CALLBACKS.merge(warning: ->(*) { pattern.replace('x' * 4096) }, named_capture: ->(_, name, *) { names << name })
+    assert_equal 1, C.prism_parse_regexp(C::PrismEncoding::UTF_8, pattern, OPTIONS, callbacks)[:num_capture_groups]
+    assert_equal %w[name], names
+  end
+
+  def test_prism_arguments_that_are_not_ones
+    [nil, 'UTF-8', UTF_8, Encoding::UTF_8].each do |object|
+      assert_raises(TypeError) { C.prism_parse_regexp(object, 'a', OPTIONS, NO_CALLBACKS) }
+    end
+    assert_raises(TypeError) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, nil, OPTIONS, NO_CALLBACKS) }
+    assert_raises(ArgumentError) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, 'a', {}, NO_CALLBACKS) }
+    assert_raises(TypeError) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, 'a', OPTIONS, nil) }
+    assert_raises(ArgumentError) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, 'a', OPTIONS, {}) }
+    assert_raises(ArgumentError) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, 'a', OPTIONS, NO_CALLBACKS.except(:data)) }
+    %i[warning named_capture error].each do |name|
+      assert_raises(TypeError, name) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, 'a', OPTIONS, NO_CALLBACKS.merge(name => 1)) }
+      assert_raises(TypeError, name) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, 'a', OPTIONS, NO_CALLBACKS.merge(name => :call)) }
+    end
+    assert_raises(TypeError) { C::PrismEncoding.allocate }
+  end
+
+  # ---- `Naraku::Internal`, the functions of the internal headers
+
+  def test_internal_lookup_prop_name
+    assert_equal [C::SUCCESS, { kind: C::PROP_NAME_CHAR, char_prop: C.prop_lookup('Lu').last, string_prop: 0 }],
+                 Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_CONSISTENT, false, false, 'Lu')
+    assert_equal [C::ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN, nil], Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_COMPAT, false, false, 'Lu')
+    assert_raises(ArgumentError) { Naraku::Internal.lookup_prop_name(SHIFT_JIS, 2, false, false, 'Lu') }
+    assert_raises(TypeError) { Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_COMPAT, false, false, nil) }
+    assert_raises(TypeError) { Naraku::Internal.lookup_prop_name(nil, C::CHARSET_COMPAT, false, false, 'Lu') }
+  end
+
+  # ---- The number of the arguments
+
+  def test_number_of_arguments
+    C.singleton_methods.each do |name|
+      method = C.method(name)
+      assert_operator method.arity, :>=, 0, name
+      assert_raises(ArgumentError, name) { method.call(*Array.new(method.arity + 1)) }
+    end
+  end
+end

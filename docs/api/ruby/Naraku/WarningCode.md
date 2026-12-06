@@ -2,7 +2,7 @@
 
 # Naraku::WarningCode
 
-A module, defined in `ext/naraku/naraku.c`.
+A module, defined in `lib/naraku/error.rb`.
 
 The codes of the warnings ([`nk_warning_t`](../../c/naraku/error.md#nk_warning_t)) by their names, in
 `Naraku::WarningCode`: the values of `:warning` of `Naraku::Parser#warnings`,
@@ -10,10 +10,10 @@ whose messages `Naraku.warning_message` gives.
 
 ## Constants
 
-### The constants of `DEFINE_WARNING_CODE` (9 constants)
+### The constants `WARN_*` of `Naraku::C` (9 constants)
 
-```c
-INK_WARNING_MESSAGES(DEFINE_WARNING_CODE)
+```ruby
+C.constants.grep(/\AWARN_/).each { const_set(it.to_s.delete_prefix('WARN_'), C.const_get(it)) }
 ```
 
 Defines the warning code `code` in `module`, by its name without `NK_WARN_`
@@ -29,5 +29,5 @@ Defines the warning code `code` in `module`, by its name without `NK_WARN_`
 `UNKNOWN_ESCAPE`,
 `UNKNOWN_IMPLEMENTATION_SETTING`
 
-Defined in `ext/naraku/naraku.c` (`DEFINE_WARNING_CODE`).
+Defined in `lib/naraku/error.rb`, from the constants `WARN_*` of [`Naraku::C`](C.md).
 

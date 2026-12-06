@@ -8,10 +8,18 @@ and in Ruby (`lib/`) (`rake doc`, `rakelib/generators/ruby_api_doc.rb`).
 The public constants and methods only: not the methods whose names begin
 with `_`, the private ones, and the ones with `:nodoc:`.
 
+[`Naraku::C`](Naraku/C.md) is the C API as it is, function by function, defined in C. The other
+modules and classes are the API of the extension for its users, defined in
+Ruby by the functions of `Naraku::C`.
+
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 6 | 3 | 0 | 0 |
-| [Naraku::CaseFold](Naraku/CaseFold.md) | 3 | 1 | 3 | 2 |
+| [Naraku::C](Naraku/C.md) | 285 | 59 | 0 | 0 |
+| [Naraku::C::Node](Naraku/C/Node.md) | 0 | 0 | 0 | 0 |
+| [Naraku::C::PrismEncoding](Naraku/C/PrismEncoding.md) | 90 | 0 | 0 | 0 |
+| [Naraku::C::PropCache](Naraku/C/PropCache.md) | 0 | 0 | 0 | 0 |
+| [Naraku::CaseFold](Naraku/CaseFold.md) | 3 | 1 | 3 | 0 |
 | [Naraku::Encoding](Naraku/Encoding.md) | 120 | 4 | 47 | 0 |
 | [Naraku::Encoding::HeadCache](Naraku/Encoding/HeadCache.md) | 0 | 1 | 1 | 0 |
 | [Naraku::Error](Naraku/Error.md) | 0 | 0 | 1 | 0 |
@@ -22,7 +30,6 @@ with `_`, the private ones, and the ones with `:nodoc:`.
 
 ## Without a description
 
-- [Naraku::CaseFold](Naraku/CaseFold.md): `#locale`, `#mode`
 
 ## Writing the descriptions
 
@@ -32,12 +39,17 @@ reads, so that the tools of RDoc read the same comments:
 - In Ruby (`lib/`): the comment just before a `def`, an `attr_reader`
   (for all its names), a constant, a `class` or a `module`, with no
   empty line between them.
+- A member of a `Data.define` or of a `Struct.new` (an attribute that
+  no `attr_reader` defines) is described in the `class` of it, by a
+  comment of its own that begins with the lines `##` and
+  `:attr_reader: NAME` (`:attr_accessor: NAME` for a member of a
+  `Struct`), with an empty line after the comment.
 - In C (`ext/naraku/`): the `/* ... */` comment just before the function
-  of a method (the one given to `rb_define_method`), before an
-  `rb_define_const`, and before the `rb_define_class_under` or the
-  `rb_define_module_under` of a class or a module. A `//` comment is
-  not a description. In the comment of a constant, RDoc reads the first
-  line up to a `:` as its value.
+  of a method (the one given to `rb_define_method` or to
+  `rb_define_module_function`), before an `rb_define_const`, and before
+  the `rb_define_class_under` or the `rb_define_module_under` of a class
+  or a module. A `//` comment is not a description. In the comment of a
+  constant, RDoc reads the first line up to a `:` as its value.
 - The signature of a method in C is made of the names of the parameters
   of its function. To write another one (the result, the optional
   arguments), begin the comment with `call-seq:` and the indented
@@ -49,6 +61,12 @@ reads, so that the tools of RDoc read the same comments:
   `++` of a comment are not written.
 - The constants that a function or a macro of the extension defines for
   its calls are described together, by the `/* ... */` comment before
-  it (RDoc does not read these constants).
+  it (RDoc does not read these constants). A call with a `/* ... */`
+  comment just before it begins a group of its own, described by that
+  comment: the constants of the calls from it to the next such call.
+- The constants that a module takes from another one, by
+  `MODULE.constants.grep(/\APREFIX/).each { const_set(...) }` (by their
+  names without the prefix), are described together, by the comment
+  before it (RDoc does not read these constants).
 - A name of the C API in backticks (as `` `nk_encoding_fold` ``) becomes
   a link to its documentation.
