@@ -14,7 +14,7 @@
 #
 # Usage: ruby tools/gen_unfold_limit.rb UNICODE_VERSION GENERATED_CHARSET_HEADER...
 
-require_relative 'unicode/case_map'
+require_relative 'lib/unicode/case_map'
 
 # The largest number of items of a folded sequence, given the codes that fold
 # to each sequence.

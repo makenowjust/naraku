@@ -5,8 +5,8 @@
 #include "generated/case_info_unicode.gen.h"
 
 // The encodings are defined each in a source of its own
-// (src/encoding/generated/encoding_*.gen.c, from tools/encodings.rb), so that
-// a static link takes only the encodings it refers to.
+// (src/encoding/generated/encoding_*.gen.c, from tools/lib/encodings.rb), so
+// that a static link takes only the encodings it refers to.
 
 // ============================================================================
 //

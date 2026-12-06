@@ -30,8 +30,8 @@
 
 require 'optparse'
 
-require_relative 'unicode/char_names'
-require_relative 'unicode/name_hash'
+require_relative 'lib/unicode/char_names'
+require_relative 'lib/unicode/name_hash'
 
 RECORD_BLOCK = 32
 WORD_BLOCK = 16

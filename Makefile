@@ -58,7 +58,7 @@ build/$(1)/%.o: src/%.c Makefile $(HEADERS) $(GENERATED_HEADERS)
 	$$(Q) $$(MAKEDIRS) $$(@D)
 	$$(Q) $$(CC) $$(DEBUG_FLAGS) $$(CPPFLAGS) $$(CFLAGS) -c -o $$@ $$<
 
-build/libnaraku-$(1).a: $(patsubst src/%.c,build/$(1)/%.o,$(2)) tools/prism_encodings.rb
+build/libnaraku-$(1).a: $(patsubst src/%.c,build/$(1)/%.o,$(2)) tools/prism_encodings.rb tools/lib/prism_encodings.rb
 	$$(ECHO) "building $$@ with $$(AR)"
 	$$(Q) $$(RMALL) $$@
 	$$(Q) $$(AR) $$(ARFLAGS) $$@ $(patsubst src/%.c,build/$(1)/%.o,$(2))
@@ -256,7 +256,7 @@ $(TEST_C_DIR)/test/%.o: test/c/%.c Makefile $(HEADERS) $(TEST_C_HEADERS)
 	$(Q) $(CC) $(CPPFLAGS) $(CFLAGS) $(TEST_C_FLAGS) -c -o $@ $<
 
 # `rake test:c` makes the prerequisites of test-c, and runs the runner itself,
-# under the watchdog of the memory of the tests (tools/memory_watchdog.rb).
+# under the watchdog of the memory of the tests (rakelib/memory_watchdog.rb).
 .PHONY: test-c
 test-c: $(TEST_C_DIR)/naraku_test check-public-headers
 	$(TEST_C_DIR)/naraku_test $(TEST_C_ARGS)

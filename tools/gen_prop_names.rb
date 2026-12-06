@@ -2,9 +2,9 @@
 
 require 'optparse'
 
-require_relative 'unicode/char_prop_catalog'
-require_relative 'unicode/name_hash'
-require_relative 'unicode/string_props'
+require_relative 'lib/unicode/char_prop_catalog'
+require_relative 'lib/unicode/name_hash'
+require_relative 'lib/unicode/string_props'
 
 # The numbers of the properties of strings begin here, apart from the
 # numbers of the properties of characters (0 to NK_MAX_CHAR_PROP), so that a

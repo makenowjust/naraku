@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 # Simplified Chinese: GB2312 (EUC-CN), GB12345, GBK (CP936), GB18030.
-# The charsets, quirks and alignments of this family (see tools/compat_rules.rb
-# for define_charset, quirk, quirk_charsets and alignment).
+# The charsets, quirks and alignments of this family (see
+# tools/lib/compat_rules.rb for define_charset, quirk, quirk_charsets and
+# alignment).
 #
 # - GB2312 and GB12345 are replicas of EUC-KR in Ruby (enc/gb2312.c). Their
 #   compat charsets are the CJK quirk on the EUC-KR structure (as Onigmo's

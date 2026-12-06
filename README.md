@@ -28,8 +28,8 @@ prism. The headers of `include/naraku/internal/` are not a part of the API.
 
 A host that builds the encodings apart (e.g. each in a library loaded on
 demand) takes the sources from `sources.mk`, a fragment of a Makefile generated
-from `tools/encodings.rb`: the common sources of the encodings, the sources of
-each encoding besides them, and the sources of the parser and of the API for
+from `tools/lib/encodings.rb`: the common sources of the encodings, the sources
+of each encoding besides them, and the sources of the parser and of the API for
 prism. When they go into several shared libraries, the host defines
 `NARAKU_SHARED_DATA` (`include/naraku/internal/charset.h`) so that the charsets
 are visible between them. Where the address of the data of another library is
@@ -79,7 +79,7 @@ bundle exec rake test         # test:c, test:ruby and test:kagura
 `TESTOPTS` is passed to the runner of the tests, and `JOBS` is the number of the processes.
 
 The processes of the tests (and of `rake verify:fuzz:replay`) run under a
-watchdog of their memory (`tools/memory_watchdog.rb`): when a process takes
+watchdog of their memory (`rakelib/memory_watchdog.rb`): when a process takes
 more than `MEMORY_LIMIT` (by default `8G`; also `500M`, or a number in MB),
 the watchdog kills the tests, and the task fails with the test that the
 process was running. The memory of a process counts what the system has

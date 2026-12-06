@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 require_relative '../test_helper'
-require_relative '../../tools/compat_rules'
+require_relative '../../tools/lib/compat_rules'
 
 # Tests of the case mapping of the compat charsets against the fixed tables
-# made by their specification (`tools/compat_rules.rb`; not compared with
+# made by their specification (`tools/lib/compat_rules.rb`; not compared with
 # Ruby's behavior). The expected values written by hand are in
 # test/cases/case_map.txt, and the invariants in test/c/case_map_invariants.c
 # and test/c/charset_invariants.c (`rake test:c`).

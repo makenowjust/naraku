@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
 require_relative '../test_helper'
-require_relative '../../tools/compat_rules'
+require_relative '../../tools/lib/compat_rules'
 
 # Tests of the data of the Simplified Chinese encodings (GB2312, GB12345, GBK,
-# GB18030) made by their specification (`tools/compat/simplified_chinese.rb`).
-# The expected values of the charsets are in test/cases/simplified_chinese.txt
-# (`rake test:c`).
+# GB18030) made by their specification
+# (`tools/lib/compat/simplified_chinese.rb`). The expected values of the
+# charsets are in test/cases/simplified_chinese.txt (`rake test:c`).
 class SimplifiedChineseTest < Minitest::Test
   # GBK (CP936.TXT, as Ruby's GBK converter) is a separate charset from
   # GB18030: every code mapped by GBK has the same character in GB18030, which

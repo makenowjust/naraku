@@ -1,7 +1,7 @@
 # Mapping tables
 
 The mapping tables of coded character sets that the compat charsets use as
-correct data (`tools/compat_rules.rb`). They are taken from their original
+correct data (`tools/lib/compat_rules.rb`). They are taken from their original
 sources outside Ruby, so that Naraku does not depend on Ruby's data.
 
 | File | Source | Retrieved | SHA-256 |
@@ -16,20 +16,20 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 | `KSX1001.TXT` | https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/KSC/KSX1001.TXT | 2026-11-26T03:58Z | `d8d2a35206ac0ea2865f5d801c9d6717f735bf46f263a658a64a960abe59e371` |
 | `CP949.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP949.TXT | 2026-11-26T03:58Z | `f57e6fef9d1ed44f445e319a8e1b879ce6b6064520ab571c341e47b892e32abc` |
 | `GB2312.TXT` | https://web.archive.org/web/20030822130421id_/http://www.unicode.org:80/Public/MAPPINGS/OBSOLETE/EASTASIA/GB/GB2312.TXT (removed from unicode.org) | 2026-11-26T03:58Z | `52335c54396c41d3e04856cb6018bd600469f210556233aa9895b1f396b257ed` |
-| `GB12345.TXT` (downloaded into `data/mappings/`) | https://web.archive.org/web/20020313064201id_/http://www.unicode.org:80/Public/MAPPINGS/OBSOLETE/EASTASIA/GB/GB12345.TXT (removed from unicode.org) | 2026-11-26T03:58Z | `8631e79686e088d9c1defe68b08ec7f40f4bc725c20335db6b7714e4c0e014fa` |
+| `GB12345.TXT` (downloaded into `data/mappings/downloaded/`) | https://web.archive.org/web/20020313064201id_/http://www.unicode.org:80/Public/MAPPINGS/OBSOLETE/EASTASIA/GB/GB12345.TXT (removed from unicode.org) | 2026-11-26T03:58Z | `8631e79686e088d9c1defe68b08ec7f40f4bc725c20335db6b7714e4c0e014fa` |
 | `CP936.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP936.TXT | 2026-11-26T03:58Z | `b86f601c575e9ab457380b6f7abef03c75499cc6075bdc8b4b27f3f2de74bf6a` |
 | `index-gb18030.txt` | https://encoding.spec.whatwg.org/index-gb18030.txt | 2026-11-26T04:04Z | `746b3c55f1a8ec4b90b451f384437a17fd37cd51cd668456a28071a758d10784` |
 | `index-gb18030-ranges.txt` | https://encoding.spec.whatwg.org/index-gb18030-ranges.txt | 2026-11-26T04:04Z | `874c6b6f6f74cf7d427ad228d5b41ddd9354fffd92a2259bf429f86e6baa7a1e` |
 | `BIG5.TXT` | https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/OTHER/BIG5.TXT | 2026-11-26T03:58Z | `d1b60c58a1d327918f1616a620162c60ad2079a229ee42a73488f186e11f3aac` |
 | `CP950.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP950.TXT | 2026-11-26T03:58Z | `ed403857b05e07ecd5667c7eff6b25898cb1fefe2d06cfe718d82d631e6058b6` |
 | `index-big5.txt` | https://encoding.spec.whatwg.org/index-big5.txt | 2026-11-26T04:04Z | `08e24270c8e95d998c994c03f907e972480dc01f58743e078654cc466203c8ff` |
-| `uao250-b2u.txt` (downloaded into `data/mappings/`) | https://moztw.org/docs/big5/table/uao250-b2u.txt (Big5-UAO 2.50) | 2026-11-26T04:04Z | `73e6457e39ca6d09efeaa32a7ad760d02f6fb35acd9ea0b2102114d584c37995` |
-| `eucjp-ms/eucJP-0201A.txt` (downloaded into `data/mappings/`) | https://web.archive.org/web/19981201034114id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0201A.txt | 2026-11-26T03:22Z | `d39d1d4967278af9a53268f68621399a1744783ef4e47bb58cc0e73977cc7b57` |
-| `eucjp-ms/eucJP-0208M.txt` (downloaded into `data/mappings/`) | https://web.archive.org/web/20000915202321id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0208M.txt | 2026-11-26T03:21Z | `e352ceb40f26dc812f41bfdc657a1e4ff3e51a25c7bf85351c8a3712e35e6d71` |
-| `eucjp-ms/eucJP-0212M.txt` (downloaded into `data/mappings/`) | https://web.archive.org/web/20000915202338id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0212M.txt | 2026-11-26T03:21Z | `9d10055a9c74038365053067093eeef3e698d01b7a2a4b03f5525e4aeb3df6bb` |
-| `eucjp-ms/eucJP-13th.txt` (downloaded into `data/mappings/`) | https://web.archive.org/web/19981205194352id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-13th.txt | 2026-11-26T03:21Z | `d95b9841f5f295ba7001bbb89d36b7d5a3f0a8ae94704ca8d2f1f65d3c5c70e4` |
-| `eucjp-ms/eucJP-udc.txt` (downloaded into `data/mappings/`) | https://web.archive.org/web/19981205012155id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-udc.txt | 2026-11-26T03:21Z | `ee4de99424de328e648e292eefbcaaed077a7906b3a02e25635c9cc2b6e2b482` |
-| `eucjp-ms/eucJP-ibmext.txt` (downloaded into `data/mappings/`) | https://web.archive.org/web/19981201230401id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-ibmext.txt | 2026-11-26T03:21Z | `a553946b869c71a833d8c1ad55d992a8e9f1b2e1e3a75765ae0b63b7e63f3583` |
+| `uao250-b2u.txt` (downloaded into `data/mappings/downloaded/`) | https://moztw.org/docs/big5/table/uao250-b2u.txt (Big5-UAO 2.50) | 2026-11-26T04:04Z | `73e6457e39ca6d09efeaa32a7ad760d02f6fb35acd9ea0b2102114d584c37995` |
+| `eucjp-ms/eucJP-0201A.txt` (downloaded into `data/mappings/downloaded/`) | https://web.archive.org/web/19981201034114id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0201A.txt | 2026-11-26T03:22Z | `d39d1d4967278af9a53268f68621399a1744783ef4e47bb58cc0e73977cc7b57` |
+| `eucjp-ms/eucJP-0208M.txt` (downloaded into `data/mappings/downloaded/`) | https://web.archive.org/web/20000915202321id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0208M.txt | 2026-11-26T03:21Z | `e352ceb40f26dc812f41bfdc657a1e4ff3e51a25c7bf85351c8a3712e35e6d71` |
+| `eucjp-ms/eucJP-0212M.txt` (downloaded into `data/mappings/downloaded/`) | https://web.archive.org/web/20000915202338id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-0212M.txt | 2026-11-26T03:21Z | `9d10055a9c74038365053067093eeef3e698d01b7a2a4b03f5525e4aeb3df6bb` |
+| `eucjp-ms/eucJP-13th.txt` (downloaded into `data/mappings/downloaded/`) | https://web.archive.org/web/19981205194352id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-13th.txt | 2026-11-26T03:21Z | `d95b9841f5f295ba7001bbb89d36b7d5a3f0a8ae94704ca8d2f1f65d3c5c70e4` |
+| `eucjp-ms/eucJP-udc.txt` (downloaded into `data/mappings/downloaded/`) | https://web.archive.org/web/19981205012155id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-udc.txt | 2026-11-26T03:21Z | `ee4de99424de328e648e292eefbcaaed077a7906b3a02e25635c9cc2b6e2b482` |
+| `eucjp-ms/eucJP-ibmext.txt` (downloaded into `data/mappings/downloaded/`) | https://web.archive.org/web/19981201230401id_/http://www.opengroup.or.jp:80/jvc/cde/eucJP-ibmext.txt | 2026-11-26T03:21Z | `a553946b869c71a833d8c1ad55d992a8e9f1b2e1e3a75765ae0b63b7e63f3583` |
 <!-- Single-byte -->
 | `single_byte/8859-2.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-2.TXT | 2026-11-26T04:57Z | `020946e114335b17e7d29fe8a8449786cffed714cf409b11d0b3a375197188d1` |
 | `single_byte/8859-3.TXT` | https://www.unicode.org/Public/MAPPINGS/ISO8859/8859-3.TXT | 2026-11-26T04:57Z | `23b2d7815946cb1232c71a1543033afc396c750ffa19a3771662cf23e6194552` |
@@ -84,7 +84,7 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 | `single_byte/APPLE-UKRAINE.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/UKRAINE.TXT | 2026-11-26T04:57Z | `5a121b8f45b0a32db3df63c79deba201cd22b2f7624f240c8e4ea1e45910bb04` |
 | `single_byte/ibm-720_P100-1997.ucm` | https://raw.githubusercontent.com/unicode-org/icu/main/icu4c/source/data/mappings/ibm-720_P100-1997.ucm | 2026-11-26T04:58Z | `a9baf26bb6e3d8e02f5a3b32aca9682a4bc7126cbce853c3818ba01a7bb40d3d` |
 <!-- Simplified Chinese -->
-| `gb18030-mapping-change-recommendations.txt` (not kept: its 18 mappings are `GB18030_2022_CHANGES` of `tools/compat/simplified_chinese.rb`) | The attachment of https://www.unicode.org/L2/L2023/23003r-gb18030-recommendations.pdf (L2/23-003R, "Industry Recommendations for GB 18030 Testing & Certification", UTC, 2023-01-17; the PDF has SHA-256 `6dac3b5490be9a053c76c6cf9093eaef8da3bc37be7e48cfe64628b9d5191d8c`), extracted with `pdfdetach` | 2026-11-26T04:56Z | `771ea1b77a40a255b5eebde2890ea6c3873090b980659f596f463bdb2c318156` |
+| `gb18030-mapping-change-recommendations.txt` (not kept: its 18 mappings are `GB18030_2022_CHANGES` of `tools/lib/compat/simplified_chinese.rb`) | The attachment of https://www.unicode.org/L2/L2023/23003r-gb18030-recommendations.pdf (L2/23-003R, "Industry Recommendations for GB 18030 Testing & Certification", UTC, 2023-01-17; the PDF has SHA-256 `6dac3b5490be9a053c76c6cf9093eaef8da3bc37be7e48cfe64628b9d5191d8c`), extracted with `pdfdetach` | 2026-11-26T04:56Z | `771ea1b77a40a255b5eebde2890ea6c3873090b980659f596f463bdb2c318156` |
 <!-- Traditional Chinese -->
 | `hkscs/HKSCS2016.json` | https://www.digitalpolicy.gov.hk/open_data/ccli/HKSCS2016.json (the HKSCS-2016 open data of the Hong Kong government: https://data.gov.hk/en-data/dataset/hk-ogcio-ogcio_hp-hong-kong-supplementary-character-set-related-information) | 2026-11-26T05:00Z | `a28a3b74e469726c7df2174346e9a3992760f5842c02ac07b834529bc5b931e5` |
 | `cns11643/CNS2UNICODE_Unicode_BMP.txt` | `Unicode/CNS2UNICODE_Unicode BMP.txt` of https://data.cns11643.gov.tw/opendata/MapingTables.zip (the CNS 11643 full character set open data, data.gov.tw dataset 5961; version 20261028) | 2026-11-26T05:02Z | `9f0d89dc002f0848e4ab88704b4940c5b74d9321eb4ccf1a1283d440cf73b782` |
@@ -96,13 +96,14 @@ sources outside Ruby, so that Naraku does not depend on Ruby's data.
 | `JAPANESE.TXT` | https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/JAPANESE.TXT (Mac OS Japanese, version c02 2005-04-05) | 2026-11-26T03:27Z | `a0443474f88dd56c8de52189b8c07c9098b77a396607afe46ed05ff1e8356af4` |
 | `rfc1456.txt` | https://www.rfc-editor.org/rfc/rfc1456.txt (RFC 1456, VISCII; "Distribution of this memo is unlimited") | 2026-11-26T06:08Z | `4bd921e49d84cf4e265ae8eb201f87fbe9ea596943464605b3010b634bf6f87d` |
 
-The tables marked "downloaded into `data/mappings/`" are not in the repository:
-the terms of `GB12345.TXT` exclude redistributing it, and the sources of
-`eucjp-ms/` and `uao250-b2u.txt` state no terms. `tools/download_mappings.rb`
-downloads them from the URLs above into `data/mappings/` (not in the
-repository, as `data/unicode/`) and checks their SHA-256; `rake generate`,
-`rake lint` and `rake test:ruby` run it first when a table is missing
-(`rake data:mappings`). The tables generated from them are in the repository.
+The tables marked "downloaded into `data/mappings/downloaded/`" are not in the
+repository: the terms of `GB12345.TXT` exclude redistributing it, and the
+sources of `eucjp-ms/` and `uao250-b2u.txt` state no terms.
+`tools/download_mappings.rb` downloads them from the URLs above into
+`data/mappings/downloaded/` (not in the repository, as `data/unicode/`) and
+checks their SHA-256; `rake generate`, `rake lint` and `rake test:ruby` run it
+first when a table is missing (`rake data:mappings`). The tables generated
+from them are in the repository.
 
 The copyright notices and the terms of these files, and of the files generated
 from them, are in `COPYRIGHT` at the top of the repository. The files of the
@@ -141,7 +142,7 @@ The names of the original tables do not match the names of Ruby's encodings
 | ISO-8859-1 | `iso_8859_1` | `8859-1.TXT` |
 | Windows-31J | `windows_31j` | `CP932.TXT` (its lines without a mapping, such as the lead bytes, are not entries), and the user-defined area 0xF040..0xF9FC mapped to U+E000..U+E757 in order (windows-31j-user-defined-area-to-private-use, as Ruby's converter and Microsoft's) |
 | EUC-JP | `euc_jp` | ASCII for 0x00..0x7F, the katakana part of `JIS0201.TXT` after 0x8E (SS2), `JIS0208.TXT` (its second column is the JIS code; the EUC code is it with 0x8080) for the double-byte characters, and `JIS0212.TXT` after 0x8F (SS3) for the triple-byte ones, with the alignments euc-jp-* |
-| SJIS-DoCoMo, SJIS-KDDI, SJIS-SoftBank | (consistent only) | the ones of Windows-31J, with the emoji of `EmojiSources.txt` of the UCD (`data/unicode/<version>/ucd/`, downloaded by `tools/download_ucd.rb`), and the rules sjis-softbank-* (`tools/compat/japanese_carriers.rb`) |
+| SJIS-DoCoMo, SJIS-KDDI, SJIS-SoftBank | (consistent only) | the ones of Windows-31J, with the emoji of `EmojiSources.txt` of the UCD (`data/unicode/<version>/ucd/`, downloaded by `tools/download_ucd.rb`), and the rules sjis-softbank-* (`tools/lib/compat/japanese_carriers.rb`) |
 | UTF8-MAC | `unicode` (the same as UTF-8) | none (Ruby's converters differ from UTF-8's by NFD and NFC only) |
 | UTF8-DoCoMo, UTF8-KDDI, UTF8-SoftBank | `unicode` (the consistent charsets are `utf8_docomo`, `utf8_kddi`, `utf8_softbank`) | the code points as themselves, but the private use characters of the carrier's emoji, mapped as their Shift_JIS codes in SJIS-DoCoMo and so on (`EmojiSources.txt`), by the carriers' lists of their emoji (utf8-docomo-emoji-private-use, utf8-kddi-emoji-private-use, utf8-softbank-emoji-private-use: below) |
 | eucJP-ms | (consistent only) | ASCII for 0x00..0x7F, and the tables of eucJP-ms in the appendix: `eucJP-0201A.txt`, `eucJP-0208M.txt`, `eucJP-0212M.txt`, `eucJP-13th.txt`, `eucJP-udc.txt` and `eucJP-ibmext.txt` |
@@ -188,8 +189,8 @@ The names of the original tables do not match the names of Ruby's encodings
   are valid characters without a Unicode mapping.
 
 Where the original tables and Ruby's converters disagree, Naraku follows Ruby's
-converter by the alignments in `tools/compat_rules.rb` (`CONVERTER_ALIGNMENTS`),
-each with its source in Ruby's conversion tables:
+converter by the alignments in `tools/lib/compat_rules.rb`
+(`CONVERTER_ALIGNMENTS`), each with its source in Ruby's conversion tables:
 
 | Id | Code | Original table | Ruby's converter |
 |---|---|---|---|
@@ -252,7 +253,7 @@ added in Unicode 4.1 for it: `NamesList.txt` of the UCD annotates it as
 "postal code mark" (https://www.unicode.org/Public/17.0.0/ucd/NamesList.txt),
 and `DerivedAge.txt` gives 4.1. No table of the sources has it (the WHATWG
 `index-euc-kr.txt` of 2024-09-18 neither), so it is one rule in
-`tools/compat/korean.rb`, for EUC-KR only (CP949 follows Microsoft's table).
+`tools/lib/compat/korean.rb`, for EUC-KR only (CP949 follows Microsoft's table).
 
 <!-- Single-byte -->
 The files of `single_byte/` come from unicode.org (`MAPPINGS/ISO8859`,
@@ -265,7 +266,7 @@ are ASCII in every charset. Ruby's converters do not have Apple's corporate use
 characters (the Apple logo U+F8FF at 0xF0 of macRoman, macIceland, macRomania
 and macTurkish and at 0xD8 of macCroatian, and U+F8A0 at 0xF5 of
 macTurkish): they are characters of the tables that Ruby's converter lacks
-(`NOT_IN_RUBY_CONVERTER` of `tools/compat_rules.rb`).
+(`NOT_IN_RUBY_CONVERTER` of `tools/lib/compat_rules.rb`).
 
 ## The slots of Emacs-Mule
 
@@ -282,8 +283,8 @@ same in 31.1): the `:emacs-mule-id` of each charset in
 E0..EF after 9B, F0..F4 after 9C and F5..FE after 9D, and reads a private id
 of one dimension (A0..EF) after 9A or 9B, and of two dimensions (F0..FE) after
 9C or 9D (as `src/encoding/scheme/next.c` reads them); each leading code of an id
-is a slot of its own (`tools/compat/special.rb`). Emacs's files are under the
-GPL and are not used as data: only the ids and the code-spaces of its
+is a slot of its own (`tools/lib/compat/special.rb`). Emacs's files are under
+the GPL and are not used as data: only the ids and the code-spaces of its
 character sets are taken from them. The files and their SHA-256:
 `https://raw.githubusercontent.com/emacs-mirror/emacs/emacs-30.2/lisp/international/mule-conf.el`
 (`cba998ca0de3ca70e560d45cdd7e85bb7258d72d369574883e0f7a9e9f8ede54`) and
@@ -291,7 +292,7 @@ character sets are taken from them. The files and their SHA-256:
 retrieved 2026-11-26T04:57Z. Only the character sets with a public source
 besides Emacs are connected.
 
-Connected (`tools/compat/special.rb`):
+Connected (`tools/lib/compat/special.rb`):
 
 | Slot | Emacs's charset (id) | Charset component |
 |---|---|---|
@@ -358,7 +359,7 @@ UTF8-DoCoMo, UTF8-KDDI and UTF8-SoftBank put each emoji at the private use
 character that the carrier's list of its emoji gives with its Shift_JIS code.
 `EmojiSources.txt` gives the characters by the Shift_JIS codes, so the
 consistent charsets map the private use characters through these lists
-(`tools/compat/japanese_carriers.rb`). The documents are not copied here:
+(`tools/lib/compat/japanese_carriers.rb`). The documents are not copied here:
 
 - utf8-docomo-emoji-private-use: DoCoMo's lists ("基本絵文字一覧" and
   "拡張絵文字一覧": the columns "S-JIS" and "Unicode"), whose 252 emoji are

@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 # Korean: EUC-KR (and its alias eucKR), CP949.
-# The charsets, quirks and alignments of this family (see tools/compat_rules.rb
-# for define_charset, quirk, quirk_charsets and alignment).
+# The charsets, quirks and alignments of this family (see
+# tools/lib/compat_rules.rb for define_charset, quirk, quirk_charsets and
+# alignment).
 #
 # Both compat charsets get cjk-multibyte-word-graph-print-only and
-# punct-property-is-posix-punct through CJK_CHARSETS (tools/compat/cjk_common.rb).
+# punct-property-is-posix-punct through CJK_CHARSETS
+# (tools/lib/compat/cjk_common.rb).
 module CompatRules
   # The bytes of a double-byte character of EUC-KR (both bytes).
   EUC_KR_BYTES = (0xA1..0xFE).to_a.freeze

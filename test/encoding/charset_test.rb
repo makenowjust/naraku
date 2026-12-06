@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 require_relative '../test_helper'
-require_relative '../../tools/compat_rules'
+require_relative '../../tools/lib/compat_rules'
 
 # Tests of the compat charsets (`include/naraku/encoding.h`) against their
 # specification: the correct data (the UCD and the original mapping tables)
-# with the quirk rules (`tools/compat_rules.rb`). Every quirk must have an
+# with the quirk rules (`tools/lib/compat_rules.rb`). Every quirk must have an
 # effect, and the charsets in C must be what the rules make. Nothing is
 # compared with Ruby. The expected values written by hand are in
 # test/cases/charset.txt, and the invariants in test/c/charset_invariants.c
