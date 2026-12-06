@@ -306,6 +306,7 @@ module Naraku
     end
 
     # The names of the encodings, by the names of their constants.
+    # rubocop:disable Naming/VariableNumber
     NAMES = {
       ASCII_8BIT: 'ASCII-8BIT',
       US_ASCII: 'US-ASCII',
@@ -411,6 +412,7 @@ module Naraku
       MAC_UKRAINE: 'macUkraine',
       GB1988: 'GB1988',
     }.freeze
+    # rubocop:enable Naming/VariableNumber
     private_constant :NAMES
 
     # The name of the encoding (e.g., `"UTF-8"`).
@@ -427,8 +429,11 @@ module Naraku
       @name = name
       @c_scheme = C.encoding_t(c_encoding)[:scheme]
       @scheme_info = SCHEME_INFOS.fetch(@c_scheme)
-      freeze
     end
+
+    # An encoding does not change, and the encodings are the constants: no
+    # other one is made.
+    def self.new(c_encoding, name) = super.freeze
     private_class_method :new
 
     # The encodings of Naraku (`nk_encoding_NAME`): the constant of the name

@@ -25,6 +25,11 @@ Layout/FirstHashElementIndentation:
 Layout/LineLength:
   Max: 160
 
+# The class of a `Data.define` may have only the comments of its members
+# (docs/api/ruby/README.md).
+Lint/EmptyClass:
+  AllowComments: true
+
 Metrics/AbcSize:
   Max: 220
   Exclude:

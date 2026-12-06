@@ -385,9 +385,7 @@ module Naraku
       execution_settings = Parsing.execution_settings(C.parser_execution_settings(parser))
       fields = C.parser_t(parser)
       limits = PatternLimits.from_ext(fields[:limits])
-      unless err == C::SUCCESS
-        raise ParseError.new(err, *Parsing.error_place(fields), pattern:, enc:, warnings:, execution_settings:, limits:)
-      end
+      raise ParseError.new(err, *Parsing.error_place(fields), pattern:, enc:, warnings:, execution_settings:, limits:) unless err == C::SUCCESS
 
       ParseResult.new(
         tree: node && Parsing.tree(C.node_t(node)), warnings:, num_capture_groups: fields[:num_capture_groups],
@@ -433,9 +431,8 @@ module Naraku
       error: recovers_errors ? ->(_, code, offset, length) { errors << ParseError.new(code, offset, length, pattern:, enc:) } : nil,
     }
     result = C.prism_parse_regexp(prism_enc, pattern, options, callbacks)
-    unless result[:error] == C::SUCCESS
-      raise ParseError.new(result[:error], result[:error_offset], result[:error_length], pattern:, enc:, warnings:, errors:)
-    end
+    error = [result[:error], result[:error_offset], result[:error_length]]
+    raise ParseError.new(*error, pattern:, enc:, warnings:, errors:) unless result[:error] == C::SUCCESS
 
     LightParseResult.new(
       warnings:, num_capture_groups: result[:num_capture_groups], has_named_captures: result[:has_named_captures],
