@@ -73,7 +73,7 @@ module Naraku
       settings = program_settings(@result.execution_settings)
       if @implementation == :c
         options = c_options(Program.settings_of(settings))
-        return Program.new(@enc) { Internal.program_of(@result.c_root, @enc, options, it) }
+        return Program.new(@enc) { Internal.program_of(@result.c_root, @enc.c_encoding, options, it) }
       end
 
       lowered = Pipeline.compile(Tree.of(@result.tree).first, @enc, @result.num_capture_groups, pipeline_settings)
@@ -86,7 +86,7 @@ module Naraku
     # of the tree of the result (as `compile` compiles it), without the checks
     # of the execution settings (for the tests).
     def lower # :nodoc:
-      return Program.args_of(Internal.lower(@result.c_root, @enc, c_options({}))) if @implementation == :c
+      return Program.args_of(Internal.lower(@result.c_root, @enc.c_encoding, c_options({}))) if @implementation == :c
 
       settings = pipeline_settings(checks: false)
       program_args(Pipeline.compile(Tree.of(@result.tree).first, @enc, @result.num_capture_groups, settings))

@@ -102,7 +102,7 @@ module Naraku
       else
         *parts, settings = args
         desc = Program.desc_of(*parts).merge(Program.settings_of(settings))
-        err = Internal.program_new(enc, desc, @program)
+        err = Internal.program_new(enc.c_encoding, desc, @program)
         raise Error.from_code(err) unless err == C::SUCCESS
       end
       @encoding = enc

@@ -459,6 +459,10 @@ module Naraku
     CHAR_PROP_XDIGIT = C::CHAR_PROP_XDIGIT # :nodoc:
     CHAR_PROP_XPOSIXPUNCT = C::CHAR_PROP_XPOSIXPUNCT # :nodoc:
 
+    # The most codes that a code folds to (`Naraku::C::MAX_FOLD_LEN`), for
+    # the compiler.
+    MAX_FOLD_LEN = C::MAX_FOLD_LEN # :nodoc:
+
     # The encodings for prism (`Naraku::C::PrismEncoding`) by the encodings of
     # the same names.
     PRISM_ENCODINGS = C::PrismEncoding.constants.to_h { [const_get(it), C::PrismEncoding.const_get(it)] }.freeze
@@ -740,7 +744,7 @@ module Naraku
     # string_prop]` for a property of strings that it has. Raises
     # `Naraku::Error` with the error of the pattern otherwise.
     def lookup_prop_name(name, mode: :compat, class_sets: false, string_escapes: false)
-      err, prop = Internal.lookup_prop_name(self, MODES.fetch(mode), class_sets, string_escapes, name)
+      err, prop = Internal.lookup_prop_name(@c_encoding, MODES.fetch(mode), class_sets, string_escapes, name)
       raise Error.from_code(err) unless err == C::SUCCESS
 
       prop[:kind] == C::PROP_NAME_CHAR ? [:char, prop[:char_prop]] : [:string, prop[:string_prop]]
@@ -753,7 +757,7 @@ module Naraku
     # named character sequence. Raises `Naraku::Error` with the error of the
     # pattern otherwise.
     def lookup_char_name(name, mode: :compat, string_escapes: false)
-      err, char_name = Internal.lookup_char_name(self, MODES.fetch(mode), string_escapes, name)
+      err, char_name = Internal.lookup_char_name(@c_encoding, MODES.fetch(mode), string_escapes, name)
       raise Error.from_code(err) unless err == C::SUCCESS
 
       # The codes are the one string of `nk_char_name_strings`.

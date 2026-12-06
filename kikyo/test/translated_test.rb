@@ -965,7 +965,7 @@ class TranslatedCompilerTest < Minitest::Test
          folds.folded_from_others(case_fold, charset).to_a, folds.classes(case_fold, charset),
          queries.map { folds.folding_to(it, case_fold, charset) }]
       end
-      assert_equal [expected, true], C.case_folds_init(enc, keys, queries), enc.name
+      assert_equal [expected, true], C.case_folds_init(enc.c_encoding, keys, queries), enc.name
     end
   end
 
@@ -1021,10 +1021,10 @@ class TranslatedCompilerTest < Minitest::Test
     c_query[3] = Naraku::Encoding.charset_mode_value(query[3])
     message = [enc.name, method, *query].inspect
     if ruby.is_a?(Naraku::Compiler::PatternError)
-      error = assert_raises(Naraku::Compiler::PatternError, message) { C.public_send(:"names_#{method}", enc, c_query) }
+      error = assert_raises(Naraku::Compiler::PatternError, message) { C.public_send(:"names_#{method}", enc.c_encoding, c_query) }
       assert_equal [ruby.code, ruby.offset, ruby.length], [error.code, error.offset, error.length], message
     else
-      assert_equal ruby, C.public_send(:"names_#{method}", enc, c_query), message
+      assert_equal ruby, C.public_send(:"names_#{method}", enc.c_encoding, c_query), message
     end
   end
 
@@ -1037,12 +1037,12 @@ class TranslatedCompilerTest < Minitest::Test
       tree, *rest = args.first.is_a?(Tree) ? args : [empty, *args]
       message = [enc.name, name, rest, tree.nodes, tree.exprs].inspect[0, 2000]
       if ruby.is_a?(Naraku::Compiler::PatternError)
-        error = assert_raises(Naraku::Compiler::PatternError, message) { C.public_send(:"char_sets_#{name}", enc, tree, rest) }
+        error = assert_raises(Naraku::Compiler::PatternError, message) { C.public_send(:"char_sets_#{name}", enc.c_encoding, tree, rest) }
         assert_equal [ruby.code, ruby.offset, ruby.length], [error.code, error.offset, error.length], message
       elsif ruby.nil?
-        assert_nil C.public_send(:"char_sets_#{name}", enc, tree, rest), message
+        assert_nil C.public_send(:"char_sets_#{name}", enc.c_encoding, tree, rest), message
       else
-        assert_equal ruby, C.public_send(:"char_sets_#{name}", enc, tree, rest), message
+        assert_equal ruby, C.public_send(:"char_sets_#{name}", enc.c_encoding, tree, rest), message
       end
     end
   end
@@ -1053,10 +1053,10 @@ class TranslatedCompilerTest < Minitest::Test
     calls.uniq { |tree, i, enc, _| [enc.name, tree.nodes, tree.exprs, i] }.each do |tree, i, enc, ruby|
       message = [enc.name, i, tree.nodes, tree.exprs].inspect[0, 2000]
       if ruby.is_a?(Naraku::Compiler::PatternError)
-        error = assert_raises(Naraku::Compiler::PatternError, message) { C.class_set_reader_init(enc, tree, i) }
+        error = assert_raises(Naraku::Compiler::PatternError, message) { C.class_set_reader_init(enc.c_encoding, tree, i) }
         assert_equal [ruby.code, ruby.offset, ruby.length], [error.code, error.offset, error.length], message
       else
-        assert_equal ruby, C.class_set_reader_init(enc, tree, i), message
+        assert_equal ruby, C.class_set_reader_init(enc.c_encoding, tree, i), message
       end
     end
   end
@@ -1180,12 +1180,12 @@ class TranslatedCompilerTest < Minitest::Test
       ir = Pipeline.build(tree, enc, num_captures, optimize)
     rescue Naraku::Compiler::PatternError => e
       error = assert_raises(Naraku::Compiler::PatternError, message) do
-        C.pipeline_build(c_root(bytes, enc, options), enc, optimize)
+        C.pipeline_build(c_root(bytes, enc, options), enc.c_encoding, optimize)
       end
       assert_equal [e.code, e.offset, e.length], [error.code, error.offset, error.length], message
       return :error
     end
-    assert_equal [ir_state(ir), ir.shortest_match_contents], C.pipeline_build(c_root(bytes, enc, options), enc, optimize), message
+    assert_equal [ir_state(ir), ir.shortest_match_contents], C.pipeline_build(c_root(bytes, enc, options), enc.c_encoding, optimize), message
     :ir
   end
 
@@ -1389,7 +1389,7 @@ class TranslatedCompilerTest < Minitest::Test
     blocks = ir.blocks.size
     expected = [Array.new(blocks) { first_bytes[it] }, Array.new(blocks) { first_bytes.after_ops(it) },
                 Array.new(ir.strs.size) { first_bytes.peek_bits(it) }, Array.new(blocks) { FirstBytes.backward?(ir, it) }]
-    assert_equal expected, C.first_bytes_init(calls, enc), [enc.name, calls].inspect[0, 2000]
+    assert_equal expected, C.first_bytes_init(calls, enc.c_encoding), [enc.name, calls].inspect[0, 2000]
   end
 
   # The calls of the IRs of the `FirstBytes` that the compiler makes while the
@@ -1421,7 +1421,7 @@ class TranslatedCompilerTest < Minitest::Test
     end
     expected = [lengths.min, lengths.max, lengths.end_anchor, lengths.required_blocks, Array.new(blocks) { lengths.depth(it) },
                 Array.new(blocks) { lengths.distance(it) }, op_lengths, fold_options]
-    actual = C.lengths_init(calls, enc)
+    actual = C.lengths_init(calls, enc.c_encoding)
     assert_equal expected, actual, [enc.name, calls].inspect[0, 2000]
     actual
   end
@@ -1452,7 +1452,7 @@ class TranslatedCompilerTest < Minitest::Test
     too_large = automaton.too_large?
     absences = ir.num_shortest_matches.positive? ? automaton.absences : nil
     expected = [nfa, too_large, absences, ir_state(ir)]
-    actual = C.automaton_init(calls, contents, enc, max_states)
+    actual = C.automaton_init(calls, contents, enc.c_encoding, max_states)
     assert_equal expected, actual, [enc.name, max_states, contents, calls].inspect[0, 2000]
     actual
   end
@@ -1506,7 +1506,7 @@ class TranslatedCompilerTest < Minitest::Test
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
     fields = Prefilter.of(ir, enc, FirstBytes.new(ir, enc))
-    assert_equal [fields, ir.strs], C.prefilter_of(calls, enc), [enc.name, calls].inspect[0, 2000]
+    assert_equal [fields, ir.strs], C.prefilter_of(calls, enc.c_encoding), [enc.name, calls].inspect[0, 2000]
     fields
   end
 
@@ -1631,10 +1631,10 @@ class TranslatedCompilerTest < Minitest::Test
       [rewrites.one_char_set(i), type == :assertion ? rewrites.byte_peek(i) : nil,
        type == :quantifier ? rewrites.reduce_nested(i) : nil, tree.sets_groups?(i), tree.keep_reachable?(i)]
     end
-    assert_equal ruby, C.tree_rewrites_init(enc, tree), "#{enc.name}: #{tree.nodes.inspect[0, 2000]}"
+    assert_equal ruby, C.tree_rewrites_init(enc.c_encoding, tree), "#{enc.name}: #{tree.nodes.inspect[0, 2000]}"
     ruby
   rescue Naraku::Compiler::PatternError => e
-    error = assert_raises(Naraku::Compiler::PatternError) { C.tree_rewrites_init(enc, tree) }
+    error = assert_raises(Naraku::Compiler::PatternError) { C.tree_rewrites_init(enc.c_encoding, tree) }
     assert_equal [e.code, e.offset, e.length], [error.code, error.offset, error.length]
     []
   end
