@@ -296,7 +296,7 @@ module Kagura
     def pattern_errors
       yield
     rescue PatternError => e
-      raise Naraku::ParseError.new(e.error_code, e.offset, e.length, pattern: @pattern, enc: @pattern_enc)
+      raise Naraku::ParseError.new(e.code, e.offset, e.length, pattern: @pattern, enc: @pattern_enc)
     end
 
     # `\K` in a lookaround is an error of the pattern, also when a call in the

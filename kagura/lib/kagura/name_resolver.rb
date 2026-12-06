@@ -147,7 +147,7 @@ module Kagura
     def names_at(span)
       yield
     rescue Names::Unresolved => e
-      raise PatternError.new(e.error_code, *span)
+      raise PatternError.new(e.code, *span)
     end
 
     # The span of the name of `\N{...}` or `\p{...}`, as written, as the

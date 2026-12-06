@@ -7,11 +7,11 @@ module Kagura
   module Names
     # A name that cannot be resolved, with the error code of the pattern.
     class Unresolved < StandardError
-      attr_reader :error_code
+      attr_reader :code
 
-      def initialize(error_code)
-        @error_code = error_code
-        super("unresolved name (error #{error_code})")
+      def initialize(code)
+        @code = code
+        super("unresolved name (error #{code})")
       end
     end
 
