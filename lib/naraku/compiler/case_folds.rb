@@ -15,9 +15,14 @@ module Naraku
       #   # folding.
       #   %a{fields: code folded}
       #   type multi_fold = [u32, Array[u32]]
+      #
+      #   # The codes that fold to `folded` (but `folded[0]` when `folded` is
+      #   # one code).
+      #   %a{fields: folded codes}
+      #   type fold_class = [Array[u32], Array[u32]]
 
       # @rbs @enc: Encoding
-      # @rbs @fold_classes: Hash[table_key, Array[Encoding::fold_class]]
+      # @rbs @fold_classes: Hash[table_key, Array[fold_class]]
       # @rbs @simple_classes: Hash[table_key, Array[Array[u32]]]
       # @rbs @multi_folds: Hash[table_key, Hash[u32, Array[u32]]]
       # @rbs @folded_from_others: Hash[table_key, Set[u32]]
@@ -36,7 +41,7 @@ module Naraku
       # The case folding of `code` (an array of codes).
       #
       #: (u32 code, CaseFold case_fold, charset_mode mode) -> Array[u32]
-      def fold(code, case_fold, mode) = @enc.fold(code, case_fold, mode:)
+      def fold(code, case_fold, mode) = @enc.fold(code, case_fold:, mode:)
 
       # The classes of the codes that fold to the same code by the simple case
       # folding (with the locale of `case_fold`): arrays of two codes or more.
@@ -79,7 +84,7 @@ module Naraku
         codes = [] #: Array[u32]
         return codes if folded.size > Encoding::MAX_FOLD_LEN
 
-        @enc.unfold(folded, case_fold, mode:, exact: true).each { codes << it[1] }
+        @enc.unfold(folded, case_fold:, mode:, exact: true).each { codes << it.code }
         codes << folded[0] if folded.size == 1 && fold(folded[0], case_fold, mode) == folded
         codes
       end
@@ -90,9 +95,17 @@ module Naraku
       # where `codes` are the codes whose case folding is `folded` (without
       # `folded[0]` when `folded` is one code).
       #
-      #: (CaseFold case_fold, charset_mode mode) -> Array[Encoding::fold_class]
+      #: (CaseFold case_fold, charset_mode mode) -> Array[fold_class]
       def fold_classes(case_fold, mode)
-        @fold_classes[[case_fold, mode]] ||= @enc.fold_classes(case_fold, mode:).freeze
+        @fold_classes[[case_fold, mode]] ||= fold_classes_of(case_fold, mode).freeze
+      end
+
+      #: (CaseFold case_fold, charset_mode mode) -> Array[fold_class]
+      def fold_classes_of(case_fold, mode)
+        classes = [] #: Array[fold_class]
+        # The C has no `map` (kikyo/README.md).
+        @enc.fold_classes(case_fold:, mode:).each { classes << [it.folded, it.codes] } # rubocop:disable Style/MapIntoArray
+        classes
       end
 
       #: (CaseFold case_fold, charset_mode mode) -> Array[Array[u32]]

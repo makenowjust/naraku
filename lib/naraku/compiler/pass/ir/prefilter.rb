@@ -186,8 +186,8 @@ module Naraku
         #
         #: (u32 code) -> String
         def encode(code)
-          status, bytes = @enc.encode_with_status(code)
-          status == :ok ? bytes : ''
+          result = @enc.encode_with_status(code)
+          result.status == :ok ? result.bytes : ''
         end
 
         private

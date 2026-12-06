@@ -146,14 +146,22 @@ module Naraku
     %a{c: NK_CHAR_PROP_ASCII}
     CHAR_PROP_ASCII: 14
 
-    # A code that folds to the first `folded_len` codes of a sequence.
-    %a{fields: folded_len code}
-    type unfold_item = [usize, u32]
+    # A code that folds to the first `folded_len` codes of a sequence
+    # (`Naraku::Encoding::UnfoldItem`, by value).
+    %a{c: nk_unfold_item_t}
+    class UnfoldItem
+      attr_reader folded_len: usize
+      attr_reader code: u32
+    end
 
-    # The codes that fold to `folded` (but `folded[0]` when `folded` is one
-    # code).
-    %a{fields: folded codes}
-    type fold_class = [Array[u32], Array[u32]]
+    # A class of case folding (`Naraku::Encoding::FoldClass`), in the arena
+    # of the compiler: the codes that fold to `folded` (but `folded[0]` when
+    # `folded` is one code).
+    %a{c: const ink_encoding_fold_class_t*}
+    class FoldClass
+      def folded: () -> Array[u32]
+      def codes: () -> Array[u32]
+    end
 
     # The scheme of the bytes of an encoding (`nk_scheme_t`).
     %a{c: nk_scheme_t}
@@ -167,10 +175,16 @@ module Naraku
     %a{prefix: NK_CHAR}
     type char_status = :valid | :invalid | :incomplete
 
-    # A character at the beginning of bytes: its status, its bytes, its code
-    # (0 unless it is valid), and the bytes that an incomplete one misses.
-    %a{fields: status len code missing}
-    type next_char = [char_status, usize, u32, usize]
+    # A character at the beginning of bytes (`Naraku::Encoding::Char`, by
+    # value): its status, its bytes, its code (0 unless it is valid), and the
+    # bytes that an incomplete one misses.
+    %a{c: nk_char_t}
+    class Char
+      attr_reader status: char_status
+      attr_reader len: usize
+      attr_reader code: u32
+      attr_reader missing: usize
+    end
 
     # The charset mode of the value of the C API.
     def self.charset_mode: (u32 value) -> charset_mode
@@ -194,7 +208,7 @@ module Naraku
 
     # The character of `bytes` at the byte `offset`, before their end
     # (`nk_scheme_next`).
-    def next_char: (String bytes, usize offset) -> next_char
+    def next_char: (String bytes, usize offset) -> Char
 
     # Whether a code is encoded (`nk_encode_status_t`).
     %a{c: nk_encode_status_t}
@@ -202,28 +216,32 @@ module Naraku
     type encode_status = :ok | :invalid_code | :out_of_range | :no_room
 
     # The status of the encoding of a code, and its bytes (none if it is not
-    # encoded).
-    %a{fields: status bytes}
-    type encoded = [encode_status, String]
+    # encoded) (`Naraku::Encoding::EncodeResult`), in the arena of the
+    # compiler.
+    %a{c: const ink_encoding_encode_result_t*}
+    class EncodeResult
+      def status: () -> encode_status
+      def bytes: () -> String
+    end
 
     # The bytes of `code` in the encoding (`nk_scheme_encode`).
     %a{fallible}
-    def encode_with_status: (u32 code) -> encoded
+    def encode_with_status: (u32 code) -> EncodeResult
 
     # The case folding of `code` (`nk_encoding_fold`).
     %a{fallible}
-    def fold: (u32 code, CaseFold case_fold, mode: charset_mode) -> Array[u32]
+    def fold: (u32 code, case_fold: CaseFold, mode: charset_mode) -> Array[u32]
 
     # The codes, but `codes[0]`, that fold to a part of `codes` from its
     # beginning (`nk_encoding_unfold`), or to all of them if `exact`
     # (`nk_encoding_unfold_exact`).
     %a{fallible}
-    def unfold: (Array[u32] codes, CaseFold case_fold, mode: charset_mode, exact: bool) -> Array[unfold_item]
+    def unfold: (Array[u32] codes, case_fold: CaseFold, mode: charset_mode, exact: bool) -> Array[UnfoldItem]
 
     # The classes of the codes by their case foldings
     # (`nk_encoding_fold_classes`).
     %a{fallible}
-    def fold_classes: (CaseFold case_fold, mode: charset_mode) -> Array[fold_class]
+    def fold_classes: (case_fold: CaseFold, mode: charset_mode) -> Array[FoldClass]
 
     # The codes of the property of characters `prop` in the charset of `mode`
     # (`nk_encoding_prop_ranges_cached`), as code ranges.

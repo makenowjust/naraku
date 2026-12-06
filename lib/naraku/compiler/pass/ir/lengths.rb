@@ -154,10 +154,10 @@ module Naraku
         codes = @ir.fold_strs[fold_str]
         charset_mode, case_fold = @ir.case_fold_of(fold)
         options = [] #: Array[fold_option]
-        @enc.unfold(codes[i, Encoding::MAX_FOLD_LEN], case_fold, mode: charset_mode, exact: false).each do |n, code| # rubocop:disable Style/MapIntoArray
-          options << [n, encode(code)]
+        @enc.unfold(codes[i, Encoding::MAX_FOLD_LEN], case_fold:, mode: charset_mode, exact: false).each do |item| # rubocop:disable Style/MapIntoArray
+          options << [item.folded_len, encode(item.code)]
         end
-        folded = @enc.fold(codes[i], case_fold, mode: charset_mode)
+        folded = @enc.fold(codes[i], case_fold:, mode: charset_mode)
         options << [1, encode(codes[i])] if folded.size == 1 && folded[0] == codes[i]
         options
       end
@@ -169,8 +169,8 @@ module Naraku
       #
       #: (u32 code) -> String
       def encode(code)
-        status, bytes = @enc.encode_with_status(code)
-        status == :ok ? bytes : ''
+        result = @enc.encode_with_status(code)
+        result.status == :ok ? result.bytes : ''
       end
 
       # The least and the most bytes of the characters that the string after

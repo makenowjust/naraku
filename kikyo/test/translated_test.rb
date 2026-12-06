@@ -1246,7 +1246,7 @@ class TranslatedCompilerTest < Minitest::Test
   # codes or more, some of one code, a code that no other code folds to, and
   # a sequence longer than any case folding.
   def folding_queries(enc)
-    folded = enc.fold_classes.map(&:first)
+    folded = enc.fold_classes.map(&:folded)
     [*folded.select { it.size > 1 }, *folded.select { it.size == 1 }.first(40), [0x30], [0x61] * 4]
   end
 

@@ -73,8 +73,8 @@ module Naraku
         when :literal
           return nil if node.ignore_case
 
-          status, len, code, = @enc.next_char(node.buf, 0)
-          status == :valid && len == node.buf.bytesize ? [[code, code]] : nil
+          char = @enc.next_char(node.buf, 0)
+          char.status == :valid && char.len == node.buf.bytesize ? [[char.code, char.code]] : nil
         when :dot
           node.allows_newline ? [[0, CodeRanges::MAX_CODE]] : [[0, NEWLINE - 1], [NEWLINE + 1, CodeRanges::MAX_CODE]]
         when :char_type then @char_sets.of_node(@tree, i)

@@ -146,8 +146,8 @@ The names of C begin with `ink_` and the names of the modules below
   `ink_usize_optional_array_t`); `Hash[u32, Array[u32]]` is
   `ink_u32_to_u32_array_map_t`, and `Set[u32]` is `ink_u32_set_t`;
 - the classes of the prelude take the names below `Naraku`:
-  `Naraku::Encoding#fold` is `ink_encoding_fold`, and its type `fold_class`
-  is `ink_encoding_fold_class_t`;
+  `Naraku::Encoding#fold` is `ink_encoding_fold`, and its type `prop_name`
+  is `ink_encoding_prop_name_t`;
 - a local keeps its name (a keyword of C, or `compiler`, `self`, `err`,
   `out_result`, takes `_` after it), and so does a temporary of C named
   after the method whose value it keeps (`goto_` of `goto(block, ctx)`);
@@ -513,9 +513,11 @@ them, in `module Naraku`:
 | `def to_ext_values: () -> ext` (a method of a struct of the prelude) | `ink_case_fold_ext_t ink_case_fold_to_ext_values(nk_case_fold_t self)`, on the value |
 | `%a{c: const nk_encoding_t*} class Encoding` | a pointer of C, which the translated methods only pass on |
 | `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it); the properties of the character types and of the POSIX brackets (`%a{c: NK_CHAR_PROP_ALPHA} CHAR_PROP_ALPHA: 1`, ...) too, which the extension defines in Ruby, and the kinds, the flags and `PREFILTER_NO_BOUND` of the prefilters of `Naraku::Program` (`%a{c: const ink_program_t*} class Program`, `%a{c: INK_PREFILTER_HEAD} PREFILTER_HEAD: 1`, ...) and the size of a state of its NFA (`%a{c: sizeof(ink_nfa_state_t)} NFA_STATE_SIZE: 16`) |
-| `%a{fallible} def fold: (u32 code, CaseFold case_fold, mode: charset_mode) -> Array[u32]` | `nk_error_t ink_encoding_fold(ink_compiler_t* compiler, const nk_encoding_t* self, uint32_t code, nk_case_fold_t case_fold, nk_charset_mode_t mode, ink_u32_array_t** out_result)` |
-| `%a{fallible} def encode_with_status: (u32 code) -> encoded` (`encoded` a tuple of `encode_status`, an enum of `nk_encode_status_t`, and a String) | `nk_error_t ink_encoding_encode_with_status(..., uint32_t code, ink_encoding_encoded_t* out_result)`: the status and the bytes of `nk_scheme_encode` (none where the code is not encoded, in Ruby too) |
-| `def next_char: (String bytes, usize offset) -> next_char` (`next_char` a tuple of `char_status`, an enum of `nk_char_status_t`, and integers) | `ink_encoding_next_char_t ink_encoding_next_char(const nk_encoding_t* self, ink_u8_array_t* bytes, size_t offset)`: the character of `nk_scheme_next` at the byte `offset` (before the end of the bytes) |
+| `%a{fallible} def fold: (u32 code, case_fold: CaseFold, mode: charset_mode) -> Array[u32]` | `nk_error_t ink_encoding_fold(ink_compiler_t* compiler, const nk_encoding_t* self, uint32_t code, nk_case_fold_t case_fold, nk_charset_mode_t mode, ink_u32_array_t** out_result)` |
+| `%a{c: nk_char_t} class Char` (in `Encoding`) with `attr_reader status: char_status`, ... | a struct of C of the attributes (`Naraku::Encoding::Char`), by value, as `CaseFold`; so is `UnfoldItem` (`nk_unfold_item_t`) |
+| `%a{c: const ink_encoding_fold_class_t*} class FoldClass` (in `Encoding`) with `def folded: () -> Array[u32]`, ... | a pointer of C to a struct of src/compiler/encoding.c in the arena (`Naraku::Encoding::FoldClass`), whose methods are its functions (`ink_encoding_fold_class_folded(self)`); so is `EncodeResult` |
+| `%a{fallible} def encode_with_status: (u32 code) -> EncodeResult` | `nk_error_t ink_encoding_encode_with_status(..., uint32_t code, const ink_encoding_encode_result_t** out_result)`: the status and the bytes of `nk_scheme_encode` (none where the code is not encoded, in Ruby too) |
+| `def next_char: (String bytes, usize offset) -> Char` | `nk_char_t ink_encoding_next_char(const nk_encoding_t* self, ink_u8_array_t* bytes, size_t offset)`: the character of `nk_scheme_next` at the byte `offset` (before the end of the bytes) |
 | `%a{fallible} def prop_ranges: (u32 prop, mode: charset_mode) -> Array[Compiler::code_range]` | `nk_error_t ink_encoding_prop_ranges(..., uint32_t prop, nk_charset_mode_t mode, ink_code_range_array_t** out_result)`: the ranges of `nk_encoding_prop_ranges_cached` in a cache of the call (as the extension gives them to the Ruby), copied to the arena (a type of the compiler in the prelude, whose types are resolved after all the files are read) |
 | `%a{fallible} def string_prop_strings: (u32 prop, mode: charset_mode) -> Array[Array[u32]]` | `nk_error_t ink_encoding_string_prop_strings(..., uint32_t prop, nk_charset_mode_t mode, ink_u32_array_array_t** out_result)`: the strings of `nk_encoding_string_prop_strings_cached` in a cache of the call, copied to the arena |
 | `%a{raises: INVALID_CHAR_PROP_NAME_IN_PATTERN ...} def lookup_prop_name: (String name, mode: charset_mode, class_sets: bool, string_escapes: bool) -> prop_name` | `nk_error_t ink_encoding_lookup_prop_name(..., ink_u8_array_t* name, nk_charset_mode_t mode, bool class_sets, bool string_escapes, ink_encoding_prop_name_t* out_result)`, which returns the codes as its errors (see [Naraku::Error](#narakuerror)) |
@@ -526,10 +528,10 @@ parameters are required (an optional parameter of the Ruby that the
 translated methods do not give is not declared: `encode_with_status(code, cap
 = MAX_CHAR_LEN)` is `encode_with_status: (u32 code)`), and a call gives the
 keywords in the order of the declaration (that of the parameters of C):
-`@enc.fold(code, case_fold, mode:)` is
+`@enc.fold(code, case_fold:, mode:)` is
 `ink_encoding_fold(compiler, self->enc, code, case_fold, mode, &result)`. It
 may fail if it is `%a{fallible}` or `%a{raises: ...}`. The type aliases of a class (`%a{fields:
-...}` tuples) are types of Kikyo (`ink_encoding_fold_class_t`).
+...}` tuples) are types of Kikyo (`ink_encoding_prop_name_t`).
 `case_fold.with(kind: :simple)` of a struct of the prelude is a copy with the
 fields given: `(nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale =
 case_fold.locale}`.
@@ -667,7 +669,7 @@ takes no block.
 | `h[k] \|\|= v`, `h.key?(k)`, `s.include?(v)`, `h.size`, `h.empty?` | the value of the key (above), `ink_K_to_V_map_include`, `ink_T_set_include`, `h->len`, ... |
 | `a == b`, `a != b` (Arrays; an array literal takes the type of the other) | `ink_T_array_equal(a, b)`, `!ink_T_array_equal(a, b)` |
 | `x.freeze` | `x`: C has nothing that `freeze` keeps from a change |
-| `r.with(name: v)` (a struct of the prelude), `enc.fold(c, f, mode: m)` | see [The prelude](#the-prelude) |
+| `r.with(name: v)` (a struct of the prelude), `enc.fold(c, case_fold: f, mode: m)` | see [The prelude](#the-prelude) |
 | `[a, b].max`, `[a, b].min` | `ink_max_u32(a, b)` |
 | `a.size`, `a.length`, `a.empty?`, `a[i]`, `a.first`, `a.last` | `a->len`, `a->len == 0`, `a->items[i]`, ... |
 | `a.pop` | the last item, in a temporary variable before `a->len--;` |

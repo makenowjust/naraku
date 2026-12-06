@@ -342,7 +342,7 @@ class KikyoTest < Minitest::Test
       def simple_fold(enc, case_fold, codes)
         return codes.freeze if codes.size > Encoding::MAX_FOLD_LEN
 
-        folded = enc.fold(codes[0], case_fold.with(kind: :simple), mode: :compat)
+        folded = enc.fold(codes[0], case_fold: case_fold.with(kind: :simple), mode: :compat)
         folded == codes ? [codes[0], codes[0]] : folded
       end
     RUBY
@@ -1099,7 +1099,9 @@ class KikyoTest < Minitest::Test
 
       #: (Encoding enc, u32 code) -> String
       def bytes_of(enc, code)
-        status, bytes = enc.encode_with_status(code)
+        result = enc.encode_with_status(code)
+        status = result.status
+        bytes = result.bytes
         status == :ok && !bytes.empty? ? bytes : ''
       end
 
@@ -1500,8 +1502,8 @@ class KikyoTest < Minitest::Test
       "#: (Hash[u32, bool] h) -> bool\ndef f(h) = h[1] ||= true\n" => [2, '||= of a Hash of bool'],
       "#: (Hash[Set[u32], u32] h) -> void\ndef f(h)\nend\n" => [2, 'the keys of Hash[Set[u32], u32] are not compared'],
       "#: (Encoding enc, CaseFold case_fold) -> void\ndef f(enc, case_fold)\n  " \
-      "enc.unfold([0x61], case_fold, exact: true, mode: :compat)\nend\n" =>
-        [3, 'takes the keywords mode:, exact: in this order'],
+      "enc.unfold([0x61], case_fold:, exact: true, mode: :compat)\nend\n" =>
+        [3, 'takes the keywords case_fold:, mode:, exact: in this order'],
       "#: () -> u32\ndef f = nil\n" => [2, 'nil is of T? (not u32)'],
       "#: () -> bool?\ndef f = nil\n" => [2, 'a type out of the subset: bool? (nil of bool)'],
       "#: () -> u64?\ndef f = nil\n" => [2, 'a type out of the subset: u64? (nil of u64)'],

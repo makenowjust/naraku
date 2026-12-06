@@ -66,38 +66,54 @@ size_t ink_encoding_max_len(const nk_encoding_t* self) {
   return nk_scheme_info(self->scheme)->max_len;
 }
 
-ink_encoding_next_char_t ink_encoding_next_char(const nk_encoding_t* self, ink_u8_array_t* bytes, size_t offset) {
+nk_char_t ink_encoding_next_char(const nk_encoding_t* self, ink_u8_array_t* bytes, size_t offset) {
   // The bytes from `offset` are not empty, as `nk_scheme_next` reads them.
   INK_ASSERT(offset < bytes->len);
-  nk_char_t c = nk_scheme_next(self->scheme, bytes->items + offset, bytes->len - offset);
-  return (ink_encoding_next_char_t){
-    .status = (nk_char_status_t)c.status,
-    .len = c.len,
-    .code = c.code,
-    .missing = c.missing,
-  };
+  return nk_scheme_next(self->scheme, bytes->items + offset, bytes->len - offset);
+}
+
+// The status of the encoding of a code and its bytes
+// (`Naraku::Encoding::EncodeResult`), in the arena.
+struct ink_encoding_encode_result {
+  nk_encode_status_t status;
+  ink_u8_array_t* bytes;
+};
+
+nk_encode_status_t ink_encoding_encode_result_status(const ink_encoding_encode_result_t* self) {
+  return self->status;
+}
+
+ink_u8_array_t* ink_encoding_encode_result_bytes(const ink_encoding_encode_result_t* self) {
+  return self->bytes;
 }
 
 nk_error_t ink_encoding_encode_with_status(
   ink_compiler_t* compiler,
   const nk_encoding_t* self,
   uint32_t code,
-  ink_encoding_encoded_t* out_result
+  const ink_encoding_encode_result_t** out_result
 ) {
   // No bytes where the code is not encoded, as `nk_scheme_encode` writes.
   uint8_t buf[NK_SCHEME_MAX_CHAR_LEN];
   nk_encode_t encoded = nk_scheme_encode(self->scheme, code, buf, sizeof(buf));
-  out_result->status = (nk_encode_status_t)encoded.status;
-  nk_error_t err = ink_u8_array_new(compiler, &out_result->bytes);
+  void* room;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_encoding_encode_result_t), &room);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_encoding_encode_result_t* result = room;
+  result->status = (nk_encode_status_t)encoded.status;
+  err = ink_u8_array_new(compiler, &result->bytes);
   if (err != NK_SUCCESS) {
     return err;
   }
   for (size_t i = 0; i < encoded.len; i++) {
-    err = ink_u8_array_push(compiler, out_result->bytes, buf[i]);
+    err = ink_u8_array_push(compiler, result->bytes, buf[i]);
     if (err != NK_SUCCESS) {
       return err;
     }
   }
+  *out_result = result;
   return NK_SUCCESS;
 }
 
@@ -160,13 +176,26 @@ nk_error_t ink_encoding_unfold(
     return err;
   }
   for (size_t i = 0; i < count; i++) {
-    ink_encoding_unfold_item_t item = {.folded_len = items[i].folded_len, .code = items[i].code};
-    err = ink_encoding_unfold_item_array_push(compiler, *out_result, item);
+    err = ink_encoding_unfold_item_array_push(compiler, *out_result, items[i]);
     if (err != NK_SUCCESS) {
       return err;
     }
   }
   return NK_SUCCESS;
+}
+
+// A class of case folding (`Naraku::Encoding::FoldClass`), in the arena.
+struct ink_encoding_fold_class {
+  ink_u32_array_t* folded;
+  ink_u32_array_t* codes;
+};
+
+ink_u32_array_t* ink_encoding_fold_class_folded(const ink_encoding_fold_class_t* self) {
+  return self->folded;
+}
+
+ink_u32_array_t* ink_encoding_fold_class_codes(const ink_encoding_fold_class_t* self) {
+  return self->codes;
 }
 
 nk_error_t ink_encoding_fold_classes(
@@ -202,13 +231,18 @@ nk_error_t ink_encoding_fold_classes(
   }
   const uint32_t* data = room;
   for (size_t i = 0; i < size;) {
-    ink_encoding_fold_class_t fold_class;
-    err = codes_array(compiler, &data[i + 1], data[i], &fold_class.folded);
+    void* fold_class_room;
+    err = ink_compiler_alloc(compiler, sizeof(ink_encoding_fold_class_t), &fold_class_room);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    ink_encoding_fold_class_t* fold_class = fold_class_room;
+    err = codes_array(compiler, &data[i + 1], data[i], &fold_class->folded);
     if (err != NK_SUCCESS) {
       return err;
     }
     i += 1 + (size_t)data[i];
-    err = codes_array(compiler, &data[i + 1], data[i], &fold_class.codes);
+    err = codes_array(compiler, &data[i + 1], data[i], &fold_class->codes);
     if (err != NK_SUCCESS) {
       return err;
     }

@@ -495,19 +495,20 @@ module Naraku
         codes = [] #: Array[u32]
         pos = 0 #: usize
         while pos < bytes.bytesize
-          _, len, code, = @enc.next_char(bytes, pos)
-          codes << code
-          pos += len
+          char = @enc.next_char(bytes, pos)
+          codes << char.code
+          pos += char.len
         end
         codes
       end
 
       #: (u32 code) -> String
       def encode(code)
-        status, bytes = @enc.encode_with_status(code)
+        result = @enc.encode_with_status(code)
+        status = result.status
         raise Naraku::Error, "cannot encode #{code}: #{status}" unless status == :ok
 
-        bytes
+        result.bytes
       end
 
       # The bytes of the codes, one after another.

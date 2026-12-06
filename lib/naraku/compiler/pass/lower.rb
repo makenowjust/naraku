@@ -733,8 +733,8 @@ module Naraku
         when IR::AnyButNewline then @ir.set([[0, NEWLINE - 1], [NEWLINE + 1, CodeRanges::MAX_CODE]])
         when IR::Str
           bytes = @ir.strs[op.str]
-          status, len, code, = @enc.next_char(bytes, 0)
-          @ir.set([[code, code]]) if status == :valid && len == bytes.bytesize
+          char = @enc.next_char(bytes, 0)
+          @ir.set([[char.code, char.code]]) if char.status == :valid && char.len == bytes.bytesize
         end
       end
 

@@ -40,6 +40,12 @@ module Naraku
       #   %a{fields: op arg next alt}
       #   type state = [op, usize, usize, usize]
       #
+      #   # A way to read a part of a string after the case folding: the
+      #   # number of its codes, and the code of a character that folds to
+      #   # them.
+      #   %a{fields: folded_len code}
+      #   type fold_way = [usize, u32]
+      #
       #   # The states of an automaton, and the state where it begins.
       #   %a{fields: states root}
       #   type rooted = [Array[state], usize]
@@ -584,11 +590,11 @@ module Naraku
         codes = [] #: Array[u32]
         offset = 0 #: usize
         while offset < bytes.bytesize
-          status, len, code, _missing = @enc.next_char(bytes, offset)
-          raise Unsupported, 'an invalid string' unless status == :valid
+          char = @enc.next_char(bytes, offset)
+          raise Unsupported, 'an invalid string' unless char.status == :valid
 
-          codes << code
-          offset += len
+          codes << char.code
+          offset += char.len
         end
         codes
       end
@@ -607,8 +613,11 @@ module Naraku
         at[codes.size] = nxt
         codes.size.times do |k|
           i = codes.size - 1 - k
-          ways = @enc.unfold(codes[i, Encoding::MAX_FOLD_LEN], case_fold, mode: charset_mode, exact: false)
-          folded = @enc.fold(codes[i], case_fold, mode: charset_mode)
+          ways = [] #: Array[fold_way]
+          @enc.unfold(codes[i, Encoding::MAX_FOLD_LEN], case_fold:, mode: charset_mode, exact: false).each do |item|
+            ways << [item.folded_len, item.code]
+          end
+          folded = @enc.fold(codes[i], case_fold:, mode: charset_mode)
           ways << [1, codes[i]] if folded.size == 1 && folded[0] == codes[i]
           states = [] #: Array[usize]
           ways.uniq.each do |n, code|
