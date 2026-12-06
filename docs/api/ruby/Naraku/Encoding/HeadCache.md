@@ -2,7 +2,7 @@
 
 # Naraku::Encoding::HeadCache
 
-A class, defined in `ext/naraku/encoding.c`.
+A class, defined in `ext/naraku/scheme.c` and `lib/naraku/encoding.rb`.
 
 A cache of the heads of the characters of a text for
 `Naraku::Encoding#char_head_cached` ([`nk_head_cache_t`](../../../c/naraku/scheme.md#nk_head_cache_t)): a copy of the
@@ -26,7 +26,7 @@ first uses it (`Naraku::Encoding#char_head_cached`), which raises
 `ArgumentError` when it is used with an encoding of another scheme. Raises
 `ArgumentError` for a negative `words`.
 
-Defined in `ext/naraku/encoding.c` (`head_cache_s_new`). Calls [`nk_head_cache_init`](../../../c/naraku/scheme.md#nk_head_cache_init).
+Defined in `lib/naraku/encoding.rb` (`initialize`). Calls [`nk_head_cache_init`](../../../c/naraku/scheme.md#nk_head_cache_init) (through [`Naraku::C.head_cache_init`](../C.md#head_cache_init)).
 
 ## Instance methods
 
@@ -40,5 +40,5 @@ The offset of the text before which the heads of all the characters are
 recorded in the cache ([`nk_head_cache_t`](../../../c/naraku/scheme.md#nk_head_cache_t)), which is always a head: 0 for a
 new cache.
 
-Defined in `ext/naraku/encoding.c` (`head_cache_filled_to`).
+Defined in `lib/naraku/encoding.rb`.
 

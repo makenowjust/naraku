@@ -66,21 +66,13 @@ static VALUE naraku_s_warning_message(VALUE self, VALUE warning) {
   return msg != NULL ? rb_str_new_cstr((const char*)msg) : Qnil;
 }
 
-nk_case_fold_t naraku_case_fold_get(VALUE pair) {
-  Check_Type(pair, T_ARRAY);
-  if (RARRAY_LEN(pair) != 2) {
-    rb_raise(rb_eArgError, "a case folding is [mode, locale]");
-  }
-  nk_case_fold_t case_fold = {
-    (nk_case_fold_mode_t)NUM2INT(rb_ary_entry(pair, 0)),
-    (nk_case_fold_locale_t)NUM2INT(rb_ary_entry(pair, 1)),
-  };
-  return case_fold;
+nk_case_fold_t naraku_case_fold_get(VALUE value) {
+  return naraku_c_case_fold_get(value);
 }
 
 VALUE naraku_case_fold_new(nk_case_fold_t case_fold) {
   VALUE klass = rb_const_get(rb_mNaraku, rb_intern("CaseFold"));
-  return rb_funcall(klass, rb_intern("from_ext"), 2, INT2FIX(case_fold.mode), INT2FIX(case_fold.locale));
+  return rb_funcall(klass, rb_intern("from_ext"), 1, naraku_c_case_fold_new(case_fold));
 }
 
 // ============================================================================
@@ -302,44 +294,6 @@ RUBY_FUNC_EXPORTED void Init_naraku(void) {
   rb_define_singleton_method(rb_mNaraku, "warning_message", naraku_s_warning_message, 1);
   define_error_codes();
   define_warning_codes();
-
-  // The values of the case folding of the C API (`nk_case_fold_t`), which
-  // `Naraku::CaseFold` names.
-
-  /*
-   * The mode of the full case folding (`NK_CASE_FOLD_MODE_FULL`), which
-   * `Naraku::CaseFold::MODES` names `:full`.
-   */
-  rb_define_const(rb_mNaraku, "CASE_FOLD_MODE_FULL", INT2FIX(NK_CASE_FOLD_MODE_FULL));
-  /*
-   * The mode of the simple case folding (`NK_CASE_FOLD_MODE_SIMPLE`), which
-   * `Naraku::CaseFold::MODES` names `:simple`.
-   */
-  rb_define_const(rb_mNaraku, "CASE_FOLD_MODE_SIMPLE", INT2FIX(NK_CASE_FOLD_MODE_SIMPLE));
-  /*
-   * The locale of the case folding without the rules of a locale
-   * (`NK_CASE_FOLD_LOCALE_NONE`), which `Naraku::CaseFold::LOCALES` names
-   * `:none`.
-   */
-  rb_define_const(rb_mNaraku, "CASE_FOLD_LOCALE_NONE", INT2FIX(NK_CASE_FOLD_LOCALE_NONE));
-  /*
-   * The locale of the case folding by the Turkic rules
-   * (`NK_CASE_FOLD_LOCALE_TURKIC`), which `Naraku::CaseFold::LOCALES` names
-   * `:turkic`.
-   */
-  rb_define_const(rb_mNaraku, "CASE_FOLD_LOCALE_TURKIC", INT2FIX(NK_CASE_FOLD_LOCALE_TURKIC));
-  /*
-   * The locale of the case folding by the Lithuanian rules
-   * (`NK_CASE_FOLD_LOCALE_LITHUANIAN`), which `Naraku::CaseFold::LOCALES`
-   * names `:lithuanian`.
-   */
-  rb_define_const(rb_mNaraku, "CASE_FOLD_LOCALE_LITHUANIAN", INT2FIX(NK_CASE_FOLD_LOCALE_LITHUANIAN));
-  /*
-   * The locale of the case folding of ASCII only
-   * (`NK_CASE_FOLD_LOCALE_ASCII`), which `Naraku::CaseFold::LOCALES` names
-   * `:ascii`.
-   */
-  rb_define_const(rb_mNaraku, "CASE_FOLD_LOCALE_ASCII", INT2FIX(NK_CASE_FOLD_LOCALE_ASCII));
 
   Init_naraku_encoding();
   Init_naraku_parser();

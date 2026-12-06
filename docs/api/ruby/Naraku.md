@@ -2,7 +2,7 @@
 
 # Naraku
 
-A module, defined in `ext/naraku/error.c` and `ext/naraku/naraku.c`.
+A module, defined in `ext/naraku/error.c`, `ext/naraku/naraku.c` and `lib/naraku.rb`.
 
 Naraku, the regular expression engine, as a CRuby extension (the entry
 point of the tests in Ruby): the parser of the patterns
@@ -25,73 +25,73 @@ the messages of the errors and of the warnings of the C API
 
 ### `CASE_FOLD_LOCALE_ASCII`
 
-```c
-rb_define_const(rb_mNaraku, "CASE_FOLD_LOCALE_ASCII", INT2FIX(NK_CASE_FOLD_LOCALE_ASCII));
+```ruby
+CASE_FOLD_LOCALE_ASCII = C::CASE_FOLD_LOCALE_ASCII
 ```
 
 The locale of the case folding of ASCII only
 ([`NK_CASE_FOLD_LOCALE_ASCII`](../c/naraku/encoding.md#nk_case_fold_locale_t)), which `Naraku::CaseFold::LOCALES` names
 `:ascii`.
 
-Defined in `ext/naraku/naraku.c`, from [`NK_CASE_FOLD_LOCALE_ASCII`](../c/naraku/encoding.md#nk_case_fold_locale_t).
+Defined in `lib/naraku.rb`.
 
 ### `CASE_FOLD_LOCALE_LITHUANIAN`
 
-```c
-rb_define_const(rb_mNaraku, "CASE_FOLD_LOCALE_LITHUANIAN", INT2FIX(NK_CASE_FOLD_LOCALE_LITHUANIAN));
+```ruby
+CASE_FOLD_LOCALE_LITHUANIAN = C::CASE_FOLD_LOCALE_LITHUANIAN
 ```
 
 The locale of the case folding by the Lithuanian rules
 ([`NK_CASE_FOLD_LOCALE_LITHUANIAN`](../c/naraku/encoding.md#nk_case_fold_locale_t)), which `Naraku::CaseFold::LOCALES`
 names `:lithuanian`.
 
-Defined in `ext/naraku/naraku.c`, from [`NK_CASE_FOLD_LOCALE_LITHUANIAN`](../c/naraku/encoding.md#nk_case_fold_locale_t).
+Defined in `lib/naraku.rb`.
 
 ### `CASE_FOLD_LOCALE_NONE`
 
-```c
-rb_define_const(rb_mNaraku, "CASE_FOLD_LOCALE_NONE", INT2FIX(NK_CASE_FOLD_LOCALE_NONE));
+```ruby
+CASE_FOLD_LOCALE_NONE = C::CASE_FOLD_LOCALE_NONE
 ```
 
 The locale of the case folding without the rules of a locale
 ([`NK_CASE_FOLD_LOCALE_NONE`](../c/naraku/encoding.md#nk_case_fold_locale_t)), which `Naraku::CaseFold::LOCALES` names
 `:none`.
 
-Defined in `ext/naraku/naraku.c`, from [`NK_CASE_FOLD_LOCALE_NONE`](../c/naraku/encoding.md#nk_case_fold_locale_t).
+Defined in `lib/naraku.rb`.
 
 ### `CASE_FOLD_LOCALE_TURKIC`
 
-```c
-rb_define_const(rb_mNaraku, "CASE_FOLD_LOCALE_TURKIC", INT2FIX(NK_CASE_FOLD_LOCALE_TURKIC));
+```ruby
+CASE_FOLD_LOCALE_TURKIC = C::CASE_FOLD_LOCALE_TURKIC
 ```
 
 The locale of the case folding by the Turkic rules
 ([`NK_CASE_FOLD_LOCALE_TURKIC`](../c/naraku/encoding.md#nk_case_fold_locale_t)), which `Naraku::CaseFold::LOCALES` names
 `:turkic`.
 
-Defined in `ext/naraku/naraku.c`, from [`NK_CASE_FOLD_LOCALE_TURKIC`](../c/naraku/encoding.md#nk_case_fold_locale_t).
+Defined in `lib/naraku.rb`.
 
 ### `CASE_FOLD_MODE_FULL`
 
-```c
-rb_define_const(rb_mNaraku, "CASE_FOLD_MODE_FULL", INT2FIX(NK_CASE_FOLD_MODE_FULL));
+```ruby
+CASE_FOLD_MODE_FULL = C::CASE_FOLD_MODE_FULL
 ```
 
 The mode of the full case folding ([`NK_CASE_FOLD_MODE_FULL`](../c/naraku/encoding.md#nk_case_fold_mode_t)), which
 `Naraku::CaseFold::MODES` names `:full`.
 
-Defined in `ext/naraku/naraku.c`, from [`NK_CASE_FOLD_MODE_FULL`](../c/naraku/encoding.md#nk_case_fold_mode_t).
+Defined in `lib/naraku.rb`.
 
 ### `CASE_FOLD_MODE_SIMPLE`
 
-```c
-rb_define_const(rb_mNaraku, "CASE_FOLD_MODE_SIMPLE", INT2FIX(NK_CASE_FOLD_MODE_SIMPLE));
+```ruby
+CASE_FOLD_MODE_SIMPLE = C::CASE_FOLD_MODE_SIMPLE
 ```
 
 The mode of the simple case folding ([`NK_CASE_FOLD_MODE_SIMPLE`](../c/naraku/encoding.md#nk_case_fold_mode_t)), which
 `Naraku::CaseFold::MODES` names `:simple`.
 
-Defined in `ext/naraku/naraku.c`, from [`NK_CASE_FOLD_MODE_SIMPLE`](../c/naraku/encoding.md#nk_case_fold_mode_t).
+Defined in `lib/naraku.rb`.
 
 ## Class methods
 

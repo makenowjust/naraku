@@ -22,7 +22,9 @@ of the charsets take the charset as `mode:`, a key of `MODES`.
 ### `CASE_MAP_LOCALES`
 
 ```ruby
-CASE_MAP_LOCALES = { turkic: 1, lithuanian: 2, ascii: 3 }.freeze
+CASE_MAP_LOCALES = {
+  turkic: C::CASE_MAP_LOCALE_TURKIC, lithuanian: C::CASE_MAP_LOCALE_LITHUANIAN, ascii: C::CASE_MAP_LOCALE_ASCII
+}.freeze
 ```
 
 The locales of case mapping ([`nk_case_map_locale_t`](../../c/naraku/encoding.md#nk_case_map_locale_t)) by their names, the
@@ -36,7 +38,10 @@ Defined in `lib/naraku/encoding.rb`.
 ### `CASE_MAP_OPS`
 
 ```ruby
-CASE_MAP_OPS = { upcase: 0, downcase: 1, capitalize: 2, swapcase: 3, fold: 4 }.freeze
+CASE_MAP_OPS = {
+  upcase: C::CASE_MAP_UPCASE, downcase: C::CASE_MAP_DOWNCASE, capitalize: C::CASE_MAP_CAPITALIZE,
+  swapcase: C::CASE_MAP_SWAPCASE, fold: C::CASE_MAP_FOLD
+}.freeze
 ```
 
 The operations of case mapping ([`nk_case_map_op_t`](../../c/naraku/encoding.md#nk_case_map_op_t)) by their names, the
@@ -49,7 +54,9 @@ Defined in `lib/naraku/encoding.rb`.
 ### `CHAR_STATUSES`
 
 ```ruby
-CHAR_STATUSES = %i[valid invalid incomplete].freeze
+CHAR_STATUSES = {
+  C::CHAR_VALID => :valid, C::CHAR_INVALID => :invalid, C::CHAR_INCOMPLETE => :incomplete
+}.then { |names| Array.new(names.size) { names.fetch(it) } }.freeze
 ```
 
 The statuses of a character that `next_char` reads ([`nk_char_status_t`](../../c/naraku/scheme.md#nk_char_status_t))
@@ -61,7 +68,10 @@ Defined in `lib/naraku/encoding.rb`.
 ### `ENCODE_STATUSES`
 
 ```ruby
-ENCODE_STATUSES = %i[ok invalid_code out_of_range no_room].freeze
+ENCODE_STATUSES = {
+  C::ENCODE_OK => :ok, C::ENCODE_INVALID_CODE => :invalid_code, C::ENCODE_OUT_OF_RANGE => :out_of_range,
+  C::ENCODE_NO_ROOM => :no_room
+}.then { |names| Array.new(names.size) { names.fetch(it) } }.freeze
 ```
 
 The statuses of `encode_with_status` ([`nk_encode_status_t`](../../c/naraku/scheme.md#nk_encode_status_t)) by their
@@ -74,42 +84,42 @@ Defined in `lib/naraku/encoding.rb`.
 
 ### `FLAG_ASCII_COMPATIBLE`
 
-```c
-rb_define_const(naraku_cEncoding, "FLAG_ASCII_COMPATIBLE", INT2FIX(NK_SCHEME_FLAG_ASCII_COMPATIBLE));
+```ruby
+FLAG_ASCII_COMPATIBLE = C::SCHEME_FLAG_ASCII_COMPATIBLE
 ```
 
 The bit of `flags` set when the bytes 0x00..0x7F are the ASCII characters
 ([`NK_SCHEME_FLAG_ASCII_COMPATIBLE`](../../c/naraku/scheme.md#nk_scheme_flag_t), `ascii_compatible?`).
 
-Defined in `ext/naraku/encoding.c`, from [`NK_SCHEME_FLAG_ASCII_COMPATIBLE`](../../c/naraku/scheme.md#nk_scheme_flag_t).
+Defined in `lib/naraku/encoding.rb`.
 
 ### `FLAG_BACK_LINEAR`
 
-```c
-rb_define_const(naraku_cEncoding, "FLAG_BACK_LINEAR", INT2FIX(NK_SCHEME_FLAG_BACK_LINEAR));
+```ruby
+FLAG_BACK_LINEAR = C::SCHEME_FLAG_BACK_LINEAR
 ```
 
 The bit of `flags` set when finding the head of a character may scan back
 to the start of the text, e.g. in Shift_JIS ([`NK_SCHEME_FLAG_BACK_LINEAR`](../../c/naraku/scheme.md#nk_scheme_flag_t),
 `back_linear?`).
 
-Defined in `ext/naraku/encoding.c`, from [`NK_SCHEME_FLAG_BACK_LINEAR`](../../c/naraku/scheme.md#nk_scheme_flag_t).
+Defined in `lib/naraku/encoding.rb`.
 
 ### `FLAG_BACK_NEEDS_START`
 
-```c
-rb_define_const(naraku_cEncoding, "FLAG_BACK_NEEDS_START", INT2FIX(NK_SCHEME_FLAG_BACK_NEEDS_START));
+```ruby
+FLAG_BACK_NEEDS_START = C::SCHEME_FLAG_BACK_NEEDS_START
 ```
 
 The bit of `flags` set when the head of a character needs the parity from
 the start of the text, e.g. in UTF-16 ([`NK_SCHEME_FLAG_BACK_NEEDS_START`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
 
-Defined in `ext/naraku/encoding.c`, from [`NK_SCHEME_FLAG_BACK_NEEDS_START`](../../c/naraku/scheme.md#nk_scheme_flag_t).
+Defined in `lib/naraku/encoding.rb`.
 
 ### `FLAG_COMPAT_JIS_SCRIPT_NAMES`
 
-```c
-rb_define_const(naraku_cEncoding, "FLAG_COMPAT_JIS_SCRIPT_NAMES", INT2FIX(NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES));
+```ruby
+FLAG_COMPAT_JIS_SCRIPT_NAMES = C::SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES
 ```
 
 The bit of `flags` set when, with the compat charset, `\p{...}` accepts
@@ -117,78 +127,78 @@ the names of the Japanese scripts (Latin, Greek, Cyrillic, Hiragana,
 Katakana and Han) besides the POSIX ones, as in Shift_JIS and EUC-JP
 ([`NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
 
-Defined in `ext/naraku/encoding.c`, from [`NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`](../../c/naraku/scheme.md#nk_scheme_flag_t).
+Defined in `lib/naraku/encoding.rb`.
 
 ### `FLAG_FIXED_WIDTH`
 
-```c
-rb_define_const(naraku_cEncoding, "FLAG_FIXED_WIDTH", INT2FIX(NK_SCHEME_FLAG_FIXED_WIDTH));
+```ruby
+FLAG_FIXED_WIDTH = C::SCHEME_FLAG_FIXED_WIDTH
 ```
 
 The bit of `flags` set when all the characters have the same length
 ([`NK_SCHEME_FLAG_FIXED_WIDTH`](../../c/naraku/scheme.md#nk_scheme_flag_t), `fixed_width?`).
 
-Defined in `ext/naraku/encoding.c`, from [`NK_SCHEME_FLAG_FIXED_WIDTH`](../../c/naraku/scheme.md#nk_scheme_flag_t).
+Defined in `lib/naraku/encoding.rb`.
 
 ### `FLAG_SELF_SYNC`
 
-```c
-rb_define_const(naraku_cEncoding, "FLAG_SELF_SYNC", INT2FIX(NK_SCHEME_FLAG_SELF_SYNC));
+```ruby
+FLAG_SELF_SYNC = C::SCHEME_FLAG_SELF_SYNC
 ```
 
 The bit of `flags` set when the bytes near a position decide the head of
 the character there ([`NK_SCHEME_FLAG_SELF_SYNC`](../../c/naraku/scheme.md#nk_scheme_flag_t), `self_sync?`).
 
-Defined in `ext/naraku/encoding.c`, from [`NK_SCHEME_FLAG_SELF_SYNC`](../../c/naraku/scheme.md#nk_scheme_flag_t).
+Defined in `lib/naraku/encoding.rb`.
 
 ### `FLAG_UNICODE_CODES`
 
-```c
-rb_define_const(naraku_cEncoding, "FLAG_UNICODE_CODES", INT2FIX(NK_SCHEME_FLAG_UNICODE_CODES));
+```ruby
+FLAG_UNICODE_CODES = C::SCHEME_FLAG_UNICODE_CODES
 ```
 
 The bit of `flags` set when the codes are the code points of Unicode
 ([`NK_SCHEME_FLAG_UNICODE_CODES`](../../c/naraku/scheme.md#nk_scheme_flag_t), `unicode?`).
 
-Defined in `ext/naraku/encoding.c`, from [`NK_SCHEME_FLAG_UNICODE_CODES`](../../c/naraku/scheme.md#nk_scheme_flag_t).
+Defined in `lib/naraku/encoding.rb`.
 
 ### `FLAG_UNIMPLEMENTED`
 
-```c
-rb_define_const(naraku_cEncoding, "FLAG_UNIMPLEMENTED", INT2FIX(NK_SCHEME_FLAG_UNIMPLEMENTED));
+```ruby
+FLAG_UNIMPLEMENTED = C::SCHEME_FLAG_UNIMPLEMENTED
 ```
 
 The bit of `flags` set when the scheme is declared but not implemented
 yet ([`NK_SCHEME_FLAG_UNIMPLEMENTED`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
 
-Defined in `ext/naraku/encoding.c`, from [`NK_SCHEME_FLAG_UNIMPLEMENTED`](../../c/naraku/scheme.md#nk_scheme_flag_t).
+Defined in `lib/naraku/encoding.rb`.
 
 ### `MAX_CHAR_LEN`
 
-```c
-rb_define_const(naraku_cEncoding, "MAX_CHAR_LEN", INT2FIX(NK_SCHEME_MAX_CHAR_LEN));
+```ruby
+MAX_CHAR_LEN = C::SCHEME_MAX_CHAR_LEN
 ```
 
 The maximum length of a character in any scheme, in bytes
 ([`NK_SCHEME_MAX_CHAR_LEN`](../../c/naraku/scheme.md#nk_scheme_max_char_len)), the default capacity of `encode_with_status`.
 
-Defined in `ext/naraku/encoding.c`, from [`NK_SCHEME_MAX_CHAR_LEN`](../../c/naraku/scheme.md#nk_scheme_max_char_len).
+Defined in `lib/naraku/encoding.rb`.
 
 ### `MAX_FOLD_LEN`
 
-```c
-rb_define_const(naraku_cEncoding, "MAX_FOLD_LEN", INT2FIX(NK_MAX_FOLD_LEN));
+```ruby
+MAX_FOLD_LEN = C::MAX_FOLD_LEN
 ```
 
 The maximum number of the codes that a code folds to ([`NK_MAX_FOLD_LEN`](../../c/naraku/encoding.md#nk_max_fold_len)),
 the largest size of the result of `fold` and of the codes of `unfold`.
 
-Defined in `ext/naraku/encoding.c`, from [`NK_MAX_FOLD_LEN`](../../c/naraku/encoding.md#nk_max_fold_len).
+Defined in `lib/naraku/encoding.rb`.
 
 ### `MODES`
 
 ```ruby
-MODES = { compat: 0, consistent: 1 }.freeze
+MODES = { compat: C::CHARSET_COMPAT, consistent: C::CHARSET_CONSISTENT }.freeze
 ```
 
 The charsets of an encoding ([`nk_charset_mode_t`](../../c/naraku/encoding.md#nk_charset_mode_t)) by their names, the
@@ -200,7 +210,9 @@ Defined in `lib/naraku/encoding.rb`.
 ### `NORMALIZATION_FORMS`
 
 ```ruby
-NORMALIZATION_FORMS = { nfc: 0, nfd: 1, nfkc: 2, nfkd: 3 }.freeze
+NORMALIZATION_FORMS = {
+  nfc: C::NORMALIZATION_NFC, nfd: C::NORMALIZATION_NFD, nfkc: C::NORMALIZATION_NFKC, nfkd: C::NORMALIZATION_NFKD
+}.freeze
 ```
 
 The normalization forms of Unicode ([`nk_normalization_form_t`](../../c/naraku/encoding.md#nk_normalization_form_t)).
@@ -210,7 +222,9 @@ Defined in `lib/naraku/encoding.rb`.
 ### `PROP_KINDS`
 
 ```ruby
-PROP_KINDS = %i[unsupported static derived].freeze
+PROP_KINDS = {
+  C::PROP_UNSUPPORTED => :unsupported, C::PROP_STATIC => :static, C::PROP_DERIVED => :derived
+}.then { |names| Array.new(names.size) { names.fetch(it) } }.freeze
 ```
 
 How a charset has a property ([`nk_prop_kind_t`](../../c/naraku/encoding.md#nk_prop_kind_t)) by their values, as
@@ -224,7 +238,9 @@ Defined in `lib/naraku/encoding.rb`.
 ### `RANGE_KINDS`
 
 ```ruby
-RANGE_KINDS = %i[seven_bit valid broken].freeze
+RANGE_KINDS = {
+  C::RANGE_7BIT => :seven_bit, C::RANGE_VALID => :valid, C::RANGE_BROKEN => :broken
+}.then { |names| Array.new(names.size) { names.fetch(it) } }.freeze
 ```
 
 The kinds of a text that `scan` tells ([`nk_range_kind_t`](../../c/naraku/scheme.md#nk_range_kind_t)) by their
@@ -237,11 +253,15 @@ Defined in `lib/naraku/encoding.rb`.
 ### `SCHEMES`
 
 ```ruby
-SCHEMES = %i[
-  single_byte us_ascii utf_8 wtf_8 cesu_8
-  utf_16le utf_16be wtf_16le wtf_16be utf_32le utf_32be
-  shift_jis euc_jp euc_kr euc_tw big5 big5_hkscs big5_uao gbk cp949 gb18030 emacs_mule
-].freeze
+SCHEMES = {
+  C::SCHEME_SINGLE_BYTE => :single_byte, C::SCHEME_US_ASCII => :us_ascii, C::SCHEME_UTF_8 => :utf_8,
+  C::SCHEME_WTF_8 => :wtf_8, C::SCHEME_CESU_8 => :cesu_8, C::SCHEME_UTF_16LE => :utf_16le,
+  C::SCHEME_UTF_16BE => :utf_16be, C::SCHEME_WTF_16LE => :wtf_16le, C::SCHEME_WTF_16BE => :wtf_16be,
+  C::SCHEME_UTF_32LE => :utf_32le, C::SCHEME_UTF_32BE => :utf_32be, C::SCHEME_SHIFT_JIS => :shift_jis,
+  C::SCHEME_EUC_JP => :euc_jp, C::SCHEME_EUC_KR => :euc_kr, C::SCHEME_EUC_TW => :euc_tw, C::SCHEME_BIG5 => :big5,
+  C::SCHEME_BIG5_HKSCS => :big5_hkscs, C::SCHEME_BIG5_UAO => :big5_uao, C::SCHEME_GBK => :gbk,
+  C::SCHEME_CP949 => :cp949, C::SCHEME_GB18030 => :gb18030, C::SCHEME_EMACS_MULE => :emacs_mule
+}.then { |names| Array.new(names.size) { names.fetch(it) } }.freeze
 ```
 
 The names of the schemes ([`nk_scheme_t`](../../c/naraku/scheme.md#nk_scheme_t)) by their values: the scheme of
@@ -252,36 +272,36 @@ Defined in `lib/naraku/encoding.rb`.
 
 ### `SCHEME_COUNT`
 
-```c
-rb_define_const(naraku_cEncoding, "SCHEME_COUNT", INT2FIX(NK_SCHEME_COUNT));
+```ruby
+SCHEME_COUNT = C::SCHEME_COUNT
 ```
 
 The number of the schemes ([`NK_SCHEME_COUNT`](../../c/naraku/scheme.md#nk_scheme_count)), the size of `SCHEMES`.
 
-Defined in `ext/naraku/encoding.c`, from [`NK_SCHEME_COUNT`](../../c/naraku/scheme.md#nk_scheme_count).
+Defined in `lib/naraku/encoding.rb`.
 
 ### `UNICODE_OLDEST_VERSION`
 
-```c
-rb_define_const(naraku_cEncoding, "UNICODE_OLDEST_VERSION", UINT2NUM(NK_UNICODE_OLDEST_VERSION));
+```ruby
+UNICODE_OLDEST_VERSION = C::UNICODE_OLDEST_VERSION
 ```
 
 The oldest version of Unicode that `Encoding.unicode_upper_or_titlecase?`
 and `starts_constant?` answer for ([`NK_UNICODE_OLDEST_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_oldest_version)), in the
 form of `UNICODE_VERSION`.
 
-Defined in `ext/naraku/encoding.c`, from [`NK_UNICODE_OLDEST_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_oldest_version).
+Defined in `lib/naraku/encoding.rb`.
 
 ### `UNICODE_VERSION`
 
-```c
-rb_define_const(naraku_cEncoding, "UNICODE_VERSION", UINT2NUM(NK_UNICODE_VERSION));
+```ruby
+UNICODE_VERSION = C::UNICODE_VERSION
 ```
 
 The version of Unicode of the Unicode charset ([`NK_UNICODE_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_version)), as
 `(major << 16) | (minor << 8) | update`.
 
-Defined in `ext/naraku/encoding.c`, from [`NK_UNICODE_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_version).
+Defined in `lib/naraku/encoding.rb`.
 
 ### The constants of `define_encoding` (98 constants)
 
@@ -404,7 +424,7 @@ matched ignoring ASCII case, `_`, `-` and white space. Raises
 [`Naraku::Error`](Error.md) for an unknown name, also for the name of a property of
 strings (`Encoding.prop_name_lookup` finds both).
 
-Defined in `ext/naraku/encoding.c` (`encoding_s_prop_lookup`). Calls [`nk_prop_lookup`](../../c/naraku/encoding.md#nk_prop_lookup).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_prop_lookup`](../../c/naraku/encoding.md#nk_prop_lookup) (through [`Naraku::C.prop_lookup`](C.md#prop_lookup)).
 
 ### `.prop_name_lookup`
 
@@ -415,7 +435,7 @@ prop_name_lookup(name)
 Returns `[:char, char_prop]` for a property of characters, or
 `[:string, string_prop]` for a property of strings ([`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup)).
 
-Defined in `ext/naraku/encoding.c` (`encoding_s_prop_name_lookup`). Calls [`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup) (through [`Naraku::C.prop_name_lookup`](C.md#prop_name_lookup)).
 
 ### `.scheme_info`
 
@@ -425,7 +445,7 @@ scheme_info(scheme)
 
 Returns `[min_len, max_len, single_byte_below, flags]` of a scheme.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_info`](../../c/naraku/scheme.md#nk_scheme_info) (through `_scheme_info`).
+Defined in `lib/naraku/encoding.rb`.
 
 ### `.unicode_upper_or_titlecase?`
 
@@ -441,7 +461,7 @@ update`, `UNICODE_VERSION` by default; a version older than
 `UNICODE_OLDEST_VERSION` is answered as `UNICODE_OLDEST_VERSION`, and a
 newer one than `UNICODE_VERSION` as `UNICODE_VERSION`.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_unicode_is_upper_or_titlecase`](../../c/naraku/encoding.md#nk_unicode_is_upper_or_titlecase) (through `_unicode_upper_or_titlecase?`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_unicode_is_upper_or_titlecase`](../../c/naraku/encoding.md#nk_unicode_is_upper_or_titlecase) (through [`Naraku::C.unicode_is_upper_or_titlecase`](C.md#unicode_is_upper_or_titlecase)).
 
 ## Instance methods
 
@@ -481,7 +501,7 @@ of a character (a continuation byte or a trail byte) in the scheme
 `false` in the single-byte schemes. Raises `ArgumentError` for another
 value of `byte`.
 
-Defined in `ext/naraku/encoding.c` (`encoding_can_be_non_first_byte_p`). Calls [`nk_scheme_can_be_non_first_byte`](../../c/naraku/scheme.md#nk_scheme_can_be_non_first_byte).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_can_be_non_first_byte`](../../c/naraku/scheme.md#nk_scheme_can_be_non_first_byte) (through [`Naraku::C.scheme_can_be_non_first_byte`](C.md#scheme_can_be_non_first_byte)).
 
 ### `#case_map`
 
@@ -496,7 +516,7 @@ capacity of the output; `nil` (the default) takes the bound of
 [`nk_encoding_case_map_bound`](../../c/naraku/encoding.md#nk_encoding_case_map_bound) for the input, which is enough for the whole
 input. `state` (the bits of [`nk_case_map_state_t`](../../c/naraku/encoding.md#nk_case_map_state_t)) continues a mapping.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_case_map_bound`](../../c/naraku/encoding.md#nk_encoding_case_map_bound), [`nk_encoding_case_map`](../../c/naraku/encoding.md#nk_encoding_case_map) (through `_case_map`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_case_map_bound`](../../c/naraku/encoding.md#nk_encoding_case_map_bound), [`nk_encoding_case_map`](../../c/naraku/encoding.md#nk_encoding_case_map) (through [`Naraku::C.encoding_case_map_bound`](C.md#encoding_case_map_bound), [`Naraku::C.encoding_case_map`](C.md#encoding_case_map)).
 
 ### `#case_map_code`
 
@@ -510,7 +530,7 @@ in the charset of `mode` ([`nk_encoding_case_map_code`](../../c/naraku/encoding.
 3 codes, `[code]` for a code without the mapping. `:capitalize` maps the
 code as the first character of a text.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_case_map_code`](../../c/naraku/encoding.md#nk_encoding_case_map_code) (through `_case_map_code`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_case_map_code`](../../c/naraku/encoding.md#nk_encoding_case_map_code) (through [`Naraku::C.encoding_case_map_code`](C.md#encoding_case_map_code)).
 
 ### `#char_head`
 
@@ -525,7 +545,7 @@ by the end), and `bytes.bytesize` when `pos` is it. For a broken text, it
 may not agree with the characters that `next_char` reads. Raises
 `ArgumentError` for a position beyond the text.
 
-Defined in `ext/naraku/encoding.c` (`encoding_char_head`). Calls [`nk_scheme_char_head`](../../c/naraku/scheme.md#nk_scheme_char_head).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_char_head`](../../c/naraku/scheme.md#nk_scheme_char_head) (through [`Naraku::C.scheme_char_head`](C.md#scheme_char_head)).
 
 ### `#char_head_cached`
 
@@ -541,7 +561,7 @@ scheme, the one of the encoding that first uses it: the encodings of the
 same scheme (`scheme`) may share it. Raises `ArgumentError` for a position
 beyond the text, and when the cache is of another scheme.
 
-Defined in `ext/naraku/encoding.c` (`encoding_char_head_cached`). Calls [`nk_scheme_char_head_cached`](../../c/naraku/scheme.md#nk_scheme_char_head_cached).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_char_head_cached`](../../c/naraku/scheme.md#nk_scheme_char_head_cached) (through [`Naraku::C.scheme_char_head_cached`](C.md#scheme_char_head_cached)).
 
 ### `#char_name_lookup`
 
@@ -553,7 +573,7 @@ The characters a name (as in `\N{...}`) names, as codes of this encoding
 with the charset of `mode`: `[:char, [code]]` for a character, or
 `[:sequence, codes]` for a named character sequence.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup), [`nk_char_name_strings`](../../c/naraku/encoding.md#nk_char_name_strings) (through `_char_name_lookup`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup), [`nk_char_name_strings`](../../c/naraku/encoding.md#nk_char_name_strings) (through [`Naraku::C.encoding_char_name_lookup`](C.md#encoding_char_name_lookup), [`Naraku::C.char_name_strings`](C.md#char_name_strings)).
 
 ### `#count`
 
@@ -565,7 +585,7 @@ The number of the characters of the text `bytes`, an invalid unit (as
 `next_char` reads it) counted as one character ([`nk_scheme_count`](../../c/naraku/scheme.md#nk_scheme_count-1)): an
 Integer.
 
-Defined in `ext/naraku/encoding.c` (`encoding_count`). Calls [`nk_scheme_count`](../../c/naraku/scheme.md#nk_scheme_count-1).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_count`](../../c/naraku/scheme.md#nk_scheme_count-1) (through [`Naraku::C.scheme_count`](C.md#scheme_count)).
 
 ### `#count_valid`
 
@@ -577,7 +597,7 @@ count_valid(bytes)
 The result for a text with an invalid or incomplete character is not
 specified.
 
-Defined in `ext/naraku/encoding.c` (`encoding_count_valid`). Calls [`nk_scheme_count_valid`](../../c/naraku/scheme.md#nk_scheme_count_valid).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_count_valid`](../../c/naraku/scheme.md#nk_scheme_count_valid) (through [`Naraku::C.scheme_count_valid`](C.md#scheme_count_valid)).
 
 ### `#encode`
 
@@ -599,7 +619,7 @@ encode_with_status(code, cap = MAX_CHAR_LEN)
 
 Returns `[status, bytes]`, or `[status, len]` if `cap` is `nil`.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_encode`](../../c/naraku/scheme.md#nk_scheme_encode) (through `_encode`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_encode`](../../c/naraku/scheme.md#nk_scheme_encode) (through [`Naraku::C.scheme_encode`](C.md#scheme_encode)).
 
 ### `#fixed_width?`
 
@@ -635,7 +655,7 @@ in the charset of `mode` ([`nk_encoding_fold`](../../c/naraku/encoding.md#nk_enc
 folding to several codes is used only when all of them are in the
 charset.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_fold`](../../c/naraku/encoding.md#nk_encoding_fold) (through `_fold`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_fold`](../../c/naraku/encoding.md#nk_encoding_fold) (through [`Naraku::C.encoding_fold`](C.md#encoding_fold)).
 
 ### `#fold_classes`
 
@@ -647,7 +667,7 @@ Returns `[[folded, codes], ...]`, one per class of case folding
 ([`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes)): `codes` fold to `folded`, other than
 `folded[0]` itself when `folded` is one code.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_case_fold_valid`](../../c/naraku/encoding.md#nk_case_fold_valid), [`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes) (through `_fold_classes`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_case_fold_valid`](../../c/naraku/encoding.md#nk_case_fold_valid), [`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes) (through [`Naraku::C.case_fold_valid`](C.md#case_fold_valid), [`Naraku::C.encoding_fold_classes`](C.md#encoding_fold_classes)).
 
 ### `#grapheme_boundaries`
 
@@ -658,7 +678,7 @@ grapheme_boundaries(bytes, mode: :compat)
 The boundaries of the grapheme clusters of the whole text `bytes`, from 0
 to `bytes.bytesize`.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_next`](../../c/naraku/encoding.md#nk_encoding_grapheme_next) (through `_grapheme_boundaries`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_next`](../../c/naraku/encoding.md#nk_encoding_grapheme_next) (through [`Naraku::C.encoding_grapheme_next`](C.md#encoding_grapheme_next)).
 
 ### `#grapheme_boundary?`
 
@@ -671,7 +691,7 @@ a boundary of the grapheme clusters with the charset of `mode`
 ([`nk_encoding_grapheme_is_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_is_boundary)): `true` or `false`. Raises
 `ArgumentError` for a position out of the text.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_is_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_is_boundary) (through `_grapheme_boundary?`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_is_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_is_boundary) (through [`Naraku::C.encoding_grapheme_is_boundary`](C.md#encoding_grapheme_is_boundary)).
 
 ### `#grapheme_count`
 
@@ -683,7 +703,7 @@ The number of the grapheme clusters of the whole text `bytes` with the
 charset of `mode` ([`nk_encoding_grapheme_count`](../../c/naraku/encoding.md#nk_encoding_grapheme_count)): an Integer, one less
 than the size of `grapheme_boundaries`.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_count`](../../c/naraku/encoding.md#nk_encoding_grapheme_count) (through `_grapheme_count`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_count`](../../c/naraku/encoding.md#nk_encoding_grapheme_count) (through [`Naraku::C.encoding_grapheme_count`](C.md#encoding_grapheme_count)).
 
 ### `#grapheme_next_boundary`
 
@@ -696,7 +716,7 @@ position `pos`, with the charset of `mode`
 ([`nk_encoding_grapheme_next_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_next_boundary)): the end of the cluster at `pos`
 when `pos` is a boundary, and `bytes.bytesize` when `pos` is it or more.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_next_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_next_boundary) (through `_grapheme_next_boundary`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_next_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_next_boundary) (through [`Naraku::C.encoding_grapheme_next_boundary`](C.md#encoding_grapheme_next_boundary)).
 
 ### `#grapheme_prev_boundary`
 
@@ -710,7 +730,7 @@ position `pos` (0 to `bytes.bytesize`), with the charset of `mode`
 the character before `pos`, and 0 when `pos` is 0. Raises
 `ArgumentError` for a position out of the text.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_prev_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_prev_boundary) (through `_grapheme_prev_boundary`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_grapheme_prev_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_prev_boundary) (through [`Naraku::C.encoding_grapheme_prev_boundary`](C.md#encoding_grapheme_prev_boundary)).
 
 ### `#has?`
 
@@ -723,7 +743,7 @@ a number, as `prop_kind` takes it) in the charset of `mode`
 ([`nk_encoding_has`](../../c/naraku/encoding.md#nk_encoding_has)): `true` or `false`, and `false` when the charset
 does not have the property.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_has`](../../c/naraku/encoding.md#nk_encoding_has) (through `_has?`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_has`](../../c/naraku/encoding.md#nk_encoding_has) (through [`Naraku::C.encoding_has`](C.md#encoding_has)).
 
 ### `#has_prism_encoding?`
 
@@ -736,7 +756,7 @@ whether `nk_prism_encoding_NAME` (`naraku_prism.h`,
 `naraku/prism_encodings.h`) exists for it: `true` or `false`. The light
 parser (`Naraku::Parser#parse_light`) takes only these encodings.
 
-Defined in `ext/naraku/encoding.c` (`encoding_has_prism_encoding_p`).
+Defined in `lib/naraku/encoding.rb`.
 
 ### `#inspect`
 
@@ -760,7 +780,7 @@ The length of the maximal invalid subpart at the head of the text `bytes`
 of a valid character, or 1 when there is no such prefix. Raises
 `ArgumentError` for an empty `bytes`.
 
-Defined in `ext/naraku/encoding.c` (`encoding_invalid_span`). Calls [`nk_scheme_invalid_span`](../../c/naraku/scheme.md#nk_scheme_invalid_span).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_invalid_span`](../../c/naraku/scheme.md#nk_scheme_invalid_span) (through [`Naraku::C.scheme_invalid_span`](C.md#scheme_invalid_span)).
 
 ### `#max_len`
 
@@ -802,7 +822,7 @@ next_char(bytes)
 
 Returns `[status, len, code, missing]`.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_next`](../../c/naraku/scheme.md#nk_scheme_next) (through `_next_char`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_next`](../../c/naraku/scheme.md#nk_scheme_next) (through [`Naraku::C.scheme_next`](C.md#scheme_next)).
 
 ### `#next_valid`
 
@@ -812,7 +832,7 @@ next_valid(bytes)
 
 Returns `[code, len]`.
 
-Defined in `ext/naraku/encoding.c` (`encoding_next_valid`). Calls [`nk_scheme_next_valid`](../../c/naraku/scheme.md#nk_scheme_next_valid).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_next_valid`](../../c/naraku/scheme.md#nk_scheme_next_valid) (through [`Naraku::C.scheme_next_valid`](C.md#scheme_next_valid)).
 
 ### `#normalize`
 
@@ -832,7 +852,7 @@ not fit in the output. `cap` is the capacity of the output; `nil` (the
 default) takes the bound of [`nk_encoding_normalize_bound`](../../c/naraku/encoding.md#nk_encoding_normalize_bound) for the input,
 which is enough for the whole input.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_normalize_bound`](../../c/naraku/encoding.md#nk_encoding_normalize_bound), [`nk_encoding_normalize`](../../c/naraku/encoding.md#nk_encoding_normalize) (through `_normalize`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_normalize_bound`](../../c/naraku/encoding.md#nk_encoding_normalize_bound), [`nk_encoding_normalize`](../../c/naraku/encoding.md#nk_encoding_normalize) (through [`Naraku::C.encoding_normalize_bound`](C.md#encoding_normalize_bound), [`Naraku::C.encoding_normalize`](C.md#encoding_normalize)).
 
 ### `#normalized?`
 
@@ -846,7 +866,7 @@ leaves it as it is ([`nk_encoding_is_normalized`](../../c/naraku/encoding.md#nk_
 Raises [`Naraku::Error`](Error.md) for the errors of `normalize` (also for an invalid
 character after a piece that is not normalized).
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_is_normalized`](../../c/naraku/encoding.md#nk_encoding_is_normalized) (through `_normalized?`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_is_normalized`](../../c/naraku/encoding.md#nk_encoding_is_normalized) (through [`Naraku::C.encoding_is_normalized`](C.md#encoding_is_normalized)).
 
 ### `#normalized_span`
 
@@ -861,7 +881,7 @@ of `mode` changes, or `bytes.bytesize` when it changes none
 the end of that piece. Raises [`Naraku::Error`](Error.md) for the errors of
 `normalize` there.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_normalized_span`](../../c/naraku/encoding.md#nk_encoding_normalized_span) (through `_normalized_span`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_normalized_span`](../../c/naraku/encoding.md#nk_encoding_normalized_span) (through [`Naraku::C.encoding_normalized_span`](C.md#encoding_normalized_span)).
 
 ### `#offset_of`
 
@@ -874,7 +894,7 @@ The offset of the character at the index `index` (from 0) of the text
 ([`nk_scheme_offset_of`](../../c/naraku/scheme.md#nk_scheme_offset_of)), or `bytes.bytesize` when the text has `index`
 characters or less.
 
-Defined in `ext/naraku/encoding.c` (`encoding_offset_of`). Calls [`nk_scheme_offset_of`](../../c/naraku/scheme.md#nk_scheme_offset_of).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_offset_of`](../../c/naraku/scheme.md#nk_scheme_offset_of) (through [`Naraku::C.scheme_offset_of`](C.md#scheme_offset_of)).
 
 ### `#offset_of_valid`
 
@@ -886,7 +906,7 @@ offset_of_valid(bytes, index)
 ([`nk_scheme_offset_of_valid`](../../c/naraku/scheme.md#nk_scheme_offset_of_valid)). The result for a text with an invalid or
 incomplete character is not specified, but is at most `bytes.bytesize`.
 
-Defined in `ext/naraku/encoding.c` (`encoding_offset_of_valid`). Calls [`nk_scheme_offset_of_valid`](../../c/naraku/scheme.md#nk_scheme_offset_of_valid).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_offset_of_valid`](../../c/naraku/scheme.md#nk_scheme_offset_of_valid) (through [`Naraku::C.scheme_offset_of_valid`](C.md#scheme_offset_of_valid)).
 
 ### `#prop_kind`
 
@@ -899,7 +919,7 @@ How the charset of `mode` has the property of characters `prop`, a name
 ([`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind)). `:unsupported` also for a number that is not
 a property of characters. Raises [`Naraku::Error`](Error.md) for an unknown name.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind) (through `_prop_kind`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind) (through [`Naraku::C.encoding_prop_kind`](C.md#encoding_prop_kind)).
 
 ### `#prop_ranges`
 
@@ -914,7 +934,7 @@ inclusive Ranges of Integers that do not overlap
 have codes that are not valid characters of the scheme. Raises
 [`Naraku::Error`](Error.md) for a property that the charset does not have.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_prop_cache_new`](../../c/naraku/encoding.md#nk_prop_cache_new), [`nk_encoding_prop_ranges_cached`](../../c/naraku/encoding.md#nk_encoding_prop_ranges_cached), [`nk_prop_cache_free`](../../c/naraku/encoding.md#nk_prop_cache_free) (through `_prop_ranges`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_ranges_cached`](../../c/naraku/encoding.md#nk_encoding_prop_ranges_cached) (through [`Naraku::C.encoding_prop_ranges_cached`](C.md#encoding_prop_ranges_cached)).
 
 ### `#scan`
 
@@ -924,7 +944,7 @@ scan(bytes)
 
 Returns `[kind, first_invalid]`.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_scan`](../../c/naraku/scheme.md#nk_scheme_scan) (through `_scan`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_scan`](../../c/naraku/scheme.md#nk_scheme_scan) (through [`Naraku::C.scheme_scan`](C.md#scheme_scan)).
 
 ### `#scheme`
 
@@ -971,7 +991,7 @@ are not always the bytes below `single_byte_below`: in Shift_JIS,
 0xA1..0xDF (the single-byte katakana) are also single-byte characters.
 Raises `ArgumentError` for another value of `byte`.
 
-Defined in `ext/naraku/encoding.c` (`encoding_single_byte_char_p`). Calls [`nk_scheme_info`](../../c/naraku/scheme.md#nk_scheme_info), [`nk_scheme_info_is_single_byte_char`](../../c/naraku/scheme.md#nk_scheme_info_is_single_byte_char).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_info_is_single_byte_char`](../../c/naraku/scheme.md#nk_scheme_info_is_single_byte_char) (through [`Naraku::C.scheme_info_is_single_byte_char`](C.md#scheme_info_is_single_byte_char)).
 
 ### `#starts_constant?`
 
@@ -985,7 +1005,7 @@ Unicode charset, an uppercase or titlecase letter in the version
 `unicode_version` of Unicode (as `Encoding.unicode_upper_or_titlecase?`);
 the other charsets do not use `unicode_version`.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_starts_constant`](../../c/naraku/encoding.md#nk_encoding_starts_constant) (through `_starts_constant?`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_starts_constant`](../../c/naraku/encoding.md#nk_encoding_starts_constant) (through [`Naraku::C.encoding_starts_constant`](C.md#encoding_starts_constant)).
 
 ### `#string_prop_kind`
 
@@ -999,7 +1019,7 @@ number, as `Encoding.prop_name_lookup` gives it): one of `PROP_KINDS`
 their strings (`string_prop_strings`); `:unsupported` also for a number
 that is not a property of strings.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_string_prop_kind`](../../c/naraku/encoding.md#nk_encoding_string_prop_kind) (through `_string_prop_kind`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_string_prop_kind`](../../c/naraku/encoding.md#nk_encoding_string_prop_kind) (through [`Naraku::C.encoding_string_prop_kind`](C.md#encoding_string_prop_kind)).
 
 ### `#string_prop_strings`
 
@@ -1010,7 +1030,7 @@ string_prop_strings(string_prop, mode: :compat)
 The strings of the property of strings `string_prop` (a number, as the
 parser gives it), as arrays of codes.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_prop_cache_new`](../../c/naraku/encoding.md#nk_prop_cache_new), [`nk_encoding_string_prop_strings_cached`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings_cached), [`nk_prop_cache_free`](../../c/naraku/encoding.md#nk_prop_cache_free) (through `_string_prop_strings`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_string_prop_strings_cached`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings_cached) (through [`Naraku::C.encoding_string_prop_strings_cached`](C.md#encoding_string_prop_strings_cached)).
 
 ### `#unfold`
 
@@ -1021,7 +1041,7 @@ unfold(codes, case_fold = CaseFold::DEFAULT, mode: :compat, exact: false)
 Returns `[[folded_len, code], ...]`. With `exact: true`, only the codes
 that fold to all of `codes` ([`nk_encoding_unfold_exact`](../../c/naraku/encoding.md#nk_encoding_unfold_exact)).
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_unfold_exact`](../../c/naraku/encoding.md#nk_encoding_unfold_exact), [`nk_encoding_unfold`](../../c/naraku/encoding.md#nk_encoding_unfold) (through `_unfold`).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_unfold_exact`](../../c/naraku/encoding.md#nk_encoding_unfold_exact), [`nk_encoding_unfold`](../../c/naraku/encoding.md#nk_encoding_unfold) (through [`Naraku::C.encoding_unfold_exact`](C.md#encoding_unfold_exact), [`Naraku::C.encoding_unfold`](C.md#encoding_unfold)).
 
 ### `#unicode?`
 

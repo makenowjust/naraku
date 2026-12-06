@@ -7,6 +7,14 @@ module Naraku
     # `nil` for an error raised without one (e.g., by Ruby code). Its
     # category is `Naraku.error_category(error_code)`.
     attr_reader :error_code
+
+    # The error of the code `error_code` that a function of the C API returned
+    # (a function of `Naraku::C`), with the message of the code.
+    def self.from_code(error_code) # :nodoc:
+      error = new(C.error_message(error_code))
+      error.instance_variable_set(:@error_code, error_code)
+      error
+    end
   end
 
   class ParseError < Error
