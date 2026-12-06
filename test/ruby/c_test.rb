@@ -9,8 +9,8 @@ require_relative 'test_helper'
 # exception, not a crash.
 class CTest < Minitest::Test
   C = Naraku::C
-  UTF_8 = Naraku::Encoding::UTF_8
-  SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
+  UTF_8 = C::Encoding::UTF_8
+  SHIFT_JIS = C::Encoding::SHIFT_JIS
   CASE_FOLD = { mode: C::CASE_FOLD_MODE_FULL, locale: C::CASE_FOLD_LOCALE_NONE }.freeze
   OPTIONS = {
     extended_mode: false, ignore_case: false, dot_allows_newline: false, char_type_is_ascii_only: true,
@@ -48,7 +48,7 @@ class CTest < Minitest::Test
   }.freeze
 
   def new_parser(pattern = 'a', encoding: UTF_8, options: OPTIONS)
-    parser = Naraku::Parser.allocate
+    parser = C::Parser.allocate
     assert_equal C::SUCCESS, C.parser_init(encoding, pattern, options, parser)
     parser
   end
@@ -164,7 +164,7 @@ class CTest < Minitest::Test
     bytes = long.call
     assert_equal 'a'.b, C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, bytes, changing(bytes, 8)).last
     bytes = long.call
-    parser = Naraku::Parser.allocate
+    parser = C::Parser.allocate
     assert_equal C::SUCCESS, C.parser_init(UTF_8, bytes, OPTIONS.merge(stack_base: changing(bytes, 0)), parser)
     assert_equal 'a', C.parser_t(parser)[:pattern_bytes_begin]
     bytes = long.call
@@ -174,7 +174,7 @@ class CTest < Minitest::Test
   # The cache is of its bytes also when a conversion changes them or the cache.
   def test_number_that_changes_the_cache
     text = "\x82\xA0".b * 2000
-    cache = Naraku::Encoding::HeadCache.allocate
+    cache = C::HeadCache.allocate
     C.head_cache_init(cache, 100)
     assert_equal 3998, C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, text, 3999, cache)
     # The bytes are other bytes after the conversion.
@@ -196,7 +196,7 @@ class CTest < Minitest::Test
 
   def test_head_cache
     text = "\x82\xA0\x82\xA2".b
-    cache = Naraku::Encoding::HeadCache.allocate
+    cache = C::HeadCache.allocate
     assert_equal({ bits_cap: 0, filled_to: 0 }, C.head_cache_t(cache))
     assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, text, 3, cache) }
     assert_nil C.head_cache_init(cache, 1)
@@ -208,7 +208,7 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, "\x82\xA0\x82\xA0".b, 3, cache) }
     assert_equal 2, C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, text.dup, 3, cache)
     changed = "\x82\xA0\x82\xA2".b
-    other = Naraku::Encoding::HeadCache.allocate
+    other = C::HeadCache.allocate
     C.head_cache_init(other, 1)
     assert_equal 0, C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, changed, 1, other)
     changed.clear
@@ -222,10 +222,10 @@ class CTest < Minitest::Test
   end
 
   def test_head_cache_that_is_not_one
-    cache = Naraku::Encoding::HeadCache.allocate
+    cache = C::HeadCache.allocate
     assert_raises(ArgumentError) { C.head_cache_init(cache, -1) }
     assert_raises(TypeError) { C.head_cache_init(cache, nil) }
-    [nil, 'cache', UTF_8, Naraku::Parser.allocate].each do |object|
+    [nil, 'cache', UTF_8, C::Parser.allocate].each do |object|
       assert_raises(TypeError) { C.head_cache_init(object, 1) }
       assert_raises(TypeError) { C.head_cache_t(object) }
       assert_raises(TypeError) { C.scheme_char_head_cached(C::SCHEME_UTF_8, 'a', 0, object) }
@@ -251,16 +251,17 @@ class CTest < Minitest::Test
   end
 
   def test_encoding_that_is_not_one
-    [nil, 'UTF-8', Encoding::UTF_8, C::PrismEncoding::UTF_8, Naraku::Parser.allocate].each do |object|
+    # Also an encoding of the API, which is not the one of C that it has.
+    [nil, 'UTF-8', Encoding::UTF_8, Naraku::Encoding::UTF_8, C::PrismEncoding::UTF_8, C::Parser.allocate].each do |object|
       MODE_CALLS.each do |name, arguments|
         assert_raises(TypeError, name) { C.public_send(name, object, C::CHARSET_COMPAT, *arguments) }
       end
       assert_raises(TypeError) { C.encoding_t(object) }
       assert_raises(TypeError) { C.encoding_case_map_bound(object, C::CASE_MAP_UPCASE, 1) }
       assert_raises(TypeError) { C.encoding_normalize_bound(object, C::NORMALIZATION_NFC, 1) }
-      assert_raises(TypeError) { C.parser_init(object, 'a', OPTIONS, Naraku::Parser.allocate) }
+      assert_raises(TypeError) { C.parser_init(object, 'a', OPTIONS, C::Parser.allocate) }
     end
-    assert_raises(TypeError) { Naraku::Encoding.allocate }
+    assert_raises(TypeError) { C::Encoding.allocate }
   end
 
   def test_properties
@@ -290,7 +291,7 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { C.prop_cache_free(cache) }
     assert_raises(ArgumentError) { C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, hiragana, cache) }
     assert_raises(ArgumentError) { C.encoding_string_prop_strings_cached(UTF_8, C::CHARSET_COMPAT, 0, cache) }
-    [nil, 'cache', UTF_8, Naraku::Encoding::HeadCache.allocate].each do |object|
+    [nil, 'cache', UTF_8, C::HeadCache.allocate].each do |object|
       assert_raises(TypeError) { C.prop_cache_free(object) }
       assert_raises(TypeError) { C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, hiragana, object) }
       assert_raises(TypeError) { C.encoding_string_prop_strings_cached(UTF_8, C::CHARSET_COMPAT, 0, object) }
@@ -325,7 +326,7 @@ class CTest < Minitest::Test
       assert_equal [0, []], C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61], 18)
       assert_equal [0, []], C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61], 18)
       assert_equal [0, []], C.encoding_fold_classes(UTF_8, C::CHARSET_COMPAT, case_fold, 100)
-      assert_equal C::ERR_INVALID_CASE_FOLD, C.parser_init(UTF_8, 'a', OPTIONS.merge(case_fold:), Naraku::Parser.allocate)
+      assert_equal C::ERR_INVALID_CASE_FOLD, C.parser_init(UTF_8, 'a', OPTIONS.merge(case_fold:), C::Parser.allocate)
     end
     [nil, [0, 0], {}, { mode: 0 }, { mode: 0, locale: 0, more: 0 }, { mode: 0, local: 0 }].each do |case_fold|
       error = case_fold.is_a?(Hash) ? ArgumentError : TypeError
@@ -358,7 +359,7 @@ class CTest < Minitest::Test
   end
 
   def test_fold_classes
-    ascii = Naraku::Encoding::US_ASCII
+    ascii = C::Encoding::US_ASCII
     total, none = C.encoding_fold_classes(ascii, C::CHARSET_COMPAT, CASE_FOLD, 0)
     assert_equal 26 * 4, total
     assert_empty none
@@ -438,6 +439,25 @@ class CTest < Minitest::Test
     assert_raises(TypeError) { C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, :nfd, e_acute, 8) }
   end
 
+  # The errors are in the result, with what was read before them.
+  def test_normalize_errors
+    result, dst = C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, "a\xFFb".b, 8)
+    assert_equal({ read: 1, written: 1, error: C::ERR_INVALID_BYTE_SEQUENCE, no_room: false, modified: false }, result)
+    assert_equal 'a'.b, dst
+    result, dst = C.encoding_normalize(SHIFT_JIS, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, 'a', 8)
+    assert_equal({ read: 0, written: 0, error: C::ERR_UNSUPPORTED_ENCODING, no_room: false, modified: false }, result)
+    assert_equal ''.b, dst
+  end
+
+  # An invalid character is an error of the result, with what was read before it.
+  def test_case_map_errors
+    result, state, dst = C.encoding_case_map(UTF_8, C::CHARSET_COMPAT, C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE,
+                                             C::CASE_MAP_STATE_INIT, "a\xFFb".b, 8)
+    assert_equal({ read: 1, written: 1, error: C::ERR_INVALID_BYTE_SEQUENCE, no_room: false, modified: true }, result)
+    assert_equal %i[bits], state.keys
+    assert_equal 'A'.b, dst
+  end
+
   def test_grapheme
     text = "e\u0301a"
     assert_equal [3, { value: 0 }], C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, C::GRAPHEME_STATE_INIT, text)
@@ -448,7 +468,7 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, {}, text) }
     assert_raises(TypeError) { C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, 0, text) }
     # A cache of the boundaries is not taken yet.
-    [0, {}, Naraku::Encoding::HeadCache.allocate].each do |cache|
+    [0, {}, C::HeadCache.allocate].each do |cache|
       assert_raises(TypeError) { C.encoding_grapheme_is_boundary(UTF_8, C::CHARSET_COMPAT, text, 0, cache) }
       assert_raises(TypeError) { C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, text, 0, cache) }
       assert_raises(TypeError) { C.encoding_grapheme_prev_boundary(UTF_8, C::CHARSET_COMPAT, text, 0, cache) }
@@ -503,7 +523,7 @@ class CTest < Minitest::Test
   end
 
   def test_parser_out_of_its_order
-    parser = Naraku::Parser.allocate
+    parser = C::Parser.allocate
     # Before `parser_init`.
     %i[parser_parse parser_warnings parser_execution_settings parser_t parser_free].each do |name|
       assert_raises(ArgumentError, name) { C.public_send(name, parser) }
@@ -538,14 +558,14 @@ class CTest < Minitest::Test
     assert_equal 1, C.parser_t(parser)[:error_bytes]
     assert_raises(TypeError) { C.parser_postprocess(parser, node) }
     # An error of initializing leaves a parser to initialize.
-    parser = Naraku::Parser.allocate
+    parser = C::Parser.allocate
     assert_equal C::ERR_INVALID_CASE_FOLD, C.parser_init(UTF_8, 'a', OPTIONS.merge(case_fold: { mode: 9, locale: 0 }), parser)
     assert_raises(ArgumentError) { C.parser_parse(parser) }
     assert_equal C::SUCCESS, C.parser_init(UTF_8, 'a', OPTIONS, parser)
   end
 
   def test_parser_arguments_that_are_not_ones
-    [nil, 'parser', UTF_8, Naraku::Encoding::HeadCache.allocate].each do |object|
+    [nil, 'parser', UTF_8, C::HeadCache.allocate].each do |object|
       %i[parser_parse parser_warnings parser_execution_settings parser_t parser_free].each do |name|
         assert_raises(TypeError, name) { C.public_send(name, object) }
       end
@@ -553,24 +573,24 @@ class CTest < Minitest::Test
       assert_raises(TypeError) { C.node_t(object) }
       assert_raises(TypeError) { C.parser_postprocess(new_parser, object) }
     end
-    assert_raises(TypeError) { C.parser_init(UTF_8, nil, OPTIONS, Naraku::Parser.allocate) }
+    assert_raises(TypeError) { C.parser_init(UTF_8, nil, OPTIONS, C::Parser.allocate) }
     assert_raises(TypeError) { C::Node.allocate }
-    [nil, [], OPTIONS.to_a].each { |options| assert_raises(TypeError) { C.parser_init(UTF_8, 'a', options, Naraku::Parser.allocate) } }
+    [nil, [], OPTIONS.to_a].each { |options| assert_raises(TypeError) { C.parser_init(UTF_8, 'a', options, C::Parser.allocate) } }
     [
       {}, OPTIONS.except(:stack_base), OPTIONS.merge(more: 1), OPTIONS.except(:class_sets).merge(class_set: true),
       OPTIONS.merge(limits: {}), OPTIONS.merge(limits: OPTIONS[:limits].except(:max_nfa_size)), OPTIONS.merge(case_fold: {})
     ].each do |options|
-      assert_raises(ArgumentError, options.inspect) { C.parser_init(UTF_8, 'a', options, Naraku::Parser.allocate) }
+      assert_raises(ArgumentError, options.inspect) { C.parser_init(UTF_8, 'a', options, C::Parser.allocate) }
     end
     [
       OPTIONS.merge(limits: nil), OPTIONS.merge(case_fold: [0, 0]), OPTIONS.merge(stack_base: nil),
       OPTIONS.merge(limits: OPTIONS[:limits].merge(max_parse_depth: nil))
     ].each do |options|
-      assert_raises(TypeError, options.inspect) { C.parser_init(UTF_8, 'a', options, Naraku::Parser.allocate) }
+      assert_raises(TypeError, options.inspect) { C.parser_init(UTF_8, 'a', options, C::Parser.allocate) }
     end
-    assert_raises(RangeError) { C.parser_init(UTF_8, 'a', OPTIONS.merge(limits: OPTIONS[:limits].merge(max_parse_depth: 1 << 40)), Naraku::Parser.allocate) }
+    assert_raises(RangeError) { C.parser_init(UTF_8, 'a', OPTIONS.merge(limits: OPTIONS[:limits].merge(max_parse_depth: 1 << 40)), C::Parser.allocate) }
     # A flag is by the truth of its value.
-    assert_equal C::SUCCESS, C.parser_init(UTF_8, 'a', OPTIONS.merge(ignore_case: 1, class_sets: nil), Naraku::Parser.allocate)
+    assert_equal C::SUCCESS, C.parser_init(UTF_8, 'a', OPTIONS.merge(ignore_case: 1, class_sets: nil), C::Parser.allocate)
   end
 
   # The tree and the fields are made while the objects are collected.

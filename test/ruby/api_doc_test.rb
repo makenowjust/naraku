@@ -34,11 +34,12 @@ class ApiDocTest < Minitest::Test
   def public_names(names) = names.map(&:to_s).reject { it.start_with?('_') }
 
   # The public class methods of a module or a class: its own singleton
-  # methods, and `new` of a class with its own `initialize`.
+  # methods, and `new` of a class with its own `initialize` (unless `new` is
+  # private).
   def class_methods(mod)
     given = GIVEN_SINGLETON_METHODS.find { |base, _| mod.is_a?(Class) && mod < base }&.last || []
     names = public_names(mod.singleton_class.public_instance_methods(false) - given)
-    names << 'new' if mod.is_a?(Class) && mod.private_method_defined?(:initialize, false)
+    names << 'new' if mod.is_a?(Class) && mod.private_method_defined?(:initialize, false) && mod.respond_to?(:new)
     (names.uniq - nodoc(mod, :class_method)).sort
   end
 
@@ -97,16 +98,34 @@ class ApiDocTest < Minitest::Test
   # (`:nodoc:`), a private class method, and a module out of the
   # documentation.
   def test_examples_of_hidden_methods
-    assert_includes Naraku::Encoding.private_instance_methods(false), :c_scheme
-    refute_includes documented(Naraku::Encoding).instance_methods.map(&:name), 'c_scheme'
+    assert_includes Naraku::Encoding.private_instance_methods(false), :char_prop
+    refute_includes documented(Naraku::Encoding).instance_methods.map(&:name), 'char_prop'
     assert_includes Naraku::Encoding.public_instance_methods(false), :prism_encoding
     refute_includes documented(Naraku::Encoding).instance_methods.map(&:name), 'prism_encoding'
     assert_includes Naraku::ParseError.private_instance_methods(false), :build_message
     refute_includes documented(Naraku::ParseError).instance_methods.map(&:name), 'build_message'
-    assert_includes Naraku::Parser.singleton_class.private_instance_methods(false), :names_of
-    assert_equal %w[new], documented(Naraku::Parser).class_methods.map(&:name)
+    assert_includes Naraku::Encoding.singleton_class.private_instance_methods(false), :new
+    assert_empty(documented(Naraku::Encoding).class_methods.map(&:name) & %w[new])
+    # A member of a `Data` that is private, for a method of its name with `?`.
+    assert_includes Naraku::ParseResult.private_instance_methods(false), :has_named_captures
+    assert_includes documented(Naraku::ParseResult).instance_methods.map(&:name), 'has_named_captures?'
+    refute_includes documented(Naraku::ParseResult).instance_methods.map(&:name), 'has_named_captures'
     assert_includes Naraku.constants, :Internal
     refute_includes MODULES, Naraku::Internal
+    refute_includes Naraku.constants, :Parsing
+    assert MODEL.namespaces.fetch('Naraku::Parsing').hidden
+  end
+
+  # A class of `Data` is documented with its members, each with its
+  # description.
+  def test_members_of_data
+    data = MODULES.select { it.is_a?(Class) && it < Data }
+    assert_operator data.size, :>, 40
+    data.each do |mod|
+      members = documented(mod).instance_methods.select { it.origin == :member }
+      assert_equal (mod.members.map(&:to_s) & public_names(mod.public_instance_methods(false))).sort, members.map(&:name), mod.name
+      members.each { refute_empty it.doc.to_s, "the description of #{mod.name}##{it.name}" }
+    end
   end
 
   # The signature of a method written from its definition is the one of the

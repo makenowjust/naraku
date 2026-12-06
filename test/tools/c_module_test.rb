@@ -49,7 +49,7 @@ class CModuleTest < Minitest::Test
   # encodings) as constants, and the functions of the extension that define
   # these constants.
   VARIABLES = {
-    'nk_encoding_' => %w[Naraku::Encoding define_encoding],
+    'nk_encoding_' => %w[Naraku::C::Encoding define_encoding],
     'nk_prism_encoding_' => %w[Naraku::C::PrismEncoding define_prism_encoding],
   }.freeze
 

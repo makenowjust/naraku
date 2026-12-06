@@ -56,10 +56,10 @@ module NarakuTestRunning
 end
 Minitest::Test.prepend(NarakuTestRunning) if ENV.key?('NARAKU_TEST_RUNNING_DIR')
 
-# The light parser (`Naraku::Parser#parse_light`) decides as the parser
-# (`Naraku::Parser#parse`): the same error at the same place, the same
-# warnings, and the same table of the captures (only with the names). It is
-# only for the encodings for prism (not UTF-16 and UTF-32).
+# The light parser (`Naraku.parse_light`) decides as the parser
+# (`Naraku.parse`): the same error at the same place, the same warnings, and
+# the same table of the captures (only with the names). It is only for the
+# encodings for prism (not UTF-16 and UTF-32).
 module NarakuLightParserCheck
   # The encodings that have an encoding for prism.
   PRISM_ENCODINGS = Naraku::Encoding.constants.map { Naraku::Encoding.const_get(it) }.select do |encoding|
@@ -67,33 +67,14 @@ module NarakuLightParserCheck
   end.freeze
 
   def assert_light_parser_agrees(pattern, encoding: Naraku::Encoding::UTF_8, **)
-    full = Naraku::Parser.new(encoding, pattern, **)
-    full_error = begin
-      full.parse
-      nil
-    rescue Naraku::ParseError => e
-      e
-    end
+    full, full_error = result_or_error { Naraku.parse(encoding, pattern, **) }
     return unless PRISM_ENCODINGS.include?(encoding)
 
-    light = Naraku::Parser.new(encoding, pattern, **)
-    light_error = begin
-      light.parse_light
-      nil
-    rescue Naraku::ParseError => e
-      e
-    end
-
-    assert_equal full.warnings, light.warnings, "the warnings of the light parser: #{pattern.inspect}"
+    light, light_error = result_or_error { Naraku.parse_light(encoding, pattern, **) }
+    assert_equal (full || full_error).warnings, (light || light_error).warnings, "the warnings of the light parser: #{pattern.inspect}"
 
     # Reading on after the errors, the error is still the error of the parser.
-    recovering = Naraku::Parser.new(encoding, pattern, **)
-    recovering_error = begin
-      recovering.parse_light(true)
-      nil
-    rescue Naraku::ParseError => e
-      e
-    end
+    _, recovering_error = result_or_error { Naraku.parse_light(encoding, pattern, recovers_errors: true, **) }
     if full_error
       assert_equal error_summary(full_error), error_summary(recovering_error), "recovering: #{pattern.inspect}"
     else
@@ -101,13 +82,15 @@ module NarakuLightParserCheck
     end
     # The errors are in the order of their places, and have the error of the
     # parser.
-    errors = recovering.errors.map { |e| e.values_at(:error, :offset, :length) }
+    errors = recovering_error ? recovering_error.errors.map { error_summary(it) } : []
     assert_equal errors.sort_by.with_index { |(_, offset), i| [offset, i] }, errors, "recovering: #{pattern.inspect}"
     if full_error
       assert_includes errors, error_summary(full_error), "recovering: #{pattern.inspect}"
     else
       assert_empty errors, "recovering: #{pattern.inspect}"
     end
+    # Without reading on, an error has no list of the errors.
+    assert_empty light_error.errors, "the light parser: #{pattern.inspect}" if light_error
 
     if full_error
       assert_equal error_summary(full_error), error_summary(light_error), "the light parser: #{pattern.inspect}"
@@ -115,9 +98,9 @@ module NarakuLightParserCheck
     end
     assert_nil error_summary(light_error), "the light parser: #{pattern.inspect}"
 
-    names = %i[num_capture_groups has_named_captures]
+    names = %i[num_capture_groups has_named_captures?]
     # Without the names, the light parser makes no table of the captures.
-    names += %i[capture_entries capture_names_map] if full.has_named_captures
+    names += %i[capture_entries capture_names_map] if full.has_named_captures?
     names.each do |name|
       assert_equal full.public_send(name), light.public_send(name), "the light parser: #{name} of #{pattern.inspect}"
     end
@@ -125,5 +108,13 @@ module NarakuLightParserCheck
 
   private
 
-  def error_summary(error) = error && [error.error_code, error.offset, error.length]
+  # The result of the block, or the error of parsing that it raises:
+  # `[result, nil]` or `[nil, error]`.
+  def result_or_error
+    [yield, nil]
+  rescue Naraku::ParseError => e
+    [nil, e]
+  end
+
+  def error_summary(error) = error && [error.code, error.offset, error.length]
 end

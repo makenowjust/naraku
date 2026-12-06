@@ -17,10 +17,11 @@ class EncodingLookupTest < Minitest::Test
   SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
 
   def test_prop_name_lookup_finds_both_kinds
-    assert_equal [:char, Naraku::Encoding.prop_lookup('Lu')], Naraku::Encoding.prop_name_lookup('Lu')
-    kind, string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji')
-    assert_equal :string, kind
-    assert_equal [:string, string_prop], Naraku::Encoding.prop_name_lookup('rgi emoji')
+    lu = Naraku::Encoding.prop_name_lookup('Lu')
+    assert_equal Naraku::Encoding::PropName.new(kind: :char, char_prop: Naraku::Encoding.prop_lookup('Lu'), string_prop: nil), lu
+    emoji = Naraku::Encoding.prop_name_lookup('RGI_Emoji')
+    assert_pattern { emoji => Naraku::Encoding::PropName[kind: :string, char_prop: nil, string_prop: Integer] }
+    assert_equal emoji, Naraku::Encoding.prop_name_lookup('rgi emoji')
   end
 
   def test_prop_name_lookup_unknown
@@ -28,10 +29,12 @@ class EncodingLookupTest < Minitest::Test
     assert_equal 'invalid character property name', error.message
   end
 
+  def char_name(kind, codes) = Naraku::Encoding::CharName.new(kind:, codes:)
+
   def test_char_name_lookup
-    assert_equal [:char, [0x61]], UTF_8.char_name_lookup('LATIN SMALL LETTER A')
-    assert_equal [:char, [0x61]], UTF_8.char_name_lookup('latin small letter a')
-    assert_equal [:sequence, [0x31, 0xFE0F, 0x20E3]], UTF_8.char_name_lookup('KEYCAP DIGIT ONE')
+    assert_equal char_name(:char, [0x61]), UTF_8.char_name_lookup('LATIN SMALL LETTER A')
+    assert_equal char_name(:char, [0x61]), UTF_8.char_name_lookup('latin small letter a')
+    assert_equal char_name(:sequence, [0x31, 0xFE0F, 0x20E3]), UTF_8.char_name_lookup('KEYCAP DIGIT ONE')
   end
 
   def test_char_name_lookup_unknown
@@ -40,15 +43,15 @@ class EncodingLookupTest < Minitest::Test
   end
 
   def test_char_name_lookup_by_charset
-    assert_equal [:char, [0x82A0]], SHIFT_JIS.char_name_lookup('HIRAGANA LETTER A', mode: :consistent)
+    assert_equal char_name(:char, [0x82A0]), SHIFT_JIS.char_name_lookup('HIRAGANA LETTER A', mode: :consistent)
     assert_raises(Naraku::Error) { SHIFT_JIS.char_name_lookup('HIRAGANA LETTER A') }
     assert_raises(Naraku::Error) { SHIFT_JIS.char_name_lookup('LATIN SMALL LETTER SHARP S', mode: :consistent) }
   end
 
   def test_jis_script_names_flag
-    assert SHIFT_JIS.flags.anybits?(Naraku::Encoding::FLAG_COMPAT_JIS_SCRIPT_NAMES)
-    assert Naraku::Encoding::EUC_JP.flags.anybits?(Naraku::Encoding::FLAG_COMPAT_JIS_SCRIPT_NAMES)
-    refute UTF_8.flags.anybits?(Naraku::Encoding::FLAG_COMPAT_JIS_SCRIPT_NAMES)
+    assert_predicate SHIFT_JIS, :compat_jis_script_names?
+    assert_predicate Naraku::Encoding::EUC_JP, :compat_jis_script_names?
+    refute_predicate UTF_8, :compat_jis_script_names?
   end
 
   def test_starts_constant
@@ -71,7 +74,7 @@ class EncodingLookupTest < Minitest::Test
   end
 
   def test_string_prop_kind
-    _, string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji')
+    string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji').string_prop
     assert_equal :static, UTF_8.string_prop_kind(string_prop)
     assert_equal :derived, Naraku::Encoding::UTF8_KDDI.string_prop_kind(string_prop, mode: :consistent)
     assert_equal :unsupported, SHIFT_JIS.string_prop_kind(string_prop)
@@ -80,7 +83,7 @@ class EncodingLookupTest < Minitest::Test
   end
 
   def test_string_prop_strings
-    _, string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji')
+    string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji').string_prop
     strings = UTF_8.string_prop_strings(string_prop)
     assert_includes strings, [0x1F1EF, 0x1F1F5]
     assert(strings.all? { !it.empty? })
@@ -91,7 +94,7 @@ class EncodingLookupTest < Minitest::Test
   # codes of the emoji in every combination); the compat mode has those of
   # UTF-8.
   def test_string_prop_strings_built
-    _, string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji_ZWJ_Sequence')
+    string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji_ZWJ_Sequence').string_prop
     kddi = Naraku::Encoding::UTF8_KDDI
     strings = kddi.string_prop_strings(string_prop, mode: :consistent)
     assert_equal 5206, strings.size
