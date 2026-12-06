@@ -221,13 +221,14 @@ module Naraku
       options.empty? ? 0 : CASE_MAP_LOCALES.fetch(options.first)
     end
 
-    # Returns `[read, written_bytes, error, modified, state]`. `cap` defaults to
-    # the bound. `state` (the bits of `nk_case_map_state_t`) continues a mapping.
+    # Returns `[read, written_bytes, error, modified, state]` of one call of
+    # `nk_encoding_case_map`. `cap` is the capacity of the output; `nil` (the
+    # default) takes the bound of `nk_encoding_case_map_bound` for the input,
+    # which is enough for the whole input. `state` (the bits of
+    # `nk_case_map_state_t`) continues a mapping.
     def case_map(op, bytes, *options, cap: nil, mode: :compat, state: 0)
       _case_map(CASE_MAP_OPS.fetch(op), Encoding.case_map_locale(options), bytes.b, cap, MODES.fetch(mode), state)
     end
-
-    def case_map_bound(op, n) = _case_map_bound(CASE_MAP_OPS.fetch(op), n)
 
     def case_map_code(op, code, *options, mode: :compat)
       _case_map_code(CASE_MAP_OPS.fetch(op), Encoding.case_map_locale(options), code, MODES.fetch(mode))
@@ -275,7 +276,7 @@ module Naraku
     end
 
     private :_scheme, :_next_char, :_scan, :_encode, :_prop_kind, :_has?, :_starts_constant?,
-            :_prop_ranges, :_fold, :_unfold, :_fold_classes, :_case_map, :_case_map_code, :_case_map_bound,
+            :_prop_ranges, :_fold, :_unfold, :_fold_classes, :_case_map, :_case_map_code,
             :_normalize, :_normalized?, :_normalized_span, :_char_name_lookup, :_string_prop_kind, :_string_prop_strings,
             :_grapheme_boundaries, :_grapheme_count, :_grapheme_boundary?, :_grapheme_next_boundary, :_grapheme_prev_boundary
   end

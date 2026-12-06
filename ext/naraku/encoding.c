@@ -302,7 +302,9 @@ static VALUE encoding_fold(VALUE self, VALUE code, VALUE case_fold, VALUE mode) 
   return codes_to_array(folded, len);
 }
 
-// Returns `[read, written_bytes, error, modified, state]` (`state` is the bits of `nk_case_map_state_t`).
+// Returns `[read, written_bytes, error, modified, state]` (`state` is the bits of `nk_case_map_state_t`)
+// of one call of `nk_encoding_case_map`. `cap` is the capacity of the output, or `nil` for the bound of
+// `nk_encoding_case_map_bound`, which is enough for the whole input.
 static VALUE encoding_case_map(VALUE self, VALUE op, VALUE locale, VALUE bytes, VALUE cap, VALUE mode, VALUE state) {
   StringValue(bytes);
   size_t capacity = check_capacity(
@@ -331,10 +333,6 @@ static VALUE encoding_case_map(VALUE self, VALUE op, VALUE locale, VALUE bytes, 
     r.modified ? Qtrue : Qfalse,
     UINT2NUM(st.bits)
   );
-}
-
-static VALUE encoding_case_map_bound(VALUE self, VALUE op, VALUE n) {
-  return SIZET2NUM(nk_encoding_case_map_bound(naraku_encoding_get(self), (nk_case_map_op_t)NUM2INT(op), NUM2SIZET(n)));
 }
 
 static VALUE encoding_case_map_code(VALUE self, VALUE op, VALUE locale, VALUE code, VALUE mode) {
@@ -648,7 +646,6 @@ void Init_naraku_encoding(void) {
   rb_define_method(naraku_cEncoding, "count_valid", encoding_count_valid, 1);
   rb_define_method(naraku_cEncoding, "_case_map", encoding_case_map, 6);
   rb_define_method(naraku_cEncoding, "_case_map_code", encoding_case_map_code, 4);
-  rb_define_method(naraku_cEncoding, "_case_map_bound", encoding_case_map_bound, 2);
   rb_define_method(naraku_cEncoding, "offset_of_valid", encoding_offset_of_valid, 2);
   rb_define_method(naraku_cEncoding, "invalid_span", encoding_invalid_span, 1);
   rb_define_method(naraku_cEncoding, "char_head", encoding_char_head, 2);
