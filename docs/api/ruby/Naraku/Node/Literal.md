@@ -42,10 +42,10 @@ under `(*unicode_consistent)`.
 
 A member, defined in `lib/naraku/node.rb`.
 
-### `#ignore_case`
+### `#ignore_case?`
 
 ```ruby
-ignore_case
+ignore_case?
 ```
 
 Whether the case is ignored there (as under `i`).

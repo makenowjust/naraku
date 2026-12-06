@@ -32,10 +32,10 @@ The index in `capture_entries` of each name, as a Hash by the names
 
 A member, defined in `lib/naraku/parse.rb`.
 
-### `#has_named_captures`
+### `#has_named_captures?`
 
 ```ruby
-has_named_captures
+has_named_captures?
 ```
 
 Whether the pattern has a named group (`has_named_captures` of

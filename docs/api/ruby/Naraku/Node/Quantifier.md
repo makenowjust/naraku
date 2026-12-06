@@ -18,10 +18,10 @@ What is repeated, a [`Naraku::Node`](../Node.md).
 
 A member, defined in `lib/naraku/node.rb`.
 
-### `#has_max`
+### `#has_max?`
 
 ```ruby
-has_max
+has_max?
 ```
 
 Whether the number of the repetitions has an upper bound.

@@ -8,6 +8,16 @@ A character type ([`nk_char_type_node_t`](../../../c/naraku/syntax.md#nk_char_ty
 
 ## Instance methods
 
+### `#ascii_only?`
+
+```ruby
+ascii_only?
+```
+
+Whether it is of ASCII only (as under `d` and `a`).
+
+A member, defined in `lib/naraku/node.rb`.
+
 ### `#case_fold`
 
 ```ruby
@@ -41,30 +51,20 @@ under `(*unicode_consistent)`.
 
 A member, defined in `lib/naraku/node.rb`.
 
-### `#ignore_case`
+### `#ignore_case?`
 
 ```ruby
-ignore_case
+ignore_case?
 ```
 
 Whether the case is ignored there (as under `i`).
 
 A member, defined in `lib/naraku/node.rb`.
 
-### `#is_ascii_only`
+### `#positive?`
 
 ```ruby
-is_ascii_only
-```
-
-Whether it is of ASCII only (as under `d` and `a`).
-
-A member, defined in `lib/naraku/node.rb`.
-
-### `#is_positive`
-
-```ruby
-is_positive
+positive?
 ```
 
 Whether it is not negated (`\w`, not `\W`).

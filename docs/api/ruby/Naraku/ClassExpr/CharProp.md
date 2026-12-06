@@ -10,16 +10,6 @@ its name as it is written. The name may be of a property of strings
 
 ## Instance methods
 
-### `#is_positive`
-
-```ruby
-is_positive
-```
-
-Whether it is not negated (`\p{...}`, not `\P{...}` or `\p{^...}`).
-
-A member, defined in `lib/naraku/node.rb`.
-
 ### `#name`
 
 ```ruby
@@ -48,6 +38,16 @@ name_offset
 ```
 
 The offset of the name in the pattern, in bytes.
+
+A member, defined in `lib/naraku/node.rb`.
+
+### `#positive?`
+
+```ruby
+positive?
+```
+
+Whether it is not negated (`\p{...}`, not `\P{...}` or `\p{^...}`).
 
 A member, defined in `lib/naraku/node.rb`.
 

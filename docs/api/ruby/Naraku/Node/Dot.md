@@ -8,10 +8,10 @@ A dot ([`nk_dot_node_t`](../../../c/naraku/syntax.md#nk_dot_node_t); `.`).
 
 ## Instance methods
 
-### `#allows_newline`
+### `#allows_newline?`
 
 ```ruby
-allows_newline
+allows_newline?
 ```
 
 Whether it matches a newline too (as under `m`).
