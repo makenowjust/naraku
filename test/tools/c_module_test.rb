@@ -39,7 +39,7 @@ class CModuleTest < Minitest::Test
       nk_node_get_resolved_capture_nums
     ],
     'not bound yet: the API in Ruby does not use it' => %w[
-      nk_grapheme_cache_init nk_prism_encoding_starts_constant nk_prism_error_message
+      nk_prism_encoding_starts_constant nk_prism_error_message
     ],
   }.freeze
 
@@ -101,7 +101,7 @@ class CModuleTest < Minitest::Test
   end
 
   def test_readers_are_types_of_the_c_api
-    assert_equal %w[encoding_t head_cache_t node_t parser_t], readers
+    assert_equal %w[encoding_t grapheme_cache_t head_cache_t node_t parser_t], readers
     types = declarations[:type].map { it.delete_prefix('struct ').delete_prefix('union ') }
     assert_empty(readers.reject { types.include?("nk_#{it}") })
   end
