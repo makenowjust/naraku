@@ -2442,30 +2442,27 @@ typedef struct {
 } ink_automaton_absence_automata_t;
 
 /**
- * An iteration of a counted repetition around a block: the
- * repetition, and the number of the iterations before it.
+ * A context: the iterations of the counted repetitions around a
+ * block, the outermost first, each of a repetition after a number
+ * of the iterations before it. A context is an index of
+ * `@contexts`, 0 for no iteration; the others are the context of
+ * the iterations before the last (`parent`), the repetition and
+ * the number of the last, and the depth of the repetitions that
+ * check their iterations in it (`depth`).
  */
 typedef struct {
+  size_t parent;
   size_t repeat;
   size_t count;
-} ink_automaton_iteration_t;
+  size_t depth;
+} ink_automaton_context_t;
 
 /**
- * An array of `ink_automaton_iteration_t` (an Array of Ruby), in the arena of the compiler.
- */
-typedef struct {
-  ink_automaton_iteration_t* items;
-  size_t len;
-  size_t cap;
-} ink_automaton_iteration_array_t;
-
-/**
- * A block in a context: the iterations of the counted repetitions
- * around it, the outermost first.
+ * A block in a context.
  */
 typedef struct {
   size_t block;
-  ink_automaton_iteration_array_t* ctx;
+  size_t ctx;
 } ink_automaton_block_key_t;
 
 /**
@@ -2473,7 +2470,7 @@ typedef struct {
  */
 typedef struct {
   size_t repeat;
-  ink_automaton_iteration_array_t* ctx;
+  size_t ctx;
   size_t count;
 } ink_automaton_head_key_t;
 
@@ -2484,7 +2481,7 @@ typedef struct {
 typedef struct {
   size_t at;
   size_t block;
-  ink_automaton_iteration_array_t* ctx;
+  size_t ctx;
 } ink_automaton_pending_block_t;
 
 /**
@@ -2554,6 +2551,15 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_automaton_pending_block_array_t;
+
+/**
+ * An array of `ink_automaton_context_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_automaton_context_t* items;
+  size_t len;
+  size_t cap;
+} ink_automaton_context_array_t;
 
 /**
  * An entry of `ink_automaton_copy_key_to_usize_map_t`.
@@ -3930,6 +3936,7 @@ typedef struct {
   ink_automaton_block_key_to_usize_map_t* block_states;
   ink_automaton_head_key_to_usize_map_t* head_states;
   ink_automaton_pending_block_array_t* pending_blocks;
+  ink_automaton_context_array_t* contexts;
   ink_usize_optional_array_t* repeat_regions;
   ink_automaton_copy_key_to_usize_map_t* copies;
   ink_automaton_pending_copy_array_t* pending_copies;
@@ -5970,107 +5977,6 @@ static inline nk_error_t ink_automaton_absence_array_push(
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
-ink_automaton_iteration_array_new(ink_compiler_t* compiler, ink_automaton_iteration_array_t** out_array) {
-  void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_iteration_array_t), &array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_array = (ink_automaton_iteration_array_t*)array;
-  **out_array = (ink_automaton_iteration_array_t){NULL, 0, 0};
-  return NK_SUCCESS;
-}
-
-/**
- * Adds `item` at the end of `array` (`array << item`).
- */
-static inline nk_error_t ink_automaton_iteration_array_push(
-  ink_compiler_t* compiler,
-  ink_automaton_iteration_array_t* array,
-  ink_automaton_iteration_t item
-) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_automaton_iteration_t));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    array->items = (ink_automaton_iteration_t*)items;
-  }
-  array->items[array->len++] = item;
-  return NK_SUCCESS;
-}
-
-/**
- * Makes a new array of the items of `left` and then those of `right` (`left + right`).
- */
-static inline nk_error_t ink_automaton_iteration_array_concat(
-  ink_compiler_t* compiler,
-  const ink_automaton_iteration_array_t* left,
-  const ink_automaton_iteration_array_t* right,
-  ink_automaton_iteration_array_t** out_array
-) {
-  nk_error_t err = ink_automaton_iteration_array_new(compiler, out_array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  if (right->len > SIZE_MAX - left->len) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
-  size_t len = left->len + right->len;
-  if (len > 0) {
-    void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_automaton_iteration_t));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    (*out_array)->items = (ink_automaton_iteration_t*)items;
-    if (left->len > 0) {
-      memcpy((*out_array)->items, left->items, left->len * sizeof(ink_automaton_iteration_t));
-    }
-    if (right->len > 0) {
-      memcpy((*out_array)->items + left->len, right->items, right->len * sizeof(ink_automaton_iteration_t));
-    }
-  }
-  (*out_array)->len = len;
-  return NK_SUCCESS;
-}
-
-/**
- * Makes a new array of the items of `array` from `start` (at most its length), at most `length` of them
- * (`array[start, length]`).
- */
-static inline nk_error_t ink_automaton_iteration_array_slice(
-  ink_compiler_t* compiler,
-  const ink_automaton_iteration_array_t* array,
-  size_t start,
-  size_t length,
-  ink_automaton_iteration_array_t** out_array
-) {
-  INK_ASSERT(start <= array->len);
-  nk_error_t err = ink_automaton_iteration_array_new(compiler, out_array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  size_t len = array->len - start < length ? array->len - start : length;
-  if (len > 0) {
-    void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_automaton_iteration_t));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    (*out_array)->items = (ink_automaton_iteration_t*)items;
-    memcpy(items, array->items + start, len * sizeof(ink_automaton_iteration_t));
-    (*out_array)->len = len;
-  }
-  return NK_SUCCESS;
-}
-
-/**
- * Makes an empty array (`[]`).
- */
-static inline nk_error_t
 ink_automaton_pending_block_array_new(ink_compiler_t* compiler, ink_automaton_pending_block_array_t** out_array) {
   void* array;
   nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_pending_block_array_t), &array);
@@ -6098,6 +6004,41 @@ static inline nk_error_t ink_automaton_pending_block_array_push(
       return err;
     }
     array->items = (ink_automaton_pending_block_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_automaton_context_array_new(ink_compiler_t* compiler, ink_automaton_context_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_context_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_automaton_context_array_t*)array;
+  **out_array = (ink_automaton_context_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_automaton_context_array_push(
+  ink_compiler_t* compiler,
+  ink_automaton_context_array_t* array,
+  ink_automaton_context_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_automaton_context_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_automaton_context_t*)items;
   }
   array->items[array->len++] = item;
   return NK_SUCCESS;
@@ -7578,54 +7519,9 @@ static inline bool ink_lengths_folded_str_equal(ink_lengths_folded_str_t left, i
 /**
  * Mixes `value` into `hash`, by its contents.
  */
-static inline uint64_t ink_automaton_iteration_hash(uint64_t hash, ink_automaton_iteration_t value) {
-  hash = ink_compiler_hash_mix(hash, (uint64_t)value.repeat);
-  hash = ink_compiler_hash_mix(hash, (uint64_t)value.count);
-  return hash;
-}
-
-/**
- * Whether `left` and `right` are equal, by their contents (`left == right`).
- */
-static inline bool ink_automaton_iteration_equal(ink_automaton_iteration_t left, ink_automaton_iteration_t right) {
-  return left.repeat == right.repeat && left.count == right.count;
-}
-
-/**
- * Mixes `value` into `hash`, by its contents.
- */
-static inline uint64_t ink_automaton_iteration_array_hash(uint64_t hash, const ink_automaton_iteration_array_t* value) {
-  hash = ink_compiler_hash_mix(hash, (uint64_t)value->len);
-  for (size_t i = 0; i < value->len; i++) {
-    hash = ink_automaton_iteration_hash(hash, value->items[i]);
-  }
-  return hash;
-}
-
-/**
- * Whether `left` and `right` are equal, by their contents (`left == right`).
- */
-static inline bool ink_automaton_iteration_array_equal(
-  const ink_automaton_iteration_array_t* left,
-  const ink_automaton_iteration_array_t* right
-) {
-  if (left->len != right->len) {
-    return false;
-  }
-  for (size_t i = 0; i < left->len; i++) {
-    if (!ink_automaton_iteration_equal(left->items[i], right->items[i])) {
-      return false;
-    }
-  }
-  return true;
-}
-
-/**
- * Mixes `value` into `hash`, by its contents.
- */
 static inline uint64_t ink_automaton_block_key_hash(uint64_t hash, ink_automaton_block_key_t value) {
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.block);
-  hash = ink_automaton_iteration_array_hash(hash, value.ctx);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.ctx);
   return hash;
 }
 
@@ -7633,7 +7529,7 @@ static inline uint64_t ink_automaton_block_key_hash(uint64_t hash, ink_automaton
  * Whether `left` and `right` are equal, by their contents (`left == right`).
  */
 static inline bool ink_automaton_block_key_equal(ink_automaton_block_key_t left, ink_automaton_block_key_t right) {
-  return left.block == right.block && ink_automaton_iteration_array_equal(left.ctx, right.ctx);
+  return left.block == right.block && left.ctx == right.ctx;
 }
 
 /**
@@ -7641,7 +7537,7 @@ static inline bool ink_automaton_block_key_equal(ink_automaton_block_key_t left,
  */
 static inline uint64_t ink_automaton_head_key_hash(uint64_t hash, ink_automaton_head_key_t value) {
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.repeat);
-  hash = ink_automaton_iteration_array_hash(hash, value.ctx);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.ctx);
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.count);
   return hash;
 }
@@ -7650,8 +7546,7 @@ static inline uint64_t ink_automaton_head_key_hash(uint64_t hash, ink_automaton_
  * Whether `left` and `right` are equal, by their contents (`left == right`).
  */
 static inline bool ink_automaton_head_key_equal(ink_automaton_head_key_t left, ink_automaton_head_key_t right) {
-  return left.repeat == right.repeat && ink_automaton_iteration_array_equal(left.ctx, right.ctx) &&
-         left.count == right.count;
+  return left.repeat == right.repeat && left.ctx == right.ctx && left.count == right.count;
 }
 
 /**

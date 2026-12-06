@@ -69,24 +69,28 @@ module Naraku
       #   %a{fields: search reversed}
       #   type absence_automata = [rooted, rooted]
       #
-      #   # An iteration of a counted repetition around a block: the
-      #   # repetition, and the number of the iterations before it.
-      #   %a{fields: repeat count}
-      #   type iteration = [usize, usize]
+      #   # A context: the iterations of the counted repetitions around a
+      #   # block, the outermost first, each of a repetition after a number
+      #   # of the iterations before it. A context is an index of
+      #   # `@contexts`, 0 for no iteration; the others are the context of
+      #   # the iterations before the last (`parent`), the repetition and
+      #   # the number of the last, and the depth of the repetitions that
+      #   # check their iterations in it (`depth`).
+      #   %a{fields: parent repeat count depth}
+      #   type context = [usize, usize, usize, usize]
       #
-      #   # A block in a context: the iterations of the counted repetitions
-      #   # around it, the outermost first.
+      #   # A block in a context.
       #   %a{fields: block ctx}
-      #   type block_key = [usize, Array[iteration]]
+      #   type block_key = [usize, usize]
       #
       #   # The head of a repetition in a context, after `count` iterations.
       #   %a{fields: repeat ctx count}
-      #   type head_key = [usize, Array[iteration], usize]
+      #   type head_key = [usize, usize, usize]
       #
       #   # The state (a GOTO) of the first state of a block in a context, to
       #   # be made (`forward`).
       #   %a{fields: at block ctx}
-      #   type pending_block = [usize, usize, Array[iteration]]
+      #   type pending_block = [usize, usize, usize]
       #
       #   # A state reached with the least depth of the iterations that began
       #   # since the last character (nil for none), which has a copy of its
@@ -127,6 +131,7 @@ module Naraku
       # @rbs @block_states: Hash[block_key, usize]
       # @rbs @head_states: Hash[head_key, usize]
       # @rbs @pending_blocks: Array[pending_block]
+      # @rbs @contexts: Array[context]
       # @rbs @repeat_regions: Array[usize?]
       # @rbs @copies: Hash[copy_key, usize]
       # @rbs @pending_copies: Array[pending_copy]
@@ -439,12 +444,13 @@ module Naraku
         @block_states = {}
         @head_states = {}
         @pending_blocks = []
+        @contexts = [[0, 0, 0, 0]]
         @repeat_regions = Array.new(@ir.repeats.size, nil)
         @ir.regions.each_with_index do |region, i|
           kind = region.kind
           @repeat_regions[kind.repeat] = i if kind.is_a?(IR::RepeatRegion)
         end
-        start = block_state(entry, [])
+        start = block_state(entry, 0)
         done = 0 #: usize
         while done < @pending_blocks.size
           at, block, ctx = @pending_blocks[done]
@@ -465,7 +471,7 @@ module Naraku
       # The state where the block begins in the context `ctx`: the iterations
       # of the counted repetitions around it (the outermost first).
       #
-      #: (usize block, Array[iteration] ctx) -> usize
+      #: (usize block, usize ctx) -> usize
       def block_state(block, ctx)
         inner = within(ctx, block)
         @block_states[[block, inner]] ||= new_block_state(block, inner)
@@ -474,21 +480,23 @@ module Naraku
       # A GOTO to the first state of the block in the context, which is made
       # after the states of the blocks before it.
       #
-      #: (usize block, Array[iteration] ctx) -> usize
+      #: (usize block, usize ctx) -> usize
       def new_block_state(block, ctx)
         at = new_state(:goto, 0, 0, 0)
         @pending_blocks << [at, block, ctx]
         at
       end
 
-      # The context restricted to the repetitions whose regions have the block.
+      # The context restricted to the repetitions whose regions have the
+      # block: the region of each iteration of a context is in those of the
+      # iterations before it, so those whose regions have the block are the
+      # first ones, up to the last that has it.
       #
-      #: (Array[iteration] ctx, usize block) -> Array[iteration]
+      #: (usize ctx, usize block) -> usize
       def within(ctx, block)
         region = @ir.blocks[block].region
-        n = 0 #: usize
-        n += 1 while n < ctx.size && inside?(region, repeat_region(ctx[n][0]))
-        n == ctx.size ? ctx : ctx[0, n]
+        ctx = @contexts[ctx][0] while ctx != 0 && !inside?(region, repeat_region(@contexts[ctx][1]))
+        ctx
       end
 
       # The region of the contents of a counted repetition.
@@ -501,10 +509,13 @@ module Naraku
         region
       end
 
+      # Whether the region `region` is `outer` or in it: a region is made
+      # after those around it.
+      #
       #: (usize? region, usize outer) -> bool
       def inside?(region, outer)
         while region
-          return true if region == outer
+          return region == outer if region <= outer
 
           region = @ir.regions[region].parent
         end
@@ -514,7 +525,7 @@ module Naraku
       # Emits the operations and the terminator of a block: returns its first
       # state.
       #
-      #: (usize block, Array[iteration] ctx) -> usize
+      #: (usize block, usize ctx) -> usize
       def emit_block(block, ctx)
         ops = @ir.blocks[block].ops
         nxt = emit_term(block, ctx)
@@ -624,7 +635,7 @@ module Naraku
 
       # The state of the terminator of a block.
       #
-      #: (usize block, Array[iteration] ctx) -> usize
+      #: (usize block, usize ctx) -> usize
       def emit_term(block, ctx)
         term = @ir.blocks[block].term
         return new_state(:match, 0, 0, 0) if absence_end?(term)
@@ -646,7 +657,7 @@ module Naraku
       # The state of the block that a terminator goes to: the head of a
       # repetition is entered with no iteration yet.
       #
-      #: (usize block, Array[iteration] ctx) -> usize
+      #: (usize block, usize ctx) -> usize
       def goto(block, ctx)
         term = @ir.blocks[block].term
         return block_state(block, ctx) unless term.is_a?(IR::Repeat) && @ir.blocks[block].ops.empty?
@@ -669,7 +680,7 @@ module Naraku
       # it) and the exit. Without an upper bound, those after the lower bound
       # are one copy.
       #
-      #: (usize head, Array[iteration] ctx, usize k) -> usize
+      #: (usize head, usize ctx, usize k) -> usize
       def head_state(head, ctx, k)
         term = @ir.blocks[head].term
         raise 'the head of a repetition without its terminator' unless term.is_a?(IR::Repeat)
@@ -679,7 +690,7 @@ module Naraku
         @head_states[[term.repeat, ctx, k]] ||= new_head_state(term.repeat, term.greedy, term.body, term.exit, ctx, k)
       end
 
-      #: (usize repeat, bool greedy, usize body, usize exit_block, Array[iteration] ctx, usize k) -> usize
+      #: (usize repeat, bool greedy, usize body, usize exit_block, usize ctx, usize k) -> usize
       def new_head_state(repeat, greedy, body, exit_block, ctx, k)
         min, max, checks_empty = @ir.repeats[repeat]
         raise Unsupported, 'a repetition that sets a group' if checks_empty && @ir.repeat_sets_groups[repeat]
@@ -691,7 +702,11 @@ module Naraku
           return at
         end
 
-        entry = block_state(body, ctx + [[repeat, k]])
+        # The context of an iteration after `k`: made once for each head,
+        # which `head_state` keeps, so that the same iterations are the same
+        # context.
+        @contexts << [ctx, repeat, k, checks_empty ? depth(ctx) + 1 : depth(ctx)]
+        entry = block_state(body, @contexts.size - 1)
         if k >= min
           entry = new_state(:loop_enter, depth(ctx), entry, 0) if checks_empty
           entry = greedy ? choices([entry, exit_state]) : choices([exit_state, entry])
@@ -703,13 +718,12 @@ module Naraku
       # The end of an iteration: to the head after one more (by LOOP_END for
       # an optional iteration of a repetition that checks them).
       #
-      #: (usize repeat, usize head, usize exit_block, Array[iteration] ctx) -> usize
+      #: (usize repeat, usize head, usize exit_block, usize ctx) -> usize
       def repeat_end(repeat, head, exit_block, ctx)
-        raise Unsupported, 'the end of an iteration out of it' if ctx.empty? || ctx.last[0] != repeat
+        raise Unsupported, 'the end of an iteration out of it' if ctx.zero? || @contexts[ctx][1] != repeat
 
         min, _max, checks_empty = @ir.repeats[repeat]
-        k = ctx.last[1]
-        outer = ctx[0, ctx.size - 1]
+        outer, _, k, = @contexts[ctx]
         nxt = head_state(head, outer, k + 1)
         return nxt unless checks_empty && k >= min
 
@@ -718,12 +732,8 @@ module Naraku
 
       # The depth of the repetitions that check their iterations in `ctx`.
       #
-      #: (Array[iteration] ctx) -> usize
-      def depth(ctx)
-        n = 0 #: usize
-        ctx.each { |iteration| n += 1 if @ir.repeats[iteration[0]][2] }
-        n
-      end
+      #: (usize ctx) -> usize
+      def depth(ctx) = @contexts[ctx][3]
 
       # The NFA without LOOP_ENTER and LOOP_END: each state reached with the
       # least depth `fresh` of the iterations that began since the last
@@ -783,8 +793,12 @@ module Naraku
       #: (Array[state] states, usize root) -> rooted
       def compact(states, root)
         index = Array.new(states.size, nil) #: Array[usize?]
+        # The states past the GOTOs that `target` found (or more than the
+        # states), and its room.
+        targets = Array.new(states.size, states.size + 1) #: Array[usize]
+        path = [] #: Array[usize]
         order = [] #: Array[usize]
-        queue = [target(states, root)] #: Array[usize]
+        queue = [target(states, targets, path, root)] #: Array[usize]
         done = 0 #: usize
         while done < queue.size
           i = queue[done]
@@ -795,33 +809,36 @@ module Naraku
           order << i
           op, _arg, nxt, alt = states[i]
           count = successor_count(op)
-          queue << target(states, nxt) if count >= 1
-          queue << target(states, alt) if count == 2
+          queue << target(states, targets, path, nxt) if count >= 1
+          queue << target(states, targets, path, alt) if count == 2
         end
         out = [] #: Array[state]
         order.each do |i|
           op, arg, nxt, alt = states[i]
           count = successor_count(op)
-          after = count >= 1 ? renumbered(index, target(states, nxt)) : 0
-          other = count == 2 ? renumbered(index, target(states, alt)) : 0
+          after = count >= 1 ? renumbered(index, target(states, targets, path, nxt)) : 0
+          other = count == 2 ? renumbered(index, target(states, targets, path, alt)) : 0
           out << [op, arg, after, other]
         end
-        [out, renumbered(index, target(states, root))]
+        [out, renumbered(index, target(states, targets, path, root))]
       end
 
       # The state where the matching goes on from the state `i`, past the
-      # GOTOs.
+      # GOTOs. The states found are kept in `targets` for the GOTOs on the
+      # way (in `path` meanwhile), so that each GOTO is passed once; a way
+      # back to a GOTO on it (marked by `states.size` meanwhile) is a loop.
       #
-      #: (Array[state] states, usize i) -> usize
-      def target(states, i)
-        # A path of GOTOs longer than the states is a loop.
-        steps = 0 #: usize
-        while states[i][0] == :goto
-          raise Unsupported, 'a loop of no state' if steps == states.size
-
-          steps += 1
+      #: (Array[state] states, Array[usize] targets, Array[usize] path, usize i) -> usize
+      def target(states, targets, path, i)
+        while states[i][0] == :goto && targets[i] > states.size
+          targets[i] = states.size
+          path << i
           i = states[i][2]
         end
+        i = targets[i] if states[i][0] == :goto
+        raise Unsupported, 'a loop of no state' if i == states.size
+
+        targets[path.pop] = i until path.empty?
         i
       end
 

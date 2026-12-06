@@ -708,7 +708,8 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   # The automata of strings under `i`, sets, the ends, repetitions (counted,
-  # and those that check whether their iterations are empty), absence
+  # and those that check whether their iterations are empty, also deep one
+  # in another), absence
   # operators (forward, backward, with `\G`, with groups, and large), `\G`,
   # and the constructions that the NFA does not have, in encodings of each
   # kind.
@@ -716,7 +717,8 @@ class TranslatedCompilerTest < Minitest::Test
     sources = ['(?i)ss', '(?i)\x{DF}k', '(?i)fi+', '[\x{80}-\x{7FF}]+\z', 'a.b\Z', '(?m:.)*x$', '^ab|cd\b\B',
                'x{2,5}y', '(?:a?)*b', '(?:a|)+c', '(?:(?:a?){2})*d', '(?:ab){3,}?c', '\Ga', '(?~abc)', '(?~a+)b',
                '(?<=(?~ab))c', '(?~\G)', '(?~(a)\1)', '(a)\1', '(?=a)b', '(?<=a)b', '(?>a+)b', '(?<a>a\g<a>?)b',
-               '(?<b>x)(?(<b>)y|z)', '(a|)*', '(?~a{1000})', 'a{1000}', '\X\K\x{3042}']
+               '(?<b>x)(?(<b>)y|z)', '(a|)*', '(?~a{1000})', 'a{1000}', '\X\K\x{3042}',
+               '(?:(?:(?:a?){2}b?){0,2}c?){2}d', "#{'(?:a?' * 40}#{')*' * 40}b"]
     encodings = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::WINDOWS_31J,
                  Naraku::Encoding::UTF_16LE, Naraku::Encoding::ASCII_8BIT]
     calls = record_automata do
