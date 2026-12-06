@@ -107,7 +107,7 @@ The files generated from these data are in the repository:
   (the header of each file names its charset, and
   data/mappings/README.md lists the tables of each charset);
 - include/naraku/prop_names.h, include/naraku/unicode_versions.h and
-  docs/api/naraku/prop_names.md;
+  docs/api/c/naraku/prop_names.md;
 - test/cases/char_names_ucd.txt, test/cases/grapheme_break_test.txt,
   test/cases/normalization_test.txt and
   test/cases/normalization_test_unchanged.txt.

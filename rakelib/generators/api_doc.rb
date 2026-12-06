@@ -6,7 +6,7 @@ require 'open3'
 require_relative '../generated_files'
 
 module Generators
-  # The generator of the documentation of the API in Markdown from the headers
+  # The generator of the documentation of the C API in Markdown from the headers
   # (include/*.h and include/naraku/*.h, and include/naraku/internal/*.h with
   # the headers `'internal'`), as the compiler reads them: the declarations are found in the
   # syntax tree that clang dumps (`-Xclang -ast-dump=json`) and written as the
@@ -362,7 +362,7 @@ module Generators
     def write_index(out, names, entries_by_header)
       out.puts generated_line
       out.puts
-      out.puts '# The API of Naraku'
+      out.puts '# The C API of Naraku'
       out.puts
       out.puts 'The documentation of the headers of `include/`, made from the declarations'
       out.puts 'as the compiler reads them and their documentation comments'
@@ -392,7 +392,7 @@ module Generators
       out.puts
     end
 
-    # The page of the header `name` (docs/api/NAME.md) among the public headers
+    # The page of the header `name` (docs/api/c/NAME.md) among the public headers
     # (`headers` 'public'), or among all the headers with the internal ones
     # ('internal').
     def page(out, name, headers = 'public')
@@ -403,7 +403,7 @@ module Generators
       write_header_page(out, name, entries_of(name, tree, macros).sort_by(&:offset))
     end
 
-    # The index of the headers (docs/api/README.md), as `page`.
+    # The index of the headers (docs/api/c/README.md), as `page`.
     def index(out, headers = 'public')
       names = header_names(headers)
       tree, macros = parse(names)

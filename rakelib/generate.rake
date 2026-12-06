@@ -153,14 +153,24 @@ module GeneratedRules
       'include/naraku/internal/charsets.h' => {
         generator: g::Encodings.method(:declarations), args: [], inputs: encodings, group: 'encodings'
       },
-      # The documentation of the API (docs/api): a page per public header and the
+      # The documentation of the C API (docs/api/c): a page per public header and the
       # index, from the declarations as clang reads them.
       **api_doc_headers.to_h do |name|
-        ["docs/api/#{name.delete_suffix('.h')}.md",
+        ["docs/api/c/#{name.delete_suffix('.h')}.md",
          { generator: g::ApiDoc.method(:page), args: [name], inputs: api_doc_inputs, group: 'api doc' }]
       end,
-      'docs/api/README.md' => {
+      'docs/api/c/README.md' => {
         generator: g::ApiDoc.method(:index), args: [], inputs: api_doc_inputs, group: 'api doc'
+      },
+      # The documentation of the API of the Ruby extension (docs/api/ruby): a page
+      # per module or class and the index, from the sources of the extension in
+      # C and in Ruby (with the headers, for the links to the C API).
+      **g::RubyApiDoc.namespace_paths.to_h do |path|
+        ["docs/api/#{g::RubyApiDoc.page_path(path)}",
+         { generator: g::RubyApiDoc.method(:page), args: [path], inputs: g::RubyApiDoc.inputs, group: 'api doc' }]
+      end,
+      'docs/api/ruby/README.md' => {
+        generator: g::RubyApiDoc.method(:index), args: [], inputs: g::RubyApiDoc.inputs, group: 'api doc'
       },
     }
     # NK_MAX_UNFOLD_ITEMS, from the Unicode charset and the tables of all the charsets above.
@@ -267,7 +277,8 @@ def codegen(only: nil)
 end
 
 # Generates the documentation of the API (the files of docs/api whose inputs
-# have changed), or with INTERNAL=1, the documentation of all the headers
+# have changed: the C API and the API of the Ruby extension), or with
+# INTERNAL=1, the documentation of all the headers
 # (with the internal ones) into build/doc-internal, apart from the repository.
 def generate_api_doc
   if ENV['INTERNAL'] == '1'

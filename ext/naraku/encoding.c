@@ -109,8 +109,10 @@ static VALUE encoding_s_prop_lookup(VALUE self, VALUE name) {
   return UINT2NUM(char_prop);
 }
 
-// Returns `[:char, char_prop]` for a property of characters, or
-// `[:string, string_prop]` for a property of strings (`nk_prop_name_lookup`).
+/*
+ * Returns `[:char, char_prop]` for a property of characters, or
+ * `[:string, string_prop]` for a property of strings (`nk_prop_name_lookup`).
+ */
 static VALUE encoding_s_prop_name_lookup(VALUE self, VALUE name) {
   StringValue(name);
   nk_prop_name_t prop;
@@ -170,7 +172,7 @@ static VALUE encoding_next_char(VALUE self, VALUE bytes) {
   return rb_ary_new_from_args(4, INT2FIX(r.status), INT2FIX(r.len), UINT2NUM(r.code), INT2FIX(r.missing));
 }
 
-// Returns `[code, len]`.
+/* Returns `[code, len]`. */
 static VALUE encoding_next_valid(VALUE self, VALUE bytes) {
   StringValue(bytes);
   check_nonempty(bytes);
@@ -617,6 +619,7 @@ static VALUE head_cache_filled_to(VALUE self) {
 //
 // ============================================================================
 
+/* Defines the encoding `enc` as the constant `const_name` of `Naraku::Encoding`, with `name` as its name. */
 static void define_encoding(const char* const_name, const char* name, const nk_encoding_t* enc) {
   VALUE obj = TypedData_Wrap_Struct(naraku_cEncoding, &encoding_type, (void*)enc);
   rb_ivar_set(obj, rb_intern("@name"), rb_obj_freeze(rb_str_new_cstr(name)));

@@ -35,6 +35,7 @@ module Naraku
     # As the values of the C API, `[mode, locale]` (for the extension).
     def to_ext = [MODES.fetch(mode), LOCALES.fetch(locale)]
 
+    # Whether the mode is `:simple`.
     def simple? = mode == :simple
 
     DEFAULT = new

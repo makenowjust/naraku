@@ -1,0 +1,143 @@
+# frozen_string_literal: true
+
+require_relative 'test_helper'
+require_relative '../../rakelib/generators/ruby_api_doc'
+
+# The documentation of the API of the extension (docs/api/ruby, by
+# rakelib/generators/ruby_api_doc.rb) is of the public API that the extension
+# has when it is loaded: the generator reads the sources, and these tests ask
+# Ruby.
+class ApiDocTest < Minitest::Test
+  ROOT = File.expand_path('../..', __dir__)
+  MODEL = Generators::RubyApiDoc.read
+
+  # The singleton methods that `Data.define` and `Struct.new` give to a class.
+  GIVEN_SINGLETON_METHODS = {
+    Data => Data.define.singleton_class.public_instance_methods(false),
+    Struct => Struct.new(:member).singleton_class.public_instance_methods(false),
+  }.freeze
+
+  # The modules and the classes of `Naraku` that are its public constants.
+  def self.modules_in(mod)
+    inner = mod.constants(false).map { mod.const_get(it) }.select { it.is_a?(Module) && it.name.start_with?("#{mod.name}::") }
+    [mod, *inner.flat_map { modules_in(it) }]
+  end
+
+  MODULES = modules_in(Naraku).reject { MODEL.namespaces[it.name]&.nodoc }.sort_by(&:name).freeze
+
+  def documented(mod) = MODEL.namespaces.fetch(mod.name)
+
+  # The names of the entries of a kind that the sources keep out of the
+  # documentation with `:nodoc:`.
+  def nodoc(mod, kind) = documented(mod).definitions.values.select { it.kind == kind && it.nodoc }.map(&:name)
+
+  def public_names(names) = names.map(&:to_s).reject { it.start_with?('_') }
+
+  # The public class methods of a module or a class: its own singleton
+  # methods, and `new` of a class with its own `initialize`.
+  def class_methods(mod)
+    given = GIVEN_SINGLETON_METHODS.find { |base, _| mod.is_a?(Class) && mod < base }&.last || []
+    names = public_names(mod.singleton_class.public_instance_methods(false) - given)
+    names << 'new' if mod.is_a?(Class) && mod.private_method_defined?(:initialize, false)
+    (names.uniq - nodoc(mod, :class_method)).sort
+  end
+
+  def instance_methods(mod) = (public_names(mod.public_instance_methods(false)) - nodoc(mod, :instance_method)).sort
+
+  # The public constants that are not the modules and the classes in it.
+  def constants(mod)
+    names = mod.constants(false).reject { MODULES.include?(mod.const_get(it)) || MODEL.namespaces.key?("#{mod.name}::#{it}") }
+    (public_names(names) - nodoc(mod, :constant)).sort
+  end
+
+  def test_modules_and_classes
+    assert_equal MODULES.map(&:name), MODEL.public_namespaces.map(&:path)
+    MODULES.each do |mod|
+      assert_equal mod.is_a?(Class) ? :class : :module, documented(mod).kind, mod.name
+      next unless mod.is_a?(Class)
+
+      if mod.superclass == Object
+        assert_nil documented(mod).superclass, "the superclass of #{mod.name}"
+      else
+        assert_equal mod.superclass.name, documented(mod).superclass, "the superclass of #{mod.name}"
+      end
+    end
+  end
+
+  def test_class_methods
+    MODULES.each do |mod|
+      assert_equal class_methods(mod), documented(mod).class_methods.map(&:name), "the class methods of #{mod.name}"
+    end
+  end
+
+  def test_instance_methods
+    MODULES.each do |mod|
+      assert_equal instance_methods(mod), documented(mod).instance_methods.map(&:name), "the instance methods of #{mod.name}"
+    end
+  end
+
+  def test_constants
+    MODULES.each do |mod|
+      assert_equal constants(mod), documented(mod).constants.map(&:name), "the constants of #{mod.name}"
+    end
+  end
+
+  # No method of the extension itself (`_name`) and no private method is documented.
+  def test_no_hidden_methods
+    MODULES.each do |mod|
+      entries = [*documented(mod).class_methods, *documented(mod).instance_methods]
+      assert_empty entries.map(&:name).grep(/\A_/), mod.name
+      assert_empty documented(mod).instance_methods.map { it.name.to_sym } & mod.private_instance_methods(false), mod.name
+      assert_empty documented(mod).class_methods.reject { it.origin == :initialize }.map { it.name.to_sym } &
+                   mod.singleton_class.private_instance_methods(false), mod.name
+    end
+  end
+
+  # For example, a method of the extension that a method of `lib/` wraps (a
+  # private one and a public one), a private method, and a private class
+  # method.
+  def test_examples_of_hidden_methods
+    assert_includes Naraku::Encoding.private_instance_methods(false), :_fold
+    refute_includes documented(Naraku::Encoding).instance_methods.map(&:name), '_fold'
+    assert_includes Naraku::Parser.singleton_class.public_instance_methods(false), :_lookup_prop_name
+    refute_includes documented(Naraku::Parser).class_methods.map(&:name), '_lookup_prop_name'
+    assert_includes Naraku::ParseError.private_instance_methods(false), :build_message
+    refute_includes documented(Naraku::ParseError).instance_methods.map(&:name), 'build_message'
+    assert_includes Naraku::Parser.singleton_class.private_instance_methods(false), :_new
+    assert_equal %w[new], documented(Naraku::Parser).class_methods.map(&:name)
+  end
+
+  # The signature of a method written from its definition is the one of the
+  # method: the parameters of a method in Ruby, and the number of the
+  # arguments of a method in C.
+  def test_signatures
+    MODULES.each do |mod|
+      [*documented(mod).class_methods, *documented(mod).instance_methods].each do |entry|
+        method = if entry.origin == :initialize
+                   mod.instance_method(:initialize)
+                 else
+                   entry.kind == :class_method ? mod.method(entry.name) : mod.instance_method(entry.name)
+                 end
+        label = "#{mod.name}#{entry.kind == :class_method ? '.' : '#'}#{entry.name}"
+        if entry.origin == :c
+          assert_equal entry.arity, method.arity, "the number of the arguments of #{label}"
+        elsif %i[def initialize].include?(entry.origin) && entry.parameters
+          assert_equal entry.parameters, method.parameters, "the parameters of #{label}"
+        end
+      end
+    end
+  end
+
+  # The pages in the repository have a section for each public method, and
+  # there is a page for each module and class.
+  def test_pages
+    pages = MODULES.to_h { [it, File.join(ROOT, 'docs/api', Generators::RubyApiDoc.page_path(it.name))] }
+    index = File.join(ROOT, 'docs/api/ruby/README.md')
+    assert_equal [*pages.values, index].to_set, Dir[File.join(ROOT, 'docs/api/ruby/**/*.md')].to_set
+    pages.each do |mod, page|
+      expected = class_methods(mod).map { ".#{it}" } + instance_methods(mod).map { "##{it}" }
+      assert_equal expected, File.read(page).scan(/^### `([.#][^`]+)`$/).flatten, "the methods of #{page} (run `rake generate`)"
+      assert_includes File.read(index), "| [#{mod.name}](", "#{mod.name} in the index (run `rake generate`)"
+    end
+  end
+end
