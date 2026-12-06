@@ -229,8 +229,8 @@ module EngineTimeoutTest
   end
 
   def test_error_codes
-    assert_equal TIMEOUT, Naraku.error_message(Naraku::ErrorCode::MATCH_TIMEOUT)
-    assert_equal INTERRUPTED, Naraku.error_message(Naraku::ErrorCode::MATCH_INTERRUPTED)
+    assert_equal TIMEOUT, Naraku::Error.from_code(Naraku::ErrorCode::MATCH_TIMEOUT).message
+    assert_equal INTERRUPTED, Naraku::Error.from_code(Naraku::ErrorCode::MATCH_INTERRUPTED).message
   end
 
   private

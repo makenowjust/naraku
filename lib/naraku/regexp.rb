@@ -4,7 +4,31 @@ module Naraku
   # A match: the range of the whole match, and of each group (`nil` if the
   # group is not set), in bytes, and the position the matching was tried
   # from (`tried_at`). `names` has the numbers of the groups of each name.
-  Match = Data.define(:range, :captures, :tried_at, :names) do
+  Match = Data.define(:range, :captures, :tried_at, :names)
+
+  class Match
+    ##
+    # :attr_reader: range
+    #
+    # The range of the whole match: `[begin, end]` in bytes.
+
+    ##
+    # :attr_reader: captures
+    #
+    # The range of each group by its number: `[begin, end]` in bytes, or
+    # `nil` if the group is not set (`nil` at 0, the whole match).
+
+    ##
+    # :attr_reader: tried_at
+    #
+    # The position the matching was tried from, in bytes.
+
+    ##
+    # :attr_reader: names
+    #
+    # The numbers of the groups of each name (a String of the bytes of the
+    # name), in order.
+
     # The range of the group `group` (a number, 0 for the whole match, or a
     # name, see `number_of`): `[begin, end]` in bytes, or `nil` if the group
     # is not set.

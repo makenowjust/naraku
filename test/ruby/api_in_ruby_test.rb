@@ -35,12 +35,15 @@ class ApiInRubyTest < Minitest::Test
       names.call(mod).map { ["#{mod.name}##{it}", mod.instance_method(it)] }
   end
 
-  # The methods that `Data.define` gives to a class and to its objects (the
-  # members, and the methods of the class as `new` and `members`).
+  # The methods that `Data.define` and `Struct.new` give to a class and to
+  # its objects (the members, their writers of a Struct, and the methods of
+  # the class as `new` and `members`).
   def given_by_data?(mod, label)
-    return false unless mod.is_a?(Class) && mod < Data
+    return false unless mod.is_a?(Class) && (mod < Data || mod < Struct)
 
-    given = Data.define.singleton_class.instance_methods(false).map { "#{mod.name}.#{it}" } + mod.members.map { "#{mod.name}##{it}" }
+    base = mod < Data ? Data.define : Struct.new(:member)
+    given = base.singleton_class.instance_methods(false).map { "#{mod.name}.#{it}" } +
+            mod.members.flat_map { ["#{mod.name}##{it}", "#{mod.name}##{it}="] }
     given.include?(label)
   end
 

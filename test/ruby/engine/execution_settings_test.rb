@@ -347,7 +347,7 @@ module EngineExecutionSettingsTest
       NOT_MEMOIZABLE: 'the pattern cannot be memoized so that linear_time? is true, as (**must_be_memoizable) requires',
       NFA_SIZE_LIMIT_EXCEEDED: 'NFA size limit exceeded under (**no_backtrack)',
     }.each do |name, message|
-      assert_equal message, Naraku.error_message(Naraku::ErrorCode.const_get(name)), name
+      assert_equal message, Naraku::Error.from_code(Naraku::ErrorCode.const_get(name)).message, name
     end
   end
 
