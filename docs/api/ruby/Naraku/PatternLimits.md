@@ -25,6 +25,16 @@ Defined in `lib/naraku/limits.rb`.
 
 ## Class methods
 
+### `.from_ext`
+
+```ruby
+from_ext(limits)
+```
+
+(No description.)
+
+Defined in `lib/naraku/limits.rb`.
+
 ### `.new`
 
 ```ruby
@@ -101,11 +111,12 @@ A member, defined in `lib/naraku/limits.rb`.
 to_ext
 ```
 
-The limits as the C API takes them, an [`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t) of
-[`Naraku::C`](C.md): a Hash of its fields, where no limit of the stack
-(`max_parse_stack_size` of `nil`) is [`NK_DEFAULT_MAX_PARSE_STACK_SIZE`](../../c/naraku/limits.md#nk_default_).
-`Naraku.parse` and `Naraku.parse_light` call it on the object given as
-`limits:`.
+(No description.)
 
 Defined in `lib/naraku/limits.rb`.
+
+## Without a description
+
+- `.from_ext`
+- `#to_ext`
 
