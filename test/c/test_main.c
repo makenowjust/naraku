@@ -560,6 +560,7 @@ int main(int argc, char** argv) {
   engine_dfa_first_register(add_case);
   compiler_sets_register(add_case);
   compiler_maps_register(add_case);
+  compiler_stages_register(add_case);
   case_files_register(add_case);
   case_set_emit(emit);
 

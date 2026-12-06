@@ -1,22 +1,89 @@
 #include <naraku/internal/arena.h>
+#include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler_runtime.h>
 
-#include <stdint.h>  // for SIZE_MAX, UINT64_C
+#include <stdint.h>  // for SIZE_MAX, UINT64_C, uintptr_t
 #include <string.h>  // for memcpy, memmove, memset
 
-void ink_compiler_init(ink_compiler_t* compiler, size_t size_limit) {
-  ink_arena_init(&compiler->arena, size_limit);
-  compiler->error_code = NK_SUCCESS;
-  compiler->error_offset = 0;
-  compiler->error_length = 0;
+// The room of the sorts is in the arena from which the translated functions
+// allocate: another arena takes another.
+static void drop_scratch(ink_compiler_t* compiler) {
   compiler->scratch = NULL;
   compiler->scratch_size = 0;
 }
 
+// The arena from which the translated functions allocate has the limit of the
+// compiler but for the sizes of the arenas set aside (which do not grow while
+// it does, but the arena of a stage by the table of the copies).
+static void limit_arena(ink_compiler_t* compiler) {
+  compiler->arena.size_limit = compiler->size_limit - compiler->caller_arena.size - compiler->stage_arena.size;
+}
+
+static void drop_copies(ink_compiler_t* compiler) {
+  compiler->copies = NULL;
+  compiler->copies_len = 0;
+  compiler->num_copies = 0;
+}
+
+void ink_compiler_init(ink_compiler_t* compiler, size_t size_limit) {
+  ink_arena_init(&compiler->arena, size_limit);
+  ink_arena_init(&compiler->caller_arena, size_limit);
+  ink_arena_init(&compiler->stage_arena, size_limit);
+  compiler->stage = INK_COMPILER_NO_STAGE;
+  compiler->size_limit = size_limit;
+  drop_copies(compiler);
+  compiler->error_code = NK_SUCCESS;
+  compiler->error_offset = 0;
+  compiler->error_length = 0;
+  drop_scratch(compiler);
+}
+
 void ink_compiler_free(ink_compiler_t* compiler) {
   ink_arena_free(&compiler->arena);
-  compiler->scratch = NULL;
-  compiler->scratch_size = 0;
+  ink_arena_free(&compiler->caller_arena);
+  ink_arena_free(&compiler->stage_arena);
+  compiler->stage = INK_COMPILER_NO_STAGE;
+  limit_arena(compiler);
+  drop_copies(compiler);
+  drop_scratch(compiler);
+}
+
+void ink_compiler_begin_stage(ink_compiler_t* compiler) {
+  INK_ASSERT(compiler->stage == INK_COMPILER_NO_STAGE);
+  compiler->caller_arena = compiler->arena;
+  ink_arena_init(&compiler->arena, 0);
+  limit_arena(compiler);
+  compiler->stage = INK_COMPILER_RUNNING_STAGE;
+  drop_scratch(compiler);
+}
+
+void ink_compiler_fail_stage(ink_compiler_t* compiler) {
+  INK_ASSERT(compiler->stage == INK_COMPILER_RUNNING_STAGE);
+  ink_arena_free(&compiler->arena);
+  compiler->arena = compiler->caller_arena;
+  ink_arena_init(&compiler->caller_arena, compiler->size_limit);
+  limit_arena(compiler);
+  compiler->stage = INK_COMPILER_NO_STAGE;
+  drop_scratch(compiler);
+}
+
+void ink_compiler_copy_stage(ink_compiler_t* compiler) {
+  INK_ASSERT(compiler->stage == INK_COMPILER_RUNNING_STAGE);
+  compiler->stage_arena = compiler->arena;
+  ink_arena_init(&compiler->arena, 0);
+  limit_arena(compiler);
+  compiler->stage = INK_COMPILER_COPYING_STAGE;
+  drop_copies(compiler);
+  drop_scratch(compiler);
+}
+
+void ink_compiler_end_stage(ink_compiler_t* compiler) {
+  INK_ASSERT(compiler->stage == INK_COMPILER_COPYING_STAGE);
+  ink_arena_free(&compiler->stage_arena);
+  ink_arena_free(&compiler->caller_arena);
+  limit_arena(compiler);
+  compiler->stage = INK_COMPILER_NO_STAGE;
+  drop_copies(compiler);
 }
 
 nk_error_t ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t offset, size_t length) {
@@ -276,4 +343,84 @@ nk_error_t ink_compiler_table_add(
   }
   put_slot(slots->items, slots->len - 1, hash(data + (len - 1) * entry_size), len - 1);
   return NK_SUCCESS;
+}
+
+// The entry of the table of the copies for `object`: the one that has it, or
+// else the free one where it goes (the table has one, at most half full).
+static ink_compiler_copied_t* copied_entry(const ink_compiler_t* compiler, const void* object) {
+  size_t mask = compiler->copies_len - 1;
+  for (size_t i = first_slot((uint64_t)(uintptr_t)object, mask);; i = (i + 1) & mask) {
+    ink_compiler_copied_t* entry = &compiler->copies[i];
+    if (entry->object == NULL || entry->object == object) {
+      return entry;
+    }
+  }
+}
+
+// Makes the table of the copies twice as large (or of 64 entries at first),
+// in the arena of the stage, with the copies of the table before it. The arena
+// of the stage grows within the limit but for the sizes of the others, and the
+// arena of the copies has the limit but for its new size.
+static nk_error_t grow_copies(ink_compiler_t* compiler) {
+  size_t new_len = 64;
+  if (compiler->copies_len > 0) {
+    if (compiler->copies_len > SIZE_MAX / sizeof(ink_compiler_copied_t) / 2) {
+      return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    }
+    new_len = compiler->copies_len * 2;
+  }
+  compiler->stage_arena.size_limit = compiler->size_limit - compiler->caller_arena.size - compiler->arena.size;
+  void* entries;
+  nk_error_t err = ink_arena_calloc(&compiler->stage_arena, new_len * sizeof(ink_compiler_copied_t), &entries);
+  limit_arena(compiler);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_compiler_copied_t* old = compiler->copies;
+  size_t old_len = compiler->copies_len;
+  compiler->copies = (ink_compiler_copied_t*)entries;
+  compiler->copies_len = new_len;
+  for (size_t i = 0; i < old_len; i++) {
+    if (old[i].object != NULL) {
+      *copied_entry(compiler, old[i].object) = old[i];
+    }
+  }
+  return NK_SUCCESS;
+}
+
+nk_error_t
+ink_compiler_copy(ink_compiler_t* compiler, const void* object, size_t size, void** out_copy, bool* out_fresh) {
+  *out_copy = NULL;
+  *out_fresh = false;
+  if (object == NULL) {
+    return NK_SUCCESS;
+  }
+  INK_ASSERT(compiler->stage == INK_COMPILER_COPYING_STAGE);
+  if (compiler->copies_len > 0) {
+    ink_compiler_copied_t* entry = copied_entry(compiler, object);
+    if (entry->object != NULL) {
+      *out_copy = entry->copy;
+      return NK_SUCCESS;
+    }
+  }
+  if (compiler->num_copies + 1 > compiler->copies_len / 2) {
+    nk_error_t err = grow_copies(compiler);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  void* copy;
+  nk_error_t err = ink_arena_dup(&compiler->arena, object, size, &copy);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *copied_entry(compiler, object) = (ink_compiler_copied_t){.object = object, .copy = copy};
+  compiler->num_copies++;
+  *out_copy = copy;
+  *out_fresh = true;
+  return NK_SUCCESS;
+}
+
+nk_error_t ink_compiler_dup(ink_compiler_t* compiler, const void* bytes, size_t size, void** out_copy) {
+  return ink_arena_dup(&compiler->arena, bytes, size, out_copy);
 }
