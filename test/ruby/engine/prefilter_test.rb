@@ -229,7 +229,50 @@ module EnginePrefilterTest
     end
   end
 
+  # The rows of the prefilter end at `Rows::MAX_ROW_LEN` sets: the needle of
+  # a long literal is its beginning. The searches on strings where the
+  # literal is, where its beginning is without the rest, and where both are,
+  # are those without the prefilter.
+  def test_needle_of_a_long_literal
+    max = Naraku::Compiler::Prefilter::Rows::MAX_ROW_LEN
+    literal = Array.new(4 * max) { |i| (97 + ((i * 7) % 26)).chr }.join
+    assert_equal [Naraku::Program::PREFILTER_LITERAL, literal[0, max]], needle(literal)
+    regexps = [true, false].map { new_regexp(literal.b, UTF_8, optimize: it) }
+    beginning = literal[0, max + 10]
+    ["#{'-' * 1000}#{literal}", "#{beginning}-#{beginning}#{literal}x", "#{beginning * 3}#{literal[0..-2]}",
+     literal * 3].each do |string|
+      expected, actual = regexps.map { it.matches(string.b, UTF_8).map(&:to_a) }
+      assert_equal expected, actual, "the matches in #{string.bytesize} bytes"
+    end
+  end
+
+  # The blocks after the negative lookaheads of `(?!ab)a` and `(?!ab).` are a
+  # chain, whose rows the prefilter reads from each block: with `a`, a row
+  # to the end of the pattern from each, which ends at `Rows::MAX_ROW_LEN`
+  # sets, and with `.`, the rows of one byte of the blocks after it, which it
+  # reads once (2000 lookaheads took 3 s in Ruby).
+  def test_rows_of_chains_of_negative_lookaheads
+    max = Naraku::Compiler::Prefilter::Rows::MAX_ROW_LEN
+    n = 2 * max
+    pattern = '(?!ab)a' * n
+    assert_equal [Naraku::Program::PREFILTER_LITERAL, 'a' * max], needle(pattern)
+    regexp = new_regexp(pattern.b, UTF_8)
+    assert_equal [[1, n + 1]], regexp.search("b#{'a' * (n + 1)}".b, UTF_8).to_a
+    assert_nil regexp.search("#{'a' * n}b".b, UTF_8)
+    regexp = new_regexp(('(?!ab).' * 2000).b, UTF_8)
+    assert_equal [[0, 2000]], regexp.search("#{'a' * 2001}b".b, UTF_8).to_a
+    assert_equal [[1, 2001]], regexp.search("a#{'b' * 2000}".b, UTF_8).to_a
+  end
+
   private
+
+  # The kind of the prefilter of the pattern, and its string (that of a
+  # literal).
+  def needle(pattern)
+    parser = Naraku::Parser.new(UTF_8, pattern.b)
+    args = lower_tree(parser, parser.parse, UTF_8)
+    [args[-2][0], args[1][args[-2][1]]]
+  end
 
   def describe(pattern, enc, optimize: true)
     parser = Naraku::Parser.new(enc, pattern.b)

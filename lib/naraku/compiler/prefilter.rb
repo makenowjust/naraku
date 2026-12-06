@@ -129,16 +129,21 @@ module Naraku
         end
 
         # The sets of the bytes that the operation reads (none if it reads none
-        # of known bytes), and whether they are all that it reads.
+        # of known bytes), the first `max` of them at most, and whether they
+        # are all that it reads.
         #
-        #: (IR::op op) -> known
-        def of(op)
+        #: (IR::op op, usize max) -> known
+        def of(op, max)
           case op
-          when IR::Str then [of_bytes(@ir.strs[op.str]), true]
+          when IR::Str
+            bytes = @ir.strs[op.str]
+            [of_bytes(bytes, max), bytes.bytesize <= max]
           when IR::CharSet
             sets = of_set(op.set)
+            return [sets[0, max], false] if sets.size > max
+
             [sets, !sets.empty?]
-          when IR::StrFold then of_fold(op.fold_str, op.fold)
+          when IR::StrFold then of_fold(op.fold_str, op.fold, max)
           else [[], false]
           end
         end
@@ -152,7 +157,11 @@ module Naraku
         def of_set(set)
           ranges = @ir.sets[set]
           return [] if ranges.empty? || ranges[0][0].zero?
-          return of_bytes(encode(ranges[0][0])) if ranges.size == 1 && ranges[0][0] == ranges[0][1]
+
+          if ranges.size == 1 && ranges[0][0] == ranges[0][1]
+            char = encode(ranges[0][0])
+            return of_bytes(char, char.bytesize)
+          end
           return [] unless @enc.ascii_compatible? && ranges.last[1] <= 0x7F
 
           bytes = 0 #: byte_set
@@ -177,29 +186,32 @@ module Naraku
 
         private
 
-        # The set of each byte of the bytes.
+        # The set of each byte of the first `max` bytes of the bytes at most.
         #
-        #: (String bytes) -> Array[byte_set]
-        def of_bytes(bytes)
+        #: (String bytes, usize max) -> Array[byte_set]
+        def of_bytes(bytes, max)
           sets = [] #: Array[byte_set]
-          bytes.bytesize.times { sets << (1 << bytes.getbyte(it)) }
+          [bytes.bytesize, max].min.times { sets << (1 << bytes.getbyte(it)) }
           sets
         end
 
         # The sets of the bytes of the characters that the string after the
         # case folding `fold_str` by the case folding `fold` (of the IR)
         # reads, while the characters that fold to each of its codes are of
-        # the same length, and none folds to codes from it on, more than one;
-        # and whether they are those of all the codes.
+        # the same length, and none folds to codes from it on, more than one,
+        # the first `max` of them at most; and whether they are those of all
+        # the codes.
         #
-        #: (usize fold_str, usize fold) -> known
-        def of_fold(fold_str, fold)
+        #: (usize fold_str, usize fold, usize max) -> known
+        def of_fold(fold_str, fold, max)
           sets = [] #: Array[byte_set]
           @ir.fold_strs[fold_str].size.times do |i|
             encoded = fold_variants(fold_str, fold, i)
             return [sets, false] if encoded.empty?
 
             encoded[0].bytesize.times do |j|
+              return [sets, false] if sets.size == max
+
               set = 0 #: byte_set
               encoded.each { set |= 1 << it.getbyte(j) }
               sets << set
@@ -247,30 +259,49 @@ module Naraku
           :row_pos #: Lengths::length
         )
 
+        # The most sets of a row, the bytes of a needle: a longer needle rules
+        # out few more positions (its first bytes have bytes rare enough, and
+        # where they are without the rest, the matching from there reads the
+        # rest, which takes about as long as a search for it would). A row
+        # ends there, and so does its scan, so that the rows from the blocks
+        # of a chain, each to the end of the pattern, take time and space in
+        # the number of the blocks, not in its square.
+        MAX_ROW_LEN = 128 #: usize
+
         # @rbs @ir: IR
         # @rbs @lengths: Lengths
         # @rbs @byte_sets: ByteSets
         # @rbs @rows: Array[Row]
         # @rbs @row: Array[byte_set]
         # @rbs @row_pos: Lengths::length
+        # @rbs @full: bool
+        # @rbs @required: Array[bool]
 
         #: (IR ir, Lengths lengths, ByteSets byte_sets) -> void
         def initialize(ir, lengths, byte_sets)
           @ir = ir
           @lengths = lengths
           @byte_sets = byte_sets
-          # The rows of a block (`of`), and the row being read.
+          # Whether each block is one that every path to a match goes through.
+          @required = Array.new(ir.blocks.size, false)
+          lengths.required_blocks.each { @required[it] = true }
+          # The rows of a block (`of`), the row being read, and whether a row
+          # has reached `MAX_ROW_LEN` sets (which ends the scan).
           @rows = []
           @row = []
           @row_pos = [0, 0]
+          @full = false
         end
 
         # The rows of the bytes that every path reads from the beginning of
-        # the block (if it is out of the lookarounds), and on.
+        # the block (if it is out of the lookarounds), and on, until one has
+        # `MAX_ROW_LEN` sets, or until a block whose own rows these would be
+        # (`own_rows?`).
         #
         #: (usize block) -> Array[Row]
         def of(block)
           @rows = []
+          @full = false
           depth = @lengths.depth(block)
           min, max = @lengths.distance(block)
           return @rows if depth.nil? || !depth.zero? || min.nil?
@@ -280,6 +311,8 @@ module Naraku
           seen = Set.new #: Set[usize]
           current = block #: usize?
           while current && !seen.include?(current) && pos
+            break if current != block && @row.empty? && own_rows?(current, pos)
+
             seen << current
             pos = scan(@ir.blocks[current].ops, pos)
             current = Prefilter.next_block(@ir, @ir.blocks[current].term)
@@ -290,6 +323,27 @@ module Naraku
 
         private
 
+        # Whether the rows from the beginning of the block at the position
+        # `pos`, after a row has ended, are those of the block: it is one that
+        # every path to a match goes through, out of the lookarounds, and
+        # `pos` is its distance. Its own rows are read too (the prefilter
+        # reads those of each such block), so a scan from a block before it
+        # ends there: the scans of the blocks of a chain, each to the end of
+        # the pattern, would take time in the square of their number.
+        #
+        #: (usize block, Lengths::length pos) -> bool
+        def own_rows?(block, pos)
+          depth = @lengths.depth(block)
+          return false if !@required[block] || depth.nil? || !depth.zero?
+
+          min, max = @lengths.distance(block)
+          pos_min, pos_max = pos
+          return false if min.nil? || min != pos_min
+          return max.nil? if pos_max.nil?
+
+          !max.nil? && max == pos_max
+        end
+
         # Scans the operations from the position `pos` (`[min, max]`), adding
         # the bytes that they read to the row and the rows that end to the
         # rows; returns the position after them, or nil if they leave the
@@ -297,7 +351,9 @@ module Naraku
         # The contents of a positive lookahead are a row of their own from its
         # position, which ends at their end (or where one in them goes on
         # after it): the scan around it waits for it on a stack, and goes on
-        # after it from its position. A lookbehind is skipped.
+        # after it from its position. A lookbehind is skipped. A row that
+        # reaches `MAX_ROW_LEN` sets ends the scan (nil), and the rows of the
+        # positive lookaheads that it is in, from the innermost.
         #
         #: (Array[IR::op] ops, Lengths::length pos) -> Lengths::length?
         def scan(ops, pos)
@@ -333,17 +389,36 @@ module Naraku
             else
               pos = scan_op(op, pos) unless Prefilter.zero_width?(op)
               i += 1
+              if @full
+                until frames.empty?
+                  frame = frames.pop
+                  @row = frame.row
+                  @row_pos = frame.row_pos
+                  flush
+                end
+                return nil
+              end
             end
           end
           pos
         end
 
+        # Adds the sets of the bytes that the operation reads to the row, and
+        # returns the position after it; or ends the row at `MAX_ROW_LEN` sets
+        # (`@full`).
+        #
         #: (IR::op op, Lengths::length pos) -> Lengths::length
         def scan_op(op, pos)
-          sets, all = @byte_sets.of(op)
+          room = MAX_ROW_LEN - @row.size
+          sets, all = @byte_sets.of(op, room + 1)
           unless sets.empty?
             @row_pos = pos if @row.empty?
-            sets.each { @row << it }
+            sets.each { @row << it if @row.size < MAX_ROW_LEN }
+          end
+          if sets.size > room
+            flush
+            @full = true
+            return pos
           end
           return add(pos, [sets.size, sets.size]) if all
 
@@ -469,7 +544,7 @@ module Naraku
             elsif Prefilter.zero_width?(op)
               i += 1
             else
-              sets, all = @byte_sets.of(op)
+              sets, all = @byte_sets.of(op, MAX_LITERAL_LEN + 1 - prefix.size)
               prefixes, complete = spell(prefix, sets, budget)
               unless complete && all
                 prefixes.each { @literals << it }
@@ -1222,7 +1297,7 @@ module Naraku
 
                 i = j
               elsif !Prefilter.zero_width?(op)
-                read, all = @byte_sets.of(op)
+                read, all = @byte_sets.of(op, sets.size - k)
                 read.each do |set|
                   return false unless sets[k].allbits?(set)
 

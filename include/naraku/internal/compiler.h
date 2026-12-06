@@ -96,6 +96,17 @@
 #define INK_AUTOMATON_MAX_STATES ((size_t)0x7FFFFFFF)
 
 /**
+ * The most sets of a row, the bytes of a needle: a longer needle rules
+ * out few more positions (its first bytes have bytes rare enough, and
+ * where they are without the rest, the matching from there reads the
+ * rest, which takes about as long as a search for it would). A row
+ * ends there, and so does its scan, so that the rows from the blocks
+ * of a chain, each to the end of the pattern, take time and space in
+ * the number of the blocks, not in its square.
+ */
+#define INK_PREFILTER_ROWS_MAX_ROW_LEN ((size_t)128)
+
+/**
  * The most literals of a set of literals (`INK_TEDDY_MAX_LITERALS`),
  * and the most bytes of each.
  */
@@ -3989,6 +4000,8 @@ typedef struct {
   ink_prefilter_rows_row_array_t* rows;
   ink_first_bytes_byte_set_array_t* row;
   ink_lengths_length_t row_pos;
+  bool full;
+  ink_bool_array_t* required;
 } ink_prefilter_rows_t;
 
 /**
@@ -10775,12 +10788,14 @@ void ink_prefilter_byte_sets_init(
 
 /**
  * The sets of the bytes that the operation reads (none if it reads none
- * of known bytes), and whether they are all that it reads.
+ * of known bytes), the first `max` of them at most, and whether they
+ * are all that it reads.
  */
 nk_error_t ink_prefilter_byte_sets_of(
   ink_compiler_t* compiler,
   ink_prefilter_byte_sets_t* self,
   ink_ir_op_t op,
+  size_t max,
   ink_prefilter_known_t* out_result
 );
 
@@ -10818,7 +10833,9 @@ nk_error_t ink_prefilter_rows_init(
 
 /**
  * The rows of the bytes that every path reads from the beginning of
- * the block (if it is out of the lookarounds), and on.
+ * the block (if it is out of the lookarounds), and on, until one has
+ * `MAX_ROW_LEN` sets, or until a block whose own rows these would be
+ * (`own_rows?`).
  */
 nk_error_t ink_prefilter_rows_of(
   ink_compiler_t* compiler,
