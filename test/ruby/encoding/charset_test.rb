@@ -121,7 +121,7 @@ class CharsetTest < Minitest::Test
       table, = CompatRules.build(name, UNICODE_VERSION)
       codes = NarakuTestCodes.sample(CompatRules.charset(name).codes)
       folds = table.folds.to_h { [[it.code, it.full_only], it.to] }
-      simple = Naraku::CaseFold.new(mode: :simple)
+      simple = Naraku::CaseFold.new(kind: :simple)
       encodings.each do |enc|
         table.props.each do |prop|
           message = "#{enc.name}: #{prop.constant_name}"

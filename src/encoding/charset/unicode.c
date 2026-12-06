@@ -179,7 +179,7 @@ size_t ink_charset_unicode_fold(nk_case_fold_t case_fold, uint32_t code, uint32_
   }
 
   uint32_t type_flags = 0;
-  if (case_fold.mode == NK_CASE_FOLD_MODE_SIMPLE) {
+  if (case_fold.kind == NK_CASE_FOLD_SIMPLE) {
     type_flags |= FOLD;
   } else {
     type_flags |= FOLD_FULL;
@@ -239,7 +239,7 @@ static size_t unicode_unfold_all(
   size_t min_len
 ) {
   uint32_t type_flags = 0;
-  if (case_fold.mode == NK_CASE_FOLD_MODE_SIMPLE) {
+  if (case_fold.kind == NK_CASE_FOLD_SIMPLE) {
     type_flags |= FOLD;
   } else {
     type_flags |= FOLD_FULL;
@@ -346,7 +346,7 @@ static size_t unicode_unfold_all(
 
 nk_error_t ink_charset_unicode_each_fold(nk_case_fold_t case_fold, ink_fold_visit_t callback, void* user_data) {
   uint32_t type_flags = 0;
-  if (case_fold.mode == NK_CASE_FOLD_MODE_SIMPLE) {
+  if (case_fold.kind == NK_CASE_FOLD_SIMPLE) {
     type_flags |= FOLD;
   } else {
     type_flags |= FOLD_FULL;
@@ -506,7 +506,7 @@ size_t ink_charset_unicode_case_map_simple(nk_case_map_op_t op, uint32_t code, u
     }
     case NK_CASE_MAP_FOLD:
     {
-      nk_case_fold_t simple = {NK_CASE_FOLD_MODE_SIMPLE, NK_CASE_FOLD_LOCALE_NONE};
+      nk_case_fold_t simple = {NK_CASE_FOLD_SIMPLE, NK_CASE_FOLD_LOCALE_NONE};
       return ink_charset_unicode_fold(simple, code, out_codes);
     }
   }

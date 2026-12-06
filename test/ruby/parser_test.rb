@@ -1065,7 +1065,7 @@ class ParserTest < Minitest::Test
     assert_equal :group, parse("(\\\n?:a)").type
     assert_equal :positive_lookbehind, parse("(?<\\\n=a)").assertion_type
     assert_equal 'ab', parse("a(?\\\n#c)b").buf
-    assert_equal Naraku::CaseFold.new(mode: :simple), case_fold_of("(*case_fold\\\n=simple)a")
+    assert_equal Naraku::CaseFold.new(kind: :simple), case_fold_of("(*case_fold\\\n=simple)a")
     assert_parse_error("(*strict\\\n_escapes)\\i", 'unknown escape sequence', offset: 19, length: 2)
     assert_parse_error("(\\\n*strict_escapes)\\i", 'unknown escape sequence', offset: 19, length: 2)
     assert_equal 'a', parse("\\u{61\\\n}").buf
@@ -1984,7 +1984,7 @@ class ParserTest < Minitest::Test
   def case_fold_of(pattern, **) = parse(pattern, **).case_fold
 
   def test_case_fold_switch_selects_mode
-    assert_equal Naraku::CaseFold.new(mode: :simple), case_fold_of('(*case_fold=simple)a')
+    assert_equal Naraku::CaseFold.new(kind: :simple), case_fold_of('(*case_fold=simple)a')
     assert_equal Naraku::CaseFold::DEFAULT, case_fold_of('(*case_fold=full)a')
     assert_equal Naraku::CaseFold::DEFAULT, case_fold_of('(*case_fold=simple)(*case_fold=full)a')
   end
@@ -1995,23 +1995,23 @@ class ParserTest < Minitest::Test
     assert_equal :lithuanian, case_fold_of('(*case_fold_locale=lt)a').locale
     assert_equal :ascii, case_fold_of('(*case_fold_locale=ascii)a').locale
     assert_equal :none, case_fold_of('(*case_fold_locale=tr)(*case_fold_locale=none)a').locale
-    assert_equal Naraku::CaseFold.new(mode: :simple, locale: :ascii),
+    assert_equal Naraku::CaseFold.new(kind: :simple, locale: :ascii),
                  case_fold_of('(*case_fold=simple)(*case_fold_locale=ascii)a')
   end
 
   # The switches of a group replace the outer ones until its end.
   def test_case_fold_switches_of_inner_group_replace_outer
     result = parse('(*case_fold_locale=tr)(?:(*case_fold_locale=ascii)(*case_fold=simple)a)b')
-    assert_equal Naraku::CaseFold.new(mode: :simple, locale: :ascii), result.children[0].child.case_fold
+    assert_equal Naraku::CaseFold.new(kind: :simple, locale: :ascii), result.children[0].child.case_fold
     assert_equal Naraku::CaseFold.new(locale: :turkic), result.children[1].case_fold
   end
 
   # A switch in the pattern overrides the option.
   def test_case_fold_switches_override_option
-    simple_turkic = Naraku::CaseFold.new(mode: :simple, locale: :turkic)
+    simple_turkic = Naraku::CaseFold.new(kind: :simple, locale: :turkic)
     assert_equal simple_turkic, case_fold_of('a', case_fold: simple_turkic)
     assert_equal Naraku::CaseFold.new(locale: :turkic), case_fold_of('(*case_fold=full)a', case_fold: simple_turkic)
-    assert_equal Naraku::CaseFold.new(mode: :simple), case_fold_of('(*case_fold_locale=none)a', case_fold: simple_turkic)
+    assert_equal Naraku::CaseFold.new(kind: :simple), case_fold_of('(*case_fold_locale=none)a', case_fold: simple_turkic)
   end
 
   def test_case_fold_letters_are_not_group_options
@@ -2036,8 +2036,8 @@ class ParserTest < Minitest::Test
   # The Lithuanian locale of the case folding is the same as no locale.
   def test_case_fold_locale_lithuanian_folds_by_default
     utf8 = Naraku::Encoding::UTF_8
-    simple = Naraku::CaseFold.new(mode: :simple)
-    simple_lithuanian = Naraku::CaseFold.new(mode: :simple, locale: :lithuanian)
+    simple = Naraku::CaseFold.new(kind: :simple)
+    simple_lithuanian = Naraku::CaseFold.new(kind: :simple, locale: :lithuanian)
     lithuanian = Naraku::CaseFold.new(locale: :lithuanian)
     assert_equal utf8.fold(0x49, case_fold: simple), utf8.fold(0x49, case_fold: simple_lithuanian)
     assert_equal utf8.unfold([0x69], case_fold: simple), utf8.unfold([0x69], case_fold: simple_lithuanian)

@@ -9,7 +9,7 @@ module Generators
   # Unicode charset (as Ruby's `rb_sym_constant_char_p` for a non-Unicode
   # encoding): an uppercase code, or a code neither uppercase nor lowercase that
   # the case folding changes (the full folding when the code has one, otherwise
-  # the simple one, as `nk_encoding_fold` with the full mode).
+  # the simple one, as `nk_encoding_fold` with the full case folding).
   #
   # The sets are made at build time, so that `nk_encoding_starts_constant`
   # answers with one lookup. The ranges are arrays of `[from, to]`.
@@ -347,7 +347,7 @@ module Generators
     # computed for the Unicode charset from the UCD (the simple and the full
     # folding, with and without the Turkic locale), and for the table and the
     # mapped charsets from their generated tables of the reverse folding (the
-    # simple entries in the simple mode; in the full mode, the full entries and
+    # simple entries with the simple case folding; with the full one, the full entries and
     # the simple entries of the codes without a full one).
 
     # The largest number of items of a folded sequence, given the codes that fold

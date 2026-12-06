@@ -144,12 +144,12 @@ fold ISO-8859-1 C9 case_fold=simple case_fold_locale=ascii => C9
 fold UTF-8 17F case_fold_locale=ascii => 17F
 
 # A mode or a locale out of its enumeration is invalid.
-group invalid_case_fold_modes = 0x2 0x100
+group invalid_case_fold_kinds = 0x2 0x100
 group invalid_case_fold_locales = 0x4 0x100
-fold @seven 41 case_fold=@invalid_case_fold_modes => -
-unfold @seven 61 case_fold=@invalid_case_fold_modes => -
-unfold @seven 61 case_fold=@invalid_case_fold_modes exact=true => -
-fold_classes @seven case_fold=@invalid_case_fold_modes => -
+fold @seven 41 case_fold=@invalid_case_fold_kinds => -
+unfold @seven 61 case_fold=@invalid_case_fold_kinds => -
+unfold @seven 61 case_fold=@invalid_case_fold_kinds exact=true => -
+fold_classes @seven case_fold=@invalid_case_fold_kinds => -
 fold @seven 41 case_fold_locale=@invalid_case_fold_locales => -
 unfold @seven 61 case_fold_locale=@invalid_case_fold_locales => -
 unfold @seven 61 case_fold_locale=@invalid_case_fold_locales exact=true => -

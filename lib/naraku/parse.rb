@@ -351,7 +351,7 @@ module Naraku
   # pattern overrides them):
   #
   # - `case_fold` (`Naraku::CaseFold::DEFAULT`): the case folding, a
-  #   `Naraku::CaseFold`, as `(*case_fold=...)` (its mode) and
+  #   `Naraku::CaseFold`, as `(*case_fold=...)` (its kind) and
   #   `(*case_fold_locale=...)` (its locale).
   # - `class_sets`, `string_escapes`, `unicode_consistent`,
   #   `strict_escapes`, `grapheme_cluster_boundaries`,

@@ -52,7 +52,7 @@ module Kagura
     # folding (with the locale of `case_fold`), `code` included: the codes
     # that one character of the pattern matches under `i`.
     def simple_fold_class(code, case_fold, mode)
-      simple = case_fold.with(mode: :simple)
+      simple = case_fold.with(kind: :simple)
       folded = fold(code, simple, mode)
       return [code] unless folded.size == 1
 

@@ -217,7 +217,7 @@ nk_parser_options_t test_parser_options(uint32_t bits) {
   options.string_escapes = (bits & 16384) != 0;
   options.char_type_is_ascii_only = (bits & 16) != 0;
   options.posix_char_class_is_ascii_only = (bits & 32) != 0;
-  options.case_fold.mode = (bits & 64) != 0 ? NK_CASE_FOLD_MODE_FULL : NK_CASE_FOLD_MODE_SIMPLE;
+  options.case_fold.kind = (bits & 64) != 0 ? NK_CASE_FOLD_FULL : NK_CASE_FOLD_SIMPLE;
   // Small limits sometimes, to reach the errors of the limits.
   if ((bits & 128) != 0) {
     options.limits.max_parse_depth = 2;

@@ -57,7 +57,7 @@ class EncodingLookupTest < Minitest::Test
   # The case folding is `case_fold:`, the default one by default: the full
   # folds of `fold`, the codes of `unfold` and the classes of `fold_classes`.
   def test_case_fold_of_folds
-    simple = Naraku::CaseFold.new(mode: :simple)
+    simple = Naraku::CaseFold.new(kind: :simple)
     turkic = Naraku::CaseFold.new(locale: :turkic)
     assert_equal [0x73, 0x73], UTF_8.fold(0xDF)
     assert_equal [0x73, 0x73], UTF_8.fold(0xDF, case_fold: Naraku::CaseFold::DEFAULT)

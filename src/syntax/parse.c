@@ -852,7 +852,7 @@ static nk_error_t parse_switches(nk_parser_t* parser, token_t* tok, bool at_patt
         parser->possessive_intervals = is_on;
         break;
       case SWITCH_CASE_FOLD:
-        parser->case_fold.mode = tok->data.switch_.case_fold_mode;
+        parser->case_fold.kind = tok->data.switch_.case_fold_kind;
         break;
       case SWITCH_CASE_FOLD_LOCALE:
         parser->case_fold.locale = tok->data.switch_.case_fold_locale;

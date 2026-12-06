@@ -859,7 +859,7 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
     .strict_assertion_quantifiers = false,
     .character_names = false,
     .possessive_intervals = false,
-    .case_fold = {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_NONE},
+    .case_fold = {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_NONE},
     .limits = nk_pattern_limits_default(),
     .stack_base = 0,
   };

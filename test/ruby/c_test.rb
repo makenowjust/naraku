@@ -11,7 +11,7 @@ class CTest < Minitest::Test
   C = Naraku::C
   UTF_8 = C::Encoding::UTF_8
   SHIFT_JIS = C::Encoding::SHIFT_JIS
-  CASE_FOLD = { mode: C::CASE_FOLD_MODE_FULL, locale: C::CASE_FOLD_LOCALE_NONE }.freeze
+  CASE_FOLD = { kind: C::CASE_FOLD_FULL, locale: C::CASE_FOLD_LOCALE_NONE }.freeze
   OPTIONS = {
     extended_mode: false, ignore_case: false, dot_allows_newline: false, char_type_is_ascii_only: true,
     posix_char_class_is_ascii_only: false, class_sets: false, string_escapes: false, unicode_consistent: false,
@@ -320,7 +320,7 @@ class CTest < Minitest::Test
     assert C.case_fold_valid(CASE_FOLD)
     # A value out of the enumerations is an invalid case folding of the C
     # API, which its functions answer.
-    [{ mode: 2, locale: 0 }, { mode: 0, locale: 4 }, { mode: -1, locale: -1 }].each do |case_fold|
+    [{ kind: 2, locale: 0 }, { kind: 0, locale: 4 }, { kind: -1, locale: -1 }].each do |case_fold|
       refute C.case_fold_valid(case_fold)
       assert_empty C.encoding_fold(UTF_8, C::CHARSET_COMPAT, case_fold, 0x41)
       assert_equal [0, []], C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61], 18)
@@ -328,13 +328,13 @@ class CTest < Minitest::Test
       assert_equal [0, []], C.encoding_fold_classes(UTF_8, C::CHARSET_COMPAT, case_fold, 100)
       assert_equal C::ERR_INVALID_CASE_FOLD, C.parser_init('a', UTF_8, OPTIONS.merge(case_fold:), C::Parser.allocate)
     end
-    [nil, [0, 0], {}, { mode: 0 }, { mode: 0, locale: 0, more: 0 }, { mode: 0, local: 0 }].each do |case_fold|
+    [nil, [0, 0], {}, { kind: 0 }, { kind: 0, locale: 0, more: 0 }, { kind: 0, local: 0 }].each do |case_fold|
       error = case_fold.is_a?(Hash) ? ArgumentError : TypeError
       assert_raises(error, case_fold.inspect) { C.case_fold_valid(case_fold) }
       assert_raises(error, case_fold.inspect) { C.encoding_fold(UTF_8, C::CHARSET_COMPAT, case_fold, 0x41) }
       assert_raises(error, case_fold.inspect) { C.encoding_fold_classes(UTF_8, C::CHARSET_COMPAT, case_fold, 0) }
     end
-    assert_raises(TypeError) { C.case_fold_valid({ mode: :full, locale: :none }) }
+    assert_raises(TypeError) { C.case_fold_valid({ kind: :full, locale: :none }) }
   end
 
   def test_unfold
@@ -559,7 +559,7 @@ class CTest < Minitest::Test
     assert_raises(TypeError) { C.parser_postprocess(parser, node) }
     # An error of initializing leaves a parser to initialize.
     parser = C::Parser.allocate
-    assert_equal C::ERR_INVALID_CASE_FOLD, C.parser_init('a', UTF_8, OPTIONS.merge(case_fold: { mode: 9, locale: 0 }), parser)
+    assert_equal C::ERR_INVALID_CASE_FOLD, C.parser_init('a', UTF_8, OPTIONS.merge(case_fold: { kind: 9, locale: 0 }), parser)
     assert_raises(ArgumentError) { C.parser_parse(parser) }
     assert_equal C::SUCCESS, C.parser_init('a', UTF_8, OPTIONS, parser)
   end

@@ -90,7 +90,7 @@ VALUE naraku_c_field(VALUE hash, VALUE key, const char* name) {
 nk_case_fold_t naraku_c_case_fold_get(VALUE value) {
   VALUE hash = naraku_c_struct(value, 2);
   nk_case_fold_t case_fold = {
-    (nk_case_fold_mode_t)NUM2INT(NARAKU_C_FIELD(hash, "mode")),
+    (nk_case_fold_kind_t)NUM2INT(NARAKU_C_FIELD(hash, "kind")),
     (nk_case_fold_locale_t)NUM2INT(NARAKU_C_FIELD(hash, "locale")),
   };
   return case_fold;
@@ -98,7 +98,7 @@ nk_case_fold_t naraku_c_case_fold_get(VALUE value) {
 
 VALUE naraku_c_case_fold_new(nk_case_fold_t case_fold) {
   VALUE h = rb_hash_new();
-  rb_hash_aset(h, ID2SYM(rb_intern("mode")), INT2FIX(case_fold.mode));
+  rb_hash_aset(h, ID2SYM(rb_intern("kind")), INT2FIX(case_fold.kind));
   rb_hash_aset(h, ID2SYM(rb_intern("locale")), INT2FIX(case_fold.locale));
   return h;
 }

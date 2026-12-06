@@ -359,7 +359,7 @@ bool nk_unicode_is_upper_or_titlecase(uint32_t code, uint32_t unicode_version);
  * Unicode charset, an uppercase or titlecase letter in the version
  * `unicode_version` of Unicode (`nk_unicode_is_upper_or_titlecase`); with the
  * others, an uppercase code, or a code neither uppercase nor lowercase that
- * the full case folding (`NK_CASE_FOLD_MODE_FULL`) changes (`unicode_version` is not
+ * the full case folding (`NK_CASE_FOLD_FULL`) changes (`unicode_version` is not
  * used).
  * The charsets other than the Unicode charset answer by a set made at build
  * time, with one lookup; the consistent charsets of the UTF-8 of the Japanese
@@ -636,14 +636,14 @@ nk_error_t nk_encoding_char_name_lookup(
 // ============================================================================
 
 /**
- * The mode of case folding (`(*case_fold=...)` in a pattern).
+ * The kind of case folding (`(*case_fold=...)` in a pattern).
  */
 typedef enum {
   /** Full case folding (including 1-to-many, such as `ß` to `ss`; the default). */
-  NK_CASE_FOLD_MODE_FULL = 0,
+  NK_CASE_FOLD_FULL = 0,
   /** Simple 1-to-1 case folding. */
-  NK_CASE_FOLD_MODE_SIMPLE = 1,
-} nk_case_fold_mode_t;
+  NK_CASE_FOLD_SIMPLE = 1,
+} nk_case_fold_kind_t;
 
 /**
  * The locale of case folding (`(*case_fold_locale=...)` in a pattern): the
@@ -679,20 +679,19 @@ typedef enum {
  * - `nk_parser_init` returns `NK_ERR_INVALID_CASE_FOLD`.
  */
 typedef struct {
-  nk_case_fold_mode_t mode;
+  nk_case_fold_kind_t kind;
   nk_case_fold_locale_t locale;
 } nk_case_fold_t;
 
 /** The default case folding: full, without the rules of a locale. */
 static inline nk_case_fold_t nk_case_fold_default(void) {
-  nk_case_fold_t case_fold = {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_NONE};
+  nk_case_fold_t case_fold = {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_NONE};
   return case_fold;
 }
 
 /** Whether `case_fold` is valid: its mode and its locale are of their enumerations. */
 static inline bool nk_case_fold_valid(nk_case_fold_t case_fold) {
-  return (uint32_t)case_fold.mode <= NK_CASE_FOLD_MODE_SIMPLE &&
-         (uint32_t)case_fold.locale <= NK_CASE_FOLD_LOCALE_ASCII;
+  return (uint32_t)case_fold.kind <= NK_CASE_FOLD_SIMPLE && (uint32_t)case_fold.locale <= NK_CASE_FOLD_LOCALE_ASCII;
 }
 
 /**
@@ -766,7 +765,7 @@ size_t nk_encoding_unfold_exact(
 
 /**
  * Writes the classes of case folding of the charset of mode `m` to `out`: one
- * class for every folded sequence that other codes fold to. In the full mode,
+ * class for every folded sequence that other codes fold to. With the full case folding,
  * the classes of the folds to several codes are included. Every code whose
  * case folding is not itself is in exactly one class, so the classes give all
  * the case folding of the charset (e.g. the codes that fold to several codes

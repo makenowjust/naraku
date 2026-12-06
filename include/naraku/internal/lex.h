@@ -147,7 +147,7 @@ typedef struct {
     struct {
       switch_kind_t kind;
       bool is_on;                              // false for `(*name=off)`
-      nk_case_fold_mode_t case_fold_mode;      // the value of `(*case_fold=...)`
+      nk_case_fold_kind_t case_fold_kind;      // the value of `(*case_fold=...)`
       nk_case_fold_locale_t case_fold_locale;  // the value of `(*case_fold_locale=...)`
       nk_execution_setting_t setting;          // the setting of `SWITCH_SETTING`
       uint64_t setting_value;                  // the value of a limit (in nanoseconds for `(*timeout=...)`)

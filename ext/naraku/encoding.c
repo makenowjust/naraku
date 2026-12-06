@@ -349,8 +349,8 @@ static VALUE c_encoding_char_name_lookup(VALUE self, VALUE enc, VALUE m, VALUE n
  *   case_fold_valid(case_fold) -> true or false
  *
  * `nk_case_fold_valid`: whether `case_fold` (an `nk_case_fold_t`,
- * `{mode:, locale:}`) is valid, that is, its mode is a `CASE_FOLD_MODE_*` and
- * its locale a `CASE_FOLD_LOCALE_*`.
+ * `{kind:, locale:}`) is valid, that is, its kind is `CASE_FOLD_FULL` or
+ * `CASE_FOLD_SIMPLE`, and its locale a `CASE_FOLD_LOCALE_*`.
  */
 static VALUE c_case_fold_valid(VALUE self, VALUE case_fold) {
   return NK_RBOOL(nk_case_fold_valid(naraku_c_case_fold_get(case_fold)));
@@ -361,7 +361,7 @@ static VALUE c_case_fold_valid(VALUE self, VALUE case_fold) {
  *   encoding_fold(enc, m, case_fold, code) -> codes
  *
  * `nk_encoding_fold`: the case folding of `code` by `case_fold` (an
- * `nk_case_fold_t`, `{mode:, locale:}`) in the charset of the mode `m` of
+ * `nk_case_fold_t`, `{kind:, locale:}`) in the charset of the mode `m` of
  * `enc`: the codes written to `out_codes`, as many as the function returns
  * (none for an invalid `case_fold`).
  */
@@ -976,9 +976,9 @@ void Init_naraku_encoding(void) {
   /* The largest number of the characters that a name names (`NK_MAX_CHAR_NAME_CODES`). */
   rb_define_const(mC, "MAX_CHAR_NAME_CODES", INT2FIX(NK_MAX_CHAR_NAME_CODES));
 
-  /* The modes of case folding (`nk_case_fold_mode_t`), the `mode` of an `nk_case_fold_t`. */
-  DEFINE_CONSTANT(NK_CASE_FOLD_MODE_FULL);
-  DEFINE_CONSTANT(NK_CASE_FOLD_MODE_SIMPLE);
+  /* The kinds of case folding (`nk_case_fold_kind_t`), the `kind` of an `nk_case_fold_t`. */
+  DEFINE_CONSTANT(NK_CASE_FOLD_FULL);
+  DEFINE_CONSTANT(NK_CASE_FOLD_SIMPLE);
 
   /* The locales of case folding (`nk_case_fold_locale_t`), the `locale` of an `nk_case_fold_t`. */
   DEFINE_CONSTANT(NK_CASE_FOLD_LOCALE_NONE);

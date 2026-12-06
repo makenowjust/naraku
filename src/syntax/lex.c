@@ -2740,7 +2740,7 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
 
   // The values of the switches of the case folding, in the order of their
   // enumerations (`tr` and `az` are both the Turkic locale).
-  static const char* const case_fold_modes[] = {"full", "simple"};
+  static const char* const case_fold_kinds[] = {"full", "simple"};
   static const char* const case_fold_locales[] = {"none", "tr", "az", "lt", "ascii"};
   static const nk_case_fold_locale_t case_fold_locale_values[] = {
     NK_CASE_FOLD_LOCALE_NONE,
@@ -2830,8 +2830,8 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
         value,
         value_len,
         value_fits,
-        case_fold_modes,
-        sizeof(case_fold_modes) / sizeof(case_fold_modes[0])
+        case_fold_kinds,
+        sizeof(case_fold_kinds) / sizeof(case_fold_kinds[0])
       );
       is_valid_value = has_value && index >= 0;
       break;
@@ -2870,8 +2870,7 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
   out_token->type = TK_SWITCH;
   out_token->data.switch_.kind = kind;
   out_token->data.switch_.is_on = !has_value;
-  out_token->data.switch_.case_fold_mode =
-    kind == SWITCH_CASE_FOLD ? (nk_case_fold_mode_t)index : NK_CASE_FOLD_MODE_FULL;
+  out_token->data.switch_.case_fold_kind = kind == SWITCH_CASE_FOLD ? (nk_case_fold_kind_t)index : NK_CASE_FOLD_FULL;
   out_token->data.switch_.case_fold_locale =
     kind == SWITCH_CASE_FOLD_LOCALE ? case_fold_locale_values[index] : NK_CASE_FOLD_LOCALE_NONE;
   out_token->data.switch_.setting = kind == SWITCH_SETTING ? setting_switch->setting : (nk_execution_setting_t)0;
