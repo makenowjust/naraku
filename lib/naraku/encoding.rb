@@ -169,8 +169,6 @@ module Naraku
       C.unicode_is_upper_or_titlecase(code, unicode_version)
     end
 
-    private_class_method :_unicode_upper_or_titlecase?
-
     # The scheme of the encoding, as a Symbol of `SCHEMES` (e.g. `:utf_8`).
     def scheme
       SCHEMES[c_scheme]
@@ -663,11 +661,6 @@ module Naraku
         C.head_cache_t(self)[:filled_to]
       end
     end
-
-    private :_scheme, :_next_char, :_scan, :_encode, :_prop_kind, :_has?, :_starts_constant?,
-            :_prop_ranges, :_fold, :_unfold, :_fold_classes, :_case_map, :_case_map_code,
-            :_normalize, :_normalized?, :_normalized_span, :_char_name_lookup, :_string_prop_kind, :_string_prop_strings,
-            :_grapheme_boundaries, :_grapheme_count, :_grapheme_boundary?, :_grapheme_next_boundary, :_grapheme_prev_boundary
 
     private
 

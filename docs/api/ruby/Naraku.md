@@ -2,7 +2,7 @@
 
 # Naraku
 
-A module, defined in `ext/naraku/error.c`, `ext/naraku/naraku.c` and `lib/naraku.rb`.
+A module, defined in `ext/naraku/encoding.c`, `ext/naraku/naraku.c` and `lib/naraku.rb`.
 
 Naraku, the regular expression engine, as a CRuby extension (the entry
 point of the tests in Ruby): the parser of the patterns

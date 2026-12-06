@@ -93,12 +93,14 @@ class ApiDocTest < Minitest::Test
     end
   end
 
-  # For example, a method of the extension that a method of `lib/` wraps (a
-  # private one and a public one), a private method, and a private class
-  # method.
+  # For example, a private method, a method out of the documentation
+  # (`:nodoc:`), a method of the extension that a method of `lib/` wraps (a
+  # public one), and a private class method.
   def test_examples_of_hidden_methods
-    assert_includes Naraku::Encoding.private_instance_methods(false), :_fold
-    refute_includes documented(Naraku::Encoding).instance_methods.map(&:name), '_fold'
+    assert_includes Naraku::Encoding.private_instance_methods(false), :c_scheme
+    refute_includes documented(Naraku::Encoding).instance_methods.map(&:name), 'c_scheme'
+    assert_includes Naraku::Encoding.public_instance_methods(false), :prism_encoding
+    refute_includes documented(Naraku::Encoding).instance_methods.map(&:name), 'prism_encoding'
     assert_includes Naraku::Parser.singleton_class.public_instance_methods(false), :_lookup_prop_name
     refute_includes documented(Naraku::Parser).class_methods.map(&:name), '_lookup_prop_name'
     assert_includes Naraku::ParseError.private_instance_methods(false), :build_message
