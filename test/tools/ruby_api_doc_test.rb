@@ -15,22 +15,10 @@ class RubyApiDocTest < Minitest::Test
 
     static VALUE cPoint;
 
-    // Not a description: RDoc does not read this comment.
     static VALUE point_x(VALUE self) {
       return nk_point_x(get(self));
     }
 
-    /*
-     * call-seq:
-     *   distance(other) -> float
-     *   distance(x, y) -> float
-     *
-     * The distance to a point (`nk_point_distance`).
-     *--
-     * A note for the developers.
-     *++
-     * In `NK_UNIT`.
-     */
     static VALUE point_distance(int argc, VALUE* argv, VALUE self) {
       return nk_point_distance(get(self), "a, b)");
     }
@@ -38,11 +26,6 @@ class RubyApiDocTest < Minitest::Test
     static VALUE point_move(int argc, VALUE* argv, VALUE self) {
       VALUE dx, dy, options;
       rb_scan_args(argc, argv, "11:", &dx, &dy, &options);
-      return self;
-    }
-
-    /* :nodoc: */
-    static VALUE point_debug(VALUE self) {
       return self;
     }
 
@@ -57,7 +40,6 @@ class RubyApiDocTest < Minitest::Test
       return klass;
     }
 
-    /* A corner of the plane. */
     static void define_corner(const char* name, int x, int y) {
       rb_define_const(cPoint, name, make(x, y));
     }
@@ -66,7 +48,6 @@ class RubyApiDocTest < Minitest::Test
 
     void Init_point(void) {
       VALUE geometry = rb_define_module("Geometry");
-      /* A point of the plane. */
       cPoint = rb_define_class_under(geometry, "Point", rb_cObject);
       VALUE error = rb_define_class_under(geometry, "Error", rb_eStandardError);
       rb_define_class_under(cPoint, "Missing", error);
@@ -75,13 +56,11 @@ class RubyApiDocTest < Minitest::Test
       rb_define_method(cPoint, "x", point_x, 0);
       rb_define_method(cPoint, "distance", point_distance, -1);
       rb_define_method(cPoint, "move", point_move, -1);
-      rb_define_method(cPoint, "debug", point_debug, 0);
       rb_define_method(cPoint, "_raw", point_raw, 1);
       rb_define_method(cPoint, "_hidden", point_raw, 1);
       rb_define_private_method(cPoint, "secret", point_x, 0);
       rb_define_singleton_method(cPoint, "origin", point_s_origin, 0);
 
-      /* The number of the axes. */
       rb_define_const(cPoint, "AXES", INT2FIX(NK_AXES));
       rb_define_const(cPoint, "_INTERNAL", INT2FIX(0));
       define_corner("NORTH_EAST", 1, 1);
@@ -216,7 +195,6 @@ class RubyApiDocTest < Minitest::Test
     assert_equal :private, entry('Geometry::Point', :instance_method, '_hidden').visibility
     assert_equal :private, entry('Geometry::Point', :instance_method, 'later').visibility
     assert_equal :private, entry('Geometry::Point', :class_method, 'build').visibility
-    assert entry('Geometry::Point', :instance_method, 'debug').nodoc
     assert entry('Geometry::Point', :instance_method, 'internal').nodoc
     assert namespace('Geometry::Internal').hidden
     assert namespace('Geometry::Internal::Inner').hidden
@@ -233,15 +211,6 @@ class RubyApiDocTest < Minitest::Test
     assert_equal 'A point `factor` times as far.', entry('Geometry::Point', :instance_method, 'scale').doc
   end
 
-  def test_descriptions_of_c
-    assert_equal 'A point of the plane.', namespace('Geometry::Point').doc
-    assert_nil namespace('Geometry').doc
-    assert_nil entry('Geometry::Point', :instance_method, 'x').doc
-    assert_equal "The distance to a point (`nk_point_distance`).\nIn `NK_UNIT`.",
-                 entry('Geometry::Point', :instance_method, 'distance').doc
-    assert_equal 'The number of the axes.', entry('Geometry::Point', :constant, 'AXES').doc
-  end
-
   def test_signatures
     signature = ->(kind, name) { entry('Geometry::Point', kind, name).signature }
     assert_equal ['raw(index, default = nil, *rest, key:, other: 1, **options, &block)'], signature.call(:instance_method, 'raw')
@@ -251,7 +220,7 @@ class RubyApiDocTest < Minitest::Test
     assert_equal ['last'], signature.call(:instance_method, 'last')
     assert_equal ['tag=(value)'], signature.call(:instance_method, 'tag=')
     assert_equal ['x'], signature.call(:instance_method, 'x')
-    assert_equal ['distance(other) -> float', 'distance(x, y) -> float'], signature.call(:instance_method, 'distance')
+    assert_equal ['distance(*args)'], signature.call(:instance_method, 'distance')
     assert_equal ['move(dx, dy = nil, **options)'], signature.call(:instance_method, 'move')
     assert_equal ['_raw(index)'], signature.call(:instance_method, '_raw')
     assert_equal ['origin'], signature.call(:class_method, 'origin')
@@ -279,7 +248,6 @@ class RubyApiDocTest < Minitest::Test
     corners = namespace('Geometry::Point').constants.select(&:family)
     assert_equal %w[NORTH_EAST SOUTH_WEST], corners.map(&:name)
     assert_equal 'define_corner', corners.first.family.definer
-    assert_equal 'A corner of the plane.', corners.first.family.doc
     assert_equal ['define_corner("NORTH_EAST", 1, 1);', 'define_corner("SOUTH_WEST", -1, -1);'], corners.first.family.uses
     assert corners.first.family.names_in_uses
 
@@ -322,24 +290,17 @@ class RubyApiDocTest < Minitest::Test
     assert_includes entry('Geometry::Point', :constant, 'AXES').c_names, 'NK_AXES'
   end
 
-  # The functions of a module in C (`rb_define_module_function`), the groups
-  # of the calls of a definer, and a macro of the same name in each file.
+  # The functions of a module in C (`rb_define_module_function`), the calls of
+  # a definer, and a macro of the same name in each file.
   MODULE_C_SOURCES = {
     'ext/low.c' => <<~C,
       #define DEFINE_CONSTANT(name) rb_define_const(low, &(#name)[sizeof("NK_") - 1], INT2FIX(name))
       #define DEFINE_SCALE(code, scale) rb_define_const(low, &(#code)[sizeof("NK_UNIT_") - 1], INT2FIX(scale));
 
-      /*
-       * call-seq:
-       *   point_x(point) -> integer
-       *
-       * `nk_point_x`.
-       */
       static VALUE low_point_x(VALUE self, VALUE point) {
         return nk_point_x(get(point));
       }
 
-      /* `nk_point_raw`. */
       static VALUE
       low_point_raw(VALUE self, VALUE point, VALUE index) {
         return nk_point_raw(get(point), index);
@@ -347,20 +308,14 @@ class RubyApiDocTest < Minitest::Test
 
       void Init_low(void) {
         VALUE geometry = rb_define_module("Geometry");
-        /* The functions of the C API. */
         VALUE low = rb_define_module_under(geometry, "Low");
         rb_define_module_function(low, "point_x", low_point_x, 1);
         rb_define_module_function(low, "point_raw", low_point_raw, 2);
 
         DEFINE_CONSTANT(NK_ZERO);
-        /* The units (`NK_UNIT`). */
         DEFINE_CONSTANT(NK_UNIT_METER);
         DEFINE_CONSTANT(NK_UNIT_KILOMETER);
-
-        /* The number of the axes. */
         DEFINE_CONSTANT(NK_AXES);
-
-        /* The scales of the units. */
         NK_UNITS(DEFINE_SCALE)
         NK_MORE_UNITS(DEFINE_SCALE)
       }
@@ -418,11 +373,11 @@ class RubyApiDocTest < Minitest::Test
     low = module_model.namespaces.fetch('Geometry::Low')
     assert_equal %w[point_raw point_x], low.class_methods.map(&:name)
     assert_empty low.instance_methods
-    assert_equal ['point_x(point) -> integer'], low.definitions.fetch([:class_method, 'point_x']).signature
+    assert_equal ['point_x(point)'], low.definitions.fetch([:class_method, 'point_x']).signature
     assert_equal ['point_raw(point, index)'], low.definitions.fetch([:class_method, 'point_raw']).signature
     assert_equal 2, low.definitions.fetch([:class_method, 'point_raw']).arity
     # The type of the function is on the line before its name.
-    assert_equal '`nk_point_raw`.', low.definitions.fetch([:class_method, 'point_raw']).doc
+    assert_equal 'low_point_raw', low.definitions.fetch([:class_method, 'point_raw']).function
     assert_includes module_page('Geometry::Low'), 'Defined in `ext/low.c` (`low_point_x`). Calls [`nk_point_x`](../../c/naraku/point.md#nk_point_x).'
     # The files of a module or a class are listed with commas.
     source = "void Init_%s(void) {\n  VALUE m = rb_define_module(\"M\");\n  rb_define_const(m, \"%s\", INT2FIX(0));\n}\n"
@@ -432,24 +387,16 @@ class RubyApiDocTest < Minitest::Test
     assert_includes out.string, "A module, defined in `ext/a.c`, `ext/b.c` and `ext/c.c`.\n"
   end
 
-  def test_groups_of_the_calls_of_a_definer
+  def test_calls_of_a_definer
     low = module_model.namespaces.fetch('Geometry::Low')
     assert_equal %w[AXES KILOMETER METER MILE UNIT_KILOMETER UNIT_METER ZERO], low.constants.map(&:name)
     families = low.constants.group_by(&:family).transform_values { it.map(&:name) }
-    assert_equal [%w[AXES], %w[KILOMETER METER MILE], %w[UNIT_KILOMETER UNIT_METER], %w[ZERO]], families.values
-    assert_equal ['The number of the axes.', 'The scales of the units.', 'The units (`NK_UNIT`).', nil], families.keys.map(&:doc)
-    assert_equal [true, true, true, false], families.keys.map(&:by_prefix)
-    # The calls of the lists of a group are one group.
+    assert_equal [%w[AXES UNIT_KILOMETER UNIT_METER ZERO], %w[KILOMETER METER MILE]], families.values
+    assert_equal %w[DEFINE_CONSTANT DEFINE_SCALE], families.keys.map(&:definer)
+    # The calls of the lists of a definer are of one family.
     assert_equal ['NK_UNITS(DEFINE_SCALE)', 'NK_MORE_UNITS(DEFINE_SCALE)'], families.keys[1].uses
     # A macro is of its file.
     assert_equal %w[NK_AXES], module_model.namespaces.fetch('Geometry::Other').constants.map(&:name)
-
-    text = module_page('Geometry::Low')
-    assert_includes text, "### `AXES`\n\n```c\nDEFINE_CONSTANT(NK_AXES);\n```\n\nThe number of the axes.\n\n`AXES`\n"
-    assert_includes text, "### `UNIT_*` (2 constants)\n\n```c\nDEFINE_CONSTANT(NK_UNIT_METER);\nDEFINE_CONSTANT(NK_UNIT_KILOMETER);\n```\n\n" \
-                          "The units ([`NK_UNIT`](../../c/naraku/point.md#nk_unit_t)).\n\n`UNIT_KILOMETER`,\n`UNIT_METER`\n"
-    assert_includes text, "### The constants of `DEFINE_CONSTANT` (1 constants)\n\n```c\nDEFINE_CONSTANT(NK_ZERO);\n```\n\n(No description.)\n"
-    assert_includes text, "## Without a description\n\n- the constants of `DEFINE_CONSTANT` (1 constants)\n"
   end
 
   def test_calls_of_the_functions_of_a_module
@@ -555,6 +502,41 @@ class RubyApiDocTest < Minitest::Test
     assert_equal ['The width.', 'The width.'], box.instance_methods.map(&:doc)
   end
 
+  # A module in C with `:nodoc:` in the comment before it is hidden. A
+  # comment in C is not a description.
+  def test_hidden_module_of_c
+    source = <<~C
+      /* A comment. */
+      static VALUE internal_run(VALUE self, VALUE value) {
+        return value;
+      }
+
+      void Init_x(void) {
+        VALUE m = rb_define_module("M");
+        /*
+         * A comment.
+         *
+         * :nodoc:
+         */
+        VALUE internal = rb_define_module_under(m, "Internal");
+        rb_define_module_function(internal, "run", internal_run, 1);
+        /* A comment. */
+        VALUE shown = rb_define_module_under(m, "Shown");
+        /* :nodoc: */
+        rb_define_module_under(m, "Hidden");
+        rb_define_module_function(shown, "run", internal_run, 1);
+      }
+    C
+    model = Doc.read(c_sources: { 'ext/x.c' => source }, ruby_sources: {}, headers: {})
+    assert_equal %w[M M::Shown], model.public_namespaces.map(&:path)
+    assert model.namespaces.fetch('M::Internal').hidden
+    assert model.namespaces.fetch('M::Hidden').hidden
+    assert_nil model.namespaces.fetch('M::Shown').doc
+    run = model.namespaces.fetch('M::Shown').definitions.fetch([:class_method, 'run'])
+    assert_nil run.doc
+    assert_equal ['run(value)'], run.signature
+  end
+
   def test_forms_that_are_not_read
     source = "void Init_x(void) {\n  VALUE m = rb_define_module(\"M\");\n  rb_define_alias(m, \"a\", \"b\");\n}\n"
     error = assert_raises(NotImplementedError) { Doc.read(c_sources: { 'ext/x.c' => source }, ruby_sources: {}, headers: {}) }
@@ -581,20 +563,18 @@ class RubyApiDocTest < Minitest::Test
 
   def test_page
     text = page('Geometry::Point')
-    assert_includes text, "# Geometry::Point\n\nA class, defined in `ext/point.c` and `lib/geometry.rb`.\n\nA point of the plane.\n"
+    assert_includes text, "# Geometry::Point\n\nA class, defined in `ext/point.c` and `lib/geometry.rb`.\n"
     assert_equal %w[.origin .parse .zero #coordinates #distance #last #move #raw #scale #tag #tag= #x],
                  text.scan(/^### `([.#][^`]+)`$/).flatten
-    assert_includes text, "```ruby\ndistance(other) -> float\ndistance(x, y) -> float\n```\n\n" \
-                          'The distance to a point ([`nk_point_distance`](../../c/naraku/point.md#nk_point_distance)).'
-    assert_includes text, 'In [`NK_UNIT`](../../c/naraku/point.md#nk_unit_t).'
     assert_includes text, 'Defined in `ext/point.c` (`point_x`). Calls [`nk_point_x`](../../c/naraku/point.md#nk_point_x).'
     assert_includes text, 'Defined in `lib/geometry.rb`. Calls [`nk_point_raw`](../../c/naraku/point.md#nk_point_raw) (through `_raw`).'
     assert_includes text, 'Raises [`Geometry::Point::Missing`](Point/Missing.md) without one.'
-    assert_includes text, "```c\nrb_define_const(cPoint, \"AXES\", INT2FIX(NK_AXES));\n```\n\nThe number of the axes.\n\n" \
+    assert_includes text, "```c\nrb_define_const(cPoint, \"AXES\", INT2FIX(NK_AXES));\n```\n\n(No description.)\n\n" \
                           'Defined in `ext/point.c`, from [`NK_AXES`](../../c/naraku/point.md#nk_axes).'
     assert_includes text, "### The constants of `define_corner` (2 constants)\n"
-    refute_match(/_raw\(|_hidden|secret|debug|internal|HIDDEN|_INTERNAL|A note for the developers/, text)
-    assert_includes text, "## Without a description\n\n- `NAMES`\n- `.origin`\n- `.parse`\n- `.zero`\n- `#last`\n- `#move`\n- `#tag=`\n- `#x`\n"
+    refute_match(/_raw\(|_hidden|secret|internal|HIDDEN|_INTERNAL/, text)
+    assert_includes text, "## Without a description\n\n- the class itself\n- `AXES`\n- `NAMES`\n- the constants of `define_corner` (2 constants)\n" \
+                          "- `.origin`\n- `.parse`\n- `.zero`\n- `#distance`\n- `#last`\n- `#move`\n- `#tag=`\n- `#x`\n"
   end
 
   def test_page_of_constants_of_a_list
@@ -610,7 +590,7 @@ class RubyApiDocTest < Minitest::Test
   def test_index
     out = StringIO.new
     Doc::Writer.new(model, {}).write_index(out)
-    assert_includes out.string, "| [Geometry::Point](Geometry/Point.md) | 4 | 3 | 9 | 8 |\n"
+    assert_includes out.string, "| [Geometry::Point](Geometry/Point.md) | 4 | 3 | 9 | 13 |\n"
     assert_includes out.string, '- [Geometry::Unit](Geometry/Unit.md): the module itself, the constants of `DEFINE_UNIT` (2 constants)'
     refute_includes out.string, 'Geometry::Internal'
   end

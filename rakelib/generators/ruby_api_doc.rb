@@ -26,8 +26,7 @@ module Generators
   #   the functions of the methods. A function or a macro that defines the
   #   constant of its argument (a "definer") defines the constants of its
   #   calls, also through a macro of a header that calls its argument for
-  #   each item of a list; a call with a comment of its own begins a group of
-  #   the constants of the calls from it. A form that is not read is an error.
+  #   each item of a list. A form that is not read is an error.
   # - Everything written is the text of the sources (the parameters of a
   #   `def`, the names of the parameters of a function in C, the definition
   #   of a constant, the comments), not what Prism prints, so the output does
@@ -71,26 +70,13 @@ module Generators
         comment of its own that begins with the lines `##` and
         `:attr_reader: NAME` (`:attr_accessor: NAME` for a member of a
         `Struct`), with an empty line after the comment.
-      - In C (`ext/naraku/`): the `/* ... */` comment just before the function
-        of a method (the one given to `rb_define_method` or to
-        `rb_define_module_function`), before an `rb_define_const`, and before
-        the `rb_define_class_under` or the `rb_define_module_under` of a class
-        or a module. A `//` comment is not a description. In the comment of a
-        constant, RDoc reads the first line up to a `:` as its value.
-      - The signature of a method in C is made of the names of the parameters
-        of its function. To write another one (the result, the optional
-        arguments), begin the comment with `call-seq:` and the indented
-        lines of the signature, up to an empty line. In Ruby, `:call-seq:` does
-        the same.
+      - To write the signature of a method (the result, the optional
+        arguments), begin the comment with `:call-seq:` and the indented
+        lines of the signature, up to an empty line.
       - A method whose name begins with `_`, a private one, and anything with
         `:nodoc:` (in the comment, or after the `def`, the `class` or the
         constant on its line) are not documented. The lines between `--` and
         `++` of a comment are not written.
-      - The constants that a function or a macro of the extension defines for
-        its calls are described together, by the `/* ... */` comment before
-        it (RDoc does not read these constants). A call with a `/* ... */`
-        comment just before it begins a group of its own, described by that
-        comment: the constants of the calls from it to the next such call.
       - The constants that a module takes from another one, by
         `MODULE.constants.grep(/\\APREFIX/).each { const_set(...) }` (by their
         names without the prefix) or by
@@ -118,15 +104,13 @@ module Generators
       def public? = visibility == :public && !nodoc && !name.start_with?('_')
     end
 
-    # The constants of a definer: its name, the description before it, its
-    # file, the calls as written (`uses`, in `language`), and whether the
-    # names are written in them (in the calls of a function, not of a macro).
-    # A group of the calls of a definer with a description of its own is
-    # titled by the prefix of its names (`by_prefix`). The constants taken
-    # from another module (`source`, a path) are the ones of the names
-    # beginning with `prefix` there (all of them, with an empty `prefix`),
-    # without a definer.
-    Family = Struct.new(:definer, :doc, :file, :uses, :names_in_uses, :language, :by_prefix, :source, :prefix, keyword_init: true)
+    # The constants of a definer: its name, its file, the calls as written
+    # (`uses`, in `language`), and whether the names are written in them (in
+    # the calls of a function, not of a macro). The constants taken from
+    # another module (`source`, a path) are the ones of the names beginning
+    # with `prefix` there (all of them, with an empty `prefix`), without a
+    # definer, with the description before the statement that takes them.
+    Family = Struct.new(:definer, :doc, :file, :uses, :names_in_uses, :language, :source, :prefix, keyword_init: true)
 
     # A module or a class: its path (`Naraku::Encoding`), `kind` (:module or
     # :class), its superclass as a path (nil for Object), its description, its
@@ -153,9 +137,6 @@ module Generators
     # The methods that are private whatever `private` says.
     PRIVATE_NAMES = %w[initialize initialize_copy initialize_clone initialize_dup respond_to_missing?].freeze
 
-    # The directives that RDoc reads without `:` before them.
-    COLON_LESS_DIRECTIVES = %w[call-seq Document-method].freeze
-
     module_function
 
     # ---- Comments
@@ -175,18 +156,14 @@ module Generators
           hidden = false if line.match?(/\A\+\+\z/)
         elsif line.match?(/\A-{2,}\z/)
           hidden = true
-        elsif (match = /\A(\s*)(:?)([\w-]+):(.*)\z/.match(line)) && directive?(match)
-          nodoc = true if match[3] == 'nodoc'
-          call_seq = take_call_seq(match[4], lines, match[1].size) if match[3] == 'call-seq'
+        elsif (match = /\A(\s*):([\w-]+):(.*)\z/.match(line)) && !match[3].start_with?(':')
+          nodoc = true if match[2] == 'nodoc'
+          call_seq = take_call_seq(match[3], lines, match[1].size) if match[2] == 'call-seq'
         else
           text << line
         end
       end
       Comment.new(dedent(text), call_seq, nodoc)
-    end
-
-    def directive?(match)
-      match[2] == ':' ? !match[4].start_with?(':') : COLON_LESS_DIRECTIVES.include?(match[3])
     end
 
     # The lines of a `call-seq`: the rest of its line and the lines indented
@@ -234,18 +211,11 @@ module Generators
       before.end_with?('*/') ? before.rindex('/*') : nil
     end
 
-    # The `/* ... */` comment just before `offset` of a source in C (with only
-    # spaces between them).
-    def c_comment(source, offset)
-      before = source[0...offset].rstrip
-      start = before.end_with?('*/') ? before.rindex('/*') : nil
-      return Comment.new(nil, nil, false) unless start
-
-      lines = before[start..].sub(%r{\*+/\z}, '').lines.map do |line|
-        # `--` and `++` after the `*` of a line, as at the head of a line.
-        line.chomp.sub(/\A\s*\*?(?=(?:-{2,}|\+\+)\z)/, '').sub(%r{\A\s*(/\*+|\*)?}) { ' ' * it.size }
-      end
-      parse_comment(lines)
+    # Whether the `/* ... */` comment just before `offset` of a source in C
+    # has `:nodoc:` (a comment in C is not a description).
+    def c_nodoc?(source, offset)
+      start = c_comment_offset(source, offset)
+      !start.nil? && source[start...offset].match?(%r{^[\s*/]*:nodoc:[\s*/]*$})
     end
 
     # ---- The model
@@ -772,8 +742,6 @@ module Generators
 
       def string_of(argument) = argument[/\A"((?:\\.|[^"\\])*)"\z/, 1]
 
-      def comment_of(call) = RubyApiDoc.c_comment(@sources.fetch(call.file), call.line_offset)
-
       # The function around a call.
       def function_around(call) = @all_functions.find { it.file == call.file && it.body.cover?(call.offset) }
 
@@ -804,9 +772,7 @@ module Generators
             superclass &&= class_of(call.arguments[superclass], call)
             namespace = @model.namespace(path, kind, call.file, superclass: superclass == 'Object' ? nil : superclass)
             refuse_description(path, call.file, call.line_offset)
-            comment = comment_of(call)
-            namespace.doc ||= comment.text
-            namespace.nodoc ||= comment.nodoc
+            namespace.nodoc ||= RubyApiDoc.c_nodoc?(@sources.fetch(call.file), call.line_offset)
             function = call.declared && function_around(call)
             (function ? @locals[function] : @variables)[call.variable] = path if call.variable
           end
@@ -836,13 +802,11 @@ module Generators
         name = string_of(call.arguments[1]) || fail_at(call, 'the name of the method is not a string literal')
         function = @functions[call.arguments[2].scan(/\w+/).last] || fail_at(call, "the function `#{call.arguments[2]}` is not found")
         arity = Integer(call.arguments[3])
-        source = @sources.fetch(function.file)
         refuse_description(namespace_of(call).path, function.file, function.offset)
-        comment = RubyApiDoc.c_comment(source, function.offset)
         body = @code.fetch(function.file)[function.body]
         entry = Entry.new(
-          kind:, name:, signature: comment.call_seq || [signature_of(call, name, function, arity, body)], arity:,
-          doc: comment.text, file: function.file, function: function.name, origin: :c, visibility:, nodoc: comment.nodoc,
+          kind:, name:, signature: [signature_of(call, name, function, arity, body)], arity:,
+          file: function.file, function: function.name, origin: :c, visibility:, nodoc: false,
           c_names: body.scan(/\b[A-Za-z_]\w*\b/).uniq, calls: []
         )
         @model.add(namespace_of(call), entry)
@@ -888,9 +852,8 @@ module Generators
         return define_family(call) unless name
 
         refuse_description(namespace_of(call).path, call.file, call.line_offset)
-        comment = comment_of(call)
-        entry = Entry.new(kind: :constant, name:, code: statement_of(call), language: :c, doc: comment.text, file: call.file,
-                          origin: :c, visibility: :public, nodoc: comment.nodoc,
+        entry = Entry.new(kind: :constant, name:, code: statement_of(call), language: :c, file: call.file,
+                          origin: :c, visibility: :public, nodoc: false,
                           c_names: call.arguments[2].scan(/\b[A-Za-z_]\w*\b/).uniq)
         @model.add(namespace_of(call), entry)
       end
@@ -899,8 +862,6 @@ module Generators
       # `rb_define_const` whose name is a parameter of it (in a macro, `#name`
       # or `&(#name)[sizeof("PREFIX") - 1]`, the name without the prefix). The
       # variable of the module of a macro is the one where the macro is called.
-      # A call with a comment of its own begins a group of the constants of
-      # the calls from it, described by that comment.
       def define_family(call)
         function = function_around(call)
         macro = @macros.find { it.file == call.file && it.head.cover?(call.offset) }
@@ -917,20 +878,11 @@ module Generators
 
         uses = uses_of(definer, index, !macro)
         fail_at(call, "no calls of `#{definer.name}` are found") if uses.empty?
-        doc = RubyApiDoc.c_comment(@sources.fetch(definer.file), definer.offset).text
         uses.group_by { |_, _, use| namespace_at(call.arguments[0], macro ? use : call) }.each do |namespace, group|
           refuse_description(namespace.path, definer.file, definer.offset)
-          family = nil
-          last = nil
+          family = Family.new(definer: definer.name, file: definer.file, uses: [], names_in_uses: !macro, language: :c)
           group.each do |constant, code, use|
             refuse_description(namespace.path, use.file, use.line_offset)
-            # The items of a list are of one call.
-            own = use.equal?(last) ? nil : comment_of(use).text
-            last = use
-            if own || family.nil?
-              family = Family.new(definer: definer.name, file: definer.file, uses: [], doc: own || doc, names_in_uses: !macro,
-                                  language: :c, by_prefix: !own.nil?)
-            end
             family.uses << code unless family.uses.include?(code)
             @model.add(namespace, Entry.new(kind: :constant, name: constant.delete_prefix(prefix), code:, language: :c,
                                             file: definer.file, origin: :c, visibility: :public, nodoc: false, c_names: [], family:))
@@ -1136,9 +1088,8 @@ module Generators
         family = item.first.family
         return "`#{ApiDoc.prefix_of(item.map(&:name))}*` (#{item.size} constants)" unless family
         return "The constants #{Writer.taken(family)}`#{family.source}` (#{item.size} constants)" if family.source
-        return "The constants of `#{family.definer}` (#{item.size} constants)" unless family.by_prefix
 
-        item.size == 1 ? "`#{item.first.name}`" : "`#{ApiDoc.prefix_of(item.map(&:name))}*` (#{item.size} constants)"
+        "The constants of `#{family.definer}` (#{item.size} constants)"
       end
 
       # The constants of a family that are taken from its source, up to the
