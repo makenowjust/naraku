@@ -137,6 +137,8 @@ class RubyApiDocTest < Minitest::Test
 
         # :call-seq:
         #   scale(factor) -> point
+        #   scale(factor,
+        #         origin: nil) -> point
         #
         # A point `factor` times as far.
         def scale(*args) = self
@@ -243,7 +245,9 @@ class RubyApiDocTest < Minitest::Test
   def test_signatures
     signature = ->(kind, name) { entry('Geometry::Point', kind, name).signature }
     assert_equal ['raw(index, default = nil, *rest, key:, other: 1, **options, &block)'], signature.call(:instance_method, 'raw')
-    assert_equal ['scale(factor) -> point'], signature.call(:instance_method, 'scale')
+    # The line continuing a signature keeps its indentation under it.
+    assert_equal ['scale(factor) -> point', 'scale(factor,', '      origin: nil) -> point'],
+                 signature.call(:instance_method, 'scale')
     assert_equal ['last'], signature.call(:instance_method, 'last')
     assert_equal ['tag=(value)'], signature.call(:instance_method, 'tag=')
     assert_equal ['x'], signature.call(:instance_method, 'x')
