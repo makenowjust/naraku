@@ -11,6 +11,10 @@ with `_`, the private ones, and the ones with `:nodoc:`.
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 6 | 3 | 0 | 0 |
+| [Naraku::C](Naraku/C.md) | 285 | 59 | 0 | 0 |
+| [Naraku::C::Node](Naraku/C/Node.md) | 0 | 0 | 0 | 0 |
+| [Naraku::C::PrismEncoding](Naraku/C/PrismEncoding.md) | 90 | 0 | 0 | 0 |
+| [Naraku::C::PropCache](Naraku/C/PropCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::CaseFold](Naraku/CaseFold.md) | 3 | 1 | 3 | 0 |
 | [Naraku::Encoding](Naraku/Encoding.md) | 120 | 4 | 47 | 0 |
 | [Naraku::Encoding::HeadCache](Naraku/Encoding/HeadCache.md) | 0 | 1 | 1 | 0 |

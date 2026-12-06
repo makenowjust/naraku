@@ -1,0 +1,154 @@
+# frozen_string_literal: true
+
+require 'minitest/autorun'
+
+require_relative '../../rakelib/generators/ruby_api_doc'
+
+# `Naraku::C`, the module of the extension for the C API, has the functions
+# and the constants of the C API by their names: the ones that the generator
+# of the documentation of the extension reads from its sources
+# (rakelib/generators/ruby_api_doc.rb; test/ruby/api_doc_test.rb checks them
+# against the loaded extension), against the declarations of the public
+# headers as clang reads them (rakelib/generators/api_doc.rb).
+class CModuleTest < Minitest::Test
+  ApiDoc = Generators::ApiDoc
+  MODEL = Generators::RubyApiDoc.read
+
+  # The functions of the C API without a function of `Naraku::C`, by the
+  # reason. A function of the C API is in `Naraku::C` or here: a new function
+  # is bound, or listed with its reason.
+  UNBOUND_FUNCTIONS = {
+    'an inline version of a function for the hot loops of a host in C, which answers as the function' => %w[
+      nk_scheme_utf_8_next_inline nk_scheme_utf_8_length_inline nk_scheme_next_inline nk_scheme_length_inline
+      nk_scheme_char_head_inline nk_encoding_grapheme_next_simple nk_encoding_grapheme_next_inline
+    ],
+    'a default value, which the API in Ruby gives by its own default arguments' => %w[
+      nk_case_fold_default nk_parser_options_default nk_pattern_limits_default nk_match_limits_default
+      nk_match_options_default
+    ],
+    'the version without a cache of a function that is bound with a cache' => %w[
+      nk_encoding_prop_ranges nk_encoding_string_prop_strings
+    ],
+    'read for each reference of a tree by `Naraku::C.node_t` (`resolved_capture_nums`)' => %w[
+      nk_node_get_resolved_capture_nums
+    ],
+    'not bound yet: the API in Ruby does not use it' => %w[
+      nk_scheme_length nk_grapheme_cache_init nk_prism_encoding_starts_constant nk_prism_error_message
+    ],
+  }.freeze
+
+  # The variables of the C API that are not a constant of the extension, by
+  # the reason.
+  UNBOUND_VARIABLES = {
+    'a table for the inline versions of the functions' => %w[
+      nk_scheme_utf_8_trans nk_scheme_utf_8_width nk_scheme_shift_jis_first_bytes nk_scheme_shift_jis_second_bytes
+    ],
+  }.freeze
+
+  # The classes that have the variables of the C API of a prefix (the
+  # encodings) as constants, and the functions of the extension that define
+  # these constants.
+  VARIABLES = {
+    'nk_encoding_' => %w[Naraku::Encoding define_encoding],
+    'nk_prism_encoding_' => %w[Naraku::C::PrismEncoding define_prism_encoding],
+  }.freeze
+
+  def self.clang? = system(ApiDoc::CLANG, '--version', out: File::NULL, err: File::NULL)
+
+  # The declarations of the headers (`headers` 'public' or 'internal'), by
+  # their kinds: the names of the functions, of the types, of the variables
+  # and of the macros, and the enumerators by their types.
+  def self.declarations(headers)
+    @declarations ||= {}
+    @declarations[headers] ||= begin
+      names = ApiDoc.header_names(headers)
+      tree, macros = ApiDoc.parse(names)
+      entries = names.flat_map { ApiDoc.entries_of(it, tree, macros) }
+      by_kind = entries.group_by(&:kind).transform_values { |list| list.map(&:name) }
+      enumerations = entries.select { it.kind == :type }.to_h { [it.name, it.fields.select { |_, value, _| value }.map(&:first)] }
+      by_kind.merge(enumerations: enumerations.reject { |_, enumerators| enumerators.empty? })
+    end
+  end
+
+  def setup
+    skip "#{ApiDoc::CLANG} is not found (the declarations of the headers are read with it)" unless CModuleTest.clang?
+  end
+
+  def declarations = CModuleTest.declarations('public')
+
+  def c = MODEL.namespaces.fetch('Naraku::C')
+
+  # The functions of `Naraku::C`: the ones of the functions of the C API, and
+  # the ones named as a type, which read the fields of the data of the type.
+  def functions = c.class_methods.map(&:name).reject { it.end_with?('_t') }
+
+  def readers = c.class_methods.map(&:name).select { it.end_with?('_t') }
+
+  def test_functions_are_functions_of_the_c_api
+    refute_empty functions
+    assert_empty(functions.reject { declarations[:function].include?("nk_#{it}") })
+    # A function calls the function of its name.
+    c.class_methods.reject { it.name.end_with?('_t') }.each do |entry|
+      assert_includes entry.c_names, "nk_#{entry.name}", "Naraku::C.#{entry.name}"
+      assert_includes entry.doc.to_s, "`nk_#{entry.name}`", "the description of Naraku::C.#{entry.name}"
+    end
+  end
+
+  def test_readers_are_types_of_the_c_api
+    assert_equal %w[encoding_t head_cache_t node_t parser_t], readers
+    types = declarations[:type].map { it.delete_prefix('struct ').delete_prefix('union ') }
+    assert_empty(readers.reject { types.include?("nk_#{it}") })
+  end
+
+  def test_constants_are_constants_of_the_c_api
+    enumerators = declarations[:enumerations].values.flatten
+    names = c.constants.map(&:name)
+    assert_operator names.size, :>, 100
+    assert_empty(names.reject { declarations[:macro].include?("NK_#{it}") || enumerators.include?("NK_#{it}") })
+  end
+
+  # An enumeration of the C API is in `Naraku::C` with all its enumerators, or
+  # with none.
+  def test_enumerations_are_whole
+    names = c.constants.map(&:name)
+    declarations[:enumerations].each do |type, enumerators|
+      bound, unbound = enumerators.partition { names.include?(it.delete_prefix('NK_')) }
+      assert_empty unbound, "the enumerators of #{type} that are not in Naraku::C" unless bound.empty?
+    end
+  end
+
+  def test_functions_of_the_c_api_are_bound_or_listed
+    unbound = UNBOUND_FUNCTIONS.values.flatten
+    assert_equal unbound.uniq, unbound
+    bound = functions.map { "nk_#{it}" }
+    assert_empty unbound & bound, 'the functions that are bound and listed as not bound'
+    assert_empty unbound - declarations[:function], 'the listed functions that are not of the C API'
+    assert_empty declarations[:function] - bound - unbound,
+                 'the functions of the C API that Naraku::C does not have: bind them, or list them in UNBOUND_FUNCTIONS with the reason'
+  end
+
+  def test_variables_of_the_c_api_are_constants_or_listed
+    unbound = UNBOUND_VARIABLES.values.flatten
+    constants = VARIABLES.flat_map do |prefix, (path, definer)|
+      MODEL.namespaces.fetch(path).constants.select { it.family&.definer == definer }.map { "#{prefix}#{it.name.downcase}" }
+    end
+    assert_empty unbound & constants
+    assert_empty constants - declarations[:variable], 'the constants that are not variables of the C API'
+    assert_empty declarations[:variable] - constants - unbound,
+                 'the variables of the C API that are not constants: define them, or list them in UNBOUND_VARIABLES with the reason'
+    assert_empty unbound - declarations[:variable], 'the listed variables that are not of the C API'
+  end
+
+  # `Naraku::Internal`, apart from `Naraku::C` and out of the documentation,
+  # has the functions of the internal headers: `Naraku::Internal.NAME` is
+  # `ink_NAME`, which is not a function of the public headers.
+  def test_internal_functions_are_functions_of_the_internal_headers
+    internal = MODEL.namespaces.fetch('Naraku::Internal')
+    assert internal.hidden
+    names = internal.definitions.values.select { it.kind == :class_method }.map(&:name)
+    refute_empty names
+    functions = CModuleTest.declarations('internal')[:function]
+    assert_empty(names.reject { functions.include?("ink_#{it}") })
+    assert_empty(names.select { declarations[:function].include?("ink_#{it}") })
+  end
+end
