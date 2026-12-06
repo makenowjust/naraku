@@ -135,6 +135,13 @@ module Naraku
         false
       end
 
+      # Whether a back reference or a condition has a level: it reads the
+      # groups at a depth of the calls from the current one, which changes
+      # with the number of the calls that the matching is in.
+      #
+      #: () -> bool
+      def reads_levels? = @nodes.any? { (it.type == :back_ref || it.type == :conditional) && it.has_depth } # rubocop:disable Style/MultipleComparison
+
       # Whether `\K` is in the node at `index`, or in a group that a call in
       # it reaches.
       #

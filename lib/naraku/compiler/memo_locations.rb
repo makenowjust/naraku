@@ -167,19 +167,21 @@ module Naraku
     # (`NEAREST_END`, a value of the key, as those of a group). Where the
     # matching finds the nearest end does not change it, nor these keys.
     #
-    # A location is not memoized in a subroutine (of a call that recurses: the
-    # others are expanded, see `InlinedCalls`) out of the lookarounds in it:
-    # the matching from it returns to the caller, whose frame and place the
-    # keys do not tell. In a lookaround in a subroutine, the matching from a
-    # location ends at the end of the lookaround, before the subroutine
-    # returns, and reads the registers of the frame of the call as the
-    # matching at the top level reads its own: the location is memoized there,
-    # as in a lookaround whose contents make calls. A location is not memoized
-    # in a pattern that reads the groups at a depth of the calls (a back
-    # reference or a condition with a level), which the keys do not tell; nor
-    # if its keys depend on the values of more than `MAX_GROUPS_OF_LOCATION`
-    # groups (where a group was entered counts as one more, and so does the
-    # nearest end of a shortest match).
+    # A location is not memoized in a subroutine (of a call that is not
+    # expanded, see `InlinedCalls`; a subroutine calls those of the larger
+    # groups in it that such calls call, see `Builder#build_call`, and no
+    # call reaches a block out of the subroutines) out of the lookarounds in
+    # it: the matching from it returns to the caller, whose frame and place
+    # the keys do not tell. In a lookaround in a subroutine, the matching
+    # from a location ends at the end of the lookaround, before the
+    # subroutine returns, and reads the registers of the frame of the call as
+    # the matching at the top level reads its own: the location is memoized
+    # there, as in a lookaround whose contents make calls. A location is not
+    # memoized in a pattern that reads the groups at a depth of the calls (a
+    # back reference or a condition with a level), which the keys do not
+    # tell; nor if its keys depend on the values of more than
+    # `MAX_GROUPS_OF_LOCATION` groups (where a group was entered counts as
+    # one more, and so does the nearest end of a shortest match).
     #
     # It is translated to C (kikyo/README.md).
     class MemoLocations # :nodoc:

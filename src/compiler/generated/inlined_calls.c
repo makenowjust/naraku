@@ -32,15 +32,7 @@ nk_error_t ink_inlined_calls_find(ink_compiler_t* compiler, ink_inlined_calls_t*
   if (err != NK_SUCCESS) {
     return err;
   }
-  bool found = false;
-  for (size_t j = 0; j < nodes->len; j++) {
-    ink_tree_node_t item = nodes->items[j];
-    if ((item.type == NK_NODE_TYPE_BACK_REF || item.type == NK_NODE_TYPE_CONDITIONAL) && item.has_depth) {
-      found = true;
-      break;
-    }
-  }
-  if (found) {
+  if (ink_tree_reads_levels(self->tree)) {
     *out_result = inlined;
     return NK_SUCCESS;
   }

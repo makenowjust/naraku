@@ -9,6 +9,7 @@ static nk_error_t
 ink_builder_reaches_keep(ink_compiler_t* compiler, ink_builder_t* self, ink_tree_node_t node, bool* out_result);
 static bool ink_builder_lookaround(nk_assertion_type_t type);
 static nk_error_t ink_builder_check_recursions(ink_compiler_t* compiler, ink_builder_t* self);
+static void ink_builder_find_called_groups(ink_builder_t* self);
 static nk_error_t ink_builder_check_names(ink_compiler_t* compiler, ink_builder_t* self);
 static nk_error_t ink_builder_collect_class_sets(ink_compiler_t* compiler, ink_builder_t* self);
 static nk_error_t ink_builder_run(ink_compiler_t* compiler, ink_builder_t* self);
@@ -124,6 +125,8 @@ static nk_error_t ink_builder_descending(ink_compiler_t* compiler, ink_u32_array
 static uint32_t ink_builder_level_of(ink_builder_t* self, size_t i);
 static nk_error_t ink_builder_build_conditional(ink_compiler_t* compiler, ink_builder_t* self, size_t i);
 static nk_error_t ink_builder_build_call(ink_compiler_t* compiler, ink_builder_t* self, size_t i);
+static bool ink_builder_nested_call(ink_builder_t* self, size_t i);
+static nk_error_t ink_builder_call_subroutine(ink_compiler_t* compiler, ink_builder_t* self, uint32_t num);
 static nk_error_t ink_builder_add_subroutine(
   ink_compiler_t* compiler,
   ink_builder_t* self,
@@ -232,6 +235,13 @@ nk_error_t ink_builder_init(
   if (err != NK_SUCCESS) {
     return err;
   }
+  // The groups that the calls not expanded call (`find_called_groups`),
+  // and whether the build is in a subroutine (see `build_call`).
+  err = ink_bool_array_new_filled(compiler, tree->groups->len, false, &self->called);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  self->in_subroutine = false;
   // The sets under `(*class_sets)` by their nodes: their characters and
   // their sequences.
   ink_code_range_array_t* array;
@@ -331,6 +341,7 @@ ink_builder_build_pattern(ink_compiler_t* compiler, ink_builder_t* self, uint32_
       return err;
     }
   }
+  ink_builder_find_called_groups(self);
   err = ink_builder_check_names(compiler, self);
   if (err != NK_SUCCESS) {
     return err;
@@ -482,6 +493,25 @@ static nk_error_t ink_builder_check_recursions(ink_compiler_t* compiler, ink_bui
   }
   ink_tree_node_t node = self->tree->nodes->items[call];
   return ink_compiler_error(compiler, NK_ERR_RECURSION_AT_SAME_POSITION, node.span_offset, node.span_length);
+}
+
+/**
+ * The groups that a call not expanded calls, which have subroutines:
+ * none in a pattern that reads the groups at a level, where a group
+ * nested in a subroutine is read in place (a call of its subroutine
+ * would read it one depth deeper).
+ */
+static void ink_builder_find_called_groups(ink_builder_t* self) {
+  if (ink_tree_reads_levels(self->tree)) {
+    return;
+  }
+  ink_tree_node_array_t* nodes = self->tree->nodes;
+  for (size_t i = 0; i < nodes->len; i++) {
+    ink_tree_node_t node = nodes->items[i];
+    if (node.type == NK_NODE_TYPE_CALL && !self->inlined->items[i]) {
+      self->called->items[node.capture_num] = true;
+    }
+  }
 }
 
 /**
@@ -859,9 +889,16 @@ static nk_error_t ink_builder_build(ink_compiler_t* compiler, ink_builder_t* sel
       }
       break;
     case NK_NODE_TYPE_CAPTURE:
-      err = ink_builder_build_capture(compiler, self, i);
-      if (err != NK_SUCCESS) {
-        return err;
+      if (ink_builder_nested_call(self, i)) {
+        err = ink_builder_call_subroutine(compiler, self, node.capture_num);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+      } else {
+        err = ink_builder_build_capture(compiler, self, i);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
       }
       break;
     case NK_NODE_TYPE_GROUP:
@@ -3024,6 +3061,19 @@ static nk_error_t ink_builder_build_conditional(ink_compiler_t* compiler, ink_bu
  * deeper, in the direction: in place if it is expanded (see
  * `InlinedCalls`), otherwise by the subroutine of the group in the
  * direction, built once.
+ *
+ * A subroutine reads a group in it that a call not expanded calls by a
+ * call of the subroutine of that group, not in place, unless the group
+ * has at most `MAX_NESTED_GROUP_NODES` nodes: the nodes of a larger
+ * group are not in the subroutines of the groups around it again, so
+ * that the subroutines grow with the pattern, and not with the sizes of
+ * the groups one in another (a node is in the subroutines of at most
+ * `MAX_NESTED_GROUP_NODES + 1` of the groups around it, in a
+ * direction). The matching is the same one depth deeper, but in a
+ * pattern that reads the groups at a level (see `find_called_groups`).
+ * Out of the subroutines, the groups are read in place, also in the
+ * calls expanded there: the matching at the top level calls only the
+ * subroutines of the calls not expanded.
  */
 static nk_error_t ink_builder_build_call(ink_compiler_t* compiler, ink_builder_t* self, size_t i) {
   nk_error_t err;
@@ -3035,6 +3085,24 @@ static nk_error_t ink_builder_build_call(ink_compiler_t* compiler, ink_builder_t
     }
     return NK_SUCCESS;
   }
+  return ink_builder_call_subroutine(compiler, self, num);
+}
+
+/**
+ * Whether the group at `i` is read by a call of its subroutine (see
+ * `build_call`).
+ */
+static bool ink_builder_nested_call(ink_builder_t* self, size_t i) {
+  uint32_t num = self->tree->nodes->items[i].capture_num;
+  return self->in_subroutine && num > 0 && self->called->items[num] &&
+         ink_builder_subtree_size(self, i) > INK_BUILDER_MAX_NESTED_GROUP_NODES;
+}
+
+/**
+ * Calls the subroutine of the group `num` in the direction.
+ */
+static nk_error_t ink_builder_call_subroutine(ink_compiler_t* compiler, ink_builder_t* self, uint32_t num) {
+  nk_error_t err;
   ink_builder_subroutine_t key = (ink_builder_subroutine_t){.group = num, .dir = self->dir};
   size_t index;
   size_t index_2 = ink_builder_subroutine_to_usize_map_index(self->subroutine_indices, key);
@@ -3096,10 +3164,14 @@ static nk_error_t ink_builder_add_subroutine(
 }
 
 /**
- * The subroutines of the calls, those that their calls need included.
+ * The subroutines of the calls, those that their calls need included:
+ * each reads its group (or the whole pattern), but the larger groups in
+ * it that the calls not expanded call, which it calls (see
+ * `build_call`), adding their subroutines.
  */
 static nk_error_t ink_builder_build_subroutines(ink_compiler_t* compiler, ink_builder_t* self) {
   nk_error_t err;
+  self->in_subroutine = true;
   size_t k = 0;
   while (k < self->subroutines->len) {
     ink_builder_subroutine_t subroutine = self->subroutines->items[k];
@@ -3132,17 +3204,19 @@ static nk_error_t ink_builder_build_subroutines(ink_compiler_t* compiler, ink_bu
     if (err != NK_SUCCESS) {
       return err;
     }
-    if (num == 0) {
-      err = ink_builder_task_array_push(
-        compiler,
-        self->tasks,
-        (ink_builder_task_t){.tag = INK_BUILDER_TASK_BUILD, .as.build.node = 0}
-      );
+    // Its group in place (the whole pattern may be one).
+    size_t root = ink_builder_call_target(self, num);
+    if (self->tree->nodes->items[root].type == NK_NODE_TYPE_CAPTURE) {
+      err = ink_builder_build_capture(compiler, self, root);
       if (err != NK_SUCCESS) {
         return err;
       }
     } else {
-      err = ink_builder_build_capture(compiler, self, self->tree->groups->items[num]);
+      err = ink_builder_task_array_push(
+        compiler,
+        self->tasks,
+        (ink_builder_task_t){.tag = INK_BUILDER_TASK_BUILD, .as.build.node = root}
+      );
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -3156,6 +3230,7 @@ static nk_error_t ink_builder_build_subroutines(ink_compiler_t* compiler, ink_bu
     INK_ASSERT(k <= SIZE_MAX - 1);
     k += 1;
   }
+  self->in_subroutine = false;
   return NK_SUCCESS;
 }
 

@@ -630,6 +630,60 @@ module EngineMemoTest
     end
   end
 
+  # The shapes of `RECURSIVE_GROUPS` and `CALLING_LOOKAROUNDS`, and others
+  # (in repetitions whose iterations may be empty, atomic groups, absence
+  # operators, lookbehinds, before conditions), in a recursive group `w`,
+  # with their named groups made larger than
+  # `Builder::MAX_NESTED_GROUP_NODES` nodes (by empty groups at their
+  # beginnings), so that the subroutine of `w` calls their subroutines (see
+  # `Builder#build_call`); each with its letters and the longest of the
+  # strings of them that it is matched on. The matching with the memo table
+  # is the same as without it, with the optimizations and without.
+  NESTED_CALLED_GROUPS = [
+    ['\A(?<w>z\g<w>|(?:a|ab?)(?<n>b+\g<n>?c|d)\k<n>)', 'abcdz', 4],
+    ['\A(?<w>z\g<w>|(?:a|ab?)(?=(?<n>b+\g<n>?c|d)\k<n>))', 'abcdz', 4],
+    ['\A(?<w>z\g<w>|(?:a|ab?)(?=(?<n>b+\g<n>?c|d))\k<n>)', 'abcdz', 4],
+    ['\A(?<w>z\g<w>|(?:a|ab?)(?!(?<n>b+\g<n>?c|d)\k<n>)bd)', 'abcdz', 4],
+    ['\A(?<w>z\g<w>|(?:|a)(?=(?<n>a?(?:b\g<n>)?c))[ab]c)', 'abcz', 5],
+    ['\A(?<w>z\g<w>|\w{3}(?:a|)(?<=(?<n>c(?:\g<n>b)?a?))a)', 'abcz', 5],
+    ['\A(?<w>z\g<w>|(?:|a|aa)(?=(?<n>a?(?=a?(?:b\g<n>|c))\w))[ab]c)', 'abcz', 5],
+    ['\A(?<w>z\g<w>|(?:a|ab)(?=(?<x>(?:a|b)\g<x>?c?))\k<x>)', 'abcz', 5],
+    ['\A(?<w>z\g<w>|(?:(?=(?<x>a|b\g<x>c))\w)*\k<x>)', 'abcz', 5],
+    ['\A(?<w>z\g<w>|(?=(?<y>(?<x>a|b\g<y>)c?))\w+\k<x>)', 'abcz', 5],
+    ['\A(?<w>z\g<w>|(?:(?<n>a\g<n>?b|)c?)*d)', 'abcdz', 4],
+    ['\A(?<w>z\g<w>|(?:(?<n>a\g<n>?b|)c?){2,4}d)', 'abcdz', 4],
+    ['\A(?<w>z\g<w>|(?:(?<n>a\g<n>?b|)c?)*\k<n>d)', 'abcdz', 4],
+    ['\A(?<w>z\g<w>|(?>(?<n>a\g<n>?|ab))c)', 'abcz', 5],
+    ['\A(?<w>z\g<w>|(?~(?<n>ab\g<n>?))c)', 'abcz', 5],
+    ['\A(?<w>z\g<w>|(?<n>a|b\g<n>c)?(?(<n>)x|y))', 'abcxyz', 4],
+    ['\A(?<w>z\g<w>|\w+(?<=(?<n>b\g<n>?a)))', 'abz', 6],
+    ['\A(?<w>z\g<w>|(?<n>(?<m>a\g<m>?b)\g<n>?c)d)', 'abcdz', 4],
+    ['(?:z\g<0>|(?<n>a\g<n>?b)c)', 'abcz', 5],
+    ['\A(?<x>(?!(?<y>b+\g<y>?c|d)\k<y>)bd|z\g<x>){0}(?:a|ab?)\g<x>', 'abcdz', 4],
+    ['\A(?<w>z\g<w>|(?<n>a\g<n>?|b)*?c\k<n>)', 'abcz', 5],
+    ['\A(?<w>z\g<w>|(?:(?<n>a\g<n>?)|(?<m>b\g<m>?))+c(?(<n>)a|b))', 'abcz', 5],
+  ].freeze
+
+  def test_groups_called_in_subroutines
+    padding = '(?:)' * Naraku::Compiler::Builder::MAX_NESTED_GROUP_NODES
+    NESTED_CALLED_GROUPS.each do |pattern, letters, max_len|
+      source = pattern.gsub(/\(\?<(\w)>/) { "(?<#{::Regexp.last_match(1)}>#{padding}" }
+      strings = ['']
+      max_len.times { |len| strings.concat(strings.select { it.size == len }.product(letters.chars).map(&:join)) }
+      expected = {}
+      VARIANTS.each_value do |optimize|
+        regexp = new_regexp(source.b, ENC, optimize:)
+        strings.each do |string|
+          expected[string] ||= search(regexp, string, :never)
+          %i[never always auto].each do |mode|
+            assert_equal expected[string], search(regexp, string, mode),
+                         "#{pattern} on #{string.inspect}, #{mode} (optimize: #{optimize})"
+          end
+        end
+      end
+    end
+  end
+
   # The shortest match of an absence operator has no memo locations (in X,
   # also at the alternations or in another absence operator there, and in the
   # loop that reads X from each position in turn): the head of the loop of its

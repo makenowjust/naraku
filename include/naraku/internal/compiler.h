@@ -36,6 +36,17 @@
 #define INK_BUILDER_UNROLL_LIMIT ((size_t)16)
 
 /**
+ * The most nodes of a group in a subroutine that a call not expanded
+ * calls, which the subroutine reads in place: a larger one is a call of
+ * its own subroutine (see `build_call`). A call takes a frame on the
+ * stack, which costs more than the matching of a small group, the more
+ * for small groups one in another that begin at the same position; read
+ * in place, each node of them is still in a bounded number of
+ * subroutines.
+ */
+#define INK_BUILDER_MAX_NESTED_GROUP_NODES ((size_t)16)
+
+/**
  * The most classes of an alphabet (`INK_MAX_CLASSES`): the transitions
  * of a state of the DFA are an array by the classes.
  */
@@ -3814,6 +3825,8 @@ typedef struct {
   ink_nullable_t* nullable;
   ink_tree_rewrites_t* rewrites;
   ink_bool_array_t* inlined;
+  ink_bool_array_t* called;
+  bool in_subroutine;
   ink_code_range_array_array_t* class_set_singles;
   ink_u32_array_array_array_t* class_set_sequences;
   ink_ir_t* ir;
@@ -4167,19 +4180,21 @@ typedef struct {
  * (`NEAREST_END`, a value of the key, as those of a group). Where the
  * matching finds the nearest end does not change it, nor these keys.
  *
- * A location is not memoized in a subroutine (of a call that recurses: the
- * others are expanded, see `InlinedCalls`) out of the lookarounds in it:
- * the matching from it returns to the caller, whose frame and place the
- * keys do not tell. In a lookaround in a subroutine, the matching from a
- * location ends at the end of the lookaround, before the subroutine
- * returns, and reads the registers of the frame of the call as the
- * matching at the top level reads its own: the location is memoized there,
- * as in a lookaround whose contents make calls. A location is not memoized
- * in a pattern that reads the groups at a depth of the calls (a back
- * reference or a condition with a level), which the keys do not tell; nor
- * if its keys depend on the values of more than `MAX_GROUPS_OF_LOCATION`
- * groups (where a group was entered counts as one more, and so does the
- * nearest end of a shortest match).
+ * A location is not memoized in a subroutine (of a call that is not
+ * expanded, see `InlinedCalls`; a subroutine calls those of the larger
+ * groups in it that such calls call, see `Builder#build_call`, and no
+ * call reaches a block out of the subroutines) out of the lookarounds in
+ * it: the matching from it returns to the caller, whose frame and place
+ * the keys do not tell. In a lookaround in a subroutine, the matching
+ * from a location ends at the end of the lookaround, before the
+ * subroutine returns, and reads the registers of the frame of the call as
+ * the matching at the top level reads its own: the location is memoized
+ * there, as in a lookaround whose contents make calls. A location is not
+ * memoized in a pattern that reads the groups at a depth of the calls (a
+ * back reference or a condition with a level), which the keys do not
+ * tell; nor if its keys depend on the values of more than
+ * `MAX_GROUPS_OF_LOCATION` groups (where a group was entered counts as
+ * one more, and so does the nearest end of a shortest match).
  *
  * It is translated to C (kikyo/README.md).
  */
@@ -10161,6 +10176,13 @@ nk_error_t ink_tree_init(
  * group, or a call.
  */
 bool ink_tree_sets_groups(ink_tree_t* self, size_t index);
+
+/**
+ * Whether a back reference or a condition has a level: it reads the
+ * groups at a depth of the calls from the current one, which changes
+ * with the number of the calls that the matching is in.
+ */
+bool ink_tree_reads_levels(ink_tree_t* self);
 
 /**
  * Whether `\K` is in the node at `index`, or in a group that a call in

@@ -32,7 +32,7 @@ module Naraku
       def find
         nodes = @tree.nodes
         inlined = Array.new(nodes.size, false)
-        return inlined if nodes.any? { (it.type == :back_ref || it.type == :conditional) && it.has_depth } # rubocop:disable Style/MultipleComparison
+        return inlined if @tree.reads_levels?
 
         recursive = recursive_calls
         nodes.each_with_index { |node, i| inlined[i] = true if node.type == :call && !recursive[i] }

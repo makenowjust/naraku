@@ -141,6 +141,15 @@ module Naraku
       # bound, whose optional iterations are choices one in another.
       UNROLL_LIMIT = 16 #: usize
 
+      # The most nodes of a group in a subroutine that a call not expanded
+      # calls, which the subroutine reads in place: a larger one is a call of
+      # its own subroutine (see `build_call`). A call takes a frame on the
+      # stack, which costs more than the matching of a small group, the more
+      # for small groups one in another that begin at the same position; read
+      # in place, each node of them is still in a bounded number of
+      # subroutines.
+      MAX_NESTED_GROUP_NODES = 16 #: usize
+
       # @rbs @tree: Tree
       # @rbs @enc: Encoding
       # @rbs @optimize: bool
@@ -150,6 +159,8 @@ module Naraku
       # @rbs @nullable: Nullable
       # @rbs @rewrites: TreeRewrites
       # @rbs @inlined: Array[bool]
+      # @rbs @called: Array[bool]
+      # @rbs @in_subroutine: bool
       # @rbs @class_set_singles: Array[Array[code_range]]
       # @rbs @class_set_sequences: Array[Array[Array[u32]]]
       # @rbs @ir: IR
@@ -176,6 +187,10 @@ module Naraku
         @nullable = Nullable.new(tree)
         @rewrites = TreeRewrites.new(tree, enc, @char_sets, @nullable)
         @inlined = Array.new(tree.nodes.size, false)
+        # The groups that the calls not expanded call (`find_called_groups`),
+        # and whether the build is in a subroutine (see `build_call`).
+        @called = Array.new(tree.groups.size, false)
+        @in_subroutine = false
         # The sets under `(*class_sets)` by their nodes: their characters and
         # their sequences.
         @class_set_singles = Array.new(tree.nodes.size, [])
@@ -205,6 +220,7 @@ module Naraku
         check_keeps
         check_recursions
         @inlined = InlinedCalls.new(@tree).find if @optimize
+        find_called_groups
         check_names
         collect_class_sets
         @ir.num_captures = num_captures
@@ -272,6 +288,18 @@ module Naraku
 
         node = @tree.nodes[call]
         raise PatternError.new(ErrorCode::RECURSION_AT_SAME_POSITION, node.span_offset, node.span_length)
+      end
+
+      # The groups that a call not expanded calls, which have subroutines:
+      # none in a pattern that reads the groups at a level, where a group
+      # nested in a subroutine is read in place (a call of its subroutine
+      # would read it one depth deeper).
+      #
+      #: () -> void
+      def find_called_groups
+        return if @tree.reads_levels?
+
+        @tree.nodes.each_with_index { |node, i| @called[node.capture_num] = true if node.type == :call && !@inlined[i] }
       end
 
       # The names of the properties and of the characters, and the ranges of
@@ -371,7 +399,12 @@ module Naraku
         when :newline then build_newline
         when :assertion then build_assertion(i)
         when :quantifier then build_quantifier(i)
-        when :capture then build_capture(i)
+        when :capture
+          if nested_call?(i)
+            call_subroutine(node.capture_num)
+          else
+            build_capture(i)
+          end
         when :group then build_child(i)
         when :atomic
           begin_atomic
@@ -1005,6 +1038,19 @@ module Naraku
       # `InlinedCalls`), otherwise by the subroutine of the group in the
       # direction, built once.
       #
+      # A subroutine reads a group in it that a call not expanded calls by a
+      # call of the subroutine of that group, not in place, unless the group
+      # has at most `MAX_NESTED_GROUP_NODES` nodes: the nodes of a larger
+      # group are not in the subroutines of the groups around it again, so
+      # that the subroutines grow with the pattern, and not with the sizes of
+      # the groups one in another (a node is in the subroutines of at most
+      # `MAX_NESTED_GROUP_NODES + 1` of the groups around it, in a
+      # direction). The matching is the same one depth deeper, but in a
+      # pattern that reads the groups at a level (see `find_called_groups`).
+      # Out of the subroutines, the groups are read in place, also in the
+      # calls expanded there: the matching at the top level calls only the
+      # subroutines of the calls not expanded.
+      #
       #: (usize i) -> void
       def build_call(i)
         num = @tree.nodes[i].capture_num
@@ -1013,6 +1059,22 @@ module Naraku
           return
         end
 
+        call_subroutine(num)
+      end
+
+      # Whether the group at `i` is read by a call of its subroutine (see
+      # `build_call`).
+      #
+      #: (usize i) -> bool
+      def nested_call?(i)
+        num = @tree.nodes[i].capture_num
+        @in_subroutine && num.positive? && @called[num] && subtree_size(i) > MAX_NESTED_GROUP_NODES
+      end
+
+      # Calls the subroutine of the group `num` in the direction.
+      #
+      #: (u32 num) -> void
+      def call_subroutine(num)
         key = [num, @dir] #: subroutine
         index = @subroutine_indices[key] ||= add_subroutine(key)
         after = @ir.new_block
@@ -1027,10 +1089,14 @@ module Naraku
         @subroutines.size - 1
       end
 
-      # The subroutines of the calls, those that their calls need included.
+      # The subroutines of the calls, those that their calls need included:
+      # each reads its group (or the whole pattern), but the larger groups in
+      # it that the calls not expanded call, which it calls (see
+      # `build_call`), adding their subroutines.
       #
       #: () -> void
       def build_subroutines
+        @in_subroutine = true
         k = 0 #: usize
         while k < @subroutines.size
           num, dir = @subroutines[k]
@@ -1040,16 +1106,19 @@ module Naraku
           @dir = dir
           @block = entry
           @tasks << Terminate.new(IR::Return.new)
-          if num.zero?
-            @tasks << Build.new(0)
+          # Its group in place (the whole pattern may be one).
+          root = call_target(num)
+          if @tree.nodes[root].type == :capture
+            build_capture(root)
           else
-            build_capture(@tree.groups[num])
+            @tasks << Build.new(root)
           end
           run
           @dir = :forward
           leave_region(nil)
           k += 1
         end
+        @in_subroutine = false
       end
 
       # ----------------------------------------------------------------------
