@@ -15,6 +15,19 @@ class ErrorCodeTest < Minitest::Test
     assert_equal 'invalid normalization form', Naraku.error_message(Naraku::ErrorCode::INVALID_NORMALIZATION_FORM)
   end
 
+  # An error that a function of the C API returns keeps its code, as the C
+  # caller gets it.
+  def test_code_of_error_of_function
+    error = assert_raises(Naraku::Error) { Naraku::Encoding.prop_name_lookup('Foo') }
+    assert_equal Naraku::ErrorCode::INVALID_CHAR_PROP_NAME, error.error_code
+    assert_equal :input, Naraku.error_category(error.error_code)
+    assert_equal Naraku.error_message(error.error_code), error.message
+  end
+
+  def test_error_raised_without_code
+    assert_nil Naraku::Error.new('an error').error_code
+  end
+
   # The names are of all the errors, each with its own code and message.
   def test_codes_are_of_errors
     assert_equal codes.values.uniq, codes.values

@@ -6,8 +6,12 @@ VALUE rb_mNaraku;
 VALUE rb_eNarakuError;
 VALUE rb_eNarakuParseError;
 
+// Raises the `Naraku::Error` of `err`: its message is the one of the code, and
+// its `error_code` is the code.
 void naraku_raise_error(nk_error_t err) {
-  rb_raise(rb_eNarakuError, "%s", (const char*)nk_error_message(err));
+  VALUE error = rb_exc_new_cstr(rb_eNarakuError, (const char*)nk_error_message(err));
+  rb_ivar_set(error, rb_intern("@error_code"), INT2FIX(err));
+  rb_exc_raise(error);
 }
 
 static VALUE naraku_s_error_message(VALUE self, VALUE err) {

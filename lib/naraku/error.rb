@@ -1,8 +1,16 @@
 # frozen_string_literal: true
 
 module Naraku
+  class Error
+    # The code of the error that the C API returned (`nk_error_t`, an
+    # Integer: a value of `Naraku::ErrorCode`), as a C caller gets it, or
+    # `nil` for an error raised without one (e.g., by Ruby code). Its
+    # category is `Naraku.error_category(error_code)`.
+    attr_reader :error_code
+  end
+
   class ParseError < Error
-    attr_reader :parser, :error_code, :offset, :length
+    attr_reader :parser, :offset, :length
 
     def initialize(parser, error_code, offset, length)
       @parser = parser
