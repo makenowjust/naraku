@@ -13,8 +13,8 @@ have instances in them after the structs). Their C is
 
 - `include/naraku/internal/compiler.h` (generated): the types, the constants,
   the functions of the arrays, the Hashes and the Sets, and the prototypes;
-- `src/compiler/generated/NAME.c` (generated): the functions of
-  `lib/naraku/compiler/NAME.rb`;
+- `src/compiler/generated/PATH.c` (generated): the functions of
+  `lib/naraku/compiler/PATH.rb` (`pass/build.c` of `pass/build.rb`);
 - `include/naraku/internal/compiler_runtime.h` and `src/compiler/runtime.c`
   (written by hand): the context of the compiler (`ink_compiler_t`), its arena
   and its errors, and the library that the translated methods call: a stable
@@ -657,28 +657,32 @@ a recursion.
 ## Plan
 
 The rest of the compiler, by module: what it uses that the subset does not
-have yet, and the modules and the C it depends on.
+have yet, and the modules and the C it depends on. The paths are those in
+`lib/naraku/compiler`: the data and the tools that the passes share, the
+passes in `pass` (those that read the tree in `pass/tree`, the build of the
+IR of the tree, those that read the IR in `pass/ir`, and the lowering of the
+IR), and the flow of the compiler that calls them.
 
 | Module (lines) | Out of the subset | Depends on |
 |----------------|-------------------|------------|
 | `case_folds.rb` | translated | the encoding (prelude) |
 | `ir.rb` | translated (but `dump`) | — |
-| `tree.rb`, `nullable.rb` | translated (`Tree.of` of the Hashes of the parser in Ruby, and of the tree of the parser of C by hand, `ink_tree_of`) | the tree of the parser and the expressions of its classes, flattened |
-| `inlined_calls.rb` | translated | the tree |
-| `recursion_at_same_position.rb` | translated | Nullable, the tree |
+| `tree.rb`, `pass/tree/nullable.rb` | translated (`Tree.of` of the Hashes of the parser in Ruby, and of the tree of the parser of C by hand, `ink_tree_of`) | the tree of the parser and the expressions of its classes, flattened |
+| `pass/tree/inlined_calls.rb` | translated | the tree |
+| `pass/tree/recursion_at_same_position.rb` | translated | Nullable, the tree |
 | `names.rb` | translated | the encoding (prelude) |
 | `char_sets.rb` | translated | the tree, Names, CaseFolds, CodeRanges, the encoding (`prop_ranges`) |
 | `class_set.rb` | translated | the tree, Names, CharSets, CaseFolds, the encoding (`string_prop_strings`) |
-| `alphabet.rb` | translated (a module, `Alphabet.of`: the class `Alphabet` would be `ink_alphabet_t`, a type of the engine) | IR, the states of the automaton (the operations of the NFA of the engine in the prelude) |
-| `first_bytes.rb` | translated | IR, CaseFolds, the encoding (`scheme`, `ascii_compatible?`) |
-| `lengths.rb` | translated | IR, the encoding (`min_len`, `max_len`, `unfold`, `fold`, `encode_with_status`) |
-| `automaton.rb` | translated | IR, Alphabet, the encoding (`next_char`, `fold`, `unfold`) |
-| `prefilter.rb` | translated (a module, `Prefilter.of`: the class `Prefilter` would have the names of the prefilter of the engine, `ink_prefilter_t`) | IR, Lengths, FirstBytes, the program (its constants of the prefilter in the prelude) |
-| `memo_locations.rb` | translated | IR |
-| `lowering.rb` | translated (but the arguments of `Naraku::Program.new` that `program_args` makes of its parts, which the C makes a program of by hand, `ink_program_of`) | MemoLocations, FirstBytes, Prefilter, Automaton, the program (the size of a state of its NFA in the prelude) |
+| `pass/ir/alphabet.rb` | translated (a module, `Alphabet.of`: the class `Alphabet` would be `ink_alphabet_t`, a type of the engine) | IR, the states of the automaton (the operations of the NFA of the engine in the prelude) |
+| `pass/ir/first_bytes.rb` | translated | IR, CaseFolds, the encoding (`scheme`, `ascii_compatible?`) |
+| `pass/ir/lengths.rb` | translated | IR, the encoding (`min_len`, `max_len`, `unfold`, `fold`, `encode_with_status`) |
+| `pass/ir/automaton.rb` | translated | IR, Alphabet, the encoding (`next_char`, `fold`, `unfold`) |
+| `pass/ir/prefilter.rb` | translated (a module, `Prefilter.of`: the class `Prefilter` would have the names of the prefilter of the engine, `ink_prefilter_t`) | IR, Lengths, FirstBytes, the program (its constants of the prefilter in the prelude) |
+| `pass/ir/memo_locations.rb` | translated | IR |
+| `pass/lower.rb` (Lowering) | translated (but the arguments of `Naraku::Program.new` that `program_args` makes of its parts, which the C makes a program of by hand, `ink_program_of`) | MemoLocations, FirstBytes, Prefilter, Automaton, the program (the size of a state of its NFA in the prelude) |
 | `pipeline.rb` | translated (the flow from the tree to the program lowered, with the checks of the execution settings; the tree is made before it, and the program after it, by `Naraku::Compiler` in Ruby and by `ink_program_of` in C) | Builder, Lowering, the error codes of the execution settings |
-| `tree_rewrites.rb` | translated | the tree, Nullable, CharSets, the encoding (`ascii_compatible?`, `next_char`) |
-| `builder.rb` | translated (a stack of tasks in place of the recursion and of the lambdas) | the tree, Nullable, TreeRewrites, InlinedCalls, RecursionAtSamePosition, Names, CharSets, ClassSet, CaseFolds, IR, the encoding (`unicode?`, `encode_with_status`, `next_char`) |
+| `pass/tree/tree_rewrites.rb` | translated | the tree, Nullable, CharSets, the encoding (`ascii_compatible?`, `next_char`) |
+| `pass/build.rb` (Builder) | translated (a stack of tasks in place of the recursion and of the lambdas) | the tree, Nullable, TreeRewrites, InlinedCalls, RecursionAtSamePosition, Names, CharSets, ClassSet, CaseFolds, IR, the encoding (`unicode?`, `encode_with_status`, `next_char`) |
 
 The order, from the leaves, with what Kikyo needs for each batch:
 
@@ -794,8 +798,9 @@ The order, from the leaves, with what Kikyo needs for each batch:
 repetitions, which Ruby computed as bignums and C would overflow in 64 bits
 (an assertion is not enough: a pattern reaches it). It stops multiplying once
 the product passes `MAX_KEYS_OF_LOCATION` (it returns a number above it), as
-a location with more keys is not memoized: `memo_locations.rb` compares it
-with that limit, and `lowering.rb` sees only the locations within it.
+a location with more keys is not memoized: `pass/ir/memo_locations.rb`
+compares it with that limit, and `pass/lower.rb` sees only the locations
+within it.
 
 The decisions for the next batches:
 

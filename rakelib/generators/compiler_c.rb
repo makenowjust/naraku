@@ -5,7 +5,8 @@ require_relative '../../kikyo/lib/kikyo'
 module Generators
   # The generator of the C of the parts of the compiler translated from Ruby
   # by Kikyo (kikyo/lib/kikyo.rb): the header include/naraku/internal/compiler.h,
-  # and the source of each translated file (src/compiler/generated/NAME.c).
+  # and the source of each translated file (`CompilerTranslation.source`:
+  # lib/naraku/compiler/pass/build.rb is src/compiler/generated/pass/build.c).
   # `files` are the translated files (rakelib/translated_files.rb), which Kikyo
   # reads together. The C says that Kikyo generated it.
   module CompilerC

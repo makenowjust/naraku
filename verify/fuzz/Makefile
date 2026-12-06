@@ -35,7 +35,7 @@ TARGETS ?= $(ALL_TARGETS)
 # The sources of Naraku, the support of the tests in C (but their runner),
 # and the support of the targets.
 HEADERS := $(wildcard $(ROOT)/include/*.h $(ROOT)/include/naraku/*.h $(ROOT)/include/naraku/internal/*.h $(ROOT)/src/*/generated/*.h $(ROOT)/src/*/*/generated/*.h)
-LIB_SOURCES := $(wildcard $(ROOT)/src/*.c $(ROOT)/src/*/*.c $(ROOT)/src/*/*/*.c $(ROOT)/src/*/*/*/*.c)
+LIB_SOURCES := $(wildcard $(ROOT)/src/*.c $(ROOT)/src/*/*.c $(ROOT)/src/*/*/*.c $(ROOT)/src/*/*/*/*.c $(ROOT)/src/*/*/*/*/*.c)
 TEST_SOURCES := $(filter-out %/test_main.c,$(wildcard $(ROOT)/test/c/*.c))
 TEST_HEADERS := $(wildcard $(ROOT)/test/c/*.h)
 SUPPORT_HEADERS := fuzz_support.h $(TEST_HEADERS)

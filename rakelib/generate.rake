@@ -129,12 +129,13 @@ module GeneratedRules
         generator: g::EngineInsnsHeader.method(:generate), args: [], inputs: ['tools/lib/engine_insns.rb']
       },
       # The parts of the compiler translated from Ruby to C by Kikyo (kikyo/lib/kikyo.rb):
-      # the header, and a source for each translated file.
+      # the header, and a source for each translated file (at its path in
+      # lib/naraku/compiler).
       CompilerTranslation::HEADER => {
         generator: g::CompilerC.method(:header), args: [translated, CompilerTranslation::HEADER], inputs: [*kikyo, *translated], group: 'compiler'
       },
       **translated.to_h do |path|
-        [generated_source('src/compiler', "#{File.basename(path, '.rb')}.c"),
+        [CompilerTranslation.source(path),
          { generator: g::CompilerC.method(:source), args: [translated, CompilerTranslation::HEADER, path, line_directives?],
            inputs: [*kikyo, *translated], group: 'compiler' }]
       end,
