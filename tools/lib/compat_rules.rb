@@ -27,17 +27,18 @@
 # `define_charset`, `quirk`, `quirk_charsets` and `alignment`. This file has
 # only the shared machinery.
 #
-# Nothing here is extracted from Ruby's behavior. Used by
-# `tools/gen_compat_charset.rb` (the build) and by the tests.
+# Nothing here is extracted from Ruby's behavior. Used by the generators of
+# the charsets (rakelib/generators/) and by the tests.
 
 require_relative 'unicode/char_prop_catalog'
 require_relative 'unicode/case_map'
 require_relative 'unicode/version'
-require_relative 'compat_charset'
-require_relative 'download_mappings'
 
 module CompatRules
   MAPPINGS_DIR = File.expand_path('../../data/mappings', __dir__)
+  # The mapping tables that the repository does not contain (their terms do
+  # not allow redistributing them, or state no terms; see COPYRIGHT).
+  DOWNLOADED_MAPPINGS_DIR = File.join(MAPPINGS_DIR, 'downloaded')
   # The version of the UCD for EmojiSources.txt and the other files of the UCD
   # that the families read.
   UNICODE_VERSION = Unicode::VERSION
@@ -97,7 +98,7 @@ module CompatRules
   # out of the ranges with a character that does not fit them); its codes are
   # not in `codes` and `unicode` (see ink_charset_linear_range_t).
   # `direct_props` (consistent charsets only; code => the name of a set of
-  # `DIRECT_PROPS_SETS` in tools/gen_consistent_charset.rb) are the codes
+  # `DIRECT_PROPS_SETS` in rakelib/generators/consistent_charset.rb) are the codes
   # without a Unicode mapping whose properties are given directly (characters
   # not in Unicode yet).
   # `slots` (consistent charsets only) are the slots of the charset (the areas
@@ -110,7 +111,35 @@ module CompatRules
     def initialize(**) = super(sequences: {}, unconverted: {}, direct_props: {}, slots: [], **)
   end
 
-  CASE_MAP_OPS = {
+  # The data structures of a compat charset, built by `build` and written as C
+  # tables by the generators of the charsets (rakelib/generators/charsets.rb).
+
+  # A property: `ranges` is a sorted array of disjoint `[first, last]`.
+  # `name` is the name of `\p{...}` (whether `\p{...}` may use it is decided by
+  # the parser, by the scheme and the mode).
+  Prop = Struct.new(:constant_name, :name, :ranges, keyword_init: true)
+
+  # A case folding of regular expressions: `code` folds to `to` (full case
+  # folding only if `full_only`).
+  Fold = Struct.new(:code, :to, :full_only, keyword_init: true)
+
+  Table = Struct.new(:encoding, :props, :folds, keyword_init: true)
+
+  # A case mapping of strings (`String#upcase` and so on): `op` maps `code` to
+  # `to` with `option` (`none`, `ascii` or `turkic`). `op` is one of `upcase`,
+  # `downcase`, `capitalize` (the titlecase, for the first character),
+  # `swapcase` and `fold`.
+  CaseMap = Struct.new(:op, :option, :code, :to, keyword_init: true)
+
+  # The case mapping table, separate from the case folding of regular
+  # expressions (they are different data in Onigmo).
+  CaseMapTable = Struct.new(:encoding, :maps, keyword_init: true)
+
+  CASE_MAP_OPS = %w[upcase downcase capitalize swapcase fold].freeze
+  CASE_MAP_OPTIONS = %w[none ascii turkic].freeze
+
+  # The types of the case mapping of Unicode (`Unicode::CaseMap`) of the ops.
+  CASE_MAP_TYPES = {
     'upcase' => :upper, 'downcase' => :lower, 'capitalize' => :title, 'swapcase' => :swap, 'fold' => :fold
   }.freeze
 
@@ -148,15 +177,12 @@ module CompatRules
   end
 
   # The path of the mapping table `file`: in MAPPINGS_DIR, or in
-  # data/mappings/downloaded/ for the tables that the repository does not
-  # contain (tools/lib/download_mappings.rb).
+  # DOWNLOADED_MAPPINGS_DIR for the tables that the repository does not
+  # contain (`rake data:mappings` downloads them; rakelib/data.rake lists them).
   def mapping_path(file)
-    return File.join(MAPPINGS_DIR, file) unless DownloadedMappings::FILES.key?(file)
-
-    path = DownloadedMappings.absolute_path(file)
-    return path if File.file?(path)
-
-    raise "#{DownloadedMappings.path(file)} is missing: run `ruby tools/download_mappings.rb` (or `rake data:mappings`)."
+    [MAPPINGS_DIR, DOWNLOADED_MAPPINGS_DIR].map { File.join(it, file) }.find { File.file?(it) } or
+      raise "the mapping table #{file} is missing in data/mappings and data/mappings/downloaded: " \
+            'run `rake data:mappings` to download the tables that the repository does not contain.'
   end
 
   def read_mapping(file, columns)
@@ -199,7 +225,7 @@ module CompatRules
   end
 
   # Builds the compat charset `name`. Returns `[table, case_map_table]`
-  # (`CompatCharset::Table` and `CompatCharset::CaseMapTable`).
+  # (`Table` and `CaseMapTable`).
   #
   # `quirks` is the list of the ids of the quirks to apply (all by default);
   # the tests use it to check that every quirk has an effect.
@@ -230,14 +256,14 @@ module CompatRules
     (applied.reject(&:last) + applied.select(&:last)).each { it.props&.call(cs, members, by_const) }
 
     props = prop_list.map do |const, prop_name|
-      CompatCharset::Prop.new(constant_name: const, name: prop_name, ranges: ranges_of(cs.codes, members[const]))
+      Prop.new(constant_name: const, name: prop_name, ranges: ranges_of(cs.codes, members[const]))
     end
 
     folds = applied.reduce(build_folds(cs, case_map, code_of)) { |acc, q| q.folds ? q.folds.call(cs, acc) : acc }
-    table = CompatCharset::Table.new(encoding: cs.encoding, props:, folds:)
+    table = Table.new(encoding: cs.encoding, props:, folds:)
     ascii_only = applied.any?(&:ascii_only_case_map)
     maps = applied.reduce(build_case_maps(cs, case_map, code_of, ascii_only)) { |acc, q| q.case_maps ? q.case_maps.call(cs, acc) : acc }
-    case_maps = CompatCharset::CaseMapTable.new(encoding: cs.encoding, maps:)
+    case_maps = CaseMapTable.new(encoding: cs.encoding, maps:)
     [table, case_maps]
   end
 
@@ -266,8 +292,8 @@ module CompatRules
       u = cs.unicode[code] or next
       simple = restrict(case_map.fold([u], mode: :simple), code, u, code_of)
       full = restrict(case_map.fold([u], mode: :full), code, u, code_of)
-      folds << CompatCharset::Fold.new(code:, to: simple, full_only: false) if simple && simple != [code]
-      folds << CompatCharset::Fold.new(code:, to: full, full_only: true) if full && full != [code] && full != simple
+      folds << Fold.new(code:, to: simple, full_only: false) if simple && simple != [code]
+      folds << Fold.new(code:, to: full, full_only: true) if full && full != [code] && full != simple
     end
     folds
   end
@@ -281,8 +307,8 @@ module CompatRules
     maps = []
     cs.codes.each do |code|
       u = cs.unicode[code] or next
-      CASE_MAP_OPS.each do |op, type|
-        %w[none ascii turkic].each do |option|
+      CASE_MAP_TYPES.each do |op, type|
+        CASE_MAP_OPTIONS.each do |option|
           next if option == 'ascii' && u >= 0x80
           # Only the ASCII codes (not a non-ASCII code mapped to ASCII, e.g. JIS-Roman of Emacs-Mule).
           next if ascii_only && (code >= 0x80 || u >= 0x80)
@@ -295,7 +321,7 @@ module CompatRules
           to = map_case(case_map, type, code, u, nil, code_of, simple: true) if to.nil? && !ascii_only
           next if to.nil? || to == [code]
 
-          maps << CompatCharset::CaseMap.new(op:, option:, code:, to:)
+          maps << CaseMap.new(op:, option:, code:, to:)
         end
       end
     end

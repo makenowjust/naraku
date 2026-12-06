@@ -205,7 +205,7 @@ compose_step(uint32_t* starter, bool* between, unsigned* last_ccc, uint32_t u, u
   if ((!*between || (*last_ccc != 0 && *last_ccc < ccc)) && (info_of(u) & maybe) != 0) {
     uint32_t composite = compose_pair(*starter, u);
     if (composite != 0) {
-      // A primary composite is a starter (tools/gen_normalization.rb checks it).
+      // A primary composite is a starter (rakelib/generators/normalization.rb checks it).
       *starter = composite;
       return true;
     }
@@ -223,7 +223,7 @@ static bool boundary_before(const form_t* form, uint32_t u) {
     return false;
   }
   if ((info & form->not_yes) == 0) {
-    // A starter with the quick check Yes (tools/gen_normalization.rb checks it).
+    // A starter with the quick check Yes (rakelib/generators/normalization.rb checks it).
     return true;
   }
   uint16_t first = info_of(first_decomposed(u, form->compat));

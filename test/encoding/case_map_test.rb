@@ -74,8 +74,8 @@ class CaseMapTest < Minitest::Test
       _, table = CompatRules.build(name, Unicode::VERSION)
       maps = table.maps.to_h { [[it.op, it.option, it.code], it.to] }
       NarakuTestCodes.sample(CompatRules.charset(name).codes).each do |code|
-        CompatCharset::CASE_MAP_OPS.each do |op|
-          CompatCharset::CASE_MAP_OPTIONS.each do |option|
+        CompatRules::CASE_MAP_OPS.each do |op|
+          CompatRules::CASE_MAP_OPTIONS.each do |option|
             options = option == 'none' ? [] : [option.to_sym]
             expected = maps.fetch([op, option, code], [code])
             assert_equal expected, enc.case_map_code(op.to_sym, code, *options), "#{name} #{op} #{option} #{code.to_s(16)}"

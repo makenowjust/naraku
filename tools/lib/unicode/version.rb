@@ -2,8 +2,7 @@
 
 module Unicode
   # The version of Unicode of the Unicode charset: the generators read the UCD
-  # of this version (`ruby tools/download_ucd.rb VERSION` puts it in
-  # data/unicode/VERSION).
+  # of this version (`rake data:unicode` puts it in data/unicode/VERSION).
   VERSION = '18.0.0'
 
   # The older versions of Unicode that the Unicode charset answers for (only

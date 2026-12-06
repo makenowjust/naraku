@@ -2,9 +2,9 @@
  * @file naraku/internal/charset.h
  *
  * The private layout of charsets. A charset is data only, and the host loads
- * it with its encoding. Charsets are made only by Naraku's
- * generators (`tools/gen_compat_charset.rb` and the Unicode generators), and
- * their consistency is verified at build time, not at runtime.
+ * it with its encoding. Charsets are made only by Naraku's generators
+ * (`rakelib/generators/`), and their consistency is verified at build time,
+ * not at runtime.
  */
 
 #ifndef NARAKU_INTERNAL_CHARSET_H

@@ -285,12 +285,12 @@ module CompatRules
             'the ToLowerCaseTable, which maps I_WITH_DOT_ABOVE (0xA9, 0xDD, 0xDD) to \'i\'.',
     folds: lambda { |cs, folds|
       code = single_byte_codes_of(cs, [0x130]).first
-      folds.reject { it.code == code } + [CompatCharset::Fold.new(code:, to: [0x69], full_only: false)]
+      folds.reject { it.code == code } + [Fold.new(code:, to: [0x69], full_only: false)]
     },
     case_maps: lambda { |cs, maps|
       code = single_byte_codes_of(cs, [0x130]).first
       maps.reject { it.op == 'fold' && it.option == 'none' && it.code == code } +
-        [CompatCharset::CaseMap.new(op: 'fold', option: 'none', code:, to: [0x69])]
+        [CaseMap.new(op: 'fold', option: 'none', code:, to: [0x69])]
     }
   )
 

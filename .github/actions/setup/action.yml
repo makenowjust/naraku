@@ -19,7 +19,7 @@ runs:
         path: |
           data/unicode
           data/mappings/downloaded
-        key: data-${{ hashFiles('tools/lib/unicode/version.rb', 'tools/download_ucd.rb', 'tools/lib/download_mappings.rb') }}
+        key: data-${{ hashFiles('tools/lib/unicode/version.rb', 'rakelib/data.rake') }}
 
     - name: Download the data that are missing
       shell: bash

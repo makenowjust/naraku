@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# The charsets and the encodings of Naraku: the tables that the Rakefile and
-# `tools/gen_encodings.rb` generate the sources from.
+# The charsets and the encodings of Naraku: the tables that the generators
+# (rakelib/generate.rake) generate the sources from.
 #
 # Each encoding is a source of its own (`src/encoding/generated/encoding_NAME.gen.c`),
 # and so is each of its charsets and its case mapping of strings
@@ -318,21 +318,33 @@ ENCODINGS = {
   end,
 }.freeze
 
+# The path of the generated file `file` (e.g. `charset_ascii.c`) of the
+# directory `dir` (e.g. `src/encoding/charset`), in its subdirectory
+# `generated`: every generated file of src/ is named by it (the rules of
+# rakelib/generate.rake, the sources below, and the lists of sources.mk).
+def generated_source(dir, file) = "#{dir}/generated/#{file.sub(/(?=\.[ch]\z)/, '.gen')}"
+
 # The source that defines a charset (`ink_charset_NAME`) or the case mapping of
 # strings of a compat charset (`ink_charset_NAME_case_maps`), or nil for the
 # Unicode charsets (`src/encoding/charset/unicode_ctype.c`, a common source).
 def charset_source(charset)
   return nil if charset.start_with?('unicode')
 
-  "src/encoding/charset/generated/charset_#{charset}.gen.c"
+  generated_source('src/encoding/charset', "charset_#{charset}.c")
 end
 
-def case_maps_source(charset) = "src/encoding/charset/generated/case_maps_#{charset}.gen.c"
+def case_maps_source(charset) = generated_source('src/encoding/charset', "case_maps_#{charset}.c")
 
 # Whether `charset` (a symbol without `ink_charset_`) is a compat charset.
 def compat_charset?(charset) = COMPAT_CHARSETS.any? { |_, (symbol, _)| symbol == "ink_charset_#{charset}" }
 
-def encoding_source(name) = "src/encoding/generated/encoding_#{name}.gen.c"
+def encoding_source(name) = generated_source('src/encoding', "encoding_#{name}.c")
+
+# The encoding whose definition is the source `source`, or nil.
+def source_encoding(source)
+  @source_encodings ||= ENCODINGS.keys.to_h { [encoding_source(it), it] }.freeze
+  @source_encodings[source]
+end
 
 # The sources of the encoding NAME besides the common ones: its definition,
 # its charsets, and its case mapping of strings (not the common ones). A
@@ -385,7 +397,7 @@ DataPointer = Data.define(:object, :type, :field, :target, :target_type, :target
 # strings. (A charset and a case mapping of strings point only to the tables
 # of their own source.)
 def data_pointers(source)
-  name = File.basename(source, '.gen.c')[/\Aencoding_(\w+)\z/, 1] or return []
+  name = source_encoding(source) or return []
   _, _, compat, consistent, case_maps = ENCODINGS.fetch(name)
   pointer = lambda do |field, charset, type, target_source|
     DataPointer.new("nk_encoding_#{name}", 'nk_encoding_t', field, "ink_charset_#{charset}", type, target_source)
@@ -414,9 +426,9 @@ def imported_pointers(source)
   end
 end
 
-# The function that passes the pointers of `imported_pointers(source)`
-# (`src/.../NAME.gen.c`: `ink_NAME_init`).
-def init_function(source) = "ink_#{File.basename(source, '.gen.c')}_init"
+# The function that passes the pointers of `imported_pointers(source)` (the
+# definition of the encoding NAME: `ink_encoding_NAME_init`).
+def init_function(source) = "ink_encoding_#{source_encoding(source)}_init"
 
 # The parameters of `init_function(source)`: a parameter per target of the
 # pointers, in the order of the fields, named as the target without
@@ -434,19 +446,3 @@ end
 # The qualifier of the definition of an object: `const`, or
 # NARAKU_CONST_UNLESS_IMPORTED for an object with imported pointers.
 def object_qualifier(object, imported) = imported.any? { it.object == object } ? 'NARAKU_CONST_UNLESS_IMPORTED' : 'const'
-
-# Prints the function that passes the imported pointers `imported` of the
-# source `source`, under NARAKU_SHARED_DATA_IMPORTED.
-def emit_init_function(source, imported)
-  return if imported.empty?
-
-  parameters = init_parameters(imported).map { |type, name, _| "const #{type}* #{name}" }
-  puts
-  puts '#if defined(NARAKU_SHARED_DATA_IMPORTED)'
-  puts '// The pointers to the data of the common sources, which may be in another'
-  puts '// library (naraku/internal/charset.h).'
-  puts "void #{init_function(source)}(#{parameters.join(', ')}) {"
-  imported.each { puts "  #{it.object}.#{it.field} = #{it.target.delete_prefix('ink_charset_')};" }
-  puts '}'
-  puts '#endif'
-end
