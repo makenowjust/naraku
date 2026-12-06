@@ -123,6 +123,31 @@ class ApiInRubyTest < Minitest::Test
     assert_instance_of Naraku::C::GraphemeCache, Naraku::C::GraphemeCache.allocate
   end
 
+  # The members of the `Data` of the API that are of true or false are named
+  # as questions (`positive?` for `is_positive` of C, `has_max?` for
+  # `has_max`), and only they are.
+  def test_members_of_true_or_false_are_questions
+    members = API.select { it.is_a?(Class) && it < Data }.flat_map(&:members)
+    assert_empty members.grep(/\A(is|not)_/)
+    assert_equal %i[allows_newline? ascii_only? class_sets? has_depth? has_max? has_name? has_named_captures? ignore_case?
+                    modified? no_room? positive? string_escapes?], members.grep(/\?\z/).uniq.sort
+
+    utf8 = Naraku::Encoding::UTF_8
+    pattern = '(*string_escapes)(?<a>[a\d[:alpha:]\p{L}\q{ab}&&[^b]]\p{L}+?.\w\b\k<a+0>(?(<a>)x|y)\g<a>)(?i:z)'
+    result = Naraku.parse(pattern, utf8)
+    objects = [result, Naraku.parse_light(pattern, utf8), utf8.case_map(:upcase, 'a'), utf8.normalize(:nfc, 'a')]
+    nodes = [result.tree]
+    nodes.each { nodes.concat(it.child_nodes) }
+    exprs = nodes.grep(Naraku::Node::CharClass).map(&:expr)
+    exprs.each { exprs.concat(it.child_exprs) }
+    assert_operator (nodes + exprs).map(&:class).uniq.size, :>, 20
+    (objects + nodes + exprs).each do |object|
+      object.to_h.each do |name, value|
+        assert_equal name.end_with?('?'), [true, false].include?(value), "#{object.class}##{name}"
+      end
+    end
+  end
+
   # The encodings of the API are the ones of `Naraku::C`, one of each by the
   # same name, and an encoding has no other data than it and its name.
   def test_encodings_wrap_the_encodings_of_c

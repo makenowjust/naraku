@@ -244,7 +244,7 @@ module Naraku
 
     # The result of one call of `Naraku::Encoding#case_map` (`nk_case_map_t`,
     # with the state after it).
-    CaseMapResult = Data.define(:read, :bytes, :modified, :no_room, :state)
+    CaseMapResult = Data.define(:read, :bytes, :modified?, :no_room?, :state)
 
     class CaseMapResult
       ##
@@ -259,12 +259,12 @@ module Naraku
       # The written bytes, as a String (ASCII-8BIT).
 
       ##
-      # :attr_reader: modified
+      # :attr_reader: modified?
       #
       # Whether some character of the read bytes was changed.
 
       ##
-      # :attr_reader: no_room
+      # :attr_reader: no_room?
       #
       # Whether the mapping of the first character did not fit in the output
       # (nothing is read or written): the caller calls again with a larger
@@ -280,7 +280,7 @@ module Naraku
 
     # The result of one call of `Naraku::Encoding#normalize`
     # (`nk_normalize_t`).
-    NormalizeResult = Data.define(:read, :bytes, :modified, :no_room)
+    NormalizeResult = Data.define(:read, :bytes, :modified?, :no_room?)
 
     class NormalizeResult
       ##
@@ -295,12 +295,12 @@ module Naraku
       # The written bytes, as a String (ASCII-8BIT).
 
       ##
-      # :attr_reader: modified
+      # :attr_reader: modified?
       #
       # Whether some character of the read bytes was changed.
 
       ##
-      # :attr_reader: no_room
+      # :attr_reader: no_room?
       #
       # Whether the normalization of the first piece did not fit in the output
       # (nothing is read or written): the caller calls again with a larger
@@ -882,7 +882,7 @@ module Naraku
       result, state, written = C.encoding_case_map(@c_encoding, mode, op, locale, { bits: state }, bytes, cap)
       raise Error.from_code(result[:error]) unless result[:error] == C::SUCCESS
 
-      CaseMapResult.new(read: result[:read], bytes: written, modified: result[:modified], no_room: result[:no_room], state: state[:bits])
+      CaseMapResult.new(**Members.of(result.except(:error, :written)), bytes: written, state: state[:bits])
     end
 
     # Maps the case of the code `code` alone, as a text of the code, by the
@@ -921,7 +921,7 @@ module Naraku
       result, written = C.encoding_normalize(@c_encoding, mode, form, bytes, cap)
       raise Error.from_code(result[:error]) unless result[:error] == C::SUCCESS
 
-      NormalizeResult.new(read: result[:read], bytes: written, modified: result[:modified], no_room: result[:no_room])
+      NormalizeResult.new(**Members.of(result.except(:error, :written)), bytes: written)
     end
 
     # Whether `bytes` is in the normalization form `form` (`:nfc`, `:nfd`,

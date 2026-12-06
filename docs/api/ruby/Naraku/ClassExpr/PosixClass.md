@@ -9,20 +9,20 @@ A POSIX bracket ([`NK_CLASS_EXPR_POSIX_CLASS`](../../../c/naraku/syntax.md#nk_cl
 
 ## Instance methods
 
-### `#is_ascii_only`
+### `#ascii_only?`
 
 ```ruby
-is_ascii_only
+ascii_only?
 ```
 
 Whether it is of ASCII only (as under `a`).
 
 A member, defined in `lib/naraku/node.rb`.
 
-### `#is_positive`
+### `#positive?`
 
 ```ruby
-is_positive
+positive?
 ```
 
 Whether it is not negated (`[:alpha:]`, not `[:^alpha:]`).

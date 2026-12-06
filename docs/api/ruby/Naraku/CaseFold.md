@@ -75,3 +75,17 @@ Whether the kind is `:simple`.
 
 Defined in `lib/naraku/case_fold.rb`.
 
+### `#to_ext`
+
+```ruby
+to_ext
+```
+
+The case folding as the C API takes it, an [`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t) of
+[`Naraku::C`](C.md): `{kind:, locale:}`, the values of [`nk_case_fold_kind_t`](../../c/naraku/encoding.md#nk_case_fold_kind_t) and
+of [`nk_case_fold_locale_t`](../../c/naraku/encoding.md#nk_case_fold_locale_t). The methods that take a case folding
+(`case_fold:` of `Naraku::Encoding#fold`, `#unfold`, `#fold_classes`,
+`Naraku.parse` and `Naraku.parse_light`) call it on the given object.
+
+Defined in `lib/naraku/case_fold.rb`.
+

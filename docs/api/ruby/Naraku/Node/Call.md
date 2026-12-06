@@ -20,10 +20,10 @@ The number of the group as written (`nil` unless `target_kind` is
 
 A member, defined in `lib/naraku/node.rb`.
 
-### `#has_name`
+### `#has_name?`
 
 ```ruby
-has_name
+has_name?
 ```
 
 Whether it names its group by a name (`target_kind` is `:name`).

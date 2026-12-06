@@ -28,10 +28,10 @@ The contents of the group, a [`Naraku::Node`](../Node.md).
 
 A member, defined in `lib/naraku/node.rb`.
 
-### `#has_name`
+### `#has_name?`
 
 ```ruby
-has_name
+has_name?
 ```
 
 Whether the group has a name.

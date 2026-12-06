@@ -9,6 +9,17 @@ An assertion ([`nk_assertion_node_t`](../../../c/naraku/syntax.md#nk_assertion_n
 
 ## Instance methods
 
+### `#ascii_only?`
+
+```ruby
+ascii_only?
+```
+
+For `\b` and `\B`, whether the word characters are of ASCII only (as
+under `a`).
+
+A member, defined in `lib/naraku/node.rb`.
+
 ### `#assertion_type`
 
 ```ruby
@@ -46,17 +57,6 @@ child
 
 The contents of a lookaround, a [`Naraku::Node`](../Node.md) (`nil` for the other
 assertions).
-
-A member, defined in `lib/naraku/node.rb`.
-
-### `#is_ascii_only`
-
-```ruby
-is_ascii_only
-```
-
-For `\b` and `\B`, whether the word characters are of ASCII only (as
-under `a`).
 
 A member, defined in `lib/naraku/node.rb`.
 

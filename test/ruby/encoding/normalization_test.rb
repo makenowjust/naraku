@@ -19,7 +19,7 @@ class NormalizationTest < Minitest::Test
   FI = "\u{FB01}"
 
   # The result of a normalization that read all of `read` bytes.
-  def normalized(read, bytes, modified) = Naraku::Encoding::NormalizeResult.new(read:, bytes:, modified:, no_room: false)
+  def normalized(read, bytes, modified) = Naraku::Encoding::NormalizeResult.new(read:, bytes:, modified?: modified, no_room?: false)
 
   def test_normalize
     assert_equal normalized(2, E_ACUTE_NFD.b, true), UTF_8.normalize(:nfd, E_ACUTE)
@@ -40,9 +40,9 @@ class NormalizationTest < Minitest::Test
     assert_raises(ArgumentError) { UTF_8.normalize(:nfc, 'a', mode: :unicode) }
   end
 
-  # Without room for the first piece, nothing is read: `no_room`.
+  # Without room for the first piece, nothing is read: `no_room?`.
   def test_normalize_capacity
-    assert_equal Naraku::Encoding::NormalizeResult.new(read: 0, bytes: ''.b, modified: false, no_room: true),
+    assert_equal Naraku::Encoding::NormalizeResult.new(read: 0, bytes: ''.b, modified?: false, no_room?: true),
                  UTF_8.normalize(:nfd, E_ACUTE, cap: 2)
     assert_equal normalized(2, E_ACUTE_NFD.b, true), UTF_8.normalize(:nfd, E_ACUTE, cap: 3)
     assert_raises(ArgumentError) { UTF_8.normalize(:nfd, E_ACUTE, cap: -1) }

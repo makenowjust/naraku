@@ -14,8 +14,10 @@ with these differences: the fields of an [`nk_char_settings_t`](../../c/naraku/s
 of the node itself; a pattern buffer is a String (`buf`, and `name` for a
 `name_buf`); the `type` of an assertion is `assertion_type`, and the one
 of a quantifier `quantifier_type`; the values of the enumerations are
-Symbols; and a field that another field makes void is `nil` (e.g., `max`
-without `has_max`).
+Symbols; a field that another field makes void is `nil` (e.g., `max`
+without `has_max?`); and a field of true or false is named as a question
+(`positive?` for `is_positive`, and `has_max?` and `ignore_case?` for
+`has_max` and `ignore_case`).
 
 ## Modules and classes
 

@@ -30,10 +30,10 @@ under `(*unicode_consistent)`.
 
 A member, defined in `lib/naraku/node.rb`.
 
-### `#class_sets`
+### `#class_sets?`
 
 ```ruby
-class_sets
+class_sets?
 ```
 
 Whether `(*class_sets)` is on there.
@@ -51,10 +51,10 @@ The expression of the class, a [`Naraku::ClassExpr`](../ClassExpr.md): `[^...]` 
 
 A member, defined in `lib/naraku/node.rb`.
 
-### `#ignore_case`
+### `#ignore_case?`
 
 ```ruby
-ignore_case
+ignore_case?
 ```
 
 Whether the case is ignored there (as under `i`).
@@ -81,10 +81,10 @@ The offset of the node in the pattern, in bytes.
 
 A member, defined in `lib/naraku/node.rb`.
 
-### `#string_escapes`
+### `#string_escapes?`
 
 ```ruby
-string_escapes
+string_escapes?
 ```
 
 Whether `(*string_escapes)` is on there.

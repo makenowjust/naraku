@@ -90,7 +90,7 @@ class ParserTest < Minitest::Test
   # The expression of a character class in short: a character for a code,
   # `[:range, 'a', 'z']` (an end of `\N{...}` by its name),
   # `[:char_type, :digit, true]` and the like for the other leaves (with
-  # `is_positive`; `\p{...}` and `\N{...}` by their names), and
+  # `positive?`; `\p{...}` and `\N{...}` by their names), and
   # `[:union, ...]` for the inner nodes.
   def class_sexp(expr)
     expr = expr.expr if expr.type == :char_class
@@ -99,9 +99,9 @@ class ParserTest < Minitest::Test
     when :range
       [:range, expr.begin_name || expr.begin_code.chr(Encoding::UTF_8),
        expr.end_name || expr.end_code.chr(Encoding::UTF_8)]
-    when :char_type then [:char_type, expr.char_type, expr.is_positive]
-    when :posix_class then [:posix_class, expr.posix_class, expr.is_positive]
-    when :char_prop then [:char_prop, expr.name, expr.is_positive]
+    when :char_type then [:char_type, expr.char_type, expr.positive?]
+    when :posix_class then [:posix_class, expr.posix_class, expr.positive?]
+    when :char_prop then [:char_prop, expr.name, expr.positive?]
     when :char_name then [:char_name, expr.name]
     when :complement then [:complement, class_sexp(expr.child)]
     else [expr.type, *expr.children.map { class_sexp(it) }]
@@ -226,13 +226,13 @@ class ParserTest < Minitest::Test
   def test_dot
     result = parse('.')
     assert_equal :dot, result.type
-    assert_equal false, result.allows_newline
+    assert_equal false, result.allows_newline?
   end
 
   def test_dot_allows_newline
     result = parse('.', dot_allows_newline: true)
     assert_equal :dot, result.type
-    assert_equal true, result.allows_newline
+    assert_equal true, result.allows_newline?
   end
 
   # ========================================================================
@@ -271,16 +271,16 @@ class ParserTest < Minitest::Test
     result = parse('\b', posix_char_class_is_ascii_only: true)
     assert_equal :assertion, result.type
     assert_equal :word_boundary, result.assertion_type
-    assert_equal true, result.is_ascii_only
-    assert_equal false, parse('\b').is_ascii_only
-    assert_equal true, parse('(?a)\b').child.is_ascii_only
+    assert_equal true, result.ascii_only?
+    assert_equal false, parse('\b').ascii_only?
+    assert_equal true, parse('(?a)\b').child.ascii_only?
   end
 
   def test_assertion_non_ascii_word_boundary
     result = parse('\B', posix_char_class_is_ascii_only: true)
     assert_equal :assertion, result.type
     assert_equal :non_word_boundary, result.assertion_type
-    assert_equal true, result.is_ascii_only
+    assert_equal true, result.ascii_only?
   end
 
   # `\y` and `\Y` are the boundaries of the grapheme clusters under
@@ -344,68 +344,68 @@ class ParserTest < Minitest::Test
     result = parse('\d')
     assert_equal :char_type, result.type
     assert_equal :digit, result.char_type
-    assert_equal true, result.is_positive
+    assert_equal true, result.positive?
   end
 
   def test_char_type_non_digit
     result = parse('\D')
     assert_equal :char_type, result.type
     assert_equal :digit, result.char_type
-    assert_equal false, result.is_positive
+    assert_equal false, result.positive?
   end
 
   def test_char_type_word
     result = parse('\w')
     assert_equal :char_type, result.type
     assert_equal :word, result.char_type
-    assert_equal true, result.is_positive
+    assert_equal true, result.positive?
   end
 
   def test_char_type_non_word
     result = parse('\W')
     assert_equal :char_type, result.type
     assert_equal :word, result.char_type
-    assert_equal false, result.is_positive
+    assert_equal false, result.positive?
   end
 
   def test_char_type_space
     result = parse('\s')
     assert_equal :char_type, result.type
     assert_equal :space, result.char_type
-    assert_equal true, result.is_positive
+    assert_equal true, result.positive?
   end
 
   def test_char_type_non_space
     result = parse('\S')
     assert_equal :char_type, result.type
     assert_equal :space, result.char_type
-    assert_equal false, result.is_positive
+    assert_equal false, result.positive?
   end
 
   def test_char_type_hex_digit
     result = parse('\h')
     assert_equal :char_type, result.type
     assert_equal :hex_digit, result.char_type
-    assert_equal true, result.is_positive
+    assert_equal true, result.positive?
   end
 
   def test_char_type_non_hex_digit
     result = parse('\H')
     assert_equal :char_type, result.type
     assert_equal :hex_digit, result.char_type
-    assert_equal false, result.is_positive
+    assert_equal false, result.positive?
   end
 
   def test_char_type_ascii_only_option
     result = parse('\d', char_type_is_ascii_only: true)
     assert_equal :char_type, result.type
-    assert_equal true, result.is_ascii_only
+    assert_equal true, result.ascii_only?
   end
 
   def test_char_type_ignore_case_option
     result = parse('\w', ignore_case: true)
     assert_equal :char_type, result.type
-    assert_equal true, result.ignore_case
+    assert_equal true, result.ignore_case?
   end
 
   # ========================================================================
@@ -945,7 +945,7 @@ class ParserTest < Minitest::Test
   end
 
   def test_unknown_escape_is_the_letter_itself
-    assert_pattern { parse('\\pL') => Naraku::Node::Literal[buf: 'pL', ignore_case: false, case_fold: Naraku::CaseFold::DEFAULT] }
+    assert_pattern { parse('\\pL') => Naraku::Node::Literal[buf: 'pL', ignore_case?: false, case_fold: Naraku::CaseFold::DEFAULT] }
     assert_equal 'i', parse('\\i').buf
   end
 
@@ -1026,9 +1026,9 @@ class ParserTest < Minitest::Test
     _, back_ref = parse("(x)\\k<\\\n1>").children
     assert_pattern { back_ref => Naraku::Node::BackRef[capture_num: 1] }
     _, back_ref = parse("(?<ab>x)\\k<ab+\\\n0>").children
-    assert_pattern { back_ref => Naraku::Node::BackRef[name: 'ab', has_depth: true, depth: 0] }
+    assert_pattern { back_ref => Naraku::Node::BackRef[name: 'ab', has_depth?: true, depth: 0] }
     _, back_ref = parse("(?<ab>x)\\k<a\\\nb-1>").children
-    assert_pattern { back_ref => Naraku::Node::BackRef[name: 'ab', has_depth: true, depth: -1] }
+    assert_pattern { back_ref => Naraku::Node::BackRef[name: 'ab', has_depth?: true, depth: -1] }
     _, call = parse("(?<n>x)\\g<\\\nn>").children
     assert_pattern { call => Naraku::Node::Call[name: 'n', resolved_capture_num: 1] }
     call, = parse("\\g<+\\\n1>(x)").children
@@ -1040,9 +1040,9 @@ class ParserTest < Minitest::Test
     _, conditional = parse("(x)(?(\\\n1)y|z)").children
     assert_pattern { conditional => Naraku::Node::Conditional[capture_num: 1] }
     result = parse("\\p{L\\\nu}")
-    assert_pattern { result => { name: 'Lu', is_positive: true, name_offset: 3, name_length: 4 } }
+    assert_pattern { result => { name: 'Lu', positive?: true, name_offset: 3, name_length: 4 } }
     result = parse("\\p{\\\n^Lu}")
-    assert_pattern { result => { name: 'Lu', is_positive: false, name_offset: 6, name_length: 2 } }
+    assert_pattern { result => { name: 'Lu', positive?: false, name_offset: 6, name_length: 2 } }
     result = parse("\\N{LATIN SMALL\\\n LETTER A}", character_names: true)
     assert_pattern { result => { name: 'LATIN SMALL LETTER A', name_offset: 3, name_length: 22 } }
     expr = parse("[\\N{LATIN SMALL LETTER A}-\\N{LATIN SMALL\\\n LETTER Z}]", character_names: true).expr
@@ -1060,7 +1060,7 @@ class ParserTest < Minitest::Test
     assert_pattern { parse("a{\\\n,3}") => Naraku::Node::Quantifier[min: 0, max: 3] }
     assert_pattern { parse("a*\\\n?") => Naraku::Node::Quantifier[quantifier_type: :reluctant] }
     result = parse("(?i\\\nm:a)")
-    assert_equal [:group, true], [result.type, result.child.ignore_case]
+    assert_equal [:group, true], [result.type, result.child.ignore_case?]
     assert_equal :group, parse("(?\\\n:a)").type
     assert_equal :group, parse("(\\\n?:a)").type
     assert_equal :positive_lookbehind, parse("(?<\\\n=a)").assertion_type
@@ -1146,7 +1146,7 @@ class ParserTest < Minitest::Test
     [['\p{Lu}', 'Lu', true], ['\p{L}', 'L', true], ['\P{Lu}', 'Lu', false], ['\P{Digit}', 'Digit', false],
      ['\p{^Lu}', 'Lu', false], ['\P{^Digit}', 'Digit', true]].each do |pattern, name, is_positive|
       result = parse(pattern)
-      assert_equal [:char_prop, name, is_positive], [result.type, result.name, result.is_positive], pattern
+      assert_equal [:char_prop, name, is_positive], [result.type, result.name, result.positive?], pattern
       refute_respond_to result, :char_prop, pattern
     end
 
@@ -1175,12 +1175,12 @@ class ParserTest < Minitest::Test
     # `(*class_sets)`, and negated.
     result = parse('\p{RGI_Emoji}')
     assert_equal [:char_prop, 'RGI_Emoji', true, false, false],
-                 [result.type, result.name, result.is_positive, result.string_escapes, result.class_sets]
+                 [result.type, result.name, result.positive?, result.string_escapes?, result.class_sets?]
     result = parse('(*string_escapes)(*class_sets)\P{RGI_Emoji}')
     assert_equal [:char_prop, 'RGI_Emoji', false, true, true],
-                 [result.type, result.name, result.is_positive, result.string_escapes, result.class_sets]
+                 [result.type, result.name, result.positive?, result.string_escapes?, result.class_sets?]
     result = parse('(*class_sets)\p{RGI_Emoji}')
-    assert_equal [false, true], [result.string_escapes, result.class_sets]
+    assert_equal [false, true], [result.string_escapes?, result.class_sets?]
     assert_equal [:char_prop, 'RGI_Emoji', true], class_sexp(parse('[\p{RGI_Emoji}a]'))[1]
     assert_equal [:complement, [:char_prop, 'RGI_Emoji', true]], class_sexp(parse('[^\p{RGI_Emoji}]', class_sets: true))
     # In an encoding whose compat charset does not have the property.
@@ -1190,7 +1190,7 @@ class ParserTest < Minitest::Test
   # `\N{...}` writes a character by its name, left as it is written.
   def test_char_name
     result = parse('\N{LATIN SMALL LETTER A}', character_names: true)
-    assert_equal [:char_name, 'LATIN SMALL LETTER A', false], [result.type, result.name, result.string_escapes]
+    assert_equal [:char_name, 'LATIN SMALL LETTER A', false], [result.type, result.name, result.string_escapes?]
     assert_equal [0, 24], [result.span_offset, result.span_length]
     # A name of hexadecimal digits is a name.
     assert_equal 'BED', parse('\N{BED}', character_names: true).name
@@ -1211,7 +1211,7 @@ class ParserTest < Minitest::Test
     # A named character sequence, also without `(*string_escapes)`.
     assert_equal 'KEYCAP DIGIT ONE', parse('\N{KEYCAP DIGIT ONE}', character_names: true).name
     result = parse('(*string_escapes)\N{KEYCAP DIGIT ONE}', character_names: true)
-    assert_equal ['KEYCAP DIGIT ONE', true], [result.name, result.string_escapes]
+    assert_equal ['KEYCAP DIGIT ONE', true], [result.name, result.string_escapes?]
     assert_equal [:char_name, 'KEYCAP DIGIT ONE'], class_sexp(parse('[\N{KEYCAP DIGIT ONE}]', character_names: true))
     # In an encoding without the mapping to Unicode.
     assert_equal 'LATIN SMALL LETTER A', parse('\N{LATIN SMALL LETTER A}', encoding: Naraku::Encoding::SHIFT_JIS, character_names: true).name
@@ -1388,7 +1388,7 @@ class ParserTest < Minitest::Test
     result = parse('a*')
     assert_equal :quantifier, result.type
     assert_equal 0, result.min
-    assert_equal false, result.has_max
+    assert_equal false, result.has_max?
     assert_nil result.max
     assert_equal :greedy, result.quantifier_type
     assert_equal :literal, result.child.type
@@ -1399,7 +1399,7 @@ class ParserTest < Minitest::Test
     result = parse('a+')
     assert_equal :quantifier, result.type
     assert_equal 1, result.min
-    assert_equal false, result.has_max
+    assert_equal false, result.has_max?
     assert_nil result.max
     assert_equal :greedy, result.quantifier_type
   end
@@ -1408,7 +1408,7 @@ class ParserTest < Minitest::Test
     result = parse('a?')
     assert_equal :quantifier, result.type
     assert_equal 0, result.min
-    assert_equal true, result.has_max
+    assert_equal true, result.has_max?
     assert_equal 1, result.max
     assert_equal :greedy, result.quantifier_type
   end
@@ -1419,7 +1419,7 @@ class ParserTest < Minitest::Test
     result = parse('a*?')
     assert_equal :quantifier, result.type
     assert_equal 0, result.min
-    assert_equal false, result.has_max
+    assert_equal false, result.has_max?
     assert_nil result.max
     assert_equal :reluctant, result.quantifier_type
   end
@@ -1428,7 +1428,7 @@ class ParserTest < Minitest::Test
     result = parse('a+?')
     assert_equal :quantifier, result.type
     assert_equal 1, result.min
-    assert_equal false, result.has_max
+    assert_equal false, result.has_max?
     assert_nil result.max
     assert_equal :reluctant, result.quantifier_type
   end
@@ -1437,7 +1437,7 @@ class ParserTest < Minitest::Test
     result = parse('a??')
     assert_equal :quantifier, result.type
     assert_equal 0, result.min
-    assert_equal true, result.has_max
+    assert_equal true, result.has_max?
     assert_equal 1, result.max
     assert_equal :reluctant, result.quantifier_type
   end
@@ -1448,7 +1448,7 @@ class ParserTest < Minitest::Test
     result = parse('a*+')
     assert_equal :quantifier, result.type
     assert_equal 0, result.min
-    assert_equal false, result.has_max
+    assert_equal false, result.has_max?
     assert_nil result.max
     assert_equal :possessive, result.quantifier_type
   end
@@ -1457,7 +1457,7 @@ class ParserTest < Minitest::Test
     result = parse('a++')
     assert_equal :quantifier, result.type
     assert_equal 1, result.min
-    assert_equal false, result.has_max
+    assert_equal false, result.has_max?
     assert_nil result.max
     assert_equal :possessive, result.quantifier_type
   end
@@ -1466,7 +1466,7 @@ class ParserTest < Minitest::Test
     result = parse('a?+')
     assert_equal :quantifier, result.type
     assert_equal 0, result.min
-    assert_equal true, result.has_max
+    assert_equal true, result.has_max?
     assert_equal 1, result.max
     assert_equal :possessive, result.quantifier_type
   end
@@ -1477,7 +1477,7 @@ class ParserTest < Minitest::Test
     result = parse('a{3}')
     assert_equal :quantifier, result.type
     assert_equal 3, result.min
-    assert_equal true, result.has_max
+    assert_equal true, result.has_max?
     assert_equal 3, result.max
     assert_equal :greedy, result.quantifier_type
   end
@@ -1486,7 +1486,7 @@ class ParserTest < Minitest::Test
     result = parse('a{2,5}')
     assert_equal :quantifier, result.type
     assert_equal 2, result.min
-    assert_equal true, result.has_max
+    assert_equal true, result.has_max?
     assert_equal 5, result.max
     assert_equal :greedy, result.quantifier_type
   end
@@ -1495,7 +1495,7 @@ class ParserTest < Minitest::Test
     result = parse('a{2,}')
     assert_equal :quantifier, result.type
     assert_equal 2, result.min
-    assert_equal false, result.has_max
+    assert_equal false, result.has_max?
     assert_nil result.max
     assert_equal :greedy, result.quantifier_type
   end
@@ -1504,7 +1504,7 @@ class ParserTest < Minitest::Test
     result = parse('a{,5}')
     assert_equal :quantifier, result.type
     assert_equal 0, result.min
-    assert_equal true, result.has_max
+    assert_equal true, result.has_max?
     assert_equal 5, result.max
     assert_equal :greedy, result.quantifier_type
   end
@@ -1513,7 +1513,7 @@ class ParserTest < Minitest::Test
     result = parse('a{2,5}?')
     assert_equal :quantifier, result.type
     assert_equal 2, result.min
-    assert_equal true, result.has_max
+    assert_equal true, result.has_max?
     assert_equal 5, result.max
     assert_equal :reluctant, result.quantifier_type
   end
@@ -1524,7 +1524,7 @@ class ParserTest < Minitest::Test
     result = parse('a{2,5}+')
     assert_equal :quantifier, result.type
     assert_equal 1, result.min
-    assert_equal false, result.has_max
+    assert_equal false, result.has_max?
     assert_equal :greedy, result.quantifier_type
     child = result.child
     assert_equal :quantifier, child.type
@@ -1545,7 +1545,7 @@ class ParserTest < Minitest::Test
     ].each do |result|
       assert_equal :quantifier, result.type
       assert_equal 2, result.min
-      assert_equal true, result.has_max
+      assert_equal true, result.has_max?
       assert_equal 5, result.max
       assert_equal :possessive, result.quantifier_type
     end
@@ -1563,12 +1563,12 @@ class ParserTest < Minitest::Test
     result = parse('a{3}?')
     assert_equal :quantifier, result.type
     assert_equal 0, result.min
-    assert_equal true, result.has_max
+    assert_equal true, result.has_max?
     assert_equal 1, result.max
     child = result.child
     assert_equal :quantifier, child.type
     assert_equal 3, child.min
-    assert_equal true, child.has_max
+    assert_equal true, child.has_max?
     assert_equal 3, child.max
   end
 
@@ -1900,25 +1900,25 @@ class ParserTest < Minitest::Test
   def test_ignore_case_flag_on_literal
     result = parse('a', ignore_case: true)
     assert_equal :literal, result.type
-    assert_equal true, result.ignore_case
+    assert_equal true, result.ignore_case?
   end
 
   def test_ignore_case_flag_off_on_literal
     result = parse('a')
     assert_equal :literal, result.type
-    assert_equal false, result.ignore_case
+    assert_equal false, result.ignore_case?
   end
 
   def test_dot_allows_newline_flag
     result = parse('.', dot_allows_newline: true)
     assert_equal :dot, result.type
-    assert_equal true, result.allows_newline
+    assert_equal true, result.allows_newline?
   end
 
   def test_dot_disallows_newline_flag
     result = parse('.')
     assert_equal :dot, result.type
-    assert_equal false, result.allows_newline
+    assert_equal false, result.allows_newline?
   end
 
   # ========================================================================
@@ -1967,12 +1967,12 @@ class ParserTest < Minitest::Test
     group = result.children[0]
     assert_equal :group, group.type
     assert_equal :literal, group.child.type
-    assert_equal true, group.child.ignore_case
+    assert_equal true, group.child.ignore_case?
 
     literal = result.children[1]
     assert_equal :literal, literal.type
     assert_equal 'a', literal.buf
-    assert_equal false, literal.ignore_case
+    assert_equal false, literal.ignore_case?
   end
 
   def test_group_inline_option_v_and_capital_i_are_removed
@@ -2080,24 +2080,24 @@ class ParserTest < Minitest::Test
   def test_switch_at_head_of_pattern
     result = parse('(*class_sets)[a]')
     assert_equal :char_class, result.type
-    assert_equal true, result.class_sets
-    assert_equal false, parse('[a]').class_sets
-    assert_equal true, parse('[a]', class_sets: true).class_sets
-    assert_equal false, parse('(*class_sets=off)[a]', class_sets: true).class_sets
+    assert_equal true, result.class_sets?
+    assert_equal false, parse('[a]').class_sets?
+    assert_equal true, parse('[a]', class_sets: true).class_sets?
+    assert_equal false, parse('(*class_sets=off)[a]', class_sets: true).class_sets?
   end
 
   # `(*string_escapes)` is a switch as `(*class_sets)`, of the character
   # classes, the properties and the names of characters, at the head of the
   # pattern or of a group, and an option.
   def test_switch_string_escapes
-    assert_pattern { parse('[a]') => Naraku::Node::CharClass[string_escapes: false, class_sets: false] }
-    assert_pattern { parse('(*string_escapes)[a]') => Naraku::Node::CharClass[string_escapes: true, class_sets: false] }
-    assert_equal true, parse('[a]', string_escapes: true).string_escapes
-    assert_equal false, parse('(*string_escapes=off)[a]', string_escapes: true).string_escapes
-    assert_equal true, parse('(*string_escapes)\p{L}').string_escapes
-    assert_equal true, parse('(*character_names)(*string_escapes)\N{LATIN SMALL LETTER A}').string_escapes
+    assert_pattern { parse('[a]') => Naraku::Node::CharClass[string_escapes?: false, class_sets?: false] }
+    assert_pattern { parse('(*string_escapes)[a]') => Naraku::Node::CharClass[string_escapes?: true, class_sets?: false] }
+    assert_equal true, parse('[a]', string_escapes: true).string_escapes?
+    assert_equal false, parse('(*string_escapes=off)[a]', string_escapes: true).string_escapes?
+    assert_equal true, parse('(*string_escapes)\p{L}').string_escapes?
+    assert_equal true, parse('(*character_names)(*string_escapes)\N{LATIN SMALL LETTER A}').string_escapes?
     result = parse('(*string_escapes)(?:(*string_escapes=off)[a])[b]')
-    assert_equal([false, true], result.children.map { (it.type == :group ? it.child : it).string_escapes })
+    assert_equal([false, true], result.children.map { (it.type == :group ? it.child : it).string_escapes? })
     assert_parse_error('a(*string_escapes)', MISPLACED_SWITCH, offset: 1, length: 17)
     assert_parse_error('(*string_escapes=on)', 'invalid switch value', offset: 17, length: 2)
     assert_parse_error('(**string_escapes)', 'switch in the wrong form: `(*name)` for the specification, ' \
@@ -2106,9 +2106,9 @@ class ParserTest < Minitest::Test
 
   def test_switches_in_a_row
     result = parse('(*class_sets)(*strict_escapes)(*unicode_consistent)[a]')
-    assert_equal true, result.class_sets
+    assert_equal true, result.class_sets?
     result = parse('(*class_sets)(*class_sets=off)[a]')
-    assert_equal false, result.class_sets
+    assert_equal false, result.class_sets?
   end
 
   def test_switch_at_head_of_group_lasts_until_its_end
@@ -2116,8 +2116,8 @@ class ParserTest < Minitest::Test
     group = result.children[1]
     alt = group.child
     assert_equal :alt, alt.type
-    assert_equal([true, true], alt.children.map(&:class_sets))
-    assert_equal false, result.children[2].class_sets
+    assert_equal([true, true], alt.children.map(&:class_sets?))
+    assert_equal false, result.children[2].class_sets?
   end
 
   def test_switch_at_head_of_any_group
@@ -2125,27 +2125,27 @@ class ParserTest < Minitest::Test
       prefix = open.start_with?('(?(') ? '(x)' : ''
       pattern = "#{prefix}#{open}(*class_sets)[a])[b]"
       result = parse(pattern)
-      assert_equal false, result.children.last.class_sets, pattern
+      assert_equal false, result.children.last.class_sets?, pattern
     end
   end
 
   def test_switch_in_conditional_covers_both_branches
     result = parse('(x)(?(1)(*class_sets)[a]|[b])')
     conditional = result.children[1]
-    assert_equal true, conditional.yes_child.class_sets
-    assert_equal true, conditional.no_child.class_sets
+    assert_equal true, conditional.yes_child.class_sets?
+    assert_equal true, conditional.no_child.class_sets?
   end
 
   def test_switch_before_standalone_option
     result = parse('(*class_sets)(?i)[a]')
-    assert_equal true, result.child.class_sets
-    assert_equal true, result.child.ignore_case
+    assert_equal true, result.child.class_sets?
+    assert_equal true, result.child.ignore_case?
   end
 
   def test_switch_after_ignored_spaces_and_comments_under_x
     result = parse("\n  (*class_sets)  # comment\n  [a]\n", extended_mode: true)
-    assert_equal true, result.class_sets
-    assert_equal true, parse('(?x: (?#c) (*class_sets) [a])').child.class_sets
+    assert_equal true, result.class_sets?
+    assert_equal true, parse('(?x: (?#c) (*class_sets) [a])').child.class_sets?
   end
 
   MISPLACED_SWITCH = 'misplaced switch: a feature switch goes at the head of the pattern or a group; ' \
@@ -2383,7 +2383,7 @@ class ParserTest < Minitest::Test
     ['(*class_sets)(*max_parse_depth=3)(**no_backtrack)', '(*max_parse_depth=3)(*class_sets)(**no_backtrack)',
      '(**no_backtrack)(*max_parse_depth=3)(**foo)(*class_sets)'].each do |head|
       pattern = "#{head}[a]"
-      assert_equal true, parse(pattern).class_sets, pattern
+      assert_equal true, parse(pattern).class_sets?, pattern
       assert_equal({ max_parse_depth: 3, no_backtrack: true }, execution_settings_of(pattern), pattern)
     end
     pattern = "\n  (*max_parse_depth=3)  # comment\n  (**no_backtrack) (*class_sets) [a]\n"
@@ -2619,13 +2619,13 @@ class ParserTest < Minitest::Test
   def test_group_named
     result = parse('(?<name>a)')
     assert_equal :capture, result.type
-    assert_equal true, result.has_name
+    assert_equal true, result.has_name?
     assert_equal 'name', result.name
     assert_equal 1, result.capture_num
 
     result = parse("(?'name'a)")
     assert_equal :capture, result.type
-    assert_equal true, result.has_name
+    assert_equal true, result.has_name?
     assert_equal 'name', result.name
     assert_equal 1, result.capture_num
   end
@@ -2723,7 +2723,7 @@ class ParserTest < Minitest::Test
     assert_equal :conditional, result.type
     assert_equal :capture_num, result.target_kind
     assert_equal 1, result.capture_num
-    assert_equal true, result.has_depth
+    assert_equal true, result.has_depth?
     assert_equal 1, result.depth
     assert_equal :literal, result.yes_child.type
     assert_equal 'a', result.yes_child.buf
@@ -2745,7 +2745,7 @@ class ParserTest < Minitest::Test
     result = parse('(?<name>x)(?(<name>)a|b)').children[1]
     assert_equal :conditional, result.type
     assert_equal :name, result.target_kind
-    assert_equal true, result.has_name
+    assert_equal true, result.has_name?
     assert_equal 'name', result.name
     assert_nil result.capture_num
     assert_equal [1], result.resolved_capture_nums
@@ -2757,7 +2757,7 @@ class ParserTest < Minitest::Test
     result = parse("(?<name>x)(?('name')a|b)").children[1]
     assert_equal :conditional, result.type
     assert_equal :name, result.target_kind
-    assert_equal true, result.has_name
+    assert_equal true, result.has_name?
     assert_equal 'name', result.name
     assert_nil result.capture_num
     assert_equal :literal, result.yes_child.type
@@ -3063,14 +3063,14 @@ class ParserTest < Minitest::Test
     result = parse('(a)\1').children[1]
     assert_equal :back_ref, result.type
     assert_equal :capture_num, result.target_kind
-    assert_equal false, result.has_name
+    assert_equal false, result.has_name?
     assert_equal 1, result.capture_num
     assert_equal [1], result.resolved_capture_nums
 
     result = parse('(a)\k<1>').children[1]
     assert_equal :back_ref, result.type
     assert_equal :capture_num, result.target_kind
-    assert_equal false, result.has_name
+    assert_equal false, result.has_name?
     assert_equal 1, result.capture_num
 
     # Relative back-reference
@@ -3086,7 +3086,7 @@ class ParserTest < Minitest::Test
     result = parse('(?<name>a)\k<name>').children[1]
     assert_equal :back_ref, result.type
     assert_equal :name, result.target_kind
-    assert_equal true, result.has_name
+    assert_equal true, result.has_name?
     assert_equal 'name', result.name
     assert_nil result.capture_num
     assert_equal [1], result.resolved_capture_nums
@@ -3094,7 +3094,7 @@ class ParserTest < Minitest::Test
     result = parse(%q((?<name>a)\k'name')).children[1]
     assert_equal :back_ref, result.type
     assert_equal :name, result.target_kind
-    assert_equal true, result.has_name
+    assert_equal true, result.has_name?
     assert_equal 'name', result.name
     assert_nil result.capture_num
 
@@ -3102,19 +3102,19 @@ class ParserTest < Minitest::Test
     result = parse('(?<name>a)\k<name+1>').children[1]
     assert_equal :back_ref, result.type
     assert_equal :name, result.target_kind
-    assert_equal true, result.has_name
+    assert_equal true, result.has_name?
     assert_equal 'name', result.name
     assert_nil result.capture_num
-    assert_equal true, result.has_depth
+    assert_equal true, result.has_depth?
     assert_equal 1, result.depth
 
     result = parse('(?<name>a)\k<name-1>').children[1]
     assert_equal :back_ref, result.type
     assert_equal :name, result.target_kind
-    assert_equal true, result.has_name
+    assert_equal true, result.has_name?
     assert_equal 'name', result.name
     assert_nil result.capture_num
-    assert_equal true, result.has_depth
+    assert_equal true, result.has_depth?
     assert_equal(-1, result.depth)
   end
 
@@ -3122,30 +3122,30 @@ class ParserTest < Minitest::Test
     # A sign is a depth only when it is followed only by digits up to the end.
     result = parse('(?<dec-octet>x)\k<dec-octet>').children[1]
     assert_equal 'dec-octet', result.name
-    assert_equal false, result.has_depth
+    assert_equal false, result.has_depth?
 
     result = parse('(?<a+b>x)\k<a+b>').children[1]
     assert_equal 'a+b', result.name
-    assert_equal false, result.has_depth
+    assert_equal false, result.has_depth?
 
     result = parse('(?<a->x)\k<a->').children[1]
     assert_equal 'a-', result.name
-    assert_equal false, result.has_depth
+    assert_equal false, result.has_depth?
 
     result = parse('(?<a-1>x)\k<a-1-2>').children[1]
     assert_equal 'a-1', result.name
-    assert_equal true, result.has_depth
+    assert_equal true, result.has_depth?
     assert_equal(-2, result.depth)
 
     # An escaped sign is a part of the name.
     result = parse('(?<a-1>x)\k<a\\-1>').children[1]
     assert_equal 'a-1', result.name
-    assert_equal false, result.has_depth
+    assert_equal false, result.has_depth?
 
     result = parse('(?<dec-octet>x)(?(<dec-octet>)y)')
     assert_equal :conditional, result.children[1].type
     assert_equal 'dec-octet', result.children[1].name
-    assert_equal false, result.children[1].has_depth
+    assert_equal false, result.children[1].has_depth?
   end
 
   def test_back_ref_relative
@@ -3162,7 +3162,7 @@ class ParserTest < Minitest::Test
 
     result = parse('(a)\k<-1+0>')
     assert_equal 1, result.children[1].capture_num
-    assert_equal true, result.children[1].has_depth
+    assert_equal true, result.children[1].has_depth?
     assert_equal 0, result.children[1].depth
   end
 
@@ -3308,20 +3308,20 @@ class ParserTest < Minitest::Test
     result = parse('(a)\g<1>').children[1]
     assert_equal :call, result.type
     assert_equal :capture_num, result.target_kind
-    assert_equal false, result.has_name
+    assert_equal false, result.has_name?
     assert_equal 1, result.capture_num
     assert_equal 1, result.resolved_capture_num
 
     result = parse('\g<0>')
     assert_equal :call, result.type
     assert_equal :root, result.target_kind
-    assert_equal false, result.has_name
+    assert_equal false, result.has_name?
     assert_nil result.capture_num
 
     result = parse('(?<name>a)\g<name>').children[1]
     assert_equal :call, result.type
     assert_equal :name, result.target_kind
-    assert_equal true, result.has_name
+    assert_equal true, result.has_name?
     assert_equal 'name', result.name
     assert_nil result.capture_num
     assert_equal 1, result.resolved_capture_num
@@ -3329,7 +3329,7 @@ class ParserTest < Minitest::Test
     result = parse(%q((?<name>a)\g'name')).children[1]
     assert_equal :call, result.type
     assert_equal :name, result.target_kind
-    assert_equal true, result.has_name
+    assert_equal true, result.has_name?
     assert_equal 'name', result.name
     assert_nil result.capture_num
 
@@ -3538,7 +3538,7 @@ class ParserTest < Minitest::Test
     child = result.child
     assert_equal :quantifier, child.type
     assert_equal 0, child.min
-    assert_equal false, child.has_max
+    assert_equal false, child.has_max?
     assert_nil child.max
     assert_equal :greedy, child.quantifier_type
 

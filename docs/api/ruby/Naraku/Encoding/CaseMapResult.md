@@ -19,20 +19,20 @@ The written bytes, as a String (ASCII-8BIT).
 
 A member, defined in `lib/naraku/encoding.rb`.
 
-### `#modified`
+### `#modified?`
 
 ```ruby
-modified
+modified?
 ```
 
 Whether some character of the read bytes was changed.
 
 A member, defined in `lib/naraku/encoding.rb`.
 
-### `#no_room`
+### `#no_room?`
 
 ```ruby
-no_room
+no_room?
 ```
 
 Whether the mapping of the first character did not fit in the output

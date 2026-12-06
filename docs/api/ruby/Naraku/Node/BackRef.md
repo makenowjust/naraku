@@ -51,30 +51,30 @@ without one).
 
 A member, defined in `lib/naraku/node.rb`.
 
-### `#has_depth`
+### `#has_depth?`
 
 ```ruby
-has_depth
+has_depth?
 ```
 
 Whether it has a recursion level (e.g., `\k<name+1>`).
 
 A member, defined in `lib/naraku/node.rb`.
 
-### `#has_name`
+### `#has_name?`
 
 ```ruby
-has_name
+has_name?
 ```
 
 Whether it names its group by a name (`target_kind` is `:name`).
 
 A member, defined in `lib/naraku/node.rb`.
 
-### `#ignore_case`
+### `#ignore_case?`
 
 ```ruby
-ignore_case
+ignore_case?
 ```
 
 Whether the case is ignored there (as under `i`).

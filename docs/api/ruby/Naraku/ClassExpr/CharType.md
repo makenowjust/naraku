@@ -8,6 +8,16 @@ A character type ([`NK_CLASS_EXPR_CHAR_TYPE`](../../../c/naraku/syntax.md#nk_cla
 
 ## Instance methods
 
+### `#ascii_only?`
+
+```ruby
+ascii_only?
+```
+
+Whether it is of ASCII only (as under `d` and `a`).
+
+A member, defined in `lib/naraku/node.rb`.
+
 ### `#char_type`
 
 ```ruby
@@ -19,20 +29,10 @@ The type ([`nk_char_type_t`](../../../c/naraku/syntax.md#nk_char_type_t)): `:wor
 
 A member, defined in `lib/naraku/node.rb`.
 
-### `#is_ascii_only`
+### `#positive?`
 
 ```ruby
-is_ascii_only
-```
-
-Whether it is of ASCII only (as under `d` and `a`).
-
-A member, defined in `lib/naraku/node.rb`.
-
-### `#is_positive`
-
-```ruby
-is_positive
+positive?
 ```
 
 Whether it is not negated (`\w`, not `\W`).
