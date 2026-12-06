@@ -45,12 +45,31 @@ module Naraku
         :pattern_length #: usize
       )
 
-      # The program lowered of the IR (`lower`), of which the program is made.
+      # The program lowered of the IR (`lower`): the parts of which the
+      # program is made, and nothing else of the stage (the IR, the Lowering
+      # and the passes are not in it).
       Lowered = Struct.new(
-        # The Lowering, with the instructions of the program, and the IR with
-        # the strings and the sets that the lowering, the prefilter and the
-        # automata add to it.
-        :lowering, #: Lowering
+        # The instructions of the program (`Lowering#insns`).
+        :insns, #: Array[Lowering::insn]
+        # The tables of the IR that the program has, with the strings and the
+        # sets that the lowering, the prefilter and the automata add to them:
+        # the strings (`IR#strs`), the strings of the codes after the case
+        # folding (`IR#fold_strs`), the case foldings (`IR#folds`), the sets
+        # (`IR#sets`), the lists of the numbers of groups (`IR#group_lists`)
+        # and the repetitions (`IR#repeats`).
+        :strs, #: Array[String]
+        :fold_strs, #: Array[Array[u32]]
+        :folds, #: Array[IR::fold]
+        :sets, #: Array[Array[code_range]]
+        :group_lists, #: Array[Array[u32]]
+        :repeats, #: Array[IR::repetition]
+        # The numbers of the atomic groups, of the lookarounds, of the
+        # shortest matches of the absence operators and of the groups of the
+        # IR (`IR#num_atomics`, ...).
+        :num_atomics, #: usize
+        :num_looks, #: usize
+        :num_shortest_matches, #: usize
+        :num_captures, #: u32
         # The memo locations of the program (`Lowering#memoization`).
         :memo, #: Lowering::memoization
         # Whether a memo location is in a lookbehind, where the matching may
@@ -130,7 +149,9 @@ module Naraku
         nfa = automaton.to_a
         absences = nil #: Automaton::absences?
         absences = automaton.absences if ir.num_shortest_matches.positive?
-        Lowered.new(lowering, memo, memo_backward, prefilter, nfa, automaton.too_large?, absences)
+        Lowered.new(lowering.insns, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats, ir.num_atomics,
+                    ir.num_looks, ir.num_shortest_matches, ir.num_captures, memo, memo_backward, prefilter, nfa,
+                    automaton.too_large?, absences)
       end
 
       # Raises an error of the pattern for an execution setting written at

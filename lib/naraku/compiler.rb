@@ -134,11 +134,10 @@ module Naraku
     # the program by `ink_program_of`: the instructions, the parts of the IR,
     # the memo locations, the prefilter, and the NFA.
     def program_args(lowered)
-      ir = lowered.lowering.ir
-      insns = lowered.lowering.insns.flat_map { |op, a, b, c| [OPCODES.fetch(op), a, b, c] }
-      [insns, ir.strs, ir.fold_strs, ir.folds, ir.sets.map(&:flatten), ir.group_lists, ir.repeats.flatten,
-       ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, memo_args(lowered), lowered.prefilter,
-       lowered.nfa && nfa_args(lowered.nfa)]
+      insns = lowered.insns.flat_map { |op, a, b, c| [OPCODES.fetch(op), a, b, c] }
+      [insns, lowered.strs, lowered.fold_strs, lowered.folds, lowered.sets.map(&:flatten), lowered.group_lists,
+       lowered.repeats.flatten, lowered.num_atomics, lowered.num_looks, lowered.num_shortest_matches,
+       lowered.num_captures, memo_args(lowered), lowered.prefilter, lowered.nfa && nfa_args(lowered.nfa)]
     end
 
     # The memo locations of the program lowered `lowered` as

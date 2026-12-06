@@ -73,81 +73,81 @@ static ink_alphabet_t alphabet_of(ink_alphabet_classes_optional_t classes) {
   };
 }
 
-// The instructions, and the parts of the IR: the strings, the codes of the
+// The instructions, and the tables of the IR: the strings, the codes of the
 // strings after the case folding, the case foldings, the sets, the lists of
 // groups and the repetitions.
-static nk_error_t parts_of(ink_compiler_t* compiler, const ink_lowering_t* lowering, ink_program_desc_t* desc) {
-  const ink_ir_t* ir = lowering->ir;
+static nk_error_t parts_of(ink_compiler_t* compiler, const ink_pipeline_lowered_t* lowered, ink_program_desc_t* desc) {
   void* items;
-  nk_error_t err = alloc_items(compiler, lowering->insns->len, sizeof(ink_insn_t), &items);
+  nk_error_t err = alloc_items(compiler, lowered->insns->len, sizeof(ink_insn_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_insn_t* insns = (ink_insn_t*)items;
-  for (size_t i = 0; i < lowering->insns->len; i++) {
-    const ink_lowering_insn_t* insn = &lowering->insns->items[i];
+  for (size_t i = 0; i < lowered->insns->len; i++) {
+    const ink_lowering_insn_t* insn = &lowered->insns->items[i];
     insns[i] = (ink_insn_t){.op = (uint32_t)insn->op, .args = {insn->a, insn->b, insn->c}};
   }
   desc->insns = insns;
-  desc->num_insns = lowering->insns->len;
+  desc->num_insns = lowered->insns->len;
 
-  err = alloc_items(compiler, ir->strs->len, sizeof(ink_bytes_t), &items);
+  err = alloc_items(compiler, lowered->strs->len, sizeof(ink_bytes_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_bytes_t* strs = (ink_bytes_t*)items;
-  for (size_t i = 0; i < ir->strs->len; i++) {
-    strs[i] = (ink_bytes_t){.bytes = ir->strs->items[i]->items, .len = ir->strs->items[i]->len};
+  for (size_t i = 0; i < lowered->strs->len; i++) {
+    strs[i] = (ink_bytes_t){.bytes = lowered->strs->items[i]->items, .len = lowered->strs->items[i]->len};
   }
   desc->strs = strs;
-  desc->num_strs = ir->strs->len;
+  desc->num_strs = lowered->strs->len;
 
-  err = alloc_items(compiler, ir->fold_strs->len, sizeof(ink_codes_t), &items);
+  err = alloc_items(compiler, lowered->fold_strs->len, sizeof(ink_codes_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_codes_t* fold_strs = (ink_codes_t*)items;
-  for (size_t i = 0; i < ir->fold_strs->len; i++) {
-    fold_strs[i] = (ink_codes_t){.codes = ir->fold_strs->items[i]->items, .len = ir->fold_strs->items[i]->len};
+  for (size_t i = 0; i < lowered->fold_strs->len; i++) {
+    fold_strs[i] =
+      (ink_codes_t){.codes = lowered->fold_strs->items[i]->items, .len = lowered->fold_strs->items[i]->len};
   }
   desc->fold_strs = fold_strs;
-  desc->num_fold_strs = ir->fold_strs->len;
+  desc->num_fold_strs = lowered->fold_strs->len;
 
-  err = alloc_items(compiler, ir->folds->len, sizeof(ink_fold_t), &items);
+  err = alloc_items(compiler, lowered->folds->len, sizeof(ink_fold_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_fold_t* folds = (ink_fold_t*)items;
-  for (size_t i = 0; i < ir->folds->len; i++) {
-    const ink_ir_fold_t* fold = &ir->folds->items[i];
+  for (size_t i = 0; i < lowered->folds->len; i++) {
+    const ink_ir_fold_t* fold = &lowered->folds->items[i];
     folds[i].mode = (nk_charset_mode_t)fold->charset_mode;
     folds[i].case_fold.mode = (nk_case_fold_mode_t)fold->mode;
     folds[i].case_fold.locale = (nk_case_fold_locale_t)fold->locale;
   }
   desc->folds = folds;
-  desc->num_folds = ir->folds->len;
+  desc->num_folds = lowered->folds->len;
 
   // The ranges of the sets, the first and the last code of each in a row.
   size_t num_codes = 0;
-  for (size_t i = 0; i < ir->sets->len; i++) {
-    if (ir->sets->items[i]->len > (SIZE_MAX - num_codes) / 2) {
+  for (size_t i = 0; i < lowered->sets->len; i++) {
+    if (lowered->sets->items[i]->len > (SIZE_MAX - num_codes) / 2) {
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
-    num_codes += 2 * ir->sets->items[i]->len;
+    num_codes += 2 * lowered->sets->items[i]->len;
   }
   err = alloc_items(compiler, num_codes, sizeof(uint32_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
   uint32_t* codes = (uint32_t*)items;
-  err = alloc_items(compiler, ir->sets->len, sizeof(ink_code_set_t), &items);
+  err = alloc_items(compiler, lowered->sets->len, sizeof(ink_code_set_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_code_set_t* sets = (ink_code_set_t*)items;
   size_t k = 0;
-  for (size_t i = 0; i < ir->sets->len; i++) {
-    const ink_code_range_array_t* ranges = ir->sets->items[i];
+  for (size_t i = 0; i < lowered->sets->len; i++) {
+    const ink_code_range_array_t* ranges = lowered->sets->items[i];
     sets[i] = (ink_code_set_t){.num_ranges = ranges->len, .ranges = ranges->len == 0 ? NULL : &codes[k]};
     for (size_t j = 0; j < ranges->len; j++) {
       codes[k++] = ranges->items[j].first;
@@ -155,36 +155,37 @@ static nk_error_t parts_of(ink_compiler_t* compiler, const ink_lowering_t* lower
     }
   }
   desc->sets = sets;
-  desc->num_sets = ir->sets->len;
+  desc->num_sets = lowered->sets->len;
 
-  err = alloc_items(compiler, ir->group_lists->len, sizeof(ink_groups_t), &items);
+  err = alloc_items(compiler, lowered->group_lists->len, sizeof(ink_groups_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_groups_t* group_lists = (ink_groups_t*)items;
-  for (size_t i = 0; i < ir->group_lists->len; i++) {
-    group_lists[i] = (ink_groups_t){.nums = ir->group_lists->items[i]->items, .len = ir->group_lists->items[i]->len};
+  for (size_t i = 0; i < lowered->group_lists->len; i++) {
+    group_lists[i] =
+      (ink_groups_t){.nums = lowered->group_lists->items[i]->items, .len = lowered->group_lists->items[i]->len};
   }
   desc->group_lists = group_lists;
-  desc->num_group_lists = ir->group_lists->len;
+  desc->num_group_lists = lowered->group_lists->len;
 
   // A repetition with no upper bound has the most of `uint64_t`, as
   // `INK_REPEAT_INFINITE`.
-  err = alloc_items(compiler, ir->repeats->len, sizeof(ink_repeat_t), &items);
+  err = alloc_items(compiler, lowered->repeats->len, sizeof(ink_repeat_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_repeat_t* repeats = (ink_repeat_t*)items;
-  for (size_t i = 0; i < ir->repeats->len; i++) {
-    const ink_ir_repetition_t* repeat = &ir->repeats->items[i];
+  for (size_t i = 0; i < lowered->repeats->len; i++) {
+    const ink_ir_repetition_t* repeat = &lowered->repeats->items[i];
     repeats[i] = (ink_repeat_t){.max = repeat->max, .min = repeat->min, .checks_empty = repeat->checks_empty};
   }
   desc->repeats = repeats;
-  desc->num_repeats = ir->repeats->len;
-  desc->num_atomics = ir->num_atomics;
-  desc->num_looks = ir->num_looks;
-  desc->num_shortest_matches = ir->num_shortest_matches;
-  desc->num_captures = ir->num_captures;
+  desc->num_repeats = lowered->repeats->len;
+  desc->num_atomics = lowered->num_atomics;
+  desc->num_looks = lowered->num_looks;
+  desc->num_shortest_matches = lowered->num_shortest_matches;
+  desc->num_captures = lowered->num_captures;
   return NK_SUCCESS;
 }
 
@@ -287,9 +288,9 @@ automata_of(ink_compiler_t* compiler, const ink_pipeline_lowered_t* lowered, ink
 }
 
 // The description of the program lowered by the flow (`Pipeline.compile`,
-// `Pipeline::Lowered`): the prefilter, the instructions and the parts of the
+// `Pipeline::Lowered`): the prefilter, the instructions and the tables of the
 // IR (with the strings and the sets that the lowering, the prefilter and the
-// automata add to it), the memo locations and the automata.
+// automata add to them), the memo locations and the automata.
 static nk_error_t desc_of(ink_compiler_t* compiler, ink_pipeline_lowered_t lowered, ink_program_desc_t* out_desc) {
   ink_program_desc_t desc = {
     .prefilter = {
@@ -305,7 +306,7 @@ static nk_error_t desc_of(ink_compiler_t* compiler, ink_pipeline_lowered_t lower
       .max_to_end = lowered.prefilter.max_to_end,
     },
   };
-  nk_error_t err = parts_of(compiler, lowered.lowering, &desc);
+  nk_error_t err = parts_of(compiler, &lowered, &desc);
   if (err != NK_SUCCESS) {
     return err;
   }
