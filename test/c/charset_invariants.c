@@ -496,19 +496,19 @@ static void test_props(const void* arg) {
 // ============================================================================
 
 static const nk_case_fold_t CASE_FOLDS[] = {
-  {NK_CASE_FOLD_MODE_SIMPLE, NK_CASE_FOLD_LOCALE_NONE},
-  {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_NONE},
-  {NK_CASE_FOLD_MODE_SIMPLE, NK_CASE_FOLD_LOCALE_ASCII},
-  {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_ASCII},
-  {NK_CASE_FOLD_MODE_SIMPLE, NK_CASE_FOLD_LOCALE_TURKIC},
-  {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_TURKIC},
-  {NK_CASE_FOLD_MODE_SIMPLE, NK_CASE_FOLD_LOCALE_LITHUANIAN},
-  {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_LITHUANIAN},
+  {NK_CASE_FOLD_SIMPLE, NK_CASE_FOLD_LOCALE_NONE},
+  {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_NONE},
+  {NK_CASE_FOLD_SIMPLE, NK_CASE_FOLD_LOCALE_ASCII},
+  {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_ASCII},
+  {NK_CASE_FOLD_SIMPLE, NK_CASE_FOLD_LOCALE_TURKIC},
+  {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_TURKIC},
+  {NK_CASE_FOLD_SIMPLE, NK_CASE_FOLD_LOCALE_LITHUANIAN},
+  {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_LITHUANIAN},
 };
 
 // A number for a case folding in the messages: the mode, plus twice the locale.
 static unsigned case_fold_id(nk_case_fold_t case_fold) {
-  return (unsigned)case_fold.mode + 2 * (unsigned)case_fold.locale;
+  return (unsigned)case_fold.kind + 2 * (unsigned)case_fold.locale;
 }
 
 static uint32_t ascii_lower(uint32_t c) {
@@ -922,9 +922,9 @@ static void test_fold(const void* arg) {
 
   // Invalid case foldings: a mode or a locale out of its enumeration.
   const nk_case_fold_t invalid[] = {
-    {(nk_case_fold_mode_t)2, NK_CASE_FOLD_LOCALE_NONE},
-    {NK_CASE_FOLD_MODE_SIMPLE, (nk_case_fold_locale_t)4},
-    {(nk_case_fold_mode_t)0x100, (nk_case_fold_locale_t)0x100},
+    {(nk_case_fold_kind_t)2, NK_CASE_FOLD_LOCALE_NONE},
+    {NK_CASE_FOLD_SIMPLE, (nk_case_fold_locale_t)4},
+    {(nk_case_fold_kind_t)0x100, (nk_case_fold_locale_t)0x100},
   };
   for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
     nk_case_fold_t case_fold = invalid[i];
@@ -1325,7 +1325,7 @@ static size_t expanded_fold(const ink_charset_t* cs, nk_case_fold_t case_fold, u
   }
   // A full folding out of the charset falls back to the simple one.
   nk_case_fold_t tries[2] = {case_fold, case_fold};
-  tries[1].mode = NK_CASE_FOLD_MODE_SIMPLE;
+  tries[1].kind = NK_CASE_FOLD_SIMPLE;
   for (size_t t = 0; t < 2; t++) {
     uint32_t folded[NK_MAX_FOLD_LEN];
     size_t n = unicode_fold_without_locale(tries[t], u, folded);
@@ -1415,7 +1415,7 @@ static bool check_expanded_unfold(
     exact ? "_exact" : "",
     codes[0],
     len,
-    case_fold.mode,
+    case_fold.kind,
     case_fold.locale,
     n,
     count
@@ -1426,11 +1426,11 @@ static void test_unicode_form(const void* arg) {
   const charset_unit_t* unit = arg;
   const ink_charset_t* cs = charset_of(unit->encoding, unit->mode);
   static const nk_case_fold_t case_folds[] = {
-    {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_NONE},
-    {NK_CASE_FOLD_MODE_SIMPLE, NK_CASE_FOLD_LOCALE_NONE},
-    {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_TURKIC},
-    {NK_CASE_FOLD_MODE_SIMPLE, NK_CASE_FOLD_LOCALE_TURKIC},
-    {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_LITHUANIAN},
+    {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_NONE},
+    {NK_CASE_FOLD_SIMPLE, NK_CASE_FOLD_LOCALE_NONE},
+    {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_TURKIC},
+    {NK_CASE_FOLD_SIMPLE, NK_CASE_FOLD_LOCALE_TURKIC},
+    {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_LITHUANIAN},
   };
   for (size_t f = 0; f < sizeof(case_folds) / sizeof(case_folds[0]); f++) {
     nk_case_fold_t case_fold = case_folds[f];
@@ -1446,7 +1446,7 @@ static void test_unicode_form(const void* arg) {
         "%s: fold of 0x%X (mode %d, locale %d)",
         unit->name,
         code,
-        case_fold.mode,
+        case_fold.kind,
         case_fold.locale
       );
       if (len != 1 || expected[0] != code) {
@@ -1462,7 +1462,7 @@ static void test_unicode_form(const void* arg) {
     }
 
     // The unfolding of every code (also of a code that is not folded, e.g. ß
-    // in the full mode: the codes that fold to it, not to "ss") and of every
+    // with the full case folding: the codes that fold to it, not to "ss") and of every
     // folding of several codes.
     qsort(folds.entries, folds.count, sizeof(expanded_fold_t), compare_expanded_folds);
     for (uint32_t code = 0; code <= 0x10FFFF && ok; code++) {

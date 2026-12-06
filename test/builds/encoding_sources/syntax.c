@@ -16,7 +16,7 @@ int main(void) {
   static const char pattern[] = "(?<word>\\p{Greek}+|[a-z]+)\\k<word>";
   const uint8_t* p = (const uint8_t*)pattern;
   nk_parser_t parser;
-  nk_error_t err = nk_parser_init(&nk_encoding_utf_8, p, p + strlen(pattern), nk_parser_options_default(), &parser);
+  nk_error_t err = nk_parser_init(p, p + strlen(pattern), &nk_encoding_utf_8, nk_parser_options_default(), &parser);
   if (err == NK_SUCCESS) {
     nk_node_t* node;
     err = nk_parser_parse(&parser, &node);

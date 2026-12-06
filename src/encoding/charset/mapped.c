@@ -682,7 +682,7 @@ ink_charset_unicode_form_fold(const ink_charset_t* cs, nk_case_fold_t case_fold,
 }
 
 // Whether the item `item` of the codes `codes` is a folding of its code (the
-// Unicode charset lists also, in the full mode, a code whose simple folding is
+// Unicode charset lists also, with the full case folding, a code whose simple folding is
 // the key but whose full folding is another one, e.g. U+1E9E for U+00DF).
 static bool unicode_form_item_folds(nk_case_fold_t case_fold, const nk_unfold_item_t* item, const uint32_t* codes) {
   uint32_t folded[NK_MAX_FOLD_LEN];

@@ -8,7 +8,7 @@ The C API of Naraku as it is, function by function: `Naraku::C.NAME` is
 the function `nk_NAME` of the public headers ([`include/naraku.h`](../../c/naraku.md),
 [`include/naraku_prism.h`](../../c/naraku_prism.md)), and the constant `Naraku::C::NAME` is the
 constant or the enumerator `NK_NAME`. It is not the API for the users of
-the extension, who use [`Naraku::Encoding`](Encoding.md), [`Naraku::Parser`](Parser.md) and the
+the extension, who use `Naraku.parse`, [`Naraku::Encoding`](Encoding.md) and the
 others: these are written in Ruby by the functions of this module. Not
 every function of the C API has its function here yet.
 
@@ -21,15 +21,16 @@ plain values, and returns what the function in C returns:
   encoding is ignored.
 - A struct is a Hash by the names of its fields, with all of them, and an
   array (a pointer and a length) is an Array.
-- Data of C that lives over the calls is an object that holds it: an
-  [`nk_encoding_t`](../../c/naraku/encoding.md#nk_encoding_t) is a [`Naraku::Encoding`](Encoding.md), an [`nk_parser_t`](../../c/naraku/syntax.md#nk_parser_t) a
-  [`Naraku::Parser`](Parser.md), an [`nk_head_cache_t`](../../c/naraku/scheme.md#nk_head_cache_t) a
-  [`Naraku::Encoding::HeadCache`](Encoding/HeadCache.md), an [`nk_prop_cache_t`](../../c/naraku/encoding.md#nk_prop_cache_t) a
-  [`Naraku::C::PropCache`](C/PropCache.md), an [`nk_node_t`](../../c/naraku/syntax.md#nk_node_t) in the arena of its parser a
-  [`Naraku::C::Node`](C/Node.md), and an [`nk_prism_encoding_t`](../../c/naraku_prism.md#nk_prism_encoding_t) a
-  [`Naraku::C::PrismEncoding`](C/PrismEncoding.md). The function named as the type of the data
-  (`encoding_t`, `head_cache_t`, `parser_t`, `node_t`) reads its fields,
-  as a Hash.
+- Data of C that lives over the calls is an object of a class of this
+  module that holds it: an [`nk_encoding_t`](../../c/naraku/encoding.md#nk_encoding_t) is a [`Naraku::C::Encoding`](C/Encoding.md),
+  an [`nk_parser_t`](../../c/naraku/syntax.md#nk_parser_t) a [`Naraku::C::Parser`](C/Parser.md), an [`nk_head_cache_t`](../../c/naraku/scheme.md#nk_head_cache_t) a
+  [`Naraku::C::HeadCache`](C/HeadCache.md), an [`nk_prop_cache_t`](../../c/naraku/encoding.md#nk_prop_cache_t) a [`Naraku::C::PropCache`](C/PropCache.md),
+  an [`nk_node_t`](../../c/naraku/syntax.md#nk_node_t) in the arena of its parser a [`Naraku::C::Node`](C/Node.md), and an
+  [`nk_prism_encoding_t`](../../c/naraku_prism.md#nk_prism_encoding_t) a [`Naraku::C::PrismEncoding`](C/PrismEncoding.md). The functions take
+  and return the objects of these classes only (not the ones of the API,
+  as a [`Naraku::Encoding`](Encoding.md)), and the function named as the type of the
+  data (`encoding_t`, `head_cache_t`, `parser_t`, `node_t`) reads its
+  fields, as a Hash.
 - A buffer for an output is not an argument (only its capacity is, where
   the function in C takes it): the function returns what is written to
   it, as a String or an Array. A function with output parameters returns
@@ -47,7 +48,10 @@ the data that a cache is used with), and raise `ArgumentError` or
 
 ## Modules and classes
 
+- [`Naraku::C::Encoding`](C/Encoding.md)
+- [`Naraku::C::HeadCache`](C/HeadCache.md)
 - [`Naraku::C::Node`](C/Node.md)
+- [`Naraku::C::Parser`](C/Parser.md)
 - [`Naraku::C::PrismEncoding`](C/PrismEncoding.md)
 - [`Naraku::C::PropCache`](C/PropCache.md)
 
@@ -341,6 +345,20 @@ How a call names its group ([`nk_call_target_kind_t`](../../c/naraku/syntax.md#n
 
 Defined in `ext/naraku/syntax.c` (`DEFINE_CONSTANT`).
 
+### `CASE_FOLD_*` (2 constants)
+
+```c
+DEFINE_CONSTANT(NK_CASE_FOLD_FULL);
+DEFINE_CONSTANT(NK_CASE_FOLD_SIMPLE);
+```
+
+The kinds of case folding ([`nk_case_fold_kind_t`](../../c/naraku/encoding.md#nk_case_fold_kind_t)), the `kind` of an [`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t).
+
+`CASE_FOLD_FULL`,
+`CASE_FOLD_SIMPLE`
+
+Defined in `ext/naraku/encoding.c` (`DEFINE_CONSTANT`).
+
 ### `CASE_FOLD_LOCALE_*` (4 constants)
 
 ```c
@@ -356,20 +374,6 @@ The locales of case folding ([`nk_case_fold_locale_t`](../../c/naraku/encoding.m
 `CASE_FOLD_LOCALE_LITHUANIAN`,
 `CASE_FOLD_LOCALE_NONE`,
 `CASE_FOLD_LOCALE_TURKIC`
-
-Defined in `ext/naraku/encoding.c` (`DEFINE_CONSTANT`).
-
-### `CASE_FOLD_MODE_*` (2 constants)
-
-```c
-DEFINE_CONSTANT(NK_CASE_FOLD_MODE_FULL);
-DEFINE_CONSTANT(NK_CASE_FOLD_MODE_SIMPLE);
-```
-
-The modes of case folding ([`nk_case_fold_mode_t`](../../c/naraku/encoding.md#nk_case_fold_mode_t)), the `mode` of an [`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t).
-
-`CASE_FOLD_MODE_FULL`,
-`CASE_FOLD_MODE_SIMPLE`
 
 Defined in `ext/naraku/encoding.c` (`DEFINE_CONSTANT`).
 
@@ -998,8 +1002,8 @@ case_fold_valid(case_fold) -> true or false
 ```
 
 [`nk_case_fold_valid`](../../c/naraku/encoding.md#nk_case_fold_valid): whether `case_fold` (an [`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t),
-`{mode:, locale:}`) is valid, that is, its mode is a `CASE_FOLD_MODE_*` and
-its locale a `CASE_FOLD_LOCALE_*`.
+`{kind:, locale:}`) is valid, that is, its kind is `CASE_FOLD_FULL` or
+`CASE_FOLD_SIMPLE`, and its locale a `CASE_FOLD_LOCALE_*`.
 
 Defined in `ext/naraku/encoding.c` (`c_case_fold_valid`). Calls [`nk_case_fold_valid`](../../c/naraku/encoding.md#nk_case_fold_valid).
 
@@ -1077,7 +1081,7 @@ encoding_fold(enc, m, case_fold, code) -> codes
 ```
 
 [`nk_encoding_fold`](../../c/naraku/encoding.md#nk_encoding_fold): the case folding of `code` by `case_fold` (an
-[`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t), `{mode:, locale:}`) in the charset of the mode `m` of
+[`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t), `{kind:, locale:}`) in the charset of the mode `m` of
 `enc`: the codes written to `out_codes`, as many as the function returns
 (none for an invalid `case_fold`).
 
@@ -1285,7 +1289,7 @@ Defined in `ext/naraku/encoding.c` (`c_encoding_string_prop_strings_cached`). Ca
 encoding_t(enc) -> {scheme:}
 ```
 
-The fields of the [`nk_encoding_t`](../../c/naraku/encoding.md#nk_encoding_t) of `enc` (a [`Naraku::Encoding`](Encoding.md)), without
+The fields of the [`nk_encoding_t`](../../c/naraku/encoding.md#nk_encoding_t) of `enc` (a [`Naraku::C::Encoding`](C/Encoding.md)), without
 its charsets (which are opaque): its scheme, a `SCHEME_*`.
 
 Defined in `ext/naraku/encoding.c` (`c_encoding_t`).
@@ -1343,7 +1347,7 @@ head_cache_init(cache, bits_cap) -> nil
 ```
 
 [`nk_head_cache_init`](../../c/naraku/scheme.md#nk_head_cache_init): initializes `cache` (a
-[`Naraku::Encoding::HeadCache`](Encoding/HeadCache.md), as `allocate` makes it) with a storage of
+[`Naraku::C::HeadCache`](C/HeadCache.md), as `allocate` makes it) with a storage of
 `bits_cap` words. The cache owns the storage, so `bits` is not an argument.
 A cache that is initialized again is a new cache.
 
@@ -1356,7 +1360,7 @@ head_cache_t(cache) -> {bits_cap:, filled_to:}
 ```
 
 The fields of the [`nk_head_cache_t`](../../c/naraku/scheme.md#nk_head_cache_t) of `cache` (a
-[`Naraku::Encoding::HeadCache`](Encoding/HeadCache.md)), without its storage (`bits`).
+[`Naraku::C::HeadCache`](C/HeadCache.md)), without its storage (`bits`).
 
 Defined in `ext/naraku/scheme.c` (`c_head_cache_t`).
 
@@ -1372,7 +1376,7 @@ The tree of `node` (a [`Naraku::C::Node`](C/Node.md), whose parser is not freed)
 its type, with these differences from the fields of the structs.
 
 - The fields of an [`nk_char_settings_t`](../../c/naraku/syntax.md#nk_char_settings_t) are the keys of the node itself
-  (`is_ignore_case`; `case_fold`, an [`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t); `charset_mode`, a
+  (`ignore_case`; `case_fold`, an [`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t); `charset_mode`, a
   `CHARSET_*`).
 - A pattern buffer is a String: `buf`, and `name` for a `name_buf`
   (`nil` when the node has no name).
@@ -1426,10 +1430,10 @@ Defined in `ext/naraku/syntax.c` (`c_parser_free`). Calls [`nk_parser_free`](../
 ### `.parser_init`
 
 ```ruby
-parser_init(enc, pattern_bytes, options, parser) -> err
+parser_init(pattern_bytes, enc, options, parser) -> err
 ```
 
-[`nk_parser_init`](../../c/naraku/syntax.md#nk_parser_init): initializes `parser` (`out_parser`: a [`Naraku::Parser`](Parser.md),
+[`nk_parser_init`](../../c/naraku/syntax.md#nk_parser_init): initializes `parser` (`out_parser`: a [`Naraku::C::Parser`](C/Parser.md),
 as `allocate` makes it) with the pattern `pattern_bytes` in the encoding
 `enc` and `options` (an [`nk_parser_options_t`](../../c/naraku/syntax.md#nk_parser_options_t), with `case_fold` as an
 [`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t) and `limits` as an [`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t)), and returns the
@@ -1470,13 +1474,13 @@ Defined in `ext/naraku/syntax.c` (`c_parser_postprocess`). Calls [`nk_parser_pos
 parser_t(parser) -> hash
 ```
 
-The fields of the [`nk_parser_t`](../../c/naraku/syntax.md#nk_parser_t) of `parser` (a [`Naraku::Parser`](Parser.md)), by their
+The fields of the [`nk_parser_t`](../../c/naraku/syntax.md#nk_parser_t) of `parser` (a [`Naraku::C::Parser`](C/Parser.md)), by their
 names, without the states of parsing:
 
 - `scheme`, `ascii_compatible`;
 - `pattern_bytes_begin`: the pattern (`pattern_bytes_begin` to
   `pattern_bytes_end`), a String;
-- the options and the switches (`is_extended_mode`, `is_ignore_case`,
+- the options and the switches (`extended_mode`, `ignore_case`,
   `dot_allows_newline`, `char_type_is_ascii_only`,
   `posix_char_class_is_ascii_only`, `class_sets`, `string_escapes`,
   `unicode_consistent`, `strict_escapes`, `grapheme_cluster_boundaries`,
@@ -1509,7 +1513,7 @@ Defined in `ext/naraku/syntax.c` (`c_parser_warnings`). Calls [`nk_parser_warnin
 ### `.prism_parse_regexp`
 
 ```ruby
-prism_parse_regexp(enc, pattern_bytes, options, callbacks) -> {error:, error_offset:, error_length:,
+prism_parse_regexp(pattern_bytes, enc, options, callbacks) -> {error:, error_offset:, error_length:,
 ```
 
 num_capture_groups:, has_named_captures:}
@@ -1607,7 +1611,7 @@ scheme_char_head_cached(s, bytes, pos, cache) -> integer
 ```
 
 [`nk_scheme_char_head_cached`](../../c/naraku/scheme.md#nk_scheme_char_head_cached): `scheme_char_head` with the cache `cache` (a
-[`Naraku::Encoding::HeadCache`](Encoding/HeadCache.md) that `head_cache_init` initialized). A cache
+[`Naraku::C::HeadCache`](C/HeadCache.md) that `head_cache_init` initialized). A cache
 is valid only for the scheme and the bytes that it was first used with:
 `ArgumentError` with another scheme or other bytes.
 

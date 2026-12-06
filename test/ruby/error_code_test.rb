@@ -6,26 +6,30 @@ class ErrorCodeTest < Minitest::Test
   def codes = Naraku::ErrorCode.constants.to_h { [it, Naraku::ErrorCode.const_get(it)] }
 
   def test_code_of_parse_error
-    error = assert_raises(Naraku::ParseError) { Naraku::Parser.new(Naraku::Encoding::UTF_8, '(?<=a\K)').parse }
-    assert_equal Naraku::ErrorCode::KEEP_IN_LOOKAROUND, error.error_code
+    error = assert_raises(Naraku::ParseError) { Naraku.parse('(?<=a\K)', Naraku::Encoding::UTF_8) }
+    assert_equal Naraku::ErrorCode::KEEP_IN_LOOKAROUND, error.code
+    assert_equal :pattern, error.category
   end
 
   def test_code_of_error_of_input
-    assert_equal 'invalid byte sequence', Naraku.error_message(Naraku::ErrorCode::INVALID_BYTE_SEQUENCE)
-    assert_equal 'invalid normalization form', Naraku.error_message(Naraku::ErrorCode::INVALID_NORMALIZATION_FORM)
+    assert_equal 'invalid byte sequence', Naraku::Error.from_code(Naraku::ErrorCode::INVALID_BYTE_SEQUENCE).message
+    assert_equal 'invalid normalization form', Naraku::Error.from_code(Naraku::ErrorCode::INVALID_NORMALIZATION_FORM).message
   end
 
   # An error that a function of the C API returns keeps its code, as the C
   # caller gets it.
   def test_code_of_error_of_function
     error = assert_raises(Naraku::Error) { Naraku::Encoding.prop_name_lookup('Foo') }
-    assert_equal Naraku::ErrorCode::INVALID_CHAR_PROP_NAME, error.error_code
-    assert_equal :input, Naraku.error_category(error.error_code)
-    assert_equal Naraku.error_message(error.error_code), error.message
+    assert_equal Naraku::ErrorCode::INVALID_CHAR_PROP_NAME, error.code
+    assert_equal :input, error.category
+    assert_equal Naraku::C.error_message(error.code), error.message
   end
 
   def test_error_raised_without_code
-    assert_nil Naraku::Error.new('an error').error_code
+    error = Naraku::Error.new('an error')
+    assert_nil error.code
+    assert_nil error.category
+    assert_equal 'an error', error.message
   end
 
   # The names are of all the errors, each with its own code and message.
@@ -33,38 +37,50 @@ class ErrorCodeTest < Minitest::Test
     assert_equal codes.values.uniq, codes.values
     codes.each do |name, code|
       assert_operator code, :>, 0, name
-      refute_equal 'BUG: unknown error', Naraku.error_message(code), name
+      error = Naraku::Error.from_code(code)
+      assert_equal code, error.code, name
+      refute_equal 'BUG: unknown error', error.message, name
     end
   end
 
   def warning_codes = Naraku::WarningCode.constants.to_h { [it, Naraku::WarningCode.const_get(it)] }
 
   def test_code_of_parser_warning
-    parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, '\\i]')
-    parser.parse
-    warnings = parser.warnings.map { it[:warning] }
+    warnings = Naraku.parse('\\i]', Naraku::Encoding::UTF_8).warnings
     assert_equal [Naraku::WarningCode::UNKNOWN_ESCAPE, Naraku::WarningCode::LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS],
-                 warnings
+                 warnings.map(&:code)
+    assert_equal ['unknown escape sequence', 'literal `]` outside character class'], warnings.map(&:message)
+    assert_equal([[0, 2], [2, 1]], warnings.map { [it.offset, it.length] })
+  end
+
+  # A warning is a value, not an exception.
+  def test_warning_is_a_value
+    warning = Naraku::Warning.new(code: Naraku::WarningCode::UNKNOWN_ESCAPE, offset: 0, length: 2)
+    assert_equal warning, Naraku.parse('\\i', Naraku::Encoding::UTF_8).warnings.first
+    refute_kind_of Exception, warning
+    assert_raises(ArgumentError) { Naraku::Warning.new(code: 0, offset: 0) }
   end
 
   # The names are of all the warnings (numbered from 0), each with its own
   # code and message.
   def test_codes_are_of_warnings
     assert_equal (0...warning_codes.size).to_a, warning_codes.values.sort
+    message = ->(code) { Naraku::Warning.new(code:, offset: 0, length: 0).message }
     warning_codes.each do |name, code|
-      refute_equal 'BUG: unknown warning', Naraku.warning_message(code), name
+      refute_equal 'BUG: unknown warning', message.call(code), name
     end
-    assert_equal 'BUG: unknown warning', Naraku.warning_message(warning_codes.size)
+    assert_equal 'BUG: unknown warning', message.call(warning_codes.size)
   end
 
   def test_category_of_codes
-    assert_equal :success, Naraku.error_category(0)
-    assert_equal :resource, Naraku.error_category(Naraku::ErrorCode::MEMORY_ALLOCATION_FAILED)
-    assert_equal :internal, Naraku.error_category(Naraku::ErrorCode::PARSER_BUG)
-    assert_equal :api_misuse, Naraku.error_category(Naraku::ErrorCode::INVALID_CASE_FOLD)
-    assert_equal :pattern, Naraku.error_category(Naraku::ErrorCode::KEEP_IN_LOOKAROUND)
-    assert_equal :limit, Naraku.error_category(Naraku::ErrorCode::MATCH_TIMEOUT)
-    assert_equal :input, Naraku.error_category(Naraku::ErrorCode::INVALID_BYTE_SEQUENCE)
+    category = ->(code) { Naraku::Error.from_code(code).category }
+    assert_equal :success, category.call(0)
+    assert_equal :resource, category.call(Naraku::ErrorCode::MEMORY_ALLOCATION_FAILED)
+    assert_equal :internal, category.call(Naraku::ErrorCode::PARSER_BUG)
+    assert_equal :api_misuse, category.call(Naraku::ErrorCode::INVALID_CASE_FOLD)
+    assert_equal :pattern, category.call(Naraku::ErrorCode::KEEP_IN_LOOKAROUND)
+    assert_equal :limit, category.call(Naraku::ErrorCode::MATCH_TIMEOUT)
+    assert_equal :input, category.call(Naraku::ErrorCode::INVALID_BYTE_SEQUENCE)
   end
 
   # The category is told by the range of the code, at both ends of each.
@@ -73,7 +89,7 @@ class ErrorCodeTest < Minitest::Test
       1 => :resource, 99 => :resource, 100 => :internal, 199 => :internal, 200 => :api_misuse, 299 => :api_misuse,
       300 => :pattern, 699 => :pattern, 700 => :limit, 799 => :limit, 800 => :input, 899 => :input
     }.each do |code, category|
-      assert_equal category, Naraku.error_category(code), code
+      assert_equal category, Naraku::Error.from_code(code).category, code
     end
   end
 end

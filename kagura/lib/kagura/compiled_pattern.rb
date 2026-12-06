@@ -25,15 +25,24 @@ module Kagura
     def self.build_node_sets(node, sets, node_sets)
       return if node.nil?
 
-      if node[:class_sets] || node[:type] == :string_prop
-        node_sets[node] = ClassSet.new(node, sets)
-      elsif %i[char_type char_prop char_class].include?(node[:type])
-        node_sets[node] = CharClass.new(node, sets)
+      case node.type
+      when :string_prop then node_sets[node] = ClassSet.new(node, sets)
+      when :char_prop, :char_class then node_sets[node] = (node.class_sets ? ClassSet : CharClass).new(node, sets)
+      when :char_type then node_sets[node] = CharClass.new(node, sets)
       end
-      %i[child yes_child no_child].each { build_node_sets(node[it], sets, node_sets) }
-      node[:children]&.each { build_node_sets(it, sets, node_sets) }
+      node.child_nodes.each { build_node_sets(it, sets, node_sets) }
     end
     private_class_method :build_node_sets
+
+    # Whether the set of `node` (a node that reads a character of a set) is a
+    # `ClassSet`: under `(*class_sets)`, and for a property of strings.
+    def self.class_set?(node)
+      case node.type
+      when :string_prop then true
+      when :char_prop, :char_class then node.class_sets
+      else false
+      end
+    end
 
     # Whether the characters the pattern reads as they are written are all of
     # ASCII: the literals, and the characters, the ranges and the strings of
@@ -46,21 +55,20 @@ module Kagura
     def ascii_only_node?(node)
       return true if node.nil?
 
-      case node[:type]
-      when :literal then return false unless node[:buf].b.bytes.all? { it < 0x80 }
-      when :char_class then return false unless ascii_only_expr?(node[:expr])
+      case node.type
+      when :literal then return false unless node.buf.b.bytes.all? { it < 0x80 }
+      when :char_class then return false unless ascii_only_expr?(node.expr)
       end
-      %i[child yes_child no_child].all? { ascii_only_node?(node[it]) } &&
-        (node[:children] || []).all? { ascii_only_node?(it) }
+      node.child_nodes.all? { ascii_only_node?(it) }
     end
 
     def ascii_only_expr?(expr)
-      case expr[:type]
-      when :code then expr[:code] < 0x80
-      when :range then expr[:end_code] < 0x80
-      when :string then expr[:codes].all? { it < 0x80 }
-      when :complement then ascii_only_expr?(expr[:child])
-      when :union, :intersection, :difference, :symmetric_difference then expr[:children].all? { ascii_only_expr?(it) }
+      case expr.type
+      when :code then expr.code < 0x80
+      when :range then expr.end_code < 0x80
+      when :string then expr.codes.all? { it < 0x80 }
+      when :complement then ascii_only_expr?(expr.child)
+      when :union, :intersection, :difference, :symmetric_difference then expr.children.all? { ascii_only_expr?(it) }
       else true
       end
     end

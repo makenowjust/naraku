@@ -71,8 +71,46 @@ class CaseMapTest < Minitest::Test
 
   # A capacity that a String cannot have (also a negative one) is refused.
   def test_case_map_capacity
-    assert_equal [3, 'ABC'.b, 0, true], US_ASCII.case_map(:upcase, 'abc', cap: 3).take(4)
+    result = US_ASCII.case_map(:upcase, 'abc', cap: 3)
+    assert_equal Naraku::Encoding::CaseMapResult.new(read: 3, bytes: 'ABC'.b, modified: true, no_room: false, state: result.state), result
     assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'abc', cap: -1) }
+  end
+
+  # When the output is full, the rest is mapped by the next call, with the
+  # state of the result; without room for the first character, nothing is
+  # read (`no_room`).
+  def test_case_map_continues
+    utf8 = Naraku::Encoding::UTF_8
+    first = utf8.case_map(:capitalize, 'abc', cap: 2)
+    assert_pattern { first => Naraku::Encoding::CaseMapResult[read: 2, bytes: 'Ab', modified: true, no_room: false] }
+    rest = utf8.case_map(:capitalize, 'c', cap: 2, state: first.state)
+    assert_pattern { rest => Naraku::Encoding::CaseMapResult[read: 1, bytes: 'c', modified: false, no_room: false] }
+    assert_pattern { utf8.case_map(:capitalize, 'c') => { bytes: 'C' } }
+    assert_pattern { utf8.case_map(:upcase, "\u00DF", cap: 1) => Naraku::Encoding::CaseMapResult[read: 0, bytes: '', no_room: true] }
+  end
+
+  # An error of the function is raised, with its code.
+  def test_case_map_errors
+    error = assert_raises(Naraku::Error) { Naraku::Encoding::UTF_8.case_map(:upcase, "a\xFFb".b) }
+    assert_equal Naraku::ErrorCode::INVALID_BYTE_SEQUENCE, error.code
+    assert_equal :input, error.category
+    assert_raises(KeyError) { US_ASCII.case_map(:titlecase, 'a') }
+    assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'a', locale: :french) }
+    assert_raises(ArgumentError) { US_ASCII.case_map_code(:upcase, 0x61, locale: :french) }
+    # A locale is not a positional argument.
+    assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'a', :ascii) }
+    assert_raises(ArgumentError) { US_ASCII.case_map_code(:upcase, 0x61, :ascii) }
+  end
+
+  # The locale is `locale:`, `:none` by default.
+  def test_case_map_locale
+    utf8 = Naraku::Encoding::UTF_8
+    assert_equal 'I'.b, utf8.case_map(:upcase, 'i').bytes
+    assert_equal 'I'.b, utf8.case_map(:upcase, 'i', locale: :none).bytes
+    assert_equal "\u0130".b, utf8.case_map(:upcase, 'i', locale: :turkic).bytes
+    assert_equal "\u00E9".b, utf8.case_map(:upcase, "\u00E9", locale: :ascii).bytes
+    assert_equal [0x130], utf8.case_map_code(:upcase, 0x69, locale: :turkic)
+    assert_equal [0x49], utf8.case_map_code(:upcase, 0x69)
   end
 
   COMPAT.each do |name, enc|
@@ -82,9 +120,8 @@ class CaseMapTest < Minitest::Test
       NarakuTestCodes.sample(CompatRules.charset(name).codes).each do |code|
         CompatRules::CASE_MAP_OPS.each do |op|
           CompatRules::CASE_MAP_OPTIONS.each do |option|
-            options = option == 'none' ? [] : [option.to_sym]
             expected = maps.fetch([op, option, code], [code])
-            assert_equal expected, enc.case_map_code(op.to_sym, code, *options), "#{name} #{op} #{option} #{code.to_s(16)}"
+            assert_equal expected, enc.case_map_code(op.to_sym, code, locale: option.to_sym), "#{name} #{op} #{option} #{code.to_s(16)}"
           end
         end
       end

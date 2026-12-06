@@ -10,10 +10,10 @@
 #include <stdint.h>  // for SIZE_MAX
 
 nk_error_t ink_parser_init(
-  const nk_encoding_t* enc,
-  nk_scheme_t scheme,
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
+  const nk_encoding_t* enc,
+  nk_scheme_t scheme,
   nk_parser_options_t options,
   nk_parser_t* out_parser
 ) {
@@ -33,8 +33,8 @@ nk_error_t ink_parser_init(
 
   out_parser->pattern_bytes = pattern_bytes;
 
-  out_parser->is_extended_mode = options.is_extended_mode;
-  out_parser->is_ignore_case = options.is_ignore_case;
+  out_parser->extended_mode = options.extended_mode;
+  out_parser->ignore_case = options.ignore_case;
   out_parser->dot_allows_newline = options.dot_allows_newline;
   out_parser->char_type_is_ascii_only = options.char_type_is_ascii_only;
   out_parser->posix_char_class_is_ascii_only = options.posix_char_class_is_ascii_only;

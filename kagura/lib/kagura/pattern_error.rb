@@ -5,13 +5,13 @@ module Kagura
   # the error code of the pattern (`Naraku::ErrorCode`). It becomes
   # a `Naraku::ParseError`.
   class PatternError < StandardError
-    attr_reader :error_code, :offset, :length
+    attr_reader :code, :offset, :length
 
-    def initialize(error_code, offset, length)
-      @error_code = error_code
+    def initialize(code, offset, length)
+      @code = code
       @offset = offset
       @length = length
-      super("error #{error_code} at #{offset}")
+      super("error #{code} at #{offset}")
     end
   end
 end

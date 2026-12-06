@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Kagura, the reference implementation of the matching: a plain interpreter on
-# the tree of a pattern (`Naraku::Parser#parse`), written for clarity, not for
+# the tree of a pattern (`Naraku.parse`), written for clarity, not for
 # speed. It defines what a matching results in. It is not a part of Naraku
 # (the C extension and `lib/`): it uses Naraku, and is not distributed with
 # it.
@@ -17,6 +17,7 @@ require_relative 'kagura/match_timeout'
 require_relative 'kagura/deadline'
 require_relative 'kagura/state'
 require_relative 'kagura/char_sets'
+require_relative 'kagura/resolved'
 require_relative 'kagura/names'
 require_relative 'kagura/name_resolver'
 require_relative 'kagura/char_class'
@@ -110,10 +111,10 @@ module Kagura
     def initialize(pattern, enc, fixed_encoding: false, no_encoding: false, timeout: nil, **parser_options)
       host_timeout_ns = nanoseconds(timeout)
       enc, fixed_encoding = parse(pattern.b, enc, fixed_encoding, no_encoding, parser_options)
-      @match_timeout_ns = [host_timeout_ns, @parser.execution_settings[:match_timeout_ns]].compact.min
-      @num_capture_groups = @parser.num_capture_groups
-      entries = @parser.capture_entries
-      @names = @parser.capture_names_map.to_h { |name, index| [name.b.freeze, entries[index][:capture_nums].sort.freeze] }.freeze
+      @match_timeout_ns = [host_timeout_ns, @result.execution_settings[:match_timeout_ns]].compact.min
+      @num_capture_groups = @result.num_capture_groups
+      entries = @result.capture_entries
+      @names = @result.capture_names_map.to_h { |name, index| [name.b.freeze, entries[index].capture_nums.sort.freeze] }.freeze
       pattern_errors do
         check_keeps(@parsed)
         check_recursion_positions
@@ -191,16 +192,24 @@ module Kagura
     # other characters out of ASCII (`non_ascii_only_by_unicode_escapes?`); then
     # the escape is an error. Returns the encoding and whether it is fixed.
     def parse(pattern, enc, fixed_encoding, no_encoding, parser_options)
-      @parser = Naraku::Parser.new(enc, pattern, **parser_options)
-      @parsed = @parser.parse
+      parse_in(enc, pattern, parser_options)
       [enc, fixed_encoding]
     rescue Naraku::ParseError => e
-      raise unless e.error_code == Naraku::ErrorCode::UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING && !fixed_encoding && !no_encoding &&
+      raise unless e.code == Naraku::ErrorCode::UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING && !fixed_encoding && !no_encoding &&
                    non_ascii_only_by_unicode_escapes?(pattern, parser_options)
 
-      @parser = Naraku::Parser.new(Naraku::Encoding::UTF_8, pattern, **parser_options)
-      @parsed = @parser.parse
+      parse_in(Naraku::Encoding::UTF_8, pattern, parser_options)
       [Naraku::Encoding::UTF_8, true]
+    end
+
+    # Parses the pattern in `enc`: the result of the parser, its tree, and
+    # the pattern and the encoding that it is parsed in (for the errors of
+    # the pattern).
+    def parse_in(enc, pattern, parser_options)
+      @pattern = pattern
+      @pattern_enc = enc
+      @result = Naraku.parse(pattern, enc, **parser_options)
+      @parsed = @result.tree
     end
 
     # Whether the Unicode escapes are the only characters out of ASCII that
@@ -209,13 +218,10 @@ module Kagura
     def non_ascii_only_by_unicode_escapes?(pattern, parser_options)
       return false unless pattern.bytes.all? { it < 0x80 }
 
-      parser = Naraku::Parser.new(Naraku::Encoding::US_ASCII, pattern, **parser_options)
-      begin
-        parser.parse_light(true)
-      rescue Naraku::ParseError
-        nil
-      end
-      parser.errors.none? { ERRS_OF_NON_ASCII_ESCAPES.include?(it[:error]) }
+      Naraku.parse_light(pattern, Naraku::Encoding::US_ASCII, recovers_errors: true, **parser_options)
+      true
+    rescue Naraku::ParseError => e
+      e.errors.none? { ERRS_OF_NON_ASCII_ESCAPES.include?(it.code) }
     end
 
     # Searches from `start`, by the deadline (`nil` for none). Each position
@@ -290,7 +296,7 @@ module Kagura
     def pattern_errors
       yield
     rescue PatternError => e
-      raise Naraku::ParseError.new(@parser, e.error_code, e.offset, e.length)
+      raise Naraku::ParseError.new(e.code, e.offset, e.length, pattern: @pattern, enc: @pattern_enc)
     end
 
     # `\K` in a lookaround is an error of the pattern, also when a call in the
@@ -298,30 +304,29 @@ module Kagura
     def check_keeps(node, in_lookaround: false)
       return if node.nil?
 
-      case node[:type]
+      case node.type
       when :keep
         raise_keep_error(node) if in_lookaround
       when :call
         raise_keep_error(node) if in_lookaround && keep_reachable?(call_target(node), {}.compare_by_identity)
       when :assertion
-        in_lookaround ||= LOOKAROUNDS.include?(node[:assertion_type])
+        in_lookaround ||= LOOKAROUNDS.include?(node.assertion_type)
       end
-      %i[child yes_child no_child].each { check_keeps(node[it], in_lookaround:) }
-      node[:children]&.each { check_keeps(it, in_lookaround:) }
+      node.child_nodes.each { check_keeps(it, in_lookaround:) }
     end
 
     # A recursion at the same position is an error of the pattern, at its
     # first call (see `RecursionAtSamePosition`).
     def check_recursion_positions
       call = RecursionAtSamePosition.new(@parsed).find
-      raise PatternError.new(Naraku::ErrorCode::RECURSION_AT_SAME_POSITION, call[:span_offset], call[:span_length]) if call
+      raise PatternError.new(Naraku::ErrorCode::RECURSION_AT_SAME_POSITION, call.span_offset, call.span_length) if call
     end
 
     # `\K` in a lookaround, or in a group that a call in a lookaround reaches,
     # is an error. The parser finds the ones written in a lookaround; the
     # check also finds them, so that it states the whole rule.
     def raise_keep_error(node)
-      raise PatternError.new(Naraku::ErrorCode::KEEP_IN_LOOKAROUND, node[:span_offset], node[:span_length])
+      raise PatternError.new(Naraku::ErrorCode::KEEP_IN_LOOKAROUND, node.span_offset, node.span_length)
     end
 
     # Whether `\K` is in `node`, or in a group that a call in it reaches.
@@ -329,24 +334,22 @@ module Kagura
       return false if node.nil? || visited.key?(node)
 
       visited[node] = true
-      return true if node[:type] == :keep
-      return true if node[:type] == :call && keep_reachable?(call_target(node), visited)
+      return true if node.type == :keep
+      return true if node.type == :call && keep_reachable?(call_target(node), visited)
 
-      %i[child yes_child no_child].any? { keep_reachable?(node[it], visited) } ||
-        (node[:children] || []).any? { keep_reachable?(it, visited) }
+      node.child_nodes.any? { keep_reachable?(it, visited) }
     end
 
     def call_target(call)
-      num = call[:resolved_capture_num]
+      num = call.resolved_capture_num
       num.zero? ? @parsed : find_capture(@parsed, num)
     end
 
     def find_capture(node, num)
       return nil if node.nil?
-      return node if node[:type] == :capture && node[:capture_num] == num
+      return node if node.type == :capture && node.capture_num == num
 
-      %i[child yes_child no_child].each { found = find_capture(node[it], num) and return found }
-      (node[:children] || []).each { found = find_capture(it, num) and return found }
+      node.child_nodes.each { found = find_capture(it, num) and return found }
       nil
     end
   end

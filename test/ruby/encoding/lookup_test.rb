@@ -17,10 +17,11 @@ class EncodingLookupTest < Minitest::Test
   SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
 
   def test_prop_name_lookup_finds_both_kinds
-    assert_equal [:char, Naraku::Encoding.prop_lookup('Lu')], Naraku::Encoding.prop_name_lookup('Lu')
-    kind, string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji')
-    assert_equal :string, kind
-    assert_equal [:string, string_prop], Naraku::Encoding.prop_name_lookup('rgi emoji')
+    lu = Naraku::Encoding.prop_name_lookup('Lu')
+    assert_equal Naraku::Encoding::PropName.new(kind: :char, char_prop: Naraku::Encoding.prop_lookup('Lu'), string_prop: nil), lu
+    emoji = Naraku::Encoding.prop_name_lookup('RGI_Emoji')
+    assert_pattern { emoji => Naraku::Encoding::PropName[kind: :string, char_prop: nil, string_prop: Integer] }
+    assert_equal emoji, Naraku::Encoding.prop_name_lookup('rgi emoji')
   end
 
   def test_prop_name_lookup_unknown
@@ -28,10 +29,12 @@ class EncodingLookupTest < Minitest::Test
     assert_equal 'invalid character property name', error.message
   end
 
+  def char_name(kind, codes) = Naraku::Encoding::CharName.new(kind:, codes:)
+
   def test_char_name_lookup
-    assert_equal [:char, [0x61]], UTF_8.char_name_lookup('LATIN SMALL LETTER A')
-    assert_equal [:char, [0x61]], UTF_8.char_name_lookup('latin small letter a')
-    assert_equal [:sequence, [0x31, 0xFE0F, 0x20E3]], UTF_8.char_name_lookup('KEYCAP DIGIT ONE')
+    assert_equal char_name(:char, [0x61]), UTF_8.char_name_lookup('LATIN SMALL LETTER A')
+    assert_equal char_name(:char, [0x61]), UTF_8.char_name_lookup('latin small letter a')
+    assert_equal char_name(:sequence, [0x31, 0xFE0F, 0x20E3]), UTF_8.char_name_lookup('KEYCAP DIGIT ONE')
   end
 
   def test_char_name_lookup_unknown
@@ -40,15 +43,44 @@ class EncodingLookupTest < Minitest::Test
   end
 
   def test_char_name_lookup_by_charset
-    assert_equal [:char, [0x82A0]], SHIFT_JIS.char_name_lookup('HIRAGANA LETTER A', mode: :consistent)
+    assert_equal char_name(:char, [0x82A0]), SHIFT_JIS.char_name_lookup('HIRAGANA LETTER A', mode: :consistent)
     assert_raises(Naraku::Error) { SHIFT_JIS.char_name_lookup('HIRAGANA LETTER A') }
     assert_raises(Naraku::Error) { SHIFT_JIS.char_name_lookup('LATIN SMALL LETTER SHARP S', mode: :consistent) }
   end
 
   def test_jis_script_names_flag
-    assert SHIFT_JIS.flags.anybits?(Naraku::Encoding::FLAG_COMPAT_JIS_SCRIPT_NAMES)
-    assert Naraku::Encoding::EUC_JP.flags.anybits?(Naraku::Encoding::FLAG_COMPAT_JIS_SCRIPT_NAMES)
-    refute UTF_8.flags.anybits?(Naraku::Encoding::FLAG_COMPAT_JIS_SCRIPT_NAMES)
+    assert_predicate SHIFT_JIS, :compat_jis_script_names?
+    assert_predicate Naraku::Encoding::EUC_JP, :compat_jis_script_names?
+    refute_predicate UTF_8, :compat_jis_script_names?
+  end
+
+  # The case folding is `case_fold:`, the default one by default: the full
+  # folds of `fold`, the codes of `unfold` and the classes of `fold_classes`.
+  def test_case_fold_of_folds
+    simple = Naraku::CaseFold.new(kind: :simple)
+    turkic = Naraku::CaseFold.new(locale: :turkic)
+    assert_equal [0x73, 0x73], UTF_8.fold(0xDF)
+    assert_equal [0x73, 0x73], UTF_8.fold(0xDF, case_fold: Naraku::CaseFold::DEFAULT)
+    assert_equal [0xDF], UTF_8.fold(0xDF, case_fold: simple)
+    assert_equal [0x131], UTF_8.fold(0x49, case_fold: turkic)
+
+    item = Naraku::Encoding::UnfoldItem
+    assert_includes UTF_8.unfold([0x73, 0x73]), item.new(folded_len: 2, code: 0xDF)
+    refute_includes UTF_8.unfold([0x73, 0x73], case_fold: simple), item.new(folded_len: 2, code: 0xDF)
+    assert_equal [0xDF, 0x1E9E], UTF_8.unfold([0x73, 0x73], exact: true).map(&:code).first(2)
+    assert_empty UTF_8.unfold([0x73, 0x73], case_fold: simple, exact: true)
+
+    fold_class = Naraku::Encoding::FoldClass
+    ascii = Naraku::Encoding::US_ASCII
+    assert_equal fold_class.new(folded: [0x61], codes: [0x41]), ascii.fold_classes.first
+    assert_equal ascii.fold_classes, ascii.fold_classes(case_fold: simple)
+    assert_includes UTF_8.fold_classes.map(&:folded), [0x73, 0x73]
+    refute_includes UTF_8.fold_classes(case_fold: simple).map(&:folded), [0x73, 0x73]
+
+    # The case folding is not a positional argument.
+    assert_raises(ArgumentError) { UTF_8.fold(0xDF, simple) }
+    assert_raises(ArgumentError) { UTF_8.unfold([0x73], simple) }
+    assert_raises(ArgumentError) { UTF_8.fold_classes(simple) }
   end
 
   def test_starts_constant
@@ -71,7 +103,7 @@ class EncodingLookupTest < Minitest::Test
   end
 
   def test_string_prop_kind
-    _, string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji')
+    string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji').string_prop
     assert_equal :static, UTF_8.string_prop_kind(string_prop)
     assert_equal :derived, Naraku::Encoding::UTF8_KDDI.string_prop_kind(string_prop, mode: :consistent)
     assert_equal :unsupported, SHIFT_JIS.string_prop_kind(string_prop)
@@ -80,7 +112,7 @@ class EncodingLookupTest < Minitest::Test
   end
 
   def test_string_prop_strings
-    _, string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji')
+    string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji').string_prop
     strings = UTF_8.string_prop_strings(string_prop)
     assert_includes strings, [0x1F1EF, 0x1F1F5]
     assert(strings.all? { !it.empty? })
@@ -91,7 +123,7 @@ class EncodingLookupTest < Minitest::Test
   # codes of the emoji in every combination); the compat mode has those of
   # UTF-8.
   def test_string_prop_strings_built
-    _, string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji_ZWJ_Sequence')
+    string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji_ZWJ_Sequence').string_prop
     kddi = Naraku::Encoding::UTF8_KDDI
     strings = kddi.string_prop_strings(string_prop, mode: :consistent)
     assert_equal 5206, strings.size

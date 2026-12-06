@@ -293,11 +293,11 @@ static void limited_unicode_fold_tries(nk_case_fold_t case_fold, nk_case_fold_t*
     out_tries[1].locale = NK_CASE_FOLD_LOCALE_NONE;
   }
   out_tries[2] = out_tries[1];
-  out_tries[2].mode = NK_CASE_FOLD_MODE_SIMPLE;
+  out_tries[2].kind = NK_CASE_FOLD_SIMPLE;
 }
 
 static bool same_case_fold(nk_case_fold_t a, nk_case_fold_t b) {
-  return a.mode == b.mode && a.locale == b.locale;
+  return a.kind == b.kind && a.locale == b.locale;
 }
 
 static size_t

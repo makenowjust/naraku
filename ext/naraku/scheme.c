@@ -13,7 +13,7 @@
 #define SET(h, key, value) rb_hash_aset((h), ID2SYM(rb_intern(key)), (value))
 
 // ----------------------------------------------------------------------------
-// `Naraku::Encoding::HeadCache`: an `nk_head_cache_t` and its storage
+// `Naraku::C::HeadCache`: an `nk_head_cache_t` and its storage
 // ----------------------------------------------------------------------------
 
 // The scheme of a `head_cache_t` that is not used yet.
@@ -40,7 +40,7 @@ static void head_cache_free(void* ptr) {
 }
 
 static const rb_data_type_t head_cache_type = {
-  .wrap_struct_name = "Naraku::Encoding::HeadCache",
+  .wrap_struct_name = "Naraku::C::HeadCache",
   .function = {.dmark = head_cache_mark, .dfree = head_cache_free, .dsize = NULL},
   .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
@@ -295,7 +295,7 @@ static VALUE c_scheme_char_head(VALUE self, VALUE s, VALUE bytes, VALUE pos) {
  *   head_cache_t(cache) -> {bits_cap:, filled_to:}
  *
  * The fields of the `nk_head_cache_t` of `cache` (a
- * `Naraku::Encoding::HeadCache`), without its storage (`bits`).
+ * `Naraku::C::HeadCache`), without its storage (`bits`).
  */
 static VALUE c_head_cache_t(VALUE self, VALUE cache) {
   head_cache_t* data = head_cache_get(cache);
@@ -310,7 +310,7 @@ static VALUE c_head_cache_t(VALUE self, VALUE cache) {
  *   head_cache_init(cache, bits_cap) -> nil
  *
  * `nk_head_cache_init`: initializes `cache` (a
- * `Naraku::Encoding::HeadCache`, as `allocate` makes it) with a storage of
+ * `Naraku::C::HeadCache`, as `allocate` makes it) with a storage of
  * `bits_cap` words. The cache owns the storage, so `bits` is not an argument.
  * A cache that is initialized again is a new cache.
  */
@@ -354,7 +354,7 @@ static void check_head_cache(const head_cache_t* data, nk_scheme_t scheme, VALUE
  *   scheme_char_head_cached(s, bytes, pos, cache) -> integer
  *
  * `nk_scheme_char_head_cached`: `scheme_char_head` with the cache `cache` (a
- * `Naraku::Encoding::HeadCache` that `head_cache_init` initialized). A cache
+ * `Naraku::C::HeadCache` that `head_cache_init` initialized). A cache
  * is valid only for the scheme and the bytes that it was first used with:
  * `ArgumentError` with another scheme or other bytes.
  */
@@ -430,8 +430,13 @@ static VALUE c_scheme_encode(VALUE self, VALUE s, VALUE code, VALUE cap) {
 void Init_naraku_scheme(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   VALUE mC = rb_define_module_under(mNaraku, "C");
-  VALUE cEncoding = rb_define_class_under(mNaraku, "Encoding", rb_cObject);
-  VALUE cHeadCache = rb_define_class_under(cEncoding, "HeadCache", rb_cObject);
+  /*
+   * A cache of the heads of the characters of a text (an `nk_head_cache_t`
+   * and its storage), which `Naraku::C.scheme_char_head_cached` takes:
+   * `allocate` makes one, and `Naraku::C.head_cache_init` initializes it.
+   * `Naraku::C.head_cache_t` reads its fields.
+   */
+  VALUE cHeadCache = rb_define_class_under(mC, "HeadCache", rb_cObject);
   rb_define_alloc_func(cHeadCache, head_cache_alloc);
 
   rb_define_module_function(mC, "scheme_info_is_single_byte_char", c_scheme_info_is_single_byte_char, 2);

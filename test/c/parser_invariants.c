@@ -204,8 +204,8 @@ void test_random_parser_pattern(const nk_encoding_t* enc, test_rng_t* rng, test_
 
 nk_parser_options_t test_parser_options(uint32_t bits) {
   nk_parser_options_t options = nk_parser_options_default();
-  options.is_extended_mode = (bits & 1) != 0;
-  options.is_ignore_case = (bits & 2) != 0;
+  options.extended_mode = (bits & 1) != 0;
+  options.ignore_case = (bits & 2) != 0;
   options.dot_allows_newline = (bits & 4) != 0;
   options.class_sets = (bits & 8) != 0;
   options.unicode_consistent = (bits & 256) != 0;
@@ -217,7 +217,7 @@ nk_parser_options_t test_parser_options(uint32_t bits) {
   options.string_escapes = (bits & 16384) != 0;
   options.char_type_is_ascii_only = (bits & 16) != 0;
   options.posix_char_class_is_ascii_only = (bits & 32) != 0;
-  options.case_fold.mode = (bits & 64) != 0 ? NK_CASE_FOLD_MODE_FULL : NK_CASE_FOLD_MODE_SIMPLE;
+  options.case_fold.kind = (bits & 64) != 0 ? NK_CASE_FOLD_FULL : NK_CASE_FOLD_SIMPLE;
   // Small limits sometimes, to reach the errors of the limits.
   if ((bits & 128) != 0) {
     options.limits.max_parse_depth = 2;
@@ -351,7 +351,7 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
   }
   const char* hex = test_hex(pattern, n);
   nk_parser_t full;
-  if (nk_parser_init(enc, pattern, pattern + n, options, &full) != NK_SUCCESS) {
+  if (nk_parser_init(pattern, pattern + n, enc, options, &full) != NK_SUCCESS) {
     CHECK(false, "init of %s", hex);
     return false;
   }
@@ -369,7 +369,7 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
     .named_capture = light_named_capture,
   };
   nk_prism_regexp_result_t light =
-    nk_prism_parse_regexp(prism_encoding_of(enc), pattern, pattern + n, options, &callbacks);
+    nk_prism_parse_regexp(pattern, pattern + n, prism_encoding_of(enc), options, &callbacks);
   nk_error_t light_err = light.error;
 
   bool compared = false;
@@ -421,7 +421,7 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
     };
     nk_prism_regexp_callbacks_t error_callbacks = {.data = &errors, .error = light_error};
     nk_prism_regexp_result_t recovering =
-      nk_prism_parse_regexp(prism_encoding_of(enc), pattern, pattern + n, options, &error_callbacks);
+      nk_prism_parse_regexp(pattern, pattern + n, prism_encoding_of(enc), options, &error_callbacks);
     if (recovering.error != NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED) {
       CHECK(
         recovering.error == light_err && recovering.error_offset == light.error_offset &&
@@ -459,7 +459,7 @@ bool test_check_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t 
   const char* hex = test_hex(pattern, n);
   bool parsed = false;
   nk_parser_t parser;
-  nk_error_t err = nk_parser_init(enc, pattern, pattern + n, options, &parser);
+  nk_error_t err = nk_parser_init(pattern, pattern + n, enc, options, &parser);
   if (!CHECK(err == NK_SUCCESS, "init of %s: %d", hex, (int)err)) {
     return false;
   }
@@ -558,7 +558,7 @@ parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consist
   options.unicode_consistent = consistent;
   nk_parser_t parser;
   nk_error_t err =
-    nk_parser_init(enc, (const uint8_t*)pattern, (const uint8_t*)pattern + strlen(pattern), options, &parser);
+    nk_parser_init((const uint8_t*)pattern, (const uint8_t*)pattern + strlen(pattern), enc, options, &parser);
   *out_char_prop = NK_MAX_CHAR_PROP + 1;
   if (err == NK_SUCCESS) {
     nk_node_t* node = NULL;
@@ -665,7 +665,7 @@ static nk_error_t parse_and_look_up_name(const char* pattern) {
   const nk_encoding_t* enc = &nk_encoding_utf_8;
   nk_parser_t parser;
   nk_error_t err =
-    nk_parser_init(enc, (const uint8_t*)pattern, (const uint8_t*)pattern + strlen(pattern), options, &parser);
+    nk_parser_init((const uint8_t*)pattern, (const uint8_t*)pattern + strlen(pattern), enc, options, &parser);
   if (err == NK_SUCCESS) {
     nk_node_t* node = NULL;
     err = nk_parser_parse(&parser, &node);

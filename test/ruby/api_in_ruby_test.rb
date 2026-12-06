@@ -3,26 +3,23 @@
 require_relative 'test_helper'
 
 # The API of the extension is defined in Ruby (`lib/`) on the functions of
-# `Naraku::C`: the modules and the classes of the API have no method in C, and
-# no method of a name `_name` (as the methods in C that the methods in Ruby
-# wrapped were named). What C defines of them is their data: the classes that
-# hold the data of C, how their objects are allocated, and the constants of
-# the encodings.
+# `Naraku::C`: C defines nothing out of `Naraku::C` and `Naraku::Internal`
+# (no module, no class, no method and no constant), and Ruby defines nothing
+# in them. The classes that hold the data of C are the ones of `Naraku::C`.
 class ApiInRubyTest < Minitest::Test
   LIB = File.expand_path('../../lib', __dir__)
 
-  # The modules and the classes of the API: the ones of `Naraku` out of
-  # `Naraku::C` and `Naraku::Internal` (the functions of the C API and of the
-  # internal headers, which are defined in C).
-  def self.modules_in(mod)
-    inner = mod.constants(false).map { mod.const_get(it) }.select { it.is_a?(Module) && it.name.start_with?("#{mod.name}::") }
-    [mod, *(inner - [Naraku::C, Naraku::Internal]).flat_map { modules_in(it) }]
-  end
+  # The modules and the classes of `Naraku`, the private ones too.
+  NARAKU = ObjectSpace.each_object(Module).select { it.name == 'Naraku' || it.name&.start_with?('Naraku::') }.sort_by(&:name).freeze
 
-  API = modules_in(Naraku).freeze
+  # The ones of the functions of the C API and of the internal headers, which
+  # C defines, and the ones of the API, which Ruby defines.
+  IN_C, API = NARAKU.partition { it.name.match?(/\ANaraku::(C|Internal)(::|\z)/) }.map(&:freeze)
 
-  # The classes of the API that C defines, to hold the data of C.
-  CLASSES_OF_DATA = [Naraku::Encoding, Naraku::Encoding::HeadCache, Naraku::Parser].freeze
+  def in_lib?(location) = location&.first.to_s.start_with?("#{LIB}/")
+
+  # Whether a constant is defined in C: at no line of the extension.
+  def in_extension?(location) = location.first.to_s.match?(/naraku\.\w+\z/) && !location.first.end_with?('.rb') && location.last.zero?
 
   # The methods of a module or a class by themselves, of all the
   # visibilities: `[label, method]` of its singleton methods and of its
@@ -42,58 +39,107 @@ class ApiInRubyTest < Minitest::Test
     given.include?(label)
   end
 
-  def test_modules_and_classes_of_the_api
-    assert_equal %w[
-      Naraku Naraku::CaseFold Naraku::Encoding Naraku::Encoding::HeadCache Naraku::Error Naraku::ErrorCode
-      Naraku::ParseError Naraku::Parser Naraku::WarningCode
-    ], API.map(&:name).sort
+  # Where a module or a class is defined: where its name is, in the module
+  # around it.
+  def location_of(mod)
+    outer, _, name = mod.name.rpartition('::')
+    (outer.empty? ? Object : Object.const_get(outer)).const_source_location(name, false)
   end
 
-  def test_no_method_is_defined_in_c
-    API.each do |mod|
-      methods = methods_of(mod).reject { |label, _| given_by_data?(mod, label) }
-      refute_empty methods, mod.name unless [Naraku::ErrorCode, Naraku::WarningCode].include?(mod)
-      methods.each do |label, method|
-        location = method.source_location
-        refute_nil location, "#{label} is defined in C"
-        assert location.first.start_with?("#{LIB}/"), "#{label} is defined in #{location.first}"
-      end
+  def test_modules_and_classes_of_the_api
+    assert_equal %w[Naraku::C Naraku::C::Encoding Naraku::C::HeadCache Naraku::C::Node Naraku::C::Parser Naraku::C::PrismEncoding
+                    Naraku::C::PropCache Naraku::Internal], IN_C.map(&:name)
+    assert_includes API, Naraku
+    assert_operator API.size, :>, 50
+    # For example, an encoding, a node of a tree, an error, and a private module.
+    %w[Naraku::Encoding Naraku::Encoding::Char Naraku::Node Naraku::Node::Capture Naraku::ClassExpr::Range Naraku::ParseResult
+       Naraku::PatternLimits Naraku::Warning Naraku::ParseError Naraku::ErrorCode Naraku::Parsing].each do |name|
+      assert_includes API.map(&:name), name
     end
   end
 
+  def test_no_module_or_class_of_the_api_is_defined_in_c
+    (API - [Naraku]).each { assert in_lib?(location_of(it)), "#{it.name} is defined at #{location_of(it).inspect}" }
+    # `Naraku` is of both: the extension defines it first, for `Naraku::C`.
+    IN_C.each { assert in_extension?(location_of(it)), "#{it.name} is defined at #{location_of(it).inspect}" }
+  end
+
+  def test_no_method_of_the_api_is_defined_in_c
+    methods = API.flat_map { |mod| methods_of(mod).reject { |label, _| given_by_data?(mod, label) } }
+    assert_operator methods.size, :>, 80
+    assert_includes methods.map(&:first), 'Naraku.parse'
+    assert_includes methods.map(&:first), 'Naraku::Encoding#next_char'
+    methods.each do |label, method|
+      refute_nil method.source_location, "#{label} is defined in C"
+      assert in_lib?(method.source_location), "#{label} is defined in #{method.source_location.first}"
+    end
+  end
+
+  def test_no_method_of_naraku_c_is_defined_in_ruby
+    methods = IN_C.flat_map { methods_of(it) }
+    assert_operator methods.size, :>, 50
+    methods.each { |label, method| assert_nil method.source_location, "#{label} is defined in Ruby" }
+  end
+
   def test_no_method_of_an_underscore_name
-    API.each do |mod|
+    NARAKU.each do |mod|
       assert_empty methods_of(mod).map(&:first).grep(/[.#]_/), mod.name
     end
   end
 
-  # The constants that C defines in the modules and the classes of the API:
-  # the classes of the data, `Naraku::C`, `Naraku::Internal`, and the
-  # encodings.
-  def test_constants_in_c_are_the_encodings
-    in_ruby = ->(mod, name) { mod.const_source_location(name, false).first.to_s.start_with?("#{LIB}/") }
+  # The constants of the API are defined in Ruby, but `Naraku::C` and
+  # `Naraku::Internal` themselves; the ones of `Naraku::C` and of
+  # `Naraku::Internal` are defined in C.
+  def test_no_constant_of_the_api_is_defined_in_c
     in_c = API.flat_map do |mod|
-      mod.constants(false).reject { in_ruby.call(mod, it) }.map { [mod, it, mod.const_get(it)] }
+      mod.constants(false).reject { in_lib?(mod.const_source_location(it, false)) }.map { "#{mod.name}::#{it}" }
     end
-    encodings, others = in_c.partition { |_, _, value| value.is_a?(Naraku::Encoding) }
-    assert_equal [Naraku::C, Naraku::Internal, *CLASSES_OF_DATA].sort_by(&:name), others.map(&:last).sort_by(&:name)
-    assert_equal [Naraku::Encoding], encodings.map(&:first).uniq
-    assert_operator encodings.size, :>=, 98
-    # An encoding has its name, and no other data in Ruby.
-    assert_equal [[:@name]], encodings.map { |_, _, encoding| encoding.instance_variables - [:@c_scheme] }.uniq
+    assert_equal %w[Naraku::C Naraku::Internal], in_c.sort
+    IN_C.each do |mod|
+      mod.constants(false).each do |name|
+        location = mod.const_source_location(name, false)
+        assert in_extension?(location), "#{mod.name}::#{name} is defined at #{location.inspect}"
+      end
+    end
   end
 
-  # The objects of the classes of the data are allocated in C, and nothing
-  # more: `Naraku::Encoding` has no objects but its constants.
-  def test_allocation
-    assert_raises(TypeError) { Naraku::Encoding.allocate }
-    assert_raises(TypeError) { Naraku::Encoding.new }
-    assert_instance_of Naraku::Parser, Naraku::Parser.allocate
-    assert_instance_of Naraku::Encoding::HeadCache, Naraku::Encoding::HeadCache.allocate
-    # An object that only `allocate` made is refused, not read.
-    assert_raises(ArgumentError) { Naraku::Parser.allocate.parse }
-    cache = Naraku::Encoding::HeadCache.allocate
-    assert_equal 0, cache.filled_to
-    assert_raises(TypeError) { Naraku::Encoding::SHIFT_JIS.char_head_cached(cache, 0) }
+  # No object of the API holds data of C by itself: the classes of the API
+  # are the ones of Ruby, and only the classes of `Naraku::C` are the ones of
+  # typed data.
+  def test_no_class_of_the_api_holds_data_of_c
+    API.grep(Class).each do |klass|
+      next if klass <= Exception || klass < Data
+
+      # An object of a class of Ruby is a plain object.
+      assert_equal klass, klass.allocate.class, klass.name
+      assert_empty klass.allocate.instance_variables, klass.name
+    end
+    assert_raises(TypeError) { Naraku::C::Encoding.allocate }
+    assert_raises(TypeError) { Naraku::C::PrismEncoding.allocate }
+    assert_raises(TypeError) { Naraku::C::Node.allocate }
+    assert_raises(TypeError) { Naraku::C::PropCache.allocate }
+    assert_instance_of Naraku::C::Parser, Naraku::C::Parser.allocate
+    assert_instance_of Naraku::C::HeadCache, Naraku::C::HeadCache.allocate
+  end
+
+  # The encodings of the API are the ones of `Naraku::C`, one of each by the
+  # same name, and an encoding has no other data than it and its name.
+  def test_encodings_wrap_the_encodings_of_c
+    names = Naraku::C::Encoding.constants.sort
+    assert_operator names.size, :>=, 98
+    encodings = Naraku::Encoding.constants.select { Naraku::Encoding.const_get(it).is_a?(Naraku::Encoding) }
+    assert_equal names, encodings.sort
+    names.each do |name|
+      encoding = Naraku::Encoding.const_get(name)
+      assert_same Naraku::C::Encoding.const_get(name), encoding.c_encoding, name
+      assert_instance_of Naraku::C::Encoding, encoding.c_encoding
+      assert_kind_of String, encoding.name
+      assert_predicate encoding, :frozen?
+    end
+    assert_equal names.size, names.map { Naraku::Encoding.const_get(it).name }.uniq.size
+    # There are no other encodings.
+    assert_raises(NoMethodError) { Naraku::Encoding.new(Naraku::C::Encoding::UTF_8, 'UTF-8') }
+    # An encoding of the API is not an argument of a function of `Naraku::C`.
+    assert_raises(TypeError) { Naraku::C.encoding_t(Naraku::Encoding::UTF_8) }
   end
 end

@@ -8,11 +8,11 @@ module Kagura
     ERROR_CODE = Naraku::ErrorCode::INVALID_BYTE_SEQUENCE
 
     def initialize(pos)
-      super("#{Naraku.error_message(ERROR_CODE)} at #{pos}")
+      super("#{Naraku::Error.from_code(ERROR_CODE).message} at #{pos}")
     end
   end
 
-  # The matching on the tree of a pattern (`Naraku::Parser#parse`).
+  # The matching on the tree of a pattern (`Naraku.parse`).
   #
   # `each_match(node, state, dir)` yields the states after the node, one for
   # each way the node can match from `state`, in the order of the priority:
@@ -55,9 +55,8 @@ module Kagura
     def collect_captures(node)
       return if node.nil?
 
-      @capture_nodes[node[:capture_num]] = node if node[:type] == :capture && node[:capture_num].positive?
-      %i[child yes_child no_child].each { collect_captures(node[it]) }
-      node[:children]&.each { collect_captures(it) }
+      @capture_nodes[node.capture_num] = node if node.type == :capture && node.capture_num.positive?
+      node.child_nodes.each { collect_captures(it) }
     end
 
     # The first state after `node`, or `nil` if it does not match.
@@ -70,7 +69,7 @@ module Kagura
       @deadline&.step
       return yield(state) if node.nil?
 
-      case node[:type]
+      case node.type
       when :literal then each_literal(node, state, dir, &)
       when :char_type, :char_prop, :char_class, :string_prop then each_char_set(node, state, dir, &)
       when :dot then each_dot(node, state, dir, &)
@@ -82,13 +81,13 @@ module Kagura
       when :assertion then each_assertion(node, state, dir, &)
       when :quantifier then each_quantifier(node, state, dir, &)
       when :capture then each_capture(node, state, dir, &)
-      when :group then each_match(node[:child], state, dir, &)
+      when :group then each_match(node.child, state, dir, &)
       when :atomic then each_atomic(node, state, dir, &)
       when :absence then each_absence(node, state, dir, &)
       when :conditional then each_conditional(node, state, dir, &)
-      when :concat then each_concat(node[:children], 0, state, dir, &)
-      when :alt then node[:children].each { each_match(it, state, dir, &) }
-      else raise NotImplementedError, "node #{node[:type]}"
+      when :concat then each_concat(node.children, 0, state, dir, &)
+      when :alt then node.children.each { each_match(it, state, dir, &) }
+      else raise NotImplementedError, "node #{node.type}"
       end
     end
 
@@ -110,16 +109,16 @@ module Kagura
     # end.
     def code_at(state, pos, dir) = char_at(state, pos, dir)&.first
 
-    def mode(node) = node[:charset_mode]
+    def mode(node) = node.charset_mode
 
     # A literal reads its characters as they are, or, under `i`, the
     # characters whose case foldings, joined, are the case folding of the
     # literal. A match ends at a boundary of characters.
     def each_literal(node, state, dir)
-      codes = pattern_codes(node[:buf])
-      if node[:is_ignore_case]
-        target = codes.flat_map { @sets.fold(it, node[:case_fold], mode(node)) }
-        pos = read_folded(state, target, state.pos, dir, node[:case_fold], mode(node))
+      codes = pattern_codes(node.buf)
+      if node.ignore_case
+        target = codes.flat_map { @sets.fold(it, node.case_fold, mode(node)) }
+        pos = read_folded(state, target, state.pos, dir, node.case_fold, mode(node))
       else
         pos = read_codes(state, codes, state.pos, dir)
       end
@@ -131,11 +130,11 @@ module Kagura
       bytes = buf.b
       i = 0
       while i < bytes.bytesize
-        status, len, code, = @enc.next_char(bytes.byteslice(i, bytes.bytesize - i))
-        raise Naraku::Error, 'an invalid literal in the pattern' unless status == :valid
+        char = @enc.next_char(bytes.byteslice(i, bytes.bytesize - i))
+        raise Naraku::Error, 'an invalid literal in the pattern' unless char.status == :valid
 
-        codes << code
-        i += len
+        codes << char.code
+        i += char.len
       end
       codes
     end
@@ -175,7 +174,7 @@ module Kagura
     def each_dot(node, state, dir)
       char = char_at(state, state.pos, dir)
       return if char.nil?
-      return if char[0] == NEWLINE && !node[:allows_newline]
+      return if char[0] == NEWLINE && !node.allows_newline
 
       yield state.with(pos: char[1])
     end
@@ -228,7 +227,7 @@ module Kagura
     # character, then the empty string. A position is tried once.
     def each_char_set(node, state, dir)
       ends =
-        if node[:class_sets] || node[:type] == :string_prop
+        if CompiledPattern.class_set?(node)
           class_set_ends(node, state, dir)
         else
           char_class_ends(node, state, dir)
@@ -263,9 +262,9 @@ module Kagura
     # characters whose case foldings, joined, are `target`; otherwise the
     # characters `target`. The position after it, or `nil`.
     def read_sequence(node, state, target, pos, dir)
-      return read_codes(state, target, pos, dir) unless node[:is_ignore_case]
+      return read_codes(state, target, pos, dir) unless node.ignore_case
 
-      read_folded(state, target, pos, dir, node[:case_fold], mode(node))
+      read_folded(state, target, pos, dir, node.case_fold, mode(node))
     end
 
     # ----------------------------------------------------------------------
@@ -275,10 +274,10 @@ module Kagura
     # A group is unset when it is entered, and set when it is left: a back
     # reference to a group from inside it fails.
     def each_capture(node, state, dir)
-      num = node[:capture_num]
-      return each_match(node[:child], state, dir) { yield it } unless num.positive?
+      num = node.capture_num
+      return each_match(node.child, state, dir) { yield it } unless num.positive?
 
-      each_match(node[:child], state.with_capture(num, nil), dir) do |s|
+      each_match(node.child, state.with_capture(num, nil), dir) do |s|
         value = dir == :forward ? [state.pos, s.pos] : [s.pos, state.pos]
         yield s.with_capture(num, value).with_level_capture(num, value)
       end
@@ -288,8 +287,8 @@ module Kagura
     # several groups): the groups that are set (at the depth of the level, if
     # any), from the largest number.
     def referred_values(node, state)
-      values = node[:resolved_capture_nums].sort.reverse.map do |num|
-        node[:has_depth] ? state.level_capture(state.depth + node[:depth], num) : state.capture(num)
+      values = node.resolved_capture_nums.sort.reverse.map do |num|
+        node.has_depth ? state.level_capture(state.depth + node.depth, num) : state.capture(num)
       end
       values.compact
     end
@@ -307,9 +306,9 @@ module Kagura
       codes = state.char_codes(value[0], value[1])
       return if codes.any?(&:nil?)
 
-      if node[:is_ignore_case]
-        target = codes.flat_map { @sets.fold(it, node[:case_fold], mode(node)) }
-        read_folded(state, target, state.pos, dir, node[:case_fold], mode(node))
+      if node.ignore_case
+        target = codes.flat_map { @sets.fold(it, node.case_fold, mode(node)) }
+        read_folded(state, target, state.pos, dir, node.case_fold, mode(node))
       else
         read_codes(state, codes, state.pos, dir)
       end
@@ -318,7 +317,7 @@ module Kagura
     # A call reads the group (or the whole pattern for `\g<0>`) one depth
     # deeper. The captures made in it stay after it.
     def each_call(node, state, dir)
-      num = node[:resolved_capture_num]
+      num = node.resolved_capture_num
       target = num.zero? ? @root : @capture_nodes.fetch(num)
       each_match(target, state.with(depth: state.depth + 1), dir) do |s|
         yield s.with(depth: state.depth)
@@ -328,7 +327,7 @@ module Kagura
     # `(?(cond)yes|no)`: the condition holds if a group of the reference is
     # set.
     def each_conditional(node, state, dir, &)
-      child = referred_values(node, state).empty? ? node[:no_child] : node[:yes_child]
+      child = referred_values(node, state).empty? ? node.no_child : node.yes_child
       each_match(child, state, dir, &)
     end
 
@@ -352,7 +351,7 @@ module Kagura
     # An atomic group takes the first way its contents match, and does not
     # come back to try the others.
     def each_atomic(node, state, dir)
-      s = first_match(node[:child], state, dir)
+      s = first_match(node.child, state, dir)
       yield s if s
     end
 
@@ -367,7 +366,7 @@ module Kagura
       ends = ends.sort_by { -(it - state.pos).abs }
       ends.each do |to|
         within = ends.select { (it - state.pos).abs <= (to - state.pos).abs }
-        next if within.any? { |from| includes_match?(node[:child], state, from, to, dir) }
+        next if within.any? { |from| includes_match?(node.child, state, from, to, dir) }
 
         yield state.with(pos: to)
       end
@@ -386,7 +385,7 @@ module Kagura
     # ----------------------------------------------------------------------
 
     def each_assertion(node, state, _dir)
-      case node[:assertion_type]
+      case node.assertion_type
       when :positive_lookahead, :negative_lookahead, :positive_lookbehind, :negative_lookbehind
         return each_lookaround(node, state) { yield it }
       end
@@ -395,7 +394,7 @@ module Kagura
 
     def holds?(node, state)
       pos = state.pos
-      case node[:assertion_type]
+      case node.assertion_type
       # A newline that ends the string begins no line (as in Ruby and Perl).
       when :begin_of_line then pos.zero? || (pos != state.size && code_at(state, pos, :backward) == NEWLINE)
       when :end_of_line then pos == state.size || code_at(state, pos, :forward) == NEWLINE
@@ -409,7 +408,7 @@ module Kagura
       when :non_word_boundary then word_before?(node, state, pos) == word_after?(node, state, pos)
       when :grapheme_boundary then grapheme_boundary?(node, state, pos)
       when :non_grapheme_boundary then !grapheme_boundary?(node, state, pos)
-      else raise NotImplementedError, "assertion #{node[:assertion_type]}"
+      else raise NotImplementedError, "assertion #{node.assertion_type}"
       end
     end
 
@@ -423,12 +422,12 @@ module Kagura
 
     def word_after?(node, state, pos)
       code = code_at(state, pos, :forward)
-      @sets.char_type?(code, :word, node[:is_ascii_only], true, mode(node))
+      @sets.char_type?(code, :word, node.is_ascii_only, true, mode(node))
     end
 
     def word_before?(node, state, pos)
       code = code_at(state, pos, :backward)
-      @sets.char_type?(code, :word, node[:is_ascii_only], true, mode(node))
+      @sets.char_type?(code, :word, node.is_ascii_only, true, mode(node))
     end
 
     # A lookaround is atomic: it takes the first way its contents match. A
@@ -436,9 +435,9 @@ module Kagura
     # a positive lookaround, the position is back where it was, and the
     # captures made in it stay; after a negative one, nothing is changed.
     def each_lookaround(node, state)
-      type = node[:assertion_type]
+      type = node.assertion_type
       dir = %i[positive_lookahead negative_lookahead].include?(type) ? :forward : :backward
-      s = first_match(node[:child], state, dir)
+      s = first_match(node.child, state, dir)
       if %i[positive_lookahead positive_lookbehind].include?(type)
         yield s.with(pos: state.pos) if s
       elsif s.nil?
@@ -454,8 +453,8 @@ module Kagura
     # tries to stop first, and a possessive one takes the first way as an
     # atomic group does.
     def each_quantifier(node, state, dir, &)
-      if node[:quantifier_type] == :possessive
-        s = first_match(node.merge(quantifier_type: :greedy), state, dir)
+      if node.quantifier_type == :possessive
+        s = first_match(node.with(quantifier_type: :greedy), state, dir)
         yield s if s
       else
         each_iteration(node, state, dir, 0, &)
@@ -467,17 +466,17 @@ module Kagura
     # loop, they are the iterations that ended where they began, one after
     # another, up to the current position.
     def each_iteration(node, state, dir, count, began = [], &)
-      if count < node[:min]
+      if count < node.min
         # The iterations up to the lower bound are not checked for emptiness.
         began_here = began + [state.captures]
-        each_match(node[:child], state, dir) do |s|
+        each_match(node.child, state, dir) do |s|
           each_iteration(node, s, dir, count + 1, s.pos == state.pos ? began_here : [], &)
         end
         return
       end
 
-      more = node[:max].nil? || count < node[:max]
-      if node[:quantifier_type] == :greedy
+      more = node.max.nil? || count < node.max
+      if node.quantifier_type == :greedy
         each_optional_iteration(node, state, dir, count, began, &) if more
         yield state
       else
@@ -494,7 +493,7 @@ module Kagura
     # so the empty iterations that are a progress in a row are finite.
     def each_optional_iteration(node, state, dir, count, began, &)
       began_here = began + [state.captures]
-      each_match(node[:child], state, dir) do |s|
+      each_match(node.child, state, dir) do |s|
         if s.pos != state.pos
           each_iteration(node, s, dir, count + 1, &)
         elsif began_here.include?(s.captures)

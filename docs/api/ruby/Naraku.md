@@ -2,130 +2,122 @@
 
 # Naraku
 
-A module, defined in `ext/naraku/encoding.c` and `lib/naraku.rb`.
+A module, defined in `ext/naraku/encoding.c` and `lib/naraku/parse.rb`.
 
 Naraku, the regular expression engine, as a CRuby extension (the entry
-point of the tests in Ruby): the parser of the patterns
-([`Naraku::Parser`](Naraku/Parser.md)), the encodings ([`Naraku::Encoding`](Naraku/Encoding.md)), and the codes and
-the messages of the errors and of the warnings of the C API
-([`Naraku::ErrorCode`](Naraku/ErrorCode.md), [`Naraku::WarningCode`](Naraku/WarningCode.md)).
+point of the tests in Ruby): the parser of the patterns (`Naraku.parse`,
+`Naraku.parse_light`), the encodings ([`Naraku::Encoding`](Naraku/Encoding.md)), and the errors
+and the warnings of the C API ([`Naraku::Error`](Naraku/Error.md), [`Naraku::Warning`](Naraku/Warning.md)).
+
+Everything in `Naraku` is written in Ruby, by the functions of [`Naraku::C`](Naraku/C.md),
+which is the C API as it is: what C defines (the functions, the constants,
+and the classes that hold the data of C) is in [`Naraku::C`](Naraku/C.md) only.
 
 ## Modules and classes
 
 - [`Naraku::C`](Naraku/C.md)
+- [`Naraku::CaptureEntry`](Naraku/CaptureEntry.md)
 - [`Naraku::CaseFold`](Naraku/CaseFold.md)
+- [`Naraku::ClassExpr`](Naraku/ClassExpr.md)
 - [`Naraku::Encoding`](Naraku/Encoding.md)
 - [`Naraku::Error`](Naraku/Error.md)
 - [`Naraku::ErrorCode`](Naraku/ErrorCode.md)
+- [`Naraku::LightParseResult`](Naraku/LightParseResult.md)
+- [`Naraku::Node`](Naraku/Node.md)
 - [`Naraku::ParseError`](Naraku/ParseError.md)
-- [`Naraku::Parser`](Naraku/Parser.md)
+- [`Naraku::ParseResult`](Naraku/ParseResult.md)
+- [`Naraku::PatternLimits`](Naraku/PatternLimits.md)
+- [`Naraku::Warning`](Naraku/Warning.md)
 - [`Naraku::WarningCode`](Naraku/WarningCode.md)
-
-## Constants
-
-### `CASE_FOLD_LOCALE_ASCII`
-
-```ruby
-CASE_FOLD_LOCALE_ASCII = C::CASE_FOLD_LOCALE_ASCII
-```
-
-The locale of the case folding of ASCII only
-([`NK_CASE_FOLD_LOCALE_ASCII`](../c/naraku/encoding.md#nk_case_fold_locale_t)), which `Naraku::CaseFold::LOCALES` names
-`:ascii`.
-
-Defined in `lib/naraku.rb`.
-
-### `CASE_FOLD_LOCALE_LITHUANIAN`
-
-```ruby
-CASE_FOLD_LOCALE_LITHUANIAN = C::CASE_FOLD_LOCALE_LITHUANIAN
-```
-
-The locale of the case folding by the Lithuanian rules
-([`NK_CASE_FOLD_LOCALE_LITHUANIAN`](../c/naraku/encoding.md#nk_case_fold_locale_t)), which `Naraku::CaseFold::LOCALES`
-names `:lithuanian`.
-
-Defined in `lib/naraku.rb`.
-
-### `CASE_FOLD_LOCALE_NONE`
-
-```ruby
-CASE_FOLD_LOCALE_NONE = C::CASE_FOLD_LOCALE_NONE
-```
-
-The locale of the case folding without the rules of a locale
-([`NK_CASE_FOLD_LOCALE_NONE`](../c/naraku/encoding.md#nk_case_fold_locale_t)), which `Naraku::CaseFold::LOCALES` names
-`:none`.
-
-Defined in `lib/naraku.rb`.
-
-### `CASE_FOLD_LOCALE_TURKIC`
-
-```ruby
-CASE_FOLD_LOCALE_TURKIC = C::CASE_FOLD_LOCALE_TURKIC
-```
-
-The locale of the case folding by the Turkic rules
-([`NK_CASE_FOLD_LOCALE_TURKIC`](../c/naraku/encoding.md#nk_case_fold_locale_t)), which `Naraku::CaseFold::LOCALES` names
-`:turkic`.
-
-Defined in `lib/naraku.rb`.
-
-### `CASE_FOLD_MODE_FULL`
-
-```ruby
-CASE_FOLD_MODE_FULL = C::CASE_FOLD_MODE_FULL
-```
-
-The mode of the full case folding ([`NK_CASE_FOLD_MODE_FULL`](../c/naraku/encoding.md#nk_case_fold_mode_t)), which
-`Naraku::CaseFold::MODES` names `:full`.
-
-Defined in `lib/naraku.rb`.
-
-### `CASE_FOLD_MODE_SIMPLE`
-
-```ruby
-CASE_FOLD_MODE_SIMPLE = C::CASE_FOLD_MODE_SIMPLE
-```
-
-The mode of the simple case folding ([`NK_CASE_FOLD_MODE_SIMPLE`](../c/naraku/encoding.md#nk_case_fold_mode_t)), which
-`Naraku::CaseFold::MODES` names `:simple`.
-
-Defined in `lib/naraku.rb`.
 
 ## Class methods
 
-### `.error_category`
+### `.parse`
 
 ```ruby
-error_category(code)
+parse(pattern, enc,
+      extended_mode: false, ignore_case: false, dot_allows_newline: false,
+      char_type_is_ascii_only: true, posix_char_class_is_ascii_only: false,
+      case_fold: Naraku::CaseFold::DEFAULT,
+      class_sets: false, string_escapes: false, unicode_consistent: false, strict_escapes: false,
+      grapheme_cluster_boundaries: false, strict_assertion_quantifiers: false,
+      character_names: false, possessive_intervals: false,
+      limits: Naraku::PatternLimits::DEFAULT) -> parse_result
 ```
 
-The category of the error `code` (an Integer,
-e.g., a value of [`Naraku::ErrorCode`](Naraku/ErrorCode.md)), told by the range of the code, as a
-Symbol: `:success` (0), `:resource`, `:internal`, `:api_misuse`, `:pattern`,
-`:limit` or `:input` ([`nk_error_category`](../c/naraku/error.md#nk_error_category), whose [`nk_error_category_t`](../c/naraku/error.md#nk_error_category_t) it
-names without `NK_ERROR_CATEGORY_`).
+Parses the pattern `pattern` (a String) in the encoding `enc` (a
+[`Naraku::Encoding`](Naraku/Encoding.md)) with the options of parsing, and resolves the names
+and the references in it ([`nk_parser_init`](../c/naraku/syntax.md#nk_parser_init) with an [`nk_parser_options_t`](../c/naraku/syntax.md#nk_parser_options_t),
+[`nk_parser_parse`](../c/naraku/syntax.md#nk_parser_parse) and [`nk_parser_postprocess`](../c/naraku/syntax.md#nk_parser_postprocess)): a [`Naraku::ParseResult`](Naraku/ParseResult.md),
+with the tree, the warnings, the information of the captures, and the
+execution settings and the limits written at the head of the pattern.
+The parser reads the bytes of `pattern`, by `enc`; the strings that
+it makes (e.g., the names in the tree) have the encoding of `pattern`.
 
-Defined in `lib/naraku.rb`. Calls [`nk_error_category`](../c/naraku/error.md#nk_error_category) (through [`Naraku::C.error_category`](Naraku/C.md#error_category)).
+Raises [`Naraku::ParseError`](Naraku/ParseError.md) on an error of parsing or of resolving, with
+the warnings, the execution settings and the limits read up to it;
+[`Naraku::Error`](Naraku/Error.md) on an error of [`nk_parser_init`](../c/naraku/syntax.md#nk_parser_init); and `ArgumentError` for
+an option that is not one of these.
 
-### `.error_message`
+The options set the fields of [`nk_parser_options_t`](../c/naraku/syntax.md#nk_parser_options_t) of the same names.
+The flags of the pattern, which the options of a group change in the
+group:
+
+- `extended_mode` (`false`): the extended mode, as `x`.
+- `ignore_case` (`false`): ignoring the case, as `i`.
+- `dot_allows_newline` (`false`): `.` matches a newline too, as `m`.
+- `char_type_is_ascii_only` (`true`): `\w`, `\d`, `\s` and `\h` (and
+  `\W`, `\D`, `\S` and `\H`) are of ASCII only, as under `d` and `a`
+  (`false` as under `u`).
+- `posix_char_class_is_ascii_only` (`false`): the POSIX brackets (e.g.,
+  `[[:alpha:]]`) and the word characters of `\b` and `\B` are of ASCII
+  only, as under `a`.
+
+The switches, as if the pattern began with them (a switch in the
+pattern overrides them):
+
+- `case_fold` (`Naraku::CaseFold::DEFAULT`): the case folding, a
+  [`Naraku::CaseFold`](Naraku/CaseFold.md), as `(*case_fold=...)` (its kind) and
+  `(*case_fold_locale=...)` (its locale).
+- `class_sets`, `string_escapes`, `unicode_consistent`,
+  `strict_escapes`, `grapheme_cluster_boundaries`,
+  `strict_assertion_quantifiers`, `character_names`,
+  `possessive_intervals` (each `false`): the switch of the same name
+  (e.g., `(*class_sets)`).
+
+The limits:
+
+- `limits` (`Naraku::PatternLimits::DEFAULT`): the limits of reading and
+  compiling the pattern, a [`Naraku::PatternLimits`](Naraku/PatternLimits.md) (the `limits` of
+  [`nk_parser_options_t`](../c/naraku/syntax.md#nk_parser_options_t); the stack is counted from where parsing begins,
+  as the `stack_base` of the options is 0). The switches at the head of
+  the pattern may lower them, but not raise them
+  (`Naraku::ParseResult#limits` has the ones that the parser keeps);
+  parsing that exceeds a limit raises a [`Naraku::ParseError`](Naraku/ParseError.md) of a limit
+  (e.g., `Naraku::ErrorCode::PARSE_DEPTH_LIMIT_EXCEEDED`).
+
+Defined in `lib/naraku/parse.rb`. Calls [`nk_parser_init`](../c/naraku/syntax.md#nk_parser_init), [`nk_parser_parse`](../c/naraku/syntax.md#nk_parser_parse), [`nk_parser_postprocess`](../c/naraku/syntax.md#nk_parser_postprocess), [`nk_parser_warnings`](../c/naraku/syntax.md#nk_parser_warnings), [`nk_parser_execution_settings`](../c/naraku/syntax.md#nk_parser_execution_settings), [`nk_parser_free`](../c/naraku/syntax.md#nk_parser_free) (through [`Naraku::C.parser_init`](Naraku/C.md#parser_init), [`Naraku::C.parser_parse`](Naraku/C.md#parser_parse), [`Naraku::C.parser_postprocess`](Naraku/C.md#parser_postprocess), [`Naraku::C.parser_warnings`](Naraku/C.md#parser_warnings), [`Naraku::C.parser_execution_settings`](Naraku/C.md#parser_execution_settings), [`Naraku::C.parser_t`](Naraku/C.md#parser_t), [`Naraku::C.node_t`](Naraku/C.md#node_t), [`Naraku::C.parser_free`](Naraku/C.md#parser_free)).
+
+### `.parse_light`
 
 ```ruby
-error_message(err) -> string or nil
+parse_light(pattern, enc, recovers_errors: false, **options) -> light_parse_result
 ```
 
-The message of the error of the code `err` ([`nk_error_message`](../c/naraku/error.md#nk_error_message)).
+Parses the pattern `pattern` (a String) in the encoding `enc` (a
+[`Naraku::Encoding`](Naraku/Encoding.md)) by the light parser ([`nk_prism_parse_regexp`](../c/naraku_prism.md#nk_prism_parse_regexp)), with
+the encoding for prism of the same name and the options of parsing (the
+ones of `Naraku.parse`), in place of `Naraku.parse`: a
+[`Naraku::LightParseResult`](Naraku/LightParseResult.md), with the warnings and the information of the
+captures as `Naraku.parse` gives them (without the names, no entries of
+the captures), and without the tree.
 
-Defined in `lib/naraku.rb`. Calls [`nk_error_message`](../c/naraku/error.md#nk_error_message) (through [`Naraku::C.error_message`](Naraku/C.md#error_message)).
+Raises [`Naraku::ParseError`](Naraku/ParseError.md) on an error (the first one found), with the
+warnings found up to it, and `ArgumentError` if the encoding has no
+encoding for prism (`Naraku::Encoding#has_prism_encoding?`), and for an
+option that is not one. With `recovers_errors` true, it reads on after
+the errors that keep the structure of the pattern, and the error has all
+the errors (`Naraku::ParseError#errors`).
 
-### `.warning_message`
-
-```ruby
-warning_message(warning) -> string or nil
-```
-
-The message of the warning of the code `warning` ([`nk_warning_message`](../c/naraku/error.md#nk_warning_message)).
-
-Defined in `lib/naraku.rb`. Calls [`nk_warning_message`](../c/naraku/error.md#nk_warning_message) (through [`Naraku::C.warning_message`](Naraku/C.md#warning_message)).
+Defined in `lib/naraku/parse.rb`. Calls [`nk_prism_parse_regexp`](../c/naraku_prism.md#nk_prism_parse_regexp) (through [`Naraku::C.prism_parse_regexp`](Naraku/C.md#prism_parse_regexp)).
 

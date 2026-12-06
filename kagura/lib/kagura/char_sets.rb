@@ -45,23 +45,23 @@ module Kagura
 
     # The case folding of `code` (an array of codes).
     def fold(code, case_fold, mode)
-      @enc.fold(code, case_fold, mode:)
+      @enc.fold(code, case_fold:, mode:)
     end
 
     # The codes that fold to the same code as `code` by the simple case
     # folding (with the locale of `case_fold`), `code` included: the codes
     # that one character of the pattern matches under `i`.
     def simple_fold_class(code, case_fold, mode)
-      simple = case_fold.with(mode: :simple)
+      simple = case_fold.with(kind: :simple)
       folded = fold(code, simple, mode)
       return [code] unless folded.size == 1
 
-      ([code, folded[0]] + @enc.unfold(folded, simple, mode:).filter_map { |len, c| c if len == 1 }).uniq
+      ([code, folded[0]] + @enc.unfold(folded, case_fold: simple, mode:).filter_map { it.code if it.folded_len == 1 }).uniq
     end
 
     # The codes other than `folded[0]` whose case folding is `folded`.
     def unfold_exact(folded, case_fold, mode)
-      @enc.unfold(folded, case_fold, mode:, exact: true).map { it[1] }
+      @enc.unfold(folded, case_fold:, mode:, exact: true).map(&:code)
     end
 
     # The strings of a property of strings, as arrays of codes.
@@ -72,9 +72,9 @@ module Kagura
     # The codes whose full case folding is two or more codes, with their
     # foldings, in the order of the codes: `{code => [folded codes]}`.
     def multi_folds(case_fold, mode)
-      @multi_folds[[case_fold, mode]] ||= @enc.fold_classes(case_fold, mode:)
-                                              .select { |folded, _| folded.size >= 2 }
-                                              .flat_map { |folded, codes| codes.map { [it, folded] } }
+      @multi_folds[[case_fold, mode]] ||= @enc.fold_classes(case_fold:, mode:)
+                                              .select { it.folded.size >= 2 }
+                                              .flat_map { |fold_class| fold_class.codes.map { [it, fold_class.folded] } }
                                               .sort_by(&:first).to_h
     end
   end

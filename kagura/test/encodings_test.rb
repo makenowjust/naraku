@@ -56,7 +56,7 @@ class KaguraEncodingsTest < Minitest::Test
   # result depends on the encoding of the string, not on whether the string
   # is of ASCII only.
   def test_unfixed_pattern_in_the_encoding_of_the_string
-    lower = compile('\A[[:lower:]]x', UTF_8, is_ignore_case: true)
+    lower = compile('\A[[:lower:]]x', UTF_8, ignore_case: true)
     assert_equal [[0, 3]], search(lower, 'ssx', UTF_8)
     assert_equal [[0, 4]], search(lower, 'ﬁx', UTF_8)
     assert_equal [[0, 3]], search(lower, 'fix', UTF_8)
@@ -81,7 +81,7 @@ class KaguraEncodingsTest < Minitest::Test
   # string, errors included: under `i`, `[:alpha:]` of UTF-8 has `ss` (of
   # `ß`), and its complement is an error.
   def test_unfixed_pattern_errors_in_the_encoding_of_the_string
-    regexp = compile('(*class_sets)[^[:alpha:]]', UTF_8, is_ignore_case: true)
+    regexp = compile('(*class_sets)[^[:alpha:]]', UTF_8, ignore_case: true)
     refute_predicate regexp, :fixed_encoding?
     assert_equal [[0, 1]], search(regexp, '1', SHIFT_JIS)
     assert_raises(Naraku::ParseError) { search(regexp, '1', UTF_8) }

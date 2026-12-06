@@ -124,7 +124,7 @@ struct nk_node_base {
  * character types, character properties and back references) have it.
  */
 typedef struct {
-  bool is_ignore_case;             // `i`
+  bool ignore_case;                // `i`
   nk_case_fold_t case_fold;        // `(*case_fold=...)` and `(*case_fold_locale=...)`
   nk_charset_mode_t charset_mode;  // `NK_CHARSET_CONSISTENT` under `(*unicode_consistent)`
 } nk_char_settings_t;
@@ -732,8 +732,8 @@ struct nk_parser {
   const uint8_t* pattern_bytes;
 
   // Options:
-  bool is_extended_mode;
-  bool is_ignore_case;
+  bool extended_mode;
+  bool ignore_case;
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
@@ -812,8 +812,8 @@ struct nk_parser {
  * Structure representing the options for a regex parser.
  */
 typedef struct {
-  bool is_extended_mode;                // corresponds to `x`
-  bool is_ignore_case;                  // corresponds to `i`
+  bool extended_mode;                   // corresponds to `x`
+  bool ignore_case;                     // corresponds to `i`
   bool dot_allows_newline;              // corresponds to `m`
   bool char_type_is_ascii_only;         // corresponds to `a`, `d`, `u`
   bool posix_char_class_is_ascii_only;  // corresponds to `a`, `d`, `u`
@@ -846,8 +846,8 @@ typedef struct {
 
 static inline nk_parser_options_t nk_parser_options_default(void) {
   return (nk_parser_options_t){
-    .is_extended_mode = false,
-    .is_ignore_case = false,
+    .extended_mode = false,
+    .ignore_case = false,
     .dot_allows_newline = false,
     .char_type_is_ascii_only = true,
     .posix_char_class_is_ascii_only = false,
@@ -859,22 +859,22 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
     .strict_assertion_quantifiers = false,
     .character_names = false,
     .possessive_intervals = false,
-    .case_fold = {NK_CASE_FOLD_MODE_FULL, NK_CASE_FOLD_LOCALE_NONE},
+    .case_fold = {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_NONE},
     .limits = nk_pattern_limits_default(),
     .stack_base = 0,
   };
 }
 
 /**
- * Initializes a regex parser with the given pattern and options.
+ * Initializes a regex parser with the given pattern, its encoding and options.
  *
  * The pattern must live as long as the parser: the tree refers to it.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_parser_init(
-  const nk_encoding_t* enc,
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
+  const nk_encoding_t* enc,
   nk_parser_options_t options,
   nk_parser_t* out_parser
 );

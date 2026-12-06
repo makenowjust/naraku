@@ -138,8 +138,8 @@ typedef struct {
       nk_quantifier_type_t type;
     } quantifier;
     struct {
-      bool is_extended_mode;                // corresponds to `x`
-      bool is_ignore_case;                  // corresponds to `i`
+      bool extended_mode;                   // corresponds to `x`
+      bool ignore_case;                     // corresponds to `i`
       bool dot_allows_newline;              // corresponds to `m`
       bool char_type_is_ascii_only;         // corresponds to `a`, `d`, `u`
       bool posix_char_class_is_ascii_only;  // corresponds to `a`, `d`, `u`
@@ -147,7 +147,7 @@ typedef struct {
     struct {
       switch_kind_t kind;
       bool is_on;                              // false for `(*name=off)`
-      nk_case_fold_mode_t case_fold_mode;      // the value of `(*case_fold=...)`
+      nk_case_fold_kind_t case_fold_kind;      // the value of `(*case_fold=...)`
       nk_case_fold_locale_t case_fold_locale;  // the value of `(*case_fold_locale=...)`
       nk_execution_setting_t setting;          // the setting of `SWITCH_SETTING`
       uint64_t setting_value;                  // the value of a limit (in nanoseconds for `(*timeout=...)`)
@@ -189,7 +189,7 @@ static inline nk_charset_mode_t current_charset_mode(const nk_parser_t* parser) 
 // The settings of reading characters at the current position.
 static inline nk_char_settings_t current_char_settings(const nk_parser_t* parser) {
   return (nk_char_settings_t){
-    .is_ignore_case = parser->is_ignore_case,
+    .ignore_case = parser->ignore_case,
     .case_fold = parser->case_fold,
     .charset_mode = current_charset_mode(parser),
   };

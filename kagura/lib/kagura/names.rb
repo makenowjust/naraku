@@ -7,11 +7,11 @@ module Kagura
   module Names
     # A name that cannot be resolved, with the error code of the pattern.
     class Unresolved < StandardError
-      attr_reader :error_code
+      attr_reader :code
 
-      def initialize(error_code)
-        @error_code = error_code
-        super("unresolved name (error #{error_code})")
+      def initialize(code)
+        @code = code
+        super("unresolved name (error #{code})")
       end
     end
 
@@ -38,12 +38,14 @@ module Kagura
     # `name` is in the encoding of the pattern.
     def prop(enc, mode, name, string_escapes:, class_sets:)
       ascii = ascii_name(enc, name) or raise Unresolved, Naraku::ErrorCode::INVALID_CHAR_PROP_NAME_IN_PATTERN
-      kind, number =
+      prop =
         begin
           Naraku::Encoding.prop_name_lookup(ascii)
         rescue Naraku::Error
           raise Unresolved, Naraku::ErrorCode::INVALID_CHAR_PROP_NAME_IN_PATTERN
         end
+      kind = prop.kind
+      number = kind == :char ? prop.char_prop : prop.string_prop
 
       if kind == :char
         raise Unresolved, Naraku::ErrorCode::UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN unless char_prop_allowed?(enc, mode, number)
@@ -67,7 +69,7 @@ module Kagura
       return char_prop != NEWLINE_PROP if mode == :consistent || enc.unicode?
       return true if POSIX_PROPS.include?(char_prop)
 
-      enc.flags.anybits?(Naraku::Encoding::FLAG_COMPAT_JIS_SCRIPT_NAMES) && JIS_SCRIPT_PROPS.include?(char_prop)
+      enc.compat_jis_script_names? && JIS_SCRIPT_PROPS.include?(char_prop)
     end
 
     # Whether the charset has the strings of the property of strings (not the
@@ -103,9 +105,10 @@ module Kagura
     }.freeze
 
     def char_name_lookup(enc, mode, ascii)
-      enc.char_name_lookup(ascii, mode:)
+      char_name = enc.char_name_lookup(ascii, mode:)
+      [char_name.kind, char_name.codes]
     rescue Naraku::Error => e
-      raise Unresolved, LOOKUP_ERRORS.fetch(e.error_code)
+      raise Unresolved, LOOKUP_ERRORS.fetch(e.code)
     end
 
     # The name as ASCII bytes, or `nil` if it has a character out of ASCII
@@ -115,11 +118,11 @@ module Kagura
       out = +''.b
       pos = 0
       while pos < bytes.bytesize
-        status, len, code, = enc.next_char(bytes.byteslice(pos, bytes.bytesize - pos))
-        return nil unless status == :valid && code < 0x80 && out.bytesize < MAX_NAME_LENGTH
+        char = enc.next_char(bytes.byteslice(pos, bytes.bytesize - pos))
+        return nil unless char.status == :valid && char.code < 0x80 && out.bytesize < MAX_NAME_LENGTH
 
-        out << code
-        pos += len
+        out << char.code
+        pos += char.len
       end
       out
     end

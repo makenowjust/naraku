@@ -5,22 +5,49 @@
 A class, a subclass of `StandardError`, defined in `lib/naraku/error.rb`.
 
 An error that a function of the C API returns ([`nk_error_t`](../../c/naraku/error.md#nk_error_t)): its message
-is the one of the code ([`nk_error_message`](../../c/naraku/error.md#nk_error_message)), and `#error_code` is the
-code. An error raised without a code (e.g., by Ruby code) has `nil` as
-its `#error_code`. The superclass of [`Naraku::ParseError`](ParseError.md).
+is the one of the code ([`nk_error_message`](../../c/naraku/error.md#nk_error_message)), `#code` is the code, and
+`#category` its category. An error raised without a code (e.g., by Ruby
+code) has `nil` as its `#code`. The superclass of [`Naraku::ParseError`](ParseError.md).
+
+## Class methods
+
+### `.from_code`
+
+```ruby
+from_code(code)
+```
+
+The error of the code `code` (an Integer, a value of
+[`Naraku::ErrorCode`](ErrorCode.md)), as a function of the C API returns it: its message
+is the one of the code ([`nk_error_message`](../../c/naraku/error.md#nk_error_message)).
+
+Defined in `lib/naraku/error.rb`. Calls [`nk_error_message`](../../c/naraku/error.md#nk_error_message) (through [`Naraku::C.error_message`](C.md#error_message)).
 
 ## Instance methods
 
-### `#error_code`
+### `#category`
 
 ```ruby
-error_code
+category
+```
+
+The category of the error, told by the range of its code
+([`nk_error_category`](../../c/naraku/error.md#nk_error_category), whose [`nk_error_category_t`](../../c/naraku/error.md#nk_error_category_t) it names without
+`NK_ERROR_CATEGORY_`), as a Symbol: `:resource`, `:internal`,
+`:api_misuse`, `:pattern`, `:limit` or `:input` (and `:success` for the
+code 0, which is not of an error). `nil` for an error without a code.
+
+Defined in `lib/naraku/error.rb`. Calls [`nk_error_category`](../../c/naraku/error.md#nk_error_category) (through [`Naraku::C.error_category`](C.md#error_category)).
+
+### `#code`
+
+```ruby
+code
 ```
 
 The code of the error that the C API returned ([`nk_error_t`](../../c/naraku/error.md#nk_error_t), an
 Integer: a value of [`Naraku::ErrorCode`](ErrorCode.md)), as a C caller gets it, or
-`nil` for an error raised without one (e.g., by Ruby code). Its
-category is `Naraku.error_category(error_code)`.
+`nil` for an error raised without one (e.g., by Ruby code).
 
 An attribute, defined in `lib/naraku/error.rb`.
 

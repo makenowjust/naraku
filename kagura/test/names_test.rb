@@ -96,8 +96,8 @@ class KaguraNamesTest < Minitest::Test
   # one run, which reads `ß` under `i`.
   def test_char_name_joins_literals
     assert_search [[1, 4]], 'a\N{LATIN SMALL LETTER B}c', 'xabc'
-    assert_search [[0, 2]], '\N{LATIN SMALL LETTER S}s', 'ß', is_ignore_case: true
-    assert_search [[0, 2]], '\N{LATIN SMALL LETTER S}\N{LATIN SMALL LETTER S}', 'ß', is_ignore_case: true
+    assert_search [[0, 2]], '\N{LATIN SMALL LETTER S}s', 'ß', ignore_case: true
+    assert_search [[0, 2]], '\N{LATIN SMALL LETTER S}\N{LATIN SMALL LETTER S}', 'ß', ignore_case: true
     assert_search nil, '(?i:s)\N{LATIN SMALL LETTER S}', 'ß'
   end
 

@@ -291,7 +291,7 @@ Base structure for all regex AST nodes.
 
 ```c
 typedef struct {
-  bool is_ignore_case;
+  bool ignore_case;
   nk_case_fold_t case_fold;
   nk_charset_mode_t charset_mode;
 } nk_char_settings_t;
@@ -1052,8 +1052,8 @@ struct nk_parser {
   const uint8_t* pattern_bytes_begin;
   const uint8_t* pattern_bytes_end;
   const uint8_t* pattern_bytes;
-  bool is_extended_mode;
-  bool is_ignore_case;
+  bool extended_mode;
+  bool ignore_case;
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
@@ -1103,8 +1103,8 @@ struct nk_parser {
 
 ```c
 typedef struct {
-  bool is_extended_mode;
-  bool is_ignore_case;
+  bool extended_mode;
+  bool ignore_case;
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
@@ -1136,15 +1136,15 @@ static inline nk_parser_options_t nk_parser_options_default(void);
 
 ```c
 nk_error_t nk_parser_init(
-  const nk_encoding_t* enc,
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
+  const nk_encoding_t* enc,
   nk_parser_options_t options,
   nk_parser_t* out_parser
 );
 ```
 
-Initializes a regex parser with the given pattern and options.
+Initializes a regex parser with the given pattern, its encoding and options.
 
 The pattern must live as long as the parser: the tree refers to it.
 

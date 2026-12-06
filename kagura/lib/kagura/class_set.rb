@@ -22,9 +22,9 @@ module Kagura
   class ClassSet
     def initialize(node, sets)
       @sets = sets
-      @mode = node[:charset_mode]
-      @case_fold = node[:case_fold]
-      @ignore_case = node[:is_ignore_case]
+      @mode = node.charset_mode
+      @case_fold = node.case_fold
+      @ignore_case = node.ignore_case
       @expr = expression(node)
       @string_keys = {}
       check_complements(@expr)
@@ -48,14 +48,12 @@ module Kagura
     private
 
     def expression(node)
-      case node[:type]
-      when :char_class then node[:expr]
-      when :string_prop
-        item = { type: :string_prop, string_prop: node[:string_prop], is_positive: true }
-        node[:is_positive] == false ? complement_of(item, node) : item
-      when :char_prop
-        item = { type: :char_prop, char_prop: node[:char_prop], is_positive: true }
-        node[:is_positive] ? item : complement_of(item, node)
+      case node.type
+      when :char_class then node.expr
+      when :string_prop, :char_prop
+        # The node is read as the item of a class of its type.
+        item = node.with(is_positive: true)
+        node.is_positive ? item : complement_of(item, node)
       end
     end
 
@@ -71,11 +69,11 @@ module Kagura
     end
 
     def strings_in(expr)
-      case expr[:type]
-      when :string then [expr[:codes]]
-      when :string_prop then prop_strings(expr[:string_prop])
-      when :union, :intersection, :difference, :symmetric_difference then expr[:children].flat_map { strings_in(it) }
-      when :complement then strings_in(expr[:child])
+      case expr.type
+      when :string then [expr.codes]
+      when :string_prop then prop_strings(expr.string_prop)
+      when :union, :intersection, :difference, :symmetric_difference then expr.children.flat_map { strings_in(it) }
+      when :complement then strings_in(expr.child)
       else []
       end
     end
@@ -87,12 +85,12 @@ module Kagura
     # A negated item: `\W`, `[:^alpha:]`, `\P{...}` (also of a property of
     # strings).
     def negated_item?(expr)
-      %i[char_type posix_class char_prop string_prop].include?(expr[:type]) && expr[:is_positive] == false
+      %i[char_type posix_class char_prop string_prop].include?(expr.type) && !expr.is_positive
     end
 
     # The complement of `child`, written at the span of `written`.
     def complement_of(child, written)
-      { type: :complement, span_offset: written[:span_offset], span_length: written[:span_length], child: }
+      Naraku::ClassExpr::Complement.new(span_offset: written.span_offset, span_length: written.span_length, child:)
     end
 
     # A complement of a set that has a sequence of characters (a string
@@ -100,17 +98,17 @@ module Kagura
     # case folding of a character of it, as `ss` of `ß`), or the empty
     # string, is an error of the pattern.
     def check_complements(expr)
-      return check_complements(complement_of(expr.merge(is_positive: true), expr)) if negated_item?(expr)
+      return check_complements(complement_of(expr.with(is_positive: true), expr)) if negated_item?(expr)
 
-      case expr[:type]
+      case expr.type
       when :complement
-        if sequence_candidates.any? { member?(expr[:child], it, single: false) }
-          raise PatternError.new(Naraku::ErrorCode::COMPLEMENT_OF_STRINGS, expr[:span_offset], expr[:span_length])
+        if sequence_candidates.any? { member?(expr.child, it, single: false) }
+          raise PatternError.new(Naraku::ErrorCode::COMPLEMENT_OF_STRINGS, expr.span_offset, expr.span_length)
         end
 
-        check_complements(expr[:child])
+        check_complements(expr.child)
       when :union, :intersection, :difference, :symmetric_difference
-        expr[:children].each { check_complements(it) }
+        expr.children.each { check_complements(it) }
       end
     end
 
@@ -131,31 +129,31 @@ module Kagura
     def member?(expr, k, single:)
       # A negated item (`\W`, `[:^alpha:]`, `\P{...}`) is the complement of
       # the positive one.
-      return member?(complement_of(expr.merge(is_positive: true), expr), k, single:) if negated_item?(expr)
+      return member?(complement_of(expr.with(is_positive: true), expr), k, single:) if negated_item?(expr)
 
-      case expr[:type]
-      when :code then k == key([expr[:code]])
-      when :range then chars_of(k).any? { it.between?(expr[:begin_code], expr[:end_code]) }
+      case expr.type
+      when :code then k == key([expr.code])
+      when :range then chars_of(k).any? { it.between?(expr.begin_code, expr.end_code) }
       when :char_type
         chars_of(k).any? do |c|
-          @sets.char_type?(c, expr[:char_type], expr[:is_ascii_only], expr[:is_positive], @mode)
+          @sets.char_type?(c, expr.char_type, expr.is_ascii_only, expr.is_positive, @mode)
         end
       when :posix_class
         chars_of(k).any? do |c|
-          @sets.posix_class?(c, expr[:posix_class], expr[:is_ascii_only], expr[:is_positive], @mode)
+          @sets.posix_class?(c, expr.posix_class, expr.is_ascii_only, expr.is_positive, @mode)
         end
-      when :char_prop then chars_of(k).any? { @sets.has?(it, expr[:char_prop], @mode) == expr[:is_positive] }
-      when :string then k == key(expr[:codes])
+      when :char_prop then chars_of(k).any? { @sets.has?(it, expr.char_prop, @mode) == expr.is_positive }
+      when :string then k == key(expr.codes)
       when :string_prop
-        (@string_keys[expr[:string_prop]] ||= prop_strings(expr[:string_prop]).to_h { [key(it), true] }).key?(k)
-      when :union then expr[:children].any? { member?(it, k, single:) }
-      when :intersection then expr[:children].all? { member?(it, k, single:) }
+        (@string_keys[expr.string_prop] ||= prop_strings(expr.string_prop).to_h { [key(it), true] }).key?(k)
+      when :union then expr.children.any? { member?(it, k, single:) }
+      when :intersection then expr.children.all? { member?(it, k, single:) }
       when :difference
-        first, *rest = expr[:children]
+        first, *rest = expr.children
         member?(first, k, single:) && rest.none? { member?(it, k, single:) }
-      when :symmetric_difference then expr[:children].count { member?(it, k, single:) }.odd?
-      when :complement then single && !member?(expr[:child], k, single:)
-      else raise NotImplementedError, "class item #{expr[:type]}"
+      when :symmetric_difference then expr.children.count { member?(it, k, single:) }.odd?
+      when :complement then single && !member?(expr.child, k, single:)
+      else raise NotImplementedError, "class item #{expr.type}"
       end
     end
   end

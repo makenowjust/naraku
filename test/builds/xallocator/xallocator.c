@@ -152,7 +152,7 @@ static void make_pattern(void) {
 static nk_error_t parse(void) {
   nk_parser_t parser;
   nk_error_t err =
-    nk_parser_init(&nk_encoding_utf_8, pattern, pattern + pattern_len, nk_parser_options_default(), &parser);
+    nk_parser_init(pattern, pattern + pattern_len, &nk_encoding_utf_8, nk_parser_options_default(), &parser);
   if (err != NK_SUCCESS) {
     return err;
   }

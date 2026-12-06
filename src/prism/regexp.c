@@ -6,15 +6,15 @@
 #include <naraku/internal/syntax.h>
 
 nk_prism_regexp_result_t nk_prism_parse_regexp(
-  const nk_prism_encoding_t* enc,
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
+  const nk_prism_encoding_t* enc,
   nk_parser_options_t options,
   const nk_prism_regexp_callbacks_t* callbacks
 ) {
   nk_prism_regexp_result_t result = {0};
   nk_parser_t parser;
-  result.error = ink_parser_init(NULL, enc->scheme, pattern_bytes, pattern_bytes_end, options, &parser);
+  result.error = ink_parser_init(pattern_bytes, pattern_bytes_end, NULL, enc->scheme, options, &parser);
   if (result.error != NK_SUCCESS) {
     return result;
   }

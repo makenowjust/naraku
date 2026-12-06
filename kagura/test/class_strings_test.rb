@@ -27,10 +27,10 @@ class KaguraClassStringsTest < Minitest::Test
   # string, which is tried right after one character by default, and last
   # under `(*class_sets)`.
   def test_char_of_folded_string
-    assert_search [[0, 2]], '(*string_escapes)[\q{ss|}]', 'ß', is_ignore_case: true
-    assert_search [[0, 2]], '(*string_escapes)(*class_sets)[\q{ss|}]', 'ß', is_ignore_case: true
-    assert_search [[0, 0]], '(*string_escapes)[\q{ss|}]', 'SS', is_ignore_case: true
-    assert_search nil, '(*string_escapes)(*case_fold=simple)[\q{ss}]', 'ß', is_ignore_case: true
+    assert_search [[0, 2]], '(*string_escapes)[\q{ss|}]', 'ß', ignore_case: true
+    assert_search [[0, 2]], '(*string_escapes)(*class_sets)[\q{ss|}]', 'ß', ignore_case: true
+    assert_search [[0, 0]], '(*string_escapes)[\q{ss|}]', 'SS', ignore_case: true
+    assert_search nil, '(*string_escapes)(*case_fold=simple)[\q{ss}]', 'ß', ignore_case: true
   end
 
   # The strings are read backward in a lookbehind.

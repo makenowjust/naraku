@@ -90,7 +90,7 @@ VALUE naraku_c_field(VALUE hash, VALUE key, const char* name) {
 nk_case_fold_t naraku_c_case_fold_get(VALUE value) {
   VALUE hash = naraku_c_struct(value, 2);
   nk_case_fold_t case_fold = {
-    (nk_case_fold_mode_t)NUM2INT(NARAKU_C_FIELD(hash, "mode")),
+    (nk_case_fold_kind_t)NUM2INT(NARAKU_C_FIELD(hash, "kind")),
     (nk_case_fold_locale_t)NUM2INT(NARAKU_C_FIELD(hash, "locale")),
   };
   return case_fold;
@@ -98,7 +98,7 @@ nk_case_fold_t naraku_c_case_fold_get(VALUE value) {
 
 VALUE naraku_c_case_fold_new(nk_case_fold_t case_fold) {
   VALUE h = rb_hash_new();
-  rb_hash_aset(h, ID2SYM(rb_intern("mode")), INT2FIX(case_fold.mode));
+  rb_hash_aset(h, ID2SYM(rb_intern("kind")), INT2FIX(case_fold.kind));
   rb_hash_aset(h, ID2SYM(rb_intern("locale")), INT2FIX(case_fold.locale));
   return h;
 }
@@ -124,7 +124,7 @@ RUBY_FUNC_EXPORTED void Init_naraku(void) {
    * the function `nk_NAME` of the public headers (`include/naraku.h`,
    * `include/naraku_prism.h`), and the constant `Naraku::C::NAME` is the
    * constant or the enumerator `NK_NAME`. It is not the API for the users of
-   * the extension, who use `Naraku::Encoding`, `Naraku::Parser` and the
+   * the extension, who use `Naraku.parse`, `Naraku::Encoding` and the
    * others: these are written in Ruby by the functions of this module. Not
    * every function of the C API has its function here yet.
    *
@@ -137,15 +137,16 @@ RUBY_FUNC_EXPORTED void Init_naraku(void) {
    *   encoding is ignored.
    * - A struct is a Hash by the names of its fields, with all of them, and an
    *   array (a pointer and a length) is an Array.
-   * - Data of C that lives over the calls is an object that holds it: an
-   *   `nk_encoding_t` is a `Naraku::Encoding`, an `nk_parser_t` a
-   *   `Naraku::Parser`, an `nk_head_cache_t` a
-   *   `Naraku::Encoding::HeadCache`, an `nk_prop_cache_t` a
-   *   `Naraku::C::PropCache`, an `nk_node_t` in the arena of its parser a
-   *   `Naraku::C::Node`, and an `nk_prism_encoding_t` a
-   *   `Naraku::C::PrismEncoding`. The function named as the type of the data
-   *   (`encoding_t`, `head_cache_t`, `parser_t`, `node_t`) reads its fields,
-   *   as a Hash.
+   * - Data of C that lives over the calls is an object of a class of this
+   *   module that holds it: an `nk_encoding_t` is a `Naraku::C::Encoding`,
+   *   an `nk_parser_t` a `Naraku::C::Parser`, an `nk_head_cache_t` a
+   *   `Naraku::C::HeadCache`, an `nk_prop_cache_t` a `Naraku::C::PropCache`,
+   *   an `nk_node_t` in the arena of its parser a `Naraku::C::Node`, and an
+   *   `nk_prism_encoding_t` a `Naraku::C::PrismEncoding`. The functions take
+   *   and return the objects of these classes only (not the ones of the API,
+   *   as a `Naraku::Encoding`), and the function named as the type of the
+   *   data (`encoding_t`, `head_cache_t`, `parser_t`, `node_t`) reads its
+   *   fields, as a Hash.
    * - A buffer for an output is not an argument (only its capacity is, where
    *   the function in C takes it): the function returns what is written to
    *   it, as a String or an Array. A function with output parameters returns

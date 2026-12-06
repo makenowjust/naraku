@@ -2,9 +2,9 @@
 
 # Naraku::CaseFold
 
-A class, a subclass of `Data`, defined in `lib/naraku.rb`.
+A class, a subclass of `Data`, defined in `lib/naraku/case_fold.rb`.
 
-The case folding ([`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t)): its mode, `:full` (the default) or
+The case folding ([`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t)): its kind, `:full` (the default) or
 `:simple`, and its locale, `:none` (the default), `:turkic`, `:lithuanian`
 or `:ascii`.
 
@@ -19,53 +19,36 @@ DEFAULT = new
 The default case folding: `:full`, without the rules of a locale
 (`:none`), as [`nk_case_fold_default`](../../c/naraku/encoding.md#nk_case_fold_default).
 
-Defined in `lib/naraku.rb`.
-
-### `LOCALES`
-
-```ruby
-LOCALES = {
-  none: CASE_FOLD_LOCALE_NONE, turkic: CASE_FOLD_LOCALE_TURKIC,
-  lithuanian: CASE_FOLD_LOCALE_LITHUANIAN, ascii: CASE_FOLD_LOCALE_ASCII
-}.freeze
-```
-
-The locales of case folding ([`nk_case_fold_locale_t`](../../c/naraku/encoding.md#nk_case_fold_locale_t)) by their names:
-`:none`, no rules of a locale; `:turkic`, the Turkic rules (`I` to
-U+0131, and U+0130 to `i`), only in the Unicode charset; `:lithuanian`,
-the same as `:none` (Unicode has the rules of a language only for the
-Turkic case folding); and `:ascii`, `A`-`Z` to `a`-`z` and no other
-folds, in both modes.
-
-Defined in `lib/naraku.rb`.
-
-### `MODES`
-
-```ruby
-MODES = { full: CASE_FOLD_MODE_FULL, simple: CASE_FOLD_MODE_SIMPLE }.freeze
-```
-
-The modes of case folding ([`nk_case_fold_mode_t`](../../c/naraku/encoding.md#nk_case_fold_mode_t)) by their names:
-`:full`, the full case folding (with the folds to several codes, such as
-U+00DF to `ss`), and `:simple`, the simple case folding (one code to one
-code).
-
-Defined in `lib/naraku.rb`.
+Defined in `lib/naraku/case_fold.rb`.
 
 ## Class methods
 
 ### `.new`
 
 ```ruby
-new(mode: :full, locale: :none)
+new(kind: :full, locale: :none)
 ```
 
-A case folding of the mode `mode` (a key of `MODES`) and the locale
-`locale` (a key of `LOCALES`). Raises `ArgumentError` for another value.
+A case folding of the kind `kind` (`:full` or `:simple`) and the locale
+`locale` (`:none`, `:turkic`, `:lithuanian` or `:ascii`). Raises
+`ArgumentError` for another value.
 
-Defined in `lib/naraku.rb` (`initialize`).
+Defined in `lib/naraku/case_fold.rb` (`initialize`).
 
 ## Instance methods
+
+### `#kind`
+
+```ruby
+kind
+```
+
+The kind of the case folding ([`nk_case_fold_kind_t`](../../c/naraku/encoding.md#nk_case_fold_kind_t)): `:full` (the
+default), the full case folding (with the folds to several codes, such
+as U+00DF to `ss`), or `:simple`, the simple case folding (one code to
+one code).
+
+A member, defined in `lib/naraku/case_fold.rb`.
 
 ### `#locale`
 
@@ -73,21 +56,14 @@ Defined in `lib/naraku.rb` (`initialize`).
 locale
 ```
 
-The locale of the case folding, a key of `LOCALES`: `:none` (the
-default), `:turkic`, `:lithuanian` or `:ascii`.
+The locale of the case folding ([`nk_case_fold_locale_t`](../../c/naraku/encoding.md#nk_case_fold_locale_t)): `:none` (the
+default), no rules of a locale; `:turkic`, the Turkic rules (`I` to
+U+0131, and U+0130 to `i`), only in the Unicode charset; `:lithuanian`,
+the same as `:none` (Unicode has the rules of a language only for the
+Turkic case folding); or `:ascii`, `A`-`Z` to `a`-`z` and no other
+folds, in both kinds.
 
-A member, defined in `lib/naraku.rb`.
-
-### `#mode`
-
-```ruby
-mode
-```
-
-The mode of the case folding, a key of `MODES`: `:full` (the default)
-or `:simple`.
-
-A member, defined in `lib/naraku.rb`.
+A member, defined in `lib/naraku/case_fold.rb`.
 
 ### `#simple?`
 
@@ -95,7 +71,7 @@ A member, defined in `lib/naraku.rb`.
 simple?
 ```
 
-Whether the mode is `:simple`.
+Whether the kind is `:simple`.
 
-Defined in `lib/naraku.rb`.
+Defined in `lib/naraku/case_fold.rb`.
 

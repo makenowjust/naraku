@@ -57,23 +57,23 @@ get_case_fold_value(case_call_t* call, const char* option, const char* const* na
 // `case_fold_locale=` (`none`, the default, `turkic`, `lithuanian` or
 // `ascii`), each also a hexadecimal number (for an invalid value).
 static bool get_case_fold(case_call_t* call, nk_case_fold_t* out) {
-  static const char* const modes[] = {"full", "simple"};
+  static const char* const kinds[] = {"full", "simple"};
   static const char* const locales[] = {"none", "turkic", "lithuanian", "ascii"};
-  uint32_t mode;
+  uint32_t kind;
   uint32_t locale;
   if (
-    !get_case_fold_value(call, "case_fold", modes, sizeof(modes) / sizeof(modes[0]), &mode) ||
+    !get_case_fold_value(call, "case_fold", kinds, sizeof(kinds) / sizeof(kinds[0]), &kind) ||
     !get_case_fold_value(call, "case_fold_locale", locales, sizeof(locales) / sizeof(locales[0]), &locale)
   ) {
     return false;
   }
-  out->mode = (nk_case_fold_mode_t)mode;
+  out->kind = (nk_case_fold_kind_t)kind;
   out->locale = (nk_case_fold_locale_t)locale;
   return true;
 }
 
 // The simple case folding (no locale).
-static const nk_case_fold_t SIMPLE_CASE_FOLD = {NK_CASE_FOLD_MODE_SIMPLE, NK_CASE_FOLD_LOCALE_NONE};
+static const nk_case_fold_t SIMPLE_CASE_FOLD = {NK_CASE_FOLD_SIMPLE, NK_CASE_FOLD_LOCALE_NONE};
 
 static bool get_case_map_locale(case_call_t* call, nk_case_map_locale_t* out) {
   const char* text = case_option(call, "locale", "none");
