@@ -875,7 +875,10 @@ typedef struct {
    * output and calls again.
    */
   bool no_room;
-  /** Whether some character was changed. */
+  /**
+   * Whether some character of the read bytes was changed (a character that
+   * is not read, as its mapping does not fit, is not counted).
+   */
   bool modified;
 } nk_case_map_t;
 
@@ -1007,7 +1010,10 @@ typedef struct {
    * and calls again.
    */
   bool no_room;
-  /** Whether some character was changed. */
+  /**
+   * Whether some character of the read bytes was changed (a piece that is
+   * not read, as its normalization does not fit, is not counted).
+   */
   bool modified;
 } nk_normalize_t;
 

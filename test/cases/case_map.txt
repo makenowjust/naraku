@@ -153,6 +153,9 @@ case_map UTF-8 upcase - cap=0 => - read=0 error=success
 case_map UTF-8 upcase 'ß' cap=1 => - read=0 no_room=true modified=false
 case_map UTF-8 upcase 'ß' cap=2 => 'SS' read=2 error=success modified=true
 case_map UTF-8 upcase 'aß' cap=2 => 'A' read=1 error=success modified=true
+# `modified` is about the read bytes: `ß`, whose mapping does not fit, is not
+# counted.
+case_map UTF-8 upcase 'Aß' cap=2 => 'A' read=1 error=success modified=false
 
 # GB18030: the 1-byte `i` maps to the 4-byte `İ` (U+0130, the pointer 152 of
 # the four-byte codes) with the Turkic locale, within the bound.

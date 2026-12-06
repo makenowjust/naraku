@@ -1045,21 +1045,23 @@ NARAKU_INLINE nk_normalize_t normalize_run(
     span = starter;
     piece_t piece =
       normalize_piece(scheme, params, w, src, n, starter, check_only ? NULL : dst + written, cap - written);
-    if (piece.modified) {
-      result.modified = true;
-      if (check_only) {
+    if (check_only) {
+      if (piece.modified) {
         // The start of the first piece that changes (nk_encoding_normalized_span).
+        result.modified = true;
         result.read = starter;
         return result;
       }
-    }
-    if (!check_only) {
+    } else {
       if (!piece.written) {
+        // The piece is neither read nor written: `modified` is about the
+        // pieces before it.
         result.read = span;
         result.written = written;
         return result;
       }
       written += piece.len;
+      result.modified |= piece.modified;
     }
     span = starter = pos = piece.end;
     last_ccc = 0;

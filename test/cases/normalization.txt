@@ -91,6 +91,11 @@ normalize UTF-8 nfd 'é' cap=1 => - read=0 no_room=true
 normalize UTF-8 nfd 'aé' cap=2 => 'a' read=1
 normalize UTF-8 nfc 'abc'cc81 cap=2 => 'ab' read=2
 normalize UTF-8 nfc 'abc' cap=2 => 'ab' read=2
+# `modified` is about the read bytes: a piece that does not fit is neither
+# read nor counted, also when it would change.
+normalize UTF-8 nfd 'é' cap=2 => - read=0 no_room=true modified=false
+normalize UTF-8 nfd 'abcé' cap=5 => 'abc' read=3 modified=false
+normalize UTF-8 nfd 'aéb' cap=4 => 'a'65cc81 read=3 modified=true
 # Invalid characters stop the normalization after the text before them.
 normalize UTF-8 nfc 'e'cc81ff'x' => 'é' read=3 error=invalid_byte_sequence modified=true
 normalize UTF-8 nfc 'ab'ff => 'ab' read=2 error=invalid_byte_sequence
