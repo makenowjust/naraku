@@ -2359,6 +2359,16 @@ class ParserTest < Minitest::Test
     assert_equal 1, result[:capture_num]
   end
 
+  # Each group has the span of its name as written in it (with the escapes),
+  # also a group of a name that an earlier group has.
+  def test_group_name_span
+    _, first, second = parse(%q(x(?'a\u0062'y)(?<ab>z)))[:children]
+    assert_equal ['ab', 4, 7], first.values_at(:name, :name_offset, :name_length)
+    assert_equal ['ab', 17, 2], second.values_at(:name, :name_offset, :name_length)
+
+    assert_equal [nil, nil, nil], parse('(a)').values_at(:name, :name_offset, :name_length)
+  end
+
   def test_error_invalid_group_name
     assert_parse_error('(?<-a>)', 'invalid group name', offset: 3, length: 2)
     assert_parse_error('(?<1>a)', 'invalid group name', offset: 3, length: 1)

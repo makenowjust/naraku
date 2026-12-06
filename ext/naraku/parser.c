@@ -653,6 +653,9 @@ static VALUE node_to_h_impl(const nk_parser_t* parser, const nk_node_t* node) {
     case NK_NODE_TYPE_CAPTURE:
       SET(h, "has_name", NK_RBOOL(node->capture.has_name));
       SET(h, "name", node->capture.has_name ? pbuf_to_str(&node->capture.name_buf) : Qnil);
+      // The span of the name as written in this group (`nil` without a name).
+      SET(h, "name_offset", node->capture.has_name ? SIZET2NUM(node->capture.name_offset) : Qnil);
+      SET(h, "name_length", node->capture.has_name ? SIZET2NUM(node->capture.name_length) : Qnil);
       SET(h, "capture_num", UINT2NUM(node->capture.capture_num));
       SET(h, "child", node_to_h_impl(parser, node->capture.child));
       break;
