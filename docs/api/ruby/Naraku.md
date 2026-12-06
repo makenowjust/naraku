@@ -35,7 +35,7 @@ and the classes that hold the data of C) is in [`Naraku::C`](Naraku/C.md) only.
 ### `.parse`
 
 ```ruby
-parse(enc, pattern,
+parse(pattern, enc,
       extended_mode: false, ignore_case: false, dot_allows_newline: false,
       char_type_is_ascii_only: true, posix_char_class_is_ascii_only: false,
       case_fold: Naraku::CaseFold::DEFAULT,
@@ -77,7 +77,7 @@ The switches, as if the pattern began with them (a switch in the
 pattern overrides them):
 
 - `case_fold` (`Naraku::CaseFold::DEFAULT`): the case folding, a
-  [`Naraku::CaseFold`](Naraku/CaseFold.md), as `(*case_fold=...)` (its mode) and
+  [`Naraku::CaseFold`](Naraku/CaseFold.md), as `(*case_fold=...)` (its kind) and
   `(*case_fold_locale=...)` (its locale).
 - `class_sets`, `string_escapes`, `unicode_consistent`,
   `strict_escapes`, `grapheme_cluster_boundaries`,
@@ -101,7 +101,7 @@ Defined in `lib/naraku/parse.rb`. Calls [`nk_parser_init`](../c/naraku/syntax.md
 ### `.parse_light`
 
 ```ruby
-parse_light(enc, pattern, recovers_errors: false, **options) -> light_parse_result
+parse_light(pattern, enc, recovers_errors: false, **options) -> light_parse_result
 ```
 
 Parses the pattern `pattern` (a String) in the encoding `enc` (a

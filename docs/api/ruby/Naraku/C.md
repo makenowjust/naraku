@@ -345,6 +345,20 @@ How a call names its group ([`nk_call_target_kind_t`](../../c/naraku/syntax.md#n
 
 Defined in `ext/naraku/syntax.c` (`DEFINE_CONSTANT`).
 
+### `CASE_FOLD_*` (2 constants)
+
+```c
+DEFINE_CONSTANT(NK_CASE_FOLD_FULL);
+DEFINE_CONSTANT(NK_CASE_FOLD_SIMPLE);
+```
+
+The kinds of case folding ([`nk_case_fold_kind_t`](../../c/naraku/encoding.md#nk_case_fold_kind_t)), the `kind` of an [`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t).
+
+`CASE_FOLD_FULL`,
+`CASE_FOLD_SIMPLE`
+
+Defined in `ext/naraku/encoding.c` (`DEFINE_CONSTANT`).
+
 ### `CASE_FOLD_LOCALE_*` (4 constants)
 
 ```c
@@ -360,20 +374,6 @@ The locales of case folding ([`nk_case_fold_locale_t`](../../c/naraku/encoding.m
 `CASE_FOLD_LOCALE_LITHUANIAN`,
 `CASE_FOLD_LOCALE_NONE`,
 `CASE_FOLD_LOCALE_TURKIC`
-
-Defined in `ext/naraku/encoding.c` (`DEFINE_CONSTANT`).
-
-### `CASE_FOLD_MODE_*` (2 constants)
-
-```c
-DEFINE_CONSTANT(NK_CASE_FOLD_MODE_FULL);
-DEFINE_CONSTANT(NK_CASE_FOLD_MODE_SIMPLE);
-```
-
-The modes of case folding ([`nk_case_fold_mode_t`](../../c/naraku/encoding.md#nk_case_fold_mode_t)), the `mode` of an [`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t).
-
-`CASE_FOLD_MODE_FULL`,
-`CASE_FOLD_MODE_SIMPLE`
 
 Defined in `ext/naraku/encoding.c` (`DEFINE_CONSTANT`).
 
@@ -1002,8 +1002,8 @@ case_fold_valid(case_fold) -> true or false
 ```
 
 [`nk_case_fold_valid`](../../c/naraku/encoding.md#nk_case_fold_valid): whether `case_fold` (an [`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t),
-`{mode:, locale:}`) is valid, that is, its mode is a `CASE_FOLD_MODE_*` and
-its locale a `CASE_FOLD_LOCALE_*`.
+`{kind:, locale:}`) is valid, that is, its kind is `CASE_FOLD_FULL` or
+`CASE_FOLD_SIMPLE`, and its locale a `CASE_FOLD_LOCALE_*`.
 
 Defined in `ext/naraku/encoding.c` (`c_case_fold_valid`). Calls [`nk_case_fold_valid`](../../c/naraku/encoding.md#nk_case_fold_valid).
 
@@ -1081,7 +1081,7 @@ encoding_fold(enc, m, case_fold, code) -> codes
 ```
 
 [`nk_encoding_fold`](../../c/naraku/encoding.md#nk_encoding_fold): the case folding of `code` by `case_fold` (an
-[`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t), `{mode:, locale:}`) in the charset of the mode `m` of
+[`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t), `{kind:, locale:}`) in the charset of the mode `m` of
 `enc`: the codes written to `out_codes`, as many as the function returns
 (none for an invalid `case_fold`).
 
@@ -1430,7 +1430,7 @@ Defined in `ext/naraku/syntax.c` (`c_parser_free`). Calls [`nk_parser_free`](../
 ### `.parser_init`
 
 ```ruby
-parser_init(enc, pattern_bytes, options, parser) -> err
+parser_init(pattern_bytes, enc, options, parser) -> err
 ```
 
 [`nk_parser_init`](../../c/naraku/syntax.md#nk_parser_init): initializes `parser` (`out_parser`: a [`Naraku::C::Parser`](C/Parser.md),
@@ -1513,7 +1513,7 @@ Defined in `ext/naraku/syntax.c` (`c_parser_warnings`). Calls [`nk_parser_warnin
 ### `.prism_parse_regexp`
 
 ```ruby
-prism_parse_regexp(enc, pattern_bytes, options, callbacks) -> {error:, error_offset:, error_length:,
+prism_parse_regexp(pattern_bytes, enc, options, callbacks) -> {error:, error_offset:, error_length:,
 ```
 
 num_capture_groups:, has_named_captures:}

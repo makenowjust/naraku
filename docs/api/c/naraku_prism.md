@@ -106,9 +106,9 @@ The result of `nk_prism_parse_regexp`.
 
 ```c
 nk_prism_regexp_result_t nk_prism_parse_regexp(
-  const nk_prism_encoding_t* enc,
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
+  const nk_prism_encoding_t* enc,
   nk_parser_options_t options,
   const nk_prism_regexp_callbacks_t* callbacks
 );

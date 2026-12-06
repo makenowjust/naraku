@@ -362,7 +362,7 @@ the charset of mode `m` (as Ruby's `rb_sym_constant_char_p`): with the
 Unicode charset, an uppercase or titlecase letter in the version
 `unicode_version` of Unicode (`nk_unicode_is_upper_or_titlecase`); with the
 others, an uppercase code, or a code neither uppercase nor lowercase that
-the full case folding (`NK_CASE_FOLD_MODE_FULL`) changes (`unicode_version` is not
+the full case folding (`NK_CASE_FOLD_FULL`) changes (`unicode_version` is not
 used).
 The charsets other than the Unicode charset answer by a set made at build
 time, with one lookup; the consistent charsets of the UTF-8 of the Japanese
@@ -647,19 +647,19 @@ The codes, by the encoding and the mode:
 
 Returns `NK_ERR_INVALID_CHAR_NAME` if the name is unknown.
 
-## `nk_case_fold_mode_t`
+## `nk_case_fold_kind_t`
 
 ```c
 typedef enum {
-  NK_CASE_FOLD_MODE_FULL = 0,
-  NK_CASE_FOLD_MODE_SIMPLE = 1,
-} nk_case_fold_mode_t;
+  NK_CASE_FOLD_FULL = 0,
+  NK_CASE_FOLD_SIMPLE = 1,
+} nk_case_fold_kind_t;
 ```
 
-The mode of case folding (`(*case_fold=...)` in a pattern).
+The kind of case folding (`(*case_fold=...)` in a pattern).
 
-- `NK_CASE_FOLD_MODE_FULL` = 0: Full case folding (including 1-to-many, such as `ß` to `ss`; the default).
-- `NK_CASE_FOLD_MODE_SIMPLE` = 1: Simple 1-to-1 case folding.
+- `NK_CASE_FOLD_FULL` = 0: Full case folding (including 1-to-many, such as `ß` to `ss`; the default).
+- `NK_CASE_FOLD_SIMPLE` = 1: Simple 1-to-1 case folding.
 
 ## `nk_case_fold_locale_t`
 
@@ -687,7 +687,7 @@ ASCII alone.
 
 ```c
 typedef struct {
-  nk_case_fold_mode_t mode;
+  nk_case_fold_kind_t kind;
   nk_case_fold_locale_t locale;
 } nk_case_fold_t;
 ```
@@ -809,7 +809,7 @@ size_t nk_encoding_fold_classes(
 ```
 
 Writes the classes of case folding of the charset of mode `m` to `out`: one
-class for every folded sequence that other codes fold to. In the full mode,
+class for every folded sequence that other codes fold to. With the full case folding,
 the classes of the folds to several codes are included. Every code whose
 case folding is not itself is in exactly one class, so the classes give all
 the case folding of the charset (e.g. the codes that fold to several codes
