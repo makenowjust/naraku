@@ -14,7 +14,7 @@ runs:
     # and downloaded again only when the versions or the lists of the files
     # change. The cache has only the downloaded data: the mapping tables of
     # data/mappings in the repository are not restored from it.
-    - uses: actions/cache@v4
+    - uses: actions/cache@v6
       with:
         path: |
           data/unicode
