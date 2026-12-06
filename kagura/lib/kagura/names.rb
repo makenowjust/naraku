@@ -92,7 +92,7 @@ module Kagura
     end
 
     # The errors of the lookup of `Naraku::Encoding#char_name_lookup`, by their
-    # messages, and the errors of the pattern for them.
+    # codes, and the errors of the pattern for them.
     LOOKUP_ERRORS = {
       # an unknown name
       Naraku::ErrorCode::INVALID_CHAR_NAME => Naraku::ErrorCode::INVALID_CHAR_NAME_IN_PATTERN,
@@ -100,12 +100,12 @@ module Kagura
       Naraku::ErrorCode::CHAR_NAME_NOT_IN_ENCODING => Naraku::ErrorCode::CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN,
       # a compat charset of an encoding not of Unicode
       Naraku::ErrorCode::UNSUPPORTED_ENCODING => Naraku::ErrorCode::UNSUPPORTED_CHAR_NAME_IN_PATTERN,
-    }.transform_keys { |code| Naraku.error_message(code) }.freeze
+    }.freeze
 
     def char_name_lookup(enc, mode, ascii)
       enc.char_name_lookup(ascii, mode:)
     rescue Naraku::Error => e
-      raise Unresolved, LOOKUP_ERRORS.fetch(e.message)
+      raise Unresolved, LOOKUP_ERRORS.fetch(e.error_code)
     end
 
     # The name as ASCII bytes, or `nil` if it has a character out of ASCII
