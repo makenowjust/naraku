@@ -51,18 +51,11 @@ module Naraku
     # The default limits (`nk_pattern_limits_default`).
     DEFAULT = new
 
-    # From the values of the C API, an `nk_pattern_limits_t` of `Naraku::C`
-    # (for `Naraku::C`): no limit of the stack is `SIZE_MAX` there.
-    def self.from_ext(limits) # :nodoc:
+    def self.from_ext(limits)
       no_limit = limits[:max_parse_stack_size] == C::DEFAULT_MAX_PARSE_STACK_SIZE
       new(**limits, max_parse_stack_size: no_limit ? nil : limits[:max_parse_stack_size])
     end
 
-    # The limits as the C API takes them, an `nk_pattern_limits_t` of
-    # `Naraku::C`: a Hash of its fields, where no limit of the stack
-    # (`max_parse_stack_size` of `nil`) is `NK_DEFAULT_MAX_PARSE_STACK_SIZE`.
-    # `Naraku.parse` and `Naraku.parse_light` call it on the object given as
-    # `limits:`.
     def to_ext
       to_h.merge(max_parse_stack_size: max_parse_stack_size.nil? ? C::DEFAULT_MAX_PARSE_STACK_SIZE : max_parse_stack_size)
     end

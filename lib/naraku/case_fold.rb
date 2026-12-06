@@ -64,14 +64,8 @@ module Naraku
     end.freeze
     private_constant :FROM_EXT, :TO_EXT
 
-    # From the values of the C API, `{kind:, locale:}` (for `Naraku::C`).
-    def self.from_ext(case_fold) = FROM_EXT.fetch(case_fold[:kind]).fetch(case_fold[:locale]) # :nodoc:
+    def self.from_ext(case_fold) = FROM_EXT.fetch(case_fold[:kind]).fetch(case_fold[:locale])
 
-    # The case folding as the C API takes it, an `nk_case_fold_t` of
-    # `Naraku::C`: `{kind:, locale:}`, the values of `nk_case_fold_kind_t` and
-    # of `nk_case_fold_locale_t`. The methods that take a case folding
-    # (`case_fold:` of `Naraku::Encoding#fold`, `#unfold`, `#fold_classes`,
-    # `Naraku.parse` and `Naraku.parse_light`) call it on the given object.
     def to_ext = TO_EXT.fetch(kind).fetch(locale)
   end
 end
