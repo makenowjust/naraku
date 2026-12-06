@@ -63,9 +63,7 @@ Minitest::Test.prepend(NarakuTestRunning) if ENV.key?('NARAKU_TEST_RUNNING_DIR')
 module NarakuLightParserCheck
   # The encodings that have an encoding for prism.
   PRISM_ENCODINGS = Naraku::Encoding.constants.map { Naraku::Encoding.const_get(it) }.select do |encoding|
-    encoding.is_a?(Naraku::Encoding) && Naraku::Parser.new(encoding, ''.b).parse_light.nil?
-  rescue ArgumentError
-    false
+    encoding.is_a?(Naraku::Encoding) && encoding.has_prism_encoding?
   end.freeze
 
   def assert_light_parser_agrees(pattern, encoding: Naraku::Encoding::UTF_8, **)

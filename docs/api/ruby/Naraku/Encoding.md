@@ -594,6 +594,19 @@ has?(code, prop, mode: :compat)
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_has`](../../c/naraku/encoding.md#nk_encoding_has) (through `_has?`).
 
+### `#has_prism_encoding?`
+
+```ruby
+has_prism_encoding?
+```
+
+Whether the encoding has an encoding for prism of the same name, that is,
+whether `nk_prism_encoding_NAME` (`naraku_prism.h`,
+`naraku/prism_encodings.h`) exists for it: `true` or `false`. The light
+parser (`Naraku::Parser#parse_light`) takes only these encodings.
+
+Defined in `ext/naraku/encoding.c` (`encoding_has_prism_encoding_p`).
+
 ### `#inspect`
 
 ```ruby
