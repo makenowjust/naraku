@@ -7,7 +7,9 @@ A class, defined in `ext/naraku/encoding.c`.
 A cache of the heads of the characters of a text for
 `Naraku::Encoding#char_head_cached` ([`nk_head_cache_t`](../../../c/naraku/scheme.md#nk_head_cache_t)): a copy of the
 text and the storage of the cache. A cache is valid only for one scheme
-(`Naraku::Encoding#scheme`).
+(`Naraku::Encoding#scheme`), the one of the encoding that first uses it:
+the encodings of that scheme may share it, and the others raise
+`ArgumentError`.
 
 ## Class methods
 
@@ -19,7 +21,10 @@ new(bytes, words)
 
 A cache for the text `bytes` (copied), with the storage of `words` 64-bit
 words for the heads at the offsets below `words * 64`
-([`nk_head_cache_init`](../../../c/naraku/scheme.md#nk_head_cache_init)). Raises `ArgumentError` for a negative `words`.
+([`nk_head_cache_init`](../../../c/naraku/scheme.md#nk_head_cache_init)). The cache takes the scheme of the encoding that
+first uses it (`Naraku::Encoding#char_head_cached`), which raises
+`ArgumentError` when it is used with an encoding of another scheme. Raises
+`ArgumentError` for a negative `words`.
 
 Defined in `ext/naraku/encoding.c` (`head_cache_s_new`). Calls [`nk_head_cache_init`](../../../c/naraku/scheme.md#nk_head_cache_init).
 

@@ -478,7 +478,8 @@ Whether the byte `byte` (0 to 255) can be a byte other than the first byte
 of a character (a continuation byte or a trail byte) in the scheme
 ([`nk_scheme_can_be_non_first_byte`](../../c/naraku/scheme.md#nk_scheme_can_be_non_first_byte)): `true` or `false`. For example,
 0x80..0xBF in UTF-8, and 0x40..0x7E and 0x80..0xFC in Shift_JIS; always
-`false` in the single-byte schemes.
+`false` in the single-byte schemes. Raises `ArgumentError` for another
+value of `byte`.
 
 Defined in `ext/naraku/encoding.c` (`encoding_can_be_non_first_byte_p`). Calls [`nk_scheme_can_be_non_first_byte`](../../c/naraku/scheme.md#nk_scheme_can_be_non_first_byte).
 
@@ -536,7 +537,9 @@ char_head_cached(cache, pos)
 [`Naraku::Encoding::HeadCache`](Encoding/HeadCache.md)) at the position `pos`, with the cache for a
 scheme with `FLAG_BACK_LINEAR` ([`nk_scheme_char_head_cached`](../../c/naraku/scheme.md#nk_scheme_char_head_cached)); a position
 beyond the storage of the cache is answered without it. A cache is for one
-scheme. Raises `ArgumentError` for a position beyond the text.
+scheme, the one of the encoding that first uses it: the encodings of the
+same scheme (`scheme`) may share it. Raises `ArgumentError` for a position
+beyond the text, and when the cache is of another scheme.
 
 Defined in `ext/naraku/encoding.c` (`encoding_char_head_cached`). Calls [`nk_scheme_char_head_cached`](../../c/naraku/scheme.md#nk_scheme_char_head_cached).
 
@@ -966,6 +969,7 @@ Whether the byte `byte` (0 to 255) is a single-byte character by itself in
 the scheme ([`nk_scheme_info_is_single_byte_char`](../../c/naraku/scheme.md#nk_scheme_info_is_single_byte_char)): `true` or `false`. They
 are not always the bytes below `single_byte_below`: in Shift_JIS,
 0xA1..0xDF (the single-byte katakana) are also single-byte characters.
+Raises `ArgumentError` for another value of `byte`.
 
 Defined in `ext/naraku/encoding.c` (`encoding_single_byte_char_p`). Calls [`nk_scheme_info`](../../c/naraku/scheme.md#nk_scheme_info), [`nk_scheme_info_is_single_byte_char`](../../c/naraku/scheme.md#nk_scheme_info_is_single_byte_char).
 

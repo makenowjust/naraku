@@ -26,10 +26,16 @@ const nk_encoding_t* naraku_encoding_get(VALUE obj) {
   return (const nk_encoding_t*)rb_check_typeddata(obj, &encoding_type);
 }
 
+// The scheme of a `head_cache_t` that is not used yet.
+#define HEAD_CACHE_NO_SCHEME (-1)
+
 typedef struct {
   nk_head_cache_t cache;
   uint8_t* bytes;
   size_t len;
+  // The scheme (`nk_scheme_t`) that the cache was first used with, or
+  // `HEAD_CACHE_NO_SCHEME`: a cache is valid only for one scheme.
+  int scheme;
 } head_cache_t;
 
 static void head_cache_free(void* ptr) {
@@ -85,6 +91,15 @@ static size_t get_position(VALUE bytes, VALUE pos) {
     rb_raise(rb_eArgError, "position out of range");
   }
   return p;
+}
+
+// A byte, an Integer of 0 to 255 (`NUM2UINT` would wrap a negative one).
+static uint8_t get_byte(VALUE byte) {
+  VALUE b = rb_to_int(byte);
+  if (!FIXNUM_P(b) || FIX2LONG(b) < 0 || FIX2LONG(b) > 0xFF) {
+    rb_raise(rb_eArgError, "byte out of range");
+  }
+  return (uint8_t)FIX2LONG(b);
 }
 
 // A capacity of an output String (`rb_str_buf_new` takes a `long`).
@@ -167,10 +182,11 @@ static VALUE encoding_scheme(VALUE self) {
  * the scheme (`nk_scheme_info_is_single_byte_char`): `true` or `false`. They
  * are not always the bytes below `single_byte_below`: in Shift_JIS,
  * 0xA1..0xDF (the single-byte katakana) are also single-byte characters.
+ * Raises `ArgumentError` for another value of `byte`.
  */
 static VALUE encoding_single_byte_char_p(VALUE self, VALUE byte) {
   const nk_scheme_info_t* info = nk_scheme_info(naraku_encoding_get(self)->scheme);
-  return nk_scheme_info_is_single_byte_char(info, (uint8_t)NUM2UINT(byte)) ? Qtrue : Qfalse;
+  return NK_RBOOL(nk_scheme_info_is_single_byte_char(info, get_byte(byte)));
 }
 
 /*
@@ -178,10 +194,11 @@ static VALUE encoding_single_byte_char_p(VALUE self, VALUE byte) {
  * of a character (a continuation byte or a trail byte) in the scheme
  * (`nk_scheme_can_be_non_first_byte`): `true` or `false`. For example,
  * 0x80..0xBF in UTF-8, and 0x40..0x7E and 0x80..0xFC in Shift_JIS; always
- * `false` in the single-byte schemes.
+ * `false` in the single-byte schemes. Raises `ArgumentError` for another
+ * value of `byte`.
  */
 static VALUE encoding_can_be_non_first_byte_p(VALUE self, VALUE byte) {
-  return nk_scheme_can_be_non_first_byte(naraku_encoding_get(self)->scheme, (uint8_t)NUM2UINT(byte)) ? Qtrue : Qfalse;
+  return NK_RBOOL(nk_scheme_can_be_non_first_byte(naraku_encoding_get(self)->scheme, get_byte(byte)));
 }
 
 // Returns `[status, len, code, missing]`.
@@ -291,17 +308,22 @@ static VALUE encoding_char_head(VALUE self, VALUE bytes, VALUE pos) {
  * `Naraku::Encoding::HeadCache`) at the position `pos`, with the cache for a
  * scheme with `FLAG_BACK_LINEAR` (`nk_scheme_char_head_cached`); a position
  * beyond the storage of the cache is answered without it. A cache is for one
- * scheme. Raises `ArgumentError` for a position beyond the text.
+ * scheme, the one of the encoding that first uses it: the encodings of the
+ * same scheme (`scheme`) may share it. Raises `ArgumentError` for a position
+ * beyond the text, and when the cache is of another scheme.
  */
 static VALUE encoding_char_head_cached(VALUE self, VALUE cache_obj, VALUE pos) {
   head_cache_t* data = (head_cache_t*)rb_check_typeddata(cache_obj, &head_cache_type);
+  nk_scheme_t scheme = naraku_encoding_get(self)->scheme;
+  if (data->scheme != HEAD_CACHE_NO_SCHEME && data->scheme != (int)scheme) {
+    rb_raise(rb_eArgError, "the cache is of another scheme");
+  }
   size_t p = NUM2SIZET(pos);
   if (p > data->len) {
     rb_raise(rb_eArgError, "position out of range");
   }
-  return SIZET2NUM(
-    nk_scheme_char_head_cached(naraku_encoding_get(self)->scheme, data->bytes, data->len, p, &data->cache)
-  );
+  data->scheme = (int)scheme;
+  return SIZET2NUM(nk_scheme_char_head_cached(scheme, data->bytes, data->len, p, &data->cache));
 }
 
 // Returns `[status, bytes]`, or `[status, len]` if `cap` is `nil`.
@@ -685,7 +707,10 @@ static VALUE encoding_has_prism_encoding_p(VALUE self) {
 /*
  * A cache for the text `bytes` (copied), with the storage of `words` 64-bit
  * words for the heads at the offsets below `words * 64`
- * (`nk_head_cache_init`). Raises `ArgumentError` for a negative `words`.
+ * (`nk_head_cache_init`). The cache takes the scheme of the encoding that
+ * first uses it (`Naraku::Encoding#char_head_cached`), which raises
+ * `ArgumentError` when it is used with an encoding of another scheme. Raises
+ * `ArgumentError` for a negative `words`.
  */
 static VALUE head_cache_s_new(VALUE klass, VALUE bytes, VALUE words) {
   StringValue(bytes);
@@ -695,6 +720,7 @@ static VALUE head_cache_s_new(VALUE klass, VALUE bytes, VALUE words) {
   }
 
   head_cache_t* data = ALLOC(head_cache_t);
+  data->scheme = HEAD_CACHE_NO_SCHEME;
   data->len = BYTES_LEN(bytes);
   data->bytes = ALLOC_N(uint8_t, data->len > 0 ? data->len : 1);
   memcpy(data->bytes, BYTES_PTR(bytes), data->len);
@@ -957,7 +983,9 @@ void Init_naraku_encoding(void) {
    * A cache of the heads of the characters of a text for
    * `Naraku::Encoding#char_head_cached` (`nk_head_cache_t`): a copy of the
    * text and the storage of the cache. A cache is valid only for one scheme
-   * (`Naraku::Encoding#scheme`).
+   * (`Naraku::Encoding#scheme`), the one of the encoding that first uses it:
+   * the encodings of that scheme may share it, and the others raise
+   * `ArgumentError`.
    */
   naraku_cHeadCache = rb_define_class_under(naraku_cEncoding, "HeadCache", rb_cObject);
   rb_undef_alloc_func(naraku_cHeadCache);
