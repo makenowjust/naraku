@@ -903,6 +903,38 @@ class ParserTest < Minitest::Test
                        offset: 2, length: 8, encoding: utf16)
   end
 
+  # `\\` is not a byte either: in Windows-31J, it is not the second byte 0x5C
+  # of `表` (0x95 0x5C).
+  def test_escaped_backslash_ends_run_of_byte_escapes
+    w31j = Naraku::Encoding::WINDOWS_31J
+    assert_equal '表'.encode('Windows-31J').b, parse('\x95\x5C'.b, encoding: w31j)[:buf].b
+    assert_parse_error('\x95\\\\'.b, 'incomplete escaped byte sequence', offset: 0, length: 4, encoding: w31j)
+  end
+
+  # Outside a class, the digits after `\` that are a back reference alone
+  # (`\1`..`\9`, and a larger number when as many groups are before it) are a
+  # back reference also after an escape of a byte, which ends the run there;
+  # the others are an octal escape.
+  def test_back_reference_ends_run_of_byte_escapes
+    utf16 = Naraku::Encoding::UTF_16LE
+    to_utf16 = ->(s) { s.encode('UTF-16LE').b }
+    assert_parse_error(to_utf16['(a)\x41\1'], 'incomplete escaped byte sequence',
+                       offset: 6, length: 8, encoding: utf16)
+    assert_parse_error(to_utf16['\x41\1'], 'incomplete escaped byte sequence', offset: 0, length: 8, encoding: utf16)
+    assert_parse_error(to_utf16["#{'(a)' * 12}\\x41\\12"], 'incomplete escaped byte sequence',
+                       offset: 72, length: 8, encoding: utf16)
+    assert_parse_error('(a)\xE3\1', 'incomplete escaped byte sequence', offset: 3, length: 4)
+    # Not a back reference: an octal escape (41 0A, 41 41).
+    assert_equal 0x0A41.chr(Encoding::UTF_16LE).b,
+                 parse(to_utf16["#{'(a)' * 11}\\x41\\12"], encoding: utf16)[:children].last[:buf].b
+    assert_equal 0x4141.chr(Encoding::UTF_16LE).b, parse(to_utf16['\x41\101'], encoding: utf16)[:buf].b
+
+    # In a class and in a name, the digits are an octal escape (41 01).
+    assert_equal 0x0141.chr(Encoding::UTF_8), class_sexp(parse(to_utf16['(a)[\x41\1]'], encoding: utf16)[:children][1])
+    assert_equal to_utf16['a'] + 0x0141.chr(Encoding::UTF_16LE).b,
+                 parse(to_utf16['(?<a\x41\1>x)'], encoding: utf16)[:name].b
+  end
+
   UNKNOWN_ESCAPES = {
     '\\p' => [0, 2], '\\pL' => [0, 2], '\\P' => [0, 2], '\\k' => [0, 2], '\\ka' => [0, 2], '\\g' => [0, 2],
     '\\ga' => [0, 2], '\\i' => [0, 2], '\\N' => [0, 2], '\\O' => [0, 2], '\\o{101}' => [0, 2], '\\Q' => [0, 2],
