@@ -3287,6 +3287,53 @@ typedef struct {
 } ink_automaton_absences_optional_t;
 
 /**
+ * The program lowered of the IR (`lower`): the parts of which the
+ * program is made, and nothing else of the stage (the IR, the Lowering
+ * and the passes are not in it, and are freed with the arena of the
+ * stage in C).
+ */
+typedef struct {
+  // The instructions of the program (`Lowering#insns`).
+  ink_lowering_insn_array_t* insns;
+  // The tables of the IR that the program has, with the strings and the
+  // sets that the lowering, the prefilter and the automata add to them:
+  // the strings (`IR#strs`), the strings of the codes after the case
+  // folding (`IR#fold_strs`), the case foldings (`IR#folds`), the sets
+  // (`IR#sets`), the lists of the numbers of groups (`IR#group_lists`)
+  // and the repetitions (`IR#repeats`).
+  ink_u8_array_array_t* strs;
+  ink_u32_array_array_t* fold_strs;
+  ink_ir_fold_array_t* folds;
+  ink_code_range_array_array_t* sets;
+  ink_u32_array_array_t* group_lists;
+  ink_ir_repetition_array_t* repeats;
+  // The numbers of the atomic groups, of the lookarounds, of the
+  // shortest matches of the absence operators and of the groups of the
+  // IR (`IR#num_atomics`, ...).
+  size_t num_atomics;
+  size_t num_looks;
+  size_t num_shortest_matches;
+  uint32_t num_captures;
+  // The memo locations of the program (`Lowering#memoization`).
+  ink_lowering_memoization_t memo;
+  // Whether a memo location is in a lookbehind, where the matching may
+  // reach it before the position where it began
+  // (`MemoLocations#backward?`).
+  bool memo_backward;
+  // The prefilter (`Prefilter.of`, or `Prefilter.none` without the
+  // optimizations).
+  ink_prefilter_fields_t prefilter;
+  // The NFA of the program (`Automaton#to_a`), or nil.
+  ink_automaton_nfa_optional_t nfa;
+  // Whether the program has no NFA because it would be larger than its
+  // limit (`Automaton#too_large?`).
+  bool nfa_too_large;
+  // The automata of the absence operators (`Automaton#absences`), nil for
+  // a pattern without them.
+  ink_automaton_absences_optional_t absences;
+} ink_pipeline_lowered_t;
+
+/**
  * An array of `ink_class_set_reader_operation_t` (an Array of Ruby), in the arena of the compiler.
  */
 typedef struct {
@@ -4276,33 +4323,6 @@ typedef struct {
   ink_usize_array_t* layout;
   ink_usize_optional_array_t* position;
 } ink_lowering_t;
-
-/**
- * The program lowered of the IR (`lower`), of which the program is made.
- */
-typedef struct {
-  // The Lowering, with the instructions of the program, and the IR with
-  // the strings and the sets that the lowering, the prefilter and the
-  // automata add to it.
-  ink_lowering_t* lowering;
-  // The memo locations of the program (`Lowering#memoization`).
-  ink_lowering_memoization_t memo;
-  // Whether a memo location is in a lookbehind, where the matching may
-  // reach it before the position where it began
-  // (`MemoLocations#backward?`).
-  bool memo_backward;
-  // The prefilter (`Prefilter.of`, or `Prefilter.none` without the
-  // optimizations).
-  ink_prefilter_fields_t prefilter;
-  // The NFA of the program (`Automaton#to_a`), or nil.
-  ink_automaton_nfa_optional_t nfa;
-  // Whether the program has no NFA because it would be larger than its
-  // limit (`Automaton#too_large?`).
-  bool nfa_too_large;
-  // The automata of the absence operators (`Automaton#absences`), nil for
-  // a pattern without them.
-  ink_automaton_absences_optional_t absences;
-} ink_pipeline_lowered_t;
 
 /**
  * The larger of `a` and `b` (`[a, b].max`).
@@ -10031,6 +10051,1207 @@ static inline bool ink_u32_array_array_include(const ink_u32_array_array_t* arra
 }
 
 /**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t
+ink_ir_op_array_copy(ink_compiler_t* compiler, const ink_ir_op_array_t* value, ink_ir_op_array_t** out_value) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_op_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_ir_op_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_ir_op_array_t* array = *out_value;
+  *array = (ink_ir_op_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_ir_op_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_ir_op_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t
+ink_usize_array_copy(ink_compiler_t* compiler, const ink_usize_array_t* value, ink_usize_array_t** out_value) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_usize_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_usize_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_usize_array_t* array = *out_value;
+  *array = (ink_usize_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(size_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (size_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the objects that `value` of the result of a stage points to into the
+ * arena of the compiler (`ink_compiler_copy`).
+ */
+static inline nk_error_t ink_ir_split_copy(ink_compiler_t* compiler, ink_ir_split_t value, ink_ir_split_t* out_value) {
+  *out_value = value;
+  return ink_usize_array_copy(compiler, value.blocks, &out_value->blocks);
+}
+
+/**
+ * Copies the objects that `value` of the result of a stage points to into the
+ * arena of the compiler (`ink_compiler_copy`).
+ */
+static inline nk_error_t ink_ir_term_copy(ink_compiler_t* compiler, ink_ir_term_t value, ink_ir_term_t* out_value) {
+  *out_value = value;
+  switch (value.tag) {
+    case INK_IR_TERM_SPLIT:
+      return ink_ir_split_copy(compiler, value.as.split, &out_value->as.split);
+    default:
+      return NK_SUCCESS;
+  }
+}
+
+/**
+ * Copies the objects that `value` of the result of a stage points to into the
+ * arena of the compiler (`ink_compiler_copy`).
+ */
+static inline nk_error_t ink_ir_block_copy(ink_compiler_t* compiler, ink_ir_block_t value, ink_ir_block_t* out_value) {
+  nk_error_t err;
+  *out_value = value;
+  err = ink_ir_op_array_copy(compiler, value.ops, &out_value->ops);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  return ink_ir_term_copy(compiler, value.term, &out_value->term);
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t
+ink_ir_block_array_copy(ink_compiler_t* compiler, const ink_ir_block_array_t* value, ink_ir_block_array_t** out_value) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_block_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_ir_block_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_ir_block_array_t* array = *out_value;
+  *array = (ink_ir_block_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_ir_block_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_ir_block_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  for (size_t i = 0; i < value->len; i++) {
+    err = ink_ir_block_copy(compiler, value->items[i], &array->items[i]);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t ink_ir_region_array_copy(
+  ink_compiler_t* compiler,
+  const ink_ir_region_array_t* value,
+  ink_ir_region_array_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_region_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_ir_region_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_ir_region_array_t* array = *out_value;
+  *array = (ink_ir_region_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_ir_region_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_ir_region_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t
+ink_u8_array_copy(ink_compiler_t* compiler, const ink_u8_array_t* value, ink_u8_array_t** out_value) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_u8_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_u8_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_u8_array_t* array = *out_value;
+  *array = (ink_u8_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(uint8_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (uint8_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t
+ink_u8_array_array_copy(ink_compiler_t* compiler, const ink_u8_array_array_t* value, ink_u8_array_array_t** out_value) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_u8_array_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_u8_array_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_u8_array_array_t* array = *out_value;
+  *array = (ink_u8_array_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_u8_array_t*), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_u8_array_t**)items;
+  array->len = value->len;
+  array->cap = value->len;
+  for (size_t i = 0; i < value->len; i++) {
+    err = ink_u8_array_copy(compiler, value->items[i], &array->items[i]);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t
+ink_u32_array_copy(ink_compiler_t* compiler, const ink_u32_array_t* value, ink_u32_array_t** out_value) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_u32_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_u32_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_u32_array_t* array = *out_value;
+  *array = (ink_u32_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(uint32_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (uint32_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t ink_u32_array_array_copy(
+  ink_compiler_t* compiler,
+  const ink_u32_array_array_t* value,
+  ink_u32_array_array_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_u32_array_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_u32_array_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_u32_array_array_t* array = *out_value;
+  *array = (ink_u32_array_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_u32_array_t*), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_u32_array_t**)items;
+  array->len = value->len;
+  array->cap = value->len;
+  for (size_t i = 0; i < value->len; i++) {
+    err = ink_u32_array_copy(compiler, value->items[i], &array->items[i]);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t
+ink_ir_fold_array_copy(ink_compiler_t* compiler, const ink_ir_fold_array_t* value, ink_ir_fold_array_t** out_value) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_fold_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_ir_fold_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_ir_fold_array_t* array = *out_value;
+  *array = (ink_ir_fold_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_ir_fold_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_ir_fold_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t ink_code_range_array_copy(
+  ink_compiler_t* compiler,
+  const ink_code_range_array_t* value,
+  ink_code_range_array_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_code_range_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_code_range_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_code_range_array_t* array = *out_value;
+  *array = (ink_code_range_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_code_range_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_code_range_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t ink_code_range_array_array_copy(
+  ink_compiler_t* compiler,
+  const ink_code_range_array_array_t* value,
+  ink_code_range_array_array_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_code_range_array_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_code_range_array_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_code_range_array_array_t* array = *out_value;
+  *array = (ink_code_range_array_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_code_range_array_t*), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_code_range_array_t**)items;
+  array->len = value->len;
+  array->cap = value->len;
+  for (size_t i = 0; i < value->len; i++) {
+    err = ink_code_range_array_copy(compiler, value->items[i], &array->items[i]);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t ink_ir_repetition_array_copy(
+  ink_compiler_t* compiler,
+  const ink_ir_repetition_array_t* value,
+  ink_ir_repetition_array_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_repetition_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_ir_repetition_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_ir_repetition_array_t* array = *out_value;
+  *array = (ink_ir_repetition_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_ir_repetition_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_ir_repetition_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t
+ink_bool_array_copy(ink_compiler_t* compiler, const ink_bool_array_t* value, ink_bool_array_t** out_value) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_bool_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_bool_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_bool_array_t* array = *out_value;
+  *array = (ink_bool_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(bool), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (bool*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t
+ink_ir_look_array_copy(ink_compiler_t* compiler, const ink_ir_look_array_t* value, ink_ir_look_array_t** out_value) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_look_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_ir_look_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_ir_look_array_t* array = *out_value;
+  *array = (ink_ir_look_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_ir_look_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_ir_look_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t ink_ir_shortest_match_contents_array_copy(
+  ink_compiler_t* compiler,
+  const ink_ir_shortest_match_contents_array_t* value,
+  ink_ir_shortest_match_contents_array_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_shortest_match_contents_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_ir_shortest_match_contents_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_ir_shortest_match_contents_array_t* array = *out_value;
+  *array = (ink_ir_shortest_match_contents_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_ir_shortest_match_contents_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_ir_shortest_match_contents_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the Hash `value` of the result of a stage into the arena of the compiler,
+ * once (`ink_compiler_copy`): its entries, as many as they are, the objects that
+ * they point to, and its hash table.
+ */
+static inline nk_error_t ink_u8_array_to_usize_map_copy(
+  ink_compiler_t* compiler,
+  const ink_u8_array_to_usize_map_t* value,
+  ink_u8_array_to_usize_map_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_u8_array_to_usize_map_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_u8_array_to_usize_map_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_u8_array_to_usize_map_t* map = *out_value;
+  *map = (ink_u8_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  if (value->len > 0) {
+    void* entries;
+    err = ink_compiler_dup(compiler, value->entries, value->len * sizeof(ink_u8_array_to_usize_map_entry_t), &entries);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_u8_array_to_usize_map_entry_t*)entries;
+    map->len = value->len;
+    map->cap = value->len;
+  }
+  for (size_t i = 0; i < map->len; i++) {
+    err = ink_u8_array_copy(compiler, value->entries[i].key, &map->entries[i].key);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  if (value->slots.len > 0) {
+    void* slots;
+    err = ink_compiler_dup(compiler, value->slots.items, value->slots.len * sizeof(size_t), &slots);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the Hash `value` of the result of a stage into the arena of the compiler,
+ * once (`ink_compiler_copy`): its entries, as many as they are, the objects that
+ * they point to, and its hash table.
+ */
+static inline nk_error_t ink_u32_array_to_usize_map_copy(
+  ink_compiler_t* compiler,
+  const ink_u32_array_to_usize_map_t* value,
+  ink_u32_array_to_usize_map_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_u32_array_to_usize_map_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_u32_array_to_usize_map_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_u32_array_to_usize_map_t* map = *out_value;
+  *map = (ink_u32_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  if (value->len > 0) {
+    void* entries;
+    err = ink_compiler_dup(compiler, value->entries, value->len * sizeof(ink_u32_array_to_usize_map_entry_t), &entries);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_u32_array_to_usize_map_entry_t*)entries;
+    map->len = value->len;
+    map->cap = value->len;
+  }
+  for (size_t i = 0; i < map->len; i++) {
+    err = ink_u32_array_copy(compiler, value->entries[i].key, &map->entries[i].key);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  if (value->slots.len > 0) {
+    void* slots;
+    err = ink_compiler_dup(compiler, value->slots.items, value->slots.len * sizeof(size_t), &slots);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the Hash `value` of the result of a stage into the arena of the compiler,
+ * once (`ink_compiler_copy`): its entries, as many as they are, the objects that
+ * they point to, and its hash table.
+ */
+static inline nk_error_t ink_ir_fold_to_usize_map_copy(
+  ink_compiler_t* compiler,
+  const ink_ir_fold_to_usize_map_t* value,
+  ink_ir_fold_to_usize_map_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_fold_to_usize_map_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_ir_fold_to_usize_map_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_ir_fold_to_usize_map_t* map = *out_value;
+  *map = (ink_ir_fold_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  if (value->len > 0) {
+    void* entries;
+    err = ink_compiler_dup(compiler, value->entries, value->len * sizeof(ink_ir_fold_to_usize_map_entry_t), &entries);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_ir_fold_to_usize_map_entry_t*)entries;
+    map->len = value->len;
+    map->cap = value->len;
+  }
+  if (value->slots.len > 0) {
+    void* slots;
+    err = ink_compiler_dup(compiler, value->slots.items, value->slots.len * sizeof(size_t), &slots);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the Hash `value` of the result of a stage into the arena of the compiler,
+ * once (`ink_compiler_copy`): its entries, as many as they are, the objects that
+ * they point to, and its hash table.
+ */
+static inline nk_error_t ink_code_range_array_to_usize_map_copy(
+  ink_compiler_t* compiler,
+  const ink_code_range_array_to_usize_map_t* value,
+  ink_code_range_array_to_usize_map_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_code_range_array_to_usize_map_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_code_range_array_to_usize_map_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_code_range_array_to_usize_map_t* map = *out_value;
+  *map = (ink_code_range_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  if (value->len > 0) {
+    void* entries;
+    err = ink_compiler_dup(
+      compiler,
+      value->entries,
+      value->len * sizeof(ink_code_range_array_to_usize_map_entry_t),
+      &entries
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_code_range_array_to_usize_map_entry_t*)entries;
+    map->len = value->len;
+    map->cap = value->len;
+  }
+  for (size_t i = 0; i < map->len; i++) {
+    err = ink_code_range_array_copy(compiler, value->entries[i].key, &map->entries[i].key);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  if (value->slots.len > 0) {
+    void* slots;
+    err = ink_compiler_dup(compiler, value->slots.items, value->slots.len * sizeof(size_t), &slots);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the instance `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its instance variables, and the objects
+ * that they point to.
+ */
+static inline nk_error_t ink_ir_copy(ink_compiler_t* compiler, const ink_ir_t* value, ink_ir_t** out_value) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_ir_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_ir_t* instance = *out_value;
+  err = ink_ir_block_array_copy(compiler, value->blocks, &instance->blocks);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_ir_region_array_copy(compiler, value->regions, &instance->regions);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_u8_array_array_copy(compiler, value->strs, &instance->strs);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_u32_array_array_copy(compiler, value->fold_strs, &instance->fold_strs);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_ir_fold_array_copy(compiler, value->folds, &instance->folds);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_code_range_array_array_copy(compiler, value->sets, &instance->sets);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_u32_array_array_copy(compiler, value->group_lists, &instance->group_lists);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_ir_repetition_array_copy(compiler, value->repeats, &instance->repeats);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_bool_array_copy(compiler, value->repeat_sets_groups, &instance->repeat_sets_groups);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_ir_look_array_copy(compiler, value->looks, &instance->looks);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_ir_shortest_match_contents_array_copy(
+    compiler,
+    value->shortest_match_contents,
+    &instance->shortest_match_contents
+  );
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_u8_array_to_usize_map_copy(compiler, value->str_index, &instance->str_index);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_u32_array_to_usize_map_copy(compiler, value->fold_str_index, &instance->fold_str_index);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_ir_fold_to_usize_map_copy(compiler, value->fold_index, &instance->fold_index);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_code_range_array_to_usize_map_copy(compiler, value->set_index, &instance->set_index);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  return ink_u32_array_to_usize_map_copy(compiler, value->group_list_index, &instance->group_list_index);
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t ink_lowering_insn_array_copy(
+  ink_compiler_t* compiler,
+  const ink_lowering_insn_array_t* value,
+  ink_lowering_insn_array_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_lowering_insn_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_lowering_insn_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_lowering_insn_array_t* array = *out_value;
+  *array = (ink_lowering_insn_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_lowering_insn_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_lowering_insn_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t ink_lowering_memo_location_array_copy(
+  ink_compiler_t* compiler,
+  const ink_lowering_memo_location_array_t* value,
+  ink_lowering_memo_location_array_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_lowering_memo_location_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_lowering_memo_location_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_lowering_memo_location_array_t* array = *out_value;
+  *array = (ink_lowering_memo_location_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_lowering_memo_location_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_lowering_memo_location_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t ink_memo_locations_dep_array_copy(
+  ink_compiler_t* compiler,
+  const ink_memo_locations_dep_array_t* value,
+  ink_memo_locations_dep_array_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_memo_locations_dep_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_memo_locations_dep_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_memo_locations_dep_array_t* array = *out_value;
+  *array = (ink_memo_locations_dep_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_memo_locations_dep_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_memo_locations_dep_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the objects that `value` of the result of a stage points to into the
+ * arena of the compiler (`ink_compiler_copy`).
+ */
+static inline nk_error_t ink_lowering_memoization_copy(
+  ink_compiler_t* compiler,
+  ink_lowering_memoization_t value,
+  ink_lowering_memoization_t* out_value
+) {
+  nk_error_t err;
+  *out_value = value;
+  err = ink_lowering_memo_location_array_copy(compiler, value.locations, &out_value->locations);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  return ink_memo_locations_dep_array_copy(compiler, value.deps, &out_value->deps);
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t ink_alphabet_nfa_state_array_copy(
+  ink_compiler_t* compiler,
+  const ink_alphabet_nfa_state_array_t* value,
+  ink_alphabet_nfa_state_array_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_alphabet_nfa_state_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_alphabet_nfa_state_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_alphabet_nfa_state_array_t* array = *out_value;
+  *array = (ink_alphabet_nfa_state_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_alphabet_nfa_state_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_alphabet_nfa_state_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the objects that `value` of the result of a stage points to into the
+ * arena of the compiler (`ink_compiler_copy`).
+ */
+static inline nk_error_t
+ink_alphabet_classes_copy(ink_compiler_t* compiler, ink_alphabet_classes_t value, ink_alphabet_classes_t* out_value) {
+  *out_value = value;
+  return ink_u32_array_copy(compiler, value.ranges, &out_value->ranges);
+}
+
+/**
+ * Copies the objects that `value` of the result of a stage points to into the
+ * arena of the compiler (`ink_compiler_copy`).
+ */
+static inline nk_error_t ink_alphabet_classes_optional_copy(
+  ink_compiler_t* compiler,
+  ink_alphabet_classes_optional_t value,
+  ink_alphabet_classes_optional_t* out_value
+) {
+  *out_value = value;
+  if (!value.present) {
+    return NK_SUCCESS;
+  }
+  return ink_alphabet_classes_copy(compiler, value.value, &out_value->value);
+}
+
+/**
+ * Copies the objects that `value` of the result of a stage points to into the
+ * arena of the compiler (`ink_compiler_copy`).
+ */
+static inline nk_error_t
+ink_automaton_nfa_copy(ink_compiler_t* compiler, ink_automaton_nfa_t value, ink_automaton_nfa_t* out_value) {
+  nk_error_t err;
+  *out_value = value;
+  err = ink_alphabet_nfa_state_array_copy(compiler, value.states, &out_value->states);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_alphabet_nfa_state_array_copy(compiler, value.reverse_states, &out_value->reverse_states);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  return ink_alphabet_classes_optional_copy(compiler, value.alphabet, &out_value->alphabet);
+}
+
+/**
+ * Copies the objects that `value` of the result of a stage points to into the
+ * arena of the compiler (`ink_compiler_copy`).
+ */
+static inline nk_error_t ink_automaton_nfa_optional_copy(
+  ink_compiler_t* compiler,
+  ink_automaton_nfa_optional_t value,
+  ink_automaton_nfa_optional_t* out_value
+) {
+  *out_value = value;
+  if (!value.present) {
+    return NK_SUCCESS;
+  }
+  return ink_automaton_nfa_copy(compiler, value.value, &out_value->value);
+}
+
+/**
+ * Copies the array `value` of the result of a stage into the arena of the
+ * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
+ * objects that they point to.
+ */
+static inline nk_error_t ink_automaton_absence_array_copy(
+  ink_compiler_t* compiler,
+  const ink_automaton_absence_array_t* value,
+  ink_automaton_absence_array_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_automaton_absence_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_automaton_absence_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_automaton_absence_array_t* array = *out_value;
+  *array = (ink_automaton_absence_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_automaton_absence_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_automaton_absence_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Copies the objects that `value` of the result of a stage points to into the
+ * arena of the compiler (`ink_compiler_copy`).
+ */
+static inline nk_error_t ink_automaton_absences_copy(
+  ink_compiler_t* compiler,
+  ink_automaton_absences_t value,
+  ink_automaton_absences_t* out_value
+) {
+  nk_error_t err;
+  *out_value = value;
+  err = ink_automaton_absence_array_copy(compiler, value.absences, &out_value->absences);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_alphabet_nfa_state_array_copy(compiler, value.forward_states, &out_value->forward_states);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_alphabet_nfa_state_array_copy(compiler, value.backward_states, &out_value->backward_states);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  return ink_alphabet_classes_optional_copy(compiler, value.alphabet, &out_value->alphabet);
+}
+
+/**
+ * Copies the objects that `value` of the result of a stage points to into the
+ * arena of the compiler (`ink_compiler_copy`).
+ */
+static inline nk_error_t ink_automaton_absences_optional_copy(
+  ink_compiler_t* compiler,
+  ink_automaton_absences_optional_t value,
+  ink_automaton_absences_optional_t* out_value
+) {
+  *out_value = value;
+  if (!value.present) {
+    return NK_SUCCESS;
+  }
+  return ink_automaton_absences_copy(compiler, value.value, &out_value->value);
+}
+
+/**
+ * Copies the objects that `value` of the result of a stage points to into the
+ * arena of the compiler (`ink_compiler_copy`).
+ */
+static inline nk_error_t
+ink_pipeline_lowered_copy(ink_compiler_t* compiler, ink_pipeline_lowered_t value, ink_pipeline_lowered_t* out_value) {
+  nk_error_t err;
+  *out_value = value;
+  err = ink_lowering_insn_array_copy(compiler, value.insns, &out_value->insns);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_u8_array_array_copy(compiler, value.strs, &out_value->strs);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_u32_array_array_copy(compiler, value.fold_strs, &out_value->fold_strs);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_ir_fold_array_copy(compiler, value.folds, &out_value->folds);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_code_range_array_array_copy(compiler, value.sets, &out_value->sets);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_u32_array_array_copy(compiler, value.group_lists, &out_value->group_lists);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_ir_repetition_array_copy(compiler, value.repeats, &out_value->repeats);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_lowering_memoization_copy(compiler, value.memo, &out_value->memo);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_automaton_nfa_optional_copy(compiler, value.nfa, &out_value->nfa);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  return ink_automaton_absences_optional_copy(compiler, value.absences, &out_value->absences);
+}
+
+/**
  * The case folding of the values of the C API
  * (`ink_case_fold_from_ext_values`).
  */
@@ -11180,7 +12401,9 @@ ink_lowering_memoization(ink_compiler_t* compiler, ink_lowering_t* self, ink_low
 /**
  * The program of the tree `tree` of a pattern of `num_captures` groups
  * for `enc`, lowered with `settings`. An error of the pattern is a
- * `PatternError`.
+ * `PatternError`. In C, the C calls it with the tree in the arena of the
+ * compiler, which `build` frees, and the result is in the arena of the
+ * compiler after it.
  */
 nk_error_t ink_pipeline_compile(
   ink_compiler_t* compiler,

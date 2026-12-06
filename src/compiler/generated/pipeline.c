@@ -13,12 +13,28 @@ nk_error_t ink_pipeline_compile(
 ) {
   nk_error_t err;
   ink_ir_t* ir;
+  ink_compiler_begin_stage(compiler);
   err = ink_pipeline_build(compiler, tree, enc, num_captures, settings.optimize, &ir);
+  if (err != NK_SUCCESS) {
+    ink_compiler_fail_stage(compiler);
+    return err;
+  }
+  ink_compiler_copy_stage(compiler);
+  err = ink_ir_copy(compiler, ir, &ir);
+  ink_compiler_end_stage(compiler);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_pipeline_lowered_t lowered;
+  ink_compiler_begin_stage(compiler);
   err = ink_pipeline_lower(compiler, ir, enc, settings, &lowered);
+  if (err != NK_SUCCESS) {
+    ink_compiler_fail_stage(compiler);
+    return err;
+  }
+  ink_compiler_copy_stage(compiler);
+  err = ink_pipeline_lowered_copy(compiler, lowered, &lowered);
+  ink_compiler_end_stage(compiler);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -238,7 +254,17 @@ nk_error_t ink_pipeline_lower(
     absences = (ink_automaton_absences_optional_t){.present = true, .value = absences_2};
   }
   *out_result = (ink_pipeline_lowered_t){
-    .lowering = lowering,
+    .insns = lowering->insns,
+    .strs = ir->strs,
+    .fold_strs = ir->fold_strs,
+    .folds = ir->folds,
+    .sets = ir->sets,
+    .group_lists = ir->group_lists,
+    .repeats = ir->repeats,
+    .num_atomics = ir->num_atomics,
+    .num_looks = ir->num_looks,
+    .num_shortest_matches = ir->num_shortest_matches,
+    .num_captures = ir->num_captures,
     .memo = memo,
     .memo_backward = memo_backward,
     .prefilter = prefilter,
