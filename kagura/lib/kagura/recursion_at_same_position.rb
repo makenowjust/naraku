@@ -63,26 +63,25 @@ module Kagura
         each_call(body(key[0]), key[1], Reading.start) { |call, dir, reading| calls << Edge.new(key, call, dir, reading) }
         calls
       end
-      (empty_cycle_calls(edges) + two_way_cycle_calls(edges)).min_by { it[:span_offset] }
+      (empty_cycle_calls(edges) + two_way_cycle_calls(edges)).min_by(&:span_offset)
     end
 
     private
 
     def collect_captures(node)
       each_child(node) { collect_captures(it) }
-      @captures[node[:capture_num]] = node if node[:type] == :capture
+      @captures[node.capture_num] = node if node.type == :capture
     end
 
     def each_child(node, &)
       return if node.nil?
 
-      %i[child yes_child no_child].each { yield node[it] if node[it] }
-      node[:children]&.each(&)
+      node.child_nodes.each(&)
     end
 
     def body(num) = num.zero? ? @root : @captures.fetch(num)
 
-    def target(edge) = [edge.call[:resolved_capture_num], edge.dir]
+    def target(edge) = [edge.call.resolved_capture_num, edge.dir]
 
     # The numbers of the groups that may match the empty string: the least
     # fixed point, from none.
@@ -105,19 +104,19 @@ module Kagura
     def nullable?(node, nullable = @nullable)
       return true if node.nil?
 
-      case node[:type]
-      when :literal then node[:buf].empty?
-      when :char_class then empty_string_in?(node[:expr])
+      case node.type
+      when :literal then node.buf.empty?
+      when :char_class then empty_string_in?(node.expr)
       when :char_type, :char_prop, :string_prop, :char_name, :dot, :newline, :grapheme_cluster then false
       when :keep, :assertion, :absence then true
-      when :back_ref then node[:resolved_capture_nums].any? { nullable[it] }
-      when :call then nullable.key?(node[:resolved_capture_num])
-      when :quantifier then node[:min].zero? || nullable?(node[:child], nullable)
-      when :capture, :group, :atomic then nullable?(node[:child], nullable)
-      when :conditional then nullable?(node[:yes_child], nullable) || nullable?(node[:no_child], nullable)
-      when :concat then node[:children].all? { nullable?(it, nullable) }
-      when :alt then node[:children].any? { nullable?(it, nullable) }
-      else raise NotImplementedError, "node #{node[:type]}"
+      when :back_ref then node.resolved_capture_nums.any? { nullable[it] }
+      when :call then nullable.key?(node.resolved_capture_num)
+      when :quantifier then node.min.zero? || nullable?(node.child, nullable)
+      when :capture, :group, :atomic then nullable?(node.child, nullable)
+      when :conditional then nullable?(node.yes_child, nullable) || nullable?(node.no_child, nullable)
+      when :concat then node.children.all? { nullable?(it, nullable) }
+      when :alt then node.children.any? { nullable?(it, nullable) }
+      else raise NotImplementedError, "node #{node.type}"
       end
     end
 
@@ -125,14 +124,14 @@ module Kagura
     # `(*string_escapes)`), after the set operations. A complement has
     # characters only.
     def empty_string_in?(expr)
-      case expr[:type]
-      when :string then expr[:children].empty?
-      when :union then expr[:children].any? { empty_string_in?(it) }
-      when :intersection then expr[:children].all? { empty_string_in?(it) }
+      case expr.type
+      when :string then expr.children.empty?
+      when :union then expr.children.any? { empty_string_in?(it) }
+      when :intersection then expr.children.all? { empty_string_in?(it) }
       when :difference
-        first, *rest = expr[:children]
+        first, *rest = expr.children
         empty_string_in?(first) && rest.none? { empty_string_in?(it) }
-      when :symmetric_difference then expr[:children].count { empty_string_in?(it) }.odd?
+      when :symmetric_difference then expr.children.count { empty_string_in?(it) }.odd?
       else false
       end
     end
@@ -142,13 +141,13 @@ module Kagura
     def may_read?(node)
       return false if node.nil?
 
-      case node[:type]
-      when :literal then !node[:buf].empty?
+      case node.type
+      when :literal then !node.buf.empty?
       when :keep, :assertion then false
-      when :quantifier then !node[:max]&.zero? && may_read?(node[:child])
-      when :capture, :group, :atomic then may_read?(node[:child])
-      when :conditional then may_read?(node[:yes_child]) || may_read?(node[:no_child])
-      when :concat, :alt then node[:children].any? { may_read?(it) }
+      when :quantifier then !node.max&.zero? && may_read?(node.child)
+      when :capture, :group, :atomic then may_read?(node.child)
+      when :conditional then may_read?(node.yes_child) || may_read?(node.no_child)
+      when :concat, :alt then node.children.any? { may_read?(it) }
       else true
       end
     end
@@ -165,23 +164,23 @@ module Kagura
     def each_call(node, dir, reading, &)
       return if node.nil?
 
-      case node[:type]
+      case node.type
       when :call then yield node, dir, reading
       when :assertion
-        lookaround_dir = LOOKAROUND_DIRS[node[:assertion_type]]
-        each_call(node[:child], lookaround_dir, reading, &) if lookaround_dir
+        lookaround_dir = LOOKAROUND_DIRS[node.assertion_type]
+        each_call(node.child, lookaround_dir, reading, &) if lookaround_dir
       when :quantifier
-        return if node[:max]&.zero?
+        return if node.max&.zero?
 
         # The earlier iterations, if any.
-        more = node[:max].nil? || node[:max] > 1
-        reading = reading.then_read(dir, may_read: more && may_read?(node[:child]), nullable: true)
-        each_call(node[:child], dir, reading, &)
+        more = node.max.nil? || node.max > 1
+        reading = reading.then_read(dir, may_read: more && may_read?(node.child), nullable: true)
+        each_call(node.child, dir, reading, &)
       when :absence
         # X is read from the current position, or after it.
-        each_call(node[:child], dir, reading.then_read(dir, may_read: true, nullable: true), &)
+        each_call(node.child, dir, reading.then_read(dir, may_read: true, nullable: true), &)
       when :concat
-        children = dir == :forward ? node[:children] : node[:children].reverse
+        children = dir == :forward ? node.children : node.children.reverse
         children.each do |child|
           each_call(child, dir, reading, &)
           reading = read_through(reading, child, dir)
@@ -205,7 +204,7 @@ module Kagura
       until queue.empty?
         num, dir = queue.shift
         each_call(body(num), dir, Reading.start) do |call, call_dir, _|
-          key = [call[:resolved_capture_num], call_dir]
+          key = [call.resolved_capture_num, call_dir]
           next if entered.key?(key)
 
           entered[key] = true

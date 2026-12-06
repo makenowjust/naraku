@@ -51,10 +51,11 @@ module Kagura
       chars_before = {}
       pos = 0
       while pos < bytes.bytesize
-        status, len, code, = enc.next_char(bytes.byteslice(pos, bytes.bytesize - pos))
-        len = 1 if len.nil? || len < 1
+        char = enc.next_char(bytes.byteslice(pos, bytes.bytesize - pos))
+        len = char.len
+        len = 1 if len < 1
         len = bytes.bytesize - pos if pos + len > bytes.bytesize
-        code = nil unless status == :valid
+        code = char.status == :valid ? char.code : nil
         chars_after[pos] = [code, pos + len].freeze
         chars_before[pos + len] = [code, pos].freeze
         pos += len

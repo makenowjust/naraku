@@ -32,14 +32,14 @@ module Kagura
   # the case folding widens the set (`[^ß]` under `i` has none).
   class CharClass
     def initialize(node, sets)
-      raise NotImplementedError, 'character classes under (*class_sets)' if node[:class_sets]
+      raise NotImplementedError, 'character classes under (*class_sets)' if CompiledPattern.class_set?(node)
 
       @sets = sets
-      @mode = node[:charset_mode]
-      @case_fold = node[:case_fold]
-      @ignore_case = node[:is_ignore_case] && node[:type] != :char_type
+      @mode = node.charset_mode
+      @case_fold = node.case_fold
+      @ignore_case = node.ignore_case && node.type != :char_type
       @complement, @expr = outermost(node)
-      check_complements(node[:expr]) if node[:type] == :char_class
+      check_complements(node.expr) if node.type == :char_class
     end
 
     # Whether the set reads the one character `code`.
@@ -59,14 +59,15 @@ module Kagura
     private
 
     def outermost(node)
-      case node[:type]
+      case node.type
       when :char_type
-        [false, node.merge(type: :char_type)]
+        # The node is read as the item of a class of its type.
+        [false, node]
       when :char_prop
-        [!node[:is_positive], { type: :char_prop, char_prop: node[:char_prop], is_positive: true }]
+        [!node.is_positive, node.with(is_positive: true)]
       when :char_class
-        expr = node[:expr]
-        expr[:type] == :complement ? [true, expr[:child]] : [false, expr]
+        expr = node.expr
+        expr.type == :complement ? [true, expr.child] : [false, expr]
       end
     end
 
@@ -113,60 +114,60 @@ module Kagura
     # Whether `code` is in the expression. Without `ascii_items`, the items
     # defined as ASCII are empty.
     def member?(expr, code, ascii_items:)
-      case expr[:type]
-      when :code then code == expr[:code]
-      when :range then code.between?(expr[:begin_code], expr[:end_code])
+      case expr.type
+      when :code then code == expr.code
+      when :range then code.between?(expr.begin_code, expr.end_code)
       when :char_type
-        return false if !ascii_items && expr[:is_ascii_only]
+        return false if !ascii_items && expr.is_ascii_only
 
-        @sets.char_type?(code, expr[:char_type], expr[:is_ascii_only], expr[:is_positive], @mode)
+        @sets.char_type?(code, expr.char_type, expr.is_ascii_only, expr.is_positive, @mode)
       when :posix_class
-        return false if !ascii_items && (expr[:is_ascii_only] || expr[:posix_class] == :ascii)
+        return false if !ascii_items && (expr.is_ascii_only || expr.posix_class == :ascii)
 
-        @sets.posix_class?(code, expr[:posix_class], expr[:is_ascii_only], expr[:is_positive], @mode)
+        @sets.posix_class?(code, expr.posix_class, expr.is_ascii_only, expr.is_positive, @mode)
       when :char_prop
-        return false if !ascii_items && expr[:char_prop] == CharSets::ASCII
+        return false if !ascii_items && expr.char_prop == CharSets::ASCII
 
-        @sets.has?(code, expr[:char_prop], @mode) == expr[:is_positive]
+        @sets.has?(code, expr.char_prop, @mode) == expr.is_positive
       when :string then false
-      when :union then expr[:children].any? { member?(it, code, ascii_items:) }
-      when :intersection then expr[:children].all? { member?(it, code, ascii_items:) }
-      when :complement then !member?(expr[:child], code, ascii_items:)
-      else raise NotImplementedError, "class item #{expr[:type]}"
+      when :union then expr.children.any? { member?(it, code, ascii_items:) }
+      when :intersection then expr.children.all? { member?(it, code, ascii_items:) }
+      when :complement then !member?(expr.child, code, ascii_items:)
+      else raise NotImplementedError, "class item #{expr.type}"
       end
     end
 
     # The strings written in the expression, as arrays of codes.
     def strings_in(expr)
-      case expr[:type]
-      when :string then [expr[:codes]]
-      when :union, :intersection then expr[:children].flat_map { strings_in(it) }
-      when :complement then strings_in(expr[:child])
+      case expr.type
+      when :string then [expr.codes]
+      when :union, :intersection then expr.children.flat_map { strings_in(it) }
+      when :complement then strings_in(expr.child)
       else []
       end
     end
 
     # Whether the string `codes` is in the expression.
     def string_member?(expr, codes)
-      case expr[:type]
-      when :string then codes == expr[:codes]
-      when :union then expr[:children].any? { string_member?(it, codes) }
-      when :intersection then expr[:children].all? { string_member?(it, codes) }
+      case expr.type
+      when :string then codes == expr.codes
+      when :union then expr.children.any? { string_member?(it, codes) }
+      when :intersection then expr.children.all? { string_member?(it, codes) }
       else false
       end
     end
 
     # A complement of a set that has a string is an error of the pattern.
     def check_complements(expr)
-      case expr[:type]
+      case expr.type
       when :complement
-        if strings_in(expr[:child]).any? { string_member?(expr[:child], it) }
-          raise PatternError.new(Naraku::ErrorCode::COMPLEMENT_OF_STRINGS, expr[:span_offset], expr[:span_length])
+        if strings_in(expr.child).any? { string_member?(expr.child, it) }
+          raise PatternError.new(Naraku::ErrorCode::COMPLEMENT_OF_STRINGS, expr.span_offset, expr.span_length)
         end
 
-        check_complements(expr[:child])
+        check_complements(expr.child)
       when :union, :intersection
-        expr[:children].each { check_complements(it) }
+        expr.children.each { check_complements(it) }
       end
     end
   end

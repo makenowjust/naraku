@@ -91,7 +91,7 @@ class SpecCasesTest < Minitest::Test
 
   def error_name(error)
     case error
-    when Naraku::ParseError then ERROR_NAMES.fetch(error.error_code)
+    when Naraku::ParseError then ERROR_NAMES.fetch(error.code)
     when Kagura::InvalidByteSequence then ERROR_NAMES.fetch(Kagura::InvalidByteSequence::ERROR_CODE)
     else INCOMPATIBLE_ENCODING
     end
