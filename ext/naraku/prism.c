@@ -143,26 +143,6 @@ static void on_named_capture(
 // The light parser
 // ----------------------------------------------------------------------------
 
-/*
- * call-seq:
- *   prism_parse_regexp(pattern_bytes, enc, options, callbacks) -> {error:, error_offset:, error_length:,
- * num_capture_groups:, has_named_captures:}
- *
- * `nk_prism_parse_regexp`: parses the pattern `pattern_bytes` in the encoding
- * for prism `enc` (a `Naraku::C::PrismEncoding`) with `options` (an
- * `nk_parser_options_t`, as `parser_init` takes it) without the tree, and
- * returns the `nk_prism_regexp_result_t`.
- *
- * `callbacks` is an `nk_prism_regexp_callbacks_t`,
- * `{data:, warning:, named_capture:, error:}`: `data` is any object, and each
- * of the others is `nil` (`NULL`) or what answers `call`, called with the
- * arguments of the callback in C: `warning.call(data, warning, offset,
- * length)`, `named_capture.call(data, name_bytes, name_offset, name_length,
- * capture_nums)` (the name is a String in the encoding of `pattern_bytes`,
- * and the numbers an Array) and `error.call(data, error, offset, length)`.
- * An exception that a callback raises is raised after the function in C
- * returns, and no callback is called after it.
- */
 static VALUE c_prism_parse_regexp(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options, VALUE callbacks) {
   StringValue(pattern_bytes);
   const nk_prism_encoding_t* encoding = (const nk_prism_encoding_t*)rb_check_typeddata(enc, &prism_encoding_type);
@@ -208,12 +188,6 @@ static VALUE c_prism_parse_regexp(VALUE self, VALUE pattern_bytes, VALUE enc, VA
 //
 // ============================================================================
 
-/*
- * Defines the encoding for prism `enc` (`nk_prism_encoding_NAME`) as the
- * constant `const_name` of `Naraku::C::PrismEncoding`, the name of the
- * constant of `Naraku::C::Encoding` of the encoding of the same name
- * (`nk_encoding_NAME`).
- */
 static void define_prism_encoding(const char* const_name, const nk_prism_encoding_t* enc) {
   rb_define_const(
     c_cPrismEncoding,
@@ -225,11 +199,6 @@ static void define_prism_encoding(const char* const_name, const nk_prism_encodin
 void Init_naraku_prism(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   VALUE mC = rb_define_module_under(mNaraku, "C");
-  /*
-   * An encoding for prism (an `nk_prism_encoding_t`), which
-   * `Naraku::C.prism_parse_regexp` takes: the ones of Naraku
-   * (`naraku/prism_encodings.h`) are its constants.
-   */
   c_cPrismEncoding = rb_define_class_under(mC, "PrismEncoding", rb_cObject);
   rb_undef_alloc_func(c_cPrismEncoding);
 

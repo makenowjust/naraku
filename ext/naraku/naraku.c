@@ -113,53 +113,7 @@ VALUE naraku_c_codes_new(const uint32_t* codes, size_t len) {
 
 RUBY_FUNC_EXPORTED void Init_naraku(void) {
   VALUE mNaraku = rb_define_module("Naraku");
-  /*
-   * The C API of Naraku as it is, function by function: `Naraku::C.NAME` is
-   * the function `nk_NAME` of the public headers (`include/naraku.h`,
-   * `include/naraku_prism.h`), and the constant `Naraku::C::NAME` is the
-   * constant or the enumerator `NK_NAME`. It is not the API for the users of
-   * the extension, who use `Naraku.parse`, `Naraku::Encoding` and the
-   * others: these are written in Ruby by the functions of this module. Not
-   * every function of the C API has its function here yet.
-   *
-   * A function takes the arguments of the function in C in the same order, as
-   * plain values, and returns what the function in C returns:
-   *
-   * - An integer, a value of an enumeration and a set of bits are an Integer,
-   *   and a `bool` is `true` or `false`.
-   * - Bytes (a pointer and a length, or two pointers) are one String, whose
-   *   encoding is ignored.
-   * - A struct is a Hash by the names of its fields, with all of them, and an
-   *   array (a pointer and a length) is an Array.
-   * - Data of C that lives over the calls is an object of a class of this
-   *   module that holds it: an `nk_encoding_t` is a `Naraku::C::Encoding`,
-   *   an `nk_parser_t` a `Naraku::C::Parser`, an `nk_head_cache_t` a
-   *   `Naraku::C::HeadCache`, an `nk_prop_cache_t` a `Naraku::C::PropCache`,
-   *   an `nk_node_t` in the arena of its parser a `Naraku::C::Node`, and an
-   *   `nk_prism_encoding_t` a `Naraku::C::PrismEncoding`. The functions take
-   *   and return the objects of these classes only (not the ones of the API,
-   *   as a `Naraku::Encoding`), and the function named as the type of the
-   *   data (`encoding_t`, `head_cache_t`, `parser_t`, `node_t`) reads its
-   *   fields, as a Hash.
-   * - A buffer for an output is not an argument (only its capacity is, where
-   *   the function in C takes it): the function returns what is written to
-   *   it, as a String or an Array. A function with output parameters returns
-   *   an Array of what the function in C returns and of them, in their order
-   *   (e.g., `[err, char_prop]`).
-   *
-   * Nothing is made into the ways of Ruby: an error code is returned as it is
-   * (`SUCCESS`, or an `ERR_*`), not raised, and there are no Symbols, no
-   * keyword arguments and no default values.
-   *
-   * The functions check what the functions in C require of their arguments
-   * (e.g., the values of an enumeration, a position in the bytes, a capacity,
-   * the data that a cache is used with), and raise `ArgumentError` or
-   * `TypeError` for an argument that they do not take.
-   */
-  VALUE mC = rb_define_module_under(mNaraku, "C");
-  // The variable is for RDoc, which reads the description of a module where
-  // the module is assigned.
-  (void)mC;
+  rb_define_module_under(mNaraku, "C");
 
   // A file is of a header of the C API, and defines the functions and the
   // constants of `Naraku::C` of the header, with the classes of its data.
